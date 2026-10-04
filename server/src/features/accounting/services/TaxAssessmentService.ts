@@ -2,8 +2,12 @@
  * TaxAssessmentService — apuração trimestral de IRPJ/CSLL (nó X7, Fase A). FIRST-CLASS PRISMA.
  *
  * atomicUntil: postEntry
- *   commit 1 — razão: postEntry(sourceType='tax.assessment.provision', sourceId=<id da apuração>) no último dia do trimestre (BRIEF item 15, "commit 2"); gate de período dentro da tx
+ *   commit 1 — razão: reverseEntry da provisão viva de cada substituída da cadeia (tx própria, idempotente) e depois
+ *              postEntry(sourceType='tax.assessment.provision', sourceId=<id da apuração>) no último dia do trimestre (BRIEF
+ *              item 15, "commit 2"); gate de período dentro de cada tx; a provisão é achada pela fonte, não pelo vínculo
  *              teste: taxAssessmentProvision.integration.test.ts › "item 15 (commit 1 — razão): período fechado ⇒ a confirmação fica, provisão pendente, nenhum lançamento"
+ *              teste: taxAssessmentProvision.integration.test.ts › "item 15 (substituição): estorna a provisão da substituída e posta a da nova"
+ *              teste: taxAssessmentProvision.integration.test.ts › "item 15 (substituição × vínculo perdido): a substituída postada sem provisaoEntryId é estornada — 1 provisão viva por tributo"
  *   commit 2 — subrazão: CAS provisaoEntryId `where null` (BRIEF item 15, "commit 3"), sem tx de razão
  *              teste: taxAssessmentProvision.integration.test.ts › "item 15 (commit 2 — CAS): crash entre o postEntry e o CAS ⇒ pendente; reconcile reaproveita o lançamento (sem 2º)"
  *   reconcile — POST /tax-assessments/:id/provisao completa o que faltar (estorno da substituída, postEntry idempotente por sourceId, CAS)
@@ -317,6 +321,7 @@ export class TaxAssessmentService {
         logger.warn('Tax assessment: provisão pendente (a confirmação fica; reconcile em POST /tax-assessments/:id/provisao)', {
           assessmentId: row.id,
           motivo: error instanceof Error ? error.message : String(error),
+          error, // stack: um bug de código não vira "pendente" sem rastro (achado 6 do review do PR-3)
         });
         views.push(toTaxAssessmentView((await this.repo.findById(scope, row.id)) ?? row));
       }
@@ -333,52 +338,70 @@ export class TaxAssessmentService {
     if (!this.policy.canManageTaxAssessment(scope)) throw new ForbiddenError('Você não tem permissão para reconciliar a provisão de IRPJ/CSLL.');
     const row = await this.repo.findById(scope, id);
     if (!row) throw new NotFoundError(`Apuração '${id}' não foi encontrada.`);
-    if (row.status !== 'CONFIRMED') return toTaxAssessmentView(row);
+    if (row.status !== 'CONFIRMED') {
+      // Substituída: a única coisa que pode faltar é o estorno da própria provisão (achado 1 do review do PR-3).
+      await this.estornarProvisaoViva({ ...scope, unitId: row.unitId }, row);
+      return toTaxAssessmentView(row);
+    }
     return toTaxAssessmentView(await this.provisionar(scope, row));
   }
 
   /**
    * Item 15 (F-X7-4 a). A provisão cai no razão da UNIDADE LIDA (`row.unitId`, F-X7-7 a). Ordem: (1) estorna a provisão
-   * da substituída, se houver — antes de postar a nova, para nunca haver as duas vivas; (2) se pendente (L-C), posta
-   * D despesa / C a recolher pelo `devidoCents` no último dia do trimestre; (3) CAS do `provisaoEntryId`.
+   * viva de TODA a cadeia de substituídas — antes de postar a nova, para nunca haver duas vivas; (2) se pendente (L-C),
+   * posta D despesa / C a recolher pelo `devidoCents` no último dia do trimestre, ou reaproveita o lançamento já postado
+   * por um commit anterior que perdeu o vínculo; (3) CAS do `provisaoEntryId`.
+   *
+   * A provisão de uma linha é achada pela FONTE (`sourceType`, `sourceId` = id da linha), não pelo `provisaoEntryId`: o
+   * vínculo pode ter se perdido entre o `postEntry` e o CAS (achado 1 do review do PR-3). Nada já feito é refeito, então
+   * o reconcile de um trimestre já completo não esbarra no gate de período (achado 4).
    */
   private async provisionar(scope: AccountingScope, row: TaxAssessment): Promise<TaxAssessment> {
     const s: AccountingScope = { ...scope, unitId: row.unitId };
-    const data = fimDoTrimestre(row.anoCalendario, row.periodo as PeriodoTrimestral);
-    if (row.supersedesId) {
-      const sub = await this.repo.findById(s, row.supersedesId);
-      if (sub?.provisaoEntryId) {
-        await this.postingService.reverseEntry(s, {
-          unitId: s.unitId,
-          lancamentoId: sub.provisaoEntryId,
-          reversalPostingDate: data,
-          reason: `apuração substituída por ${row.id}`,
-        });
-      }
+    for (let id = row.supersedesId; id; ) {
+      const sub = await this.repo.findById(s, id);
+      if (!sub) break;
+      await this.estornarProvisaoViva(s, sub);
+      id = sub.supersedesId;
     }
     if (!provisaoPendente(row)) return row;
 
-    const fp = await this.fiscalProfileRepo.findByScope(s);
-    const ids =
-      row.tributo === 'IRPJ'
-        ? { despesa: fp?.irpjDespesaAccountId, recolher: fp?.irpjRecolherAccountId }
-        : { despesa: fp?.csllDespesaAccountId, recolher: fp?.csllRecolherAccountId };
-    const despesa = await this.contaDaProvisao(s, ids.despesa, `despesa de ${row.tributo}`);
-    const recolher = await this.contaDaProvisao(s, ids.recolher, `${row.tributo} a recolher`);
-    const valor = Number(row.devidoCents);
-    const entry = await this.postingService.postEntry(s, {
-      unitId: s.unitId,
-      date: data,
-      description: `Provisão de ${row.tributo} — ${row.periodo}/${row.anoCalendario} (apuração ${row.id})`,
-      sourceType: TAX_ASSESSMENT_PROVISION_SOURCE_TYPE,
-      sourceId: row.id,
-      lines: [
-        { accountCode: despesa, debitCents: valor, creditCents: 0 },
-        { accountCode: recolher, debitCents: 0, creditCents: valor },
-      ],
-    });
+    let entry = await this.postingService.findEntryBySource(s, TAX_ASSESSMENT_PROVISION_SOURCE_TYPE, row.id);
+    if (!entry) {
+      const fp = await this.fiscalProfileRepo.findByScope(s);
+      const ids =
+        row.tributo === 'IRPJ'
+          ? { despesa: fp?.irpjDespesaAccountId, recolher: fp?.irpjRecolherAccountId }
+          : { despesa: fp?.csllDespesaAccountId, recolher: fp?.csllRecolherAccountId };
+      const despesa = await this.contaDaProvisao(s, ids.despesa, `despesa de ${row.tributo}`);
+      const recolher = await this.contaDaProvisao(s, ids.recolher, `${row.tributo} a recolher`);
+      const valor = Number(row.devidoCents);
+      entry = await this.postingService.postEntry(s, {
+        unitId: s.unitId,
+        date: fimDoTrimestre(row.anoCalendario, row.periodo as PeriodoTrimestral),
+        description: `Provisão de ${row.tributo} — ${row.periodo}/${row.anoCalendario} (apuração ${row.id})`,
+        sourceType: TAX_ASSESSMENT_PROVISION_SOURCE_TYPE,
+        sourceId: row.id,
+        lines: [
+          { accountCode: despesa, debitCents: valor, creditCents: 0 },
+          { accountCode: recolher, debitCents: 0, creditCents: valor },
+        ],
+      });
+    }
     await this.repo.setProvisaoEntryId(s, row.id, entry.id); // false ⇒ outra chamada já vinculou; a releitura mostra
     return (await this.repo.findById(s, row.id)) ?? row;
+  }
+
+  /** Estorna a provisão da linha, se existir e ainda estiver viva (`Posted`). Já estornada ⇒ nada (sem gate de período). */
+  private async estornarProvisaoViva(scope: AccountingScope, row: TaxAssessment): Promise<void> {
+    const entry = await this.postingService.findEntryBySource(scope, TAX_ASSESSMENT_PROVISION_SOURCE_TYPE, row.id);
+    if (!entry || entry.reversedById || entry.status !== 'Posted') return;
+    await this.postingService.reverseEntry(scope, {
+      unitId: scope.unitId,
+      lancamentoId: entry.id,
+      reversalPostingDate: fimDoTrimestre(row.anoCalendario, row.periodo as PeriodoTrimestral),
+      reason: `apuração ${row.id} substituída`,
+    });
   }
 
   /** F-TA-7 (a): conta ausente ⇒ erro com o motivo (a confirmação vira pendente; o reconcile devolve 400). */

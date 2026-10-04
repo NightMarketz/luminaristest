@@ -169,6 +169,32 @@ describe('X7 PR-3 — provisão (2 commits), reconcile e encerramento', () => {
     expect(novas.every((n) => n.provisaoEntryId !== null)).toBe(true);
   });
 
+  it('item 15 (substituição × vínculo perdido): a substituída postada sem provisaoEntryId é estornada — 1 provisão viva por tributo', async () => {
+    const U = 'u-x7p-vinculo';
+    await cenario(U, 2036);
+    const spy = jest.spyOn(TaxAssessmentRepository.prototype, 'setProvisaoEntryId').mockRejectedValue(new Error('crash entre commits'));
+    const { views } = await confirmar(U, 2036);
+    spy.mockRestore();
+    expect(views.every((v) => v.provisaoPendente)).toBe(true); // postadas, sem vínculo
+    await confirmar(U, 2036, 'T01', { supersedesIds: views.map((v) => v.id) });
+    const vivas = await prisma.journalEntry.findMany({ where: { unitId: U, sourceType: PROVISION, status: 'Posted' } });
+    expect(vivas).toHaveLength(2);
+    const novas = await prisma.taxAssessment.findMany({ where: { unitId: U, status: 'CONFIRMED' } });
+    expect(vivas.map((e) => e.sourceId).sort()).toEqual(novas.map((n) => n.id).sort());
+  });
+
+  it('achado 4: reconcile de substituição já completa depois do fechamento do período ⇒ 200, nada novo (sem gate de período)', async () => {
+    const U = 'u-x7p-ok';
+    await fecharMarco(U, 2030, 'HARD_CLOSED');
+    const atual = await prisma.taxAssessment.findFirstOrThrow({ where: { unitId: U, status: 'CONFIRMED', tributo: 'IRPJ' } });
+    const antigas = await prisma.taxAssessment.findMany({ where: { unitId: U, status: 'SUPERSEDED' } });
+    const n = await prisma.journalEntry.count({ where: { unitId: U } });
+    expect((await reconcile(U, atual.id)).status).toBe(200);
+    for (const a of antigas) expect((await reconcile(U, a.id)).status).toBe(200);
+    expect(await prisma.journalEntry.count({ where: { unitId: U } })).toBe(n);
+    await fecharMarco(U, 2030, 'OPEN');
+  });
+
   it('23(a): no Real, a base é a mesma antes e depois da provisão (guarda de circularidade)', async () => {
     const U = 'u-x7p-real';
     await cenario(U, 2034, { regime: 'REAL' });
@@ -187,8 +213,17 @@ describe('X7 PR-3 — provisão (2 commits), reconcile e encerramento', () => {
     await fecharMarco(U, 2035, 'HARD_CLOSED');
     const { views } = await confirmar(U, 2035);
     const closing = ApplicationFactory.getInstance().getExerciseClosingService();
-    // L-D: qualquer apuração da PJ no ano bloqueia — inclusive o encerramento de OUTRA unidade da mesma PJ
-    await expect(closing.closeExercise(scopeOf('u-x7p-enc-outra'), 2035)).rejects.toMatchObject({ statusCode: 400 });
+    // L-D: qualquer apuração da PJ no ano bloqueia — inclusive o encerramento de OUTRA unidade da mesma PJ. A outra
+    // unidade tem saldo de resultado (receita em dezembro, fora do T01), senão o 400 viria de "sem saldo a encerrar".
+    const OUTRA = 'u-x7p-enc-outra';
+    for (const c of CONTAS) await prisma.account.create({ data: { userId: dono.id, unitId: OUTRA, ...c, acceptsEntries: true } });
+    await prisma.accountingPeriod.create({ data: { userId: dono.id, unitId: OUTRA, year: 2035, month: 12, status: 'OPEN', openedAt: new Date() } });
+    await ApplicationFactory.getInstance().getPostingService().postEntry(scopeOf(OUTRA), {
+      unitId: OUTRA, date: '2035-12-10', sourceType: 'manual', description: 'Serviço',
+      lines: [{ accountCode: '1.1.1', debitCents: 1000, creditCents: 0 }, { accountCode: '3.1', debitCents: 0, creditCents: 1000 }],
+    });
+    const errOutra = (await closing.closeExercise(scopeOf(OUTRA), 2035).catch((e: unknown) => e)) as { details: { taxAssessmentIds: string[] } };
+    expect(errOutra.details.taxAssessmentIds.sort()).toEqual(views.map((v) => v.id).sort());
     const err = (await closing.closeExercise(scopeOf(U), 2035).catch((e: unknown) => e)) as { details: { taxAssessmentIds: string[] } };
     expect(err.details.taxAssessmentIds.sort()).toEqual(views.map((v) => v.id).sort());
     await fecharMarco(U, 2035, 'OPEN');
