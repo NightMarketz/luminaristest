@@ -60,7 +60,7 @@ function build(opts: { perfil?: Record<string, unknown>; perfilNaTx?: Record<str
   const policy = { canReadTaxAssessment: () => true, canManageTaxAssessment: () => opts.canManage ?? true };
   const svc = new TaxAssessmentService(
     repo as never, companyProfileRepo as never, fiscalProfileRepo as never, {} as never, {} as never,
-    lalurRepo as never, reportService as never, auditService as never, policy as never,
+    lalurRepo as never, reportService as never, auditService as never, policy as never, {} as never,
   );
   return { svc, repo, companyProfileRepo, reportService, auditService, created };
 }

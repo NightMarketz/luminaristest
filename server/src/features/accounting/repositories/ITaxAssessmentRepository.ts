@@ -40,6 +40,8 @@ export interface ITaxAssessmentRepository {
   findMany(scope: AccountingScope, filter: TaxAssessmentFilter, tx?: Prisma.TransactionClient): Promise<TaxAssessment[]>;
   /** CAS CONFIRMED → SUPERSEDED; `false` se a linha já não estava CONFIRMED (corrida). */
   markSuperseded(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<boolean>;
+  /** PR-3 commit 3 do BRIEF (item 15): CAS `where provisaoEntryId is null`; `false` se outra chamada já vinculou. */
+  setProvisaoEntryId(scope: AccountingScope, id: string, entryId: string): Promise<boolean>;
   /**
    * F-X7-7 (a): unidades da PJ, ≠ `scope.unitId`, com lançamento de razão (status de razão) na janela. Leitura de
    * `journal_entries` por dono — o repo de lançamentos é escopado por unidade e não tem essa consulta.

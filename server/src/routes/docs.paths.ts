@@ -2653,6 +2653,8 @@
  *         registers. Blocks with 400 when there is no result balance to close; the period
  *         gate surfaces its own error when December is not open. Reopen by reversing the
  *         returned entry via POST /accounting/reverse (that frees the idempotency key).
+ *         Also 400 (details.taxAssessmentIds) when any IRPJ/CSLL assessment of the company in the year is
+ *         CONFIRMED with its provision pending (X7 item 18, F-TA-8 a).
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       requestBody:
@@ -5347,6 +5349,34 @@
  *       parameters:
  *         - { in: path, name: id, required: true, schema: { type: string } }
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '200': { description: 'TaxAssessmentView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/NotFoundError' }
+ *
+ *   /api/accounting/tax-assessments/{id}/provisao:
+ *     post:
+ *       summary: Reconcile the ledger provision of a confirmed IRPJ/CSLL assessment (X7 Fase A, item 16)
+ *       description: >-
+ *         Completes whatever the confirmation left pending: reverses the provision of the superseded assessment,
+ *         posts the provision (debit expense / credit tax payable, amount = devidoCents, last day of the quarter,
+ *         idempotent by sourceId) and links provisaoEntryId. Calling it again changes nothing. 400 when the provision
+ *         accounts are not configured on the unit fiscal profile or the period is closed.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId]
+ *               properties:
+ *                 unitId: { type: string }
  *       responses:
  *         '200': { description: 'TaxAssessmentView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }

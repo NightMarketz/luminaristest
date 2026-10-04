@@ -174,6 +174,7 @@ import {
   getTaxAssessment,
   listTaxAssessments,
   previewTaxAssessment,
+  reconcileTaxAssessmentProvisao,
 } from '../controllers/taxAssessmentController';
 
 const router = Router();
@@ -396,6 +397,7 @@ router.post('/tax-assessments/preview', previewTaxAssessment);
 router.post('/tax-assessments', confirmTaxAssessment);
 router.get('/tax-assessments', listTaxAssessments);
 router.get('/tax-assessments/:id', getTaxAssessment);
+router.post('/tax-assessments/:id/provisao', reconcileTaxAssessmentProvisao); // PR-3 item 16
 
 // Accounting period management (INCR-1).
 // NOTE: /:unitId/periods must come before /periods/:id routes to avoid param clash.

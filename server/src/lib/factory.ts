@@ -1106,6 +1106,7 @@ export class ApplicationFactory {
         this.repositories.posting,
         postingService,
         this.policies.accounting,
+        this.repositories.taxAssessment, // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente
       ),
       payable: payableService,
       receivable: receivableService,
@@ -1191,6 +1192,7 @@ export class ApplicationFactory {
         accountingReportService,
         auditService,
         this.policies.accounting,
+        postingService, // PR-3: provisão + estorno na substituição (itens 15/16)
       ),
       // BE-INCR-CONTADOR-DELIVERY (nó C6): cadastro do contador + log de entrega do pacote
       // ECD/ECF. O serviço de entrega consome os repos JÁ existentes de data-exchange (jobs de

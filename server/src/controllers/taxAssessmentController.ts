@@ -11,7 +11,7 @@ import {
 } from '../features/accounting/dtos/TaxAssessmentDto';
 
 /**
- * BE-INCR-TAX-ASSESSMENT Fase A (nó X7, BRIEF itens 13, 14, 17) — apuração trimestral de IRPJ/CSLL. Thin controllers:
+ * BE-INCR-TAX-ASSESSMENT Fase A (nó X7, BRIEF itens 13, 14, 16, 17) — apuração trimestral de IRPJ/CSLL. Thin controllers:
  * auth → Zod safeParse → resolve scope → delegate → handleApiError. `unitId` resolve escopo/policy e é a unidade lida.
  */
 const bad = (res: Response, error: unknown) => res.status(400).json({ success: false, error });
@@ -66,6 +66,20 @@ export const getTaxAssessment = async (req: Request, res: Response) => {
     const q = TaxAssessmentScopeQuerySchema.safeParse(req.query);
     if (!q.success) return bad(res, q.error.flatten());
     const data = await getFactory().getTaxAssessmentService().getById(resolveAccountingScope(user, q.data.unitId), req.params.id);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
+/** POST /api/accounting/tax-assessments/:id/provisao — reconcile idempotente da provisão (item 16). */
+export const reconcileTaxAssessmentProvisao = async (req: Request, res: Response) => {
+  try {
+    const user = getUserContextFromRequest(req);
+    if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const b = TaxAssessmentScopeQuerySchema.safeParse(req.body);
+    if (!b.success) return bad(res, b.error.flatten());
+    const data = await getFactory().getTaxAssessmentService().reconcileProvisao(resolveAccountingScope(user, b.data.unitId), req.params.id);
     return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);

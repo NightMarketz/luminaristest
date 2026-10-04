@@ -41,6 +41,14 @@ export class TaxAssessmentRepository implements ITaxAssessmentRepository {
     return r.count === 1;
   }
 
+  public async setProvisaoEntryId(scope: AccountingScope, id: string, entryId: string): Promise<boolean> {
+    const r = await prisma.taxAssessment.updateMany({
+      where: { id, userId: scope.ownerUserId, deletedAt: null, provisaoEntryId: null },
+      data: { provisaoEntryId: entryId },
+    });
+    return r.count === 1;
+  }
+
   public async findOtherUnitsWithMovement(scope: AccountingScope, from: Date, to: Date, ledgerStatuses: readonly string[]): Promise<string[]> {
     const rows = await prisma.journalEntry.findMany({
       where: { userId: scope.ownerUserId, unitId: { not: scope.unitId }, status: { in: [...ledgerStatuses] }, date: { gte: from, lte: to } },

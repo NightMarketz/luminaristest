@@ -49,7 +49,7 @@ export const TaxAssessmentListQuerySchema = z
   .strict(); // sem boolean em query string (classe z.coerce.boolean)
 export type TaxAssessmentListQuery = z.infer<typeof TaxAssessmentListQuerySchema>;
 
-/** GET …/:id — só o escopo. */
+/** GET …/:id — só o escopo. Também é o corpo do POST …/:id/provisao (reconcile, item 16). */
 export const TaxAssessmentScopeQuerySchema = z.object({ unitId: z.string().min(1) }).strict();
 
 // ─── Saída (contrato §2) ─────────────────────────────────────────────────────────────────────────────────────

@@ -1,17 +1,28 @@
 /**
  * TaxAssessmentService — apuração trimestral de IRPJ/CSLL (nó X7, Fase A). FIRST-CLASS PRISMA.
  *
- * PR-2 (BRIEF itens 12–14, 17, 19): preview, confirmação (commit 1) e leitura. A provisão no razão (commits 2/3,
- * itens 15–16) é do PR-3 e entra neste arquivo junto com o cabeçalho `atomicUntil` (AC-2.3-2).
+ * atomicUntil: postEntry
+ *   commit 1 — razão: postEntry(sourceType='tax.assessment.provision', sourceId=<id da apuração>) no último dia do trimestre (BRIEF item 15, "commit 2"); gate de período dentro da tx
+ *              teste: taxAssessmentProvision.integration.test.ts › "item 15 (commit 1 — razão): período fechado ⇒ a confirmação fica, provisão pendente, nenhum lançamento"
+ *   commit 2 — subrazão: CAS provisaoEntryId `where null` (BRIEF item 15, "commit 3"), sem tx de razão
+ *              teste: taxAssessmentProvision.integration.test.ts › "item 15 (commit 2 — CAS): crash entre o postEntry e o CAS ⇒ pendente; reconcile reaproveita o lançamento (sem 2º)"
+ *   reconcile — POST /tax-assessments/:id/provisao completa o que faltar (estorno da substituída, postEntry idempotente por sourceId, CAS)
+ *              teste: taxAssessmentProvision.integration.test.ts › "item 16 + ADR §13 item 11: reconcile completa e é idempotente — 2ª chamada sem lançamento novo, mesmo provisaoEntryId"
+ *   fora da tx — a confirmação (BRIEF item 14, "commit 1") commita ANTES, em runTransaction próprio; falha da provisão não a desfaz
+ *              teste: taxAssessment.integration.test.ts › "23(e): a trava nasce na tx — falha forçada depois de gravar a trava ⇒ nem apuração nem trava"
+ *
+ * PR-2 (BRIEF itens 12–14, 17, 19): preview, confirmação e leitura. PR-3 (itens 15, 16): provisão + reconcile.
  */
 import type { CompanyFiscalProfile, Prisma, TaxAssessment } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import logger from '../../../lib/logger';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import {
   MemoriaCalculoSchema,
   PERIODOS_TRIMESTRAIS,
   apurarPresumidoTrimestral,
   apurarRealTrimestral,
+  fimDoTrimestre,
   trimestresEmAtividade,
   type MemoriaAnterior,
   type PeriodoTrimestral,
@@ -36,12 +47,15 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../scope/AccountingScope';
 import type { AccountingReportService } from './AccountingReportService';
 import type { AuditService } from './AuditService';
+import type { PostingService } from './PostingService';
 import { formaEfetiva } from './CompanyFiscalProfileService';
 import { quarterWindows } from './SpedEcfGenerationService';
 import { receitaBrutaPorAtividade } from './receitaBrutaPorAtividade';
 
 export const TAX_ASSESSMENT_CONFIRMED = 'tax.assessment.confirmed';
 export const TAX_ASSESSMENT_SUPERSEDED = 'tax.assessment.superseded';
+/** `sourceType` da provisão (item 15): chave de idempotência = id da apuração. */
+export const TAX_ASSESSMENT_PROVISION_SOURCE_TYPE = 'tax.assessment.provision';
 
 const TRIBUTOS: readonly TributoApuracao[] = ['IRPJ', 'CSLL'];
 const idx = (p: string): number => PERIODOS_TRIMESTRAIS.indexOf(p as PeriodoTrimestral);
@@ -148,6 +162,7 @@ export class TaxAssessmentService {
     private readonly reportService: AccountingReportService,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
+    private readonly postingService: PostingService,
   ) {}
 
   /** POST /accounting/tax-assessments/preview (item 13) — calcula IRPJ e CSLL juntos (art. 31 § 7º); não persiste. */
@@ -293,7 +308,85 @@ export class TaxAssessmentService {
       return rows;
     });
 
-    return created.map(toTaxAssessmentView);
+    // Item 15 — commits 2/3 do BRIEF, best-effort DEPOIS do commit 1: falha ⇒ a confirmação fica, pendente, motivo no log.
+    const views: TaxAssessmentView[] = [];
+    for (const row of created) {
+      try {
+        views.push(toTaxAssessmentView(await this.provisionar(scope, row)));
+      } catch (error) {
+        logger.warn('Tax assessment: provisão pendente (a confirmação fica; reconcile em POST /tax-assessments/:id/provisao)', {
+          assessmentId: row.id,
+          motivo: error instanceof Error ? error.message : String(error),
+        });
+        views.push(toTaxAssessmentView((await this.repo.findById(scope, row.id)) ?? row));
+      }
+    }
+    return views;
+  }
+
+  /**
+   * POST /accounting/tax-assessments/:id/provisao (item 16) — reconcile: completa o que faltar dos commits 2/3 do BRIEF.
+   * Idempotente: o estorno e o `postEntry` são idempotentes, e o CAS só vincula se ainda estiver nulo. Erros (período
+   * fechado, conta não configurada) sobem ao chamador — aqui não há commit 1 a proteger.
+   */
+  async reconcileProvisao(scope: AccountingScope, id: string): Promise<TaxAssessmentView> {
+    if (!this.policy.canManageTaxAssessment(scope)) throw new ForbiddenError('Você não tem permissão para reconciliar a provisão de IRPJ/CSLL.');
+    const row = await this.repo.findById(scope, id);
+    if (!row) throw new NotFoundError(`Apuração '${id}' não foi encontrada.`);
+    if (row.status !== 'CONFIRMED') return toTaxAssessmentView(row);
+    return toTaxAssessmentView(await this.provisionar(scope, row));
+  }
+
+  /**
+   * Item 15 (F-X7-4 a). A provisão cai no razão da UNIDADE LIDA (`row.unitId`, F-X7-7 a). Ordem: (1) estorna a provisão
+   * da substituída, se houver — antes de postar a nova, para nunca haver as duas vivas; (2) se pendente (L-C), posta
+   * D despesa / C a recolher pelo `devidoCents` no último dia do trimestre; (3) CAS do `provisaoEntryId`.
+   */
+  private async provisionar(scope: AccountingScope, row: TaxAssessment): Promise<TaxAssessment> {
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    const data = fimDoTrimestre(row.anoCalendario, row.periodo as PeriodoTrimestral);
+    if (row.supersedesId) {
+      const sub = await this.repo.findById(s, row.supersedesId);
+      if (sub?.provisaoEntryId) {
+        await this.postingService.reverseEntry(s, {
+          unitId: s.unitId,
+          lancamentoId: sub.provisaoEntryId,
+          reversalPostingDate: data,
+          reason: `apuração substituída por ${row.id}`,
+        });
+      }
+    }
+    if (!provisaoPendente(row)) return row;
+
+    const fp = await this.fiscalProfileRepo.findByScope(s);
+    const ids =
+      row.tributo === 'IRPJ'
+        ? { despesa: fp?.irpjDespesaAccountId, recolher: fp?.irpjRecolherAccountId }
+        : { despesa: fp?.csllDespesaAccountId, recolher: fp?.csllRecolherAccountId };
+    const despesa = await this.contaDaProvisao(s, ids.despesa, `despesa de ${row.tributo}`);
+    const recolher = await this.contaDaProvisao(s, ids.recolher, `${row.tributo} a recolher`);
+    const valor = Number(row.devidoCents);
+    const entry = await this.postingService.postEntry(s, {
+      unitId: s.unitId,
+      date: data,
+      description: `Provisão de ${row.tributo} — ${row.periodo}/${row.anoCalendario} (apuração ${row.id})`,
+      sourceType: TAX_ASSESSMENT_PROVISION_SOURCE_TYPE,
+      sourceId: row.id,
+      lines: [
+        { accountCode: despesa, debitCents: valor, creditCents: 0 },
+        { accountCode: recolher, debitCents: 0, creditCents: valor },
+      ],
+    });
+    await this.repo.setProvisaoEntryId(s, row.id, entry.id); // false ⇒ outra chamada já vinculou; a releitura mostra
+    return (await this.repo.findById(s, row.id)) ?? row;
+  }
+
+  /** F-TA-7 (a): conta ausente ⇒ erro com o motivo (a confirmação vira pendente; o reconcile devolve 400). */
+  private async contaDaProvisao(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
+    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
+    const account = await this.accountRepo.findById(scope, id);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} '${id}' não existe neste escopo.`);
+    return account.code;
   }
 
   /** GET /accounting/tax-assessments (item 17) — da PJ, por ano; filtros opcionais de período e status. */
