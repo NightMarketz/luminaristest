@@ -6,6 +6,16 @@
 > sobre insight sales, temos que ter como escolher entre qualquer estratégia que possa ser usada"*.
 > Vive em `docs/crm/` como os BRIEFs irmãos (`BE-INCR-CRM-MODULE-COMPOSITION`, `BE-INCR-CRM-SUBMODULES`).
 > **Nenhum fork se auto-ratifica.** Executar exige sinal próprio do dono (ORCH-006).
+>
+> **RATIFICAÇÕES 2026-10-24 (dono, via `AskUserQuestion`, mesma sessão, 3 rodadas):** F-EST-1 → **(a)** dentro
+> do CRM-0 · F-EST-2 → **(a)** json no registro · F-EST-3 → **(a)** funil sem estratégia = BANT atual ·
+> F-EST-4 → **(a)** por funil · F-EST-5 → **(a)** uma estratégia que mistura papéis · F-EST-6 → **(a)**
+> configurável por critério, padrão `warn` · F-EST-7 → **(a)** pelo tipo da etapa · F-EST-8 → **(a)**
+> catálogo em código, instanciado ao escolher · F-EST-9 → **(a)** `score` novo na oportunidade ·
+> F-EST-10 → **(a)** troca permitida, recálculo no próximo write · F-EST-11 → **(a)** aceitar a leitura
+> fora da tx · F-EST-12 → **(a)** os 12 modelos. **12/12 forks RATIFICADOS — o BRIEF está pronto para
+> `sessao-feature`**, que segue exigindo autorização própria do dono para executar. §5 (conteúdo editorial
+> dos modelos) e §6 (insumos ausentes) continuam abertos e são as primeiras checagens da execução.
 
 ## 0. Contexto fixo
 
@@ -217,56 +227,56 @@ const CloneStrategySchema = z.object({ name: z.string().trim().min(1).max(120) }
 // resposta das duas:  { strategy: { id, name, templateKey }, criteria: Array<{ id, key, ... }> }
 ```
 
-## 4. Forks — RATIFICAÇÃO PENDENTE
+## 4. Forks — RATIFICADOS 2026-10-24 (12/12 no caminho recomendado)
 
 - **F-EST-1 · Casa das tabelas novas.** (a) **dentro de `CRM-0`** (fixo; aceita várias tabelas; todo CRM
   tem estratégia); (b) módulo opcional `CRM-4` de **uma** tabela, critérios como json dentro da estratégia;
   (c) dois módulos opcionais `CRM-4A` (estratégias) + `CRM-4B` (critérios). **Recomendo (a):** a
   qualificação já é de CRM-0 hoje (`bant*` mora em `leads`); (b) perde a edição de critério linha a linha
   pela tabela genérica; (c) cria dependência entre dois módulos opcionais por uma coisa só.
-  **PENDENTE.**
+  **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-2 · Onde ficam as respostas.** (a) **json `qualification` no próprio registro**; (b) tabela-filha
   `qualificationAnswers` (registro × critério). **Recomendo (a):** um write só, atômico com o registro,
   validado no plugin que já roda; (b) dá histórico por resposta, mas multiplica linhas e cria relação
   cruzada lead/oportunidade. Custo de (a): json não é filtrável pela tabela genérica (analytics carrega
-  as linhas de qualquer jeito). **PENDENTE.**
+  as linhas de qualquer jeito). **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-3 · BANT legado.** (a) **`strategyId` nulo = BANT atual intocado; modelo `bant` mapeia `bant*`
   via `storageField`**; (b) migrar `bant*` para `qualification` e aposentar os campos (backfill + mudar FE,
   analytics e report templates no mesmo passo); (c) escrita dupla temporária. **Recomendo (a):** zero
   migração de dado, zero quebra nos 6 consumidores de FE e 4 de BE; o custo é manter `calcScore` ao lado
-  do motor genérico, contido pelo teste de paridade (item 7). **PENDENTE.**
+  do motor genérico, contido pelo teste de paridade (item 7). **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-4 · Granularidade da escolha.** (a) **por funil** (`leadPipelines.strategyId`); (b) por unidade;
   (c) uma por tenant. **Recomendo (a):** o funil já é a unidade de configuração e a oportunidade herda o
-  funil. **PENDENTE.**
+  funil. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-5 · Mais de uma estratégia por funil.** (a) **uma**, que pode misturar papéis (clone + edição);
   (b) lista (ex.: "BANT para pontuar" + "SPIN para roteiro"). **Recomendo (a):** (b) pede regra de
-  conflito (duas notas? duas travas na mesma chave?) sem ganho que (a) não dê. **PENDENTE.**
+  conflito (duas notas? duas travas na mesma chave?) sem ganho que (a) não dê. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-6 · Trava de saída.** (a) **configurável por critério (`block`|`warn`), padrão `warn`**;
   (b) sempre bloqueia; (c) sempre só avisa. **Recomendo (a):** MEDDPICC/Sandler querem bloquear, SPIN e
-  Challenger não; padrão `warn` não trava tenant que só trocou o modelo. **PENDENTE.**
+  Challenger não; padrão `warn` não trava tenant que só trocou o modelo. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-7 · Como o critério aponta a etapa.** (a) **pelo tipo da etapa** + "a partir da primeira etapa
   desse tipo no funil"; (b) por `stageId` (preso a um funil); (c) por `order` numérico. **Recomendo (a):**
   a estratégia serve a vários funis e o código já raciocina por tipo (`LeadsPlugin.ts:156-184`); (b)
-  quebra quando a estratégia é compartilhada, (c) quebra quando o funil reordena. **PENDENTE.**
+  quebra quando a estratégia é compartilhada, (c) quebra quando o funil reordena. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-8 · Modelos prontos.** (a) **catálogo em código + instanciar sob demanda**; (b) semear todos os
   modelos como linhas em todo tenant. **Recomendo (a):** catálogo versionado no git, tenant só tem o que
-  escolheu, sem seed a reconciliar quando um modelo muda. **PENDENTE.**
+  escolheu, sem seed a reconciliar quando um modelo muda. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-9 · Score da oportunidade.** (a) **campo `score` novo em `crmOpportunities`**, mesma regra §3.4;
   (b) oportunidade só trava/roteiriza, sem nota. **Recomendo (a):** MEDDPICC é pontuação de negócio,
-  não de lead. **PENDENTE.**
+  não de lead. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-10 · Trocar a estratégia de um funil com registros abertos.** (a) **permitido; respostas ficam
   no json, `score` recalcula no próximo write do registro**; (b) proibido com registro aberto; (c)
   permitido com recálculo em lote no `afterUpdate` do funil. **Recomendo (a):** (c) faz um write de funil
   disparar N writes de lead (e atividades) num plugin; (b) engessa. Custo de (a): `score` fica defasado
-  até o próximo toque — documentado na resposta do funil. **PENDENTE.**
+  até o próximo toque — documentado na resposta do funil. **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-11 · `beforeUpdate` fora da tx.** A trava lê critérios fora da transação
   (`DynamicTableService.ts:790`). (a) **aceitar** — critério é configuração, não saldo/período; (b) repetir
   a checagem no `afterUpdate` (dentro da tx) e abortar. **Recomendo (a)**, registrado contra a memória
   "gate autoritativo dentro da tx": aqui o invariante não é autoritativo (não há efeito irreversível nem
-  valor contábil). **PENDENTE.**
+  valor contábil). **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 - **F-EST-12 · Catálogo da v1.** (a) **os 12 modelos de §3.5**; (b) só BANT + MEDDPICC + SPIN +
   Insight Selling, o resto depois. **Recomendo (a):** é dado puro, custo marginal baixo, e o pedido é
-  "qualquer estratégia que possa ser usada". **PENDENTE.**
+  "qualquer estratégia que possa ser usada". **RATIFICADO (a)** — dono, 2026-10-24, questionário.
 
 ## 5. Pendente de validação externa
 
