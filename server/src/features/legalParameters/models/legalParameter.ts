@@ -65,6 +65,9 @@ export const LEGAL_PARAMETER_TABELAS = [
   // EFICIENCIA-FISCAL PR-5 (item 32; F-EF-8/11 a): serviços de saúde com redução de 60 % do IBS/CBS a partir de 2027 (LC 214
   // art. 130 e Anexo III), chave = prefixo de NBS. Consumidor = models/servicoFiscalAvaliacao.ts.
   'IBS_CBS_REDUCAO_NBS',
+  // EFICIENCIA-FISCAL PR-5 (item 28; F-EF-12 a): ISS fixo da sociedade uniprofissional por município (chave = IBGE 7) —
+  // faixas, subitens e alíquotas. Consumidor = models/issFixoSup.ts.
+  'ISS_FIXO_SUP',
 ] as const;
 export type LegalParameterTabela = (typeof LEGAL_PARAMETER_TABELAS)[number];
 

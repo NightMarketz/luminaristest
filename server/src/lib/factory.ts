@@ -270,6 +270,9 @@ import { RegisterPaymentService } from '../features/sales/services/RegisterPayme
 import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGuardService'; // EFICIENCIA-FISCAL PR-1
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
 import { ServicoFiscalAvaliacaoService } from '../features/accounting/services/ServicoFiscalAvaliacaoService';
+import { IssUniprofissionalService } from '../features/accounting/services/IssUniprofissionalService';
+import { IssUniprofissionalRepository } from '../features/accounting/repositories/IssUniprofissionalRepository';
+import type { IIssUniprofissionalRepository } from '../features/accounting/repositories/IIssUniprofissionalRepository';
 import { TaxOptimizationRepository } from '../features/accounting/repositories/TaxOptimizationRepository'; // EFICIENCIA-FISCAL PR-1
 import type { ITaxOptimizationRepository } from '../features/accounting/repositories/ITaxOptimizationRepository';
 import { PresetSyncService } from '../features/dynamicTables/services/PresetSyncService';
@@ -833,6 +836,7 @@ export class ApplicationFactory {
     productFiscalProfile: IProductFiscalProfileRepository; // BE-INCR-NFCE item 10
     issBeneficioMunicipal: IIssBeneficioMunicipalRepository; // SIMPLES-PISO-ANEXO-XI bloco 1
     taxOptimization: ITaxOptimizationRepository; // EFICIENCIA-FISCAL PR-1
+    issUniprofissional: IIssUniprofissionalRepository; // EFICIENCIA-FISCAL PR-5 item 29
     productDestinationDefault: IProductDestinationDefaultRepository; // ITEM-DESTINATION PR-2
     companyFiscalProfile: ICompanyFiscalProfileRepository; // X13
     companySigner: ICompanySignerRepository; // X13
@@ -948,6 +952,7 @@ export class ApplicationFactory {
     issBeneficioMunicipal: IssBeneficioMunicipalService; // SIMPLES-PISO-ANEXO-XI bloco 1
     taxOptimization: TaxOptimizationService; // EFICIENCIA-FISCAL PR-1
     servicoFiscalAvaliacao: ServicoFiscalAvaliacaoService; // EFICIENCIA-FISCAL PR-5
+    issUniprofissional: IssUniprofissionalService; // EFICIENCIA-FISCAL PR-5 itens 28–29
     productDestination: ProductDestinationService; // ITEM-DESTINATION PR-2
     companyFiscalProfile: CompanyFiscalProfileService; // X13
     companySigner: CompanySignerService; // X13
@@ -1060,6 +1065,7 @@ export class ApplicationFactory {
       productFiscalProfile: new ProductFiscalProfileRepository(),
       issBeneficioMunicipal: new IssBeneficioMunicipalRepository(),
       taxOptimization: new TaxOptimizationRepository(), // EFICIENCIA-FISCAL PR-1
+      issUniprofissional: new IssUniprofissionalRepository(), // EFICIENCIA-FISCAL PR-5 item 29
       productDestinationDefault: new ProductDestinationDefaultRepository(),
       companyFiscalProfile: new CompanyFiscalProfileRepository(),
       companySigner: new CompanySignerRepository(),
@@ -1499,6 +1505,16 @@ export class ApplicationFactory {
     );
     // EFICIENCIA-FISCAL PR-1 (itens 5–8): política/sugestões e a guarda fiscal da venda — a NFS-e a chama como
     // pré-condição (item 6), por isso nascem antes da montagem da DPS.
+    // EFICIENCIA-FISCAL PR-5 (itens 28–29): ISS fixo da sociedade uniprofissional — cadastro, simulação e o ISS fixo do relatório da Fase C.
+    const issUniprofissionalService = new IssUniprofissionalService(
+      this.repositories.issUniprofissional,
+      this.policies.accounting,
+      auditService,
+      this.repositories.companyFiscalProfile,
+      this.repositories.fiscalProfile,
+      legalParameterService,
+      this.repositories.fiscalDocument,
+    );
     const taxOptimizationService = new TaxOptimizationService(
       this.repositories.taxOptimization,
       this.repositories.accountantAssignment,
@@ -1671,6 +1687,7 @@ export class ApplicationFactory {
       productFiscalProfile: productFiscalProfileService,
       issBeneficioMunicipal: new IssBeneficioMunicipalService(this.repositories.issBeneficioMunicipal, this.policies.accounting, auditService),
       taxOptimization: taxOptimizationService, // EFICIENCIA-FISCAL PR-1
+      issUniprofissional: issUniprofissionalService, // EFICIENCIA-FISCAL PR-5 itens 28–29
       // EFICIENCIA-FISCAL PR-5 (itens 27, 30–32): alertas de enquadramento e sugestões dos serviços — só leitura + proposeSystem.
       servicoFiscalAvaliacao: new ServicoFiscalAvaliacaoService(
         this.policies.accounting,
@@ -1845,6 +1862,7 @@ export class ApplicationFactory {
         this.repositories.fiscalDocument,
         legalParameterService, // fotografia LC116_SERVICO: município do ISS pelo li (LC 116 art. 3º)
         this.repositories.consumptionTaxAssessment, // IBS-CBS-2027 PR-5 (item 24): EXPORT_IBS_CBS_MEMO
+        issUniprofissionalService, // EFICIENCIA-FISCAL PR-5 item 29: ISS fixo da SUP por competência
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
@@ -2546,6 +2564,7 @@ export class ApplicationFactory {
   public getIssBeneficioMunicipalService = (): IssBeneficioMunicipalService => this.services.issBeneficioMunicipal;
   public getTaxOptimizationService = (): TaxOptimizationService => this.services.taxOptimization;
   public getServicoFiscalAvaliacaoService = (): ServicoFiscalAvaliacaoService => this.services.servicoFiscalAvaliacao;
+  public getIssUniprofissionalService = (): IssUniprofissionalService => this.services.issUniprofissional;
   public getProductDestinationService = (): ProductDestinationService => this.services.productDestination;
   public getCompanyFiscalProfileService = (): CompanyFiscalProfileService => this.services.companyFiscalProfile;
   public getCompanySignerService = (): CompanySignerService => this.services.companySigner;

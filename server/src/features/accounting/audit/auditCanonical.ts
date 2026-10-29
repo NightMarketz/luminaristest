@@ -188,6 +188,9 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'iss_beneficio_municipal.created': ['codMun', 'tipo', 'cTribNacPrefixos', 'reducaoBpPorFaixa', 'vigenteDesde', 'vigenteAte'],
   'iss_beneficio_municipal.updated': ['codMun', 'tipo', 'cTribNacPrefixos', 'reducaoBpPorFaixa', 'vigenteDesde', 'vigenteAte'],
   'iss_beneficio_municipal.deleted': ['codMun', 'tipo', 'cTribNacPrefixos', 'reducaoBpPorFaixa', 'vigenteDesde', 'vigenteAte'],
+  // EFICIENCIA-FISCAL PR-5 (item 29) — enquadramento na SUP: códigos, número, id do documento e datas; sem texto livre.
+  'iss_uniprofissional_enquadramento.created': ['codMun', 'subitem', 'profissionaisHabilitados', 'documentoTipo', 'sourceDocumentId', 'vigenteDesde', 'vigenteAte'],
+  'iss_uniprofissional_enquadramento.deleted': ['codMun', 'subitem', 'profissionaisHabilitados', 'documentoTipo', 'sourceDocumentId', 'vigenteDesde', 'vigenteAte'],
   // ITEM-DESTINATION PR-2 (item 17, F-ID-2 a) — destinação padrão por produto: productRef (id) + enum
   'product_destination.set':     ['productRef', 'destination'],
   'product_destination.cleared': ['productRef', 'destination'],

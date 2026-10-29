@@ -2189,6 +2189,31 @@ model IssBeneficioMunicipal {
   @@map("iss_beneficios_municipais")
 }
 
+// EFICIENCIA-FISCAL PR-5 (BRIEF item 29; F-EF-12 a; D-2026-10-28-EFICIENCIA-FISCAL-PR5-EXECUCAO lacuna 3): enquadramento da
+// unidade no ISS fixo da sociedade uniprofissional (SUP), habilitado SÓ com documento (inscrição municipal no regime ou decisão
+// judicial — P-EF-8) e vigência. Molde IssBeneficioMunicipal: por unidade + codMun; soft-delete; sobreposição checada no serviço.
+// Vedado no Simples (LC 123 art. 18 § 22-A; I-16).
+model IssUniprofissionalEnquadramento {
+  id                       String    @id @default(cuid())
+  userId                   String
+  unitId                   String
+  codMun                   String // IBGE 7
+  subitem                  String // NN.NN da lista (Lei SP 13.701 art. 15 caput)
+  profissionaisHabilitados Int
+  documentoTipo            String // INSCRICAO_MUNICIPAL | DECISAO_JUDICIAL
+  sourceDocumentId         String // SourceDocument da unidade (obrigatório)
+  vigenteDesde             String // YYYY-MM-DD
+  vigenteAte               String?
+  createdById              String?
+  updatedById              String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  deletedAt                DateTime?
+
+  @@index([userId, unitId, deletedAt])
+  @@map("iss_uniprofissional_enquadramentos")
+}
+
 // ITEM-DESTINATION (BE-INCR-ITEM-DESTINATION BRIEF item 2, F-ID-2 a): destinação PADRÃO de um produto nesta
 // unidade. Parâmetro fiscal com efeito em crédito → Prisma first-class (§2.1), nunca campo do preset.
 // productRef = string escopada, NÃO FK (F-INV5). Só REVENDA | INSUMO_SERVICO (EMENDA 29/09 item 25 — o

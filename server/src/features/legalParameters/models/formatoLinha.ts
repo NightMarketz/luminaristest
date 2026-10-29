@@ -1,3 +1,4 @@
+import { IssFixoSupJsonSchema } from '../../accounting/models/issFixoSup';
 import { z } from 'zod';
 import { isValidDateOnly } from '../../accounting/models/dates';
 import { REGIMES_EMPRESA } from '../../accounting/models/regimeEmpresa';
@@ -264,6 +265,11 @@ const REGRAS: Partial<Record<LegalParameterTabela, Regra>> = {
   IBS_CBS_REDUCAO_NBS: {
     valor: 'int',
     checar: (l) => so(/^\d{5,9}$/.test(l.chave) && semDisc(l) && bp(l) && (l.valorInt ?? 0) > 0, 'chave = prefixo de NBS (5 a 9 dígitos); sem discriminador; valorInt = redução em bp (1..10000)'),
+  },
+  // EFICIENCIA-FISCAL PR-5 (item 28): chave = município IBGE 7; valorJson = faixas, subitens, alíquotas e vencimento.
+  ISS_FIXO_SUP: {
+    valor: 'json',
+    checar: (l) => so(/^\d{7}$/.test(l.chave) && semDisc(l), 'chave = código IBGE do município (7 dígitos), sem discriminador') ?? jsonOk(IssFixoSupJsonSchema, l.valorJson, 'valorJson = { faixas: [{ ate, baseMensalPorProfissionalCents }], subitens: ["NN.NN"], aliquotaBpPorItem: { "NN"|"*": bp }, vencimento: "TRIMESTRAL" }'),
   },
   // IBS-CBS-2027 PR-3 (item 15; dono 21/10): lista de uso ou consumo pessoal (LC 214 art. 57) — chave = prefixo de NCM.
   IBS_CBS_USO_CONSUMO: {

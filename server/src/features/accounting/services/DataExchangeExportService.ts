@@ -20,6 +20,7 @@ import { sampleEntries, type SampleableLeg } from '../models/entrySample';
 import { anosDaJanela, linhaMeta, linhasDaApuracao, MEMO_COLUMNS, selecionarApuracoes } from '../models/taxAssessmentMemoExport';
 import { IBS_CBS_MEMO_COLUMNS, linhaMetaIbsCbs, linhasDaApuracaoIbsCbs, selecionarApuracoesIbsCbs } from '../models/ibsCbsMemoExport';
 import { agregarIssPorCompetencia, ISS_COLUMNS, municipioDeIncidencia, type IssDocInput } from '../models/issCompetencia';
+import { aplicarIssFixoSup } from '../models/issFixoSup';
 import { listaLc116De, type ListaLc116 } from '../models/lc116ListaNacional';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { FiscalDocumentStatus } from '../repositories/IFiscalDocumentRepository';
@@ -110,6 +111,19 @@ export interface IIssDocumentReader {
 /** F-TC-3 (a): vale o status atual — `CANCELLED` sai. F-TC-4 (a): `AUTHORIZED_DIVERGENT` entra, contado à parte. */
 const ISS_STATUSES: readonly FiscalDocumentStatus[] = ['AUTHORIZED', 'AUTHORIZED_DIVERGENT'];
 
+/** Competências YYYY-MM de [periodStart, periodEnd] (date-only), em ordem. */
+function competenciasEntre(periodStart: string, periodEnd: string): string[] {
+  const out: string[] = [];
+  let [a, m] = [Number(periodStart.slice(0, 4)), Number(periodStart.slice(5, 7))];
+  const fim = periodEnd.slice(0, 7);
+  for (let c = `${a}-${String(m).padStart(2, '0')}`; c <= fim; c = `${a}-${String(m).padStart(2, '0')}`) {
+    out.push(c);
+    m += 1;
+    if (m > 12) { m = 1; a += 1; }
+  }
+  return out;
+}
+
 /** `[YYYY-MM-DD, YYYY-MM-DD]` → `{from: T00:00:00.000Z, to: T00:00:00.000Z}` — job-column
  *  storage convention (period-as-marker, not a query bound; matches SpedGenerationService). */
 function periodColumns(periodStart: string, periodEnd: string): { periodStart: Date; periodEnd: Date } {
@@ -180,6 +194,8 @@ export class DataExchangeExportService {
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
     // IBS-CBS-2027 PR-5 (BRIEF item 24): apurações mensais de IBS/CBS para EXPORT_IBS_CBS_MEMO.
     private readonly ibsCbsAssessments: IIbsCbsAssessmentReader,
+    // EFICIENCIA-FISCAL PR-5 (item 29; F-EF-12 a): ISS fixo da SUP por competência no EXPORT_ISS_BY_COMPETENCE.
+    private readonly issFixoSup: { issFixoPorCompetencia(scope: AccountingScope, competencias: readonly string[]): Promise<Array<{ codMun: string; competencia: string; vIssCents: bigint }>> },
   ) {}
 
   /**
@@ -462,12 +478,15 @@ export class DataExchangeExportService {
             divergente: d.status === 'AUTHORIZED_DIVERGENT',
           };
         });
-        const linhas = agregarIssPorCompetencia(inputs);
+        // EFICIENCIA-FISCAL PR-5 (item 29): com enquadramento na SUP vigente, o ISS próprio do município é o fixo do regime.
+        const fixos = await this.issFixoSup.issFixoPorCompetencia(scope, competenciasEntre(periodStart, periodEnd));
+        const linhas = aplicarIssFixoSup(agregarIssPorCompetencia(inputs), fixos);
         const semIss = linhas.reduce((n, l) => n + l.documentosSemIss, 0);
         // Item 17: linha-meta no topo (mesmo precedente do EXPORT_ENTRY_SAMPLE); item 16 (F-TC-2 a): aviso quando há
         // nota autorizada sem vIss.
         const aviso = semIss > 0 ? `; aviso=${semIss} nota(s) autorizada(s) sem valor de ISS no retorno somam 0` : '';
-        const metaLine = `# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=${periodStart}; periodEnd=${periodEnd}; documentos=${inputs.length}; documentosSemIss=${semIss}; geradoEm=${new Date().toISOString()}${aviso}`;
+        const sup = fixos.length > 0 ? `; issFixoSup=${[...new Set(fixos.map((f) => f.codMun))].join(',')} (ISS fixo trimestral da sociedade uniprofissional no mês que fecha o trimestre, Lei SP 13.701 art. 15)` : '';
+        const metaLine = `# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=${periodStart}; periodEnd=${periodEnd}; documentos=${inputs.length}; documentosSemIss=${semIss}; geradoEm=${new Date().toISOString()}${aviso}${sup}`;
         const dataRows: OutTable['rows'] = linhas.map((l) => [
           l.competencia, l.municipioIbge, l.retido ? 'true' : 'false', l.documentos, l.documentosSemIss, l.divergentes,
           l.vServCents, l.baseIssCents, l.vIssCents,

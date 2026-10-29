@@ -216,6 +216,12 @@ import {
 } from '../controllers/taxOptimizationController';
 import { avaliarServicosFiscais } from '../controllers/servicoFiscalAvaliacaoController';
 import {
+  createIssUniprofissionalEnquadramento,
+  deleteIssUniprofissionalEnquadramento,
+  listIssUniprofissionalEnquadramentos,
+  simularIssUniprofissional,
+} from '../controllers/issUniprofissionalController';
+import {
   deleteProductDestination,
   listProductDestinations,
   upsertProductDestination,
@@ -438,6 +444,11 @@ router.post('/tax-optimization/suggestions/:id/accept', acceptTaxSuggestion);
 router.post('/tax-optimization/suggestions/:id/reject', rejectTaxSuggestion);
 // EFICIENCIA-FISCAL PR-5 (BRIEF itens 27, 30–32; lacuna 4 do dono, 28/10): avaliação dos serviços do ano.
 router.post('/tax-optimization/servicos/avaliar', avaliarServicosFiscais);
+// EFICIENCIA-FISCAL PR-5 (BRIEF itens 28–29; F-EF-12 a): ISS fixo da sociedade uniprofissional (SUP).
+router.get('/iss-uniprofissional/enquadramentos', listIssUniprofissionalEnquadramentos);
+router.post('/iss-uniprofissional/enquadramentos', createIssUniprofissionalEnquadramento);
+router.delete('/iss-uniprofissional/enquadramentos/:id', deleteIssUniprofissionalEnquadramento);
+router.get('/simulacoes/iss-uniprofissional', simularIssUniprofissional);
 // ITEM-DESTINATION PR-2 (BRIEF item 18, F-ID-2 a) — destinação padrão por produto
 router.get('/product-destinations', listProductDestinations);
 router.put('/product-destinations', upsertProductDestination);

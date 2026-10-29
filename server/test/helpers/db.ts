@@ -91,6 +91,7 @@ export async function resetDb(): Promise<void> {
   await prisma.serviceFiscalProfile.deleteMany();
   await prisma.productFiscalProfile.deleteMany(); // BE-INCR-NFCE item 10
   await prisma.issBeneficioMunicipal.deleteMany(); // SIMPLES-PISO-ANEXO-XI bloco 1
+  await prisma.issUniprofissionalEnquadramento.deleteMany(); // EFICIENCIA-FISCAL PR-5 item 29
   // EFICIENCIA-FISCAL PR-1: folhas sem FK.
   await prisma.taxOptimizationSuggestion.deleteMany();
   await prisma.serviceCostEvidence.deleteMany();
