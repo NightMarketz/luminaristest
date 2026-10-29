@@ -1508,6 +1508,7 @@
                   "ProfitDistributionEvent",
                   "InterestOnEquityCalculation",
                   "IssBeneficioMunicipal",
+                  "IssUniprofissionalEnquadramento",
                   "TaxOptimizationPolicy",
                   "ServiceCostEvidence",
                   "TaxOptimizationSuggestion",
@@ -26306,6 +26307,237 @@
         "alertas",
         "sugestoes",
         "avisos"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "IssUniprofissionalDto.ts": {
+    "IssUniprofissionalEnquadramentoCreateSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codMun": {
+          "type": "string",
+          "pattern": "^\\d{7}$"
+        },
+        "subitem": {
+          "type": "string",
+          "pattern": "^\\d{2}\\.\\d{2}$"
+        },
+        "profissionaisHabilitados": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "documentoTipo": {
+          "type": "string",
+          "enum": [
+            "INSCRICAO_MUNICIPAL",
+            "DECISAO_JUDICIAL"
+          ]
+        },
+        "sourceDocumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "unitId",
+        "codMun",
+        "subitem",
+        "profissionaisHabilitados",
+        "documentoTipo",
+        "sourceDocumentId",
+        "vigenteDesde"
+      ],
+      "additionalProperties": false
+    },
+    "IssUniprofissionalIdParamSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "IssUniprofissionalScopeQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "IssUniprofissionalSimulacaoQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ano": {
+          "type": "integer",
+          "minimum": 2025,
+          "maximum": 2100
+        },
+        "profissionais": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "subitem": {
+          "type": "string",
+          "pattern": "^\\d{2}\\.\\d{2}$"
+        }
+      },
+      "required": [
+        "unitId",
+        "ano"
+      ],
+      "additionalProperties": false
+    },
+    "IssUniprofissionalSimulacaoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ano": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "codMun": {
+          "type": "string"
+        },
+        "regime": {
+          "type": "string"
+        },
+        "issFaturamentoCents": {
+          "type": "string",
+          "pattern": "^-?\\d+$"
+        },
+        "issFixoCents": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?\\d+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profissionais": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "economiaCents": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?\\d+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checklist": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "requisito": {
+                "type": "string",
+                "enum": [
+                  "PRESTACAO_PESSOAL",
+                  "RESPONSABILIDADE_TECNICA_INDIVIDUAL",
+                  "SEM_ESTRUTURA_EMPRESARIAL",
+                  "SOCIOS_HABILITADOS",
+                  "EXIGENCIA_MUNICIPAL"
+                ]
+              },
+              "atendido": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fonte": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "requisito",
+              "atendido",
+              "fonte"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "avisos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parametrosSha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ano",
+        "codMun",
+        "regime",
+        "issFaturamentoCents",
+        "issFixoCents",
+        "profissionais",
+        "economiaCents",
+        "checklist",
+        "avisos",
+        "parametrosSha256"
       ],
       "additionalProperties": false
     }
