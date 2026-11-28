@@ -1,12 +1,12 @@
 # BRIEF — Método com Fable 5.2 e régua de merge, replanejado sobre o regime de branch longa
 
-**Estado:** 2026-11-28 — BRIEF escrito, **7 forks com RATIFICAÇÃO PENDENTE** (§5). Nada aqui está em vigor. A execução
+**Estado:** 2026-11-28 — BRIEF escrito, **8 forks com RATIFICAÇÃO PENDENTE** (§5). Nada aqui está em vigor. A execução
 precisa da ratificação dos forks e de um `executa` do dono.
 **Substitui:** o PR #1223 (`claude/fable-5-2-workflow-review-0581e9`, SHA `0d90adda2`), reprovado na noite de 28/11 e
 em conflito com a `main` em 5 arquivos. O #1223 fecha sem merge; o fechamento é da maestro.
 **Risco principal:** a resposta do dono de 10/11 sobre o merge ("Estender com lista dura") e a decisão de 25/11
 (branch longa: "vai ao lote do dono com o veredito da revisão extensa") apontam para lados diferentes. Enquanto o
-fork F-MR-1 não for respondido, a fase 2 inteira não pode começar.
+fork F-MR-1 não for respondido, os itens da régua (MR-8..11 e MR-13) não podem começar.
 
 Base lida: `origin/main` em `88dbb3bde` (28/11). Graus: **verificado** = li o arquivo ou rodei o comando nesta sessão;
 **inferido** = conclusão a partir do que li; **assumido** = não conferi.
@@ -64,9 +64,9 @@ Conferido arquivo por arquivo na `main` (verificado, salvo onde está dito).
 
 | Achado | Causa | Item que fecha | Depende de |
 |---|---|---|---|
-| **A1** — `maestro.md` com "Nunca mergeie vermelho" e "mergeie como VERDE" lado a lado | A regra de merge é repetida em prosa em cada bullet e em mais 5 arquivos. Regra nova acrescentada como bullet contradiz as repetições antigas | MR-12 (uma tabela só no `maestro.md`) e MR-13 (as outras repetições) | F-MR-1 |
-| **A2** — três serviços que transmitem DF-e saem `lote: não` | A palavra do dono ("transmissão e assinatura de DF-e") foi traduzida em globs por nome de arquivo. Arquivo que transmite e não tem "emission", "signer" ou "envio" no nome escapa | MR-8 (conteúdo da lista) e MR-10 (guarda de varredura) | F-MR-2, F-MR-4 |
-| **M1** `L-…-9d20` — globs estreitos de auth, pagamento e migração | A mesma causa do A2, em três outras palavras | MR-8 e MR-10 | F-MR-3, F-MR-4 |
+| **A1** — `maestro.md` com "Nunca mergeie vermelho" e "mergeie como VERDE" lado a lado | A regra de merge é repetida em prosa em cada bullet e em mais 5 arquivos. Regra nova acrescentada como bullet contradiz as repetições antigas | MR-12 (uma tabela só no `maestro.md`; vale com qualquer resposta de F-MR-1) e MR-13 (as outras repetições) | F-MR-1 só no MR-13 |
+| **A2** — três serviços que transmitem DF-e saem `lote: não` | A palavra do dono ("transmissão e assinatura de DF-e") foi traduzida em globs por nome de arquivo. Arquivo que transmite e não tem "emission", "signer" ou "envio" no nome escapa | MR-8 (conteúdo da lista) e MR-10 (guarda de varredura: pega o arquivo pelo import da porta) | F-MR-2, F-MR-4 |
+| **M1** `L-…-9d20` — globs estreitos de auth, pagamento e migração | A mesma causa do A2, em três outras palavras | MR-8 e MR-10 (a guarda pega pelo nome e testa a lista dura direto, porque estes arquivos são verdes sozinhos) | F-MR-3, F-MR-4 |
 | **M2** `L-…-0c3f` — `majors`, `duvidas` e `pacotes === null` não alimentam `motivosLote` | O `lote` do #1223 enumerava os motivos caso a caso; motivo novo da `main` ficou de fora | MR-9 (invariante: motivo que não vem de arquivo ⇒ lote) | F-MR-1 |
 | Item não julgado: "major pelo `package.json` fica no lote" | Dependia do conflito | MR-9 | F-MR-1 |
 
@@ -81,7 +81,11 @@ BRIEF **não** a adota no checklist: ela é a opção (b) do fork F-MR-2.
 | `accounting/services/NfceContingenciaService.ts` | `port.emitir` `:236`; `port.cancelarPorSubstituicao` `:357`; `port.consultar` `:339` | `lote: não` |
 | `accounting/services/FiscalNumberVoidService.ts` | `port.inutilizar` (guarda em `:84`) | `lote: não` |
 | `accounting/services/NfceCscService.ts` | guarda o CSC da NFC-e cifrado (`secretBox`, cabeçalho `:17-24`); não chama a porta | `lote: não` |
-| `lib/nfe.ts`, `lib/nfeXml.ts`, `accounting/models/nfeMontagem.ts`, `accounting/models/janelaEventos.ts` | montagem e leitura do documento; nenhuma chamada à porta (`grep`) | `lote: não` |
+| `lib/nfe.ts` | lê a NF-e recebida e **verifica** a assinatura dela (`verifyNfeSignature`, `:5`); não assina nem transmite | `lote: não` |
+| `lib/nfeXml.ts`, `accounting/models/nfeMontagem.ts`, `accounting/models/janelaEventos.ts` | montagem do XML e janela de eventos; nenhuma chamada à porta nem à assinatura (`grep`; o `nfeXml.ts:6` só cita em comentário quem assina) | `lote: não` |
+| `lib/danfe/**` | leitor do XML autorizado; nenhuma chamada à porta (`grep`) | `lote: não` |
+| `server/src/lib/factory.ts` | raiz de composição: instancia o `PscAssinador` (`:70`) | **verde** sozinho |
+| `my-app/features/accounting/AccountingView.tsx` | monta a seção do assinador local (`:35`); a tela em si está em `components/dfe/**`, que é `lote: sim` | `lote: não` |
 | `accounting/services/dfeEnvio.ts`, `FiscalDocumentEmissionService.ts`, `DfeSignerService.ts`, `DfeAssinaturaResolver.ts`, `FiscalCertificateService.ts`, `PscCredentialService.ts`, `lib/dfeXmlSign.ts`, `lib/nfeSignature.ts`, `lib/nfse*.ts` | emissão, assinatura e credencial | `lote: sim` |
 | `my-app/lib/services/auth.service.ts`, `my-app/pages/users/login.tsx`, `signup.tsx` | cliente e telas de login | `lote: não` |
 | `server/src/features/sales/services/RegisterPaymentService.ts` | registro de pagamento da venda | `lote: não` |
@@ -100,7 +104,7 @@ Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork s�
   (`git ls-tree 0d90adda2 <caminho>` + `git cat-file -p`), sem mudar as respostas literais nem a medição. Acrescentar a
   seção "Emenda de 28/11": (i) o #1223 fechou sem merge e este BRIEF o substitui; (ii) as respostas 2, 3 e 4 entram
   pela fase 1; (iii) a resposta 1 **não está em vigor** até a fase 2 mergear, e o texto dela segue as respostas dos
-  forks F-MR-1..5; (iv) o que saiu por obsolescência (§1). `atualizado: "2026-11-28"`. Fecha os dois links órfãos da
+  forks F-MR-1..5 e F-MR-8; (iv) o que saiu por obsolescência (§1). `atualizado: "2026-11-28"`. Fecha os dois links órfãos da
   `main`.
 - **MR-2 — Pausa só em fork real.** Texto-fonte: os hunks do #1223.
   - `sessao-feature/SKILL.md`: introdução (`:16`), regra 2 e a seção "Escolhas tomadas" (mesmo vazia) no relatório.
@@ -112,18 +116,25 @@ Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork s�
     Acrescentar "Escolha de rotina: faça e declare em 'Escolhas tomadas'".
   - Invariantes: "na dúvida entre rotina e fork, é fork" e "campo com placeholder é pausa imediata" aparecem nas três skills.
 - **MR-3 — cbm como ferramenta disponível.** `CLAUDE.md:112`, `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md:9` e `:23`,
-  `sessao-feature/SKILL.md:138`. A regra de reuso do canônico e o CBM-001 ficam como estão.
+  `sessao-feature/SKILL.md:138`. A regra de reuso do canônico e o CBM-001 ficam como estão. Ficam também
+  `module-boundary-selector/SKILL.md:33` (passo próprio daquela skill, não regra sempre-ativa) e a nota sobre o gancho
+  de SessionStart em `CLAUDE-RAIZ-DETALHE.md:26`.
 - **MR-4 — Resto da aposentadoria de retornos e PROVA.**
   - Apagar `scripts/prova-runner.mjs` e `scripts/prova-runner.test.mjs`.
   - `ci.yml:463`: tirar `prova-runner` da lista do comentário (o job `scripts-tests` roda
     `node --test scripts/*.test.mjs`, por glob: apagar o teste não pede outra mudança no CI; verificado).
-  - `docs/operating-manual/CONTRATO-DE-RETORNO.md`: aviso de aposentado no topo. `TESTES.md` e `docs/README.md`: as
-    duas frases do #1223.
-  - `.claude/agents/classificador.md:31`: trocar a referência ao `executor.md` apagado.
-  - Ficam: a linha do `.gitignore` e os retornos já gravados em `.claude/retornos/`.
+  - `docs/operating-manual/CONTRATO-DE-RETORNO.md`: aviso de aposentado no topo. `TESTES.md:59` e `docs/README.md:19`:
+    as duas frases do #1223.
+  - `.claude/agents/classificador.md:31-33`: trocar a referência ao `executor.md` apagado e ao retorno.
+  - Ficam, como registro (lista fechada por `git grep -l "prova-runner"` e `git grep -l "CONTRATO-DE-RETORNO"` na
+    `main`): a linha do `.gitignore`, `.claude/retornos/**`, `.claude/prompts/chats-2026-10-21.md`,
+    `docs/SDD-LUMINARIS.md`, `docs/accounting/ACCOUNTING-MASTER-MAP.md`, `docs/accounting/PROXIMOS-PASSOS-2026-09-17.md`,
+    `docs/operating-manual/{CERCA-DE-EXECUCAO-brief,PESQUISA-TESTES-2026-11-04,REPORTE-HUMANO-FORMAT}.md` e
+    `docs/plano/destino/15-operacao-da-plataforma.md:8`.
 - **MR-5 — OPS-006: lacuna num PR só.** `[F-MR-6]` `_OPERATING-GATES.md` (seção OPS-006 e a linha `:275` da tabela),
   `sessao-correcao/SKILL.md:134`, `sessao-instrumentacao/SKILL.md:43` e a regra 1 dela, `CLAUDE.md:151` e o bullet das
-  5 sessões, e a linha "Isolada → defeito/débito" do passo 3b do `maestro.md`. A prova do teste vermelho pelo motivo
+  5 sessões, e a linha "Isolada → defeito/débito" do passo 3b do `maestro.md`. `GAP-MAP-POR-LACUNA-brief.md:276` cita
+  o nível leve e fica como registro. A prova do teste vermelho pelo motivo
   certo continua obrigatória em qualquer resposta do fork.
 - **MR-6 — Geradoras congeladas.** Uma linha no `CLAUDE.md`: as skills geradoras e o pipeline orquestrador →
   implementador → revisor não são invocados nem mantidos; valem o Contrato e os exemplos de referência. Nenhum arquivo
@@ -134,27 +145,29 @@ Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork s�
 
 ### Fase 2 — a régua de merge (só com F-MR-1 = a ou b)
 
-- **MR-8 — `LOTE_DURO` e o campo `lote` sobre o `classificar()` da `main`.** `[F-MR-1, 2, 3]` Reaplicar a lista do
+- **MR-8 — `LOTE_DURO` e o campo `lote` sobre o `classificar()` da `main`.** `[F-MR-1, 2, 3, 8]` Reaplicar a lista do
   #1223 (`scripts/classe-risco.mjs:134-194` no SHA `0d90adda2`) no arquivo da `main`, com os globs que as respostas dos
-  forks F-MR-2 e F-MR-3 escolherem. Os "acréscimos conservadores do agente" da cédula ficam (são para o lado do lote);
-  a seção deles na cédula passa a dizer que o dono os viu neste BRIEF. A lista `VERMELHO` não muda.
+  forks F-MR-2, F-MR-3 e F-MR-8 escolherem. A lista `VERMELHO` não muda.
 - **MR-9 — Invariante do `lote`.** `lote: sim` quando o PR é vermelho e existe **qualquer** motivo que não seja "arquivo
   vermelho de código fora da lista dura": arquivo vermelho de texto, arquivo da lista dura, major pelo `package.json`,
   spec ilegível (`duvidas`), `pacotes === null` com `package.json` no PR, major pelo título, "não mergear", draft e
   lista vazia. Implementar pela regra, não por enumeração: motivo novo que alguém acrescente ao `classificar()` cai no
   lote por padrão. Fecha M2 e o item não julgado.
 - **MR-10 — Guarda de varredura.** `[F-MR-4]` Teste em `scripts/classe-risco.test.mjs` que lê os arquivos versionados
-  e reprova quando um arquivo **sensível** é vermelho de código, sai `lote: não` e não está na lista `LOTE_CONFERIDO`.
-  Contrato em §4.3. Sem este item (resposta c do fork), a lista por nome fica como está e o BRIEF registra a classe aberta.
+  e reprova quando um arquivo **sensível** não casa nenhum glob de `LOTE_DURO` nem de `LOTE_CONFERIDO`.
+  Contrato e custo medido em §4.3. Sem este item (resposta c do fork), a lista por nome fica como está e o BRIEF registra a classe aberta.
 - **MR-11 — Testes da régua.** Portar os 7 casos novos do #1223 (`classe-risco.test.mjs` no SHA do PR, linhas `:79`,
   `:87`, `:105`, `:114`, `:122`, `:144`, `:153`) para o arquivo da `main`, que tem 21 casos. Acrescentar: os três
   serviços do A2 e os cinco arquivos do M1 com o resultado que os forks decidirem; os três caminhos do M2 (`majors`,
   `duvidas`, `pacotes === null`); e "a lista dura não muda `classe`, `revisor` nem `motivos`".
-- **MR-12 — Uma tabela de merge no `maestro.md`.** Trocar os bullets do passo 2 (`:23-39`) pela tabela de §4.2,
-  indexada pela linha impressa do `classe-risco.mjs`. Apagar as duas ocorrências de "Nunca mergeie vermelho" (`:32`,
-  `:39`) e o bullet da faixa 1 (`:29-31`), que a tabela absorve. O cabeçalho (`:10`), o resumo do dia (`:117-120`) e a
-  linha `NUNCA` (`:126`) passam a citar a tabela em vez de repetir a regra. O que não é regra de merge no passo 2
-  (recuo, draft em obra, 8a e 8c, comentário público) fica como está.
+- **MR-12 — Uma tabela de merge no `maestro.md`.** Trocar os bullets de **vermelho** do passo 2 (`:29-39`) pela
+  tabela de §4.2, indexada pela linha impressa do `classe-risco.mjs`. Apagar as duas ocorrências de "Nunca mergeie
+  vermelho" (`:32`, `:39`) e o bullet da faixa 1 (`:29-31`), que a tabela absorve. O cabeçalho (`:10`), o resumo do
+  dia (`:117-120`) e a linha `NUNCA` (`:126`) passam a citar a tabela em vez de repetir a regra. **Ficam como
+  estão:** a mecânica do verde (`:23-28`: conferir `MERGED`, merge em série, verde com check vermelho, dependabot),
+  o que fazer com FAIL, o recuo, o draft em obra, a 8a e a 8c, e "nada de comentário público".
+  Este item **não depende de F-MR-1**: a `main` já tem "mergeie como VERDE" (`:30`) entre dois "Nunca mergeie
+  vermelho" (`:32`, `:39`), a mesma forma do A1. Com F-MR-1 = c, a tabela entra com a regra de hoje (ver o fim de §3).
 - **MR-13 — As outras repetições da regra.** Uma por linha, todas apontando para a tabela do `maestro.md`:
   - `CLAUDE.md:79` (parágrafo ⛔: "antes do lote de merge do dono") e `:168-174` (seção "Merge por classe de risco").
   - `.claude/agents/revisor-independente.md:3`: a `description` continua **entre aspas** (o #1419 consertou o YAML
@@ -165,8 +178,10 @@ Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork s�
   - A cédula do MR-1: a resposta 1 passa a "em vigor desde <data>", com as respostas dos forks.
   - `.claude/prompts/revisor-noturno.md` **não muda**: ele só lê `revisor: obrigatório` e não mergeia.
 
-**Se F-MR-1 = c:** a fase 2 não é executada. O MR-1 registra na emenda que a resposta 1 foi substituída pela
-D-11-25, e as lacunas `L-…-9d20` e `L-…-0c3f` são descartadas com esse motivo.
+**Se F-MR-1 = c:** MR-8..11 e MR-13 não são executados. O MR-12 entra na fase 1, em forma reduzida: a tabela de §4.2
+sem a coluna `lote` (vermelho de código com PASS → lote), com a linha da faixa 1 mantida até ela expirar. O MR-1
+registra na emenda que a resposta 1 foi substituída pela D-11-25, e as lacunas `L-…-9d20` e `L-…-0c3f` são
+descartadas com esse motivo.
 
 ## 4. Contratos
 
@@ -210,6 +225,7 @@ O prefixo `vermelho · revisor: …` não muda: o passo 1 do `revisor-noturno.md
 | `… · lote: não` | `main` | 3 rodadas sem PASS | lote, "repensar a abordagem" |
 | `vermelho · revisor: obrigatório`, PR de fase | `integration/<slug>` | PASS | merge na integração (Regra 1.4, D-11-25 §2.6), como hoje |
 | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | — | lote (D-11-25 §1.7) |
+| qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | lote, com o veredito, como hoje (#1422, #1387, #1385, #1384, #1354) |
 | PR em draft numa integração | — | — | "Em obra", como hoje |
 
 Com F-MR-1 = b, a linha do PR de fecho ganha a condição que o dono escolher. "PASS no SHA de cabeça" segue a resposta
@@ -224,13 +240,23 @@ export const LOTE_CONFERIDO = [ [glob, 'por que este arquivo sensível pode entr
 // scripts/classe-risco.test.mjs — entrada: `git ls-files`, sem __tests__ e sem *.test.*
 sensivel(f) :=  importa módulo de server/src/features/accounting/dfe/**            // quem pode chamar a porta
              || importa lib de assinatura (dfeXmlSign, nfeSignature, nfseSignature)
-             || o nome casa /auth|jwt|token|payment|charge|webhook|migrat|sign|cert|psc|reinf/i
-falha se:   sensivel(f) && classificar({arquivos:[f]}).revisor && !lote && !LOTE_CONFERIDO casa f
+             || o nome casa /auth|jwt|token|login|signup|payment|charge|webhook|migrat|sign|cert|psc|reinf/i
+falha se:   sensivel(f) && nenhum glob de LOTE_DURO casa f && nenhum glob de LOTE_CONFERIDO casa f
 falha se:   entrada de LOTE_CONFERIDO não casa nenhum arquivo versionado      // a lista só encolhe
 ```
 
-Conteúdo inicial de `LOTE_CONFERIDO`: os arquivos que as respostas de F-MR-2 e F-MR-3 deixarem de fora, cada um com o
-motivo lido, mais os falsos positivos da varredura de 11/11 (`AccountantAssignment*`, `QualifAssinante*`). Como
+O predicado testa a lista dura direto, e não a classe do arquivo: login, pagamento da venda e migração no deploy são
+verdes sozinhos e só pesam em PR já vermelho.
+
+**Custo medido (verificado, 28/11, com a `LOTE_DURO` do #1223):** de 1.990 arquivos de código em `server/src`,
+`my-app` e `scripts` (sem testes), 131 são sensíveis pelo predicado; 92 já casam a lista dura; **39 precisam de uma
+linha**, em `LOTE_DURO` ou em `LOTE_CONFERIDO`. Entre os 39: os 8 arquivos do A2 e do M1; falso positivo de nome
+(`AccountantAssignment*`, `*Assignment*`, `*SweepScheduler` casando `psc`, `AuthSplitLayout`); 8 arquivos
+`server/src/routes/docs/*.paths.ts` de rotas sensíveis; `RegisterPaymentDto.ts`; `scripts/smoke-migration-gate.mjs`;
+`lib/factory.ts`, `lib/nfe.ts`, `lib/nfeXml.ts`, `janelaEventos.ts`, `AccountingView.tsx` e `SaleDetailPanel.tsx`.
+
+Conteúdo inicial de `LOTE_CONFERIDO`: os arquivos que as respostas de F-MR-2 e F-MR-3 deixarem de fora e os falsos
+positivos, cada um com o motivo lido. Como
 `scripts/classe-risco*` está na lista dura, todo PR que mexer em `LOTE_DURO` ou em `LOTE_CONFERIDO` vai ao lote do dono.
 O teste roda no job `scripts-tests` que já existe (só `node`, sem `npm ci`).
 
@@ -254,8 +280,9 @@ Todos mudam quem mergeia sem o dono, ou reconciliam duas falas do dono. Nenhum f
 - **(b) Vale também para o fecho `integration/<slug>` → `main`**, quando todo PR de fase dentro dela teve PASS e o diff
   do fecho sai `lote: não`. Tira o dono do PR maior e mais arriscado do regime. Vai além do que foi respondido em 10/11
   e contra a letra do §1.7.
-- **(c) Não vale mais: a decisão de 25/11 substitui.** Todo vermelho segue no lote. A fase 2 não é executada, A1/A2
-  deixam de existir (o código do #1223 não entra) e M1/M2 são descartadas.
+- **(c) Não vale mais: a decisão de 25/11 substitui.** Todo vermelho segue no lote. A lista dura não entra: A2, M1
+  e M2 deixam de existir e as duas lacunas são descartadas. O A1 continua valendo na forma que a `main` já tem, e o
+  MR-12 o fecha em forma reduzida (fim de §3).
 
 ### F-MR-2 — "Transmissão e assinatura de DF-e": quais arquivos (achado A2)
 
@@ -264,14 +291,17 @@ Tabela de evidência em §2. A lista do #1223 já cobre `accounting/dfe/**`, emi
 - **(a) Só por nome, como no #1223.** Os três serviços que chamam a porta seguem `lote: não`.
 - **(b) Mais quem chama a porta e quem guarda segredo fiscal. (Recomendada)** Acrescenta `**/*iscalDocumentLifecycle*`,
   `**/*fceContingencia*`, `**/*iscalNumberVoid*` (cancelam, reenviam, transmitem contingência e inutilizam na SEFAZ) e
-  `**/*fceCsc*` (custódia do CSC, mesma classe do certificado que já está na lista). É a leitura do revisor. Montagem e
-  leitura do XML ficam fora, em `LOTE_CONFERIDO`, com o motivo "não chama a porta".
+  `**/*fceCsc*` (custódia do CSC, mesma classe do certificado que já está na lista). Os três serviços são a leitura do revisor;
+  o CSC é acréscimo deste BRIEF. Montagem, leitura e verificação do XML ficam fora, em `LOTE_CONFERIDO`, com o motivo
+  "não chama a porta nem assina".
 - **(c) Toda a cadeia do documento fiscal.** (b) mais `server/src/lib/**/nf*`, `**/nfeMontagem*`, `**/janelaEventos*`,
   `server/src/controllers/**/fiscalDocument*` e `server/src/routes/nfe.ts`. Quase todo PR de DF-e volta ao lote.
 
 ### F-MR-3 — "Auth", "pagamento" e "migração": sentido estreito ou largo (M1, `L-20261128-052006-9d20`)
 
-Uma resposta por palavra. Lembrete: estes arquivos são verdes sozinhos; a pergunta só pesa em PR já vermelho.
+Uma resposta por palavra. Lembrete: estes arquivos são verdes sozinhos; a pergunta só pesa em PR já vermelho. A
+coluna "estreito" já traz os acréscimos do agente que o F-MR-8 pergunta (`jwt`, `authController`, `authUtil`,
+`AuthContext`, `jobs/**/migrat*`).
 
 | Palavra | (a) Estreito, como no #1223 | (b) Largo (Recomendada nas três) |
 |---|---|---|
@@ -325,14 +355,27 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
   Opus low" (23/09) volta a valer sem exceção.
 - **(b) Mover o teste para outra população** (por exemplo, lacunas G4 do dreno). É decisão nova, com limiar a combinar.
 
+### F-MR-8 — Acréscimos do agente à lista dura, que a opção de 10/11 não cita
+
+- **Evidência.** A cédula do #1223 (`:57-65`) lista o que o agente pôs por conta própria, com a frase "O dono pode
+  tirar qualquer um". O dono nunca respondeu: o PR não entrou. São todos para o lado do lote.
+  1. A própria régua: `.github/**`, `scripts/classe-risco*`, `scripts/paralelo.mjs`.
+  2. Da condição 2 da faixa 1: `withAuth`, `DynamicTableService.ts`, `my-app/types/contracts/**`.
+  3. Auth largo: `server/src/lib/jwt*`, `authController`, `authUtils`, `authUtilityController`, `AuthContext`.
+  4. DF-e largo: `server/src/lib/nfse*`, telas `components/dfe/**`, cliente do assinador no FE.
+  5. `ChargeReceivable*` / `ReceivableCharge*` e `server/src/jobs/**/migrat*`.
+- **(a) Ficam os cinco grupos. (Recomendada)** Sem o grupo 1, um PR muda a régua e entra com o PASS do revisor.
+- **(b) O dono tira grupos pelo número.** O grupo tirado sai de `LOTE_DURO` e, com F-MR-4 = a, entra em
+  `LOTE_CONFERIDO` com o motivo "dono, <data>".
+
 ## 6. Fases, branch e o que a revisão da noite prova
 
 **Integração:** `integration/metodo-regua-de-merge`. São 2 PRs de fase com arquivos em comum (`CLAUDE.md`,
 `maestro.md`, a cédula). A `main` recebe um PR de fecho, que vai ao lote (toca `CLAUDE.md`, `.claude/**`, cédula e a
 própria régua). Não há PR-0 de contrato: o contrato de §4.1 e o prompt que o lê entram juntos, na fase 2.
 
-**Ordem:** fase 1 → fase 2. A fase 1 só espera F-MR-6 e F-MR-7; a fase 2 espera F-MR-1..5. Se a fase 1 tiver PASS e
-F-MR-1..5 ainda estiverem sem resposta, a maestro pergunta ao dono se a integração fecha só com a fase 1.
+**Ordem:** fase 1 → fase 2. A fase 1 só espera F-MR-6 e F-MR-7; a fase 2 espera F-MR-1..5 e F-MR-8. Se a fase 1 tiver PASS e
+os forks da fase 2 ainda estiverem sem resposta, a maestro pergunta ao dono se a integração fecha só com a fase 1.
 
 ### Fase 1 — PR `metodo: pausa, cbm, PROVA, OPS-006, geradoras, papéis` (MR-1..7)
 
@@ -341,10 +384,15 @@ uma remoção; a área é uma).
 
 O revisor deve conseguir provar:
 - `node --test scripts/*.test.mjs` → exit 0, sem o teste do `prova-runner`.
-- `git grep -n "prova-runner" -- .github scripts` → nenhuma linha.
+- `git grep -l "prova-runner"` → só os arquivos de registro listados no MR-4, mais `CONTRATO-DE-RETORNO.md` e
+  `TESTES.md` (que passam a citar a aposentadoria); nenhuma linha em `.github` nem em `scripts`.
+- `git grep -nE "Pergunte ao codebase-memory|cbm-primeiro para localizar|Consulte o codebase-memory" -- CLAUDE.md
+  docs/operating-manual/CLAUDE-RAIZ-DETALHE.md .claude/skills/sessao-feature` → nenhuma linha.
+- `git grep -nE "[Nn]ível leve|nível completo" -- CLAUDE.md .claude/skills` → nenhuma linha (com F-MR-6 respondido).
 - `git grep -n "Nunca escolha" -- .claude/skills/sessao-feature .claude/skills/sessao-correcao .claude/skills/sessao-instrumentacao`
   → nenhuma linha; `git grep -c "placeholder" --` nas três → pelo menos 1 em cada.
-- `git grep -n "executor.md" -- .claude/agents` → nenhuma linha.
+- `git grep -n "executor.md" -- .claude/agents` → nenhuma linha; `git grep -n "CONTRATO-DE-RETORNO" -- .claude/agents
+  docs/README.md` → nenhuma linha.
 - `node .claude/skills/skill-audit/skill-audit.mjs run` → 0 findings. `node scripts/plano-vault.mjs check` → íntegro.
 - `git diff --stat <base>..<head> -- scripts/classe-risco.mjs scripts/classe-risco.test.mjs` → vazio.
 - No `maestro.md`, `git diff` só toca a frase do brief de sessão (passo 3) e a linha "Isolada" (passo 3b).
@@ -371,8 +419,8 @@ O revisor deve conseguir provar (as reproduções são as do bloco de 28/11):
   pacotes:[{arquivo:'server/package.json', antes:'{"dependencies":{"express":"^4.18.2"}}',
   depois:'{"dependencies":{"express":"^5.3.0"}}'}]}).lote === true`; o mesmo para uma `duvida` (`"*"`) e para
   `pacotes: null`.
-- **Guarda (F-MR-4 = a):** tirar a entrada de um dos três serviços do A2 de `LOTE_DURO` → o teste de varredura fica
-  vermelho; restaurar → verde.
+- **Guarda (F-MR-4 = a):** tirar de `LOTE_DURO` a entrada de um dos três serviços do A2 e, em outra passada, a de
+  `login*` → o teste de varredura fica vermelho nas duas; restaurar → verde.
 - **Sabotagens do revisor de 28/11**, repetidas: `const lote = motivosLote.length > 0` → vermelho no caso "a lista dura
   não muda a classe de um PR verde"; sem a linha `['.claude/**', …]` → vermelho.
 - `node --test scripts/classe-risco.test.mjs` → exit 0; `skill-audit run` → 0 findings.
