@@ -151,7 +151,7 @@ nele e escolheu, nas quatro perguntas, a opção estrutural. Onde a onda 1 e est
   que ele entrega: usuário, contador, fisco, o dono como usuário. Não contam o desenvolvedor, o operador de runbook de
   desenvolvimento, quem lê log, nem o campo de API que a tela esconde: nesses casos, **escolha**. Vêm junto, adiantados da
   onda 3: a suspeita sem trecho vai à investigação antes da P1b (RF-12 em parte); e a violação que só nasce com uma
-  entrega planejada é SEM PROVA que depende da entrega (RF-06 em parte). Duas leituras do agente, ratificadas na onda 2b:
+  entrega planejada é SEM PROVA que depende da entrega (RF-06 em parte). Duas leituras do agente: (a) ratificada na onda 2b; (b) coberta pela opção escolhida na pergunta do PR da onda 2b, sem pergunta própria:
   (a) **toda** suspeita, com ou sem trecho, vai à investigação (R2 do §1); (b) "depende da entrega" se grava como
   `--bloqueio entrega:<fatia>`, porque o `--depende-de` só aceita ids de achado.
 - **BRIEF de branch confirmado (RF-03).** Cédula do dono que ratifica os forks de um BRIEF confirma o BRIEF inteiro, na
@@ -167,12 +167,14 @@ a opção estrutural. Onde a onda 2 e esta parte divergem, vale esta parte.
   `docs/accounting/fontes-oficiais/`, listado no `MANIFEST.md`, é prova `suspeita`, venha a citação de URL, dossiê ou
   BRIEF; o script confere, não o leitor. O `MANIFEST` ganhou a tabela "Texto versionado nesta pasta", com os 18 arquivos,
   a fonte e a data de cada um (lacuna L-20261128-172639-1620). Implementado na v12 (§2): o leitor declara `--nivel`
-  (RF-04) e o script decide a prova. 8085 e 101c seguem com o leitor.
+  (RF-04) e o script decide a prova. 8085 e 101c seguem com o leitor. **Desenho do agente, pendente do dono:** o nível
+  declarado pelo leitor (`--nivel`), `pesquisas-legais/` como norma por construção, `verificado` recusado contra norma
+  não salva e C3 com trecho obrigado a declarar o nível. O dono escolheu "o script confere"; o como é leitura do agente.
 - **Toda suspeita vai à investigação (R2).** Com ou sem trecho. Ratifica a leitura (a) acima, que o v11 já aplica.
 - **Código que só existe num PR ou numa `integration/<slug>` (P2 a P4).** A `main` segue como padrão. Quando o achado é
   sobre código que só existe num PR aberto ou numa integração, a árvore lê esse ref (com `ref`, como o BRIEF de branch na
   R1) e o achado leva `entrega:<PR>`; o dono é quem implementa o PR. SEM PROVA com `entrega:` fica para a fatia que ainda
-  não tem código em ref nenhum, o que ratifica a leitura (b) acima.
+  não tem código em ref nenhum; o texto da opção escolhida cobre a leitura (b) acima.
 - **RF-19, alcance pelo dado ou pela obrigação (e0a7, 437a).** O trecho alcança o mesmo dado ou a mesma obrigação em
   qualquer módulo, salvo exceção escrita (um BRIEF ou decisão que tira o caso do escopo). Substitui "caminhos irmãos do
   mesmo módulo ou BRIEF". Pela regra: e0a7 → PROPOSTA (o §9 do BRIEF da NFS-e Paulistana a deixa fora); 437a → DEFEITO

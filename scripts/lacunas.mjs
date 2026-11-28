@@ -618,6 +618,18 @@ export function normaListada(fonte, raiz = git(['rev-parse', '--show-toplevel'])
   });
 }
 
+// Onda 2b (RF-11 estendido): norma citada por dossiê, BRIEF ou cópia fora do MANIFEST não sustenta prova lida.
+// Pura sobre o achado já validado; devolve o motivo da recusa ou null. O MANIFEST lido é o da checkout (`raiz`), não o
+// do `ref` da fonte: ele registra o que está salvo aqui. Usada pelo `tipar` e pelas medições.
+export function recusaDeNorma(a, raiz = git(['rev-parse', '--show-toplevel'])) {
+  if (a.referencia?.nivel !== 'norma' || normaListada(a.referencia.fonte, raiz)) return null;
+  if (a.tipo === 'verificado') return `verificado contra norma exige o texto dela em ${PASTA_NORMAS}, listado no MANIFEST (${REGRA_ACHADO} §1b onda 2b)`;
+  if (a.prova !== 'suspeita') {
+    return `norma citada fora de ${PASTA_NORMAS} (ou fora da tabela "Texto versionado" do MANIFEST): ${a.referencia.fonte}; cite o arquivo salvo ou use --prova suspeita (${REGRA_ACHADO} §1b onda 2b)`;
+  }
+  return null;
+}
+
 export function validarAchado(c) {
   const a = {};
   if (!TIPOS.includes(c.tipo)) throw new Error(`--tipo <${TIPOS.join('|')}> ausente ou inválido (${c.tipo ?? 'vazio'}; ${REGRA_ACHADO})`);
@@ -711,13 +723,8 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   if (a.referencia?.conferido === 'externo' && a.prova !== 'suspeita') {
     throw new Error(`fonte fora do repositório (${a.referencia.fonte}) só vale com o texto salvo em docs/accounting/fontes-oficiais/; até lá --prova suspeita (${REGRA_ACHADO} §1b RF-11)`);
   }
-  // Onda 2b (RF-11 estendido): norma citada por dossiê, BRIEF ou cópia fora do MANIFEST também não sustenta prova lida.
-  if (a.referencia?.nivel === 'norma' && !normaListada(a.referencia.fonte, raiz, a.referencia.ref)) {
-    if (a.tipo === 'verificado') throw new Error(`verificado contra norma exige o texto dela em ${PASTA_NORMAS}, listado no MANIFEST (${REGRA_ACHADO} §1b onda 2b)`);
-    if (a.prova !== 'suspeita') {
-      throw new Error(`norma citada fora de ${PASTA_NORMAS} (ou fora da tabela "Texto versionado" do MANIFEST): ${a.referencia.fonte}; cite o arquivo salvo ou use --prova suspeita (${REGRA_ACHADO} §1b onda 2b)`);
-    }
-  }
+  const recusa = recusaDeNorma(a, raiz);
+  if (recusa) throw new Error(recusa);
   if (a.decisorRef) {
     a.decisorRef.conferido = conferirTrecho(a.decisorRef.fonte, a.decisorRef.trecho, raiz, a.decisorRef.ref);
     if (a.decisorRef.conferido !== true) throw new Error(`trecho do --decisor não conferido na fonte (R1: ${a.decisorRef.conferido}); sem trecho, o dono sai da tabela 3`);
