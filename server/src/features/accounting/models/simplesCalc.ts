@@ -405,16 +405,15 @@ export function apurar(entrada: ApuracaoInput, linhas: readonly LinhaLegal[]): A
         // CGSN 140 art. 21 III "a": a diferença vai "aos tributos federais da mesma faixa". De 2027 em diante, art. 21 III na
         // redação da Res. CGSN 196 art. 2º e LC 123 art. 18 § 1º-B I (red. LC 214 art. 517, incl. LC 227/2026): "entre os
         // tributos federais e o IBS". Quem diz se o IBS entra é a linha (`transfereAIbs`), não a forma da janela do RBT12.
-        // Pesos (F-196-1 a, dono, chat, 26/11/2026): a repartição da 6ª faixa, como a lei faz na 5ª; a 6ª não dá percentual
-        // ao IBS, então ele entra com peso 0 (X14 PR-3, dono 07/10: decide-se pela lei).
+        // Pesos (F-196-1 b, dono, chat, 28/11/2026, questionário; substitui o (a) de 26/11): o percentual efetivo que cada
+        // tributo já tem neste ponto do cálculo. Os federais pela 6ª, o IBS pela fórmula da 5ª, então o IBS recebe a parte
+        // dele mesmo sem percentual na repartição da 6ª. Até 2026, só os federais, o que dá a mesma proporção da repartição
+        // da 6ª. Assumido com lastro: PEDIDO-CONTADOR-2026-11-28-SIMPLES-ASSUMIDOS.md item 2.
         const excesso = sub(iss, BP(teto.percentualBp));
         pct.set('ISS', BP(teto.percentualBp));
-        const federais = (Object.entries(rep) as Array<[TributoSimples, number]>).filter(
-          ([t]) => t !== 'ISS' && t !== 'ICMS' && (t !== 'IBS' || teto.transfereAIbs),
-        );
-        const base = federais.reduce((s, [, v]) => s + v, 0);
-        for (const [t, v] of federais)
-          pct.set(t, add(pct.get(t) ?? q(0n), mul(excesso, q(BigInt(v), BigInt(base)))));
+        const pesos = [...pct.entries()].filter(([t]) => t !== 'ISS' && t !== 'ICMS' && (t !== 'IBS' || teto.transfereAIbs));
+        const base = pesos.reduce((s, [, v]) => add(s, v), q(0n));
+        for (const [t, v] of pesos) pct.set(t, add(v, mul(excesso, mul(v, q(base.d, base.n)))));
       } else if (faixa !== 5) {
         throw new SimplesRegraNaoRegulamentadaError(
           `teto do ISS excedido na ${faixa}ª faixa do Anexo ${anexo}: a nota do anexo só traz a repartição da 5ª faixa`,
