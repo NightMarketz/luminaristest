@@ -59,6 +59,8 @@
 //        [--risco nenhum|seguranca|dado|regulado] [--assunto C1..C5] [--reversibilidade D1..D5]
 //        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>|entrega:<nó|PR>] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
 //        [--fonte <arquivo da referência>] [--ref <branch onde ela vive>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
+//        [--nivel norma|adr|brief|nota]   (RF-04; obrigatório em C3 com trecho; norma só com prova lida se o arquivo está em
+//          docs/accounting/fontes-oficiais/ e na tabela "Texto versionado" do MANIFEST; senão --prova suspeita. Onda 2b)
 //        [--busca "<termos e pastas procurados>"]   (obrigatória quando a P1 respondeu não: escolha, proposta, aberta sem trecho)
 //        [--atomica nao --dividir "<as alegações separadas>"]
 //   node scripts/lacunas.mjs dividir <id> --parte-a "<o quê>" --parte-b "<o quê>" --motivo "<por quê>"   (regra 0)
@@ -77,7 +79,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 11;
+export const VERSAO = 12;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -533,6 +535,12 @@ export const ASSUNTOS = ['C1', 'C2', 'C3', 'C4', 'C5'];
 export const REVERSIBILIDADES = ['D1', 'D2', 'D3', 'D4', 'D5'];
 // Tipos que afirmam algo contra uma referência escrita: exigem a fonte e o trecho (P1 = sim).
 const TIPOS_COM_TRECHO = ['defeito', 'ausencia', 'sem-prova', 'verificado'];
+// Níveis do RF-04 (§1b): norma legal > ADR (cédula, base ratificada, regra do repo) > BRIEF ratificado > dossiê, nota, comentário.
+export const NIVEIS_REF = ['norma', 'adr', 'brief', 'nota'];
+// Onda 2b (dono, 28/11): norma só sustenta prova lida com o texto em fontes-oficiais/, listado no MANIFEST. Dossiê de
+// pesquisa legal é norma por construção (o texto dele é norma copiada), qualquer que seja o nível declarado.
+export const PASTA_NORMAS = 'docs/accounting/fontes-oficiais/';
+const PASTAS_DE_NORMA = [PASTA_NORMAS, 'pesquisas-legais/'];
 
 export function maisRestritivo(tipos) {
   const ts = lista(tipos).filter((t) => ORDEM_RESTRITIVA.includes(t));
@@ -585,6 +593,29 @@ export function conferirTrecho(fonte, trecho, raiz = git(['rev-parse', '--show-t
   const arq = join(raiz, arquivoDe(fonte));
   if (!existsSync(arq)) return false;
   return sp(readFileSync(arq, 'utf8')).includes(sp(trecho));
+}
+
+// Onda 2b: a norma citada está salva e listada? Lê a tabela "Texto versionado nesta pasta" do MANIFEST (no mesmo ref).
+export function normaListada(fonte, raiz = git(['rev-parse', '--show-toplevel']), ref = '') {
+  const f = arquivoDe(String(fonte ?? '')).replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!f.startsWith(PASTA_NORMAS) || !raiz) return false;
+  const nome = f.slice(PASTA_NORMAS.length);
+  if (!nome || nome.includes('/') || ['MANIFEST.md', 'LEIA-ME.md'].includes(nome)) return false;
+  const manifesto = `${PASTA_NORMAS}MANIFEST.md`;
+  let txt = '';
+  try {
+    txt = ref ? execFileSync('git', ['-C', raiz, 'show', `${ref}:${manifesto}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      : readFileSync(join(raiz, manifesto), 'utf8');
+  } catch { return false; }
+  const ini = txt.indexOf('## Texto versionado nesta pasta');
+  if (ini < 0) return false;
+  const fim = txt.indexOf('\n## ', ini + 1);
+  const secao = txt.slice(ini, fim < 0 ? undefined : fim);
+  // Linha da tabela com o arquivo na 1ª coluna, uma fonte e uma data (AAAA-MM-DD) preenchidas.
+  return secao.split(/\r?\n/).some((l) => {
+    const cols = l.split('|').map((x) => x.trim());
+    return cols[1] === `\`${nome}\`` && cols.length >= 6 && cols[3] && /^\d{4}-\d{2}-\d{2}$/.test(cols[4]);
+  });
 }
 
 export function validarAchado(c) {
@@ -647,6 +678,21 @@ export function validarAchado(c) {
       ...(c.trecho ? { trecho: String(c.trecho) } : {}),
       ...(c.pergunta ? { pergunta: String(c.pergunta) } : {}) };
   }
+  // Nível da referência (RF-04). Fonte em fontes-oficiais/ ou num dossiê de pesquisa legal é norma; C3 com trecho declara.
+  if (c.nivel !== undefined && !NIVEIS_REF.includes(c.nivel)) throw new Error(`--nivel inválido: ${c.nivel} (${NIVEIS_REF.join(' · ')})`);
+  if (c.nivel !== undefined && !(c.fonte && c.trecho)) throw new Error('--nivel é o nível do trecho citado: exige --fonte e --trecho');
+  if (c.fonte && c.trecho) {
+    const f = arquivoDe(String(c.fonte)).replace(/\\/g, '/').replace(/^\.\//, '');
+    const deNorma = PASTAS_DE_NORMA.some((p) => f.startsWith(p));
+    if (deNorma && c.nivel !== undefined && c.nivel !== 'norma') {
+      throw new Error(`fonte ${c.fonte} é texto de norma: --nivel norma, não ${c.nivel} (${REGRA_ACHADO} §1b onda 2b)`);
+    }
+    const nivel = deNorma ? 'norma' : c.nivel;
+    if (!nivel && c.assunto === 'C3') {
+      throw new Error(`assunto C3 com trecho exige --nivel <${NIVEIS_REF.join('|')}>: norma citada só vale salva em ${PASTA_NORMAS} (${REGRA_ACHADO} §1b onda 2b)`);
+    }
+    if (nivel) a.referencia.nivel = nivel;
+  }
   if (c.atomica === false || c.atomica === 'nao') {
     if (!c.dividir || !String(c.dividir).trim()) throw new Error('--atomica nao exige --dividir com as alegações separadas (regra 0)');
     a.atomica = false; a.dividir = String(c.dividir);
@@ -664,6 +710,13 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   // Fonte fora do repositório não sustenta prova lida: até salvar o texto, a prova é suspeita (R2: a investigação salva).
   if (a.referencia?.conferido === 'externo' && a.prova !== 'suspeita') {
     throw new Error(`fonte fora do repositório (${a.referencia.fonte}) só vale com o texto salvo em docs/accounting/fontes-oficiais/; até lá --prova suspeita (${REGRA_ACHADO} §1b RF-11)`);
+  }
+  // Onda 2b (RF-11 estendido): norma citada por dossiê, BRIEF ou cópia fora do MANIFEST também não sustenta prova lida.
+  if (a.referencia?.nivel === 'norma' && !normaListada(a.referencia.fonte, raiz, a.referencia.ref)) {
+    if (a.tipo === 'verificado') throw new Error(`verificado contra norma exige o texto dela em ${PASTA_NORMAS}, listado no MANIFEST (${REGRA_ACHADO} §1b onda 2b)`);
+    if (a.prova !== 'suspeita') {
+      throw new Error(`norma citada fora de ${PASTA_NORMAS} (ou fora da tabela "Texto versionado" do MANIFEST): ${a.referencia.fonte}; cite o arquivo salvo ou use --prova suspeita (${REGRA_ACHADO} §1b onda 2b)`);
+    }
   }
   if (a.decisorRef) {
     a.decisorRef.conferido = conferirTrecho(a.decisorRef.fonte, a.decisorRef.trecho, raiz, a.decisorRef.ref);
@@ -846,7 +899,7 @@ function main() {
     } else {
       console.log(linha(tipar(f._[0], { tipo: f.tipo, prova: f.prova, risco: f.risco, assunto: f.assunto,
         reversibilidade: f.reversibilidade, bloqueio: f.bloqueio, dependeDe: f.dependeDe, fonte: f.fonte, trecho: f.trecho,
-        pergunta: f.pergunta, ref: f.ref, busca: f.busca, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
+        pergunta: f.pergunta, ref: f.ref, nivel: f.nivel, busca: f.busca, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
         decisorTrecho: f.decisorTrecho, decisorRef: f.decisorRef, motivo: f.motivo, por: f.por })));
     }
   } else if (cmd === 'reescrever') {

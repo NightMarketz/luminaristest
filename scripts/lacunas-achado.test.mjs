@@ -194,8 +194,50 @@ test('RF-11 (alternativa do dono): fonte fora do repositório só sustenta prova
   assert.equal(s.achado.referencia.conferido, 'externo'); assert.match(s.achado.dono, /^investigação/);
   mkdirSync(join(raiz, 'docs', 'accounting', 'fontes-oficiais'), { recursive: true });
   writeFileSync(join(raiz, 'docs', 'accounting', 'fontes-oficiais', 'LC-123.txt'), 'Art. 18. O valor devido mensalmente\n');
+  manifesto(raiz, ['| `LC-123.txt` | LC 123/2006 | `lc-123-2006` | 2026-10-07 |']);
   const ok = tipar(l.id, { ...c, fonte: 'docs/accounting/fontes-oficiais/LC-123.txt', trecho: 'O valor devido mensalmente', prova: 'apontado' }, dir, new Date(), raiz);
   assert.equal(ok.achado.referencia.conferido, true); assert.equal(ok.achado.dono, 'implementador');
+  assert.equal(ok.achado.referencia.nivel, 'norma', 'fonte em fontes-oficiais/ é norma sem precisar declarar');
+});
+
+function manifesto(raiz, linhas) {
+  const pasta = join(raiz, 'docs', 'accounting', 'fontes-oficiais');
+  mkdirSync(pasta, { recursive: true });
+  writeFileSync(join(pasta, 'MANIFEST.md'), ['# Fontes oficiais', '', '## Texto versionado nesta pasta', '',
+    '| arquivo | o que é | fonte | data |', '|---|---|---|---|', ...linhas, '', '## URLs de origem', '', '| `fora.txt` | x | y | 2026-01-01 |', ''].join('\n'));
+}
+
+test('onda 2b: norma só sustenta prova lida salva em fontes-oficiais/ e listada no MANIFEST', () => {
+  const dir = nova(), raiz = repo(); const l = adicionar(bug, dir);
+  const pasta = join(raiz, 'docs', 'accounting', 'fontes-oficiais');
+  mkdirSync(pasta, { recursive: true });
+  for (const n of ['LISTADA.txt', 'SEM-DATA.txt', 'fora.txt', 'SOLTA.txt']) writeFileSync(join(pasta, n), 'Art. 1º O imposto incide\n');
+  manifesto(raiz, ['| `LISTADA.txt` | lei | `lei-x` | 2026-10-07 |', '| `SEM-DATA.txt` | lei | `lei-y` | ontem |']);
+  mkdirSync(join(raiz, 'pesquisas-legais', 'dossie'), { recursive: true });
+  writeFileSync(join(raiz, 'pesquisas-legais', 'dossie', 'D01.md'), 'Art. 1º O imposto incide\n');
+  writeFileSync(join(raiz, 'docs', 'BRIEF.md'), 'Pela lei: Art. 1º O imposto incide\n');
+  const c = (fonte, extra = {}) => ({ tipo: 'defeito', prova: 'apontado', assunto: 'C3', fonte, trecho: 'O imposto incide', motivo: 'x', ...extra });
+  const F = 'docs/accounting/fontes-oficiais/';
+  assert.equal(tipar(l.id, c(F + 'LISTADA.txt'), dir, new Date(), raiz).achado.dono, 'implementador');
+  for (const n of ['SEM-DATA.txt', 'fora.txt', 'SOLTA.txt']) {
+    assert.throws(() => tipar(l.id, c(F + n), dir, new Date(), raiz), /MANIFEST/, `${n}: sem linha válida na tabela`);
+  }
+  assert.throws(() => tipar(l.id, c('pesquisas-legais/dossie/D01.md'), dir, new Date(), raiz), /MANIFEST/, 'dossiê é norma por construção');
+  assert.throws(() => tipar(l.id, c('pesquisas-legais/dossie/D01.md', { nivel: 'nota' }), dir, new Date(), raiz), /--nivel norma/);
+  assert.throws(() => tipar(l.id, c('docs/BRIEF.md', { nivel: 'norma' }), dir, new Date(), raiz), /MANIFEST/, 'norma citada por BRIEF');
+  const s = tipar(l.id, c('docs/BRIEF.md', { nivel: 'norma', prova: 'suspeita' }), dir, new Date(), raiz);
+  assert.match(s.achado.dono, /^investigação/);
+  assert.throws(() => tipar(l.id, { tipo: 'verificado', assunto: 'C3', fonte: 'docs/BRIEF.md', trecho: 'O imposto incide', nivel: 'norma', motivo: 'x' }, dir, new Date(), raiz), /verificado contra norma/);
+  assert.equal(tipar(l.id, c('docs/BRIEF.md', { nivel: 'brief' }), dir, new Date(), raiz).achado.referencia.nivel, 'brief', 'o BRIEF como decisão (não como cópia da lei) segue valendo');
+});
+
+test('onda 2b: C3 com trecho declara --nivel; nível inválido ou sem trecho é recusado', () => {
+  const base = { tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y' };
+  assert.throws(() => validarAchado({ ...base, assunto: 'C3' }), /--nivel/);
+  assert.equal(validarAchado({ ...base, assunto: 'C3', nivel: 'adr' }).referencia.nivel, 'adr');
+  assert.doesNotThrow(() => validarAchado({ ...base, assunto: 'C1' }), 'fora do C3 o nível é opcional');
+  assert.throws(() => validarAchado({ ...base, nivel: 'lei' }), /--nivel inválido/);
+  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', busca: 'decisoes/', nivel: 'norma' }), /exige --fonte e --trecho/);
 });
 
 test('RF-10 parcial adiantado: reescrever guarda o texto antigo e o que saiu, sem transição nem prazo novo', () => {
