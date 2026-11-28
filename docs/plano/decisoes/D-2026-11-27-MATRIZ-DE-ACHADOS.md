@@ -226,22 +226,29 @@ a opção estrutural. Onde a onda 2b e esta parte divergem, vale esta parte.
 ### Onda 2d (dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 5)
 
 O dono viu cada grupo de células da medição 5 (§1c) com a hesitação escrita dos leitores e escolheu, nas oito perguntas,
-a opção estrutural. Onde a onda 2c e esta parte divergem, vale esta parte. **Ainda não implementado no script.**
+a opção estrutural. Onde as ondas anteriores e esta parte divergem, vale esta parte (as emendas vão nomeadas em cada
+item). **Ainda não implementado no script.**
 
 - **Lei que cobre o caso vence o BRIEF que o decide (6052, 8536).** O nível maior vence (RF-04): o trecho é a lei. Até o
   texto dela entrar em `docs/accounting/fontes-oficiais/`, a prova é `suspeita`, e a investigação salva o texto. O BRIEF só
   é o trecho quando nenhuma norma cobre o caso.
 - **Prova só onde há código lido (3f5b, 1ccb).** A prova (`reproduzido · apontado · suspeita`) existe só nos tipos que
   leem código (P2 a P4: defeito, ausência, sem prova, verificado). Referência aberta, proposta e escolha não levam prova:
-  o dono sai da tabela 3 ou do PO, e o script não aceita prova nesses tipos.
+  o dono sai da tabela 3 ou do PO, e o script não aceita prova nesses tipos. Emenda o "toda suspeita vai à investigação"
+  da onda 2b e a leitura (a) da onda 2: nesses três tipos não há suspeita a investigar.
 - **BC-7: falha e sucesso no mesmo commit (5fe6).** Falha e sucesso no mesmo commit, lidos no log, são DEFEITO
   `apontado`. Uma falha sem a execução que passou é `suspeita`, e a investigação roda de novo.
 - **A P2 lê a peça que o trecho nomeia (15b2, de40, 8502).** A P2 lê a peça que o trecho manda fazer (o assinador do
   AL-PR-5, o motor do SIMULACAO-CENARIO). Código parecido noutro lugar (página congelada, outro caminho) não conta. A peça
   tem código com a regra errada → DEFEITO com `entrega:`; não tem código em ref nenhum → SEM PROVA com `entrega:` (onda 2b).
+  Refina a "violação latente é DEFEITO" da onda 2c: o código lido é o da peça nomeada.
 - **Exclusão de escopo de BRIEF não afasta trecho de nível maior (e397, 6ef4, f153).** A exclusão só diz quando o BRIEF
   entrega (RF-04). O achado é DEFEITO ou AUSÊNCIA contra a linha da base ou a lei, com `entrega:<incremento>` quando o
-  BRIEF já o planeja para outro incremento.
+  BRIEF já o planeja para outro incremento. **Leitura do agente, pendente do dono:** emenda o RF-19 da onda 2b ("salvo
+  exceção escrita, um BRIEF ou decisão que tira o caso do escopo"): a exceção escrita só afasta trecho de nível igual ou
+  menor. Efeito no exemplo da onda 2b: o e0a7 deu PROPOSTA porque o §9 do BRIEF da NFS-e Paulistana deixa o caso fora,
+  mas o F-MCE-2 está numa cédula do dono (`D-2026-10-02-MAPA-COBERTURA-FORKS`, nível ADR); pela onda 2d, o e0a7 passaria
+  a DEFEITO ou AUSÊNCIA com `entrega:`.
 - **Artefato que uma referência manda produzir é código (8c22, 9f8e).** Quando uma referência manda produzir o artefato
   (o VERIFICACAO-LEGAL manda o dossiê, o BRIEF manda a reaplicação), erro ou falta nele é DEFEITO ou AUSÊNCIA de
   documentação, mesmo sem chegar ao usuário. A regra da ferramenta de processo (onda 2b) fica para o que nenhuma
@@ -357,7 +364,9 @@ como 3º recurso da R1. **Tipo 73% (kappa 0,64), dono derivado 73% (kappa 0,66):
 permite.**
 
 Pré-registrado:
-- nenhuma saída seria recusada pelo `tipar` (0 de 120), e o dono "na volta" também dá 73%;
+- nenhuma saída seria recusada pelas checagens do `tipar` que o script reproduz (norma fora dos 18, nível trocado, C3 sem
+  nível, BLOQUEIO inválido: 0 de 120), e o dono "na volta" também dá 73%; as outras checagens do `tipar` (R3, trecho
+  obrigatório por tipo) não foram reproduzidas;
 - o nível concorda em 82% dos 39 pares com trecho;
 - norma citada 16 vezes, todas aceitas;
 - R1: 85 de 85 trechos conferidos;
@@ -372,8 +381,8 @@ Quatro células fecham e três abrem (fc2b, 6827, 9d20, em que as duas leituras 
 Diferenças de protocolo em relação à medição 4:
 - o prompt dos leitores foi gravado com hash;
 - a cópia da caixa saiu da pasta dos leitores, e o prompt proibiu ler a saída do outro leitor, a caixa e `.git/lacunas`;
-- um leitor (B, lote 2) gravou fora da saída um script que confere os próprios trechos (`chk2.cjs`, só lê o próprio
-  arquivo e o git);
+- um leitor (B, lote 2, pelo horário do arquivo) gravou fora da saída um script que confere os próprios trechos
+  (`chk2.cjs`, só lê o próprio arquivo e o git);
 - nenhum `git fetch` depois do meu (o `FETCH_HEAD` da worktree é das 21:44 UTC), e a worktree ficou sem mudança.
 
 As 16 células, pela hesitação escrita:
@@ -492,6 +501,8 @@ e a matriz nova não fala de prioridade.
 - Feitos em 28/11: `MANIFEST.md` completo (lacuna 1620), `lacunas.mjs` v12, medição 4 (§1c, gate vermelho, 80%).
 - Onda 2c decidida pelo dono em 28/11 (questionários sobre as 12 células da medição 4; §1b, fim); v13.
 - Medição 5 feita (§1c, gate vermelho, 73%). Onda 2d decidida pelo dono em 28/11 (questionários sobre as 16 células;
-  §1b, fim), ainda sem script.
+  §1b, fim), ainda sem script. Leitura do agente, pendente do dono: a exceção de escopo do RF-19 (onda 2b) só afasta
+  trecho de nível igual ou menor, o que muda o exemplo e0a7 (§1b, onda 2d). As normas que os leitores citaram fora dos 18
+  foram à caixa (L-20261128-222456-e3f2).
 - **Próximo:** `lacunas.mjs` v14 com a onda 2d (prova recusada em referência aberta, proposta e escolha; o resto é regra de
   leitura); depois, medição 6 com outros 60 não finais, sem repetir nenhum dos 300 das medições 1 a 5, mesmo gate. As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.
