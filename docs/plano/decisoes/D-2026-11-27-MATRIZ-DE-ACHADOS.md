@@ -1,0 +1,192 @@
+---
+id: "D-2026-11-27-MATRIZ-DE-ACHADOS"
+tipo: "decisao"
+dominio: "processo"
+titulo: "Todo achado da caixa recebe um tipo contra uma referência escrita (defeito, ausência, sem prova, referência aberta, proposta), com dono derivado; soma-se à matriz de 25/11"
+estado: "decided"
+autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3."
+atualizado: "2026-11-28"
+---
+# D-2026-11-27-MATRIZ-DE-ACHADOS
+
+**Estado:** `decided` quanto à matriz (texto do dono, §1). A integração com a
+[D-2026-11-25-MATRIZ-DE-LACUNAS](D-2026-11-25-MATRIZ-DE-LACUNAS.md) é aditiva (§3) e o que fica para o dono está em §4.
+Implementação: `scripts/lacunas.mjs` v10 (`tipar`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
+`scripts/lacunas-achado.test.mjs`.
+
+**Por quê:** a matriz de 25/11 mede o tamanho do dano (gravidade, exposição, detecção) e deriva a prioridade, mas a
+`classe` (defeito · débito · spec · feature · fork · gate) não diz **contra o quê** o achado é um achado, nem quem o
+resolve. A matriz nova ancora cada achado num trecho escrito e conferível, e o dono sai do tipo, não da escolha.
+
+## 1. A matriz (texto do dono, 27/11; o nome próprio foi trocado por "dono")
+
+REFERÊNCIA = qualquer fonte escrita e citável: spec, ADR, regra do repo, baseline de segurança, norma legal.
+
+**0. Atomicidade.** Um achado = uma alegação contra uma referência. Se a descrição precisa de "e" ou "porque falta"
+ligando duas alegações, divida em dois achados e ligue com DEPENDE_DE.
+
+**1. Tipo** (responda em ordem; a primeira que fechar decide)
+- P1. Consigo colar o trecho da referência que cobre este comportamento? Não, ou dois trechos se contradizem → P1b. Sim → P2.
+- P1b. O incremento pode ser fechado sem responder isto? Não → REFERÊNCIA ABERTA. Sim, e alguém fora do código notaria a
+  mudança → PROPOSTA. Sim, e ninguém notaria → não é achado: escolha de implementação, decide e anota (C4 com negativa nomeada).
+- P2. Existe código que implementa o trecho? Não → AUSÊNCIA. Sim → P3.
+- P3. O código faz o que o trecho diz? Não (teste falha) → DEFEITO. Não sei → PROVA = suspeita, vai para investigação. Sim → P4.
+- P4. Existe teste que falharia se o código parasse de fazer isso? Não → SEM PROVA. Sim → não é achado; registra como verificado.
+
+**2. Tipo × ação**
+
+| Tipo | Prova obrigatória | Dono | Agente sozinho (D1–D2) |
+|---|---|---|---|
+| DEFEITO | trecho + arquivo:linha + teste que falha | implementador | corrige; o teste fica como regressão |
+| AUSÊNCIA | trecho + busca mostrando que não há código | implementador | implementa se está no incremento ativo; senão, fila |
+| SEM PROVA | trecho + código + teste inexistente ou mutante vivo | agente de teste | escreve o teste; se falhar, abre DEFEITO novo |
+| REFERÊNCIA ABERTA | a pergunta sem resposta (ou os dois trechos em conflito) + o que o código faz hoje | dono da referência (tabela 3) | nunca decide; pergunta fechada A/B com recomendação e default declarado; segue no que não depende |
+| PROPOSTA | declaração de que nada é violado + ganho + custo | PO | não implementa; vai para lote de revisão |
+
+D3 = uma pergunta com recomendação. D4–D5 = para até confirmação nomeada.
+
+**3. Dono da referência** (derivado do assunto, nunca escolhido)
+
+| Assunto | Dono | Como chega |
+|---|---|---|
+| Negócio e operação (C1, C2) | dono | pergunta fechada |
+| UI e UX (C5) | dono | pergunta com a tela |
+| Técnica reversível (C4, D1–D2) | agente | decide e anota |
+| Técnica irreversível (C4, D4–D5: modelo de dados, auth, migração, concorrência) | revisão adversária + revisor técnico humano | o dono recebe só a consequência em linguagem de negócio |
+| Regulado (C3) | parecer do agente com o trecho da norma | duas leituras razoáveis → handoff ao profissional |
+
+**4. Campos que não são categoria:** BLOQUEIO (nenhum · decisão:<dono> · insumo:<credencial, API de terceiro, dado real,
+ambiente> · achado:<id>) · DEPENDE_DE (ids) · RISCO (nenhum · segurança · dado · regulado) · PROVA (reproduzido · apontado · suspeita).
+
+**5. Regras**
+- R1. Toda citação é conferida por busca literal no arquivo. Trecho não encontrado = achado reprovado.
+- R2. Suspeita vai para investigação (modelo barato, uma rodada): promove ou descarta. Nunca vai para humano.
+- R3. RISCO = segurança fura a fila, bloqueia merge e não pode ser PROPOSTA. Só um segundo modelo pode reclassificar.
+- R4. Na dúvida entre tipos, vence o mais restritivo: REFERÊNCIA ABERTA > DEFEITO > AUSÊNCIA > SEM PROVA > PROPOSTA.
+- R5. Achado malformado volta uma vez ao autor. Na segunda falha vai para TRIAGEM com pergunta fechada ao dono. Não existe achado sem dono.
+- R6. "Lacuna" passa a significar apenas REFERÊNCIA ABERTA.
+
+C1–C5 e D1–D5: a matriz não os define. A leitura usada aqui é **inferida** da tabela 3 e da régua C×D citada no repo
+(`CEDULA-DECISAO-2026-09-03-modulos.md` §209, memória do `checkpoint-handler`): C = assunto (C1 negócio · C2 operação ·
+C3 regulado · C4 técnica · C5 UI/UX), D = reversibilidade (D1–D2 o agente decide · D3 uma pergunta com recomendação ·
+D4–D5 para até confirmação nomeada). A definição original não foi achada no repo.
+
+## 1b. Onda 1 dos refinamentos (dono, chat, 2026-11-28)
+
+Vêm do estudo caso a caso de 28/11: os 333 não finais relidos às cegas com o texto do §1 deram o mesmo tipo em 164
+(49%) e o mesmo dono derivado em 64%. O dono aceitou o estudo, mandou aplicar os refinamentos **em ondas** e medir
+antes da onda 2 (§1c). **Nenhuma das duas leituras entra na caixa ainda.** Onde a letra do §1 e esta seção divergem,
+vale esta seção.
+
+- **RF-01, comportamento quebrado sem trecho (P1 e P1b).** A
+  [BASE-DE-COMPORTAMENTO](../../operating-manual/BASE-DE-COMPORTAMENTO.md) (BC-1..BC-8, mais o baseline de segurança
+  BS-1..BS-8) é **rascunho**: o dono ratifica linha a linha. Linha ratificada vale como referência onde não há spec:
+  comportamento que a viola responde **sim** na P1 e segue a árvore, com a linha como trecho.
+- **RF-15 (coberto pelo RF-01).** Segurança sem outro trecho é DEFEITO contra a linha BS que ela viola.
+- **RF-02, prova do DEFEITO (P3 e tabela 2).** DEFEITO entra com prova `apontado` (arquivo:linha lido). Na P3, "não"
+  vale para o teste que falha e para o código lido que contradiz o trecho. O teste que falha é critério de **saída**
+  (quem corrige o escreve antes, como a `sessao-instrumentacao` antes da `sessao-correcao`). `suspeita` (R2) fica para
+  quando nem a leitura fecha.
+- **RF-03, versão da referência (P1).** O achado se tipa contra a referência **vigente hoje**. **Ratificado = mergeado
+  na `main` ou confirmado pelo dono.** BRIEF de branch não mergeada só conta se o dono o confirmou. O agente não
+  ratifica trecho nascido do próprio achado. Quando a referência ratificada nova já responde o achado, ele é retipado;
+  se nada mais falta, fecha.
+- **RF-04, referência defasada ou em conflito (P1), com o ajuste do dono.** Níveis: **norma legal > ADR > BRIEF
+  ratificado > dossiê, nota, comentário.** Dentro do mesmo nível, o trecho ratificado mais novo vence o mais velho e o
+  trecho vencido vira DEFEITO de documentação, com a medida (git, gh, o próprio código) como prova. **Nível menor contra
+  nível maior é REFERÊNCIA ABERTA**: um documento novo descuidado não revoga uma decisão de nível acima. Leitura do
+  agente, a confirmar: decisão do dono (`docs/plano/decisoes/`) e linha ratificada da base ficam no nível de ADR.
+- **RF-05, o quê escrito, o conserto não (R4 e regra 0).** A R4 só desempata tipos **da mesma alegação**. "O código viola
+  o trecho" e "como corrigir" são duas: DEFEITO (ou AUSÊNCIA) com `--depende-de` a REFERÊNCIA ABERTA sobre o conserto,
+  ou com `--bloqueio decisao:<dono>`. O defeito segue visível na fila do implementador, bloqueado.
+- **RF-08, tabela 2 × tabela 3.** C4 com D1–D2 não é REFERÊNCIA ABERTA: é `escolha` (o agente decide e anota); o script
+  recusa a combinação. REFERÊNCIA ABERTA técnica começa no D3. PROPOSTA com D4–D5 passa pela revisão adversária antes
+  do lote do PO. Decisor nomeado na própria referência (`--decisor`, ex.: o contador) vence a tabela 3.
+- **RF-13, C e D por escrito.** C = assunto: C1 negócio · C2 operação · C3 regulado · C4 técnica · C5 UI e UX. Quando
+  o assunto muda um valor fiscal ou contábil legal, **C3 vence C4 e C5**. D = **custo de desfazer o conserto**, não o
+  tamanho do dano: D1 um revert desfaz tudo e nada foi gravado fora do código · D2 um revert desfaz, com ajuste local
+  de configuração ou de dado de desenvolvimento · D3 desfazer muda contrato que outro módulo ou tela consome, ou exige
+  migração reversível · D4 desfazer exige migrar dado do usuário, ou o conserto toca modelo de dados, auth ou
+  concorrência · D5 não se desfaz (efeito fora do sistema: documento fiscal emitido, mensagem enviada, dado exposto).
+  As faixas D1–D5 são texto do agente, a confirmar.
+- **RF-21, código que faz só parte (P2 e P3).** Existe código no caminho e ele não cumpre o trecho, inteiro ou em
+  parte → DEFEITO. AUSÊNCIA só quando não há código nenhum para o trecho. O contrário feito de propósito, com o conserto
+  já planejado, é DEFEITO com BLOQUEIO (o valor `entrega:` chega com o RF-09, na onda 2).
+
+## 1c. Medição antes da onda 2 (dono, chat, 2026-11-28)
+
+60 não finais sorteados; mesmo modelo e mesmas instruções; duas leituras cegas com a matriz antiga (§1) e duas com a
+nova (§1 + §1b). Reporta a concordância de tipo e de **dono derivado**, por tipo. **Gate do roteamento: 90% de
+concordância no dono.** Abaixo disso, as células que divergem vão ao dono antes de qualquer regra nova. Onda 2: RF-07,
+RF-09, RF-19 e RF-11 pela alternativa (norma só vale como referência com o texto oficial salvo em `fontes-oficiais/`,
+com fonte e data; antes disso a prova é `suspeita`). Onda 3: RF-06, RF-10, RF-12, RF-14, RF-18, RF-20, RF-16 com trava
+(fechamento que cita PR ou correção não pode ter tipo `escolha`; retipa no fechamento) e RF-17 com ajuste (dividir só é
+obrigatório quando as alegações têm tipo ou dono diferentes).
+
+**Resultado (28/11): gate vermelho.** 60 não finais sorteados (semente 20261128), 8 leituras de 30 com o mesmo modelo
+(Opus), instruções idênticas dentro de cada braço. Antiga × antiga: tipo 73% (kappa 0,65), dono derivado 77% (kappa
+0,69). Nova × nova: tipo 83% (kappa 0,75), dono derivado 82% (kappa 0,72): no roteamento a diferença é de 3 casos em
+60, dentro do ruído. O braço novo leu as linhas da base **como se ratificadas** (15 leituras a usam como fonte); hoje,
+pelo RF-03, nenhuma vale, e os números dele dependem de ratificá-las como estão. 11 pares com dono diferente na matriz
+nova, por célula, no relatório da sessão; nenhuma regra nova até o dono vê-los. O `decisor` foi preenchido com "dono" em
+13 das 26 leituras de referência aberta, e só numa das duas leituras de 473a, b9e7, 0523 e dff4: o RF-08 virou escolha
+livre de dono. A fila do dono não encolheu na amostra (12–13 de 60 na antiga; 14–16 na nova, 14 sem o `decisor`). R1:
+218 de 221 trechos conferidos; os 3 que falharam citam decisão que só existe noutra branch, sem `ref`.
+
+## 2. Como o script grava
+
+- Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
+  `referencia { fonte, trecho, pergunta, conferido }`, `atomica`/`dividir` e `dono` (derivado, tabela 3). Cada tipagem
+  entra em `tipagens` com o motivo.
+- Tipos aceitos: `defeito · ausencia · sem-prova · referencia-aberta · proposta`, mais `escolha` (P1b, ninguém notaria),
+  `verificado` (P4) e `triagem` (R5).
+- **Dono derivado** (`donoDoAchado`): defeito e ausência → implementador; sem prova → agente de teste; proposta → PO;
+  referência aberta pela tabela 3 — C1, C2 e C5 → dono; C3 → parecer do agente com o trecho da norma; C4 com D1–D2 →
+  agente; C4 com D4–D5 → revisão adversária; **C4 com D3 ou sem D → dono, uma pergunta com recomendação** (a tabela 3 não
+  cobre o D3 técnico; vale a linha "D3 = uma pergunta com recomendação").
+- **v10 (§1b RF-08):** `tipar` recusa referência aberta C4 com D1–D2 (é `escolha`); proposta com D4–D5 vai à revisão
+  adversária antes do PO; `--decisor <quem>` grava o decisor que a própria referência nomeia e ele vence a tabela 3.
+  `--risco` segue enum (`nenhum · seguranca · dado · regulado`): a grafia com acento é recusada, não vira valor novo.
+- **R1** é do script: `tipar` procura o trecho literal no arquivo da fonte (só o espaço em branco colapsa) e grava
+  `conferido: true | false | "externo"` (fonte fora do repositório). Referência que vive noutra branch leva `ref` e é
+  lida com `git show ref:fonte`. O `pulso` conta os `R1 ✗`.
+- **R3** é do script: `risco seguranca` com `tipo proposta` é recusado.
+- `tipar` **não** toca `historico` nem `classificacoes`: não zera o relógio das paradas, nem o prazo da prioridade, nem
+  conta como despacho.
+- Regra 0 no lote inicial: achado com duas alegações é **marcado** (`atomica: false` + `dividir`), não dividido — dividir
+  criaria ids novos sob PRs e sessões em andamento. A divisão fica para quem pegar o achado.
+
+## 2b. A passada de 27/11 (todos os 570 da caixa)
+
+- Uma passada por achado com modelo barato (Haiku), em lotes, com a árvore do §1 como instrução; a saída passou pelo
+  validador do script antes de gravar. Os 40 não finais tipados sem ver os arquivos (que vivem em `escala-base/pr-*` e
+  outras branches) foram refeitos lendo a branch (`ref`). Saída malformada voltou ao autor uma vez (R5): no lote
+  fin-03, 30 linhas sem prova foram recusadas e voltaram certas na segunda entrega.
+- Revisão manual do agente principal: os P0/P1 tipados como escolha, verificado ou proposta (19), os 4 `verificado` não
+  finais e 17 referências abertas cujo assunto era produto ou técnica, não leitura de norma.
+- Os 246 finais (resolvida, descartada) foram tipados **como alegados no registro**, sem reler o código atual.
+- R1: 207 trechos procurados de novo depois da passada, 207 achados. R1 prova que o trecho existe, não que é a
+  referência certa: a escolha do trecho é de um modelo barato.
+- 26 não finais ficaram com prova `suspeita`: pela R2 vão à investigação (uma rodada, modelo barato), que ainda não rodou.
+- 71 não finais estão marcados `atomica: false`, com a divisão escrita, e não foram divididos (§2).
+- Nenhum `estado`, `classe`, eixo, `historico` ou `classificacoes` mudou: o arquivo de cada lacuna é igual ao de antes
+  menos `achado` e `tipagens` (conferido contra a cópia de antes da passada).
+
+## 3. Integração com a matriz de 25/11 (escolha do agente, reversível)
+
+A matriz nova **soma-se** à de 25/11. A `classe` e os 5 eixos seguem gravados e seguem decidindo gravidade × impacto,
+`triar`, a prioridade P0–P3, a meta do dreno e o prazo. O `tipo` diz contra que referência o achado vale e quem é o dono.
+Motivo: trocar a `classe` pelo `tipo` agora quebraria `validarMatriz`, `triar` e `despachavel` nas 570 lacunas gravadas,
+e a matriz nova não fala de prioridade.
+
+## 4. O que fica para o dono
+
+- **Estrutural (recomendada):** o `tipo` passa a ser obrigatório no `add` e substitui a `classe` como natureza (o eixo 1 da
+  matriz de 25/11), com `gate` virando `bloqueio: insumo:…`/`decisao:…` e o `triar` roteando por `dono` derivado. Junto,
+  R6: "lacuna" passa a nomear só a referência aberta, e a caixa vira "caixa de achados" no CLAUDE.md, no AGENTS.md e
+  nas decisões. Incremental: PR-0 com `tipo` obrigatório no `add` e o `triar` lendo o `dono`; PR-1 com a troca de nome.
+- **Alternativa:** manter as duas camadas como estão (classe + tipo), sem obrigatoriedade. Deixa aberto que achado novo
+  entre sem tipo e que "lacuna" siga com dois sentidos.
+- **Nenhuma retipagem** até a medição (§1c) passar no gate; depois, o dono decide se a caixa é retipada.
+- **Ratificar a base linha a linha** e confirmar as duas leituras do agente marcadas em §1b (nível da decisão do dono e
+  da base no RF-04; faixas D1–D5 no RF-13).

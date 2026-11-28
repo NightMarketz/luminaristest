@@ -53,6 +53,19 @@
 //   Prioridade P0–P3 derivada (nunca digitada); meta do dreno = P0 + P1 + P2 do domínio fiscal; prazo P0 1 d · P1 7 d · P2 30 d.
 //   node scripts/lacunas.mjs classificar <id> --motivo "<por quê>" [eixos]   (reclassifica; não muda estado nem relógio)
 //   node scripts/lacunas.mjs list [--abertas] --prioridade <P0|P1|P2|P3|meta|sem|atrasada>
+//
+// Tipo do achado (D-2026-11-27-MATRIZ-DE-ACHADOS; soma-se à matriz de 25/11, não troca `classe` nem os eixos):
+//   node scripts/lacunas.mjs tipar <id> --tipo <tipo> --prova <reproduzido|apontado|suspeita> --motivo "<por quê>"
+//        [--risco nenhum|seguranca|dado|regulado] [--assunto C1..C5] [--reversibilidade D1..D5]
+//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>] [--depende-de <id,id>] [--decisor <quem a referência nomeia>]
+//        [--fonte <arquivo da referência>] [--ref <branch onde ela vive>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
+//        [--atomica nao --dividir "<as alegações separadas>"]
+//   node scripts/lacunas.mjs tipar --lote <arquivo.jsonl>   (uma linha JSON por achado, com `id` e os mesmos campos)
+//   node scripts/lacunas.mjs list --tipo <tipo|sem>
+//   Tipos: defeito · ausencia · sem-prova · referencia-aberta · proposta · escolha (P1b: ninguém notaria; decide e
+//          anota) · verificado (P4: há teste) · triagem (R5: malformado duas vezes). O dono sai do tipo e do assunto.
+//   R1: --trecho é buscado literalmente em --fonte; não achado = `referencia.conferido: false` (achado reprovado).
+//   Não toca `historico` nem `classificacoes`: tipar não zera relógio de parada nem prazo da prioridade.
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -61,7 +74,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 8;
+export const VERSAO = 10;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -404,8 +417,10 @@ export function pulso(dir = pasta(), agora = new Date()) {
   const foraDaConta = naoFinais.filter((l) => !contaNaCaixa(l)).length;
   const atrasadas = naoFinais.filter((l) => atrasada(l, agora)).length;
   const metaAberta = todas.filter((l) => l.estado === 'aberta' && ehMeta(l)).length;
+  const semTipo = naoFinais.filter((l) => !l.achado).length;
+  const r1Reprovadas = naoFinais.filter((l) => l.achado?.referencia?.conferido === false).length;
   const precisaDreno = metaAberta > 0 && (diasSemDespacho === null || diasSemDespacho >= 1) && !marcaRecente;
-  return { conta, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
+  return { conta, semTipo, r1Reprovadas, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
     paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno };
 }
 
@@ -501,6 +516,146 @@ export function rotuloMatriz(l) {
   return `${prioridade(l)} (${g}·${l.exposicao}·${l.deteccao}·${l.certeza}·${l.dominio}${gat})`;
 }
 
+// ── Tipo do achado (D-2026-11-27-MATRIZ-DE-ACHADOS) ─────────────────────────────────────────────────────────────
+// Fica em `l.achado`, separado da matriz de 25/11: `classe` continua decidindo gravidade × impacto, triagem e
+// prioridade. Cada tipagem vai a `l.tipagens` (não a `historico` nem a `classificacoes`, que movem relógios).
+const REGRA_ACHADO = 'D-2026-11-27-MATRIZ-DE-ACHADOS';
+export const TIPOS = ['defeito', 'ausencia', 'sem-prova', 'referencia-aberta', 'proposta', 'escolha', 'verificado', 'triagem'];
+// Na dúvida entre tipos vence o mais restritivo (R4); a ordem também ordena a fila. A R4 só desempata tipos da mesma
+// alegação (RF-05, §1b): "viola o trecho" + "como corrigir" são duas — DEFEITO com --depende-de ou --bloqueio decisao:.
+export const ORDEM_RESTRITIVA = ['referencia-aberta', 'defeito', 'ausencia', 'sem-prova', 'proposta'];
+export const PROVAS = ['reproduzido', 'apontado', 'suspeita'];
+export const RISCOS = ['nenhum', 'seguranca', 'dado', 'regulado'];
+export const ASSUNTOS = ['C1', 'C2', 'C3', 'C4', 'C5'];
+export const REVERSIBILIDADES = ['D1', 'D2', 'D3', 'D4', 'D5'];
+// Tipos que afirmam algo contra uma referência escrita: exigem a fonte e o trecho (P1 = sim).
+const TIPOS_COM_TRECHO = ['defeito', 'ausencia', 'sem-prova', 'verificado'];
+
+export function maisRestritivo(tipos) {
+  const ts = lista(tipos).filter((t) => ORDEM_RESTRITIVA.includes(t));
+  return ts.sort((a, b) => ORDEM_RESTRITIVA.indexOf(a) - ORDEM_RESTRITIVA.indexOf(b))[0] ?? null;
+}
+
+// Tabela 2 e tabela 3 da decisão: o dono sai do tipo e, na referência aberta, do assunto e da reversibilidade.
+export function donoDoAchado(a) {
+  switch (a.tipo) {
+    case 'defeito': case 'ausencia': return 'implementador';
+    case 'sem-prova': return 'agente de teste';
+    // RF-08: proposta técnica irreversível passa pela revisão adversária antes do lote do PO.
+    case 'proposta': return ['D4', 'D5'].includes(a.reversibilidade) ? 'revisão adversária, depois PO (dono)' : 'PO (dono)';
+    case 'escolha': return 'agente (decide e anota)';
+    case 'verificado': return '—';
+    case 'triagem': return 'dono (pergunta fechada)';
+    case 'referencia-aberta':
+      // RF-08 (§1b): decisor nomeado na própria referência (ex.: o contador) vence a tabela 3, que só vale aqui.
+      if (a.decisor) return `${a.decisor} (nomeado na referência)`;
+      if (a.assunto === 'C3') return 'agente (parecer com o trecho da norma; duas leituras → profissional)';
+      if (a.assunto === 'C5') return 'dono (pergunta com a tela)';
+      // Técnica: D1–D2 o agente decide; D4–D5 revisão adversária; D3 (ou sem reversibilidade) = uma pergunta com
+      // recomendação ao dono ("D3 = uma pergunta com recomendação", tabela 2 da decisão).
+      if (a.assunto === 'C4') {
+        if (['D1', 'D2'].includes(a.reversibilidade)) return 'agente (decide e anota)';
+        if (['D4', 'D5'].includes(a.reversibilidade)) return 'revisão adversária + revisor técnico humano (dono recebe a consequência)';
+        return 'dono (uma pergunta com recomendação)';
+      }
+      return 'dono (pergunta fechada)';
+    default: return null;
+  }
+}
+
+// R1: a citação se confere por busca literal no arquivo. Espaço em branco colapsa (quebra de linha do Markdown);
+// nada mais é normalizado. Fonte fora do repositório (URL, acervo) fica `externo`: conferir é do leitor.
+// `ref` (branch ou commit): a referência vive numa branch que ainda não está na checkout; lê com `git show ref:fonte`.
+export function conferirTrecho(fonte, trecho, raiz = git(['rev-parse', '--show-toplevel']), ref = '') {
+  if (!fonte || !trecho) return null;
+  if (/^https?:/i.test(fonte) || !raiz) return 'externo';
+  const sp = (s) => String(s).replace(/\s+/g, ' ').trim();
+  if (ref) {
+    let txt = '';
+    try { txt = execFileSync('git', ['-C', raiz, 'show', `${ref}:${arquivoDe(fonte)}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); }
+    catch { return false; }
+    return sp(txt).includes(sp(trecho));
+  }
+  const arq = join(raiz, arquivoDe(fonte));
+  if (!existsSync(arq)) return false;
+  return sp(readFileSync(arq, 'utf8')).includes(sp(trecho));
+}
+
+export function validarAchado(c) {
+  const a = {};
+  if (!TIPOS.includes(c.tipo)) throw new Error(`--tipo <${TIPOS.join('|')}> ausente ou inválido (${c.tipo ?? 'vazio'}; ${REGRA_ACHADO})`);
+  a.tipo = c.tipo;
+  if (!['verificado', 'escolha'].includes(c.tipo)) {
+    if (!PROVAS.includes(c.prova)) throw new Error(`--prova <${PROVAS.join('|')}> ausente ou inválida (${c.prova ?? 'vazio'})`);
+    a.prova = c.prova;
+  } else if (c.prova !== undefined) {
+    if (!PROVAS.includes(c.prova)) throw new Error(`--prova inválida: ${c.prova}`);
+    a.prova = c.prova;
+  }
+  a.risco = c.risco ?? 'nenhum';
+  if (!RISCOS.includes(a.risco)) throw new Error(`--risco inválido: ${a.risco} (use ${RISCOS.join(' · ')})`);
+  if (a.risco === 'seguranca' && a.tipo === 'proposta') throw new Error(`RISCO segurança não pode ser PROPOSTA (${REGRA_ACHADO} R3)`);
+  if (c.assunto !== undefined && !ASSUNTOS.includes(c.assunto)) throw new Error(`--assunto inválido: ${c.assunto} (C1..C5)`);
+  if (c.reversibilidade !== undefined && !REVERSIBILIDADES.includes(c.reversibilidade)) throw new Error(`--reversibilidade inválida: ${c.reversibilidade} (D1..D5)`);
+  if (c.tipo === 'referencia-aberta' && !c.assunto) throw new Error('referencia-aberta exige --assunto: o dono da referência sai dele (tabela 3)');
+  if (c.assunto) a.assunto = c.assunto;
+  if (c.reversibilidade) a.reversibilidade = c.reversibilidade;
+  // RF-08 (§1b): técnica reversível não é pergunta aberta; o agente decide e anota. Referência aberta técnica começa no D3.
+  if (c.tipo === 'referencia-aberta' && c.assunto === 'C4' && ['D1', 'D2'].includes(c.reversibilidade)) {
+    throw new Error(`C4 com ${c.reversibilidade} não é referência aberta: é escolha, o agente decide e anota (${REGRA_ACHADO} §1b RF-08)`);
+  }
+  if (c.decisor !== undefined) {
+    if (c.decisor === true || !String(c.decisor).trim()) throw new Error('--decisor exige o nome de quem a referência manda decidir');
+    a.decisor = String(c.decisor);
+  }
+  const b = c.bloqueio ?? 'nenhum';
+  if (!(b === 'nenhum' || /^(decisao|insumo|achado):\S/.test(b))) {
+    throw new Error(`--bloqueio inválido: ${b} (nenhum · decisao:<dono> · insumo:<o quê> · achado:<id>)`);
+  }
+  a.bloqueio = b;
+  a.dependeDe = lista(c.dependeDe);
+  if (TIPOS_COM_TRECHO.includes(c.tipo)) {
+    if (!c.fonte || !c.trecho) throw new Error(`tipo ${c.tipo} exige --fonte e --trecho da referência (P1 = sim; ${REGRA_ACHADO} tabela 2)`);
+  }
+  if (c.tipo === 'referencia-aberta' && !c.pergunta && !(c.fonte && c.trecho)) {
+    throw new Error('referencia-aberta exige --pergunta (ou os dois trechos em conflito em --trecho)');
+  }
+  if (c.fonte || c.trecho || c.pergunta) {
+    a.referencia = { ...(c.fonte ? { fonte: String(c.fonte) } : {}), ...(c.ref ? { ref: String(c.ref) } : {}),
+      ...(c.trecho ? { trecho: String(c.trecho) } : {}),
+      ...(c.pergunta ? { pergunta: String(c.pergunta) } : {}) };
+  }
+  if (c.atomica === false || c.atomica === 'nao') {
+    if (!c.dividir || !String(c.dividir).trim()) throw new Error('--atomica nao exige --dividir com as alegações separadas (regra 0)');
+    a.atomica = false; a.dividir = String(c.dividir);
+  } else a.atomica = true;
+  a.dono = donoDoAchado(a);
+  return a;
+}
+
+export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(['rev-parse', '--show-toplevel'])) {
+  const { motivo } = campos;
+  if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que este tipo)');
+  const a = validarAchado(campos);
+  if (a.referencia?.trecho) a.referencia.conferido = conferirTrecho(a.referencia.fonte, a.referencia.trecho, raiz, a.referencia.ref);
+  const l = ler(dir, id);
+  const de = l.achado ?? null;
+  l.achado = a;
+  l.tipagens = [...(l.tipagens ?? []), { em: agora.toISOString(), de: de?.tipo ?? null, para: a.tipo, motivo: String(motivo),
+    ...(campos.por ? { por: String(campos.por) } : {}) }];
+  writeFileSync(join(dir, `${id}.json`), JSON.stringify(l, null, 2));
+  return l;
+}
+
+export function rotuloAchado(l) {
+  const a = l.achado;
+  if (!a) return 'sem tipo';
+  const r1 = a.referencia?.conferido === false ? ' · ✗ R1' : '';
+  const extra = [a.risco !== 'nenhum' ? `risco ${a.risco}` : '', a.bloqueio !== 'nenhum' ? a.bloqueio : '',
+    a.atomica === false ? 'dividir' : ''].filter(Boolean).join(' · ');
+  return `${a.tipo.toUpperCase()}${a.prova ? `/${a.prova}` : ''}${extra ? ` · ${extra}` : ''}${r1}`;
+}
+
 export function pastaGlobal() {
   return process.env.LACUNAS_TOOLS_DIR || join(homedir(), '.claude', 'tools', 'lacunas');
 }
@@ -547,7 +702,7 @@ function flags(argv) {
 function linha(l) {
   const alerta = (l.geracao > GERACAO_MAX ? ' ⚠ geração > 2: ao dono' : '') + (l.rodada ? ` · rodada ${l.rodada}` : '');
   const atraso = atrasada(l) ? ' · ⏰ prazo vencido' : '';
-  return `${l.id} · ${l.estado} · ${l.classe} ${rotuloMatriz(l)} · ${l.local} · ger ${l.geracao}${alerta}${atraso}\n    ${l.oQue}` +
+  return `${l.id} · ${l.estado} · ${l.classe} ${rotuloMatriz(l)}${l.achado ? ` · ${rotuloAchado(l)}` : ''} · ${l.local} · ger ${l.geracao}${alerta}${atraso}\n    ${l.oQue}` +
     (l.destino ? `\n    → ${l.destino}` : '');
 }
 
@@ -589,7 +744,11 @@ function main() {
     if (f.gravidade !== undefined && f.prioridade === undefined) {
       throw new Error('list --gravidade saiu na v7: use --prioridade <P0|P1|P2|P3|meta|sem|atrasada> (D-2026-11-25-MATRIZ-DE-LACUNAS)');
     }
-    const ls = filtrarPrioridade(listar(pasta(), { abertas: !!f.abertas }), f.prioridade);
+    let ls = filtrarPrioridade(listar(pasta(), { abertas: !!f.abertas }), f.prioridade);
+    if (f.tipo !== undefined && f.tipo !== true) {
+      if (f.tipo !== 'sem' && !TIPOS.includes(f.tipo)) throw new Error(`--tipo inválido: ${f.tipo} (use ${TIPOS.join(' · ')} · sem)`);
+      ls = ls.filter((l) => (f.tipo === 'sem' ? !l.achado : l.achado?.tipo === f.tipo));
+    }
     if (f.json) console.log(JSON.stringify(ls, null, 2));
     else console.log(ls.length ? ls.map(linha).join('\n') : '(caixa vazia)');
   } else if (cmd === 'show') {
@@ -598,6 +757,26 @@ function main() {
     console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe })));
   } else if (cmd === 'classificar') {
     console.log(linha(classificar(f._[0], { ...eixosDe(f), motivo: f.motivo, admitir: !!f.admitir })));
+  } else if (cmd === 'tipar') {
+    if (f.lote) {
+      const linhas = readFileSync(f.lote, 'utf8').split(/\r?\n/).filter((x) => x.trim());
+      let ok = 0; const r1 = []; const erros = [];
+      for (const x of linhas) {
+        const c = JSON.parse(x);
+        try {
+          const l = tipar(c.id, { ...c, motivo: c.motivo, por: c.por ?? f.por });
+          ok++; if (l.achado.referencia?.conferido === false) r1.push(l.id);
+        } catch (e) { erros.push(`${c.id}: ${e.message}`); }
+      }
+      console.log(`tipadas ${ok} · R1 não conferido ${r1.length} · erro ${erros.length}`);
+      for (const id of r1) console.log(`R1: ${id}`);
+      for (const e of erros) console.error(`erro: ${e}`);
+      if (erros.length) process.exitCode = 1;
+    } else {
+      console.log(linha(tipar(f._[0], { tipo: f.tipo, prova: f.prova, risco: f.risco, assunto: f.assunto,
+        reversibilidade: f.reversibilidade, bloqueio: f.bloqueio, dependeDe: f.dependeDe, fonte: f.fonte, trecho: f.trecho,
+        pergunta: f.pergunta, ref: f.ref, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, motivo: f.motivo, por: f.por })));
+    }
   } else if (cmd === 'triar') {
     const fs = triar(pasta(), { simular: !!f.simular });
     console.log(fs.length ? fs.map((x) => `${x.id} · ${x.classe} → com-dono · ${x.destino}`).join('\n') + (f.simular ? '\n(simulação: nada gravado)' : '') : '(nada a triar)');
@@ -627,14 +806,14 @@ function main() {
     const c = Object.entries(p.conta).map(([k, v]) => `${k} ${v}`).join(' · ');
     const d = p.diasSemDespacho === null ? 'nenhum despacho a em-sessao registrado' : `último despacho a em-sessao há ${p.diasSemDespacho} dia(s)`;
     console.log(`${c} · meta ${p.meta} (dano ${p.metaDano} · falta ${p.metaFalta} · sem matriz ${p.semMatriz}) · atrasadas ${p.atrasadas}` +
-      ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · ${d}`);
+      ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · sem tipo ${p.semTipo} · R1 ✗ ${p.r1Reprovadas} · ${d}`);
     if (p.precisaDreno) {
       console.log(`DRENO: proponha UM cartão "Drenar a caixa de lacunas (${p.metaAberta} de meta P0/P1/fiscal P2 abertas)" e rode \`pulso --marcar-dreno\``);
     }
   } else if (cmd === 'instalar') {
     console.log(`cópia global na v${VERSAO}: ${instalar()}`);
   } else {
-    console.error('uso: node scripts/lacunas.mjs add|list|show|set|classificar|triar|sincronizar|pulso|instalar — ver o cabeçalho do arquivo');
+    console.error('uso: node scripts/lacunas.mjs add|list|show|set|classificar|tipar|triar|sincronizar|pulso|instalar — ver o cabeçalho do arquivo');
     process.exit(2);
   }
   avisoCopiaGlobal();
