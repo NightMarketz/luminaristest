@@ -317,6 +317,72 @@ hesitação escrita:
 As amostras das medições 3 e 4 são diferentes; os números não se comparam caso a caso. O dono viu as
 células em 28/11 e decidiu a onda 2c (§1b, fim).
 
+**Medição 5 (28/11): gate vermelho.** Outros 60 não finais (semente 20261202, nenhum dos 240 das medições 1 a 4; fora as
+lacunas 1620 e e24b). Quatro leituras cegas Opus (A e B × dois lotes de 30), agentes novos, com a §1b inteira (ondas 1, 2,
+2b e 2c) e as instruções da medição 4 mais a onda 2c: `refCodigo` separado do `ref`, BLOQUEIO com até dois valores e
+`fechouEm` P1. O prompt foi o mesmo nos quatro, com hash. A `origin/main` ficou em `cdf5d36ec` do começo ao fim e a checkout
+em `b55ccde31`. O script de comparação teve o hash gravado antes das saídas (`b543fc31…`, 21:49 UTC), junto do
+`lacunas.mjs` v13 (`92188054…`) e do `MANIFEST` (`be2a82c4…`). Um re-hash, também antes das saídas, pôs a `origin/main`
+como 3º recurso da R1. **Tipo 73% (kappa 0,64), dono derivado 73% (kappa 0,66): 16 pares divergem, 10 a mais que o gate
+permite.**
+
+Pré-registrado:
+- nenhuma saída seria recusada pelo `tipar` (0 de 120), e o dono "na volta" também dá 73%;
+- o nível concorda em 82% dos 39 pares com trecho;
+- norma citada 16 vezes, todas aceitas;
+- R1: 85 de 85 trechos conferidos;
+- fila do dono: 8 de 60 nas duas leituras;
+- decisor em 9 leituras, todos válidos e todos "dono";
+- `refCodigo` em 28 leituras, BLOQUEIO com dois valores em 2 (nenhum inválido), `entrega:` em 33, `fechouEm` P1 em 2;
+- nenhuma tipagem sem busca.
+
+**Post hoc**, fora do script com hash: sem a R2 (a suspeita volta ao dono do tipo candidato), o dono concorda em 75%.
+Quatro células fecham e três abrem (fc2b, 6827, 9d20, em que as duas leituras deram suspeita). A R2 não explica a queda.
+
+Diferenças de protocolo em relação à medição 4:
+- o prompt dos leitores foi gravado com hash;
+- a cópia da caixa saiu da pasta dos leitores, e o prompt proibiu ler a saída do outro leitor, a caixa e `.git/lacunas`;
+- um leitor (B, lote 2) gravou fora da saída um script que confere os próprios trechos (`chk2.cjs`, só lê o próprio
+  arquivo e o git);
+- nenhum `git fetch` depois do meu (o `FETCH_HEAD` da worktree é das 21:44 UTC), e a worktree ficou sem mudança.
+
+As 16 células, pela hesitação escrita:
+- **Prova suspeita numa leitura e lida na outra** (investigação × outro dono; 5):
+  - 6052: o conserto só existe no #1404, contra a Lei 6.404 art. 187, fora dos 18. Uma leitura cita a norma e cai para
+    suspeita; a outra cita o BRIEF (nível `brief`) e dá verificado com `entrega:`.
+  - 8536: a Lei 12.592 § 8º está fora dos 18. Defeito com suspeita × referência aberta C3 contra o BRIEF.
+  - 3f5b: referência aberta nas duas leituras. Uma rebaixa a prova para suspeita, porque a norma citada no PRE-ADR não
+    está nos 18, e a R2 manda a referência aberta à investigação.
+  - 1ccb: proposta D4 nas duas leituras, uma delas com suspeita.
+  - 5fe6: uma falha de CI. Quantas ocorrências provam que a BC-7 foi violada?
+- **Fatia a entregar: DEFEITO latente × SEM PROVA com `entrega:`** (3):
+  - 15b2: o código está na `main`, mas o caminho que o expõe só existe no #1146. Uma leitura seguiu "violação latente é
+    DEFEITO".
+  - de40: o trecho pede a recusa no assinador (AL-PR-5, sem código). A recusa no servidor não tem trecho.
+  - 8502: o motor do SIMULACAO-CENARIO não tem código. A página v50, congelada, conta como código?
+  - A onda 2c diz que SEM PROVA com `entrega:` fica para a fatia sem código nenhum. Não diz qual é a fatia quando parte
+    do código existe noutro lugar.
+- **BRIEF que tira um caso do escopo × trecho de nível maior** (3):
+  - e397: o BRIEF CANCELLING deixa a tela para um FE-INCR à parte. A BC-3 alcança o selo cru do status? Defeito × proposta.
+  - 6ef4: o item 13 do LEGAL-PARAMS tira do código só as constantes que nomeia. O RF-19 alcança um valor de lei escrito
+    literal num aviso? Proposta × defeito.
+  - f153: dois BRIEFs tiram as quotas do escopo, e a lei dá a opção ao contribuinte. A exceção de escopo de um BRIEF
+    afasta a norma? A célula do dono vem da prova suspeita da leitura que hesitou.
+- **Artefato de processo: escolha × DEFEITO de documentação** (2):
+  - 8c22: o dossiê afirma uma ausência falsa, sem mudar a conclusão. Pelo RF-07 o dossiê é código; pela regra da
+    ferramenta de processo (onda 2b), é escolha. As duas regras se cruzam.
+  - 9f8e: um BRIEF manda reaplicar o RC-3 depois de um conflito de merge. Ausência × escolha.
+- **Artefato ou item que depende de fork do dono** (2):
+  - 5f5d: o BRIEF por preset depende da matriz de transições, que só o dono escreve. AUSÊNCIA com `decisao:dono` ×
+    REFERÊNCIA ABERTA.
+  - 7726: o item marcado com o fork F-R3-1 tem uma parte independente dele. Referência aberta × defeito.
+- **Resto registrado noutro id** (1):
+  - 16b3: o PR absorveu as arestas no baseline, e o resto virou a 551c, pela escolha "Absorver + lacuna", que só está no
+    achado. "O baseline só encolhe" × baseline medido no PR que liga a regra. Verificado × defeito.
+
+As amostras das medições 4 e 5 são diferentes; os números não se comparam caso a caso. Nenhuma regra nova até o dono ver as
+células.
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
@@ -395,5 +461,6 @@ e a matriz nova não fala de prioridade.
 - Medição 3 feita (§1c, gate vermelho). Onda 2b decidida pelo dono em 28/11 (questionários sobre as 16 células; §1b, fim).
 - Feitos em 28/11: `MANIFEST.md` completo (lacuna 1620), `lacunas.mjs` v12, medição 4 (§1c, gate vermelho, 80%).
 - Onda 2c decidida pelo dono em 28/11 (questionários sobre as 12 células da medição 4; §1b, fim); v13.
-- **Próximo:** medição 5 com outros 60 não finais, sem repetir nenhum dos 240
-  das medições 1 a 4, mesmo gate. As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.
+- Medição 5 feita (§1c, gate vermelho, 73%): as 16 células vão ao dono em questionário, antes de qualquer regra nova.
+- **Próximo:** depois da decisão do dono sobre as células da medição 5, medição 6 com outros 60 não finais, sem repetir
+  nenhum dos 300 das medições 1 a 5, mesmo gate. As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.
