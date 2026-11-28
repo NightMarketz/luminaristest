@@ -137,7 +137,8 @@ nele e escolheu, nas quatro perguntas, a opção estrutural. Onde a onda 1 e est
 - **RF-11, pela alternativa do dono (R1).** Norma legal vale como referência só com o texto oficial salvo em
   `docs/accounting/fontes-oficiais/`, com fonte e data. Antes disso a prova é `suspeita`, e a investigação (R2) salva o
   texto ou descarta. O script recusa prova lida (`apontado`, `reproduzido`) quando a fonte está fora do repositório
-  (R1 `externo`).
+  (R1 `externo`). Limite: o script só pega URL. Norma citada por dossiê ou BRIEF do repositório passa como `apontado`, e o
+  `MANIFEST.md` não lista todos os arquivos da pasta, então "com fonte e data" ainda não se confere por script.
 - **Busca antes do "não" na P1.** A P1 só responde não depois da busca: o id do achado e os termos dele em
   `docs/plano/decisoes/`, `docs/adr/`, nos BRIEFs e na base de comportamento. Tipar só pelo registro volta ao autor (R5).
   O script exige `--busca "<termos e pastas>"` em escolha, proposta e referência aberta sem trecho.
@@ -149,8 +150,11 @@ nele e escolheu, nas quatro perguntas, a opção estrutural. Onde a onda 1 e est
 - **Quem é "alguém fora do código" (P1b).** Quem usa o produto pela tela, pela API pública, ou pelo documento ou alerta
   que ele entrega: usuário, contador, fisco, o dono como usuário. Não contam o desenvolvedor, o operador de runbook de
   desenvolvimento, quem lê log, nem o campo de API que a tela esconde: nesses casos, **escolha**. Vêm junto, adiantados da
-  onda 3: a suspeita vai à investigação antes da P1b e o dono derivado de toda suspeita é a investigação (R2; RF-12 em
-  parte); e a violação que só nasce com uma entrega planejada é SEM PROVA com `entrega:<fatia>` (RF-06 em parte).
+  onda 3: a suspeita sem trecho vai à investigação antes da P1b (RF-12 em parte); e a violação que só nasce com uma
+  entrega planejada é SEM PROVA que depende da entrega (RF-06 em parte). **Leitura do agente, pendente do dono:** (a) o
+  script deriva investigação como dono de **toda** suspeita, com ou sem trecho, pela R2 do §1 ("Suspeita vai para
+  investigação"), o que é mais largo que o texto ratificado; (b) "depende da entrega" vira `--bloqueio entrega:<fatia>`,
+  porque o `--depende-de` só aceita ids de achado.
 - **BRIEF de branch confirmado (RF-03).** Cédula do dono que ratifica os forks de um BRIEF confirma o BRIEF inteiro, na
   versão que ela cita, do mesmo modo que o `executa` vale para o BRIEF inteiro desde 28/10
   ([D-2026-10-28-FLUXO-AUTONOMO](D-2026-10-28-FLUXO-AUTONOMO.md)). A R1 lê o trecho com `ref` da branch.
@@ -188,21 +192,31 @@ falharam citam o BRIEF da ESCALA-BASE, que só existe noutra branch, sem `ref`.
 **Medição 3 (28/11): gate vermelho.** Outros 60 não finais (semente 20261130, nenhum dos 120 das medições 1 e 2), duas
 leituras cegas Opus com a §1b inteira (ondas 1 e 2) e instruções idênticas; script de comparação com hash gravado antes
 das saídas (`a75f4998…`, 16:47 UTC), dono pelo próprio `donoDoAchado` v11. Tipo 78% (kappa 0,73), dono derivado 73%
-(kappa 0,65): 16 pares divergem, 10 a mais que o gate permite. Com a regra de dono da medição 2 (sem suspeita →
-investigação nem insumo → runbook), as mesmas saídas dão 80% (kappa 0,72): a onda 2 não mudou o roteamento, e a R2
-derivada passou a mostrar a divergência de prova. O que melhorou: pares com um leitor só pelo registro caíram de 9 para
-4 (1 diverge), nenhuma tipagem sem `busca`, `entrega:` usado 31 vezes, fila do dono 7–8 de 60 (9–14 na medição 2),
-decisor 4 de 120, todos válidos, R1 100 de 100. As 16 células, por grupo:
-- **Suspeita × apontado** (investigação × outro dono; 5): bca8, 670d, ac3b (norma fora de `fontes-oficiais/`, RF-11: um
-  leitor rebaixa a prova, o outro lê a norma pelo dossiê ou pelo BRIEF), 101c, 8085.
-- **Referência aberta × defeito, ausência, sem prova ou verificado com `decisao:dono`** (dono × outro; 6): e18c, b4d4,
-  ea64, 437a, cc8d, 527f. É a fronteira do RF-05: um leitor lê a pergunta como o *quê*, o outro como o *como corrigir*.
-- **Código só em PR aberto ou branch de integração** (3): 9f36 (verificado pela branch × ausência com `entrega:`), e0a7 e
-  8ec2 (proposta × ausência com `entrega:` a um plano). As quatro leituras citam a mesma hesitação: a onda 2 manda
-  DEFEITO com `entrega:<PR>` para conserto só num PR e SEM PROVA com `entrega:` para violação que só nasce com a entrega,
-  e não diz qual vale quando a violação ou o código vivem só no PR (A-2 tipou 6 assim como SEM PROVA).
-- **Fora do código e ferramenta de processo** (2): eb4f (medição que espera dado de produção: escolha × proposta), 59df
-  (`legal.py`/acervo: sem prova C3 × escolha C4).
+(kappa 0,65): 16 pares divergem, 10 a mais que o gate permite. **Post hoc**, fora do script com hash: a regra de dono da
+medição 2 (sem suspeita → investigação nem insumo → runbook) sobre as mesmas saídas dá 80% (kappa 0,72); a diferença
+vem da leitura do agente que manda toda suspeita à investigação (§1b, onda 2, marcada como pendente). As amostras das
+medições 2 e 3 são diferentes, e os números não se comparam caso a caso. O que mudou na leitura: pares com um leitor só
+pelo registro caíram de 9 para 4 (1 diverge), nenhuma tipagem sem `busca`, `entrega:` usado 31 vezes, fila do dono 7–8
+de 60 (9–14 na medição 2), decisor 4 de 120, todos válidos, R1 100 de 100. As 16 células, agrupadas pela hesitação
+escrita de cada leitor:
+- **A prova cai para suspeita numa leitura e não na outra** (investigação × outro dono; 5): 670d, ac3b, bca8 (norma
+  fora de `fontes-oficiais/`, RF-11, ou lida pelo dossiê; em 670d e bca8 a suspeita vale para uma das duas alegações), 8085
+  (`legal.py` fora do repositório, R1 externo), 101c (sem hesitação na leitura que deu suspeita).
+- **Alcance do trecho, RF-19** (2): e0a7 (o F-MCE-2 alcança a NFS-e Paulistana, outro sistema emissor?), 437a (o CNPJ
+  alfanumérico do ADR do MIT alcança o pagador do Mercado Pago? contrato de terceiro sem dono na tabela 3).
+- **Que "incremento" a P1b pergunta** (2): ea64 (PRE-ADR mergeado mas Proposed, fork pendente, fora do BRIEF da ponte),
+  cc8d (achado sem nó; o DRE-MAPEAMENTO fecha sem ele).
+- **Dois trechos ratificados, ou decisão de nível ADR que já cobre** (3): 8ec2 (F-RD-3 b × BRIEF CICLO-FISCAL), e18c
+  (item 21 × frase de risco do mesmo BRIEF e data: RF-04 dá referência aberta), 527f (cédula F-ESC-15/19/21 cobre o caso →
+  verificado sem o teste da P4?).
+- **Pedido de mudar um trecho ratificado, com o código só no PR-4** (1): 9f36 (verificado pela branch × ausência com
+  `entrega:`; a saída "PROPOSTA contra a própria referência" é o RF-06, onda 3).
+- **Ferramenta de processo e dado de produção na P1b** (2): eb4f (prazos provisórios só em comentário, à espera de medida
+  de produção: escolha × proposta), 59df (acervo e `legal.py`: sem prova C3 × escolha C4).
+- **Sem hesitação escrita** (1): b4d4 (sem prova com `entrega:#1443` × referência aberta).
+- **Transversal, nas quatro leituras:** código que só vive num PR aberto ou numa `integration/<slug>`. A onda 2 dá
+  DEFEITO com `entrega:<PR>` ao conserto que só está no PR e SEM PROVA com `entrega:` à violação que só nasce com a
+  entrega, e não diz qual vale quando a violação está no código do PR. Uma leitura tipou 6 achados como SEM PROVA.
 
 Nenhuma regra nova até o dono ver as células. Um leitor rodou `git fetch` (fora da instrução de só leitura) e criou e
 apagou a ref `origin/pr1354`; nenhum arquivo nem branch local mudou.
