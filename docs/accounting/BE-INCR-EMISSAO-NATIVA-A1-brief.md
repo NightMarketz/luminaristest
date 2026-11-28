@@ -1,7 +1,8 @@
 # BE-INCR-EMISSAO-NATIVA-A1 — emissão nativa com o A1 guardado no servidor: replanejamento do X10a/X10i, NFC-e primeiro
 
 > `sessao-planejamento`, 2026-11-28. Base: `origin/main` `cdf5d36ec`. Nós [`X10a`](../plano/nos/X10a.md) e
-> [`X10i`](../plano/nos/X10i.md). **Sem código, sem merge.** Forks `F-NE-1..10` com **RATIFICAÇÃO PENDENTE** (§8).
+> [`X10i`](../plano/nos/X10i.md). **Sem código, sem merge.** Forks no §8: ratificados em 28/11
+> ([`D-2026-11-28-EMISSAO-NATIVA-FORKS`](../plano/decisoes/D-2026-11-28-EMISSAO-NATIVA-FORKS.md)), **exceto F-NE-2 e F-NE-10**.
 >
 > **Autorização, literal** (dono, questionário, 28/11/2026): fila *"Em paralelo (Recommended)"* (planejar já, sem tirar
 > vaga de DP e escala); certificado *"A1, ou exigimos (Recommended)"* (transporte pelo servidor primeiro, assinador no
@@ -237,9 +238,10 @@ interface SimplesEffectiveRatePort {
 | **H-NE-2 homologação SEFAZ-SP** | Fase 1 em `main`; D2..D4 (e D1, conforme o F-NE-2) | status 107; mTLS com o A1 e se o servidor precisa da cadeia; 1ª NFC-e 100; consulta; cancelamento; contingência; se vem rejeição 972 (responsável técnico). Substitui os passos de PSC do `RUNBOOK-D5` (precisa de emenda do runbook, só docs) |
 | **H-NE-3 produção** | H-NE-2; parecer; [[M2]] com chaveiro; tela de emissão; D5 do contador | 1ª nota real, desfecho e assinatura do dono |
 
-## 8. Forks — RATIFICAÇÃO PENDENTE
+## 8. Forks
 
-Nenhum se auto-ratifica. O **F-NE-1 substitui a pergunta F-R3-0** do #1453 (que estava na fila da maestro): é a mesma,
+**Estado em 28/11:** F-NE-1, 3, 4, 5, 6, 7, 8, 9 e a `60bc` **ratificados na recomendação** (cédula acima); **F-NE-2 e
+F-NE-10 pendentes**. A tabela guarda as opções como foram apresentadas. O **F-NE-1 substitui a pergunta F-R3-0** do #1453 (que estava na fila da maestro): é a mesma,
 com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 
 | Fork | Opções | Recomendação e o que ela deixa aberto |
@@ -254,6 +256,40 @@ com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 | **F-NE-8** regime regular do IBS/CBS no Simples | (a) a empresa declara por ano, no satélite BR; sem declaração ⇒ faltante · (b) presumir não optante (como `NfeImportService.ts:132` faz no crédito) | **(a)**: presumir pode emitir documento errado. Deixa aberto: mais um campo no cadastro |
 | **F-NE-9** NFS-e nativa (Fase 4) | (a) desarquivar o `BE-INCR-DFE-ADN-EMISSOR` com a guarda, usando o leitor e a costura da Fase 1; a emenda do assinador vira o caminho do A3 · (b) BRIEF novo do zero · (c) manter arquivado: portal | **(a).** O A1 do próprio prestador atende a FAQ NFS-e 17.7. Os F-ADN-1..13 são reconferidos no BRIEF da Fase 4 |
 | **F-NE-10** biblioteca `Fm-s/open-nfse` | (a) implementar pelo BRIEF, usando-a como referência · (b) depender dela | **Decidir no BRIEF da Fase 4.** Conferido só o metadado e o README: MIT, TypeScript, v0.11.1, 32 estrelas, ativo em 28/11, Node 20+, recebe .pfx + senha (nós guardamos PEM). Código não avaliado. Inclinação: (a) |
+
+### 8.1 Evidência para o F-NE-2 — o que os concorrentes fazem (28/11)
+
+Pedido do dono: *"Pesquise os concorrentes pra decidir"*. Páginas públicas lidas em 28/11 por subagente de leitura; não
+reconferi as citações linha a linha.
+
+| Fornecedor | Guarda o A1 do cliente | Cláusula de mandato achada | Exige algo antes de testar em homologação |
+|---|---|---|---|
+| [Focus NFe](https://focusnfe.com.br/termos-de-uso/) (termos de 23/09/2025) | sim; o termo lista a guarda como serviço, arquivo e senha cifrados, acesso com log | não achada | não; o [cadastro](https://doc.focusnfe.com.br/docs/como-cadastrar-uma-empresa.md) pede CNPJ real e A1 válido já no teste |
+| [NFE.io](https://nfe.io/docs/distribuicao-nfe-cte-seguranca-lgpd/) | sim, cifrado (página de captura de documentos) | não achada | não diz |
+| [Conta Azul](https://contaazul.com/termos/pro-emissor-v2/) (09/2026) | sim ("Credenciais de Emissão") | não expressa; define o uso *"em nome do AFILIADO"* | não diz |
+| [Webmania](https://webmania.com.br/termos-de-uso/?aba=emissor) (05/2026) | sim, implícito | não achada | não diz |
+
+Não lidos: termos da TecnoSpeed/PlugNotas, Nuvem Fiscal, Bling e Omie (página inexistente, sem o texto ou de outro
+produto).
+
+- **O que isso mostra:** guardar o A1 do cliente em nuvem e deixá-lo testar logo é prática de mercado. Os termos lidos se
+  apoiam em aceite e limitação de responsabilidade.
+- **O que não mostra:** que é regular. Parecer interno não aparece em página pública.
+- **Norma (pesquisa de 10/10, [`parceria-consumidor-a1`](pesquisa-lei-2026-10-10/parceria-consumidor-a1.md) F-1 e F-2,
+  lida na fonte):** o DOC-ICP-05 (4.5.1.2 "b", 9.3.3.3) e o DOC-ICP-04 (6.1.1.6 "c") põem o controle da chave no titular;
+  o 6.1.1.8 reserva a PSC a guarda por terceiro **em hardware criptográfico**. Guarda em software não tem regra própria
+  (inferido que fica em zona cinzenta, onde os concorrentes também estão).
+- **O que muda em homologação:** a nota não tem valor fiscal, mas a **chave guardada é a mesma**: um vazamento no teste
+  vale tanto quanto em produção.
+- **Opções:** (a) esperar o parecer · (b) homologar antes, com três travas: autorização escrita do responsável pelo
+  certificado antes do upload; certificado apagado ao fim do teste (o `DELETE` já zera o ciphertext); produção travada
+  pelo EN-10 · (c) homologar com o certificado de uma empresa **do próprio dono** com IE em SP, se existir (não é de
+  terceiro, e o item 3 de 22/11 não a alcança; não sei se existe).
+- **Recomendação depois da pesquisa: (b)**; o parecer é pedido agora de todo jeito. A mais segura continua sendo a (a).
+- **Pergunta exata ao advogado:** *"O Luminaris pode guardar, cifrados, a chave e o certificado e-CNPJ do cliente e
+  usá-los para assinar documentos fiscais e autenticar na SEFAZ em nome dele? Que autorização e que cláusulas são
+  necessárias? O DOC-ICP-04, item 6.1.1.8, alcança guarda em software? E, com a Res. CG ICP-Brasil 211/2024, o selo
+  eletrônico SE-S pode assinar NF-e e NFC-e?"*
 
 ## 9. Pendente de validação externa (não entra no checklist como decidido)
 
