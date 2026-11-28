@@ -565,6 +565,7 @@ e a matriz nova não fala de prioridade.
 - Matriz congelada desde a v14 (§1d), até a medição 6 terminar.
 - **Leitura do agente, para o dono ver:** norma não salva não é trecho de referência aberta, proposta nem escolha (§2, v14).
 - Lados do gate, desempate e rotulagem decididos pelo dono em 28/11 (questionário; §1d).
-- **Próximo:** sortear os 60 da medição 6 e entregá-los ao dono para a rotulagem cega do lado; depois, as leituras, sem
-  repetir nenhum dos 300 das medições 1 a 5, com leitura obrigatória, roteamento por dupla e o gate por custo do erro (§1d). As células
+- Medição 6 sorteada em 28/11: 60 não finais (semente 20261203) de 74 fora dos 300 e de 1620, e24b e e3f2; entregues ao
+  dono num formulário só com o registro (`rotulagem.html`), para a rotulagem cega do lado.
+- **Próximo:** com a rotulagem do dono, as leituras da medição 6, sem repetir nenhum dos 300 das medições 1 a 5, com leitura obrigatória, roteamento por dupla e o gate por custo do erro (§1d). As células
   1be4, b70f, 26dd, df4e e 82c3 ficam para depois da medição 6.
