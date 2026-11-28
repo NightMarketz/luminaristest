@@ -11,7 +11,7 @@ atualizado: "2026-11-28"
 
 **Estado:** `decided` quanto à matriz (texto do dono, §1). A integração com a
 [D-2026-11-25-MATRIZ-DE-LACUNAS](D-2026-11-25-MATRIZ-DE-LACUNAS.md) é aditiva (§3) e o que fica para o dono está em §4.
-Implementação: `scripts/lacunas.mjs` v11 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
+Implementação: `scripts/lacunas.mjs` v12 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
 `scripts/lacunas-achado.test.mjs`.
 
 **Por quê:** a matriz de 25/11 mede o tamanho do dano (gravidade, exposição, detecção) e deriva a prioridade, mas a
@@ -165,9 +165,9 @@ a opção estrutural. Onde a onda 2 e esta parte divergem, vale esta parte.
 
 - **Prova de norma, pelo script (RF-11 estendido; 670d, ac3b, bca8).** Norma citada sem o arquivo dela em
   `docs/accounting/fontes-oficiais/`, listado no `MANIFEST.md`, é prova `suspeita`, venha a citação de URL, dossiê ou
-  BRIEF; o script confere, não o leitor. Vale depois que o `MANIFEST` listar todos os arquivos da pasta (lacuna
-  L-20261128-172639-1620). **Pendente de implementação:** o `lacunas.mjs` v11 ainda só pega URL; como ele reconhece que a
-  citação é de norma fica para a v12. 8085 e 101c seguem com o leitor.
+  BRIEF; o script confere, não o leitor. O `MANIFEST` ganhou a tabela "Texto versionado nesta pasta", com os 18 arquivos,
+  a fonte e a data de cada um (lacuna L-20261128-172639-1620). Implementado na v12 (§2): o leitor declara `--nivel`
+  (RF-04) e o script decide a prova. 8085 e 101c seguem com o leitor.
 - **Toda suspeita vai à investigação (R2).** Com ou sem trecho. Ratifica a leitura (a) acima, que o v11 já aplica.
 - **Código que só existe num PR ou numa `integration/<slug>` (P2 a P4).** A `main` segue como padrão. Quando o achado é
   sobre código que só existe num PR aberto ou numa integração, a árvore lê esse ref (com `ref`, como o BRIEF de branch na
@@ -278,6 +278,12 @@ apagou a ref `origin/pr1354`; nenhum arquivo nem branch local mudou.
   (RF-11); `--busca` obrigatória em escolha, proposta e referência aberta sem trecho, gravada em `achado.busca`;
   `reescrever <id> --o-que … --resolvido …` (RF-10 parcial) troca o `oQue` e grava o antigo e a parte que saiu em
   `historico` como entrada sem transição.
+- **v12 (§1b onda 2b):** `--nivel norma|adr|brief|nota` (os níveis do RF-04) grava `referencia.nivel`; obrigatório em C3
+  com trecho. Fonte em `docs/accounting/fontes-oficiais/` ou em `pesquisas-legais/` é `norma` por construção (outro nível
+  declarado é recusado). Norma só sustenta prova lida (`apontado`, `reproduzido`) quando a fonte é um arquivo da tabela
+  "Texto versionado nesta pasta" do `MANIFEST.md`, com fonte e data (`normaListada`, lida no mesmo `ref`); fora dela, o
+  `tipar` exige `--prova suspeita`, e `verificado` é recusado. O nível é o do texto citado: lei copiada num BRIEF é
+  `norma`; a decisão que o BRIEF toma é `brief`.
 - **R1** é do script: `tipar` procura o trecho literal no arquivo da fonte (só o espaço em branco colapsa) e grava
   `conferido: true | false | "externo"` (fonte fora do repositório). Referência que vive noutra branch leva `ref` e é
   lida com `git show ref:fonte`. O `pulso` conta os `R1 ✗`.
