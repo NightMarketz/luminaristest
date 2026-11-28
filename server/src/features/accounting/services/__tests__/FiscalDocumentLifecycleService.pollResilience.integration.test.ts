@@ -27,6 +27,7 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { FiscalDocumentRepository } from '@/features/accounting/repositories/FiscalDocumentRepository';
 import {
+  type AlertaDeAbandono,
   FiscalDocumentLifecycleService,
   POLL_IDADE_MAX_MS,
   POLL_MAX_ATTEMPTS,
@@ -85,11 +86,23 @@ async function prepararEnvio(tag: string) {
 const row = (id: string) => prisma.fiscalDocument.findUniqueOrThrow({ where: { id } });
 const HORA = 3_600_000;
 let relogio = Date.now() + 10 * HORA;
-/** Cada tick avança o relógio simulado além de qualquer backoff (o teto do backoff é 1 h). */
-const tick = async (opts: { limit?: number; avanco?: number } = {}) => {
+/**
+ * Cada tick avança o relógio simulado além de qualquer backoff (o teto do backoff é 1 h). Lacuna 2374: o marcador "já alertei"
+ * (`pollGaveUpAt`/`pollAlertedAt`) só é gravado por `confirmarAlertaDePoll`, depois da entrega do webhook — este `tick` simula o
+ * scheduler com o webhook saudável (confirma os dois alertas do resumo); `tickSemEntrega` é o tick com o webhook fora.
+ */
+const tickSemEntrega = async (opts: { limit?: number; avanco?: number } = {}) => {
   relogio += opts.avanco ?? 2 * HORA;
   const now = new Date(relogio);
   return service.pollPendingOnce(now, { limit: opts.limit, now });
+};
+const tick = async (opts: { limit?: number; avanco?: number } = {}) => {
+  const t = await tickSemEntrega(opts);
+  const now = new Date(relogio);
+  await service.confirmarAlertaDePoll('desistencia', t.gaveUpIds ?? [], now);
+  await service.confirmarAlertaDePoll('transporte', t.transporteAdiadoIds ?? [], now);
+  for (const [tipo, ids] of Object.entries(t.abandonoDefinitivoPorOrigem ?? {})) await service.confirmarAlertaDePoll(tipo as AlertaDeAbandono, ids ?? [], now);
+  return t;
 };
 
 /** O documento "ruim" falha de um jeito; os demais autorizam. */
@@ -376,6 +389,103 @@ describe('Onda 4 / 4.1 — polling de DF-e: teto, backoff e sem head-of-line (SQ
     expect(await sondar(HORA)).toBe(true);
   });
 
+  it('lacuna 2374: a desistência só ALERTA no tick (documento fica na fila, sem pollGaveUpAt); o marcador é gravado pela confirmação da entrega', async () => {
+    const d = await pendente('desiste-confirma');
+    portaCom(d.id, () => new DfeTransporteError('sefaz_http', 'HTTP 503'));
+    let t = await tickSemEntrega();
+    for (let i = 1; i < POLL_MAX_ATTEMPTS; i += 1) t = await tickSemEntrega();
+    expect(t.gaveUpIds).toEqual([d.id]); // 8ª falha: alerta devido
+    const pendenteDeAlerta = await row(d.id);
+    expect(pendenteDeAlerta.pollGaveUpAt).toBeNull();
+    // ressalva (d) do revisor do #1414: alerta devido ⇒ backoff TETO (1 h), não `null` — senão o documento acima do teto de
+    // tentativas era reconsultado na SEFAZ a cada ~4 min enquanto o webhook estivesse fora. Segue na fila (volta em 1 h), não some.
+    expect(pendenteDeAlerta.nextPollAt?.getTime()).toBe(relogio + HORA);
+    expect(pendenteDeAlerta.pollAttempts).toBe(POLL_MAX_ATTEMPTS);
+
+    const now = new Date(relogio);
+    expect(await service.confirmarAlertaDePoll('desistencia', [d.id], now)).toBe(1);
+    expect((await row(d.id)).pollGaveUpAt?.getTime()).toBe(relogio);
+    // idempotente: confirmar de novo não regrava nem conta
+    expect(await service.confirmarAlertaDePoll('desistencia', [d.id], new Date(relogio + 1))).toBe(0);
+    expect((await row(d.id)).pollGaveUpAt?.getTime()).toBe(relogio);
+  });
+
+  it('lacuna 2374: confirmar o alerta de documento que já saiu do estado (autorizado depois) NÃO deixa marcador velho', async () => {
+    const d = await pendente('desiste-ja-autorizou');
+    portaCom(d.id, () => new DfeTransporteError('sefaz_http', 'HTTP 503'));
+    let t = await tickSemEntrega();
+    for (let i = 1; i < POLL_MAX_ATTEMPTS; i += 1) t = await tickSemEntrega();
+    expect(t.gaveUpIds).toEqual([d.id]);
+    // entre o alerta e a confirmação a consulta manual resolveu a nota
+    mockPort.consultar.mockReset();
+    mockPort.consultar.mockResolvedValue({ status: 'AUTHORIZED', partnerRef: `${d.id}:1`, chaveOuCodigo: 'CH-1', numero: '1', errors: [] } as EmissaoResult);
+    await service.consultarUm(scope, d.id);
+    expect(await service.confirmarAlertaDePoll('desistencia', [d.id], new Date(relogio))).toBe(0);
+    const r = await row(d.id);
+    expect(r.status).toBe('AUTHORIZED');
+    expect(r.pollGaveUpAt).toBeNull();
+    expect(await service.confirmarAlertaDePoll('desistencia', [], new Date(relogio))).toBe(0); // lista vazia: nada a fazer
+  });
+
+  /**
+   * Ressalva (c) do revisor do #1414 — a janela está DENTRO de `confirmarAlertaDePoll`, entre reler o documento e gravar o
+   * marcador (o teste acima corre a consulta ANTES da confirmação, então a releitura já a enxerga e não prova a gravação).
+   * Aqui a consulta manual bem-sucedida roda exatamente depois da releitura (uma vez só) e antes da escrita: o marcador não
+   * pode sobreviver ao documento recuperado. A guarda é da escrita, não da releitura.
+   */
+  async function corridaNaConfirmacao(consultaManual: () => void, confirmar: () => Promise<number>): Promise<number> {
+    const original = repo.findManyByIds.bind(repo);
+    const espiao = jest.spyOn(repo, 'findManyByIds').mockImplementationOnce(async (ids, tx) => {
+      const lidos = await original(ids, tx); // a releitura vê o estado ANTIGO (alerta devido)…
+      consultaManual();
+      await service.consultarUm(scope, ids[0]); // …e a consulta manual que dá certo entra antes da escrita
+      return lidos;
+    });
+    try {
+      return await confirmar();
+    } finally {
+      espiao.mockRestore();
+    }
+  }
+  const consultaDe = (status: 'AUTHORIZED' | 'PROCESSING', d: { id: string }) => () =>
+    mockPort.consultar.mockResolvedValue({ status, partnerRef: `${d.id}:1`, chaveOuCodigo: 'CH-1', numero: '1', errors: [] } as EmissaoResult);
+
+  it.each([['AUTHORIZED'], ['PROCESSING']] as const)(
+    'ressalva (c): consulta manual %s entre a releitura e a gravação da DESISTÊNCIA ⇒ pollGaveUpAt NÃO fica no documento recuperado',
+    async (status) => {
+      const d = await pendente(`corrida-desiste-${status}`);
+      portaCom(d.id, () => new DfeTransporteError('sefaz_http', 'HTTP 503'));
+      let t = await tickSemEntrega();
+      for (let i = 1; i < POLL_MAX_ATTEMPTS; i += 1) t = await tickSemEntrega();
+      expect(t.gaveUpIds).toEqual([d.id]);
+
+      const gravados = await corridaNaConfirmacao(consultaDe(status, d), () => service.confirmarAlertaDePoll('desistencia', [d.id], new Date(relogio)));
+
+      const r = await row(d.id);
+      expect(r.status).toBe(status); // a consulta manual rodou de fato
+      expect(r.pollLastError).toBeNull(); // …e limpou o controle de falha
+      expect(r.pollGaveUpAt).toBeNull(); // o marcador da desistência não sobrevive a ela (PROCESSING ficaria parado até o re-arme)
+      expect(gravados).toBe(0);
+    },
+  );
+
+  it('ressalva (c): consulta manual entre a releitura e a gravação do ADIAMENTO ⇒ pollAlertedAt NÃO fica sem episódio (suprimiria o alerta do próximo)', async () => {
+    const d = await pendente('corrida-adiamento');
+    portaCom(d.id, () => new DfeTransporteIndisponivelError('dfe_assinador_sem_dispositivo', 'caixa desligada'));
+    await tickSemEntrega({ avanco: HORA }); // abre o episódio
+    const t = await tickSemEntrega({ avanco: HORA }); // ≥ 1 h de episódio: alerta devido
+    expect(t.transporteAdiadoIds).toEqual([d.id]);
+
+    const gravados = await corridaNaConfirmacao(consultaDe('PROCESSING', d), () => service.confirmarAlertaDePoll('transporte', [d.id], new Date(relogio)));
+
+    const r = await row(d.id);
+    expect(r.status).toBe('PROCESSING');
+    expect(r.pollDeferredSince).toBeNull(); // episódio encerrado pela consulta que deu certo
+    expect(r.pollAlertedAt).toBeNull(); // "já alertei" sem episódio bloquearia o alerta do episódio seguinte (deveAlertarAdiamento)
+    expect(r.nextPollAt).toBeNull(); // o adiamento de +1 h da confirmação também não se aplica
+    expect(gravados).toBe(0);
+  });
+
   it('lacunas cf36/3cf5 (dono 25/11): re-arme explícito zera desistência, tentativas e backoff; o status não muda; o job volta a consultar', async () => {
     const d = await pendente('rearme');
     portaCom(d.id, () => new DfeTransporteError('sefaz_http', 'HTTP 503'));
@@ -432,7 +542,20 @@ describe('Onda 4 / 4.1 — polling de DF-e: teto, backoff e sem head-of-line (SQ
   // Lacunas 3cf5/cf36/92c5 (dono 25/11, F-PD-1..5 a) — re-arme automático, teto de idade e alerta final. O relógio é injetado.
   // ---------------------------------------------------------------------------------------------------------------------------------
   const DIA = 24 * HORA;
-  const em = (quando: Date) => service.pollPendingOnce(quando, { now: quando });
+  /** Tick no instante dado SEM entrega do webhook (nenhum marcador gravado: lacuna 2374). */
+  const emSemEntrega = (quando: Date) => service.pollPendingOnce(quando, { now: quando });
+  /** Os marcadores que a entrega do alerta autoriza (o que o `DfePollScheduler` faz com `delivered`). */
+  const confirmar = async (t: Awaited<ReturnType<typeof emSemEntrega>>, quando: Date) => {
+    await service.confirmarAlertaDePoll('desistencia', t.gaveUpIds ?? [], quando);
+    await service.confirmarAlertaDePoll('transporte', t.transporteAdiadoIds ?? [], quando);
+    for (const [tipo, ids] of Object.entries(t.abandonoDefinitivoPorOrigem ?? {})) await service.confirmarAlertaDePoll(tipo as AlertaDeAbandono, ids ?? [], quando);
+  };
+  /** Tick no instante dado com o webhook saudável: alerta e, entregue, grava os marcadores. */
+  const em = async (quando: Date) => {
+    const t = await emSemEntrega(quando);
+    await confirmar(t, quando);
+    return t;
+  };
   const livre = (ms: number) => new Date(relogio + ms);
   /** Documento que o job já abandonou: `abandonadoEm` e idade (`createdAt` = `criadoEm`) fixados à mão; `extra` para os demais campos. */
   async function abandonado(tag: string, abandonadoEm: Date, criadoEm: Date, extra: Record<string, unknown> = {}) {
@@ -642,24 +765,61 @@ describe('Onda 4 / 4.1 — polling de DF-e: teto, backoff e sem head-of-line (SQ
   });
 
   // Revisão independente do #1409 — guardas de estado (compare-and-set) e filtros do repositório.
-  it('revisão #1409 (A): re-arme manual ENTRE a listagem e a gravação do alerta final — nenhum alerta falso e `pollAlertedAt` não sobra', async () => {
+  it('revisão #1409 (A) + lacuna 2374: re-arme manual ENTRE o alerta final e a confirmação da entrega — `pollAlertedAt` não sobra', async () => {
+    // Desde o #1414 o alerta sai ANTES da marca: o id listado vai no alerta (entrega ao-menos-uma-vez); o que não pode é a
+    // confirmação gravar "o alerta final saiu" em documento que o operador já re-armou (suprimiria o alerta de um ciclo futuro).
     const agora = livre(0);
     const d = await abandonado('corrida-alerta', new Date(agora.getTime() - 7 * HORA), new Date(agora.getTime() - 8 * DIA));
-    const original = repo.listAbandonoDefinitivo.bind(repo);
-    const espiao = jest.spyOn(repo, 'listAbandonoDefinitivo').mockImplementationOnce(async (...args) => {
-      const docs = await original(...args);
-      await service.rearmarPoll(scope, d.id); // o operador re-arma depois de o job listar o documento
-      return docs;
-    });
-    try {
-      const t = await em(agora);
-      expect(t.abandonoDefinitivoIds ?? []).not.toContain(d.id);
-    } finally {
-      espiao.mockRestore();
-    }
+    const t = await emSemEntrega(agora);
+    expect(t.abandonoDefinitivoPorOrigem?.abandono_varredor).toContain(d.id);
+    await service.rearmarPoll(scope, d.id); // o operador re-arma depois do alerta e antes da confirmação da entrega
+    await confirmar(t, agora);
     const r = await row(d.id);
     expect(r.pollGaveUpAt).toBeNull();
     expect(r.pollAlertedAt).toBeNull(); // sem marca sobrando para suprimir o alerta de 1 h de um episódio futuro
+  });
+
+  it('lacuna 2374 × P1.3/P1.5: sem entrega do webhook o alerta final se repete e NENHUMA marca é gravada; a entrega para o alerta', async () => {
+    const agora = livre(0);
+    const varredor = await abandonado('sem-entrega-varredor', new Date(agora.getTime() - 7 * HORA), new Date(agora.getTime() - 8 * DIA));
+    const desiste = await pendente('sem-entrega-desiste');
+    const adiado = await pendente('sem-entrega-adiado');
+    await prisma.fiscalDocument.update({ where: { id: desiste.id }, data: { createdAt: new Date(agora.getTime() - 8 * DIA) } });
+    await prisma.fiscalDocument.update({
+      where: { id: adiado.id },
+      data: { createdAt: new Date(agora.getTime() - 8 * DIA), pollDeferredSince: new Date(agora.getTime() - POLL_IDADE_MAX_MS), pollAlertedAt: new Date(agora.getTime() - POLL_IDADE_MAX_MS + HORA) },
+    });
+    mockPort.consultar.mockImplementation(async (ref: string): Promise<EmissaoResult> => {
+      if (ref.startsWith(adiado.id)) throw new DfeTransporteIndisponivelError('dfe_assinador_sem_dispositivo', 'caixa desligada');
+      throw new z.ZodError([]);
+    });
+
+    const t1 = await emSemEntrega(agora);
+    // o banco é compartilhado pela suíte: outros documentos velhos podem aparecer; cada um destes, só na sua origem
+    const origem = t1.abandonoDefinitivoPorOrigem ?? {};
+    expect(origem.abandono_varredor).toContain(varredor.id);
+    expect(origem.abandono_desistencia).toContain(desiste.id);
+    expect(origem.abandono_transporte).toContain(adiado.id);
+    expect([...(origem.abandono_desistencia ?? []), ...(origem.abandono_transporte ?? [])]).not.toContain(varredor.id);
+    for (const x of [varredor, desiste, adiado]) expect((await row(x.id)).pollAlertedAt?.getTime() ?? null).not.toBe(agora.getTime());
+    expect((await row(desiste.id)).pollGaveUpAt).toBeNull(); // o job não para de consultar antes da entrega
+    expect((await row(adiado.id)).pollGaveUpAt).toBeNull();
+    expect((await row(varredor.id)).pollAlertedAt).toBeNull();
+
+    const depois = new Date(agora.getTime() + 2 * HORA); // além do backoff de 1 h da desistência devida
+    const t2 = await emSemEntrega(depois);
+    for (const x of [varredor, desiste, adiado]) expect(t2.abandonoDefinitivoIds).toContain(x.id); // o alerta se repete
+
+    await confirmar(t2, depois);
+    for (const x of [varredor, desiste, adiado]) {
+      const r = await row(x.id);
+      expect(r.pollAlertedAt?.getTime()).toBe(depois.getTime());
+      expect(r.pollGaveUpAt).not.toBeNull();
+      expect(r.status).toBe('PROCESSING');
+    }
+    expect((await row(adiado.id)).pollDeferredSince).toBeNull();
+    const t3 = await emSemEntrega(new Date(depois.getTime() + POLL_REARME_INTERVALO_MS));
+    for (const x of [varredor, desiste, adiado]) expect(t3.abandonoDefinitivoIds ?? []).not.toContain(x.id); // entregue: 1 só
   });
 
   it('revisão #1409 (B): re-arme manual DURANTE a consulta do re-armado automático — a falha seguinte não desfaz o re-arme', async () => {
@@ -704,23 +864,24 @@ describe('Onda 4 / 4.1 — polling de DF-e: teto, backoff e sem head-of-line (SQ
     for (const x of [apagado, manual]) expect((await row(x.id)).pollAlertedAt).toBeNull();
   });
 
-  it('revisão #1409: falha ao gravar a marca do alerta final não derruba o tick nem perde o alerta — o próximo tick tenta de novo', async () => {
+  it('revisão #1409 + lacuna 2374: alerta entregue mas a marca do alerta final falha ao gravar — nada lança e o próximo tick realerta', async () => {
     const agora = livre(0);
     const d = await abandonado('marca-falha', new Date(agora.getTime() - 7 * HORA), new Date(agora.getTime() - 8 * DIA));
-    const original = repo.updatePollState.bind(repo);
-    const espiao = jest.spyOn(repo, 'updatePollState').mockImplementation(async (...args) => {
-      if (args[0] && args[1] === d.id) throw new Error('disco cheio');
+    const original = repo.updatePollStateWhen.bind(repo);
+    const espiao = jest.spyOn(repo, 'updatePollStateWhen').mockImplementation(async (...args) => {
+      if (args[1] === d.id) throw new Error('disco cheio');
       return original(...args);
     });
     try {
-      const t = await em(agora);
-      expect(t.abandonoDefinitivoIds ?? []).not.toContain(d.id);
+      const t = await em(agora); // o alerta saiu (o id está nele); a confirmação falhou ao gravar
+      expect(t.abandonoDefinitivoIds).toContain(d.id);
     } finally {
       espiao.mockRestore();
     }
     expect((await row(d.id)).pollAlertedAt).toBeNull();
     const t2 = await em(new Date(agora.getTime() + HORA));
-    expect(t2.abandonoDefinitivoIds).toContain(d.id);
+    expect(t2.abandonoDefinitivoIds).toContain(d.id); // duplicado, nunca perdido
+    expect((await row(d.id)).pollAlertedAt).not.toBeNull();
   });
 
   it('consulta manual (consultarUm) de documento que o job abandonou: se der certo, volta ao polling', async () => {

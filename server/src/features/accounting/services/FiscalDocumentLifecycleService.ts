@@ -33,7 +33,7 @@ import { compareNfseWithDps, toReleituraJson, type DpsEnviada, type ReleituraJso
 import logger from '../../../lib/logger';
 import { attemptRef } from '../repositories/FiscalDocumentRepository';
 import { AUTHORIZED_STATUSES, FISCAL_DOCUMENT_KINDS, NOTA_VALIDA_STATUSES } from '../repositories/IFiscalDocumentRepository';
-import type { FiscalDocumentKind, FiscalDocumentStatus, FiscalDocumentWithAttempts, IFiscalDocumentRepository } from '../repositories/IFiscalDocumentRepository';
+import type { FiscalDocumentKind, FiscalDocumentStatus, FiscalDocumentWithAttempts, IFiscalDocumentRepository, PollStateGuard, PollStatePatch } from '../repositories/IFiscalDocumentRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from './AuditService';
 import type { DocumentAttachmentService } from './DocumentAttachmentService';
@@ -203,6 +203,17 @@ export interface PollPendingOptions {
   now?: Date;
 }
 
+/**
+ * Lacuna 2374 — qual alerta o scheduler entregou: `desistencia` (o job abandonou o documento) ou `transporte` (adiado ≥ 1 h).
+ * Lacunas 3cf5/92c5 (F-PD-2/3/5 a) — o alerta final de ABANDONO DEFINITIVO tem três origens, porque cada uma grava um marcador
+ * diferente na confirmação: `abandono_varredor` (já abandonado, passou do teto de idade: grava `pollAlertedAt`),
+ * `abandono_desistencia` (desistiu já além do teto: grava `pollGaveUpAt` e `pollAlertedAt`) e `abandono_transporte` (adiado pelo
+ * teto de idade: grava `pollGaveUpAt` e `pollAlertedAt` e encerra o episódio). Só a entrega confirmada do webhook autoriza gravar
+ * o marcador correspondente (`confirmarAlertaDePoll`).
+ */
+export type AlertaDeAbandono = 'abandono_varredor' | 'abandono_desistencia' | 'abandono_transporte';
+export type AlertaDePoll = 'desistencia' | 'transporte' | AlertaDeAbandono;
+
 /** Fase do tick do `dfe_poll_pending` (depois do poll) que lançou; o tick segue e o scheduler alerta (L1 do #1392). */
 export interface FaseFalhou {
   fase: string;
@@ -214,25 +225,34 @@ export interface PollSummary {
   updated: number;
   skipped: number;
   failed: number;
-  /** Onda 4 / 4.1 — documentos que bateram o teto (ou erro permanente) NESTE tick: o job parou de consultá-los e alerta. Ausente se 0. */
+  /**
+   * Onda 4 / 4.1 — documentos que bateram o teto (ou erro permanente) NESTE tick: o job alerta e, ENTREGUE o alerta, para de
+   * consultá-los (`confirmarAlertaDePoll('desistencia')` grava `pollGaveUpAt`). Até lá o documento segue na fila e, se o webhook
+   * falhar, volta aqui ao fim da janela de backoff de 1 h (lacuna 2374; sem reconsultar a SEFAZ a cada tick). Ausente se 0.
+   */
   gaveUp?: number;
   /** Ids dos documentos de `gaveUp` (para o alerta apontar a nota; cuid, sem PII). */
   gaveUpIds?: string[];
   /**
    * Lacuna 92c5 (dono 24/11) — documentos cujo transporte (assinador local) está indisponível há `POLL_TRANSPORTE_ALERTA_APOS_MS`
-   * ou mais e que ainda não tinham alertado: sai UMA vez por episódio. O documento segue adiado (nada desiste). Ausente se 0.
+   * ou mais e que ainda não tinham alertado: sai UMA vez por episódio — o "já alertei" (`pollAlertedAt`) só é gravado depois da
+   * entrega (`confirmarAlertaDePoll('transporte')`, lacuna 2374); falha de entrega ⇒ volta aqui no tick seguinte. O documento
+   * segue adiado (nada desiste). Ausente se 0.
    */
   transporteAdiadoAlerta?: number;
   /** Ids dos documentos de `transporteAdiadoAlerta` (cuid, sem PII). */
   transporteAdiadoIds?: string[];
   /**
-   * Lacunas 3cf5/92c5 (dono 25/11, F-PD-2/3/5) — documentos que o job abandonou DEFINITIVAMENTE neste tick (idade ≥ `POLL_IDADE_MAX_MS`,
-   * ou adiado por transporte por esse tempo): o re-arme automático também parou. UM alerta por documento (`pollAlertedAt` grava
-   * "o alerta final saiu"). A consulta manual e o re-arme manual seguem valendo. Ausente se 0.
+   * Lacunas 3cf5/92c5 (dono 25/11, F-PD-2/3/5) — documentos que o job abandonou DEFINITIVAMENTE (idade ≥ `POLL_IDADE_MAX_MS`, ou
+   * adiado por transporte por esse tempo): o re-arme automático também parou. UM alerta por documento — o "o alerta final saiu"
+   * (`pollAlertedAt`) só é gravado depois da entrega (`confirmarAlertaDePoll` com a origem de `abandonoDefinitivoPorOrigem`, lacuna
+   * 2374); falha de entrega ⇒ o documento volta aqui no tick seguinte. A consulta manual e o re-arme manual seguem valendo. Ausente se 0.
    */
   abandonoDefinitivo?: number;
   /** Ids dos documentos de `abandonoDefinitivo` (cuid, sem PII). */
   abandonoDefinitivoIds?: string[];
+  /** Os mesmos ids de `abandonoDefinitivoIds`, por origem: a confirmação de cada origem grava um marcador diferente. */
+  abandonoDefinitivoPorOrigem?: Partial<Record<AlertaDeAbandono, string[]>>;
   /** BE-INCR-DFE-ANEXO-PENDENTE item 7 — resultado da varredura de pendências de anexo no mesmo tick. */
   attachments?: PendingAttachmentDrainSummary;
   /** X10a PR-9 (decisões 6 e 7) — transmissão das NFC-e off-line, prazo e órfãs no mesmo tick. */
@@ -253,7 +273,7 @@ const PENDING_DRAIN_LIMIT = 50;
 /**
  * Onda 4 / 4.1 — `dfe_poll_pending` não repete para sempre o documento cuja consulta falha. Falha seguida => `pollAttempts++`
  * e backoff exponencial (2 min ... 1 h, mesmo molde do dreno de anexo, F-PA-6) em `nextPollAt`; no teto (ou em erro
- * permanente) => `pollGaveUpAt` + alerta. O documento NAO muda de status: REJECTED libera o `reenviar` com o MESMO numero,
+ * permanente) => alerta e, só depois da entrega dele (lacuna 2374), `pollGaveUpAt`. O documento NAO muda de status: REJECTED libera o `reenviar` com o MESMO numero,
  * e so a SEFAZ dizendo "nao consta" (o caminho 217, `NAO_CONSTA_MAX_CONSULTAS`) autoriza isso. A consulta manual
  * (`consultarUm`) continua valendo e, se der certo, devolve o documento ao polling.
  */
@@ -285,6 +305,8 @@ export const POLL_IDADE_MAX_MS = 7 * 86_400_000;
 const POLL_LAST_ERROR_MAX = 500;
 /** Lacuna 6e13 — outra falha da consulta ou o sucesso encerram o episódio de adiamento por transporte (início e "alertado"). */
 const EPISODIO_ENCERRADO = { pollDeferredSince: null, pollAlertedAt: null } as const;
+/** Status em que o documento ainda está no polling do job (a escrita condicional do marcador só vale neles). */
+const POLL_STATUS_ABERTOS: readonly FiscalDocumentStatus[] = ['SENT', 'PROCESSING'];
 /** Teto de documentos consultados por tick: a fila longa nao vira um tick sem fim (o resto fica para o proximo). */
 export const POLL_PENDING_LIMIT = 100;
 
@@ -297,6 +319,46 @@ function descreverErroDePoll(error: unknown): string {
 /** Erro que nao se cura repetindo: o schema recusou o dado (ZodError). Desiste na 1a vez em vez de gastar o teto. */
 function isPermanentPollError(error: unknown): boolean {
   return error instanceof ZodError;
+}
+
+/** Lacunas 3cf5/92c5 — soma o abandono definitivo ao resumo do tick (total, ids e a origem, que decide o marcador da confirmação). */
+function contarAbandono(summary: PollSummary, origem: AlertaDeAbandono, ids: readonly string[]): void {
+  summary.abandonoDefinitivo = (summary.abandonoDefinitivo ?? 0) + ids.length;
+  (summary.abandonoDefinitivoIds ??= []).push(...ids);
+  ((summary.abandonoDefinitivoPorOrigem ??= {})[origem] ??= []).push(...ids);
+}
+
+/**
+ * Lacuna 2374 + lacunas 3cf5/92c5 — o marcador que a entrega do alerta `tipo` autoriza gravar no documento relido, e a guarda
+ * (compare-and-set) com o estado que originou o alerta. `null` = o documento já não está nesse estado: nada a marcar.
+ */
+function marcadorDoAlerta(tipo: AlertaDePoll, doc: FiscalDocument, now: Date): { guard: PollStateGuard; patch: PollStatePatch } | null {
+  switch (tipo) {
+    case 'desistencia':
+      return { guard: { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: null, hasPollLastError: true, pollAttempts: doc.pollAttempts }, patch: { pollGaveUpAt: now } };
+    case 'transporte':
+      if (!doc.pollDeferredSince) return null; // sem episódio aberto não há o que marcar
+      return {
+        guard: { statusIn: POLL_STATUS_ABERTOS, pollAlertedAt: null, pollDeferredSince: doc.pollDeferredSince },
+        patch: { pollAlertedAt: now, nextPollAt: new Date(now.getTime() + POLL_ADIAR_MS) },
+      };
+    case 'abandono_varredor':
+      // re-arme manual entre o alerta e aqui zera `pollGaveUpAt`: o ciclo recomeçou, não há alerta final a marcar
+      if (!doc.pollGaveUpAt) return null;
+      return { guard: { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: doc.pollGaveUpAt, pollAlertedAt: null }, patch: { pollAlertedAt: now } };
+    case 'abandono_desistencia':
+      return {
+        guard: { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: null, hasPollLastError: true, pollAttempts: doc.pollAttempts },
+        patch: { pollGaveUpAt: now, pollAlertedAt: now },
+      };
+    case 'abandono_transporte':
+      // o MESMO episódio que completou o teto de idade (um episódio novo, aberto depois, não herda a desistência)
+      if (!doc.pollDeferredSince || now.getTime() - doc.pollDeferredSince.getTime() < POLL_IDADE_MAX_MS) return null;
+      return {
+        guard: { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: null, pollDeferredSince: doc.pollDeferredSince },
+        patch: { pollGaveUpAt: now, nextPollAt: null, pollDeferredSince: null, pollAlertedAt: now },
+      };
+  }
 }
 
 export class FiscalDocumentLifecycleService {
@@ -413,7 +475,13 @@ export class FiscalDocumentLifecycleService {
       // o re-arme na mesma tx (ação do operador sobre nota fiscal). Só audita se a linha mudou.
       await this.repo.runTransaction(async (tx) => {
         // guarda: só re-arma (e audita) quem AINDA está abandonado — duplo clique ou consulta que acabou de limpar não audita em falso
-        const mudou = await this.repo.updatePollState(scope, doc.id, { pollAttempts: 0, nextPollAt: null, pollGaveUpAt: null, ...EPISODIO_ENCERRADO }, tx, { pollGaveUpAt });
+        const mudou = await this.repo.updatePollStateWhen(
+          scope,
+          doc.id,
+          { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt },
+          { pollAttempts: 0, nextPollAt: null, pollGaveUpAt: null, ...EPISODIO_ENCERRADO },
+          tx,
+        );
         if (!mudou) return;
         await this.auditService.append(tx, scope, {
           actorUserId: scope.actorUserId,
@@ -476,8 +544,7 @@ export class FiscalDocumentLifecycleService {
             summary.transporteAdiadoAlerta = (summary.transporteAdiadoAlerta ?? 0) + 1;
             (summary.transporteAdiadoIds ??= []).push(doc.id);
           } else if (adiado === 'abandono') {
-            summary.abandonoDefinitivo = (summary.abandonoDefinitivo ?? 0) + 1;
-            (summary.abandonoDefinitivoIds ??= []).push(doc.id);
+            contarAbandono(summary, 'abandono_transporte', [doc.id]);
           }
           continue;
         }
@@ -493,63 +560,54 @@ export class FiscalDocumentLifecycleService {
           summary.gaveUp = (summary.gaveUp ?? 0) + 1;
           (summary.gaveUpIds ??= []).push(doc.id);
         } else if (desistencia === 'abandono') {
-          summary.abandonoDefinitivo = (summary.abandonoDefinitivo ?? 0) + 1;
-          (summary.abandonoDefinitivoIds ??= []).push(doc.id);
+          contarAbandono(summary, 'abandono_desistencia', [doc.id]);
         }
       }
     }
     // Lacunas 3cf5/92c5 (F-PD-2 a): o documento abandonado que passou do teto de idade sai do re-arme e ganha UM alerta final.
-    const abandonados = await this.alertarAbandonoDefinitivo(now);
-    if (abandonados.length > 0) {
-      summary.abandonoDefinitivo = (summary.abandonoDefinitivo ?? 0) + abandonados.length;
-      (summary.abandonoDefinitivoIds ??= []).push(...abandonados);
-    }
+    const abandonados = await this.listarAbandonoDefinitivo(now);
+    if (abandonados.length > 0) contarAbandono(summary, 'abandono_varredor', abandonados);
     return summary;
   }
 
   /**
-   * Lacunas 3cf5/92c5 (F-PD-2 a, F-PD-5 a) — documento SENT/PROCESSING abandonado (`pollGaveUpAt`) com idade >= `POLL_IDADE_MAX_MS`
-   * que ainda não alertou: grava `pollAlertedAt = agora` ("o alerta final saiu"; limpo pelo re-arme manual e pelo sucesso da
-   * consulta) e devolve o id. Só devolve o id cuja marca foi gravada: falha de gravação => tenta no próximo tick (melhor alerta
-   * atrasado que nenhum). Falha de leitura não derruba o tick.
+   * Lacunas 3cf5/92c5 (F-PD-2 a, F-PD-5 a) — documentos SENT/PROCESSING abandonados (`pollGaveUpAt`) com idade >= `POLL_IDADE_MAX_MS`
+   * que ainda não tiveram o alerta final (`pollAlertedAt` nulo). Só LISTA: lacuna 2374, o "o alerta final saiu" (`pollAlertedAt`) é
+   * gravado por `confirmarAlertaDePoll('abandono_varredor')` depois que o webhook entregou — sem entrega o documento volta aqui no
+   * tick seguinte e o alerta é refeito (duplicado, nunca perdido). Falha de leitura não derruba o tick.
    */
-  private async alertarAbandonoDefinitivo(now: Date): Promise<string[]> {
-    const ids: string[] = [];
+  private async listarAbandonoDefinitivo(now: Date): Promise<string[]> {
     try {
       const docs = await this.repo.listAbandonoDefinitivo(now, { idadeMaxMs: POLL_IDADE_MAX_MS, limit: POLL_PENDING_LIMIT });
       for (const doc of docs) {
-        const scope = resolveAccountingScopeInternal({ userId: doc.userId }, doc.unitId);
-        try {
-          // guarda: o operador pode ter re-armado entre a listagem e esta escrita (e outra instância, alertado) — nesse caso não há alerta
-          if (await this.repo.updatePollState(scope, doc.id, { pollAlertedAt: now }, undefined, { pollGaveUpAt: doc.pollGaveUpAt, pollAlertedAt: null })) {
-            logger.error('dfe_poll_pending: documento abandonado além do teto de idade — o job não o re-arma mais (consulta e re-arme manuais seguem valendo)', {
-              documentId: doc.id,
-              gaveUpAt: doc.pollGaveUpAt?.toISOString(),
-            });
-            ids.push(doc.id);
-          }
-        } catch (error) {
-          logger.error('dfe_poll_pending: não gravou a marca do alerta final de abandono — tenta no próximo tick', {
-            documentId: doc.id,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
+        logger.error('dfe_poll_pending: documento abandonado além do teto de idade — alerta final devido; o job não o re-arma mais (consulta e re-arme manuais seguem valendo)', {
+          documentId: doc.id,
+          gaveUpAt: doc.pollGaveUpAt?.toISOString(),
+        });
       }
+      return docs.map((d) => d.id);
     } catch (error) {
       logger.error('dfe_poll_pending: não listou os documentos abandonados além do teto de idade', {
         error: error instanceof Error ? error.message : String(error),
       });
+      return [];
     }
-    return ids;
   }
 
   /**
-   * 4.1 — uma falha da consulta: conta, agenda o backoff (`nextPollAt`) ou, no teto/erro permanente, para (`pollGaveUpAt`).
-   * `'desistiu'` => o job desistiu deste documento neste tick (alerta); `'abandono'` => desistiu E o documento já passou do teto de
-   * idade (`POLL_IDADE_MAX_MS`): esta desistência é o alerta final (grava `pollAlertedAt`, sem 2º alerta no tick seguinte). O documento
-   * re-armado AUTOMATICAMENTE (já tinha `pollGaveUpAt`) que falha de novo volta a `pollGaveUpAt = agora` sem alerta: não repete a cada
-   * ciclo de 6 h (lacuna 3cf5, P1.2). Falha ao gravar o controle nunca derruba o tick nem trava
-   * os outros documentos: vira `logger.error` e o documento volta na próxima varredura (sem backoff, mas sem head-of-line).
+   * 4.1 — uma falha da consulta: conta, agenda o backoff (`nextPollAt`) ou, no teto/erro permanente, desiste.
+   * `'desistiu'` => o job desistiu deste documento neste tick e o alerta é DEVIDO; `'abandono'` => desistiu E o documento já passou do
+   * teto de idade (`POLL_IDADE_MAX_MS`): esta desistência é o alerta final (a confirmação grava `pollGaveUpAt` e `pollAlertedAt` juntos,
+   * sem 2º alerta do varredor). Lacuna 2374: o "já alertei" só é gravado por `confirmarAlertaDePoll` depois que o webhook entregou —
+   * aqui o documento fica com a contagem no teto, no backoff TETO (`nextPollAt = now + POLL_BACKOFF_MAX_MS`, ressalva (d) do revisor
+   * do #1414) e SEM `pollGaveUpAt`: continua na fila, e se o alerta não sair a próxima falha (a consulta seguinte, ao fim da janela
+   * de 1 h) volta a desistir e a realertar — no máximo ~1×/h por documento. A consulta que der certo resolve a nota e dispensa o alerta.
+   *
+   * O documento re-armado AUTOMATICAMENTE (já tinha `pollGaveUpAt`, P1.1) que falha de novo volta a `pollGaveUpAt = agora` sem
+   * alerta (não repete a cada ciclo de 6 h, P1.2) — sem alerta não há marcador a esperar, então a escrita é direta, condicional ao
+   * `pollGaveUpAt` lido (o re-arme manual no meio do tick vence: a falha não o desfaz).
+   * Falha ao gravar o controle nunca derruba o tick nem trava os outros documentos: vira `logger.error` e o documento volta na
+   * próxima varredura (sem backoff, mas sem head-of-line).
    */
   private async registrarFalhaDePoll(
     scope: AccountingScope,
@@ -563,31 +621,33 @@ export class FiscalDocumentLifecycleService {
     const reArmado = doc.pollGaveUpAt != null; // consulta do re-arme automático (P1.1): uma só; falhou de novo, desiste de novo
     const desiste = permanente || reArmado || attempts >= POLL_MAX_ATTEMPTS;
     try {
-      if (desiste) {
-        const definitivo = !reArmado && now.getTime() - doc.createdAt.getTime() >= POLL_IDADE_MAX_MS;
-        const gravou = await this.repo.updatePollState(
+      if (desiste && reArmado) {
+        const gravou = await this.repo.updatePollStateWhen(
           scope,
           doc.id,
-          {
-            pollAttempts: attempts,
-            pollLastError: lastError,
-            pollGaveUpAt: now,
-            nextPollAt: null,
-            ...EPISODIO_ENCERRADO,
-            ...(definitivo ? { pollAlertedAt: now } : {}),
-          },
-          undefined,
-          { pollGaveUpAt: doc.pollGaveUpAt }, // o re-arme manual no meio do tick vence: não o desfaz nem alerta
+          { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: doc.pollGaveUpAt },
+          { pollAttempts: attempts, pollLastError: lastError, pollGaveUpAt: now, nextPollAt: null, ...EPISODIO_ENCERRADO },
         );
-        if (!gravou) return null;
-        logger.error('dfe_poll_pending: teto de tentativas — o job para de consultar o documento (consulta manual segue valendo)', {
+        if (gravou) {
+          logger.warn('dfe_poll_pending: o re-arme automático falhou de novo — próximo ciclo em 6 h, sem novo alerta (consulta manual segue valendo)', {
+            documentId: doc.id,
+            attempts,
+            error: lastError,
+          });
+        }
+        return null;
+      }
+      if (desiste) {
+        const definitivo = now.getTime() - doc.createdAt.getTime() >= POLL_IDADE_MAX_MS;
+        await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + POLL_BACKOFF_MAX_MS), ...EPISODIO_ENCERRADO });
+        logger.error('dfe_poll_pending: teto de tentativas — alerta devido; o job só para de consultar o documento depois que o webhook entregar (consulta manual segue valendo)', {
           documentId: doc.id,
           attempts,
           permanente,
-          reArmado,
+          definitivo,
           error: lastError,
         });
-        return reArmado ? null : definitivo ? 'abandono' : 'desistiu';
+        return definitivo ? 'abandono' : 'desistiu';
       }
       const delay = Math.min(POLL_BACKOFF_BASE_MS * 2 ** (attempts - 1), POLL_BACKOFF_MAX_MS);
       await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + delay), ...EPISODIO_ENCERRADO });
@@ -614,14 +674,18 @@ export class FiscalDocumentLifecycleService {
   }
 
   /**
-   * Lacuna 92c5 — adia por transporte indisponível (1 h, sem tentativa) e guarda o episódio nas colunas `pollDeferredSince`
-   * (1º adiamento) e `pollAlertedAt` (lacuna 6e13); `pollLastError` é só a mensagem. Devolve:
-   * - `'alerta'`: este tick deve alertar — o episódio dura `POLL_TRANSPORTE_ALERTA_APOS_MS` ou mais e o alerta ainda não saiu. Só
-   *   devolve se o marcador "alertado" foi gravado (se a gravação falha, o próximo tick tenta de novo: melhor alerta atrasado que nenhum);
-   * - `'abandono'` (F-PD-3 a): o episódio completou `POLL_IDADE_MAX_MS` — o job desiste (`pollGaveUpAt = agora`, episódio encerrado) e
-   *   `pollAlertedAt = agora` passa a significar "o alerta final saiu" (F-PD-5 a): é o ÚNICO alerta final, o varredor de abandono
-   *   (`alertarAbandonoDefinitivo`) não o repete. O status não muda;
+   * Lacuna 92c5 — adia por transporte indisponível (1 h, sem tentativa) e guarda o início do episódio em `pollDeferredSince`
+   * (1º adiamento; lacuna 6e13); `pollLastError` é só a mensagem. Devolve:
+   * - `'alerta'`: este tick deve alertar — o episódio dura `POLL_TRANSPORTE_ALERTA_APOS_MS` ou mais e o alerta ainda não saiu;
+   * - `'abandono'` (F-PD-3 a): o episódio completou `POLL_IDADE_MAX_MS` — o alerta final é devido; ENTREGUE, a confirmação
+   *   (`'abandono_transporte'`) desiste (`pollGaveUpAt = agora`, episódio encerrado) e grava `pollAlertedAt = agora` como "o alerta
+   *   final saiu" (F-PD-5 a). O status não muda;
    * - `null`: só adiou.
+   * Só devolve alerta se a gravação do adiamento deu certo — se falha, o próximo tick tenta de novo (melhor alerta atrasado que nenhum).
+   *
+   * Lacuna 2374: nenhum marcador ("alertado", "desistiu") é gravado aqui — só `confirmarAlertaDePoll`, depois que o webhook entregou.
+   * Enquanto um alerta está devido o documento NÃO espera 1 h (`nextPollAt` nulo): o tick seguinte consulta de novo, o transporte
+   * segue fora, e o alerta é refeito até a entrega (a confirmação devolve o adiamento de 1 h, ou desiste).
    * Documento já abandonado e re-armado automaticamente (`pollGaveUpAt` preenchido) que cai no transporte só adia: não abre episódio,
    * porque `pollAlertedAt` ali significa "alerta final", não "alerta de 1 h" (F-PD-5 a); o teto de idade do re-arme o limita.
    */
@@ -630,37 +694,30 @@ export class FiscalDocumentLifecycleService {
     const proximo = new Date(now.getTime() + POLL_ADIAR_MS);
     try {
       if (doc.pollGaveUpAt) {
-        await this.repo.updatePollState(scope, doc.id, { nextPollAt: proximo, pollLastError: lastError }, undefined, { pollGaveUpAt: doc.pollGaveUpAt });
+        await this.repo.updatePollStateWhen(scope, doc.id, { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: doc.pollGaveUpAt }, { nextPollAt: proximo, pollLastError: lastError });
         return null;
       }
       const anterior = doc.pollDeferredSince ? { desde: doc.pollDeferredSince, alertado: doc.pollAlertedAt != null } : null;
       if (anterior && now.getTime() - anterior.desde.getTime() >= POLL_IDADE_MAX_MS) {
-        const gravou = await this.repo.updatePollState(
+        const gravou = await this.repo.updatePollStateWhen(
           scope,
           doc.id,
-          { pollLastError: lastError, pollGaveUpAt: now, nextPollAt: null, pollDeferredSince: null, pollAlertedAt: now },
-          undefined,
-          { pollGaveUpAt: null },
+          { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: null, pollDeferredSince: anterior.desde },
+          { nextPollAt: null, pollLastError: lastError },
         );
         if (!gravou) return null;
-        logger.error('dfe_poll_pending: transporte indisponível pelo teto de idade — o job desiste do documento (consulta e re-arme manuais seguem valendo)', {
+        logger.error('dfe_poll_pending: transporte indisponível pelo teto de idade — alerta final devido; o job desiste do documento depois que o webhook entregar (consulta e re-arme manuais seguem valendo)', {
           documentId: doc.id,
           adiadoDesde: anterior.desde.toISOString(),
         });
         return 'abandono';
       }
       const alertar = deveAlertarAdiamento(anterior, now, POLL_TRANSPORTE_ALERTA_APOS_MS);
-      const gravou = await this.repo.updatePollState(
+      const gravou = await this.repo.updatePollStateWhen(
         scope,
         doc.id,
-        {
-          nextPollAt: proximo,
-          pollLastError: lastError,
-          pollDeferredSince: anterior?.desde ?? now,
-          pollAlertedAt: alertar ? now : doc.pollAlertedAt,
-        },
-        undefined,
-        { pollGaveUpAt: null, pollAlertedAt: doc.pollAlertedAt }, // só se ninguém mexeu na marca (re-arme manual, outra instância)
+        { statusIn: POLL_STATUS_ABERTOS, pollGaveUpAt: null }, // o re-arme/desistência gravados no meio do tick vencem
+        { nextPollAt: alertar ? null : proximo, pollLastError: lastError, pollDeferredSince: anterior?.desde ?? now },
       );
       if (!gravou) return null;
       if (alertar) {
@@ -677,6 +734,43 @@ export class FiscalDocumentLifecycleService {
       });
       return null;
     }
+  }
+
+  /**
+   * Lacuna 2374 (dono 25/11/2026) — grava o marcador "já alertei" DEPOIS da entrega confirmada do webhook (quem chama é o
+   * `DfePollScheduler`, que só aciona isto com `delivered`/`disabled`): `pollGaveUpAt` (desistência: o job para de consultar) ou
+   * `pollAlertedAt` (adiamento: volta ao adiamento de 1 h). Lacunas 3cf5/92c5: o alerta final de abandono definitivo segue o mesmo
+   * trilho, com o marcador da sua origem (`marcadorDoAlerta`): `pollAlertedAt` = "o alerta final saiu" (F-PD-5 a), e na desistência
+   * ou no adiamento pelo teto de idade também `pollGaveUpAt`. Versão incremental de um outbox, sem tabela: o próprio documento é a
+   * fila — sem marcador ele volta no tick seguinte e o alerta é refeito.
+   *
+   * Relê os documentos só para obter o escopo de cada um; a gravação é UMA escrita condicional (`updatePollStateWhen`, ressalva (c)
+   * do revisor do #1414) com o estado que originou o alerta no `where` (SENT/PROCESSING e, na desistência, sem `pollGaveUpAt`,
+   * com `pollLastError` e a mesma contagem de tentativas; no adiamento, o mesmo episódio e sem `pollAlertedAt`): uma consulta
+   * (do job ou manual) que resolveu a nota entre a releitura e a escrita não pode deixar um marcador velho para trás (lacuna 153d). Falha ao
+   * gravar vira `logger.error` e o marcador fica sem gravar ⇒ o próximo tick realerta (duplicado, nunca perdido). Devolve
+   * quantos marcadores gravou.
+   */
+  async confirmarAlertaDePoll(tipo: AlertaDePoll, documentIds: readonly string[], now: Date = new Date()): Promise<number> {
+    if (documentIds.length === 0) return 0;
+    const docs = await this.repo.findManyByIds(documentIds); // só para o escopo de cada linha: a decisão de gravar é da escrita
+    let gravados = 0;
+    for (const doc of docs) {
+      // Compare-and-set: UMA escrita condicional com o estado que originou o alerta no `where` (e não releitura + escrita, com
+      // janela no meio). Se uma consulta que deu certo zerou o controle entre a releitura e aqui, nada é gravado.
+      const marcador = marcadorDoAlerta(tipo, doc, now);
+      if (!marcador) continue; // o documento já não está no estado que originou o alerta: não há o que marcar
+      try {
+        if (await this.repo.updatePollStateWhen(resolveAccountingScopeInternal({ userId: doc.userId }, doc.unitId), doc.id, marcador.guard, marcador.patch)) gravados++;
+      } catch (error) {
+        logger.error('dfe_poll_pending: alerta entregue mas o marcador não foi gravado — o próximo tick realerta (duplicado, nunca perdido)', {
+          documentId: doc.id,
+          tipo,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return gravados;
   }
 
   /** Consulta que deu certo zera a contagem, o backoff e a desistência — só escreve se havia algo a limpar. */
