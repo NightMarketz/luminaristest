@@ -57,10 +57,12 @@
 // Tipo do achado (D-2026-11-27-MATRIZ-DE-ACHADOS; soma-se à matriz de 25/11, não troca `classe` nem os eixos):
 //   node scripts/lacunas.mjs tipar <id> --tipo <tipo> --prova <reproduzido|apontado|suspeita> --motivo "<por quê>"
 //        [--risco nenhum|seguranca|dado|regulado] [--assunto C1..C5] [--reversibilidade D1..D5]
-//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
-//   node scripts/lacunas.mjs dividir <id> --parte-a "<o quê>" --parte-b "<o quê>" --motivo "<por quê>"   (regra 0)
+//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>|entrega:<nó|PR>] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
 //        [--fonte <arquivo da referência>] [--ref <branch onde ela vive>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
+//        [--busca "<termos e pastas procurados>"]   (obrigatória quando a P1 respondeu não: escolha, proposta, aberta sem trecho)
 //        [--atomica nao --dividir "<as alegações separadas>"]
+//   node scripts/lacunas.mjs dividir <id> --parte-a "<o quê>" --parte-b "<o quê>" --motivo "<por quê>"   (regra 0)
+//   node scripts/lacunas.mjs reescrever <id> --o-que "<o que sobra>" --resolvido "<o que já saiu e a medida>"   (RF-10 parcial)
 //   node scripts/lacunas.mjs tipar --lote <arquivo.jsonl>   (uma linha JSON por achado, com `id` e os mesmos campos)
 //   node scripts/lacunas.mjs list --tipo <tipo|sem>
 //   Tipos: defeito · ausencia · sem-prova · referencia-aberta · proposta · escolha (P1b: ninguém notaria; decide e
@@ -539,9 +541,12 @@ export function maisRestritivo(tipos) {
 
 // Tabela 2 e tabela 3 da decisão: o dono sai do tipo e, na referência aberta, do assunto e da reversibilidade.
 export function donoDoAchado(a) {
+  // R2 (§1) e RF-12 adiantado (onda 2, §1b): suspeita vai à investigação antes de qualquer dono; o tipo é o candidato.
+  if (a.prova === 'suspeita' && !['verificado', 'triagem'].includes(a.tipo)) return 'investigação (R2: uma rodada, promove ou descarta)';
   switch (a.tipo) {
     case 'defeito': case 'ausencia': return 'implementador';
-    case 'sem-prova': return 'agente de teste';
+    // RF-09 (onda 2): gate humano ou dado externo vai ao runbook; o agente de teste não consegue escrever esse teste.
+    case 'sem-prova': return String(a.bloqueio ?? '').startsWith('insumo:') ? 'runbook (gate humano)' : 'agente de teste';
     // RF-08: proposta técnica irreversível passa pela revisão adversária antes do lote do PO.
     case 'proposta': return ['D4', 'D5'].includes(a.reversibilidade) ? 'revisão adversária, depois PO (dono)' : 'PO (dono)';
     case 'escolha': return 'agente (decide e anota)';
@@ -617,9 +622,10 @@ export function validarAchado(c) {
     a.decisor = String(c.decisor);
     a.decisorRef = { fonte: String(fonte), trecho: String(trecho), ...(c.decisorRef ? { ref: String(c.decisorRef) } : {}) };
   }
+  // RF-09 (onda 2): `entrega:<nó|PR>` = espera uma entrega planejada (fatia de ADR, PR-n de BRIEF, merge de PR aberto).
   const b = c.bloqueio ?? 'nenhum';
-  if (!(b === 'nenhum' || /^(decisao|insumo|achado):\S/.test(b))) {
-    throw new Error(`--bloqueio inválido: ${b} (nenhum · decisao:<dono> · insumo:<o quê> · achado:<id>)`);
+  if (!(b === 'nenhum' || /^(decisao|insumo|achado|entrega):\S/.test(b))) {
+    throw new Error(`--bloqueio inválido: ${b} (nenhum · decisao:<dono> · insumo:<o quê> · achado:<id> · entrega:<nó|PR>)`);
   }
   a.bloqueio = b;
   a.dependeDe = lista(c.dependeDe);
@@ -628,6 +634,13 @@ export function validarAchado(c) {
   }
   if (c.tipo === 'referencia-aberta' && !c.pergunta && !(c.fonte && c.trecho)) {
     throw new Error('referencia-aberta exige --pergunta (ou os dois trechos em conflito em --trecho)');
+  }
+  // Busca antes do "não" na P1 (onda 2): sem trecho, a tipagem diz onde procurou; tipar só pelo registro volta (R5).
+  if (['escolha', 'proposta', 'referencia-aberta'].includes(c.tipo) && !(c.fonte && c.trecho)) {
+    if (!c.busca || c.busca === true || !String(c.busca).trim()) {
+      throw new Error(`tipo ${c.tipo} sem trecho exige --busca "<termos e pastas procurados>": a P1 só responde não depois da busca (${REGRA_ACHADO} §1b onda 2)`);
+    }
+    a.busca = String(c.busca);
   }
   if (c.fonte || c.trecho || c.pergunta) {
     a.referencia = { ...(c.fonte ? { fonte: String(c.fonte) } : {}), ...(c.ref ? { ref: String(c.ref) } : {}),
@@ -647,6 +660,11 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que este tipo)');
   const a = validarAchado(campos);
   if (a.referencia?.trecho) a.referencia.conferido = conferirTrecho(a.referencia.fonte, a.referencia.trecho, raiz, a.referencia.ref);
+  // RF-11 pela alternativa do dono (onda 2): norma só vale com o texto oficial salvo em docs/accounting/fontes-oficiais/.
+  // Fonte fora do repositório não sustenta prova lida: até salvar o texto, a prova é suspeita (R2: a investigação salva).
+  if (a.referencia?.conferido === 'externo' && a.prova !== 'suspeita') {
+    throw new Error(`fonte fora do repositório (${a.referencia.fonte}) só vale com o texto salvo em docs/accounting/fontes-oficiais/; até lá --prova suspeita (${REGRA_ACHADO} §1b RF-11)`);
+  }
   if (a.decisorRef) {
     a.decisorRef.conferido = conferirTrecho(a.decisorRef.fonte, a.decisorRef.trecho, raiz, a.decisorRef.ref);
     if (a.decisorRef.conferido !== true) throw new Error(`trecho do --decisor não conferido na fonte (R1: ${a.decisorRef.conferido}); sem trecho, o dono sai da tabela 3`);
@@ -683,6 +701,21 @@ export function dividir(id, partes, { motivo } = {}, dir = pasta(), agora = new 
   }
   mudar(id, { estado: 'descartada', destino: `dividida em ${novos.map((x) => x.nid).join(', ')} (regra 0): ${motivo}` }, dir, agora);
   return novos.map(({ nid }) => ler(dir, nid));
+}
+
+// RF-10 parcial, adiantado na onda 2 (§1b): parte do achado já saiu na `main`. O achado é reescrito para o que sobra,
+// mesmo id; o texto antigo e a parte que saiu, com a medida, ficam no histórico (entrada sem transição: não mexe no
+// relógio da parada). O tipo se refaz depois com `tipar`, contra o que sobra.
+export function reescrever(id, { oQue, resolvido } = {}, dir = pasta(), agora = new Date()) {
+  if (!oQue || oQue === true || !String(oQue).trim()) throw new Error('--o-que é obrigatório (o que sobra do achado)');
+  if (!resolvido || resolvido === true || !String(resolvido).trim()) throw new Error('--resolvido é obrigatório (o que já saiu e a medida: commit, PR, arquivo:linha)');
+  const l = ler(dir, id);
+  if (['resolvida', 'descartada'].includes(l.estado)) throw new Error(`lacuna final (${l.estado}) não se reescreve`);
+  l.historico.push({ em: agora.toISOString(), estado: l.estado, destino: l.destino, semTransicao: true,
+    reescrita: { antes: l.oQue, resolvido: String(resolvido) } });
+  l.oQue = String(oQue);
+  writeFileSync(join(dir, `${id}.json`), JSON.stringify(l, null, 2));
+  return l;
 }
 
 export function rotuloAchado(l) {
@@ -813,9 +846,11 @@ function main() {
     } else {
       console.log(linha(tipar(f._[0], { tipo: f.tipo, prova: f.prova, risco: f.risco, assunto: f.assunto,
         reversibilidade: f.reversibilidade, bloqueio: f.bloqueio, dependeDe: f.dependeDe, fonte: f.fonte, trecho: f.trecho,
-        pergunta: f.pergunta, ref: f.ref, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
+        pergunta: f.pergunta, ref: f.ref, busca: f.busca, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
         decisorTrecho: f.decisorTrecho, decisorRef: f.decisorRef, motivo: f.motivo, por: f.por })));
     }
+  } else if (cmd === 'reescrever') {
+    console.log(linha(reescrever(f._[0], { oQue: f.oQue, resolvido: f.resolvido })));
   } else if (cmd === 'dividir') {
     const partes = Object.keys(f).filter((k) => /^parte[A-Z]$/.test(k)).sort().map((k) => ({ sufixo: k.slice(-1).toLowerCase(), oQue: f[k] }));
     for (const p of dividir(f._[0], partes, { motivo: f.motivo })) console.log(linha(p));

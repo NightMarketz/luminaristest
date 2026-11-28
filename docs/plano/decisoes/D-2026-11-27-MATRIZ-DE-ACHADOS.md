@@ -4,14 +4,14 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Todo achado da caixa recebe um tipo contra uma referência escrita (defeito, ausência, sem prova, referência aberta, proposta), com dono derivado; soma-se à matriz de 25/11"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3."
+autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-27-MATRIZ-DE-ACHADOS
 
 **Estado:** `decided` quanto à matriz (texto do dono, §1). A integração com a
 [D-2026-11-25-MATRIZ-DE-LACUNAS](D-2026-11-25-MATRIZ-DE-LACUNAS.md) é aditiva (§3) e o que fica para o dono está em §4.
-Implementação: `scripts/lacunas.mjs` v10 (`tipar`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
+Implementação: `scripts/lacunas.mjs` v11 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
 `scripts/lacunas-achado.test.mjs`.
 
 **Por quê:** a matriz de 25/11 mede o tamanho do dano (gravidade, exposição, detecção) e deriva a prioridade, mas a
@@ -116,7 +116,44 @@ vale esta seção.
   (documento fiscal emitido, mensagem enviada, dado exposto); revisão adversária ou parada.
 - **RF-21, código que faz só parte (P2 e P3).** Existe código no caminho e ele não cumpre o trecho, inteiro ou em
   parte → DEFEITO. AUSÊNCIA só quando não há código nenhum para o trecho. O contrário feito de propósito, com o conserto
-  já planejado, é DEFEITO com BLOQUEIO (o valor `entrega:` chega com o RF-09, na onda 2).
+  já planejado, é DEFEITO com BLOQUEIO `entrega:<nó|PR>` (RF-09, onda 2).
+
+### Onda 2 (dono, chat, 2026-11-28, questionário)
+
+Vem dos quatro grupos em que as leituras da medição 2 divergiram (§1c). O dono viu cada grupo com o que a onda 2 faria
+nele e escolheu, nas quatro perguntas, a opção estrutural. Onde a onda 1 e esta parte divergem, vale esta parte.
+
+- **RF-07, o que conta como código (P2 e P3).** "Código" é todo artefato que a referência manda produzir: código,
+  teste exigido, dossiê, nota, runbook, BRIEF. Teste que o BRIEF pede e não existe é AUSÊNCIA, não SEM PROVA. Dossiê
+  não relido é AUSÊNCIA contra o método que manda reler.
+- **RF-09, bloqueio por entrega e por insumo.** Novo valor do BLOQUEIO: `entrega:<nó|PR>`, a espera de uma entrega
+  planejada (a fatia de um ADR, o PR-n de um BRIEF, o merge de um PR aberto). O BLOQUEIO não muda o tipo nem o dono.
+  Gate humano e dado externo são `insumo:<PVA|contador|NF-e real|…>` e também não mudam o tipo; SEM PROVA com
+  `insumo:` vai ao runbook (gate humano), não ao agente de teste.
+- **RF-19, até onde um trecho alcança (P1).** O trecho vale para a mesma classe de comportamento nos caminhos irmãos do
+  mesmo módulo ou BRIEF: o invariante exigido na criação de um registro vale para toda escrita posterior dele, salvo
+  exceção escrita. Fora disso a P1 responde não. Norma que cobre o fato sem dizer o modelo é C3 para o fato e C4 para o
+  modelo: dois achados (regra 0).
+- **RF-11, pela alternativa do dono (R1).** Norma legal vale como referência só com o texto oficial salvo em
+  `docs/accounting/fontes-oficiais/`, com fonte e data. Antes disso a prova é `suspeita`, e a investigação (R2) salva o
+  texto ou descarta. O script recusa prova lida (`apontado`, `reproduzido`) quando a fonte está fora do repositório
+  (R1 `externo`).
+- **Busca antes do "não" na P1.** A P1 só responde não depois da busca: o id do achado e os termos dele em
+  `docs/plano/decisoes/`, `docs/adr/`, nos BRIEFs e na base de comportamento. Tipar só pelo registro volta ao autor (R5).
+  O script exige `--busca "<termos e pastas>"` em escolha, proposta e referência aberta sem trecho.
+- **Código lido = `main` (P2 a P4), com o RF-10 parcial adiantado da onda 3.** Conserto que só existe num PR aberto →
+  DEFEITO (ou AUSÊNCIA) com `entrega:<PR>`. Corrigido em parte na `main` → o achado é reescrito para o que sobra (novo
+  `oQue`, mesmo id: `lacunas.mjs reescrever --o-que … --resolvido …`), com o texto antigo, a parte que saiu e a medida no
+  histórico, sem reiniciar o relógio. Corrigido inteiro, ou coberto por exceção ratificada de nível ADR (RF-04) → `verificado`, e
+  fecha.
+- **Quem é "alguém fora do código" (P1b).** Quem usa o produto pela tela, pela API pública, ou pelo documento ou alerta
+  que ele entrega: usuário, contador, fisco, o dono como usuário. Não contam o desenvolvedor, o operador de runbook de
+  desenvolvimento, quem lê log, nem o campo de API que a tela esconde: nesses casos, **escolha**. Vêm junto, adiantados da
+  onda 3: a suspeita vai à investigação antes da P1b e o dono derivado de toda suspeita é a investigação (R2; RF-12 em
+  parte); e a violação que só nasce com uma entrega planejada é SEM PROVA com `entrega:<fatia>` (RF-06 em parte).
+- **BRIEF de branch confirmado (RF-03).** Cédula do dono que ratifica os forks de um BRIEF confirma o BRIEF inteiro, na
+  versão que ela cita, do mesmo modo que o `executa` vale para o BRIEF inteiro desde 28/10
+  ([D-2026-10-28-FLUXO-AUTONOMO](D-2026-10-28-FLUXO-AUTONOMO.md)). A R1 lê o trecho com `ref` da branch.
 
 ## 1c. Medição antes da onda 2 (dono, chat, 2026-11-28)
 
@@ -165,6 +202,11 @@ falharam citam o BRIEF da ESCALA-BASE, que só existe noutra branch, sem `ref`.
   `--risco` segue enum (`nenhum · seguranca · dado · regulado`): a grafia com acento é recusada, não vira valor novo.
   `dividir <id> --parte-a … --parte-b …` (regra 0): cria `<id>.a`, `<id>.b` com o estado, os eixos, o histórico e o
   relógio do original (não reinicia prazo); o original fica `descartada` com o destino nomeando as partes.
+- **v11 (§1b onda 2):** `--bloqueio entrega:<nó|PR>`; sem prova com `insumo:` → runbook (gate humano); prova `suspeita`
+  → dono derivado investigação (R2), em qualquer tipo menos `verificado` e `triagem`; R1 `externo` só com `--prova suspeita`
+  (RF-11); `--busca` obrigatória em escolha, proposta e referência aberta sem trecho, gravada em `achado.busca`;
+  `reescrever <id> --o-que … --resolvido …` (RF-10 parcial) troca o `oQue` e grava o antigo e a parte que saiu em
+  `historico` como entrada sem transição.
 - **R1** é do script: `tipar` procura o trecho literal no arquivo da fonte (só o espaço em branco colapsa) e grava
   `conferido: true | false | "externo"` (fonte fora do repositório). Referência que vive noutra branch leva `ref` e é
   lida com `git show ref:fonte`. O `pulso` conta os `R1 ✗`.
@@ -207,5 +249,6 @@ e a matriz nova não fala de prioridade.
   entre sem tipo e que "lacuna" siga com dois sentidos.
 - **Nenhuma retipagem** até a medição (§1c) passar no gate; depois, o dono decide se a caixa é retipada.
 - Base ratificada (20 linhas), níveis do RF-04 e faixas do RF-13 decididos pelo dono em 28/11 (questionário).
-- **Nova medição** com outros 60 não finais, sem repetir nenhum dos 60 de §1c; mesmo gate (90% no dono derivado).
-  As células 1be4, b70f, 26dd, df4e e 82c3 ficam para as ondas 2 e 3.
+- Onda 2 decidida pelo dono em 28/11 (questionário sobre os quatro grupos da medição 2; §1b, fim).
+- **Medição 3** com outros 60 não finais, sem repetir nenhum dos 120 das medições 1 e 2; mesmo gate (90% no dono
+  derivado). As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.

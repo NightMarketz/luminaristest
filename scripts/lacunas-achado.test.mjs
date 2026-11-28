@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, maisRestritivo, paradas, prioridade, tipar, validarAchado } from './lacunas.mjs';
+import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, maisRestritivo, paradas, prioridade, reescrever, tipar, validarAchado } from './lacunas.mjs';
 
 const nova = () => mkdtempSync(join(tmpdir(), 'lacunas-achado-'));
 const eixos = { dominio: 'contabil', gravidade: 'G2', exposicao: 'E1', deteccao: 'ruidoso', certeza: 'verificado' };
@@ -32,11 +32,11 @@ test('tabela 2: defeito, ausência e sem prova exigem fonte e trecho', () => {
   }
   assert.throws(() => validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C1' }), /exige --pergunta/);
   assert.throws(() => validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', pergunta: 'A ou B?' }), /exige --assunto/);
-  assert.doesNotThrow(() => validarAchado({ tipo: 'proposta', prova: 'apontado' }));
+  assert.doesNotThrow(() => validarAchado({ tipo: 'proposta', prova: 'apontado', busca: 'decisoes/ adr/ brief' }));
 });
 
 test('R3: risco segurança não pode ser proposta', () => {
-  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', risco: 'seguranca' }), /R3/);
+  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', risco: 'seguranca', busca: 'decisoes/ adr/ brief' }), /R3/);
 });
 
 test('R4: na dúvida vence o mais restritivo', () => {
@@ -61,11 +61,11 @@ test('RF-01: as linhas da base (rascunho) passam na R1 como trecho', () => {
 });
 
 test('RF-08: C4 reversível não é referência aberta; proposta irreversível passa pela revisão; decisor nomeado vence', () => {
-  assert.throws(() => validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C4', reversibilidade: 'D2', pergunta: 'A ou B?' }), /escolha/);
-  assert.match(validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C4', reversibilidade: 'D3', pergunta: 'A ou B?' }).dono, /^dono/);
+  assert.throws(() => validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C4', reversibilidade: 'D2', pergunta: 'A ou B?', busca: 'decisoes/ adr/ brief' }), /escolha/);
+  assert.match(validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C4', reversibilidade: 'D3', pergunta: 'A ou B?', busca: 'decisoes/ adr/ brief' }).dono, /^dono/);
   assert.match(donoDoAchado({ tipo: 'proposta', reversibilidade: 'D4' }), /^revisão adversária, depois PO/);
   assert.equal(donoDoAchado({ tipo: 'proposta', reversibilidade: 'D2' }), 'PO (dono)');
-  const ra = { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'qual alíquota?' };
+  const ra = { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'qual alíquota?', busca: 'decisoes/ adr/ brief' };
   assert.match(validarAchado({ ...ra, decisor: 'contador', decisorFonte: 'docs/brief.md', decisorTrecho: 'o contador valida a alíquota' }).dono, /^contador/);
   assert.throws(() => validarAchado({ ...ra, decisor: 'contador' }), /--decisor-trecho/, 'sem trecho o dono sai da tabela 3');
   assert.throws(() => validarAchado({ ...ra, decisor: 'contador', fonte: 'docs/brief.md', decisorTrecho: 'o saldo soma o sinal' }), /não nomeia/);
@@ -75,7 +75,7 @@ test('RF-08: C4 reversível não é referência aberta; proposta irreversível p
 test('decisor: tipar confere o trecho pela R1 e recusa o que não está na fonte', () => {
   const raiz = repo(), dir = nova();
   writeFileSync(join(raiz, 'docs', 'fork.md'), 'F-1: quem decide é o contador do escritório.\n');
-  const l = adicionar(bug, dir); const ra = { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'A ou B?', motivo: 'teste' };
+  const l = adicionar(bug, dir); const ra = { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'A ou B?', busca: 'decisoes/ adr/ brief', motivo: 'teste' };
   assert.throws(() => tipar(l.id, { ...ra, decisor: 'contador', decisorFonte: 'docs/fork.md', decisorTrecho: 'o contador manda' }, dir, new Date(), raiz), /R1/);
   const ok = tipar(l.id, { ...ra, decisor: 'contador', decisorFonte: 'docs/fork.md', decisorTrecho: 'quem decide é o contador' }, dir, new Date(), raiz);
   assert.equal(ok.achado.decisorRef.conferido, true);
@@ -94,7 +94,7 @@ test('regra 0: dividir cria as partes com o relógio do original e descarta o or
 });
 
 test('RISCO é enum: grafia com acento é recusada, não gravada como valor novo', () => {
-  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', risco: 'segurança' }), /--risco inválido/);
+  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', risco: 'segurança', busca: 'decisoes/ adr/ brief' }), /--risco inválido/);
   assert.equal(validarAchado({ tipo: 'defeito', prova: 'apontado', risco: 'seguranca', fonte: 'x.md', trecho: 'y' }).risco, 'seguranca');
 });
 
@@ -111,8 +111,8 @@ test('tabela 3: dono derivado do tipo e do assunto, nunca escolhido', () => {
 });
 
 test('regra 0: não atômico exige a divisão escrita', () => {
-  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', atomica: 'nao' }), /--dividir/);
-  assert.equal(validarAchado({ tipo: 'proposta', prova: 'apontado', atomica: 'nao', dividir: 'a | b' }).atomica, false);
+  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', atomica: 'nao', busca: 'decisoes/ adr/ brief' }), /--dividir/);
+  assert.equal(validarAchado({ tipo: 'proposta', prova: 'apontado', atomica: 'nao', dividir: 'a | b', busca: 'decisoes/ adr/ brief' }).atomica, false);
 });
 
 test('tipar não mexe em classe, eixos, historico nem classificacoes (relógios intactos)', () => {
@@ -149,4 +149,67 @@ test('R1 com ref: lê a referência da branch com git show', () => {
   assert.equal(conferirTrecho('docs/brief.md', 'soma o sinal da conta', raiz, 'outra'), true);
   assert.equal(conferirTrecho('docs/brief.md', 'soma o sinal da conta', raiz), false);
   assert.equal(conferirTrecho('docs/brief.md', 'x', raiz, 'nao-existe'), false);
+});
+
+// ── Onda 2 (§1b, dono 28/11, questionário sobre os quatro grupos da medição 2) ──────────────────────────────────
+test('RF-09: entrega:<nó|PR> é bloqueio válido e não muda tipo nem dono', () => {
+  const a = validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y', bloqueio: 'entrega:#1450' });
+  assert.equal(a.bloqueio, 'entrega:#1450'); assert.equal(a.dono, 'implementador');
+  assert.equal(validarAchado({ tipo: 'ausencia', prova: 'apontado', fonte: 'x.md', trecho: 'y', bloqueio: 'entrega:F3' }).dono, 'implementador');
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y', bloqueio: 'entrega:' }), /--bloqueio inválido/);
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y', bloqueio: 'espera:F3' }), /entrega:<nó\|PR>/);
+});
+
+test('RF-09: sem prova com insumo externo vai ao runbook, não ao agente de teste', () => {
+  const base = { tipo: 'sem-prova', prova: 'apontado', fonte: 'x.md', trecho: 'y' };
+  assert.match(validarAchado({ ...base, bloqueio: 'insumo:PVA' }).dono, /^runbook/);
+  assert.equal(validarAchado({ ...base, bloqueio: 'entrega:F5' }).dono, 'agente de teste', 'violação que nasce com a fatia (RF-06 adiantado)');
+  assert.equal(validarAchado(base).dono, 'agente de teste');
+});
+
+test('R2 + RF-12 adiantado: suspeita vai à investigação antes de qualquer dono', () => {
+  for (const tipo of ['defeito', 'ausencia', 'sem-prova']) {
+    assert.match(validarAchado({ tipo, prova: 'suspeita', fonte: 'x.md', trecho: 'y' }).dono, /^investigação/);
+  }
+  assert.match(validarAchado({ tipo: 'proposta', prova: 'suspeita', busca: 'decisoes/' }).dono, /^investigação/, 'sem trecho não passa pela P1b antes da R2');
+  assert.match(validarAchado({ tipo: 'referencia-aberta', prova: 'suspeita', assunto: 'C1', pergunta: 'A ou B?', busca: 'decisoes/' }).dono, /^investigação/);
+  assert.equal(donoDoAchado({ tipo: 'verificado', prova: 'suspeita' }), '—');
+});
+
+test('busca antes do não na P1: sem trecho, escolha, proposta e aberta dizem onde procuraram', () => {
+  for (const c of [{ tipo: 'escolha' }, { tipo: 'proposta', prova: 'apontado' }, { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C1', pergunta: 'A ou B?' }]) {
+    assert.throws(() => validarAchado(c), /--busca/, c.tipo);
+    assert.throws(() => validarAchado({ ...c, busca: '  ' }), /--busca/, `${c.tipo}: busca vazia`);
+    assert.equal(validarAchado({ ...c, busca: '4521 em decisoes/ e adr/' }).busca, '4521 em decisoes/ e adr/');
+  }
+  assert.equal(validarAchado({ tipo: 'proposta', prova: 'apontado', fonte: 'x.md', trecho: 'y' }).busca, undefined, 'com trecho a P1 foi sim');
+  assert.doesNotThrow(() => validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C1', fonte: 'x.md', trecho: 'a contra b' }));
+});
+
+test('RF-11 (alternativa do dono): fonte fora do repositório só sustenta prova suspeita', () => {
+  const dir = nova(), raiz = repo(); const l = adicionar(bug, dir);
+  const c = { tipo: 'defeito', fonte: 'https://www.planalto.gov.br/lc123.htm', trecho: 'art. 18', motivo: 'x' };
+  assert.throws(() => tipar(l.id, { ...c, prova: 'apontado' }, dir, new Date(), raiz), /fontes-oficiais/);
+  const s = tipar(l.id, { ...c, prova: 'suspeita' }, dir, new Date(), raiz);
+  assert.equal(s.achado.referencia.conferido, 'externo'); assert.match(s.achado.dono, /^investigação/);
+  mkdirSync(join(raiz, 'docs', 'accounting', 'fontes-oficiais'), { recursive: true });
+  writeFileSync(join(raiz, 'docs', 'accounting', 'fontes-oficiais', 'LC-123.txt'), 'Art. 18. O valor devido mensalmente\n');
+  const ok = tipar(l.id, { ...c, fonte: 'docs/accounting/fontes-oficiais/LC-123.txt', trecho: 'O valor devido mensalmente', prova: 'apontado' }, dir, new Date(), raiz);
+  assert.equal(ok.achado.referencia.conferido, true); assert.equal(ok.achado.dono, 'implementador');
+});
+
+test('RF-10 parcial adiantado: reescrever guarda o texto antigo e o que saiu, sem transição nem prazo novo', () => {
+  const dir = nova(); const agora = new Date('2026-11-20T12:00:00Z');
+  const l = adicionar(bug, dir, agora);
+  const t = new Date('2026-11-28T12:00:00Z');
+  const antesParadas = paradas(dir, { agora: t }).length;
+  assert.throws(() => reescrever(l.id, { oQue: 'sobra' }, dir), /--resolvido/);
+  assert.throws(() => reescrever(l.id, { resolvido: 'PR #1' }, dir), /--o-que/);
+  const r = reescrever(l.id, { oQue: 'falta o roteiro do VENDA-PACOTE', resolvido: 'IMOBILIZADO reescrito na main (abc123)' }, dir, t);
+  assert.equal(r.oQue, 'falta o roteiro do VENDA-PACOTE'); assert.equal(r.id, l.id); assert.equal(r.criada, l.criada);
+  const h = r.historico.at(-1);
+  assert.equal(h.semTransicao, true); assert.equal(h.reescrita.antes, 'soma ignora sinal'); assert.match(h.reescrita.resolvido, /IMOBILIZADO/);
+  assert.equal(paradas(dir, { agora: t }).length, antesParadas, 'o relógio da parada não reinicia');
+  assert.equal(atrasada(r, t), atrasada(l, t));
+  assert.equal(antesParadas, 1, 'a lacuna de 20/11 está parada antes e depois');
 });
