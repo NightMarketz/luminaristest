@@ -756,8 +756,9 @@ Sondas removidas depois de cada caso.
   `accounting/paises/br/` naquele PR (F-MBE-6 a); muda então só a linha de reexport. Não conferi se a regra `P1` do
   ADR-PAIS-NA-BORDA aceita `public/` reexportando de `paises/`: ela não está nesta branch.
 - **`check-registries.mjs`** (gate de wiring do `skill-audit`) cita `analytics/kpis` em duas linhas, e a pasta
-  `.claude/skills/skill-audit/` é negada para escrita de agente. O patch (2 linhas, só caminho) fica com o dono, como no
-  §11.6. Até ele ser aplicado e commitado, o `skill-audit run` dá 1 finding e o job "Skill governance" do CI reprova o PR.
+  `.claude/skills/skill-audit/` é negada para escrita de agente. O patch (2 linhas, só caminho) foi aplicado com `git apply`
+  no commit `9712ddd9a`, por ordem do dono no chat (25/11: "Aplica o patch vc"; confirmada no questionário da maestro de
+  28/11); o `skill-audit run` voltou a 0 findings.
 - **`analytics/public/analyticsConfiguration.ts`** segue sem o sufixo `*.types.ts`, embora o tipo agora more em
   `analytics/models/`: a troca mexeria nos importadores criados no §11.6.
 - **Arestas que não mudaram de chave seguem no baseline**, por exemplo as de `analytics/services/` para
