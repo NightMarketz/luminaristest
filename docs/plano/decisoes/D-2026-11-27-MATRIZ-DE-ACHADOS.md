@@ -91,17 +91,19 @@ vale esta seção.
   na `main` ou confirmado pelo dono.** BRIEF de branch não mergeada só conta se o dono o confirmou. O agente não
   ratifica trecho nascido do próprio achado. Quando a referência ratificada nova já responde o achado, ele é retipado;
   se nada mais falta, fecha.
-- **RF-04, referência defasada ou em conflito (P1), com o ajuste do dono.** Níveis: **norma legal > ADR > BRIEF
-  ratificado > dossiê, nota, comentário.** Dentro do mesmo nível, o trecho ratificado mais novo vence o mais velho e o
-  trecho vencido vira DEFEITO de documentação, com a medida (git, gh, o próprio código) como prova. **Nível menor contra
-  nível maior é REFERÊNCIA ABERTA**: um documento novo descuidado não revoga uma decisão de nível acima. Leitura do
-  agente, a confirmar: decisão do dono (`docs/plano/decisoes/`) e linha ratificada da base ficam no nível de ADR.
+- **RF-04, referência defasada ou em conflito (P1), redação do dono (28/11).** Níveis: **norma legal > ADR > BRIEF
+  ratificado > dossiê, nota, comentário.** **Nível maior vence nível menor, em qualquer data.** Dentro do mesmo nível, o
+  trecho mais novo vence. O trecho vencido é **DEFEITO de documentação**, com a medida (git, gh, o próprio código) como
+  prova. REFERÊNCIA ABERTA só quando dois trechos do mesmo nível têm a mesma data de ratificação, ou nenhum dos dois foi
+  ratificado. O nível das decisões do dono (`docs/plano/decisoes/`), das linhas da base e do `server/CLAUDE.md` vai ao
+  dono por questionário.
 - **RF-05, o quê escrito, o conserto não (R4 e regra 0).** A R4 só desempata tipos **da mesma alegação**. "O código viola
   o trecho" e "como corrigir" são duas: DEFEITO (ou AUSÊNCIA) com `--depende-de` a REFERÊNCIA ABERTA sobre o conserto,
   ou com `--bloqueio decisao:<dono>`. O defeito segue visível na fila do implementador, bloqueado.
 - **RF-08, tabela 2 × tabela 3.** C4 com D1–D2 não é REFERÊNCIA ABERTA: é `escolha` (o agente decide e anota); o script
   recusa a combinação. REFERÊNCIA ABERTA técnica começa no D3. PROPOSTA com D4–D5 passa pela revisão adversária antes
-  do lote do PO. Decisor nomeado na própria referência (`--decisor`, ex.: o contador) vence a tabela 3.
+  do lote do PO. Decisor nomeado na própria referência vence a tabela 3, **só com trecho citado que o nomeia**, conferido pela
+  R1 (`--decisor <quem> --decisor-trecho "<trecho>"`, dono 28/11); sem trecho, o dono sai da tabela 3.
 - **RF-13, C e D por escrito.** C = assunto: C1 negócio · C2 operação · C3 regulado · C4 técnica · C5 UI e UX. Quando
   o assunto muda um valor fiscal ou contábil legal, **C3 vence C4 e C5**. D = **custo de desfazer o conserto**, não o
   tamanho do dano: D1 um revert desfaz tudo e nada foi gravado fora do código · D2 um revert desfaz, com ajuste local
@@ -145,8 +147,11 @@ livre de dono. A fila do dono não encolheu na amostra (12–13 de 60 na antiga;
   agente; C4 com D4–D5 → revisão adversária; **C4 com D3 ou sem D → dono, uma pergunta com recomendação** (a tabela 3 não
   cobre o D3 técnico; vale a linha "D3 = uma pergunta com recomendação").
 - **v10 (§1b RF-08):** `tipar` recusa referência aberta C4 com D1–D2 (é `escolha`); proposta com D4–D5 vai à revisão
-  adversária antes do PO; `--decisor <quem>` grava o decisor que a própria referência nomeia e ele vence a tabela 3.
+  adversária antes do PO; `--decisor <quem>` só na referência aberta e só com `--decisor-trecho` que nomeia quem decide,
+  conferido pela R1 (falhou → recusa); aí ele vence a tabela 3.
   `--risco` segue enum (`nenhum · seguranca · dado · regulado`): a grafia com acento é recusada, não vira valor novo.
+  `dividir <id> --parte-a … --parte-b …` (regra 0): cria `<id>.a`, `<id>.b` com o estado, os eixos, o histórico e o
+  relógio do original (não reinicia prazo); o original fica `descartada` com o destino nomeando as partes.
 - **R1** é do script: `tipar` procura o trecho literal no arquivo da fonte (só o espaço em branco colapsa) e grava
   `conferido: true | false | "externo"` (fonte fora do repositório). Referência que vive noutra branch leva `ref` e é
   lida com `git show ref:fonte`. O `pulso` conta os `R1 ✗`.

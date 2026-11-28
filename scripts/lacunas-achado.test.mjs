@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adicionar, atrasada, conferirTrecho, donoDoAchado, maisRestritivo, paradas, prioridade, tipar, validarAchado } from './lacunas.mjs';
+import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, maisRestritivo, paradas, prioridade, tipar, validarAchado } from './lacunas.mjs';
 
 const nova = () => mkdtempSync(join(tmpdir(), 'lacunas-achado-'));
 const eixos = { dominio: 'contabil', gravidade: 'G2', exposicao: 'E1', deteccao: 'ruidoso', certeza: 'verificado' };
@@ -65,9 +65,32 @@ test('RF-08: C4 reversível não é referência aberta; proposta irreversível p
   assert.match(validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C4', reversibilidade: 'D3', pergunta: 'A ou B?' }).dono, /^dono/);
   assert.match(donoDoAchado({ tipo: 'proposta', reversibilidade: 'D4' }), /^revisão adversária, depois PO/);
   assert.equal(donoDoAchado({ tipo: 'proposta', reversibilidade: 'D2' }), 'PO (dono)');
-  assert.match(validarAchado({ tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'qual alíquota?', decisor: 'contador' }).dono, /^contador/);
-  assert.throws(() => validarAchado({ tipo: 'proposta', prova: 'apontado', decisor: true }), /--decisor/);
-  assert.equal(validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y', decisor: 'contador' }).dono, 'implementador', 'decisor só vence a tabela 3 (referência aberta)');
+  const ra = { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'qual alíquota?' };
+  assert.match(validarAchado({ ...ra, decisor: 'contador', decisorFonte: 'docs/brief.md', decisorTrecho: 'o contador valida a alíquota' }).dono, /^contador/);
+  assert.throws(() => validarAchado({ ...ra, decisor: 'contador' }), /--decisor-trecho/, 'sem trecho o dono sai da tabela 3');
+  assert.throws(() => validarAchado({ ...ra, decisor: 'contador', fonte: 'docs/brief.md', decisorTrecho: 'o saldo soma o sinal' }), /não nomeia/);
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y', decisor: 'contador', decisorTrecho: 'contador' }), /só vale na referência aberta/);
+});
+
+test('decisor: tipar confere o trecho pela R1 e recusa o que não está na fonte', () => {
+  const raiz = repo(), dir = nova();
+  writeFileSync(join(raiz, 'docs', 'fork.md'), 'F-1: quem decide é o contador do escritório.\n');
+  const l = adicionar(bug, dir); const ra = { tipo: 'referencia-aberta', prova: 'apontado', assunto: 'C3', pergunta: 'A ou B?', motivo: 'teste' };
+  assert.throws(() => tipar(l.id, { ...ra, decisor: 'contador', decisorFonte: 'docs/fork.md', decisorTrecho: 'o contador manda' }, dir, new Date(), raiz), /R1/);
+  const ok = tipar(l.id, { ...ra, decisor: 'contador', decisorFonte: 'docs/fork.md', decisorTrecho: 'quem decide é o contador' }, dir, new Date(), raiz);
+  assert.equal(ok.achado.decisorRef.conferido, true);
+  assert.match(ok.achado.dono, /^contador/);
+});
+
+test('regra 0: dividir cria as partes com o relógio do original e descarta o original apontando para elas', () => {
+  const dir = nova(); const l = adicionar(bug, dir);
+  assert.throws(() => dividir(l.id, [{ sufixo: 'a', oQue: 'x' }], { motivo: 'm' }, dir), /duas partes/);
+  const [a, b] = dividir(l.id, [{ sufixo: 'a', oQue: 'soma os estabelecimentos' }, { sufixo: 'b', oQue: 'histórico pré-adoção' }], { motivo: 'dono 28/11' }, dir);
+  assert.equal(a.id, `${l.id}.a`); assert.equal(b.pai, l.id); assert.equal(a.oQue, 'soma os estabelecimentos');
+  assert.equal(a.criada, l.criada, 'dividir não reinicia o prazo'); assert.equal(a.gravidade, l.gravidade);
+  const orig = JSON.parse(readFileSync(join(dir, `${l.id}.json`), 'utf8'));
+  assert.equal(orig.estado, 'descartada'); assert.match(orig.destino, new RegExp(`${l.id}\\.a, ${l.id}\\.b`));
+  assert.throws(() => dividir(l.id, [{ sufixo: 'a', oQue: 'x' }, { sufixo: 'b', oQue: 'y' }], { motivo: 'm' }, dir), /final/);
 });
 
 test('RISCO é enum: grafia com acento é recusada, não gravada como valor novo', () => {

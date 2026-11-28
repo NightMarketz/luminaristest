@@ -57,7 +57,8 @@
 // Tipo do achado (D-2026-11-27-MATRIZ-DE-ACHADOS; soma-se à matriz de 25/11, não troca `classe` nem os eixos):
 //   node scripts/lacunas.mjs tipar <id> --tipo <tipo> --prova <reproduzido|apontado|suspeita> --motivo "<por quê>"
 //        [--risco nenhum|seguranca|dado|regulado] [--assunto C1..C5] [--reversibilidade D1..D5]
-//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>] [--depende-de <id,id>] [--decisor <quem a referência nomeia>]
+//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
+//   node scripts/lacunas.mjs dividir <id> --parte-a "<o quê>" --parte-b "<o quê>" --motivo "<por quê>"   (regra 0)
 //        [--fonte <arquivo da referência>] [--ref <branch onde ela vive>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
 //        [--atomica nao --dividir "<as alegações separadas>"]
 //   node scripts/lacunas.mjs tipar --lote <arquivo.jsonl>   (uma linha JSON por achado, com `id` e os mesmos campos)
@@ -604,9 +605,17 @@ export function validarAchado(c) {
   if (c.tipo === 'referencia-aberta' && c.assunto === 'C4' && ['D1', 'D2'].includes(c.reversibilidade)) {
     throw new Error(`C4 com ${c.reversibilidade} não é referência aberta: é escolha, o agente decide e anota (${REGRA_ACHADO} §1b RF-08)`);
   }
+  // Correção do dono (28/11): decisor só com trecho citado que o nomeia, conferido pela R1 em `tipar`. Sem trecho, o
+  // dono sai da tabela 3. Vale só na referência aberta, que é onde a tabela 3 se aplica.
   if (c.decisor !== undefined) {
     if (c.decisor === true || !String(c.decisor).trim()) throw new Error('--decisor exige o nome de quem a referência manda decidir');
+    if (c.tipo !== 'referencia-aberta') throw new Error('--decisor só vale na referência aberta (tabela 3)');
+    const fonte = c.decisorFonte ?? c.fonte, trecho = c.decisorTrecho;
+    if (!fonte || !trecho || trecho === true) throw new Error('--decisor exige --decisor-trecho (e --decisor-fonte, ou --fonte) que nomeia quem decide');
+    const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!fold(trecho).includes(fold(c.decisor))) throw new Error(`o --decisor-trecho não nomeia "${c.decisor}"`);
     a.decisor = String(c.decisor);
+    a.decisorRef = { fonte: String(fonte), trecho: String(trecho), ...(c.decisorRef ? { ref: String(c.decisorRef) } : {}) };
   }
   const b = c.bloqueio ?? 'nenhum';
   if (!(b === 'nenhum' || /^(decisao|insumo|achado):\S/.test(b))) {
@@ -638,6 +647,10 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que este tipo)');
   const a = validarAchado(campos);
   if (a.referencia?.trecho) a.referencia.conferido = conferirTrecho(a.referencia.fonte, a.referencia.trecho, raiz, a.referencia.ref);
+  if (a.decisorRef) {
+    a.decisorRef.conferido = conferirTrecho(a.decisorRef.fonte, a.decisorRef.trecho, raiz, a.decisorRef.ref);
+    if (a.decisorRef.conferido !== true) throw new Error(`trecho do --decisor não conferido na fonte (R1: ${a.decisorRef.conferido}); sem trecho, o dono sai da tabela 3`);
+  }
   const l = ler(dir, id);
   const de = l.achado ?? null;
   l.achado = a;
@@ -645,6 +658,31 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
     ...(campos.por ? { por: String(campos.por) } : {}) }];
   writeFileSync(join(dir, `${id}.json`), JSON.stringify(l, null, 2));
   return l;
+}
+
+// Regra 0 (D-2026-11-27, dono 28/11 no 47cb): um achado = uma alegação. Divide em `<id>.a`, `<id>.b`… com o mesmo
+// estado, eixos, histórico e relógio do original (dividir não reinicia prazo) e `pai` = o original, que fica
+// `descartada` com o destino nomeando as partes: a contagem não conta a alegação duas vezes. Cada parte se tipa depois.
+export function dividir(id, partes, { motivo } = {}, dir = pasta(), agora = new Date()) {
+  if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que dividir)');
+  if (!Array.isArray(partes) || partes.length < 2) throw new Error('dividir exige ao menos duas partes (--parte-a, --parte-b…)');
+  const l = ler(dir, id);
+  if (['resolvida', 'descartada'].includes(l.estado)) throw new Error(`lacuna final (${l.estado}) não se divide`);
+  const novos = partes.map(({ sufixo, oQue }) => {
+    if (!/^[a-z]$/.test(sufixo ?? '')) throw new Error(`sufixo inválido: ${sufixo} (uma letra: a, b, c…)`);
+    if (!oQue || oQue === true || !String(oQue).trim()) throw new Error(`parte ${sufixo} sem o quê`);
+    const nid = `${id}.${sufixo}`;
+    if (existsSync(join(dir, `${nid}.json`))) throw new Error(`${nid} já existe`);
+    return { nid, oQue: String(oQue) };
+  });
+  const { achado, tipagens, destino, ...base } = l;
+  for (const { nid, oQue } of novos) {
+    const p = { ...base, id: nid, pai: id, oQue, destino: `parte de ${id} (regra 0)`,
+      historico: [...l.historico, { em: agora.toISOString(), estado: l.estado, destino: `parte de ${id} (regra 0): ${motivo}`, semTransicao: true }] };
+    writeFileSync(join(dir, `${nid}.json`), JSON.stringify(p, null, 2), { flag: 'wx' });
+  }
+  mudar(id, { estado: 'descartada', destino: `dividida em ${novos.map((x) => x.nid).join(', ')} (regra 0): ${motivo}` }, dir, agora);
+  return novos.map(({ nid }) => ler(dir, nid));
 }
 
 export function rotuloAchado(l) {
@@ -775,8 +813,12 @@ function main() {
     } else {
       console.log(linha(tipar(f._[0], { tipo: f.tipo, prova: f.prova, risco: f.risco, assunto: f.assunto,
         reversibilidade: f.reversibilidade, bloqueio: f.bloqueio, dependeDe: f.dependeDe, fonte: f.fonte, trecho: f.trecho,
-        pergunta: f.pergunta, ref: f.ref, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, motivo: f.motivo, por: f.por })));
+        pergunta: f.pergunta, ref: f.ref, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
+        decisorTrecho: f.decisorTrecho, decisorRef: f.decisorRef, motivo: f.motivo, por: f.por })));
     }
+  } else if (cmd === 'dividir') {
+    const partes = Object.keys(f).filter((k) => /^parte[A-Z]$/.test(k)).sort().map((k) => ({ sufixo: k.slice(-1).toLowerCase(), oQue: f[k] }));
+    for (const p of dividir(f._[0], partes, { motivo: f.motivo })) console.log(linha(p));
   } else if (cmd === 'triar') {
     const fs = triar(pasta(), { simular: !!f.simular });
     console.log(fs.length ? fs.map((x) => `${x.id} · ${x.classe} → com-dono · ${x.destino}`).join('\n') + (f.simular ? '\n(simulação: nada gravado)' : '') : '(nada a triar)');
