@@ -698,7 +698,9 @@ export class SimplesApuracaoService {
       receitaPaCents: Number(receitaPa > 0n ? receitaPa : 0n),
       folhaPaCents: folhaPa === null ? 0 : Number(folhaPa),
       sublimiteExcedido,
-      atividades: entrada.length > 0 ? entrada : [{ natureza: 'SERVICO', cTribNac: null, parcelas: [{ receitaCents: 0, excluir: [] }] }],
+      // PA sem receita nem catálogo: nenhuma atividade. A de fachada {SERVICO, cTribNac:null} caía em ATIVIDADE_SEM_ANEXO e
+      // zerava o RBT12, que é a receita dos 12 meses anteriores ao PA (Res. CGSN 140 art. 22 § 1º; L-20261127-075358-b535).
+      atividades: entrada,
     };
     let dasSemSegregacaoCents: number | null = null;
     try {

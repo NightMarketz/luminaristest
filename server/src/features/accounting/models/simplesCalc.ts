@@ -103,7 +103,9 @@ export const ApuracaoInputSchema = z
     folhaPaCents: centavos,
     /** Sublimite do art. 13-A excedido: ICMS/ISS (e IBS a partir de 2027) saem do DAS. */
     sublimiteExcedido: z.boolean(),
-    atividades: z.array(AtividadeInputSchema).min(1),
+    /** Vazio = PA sem receita: o RBT12 sai mesmo assim (Res. CGSN 140 art. 22 § 1º: "12 (doze) meses anteriores ao do
+     * período de apuração") e o DAS é zero (L-20261127-075358-b535). */
+    atividades: z.array(AtividadeInputSchema),
   })
   .strict();
 export type ApuracaoInput = z.infer<typeof ApuracaoInputSchema>;
