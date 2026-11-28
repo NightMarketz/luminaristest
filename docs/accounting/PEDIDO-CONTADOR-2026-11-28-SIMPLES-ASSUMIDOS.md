@@ -16,7 +16,7 @@
 | Item | Lacuna | Quem responde | Por quê | Grau da leitura de hoje |
 |---|---|---|---|---|
 | **1** — RBT12 do mês sem receita | `L-20261127-075358-b535` | **contador de fato** (confirmação) | A norma é clara (art. 22 § 1º) e o sistema já segue a letra. O que só a rotina do contador diz é como o PGDAS-D do mês sem movimento fica na prática | assumido com lastro |
-| **2** — excesso do ISS na 6ª faixa, de 2027 em diante | `L-20261125-195439-09b7` | **contador de fato** (ou o PGDAS-D de 2027) | A norma manda incluir o IBS, mas na 6ª faixa a tabela não dá percentual ao IBS; há três leituras e o total do DAS é o mesmo nas três. Já listado como pendente no BRIEF `BE-INCR-SIMPLES-CGSN-196` §6 (F-196-1); este pedido é o mesmo item, não um novo | assumido com lastro |
+| **2** — excesso do ISS na 6ª faixa, de 2027 em diante | `L-20261125-195439-09b7` | **contador de fato** (ou o PGDAS-D de 2027) | A norma manda incluir o IBS, mas na 6ª faixa a tabela não dá percentual ao IBS; há três leituras e o total do DAS é o mesmo nas três. O sistema segue a **(b)**, escolha do dono em 28/11 (questionário; [`D-2026-11-28-F-196-1-EMENDA-B`](../plano/decisoes/D-2026-11-28-F-196-1-EMENDA-B.md), PR #1456), que substitui a (a) de 26/11. Já listado como pendente no BRIEF `BE-INCR-SIMPLES-CGSN-196` §6 (F-196-1); este pedido é o mesmo item, não um novo | assumido com lastro |
 
 O que **não** vai: a vigência da Res. CGSN 196/2026 (a lei responde: art. 8º II, efeitos a partir de 01/01/2027) e o texto
 do art. 21 III na redação nova (lido no Normas RFB).
@@ -58,7 +58,8 @@ dúvida é o **peso** de cada tributo nessa proporção, porque a tabela da 6ª 
 | (c) | a tabela de transferência da 5ª faixa (IRPJ 6,02 · CSLL 5,26 · CBS 23,20 · CPP 65,26 · IBS 0,26) | 0,0338% |
 
 O valor total do DAS é o mesmo nas três; muda só quanto vai para o IBS e para cada federal (o que aparece no PGDAS-D e no
-percentual de crédito informado ao comprador).
+percentual de crédito informado ao comprador). **Hoje o sistema usa a (b)**; a (a) e a (c) são as outras leituras que
+consideramos.
 
 - c) Qual leitura o PGDAS-D de 2027 usa (ou você usaria)? Se já houver simulador ou versão do PGDAS-D de 2027, o número
   dele resolve.
@@ -74,7 +75,8 @@ Obrigado!
 | 1a | "confere" | nada: `simplesSemMovimento.integration.test.ts` já prende R$ 590.000; a b535 sai de "assumido com lastro" para "confirmado pelo contador" |
 | 1a | "não confere" (com a regra) | fork novo para o dono, com a regra dele e a norma lado a lado |
 | 1b | descreve o registro do mês sem movimento | se pede guardar algo, lacuna `feature` na caixa (hoje o PUT do DAS exige valor > 0) |
-| 2c | (a), (b) ou (c), ou o número do PGDAS-D | teste do F-196-1 no `simplesCalc.test.ts` (PR do grupo CGSN 196) passa a prender a leitura confirmada; se não for a ratificada, fork ao dono |
+| 2c | "(b)" ou o número do PGDAS-D igual à (b) | nada: `simplesCalc.test.ts` (describe "item 1", PR #1456) já prende a (b); a 09b7 sai de "assumido com lastro" para "confirmado pelo contador" |
+| 2c | "(a)", "(c)" ou outro número | fork novo ao dono, com a resposta e a [`D-2026-11-28-F-196-1-EMENDA-B`](../plano/decisoes/D-2026-11-28-F-196-1-EMENDA-B.md) lado a lado |
 
 ## Fontes (lidas em 28/11/2026)
 
