@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "contabil"
 titulo: "Forks do lote da noite de 28/11: estorno manual de subrazão é recusado (6449) e o consumidor da DRE INVALID recusa (5235)"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-28, por questionário (AskUserQuestion) depois da passagem revisao-2026-11-28. 6449: 'A: recusar'. 5235: 'Recusar é o destino'. Não é 'executa'."
+autorizacao: "dono, chat, 2026-11-28, por questionário (AskUserQuestion) depois da passagem revisao-2026-11-28. 6449: 'A: recusar'. 5235: 'Recusar é o destino' e, sobre os outros consumidores, 'Sim, vale para todos'. Não é 'executa'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-28 — Forks do lote da noite
@@ -18,10 +18,23 @@ cédula. A sessão que executar não reabre a escolha.
 | L-20261124-132000-6449 | #1402 | O estorno manual (POST reverse) de lançamento de subrazão `ar.*`/`ap.*` deve (A) ser recusado com 4xx e roteado para `cancelReceipt`/`cancelPayment`/`cancelReceivable`, ou (B) continuar permitido e o reconcile tratá-lo como queda entre commits? | **A: recusar.** O lançamento pertence ao serviço do título, que estorna o razão e o subrazão juntos. O #1402 segue como está. |
 | L-20261126-205932-5235 | #1444 | Com `reportStatus` INVALID, a ECD recusa gerar o J150 (A) ou segue com aviso (B)? | **Recusar é o destino**, e não uma contenção. O #1444 é a solução final para o J150. |
 
-**Alcance da 5235.** O dono respondeu sobre a ECD/J150. A pergunta gravada na lacuna cobre cinco consumidores do lucro
-líquido (J150, LALUR, Simples, DFC e LAIR). Os achados da revisão em LALUR/DEFIS (`LalurService.ts:946-947`,
-`SimplesDeclaracaoService.ts:108`) e no J100 (`balanceSheet()` sem `reportStatus`) já pedem a mesma frase ("recusar quando
-INVALID"), mas esta cédula **só registra a escolha para o J150**. Estender aos outros quatro precisa de confirmação do dono.
+**Alcance da 5235 (dono, chat, 28/11: "Sim, vale para todos").** A recusa vale para **todo consumidor** de demonstrativo
+com `reportStatus` INVALID: o J150 e o J100 da ECD (o J100 lê `balanceSheet()`, que também tem `reportStatus`), o LALUR
+(`LalurService.ts:946-947`, base do e-Lalur), a DEFIS/Simples (`SimplesDeclaracaoService.ts:108`), a DFC e o LAIR
+(`resultadoAntesIrpjCsllPorConta`). O #1444 fecha só o J150. Os outros consumidores precisam de caso vermelho próprio e de
+correção, com a mesma frase: recusar quando INVALID.
+
+As lacunas filhas da 5235 que esta resposta decide são:
+- L-20261127-074908-17fd (LALUR e DEFIS): a pergunta "recusar (A) ou seguir com o reportStatus (B)" fica decidida como **A**.
+- L-20261127-074909-4747 (LAIR).
+- L-20261127-192711-9ee3 (J100).
+- L-20261127-074910-cc8d (DFC): **só a metade da DFC** fica decidida como A.
+
+As três primeiras já são o destino do BRIEF BE-INCR-DRE-MAPEAMENTO (#1435, itens 18–21), e esta cédula responde o fork F-DRM-4
+desse BRIEF para esses consumidores.
+
+**Fora desta resposta:** as exportações `EXPORT_INCOME_STATEMENT` (a outra metade da cc8d) e `EXPORT_BALANCE_SHEET`
+(L-20261128-000550-e5db). A pergunta ao dono não as citou, e elas seguem como fork aberto.
 
 **O que fica aberto da 6449 (já está na caixa, não muda a decisão):** o estorno do estorno (`sourceType 'reversal'`) ainda
 passa pela rota manual. Um lançamento postado à mão com `sourceType 'ar.x'` fica impossível de estornar, porque
