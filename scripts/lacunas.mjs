@@ -57,8 +57,8 @@
 // Tipo do achado (D-2026-11-27-MATRIZ-DE-ACHADOS; soma-se à matriz de 25/11, não troca `classe` nem os eixos):
 //   node scripts/lacunas.mjs tipar <id> --tipo <tipo> --prova <reproduzido|apontado|suspeita> --motivo "<por quê>"
 //        [--risco nenhum|seguranca|dado|regulado] [--assunto C1..C5] [--reversibilidade D1..D5]
-//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>|entrega:<nó|PR>] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
-//        [--fonte <arquivo da referência>] [--ref <branch onde ela vive>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
+//        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>|entrega:<nó|PR>, até dois de tipos diferentes] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
+//        [--fonte <arquivo da referência>] [--ref <branch onde o trecho vive>] [--ref-codigo <branch|PR onde o código foi lido>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
 //        [--nivel norma|adr|brief|nota]   (RF-04; obrigatório em C3 com trecho; norma só com prova lida se o arquivo está em
 //          docs/accounting/fontes-oficiais/ e na tabela "Texto versionado" do MANIFEST; senão --prova suspeita. Onda 2b)
 //        [--busca "<termos e pastas procurados>"]   (obrigatória quando a P1 respondeu não: escolha, proposta, aberta sem trecho)
@@ -79,7 +79,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 12;
+export const VERSAO = 13;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -542,6 +542,10 @@ export const NIVEIS_REF = ['norma', 'adr', 'brief', 'nota'];
 export const PASTA_NORMAS = 'docs/accounting/fontes-oficiais/';
 const PASTAS_DE_NORMA = [PASTA_NORMAS, 'pesquisas-legais/'];
 
+// BLOQUEIO com mais de um valor (onda 2c): a vírgula só separa quando a seguir vem outro tipo de bloqueio, para que o
+// texto de um insumo ("contrato, sandbox") não se parta.
+export const bloqueios = (b) => String(b ?? 'nenhum').split(/,\s*(?=(?:decisao|insumo|achado|entrega):)/).map((x) => x.trim()).filter(Boolean);
+
 export function maisRestritivo(tipos) {
   const ts = lista(tipos).filter((t) => ORDEM_RESTRITIVA.includes(t));
   return ts.sort((a, b) => ORDEM_RESTRITIVA.indexOf(a) - ORDEM_RESTRITIVA.indexOf(b))[0] ?? null;
@@ -554,7 +558,7 @@ export function donoDoAchado(a) {
   switch (a.tipo) {
     case 'defeito': case 'ausencia': return 'implementador';
     // RF-09 (onda 2): gate humano ou dado externo vai ao runbook; o agente de teste não consegue escrever esse teste.
-    case 'sem-prova': return String(a.bloqueio ?? '').startsWith('insumo:') ? 'runbook (gate humano)' : 'agente de teste';
+    case 'sem-prova': return bloqueios(a.bloqueio).some((p) => p.startsWith('insumo:')) ? 'runbook (gate humano)' : 'agente de teste';
     // RF-08: proposta técnica irreversível passa pela revisão adversária antes do lote do PO.
     case 'proposta': return ['D4', 'D5'].includes(a.reversibilidade) ? 'revisão adversária, depois PO (dono)' : 'PO (dono)';
     case 'escolha': return 'agente (decide e anota)';
@@ -666,11 +670,18 @@ export function validarAchado(c) {
     a.decisorRef = { fonte: String(fonte), trecho: String(trecho), ...(c.decisorRef ? { ref: String(c.decisorRef) } : {}) };
   }
   // RF-09 (onda 2): `entrega:<nó|PR>` = espera uma entrega planejada (fatia de ADR, PR-n de BRIEF, merge de PR aberto).
-  const b = c.bloqueio ?? 'nenhum';
-  if (!(b === 'nenhum' || /^(decisao|insumo|achado|entrega):\S/.test(b))) {
-    throw new Error(`--bloqueio inválido: ${b} (nenhum · decisao:<dono> · insumo:<o quê> · achado:<id> · entrega:<nó|PR>)`);
+  // Onda 2c: até dois valores de tipos diferentes, separados por vírgula ("entrega:#1443,decisao:dono").
+  const b = String(c.bloqueio ?? 'nenhum').trim();
+  const partes = bloqueios(b);
+  const tiposB = partes.map((p) => p.split(':')[0]);
+  if (!(b === 'nenhum' || (partes.length <= 2 && !/,\s*$/.test(b) && new Set(tiposB).size === partes.length && partes.every((p) => /^(decisao|insumo|achado|entrega):\S/.test(p))))) {
+    throw new Error(`--bloqueio inválido: ${b} (nenhum · decisao:<dono> · insumo:<o quê> · achado:<id> · entrega:<nó|PR>; até dois, de tipos diferentes, separados por vírgula)`);
   }
   a.bloqueio = b;
+  if (c.refCodigo !== undefined) {
+    if (c.refCodigo === true || !String(c.refCodigo).trim()) throw new Error('--ref-codigo exige o ref (branch, PR ou integration/<slug>) onde o código foi lido');
+    a.refCodigo = String(c.refCodigo);
+  }
   a.dependeDe = lista(c.dependeDe);
   if (TIPOS_COM_TRECHO.includes(c.tipo)) {
     if (!c.fonte || !c.trecho) throw new Error(`tipo ${c.tipo} exige --fonte e --trecho da referência (P1 = sim; ${REGRA_ACHADO} tabela 2)`);
@@ -906,7 +917,7 @@ function main() {
     } else {
       console.log(linha(tipar(f._[0], { tipo: f.tipo, prova: f.prova, risco: f.risco, assunto: f.assunto,
         reversibilidade: f.reversibilidade, bloqueio: f.bloqueio, dependeDe: f.dependeDe, fonte: f.fonte, trecho: f.trecho,
-        pergunta: f.pergunta, ref: f.ref, nivel: f.nivel, busca: f.busca, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
+        pergunta: f.pergunta, ref: f.ref, refCodigo: f.refCodigo, nivel: f.nivel, busca: f.busca, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
         decisorTrecho: f.decisorTrecho, decisorRef: f.decisorRef, motivo: f.motivo, por: f.por })));
     }
   } else if (cmd === 'reescrever') {

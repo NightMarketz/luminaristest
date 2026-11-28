@@ -4,14 +4,14 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Todo achado da caixa recebe um tipo contra uma referência escrita (defeito, ausência, sem prova, referência aberta, proposta), com dono derivado; soma-se à matriz de 25/11"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'."
+autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'. Onda 2c (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 12 células da medição 4, respostas 'Trecho que não decide é P1 não', 'Cédula conta, achado não', 'Código errado hoje é DEFEITO', 'Pela letra: escolha', 'PROPOSTA ao PO', 'Verificado + entrega:<PR>' e 'Ajusta os três'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-27-MATRIZ-DE-ACHADOS
 
 **Estado:** `decided` quanto à matriz (texto do dono, §1). A integração com a
 [D-2026-11-25-MATRIZ-DE-LACUNAS](D-2026-11-25-MATRIZ-DE-LACUNAS.md) é aditiva (§3) e o que fica para o dono está em §4.
-Implementação: `scripts/lacunas.mjs` v12 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
+Implementação: `scripts/lacunas.mjs` v13 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
 `scripts/lacunas-achado.test.mjs`.
 
 **Por quê:** a matriz de 25/11 mede o tamanho do dano (gravidade, exposição, detecção) e deriva a prioridade, mas a
@@ -196,6 +196,33 @@ a opção estrutural. Onde a onda 2 e esta parte divergem, vale esta parte.
   contradizem e vence o mais novo. Em e18c, os dois trechos são do mesmo BRIEF e da mesma data, então o achado é
   REFERÊNCIA ABERTA. A divergência veio de um leitor que não viu o conflito. b4d4 não tem hesitação escrita.
 
+### Onda 2c (dono, chat, 2026-11-28, dois questionários sobre as 12 células da medição 4)
+
+O dono viu cada grupo de células da medição 4 (§1c) com a hesitação escrita dos leitores e escolheu, nas sete perguntas,
+a opção estrutural. Onde a onda 2b e esta parte divergem, vale esta parte.
+
+- **Trecho que não decide o caso é P1 não (f9f4, ffb2, 3d67, f44f, db57).** Quando o texto cobre a regra mas não responde
+  o caso de borda do achado, a P1 responde não e a P1b decide: o incremento não fecha sem a resposta → REFERÊNCIA ABERTA;
+  fecha → PROPOSTA ou escolha. A definição dada noutro item do mesmo documento conta como parte do trecho. Quem completa a
+  referência é o dono dela, não quem implementa.
+- **"O que fica aberto" é fork pendente; o próprio achado não (3d67, 5a73, 0d42).** O bloco "O que fica aberto" de uma
+  cédula ou ADR é fork pendente escrito: REFERÊNCIA ABERTA ao dono, e o DEFEITO que dependa dele leva `decisao:dono`
+  (RF-05). Fork escrito só no próprio achado não é referência (RF-03): a árvore segue sem ele.
+- **Violação latente é DEFEITO (1150, f73e, 0d42).** Se o código lido (a `main`, ou o ref do PR ou da integração) já
+  contém a regra errada, é DEFEITO mesmo sem dado que exponha o erro hoje; o `entrega:<fatia>` diz quando passa a expor.
+  SEM PROVA com `entrega:` fica para a fatia sem código nenhum (onda 2b).
+- **Técnica que o ADR não nomeia é escolha (07f5).** C4 reversível que a regra de arquitetura não descreve é escolha: o
+  agente decide e anota. O RF-19 não estende regra de arquitetura a caso que ela não descreve (a M2 é por aresta).
+- **Valor de política escolhido pelo agente é PROPOSTA (0c16).** Valor que o usuário sente, sem trecho que o fixe, escrito
+  pelo agente no código é resposta provisória: o incremento fechou, então é PROPOSTA ao PO, em lote. Vira REFERÊNCIA
+  ABERTA só se o incremento não pode fechar sem o valor, ou se for C3.
+- **Conserto só na ponta de um PR é verificado com `entrega:<PR>` (7fe2).** Lido no ref do PR (onda 2b), o achado é
+  `verificado` com `entrega:<PR>`: fica aberto sem trabalho de ninguém e fecha quando o PR entra na `main`. PR fechado sem
+  merge → volta a DEFEITO.
+- **Campos (transversal).** `--ref` é o ref do trecho e `--ref-codigo` o do código lido; o BLOQUEIO aceita até dois
+  valores de tipos diferentes, separados por vírgula (`entrega:#1443,decisao:dono`); o `fechouEm` das medições ganha
+  `P1` (RF-06: pedido de mudar trecho ratificado). Implementado na v13 (§2).
+
 ## 1c. Medição antes da onda 2 (dono, chat, 2026-11-28)
 
 60 não finais sorteados; mesmo modelo e mesmas instruções; duas leituras cegas com a matriz antiga (§1) e duas com a
@@ -287,8 +314,8 @@ hesitação escrita:
 - **Campos que não cabem** (transversal, não roteia): um só `ref` para o trecho e para o código; BLOQUEIO com um valor só
   quando há entrega e decisão; `fechouEm` sem P1 para o RF-06.
 
-As amostras das medições 3 e 4 são diferentes; os números não se comparam caso a caso. Nenhuma regra nova até o dono ver
-as células.
+As amostras das medições 3 e 4 são diferentes; os números não se comparam caso a caso. O dono viu as
+células em 28/11 e decidiu a onda 2c (§1b, fim).
 
 ## 2. Como o script grava
 
@@ -318,6 +345,10 @@ as células.
   "Texto versionado nesta pasta" do `MANIFEST.md`, com fonte e data (`normaListada`, lida no mesmo `ref`); fora dela, o
   `tipar` exige `--prova suspeita`, e `verificado` é recusado. O nível é o do texto citado: lei copiada num BRIEF é
   `norma`; a decisão que o BRIEF toma é `brief`.
+- **v13 (§1b onda 2c):** `--ref-codigo <branch|PR>` grava `achado.refCodigo` (o ref do código lido; a R1 segue lendo o
+  trecho só pelo `--ref`); `--bloqueio` aceita até dois valores de tipos diferentes, separados por vírgula (a vírgula só
+  separa antes de outro `decisao:`, `insumo:`, `achado:` ou `entrega:`); SEM PROVA vai ao runbook com `insumo:` em
+  qualquer posição.
 - **R1** é do script: `tipar` procura o trecho literal no arquivo da fonte (só o espaço em branco colapsa) e grava
   `conferido: true | false | "externo"` (fonte fora do repositório). Referência que vive noutra branch leva `ref` e é
   lida com `git show ref:fonte`. O `pulso` conta os `R1 ✗`.
@@ -363,5 +394,6 @@ e a matriz nova não fala de prioridade.
 - Onda 2 decidida pelo dono em 28/11 (questionário sobre os quatro grupos da medição 2; §1b, fim).
 - Medição 3 feita (§1c, gate vermelho). Onda 2b decidida pelo dono em 28/11 (questionários sobre as 16 células; §1b, fim).
 - Feitos em 28/11: `MANIFEST.md` completo (lacuna 1620), `lacunas.mjs` v12, medição 4 (§1c, gate vermelho, 80%).
-- **Próximo:** as 12 células da medição 4 ao dono; depois, medição 5 com outros 60 não finais, sem repetir nenhum dos 240
+- Onda 2c decidida pelo dono em 28/11 (questionários sobre as 12 células da medição 4; §1b, fim); v13.
+- **Próximo:** medição 5 com outros 60 não finais, sem repetir nenhum dos 240
   das medições 1 a 4, mesmo gate. As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.

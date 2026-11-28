@@ -231,6 +231,24 @@ test('onda 2b: norma só sustenta prova lida salva em fontes-oficiais/ e listada
   assert.equal(tipar(l.id, c('docs/BRIEF.md', { nivel: 'brief' }), dir, new Date(), raiz).achado.referencia.nivel, 'brief', 'o BRIEF como decisão (não como cópia da lei) segue valendo');
 });
 
+test('onda 2c: BLOQUEIO com até dois valores de tipos diferentes; insumo em qualquer posição vai ao runbook', () => {
+  const base = { tipo: 'sem-prova', prova: 'apontado', fonte: 'x.md', trecho: 'y' };
+  assert.equal(validarAchado({ ...base, bloqueio: 'entrega:#1443,decisao:dono' }).bloqueio, 'entrega:#1443,decisao:dono');
+  assert.match(validarAchado({ ...base, bloqueio: 'entrega:F3, insumo:contrato, sandbox do MP' }).dono, /^runbook/, 'vírgula dentro do insumo não parte');
+  assert.equal(validarAchado({ ...base, bloqueio: 'entrega:F3' }).dono, 'agente de teste');
+  for (const b of ['entrega:F3,entrega:F4', 'entrega:F3,decisao:dono,achado:L-1', 'entrega:F3,', 'nenhum,entrega:F3']) {
+    assert.throws(() => validarAchado({ ...base, bloqueio: b }), /--bloqueio inválido/, b);
+  }
+});
+
+test('onda 2c: --ref-codigo separa o ref do código do ref do trecho; a R1 lê o trecho só pelo --ref', () => {
+  const dir = nova(), raiz = repo(); const l = adicionar(bug, dir);
+  const t = tipar(l.id, { tipo: 'verificado', fonte: 'docs/brief.md', trecho: 'o saldo soma o sinal', refCodigo: 'origin/pr-1410', bloqueio: 'entrega:#1410', motivo: 'x' }, dir, new Date(), raiz);
+  assert.equal(t.achado.referencia.conferido, true, 'trecho da checkout conferido sem o ref do código');
+  assert.equal(t.achado.refCodigo, 'origin/pr-1410'); assert.equal(t.achado.dono, '—');
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y', refCodigo: ' ' }), /--ref-codigo/);
+});
+
 test('onda 2b: C3 com trecho declara --nivel; nível inválido ou sem trecho é recusado', () => {
   const base = { tipo: 'defeito', prova: 'apontado', fonte: 'x.md', trecho: 'y' };
   assert.throws(() => validarAchado({ ...base, assunto: 'C3' }), /--nivel/);
