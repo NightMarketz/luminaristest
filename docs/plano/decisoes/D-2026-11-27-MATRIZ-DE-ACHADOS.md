@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Todo achado da caixa recebe um tipo contra uma referência escrita (defeito, ausência, sem prova, referência aberta, proposta), com dono derivado; soma-se à matriz de 25/11"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'."
+autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-27-MATRIZ-DE-ACHADOS
@@ -151,13 +151,48 @@ nele e escolheu, nas quatro perguntas, a opção estrutural. Onde a onda 1 e est
   que ele entrega: usuário, contador, fisco, o dono como usuário. Não contam o desenvolvedor, o operador de runbook de
   desenvolvimento, quem lê log, nem o campo de API que a tela esconde: nesses casos, **escolha**. Vêm junto, adiantados da
   onda 3: a suspeita sem trecho vai à investigação antes da P1b (RF-12 em parte); e a violação que só nasce com uma
-  entrega planejada é SEM PROVA que depende da entrega (RF-06 em parte). **Leitura do agente, pendente do dono:** (a) o
-  script deriva investigação como dono de **toda** suspeita, com ou sem trecho, pela R2 do §1 ("Suspeita vai para
-  investigação"), o que é mais largo que o texto ratificado; (b) "depende da entrega" vira `--bloqueio entrega:<fatia>`,
-  porque o `--depende-de` só aceita ids de achado.
+  entrega planejada é SEM PROVA que depende da entrega (RF-06 em parte). Duas leituras do agente, ratificadas na onda 2b:
+  (a) **toda** suspeita, com ou sem trecho, vai à investigação (R2 do §1); (b) "depende da entrega" se grava como
+  `--bloqueio entrega:<fatia>`, porque o `--depende-de` só aceita ids de achado.
 - **BRIEF de branch confirmado (RF-03).** Cédula do dono que ratifica os forks de um BRIEF confirma o BRIEF inteiro, na
   versão que ela cita, do mesmo modo que o `executa` vale para o BRIEF inteiro desde 28/10
   ([D-2026-10-28-FLUXO-AUTONOMO](D-2026-10-28-FLUXO-AUTONOMO.md)). A R1 lê o trecho com `ref` da branch.
+
+### Onda 2b (dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3)
+
+O dono viu cada grupo de células da medição 3 (§1c) com a hesitação escrita dos leitores e escolheu, nas oito perguntas,
+a opção estrutural. Onde a onda 2 e esta parte divergem, vale esta parte.
+
+- **Prova de norma, pelo script (RF-11 estendido; 670d, ac3b, bca8).** Norma citada sem o arquivo dela em
+  `docs/accounting/fontes-oficiais/`, listado no `MANIFEST.md`, é prova `suspeita`, venha a citação de URL, dossiê ou
+  BRIEF; o script confere, não o leitor. Vale depois que o `MANIFEST` listar todos os arquivos da pasta (lacuna
+  L-20261128-172639-1620). **Pendente de implementação:** o `lacunas.mjs` v11 ainda só pega URL; como ele reconhece que a
+  citação é de norma fica para a v12. 8085 e 101c seguem com o leitor.
+- **Toda suspeita vai à investigação (R2).** Com ou sem trecho. Ratifica a leitura (a) acima, que o v11 já aplica.
+- **Código que só existe num PR ou numa `integration/<slug>` (P2 a P4).** A `main` segue como padrão. Quando o achado é
+  sobre código que só existe num PR aberto ou numa integração, a árvore lê esse ref (com `ref`, como o BRIEF de branch na
+  R1) e o achado leva `entrega:<PR>`; o dono é quem implementa o PR. SEM PROVA com `entrega:` fica para a fatia que ainda
+  não tem código em ref nenhum, o que ratifica a leitura (b) acima.
+- **RF-19, alcance pelo dado ou pela obrigação (e0a7, 437a).** O trecho alcança o mesmo dado ou a mesma obrigação em
+  qualquer módulo, salvo exceção escrita (um BRIEF ou decisão que tira o caso do escopo). Substitui "caminhos irmãos do
+  mesmo módulo ou BRIEF". Pela regra: e0a7 → PROPOSTA (o §9 do BRIEF da NFS-e Paulistana a deixa fora); 437a → DEFEITO
+  (o CNPJ alfanumérico alcança o pagador do Mercado Pago).
+- **Que incremento a P1b pergunta (ea64, cc8d).** Fork pendente escrito que cobre o caso → REFERÊNCIA ABERTA, em qualquer
+  incremento (o fork e a recomendação dele vão ao dono). Sem fork, a P1b lê o nó do plano a que o comportamento pertence,
+  ativo ou não. Sem nó → PROPOSTA.
+- **Decisão de nível ADR que já decide o caso (527f).** A cédula é o trecho (P1 sim), e P2 a P4 seguem: código que cumpre,
+  com teste → `verificado`; sem teste → SEM PROVA. O trecho de nível menor que ela contradiz é DEFEITO de documentação
+  (RF-04). Não fecha sem o teste da P4.
+- **Pedido de mudar um trecho ratificado (RF-06 adiantado da onda 3; 9f36).** Quando a P1 responde sim e o achado pede
+  outro comportamento, ele é PROPOSTA contra o trecho, ao dono do trecho (REFERÊNCIA ABERTA se for C3). O código segue
+  tipado contra o trecho vigente.
+- **Ferramenta de processo e espera por dado de produção (eb4f, 59df).** Ferramenta (`legal.py`, acervo, constante
+  provisória) conta pelo que chega ao usuário: se o erro dela pode mudar um valor fiscal ou o que o usuário vê, segue a
+  árvore (59df → SEM PROVA C3); se não chega, é escolha. Espera por medida de produção é `insumo:produção` e vai ao
+  runbook (eb4f). Emenda, só para esse caso, a definição de "alguém fora do código" da onda 2.
+- **Sem regra nova (leitura do agente):** 8ec2 e e18c já se resolvem pelo RF-04. Em 8ec2, dois BRIEFs ratificados se
+  contradizem e vence o mais novo. Em e18c, os dois trechos são do mesmo BRIEF e da mesma data, então o achado é
+  REFERÊNCIA ABERTA. A divergência veio de um leitor que não viu o conflito. b4d4 não tem hesitação escrita.
 
 ## 1c. Medição antes da onda 2 (dono, chat, 2026-11-28)
 
@@ -218,7 +253,7 @@ escrita de cada leitor:
   DEFEITO com `entrega:<PR>` ao conserto que só está no PR e SEM PROVA com `entrega:` à violação que só nasce com a
   entrega, e não diz qual vale quando a violação está no código do PR. Uma leitura tipou 6 achados como SEM PROVA.
 
-Nenhuma regra nova até o dono ver as células. Um leitor rodou `git fetch` (fora da instrução de só leitura) e criou e
+O dono viu as células em 28/11 e decidiu a onda 2b (§1b, fim). Um leitor rodou `git fetch` (fora da instrução de só leitura) e criou e
 apagou a ref `origin/pr1354`; nenhum arquivo nem branch local mudou.
 
 ## 2. Como o script grava
@@ -286,5 +321,7 @@ e a matriz nova não fala de prioridade.
 - **Nenhuma retipagem** até a medição (§1c) passar no gate; depois, o dono decide se a caixa é retipada.
 - Base ratificada (20 linhas), níveis do RF-04 e faixas do RF-13 decididos pelo dono em 28/11 (questionário).
 - Onda 2 decidida pelo dono em 28/11 (questionário sobre os quatro grupos da medição 2; §1b, fim).
-- **Medição 3** com outros 60 não finais, sem repetir nenhum dos 120 das medições 1 e 2; mesmo gate (90% no dono
+- Medição 3 feita (§1c, gate vermelho). Onda 2b decidida pelo dono em 28/11 (questionários sobre as 16 células; §1b, fim).
+- **Próximo:** `MANIFEST.md` de `fontes-oficiais/` completo (lacuna 1620); `lacunas.mjs` v12 com a prova de norma pelo
+  script; **medição 4** com outros 60 não finais, sem repetir nenhum dos 180 das medições 1 a 3, mesmo gate (90% no dono
   derivado). As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.
