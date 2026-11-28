@@ -5,7 +5,7 @@
  * meses anteriores ao do período de apuração" (texto oficial em `docs/accounting/fontes-oficiais/Res-CGSN-140-2018.txt`,
  * Normas RFB ato 92278, baixado em 28/11/2026). O RBT12 não depende da receita do próprio PA.
  * Decisão: dono, chat, 28/11/2026: "09b7 e b535: DEFEITO. Corrija pela letra da norma". O resultado é "assumido com
- * lastro" e está na lista do contador (`docs/accounting/PERGUNTAS-AO-CONTADOR.md`).
+ * lastro" e está na lista do contador (`docs/accounting/PEDIDO-CONTADOR-2026-11-28-SIMPLES-ASSUMIDOS.md`, item 1).
  *
  * Causa: no PA sem venda e sem catálogo, `SimplesApuracaoService.montar` monta uma atividade de fachada
  * `{SERVICO, cTribNac:null}`, `apurar` lança ATIVIDADE_SEM_ANEXO e o catch devolve `rbt12Cents: 0` com o alerta
