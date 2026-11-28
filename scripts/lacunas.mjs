@@ -56,6 +56,7 @@
 //
 // Tipo do achado (D-2026-11-27-MATRIZ-DE-ACHADOS; soma-se à matriz de 25/11, não troca `classe` nem os eixos):
 //   node scripts/lacunas.mjs tipar <id> --tipo <tipo> --prova <reproduzido|apontado|suspeita> --motivo "<por quê>"
+//        (onda 2d: --prova só nos tipos que leem código; referencia-aberta, proposta e escolha não levam prova)
 //        [--risco nenhum|seguranca|dado|regulado] [--assunto C1..C5] [--reversibilidade D1..D5]
 //        [--bloqueio nenhum|decisao:<dono>|insumo:<o quê>|achado:<id>|entrega:<nó|PR>, até dois de tipos diferentes] [--depende-de <id,id>] [--decisor <quem> --decisor-trecho "<trecho que o nomeia>" [--decisor-fonte <arq>]]
 //        [--fonte <arquivo da referência>] [--ref <branch onde o trecho vive>] [--ref-codigo <branch|PR onde o código foi lido>] [--trecho "<trecho literal>"] [--pergunta "<pergunta sem resposta>"]
@@ -79,7 +80,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 13;
+export const VERSAO = 14;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -534,6 +535,11 @@ export const RISCOS = ['nenhum', 'seguranca', 'dado', 'regulado'];
 export const ASSUNTOS = ['C1', 'C2', 'C3', 'C4', 'C5'];
 export const REVERSIBILIDADES = ['D1', 'D2', 'D3', 'D4', 'D5'];
 // Tipos que afirmam algo contra uma referência escrita: exigem a fonte e o trecho (P1 = sim).
+// Onda 2d (dono, 28/11): a prova existe só nos tipos que leem código (P2 a P4). Defeito, ausência e sem prova a
+// exigem; verificado a aceita; referência aberta, proposta e escolha não a levam (o dono sai da tabela 3 ou do PO).
+// `triagem` segue como na v13 (exige prova): a onda 2d não a decidiu.
+export const TIPOS_COM_PROVA = ['defeito', 'ausencia', 'sem-prova'];
+export const TIPOS_SEM_PROVA = ['referencia-aberta', 'proposta', 'escolha'];
 const TIPOS_COM_TRECHO = ['defeito', 'ausencia', 'sem-prova', 'verificado'];
 // Níveis do RF-04 (§1b): norma legal > ADR (cédula, base ratificada, regra do repo) > BRIEF ratificado > dossiê, nota, comentário.
 export const NIVEIS_REF = ['norma', 'adr', 'brief', 'nota'];
@@ -554,7 +560,8 @@ export function maisRestritivo(tipos) {
 // Tabela 2 e tabela 3 da decisão: o dono sai do tipo e, na referência aberta, do assunto e da reversibilidade.
 export function donoDoAchado(a) {
   // R2 (§1) e RF-12 adiantado (onda 2, §1b): suspeita vai à investigação antes de qualquer dono; o tipo é o candidato.
-  if (a.prova === 'suspeita' && !['verificado', 'triagem'].includes(a.tipo)) return 'investigação (R2: uma rodada, promove ou descarta)';
+  // Onda 2d: só nos tipos que leem código; referência aberta, proposta e escolha não têm prova a investigar.
+  if (a.prova === 'suspeita' && TIPOS_COM_PROVA.includes(a.tipo)) return 'investigação (R2: uma rodada, promove ou descarta)';
   switch (a.tipo) {
     case 'defeito': case 'ausencia': return 'implementador';
     // RF-09 (onda 2): gate humano ou dado externo vai ao runbook; o agente de teste não consegue escrever esse teste.
@@ -628,6 +635,11 @@ export function normaListada(fonte, raiz = git(['rev-parse', '--show-toplevel'])
 export function recusaDeNorma(a, raiz = git(['rev-parse', '--show-toplevel'])) {
   if (a.referencia?.nivel !== 'norma' || normaListada(a.referencia.fonte, raiz)) return null;
   if (a.tipo === 'verificado') return `verificado contra norma exige o texto dela em ${PASTA_NORMAS}, listado no MANIFEST (${REGRA_ACHADO} §1b onda 2b)`;
+  // Onda 2d (leitura do agente): referência aberta, proposta e escolha não levam prova, então norma não salva não é
+  // trecho delas: tipa-se sem trecho (--pergunta e --busca) até o texto entrar em fontes-oficiais/.
+  if (TIPOS_SEM_PROVA.includes(a.tipo)) {
+    return `norma citada fora de ${PASTA_NORMAS} (ou fora da tabela "Texto versionado" do MANIFEST) não é trecho de ${a.tipo}: ${a.referencia.fonte}; cite o arquivo salvo ou tipe sem trecho, com --pergunta e --busca (${REGRA_ACHADO} §1b onda 2d)`;
+  }
   if (a.prova !== 'suspeita') {
     return `norma citada fora de ${PASTA_NORMAS} (ou fora da tabela "Texto versionado" do MANIFEST): ${a.referencia.fonte}; cite o arquivo salvo ou use --prova suspeita (${REGRA_ACHADO} §1b onda 2b)`;
   }
@@ -638,10 +650,13 @@ export function validarAchado(c) {
   const a = {};
   if (!TIPOS.includes(c.tipo)) throw new Error(`--tipo <${TIPOS.join('|')}> ausente ou inválido (${c.tipo ?? 'vazio'}; ${REGRA_ACHADO})`);
   a.tipo = c.tipo;
-  if (!['verificado', 'escolha'].includes(c.tipo)) {
+  // Onda 2d: prova só nos tipos que leem código. Campo vazio (lote JSON) conta como ausente.
+  if (TIPOS_SEM_PROVA.includes(c.tipo)) {
+    if (c.prova !== undefined && c.prova !== '') throw new Error(`tipo ${c.tipo} não leva --prova: a prova só existe nos tipos que leem código (${REGRA_ACHADO} §1b onda 2d)`);
+  } else if (c.tipo !== 'verificado') {
     if (!PROVAS.includes(c.prova)) throw new Error(`--prova <${PROVAS.join('|')}> ausente ou inválida (${c.prova ?? 'vazio'})`);
     a.prova = c.prova;
-  } else if (c.prova !== undefined) {
+  } else if (c.prova !== undefined && c.prova !== '') {
     if (!PROVAS.includes(c.prova)) throw new Error(`--prova inválida: ${c.prova}`);
     a.prova = c.prova;
   }
@@ -732,7 +747,8 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   // RF-11 pela alternativa do dono (onda 2): norma só vale com o texto oficial salvo em docs/accounting/fontes-oficiais/.
   // Fonte fora do repositório não sustenta prova lida: até salvar o texto, a prova é suspeita (R2: a investigação salva).
   if (a.referencia?.conferido === 'externo' && a.prova !== 'suspeita') {
-    throw new Error(`fonte fora do repositório (${a.referencia.fonte}) só vale com o texto salvo em docs/accounting/fontes-oficiais/; até lá --prova suspeita (${REGRA_ACHADO} §1b RF-11)`);
+    const ate = TIPOS_SEM_PROVA.includes(a.tipo) ? 'até lá tipe sem trecho, com --pergunta e --busca (onda 2d)' : 'até lá --prova suspeita';
+    throw new Error(`fonte fora do repositório (${a.referencia.fonte}) só vale com o texto salvo em docs/accounting/fontes-oficiais/; ${ate} (${REGRA_ACHADO} §1b RF-11)`);
   }
   const recusa = recusaDeNorma(a, raiz);
   if (recusa) throw new Error(recusa);
