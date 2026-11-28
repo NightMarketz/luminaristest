@@ -258,6 +258,38 @@ escrita de cada leitor:
 O dono viu as células em 28/11 e decidiu a onda 2b (§1b, fim). Um leitor rodou `git fetch` (fora da instrução de só leitura) e criou e
 apagou a ref `origin/pr1354`; nenhum arquivo nem branch local mudou.
 
+**Medição 4 (28/11): gate vermelho.** Outros 60 não finais (semente 20261201, nenhum dos 180 das medições 1 a 3; fora as
+lacunas 1620 e e24b, desta sessão). Duas leituras cegas Opus com a §1b inteira (ondas 1, 2 e 2b), a lista dos 18 textos
+de norma salvos e o acesso de leitura a PR (`gh pr view/diff`) igual para os dois; refs `origin/*` atualizadas antes,
+`origin/main` em `cdf5d36ec` do começo ao fim. Script de comparação com hash gravado antes das saídas (`4a81af5d…`, 18:55
+UTC), junto do commit e do hash do `lacunas.mjs` v12 (`71b0d6588`) e do `MANIFEST`; o dono sai do `donoDoAchado` e a
+regra de norma da `recusaDeNorma`, as mesmas do `tipar`. Tipo 80% (kappa 0,73), dono derivado 80% (kappa 0,72): 12 pares
+divergem, 6 a mais que o gate permite. Pré-registrado: nenhuma saída seria recusada pelo `tipar` (0 de 120), o dono "na
+volta" também dá 80%, o nível concorda em 76% dos 46 pares com trecho (10 das 11 células são `adr × brief`). Norma citada
+6 vezes, todas aceitas; a divergência de prova de norma, 5 células na medição 3, ficou em 1 (f73e). Fila do dono 9–10 de
+60; decisor 3, 2 válidos; nenhuma tipagem sem busca; `entrega:` 45 vezes; R1 97 de 99, e os 2 que falham (79ee, 0c16)
+citam trecho da `main` com o `ref` do PR onde está o código (um só campo `ref` para os dois). As 12 células, pela
+hesitação escrita:
+- **O trecho cobre a regra, não o caso de borda** (5): f9f4 (um item do BRIEF se lê com a definição de outro?), ffb2 (o
+  padrão apagado volta na rodada seguinte?), 3d67 (dado gravado antes do invariante é alcançado pelo RF-19?), f44f (a
+  paridade do F-ESC-20/21 alcança as regras de relógio?), db57 (o AL-15 define o gatilho, não o número do alerta). As
+  leituras dividem entre DEFEITO, PROPOSTA e REFERÊNCIA ABERTA: a matriz não diz se trecho que não decide o caso é P1
+  não, trecho ambíguo ou trecho que alcança.
+- **Violação latente** (3): 1150 (hoje nenhuma segunda folha do mês tem INSS; certa só na F3), f73e (as duas datas
+  coincidem hoje; erro só se a linha da LC 214 mudar), 0d42 (arquivos já na integração, regra ainda não ligada). DEFEITO
+  com `entrega:` × SEM PROVA com `entrega:`.
+- **C4 que o ADR não nomeia** (1): 07f5 (código morto fora de camada viola a M2, que é por aresta? escolha × defeito).
+- **Fork que só está no próprio achado ou cédula com "O que fica aberto"** (1): 5a73 (defeito bloqueado × proposta;
+  o ADR fala do mecanismo, não da validação).
+- **Valor de política escolhido pelo agente** (1): 0c16 (teto de 3 retomadas: proposta × referência aberta C5).
+- **Conserto só na ponta de um PR** (1): 7fe2 (verificado no PR × suspeita; os leitores leram o texto do head de forma
+  diferente).
+- **Campos que não cabem** (transversal, não roteia): um só `ref` para o trecho e para o código; BLOQUEIO com um valor só
+  quando há entrega e decisão; `fechouEm` sem P1 para o RF-06.
+
+As amostras das medições 3 e 4 são diferentes; os números não se comparam caso a caso. Nenhuma regra nova até o dono ver
+as células.
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
@@ -330,6 +362,6 @@ e a matriz nova não fala de prioridade.
 - Base ratificada (20 linhas), níveis do RF-04 e faixas do RF-13 decididos pelo dono em 28/11 (questionário).
 - Onda 2 decidida pelo dono em 28/11 (questionário sobre os quatro grupos da medição 2; §1b, fim).
 - Medição 3 feita (§1c, gate vermelho). Onda 2b decidida pelo dono em 28/11 (questionários sobre as 16 células; §1b, fim).
-- **Próximo:** `MANIFEST.md` de `fontes-oficiais/` completo (lacuna 1620); `lacunas.mjs` v12 com a prova de norma pelo
-  script; **medição 4** com outros 60 não finais, sem repetir nenhum dos 180 das medições 1 a 3, mesmo gate (90% no dono
-  derivado). As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.
+- Feitos em 28/11: `MANIFEST.md` completo (lacuna 1620), `lacunas.mjs` v12, medição 4 (§1c, gate vermelho, 80%).
+- **Próximo:** as 12 células da medição 4 ao dono; depois, medição 5 com outros 60 não finais, sem repetir nenhum dos 240
+  das medições 1 a 4, mesmo gate. As células 1be4, b70f, 26dd, df4e e 82c3 ficam para a onda 3.
