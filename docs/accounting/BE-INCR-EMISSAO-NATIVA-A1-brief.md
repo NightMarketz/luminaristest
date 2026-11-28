@@ -10,14 +10,14 @@
 >
 > **Em duas linhas:** a NFC-e nativa pelo servidor precisa de 5 PRs contra a SEFAZ falsa (leitor do A1, assinatura e
 > mTLS por unidade, ciclo ponta a ponta, XSD, NT 2026.005), e a maior parte do adaptador `sefaz` já está na `main`.
-> **Risco principal:** pela letra da decisão de 22/11, o parecer de advogado sobre a guarda trava também a
-> **homologação** (não só a produção), e não existe tela de emissão de NFC-e planejada: sem as duas, o cliente não usa.
+> **Risco principal:** o parecer de advogado sobre a guarda pode travar também a **homologação** (a decisão de 22/11
+> admite duas leituras, F-NE-2), e não existe tela de emissão de NFC-e planejada: sem ela o cliente não usa.
 
 ## 0. O que só o dono pode começar agora (itens demorados)
 
 | # | O que iniciar | Trava | Origem |
 |---|---|---|---|
-| D1 | **Parecer de advogado sobre a guarda do A1 de terceiro** (L-ADN-5). O mesmo parecer serve ao [[INTEGRA-CONTADOR]] (RB-IC-0) | Fase 2 e Fase 3 (F-NE-2) | [[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]] item 3; lacuna `L-20261122-030534-203d` |
+| D1 | **Parecer de advogado sobre a guarda do A1 de terceiro** (L-ADN-5). O mesmo parecer serve ao [[INTEGRA-CONTADOR]] (RB-IC-0) | Fase 3; a Fase 2 conforme o F-NE-2 | [[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]] item 3; lacuna `L-20261122-030534-203d` |
 | D2 | Confirmar com o 1º cliente: certificado **A1 em arquivo** (.pfx), do CNPJ de 14 dígitos da unidade, com a validade | Fase 2 | resposta de 28/11; `FiscalCertificateService.upload` exige o CNPJ exato |
 | D3 | Cliente: IE habilitada para NFC-e na **homologação** da SEFAZ-SP e CSC de homologação | Fase 2 | `RUNBOOK-D5-PRODUCAO-RESTRITA-NFE-NFCE.md` P6 |
 | D4 | **Ok para baixar** dois arquivos oficiais: o pacote de esquemas XSD da NF-e (Portal Nacional da NF-e) e a cadeia de certificados ICP-Brasil (ITI). Nome e tamanho são informados no pedido | PR-2 e PR-3 | §10 |
@@ -76,8 +76,9 @@ em que se emitir é **04/01/2027** (IBS/CBS obrigatório na NF-e/NFC-e do Simple
    do PSC e (c) e-CNPJ do Luminaris deixam de ser necessárias, e o PSC também: nada é contratado pelo Luminaris. O risco
    "o PSC pode recusar SHA-1" (§1 daquela nota) não alcança o A1 guardado.
 2. **`BE-INCR-DFE-ADN-EMISSOR` (guarda).** O PR-1 dele (`FiscalCertificate`) **já está na `main`** (#650, mergeado em
-   17/10; a nota do X10i ainda dizia "parado"). Recomendação: desarquivar o resto como base da Fase 4 (F-NE-9), com os
-   itens que a emenda de 31/10 tinha derrubado (3–7, 9, 12, 13, 16) valendo de novo.
+   17/10; a nota do X10i ainda dizia "parado"). Recomendação: desarquivar o resto como base da Fase 4 (F-NE-9). A
+   emenda de 31/10 derrubou ou reescreveu vários itens para o assinador local: eles são **reconferidos um a um** no
+   BRIEF da Fase 4 (o item 12, sequência por ambiente, já está na `main` e não volta).
 3. **BRIEFs do assinador local** (EMENDA-4, emenda do ADN, NFC-e off-line no caixa, FE do assinador). Recomendação:
    **continuam como alternativa para o cliente com A3**, parados até esse cliente existir (F-NE-1). O que já está na
    `main` fica, desligado.
@@ -125,23 +126,28 @@ se o F-R3-5 for respondido antes, ela entra primeiro; senão o PR-1 segue e ela 
   da credencial, e o assinador guarda a chave no próprio fechamento. O adaptador PSC não muda de comportamento.
   *Teste:* testes atuais do PSC verdes sem editar asserção; o contexto serializado não contém a chave.
 - **EN-5 [direto]** `A1Assinador` (país na borda: `features/accounting/paises/br/`) implementa a porta com
-  RSA PKCS#1 v1.5 sobre o hash SHA-1 (MOC 7.0 §4.2.3; `dfeXmlSign.ts`). *Teste:* `verifyNfeSignature` aceita `infNFe`,
+  RSA PKCS#1 v1.5 sobre o hash SHA-1 (MOC 7.0 §4.2.3; `dfeXmlSign.ts`) e chega ao `DfeAssinaturaResolver` **pelo
+  `lib/factory.ts`**: o resolvedor é centro e não está no `LEGADO_BR`, então não importa `paises/`. *Teste:* `verifyNfeSignature` aceita `infNFe`,
   `infEvento` e `infInut`; a assinatura do QR v3 off-line confere com a chave pública; hash adulterado falha.
-- **EN-6 [direto]** `selectDfeAssinador` aceita `a1` (`DFE_ASSINADOR=a1`), e o `sefaz` com `a1` não exige o transporte do
+- **EN-6 [cond:`60bc`]** `selectDfeAssinador` aceita `a1` (`DFE_ASSINADOR=a1`), e o `sefaz` com `a1` não exige o transporte do
   processo. Uma instância por cliente ([[M2]]), então a escolha por env basta. *Teste:* matriz env × tipo.
-- **EN-7 [direto]** Transporte **por documento**: `ctx.assinatura.transporte`, a mesma costura que o #1146 já desenhou,
+- **EN-7 [cond:`60bc`]** Transporte **por documento**: `ctx.assinatura.transporte`, a mesma costura que o #1146 já desenhou,
   montado com o certificado da unidade **do documento**, e usado por autorizar, consultar, ler protocolo, cancelar,
   inutilizar e contingência. *Teste:* duas unidades, dois certificados, SEFAZ falsa que exige certificado de cliente:
   cada chamada apresenta o da própria unidade, inclusive no job de consulta.
 - **EN-8 [direto]** `TransporteTls` aceita chave e certificado em PEM (com a cadeia), sem remontar .pfx; a lista de CAs é
   a do Node **mais** a ICP-Brasil. *Teste:* servidor com CA fora da lista padrão ⇒ 200 com o pacote, falha sem ele.
   O conteúdo do pacote ICP-Brasil é `[insumo]` D4.
-- **EN-9 [direto]** Pré-voo: sem certificado, vencido, CNPJ diferente do emitente ou sem o uso "autenticação de cliente"
+- **EN-9 [cond:`60bc`]** Pré-voo: sem certificado, vencido, CNPJ diferente do emitente ou sem o uso "autenticação de cliente"
   (MOC 7.0 §4.2.3, citado em `D5-DECISAO-2026-10-30` §8.1) ⇒ 400 `emissao_bloqueada` com o faltante nomeado, **sem
   consumir número**; vence em até 30 dias ⇒ aviso. *Teste:* um caso por motivo, relógio injetado.
 - **EN-10 [fork:F-NE-2]** Falha fechada sem o parecer: com `DFE_ASSINADOR=a1` e sem a referência do parecer no env, a
-  porta fica desabilitada com `dfe_a1_guarda_sem_parecer`, nos dois ambientes. Mesma forma do `RB-IC-0` do
-  INTEGRA-CONTADOR. *Teste:* sem a variável ⇒ desabilitada; com ela ⇒ habilitada.
+  porta fica desabilitada com `dfe_a1_guarda_sem_parecer` em `producao`; em `homologacao`, conforme o F-NE-2. Mesmo
+  mecanismo do `RB-IC-0` do INTEGRA-CONTADOR (que trava só `producao`). *Teste:* matriz ambiente × variável.
+
+**`60bc` (lacuna `L-20261124-053619-60bc`, com o dono):** o objetivo antigo pedia porta desabilitada na seleção quando
+falta o transporte; o #1146 fez o desenho por unidade, com a porta habilitada e pré-voo 400. EN-6, EN-7 e EN-9 assumem o
+desenho por unidade (com A1 por unidade, não há como escolher o transporte no boot) e **só entram com a resposta**.
 
 ### PR-2 — ciclo da NFC-e ponta a ponta contra a SEFAZ falsa
 
@@ -172,8 +178,9 @@ produção para CRT 1, 2 e 4 "a partir 04/01/2027".
 - **EN-18 [direto]** Chave por data (`dhEmi ≥ 04/01/2027`, CRT 1): sai a recusa `rtc_simples_nao_transcrito`; antes
   disso, o XML de hoje não muda. *Teste:* 03/01 sem grupo; 04/01 com grupo.
 - **EN-19 [direto]** Coerência dos totais como regra do DTO, com o código na mensagem: rejeições 1275, 1276, 1277 e 1284.
-- **EN-20 [direto]** Produto sem CST ou `cClassTrib` do IBS/CBS no CRT 1 ⇒ faltante nomeado (o grupo `gTribSN` fica
-  dentro do `IBSCBS`, então o CRT 1 passa a precisar dos dois).
+- **EN-20 [direto]** Produto sem CST ou `cClassTrib` do IBS/CBS no CRT 1 ⇒ faltante nomeado: o `gTribSN` é filho do
+  `IBSCBS` (UB12; NT 2026.005 §3), e dentro dele `CST` (UB13) e `cClassTrib` (UB14) têm ocorrência 1-1
+  (transcrição da NT 2025.002 v1.52, linhas 53–54).
 - **EN-21 [fork:F-NE-3]** Origem do `cAtivSN` (domínio 01, 02, 03, 04, 90). Dado novo de país vai a tabela satélite
   `BrProductFiscalProfile` com rota `…/br` ([`ADR-PAIS-NA-BORDA`](../adr/ADR-PAIS-NA-BORDA.md) R4, F-PBA-2, F-PBA-4).
 - **EN-22 [fork:F-NE-8]** Optante do Simples no **regime regular** do IBS/CBS (`tpRegimeIBSCBS=1`) não é coberto: como o
@@ -226,8 +233,8 @@ interface SimplesEffectiveRatePort {
 
 | Gate | Pré-condições | O que prova |
 |---|---|---|
-| **H-NE-1 parecer** (D1) | — | por escrito: o Luminaris pode guardar cifrado e usar o A1 do cliente. Sem ele, F-NE-2 trava a Fase 2 |
-| **H-NE-2 homologação SEFAZ-SP** | Fase 1 em `main`; D1..D4 | status 107; mTLS com o A1 e se o servidor precisa da cadeia; 1ª NFC-e 100; consulta; cancelamento; contingência; se vem rejeição 972 (responsável técnico). Substitui os passos de PSC do `RUNBOOK-D5` (precisa de emenda do runbook, só docs) |
+| **H-NE-1 parecer** (D1) | — | por escrito: o Luminaris pode guardar cifrado e usar o A1 do cliente. Se trava a Fase 2, decide o F-NE-2 |
+| **H-NE-2 homologação SEFAZ-SP** | Fase 1 em `main`; D2..D4 (e D1, conforme o F-NE-2) | status 107; mTLS com o A1 e se o servidor precisa da cadeia; 1ª NFC-e 100; consulta; cancelamento; contingência; se vem rejeição 972 (responsável técnico). Substitui os passos de PSC do `RUNBOOK-D5` (precisa de emenda do runbook, só docs) |
 | **H-NE-3 produção** | H-NE-2; parecer; [[M2]] com chaveiro; tela de emissão; D5 do contador | 1ª nota real, desfecho e assinatura do dono |
 
 ## 8. Forks — RATIFICAÇÃO PENDENTE
@@ -237,8 +244,8 @@ com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 
 | Fork | Opções | Recomendação e o que ela deixa aberto |
 |---|---|---|
-| **F-NE-1** assinador local (= F-R3-0) | (a) estacionar as fases A, B e D do #1453; só a Fase C pode andar; #1146 e #1354 ficam abertos, sem trabalho; os BRIEFs seguem como alternativa para A3 · (b) seguir em paralelo (F-R3-0 a) · (c) retirar o assinador do plano | **(a).** O dono disse em 28/11 que o assinador vem *"só quando aparecer cliente com A3"*. O `executa` de 07/11 da EMENDA-4 continua escrito: sem esta resposta, a maestro pode implementar. Deixa aberto: ~4 mil linhas do #1146 envelhecem contra a `main`; cliente com A3 não é atendido até lá |
-| **F-NE-2** parecer antes da homologação | (a) pela letra de 22/11 (*"A 1ª chamada real com o A1 de um terceiro só depois do parecer"*): a homologação com o A1 do cliente espera · (b) o dono emenda: homologação (`tpAmb=2`) com o A1 do cliente e autorização escrita dele, antes do parecer | **(a).** É a decisão em vigor; pedir o parecer já (D1). Deixa aberto: o prazo da Fase 2 passa a ser o do advogado. O (b) só vale com cédula nova |
+| **F-NE-1** assinador local (= F-R3-0) | (a) estacionar as fases A, B e D do #1453; só a Fase C pode andar; #1146 e #1354 ficam abertos, sem trabalho; os BRIEFs seguem como alternativa para A3 · (b) seguir em paralelo (F-R3-0 a), **com ordem fixada entre o PR-1 daqui e a Fase B**, que mexem na mesma porta de assinatura e no mesmo resolvedor · (c) retirar o assinador do plano | **(a).** O dono disse em 28/11 que o assinador vem *"só quando aparecer cliente com A3"*. O `executa` de 07/11 da EMENDA-4 continua escrito: sem esta resposta, a maestro pode implementar. Deixa aberto: ~4 mil linhas do #1146 envelhecem contra a `main`; cliente com A3 não é atendido até lá |
+| **F-NE-2** homologação antes do parecer? | O item 3 de [[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]] diz, inteiro: *"**Produção espera o parecer de advogado sobre a guarda** (L-ADN-5 …). Código, testes e ambientes de teste seguem. A 1ª chamada real com o A1 de um terceiro só depois do parecer arquivado."* Duas leituras: (a) a homologação com o A1 do cliente **é** uma chamada real com o A1 de um terceiro e espera o parecer · (b) homologação é *"ambiente de teste"* e segue; só a produção espera | **(a), por ser a mais segura.** Pedir o parecer já (D1). Deixa aberto: o prazo da Fase 2 passa a ser o do advogado. A (b), se escolhida, pede cédula que fixe a leitura e a autorização escrita do cliente |
 | **F-NE-3** origem do `cAtivSN` | (a) campo por produto no satélite fiscal BR · (b) padrão por unidade com exceção por produto · (c) fixo `01` (revenda), recusando o resto | **(a)**: o código depende da mercadoria. Deixa aberto: cadastro a mais por produto (um preenchimento em lote é item de tela) |
 | **F-NE-4** onde o XSD valida | (a) só em teste, como a Reinf · (b) em teste e, depois, antes do envio, em duas etapas (EN-15 → EN-16) | **(b).** (a) deixa o dado real fora do esquema chegar à SEFAZ. Custo: dependência de produção e tempo por nota, ainda não medido |
 | **F-NE-5** loja sem internet | (a) 1º lançamento só pelo servidor; a NFC-e off-line **no caixa** (F-AL-4 b, de 30/10) fica como etapa declarada, com o componente do caixa · (b) o componente do caixa entra já, também para o cliente com A1 | **(a).** Risco que ela deixa: com a internet da loja fora, o Luminaris não emite; o cliente precisa de conexão de reserva ou de outro emissor. A contingência é obrigatória quando não dá para transmitir e vender sem nota é irregular (cédula [`X10A-EMENDA-4-FORA-DE-ESCOPO`](../plano/gates/X10A-EMENDA-4-FORA-DE-ESCOPO-2026-10-30.md) §3; dossiê `nfce-sp-contingencia`). SEFAZ fora com o servidor no ar continua coberto |
@@ -259,6 +266,8 @@ com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 6. **Responsável técnico (rejeição 972) em SP:** nenhuma exigência achada em 30/10 (`D5-DECISAO` §8.5); só a
    homologação confirma.
 7. **Parecer** sobre a guarda (H-NE-1).
+8. **Validade do caminho:** o A1 de PJ pode ser usado até **02/03/2029** (`D5-DECISAO-2026-10-30` §8.2, ITI); depois vem
+   o Selo Eletrônico, que o MOC ainda não cita. Vigilância para 2027–2028.
 
 ## 10. Insumos ausentes
 
@@ -271,7 +280,7 @@ com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 
 Vão à caixa; os ids estão no corpo do PR.
 
-- Não existe BRIEF nem autorização para a tela de emissão de NFC-e e o DANFE (D6).
+- `L-20261128-224204-bf10` — não existe BRIEF nem autorização para a tela de emissão de NFC-e e o DANFE (D6).
 
 Já na caixa, só citados: `4633` (F-REINF-2), `203d` (parecer), `d625` (nota do D5), `d230` (integração parada).
 
@@ -288,7 +297,9 @@ Caminhos de hoje; se o #1446 (renome por camada, em draft) entrar antes, `dfe/**
 | PR-3 | `paises/br/models/nfeXsd/**` (novo), `paises/br/models/validarNfeXsd.ts`, testes, `MANIFEST.md` | `server/package.json` (F-NE-4) |
 | PR-4 | `dtos/NfePayloadDto.ts`, `models/{nfeMontagem,nfePrecondicoes}.ts`, `lib/nfeXml.ts`, `paises/br/{dtos,services,repositories,adapters}/**`, rota e controller `…/br` | `schema.prisma`, `migrations/**`, `factory.ts`, `docs.paths.ts`, `openapi.json`, `__dto-shapes__.json` |
 
-Colisões conhecidas: PR-1 × Fase C do #1453 (`SefazSoapClient.ts`); PR-0 × PR-1 do INTEGRA-CONTADOR
+Colisões conhecidas: PR-1 × **Fase B** do #1453 / #1146 (`AssinadorRemotoPort.ts`, `DfeEmissorPort.ts`,
+`selectDfeEmissor.ts`, `SefazNfeEmissor.ts`, `DfeAssinaturaResolver.ts`, os serviços do ciclo; F-NE-1);
+PR-1 × Fase C do #1453 (`SefazSoapClient.ts`); PR-0 × PR-1 do INTEGRA-CONTADOR
 (`FiscalCertificateService.ts`); PR-4 × #1439/#1456 só por leitura.
 
 ## 13. Autoverificação (OPS-001)
