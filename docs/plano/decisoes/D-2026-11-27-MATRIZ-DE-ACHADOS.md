@@ -138,6 +138,16 @@ nova, por célula, no relatório da sessão; nenhuma regra nova até o dono vê-
 livre de dono. A fila do dono não encolheu na amostra (12–13 de 60 na antiga; 14–16 na nova, 14 sem o `decisor`). R1:
 218 de 221 trechos conferidos; os 3 que falharam citam decisão que só existe noutra branch, sem `ref`.
 
+**Medição 2 (28/11): gate vermelho.** Outros 60 não finais (semente 20261129, nenhum da medição 1), duas leituras
+cegas com a matriz da §1b depois das correções do dono (base ratificada com 20 linhas, `--decisor` só com trecho, RF-04
+com níveis, D em três faixas). Script de comparação escrito e com hash antes das saídas. Tipo 78% (kappa 0,68), dono
+derivado 80% (kappa 0,66): 12 pares divergem, 6 a mais que o gate permite. O `decisor` quase sumiu (1 de 120 leituras,
+válido) e a referência aberta também (5 de 120). As divergências se juntam em quatro grupos: achado já corrigido na
+`main` ou na branch (verificado × defeito: de67, 0260, 6ea9); "alguém fora do código notaria" na P1b (escolha × proposta
+ou × defeito: 4521, 153d, 20f4, 61dc); violação planejada numa entrega ratificada, sem o valor `entrega:` (defeito ×
+proposta: b25f, 7928, 682c, ea2b); BRIEF só em branch e a confirmação do RF-03 (c539). R1: 86 de 89 trechos; os 3 que
+falharam citam o BRIEF da ESCALA-BASE, que só existe noutra branch, sem `ref`.
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
