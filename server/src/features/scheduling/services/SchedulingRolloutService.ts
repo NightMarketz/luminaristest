@@ -19,6 +19,11 @@ export interface InstalledTableLookup {
   findTableByInternalName(userId: string, internalName: string): Promise<{ id: string } | null>;
 }
 
+/** Efeito pós-commit de mudança de estrutura (a factory injeta o `DynamicTableWriteEffects`). */
+export interface StructureWriteEffects {
+  afterStructureWrite(ownerUserId: string): Promise<void>;
+}
+
 export const SCHEDULING_NEW_TABLES = ['resources', 'schedules', 'scheduleShifts', 'scheduleExceptions'] as const;
 /** Tabelas que ganharam campo com a escala e que o sync aditivo leva (só se a instância as tem). */
 export const SCHEDULING_SYNCED_TABLES = ['units'] as const;
@@ -32,6 +37,7 @@ export class SchedulingRolloutService {
   constructor(
     private readonly presets: PresetRolloutPort,
     private readonly tables: InstalledTableLookup,
+    private readonly effects: StructureWriteEffects,
   ) {}
 
   async ensureInstalled(user: UserContext): Promise<RolloutResult> {
@@ -46,6 +52,8 @@ export class SchedulingRolloutService {
       const r = await this.presets.syncInstalledTableFromPreset(user, t);
       if (r.added.length > 0) synced.push({ table: t, added: r.added });
     }
+    // Mudou estrutura (tabela nova ou campo novo) → efeito pós-commit, como nos demais escritores de estrutura.
+    if (installed.length > 0 || synced.length > 0) await this.effects.afterStructureWrite(user.userId);
     logger.info('SchedulingRollout: escala garantida na instância', { userId: user.userId, installed, synced });
     return { installed, synced };
   }

@@ -90,11 +90,14 @@ describe('item 12 — instância de antes da escala recebe tabelas e campo pela 
     await create(A, 'employees', { name: 'Ana', role: 'x', email: 'ana@a.co', unitId: unit.id });
     expect(await repo.findTableByInternalName(A, 'schedules')).toBeNull();
 
-    const rollout = new SchedulingRolloutService(new PresetSyncService(service, repo, new DynamicTablePolicy()), repo);
+    const effectCalls: string[] = [];
+    const effects = { afterStructureWrite: async (owner: string) => { effectCalls.push(owner); } };
+    const rollout = new SchedulingRolloutService(new PresetSyncService(service, repo, new DynamicTablePolicy()), repo, effects);
     const admin = ctxOf(A, Role.ADMIN);
     const r = await rollout.ensureInstalled(admin);
     expect(r.installed).toEqual(['resources', 'schedules', 'scheduleShifts', 'scheduleExceptions']);
     expect(r.synced).toEqual([{ table: 'units', added: ['timeZone'] }]);
+    expect(effectCalls).toEqual([A]);
     expect(await prisma.dynamicTableData.count({ where: { dynamicTable: { userId: A, internalName: 'units' }, deletedAt: null } })).toBe(1);
     expect(await prisma.dynamicTableData.count({ where: { dynamicTable: { userId: A, internalName: 'employees' }, deletedAt: null } })).toBe(1);
     // A relação do padrão aponta para a tabela real do dono, e a escala já funciona.
@@ -102,6 +105,7 @@ describe('item 12 — instância de antes da escala recebe tabelas e campo pela 
     await expect(create(A, 'schedules', { employeeId: emp.id, unitId: unit.id, ...week() })).resolves.toBeTruthy();
     // Idempotente.
     expect(await rollout.ensureInstalled(admin)).toEqual({ installed: [], synced: [] });
+    expect(effectCalls).toEqual([A]); // idempotente: sem mudança de estrutura, sem efeito
   });
 });
 
