@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "contabil"
 titulo: "Forks do lote da noite de 28/11: estorno manual de subrazão é recusado (6449) e o consumidor da DRE INVALID recusa (5235)"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-28, por questionário (AskUserQuestion) depois da passagem revisao-2026-11-28. 6449: 'A: recusar'. 5235: 'Recusar é o destino' e, sobre os outros consumidores, 'Sim, vale para todos'. Não é 'executa'."
+autorizacao: "dono, chat, 2026-11-28, por questionário (AskUserQuestion) depois da passagem revisao-2026-11-28. 6449: 'A: recusar'. 5235: 'Recusar é o destino' e, sobre os outros consumidores, 'Sim, vale para todos'; sobre as exportações da DRE e do BP, 'Sim, recusam'. Não é 'executa'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-28 — Forks do lote da noite
@@ -35,8 +35,9 @@ F-DRM-4 desse BRIEF.** Nas duas opções a apuração do IRPJ/CSLL recusa. O que
 `DreIncompletaError` × devolver `contasSemRegra`) e se a simulação de regime (`TaxSimulationService.ts:267`) recusa (a) ou
 segue com aviso (b). A pergunta ao dono não citou a simulação.
 
-**Fora desta resposta:** as exportações `EXPORT_INCOME_STATEMENT` (a outra metade da cc8d) e `EXPORT_BALANCE_SHEET`
-(L-20261128-000550-e5db). A pergunta ao dono não as citou, e elas seguem como fork aberto.
+**Exportações (dono, chat, 28/11: "Sim, recusam").** `EXPORT_INCOME_STATEMENT` (`DataExchangeExportService.ts:284`, a
+outra metade da cc8d) e `EXPORT_BALANCE_SHEET` (`:268-279`, L-20261128-000550-e5db) também recusam quando o
+demonstrativo vem INVALID. Assim a cc8d fica decidida por inteiro.
 
 **O que fica aberto da 6449 (já está na caixa, não muda a decisão):** o estorno do estorno (`sourceType 'reversal'`) ainda
 passa pela rota manual. Um lançamento postado à mão com `sourceType 'ar.x'` fica impossível de estornar, porque
