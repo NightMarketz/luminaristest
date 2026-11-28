@@ -185,6 +185,28 @@ ou × defeito: 4521, 153d, 20f4, 61dc); violação planejada numa entrega ratifi
 proposta: b25f, 7928, 682c, ea2b); BRIEF só em branch e a confirmação do RF-03 (c539). R1: 86 de 89 trechos; os 3 que
 falharam citam o BRIEF da ESCALA-BASE, que só existe noutra branch, sem `ref`.
 
+**Medição 3 (28/11): gate vermelho.** Outros 60 não finais (semente 20261130, nenhum dos 120 das medições 1 e 2), duas
+leituras cegas Opus com a §1b inteira (ondas 1 e 2) e instruções idênticas; script de comparação com hash gravado antes
+das saídas (`a75f4998…`, 16:47 UTC), dono pelo próprio `donoDoAchado` v11. Tipo 78% (kappa 0,73), dono derivado 73%
+(kappa 0,65): 16 pares divergem, 10 a mais que o gate permite. Com a regra de dono da medição 2 (sem suspeita →
+investigação nem insumo → runbook), as mesmas saídas dão 80% (kappa 0,72): a onda 2 não mudou o roteamento, e a R2
+derivada passou a mostrar a divergência de prova. O que melhorou: pares com um leitor só pelo registro caíram de 9 para
+4 (1 diverge), nenhuma tipagem sem `busca`, `entrega:` usado 31 vezes, fila do dono 7–8 de 60 (9–14 na medição 2),
+decisor 4 de 120, todos válidos, R1 100 de 100. As 16 células, por grupo:
+- **Suspeita × apontado** (investigação × outro dono; 5): bca8, 670d, ac3b (norma fora de `fontes-oficiais/`, RF-11: um
+  leitor rebaixa a prova, o outro lê a norma pelo dossiê ou pelo BRIEF), 101c, 8085.
+- **Referência aberta × defeito, ausência, sem prova ou verificado com `decisao:dono`** (dono × outro; 6): e18c, b4d4,
+  ea64, 437a, cc8d, 527f. É a fronteira do RF-05: um leitor lê a pergunta como o *quê*, o outro como o *como corrigir*.
+- **Código só em PR aberto ou branch de integração** (3): 9f36 (verificado pela branch × ausência com `entrega:`), e0a7 e
+  8ec2 (proposta × ausência com `entrega:` a um plano). As quatro leituras citam a mesma hesitação: a onda 2 manda
+  DEFEITO com `entrega:<PR>` para conserto só num PR e SEM PROVA com `entrega:` para violação que só nasce com a entrega,
+  e não diz qual vale quando a violação ou o código vivem só no PR (A-2 tipou 6 assim como SEM PROVA).
+- **Fora do código e ferramenta de processo** (2): eb4f (medição que espera dado de produção: escolha × proposta), 59df
+  (`legal.py`/acervo: sem prova C3 × escolha C4).
+
+Nenhuma regra nova até o dono ver as células. Um leitor rodou `git fetch` (fora da instrução de só leitura) e criou e
+apagou a ref `origin/pr1354`; nenhum arquivo nem branch local mudou.
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
