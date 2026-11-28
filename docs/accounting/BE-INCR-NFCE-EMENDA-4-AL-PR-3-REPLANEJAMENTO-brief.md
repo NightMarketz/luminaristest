@@ -119,11 +119,20 @@ Cada item é **um commit**, com o id no título. Ids `RA-n`, `RB-n`, `RC-n`, `RD
 com `AL-n` nem com os achados `A1..A3`.
 
 **Branch de trabalho: `integration/x10a`.** Antes da primeira fase, uma `sessao-integracao` traz a `main` para ela
-(hoje é avanço direto, 0 à frente e 45 atrás). Ordem: **A e C em paralelo** (write-sets disjuntos, §8) → **B** → **D**.
+(hoje é avanço direto, 0 à frente e 45 atrás). Ordem: **A e C em paralelo** (write-sets disjuntos, com a ressalva do §8) → **B** → **D**.
 
 ### Fase A — fila e protocolo (PR novo, base `integration/x10a`)
 
-Origem do transporte: a árvore de `60cfde3c2`, só nos arquivos do write-set da fase (§8).
+Origem do transporte: o **diff** de `60cfde3c2` contra o merge-base dele com a `main`
+(`git diff $(git merge-base origin/main 60cfde3c2) 60cfde3c2 -- <caminhos da fase>`), aplicado sobre a
+`integration/x10a` atualizada. **Não** é checkout de arquivo: a árvore de `60cfde3c2` carrega uma `main` antiga, e copiar
+dela `schema.prisma`, `factory.ts`, `logEvents.ts`, `DfeEmissorPort.ts` ou o snapshot desfaria commits posteriores da
+`main`. O snapshot de shape é o da base mais a chave nova, inserida à mão (a regeneração no Windows reordena tudo).
+
+Para a fase compilar sozinha: os tipos `FilaDoAssinador`, `NovaTarefaAssinador` e `SemResposta`, que no #1146 vivem em
+`dfe/local/AssinadorLocal.ts` (arquivo da Fase B), saem para `dfe/local/filaDoAssinador.ts` (só tipos) nesta fase.
+`paraUnidade` (pré-voo AL-13) e os casos de retomada do `dfeSignerTarefas.integration.test.ts` **não** entram na A:
+voltam no RB-5 e no RB-10.
 
 - **RA-1 [transporte] Migração da `DfeSignerTask`** (contrato §4.3 do original) com timestamp **posterior** à última
   migração da `main` (hoje `20261125150100`), mais `accountingResetClassification`, `test/helpers/db.ts` e o
@@ -169,14 +178,14 @@ Origem do transporte: a árvore de `60cfde3c2`, só nos arquivos do write-set da
 
 - **RB-1 [fork:F-R3-2] Estado da retomada no documento:** três colunas em `FiscalDocument` (contrato §4.1) e migração.
   *Teste:* replay de migrações; documento antigo nasce com contador 0 e sem data.
-- **RB-2 [fork:F-R3-1] Repositório do documento** ganha a lista das retomáveis e a reserva atômica de uma tentativa
+- **RB-2 [fork:F-R3-1] Repositório do documento** ganha a lista das pendentes e a reserva atômica de uma tentativa
   (contrato §4.2). O `tx` é do repositório. *Teste:* integração em SQLite: duas reservas concorrentes da mesma nota,
   uma só vence.
 - **RB-3 [transporte] Adaptadores AL-8, AL-9, AL-10 e L-AL-1** (`AssinadorLocalSigner`, `AssinadorLocalTransporte`,
   variante do `dfeXmlSign.ts` que expõe o conteúdo, certificado conferido pelo sha256 do pareamento). *Teste:*
   `AssinadorLocal.test.ts` (o XML assinado pelo caixa falso passa no `verifyNfeSignature`; os mapas de erro um a um).
 - **RB-4 [direto] O prazo do `TRANSMITIR` tem uma fonte só:** `DFE_TRANSMITIR_TIMEOUT_PADRAO_MS` passa a derivar de
-  `SEFAZ_CALL_TOTAL_MS` (hoje são dois "30 s" que nenhum teste liga). Fecha `4672`. *Teste:* mudar a constante da SEFAZ
+  `SEFAZ_CALL_TOTAL_MS` (`server/src/lib/outboundHttp.ts`; hoje são dois "30 s" que nenhum teste liga). Fecha `4672`. *Teste:* mudar a constante da SEFAZ
   muda o `timeoutMs` da tarefa.
 - **RB-5 [transporte] Pré-voo AL-13** e a seleção por unidade (`DfeAssinaturaResolver`, `ctx.assinatura.transporte`).
   O fork `60bc` (transporte por unidade × porta desabilitada na seleção) está **com o dono** na caixa; o item vale no
@@ -184,10 +193,17 @@ Origem do transporte: a árvore de `60cfde3c2`, só nos arquivos do write-set da
   certificado vencido ⇒ 400 sem número; fora ou sem token ⇒ `PENDING_SIGNATURE` sem número).
 - **RB-6 [fork:F-R3-1] A entrada em `PENDING_SIGNATURE` grava o estado da retomada na mesma transição.** Pré-voo e
   tarefa que ninguém pegou (`NAO_ENTREGUE`) ⇒ pode sair no próximo poll. Tarefa entregue sem resposta (`ENTREGUE`, o
-  caixa pode estar com o PIN aberto) ⇒ não antes do espaço do F-R3-3. *Teste:* os três caminhos leem a linha do banco.
+  caixa pode estar com o PIN aberto) ⇒ não antes do espaço do F-R3-3. **Só inicializa quando o contador é 0.** A
+  retomada leva a nota a `SENT` antes de enviar (`enviarDeNovo`, `FiscalDocumentLifecycleService.ts:855-867`) e a falha
+  a devolve a `PENDING_SIGNATURE`: essa reentrada **não zera o contador nem encurta a data** que a reserva (RB-2) já
+  gravou. O estado só é limpo quando o resultado do envio é aplicado (`applyResult`) ou no `reenviar` manual. *Teste:*
+  os três caminhos de entrada leem a linha do banco; a reentrada depois de uma retomada mantém contador e data.
 - **RB-7 [fork:F-R3-1] `retomarPendentesDoAssinador(scope, now)`** no `FiscalDocumentLifecycleService`: lista as
-  retomáveis da unidade cujo tipo sai pelo assinador local (`selectDfeAssinador`), em ordem de criação; reserva
-  (RB-2); chama o `enviarDeNovo` que já existe. Tentativa conta quando a retomada sai. Atingido o teto (F-R3-3) ⇒
+  pendentes da unidade cujo tipo sai pelo assinador local (`selectDfeAssinador`), em ordem de criação; reserva
+  (RB-2); chama o `enviarDeNovo` que já existe. Tentativa conta quando a retomada sai. **Fila por ordem de criação
+  entre as notas sem número:** a varredura para na primeira nota sem número que ainda não venceu o espaço, e as sem
+  número criadas depois dela esperam (regra em `main`, `:796-798`: quem espera sem número o recebe na ordem de
+  criação). Nota que já tem número não segura nem é segurada. Atingido o teto (F-R3-3) ⇒
   marca desistência, evento `dfe.signer_retomada_desistiu` e a nota espera o `reenviar`. O `reenviar` manual zera o
   estado. *Teste:* unidade com relógio injetado, um caso por linha da tabela do §5.
 - **RB-8 [fork:F-R3-1] A fila só avisa presença.** Todo poll com `tokenPresente` chama o gancho
@@ -201,10 +217,12 @@ Origem do transporte: a árvore de `60cfde3c2`, só nos arquivos do write-set da
   vezes não liga `pollGaveUpAt`.
 - **RB-10 [direto] Testes de regressão com o nome do achado**, em SQLite real e com o caixa falso:
   **A1** queda de 30 s depois de a nota pender ⇒ sai no primeiro poll seguinte; **A2** a tarefa da retomada vence ⇒ o
-  contador da nota sobe e nenhuma tentativa sai antes do espaço; **A3** caixa cai com a tarefa entregue e volta ⇒ a nota
+  contador da nota sobe, **não volta a 0 ao passar por `SENT`**, nenhuma tentativa sai antes do espaço e a 4ª não sai
+  (desistência marcada); **A3** caixa cai com a tarefa entregue e volta ⇒ a nota
   sai depois do espaço, uma autorização só; **4ed8** o serviço é recriado entre a pendência e a volta ⇒ a nota sai;
   **corrida** o poll chega antes de a nota ser gravada ⇒ sai no poll seguinte, sem nada a "devolver"; **dois polls
-  simultâneos** ⇒ uma tentativa.
+  simultâneos** ⇒ uma tentativa; **ordem** duas notas sem número, a mais velha dentro do espaço ⇒ a mais nova não sai
+  antes dela e os números seguem a ordem de criação.
 
 **O que a revisão da noite deve conseguir provar (Fase B)**
 
@@ -215,7 +233,7 @@ Origem do transporte: a árvore de `60cfde3c2`, só nos arquivos do write-set da
 - *Invariantes:* (I-B1) **uma autorização por nota**: nenhuma sequência de polls produz dois envios da mesma tentativa;
   (I-B2) assinador fora **não** liga contingência (AL-9, F-AL-6 a); (I-B3) nota que espera sem número só consome número
   na transação do envio (E-13), e uma nota sem número não passa à frente de outra sem número criada antes na mesma
-  unidade (`FiscalDocumentLifecycleService.ts:796-798`); (I-B4) o `DfeSignerTaskService` não guarda estado de retomada
+  unidade (`FiscalDocumentLifecycleService.ts:796-798`; provado pelo caso "ordem" do RB-10); (I-B4) o `DfeSignerTaskService` não guarda estado de retomada
   em memória; (I-B5) o caminho PSC (`pscCredentialService.setOnAuthorized`, `factory.ts:1730`) segue igual.
 - *Sabotagem sugerida:* tirar a reserva do RB-2 deve deixar vermelho o caso "dois polls simultâneos".
 
@@ -277,7 +295,8 @@ O protocolo §4.2 e a tabela `DfeSignerTask` do §4.3 do BRIEF original valem co
 ```prisma
 model FiscalDocument {
   // … campos atuais (schema.prisma:2358) …
-  // Retomada da assinatura (X10a EMENDA-4 AL-14). Só tem sentido em PENDING_SIGNATURE; zera ao sair do estado e no reenviar manual.
+  // Retomada da assinatura (X10a EMENDA-4 AL-14). É do episódio de espera: sobrevive à ida a SENT que a própria retomada faz;
+  // zera só quando o resultado do envio é aplicado (applyResult) e no reenviar manual.
   signRetryAttempts Int       @default(0) // retomadas automáticas que já saíram desde a entrada no estado
   signNextRetryAt   DateTime?             // não antes de; null = pode sair no próximo poll com token
   signGaveUpAt      DateTime?             // teto atingido: só o reenviar manual tira
@@ -290,8 +309,8 @@ O índice `@@index([userId, unitId, status])` que o model já tem cobre a lista;
 
 ```ts
 // repositories/IFiscalDocumentRepository.ts
-/** PENDING_SIGNATURE da unidade, sem desistência, com signNextRetryAt nulo ou <= now, em ordem de criação. */
-listRetomaveisDeAssinatura(scope: AccountingScope, now: Date, limit: number): Promise<FiscalDocument[]>;
+/** PENDING_SIGNATURE da unidade, sem desistência, em ordem de criação. Devolve todas, vencidas ou não: a fila é decidida no serviço (RB-7). */
+listPendentesDeAssinatura(scope: AccountingScope, limit: number): Promise<FiscalDocument[]>;
 /**
  * Reserva UMA tentativa (compare-and-set): só casa se status = PENDING_SIGNATURE, signGaveUpAt = null e
  * signRetryAttempts = esperado. Grava attempts + 1 e signNextRetryAt = proximo. false = outro poll reservou.
@@ -322,7 +341,8 @@ Sem XML, sem certificado.
 | Pré-voo: assinador fora ou sem token | contador 0, sem data | 1º poll com token | sim, ao sair |
 | Tarefa venceu sem ninguém pegar (`NAO_ENTREGUE`) | sem data | 1º poll com token | sim, ao sair |
 | Tarefa entregue, sem resposta (`ENTREGUE`: queda com a tarefa na mão ou PIN aberto) | não antes de agora + espaço | 1º poll depois do espaço | sim, ao sair |
-| Retomada saiu e falhou de novo | contador + 1, novo espaço | depois do espaço | sim |
+| Retomada saiu e falhou de novo (a nota foi a `SENT` e voltou) | o que a reserva gravou: contador + 1 e a data do espaço seguinte; a reentrada não mexe | depois do espaço | sim |
+| Nota sem número mais velha ainda dentro do espaço | — | as sem número mais novas da unidade esperam por ela | não |
 | Contador no teto | desistência marcada, evento | só pelo `reenviar` manual | — |
 | `reenviar` manual | zera contador, data e desistência | na hora | não |
 | Servidor reinicia em qualquer linha acima | igual (está no banco) | igual | igual |
@@ -369,7 +389,8 @@ que a `main` adotou para o polling em 24–25/11 (`schema.prisma:2410-2421`, est
 ### F-R3-3 — Quantas tentativas automáticas e com que espaço (absorve a lacuna `0c16`, hoje com o dono)
 *Evidência:* `DfeSigner.model.ts:68-70` na cabeça (3 em 10 min, 60 s, por dispositivo); cada tentativa com token pede
 um PIN ao operador. É valor de política: o BRIEF original não o fixa.
-- **(a) 3 por nota: a 1ª no próximo poll, a 2ª depois de 60 s, a 3ª depois de 5 min; depois desiste e alerta.**
+- **(a) 3 por nota:** a 1ª no próximo poll com token (ou 60 s depois, se a tarefa tinha sido entregue sem resposta), a
+  2ª 60 s depois da 1ª, a 3ª 5 min depois da 2ª; depois desiste e alerta.
 - **(b) Sem teto, com espaço crescente até 1 h.**
 - **(c) Uma tentativa só; o resto é `reenviar` manual.**
 - **Recomendação: (a).** Mantém a ordem de grandeza que o #1146 já usava, agora contada por nota. (b) pode pedir PIN
@@ -380,7 +401,8 @@ um PIN ao operador. É valor de política: o BRIEF original não o fixa.
 `60cfde3c2`.
 - **(a) Recomeçar em PRs de fase, transportando o código:** as fases A e B nascem da `integration/x10a` atualizada e
   trazem os arquivos do #1146 pela árvore de `60cfde3c2`; o AL-14 é reescrito; o dono fecha o #1146 quando o PR da
-  Fase B abrir (até lá ele fica como origem do transporte).
+  Fase B abrir (até lá ele fica como origem do transporte). **Antes** de fechar o #1146 ou apagar a branch dele, a
+  base do #1354 já tem de ter sido trocada (F-R3-6): o GitHub fecha o PR cuja base some.
 - **(b) Reaproveitar a branch e o PR:** resolver o conflito, tirar os commits de timeout e corrigir o AL-14 ali.
 - **(c) Reescrever do zero.**
 - **Recomendação: (a).** Em (b) a próxima revisão é a 4ª rodada com outro nome, sobre um diff de 68 arquivos. (c)
@@ -403,8 +425,10 @@ um PIN ao operador. É valor de política: o BRIEF original não o fixa.
 *Evidência:* o diff próprio do #1354 são 15 arquivos e 667 linhas; os três arquivos novos importam só o model do
 assinador, o `prisma` e o agendador, nada do mecanismo de marca. O caso (d) foi criado em `e850bdb14` porque o teto do
 #1146 não tinha alerta. O PASS foi dado sobre a base antiga.
-- **(a) Manter o PR, trocar a base para a `integration/x10a` depois da Fase B, e acrescentar RD-1 e RD-2.** O PASS
-  vale para o diff já lido; RD-1 e RD-2 vão à rodada 2, só no diff novo.
+- **(a) Manter o PR, trocar a base para a `integration/x10a` depois da Fase B, e acrescentar RD-1 e RD-2.** A branch
+  tem 6 merges do AL-PR-3 antigo e 4 commits próprios (`392a9f41d`, `a1f8832d8`, `e850bdb14`, `df40a2310`): o transporte
+  é `git rebase --onto` só com esses 4, por uma `sessao-integracao`. O `e850bdb14` (caso (d)) é o que o RD-1 reescreve.
+  O PASS vale para o diff já lido; RD-1 e RD-2 vão à rodada 2, só no diff novo.
 - **(b) Fechar e refazer o AL-15 dentro da Fase B.**
 - **Recomendação: (a).** O código julgado não depende da retomada antiga. (b) joga fora um PASS e engorda a Fase B.
   **O que (a) deixa aberto:** se o rebase tiver conflito em código, o maestro decide se o PASS segue valendo.
@@ -439,12 +463,13 @@ assinador, o `prisma` e o agendador, nada do mecanismo de marca. O caso (d) foi 
 
 | Fase | Edita ou cria | Choke points (PAR-001) |
 |---|---|---|
-| **A** | `server/src/features/accounting/services/DfeSignerTaskService.ts`, `repositories/{I,}DfeSignerTaskRepository.ts`, `repositories/{I,}DfeSignerRepository.ts`, `dtos/DfeSignerDto.ts`, `dtos/dfeSigner.schema.json`, `models/DfeSigner.model.ts`, `models/accountingResetClassification.ts`, `dfe/local/sefazHosts.{ts,json}`, `dfe/local/__tests__/sefazHosts.test.ts`, `server/src/controllers/dfeSignerController.ts`, `controllers/__tests__/dfeSignerTarefas.integration.test.ts`, `routes/dfeAssinador.ts`, `routes/docs/accounting.dfe-assinador.paths.ts`, `jobs/rekeyLegacyUnitCli.ts` e o teste dele, `server/test/helpers/{db.ts,fakeAssinadorLocal.ts}`, `my-app/types/contracts/accounting/DfeSignerDto.gen.ts` | `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/lib/factory.ts`, `server/src/lib/logEvents.ts`, `server/public/openapi.json`, `dtos/__tests__/__dto-shapes__.json` |
+| **A** | `server/src/features/accounting/services/DfeSignerTaskService.ts`, `repositories/{I,}DfeSignerTaskRepository.ts`, `repositories/{I,}DfeSignerRepository.ts`, `dtos/DfeSignerDto.ts`, `dtos/dfeSigner.schema.json`, `models/DfeSigner.model.ts`, `models/accountingResetClassification.ts`, `dfe/local/filaDoAssinador.ts` (novo, só tipos), `dfe/local/sefazHosts.{ts,json}`, `dfe/local/__tests__/sefazHosts.test.ts`, `server/src/controllers/dfeSignerController.ts`, `controllers/__tests__/dfeSignerTarefas.integration.test.ts`, `routes/dfeAssinador.ts`, `routes/docs/accounting.dfe-assinador.paths.ts`, `jobs/rekeyLegacyUnitCli.ts` e o teste dele, `server/test/helpers/{db.ts,fakeAssinadorLocal.ts}`, `my-app/types/contracts/accounting/DfeSignerDto.gen.ts` | `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/lib/factory.ts`, `server/src/lib/logEvents.ts`, `server/public/openapi.json`, `dtos/__tests__/__dto-shapes__.json` |
 | **B** | `dfe/local/{AssinadorLocal.ts,assinadorLocalRuntime.ts}` e o teste, `dfe/AssinadorRemotoPort.ts`, `dfe/DfeEmissorPort.ts`, `dfe/sefaz/SefazNfeEmissor.ts`, `dfe/selectDfeEmissor.ts`, `services/DfeAssinaturaResolver.ts`, `services/DfeSignerTaskService.ts`, `services/dfeEnvio.ts`, `services/FiscalDocument{Emission,Lifecycle}Service.ts`, `services/FiscalNumberVoidService.ts`, `services/NfceContingenciaService.ts`, `repositories/{I,}FiscalDocumentRepository.ts`, `services/__tests__/FiscalDocumentAssinadorLocal.test.ts`, `controllers/__tests__/dfeSignerEmissao.integration.test.ts`, `server/src/lib/dfeXmlSign.ts`; **apaga** `services/__tests__/DfeSignerTaskServiceRetomada.test.ts` | `schema.prisma`, `migrations/**`, `factory.ts`, `logEvents.ts` |
 | **C** | `dfe/sefaz/SefazSoapClient.ts` e `__tests__/SefazSoapClient.classificacao.test.ts`, `services/dfeEnvio.ts`, `services/FiscalDocumentLifecycleService.ts`, `services/NfceContingenciaService.ts`, `services/__tests__/FiscalDocumentContingencia.test.ts`, `controllers/__tests__/nfceContingencia.integration.test.ts`, `server/test/helpers/fakeSefaz.ts`, a nota de decisão do F-R3-5 | `schema.prisma` e `migrations/**` só se o RC-4 for por coluna |
 | **D** | os 15 arquivos do #1354 (`services/DfeSignerHealthService.ts`, `repositories/{I,}DfeSignerHealthRepository.ts`, `jobs/DfeSignerHealthScheduler.ts`, `jobs/dfeSignerHealth.job.ts` e testes) | `factory.ts`, `server.ts`, `logEvents.ts`, `alertWebhook.ts` |
 
-A e C não têm arquivo em comum. B toca `dfeEnvio.ts`, `FiscalDocumentLifecycleService.ts` e `NfceContingenciaService.ts`,
+A e C não têm arquivo em comum **enquanto o RC-4 não criar coluna**; se criar, as duas tocam `schema.prisma` e
+`migrations/**`, e a C entra depois da A (migrações em ordem de timestamp). B toca `dfeEnvio.ts`, `FiscalDocumentLifecycleService.ts` e `NfceContingenciaService.ts`,
 que a C também toca: por isso a B entra depois da C. O arquivo `D-2026-11-07-X10A-EMENDA-4-LACUNAS-AL-PR-3.md`, que só
 existe na branch do #1146, entra com a Fase A.
 
@@ -481,9 +506,11 @@ Já na caixa, só citados: `63e8` (F-R3-0), `d625` (nota do gate D5 desatualizad
    (diff, `git merge-tree`, imports). O que cada revisor escreveu e a decisão de 24/11 **inferidos** das mensagens de
    commit. Que o desenho por documento fecha A1..A3 é **inferido**: nenhum teste existe ainda; a tabela do §5 é o que o
    RB-10 terá de provar.
-3. **Caso adversarial tentado:** "o desenho por documento reabre o laço do A2". Não reabre porque a tentativa é
-   reservada por compare-and-set no contador da própria nota e o teto é por nota; a tarefa que a retomada cria e que
-   vence só aumenta o contador daquela nota. Segundo caso: "o poll chega antes de a nota ser gravada" (o defeito do
+3. **Caso adversarial tentado:** "o desenho por documento reabre o laço do A2". Na 1ª versão deste texto reabria: o estado
+   "zerava ao sair de `PENDING_SIGNATURE`", e a retomada sai do estado (vai a `SENT`) antes de enviar, então o teto nunca
+   chegaria. Corrigido no RB-6 e no §4.1 (o estado é do episódio; só `applyResult` e o `reenviar` manual limpam). Com
+   isso a tentativa é reservada por compare-and-set no contador da própria nota, o teto é por nota, e a tarefa que a
+   retomada cria e que vence só aumenta o contador daquela nota. Segundo caso: "o poll chega antes de a nota ser gravada" (o defeito do
    `5966d0b04`): sem marca, não há o que perder; a nota sai no poll seguinte, com o atraso declarado no §5.
 4. **Checagem que teria falhado:** se o conflito com a `main` viesse do código da fila, transportar por fase não
    resolveria; `git merge-tree` em `60cfde3c2` e em `e0ba95027` deu 0 conflitos, e em `c30029558` e `14e3b7553` deu 1 e 2.
