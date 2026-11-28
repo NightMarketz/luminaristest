@@ -30,8 +30,10 @@ As lacunas filhas da 5235 que esta resposta decide são:
 - L-20261127-192711-9ee3 (J100).
 - L-20261127-074910-cc8d (DFC): **só a metade da DFC** fica decidida como A.
 
-As três primeiras já são o destino do BRIEF BE-INCR-DRE-MAPEAMENTO (#1435, itens 18–21), e esta cédula responde o fork F-DRM-4
-desse BRIEF para esses consumidores.
+As três primeiras já são o destino do BRIEF BE-INCR-DRE-MAPEAMENTO (#1435, itens 18–21). **Esta cédula não responde o
+F-DRM-4 desse BRIEF.** Nas duas opções a apuração do IRPJ/CSLL recusa. O que o fork decide é o mecanismo (lançar
+`DreIncompletaError` × devolver `contasSemRegra`) e se a simulação de regime (`TaxSimulationService.ts:267`) recusa (a) ou
+segue com aviso (b). A pergunta ao dono não citou a simulação.
 
 **Fora desta resposta:** as exportações `EXPORT_INCOME_STATEMENT` (a outra metade da cc8d) e `EXPORT_BALANCE_SHEET`
 (L-20261128-000550-e5db). A pergunta ao dono não as citou, e elas seguem como fork aberto.
