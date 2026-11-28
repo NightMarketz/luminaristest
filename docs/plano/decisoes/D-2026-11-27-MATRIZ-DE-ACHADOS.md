@@ -80,7 +80,8 @@ vale esta seção.
 
 - **RF-01, comportamento quebrado sem trecho (P1 e P1b).** A
   [BASE-DE-COMPORTAMENTO](../../operating-manual/BASE-DE-COMPORTAMENTO.md) (BC-1..BC-8, mais o baseline de segurança
-  BS-1..BS-8) é **rascunho**: o dono ratifica linha a linha. Linha ratificada vale como referência onde não há spec:
+  BS-1..BS-8, mais BC-9..BC-12 vindas da medição) foi **ratificada linha a linha pelo dono em 28/11**. Linha
+  ratificada vale como referência onde não há spec:
   comportamento que a viola responde **sim** na P1 e segue a árvore, com a linha como trecho.
 - **RF-15 (coberto pelo RF-01).** Segurança sem outro trecho é DEFEITO contra a linha BS que ela viola.
 - **RF-02, prova do DEFEITO (P3 e tabela 2).** DEFEITO entra com prova `apontado` (arquivo:linha lido). Na P3, "não"
@@ -95,8 +96,9 @@ vale esta seção.
   ratificado > dossiê, nota, comentário.** **Nível maior vence nível menor, em qualquer data.** Dentro do mesmo nível, o
   trecho mais novo vence. O trecho vencido é **DEFEITO de documentação**, com a medida (git, gh, o próprio código) como
   prova. REFERÊNCIA ABERTA só quando dois trechos do mesmo nível têm a mesma data de ratificação, ou nenhum dos dois foi
-  ratificado. O nível das decisões do dono (`docs/plano/decisoes/`), das linhas da base e do `server/CLAUDE.md` vai ao
-  dono por questionário.
+  ratificado. **Nível de ADR** (dono, chat, 2026-11-28, questionário): as cédulas do dono (`docs/plano/decisoes/`), as linhas
+  ratificadas da base e as regras do repo (`CLAUDE.md`, `server/CLAUDE.md`, `my-app/CLAUDE.md`, contrato de
+  arquitetura). Entre elas e um ADR, vence a mais nova; um BRIEF que as contradiga perde.
 - **RF-05, o quê escrito, o conserto não (R4 e regra 0).** A R4 só desempata tipos **da mesma alegação**. "O código viola
   o trecho" e "como corrigir" são duas: DEFEITO (ou AUSÊNCIA) com `--depende-de` a REFERÊNCIA ABERTA sobre o conserto,
   ou com `--bloqueio decisao:<dono>`. O defeito segue visível na fila do implementador, bloqueado.
@@ -106,11 +108,12 @@ vale esta seção.
   R1 (`--decisor <quem> --decisor-trecho "<trecho>"`, dono 28/11); sem trecho, o dono sai da tabela 3.
 - **RF-13, C e D por escrito.** C = assunto: C1 negócio · C2 operação · C3 regulado · C4 técnica · C5 UI e UX. Quando
   o assunto muda um valor fiscal ou contábil legal, **C3 vence C4 e C5**. D = **custo de desfazer o conserto**, não o
-  tamanho do dano: D1 um revert desfaz tudo e nada foi gravado fora do código · D2 um revert desfaz, com ajuste local
-  de configuração ou de dado de desenvolvimento · D3 desfazer muda contrato que outro módulo ou tela consome, ou exige
-  migração reversível · D4 desfazer exige migrar dado do usuário, ou o conserto toca modelo de dados, auth ou
-  concorrência · D5 não se desfaz (efeito fora do sistema: documento fiscal emitido, mensagem enviada, dado exposto).
-  As faixas D1–D5 são texto do agente, a confirmar.
+  tamanho do dano. **Três faixas** (dono, chat, 2026-11-28, questionário), as que roteiam: **D-baixo** (grava `D2`;
+  `D1` segue aceito como sinônimo) = um revert desfaz, no máximo com ajuste local de configuração ou de dado de
+  desenvolvimento; o agente decide · **D3** = desfazer muda contrato que outro módulo ou tela consome, ou exige
+  migração reversível; uma pergunta com recomendação · **D-alto** (grava `D4`; `D5` segue aceito como sinônimo) =
+  desfazer exige migrar dado do usuário, o conserto toca modelo de dados, auth ou concorrência, ou não se desfaz
+  (documento fiscal emitido, mensagem enviada, dado exposto); revisão adversária ou parada.
 - **RF-21, código que faz só parte (P2 e P3).** Existe código no caminho e ele não cumpre o trecho, inteiro ou em
   parte → DEFEITO. AUSÊNCIA só quando não há código nenhum para o trecho. O contrário feito de propósito, com o conserto
   já planejado, é DEFEITO com BLOQUEIO (o valor `entrega:` chega com o RF-09, na onda 2).
@@ -193,5 +196,6 @@ e a matriz nova não fala de prioridade.
 - **Alternativa:** manter as duas camadas como estão (classe + tipo), sem obrigatoriedade. Deixa aberto que achado novo
   entre sem tipo e que "lacuna" siga com dois sentidos.
 - **Nenhuma retipagem** até a medição (§1c) passar no gate; depois, o dono decide se a caixa é retipada.
-- **Ratificar a base linha a linha** e confirmar as duas leituras do agente marcadas em §1b (nível da decisão do dono e
-  da base no RF-04; faixas D1–D5 no RF-13).
+- Base ratificada (20 linhas), níveis do RF-04 e faixas do RF-13 decididos pelo dono em 28/11 (questionário).
+- **Nova medição** com outros 60 não finais, sem repetir nenhum dos 60 de §1c; mesmo gate (90% no dono derivado).
+  As células 1be4, b70f, 26dd, df4e e 82c3 ficam para as ondas 2 e 3.
