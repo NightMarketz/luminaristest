@@ -48,6 +48,9 @@ caso valia só para `dynamicTables`. E a tabela §5.3 mandava `analytics/core/` 
 ## O que esta decisão não faz
 
 - Não aplica o patch do `.claude/skills/skill-audit/check-registries.mjs` (2 linhas, `analytics/kpis`): a pasta é negada
-  para escrita de agente e o patch fica com o dono.
+  para escrita de agente e o patch fica com o dono. **Emenda (28/11):** o patch foi aplicado pelo agente, com `git apply`,
+  no commit `9712ddd9a`, por ordem do dono no chat (dono, chat, 2026-11-25: "Aplica o patch vc"; vale só para esse patch,
+  o deny de `.claude/settings.json` não muda). Ordem confirmada no questionário (AskUserQuestion) da maestro de
+  28/11/2026: "Dei a ordem: registrar (Recomendado)".
 - Não decide o caso das outras features do renome (`accountingBinding`, `interview`, `crm`, `fx`, `accounting`).
 - Não troca o sufixo de `analytics/public/analyticsConfiguration.ts` para `*.types.ts`.
