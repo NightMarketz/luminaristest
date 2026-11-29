@@ -2,7 +2,7 @@
 
 > `sessao-planejamento`, 2026-11-28. Base: `origin/main` `cdf5d36ec`. Nós [`X10a`](../plano/nos/X10a.md) e
 > [`X10i`](../plano/nos/X10i.md). **Sem código, sem merge.** Forks no §8: ratificados em 28/11
-> ([`D-2026-11-28-EMISSAO-NATIVA-FORKS`](../plano/decisoes/D-2026-11-28-EMISSAO-NATIVA-FORKS.md)), **exceto F-NE-2 e F-NE-10**.
+> ([`D-2026-11-28-EMISSAO-NATIVA-FORKS`](../plano/decisoes/D-2026-11-28-EMISSAO-NATIVA-FORKS.md)), **só o F-NE-10 segue aberto**.
 >
 > **Autorização, literal** (dono, questionário, 28/11/2026): fila *"Em paralelo (Recommended)"* (planejar já, sem tirar
 > vaga de DP e escala); certificado *"A1, ou exigimos (Recommended)"* (transporte pelo servidor primeiro, assinador no
@@ -11,15 +11,15 @@
 >
 > **Em duas linhas:** a NFC-e nativa pelo servidor precisa de 5 PRs contra a SEFAZ falsa (leitor do A1, assinatura e
 > mTLS por unidade, ciclo ponta a ponta, XSD, NT 2026.005), e a maior parte do adaptador `sefaz` já está na `main`.
-> **Risco principal:** o parecer de advogado sobre a guarda pode travar também a **homologação** (a decisão de 22/11
-> admite duas leituras, F-NE-2), e não existe tela de emissão de NFC-e planejada: sem ela o cliente não usa.
+> **Risco principal:** a homologação vai rodar antes do parecer sobre a guarda (F-NE-2 b), com a chave real do cliente no
+> servidor durante o teste; e não existe tela de emissão de NFC-e planejada: sem ela o cliente não usa.
 
 ## 0. O que só o dono pode começar agora (itens demorados)
 
 | # | O que iniciar | Trava | Origem |
 |---|---|---|---|
-| D1 | **Parecer de advogado sobre a guarda do A1 de terceiro** (L-ADN-5). O mesmo parecer serve ao [[INTEGRA-CONTADOR]] (RB-IC-0) | Fase 3; a Fase 2 conforme o F-NE-2 | [[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]] item 3; lacuna `L-20261122-030534-203d` |
-| D2 | Confirmar com o 1º cliente: certificado **A1 em arquivo** (.pfx), do CNPJ de 14 dígitos da unidade, com a validade | Fase 2 | resposta de 28/11; `FiscalCertificateService.upload` exige o CNPJ exato |
+| D1 | **Parecer de advogado sobre a guarda do A1 de terceiro** (L-ADN-5). O mesmo parecer serve ao [[INTEGRA-CONTADOR]] (RB-IC-0) | Fase 3 (a Fase 2 pode rodar antes, F-NE-2 b) | [[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]] item 3; lacuna `L-20261122-030534-203d` |
+| D2 | Confirmar com o 1º cliente: certificado **A1 em arquivo** (.pfx), do CNPJ de 14 dígitos da unidade, com a validade; e colher a **autorização escrita** do responsável pelo certificado antes de ele ser enviado | Fase 2 | resposta de 28/11; `FiscalCertificateService.upload` exige o CNPJ exato |
 | D3 | Cliente: IE habilitada para NFC-e na **homologação** da SEFAZ-SP e CSC de homologação | Fase 2 | `RUNBOOK-D5-PRODUCAO-RESTRITA-NFE-NFCE.md` P6 |
 | D4 | **Ok para baixar** dois arquivos oficiais: o pacote de esquemas XSD da NF-e (Portal Nacional da NF-e) e a cadeia de certificados ICP-Brasil (ITI). Nome e tamanho são informados no pedido | PR-2 e PR-3 | §10 |
 | D5 | Contador: por produto, NCM, CFOP, CSOSN, CST e `cClassTrib` do IBS/CBS e o código de atividade do Simples; e as duas perguntas do §9 (período e base de `pIBSSN`/`pCBSSN`) | PR-4 | NT 2026.005 |
@@ -143,7 +143,7 @@ se o F-R3-5 for respondido antes, ela entra primeiro; senão o PR-1 segue e ela 
   (MOC 7.0 §4.2.3, citado em `D5-DECISAO-2026-10-30` §8.1) ⇒ 400 `emissao_bloqueada` com o faltante nomeado, **sem
   consumir número**; vence em até 30 dias ⇒ aviso. *Teste:* um caso por motivo, relógio injetado.
 - **EN-10 [fork:F-NE-2]** Falha fechada sem o parecer: com `DFE_ASSINADOR=a1` e sem a referência do parecer no env, a
-  porta fica desabilitada com `dfe_a1_guarda_sem_parecer` em `producao`; em `homologacao`, conforme o F-NE-2. Mesmo
+  porta fica desabilitada com `dfe_a1_guarda_sem_parecer` em `producao`; `homologacao` não exige a referência. Mesmo
   mecanismo do `RB-IC-0` do INTEGRA-CONTADOR (que trava só `producao`). *Teste:* matriz ambiente × variável.
 
 **`60bc` (lacuna `L-20261124-053619-60bc`, com o dono):** o objetivo antigo pedia porta desabilitada na seleção quando
@@ -234,14 +234,14 @@ interface SimplesEffectiveRatePort {
 
 | Gate | Pré-condições | O que prova |
 |---|---|---|
-| **H-NE-1 parecer** (D1) | — | por escrito: o Luminaris pode guardar cifrado e usar o A1 do cliente. Se trava a Fase 2, decide o F-NE-2 |
-| **H-NE-2 homologação SEFAZ-SP** | Fase 1 em `main`; D2..D4 (e D1, conforme o F-NE-2) | status 107; mTLS com o A1 e se o servidor precisa da cadeia; 1ª NFC-e 100; consulta; cancelamento; contingência; se vem rejeição 972 (responsável técnico). Substitui os passos de PSC do `RUNBOOK-D5` (precisa de emenda do runbook, só docs) |
+| **H-NE-1 parecer** (D1) | — | por escrito: o Luminaris pode guardar cifrado e usar o A1 do cliente. Trava a Fase 3; não trava a Fase 2 (F-NE-2 b) |
+| **H-NE-2 homologação SEFAZ-SP** | Fase 1 em `main`; D2..D4; **autorização escrita antes do upload**; ambiente de teste sem cópia de segurança do banco com o certificado. **Último passo: apagar o certificado** (`DELETE`) e colar a evidência | status 107; mTLS com o A1 e se o servidor precisa da cadeia; 1ª NFC-e 100; consulta; cancelamento; contingência; se vem rejeição 972 (responsável técnico). Substitui os passos de PSC do `RUNBOOK-D5` (precisa de emenda do runbook, só docs) |
 | **H-NE-3 produção** | H-NE-2; parecer; [[M2]] com chaveiro; tela de emissão; D5 do contador | 1ª nota real, desfecho e assinatura do dono |
 
 ## 8. Forks
 
-**Estado em 28/11:** F-NE-1, 3, 4, 5, 6, 7, 8, 9 e a `60bc` **ratificados na recomendação** (cédula acima); **F-NE-2 e
-F-NE-10 pendentes**. A tabela guarda as opções como foram apresentadas. O **F-NE-1 substitui a pergunta F-R3-0** do #1453 (que estava na fila da maestro): é a mesma,
+**Estado em 28/11:** F-NE-1, 3, 4, 5, 6, 7, 8, 9 e a `60bc` **ratificados na recomendação**; **F-NE-2 → (b)** do §8.1
+(homologar antes, com três travas), depois da pesquisa de concorrentes; **só o F-NE-10 pendente** (cédula acima). A tabela guarda as opções como foram apresentadas. O **F-NE-1 substitui a pergunta F-R3-0** do #1453 (que estava na fila da maestro): é a mesma,
 com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 
 | Fork | Opções | Recomendação e o que ela deixa aberto |
@@ -286,6 +286,8 @@ produto).
   pelo EN-10 · (c) homologar com o certificado de uma empresa **do próprio dono** com IE em SP, se existir (não é de
   terceiro, e o item 3 de 22/11 não a alcança; não sei se existe).
 - **Recomendação depois da pesquisa: (b)**; o parecer é pedido agora de todo jeito. A mais segura continua sendo a (a).
+  **✅ Dono, 28/11: (b), "Testa antes".** Aqui (a), (b) e (c) são as deste §8.1; a tabela do §8 mostra as duas leituras
+  iniciais.
 - **Pergunta exata ao advogado:** *"O Luminaris pode guardar, cifrados, a chave e o certificado e-CNPJ do cliente e
   usá-los para assinar documentos fiscais e autenticar na SEFAZ em nome dele? Que autorização e que cláusulas são
   necessárias? O DOC-ICP-04, item 6.1.1.8, alcança guarda em software? E, com a Res. CG ICP-Brasil 211/2024, o selo

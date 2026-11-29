@@ -2,9 +2,9 @@
 id: "D-2026-11-28-EMISSAO-NATIVA-FORKS"
 tipo: "decisao"
 dominio: "fiscal"
-titulo: "Emissão nativa com o A1 no servidor: assinador no caixa estacionado, 1º lançamento só pelo servidor e sete forks do BRIEF na recomendação"
+titulo: "Emissão nativa com o A1 no servidor: assinador no caixa estacionado, 1º lançamento só pelo servidor e sete forks do BRIEF na recomendação; homologação de NF-e/NFC-e pode rodar antes do parecer, com três travas"
 estado: "decided"
-autorizacao: "dono, questionário (AskUserQuestion), 2026-11-28, sessão de planejamento do PR 1457: F-NE-1 → \"Estacionar (Recomendado)\"; F-NE-5 → \"Lança pelo servidor (Recomendado)\"; demais forks → \"Ratifico as sete (Recomendado)\". Não é 'executa' de nada nem autoriza merge"
+autorizacao: "dono, questionário (AskUserQuestion), 2026-11-28, sessão de planejamento do PR 1457: F-NE-1 → \"Estacionar (Recomendado)\"; F-NE-5 → \"Lança pelo servidor (Recomendado)\"; demais forks → \"Ratifico as sete (Recomendado)\"; F-NE-2, depois da pesquisa de concorrentes → \"Testa antes (Recomendado)\". Não é 'executa' de nada nem autoriza merge"
 atualizado: "2026-11-28"
 ---
 # D-2026-11-28-EMISSAO-NATIVA-FORKS
@@ -26,8 +26,19 @@ atualizado: "2026-11-28"
 | F-NE-9 NFS-e nativa | (a) desarquivar o `BE-INCR-DFE-ADN-EMISSOR` com a guarda | Fase 4; os F-ADN são reconferidos no BRIEF dela |
 | `60bc` transporte por unidade | desenho por unidade, porta habilitada e recusa no pré-voo | EN-6, EN-7, EN-9 |
 
+## F-NE-2 (b) — homologação antes do parecer
+
+Na 1ª rodada o dono pediu *"Pesquise os concorrentes pra decidir"* (evidência no §8.1 do BRIEF). Na 2ª: **"Testa antes"**.
+
+**Vale só para a homologação (`tpAmb=2`) de NF-e e NFC-e**, com três travas:
+
+1. **autorização escrita** do responsável pelo certificado **antes** do envio do arquivo (pré-condição do runbook);
+2. certificado **apagado ao fim do teste** (`DELETE`, que zera o ciphertext; passo do runbook);
+3. **produção travada** até o parecer arquivado (EN-10, no código).
+
+O parecer (L-ADN-5) é pedido já. **Muda a leitura** do item 3 de [[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]] só neste ponto:
+produção, Integra Contador e NFS-e continuam esperando o parecer.
+
 ## Segue aberto
 
-- **F-NE-2** (homologação antes do parecer?): o dono respondeu *"Pesquise os concorrentes pra decidir"*. Evidência no §8.1
-  do BRIEF; a pergunta volta.
 - **F-NE-10** (`Fm-s/open-nfse`): decide-se no BRIEF da Fase 4.
