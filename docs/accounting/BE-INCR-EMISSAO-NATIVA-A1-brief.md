@@ -9,7 +9,7 @@
 > caixa só quando aparecer cliente com A3); 1ª nota *"NFC-e (Recommended)"*, com NFS-e e NF-e no destino.
 > **Não é `executa`.**
 >
-> **Em duas linhas:** a NFC-e nativa pelo servidor precisa de 5 PRs contra a SEFAZ falsa (leitor do A1, assinatura e
+> **Em duas linhas:** a NFC-e nativa pelo servidor precisa de um PR-0 e 3 PRs de fase contra a SEFAZ falsa (leitor do A1, assinatura e
 > mTLS por unidade, ciclo ponta a ponta, XSD, NT 2026.005), e a maior parte do adaptador `sefaz` já está na `main`.
 > **Risco principal:** a homologação vai rodar antes do parecer sobre a guarda (F-NE-2 b), com a chave real do cliente no
 > servidor durante o teste; e não existe tela de emissão de NFC-e planejada: sem ela o cliente não usa.
@@ -70,7 +70,7 @@ em que se emitir é **04/01/2027** (IBS/CBS obrigatório na NF-e/NFC-e do Simple
 | NFS-e nativa | só a DPS em JSON; o portal é o contorno | `ADN-EMISSOR` §2 |
 | Tela de emissão de NFC-e | não existe | `FE-INCR-NFCE-ASSINADOR-brief.md:55` |
 
-## 3. Respostas às três perguntas da `63e8` (recomendação; ratificação nos forks)
+## 3. Respostas às três perguntas da `63e8` (ratificadas em 28/11, F-NE-1 e F-NE-9)
 
 1. **Saída (a) do §4.1 do `D5-DECISAO-2026-10-30` (o cliente entrega o arquivo para o transporte).** Aberta pela decisão
    de 22/11, e na forma forte: o **mesmo A1** assina o XML e abre o mTLS. Para o cliente com A1, as saídas (b) PKCS#11
@@ -91,7 +91,7 @@ em que se emitir é **04/01/2027** (IBS/CBS obrigatório na NF-e/NFC-e do Simple
 | **0** | Itens D1–D7 do §0 | dono | já | cada um no seu gate |
 | **1** | NFC-e completa contra **SEFAZ falsa** (PR-0..PR-4, §5) | sessão, com `executa` | forks da fase decididos | CI |
 | **1-FE** | Tela de emissão de NFC-e e DANFE (`FE-INCR-NFCE`) | BRIEF próprio | D6 | CI + conferência de tela |
-| **2** | Homologação SEFAZ-SP (`tpAmb=2`) | **gate humano** | Fase 1 + D1..D4 | runbook §7 |
+| **2** | Homologação SEFAZ-SP (`tpAmb=2`) | **gate humano** | Fase 1 + D2..D4 (o parecer não trava, F-NE-2 b) | runbook §7 |
 | **3** | Produção | **gate humano** | Fase 2 + parecer + [[M2]] + Fase 1-FE | 1ª nota real, runbook |
 | **4** | NFS-e nativa (Emissor Nacional) com o mesmo A1 | BRIEF próprio sobre o `ADN-EMISSOR` | F-NE-9; depois da Fase 1 | servidor mTLS falso → produção restrita |
 | **5** | NF-e 55 | BRIEF próprio | depois da NFC-e em homologação | o adaptador já cobre o modelo 55; faltam o código IBGE do município do destinatário (`FiscalDocumentEmissionService.ts:1002`) e o DANFE |
@@ -104,7 +104,24 @@ se o F-R3-5 for respondido antes, ela entra primeiro; senão o PR-1 segue e ela 
 
 ## 5. Checklist da Fase 1 (cada item testável sozinho; um commit por item)
 
-`[direto]` · `[fork:F-NE-n]` (vale o ramo recomendado se o dono ratificar) · `[insumo]` (espera arquivo ou resposta).
+`[direto]` · `[fork:F-NE-n]` e `[cond:60bc]` (**ratificados em 28/11**: vale o ramo da cédula) · `[insumo]` (espera arquivo
+ou resposta). Os cabeçalhos PR-0..PR-4 abaixo são **grupos de itens**; o corte em PRs é o do §5.0.
+
+### 5.0 Branch longa e o que a revisão da noite prova
+
+[`D-2026-11-25-BRANCH-LONGA-E-TURNOS`](../plano/decisoes/D-2026-11-25-BRANCH-LONGA-E-TURNOS.md): PR-0 de contrato próprio,
+depois o menor número de PRs de fase, um commit por item. **PR-0 vai direto na `main`**; o resto vive em
+**`integration/emissao-nativa-a1`** (branch nova: a `integration/x10a` guarda o assinador estacionado).
+
+| PR | Itens | Comportamento a provar | Comando (em `server/`) | Invariantes |
+|---|---|---|---|---|
+| PR-0 (`main`) | EN-0..3 | o A1 guardado abre só em memória | `npx jest src/features/accounting/services --selectProjects unit -t FiscalCertificate` | sem chaveiro nada é lido; chave nunca em log, DTO ou resposta; uma única leitura no código |
+| Fase 1 | EN-4..13 (PR-1 e PR-2) | a NFC-e autoriza, consulta, cancela, inutiliza e entra em contingência com o A1 | `npx jest src/features/accounting/dfe src/features/accounting/paises/br --selectProjects unit` e `npx jest src/controllers/__tests__/nfceNativa --selectProjects integration --runInBand` | uma autorização por nota; cada chamada usa o certificado da unidade do documento; chave fora do contexto; sem a referência do parecer, `producao` desabilitada; recusa no pré-voo não consome número |
+| Fase 2 | EN-14..16 | todo XML do adaptador passa no XSD | `npx jest src/features/accounting/paises/br --selectProjects unit` | nenhum XML montado fica sem caso; inválido não chega à SEFAZ |
+| Fase 3 | EN-17..23 | grupos da NT 2026.005 a partir de 04/01/2027 | `npx jest src/features/accounting/models src/features/accounting/dtos --selectProjects unit` | antes de 04/01 o XML é o de hoje; nada é escrito em `simplesCalc` |
+
+Os nomes dos arquivos de teste novos são propostos; o PR que os cria fixa o comando. A Fase C do #1453 mora na
+`integration/x10a` e toca `SefazSoapClient.ts`: quem chegar depois à `main` reaplica.
 
 ### PR-0 — contrato e leitor único do A1 (direto na `main`)
 
@@ -148,7 +165,8 @@ se o F-R3-5 for respondido antes, ela entra primeiro; senão o PR-1 segue e ela 
 
 **`60bc` (lacuna `L-20261124-053619-60bc`, com o dono):** o objetivo antigo pedia porta desabilitada na seleção quando
 falta o transporte; o #1146 fez o desenho por unidade, com a porta habilitada e pré-voo 400. EN-6, EN-7 e EN-9 assumem o
-desenho por unidade (com A1 por unidade, não há como escolher o transporte no boot) e **só entram com a resposta**.
+desenho por unidade (com A1 por unidade, não há como escolher o transporte no boot). **O dono respondeu em 28/11: vale o
+desenho por unidade.**
 
 ### PR-2 — ciclo da NFC-e ponta a ponta contra a SEFAZ falsa
 
@@ -259,8 +277,9 @@ com a resposta de 28/11 como evidência nova. Os F-R3-1..6 continuam lá.
 
 ### 8.1 Evidência para o F-NE-2 — o que os concorrentes fazem (28/11)
 
-Pedido do dono: *"Pesquise os concorrentes pra decidir"*. Páginas públicas lidas em 28/11 por subagente de leitura; não
-reconferi as citações linha a linha.
+Pedido do dono: *"Pesquise os concorrentes pra decidir"*. Páginas públicas lidas em 28/11 por subagente de leitura; as
+citações são relatadas, salvo a da Focus sobre o teste, relida numa 2ª consulta: *"é obrigatório realizar o cadastro
+utilizando um CNPJ real e um Certificado Digital A1 válido"*.
 
 | Fornecedor | Guarda o A1 do cliente | Cláusula de mandato achada | Exige algo antes de testar em homologação |
 |---|---|---|---|

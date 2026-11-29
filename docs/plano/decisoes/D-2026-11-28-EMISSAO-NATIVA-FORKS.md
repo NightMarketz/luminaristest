@@ -26,6 +26,10 @@ atualizado: "2026-11-28"
 | F-NE-9 NFS-e nativa | (a) desarquivar o `BE-INCR-DFE-ADN-EMISSOR` com a guarda | Fase 4; os F-ADN são reconferidos no BRIEF dela |
 | `60bc` transporte por unidade | desenho por unidade, porta habilitada e recusa no pré-voo | EN-6, EN-7, EN-9 |
 
+**Letra do F-R3-0:** no #1453, (a) era *seguir* com o assinador e (b) *esperar*. O F-NE-1 (a) daqui (*estacionar*)
+corresponde ao **ramo (b) do F-R3-0**, mais forte (espera um cliente com A3, não só o replanejamento), **e não ao (a)**.
+Os F-R3-1..6 seguem sem resposta.
+
 ## F-NE-2 (b) — homologação antes do parecer
 
 Na 1ª rodada o dono pediu *"Pesquise os concorrentes pra decidir"* (evidência no §8.1 do BRIEF). Na 2ª: **"Testa antes"**.
