@@ -204,8 +204,9 @@ rev-parse`) e grava o caso completo. A saída é um arquivo por caso e nunca ree
     idêntico nas duas calculadoras. Ela própria registra que nenhum dispositivo legal fixa o modo: o art. 349, § 14, da LC 214
     trata só da alíquota de referência.
   - **Luminaris:** usa meio-para-cima (`divHalfUp` em `valorCents` e `aliqEfet`).
-- Exemplo: com vBC de R$ 12,50 a 0,1000%, o valor exato é R$ 0,0125. A calculadora oficial dá R$ 0,01 e o Luminaris dá
-  R$ 0,02.
+- Exemplo: com vBC de R$ 25,00 a 0,1000%, o valor exato é R$ 0,025 (2,5 centavos, meio exato). A calculadora oficial dá
+  R$ 0,02 (par) e o meio-para-cima dá R$ 0,03. Só o meio centavo exato separa os modos: R$ 12,50 a 0,1000% (1,25 centavo)
+  dá R$ 0,01 nos dois e não serve de caso de paridade (corrigido em 01/12 pela revisão do #1461).
 - (a) Adotar HALF_EVEN. Isso alinha com o cálculo oficial e muda `nfeIbsCbsMontagem.ts`, numa `sessao-correcao` à parte.
 - (b) Manter meio-para-cima e marcar os casos de meio centavo com `divergenciaConhecida`.
 - **Recomendo (a).** Sem regra legal, o cálculo que a Receita publica é a melhor referência que temos, e a divergência
