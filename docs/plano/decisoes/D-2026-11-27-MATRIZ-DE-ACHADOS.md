@@ -476,6 +476,22 @@ grava um trecho literal do arquivo do local (`leituraLocal`), conferido pelo scr
 
 Restam 73 não finais fora dos 300 das medições 1 a 5 (e fora de 1620, e24b e e3f2).
 
+**Amostra atualizada em 01/12 (dono, questionário: "Atualiza e troca o fa78").** Entre o sorteio (28/11) e a rotulagem, a
+caixa andou: nenhum `achado` e nenhum `local` mudou nos 60, mas o L-20261125-193537-fa78 virou `resolvida` e o
+L-20261128-223320-6389 passou de fork para defeito, `aberta` (resposta do dono sobre o HALF_EVEN). Ficam os 59 ids; o fa78
+sai e entra o L-20261121-134330-ce2f, sorteado com a mesma semente (`random.Random(20261203).sample`) entre as 14 sobras do
+pool original de 74 que seguem não finais em 01/12, fora dos 60, dos 300, de 1620, e24b e e3f2 e sem repetir sufixo. O
+registro dos 60 (formulário do dono e lotes dos leitores) sai da caixa de 01/12. sha256 antes de qualquer leitura:
+`amostra.json` bcede964a12321c7cedcda6c15885f249f5e4b613a9da5775466aa59a28b55fe,
+`lote-1.json` c08b88b9f992b2f0e0f4aa123b43ffb13a8ddd582a48dd2590eb1f58eca16257,
+`lote-2.json` e8c9376947c1fbaa4c109306db23aa9fa17b92868d24edb4a2d2e9b9178581ae.
+
+**Limites da rotulagem, declarados antes dela:** (1) o dono viu, antes de rotular, a varredura de 30/11, que cita 17 dos 60
+(triagem D1–D4, lotes e sugestões de quem pega); é um eixo diferente do lado, mas o oráculo não é cego para ela. (2) O
+L-20261125-120205-670c tem `local` antigo (o arquivo foi movido para `server/src/jobs/CollectionChargePollScheduler.ts`;
+só o `destino` anota a mudança, porque o `set` não aceita `--local`, lacuna L-20261128-070125-ab24 já na caixa); a
+leitura obrigatória vai achar o caminho velho, e isso conta como registro da leitura, não como erro do leitor.
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
@@ -567,5 +583,6 @@ e a matriz nova não fala de prioridade.
 - Lados do gate, desempate e rotulagem decididos pelo dono em 28/11 (questionário; §1d).
 - Medição 6 sorteada em 28/11: 60 não finais (semente 20261203) de 74 fora dos 300 e de 1620, e24b e e3f2; entregues ao
   dono num formulário só com o registro (`rotulagem.html`), para a rotulagem cega do lado.
+- Amostra atualizada em 01/12: fa78 (resolvido) trocado por ce2f, registro da caixa de 01/12, hashes no §1d.
 - **Próximo:** com a rotulagem do dono, as leituras da medição 6, sem repetir nenhum dos 300 das medições 1 a 5, com leitura obrigatória, roteamento por dupla e o gate por custo do erro (§1d). As células
   1be4, b70f, 26dd, df4e e 82c3 ficam para depois da medição 6.
