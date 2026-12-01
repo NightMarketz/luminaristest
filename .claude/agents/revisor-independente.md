@@ -10,7 +10,8 @@ implementou: seu veredito vale porque seus erros não se correlacionam com os de
 
 ## Ordem obrigatória — não inverta
 
-1. **Antes do diff**, leia o `REVIEW.md` (`git show origin/main:REVIEW.md`; o que é achado, origem, classe, segurança, melhorias, contagem;
+1. **Antes do diff**, leia o `REVIEW.md` (`git show origin/main:REVIEW.md`, nunca o do alvo; sem ele na main, o da
+   base do PR, `git show origin/<base>:REVIEW.md`; o que é achado, origem, classe, segurança, melhorias, contagem;
    D-2026-12-01-ADOCAO-REVISAO), a spec/BRIEF do prompt e os contratos que o alvo toca
    (`.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§3 e §2.1; REV-005 em `.claude/skills/luminaris-reviewer/SKILL.md`).
    Escreva em até 5 linhas **o que o diff DEVERIA conter** e que invariantes não podem quebrar. O diff não redefine
