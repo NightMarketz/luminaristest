@@ -22,7 +22,10 @@ const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   insumoExpenseAccountId: 'acc-insumo', irpjDespesaAccountId: 'acc-irpj-d', csllDespesaAccountId: null,
   irpjRecolherAccountId: 'acc-irpj-r', csllRecolherAccountId: null,
   partnerAccountRef: 'conta-123', codMun: '3550308', inscricaoMunicipal: '1234567', cnae: '9602501',
-  dpsSerie: 7, nfeSerie: 1, nfceSerie: 1, regEspTrib: 3, regApTribSN: 2, issAliquotaBp: 200, issRetidoTomadorPj: true,
+  dpsSerie: 7, nfeSerie: 1, nfceSerie: 1,
+  inscricaoEstadual: '110042490114', razaoSocial: 'Salão Exemplo LTDA', enderLogradouro: 'Rua das Flores', enderNumero: '120',
+  enderComplemento: null, enderBairro: 'Centro', enderMunicipio: 'São Paulo', enderCep: '01001000',
+  regEspTrib: 3, regApTribSN: 2, issAliquotaBp: 200, issRetidoTomadorPj: true,
   pacoteFatoGerador: 'VENDA', pacoteCTribNac: '060101', pacoteCNBS: '123456789',
   ibsCbsInformar: false, ibsCbsCst: '000', ibsCbsClassTrib: '000001',
   pTotTribFedCent: null, pTotTribEstCent: null, pTotTribMunCent: null, pTotTribSNCent: 1550,
@@ -71,14 +74,63 @@ describe('toUpsertFiscalProfile (item 5)', () => {
     const built = toUpsertFiscalProfile('u1', toFiscalProfileForm(view()));
     if (!built.ok) throw new Error('esperava ok');
     expect(Object.keys(built.body).sort()).toEqual([
-      'cnae', 'codMun', 'csllDespesaAccountId', 'csllRecolherAccountId', 'dpsSerie', 'emissaoForaDoMes', 'ibsCbsClassTrib',
-      'ibsCbsCst', 'ibsCbsInformar', 'icmsContribuinte', 'icmsRecuperavelAccountId', 'inscricaoMunicipal',
+      'cnae', 'codMun', 'csllDespesaAccountId', 'csllRecolherAccountId', 'dpsSerie', 'emissaoForaDoMes',
+      'enderBairro', 'enderCep', 'enderComplemento', 'enderLogradouro', 'enderMunicipio', 'enderNumero', 'ibsCbsClassTrib',
+      'ibsCbsCst', 'ibsCbsInformar', 'icmsContribuinte', 'icmsRecuperavelAccountId', 'inscricaoEstadual', 'inscricaoMunicipal',
       'insumoExpenseAccountId', 'irpjDespesaAccountId', 'irpjRecolherAccountId', 'issAliquotaBp', 'issRetidoTomadorPj',
       'nfceSerie', 'nfeSerie', 'pTotTribEstCent', 'pTotTribFedCent', 'pTotTribMunCent', 'pTotTribSNCent', 'pacoteCNBS', 'pacoteCTribNac',
       'pacoteFatoGerador', 'partnerAccountRef', 'pisCofinsCreditExcludesIcms', 'pisCofinsCreditFromSimplesSupplier',
-      'pisCofinsCreditIncludesIpi', 'pisCofinsCreditMonofasicoInsumo', 'pisCofinsRecuperavelAccountId', 'pisCofinsRegime', 'regApTribSN', 'regEspTrib',
+      'pisCofinsCreditIncludesIpi', 'pisCofinsCreditMonofasicoInsumo', 'pisCofinsRecuperavelAccountId', 'pisCofinsRegime', 'razaoSocial', 'regApTribSN', 'regEspTrib',
       'regimeTributario', 'unitId',
     ]);
+  });
+
+  // BAL-6 (FE-INCR-NFCE): o emitente da NF-e/NFC-e entra no PUT total; campo não preenchido vai `null`, nunca `''`.
+  describe('emitente da NF-e/NFC-e e séries (BAL-6)', () => {
+    it('view hidratada e não editada devolve cada campo do emitente (complemento null continua null)', () => {
+      const built = toUpsertFiscalProfile('u1', toFiscalProfileForm(view()));
+      if (!built.ok) throw new Error('esperava ok');
+      expect(built.body).toMatchObject({
+        razaoSocial: 'Salão Exemplo LTDA', inscricaoEstadual: '110042490114', enderLogradouro: 'Rua das Flores', enderNumero: '120',
+        enderComplemento: null, enderBairro: 'Centro', enderMunicipio: 'São Paulo', enderCep: '01001000',
+      });
+    });
+
+    it('campo apagado ou só com espaços vai null — nunca string vazia', () => {
+      const f = { ...toFiscalProfileForm(view()), razaoSocial: '', inscricaoEstadual: '   ', enderCep: '', enderBairro: ' ' };
+      const built = toUpsertFiscalProfile('u1', f);
+      if (!built.ok) throw new Error('esperava ok');
+      expect(built.body).toMatchObject({ razaoSocial: null, inscricaoEstadual: null, enderCep: null, enderBairro: null });
+      for (const k of ['razaoSocial', 'inscricaoEstadual', 'enderLogradouro', 'enderNumero', 'enderComplemento', 'enderBairro', 'enderMunicipio', 'enderCep'] as const) {
+        expect(built.body[k]).not.toBe('');
+      }
+    });
+
+    it('perfil novo (GET null) abre com tudo vazio e séries 1; salvar só com regime manda emitente null', () => {
+      const f = { ...toFiscalProfileForm(null), regimeTributario: 'PRESUMIDO' as const, pisCofinsRegime: 'CUMULATIVO' as const };
+      const built = toUpsertFiscalProfile('u1', f);
+      if (!built.ok) throw new Error('esperava ok');
+      expect(built.body).toMatchObject({ razaoSocial: null, inscricaoEstadual: null, enderCep: null, nfeSerie: 1, nfceSerie: 1 });
+    });
+
+    it('série editada vira o número enviado (0 e 889 valem)', () => {
+      const ok = (nfe: string, nfce: string) => toUpsertFiscalProfile('u1', { ...toFiscalProfileForm(view()), nfeSerie: nfe, nfceSerie: nfce });
+      const a = ok('0', '889');
+      if (!a.ok) throw new Error('esperava ok');
+      expect(a.body).toMatchObject({ nfeSerie: 0, nfceSerie: 889 });
+    });
+
+    it.each([['', 'nfeSerieInvalid'], ['890', 'nfeSerieInvalid'], ['-1', 'nfeSerieInvalid'], ['1,5', 'nfeSerieInvalid'], ['abc', 'nfeSerieInvalid']])(
+      'série da NF-e %j é erro de formulário %s (não é omitida: omitir voltaria a 1)', (bad, error) => {
+        expect(toUpsertFiscalProfile('u1', { ...toFiscalProfileForm(view()), nfeSerie: bad })).toEqual({ ok: false, error });
+      },
+    );
+
+    it.each([['', 'nfceSerieInvalid'], ['890', 'nfceSerieInvalid'], ['x', 'nfceSerieInvalid']])(
+      'série da NFC-e %j é erro de formulário %s', (bad, error) => {
+        expect(toUpsertFiscalProfile('u1', { ...toFiscalProfileForm(view()), nfceSerie: bad })).toEqual({ ok: false, error });
+      },
+    );
   });
 
   // H2 C7 achado 22-2 (03/11, PR #982): o corpo não levava nfeSerie/nfceSerie e o `.default(1)` do DTO os voltava a 1

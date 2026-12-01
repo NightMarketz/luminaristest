@@ -33,10 +33,13 @@ import { DimensionsPanel } from './components/DimensionsPanel';
 import { FixedAssetsPanel, type FixedAssetsSectionId } from './components/FixedAssetsPanel';
 import { FiscalProfilePanel } from './components/FiscalProfilePanel';
 import { AssinadorLocalSection } from './components/dfe/AssinadorLocalSection';
+import { FiscalCertificateSection } from './components/dfe/FiscalCertificateSection';
+import { NfceCscSection } from './components/dfe/NfceCscSection';
 import { TaxAssessmentPanel } from './components/TaxAssessmentPanel';
 import { MeiEnquadramentoSection } from './components/MeiEnquadramentoSection';
 import { PresumidoServicosSection } from './components/PresumidoServicosSection';
 import { ServiceFiscalProfilesPanel } from './components/ServiceFiscalProfilesPanel';
+import { ProductFiscalProfilesPanel } from './components/ProductFiscalProfilesPanel';
 import { JournalEntryModal, type AccountOption } from './components/JournalEntryModal';
 import { accountingService } from '../../lib/services/accounting.service';
 import { dimensionsService, type DimensionCatalogEntry } from '../../lib/services/dimensions.service';
@@ -632,10 +635,15 @@ export function AccountingView() {
           <FiscalProfilePanel unitId={unitId} />
           {/* FE-INCR-NFCE-ASSINADOR FA-3 (F-FEAS-1 a): assinador local logo depois do perfil fiscal da unidade */}
           <AssinadorLocalSection unitId={unitId} />
+          {/* FE-INCR-NFCE PR-A (BAL-8/9): certificado A1 e CSC da NFC-e (emissão com o certificado no servidor) */}
+          <FiscalCertificateSection unitId={unitId} />
+          <NfceCscSection unitId={unitId} />
           <PartnersSection unitId={unitId} />
           <MeiEnquadramentoSection unitId={unitId} anoInicial={meiAno} />
           <PresumidoServicosSection unitId={unitId} />
           <ServiceFiscalProfilesPanel unitId={unitId} />
+          {/* FE-INCR-NFCE PR-A (BAL-7): cadastro fiscal do produto, o par da NFC-e do perfil fiscal do serviço */}
+          <ProductFiscalProfilesPanel unitId={unitId} />
         </div>
       )}
 

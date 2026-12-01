@@ -38,7 +38,9 @@ const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   icmsRecuperavelAccountId: null, pisCofinsRecuperavelAccountId: null, insumoExpenseAccountId: null,
   irpjDespesaAccountId: null, csllDespesaAccountId: null, irpjRecolherAccountId: null, csllRecolherAccountId: null,
   partnerAccountRef: null, codMun: '3550308', inscricaoMunicipal: null, cnae: null,
-  dpsSerie: 7, nfeSerie: 1, nfceSerie: 1, regEspTrib: 0, regApTribSN: 1, issAliquotaBp: 200, issRetidoTomadorPj: false,
+  dpsSerie: 7, nfeSerie: 1, nfceSerie: 1,
+  inscricaoEstadual: null, razaoSocial: null, enderLogradouro: null, enderNumero: null, enderComplemento: null, enderBairro: null, enderMunicipio: null, enderCep: null,
+  regEspTrib: 0, regApTribSN: 1, issAliquotaBp: 200, issRetidoTomadorPj: false,
   pacoteFatoGerador: 'CONSUMO', pacoteCTribNac: null, pacoteCNBS: null,
   ibsCbsInformar: false, ibsCbsCst: null, ibsCbsClassTrib: null,
   pTotTribFedCent: null, pTotTribEstCent: null, pTotTribMunCent: null, pTotTribSNCent: 1550,
@@ -94,6 +96,30 @@ describe('FiscalProfilePanel', () => {
     await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalledTimes(1));
     expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({
       unitId: 'u1', dpsSerie: 7, emissaoForaDoMes: 'BLOQUEAR', issAliquotaBp: 200, pTotTribSNCent: 1550, regApTribSN: 1,
+    });
+  });
+
+  it('BAL-6: emitente da NF-e/NFC-e e séries vão no PUT; campo apagado vai null; série inválida barra o salvar', async () => {
+    vi.mocked(fiscalProfileService.getUnitProfile).mockResolvedValue(view({ razaoSocial: 'Antiga LTDA', enderCep: '01001000' }));
+    vi.mocked(fiscalProfileService.putUnitProfile).mockResolvedValue(view());
+    await ready();
+    expect(screen.getByLabelText('Razão social')).toHaveValue('Antiga LTDA');
+    expect(screen.getByLabelText('Série da NFC-e (modelo 65)')).toHaveValue('1');
+
+    fireEvent.change(screen.getByLabelText('Série da NFC-e (modelo 65)'), { target: { value: '890' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    expect(await screen.findByText('A série da NFC-e deve ser um inteiro de 0 a 889.')).toBeInTheDocument();
+    expect(fiscalProfileService.putUnitProfile).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Série da NFC-e (modelo 65)'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Série da NF-e (modelo 55)'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Inscrição estadual (só algarismos)'), { target: { value: '110042490114' } });
+    fireEvent.change(screen.getByLabelText('Razão social'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Logradouro'), { target: { value: 'Rua das Flores' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalledTimes(1));
+    expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({
+      nfeSerie: 5, nfceSerie: 3, inscricaoEstadual: '110042490114', razaoSocial: null, enderLogradouro: 'Rua das Flores', enderCep: '01001000',
     });
   });
 
