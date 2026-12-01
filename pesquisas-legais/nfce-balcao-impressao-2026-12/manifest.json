@@ -65,6 +65,79 @@
       "captura": {
         "tipo": "PRIMEIRA"
       }
+    },
+    {
+      "id": "D04",
+      "titulo": "RICMS/SP, art. 212-O (Seção VII: DF-e e REDF)",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/art212o.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/art212o.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:33:53-03:00",
+      "sha256": "d7d5fa65997192e387bc198e5af8048b7b0b61546be21adf82fe713cefa61012",
+      "arquivo": "docs/D04_art212o-aspx.html",
+      "texto": "docs/D04_art212o-aspx.txt",
+      "bytes": 227766,
+      "sha256_texto": "33a28d39dc4d5a8619ac8b85d8aa61b57649202e01664b6ea6c4d483e6708225",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "RC 34105/2026",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/RC34105_2026.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/RC34105_2026.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:33:53-03:00",
+      "sha256": "5f7f7088678a0c78c44a4ddabde9b18141f9d74bd65c16198cb05fa08bf599da",
+      "arquivo": "docs/D05_RC34105_2026-aspx.html",
+      "texto": "docs/D05_RC34105_2026-aspx.txt",
+      "bytes": 157579,
+      "sha256_texto": "a3d985970237fc82053de41affa1fb7a848b0b66d22d35957ce9543986f14c1b",
+      "captura": {
+        "anterior": {
+          "slug": "nfce-sp-contingencia",
+          "id": "D03",
+          "baixado_em": "2026-10-13T00:55:57-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "SEM_COMPARACAO"
+      },
+      "alertas": [
+        "há captura de 2026-10-13 (nfce-sp-contingencia D03), mas o texto dela não foi guardado"
+      ]
+    },
+    {
+      "id": "D06",
+      "titulo": "RC 31961/2025",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/RC31961_2025.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/RC31961_2025.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:33:54-03:00",
+      "sha256": "10bab2d70f67c53916aa2e61ca9531cd5b2bc8fe1363aa57302ee7a2b5034f77",
+      "arquivo": "docs/D06_RC31961_2025-aspx.html",
+      "texto": "docs/D06_RC31961_2025-aspx.txt",
+      "bytes": 158165,
+      "sha256_texto": "6a0873f2dbc55a2dde49d2371f7302cec851d8b0f1b049ab1c07589e8df3488f",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D07",
+      "titulo": "RC 22207/2020",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/RC22207_2020.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/RC22207_2020.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:33:54-03:00",
+      "sha256": "4686a6a080a0101e4ee98861e4248b243a147350d1ba17f83ee61cac6498172c",
+      "arquivo": "docs/D07_RC22207_2020-aspx.html",
+      "texto": "docs/D07_RC22207_2020-aspx.txt",
+      "bytes": 164184,
+      "sha256_texto": "9371449408f7c1c0e177d1688bef540da75dbda6ba9935f7f1e23c07abf08e8b",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
     }
   ],
   "buscas": [],
