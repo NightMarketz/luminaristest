@@ -46,3 +46,13 @@ produção, Integra Contador e NFS-e continuam esperando o parecer.
 ## Segue aberto
 
 - **F-NE-10** (`Fm-s/open-nfse`): decide-se no BRIEF da Fase 4.
+
+## Pedido de 01/12/2026 (registro; não ratifica nada)
+
+Dono, no chat desta sessão, literal: *"Além disso, compare com os emissores reais que já existem, vamos deixar tudo
+identico a eles já que o A1 não vem agora, tem mais algo que dê pra fazer?"*
+
+Efeito registrado: o certificado A1 não vem agora (não foi dito qual certificado, por quanto tempo, nem se muda o
+parecer) e o alvo de comportamento é o dos emissores reais. A comparação está em
+[`COMPARACAO-EMISSORES-2026-12-01`](../../accounting/COMPARACAO-EMISSORES-2026-12-01.md). **Não é `executa`** e não
+reabre o F-MCE-1.

@@ -29,6 +29,10 @@
 Nenhum prazo externo corre sobre o sistema hoje: nada transmite e o go-live é em 2027. A data que passa a valer no dia
 em que se emitir é **04/01/2027** (IBS/CBS obrigatório na NF-e/NFC-e do Simples).
 
+**O que anda sem o A1** (pedido do dono, 01/12): [`COMPARACAO-EMISSORES-2026-12-01`](COMPARACAO-EMISSORES-2026-12-01.md)
+compara com os emissores reais e lista o que o §4 não cobre (configuração do emitente na tela, número inicial,
+pagamento dividido, lista e XML em lote, status da SEFAZ). Nada disso virou item deste BRIEF.
+
 ## 1. Formulário (contexto fixo)
 
 - **Item a planejar:** o replanejamento pedido por `L-20261122-030533-63e8`, com `L-20261128-220006-4aa2`
@@ -105,7 +109,8 @@ se o F-R3-5 for respondido antes, ela entra primeiro; senão o PR-1 segue e ela 
 ## 5. Checklist da Fase 1 (cada item testável sozinho; um commit por item)
 
 `[direto]` · `[fork:F-NE-n]` e `[cond:60bc]` (**ratificados em 28/11**: vale o ramo da cédula) · `[insumo]` (espera arquivo
-ou resposta). Os cabeçalhos PR-0..PR-4 abaixo são **grupos de itens**; o corte em PRs é o do §5.0.
+ou resposta). Os cabeçalhos PR-0..PR-4 abaixo são **grupos de itens**; o corte em PRs é o do §5.0 (PR-0, PR-A, PR-B e
+PR-C; os quatro estão dentro da Fase 1 do §4).
 
 ### 5.0 Branch longa e o que a revisão da noite prova
 
@@ -116,9 +121,9 @@ depois o menor número de PRs de fase, um commit por item. **PR-0 vai direto na 
 | PR | Itens | Comportamento a provar | Comando (em `server/`) | Invariantes |
 |---|---|---|---|---|
 | PR-0 (`main`) | EN-0..3 | o A1 guardado abre só em memória | `npx jest src/features/accounting/services --selectProjects unit -t FiscalCertificate` | sem chaveiro nada é lido; chave nunca em log, DTO ou resposta; uma única leitura no código |
-| Fase 1 | EN-4..13 (PR-1 e PR-2) | a NFC-e autoriza, consulta, cancela, inutiliza e entra em contingência com o A1 | `npx jest src/features/accounting/dfe src/features/accounting/paises/br --selectProjects unit` e `npx jest src/controllers/__tests__/nfceNativa --selectProjects integration --runInBand` | uma autorização por nota; cada chamada usa o certificado da unidade do documento; chave fora do contexto; sem a referência do parecer, `producao` desabilitada; recusa no pré-voo não consome número |
-| Fase 2 | EN-14..16 | todo XML do adaptador passa no XSD | `npx jest src/features/accounting/paises/br --selectProjects unit` | nenhum XML montado fica sem caso; inválido não chega à SEFAZ |
-| Fase 3 | EN-17..23 | grupos da NT 2026.005 a partir de 04/01/2027 | `npx jest src/features/accounting/models src/features/accounting/dtos --selectProjects unit` | antes de 04/01 o XML é o de hoje; nada é escrito em `simplesCalc` |
+| PR-A | EN-4..13 (PR-1 e PR-2) | a NFC-e autoriza, consulta, cancela, inutiliza e entra em contingência com o A1 | `npx jest src/features/accounting/dfe src/features/accounting/paises/br --selectProjects unit` e `npx jest src/controllers/__tests__/nfceNativa --selectProjects integration --runInBand` | uma autorização por nota; cada chamada usa o certificado da unidade do documento; chave fora do contexto; sem a referência do parecer, `producao` desabilitada; recusa no pré-voo não consome número |
+| PR-B | EN-14..16 | todo XML do adaptador passa no XSD | `npx jest src/features/accounting/paises/br --selectProjects unit` | nenhum XML montado fica sem caso; inválido não chega à SEFAZ |
+| PR-C | EN-17..23 | grupos da NT 2026.005 a partir de 04/01/2027 | `npx jest src/features/accounting/models src/features/accounting/dtos --selectProjects unit` | antes de 04/01 o XML é o de hoje; nada é escrito em `simplesCalc` |
 
 Os nomes dos arquivos de teste novos são propostos; o PR que os cria fixa o comando. A Fase C do #1453 mora na
 `integration/x10a` e toca `SefazSoapClient.ts`: quem chegar depois à `main` reaplica.
