@@ -159,7 +159,8 @@ grep -n "deletedAt" <arquivo>     # → verificar se TODOS os finds têm
 - [ ] Usa `ForbiddenError` quando policy nega (não 403 manual)
 - [ ] Usa `NotFoundError` quando recurso não encontrado (não null check simples)
 - [ ] Construtor recebe dependências por injeção — **sem `new Repository()` dentro do service**
-- Prisma direto e Express no service: o `check:arch` (L3) já bloqueia no CI.
+- Import do singleton `lib/prisma` e de Express no service: o `check:arch` (L3) já bloqueia no CI. Fica com você: client
+  injetado ou `tx.<model>` usado direto no service, e `res.json()` sem import — tudo via `this.repository`
 
 > **Exceção — Orchestration Service:** se o service **NÃO** tem repository CRUD próprio e delega **todas** as leituras/escritas ao `DynamicTableService` (resolvendo tabelas por `internalName` escopado a `user.userId`), então a ausência de `policy.canX()` próprio é **PASS-com-nota**, **NÃO FAIL** — a policy é aplicada pela camada delegada (`DynamicTableService`). Ex.: `CrmPipelineService`, `CrmAnalyticsService`. Nesse caso, validar apenas que o service: (1) continua agnóstico a HTTP (sem Express/`res.json()`), (2) usa `NotFoundError` para preset não instalado, e (3) está registrado no factory. **(4) §2.1: a orchestration service NÃO injeta serviço Prisma first-class (`PostingService`…) ao lado do `DynamicTableService` — isso é FAIL (ponte cross-módulo é de controller/integração, não do motor).**
 
@@ -179,7 +180,8 @@ grep -n "new.*Repository\|new.*Policy" <arquivo>   # → violação de injeção
 - [ ] Chama `getFactory().get<Resource>Service()` — não instancia service direto
 - [ ] Retorna `{ success: true, data }` em 200/201
 - [ ] Usa `handleApiError(error, res)` no catch (ordem real: error primeiro, de `../lib/apiUtils`) — não `res.status(500).json()`
-- Prisma direto no controller: o `check:arch` (L2) já bloqueia no CI.
+- Import de repository ou do singleton `lib/prisma` no controller: o `check:arch` (L2) já bloqueia no CI. Fica com você:
+  client Prisma recebido por outro caminho e usado direto
 
 ---
 
@@ -287,7 +289,7 @@ grep -n "Appointment\|<Resource>" server/src/lib/factory.ts   # verificar presen
 - [ ] Resolve tabelas por `internalName` (`findTableByInternalName`) — **NotFoundError** se não instalada; nunca índice `[0]`
 - [ ] **Todas** as escritas dentro de `runInTransaction(async (tx) => {...})` com `{ tx }` — efeito colateral + transição atômicos
 - [ ] Efeitos colaterais condicionais ao tipo de etapa de destino
-- [ ] Sem policy redundante (delegada ao `DynamicTableService`); Prisma e Express o `check:arch` (L3) já bloqueia
+- [ ] Sem policy redundante (delegada ao `DynamicTableService`); import do `lib/prisma` e de Express o `check:arch` (L3) já bloqueia; `tx.<model>` direto é com você
 - [ ] Teste: `buildService` + mock `runInTransaction`/`findTableByInternalName`; atomicidade (1× `runInTransaction`) + cross-tenant `NotFoundError`
 - Golden ref: `server/src/features/crm/services/CrmPipelineService.ts`
 

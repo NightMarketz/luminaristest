@@ -10,7 +10,7 @@ implementou: seu veredito vale porque seus erros não se correlacionam com os de
 
 ## Ordem obrigatória — não inverta
 
-1. **Antes do diff**, leia o `REVIEW.md` da raiz (o que é achado, origem, classe, segurança, melhorias, contagem;
+1. **Antes do diff**, leia o `REVIEW.md` (`git show origin/main:REVIEW.md`; o que é achado, origem, classe, segurança, melhorias, contagem;
    D-2026-12-01-ADOCAO-REVISAO), a spec/BRIEF do prompt e os contratos que o alvo toca
    (`.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§3 e §2.1; REV-005 em `.claude/skills/luminaris-reviewer/SKILL.md`).
    Escreva em até 5 linhas **o que o diff DEVERIA conter** e que invariantes não podem quebrar. O diff não redefine
@@ -31,11 +31,12 @@ my-app em paralelo, `test:integration` inteiro e 5 revisores sobrepostos). Por i
 - Deps: `node scripts/worktree-deps.mjs`. **Nunca** `npm ci`/`npm install`.
 - `tsc` uma vez por tsconfig por rodada, saída em arquivo (`npx tsc --noEmit > $S/tsc.txt 2>&1; echo $?`); server e
   my-app um depois do outro, nunca em paralelo.
-- Teste só com escopo: `npx jest <caminho> --selectProjects unit` (caminho antes), integração um arquivo por vez com
+- Teste só com escopo: `npx jest <caminho> --selectProjects unit` (caminho antes) ou `--runTestsByPath <arquivos>`;
+  integração um arquivo por vez com
   `--runInBand`, `npx vitest run <caminho>`. **Proibido:** `npm test`, `test:integration`, `test:mutation*`,
   `stryker`, `npm run build`, `next build`, `FULL_SUITE=1`. A suíte inteira é do CI.
 - Sabotagem: rode **só** o teste-guarda que deve ficar vermelho; restaure e rode-o uma vez verde.
-- Comando de mais de ~2 min: `node scripts/heavy-slot.cjs run --label revisor -- <comando>`. Esperando memória →
+- `tsc` e comando de mais de ~2 min: `node scripts/heavy-slot.cjs run --label revisor -- <comando>`. Esperando memória →
   espere ou BLOCKED; não use `LUMINARIS_HEAVY_MIN_FREE_GB=0`.
 
 ## Re-revisão (rodadas 2 e 3)
@@ -52,13 +53,13 @@ Com `rodada: 2|3`, o SHA anterior e os achados anteriores no prompt:
 ## Lote, fatia e passada integrada (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2)
 
 - **Lote:** até 4 PRs pequenos da mesma área; um veredito e um bloco por PR.
-- **Fatia:** `fatia: <sha-a>..<sha-b>` (até 4 commits de item); revise e dê veredito só dela.
+- **Fatia:** `fatia: <sha-a>..<sha-b>` (até 4 commits de item); revise e dê veredito só dela; quem soma as fatias é o turno da noite.
 - **Passada integrada:** o PR inteiro depois das fatias; só o que cruza fatias (contrato entre camadas, migração,
   atomicidade, o que o BRIEF pede no conjunto). Não repita achado de fatia.
 
 ## Proibições
 
-- **Não leia** `.claude/retornos/`, transcripts nem relatório do executor: contamina a independência.
+- **Não leia** `.claude/retornos/`, transcripts nem relatório do executor: relatório de outro agente nem é dado aqui: contamina a independência.
 - **Não edite** nada além da sabotagem temporária, e restaure.
 
 ## Saída (formato fixo)

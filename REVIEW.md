@@ -16,8 +16,9 @@ lógica, atomicidade, requisito da spec, segurança.
 
 ## Caminhos ignorados
 
-Gerados e baselines: `package-lock.json`, `server/public/openapi.json`, `**/__snapshots__/**`, `**/__dto-shapes__.json`,
-`*/.dependency-cruiser-known-violations.json` (só confira que o baseline não cresceu).
+Não leia linha a linha: `package-lock.json`, `server/public/openapi.json`, `*/.dependency-cruiser-known-violations.json`
+(confira só que o baseline não cresceu). Snapshot (`**/__snapshots__/**`, `**/__dto-shapes__.json`): confira que a
+mudança bate com o DTO/modelo do diff; snapshot mudado sem mudança de contrato no diff é achado.
 
 ## Zero nitpick
 
@@ -31,8 +32,8 @@ achar gap acha gap: reporte só o que afeta **corretude** ou o **requisito decla
 - **Origem.** Confira a main (`git show origin/main:<arquivo>` ou `git blame`). **Pré-existente não dá FAIL:** vai à
   caixa, um por um (`node scripts/lacunas.mjs add --classe defeito --dominio <d> --gravidade <G1..G4> --exposicao
   <E1..E4> --deteccao <silencioso|ruidoso> --certeza <verificado|inferido|assumido> [--gatilho …] --local
-  <arquivo:linha> --o-que … --evidencia … --como-provar … --pr <n>`); nit pré-existente: `--classe debito --gravidade
-  G5`. O maestro abre o trilho (OPS-007). Dúvida na origem → introduzido.
+  <arquivo:linha> --o-que … --evidencia … --como-provar … --pr <n>`); nit pré-existente: `--classe debito --dominio <d>
+  --gravidade G5`. O maestro abre o trilho (OPS-007). Dúvida na origem → introduzido.
 - **Classe.** Nomeie a classe (memória ou GAP-MAP) e liste as outras ocorrências nos arquivos do diff. A memória é
   pista: confirme no código; regra escrita (contrato, CLAUDE.md, BRIEF) vence nota velha.
 
@@ -49,5 +50,7 @@ Falha introduzida pelo PR é achado `A` (FAIL); pré-existente segue o trilho ac
 ## Melhorias (dono, 25/11)
 
 O que não é achado (débito, simplificação, teste que falta, nome que engana) vai à caixa como `M`, com os eixos da
-matriz (`--classe <debito|spec|feature>`, `--gravidade|--impacto <G3..G5>`), `arquivo:linha` lido e a consequência
-em uma frase (sem consequência = G5). **Melhoria nunca muda PASS para FAIL**; com consequência de runtime é achado.
+matriz (`--classe <debito|spec|feature> --dominio <d> --gravidade|--impacto <G3..G5> --exposicao <E1..E4> --deteccao
+<silencioso|ruidoso> --certeza <…> --local <arquivo:linha> --o-que … --evidencia … --pr <n>`), com `arquivo:linha` lido
+e a consequência em uma frase (sem consequência = G5). **Melhoria nunca muda PASS para FAIL**; com consequência de
+runtime é achado. A caixa decide o resto pela matriz: só a meta abre sessão; o resto é backlog do dono.
