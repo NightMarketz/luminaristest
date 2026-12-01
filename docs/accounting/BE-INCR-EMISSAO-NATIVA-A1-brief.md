@@ -126,7 +126,8 @@ depois o menor número de PRs de fase, um commit por item. **PR-0 vai direto na 
 | PR-C | EN-17..23 | grupos da NT 2026.005 a partir de 04/01/2027 | `npx jest src/features/accounting/models src/features/accounting/dtos --selectProjects unit` | antes de 04/01 o XML é o de hoje; nada é escrito em `simplesCalc` |
 
 Os nomes dos arquivos de teste novos são propostos; o PR que os cria fixa o comando. A Fase C do #1453 mora na
-`integration/x10a` e toca `SefazSoapClient.ts`: quem chegar depois à `main` reaplica.
+`integration/x10a` e toca `SefazSoapClient.ts`: quem chegar depois à `main` reaplica. O #1412 (aberto em 01/12) também toca
+`SefazNfeEmissor.ts` e `fakeSefaz.ts`: o PR-A parte da `main` com ele, se já tiver entrado.
 
 ### PR-0 — contrato e leitor único do A1 (direto na `main`)
 

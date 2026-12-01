@@ -5,7 +5,7 @@ dominio: "fiscal"
 titulo: "Emissão nativa com o A1 no servidor: assinador no caixa estacionado, 1º lançamento só pelo servidor e sete forks do BRIEF na recomendação; homologação de NF-e/NFC-e pode rodar antes do parecer, com três travas"
 estado: "decided"
 autorizacao: "dono, questionário (AskUserQuestion), 2026-11-28, sessão de planejamento do PR 1457: F-NE-1 → \"Estacionar (Recomendado)\"; F-NE-5 → \"Lança pelo servidor (Recomendado)\"; demais forks → \"Ratifico as sete (Recomendado)\"; F-NE-2, depois da pesquisa de concorrentes → \"Testa antes (Recomendado)\". Não é 'executa' de nada nem autoriza merge"
-atualizado: "2026-11-28"
+atualizado: "2026-12-01"
 ---
 # D-2026-11-28-EMISSAO-NATIVA-FORKS
 

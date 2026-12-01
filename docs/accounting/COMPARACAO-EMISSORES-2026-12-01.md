@@ -6,7 +6,8 @@
 > [`BE-INCR-EMISSAO-NATIVA-A1`](BE-INCR-EMISSAO-NATIVA-A1-brief.md) e atualiza a leitura do
 > [`MAPA-COBERTURA-EMISSAO-2026-10-02`](MAPA-COBERTURA-EMISSAO-2026-10-02.md) (que é anterior ao adaptador `sefaz`).
 > Grau: **V** = lido no código ou na página do fornecedor · **I** = inferido (código: deduzido; fornecedor: trecho de
-> busca ou título) · **NA** = não achado nas páginas lidas (não prova que o produto não tem).
+> busca ou título) · **NA** = não achado nas páginas lidas (não prova que o produto não tem). O **V** de fornecedor é leitura
+> feita por subagente de busca; as páginas não foram reabertas depois.
 >
 > **Em duas linhas:** sim, há bastante a fazer sem o A1: o núcleo nativo contra SEFAZ falsa, o XSD, a NT 2026.005 e,
 > principalmente, o que os emissores têm em volta da nota (telas, DANFCe, cadastro, numeração, pagamento, listagem).
@@ -20,7 +21,7 @@
 - **Copiar código.** `corvo-technology/corvo-nfse` é AGPL-3.0; a Focus é referência de desenho, nunca fornecedor
   (dono, 07/10: *"Não é pra ter conta focus, é pra usar a api deles para aprender e fazer a nossa"*).
 - **O que o estudo de 07/10 marcou como "não copiar"** ([`FOCUS-API-ESTUDO-2026-10-07`](FOCUS-API-ESTUDO-2026-10-07.md)):
-  cancelar sem os controles que o nosso cancelamento exige.
+  cancelamento de NFS-e só com justificativa; o evento e101101 exige o código `cMotivo` (1/2/9).
 - **Ser uma API de emissão para terceiros** (token, limite de requisições, webhooks para o integrador). O Luminaris é o
   ERP que emite, não um intermediário. Se o dono quiser também isso, é outro produto e outro PRE-ADR (§5).
 
@@ -41,12 +42,16 @@ Conta Azul ([checklist](https://ajuda.contaazul.com/hc/pt-br/articles/4564002357
 
 "Sem A1" não quer dizer "liberado": cada item de código continua pedindo `executa`, e os que não têm BRIEF pedem BRIEF.
 
+**O que já há de tela:** o cartão "Documentos fiscais" dentro da venda (`FiscalDocumentsSection.tsx`, montado em
+`SaleDetailPanel.tsx`), feito para a NFS-e manual. Documento de outro parceiro aparece só com a situação e o aviso
+"emissão automática": sem erro, XML nem cancelamento. Não há lista geral de notas. "Sem tela" abaixo quer dizer isso.
+
 ## 2. Antes da 1ª nota (configuração)
 
 | # | Capacidade | Emissores reais | Luminaris hoje | A1 real? | Para ficar igual |
 |---|---|---|---|---|---|
 | 1 | Subir o certificado, com recusa de vencido, CNPJ errado e senha errada | V (Focus) | Rota existe (`fiscal-certificates`); **sem tela** | Não (certificado de teste) | Tela. O envio do certificado real segue travado pelo D2 |
-| 2 | Aviso de certificado vencendo | V (Webmania consulta validade); NA aviso na Focus | EN-9 (aviso em 30 dias) | Não | Já no BRIEF |
+| 2 | Aviso de certificado vencendo | V (Webmania consulta validade); NA aviso na Focus | **Não existe** o aviso; a consulta do certificado já devolve `diasParaVencer` (`FiscalCertificateDto.ts:23`) | Não | Já no BRIEF (EN-9, 30 dias) |
 | 3 | Dados do emitente: razão social, IE, endereço, séries | V (checklist Conta Azul) | Campos no DTO (`FiscalProfileDto.ts`); **a tela não os mostra** (`fiscalProfileForm.ts`) | Não | Pôr na tela. Sem isto o emitente de NFC-e não se configura pela interface |
 | 4 | CSC e ID do token | V (Conta Azul) | Rota `nfce-cscs`; sem tela | Não | Tela. O CSC de homologação é o D3 |
 | 5 | Número inicial para quem migra de outro emissor na mesma série | V (Conta Azul; Focus permite ajustar) | **Não existe**: a sequência só nasce em 1 (`FiscalDocumentRepository.ts:301-315`) | Não | Definir "próximo número" por série, só para cima. Alternativa sem código: o cliente usar série nova |
@@ -72,12 +77,12 @@ Conta Azul ([checklist](https://ajuda.contaazul.com/hc/pt-br/articles/4564002357
 |---|---|---|---|---|---|
 | 16 | Lista de notas com filtro por período, tipo e situação | V (Webmania relatórios) | Filtra unidade, venda, status e pendências (`FiscalDocumentDto.ts:29-41`); **sem tela de lista** | Não | Filtros de período e tipo, e a tela |
 | 17 | Baixar os XMLs em lote (fechamento do mês) e backup | V (Focus por CNPJ; Webmania) | **Não existe** rota de lote | Não | Rota de exportação por período. Serve ao pacote do contador |
-| 18 | Cancelar no prazo e cancelar por substituição | V (Focus ≤ 30 min; Bling, depois do prazo é devolução) | 110111 e 110112 no servidor; sem tela; não mexe na venda nem no razão | Só a prova final | Tela que mostra o prazo e diz o que falta estornar |
+| 18 | Cancelar no prazo e cancelar por substituição | V (Focus ≤ 30 min); I (Bling: depois do prazo é devolução) | 110111 e 110112 no servidor; sem tela; não mexe na venda nem no razão | Só a prova final | Tela que mostra o prazo e diz o que falta estornar |
 | 19 | Inutilizar numeração | V (Focus, NFE.io, Webmania) | Rota (`inutilizacoes`); o front não a chama | Só a prova final | Tela |
 | 20 | Enviar a nota ao cliente por e-mail ou WhatsApp | V (Focus, PlugNotas, Webmania) | Não existe, **por decisão** (F-MCE-1 (a): fora do produto) | Não | Só muda se o dono reabrir (§6) |
 | 21 | Carta de correção (NF-e 55) | V (Focus, NFE.io, Webmania) | Só o tipo declarado na porta (`DfeEmissorPort.ts:325`) | Só a prova final | Fase 6 do BRIEF. Não vale para NFC-e |
 | 22 | Notas recebidas contra o CNPJ e manifestação | V (NFE.io, Webmania monitor) | NF-e por upload de XML; busca automática não existe | **Sim** (I: o teste com resposta falsa não prova a distribuição real) | F-PLAN-3, F-MCE-2; fora desta emissão |
-| 23 | Homologação separada da produção | V (todos) | Existe (`tpAmb` conferido por documento) | **Sim** para homologar | Fase 2 (gate humano) |
+| 23 | Homologação separada da produção | V (Focus); I (demais) | Existe (`tpAmb` conferido por documento) | **Sim** para homologar | Fase 2 (gate humano) |
 | 24 | Conciliação de NFC-e (evento ECONF) | V (Focus) | Não existe | Só a prova final | Não proposto: nenhum pedido de cliente |
 
 NFS-e e NF-e 55 continuam nas Fases 4 e 5 do BRIEF; (I) as duas também se constroem contra servidor falso sem A1 real.
@@ -94,7 +99,13 @@ O item 6 do MAPA (NFC-e "NÃO TEM") e o item 2 (assinar XML) estão superados: o
 | 5 | Esquema XSD (BRIEF PR-3) | — | D4 (ok para baixar) e `executa`; não precisa de A1 |
 | 6 | NT 2026.005 (BRIEF PR-4) | — | D5 (contador) e `executa`; não precisa de A1 |
 
-**Só o A1 real destrava:** homologação SEFAZ-SP (H-NE-1..3), produção e a busca de notas recebidas.
+**Só o A1 real destrava:** a homologação SEFAZ-SP (H-NE-2), a produção (H-NE-3) e a busca de notas recebidas.
+
+**Sem código e sem A1** (dependem do dono ou de terceiros): o parecer (H-NE-1, que não trava a homologação), as
+perguntas ao contador (D5), o ok para baixar o XSD (D4) e a autorização do cliente para os XMLs do §6.
+
+**PR aberto na mesma área:** o #1412 (DENIED substituível) mexe em `SefazNfeEmissor.ts` e em `fakeSefaz.ts`; convém
+entrar antes do PR-1. O #1409 e o #1410 (re-arme da consulta) não cobrem nenhuma linha acima.
 
 As lacunas de código achadas aqui estão na caixa: `L-20261201-124748-5bbf` (item 3), `124749-3f40` (6), `124751-4b98` (5),
 `124752-5ad3` (10), `124754-1432` (16 e 17) e `124755-48d7` (14). Os itens 8 e 12 são a `L-20261128-224204-bf10`.
