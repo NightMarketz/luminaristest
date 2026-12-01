@@ -250,8 +250,10 @@ contingência (:311-312), perfil fiscal (:461-462), cadastro fiscal do produto (
 
 ## 6. Insumos ausentes
 
-1. **Manual de Especificações Técnicas do DANFE NFC-e** (leiaute: cabeçalho, linhas de item, totais, pagamento,
-   consumidor, mensagem de homologação). Só o trecho do QR está transcrito. Baixar exige autorização do dono.
+1. **Manual do DANFE NFC-e** (leiaute: cabeçalho, linhas de item, totais, pagamento, consumidor, mensagem de
+   homologação). É o documento **D01** da transcrição do QR: "Manual de Padrões Técnicos do DANFE NFC-e e QR Code",
+   v6.0 (março/2025), Portal Nacional da NF-e, 1.887.904 bytes, com URL e sha256 no §0 de lá. Só o trecho do QR foi
+   transcrito e o PDF não está no repo. Baixar de novo exige autorização do dono.
    **Sem ele o PR-C não fecha:** o que não está no §1.3 não vira regra de leiaute.
 2. XMLs reais de NFC-e de um cliente (comparação §6.2) — dado do cliente, pede autorização, não entra no repo.
 3. Lista com fonte das rejeições mais comuns e o texto de correção (linha 15).
