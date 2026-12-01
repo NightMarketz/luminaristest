@@ -283,7 +283,7 @@ jobs:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, server-static, server-tests, server-coverage]
+    needs: [changes, server-static, server-tests, server-coverage, sast]
     if: always()
     steps:
       - name: All server jobs passed
@@ -511,15 +511,16 @@ jobs:
           fi
           echo "OK: no new zinc- added."
 
-  # SAST (D-2026-12-01-ADOCAO-REVISAO, ponto 2b). Fase de AVISO: achado vira anotação ::warning e o
-  # job sai 0 — inclusive se o semgrep ou o registry falharem (aviso alto, não vermelho). Vira
-  # bloqueante só depois da triagem do primeiro resultado (falso positivo → exclusão aqui; verdadeiro
-  # pré-existente → caixa de lacunas); a troca é tirar o `exit 0` e o `|| true` do scan.
+  # SAST (D-2026-12-01-ADOCAO-REVISAO, ponto 2b). BLOQUEANTE desde a triagem do 1º resultado (01/12,
+  # run 46577902030: 4 achados, os 4 falsos positivos, suprimidos na linha com `// nosemgrep: <regra> -- motivo`).
+  # Achado novo reprova o job e o agregador `server`: corrija, ou suprima na linha com o motivo (falso positivo)
+  # — nunca por --exclude-rule aqui, que cega a regra no repo inteiro. Falha da FERRAMENTA (semgrep/registry
+  # fora, exit > 1) continua aviso alto, não vermelho: rede instável não trava o merge.
   # Ferramenta: Semgrep CE. Motor LGPL-2.1; regras do registry sob a Semgrep Rules License v1.0 (uso
   # interno, sem redistribuir) — vale para repo público ou privado, sem GitHub Advanced Security.
-  # Alternativa: CodeQL (grátis só em repo público; privado exige GHAS). Fora do agregador `server`.
+  # Alternativa: CodeQL (grátis só em repo público; privado exige GHAS).
   sast:
-    name: SAST – semgrep (aviso)
+    name: SAST – semgrep
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes]
@@ -549,15 +550,15 @@ jobs:
             const res = r.results || [], scanned = (r.paths && r.paths.scanned || []).length;
             for (const f of res) {
               const msg = (f.extra.message || "").replace(/\r?\n/g, " ").slice(0, 400);
-              console.log(`::warning file=${f.path},line=${f.start.line},title=semgrep ${f.check_id}::${msg}`);
+              console.log(`::error file=${f.path},line=${f.start.line},title=semgrep ${f.check_id}::${msg}`);
             }
             const errs = (r.errors || []).length;
             const by = {};
             for (const f of res) by[f.check_id] = (by[f.check_id] || 0) + 1;
-            const lines = [`### SAST (aviso): ${res.length} achado(s) em ${scanned} arquivo(s) analisado(s); ${errs} erro(s) de parse`, "", "| regra | achados |", "|---|---|"];
+            const lines = [`### SAST: ${res.length} achado(s) em ${scanned} arquivo(s) analisado(s); ${errs} erro(s) de parse`, "", "| regra | achados |", "|---|---|"];
             for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) lines.push(`| ${k} | ${v} |`);
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
             console.log(`SAST: ${res.length} achado(s), ${scanned} arquivo(s) analisado(s), ${errs} erro(s).`);
             if (scanned === 0) console.log("::warning title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões.");
-          ' || echo "::warning title=SAST::falha ao ler semgrep.json"
-          exit 0
+            if (res.length > 0) { console.log("::error title=SAST::achado novo — corrija ou suprima na linha com `// nosemgrep: <regra> -- motivo`."); process.exit(1); }
+          '
