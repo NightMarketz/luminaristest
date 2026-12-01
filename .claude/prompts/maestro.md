@@ -118,6 +118,10 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
   "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número. Abaixo de cada PR,
   um achado por linha: id (`A` introduzido, `P` pré-existente) · `arquivo:linha` · classe · destino (corrigido ·
   estava errado · era intencional · não importava; vazio enquanto não se sabe).
+  PR de fase vermelho leva, logo abaixo do título, um **explicador** de até 3 linhas, escrito por você a partir do diff
+  (não do relatório de quem implementou): o fluxo que muda (entrada → o que faz → onde grava) e as camadas tocadas
+  (route/controller/service/repository/policy/schema/front). Serve para o dono ver abordagem errada cedo: ele pode
+  fechar o PR já na 1ª rodada, sem esperar a 3ª (D-2026-12-01-ADOCAO-REVISAO).
 - Perguntas pendentes (se não perguntei ainda).
 - Parado em mim fora do código: gates humanos, contador, dado externo — uma linha cada.
 - Em obra: PR em draft de branch longa (número · integração · dias em obra · CI do último push).
