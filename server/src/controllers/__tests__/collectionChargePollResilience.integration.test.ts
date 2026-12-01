@@ -16,6 +16,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
+import { CollectionChargePollScheduler } from '@/jobs/CollectionChargePollScheduler';
 
 const app = makeApp();
 const UNIT = 'unit-f5-poll-res';
@@ -279,5 +280,58 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
     o.getMode = 'ok'; o.status = 'processed'; o.status_detail = 'accredited';
     await poll();
     expect((await row(c.id)).status).toBe('PAID');
+  });
+
+  it('lacuna L-20261125-120205-670c — webhook fora do ar no abandono: o alerta é reemitido no tick seguinte e a desistência só é marcada depois da entrega', async () => {
+    // só a cobrança deste caso fica no job: as dos casos anteriores sairiam no mesmo alerta agregado
+    await prisma.collectionCharge.updateMany({ data: { deletedAt: new Date() } });
+    const c = await novaCobranca();
+    mp.orders.get(c.providerRef)!.getMode = 404;
+    for (let i = 1; i <= 2; i += 1) {
+      await poll();
+      await vencerBackoff(c.id);
+    }
+
+    const WEBHOOK = 'https://alerts.example.com/hook';
+    const anterior = process.env.ALERT_WEBHOOK_URL;
+    process.env.ALERT_WEBHOOK_URL = WEBHOOK;
+    let webhookStatus = 500;
+    const alertas: Record<string, unknown>[] = [];
+    jest.spyOn(global, 'fetch').mockImplementation((async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) !== WEBHOOK) return fakeFetch(input, init);
+      alertas.push(JSON.parse(String(init!.body)));
+      return json(webhookStatus, {});
+    }) as typeof fetch);
+    // scheduler, serviço e repositório reais: só o transporte é simulado
+    const scheduler = new CollectionChargePollScheduler({ log: { event: jest.fn() } });
+    const tick = async () => {
+      await scheduler.runOnce();
+      await new Promise((resolve) => setImmediate(resolve)); // drena a entrega
+    };
+    try {
+      await tick(); // 3º 404: o job desiste; o webhook responde 500
+      expect(alertas).toHaveLength(1);
+      expect(alertas[0]).toMatchObject({ source: 'collection_charge_poll', event: 'reconcile_summary', abandoned: 1 });
+
+      await vencerBackoff(c.id);
+      await tick(); // tick seguinte, webhook ainda fora: o alerta precisa sair de novo
+      expect(alertas).toHaveLength(2);
+      expect((await row(c.id)).pollGaveUpAt).toBeNull();
+
+      webhookStatus = 200;
+      await vencerBackoff(c.id);
+      await tick(); // entregue: agora sim a desistência é marcada
+      expect(alertas).toHaveLength(3);
+      expect((await row(c.id)).pollGaveUpAt).not.toBeNull();
+
+      const gets = getsDe(c.providerRef);
+      await vencerBackoff(c.id);
+      await tick(); // já avisado: nem consulta nem realerta
+      expect(alertas).toHaveLength(3);
+      expect(getsDe(c.providerRef)).toBe(gets);
+    } finally {
+      if (anterior === undefined) delete process.env.ALERT_WEBHOOK_URL;
+      else process.env.ALERT_WEBHOOK_URL = anterior;
+    }
   });
 });
