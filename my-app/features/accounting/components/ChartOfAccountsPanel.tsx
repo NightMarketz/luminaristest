@@ -3,6 +3,7 @@ import { ConfirmModal } from '../../../components/ui/feedback/ConfirmModal';
 import { accountingService } from '../../../lib/services/accounting.service';
 import type { CreateAccountInput } from '@/types/contracts/accounting/PostingDto.gen';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -82,22 +83,26 @@ export function ChartOfAccountsPanel({ unitId, canManage }: ChartOfAccountsPanel
   // INCR-DIM-COMPLETENESS — id of the account whose requiresDimension toggle is in flight.
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
+  const beginAccounts = useLatestRequest();
   // ── Data fetching ──────────────────────────────────────────────────────────
   const fetchAccounts = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginAccounts();
     setLoading(true);
     setError(null);
     try {
       // accountingService.getAccounts will be wired by the integration agent
       const res = await accountingService.getAccounts(unitId);
+      if (!isCurrent()) return;
       setAccounts(res.accounts);
     } catch (err) {
+      if (!isCurrent()) return;
       const msg = err instanceof Error ? err.message : tRef.current('chartOfAccounts.error.load', 'Erro ao carregar contas.');
       setError(msg);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, tRef]);
+  }, [unitId, tRef, beginAccounts]);
 
   useEffect(() => {
     void fetchAccounts();

@@ -11,6 +11,7 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { resolveGovernanceError } from './governanceError';
 import { PolicyVersionDetailModal } from './PolicyVersionDetailModal';
 import type { GovernanceScope } from './GovernanceScope';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 export interface PolicyVersionsPanelProps {
   unitId: string;
@@ -53,7 +54,9 @@ export function PolicyVersionsPanel({ unitId, governance, onAssignmentLost }: Po
   const lostRef = useRef(onAssignmentLost);
   lostRef.current = onAssignmentLost;
 
+  const beginVersions = useLatestRequest();
   const load = useCallback(async () => {
+    const isCurrent = beginVersions();
     setLoading(true);
     setError(null);
     try {
@@ -63,15 +66,17 @@ export function PolicyVersionsPanel({ unitId, governance, onAssignmentLost }: Po
         status: status || undefined,
         ownerUserId: governance?.ownerUserId, // ausente → a query não leva a chave (toQuery do serviço)
       });
+      if (!isCurrent()) return;
       setRows(list);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('policy.error.load', 'Não foi possível carregar as versões da política.'));
       if (code === 'ACCOUNTANT_NOT_ASSIGNED') lostRef.current?.();
       setError(message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, target, status, governance, tRef]);
+  }, [unitId, target, status, governance, tRef, beginVersions]);
   useEffect(() => { void load(); }, [load]);
 
   // Modo próprio: assignmentId → "contato (CRC)". Informativo — falha deixa o id abreviado.

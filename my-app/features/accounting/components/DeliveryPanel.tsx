@@ -23,6 +23,7 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { Field, UF_CODES, inputClass } from './SpedGenerationPanel';
 import { JobPicker, formatTimestamp, shortId } from './ReviewPanel';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 /** Rótulo de cada `ExportKind` que pode aparecer num manifesto: os 3 SPED do núcleo + os 6 extras (BRIEF item 12). */
 export const EXPORT_KIND_LABEL: Record<string, string> = {
@@ -57,15 +58,20 @@ export function DeliveryPanel({ unitId, onNavigateTab }: DeliveryPanelProps) {
   const [contacts, setContacts] = useState<AccountingContact[]>([]);
   const [contactsError, setContactsError] = useState<string | null>(null);
 
+  const beginContacts = useLatestRequest();
   const fetchContacts = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginContacts();
     try {
-      setContacts((await accountingContactsService.listContacts(unitId)).filter((c) => c.deletedAt === null));
+      const list = await accountingContactsService.listContacts(unitId);
+      if (!isCurrent()) return;
+      setContacts(list.filter((c) => c.deletedAt === null));
       setContactsError(null);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setContactsError(resolveErrorWithCode(err, tRef.current('delivery.error.contacts', 'Erro ao carregar os contadores.')).message);
     }
-  }, [unitId, tRef]);
+  }, [unitId, tRef, beginContacts]);
 
   useEffect(() => { void fetchContacts(); }, [fetchContacts]);
   const [historyKey, setHistoryKey] = useState(0);
@@ -523,14 +529,19 @@ function HistorySection({ unitId, contacts }: { unitId: string; contacts: Accoun
   const [detail, setDetail] = useState<DeliveryWithItems | null>(null);
   const contactById = useMemo(() => new Map(contacts.map((c) => [c.id, c])), [contacts]);
 
+  const beginHistory = useLatestRequest();
   const load = useCallback(async () => {
+    const isCurrent = beginHistory();
     try {
-      setRows((await accountingDeliveryService.list(unitId, { status: status || undefined, limit: 50 })).items);
+      const { items } = await accountingDeliveryService.list(unitId, { status: status || undefined, limit: 50 });
+      if (!isCurrent()) return;
+      setRows(items);
       setError(null);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveErrorWithCode(err, tRef.current('delivery.error.history', 'Erro ao carregar as entregas.')).message);
     }
-  }, [unitId, status, tRef]);
+  }, [unitId, status, tRef, beginHistory]);
   useEffect(() => { void load(); }, [load]);
 
   async function retry(id: string) {

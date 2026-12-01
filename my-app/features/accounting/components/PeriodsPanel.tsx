@@ -6,6 +6,7 @@ import type { GovernanceScope } from '../governance/GovernanceScope';
 import { resolveGovernanceError } from '../governance/governanceError';
 import { useActiveAssignment } from '../governance/useActiveAssignment';
 import { ActiveAssignmentBanner, activeAssignmentVars } from '../governance/ActiveAssignmentBanner';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // Fallback pt-BR labels; rendered via t(`periods.months.<n>`) / t(`periods.status.<status>`)
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -55,19 +56,23 @@ export function PeriodsPanel({ unitId, unitName, governance, onAssignmentLost }:
     return message;
   }, [tRef]);
 
+  const beginPeriods = useLatestRequest();
   const load = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginPeriods();
     setLoading(true);
     setError(null);
     try {
       const data = await accountingService.listPeriods(unitId, year, ownerUserId);
+      if (!isCurrent()) return;
       setPeriods(data);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(fail(err, tRef.current('periods.error.load', 'Erro ao carregar períodos.')));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, year, ownerUserId, tRef, fail]);
+  }, [unitId, year, ownerUserId, tRef, fail, beginPeriods]);
 
   useEffect(() => { void load(); }, [load]);
 

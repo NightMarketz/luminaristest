@@ -15,6 +15,7 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { formatBp } from '../lib/simplesGrid';
 import { formatDate } from '../lib/formatDate';
 import { Field, inputClass } from './spedFormParts';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 /** id da seção — o aviso "sem sócio no ano" do Y600 na ECF leva a ela (FE-INCR-ECF-Y600 item 7). */
 export const PARTNERS_ANCHOR = 'cadastro-socios';
@@ -101,18 +102,23 @@ export function PartnersSection({ unitId }: { unitId: string }) {
   const serverError = (err: unknown, fallbackKey: string, fallback: string) =>
     resolveErrorWithCode(err, tRef.current(fallbackKey, fallback)).message;
 
+  const beginList = useLatestRequest();
   const fetchList = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginList();
     setLoading(true);
     setError(null);
     try {
-      setLista(await partnersService.list(unitId, filtroData ? { data: filtroData } : { todas: true }));
+      const rows = await partnersService.list(unitId, filtroData ? { data: filtroData } : { todas: true });
+      if (!isCurrent()) return;
+      setLista(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveErrorWithCode(err, tRef.current('partners.error.load', 'Erro ao carregar os sócios.')).message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, filtroData, tRef]);
+  }, [unitId, filtroData, tRef, beginList]);
 
   useEffect(() => { void fetchList(); }, [fetchList]);
 

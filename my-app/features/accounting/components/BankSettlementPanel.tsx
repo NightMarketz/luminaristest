@@ -18,6 +18,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { Field, inputClass } from './SpedGenerationPanel';
 import { ProviderFeeAccountSection } from './ProviderFeeAccountSection';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const LIMIT = 20;
 const isForbidden = (err: unknown) => !!err && typeof err === 'object' && (err as { status?: number }).status === 403;
@@ -92,18 +93,22 @@ export function BankSettlementPanel({ unitId, glAccountId, onLedgerChange }: Ban
     return () => { cancelled = true; };
   }, [unitId, glAccountId]);
 
+  const beginList = useLatestRequest();
   const load = useCallback(async () => {
+    const isCurrent = beginList();
     if (!unitId || !statementId) { setItems([]); setTotal(0); return; }
     try {
       const r = await bankSettlementService.list(unitId, { statementId, status: status || undefined, page, limit: LIMIT });
+      if (!isCurrent()) return;
       setItems(r.items);
       setTotal(r.total);
       setError(null);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       if (isForbidden(err)) setForbidden(true);
       setError(resolveErrorWithCode(err, tRef.current('bankSettlement.error.load', 'Erro ao carregar as baixas.')).message);
     }
-  }, [unitId, statementId, status, page, tRef]);
+  }, [unitId, statementId, status, page, tRef, beginList]);
 
   useEffect(() => { void load(); }, [load]);
 

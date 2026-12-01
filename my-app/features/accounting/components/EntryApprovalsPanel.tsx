@@ -15,6 +15,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -233,10 +234,12 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionPeriodError, setActionPeriodError] = useState(false);
 
+  const beginQueue = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
   // Returns the freshly read rows so a caller (the 409 path) can re-point at its own row.
   const fetchAll = useCallback(async () => {
     if (!unitId) return null;
+    const isCurrent = beginQueue();
     setLoading(true);
     setError(null);
     try {
@@ -253,20 +256,22 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
         accountingService.listEntries({ unitId, limit: 200 }),
         entryApprovalsService.listPending({ unitId, page: pendingPage, limit: PENDING_PER_PAGE }),
       ]);
+      if (!isCurrent()) return null;
       const nextDrafts = all.entries.filter((e) => e.status === 'Draft');
       setDrafts(nextDrafts);
       setPending(queue.entries);
       setPendingTotal(queue.total);
       return { drafts: nextDrafts, pending: queue.entries };
     } catch (err: unknown) {
+      if (!isCurrent()) return null;
       setError(
         resolveErrorWithCode(err, tRef.current('approvals.error.load', 'Erro ao carregar a fila de aprovação.')).message,
       );
       return null;
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, tRef, pendingPage]);
+  }, [unitId, tRef, pendingPage, beginQueue]);
 
   useEffect(() => {
     void fetchAll();
