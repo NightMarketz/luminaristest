@@ -23,6 +23,8 @@ import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
 import type { AccountingScope } from '@/features/accounting/scope/AccountingScope';
 import { resolveAccountingScopeInternal } from '@/features/accounting/scope/resolveAccountingScopeInternal';
+import { SIMPLES_DAS_PROVISION_SOURCE_TYPE } from '@/features/accounting/services/SimplesApuracaoService';
+import { SOURCE_TYPE_SIMPLES_DAS } from '@/features/accounting/dtos/SourceDocumentUploadDto';
 import { maybeSyncSaleFinalized } from '@/features/accounting/sync/bridges/SaleSalesAccountingBridge';
 
 const app = makeApp();
@@ -53,25 +55,32 @@ async function prepararUnidade(unitId: string) {
   expect(perfil.status).toBe(200);
 }
 
-// Síncrono à parte: o build a frio do banco-modelo passa de 5 s e estouraria o timeout de um hook async.
-beforeAll(() => pushTestSchema());
-beforeAll(async () => {
-  const u = await prisma.user.create({ data: { name: 'l976c', username: 'l976c', email: 'l976c@test.local', password: 'x', role: 'USER' } });
+/** Dono novo com a PJ de dois estabelecimentos (mesma raiz 11.222.333: 0001-81 e 0002-62). */
+async function novoDono(username: string) {
+  const u = await prisma.user.create({ data: { name: username, username, email: `${username}@test.local`, password: 'x', role: 'USER' } });
   user = { id: u.id, username: u.username };
   const created = await request(app).post('/api/dashboard/create').set(authHeader(user)).send({ suiteKey: 'beautySalon', unit: { name: 'Matriz' } });
   expect(created.status).toBe(201);
   const byName = async (n: string) => (await prisma.dynamicTable.findFirstOrThrow({ where: { userId: user.id, internalName: n } })).id;
   tables = { sales: await byName('sales'), saleItems: await byName('saleItems'), units: await byName('units') };
-  // Mesma PJ (raiz 11.222.333), dois estabelecimentos: 0001-81 e 0002-62.
   MATRIZ = (await row('units', { name: 'Matriz', cnpj: '11222333000181' })).id;
   FILIAL = (await row('units', { name: 'Filial', cnpj: '11222333000262' })).id;
-  await prepararUnidade(MATRIZ);
-  await prepararUnidade(FILIAL);
-  // Pré-adoção da Matriz: R$ 50.000/mês de 2025-07 a 2026-05 (11 meses).
+}
+/** Pré-adoção da Matriz: R$ 50.000/mês de 2025-07 a 2026-05 (11 meses). */
+async function preAdocaoMatriz() {
   for (let i = 0; i < 11; i++) {
     const m = new Date(Date.UTC(2025, 6 + i, 1)).toISOString().slice(0, 7);
     await f().getSimplesEntradasService().upsertHistorico(scope(MATRIZ), m, { unitId: MATRIZ, receitaBrutaCents: 5_000_000 });
   }
+}
+
+// Síncrono à parte: o build a frio do banco-modelo passa de 5 s e estouraria o timeout de um hook async.
+beforeAll(() => pushTestSchema());
+beforeAll(async () => {
+  await novoDono('l976c');
+  await prepararUnidade(MATRIZ);
+  await prepararUnidade(FILIAL);
+  await preAdocaoMatriz();
   // O mesmo mês, nas duas unidades, valores distintos para "só a Matriz" e "a soma" não se confundirem.
   await venda(MATRIZ, '2026-06-10', 40_000);
   await venda(FILIAL, '2026-06-12', 30_000);
@@ -107,4 +116,56 @@ describe('L-20261121-200757-976c — Simples com PJ multiunidade (Res. CGSN 140 
     });
     expect(await prisma.simplesApuracao.count({ where: { userId: user.id } })).toBe(0);
   });
+});
+
+/**
+ * A1 da revisão do #1445 (rodada 1): o ramo idempotente do `registrarDas` gravava (documento e provisão) e só depois
+ * caía no 400 da recusa. Caso legado: o DAS foi registrado quando a PJ ainda tinha uma unidade só, com a provisão
+ * pendente; a Filial passa a vender depois. Dono próprio: o do bloco acima já nasce multiunidade.
+ */
+describe('A1 — PUT repetido do mesmo DAS com a PJ já multiunidade recusa SEM gravar', () => {
+  const putDas = (extra: Record<string, unknown> = {}) =>
+    request(app)
+      .put(`${S}/apuracoes/2026-07/das`)
+      .set(authHeader(user))
+      .send({ unitId: MATRIZ, vencimento: '2026-08-20', numeroDocumento: '07202617000000976', valorCents: 100_000, ...extra });
+  const conta = async (code: string, nature: string) =>
+    (await prisma.account.findFirst({ where: { userId: user.id, unitId: MATRIZ, code } })) ??
+    prisma.account.create({ data: { userId: user.id, unitId: MATRIZ, code, name: code, nature, acceptsEntries: true } });
+
+  beforeAll(async () => {
+    await novoDono('l976cleg');
+    await prepararUnidade(MATRIZ);
+    await preAdocaoMatriz();
+    await venda(MATRIZ, '2026-06-10', 40_000);
+    await venda(MATRIZ, '2026-07-05', 20_000);
+  }, 120_000);
+
+  it('400 nomeando a Filial, sem lançamento de provisão, sem provisaoEntryId e sem trocar o documento', async () => {
+    // (1) Só a Matriz vende: registra (200); sem as contas no perfil fiscal a provisão fica pendente.
+    const primeiro = await putDas();
+    expect(primeiro.status).toBe(200);
+    expect(primeiro.body.data.dasOficial.provisaoPendente).toBe(true);
+    // (2) A Filial do mesmo dono vende dentro da janela do RBT12.
+    await prepararUnidade(FILIAL);
+    await venda(FILIAL, '2026-06-12', 30_000);
+    // (3) A Matriz configura as contas da provisão.
+    const deducao = await conta('3.9', 'Revenue');
+    const recolher = await conta('2.1.9', 'Liability');
+    await prisma.fiscalProfile.create({
+      data: { userId: user.id, unitId: MATRIZ, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id, simplesRecolherAccountId: recolher.id },
+    });
+    const documento = await prisma.sourceDocument.create({ data: { userId: user.id, unitId: MATRIZ, sourceType: SOURCE_TYPE_SIMPLES_DAS } });
+    // (4) O mesmo número e valor de novo, agora com o documento.
+    const repetido = await putDas({ sourceDocumentId: documento.id });
+
+    const apuracao = await prisma.simplesApuracao.findFirstOrThrow({ where: { userId: user.id, unitId: MATRIZ } });
+    expect({
+      status: repetido.status,
+      nomeiaFilial: JSON.stringify(repetido.body).includes(FILIAL),
+      provisoes: await prisma.journalEntry.count({ where: { userId: user.id, sourceType: SIMPLES_DAS_PROVISION_SOURCE_TYPE } }),
+      provisaoEntryId: apuracao.provisaoEntryId,
+      sourceDocumentId: apuracao.sourceDocumentId,
+    }).toEqual({ status: 400, nomeiaFilial: true, provisoes: 0, provisaoEntryId: null, sourceDocumentId: null });
+  }, 60_000);
 });

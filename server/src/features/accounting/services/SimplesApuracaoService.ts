@@ -409,17 +409,22 @@ export class SimplesApuracaoService {
       throw new NotFoundError(`Documento de origem '${sourceDocumentId}' não encontrado nesta unidade.`);
     }
     const vigente = await this.repo.findConfirmada(scope, competencia);
+    // Item 25: o DAS do MEI registra pela mesma rota (regime 'MEI'); o gate dentro da tx relê as entradas do SIMEI.
+    const mei = await this.ehMei(scope, competencia);
+    // A montagem recusa com 400 (perfil, PJ multiunidade): roda ANTES de qualquer gravação, inclusive no ramo idempotente.
+    // A resposta é a visão desta mesma montagem — remontar depois de gravar devolveria 400 com o efeito já feito.
+    const { m, responder }: {
+      m: { calculada: ApuracaoCalculada | ApuracaoSimei; impressao: string; alertas: AlertaSimples[]; regimeApuracao?: 'COMPETENCIA' | 'CAIXA'; baseCaixa?: BaseCaixa | null; impedimentoCaixa?: ImpedimentoCaixa | null };
+      responder: () => Promise<ApuracaoSimples | ApuracaoMei>;
+    } = mei
+      ? await this.montarMei(scope, competencia).then((x) => ({ m: x, responder: () => this.visaoMei(scope, competencia, x) }))
+      : await this.montar(scope, competencia).then((x) => ({ m: x, responder: () => this.visao(scope, competencia, x) }));
     if (vigente && vigente.numeroDocumento === input.numeroDocumento && vigente.valorOficialCents === BigInt(input.valorCents)) {
       // F-SD-8 (a): o ramo idempotente aceita o documento e grava se mudou (ausente/null = mantém o atual).
       if (sourceDocumentId && sourceDocumentId !== vigente.sourceDocumentId) await this.anexarDocumento(scope, vigente, sourceDocumentId);
       await this.provisionar(scope, vigente, null);
-      return this.calcular(scope, competencia);
+      return responder();
     }
-    // Item 25: o DAS do MEI registra pela mesma rota (regime 'MEI'); o gate dentro da tx relê as entradas do SIMEI.
-    const mei = await this.ehMei(scope, competencia);
-    const m: { calculada: ApuracaoCalculada | ApuracaoSimei; impressao: string; alertas: AlertaSimples[]; regimeApuracao?: 'COMPETENCIA' | 'CAIXA'; baseCaixa?: BaseCaixa | null; impedimentoCaixa?: ImpedimentoCaixa | null } = mei
-      ? await this.montarMei(scope, competencia)
-      : await this.montar(scope, competencia);
     const bloqueio = m.alertas.filter((a) => BLOQUEANTES.includes(a.codigo));
     if (bloqueio.length > 0) {
       throw new ValidationError(`A apuração de ${competencia} não pode ser registrada: ${bloqueio.map((b) => `${b.codigo} (${b.detalhe})`).join('; ')}.`, { alertas: bloqueio });
@@ -472,7 +477,7 @@ export class SimplesApuracaoService {
       return { nova: row, anterior: atual };
     });
     await this.provisionar(scope, nova, anterior);
-    return this.calcular(scope, competencia);
+    return responder();
   }
 
   /** F-SD-8 (a): troca o documento do DAS vigente + `tax.simples_das.documento_anexado`, na mesma tx. */
