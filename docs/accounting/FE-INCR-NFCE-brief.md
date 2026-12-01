@@ -12,7 +12,11 @@ balcão da NFC-e?". Autoriza **planejar**; não é `executa`, não é merge.
 
 **Leitura do corte (a sessão adotou; o dono pode alargar):** os botões oferecidos separavam "telas e consulta" de
 "só as telas", e a resposta não escolheu. Este BRIEF cobre **só as telas** — item 2 da
-[comparação](COMPARACAO-EMISSORES-2026-12-01.md) (linhas 1, 3, 4, 6, 7, 8, 12, 13, 15, 18, 19). Fora:
+[comparação](COMPARACAO-EMISSORES-2026-12-01.md) (linhas 1, 3, 4, 6, 7, 8, 12, 13, 15, 18, 19). Entram ainda:
+a linha 2 (aviso de certificado vencendo; a tela só mostra o `diasParaVencer`, BAL-8) e a linha 11 (CPF), que
+**não é do item 2**: veio como fork porque, sem ela, a venda acima do limite e sem cliente não tem saída na tela.
+O caminho que muda o backend (F-BAL-8 (b)) só entra se o dono ratificar. Da linha 12, o **logo** no cupom não está
+no checklist: depende do leiaute (§6, insumo 1) e não há cadastro de logo levantado aqui. Fora:
 
 | Fora do corte | Onde está registrado |
 |---|---|
@@ -58,9 +62,10 @@ Grau: **V** = lido em código ou em documento nesta branch · **I** = inferido �
 | NFC-e não tem modo manual (`ManualEmissor`: `kinds: ['NFSE']`) | V |
 | `consultar`, `reenviar`, `cancelar` (`xJust` 15-255), `POST /inutilizacoes`, `GET /inutilizacoes/pendentes?unitId&kind` | V |
 | A view traz `status`, `serie`, `numero`, `chaveOuCodigo`, `authorizedAt`, `errors`, `pendencias`, `janela.cancelarAte` (NFC-e: 30 min, ou o prazo do perfil) e `contingencia{dhCont, prazoTransmissao, qrCode, urlChave}` | V |
-| A view **não** traz itens, pagamento, totais, consumidor, protocolo; QR **só** em contingência | V |
+| A view **não** traz itens, pagamento, totais, consumidor, protocolo; o QR gravado só é exposto em contingência (`contingenciaDaView`) | V |
+| Venda sem cliente a partir do limite vira `faltante` na montagem (`destNfce`, `nfeMontagem.ts:102-129`) e o preview devolve os `faltantes` do erro (`FiscalDocumentEmissionService.ts:275-304`) | I (os dois trechos lidos; o caminho não foi executado) |
 | `FiscalDocument` **não tem coluna de protocolo**; o `payloadJson` de cada tentativa (o `infNFe` montado) é persistido | V |
-| O QR e a `urlChave` da nota autorizada são gravados em `contingenciaSuplJson` (`LifecycleService` ~1718-1771); o XML só é anexado em **produção**, de forma assíncrona (~1822) | V |
+| O QR e a `urlChave` da nota autorizada são lidos do XML devolvido e gravados em `contingenciaSuplJson` nos **dois ambientes** (`LifecycleService` ~1718-1771, antes do ramo de produção); o XML só é anexado em **produção**, de forma assíncrona (~1822) | V |
 | O `payloadJson` contém emitente, itens, totais e pagamento no formato do leiaute | I (é o `infNFe`; conferir campo a campo no PR-0) |
 | Certificado: `POST` multipart `file`+`senha`; leitura devolve CNPJ, validade, `diasParaVencer`, impressão digital | V |
 | CSC: `PUT {ambiente, cscId, csc}`; só é usado no QR v2, o caminho de reserva (A1 BRIEF EN-12) | V |
@@ -101,11 +106,14 @@ simulado até existirem os itens EN-4..13 do BRIEF do A1. Todos os itens de tela
 2. **BAL-2** [real: 404/409; mock: conteúdo] `GET /api/nfe/dfe/documents/:id/cupom?unitId` devolve o modelo do
    §3.1. Rota → controller → service → repository, `canRead` na Policy, 404 para documento de outra unidade.
 3. **BAL-3** [mock] O modelo sai **do `payloadJson` da tentativa corrente** (o que foi transmitido), não é
-   recalculado da venda. Teste: editar o produto depois de emitir não muda o cupom.
+   recalculado da venda. `qrCode` e `urlChave` **não** estão no `infNFe`: saem do `contingenciaSuplJson` gravado,
+   nunca regerados (a versão v2/v3 usada é fato registrado); `protocolo`, da coluna do BAL-1. Teste: editar o produto
+   depois de emitir não muda o cupom.
 4. **BAL-4** [mock] Só imprime documento NFC-e em status autorizado ou em contingência (F-BAL-11); outro status
    → 409 com código próprio; `kind` diferente de `NFCE` → 422.
 5. **BAL-5** [real] Snapshot de shape do DTO novo; guard de path-count do openapi atualizado; nenhum `eventType`
-   de auditoria novo (rota de leitura).
+   de auditoria novo (rota de leitura). A coluna do BAL-1 não entra no payload de `dfe.authorized`; se entrar, passa
+   pela allowlist de `audit/auditCanonical.ts` na mesma mudança.
 
 ### PR-A — cadastros
 
@@ -127,6 +135,8 @@ simulado até existirem os itens EN-4..13 do BRIEF do A1. Todos os itens de tela
     que resolve; `ok:false` não deixa emitir.
 12. **BAL-12** [mock] Estados `SENT`, `PROCESSING`, `AUTHORIZED`, `AUTHORIZED_DIVERGENT`, `REJECTED`, `DENIED`,
     `PENDING_SIGNATURE`, `CONTINGENCY`, `CANCELLED` têm rótulo (pt/en) e só as ações que o servidor aceita.
+    `CANCEL_ANALYSIS` existe no enum geral (`FiscalDocumentDto.ts:187`) mas é da análise fiscal da NFS-e
+    (e101103, `DfeEmissorPort.ts:263-267`; I: uma NFC-e não chega a ele) — sem ação nem rótulo próprio nesta tela.
 13. **BAL-13** [mock] Rejeição mostra código e mensagem da SEFAZ e o botão "reenviar". Texto próprio de correção
     para as rejeições comuns **não entra** até haver lista com fonte (§6).
 14. **BAL-14** [mock] Cancelar: mostra `janela.cancelarAte`; pede justificativa de 15 a 255; confirmação
@@ -136,7 +146,7 @@ simulado até existirem os itens EN-4..13 do BRIEF do A1. Todos os itens de tela
     servidor (I); a tela só mostra o resultado.
 15. **BAL-15** [real: manual; mock: demais] Ações em `FiscalDocumentsSection` deixam de depender de
     `partner === 'manual'` (F-BAL-7); o nome do arquivo usa o `kind`.
-16. **BAL-16** [mock] Venda finalizada sem cliente identificado acima do limite aparece como `faltante`; o caminho
+16. **BAL-16** [real] Venda finalizada sem cliente identificado acima do limite aparece como `faltante`; o caminho
     de informar o consumidor segue o F-BAL-8.
 
 ### PR-C — cupom e impressão
@@ -271,7 +281,10 @@ contingência (:311-312), perfil fiscal (:461-462), cadastro fiscal do produto (
 PR-A não depende de nenhum fork e pode ser o primeiro `executa`.
 
 **Colisões com PRs abertos:** #1410 edita `FiscalDocumentsSection.tsx`, `dfe.service.ts` e os locales (PR-B);
-#1412 edita `schema.prisma` e `SefazNfeEmissor.ts` (PR-0). Quem entrar depois rebaseia.
+#1412 edita `schema.prisma` e `SefazNfeEmissor.ts` (PR-0). Quem entrar depois rebaseia. O PR-A do
+[`BE-INCR-EMISSAO-NATIVA-A1`](BE-INCR-EMISSAO-NATIVA-A1-brief.md) (EN-4..13) também mexe no `LifecycleService`, no
+emissor e no schema: o EN-11 (`nfeProc`) é o lugar natural do protocolo do BAL-1 — conferir antes de abrir o PR-0
+para não gravar o mesmo dado duas vezes.
 
 ## 9. Gates de envio [OPS-001]
 
