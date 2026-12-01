@@ -569,6 +569,20 @@ describe('contabilidade — resposta velha não sobrescreve a atual (L-20261113-
     await byUnit((u) => <AccountantAssignmentSection unitId={u} />, held, (u) => [contact(`zz-${u}`)]);
   });
 
+  it('AccountantAssignmentSection: contatos da unidade anterior chegando enquanto a nova ainda carrega', async () => {
+    silenceAll();
+    const rows = hold(accountantAssignmentsService, 'listByScope', unitArg);
+    const contacts = hold(accountingContactsService, 'listContacts', unitArg);
+    const change = mountByUnit((u) => <AccountantAssignmentSection unitId={u} />);
+    await rows.asked('A');
+    await rows.answer('A', [assignment()]);
+    await contacts.asked('A');
+    change();
+    await rows.asked('B');
+    await contacts.answer('A', [contact('zz-A')]);
+    expect(marker('A')(), 'a resposta velha apareceu na tela').toHaveLength(0);
+  });
+
   it('PolicyVersionsPanel: versões do recorte', async () => {
     silenceAll();
     const held = hold(policyVersionsService, 'list', fieldAt(0, 'status'));
