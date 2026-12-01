@@ -19,10 +19,13 @@ export type FiscalCertificateView = FiscalCertificateViewInput;
 const CTX = 'Certificado fiscal';
 
 export const fiscalCertificateService = {
-  /** `null` quando a unidade não tem certificado (o BE responde 404). Outro erro sobe como veio. */
+  /**
+   * `null` quando a unidade não tem certificado (o BE responde 404 — estado normal, sem toast: `silent`). Outro erro
+   * sobe como veio e a seção o mostra.
+   */
   async get(unitId: string): Promise<FiscalCertificateView | null> {
     try {
-      return (await apiClient.get<Envelope<FiscalCertificateView>>(`/accounting/fiscal-certificates/${encodeURIComponent(unitId)}`)).data;
+      return (await apiClient.get<Envelope<FiscalCertificateView>>(`/accounting/fiscal-certificates/${encodeURIComponent(unitId)}`, { silent: true })).data;
     } catch (e: unknown) {
       if (typeof e === 'object' && e !== null && (e as { status?: unknown }).status === 404) return null;
       throw e;

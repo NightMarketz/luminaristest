@@ -107,4 +107,23 @@ describe('FiscalCertificateSection', () => {
     render(<FiscalCertificateSection unitId="u1" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('boom');
   });
+
+  it('troca de unidade com envio em voo: a resposta da unidade antiga não aparece na nova', async () => {
+    vi.mocked(fiscalCertificateService.get).mockResolvedValue(null);
+    let resolveUpload: (v: FiscalCertificateView) => void = () => {};
+    vi.mocked(fiscalCertificateService.upload).mockReturnValue(new Promise<FiscalCertificateView>((r) => { resolveUpload = r; }));
+    const { rerender } = render(<FiscalCertificateSection unitId="uA" />);
+    await screen.findByText('Esta unidade ainda não tem certificado fiscal.');
+    pick();
+    fireEvent.change(senhaInput(), { target: { value: 'segredo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar certificado' }));
+    await waitFor(() => expect(fiscalCertificateService.upload).toHaveBeenCalledTimes(1));
+    rerender(<FiscalCertificateSection unitId="uB" />);
+    await waitFor(() => expect(fiscalCertificateService.get).toHaveBeenCalledWith('uB'));
+    await screen.findByText('Esta unidade ainda não tem certificado fiscal.');
+    resolveUpload(view({ unitId: 'uA', cnpjCertificado: 'CNPJ-DA-UNIDADE-A' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText('CNPJ-DA-UNIDADE-A')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fiscal-certificate-view')).not.toBeInTheDocument();
+  });
 });

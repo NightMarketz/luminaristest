@@ -9,6 +9,7 @@ import { nfceCscService } from '../nfceCsc.service';
  */
 vi.mock('cookies-next', () => ({ getCookie: () => 'tok-1' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
+import { notify } from '../../notifications/notify';
 
 function resp(status: number, body: unknown): Response {
   const text = JSON.stringify(body);
@@ -34,6 +35,7 @@ const certView = {
 describe('fiscalCertificateService (BAL-8)', () => {
   beforeEach(() => {
     globalThis.fetch = vi.fn();
+    vi.mocked(notify).mockClear();
   });
 
   it('get: GET /accounting/fiscal-certificates/:unitId devolve a view', async () => {
@@ -47,6 +49,8 @@ describe('fiscalCertificateService (BAL-8)', () => {
   it('get: 404 (unidade sem certificado) vira null', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(resp(404, { error: 'Esta unidade não tem certificado fiscal.' }));
     expect(await fiscalCertificateService.get('u1')).toBeNull();
+    // estado normal ("ainda sem certificado"): nenhum toast de erro
+    expect(vi.mocked(notify).mock.calls).toEqual([]);
   });
 
   it('get: erro que não é 404 sobe como veio', async () => {

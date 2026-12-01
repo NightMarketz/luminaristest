@@ -38,6 +38,9 @@ export function NfceCscSection({ unitId }: NfceCscSectionProps) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const reqRef = useRef(0);
+  // Unidade em tela: resposta de gravação de outra unidade não pode aparecer aqui.
+  const unitRef = useRef(unitId);
+  unitRef.current = unitId;
 
   const load = useCallback(async () => {
     const req = ++reqRef.current;
@@ -73,9 +76,11 @@ export function NfceCscSection({ unitId }: NfceCscSectionProps) {
     setSaveError(null);
     try {
       const saved = await nfceCscService.put(unitId, built.body);
+      if (unitRef.current !== unitId) return;
       setList((cur) => [...cur.filter((r) => r.ambiente !== saved.ambiente), saved]);
       setForm((f) => ({ ...f, cscId: '' }));
     } catch (e: unknown) {
+      if (unitRef.current !== unitId) return;
       setSaveError(resolveError(e, tRef.current('fiscalProfile.csc.error.save', 'Não foi possível salvar o CSC.')));
     } finally {
       // o CSC não sobrevive ao envio, deu certo ou não

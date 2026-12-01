@@ -37,6 +37,9 @@ export function FiscalCertificateSection({ unitId }: FiscalCertificateSectionPro
   const fileRef = useRef<HTMLInputElement>(null);
   // Troca de unidade com resposta em voo: só a última carga vale.
   const reqRef = useRef(0);
+  // Unidade em tela: resposta de envio de outra unidade não pode aparecer aqui.
+  const unitRef = useRef(unitId);
+  unitRef.current = unitId;
 
   const load = useCallback(async () => {
     const req = ++reqRef.current;
@@ -75,11 +78,13 @@ export function FiscalCertificateSection({ unitId }: FiscalCertificateSectionPro
     setUploadError(null);
     try {
       const v = await fiscalCertificateService.upload(unitId, file, { senha });
+      if (unitRef.current !== unitId) return;
       setView(v);
       setLoaded(true);
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
     } catch (e: unknown) {
+      if (unitRef.current !== unitId) return;
       setUploadError(resolveError(e, tRef.current('fiscalProfile.certificate.error.upload', 'Não foi possível enviar o certificado.')));
     } finally {
       // a senha não sobrevive ao envio, deu certo ou não

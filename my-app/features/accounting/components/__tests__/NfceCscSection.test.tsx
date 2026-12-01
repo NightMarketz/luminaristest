@@ -91,4 +91,24 @@ describe('NfceCscSection', () => {
     render(<NfceCscSection unitId="u1" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('boom');
   });
+
+  it('troca de unidade com gravação em voo: a resposta da unidade antiga não aparece na nova', async () => {
+    vi.mocked(nfceCscService.list).mockResolvedValue([]);
+    let resolvePut: (v: NfceCscView) => void = () => {};
+    vi.mocked(nfceCscService.put).mockReturnValue(new Promise<NfceCscView>((r) => { resolvePut = r; }));
+    const { rerender } = render(<NfceCscSection unitId="uA" />);
+    await screen.findByTestId('nfce-csc-homologacao');
+    fireEvent.change(ambienteField(), { target: { value: 'homologacao' } });
+    fireEvent.change(idField(), { target: { value: '7' } });
+    fireEvent.change(cscField(), { target: { value: SECRET } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar CSC' }));
+    await waitFor(() => expect(nfceCscService.put).toHaveBeenCalledTimes(1));
+    rerender(<NfceCscSection unitId="uB" />);
+    await waitFor(() => expect(nfceCscService.list).toHaveBeenCalledWith('uB'));
+    await screen.findByTestId('nfce-csc-homologacao');
+    resolvePut(row({ unitId: 'uA', cscId: '7' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(within(screen.getByTestId('nfce-csc-homologacao')).queryByText('ID 7')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('nfce-csc-homologacao')).getByText('não configurado')).toBeInTheDocument();
+  });
 });
