@@ -16,7 +16,7 @@ balcão da NFC-e?". Autoriza **planejar**; não é `executa`, não é merge.
 a linha 2 (aviso de certificado vencendo; a tela só mostra o `diasParaVencer`, BAL-8) e a linha 11 (CPF), que
 **não é do item 2**: veio como fork porque, sem ela, a venda acima do limite e sem cliente não tem saída na tela.
 O caminho que muda o backend (F-BAL-8 (b)) só entra se o dono ratificar. Da linha 12, o **logo** no cupom não está
-no checklist: o manual o deixa a critério do emissor (§3.1.1) e não há cadastro de logo levantado aqui — F-BAL-13. Fora:
+no checklist: o manual o deixa a critério do emissor (manual §3.1.1) e não há cadastro de logo levantado aqui — F-BAL-13. Fora:
 
 | Fora do corte | Onde está registrado |
 |---|---|
@@ -94,12 +94,12 @@ pagamento, totais, protocolo e o QR da emissão normal. Há um contrato de backe
 
 Do manual de QR Code, já transcrito
 ([`TRANSCRICAO-NFCe-QRCode-contingencia-2026-10-29`](fontes-oficiais/TRANSCRICAO-NFCe-QRCode-contingencia-2026-10-29.md)):
-texto "Consulte pela Chave de Acesso em", a URL de consulta e a chave em 11 blocos de 4 (§3.1.4); QR ≥ 25×25 mm;
+texto "Consulte pela Chave de Acesso em", a URL de consulta e a chave em 11 blocos de 4 (manual §3.1.4); QR ≥ 25×25 mm;
 em contingência, "EMITIDA EM CONTINGÊNCIA".
 
 O leiaute do papel, do mesmo manual:
 [`TRANSCRICAO-DANFE-NFCe-leiaute-2026-12-01`](fontes-oficiais/TRANSCRICAO-DANFE-NFCe-leiaute-2026-12-01.md) (divisões I–IX,
-papel, homologação, contingência). Os "§" citados no PR-C são do manual.
+papel, homologação, contingência).
 
 **Carga tributária** (Lei 12.741/2012, art. 1º): informar é obrigatório na venda ao consumidor, no documento **ou** em
 painel ou outro meio (art. 1º §2º; Decreto 8.264/2014, art. 4º) —
@@ -124,7 +124,8 @@ simulado até existirem os itens EN-4..13 do BRIEF do A1. Todos os itens de tela
    nunca regerados (a versão v2/v3 usada é fato registrado); `protocolo`, do que o BAL-1 gravou. Teste: editar o produto
    depois de emitir não muda o cupom.
 4. **BAL-4** [mock] Só imprime documento NFC-e em status autorizado ou em contingência (F-BAL-11); outro status
-   → 409 com código próprio; `kind` diferente de `NFCE` → 422.
+   → 409 com código próprio; `kind` diferente de `NFCE` → 422. Autorizado **sem** protocolo gravado (hoje, todo documento
+   nativo) → 409 com o motivo: não sai cupom autorizado sem protocolo (Aj. 19/16 cl. 10ª §2º).
 5. **BAL-5** [real] Snapshot de shape do DTO novo; guard de path-count do openapi atualizado; nenhum `eventType`
    de auditoria novo (rota de leitura). A coluna do BAL-1 não entra no payload de `dfe.authorized`; se entrar, passa
    pela allowlist de `audit/auditCanonical.ts` na mesma mudança.
@@ -167,39 +168,39 @@ simulado até existirem os itens EN-4..13 do BRIEF do A1. Todos os itens de tela
 
 ### PR-C — cupom e impressão
 
-17. **BAL-17** [mock] O componente de cupom desenha **somente** o modelo do §3.1 e os textos fixos que o manual manda
+17. **BAL-17** [mock] O componente de cupom desenha **somente** o modelo do §3.1 deste BRIEF e os textos fixos que o manual manda
     (constantes em português, fora do i18n traduzível). Não calcula nem completa valor e não passa dinheiro,
     quantidade ou data por `Number()`/`Date`.
-18. **BAL-18** [mock] Consulta e QR (§3.1.4, §3.1.5, §3.4): “Consulte pela Chave de Acesso em”, a URL, a chave em 11
+18. **BAL-18** [mock] Consulta e QR (manual §3.1.4, §3.1.5, §3.4): “Consulte pela Chave de Acesso em”, a URL, a chave em 11
     blocos de 4; QR ≥ 25×25 mm (22 mm de conteúdo + 3 mm de margem; acima disso, margem de 10%); biblioteca pelo
     F-BAL-3, posição pelo F-BAL-12.
-19. **BAL-19** [mock] Identificação (§3.1.7): número, série, data e hora de emissão; “Protocolo de autorização:” +
+19. **BAL-19** [mock] Identificação (manual §3.1.7): número, série, data e hora de emissão; “Protocolo de autorização:” +
     número e a data e hora da autorização (`dhRecbto`). Em contingência o protocolo é suprimido. Depende do BAL-1.
 20. **BAL-20** [mock] Imprimir e reimprimir (F-BAL-4), largura configurável 58/80 mm, margens laterais ≥ 2 mm
-    (§3.3: papel ≥ 56 mm); a folha de impressão não leva menu nem o resto da tela.
+    (manual §3.3: papel ≥ 56 mm); a folha de impressão não leva menu nem o resto da tela.
 21. **BAL-21** [mock] Impressão é o padrão; **não há** opção de dispensar na V1 (F-BAL-5).
 22. **BAL-22** [real] Comprovante não fiscal ligado a uma venda com NFC-e e entregue ao consumidor leva "NÃO É
     DOCUMENTO FISCAL". Hoje não há comprovante impresso no front (I) — o item vira guarda para quando houver.
 
 Itens do leiaute, acrescentados depois (a numeração segue, sem renumerar o PR-D):
 
-26. **BAL-26** [mock] Cabeçalho (§3.1.1): CNPJ `99.999.999/9999-99` ou CPF `999.999.999-99`, razão social, endereço
+26. **BAL-26** [mock] Cabeçalho (manual §3.1.1): CNPJ `99.999.999/9999-99` ou CPF `999.999.999-99`, razão social, endereço
     sem o país e “Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica”. A inscrição estadual não está na lista.
-27. **BAL-27** [mock] Itens (§3.1.2): Código, Descrição, Qtde, Un, Valor unit., Valor total; vírgula decimal e ponto de
+27. **BAL-27** [mock] Itens (manual §3.1.2): Código, Descrição, Qtde, Un, Valor unit., Valor total; vírgula decimal e ponto de
     milhar; `qCom` (até 4 casas) e `vUnCom` (até 10) sem arredondar.
-28. **BAL-28** [mock] Totais e pagamento (§3.1.3): “Qtde. Total de Itens” (itens distintos), “Valor Total R$”;
+28. **BAL-28** [mock] Totais e pagamento (manual §3.1.3): “Qtde. Total de Itens” (itens distintos), “Valor Total R$”;
     acréscimos e desconto só se existirem, e então “Valor a Pagar R$”; uma linha por forma de pagamento, com o nome do
     `tPag` e o valor; o troco do XML (`vTroco`), que o manual trata como obrigatório.
-29. **BAL-29** [mock] Consumidor (§3.1.6): “CONSUMIDOR CNPJ:”, “CONSUMIDOR CPF:” ou “CONSUMIDOR Id. Estrangeiro:”, com
+29. **BAL-29** [mock] Consumidor (manual §3.1.6): “CONSUMIDOR CNPJ:”, “CONSUMIDOR CPF:” ou “CONSUMIDOR Id. Estrangeiro:”, com
     nome e endereço quando estiverem no XML (obrigatórios na entrega em domicílio); sem destinatário no XML,
     “CONSUMIDOR NÃO IDENTIFICADO”.
-30. **BAL-30** [mock] Horas (§3.1.7): imprime a data e a hora **como escritas**, com o deslocamento, sem usar o fuso do
-    navegador. (I: o manual manda converter para o horário local supondo UTC; o `dhEmi` do produto já é −03:00.)
-31. **BAL-31** [mock] Homologação (§3.1.8): “EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO – SEM VALOR FISCAL”, centralizado e em
+30. **BAL-30** [mock] Horas (manual §3.1.7): imprime a data e a hora de relógio **como escritas** no XML (o deslocamento viaja no campo,
+    não vai ao papel), sem usar o fuso do navegador. (I: o manual manda converter para o horário local supondo UTC; o `dhEmi` do produto já é −03:00.)
+31. **BAL-31** [mock] Homologação (manual §3.1.8): “EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO – SEM VALOR FISCAL”, centralizado e em
     caixa alta. É o primeiro ambiente em que o cupom vai rodar.
-32. **BAL-32** [mock] Contingência (§3.1.8): “EMITIDA EM CONTINGÊNCIA” / “Pendente de autorização”, em duas linhas e em
+32. **BAL-32** [mock] Contingência (manual §3.1.8): “EMITIDA EM CONTINGÊNCIA” / “Pendente de autorização”, em duas linhas e em
     destaque, abaixo do cabeçalho **e** abaixo da identificação da nota.
-33. **BAL-33** [mock] Mensagens (§3.1.8, §3.1.9): `infAdFisco` na área fiscal e `infCpl` na do contribuinte, quando
+33. **BAL-33** [mock] Mensagens (manual §3.1.8, §3.1.9): `infAdFisco` na área fiscal e `infCpl` na do contribuinte, quando
     estiverem no XML. A tela não calcula a carga tributária; a montagem hoje não a grava (`L-20261201-141225-f7a2`).
 
 ### PR-D — contingência e inutilização
@@ -207,13 +208,13 @@ Itens do leiaute, acrescentados depois (a numeração segue, sem renumerar o PR-
 23. **BAL-23** [real] Contingência: indicador com `origem` (automática/manual) e `dhCont`; ligar exige `xJust`
     15-256; desligar não aceita `xJust`.
 24. **BAL-24** [mock] Documento em contingência mostra o prazo de transmissão e destaca o vencido (só na tela); a
-    impressão oferece a **segunda via**, com “Via do Estabelecimento” ao lado da data e hora de emissão (§3.1.8;
-    cl. 11ª).
+    impressão oferece a **segunda via**, com “Via do Estabelecimento” ao lado da data e hora de emissão (manual §3.1.8;
+    Aj. 19/16 cl. 11ª).
 25. **BAL-25** [real] Inutilização: lista os pendentes (número, série, motivo/status, `avisos`, `presuncao`);
     registrar pede faixa e justificativa, com confirmação, e **mostra os avisos antes** de enviar (E3-2 (a)).
 
 **Gates que o diff aciona:** paridade i18n pt/en em `accounting.json` (e `finance_view` no detalhe da venda;
-namespace novo entra no mesmo PR); `tsc` do server e do my-app; telas atrás de `withAuth` verificadas contra
+namespace novo entra no mesmo PR; os textos fixos do cupom ficam fora, BAL-17); `tsc` do server e do my-app; telas atrás de `withAuth` verificadas contra
 build de produção; `npm run check:arch`.
 
 **Runbook (não é item de checklist):** imprimir em impressora térmica real de 58 e 80 mm e ler o QR com um
@@ -259,7 +260,7 @@ const CupomNfceSchema = z.object({
   chave: z.string().length(44),
   urlChave: z.string(),
   qrCode: z.string(),
-  protocolo: z.object({ numero: z.string(), autorizadaEm: z.string() /* dhRecbto */ }).strict().nullable(), // null só em contingência
+  protocolo: z.object({ numero: z.string(), autorizadaEm: z.string() /* dhRecbto */ }).strict().nullable(), // null só em CONTINGENCIA (autorizado sem protocolo não gera cupom, BAL-4)
 }).strict();
 ```
 
@@ -268,7 +269,7 @@ backend.
 
 | Campo | De onde (a conferir no PR-0) |
 |---|---|
-| `totais.qtdeItens` | contagem das linhas de item |
+| `totais.qtdeItens` | contagem das linhas de item (I: o manual diz “itens distintos”) |
 | `totais.valorTotal` | `ICMSTot.vProd` (I: o manual não cita tag) |
 | `totais.acrescimos` | `vFrete` + `vSeg` + `vOutro`; null se zero |
 | `totais.desconto` | `vDesc`; null se zero |
@@ -295,15 +296,15 @@ contingência (:311-312), perfil fiscal (:461-462), cadastro fiscal do produto (
 | **F-BAL-2** | Onde guardar o protocolo | (a) coluna nova anulável; (b) dentro de `contingenciaSuplJson` (nome enganoso); (c) ler do XML (não há em homologação) | **(a)** |
 | **F-BAL-3** | Quem desenha o QR | (a) servidor devolve SVG (parte do desenho volta ao backend); (b) biblioteca nova de QR no front; (c) `bwip-js` no `my-app` — a mesma que o `server` já usa (F-DANFE-4 (b)), com o front desenhando | **(c)**. A versão de navegador da biblioteca **não foi conferida**; se não servir, (b) |
 | **F-BAL-4** | Como imprimir | (a) impressão do navegador com CSS de bobina (abre o diálogo); (b) agente local ESC/POS (é o assinador, **estacionado**); (c) PDF no servidor (reabre) | **(a)**. Impressão sem diálogo fica para quando o F-NE-1 mudar |
-| **F-BAL-5** | Entrega sem papel | (a) só impresso na V1; (b) "consumidor aceitou não imprimir", mostrando QR/chave; (c) (b) com registro do aceite; (d) impresso resumido, sem itens | **(a)**. A lei fala em **envio**, e envio está fora do produto (F-MCE-1). (d) pode vir depois: pede permissão da UF (§1.3) e pedido do consumidor, e quem aceitou pode pedir o completo depois (manual §2) |
+| **F-BAL-5** | Entrega sem papel | (a) só impresso na V1; (b) "consumidor aceitou não imprimir", mostrando QR/chave; (c) (b) com registro do aceite; (d) impresso resumido, sem itens | **(a)**. A lei fala em **envio**, e envio está fora do produto (F-MCE-1). (d) pode vir depois: pede concordância do consumidor (em SP, Portaria SRE 40/2024 art. 5º, §1.3), e quem aceitou pode pedir o completo depois (manual §2) |
 | **F-BAL-6** | Quando emitir | (a) botão separado após finalizar (espelha a NFS-e); (b) "Finalizar e emitir NFC-e" no mesmo clique, mantendo o botão para repetir; (c) emissão automática no backend ao finalizar (cruza módulos e mistura atomicidade) | **(b)**: duas chamadas feitas pela tela; falha na emissão não desfaz a venda. O comportamento do concorrente é inferido (I, linha 8) |
 | **F-BAL-7** | Ações para emissor não manual | (a) a seção existente mostra as ações pelo status e pelas `capabilities`; (b) seção própria para NFC-e | **(a)** — reuso; (b) duplica a seção |
 | **F-BAL-8** | CPF na hora | (a) só o cliente vinculado na criação da venda (venda acima do limite sem cliente fica sem saída na tela); (b) campo de CPF na emissão (§3.3, item novo de backend); (c) permitir vincular cliente depois (muda o módulo de vendas) | **(b)**, em PR de backend próprio. É o que os emissores reais oferecem (I para o momento da digitação) |
 | **F-BAL-9** | Branch | (a) `integration/nfce-balcao` própria, PR-0 direto na `main`; (b) dentro de `integration/emissao-nativa-a1` | **(a)**: as telas não dependem do certificado para entrar |
 | **F-BAL-10** | PR-0 é deste BRIEF? | (a) sim; (b) vira `BE-INCR` separado | **(a)**: são um modelo de leitura e uma coluna |
 | **F-BAL-11** | Quais status imprimem | (a) `AUTHORIZED` e `CONTINGENCY`; (b) também `AUTHORIZED_DIVERGENT` | **(a)**: no divergente, o payload local pode não ser o que a SEFAZ autorizou; a tela mostra o alerta |
-| **F-BAL-12** | Posição do QR (§3.1.5 admite as duas) | (a) centralizado, abaixo do consumidor e da identificação; (b) na lateral, ao lado deles | **(a)**: em 58 mm, um QR de 25 mm ao lado deixa uns 29 mm para o texto (I: conta de largura, não impresso) |
-| **F-BAL-13** | Logo no cupom (§3.1.1: a critério do emissor) | (a) sem logo na V1; (b) cadastro de logo da empresa em PR próprio, depois do PR-C (item novo de backend) | **(b)**: o alvo é paridade com os emissores reais (comparação, linha 12); por ser opcional, não segura o PR-C |
+| **F-BAL-12** | Posição do QR (manual §3.1.5 admite as duas) | (a) centralizado, abaixo do consumidor e da identificação; (b) na lateral, ao lado deles | **(a)**: em 58 mm, um QR de 25 mm ao lado deixa uns 29 mm para o texto (I: conta de largura, não impresso) |
+| **F-BAL-13** | Logo no cupom (manual §3.1.1: a critério do emissor) | (a) sem logo na V1; (b) cadastro de logo da empresa em PR próprio, depois do PR-C (item novo de backend) | **(b)**: o alvo é paridade com os emissores reais (comparação, linha 12); por ser opcional, não segura o PR-C |
 
 ## 5. Pendências de validação externa
 
@@ -355,7 +356,8 @@ contingência (:311-312), perfil fiscal (:461-462), cadastro fiscal do produto (
 PR-A não depende de nenhum fork e pode ser o primeiro `executa`.
 
 **Colisões com PRs abertos:** #1410 edita `FiscalDocumentsSection.tsx`, `dfe.service.ts` e os locales (PR-B);
-#1412 edita `schema.prisma` e `SefazNfeEmissor.ts` (PR-0). Quem entrar depois rebaseia. O PR-A do
+#1412 edita `schema.prisma` (PR-0) e
+`SefazNfeEmissor.ts` (a correção da `L-20261201-141225-9faa`). Quem entrar depois rebaseia. O PR-A do
 [`BE-INCR-EMISSAO-NATIVA-A1`](BE-INCR-EMISSAO-NATIVA-A1-brief.md) (EN-4..13) também mexe no `LifecycleService`, no
 emissor e no schema: o EN-11 (`nfeProc`) é o lugar natural do protocolo do BAL-1 — conferir antes de abrir o PR-0
 para não gravar o mesmo dado duas vezes.
