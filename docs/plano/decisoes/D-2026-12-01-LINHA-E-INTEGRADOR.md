@@ -73,3 +73,14 @@ As rotinas usam três skills do dono, em `~/.claude/skills/` (fora do repositór
 - Mais gasto de cota: 12 execuções por dia de cada rotina nova, quase todas curtas quando não há trabalho.
 - PC ligado e T3 aberto: as rotinas só rodam com o app em pé.
 - Integração mais viva, mais rodadas de revisão: cada correção que sobe pela pilha reabre a noite para os PRs de cima.
+
+## 6. Ficha por execução (dono: "Ligar com a ficha"; formato é leitura do agente)
+
+Cada execução de rotina termina gravando **uma linha** em `<git-common-dir>/turno/metricas-AAAA-MM.jsonl`, com a skill
+`painel-da-linha` (fora do repositório): atividade, início, fim, resultado (`trabalhou`, `nada-a-fazer`, `bloqueada`,
+`erro`, `meta-atingida`), pulados com o check que reprovou, itens abertos na fila do dono e números próprios da atividade
+(P0/P1 restantes na Linha; subidos, juntados, conflitos e re-runs no Integrador). O painel semanal junta as fichas com
+resultados medidos fora delas (PRs mergeados no GitHub, blocos de revisão, caixa de lacunas).
+
+**Mede, não barra:** a ficha não é gate nem condição de merge (regra ⛔ da bancada). Gasto de tokens fica fora.
+Maestro e Revisor ganham a ficha depois deste PR, por emenda nos prompts deles.
