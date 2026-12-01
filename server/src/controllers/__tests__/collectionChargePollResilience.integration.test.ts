@@ -181,6 +181,8 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
     const s3 = await poll();
     expect(s3.failed).toBeGreaterThanOrEqual(1);
     expect(s3.abandoned).toBe(1);
+    expect((await row(c.id)).pollGaveUpAt).toBeNull(); // só marca depois que o alerta sai
+    await getFactory().getCollectionChargeService().confirmarDesistenciaDePoll(s3.abandonedIds!);
     const r = await row(c.id);
     expect(r.status).toBe('PENDING'); // NÃO vira FAILED: o índice de uma-viva-por-título continua segurando o título
     expect(r.pollGaveUpAt).not.toBeNull();
@@ -245,6 +247,7 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
     o.getMode = 404;
     const s = await poll();
     expect(s.abandoned).toBe(1);
+    await getFactory().getCollectionChargeService().confirmarDesistenciaDePoll(s.abandonedIds!);
     const r = await row(c.id);
     expect(r.pollGaveUpAt).not.toBeNull();
     expect(r.status).toBe('PENDING');
