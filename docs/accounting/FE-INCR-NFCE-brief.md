@@ -409,10 +409,10 @@ para não gravar o mesmo dado duas vezes.
 |---|---|
 | PR-0 | `server/prisma/schema.prisma` + migração · `server/src/features/accounting/{services/FiscalDocumentLifecycleService.ts, services/FiscalDocumentEmissionService.ts, dtos/FiscalDocumentDto.ts, models/cupomNfce.ts, repositories/*FiscalDocumentRepository.ts}` · `server/src/controllers/fiscalDocumentController.ts` · `server/src/routes/{dfe.ts, docs/nfe.paths.ts}` · testes |
 | PR-CPF | `server/src/features/accounting/{dtos/FiscalDocumentDto.ts, services/FiscalDocumentEmissionService.ts, models/nfeMontagem.ts}` · `server/src/controllers/fiscalDocumentController.ts` · `server/src/routes/docs/nfe.paths.ts` · testes e snapshot de shape |
-| PR-A | `my-app/features/accounting/{AccountingView.tsx, components/**, lib/fiscalProfileForm.ts, lib/services/**}` · `my-app/public/locales/{pt,en}/accounting.json` |
-| PR-B | `my-app/features/dashboard/category-views/finance/components/sales/SaleDetailPanel.tsx` · `my-app/features/accounting/components/dfe/**` · `my-app/features/accounting/lib/services/dfe.service.ts` · locales (`accounting.json`, `finance_view.json`) |
+| PR-A | `my-app/features/accounting/{AccountingView.tsx, components/**, lib/{companyFiscalProfileForm,fiscalProfileForm}.ts}` · `my-app/lib/services/**` · `my-app/public/locales/{pt,en}/accounting.json` |
+| PR-B | `my-app/features/dashboard/category-views/finance/components/sales/SaleDetailPanel.tsx` · `my-app/features/accounting/components/dfe/**` · `my-app/lib/services/dfe.service.ts` · locales (`accounting.json`, `finance_view.json`) |
 | PR-C | `my-app/features/accounting/components/dfe/cupom/**` · `my-app/package.json` e lockfile (F-BAL-3) · locales |
-| PR-D | `my-app/features/accounting/components/dfe/**` · `lib/services/dfe.service.ts` · locales |
+| PR-D | `my-app/features/accounting/components/dfe/**` · `my-app/lib/services/dfe.service.ts` · locales |
 | PR-E | a definir no detalhamento |
 
 **Choke points (PAR-001):** `schema.prisma`, `routes/docs/*.paths.ts`, snapshot de shape dos DTOs (PR-0);
