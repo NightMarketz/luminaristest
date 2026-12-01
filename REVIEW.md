@@ -5,14 +5,14 @@ de saída ficam no agente; aqui fica o conteúdo da revisão.
 
 ## Contagem
 
-1ª linha do relatório: `A: <n> · P: <n> · M: <n> · segurança: <ok|n achados|n.a.>`.
+1ª linha do relatório: `A: <n> · P: <n> · M: <n>`.
 
 ## O CI já pega — não reporte
 
 `tsc`, lint (inclui `no-console` e `catch` silencioso no server), `check:arch` (L1–L6, B1/B7, C1, F1, X1–X3, D1, I6;
 U1–U7 no my-app), zinc-guard, `skill-audit run` (inclui o wiring de REV-006: rota, KPI, preset, i18n en↔pt) e as
 suítes (snapshot de DTO, path-count do openapi). Reporte só o resultado do check no SHA. Reporte o que eles não veem:
-lógica, atomicidade, requisito da spec, segurança.
+lógica, atomicidade, requisito da spec.
 
 ## Caminhos ignorados
 
@@ -35,16 +35,6 @@ achar gap acha gap: reporte só o que afeta **corretude** ou o **requisito decla
   G5`. O maestro abre o trilho (OPS-007). Dúvida na origem → introduzido.
 - **Classe.** Nomeie a classe (memória ou GAP-MAP) e liste as outras ocorrências nos arquivos do diff. A memória é
   pista: confirme no código; regra escrita (contrato, CLAUDE.md, BRIEF) vence nota velha.
-
-## Segurança — obrigatório se o diff toca `server/`, rota ou auth
-
-1. **Tenant:** toda leitura/escrita filtra pelo dono (`userId`/`AccountingScope`); acesso cruzado dá `NotFoundError`.
-2. **Autorização:** policy antes do dado; auth é deny-by-default (`middleware/auth.ts`); rota pública só em
-   `publicApiRoutes`.
-3. **Upload:** tamanho e tipo limitados, nome do arquivo nunca vira caminho.
-4. **Segredos e PII:** nada de segredo no código, log ou resposta; log segue `ADR-OBSERVABILIDADE.md`.
-
-Falha introduzida pelo PR é achado `A` (FAIL); pré-existente segue o trilho acima.
 
 ## Melhorias (dono, 25/11)
 

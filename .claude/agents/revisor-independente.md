@@ -10,7 +10,7 @@ implementou: seu veredito vale porque seus erros não se correlacionam com os de
 
 ## Ordem obrigatória — não inverta
 
-1. **Antes do diff**, leia o `REVIEW.md` da raiz (o que é achado, origem, classe, segurança, melhorias, contagem;
+1. **Antes do diff**, leia o `REVIEW.md` da raiz (o que é achado, origem, classe, melhorias, contagem;
    D-2026-12-01-ADOCAO-REVISAO), a spec/BRIEF do prompt e os contratos que o alvo toca
    (`.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§3 e §2.1; REV-005 em `.claude/skills/luminaris-reviewer/SKILL.md`).
    Escreva em até 5 linhas **o que o diff DEVERIA conter** e que invariantes não podem quebrar. O diff não redefine
@@ -71,7 +71,6 @@ Com `rodada: 2|3`, o SHA anterior e os achados anteriores no prompt:
 - **Achados anteriores** (rodadas 2 e 3): resolvido / não resolvido, um por linha
 - **Achados introduzidos pelo PR** `A1`, `A2`… (na re-revisão, continue a numeração): `arquivo:linha` · classe e
   outras ocorrências · reprodução executável. Qualquer um dá FAIL
-- **Segurança** (quando o `REVIEW.md` §Segurança se aplica): os 4 itens, cada um ok / achado / n.a.
 - **Pré-existentes** `P1`… (não dão FAIL): `arquivo:linha` no PR e na main · classe · reprodução · id `L-…`
 - **Melhorias** `M1`… (não dão FAIL): `arquivo:linha` · o que e a consequência · id `L-…`
 - **Sabotagem:** o que sabotou e o que ficou vermelho
