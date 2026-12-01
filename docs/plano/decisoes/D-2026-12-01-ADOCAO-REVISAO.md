@@ -39,5 +39,6 @@ atualizado: "2026-12-01"
 ## O que fica de fora
 
 - `CLAUDE.md` não muda no PR-1: o PR-0 pendente reescreve o bloco ⛔ (move a lista de exceções para
-  `CLAUDE-RAIZ-DETALHE.md`). A linha que aponta para esta decisão entra depois do PR-0, onde ele deixar a lista.
+  `CLAUDE-RAIZ-DETALHE.md`). Quando entra a linha que aponta para esta decisão (agora, com conflito certo com o PR-0,
+  ou depois dele, onde ele deixar a lista) é pergunta ao dono, na caixa como `L-20261201-042544-f93a`.
 - `.claude/skills/skill-audit/**` e `.claude/settings.json` são negados a agentes: o que precisar mudar lá volta ao dono.
