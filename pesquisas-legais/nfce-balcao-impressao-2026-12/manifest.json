@@ -1,0 +1,74 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "AJUSTE SINIEF 19/16 — Conselho Nacional de Política Fazendária CONFAZ",
+      "url": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16",
+      "url_final": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T10:37:01-03:00",
+      "sha256": "4253e31bedb7582f55fc553b3a887a986f97f49818e747ab04448a18cd32574b",
+      "arquivo": "docs/D01_AJ_019_16.html",
+      "texto": "docs/D01_AJ_019_16.txt",
+      "bytes": 124885,
+      "sha256_texto": "b1de78402389e91f73e7ca5348ae29a092a000c4e6c2fc570312ad6197e76065",
+      "captura": {
+        "anterior": {
+          "slug": "nfce-offline-caixa-serie",
+          "id": "D01",
+          "baixado_em": "2026-10-31T00:01:45-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "SEM_COMPARACAO"
+      },
+      "alertas": [
+        "há captura de 2026-10-31 (nfce-offline-caixa-serie D01), mas o texto dela não foi guardado"
+      ]
+    },
+    {
+      "id": "D02",
+      "titulo": "Portaria SRE 40 de 2024",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/Portaria-SRE-40-de-2024.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/Portaria-SRE-40-de-2024.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T10:37:01-03:00",
+      "sha256": "a2cc01b8b480ec2ad5f95718d0e0e19a5d231ff4e2b67b4435e1ae9d2022b1a8",
+      "arquivo": "docs/D02_Portaria-SRE-40-de-2024-aspx.html",
+      "texto": "docs/D02_Portaria-SRE-40-de-2024-aspx.txt",
+      "bytes": 165597,
+      "sha256_texto": "f1aac91c512f863eae7b4392049b94eb0686cc76585a447e1527fe277e1f8924",
+      "captura": {
+        "anterior": {
+          "slug": "sp-inutilizacao-nfe-nfce-2026-11",
+          "id": "D04",
+          "baixado_em": "2026-10-17T10:52:02-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "SEM_COMPARACAO"
+      },
+      "alertas": [
+        "há captura de 2026-10-17 (sp-inutilizacao-nfe-nfce-2026-11 D04), mas o texto dela não foi guardado"
+      ]
+    },
+    {
+      "id": "D03",
+      "titulo": "AJUSTE SINIEF 23/26 — Conselho Nacional de Política Fazendária CONFAZ",
+      "url": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2026/AJ023_26",
+      "url_final": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2026/AJ023_26",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T10:37:18-03:00",
+      "sha256": "f82f7051d10444760261570b1f78180ba95e3fa93f6eec49fddd2ab13cdd8581",
+      "arquivo": "docs/D03_AJ023_26.html",
+      "texto": "docs/D03_AJ023_26.txt",
+      "bytes": 55562,
+      "sha256_texto": "ced9d4efb10c30f6f82582d96647edc45ee9d94f47e27a107c2bfe387ad4b764",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "nfce-balcao-impressao-2026-12",
+  "pergunta": "NFC-e em SP: o que a tela de balcao precisa entregar ao consumidor (impressao ou meio eletronico, contingencia, cancelamento, documento nao fiscal)?",
+  "criado": "2026-12-01T10:37:00-03:00"
+}
