@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { IUser } from '../../types/User';
 import withAuth from '../../lib/hoc/withAuth';
 import { Roles } from '../../types/Role';
 import { useAuth } from '../../lib/context/AuthContext';
@@ -9,7 +8,7 @@ import { useTranslation, Trans } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
 import { getCookie } from 'cookies-next';
-import { UserService } from '../../lib/services/user.service';
+import { useUserList } from '../../features/users/hooks/useUserList';
 import { useConfirmModal } from '../../components/ui/feedback/useConfirmModal';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 
@@ -25,51 +24,16 @@ export async function getServerSideProps(context: GetServerSidePropsContext): Pr
 
 interface UserListPageProps { }
 
-interface PaginationInfo {
-  page: number;
-  limit: number;
-  totalCount: number;
-  totalPages: number;
-}
-
 function UserListPage({ }: UserListPageProps) {
   const { t } = useTranslation('common');
   const router = useRouter();
   const { user: actor } = useAuth();
   const { confirm, confirmNode } = useConfirmModal();
 
-  const [users, setUsers] = useState<IUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
-  const [pagination, setPagination] = useState<PaginationInfo | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
   const limit = 6;
-
-  // MODIFIED: fetchUsersCallback for useCallback
-  async function fetchUsersCallback(pageToFetch: number) {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await UserService.getUsers(pageToFetch, limit);
-      setUsers(data.data);
-      setPagination(data.pagination as PaginationInfo);
-      setCurrentPage(data.pagination?.page || 1);
-    } catch (err) {
-      setError(resolveErrorMessage(err, t));
-      setUsers([]);
-      setPagination(null);
-    } finally {
-      setLoading(false);
-    }
-  }
-  const fetchUsers = useCallback(fetchUsersCallback, [limit, t]);
-
-  // MODIFIED: useEffect callback extracted
-  function userListEffect() {
-    fetchUsers(currentPage);
-  }
-  useEffect(userListEffect, [fetchUsers, currentPage]);
+  const { users, loading, loadError, pagination, currentPage, setCurrentPage, reload: fetchUsers, remove } = useUserList(limit);
+  const error = loadError ? resolveErrorMessage(loadError.cause, t) : null;
+  const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   // MODIFIED: handleEditUser refactored
   function handleEditUser(userId: string) {
@@ -89,19 +53,12 @@ function UserListPage({ }: UserListPageProps) {
       confirmLabel: t('userListConfirmDeleteLabel', 'Delete'),
       variant: 'danger',
       onConfirm: async () => {
-        setLoading(true);
         setActionMessage(null);
         try {
-          await UserService.deleteUser(userId);
+          await remove(userId);
           setActionMessage({ type: 'success', text: t('userListDeleteSuccess') });
-          const newCurrentPage = (pagination?.totalPages === currentPage && users.length === 1 && currentPage > 1)
-            ? currentPage - 1
-            : currentPage;
-          fetchUsers(newCurrentPage);
         } catch (err) {
           setActionMessage({ type: 'error', text: resolveErrorMessage(err, t) });
-        } finally {
-          setLoading(false);
         }
       },
     });

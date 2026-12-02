@@ -4,7 +4,7 @@ import { getCookie } from 'cookies-next';
 import { useAuth } from '../../../lib/context/AuthContext';
 import { useTranslation } from 'next-i18next';
 import { FiCheck, FiCpu, FiMonitor, FiActivity } from 'react-icons/fi';
-import { SetupService } from '../../../lib/services/setup.service';
+import { useSetupActions } from '../hooks/useSetupActions';
 import FiscalQuestion from '../components/AiInterviewSetup/FiscalQuestion';
 import type { FiscalOnboarding } from '../hooks/useAiInterview';
 import { notifyAccountingDraft } from './accountingDraftNotice';
@@ -20,6 +20,7 @@ export default function QuickSetup() {
   const { t } = useTranslation('common');
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
+  const { fetchPresets, createDashboard } = useSetupActions();
 
   const [presets, setPresets] = useState<Preset[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,7 +57,7 @@ export default function QuickSetup() {
       setIsLoading(true);
       setLoadError(null);
       try {
-        setPresets(await SetupService.getPresets());
+        setPresets(await fetchPresets());
 
       } catch (err) {
         setLoadError((err instanceof Error ? err.message : String(err)) || t('onboardingQuickLoadError'));
@@ -66,7 +67,7 @@ export default function QuickSetup() {
     }
 
     verifyAndLoad();
-  }, [user, authLoading, router, reloadKey]);
+  }, [user, authLoading, router, reloadKey, fetchPresets]);
 
   async function handleCreateDashboard(fiscal: FiscalOnboarding) {
     if (!selectedPreset || !unitName.trim()) return;
@@ -74,7 +75,7 @@ export default function QuickSetup() {
     setIsCreating(true);
     setError(null);
     try {
-      const created = await SetupService.createDashboard({ mode: 'quick', suiteKey: selectedPreset, unit: { name: unitName.trim() }, fiscal });
+      const created = await createDashboard({ mode: 'quick', suiteKey: selectedPreset, unit: { name: unitName.trim() }, fiscal });
       notifyAccountingDraft(created.accounting, t);
 
       router.push('/dashboard');

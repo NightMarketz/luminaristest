@@ -8,7 +8,7 @@ import type { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import withAuth from '../../../lib/hoc/withAuth';
 import { CrmProvider } from '../../../lib/context/CrmContext';
 import { useCrmData, type CrmRecord } from '../../../features/crm/hooks/useCrmData';
-import { CrmService } from '../../../lib/services/crm.service';
+import { useLeadAdvance } from '../../../features/crm/hooks/useLeadAdvance';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { notify } from '../../../lib/notifications/notify';
 import { CrmLayout } from '../../../features/crm/components/CrmLayout';
@@ -34,7 +34,7 @@ function LeadDetailInner() {
   const router = useRouter();
   const leadId = String(router.query.id ?? '');
   const { loading, error, leads, stages, reload } = useCrmData();
-  const [advancing, setAdvancing] = useState(false);
+  const { advancing, advance } = useLeadAdvance(reload);
   // Set while the next stage is a `meeting` and we await the meeting date.
   const [capturingMeeting, setCapturingMeeting] = useState(false);
   // Set while the next stage is a `proposal` and we await amount/currency/win%.
@@ -53,9 +53,8 @@ function LeadDetailInner() {
 
   const runAdvance = async (meetingAt?: string, capture?: ProposalCapture) => {
     if (!lead || !nextStage) return;
-    setAdvancing(true);
     try {
-      await CrmService.advanceStage({
+      await advance({
         leadId: lead.id,
         stageId: nextStage.id,
         meetingAt: meetingAt || undefined,
@@ -63,11 +62,8 @@ function LeadDetailInner() {
         currency: capture?.currency,
         winProbability: capture?.winProbability,
       });
-      await reload();
     } catch (err) {
       notify(resolveErrorMessage(err, t), 'error', 'CRM');
-    } finally {
-      setAdvancing(false);
     }
   };
 

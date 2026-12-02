@@ -7,7 +7,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSidePropsContext, GetServerSidePropsResult, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
 import { getCookie } from 'cookies-next';
-import { UserService } from '../../lib/services/user.service';
+import { useUserActions } from '../../features/users/hooks/useUserActions';
 import type { CreateUserInput } from '@/types/contracts/users/UserDto.gen';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 
@@ -36,7 +36,7 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
   const [formData, setFormData] = useState(initialFormData);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { saving: loading, createUser } = useUserActions();
 
   function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value } = e.target;
@@ -52,7 +52,6 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
     e.preventDefault();
     setError(null);
     setSuccessMessage(null);
-    setLoading(true);
 
     const payload: CreateUserInput = {
       name: formData.name,
@@ -63,13 +62,11 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
     };
 
     try {
-      await UserService.createUser(payload);
+      await createUser(payload);
       setSuccessMessage(t('userCreatedSuccessAdmin', { name: formData.name, role: formData.role }));
       setFormData(initialFormData);
     } catch (err) {
       setError(resolveErrorMessage(err, t));
-    } finally {
-      setLoading(false);
     }
   }
 

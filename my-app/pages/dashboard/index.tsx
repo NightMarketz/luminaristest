@@ -3,7 +3,8 @@ import { getCookie, deleteCookie } from 'cookies-next';
 import { useAuth } from '../../lib/context/AuthContext';
 import type { IDynamicTable } from '../../features/dashboard/components/shared/dynamic-tables.client';
 import { useEffect, useRef, useState } from 'react';
-import { DynamicTableService } from '../../lib/services/dynamic-table.service';
+import { useDashboardTables } from '../../features/dashboard/hooks/useDashboardTables';
+import { loadDashboardTables } from '../../features/dashboard/ssr/dashboardTables.ssr';
 import { DashboardSidebar } from '../../features/dashboard/DashboardSidebar';
 import dynamic from 'next/dynamic';
 import { isNavigable } from '../../features/dashboard/category-views/shared/utils/presentationUtils';
@@ -99,6 +100,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
   const [tables, setTables] = useState<IDynamicTable[]>(allTables || []);
   const [seeding, setSeeding] = useState(false);
   const [enableDevSeed, setEnableDevSeed] = useState(false);
+  const { loadTables } = useDashboardTables();
 
   // Decide se o botão de seed deve aparecer sem precisar rebuild:
   useEffect(() => {
@@ -130,7 +132,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
         setSeeding(true);
         await runDevSeed(tables, () => { });
         window.sessionStorage.setItem('dev_seed_ran', '1');
-        const j = await DynamicTableService.getTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
+        const j = await loadTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
         if (Array.isArray(j?.data)) setTables(j.data as unknown as IDynamicTable[]);
       } catch (e: unknown) {
         console.error('Seed failed:', e);
@@ -139,20 +141,20 @@ function DashboardPage({ allTables }: DashboardPageProps) {
         setSeeding(false);
       }
     })();
-  }, [user, tables, seeding, enableDevSeed]);
+  }, [user, tables, seeding, enableDevSeed, loadTables]);
 
   useEffect(() => {
     async function fetchTables() {
       try {
         if (!user) return;
-        const body = await DynamicTableService.getTables();
+        const body = await loadTables();
         if (Array.isArray(body?.data)) {
           setTables(body.data as unknown as IDynamicTable[]);
         }
       } catch { }
     }
     fetchTables();
-  }, [user]);
+  }, [user, loadTables]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -257,7 +259,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
             try {
               setSeeding(true);
               await runDevSeed(tables, () => { });
-              const j = await DynamicTableService.getTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
+              const j = await loadTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
               if (Array.isArray(j?.data)) setTables(j.data as unknown as IDynamicTable[]);
             } catch (e: unknown) {
               console.error('Manual seed failed:', e);
@@ -284,22 +286,6 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   const { req, res } = context;
   const locale = context.locale || 'pt';
 
-  // Extract token directly from raw cookie header to avoid getCookie returning an object
-  let token: string | undefined;
-  const cookieHeader = req.headers.cookie || '';
-  const cookies = cookieHeader.split(';').map(c => c.trim());
-  const authCookie = cookies.find(c => c.startsWith('auth_token='));
-  if (authCookie) {
-    token = decodeURIComponent(authCookie.split('=')[1] || '').trim();
-    // Strip quotes if present
-    if (token.startsWith('"') && token.endsWith('"')) {
-      token = token.substring(1, token.length - 1);
-    }
-    if (!token) token = undefined;
-  }
-
-  console.log('[Dashboard SSR] Checking auth status...', { hasToken: !!token, tokenLength: token?.length });
-
   const translations = await serverSideTranslations(locale, [
     'common',
     'database',
@@ -312,7 +298,11 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     'chatMessages'
   ]);
 
-  if (!token) {
+  // Carregador de servidor (Contrato §3): lê o token do `req`, chama o serviço e devolve o desfecho.
+  // Rede fora do ar continua lançando.
+  const outcome = await loadDashboardTables(req);
+
+  if (outcome.kind === 'no-token') {
     console.log('[Dashboard SSR] No token found, redirecting to login');
     return {
       redirect: {
@@ -322,23 +312,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     };
   }
 
-  console.log('[Dashboard SSR] Validating token...');
-
-  // Token explícito (o apiClient não lê cookie sem `req`) + Cookie repassado; rede fora do ar continua lançando.
-  let body: { data?: unknown[] };
-  let status = 200;
-  try {
-    body = await DynamicTableService.getTablesSsr({ token, cookie: req.headers.cookie || '' });
-  } catch (err) {
-    const errStatus = (err as { status?: unknown } | null)?.status;
-    if (typeof errStatus !== 'number') throw err;
-    status = errStatus;
-    body = {};
-  }
-
-  console.log('[Dashboard SSR] API response status:', status);
-
-  if (status === 401 || status === 403) {
+  if (outcome.kind === 'unauthorized') {
     console.log('[Dashboard SSR] Auth failed (401/403), deleting cookie and redirecting');
     deleteCookie('auth_token', { req, res });
     return {
@@ -349,24 +323,20 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     };
   }
 
-  if (status >= 400) {
+  if (outcome.kind === 'error') {
     // Sessão válida + API com erro (5xx, 404...): redirecionar ao login só devolvia o usuário logado para "/" e
     // escondia o erro. A página mostra a falha com "tentar de novo".
     console.log('[Dashboard SSR] API request failed (not ok), rendering error state');
     return {
       props: {
         allTables: [],
-        loadError: status,
+        loadError: outcome.status,
         ...translations,
       },
     };
   }
 
-  const tables = body.data || [];
-
-  console.log('[Dashboard SSR] Found tables count:', tables.length);
-
-  if (!tables || tables.length === 0) {
+  if (outcome.kind === 'empty') {
     console.log('[Dashboard SSR] No tables, redirecting to setup');
     return {
       redirect: {
@@ -379,7 +349,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   console.log('[Dashboard SSR] Auth success, rendering dashboard');
   return {
     props: {
-      allTables: tables,
+      allTables: outcome.tables,
       ...translations,
     },
   };

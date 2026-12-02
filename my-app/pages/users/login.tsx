@@ -9,7 +9,7 @@ import { useTranslation } from 'next-i18next';
 import { setCookie } from 'cookies-next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 import { notify } from '../../lib/notifications/notify';
-import { AuthService } from '../../lib/services/auth.service';
+import { useAuthActions } from '../../features/users/hooks/useAuthActions';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
 import { FiMail, FiLock, FiAlertCircle, FiCheckCircle } from 'react-icons/fi';
 
@@ -25,7 +25,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
   const { login, isLoading: authLoading } = useAuth();
   const [formData, setFormData] = useState({ identifier: '', password: '' });
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { saving: loading, login: requestLogin } = useAuthActions();
   const [showCreatedMessage, setShowCreatedMessage] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
@@ -47,11 +47,10 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
-    setLoading(true);
     setShowCreatedMessage(false);
 
     try {
-      const result = await AuthService.login({ ...formData, rememberMe });
+      const result = await requestLogin({ ...formData, rememberMe });
 
       setCookie('auth_token', result.data.token, {
         maxAge: rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24, // 30 dias se lembrar, senão 24h
@@ -70,8 +69,6 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
 
     } catch (err) {
       setError(resolveErrorMessage(err, t));
-    } finally {
-      setLoading(false);
     }
   };
 
