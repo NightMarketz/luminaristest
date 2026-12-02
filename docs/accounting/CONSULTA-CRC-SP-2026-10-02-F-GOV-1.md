@@ -4,7 +4,7 @@
 > não enviou nada.
 > Origem: F-GOV-1 do [`BE-INCR-ACCOUNTANT-GOVERNANCE-brief.md`](BE-INCR-ACCOUNTANT-GOVERNANCE-brief.md) §1 e §7 (nó
 > [[GOV-CONTADOR]]); recomendação do plano: consultar **antes de vender "com contador incluso"**
-> ([`PLANO-POS-CONTADOR-2026-09-23.md`](PLANO-POS-CONTADOR-2026-09-23.md) linha 129). Cruza com o gate [[Z0-a]].
+> ([`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md`](RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) linha 129). Cruza com o gate [[Z0-a]].
 > **Ponto a validar pedido pelo dono (02/10):** o efeito do F-GOV-11 (a), em que o dono reabre períodos que o
 > contador cobriu ([`D-2026-10-02-GOV-CONTADOR-FORKS`](../plano/decisoes/D-2026-10-02-GOV-CONTADOR-FORKS.md)).
 > **Status 10/10/2026:** texto **aprovado pelo dono para envio** ao CRC-SP pelo canal oficial de consultas (Q4 a de

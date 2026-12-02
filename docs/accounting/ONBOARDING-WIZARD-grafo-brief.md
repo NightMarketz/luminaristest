@@ -1,5 +1,9 @@
 # PLANO EM GRAFO — Wizard de onboarding ("chatbot builder") e a cascata de integração
 
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `ONBOARDING-WIZARD-plano-grafo-brief.md`). Aqui: BRIEF em grafo do wizard de onboarding e da cascata de integração (07/09).
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
 > Produzido em sessão de planejamento, 2026-09-07, sob a autorização do dono **"Crie um planejamento
 > em grafo de dependencia"** (mesma data), sobre os 56 achados medidos no mesmo dia (superfície do
 > wizard + camada de integração; cédula na memória do projeto `chatbot-builder-wizard-status`).
@@ -472,4 +476,4 @@ contexto — não por prosa.
 Regra 1 da sessão de planejamento proíbe editar spec de outro item; por isso o master map e o
 `PROXIMOS-PASSOS` **não** foram tocados. Este arquivo nasce órfão até um fold (pendência 2 do próprio
 template). Linha sugerida para o fold, quando o dono decidir: `§5.1 · ONBOARDING-WIZARD · plano em
-grafo (24 forks pendentes) · [BRIEF](ONBOARDING-WIZARD-plano-grafo-brief.md)`.
+grafo (24 forks pendentes) · [BRIEF](ONBOARDING-WIZARD-grafo-brief.md)`.

@@ -1,7 +1,7 @@
 # FE-CONTRACT-TYPES PR-3 — achados fora de escopo (03/10/2026)
 
 > **Status:** inventário, sem decisão. Nada aqui foi feito no PR-3 (#485): o §8 do
-> [`PLANO-FE-CONTRACT-TYPES-2026-09-28.md`](PLANO-FE-CONTRACT-TYPES-2026-09-28.md) limita a migração a 7 services
+> [`DECISOES-FE-CONTRACT-TYPES-2026-09-28.md`](DECISOES-FE-CONTRACT-TYPES-2026-09-28.md) limita a migração a 7 services
 > e manda classificar as rotas que o mapeador não resolve. Cada item abaixo precisa de autorização do dono antes de
 > virar trabalho (ORCH-006). Origem: a sessão `sessao-feature` do PR-3 + a rodada 1 do review independente.
 >

@@ -220,8 +220,8 @@ melhores conhecendo o objetivo, não só a letra do pedido]
 > Todo passo herda o `_ARCHITECTURE-CONTRACT.md` — o plano não precisa repetir as regras cross-cutting, mas DEVE assumir que o implementador as aplica em cada arquivo.
 
 > **[ORCH-007] Closeout do mapa (só tarefas contábeis).** Todo plano que fecha um incremento contábil DEVE
-> incluir, como último passo, **atualizar o vault `docs/plano/`** (master map e SDD consolidado estão congelados
-> desde 2026-09-23): editar o frontmatter da nota do nó (`estado`, `estado_detalhe`, `prs`) com o ADR/merge de
+> incluir, como último passo, **atualizar o vault `docs/plano/`** (o master map e o SDD consolidado foram removidos
+> em 2026-12-02: `docs/plano/REMOVIDOS-2026-12-02.md`): editar o frontmatter da nota do nó (`estado`, `estado_detalhe`, `prs`) com o ADR/merge de
 > referência, rodar `node scripts/plano-vault.mjs check` (exit 0; o índice não é versionado), ou registrar a decisão nova em
 > `decisoes/`/`trilhos/`/`rejeitadas/`. Esse passo é do
 > **`luminaris-implementer`** (o orquestrador não edita arquivos — ORCH-001); o orquestrador só o coloca no

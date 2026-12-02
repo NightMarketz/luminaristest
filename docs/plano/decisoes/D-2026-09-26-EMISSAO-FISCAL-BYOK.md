@@ -14,7 +14,7 @@ atualizado: "2026-09-27"
 autorizado em 2026-09-27: *"Certo, planeje com granularidade e atualize a documentação com nossas decisões do fiscal"*.
 
 O plano que executa estas decisões está em
-[`PLANO-EMISSAO-FISCAL-2026-09-27.md`](../../accounting/PLANO-EMISSAO-FISCAL-2026-09-27.md). A emenda correspondente do
+[`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](../../accounting/CRITERIOS-EMISSAO-FISCAL-2026-09-27.md). A emenda correspondente do
 ADR está em [`ADR-INCR-DFE-EMISSAO-PARCEIRO.md`](../../adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md) §11.
 
 ## Decisões (fiscal)

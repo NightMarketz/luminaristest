@@ -30,13 +30,13 @@ depende_de: []
 - **Régua de testes (04/11):** passo 10 do runbook (boot relendo o binding re-chaveado) sem teste → BRIEF [`FIX-TESTES-I1B-BOOT-POS-REKEY-brief.md`](../../accounting/FIX-TESTES-I1B-BOOT-POS-REKEY-brief.md), item 1 do [[FIX-TESTES]] ([[D-2026-11-04-APRENDIZADOS-TESTES]]); sem 'executa'. Estado deste nó não muda.
 
 - [`docs/accounting/BE-INCR-ONBOARDING-FIRST-UNIT-brief.md`](../../accounting/BE-INCR-ONBOARDING-FIRST-UNIT-brief.md)
-- [`docs/accounting/ONBOARDING-WIZARD-plano-grafo-brief.md`](../../accounting/ONBOARDING-WIZARD-plano-grafo-brief.md)
+- [`docs/accounting/ONBOARDING-WIZARD-grafo-brief.md`](../../accounting/ONBOARDING-WIZARD-grafo-brief.md)
 
 ## Evidência
 
 - `docs/SDD-LUMINARIS.md:1189` → | **I1 / I1b** | **BE-INCR-ONBOARDING-FIRST-UNIT** — a primeira linha de `units` nasce no onboarding (`unit?: {name,cnpj?,type?}` no create, resposta devolve `unitId`, plugins de pipeline/estoque rodam pelo caminho de escrita) + CLI de backfill do `unitId` legado do `dev.db` (F-I1-3 → b) | BE increment ⏳ (BRIEF pronto, **forks RATIFICADOS 2026-09-07**: F-I1-1/4 (b) controller + compensação, F-I1-2 (b) `unit` obrigatório, F-I1b-1 (b) re-key como ADR de migração com B-4 antes — todos na opção COMPLETA (preferência do dono registrada 2026-09-07: "cobrir todas as lacunas, não MVP"; a recomendação 
-- [`docs/accounting/ONBOARDING-WIZARD-plano-grafo-brief.md:95`](../../accounting/ONBOARDING-WIZARD-plano-grafo-brief.md)
-- [`docs/accounting/ONBOARDING-WIZARD-plano-grafo-brief.md:148`](../../accounting/ONBOARDING-WIZARD-plano-grafo-brief.md)
+- [`docs/accounting/ONBOARDING-WIZARD-grafo-brief.md:95`](../../accounting/ONBOARDING-WIZARD-grafo-brief.md)
+- [`docs/accounting/ONBOARDING-WIZARD-grafo-brief.md:148`](../../accounting/ONBOARDING-WIZARD-grafo-brief.md)
 
 ## Linhas de origem (verbatim do SDD consolidado)
 

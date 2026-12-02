@@ -11,7 +11,7 @@
 ## 0. Contexto fixo
 
 - **Item:** nó [`I6`](../plano/nos/I6.md) — "`unitId` validado contra a tabela `units` do tenant". Plano de 07/09:
-  [`ONBOARDING-WIZARD-plano-grafo-brief.md`](ONBOARDING-WIZARD-plano-grafo-brief.md) §I6 (lacuna = achado int. 3:
+  [`ONBOARDING-WIZARD-grafo-brief.md`](ONBOARDING-WIZARD-grafo-brief.md) §I6 (lacuna = achado int. 3:
   string livre cria escopo contábil paralelo; nome previsto do BRIEF: este arquivo).
 - **Autorização:** dono, chat, 2026-10-15: *"Autorizo planejar o BRIEF do I6 — sessao-planejamento, sem código, sem
   'executa'"*. Cobre o BRIEF, o questionário dos forks D3+ e o fold da nota. **Não cobre código.**

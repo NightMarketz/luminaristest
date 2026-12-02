@@ -24,7 +24,7 @@ A lista inicial dos forks pendentes saiu do `estado_detalhe` das notas de nó, e
   com conteúdo", F-KB-9 (c)) foi feita sobre o estado velho. **Ela foi refeita** sobre o estado real (cédulas
   F-KB-6R/F-KB-9R abaixo); as respostas da 1ª rodada valem só como intenção ("conteúdo agora; os dois setores").
 - **X10i / X10a:** o F-ADN-1 já estava **superado** pela decisão (a) de 11/10 ([[D-2026-10-11-QUESTIONARIO-DONO]],
-  `EMENDAS-BRIEF-2026-10-11.md` §8) e pelo F-E8-1R = (a) de 11/10 (`BE-INCR-DFE-ASSINATURA-PLANEJAMENTO-2026-10-11.md`,
+  `EMENDAS-BRIEF-2026-10-11.md` §8) e pelo F-E8-1R = (a) de 11/10 (`BE-INCR-DFE-ASSINATURA-ANALISE-2026-10-11.md`,
   PR #635): **certificado em nuvem num PSC para os 3 DF-e; o Luminaris não guarda A1**. As respostas de hoje a
   F-ADN-1 ("pausar o ADN; pesquisar PSC"), F-ADN-2 (a) e F-ADN-3 (b) **não alteram nada**: o PSC já é o caminho, a
   pesquisa da LPSC foi feita em 11/10 (8 credenciados), e ADN-2/3 continuam sem objeto. Ver §ADN abaixo.

@@ -18,8 +18,8 @@
 > proteção de produto, não instrumento de auditoria), os consertos de implantação (`docker-compose.yml`,
 > `my-app/Dockerfile`) e este documento.
 >
-> **Regra permanente que sobrevive ao desligamento (F2b):** enquanto houver item do Bloco A do
-> `ACCOUNTING-MASTER-MAP.md` com **oráculo externo** aberto há mais de 14 dias, **não se monta
+> **Regra permanente que sobrevive ao desligamento (F2b):** enquanto houver item do Bloco A (hoje em
+> `docs/plano/gates/`; ex-`ACCOUNTING-MASTER-MAP.md`, removido) com **oráculo externo** aberto há mais de 14 dias, **não se monta
 > aparato de auditoria novo** — nem gate, nem rodada, nem mais um revisor. Hoje são **4 de 4** abertos.
 >
 > **O custo desta decisão, declarado e não arredondado:** o §4/F1(d) avaliou e **rejeitou** esta opção,

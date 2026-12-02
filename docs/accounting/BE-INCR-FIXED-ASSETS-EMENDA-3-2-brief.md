@@ -10,7 +10,7 @@
 
 ## 0. Contexto fixo
 
-- **Item:** Fase 3.2 de [`PLANO-POS-CONTADOR-2026-09-23.md:103`](PLANO-POS-CONTADOR-2026-09-23.md) — emenda do nó
+- **Item:** Fase 3.2 de [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md:103`](RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) — emenda do nó
   [`C8`](../plano/nos/C8.md) (`estado: done`; emenda aberta no `estado_detalhe`).
 - **Autorização (citável):** decisão 16 de `docs/plano/decisoes/D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE.md`
   (PR #440, lida de `origin/claude/docs-decisoes-2026-09-29` — **ainda não está em `main`**): *"Planejar
@@ -19,7 +19,7 @@
   **Cobertura:** exata — as três partes deste BRIEF são as três nomeadas na decisão. Execução: **não autorizada**.
 - **Evidência:** `docs/accounting/DOSSIE-DECISOES-2026-09-29.md` §8, linha "3.2 C8" (mesmo PR #440).
 - **Insumos consumados (fato, não rediscutir):** `ADR-INCR-FIXED-ASSETS.md`; `BE-INCR-FIXED-ASSETS-brief.md`
-  (itens 1-37; Bloco F = itens 23-25); `BE-INCR-FIXED-ASSETS-execution-plan.md` (A3, A6, passo 15); PRs #354-#356,
+  (itens 1-37; Bloco F = itens 23-25); `BE-INCR-FIXED-ASSETS-execution-record.md` (A3, A6, passo 15); PRs #354-#356,
   #366, #368; corpo do commit `0548d19a` (pausa do Bloco F).
 - **Nós vizinhos:** consome [[D3b]] (Anexo III), X4/e-Lalur (`LalurService.closeParteB`, `:825`), NF-e modo 4
   (`NfeImportService`); é consumido por [[FE-INCR-FIXED-ASSETS]] (FE fora deste BRIEF — casa separa BE/FE).

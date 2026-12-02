@@ -56,8 +56,8 @@ parecer, leia o estado real e reconcilie — **nunca** planeje em cima do doc se
    localizar o canônico contábil antes de sugerir "novo" (localiza; a evidência final é o código — CBM-001).
 5. Vault do plano (protocolo em `docs/plano/README.md`): a nota do nó (`docs/plano/nos/<ID>.md` — estado,
    `autorizacao`, `depende_de`) e **só** as notas de `docs/plano/trilhos/` (T1–T12), `rejeitadas/` e
-   `diferidos/` que a tarefa encosta — são as decisões commitadas em forma citável. Nunca o
-   `docs/SDD-LUMINARIS.md` inteiro; "master map §N" resolve em `docs/plano/_ANCORAS.md`.
+   `diferidos/` que a tarefa encosta — são as decisões commitadas em forma citável. O SDD foi removido
+   (`docs/plano/REMOVIDOS-2026-12-02.md`); "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
 
 ### ⚠️ Tensões conhecidas: doc aspiracional × decisão commitada
 
