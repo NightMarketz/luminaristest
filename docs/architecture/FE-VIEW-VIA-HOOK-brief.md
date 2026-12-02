@@ -1,0 +1,388 @@
+# BRIEF — hook entre View/página e `lib/services` (Contrato §3, regra `U10`, migração por feature)
+
+- **Data:** 2026-12-01 · **Sessão:** `sessao-planejamento` · **Lacuna:** `L-20261202-002834-7c3a` (sem nó no vault; ver §9)
+- **Medido em:** `main` = `dc761644c` (01/12/2026).
+- **Estado:** BRIEF escrito, **forks F-VH-1..7 com RATIFICAÇÃO PENDENTE**. Não é "executa": nenhuma regra ligada, o Contrato não mudou, nenhum código escrito.
+
+## TLDR (2 linhas)
+
+A medida de 01/12 confere: **11 de 26** páginas e **110 de 241** componentes de feature importam `lib/services` (121 arquivos, 169 arestas no `depcruise`). O PR-0 troca a frase do Contrato §3, liga **uma** regra nova (`U10-view-via-hook`) no `check:arch` do `my-app` e põe as 169 arestas no baseline que já existe; a migração são 7 fases, 82 dos 121 arquivos em `features/accounting`.
+Risco principal: o alcance que a decisão nomeia (`pages/**` + `features/**/components/**`) deixa de fora 11 telas que não moram em pasta `components/` (entre elas a `AccountingView.tsx`) e todo auxiliar que não é hook: uma View que chama `loadProductOptions()` passa no gate. Fechar isso é o fork F-VH-1, do dono.
+
+## 0. Contexto fixo
+
+- **Item a planejar:** lacuna `L-20261202-002834-7c3a` (`node scripts/lacunas.mjs show L-20261202-002834-7c3a`), classe `spec`, local `.claude/skills/_ARCHITECTURE-CONTRACT.md:208` (na `main` de hoje a frase está na linha 206).
+- **Autorização:** dono, chat, 01/12/2026: **"Regra estrita, em etapas"**, em resposta ao fork "View e página podem chamar `lib/services`?". A opção escolhida dizia: o Contrato §3 passa a exigir hook entre View/página e `lib/services`; baseline que só encolhe; uma sessão de planejamento para o PR-0 de contrato. Registrada no `destino` da lacuna e em `.claude/skills-archive/README.md` (PR #1468, linhas 23–27).
+  - **O que ela cobre** (grau: verificado, é o texto da opção): a regra, o baseline que só encolhe e uma sessão de planejamento para o PR-0 de contrato.
+  - **Leitura desta sessão** (grau: **inferido**): planejar também a medição e a migração por feature cabe em "em etapas" e foi o que a sessão que abriu esta pediu. Se o dono entender que a citação cobre só o PR-0, os §4 e os itens 10 a 12 do checklist ficam como proposta e pedem autorização própria.
+  - **O que ela não cobre:** executar. O PR-0 e cada fase pedem o "executa" do dono depois dos forks ratificados (ORCH-006; `D-2026-10-28-FLUXO-AUTONOMO`: o "executa" vale para o BRIEF inteiro).
+- **Insumos lidos:** `.claude/skills/_ARCHITECTURE-CONTRACT.md` §3; `my-app/.dependency-cruiser.cjs` e o baseline `.dependency-cruiser-known-violations.json`; `my-app/package.json` (scripts `check:arch*`); `docs/adr/ADR-ARCH-BOUNDARIES.md` inteiro; `my-app/eslint.gate.config.mjs`; `docs/claude-skills/GENERATION_CONTRACTS.md` (linhas 84–89); `docs/architecture/MODULE-BOUNDARIES-brief.md` (§1.3, §5.1, §7, §11); as regras arquivadas FEMOD-003/004, FEPAGE-001 e FEHOOK-003/005 (`git show origin/claude/luminaris-skills-audit-d0f9d7:<caminho>`); `my-app/features/accounting/hooks/useUnitKit.ts`; `scripts/lacunas.mjs` e `scripts/classe-risco.mjs`; `.github/CODEOWNERS`.
+- **Nós vizinhos:**
+  - [`MODULE-BOUNDARIES`](../plano/nos/MODULE-BOUNDARIES.md) (BRIEF ratificado em 24/11, frontend pendente): reserva `U8-components-no-domain-service` (`components/**` → `lib/services`, 11 arestas hoje) e `U9-cross-feature-via-public`; o PR-9.x move widgets de domínio para `features/<x>/widgets/` e o contêiner da Navbar para `features/shell/`. Mesmos choke points deste BRIEF: Contrato §3, `my-app/.dependency-cruiser.cjs`, o baseline e `ADR-ARCH-BOUNDARIES.md`. Critério do dono no §7.2 de lá: `components/` é o visual, `features/<x>/` é a lógica de frontend e chama serviço.
+  - PR #1468 (arquivamento de skills, draft): só nele existem `.claude/skills-archive/README.md` e `docs/claude-skills/GENERATION_RULES_FRONTEND.md`.
+  - 7 PRs abertos tocam `my-app/features` ou `my-app/pages` (§4.3).
+
+## 1. Medida (01/12, `dc761644c`)
+
+Grau: **verificado** (saída de comando rodado nesta sessão), salvo onde a linha diz outra coisa.
+
+### 1.1 Comandos (rodar em `my-app/`)
+
+Contagem por texto, a mesma de 01/12:
+
+```bash
+git ls-files pages | grep -cE '\.tsx?$'                                                              # 26
+git grep -lE "from ['\"](@/|(\.\./)+)lib/services" -- pages | wc -l                                  # 11
+git ls-files 'features/*/components/**' | grep -E '\.tsx?$' | grep -vc __tests__                     # 241
+git grep -lE "from ['\"](@/|(\.\./)+)lib/services" -- 'features/*/components/**' | grep -vc __tests__ # 110
+```
+
+No pathspec do git o `*` atravessa `/`: o 241 conta toda pasta `components/` em qualquer profundidade (por exemplo `features/dashboard/category-views/<x>/components/`). Só o primeiro nível (`features/<f>/components/`) dá 103 de 153.
+
+Contagem pelo grafo, a que o gate usa (arestas resolvidas, com `import type` marcado):
+
+```bash
+npx depcruise pages features components lib types --config .dependency-cruiser.cjs --output-type json | node -e '
+let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+const T=/(__tests__|\.test\.tsx?$|vitest\.setup)/,A=/^(pages\/|features\/.+\/components\/)/,S=/^lib\/services\//,o={};
+for(const m of JSON.parse(s).modules){if(!A.test(m.source)||T.test(m.source))continue;
+const k=m.source.startsWith("pages/")?"pages":m.source.split("/").slice(0,2).join("/"),e=m.dependencies.filter(d=>S.test(d.resolved||"")),v=e.filter(d=>!d.dependencyTypes.includes("type-only"));
+const t=o[k]||(o[k]={arquivos:0,importam:0,soTipo:0,arestas:0,arestasValor:0});t.arquivos++;if(e.length){t.importam++;if(!v.length)t.soTipo++;t.arestas+=e.length;t.arestasValor+=v.length}}
+console.table(o)})'
+```
+
+Depois do PR-0 a contagem corrente é uma linha: `grep -c '"name": "U10-view-via-hook"' .dependency-cruiser-known-violations.json`.
+
+### 1.2 Por feature (alcance literal: `pages/**` + `features/**/components/**`)
+
+| Grupo | Arquivos | Importam `lib/services` | Só `import type` | Arestas | Arestas de valor |
+|---|---|---|---|---|---|
+| `pages` | 26 | 11 | 0 | 11 | 11 |
+| `features/accounting` | 91 | 82 | 8 | 125 | 106 |
+| `features/crm` | 30 | 14 | 4 | 17 | 13 |
+| `features/dashboard` | 106 | 12 | 2 | 14 | 12 |
+| `features/interview` | 14 | 2 | 0 | 2 | 2 |
+| **Total** | **267** | **121** | **14** | **169** | **144** |
+
+121 = 11 páginas + 110 componentes; 169 = 11 + 158 arestas. `features/dev` e `features/documents` não têm arquivo no alcance que importe serviço.
+
+As 11 páginas (todas com import de valor, uma aresta cada): `pages/crm/leads/[id].tsx` → `crm.service`; `pages/documents/{index,create}.tsx` → `document.service`; `pages/dashboard/{index,setup}.tsx` → `dynamic-table.service`; `pages/users/{create,index,profile}.tsx` e `pages/users/edit/[id].tsx` → `user.service`; `pages/users/{login,signup}.tsx` → `auth.service`.
+
+### 1.3 As quatro variantes da regra (forks F-VH-1 e F-VH-2)
+
+Medidas com o `depcruise` real, a regra candidata somada à config do repo:
+
+| Alcance (F-VH-1) | `import type` conta (F-VH-2 a) | `import type` isento (F-VH-2 b) |
+|---|---|---|
+| **Literal** (`pages/**` + `features/**/components/**`) | 169 arestas / 121 arquivos | 144 / 107 |
+| **Por papel** (em `pages/**` e `features/**`, só hook importa) | 206 / 148 | 164 / 122 |
+
+O alcance por papel acrescenta 27 arquivos e 37 arestas:
+
+- **11 telas fora de pasta `components/`** (19 arestas, 15 de valor): `features/accounting/AccountingView.tsx` (3); `features/accounting/governance/{AccountantAssignmentSection,AssignmentModals,ClientModeBars,GovernedSaveBars,PolicyVersionDetailModal,PolicyVersionsPanel}.tsx`; `features/dashboard/DashboardSidebar.tsx`; `features/dashboard/category-views/shared/GenericTabbedView.tsx`; `features/interview/setup/{QuickSetup,TotalControlSetup}.tsx`.
+- **16 auxiliares `.ts` que não são hook** (18 arestas, 5 de valor). Com import de valor: `features/accounting/lib/{loadProductOptions,loadServiceOptions,ecfY600}.ts`, `features/dashboard/category-views/finance/services/FinanceService.ts`, `features/dev/seed/utils/ApiClient.ts`. Os outros 11 só importam tipo (`features/accounting/lib/*Form.ts`, `*Grid.ts`, `policyPayload.ts`, `governance/GovernanceScope.ts`, `features/crm/lib/reportBuilder.ts`, `features/interview/types/RightSidebarTypes.ts`).
+
+### 1.4 O que a leitura do código mostrou sobre quem pode importar
+
+- **`getServerSideProps`:** 24 das 26 páginas têm; nenhuma chama serviço dentro dele (só `serverSideTranslations`). Não há caso que peça exceção, e o `depcruise` não enxerga dentro do arquivo: uma exceção para `getServerSideProps` não seria verificável.
+- **Providers:** `lib/context/CurrencyContext.tsx` importa serviço. Está em `lib/**`, fora do alcance; é infra.
+- **`lib/dynamicTableFetch.ts`** (raiz de `lib/`) importa serviço e é importado por `features/dashboard/components/shared/dynamic-tables.client.ts` e `features/crm/lib/crmFetch.ts`.
+- **Hooks:** 65 arquivos `use*.ts(x)` em `features/**`, 34 importam serviço. Nenhum hook dentro de pasta `components/` importa serviço. As pastas de hook que já existem: `features/accounting/hooks/` (4), `features/crm/hooks/` (16), `features/dashboard/category-views/finance/hooks/`, `features/interview/hooks/` (2).
+- **Caminho indireto que o gate não vê** (grau: verificado por leitura dos imports): View → auxiliar → serviço. Hoje 7 componentes fazem isso: `CreatePayableModal`, `NfePanel`, `ServiceFiscalProfilesPanel` (via `load*Options`), `SpedGenerationPanel`, `EcfY600Editor`, `SpedEcfRealPanel` (via `ecfY600`), `OpportunityCreateModal` (via `crmFetch`).
+- **Testes:** 217 arquivos de teste em `features/**`; 123 fazem `vi.mock` de `lib/services` (accounting 78, crm 14, dashboard 17, interview 3). O mock do serviço continua valendo depois de extrair o hook, porque o hook segue chamando o serviço (grau: inferido; cada fase prova rodando a pasta).
+
+## 2. PR-0 de contrato
+
+Vai sozinho para a `main` (regra de 25/11: PR-0 de contrato segue próprio). Classe: `node scripts/classe-risco.mjs arquivos <os caminhos do §10>` → **vermelho · revisor: não (só texto)**; entra no lote do dono.
+
+### 2.1 Redação nova do §3 (`.claude/skills/_ARCHITECTURE-CONTRACT.md`, hoje linha 206)
+
+Frase de hoje:
+
+> **Service layer.** Componentes/hooks chamam `lib/services/*.service.ts` (que usa `apiClient`), **nunca** `fetch`/`apiClient` direto no componente/hook. Tipos de retorno explícitos; tipos locais (não importar tipos do backend); zero `any` em retornos.
+
+Texto proposto (dois itens no lugar de um; os trechos entre colchetes dependem do fork citado):
+
+> - [ ] **Service layer.** Hooks chamam `lib/services/*.service.ts` (que usa `apiClient`), **nunca** `fetch`/`apiClient` direto no componente/hook/página. Tipos de retorno explícitos; tipos locais (não importar tipos do backend); zero `any` em retornos.
+> - [ ] **Hook entre a tela e o serviço** (dono, 01/12/2026: "Regra estrita, em etapas"). Quem importa `lib/services/**`:
+>   - **Pode:** hook de feature, isto é, arquivo `use<Nome>.ts(x)` em `features/<x>/**` fora de pasta `components/`; `lib/**` (infra: `lib/context`, `lib/hooks`, o próprio `lib/services`); arquivo de teste.
+>   - **Não pode:** arquivo de `my-app/pages/**` e arquivo de `my-app/features/**/components/**` [F-VH-1 b: todo arquivo de `pages/**` e `features/**` que não seja hook]. A página e a View recebem do hook o estado (`data`, `loading`, `error`) e as ações; não chamam o serviço.
+>   - [Só com F-VH-1 a: **fora do alcance** fica o arquivo de `features/**` que não está em pasta `components/` nem é hook (View na raiz da feature, `governance/`, `setup/`, `lib/`, `services/`); o gate não o cobra.]
+>   - `getServerSideProps` não é exceção: fica com `serverSideTranslations`.
+>   - [F-VH-2 b: `import type` de `lib/services` é livre; a regra olha chamada, não tipo.]
+>   - `components/**` compartilhado tem regra própria (`U8`, `ADR-MODULE-BOUNDARIES`).
+>   - Gate: `U10-view-via-hook` no `npm run check:arch` do `my-app`. O que já violava em 01/12/2026 está no baseline, que só encolhe: arquivo novo nasce conforme, e arquivo movido ou renomeado conta como novo.
+
+A primeira frase só troca "Componentes/hooks chamam" por "Hooks chamam" e acrescenta "página" à lista de quem não usa `fetch`/`apiClient` (o que `U1` e `R2b` já cobram em `pages/`); o alcance de `fetch` em `lib/**` continua como está (`R2b`: `lib/**` é infra e fica fora).
+
+Fora do que foi ratificado, e por isso fora do texto: a página ter de compor uma `<Name>View` por `dynamic import` (o resto da FEPAGE-001). O mínimo é a página chamar um hook.
+
+### 2.2 Onde a frase antiga mora (todos entram no PR-0)
+
+| Arquivo | O que muda |
+|---|---|
+| `.claude/skills/_ARCHITECTURE-CONTRACT.md:206` | o texto do §2.1 |
+| `my-app/.dependency-cruiser.cjs:15` | comentário da `U1` ("página/feature/componente chama `lib/services`") e a regra nova |
+| `my-app/.dependency-cruiser-known-violations.json` | entradas da `U10` (só acréscimo) |
+| `my-app/eslint.gate.config.mjs:38`, `:61`, `:69` | mensagens da `R2`/`R2b` ("Componentes/hooks chamam um `*.service.ts`") passam a dizer "o hook chama"; nenhuma regra de ESLint muda |
+| `docs/claude-skills/GENERATION_CONTRACTS.md:84`, `:89` | "fetch in component with hooks" vira "hook chama o serviço; a View consome o hook" |
+| `docs/adr/ADR-ARCH-BOUNDARIES.md` | linha `U10` na tabela do §2 e emenda datada (§5 de lá): baseline antes/depois e a prova de que morde |
+| `my-app/CLAUDE.md` | um gate rápido novo, com o comando do §1.1 |
+| `.claude/skills-archive/README.md`, `docs/claude-skills/GENERATION_RULES_FRONTEND.md` | **só se o #1468 já estiver na `main`**: tirar "até o PR de contrato entrar, vale o Contrato como está" e apontar FEMOD-003/FEPAGE-001 para a `U10` |
+
+Tocar `.claude/skills/**` exige `node .claude/skills/skill-audit/skill-audit.mjs run` com 0 findings.
+
+## 3. Gate mecânico
+
+### 3.1 Uma regra no gate que já existe
+
+A `U10` entra em `forbidden` de `my-app/.dependency-cruiser.cjs`. Nada mais muda no mecanismo: mesmo comando (`npm run check:arch`), mesmo arquivo de baseline, mesmo `--ignore-known`, mesmo passo de CI. É a exceção já ratificada ao CLAUDE.md §⛔ (`ADR-ARCH-BOUNDARIES` §4).
+
+```js
+// Alcance literal (F-VH-1 a), import type contando (F-VH-2 a): 169 arestas em 01/12/2026.
+{
+  name: 'U10-view-via-hook',
+  severity: 'error',
+  comment: 'Contrato §3 (dono, 01/12/2026): página e componente de feature não importam lib/services; o hook importa.',
+  from: { path: ['^pages/', '^features/.+/components/'], pathNot: TEST },
+  to: { path: '^lib/services/' },
+  // F-VH-2 b: to: { path: '^lib/services/', dependencyTypesNot: ['type-only'] }                       → 144
+  // F-VH-1 b: from: { path: '^(pages|features)/', pathNot: [TEST, '(^|/)use[A-Z][^/]*\\.tsx?$'] }    → 206 (164 com F-VH-2 b)
+},
+```
+
+- **`path` em lista, não em alternância aninhada.** A forma `'^(pages/|features/(.+/)?components/)'` o `depcruise` 18.8 recusa ("unsafe regular expression. Bailing out"); verificado.
+- **Nome `U10`:** `U8` e `U9` são do `ADR-MODULE-BOUNDARIES`.
+- **`import type` existe no grafo** porque a config tem `tsPreCompilationDeps: true`; `dependencyTypesNot: ['type-only']` no `to` funciona (verificado: 169 → 144).
+
+### 3.2 Baseline
+
+- Gerado no PR-0 por `npm run check:arch:baseline` (o script que já existe). Hoje o arquivo tem 23 entradas (`U2` 1, `U3` 18, `U7` 4); sai com 23 + N, N conforme a tabela do §1.3.
+- **Condição do PR-0:** o diff do baseline só acrescenta entradas com `"name": "U10-view-via-hook"`. Qualquer outra linha nova é violação absorvida de carona e reprova o PR.
+- **O baseline é por aresta** (`from` + `to` + regra). Mover ou renomear um arquivo cria aresta nova, e o `check:arch` falha: quem move, migra. Vale para o PR-9.x do `MODULE-BOUNDARIES` (F-VH-5).
+- **"Só encolhe" hoje é convenção:** o `check:arch` barra aresta nova; quem regenera o baseline absorve o que quiser, e o que segura é o `CODEOWNERS` do arquivo (`.github/CODEOWNERS:33-34`) e o diff do PR. Trava mecânica é mais do que uma regra neste gate: fork F-VH-4.
+
+### 3.3 Prova de que morde (vai na emenda do ADR, com a saída colada)
+
+1. Com a regra ligada e o baseline gerado: `npm run check:arch` → verde.
+2. Planta: acrescentar `import { userService } from '../lib/services/user.service'` em `pages/index.tsx` (página que hoje não importa serviço) → `npm run check:arch` falha citando `U10-view-via-hook` e o arquivo. Reverter.
+3. Contraprova: o mesmo import num hook (`features/accounting/hooks/useUnitKit.ts` já importa) → verde.
+4. Se F-VH-2 b: planta com `import type { X }` → verde; planta com `import { type X }` (só especificador de tipo) → registrar o que o `depcruise` responde. Se falhar, o texto do Contrato diz "use `import type`".
+
+## 4. Migração por feature
+
+### 4.1 Forma do hook (contrato de saída, §5.2) e regra de corte
+
+Cada item de fase é **um arquivo de tela** (ou um grupo que divide o mesmo hook) e vira **um commit** com o id do item no título. O commit: cria ou estende o hook em `features/<x>/hooks/`, troca a chamada na tela pelo hook, **remove do baseline as arestas daquele arquivo** e ajusta o teste da tela se ele mocava o serviço por um caminho que mudou. Sem mudança de comportamento: nenhuma rota, DTO, texto ou layout muda.
+
+### 4.2 Fases (alcance literal; 121 arquivos, 169 arestas)
+
+Branch `integration/view-via-hook` (ou duas, F-VH-6); um PR por fase, em draft até o CI ficar verde.
+
+| Fase | Conteúdo | Arquivos | Só tipo | Arestas | Classe |
+|---|---|---|---|---|---|
+| 1 | `pages/**` (11) e `features/interview/components` (2) | 13 | 0 | 13 | verde |
+| 2 | `features/crm/components` (14) e `features/dashboard/**/components` (12) | 26 | 6 | 31 | verde |
+| 3 | accounting: razão, plano de contas, períodos, demonstrativos, dimensões, aprovações | 19 | 1 | 22 | vermelho, revisor |
+| 4 | accounting: a pagar, a receber, cobrança, contrapartes, bancos | 14 | 0 | 27 | vermelho, revisor |
+| 5 | accounting: imobilizado, LALUR, sócios | 14 | 1 | 22 | vermelho, revisor |
+| 6 | accounting: Simples, parâmetros legais, perfil fiscal, apuração | 16 | 1 | 23 | vermelho, revisor |
+| 7 | accounting: NF-e, DF-e, SPED, entrega, revisão, kit; **fechamento** | 19 | 5 | 31 | vermelho, revisor |
+| | **Total** | **121** | **14** | **169** | |
+
+Classe medida por `node scripts/classe-risco.mjs arquivos <caminho>`: `my-app/pages/**`, `features/{interview,crm,dashboard}/**` → verde; `my-app/features/accounting/**` → vermelho, revisor obrigatório (tela fiscal/contábil), no turno da noite em fatias de até 4 commits.
+
+Arquivos de cada fase de accounting (todos em `features/accounting/components/`):
+
+- **Fase 3:** `AgingPanel`, `BalanceSheetPanel`, `CashForecastPanel`, `ChartOfAccountsPanel`, `CloseExerciseModal`, `DFCPanel`, `DailyJournalPanel`, `IncomeStatementPanel`, `JournalEntriesPanel`, `JournalEntryModal`, `LedgerPanel`, `PeriodComparisonPanel`, `PeriodsPanel`, `ReconciliationMatchModal`, `ReconciliationPanel`, `TrialBalanceTable`, `DimensionReports`, `DimensionsPanel`, `EntryApprovalsPanel`.
+- **Fase 4:** `AccountsPayablePanel`, `AccountsReceivablePanel`, `BankSettlementPanel`, `ChargeReceivableModal`, `CollectionChargeParts`, `CollectionChargesList`, `CounterpartiesPanel`, `CreateCounterpartyModal`, `CreatePayableModal`, `CreateReceivableModal`, `PaymentProviderPanel`, `ProviderFeeAccountSection`, `ReceivableChargesDrawer`, `ReconcilePendingPanel`.
+- **Fase 5:** `DepreciationRatesSection`, `FixedAssetAccountSelect`, `FixedAssetAccountsSection`, `FixedAssetClassesSection`, `FixedAssetCommandModals`, `FixedAssetFormModal`, `FixedAssetsPanel`, `FixedAssetsSection`, `PartnersSection`, `LalurEntryModal`, `LalurMovementModal`, `LalurPanel`, `LalurParteBModal`, `LalurParteBMovementsSection`.
+- **Fase 6:** `SimplesAliquotasSection`, `SimplesApuracaoDetalhe`, `SimplesApuracaoPanel`, `SimplesDasRegistro`, `SimplesDasnSimeiModal`, `SimplesDefisModal`, `SimplesHistoricoModal`, `SimplesParceriasPanel`, `SimplesSegregacaoSection`, `LegalParametersPanel`, `MeiEnquadramentoSection`, `RecalcJobsSection`, `PresumidoServicosSection`, `FiscalProfilePanel`, `ServiceFiscalProfilesPanel`, `TaxAssessmentPanel`.
+- **Fase 7:** `NfePanel`, `dfe/{AssinadorLocalSection,EmitNfseButton,FichaModal,FiscalDocumentsSection,ReleituraView}.tsx`, `dfe/{dfeLabels,dfeUi}.ts`, `SpedEcfRealPanel`, `SpedGenerationPanel`, `QualifAssinanteSelect`, `CompliancePanel`, `DeliveryPanel`, `ImportExportPanel`, `ReviewDetailModal`, `ReviewPanel`, `AccountingActivationBanner`, `AccountingKitTab`, `ActivationBlockingList`.
+
+**Ordem e motivo.** Fase 1 primeiro: é a menor, verde, e fixa a forma do hook de página (F-VH-7 precisa estar ratificado). Fase 2 depende de F-VH-5 (os widgets que o `MODULE-BOUNDARIES` move são de crm e dashboard). Em accounting a ordem segue a dependência entre serviços: razão antes do financeiro, porque `accounting.service` é importado por 35 dos 82 arquivos e os hooks de leitura dele (contas, períodos) são reusados pelas fases 4 a 7.
+
+**Se F-VH-1 b for ratificado**, os 27 arquivos do §1.3 entram na fase da pasta deles: `interview/setup/*` e `interview/types/RightSidebarTypes.ts` na fase 1; `DashboardSidebar`, `GenericTabbedView`, `FinanceService`, `crm/lib/reportBuilder.ts` na fase 2; `accounting/lib/*` junto da tela que os usa (fases 4, 6 e 7); `AccountingView.tsx` e `governance/*` na fase 7; `features/dev/seed/utils/ApiClient.ts` conforme F-VH-3.
+
+### 4.3 PRs abertos nas mesmas pastas (01/12, `gh pr list --state open` + `gh pr diff <n> --name-only`)
+
+| PR | Arquivos em `features`/`pages` (sem testes) |
+|---|---|
+| #1465 | 22 em `features/accounting`, 6 em `features/crm` |
+| #1467 | 8 em `features/accounting` |
+| #1404 | 2 em `features/accounting` |
+| #1470, #1422, #1410 | 1 cada em `features/accounting` |
+| #1387 | 1 em `features/crm` |
+
+Seis dos sete estão em accounting. Com a `U10` na `main`, um desses PRs que acrescente import de serviço numa tela passa a falhar no `check:arch` depois do rebase: o corpo do PR-0 avisa, com o comando do §1.1.
+
+### 4.4 Critério de pronto de cada fase (comandos, em `my-app/`)
+
+1. `npx tsc --noEmit` → 0 erros.
+2. `npm run check:arch` → verde.
+3. `git diff origin/main -- .dependency-cruiser-known-violations.json`: só linhas removidas, todas `U10`; `grep -c '"name": "U10-view-via-hook"'` caiu o número de arestas da fase (tabela do §4.2).
+4. `npx vitest run <pasta da fase>` → verde (por exemplo `npx vitest run features/crm features/dashboard`); nenhum teste apagado.
+5. `npm run lint:gate` → verde (a `R2`/`R2b` continua valendo para o hook).
+6. Telas atrás de `withAuth` conferidas contra **build de produção** por script Playwright headless, com asserção de que a tela carrega os dados (uma por item de menu tocado na fase).
+7. **Fase 7 (fechamento):** `grep -c '"name": "U10-view-via-hook"' .dependency-cruiser-known-violations.json` → 0; emenda final no `ADR-ARCH-BOUNDARIES` (N → 0) e a frase "o que já violava está no baseline" sai do Contrato §3.
+
+## 5. Contratos (esboço)
+
+### 5.1 A regra
+
+O objeto do §3.1.
+
+### 5.2 Forma do hook (referência: `features/accounting/hooks/useUnitKit.ts`)
+
+O repo não usa `react-query` nem `swr`: o hook é `useState` + `useEffect` + `useCallback`, com guarda de "só a última carga vale".
+
+```ts
+// features/<x>/hooks/use<Nome>.ts
+import { xService, type XView } from '../../../lib/services/x.service';
+
+// Leitura: um membro por estado (estreita com `&`).
+export type XState =
+  | { state: 'loading' }
+  | { state: 'error'; error: string }
+  | { state: 'loaded'; data: XView };
+
+export function useX(id: string, opts?: { enabled?: boolean }): XState & { reload: () => void };
+
+// Escrita: a ação devolve a Promise; a tela decide toast e fechamento de modal.
+export function useXActions(): {
+  saving: boolean;
+  create: (input: XCreateInput) => Promise<XView>;   // XCreateInput de @/types/contracts/<domínio>/*.gen.ts
+  remove: (id: string) => Promise<void>;
+};
+```
+
+- Guarda de corrida: contador em `useRef` (como `reqRef` no `useUnitKit`) ou flag de cancelamento no cleanup do `useEffect` (FEHOOK-005 arquivada).
+- A tela não recebe o serviço por prop nem por retorno do hook.
+- O hook não importa de `components/**` nem de `pages/**` (`U4` já barra a segunda).
+- Tipos de entrada continuam vindo de `@/types/contracts/**` (`my-app/CLAUDE.md`, gates 6 a 8).
+
+### 5.3 Onde a tela busca o tipo de leitura
+
+Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'`. Com (a), o hook reexporta (`export type { XView }`) e a tela importa do hook.
+
+## 6. Checklist numerado (cada item testável sozinho)
+
+**PR-0 (contrato; base `main`)**
+
+1. `P0-1` Contrato §3 com o texto do §2.1, nas variantes ratificadas em F-VH-1 e F-VH-2. Teste: `skill-audit.mjs run` → 0 findings.
+2. `P0-2` Regra `U10-view-via-hook` em `my-app/.dependency-cruiser.cjs` (§3.1) e comentário da `U1` corrigido. Teste: `npx depcruise … --output-type err | grep -c U10-view-via-hook` devolve o N do §1.3.
+3. `P0-3` Baseline regenerado; o diff só acrescenta entradas `U10`. Teste: `git diff --numstat` do arquivo com 0 remoções; `grep -c` das outras regras igual a antes (`U2` 1, `U3` 18, `U7` 4).
+4. `P0-4` Prova de que morde (§3.3, passos 1 a 3, e o 4 se F-VH-2 b), saída colada na emenda.
+5. `P0-5` `ADR-ARCH-BOUNDARIES.md`: linha `U10` no §2 e emenda datada com baseline antes/depois.
+6. `P0-6` Mensagens da `R2`/`R2b` em `eslint.gate.config.mjs` e as duas linhas do `GENERATION_CONTRACTS.md`. Teste: `npm run lint:gate` sem diferença de contagem.
+7. `P0-7` Gate rápido novo em `my-app/CLAUDE.md`.
+8. `P0-8` Se o #1468 estiver na `main`: `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` (§2.2). Senão, o item fica registrado no corpo do PR-0 como pendente do #1468.
+9. `P0-9` `npm run check:arch` verde no CI do PR-0.
+
+**Fases 1 a 7 (base `integration/view-via-hook`)**
+
+10. `F1-1..F1-13`, `F2-1..F2-26`, `F3-1..F3-19`, `F4-1..F4-14`, `F5-1..F5-14`, `F6-1..F6-16`, `F7-1..F7-19`: um item por arquivo da fase, na ordem da lista do §4.2 (em `pages`, a ordem do §1.2). Cada item: a tela não importa mais `lib/services`, as arestas dela saíram do baseline, o teste da tela passa. Teste do item: `npx depcruise <arquivo> --config .dependency-cruiser.cjs --output-type err` sem `U10` e `npx vitest run <pasta do arquivo>`.
+11. `Fn-FIM` (um por fase): os critérios do §4.4.
+12. `F7-FECHA`: baseline com 0 entradas `U10`, emenda final do ADR, frase de transição fora do Contrato.
+
+## 7. Forks — RATIFICAÇÃO PENDENTE (nenhum decidido nesta sessão)
+
+### F-VH-1 — Alcance de "quem não pode"
+
+- **(a) Literal:** `pages/**` e `features/**/components/**`, como a opção ratificada nomeia. 169 arestas / 121 arquivos.
+- **(b) Por papel:** em `pages/**` e `features/**`, só arquivo de hook importa `lib/services`; todo o resto é proibido. 206 / 148.
+- **Recomendação: (b).** A regra é "hook entre a tela e o serviço"; em (a) a tela escapa por endereço: `AccountingView.tsx` (a View principal do maior módulo), as 6 telas de `governance/` e os 2 setups da entrevista ficam fora, e qualquer componente novo criado fora de `components/` também. Precedente de regra por lista de quem pode: `C1` (`ADR-ARCH-BOUNDARIES` §1.2). O custo de (b) é plano, não argumento: 37 arestas a mais no baseline do PR-0 e 27 arquivos distribuídos pelas fases (§4.2).
+- **O que (a) deixa aberto:** as 11 telas e o caminho View → auxiliar → serviço (§1.4).
+- **Limite que fica nos dois:** o `depcruise` vê arquivo, não símbolo. Uma tela que importe uma função comum exportada de dentro de um `use*.ts`, ou de `lib/**` (`lib/dynamicTableFetch.ts`), passa. Fechar isso pediria regra de ESLint, que é aparato a mais (CLAUDE.md §⛔) e não está proposto. Em (b) a isenção do hook é pelo nome do arquivo (`use[A-Z]*.ts(x)`), em qualquer pasta: um `use*.ts` dentro de `components/` também passaria, embora o texto do Contrato o mande para `features/<x>/hooks/`. Hoje nenhum hook em pasta `components/` importa serviço.
+
+### F-VH-2 — `import type` de `lib/services` numa tela
+
+- **(a) Conta:** como na `U8` do `MODULE-BOUNDARIES`. A tela pega o tipo pelo hook, que reexporta.
+- **(b) Isento** (`dependencyTypesNot: ['type-only']`): 25 arestas e 14 arquivos a menos no alcance literal.
+- **Recomendação: (b).** O que a decisão proíbe é a tela acessar dado (FEMOD-003: "a View… NÃO acessa dados"); o tipo de leitura é a forma do dado, e a tela precisa dele para renderizar. Contar o tipo obriga a decidir onde moram os tipos de leitura (reexport pelo hook ou `my-app/types/`), decisão que ninguém tomou. Diverge da `U8` de propósito: lá o componente é compartilhado e não deve conhecer domínio; aqui a tela é do domínio.
+- **O que (b) deixa aberto:** a tela segue dependendo do arquivo do serviço para o tipo; e a regra passa a depender de o autor escrever `import type` (prova 4 do §3.3).
+
+### F-VH-3 — Auxiliar de dados que não é hook (só existe se F-VH-1 = b)
+
+- **(a) Não importa serviço:** `loadProductOptions`, `loadServiceOptions`, `ecfY600` e `FinanceService` viram hook ou função pura que recebe o dado; `features/dev/seed/**` sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento (não li o que vai para o build; grau: assumido).
+- **(b) Pode importar, em pastas nomeadas** (`features/<x>/lib/`, `features/<x>/services/`): a regra só barra tela.
+- **Recomendação: (a).** Em (b) o caminho View → auxiliar → serviço continua legal, e é o que 7 componentes fazem hoje.
+- **O que (b) deixa aberto:** exatamente esse caminho.
+
+### F-VH-4 — "Só encolhe" com trava mecânica
+
+- **(a) Trava:** um passo no job que já roda o `check:arch`, comparando a contagem por regra do baseline com a da base do PR (`git show origin/main:my-app/.dependency-cruiser-known-violations.json`); cresceu, falha. Cerca de 20 linhas de script. É mais do que uma regra no gate, então precisa de exceção expressa do dono ao CLAUDE.md §⛔, como a de 13/10 para o próprio `check:arch`.
+- **(b) Convenção de hoje:** o `check:arch` barra aresta nova; regenerar o baseline fica a cargo do `CODEOWNERS` e do diff do PR (como `U1`–`U7` e todo o server).
+- **Recomendação: (a), como exceção pedida.** "Baseline que só encolhe" foi o que o dono escolheu, e hoje nada mecânico impede o baseline de crescer; em (b) a garantia é a revisão de um arquivo JSON de centenas de linhas. Versão incremental: a trava olha só a `U10` no PR-0 e é estendida às outras regras depois, se o dono quiser.
+- **O que (b) deixa aberto:** `npm run check:arch:baseline` num PR qualquer absorve violação nova; quem pega é o revisor do diff. Não verifiquei se a proteção da `main` exige aprovação de code owner (§9).
+
+### F-VH-5 — Ordem com o frontend do `MODULE-BOUNDARIES` (PR-9.x)
+
+- **(a) PR-0 deste BRIEF primeiro:** os contêineres que o PR-9.x cria em `features/<x>/widgets/` e `features/shell/` nascem com hook (com F-VH-1 b a `U10` cobra isso sozinha; com F-VH-1 a essas pastas ficam fora do alcance). O BRIEF do `MODULE-BOUNDARIES` ganha uma linha de emenda, do dono ou da sessão dele.
+- **(b) PR-9.x primeiro:** o baseline da `U10` é medido depois; os contêineres entram como dívida nova e são tocados duas vezes.
+- **Recomendação: (a).** Os dois editam o Contrato §3, o `.dependency-cruiser.cjs` e o baseline: são seriais de qualquer jeito, e (a) evita mover dívida para depois migrá-la.
+- **O que (b) deixa aberto:** retrabalho nos contêineres e N maior no baseline.
+
+### F-VH-6 — Uma branch longa ou duas
+
+- **(a) Uma:** `integration/view-via-hook`, fases 1 a 7, um PR para a `main` no fim.
+- **(b) Duas, em sequência:** `integration/view-via-hook-borda` (fases 1 e 2, verde) fecha na `main`; depois `integration/view-via-hook-accounting` (fases 3 a 7, vermelho).
+- **Recomendação: (b).** São dois temas pela regra de 10/11 (classe de risco diferente, arquivos sem interseção); a parte verde não espera 82 arquivos com revisor noturno, e o baseline da `main` encolhe em dois degraus. A parte de accounting disputa pasta com 6 PRs abertos (§4.3), e uma branch só alarga essa janela para tudo.
+- **O que (a) deixa aberto:** 39 arquivos prontos parados atrás da trilha vermelha.
+
+### F-VH-7 — Onde mora o hook de página sem módulo de feature
+
+Não existe `features/users` nem `features/auth`; 6 páginas de `pages/users/**` chamam `user.service` ou `auth.service`.
+
+- **(a) Feature nova:** `features/users/hooks/` (e `useLogin`/`useSignup` nela ou em `features/auth/hooks/`). Segue o critério do dono no `MODULE-BOUNDARIES` §7.2: lógica de frontend mora em `features/<x>/`.
+- **(b) `lib/hooks/`:** hoje só tem `useStableT.ts` e `useTheme.ts` (infra).
+- **Recomendação: (a).** Em (b) `lib/` passa a guardar lógica de domínio, o contrário do critério de 24/11.
+- **O que (b) deixa aberto:** `lib/hooks` vira o lugar de todo hook que não tem feature. `pages/documents/**`, `pages/dashboard/**` e `pages/crm/leads/[id].tsx` já têm feature e não dependem deste fork.
+
+## 8. Pendente de validação externa
+
+Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de camada, sem mudança de comportamento. As fases 3 a 7 tocam tela fiscal/contábil; o que as protege é o teste que já existe, a conferência em build de produção (§4.4, item 6) e o revisor independente. Nenhum gate humano (PVA, NF-e, RFB) é acionado.
+
+## 9. Insumos ausentes (não varri)
+
+1. **Nó no vault.** A lacuna tem `no: ""`; não há nota em `docs/plano/nos/` onde gravar `write_set` e `registros`. O write-set fica só no §10 até o dono ou um fold criar a nota.
+2. **#1468 fora da `main`:** `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` não existem na base do PR-0 (item `P0-8`).
+3. **`import { type X }` no `depcruise`:** não testei se o especificador de tipo em import comum sai como `type-only` (prova 4 do §3.3).
+4. **Proteção da `main`:** não verifiquei se exige aprovação de code owner para o baseline (pesa em F-VH-4).
+5. **`features/dev/**` no build de produção:** não li (pesa em F-VH-3).
+6. **Estado do frontend do `MODULE-BOUNDARIES`:** li o BRIEF, não a branch de integração dele (pesa em F-VH-5).
+7. **Quantos hooks cada fase cria:** não contei. Depende de quantas telas dividem a mesma leitura; a sessão de feature decide item a item, reusando os hooks que já existem (§1.4).
+
+## 10. Write-set
+
+| PR | Arquivos |
+|---|---|
+| **PR-0** | `.claude/skills/_ARCHITECTURE-CONTRACT.md`, `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, `my-app/eslint.gate.config.mjs`, `my-app/CLAUDE.md`, `docs/adr/ADR-ARCH-BOUNDARIES.md`, `docs/claude-skills/GENERATION_CONTRACTS.md`; com o #1468 na `main`: `.claude/skills-archive/README.md`, `docs/claude-skills/GENERATION_RULES_FRONTEND.md` |
+| **Fase 1** | `my-app/pages/{crm/leads,documents,dashboard,users}/**`, `my-app/features/interview/{components,hooks}/**`, `my-app/features/{users,documents,dashboard,crm}/hooks/**` (novos; F-VH-7), baseline |
+| **Fase 2** | `my-app/features/crm/{components,hooks}/**`, `my-app/features/dashboard/**`, baseline |
+| **Fases 3–7** | `my-app/features/accounting/{components,hooks}/**` (com F-VH-1 b também `AccountingView.tsx`, `governance/**`, `lib/**`), baseline; na fase 7, `docs/adr/ADR-ARCH-BOUNDARIES.md` e `.claude/skills/_ARCHITECTURE-CONTRACT.md` |
+
+**Choke points (PAR-001), seriais com o `MODULE-BOUNDARIES` frontend:** `.claude/skills/_ARCHITECTURE-CONTRACT.md`, `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, `docs/adr/ADR-ARCH-BOUNDARIES.md`. O baseline é editado por todo commit de item: dentro de uma fase os commits são seriais.
+
+## 11. Achados fora de escopo
+
+- `L-20261202-014355-7fff` (débito, engenharia, G4 · E4 · silencioso · verificado): "o baseline só encolhe" não tem trava mecânica em nenhum dos dois pacotes; o CI só roda `npm run check:arch`, e `npm run check:arch:baseline` num PR absorve violação nova de qualquer regra. O F-VH-4 trata disso só para a `U10`; `U1`–`U7` e o server ficam com essa lacuna.
+
+O resto do que apareceu está nos forks (ordem com o `MODULE-BOUNDARIES`, F-VH-5) ou é trabalho já planejado de outro nó (`U8`/`U9` ainda desligadas no `my-app`, do `MODULE-BOUNDARIES` PR-9.x).
+
+## 12. Primeiro comando da sessão de feature (depois dos forks ratificados e do "executa")
+
+```bash
+git fetch origin && git switch -c contrato/view-via-hook-pr0 origin/main
+cd my-app && npm run check:arch      # verde antes de mexer; depois, o comando do §1.1 para conferir N
+```
+
+Se N divergir da tabela do §1.3 para a variante ratificada, a sessão registra o número novo na emenda do ADR e segue; divergência acima de 10 arestas vai no corpo do PR com a lista dos arquivos novos.
+
+## Gates de envio [OPS-001]
+
+1. **Objetivo:** o TLDR e os §2 a §4 dão o que a lacuna pede: a redação do §3, a regra no gate existente, a medida por comando, as fases e os forks.
+2. **Grau:** os números dos §1.2, §1.3 e §4.2 são **verificados** (comando rodado em `dc761644c`); "o mock do serviço continua valendo" é **inferido**; "`features/dev` é ferramenta de desenvolvimento" é **assumido** (§9).
+3. **Caso adversarial tentado:** que a medida de 01/12 estivesse inflada por testes ou por hooks dentro de `components/`. Não estava: o `grep` exclui `__tests__`, e nenhum hook em pasta `components/` importa serviço. O que apareceu foi o inverso: a medida deixa de fora 27 arquivos que acessam serviço sem estar em `components/` (§1.3).
+4. **Checagem que teria falhado:** a soma por fase (§4.2) fecha em 121 arquivos e 169 arestas, as mesmas do grafo; a regra candidata rodou no `depcruise` real e a primeira forma do `path` foi recusada (§3.1), o que corrigiu o esboço.
+5. **Duas primeiras linhas:** o TLDR traz a medida, o tamanho do PR-0 e da migração, e o risco principal (alcance literal deixa telas e auxiliares de fora).
