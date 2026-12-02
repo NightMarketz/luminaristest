@@ -16,7 +16,7 @@
 | **Dono** (decidir / assinar) | `plano/_INDEX.md` (gerado na máquina, fora do git — [como gerar](plano/README.md#protocolo-de-leitura-para-agentes-economia-de-contexto)) (régua, destravados, fila; stops humanos em `plano/gates/`) → [`plano/DUVIDAS-INVENTARIO.md`](plano/DUVIDAS-INVENTARIO.md) e [`plano/destino/18-caminho.md`](plano/destino/18-caminho.md) §18.4 (o que espera decisão sua) → `plano/destino/` (visão) |
 | **Orquestrador de agente** | `CLAUDE.md` (raiz) → [`plano/README.md`](plano/README.md) (protocolo) → `plano/_INDEX.md` (gerado na máquina, fora do git — [como gerar](plano/README.md#protocolo-de-leitura-para-agentes-economia-de-contexto)) → nota do nó → só `trilhos/`/`rejeitadas/` que ela linka → [`operating-manual/GAP-MAP.md`](operating-manual/GAP-MAP.md) |
 | **Sessão de feature / correção** | BRIEF do nó (índice em `accounting/README.md`) → ADR citado no BRIEF ([`adr/INDEX.md`](adr/INDEX.md)) → [`claude-skills/GENERATION_CONTRACTS.md`](claude-skills/GENERATION_CONTRACTS.md) → `server/CLAUDE.md` / `my-app/CLAUDE.md` |
-| **Revisor independente** | PR + BRIEF + [`operating-manual/CONTRATO-DE-RETORNO.md`](operating-manual/CONTRATO-DE-RETORNO.md) + [`operating-manual/REPORTE-HUMANO-FORMAT.md`](operating-manual/REPORTE-HUMANO-FORMAT.md) |
+| **Revisor independente** | PR + BRIEF + CI do PR (retornos e PROVA aposentados em 10/11/2026; [`CONTRATO-DE-RETORNO.md`](operating-manual/CONTRATO-DE-RETORNO.md) fica como registro) + [`operating-manual/REPORTE-HUMANO-FORMAT.md`](operating-manual/REPORTE-HUMANO-FORMAT.md) |
 | **Contador / parceiro** (via dono) | [`accounting/PEDIDO-CONTADOR-2026-09-03.md`](accounting/PEDIDO-CONTADOR-2026-09-03.md) · [`adr/ADR-CONTADOR-DELIVERY.md`](adr/ADR-CONTADOR-DELIVERY.md) · [`adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md`](adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md) |
 
 ## Fonte de verdade por assunto (uma linha cada)
@@ -52,7 +52,7 @@
 | `claude-skills/` | contratos de geração, registro de átomos, matriz de skills, relatório de auditoria de skills, `SKILLS_GUIDE.html` | vigente (auditoria via `skill-audit`) |
 | `crm/` | roadmap/remediação, councils de 07/2026, kit de validação D6, `specs/` (Parte B P0 fatias 1–6 + Fases 0–2) | roadmap vigente; specs = histórico executado |
 | `learnings/` | ledger de aprendizados do buildout contábil (skill `learning-log`) | vigente (append-only) |
-| `operating-manual/` | gates OPS, guia portável, traços, tuning por modelo, GAP-MAP, formatos de runbook/reporte/contrato de retorno, bancada RS (spec **não montada**) | vigente |
+| `operating-manual/` | gates OPS, guia portável, traços, tuning por modelo, GAP-MAP, formatos de runbook/reporte, contrato de retorno (aposentado, registro), bancada RS (spec **não montada**) | vigente |
 | `runbooks/` | deploy + reconcile job | vigente |
 | `system-test/` | rodadas 2–3 de teste de sistema do pipeline de agentes (07/2026) | histórico |
 | `tech-debt/` | `any` evitáveis; RAG/Qdrant | vigente |
