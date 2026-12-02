@@ -1,5 +1,9 @@
 # PLANO GRANULAR v2 — Tipos de payload gerados do snapshot + sequência mestre dos FE (28/09/2026, tarde)
 
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `PLANO-FE-CONTRACT-TYPES-2026-09-28.md`). Aqui: decisões ratificadas de 28/09 sobre os tipos de payload gerados do snapshot e a sequência dos FE.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
 > **Status: tudo decidido.** Nenhum fork aberto. Nada executa sem o "executa" do dono (ORCH-006): as decisões
 > abaixo dizem **o que** e **como**; o "executa" diz **quando**.
 >
@@ -86,7 +90,7 @@
 | D12 | `triggerQdrantInjection` (G16) é **removida** no PR-3: código morto, rota inexistente, zero chamador | [delegada] |
 | D13 | GAP-MAP ganha 2 linhas no PR-DOCS: OpenAPI × Zod (G17, [ABERTO]) e `openPeriod` sem DTO (G13, [ABERTO], baixa). Porte/Papel do CRM **não**: é da sessão do CRM | [delegada] |
 | D14 | PR-0 deste worktree **não sobe**; sobe o FE-FIX-SPED-ECD-SIGNERS (F-A2 → a do `PLANO-PENDENCIAS`) | [delegada] · executado |
-| D15 | Forks da Onda 1 (`PLANO-ONDA1-FE-2026-09-28.md` §11) todos decididos, na recomendada, **exceto** F-FE-SG-2 → **(d) novo**: select "contador do cadastro" que envia `signerContactIds` (a via já existe no BE, G14), mantendo a linha manual | [delegada] |
+| D15 | Forks da Onda 1 (`FE-ONDA1-brief-2026-09-28.md` §11) todos decididos, na recomendada, **exceto** F-FE-SG-2 → **(d) novo**: select "contador do cadastro" que envia `signerContactIds` (a via já existe no BE, G14), mantendo a linha manual | [delegada] |
 | D16 | Forks do `PLANO-PENDENCIAS-FE-DTO-2026-09-28.md`: F-A1 → (c) 1 commit por assunto, A1 + A4 no mesmo PR; F-A2 → (a); F-A3 → (a) seção nova no RUNBOOK-H2; F-B2-1 → (a); F-B2-2 → (a). F-B3-1/F-B3-2: vale a ratificação da sessão do CRM que está executando; na falta dela, (a)/(a). **B8 superado** por D1. **B7 absorvido** pelo PR-3. **B5 fechado**: o `ImportExportPanel` não oferece `EXPORT_BANK_RECONCILIATION`/`EXPORT_ENTRY_SAMPLE` (BRIEF DELIVERY §6.2). B6 sem efeito com o gerador | [delegada] |
 | D17 | Gate de merge = CI verde + "merge" do dono. Sem revisor novo (CLAUDE.md §⛔); revisão por agente separado só se o dono pedir | [delegada] |
 | D18 | Sequência **serial** (§4). Paralelo só o BANK-SETTLEMENT, e só depois do PR-2 | [delegada] |
@@ -114,8 +118,8 @@ não preenche.
 ## 5. Passo 0 — PR-DOCS (preparado neste worktree; falta o "pode commitar")
 
 1. Conteúdo:
-   - `docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md` (este);
-   - `docs/accounting/PLANO-ONDA1-FE-2026-09-28.md` (emenda de 28/09 tarde no topo);
+   - `docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` (este);
+   - `docs/accounting/FE-ONDA1-brief-2026-09-28.md` (emenda de 28/09 tarde no topo);
    - `docs/adr/PRE-ADR-FE-CONTRACT-TYPES.md`;
    - `docs/plano/decisoes/D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE.md`;
    - `docs/plano/nos/FE-CONTRACT-TYPES.md`;

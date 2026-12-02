@@ -54,8 +54,8 @@ O estado vive no frontmatter das notas de `docs/plano/` (protocolo em `docs/plan
 3. `node scripts/plano-vault.mjs check` — exit 0 real no relatório (IMPL-002).
 4. Decisão nova do dono → nota em `docs/plano/decisoes/` citando a cédula — só se o plano pedir.
 
-Nunca edite à mão `_INDEX.md`/`_ANCORAS.md`, nem `docs/SDD-LUMINARIS.md` ou `ACCOUNTING-MASTER-MAP.md`
-(congelados desde 23/09).
+Nunca edite à mão `_INDEX.md`/`_ANCORAS.md`. O SDD e o `ACCOUNTING-MASTER-MAP.md` foram removidos
+(`docs/plano/REMOVIDOS-2026-12-02.md`): o plano único é `docs/plano/`.
 
 ## Protocolo detalhado por skill
 

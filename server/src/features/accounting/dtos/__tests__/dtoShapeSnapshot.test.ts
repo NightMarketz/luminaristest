@@ -23,7 +23,7 @@
  * e comite os JSON e os `.gen.ts` juntos — o diff do snapshot É o registro da mudança de contrato.
  *
  * CONTRATO FE GERADO (docs/adr/PRE-ADR-FE-CONTRACT-TYPES.md; plano
- * docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md §6 e §8): o mesmo JSON vira tipos TS em
+ * docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md §6 e §8): o mesmo JSON vira tipos TS em
  * `my-app/types/contracts/<domínio>/<Dto>.gen.ts` (json-schema-to-typescript, `<X>Schema` →
  * `<X>Input`). Este teste reprova se um `.gen.ts` comitado divergir do snapshot ou sobrar órfão;
  * o FE tipa o body por esses arquivos, então o `tsc` do my-app morde o lado de lá.

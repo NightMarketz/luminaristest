@@ -9,7 +9,7 @@
 
 ## Contexto fixo (não rediscutir)
 
-- **Item a planejar:** nó **C11** do `GRAFO-DEPENDENCIAS-2026-09-11.md` (§1 linha C11; §4 fila item 6):
+- **Item a planejar:** nó **C11** do `HISTORICO-GRAFO-2026-09-11.md` (§1 linha C11; §4 fila item 6):
   *"Revisão profissional **editável**: o profissional edita o **DADO** ou lança **acerto** e o sistema
   **regera** — nunca o arquivo (F-EDIT-1 → a+c). Trilha de quem editou o quê."* Master map §7.1 linha
   Contábil: *"+3: revisão profissional editável (resposta 2 + F-EDIT-1 → a+c)"*.

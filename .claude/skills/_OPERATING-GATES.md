@@ -125,7 +125,7 @@ contra 0,066 sobre PR real**. Referências em `docs/operating-manual/ORACLE-DEFI
 ali) — que é uso correto e forte. **Não** publique `mutation_score` como "força da suíte" sem
 controlar tamanho, e **não** feche item de dano alto só com mordida: o defeito de omissão — a entrada
 que falta numa allowlist, a checagem que nunca foi escrita — não gera mutante para matar. Foi
-exatamente a classe do BUG-1 de `ACCOUNTING-MASTER-MAP.md §5.2`.
+exatamente a classe do BUG-1 do ex-`ACCOUNTING-MASTER-MAP.md §5.2` (removido; `git show cdf5d36ec:docs/accounting/ACCOUNTING-MASTER-MAP.md`).
 
 **Evidência própria:** memória `rg-win32-backslash-quebra-filtro-de-caminho`; na varredura da R2 do
 `docs/architecture/lint-layer-gate.md` (2026-07-30) o filtro não-normalizado devolveria **19** arquivos

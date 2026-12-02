@@ -1,4 +1,12 @@
+---
+tipo: "registro"
+natureza: "perguntas de lei"
+titulo: "Perguntas de lei: documento único (10/10/2026)"
+---
 # Perguntas de lei: documento único (10/10/2026)
+
+> 📎 **REGISTRO DE PERGUNTAS DE LEI — NÃO É PLANO** (classificado em 2026-12-02). Instantâneo de 10/10 das perguntas de lei sem resposta. **Envelheceu:** o que foi respondido ou ratificado mudou de estado nos nós, gates e notas de `decisoes/`; para saber o que está aberto hoje, leia o `_INDEX.md` gerado e o nó, não esta lista.
+> O plano único é `docs/plano/` ([[README]]); o estado manda no frontmatter do nó.
 
 **Pedido do dono (chat, 10/10, questionário):** "Liste todas as perguntas sobre lei num documento só".
 **O que entra:** toda pergunta legal, fiscal, contábil-normativa, trabalhista, consumerista ou de LGPD ainda **sem resposta** no repositório, incluindo as de hoje: BRIEF ADN (`L-ADN`), emenda NFC-e (`L-NFCE`), tela de cobrança (`L-COB`), PRE-ADR folha/eSocial/Reinf (`L-PES`) e PRE-ADR ICMS/IPI (`L-ICMS`).

@@ -23,8 +23,8 @@ atualizado: "2026-09-29"
 ## Docs
 
 - [`docs/accounting/FE-INCR-BANK-SETTLEMENT-brief.md`](../../accounting/FE-INCR-BANK-SETTLEMENT-brief.md)
-- [`docs/accounting/PLANO-ONDA1-FE-2026-09-28.md`](../../accounting/PLANO-ONDA1-FE-2026-09-28.md) — plano granular da Onda 1 de FE (28/09)
-- [`docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md`](../../accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md) — sequência mestre (§4) e contrato gerado
+- [`docs/accounting/FE-ONDA1-brief-2026-09-28.md`](../../accounting/FE-ONDA1-brief-2026-09-28.md) — plano granular da Onda 1 de FE (28/09)
+- [`docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md`](../../accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md) — sequência mestre (§4) e contrato gerado
 - Decisão: [[D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE]]
 
 ## Evidência

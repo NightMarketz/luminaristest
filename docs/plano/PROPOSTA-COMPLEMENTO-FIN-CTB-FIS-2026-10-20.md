@@ -1,4 +1,12 @@
+---
+tipo: "registro"
+natureza: "proposta do agente"
+titulo: "Proposta — complemento e retomada dos módulos Financeiro, Contábil e Fiscal (20/10/2026)"
+---
 # Proposta — complemento e retomada dos módulos Financeiro, Contábil e Fiscal (20/10/2026)
+
+> 📎 **REGISTRO DE PROPOSTA DO AGENTE — NÃO É PLANO** (classificado em 2026-12-02). Proposta do agente de 20/10, ratificada em parte em [[D-2026-10-20-COMPLEMENTO-FIN-CTB-FIS]]. A ordem vigente é a seção F da [[FILA-ORDEM]]; este texto guarda o raciocínio e as perguntas como foram feitas.
+> O plano único é `docs/plano/` ([[README]]); o estado manda no frontmatter do nó.
 
 > **Estado deste documento:** proposta do agente **ratificada em parte** pelo dono em 20/10
 > ([[D-2026-10-20-COMPLEMENTO-FIN-CTB-FIS]]): Q1 (a) régua F própria, Q2 (a) PRE-ADRs de F1 autorizados (só

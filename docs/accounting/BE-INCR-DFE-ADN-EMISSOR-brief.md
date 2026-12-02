@@ -9,7 +9,7 @@
 > **EMENDA 2026-10-11:** ver [`EMENDAS-BRIEF-2026-10-11.md`](EMENDAS-BRIEF-2026-10-11.md) §8 (F-ADN-1 superado pela decisão PAA + PSC de 11/10; F-ADN-2/3 sem objeto). Sem código; cada item exige 'executa'.
 
 > Produzido em `sessao-planejamento` (2026-10-10), nó [`X10i`](../plano/nos/X10i.md), gate [`D5`](../plano/gates/D5.md),
-> Fase E do [`PLANO-EMISSAO-FISCAL-2026-09-27.md`](PLANO-EMISSAO-FISCAL-2026-09-27.md) (o passo E.3 previa um BRIEF
+> Fase E do [`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](CRITERIOS-EMISSAO-FISCAL-2026-09-27.md) (o passo E.3 previa um BRIEF
 > `BE-INCR-DFE-FOCUS`; com o D5 de 07/10 o adaptador passa a ser o nosso). **Este documento não escreve código.** Traz
 > checklist, contratos esboçados e forks **F-ADN-1..13, todos com RATIFICAÇÃO PENDENTE**. A `sessao-feature` só abre
 > com "executa" do dono. A emissão real continua exigindo o "executa" da emissão (regra do X10i, passo E.2).

@@ -1,5 +1,9 @@
 # PLANO GRANULAR — Onda 1 de FE (fechamento de contábil/financeiro/fiscal pelo lado da tela)
 
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `PLANO-ONDA1-FE-2026-09-28.md`). Aqui: BRIEF granular da Onda 1 de FE (28/09), sem código de aplicação.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
 > Produzido por **sessão de planejamento** em 28/09/2026. Não tem código de aplicação. Cada PR ainda exige um
 > "executa" do dono (ORCH-006).
 >
@@ -12,7 +16,7 @@
 >   **confirmado** (sonda do schema do servidor: `unrecognized_keys: ["identQualif"]`).
 > - **F4 estava errado:** o F-C12-4 **está** implementado, como `signerContactIds` no `spedController`
 >   (`expandSignerContacts`, antes do `.strict()`), e não como `signers[].contactId`.
-> - **A ordem de execução agora é a sequência mestre** do `PLANO-FE-CONTRACT-TYPES-2026-09-28.md` §4, que intercala
+> - **A ordem de execução agora é a sequência mestre** do `DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` §4, que intercala
 >   estes PRs com o contrato gerado (os FE novos nascem tipados). A tabela do §2 fica como histórico de dependências.
 
 ## 0. Cabeçalho
@@ -76,7 +80,7 @@ tocam o mesmo `AccountingView`/Compliance e o mesmo `accounting.json`, então co
    server no commit exato. **Sign-off de browser = humano (H2)**: a linha do runbook nasce em branco.
 7. CI verde + "merge" do dono (D17 da decisão de 28/09; nenhum revisor novo sob o CLAUDE.md §⛔).
 8. **Nasce tipado:** o corpo enviado ao servidor usa o tipo gerado `@/types/contracts/**.gen.ts` e a regra do mapper
-   (`PLANO-FE-CONTRACT-TYPES-2026-09-28.md` §9). Espelho à mão de body é proibido a partir do contrato PR-1.
+   (`DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` §9). Espelho à mão de body é proibido a partir do contrato PR-1.
 
 ---
 
@@ -236,7 +240,7 @@ os 2 kinds novos. Sem isso, o "pacote ampliado" pela tela só leva o núcleo. Pr
 
 - `GET-DATA-EXCHANGE-JOBS` → `done`, com evidência #368 `89d0c6a5` (F1).
 - `FE-INCR-SPED-SIGNERS`: o `estado_detalhe` troca de "espera merge do BE" para "BRIEF em
-  PLANO-ONDA1-FE-2026-09-28 §5; forks F-FE-SG-1/2 pendentes", com `estado` → `planned`.
+  FE-ONDA1-brief-2026-09-28 §5; forks F-FE-SG-1/2 pendentes", com `estado` → `planned`.
 - `FE-INCR-LALUR-PR2`: a seção Docs ganha a linha deste §4.
 - `FE-INCR-REVIEW`: F-FE-RV-1 fica superado pelo #368.
 

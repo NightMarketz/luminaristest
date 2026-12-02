@@ -3,6 +3,10 @@ tipo: "destino"
 secao_sdd: "cabeçalho"
 titulo: "Como ler o SDD: partes, selos, verificação"
 ---
+> ⛔ **HISTÓRICO (2026-12-02):** o texto abaixo é o cabeçalho do SDD de 23/09 e **não vale mais como regra**. O SDD foi
+> removido; o plano único é **este vault (`docs/plano/`)** — ver [[README]] e [[REMOVIDOS-2026-12-02]]. A Parte I está
+> em `destino/`, a Parte IV em `destino/IV-*`, a II/III nas notas (`nos/`, `decisoes/`, `trilhos/`…).
+
 # Como ler o SDD — partes, selos e verificação de 23/09
 
 > **PLANO ÚNICO DO PROJETO desde 2026-09-23** (decisão do dono: "Atualiza e unifica todos os planos do projeto pra
@@ -15,7 +19,7 @@ titulo: "Como ler o SDD: partes, selos, verificação"
 > |---|---|---|---|
 > | **I — Destino** | visão, catálogo de ~140 capacidades, arquitetura, IA, Brasil fiscal, invariantes, grafo de ondas | SDD v2 estendida (dono, 23/09) **com as correções do revisor independente** marcadas `⟨corr⟩` | descreve o alvo; **não autoriza nada** (ORCH-006) |
 > | **II — Estado e decisões ratificadas** | trilhos travados, rejeitadas, diferidos, **fila ratificada §M5.1 (Blocos A/B)**, régua §M7.1 | ex-`docs/accounting/ACCOUNTING-MASTER-MAP.md` §1–§8, migrado **verbatim** | **fonte de verdade do estado e da fila** — vence a Parte I quando divergem |
-> | **III — Fila executável** | ordem de execução por passo, grafo nó a nó, CADEIA-A (C8) | ex-`PROXIMOS-PASSOS-2026-09-17.md`, `GRAFO-DEPENDENCIAS-2026-09-14.md`, `CADEIA-A.md`, `ORQUESTRADOR-PASSOS-9-13.md` | a sequência de hoje; cada passo ainda exige autorização citável |
+> | **III — Fila executável** | ordem de execução por passo, grafo nó a nó, CADEIA-A (C8) | ex-`PROXIMOS-PASSOS-2026-09-17.md`, `GRAFO-DEPENDENCIAS-2026-09-14.md`, `REGISTRO-CADEIA-A.md`, `ORQUESTRADOR-PASSOS-9-13.md` | a sequência de hoje; cada passo ainda exige autorização citável |
 > | **IV — Horizonte** | fases P1–P5 e P-i18n, degraus 0–2, gap do CRM vs Salesforce | ex-`ROADMAP-PLATAFORMA.md`, `PLANO-MODULO-COMPLETO-REPLICAVEL.md`, `crm/CRM_REMEDIATION_AND_ROADMAP.md` | definição de pronto e gatilhos; não é fila |
 > | **Apêndice** | mapa dos documentos supersedidos → onde o conteúdo vivo foi parar | esta unificação | — |
 >

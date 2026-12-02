@@ -1,5 +1,9 @@
 # Plano pós-resposta do contador — 2026-09-23
 
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `PLANO-POS-CONTADOR-2026-09-23.md`). Aqui: raciocínio da ordem de trabalho depois da resposta do contador (23/09), com a tabela fase → nota do vault.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
 > **⚠️ ESTADO VIVO NÃO MORA AQUI (desde 2026-09-25).** A fonte única de estado e fila é o vault [`docs/plano/`](../plano/README.md) — este documento é **insumo**: guarda o raciocínio da ordem, os critérios de pronto e o texto dos forks. Cada fase tem nó ou ponteiro lá, e é lá que se lê o que está aberto:
 >
 > | Fase | Onde vive no vault |

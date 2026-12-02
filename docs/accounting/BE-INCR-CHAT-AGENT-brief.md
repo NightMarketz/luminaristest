@@ -4,7 +4,7 @@
 > **Nó:** [`docs/plano/nos/I11.md`](../plano/nos/I11.md) ("Agente de chat: permissão e custo por mensagem").
 > **Autorização:** dono, chat, 2026-10-15: *"Autorizo planejar o BRIEF do I11 — sessao-planejamento, sem código,
 > sem 'executa'"*. **Sem "executa".** Cobre exatamente o nó I11: as lacunas que a nota e o plano de 07/09 listam
-> (achados int. 21–24 em [`ONBOARDING-WIZARD-plano-grafo-brief.md`](ONBOARDING-WIZARD-plano-grafo-brief.md) §I11) e
+> (achados int. 21–24 em [`ONBOARDING-WIZARD-grafo-brief.md`](ONBOARDING-WIZARD-grafo-brief.md) §I11) e
 > o fork F-I11-1.
 > **Forks ratificados nesta sessão** (dono, chat, 2026-10-15, questionário): **F-I11-1 → (a)** *"Tokens na ChatMessage
 > (Recomendado)"*; **F-I11-2 → (b)** *"Filtro no repositório"*.
