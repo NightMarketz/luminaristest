@@ -57,7 +57,8 @@ CICLO
    traga a `main` para ela por merge antes de começar, PR de fase em draft, um
    commit por item do BRIEF com o id no título, e tire o draft só quando a fase fechar com CI verde; tsc dos
    dois lados, testes do nó, check:arch; fold com `plano-vault.mjs fold` no próprio PR; abre o PR e NÃO mergeia.
-   Fork não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
+   Escolha de rotina: faça e declare no PR, em 'Escolhas tomadas'. Fork de produto, de lei, de arquitetura ou
+   irreversível não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
    Nó sem BRIEF mas com autorização de planejamento → agente `planejador` (sessao-planejamento).
    Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, só à noite),
    `classificador` e qualquer busca/coleta/leitura cega (`Leitura cega`) sempre em **Haiku** (nunca Opus).
