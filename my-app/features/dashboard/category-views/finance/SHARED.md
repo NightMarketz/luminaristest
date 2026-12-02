@@ -342,7 +342,7 @@ Retorna `{ explanation, details[] }` baseado no tipo de processor:
 
 ### Por que as escritas da venda ficam num hook?
 
-O Contrato §3 (dono, 01/12/2026) põe um hook entre a tela e `lib/services/**`: só hook e provedor de contexto importam serviço por valor, e o `check:arch` cobra (regra `U10-view-via-hook`). Antes, `FinanceService` era uma classe estática que chamava `DynamicTableService`; como não é hook, saiu desse papel na fase 2 do view-via-hook.
+O Contrato §3 (dono, 01/12/2026) põe um hook entre a tela e `lib/services/**`: só hook, provedor de contexto e carregador de servidor (`features/<módulo>/ssr/<nome>.ssr.ts`) importam serviço por valor, e o `check:arch` cobra (regra `U10-view-via-hook`). Antes, `FinanceService` era uma classe estática que chamava `DynamicTableService`; como não é hook, saiu desse papel na fase 2 do view-via-hook.
 
 ```typescript
 // ✅ No hook do formulário:
