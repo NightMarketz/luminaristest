@@ -4,7 +4,7 @@
 - **Medido em:** `main` = `dc761644c` (01/12/2026).
 - **Estado:** forks F-VH-1..7 **RATIFICADOS** e PR-0 autorizado (dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**; quadro no §7). A fase 1 foi autorizada em 02/12/2026 (dono, chat: **"executa a fase 1 da migração"**; PR #1475, em draft); as fases 2 a 7 seguem sem "executa". Com as variantes ratificadas a regra pega **164 arestas em 122 arquivos** (§1.3), não as 169 do alcance literal que o TLDR cita.
 - **Emenda de 02/12/2026:** o §1.4 errou sobre o `getServerSideProps` (corrigido lá). O dono escolheu **"Emendar o Contrato"** (chat, 02/12/2026): o Contrato §3 passa a nomear um carregador de servidor. A direção foi ratificada primeiro; a forma é o fork **F-VH-8 (§7), RATIFICADO em 02/12/2026** (dono, chat: "Ratifico as quatro"). No mesmo dia o dono decidiu entre este carregador, em `features/`, e um em `lib/` que a fase 1 já tinha commitado (`3a5b63f3f`, #1475): **"Vale o F-VH-8"**. Itens novos: `P0-13` e `F1-4` (§6); contrato no §5.4.
-- **Fork aberto em 02/12/2026: F-VH-9 (§7), RATIFICAÇÃO PENDENTE.** Fechar no gate o caminho tela → módulo de `lib/` → serviço, que a `U10` não vê (dono, chat, 02/12/2026: **"Sim, abre o fork"**; a frase abre o fork, não ratifica opção). Medido em `ce462f47e`: 2 arestas de origem (164 → 166, ou 165). Nada dele foi escrito em código, regra ou Contrato. Não trava o PR-0 como está nem os itens da fase 1.
+- **Fork aberto em 02/12/2026: F-VH-9 (§7), RATIFICAÇÃO PENDENTE.** Fechar no gate o caminho tela → módulo de `lib/` → serviço, que a `U10` não vê (dono, chat, 02/12/2026: **"Sim, abre o fork"**; a frase abre o fork, não ratifica opção). Medido em `ce462f47e`: 2 arestas de origem (164 → 166, ou 165). Nada dele foi escrito em código, regra ou Contrato. Nenhum item da fase 1 nem arquivo do PR-0 toca os dois arquivos de `lib/` (verificado). Pela `D-2026-10-28-FLUXO-AUTONOMO`, fork novo no meio da execução para o nó até a resposta do dono. E a recomendada do 9.3 só vale se a ratificação vier antes de o #1474 ser mergeado.
 
 ## TLDR (2 linhas)
 
@@ -159,7 +159,7 @@ A `U10` entra em `forbidden` de `my-app/.dependency-cruiser.cjs`. Nada mais muda
 - **`path` em lista, não em alternância aninhada.** A forma `'^(pages/|features/(.+/)?components/)'` o `depcruise` 18.8 recusa ("unsafe regular expression. Bailing out"); verificado.
 - **Nome `U10`:** `U8` e `U9` são do `ADR-MODULE-BOUNDARIES`.
 - **Emenda de 02/12/2026 (F-VH-8, ratificado em 02/12):** o `pathNot` da `U10` ganha o carregador de servidor e nasce a `U11-ssr-loader-so-da-pagina`. Regex e regra no §5.4.
-- **Fork aberto em 02/12/2026 (F-VH-9, RATIFICAÇÃO PENDENTE):** o `from` da `U10` não cobre `lib/`. Um módulo de `lib/` fora de `lib/services` que importe serviço passa, e a tela que o importa também. Alargar o `from` fecha o caminho com 2 arestas a mais no baseline; opções, medida e recomendação no §7. Até a ratificação a regra fica como está.
+- **Fork aberto em 02/12/2026 (F-VH-9, RATIFICAÇÃO PENDENTE):** o `from` da `U10` não cobre `lib/`. Um módulo de `lib/` fora de `lib/services` que importe serviço passa, e a tela que o importa também. Alargar o `from` fecha o caminho com 1 ou 2 entradas a mais no baseline (165 com as recomendadas; 166 sem a isenção do provedor de contexto); opções, medida e recomendação no §7. Até a ratificação a regra fica como está.
 - **`import type` existe no grafo** porque a config tem `tsPreCompilationDeps: true`; `dependencyTypesNot: ['type-only']` no `to` funciona (verificado: 169 → 144).
 
 ### 3.2 Baseline
@@ -332,7 +332,7 @@ export function loadDashboardTables(req: GetServerSidePropsContext['req']): Prom
 11. `Fn-FIM` (um por fase): os critérios do §4.4.
 12. `F7-FECHA`: baseline com 0 entradas `U10`, emenda final do ADR, frase de transição fora do Contrato.
 
-## 7. Forks — RATIFICADOS em 01/12/2026
+## 7. Forks — F-VH-1 a 8 RATIFICADOS; F-VH-9 com RATIFICAÇÃO PENDENTE
 
 **Em 02/12/2026:** F-VH-1 a F-VH-8 estão ratificados; o **F-VH-9 está com RATIFICAÇÃO PENDENTE** (última linha da tabela e a seção dele, no fim deste §).
 
@@ -529,12 +529,12 @@ O `scripts/baseline-so-encolhe.mjs` conta as entradas pelo nome da regra (`U10-v
 **Itens que passam a existir se o fork for ratificado como recomendado** (não valem até lá, e não estão no §6):
 
 - **`P0-14`** (no #1474, commit isolado): o `from` da `U10` passa a `^(pages|features|lib)/` com `^lib/services/` e `^lib/context/[^/]+Context\.tsx$` no `pathNot`. O baseline ganha só a aresta `lib/dynamicTableFetch.ts` → `lib/services/dynamic-table.service.ts` (165). Mudam o Contrato §3 (linhas "Pode", "Não pode" e a do gate), o `my-app/CLAUDE.md` (gate que hoje diz "em `pages/` e `features/`") e a emenda do `ADR-ARCH-BOUNDARIES.md`, com as provas plantadas e a saída colada: (1) módulo comum de `lib/` importa serviço por valor e falha; (2) `lib/hooks/useX.ts` passa; (3) `lib/services/a.ts` → `lib/services/b.ts` passa; (4) `lib/context/XContext.tsx` passa; (5) `lib/context/x.ts` falha; (6) `lib/XContext.tsx`, fora da pasta, falha; (7) `import type` a partir de `lib/` passa.
-- **Um item na fase 2** (`features/crm` e `features/dashboard`, §4.2): o 9.4 (a), com a remoção do reexport e o `OpportunityCreateModal.tsx` por hook. Baseline: sai a aresta de `lib/` e saem as duas do modal.
+- **Um item na fase 2** (`features/crm` e `features/dashboard`, §4.2): o 9.4 (a). `fetchAllRows`, o tipo `DynamicRow` e as constantes `PAGE_SIZE` e `MAX_PAGES` vão juntos para `lib/services/dynamic-table.service.ts`, sem mudança de comportamento; `lib/dynamicTableFetch.ts` é apagado. `features/crm/lib/crmFetch.ts`, que só reexporta, é apagado: os 6 hooks e o `dynamic-tables.client.ts` importam do serviço, e o `OpportunityCreateModal.tsx` recebe por hook. Baseline: sai a aresta de `lib/` e saem as duas do modal; nenhuma entra.
 - **§10, fase 2:** entram `my-app/lib/dynamicTableFetch.ts`, `my-app/lib/services/dynamic-table.service.ts`, `my-app/features/crm/lib/crmFetch.ts` e os quatro testes que citam esses módulos (`features/crm/lib/__tests__/crmFetch.test.ts`, `features/crm/components/__tests__/OpportunityCreateModal.brd.test.tsx`, `features/crm/hooks/__tests__/schemaEnvelope.test.tsx`, `lib/__tests__/swallowedLoadFailures.test.tsx`).
 
 **O que muda no que já foi ratificado.** O alcance do F-VH-1 (b), `pages/**` mais `features/**` que não é hook, ganha `lib/**` fora de `lib/services`. A linha "Pode" do Contrato §3, que hoje diz `lib/**`, passa a nomear hook de `lib/`, provedor de contexto e o próprio `lib/services`. O F-VH-4 não muda: a trava conta o mesmo nome de regra.
 
-**O fork não trava** o PR-0 como está nem os itens `F1-*`: nenhum deles toca os dois arquivos de `lib/`.
+**O que o fork toca do que está em andamento.** Fato (verificado): nenhum item `F1-*` e nenhum arquivo do PR-0 toca os dois arquivos de `lib/`. Regra: pela `D-2026-10-28-FLUXO-AUTONOMO`, fork novo no meio da execução para o nó e vira pergunta ao dono; se a fase 1 segue enquanto ele não responde é decisão dele, não deste BRIEF. Para o #1474 há uma dependência de ordem: a recomendada do 9.3 pede a ratificação **antes** de o #1474 entrar no lote de merge.
 
 **O que continua aberto com qualquer opção:**
 
@@ -575,7 +575,7 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 
 O resto do que apareceu está nos forks (ordem com o `MODULE-BOUNDARIES`, F-VH-5) ou é trabalho já planejado de outro nó (`U8`/`U9` ainda desligadas no `my-app`, do `MODULE-BOUNDARIES` PR-9.x).
 
-## 12. Primeiro comando da sessão de feature (forks ratificados e "executa" do PR-0 dados em 01/12/2026)
+## 12. Primeiro comando da sessão de feature (forks F-VH-1 a 7 ratificados e "executa" do PR-0 dados em 01/12/2026)
 
 ```bash
 git fetch origin && git switch -c contrato/view-via-hook-pr0 origin/main
