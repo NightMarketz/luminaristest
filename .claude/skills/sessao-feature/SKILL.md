@@ -13,7 +13,8 @@ metadata:
 # Sessão de feature — a spec é o limite superior E inferior
 
 Não implemente menos ("deixei preparado pra depois") nem mais ("aproveitei e já fiz"). Toda ambiguidade
-da spec é **lacuna de spec**: registra e pausa, nunca escolhe.
+da spec que seja fork de produto, de lei, de arquitetura ou irreversível é **lacuna de spec**: registra e
+pausa. Escolha de rotina você faz e declara (regra 2).
 
 ## Roteamento — quando NÃO é esta sessão
 
@@ -29,7 +30,7 @@ da spec é **lacuna de spec**: registra e pausa, nunca escolhe.
 ## Onde achar os campos
 
 Leia o plano pelo protocolo do vault (`docs/plano/README.md`): `_INDEX.md` → a nota do nó → só o
-trilho/rejeitada que ela linka. Nunca o `docs/SDD-LUMINARIS.md` inteiro.
+trilho/rejeitada que ela linka. `docs/plano/` é o único plano; o SDD foi removido (`docs/plano/REMOVIDOS-2026-12-02.md`).
 
 - **Feature / spec:** a seção "Docs" da nota do nó (`docs/plano/nos/<ID>.md`) aponta ADR, BRIEF e plano de
   execução. Banner **SUPERSEDIDO (23/09)** num BRIEF ou plano de execução tira o doc do papel de fila/estado,
@@ -73,11 +74,32 @@ suposição no código). Nada além da spec.
    preparado pra depois") nem mais ("aproveitei e já fiz"). Preparação
    pra feature futura só se a spec pedir explicitamente.
 2. Toda lacuna da spec — caso não coberto, decisão de formato não
-   especificada, comportamento ambíguo — deve ser registrada numa seção
-   "Lacunas de spec" e a execução PAUSADA nesse ponto. Nunca escolha um
-   caminho por conta própria, mesmo que pareça rotineiro ou de baixo
-   risco. Se houver partes independentes da lacuna, continue apenas
-   nelas e liste o que ficou bloqueado.
+   especificada, comportamento ambíguo — é registrada na seção "Lacunas
+   de spec". O passo seguinte depende do nível:
+   - **Fork (de contrato):** fork de produto, de lei, de arquitetura ou
+     irreversível — leituras diferentes levam a comportamento, regra
+     legal, fronteira de camada ou dado gravado materialmente diferente.
+     Na prática, a leitura muda pelo menos um destes: código de saída;
+     estado ou campo que outra rotina lê; quem é aceito ou recusado; o
+     que conta para um limite; quem escreve um efeito. **PAUSA.** Não
+     escolha, mesmo que pareça rotineiro. Junte todas num questionário
+     único ao dono (leituras possíveis, efeito de cada uma, a mais
+     conservadora primeiro). Continue só nas partes independentes e
+     liste o que ficou bloqueado.
+   - **Escolha de rotina:** nenhum dos cinco muda (nome, ordem, formato
+     sem efeito de contrato, status HTTP dentro da mesma classe). Faça,
+     como um colega cuidadoso, pela leitura mais conservadora; declare na
+     seção "Escolhas tomadas" do relatório e do PR (dono, 2026-11-10) e
+     registre na caixa.
+   - **Na dúvida entre rotina e fork, é fork.** Campo do formulário com
+     placeholder continua sendo pausa imediata.
+   - **Achada durante o código:** pare aquele comportamento, mantenha o
+     que já passou em teste e acrescente ao questionário. Pergunte uma
+     vez, na primeira parada, não uma vez por lacuna.
+   - **Como pausar:** com o dono na conversa, `AskUserQuestion`. Sem o
+     dono (sessão aberta por rotina ou por outra sessão): item `fork` na
+     fila do dono e a lacuna na caixa. À sessão que abriu vai só o aviso
+     de que parou. Ela não escolhe a leitura: sessão não ratifica.
 3. Não modifique nós vizinhos. Se o contrato de entrada recebido for
    insuficiente pra feature (falta campo, falta garantia), isso é lacuna
    de spec — registre e pause; não "resolva" mudando o outro módulo.
@@ -91,17 +113,21 @@ suposição no código). Nada além da spec.
 
 ### Sequência obrigatória
 1. Leia a spec e os contratos. Produza a lista de comportamentos a
-   implementar (checklist numerado) ANTES de escrever código, e as
-   lacunas de spec já visíveis. Se houver lacuna bloqueante nesta fase,
-   PARE aqui — é mais barato agora.
+   implementar (checklist numerado) ANTES de escrever código. Percorra
+   as bordas de cada contrato (as nove da `sessao-planejamento`): borda
+   sem resposta na spec é lacuna de contrato. Liste as lacunas já
+   visíveis. Se houver lacuna de contrato nesta fase, PARE aqui — é mais
+   barato agora.
 2. Materialize os contratos de entrada/saída como schema (Zod) com teste
    de contrato, ANTES da lógica interna.
 3. Implemente comportamento por comportamento, marcando o checklist,
    cada um com seu teste.
 4. Rode os testes do nó (por caminho) + testes de contrato; a suíte inteira é do CI.
 5. Relatório final: checklist com status por item, diff resumido, seção
-   "Lacunas de spec" (mesmo vazia) e seção "Achados fora de escopo"
-   (mesmo vazia).
+   "Lacunas de spec" (mesmo vazia), seção "Escolhas tomadas" (mesmo
+   vazia) e seção "Achados fora de escopo" (mesmo vazia). Repita no corpo do PR a linha `Depende de: #N (antes |
+   junto | logo depois) · quebra sem ele: <arquivo:linha>`, ou
+   `Depende de: nada`.
 
 ---
 
@@ -119,8 +145,8 @@ continua; muda o destino do achado:
   --o-que "…"
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
-  o domínio). Com `--pai`, só entra filha da meta: a de fora o `add` recusa, e ela vai descrita no relatório
-  (D-2026-11-25-MATRIZ-DE-LACUNAS §8b). O id entra na linha do relatório e no corpo do PR.
+  o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
+  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
   que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
@@ -135,8 +161,8 @@ minimalismo perde para o contrato quando os dois divergem.
 nunca DynamicTable; nunca injete serviço Prisma em `DynamicTableService`/`RuleContext`/`RulePlugin`.
 Integração cross-módulo sobe a controller/rota.
 
-**Reuse antes de recriar.** Consulte o codebase-memory para localizar o canônico (`search_graph`,
-`semantic_query`) e **confirme lendo o arquivo** (CBM-001). Bespoke só com divergência sancionada pelo
+**Reuse antes de recriar.** Localize o canônico por Grep e leitura (o codebase-memory é ferramenta
+disponível para pergunta estrutural, não passo obrigatório) e **confirme lendo o arquivo** (CBM-001). Bespoke só com divergência sancionada pelo
 critério de reuso, justificada no relatório.
 
 **Comandos de gate no passo 4:**

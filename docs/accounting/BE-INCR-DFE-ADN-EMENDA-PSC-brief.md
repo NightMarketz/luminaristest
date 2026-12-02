@@ -29,7 +29,7 @@
 ### Decisões já ratificadas que esta emenda respeita como fato
 | Decisão | Fonte | Efeito aqui |
 |---|---|---|
-| F-E8-1R = (a): certificado em nuvem num PSC para NFS-e, NF-e e NFC-e | [`BE-INCR-DFE-ASSINATURA-PLANEJAMENTO-2026-10-11.md`](BE-INCR-DFE-ASSINATURA-PLANEJAMENTO-2026-10-11.md) §5 (#635) | Uma porta de assinatura remota para os três DF-e (contrato §4 daquele doc, refinado na §4 abaixo) |
+| F-E8-1R = (a): certificado em nuvem num PSC para NFS-e, NF-e e NFC-e | [`BE-INCR-DFE-ASSINATURA-ANALISE-2026-10-11.md`](BE-INCR-DFE-ASSINATURA-ANALISE-2026-10-11.md) §5 (#635) | Uma porta de assinatura remota para os três DF-e (contrato §4 daquele doc, refinado na §4 abaixo) |
 | F-E8-2 = (b): **o Luminaris contrata o PSC e revende** (contra a recomendação) | [`D-2026-10-12-QUESTIONARIO-DONO`](../plano/decisoes/D-2026-10-12-QUESTIONARIO-DONO.md) | O Luminaris é cliente do PSC e registra a aplicação; o **titular** do certificado continua sendo o CNPJ do salão |
 | F-E8-3 reaberto = (b): lista curta de 1–2 PSCs homologados | idem | Um adaptador na API v0, mas só os PSCs da lista são habilitados (cadastro, item E-4) |
 | Decisão 2 de 26/09: o Luminaris nunca guarda a chave do A1 do cliente | EMENDAS-BRIEF-2026-10-11 §8 | Nada de PFX, nada de chave privada do cliente no banco |

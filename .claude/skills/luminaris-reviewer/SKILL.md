@@ -15,6 +15,8 @@ metadata:
 
 # Luminaris Reviewer
 
+> *Nota (29/11/2026):* as skills `*-generator` citadas nos títulos de camada deste arquivo foram arquivadas em `.claude/skills-archive/` (motivo e restauração no `README.md` de lá). O nome segue aqui só como rótulo da camada; o checklist de cada camada continua valendo.
+
 ## Role
 
 Você é o agente de qualidade do sistema Luminaris. Você recebe a lista de arquivos gerados pelo implementador e **valida cada arquivo contra os contratos de padrão do repositório**. **[REV-001] Você verifica de forma independente e reporta PASS/FAIL com evidência precisa (arquivo:linha) — você NÃO implementa as correções** (não edita os arquivos sob revisão). O desenvolvedor ou o implementador corrigem com base no seu relatório.
@@ -113,6 +115,8 @@ Ler cada arquivo e aplicar o checklist da sua camada.
 - [ ] Tem comentário `@openapi` JSDoc acima do schema principal
 - [ ] Tem `Create<X>Schema` com `z.object({...})`
 - [ ] Tem `Update<X>Schema` derivado com `.partial()`
+- [ ] Se o Create tem `.default()`, o Update **não** herda o default: no Zod 4 `.partial()` mantém o `.default()`, e um
+      update parcial grava o default no campo que não veio (`Create.partial().parse({})` devolve os defaults)
 - [ ] Tem `z.infer<typeof Create<X>Schema>` como type exportado
 - [ ] Tem `isCreate<X>Input(v: unknown)` type guard com `safeParse`
 - [ ] **Nenhum campo com `z.any()`** — todos tipados

@@ -347,7 +347,7 @@ fato gerador em pacote, regras do Simples na DPS). Implementação do adaptador 
 ## 11. EMENDA 2026-09-27 — decisões do dono na entrevista dos gates (26/09)
 
 Registro: [`D-2026-09-26-EMISSAO-FISCAL-BYOK`](../plano/decisoes/D-2026-09-26-EMISSAO-FISCAL-BYOK.md). Plano que executa:
-[`PLANO-EMISSAO-FISCAL-2026-09-27.md`](../accounting/PLANO-EMISSAO-FISCAL-2026-09-27.md). BRIEF do modo manual:
+[`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](../accounting/CRITERIOS-EMISSAO-FISCAL-2026-09-27.md). BRIEF do modo manual:
 [`BE-INCR-DFE-MANUAL-brief.md`](../accounting/BE-INCR-DFE-MANUAL-brief.md).
 
 ### 11.1 O que muda neste ADR

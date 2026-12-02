@@ -32,7 +32,7 @@ Documento dos forks: [`MAPA-COBERTURA-EMISSAO-2026-10-02.md`](../../accounting/M
 - **F-MCE-1 (a):** o operador baixa o XML/DANFSe e repassa pelo canal dele. A medição de (b) entra em dois lugares: a
   pergunta 2 do [[D5]] e o passo 8 do `RUNBOOK-H2-DFE-MANUAL` (FE-INCR-DFE §5). Reabre para (c) se um cliente pedir
   envio automático.
-- **F-MCE-2 (b):** o BRIEF do passo G.2 do [`PLANO-EMISSAO-FISCAL`](../../accounting/PLANO-EMISSAO-FISCAL-2026-09-27.md)
+- **F-MCE-2 (b):** o BRIEF do passo G.2 do [`PLANO-EMISSAO-FISCAL`](../../accounting/CRITERIOS-EMISSAO-FISCAL-2026-09-27.md)
   consome `nfsen_recebida` ao lado de `nfe_recebida`. O serviço tomado continua lançado à mão até lá.
 - **F-MCE-3 (a):** confirma o F-NFCE-8 (a) ([[D-2026-10-02-X10A-NFCE-FORKS]]), que já dizia "CSC e A1 cadastrados pelo
   cliente no painel da Focus". A pergunta 1 do [[D5]] segue como medição. Se o painel não aceitar, o fork volta ao dono.

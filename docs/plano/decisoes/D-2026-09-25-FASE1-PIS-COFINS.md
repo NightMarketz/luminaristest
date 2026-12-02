@@ -16,7 +16,7 @@ atualizado: "2026-09-25"
 
 ## Decisão
 
-Forks da Fase 1 de [`docs/accounting/PLANO-POS-CONTADOR-2026-09-23.md`](../../accounting/PLANO-POS-CONTADOR-2026-09-23.md),
+Forks da Fase 1 de [`docs/accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md`](../../accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md),
 insumo [`TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md`](../../accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md):
 
 - **F-PC-1 → (b):** crédito de compra de fornecedor do Simples continua **não credita** por default; o cliente liga com aprovação do contador. Sem mudança de código.

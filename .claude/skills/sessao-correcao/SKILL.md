@@ -23,7 +23,7 @@ muda**. Achado não é tarefa.
 
 | Situação | Sessão correta |
 |---|---|
-| Não existe teste-guarda (nem comando-guarda no GAP-MAP), ou ele não falha | `sessao-instrumentacao` |
+| Não existe teste-guarda (nem comando-guarda no GAP-MAP), ou ele não falha | `sessao-instrumentacao` (lacuna `inferido` cujo teste passa ou prova só em parte: as saídas 2 e 3 de lá, não conserte) |
 | O teste falha por setup/import/fixture, não pela asserção | `sessao-instrumentacao` (o teste está errado) |
 | O comportamento nunca existiu — é feature ausente | `sessao-planejamento` → `sessao-feature` |
 | A causa raiz está fora da localização listada | **Nenhuma** — regra 3: reporte a divergência |
@@ -75,9 +75,14 @@ que não morde não é pronto.
    "limpeza" além do mínimo necessário pra fazer o teste-guarda passar.
    Você já verifica seu próprio trabalho por padrão; não adicione camadas
    extras de checagem.
-5. Qualquer decisão não coberta por este documento — mesmo que pareça
-   rotineira ou de baixo risco — deve ser documentada e a execução
-   pausada nesse ponto. Nunca escolha um caminho por conta própria.
+5. Decisão não coberta por este documento que seja fork de produto, de
+   lei, de arquitetura ou irreversível deve ser documentada e a execução
+   pausada nesse ponto. Escolha de rotina você faz e declara em
+   "Escolhas tomadas" no relatório e no PR (dono, 2026-11-10). Na dúvida
+   entre rotina e fork, é fork. Campo do formulário com placeholder
+   continua sendo pausa imediata. As regras 1 e 3 não são rotina: arquivo
+   fora da localização e causa raiz diferente continuam sendo PARE e
+   reporte.
 
 ### Sequência obrigatória
 1. Rode o teste-guarda (ou o comando-guarda, literal como está no
@@ -87,7 +92,9 @@ que não morde não é pronto.
 3. Rode o teste-guarda (deve passar) e a suíte relacionada (nada novo
    pode quebrar).
 4. Relatório final: o que mudou (diff resumido), por que é a correção
-   mínima, e a seção "Achados fora de escopo" (mesmo que vazia).
+   mínima, e a seção "Achados fora de escopo" (mesmo que vazia). Mostre o MESMO teste-guarda (mesmo caminho::caso,
+   mesma asserção) vermelho antes do fix e verde depois, com a saída literal dos dois; teste alterado para passar não
+   vale como verde (dono, 2026-12-02 — ver "Ratificações do próprio template").
 
 ---
 
@@ -105,8 +112,8 @@ continua; muda o destino do achado:
   --o-que "…"
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
-  o domínio). Com `--pai`, só entra filha da meta: a de fora o `add` recusa, e ela vai descrita no relatório
-  (D-2026-11-25-MATRIZ-DE-LACUNAS §8b). O id entra na linha do relatório e no corpo do PR.
+  o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
+  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
   que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
@@ -131,8 +138,9 @@ sessao-correcao".** Mesma forma aceita na `sessao-instrumentacao` (origem: #588/
 como guarda; a regra 1 continua valendo — se o fix do ambiente da suíte exigir arquivo fora da localização
 listada (ex.: `jest.config.js`, `ci.yml`), PARE e reporte.
 
-**Nível de cerimônia — [OPS-006]** (`.claude/skills/_OPERATING-GATES.md`): no nível leve, o teste-guarda
-chega no commit `test:` do mesmo PR, e esta sessão entra com o commit `fix:` em seguida.
+**Nível de cerimônia — [OPS-006]** (`.claude/skills/_OPERATING-GATES.md`): nos dois níveis, o teste-guarda
+chega no commit `test:` do mesmo PR, e esta sessão entra com o commit `fix:` em seguida (dono, 10/11: "Teste e fix
+num PR só"; F-MR-6 = a, 02/12).
 
 **Comandos do passo 1 e 3:**
 
@@ -171,3 +179,33 @@ teste/gate passar consiste em mudar o rótulo, status, limiar ou config que o ga
 confirmação nomeada. Única exceção: precedente do dono já mergeado para a MESMA classe (ex.: `7520683b`,
 promoção de skill não-governada por SG-005) — aí cite o precedente no relatório em vez de tratar como
 decisão nova.
+
+**Trailers de commit — só registro, não gate** (dono, 2026-12-02 — ver "Ratificações do próprio template"). Todo commit
+de correção (`fix:`), e o `test:` que o antecede, termina com estas linhas, no mesmo bloco do `Co-Authored-By`:
+
+```
+Lacuna: L-20261202-123456-abcd
+Regressao-de: #1234
+```
+
+`Lacuna: <id>` leva o id da caixa (ou da linha do GAP-MAP); um por lacuna. `Regressao-de: #<PR>` só entra quando você
+CONFERIU que o defeito foi introduzido por aquele PR (`git log -S` ou `git blame` na linha, e o PR do commit que a
+trouxe); sobreposição de arquivo não conta. Sem a ligação conferida, omita: nunca estime. Nenhum hook, check de CI ou
+revisor recusa commit ou PR por falta de trailer (regra ⛔ do `CLAUDE.md`): é medida do painel, não barreira.
+
+**Modelo e subida** (dono, 2026-12-02 — ver "Ratificações do próprio template"). Correção com teste-guarda roda em
+Sonnet 5.5. Sobe para Opus 5.5 uma vez, e só por falha objetiva: (1) o teste-guarda continua vermelho com o fix
+mínimo; (2) check do PR vermelho; (3) lacuna devolvida (volta a `aberta` depois de `em-pr`); (4) FAIL do revisor.
+"Parece difícil", tamanho do diff e domínio da lacuna não são motivo de subida. Registre na ficha da execução
+(`painel-da-linha`): `subiu_para_opus` e `motivo_subida`.
+
+## Ratificações do próprio template
+
+- **2026-12-02, dono (chat, questionário de uma sessão de montagem): opção "Ratifico a, b e d"** para o texto:
+  "toda correção mostra o MESMO teste vermelho antes e verde depois; teste editado para passar não vale"; "(b) trailers
+  no commit fix:/test:, no bloco do Co-Authored-By: `Lacuna: <id>` e `Regressao-de: #<PR>` só quando a ligação foi
+  conferida por git log -S/blame, nunca por sobreposição de arquivo; nenhum hook/CI barra"; "(d) seção 'Modelo e
+  subida' na sessao-correcao: Sonnet 5.5; sobe a Opus 5.5 uma vez, só por teste-guarda não verde com o fix mínimo, check
+  vermelho no PR, lacuna devolvida ou FAIL do revisor; 'parece difícil', tamanho do diff e domínio não valem". Base:
+  plano de resolução v2 de 01/12 (o v3 não foi lido). A sessao-correcao continua exigindo teste-guarda já falhando.
+  Nota: `docs/plano/decisoes/D-2026-12-02-LINHA-MONTAGEM-DO-PLANO.md`.

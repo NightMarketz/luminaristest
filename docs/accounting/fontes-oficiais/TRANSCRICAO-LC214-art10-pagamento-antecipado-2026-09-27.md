@@ -1,6 +1,6 @@
 # Transcrição — LC 214/2025 art. 10 (fato gerador de IBS/CBS) × pacote pré-pago (2026-09-27)
 
-> **Verificação V5** da Fase 0 do [`PLANO-POS-CONTADOR-2026-09-23`](../PLANO-POS-CONTADOR-2026-09-23.md),
+> **Verificação V5** da Fase 0 do [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23`](../RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md),
 > autorizada pelo dono em 27/09 ("tem que rodar o quanto antes"). Transcrição da **redação vigente**
 > (versão compilada do Planalto, que já traz as alterações da **LC 227/2026**), pela regra da memória
 > `tabela-transcrita-de-lei-conferir-redacao-vigente`. **Não é decisão** — a leitura vai rotulada.

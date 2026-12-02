@@ -40,8 +40,9 @@ seguinte**, que vai bater na regra 3 dela e parar.
   nota; vazio = não roteia (ORCH-006).
 - **Nó do vault, se houver:** o passo 4 atualiza o GAP-MAP **e** roda o fold no próprio PR
   (`node scripts/plano-vault.mjs fold <NÓ> --pr <n>`, `docs/plano/README.md` §Fold).
-- **Nível de cerimônia:** aplique [OPS-006] (`.claude/skills/_OPERATING-GATES.md`). No nível leve esta
-  sessão e a `sessao-correcao` saem num só PR: commit `test:` (vermelho) e depois `fix:`.
+- **Nível de cerimônia:** aplique [OPS-006] (`.claude/skills/_OPERATING-GATES.md`). Nos dois níveis
+  esta sessão e a `sessao-correcao` saem num só PR: commit `test:` (vermelho) e depois `fix:` (dono, 10/11: "Teste
+  e fix num PR só"; F-MR-6 = a, 02/12).
 - **Comportamento correto esperado:** uma frase. Se houver mais de uma leitura possível, **pare** — a
   regra 5 diz que interpretar comportamento esperado é decisão do dono.
 
@@ -77,7 +78,8 @@ falha evidencia a lacuna (não erro de import, não fixture quebrada, não
 timeout de ambiente). Critério de verificação: os testes do escopo rodam (o novo + os do
 mesmo módulo), o teste novo é o único vermelho NOVO (o ruído pré-existente registrado no
 passo 1 não conta), e o motivo da falha é a asserção final — não a
-preparação. Nenhuma linha de código de aplicação é alterada.
+preparação. Nenhuma linha de código de aplicação é alterada. Para lacuna `inferido`, o teste que NÃO falha
+tem saída escrita: ver "Saídas quando o teste não falha" no fim da Sequência obrigatória.
 
 Forma alternativa — comando-guarda isolado: quando a lacuna é do próprio
 ambiente de execução da suíte (ordem de arquivos, shard, cache, custo de
@@ -93,7 +95,8 @@ morde, e zero mudança em código de aplicação.
 ### Regras de escopo — invioláveis
 1. PROIBIDO corrigir. Se a correção parecer óbvia e de uma linha,
    continua proibida — registre a observação no relatório. O fix
-   pertence à sessão de correção, com este teste como guarda.
+   pertence à sessão de correção, com este teste como guarda, no
+   commit `fix:` seguinte do mesmo PR ([OPS-006]).
 2. PROIBIDO alterar código de aplicação para "facilitar o teste". Se a
    lacuna for genuinamente intestável sem mudança no código (falta de
    injeção, acoplamento), isso é um ACHADO — registre "intestável como
@@ -104,10 +107,13 @@ morde, e zero mudança em código de aplicação.
    quebrado envenena a sessão de correção seguinte.
 4. Um teste por lacuna, a lacuna do formulário. Casos adjacentes que
    "valeria cobrir junto" vão pra "Achados fora de escopo".
-5. Qualquer decisão não coberta por este documento — inclusive escolha
-   entre interpretações do comportamento correto esperado — deve ser
-   registrada e a execução pausada. Interpretar comportamento esperado
-   é decisão do dono, não sua.
+5. Escolha entre interpretações do comportamento correto esperado é
+   fork de produto: registre e pause. Interpretar comportamento esperado
+   é decisão do dono, não sua. O mesmo vale para fork de lei, de
+   arquitetura ou irreversível. Escolha de rotina (nome do caso,
+   fixture, arquivo do teste) você faz e declara em "Escolhas tomadas"
+   (dono, 2026-11-10). Na dúvida entre rotina e fork, é fork. Campo do
+   formulário com placeholder continua sendo pausa imediata.
 
 ### Sequência obrigatória
 1. Rode a suíte atual e registre o estado (o que já falha antes de
@@ -117,12 +123,34 @@ morde, e zero mudança em código de aplicação.
 3. Rode. Confirme: falha, é o único vermelho novo, e a falha é na
    asserção final com mensagem que evidencia a lacuna. Se falhar por
    outro motivo, corrija O TESTE (nunca a aplicação) até a falha ser a
-   certa.
+   certa. Se o teste PASSA, ou falha só em parte do que a lacuna afirma, e a lacuna é `inferido`: não mexa na
+   aplicação nem afrouxe o teste; vale "Saídas quando o teste não falha" (abaixo).
 4. Atualize a linha da lacuna no GAP-MAP com a referência ao teste
    (caminho + nome do caso).
 5. Relatório final: teste criado, motivo exato da falha (colar a
    mensagem), confirmação de zero mudança em código de aplicação, e
    "Achados fora de escopo" (mesmo vazia).
+
+### Saídas quando o teste não falha (lacuna `inferido`)
+Vale só para lacuna da caixa com `certeza: inferido` (dono, 2026-12-02 — ver "Ratificações do próprio template").
+Rode o teste do passo 3 e escolha UMA das três saídas, colando no relatório a saída literal do teste:
+1. **Falha pelo motivo da lacuna** (a definição de pronto): `node scripts/lacunas.mjs classificar <id> --motivo
+   "teste <caminho::caso> falha por <asserção>" --certeza verificado`. A lacuna vira verificado e segue para a
+   `sessao-correcao`, com este teste como guarda.
+2. **Não reproduziu — o teste passa em tudo o que a lacuna afirma:** não corrija e não afrouxe o teste.
+   `node scripts/lacunas.mjs set <id> --estado descartada --destino "não reproduziu: <caminho::caso> passa;
+   asserções: <quais afirmações da lacuna ele cobre>; saída: <trecho>"`. Só vale se o teste cobre cada afirmação da
+   lacuna e reproduz a condição em que ela morde (ver "O motivo certo inclui a condição certa"); condição que só
+   existe em outro lugar é ACHADO, não "não reproduziu". Lacuna `verificado` cujo teste passa é contradição: PARE e
+   reporte (regra 5), não descarte.
+3. **Provou só em parte — o teste falha por parte do que a lacuna afirma:** não descarte a lacuna inteira. Reescreva-a
+   só com a parte provada: `add --pai <id>` com o texto só do que o teste provou e `--certeza verificado`, e
+   `set <id> --estado descartada --destino "reescrita em <novo id>: provado <…>; não provado <…>"`. O teste vermelho
+   é o guarda da lacuna nova.
+
+Os comandos acima são da caixa do maestro (`scripts/lacunas.mjs`); o texto da lacuna não é editado no lugar, por isso
+a saída 3 cria a filha. Commit de teste (`test:`) leva o trailer `Lacuna: <id>` (ver a `sessao-correcao`, "Trailers de
+commit").
 
 ---
 
@@ -140,8 +168,8 @@ continua; muda o destino do achado:
   --o-que "…"
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
-  o domínio). Com `--pai`, só entra filha da meta: a de fora o `add` recusa, e ela vai descrita no relatório
-  (D-2026-11-25-MATRIZ-DE-LACUNAS §8b). O id entra na linha do relatório e no corpo do PR.
+  o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
+  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
   que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
@@ -192,3 +220,10 @@ escrita.
   **ÚNICO vermelho**" e o passo 3 "o único vermelho **novo**"; alinhada ao passo 3. Na mesma ratificação,
   entrou o **comando-guarda isolado** como forma aceita de guarda (origem: instrumentação do shard 2/4 de
   integração, PR #588, em que o guarda era um comando com o banco-modelo frio, não um teste da suíte).
+- **2026-12-02, dono (chat, questionário de uma sessão de montagem): opção "Ratifico a, b e d"** para o texto
+  "(a) nova seção 'Saídas quando o teste não falha', só para lacuna inferido: [1] falha pelo motivo → `classificar
+  --certeza verificado` e segue; [2] 'não reproduziu': passa em tudo que a lacuna afirma E na condição em que ela
+  morde → `set --estado descartada`, lacuna verificado que passa = PARE (regra 5); [3] provou só em parte → nova
+  lacuna `--pai` só com o provado + a original descartada 'reescrita em <id>'". Entrou no formulário (Definição de
+  pronto, passo 3 da Sequência e a seção acima). Base: plano de resolução v2 de 01/12 (o v3 não foi lido). Nota:
+  `docs/plano/decisoes/D-2026-12-02-LINHA-MONTAGEM-DO-PLANO.md`.

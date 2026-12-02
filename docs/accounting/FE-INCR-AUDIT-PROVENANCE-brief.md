@@ -21,8 +21,8 @@
   "`sessao-planejamento` → BRIEF **FE-INCR-AUDIT-PROVENANCE**: botão 'verificar cadeia'
   (`verify-chain`) + lista de documentos de origem no `JournalEntriesPanel`"; confirmado também em
   `ACCOUNTING-MASTER-MAP.md:498` ("autorizado BRIEF 2026-09-03 (F-M2/F-M4)") e no
-  [PLANO-SDD-SEQUENCIAL-2026-09-07.md](PLANO-SDD-SEQUENCIAL-2026-09-07.md) rodada 4
-  (nós **C4/C5** do [GRAFO-DEPENDENCIAS-2026-09-07.md](GRAFO-DEPENDENCIAS-2026-09-07.md), estado
+  PLANO-SDD-SEQUENCIAL-2026-09-07.md (removido em 2026-12-02) rodada 4
+  (nós **C4/C5** do GRAFO-DEPENDENCIAS-2026-09-07.md (removido em 2026-12-02), estado
   `ready`, nenhuma aresta de entrada aberta). Gatilho do dono, 2026-09-07: *"Pode disparar o plano em
   multi agent sonnet até finalizar"* (autoriza a rodada 4 do plano, que nomeia esta sessão). A
   autorização cobre **produzir este BRIEF** e nada além; a implementação é a próxima sessão

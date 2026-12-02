@@ -53,4 +53,5 @@ O que não é achado (débito, simplificação, teste que falta, nome que engana
 matriz (`--classe <debito|spec|feature> --dominio <d> --gravidade|--impacto <G3..G5> --exposicao <E1..E4> --deteccao
 <silencioso|ruidoso> --certeza <…> --local <arquivo:linha> --o-que … --evidencia … --pr <n>`), com `arquivo:linha` lido
 e a consequência em uma frase (sem consequência = G5). **Melhoria nunca muda PASS para FAIL**; com consequência de
-runtime é achado. A caixa decide o resto pela matriz: só a meta abre sessão; o resto é backlog do dono.
+runtime é achado. A caixa decide o resto pela matriz: só a meta abre sessão; o resto é a caixa de expansão
+(backlog do dono).

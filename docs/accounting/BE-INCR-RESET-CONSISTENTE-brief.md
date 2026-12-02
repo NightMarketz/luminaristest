@@ -8,7 +8,7 @@
 
 Lacuna de origem: achados int. 17, 18 e 19 de 03/09. O reset apaga as tabelas e deixa para trás a contabilidade,
 os chats, os documentos, os layouts e as visões salvas. O cache de KPI sobrevive, e a rota não tem teste
-(`ONBOARDING-WIZARD-plano-grafo-brief.md` §I7). Resíduo herdado do I2: a reinstalação sobrescreve o T0.
+(`ONBOARDING-WIZARD-grafo-brief.md` §I7). Resíduo herdado do I2: a reinstalação sobrescreve o T0.
 
 ## 0. Estado medido no código (lido, 15/10, `8ba1ed8f`)
 

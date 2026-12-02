@@ -4,7 +4,7 @@
 > **Autorização citável:** `CEDULA-DECISAO-2026-09-14-forks-ratificacoes.md` — **R9 → tabela irmã** e
 > **R6 → financeiro antes de fiscal**; `CEDULA-DECISAO-2026-09-10-entrevista.md` §2 respostas **20**
 > ("AP/AR NÃO têm baixa automática") e **22** ("o encargo chega pelo retorno") + §3 **F-BAIXA-1 → (a)
-> RATIFICADO** com a correção do review (4 emendas do reuso); `GRAFO-DEPENDENCIAS-2026-09-11.md` §4
+> RATIFICADO** com a correção do review (4 emendas do reuso); `HISTORICO-GRAFO-2026-09-11.md` §4
 > frente #8 "F7 BRIEF com decisão de desenho explícita"; sinal do dono 14/09 "pode invocar sessões".
 > **Status dos forks: ✅ RATIFICADOS 2026-09-15 (dono, via `AskUserQuestion`, sessão `PROXIMOS-PASSOS-2026-09-14`
 > passo 7): F-F7-1 → (a) · F-F7-2 → (a) · F-F7-3 → (a) · F-F7-4 → (a) · F-F7-5 → (a) — todos na recomendação.**

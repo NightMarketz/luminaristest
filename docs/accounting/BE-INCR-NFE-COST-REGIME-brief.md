@@ -6,7 +6,7 @@
 > Fontes: `[V-Dnn]`/`[V-Pnn]` = dossiê `pesquisas-legais/verif-2026-10-17-nfe-nfce-dfe/relatorio.md` (PR #754); `[S-Dnn]` = dossiê [`pesquisas-legais/sp-inutilizacao-nfe-nfce-2026-11/relatorio.md`](../../pesquisas-legais/sp-inutilizacao-nfe-nfce-2026-11/relatorio.md). Detalhe e forks: [`BE-INCR-NFCE-EMENDA-3-brief.md`](BE-INCR-NFCE-EMENDA-3-brief.md).
 
 > Produzido em `sessao-planejamento` (2026-09-11), rodada 10 do
-> [plano SDD](PLANO-SDD-SEQUENCIAL-2026-09-07.md), nó **X6** do [grafo 11/09](GRAFO-DEPENDENCIAS-2026-09-11.md).
+> plano SDD (removido em 2026-12-02), nó **X6** do [grafo 11/09](HISTORICO-GRAFO-2026-09-11.md).
 > **É a emenda do `ADR-INCR-NFE §D3`** que o próprio ADR exigia antes de qualquer molde não-salão reusar
 > `lib/nfe.ts` ("flag/guarda de regime — recuperabilidade de ICMS por tenant — que troque a fórmula").
 > **Este documento NÃO escreve código** — checklist + contratos esboçados. **Forks: F-X6-1..6 ratificados pela cédula 14/09 (F-X6-3 → b); F-X6-7/8 ratificados 2026-09-15 — ver EMENDA 2026-09-15 no fim.** Os itens 10/11 abaixo estão SUPERADOS pela emenda.
