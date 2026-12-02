@@ -106,7 +106,7 @@ num bloco próprio (`M1`, `M2`…):
 
 - Só com `arquivo:linha` que você abriu e leu, e com a consequência escrita em uma frase. Sem consequência, é G5.
 - **Melhoria nunca muda PASS para FAIL.** Se tem consequência de runtime ou quebra requisito da spec, não é melhoria: é achado.
-- A caixa decide o resto pela matriz: só a meta abre sessão; o que sobra é backlog do dono.
+- A caixa decide o resto pela matriz: só a meta abre sessão; o que sobra é a caixa de expansão (backlog do dono).
 
 ## Saída (formato fixo)
 
