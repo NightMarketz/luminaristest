@@ -3,6 +3,7 @@
  * Popula: Sales, SaleItems, Expenses, StockMovements, Appointments,
  *         Products, Services, Customers, Employees, OtherRevenues, Commissions, Campaigns
  */
+require('./lib/seed-env-guard').exigirAmbienteDeSeed('seed-test-data');
 const { PrismaClient } = require('../generated/prisma');
 const p = new PrismaClient();
 
