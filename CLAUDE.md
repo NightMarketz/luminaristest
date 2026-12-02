@@ -122,8 +122,9 @@ Regra completa + anti-padrões proibidos em `.claude/skills/_ARCHITECTURE-CONTRA
 
 ## Antes de escrever código — reflexo obrigatório
 
-**1. Pergunte ao codebase-memory se o canônico já existe** (`search_graph`, `semantic_query`, `trace_path`,
-`detect_changes`). **[CBM-001]: o cbm localiza, não prova** — toda conclusão sobre o que o código *faz* se
+**1. Confira se o canônico já existe antes de criar** — por Grep e leitura; para pergunta estrutural (quem chama,
+o que quebra), o codebase-memory (`search_graph`, `semantic_query`, `trace_path`, `detect_changes`) é ferramenta
+disponível, não passo obrigatório (dono, 2026-11-10). **[CBM-001]: o cbm localiza, não prova** — toda conclusão sobre o que o código *faz* se
 confirma lendo o arquivo/teste. Tabela e regra integral em `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md`.
 
 **2. Reuse o canônico** listado no §0 (GenericTable, Modal, StandardPagination, AnalyticsDashboard,

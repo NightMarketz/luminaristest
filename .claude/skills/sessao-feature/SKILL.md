@@ -161,8 +161,8 @@ minimalismo perde para o contrato quando os dois divergem.
 nunca DynamicTable; nunca injete serviço Prisma em `DynamicTableService`/`RuleContext`/`RulePlugin`.
 Integração cross-módulo sobe a controller/rota.
 
-**Reuse antes de recriar.** Consulte o codebase-memory para localizar o canônico (`search_graph`,
-`semantic_query`) e **confirme lendo o arquivo** (CBM-001). Bespoke só com divergência sancionada pelo
+**Reuse antes de recriar.** Localize o canônico por Grep e leitura (o codebase-memory é ferramenta
+disponível para pergunta estrutural, não passo obrigatório) e **confirme lendo o arquivo** (CBM-001). Bespoke só com divergência sancionada pelo
 critério de reuso, justificada no relatório.
 
 **Comandos de gate no passo 4:**
