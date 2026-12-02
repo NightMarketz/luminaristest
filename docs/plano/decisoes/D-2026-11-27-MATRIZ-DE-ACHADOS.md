@@ -497,6 +497,24 @@ checkout até as leituras terminarem, porque os leitores buscam o id curto em `d
 do arquivo com a linha literal: d20b8657d22c66b2f510076d897a071ea9235dc7cb1fbd4affad252e8e23f74b. A linha entra neste
 parágrafo com o resultado.
 
+**Pré-registro das leituras (02/12, antes da primeira).** Leitores A e B (Opus, cegos, dois lotes de 30 cada) e C só nos
+ids em que A e B divergem. O `INSTRUCOES.md` dos leitores é o da medição 5 com a onda 2d literal, a leitura obrigatória
+(`leituraLocal` e `leituraArquivo` em toda linha; `registro` deixa de valer; prova vazia em referência aberta, proposta e
+escolha) e a `origin/main` em `dc761644c`. O comparador (`comparar6.mjs`) segue o texto acima e fixa o que ele não diz:
+- `leituraLocal` confere pela R1 no arquivo do `local`, nos refs `refCodigo` (cada `#n` vira a branch do PR; outro token
+  vale como está e com `origin/`) → `origin/main` → checkout; se o caminho do `local` não é arquivo em nenhum deles, confere
+  no `leituraArquivo`. Não conferiu → `recusado`. Linha que falta → `recusado`.
+- Lado do dono: dono (fechada, com a tela, com recomendação; triagem), PO, revisão adversária depois do PO, decisor nomeado
+  e três discordando. `indecidivel` e dono fora da tabela também vão ao lado do dono (a matriz não os roteia). O resto,
+  `recusado` incluído, é lado agente.
+- Gate: erros caros ≤ 2 e desempates ≤ 18 de 60.
+
+Limites do ensaio dos 60 locais, declarados antes: 54 abrem na checkout ou na `origin/main`; 4039, 8d67, a914 e 8675 só
+abrem na branch do PR (o leitor tem de gravar `refCodigo`, ou a linha sai `recusado`); 24af é uma pasta e 670c foi movido
+(conferidos pelo `leituraArquivo`). sha256: `comparar6.mjs` cd6a60fb25a4cea2dae6118a41ea4ceedda61e79ca1b517ea8ce1d68bf793b31,
+`INSTRUCOES.md` e0959f4701213b08d2f3e1814211ff0020498d6ed4228b73c8b41beb30603fcf, `montar_leitura.py`
+574a5d8a3048b97b7a94d01a4c94f8860c8b8fa188ddde3e3b46844563035923; os lotes são os de 01/12 (hashes acima).
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
