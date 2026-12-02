@@ -72,7 +72,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
@@ -661,6 +661,58 @@ export function integradosDosTitulos(titulos) {
   return out;
 }
 
+// ── Fila do lote (M5, D-2026-12-02 §3) ─────────────────────────────────────────────────────────────────────────────
+// A fila do lote são os itens `aprovar-merge` abertos na fila do dono, `<git-common-dir>/turno/dono-AAAA-MM-DD.md`
+// (formato da skill fila-do-dono: "## <tipo> · <alvo> · … · aberto por <rotina> em <HH:MM>[ de <DD/MM>]"; item fechado
+// vira "## RESOLVIDO <AAAA-MM-DD> · <tipo> · <alvo> …"). Só lê arquivo: não pergunta ao GitHub se o PR já entrou.
+// A pasta fica ao lado da caixa; caixa trocada por variável (teste) procura `turno/` dentro dela, para nunca ler a
+// fila real. `$LUMINARIS_TURNO_DIR` troca a pasta.
+export function pastaTurno(dir = pasta()) {
+  if (process.env.LUMINARIS_TURNO_DIR) return process.env.LUMINARIS_TURNO_DIR;
+  return basename(resolve(dir)) === 'lacunas' ? join(resolve(dir), '..', 'turno') : join(dir, 'turno');
+}
+
+const RE_ARQUIVO_DONO = /^dono-(\d{4})-(\d{2})-(\d{2})\.md$/;
+const RE_HORA_ITEM = /aberto por .*? em (\d{1,2}):(\d{2})(?: de (\d{1,2})\/(\d{1,2}))?/;
+
+// Com mais de 5 itens, ou com o mais velho parado há mais de 2 dias, a rotina que despacha só drena.
+// Idade do item: a data do arquivo com a hora do cabeçalho ("em 19:13"), ou o dia escrito nele ("em 02:57 de 02/12"),
+// em hora local. Mesmo alvo aberto em dois arquivos conta uma vez, pelo mais velho.
+export function lote(turnoDir, agora = new Date()) {
+  let nomes = [];
+  try { nomes = readdirSync(turnoDir).filter((n) => RE_ARQUIVO_DONO.test(n)).sort(); } catch { /* sem pasta: fila vazia */ }
+  const abertos = new Map();      // alvo → { alvo, desde, arquivo }
+  const resolvidos = new Map();   // alvo → dia (AAAA-MM-DD) do último RESOLVIDO
+  for (const nome of nomes) {
+    const [, ano, mes, dia] = RE_ARQUIVO_DONO.exec(nome);
+    let texto = '';
+    try { texto = readFileSync(join(turnoDir, nome), 'utf8'); } catch { continue; }
+    for (const cab of texto.split(/\r?\n/).filter((x) => x.startsWith('## '))) {
+      const partes = cab.slice(3).split(' · ').map((x) => x.trim());
+      const res = /^RESOLVIDO (\d{4}-\d{2}-\d{2})$/.exec(partes[0]);
+      if (res && partes[1] === 'aprovar-merge' && partes[2]) {
+        if (!(resolvidos.get(partes[2]) > res[1])) resolvidos.set(partes[2], res[1]);
+        continue;
+      }
+      if (partes[0] !== 'aprovar-merge' || !partes[1]) continue;
+      const h = RE_HORA_ITEM.exec(cab);
+      let desde = new Date(Number(ano), Number(h?.[4] ?? mes) - 1, Number(h?.[3] ?? dia), Number(h?.[1] ?? 0), Number(h?.[2] ?? 0));
+      // "de 02/01" num arquivo de 31/12: o item é do ano seguinte
+      if (h?.[4] && Number(h[4]) < Number(mes)) desde = new Date(Number(ano) + 1, Number(h[4]) - 1, Number(h[3]), Number(h[1]), Number(h[2]));
+      const ja = abertos.get(partes[1]);
+      if (!ja || desde < ja.desde) abertos.set(partes[1], { alvo: partes[1], desde, arquivo: nome });
+    }
+  }
+  const diaLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // item que um arquivo fechou depois de aberto (RESOLVIDO no mesmo dia ou em dia posterior) sai da fila
+  const itens = [...abertos.values()].filter((i) => !(resolvidos.get(i.alvo) >= diaLocal(i.desde))).sort((a, b) => a.desde - b.desde);
+  const maisVelho = itens[0]?.desde ?? null;
+  const idadeMs = maisVelho ? Math.max(0, agora - maisVelho) : 0;
+  return { n: itens.length, limite: LIMITE_LOTE, maisVelho: maisVelho ? maisVelho.toISOString() : null, dias: Math.floor(idadeMs / 86_400_000),
+    soDrena: itens.length > LIMITE_LOTE || idadeMs > IDADE_LOTE_D * 86_400_000,
+    itens: itens.map((i) => ({ alvo: i.alvo, desde: i.desde.toISOString(), arquivo: i.arquivo })) };
+}
+
 // Pulso do despacho: a caixa só anda se uma sessão maestro rodar o passo 3b. O último `em-sessao` gravado é o sinal
 // mais barato de que isso aconteceu.
 // Dono, 21/11 ("Cartão de dreno"): sem despacho há 1 dia ou mais e com lacuna aberta, a sessão que registra propõe UM
@@ -674,7 +726,7 @@ export function marcarDreno(dir = pasta(), agora = new Date()) {
 // `rotina` (M4): quantas sessões a rotina abriu hoje (dia local de `agora`), nas duas ferramentas. Conta o que o
 // histórico mostra, então sessão aberta por cópia antiga com a marca "<ferramenta>/<rotina>: …" também entra, e a
 // devolução por posse vencida não desconta. O teto de 8 (D-2026-12-02 §1.2) é da rotina: aqui só se imprime a conta.
-export function pulso(dir = pasta(), agora = new Date(), { rotina } = {}) {
+export function pulso(dir = pasta(), agora = new Date(), { rotina, turnoDir = pastaTurno(dir) } = {}) {
   const todas = listar(dir);
   const hoje = agora.toDateString();
   const sessoesHoje = rotina
@@ -705,7 +757,7 @@ export function pulso(dir = pasta(), agora = new Date(), { rotina } = {}) {
   const contaPrincipal = {};
   for (const l of todas.filter((x) => !ehExpansao(x))) contaPrincipal[l.estado] = (contaPrincipal[l.estado] ?? 0) + 1;
   return { conta, contaPrincipal, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
-    expansao: expansao(todas).length, paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno, sessoesHoje };
+    expansao: expansao(todas).length, paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno, sessoesHoje, lote: lote(turnoDir, agora) };
 }
 
 // Passo 0 do maestro, sem julgamento: o que a tabela §2 manda ao dono vai ao dono já no primeiro ciclo.
@@ -980,6 +1032,7 @@ function main() {
     console.log(`caixa principal: ${c} · meta ${p.meta} (dano ${p.metaDano} · falta ${p.metaFalta} · sem matriz ${p.semMatriz}) · atrasadas ${p.atrasadas}` +
       ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · ${d}` +
       ` · caixa de expansão (à parte): expansão ${p.expansao}`);
+    console.log(`LOTE ${p.lote.n}/${p.lote.limite} · mais velho ${p.lote.dias} d · ${p.lote.soDrena ? 'SO-DRENA' : 'ABERTO'}`);
     if (p.sessoesHoje !== null) console.log(`SESSOES HOJE ${p.sessoesHoje}/${TETO_SESSOES_DIA}`);
     if (p.precisaDreno) {
       console.log(`DRENO: proponha UM cartão "Drenar a caixa de lacunas (${p.metaAberta} de meta P0/P1/fiscal P2 abertas)" e rode \`pulso --marcar-dreno\``);

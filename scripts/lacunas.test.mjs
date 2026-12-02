@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar,
+  adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA,
@@ -827,4 +827,76 @@ test('M4 pulso --rotina: SESSOES HOJE conta os despachos do dia da rotina nas du
   assert.match(cli(d2, 'pulso', '--rotina', 'maestro').stdout, /^SESSOES HOJE 0\/8$/m);
   assert.doesNotMatch(cli(d2, 'pulso').stdout, /SESSOES HOJE/);
   assert.equal(cli(d2, 'pulso', '--rotina').status, 1);
+});
+
+// ── M5: fila do lote no pulso (D-2026-12-02 §3) ──────────────────────────────────────────────────────────────────────
+// escreve um arquivo da fila do dono no formato da skill fila-do-dono e devolve a pasta
+const fila = (dir, nome, cabs) => {
+  const t = join(dir, 'turno');
+  mkdirSync(t, { recursive: true });
+  writeFileSync(join(t, nome), `# Fila do dono\r\n\r\n${cabs.map((c) => `## ${c}\r\n- contexto: x\r\n- recomendada: y\r\n`).join('\r\n')}`);
+  return t;
+};
+const item = (alvo, quando = 'em 19:13', tipo = 'aprovar-merge') => `${tipo} · ${alvo} · título do PR · aberto por estado-do-pr ${quando} · grau verificado`;
+const resumo = (r) => [r.n, r.dias, r.soDrena];
+
+test('M5 lote: conta os aprovar-merge abertos, acha o mais velho e só drena com mais de 5 itens ou mais velho há mais de 2 dias', () => {
+  const D = (d, h = 12, m = 0) => new Date(2026, 11, d, h, m);   // hora local, como a fila escreve
+  const dir = nova();
+  assert.deepEqual(lote(join(dir, 'turno'), D(2)), { n: 0, limite: 5, maisVelho: null, dias: 0, soDrena: false, itens: [] }, 'sem pasta: fila vazia');
+  const t = fila(dir, 'dono-2026-12-01.md', [
+    item('#1'), item('#2'), item('#3', 'em 02:57 de 02/12'),
+    item('#9', 'em 08:00', 'fork'), item('L-20261201-000000-aaaa', 'em 07:00', 'outro'),
+    'RESOLVIDO 2026-12-01 · aprovar-merge · #7 · já entrou · aberto por estado-do-pr em 10:00 · grau verificado',
+  ]);
+  writeFileSync(join(t, 'maestro-2026-12-01.md'), `## ${item('#50')}\n`);   // outro arquivo da pasta não é a fila do dono
+  let r = lote(t, D(2));
+  assert.deepEqual(resumo(r), [3, 0, false]);
+  assert.deepEqual(r.itens.map((i) => [i.alvo, i.desde, i.arquivo]), [
+    ['#1', D(1, 19, 13).toISOString(), 'dono-2026-12-01.md'], ['#2', D(1, 19, 13).toISOString(), 'dono-2026-12-01.md'],
+    ['#3', D(2, 2, 57).toISOString(), 'dono-2026-12-01.md'],
+  ]);
+  assert.equal(r.maisVelho, D(1, 19, 13).toISOString());
+  // 5 abertos ainda despacha; o mesmo alvo em dois arquivos conta uma vez, pelo mais velho; o 6º vira só drena
+  fila(dir, 'dono-2026-12-02.md', [item('#4', 'em 09:00'), item('#5', 'em 09:00'), item('#1', 'em 09:30')]);
+  r = lote(t, D(2));
+  assert.deepEqual([...resumo(r), r.itens.find((i) => i.alvo === '#1').arquivo], [5, 0, false, 'dono-2026-12-01.md']);
+  fila(dir, 'dono-2026-12-02.md', [item('#4', 'em 09:00'), item('#5', 'em 09:00'), item('#1', 'em 09:30'), item('#6', 'em 10:00')]);
+  assert.deepEqual(resumo(lote(t, D(2))), [6, 0, true]);
+  // idade: 2 dias exatos ainda despacha; passou de 2 dias, só drena, mesmo com 1 item
+  const d2 = nova();
+  const t2 = fila(d2, 'dono-2026-12-01.md', [item('#1')]);
+  assert.deepEqual(resumo(lote(t2, D(3, 19, 13))), [1, 2, false]);
+  assert.deepEqual(resumo(lote(t2, D(3, 19, 14))), [1, 2, true]);
+  assert.deepEqual(resumo(lote(t2, D(5))), [1, 3, true]);
+  // RESOLVIDO escrito em arquivo posterior fecha o item aberto no anterior
+  fila(d2, 'dono-2026-12-03.md', ['RESOLVIDO 2026-12-03 · aprovar-merge · #1 · mergeado · aberto por estado-do-pr em 20:00 · grau verificado']);
+  assert.deepEqual(resumo(lote(t2, D(5))), [0, 0, false]);
+  // "de 01/01" num arquivo de 31/12 é do ano seguinte
+  const d3 = nova();
+  const t3 = fila(d3, 'dono-2026-12-31.md', [item('#8', 'em 01:00 de 01/01')]);
+  assert.equal(lote(t3, new Date(2027, 0, 1, 2, 0)).itens[0].desde, new Date(2027, 0, 1, 1, 0).toISOString());
+  // a pasta: ao lado da caixa do repositório; dentro da caixa quando ela foi trocada (teste), para não ler a fila real
+  assert.equal(pastaTurno(join(dir, '.git', 'lacunas')), join(dir, '.git', 'turno'));
+  assert.equal(pastaTurno(dir), join(dir, 'turno'));
+  assert.deepEqual(resumo(pulso(dir, D(2)).lote), [6, 0, true], 'o pulso traz a fila da caixa que ele lê');
+});
+
+test('M5 CLI (BRIEF §4): pulso acrescenta a linha LOTE, sempre, depois da linha da caixa; SESSOES HOJE vem depois dela', () => {
+  const dir = nova();
+  const linhas = (...args) => cli(dir, 'pulso', ...args).stdout.trim().split(/\r?\n/);
+  assert.match(linhas()[0], /^caixa principal: /);
+  assert.deepEqual(linhas().slice(1), ['LOTE 0/5 · mais velho 0 d · ABERTO']);
+  const hoje = new Date();
+  const nome = (d) => `dono-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.md`;
+  fila(dir, nome(hoje), Array.from({ length: 6 }, (_, k) => item(`#${k + 1}`, 'em 00:00')));
+  assert.deepEqual(linhas('--rotina', 'linha').slice(1), ['LOTE 6/5 · mais velho 0 d · SO-DRENA', 'SESSOES HOJE 0/8']);
+  // um item só, aberto há 3 dias: a idade sozinha manda drenar
+  const d2 = nova();
+  const tresDias = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 3);
+  const t2 = fila(d2, nome(tresDias), [item('#1', 'em 00:00')]);
+  assert.deepEqual(cli(d2, 'pulso').stdout.trim().split(/\r?\n/).slice(1), ['LOTE 1/5 · mais velho 3 d · SO-DRENA']);
+  // $LUMINARIS_TURNO_DIR troca a pasta
+  const r = spawnSync('node', [script, 'pulso'], { env: { ...envDe(dir), LUMINARIS_TURNO_DIR: t2 }, encoding: 'utf8' });
+  assert.match(r.stdout, /^LOTE 1\/5 · mais velho 3 d · SO-DRENA$/m);
 });
