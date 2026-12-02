@@ -42,5 +42,6 @@ ratificacao: "dono, chat (questionário), 2026-12-02: \"Sim, as quatro valem\" �
 - ~~`CLAUDE.md` não muda no PR-1~~ **Respondido em 02/12/2026** (dono, chat, por questionário): "Sim, as quatro valem".
   As quatro peças do item 2 entram na lista de exceções do bloco ⛔ do `CLAUDE.md` e do `CLAUDE-RAIZ-DETALHE.md` no
   mesmo PR desta decisão (#1458), que junta a série toda (`L-20261201-042544-f93a`). A pergunta resumiu o SAST como
-  "só como aviso"; vale o texto do item 2 (aviso até a triagem do 1º resultado, depois bloqueante), que é o que o PR faz.
+  "só como aviso"; o dono desfez a dúvida no mesmo dia (chat, 02/12): "Bloqueante". Vale o texto do item 2 (aviso
+  até a triagem do 1º resultado, depois bloqueante), que é o que o PR faz.
 - `.claude/skills/skill-audit/**` e `.claude/settings.json` são negados a agentes: o que precisar mudar lá volta ao dono.
