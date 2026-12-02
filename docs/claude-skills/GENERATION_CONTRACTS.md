@@ -5,6 +5,7 @@
 > Regras de gate por camada que vieram das skills `*-generator` arquivadas em 29/11/2026 (texto literal, com o ID original) ficam em arquivos irmãos, para ler só o da camada tocada:
 > - Backend, em `GENERATION_RULES_BACKEND.md`: Controller · DTO · Policy · Prisma Model · Repository · Test Suite · CRUD Resource (slice) · Fullstack Feature (slice) · Job / Seed.
 > - Frontend, em `GENERATION_RULES_FRONTEND.md`: Analytics KPI (processor no server) · API Contract Sync · Dashboard KPI ponta a ponta · API Service (lib/services) · Component · Context Provider · Feature Module · Hook · Kanban Workflow · Page · Widget.
+> - Pipelines, em `GENERATION_RULES_PIPELINES.md`: Chat (agente e RAG) · Document Processing · Interview Setup.
 
 ## Backend Route Contract
 
@@ -175,6 +176,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## RAG / Document Processing Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_PIPELINES.md` § Document Processing
 - Extractor: `server/src/lib/vector/extractors/<type>.ts` — exports async fn returning `{ text: string }`
 - Chunking: via `server/src/lib/vector/chunking.ts`
 - Embedding: via `server/src/lib/vector/embedding.ts` using OpenAI
