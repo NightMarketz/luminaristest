@@ -33,8 +33,9 @@ describe('RelationSelector', () => {
 
     await waitFor(() => expect(getTableData).toHaveBeenCalled());
     // Com `t` no dep array do useCallback, o efeito `[loadRelatedData]` re-dispara a
-    // cada render e esta contagem explode. Ver lib/hooks/useStableT. O mesmo vale para o
-    // `fetchRelated` do hook, que está no dep array e tem de ser a mesma função em todo render.
+    // cada render e esta contagem explode. Ver lib/hooks/useStableT.
+    // O `fetchRelated` do hook também está no dep array e tem de ser a mesma função em todo
+    // render; quem reprova se ele mudar é o caso de erro, abaixo (este `waitFor` passa já na 1ª chamada).
     await waitFor(() => expect(getTableData).toHaveBeenCalledTimes(1));
     expect(getTableData).toHaveBeenCalledWith('tbl-units');
   });
