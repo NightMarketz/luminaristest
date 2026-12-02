@@ -164,8 +164,9 @@ hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW
   arquivo. Comparar aresta a aresta é mais do que o F-VH-4 ratificou; fica na mesma lacuna.
 
 **Emenda 2026-12-02 (dono, chat: "Emendar o Contrato") — carregador de servidor (`U10` emendada,
-`U11-ssr-loader-so-da-pagina`).** O dono ratificou a direção; a forma (pasta, nome, quem importa, o que recebe) é o
-fork F-VH-8 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` e **espera ratificação**.
+`U11-ssr-loader-so-da-pagina`).** O dono ratificou a direção e, no mesmo dia, a forma (pasta, nome, quem importa, o
+que recebe, quando pode existir), que é o fork F-VH-8 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` (chat,
+02/12/2026: "Ratifico as quatro").
 
 - **Por que:** o BRIEF §1.4 dizia que nenhuma página chama serviço no `getServerSideProps`. Uma chama:
   `pages/dashboard/index.tsx` valida a sessão, decide dois redirecionamentos e o estado de erro no servidor, com
