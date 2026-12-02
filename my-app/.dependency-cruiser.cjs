@@ -7,6 +7,9 @@
 const TEST = '(__tests__|\\.test\\.tsx?$|vitest\\.setup)';
 // Hook = arquivo `use<Nome>.ts(x)`, em qualquer pasta (U10).
 const HOOK = '(^|/)use[A-Z][^/]*\\.tsx?$';
+// Carregador de servidor = `features/<módulo>/ssr/<nome>.ssr.ts`: pasta E sufixo, os dois (U10, U11).
+// A pasta não se chama `server/`: a U5 barra todo caminho com esse segmento.
+const SSR_LOADER = '^features/[^/]+/ssr/[^/]+\\.ssr\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -63,10 +66,21 @@ module.exports = {
       severity: 'error',
       comment:
         'Contrato §3 (dono, 01/12/2026): em pages/ e features/, só hook (use<Nome>.ts/tsx) importa lib/services; ' +
-        'página, View, componente e auxiliar recebem do hook. `import type` é livre.',
+        'página, View, componente e auxiliar recebem do hook. `import type` é livre. ' +
+        'Emenda 02/12/2026: o carregador de servidor (features/<módulo>/ssr/<nome>.ssr.ts) também importa.',
       // Lista, não alternância aninhada: o depcruise recusa a regex composta como insegura.
-      from: { path: '^(pages|features)/', pathNot: [TEST, HOOK] },
+      from: { path: '^(pages|features)/', pathNot: [TEST, HOOK, SSR_LOADER] },
       to: { path: '^lib/services/', dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'U11-ssr-loader-so-da-pagina',
+      severity: 'error',
+      comment:
+        'Contrato §3 (emenda 02/12/2026): o carregador de servidor só é importado por pages/ (onde o ' +
+        'getServerSideProps o chama), por outro carregador e por teste; hook, View, componente e lib/ não. ' +
+        '`import type` é livre. O gate não vê se a chamada está dentro do getServerSideProps.',
+      from: { pathNot: ['^pages/', TEST, SSR_LOADER] },
+      to: { path: SSR_LOADER, dependencyTypesNot: ['type-only'] },
     },
   ],
   options: {

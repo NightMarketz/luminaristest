@@ -108,7 +108,8 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | U5 | nada importa de `server/` | 0 |
 | U6 | produção não importa teste | 0 |
 | U7 | sem ciclo de import | 4 |
-| U10 | em `pages/` e `features/`, só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01) | — (regra de 01/12: 164) |
+| U10 | em `pages/` e `features/`, só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01). Também importa o carregador de servidor `features/<módulo>/ssr/<nome>.ssr.ts` (emenda 2026-12-02) | — (regra de 01/12: 164) |
+| U11 | o carregador de servidor só é importado por `pages/`, por outro carregador e por teste; `import type` é livre (emenda 2026-12-02) | — (regra de 02/12: 0) |
 
 `U8` e `U9` estão reservadas pelo `ADR-MODULE-BOUNDARIES` (`components/` sem serviço de domínio; feature via `index`).
 
@@ -161,6 +162,40 @@ hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW
 - **O que a trava não pega** (declarado): trocar uma aresta por outra mantendo a contagem, e mover ou renomear arquivo
   regenerando o baseline. Para os dois, o que segura continua sendo o diff do baseline no PR e o `CODEOWNERS` do
   arquivo. Comparar aresta a aresta é mais do que o F-VH-4 ratificou; fica na mesma lacuna.
+
+**Emenda 2026-12-02 (dono, chat: "Emendar o Contrato") — carregador de servidor (`U10` emendada,
+`U11-ssr-loader-so-da-pagina`).** O dono ratificou a direção; a forma (pasta, nome, quem importa, o que recebe) é o
+fork F-VH-8 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` e **espera ratificação**.
+
+- **Por que:** o BRIEF §1.4 dizia que nenhuma página chama serviço no `getServerSideProps`. Uma chama:
+  `pages/dashboard/index.tsx` valida a sessão, decide dois redirecionamentos e o estado de erro no servidor, com
+  `DynamicTableService.getTablesSsr`. Hook não roda no servidor. Sem a emenda a aresta só saía do baseline por
+  `lib/`, que a `U10` não vê, ou mudando o comportamento da tela.
+- **Regra:** `SSR_LOADER` = `^features/[^/]+/ssr/[^/]+\.ssr\.ts$` (pasta e sufixo, os dois; `.ts`, sem subpasta). A
+  `U10` ganha `SSR_LOADER` no `pathNot`. A `U11` tem `from` = tudo que não é `^pages/`, teste ou outro carregador, e
+  `to` = `SSR_LOADER` com `dependencyTypesNot: ['type-only']`. A pasta não se chama `server/` porque a `U5` barra todo
+  caminho com esse segmento.
+- **Limite da regra** (declarado no Contrato §3): o `depcruise` vê arquivo, não função. Não cobra que a chamada esteja
+  dentro do `getServerSideProps`, nem que a decisão precisasse ser no servidor; uma página que chame o carregador no
+  componente passa no gate. O que segura é o carregador receber o `req` (no navegador não existe) e a revisão.
+- **Baseline:** não muda. `U10` segue com 164 entradas; `U11` nasce com 0 (não existe carregador ainda; o primeiro é
+  o item `F1-4` da fase 1).
+- **Prova de que morde** (02/12, condição que falha; cada plantio apagado depois, e o `check:arch` sem plantio deu
+  exit 0 antes e depois, "no dependency violations found (977 modules, 2889 dependencies cruised)"):
+  - carregador `features/dashboard/ssr/plantio.ssr.ts` com `import { UserService }` de valor → exit 0;
+  - página `pages/plantio-u11.tsx` importando o carregador → exit 0; outro carregador
+    (`features/crm/ssr/outro.ssr.ts`) e um teste (`features/dashboard/ssr/__tests__/plantio.test.ts`) → exit 0;
+  - componente importando o carregador → exit 1,
+    `error U11-ssr-loader-so-da-pagina: features/crm/components/PlantioU11.tsx → features/dashboard/ssr/plantio.ssr.ts`;
+  - hook importando o carregador → exit 1,
+    `error U11-ssr-loader-so-da-pagina: features/crm/hooks/usePlantioU11.ts → features/dashboard/ssr/plantio.ssr.ts`;
+    o mesmo hook com `import type` → exit 0;
+  - `lib/plantioU11.ts` importando o carregador → exit 2 (`U2-lib-not-ui` e `U11`); `components/PlantioU11.tsx` →
+    exit 2 (`U3-components-not-features` e `U11`);
+  - serviço importado por valor de um arquivo que só parece carregador → exit 1 com `U10-view-via-hook` em cada um:
+    `features/dashboard/plantio.ssr.ts` (sufixo fora da pasta), `features/dashboard/ssr/plantio.ts` (pasta sem o
+    sufixo), `pages/ssr/plantio.ssr.ts`, `features/dashboard/ssr/sub/plantio.ssr.ts` (subpasta) e
+    `features/dashboard/ssr/plantio.ssr.tsx`.
 
 ## 3. Mecânica do gate
 
