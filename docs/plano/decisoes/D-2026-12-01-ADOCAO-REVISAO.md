@@ -5,7 +5,8 @@ dominio: "processo"
 titulo: "Adoção dos 6 pontos de revisão (01/12): REVIEW.md lido pelo revisor-independente, checklist de segurança, template de PR, explicador no lote, SAST, hook pre-push e contador de desfechos; sem revisor nem skill nova; regra ⛔ mantida com exceções nomeadas"
 estado: "decided"
 autorizacao: "dono, chat, 2026-12-01: \"Quero adotar todos os pontos e uma sugestão se devemos mudar a regra e criar um revisor em skill\". A parte \"regra e skill\" é a recomendação do BRIEF (sem revisor nem skill nova; regra ⛔ mantida com exceções nomeadas); o aceite dela é INFERIDO do envio do BRIEF ao t3code pelo dono, logo depois, não é citação literal"
-atualizado: "2026-12-01"
+atualizado: "2026-12-02"
+ratificacao: "dono, chat (questionário), 2026-12-02: \"Sim, as quatro valem\" — as quatro peças do item 2 valem como exceções à regra ⛔"
 ---
 # D-2026-12-01-ADOCAO-REVISAO
 
@@ -38,7 +39,8 @@ atualizado: "2026-12-01"
 
 ## O que fica de fora
 
-- `CLAUDE.md` não muda no PR-1: o PR-0 pendente reescreve o bloco ⛔ (move a lista de exceções para
-  `CLAUDE-RAIZ-DETALHE.md`). Quando entra a linha que aponta para esta decisão (agora, com conflito certo com o PR-0,
-  ou depois dele, onde ele deixar a lista) é pergunta ao dono, na caixa como `L-20261201-042544-f93a`.
+- ~~`CLAUDE.md` não muda no PR-1~~ **Respondido em 02/12/2026** (dono, chat, por questionário): "Sim, as quatro valem".
+  As quatro peças do item 2 entram na lista de exceções do bloco ⛔ do `CLAUDE.md` e do `CLAUDE-RAIZ-DETALHE.md` no
+  mesmo PR desta decisão (#1458), que junta a série toda (`L-20261201-042544-f93a`). A pergunta resumiu o SAST como
+  "só como aviso"; vale o texto do item 2 (aviso até a triagem do 1º resultado, depois bloqueante), que é o que o PR faz.
 - `.claude/skills/skill-audit/**` e `.claude/settings.json` são negados a agentes: o que precisar mudar lá volta ao dono.
