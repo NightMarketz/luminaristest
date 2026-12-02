@@ -26,8 +26,8 @@ As 25 que não foram levadas:
 - **Vencidas (15):** citam código que não existe mais.
   - FEAPI-002 (classe com `static async`) e FECOMP-002 (`React.FC`): o código não segue mais a forma.
   - CHAT-005, DOCPROC-004 e DOCPROC-005: citam Qdrant, `vectorRepository.search` e a skill de planilha estruturada. As
-    duas primeiras são o isolamento por tenant do RAG, que precisa ser reescrito contra o código atual: lacuna
-    `L-20261202-002835-874e`.
+    duas primeiras são o isolamento por tenant do RAG e foram **reescritas** contra o código atual em
+    `GENERATION_RULES_PIPELINES.md` § Document Processing (lacuna `L-20261202-002835-874e`); o texto literal não foi levado.
   - INTV-001, INTV-005 e INTV-006: singleton por `getInstance`, `StateManager` só em memória e `FieldIntentParser`.
   - SDATA-001 a SDATA-007: o subsistema de planilha estruturada foi removido.
 

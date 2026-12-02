@@ -179,6 +179,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 - Gate rules (IDs das skills arquivadas): `GENERATION_RULES_PIPELINES.md` § Document Processing
 - Extractor: `server/src/lib/vector/extractors/<type>.ts` — exports async fn returning `{ text: string }`
 - Chunking: via `server/src/lib/vector/chunking.ts`
-- Embedding: via `server/src/lib/vector/embedding.ts` using OpenAI
-- Qdrant storage: via `server/src/lib/vector/qdrant.ts`
+- Embedding: por usuário, via `IUserEmbedder` (`server/src/lib/embedding/UserEmbedder.ts`) — `embed(userId, texts)` devolve `{ vectors, stamp, dims }`; o `stamp` gravado na indexação é o mesmo que a busca pede
+- Vector storage: `vec0` (`chunk_vec`, `user_id` como PARTITION KEY) em arquivo SQLite próprio (`server/src/lib/vector/sqliteVec.ts`), só por `IChunkVectorRepository` (`server/src/features/documents/repositories/ChunkVectorRepository.ts`). Não há índice externo (o Qdrant saiu no BE-INCR-RAG-DOCUMENTOS)
+- Search: um caminho só — `DocumentSearchService.search(user, query, { documentIds?, limit })` (`server/src/features/documents/services/DocumentSearchService.ts`), usado pela rota `POST /documents/search`, pelo chat em modo RAG e pela ferramenta `search_documents` do agente
 - Status tracking: update `Document.status` (PENDING → PROCESSING → COMPLETED | ERROR)

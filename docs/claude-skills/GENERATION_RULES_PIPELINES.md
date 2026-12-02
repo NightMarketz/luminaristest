@@ -26,6 +26,19 @@ Origem: `.claude/skills-archive/document-processing-generator/governance.md`.
 - `DOCPROC-003` — status flow em todos os branches (`PENDING→PROCESSING→COMPLETED|ERROR`), sem documento preso em `PROCESSING`; `processingDate`/`processingError` atualizados.
 - `DOCPROC-006` — pipeline é camada de serviço pura: async, sem React/JSX, sem Express/HTTP no extractor/pipeline/service; buffer fora do banco.
 
+### Isolamento por tenant na busca (reescrita de 01/12/2026)
+
+> Não é texto da skill. A `DOCPROC-004` e a `CHAT-005` cobravam o isolamento citando o Qdrant e `vectorRepository.search`,
+> que saíram no BE-INCR-RAG-DOCUMENTOS. As duas regras abaixo dizem a mesma exigência contra o código atual
+> (`DocumentSearchService.ts`, `ChunkVectorRepository.ts`); o texto original segue no `governance.md` arquivado.
+
+- `DOCPROC-004` (reescrita) — toda busca nos documentos passa por `DocumentSearchService.search(user, query, { documentIds?, limit })`;
+  nenhum outro service, controller ou tool chama `IChunkVectorRepository.search`. A posse vem antes do embedding: `documentId`
+  que não existe ou não é do usuário → `NotFoundError` (não revela existência). A `vec0` filtra por `user_id` e o resultado é
+  conferido de novo contra o dono do `Chunk`.
+- `CHAT-005` (reescrita) — o chat em modo RAG e a ferramenta `search_documents` do agente passam ao `documentSearch.search` o
+  `user` do request; nunca um `userId` vindo do payload ou de argumento do modelo.
+
 ## Interview Setup
 
 Origem: `.claude/skills-archive/interview-setup-generator/governance.md`.
