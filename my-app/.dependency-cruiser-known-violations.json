@@ -1342,24 +1342,6 @@
   },
   {
     "type": "dependency",
-    "from": "features/interview/components/RightSidebar/AIChatMode.tsx",
-    "to": "lib/services/interview.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/interview/components/RightSidebar/index.tsx",
-    "to": "lib/services/interview.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/interview/setup/QuickSetup.tsx",
     "to": "lib/services/setup.service.ts",
     "rule": {
