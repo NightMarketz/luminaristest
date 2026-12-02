@@ -13,8 +13,8 @@ metadata:
 # Sessão de feature — a spec é o limite superior E inferior
 
 Não implemente menos ("deixei preparado pra depois") nem mais ("aproveitei e já fiz"). Toda ambiguidade
-da spec é **lacuna de spec**: a de contrato pausa e vai ao dono, a de detalhe segue pela leitura conservadora e
-declarada (regra 2). Nunca escolhe calada.
+da spec que seja fork de produto, de lei, de arquitetura ou irreversível é **lacuna de spec**: registra e
+pausa. Escolha de rotina você faz e declara (regra 2).
 
 ## Roteamento — quando NÃO é esta sessão
 
@@ -76,17 +76,23 @@ suposição no código). Nada além da spec.
 2. Toda lacuna da spec — caso não coberto, decisão de formato não
    especificada, comportamento ambíguo — é registrada na seção "Lacunas
    de spec". O passo seguinte depende do nível:
-   - **De contrato:** a leitura muda pelo menos um destes: código de
-     saída; estado ou campo que outra rotina lê; quem é aceito ou
-     recusado; o que conta para um limite; quem escreve um efeito.
-     **PAUSA.** Não escolha, mesmo que pareça rotineiro. Junte todas num
-     questionário único ao dono (leituras possíveis, efeito de cada uma,
-     a mais conservadora primeiro). Continue só nas partes independentes
-     e liste o que ficou bloqueado.
-   - **De detalhe:** nenhum dos cinco muda. Siga pela leitura mais
-     conservadora, declare no PR como "leitura do agente, a ratificar" e
+   - **Fork (de contrato):** fork de produto, de lei, de arquitetura ou
+     irreversível — leituras diferentes levam a comportamento, regra
+     legal, fronteira de camada ou dado gravado materialmente diferente.
+     Na prática, a leitura muda pelo menos um destes: código de saída;
+     estado ou campo que outra rotina lê; quem é aceito ou recusado; o
+     que conta para um limite; quem escreve um efeito. **PAUSA.** Não
+     escolha, mesmo que pareça rotineiro. Junte todas num questionário
+     único ao dono (leituras possíveis, efeito de cada uma, a mais
+     conservadora primeiro). Continue só nas partes independentes e
+     liste o que ficou bloqueado.
+   - **Escolha de rotina:** nenhum dos cinco muda (nome, ordem, formato
+     sem efeito de contrato, status HTTP dentro da mesma classe). Faça,
+     como um colega cuidadoso, pela leitura mais conservadora; declare na
+     seção "Escolhas tomadas" do relatório e do PR (dono, 2026-11-10) e
      registre na caixa.
-   - **Em dúvida sobre o nível, é de contrato.**
+   - **Na dúvida entre rotina e fork, é fork.** Campo do formulário com
+     placeholder continua sendo pausa imediata.
    - **Achada durante o código:** pare aquele comportamento, mantenha o
      que já passou em teste e acrescente ao questionário. Pergunte uma
      vez, na primeira parada, não uma vez por lacuna.
@@ -118,8 +124,8 @@ suposição no código). Nada além da spec.
    cada um com seu teste.
 4. Rode os testes do nó (por caminho) + testes de contrato; a suíte inteira é do CI.
 5. Relatório final: checklist com status por item, diff resumido, seção
-   "Lacunas de spec" (mesmo vazia) e seção "Achados fora de escopo"
-   (mesmo vazia). Repita no corpo do PR a linha `Depende de: #N (antes |
+   "Lacunas de spec" (mesmo vazia), seção "Escolhas tomadas" (mesmo
+   vazia) e seção "Achados fora de escopo" (mesmo vazia). Repita no corpo do PR a linha `Depende de: #N (antes |
    junto | logo depois) · quebra sem ele: <arquivo:linha>`, ou
    `Depende de: nada`.
 
