@@ -1,7 +1,9 @@
 # BRIEF — Método com Fable 5.2 e régua de merge, replanejado sobre o regime de branch longa
 
-**Estado:** 2026-11-28 — BRIEF escrito, **8 forks com RATIFICAÇÃO PENDENTE** (§5). Nada aqui está em vigor. A execução
-precisa da ratificação dos forks e de um `executa` do dono.
+**Estado:** 2026-12-02 — **F-MR-1 respondido em 02/12 (opção b); 7 forks com RATIFICAÇÃO PENDENTE** (§5, F-MR-2 a
+F-MR-8). Da fase 1, MR-1, MR-2, MR-3 e MR-6 foram escritos em 02/12 (dono, chat: "o que foi definido e não feito,
+você faz agora") e o MR-4 está no PR #1485; MR-5 espera o F-MR-6 e MR-7 espera o F-MR-7. A fase 2 (régua de merge)
+**não está em vigor**: precisa dos forks F-MR-2 a F-MR-5 e F-MR-8 e de um `executa` do dono.
 **Substitui:** o PR #1223 (`claude/fable-5-2-workflow-review-0581e9`, SHA `0d90adda2`), reprovado na noite de 28/11 e
 em conflito com a `main` em 5 arquivos. O #1223 fecha sem merge; o fechamento é da maestro.
 **Risco principal:** a resposta do dono de 10/11 sobre o merge ("Estender com lista dura") e a decisão de 25/11
@@ -99,6 +101,12 @@ vermelho por outro arquivo.
 Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork só começa depois da resposta.
 
 ### Fase 1 — o que tem resposta literal de 10/11 e não mexe na régua de merge
+
+> **Andamento (02/12/2026).** MR-1, MR-2, MR-3 e MR-6: escritos, um commit por item, num PR direto na `main` (os
+> itens são de texto e a `integration/metodo-regua-de-merge` de §6 não foi criada). MR-4: PR #1485. No MR-4, o item
+> do `classificador.md` já estava resolvido na `main` pelo #1468 (o arquivo não cita mais `executor.md` nem retorno);
+> a linha 3a da tabela de §1 e o item abaixo ficam como registro do estado de 28/11. MR-5 e MR-7 seguem esperando
+> os forks F-MR-6 e F-MR-7.
 
 - **MR-1 — Cédula na `main`.** Criar `docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md` a partir do blob do #1223
   (`git ls-tree 0d90adda2 <caminho>` + `git cat-file -p`), sem mudar as respostas literais nem a medição. Acrescentar a
@@ -228,7 +236,9 @@ O prefixo `vermelho · revisor: …` não muda: o passo 1 do `revisor-noturno.md
 | qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | lote, com o veredito, como hoje (#1422, #1387, #1385, #1384, #1354) |
 | PR em draft numa integração | — | — | "Em obra", como hoje |
 
-Com F-MR-1 = b, a linha do PR de fecho ganha a condição que o dono escolher. "PASS no SHA de cabeça" segue a resposta
+**F-MR-1 = b (dono, 02/12):** o PR de fecho `integration/<slug>` → `main` entra pela maestro quando todo PR de fase
+dentro dela teve PASS e o diff do fecho sai `lote: não`; fora disso, segue no lote. Só vale quando a fase 2 entrar
+na `main`. "PASS no SHA de cabeça" segue a resposta
 do fork F-MR-5.
 
 ### 4.3 Guarda de varredura (F-MR-4 = a)
@@ -266,6 +276,8 @@ Todos mudam quem mergeia sem o dono, ou reconciliam duas falas do dono. Nenhum f
 
 ### F-MR-1 — A resposta "Estender com lista dura" (10/11) vale no regime de branch longa (25/11)?
 
+- **RESPONDIDO em 02/12/2026: opção (b).** Frase do dono, por questionário: "Vale também no fechamento". A regra
+  é a do texto da opção (b) abaixo e só entra em vigor com a fase 2, que ainda espera F-MR-2 a F-MR-5 e F-MR-8.
 - **Evidência.** 10/11, opção escolhida: "Todo vermelho de código com revisor PASS (até 3 rodadas) e CI verde entra
   sozinho." 25/11, D-BRANCH-LONGA §1.7: "Branch longa quase sempre é vermelha, então vai ao lote do dono com o veredito
   da revisão extensa"; §5: "Quase nada mais entra como verde… o lote do dono passa a ter menos PRs, maiores". A cédula
