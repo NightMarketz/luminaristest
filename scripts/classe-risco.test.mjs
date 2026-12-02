@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { classificar, bumpMajor, compararPackageJson, arquivoAusente, versaoDoSpec, LOTE_DURO, LOTE_CONFERIDO } from './classe-risco.mjs';
+import { classificar, bumpMajor, compararPackageJson, arquivoAusente, versaoDoSpec, VERMELHO, LOTE_DURO, LOTE_CONFERIDO } from './classe-risco.mjs';
 
 const pj = (obj) => JSON.stringify(obj, null, 2);
 // O #952: express 4→5 num PR de várias dependências, título sem versão.
@@ -272,4 +272,163 @@ test('MR-10: a LOTE_CONFERIDO só encolhe — entrada que não casa nenhum arqui
   const orfas = LOTE_CONFERIDO.filter((c) => !todos.some((f) => c.re.test(f))).map((c) => c.glob);
   assert.deepEqual(orfas, []);
   for (const c of LOTE_CONFERIDO) assert.ok(c.motivo.trim().length > 10, `${c.glob}: falta o motivo lido`);
+});
+
+// ---- MR-11 (BRIEF §4.1, §6 fase 2): lote — o que entra no dono e o que entra com o PASS do revisor ----
+const BASE_COD = 'server/src/features/accounting/services/AgingReportService.ts'; // vermelho de código fora da lista dura
+
+// D-2026-11-10-METODO-FABLE-5-2: vermelho de código fora da lista dura entra com o PASS do revisor, sem o lote.
+test('vermelho de código fora da lista dura não vai ao lote, mas exige revisor', () => {
+  const r = classificar({ arquivos: [BASE_COD, 'docs/plano/nos/W3.md'] });
+  assert.equal(r.classe, 'vermelho');
+  assert.equal(r.revisor, true);
+  assert.equal(r.lote, false);
+  assert.deepEqual(r.motivosLote, []);
+});
+
+test('PR vermelho que toca a lista dura vai ao lote, mesmo quando o arquivo duro não é vermelho sozinho', () => {
+  for (const f of ['server/prisma/migrations/20261110_x/migration.sql', 'server/src/middleware/auth.ts', 'server/src/routes/auth.ts',
+    'my-app/lib/hoc/withAuth.tsx', 'server/public/openapi.json', 'server/src/__tests__/dtoShapeSnapshot.test.ts',
+    'my-app/types/contracts/accounting/XDto.gen.ts', 'server/src/features/dynamicTables/services/DynamicTableService.ts',
+    'server/src/features/accounting/services/CollectionChargeService.ts', 'my-app/lib/services/paymentAccounts.service.ts',
+    'server/src/features/accounting/collection/MercadoPagoCollectionProvider.ts', 'server/src/lib/mpReleaseReport.ts',
+    'server/src/lib/alertWebhook.ts', 'server/src/features/accounting/dfe/sefaz/SefazTransporte.ts', 'server/src/lib/dfeXmlSign.ts',
+    'server/src/features/accounting/services/DfeSignerService.ts', 'server/src/features/accounting/services/PscCredentialService.ts',
+    'server/src/jobs/DfePollScheduler.ts', 'server/src/features/accounting/services/ReinfService.ts',
+    'server/.dependency-cruiser-known-violations.json', 'server/eslint.config.mjs', '.github/workflows/ci.yml',
+    '.claude/settings.json', 'scripts/classe-risco.mjs']) {
+    const r = classificar({ arquivos: [BASE_COD, f] });
+    assert.equal(r.lote, true, f);
+    assert.match(r.motivosLote.join('\n'), /lista dura/, f);
+  }
+});
+
+test('vermelho de texto, major, draft, "não mergear" e lista vazia ficam no lote', () => {
+  assert.equal(classificar({ arquivos: ['docs/plano/decisoes/D-x.md'] }).lote, true);
+  assert.equal(classificar({ arquivos: [BASE_COD, 'docs/adr/ADR-x.md'] }).lote, true);
+  assert.equal(classificar({ arquivos: ['package.json'], titulo: 'Bump x from 4.1.0 to 7.0.0' }).lote, true);
+  assert.equal(classificar({ arquivos: ['my-app/features/crm/Kanban.tsx'], draft: true }).lote, true);
+  assert.equal(classificar({ arquivos: ['my-app/features/crm/Kanban.tsx'], titulo: 'wip (não mergear)' }).lote, true);
+  assert.equal(classificar({ arquivos: [] }).lote, true);
+});
+
+test('a lista dura não muda a classe de um PR verde', () => {
+  const r = classificar({ arquivos: ['server/public/openapi.json', 'my-app/lib/hoc/withAuth.tsx', 'server/src/lib/alertWebhook.ts'] });
+  assert.equal(r.classe, 'verde');
+  assert.equal(r.lote, false);
+  assert.deepEqual(r.motivosLote, []);
+});
+
+// Achados da revisão de 11/11: entradas da lista dura que nenhum teste tocava e caminhos que escapavam dela.
+test('lista dura: snapshot de DTO, certificado e emissão fiscal, NFS-e, auth e as entradas restantes', () => {
+  for (const f of ['server/src/features/accounting/dtos/__tests__/__dto-shapes__.json',
+    'server/src/features/accounting/services/FiscalCertificateService.ts',
+    'server/src/features/accounting/services/FiscalDocumentEmissionService.ts', 'server/src/lib/nfseSignature.ts',
+    'server/src/lib/nfse.ts', 'server/src/lib/jwt.ts', 'server/src/controllers/authController.ts',
+    'server/src/controllers/authUtilityController.ts', 'server/src/lib/authUtils.ts', 'my-app/CLAUDE.md',
+    'my-app/lib/context/AuthContext.tsx', 'server/src/routes/dfe.ts', 'server/src/routes/dfeAssinador.ts',
+    'server/src/features/accounting/services/dfeEnvio.ts', 'server/src/features/accounting/services/PscProviderService.ts',
+    'server/src/features/accounting/services/CompanySignerService.ts',
+    'server/src/features/accounting/services/DfeAssinaturaResolver.ts', 'server/src/lib/reinf/x.xsd',
+    'scripts/debt-ledger-check.mjs', 'scripts/paralelo.mjs', 'my-app/eslint.gate.config.mjs',
+    'server/src/lib/nfeSignature.ts', 'my-app/features/accounting/components/dfe/EmitNfseButton.tsx',
+    'my-app/lib/services/dfeAssinador.service.ts', 'my-app/features/accounting/lib/assinadorEstado.ts',
+    'my-app/features/accounting/components/ChargeReceivableModal.tsx',
+    'my-app/features/accounting/components/ReceivableChargesDrawer.tsx', 'server/src/jobs/migratePlano4NiveisCli.ts']) {
+    const r = classificar({ arquivos: [BASE_COD, f] });
+    assert.equal(r.lote, true, f);
+    assert.match(r.motivosLote.join('\n'), /lista dura/, f);
+  }
+});
+
+test('pasta de decisão do dono fica no lote com qualquer extensão', () => {
+  for (const f of ['docs/plano/gates/X.json', 'docs/plano/decisoes/anexo.png', 'docs/plano/trilhos/t.yaml',
+    'docs/plano/rejeitadas/r.txt', 'docs/adr/x.json']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.lote, true, f);
+  }
+});
+
+test('a linha impressa traz lote: sim ou lote: não, que é o que a maestro lê (prefixo "vermelho · revisor:" intacto)', () => {
+  const run = (...a) => execFileSync(process.execPath, ['scripts/classe-risco.mjs', 'arquivos', ...a], { cwd: RAIZ, encoding: 'utf8' });
+  assert.match(run(BASE_COD).split('\n')[0], /^vermelho · revisor: obrigatório · lote: não \(entra com revisor PASS\)$/);
+  assert.match(run(BASE_COD, 'server/prisma/schema.prisma').split('\n')[0], /^vermelho · revisor: obrigatório · lote: sim$/);
+  assert.match(run('docs/plano/decisoes/D-x.md').split('\n')[0], /^vermelho · revisor: não \(só texto\) · lote: sim$/);
+  assert.equal(run('my-app/features/crm/Kanban.tsx').trim(), 'verde');
+});
+
+// F-MR-2 b: quem chama a porta de DF-e e quem guarda segredo fiscal (achado A2 do #1223).
+test('A2: cancelar/reenviar DF-e, contingência da NFC-e, inutilização e CSC vão ao lote', () => {
+  for (const f of ['server/src/features/accounting/services/FiscalDocumentLifecycleService.ts',
+    'server/src/features/accounting/services/FiscalNumberVoidService.ts',
+    'server/src/features/accounting/services/NfceContingenciaService.ts',
+    'server/src/features/accounting/services/NfceCscService.ts']) {
+    const r = classificar({ arquivos: [BASE_COD, f] });
+    assert.equal(r.lote, true, f);
+    assert.match(r.motivosLote.join('\n'), /F-MR-2 b/, f);
+  }
+});
+
+// F-MR-3 b / M1: login, cadastro, cliente de auth, registro de pagamento e migração no deploy.
+test('M1: login, cadastro, auth.service, registro de pagamento e script de migração vão ao lote', () => {
+  for (const f of ['my-app/lib/services/auth.service.ts', 'my-app/pages/users/login.tsx', 'my-app/pages/users/signup.tsx',
+    'server/src/features/sales/dtos/RegisterPaymentDto.ts', 'scripts/migrate-deploy.mjs', 'scripts/smoke-migration-gate.mjs']) {
+    const r = classificar({ arquivos: [BASE_COD, f] });
+    assert.equal(r.lote, true, f);
+    assert.match(r.motivosLote.join('\n'), /lista dura/, f);
+  }
+});
+
+// M2 / MR-9: todo motivo que não é "código vermelho fora da lista dura" vai ao lote — e o lote nunca fica vazio sem motivo.
+test('M2: major, dependência ilegível e package.json não lido vão ao lote, sem depender da lista dura', () => {
+  const major = classificar({ arquivos: [BASE_COD, 'package.json'], titulo: 'Bump x from 4.1.0 to 7.0.0' });
+  assert.equal(major.lote, true);
+  assert.match(major.motivosLote.join('\n'), /dependência major/);
+  // #952: major lido do conteúdo dos package.json (título sem versão) também vai ao lote.
+  const lido = classificar({ arquivos: [BASE_COD, 'server/package.json'], titulo: TITULO_952,
+    pacotes: [{ arquivo: 'server/package.json', antes: ANTES_952, depois: DEPOIS_952 }] });
+  assert.equal(lido.lote, true);
+  assert.match(lido.motivosLote.join(' | '), /dependência major/);
+  const ilegivel = classificar({ arquivos: [BASE_COD, 'server/package.json'],
+    pacotes: [{ arquivo: 'server/package.json', antes: '{ não é json', depois: '{}' }] });
+  assert.equal(ilegivel.lote, true);
+  assert.match(ilegivel.motivosLote.join('\n'), /ilegível/);
+  const nulo = classificar({ arquivos: [BASE_COD, 'server/package.json'], pacotes: null });
+  assert.equal(nulo.lote, true);
+  assert.match(nulo.motivosLote.join('\n'), /não pôde ser lido/);
+});
+
+// §4.1 sobre os arquivos reais do repositório, um por vez e em dupla com a base de código vermelho.
+const TODOS = execFileSync('git', ['ls-files'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter(Boolean);
+
+test('§4.1: invariantes do contrato de saída valem para todo arquivo versionado', () => {
+  const quebras = [];
+  for (const f of TODOS) {
+    for (const arquivos of [[f], [BASE_COD, f]]) {
+      const r = classificar({ arquivos });
+      const ok = (cond, msg) => { if (!cond) quebras.push(`${arquivos.join(' + ')}: ${msg}`); };
+      if (r.classe === 'verde') ok(r.lote === false && r.motivosLote.length === 0, 'verde com lote');
+      if (r.lote) ok(r.classe === 'vermelho' && r.motivosLote.length > 0, 'lote sem vermelho ou sem motivo');
+      if (r.classe === 'vermelho' && !r.lote) {
+        ok(r.revisor === true, 'vermelho fora do lote sem revisor');
+        ok(r.motivos.every((m) => m.includes(' — ') && !/lista dura/.test(m)), 'motivo de não-lote que não é código vermelho');
+        ok(arquivos.every((a) => !LOTE_DURO.some((d) => d.re.test(a))), 'arquivo da lista dura fora do lote');
+      }
+    }
+  }
+  assert.deepEqual(quebras.slice(0, 10), []);
+});
+
+test('a lista dura não muda classe, revisor nem motivos: só o lote (a base é a VERMELHO)', () => {
+  const quebras = [];
+  for (const f of TODOS) {
+    const hit = VERMELHO.find((v) => v.re.test(f));
+    const r = classificar({ arquivos: [f] });
+    const esperado = hit ? [`${f} — ${hit.motivo}`] : [];
+    if (JSON.stringify(r.motivos) !== JSON.stringify(esperado)) quebras.push(`${f}: motivos ${JSON.stringify(r.motivos)}`);
+    if (r.classe !== (hit ? 'vermelho' : 'verde')) quebras.push(`${f}: classe ${r.classe}`);
+    if (r.revisor !== Boolean(hit && !/\.md$/i.test(f))) quebras.push(`${f}: revisor ${r.revisor}`);
+  }
+  assert.deepEqual(quebras.slice(0, 10), []);
 });
