@@ -115,6 +115,8 @@ Ler cada arquivo e aplicar o checklist da sua camada.
 - [ ] Tem comentário `@openapi` JSDoc acima do schema principal
 - [ ] Tem `Create<X>Schema` com `z.object({...})`
 - [ ] Tem `Update<X>Schema` derivado com `.partial()`
+- [ ] Se o Create tem `.default()`, o Update **não** herda o default: no Zod 4 `.partial()` mantém o `.default()`, e um
+      update parcial grava o default no campo que não veio (`Create.partial().parse({})` devolve os defaults)
 - [ ] Tem `z.infer<typeof Create<X>Schema>` como type exportado
 - [ ] Tem `isCreate<X>Input(v: unknown)` type guard com `safeParse`
 - [ ] **Nenhum campo com `z.any()`** — todos tipados
