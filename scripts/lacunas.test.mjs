@@ -713,3 +713,118 @@ test('M3: trava que sobrou sem dono sai depois de 12 h; a recente e a da posse v
   assert.deepEqual([existsSync(velha), existsSync(recente), travasDe(dir, viva.id).length], [false, true, 1]);
   assert.equal(registro(dir, orfa.id).estado, 'aberta');
 });
+
+// ── M4: contador de despachos, teto de tentativas e sessões do dia (D-2026-12-02 §1) ─────────────────────────────────
+// toma e solta `vezes` vezes, uma hora depois da outra: cada tomada é um despacho, e a lacuna termina `aberta`
+const gastar = (dir, id, vezes, de = T0) => {
+  for (let i = 0; i < vezes; i++) { tomar(id, linhaT3(`tentativa ${i + 1}`), dir, horas(i, de)); soltar(id, dir, horas(i + 0.5, de)); }
+};
+
+test('M4 contrato (BRIEF §4): o 4º tomar sai com 4, manda a lacuna a com-dono e não abre sessão; show e list --json trazem despachos', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  const nunca = adicionar({ ...base, local: 'n.ts:1' }, dir, horas(-48));
+  gastar(dir, l.id, TETO_DESPACHOS);
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).despachos, despachosDe(registro(dir, l.id))], ['aberta', 3, 3]);
+  const quarto = cli(dir, 'tomar', l.id, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 'tentativa 4');
+  assert.deepEqual([quarto.status, quarto.stdout, quarto.stderr.trim()], [4, '', `RECUSADO teto de tentativas (3): ${l.id} → com-dono`]);
+  const reg = registro(dir, l.id);
+  assert.deepEqual([reg.estado, reg.despachos, reg.posse, travasDe(dir, l.id)], ['com-dono', 3, undefined, []]);
+  assert.match(reg.destino, /^teto de tentativas \(3\): 3 despachos/);
+  assert.deepEqual([reg.historico.at(-1).estado, reg.historico.at(-1).destino], ['com-dono', reg.destino]);
+  // pedir de novo: mesmo código, nada gravado (com ou sem --correcao)
+  const quinto = cli(dir, 'tomar', l.id, '--ferramenta', 'desktop', '--rotina', 'maestro', '--sessao', 'x', '--correcao');
+  assert.deepEqual([quinto.status, quinto.stderr.trim()], [4, `RECUSADO teto de tentativas (3): ${l.id} → com-dono`]);
+  assert.equal(registro(dir, l.id).historico.length, reg.historico.length);
+  // com-dono por outro motivo não é teto: sai com 1
+  mudar(nunca.id, { estado: 'com-dono', destino: 'fork: pergunta do dia' }, dir, T0);
+  assert.equal(cli(dir, 'tomar', nunca.id, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's').status, 1);
+  // o contador sai no show e no list --json, também em quem nunca foi despachada
+  assert.equal(JSON.parse(cli(dir, 'show', l.id).stdout).despachos, 3);
+  assert.deepEqual(Object.fromEntries(JSON.parse(cli(dir, 'list', '--json').stdout).map((x) => [x.id, x.despachos])), { [l.id]: 3, [nunca.id]: 0 });
+});
+
+test('M4: só o tomar conta — soltar, devolução e set não mexem; a correção conta; o dono devolve e a conta de 3 recomeça', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-72));
+  // 1 despacho a sessão + 2 rodadas de correção = 3
+  tomar(l.id, linhaT3('sessão 1'), dir, horas(-60));
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #30 aberto', pr: '30' }, dir, horas(-59));
+  tomar(l.id, linhaT3('rodada 1', { correcao: true }), dir, horas(-40));
+  sincronizar(dir, { prs: new Map([['30', { state: 'OPEN' }]]), arquivosDoPr: () => [], agora: horas(-20) });   // posse vencida
+  assert.deepEqual([registro(dir, l.id).despachos, registro(dir, l.id).posse], [2, undefined], 'a devolução não conta nem desconta');
+  tomar(l.id, linhaT3('rodada 2', { correcao: true }), dir, horas(-19));
+  mudar(l.id, { estado: 'em-pr', destino: 'nota no destino', pr: '30' }, dir, horas(-18));
+  soltar(l.id, dir, horas(-17));
+  assert.equal(registro(dir, l.id).despachos, 3);
+  // 4º pedido, em modo correção: vai ao dono com o PR ainda no registro
+  assert.throws(() => tomar(l.id, linhaT3('rodada 3', { correcao: true }), dir, horas(-16)), recusa(4, new RegExp(`^RECUSADO teto de tentativas \\(3\\): ${l.id} → com-dono$`)));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).pr], ['com-dono', '30']);
+  // sincronizar não percorre com-dono: nem PR mergeado mexe na lacuna que está com o dono
+  const s = sincronizar(dir, { prs: new Map([['30', { state: 'MERGED', mergedAt: '2026-12-01' }]]), arquivosDoPr: () => ['server/src/x.ts'], agora: horas(-15) });
+  assert.deepEqual([s.resolvidas, s.devolvidas, registro(dir, l.id).estado], [[], [], 'com-dono']);
+  // o dono devolve à fila: mais 3 despachos, e o 4º deles para de novo
+  mudar(l.id, { estado: 'aberta', destino: 'dono: replanejada, pode tentar de novo' }, dir, horas(-14));
+  gastar(dir, l.id, TETO_DESPACHOS, horas(-13));
+  assert.equal(registro(dir, l.id).despachos, 6);
+  assert.throws(() => tomar(l.id, linhaT3('sétima'), dir, T0), recusa(4, /teto de tentativas/));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 6]);
+});
+
+test('M4 compatibilidade: sem o campo, despachos vem do histórico; despacho de cópia antiga (que não mexe no campo) também conta', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-72));
+  const reg = registro(dir, l.id);
+  assert.deepEqual([reg.despachos, despachosDe(reg)], [undefined, 0]);
+  // duas idas a em-sessao gravadas por cópia antiga (sem campo `despachos`), a lacuna de volta em aberta
+  for (const h of [-60, -40]) {
+    reg.historico.push({ em: horas(h).toISOString(), estado: 'em-sessao', destino: 'sessão do maestro' });
+    reg.historico.push({ em: horas(h + 1).toISOString(), estado: 'aberta', destino: 'PR fechado sem merge' });
+  }
+  regravar(dir, reg);
+  assert.equal(despachosDe(registro(dir, l.id)), 2);
+  assert.equal(tomar(l.id, linhaT3('terceira'), dir, horas(-30)).l.despachos, 3, 'o campo nasce do histórico + 1');
+  soltar(l.id, dir, horas(-29));
+  assert.throws(() => tomar(l.id, linhaT3('quarta'), dir, horas(-28)), recusa(4, /teto/));
+  // campo atrás do histórico (cópia antiga despachou depois do tomar): vale o maior
+  const v = adicionar({ ...base, local: 'v.ts:1' }, dir, horas(-72));
+  tomar(v.id, linhaT3('s1'), dir, horas(-60));
+  const rv = registro(dir, v.id);
+  rv.historico.push({ em: horas(-50).toISOString(), estado: 'aberta', destino: 'voltou' });
+  rv.historico.push({ em: horas(-49).toISOString(), estado: 'em-sessao', destino: 'sessão v9' });
+  regravar(dir, rv);
+  assert.deepEqual([registro(dir, v.id).despachos, despachosDe(registro(dir, v.id))], [1, 2]);
+});
+
+test('M4 pulso --rotina: SESSOES HOJE conta os despachos do dia da rotina nas duas ferramentas, e a devolução não desconta', () => {
+  const dir = nova();
+  // horas locais do mesmo dia, para a conta não depender do fuso de quem roda
+  const dia = (h, m = 0, d = 2) => new Date(2026, 11, d, h, m, 0);
+  const ids = Array.from({ length: 6 }, (_, k) => adicionar({ ...base, local: `p${k}.ts:1` }, dir, dia(8, 0, 1)).id);
+  tomar(ids[0], linhaT3('a'), dir, dia(0, 30));
+  tomar(ids[1], linhaT3('b'), dir, dia(0, 31));
+  tomar(ids[2], { ferramenta: 'desktop', rotina: 'linha', sessao: 'c' }, dir, dia(0, 32));
+  tomar(ids[3], { ferramenta: 'desktop', rotina: 'maestro', sessao: 'd' }, dir, dia(0, 33));
+  tomar(ids[4], linhaT3('ontem'), dir, dia(23, 0, 1));
+  // correção de hoje sobre PR que já existe também é sessão aberta
+  mudar(ids[5], { estado: 'em-pr', destino: 'PR #40 aberto', pr: '40' }, dir, dia(9, 0, 1));
+  tomar(ids[5], linhaT3('rodada 1', { correcao: true }), dir, dia(0, 34));
+  assert.equal(pulso(dir, dia(1, 0)).sessoesHoje, null, 'sem --rotina não há conta');
+  assert.deepEqual(['linha', 'maestro', 'integrador'].map((rotina) => pulso(dir, dia(1, 0), { rotina }).sessoesHoje), [4, 1, 0]);
+  // 12 h depois as posses venceram e voltam à fila: a conta do dia segue a mesma
+  const r = sincronizar(dir, { prs: new Map([['40', { state: 'OPEN' }]]), arquivosDoPr: () => [], agora: dia(13, 0) });
+  assert.equal(r.devolvidas.length, 6);
+  assert.deepEqual(['linha', 'maestro'].map((rotina) => pulso(dir, dia(13, 0), { rotina }).sessoesHoje), [4, 1]);
+  assert.deepEqual(ids.map((id) => despachosDe(registro(dir, id))), [1, 1, 1, 1, 1, 1]);
+  assert.equal(pulso(dir, dia(1, 0, 3), { rotina: 'linha' }).sessoesHoje, 0, 'no dia seguinte a conta recomeça');
+  // CLI: a linha sai só com --rotina, no formato do BRIEF §4
+  const d2 = nova();
+  for (const k of [1, 2]) {
+    const id = /na caixa: (L-\S+)/.exec(cli(d2, ...ADD, '--local', `q${k}.ts:1`).stdout)[1];
+    assert.equal(cli(d2, 'tomar', id, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', `s${k}`).status, 0);
+  }
+  assert.match(cli(d2, 'pulso', '--rotina', 'linha').stdout, /^SESSOES HOJE 2\/8$/m);
+  assert.match(cli(d2, 'pulso', '--rotina', 'maestro').stdout, /^SESSOES HOJE 0\/8$/m);
+  assert.doesNotMatch(cli(d2, 'pulso').stdout, /SESSOES HOJE/);
+  assert.equal(cli(d2, 'pulso', '--rotina').status, 1);
+});

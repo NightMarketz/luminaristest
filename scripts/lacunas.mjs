@@ -321,7 +321,12 @@ const RE_CORRECAO = /^(desktop|t3)\/[^:/\s]+: correção /;
 // Entrada do histórico que é um despacho a sessão: transição para `em-sessao`, ou marca de correção sobre `em-pr`
 // (D-2026-12-02 §1.4). Devolução, `soltar` e regravação de destino não são: o destino delas não começa pela marca.
 const ehDespacho = (h) => (h.estado === 'em-sessao' && !h.semTransicao) || RE_CORRECAO.test(String(h.destino ?? ''));
-export const despachosDe = (l) => (l.historico ?? []).filter(ehDespacho).length;
+// O contador (M4) é o campo `despachos`, que só o `tomar` incrementa. Registro antigo não traz o campo, e cópia antiga
+// do script despacha sem mexer nele: por isso vale o maior entre o campo e o que o histórico mostra.
+export const despachosDe = (l) => Math.max(Number.isInteger(l.despachos) && l.despachos > 0 ? l.despachos : 0,
+  (l.historico ?? []).filter(ehDespacho).length);
+const DESTINO_TETO = `teto de tentativas (${TETO_DESPACHOS}):`;
+const recusaTeto = (id) => new Recusa(4, `RECUSADO teto de tentativas (${TETO_DESPACHOS}): ${id} → com-dono`);
 
 function apagarTravas(dir, id, { abaixoDe = Infinity } = {}) {
   for (const t of travas(dir).get(id) ?? []) if (t.n < abaixoDe) rmSync(t.arquivo, { force: true });
@@ -367,13 +372,28 @@ export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {},
       if (!atual.implicita && mesmoDono(atual, minha) && l.posse?.desde === atual.desde) return { l, posse: validarPosse(atual), repetida: true };
       throw new Recusa(3, `RECUSADO posse viva: ${quemDaPosse(atual)} desde ${atual.desde}`);
     }
+    // já foi ao dono pelo teto: o pedido repetido sai com o mesmo código, sem gravar de novo
+    if (l.estado === 'com-dono' && String(l.destino ?? '').startsWith(DESTINO_TETO)) throw recusaTeto(id);
     const aceitos = modo === 'sessao' ? ['aberta', 'em-sessao'] : ['em-pr'];
     if (!aceitos.includes(l.estado)) {
       throw new Error(`tomar ${id}: a lacuna está ${l.estado}; ${modo === 'sessao'
         ? 'sessão nova só sobre aberta (ou em-sessao com posse vencida); correção sobre PR que já existe usa --correcao'
         : '--correcao só sobre em-pr'}`);
     }
-    const n = Math.max(despachosDe(l), ...(mapa.get(id) ?? []).map((t) => t.n)) + 1;
+    // Teto (D-2026-12-02 §1.1): a lacuna recebe 3 despachos; o 4º pedido não abre sessão e manda a lacuna ao dono.
+    // `tetoBase` guarda quantos despachos havia quando ela foi ao dono: se ele a devolver à fila, a conta de 3 recomeça dali.
+    const feitos = despachosDe(l);
+    if (feitos - (l.tetoBase ?? 0) >= TETO_DESPACHOS) {
+      l.estado = 'com-dono';
+      l.destino = `${DESTINO_TETO} ${feitos} despachos sem fechar a lacuna; replanejar com o planejador`;
+      l.historico.push({ em: agora.toISOString(), estado: 'com-dono', destino: l.destino, ...(l.pr ? { pr: l.pr } : {}) });
+      l.despachos = feitos; l.tetoBase = feitos;
+      delete l.posse;
+      gravar(dir, l);
+      apagarTravas(dir, id);
+      throw recusaTeto(id);
+    }
+    const n = Math.max(feitos, ...(mapa.get(id) ?? []).map((t) => t.n)) + 1;
     const arquivo = join(dir, `${id}.${n}.posse`);
     try { writeFileSync(arquivo, JSON.stringify(minha), { flag: 'wx' }); } catch (e) {
       if (e.code !== 'EEXIST') throw e;
@@ -390,6 +410,7 @@ export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {},
     }
     const em = agora.toISOString();
     const pr = l2.pr ? { pr: l2.pr } : {};
+    l2.despachos = despachosDe(l2) + 1;
     if (l2.estado === 'em-sessao') {
       const velha = atual ? `${quemDaPosse(atual)} desde ${atual.desde}` : 'sem dono';
       l2.historico.push({ em, estado: 'aberta', destino: `posse vencida: ${velha} (retomada no tomar)`, ...pr });
@@ -650,8 +671,16 @@ export function marcarDreno(dir = pasta(), agora = new Date()) {
   writeFileSync(join(dir, MARCA_DRENO), agora.toISOString());
 }
 
-export function pulso(dir = pasta(), agora = new Date()) {
+// `rotina` (M4): quantas sessões a rotina abriu hoje (dia local de `agora`), nas duas ferramentas. Conta o que o
+// histórico mostra, então sessão aberta por cópia antiga com a marca "<ferramenta>/<rotina>: …" também entra, e a
+// devolução por posse vencida não desconta. O teto de 8 (D-2026-12-02 §1.2) é da rotina: aqui só se imprime a conta.
+export function pulso(dir = pasta(), agora = new Date(), { rotina } = {}) {
   const todas = listar(dir);
+  const hoje = agora.toDateString();
+  const sessoesHoje = rotina
+    ? todas.flatMap((l) => (l.historico ?? []).filter((h) => ehDespacho(h) && new Date(h.em).toDateString() === hoje
+      && RE_MARCA.exec(String(h.destino ?? ''))?.[2] === rotina)).length
+    : null;
   const conta = {};
   for (const l of todas) conta[l.estado] = (conta[l.estado] ?? 0) + 1;
   const despachos = todas.flatMap((l) => (l.historico ?? []).filter((h) => h.estado === 'em-sessao' && !h.semTransicao).map((h) => h.em));
@@ -676,7 +705,7 @@ export function pulso(dir = pasta(), agora = new Date()) {
   const contaPrincipal = {};
   for (const l of todas.filter((x) => !ehExpansao(x))) contaPrincipal[l.estado] = (contaPrincipal[l.estado] ?? 0) + 1;
   return { conta, contaPrincipal, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
-    expansao: expansao(todas).length, paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno };
+    expansao: expansao(todas).length, paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno, sessoesHoje };
 }
 
 // Passo 0 do maestro, sem julgamento: o que a tabela §2 manda ao dono vai ao dono já no primeiro ciclo.
@@ -841,6 +870,9 @@ function flags(argv) {
   return o;
 }
 
+// O que `show` e `list --json` imprimem: o registro mais o contador de despachos já calculado (registro antigo não o traz).
+const visao = (l) => ({ ...l, despachos: despachosDe(l) });
+
 function linha(l) {
   const alerta = (l.geracao > GERACAO_MAX && despachavel(l) ? ' ⚠ geração > 2: ao dono' : '') + (l.rodada ? ` · rodada ${l.rodada}` : '');
   const atraso = atrasada(l) ? ' · ⏰ prazo vencido' : '';
@@ -893,10 +925,10 @@ function main() {
       throw new Error('list --gravidade saiu na v7: use --prioridade <P0|P1|P2|P3|meta|sem|atrasada> (D-2026-11-25-MATRIZ-DE-LACUNAS)');
     }
     const ls = filtrarPrioridade(listar(pasta(), { abertas: !!f.abertas }), f.prioridade);
-    if (f.json) console.log(JSON.stringify(ls, null, 2));
+    if (f.json) console.log(JSON.stringify(ls.map(visao), null, 2));
     else console.log(ls.length ? ls.map(linha).join('\n') : '(caixa vazia)');
   } else if (cmd === 'show') {
-    console.log(JSON.stringify(ler(pasta(), f._[0]), null, 2));
+    console.log(JSON.stringify(visao(ler(pasta(), f._[0])), null, 2));
   } else if (cmd === 'set') {
     console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
@@ -941,12 +973,14 @@ function main() {
     for (const id of r.semPr) console.log(`sem PR: ${id}`);
   } else if (cmd === 'pulso') {
     if (f.marcarDreno) marcarDreno(pasta());
-    const p = pulso(pasta());
+    if (f.rotina === true) throw new Error('pulso --rotina pede o nome da rotina (ex.: --rotina linha)');
+    const p = pulso(pasta(), new Date(), { rotina: f.rotina });
     const c = Object.entries(p.contaPrincipal).map(([k, v]) => `${k} ${v}`).join(' · ');
     const d = p.diasSemDespacho === null ? 'nenhum despacho a em-sessao registrado' : `último despacho a em-sessao há ${p.diasSemDespacho} dia(s)`;
     console.log(`caixa principal: ${c} · meta ${p.meta} (dano ${p.metaDano} · falta ${p.metaFalta} · sem matriz ${p.semMatriz}) · atrasadas ${p.atrasadas}` +
       ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · ${d}` +
       ` · caixa de expansão (à parte): expansão ${p.expansao}`);
+    if (p.sessoesHoje !== null) console.log(`SESSOES HOJE ${p.sessoesHoje}/${TETO_SESSOES_DIA}`);
     if (p.precisaDreno) {
       console.log(`DRENO: proponha UM cartão "Drenar a caixa de lacunas (${p.metaAberta} de meta P0/P1/fiscal P2 abertas)" e rode \`pulso --marcar-dreno\``);
     }
