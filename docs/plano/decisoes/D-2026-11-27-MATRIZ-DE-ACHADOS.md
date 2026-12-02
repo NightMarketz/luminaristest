@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Todo achado da caixa recebe um tipo contra uma referência escrita (defeito, ausência, sem prova, referência aberta, proposta), com dono derivado; soma-se à matriz de 25/11"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'. Onda 2c (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 12 células da medição 4, respostas 'Trecho que não decide é P1 não', 'Cédula conta, achado não', 'Código errado hoje é DEFEITO', 'Pela letra: escolha', 'PROPOSTA ao PO', 'Verificado + entrega:<PR>' e 'Ajusta os três'. Onda 2d (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 5, respostas 'Lei, e salvar', 'Só onde há código', 'Falha e sucesso no mesmo commit', 'A peça que o trecho nomeia', 'Nível maior alcança', 'Artefato mandado é código', 'Divide pela regra 0' e 'Escolha vira cédula'. v14, congelamento e desenho da medição 6 (§1d): dono, chat, 2026-11-28, 'v14 agora, com a onda 2d. Depois dela a matriz fica congelada: nenhuma regra nova até a medição 6 terminar', 'e0a7: a sua leitura está confirmada. Cédula minha tem nível de ADR, e a exclusão de escopo do BRIEF não a afasta. Sai de PROPOSTA' e a 'MUDANÇA DE DESENHO (vale para a medição 6)' (leitura obrigatória, roteamento por dupla, gate por custo do erro). Lados do gate (§1d): dono, chat, 2026-11-28, questionário, respostas 'Runbook vai ser um bot com vps e revisão vai ser agente', 'Só o terceiro é seu', 'Erro caro se o caso é de agente' e 'Os 60, antes das leituras'."
+autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'. Onda 2c (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 12 células da medição 4, respostas 'Trecho que não decide é P1 não', 'Cédula conta, achado não', 'Código errado hoje é DEFEITO', 'Pela letra: escolha', 'PROPOSTA ao PO', 'Verificado + entrega:<PR>' e 'Ajusta os três'. Onda 2d (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 5, respostas 'Lei, e salvar', 'Só onde há código', 'Falha e sucesso no mesmo commit', 'A peça que o trecho nomeia', 'Nível maior alcança', 'Artefato mandado é código', 'Divide pela regra 0' e 'Escolha vira cédula'. v14, congelamento e desenho da medição 6 (§1d): dono, chat, 2026-11-28, 'v14 agora, com a onda 2d. Depois dela a matriz fica congelada: nenhuma regra nova até a medição 6 terminar', 'e0a7: a sua leitura está confirmada. Cédula minha tem nível de ADR, e a exclusão de escopo do BRIEF não a afasta. Sai de PROPOSTA' e a 'MUDANÇA DE DESENHO (vale para a medição 6)' (leitura obrigatória, roteamento por dupla, gate por custo do erro). Lados do gate (§1d): dono, chat, 2026-11-28, questionário, respostas 'Runbook vai ser um bot com vps e revisão vai ser agente', 'Só o terceiro é seu', 'Erro caro se o caso é de agente' e 'Os 60, antes das leituras'. Onda 2e (§1b, fim): dono, chat, 2026-12-02, dois questionários sobre os 14 erros caros da medição 6, respostas 'Lado da maioria', 'Bug visível é DEFEITO', 'Implementador entrega', 'Planejador do nó', 'Veículo técnico é do agente' e 'Rotulei errado: é agente'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-27-MATRIZ-DE-ACHADOS
@@ -259,6 +259,28 @@ item). O que é do script entrou na v14 (§2): a prova só nos tipos que leem c�
 - **Escolha do dono escrita só no achado vira cédula (16b3).** Ela não é referência (RF-03, onda 2c). O agente a leva para
   uma cédula em `decisoes/` (nível ADR), com a autorização citada. Aí o achado é `verificado` com `entrega:<PR>` e
   DEPENDE_DE o id do resto; até lá, é DEFEITO contra o trecho que a escolha contraria.
+
+### Onda 2e (dono, chat, 2026-12-02, dois questionários sobre os 14 erros caros da medição 6)
+
+Feita depois da medição 6 (§1d), que encerrou o congelamento. O dono viu cada grupo de erros caros com o que os leitores
+leram e escolheu, nas seis perguntas, a opção estrutural. Ainda não está no script (a v14 segue a mesma).
+
+- **Três discordando: decide o lado da maioria (72d3, 990d, 28b7, e917, 6bcd, c057, a62d).** Emenda o desenho da
+  medição 6 (§1d, item 2). Com dois ou três leitores no lado agente, o achado vai a um agente de investigação, que escolhe
+  o dono e anota. Sobe ao dono só com dois ou três leitores no lado dele.
+- **Bug visível é DEFEITO (0ba1, c5a6).** Erro que o usuário vê na tela (ação que termina em erro, campo que se apaga
+  sozinho) é DEFEITO e vai ao implementador, mesmo sem linha da base que o cubra. PROPOSTA fica para comportamento novo.
+- **Peça que um BRIEF ratificado nomeia vai ao implementador (24af, 0e31).** É AUSÊNCIA ou SEM PROVA com `entrega:`,
+  mesmo sem BRIEF próprio da tela. PROPOSTA só quando nenhum BRIEF a nomeia. Estende a "A P2 lê a peça que o trecho nomeia"
+  da onda 2d às peças que o BRIEF deixa como lacuna para outro incremento.
+- **Decisão que o achado manda ao nó vai ao planejador do nó (4633).** Com a decisão de base escrita (aqui, a guarda do
+  A1 da D-2026-11-22) e o nó nomeado no achado, o planejador decide e anota no BRIEF; só fork novo sobe ao dono. Não vai
+  ao PO nem à revisão depois dele.
+- **Veículo técnico é ESCOLHA do agente (36c5).** Quando o BRIEF fixa a regra (o quê) e falta só como ela chega à
+  instância (sync, migração, rollout), o agente decide e anota. REFERÊNCIA ABERTA fica para a regra de negócio que falta.
+- **Rotulagem corrigida (e378).** O dono confirmou que rotulou errado: o nó NFSE-PAULISTANA tem EXECUTA de 24/11 e o
+  adaptador é peça nomeada no BRIEF, lado agente. A correção vem depois das leituras e não muda o resultado registrado da
+  medição 6 (§1d), que segue contra a rotulagem dada antes delas.
 
 ## 1c. Medição antes da onda 2 (dono, chat, 2026-11-28)
 
@@ -635,5 +657,7 @@ e a matriz nova não fala de prioridade.
 - Rotulagem do dono recebida em 02/12; o sha256 dela está no §1d desde antes das leituras.
 - Medição 6 feita em 02/12 (§1d): gate vermelho, 14 erros caros (teto 2) e desempate em 38% (teto 30%); a rotulagem do
   dono está no §1d. Segue a regra: nenhuma retipagem da caixa.
-- **Próximo:** o dono decide, com o resultado da medição 6, o que fazer com a matriz (a regra dos três discordando, o
-  critério do PO e a retipagem). As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.
+- Onda 2e decidida pelo dono em 02/12 (questionários sobre os 14 erros caros da medição 6; §1b, fim); e378 com a
+  rotulagem corrigida pelo dono depois das leituras (não muda o resultado da medição 6).
+- **Próximo:** a onda 2e no script (v15: o roteamento dos três discordando pelo lado da maioria e o que for do `tipar`),
+  e uma nova medição só com achados que nenhuma das seis viu. As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.
