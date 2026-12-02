@@ -97,7 +97,7 @@ CICLO
      gatilho `vazamento` saem em PR próprio, direto na `main`; merge pela classe de risco. Vale só para grupo da caixa.
      Só as `aberta` do grupo vão a `em-sessao` ("planejamento do grupo <slug>"); `com-dono` fica com o dono e entra no
      BRIEF como fork pendente; `em-sessao`/`em-pr` seguem onde estão e o BRIEF as cita.
-   - **Isolada** → a tabela §2: duplicada → descartada; defeito/débito → sessao-instrumentacao e depois sessao-correcao;
+   - **Isolada** → a tabela §2: duplicada → descartada; defeito/débito → sessao-instrumentacao e depois sessao-correcao, num PR só (`test:` e depois `fix:`, OPS-006);
      spec que o BRIEF pedia → sessao-feature do nó; feature nova → sessao-planejamento.
    - Ao abrir a sessão, `lacunas.mjs set <id> --estado em-sessao --destino "<sessão>"` e, no brief, os ids, a autorização
      (D-2026-11-11 e a emenda de 21/11) e `--pai <id>`. Sessões de lacuna entram na mesma fila e no mesmo teto das de nó.

@@ -211,8 +211,10 @@ A cerimônia acompanha o risco do diff, não o tipo de pedido.
 
 Qualquer "não" ⇒ **nível completo** (fluxo atual), sem discussão.
 
-**No nível leve:** instrumentação e correção viram **um PR com dois commits** — `test:` com o teste-guarda
-vermelho pelo motivo certo, depois `fix:` que o faz passar. O fold do vault entra no mesmo PR
+**Nos dois níveis** (dono, 10/11/2026: "Teste e fix num PR só"; fork F-MR-6 = a, 02/12/2026): instrumentação e
+correção viram **um PR com dois commits** — `test:` com o teste-guarda vermelho pelo motivo certo, depois `fix:` que o
+faz passar, os dois com o trailer `Lacuna: <id>` quando a lacuna vem da caixa. Até 02/12 isso valia só no nível leve;
+o nível completo seguia com dois PRs. O resto do nível completo fica como está. O fold do vault entra no mesmo PR
 (`node scripts/plano-vault.mjs fold <NÓ> --pr <n>`). **Não muda:** autorização citável (ORCH-006),
 `tsc` limpo, teste falhando pelo motivo certo antes do fix.
 

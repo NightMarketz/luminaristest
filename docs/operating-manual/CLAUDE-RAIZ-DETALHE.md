@@ -283,6 +283,8 @@ não vai seguir":
   (0 findings é gate). Gate cujo predicado lê ambiente se prova **na condição que falha** — detalhe
   (SG-005, #203) em `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md`.
 - Nível de cerimônia por risco (leve × completo): **[OPS-006]** em `.claude/skills/_OPERATING-GATES.md`.
+  Desde 02/12/2026 (MR-5, fork F-MR-6 = a), instrumentação e correção saem num PR só nos dois níveis: `test:` e
+  depois `fix:`.
 
 ### Higiene de contexto
 - Contexto passou de ~180k tokens, ou fechou um nó/PR → feche a etapa, escreva o handoff (feito · pendente · próximo comando exato · arquivos) e peça sessão nova. Não emende outra tarefa nem espere a compactação.
