@@ -6,7 +6,7 @@ import { useTranslation } from 'next-i18next';
 import { MdClose, MdOutlineDescription, MdFormatListBulleted, MdOutlineLabel, MdOutlineAccessTime, MdDeleteOutline, MdOutlineDashboard, MdLabel } from 'react-icons/md';
 import { Task } from '@/types/Task.types';
 import { ITableSchema } from '@/features/dashboard/components/shared/dynamic-tables.client';
-import { DynamicTableService } from '@/lib/services/dynamic-table.service';
+import { useRecordActions } from '@/features/dashboard/hooks/useRecordActions';
 import { useConfirmModal } from '@/components/ui/feedback/useConfirmModal';
 import { isTableSchema, ISchemaField } from '@/features/dashboard/components/shared/dynamic-tables.client';
 import { RelationLookups } from '../hooks/useRelationLookups';
@@ -40,6 +40,7 @@ export function KanbanCardDetailModal({
 }: KanbanCardDetailModalProps) {
     const { t } = useTranslation(['common', 'database']);
     const { confirmNode, confirm } = useConfirmModal();
+    const { updateRecord, deleteRecord } = useRecordActions();
     const formatCurrency = useFormatCurrency();
 
     const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -84,7 +85,7 @@ export function KanbanCardDetailModal({
 
         setIsSaving(true);
         try {
-            await DynamicTableService.updateRecord(tableId, task.id, { data: { ...task, ...updates } });
+            await updateRecord(tableId, task.id, { data: { ...task, ...updates } });
             onUpdate();
         } catch (error) {
             console.error('Error updating task:', error);
@@ -92,7 +93,7 @@ export function KanbanCardDetailModal({
         } finally {
             setIsSaving(false);
         }
-    }, [task, tableId, onUpdate]);
+    }, [task, tableId, onUpdate, updateRecord]);
 
     const handleTitleBlur = () => {
         setIsEditingTitle(false);
@@ -117,7 +118,7 @@ export function KanbanCardDetailModal({
             variant: 'danger',
             confirmLabel: t('common:delete', 'Excluir'),
             onConfirm: async () => {
-                await DynamicTableService.deleteRecord(tableId, task.id);
+                await deleteRecord(tableId, task.id);
                 onUpdate();
                 onClose();
             },

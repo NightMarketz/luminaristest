@@ -1090,44 +1090,8 @@
   },
   {
     "type": "dependency",
-    "from": "features/dashboard/category-views/kanban/components/KanbanCardDetailModal.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/dashboard/category-views/shared/GenericTabbedView.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/dashboard/components/forms/dynamic-form-fields/CepAddressField.tsx",
     "to": "lib/services/location.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/dashboard/components/shared/EditRecordButton.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/dashboard/components/shared/FloatingActionButton.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
     "rule": {
       "severity": "error",
       "name": "U10-view-via-hook"
