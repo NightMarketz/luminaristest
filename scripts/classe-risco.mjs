@@ -123,9 +123,11 @@ export const VERMELHO = [
   ['my-app/lib/services/**/taxAssessments*', 'cliente HTTP de apuração'],
   ['my-app/lib/services/**/legalParameters*', 'cliente HTTP de parâmetro legal'],
   ['my-app/lib/services/**/fixedAssets*', 'cliente HTTP do imobilizado'],
-  // G10 — o próprio gate: mexer na lista ou no casamento de glob muda a classe de todo PR.
+  // G10 — o próprio gate e a caixa que despacha as sessões: mexer na lista, no casamento de glob ou no despacho muda a classe
+  // de todo PR (lacunas*: dono, 02/12/2026, L-20261125-193812-0764).
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
+  ['scripts/lacunas*', 'script que decide despacho e posse da caixa de lacunas'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // "Bump x from 4.104.0 to 7.43.0" → major mudou. Grupo minor-patch do dependabot não traz versão.
