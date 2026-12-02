@@ -223,9 +223,13 @@ test('dependência major e lista vazia exigem revisor; verde e draft de texto n�
 // server/src/features/accounting/dfe/**, importa lib de assinatura ou tem nome de auth, token, pagamento, migração,
 // assinatura, certificado, PSC ou Reinf) tem de casar uma linha da LOTE_DURO ou da LOTE_CONFERIDO. Arquivo novo e
 // sensível sem linha reprova aqui: o autor decide se entra na lista dura ou na conferida, com o motivo lido.
+// Medido em 02/12/2026 no escopo do BRIEF §4.3: 1991 arquivos de código (BRIEF, 28/11: 1990), 128 sensíveis (BRIEF: 131,
+// que contava `import type` e `server/test/**`), 104 na LOTE_DURO (BRIEF: 92, antes das linhas do A2 e do M1) e 24 só na
+// LOTE_CONFERIDO; zero sem linha.
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const CODIGO = /\.(ts|tsx|js|jsx|mjs|cjs|mts)$/;
-const NOME_SENSIVEL = /auth|jwt|token|login|signup|payment|charge|webhook|migrat|sign|cert|psc|reinf/i;
+const RAIZES = /^(server\/src|my-app|scripts)\//;
+const NOME_SENSIVEL =/auth|jwt|token|login|signup|payment|charge|webhook|migrat|sign|cert|psc|reinf/i;
 const IMPORTS = /(?:from\s+|import\s*\(\s*|require\s*\(\s*|import\s+)['"]([^'"]+)['"]/g;
 const SO_TIPO = /\b(?:import|export)\s+type\b[^;]*?from\s+['"][^'"]+['"]/gs;
 const LIB_ASSINATURA = /(?:dfeXmlSign|nfeSignature|nfseSignature)$/;
@@ -233,7 +237,8 @@ const LIB_ASSINATURA = /(?:dfeXmlSign|nfeSignature|nfseSignature)$/;
 function codigoVersionado() {
   const todos = execFileSync('git', ['ls-files'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter(Boolean);
   // Teste e a infraestrutura dele (server/test/**) não chegam ao ambiente de produção.
-  return todos.filter((f) => CODIGO.test(f) && !/__tests__|\.test\./.test(f) && !f.startsWith('server/test/'));
+  // Escopo do BRIEF §4.3: server/src, my-app e scripts (não varre pesquisas-legais, docs nem .claude).
+  return todos.filter((f) => RAIZES.test(f) && CODIGO.test(f) && !/__tests__|\.test\./.test(f) && !f.startsWith('server/test/'));
 }
 
 export function ehSensivel(arquivo, texto) {
@@ -296,7 +301,7 @@ test('PR vermelho que toca a lista dura vai ao lote, mesmo quando o arquivo duro
     'server/src/features/accounting/services/DfeSignerService.ts', 'server/src/features/accounting/services/PscCredentialService.ts',
     'server/src/jobs/DfePollScheduler.ts', 'server/src/features/accounting/services/ReinfService.ts',
     'server/.dependency-cruiser-known-violations.json', 'server/eslint.config.mjs', '.github/workflows/ci.yml',
-    '.claude/settings.json', 'scripts/classe-risco.mjs']) {
+    '.claude/settings.json', 'scripts/classe-risco.mjs', 'scripts/lacunas.mjs']) {
     const r = classificar({ arquivos: [BASE_COD, f] });
     assert.equal(r.lote, true, f);
     assert.match(r.motivosLote.join('\n'), /lista dura/, f);
