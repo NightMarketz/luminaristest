@@ -11,7 +11,7 @@ A versão de 29/11 deste arquivo dizia que as regras de camada tinham sido absor
 
 | Regras | Destino |
 |---:|---|
-| 75 | Já cobertas por regra ativa (Contrato, `CLAUDE.md` aninhados, `check:arch`, ESLint). Leitura de outra sessão, não refeita. |
+| 75 | Já cobertas por regra ativa, segundo a leitura de outra sessão contra o Contrato, a `sessao-feature`, os três `CLAUDE.md` e o depcruise. Não refeita. |
 | 86 | Levadas, com o texto literal do `governance.md` e o ID: `docs/claude-skills/GENERATION_RULES_BACKEND.md` (37), `GENERATION_RULES_FRONTEND.md` (35) e `GENERATION_RULES_PIPELINES.md` (14). |
 | 14 | Já estavam em `docs/claude-skills/GENERATION_CONTRACTS.md`: DTO-002, DTO-004, POL-005, REPO-004, ROUTE-004, AKPI-001, DASHKPI-001, FEKANBAN-003, FEKANBAN-005, FEMODAL-003, FEMODAL-005, FETABLE-003, FETABLE-005, DOCPROC-002. |
 | 25 | Não levadas (motivos abaixo). |
