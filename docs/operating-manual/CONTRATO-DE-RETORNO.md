@@ -29,7 +29,7 @@ Todo subagente encerra devolvendo isto — e **gravando o mesmo texto** em
 tarefa: <o que foi pedido, uma linha>
 agente: <qual persona/skill, e onde rodou — worktree própria?>
 modelo: <modelo/esforço que rodou, ex. opus-5.5/low>
-perfil-previsto: <rótulo "Perfil de execução" do classificador, ou "—">
+perfil-previsto: <"—" desde 29/11/2026, quando o rótulo "Perfil de execução" saiu do classificador; o modelo por papel está no CLAUDE.md>
 rodadas-de-review: <quem integra preenche: rodadas até PASS e achados por rodada, ex. "2 (5 → 0)"; "—" antes do review>
 custo: <última linha de `node scripts/session-cost.mjs`, rodado como último passo, ex. "US$ 3.10 · claude-sonnet-5-5 US$ 2.40 + claude-opus-5-5 US$ 0.70 · 42 min">
 veredicto: PASS | FAIL | BLOCKED
