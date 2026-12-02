@@ -1,20 +1,5 @@
 import type { IDynamicTableData } from './dynamic-tables.client';
-import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { formatDate } from '../../shared/utils/formatters';
-
-export async function fetchRelatedTableData(tableKey: string): Promise<IDynamicTableData[]> {
-  if (!tableKey || typeof tableKey !== 'string' || tableKey.trim().length === 0) {
-    return [];
-  }
-
-  try {
-    const body = await DynamicTableService.getTableData(tableKey);
-    return (body.data || []) as IDynamicTableData[];
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to load related data';
-    throw new Error(message);
-  }
-}
 
 function formatIfDate(value: unknown): string {
   if (typeof value !== 'string') return String(value);

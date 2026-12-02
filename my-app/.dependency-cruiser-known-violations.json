@@ -1081,15 +1081,6 @@
   },
   {
     "type": "dependency",
-    "from": "features/dashboard/components/shared/relation-utils.client.ts",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/dev/seed/utils/ApiClient.ts",
     "to": "lib/services/dynamic-table.service.ts",
     "rule": {
