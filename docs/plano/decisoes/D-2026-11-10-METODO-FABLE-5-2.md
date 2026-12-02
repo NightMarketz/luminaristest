@@ -23,20 +23,23 @@ literais nem a medição. Onde o texto abaixo diz "neste PR", é o #1223. O que 
    que o substitui.
 2. **As respostas 2, 3 e 4 entram pela fase 1 do BRIEF** (MR-1 a MR-7). Escritos em 02/12, no PR das regras (valem quando ele entrar na `main`): pausa só em fork real
    (MR-2), cbm como ferramenta disponível (MR-3) e geradoras congeladas (MR-6). O resto da aposentadoria de retornos e
-   PROVA (MR-4) vai em PR próprio, porque apaga script. "Teste e fix num PR só" (MR-5) espera o fork F-MR-6, e a emenda
-   de papéis e modelos (MR-7) espera o F-MR-7.
+   PROVA (MR-4) vai em PR próprio, porque apaga script. "Teste e fix num PR só" (MR-5) foi escrito em 02/12 com a resposta do
+   F-MR-6 (dois commits por lacuna, `test:` e depois `fix:`), e a emenda de papéis e modelos (MR-7) com os papéis de
+   29/11 (o F-MR-7 ficou sem objeto).
 3. **A resposta 1 ("Estender com lista dura") não está em vigor** até a fase 2 do BRIEF mergear. Até lá vale a regra da
    `main`: vermelho vai ao lote do dono com o veredito da revisão da noite. O texto final da resposta 1 segue as
    respostas dos forks F-MR-1 a F-MR-5 e F-MR-8. O F-MR-1 foi respondido em 02/12: "Vale também no fechamento" (opção
    (b): a lista dura vale também para o PR `integration/<slug>` → `main`). O item "PR `integration/<slug>` → `main`"
-   de "Não coberto, fica como está" fica, com isso, respondido. Os outros cinco forks seguem sem resposta.
+   de "Não coberto, fica como está" fica, com isso, respondido. Os outros cinco foram respondidos em 02/12, por questionário, todos na opção
+   recomendada: F-MR-2 (b), F-MR-3 (b), F-MR-4 (a, com a guarda de varredura como exceção do tipo do `check:arch`),
+   F-MR-5 (a) e F-MR-8 (a). A resposta 1 entra em vigor quando a fase 2 mergear.
 4. **Saiu por obsolescência** (§1 do BRIEF): "o maestro despacha o revisor" (desde a D-2026-11-25-BRANCH-LONGA-E-TURNOS
    a noite revisa e deixa o veredito na passagem); a regra de sobrevivência do PASS escrita aqui (a `main` tem a 8c da
    MATRIZ, mais estreita; é o fork F-MR-5); a condição do commit que devolve o `GAP-MAP.md` à base; e a `LOTE_DURO`
    como estava no #1223 (a fase 2 reaplica a lista sobre o `classe-risco.mjs` da `main`).
 5. **Modelos.** A frase "Fable 5.2 planeja, Opus 5.5 implementa" e a seção do Sonnet em teste foram substituídas em
    29/11 pelos papéis de `.claude/agents/` (`planejador` em Fable, `implementador` em Sonnet, `revisor-independente`
-   em Opus), como está no `CLAUDE.md`. O fecho formal do teste do Sonnet é o fork F-MR-7.
+   em Opus), como está no `CLAUDE.md`. O F-MR-7 (fecho do teste do Sonnet) ficou sem objeto com a decisão de 29/11.
 
 ## Critério usado
 
