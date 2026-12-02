@@ -75,6 +75,9 @@ caminhos não escolhidos).
    precedência; sem ela, o item 4 lido ao pé da letra pararia a rotina hoje (17 vermelhos abertos).
 6. **(leitura do agente)** O 5 e os 2 dias foram oferecidos como números assumidos e aceitos; quantos PRs vermelhos o dono
    aprova por dia não foi medido.
+7. **Onde o dono aprova (dono, chat, 02/12, por questionário: "Só no chat da maestro").** O item `aprovar-merge` na fila
+   do dono só informa e conta para o limite do item 2. O merge de PR vermelho sai só com a frase do dono no chat da
+   sessão da maestro; resposta escrita na fila não basta.
 
 ### 4. Desktop × T3 (dono: "Rotinas no T3")
 

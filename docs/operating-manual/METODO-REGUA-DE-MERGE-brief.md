@@ -1,7 +1,11 @@
 # BRIEF — Método com Fable 5.2 e régua de merge, replanejado sobre o regime de branch longa
 
-**Estado:** 2026-11-28 — BRIEF escrito, **8 forks com RATIFICAÇÃO PENDENTE** (§5). Nada aqui está em vigor. A execução
-precisa da ratificação dos forks e de um `executa` do dono.
+**Estado:** 2026-12-02 — **todos os forks têm resposta.** F-MR-1 em 02/12 (opção b); F-MR-2 a F-MR-6 e F-MR-8 em
+02/12, por questionário, todos na opção recomendada (§5); F-MR-7 sem objeto desde a decisão de 29/11. Da fase 1,
+MR-1, MR-2, MR-3, MR-5, MR-6 e MR-7 foram escritos em 02/12 (dono, chat: "o que foi definido e não feito, você faz
+agora") e o MR-4 está no PR #1485.
+A fase 2 (régua de merge) **não está em vigor**: os forks dela têm resposta e falta implementar MR-8 a MR-13, num PR
+próprio, depois que a fase 1 entrar na `main`.
 **Substitui:** o PR #1223 (`claude/fable-5-2-workflow-review-0581e9`, SHA `0d90adda2`), reprovado na noite de 28/11 e
 em conflito com a `main` em 5 arquivos. O #1223 fecha sem merge; o fechamento é da maestro.
 **Risco principal:** a resposta do dono de 10/11 sobre o merge ("Estender com lista dura") e a decisão de 25/11
@@ -99,6 +103,13 @@ vermelho por outro arquivo.
 Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork só começa depois da resposta.
 
 ### Fase 1 — o que tem resposta literal de 10/11 e não mexe na régua de merge
+
+> **Andamento (02/12/2026).** MR-1, MR-2, MR-3 e MR-6: escritos, um commit por item, num PR direto na `main` (os
+> itens são de texto e a `integration/metodo-regua-de-merge` de §6 não foi criada). MR-4: PR #1485. No MR-4, o item
+> do `classificador.md` já estava resolvido na `main` pelo #1468 (o arquivo não cita mais `executor.md` nem retorno);
+> a linha 3a da tabela de §1 e o item abaixo ficam como registro do estado de 28/11. MR-7: escrito com os papéis de
+> 29/11 (`MODEL-TUNING.md`, seção "Divisão de papéis", e emenda na `D-2026-09-23-SONNET-PARA-OPUS-LOW`); o fork
+> F-MR-7 ficou sem objeto. MR-5: escrito em 02/12, com a resposta do F-MR-6 (opção a).
 
 - **MR-1 — Cédula na `main`.** Criar `docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md` a partir do blob do #1223
   (`git ls-tree 0d90adda2 <caminho>` + `git cat-file -p`), sem mudar as respostas literais nem a medição. Acrescentar a
@@ -228,7 +239,9 @@ O prefixo `vermelho · revisor: …` não muda: o passo 1 do `revisor-noturno.md
 | qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | lote, com o veredito, como hoje (#1422, #1387, #1385, #1384, #1354) |
 | PR em draft numa integração | — | — | "Em obra", como hoje |
 
-Com F-MR-1 = b, a linha do PR de fecho ganha a condição que o dono escolher. "PASS no SHA de cabeça" segue a resposta
+**F-MR-1 = b (dono, 02/12):** o PR de fecho `integration/<slug>` → `main` entra pela maestro quando todo PR de fase
+dentro dela teve PASS e o diff do fecho sai `lote: não`; fora disso, segue no lote. Só vale quando a fase 2 entrar
+na `main`. "PASS no SHA de cabeça" segue a resposta
 do fork F-MR-5.
 
 ### 4.3 Guarda de varredura (F-MR-4 = a)
@@ -260,12 +273,15 @@ positivos, cada um com o motivo lido. Como
 `scripts/classe-risco*` está na lista dura, todo PR que mexer em `LOTE_DURO` ou em `LOTE_CONFERIDO` vai ao lote do dono.
 O teste roda no job `scripts-tests` que já existe (só `node`, sem `npm ci`).
 
-## 5. Forks — RATIFICAÇÃO PENDENTE
+## 5. Forks — respondidos pelo dono em 02/12 (F-MR-7 sem objeto)
 
-Todos mudam quem mergeia sem o dono, ou reconciliam duas falas do dono. Nenhum foi decidido aqui.
+Todos mudam quem mergeia sem o dono, ou reconciliam duas falas do dono. Nenhum foi decidido aqui: as respostas são
+do dono, em 02/12, e cada uma está no topo do seu fork.
 
 ### F-MR-1 — A resposta "Estender com lista dura" (10/11) vale no regime de branch longa (25/11)?
 
+- **RESPONDIDO em 02/12/2026: opção (b).** Frase do dono, por questionário: "Vale também no fechamento". A regra
+  é a do texto da opção (b) abaixo e só entra em vigor com a fase 2, cujos forks foram respondidos em 02/12.
 - **Evidência.** 10/11, opção escolhida: "Todo vermelho de código com revisor PASS (até 3 rodadas) e CI verde entra
   sozinho." 25/11, D-BRANCH-LONGA §1.7: "Branch longa quase sempre é vermelha, então vai ao lote do dono com o veredito
   da revisão extensa"; §5: "Quase nada mais entra como verde… o lote do dono passa a ter menos PRs, maiores". A cédula
@@ -286,6 +302,8 @@ Todos mudam quem mergeia sem o dono, ou reconciliam duas falas do dono. Nenhum f
 
 ### F-MR-2 — "Transmissão e assinatura de DF-e": quais arquivos (achado A2)
 
+> **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-2 opção (b)".
+
 Tabela de evidência em §2. A lista do #1223 já cobre `accounting/dfe/**`, emissão, assinatura, certificado e PSC.
 
 - **(a) Só por nome, como no #1223.** Os três serviços que chamam a porta seguem `lote: não`.
@@ -298,6 +316,8 @@ Tabela de evidência em §2. A lista do #1223 já cobre `accounting/dfe/**`, emi
   `server/src/controllers/**/fiscalDocument*` e `server/src/routes/nfe.ts`. Quase todo PR de DF-e volta ao lote.
 
 ### F-MR-3 — "Auth", "pagamento" e "migração": sentido estreito ou largo (M1, `L-20261128-052006-9d20`)
+
+> **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-3 opção (b)": sentido largo nas três palavras.
 
 Uma resposta por palavra. Lembrete: estes arquivos são verdes sozinhos; a pergunta só pesa em PR já vermelho. A
 coluna "estreito" já traz os acréscimos do agente que o F-MR-8 pergunta (`jwt`, `authController`, `authUtil`,
@@ -313,6 +333,10 @@ Motivo da recomendação: o erro para o lado largo custa um PR a mais no lote; o
 login ou de migração no deploy entrando sem o dono.
 
 ### F-MR-4 — Mecanismo: como a lista dura acompanha o código
+
+> **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-4 opção (a)". A pergunta dizia que marcar esta opção também faz da guarda de varredura uma exceção
+> à regra ⛔ da bancada, do mesmo tipo da de 13/10 (`check:arch`). A exceção entra na lista do raiz quando a guarda
+> entrar na `main` (MR-10).
 
 O corpo do #1223 já dizia o risco: "Um caminho sensível novo, com nome fora do padrão, sai `lote: não` até alguém
 acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
@@ -330,6 +354,8 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 
 ### F-MR-5 — Quando o PASS da noite continua valendo depois de um push
 
+> **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-5 opção (a)": só a 8c da MATRIZ.
+
 - **Evidência.** 10/11: o PASS vale se os commits posteriores forem "só rebase ou merge da `main` sem conflito em
   código". `main`, MATRIZ §8c: "Push que só faz merge da `main`, sem mudar arquivo do PR, não é SHA novo para a
   revisão". Rebase reescreve todos os SHAs; provar que nada mudou pede `git range-diff`.
@@ -341,6 +367,8 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 
 ### F-MR-6 — "Teste e fix num PR só" (10/11) × "cada lacuna é um commit" (25/11)
 
+> **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-6 opção (a)": dois commits por lacuna, `test:` e depois `fix:`. Escrito no MR-5.
+
 - **(a) Dois commits por lacuna dentro do PR, `test:` e depois `fix:`, os dois com o id. (Recomendada)** O commit
   `test:` sozinho fica vermelho pelo motivo certo, e qualquer um reexecuta. É o que o `implementador` já faz em modo
   correção (`sessao-instrumentacao` e depois `sessao-correcao`).
@@ -349,6 +377,12 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 
 ### F-MR-7 — Teste do Sonnet 5.5 na faixa 1
 
+> **Sem objeto desde 29/11/2026 (nota de 02/12).** O dono fixou os papéis em 29/11: `implementador` em Sonnet,
+> `planejador` em Fable, `revisor-independente` em Opus, busca e leitura em Haiku. A opção (a) abaixo mandava voltar à
+> regra "Sonnet vira Opus low", que a decisão de 29/11 desfez; a (b) pedia outra população para um teste que não decide
+> mais nada. O MR-7 foi escrito com os papéis de 29/11. Ler 29/11 como resposta a este fork é **inferido**. O texto
+> abaixo fica como registro.
+
 - **Evidência.** A opção de 10/11 punha o teste nos itens da faixa 1 ainda sem PR. Hoje há 1 `[ABERTO]` (verificado).
   Não sei se algum item rodou em Sonnet nem com que resultado (insumo ausente, §8).
 - **(a) Encerrar o teste sem resultado. (Recomendada)** A cédula registra que a amostra acabou; a regra "Sonnet vira
@@ -356,6 +390,9 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 - **(b) Mover o teste para outra população** (por exemplo, lacunas G4 do dreno). É decisão nova, com limiar a combinar.
 
 ### F-MR-8 — Acréscimos do agente à lista dura, que a opção de 10/11 não cita
+
+> **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-8 opção (a)": ficam os cinco grupos. Na pergunta, o grupo 5 (`ChargeReceivable*` /
+> `ReceivableCharge*` e `server/src/jobs/**/migrat*`) foi resumido como "e o resto".
 
 - **Evidência.** A cédula do #1223 (`:57-65`) lista o que o agente pôs por conta própria, com a frase "O dono pode
   tirar qualquer um". O dono nunca respondeu: o PR não entrou. São todos para o lado do lote.
@@ -374,8 +411,9 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 `maestro.md`, a cédula). A `main` recebe um PR de fecho, que vai ao lote (toca `CLAUDE.md`, `.claude/**`, cédula e a
 própria régua). Não há PR-0 de contrato: o contrato de §4.1 e o prompt que o lê entram juntos, na fase 2.
 
-**Ordem:** fase 1 → fase 2. A fase 1 só espera F-MR-6 e F-MR-7; a fase 2 espera F-MR-1..5 e F-MR-8. Se a fase 1 tiver PASS e
-os forks da fase 2 ainda estiverem sem resposta, a maestro pergunta ao dono se a integração fecha só com a fase 1.
+**Ordem:** fase 1 → fase 2. Todos os forks têm resposta (02/12). A fase 1 foi direto à `main`, sem a integração
+(PR das regras de 02/12). A fase 2 começa num PR próprio depois que a fase 1 entrar na `main`, porque as duas mexem em
+`CLAUDE.md`, `maestro.md` e na cédula.
 
 ### Fase 1 — PR `metodo: pausa, cbm, PROVA, OPS-006, geradoras, papéis` (MR-1..7)
 

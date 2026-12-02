@@ -138,8 +138,9 @@ sessao-correcao".** Mesma forma aceita na `sessao-instrumentacao` (origem: #588/
 como guarda; a regra 1 continua valendo — se o fix do ambiente da suíte exigir arquivo fora da localização
 listada (ex.: `jest.config.js`, `ci.yml`), PARE e reporte.
 
-**Nível de cerimônia — [OPS-006]** (`.claude/skills/_OPERATING-GATES.md`): no nível leve, o teste-guarda
-chega no commit `test:` do mesmo PR, e esta sessão entra com o commit `fix:` em seguida.
+**Nível de cerimônia — [OPS-006]** (`.claude/skills/_OPERATING-GATES.md`): nos dois níveis, o teste-guarda
+chega no commit `test:` do mesmo PR, e esta sessão entra com o commit `fix:` em seguida (dono, 10/11: "Teste e fix
+num PR só"; F-MR-6 = a, 02/12).
 
 **Comandos do passo 1 e 3:**
 

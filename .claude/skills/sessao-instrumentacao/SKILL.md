@@ -40,8 +40,9 @@ seguinte**, que vai bater na regra 3 dela e parar.
   nota; vazio = não roteia (ORCH-006).
 - **Nó do vault, se houver:** o passo 4 atualiza o GAP-MAP **e** roda o fold no próprio PR
   (`node scripts/plano-vault.mjs fold <NÓ> --pr <n>`, `docs/plano/README.md` §Fold).
-- **Nível de cerimônia:** aplique [OPS-006] (`.claude/skills/_OPERATING-GATES.md`). No nível leve esta
-  sessão e a `sessao-correcao` saem num só PR: commit `test:` (vermelho) e depois `fix:`.
+- **Nível de cerimônia:** aplique [OPS-006] (`.claude/skills/_OPERATING-GATES.md`). Nos dois níveis
+  esta sessão e a `sessao-correcao` saem num só PR: commit `test:` (vermelho) e depois `fix:` (dono, 10/11: "Teste
+  e fix num PR só"; F-MR-6 = a, 02/12).
 - **Comportamento correto esperado:** uma frase. Se houver mais de uma leitura possível, **pare** — a
   regra 5 diz que interpretar comportamento esperado é decisão do dono.
 
@@ -94,7 +95,8 @@ morde, e zero mudança em código de aplicação.
 ### Regras de escopo — invioláveis
 1. PROIBIDO corrigir. Se a correção parecer óbvia e de uma linha,
    continua proibida — registre a observação no relatório. O fix
-   pertence à sessão de correção, com este teste como guarda.
+   pertence à sessão de correção, com este teste como guarda, no
+   commit `fix:` seguinte do mesmo PR ([OPS-006]).
 2. PROIBIDO alterar código de aplicação para "facilitar o teste". Se a
    lacuna for genuinamente intestável sem mudança no código (falta de
    injeção, acoplamento), isso é um ACHADO — registre "intestável como

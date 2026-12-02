@@ -57,7 +57,8 @@ CICLO
    traga a `main` para ela por merge antes de começar, PR de fase em draft, um
    commit por item do BRIEF com o id no título, e tire o draft só quando a fase fechar com CI verde; tsc dos
    dois lados, testes do nó, check:arch; fold com `plano-vault.mjs fold` no próprio PR; abre o PR e NÃO mergeia.
-   Fork não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
+   Escolha de rotina: faça e declare no PR, em 'Escolhas tomadas'. Fork de produto, de lei, de arquitetura ou
+   irreversível não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
    Nó sem BRIEF mas com autorização de planejamento → agente `planejador` (sessao-planejamento).
    Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, só à noite; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`),
    `classificador` e qualquer busca/coleta/leitura cega (`Leitura cega`) sempre em **Haiku** (nunca Opus).
@@ -96,7 +97,7 @@ CICLO
      gatilho `vazamento` saem em PR próprio, direto na `main`; merge pela classe de risco. Vale só para grupo da caixa.
      Só as `aberta` do grupo vão a `em-sessao` ("planejamento do grupo <slug>"); `com-dono` fica com o dono e entra no
      BRIEF como fork pendente; `em-sessao`/`em-pr` seguem onde estão e o BRIEF as cita.
-   - **Isolada** → a tabela §2: duplicada → descartada; defeito/débito → sessao-instrumentacao e depois sessao-correcao;
+   - **Isolada** → a tabela §2: duplicada → descartada; defeito/débito → sessao-instrumentacao e depois sessao-correcao, num PR só (`test:` e depois `fix:`, OPS-006);
      spec que o BRIEF pedia → sessao-feature do nó; feature nova → sessao-planejamento.
    - Ao abrir a sessão, `lacunas.mjs set <id> --estado em-sessao --destino "<sessão>"` e, no brief, os ids, a autorização
      (D-2026-11-11 e a emenda de 21/11) e `--pai <id>`. Sessões de lacuna entram na mesma fila e no mesmo teto das de nó.
@@ -118,7 +119,9 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
   (`list --paradas`): id · estado · dias no estado · motivo (sem vaga, espera o pai, aguarda PR, aguarda resposta).
   **Conferir** (`sincronizar`): id · PR · o que o diff mostrou.
 - LOTE VERMELHO para eu aprovar: número · título · motivo do vermelho · CI · revisor (veredito e rodada 1–3;
-  "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número. Abaixo de cada PR,
+  "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número, no chat desta sessão:
+  o merge de vermelho só sai com a minha frase aqui; item `aprovar-merge` respondido na fila do dono só informa
+  (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3 item 7). Abaixo de cada PR,
   um achado por linha: id (`A` introduzido, `P` pré-existente) · `arquivo:linha` · classe · destino (corrigido ·
   estava errado · era intencional · não importava; vazio enquanto não se sabe).
 - Perguntas pendentes (se não perguntei ainda).
