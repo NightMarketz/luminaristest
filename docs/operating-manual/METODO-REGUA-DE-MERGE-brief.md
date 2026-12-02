@@ -1,8 +1,9 @@
 # BRIEF — Método com Fable 5.2 e régua de merge, replanejado sobre o regime de branch longa
 
-**Estado:** 2026-12-02 — **F-MR-1 respondido em 02/12 (opção b); 7 forks com RATIFICAÇÃO PENDENTE** (§5, F-MR-2 a
-F-MR-8). Da fase 1, MR-1, MR-2, MR-3 e MR-6 foram escritos em 02/12 (dono, chat: "o que foi definido e não feito,
-você faz agora") e o MR-4 está no PR #1485; MR-5 espera o F-MR-6 e MR-7 espera o F-MR-7. A fase 2 (régua de merge)
+**Estado:** 2026-12-02 — **F-MR-1 respondido em 02/12 (opção b); F-MR-7 sem objeto desde a decisão de 29/11; 6 forks
+com RATIFICAÇÃO PENDENTE** (§5, F-MR-2 a F-MR-6 e F-MR-8). Da fase 1, MR-1, MR-2, MR-3, MR-6 e MR-7 foram escritos em
+02/12 (dono, chat: "o que foi definido e não feito, você faz agora") e o MR-4 está no PR #1485; MR-5 espera o F-MR-6.
+A fase 2 (régua de merge)
 **não está em vigor**: precisa dos forks F-MR-2 a F-MR-5 e F-MR-8 e de um `executa` do dono.
 **Substitui:** o PR #1223 (`claude/fable-5-2-workflow-review-0581e9`, SHA `0d90adda2`), reprovado na noite de 28/11 e
 em conflito com a `main` em 5 arquivos. O #1223 fecha sem merge; o fechamento é da maestro.
@@ -105,8 +106,9 @@ Ids `MR-n`. Cada item é um commit com o id no título. Item marcado com fork s�
 > **Andamento (02/12/2026).** MR-1, MR-2, MR-3 e MR-6: escritos, um commit por item, num PR direto na `main` (os
 > itens são de texto e a `integration/metodo-regua-de-merge` de §6 não foi criada). MR-4: PR #1485. No MR-4, o item
 > do `classificador.md` já estava resolvido na `main` pelo #1468 (o arquivo não cita mais `executor.md` nem retorno);
-> a linha 3a da tabela de §1 e o item abaixo ficam como registro do estado de 28/11. MR-5 e MR-7 seguem esperando
-> os forks F-MR-6 e F-MR-7.
+> a linha 3a da tabela de §1 e o item abaixo ficam como registro do estado de 28/11. MR-7: escrito com os papéis de
+> 29/11 (`MODEL-TUNING.md`, seção "Divisão de papéis", e emenda na `D-2026-09-23-SONNET-PARA-OPUS-LOW`); o fork
+> F-MR-7 ficou sem objeto. MR-5 segue esperando o fork F-MR-6.
 
 - **MR-1 — Cédula na `main`.** Criar `docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md` a partir do blob do #1223
   (`git ls-tree 0d90adda2 <caminho>` + `git cat-file -p`), sem mudar as respostas literais nem a medição. Acrescentar a
@@ -361,6 +363,12 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 
 ### F-MR-7 — Teste do Sonnet 5.5 na faixa 1
 
+> **Sem objeto desde 29/11/2026 (nota de 02/12).** O dono fixou os papéis em 29/11: `implementador` em Sonnet,
+> `planejador` em Fable, `revisor-independente` em Opus, busca e leitura em Haiku. A opção (a) abaixo mandava voltar à
+> regra "Sonnet vira Opus low", que a decisão de 29/11 desfez; a (b) pedia outra população para um teste que não decide
+> mais nada. O MR-7 foi escrito com os papéis de 29/11. Ler 29/11 como resposta a este fork é **inferido**. O texto
+> abaixo fica como registro.
+
 - **Evidência.** A opção de 10/11 punha o teste nos itens da faixa 1 ainda sem PR. Hoje há 1 `[ABERTO]` (verificado).
   Não sei se algum item rodou em Sonnet nem com que resultado (insumo ausente, §8).
 - **(a) Encerrar o teste sem resultado. (Recomendada)** A cédula registra que a amostra acabou; a regra "Sonnet vira
@@ -386,7 +394,7 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 `maestro.md`, a cédula). A `main` recebe um PR de fecho, que vai ao lote (toca `CLAUDE.md`, `.claude/**`, cédula e a
 própria régua). Não há PR-0 de contrato: o contrato de §4.1 e o prompt que o lê entram juntos, na fase 2.
 
-**Ordem:** fase 1 → fase 2. A fase 1 só espera F-MR-6 e F-MR-7; a fase 2 espera F-MR-1..5 e F-MR-8. Se a fase 1 tiver PASS e
+**Ordem:** fase 1 → fase 2. A fase 1 só espera F-MR-6 (o F-MR-7 ficou sem objeto em 29/11); a fase 2 espera F-MR-1..5 e F-MR-8. Se a fase 1 tiver PASS e
 os forks da fase 2 ainda estiverem sem resposta, a maestro pergunta ao dono se a integração fecha só com a fase 1.
 
 ### Fase 1 — PR `metodo: pausa, cbm, PROVA, OPS-006, geradoras, papéis` (MR-1..7)
