@@ -4,6 +4,7 @@
 >
 > Regras de gate por camada que vieram das skills `*-generator` arquivadas em 29/11/2026 (texto literal, com o ID original) ficam em arquivos irmãos, para ler só o da camada tocada:
 > - Backend, em `GENERATION_RULES_BACKEND.md`: Controller · DTO · Policy · Prisma Model · Repository · Test Suite · CRUD Resource (slice) · Fullstack Feature (slice) · Job / Seed.
+> - Frontend, em `GENERATION_RULES_FRONTEND.md`: Analytics KPI (processor no server) · API Contract Sync · Dashboard KPI ponta a ponta · API Service (lib/services) · Component · Context Provider · Feature Module · Hook · Kanban Workflow · Page · Widget.
 
 ## Backend Route Contract
 
@@ -84,6 +85,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Frontend Page Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Page
 - File: `my-app/pages/<resource>/index.tsx` and `my-app/pages/<resource>/[id].tsx` if needed
 - Auth guard: use `withAuth` HOC from `lib/hoc/withAuth.tsx` OR check `useAuth()` and redirect
 - i18n: `export const getServerSideProps = async ({ locale }) => ({ props: { ...(await serverSideTranslations(locale, ['common', '<namespace>'])) } })`
@@ -92,6 +94,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Frontend Feature Module Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Feature Module
 - Directory: `my-app/features/<name>/`
 - Sub-folders: `components/`, `hooks/`, `types/`, `utils/`, `services/` (optional)
 - Category view: `my-app/features/dashboard/category-views/<name>/<Name>View.tsx` as main export
@@ -99,6 +102,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Frontend Widget Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Widget
 - Directory: `my-app/components/widgets/<name>/`
 - Props: explicit TypeScript interface `<Name>WidgetProps`
 - States: must handle loading, error, and empty states explicitly
@@ -117,6 +121,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Analytics KPI Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Analytics KPI (processor no server)
 - Processor file: `server/src/features/analytics/kpis/<name>/<Name>KpiProcessor.ts`
 - Processor type: `export const <name>KpiProcessor: AnalyticsProcessor = async (context): Promise<ChartDataPoint[]> => { ... }`
 - Context destructure: `const { rows, params, table } = context`
@@ -139,6 +144,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Frontend Kanban Workflow Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Kanban Workflow
 - Board file: `my-app/features/<module>/<Name>Board.tsx` — REUSA `InternalKanbanView`/`KanbanColumn`/`KanbanCardDetailModal` + `@dnd-kit` (`DndContext`/`PointerSensor`/`DragOverlay`)
 - Hook: `hooks/use<Name>Board.ts` — colunas (status-enum OU stage-relation filtrada pelo pai ativo) + `handleDragEnd`
 - Drag-end: `DynamicTableService.updateRecord` (simples) OU endpoint de transição (efeitos colaterais), com optimistic update + rollback
