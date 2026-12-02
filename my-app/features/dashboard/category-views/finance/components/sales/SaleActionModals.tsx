@@ -4,8 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '@/components/ui/Modal';
 import { useFormatCurrency } from '@/lib/context/CurrencyContext';
-import { SALE_PAYMENT_METHODS, type SalePaymentMethod } from '@/lib/services/sales.service';
-import { packageBalancesService, type CustomerPackageBalance } from '@/lib/services/packageBalances.service';
+import type { SalePaymentMethod } from '@/lib/services/sales.service';
+import type { CustomerPackageBalance } from '@/lib/services/packageBalances.service';
+import { useSalePaymentOptions } from '../../hooks/sales/useSalePaymentOptions';
 import { formatDateBR, scopeToday } from '@/features/dashboard/shared/utils/formatters';
 import type { SaleRecord } from '../../types/sales.types';
 
@@ -41,29 +42,21 @@ export function SalePaymentModal({ sale, soldPackageId, packageNameMap = {}, isO
     const [method, setMethod] = useState<SalePaymentMethod | ''>('');
     const [reference, setReference] = useState('');
     const [packageId, setPackageId] = useState('');
-    const [balances, setBalances] = useState<CustomerPackageBalance[]>([]);
     const [submitting, setSubmitting] = useState(false);
 
     const unitId = String(sale?.unitId || '');
     const customerId = String(sale?.customerId || '');
     const totalCents = Math.round((Number(sale?.totalAmount) || 0) * 100);
+    // formas de pagamento e saldos de pacote do cliente (carga só com o modal aberto) vêm do hook
+    const { paymentMethods, balances } = useSalePaymentOptions({ isOpen, unitId, customerId, soldPackageId });
 
     useEffect(() => {
         if (!isOpen) {
             setMethod('');
             setReference('');
             setPackageId('');
-            setBalances([]);
-            return;
         }
-        if (!unitId || !customerId) return;
-        let alive = true;
-        packageBalancesService
-            .listBalances(unitId, customerId)
-            .then((rows) => { if (alive) setBalances(rows.filter((b) => b.balanceCents > 0 && b.packageId !== soldPackageId)); })
-            .catch(() => { /* erro notificado pelo apiClient; sem pacote é estado válido */ });
-        return () => { alive = false; };
-    }, [isOpen, unitId, customerId, soldPackageId]);
+    }, [isOpen]);
 
     // FE-INCR-PACOTE-VALIDADE item 8: saldo com validade vencida aparece desabilitado (UX; a autoridade é o 400 do servidor).
     // `expiresOn` é date-only `YYYY-MM-DD` e `scopeToday()` também → a comparação de string é a de calendário.
@@ -141,7 +134,7 @@ export function SalePaymentModal({ sale, soldPackageId, packageNameMap = {}, isO
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-neutral-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
                     >
                         <option value="">{t('finance_view:sales.payment.method_placeholder', 'Selecione…')}</option>
-                        {SALE_PAYMENT_METHODS.map((m) => (
+                        {paymentMethods.map((m) => (
                             <option
                                 key={m}
                                 value={m}
