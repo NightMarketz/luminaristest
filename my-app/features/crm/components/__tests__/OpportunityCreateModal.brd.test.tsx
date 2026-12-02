@@ -7,12 +7,11 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 vi.mock('next-i18next', () => ({
   useTranslation: () => ({ t: (_k: string, d?: string) => d ?? _k }),
 }));
-vi.mock('../../../../lib/services/dynamic-table.service', () => ({
+vi.mock('../../../../lib/services/dynamic-table.service', async (orig) => ({
+  ...(await orig<typeof import('../../../../lib/services/dynamic-table.service')>()),
   DynamicTableService: {
     getTables: vi.fn(async () => ({ success: true, data: [{ id: 't-pipes', internalName: 'leadPipelines' }] })),
   },
-}));
-vi.mock('../../lib/crmFetch', () => ({
   fetchAllRows: vi.fn(async () => [{ id: 'p1', data: { name: 'Pipeline Padrão' } }]),
 }));
 vi.mock('../../../../lib/services/crm.service', () => ({

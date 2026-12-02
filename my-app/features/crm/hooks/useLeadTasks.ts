@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLatestRequest } from './useLatestRequest';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { fetchAllRows } from '../lib/crmFetch';
+import { DynamicTableService, fetchAllRows } from '../../../lib/services/dynamic-table.service';
 import type { CrmRecord } from './useCrmData';
 
 interface DynTable {

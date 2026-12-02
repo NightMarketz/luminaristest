@@ -1,15 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { DynamicTableService, fetchAllRows } from '../dynamic-table.service';
 
-// Mock the dynamic-table service that crmFetch depends on (path as resolved
-// from THIS test file → my-app/lib/services/dynamic-table.service).
-vi.mock('../../../../lib/services/dynamic-table.service', () => ({
-  DynamicTableService: { getTableData: vi.fn() },
-}));
-
-import { fetchAllRows } from '../crmFetch';
-import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
-
-const getTableData = DynamicTableService.getTableData as unknown as ReturnType<typeof vi.fn>;
+// `fetchAllRows` mora no mesmo módulo do serviço e pagina por `DynamicTableService.getTableData`:
+// o espião troca só esse método; nenhum caso deixa a chamada chegar ao apiClient.
+const getTableData = vi.spyOn(DynamicTableService, 'getTableData');
 const page = (rows: number, totalPages: number) => ({
   data: Array.from({ length: rows }, (_, i) => ({ id: `r${i}`, data: {} })),
   totalPages,

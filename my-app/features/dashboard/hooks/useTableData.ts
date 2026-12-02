@@ -1,6 +1,5 @@
 import React from 'react';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { fetchAllRows } from '../../../lib/dynamicTableFetch';
+import { DynamicTableService, fetchAllRows } from '../../../lib/services/dynamic-table.service';
 import type { IDynamicTable, IDynamicTableData } from '../components/shared/dynamic-tables.client';
 
 /**
@@ -35,9 +34,9 @@ export function useTableData(tableId: string): {
       const resTable = await DynamicTableService.getTableById(tableId) as unknown as { data: IDynamicTable };
       setTable(resTable.data);
 
-      // Pull every page via the shared loop (lib/dynamicTableFetch) — the
+      // Pull every page via the shared loop (`fetchAllRows`, in the service module) — the
       // dynamic-tables API caps at 200 and defaults to 50, so without paginating
-      // lists/tables silently truncate. Single source, shared with crmFetch.
+      // lists/tables silently truncate. Single source, shared with the CRM hooks.
       setRecords(await fetchAllRows(tableId));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Unexpected error');
