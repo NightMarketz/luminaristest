@@ -599,8 +599,12 @@ export function donoDoAchado(a) {
 // agente = implementador, agente de teste, agente, investigação, parecer, revisão adversária + revisor técnico, runbook,
 // verificado (—), planejador do nó (onda 2e) e `recusado` (saída recusada). Dono sem lado conhecido é erro: todo retorno
 // novo de donoDoAchado precisa entrar aqui (o teste enumera).
+// Leitura sem dono (tipo inválido: donoDoAchado devolve null) é `indecidível`: a matriz não roteia, o caso sobe a quem
+// decide (§1d) — lado dono.
+export const INDECIDIVEL = 'dono (indecidível: a matriz não roteia)';
 export function ladoDoDono(dono) {
-  const d = String(dono ?? '').trim();
+  if (dono === null || dono === undefined) return 'dono';
+  const d = String(dono).trim();
   if (!d) throw new Error('dono vazio não tem lado');
   if (d === '—' || d === 'recusado') return 'agente';
   if (d.startsWith('dono') || d.startsWith('PO (dono)') || d.startsWith('revisão adversária, depois PO') || d.endsWith('(nomeado na referência)')) return 'dono';
@@ -611,8 +615,9 @@ export function ladoDoDono(dono) {
 // Onda 2e (dono, 02/12): A e B concordam → esse dono; C igual a A ou a B → esse dono; os três diferentes → lado da
 // maioria: 2 ou 3 leituras do lado agente vão a um agente de investigação; ao dono só com 2 ou 3 do lado dono.
 // `donos` = [A, B] ou [A, B, C] (retornos de donoDoAchado, `recusado` ou rótulos do mesmo vocabulário via `lado`).
+// Leitura null (A, B ou C sem dono derivado) entra como INDECIDIVEL; C ausente (undefined) = desempate pendente.
 export function rotearLeituras(donos, lado = ladoDoDono) {
-  const [a, b, c] = donos;
+  const [a, b, c] = donos.map((d, i) => (d === null || (d === undefined && i < 2) ? INDECIDIVEL : d));
   if (a === b) return { dono: a, via: 'dupla' };
   if (c === undefined) return { dono: null, via: 'desempate pendente (leitor C)' };
   if (c === a || c === b) return { dono: c, via: 'desempate' };

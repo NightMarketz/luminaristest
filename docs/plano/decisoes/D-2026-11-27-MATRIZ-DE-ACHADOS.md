@@ -610,7 +610,12 @@ sem as saídas de A e B, com o mesmo `INSTRUCOES.md`.
 - **v15 (§1b onda 2e):** `ladoDoDono(dono)` diz o lado de cada dono derivado pelo §1d (planejador do nó e `recusado`
   são agente) e recusa dono sem lado conhecido; `rotearLeituras([A, B, C])` aplica a dupla, o desempate e, com os três
   diferentes, o lado da maioria (dois ou três do lado agente → investigação; ao dono só com dois ou três do lado dele).
-  As próximas medições importam as duas em vez de copiar a tabela. `--visivel "<o que o usuário vê>"` só em defeito:
+  Leitura sem dono derivado (tipo inválido) entra como `INDECIDIVEL`, lado dono (§1d). As próximas medições importam as
+  duas em vez de copiar a tabela, comparando o texto inteiro do `donoDoAchado` (não o rótulo curto do `comparar6`, que o
+  `ladoDoDono` recusa). Conferido nas leituras da medição 6: 23 desempates, 7 com os três discordando (5 à investigação;
+  990d e a62d ao dono) e 9 erros caros, como o contrafactual do §1d; nenhum caso muda entre comparar o texto inteiro e o
+  rótulo curto. O comparador monta o achado sozinho: só grava `planejador` com o trecho conferido, como faz com o
+  decisor. `--visivel "<o que o usuário vê>"` só em defeito:
   troca `--fonte`/`--trecho` e exige `--busca`; a prova segue exigida. `--no-planejador <NÓ>` em proposta ou referência
   aberta, com `--no-planejador-trecho` (e `--no-planejador-fonte`, ou `--fonte`; `--no-planejador-ref` para outra
   branch) da decisão-base, conferido pela R1 (falhou → recusa); não se soma ao `--decisor`; o dono derivado vira
@@ -680,5 +685,9 @@ e a matriz nova não fala de prioridade.
 - Onda 2e decidida pelo dono em 02/12 (questionários sobre os 14 erros caros da medição 6; §1b, fim); e378 com a
   rotulagem corrigida pelo dono depois das leituras (não muda o resultado da medição 6).
 - Onda 2e no script em 02/12: v15 (§2); a cópia global segue na v8 até o merge (sem `instalar`).
+- **Leitura do agente, para o dono ver:** o `--no-planejador` vale também na referência aberta, não só na proposta (§2,
+  v15). Com ele, uma referência aberta C1, C2 ou C5 com decisão-base escrita e nó nomeado sai do dono e vai ao
+  planejador do nó (lado agente). Alternativa: só na proposta, que é o caso do 4633. Nesse caso, essas referências
+  abertas seguem a tabela 3.
 - **Próximo:** uma nova medição só com achados que nenhuma das seis viu, com o `INSTRUCOES.md` levando a onda 2e literal
   e o comparador importando `rotearLeituras` e `ladoDoDono`. As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.

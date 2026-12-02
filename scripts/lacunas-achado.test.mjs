@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, ladoDoDono, maisRestritivo, paradas, prioridade, reescrever, rotearLeituras, tipar, validarAchado } from './lacunas.mjs';
+import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, ladoDoDono, maisRestritivo, paradas, prioridade, reescrever, rotearLeituras, INDECIDIVEL, tipar, validarAchado } from './lacunas.mjs';
 
 const nova = () => mkdtempSync(join(tmpdir(), 'lacunas-achado-'));
 const eixos = { dominio: 'contabil', gravidade: 'G2', exposicao: 'E1', deteccao: 'ruidoso', certeza: 'verificado' };
@@ -351,4 +351,14 @@ test('onda 2e: decisão mandada a um nó vai ao planejador do nó, com a decisã
   const ok = tipar(l.id, { ...base, motivo: 'x' }, dir, new Date(), raiz);
   assert.equal(ok.achado.planejador.conferido, true); assert.equal(ladoDoDono(ok.achado.dono), 'agente');
   assert.throws(() => tipar(l.id, { ...base, noPlanejadorTrecho: 'texto que não está lá', motivo: 'x' }, dir, new Date(), raiz), /não conferido/);
+});
+
+test('onda 2e: leitura sem dono (tipo inválido) é indecidível, lado dono (§1d); C ausente fica pendente', () => {
+  assert.equal(donoDoAchado({ tipo: 'outro' }), null);
+  assert.equal(ladoDoDono(null), 'dono'); assert.equal(ladoDoDono(INDECIDIVEL), 'dono');
+  assert.deepEqual(rotearLeituras([null, null]), { dono: INDECIDIVEL, via: 'dupla' }, 'dois nulos não viram dono null');
+  assert.deepEqual(rotearLeituras([null, 'implementador', null]), { dono: INDECIDIVEL, via: 'desempate' });
+  assert.match(rotearLeituras([null, 'implementador', 'agente de teste']).dono, /^investigação/, 'um nulo e dois agentes: maioria agente');
+  assert.match(rotearLeituras([null, 'PO (dono)', 'implementador']).dono, /^dono .*maioria no lado dono/);
+  assert.equal(rotearLeituras(['PO (dono)', 'implementador', undefined]).dono, null, 'C ainda não leu');
 });
