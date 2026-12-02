@@ -60,7 +60,7 @@ describe('PIS_COFINS_MONOFASICO_NCM — guarda da transcrição', () => {
     expect(classifyPisCofinsItem({ ncm: '63026000', cstPis: '49', cstCofins: '49' }, TABELA_ITEM_SEMENTE).classe).toBe('UNKNOWN');
   });
 
-  // Teste-guarda da Fase 1 (PLANO-POS-CONTADOR-2026-09-23, passo 1.6; instrumentado #379). NCM tirado da
+  // Teste-guarda da Fase 1 (RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23, passo 1.6; instrumentado #379). NCM tirado da
   // transcrição `docs/accounting/fontes-oficiais/TRANSCRICAO-monofasico-bebidas-combustiveis-2026-09-25.md`, chave
   // `L13097-art14-IV` ("22.03" — cerveja de malte). CST 01 para isolar a TABELA. Verde desde a correção de 25/09.
   // Metade "combustível" DESTRAVADA em 27/09: a correspondência produto → NCM saiu da Tabela 4.3.10 da

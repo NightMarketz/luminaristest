@@ -4,8 +4,9 @@ Monorepo: `server/` (Express + Prisma, **camadas estritas**) e `my-app/` (Next.j
 As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação sempre-ativa que aponta pra eles:
 
 - **Plano (estado, fila, régua, destino):** vault `docs/plano/` — gere e leia `docs/plano/_INDEX.md` (`node scripts/plano-vault.mjs index`; não versionado) → a nota do nó →
-  só o trilho/rejeitada que ela linka (protocolo em `docs/plano/README.md`). **Não abra o `docs/SDD-LUMINARIS.md`
-  inteiro** (snapshot consolidado de 23/09); citação "master map §N" resolve em `docs/plano/_ANCORAS.md`.
+  só o trilho/rejeitada que ela linka (protocolo em `docs/plano/README.md`). **É o único plano do projeto**: o SDD e os
+  planos/roadmaps/backlogs antigos foram removidos (`docs/plano/REMOVIDOS-2026-12-02.md`); **não crie plano, roadmap nem lista
+  paralela fora de `docs/plano/`** (trabalho novo = nó em `docs/plano/nos/`). Citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
 - **Memória durável (armadilhas, correções do dono, decisões-marco) = ObsidianVault** — pre-flight: leia
   `c:\Users\smurf\ObsidianVault\30 Projects\Luminaris\MEMORY.md` e busque com
   `node "$env:USERPROFILE\.gemini\config\plugins\engineering-rigor\scripts\vault-search.mjs" --query "<termos>" --top 5`;
@@ -81,6 +82,9 @@ dívida que já existe) e o teste que descobre `jobs/*Scheduler.ts` e reprova sc
 Idem (dono, 2026-10-28, `D-2026-10-28-FLUXO-AUTONOMO`): o `revisor-independente` roda **só em PR vermelho de código**
 (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), antes do lote de merge
 do dono, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+Idem (dono, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): um passo no job que já roda o
+`check:arch` do `my-app` compara a contagem da `U10` no baseline com a da base do PR
+(`scripts/baseline-so-encolhe.mjs`); só a `U10`.
 
 **Citação a `docs/audit/**` em comentário de teste, ADR ou doc é HISTÓRICA** — o caminho não existe
 mais; use `git show b617d8f1:<caminho>` se precisar.
@@ -196,7 +200,8 @@ estruturas implícitas entra como verde com revisor PASS — `docs/plano/decisoe
 - **Turnos:** de dia o maestro (08:00, agendado) abre as sessões que implementam; a revisão de PR vermelho de código é do
   turno da noite (02:00, `.claude/prompts/revisor-noturno.md`), em fatias de até 4 commits de item mais uma passada
   integrada. A passagem entre os dois fica em `<git-common-dir>/turno/`.
-  Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Opus) e `revisor-independente` (Opus).
+  Papéis em `.claude/agents/` (dono, 29/11): `planejador` (Fable), `implementador` (Sonnet) e `revisor-independente` (Opus);
+  `classificador` e qualquer busca/leitura/coleta em Haiku.
 - **Profundidade máxima entre a `main` e o resto: 2** (`main` → integração → pilha). Dentro de uma `integration/<slug>` a pilha é livre
   (acima de 4 camadas, reporte no lote). **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
 - Dependência que não cabe em 2 níveis fora de integração: separe o contrato em PR próprio, que entra antes.

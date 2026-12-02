@@ -12,7 +12,7 @@
 
 > **Pedido do dono** (chat, 2026-10-28): *"Faz o fold dos achados da fila de pesquisa de 27/10 (blocos 1 a 6) no vault e
 > nos BRIEFs, junto com os 7 dossiês, num PR sem merge."* Escopo: este BRIEF e a nota do nó. **Só fato de fonte oficial:
-> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: [[PESQUISA-FILA-2026-10-27]].
+> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: saiu do vault (`docs/plano/REMOVIDOS-2026-12-02.md`); o dossiê em `pesquisas-legais/fila-2026-10-27-*` tem o detalhe.
 
 1. **P-EF-6: em SP, perfumaria e cosméticos (NCM 3303, 3304 e 3305) estão fora da ICMS-ST desde 01/04/2026.** A Portaria
    SRE 94/2025 revogou o Anexo XI da Portaria CAT 68/2019, a lista paulista do art. 313-E do RICMS/SP, com vigência em

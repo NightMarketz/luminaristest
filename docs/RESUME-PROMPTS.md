@@ -1,7 +1,7 @@
 # RESUME-PROMPTS — Retomada fora deste chat
 
 > ⚠️ **HISTÓRICO (2026-07-14).** Os prompts abaixo retomam o estado de julho. O prompt de retomada
-> **vigente** é a Parte III de [`SDD-LUMINARIS.md`](SDD-LUMINARIS.md) (plano único desde 2026-09-23), que cita as
+> **vigente** é a Parte III de `SDD-LUMINARIS.md` (removido em 2026-12-02) (plano único desde 2026-09-23), que cita as
 > autorizações citáveis e a ordem R6. Use este arquivo só como registro das 3 tasks verbatim do § final.
 
 > **Objetivo:** sobreviver ao fim desta sessão. Cole o prompt relevante num chat novo e o
@@ -13,7 +13,7 @@
 > evidência em que se apoia. **Confira contra os originais e corrija qualquer divergência** antes
 > de confiar neles. As **3 tasks** (§ final) estão **verbatim** como o usuário as passou.
 >
-> Fonte de verdade do roadmap: [`docs/accounting/ACCOUNTING-MASTER-MAP.md`](accounting/ACCOUNTING-MASTER-MAP.md).
+> Fonte de verdade do roadmap: `docs/accounting/ACCOUNTING-MASTER-MAP.md` (removido em 2026-12-02).
 
 ---
 

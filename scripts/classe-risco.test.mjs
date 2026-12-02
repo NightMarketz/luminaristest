@@ -42,6 +42,22 @@ test('fiscal fora de features/accounting é vermelho: os arquivos do #1017, #908
   }
 });
 
+test('scripts/lacunas* é vermelho com revisor: despacho e posse da caixa (dono, 02/12/2026)', () => {
+  for (const f of ['scripts/lacunas.mjs', 'scripts/lacunas.test.mjs', 'scripts/lacunas-matriz.test.mjs']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.match(r.motivos[0], /caixa de lacunas/, f);
+  }
+  // vizinho que não é da caixa continua verde
+  assert.equal(classificar({ arquivos: ['scripts/lacunas-nao-existe/x.mjs', 'scripts/outro.mjs'] }).classe, 'verde');
+  // vermelho só de texto (.md) ao lado de lacunas.mjs: o revisor liga por causa do código
+  const misto = classificar({ arquivos: ['docs/plano/gates/H1.md', 'scripts/lacunas.mjs'] });
+  assert.equal(misto.classe, 'vermelho');
+  assert.equal(misto.revisor, true);
+  assert.equal(classificar({ arquivos: ['docs/plano/gates/H1.md'] }).revisor, false);
+});
+
 test('vizinho não fiscal continua verde: controller, rota, lib e serviço FE de CRM', () => {
   const r = classificar({ arquivos: ['server/src/controllers/crmController.ts', 'server/src/routes/crm.ts',
     'server/src/lib/logger.ts', 'my-app/lib/services/crm.service.ts', 'server/src/routes/docs/accounting.sped.paths.ts'] });
