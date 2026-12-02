@@ -520,8 +520,11 @@ abrem na branch do PR (o leitor tem de gravar `refCodigo`, ou a linha sai `recus
 **Resultado da medição 6 (02/12): gate vermelho nos dois critérios.** Erros caros **14** (teto 2); desempate **23 de 60 =
 38%** (teto 18, 30%). Comparador e `INSTRUCOES.md` com os sha256 pré-registrados acima; o leitor C leu os 23 numa pasta
 sem as saídas de A e B, com o mesmo `INSTRUCOES.md`.
-- **Informativos:** A×B concordam no dono derivado em 62% e no lado em 87% (a divergência é quase toda entre donos que são
-  agentes). Três discordam em 7. Recusa: 1 em 143 leituras (e917, leitor A, `nivel-trocado`); nenhuma por `leituraLocal`.
+- **Informativos:** A×B concordam no dono derivado em 62% e no lado em 87%. Das 23 divergências, 14 são entre dois donos
+  que são agentes, 1 é PO × dono (bf10) e 8 trocam de lado (0e31, 72d3, 990d, 36c5, c057, a62d, 429f, 4aa2). Três discordam
+  em 7. Recusa: 1 em 143 leituras (e917, leitor A, `nivel-trocado`: trecho de norma com nível que não é `norma`); nenhuma
+  por `leituraLocal`. A recusa por nível vem da medição 5 e está no comparador com o sha256 pré-registrado, mas o texto do
+  pré-registro só nomeia a leitura e a linha faltando; sem ela, o resultado é 13 caros e os mesmos 23 desempates.
   Lado final 16 do dono e 44 agente; oráculo 4 e 56. Final × oráculo: 3 M acertados, 1 M lido como agente, 13 A
   mandados ao dono, 43 A acertados. Caros só com o leitor A teriam sido 7; só com o B, 11.
 - **Os 14 caros, por origem:**
@@ -530,8 +533,10 @@ sem as saídas de A e B, com o mesmo `INSTRUCOES.md`.
     (PO), 4633 (revisão depois do PO) (5).
   - Dono, num caso de agente: 36c5 (B e C) (1).
   - Caso do dono lido como agente: e378 (agente de teste, por A e C; o B leu implementador) (1).
-- **Leitura do agente, fora do pré-registro (só para o dono ver):** sem a regra dos três discordando, os caros seriam 7,
-  ainda acima do teto. O PO é o dono final dos 3 acertos do lado do dono (4039, 8d67, bf10) e de 4 dos caros; o desacordo
+- **Leitura do agente, fora do pré-registro (só para o dono ver):** em 28b7, e917 e 6bcd os três leitores estão no lado
+  agente, e a regra dos três discordando manda o caso ao dono mesmo assim; o mesmo vale para 72d3 e c057 com dois dos três.
+  Decidindo os três discordando pelo lado da maioria, os caros seriam 9 (990d e a62d têm maioria no lado do dono), ainda
+  acima do teto. O PO é o dono final dos 3 acertos do lado do dono (4039, 8d67, bf10) e de 4 dos caros; o desacordo
   entre a rotulagem e os leitores no PO é de critério (quando o PO decide), não de leitura, e a matriz congelada não o
   resolve. Divergência vai a este relatório, não à matriz (congelamento acima).
 
