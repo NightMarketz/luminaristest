@@ -32,7 +32,7 @@ CICLO
    - VERMELHO com `revisor: não (só texto)` → direto ao lote, sem revisor. Nunca mergeie vermelho.
    - VERMELHO com `revisor: obrigatório` → **de dia você não despacha o revisor**: a revisão é do turno da noite
      (`.claude/prompts/revisor-noturno.md`, D-2026-11-25-BRANCH-LONGA-E-TURNOS §2). Leia na passagem o bloco do SHA de
-     cabeça: PASS → lote (ou, se a base é uma `integration/<slug>`, merge nela com CI verde); FAIL → despache o `implementador`
+     cabeça: PASS → lote (se a base é uma `integration/<slug>`, o merge é do Integrador: D-2026-12-01-LINHA-E-INTEGRADOR); FAIL → despache o `implementador`
      em modo correção na branch do PR, com os achados `A` no brief, e a rodada seguinte é da noite seguinte; sem bloco para o
      SHA → lote marcado "aguarda a revisão da noite". 3 rodadas sem PASS → lote marcado "repensar a abordagem"
      (D-2026-11-06-REVISAO-CONVERGENCIA). Achado `P` (pré-existente) não segura o PR: o revisor o põe na caixa e ele
@@ -71,7 +71,9 @@ CICLO
    Registrou alguma? Rode `lacunas.mjs pulso`; se imprimir DRENO, proponha um cartão 'Drenar a caixa' e rode
    `pulso --marcar-dreno`. Não me mande lacuna por SendMessage."
 
-3b. Lacunas da caixa (D-2026-11-11-LACUNA-VAI-AO-MAESTRO §2 e emendas de 21/11). Passo 0, nesta ordem, sem julgamento:
+3b. Lacunas da caixa (D-2026-11-11-LACUNA-VAI-AO-MAESTRO §2 e emendas de 21/11). **Defeito P0 e P1 é da Linha de
+   defeitos (D-2026-12-01-LINHA-E-INTEGRADOR):** não abra sessão para eles nem para PR de defeito com FAIL; só cite no
+   resumo. Passo 0, nesta ordem, sem julgamento:
    `node scripts/lacunas.mjs sincronizar` (PR mergeado que toca o arquivo → resolvida; leia o diff de cada "conferir" e
    resolva ou reabra; fechado sem merge → aberta), `triar` (fork, gate, geração > 2 despachável → com-dono; a expansão fica), `list --paradas`
    (tempo no estado: abra a sessão agora ou escreva o motivo no resumo) e `list --grupos`.
