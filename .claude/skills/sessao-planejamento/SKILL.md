@@ -109,10 +109,36 @@ Decisão é do dono, fora desta sessão.
    comportamentos candidatos, ainda sem detalhe.
 3. Para cada comportamento: detalhe, contrato tocado, e classificação —
    direto (sem fork) ou fork (caminhos + recomendação + PENDENTE).
-4. Esboce os contratos de entrada/saída em forma de schema.
-5. BRIEF final com as seções: checklist numerado, contratos, forks
-   pendentes de ratificação, pendências de validação externa, insumos
-   ausentes, achados fora de escopo (mesmo vazias).
+4. Esboce os contratos de entrada/saída em forma de schema. Para cada
+   comando, rota ou função do contrato, responda as **bordas**:
+   - dado antigo: como lê registro gravado antes da mudança (campo
+     ausente, marca da versão anterior);
+   - repetição: a mesma chamada, pelo mesmo autor, duas vezes;
+   - concorrência: dois autores ao mesmo tempo, e quem vence quando há
+     resto de execução anterior;
+   - uso errado: argumento faltando, id que não existe, e o código de
+     cada um;
+   - quem pode: que identidade cada comando exige;
+   - contagem: o que conta para cada limite e quando a conta recomeça;
+   - limite que recusa × limite só impresso;
+   - efeito ao lado: quem escreve cada arquivo ou item que o
+     comportamento gera;
+   - formato gravado: nome de arquivo e campos que outra rotina lê.
+
+   Borda sem resposta entra como fork PENDENTE. Não fica em branco.
+5. BRIEF final com as seções: checklist numerado, contratos **com as
+   bordas**, **fases**, forks pendentes de ratificação, pendências de
+   validação externa, insumos ausentes, achados fora de escopo,
+   **dependências de merge** (mesmo vazias).
+   - **Fases:** quais itens se testam juntos e em que PR, e o que a
+     revisão deve conseguir provar em cada uma
+     (`.claude/agents/planejador.md`, `D-2026-11-25-BRANCH-LONGA-E-TURNOS`
+     §2). Cada fase diz onde a sessão que a implementa fecha com handoff
+     (`CLAUDE.md` §Higiene de contexto).
+   - **Dependências de merge:** uma linha por dependência,
+     `<arquivo ou PR> · antes | junto | logo depois · o que quebra se a
+     ordem inverter`. A sessão de feature repete a linha no corpo do PR
+     (`Depende de:`).
 
 ---
 

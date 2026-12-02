@@ -13,7 +13,8 @@ metadata:
 # Sessão de feature — a spec é o limite superior E inferior
 
 Não implemente menos ("deixei preparado pra depois") nem mais ("aproveitei e já fiz"). Toda ambiguidade
-da spec é **lacuna de spec**: registra e pausa, nunca escolhe.
+da spec que seja fork de produto, de lei, de arquitetura ou irreversível é **lacuna de spec**: registra e
+pausa. Escolha de rotina você faz e declara (regra 2).
 
 ## Roteamento — quando NÃO é esta sessão
 
@@ -73,11 +74,32 @@ suposição no código). Nada além da spec.
    preparado pra depois") nem mais ("aproveitei e já fiz"). Preparação
    pra feature futura só se a spec pedir explicitamente.
 2. Toda lacuna da spec — caso não coberto, decisão de formato não
-   especificada, comportamento ambíguo — deve ser registrada numa seção
-   "Lacunas de spec" e a execução PAUSADA nesse ponto. Nunca escolha um
-   caminho por conta própria, mesmo que pareça rotineiro ou de baixo
-   risco. Se houver partes independentes da lacuna, continue apenas
-   nelas e liste o que ficou bloqueado.
+   especificada, comportamento ambíguo — é registrada na seção "Lacunas
+   de spec". O passo seguinte depende do nível:
+   - **Fork (de contrato):** fork de produto, de lei, de arquitetura ou
+     irreversível — leituras diferentes levam a comportamento, regra
+     legal, fronteira de camada ou dado gravado materialmente diferente.
+     Na prática, a leitura muda pelo menos um destes: código de saída;
+     estado ou campo que outra rotina lê; quem é aceito ou recusado; o
+     que conta para um limite; quem escreve um efeito. **PAUSA.** Não
+     escolha, mesmo que pareça rotineiro. Junte todas num questionário
+     único ao dono (leituras possíveis, efeito de cada uma, a mais
+     conservadora primeiro). Continue só nas partes independentes e
+     liste o que ficou bloqueado.
+   - **Escolha de rotina:** nenhum dos cinco muda (nome, ordem, formato
+     sem efeito de contrato, status HTTP dentro da mesma classe). Faça,
+     como um colega cuidadoso, pela leitura mais conservadora; declare na
+     seção "Escolhas tomadas" do relatório e do PR (dono, 2026-11-10) e
+     registre na caixa.
+   - **Na dúvida entre rotina e fork, é fork.** Campo do formulário com
+     placeholder continua sendo pausa imediata.
+   - **Achada durante o código:** pare aquele comportamento, mantenha o
+     que já passou em teste e acrescente ao questionário. Pergunte uma
+     vez, na primeira parada, não uma vez por lacuna.
+   - **Como pausar:** com o dono na conversa, `AskUserQuestion`. Sem o
+     dono (sessão aberta por rotina ou por outra sessão): item `fork` na
+     fila do dono e a lacuna na caixa. À sessão que abriu vai só o aviso
+     de que parou. Ela não escolhe a leitura: sessão não ratifica.
 3. Não modifique nós vizinhos. Se o contrato de entrada recebido for
    insuficiente pra feature (falta campo, falta garantia), isso é lacuna
    de spec — registre e pause; não "resolva" mudando o outro módulo.
@@ -91,17 +113,21 @@ suposição no código). Nada além da spec.
 
 ### Sequência obrigatória
 1. Leia a spec e os contratos. Produza a lista de comportamentos a
-   implementar (checklist numerado) ANTES de escrever código, e as
-   lacunas de spec já visíveis. Se houver lacuna bloqueante nesta fase,
-   PARE aqui — é mais barato agora.
+   implementar (checklist numerado) ANTES de escrever código. Percorra
+   as bordas de cada contrato (as nove da `sessao-planejamento`): borda
+   sem resposta na spec é lacuna de contrato. Liste as lacunas já
+   visíveis. Se houver lacuna de contrato nesta fase, PARE aqui — é mais
+   barato agora.
 2. Materialize os contratos de entrada/saída como schema (Zod) com teste
    de contrato, ANTES da lógica interna.
 3. Implemente comportamento por comportamento, marcando o checklist,
    cada um com seu teste.
 4. Rode os testes do nó (por caminho) + testes de contrato; a suíte inteira é do CI.
 5. Relatório final: checklist com status por item, diff resumido, seção
-   "Lacunas de spec" (mesmo vazia) e seção "Achados fora de escopo"
-   (mesmo vazia).
+   "Lacunas de spec" (mesmo vazia), seção "Escolhas tomadas" (mesmo
+   vazia) e seção "Achados fora de escopo" (mesmo vazia). Repita no corpo do PR a linha `Depende de: #N (antes |
+   junto | logo depois) · quebra sem ele: <arquivo:linha>`, ou
+   `Depende de: nada`.
 
 ---
 
