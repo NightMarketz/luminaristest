@@ -538,6 +538,65 @@ Daí saem as opções do fork **F-VH-12 (§7), RATIFICAÇÃO PENDENTE**. Este BR
 
 **Grau.** As contagens são saída do script (**verificado** que o script deu esses números; **inferido** que o critério separa puro de I/O sem erro: não conferi os 100 exports um a um). Li o corpo dos dois mappers (`toCreateChargeInput` e `toAcceptanceInput`): são mappers do input, sem I/O. O tipo dos outros 45 vem da forma e da assinatura (**inferido**). **Não medido:** se o módulo puro cria ciclo (`U7`) quando importa tipo do serviço e o serviço importa valor dele; se os 4 exports sem importador por valor servem para derivar tipo; os testes de `lib/services/__tests__` que importam os símbolos (8 dos 31 têm teste que os importa) e para onde iriam.
 
+### 5.7 `TIPOS-LINHAS`: o que cada uma das 22 linhas "Forma:" vira com o catálogo (ponta `8b919d7ca`)
+
+Item do F-VH-10, com "executa" de 02/12 (relato, §7). A saída é esta tabela. **Nenhuma linha sai de arquivo por este item:** tirar ou encurtar linha nas fases 1 e 2 é item separado, sem "executa".
+
+**Comando** (lista as linhas; o script está na pasta de notas das sessões, `formas.cjs`):
+
+```bash
+node formas.cjs <árvore de 8b919d7ca>/my-app     # 22 linhas "Forma:", todas em features/
+```
+
+**Graus.** O texto de cada linha é **verificado** (saída do comando, 22 linhas). O veredito é **inferido**: sai do texto da linha contra a opção ratificada, sem reler o corpo do hook. Onde reli o corpo, digo.
+
+**Os quatro vereditos:**
+
+- **Dispensável:** a linha só declara o que agora é a forma do tipo. O caso mais comum é "sem `saving`, porque a janela é da tela", que o 10.3 (b) tornou regra, e "só ações", que é o tipo ação sem estado do 10.4 (a).
+- **Necessária:** declara desvio que a opção ratificada aceita ou nomeia como conhecido.
+- **Conhecido por data:** leitura com campo solto criada antes da fase 3. O 10.2 (a) em etapas a deixa como está. O que torna o hook conhecido é a data (existe na ponta `8b919d7ca`), não a linha: hook de leitura mais antigo, com campo solto, nunca teve linha. Se a linha fica como registro do motivo ou sai, **a opção ratificada não diz**; é ponto que o "executa" do item de retirada tem de trazer.
+- **Depende do F-VH-12:** a linha fala de guard ou constante de `lib/services`, e o lugar deles está pendente.
+
+| # | Hook | O que a linha declara | Cláusula | Veredito |
+|---|---|---|---|---|
+| 1 | `crm/hooks/useCrmReports` | Lista e `listLoading` soltos; ações sem `saving` | 10.2 (a) em etapas; 10.3 (b) | Leitura: conhecido por data. Ações: dispensável |
+| 2 | `crm/hooks/useCrmTables` | `tables`, `isLoading`, `error` soltos "como a tela já lia"; sem `reload` | 10.2 (a) em etapas | Conhecido por data |
+| 3 | `crm/hooks/useInstalledCrmModules` | Valor direto, sem carga nem erro | 10.2 (a), desvio aceito e nomeado | **Necessária** |
+| 4 | `crm/hooks/useLeadActivities` | `addNote` sem `saving`; a janela da tela cobre a recarga | 10.3 (b) | Dispensável |
+| 5 | `crm/hooks/useLeadAdvance` | `advancing`; a ação roda o `afterAdvance` da tela | 10.3 (b), conhecido nomeado | **Necessária** (o `afterAdvance`). O nome `advancing` é indicador por ação, dispensável |
+| 6 | `crm/hooks/useLeadAttachments` | Escritas sem `saving`; o "ocupado" é por linha | 10.3 (b) | Dispensável |
+| 7 | `crm/hooks/useLeadConvert` | Opções soltas e `loadError`; `convert` sem `saving` | 10.2 (a) em etapas; 10.3 (b) | Leitura: conhecido por data. Ação: dispensável |
+| 8 | `crm/hooks/useLeadNoShow` | Só a ação, sem `saving` | 10.4 (a); 10.3 (b) | Dispensável |
+| 9 | `crm/hooks/useLeadTasks` | Escritas sem `saving`; o "ocupado" é por linha | 10.3 (b) | Dispensável. A leitura dele tem campo solto (corpo lido em parte) e a linha não fala dela |
+| 10 | `crm/hooks/useOpportunityAdvance` | `advancing`; a ação roda o `afterAdvance` da tela | 10.3 (b) | **Necessária**, pelo mesmo desvio do #5. A opção ratificada só nomeia o do `useLeadAdvance`; tratar este como conhecido é leitura desta sessão |
+| 11 | `crm/hooks/useOpportunityCreate` | Listas e `loadFailed`; `create` sem `saving` | 10.2 (a) em etapas; 10.3 (b) | Leitura: conhecido por data. Ação: dispensável |
+| 12 | `crm/hooks/useReportTemplates` | Campos soltos "já era assim"; `pairsNow`, leitura imperativa | 10.2 (a) em etapas; 10.1 (a) | Leitura: conhecido por data. `pairsNow`: **necessária**. Leitura imperativa devolvida por hook de leitura não está no catálogo; neste hook fica como conhecida, e em hook novo é lacuna de spec |
+| 13 | `finance/hooks/sales/usePackageAcceptance` | Só ações, sem `saving` | 10.4 (a) | Dispensável. O hook usa por dentro o mapper `toAcceptanceInput` do serviço (corpo relido): o import depende do F-VH-12, a linha não |
+| 14 | `finance/hooks/sales/usePackageSaleValidity` | Aceite na união `loading \| ready \| error`; validade solta | 10.2 (a), desvio aceito | **Necessária** (dois recursos independentes). `ready` no lugar de `loaded`: conhecido por data |
+| 15 | `finance/hooks/sales/useSaleActions` | Só ações, sem `saving` | 10.4 (a) | Dispensável como está escrita. O hook é conhecido nomeado no 10.4 (a) pela condição 1 (corpo não lido), e a linha não diz isso |
+| 16 | `finance/hooks/sales/useSalePaymentOptions` | `paymentMethods` e `balances` soltos; `paymentMethods` é a constante do serviço entregue como dado | 10.2 (a) em etapas; F-VH-12 | Leitura: conhecido por data. Constante: **depende do F-VH-12** |
+| 17 | `finance/hooks/sales/useValidityNotice` | `ready` leva `active`, estreitado pelo guard do serviço | F-VH-12; 10.2 (a) em etapas | **Depende do F-VH-12** (`hasValidity`). O discriminante dele é `status`, não `state` (corpo relido): conhecido por data |
+| 18 | `dashboard/hooks/useCepLookup` | Ação que devolve a Promise, sem a união | 10.4 (a) | Dispensável como está escrita. O hook é conhecido nomeado no 10.4 (a) pela condição 1, e a linha não diz isso |
+| 19 | `dashboard/hooks/useDashboardSidebar` | Campos soltos "é como a tela já os lia"; `deleteSystem` sem `saving` | 10.2 (a) em etapas; 10.3 (b) | Leitura: conhecido por data. Ação: dispensável |
+| 20 | `dashboard/hooks/useRecordActions` | Só ações, com a mesma assinatura do serviço | 10.4 (a), conhecido nomeado | **Necessária**: "mesma assinatura do serviço" é a falha na condição 1 |
+| 21 | `dashboard/hooks/useRelatedTableData` | Só `fetchRelated`, leitura imperativa, função estável | 10.4 (a) | Dispensável |
+| 22 | `dashboard/hooks/useTableData` | Campos soltos e `refetch` no lugar de `reload`; "só mudou de arquivo" | 10.2 (a) em etapas | Conhecido por data |
+
+Os caminhos da coluna "Hook" são relativos a `my-app/features/`; `finance/` é `dashboard/category-views/finance/`.
+
+**Contagem por linha inteira** (soma 22):
+
+- **8 saem inteiras:** #4, #6, #8, #9, #13, #15, #18, #21.
+- **6 continuam necessárias:** #3, #5, #10, #12, #14, #20.
+- **6 são só "conhecido por data"**, com no máximo uma cláusula dispensável junto: #1, #2, #7, #11, #19, #22. O destino delas é o ponto aberto acima.
+- **2 dependem do F-VH-12:** #16, #17.
+
+**O que a tabela não cobre:**
+
+- Os três hooks conhecidos pela condição 1 do 10.4 (a) que têm linha (#15, #18, #20): só a do #20 diz o motivo. Se a linha do #15 e a do #18 saem ou passam a dizer "falha na condição 1", é do mesmo item de retirada.
+- Os hooks sem linha "Forma:". Os de leitura com campo solto que já existiam antes das fases 1 e 2 são conhecidos por data e não estão listados por nome: a classificação dos 95 hooks é por traço mecânico (**inferida**, §7), e não reli os corpos.
+- O `#1478` não muda por este item.
+
 ## 6. Checklist numerado (cada item testável sozinho)
 
 **PR-0 (contrato; base `main`)**
