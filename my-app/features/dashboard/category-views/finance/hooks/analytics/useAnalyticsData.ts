@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { FinanceService } from '../../services/FinanceService';
+import { DynamicTableService } from '@/lib/services/dynamic-table.service';
+import { chartDataUrl, discoverKpisUrl } from '../../services/FinanceService';
 import type {
   AnalyticsPresetGroup,
   ChartData,
@@ -86,7 +87,7 @@ export function useAnalyticsData(
       extraParams?: Record<string, string>
     ) => {
       try {
-        const body = await FinanceService.fetchChartData(chartKey, datePreset, presetKey, extraParams);
+        const body = await DynamicTableService.getCustomData(chartDataUrl(chartKey, datePreset, presetKey, extraParams));
         const normalized = normalizeChartData(body);
 
         setChartData((prev) => ({ ...prev, [chartKey]: normalized }));
@@ -125,7 +126,7 @@ export function useAnalyticsData(
   const discoverKPIs = useCallback(
     async (tableId: string) => {
       try {
-        const body = await FinanceService.discoverKPIs(tableId, datePreset) as Record<string, unknown> | null;
+        const body = await DynamicTableService.getCustomData(discoverKpisUrl(tableId, datePreset)) as Record<string, unknown> | null;
         const discoveredGroups = Array.isArray((body as { data?: unknown })?.data) ? (body as { data: AnalyticsPresetGroup[] }).data : [];
 
         if (discoveredGroups.length > 0) {
@@ -165,7 +166,7 @@ export function useAnalyticsData(
           ? `/analytics/presets/${encodeURIComponent(presetKey)}?${search.toString()}`
           : `/analytics/presets?${search.toString()}`;
 
-        const body = await FinanceService.getCustomData(url) as Record<string, unknown> | null;
+        const body = await DynamicTableService.getCustomData(url) as Record<string, unknown> | null;
         const groups = Array.isArray((body as { data?: unknown })?.data) ? (body as { data: AnalyticsPresetGroup[] }).data : [];
         setPresetGroups(groups);
 

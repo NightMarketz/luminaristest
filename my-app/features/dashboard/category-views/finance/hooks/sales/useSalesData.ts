@@ -7,7 +7,7 @@ import { normalizeRows } from '../../utils/normalizers';
 import { useSalesAnalytics } from '../analytics/useSalesAnalytics';
 import { useFinanceData } from '../shared/useFinanceData';
 import { useTableRelationLookups } from '../../../../shared/hooks/useTableRelationLookups';
-import { FinanceService } from '../../services/FinanceService';
+import { useSaleActions } from './useSaleActions';
 import { salesService, type SalePaymentMethod } from '@/lib/services/sales.service';
 import { SaleRecord, SaleItemRecord } from '../../types/sales.types';
 import type { StockIndexEntry } from '../../components/sales/create/types';
@@ -106,6 +106,7 @@ export function useSalesData(tables: IDynamicTable[]) {
 
     // 8. Mutation: updateSale
     const [updating, setUpdating] = useState<string | null>(null);
+    const { updateSale: putSale } = useSaleActions();
 
     const updateSale = useCallback(async (
         saleId: string,
@@ -115,14 +116,14 @@ export function useSalesData(tables: IDynamicTable[]) {
         if (!salesTable?.id) return;
         try {
             setUpdating(saleId);
-            await FinanceService.updateSale(salesTable.id, saleId, payload, successMessage);
+            await putSale(salesTable.id, saleId, payload, successMessage);
             await Promise.all([refetch(), refetchItems()]);
         } catch {
             // Erro notificado pelo apiClient
         } finally {
             setUpdating(null);
         }
-    }, [salesTable?.id, refetch, refetchItems]);
+    }, [salesTable?.id, refetch, refetchItems, putSale]);
 
     // 9. Mutations dedicadas do ciclo da venda (LAC-A): pay/cancel/return vão às rotas
     // /api/sales/* — NUNCA ao PUT genérico, que bate no immutableAfter da venda Finalized e

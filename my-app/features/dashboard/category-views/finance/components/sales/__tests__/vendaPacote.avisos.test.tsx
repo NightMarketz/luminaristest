@@ -73,8 +73,8 @@ vi.mock('../../../hooks/sales/useValidityNotice', () => ({
         reload: () => {},
     }),
 }));
-vi.mock('../../../services/FinanceService', () => ({
-    FinanceService: { createSaleWithItems: vi.fn(async () => 'sale-1') },
+vi.mock('../../../hooks/sales/useSaleActions', () => ({
+    useSaleActions: () => ({ createSaleWithItems: vi.fn(async () => 'sale-1') }),
 }));
 
 const rel = (name: string, targetTable: string) => ({ name, label: name, type: 'relation', relation: { targetTable } });

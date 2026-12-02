@@ -1261,15 +1261,6 @@
   },
   {
     "type": "dependency",
-    "from": "features/dashboard/category-views/finance/services/FinanceService.ts",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/dashboard/category-views/kanban/components/KanbanCardDetailModal.tsx",
     "to": "lib/services/dynamic-table.service.ts",
     "rule": {

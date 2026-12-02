@@ -41,7 +41,7 @@ vi.mock('@/features/dashboard/hooks/useTableData', () => ({
 }));
 vi.mock('@/lib/services/sales.service', () => ({ salesService: {}, SALE_PAYMENT_METHODS: [] }));
 vi.mock('@/lib/context/CurrencyContext', () => ({ useFormatCurrency: () => (v: number) => `R$ ${v.toFixed(2)}` }));
-vi.mock('../../../services/FinanceService', () => ({ FinanceService: {} }));
+vi.mock('../useSaleActions', () => ({ useSaleActions: () => ({}) }));
 
 let prevTz: string | undefined;
 beforeAll(() => {
