@@ -597,6 +597,75 @@ Os caminhos da coluna "Hook" são relativos a `my-app/features/`; `finance/` é 
 - Os hooks sem linha "Forma:". Os de leitura com campo solto que já existiam antes das fases 1 e 2 são conhecidos por data e não estão listados por nome: a classificação dos 95 hooks é por traço mecânico (**inferida**, §7), e não reli os corpos.
 - O `#1478` não muda por este item.
 
+### 5.8 `TIPOS-PASTA`: a medida da regra por pasta no `depcruise` (pontas `3cca8325f` e `8b919d7ca`)
+
+Item do F-VH-10, 10.5 (b). O "executa" de 02/12 (relato, §7) cobre só esta parte: medir antes de fixar a regra. **Nenhum arquivo do repositório mudou.** A configuração da medida mora fora dele (pasta de notas das sessões, `depcruise-tipos-pasta.cjs`) e está inteira abaixo.
+
+**O que a variante muda na `U10`.** Em `features/` e `pages/`, só fica isento o `use*.ts(x)` que está dentro de uma pasta `hooks/`. Em `lib/` a isenção segue pelo nome do arquivo, em qualquer pasta, como o F-VH-9 9.2 (b) ratificou. O resto da regra é o do `.dependency-cruiser.cjs` do repositório.
+
+```js
+// depcruise-tipos-pasta.cjs — não é a regra: é a conta.
+const base = require(process.env.REPO_CFG);   // o .dependency-cruiser.cjs do repositório
+const TEST = '(__tests__|\\.test\\.tsx?$|vitest\\.setup)';
+const SSR_LOADER = '^features/[^/]+/ssr/[^/]+\\.ssr\\.ts$';
+const CONTEXT_PROVIDER = '^lib/context/[^/]+Context\\.tsx$';
+const U = 'use[A-Z][^/]*\\.tsx?$';
+const HOOK_EM_LIB = ['^lib/' + U, '^lib/.+/' + U];
+const HOOK_EM_PASTA_HOOKS = ['^(features|pages)/.+/hooks/' + U, '^(features|pages)/.+/hooks/.+/' + U];
+const modo = process.env.MODO || 'estreita';
+const forbidden = base.forbidden.map((r) => {
+  if (r.name !== 'U10-view-via-hook') return r;
+  return { ...r, from: { path: '^(pages|features|lib)/', pathNot: [TEST, ...HOOK_EM_LIB, ...HOOK_EM_PASTA_HOOKS, SSR_LOADER, '^lib/services/', CONTEXT_PROVIDER] } };
+});
+// Segunda conta: hook debaixo de components/ que importa serviço por valor.
+forbidden.push({
+  name: 'MEDIDA-hook-debaixo-de-components',
+  severity: 'error',
+  from: { path: ['^(features|pages)/.+/components/' + U, '^(features|pages)/.+/components/.+/' + U], pathNot: [TEST] },
+  to: { path: '^lib/services/', dependencyTypesNot: ['type-only'] },
+});
+module.exports = { ...base, forbidden: modo === 'estreita' ? forbidden : base.forbidden };
+```
+
+**Comando** (de dentro de `my-app`, na árvore de cada ponta; `$DC` é o `bin/dependency-cruiser.mjs` do depósito de dependências):
+
+```bash
+export REPO_CFG="$(pwd)/.dependency-cruiser.cjs"
+node "$DC" pages features components lib types --config <pasta de notas>/depcruise-tipos-pasta.cjs \
+  --ignore-known .dependency-cruiser-known-violations.json --output-type err      # a variante
+MODO=repo node "$DC" …                                                             # controle: a regra de hoje
+```
+
+**Resultado (verificado, saída do `depcruise` real):**
+
+| Ponta | Módulos e dependências | Baseline da `U10` | Controle (regra de hoje) | Variante: violações novas da `U10` | Hook debaixo de `components/` com serviço |
+|---|---|---|---|---|---|
+| `3cca8325f` (#1474) | 977 e 2889 | 165 | 0 | **3** | 0 |
+| `8b919d7ca` (#1478, fase 2) | 1039 e 3567 | 121 | 0 | **3** | 0 |
+
+As 3 arestas são as mesmas nas duas pontas, e saem de dois arquivos:
+
+- `features/accounting/governance/useGovernedSave.ts` → `lib/services/policyVersions.service.ts`
+- `features/accounting/governance/useActiveAssignment.ts` → `lib/services/accountingContacts.service.ts`
+- `features/accounting/governance/useActiveAssignment.ts` → `lib/services/accountantAssignments.service.ts`
+
+**O que a medida confirma e o que corrige.** Confirma a contagem inferida do 10.5: fora de `hooks/`, em `features/` e `pages/`, só os dois hooks de `accounting/governance` importam serviço. Corrige o número: são **3 arestas**, não 2 (o baseline conta aresta, não arquivo). O controle em 0 nas duas pontas mostra que as 3 vêm da variante, e não de aresta que já estivesse fora do baseline.
+
+**Três pontos para quem escrever a regra:**
+
+1. **`components/`.** O texto ratificado isenta a pasta `hooks/` "que não esteja debaixo de `components/`". A variante isenta também `components/**/hooks/`, porque a isenção da `U10` é uma lista em `pathNot` e não aceita "exceto". A segunda conta cobre a diferença e dá 0: hoje as duas formas contam o mesmo. A regra final precisa fechar isso; uma regra irmã no molde da segunda conta é um caminho, e entra sem baseline (0 violações).
+2. **Forma da regex.** O `depcruise` recusa quantificador aninhado. A isenção por pasta sai como lista de padrões simples (dois por caso), como acima.
+3. **`pages/hooks/`.** O padrão pede pelo menos uma pasta entre `pages/` e `hooks/`. `pages/` não tem hook (F-VH-7 (a)), então a conta não muda; a regra final decide se cobre `pages/hooks/use*.ts`.
+
+**Consequência: a trava do F-VH-4.** `scripts/baseline-so-encolhe.mjs` compara a contagem de entradas da `U10` no baseline com a da base do PR e reprova quando cresce (linhas 62 a 71; lido). A opção ratificada do 10.5 (b) diz que os hooks fora de `hooks/` "entram no baseline como conhecidos". Com a regra escrita como emenda da `U10`, são 3 entradas a mais, e o PR que só traz a regra reprova na trava. A opção ratificada não diz como isso se resolve: é o fork **F-VH-11** (§7), com ratificação pendente. O 10.5 já tinha marcado o ponto como "não conferi, e é ponto do 'executa'".
+
+**Não medido:**
+
+- A variante com os dois hooks já movidos para uma pasta `hooks/` (opção (a) do F-VH-11). Que ela dê 0 é **inferido**: as 3 arestas saem só desses dois arquivos.
+- A `main` depois de outros merges, e a branch da fase 1 sozinha (`4d20af536`); a ponta da fase 2 a contém.
+- O teste da regra, no molde do `P0-14`: não existe, porque a regra não foi escrita.
+- Outras regras do `depcruise` depois de mover arquivo (`U7`, ciclo): não rodei.
+
 ## 6. Checklist numerado (cada item testável sozinho)
 
 **PR-0 (contrato; base `main`)**
@@ -661,9 +730,9 @@ As duas respostas abaixo chegaram por relato da sessão "Luminaris skills audit"
     - **Refazer a medida antes de executar:** tudo acima é da ponta do #1478, que ainda não está na integração (`integration/view-via-hook-borda` = `3cca8325f` em 02/12). Quem executar refaz a lista de exports, importadores e citações na ponta da integração depois do merge.
     - **Teste do item:** `git grep -n "services/FinanceService" -- my-app` sem resultado (nenhum import sobrou) e `git grep -n "FinanceService"` nos três docs acima sem resultado; `npx vitest run features/dashboard/category-views/finance/utils features/dashboard/category-views/finance/components/sales features/dashboard/category-views/finance/hooks` (em `my-app/`); `npx tsc --noEmit` em `my-app`; `npm run check:arch` verde com o baseline sem diferença.
 
-## 7. Forks — F-VH-1 a 10 RATIFICADOS; F-VH-12 com RATIFICAÇÃO PENDENTE
+## 7. Forks — F-VH-1 a 10 RATIFICADOS; F-VH-11 e F-VH-12 com RATIFICAÇÃO PENDENTE
 
-**Fork aberto, à espera do dono:** **F-VH-12** (onde mora o módulo puro; saiu do `INV-PUROS`, §5.6), no fim desta seção.
+**Forks abertos, à espera do dono (dois, no fim desta seção):** **F-VH-11** (como a regra do `TIPOS-PASTA` passa pela trava do F-VH-4; saiu da medida do §5.8; uma escolha) e **F-VH-12** (onde mora o módulo puro; saiu do `INV-PUROS`, §5.6; três escolhas). A frase "Ratifico as cinco" do dono, de 02/12, é lida como as cinco escolhas do F-VH-10 e não cobre nenhum dos dois.
 
 **Em 02/12/2026:** F-VH-1 a F-VH-10 estão ratificados (o F-VH-10 por relato; bloco de ratificação no próprio fork). Do F-VH-9, o `P0-14` está escrito (commit `3cca8325f` no #1474; dono, chat: "Executa o P0-14"); o `F2-FETCH` é da fase 2, que roda em sessão própria. Os itens 13 e 14 do §6 (`INV-PUROS` e `BORDA-FINSVC`, registrados em 02/12) não abrem fork: o destino do módulo puro sai do inventário como proposta e só então vira pergunta. O item 14 trazia dois pontos que a opção escolhida não cobria (a linha 33 do `_REUSE-CRITERION.md` e como o commit chega à integração); os dois foram respondidos com o "executa" de 02/12 e estão gravados no próprio item. A definição dos tipos de hook, que o dono levantou no mesmo dia, virou o fork F-VH-10: ele mandou abrir ("Sim, abre", por relato) e ratificou as cinco escolhas no mesmo dia, também por relato. Com "executa" em 02/12: `INV-PUROS`, `BORDA-FINSVC`, `TIPOS-CONTRATO` e `TIPOS-LINHAS`. Sem "executa": a fase 3 em diante, e tirar a linha "Forma:" dos arquivos das fases 1 e 2.
 
@@ -681,6 +750,7 @@ As duas respostas abaixo chegaram por relato da sessão "Luminaris skills audit"
 | F-VH-8 | **ratificado em 02/12**: direção ("Emendar o Contrato") e forma, as quatro recomendadas ("Ratifico as quatro") | item `P0-13`, escrito no #1474 num commit isolado |
 | F-VH-9 | **ratificado em 02/12**: 9.1 (a), 9.2 (b), 9.3 (a) e 9.4 (a) (dono, chat: "Sim, abre o fork" para abrir e "Ratifico as quatro" para as opções) | item `P0-14`, escrito no #1474 em 02/12 (commit `3cca8325f`; texto no §5.5); na fase 2, item `F2-FETCH` |
 | F-VH-10 | **ratificado em 02/12**, por relato (aberto no mesmo dia: "Sim, abre"): 10.1 (a) "Catálogo fechado", 10.2 (a) em etapas "União, da fase 3", 10.3 (b) "Dono da janela", 10.4 (a) "Tipo aceito com condições" e 10.5 (b) em etapas "Texto + gate, em etapas" | nenhum no PR-0. Itens `TIPOS-CONTRATO` e `TIPOS-LINHAS` (com "executa" de 02/12, escritos neste BRIEF) e `TIPOS-PASTA` (a regra no gate, item próprio). A frase do Contrato §3 entra por PR próprio de contrato, antes da fase 3 |
+| F-VH-11 | **RATIFICAÇÃO PENDENTE** (aberto em 02/12 pela medida do `TIPOS-PASTA`, §5.8): 11.1 como a regra por pasta passa pela trava do F-VH-4, já que ela põe 3 entradas a mais no baseline da `U10`. Recomendada, não ratificada: (a), o PR da regra move os dois hooks de `accounting/governance` para uma pasta `hooks/` | nenhum no PR-0. Segura só o item da regra do `TIPOS-PASTA`, que não tem "executa" |
 | F-VH-12 | **RATIFICAÇÃO PENDENTE** (aberto em 02/12 pelo `INV-PUROS`): 12.1 lugar do módulo puro, 12.2 as 9 funções puras, 12.3 quando mover. Recomendadas, não ratificadas: (a), (a) e (a) | nenhum no PR-0. Com a ratificação nasce o item `PUROS-MOVER`, sem "executa" |
 
 **`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
@@ -1021,7 +1091,7 @@ O texto por pasta que as opções (a) e (b) escrevem:
 - **(b) O mesmo texto, e o gate passa a ver a pasta.** A isenção de hook da `U10`, que hoje é pelo nome do arquivo (`use*.ts(x)` em qualquer lugar), passa a valer, em `features/` e `pages/`, só para `use*.ts(x)` dentro de uma pasta `hooks/` que não esteja debaixo de `components/`. **Em `lib/` a isenção fica como o F-VH-9 9.2 (b) ratificou** (`use*` em qualquer lugar de `lib/`): este fork não estreita escolha ratificada. É regra do `check:arch` que já existe, no molde da `U11`; os hooks com serviço fora de `hooks/` entram no baseline como conhecidos. Fecha, em `features/` e `pages/`, o limite que o `P0-1` declarou: hoje um `use*.ts` dentro de `components/` que importe serviço passa no gate.
 - **(c) Pasta sem regra.** A Tabela 2 fica como retrato e o lugar do hook continua livre dentro do que o Contrato já diz.
 - **Recomendação: (b), em etapas.** O texto de (a) entra junto com o `TIPOS-CONTRATO`; a regra no gate é item próprio (`TIPOS-PASTA`), que começa rodando a forma candidata no `depcruise` real antes de fixar o texto, como o F-VH-9 fez. A regra passa a morar onde é cobrada, e o lugar deixa de depender de quem revisa.
-- **Não medido:** não rodei a forma de (b) no `depcruise`. Pela contagem do script (inferida), dos 70 hooks com serviço, 63 estão em pasta `hooks/` dentro de `features/`, 2 estão em `features/accounting/governance` (entrariam no baseline; quantas arestas, não contei) e 5 em `components/widgets`, que a `U10` não cobra. A regra estreitada aumenta a contagem da `U10` no baseline, e a trava do F-VH-4 compara essa contagem com a da base do PR; como o PR do `TIPOS-PASTA` passa por ela não conferi, e é ponto do "executa". Que uma regra a mais dentro do `check:arch` que já existe não peça exceção nova do `CLAUDE.md` §⛔ é **inferido** (a `U10` e a `U11` entraram assim, sob a exceção de 13/10); se o dono entender diferente, (b) pede a exceção expressa, como o F-VH-4 pediu.
+- **Não medido:** não rodei a forma de (b) no `depcruise`. Pela contagem do script (inferida), dos 70 hooks com serviço, 63 estão em pasta `hooks/` dentro de `features/`, 2 estão em `features/accounting/governance` (entrariam no baseline; quantas arestas, não contei) e 5 em `components/widgets`, que a `U10` não cobra. A regra estreitada aumenta a contagem da `U10` no baseline, e a trava do F-VH-4 compara essa contagem com a da base do PR; como o PR do `TIPOS-PASTA` passa por ela não conferi, e é ponto do "executa". Que uma regra a mais dentro do `check:arch` que já existe não peça exceção nova do `CLAUDE.md` §⛔ é **inferido** (a `U10` e a `U11` entraram assim, sob a exceção de 13/10); se o dono entender diferente, (b) pede a exceção expressa, como o F-VH-4 pediu. **Medido em 02/12, depois da ratificação (§5.8):** são 3 arestas, dos dois hooks de `governance`, nas duas pontas; nenhum hook debaixo de `components/` importa serviço. Como o PR da regra passa pela trava é o fork F-VH-11, pendente. O ponto do §⛔ continua inferido: não foi perguntado ao dono.
 - **O que (a) deixa aberto:** o limite do `P0-1` continua (o gate aceita qualquer arquivo `use*`), e o lugar vira item de revisão. **O que (b) deixa aberto:** o gate vê a pasta e o nome, não o tipo: um `use<V>Logic` que importe serviço dentro de `hooks/` passa, e o par continua item de revisão; um arquivo chamado `use*` dentro de `hooks/` que não seja hook também passa; em `lib/` nada muda (um `use*` em qualquer pasta de `lib/` segue isento, como ratificado); os dois hooks de `governance` ficam no baseline até alguém movê-los. **O que (c) deixa aberto:** a metade "em cada local" da pergunta fica sem resposta, e a fase 3 (82 arquivos de `features/accounting`) cria hooks sem lugar definido além de "fora de `components/`".
 
 **Itens do fork** (texto da abertura; o estado em 02/12 está no bloco de ratificação acima: `TIPOS-CONTRATO` e `TIPOS-LINHAS` com "executa", e o `TIPOS-PASTA` incluído no mesmo "executa" só na parte de medir):
@@ -1035,6 +1105,30 @@ O texto por pasta que as opções (a) e (b) escrevem:
 - Os 5 hooks de `components/widgets` que importam serviço. A `U10` não os alcança. A `U8` proposta no `ADR-MODULE-BOUNDARIES` (§3) cobra `components/` → `lib/services` sem isentar hook: ligada como está escrita, pega os 5. Se o plano daquele nó conta com isso, não li; é nó vizinho e não decido (§11).
 - O gate vê nome de arquivo (com o 10.5 (b), também a pasta), não tipo nem forma.
 - O par `use<V>Data`/`use<V>Logic` das category-views: só vira regra escrita com o 10.5 (a) ou (b), e mesmo assim cobrado em revisão, não pelo gate.
+
+### F-VH-11 — Como a regra do `TIPOS-PASTA` passa pela trava do F-VH-4 (aberto em 02/12/2026, RATIFICAÇÃO PENDENTE)
+
+**Origem.** A medida do `TIPOS-PASTA` (§5.8), feita com o "executa" de 02/12 (relato). O 10.5 do F-VH-10 já dizia, no "Não medido": "como o PR do `TIPOS-PASTA` passa por ela não conferi, e é ponto do 'executa'". O "executa" que veio cobre medir, e a medida mostrou a colisão. **Nenhuma opção abaixo está ratificada.**
+
+**O que está em jogo.** Duas escolhas ratificadas não cabem juntas, pela letra:
+
+- O 10.5 (b): "os hooks com serviço fora de `hooks/` entram no baseline como conhecidos".
+- O F-VH-4: o baseline da `U10` só encolhe, e `scripts/baseline-so-encolhe.mjs` reprova o PR em que a contagem cresce. Não tem exceção nem chave de dispensa (lido).
+
+A regra por pasta, escrita como emenda da `U10`, põe **3 entradas a mais** no baseline (§5.8, verificado nas duas pontas). O PR que só traz a regra reprova.
+
+**11.1 — O caminho.**
+
+- **(a) O PR da regra também move os dois hooks para uma pasta `hooks/`.** `useGovernedSave.ts` e `useActiveAssignment.ts` saem de `features/accounting/governance/` e vão para `features/accounting/governance/hooks/` (pasta nova) ou `features/accounting/hooks/` (existe); qual das duas é detalhe que a ratificação pode fixar. Nada entra no baseline, e a trava não muda. Custo: troca de import em quem usa os dois. Na ponta `8b919d7ca`, por `git grep`, `useActiveAssignment` aparece em 7 arquivos (1 teste) e `useGovernedSave` em 5 (1 teste) (**inferido**: contagem por nome, não reli cada import). Diverge da letra do 10.5 (b) num ponto: os dois hooks deixam de ser "conhecidos" e passam a cumprir a regra.
+- **(b) Regra com nome próprio (`U12`, por exemplo), em vez de emenda da `U10`.** A `U10` fica como está. A regra nova cobra, em `features/` e `pages/`, o `use*.ts(x)` fora de pasta `hooks/` que importa serviço por valor. As 3 arestas entram no baseline com o nome novo, fora da contagem da trava. Segue a letra de "entram no baseline como conhecidos"; diverge de "a `U10` só isenta `use*` dentro de pasta `hooks/`". Custo: o baseline da regra nova não tem trava de "só encolhe" (a do F-VH-4 é só da `U10`, por exceção expressa do `CLAUDE.md` §⛔), e os 3 conhecidos ficam até alguém mover.
+- **(c) A regra entra num PR que tira pelo menos 3 entradas da `U10`** (um PR de fase da migração). As 3 entram como conhecidas e a trava passa, porque ela compara contagem. Segue a letra das duas escolhas. Custo: a trava deixa de ver a troca (3 que entram escondidas atrás das que saem), e a regra fica presa a uma fase que ainda não tem "executa".
+- **(d) Mudar a trava** para aceitar o crescimento (lista de dispensa, ou comparar por aresta). É mais do que foi ratificado no F-VH-4, enfraquece a única trava mecânica do baseline e mexe em aparato que o `CLAUDE.md` §⛔ só admite por exceção expressa.
+- **Recomendação: (a).** É a que resolve a causa: a regra entra sem conhecido nenhum, a trava fica como o dono ratificou, e os dois hooks passam a morar onde o §5.2.4 diz que hook com serviço mora. (b) e (c) guardam os 3 como dívida; (d) troca a trava pela conveniência de um PR.
+- **O que (a) deixa aberto:** qual das duas pastas; e se o movimento vai no mesmo commit da regra ou num anterior (com a regra antes, o `check:arch` do commit intermediário fica vermelho). **O que (b) deixa aberto:** dívida sem trava, e duas regras para o mesmo assunto. **O que (c) deixa aberto:** os 3 conhecidos, e a regra sem data. **O que (d) deixa aberto:** o precedente de afrouxar a trava.
+
+**O que este fork segura, e o que não (leitura desta sessão, inferido).** Segura: só o item da regra do `TIPOS-PASTA` (o `.dependency-cruiser.cjs`, o teste dela, a linha 221 do Contrato §3 e o "Limite da regra" do `ADR-ARCH-BOUNDARIES`), que além disso não tem "executa". Não segura: o PR de contrato do F-VH-10 (o texto por pasta do §5.2.6 é cobrado em revisão e não depende do gate), o `BORDA-FINSVC`, a tabela do `TIPOS-LINHAS` e o F-VH-12. Pela letra da `D-2026-10-28-FLUXO-AUTONOMO` ("fork novo para o nó e vira pergunta"), a leitura estrita é que o nó para até a resposta; qual das duas vale é do dono.
+
+**Não medido.** A variante com os dois hooks já movidos; as outras regras do `depcruise` depois do movimento; se a fase 3, que mexe em `features/accounting`, já moveria os dois por conta própria (a fase 3 não tem BRIEF de item por item, e não li os painéis).
 
 ### F-VH-12 — Onde mora o módulo puro (aberto em 02/12/2026, RATIFICAÇÃO PENDENTE)
 
