@@ -353,6 +353,106 @@ to: { path: '^lib/services/', dependencyTypesNot: ['type-only'] },
 8. `import type` de serviço a partir de `lib/x.ts` → passa.
 9. Sem plantar nada: `npm run check:arch` verde e `grep -c U10-view-via-hook .dependency-cruiser-known-violations.json` = 165.
 
+### 5.6 `INV-PUROS`: exports puros de `lib/services` (item 13; medido em 02/12/2026 na ponta do #1478, `8b919d7ca`)
+
+**Como foi medido.** Um script com a API do compilador do TypeScript lê os 48 arquivos de `my-app/lib/services/**` que não são teste, na árvore de `8b919d7ca` extraída com `git archive`, e depois os importadores em `pages/`, `features/`, `components/`, `lib/` e `types/`. O script não entra no repositório (a sessão de planejamento só escreve este documento); ficou na pasta de notas das sessões, como `inv-puros.cjs` (237 linhas), e o critério abaixo basta para refazer.
+
+```bash
+git archive 8b919d7ca my-app/lib my-app/features my-app/pages my-app/components my-app/types my-app/tsconfig.json | tar -x -C <dir>
+node inv-puros.cjs <dir>/my-app <node_modules>/typescript/lib/typescript.js inv-puros.md inv-puros.json
+```
+
+**Critério de "puro" (declarado; a classificação é inferida, ver o fim da seção).** Um export por valor é "com I/O" se, direto ou por outra declaração do mesmo arquivo, ou por um import por valor de outro módulo de `lib/services`, ele alcança um global de rede (`fetch`, `XMLHttpRequest`, `axios`, `EventSource`, `WebSocket`) ou um símbolo importado de módulo cujo caminho case com `(api-client|apiClient|(^|/)api$|axios|dynamic-tables\.client)`. O que não alcança é "puro". Ler configuração ou variável de ambiente conta como puro. Identificador dentro de anotação de tipo não conta como uso.
+
+**Números (saída do script).** 100 exports por valor em 48 arquivos; 53 com I/O; **47 puros, em 21 arquivos**. Dos 47: 24 `const`, 15 funções, 4 guards de tipo, 3 classes e 1 objeto; 37 têm importador fora de `lib/services`; 30 são importados por tela; 10 são usados por valor dentro do próprio arquivo. Nenhum `export *` e nenhum import de namespace (`import * as`) de serviço. O "24 exports em 12 arquivos" do relato (item 13) era teto por regex da outra sessão; não é a mesma conta.
+
+**Onde a tela importa puro.** Todas as importações de símbolo puro por tela estão em `features/accounting` (43 ocorrências de import). Dos pares arquivo → serviço fora de hook e de teste que o script contou (128; ele conta também `components/` da raiz e os arquivos isentos, por isso não é o 121 do baseline, e não conferi a diferença aresta por aresta):
+
+- **4 só importam puro** (a aresta some movendo o símbolo, sem hook): `features/accounting/components/CollectionChargeParts.tsx` → `collectionCharges.service`; `PartnersSection.tsx` → `fixedAssets.service`; `SimplesApuracaoDetalhe.tsx` → `simples.service`; `features/accounting/lib/ecfY600.ts` → `fixedAssets.service` (`percentToBp`).
+- **18 importam puro e I/O do mesmo serviço**, todos em `features/accounting/components/`: `AccountsPayablePanel` (accountsPayable); `AccountsReceivablePanel` (accountsReceivable); `BankSettlementPanel` (bankSettlement); `ChargeReceivableModal`, `CollectionChargesList` e `ReceivableChargesDrawer` (collectionCharges); `CreateCounterpartyModal` (counterparties); `DeliveryPanel` (accountingDelivery); `DepreciationRatesSection`, `FixedAssetFormModal` e `FixedAssetsSection` (fixedAssets); `LalurEntryModal`, `LalurMovementModal`, `LalurPanel` e `LalurParteBMovementsSection` (lalur); `PaymentProviderPanel` (paymentAccounts); `ReconcilePendingPanel` (reconcilePending); `ReviewDetailModal` (accountingReview).
+- **106 só importam I/O.**
+
+**Tabela (os 47).** Colunas de importador: hook / tela / outro / teste, em número de arquivos.
+
+| Arquivo (`lib/services/`) | Linha | Export | Forma | H/T/O/Te | Tipo | Destino proposto |
+|---|---|---|---|---|---|---|
+| `accountingDelivery.service.ts` | 26 | `DELIVERABLE_EXPORT_KINDS` | const | 0/1/0/1 | constante de domínio | módulo puro |
+| `accountingReview.service.ts` | 32 | `REVIEW_REGISTERS` | const | 0/1/0/1 | constante de domínio | módulo puro |
+| `accountingReview.service.ts` | 33 | `RESOLUTION_TARGETS` | const | 0/1/0/1 | constante de domínio | módulo puro |
+| `accountsPayable.service.ts` | 36 | `PAYMENT_METHODS` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `accountsReceivable.service.ts` | 33 | `CHARGEABLE_RECEIVABLE_STATUSES` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `accountsReceivable.service.ts` | 40 | `RECEIPT_METHODS` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `bankSettlement.service.ts` | 27 | `BANK_SETTLEMENT_STATUSES` | const | 0/1/0/1 | constante de domínio | módulo puro |
+| `bankSettlement.service.ts` | 28 | `BANK_SETTLEMENT_METHODS` | const | 0/0/0/0 | sem importador por valor | fica |
+| `bankSettlement.service.ts` | 37 | `methodsFor` | função | 0/1/0/1 | função pura de domínio | módulo puro (12.2) |
+| `bankSettlement.service.ts` | 68 | `feeCheck` | função | 0/1/0/1 | função pura de domínio | módulo puro (12.2) |
+| `chat.service.ts` | 23 | `ChatApiError` | classe | 2/0/0/0 | classe de erro | fica |
+| `collectionCharges.service.ts` | 37 | `COLLECTION_CHARGE_STATUSES` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `collectionCharges.service.ts` | 40 | `LIVE` | const | 0/0/0/0 | sem importador por valor | fica |
+| `collectionCharges.service.ts` | 41 | `TERMINAL` | const | 0/0/0/0 | sem importador por valor | fica |
+| `collectionCharges.service.ts` | 92 | `toCents` | função | 0/3/0/0 | função pura de domínio | módulo puro (12.2) |
+| `collectionCharges.service.ts` | 102 | `chargeBanner` | função | 0/3/0/0 | função pura de domínio | módulo puro (12.2) |
+| `collectionCharges.service.ts` | 118 | `docTypeFor` | função | 0/1/0/0 | função pura de domínio | módulo puro (12.2) |
+| `collectionCharges.service.ts` | 127 | `PIX_EXPIRY_PRESETS` | const | 0/1/0/0 | constante de domínio; o mapper do mesmo arquivo a usa | módulo puro, e o serviço passa a importá-la de lá |
+| `collectionCharges.service.ts` | 184 | `toCreateChargeInput` | função | 0/1/0/0 | mapper do input do serviço | fica com o serviço; a ação do hook recebe o formulário e mapeia; a tela deixa de importá-lo |
+| `counterparties.service.ts` | 29 | `COUNTERPARTY_TYPES` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `crmReports.service.ts` | 80 | `resetCrmReportTemplatesCache` | função | 0/0/0/1 | apoio de teste | fica |
+| `dynamic-table.service.ts` | 107 | `PAGE_SIZE` | const | 0/0/0/0 | interno do serviço | fica |
+| `dynamic-table.service.ts` | 108 | `MAX_PAGES` | const | 0/0/0/0 | interno do serviço | fica |
+| `fixedAssets.service.ts` | 37 | `FIXED_ASSET_STATUSES` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `fixedAssets.service.ts` | 124 | `percentToBp` | função | 0/3/1/0 | função pura de domínio | módulo puro (12.2) |
+| `fixedAssets.service.ts` | 130 | `bpToPercent` | função | 0/2/0/0 | função pura de domínio | módulo puro (12.2) |
+| `interview.service.ts` | 19 | `InterviewApiError` | classe | 2/0/0/0 | classe de erro | fica |
+| `lalur.service.ts` | 42 | `LALUR_LIVROS` | const | 0/2/0/0 | constante de domínio | módulo puro |
+| `lalur.service.ts` | 43 | `LALUR_QUARTERS` | const | 0/4/0/0 | constante de domínio | módulo puro |
+| `lalur.service.ts` | 44 | `LALUR_IND_RELACAO` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `lalur.service.ts` | 45 | `LALUR_INDICADORES` | const | 0/1/0/0 | constante de domínio | módulo puro |
+| `lalur.service.ts` | 47 | `isPrejuizoIndicador` | guard | 0/1/0/0 | guard de tipo | módulo puro |
+| `lalur.service.ts` | 49 | `isParteALivro` | guard | 0/2/0/0 | guard de tipo | módulo puro |
+| `lalur.service.ts` | 51 | `LIVRO_TRIBUTO` | objeto | 0/1/0/0 | constante de domínio | módulo puro |
+| `location.service.ts` | 4 | `VIACEP_TIMEOUT_MS` | const | 0/0/0/0 | interno do serviço | fica |
+| `multipart.ts` | 16 | `multipartBaseUrl` | função | 0/0/0/0 | interno de `lib/services` (outros serviços usam) | fica |
+| `multipart.ts` | 20 | `multipartAuthHeaders` | função | 0/0/0/0 | interno de `lib/services` | fica |
+| `multipart.ts` | 28 | `multipartParseError` | função | 0/0/0/0 | interno de `lib/services` | fica |
+| `packageAcceptances.service.ts` | 48 | `hasValidity` | guard | 1/0/0/0 | guard de tipo (fase 2: só o hook importa) | módulo puro; a tela que precisa estreitar importa de lá |
+| `packageAcceptances.service.ts` | 53 | `toAcceptanceInput` | função | 1/0/0/0 | mapper do input do serviço (fase 2: só o hook chama) | fica |
+| `paymentAccounts.service.ts` | 28 | `PAYMENT_ACCOUNT_STATUSES` | const | 0/0/0/0 | sem importador por valor | fica |
+| `paymentAccounts.service.ts` | 54 | `patchTargets` | função | 0/1/0/0 | função pura de domínio | módulo puro (12.2) |
+| `paymentAccounts.service.ts` | 66 | `webhookUrlFor` | função | 0/1/0/0 | função pura de domínio; o valor padrão de um argumento chama `multipartBaseUrl()` | módulo puro (12.2), com a base passada por quem chama; ou fica e o hook entrega a URL pronta |
+| `reconcilePending.service.ts` | 26 | `RECONCILE_PENDING_REASON_CODES` | const | 0/1/0/1 | constante de domínio | módulo puro |
+| `sales.service.ts` | 24 | `SALE_PAYMENT_METHODS` | const | 1/0/0/0 | constante de domínio (fase 2: o hook a entrega como dado) | módulo puro; o repasse pelo hook acaba |
+| `setup.service.ts` | 61 | `SetupApiError` | classe | 1/0/0/0 | classe de erro | fica |
+| `simples.service.ts` | 230 | `ehMei` | guard | 0/1/0/1 | guard de tipo | módulo puro |
+
+**Proposta de destino por tipo.**
+
+| Tipo | Quantos | Destino proposto | Espera o F-VH-12? |
+|---|---|---|---|
+| Constante de domínio que tela ou hook usa | 18 | módulo puro | sim (12.1) |
+| Guard de tipo | 4 | módulo puro | sim (12.1) |
+| Função pura de domínio que a tela chama | 9 | módulo puro. É um tipo a mais que os três que a opção do dono nomeou (guard, mapper e constante), por isso é escolha própria | sim (12.2) |
+| Mapper do input do serviço | 2 | fica com o serviço, como a opção do dono diz; quem o chama é a ação do hook, nunca a tela, e o hook não o reexporta | não |
+| Classe de erro | 3 | fica; só hook importa (`instanceof` dentro do hook) | não |
+| Interno de `lib/services` | 6 | fica | não |
+| Export sem importador por valor | 4 | fica | não |
+| Apoio de teste | 1 | fica | não |
+
+São **31 símbolos em 14 arquivos de serviço** a mover; 29 são importados por tela hoje (todos em `features/accounting`) e 2 só por hook (`hasValidity` e `SALE_PAYMENT_METHODS`, da fase 2). Dos 31, só `PIX_EXPIRY_PRESETS` é usado por valor dentro do próprio serviço.
+
+**Onde o módulo puro pode morar, pelas regras que já existem** (lidas no `my-app/.dependency-cruiser.cjs` de `3cca8325f`; grau: verificado pela leitura, não por rodada):
+
+- Em `lib/services/**`: a tela que o importa por valor cai na `U10`. Não serve sem mudar a regra.
+- Em `features/**`: o serviço não pode importá-lo (`U2`: `lib/` não importa `features/`). Serve só para símbolo que o serviço não usa.
+- Em `lib/`, fora de `lib/services`: serviço, hook e tela podem importar, e a `U10` (depois do `P0-14`) já o impede de importar serviço por valor.
+
+Daí saem as opções do fork **F-VH-12 (§7), RATIFICAÇÃO PENDENTE**. Este BRIEF não escolhe o lugar.
+
+**Depois do F-VH-12.** Mover os símbolos é item próprio (`PUROS-MOVER`, sem "executa"), descrito no fork. O hook que hoje só repassa guard ou constante deixa de precisar repassar (`useValidityNotice` e `useSalePaymentOptions`, §5.7).
+
+**Teste do item 13.** A tabela traz o comando que a gerou e a contagem bate com ele (47 linhas; 18 + 4 + 9 + 2 + 3 + 6 + 4 + 1 = 47); `hasValidity`, `toAcceptanceInput` e `SALE_PAYMENT_METHODS` estão nela.
+
+**Grau.** As contagens são saída do script (**verificado** que o script deu esses números; **inferido** que o critério separa puro de I/O sem erro: não conferi os 100 exports um a um). Li o corpo dos dois mappers (`toCreateChargeInput` e `toAcceptanceInput`): são mappers do input, sem I/O. O tipo dos outros 45 vem da forma e da assinatura (**inferido**). **Não medido:** se o módulo puro cria ciclo (`U7`) quando importa tipo do serviço e o serviço importa valor dele; se os 4 exports sem importador por valor servem para derivar tipo; os testes de `lib/services/__tests__` que importam os símbolos (8 dos 31 têm teste que os importa) e para onde iriam.
+
 ## 6. Checklist numerado (cada item testável sozinho)
 
 **PR-0 (contrato; base `main`)**
@@ -402,7 +502,8 @@ As duas respostas abaixo chegaram por relato da sessão "Luminaris skills audit"
     - **O que faz:** lista todo export por valor de `my-app/lib/services/**` que não faz I/O (não chama o `api-client` nem `fetch`, direto ou por outra função do arquivo), com arquivo, linha, tipo (guard de tipo, mapper do input do serviço, constante, outro) e quem importa fora de `lib/services` (hook, tela, teste). Para cada tipo, propõe o destino segundo a opção que o dono escolheu: mapper do input fica com o serviço; guard e constante que a tela usa vão para módulo puro.
     - **O que fica para o dono:** onde o módulo puro mora. A opção diz "não avaliado, o planejamento propõe": a proposta sai deste item, com os caminhos possíveis e uma recomendada, e só vale depois de ratificada. Este BRIEF não escolhe o lugar agora e não abre fork antes do inventário.
     - **Depois da ratificação:** mover os símbolos é outro item, com "executa" próprio; o hook que hoje só repassa guard ou constante deixa de ser necessário para a tela que importar do módulo puro. Se a tela pode importar o módulo puro sem ajuste na `U10` depende de onde ele morar e do que ele importar: confere-se no inventário, não se supõe aqui.
-    - **Não medido por esta sessão:** a contagem. "24 exports em 12 arquivos" é teto por regex da outra sessão (**inferido**).
+    - **Feito em 02/12 (com o "executa" do mesmo dia):** a tabela, o comando, o critério e a proposta por tipo estão no **§5.6**: 47 exports puros em 21 arquivos, 31 a mover. O lugar do módulo puro virou o fork **F-VH-12 (§7), RATIFICAÇÃO PENDENTE**.
+    - **Não medido por esta sessão (texto de antes do inventário):** a contagem. "24 exports em 12 arquivos" é teto por regex da outra sessão (**inferido**).
     - **Teste do item:** a tabela traz o comando que a gerou, e a contagem bate com ele; os três símbolos da fase 2 (`hasValidity`, `toAcceptanceInput`, `SALE_PAYMENT_METHODS`) aparecem nela.
     - **Ligação com os tipos de hook (fork F-VH-10, §7, ratificado em 02/12):** sobre a regra da linha "Forma:" o dono não escolheu opção e respondeu, pelo mesmo relato: "Precisamos decidir melhor o que os hooks fazem, pra que fazem e qual a caracteristica em cada local, não?". O hook que só repassa guard ou constante é um dos casos que essa definição tem de cobrir: é a escolha 10.4 do F-VH-10, cuja condição 3 manda guard, mapper e constante para o destino que este inventário propuser. O 10.4 (a) foi ratificado em 02/12: a condição 3 vale, e o destino continua saindo deste inventário.
 14. `BORDA-FINSVC` — `features/dashboard/category-views/finance/services/FinanceService.ts` separado por assunto, e a pasta `services/` some. Commit próprio na `integration/view-via-hook-borda`, depois de o #1478 estar nela; **não entra no #1478**.
@@ -416,9 +517,11 @@ As duas respostas abaixo chegaram por relato da sessão "Luminaris skills audit"
     - **Refazer a medida antes de executar:** tudo acima é da ponta do #1478, que ainda não está na integração (`integration/view-via-hook-borda` = `3cca8325f` em 02/12). Quem executar refaz a lista de exports, importadores e citações na ponta da integração depois do merge.
     - **Teste do item:** `git grep -n "services/FinanceService" -- my-app` sem resultado (nenhum import sobrou) e `git grep -n "FinanceService"` nos três docs acima sem resultado; `npx vitest run features/dashboard/category-views/finance/utils features/dashboard/category-views/finance/components/sales features/dashboard/category-views/finance/hooks` (em `my-app/`); `npx tsc --noEmit` em `my-app`; `npm run check:arch` verde com o baseline sem diferença.
 
-## 7. Forks — F-VH-1 a 10 RATIFICADOS
+## 7. Forks — F-VH-1 a 10 RATIFICADOS; F-VH-12 com RATIFICAÇÃO PENDENTE
 
-**Em 02/12/2026:** F-VH-1 a F-VH-10 estão ratificados (o F-VH-10 por relato; bloco de ratificação no próprio fork, no fim desta seção). Do F-VH-9, o `P0-14` está escrito (commit `3cca8325f` no #1474; dono, chat: "Executa o P0-14"); o `F2-FETCH` é da fase 2, que roda em sessão própria. Os itens 13 e 14 do §6 (`INV-PUROS` e `BORDA-FINSVC`, registrados em 02/12) não abrem fork: o destino do módulo puro sai do inventário como proposta e só então vira pergunta. O item 14 trazia dois pontos que a opção escolhida não cobria (a linha 33 do `_REUSE-CRITERION.md` e como o commit chega à integração); os dois foram respondidos com o "executa" de 02/12 e estão gravados no próprio item. A definição dos tipos de hook, que o dono levantou no mesmo dia, virou o fork F-VH-10: ele mandou abrir ("Sim, abre", por relato) e ratificou as cinco escolhas no mesmo dia, também por relato. Com "executa" em 02/12: `INV-PUROS`, `BORDA-FINSVC`, `TIPOS-CONTRATO` e `TIPOS-LINHAS`. Sem "executa": a fase 3 em diante, e tirar a linha "Forma:" dos arquivos das fases 1 e 2.
+**Fork aberto, à espera do dono:** **F-VH-12** (onde mora o módulo puro; saiu do `INV-PUROS`, §5.6), no fim desta seção.
+
+**Em 02/12/2026:** F-VH-1 a F-VH-10 estão ratificados (o F-VH-10 por relato; bloco de ratificação no próprio fork). Do F-VH-9, o `P0-14` está escrito (commit `3cca8325f` no #1474; dono, chat: "Executa o P0-14"); o `F2-FETCH` é da fase 2, que roda em sessão própria. Os itens 13 e 14 do §6 (`INV-PUROS` e `BORDA-FINSVC`, registrados em 02/12) não abrem fork: o destino do módulo puro sai do inventário como proposta e só então vira pergunta. O item 14 trazia dois pontos que a opção escolhida não cobria (a linha 33 do `_REUSE-CRITERION.md` e como o commit chega à integração); os dois foram respondidos com o "executa" de 02/12 e estão gravados no próprio item. A definição dos tipos de hook, que o dono levantou no mesmo dia, virou o fork F-VH-10: ele mandou abrir ("Sim, abre", por relato) e ratificou as cinco escolhas no mesmo dia, também por relato. Com "executa" em 02/12: `INV-PUROS`, `BORDA-FINSVC`, `TIPOS-CONTRATO` e `TIPOS-LINHAS`. Sem "executa": a fase 3 em diante, e tirar a linha "Forma:" dos arquivos das fases 1 e 2.
 
 **Ratificação:** dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**. Vale a opção marcada "Recomendação" em cada fork abaixo; o texto dos forks fica como foi escrito.
 
@@ -434,6 +537,7 @@ As duas respostas abaixo chegaram por relato da sessão "Luminaris skills audit"
 | F-VH-8 | **ratificado em 02/12**: direção ("Emendar o Contrato") e forma, as quatro recomendadas ("Ratifico as quatro") | item `P0-13`, escrito no #1474 num commit isolado |
 | F-VH-9 | **ratificado em 02/12**: 9.1 (a), 9.2 (b), 9.3 (a) e 9.4 (a) (dono, chat: "Sim, abre o fork" para abrir e "Ratifico as quatro" para as opções) | item `P0-14`, escrito no #1474 em 02/12 (commit `3cca8325f`; texto no §5.5); na fase 2, item `F2-FETCH` |
 | F-VH-10 | **ratificado em 02/12**, por relato (aberto no mesmo dia: "Sim, abre"): 10.1 (a) "Catálogo fechado", 10.2 (a) em etapas "União, da fase 3", 10.3 (b) "Dono da janela", 10.4 (a) "Tipo aceito com condições" e 10.5 (b) em etapas "Texto + gate, em etapas" | nenhum no PR-0. Itens `TIPOS-CONTRATO` e `TIPOS-LINHAS` (com "executa" de 02/12, escritos neste BRIEF) e `TIPOS-PASTA` (a regra no gate, item próprio). A frase do Contrato §3 entra por PR próprio de contrato, antes da fase 3 |
+| F-VH-12 | **RATIFICAÇÃO PENDENTE** (aberto em 02/12 pelo `INV-PUROS`): 12.1 lugar do módulo puro, 12.2 as 9 funções puras, 12.3 quando mover. Recomendadas, não ratificadas: (a), (a) e (a) | nenhum no PR-0. Com a ratificação nasce o item `PUROS-MOVER`, sem "executa" |
 
 **`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
 
@@ -785,6 +889,38 @@ O texto por pasta que as opções (a) e (b) escrevem:
 - Os 5 hooks de `components/widgets` que importam serviço. A `U10` não os alcança. A `U8` proposta no `ADR-MODULE-BOUNDARIES` (§3) cobra `components/` → `lib/services` sem isentar hook: ligada como está escrita, pega os 5. Se o plano daquele nó conta com isso, não li; é nó vizinho e não decido (§11).
 - O gate vê nome de arquivo (com o 10.5 (b), também a pasta), não tipo nem forma.
 - O par `use<V>Data`/`use<V>Logic` das category-views: só vira regra escrita com o 10.5 (a) ou (b), e mesmo assim cobrado em revisão, não pelo gate.
+
+### F-VH-12 — Onde mora o módulo puro (aberto em 02/12/2026, RATIFICAÇÃO PENDENTE)
+
+**Origem e autorização para abrir.** O item 13 (`INV-PUROS`) recebeu "executa" em 02/12 (relato), e o texto da opção marcada diz: "a saída é uma tabela no BRIEF e, se couber, um fork sobre onde mora o módulo puro". A opção que criou o item já deixava o lugar com o dono ("não avaliado, o planejamento propõe"). O inventário está no §5.6; este fork é a pergunta que sai dele. **Nenhuma opção abaixo está ratificada.**
+
+**O que está em jogo.** 31 símbolos de 14 arquivos de serviço que não fazem I/O e que tela ou hook usa por valor: 18 constantes de domínio, 4 guards de tipo e 9 funções puras (§5.6). Hoje 29 deles são importados por tela direto do serviço, todos em `features/accounting`: 22 pares tela → serviço, 4 só por causa deles e 18 junto com chamada de I/O. A condição 3 do 10.4 (a), ratificada, diz que guard, mapper e constante do serviço não passam pelo hook. Falta dizer onde ficam.
+
+**12.1 — O lugar.**
+
+- **(a) Pasta nova em `lib/`, fora de `lib/services`: `my-app/lib/domain/<domínio>.ts`**, um arquivo por domínio de serviço (`lalur.ts`, `fixedAssets.ts`, `collectionCharges.ts`…). Serviço, hook e tela importam dele. O gate não muda: a `U10`, depois do `P0-14`, já impede módulo de `lib/` de importar serviço por valor, e a `U2` já o impede de importar `features/`. O nome da pasta é proposta; quem escolhe é o dono. Custo: até 14 arquivos novos, e o tipo que cada símbolo usa (a união de status, por exemplo) tem de vir junto ou de `@/types/contracts`, para o módulo puro não depender do serviço.
+- **(b) Dentro da feature**: `features/accounting/lib/<domínio>.ts` (a pasta existe) para os 29 da contabilidade e `category-views/finance/utils/` para os 2 da fase 2. Sem pasta nova. Só serve para símbolo que o serviço não usa, porque `lib/` não importa `features/` (`U2`): hoje são 30 dos 31; `PIX_EXPIRY_PRESETS`, que o mapper do serviço usa, ficaria no serviço ou duplicado. Símbolo que duas features usem não tem lugar nesta opção (hoje não há; não medido para as fases que faltam).
+- **(c) Arquivo irmão dentro de `lib/services`, com sufixo próprio** (`lalur.constants.ts`, por exemplo), isento no `to` da `U10`. Fica ao lado do serviço e ele importa sem volta. Muda a regra do gate, e `lib/services` deixa de significar "módulo que fala com a rede": o gate passa a confiar no sufixo, como já confia no nome `use*` (o limite que o `P0-1` declarou). Pede medida no `depcruise` antes de fixar.
+- **Excluída:** entregar pelo hook. Contradiz a condição 3 do 10.4 (a).
+- **Recomendação: (a).** É a única em que os três importadores (serviço, hook e tela) usam o mesmo arquivo sem mexer no gate, e a pasta diz o que o módulo é. (b) resolve quase tudo hoje e deixa um símbolo partido; (c) troca uma fronteira por pasta por uma fronteira por nome de arquivo.
+- **O que (a) deixa aberto:** nada impede, por máquina, que um módulo de `lib/domain` faça I/O por `fetch` direto (a `U1` não olha `lib/`; mesmo achado do `AuthContext.tsx`, §11); é item de revisão. **O que (b) deixa aberto:** o símbolo que o serviço também usa, e o que duas features dividirem. **O que (c) deixa aberto:** o sufixo vira convenção que só a revisão confere.
+
+**12.2 — Função pura de domínio que a tela chama (9).** A opção que o dono escolheu no item 10 nomeia guard, mapper e constante. Estas nove não são nenhum dos três: `methodsFor`, `feeCheck`, `toCents`, `chargeBanner`, `docTypeFor`, `percentToBp`, `bpToPercent`, `patchTargets` e `webhookUrlFor`.
+
+- **(a) Mesmo destino do guard e da constante** (o módulo puro do 12.1); a tela chama direto.
+- **(b) Ficam no serviço e chegam à tela pelo hook**, que devolve a função ou o valor já calculado. `toCents` e `percentToBp` são conversões de formulário usadas por 3 telas cada: por hook, cada tela ganha um repasse, que é o que a condição 3 do 10.4 quis fechar para guard e constante.
+- **Recomendação: (a).**
+- **`webhookUrlFor`, nas duas opções:** o valor padrão de um argumento chama `multipartBaseUrl()`, de `lib/services/multipart` (lido pela assinatura; não li o corpo). Proposta: fica no serviço e o hook entrega a URL pronta, como dado. Alternativa: vai ao módulo puro com a base como argumento obrigatório. Com a proposta, são 30 os símbolos a mover, não 31.
+
+**12.3 — Quando mover.**
+
+- **(a) Item próprio, antes da fase 3 (`PUROS-MOVER`).** Um commit por arquivo de serviço, sem mudança de comportamento: move os símbolos, troca o import em tela, hook, teste e no próprio serviço quando ele usa, e tira do baseline as arestas que somem (as 4 telas que só importam puro; **inferido**, confere-se no commit). PR próprio contra a `integration/view-via-hook-borda`, com "executa" próprio. As fases 3 a 7 já encontram o módulo no lugar.
+- **(b) Junto com o item de cada tela, nas fases 3 a 7.** Sem PR a mais. O mesmo símbolo é importado por até 4 telas: o primeiro item que o tocar move, e os outros passam a depender da ordem dentro da fase.
+- **Recomendação: (a).**
+
+**O que este fork segura, e o que não (leitura desta sessão, inferido).** Segura: o item de mover, que não existe sem o lugar; nas fases 3 a 7, de onde as 22 telas do §5.6 importam o símbolo puro; e tirar o repasse de `useValidityNotice` e `useSalePaymentOptions`. Não segura: o PR de contrato do F-VH-10 (a frase diz que o export puro não passa pelo hook e aponta o catálogo do §5.2, sem nomear pasta), o `BORDA-FINSVC`, a tabela do `TIPOS-LINHAS` e a medida do `TIPOS-PASTA`. Pela letra da `D-2026-10-28-FLUXO-AUTONOMO` ("fork novo para o nó e vira pergunta"), a leitura estrita é que o nó para até a resposta; qual das duas vale é do dono. A fase 3 já não tem "executa", então nenhum trabalho em curso depende disso hoje.
+
+**Não medido.** Se o módulo puro cria ciclo (`U7`) quando importa tipo do serviço e o serviço importa valor dele; como cada painel de `features/accounting` usa os símbolos (não li nenhum); os testes que importam 8 dos 31 e para onde vão; `lib/cnpj.ts`, que pelo nome é um módulo puro já em `lib/`, não foi lido.
 
 ## 8. Pendente de validação externa
 
