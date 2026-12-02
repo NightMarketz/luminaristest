@@ -3,7 +3,7 @@
 - **Data:** 2026-12-01 · **Sessão:** `sessao-planejamento` · **Lacuna:** `L-20261202-002834-7c3a` (sem nó no vault; ver §9)
 - **Medido em:** `main` = `dc761644c` (01/12/2026).
 - **Estado:** forks F-VH-1..7 **RATIFICADOS** e PR-0 autorizado (dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**; quadro no §7). A fase 1 foi autorizada em 02/12/2026 (dono, chat: **"executa a fase 1 da migração"**; PR #1475, em draft); as fases 2 a 7 seguem sem "executa". Com as variantes ratificadas a regra pega **164 arestas em 122 arquivos** (§1.3), não as 169 do alcance literal que o TLDR cita.
-- **Emenda de 02/12/2026:** o §1.4 errou sobre o `getServerSideProps` (corrigido lá). O dono escolheu **"Emendar o Contrato"** (chat, 02/12/2026): o Contrato §3 passa a nomear um carregador de servidor. A direção está ratificada; a forma é o fork **F-VH-8 (§7), RATIFICAÇÃO PENDENTE**. No mesmo dia o dono decidiu entre este carregador, em `features/`, e um em `lib/` que a fase 1 já tinha commitado (`3a5b63f3f`, #1475): **"Vale o F-VH-8"**. Itens novos: `P0-13` e `F1-4` (§6); contrato no §5.4.
+- **Emenda de 02/12/2026:** o §1.4 errou sobre o `getServerSideProps` (corrigido lá). O dono escolheu **"Emendar o Contrato"** (chat, 02/12/2026): o Contrato §3 passa a nomear um carregador de servidor. A direção foi ratificada primeiro; a forma é o fork **F-VH-8 (§7), RATIFICADO em 02/12/2026** (dono, chat: "Ratifico as quatro"). No mesmo dia o dono decidiu entre este carregador, em `features/`, e um em `lib/` que a fase 1 já tinha commitado (`3a5b63f3f`, #1475): **"Vale o F-VH-8"**. Itens novos: `P0-13` e `F1-4` (§6); contrato no §5.4.
 
 ## TLDR (2 linhas)
 
@@ -157,7 +157,7 @@ A `U10` entra em `forbidden` de `my-app/.dependency-cruiser.cjs`. Nada mais muda
 
 - **`path` em lista, não em alternância aninhada.** A forma `'^(pages/|features/(.+/)?components/)'` o `depcruise` 18.8 recusa ("unsafe regular expression. Bailing out"); verificado.
 - **Nome `U10`:** `U8` e `U9` são do `ADR-MODULE-BOUNDARIES`.
-- **Emenda de 02/12/2026 (F-VH-8, pendente):** o `pathNot` da `U10` ganha o carregador de servidor e nasce a `U11-ssr-loader-so-da-pagina`. Regex e regra no §5.4.
+- **Emenda de 02/12/2026 (F-VH-8, ratificado em 02/12):** o `pathNot` da `U10` ganha o carregador de servidor e nasce a `U11-ssr-loader-so-da-pagina`. Regex e regra no §5.4.
 - **`import type` existe no grafo** porque a config tem `tsPreCompilationDeps: true`; `dependencyTypesNot: ['type-only']` no `to` funciona (verificado: 169 → 144).
 
 ### 3.2 Baseline
@@ -270,7 +270,7 @@ export function useXActions(): {
 
 Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'`. Com (a), o hook reexporta (`export type { XView }`) e a tela importa do hook.
 
-### 5.4 Carregador de servidor (emenda de 02/12/2026; forma do F-VH-8, pendente)
+### 5.4 Carregador de servidor (emenda de 02/12/2026; forma do F-VH-8, ratificada em 02/12)
 
 Regra no gate (`my-app/.dependency-cruiser.cjs`, provada no #1474):
 
@@ -320,13 +320,13 @@ export function loadDashboardTables(req: GetServerSidePropsContext['req']): Prom
 10. `P0-10` (F-VH-4 a) Trava do "só encolhe": `scripts/baseline-so-encolhe.mjs` compara a contagem da `U10` no baseline do PR com a da base; cresceu, falha; base ilegível em PR, falha; a base ainda sem a regra no `.dependency-cruiser.cjs` (o próprio PR-0), dispensa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`, com o caso que reprova.
 11. `P0-11` (F-VH-4 a) Passo no job `frontend` do `ci.yml`, logo depois do `check:arch`, em `pull_request` e `merge_group`. Teste: o passo roda no CI do PR-0 e imprime a dispensa.
 12. `P0-12` (F-VH-4 a) Exceção ao CLAUDE.md §⛔ registrada: linha "Idem (dono, 2026-12-01, F-VH-4…)" no `CLAUDE.md` da raiz e no §4 do `ADR-ARCH-BOUNDARIES.md`.
-13. `P0-13` (F-VH-8, emenda de 02/12/2026) Carregador de servidor no PR-0: Contrato §3 (a linha do `getServerSideProps` e a lista "Pode"), `SSR_LOADER` no `pathNot` da `U10`, regra `U11-ssr-loader-so-da-pagina`, linha `U11` e emenda 2026-12-02 no `ADR-ARCH-BOUNDARIES.md`, a frase do `getServerSideProps` em `GENERATION_CONTRACTS.md` e em `my-app/CLAUDE.md`. Baseline não muda. Teste: plantios, um por caso (carregador com serviço passa; página, outro carregador e teste importando o carregador passam; hook, componente, `lib/` e `components/` importando falham com `U11`; arquivo com o sufixo fora da pasta, na pasta sem o sufixo, em subpasta, em `pages/` ou `.tsx` importando serviço falha com `U10`). **Estado em 02/12:** escrito no #1474 (commit `91c7a72e8`), esperando a ratificação do F-VH-8.
+13. `P0-13` (F-VH-8, emenda de 02/12/2026) Carregador de servidor no PR-0: Contrato §3 (a linha do `getServerSideProps` e a lista "Pode"), `SSR_LOADER` no `pathNot` da `U10`, regra `U11-ssr-loader-so-da-pagina`, linha `U11` e emenda 2026-12-02 no `ADR-ARCH-BOUNDARIES.md`, a frase do `getServerSideProps` em `GENERATION_CONTRACTS.md` e em `my-app/CLAUDE.md`. Baseline não muda. Teste: plantios, um por caso (carregador com serviço passa; página, outro carregador e teste importando o carregador passam; hook, componente, `lib/` e `components/` importando falham com `U11`; arquivo com o sufixo fora da pasta, na pasta sem o sufixo, em subpasta, em `pages/` ou `.tsx` importando serviço falha com `U10`). **Estado em 02/12:** escrito no #1474 (commit `91c7a72e8`); o F-VH-8 foi ratificado no mesmo dia e o `c336ea80e` tirou do Contrato e do ADR a marca de pendência, sem mudar regra, regex nem baseline.
 
 **Fases 1 a 7 (duas branches em sequência, F-VH-6 b: `integration/view-via-hook-borda` e depois `integration/view-via-hook-accounting`; sem "executa" ainda)**
 
 10. `F1-1..F1-15` (corrigido em 02/12; dizia `F1-13`), `F2-1..F2-26`, `F3-1..F3-19`, `F4-1..F4-14`, `F5-1..F5-14`, `F6-1..F6-16`, `F7-1..F7-19`: um item por arquivo da fase, na ordem da lista do §4.2 (em `pages`, a ordem do §1.2). Cada item: a tela não importa mais `lib/services`, as arestas dela saíram do baseline, o teste da tela passa. Teste do item: `npx depcruise <arquivo> --config .dependency-cruiser.cjs --output-type err` sem `U10` e `npx vitest run <pasta do arquivo>`.
     - **Fase 1, numeração:** o recorte do baseline do PR-0 tem 15 arquivos, não 13; os itens são `F1-1..F1-15`, na ordem que o #1475 lista.
-    - **`F1-4` (`pages/dashboard/index.tsx`), depende do F-VH-8 ratificado e do `P0-13` na base da fase.** Cria o carregador `features/dashboard/ssr/dashboardTables.ssr.ts` do §5.4; o `getServerSideProps` passa a chamá-lo e a mapear o desfecho; as três chamadas de cliente a `getTables()` vão para hook em `features/dashboard/hooks/`; a página deixa de importar `lib/services` por valor e a entrada dela sai do baseline (150 → 149). **Estado em 02/12:** o `3a5b63f3f` do #1475 já tirou a aresta (149) e já criou o hook, mas com o carregador em `my-app/lib/dashboardTablesSsr.ts`; falta levar o carregador para a forma do §5.4 e apagar o de `lib/`, em commit novo por cima (sem amend), com o baseline parado em 149. Nenhuma rota, redirecionamento, `props` ou texto muda; os logs mantêm o texto e um muda de posição (§5.4). Teste do item: os dois comandos acima; teste de unidade do carregador com um caso por desfecho do §5.4 (`no-token`, `unauthorized` com 401 e com 403, `error`, `empty`, `ok`, e o erro sem `status` relançado); conferência em build de produção dos ramos que dá para provocar: sem cookie → login, cookie inválido → login e cookie apagado, conta sem tabelas → setup, conta com tabelas → dashboard.
+    - **`F1-4` (`pages/dashboard/index.tsx`), depende do `P0-13` na base da fase (o F-VH-8 foi ratificado em 02/12).** Cria o carregador `features/dashboard/ssr/dashboardTables.ssr.ts` do §5.4; o `getServerSideProps` passa a chamá-lo e a mapear o desfecho; as três chamadas de cliente a `getTables()` vão para hook em `features/dashboard/hooks/`; a página deixa de importar `lib/services` por valor e a entrada dela sai do baseline (150 → 149). **Estado em 02/12:** o `3a5b63f3f` do #1475 já tirou a aresta (149) e já criou o hook, mas com o carregador em `my-app/lib/dashboardTablesSsr.ts`; falta levar o carregador para a forma do §5.4 e apagar o de `lib/`, em commit novo por cima (sem amend), com o baseline parado em 149. Nenhuma rota, redirecionamento, `props` ou texto muda; os logs mantêm o texto e um muda de posição (§5.4). Teste do item: os dois comandos acima; teste de unidade do carregador com um caso por desfecho do §5.4 (`no-token`, `unauthorized` com 401 e com 403, `error`, `empty`, `ok`, e o erro sem `status` relançado); conferência em build de produção dos ramos que dá para provocar: sem cookie → login, cookie inválido → login e cookie apagado, conta sem tabelas → setup, conta com tabelas → dashboard.
 11. `Fn-FIM` (um por fase): os critérios do §4.4.
 12. `F7-FECHA`: baseline com 0 entradas `U10`, emenda final do ADR, frase de transição fora do Contrato.
 
@@ -343,7 +343,7 @@ export function loadDashboardTables(req: GetServerSidePropsContext['req']): Prom
 | F-VH-5 | (a) PR-0 deste BRIEF primeiro | a linha de emenda no BRIEF do `MODULE-BOUNDARIES` é do dono ou da sessão dele: fica descrita no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b) |
 | F-VH-6 | (b) duas branches em sequência | nenhum (migração) |
 | F-VH-7 | (a) `features/users/hooks/` | nenhum (migração) |
-| F-VH-8 | **direção ratificada em 02/12** ("Emendar o Contrato"); forma **PENDENTE** | item `P0-13`, escrito no #1474 num commit isolado |
+| F-VH-8 | **ratificado em 02/12**: direção ("Emendar o Contrato") e forma, as quatro recomendadas ("Ratifico as quatro") | item `P0-13`, escrito no #1474 num commit isolado |
 
 **`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
 
@@ -403,15 +403,15 @@ Não existe `features/users` nem `features/auth`; 6 páginas de `pages/users/**`
 - **Recomendação: (a).** Em (b) `lib/` passa a guardar lógica de domínio, o contrário do critério de 24/11.
 - **O que (b) deixa aberto:** `lib/hooks` vira o lugar de todo hook que não tem feature. `pages/documents/**`, `pages/dashboard/**` e `pages/crm/leads/[id].tsx` já têm feature e não dependem deste fork.
 
-### F-VH-8 — Serviço chamado no `getServerSideProps` (aberto em 02/12/2026)
+### F-VH-8 — Serviço chamado no `getServerSideProps` (aberto e ratificado em 02/12/2026)
 
 **Origem.** A fase 1 parou no `F1-4`: `pages/dashboard/index.tsx:331` chama serviço no `getServerSideProps`, o que o §1.4 dizia não existir. O dono recebeu cinco saídas (carregador em `lib/` só com o write-set emendado; função comum dentro de um `use*.ts`; manter a aresta no baseline; tirar a chamada do servidor; carregador de servidor com emenda do Contrato) e respondeu, no chat, em 02/12/2026: **"Emendar o Contrato"**.
 
 **Ratificado:** a direção. O Contrato §3 nomeia um carregador de servidor como segundo chamador permitido de `lib/services/**`, com pasta e nome fixos, e as três chamadas de cliente da página vão para hook.
 
-**Conflito resolvido (02/12/2026).** O mesmo fork foi perguntado em duas sessões. Na sessão da fase 1 o dono clicou "Carregador em lib/" (relato dela, 01:43), e ela commitou o `F1-4` assim (`3a5b63f3f`, #1475: `my-app/lib/dashboardTablesSsr.ts` e o hook `features/dashboard/hooks/useDashboardTables.ts`). Na sessão do PR-0 ele respondeu "Emendar o Contrato". Perguntado qual vale ("o carregador do F-VH-8 em `features/` ou o que já está em `lib/`?"), respondeu no chat: **"Vale o F-VH-8"**. Com isso o carregador mora em `features/`, não em `lib/` (o lado (a) contra (b) do 8.1), e o de `lib/` sai por commit novo no #1475. Nome e sufixo do arquivo, e os itens 8.2 a 8.4, seguem pendentes.
+**Conflito resolvido (02/12/2026).** O mesmo fork foi perguntado em duas sessões. Na sessão da fase 1 o dono clicou "Carregador em lib/" (relato dela, 01:43), e ela commitou o `F1-4` assim (`3a5b63f3f`, #1475: `my-app/lib/dashboardTablesSsr.ts` e o hook `features/dashboard/hooks/useDashboardTables.ts`). Na sessão do PR-0 ele respondeu "Emendar o Contrato". Perguntado qual vale ("o carregador do F-VH-8 em `features/` ou o que já está em `lib/`?"), respondeu no chat: **"Vale o F-VH-8"**. Com isso o carregador mora em `features/`, não em `lib/` (o lado (a) contra (b) do 8.1), e o de `lib/` sai por commit novo no #1475. Nome e sufixo do arquivo, e os itens 8.2 a 8.4, seguiam pendentes nesse momento.
 
-**RATIFICAÇÃO PENDENTE:** as quatro escolhas abaixo (no 8.1, só o nome e o sufixo). O #1474 traz o texto com as recomendadas, num commit isolado (`91c7a72e8`); se alguma mudar, o commit é refeito.
+**RATIFICADO (dono, chat, 02/12/2026): "Ratifico as quatro".** Resposta à pergunta "Ratifica as recomendadas do F-VH-8 (8.1 a 8.4)?". Valem 8.1 (a), 8.2 (a), 8.3 (a) e 8.4 (a). O texto delas é o do #1474 (commit `91c7a72e8`), que fica como está; o `c336ea80e` só tira a marca de pendência. As alternativas abaixo ficam como registro do que foi recusado.
 
 **8.1 Onde mora e como se chama**
 
