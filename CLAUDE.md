@@ -52,6 +52,10 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
   **Achado fora da meta (dono, 01/12):** `add --pai` não recusa mais a filha fora da meta — ela entra na **caixa de
   expansão** (visão derivada, `list --expansao`; o maestro não a despacha, o `triar` não a manda ao dono, `paradas` não a
   conta) — `docs/plano/decisoes/D-2026-12-01-CAIXA-DE-EXPANSAO.md`.
+- **Custo e trava da Linha de defeitos (dono, 2026-12-02 — `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`):**
+  no máximo 3 despachos por lacuna (o 4º pedido vira `com-dono`), 8 sessões por dia abertas pela Linha e posse de lacuna
+  por 12 h; com mais de 5 itens `aprovar-merge` abertos, ou com o mais velho há mais de 2 dias, a rotina que despacha só
+  drena. Mecânica em OPS-007 (itens 7 e 8) e OPS-005 (item 7) de `.claude/skills/_OPERATING-GATES.md`.
 - **Escolha de rotina × fork (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`):** escolha de
   rotina a sessão faz e declara no PR ("Escolhas tomadas"); pausa e pergunta só em fork de produto, de lei, de
   arquitetura ou irreversível; na dúvida entre rotina e fork, é fork; campo de formulário com placeholder continua
