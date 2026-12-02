@@ -2,7 +2,8 @@
 
 import { useMemo, useCallback } from 'react';
 import type { IDynamicTable, ISchemaField } from '../../../components/shared/dynamic-tables.client';
-import { useTableData, isTableSchema } from '../../../components/shared/dynamic-tables.client';
+import { isTableSchema } from '../../../components/shared/dynamic-tables.client';
+import { useTableData } from '../../../hooks/useTableData';
 import { useTableRelationLookups } from '../../../shared/hooks/useTableRelationLookups';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
 

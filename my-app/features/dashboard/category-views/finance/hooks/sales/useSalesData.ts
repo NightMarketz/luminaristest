@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useCallback } from 'react';
 import type { IDynamicTable, IDynamicTableData } from '../../../../components/shared/dynamic-tables.client';
-import { useTableData } from '../../../../components/shared/dynamic-tables.client';
+import { useTableData } from '../../../../hooks/useTableData';
 import { normalizeRows } from '../../utils/normalizers';
 import { useSalesAnalytics } from '../analytics/useSalesAnalytics';
 import { useFinanceData } from '../shared/useFinanceData';

@@ -36,13 +36,9 @@ vi.mock('../../shared/useFinanceData', () => ({
 vi.mock('@/features/dashboard/shared/hooks/useTableRelationLookups', () => ({
   useTableRelationLookups: () => ({ relationLookups: {}, isLoadingRelations: false }),
 }));
-vi.mock('@/features/dashboard/components/shared/dynamic-tables.client', async (orig) => {
-  const actual = await orig<typeof import('@/features/dashboard/components/shared/dynamic-tables.client')>();
-  return {
-    ...actual,
-    useTableData: (id: string) => ({ table: null, records: id === 'tbl-sales' ? salesRows : [], isLoading: false, refetch: vi.fn() }),
-  };
-});
+vi.mock('@/features/dashboard/hooks/useTableData', () => ({
+  useTableData: (id: string) => ({ table: null, records: id === 'tbl-sales' ? salesRows : [], isLoading: false, refetch: vi.fn() }),
+}));
 vi.mock('@/lib/services/sales.service', () => ({ salesService: {}, SALE_PAYMENT_METHODS: [] }));
 vi.mock('@/lib/context/CurrencyContext', () => ({ useFormatCurrency: () => (v: number) => `R$ ${v.toFixed(2)}` }));
 vi.mock('../../../services/FinanceService', () => ({ FinanceService: {} }));

@@ -2,7 +2,7 @@
 
 import { useMemo, useCallback } from 'react';
 import type { IDynamicTable, IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
-import { useTableData } from '../../../components/shared/dynamic-tables.client';
+import { useTableData } from '../../../hooks/useTableData';
 import { useTableRelationLookups } from '../../../shared/hooks/useTableRelationLookups';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
 
