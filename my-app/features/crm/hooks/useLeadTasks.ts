@@ -45,7 +45,7 @@ const STATUS_ORDER: Record<string, number> = {
  * ascending, then by status so open work surfaces first. Returns the resolved
  * table id (the panel gates its form on it) and the write actions.
  *
- * Escritas (`createTask`, `setTaskStatus`): devolvem a Promise do serviço e não guardam `saving`
+ * Forma: escritas (`createTask`, `setTaskStatus`) devolvem a Promise do serviço e não guardam `saving`
  * (BRIEF §5.2) — o "ocupado" da tela é por linha e cobre também a recarga.
  */
 export function useLeadTasks(leadId: string): LeadTasksState {

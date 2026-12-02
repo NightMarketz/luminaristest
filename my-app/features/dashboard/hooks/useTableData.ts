@@ -5,6 +5,9 @@ import type { IDynamicTable, IDynamicTableData } from '../components/shared/dyna
 /**
  * Metadados e todas as linhas de uma tabela dinâmica. Veio de `components/shared/dynamic-tables.client.ts`
  * (Contrato §3: só hook importa `lib/services`); os tipos continuam lá.
+ *
+ * Forma: `table`, `records`, `isLoading` e `error` soltos e `refetch` no lugar de `reload`, sem a união do
+ * BRIEF §5.2 — o hook só mudou de arquivo; trocar a forma mexeria em todas as telas que já o leem.
  */
 export function useTableData(tableId: string): {
   table: IDynamicTable | null;

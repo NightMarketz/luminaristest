@@ -25,6 +25,9 @@ export interface SaleActions {
 /**
  * Escritas da venda sobre as tabelas dinâmicas (Contrato §3: o hook fica entre a tela e `lib/services`).
  * As ações devolvem a Promise e têm identidade estável; quem chama decide aviso, estado e recarga.
+ *
+ * Forma: só ações, sem `saving` (BRIEF §5.2) — o "enviando" é de quem chama (`useSalesCreateForm`,
+ * `useSalesData`) e cobre também o que vem depois da escrita.
  */
 export function useSaleActions(): SaleActions {
     const createSaleWithItems = useCallback<SaleActions['createSaleWithItems']>(async (salesTableId, saleItemsTableId, saleData, items) => {

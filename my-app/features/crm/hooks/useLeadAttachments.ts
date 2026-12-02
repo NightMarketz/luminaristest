@@ -23,7 +23,7 @@ export interface LeadAttachmentsState {
  * fetched on demand by the download action. Degrades gracefully on error
  * (empty list + message). Service layer only (contract §3).
  *
- * Escritas (`upload`, `download`, `remove`): devolvem a Promise do serviço e não recarregam nem guardam
+ * Forma: escritas (`upload`, `download`, `remove`) devolvem a Promise do serviço e não recarregam nem guardam
  * `saving` (BRIEF §5.2) — o "ocupado" da tela é por linha e cobre também a recarga, que ela pede por `reload`.
  */
 export function useLeadAttachments(leadId: string): LeadAttachmentsState {

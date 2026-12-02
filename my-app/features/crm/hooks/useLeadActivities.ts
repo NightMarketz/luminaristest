@@ -31,6 +31,9 @@ export interface LeadActivitiesState {
  *
  * An activity is one `leadActivities` row `{ leadId, type, message, actorId? }`
  * — no schema change (mirrors `useLeadNotes`, which narrows to `type === 'note'`).
+ *
+ * Forma: a escrita (`addNote`) devolve a Promise do serviço e não guarda `saving` (BRIEF §5.2) — o "salvando"
+ * do painel de notas cobre também a recarga, que ele pede por `reload`.
  */
 export function useLeadActivities(leadId: string, type?: string): LeadActivitiesState {
   const [loading, setLoading] = useState(true);
