@@ -3,7 +3,8 @@ import { getCookie, deleteCookie } from 'cookies-next';
 import { useAuth } from '../../lib/context/AuthContext';
 import type { IDynamicTable } from '../../features/dashboard/components/shared/dynamic-tables.client';
 import { useEffect, useRef, useState } from 'react';
-import { DynamicTableService } from '../../lib/services/dynamic-table.service';
+import { useDashboardTables } from '../../features/dashboard/hooks/useDashboardTables';
+import { loadDashboardTablesSsr } from '../../lib/dashboardTablesSsr';
 import { DashboardSidebar } from '../../features/dashboard/DashboardSidebar';
 import dynamic from 'next/dynamic';
 import { isNavigable } from '../../features/dashboard/category-views/shared/utils/presentationUtils';
@@ -99,6 +100,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
   const [tables, setTables] = useState<IDynamicTable[]>(allTables || []);
   const [seeding, setSeeding] = useState(false);
   const [enableDevSeed, setEnableDevSeed] = useState(false);
+  const { loadTables } = useDashboardTables();
 
   // Decide se o botão de seed deve aparecer sem precisar rebuild:
   useEffect(() => {
@@ -130,7 +132,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
         setSeeding(true);
         await runDevSeed(tables, () => { });
         window.sessionStorage.setItem('dev_seed_ran', '1');
-        const j = await DynamicTableService.getTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
+        const j = await loadTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
         if (Array.isArray(j?.data)) setTables(j.data as unknown as IDynamicTable[]);
       } catch (e: unknown) {
         console.error('Seed failed:', e);
@@ -139,20 +141,20 @@ function DashboardPage({ allTables }: DashboardPageProps) {
         setSeeding(false);
       }
     })();
-  }, [user, tables, seeding, enableDevSeed]);
+  }, [user, tables, seeding, enableDevSeed, loadTables]);
 
   useEffect(() => {
     async function fetchTables() {
       try {
         if (!user) return;
-        const body = await DynamicTableService.getTables();
+        const body = await loadTables();
         if (Array.isArray(body?.data)) {
           setTables(body.data as unknown as IDynamicTable[]);
         }
       } catch { }
     }
     fetchTables();
-  }, [user]);
+  }, [user, loadTables]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -257,7 +259,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
             try {
               setSeeding(true);
               await runDevSeed(tables, () => { });
-              const j = await DynamicTableService.getTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
+              const j = await loadTables().catch(() => null); // falha já notificada pelo apiClient; o painel mantém as tabelas
               if (Array.isArray(j?.data)) setTables(j.data as unknown as IDynamicTable[]);
             } catch (e: unknown) {
               console.error('Manual seed failed:', e);
@@ -325,16 +327,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   console.log('[Dashboard SSR] Validating token...');
 
   // Token explícito (o apiClient não lê cookie sem `req`) + Cookie repassado; rede fora do ar continua lançando.
-  let body: { data?: unknown[] };
-  let status = 200;
-  try {
-    body = await DynamicTableService.getTablesSsr({ token, cookie: req.headers.cookie || '' });
-  } catch (err) {
-    const errStatus = (err as { status?: unknown } | null)?.status;
-    if (typeof errStatus !== 'number') throw err;
-    status = errStatus;
-    body = {};
-  }
+  const { status, body } = await loadDashboardTablesSsr({ token, cookie: req.headers.cookie || '' });
 
   console.log('[Dashboard SSR] API response status:', status);
 
