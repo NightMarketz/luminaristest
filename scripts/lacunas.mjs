@@ -407,7 +407,10 @@ export function pulso(dir = pasta(), agora = new Date()) {
   const atrasadas = naoFinais.filter((l) => atrasada(l, agora)).length;
   const metaAberta = todas.filter((l) => l.estado === 'aberta' && ehMeta(l)).length;
   const precisaDreno = metaAberta > 0 && (diasSemDespacho === null || diasSemDespacho >= 1) && !marcaRecente;
-  return { conta, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
+  // Caixa principal = o que o maestro despacha ou o dono responde: tudo menos a expansão (D-2026-12-01). `conta` segue sendo a soma.
+  const contaPrincipal = {};
+  for (const l of todas.filter((x) => !ehExpansao(x))) contaPrincipal[l.estado] = (contaPrincipal[l.estado] ?? 0) + 1;
+  return { conta, contaPrincipal, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
     expansao: expansao(todas).length, paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno };
 }
 
@@ -642,9 +645,9 @@ function main() {
   } else if (cmd === 'pulso') {
     if (f.marcarDreno) marcarDreno(pasta());
     const p = pulso(pasta());
-    const c = Object.entries(p.conta).map(([k, v]) => `${k} ${v}`).join(' · ');
+    const c = Object.entries(p.contaPrincipal).map(([k, v]) => `${k} ${v}`).join(' · ');
     const d = p.diasSemDespacho === null ? 'nenhum despacho a em-sessao registrado' : `último despacho a em-sessao há ${p.diasSemDespacho} dia(s)`;
-    console.log(`${c} · meta ${p.meta} (dano ${p.metaDano} · falta ${p.metaFalta} · sem matriz ${p.semMatriz}) · atrasadas ${p.atrasadas}` +
+    console.log(`caixa principal: ${c} · meta ${p.meta} (dano ${p.metaDano} · falta ${p.metaFalta} · sem matriz ${p.semMatriz}) · atrasadas ${p.atrasadas}` +
       ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · ${d}` +
       ` · caixa de expansão (à parte): expansão ${p.expansao}`);
     if (p.precisaDreno) {

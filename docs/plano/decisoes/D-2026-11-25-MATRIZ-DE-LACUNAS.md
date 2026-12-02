@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Lacuna da caixa recebe matriz de 6 eixos; a prioridade P0–P3 é derivada; meta do dreno = P0 + P1 + fiscal P2"
 estado: "decided"
 autorizacao: "dono, questionário no chat, 2026-11-25: eixos = '6 eixos'; meta = 'P0 + P1 + fiscal P2'; quem = 'Quem registra + maestro'; não-defeito = 'Sim, pelo custo de não ter'. Depois da revisão externa (§6), 'Perfeito pode seguir' sobre R1–R6 e as propostas de C2–C4; ordem dos PRs = 'Integração única' (integration/caixa-gravidade, com o #1408 como 1ª camada). Admissão e revisão (cópia da sessão Claude Ship): §7 'Dobrar na matriz', 4 eixos 'Manter 6 obrigatórios', §9 'Adotar 9a, 9b e 9c' (questionário, 25/11)."
-atualizado: "2026-11-25"
+atualizado: "2026-12-01"
 ---
 # D-2026-11-25-MATRIZ-DE-LACUNAS
 
@@ -229,6 +229,8 @@ o 8b está no `scripts/lacunas.mjs` v7.
   e ela olha só o diff novo.
 
 **8b. Teto de geração.**
+> **Emenda de 01/12 (caixa de expansão):** o primeiro item abaixo (recusa da filha fora da meta) caiu: `add --pai` registra a filha e ela cai na expansão. O segundo vale só para lacuna despachável. [D-2026-12-01-CAIXA-DE-EXPANSAO](D-2026-12-01-CAIXA-DE-EXPANSAO.md).
+
 - Uma sessão aberta para resolver lacuna só registra lacuna filha se ela cair na meta (§7). `add --pai` recusa a filha
   fora da meta ("descreva no relatório, sem add"), e ela vai descrita no relatório.
 - Geração > 2 vai a `com-dono`, marcada "repensar a abordagem": o `triar` faz isso com `GERACAO_MAX` 2. Antes o corte

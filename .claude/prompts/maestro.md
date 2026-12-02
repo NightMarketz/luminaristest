@@ -72,7 +72,7 @@ CICLO
 
 3b. Lacunas da caixa (D-2026-11-11-LACUNA-VAI-AO-MAESTRO §2 e emendas de 21/11). Passo 0, nesta ordem, sem julgamento:
    `node scripts/lacunas.mjs sincronizar` (PR mergeado que toca o arquivo → resolvida; leia o diff de cada "conferir" e
-   resolva ou reabra; fechado sem merge → aberta), `triar` (fork, gate, geração > 2 → com-dono), `list --paradas`
+   resolva ou reabra; fechado sem merge → aberta), `triar` (fork, gate, geração > 2 despachável → com-dono; a expansão fica), `list --paradas`
    (tempo no estado: abra a sessão agora ou escreva o motivo no resumo) e `list --grupos`.
    - **Meta do dreno (dono, 25/11, D-2026-11-25-MATRIZ-DE-LACUNAS):** zerar as não finais P0 e P1 de qualquer domínio e
      P2 do domínio `fiscal` (`list --abertas --prioridade meta`), não a caixa inteira; saem por prioridade, e as atrasadas

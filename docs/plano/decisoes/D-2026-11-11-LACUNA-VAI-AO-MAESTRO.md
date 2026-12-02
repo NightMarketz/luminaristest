@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Lacuna, débito ou achado fora de escopo que uma sessão encontra vai à caixa do maestro, e o maestro abre a sessão que o resolve"
 estado: "decided"
 autorizacao: "dono, chat, 2026-11-11: \"se as sessões que estão realizando tarefas acharem lacunas, elas precisam enviar essas lacunas já direto pro orquestrador e o orquestrador já vai lançar outras sessões que vão resolver essas lacunas que ficaram. Senão fica lá esperando parado e perdendo tempo.\""
-atualizado: "2026-11-25"
+atualizado: "2026-12-01"
 ---
 # D-2026-11-11-LACUNA-VAI-AO-MAESTRO
 

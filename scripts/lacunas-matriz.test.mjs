@@ -224,6 +224,8 @@ test('D-2026-12-01: paradas não conta expansão aberta; pulso separa as duas ca
   assert.equal(p.expansao, 1);
   assert.equal(p.backlog, 1, 'campo antigo preservado');
   assert.equal(p.meta, 1, 'meta continua só a da caixa principal');
+  assert.deepEqual(p.contaPrincipal, { aberta: 1 }, 'a caixa principal não soma a expansão');
+  assert.equal(p.conta.aberta, 2, 'conta segue sendo a soma');
   assert.equal(listar(dir).find((l) => l.id === exp.id).estado, 'aberta');
 });
 
@@ -245,7 +247,7 @@ test('D-2026-12-01 CLI: add --pai fora da meta diz expansão; list --expansao; p
   assert.doesNotMatch(exp.stdout, /a\.ts:1/);
   assert.match(run('list', '--backlog').stdout, /b\.ts:1/, '--backlog segue igual');
   assert.equal(Array.isArray(JSON.parse(run('list', '--json').stdout)), true, '--json segue sendo a lista crua');
-  assert.match(run('pulso').stdout, /backlog 1 .*expansão 1/);
+  assert.match(run('pulso').stdout, /^caixa principal: aberta 1 · meta .*backlog 1 .*expansão 1/);
 });
 
 test('G5 não vira parada nem forma grupo', () => {
