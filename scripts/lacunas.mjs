@@ -32,6 +32,15 @@
 //        (mesmo estado e sem --classe: só regrava o destino; não zera o relógio de --paradas nem conta como despacho)
 //        (--estado em-pr exige --pr, ou um pr já gravado na lacuna) [--classe <classe>]
 //        (fork respondido: `set <id> --estado aberta --classe <a que a resposta definiu> --destino "dono, <data>: <resposta>"`)
+//        (--estado em-sessao não marca mais a lacuna: é recusado sem posse própria. Quem abre sessão usa `tomar`; com a
+//        posse, `set <id> --estado em-sessao --destino "…" --sessao "<a mesma sessão>"` só regrava o destino)
+//   node scripts/lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]
+//        (D-2026-12-02: posse por lacuna, 12 h. Sai com 0 e imprime "posse: <id> · <ferramenta>/<rotina>: <sessão> até <ISO>";
+//        posse viva de outro: sai com 3 e "RECUSADO posse viva: <ferramenta>/<rotina>: <sessão> desde <ISO>". Abra a sessão
+//        só depois do 0. Sem --correcao: aberta → em-sessao. Com --correcao: a lacuna segue em-pr e ganha dono (correção
+//        sobre PR que já existe). A corrida entre duas rotinas se decide na criação da trava <id>.<n>.posse, na pasta da caixa)
+//   node scripts/lacunas.mjs soltar <id>   (a sessão não abriu, ou terminou sem PR: em-sessao volta a aberta; em correção,
+//        só a marca sai. Sempre sai com 0. A tentativa continua contando)
 //   node scripts/lacunas.mjs triar [--simular]   (fork, gate e geração > 2 abertos → com-dono; o passo 0 do maestro;
 //        a regra da geração vale só para lacuna despachável: a de expansão fica na caixa de expansão)
 //   node scripts/lacunas.mjs sincronizar [--simular]   (lê o GitHub com `gh`: PR mergeado que toca o arquivo → resolvida;
@@ -278,7 +287,8 @@ export function posseDe(l, dir, agora = new Date(), mapa = travas(dir)) {
     // o registro já traz esta trava: o `tomar` terminou, e a carência não se aplica (se o estado saiu do modo, é órfã)
     const jaGravada = !!p && l.posse?.desde === p.desde;
     const emTomada = !jaGravada && idade >= 0 && idade < CARENCIA_TOMADA_MS;
-    const confirmada = jaGravada && l.estado === ESTADO_DO_MODO[p.modo];
+    // …e nenhuma cópia antiga despachou a lacuna de novo depois dela (`set --estado em-sessao` da v9 não mexe em trava)
+    const confirmada = jaGravada && l.estado === ESTADO_DO_MODO[p.modo] && !((l.historico ?? []).filter(ehDespacho).at(-1)?.em > p.desde);
     if (p && (confirmada || emTomada)) return { ...p, n: t.n, viva: new Date(p.ate) > agora };
     // ilegível e recente: alguém está no meio do `tomar`
     if (!p && emTomada) {
@@ -297,6 +307,113 @@ export function posseDe(l, dir, agora = new Date(), mapa = travas(dir)) {
   if (l.estado === 'em-sessao') return implicita(desde(l).toISOString(), quem, 'sessao');
   if (l.estado === 'em-pr' && marca?.[3] && !Number.isNaN(Date.parse(marca[5]))) return implicita(new Date(marca[5]).toISOString(), quem, 'correcao');
   return null;
+}
+
+// ── Tomada atômica (M2) ────────────────────────────────────────────────────────────────────────────────────────────
+// Recusa com código de saída próprio (BRIEF §4): 3 = posse viva de outro · 4 = teto de tentativas.
+export class Recusa extends Error {
+  constructor(codigo, mensagem) { super(mensagem); this.codigo = codigo; }
+}
+
+const RE_CORRECAO = /^(desktop|t3)\/[^:/\s]+: correção /;
+// Entrada do histórico que é um despacho a sessão: transição para `em-sessao`, ou marca de correção sobre `em-pr`
+// (D-2026-12-02 §1.4). Devolução, `soltar` e regravação de destino não são: o destino delas não começa pela marca.
+const ehDespacho = (h) => (h.estado === 'em-sessao' && !h.semTransicao) || RE_CORRECAO.test(String(h.destino ?? ''));
+export const despachosDe = (l) => (l.historico ?? []).filter(ehDespacho).length;
+
+function apagarTravas(dir, id, { abaixoDe = Infinity } = {}) {
+  for (const t of travas(dir).get(id) ?? []) if (t.n < abaixoDe) rmSync(t.arquivo, { force: true });
+}
+
+const mesmoDono = (a, b) => a.ferramenta === b.ferramenta && a.rotina === b.rotina && a.sessao === b.sessao && a.modo === b.modo;
+
+// Tira a posse da lacuna. Modo sessão: volta a `aberta` (a sessão não vai entregar). Modo correção: a lacuna segue
+// `em-pr` e só a marca sai. Não mexe na contagem de despachos: a tentativa já foi contada no `tomar`.
+function devolver(l, p, rotulo, sufixo, dir, agora) {
+  const quem = `${quemDaPosse(p)} desde ${p.desde}`;
+  const pr = l.pr ? { pr: l.pr } : {};
+  if (p.modo === 'sessao') {
+    l.estado = 'aberta'; l.destino = `${rotulo}: ${quem}${sufixo}`;
+    l.historico.push({ em: agora.toISOString(), estado: 'aberta', destino: l.destino, ...pr });
+  } else {
+    l.destino = `${rotulo} (correção): ${quem}${sufixo}`;
+    l.historico.push({ em: agora.toISOString(), estado: l.estado, destino: l.destino, ...pr, semTransicao: true });
+  }
+  delete l.posse;
+  gravar(dir, l);
+  apagarTravas(dir, l.id);
+  return l;
+}
+
+// Toma a lacuna para uma sessão. A corrida se decide na criação da trava `<id>.<n>.posse` com `wx` (como a vaga do
+// scripts/heavy-slot.cjs): dois `tomar` ao mesmo tempo calculam o mesmo <n>, e só um cria o arquivo.
+// <n> = (maior entre os despachos já contados e o número da última trava) + 1: nunca volta atrás, então quem chega com
+// a leitura velha cria um número que não é mais o esperado, percebe ao reler e desiste.
+//   modo sessão (padrão): `aberta` → `em-sessao`; `em-sessao` com posse vencida é retomada (passa por `aberta` no
+//   histórico, para a retomada contar como despacho);
+//   --correcao: a lacuna fica `em-pr` (correção sobre PR que já existe) e ganha dono.
+// Mesma sessão tomando de novo a posse viva que já é dela: devolve a posse, sem contar outro despacho.
+export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {}, dir = pasta(), agora = new Date()) {
+  const modo = correcao ? 'correcao' : 'sessao';
+  const minha = validarPosse({ ferramenta, rotina, sessao: typeof sessao === 'string' ? sessao.trim() : sessao,
+    desde: agora.toISOString(), ate: new Date(+agora + PRAZO_POSSE_H * 3_600_000).toISOString(), modo });
+  for (let volta = 0; volta < 25; volta++) {
+    const l = ler(dir, id);
+    const mapa = travas(dir);
+    const atual = posseDe(l, dir, agora, mapa);
+    if (atual?.viva) {
+      if (!atual.implicita && mesmoDono(atual, minha) && l.posse?.desde === atual.desde) return { l, posse: validarPosse(atual), repetida: true };
+      throw new Recusa(3, `RECUSADO posse viva: ${quemDaPosse(atual)} desde ${atual.desde}`);
+    }
+    const aceitos = modo === 'sessao' ? ['aberta', 'em-sessao'] : ['em-pr'];
+    if (!aceitos.includes(l.estado)) {
+      throw new Error(`tomar ${id}: a lacuna está ${l.estado}; ${modo === 'sessao'
+        ? 'sessão nova só sobre aberta (ou em-sessao com posse vencida); correção sobre PR que já existe usa --correcao'
+        : '--correcao só sobre em-pr'}`);
+    }
+    const n = Math.max(despachosDe(l), ...(mapa.get(id) ?? []).map((t) => t.n)) + 1;
+    const arquivo = join(dir, `${id}.${n}.posse`);
+    try { writeFileSync(arquivo, JSON.stringify(minha), { flag: 'wx' }); } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      dormir(15);   // outro `tomar` criou a mesma trava: relê e, se ela está viva, sai com 3
+      continue;
+    }
+    // A trava é minha. Confere que a leitura em que me baseei ainda vale (outro `tomar` pode ter tomado e soltado, ou
+    // outro comando pode ter movido a lacuna, entre a minha leitura e a criação da trava).
+    const l2 = ler(dir, id);
+    const outras = (travas(dir).get(id) ?? []).filter((t) => t.n !== n).map((t) => t.n);
+    if (Math.max(despachosDe(l2), ...outras) + 1 !== n || l2.estado !== l.estado || l2.historico.length !== l.historico.length) {
+      rmSync(arquivo, { force: true });
+      continue;
+    }
+    const em = agora.toISOString();
+    const pr = l2.pr ? { pr: l2.pr } : {};
+    if (l2.estado === 'em-sessao') {
+      const velha = atual ? `${quemDaPosse(atual)} desde ${atual.desde}` : 'sem dono';
+      l2.historico.push({ em, estado: 'aberta', destino: `posse vencida: ${velha} (retomada no tomar)`, ...pr });
+    }
+    l2.estado = ESTADO_DO_MODO[modo]; l2.destino = marcaDaPosse(minha); l2.posse = minha;
+    l2.historico.push({ em, estado: l2.estado, destino: l2.destino, ...pr, ...(modo === 'correcao' ? { semTransicao: true } : {}) });
+    gravar(dir, l2);
+    apagarTravas(dir, id, { abaixoDe: n });
+    return { l: l2, posse: minha };
+  }
+  throw new Error(`tomar ${id}: a caixa não parou de mudar em 25 tentativas; rode de novo`);
+}
+
+// Libera a posse (a sessão não abriu, ou terminou sem PR). Sem posse, não faz nada. Trava de `tomar` em andamento de
+// outro processo não é tocada.
+export function soltar(id, dir = pasta(), agora = new Date()) {
+  const l = ler(dir, id);
+  const p = posseDe(l, dir, agora);
+  if (p && l.estado === ESTADO_DO_MODO[p.modo] && (p.implicita || l.posse?.desde === p.desde)) {
+    return { l: devolver(l, p, 'posse solta', '', dir, agora), solta: p };
+  }
+  if (!p) {
+    if (l.posse) { delete l.posse; gravar(dir, l); }
+    apagarTravas(dir, id);   // resto de trava órfã
+  }
+  return { l, solta: null };
 }
 
 export function listar(dir = pasta(), { abertas = false } = {}) {
@@ -552,11 +669,23 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
 }
 
 // `classe`: fork ou gate respondido pelo dono volta à fila com a classe que a resposta definiu (defeito, feature…).
-export function mudar(id, { estado, destino, pr, classe }, dir = pasta(), agora = new Date()) {
+// `em-sessao` não se marca mais por aqui (M2): quem abre sessão usa `tomar`, que decide a corrida. O `set` só regrava
+// o destino de uma posse viva que é de quem chama (`sessao` = a sessão da posse). Sair do estado da posse a encerra.
+export function mudar(id, { estado, destino, pr, classe, sessao }, dir = pasta(), agora = new Date()) {
   if (!ESTADOS.includes(estado)) throw new Error(`estado inválido: ${estado} (use ${ESTADOS.join(' · ')})`);
   if (!destino || !String(destino).trim()) throw new Error('--destino é obrigatório (sessão, PR, pergunta ou motivo)');
   if (classe !== undefined && !CLASSES.includes(classe)) throw new Error(`classe inválida: ${classe} (use ${CLASSES.join(' · ')})`);
   const l = ler(dir, id);
+  if (estado === 'em-sessao') {
+    const p = posseDe(l, dir, agora);
+    const propria = p?.viva && !p.implicita && p.modo === 'sessao' && l.posse?.desde === p.desde
+      && typeof sessao === 'string' && sessao.trim() === p.sessao;
+    if (!propria) {
+      throw new Error(`RECUSADO: em-sessao só com posse própria (${p?.viva ? `a posse é de ${quemDaPosse(p)} desde ${p.desde}` : 'a lacuna está sem posse viva'})`
+        + ` — rode: node scripts/lacunas.mjs tomar ${id} --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>"`
+        + ' (para regravar o destino de uma posse sua: set … --sessao "<a mesma sessão>")');
+    }
+  }
   if (classe !== undefined) l.classe = classe;
   if (pr !== undefined && pr !== true) {
     const n = String(pr).replace(/^#/, '').trim();
@@ -568,7 +697,12 @@ export function mudar(id, { estado, destino, pr, classe }, dir = pasta(), agora 
   const semTransicao = estado === l.estado && classe === undefined;
   l.estado = estado; l.destino = destino;
   l.historico.push({ em: agora.toISOString(), estado, destino, ...(l.pr ? { pr: l.pr } : {}), ...(classe ? { classe } : {}), ...(semTransicao ? { semTransicao: true } : {}) });
+  // A lacuna saiu do estado da posse (abriu PR, voltou à fila, foi ao dono…): a posse acabou. Só apaga trava quando
+  // havia posse gravada: trava sem campo pode ser de um `tomar` em andamento, que percebe a mudança ao reler.
+  const largou = !!l.posse && estado !== ESTADO_DO_MODO[l.posse.modo];
+  if (largou) delete l.posse;
   gravar(dir, l);
+  if (largou) apagarTravas(dir, id);
   return l;
 }
 
@@ -737,7 +871,19 @@ function main() {
   } else if (cmd === 'show') {
     console.log(JSON.stringify(ler(pasta(), f._[0]), null, 2));
   } else if (cmd === 'set') {
-    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe })));
+    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao })));
+  } else if (cmd === 'tomar' || cmd === 'soltar') {
+    if (!f._[0]) {
+      console.error(`uso: node scripts/lacunas.mjs ${cmd} <id>${cmd === 'tomar' ? ' --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]' : ''}`);
+      process.exit(2);
+    }
+    if (cmd === 'tomar') {
+      const { posse } = tomar(f._[0], { ferramenta: f.ferramenta, rotina: f.rotina, sessao: f.sessao, correcao: !!f.correcao });
+      console.log(`posse: ${f._[0]} · ${quemDaPosse(posse)} até ${posse.ate}`);
+    } else {
+      const { solta } = soltar(f._[0]);
+      console.log(solta ? `solta: ${f._[0]} · ${quemDaPosse(solta)} desde ${solta.desde}` : `sem posse: ${f._[0]}`);
+    }
   } else if (cmd === 'classificar') {
     console.log(linha(classificar(f._[0], { ...eixosDe(f), motivo: f.motivo, admitir: !!f.admitir })));
   } else if (cmd === 'triar') {
@@ -777,7 +923,7 @@ function main() {
   } else if (cmd === 'instalar') {
     console.log(`cópia global na v${VERSAO}: ${instalar()}`);
   } else {
-    console.error('uso: node scripts/lacunas.mjs add|list|show|set|classificar|triar|sincronizar|pulso|instalar — ver o cabeçalho do arquivo');
+    console.error('uso: node scripts/lacunas.mjs add|list|show|set|tomar|soltar|classificar|triar|sincronizar|pulso|instalar — ver o cabeçalho do arquivo');
     process.exit(2);
   }
   avisoCopiaGlobal();
@@ -786,5 +932,6 @@ function main() {
 // fileURLToPath + realpath: caminho com espaço, acento ou junction não pode fazer o script sair calado sem rodar.
 const direto = process.argv[1] && mesmoArquivo(process.argv[1], EU);
 if (direto) {
-  try { main(); } catch (e) { console.error(e.message); process.exit(1); }
+  // Recusa do `tomar` sai com o código do BRIEF §4 (3 = posse viva · 4 = teto de tentativas); o resto, com 1.
+  try { main(); } catch (e) { console.error(e.message); process.exit(e instanceof Recusa ? e.codigo : 1); }
 }

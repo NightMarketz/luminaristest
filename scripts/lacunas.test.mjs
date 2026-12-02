@@ -5,11 +5,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar,
   idLivre, integradosDosTitulos, triar, validarLocal,
-  marcaDaPosse, posseDe, quemDaPosse, validarPosse,
+  despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA,
   VERSAO,
 } from './lacunas.mjs';
@@ -18,6 +18,8 @@ const base = { local: 'server/src/x.ts:10', classe: 'defeito', dominio: 'contabi
 const nova = () => mkdtempSync(join(tmpdir(), 'lacunas-'));
 const script = fileURLToPath(new URL('./lacunas.mjs', import.meta.url));
 const ADD = ['add', '--local', 'a.ts:1', '--classe', 'debito', '--dominio', 'engenharia', '--gravidade', 'G3', '--exposicao', 'E1', '--deteccao', 'ruidoso', '--certeza', 'inferido', '--o-que', 'x', '--evidencia', 'y'];
+// Desde a v10 (M2) ninguém marca em-sessao com `mudar`: quem despacha toma a posse.
+const despachar = (dir, id, agora = new Date(), sessao = 's') => tomar(id, { ferramenta: 'desktop', rotina: 'maestro', sessao }, dir, agora);
 
 test('lacuna sem evidência não entra', () => {
   assert.throws(() => adicionar({ ...base, evidencia: '' }, nova()), /evidencia/);
@@ -191,7 +193,7 @@ test('paradas mede o tempo no estado atual, por estado', () => {
   mudar(velhaReaberta.id, { estado: 'em-pr', destino: 'x', pr: '1' }, dir, new Date('2026-11-02T12:00:00Z'));
   mudar(velhaReaberta.id, { estado: 'aberta', destino: 'PR fechado' }, dir, new Date('2026-11-20T12:00:00Z'));
   const sessaoMorta = adicionar({ ...base, local: 's.ts:1' }, dir, t0);
-  mudar(sessaoMorta.id, { estado: 'em-sessao', destino: 'sessão y' }, dir, new Date('2026-11-18T12:00:00Z'));
+  despachar(dir, sessaoMorta.id, new Date('2026-11-18T12:00:00Z'), 'sessão y');
   const donoMudo = adicionar({ ...base, local: 'd.ts:1', classe: 'fork', gravidade: undefined, impacto: 'G3' }, dir, t0);
   mudar(donoMudo.id, { estado: 'com-dono', destino: 'pergunta' }, dir, new Date('2026-11-17T12:00:00Z'));
   const agora = new Date('2026-11-21T12:00:00Z');
@@ -221,9 +223,10 @@ test('sincronizar: mergeado que toca resolve; mergeado sem tocar só avisa; fech
   const fechado = adicionar({ ...base, local: 'c.ts:1' }, dir);
   mudar(fechado.id, { estado: 'em-pr', destino: 'x', pr: '12' }, dir);
   const sessao = adicionar({ ...base, local: 'd.ts:1' }, dir);
-  mudar(sessao.id, { estado: 'em-sessao', destino: 'sessão z', pr: '13' }, dir);
+  despachar(dir, sessao.id, undefined, 'sessão z');
+  mudar(sessao.id, { estado: 'em-sessao', destino: 'sessão z', pr: '13', sessao: 'sessão z' }, dir);
   const semPr = adicionar({ ...base, local: 'e.ts:1' }, dir);
-  mudar(semPr.id, { estado: 'em-sessao', destino: 'sessão w' }, dir);
+  despachar(dir, semPr.id, undefined, 'sessão w');
   const prs = new Map([
     ['10', { state: 'MERGED', mergedAt: '2026-11-20T10:00:00Z' }], ['11', { state: 'MERGED', mergedAt: '2026-11-20' }],
     ['12', { state: 'CLOSED' }], ['13', { state: 'OPEN' }],
@@ -256,7 +259,7 @@ test('pulso conta os estados e os dias desde o último despacho a em-sessao', ()
   const dir = nova();
   assert.equal(pulso(dir).diasSemDespacho, null);
   const a = adicionar(base, dir, new Date('2026-11-10T12:00:00Z'));
-  mudar(a.id, { estado: 'em-sessao', destino: 's' }, dir, new Date('2026-11-15T12:00:00Z'));
+  despachar(dir, a.id, new Date('2026-11-15T12:00:00Z'));
   adicionar({ ...base, local: 'n.ts:1' }, dir, new Date('2026-11-20T12:00:00Z'));
   const p = pulso(dir, new Date('2026-11-21T12:00:00Z'));
   assert.equal(p.diasSemDespacho, 6);
@@ -270,7 +273,7 @@ test('dreno: pede cartão com aberta e sem despacho há 1 dia; a marca segura po
   marcarDreno(dir, new Date('2026-11-21T08:00:00Z'));
   assert.equal(pulso(dir, new Date('2026-11-21T12:00:00Z')).precisaDreno, false, 'cartão proposto há 4 h');
   assert.equal(pulso(dir, new Date('2026-11-22T09:00:00Z')).precisaDreno, true, 'marca venceu');
-  mudar(a.id, { estado: 'em-sessao', destino: 's' }, dir, new Date('2026-11-22T10:00:00Z'));
+  despachar(dir, a.id, new Date('2026-11-22T10:00:00Z'));
   adicionar({ ...base, local: 'n.ts:1' }, dir, new Date('2026-11-22T10:00:00Z'));
   assert.equal(pulso(dir, new Date('2026-11-22T12:00:00Z')).precisaDreno, false, 'despacho de hoje');
   assert.equal(listar(dir).length, 2, 'a marca não vira lacuna');
@@ -311,8 +314,8 @@ test('set no mesmo estado regrava o destino sem zerar o relógio das paradas nem
   assert.equal(paradas(dir, { agora })[0].idadeDias, 11);
   // em-sessao regravada no mesmo estado também não vira "despacho de hoje" no pulso
   const s = adicionar({ ...base, local: 's.ts:1' }, dir, new Date('2026-11-10T12:00:00Z'));
-  mudar(s.id, { estado: 'em-sessao', destino: 'sessão a' }, dir, new Date('2026-11-10T13:00:00Z'));
-  mudar(s.id, { estado: 'em-sessao', destino: 'sessão a (nota)' }, dir, new Date('2026-11-20T13:00:00Z'));
+  despachar(dir, s.id, new Date('2026-11-10T13:00:00Z'), 'sessão a');
+  mudar(s.id, { estado: 'em-sessao', destino: 'sessão a (nota)', sessao: 'sessão a' }, dir, new Date('2026-11-10T14:00:00Z'));
   assert.equal(pulso(dir, agora).ultimoDespacho, '2026-11-10T13:00:00.000Z');
   // mudar a classe é transição de verdade: zera o relógio
   mudar(velha.id, { estado: 'aberta', destino: 'fork respondido', classe: 'debito' }, dir, new Date('2026-11-21T11:00:00Z'));
@@ -440,4 +443,186 @@ test('M1: mudar grava por arquivo temporário + rename e não deixa resto na pas
   mudar(l.id, { estado: 'com-dono', destino: 'pergunta' }, dir);
   assert.deepEqual(readdirSync(dir), [`${l.id}.json`]);
   assert.equal(registro(dir, l.id).estado, 'com-dono');
+});
+
+// ── M2: tomar / soltar ──
+const envDe = (dir) => ({ ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: nova() });
+const cli = (dir, ...args) => spawnSync('node', [script, ...args], { env: envDe(dir), encoding: 'utf8' });
+const linhaT3 = (sessao, extra = {}) => ({ ferramenta: 't3', rotina: 'linha', sessao, ...extra });
+const recusa = (codigo, re) => (e) => e instanceof Recusa && e.codigo === codigo && re.test(e.message);
+
+test('M2 contrato (BRIEF §4): tomar sai com 0 e a linha da posse; posse viva de outro sai com 3 e diz de quem é; soltar sai com 0', () => {
+  const dir = nova();
+  const l = adicionar(base, dir);
+  const a = cli(dir, 'tomar', l.id, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 'sessão A');
+  assert.equal(a.status, 0, a.stderr);
+  const reg = registro(dir, l.id);
+  assert.equal(a.stdout.trim(), `posse: ${l.id} · t3/linha: sessão A até ${reg.posse.ate}`);
+  assert.deepEqual(validarPosse(reg.posse), reg.posse, 'o registro guarda a Posse do contrato, sem campo a mais');
+  assert.equal(+new Date(reg.posse.ate) - +new Date(reg.posse.desde), PRAZO_POSSE_H * 3_600_000);
+  assert.deepEqual([reg.estado, reg.destino], ['em-sessao', `t3/linha: sessão A · desde ${reg.posse.desde}`]);
+  const b = cli(dir, 'tomar', l.id, '--ferramenta', 'desktop', '--rotina', 'maestro', '--sessao', 'sessão B');
+  assert.equal(b.status, 3);
+  assert.equal(b.stderr.trim(), `RECUSADO posse viva: t3/linha: sessão A desde ${reg.posse.desde}`);
+  assert.equal(b.stdout, '');
+  assert.deepEqual(registro(dir, l.id), reg, 'a recusa não grava nada');
+  const s = cli(dir, 'soltar', l.id);
+  assert.equal(s.status, 0, s.stderr);
+  assert.equal(s.stdout.trim(), `solta: ${l.id} · t3/linha: sessão A desde ${reg.posse.desde}`);
+  const solto = registro(dir, l.id);
+  assert.deepEqual([solto.estado, solto.posse, readdirSync(dir)], ['aberta', undefined, [`${l.id}.json`]]);
+  const s2 = cli(dir, 'soltar', l.id);
+  assert.deepEqual([s2.status, s2.stdout.trim()], [0, `sem posse: ${l.id}`], 'soltar sem posse também sai com 0');
+  // uso errado não é recusa de posse: sai com 2 (sem id) ou 1 (campo inválido), nunca com 3 nem 4
+  assert.equal(cli(dir, 'tomar').status, 2);
+  assert.equal(cli(dir, 'soltar').status, 2);
+  assert.equal(cli(dir, 'tomar', l.id, '--ferramenta', 'cursor', '--rotina', 'linha', '--sessao', 'x').status, 1);
+  assert.equal(cli(dir, 'tomar', l.id, '--ferramenta', 't3', '--rotina', 'linha').status, 1, 'sem --sessao');
+  assert.equal(registro(dir, l.id).estado, 'aberta');
+});
+
+// Corrida de verdade: 8 processos carregam o script, esperam o mesmo instante do relógio (largada) e só então tomam, em
+// ordem, as mesmas 6 lacunas. Sem a largada os processos não se sobrepõem (o Node leva dezenas de ms para subir, e a
+// janela entre ler o registro e criar a trava é de menos de 1 ms): o teste passava até com a trava desligada.
+const CORREDOR = `
+const [url, dir, i, largada, ...ids] = process.argv.slice(1);
+const m = await import(url);
+while (Date.now() < Number(largada)) { /* espera a largada */ }
+const r = {};
+for (const id of ids) {
+  try { m.tomar(id, { ferramenta: i % 2 ? 't3' : 'desktop', rotina: 'linha', sessao: 'sessão ' + i }, dir); r[id] = 0; }
+  catch (e) { r[id] = e.codigo ?? ('erro: ' + e.message); }
+}
+console.log(JSON.stringify(r));
+`;
+
+test('M2 corrida: 8 processos tomam as mesmas lacunas no mesmo instante — em cada uma, um ganha e os outros saem com 3', async () => {
+  const dir = nova();
+  const ids = Array.from({ length: 6 }, (_, k) => adicionar({ ...base, local: `c${k}.ts:1` }, dir).id);
+  const N = 8;
+  const largada = Date.now() + 2500;
+  const url = new URL('./lacunas.mjs', import.meta.url).href;
+  const rs = await Promise.all(Array.from({ length: N }, (_, i) => new Promise((resolve) => {
+    const p = spawn('node', ['--input-type=module', '-e', CORREDOR, url, dir, String(i), String(largada), ...ids], { env: envDe(dir) });
+    let out = ''; let err = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('close', (status) => resolve({ i, status, out, err }));
+  })));
+  for (const r of rs) assert.equal(r.status, 0, `corredor ${r.i}: ${r.err}`);
+  const porCorredor = rs.map((r) => JSON.parse(r.out));
+  for (const id of ids) {
+    const codigos = porCorredor.map((r) => r[id]);
+    const ganhou = codigos.flatMap((c, i) => (c === 0 ? [i] : []));
+    assert.equal(ganhou.length, 1, `${id}: ${JSON.stringify(codigos)}`);
+    assert.deepEqual(codigos.filter((c) => c !== 0), Array(N - 1).fill(3), `${id}: ${JSON.stringify(codigos)}`);
+    const reg = registro(dir, id);
+    assert.equal(reg.posse.sessao, `sessão ${ganhou[0]}`, 'a posse gravada é a de quem ganhou');
+    assert.equal(reg.historico.filter((h) => h.estado === 'em-sessao').length, 1, 'uma só entrada em-sessao');
+    assert.equal(despachosDe(reg), 1);
+    assert.deepEqual(readdirSync(dir).filter((n) => n.startsWith(id)).sort(), [`${id}.1.posse`, `${id}.json`]);
+  }
+});
+
+test('M2: trava que sobrou (tomar que morreu no meio, ou cópia antiga que moveu a lacuna) não prende a lacuna', () => {
+  const dir = nova();
+  // resto de um `tomar` que morreu entre criar a trava e gravar o registro, há mais de 2 minutos
+  const l = adicionar(base, dir, horas(-48));
+  writeFileSync(join(dir, `${l.id}.4.posse`), JSON.stringify({ ...posseValida, desde: horas(-0.04).toISOString(), ate: horas(11.96).toISOString() }));
+  assert.equal(tomar(l.id, linhaT3('sessão nova'), dir, T0).posse.sessao, 'sessão nova');
+  assert.deepEqual(readdirSync(dir).sort(), [`${l.id}.5.posse`, `${l.id}.json`], 'a trava nova leva o número seguinte e a velha sai');
+  // dentro da carência a mesma sobra vale como tomada em andamento: recusa com 3
+  const m = adicionar({ ...base, local: 'm.ts:1' }, dir, horas(-48));
+  writeFileSync(join(dir, `${m.id}.1.posse`), JSON.stringify({ ...posseValida, sessao: 'sessão em curso', desde: horas(-0.005).toISOString(), ate: horas(11.995).toISOString() }));
+  assert.throws(() => tomar(m.id, linhaT3('sessão nova'), dir, T0), recusa(3, /^RECUSADO posse viva: t3\/linha: sessão em curso desde /));
+  // cópia antiga (v9) devolveu a lacuna a `aberta` sem apagar trava nem campo: o tomar seguinte ganha
+  const v = adicionar({ ...base, local: 'v.ts:1' }, dir, horas(-48));
+  tomar(v.id, linhaT3('sessão 1'), dir, horas(-3));
+  const rv = registro(dir, v.id);
+  rv.estado = 'aberta'; rv.destino = 'PR fechado';
+  rv.historico.push({ em: horas(-2).toISOString(), estado: 'aberta', destino: 'PR fechado' });
+  regravar(dir, rv);
+  assert.equal(posseDe(registro(dir, v.id), dir, T0), null);
+  assert.equal(tomar(v.id, linhaT3('sessão 2'), dir, T0).posse.sessao, 'sessão 2');
+  assert.equal(despachosDe(registro(dir, v.id)), 2);
+  assert.deepEqual(readdirSync(dir).filter((n) => n.startsWith(v.id)).sort(), [`${v.id}.2.posse`, `${v.id}.json`]);
+  // cópia antiga que despachou de novo por cima (set --estado em-sessao da v9): vale a marca nova, não a trava velha
+  const w = adicionar({ ...base, local: 'w.ts:1' }, dir, horas(-48));
+  tomar(w.id, linhaT3('sessão 1'), dir, horas(-20));
+  const rw = registro(dir, w.id);
+  rw.historico.push({ em: horas(-19).toISOString(), estado: 'aberta', destino: 'voltou' }, { em: horas(-1).toISOString(), estado: 'em-sessao', destino: 'sessão da v9' });
+  rw.destino = 'sessão da v9';
+  regravar(dir, rw);
+  const pw = posseDe(registro(dir, w.id), dir, T0);
+  assert.deepEqual([pw.implicita, pw.viva, pw.sessao, pw.desde], [true, true, 'sessão da v9', horas(-1).toISOString()]);
+  assert.throws(() => tomar(w.id, linhaT3('sessão 3'), dir, T0), recusa(3, /^RECUSADO posse viva: \?\/\?: sessão da v9 desde /));
+});
+
+test('M2: tomar de novo pela mesma sessão não conta outro despacho; set --estado em-sessao só com a posse própria', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  assert.throws(() => mudar(l.id, { estado: 'em-sessao', destino: 'sessão x' }, dir, T0),
+    /RECUSADO: em-sessao só com posse própria \(a lacuna está sem posse viva\).*lacunas\.mjs tomar /);
+  assert.equal(registro(dir, l.id).estado, 'aberta');
+  const a = tomar(l.id, linhaT3('sessão A'), dir, T0);
+  const b = tomar(l.id, linhaT3('sessão A'), dir, horas(1));
+  assert.deepEqual([b.repetida, b.posse], [true, a.posse]);
+  assert.equal(despachosDe(registro(dir, l.id)), 1);
+  // outra sessão, ou sem --sessao: recusado, e a mensagem diz de quem é a posse
+  for (const sessao of [undefined, 'sessão B']) {
+    assert.throws(() => mudar(l.id, { estado: 'em-sessao', destino: 'nota', sessao }, dir, horas(1)),
+      /RECUSADO: em-sessao só com posse própria \(a posse é de t3\/linha: sessão A desde /);
+  }
+  const m = mudar(l.id, { estado: 'em-sessao', destino: 'sessão A (nota)', sessao: 'sessão A' }, dir, horas(2));
+  assert.deepEqual([m.destino, m.historico.at(-1).semTransicao, m.posse], ['sessão A (nota)', true, a.posse]);
+  assert.equal(posseDe(registro(dir, l.id), dir, horas(2)).sessao, 'sessão A', 'regravar o destino não tira a posse');
+  assert.equal(despachosDe(registro(dir, l.id)), 1);
+  // posse vencida não autoriza o set
+  assert.throws(() => mudar(l.id, { estado: 'em-sessao', destino: 'nota', sessao: 'sessão A' }, dir, horas(13)), /sem posse viva/);
+  // sair do estado encerra a posse e limpa a trava
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #9', pr: '9' }, dir, horas(3));
+  assert.deepEqual([registro(dir, l.id).posse, readdirSync(dir)], [undefined, [`${l.id}.json`]]);
+  // CLI: a recusa do set sai com 1 (não é o 3 do tomar) e aponta o comando que o substitui
+  const n = adicionar({ ...base, local: 'n.ts:1' }, dir);
+  const r = cli(dir, 'set', n.id, '--estado', 'em-sessao', '--destino', 'sessão do maestro');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /RECUSADO: em-sessao só com posse própria.*tomar .* --ferramenta <desktop\|t3> --rotina <rotina> --sessao/);
+  assert.equal(cli(dir, 'tomar', n.id, '--ferramenta', 'desktop', '--rotina', 'maestro', '--sessao', 'sessão do maestro').status, 0);
+  const r2 = cli(dir, 'set', n.id, '--estado', 'em-sessao', '--destino', 'sessão do maestro (nota)', '--sessao', 'sessão do maestro');
+  assert.equal(r2.status, 0, r2.stderr);
+});
+
+test('M2: modos — sessão só sobre aberta (ou em-sessao vencida); --correcao só sobre em-pr; soltar devolve conforme o modo', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  assert.throws(() => tomar(l.id, linhaT3('c', { correcao: true }), dir, T0), /--correcao só sobre em-pr/);
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #7 aberto', pr: '7' }, dir, horas(-24));
+  assert.throws(() => tomar(l.id, linhaT3('s'), dir, T0), /sessão nova só sobre aberta/);
+  const { l: reg, posse } = tomar(l.id, linhaT3('rodada 2', { correcao: true }), dir, T0);
+  assert.deepEqual([reg.estado, reg.pr, posse.modo, reg.destino], ['em-pr', '7', 'correcao', `t3/linha: correção rodada 2 · desde ${T0.toISOString()}`]);
+  assert.equal(reg.historico.at(-1).semTransicao, true, 'a lacuna não mudou de estado: o relógio das paradas não zera');
+  assert.equal(despachosDe(reg), 1, 'a correção conta como despacho (D-2026-12-02 §1.4)');
+  assert.throws(() => tomar(l.id, { ferramenta: 'desktop', rotina: 'maestro', sessao: 'outra', correcao: true }, dir, horas(1)), recusa(3, /t3\/linha: rodada 2 desde/));
+  const s = soltar(l.id, dir, horas(2));
+  assert.deepEqual([s.l.estado, s.l.posse, s.solta.sessao, s.l.historico.at(-1).semTransicao], ['em-pr', undefined, 'rodada 2', true]);
+  assert.match(s.l.destino, /^posse solta \(correção\): t3\/linha: rodada 2 desde /);
+  assert.equal(despachosDe(s.l), 1, 'soltar não conta nem desconta');
+  assert.equal(soltar(l.id, dir, horas(2)).solta, null);
+  // estado final: não se toma
+  mudar(l.id, { estado: 'resolvida', destino: 'PR #7 mergeado' }, dir, horas(3));
+  assert.throws(() => tomar(l.id, linhaT3('s'), dir, horas(4)), /a lacuna está resolvida/);
+  // posse implícita (marca de cópia antiga) recusa o tomar de outro e também se solta: a lacuna volta a aberta
+  const v = adicionar({ ...base, local: 'v.ts:1' }, dir, horas(-48));
+  const rv = registro(dir, v.id);
+  rv.estado = 'em-sessao'; rv.destino = 'sessão do maestro';
+  rv.historico.push({ em: horas(-1).toISOString(), estado: 'em-sessao', destino: 'sessão do maestro' });
+  regravar(dir, rv);
+  assert.throws(() => tomar(v.id, linhaT3('s'), dir, T0), recusa(3, /^RECUSADO posse viva: \?\/\?: sessão do maestro desde /));
+  assert.equal(soltar(v.id, dir, T0).l.estado, 'aberta');
+  // …e em-sessao vencida é retomada pelo tomar, passando por aberta no histórico (a retomada é outro despacho)
+  regravar(dir, rv);
+  const r2 = tomar(v.id, linhaT3('retomada'), dir, horas(12)).l;
+  assert.deepEqual(r2.historico.slice(-2).map((h) => [h.estado, !!h.semTransicao]), [['aberta', false], ['em-sessao', false]]);
+  assert.match(r2.historico.at(-2).destino, /^posse vencida: \?\/\?: sessão do maestro desde .* \(retomada no tomar\)$/);
+  assert.equal(despachosDe(r2), 2);
 });
