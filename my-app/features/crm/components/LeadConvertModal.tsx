@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useId } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
-import { CrmService, type ConvertLeadPayload } from '../../../lib/services/crm.service';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
+import type { ConvertLeadPayload } from '../../../lib/services/crm.service';
+import { useLeadConvert } from '../hooks/useLeadConvert';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 
 interface LeadConvertModalProps {
@@ -36,33 +36,11 @@ export function LeadConvertModal({ isOpen, onClose, leadId, leadName, onConverte
   const [error, setError] = useState<string | null>(null);
 
   // Porte/Papel são freeSelects: as opções são as do schema INSTALADO do tenant (o servidor valida contra elas).
-  // Tabela/campo ausente → sem opções → o controle não aparece e nada é enviado.
-  const [sizeOptions, setSizeOptions] = useState<string[]>([]);
-  const [roleOptions, setRoleOptions] = useState<string[]>([]);
+  // Tabela/campo ausente → sem opções → o controle não aparece e nada é enviado. A busca (a cada abertura) é do hook.
+  const { sizeOptions, roleOptions, loadError, convert } = useLeadConvert({ enabled: isOpen });
   useEffect(() => {
-    if (!isOpen) return;
-    let alive = true;
-    type Table = { internalName?: string; schema?: { fields?: { name: string; options?: string[] }[] } };
-    DynamicTableService.getTables()
-      .then((res) => {
-        if (!alive) return;
-        const tables = (res?.data ?? []) as Table[];
-        const options = (table: string, field: string) =>
-          tables.find((tb) => tb.internalName === table)?.schema?.fields?.find((f) => f.name === field)?.options ?? [];
-        setSizeOptions(options('crmAccounts', 'size'));
-        setRoleOptions(options('crmContacts', 'role'));
-      })
-      .catch((err) => {
-        if (alive) {
-          setSizeOptions([]);
-          setRoleOptions([]);
-          setError(resolveErrorMessage(err, t));
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- `t` instável (memória t-identity); só reabrir refaz a busca
+    if (loadError) setError(resolveErrorMessage(loadError.cause, t));
+  }, [loadError]); // eslint-disable-line react-hooks/exhaustive-deps -- `t` instável (memória t-identity); só uma falha nova da busca reescreve o erro
 
   // Reset the form each time the modal (re)opens — prefill the account name with
   // the lead name as a sensible default.
@@ -110,7 +88,7 @@ export function LeadConvertModal({ isOpen, onClose, leadId, leadName, onConverte
     };
 
     try {
-      await CrmService.convertLead(payload);
+      await convert(payload);
       await onConverted();
       onClose();
     } catch (err) {
