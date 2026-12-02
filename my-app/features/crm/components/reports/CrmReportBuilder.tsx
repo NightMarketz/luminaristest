@@ -3,18 +3,13 @@ import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../../components/ui/Modal';
 import { useConfirmModal } from '../../../../components/ui/feedback/useConfirmModal';
 import { useAuth } from '../../../../lib/context/AuthContext';
-import {
-  CrmReportsService,
-  loadCrmReportTemplates,
-  type CrmReportRow,
-  type CrmReportTemplate,
-} from '../../../../lib/services/crmReports.service';
+import type { CrmReportRow, CrmReportTemplate } from '../../../../lib/services/crmReports.service';
 import type { ISchemaField } from '../../../dashboard/components/shared/dynamic-tables.client';
+import { useCrmReports } from '../../hooks/useCrmReports';
 import { useReportSources } from '../../hooks/useReportSources';
 import { useReportTemplates } from '../../hooks/useReportTemplates';
 import {
   blockReason,
-  browserTimeZone,
   buildPatch,
   combinedFields,
   emptyDraft,
@@ -52,12 +47,6 @@ type Mode = 'list' | 'editor';
 type RightRaw = Partial<Record<ReportSource, ISchemaField[] | null>>;
 type CrmRunOutput = ReportRunSnapshot['output'];
 
-/** Pares do BE dentro de um handler async; falha → `null` (o editor fica bloqueado e o aviso aparece). */
-const pairsNow = (): Promise<MoneyCurrencyPairs | null> =>
-  loadCrmReportTemplates()
-    .then((d) => d.moneyCurrencyPairs)
-    .catch(() => null);
-
 const btn = 'rounded-xl px-4 py-2 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-40';
 const primaryBtn = `${btn} bg-blue-600 text-white hover:bg-blue-700`;
 const secondaryBtn = `${btn} border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-neutral-700 dark:text-gray-200 dark:hover:bg-neutral-800`;
@@ -67,7 +56,7 @@ export function CrmReportBuilder() {
   const { t } = useTranslation('crm');
   const { user } = useAuth();
   const { sources, fieldsOf } = useReportSources();
-  const { templates, pairs, error: templatesError } = useReportTemplates();
+  const { templates, pairs, error: templatesError, pairsNow } = useReportTemplates();
   const labels = useMemo(
     () => ({
       id: t('report_builder.fields.id', 'ID'),
@@ -78,9 +67,11 @@ export function CrmReportBuilder() {
   );
 
   const [mode, setMode] = useState<Mode>('list');
-  const [reports, setReports] = useState<CrmReportRow[]>([]);
-  const [listLoading, setListLoading] = useState(true);
   const [notice, setNotice] = useState<ReportErrorView | null>(null);
+  // a lista (e a carga ao montar) é do hook; a falha da carga cai no mesmo aviso da tela
+  const { reports, listLoading, loadList, getReport, runReport, previewReport, createReport, updateReport, removeReport } = useCrmReports(
+    (e) => setNotice(reportError(e)),
+  );
 
   const [draft, setDraft] = useState<ReportDraft>(emptyDraft);
   const [saved, setSaved] = useState<CrmReportRow | null>(null);
@@ -137,22 +128,6 @@ export function CrmReportBuilder() {
   const canSave = !saving && reason === null && draft.name.trim() !== '' && (saved ? patch !== null : true);
   const otherUser = Boolean(saved && user?.id && saved.userId !== user.id);
 
-  const loadList = useCallback(async () => {
-    setListLoading(true);
-    try {
-      const res = await CrmReportsService.list();
-      setReports(Array.isArray(res?.data) ? res.data : []);
-    } catch (e) {
-      setNotice(reportError(e));
-    } finally {
-      setListLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadList();
-  }, [loadList]);
-
   const snapshotOf = useCallback(
     (output: CrmRunOutput, d: ReportDraft, flds: ISchemaField[]): ReportRunSnapshot => buildRunSnapshot(output, d, flds, t),
     [t],
@@ -185,7 +160,7 @@ export function CrmReportBuilder() {
     setNotice(null);
     setError(null);
     try {
-      const res = await CrmReportsService.get(id);
+      const res = await getReport(id);
       const row = res.data;
       const raw = await fieldsOf(row.spec.source);
       const p = await pairsNow();
@@ -202,7 +177,7 @@ export function CrmReportBuilder() {
       if (!raw || Object.values(rr).some((x) => !x)) setError({ key: 'report_builder.errors.SCHEMA_UNAVAILABLE', params: {}, code: null });
       setRunning(true);
       try {
-        const run = await CrmReportsService.run(row.id, { timeZone: browserTimeZone() });
+        const run = await runReport(row.id);
         setResult(snapshotOf(run.data, d, combinedFields(reportFields(raw ?? [], labels, p?.[row.spec.source]), d.joins, rightFieldsFrom(rr, p))));
       } catch (e) {
         const v = reportError(e);
@@ -321,7 +296,7 @@ export function CrmReportBuilder() {
     setRunning(true);
     setError(null);
     try {
-      const res = await CrmReportsService.preview({ spec, timeZone: browserTimeZone() });
+      const res = await previewReport(spec);
       setResult(snapshotOf(res.data, draft, fields));
     } catch (e) {
       setError(reportError(e));
@@ -336,12 +311,12 @@ export function CrmReportBuilder() {
     try {
       if (saved) {
         if (!patch) return;
-        const res = await CrmReportsService.update(saved.id, patch);
+        const res = await updateReport(saved.id, patch);
         setSaved(res.data);
       } else {
         const body = toCreateInput(draft);
         if (!body) return;
-        const res = await CrmReportsService.create(body);
+        const res = await createReport(body);
         setSaved(res.data);
       }
       void loadList();
@@ -360,7 +335,7 @@ export function CrmReportBuilder() {
     setSaving(true);
     setError(null);
     try {
-      const res = await CrmReportsService.create(body);
+      const res = await createReport(body);
       setSaved(res.data);
       setDraft((d) => ({ ...d, name: body.name }));
       setSaveAsName(null);
@@ -377,7 +352,7 @@ export function CrmReportBuilder() {
     const target = toDelete;
     setDeleting(true);
     try {
-      await CrmReportsService.remove(target.id);
+      await removeReport(target.id);
       setToDelete(null);
       if (saved?.id === target.id) {
         setSaved(null);

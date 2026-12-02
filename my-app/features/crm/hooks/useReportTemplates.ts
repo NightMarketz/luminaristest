@@ -12,10 +12,19 @@ export interface ReportTemplatesState {
   pairs: MoneyCurrencyPairs | null;
   loading: boolean;
   error: boolean;
+  /** Pares do BE dentro de um handler async; falha → `null` (o editor fica bloqueado e o aviso aparece). */
+  pairsNow: () => Promise<MoneyCurrencyPairs | null>;
 }
 
+type Loaded = Omit<ReportTemplatesState, 'pairsNow'>;
+
+const pairsNow = (): Promise<MoneyCurrencyPairs | null> =>
+  loadCrmReportTemplates()
+    .then((d) => d.moneyCurrencyPairs)
+    .catch(() => null);
+
 export function useReportTemplates(): ReportTemplatesState {
-  const [state, setState] = useState<ReportTemplatesState>({ templates: [], pairs: null, loading: true, error: false });
+  const [state, setState] = useState<Loaded>({ templates: [], pairs: null, loading: true, error: false });
 
   useEffect(() => {
     let alive = true;
@@ -31,5 +40,5 @@ export function useReportTemplates(): ReportTemplatesState {
     };
   }, []);
 
-  return state;
+  return { ...state, pairsNow };
 }
