@@ -20,7 +20,10 @@
 //        --evidencia "<o que foi lido ou rodado>" [--como-provar "<teste ou comando que falharia>"]
 //        [--no <NÓ>] [--pr <n>] [--pai <id da lacuna que originou esta sessão>]
 //        [--rodada <nome>]   (achado de rodada de revisão autorizada, não do caminho de uma tarefa)
-//   node scripts/lacunas.mjs list [--abertas] [--paradas [dias]] [--por-arquivo] [--grupos] [--json]
+//   node scripts/lacunas.mjs list [--abertas] [--paradas [dias]] [--por-arquivo] [--grupos] [--backlog] [--expansao] [--json]
+//        --expansao: a caixa de expansão (D-2026-12-01), visão derivada: lacuna com matriz, G1–G4, que o maestro não despacha
+//        (fora da meta, não é fork nem gate, não admitida). --backlog é a parte `aberta` dela. `add --pai` não recusa mais
+//        a filha fora da meta: ela entra e cai aqui, sem pasta nova nem campo digitado (cada worktree roda a sua versão do script)
 //        --grupos: lacunas não finais ligadas por arquivo ou rodada em comum — cada grupo de 2+ vai a planejamento macro
 //        --paradas: tempo no estado atual acima do limite (aberta 3 d · em-sessao 2 d · com-dono 3 d · em-pr 7 d)
 //        --por-arquivo: lacunas não finais agrupadas por arquivo (o maestro não abre duas sessões no mesmo arquivo)
@@ -29,7 +32,8 @@
 //        (mesmo estado e sem --classe: só regrava o destino; não zera o relógio de --paradas nem conta como despacho)
 //        (--estado em-pr exige --pr, ou um pr já gravado na lacuna) [--classe <classe>]
 //        (fork respondido: `set <id> --estado aberta --classe <a que a resposta definiu> --destino "dono, <data>: <resposta>"`)
-//   node scripts/lacunas.mjs triar [--simular]   (fork, gate e geração > 2 abertos → com-dono; o passo 0 do maestro)
+//   node scripts/lacunas.mjs triar [--simular]   (fork, gate e geração > 2 abertos → com-dono; o passo 0 do maestro;
+//        a regra da geração vale só para lacuna despachável: a de expansão fica na caixa de expansão)
 //   node scripts/lacunas.mjs sincronizar [--simular]   (lê o GitHub com `gh`: PR mergeado que toca o arquivo → resolvida;
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno]   (uma linha: estados, paradas, dias desde o último despacho a
@@ -61,7 +65,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 8;
+export const VERSAO = 9;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -233,10 +237,7 @@ export function adicionar(campos, dir = pasta(), agora = new Date()) {
   let geracao = 1;
   if (campos.pai) {
     try { geracao = (ler(dir, campos.pai).geracao ?? 1) + 1; } catch { throw new Error(`pai inexistente: ${campos.pai}`); }
-    // §8b: sessão aberta para lacuna só registra filha da meta; o resto vai descrito no relatório, sem add.
-    if (!ehMeta({ classe: campos.classe, ...matriz })) {
-      throw new Error(`lacuna filha fora da meta (${prioridade({ classe: campos.classe, ...matriz }) ?? 'G5'}): descreva no relatório, sem add (${REGRA} §8b)`);
-    }
+    // D-2026-12-01: a filha fora da meta não é mais recusada (era a regra do §8b): é registrada e cai na caixa de expansão.
   }
   const stamp = agora.toISOString().replace(/[-:]/g, '').slice(0, 15).replace('T', '-');
   const id = idLivre(dir, stamp);
@@ -273,7 +274,8 @@ function desde(l) {
 // `dias` sobrescreve o limite de todos os estados; sem ele, vale LIMITES_DIAS.
 export function paradas(dir = pasta(), { dias, agora = new Date(), limites = LIMITES_DIAS } = {}) {
   return listar(dir)
-    .filter((l) => l.estado in limites && contaNaCaixa(l))
+    // expansão `aberta` está parada por regra (D-2026-12-01), não por esquecimento; com-dono e em-sessao seguem contando
+    .filter((l) => l.estado in limites && contaNaCaixa(l) && !(l.estado === 'aberta' && ehExpansao(l)))
     .map((l) => ({ ...l, idadeDias: Math.floor((agora - desde(l)) / 86_400_000) }))
     .filter((l) => l.idadeDias >= (dias ?? limites[l.estado]));
 }
@@ -406,7 +408,7 @@ export function pulso(dir = pasta(), agora = new Date()) {
   const metaAberta = todas.filter((l) => l.estado === 'aberta' && ehMeta(l)).length;
   const precisaDreno = metaAberta > 0 && (diasSemDespacho === null || diasSemDespacho >= 1) && !marcaRecente;
   return { conta, meta: metaLs.length, metaDano, metaFalta, metaAberta, semMatriz, foraDaConta, atrasadas, backlog: backlog(todas).length,
-    paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno };
+    expansao: expansao(todas).length, paradas: paradas(dir, { agora }).length, ultimoDespacho: ultimo, diasSemDespacho, precisaDreno };
 }
 
 // Passo 0 do maestro, sem julgamento: o que a tabela §2 manda ao dono vai ao dono já no primeiro ciclo.
@@ -414,7 +416,8 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
   const feitas = [];
   for (const l of listar(dir).filter((x) => x.estado === 'aberta')) {
     let destino = '';
-    if (l.geracao > GERACAO_MAX) destino = 'geração > 2: repensar a abordagem (a cadeia não está convergindo)';
+    // D-2026-12-01: só lacuna despachável é "repensada" pelo dono; expansão fica na caixa de expansão, sem encher a fila dele
+    if (l.geracao > GERACAO_MAX && despachavel(l)) destino = 'geração > 2: repensar a abordagem (a cadeia não está convergindo)';
     else if (l.classe === 'fork') destino = 'fork: pergunta única do dia (AskUserQuestion com contexto)';
     else if (l.classe === 'gate') destino = 'gate humano ou dado externo: "Parado em mim"';
     if (!destino) continue;
@@ -479,9 +482,18 @@ export function classificar(id, campos, dir = pasta(), agora = new Date()) {
 // do despacho, ordenado por P; o dono o revê por semana e promove com `classificar --admitir --motivo`. G5 vai de carona.
 export const admitida = (l) => !!l.admitida;
 export const despachavel = (l) => ehMeta(l) || admitida(l) || CLASSES_DO_DONO.includes(l.classe);
+// Caixa de expansão (dono, 01/12, D-2026-12-01-CAIXA-DE-EXPANSAO): visão derivada na leitura, como a prioridade — nenhum
+// campo digitado, pasta nova ou arquivo movido. Achado de expansão = lacuna com matriz, de G1–G4, que o maestro não
+// despacha (fora da meta, não é fork nem gate, não admitida).
+export const ehExpansao = (l) => !!nivelDe(l) && contaNaCaixa(l) && !despachavel(l);
+const porPrioridade = (a, b) => (prioridade(a) ?? 'P9').localeCompare(prioridade(b) ?? 'P9') || a.criada.localeCompare(b.criada);
+// A caixa de expansão: achados de expansão ainda não finais, ordenados por P.
+export function expansao(ls) {
+  return ls.filter((l) => !FINAIS.includes(l.estado) && ehExpansao(l)).sort(porPrioridade);
+}
+// O backlog é a parte `aberta` da expansão (resultado igual ao da v8; o maestro e skills fora do repositório o leem).
 export function backlog(ls) {
-  return ls.filter((l) => l.estado === 'aberta' && nivelDe(l) && contaNaCaixa(l) && !despachavel(l))
-    .sort((a, b) => (prioridade(a) ?? 'P9').localeCompare(prioridade(b) ?? 'P9') || a.criada.localeCompare(b.criada));
+  return ls.filter((l) => l.estado === 'aberta' && ehExpansao(l)).sort(porPrioridade);
 }
 
 export function filtrarPrioridade(ls, p, agora = new Date()) {
@@ -545,7 +557,7 @@ function flags(argv) {
 }
 
 function linha(l) {
-  const alerta = (l.geracao > GERACAO_MAX ? ' ⚠ geração > 2: ao dono' : '') + (l.rodada ? ` · rodada ${l.rodada}` : '');
+  const alerta = (l.geracao > GERACAO_MAX && despachavel(l) ?' ⚠ geração > 2: ao dono' : '') + (l.rodada ? ` · rodada ${l.rodada}` : '');
   const atraso = atrasada(l) ? ' · ⏰ prazo vencido' : '';
   return `${l.id} · ${l.estado} · ${l.classe} ${rotuloMatriz(l)} · ${l.local} · ger ${l.geracao}${alerta}${atraso}\n    ${l.oQue}` +
     (l.destino ? `\n    → ${l.destino}` : '');
@@ -557,7 +569,7 @@ function main() {
   if (cmd === 'add') {
     const l = adicionar({ local: f.local, classe: f.classe, oQue: f.oQue, evidencia: f.evidencia,
       comoProvar: f.comoProvar, no: f.no, pr: f.pr, pai: f.pai, rodada: f.rodada, ...eixosDe(f) });
-    console.log(l.duplicada ? `já estava na caixa: ${l.id}` : `na caixa: ${l.id}`);
+    console.log(l.duplicada ? `já estava na caixa: ${l.id}` : `na caixa: ${l.id}` + (ehExpansao(l) ? ' · foi para a caixa de expansão (fora da meta: o maestro não despacha; o dono admite com classificar --admitir)' : ''));
     for (const a of l.avisos ?? []) console.error(`aviso: ${a}`);
   } else if (cmd === 'list') {
     if (f.paradas) {
@@ -577,6 +589,12 @@ function main() {
     if (f.porArquivo) {
       const g = porArquivo(pasta());
       console.log(g.length ? g.map(([a, ls]) => `${ls.length} · ${a}\n    ${ls.map((l) => `${l.id.slice(-4)} ${l.estado} ${l.classe}`).join(' · ')}`).join('\n') : '(caixa vazia)');
+      avisoCopiaGlobal();
+      return;
+    }
+    if (f.expansao) {
+      const e = expansao(listar(pasta()));
+      console.log(e.length ? e.map(linha).join('\n') : '(caixa de expansão vazia)');
       avisoCopiaGlobal();
       return;
     }
@@ -627,7 +645,8 @@ function main() {
     const c = Object.entries(p.conta).map(([k, v]) => `${k} ${v}`).join(' · ');
     const d = p.diasSemDespacho === null ? 'nenhum despacho a em-sessao registrado' : `último despacho a em-sessao há ${p.diasSemDespacho} dia(s)`;
     console.log(`${c} · meta ${p.meta} (dano ${p.metaDano} · falta ${p.metaFalta} · sem matriz ${p.semMatriz}) · atrasadas ${p.atrasadas}` +
-      ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · ${d}`);
+      ` · backlog ${p.backlog} · G5 ${p.foraDaConta} · paradas ${p.paradas} · ${d}` +
+      ` · caixa de expansão (à parte): expansão ${p.expansao}`);
     if (p.precisaDreno) {
       console.log(`DRENO: proponha UM cartão "Drenar a caixa de lacunas (${p.metaAberta} de meta P0/P1/fiscal P2 abertas)" e rode \`pulso --marcar-dreno\``);
     }

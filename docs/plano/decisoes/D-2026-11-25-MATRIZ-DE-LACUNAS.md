@@ -172,6 +172,8 @@ Lido nas buscas de 25/11; as páginas oficiais não foram abertas inteiras. As f
 A matriz diz em que ordem as lacunas são tratadas, mas não quantas entram no despacho. Esta seção é o critério de
 parada; os §1–§6 são o rótulo que ele lê.
 
+> **Emenda de 01/12 (caixa de expansão):** o backlog do §7 é a parte `aberta` da caixa de expansão (visão derivada; `list --expansao`, `pulso` mostra `expansão <n>` à parte e `paradas` não a conta); o §8b deixou de recusar a filha fora da meta (`add --pai` a registra na expansão) e o `triar` só manda ao dono a geração > 2 despachável. Regra em [D-2026-12-01-CAIXA-DE-EXPANSAO](D-2026-12-01-CAIXA-DE-EXPANSAO.md); o texto abaixo fica como estava.
+
 **Regra.** O maestro abre sessão só para lacuna da meta (P0, P1 e P2 fiscal) e para `fork`/`gate`, que vão ao dono
 (`com-dono`, como hoje). O resto continua registrado e `aberta`, mas **fora do despacho**: é o backlog.
 - **Backlog** = lacuna `aberta` de G1–G4 fora da meta, que não é `fork` nem `gate` e não foi admitida, ordenada por P.
