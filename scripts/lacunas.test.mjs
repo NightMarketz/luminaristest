@@ -900,3 +900,44 @@ test('M5 CLI (BRIEF §4): pulso acrescenta a linha LOTE, sempre, depois da linha
   const r = spawnSync('node', [script, 'pulso'], { env: { ...envDe(dir), LUMINARIS_TURNO_DIR: t2 }, encoding: 'utf8' });
   assert.match(r.stdout, /^LOTE 1\/5 · mais velho 3 d · SO-DRENA$/m);
 });
+
+// ── M7: cópia velha não toma nem muda estado (BRIEF LINHA-CUSTO-TRAVA-LOTE §3) ───────────────────────────────────────
+test('M7 CLI: script atrás da cópia global recusa tomar e set (sai com 1, nada gravado); ler, add e soltar seguem; cópia atrás segue só aviso', () => {
+  const dir = nova();
+  const tools = nova();
+  const global = join(tools, 'lacunas.mjs');
+  const rodar = (...args) => spawnSync('node', [script, ...args], { env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools }, encoding: 'utf8' });
+  const TOMAR = ['--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's1'];
+  // sem cópia global: tudo roda
+  const id = /na caixa: (L-\S+)/.exec(rodar(...ADD, '--local', 'm7.ts:1').stdout)[1];
+  const outra = /na caixa: (L-\S+)/.exec(rodar(...ADD, '--local', 'm7b.ts:1').stdout)[1];
+  assert.equal(rodar('tomar', outra, ...TOMAR).status, 0);
+  // cópia global uma versão à frente: este script é a cópia velha
+  writeFileSync(global, `export const VERSAO = ${VERSAO + 1};\n`);
+  const antes = readFileSync(join(dir, `${id}.json`), 'utf8');
+  const t = rodar('tomar', id, ...TOMAR);
+  assert.deepEqual([t.status, t.stdout], [1, '']);
+  assert.match(t.stderr, new RegExp(`^RECUSADO cópia velha: este script está na v${VERSAO} e a cópia global \\(.*lacunas\\.mjs\\) na v${VERSAO + 1} — \`tomar\` só roda na versão mais nova`));
+  const s = rodar('set', id, '--estado', 'com-dono', '--destino', 'x');
+  assert.deepEqual([s.status, s.stdout], [1, '']);
+  assert.match(s.stderr, /^RECUSADO cópia velha: .* `set` só roda na versão mais nova/);
+  assert.equal(readFileSync(join(dir, `${id}.json`), 'utf8'), antes, 'a recusa não grava');
+  assert.deepEqual(travasDe(dir, id), [], 'nem cria trava');
+  // o que não disputa posse nem muda estado por conta própria segue rodando
+  for (const args of [['list'], ['show', id], ['pulso'], ['soltar', outra], [...ADD, '--local', 'm7c.ts:1']]) {
+    assert.equal(rodar(...args).status, 0, args[0]);
+  }
+  assert.equal(registro(dir, outra).estado, 'aberta');
+  // mesma versão, ou cópia global atrás (o aviso de antes): não recusa
+  for (const [v, aviso] of [[VERSAO, false], [VERSAO - 1, true]]) {
+    writeFileSync(global, `export const VERSAO = ${v};\n`);
+    const r = rodar('tomar', id, ...TOMAR);
+    assert.equal(r.status, 0, `v${v}`);
+    assert.equal(/lacunas\.mjs instalar/.test(r.stderr), aviso);
+    assert.equal(rodar('soltar', id).status, 0);
+  }
+  // a cópia global rodando ela mesma nunca se recusa
+  const copia = instalar(tools);
+  const g = spawnSync('node', [copia, 'tomar', id, ...TOMAR], { env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools }, encoding: 'utf8' });
+  assert.deepEqual([g.status, g.stderr], [0, '']);
+});

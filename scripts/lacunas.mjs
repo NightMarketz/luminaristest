@@ -13,7 +13,9 @@
 // (cada repositório tem a sua caixa, no próprio .git):
 //   node "$HOME/.claude/tools/lacunas/lacunas.mjs" add …     (mesmos comandos, mesma caixa)
 // Mudou o script? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`; enquanto a cópia global estiver atrás, todo
-// comando rodado daqui avisa no stderr. $LACUNAS_TOOLS_DIR troca a pasta da cópia (teste).
+// comando rodado daqui avisa no stderr. No sentido inverso (este script atrás da cópia global, isto é, worktree
+// desatualizada), `tomar` e `set` são recusados (sai com 1, "RECUSADO cópia velha: …"); ler, `add` e `soltar` seguem.
+// $LACUNAS_TOOLS_DIR troca a pasta da cópia (teste).
 //
 // Uso:
 //   node scripts/lacunas.mjs add --local <arquivo:linha> --classe <classe> --o-que "<o que falta/está errado>"
@@ -38,7 +40,10 @@
 //        (D-2026-12-02: posse por lacuna, 12 h. Sai com 0 e imprime "posse: <id> · <ferramenta>/<rotina>: <sessão> até <ISO>";
 //        posse viva de outro: sai com 3 e "RECUSADO posse viva: <ferramenta>/<rotina>: <sessão> desde <ISO>". Abra a sessão
 //        só depois do 0. Sem --correcao: aberta → em-sessao. Com --correcao: a lacuna segue em-pr e ganha dono (correção
-//        sobre PR que já existe). A corrida entre duas rotinas se decide na criação da trava <id>.<n>.posse, na pasta da caixa)
+//        sobre PR que já existe). A corrida entre duas rotinas se decide na criação da trava <id>.<n>.posse, na pasta da caixa.
+//        Só o `tomar` conta despacho (campo `despachos`, que `show` e `list --json` imprimem). Teto de 3: o 4º pedido não
+//        abre sessão, sai com 4 e "RECUSADO teto de tentativas (3): <id> → com-dono", e a lacuna vai a com-dono com o
+//        destino "teto de tentativas (3): …"; o dono devolve com `set <id> --estado aberta` e a conta de 3 recomeça)
 //   node scripts/lacunas.mjs soltar <id>   (a sessão não abriu, ou terminou sem PR: em-sessao volta a aberta; em correção,
 //        só a marca sai. Sempre sai com 0. A tentativa continua contando)
 //   node scripts/lacunas.mjs triar [--simular]   (fork, gate e geração > 2 abertos → com-dono; o passo 0 do maestro;
@@ -47,9 +52,13 @@
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
 //        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
 //        continua contando)
-//   node scripts/lacunas.mjs pulso [--marcar-dreno]   (uma linha: estados, paradas, dias desde o último despacho a
-//        em-sessao e se é preciso propor o cartão "Drenar a caixa"; --marcar-dreno grava que o cartão foi proposto, e
-//        por 1 dia nenhuma outra sessão o propõe de novo)
+//   node scripts/lacunas.mjs pulso [--marcar-dreno] [--rotina <rotina>]   (1ª linha: estados, paradas, dias desde o
+//        último despacho a em-sessao; 2ª linha, sempre: "LOTE <n>/5 · mais velho <d> d · SO-DRENA|ABERTO", contando os
+//        itens aprovar-merge abertos em <git-common-dir>/turno/dono-*.md — mais de 5, ou o mais velho há mais de 2 dias,
+//        é SO-DRENA: a rotina não abre sessão nova, só corrige ou integra o que já está na fila ($LUMINARIS_TURNO_DIR
+//        troca a pasta); com --rotina, "SESSOES HOJE <n>/8": os `tomar` de hoje daquela rotina, nas duas ferramentas;
+//        e, se for preciso propor o cartão "Drenar a caixa", a linha DRENO; --marcar-dreno grava que o cartão foi
+//        proposto, e por 1 dia nenhuma outra sessão o propõe de novo)
 //   node scripts/lacunas.mjs instalar
 //
 // --local é caminho relativo à raiz do repositório onde o achado está. Caminho de fora dele (`../outra-worktree/…` ou
@@ -910,6 +919,19 @@ function avisoCopiaGlobal() {
   }
 }
 
+// M7 (BRIEF LINHA-CUSTO-TRAVA-LOTE §3): cópia velha não toma nem muda estado. A cópia global só anda para a frente
+// (`instalar` não rebaixa), então script atrás dela é script de worktree desatualizada: a regra de posse que ele aplica
+// pode já ter mudado, e a trava só vale se todo mundo que a disputa segue a mesma regra. Ler e registrar (`add`, `list`,
+// `show`, `pulso`, `soltar`) segue liberado. O sentido inverso (cópia global atrás) continua só aviso: quem está atrás
+// ali é a cópia, e recusar aqui pararia justamente o script que respeita a trava.
+function recusarCopiaVelha(cmd) {
+  const alvo = join(pastaGlobal(), 'lacunas.mjs');
+  const la = versaoDe(alvo);
+  if (la > VERSAO && !mesmoArquivo(alvo, EU)) {
+    throw new Recusa(1, `RECUSADO cópia velha: este script está na v${VERSAO} e a cópia global (${alvo}) na v${la} — \`${cmd}\` só roda na versão mais nova: atualize a worktree ou use node "${alvo}" ${cmd} …`);
+  }
+}
+
 function flags(argv) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -982,6 +1004,7 @@ function main() {
   } else if (cmd === 'show') {
     console.log(JSON.stringify(visao(ler(pasta(), f._[0])), null, 2));
   } else if (cmd === 'set') {
+    recusarCopiaVelha(cmd);
     console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
     if (!f._[0]) {
@@ -989,6 +1012,7 @@ function main() {
       process.exit(2);
     }
     if (cmd === 'tomar') {
+      recusarCopiaVelha(cmd);
       const { posse } = tomar(f._[0], { ferramenta: f.ferramenta, rotina: f.rotina, sessao: f.sessao, correcao: !!f.correcao });
       console.log(`posse: ${f._[0]} · ${quemDaPosse(posse)} até ${posse.ate}`);
     } else {
