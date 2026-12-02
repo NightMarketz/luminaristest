@@ -108,7 +108,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | U5 | nada importa de `server/` | 0 |
 | U6 | produção não importa teste | 0 |
 | U7 | sem ciclo de import | 4 |
-| U10 | em `pages/` e `features/`, só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01). Também importa o carregador de servidor `features/<módulo>/ssr/<nome>.ssr.ts` (emenda 2026-12-02) | — (regra de 01/12: 164) |
+| U10 | em `pages/`, `features/` e `lib/` (fora de `lib/services`), só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01). Também importam o carregador de servidor `features/<módulo>/ssr/<nome>.ssr.ts` (emenda 2026-12-02) e o provedor de contexto `lib/context/<Nome>Context.tsx`; `lib/` entrou no alcance na emenda 2026-12-02 do F-VH-9 | — (regra de 01/12: 164; com `lib/`, em 02/12: 165) |
 | U11 | o carregador de servidor só é importado por `pages/`, por outro carregador e por teste; `import type` é livre (emenda 2026-12-02) | — (regra de 02/12: 0) |
 
 `U8` e `U9` estão reservadas pelo `ADR-MODULE-BOUNDARIES` (`components/` sem serviço de domínio; feature via `index`).
@@ -197,6 +197,47 @@ que recebe, quando pode existir), que é o fork F-VH-8 de `docs/architecture/FE-
     `features/dashboard/plantio.ssr.ts` (sufixo fora da pasta), `features/dashboard/ssr/plantio.ts` (pasta sem o
     sufixo), `pages/ssr/plantio.ssr.ts`, `features/dashboard/ssr/sub/plantio.ssr.ts` (subpasta) e
     `features/dashboard/ssr/plantio.ssr.tsx`.
+
+**Emenda 2026-12-02 (dono, chat: "Sim, abre o fork"; "Ratifico as quatro"; "Executa o P0-14") — a `U10` cobra
+`lib/` (F-VH-9).** É o fork F-VH-9 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`, ratificado nas quatro opções
+recomendadas: fechar na origem, hook e provedor de contexto como os que podem, a mesma `U10` antes do merge do PR-0, e
+o `fetchAllRows` dentro de `lib/services` (este último é item da fase 2, não desta emenda).
+
+- **Por que:** a `U10` de 01/12 olhava só `pages/` e `features/`. Uma tela que importasse um módulo comum de `lib/`,
+  e esse módulo o serviço, saía do baseline sem passar por hook. O caminho existe: `lib/dynamicTableFetch.ts` chama
+  `DynamicTableService` e é importado por tela.
+- **Regra:** `CONTEXT_PROVIDER` = `^lib/context/[^/]+Context\.tsx$` (pasta e sufixo, os dois; `.tsx`, sem subpasta).
+  O `from` da `U10` passa de `^(pages|features)/` para `^(pages|features|lib)/`, e o `pathNot` ganha `^lib/services/`
+  e `CONTEXT_PROVIDER`. O `to` e a `U11` não mudam.
+- **Limite da regra** (declarado no Contrato §3): o provedor de contexto é reconhecido pelo caminho. Função comum
+  exportada de um `<Nome>Context.tsx` que chame serviço passa no gate e fica com a revisão. Em 02/12, 5 arquivos casam
+  com o caminho e 1 importa serviço por valor (`lib/context/CurrencyContext.tsx`).
+- **Baseline antes/depois** (`ce462f47e`): 187 → **188**. `U10`: 164 → **165 arestas em 123 arquivos**. `U2` 1,
+  `U3` 18, `U7` 4 e `U11` 0 não mudam. A entrada nova é uma: `lib/dynamicTableFetch.ts` →
+  `lib/services/dynamic-table.service.ts`; o diff do arquivo tem 9 linhas a mais e 0 a menos.
+- **Como o baseline foi escrito:** o `npm run check:arch:baseline` foi rodado e comparado por chave (origem, destino,
+  regra) com o arquivo comitado: 1 entrada nova, 0 sumidas. Só que o `depcruise` instalado (18.8.0) grava cada entrada
+  com dois campos a mais (`unresolvedTo`, `dependencyTypes`) e reescreveria as 187 antigas (1150 linhas a mais, 110 a
+  menos). O arquivo comitado foi restaurado e recebeu só a entrada nova, no formato das outras e na posição em que o
+  gerador a põe. O formato do arquivo inteiro fica como estava; alinhar com o gerador é trabalho à parte.
+- **Prova de que morde** (02/12, condição que falha; cada plantio apagado depois):
+  - regra nova contra o baseline de 187, sem plantio → exit 1,
+    `error U10-view-via-hook: lib/dynamicTableFetch.ts → lib/services/dynamic-table.service.ts`,
+    "1 dependency violations (1 errors, 0 warnings). 977 modules, 2889 dependencies cruised";
+  - módulo comum `lib/plantioP014.ts` com `import { UserService }` de valor → exit 1,
+    `error U10-view-via-hook: lib/plantioP014.ts → lib/services/user.service.ts`;
+  - hook `lib/hooks/usePlantioP014.ts` com o mesmo import → exit 0;
+  - `lib/services/plantioP014.ts` importando `lib/services/user.service.ts` → exit 0;
+  - provedor `lib/context/PlantioP014Context.tsx` com o mesmo import → exit 0;
+  - na pasta, sem o sufixo → exit 1,
+    `error U10-view-via-hook: lib/context/plantioP014.ts → lib/services/user.service.ts`;
+  - com o sufixo, fora da pasta → exit 1,
+    `error U10-view-via-hook: lib/PlantioP014Context.tsx → lib/services/user.service.ts`;
+  - em subpasta → exit 1,
+    `error U10-view-via-hook: lib/context/sub/PlantioP014Context.tsx → lib/services/user.service.ts`;
+  - `lib/plantioP014.ts` com `import type { UserService }` → exit 0;
+  - sem plantio, com o baseline de 188 → exit 0, "no dependency violations found (977 modules, 2889 dependencies
+    cruised)", "188 known violations ignored"; `grep -c U10-view-via-hook` no baseline = 165.
 
 ## 3. Mecânica do gate
 
