@@ -279,7 +279,7 @@ Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'
 8. `P0-8` Se o #1468 estiver na `main`: `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` (§2.2). Senão, o item fica registrado no corpo do PR-0 como pendente do #1468.
 9. `P0-9` `npm run check:arch` verde no CI do PR-0.
 
-**Fases 1 a 7 (base `integration/view-via-hook`)**
+**Fases 1 a 7 (base `integration/view-via-hook`, ou as duas branches do F-VH-6, que está pendente)**
 
 10. `F1-1..F1-13`, `F2-1..F2-26`, `F3-1..F3-19`, `F4-1..F4-14`, `F5-1..F5-14`, `F6-1..F6-16`, `F7-1..F7-19`: um item por arquivo da fase, na ordem da lista do §4.2 (em `pages`, a ordem do §1.2). Cada item: a tela não importa mais `lib/services`, as arestas dela saíram do baseline, o teste da tela passa. Teste do item: `npx depcruise <arquivo> --config .dependency-cruiser.cjs --output-type err` sem `U10` e `npx vitest run <pasta do arquivo>`.
 11. `Fn-FIM` (um por fase): os critérios do §4.4.
