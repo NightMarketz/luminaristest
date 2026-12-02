@@ -393,6 +393,9 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 
 > **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-8 opção (a)": ficam os cinco grupos. Na pergunta, o grupo 5 (`ChargeReceivable*` /
 > `ReceivableCharge*` e `server/src/jobs/**/migrat*`) foi resumido como "e o resto".
+>
+> **Acréscimo respondido em 02/12/2026** (dono, chat): `scripts/lacunas*`, vermelho desde o #1483, entra na lista dura
+> como a própria régua: "Sim, entra" (`L-20261202-210847-6eb4`).
 
 - **Evidência.** A cédula do #1223 (`:57-65`) lista o que o agente pôs por conta própria, com a frase "O dono pode
   tirar qualquer um". O dono nunca respondeu: o PR não entrou. São todos para o lado do lote.
