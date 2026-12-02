@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { installedCrmModules, type CrmModuleKey } from '../lib/crmModules';
+import type { CrmModuleKey } from '../lib/crmModules';
+import { useInstalledCrmModules } from '../hooks/useInstalledCrmModules';
 
 const ITEMS: { href: string; key: string; fallback: string; module: CrmModuleKey }[] = [
   { href: '/crm', key: 'nav.overview', fallback: 'Visão Geral', module: 'CRM-0' },
@@ -27,22 +27,7 @@ const ITEMS: { href: string; key: string; fallback: string; module: CrmModuleKey
 export function CrmNav() {
   const router = useRouter();
   const { t } = useTranslation('crm');
-  const [modules, setModules] = useState<Set<CrmModuleKey> | 'all'>(() => new Set<CrmModuleKey>(['CRM-0']));
-
-  useEffect(() => {
-    let alive = true;
-    DynamicTableService.getTables()
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? (res.data as { internalName?: string | null }[]) : [];
-        if (alive) setModules(installedCrmModules(list.map((x) => x?.internalName)));
-      })
-      .catch(() => {
-        if (alive) setModules('all');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const modules = useInstalledCrmModules();
 
   const visible = ITEMS.filter((item) => modules === 'all' || modules.has(item.module));
   return (

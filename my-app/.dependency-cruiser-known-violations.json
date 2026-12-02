@@ -1081,34 +1081,7 @@
   },
   {
     "type": "dependency",
-    "from": "features/crm/components/CrmNav.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/crm/components/CrmTableScreen.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/crm/components/Lead360Modal.tsx",
-    "to": "lib/services/crm.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/crm/components/Lead360Modal.tsx",
     "to": "lib/services/dynamic-table.service.ts",
     "rule": {
       "severity": "error",
