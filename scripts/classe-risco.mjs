@@ -371,19 +371,30 @@ const PACKAGE_JSON = /(^|\/)package\.json$/;
 
 // pacotes: [{ arquivo, antes, depois }] lidos do PR (modo pr). undefined = não lido (modo arquivos); null = a
 // leitura falhou — com package.json no PR, vermelho: sem o conteúdo não dá para provar que nenhuma major mudou.
+//
+// lote (MR-9, D-2026-11-10-METODO-FABLE-5-2): PR vermelho entra com o PASS do revisor, sem o dono, só quando TODO motivo
+// dele é "arquivo vermelho de código fora da lista dura". Qualquer outro motivo vai ao lote por padrão: `motivar()` põe o
+// motivo nos dois vetores, e só a exceção declarada (`foraDaLista`) o poupa. Motivo novo que alguém acrescente aqui cai no
+// lote sem editar mais nada. Contrato da saída: `.claude/prompts/maestro.md` (tabela de merge) e METODO-REGUA-DE-MERGE-brief §4.1.
 export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
   const motivos = [];
   const motivosLote = [];
   let revisor = false;
+  const motivar = (texto, { foraDaLista = false, textoLote = texto } = {}) => {
+    motivos.push(texto);
+    if (!foraDaLista) motivosLote.push(textoLote);
+  };
   for (const f of arquivos) {
     const hit = VERMELHO.find((v) => v.re.test(f));
     if (hit) {
-      motivos.push(`${f} — ${hit.motivo}`);
-      if (SO_TEXTO.test(f)) motivosLote.push(`${f} — vermelho de texto (decisão do dono, sem revisor)`);
-      else revisor = true;
+      const texto = SO_TEXTO.test(f);
+      if (!texto) revisor = true;
+      motivar(`${f} — ${hit.motivo}`, texto
+        ? { textoLote: `${f} — vermelho de texto (decisão do dono, sem revisor)` }
+        : { foraDaLista: true }); // o único motivo que não é lote: código vermelho, a lista dura confere abaixo
     }
     const duro = LOTE_DURO.find((d) => d.re.test(f));
-    if (duro) motivosLote.push(`${f} — lista dura: ${duro.motivo}`);
+    if (duro) motivosLote.push(`${f} — lista dura: ${duro.motivo}`); // vale também para arquivo verde: só pesa se o PR for vermelho
   }
   const majors = [];
   const duvidas = [];
@@ -392,17 +403,17 @@ export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
     majors.push(...r.majors);
     duvidas.push(...r.duvidas);
   }
-  for (const d of majors) motivos.push(`dependência major: ${d}`);
-  for (const d of duvidas) motivos.push(`dependência ilegível (em dúvida, vermelho): ${d}`);
-  if (!majors.length && bumpMajor(titulo)) motivos.push(`dependência major: ${titulo}`);
+  for (const d of majors) motivar(`dependência major: ${d}`);
+  for (const d of duvidas) motivar(`dependência ilegível (em dúvida, vermelho): ${d}`);
+  if (!majors.length && bumpMajor(titulo)) motivar(`dependência major: ${titulo}`);
   if (majors.length || duvidas.length || bumpMajor(titulo)) revisor = true;
   if (pacotes === null && arquivos.some((f) => PACKAGE_JSON.test(f))) {
-    motivos.push('package.json do PR não pôde ser lido (em dúvida, vermelho)');
+    motivar('package.json do PR não pôde ser lido (em dúvida, vermelho)');
     revisor = true;
   }
-  if (/n[ãa]o mergear/i.test(titulo)) motivos.push('título pede para não mergear');
-  if (draft) motivos.push('PR em draft');
-  if (arquivos.length === 0) { motivos.push('sem lista de arquivos (em dúvida, vermelho)'); revisor = true; }
+  if (/n[ãa]o mergear/i.test(titulo)) motivar('título pede para não mergear');
+  if (draft) motivar('PR em draft');
+  if (arquivos.length === 0) { motivar('sem lista de arquivos (em dúvida, vermelho)'); revisor = true; }
   const vermelho = motivos.length > 0;
   // lote só existe no vermelho: a lista dura não muda a classe de um PR verde.
   const lote = vermelho && motivosLote.length > 0;
