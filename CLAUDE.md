@@ -13,7 +13,7 @@ As regras detalhadas vivem nos docs abaixo — este raiz mantém o índice ativo
 - **Gate humano / dado externo (`RUNBOOK-FORMAT.md`):** sem sessão de agente; assinatura e julgamento são do dono (exceções em `CLAUDE-RAIZ-DETALHE.md`).
 
 ## ⛔ Bancada desligada (2026-08-09) e escopo aninhado
-- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`). **Não crie aparato de auditoria novo** enquanto o Bloco A tiver oráculo externo aberto >14d (exceções ratificadas: `check:arch`, `no-console`, scheduler/catch, `revisor-independente` em PR vermelho de código e a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12) — `CLAUDE-RAIZ-DETALHE.md`).
+- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua.
 - **Path-scoped:** `server/CLAUDE.md` (camadas backend/tx) · `my-app/CLAUDE.md` (FE canônico, `neutral-*`, vitest).
 
 ## STOP — reflexo binário (DynamicTable × Prisma)
