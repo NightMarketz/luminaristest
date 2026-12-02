@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { CrmService, type AttachmentMeta } from '../../../lib/services/crm.service';
+import type { AttachmentMeta } from '../../../lib/services/crm.service';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { useLeadAttachments } from '../hooks/useLeadAttachments';
 import { formatTimestamp } from '../lib/dates';
@@ -28,12 +28,12 @@ function formatBytes(bytes: number): string {
  * Real downloadable file-store for a lead's attachments, rendered inside the
  * Lead360 modal (after Notes). Hidden file input + "attach" button drive the
  * multipart upload; each row offers download (blob) and soft-delete. All
- * persistence goes through CrmService (service layer only) — no raw fetch in the
+ * persistence goes through the `useLeadAttachments` hook — no service or raw fetch in the
  * component. rounded-2xl / neutral / dark, i18n (crm namespace).
  */
 export function LeadAttachmentsPanel({ leadId, onChanged }: LeadAttachmentsPanelProps) {
   const { t } = useTranslation('crm');
-  const { loading, error, attachments, reload } = useLeadAttachments(leadId);
+  const { loading, error, attachments, reload, upload, download, remove } = useLeadAttachments(leadId);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -69,7 +69,7 @@ export function LeadAttachmentsPanel({ leadId, onChanged }: LeadAttachmentsPanel
     setUploading(true);
     setFormError(null);
     try {
-      await CrmService.uploadAttachment('lead', leadId, file);
+      await upload(file);
       await reload();
       onChanged?.();
     } catch (err) {
@@ -90,7 +90,7 @@ export function LeadAttachmentsPanel({ leadId, onChanged }: LeadAttachmentsPanel
     setFormError(null);
     setBusyId(att.id);
     try {
-      await CrmService.downloadAttachment(att.id, att.fileName);
+      await download(att);
     } catch (err) {
       setFormError(resolveErrorMessage(err, t));
     } finally {
@@ -105,7 +105,7 @@ export function LeadAttachmentsPanel({ leadId, onChanged }: LeadAttachmentsPanel
     setFormError(null);
     setBusyId(att.id);
     try {
-      await CrmService.deleteAttachment(att.id);
+      await remove(att.id);
       await reload();
       onChanged?.();
     } catch (err) {
