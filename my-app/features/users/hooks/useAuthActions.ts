@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { AuthService } from '../../../lib/services/auth.service';
 import type { IUser } from '../../../types/User';
-import type { LoginInput } from '@/types/contracts/users/UserDto.gen';
+import type { CreateUserInput, LoginInput } from '@/types/contracts/users/UserDto.gen';
 
 type AuthResult = { data: { user: IUser; token: string } };
 
@@ -9,6 +9,7 @@ export interface AuthActions {
   /** `true` enquanto alguma chamada deste hook está em voo. */
   saving: boolean;
   login: (input: LoginInput) => Promise<AuthResult>;
+  signup: (input: CreateUserInput) => Promise<AuthResult>;
 }
 
 /**
@@ -33,5 +34,10 @@ export function useAuthActions(): AuthActions {
     [track],
   );
 
-  return { saving: pending > 0, login };
+  const signup = useCallback(
+    (input: CreateUserInput) => track(() => AuthService.signup(input)),
+    [track],
+  );
+
+  return { saving: pending > 0, login, signup };
 }

@@ -6,7 +6,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
-import { AuthService } from '../../lib/services/auth.service';
+import { useAuthActions } from '../../features/users/hooks/useAuthActions';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
 import { FiUser, FiMail, FiLock, FiAlertCircle, FiArrowRight } from 'react-icons/fi';
 
@@ -26,7 +26,7 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
     password: '',
   });
   const [error, setError] = useState<string | null>(null);
-  const [queryLoading, setQueryLoading] = useState(false);
+  const { saving: queryLoading, signup } = useAuthActions();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -37,15 +37,12 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
-    setQueryLoading(true);
 
     try {
-      await AuthService.signup(formData);
+      await signup(formData);
       router.push('/users/login?created=true');
     } catch (err: unknown) {
       setError(resolveErrorMessage(err, t));
-    } finally {
-      setQueryLoading(false);
     }
   };
 
