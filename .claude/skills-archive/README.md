@@ -22,11 +22,12 @@ As 25 que não foram levadas:
   mais. ORCH-001, ORCH-003, ORCH-004, ORCH-005, ORCH-006, ORCH-008, FULL-002, FULL-008.
 - **Coberta pelo Contrato §3 (1):** FEMOD-003 (a View e `components/` consomem estado pelo hook, sem `lib/services`,
   `apiClient` nem `fetch` cru). Desde o #1474 (02/12/2026) é o Contrato §3, "Hook entre a tela e o serviço"
-  (`.claude/skills/_ARCHITECTURE-CONTRACT.md`), cobrado pela `U10-view-via-hook` e pela `U1-no-direct-api-client` no
-  `npm run check:arch` do `my-app`, com baseline que só encolhe. A decisão é do dono, em 01/12/2026 ("Regra estrita, em
+  (`.claude/skills/_ARCHITECTURE-CONTRACT.md`). Gates: `lib/services` pela `U10-view-via-hook` e `apiClient` pela
+  `U1-no-direct-api-client`, no `npm run check:arch` do `my-app` (baseline que só encolhe); `fetch` cru pelo lint
+  (`my-app/eslint.gate.config.mjs`, R2b), porque o depcruise não vê o global. A decisão é do dono, em 01/12/2026 ("Regra estrita, em
   etapas"); lacuna `L-20261202-002834-7c3a`. A FEMOD-003 não entra na contagem das 75 acima, que não foi refeita.
 - **Coberta em parte pelo Contrato §3 (1):** FEPAGE-001. A proibição de `lib/services`, `apiClient` e `fetch` na página é
-  hoje o Contrato §3 (`U10`, `U1`, mesmos gates). Duas partes **não foram levadas e não têm regra ativa**: "a página é
+  hoje o Contrato §3 (mesmos gates da FEMOD-003: `U10`, `U1` e o lint R2b). Duas partes **não foram levadas e não têm regra ativa**: "a página é
   casca de rota" (importa a View do módulo por `dynamic()` e só a renderiza) e "a página não define hook de dados"
   (`export function use<...>`). O Contrato §3 que o dono ratificou em 01/12/2026 deixa a página receber o estado e as
   ações do hook (fork F-VH-13 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`, opção (a), ratificada em 02/12/2026).
