@@ -1,6 +1,1482 @@
 [
   {
     "type": "dependency",
+    "from": "features/accounting/AccountingView.tsx",
+    "to": "lib/services/accountantAssignments.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/AccountingView.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/AccountingView.tsx",
+    "to": "lib/services/dimensions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountingActivationBanner.tsx",
+    "to": "lib/services/accountingBinding.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountingKitTab.tsx",
+    "to": "lib/services/accountingBinding.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountingKitTab.tsx",
+    "to": "lib/services/accountingKit.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsPayablePanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsPayablePanel.tsx",
+    "to": "lib/services/accountsPayable.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsPayablePanel.tsx",
+    "to": "lib/services/counterparties.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsReceivablePanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsReceivablePanel.tsx",
+    "to": "lib/services/accountsReceivable.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsReceivablePanel.tsx",
+    "to": "lib/services/collectionCharges.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsReceivablePanel.tsx",
+    "to": "lib/services/counterparties.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AccountsReceivablePanel.tsx",
+    "to": "lib/services/paymentAccounts.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/AgingPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/BalanceSheetPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/BankSettlementPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/BankSettlementPanel.tsx",
+    "to": "lib/services/bankSettlement.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CashForecastPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ChargeReceivableModal.tsx",
+    "to": "lib/services/collectionCharges.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ChartOfAccountsPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CloseExerciseModal.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CollectionChargeParts.tsx",
+    "to": "lib/services/collectionCharges.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CollectionChargesList.tsx",
+    "to": "lib/services/collectionCharges.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CompliancePanel.tsx",
+    "to": "lib/services/referential.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CounterpartiesPanel.tsx",
+    "to": "lib/services/counterparties.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CreateCounterpartyModal.tsx",
+    "to": "lib/services/counterparties.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CreatePayableModal.tsx",
+    "to": "lib/services/accountsPayable.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/CreateReceivableModal.tsx",
+    "to": "lib/services/accountsReceivable.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DFCPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DailyJournalPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DeliveryPanel.tsx",
+    "to": "lib/services/accountingContacts.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DeliveryPanel.tsx",
+    "to": "lib/services/accountingDelivery.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DeliveryPanel.tsx",
+    "to": "lib/services/dataExchange.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DepreciationRatesSection.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DimensionReports.tsx",
+    "to": "lib/services/dimensions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/DimensionsPanel.tsx",
+    "to": "lib/services/dimensions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/EntryApprovalsPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/EntryApprovalsPanel.tsx",
+    "to": "lib/services/dimensions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/EntryApprovalsPanel.tsx",
+    "to": "lib/services/entryApprovals.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FiscalProfilePanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FiscalProfilePanel.tsx",
+    "to": "lib/services/fiscalProfile.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FiscalProfilePanel.tsx",
+    "to": "lib/services/policyVersions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetAccountsSection.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetAccountsSection.tsx",
+    "to": "lib/services/policyVersions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetClassesSection.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetCommandModals.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetFormModal.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetsPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetsPanel.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/FixedAssetsSection.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ImportExportPanel.tsx",
+    "to": "lib/services/dataExchange.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/IncomeStatementPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/JournalEntriesPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/JournalEntryModal.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LalurEntryModal.tsx",
+    "to": "lib/services/lalur.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LalurMovementModal.tsx",
+    "to": "lib/services/lalur.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LalurPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LalurPanel.tsx",
+    "to": "lib/services/lalur.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LalurParteBModal.tsx",
+    "to": "lib/services/lalur.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LalurParteBMovementsSection.tsx",
+    "to": "lib/services/lalur.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LedgerPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/LegalParametersPanel.tsx",
+    "to": "lib/services/legalParameters.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/MeiEnquadramentoSection.tsx",
+    "to": "lib/services/companyFiscalProfile.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/MeiEnquadramentoSection.tsx",
+    "to": "lib/services/legalParameters.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/NfePanel.tsx",
+    "to": "lib/services/counterparties.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/NfePanel.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/NfePanel.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/NfePanel.tsx",
+    "to": "lib/services/nfe.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PartnersSection.tsx",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PartnersSection.tsx",
+    "to": "lib/services/partners.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PaymentProviderPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PaymentProviderPanel.tsx",
+    "to": "lib/services/paymentAccounts.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PeriodComparisonPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PeriodsPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/PresumidoServicosSection.tsx",
+    "to": "lib/services/companyFiscalProfile.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ProviderFeeAccountSection.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ProviderFeeAccountSection.tsx",
+    "to": "lib/services/policyVersions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/RecalcJobsSection.tsx",
+    "to": "lib/services/legalParameters.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReceivableChargesDrawer.tsx",
+    "to": "lib/services/collectionCharges.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReconcilePendingPanel.tsx",
+    "to": "lib/services/reconcilePending.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReconciliationMatchModal.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReconciliationPanel.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReviewDetailModal.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReviewDetailModal.tsx",
+    "to": "lib/services/accountingReview.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReviewDetailModal.tsx",
+    "to": "lib/services/dataExchange.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReviewPanel.tsx",
+    "to": "lib/services/accountingReview.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ReviewPanel.tsx",
+    "to": "lib/services/dataExchange.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/ServiceFiscalProfilesPanel.tsx",
+    "to": "lib/services/fiscalProfile.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesAliquotasSection.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesApuracaoDetalhe.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesApuracaoPanel.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesDasnSimeiModal.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesDefisModal.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesDefisModal.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesHistoricoModal.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesParceriasPanel.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesParceriasPanel.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SimplesSegregacaoSection.tsx",
+    "to": "lib/services/simples.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SpedEcfRealPanel.tsx",
+    "to": "lib/services/sped.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SpedGenerationPanel.tsx",
+    "to": "lib/services/accountingContacts.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/SpedGenerationPanel.tsx",
+    "to": "lib/services/sped.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/TaxAssessmentPanel.tsx",
+    "to": "lib/services/companyFiscalProfile.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/TaxAssessmentPanel.tsx",
+    "to": "lib/services/taxAssessments.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/dfe/AssinadorLocalSection.tsx",
+    "to": "lib/services/dfeAssinador.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/dfe/EmitNfseButton.tsx",
+    "to": "lib/services/dfe.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/dfe/FichaModal.tsx",
+    "to": "lib/services/dfe.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/dfe/FiscalDocumentsSection.tsx",
+    "to": "lib/services/accounting.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/components/dfe/FiscalDocumentsSection.tsx",
+    "to": "lib/services/dfe.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/AccountantAssignmentSection.tsx",
+    "to": "lib/services/accountantAssignments.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/AccountantAssignmentSection.tsx",
+    "to": "lib/services/accountingContacts.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/AssignmentModals.tsx",
+    "to": "lib/services/accountantAssignments.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/ClientModeBars.tsx",
+    "to": "lib/services/policyVersions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/PolicyVersionDetailModal.tsx",
+    "to": "lib/services/policyVersions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/PolicyVersionsPanel.tsx",
+    "to": "lib/services/accountantAssignments.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/PolicyVersionsPanel.tsx",
+    "to": "lib/services/accountingContacts.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/governance/PolicyVersionsPanel.tsx",
+    "to": "lib/services/policyVersions.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/lib/ecfY600.ts",
+    "to": "lib/services/fixedAssets.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/lib/loadProductOptions.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/accounting/lib/loadServiceOptions.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/CrmNav.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/CrmTableScreen.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/Lead360Modal.tsx",
+    "to": "lib/services/crm.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/Lead360Modal.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/LeadAttachmentsPanel.tsx",
+    "to": "lib/services/crm.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/LeadConvertModal.tsx",
+    "to": "lib/services/crm.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/LeadConvertModal.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/LeadNotesPanel.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/LeadTasksPanel.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/Opp360Modal.tsx",
+    "to": "lib/services/crm.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/OpportunityCreateModal.tsx",
+    "to": "lib/services/crm.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/OpportunityCreateModal.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/crm/components/reports/CrmReportBuilder.tsx",
+    "to": "lib/services/crmReports.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/DashboardSidebar.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/components/sales/PackageSaleValidity.tsx",
+    "to": "lib/services/packageAcceptances.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/components/sales/PackageSaleValidity.tsx",
+    "to": "lib/services/packageBalances.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/components/sales/PackageValidityPrompt.tsx",
+    "to": "lib/services/packageAcceptances.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/components/sales/SaleActionModals.tsx",
+    "to": "lib/services/packageBalances.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/components/sales/SaleActionModals.tsx",
+    "to": "lib/services/sales.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/components/sales/SalesCreateModal.tsx",
+    "to": "lib/services/packageAcceptances.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/finance/services/FinanceService.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/kanban/components/KanbanCardDetailModal.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/category-views/shared/GenericTabbedView.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/components/forms/dynamic-form-fields/CepAddressField.tsx",
+    "to": "lib/services/location.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/components/shared/EditRecordButton.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/components/shared/FloatingActionButton.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/components/shared/dynamic-tables.client.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dashboard/components/shared/relation-utils.client.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/dev/seed/utils/ApiClient.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/interview/components/RightSidebar/AIChatMode.tsx",
+    "to": "lib/services/interview.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/interview/components/RightSidebar/index.tsx",
+    "to": "lib/services/interview.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/interview/setup/QuickSetup.tsx",
+    "to": "lib/services/setup.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "features/interview/setup/TotalControlSetup.tsx",
+    "to": "lib/services/setup.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/crm/leads/[id].tsx",
+    "to": "lib/services/crm.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/dashboard/index.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/dashboard/setup.tsx",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/documents/create.tsx",
+    "to": "lib/services/document.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/documents/index.tsx",
+    "to": "lib/services/document.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/users/create.tsx",
+    "to": "lib/services/user.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/users/edit/[id].tsx",
+    "to": "lib/services/user.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/users/index.tsx",
+    "to": "lib/services/user.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/users/login.tsx",
+    "to": "lib/services/auth.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/users/profile.tsx",
+    "to": "lib/services/user.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "pages/users/signup.tsx",
+    "to": "lib/services/auth.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "lib/context/ToastContext.tsx",
     "to": "components/ui/feedback/Toast.tsx",
     "rule": {

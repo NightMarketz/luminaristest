@@ -5,6 +5,8 @@
 // Ponto cego: `fetch()` cru é global, não import — este gate NÃO o vê (contrato §3 fica com o ESLint).
 
 const TEST = '(__tests__|\\.test\\.tsx?$|vitest\\.setup)';
+// Hook = arquivo `use<Nome>.ts(x)`, em qualquer pasta (U10).
+const HOOK = '(^|/)use[A-Z][^/]*\\.tsx?$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -12,7 +14,7 @@ module.exports = {
     {
       name: 'U1-no-direct-api-client',
       severity: 'error',
-      comment: 'Contrato §3: página/feature/componente chama lib/services/*.service.ts, nunca o apiClient.',
+      comment: 'Contrato §3: só lib/services/*.service.ts importa o apiClient; página, feature e componente nunca.',
       from: { path: '^(features|components|pages)/', pathNot: TEST },
       to: { path: '^lib/api/api-client\\.ts$' },
     },
@@ -54,6 +56,17 @@ module.exports = {
       severity: 'error',
       from: {},
       to: { circular: true },
+    },
+    {
+      // U8 e U9 estão reservadas pelo ADR-MODULE-BOUNDARIES (components/ sem serviço de domínio; feature via index).
+      name: 'U10-view-via-hook',
+      severity: 'error',
+      comment:
+        'Contrato §3 (dono, 01/12/2026): em pages/ e features/, só hook (use<Nome>.ts/tsx) importa lib/services; ' +
+        'página, View, componente e auxiliar recebem do hook. `import type` é livre.',
+      // Lista, não alternância aninhada: o depcruise recusa a regex composta como insegura.
+      from: { path: '^(pages|features)/', pathNot: [TEST, HOOK] },
+      to: { path: '^lib/services/', dependencyTypesNot: ['type-only'] },
     },
   ],
   options: {
