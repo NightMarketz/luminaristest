@@ -478,7 +478,7 @@ jobs:
         run: node scripts/plano-vault.mjs check
 
   # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, heavy-slot, lacunas, paralelo, plano-vault,
-  # prova-runner, session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
+  # session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
   # Lacuna L-20261114-204424-7432: nenhum passo do CI os rodava, e regressão neles só aparecia rodando à mão.
   scripts-tests:
     name: Scripts – node --test
