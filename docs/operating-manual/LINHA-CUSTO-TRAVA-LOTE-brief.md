@@ -1,14 +1,15 @@
 # BRIEF — Linha de defeitos: custo e parada, trava de mesma lacuna, lote do dono
 
-**Estado:** 2026-12-02 — forks F-LIN-1..4 com **RATIFICAÇÃO PENDENTE** (§5). Nenhuma regra nova está escrita em
-`_OPERATING-GATES.md` enquanto o dono não responder.
+**Estado:** 2026-12-02 — forks F-LIN-1..4 **RATIFICADOS** pelo dono no chat (§5; frases em
+`docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`). As regras estão escritas em `_OPERATING-GATES.md`
+(OPS-005 item 7; OPS-007 itens 7 e 8). A parte mecânica (§3) segue sem dono até o cartão ser iniciado.
 **Autorização:** dono, chat, 02/12/2026: "Vamos focar aqui em disparar uma sessão pra terminar de preparar o ambiente e
 outra para as correções" e "Sim, dispara". Cobre planejar e escrever as regras. **Não cobre código nem merge.**
-**Muda (depois de ratificado):** OPS-005 e OPS-007 em `.claude/skills/_OPERATING-GATES.md`; a skill do dono
-`pre-voo-despacho` (só com o "sim" dele).
+**Muda:** OPS-005 e OPS-007 em `.claude/skills/_OPERATING-GATES.md`; a skill do dono
+`pre-voo-despacho` (checks 6, 11, 12 e 13; o "sim" veio nas respostas de 02/12; fica fora do repositório).
 **Não muda:** a regra ⛔ da bancada. Teto, trava e limite de fila são **regra de despacho** (decidem se a rotina abre
 sessão), como `scripts/heavy-slot.cjs`: não julgam código, não barram merge, não criam revisor nem rodada.
-**Fora desta sessão:** a parte mecânica em `scripts/lacunas.mjs` (§3, itens M1..M6) e os arquivos da sessão irmã
+**Fora desta sessão:** a parte mecânica em `scripts/lacunas.mjs` (§3, itens M1..M7) e os arquivos da sessão irmã
 (`sessao-instrumentacao`, `sessao-correcao`, `implementador.md`, `painel-da-linha`, o prompt da Linha).
 
 ## 1. Diagnóstico medido (02/12/2026)
@@ -70,17 +71,18 @@ não é só Desktop × T3; é também Maestro × Linha na mesma ferramenta.
 
 ## 2. Checklist do que a regra passa a dizer (cada item é verificável lendo o texto ou rodando o comando)
 
-Os números entre colchetes dependem do fork indicado; o texto entra em `_OPERATING-GATES.md` só depois da resposta.
+Os números foram ratificados em 02/12 (§5). O texto está em `_OPERATING-GATES.md`: itens 1–4 = OPS-007 item 7;
+itens 5–9 = OPS-007 item 8; itens 10–13 = OPS-005 item 7.
 
 **Custo e parada (F-LIN-1) — emenda ao OPS-007**
 
-1. Uma lacuna recebe no máximo **[3]** despachos a sessão (o primeiro e duas correções). Conta-se no `historico`:
+1. Uma lacuna recebe no máximo **3** despachos a sessão (o primeiro e duas correções). Conta-se no `historico`:
    entradas `em-sessao` sem `semTransicao`, mais as marcas de correção do item 7.
 2. Pedido de despacho acima do teto não abre sessão: a lacuna vai a `com-dono` com
-   `destino "teto de tentativas ([3]): <o que cada tentativa deixou>"` e ganha um item na fila do dono
+   `destino "teto de tentativas (3): <o que cada tentativa deixou>"` e ganha um item na fila do dono
    (`fila-do-dono`, tipo `outro`, título "teto de tentativas"), com "replanejar com o planejador" como opção
    recomendada, a mesma saída do PR sem PASS na 3ª rodada.
-3. A Linha abre no máximo **[8]** sessões por dia. Atingido o teto, a execução não despacha, escreve
+3. A Linha abre no máximo **8** sessões por dia. Atingido o teto, a execução não despacha, escreve
    `TETO DO DIA: 8/8` no relatório e mantém um item por dia na fila do dono (atualiza, não duplica).
 4. Gasto em dinheiro é **medido, não teto**, enquanto não houver instrumento que o leia na hora do despacho (M6).
 
@@ -92,20 +94,20 @@ Os números entre colchetes dependem do fork indicado; o texto entra em `_OPERAT
    sessão se o `destino` gravado for o seu. Perdeu: PULA, sem desfazer a marca do outro.
 7. Sessão de correção sobre PR que já existe **não usa `em-sessao`** (o `sincronizar` apaga): marca
    `set --estado em-pr --destino "<ferramenta>/<rotina>: correção <sessão> · desde <ISO>"` (mesmo estado, só regrava o
-   destino). Marca de correção com menos de **[12 h]** = há sessão viva: PULA.
-8. Marca com mais de **[12 h]** e sem PR novo é posse vencida: qualquer rotina devolve a lacuna a `aberta` com
-   `destino "posse vencida: <destino antigo>"` (ou regrava a marca de correção). A devolução **conta como despacho**
-   para o item 1.
+   destino). Marca de correção com menos de **12 h** = há sessão viva: PULA.
+8. Marca com mais de **12 h** e sem PR novo é posse vencida: qualquer rotina devolve a lacuna a `aberta` com
+   `destino "posse vencida: <destino antigo>"` (ou regrava a marca de correção). A tentativa vencida **continua contando**
+   para o item 1 (a devolução não zera nem soma).
 9. Os itens 5–8 são a ponte. O destino é a posse mecânica (M1..M4): campo próprio, tomada atômica, recusa e devolução
    feitas pelo script.
 
 **Lote do dono (F-LIN-3) — emenda ao OPS-005**
 
 10. A fila do lote é contável: itens `aprovar-merge` abertos na fila do dono (`<git-common-dir>/turno/dono-*.md`).
-11. Com mais de **[5]** itens na fila do lote, **ou** com o mais velho parado há mais de **[2 dias]**, a rotina que
+11. Com mais de **5** itens na fila do lote, **ou** com o mais velho parado há mais de **2 dias**, a rotina que
     despacha entra em modo **só drena**: corrige PR com FAIL ou check vermelho, não abre sessão para lacuna `aberta`
     (é o item 5 do OPS-005, com número e com dono).
-12. Em modo só drena, a primeira linha do relatório da rotina diz `FILA DO LOTE: <n>/[5] · mais velho há <d> dias`.
+12. Em modo só drena, a primeira linha do relatório da rotina diz `FILA DO LOTE: <n>/5 · mais velho há <d> dias`.
 13. O lote segue diário (`D-2026-10-28`), sem hora marcada: a consequência do atraso é o item 11, não um aviso a mais.
 
 ## 3. Parte mecânica (não é desta sessão — cartão proposto)
@@ -152,12 +154,16 @@ type Lacuna = { /* … campos atuais … */ posse?: Posse; despachos: number };
 Constantes propostas (cada uma é número de fork): `TETO_DESPACHOS = 3`, `PRAZO_POSSE_H = 12`, `TETO_SESSOES_DIA = 8`,
 `LIMITE_LOTE = 5`, `IDADE_LOTE_D = 2`.
 
-## 5. Forks — RATIFICAÇÃO PENDENTE
+## 5. Forks — ratificados pelo dono em 02/12/2026 (chat, questionário único)
+
+As frases literais estão na nota de decisão. Os caminhos não escolhidos ficam abaixo como registro.
 
 Em todos, a opção **A** é a estrutural e a recomendada (`D-2026-11-21`). "Escrever agora" é sempre texto de regra; a
 mecânica é o cartão do §3.
 
 ### F-LIN-1 — Custo e parada
+
+**RATIFICADO: A** — dono: "3 tentativas + 8 sessões/dia (Recomendado)".
 
 - **A (recomendada). Teto de tentativas por lacuna (3) + teto diário de sessões da Linha (8).** Itens 1–4. Unidades que
   a rotina consegue contar hoje. O gasto fica limitado por construção (tentativas × fila do lote × sessões por dia) e
@@ -173,6 +179,8 @@ mecânica é o cartão do §3.
 
 ### F-LIN-2 — Mesma lacuna em duas sessões e sessão morta
 
+**RATIFICADO: A** — dono: "Posse por lacuna, 12 h (Recomendado)".
+
 - **A (recomendada). Posse por lacuna com prazo de 12 h:** texto-ponte agora (itens 5–9) e a trava mecânica pelo
   cartão (M1..M4, M7). Por que 12 h: das 137 passagens por `em-sessao`, 120 saíram em até 12 h, nenhuma entre 12 e
   24 h, e 17 passaram de 24 h (16 de 48 h). Com teto de 2 sessões, duas sessões mortas param a Linha por 2 dias no
@@ -184,6 +192,8 @@ mecânica é o cartão do §3.
   Maestro × Linha na mesma ferramenta, a sessão morta, e a correção sobre PR que perde a marca.
 
 ### F-LIN-3 — Lote do dono: cadência e limite de fila
+
+**RATIFICADO: A** — dono: "Limite 5, só drena (Recomendado)".
 
 - **A (recomendada). Limite de 5 na fila do lote, ou mais velho há mais de 2 dias → a rotina só drena.** Itens 10–13.
   **Consequência no dia 1:** hoje são 6 `aprovar-merge` abertos, então a Linha **nasce em modo só drena** e trabalha
@@ -197,6 +207,9 @@ mecânica é o cartão do §3.
   contagem dele ("itens não-landados com gate aberto") não distingue o que espera o dono do que espera o agente.
 
 ### F-LIN-4 — Quem faz o quê entre Desktop e T3 (decisão do dono; **não avaliado, sem recomendação**)
+
+**DECIDIDO pelo dono: "Rotinas no T3"** (Maestro, Linha, Integrador e Revisor agendados no T3; Desktop para as sessões
+que o dono conduz). O texto de "quem despacha o quê" pede PR próprio (§9); esta sessão não o escreveu.
 
 O documento que respondia "quem despacha o quê" era o PR #1466, fechado sem merge em 02/12. Caminhos descritos, sem
 avaliação desta sessão:
@@ -233,6 +246,10 @@ Registrados na caixa em 02/12 (`node scripts/lacunas.mjs show <id>`):
 
 - `CLAUDE.md` raiz: ponteiro curto para as regras novas. Colide com #1468 e #1474.
 - `.claude/prompts/maestro.md`: o passo 3b cita o teto de tentativas, a posse e o modo só drena. Colide com #1468 e #1458.
+- **"Quem despacha o quê" (F-LIN-4, "Rotinas no T3"):** a tabela de rotinas do #1466 (§1 daquela decisão) precisa de PR
+  novo, que emenda o passo 2 e o 3b do `maestro.md` (colide com #1468 e #1458) e traz os prompts da Linha e do
+  Integrador (da sessão irmã). Sem esse PR, a Linha religada e o passo 3b do maestro disputam a mesma lacuna
+  (`L-20261202-140409-5ec7`); a posse do OPS-007 item 8 reduz o dano, não decide de quem é o trabalho.
 - Prompt da Linha (`.claude/prompts/linha-defeitos.md` não existe na `main`; o texto vive na tarefa do T3): é da
   sessão irmã. Precisa trocar "lacunas `em-sessao` com sessão ainda rodando" pela leitura da posse e citar os três
   limites.
