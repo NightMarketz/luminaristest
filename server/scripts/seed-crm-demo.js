@@ -10,6 +10,10 @@
  * Usage:  cd server && node scripts/seed-crm-demo.js [--email=user@x] [--leads=80]
  *         (default email: testuser@luminaris.test)
  */
+if (process.env.NODE_ENV === 'production') {
+  console.error('seed-crm-demo recusado: NODE_ENV=production. Este seed grava dados de demonstração; não roda em produção.');
+  process.exit(2);
+}
 const { PrismaClient } = require('../generated/prisma');
 const prisma = new PrismaClient();
 
