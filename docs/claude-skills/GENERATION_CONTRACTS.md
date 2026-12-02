@@ -1,6 +1,9 @@
 # Generation Contracts
 
 > Regras cross-cutting de arquitetura e qualidade (gate) vivem em `.claude/skills/_ARCHITECTURE-CONTRACT.md`. Este arquivo cobre apenas o scaffolding (paths/nomes) por camada.
+>
+> Regras de gate por camada que vieram das skills `*-generator` arquivadas em 29/11/2026 (texto literal, com o ID original) ficam em arquivos irmãos, para ler só o da camada tocada:
+> - Backend, em `GENERATION_RULES_BACKEND.md`: Controller · DTO · Policy · Prisma Model · Repository · Test Suite · CRUD Resource (slice) · Fullstack Feature (slice) · Job / Seed.
 
 ## Backend Route Contract
 
@@ -13,6 +16,7 @@
 
 ## Backend Controller Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_BACKEND.md` § Controller
 - File: `server/src/controllers/<Resource>Controller.ts`
 - Exports: Named async functions only — no default export
 - Signature: `async (req: Request, res: Response) => { ... }`
@@ -46,6 +50,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Backend Repository Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_BACKEND.md` § Repository
 - File: `server/src/features/<resource>/repositories/<Resource>Repository.ts`
 - Interface: `server/src/features/<resource>/repositories/I<Resource>Repository.ts`
 - Pattern: `export class <Resource>Repository implements I<Resource>Repository { ... }`
@@ -57,6 +62,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Backend Policy Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_BACKEND.md` § Policy
 - File: `server/src/features/<resource>/policies/<Resource>Policy.ts`
 - Interface: `server/src/features/<resource>/policies/I<Resource>Policy.ts`
 - Pattern: `export class <Resource>Policy implements I<Resource>Policy { canXxx(actor: IUser | null, targetId?: string): boolean {} }`
@@ -67,6 +73,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Backend DTO Contract
 
+- Gate rules (IDs das skills arquivadas): `GENERATION_RULES_BACKEND.md` § DTO
 - File: `server/src/features/<resource>/dtos/<Resource>Dto.ts`
 - Pattern: One file per resource with Create, Update, and Read schemas
 - OpenAPI JSDoc: `@openapi components: schemas: <Name>:` comment block above each schema
