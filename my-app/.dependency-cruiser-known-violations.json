@@ -1396,15 +1396,6 @@
   },
   {
     "type": "dependency",
-    "from": "pages/users/login.tsx",
-    "to": "lib/services/auth.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "pages/users/signup.tsx",
     "to": "lib/services/auth.service.ts",
     "rule": {
