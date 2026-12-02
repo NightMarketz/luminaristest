@@ -1,7 +1,7 @@
 // node --test scripts/lacunas.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar,
   idLivre, integradosDosTitulos, triar, validarLocal,
+  marcaDaPosse, posseDe, quemDaPosse, validarPosse,
+  IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA,
   VERSAO,
 } from './lacunas.mjs';
 
@@ -363,4 +365,79 @@ test('idLivre sorteia de novo quando o nome já existe na pasta', () => {
   const sorteios = ['aaaa', 'aaaa', 'bbbb'];
   assert.equal(idLivre(dir, '20261125-120000', () => sorteios.shift()), 'L-20261125-120000-bbbb');
   assert.throws(() => idLivre(dir, '20261125-120000', () => 'aaaa'), /sem id livre/);
+});
+
+// ── D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE · mecânica M1..M7 (BRIEF docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md) ──
+// Relógio fixo no meio do dia: os testes de "hoje" e de prazo não dependem do fuso da máquina nem do CI.
+const T0 = new Date('2026-12-02T15:00:00Z');
+const horas = (h, de = T0) => new Date(+de + h * 3_600_000);
+const registro = (dir, id) => JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'));
+const regravar = (dir, l) => writeFileSync(join(dir, `${l.id}.json`), JSON.stringify(l, null, 2));
+const posseValida = { ferramenta: 't3', rotina: 'linha', sessao: 'sessão A', desde: T0.toISOString(), ate: horas(PRAZO_POSSE_H).toISOString(), modo: 'sessao' };
+
+test('M1 contrato: validarPosse aceita a Posse do BRIEF §4 e recusa cada campo fora dele', () => {
+  assert.deepEqual(validarPosse({ ...posseValida, extra: 1 }), posseValida, 'campo a mais não passa adiante');
+  assert.deepEqual(validarPosse({ ...posseValida, ferramenta: 'desktop', modo: 'correcao' }), { ...posseValida, ferramenta: 'desktop', modo: 'correcao' });
+  const ruins = [['ferramenta', 'cursor'], ['rotina', ''], ['rotina', 'a/b'], ['rotina', 'a:b'], ['sessao', '  '], ['sessao', 7],
+    ['desde', 'ontem'], ['ate', 'amanhã'], ['ate', T0.toISOString()], ['modo', 'leitura']];
+  for (const [campo, valor] of ruins) assert.throws(() => validarPosse({ ...posseValida, [campo]: valor }), /posse inválida/, `${campo}=${valor}`);
+  assert.throws(() => validarPosse(null), /posse inválida/);
+  assert.equal(quemDaPosse(posseValida), 't3/linha: sessão A');
+  assert.equal(marcaDaPosse(posseValida), `t3/linha: sessão A · desde ${T0.toISOString()}`);
+  assert.equal(marcaDaPosse({ ...posseValida, modo: 'correcao' }), `t3/linha: correção sessão A · desde ${T0.toISOString()}`);
+  // os números do dono (D-2026-12-02): mudar um deles é decisão, não refatoração
+  assert.deepEqual([TETO_DESPACHOS, PRAZO_POSSE_H, TETO_SESSOES_DIA, LIMITE_LOTE, IDADE_LOTE_D], [3, 12, 8, 5, 2]);
+});
+
+test('M1 compatibilidade: registro sem posse lê; a marca posta por cópia antiga vale como posse implícita de 12 h', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  assert.equal(l.posse, undefined);
+  assert.equal(posseDe(l, dir, T0), null, 'aberta não tem posse');
+  // `set --estado em-sessao` de cópia antiga: sem trava e sem campo
+  const reg = registro(dir, l.id);
+  reg.estado = 'em-sessao'; reg.destino = 'sessão do maestro';
+  reg.historico.push({ em: T0.toISOString(), estado: 'em-sessao', destino: 'sessão do maestro' });
+  let p = posseDe(reg, dir, horas(1));
+  assert.deepEqual([p.implicita, p.viva, p.modo, p.desde, p.ate, p.sessao], [true, true, 'sessao', T0.toISOString(), horas(12).toISOString(), 'sessão do maestro']);
+  assert.equal(posseDe(reg, dir, horas(12.5)).viva, false, 'passou de 12 h');
+  // a marca da ponte (OPS-007 item 8 de 02/12) diz quem é
+  reg.destino = `desktop/linha: sessão B · desde ${T0.toISOString()}`;
+  assert.equal(quemDaPosse(posseDe(reg, dir, horas(1))), 'desktop/linha: sessão B');
+  // correção sobre PR que já existe: a marca fica em em-pr e traz a própria data
+  reg.estado = 'em-pr'; reg.pr = '10'; reg.destino = `t3/linha: correção sessão C · desde ${T0.toISOString()}`;
+  p = posseDe(reg, dir, horas(1));
+  assert.deepEqual([p.modo, p.viva, quemDaPosse(p)], ['correcao', true, 't3/linha: sessão C']);
+  assert.equal(posseDe(reg, dir, horas(13)).viva, false);
+  reg.destino = 'PR #10 aberto (sincronizar)';
+  assert.equal(posseDe(reg, dir, horas(1)), null, 'em-pr sem marca de correção não tem posse');
+});
+
+test('M1: a trava <id>.<n>.posse é a autoridade, o registro confirma, e trava sem confirmação é órfã', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  writeFileSync(join(dir, `${l.id}.1.posse`), JSON.stringify(posseValida));
+  // o `tomar` criou a trava e ainda não gravou o registro: vale durante a carência
+  assert.equal(posseDe(registro(dir, l.id), dir, horas(0.005)).viva, true);
+  assert.equal(posseDe(registro(dir, l.id), dir, horas(0.1)), null, 'passou a carência e o registro não confirmou: órfã');
+  const reg = { ...registro(dir, l.id), estado: 'em-sessao', posse: posseValida };
+  const p = posseDe(reg, dir, horas(5));
+  assert.deepEqual([p.viva, p.n, p.implicita, p.sessao], [true, 1, undefined, 'sessão A']);
+  assert.equal(posseDe(reg, dir, horas(12.5)).viva, false);
+  // cópia antiga devolveu a lacuna a `aberta` e deixou trava e campo: o registro já viu a trava, não é tomada em curso
+  assert.equal(posseDe({ ...reg, estado: 'aberta' }, dir, horas(0.005)), null);
+  // a trava de maior número manda
+  writeFileSync(join(dir, `${l.id}.2.posse`), JSON.stringify({ ...posseValida, sessao: 'sessão Z', desde: horas(1).toISOString(), ate: horas(13).toISOString() }));
+  assert.equal(posseDe({ ...reg, posse: { ...posseValida, desde: horas(1).toISOString() } }, dir, horas(2)).sessao, 'sessão Z');
+  // versão antiga e nova do `listar` só leem `.json`: trava e temporário de gravação não viram lacuna
+  writeFileSync(join(dir, `${l.id}.json.tmp-1-abc`), '{');
+  assert.deepEqual(listar(dir).map((x) => x.id), [l.id]);
+});
+
+test('M1: mudar grava por arquivo temporário + rename e não deixa resto na pasta', () => {
+  const dir = nova();
+  const l = adicionar(base, dir);
+  mudar(l.id, { estado: 'com-dono', destino: 'pergunta' }, dir);
+  assert.deepEqual(readdirSync(dir), [`${l.id}.json`]);
+  assert.equal(registro(dir, l.id).estado, 'com-dono');
 });

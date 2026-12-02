@@ -59,13 +59,13 @@
 //   node scripts/lacunas.mjs list [--abertas] --prioridade <P0|P1|P2|P3|meta|sem|atrasada>
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 9;
+export const VERSAO = 10;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -94,6 +94,20 @@ export const CLASSES_DE_DANO = ['defeito', 'debito'];
 export const campoDoNivel = (classe) => (CLASSES_DE_DANO.includes(classe) ? 'gravidade' : 'impacto');
 export const PRAZO_DIAS = { P0: 1, P1: 7, P2: 30 };
 export const EIXOS = ['dominio', 'gravidade', 'impacto', 'exposicao', 'deteccao', 'certeza', 'gatilhos'];
+// Regra de despacho da Linha (dono, 02/12 — D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE; mecânica M1..M7 do BRIEF
+// docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md). Decide se a rotina abre sessão, como o heavy-slot decide a
+// vaga: não julga código nem barra merge.
+export const TETO_DESPACHOS = 3;    // despachos a sessão por lacuna; o 4º `tomar` manda a com-dono
+export const PRAZO_POSSE_H = 12;    // horas até a posse vencer
+export const TETO_SESSOES_DIA = 8;  // sessões por dia de uma rotina (`pulso --rotina`)
+export const LIMITE_LOTE = 5;       // itens `aprovar-merge` abertos na fila do dono
+export const IDADE_LOTE_D = 2;      // dias do item mais velho; acima de um dos dois a rotina só drena
+export const FERRAMENTAS = ['desktop', 't3'];
+export const MODOS_POSSE = ['sessao', 'correcao'];
+// O estado em que cada modo de posse vale: sessão nova marca `em-sessao`; correção sobre PR que já existe fica em `em-pr`.
+const ESTADO_DO_MODO = { sessao: 'em-sessao', correcao: 'em-pr' };
+// Janela em que a trava recém-criada vale sem o registro confirmar: o `tomar` cria a trava e só depois grava o JSON.
+const CARENCIA_TOMADA_MS = 60_000;
 
 export const nivelDe = (l) => (NIVEIS.includes(l[campoDoNivel(l.classe)]) ? l[campoDoNivel(l.classe)] : null);
 // G5 = nit/estilo: na caixa, fora da contagem.
@@ -176,7 +190,114 @@ export function pasta() {
   return join(resolve(common), 'lacunas');
 }
 
-function ler(dir, id) { return JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8')); }
+const dormir = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// Outra cópia do script (v9 e anteriores) grava o registro sem troca atômica: leitura no meio da escrita vê JSON
+// cortado. Tenta de novo antes de falhar; arquivo que não existe falha na hora.
+function ler(dir, id) {
+  for (let i = 0; ; i++) {
+    const txt = readFileSync(join(dir, `${id}.json`), 'utf8');
+    try { return JSON.parse(txt); } catch (e) { if (i >= 5) throw e; dormir(20); }
+  }
+}
+
+// Grava o registro por arquivo temporário + rename: quem lê em paralelo vê o registro antigo ou o novo, nunca a metade.
+// O temporário não termina em `.json` (o `listar` de qualquer versão o ignora).
+function gravar(dir, l) {
+  const alvo = join(dir, `${l.id}.json`);
+  const tmp = `${alvo}.tmp-${process.pid}-${randomBytes(3).toString('hex')}`;
+  writeFileSync(tmp, JSON.stringify(l, null, 2));
+  for (let i = 0; ; i++) {
+    try { renameSync(tmp, alvo); return; } catch (e) {
+      // Windows: rename sobre arquivo que outro processo está lendo dá EPERM/EBUSY/EACCES por instantes
+      if (i >= 50 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) { rmSync(tmp, { force: true }); throw e; }
+      dormir(10);
+    }
+  }
+}
+
+// ── Posse (M1) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Quem está com a lacuna é um campo próprio, `posse`, separado de `estado` (assim a correção sobre `em-pr` também tem
+// dono). A trava é o arquivo `<id>.<n>.posse`, criado com `wx` pelo `tomar`; o campo `posse` do registro é o espelho.
+// `<n>` é o número do despacho: retomar posse vencida cria a trava seguinte em vez de apagar a velha (apagar e recriar
+// deixaria dois ganharem), e versão antiga do script não enxerga o arquivo (o `listar` só lê `.json`).
+export function validarPosse(p) {
+  const erro = (m) => { throw new Error(`posse inválida: ${m}`); };
+  if (!p || typeof p !== 'object') erro('não é objeto');
+  if (!FERRAMENTAS.includes(p.ferramenta)) erro(`ferramenta ${p.ferramenta} (use ${FERRAMENTAS.join(' · ')})`);
+  for (const k of ['rotina', 'sessao']) if (typeof p[k] !== 'string' || !p[k].trim()) erro(`${k} vazio`);
+  if (/[:/\s]/.test(p.rotina)) erro(`rotina "${p.rotina}" (sem espaço, ":" nem "/")`);
+  for (const k of ['desde', 'ate']) if (typeof p[k] !== 'string' || Number.isNaN(Date.parse(p[k]))) erro(`${k} não é data ISO`);
+  if (!(Date.parse(p.ate) > Date.parse(p.desde))) erro('ate não é depois de desde');
+  if (!MODOS_POSSE.includes(p.modo)) erro(`modo ${p.modo} (use ${MODOS_POSSE.join(' · ')})`);
+  return { ferramenta: p.ferramenta, rotina: p.rotina, sessao: p.sessao, desde: p.desde, ate: p.ate, modo: p.modo };
+}
+
+export const quemDaPosse = (p) => `${p.ferramenta}/${p.rotina}: ${p.sessao}`;
+// A marca que vai ao `destino` e ao `historico`, no formato da ponte (OPS-007 item 8 de 02/12): versão antiga do
+// script e a contagem derivada leem a mesma coisa.
+export const marcaDaPosse = (p) => `${p.ferramenta}/${p.rotina}: ${p.modo === 'correcao' ? 'correção ' : ''}${p.sessao} · desde ${p.desde}`;
+const RE_MARCA = /^(desktop|t3)\/([^:/\s]+): (correção )?(.*?) · desde (\S+)$/;
+
+// Travas na pasta: id → [{ n, arquivo }] em ordem crescente de n.
+function travas(dir) {
+  const m = new Map();
+  let nomes = [];
+  try { nomes = readdirSync(dir); } catch { return m; }
+  for (const nome of nomes) {
+    const x = /^(.+)\.(\d+)\.posse$/.exec(nome);
+    if (x) m.set(x[1], [...(m.get(x[1]) ?? []), { n: Number(x[2]), arquivo: join(dir, nome) }]);
+  }
+  for (const v of m.values()) v.sort((a, b) => a.n - b.n);
+  return m;
+}
+
+// O conteúdo de uma trava. Recém-criada pode estar vazia (o `wx` cria e depois escreve): espera um pouco.
+function lerTrava(arquivo) {
+  for (let i = 0; i < 6; i++) {
+    let txt;
+    try { txt = readFileSync(arquivo, 'utf8'); } catch { return null; }
+    try { return validarPosse(JSON.parse(txt)); } catch { dormir(20); }
+  }
+  return null;
+}
+
+// A posse da lacuna agora, ou null. Fontes, nesta ordem:
+//   1. a trava de maior número, se o registro a confirma (`posse.desde` igual e estado do modo) ou se acabou de ser
+//      criada (carência: o `tomar` ainda não gravou o registro);
+//   2. sem trava válida, a marca legada: `em-sessao` posta por `set` de cópia antiga vale como posse implícita desde a
+//      última transição, e a marca de correção da ponte em `em-pr` vale desde a data que ela traz.
+// Devolve { ...Posse, viva, n?, implicita? }: `viva` = `ate` no futuro. Trava que o registro não confirma depois da
+// carência é órfã (sessão que morreu no meio do `tomar`, ou cópia antiga que moveu a lacuna) e não é posse.
+export function posseDe(l, dir, agora = new Date(), mapa = travas(dir)) {
+  const t = (mapa.get(l.id) ?? []).at(-1);
+  if (t) {
+    const p = lerTrava(t.arquivo);
+    let idade = p ? agora - new Date(p.desde) : Infinity;
+    if (!p) { try { idade = Date.now() - statSync(t.arquivo).mtimeMs; } catch { /* sumiu: não é posse */ } }
+    // o registro já traz esta trava: o `tomar` terminou, e a carência não se aplica (se o estado saiu do modo, é órfã)
+    const jaGravada = !!p && l.posse?.desde === p.desde;
+    const emTomada = !jaGravada && idade >= 0 && idade < CARENCIA_TOMADA_MS;
+    const confirmada = jaGravada && l.estado === ESTADO_DO_MODO[p.modo];
+    if (p && (confirmada || emTomada)) return { ...p, n: t.n, viva: new Date(p.ate) > agora };
+    // ilegível e recente: alguém está no meio do `tomar`
+    if (!p && emTomada) {
+      return { ferramenta: '?', rotina: '?', sessao: '(tomada em andamento)', desde: agora.toISOString(),
+        ate: new Date(+agora + CARENCIA_TOMADA_MS).toISOString(), modo: 'sessao', n: t.n, viva: true };
+    }
+  }
+  const implicita = (desdeIso, quem, modo) => {
+    const ate = new Date(+new Date(desdeIso) + PRAZO_POSSE_H * 3_600_000);
+    return { ...quem, desde: desdeIso, ate: ate.toISOString(), modo, implicita: true, viva: ate > agora };
+  };
+  const marca = RE_MARCA.exec(String(l.destino ?? ''));
+  const quem = marca
+    ? { ferramenta: marca[1], rotina: marca[2], sessao: marca[4] }
+    : { ferramenta: '?', rotina: '?', sessao: String(l.destino ?? '').trim() || '(sem destino)' };
+  if (l.estado === 'em-sessao') return implicita(desde(l).toISOString(), quem, 'sessao');
+  if (l.estado === 'em-pr' && marca?.[3] && !Number.isNaN(Date.parse(marca[5]))) return implicita(new Date(marca[5]).toISOString(), quem, 'correcao');
+  return null;
+}
 
 export function listar(dir = pasta(), { abertas = false } = {}) {
   let nomes = [];
@@ -447,7 +568,7 @@ export function mudar(id, { estado, destino, pr, classe }, dir = pasta(), agora 
   const semTransicao = estado === l.estado && classe === undefined;
   l.estado = estado; l.destino = destino;
   l.historico.push({ em: agora.toISOString(), estado, destino, ...(l.pr ? { pr: l.pr } : {}), ...(classe ? { classe } : {}), ...(semTransicao ? { semTransicao: true } : {}) });
-  writeFileSync(join(dir, `${id}.json`), JSON.stringify(l, null, 2));
+  gravar(dir, l);
   return l;
 }
 
@@ -477,7 +598,7 @@ export function classificar(id, campos, dir = pasta(), agora = new Date()) {
     l.admitida = { em: agora.toISOString(), motivo: String(motivo) };
   }
   l.classificacoes = [...(l.classificacoes ?? []), { em: agora.toISOString(), mudou, motivo: String(motivo) }];
-  writeFileSync(join(dir, `${id}.json`), JSON.stringify(l, null, 2));
+  gravar(dir, l);
   return l;
 }
 
