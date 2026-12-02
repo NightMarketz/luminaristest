@@ -1,7 +1,7 @@
 # Luminaris — Orientação do Agente
 
 Monorepo: `server/` (Express + Prisma, **camadas estritas**) e `my-app/` (Next.js Pages Router).
-As regras detalhadas vivem nos docs abaixo — este raiz mantém o índice ativo (teto F-3.2 ≤ 120 linhas). O texto integral de cada regra resumida aqui está em `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md` (em divergência, vale o detalhe); arquivo citado sem caminho vive em `docs/operating-manual/` (decisões `D-…` em `docs/plano/decisoes/`, prompts em `.claude/prompts/`):
+As regras detalhadas vivem nos docs abaixo — este raiz mantém o índice ativo (teto F-3.2 ≤ 120 linhas). O texto integral de cada regra resumida aqui está em `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md` (em divergência, vale o detalhe); arquivo citado sem caminho vive em `docs/operating-manual/` (decisões `D-…` em `docs/plano/decisoes/`, prompts em `.claude/prompts/`, ADR em `docs/adr/`, `_OPERATING-GATES.md` em `.claude/skills/`, `AGENTS.md` na raiz; `legal.py`, `vault-search.mjs`, `cbm_compact.py` e os `*_ptc.py` são ferramentas da máquina, fora do repositório):
 
 - **Plano (`docs/plano/`):** gere/leia `docs/plano/_INDEX.md` (`node scripts/plano-vault.mjs index`; não versionado) → nota do nó → trilho/rejeitada linkada (`docs/plano/README.md`). **Não abra `docs/SDD-LUMINARIS.md` inteiro**; "master map §N" resolve em `docs/plano/_ANCORAS.md`.
 - **Memória durável (ObsidianVault + auto-memória, mesmo peso — `AGENTS.md`):** pre-flight em `c:\Users\smurf\ObsidianVault\30 Projects\Luminaris\MEMORY.md` + `vault-search.mjs` (`vault_ptc.py` local).
@@ -33,7 +33,7 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 ## Antes de escrever código e como propor solução
 1. **Confira se o canônico já existe antes de criar** — por Grep e leitura; para pergunta estrutural, `cbm_compact.py` / codebase-memory é ferramenta disponível, não passo obrigatório (dono, 2026-11-10). `[CBM-001]` o grafo localiza, não prova — confirme no arquivo/teste (`CLAUDE-RAIZ-DETALHE.md`).
 2. **Reuse o canônico (§0)** e respeite **Route→Controller→Service→Repository→Prisma (+ Policy)**, Factory, DTO Zod e soft-delete (contrato prevalece).
-3. **Solução estrutural (`D-2026-11-21`):** proponha e recomende sempre a opção estrutural (ou versão incremental dela); remendo só como contenção declarada na caixa (`CLAUDE-RAIZ-DETALHE.md`).
+3. **Solução estrutural (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL`):** proponha e recomende sempre a opção estrutural (ou versão incremental dela); remendo só como contenção declarada na caixa (`CLAUDE-RAIZ-DETALHE.md`).
 
 ## Gates rápidos
 - `cd server && npx tsc --noEmit` · `cd my-app && npx tsc --noEmit` (nunca avance vermelho) · `neutral-*` (nunca `zinc-*`), `rounded-2xl`/`3xl`, zero `any` evitável.
@@ -44,9 +44,9 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 - **Sessão e cliente:** limite ~180k tokens (ou pausa >60m com >150k) → feche etapa com handoff e abra sessão nova. Use **CLI puro / `sdk-ts`** (`~30k–39k` de prefixo) quando não precisar de `Artifact`/`Visualize`/Chrome (`t3-code` fica em `~80,9k` vs `~89,9k–110,3k` do `claude-desktop`).
 - **Leitura e PTC local (`Shared/frota/PTC-GUIA.md`):** nunca releia arquivo grande já no contexto nem encadeie `Read`/`Grep` inteiros. Use `python "C:/Users/smurf/OpenBot/Shared/frota/luminaris_ptc.py" resumo|lacunas|pacote|pr-check` em vez de `lacunas.mjs list --json`, e `cbm_compact.py outline|ler|contexto --budget 1200` antes de `Read` (`offset`/`limit <= 120`).
 - **Modelos e papéis (`.claude/agents/`):** `implementador` (**Sonnet**), `planejador` (**Fable**), `classificador` e qualquer subagente de busca/leitura cega/coleta (**Haiku**), `revisor-independente` (**Opus**, obrigatório em PR fiscal/contábil/arquitetural); `test/build` mecânico em **Sonnet**.
-- **Máquina (`D-2026-11-04`):** worktree nova usa `node scripts/worktree-deps.mjs` (nunca `npm ci`); remova só com `git worktree remove` (nunca `rm -rf`). Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
+- **Máquina (`D-2026-11-04-RECURSOS-LOCAIS`):** worktree nova usa `node scripts/worktree-deps.mjs` (nunca `npm ci`); remova só com `git worktree remove` (nunca `rm -rf`). Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
 
-## Merge, branch longa (`D-2026-11-25`) e turnos
+## Merge, branch longa (`D-2026-11-25-BRANCH-LONGA-E-TURNOS`) e turnos
 - `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → `revisor-independente` (só código) e **lote diário** (exceção Faixa 1 em `D-2026-11-10-FAIXA1-MERGE-LIVRE.md`).
 - Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); turno noite = `revisor-noturno.md` (02:00); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 

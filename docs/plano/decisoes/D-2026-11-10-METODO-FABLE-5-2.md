@@ -21,7 +21,7 @@ literais nem a medição. Onde o texto abaixo diz "neste PR", é o #1223. O que 
 1. **O #1223 fechou sem merge em 28/11** (reprovado na revisão da noite e em conflito com a `main` em 5 arquivos). O
    que ele trazia foi replanejado em [METODO-REGUA-DE-MERGE-brief.md](../../operating-manual/METODO-REGUA-DE-MERGE-brief.md),
    que o substitui.
-2. **As respostas 2, 3 e 4 entram pela fase 1 do BRIEF** (MR-1 a MR-7). Na `main` desde 02/12: pausa só em fork real
+2. **As respostas 2, 3 e 4 entram pela fase 1 do BRIEF** (MR-1 a MR-7). Escritos em 02/12, no PR das regras (valem quando ele entrar na `main`): pausa só em fork real
    (MR-2), cbm como ferramenta disponível (MR-3) e geradoras congeladas (MR-6). O resto da aposentadoria de retornos e
    PROVA (MR-4) vai em PR próprio, porque apaga script. "Teste e fix num PR só" (MR-5) espera o fork F-MR-6, e a emenda
    de papéis e modelos (MR-7) espera o F-MR-7.
