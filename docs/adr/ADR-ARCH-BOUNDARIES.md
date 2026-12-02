@@ -108,6 +108,9 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | U5 | nada importa de `server/` | 0 |
 | U6 | produção não importa teste | 0 |
 | U7 | sem ciclo de import | 4 |
+| U10 | em `pages/` e `features/`, só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01) | — (regra de 01/12: 164) |
+
+`U8` e `U9` estão reservadas pelo `ADR-MODULE-BOUNDARIES` (`components/` sem serviço de domínio; feature via `index`).
 
 **Ponto cego declarado:** `fetch()` cru é global, não import — o dependency-cruiser **não** o vê. Em 13/10 havia 24 chamadas em `features/`/`components/` (fora `features/dev/`). Mecanizar isso é regra ESLint (`no-restricted-globals`), fatia própria.
 
@@ -119,10 +122,44 @@ contagem de 13/10) → **27 marcados `DEBT: fetch`** e declarados no bloco `debt
 `no-restricted-globals`/`-properties` como regra de camada). Só encolhe. Prova de que morde: sem os marcadores, o
 lint gate dá exit 1 com exatamente esses 27. Fica fora: `lib/context/AuthContext.tsx` (2 `fetch` em `lib/`).
 
+**Emenda 2026-12-01 (dono, chat: "Regra estrita, em etapas"; "ratifico os recomendados nos 7 forks, executa o PR-0") —
+hook entre a tela e o serviço (`U10-view-via-hook`).** O Contrato §3 passa a dizer que, em `pages/` e `features/`, só
+hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`; lacuna
+`L-20261202-002834-7c3a`.
+
+- **Regra:** `from` = `^(pages|features)/`, fora teste e fora hook (`(^|/)use[A-Z][^/]*\.tsx?$`, em qualquer pasta);
+  `to` = `^lib/services/` com `dependencyTypesNot: ['type-only']`. `import type { X }` e `import { type X }` saem
+  `type-only` e ficam livres; import misto (`import { svc, type X }`) é aresta de valor. `components/` compartilhado
+  fica com a `U8` do `ADR-MODULE-BOUNDARIES`.
+- **Baseline antes/depois** (`main` em `dc761644c`): 23 → **187**. `U10`: 0 → **164 arestas em 122 arquivos**. `U2` 1,
+  `U3` 18 e `U7` 4 não mudam; o diff do baseline só acrescenta entradas `U10` (1476 linhas a mais, 0 a menos).
+  `features/dev/seed/**` não é isento (F-VH-3 a): a aresta dele está no baseline.
+- **Prova de que morde** (01/12, condição que falha; cada plantio revertido depois):
+  - antes da regra: `npm run check:arch` exit 0, "no dependency violations found (977 modules, 2889 dependencies
+    cruised)", "23 known violations ignored";
+  - regra ligada, sem baseline: exit 187, "187 dependency violations (187 errors, 0 warnings)", 164 com `U10-view-via-hook`;
+  - regra ligada, com baseline: exit 0, "187 known violations ignored";
+  - `import { UserService } from '../lib/services/user.service'` plantado em `pages/index.tsx` → exit 1,
+    `error U10-view-via-hook: pages/index.tsx → lib/services/user.service.ts`, "1 dependency violations (1 errors, 0 warnings)";
+  - o mesmo import num auxiliar novo `features/crm/plantioU10.ts` (fora de `components/`) → exit 1, mesma regra;
+  - `import type { KitInstallationView } from '../lib/services/accountingKit.service'` em `pages/index.tsx` → exit 0;
+    na forma `import { type KitInstallationView }` → exit 0;
+  - contraprova: o import de valor num hook novo `features/crm/usePlantioU10.ts` → exit 0 (e
+    `features/accounting/hooks/useUnitKit.ts`, que já importa serviço, não tem entrada no baseline).
+- **Trava do "só encolhe" (F-VH-4 a):** `scripts/baseline-so-encolhe.mjs`, passo "Baseline da U10 só encolhe" no job
+  `frontend` do CI, logo depois do `check:arch`, em `pull_request` e `merge_group`. Compara a **contagem** de entradas
+  `U10` do baseline do checkout com a da ponta da base. Cresceu → falha, nomeando as arestas novas. Base ilegível →
+  falha, não pula. Base ainda sem a regra (o PR que a cria) → dispensa impressa. Teste:
+  `node --test scripts/baseline-so-encolhe.test.mjs`. **Só a `U10`:** `U1`–`U7` e o `server/` seguem por convenção
+  (§3) — lacuna `L-20261202-014355-7fff`.
+- **O que a trava não pega** (declarado): trocar uma aresta por outra mantendo a contagem, e mover ou renomear arquivo
+  regenerando o baseline. Para os dois, o que segura continua sendo o diff do baseline no PR e o `CODEOWNERS` do
+  arquivo. Comparar aresta a aresta é mais do que o F-VH-4 ratificou; fica na mesma lacuna.
+
 ## 3. Mecânica do gate
 
 - `npm run check:arch` (em `server/` e `my-app/`) — `depcruise … --ignore-known .dependency-cruiser-known-violations.json`. Exit ≠ 0 só com violação fora do baseline.
-- `npm run check:arch:baseline` — regenera o baseline. **Só ao PAGAR dívida** (o arquivo encolhe). Regenerar para engolir violação nova é burlar o gate; o diff do baseline aparece no PR.
+- `npm run check:arch:baseline` — regenera o baseline. **Só ao PAGAR dívida** (o arquivo encolhe). Regenerar para engolir violação nova é burlar o gate; o diff do baseline aparece no PR. Para a `U10` do `my-app` há trava no CI (emenda 2026-12-01, §2).
 - `npm run check:dead` (knip, `--no-exit-code`) e `npm run check:dup` (jscpd, `--exitCode 0`) — CI com `continue-on-error`. Promover a bloqueante = decisão nova.
 - Prova de que o gate morde (13/10, condição que falha): controller plantado importando `PayableRepository` → `L2` exit 1; componente plantado importando `api-client` → `U1` exit 1; arquivo em `dynamicTables/services/` importando `PostingService` → `B1` exit 1. Sem o plantio: exit 0 com "35/18 known violations ignored".
 
@@ -131,6 +168,8 @@ Números de referência em 13/10 (relatório, não meta): duplicação server 3,
 ## 4. Exceção à regra ⛔ do CLAUDE.md raiz
 
 A regra "não monte aparato de auditoria novo — nem gate" (bancada desligada em 2026-08-09) foi levantada no checkpoint. Decisão do dono (chat, 13/10): **exceção explícita** — gate estático que lê o código (como o `tsc` e o lint de camada) é ferramenta de produtividade, não bancada de auditoria (rodada/revisor). A exceção cobre **este** gate; não reabre a bancada nem autoriza revisor/rodada nova.
+
+Idem (dono, chat, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): **um** passo a mais no job que já roda o `check:arch` do `my-app`, comparando a contagem de entradas `U10` do baseline com a da base do PR (`scripts/baseline-so-encolhe.mjs`). Cobre só a `U10`; não é rodada nem revisor, e não se estende a outra regra sem decisão nova.
 
 ## 5. Mudar uma fronteira
 
