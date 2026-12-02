@@ -171,6 +171,15 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
 5. **Exceção sempre permitida:** trabalho que **drena** a fila (rodar um gate, resolver conflito, consertar
    um PR aberto, mergear). Isso é higiene, não frente nova.
 6. Escreva o **estado da fila** no relatório final (artefato — pareia com o gate 5 de OPS-001).
+7. **Rotina que despacha (Maestro, Linha de defeitos): a fila do lote tem número** (dono, 02/12/2026,
+   `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`). A fila do lote são os itens `aprovar-merge` abertos
+   na fila do dono (`<git-common-dir>/turno/dono-*.md`). Com **mais de 5** itens, **ou** com o mais velho parado há
+   **mais de 2 dias**, a rotina entra em modo **só drena**: corrige PR com FAIL ou check vermelho (item 5) e **não abre
+   sessão para lacuna `aberta`**. Nesse modo, o relatório da rotina abre com
+   `FILA DO LOTE: <n>/5 · mais velho há <d> dias`, logo abaixo da linha `LACUNAS NA CAIXA` (OPS-007 item 4).
+   **Para a rotina que despacha, esta é a contagem que governa:** o "relate a fila em vez de rotear" do item 4 vira o
+   modo só drena; o "≥3 itens não-landados" do item 4 segue valendo para a sessão que quer abrir frente nova fora dela. O lote segue diário e sem hora marcada: a consequência do atraso é
+   este item, não um aviso a mais. É regra de despacho, como `scripts/heavy-slot.cjs`: não julga código nem barra merge.
 
 **Evidência própria (n=1, sessão 2026-07-15).** O debate de personas do início da sessão já diagnosticou
 "o gargalo é validação humana, não falta de código" — e o diagnóstico virou **memória**. Nada o **gateou**:
@@ -260,6 +269,37 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    qualidade o `add` só avisa, para não perder o registro). Ao abrir o PR, `set <id> --estado em-pr --pr <n>` (sem
    `--pr` o script recusa); no merge, `lacunas.mjs sincronizar` resolve o que o PR tocou. Parada é tempo no estado atual
    (`aberta` 3 d, `em-sessao` 2 d, `com-dono` 3 d, `em-pr` 7 d): `list --paradas` lista e o resumo do dia dá o motivo.
+7. **Teto de tentativas e de sessões** (dono, 02/12/2026, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE`). Uma lacuna recebe no
+   máximo **3 despachos** a sessão (o primeiro e duas correções); conta-se no `historico` do `show <id>`: entradas
+   `em-sessao` sem `semTransicao`, mais as marcas de correção do item 8, isto é, entradas cujo destino **começa** por
+   `<ferramenta>/<rotina>: correção` (a devolução por posse vencida não zera nem soma: a sessão que morreu já está
+   contada, e um destino `posse vencida: …` nunca é marca). Pedido de 4º despacho **não
+   abre sessão**: `set <id> --estado com-dono --destino "teto de tentativas (3): <o que cada tentativa deixou>"` e um
+   item na fila do dono (skill `fila-do-dono`, tipo `outro`, título "teto de tentativas"), com "replanejar com o
+   planejador" como opção recomendada. A Linha de defeitos abre no máximo **8 sessões por dia**, contadas na caixa: entradas do
+   `historico` com a data de hoje cujo destino começa por `desktop/linha:` ou `t3/linha:` (`list --json`; a rotina não
+   guarda memória entre execuções). No teto, a execução não
+   despacha, escreve `TETO DO DIA: 8/8` no relatório e mantém um item por dia na fila do dono. Gasto em dinheiro é
+   **medido, não teto**: nada o lê na hora do despacho.
+8. **Uma lacuna, uma sessão: posse com prazo de 12 h** (mesma decisão). Vale por lacuna, para qualquer ferramenta e
+   qualquer rotina (Desktop, T3, Maestro, Linha, sessão do dono).
+   - **Marca com dono:** `--destino "<ferramenta>/<rotina>: <sessão> · desde <ISO>"` (`desktop` ou `t3`).
+   - **Marca e relê:** `show <id>` antes; depois do `set <id> --estado em-sessao`, releia e **só abra a sessão se o
+     destino gravado for o seu**. Perdeu: não abre, e não desfaz a marca do outro (o `set` de hoje não recusa o segundo
+     `em-sessao`, só regrava o destino).
+   - **Correção sobre PR que já existe não usa `em-sessao`** (o `sincronizar` a troca por `em-pr` e apaga a marca): marque
+     com `set <id> --estado em-pr --pr <n> --destino "<ferramenta>/<rotina>: correção <sessão> · desde <ISO>"`. Marca
+     de correção com menos de 12 h quer dizer sessão viva: não abra outra.
+   - **Posse vencida:** marca com mais de **12 h** e sem PR novo. Qualquer rotina devolve a lacuna a `aberta` com
+     `--destino "posse vencida: <destino antigo>"` (ou regrava a marca de correção), e a tentativa vencida **continua
+     contando** no item 7. O prazo de 2 dias do item 6 continua sendo o de listar como parada.
+   - **Quem procura a marca vencida:** a rotina que despacha, no começo de cada execução, logo depois do
+     `sincronizar`. Lê `list --json` e aplica a devolução a toda lacuna `em-sessao`, e a toda `em-pr` com marca de
+     correção, cuja marca passou de 12 h. Marca fora do formato (anterior a 02/12, ou de sessão que não seguiu a regra)
+     tem a idade da última entrada do `historico`. O pré-voo não faz essa varredura: ele só olha candidatos, e
+     `em-sessao` não é candidata.
+   - Isto é a **ponte**. O destino é a posse no próprio script (campo próprio, tomada atômica, recusa e devolução
+     feitas por ele): itens M1..M7 de `docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md`.
 
 **Prova:** `node scripts/lacunas.mjs list --abertas` mostra a lacuna com id; o relatório traz o id; nenhuma linha
 "fora de escopo" de relatório sem id correspondente.
@@ -274,9 +314,9 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
 | OPS-002 | disciplina do agente + revisor checa "pergunta aberta explícita" em relatórios | sinais são auto-reportados |
 | OPS-003 | CBM-001 já enforça a metade estrutural; revisor rejeita claim comportamental sem fonte. Sub-regra *instrumento que erra em silêncio*: auto-probe barato (o `-v` removeu alguma linha?) executável na hora | prosa livre não é lintável; e o auto-probe é **auto-reportado** — ninguém vê o comando que o agente rodou, só a conclusão. O revisor independente pega isto **apenas** se o relatório colar o comando junto do resultado |
 | OPS-004 | item 5 vira artefato obrigatório do relatório (FAIL de forma se ausente) | passos 1–4 são processo, não gate |
-| OPS-005 | **probe objetivo** (`gh pr list --state open` — a única OPS com fonte externa, não auto-reportada); estado da fila vira artefato do relatório | o revisor independente **não** vê a fila (revisa um diff, não o estado de PRs do repo) — quem abre a frente é quem conta |
+| OPS-005 | **probe objetivo** (`gh pr list --state open` — a única OPS com fonte externa, não auto-reportada); estado da fila vira artefato do relatório | o revisor independente **não** vê a fila (revisa um diff, não o estado de PRs do repo) — quem abre a frente é quem conta. O item 7 (fila do lote) é contado pela rotina no check 13 da skill `pre-voo-despacho`: nenhum script imprime `LOTE n/5` nem recusa despacho até o M5 do BRIEF `LINHA-CUSTO-TRAVA-LOTE` |
 | OPS-006 | predicado checável no diff (`git diff --numstat` + caminhos); os dois commits `test:`→`fix:` provam a ordem | a classificação é declarada pelo agente — o veto do dono é o freio |
-| OPS-007 | `scripts/lacunas.mjs add` recusa entrada sem `arquivo:linha` e evidência; o maestro roda `sincronizar` (estado ← GitHub), `triar`, `list --paradas` e `list --grupos` a cada ciclo; `add` recusa entrada sem os eixos da matriz ou com `--gravidade`/`--impacto` trocado para a classe; `pulso` mede a meta (P0 + P1 + P2 fiscal) e conta as atrasadas e faz a sessão que registra propor o cartão de dreno quando há meta aberta e nenhum maestro despachou há 1 dia; o resumo do dia lista toda lacuna com destino | o registro é auto-reportado: lacuna que o agente não registra não aparece. Os freios são a 1ª linha `LACUNAS NA CAIXA` e o revisor, que manda o pré-existente à caixa. O dreno depende de o dono iniciar o maestro ou o cartão. O sinal do `pulso` é qualquer `em-sessao` gravado, por qualquer sessão: um despacho fora do maestro também zera o relógio |
+| OPS-007 | `scripts/lacunas.mjs add` recusa entrada sem `arquivo:linha` e evidência; o maestro roda `sincronizar` (estado ← GitHub), `triar`, `list --paradas` e `list --grupos` a cada ciclo; `add` recusa entrada sem os eixos da matriz ou com `--gravidade`/`--impacto` trocado para a classe; `pulso` mede a meta (P0 + P1 + P2 fiscal) e conta as atrasadas e faz a sessão que registra propor o cartão de dreno quando há meta aberta e nenhum maestro despachou há 1 dia; o resumo do dia lista toda lacuna com destino | o registro é auto-reportado: lacuna que o agente não registra não aparece. Os freios são a 1ª linha `LACUNAS NA CAIXA` e o revisor, que manda o pré-existente à caixa. O dreno depende de o dono iniciar o maestro ou o cartão. O sinal do `pulso` é qualquer `em-sessao` gravado, por qualquer sessão: um despacho fora do maestro também zera o relógio. Itens 7 e 8 (teto de tentativas, teto diário, posse de 12 h): hoje são **texto + checks 11 e 12 da skill `pre-voo-despacho`**; o `set` ainda não recusa segundo `em-sessao` nem 4º despacho, a janela entre dois `set` estreita com o "relê" mas não fecha, a varredura de marca vencida e a contagem de sessões do dia não estão em script nem em prompt que viva na `main` (o prompt da Linha vive na tarefa agendada), e a cópia global velha do script fura a trava quando ela existir (M1..M4 e M7 do BRIEF `LINHA-CUSTO-TRAVA-LOTE`) |
 
 Gaps declarados de propósito (OPS-001 gate 5 aplicado a este próprio doc): a metade auto-reportada
 dessas regras só fecha com **review independente** (`reviewer-independence-separate-agent`) — que já é
