@@ -19,6 +19,7 @@ Docs de referência (leia sob demanda — não carregam sozinhos):
 6. **Body de escrita tipado pelo contrato gerado** — `@/types/contracts/<domínio>/*.gen.ts` (gerado do `dtoShapeSnapshot` do server; `<X>Schema` → `<X>Input`). Nunca espelhe o DTO à mão nem importe do backend. Array `.min(1)` vira `[T, ...T[]]`: monte com `nonEmpty()` (`lib/utils/nonEmpty.ts`).
 7. **Regra do mapper** — objeto aninhado sai de função com retorno declarado (`toX(d): XInput['y']`) ou `satisfies`; arrays por `.map(toX)` ou `.map((d): T => …)`. **Proibido** `.map` sem anotação, `{ ...rascunho }` e `as` no objeto (os três escapam da checagem de chave extra); `as` só em folha string → união, com `// atalho:`.
 8. **`.gen.ts` nunca se edita** — mudou o DTO: `cd server && UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot` e comite o JSON + os `.gen.ts`.
+9. **Hook entre a tela e o serviço** (Contrato §3; dono, 01/12/2026) — em `pages/` e `features/`, só hook (`use<Nome>.ts(x)`) importa `lib/services/**`; página, View, componente e auxiliar recebem do hook o estado e as ações. `import type` é livre. Gate: `cd my-app && npm run check:arch` (regra `U10-view-via-hook`); o que já violava está no baseline, que só encolhe — arquivo novo, movido ou renomeado nasce conforme.
 
 ## Ao escrever testes (`**/__tests__/*`)
 

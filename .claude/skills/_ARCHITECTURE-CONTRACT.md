@@ -203,7 +203,14 @@ toda geração backend cumpre. Em dúvida, o ADR prevalece.
 ## 3. Arquitetura frontend (cross-cutting)
 
 - [ ] **Pages Router + auth guard.** `withAuth` HOC ou `useAuth()` + redirect. Toda página com `getServerSideProps` incluindo `await serverSideTranslations(locale ?? 'en', [...namespaces])`.
-- [ ] **Service layer.** Componentes/hooks chamam `lib/services/*.service.ts` (que usa `apiClient`), **nunca** `fetch`/`apiClient` direto no componente/hook. Tipos de retorno explícitos; tipos locais (não importar tipos do backend); zero `any` em retornos.
+- [ ] **Service layer.** Hooks chamam `lib/services/*.service.ts` (que usa `apiClient`), **nunca** `fetch`/`apiClient` direto no componente/hook/página. Tipos de retorno explícitos; tipos locais (não importar tipos do backend); zero `any` em retornos.
+- [ ] **Hook entre a tela e o serviço** (dono, 01/12/2026: "Regra estrita, em etapas"). Quem importa `lib/services/**`:
+  - **Pode:** hook de feature, isto é, arquivo `use<Nome>.ts(x)` em `features/<x>/**` fora de pasta `components/`; `lib/**` (infra: `lib/context`, `lib/hooks`, o próprio `lib/services`); arquivo de teste.
+  - **Não pode:** todo arquivo de `my-app/pages/**` e de `my-app/features/**` que não seja hook: página, View, componente e auxiliar de dados da feature (`lib/`, `services/`, `utils/`). A página e a View recebem do hook o estado (`data`, `loading`, `error`) e as ações; não chamam o serviço. O auxiliar vira hook ou função pura que recebe o dado.
+  - `getServerSideProps` não é exceção: fica com `serverSideTranslations`.
+  - `import type` de `lib/services` é livre (também na forma `import { type X }`); a regra olha chamada, não tipo.
+  - `components/**` compartilhado tem regra própria (`U8`, `ADR-MODULE-BOUNDARIES`).
+  - Gate: `U10-view-via-hook` no `npm run check:arch` do `my-app`. O que já violava em 01/12/2026 está no baseline, que só encolhe (o CI compara a contagem da `U10` com a da base do PR): arquivo novo nasce conforme, e arquivo movido ou renomeado conta como novo.
 - [ ] **Reuse canônicos** (ver §0): tabela → `GenericTable`; paginação → `StandardPagination`; detalhe → `Modal`; analytics → `AnalyticsDashboard`/`ChartRenderer`/`DashboardKpiCard`. Não recrie.
 - [ ] **Detalhe/edição de registro = MODAL, não rota.** O padrão dominante é modal (`Modal.tsx` + estado local na view). Reserve `pages/<x>/[id].tsx` só para páginas genuinamente standalone/deep-linkáveis — nunca para "ver um registro da lista".
 - [ ] **Paginação ao ler DynamicTable.** `GET /dynamic-tables/:id/data` retorna **máx. 50 por padrão** (cap 200). Hooks que alimentam KPIs/listas/boards buscam **todas as páginas** (fetch-all iterando `page` até `totalPages`, `limit=200`). Referência: `features/crm/lib/crmFetch.ts` (`fetchAllRows`). Sem isso, a view trunca silenciosamente em 50. Sempre validar com **>50 registros**.

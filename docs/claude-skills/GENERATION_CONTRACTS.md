@@ -81,12 +81,13 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 - Auth guard: use `withAuth` HOC from `lib/hoc/withAuth.tsx` OR check `useAuth()` and redirect
 - i18n: `export const getServerSideProps = async ({ locale }) => ({ props: { ...(await serverSideTranslations(locale, ['common', '<namespace>'])) } })`
 - Dynamic imports: heavy components loaded with `dynamic(() => import(...), { ssr: false })`
-- Page-level data: `GetServerSideProps` for initial data, otherwise fetch in component with hooks
+- Page-level data: a feature hook (`use<Name>.ts`) calls the `lib/services/*.service.ts`; the page and the View consume the hook and never import the service (Contract §3, rule `U10-view-via-hook`). `getServerSideProps` stays with `serverSideTranslations` only
 
 ## Frontend Feature Module Contract
 
 - Directory: `my-app/features/<name>/`
 - Sub-folders: `components/`, `hooks/`, `types/`, `utils/`, `services/` (optional)
+- Only hook files (`use<Name>.ts(x)`) import `lib/services/**` by value; components, Views and data helpers receive state and actions from the hook (`import type` is free)
 - Category view: `my-app/features/dashboard/category-views/<name>/<Name>View.tsx` as main export
 - Registration: Add dynamic import in `my-app/pages/dashboard/index.tsx`
 
