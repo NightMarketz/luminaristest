@@ -92,7 +92,7 @@ O texto integral está em `docs/operating-manual/REASONING-TRAITS.md`. A lista c
 
 ### Bancada desligada — exceções ratificadas e histórico
 - `docs/audit/` (removido em `b617d8f1`): citações históricas em código/ADR usam `git show b617d8f1:<caminho>`.
-- Exceções ratificadas à regra de não criar aparato novo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); e `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+- Exceções ratificadas à regra de não criar aparato novo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); e `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); e as quatro peças da `D-2026-12-01-ADOCAO-REVISAO` (dono, chat, 02/12: "Sim, as quatro valem"): `REVIEW.md` lido pelo `revisor-independente`, SAST no CI (aviso até a triagem do 1º resultado, depois bloqueante), hook pre-push opcional em `scripts/git-hooks/` e contador sem LLM no `scripts/session-cost.mjs`, sem arquivo-ledger.
 
 ### Como propor solução (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md`)
 Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (prevalece sobre "não narre opções que não vai seguir"):
