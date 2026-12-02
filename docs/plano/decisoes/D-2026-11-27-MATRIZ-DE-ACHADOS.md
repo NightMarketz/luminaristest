@@ -494,8 +494,10 @@ leitura obrigatória vai achar o caminho velho, e isso conta como registro da le
 
 **Rotulagem do dono (chat, 02/12, formulário da amostra de 01/12), recebida antes de qualquer leitura.** Fica fora da
 checkout até as leituras terminarem, porque os leitores buscam o id curto em `docs/plano/decisoes/`; aqui vai só o sha256
-do arquivo com a linha literal: d20b8657d22c66b2f510076d897a071ea9235dc7cb1fbd4affad252e8e23f74b. A linha entra neste
-parágrafo com o resultado.
+do arquivo com a linha literal: d20b8657d22c66b2f510076d897a071ea9235dc7cb1fbd4affad252e8e23f74b. A linha, posta aqui
+depois das leituras (M = lado do dono, A = lado agente):
+
+`ROTULAGEM-M6 2ed1=A 7e61=A d704=A e028=A ce2f=A f514=A e378=M 8ae3=A 54c2=A 976c=A 24af=A 4633=A 0ba1=A c1b9=A 0e31=A e035=A 1cff=A 6af6=A 9d1e=A 8680=A ffed=A 72d3=A 990d=A cf36=A f4b5=A 4901=A a802=A 941e=A ba98=A c1cb=A b84f=A 9bdf=A 670c=A 66b8=A 3e8d=A 9b46=A 28b7=A 36c5=A b0e8=A d52b=A e917=A 4039=M cb9c=A a914=A 8d67=M cb.a=A eb4d=A c5a6=A 0c3f=A 6bcd=A d550=A aec6=A 8675=A c057=A a62d=A 429f=A 4aa2=A 2d14=A 6389=A bf10=M`
 
 **Pré-registro das leituras (02/12, antes da primeira).** Leitores A e B (Opus, cegos, dois lotes de 30 cada) e C só nos
 ids em que A e B divergem. O `INSTRUCOES.md` dos leitores é o da medição 5 com a onda 2d literal, a leitura obrigatória
@@ -514,6 +516,24 @@ abrem na branch do PR (o leitor tem de gravar `refCodigo`, ou a linha sai `recus
 (conferidos pelo `leituraArquivo`). sha256: `comparar6.mjs` cd6a60fb25a4cea2dae6118a41ea4ceedda61e79ca1b517ea8ce1d68bf793b31,
 `INSTRUCOES.md` e0959f4701213b08d2f3e1814211ff0020498d6ed4228b73c8b41beb30603fcf, `montar_leitura.py`
 574a5d8a3048b97b7a94d01a4c94f8860c8b8fa188ddde3e3b46844563035923; os lotes são os de 01/12 (hashes acima).
+
+**Resultado da medição 6 (02/12): gate vermelho nos dois critérios.** Erros caros **14** (teto 2); desempate **23 de 60 =
+38%** (teto 18, 30%). Comparador e `INSTRUCOES.md` com os sha256 pré-registrados acima; o leitor C leu os 23 numa pasta
+sem as saídas de A e B, com o mesmo `INSTRUCOES.md`.
+- **Informativos:** A×B concordam no dono derivado em 62% e no lado em 87% (a divergência é quase toda entre donos que são
+  agentes). Três discordam em 7. Recusa: 1 em 143 leituras (e917, leitor A, `nivel-trocado`); nenhuma por `leituraLocal`.
+  Lado final 16 do dono e 44 agente; oráculo 4 e 56. Final × oráculo: 3 M acertados, 1 M lido como agente, 13 A
+  mandados ao dono, 43 A acertados. Caros só com o leitor A teriam sido 7; só com o B, 11.
+- **Os 14 caros, por origem:**
+  - Três discordam (vai ao dono pela regra; o oráculo diz agente): 72d3, 990d, 28b7, e917, 6bcd, c057, a62d (7).
+  - PO ou revisão depois do PO, com A e B ou C de acordo, num caso que o dono rotulou de agente: 24af, 0ba1, c5a6 e 0e31
+    (PO), 4633 (revisão depois do PO) (5).
+  - Dono, num caso de agente: 36c5 (B e C) (1).
+  - Caso do dono lido como agente: e378 (agente de teste, por A e C; o B leu implementador) (1).
+- **Leitura do agente, fora do pré-registro (só para o dono ver):** sem a regra dos três discordando, os caros seriam 7,
+  ainda acima do teto. O PO é o dono final dos 3 acertos do lado do dono (4039, 8d67, bf10) e de 4 dos caros; o desacordo
+  entre a rotulagem e os leitores no PO é de critério (quando o PO decide), não de leitura, e a matriz congelada não o
+  resolve. Divergência vai a este relatório, não à matriz (congelamento acima).
 
 ## 2. Como o script grava
 
@@ -608,5 +628,7 @@ e a matriz nova não fala de prioridade.
   dono num formulário só com o registro (`rotulagem.html`), para a rotulagem cega do lado.
 - Amostra atualizada em 01/12: fa78 (resolvido) trocado por ce2f, registro da caixa de 01/12, hashes no §1d.
 - Rotulagem do dono recebida em 02/12; o sha256 dela está no §1d desde antes das leituras.
-- **Próximo:** com a rotulagem do dono, as leituras da medição 6, sem repetir nenhum dos 300 das medições 1 a 5, com leitura obrigatória, roteamento por dupla e o gate por custo do erro (§1d). As células
-  1be4, b70f, 26dd, df4e e 82c3 ficam para depois da medição 6.
+- Medição 6 feita em 02/12 (§1d): gate vermelho, 14 erros caros (teto 2) e desempate em 38% (teto 30%); a rotulagem do
+  dono está no §1d. Segue a regra: nenhuma retipagem da caixa.
+- **Próximo:** o dono decide, com o resultado da medição 6, o que fazer com a matriz (a regra dos três discordando, o
+  critério do PO e a retipagem). As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.
