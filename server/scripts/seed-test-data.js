@@ -3,10 +3,7 @@
  * Popula: Sales, SaleItems, Expenses, StockMovements, Appointments,
  *         Products, Services, Customers, Employees, OtherRevenues, Commissions, Campaigns
  */
-if (process.env.NODE_ENV === 'production') {
-  console.error('seed-test-data recusado: NODE_ENV=production. Este seed apaga e recria dados de teste; não roda em produção.');
-  process.exit(2);
-}
+require('./lib/seed-env-guard').exigirAmbienteDeSeed('seed-test-data');
 const { PrismaClient } = require('../generated/prisma');
 const p = new PrismaClient();
 
