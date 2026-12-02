@@ -1090,24 +1090,6 @@
   },
   {
     "type": "dependency",
-    "from": "features/dashboard/category-views/finance/components/sales/PackageSaleValidity.tsx",
-    "to": "lib/services/packageAcceptances.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "features/dashboard/category-views/finance/components/sales/PackageSaleValidity.tsx",
-    "to": "lib/services/packageBalances.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/dashboard/category-views/finance/components/sales/SaleActionModals.tsx",
     "to": "lib/services/packageBalances.service.ts",
     "rule": {
