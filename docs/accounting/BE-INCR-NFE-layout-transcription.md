@@ -6,7 +6,7 @@
 > - **CNPJ alfanumérico:** NT 2026.004 v1.01, produção 01/07/2026 [V-P5] (campos CNPJ e chave de acesso).
 > Fontes: `[V-Dnn]`/`[V-Pnn]` = dossiê `pesquisas-legais/verif-2026-10-17-nfe-nfce-dfe/relatorio.md` (PR #754); `[S-Dnn]` = dossiê [`pesquisas-legais/sp-inutilizacao-nfe-nfce-2026-11/relatorio.md`](../../pesquisas-legais/sp-inutilizacao-nfe-nfce-2026-11/relatorio.md). Detalhe e forks: [`BE-INCR-NFCE-EMENDA-3-brief.md`](BE-INCR-NFCE-EMENDA-3-brief.md).
 
-> **Estado:** F0-2 do [BE-INCR-NFE-impl-plan.md](BE-INCR-NFE-impl-plan.md) — transcrição de fonte oficial,
+> **Estado:** F0-2 do BE-INCR-NFE-impl-plan.md (removido em 2026-12-02) — transcrição de fonte oficial,
 > escopada nas tags que o parser `server/src/lib/nfe.ts` consome (NÃO o leiaute inteiro). Cumpre a lição
 > **I052** (`accounting-sped-ecf-generation`): cada campo vem do manual/XSD **com citação**, nunca de memória.
 > Espelha [BE-INCR-SPED-ECF-layout-transcription.md](BE-INCR-SPED-ECF-layout-transcription.md).

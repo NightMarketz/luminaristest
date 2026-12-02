@@ -1,31 +1,21 @@
-# Plano de alto nível — módulo contábil 100% + replicável para outros setores
+---
+tipo: "destino"
+secao_sdd: "§IV.2"
+titulo: "Degraus 0–2 — módulo contábil 100% + replicável"
+---
+> Migrado **verbatim** do `SDD-LUMINARIS.md` (snapshot de 23/09/2026) em 2026-12-02, linhas 2225–2307 do arquivo original, quando o SDD foi retirado do repositório (`git show cdf5d36ec:docs/SDD-LUMINARIS.md`). Só os caminhos relativos dos links foram ajustados. **Horizonte: definição de pronto e gatilhos; não é fila.**
 
-> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único [`docs/SDD-LUMINARIS.md`](SDD-LUMINARIS.md) — migrado para a **§IV.2**. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
+# IV.2 Degraus 0–2 — módulo contábil 100% + replicável
 
+> *Migrado verbatim de `docs/PLANO-MODULO-COMPLETO-REPLICAVEL.md` em 2026-09-23. Títulos rebaixados; conteúdo intacto.*
 
-> **Estado em 2026-09-14 (ponteiro, não reescrita):** Degrau 1 (prensa) ✅ #211 · Degrau 2 (P2 clínica) código
-> ✅ #282, comportamento 11 em PR #320, sign-off H3 em branco · Degrau 0 segue **aberto nos 4 oráculos**
-> (B-4 executado por referência e não assinado; X2, H1/H1 2ª passada, H2, M2 em branco). Régua por módulo
-> **41/57** (`ACCOUNTING-MASTER-MAP.md` §7.1). A sequência executável de hoje é
-> [`accounting/PROXIMOS-PASSOS-2026-09-14.md`](accounting/PROXIMOS-PASSOS-2026-09-14.md) sobre o
-> [grafo de 14/09](accounting/GRAFO-DEPENDENCIAS-2026-09-14.md); os degraus abaixo continuam válidos como
-> **definição de pronto**, não como fila.
-
-> **Relação com os outros docs:** o `ACCOUNTING-MASTER-MAP.md` segue a fonte de verdade operacional;
-> o `ROADMAP-PLATAFORMA.md` é a camada de horizonte. Este plano é a **sequência executável** que liga
-> os dois ao objetivo declarado pelo dono (2026-08-21): *"um módulo completo e replicável para outros
-> setores"*. Ele **não autoriza código** — cada degrau entra pelo fluxo de governança normal
-> (PRE-ADR → parecer → ADR ratificado → BRIEF → sessão de feature → review independente).
->
 > **Definição de pronto (2 linhas):** o vertical 1 provado pelos 4 oráculos externos + deploy real
 > (Degrau 0); a prensa de binding reproduz o molde byte-idêntico (Degrau 1); um setor novo sai da
 > máquina com `git diff` vazio no motor/ledger/intérprete e gera a própria ECD (Degrau 2).
->
-> Criado: 2026-08-21 · Base: master map fold 2026-08-13 + `origin/main` `1f6caf5b`.
 
 ---
 
-## Degrau 0 — Fechar e provar o vertical 1 (gates humanos/dado externo; nenhum código novo)
+### Degrau 0 — Fechar e provar o vertical 1 (gates humanos/dado externo; nenhum código novo)
 
 Todos os passos são do **humano** (agente prepara runbooks em branco por `RUNBOOK-FORMAT.md`; não
 preenche evidência, não marca desfecho, não assina). Ordem sugerida por dependência:
@@ -49,9 +39,9 @@ preenche evidência, não marca desfecho, não assina). Ordem sugerida por depen
 `CLAUDE.md` segue — nenhum aparato de auditoria novo; nenhum código contábil pendente existe para
 "preencher o tempo" (a fila drenou).
 
-## Degrau 1 — Fase P1: a prensa (engine de binding na geração)
+### Degrau 1 — Fase P1: a prensa (engine de binding na geração)
 
-PRE-ADR escrito: [`docs/adr/ADR-P1-binding-press.md`](adr/ADR-P1-binding-press.md). Sequência:
+PRE-ADR escrito: [`docs/adr/ADR-P1-binding-press.md`](../../adr/ADR-P1-binding-press.md). Sequência:
 
 1. **Parecer** do `luminaris-accounting-architect` sobre o PRE-ADR.
 2. **Ratificação fork-a-fork** pelo dono — F-P1-1..6 (escopo do corpus, forma do binding, cutover do
@@ -68,9 +58,9 @@ PRE-ADR escrito: [`docs/adr/ADR-P1-binding-press.md`](adr/ADR-P1-binding-press.m
 **Entrada da fase (do roadmap):** Degrau 0 fechado (PVA verde). O PRE-ADR pode ser ratificado antes;
 a implementação não inicia antes — salvo decisão explícita do dono revogando a pré-condição.
 
-## Degrau 2 — Fase P2: o segundo vertical (a prova)
+### Degrau 2 — Fase P2: o segundo vertical (a prova)
 
-PRE-ADR escrito: [`docs/adr/ADR-P2-second-vertical.md`](adr/ADR-P2-second-vertical.md). Sequência:
+PRE-ADR escrito: [`docs/adr/ADR-P2-second-vertical.md`](../../adr/ADR-P2-second-vertical.md). Sequência:
 
 1. **Ratificar F-P2-1 (setor) cedo** — a escolha orienta o corpus do P1 (recomendação: anel 1,
    barbearia/clínica estética; anel 2 puxaria o módulo de Compras/AP operacional = P4).
@@ -84,7 +74,7 @@ PRE-ADR escrito: [`docs/adr/ADR-P2-second-vertical.md`](adr/ADR-P2-second-vertic
 **Se a prova exigir diff no motor/ledger/intérprete:** não é ajuste, é lacuna da prensa — volta ao
 Degrau 1 via sessão de instrumentação (teste-guarda) → sessão de correção.
 
-## Regras transversais (valem nos 3 degraus)
+### Regras transversais (valem nos 3 degraus)
 
 - **ORCH-006:** nenhum incremento roteia sem autorização citável do dono; forks abertos nunca são
   decididos por agente.
@@ -95,3 +85,4 @@ Degrau 1 via sessão de instrumentação (teste-guarda) → sessão de correçã
   do P1 carrega o ônus de provar que binding-compilado ≠ rule-engine rejeitado (5 condições).
 - Ao fechar cada degrau: atualizar master map (nós/§7), `ROADMAP-PLATAFORMA.md` (prova cumprida),
   memória (`luminaris-product-thesis`).
+

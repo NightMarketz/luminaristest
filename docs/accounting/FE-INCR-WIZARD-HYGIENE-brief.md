@@ -5,7 +5,7 @@
   sem 'executa'"*. Cobre **este BRIEF**, não a execução: implementar exige "executa" do dono.
 - **Forks:** F-W7-1..3 **ratificados** no questionário de 2026-10-15 (pela recomendação) →
   [`D-2026-10-15-W7-HIGIENE-WIZARD`](../plano/decisoes/D-2026-10-15-W7-HIGIENE-WIZARD.md).
-- **Origem:** plano em grafo de 07/09, [`ONBOARDING-WIZARD-plano-grafo-brief.md`](ONBOARDING-WIZARD-plano-grafo-brief.md)
+- **Origem:** plano em grafo de 07/09, [`ONBOARDING-WIZARD-grafo-brief.md`](ONBOARDING-WIZARD-grafo-brief.md)
   §2 "W7" (achados sup. 17–21); nó criado pela decisão 12/18 de `D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE`.
 - **Sessão executora:** `sessao-feature`, **3 PRs** (F-W7-3): PR-1 comportamento → PR-2 i18n + paleta fora do
   painel direito → PR-3 painel direito, **só depois do merge do W6** (F-W7-1).

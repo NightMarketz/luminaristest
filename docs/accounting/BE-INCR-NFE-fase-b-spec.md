@@ -13,9 +13,9 @@
 > "spec agora, branch depois": apagar é a única parte irreversível e ela espera o carimbo do ADR-P2.
 >
 > **O que este documento NÃO é.** Não é o desenho (`docs/adr/ADR-INCR-NFE-fiscal-ingestion.md`,
-> ratificado fork-a-fork), não é o BRIEF ([BE-INCR-NFE-impl-plan.md](BE-INCR-NFE-impl-plan.md)), não é
+> ratificado fork-a-fork), não é o BRIEF (BE-INCR-NFE-impl-plan.md (removido em 2026-12-02)), não é
 > o leiaute ([BE-INCR-NFE-layout-transcription.md](BE-INCR-NFE-layout-transcription.md)) e não é o mapa
-> de merge ([BE-INCR-NFE-integration-plan.md](BE-INCR-NFE-integration-plan.md), escrito para a
+> de merge (BE-INCR-NFE-integration-plan.md (removido em 2026-12-02), escrito para a
 > `fase-a`, hoje SUPERSEDED). Esses quatro continuam válidos e **não são repetidos aqui**. O que segue
 > é só o **delta de implementação** — as decisões que foram tomadas *escrevendo o código* e que morrem
 > com a branch.
@@ -143,7 +143,7 @@ o merge. **Só o XML real anonimizado destrava.**
 - **Isolamento por item:** falha de um SKU é logada e os outros entram; `receiveInventoryItems` é
   **público e re-executável** (idempotente por SKU no `payableId`).
 - **`reconcilePayables` conta a nota multi-item como `blocked`** (decisão do dono 2026-08-22,
-  [integration-plan §2.4](BE-INCR-NFE-integration-plan.md)): o detalhe por SKU **não está persistido na
+  integration-plan §2.4 (removido em 2026-12-02)): o detalhe por SKU **não está persistido na
   linha**, então o reconcile re-dirige o **reconhecimento** mas não consegue reconstruir os N
   `receiveStock`. É limite determinístico de DADO, não erro — `failed` seria alarme falso permanente e
   um skip mudo seria a classe do parágrafo acima. Fechar de vez exigiria **persistir o breakdown**
@@ -187,7 +187,7 @@ Na **árvore** da branch, contando também o que ela herdou da base pré-RN nos 
 ocorrências de contexto em `PostingService.test.ts`) — **essas somem sozinhas no rebase**, porque `main`
 já as renomeou.
 
-> **Divergência declarada:** o [master map](ACCOUNTING-MASTER-MAP.md) (fold 2026-08-26) registra
+> **Divergência declarada:** o master map (removido em 2026-12-02) (fold 2026-08-26) registra
 > **"11 ocorrências"**. Nenhuma das três contagens reproduzíveis dá 11 (7 adicionadas · 10 se somar as 3
 > palavras "salon" soltas em prosa · 14 na árvore dos arquivos tocados). **Use os números desta tabela** —
 > eles vêm com o comando que os produz. Quem refizer o rebase confere na hora com
@@ -238,7 +238,7 @@ entendimento do leiaute, não o leiaute.
 > **Emenda 2026-08-28 — dois ajustes na sequência acima:**
 >
 > 1. **`PostingService.attachSourceDocument` SAI desta lista.** Por **F-D2→(a)** ele vira incremento
->    próprio (item **NFE-X** do Bloco A do [master map](ACCOUNTING-MASTER-MAP.md)) e entra em `main`
+>    próprio (item **NFE-X** do Bloco A do master map (removido em 2026-12-02)) e entra em `main`
 >    **antes** de a branch ser apagada — logo, quando a reconstrução rodar, ele **já existe**. Refazê-lo
 >    aqui duplicaria o seam.
 > 2. **A migração deve nascer com timestamp POSTERIOR a `20260825120000`.** A da branch

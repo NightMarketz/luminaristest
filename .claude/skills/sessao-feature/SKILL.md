@@ -29,7 +29,7 @@ da spec é **lacuna de spec**: registra e pausa, nunca escolhe.
 ## Onde achar os campos
 
 Leia o plano pelo protocolo do vault (`docs/plano/README.md`): `_INDEX.md` → a nota do nó → só o
-trilho/rejeitada que ela linka. Nunca o `docs/SDD-LUMINARIS.md` inteiro.
+trilho/rejeitada que ela linka. `docs/plano/` é o único plano; o SDD foi removido (`docs/plano/REMOVIDOS-2026-12-02.md`).
 
 - **Feature / spec:** a seção "Docs" da nota do nó (`docs/plano/nos/<ID>.md`) aponta ADR, BRIEF e plano de
   execução. Banner **SUPERSEDIDO (23/09)** num BRIEF ou plano de execução tira o doc do papel de fila/estado,

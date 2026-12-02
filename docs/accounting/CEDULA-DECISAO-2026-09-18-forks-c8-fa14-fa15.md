@@ -2,7 +2,7 @@
 
 > **O que este doc é:** o registro citável (ORCH-006) das **2 ratificações** do dono tomadas em
 > questionário (`AskUserQuestion`, sessão de 2026-09-18) sobre os 2 forks NOVOS que
-> `BE-INCR-FIXED-ASSETS-execution-plan.md` §1 abriu na granularização do C8 (nascidos da leitura do
+> `BE-INCR-FIXED-ASSETS-execution-record.md` §1 abriu na granularização do C8 (nascidos da leitura do
 > código pós-C6b, não do BRIEF original — F-FA1..13 já ratificados nas cédulas de 14/09 e 16/09).
 > Ambas as respostas **DIVERGEM** da recomendação não-vinculante do documento — registrado por
 > extenso abaixo, não só a decisão.

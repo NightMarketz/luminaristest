@@ -3,7 +3,7 @@
 **Tipo:** BRIEF (`sessao-planejamento`). Não é "executa": código exige autorização própria (ORCH-006).
 **Autorização:** dono, chat, 2026-10-15: *"Autorizo planejar o BRIEF do W4 — sessao-planejamento, sem código, sem
 'executa'"*. Cobre exatamente o nó W4 (BRIEF + nota + fold); não cobre código, nem W1/W6 (vizinhos).
-**Base:** `origin/main` `8ba1ed8f`. Plano de origem: [`ONBOARDING-WIZARD-plano-grafo-brief.md`](ONBOARDING-WIZARD-plano-grafo-brief.md) §2 W4
+**Base:** `origin/main` `8ba1ed8f`. Plano de origem: [`ONBOARDING-WIZARD-grafo-brief.md`](ONBOARDING-WIZARD-grafo-brief.md) §2 W4
 (07/09) e [[D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE]] decisão 12 (nó criado `planned`).
 **Forks:** F-W4-1, F-W4-2, F-W4-3 **ratificados** pelo dono em questionário (2026-10-15, [[D-2026-10-15-W4-SESSAO-ENTREVISTA]]);
 F-W4-4 → **(a)** e F-W4-5 → **(b)** **ratificados** pelo dono em questionário (2026-10-16), os dois contra a recomendação

@@ -1,5 +1,9 @@
 # Plano da emissão fiscal — 2026-09-27
 
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `PLANO-EMISSAO-FISCAL-2026-09-27.md`). Aqui: ordem, critérios de pronto e texto dos forks da emissão fiscal (27/09).
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
 > **⚠️ ESTADO VIVO NÃO MORA AQUI.** A fonte única de estado e fila é o vault [`docs/plano/`](../plano/README.md);
 > este documento guarda a ordem, os critérios de pronto e o texto dos forks. Divergência entre este doc e o
 > frontmatter de uma nota → **a nota vence**.

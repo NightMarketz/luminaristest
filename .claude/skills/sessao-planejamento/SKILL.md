@@ -30,8 +30,8 @@ autorizado num BRIEF que a `sessao-feature` consegue executar sem inventar nada.
 ## Onde achar os campos do formulário
 
 Leia o plano pelo protocolo do vault (`docs/plano/README.md`): `_INDEX.md` → a nota do nó → só o
-trilho/rejeitada que ela linka. O `docs/SDD-LUMINARIS.md` é snapshot de 23/09 — nunca leia inteiro;
-citação antiga "master map §N" resolve em `docs/plano/_ANCORAS.md`.
+trilho/rejeitada que ela linka. `docs/plano/` é o único plano (o SDD foi removido: `docs/plano/REMOVIDOS-2026-12-02.md`);
+citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`. Não crie plano fora de `docs/plano/`.
 
 - **Item a planejar:** a nota do nó (`docs/plano/nos/<ID>.md`) — é o "documento e linha" do formulário.
 - **Autorização:** campo `autorizacao` do frontmatter da nota (fila ratificada; ex-master map §5.1) ou `docs/adr/`.
@@ -138,7 +138,7 @@ continua; muda o destino do achado:
   para. O maestro lê a caixa quando volta.
 
 - **Saída padrão:** `docs/accounting/<NOME-DO-INCREMENTO>-brief.md`, espelhando os BRIEFs existentes
-  (`BE-INCR-NFE-impl-plan.md` é o exemplar mais completo — inclui a seção de forks com ratificação).
+  (use como exemplar um BRIEF recente ligado por nó em `docs/plano/nos/` — com a seção de forks e a ratificação).
 - **Escopo do BRIEF = backend por padrão.** A casa separa `BE-INCR-*` de `FE-INCR-*` em incrementos
   distintos; empacotar os dois colide com a regra 3 (o FE é nó vizinho).
 - **Gates que o diff aciona** e por isso pertencem ao checklist, não à improvisação do implementador:

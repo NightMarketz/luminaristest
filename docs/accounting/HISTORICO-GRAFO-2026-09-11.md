@@ -1,14 +1,18 @@
 # Grafo de dependências — contábil · financeiro · fiscal (2026-09-11) — SUPERSEDE o de 07/09
 
-> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único [`docs/SDD-LUMINARIS.md`](../SDD-LUMINARIS.md) — histórico — a fila vigente é a **Parte III** e o estado é a **Parte II**. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `GRAFO-DEPENDENCIAS-2026-09-11.md`). Aqui: grafo de dependências de 11/09, só histórico (a fila vive em `docs/plano/`).
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
+> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único `docs/SDD-LUMINARIS.md` (removido em 2026-12-02) — histórico — a fila vigente é a **Parte III** e o estado é a **Parte II**. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
 
 
-> **⚠️ SUPERSEDIDO em 2026-09-14 por [GRAFO-DEPENDENCIAS-2026-09-14.md](GRAFO-DEPENDENCIAS-2026-09-14.md).**
+> **⚠️ SUPERSEDIDO em 2026-09-14 por GRAFO-DEPENDENCIAS-2026-09-14.md (removido em 2026-12-02).**
 > O fold de 14/09 fechou R5..R10 (cédulas #318/#319), marcou X4 ✅ parcial (#313/#315/#316) e D3b ✅, e
 > **corrigiu a aresta "parser CNAB 240 retorno ✅"** (é parser de extrato; retorno de cobrança não existe —
 > BRIEF F7 §0.1). Mantido como histórico; **não use para escolher nó.**
 
-> **O que este doc é:** o [grafo de 07/09](GRAFO-DEPENDENCIAS-2026-09-07.md) **reconciliado** com a
+> **O que este doc é:** o grafo de 07/09 (removido em 2026-12-02) **reconciliado** com a
 > [cédula 2026-09-10](CEDULA-DECISAO-2026-09-10-entrevista.md) (23 respostas do dono + 4 forks novos +
 > respostas F3/F2/F13 + emenda F-DFE-2) e com o re-baseline da régua (master map §7.1: **38/57** —
 > 16/22 · 15/19 · 7/16). O review de dependência de 10/09 provou que o grafo de 07/09 tinha **6 arestas

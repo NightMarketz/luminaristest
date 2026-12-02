@@ -20,7 +20,7 @@
 
 ## 0. Contexto fixo
 
-- **Item:** Fase 3.3 de [`PLANO-POS-CONTADOR-2026-09-23.md:104`](PLANO-POS-CONTADOR-2026-09-23.md): emenda dos nós
+- **Item:** Fase 3.3 de [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md:104`](RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md): emenda dos nós
   [`F7`](../plano/nos/F7.md) (baixa por retorno bancário, `done`) e [`X4`](../plano/nos/X4.md) (e-Lalur/e-Lacs, `done`).
   As duas notas registram a emenda como aberta no `estado_detalhe`.
 - **Autorização (citável):** decisão 16 de `docs/plano/decisoes/D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE.md`.
