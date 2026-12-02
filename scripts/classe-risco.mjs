@@ -3,7 +3,8 @@
 //   node scripts/classe-risco.mjs pr <n> [--json]        → lê o PR com `gh pr view`
 //   node scripts/classe-risco.mjs arquivos <caminho...>  → classifica uma lista local (ex.: git diff --name-only)
 // Verde  → a maestro mergeia sozinha com CI verde, sem conflito, fora de draft.
-// Vermelho → revisor-independente roda e o PR entra no lote diário do dono, que aprova por número.
+// Vermelho → a ação sai da tabela de merge do passo 2 de .claude/prompts/maestro.md, pela linha impressa (`revisor:` e
+//            `lote:`); `lote: sim` vai ao lote diário do dono, que aprova por número.
 // Em dúvida, vermelho: a lista abaixo só cresce por decisão do dono.
 import { execFileSync } from 'node:child_process';
 import { globToRegex } from './paralelo.mjs';

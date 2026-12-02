@@ -51,6 +51,14 @@ Triagem e estado: `docs/estruturas-implicitas/CORRECOES.md` (PR #1153).
 
 A exceção acaba quando nenhuma linha da seção do GAP-MAP estiver em `[ABERTO]` ou `[EM PR #n]`, ou antes, se o dono revogar no chat.
 
+## Absorvida
+
+Esta exceção foi absorvida pela tabela de merge do `.claude/prompts/maestro.md` (passo 2), a partir do merge do PR da
+fase 2 da régua (branch `claude/brief-fase-2-mr8-mr13-b4692e`, MR-12 e MR-13 do
+[BRIEF](../../operating-manual/METODO-REGUA-DE-MERGE-brief.md)): o PR da faixa 1 é vermelho comum e segue a linha que o
+`classe-risco.mjs` imprime. A maestro não lê mais a seção do GAP-MAP nem as condições acima. A regra geral é
+[D-2026-11-10-METODO-FABLE-5-2](D-2026-11-10-METODO-FABLE-5-2.md).
+
 ## Emenda de 10/11: GAP-MAP fora dos PRs
 
 Cada PR mexia na própria linha do GAP-MAP, e cada merge dava conflito nos PRs seguintes (#1164, #1192, #1203). O dono decidiu

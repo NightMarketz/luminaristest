@@ -47,7 +47,7 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 - **Máquina (`D-2026-11-04-RECURSOS-LOCAIS`):** worktree nova usa `node scripts/worktree-deps.mjs` (nunca `npm ci`); remova só com `git worktree remove` (nunca `rm -rf`). Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
 
 ## Merge, branch longa (`D-2026-11-25-BRANCH-LONGA-E-TURNOS`) e turnos
-- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → `revisor-independente` (só código) e **lote diário** (exceção Faixa 1 em `D-2026-11-10-FAIXA1-MERGE-LIVRE.md`).
+- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → a tabela de merge do passo 2 do `maestro.md` decide pela linha impressa: `lote: não` com PASS da noite entra pela maestro; `lote: sim` vai ao **lote diário** (Faixa 1 absorvida — `D-2026-11-10-METODO-FABLE-5-2.md`).
 - Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); turno noite = `revisor-noturno.md` (02:00); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 
 ## Regras que ficam no raiz (texto literal do raiz anterior, restaurado em 2026-12-02)
