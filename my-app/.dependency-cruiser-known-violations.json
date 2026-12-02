@@ -1387,15 +1387,6 @@
   },
   {
     "type": "dependency",
-    "from": "pages/dashboard/setup.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "lib/context/ToastContext.tsx",
     "to": "components/ui/feedback/Toast.tsx",
     "rule": {
