@@ -99,7 +99,13 @@ CICLO
      BRIEF como fork pendente; `em-sessao`/`em-pr` seguem onde estão e o BRIEF as cita.
    - **Isolada** → a tabela §2: duplicada → descartada; defeito/débito → sessao-instrumentacao e depois sessao-correcao, num PR só (`test:` e depois `fix:`, OPS-006);
      spec que o BRIEF pedia → sessao-feature do nó; feature nova → sessao-planejamento.
-   - Ao abrir a sessão, `lacunas.mjs set <id> --estado em-sessao --destino "<sessão>"` e, no brief, os ids, a autorização
+   - Antes de despachar lacuna, leia `lacunas.mjs pulso --rotina maestro` (D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE; mecânica em
+     OPS-007 de `.claude/skills/_OPERATING-GATES.md`): linha `LOTE … SO-DRENA` → não abra sessão nova de lacuna, só corrija
+     ou integre o que já está na fila; `SESSOES HOJE 8/8` → pare de abrir sessão de lacuna hoje.
+   - Antes de abrir a sessão, `lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina maestro --sessao "<sessão>"`
+     (`set --estado em-sessao` é recusado sem posse). Saiu com **0** → abra a sessão. **3** (posse viva de outra rotina) →
+     pule a lacuna. **4** (teto de 3 despachos; o script já a levou a `com-dono`) → não abra e escreva o item na fila do
+     dono. Sessão que não abriu → `lacunas.mjs soltar <id>`. No brief, os ids, a autorização
      (D-2026-11-11 e a emenda de 21/11) e `--pai <id>`. Sessões de lacuna entram na mesma fila e no mesmo teto das de nó.
      Ordem: achado do caminho antes de achado de rodada (`--rodada`); defeito antes de débito; lacuna com
      `arquivoForaDaCheckout` ou em código de PR não mergeado espera a branch de origem. PR aberto → `em-pr --pr <n>`.

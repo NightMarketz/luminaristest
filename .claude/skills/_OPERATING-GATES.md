@@ -180,6 +180,11 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
    **Para a rotina que despacha, esta é a contagem que governa:** o "relate a fila em vez de rotear" do item 4 vira o
    modo só drena; o "≥3 itens não-landados" do item 4 segue valendo para a sessão que quer abrir frente nova fora dela. O lote segue diário e sem hora marcada: a consequência do atraso é
    este item, não um aviso a mais. É regra de despacho, como `scripts/heavy-slot.cjs`: não julga código nem barra merge.
+   **Quem conta é o script:** `node scripts/lacunas.mjs pulso` imprime, na 2ª linha,
+   `LOTE <n>/5 · mais velho <d> d · SO-DRENA|ABERTO`. A rotina lê essa linha em vez de contar à mão: `SO-DRENA` é o modo
+   só drena. Ele conta o que está escrito na fila do dono (cada alvo uma vez, pelo item mais velho; item com
+   `RESOLVIDO` sai) e **não consulta o GitHub**: item de PR já mergeado continua contando até alguém marcá-lo
+   `RESOLVIDO`. O script imprime, não recusa: o `tomar` não olha o lote.
 
 **Evidência própria (n=1, sessão 2026-07-15).** O debate de personas do início da sessão já diagnosticou
 "o gargalo é validação humana, não falta de código" — e o diagnóstico virou **memória**. Nada o **gateou**:
@@ -272,36 +277,45 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    `--pr` o script recusa); no merge, `lacunas.mjs sincronizar` resolve o que o PR tocou. Parada é tempo no estado atual
    (`aberta` 3 d, `em-sessao` 2 d, `com-dono` 3 d, `em-pr` 7 d): `list --paradas` lista e o resumo do dia dá o motivo.
 7. **Teto de tentativas e de sessões** (dono, 02/12/2026, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE`). Uma lacuna recebe no
-   máximo **3 despachos** a sessão (o primeiro e duas correções); conta-se no `historico` do `show <id>`: entradas
-   `em-sessao` sem `semTransicao`, mais as marcas de correção do item 8, isto é, entradas cujo destino **começa** por
-   `<ferramenta>/<rotina>: correção` (a devolução por posse vencida não zera nem soma: a sessão que morreu já está
-   contada, e um destino `posse vencida: …` nunca é marca). Pedido de 4º despacho **não
-   abre sessão**: `set <id> --estado com-dono --destino "teto de tentativas (3): <o que cada tentativa deixou>"` e um
-   item na fila do dono (skill `fila-do-dono`, tipo `outro`, título "teto de tentativas"), com "replanejar com o
-   planejador" como opção recomendada. A Linha de defeitos abre no máximo **8 sessões por dia**, contadas na caixa: entradas do
-   `historico` com a data de hoje cujo destino começa por `desktop/linha:` ou `t3/linha:` (`list --json`; a rotina não
-   guarda memória entre execuções). No teto, a execução não
-   despacha, escreve `TETO DO DIA: 8/8` no relatório e mantém um item por dia na fila do dono. Gasto em dinheiro é
-   **medido, não teto**: nada o lê na hora do despacho.
+   máximo **3 despachos** a sessão (o primeiro e duas correções). **Quem conta é o script:** cada `tomar` do item 8
+   (com ou sem `--correcao`) soma 1 no campo `despachos`, que `show <id>` e `list --json` imprimem; em registro antigo,
+   sem o campo, o número vem do `historico` (entradas `em-sessao` sem `semTransicao`, mais as marcas de correção, cujo
+   destino **começa** por `<ferramenta>/<rotina>: correção`). `soltar`, `set` e a devolução por posse vencida não somam
+   nem zeram: a sessão que morreu já está contada. Pedido de 4º despacho **não abre sessão**: o `tomar` sai com
+   código **4** e `RECUSADO teto de tentativas (3): <id> → com-dono`, e ele mesmo leva a lacuna a `com-dono` com o
+   destino `teto de tentativas (3): …`. À rotina resta escrever o item na fila do dono (skill `fila-do-dono`, tipo
+   `outro`, título "teto de tentativas"), com "replanejar com o planejador" como opção recomendada; o script não
+   escreve na fila do dono. Quando o dono devolve a lacuna (`set <id> --estado aberta`), a conta de 3 recomeça dali.
+   A Linha de defeitos abre no máximo **8 sessões por dia**, contadas na caixa (a rotina não guarda memória entre
+   execuções): `pulso --rotina linha` imprime `SESSOES HOJE <n>/8`, os `tomar` de hoje da rotina nas duas ferramentas.
+   O script imprime, não recusa: no teto, é a execução que não despacha, escreve `TETO DO DIA: 8/8` no relatório e
+   mantém um item por dia na fila do dono. Gasto em dinheiro é **medido, não teto**: nada o lê na hora do despacho.
 8. **Uma lacuna, uma sessão: posse com prazo de 12 h** (mesma decisão). Vale por lacuna, para qualquer ferramenta e
    qualquer rotina (Desktop, T3, Maestro, Linha, sessão do dono).
-   - **Marca com dono:** `--destino "<ferramenta>/<rotina>: <sessão> · desde <ISO>"` (`desktop` ou `t3`).
-   - **Marca e relê:** `show <id>` antes; depois do `set <id> --estado em-sessao`, releia e **só abra a sessão se o
-     destino gravado for o seu**. Perdeu: não abre, e não desfaz a marca do outro (o `set` de hoje não recusa o segundo
-     `em-sessao`, só regrava o destino).
-   - **Correção sobre PR que já existe não usa `em-sessao`** (o `sincronizar` a troca por `em-pr` e apaga a marca): marque
-     com `set <id> --estado em-pr --pr <n> --destino "<ferramenta>/<rotina>: correção <sessão> · desde <ISO>"`. Marca
-     de correção com menos de 12 h quer dizer sessão viva: não abra outra.
-   - **Posse vencida:** marca com mais de **12 h** e sem PR novo. Qualquer rotina devolve a lacuna a `aberta` com
-     `--destino "posse vencida: <destino antigo>"` (ou regrava a marca de correção), e a tentativa vencida **continua
-     contando** no item 7. O prazo de 2 dias do item 6 continua sendo o de listar como parada.
-   - **Quem procura a marca vencida:** a rotina que despacha, no começo de cada execução, logo depois do
-     `sincronizar`. Lê `list --json` e aplica a devolução a toda lacuna `em-sessao`, e a toda `em-pr` com marca de
-     correção, cuja marca passou de 12 h. Marca fora do formato (anterior a 02/12, ou de sessão que não seguiu a regra)
-     tem a idade da última entrada do `historico`. O pré-voo não faz essa varredura: ele só olha candidatos, e
-     `em-sessao` não é candidata.
-   - Isto é a **ponte**. O destino é a posse no próprio script (campo próprio, tomada atômica, recusa e devolução
-     feitas por ele): itens M1..M7 de `docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md`.
+   - **Tomar antes de abrir:** `node scripts/lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina <rotina>
+     --sessao "<sessão>"`. Saiu com **0** (`posse: <id> · <ferramenta>/<rotina>: <sessão> até <ISO>`): a lacuna foi a
+     `em-sessao`, é sua por 12 h, abra a sessão. Saiu com **3** (`RECUSADO posse viva: … desde <ISO>`): outra sessão a
+     tem, **não abra** e não mexa na posse do outro. Saiu com **4**: teto de tentativas (item 7). A disputa entre duas
+     rotinas se decide na criação de um arquivo de trava na pasta da caixa: só uma ganha, sem "marca e relê".
+   - **`set --estado em-sessao` não marca mais:** sem posse própria o script recusa. Com a posse, o `set` com
+     `--sessao "<a mesma sessão>"` só regrava o destino.
+   - **Correção sobre PR que já existe:** `tomar <id> … --correcao`. A lacuna segue `em-pr`, com o PR, e ganha dono
+     pelas mesmas 12 h; posse viva de correção quer dizer sessão trabalhando: não abra outra.
+   - **Soltar:** a sessão não abriu, ou terminou sem PR: `soltar <id>` (`em-sessao` volta a `aberta`; em correção, só
+     a posse sai). A tentativa **continua contando** no item 7.
+   - **Posse vencida:** passou de **12 h** sem PR novo. Quem devolve é o `sincronizar`, que a rotina que despacha já
+     roda no começo de cada execução: `em-sessao` volta a `aberta` com o destino `posse vencida: <quem> desde <ISO>`,
+     a `em-pr` perde a posse de correção, e `em-sessao` com PR aberto sobe a `em-pr` em vez de voltar. A tentativa
+     vencida continua contando. A rotina não varre mais à mão. O prazo de 2 dias do item 6 continua sendo o de listar
+     como parada.
+   - **Marca escrita por cópia antiga** (`--destino "<ferramenta>/<rotina>: [correção ]<sessão> · desde <ISO>"`, ou
+     `em-sessao` sem formato nenhum) é lida como posse de 12 h, contada da última entrada do `historico`: o `tomar` a
+     respeita e o `sincronizar` a vence.
+   - **Limite que o script não fecha sozinho:** cópia anterior à v10 não conhece o `tomar`, e o `set` dela ainda
+     marca `em-sessao` por cima de posse viva. A trava vale entre quem roda a v10: por isso o `instalar` do dono
+     (cópia global) e worktree atualizada. Daí em diante, script que ficou atrás da cópia global é recusado em
+     `tomar` e `set` (`RECUSADO cópia velha`).
+   - Spec: itens M1..M7 de `docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md`.
 
 **Prova:** `node scripts/lacunas.mjs list --abertas` mostra a lacuna com id; o relatório traz o id; nenhuma linha
 "fora de escopo" de relatório sem id correspondente.
@@ -316,9 +330,9 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
 | OPS-002 | disciplina do agente + revisor checa "pergunta aberta explícita" em relatórios | sinais são auto-reportados |
 | OPS-003 | CBM-001 já enforça a metade estrutural; revisor rejeita claim comportamental sem fonte. Sub-regra *instrumento que erra em silêncio*: auto-probe barato (o `-v` removeu alguma linha?) executável na hora | prosa livre não é lintável; e o auto-probe é **auto-reportado** — ninguém vê o comando que o agente rodou, só a conclusão. O revisor independente pega isto **apenas** se o relatório colar o comando junto do resultado |
 | OPS-004 | item 5 vira artefato obrigatório do relatório (FAIL de forma se ausente) | passos 1–4 são processo, não gate |
-| OPS-005 | **probe objetivo** (`gh pr list --state open` — a única OPS com fonte externa, não auto-reportada); estado da fila vira artefato do relatório | o revisor independente **não** vê a fila (revisa um diff, não o estado de PRs do repo) — quem abre a frente é quem conta. O item 7 (fila do lote) é contado pela rotina no check 13 da skill `pre-voo-despacho`: nenhum script imprime `LOTE n/5` nem recusa despacho até o M5 do BRIEF `LINHA-CUSTO-TRAVA-LOTE` |
+| OPS-005 | **probe objetivo** (`gh pr list --state open` — a única OPS com fonte externa, não auto-reportada); estado da fila vira artefato do relatório | o revisor independente **não** vê a fila (revisa um diff, não o estado de PRs do repo) — quem abre a frente é quem conta. O item 7 (fila do lote): `lacunas.mjs pulso` imprime `LOTE <n>/5 · mais velho <d> d · SO-DRENA\|ABERTO` (M5 do BRIEF `LINHA-CUSTO-TRAVA-LOTE`), lendo só a fila do dono, sem GitHub: item que ninguém marcou `RESOLVIDO` continua contando. O script imprime e não recusa despacho: quem entra em só drena é a rotina que lê a linha |
 | OPS-006 | predicado checável no diff (`git diff --numstat` + caminhos); os dois commits `test:`→`fix:` provam a ordem | a classificação é declarada pelo agente — o veto do dono é o freio |
-| OPS-007 | `scripts/lacunas.mjs add` recusa entrada sem `arquivo:linha` e evidência; o maestro roda `sincronizar` (estado ← GitHub), `triar`, `list --paradas` e `list --grupos` a cada ciclo; `add` recusa entrada sem os eixos da matriz ou com `--gravidade`/`--impacto` trocado para a classe; `pulso` mede a meta (P0 + P1 + P2 fiscal) e conta as atrasadas e faz a sessão que registra propor o cartão de dreno quando há meta aberta e nenhum maestro despachou há 1 dia; o resumo do dia lista toda lacuna com destino | o registro é auto-reportado: lacuna que o agente não registra não aparece. Os freios são a 1ª linha `LACUNAS NA CAIXA` e o revisor, que manda o pré-existente à caixa. O dreno depende de o dono iniciar o maestro ou o cartão. O sinal do `pulso` é qualquer `em-sessao` gravado, por qualquer sessão: um despacho fora do maestro também zera o relógio. Itens 7 e 8 (teto de tentativas, teto diário, posse de 12 h): hoje são **texto + checks 11 e 12 da skill `pre-voo-despacho`**; o `set` ainda não recusa segundo `em-sessao` nem 4º despacho, a janela entre dois `set` estreita com o "relê" mas não fecha, a varredura de marca vencida e a contagem de sessões do dia não estão em script nem em prompt que viva na `main` (o prompt da Linha vive na tarefa agendada), e a cópia global velha do script fura a trava quando ela existir (M1..M4 e M7 do BRIEF `LINHA-CUSTO-TRAVA-LOTE`) |
+| OPS-007 | `scripts/lacunas.mjs add` recusa entrada sem `arquivo:linha` e evidência; o maestro roda `sincronizar` (estado ← GitHub), `triar`, `list --paradas` e `list --grupos` a cada ciclo; `add` recusa entrada sem os eixos da matriz ou com `--gravidade`/`--impacto` trocado para a classe; `pulso` mede a meta (P0 + P1 + P2 fiscal) e conta as atrasadas e faz a sessão que registra propor o cartão de dreno quando há meta aberta e nenhum maestro despachou há 1 dia; o resumo do dia lista toda lacuna com destino | o registro é auto-reportado: lacuna que o agente não registra não aparece. Os freios são a 1ª linha `LACUNAS NA CAIXA` e o revisor, que manda o pré-existente à caixa. O dreno depende de o dono iniciar o maestro ou o cartão. O sinal do `pulso` é qualquer `em-sessao` gravado, por qualquer sessão: um despacho fora do maestro também zera o relógio. Itens 7 e 8 (M1..M4 e M7 do BRIEF `LINHA-CUSTO-TRAVA-LOTE`): o `tomar` decide a posse na criação atômica de um arquivo de trava (posse viva de outro sai com 3), conta `despachos` e recusa o 4º (sai com 4, lacuna a `com-dono`); o `set --estado em-sessao` sem posse própria é recusado; o `sincronizar` devolve posse com mais de 12 h; `pulso --rotina linha` imprime `SESSOES HOJE <n>/8`. O que segue no texto: o teto de 8 sessões é só impresso (a rotina é que para); o item "teto de tentativas" na fila do dono é da rotina; cópia anterior à v10 (a global até o `instalar` do dono, e worktree antiga) não conhece a trava e ainda marca por `set`; a recusa de cópia velha só existe da v10 em diante |
 
 Gaps declarados de propósito (OPS-001 gate 5 aplicado a este próprio doc): a metade auto-reportada
 dessas regras só fecha com **review independente** (`reviewer-independence-separate-agent`) — que já é
