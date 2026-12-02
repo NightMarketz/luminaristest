@@ -7,7 +7,8 @@
 - **Fork F-VH-9 (§7): aberto e RATIFICADO em 02/12/2026.** Fechar no gate o caminho tela → módulo de `lib/` → serviço, que a `U10` não vê. O dono abriu o fork (chat: **"Sim, abre o fork"**) e, perguntado "Ratifica as recomendadas do F-VH-9 (9.1 a 9.4)?", respondeu **"Ratifico as quatro"**. Valem 9.1 (a), 9.2 (b), 9.3 (a) e 9.4 (a): a `U10` passa a cobrar `lib/` fora de `lib/services`, com o provedor de contexto isento (164 → 165 no baseline). Itens novos no §6: `P0-14` (no #1474; texto final no §5.5) e `F2-FETCH` (fase 2). **`P0-14`: escrito em 02/12/2026** (dono, chat: **"Executa o P0-14"**), no commit `3cca8325f` do #1474; a medição confirmou 164 → 165, e a `integration/view-via-hook-borda` avançou até essa ponta por push direto em fast-forward, que a proteção da branch aceitou. O risco de o #1474 ser mergeado sem o item acabou. **`F2-FETCH`: não é desta sessão.** A sessão da fase 1 relatou que o dono escreveu no chat dela "Ratifico as recomendadas do F-VH-9, executa a fase 2"; é relato de outra sessão, que esta não conferiu, e a fase 2 roda em sessão própria.
 - **Registro de 02/12/2026, depois da fase 2 (#1478).** Três das quatro "Lacunas de spec" do corpo do #1478 estão escritas no §6. As respostas do dono vieram por relato da sessão "Luminaris skills audit"; esta sessão não leu o chat dele, e nenhuma resposta traz "executa". (1) Export puro de `lib/services` repassado por hook: fica como contenção, e o BRIEF ganha o item `INV-PUROS` (inventário e proposta de destino; §6, item 13). (2) Numeração da fase 2: `F2-1..F2-23` mais `F2-FETCH`, não `F2-26`; o recorte é o do baseline na ponta da fase 1 (§6, item 10). (3) `finance/services/FinanceService.ts`: item novo `BORDA-FINSVC`, em commit próprio na integração depois do #1478 (§6, item 14). A quarta (regra da linha "Forma:" dos hooks) não foi ratificada naquela hora e virou o fork F-VH-10 (linha abaixo). Este parágrafo é o estado na hora do registro: o "executa" de `INV-PUROS` e de `BORDA-FINSVC` e a ratificação do F-VH-10 vieram depois, no mesmo dia.
 - **Fork F-VH-10 (§7): aberto e RATIFICADO em 02/12/2026.** Tipos de hook: o que cada um faz, para que serve e a forma dele em cada pasta. O dono mandou abrir (chat, 02/12/2026, por relato da sessão "Luminaris skills audit": **"Sim, abre"**, à pergunta "O planejamento abre o fork dos tipos de hook antes da fase 3?"). No mesmo dia respondeu as cinco escolhas pelo questionário daquela sessão (relato; esta sessão não leu o chat dele): 10.1 (a) **"Catálogo fechado"**, 10.2 (a) em etapas **"União, da fase 3"**, 10.3 (b) **"Dono da janela"**, 10.4 (a) **"Tipo aceito com condições"** e 10.5 (b) em etapas **"Texto + gate, em etapas"**. No mesmo questionário deu "executa" a `INV-PUROS`, `BORDA-FINSVC`, `TIPOS-CONTRATO` e `TIPOS-LINHAS`. Perguntas e rótulos literais no bloco de ratificação do fork (§7). Depois o dono escreveu no chat desta sessão: **"Ratifico as cinco"** (02/12/2026), lido como as cinco escolhas do F-VH-10 nas opções recomendadas. A fase 3 em diante segue sem "executa"; o #1474, o #1475 e o #1478 não mudam.
-- **Itens do "executa" de 02/12, feitos neste BRIEF:** `INV-PUROS` (§5.6), `TIPOS-CONTRATO` (§5.2, com o texto para o Contrato no §5.2.6), `TIPOS-LINHAS` (§5.7) e a medida do `TIPOS-PASTA` (§5.8). **Dois forks novos, com RATIFICAÇÃO PENDENTE (§7):** F-VH-11 (a regra do `TIPOS-PASTA` põe 3 arestas a mais na `U10`, e a trava do F-VH-4 reprova baseline que cresce) e F-VH-12 (onde mora o módulo puro que sai de `lib/services`). Código e contrato não são desta sessão: primeiros comandos no §12.
+- **Itens do "executa" de 02/12, feitos neste BRIEF:** `INV-PUROS` (§5.6), `TIPOS-CONTRATO` (§5.2, com o texto para o Contrato no §5.2.6), `TIPOS-LINHAS` (§5.7) e a medida do `TIPOS-PASTA` (§5.8). **Dois forks novos, com RATIFICAÇÃO PENDENTE (§7):** F-VH-11 (a regra do `TIPOS-PASTA` põe 3 arestas a mais na `U10`, e a trava do F-VH-4 reprova baseline que cresce) e F-VH-12 (onde mora o módulo puro que sai de `lib/services`). Código e contrato não são desta sessão: primeiros comandos no §12.1.
+- **Estado dos PRs em 02/12/2026, depois das 18:52Z (verificado):** o PR-0 (#1474) e o #1468 entraram na `main` (`3a89bb94a`). A `integration/view-via-hook-borda` continua em `3cca8325f`, 13 commits atrás da `main`, e as fases 1 (#1475) e 2 (#1478) estão abertas, fora dela. O `P0-8` ficou devido (§6, item 8). Onde este BRIEF diz "#1474 aberto", leia como o estado da hora em que a frase foi escrita. Quadro e primeiros comandos no §12.1.
 
 ## TLDR (2 linhas)
 
@@ -337,7 +338,7 @@ A Tabela 2 do F-VH-10 (§7) fica como retrato de 02/12, não como regra. Hoje o 
 
 #### 5.2.6 Texto para o Contrato §3 (entra em PR próprio de contrato, não neste BRIEF nem no #1474)
 
-O dono escolheu "PR próprio de contrato" (relato, §7): contra a `integration/view-via-hook-borda`, antes da fase 3. O que segue é a spec desse PR. Linhas de `.claude/skills/_ARCHITECTURE-CONTRACT.md` na ponta `3cca8325f`.
+O dono escolheu "PR próprio de contrato" (relato, §7): contra a `integration/view-via-hook-borda`, antes da fase 3. O que segue é a spec desse PR. Linhas de `.claude/skills/_ARCHITECTURE-CONTRACT.md` na ponta `3cca8325f`, que é a da integração, base desse PR. Na `main` de 02/12 (`3a89bb94a`) as mesmas frases estão duas linhas abaixo (210, 211 e 223, por uma nota que o #1468 pôs acima da tabela de reuso), e o item "Page-level data" do `GENERATION_CONTRACTS.md` está na linha 94, não na 84. Quem executa procura a frase, não a linha (§12.1, item 1).
 
 **Linha 208 ("Pode").** A frase atual fica inteira e ganha, no fim, o texto por pasta:
 
@@ -678,6 +679,7 @@ As 3 arestas são as mesmas nas duas pontas, e saem de dois arquivos:
 6. `P0-6` Mensagens da `R2`/`R2b` em `eslint.gate.config.mjs` e as duas linhas do `GENERATION_CONTRACTS.md`. Teste: `npm run lint:gate` sem diferença de contagem.
 7. `P0-7` Gate rápido novo em `my-app/CLAUDE.md`.
 8. `P0-8` Se o #1468 estiver na `main`: `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` (§2.2). Senão, o item fica registrado no corpo do PR-0 como pendente do #1468.
+   - **Estado em 02/12/2026 (verificado, `gh pr view`):** o PR-0 (#1474) entrou na `main` às 18:52:50Z **sem** este item, 21 segundos depois do #1468 (18:52:29Z). A condição passou a valer: o item está devido, em PR próprio, direto na `main`. O que cada arquivo tem hoje, o que o item muda em cada um e o primeiro comando estão no §12.1, item 3. Resumo: o `README.md` tem a frase e os dois IDs (linhas 23 a 27) e muda; o `GENERATION_RULES_FRONTEND.md` não tem nem a frase nem os IDs, e nele o item ficou sem objeto.
 9. `P0-9` `npm run check:arch` verde no CI do PR-0.
 10. `P0-10` (F-VH-4 a) Trava do "só encolhe": `scripts/baseline-so-encolhe.mjs` compara a contagem da `U10` no baseline do PR com a da base; cresceu, falha; base ilegível em PR, falha; a base ainda sem a regra no `.dependency-cruiser.cjs` (o próprio PR-0), dispensa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`, com o caso que reprova.
 11. `P0-11` (F-VH-4 a) Passo no job `frontend` do `ci.yml`, logo depois do `check:arch`, em `pull_request` e `merge_group`. Teste: o passo roda no CI do PR-0 e imprime a dispensa.
@@ -1169,7 +1171,7 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 ## 9. Insumos ausentes (não varri)
 
 1. **Nó no vault.** A lacuna tem `no: ""`; não há nota em `docs/plano/nos/` onde gravar `write_set` e `registros`. O write-set fica só no §10 até o dono ou um fold criar a nota.
-2. **#1468 fora da `main`:** `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` não existem na base do PR-0 (item `P0-8`).
+2. **#1468 fora da `main`:** `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` não existem na base do PR-0 (item `P0-8`). **Deixou de valer em 02/12/2026:** o #1468 entrou na `main` às 18:52:29Z e os dois arquivos foram lidos nela (§12.1, item 3).
 3. **`import { type X }` no `depcruise`:** não testei se o especificador de tipo em import comum sai como `type-only` (prova 4 do §3.3).
 4. **Proteção da `main`:** não verifiquei se exige aprovação de code owner para o baseline (pesa em F-VH-4).
 5. **`features/dev/**` no build de produção:** não li (pesa em F-VH-3).
@@ -1215,6 +1217,69 @@ cd my-app && npm run check:arch      # verde antes de mexer; depois, o comando d
 
 Se N divergir da tabela do §1.3 para a variante ratificada, a sessão registra o número novo na emenda do ADR e segue; divergência acima de 10 arestas vai no corpo do PR com a lista dos arquivos novos.
 
+### 12.1 Itens de 02/12 (F-VH-10 e o que ficou do PR-0): estado e primeiro comando de cada um
+
+**Estado lido em 02/12, depois das 18:52Z** (`git fetch`, `gh pr view`; **verificado**):
+
+- **#1474 (PR-0) entrou na `main`** às 18:52:50Z, por squash (`a99bfc073`). O #1468 entrou 21 segundos antes (18:52:29Z). A `main` está em `3a89bb94a`.
+- **A `integration/view-via-hook-borda` continua em `3cca8325f`**: 13 commits atrás da `main` e 9 à frente (os 9 commits do PR-0, que na `main` são um squash só). As fases 1 (#1475, base na integração) e 2 (#1478, base na fase 1) estão abertas e fora dela.
+- **Trazer a `main` para a integração não é desta sessão**: é de quem coordena o tema. Não rodei o merge. O que a `main` mudou depois, nos arquivos do PR-0, foi do #1468: uma nota acima da tabela de reuso do Contrato (duas linhas) e linhas novas no `GENERATION_CONTRACTS.md`. São trechos diferentes dos que o PR-0 e o PR de contrato do F-VH-10 tocam (**inferido**, pelo diff de `3cca8325f` contra a `main`).
+- **Números de linha.** O §5.2.6 cita o Contrato na ponta `3cca8325f` (linhas 208, 209 e 221), que é a da integração. Na `main` as mesmas frases estão nas linhas 210, 211 e 223, e o item "Page-level data" do `GENERATION_CONTRACTS.md` passou da 84 para a 94. Os comandos abaixo procuram a frase, não a linha.
+
+| # | Item | "Executa" | Pode começar em 02/12? |
+|---|---|---|---|
+| 1 | **PR de contrato do F-VH-10** (spec: §5.2.6) | Sim, por relato de 02/12 (`TIPOS-CONTRATO`; "PR próprio de contrato") | **Sim** |
+| 2 | **`BORDA-FINSVC`** (item 14 da segunda lista do §6) | Sim, por relato de 02/12 | **Não**: a fase 2 não está na integração |
+| 3 | **`P0-8`** (item 8 do §6) | Sim: é item do PR-0 (dono, chat, 01/12: "executa o PR-0") | **Sim**, desde que o #1468 entrou; PR próprio, direto na `main` |
+| 4 | **`TIPOS-PASTA`, regra** | Não | Não: fork F-VH-11 pendente |
+| 5 | **`PUROS-MOVER`** | Não | Não: o item só existe com o F-VH-12 ratificado |
+| 6 | **Tirar linhas "Forma:"** das fases 1 e 2 | Não | Não. O "executa" dele tem de dizer o destino das 6 linhas "conhecido por data" (§5.7) |
+| 7 | **Fase 3 em diante** | Não | Não |
+
+**1. PR de contrato do F-VH-10.** Sessão de feature; a spec é o §5.2.6, inteiro. Só documentação: Contrato §3 e os três espelhos.
+
+```bash
+git fetch origin && git switch -c contrato/view-via-hook-tipos origin/integration/view-via-hook-borda
+grep -n "recebem do hook o estado" .claude/skills/_ARCHITECTURE-CONTRACT.md      # espera a linha 209
+```
+
+PR contra a `integration/view-via-hook-borda`. Gate: `node .claude/skills/skill-audit/skill-audit.mjs run` com 0 findings; nenhum arquivo de `skill-audit/**` é editado. Se o `grep` não achar a frase, a integração mudou e a sessão para e reporta.
+
+**2. `BORDA-FINSVC`.** Só roda com a fase 2 dentro da integração. O sinal é um arquivo que só a fase 2 cria (conferido: não existe em `3cca8325f` nem em `4d20af536`, existe em `8b919d7ca`); serve também se o merge for por squash, quando a ponta `8b919d7ca` deixa de ser ancestral.
+
+```bash
+git fetch origin && MSYS_NO_PATHCONV=1 git cat-file -e origin/integration/view-via-hook-borda:my-app/features/dashboard/category-views/finance/hooks/sales/useSaleActions.ts \
+  && echo "fase 2 na integração: pode começar" || echo "não roda: a fase 2 não está na integração"
+```
+
+(`MSYS_NO_PATHCONV=1` só importa no Git Bash do Windows, que troca o `ref:caminho` por caminho de disco.)
+
+Em 02/12 devolve "não roda" (**verificado**). Quando passar: `git switch -c refactor/borda-finsvc origin/integration/view-via-hook-borda`, e o item 14 do §6 é a spec, com a linha 33 do `_REUSE-CRITERION.md` atualizada na mesma mudança (resposta do dono, por relato, §7).
+
+**3. `P0-8`.** O PR-0 entrou sem ele, como o próprio item previa, e a condição passou a valer na mesma hora. O que a `main` tem hoje (**verificado**, `git grep` em `3a89bb94a`):
+
+- `.claude/skills-archive/README.md`, linhas 23 a 27: o grupo "Conflito com o Contrato (2)" diz que FEMOD-003 e FEPAGE-001 proíbem a View e a página de chamar `lib/services`, que "o Contrato §3 […] manda componente e hook chamarem" e que "Até o PR de contrato entrar, vale o Contrato como está". Com o #1474 na `main`, as duas frases ficaram falsas.
+- `docs/claude-skills/GENERATION_RULES_FRONTEND.md`: **não tem** FEMOD-003 nem FEPAGE-001. O #1468 deixou as duas de fora, justamente por esse conflito. A seção "Feature Module" lista FEMOD-001, 002, 004 e 005; a "Page" não tem a 001.
+
+O item mandava "tirar 'até o PR de contrato entrar, vale o Contrato como está' e apontar FEMOD-003/FEPAGE-001 para a `U10`" nos dois arquivos, escrito quando nenhum dos dois existia na base. Aplicado ao que o #1468 entregou:
+
+- **No `README.md` (tem o que mudar).** O grupo deixa de ser "Conflito com o Contrato". Passa a dizer que FEMOD-003 e FEPAGE-001 são hoje o Contrato §3 (página e View recebem do hook e não chamam o serviço; #1474), cobrado pela `U10-view-via-hook` no `check:arch` do `my-app`, com baseline que só encolhe. Sai a frase "Até o PR de contrato entrar, vale o Contrato como está". As duas continuam entre as 25 "não levadas" (o texto literal delas não foi para o arquivo de regras); muda só o motivo. A linha das "75 já cobertas por regra ativa" não muda: o próprio README diz que essa contagem é de outra sessão e não foi refeita.
+- **No `GENERATION_RULES_FRONTEND.md` (nada a mudar).** O arquivo não tem a frase nem os dois IDs, e não cita a lacuna (`git grep` em `3a89bb94a`: só a linha 6, "Em conflito, prevalece" o Contrato). Ele guarda o texto literal das regras **levadas**; regra coberta por regra ativa não está lá (é o critério das 75). Pelo mesmo critério, as duas não entram: a ação do item nesse arquivo ficou sem objeto (**inferido**: é a leitura do item contra o critério que o README declara).
+- **O que essa leitura deixa de fora, e não é do item:** listar FEMOD-003 e FEPAGE-001 no arquivo de regras, com ponteiro para o Contrato §3. Seria acrescentar regra a um arquivo de "texto literal levado". Se o dono quiser, é item novo.
+- Se o texto literal de FEMOD-003 ou de FEPAGE-001 (em `.claude/skills-archive/frontend-feature-module-generator/` e `frontend-page-generator/`) pedir mais do que o Contrato §3 pede, é lacuna de spec: a sessão registra a diferença e pausa.
+
+```bash
+git fetch origin && git switch -c docs/view-via-hook-p0-8 origin/main
+grep -n "PR de contrato entrar" .claude/skills-archive/README.md                      # espera a linha 26
+grep -n -E "FEMOD-003|FEPAGE-001" docs/claude-skills/GENERATION_RULES_FRONTEND.md     # espera nada
+```
+
+PR isolado, direto na `main` (não divide arquivo com nenhum outro item). Só `.md`; `.claude/skills-archive/` não é `.claude/skills/`, então o `skill-audit` não é gate do item.
+
+**Ordem entre os itens (o dono não foi perguntado; leitura desta sessão, inferida).** Os itens 1, 2 e 3 não dividem arquivo entre si: o 1 edita o Contrato, o `my-app/CLAUDE.md`, o `ADR-ARCH-BOUNDARIES.md` e o `GENERATION_CONTRACTS.md`; o 2, a pasta `finance/` e o `_REUSE-CRITERION.md`; o 3, o `README.md` do arquivo de skills. Podem andar em qualquer ordem. O dono fixou só que o 1 entra antes da fase 3. O item 4, quando tiver "executa", vem depois do 1: os dois mexem no Contrato §3 e no "Limite da regra" do ADR.
+
+**Exceção do `CLAUDE.md` §⛔ para a regra do `TIPOS-PASTA` (o dono não foi perguntado).** Segue **inferido** que não precisa, com a opção (a) ou (c) do F-VH-11: é regra dentro do `check:arch` que já existe. Com a (b), a regra nova também mora no `check:arch`; uma trava de "só encolhe" para ela pediria exceção expressa, como a do F-VH-4. Com a (d), mexe-se na trava, e a exceção de 01/12 cobre a trava como foi ratificada, não uma versão mais frouxa.
+
 ## Gates de envio [OPS-001]
 
 1. **Objetivo:** o TLDR e os §2 a §4 dão o que a lacuna pede: a redação do §3, a regra no gate existente, a medida por comando, as fases e os forks.
@@ -1230,3 +1295,5 @@ Se N divergir da tabela do §1.3 para a variante ratificada, a sessão registra 
 **Registro depois da fase 2 (02/12):** as respostas do dono nos itens 10, 13 e 14 do §6 são **relato de outra sessão**; tentei ler o chat dela pelo histórico da sessão e ele só mostrou as chamadas de ferramenta, não os turnos do dono. Os números da numeração da fase 2 e o estado do `FinanceService.ts` são **verificados** (baseline e `git grep` em `4d20af536` e `8b919d7ca`). Caso adversarial tentado: que os 23 itens do #1478 não fechassem com o baseline. Fecham: 150 − 121 = 29 = 28 entradas de `crm` e `dashboard` mais a do `F2-FETCH`. O que apareceu de diferente do relato: o `FinanceService.ts` tem dois testes que o importam, não um, e o item 14 lista os dois. Checagem que teria falhado: se o baseline citasse o `FinanceService.ts`, o "baseline não muda" do item 14 estaria errado; a busca devolveu 0. **Não medido:** a contagem de exports puros (item 13) e o que o `skill-audit` faz com o caminho apagado (item 14).
 
 **F-VH-10 (02/12):** a autorização ("Sim, abre") e a frase que deu origem ao fork são **relato de outra sessão**, não lidas no chat por esta. A contagem por traço (95 hooks, 70 com serviço por valor, 22 linhas "Forma:", 4 com a união) é de script sobre a ponta `8b919d7ca` e, como o corpo do fork diz, **inferida**: a regra do script está declarada, mas não conferi arquivo a arquivo. O **tipo** que atribuo a cada hook a partir do traço também é **inferido**, salvo nos 18 que li (14 inteiros, 4 em parte) e nas 22 linhas "Forma:", lidas todas. A recomendação de cada escolha é juízo desta sessão, não fato. Caso adversarial tentado, dois: (1) que a referência do §5.2 (`useUnitKit`) seguisse o §5.2 à risca, o que tornaria os desvios da fase 2 simples descumprimento; não segue, e por isso o 10.2 manda corrigir o §5.2 em vez de só cobrá-lo; (2) que a linha "Forma:" marcasse todo hook que desvia; não marca: `useDashboardTables` e `useTablesProbe`, da fase 1, desviam sem ela (existem em `4d20af536` e não em `3cca8325f`, conferido por `git cat-file`). Checagem que teria falhado: a soma por pasta da Tabela 2 tem de dar os 95 e os 70 do total do script; a primeira versão dava 73 (a linha das category-views estava em 24, e são 21) e foi corrigida. O mesmo com "12 linhas sem `saving`": recontadas nas 22 linhas, são 11. Para o 10.5: os hooks com serviço por pasta (63 em `hooks/` de `features/`, 2 fora de `hooks/`, 5 em `components/widgets`) têm de somar os 70, e somam; e a lista de hook com serviço em pasta `hooks/` fora de `features/` e de `components/widgets` saiu vazia, o que sustenta "hoje não há nenhum" em `lib/hooks`. **Não medido:** nenhum painel de `features/accounting` (§9, item 8); o corpo dos outros 77 hooks; os quatro hooks sem estado que não li (`useSaleActions`, `useFieldCustomization`, `useSetupActions`, `useUserLookup`); a regra do 10.5 (b) no `depcruise` (os 63, 2 e 5 por pasta e os 7 de 8 `use<V>Logic` sem serviço saem da lista do script, **inferidos**); e se os 18 "ação ou consulta sem estado" do relato são os mesmos 18 que contei (11 + 7).
+
+**Rodada de 02/12 depois da ratificação do F-VH-10 (§5.2.6, §5.6, §5.7, §5.8, F-VH-11, F-VH-12, §12.1):** "Ratifico as cinco" foi **lido no chat desta sessão**; as cinco respostas escolha a escolha, o "executa" dos quatro itens e as duas respostas de execução são **relato de outra sessão**, e o §7 separa os dois. As medidas são **verificadas**: o `INV-PUROS` saiu de script sobre a ponta `8b919d7ca` com a regra declarada no §5.6; a regra do `TIPOS-PASTA` rodou no `depcruise` real em `3cca8325f` e em `8b919d7ca`; o estado dos PRs e das branches veio de `gh pr view` e `git fetch` depois das 18:52Z; o texto do `README.md` e do `GENERATION_RULES_FRONTEND.md` veio de `git show` e `git grep` na `main`. São **inferidos**: o veredito por linha "Forma:" do §5.7, a contagem de importadores dos dois hooks no F-VH-11, que a integração recebe a `main` sem conflito (o merge não foi rodado), a leitura do `P0-8` no arquivo de regras, a ordem entre os itens e a dispensa de exceção do §⛔. Caso adversarial tentado, três: (1) que as 3 arestas do `TIPOS-PASTA` já existissem fora do baseline e a regra nova só as mostrasse; o controle com a regra de hoje dá 0 nas duas pontas, então são da regra; (2) que a trava do F-VH-4 olhasse entrada por entrada, o que mataria a opção (c) do F-VH-11; ela compara contagem (`scripts/baseline-so-encolhe.mjs`, linhas 62 a 71), e a (c) ficou; (3) que o `P0-8` ainda estivesse pendente do #1468, como o corpo do #1474 dizia; não está, os dois entraram hoje com 21 segundos de diferença, e o item ficou devido. Checagem que teria falhado: as duas pontas dão as mesmas 3 arestas, com os mesmos dois arquivos de origem; se a regra dependesse do que a fase 2 moveu, os números difeririam. E o sinal da fase 2 no §12.1 (`useSaleActions.ts`) foi conferido nas três pontas antes de virar o teste do `BORDA-FINSVC`: ausente em `3cca8325f` e `4d20af536`, presente em `8b919d7ca`. **Não medido:** o merge da `main` na integração; o texto literal de FEMOD-003 e FEPAGE-001 nas skills arquivadas; `pages/hooks/` (não existe hoje); as nove provas do §5.5; e nenhum dos comandos do §12.1 foi rodado até o fim, só as checagens que eles abrem.
