@@ -492,6 +492,11 @@ L-20261125-120205-670c tem `local` antigo (o arquivo foi movido para `server/src
 só o `destino` anota a mudança, porque o `set` não aceita `--local`, lacuna L-20261128-070125-ab24 já na caixa); a
 leitura obrigatória vai achar o caminho velho, e isso conta como registro da leitura, não como erro do leitor.
 
+**Rotulagem do dono (chat, 02/12, formulário da amostra de 01/12), recebida antes de qualquer leitura.** Fica fora da
+checkout até as leituras terminarem, porque os leitores buscam o id curto em `docs/plano/decisoes/`; aqui vai só o sha256
+do arquivo com a linha literal: d20b8657d22c66b2f510076d897a071ea9235dc7cb1fbd4affad252e8e23f74b. A linha entra neste
+parágrafo com o resultado.
+
 ## 2. Como o script grava
 
 - Tudo fica em `achado` no JSON da lacuna: `tipo`, `prova`, `risco`, `assunto`, `reversibilidade`, `bloqueio`, `dependeDe`,
@@ -584,5 +589,6 @@ e a matriz nova não fala de prioridade.
 - Medição 6 sorteada em 28/11: 60 não finais (semente 20261203) de 74 fora dos 300 e de 1620, e24b e e3f2; entregues ao
   dono num formulário só com o registro (`rotulagem.html`), para a rotulagem cega do lado.
 - Amostra atualizada em 01/12: fa78 (resolvido) trocado por ce2f, registro da caixa de 01/12, hashes no §1d.
+- Rotulagem do dono recebida em 02/12; o sha256 dela está no §1d desde antes das leituras.
 - **Próximo:** com a rotulagem do dono, as leituras da medição 6, sem repetir nenhum dos 300 das medições 1 a 5, com leitura obrigatória, roteamento por dupla e o gate por custo do erro (§1d). As células
   1be4, b70f, 26dd, df4e e 82c3 ficam para depois da medição 6.
