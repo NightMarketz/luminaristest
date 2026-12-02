@@ -46,7 +46,8 @@ caminhos não escolhidos).
 3. Gasto em dinheiro é **medido, não teto**: hoje nada lê o gasto na hora do despacho (o Desktop dá percentual do plano,
    não valor por sessão; o T3 não foi avaliado).
 4. **(leitura do agente)** Como se conta: entradas `em-sessao` sem `semTransicao` no `historico`, mais as marcas de
-   correção; a devolução por posse vencida não zera nem soma. O 8 foi oferecido como número assumido (2 vagas × 12 execuções dariam 24)
+   correção; a devolução por posse vencida não zera nem soma. A contagem do dia sai da caixa (entradas do `historico` de hoje com destino
+   `desktop/linha:` ou `t3/linha:`). O 8 foi oferecido como número assumido (2 vagas × 12 execuções dariam 24)
    e aceito; não saiu de medição de capacidade.
 
 ### 2. Mesma lacuna em duas sessões (dono: "Posse por lacuna, 12 h")
@@ -58,7 +59,8 @@ caminhos não escolhidos).
    vencida continua contando.
 5. Isto é a **ponte**. O destino é a posse no próprio `scripts/lacunas.mjs` (M1..M4 e M7 do BRIEF), por outra sessão.
    Até lá, a janela entre o `set` de uma rotina e o da outra **estreita, não fecha**.
-6. **(leitura do agente)** O formato da marca, a marca de correção em `em-pr` e a tentativa vencida continuar contando.
+6. **(leitura do agente)** Quem procura a marca vencida é a rotina que despacha, no começo de cada execução (o pré-voo
+   só olha candidatos, e `em-sessao` não é candidata). Também é leitura do agente: o formato da marca, a marca de correção em `em-pr` e a tentativa vencida continuar contando.
 
 ### 3. Lote do dono (dono: "Limite 5, só drena")
 
@@ -68,7 +70,10 @@ caminhos não escolhidos).
 3. Nesse modo, a 1ª linha do relatório é `FILA DO LOTE: <n>/5 · mais velho há <d> dias`. O lote segue diário e sem hora.
 4. **Consequência conhecida no dia 1:** em 02/12 são 6 itens, então a Linha nasce só drenando (#1380 e #1445 tiveram FAIL
    na revisão de 01/12) até um lote rodar.
-5. **(leitura do agente)** O 5 e os 2 dias foram oferecidos como números assumidos e aceitos; quantos PRs vermelhos o dono
+5. **(leitura do agente)** Para a rotina que despacha, esta contagem governa no lugar do "≥3 itens não-landados" do
+   OPS-005 item 4, que segue valendo para a sessão que abre frente nova fora dela. O dono não respondeu sobre essa
+   precedência; sem ela, o item 4 lido ao pé da letra pararia a rotina hoje (17 vermelhos abertos).
+6. **(leitura do agente)** O 5 e os 2 dias foram oferecidos como números assumidos e aceitos; quantos PRs vermelhos o dono
    aprova por dia não foi medido.
 
 ### 4. Desktop × T3 (dono: "Rotinas no T3")
@@ -88,7 +93,8 @@ Integrador. As regras 1 a 3 valem por lacuna, em qualquer ferramenta, e não dep
 
 ## O que fica aberto
 
-1. **Mecânica (M1..M7 do BRIEF):** posse como campo próprio, `tomar`/`soltar` atômicos, `sincronizar` que devolve posse
+1. **Mecânica (M1..M7 do BRIEF):** hoje a varredura de marca vencida e a contagem de sessões do dia são feitas à mão pela
+   rotina, e nenhum prompt que viva na `main` as manda fazer. A mecânica cobre: posse como campo próprio, `tomar`/`soltar` atômicos, `sincronizar` que devolve posse
    vencida, contador `despachos`, `pulso` com a linha `LOTE`, leitura de gasto, e a cópia global velha do script, que fura
    a trava. Outra sessão (`sessao-feature`), por cartão proposto.
 2. **Ponteiros pendentes de merge alheio:** `CLAUDE.md` raiz (colide com #1468 e #1474) e o passo 3b do `maestro.md`

@@ -82,7 +82,8 @@ itens 5–9 = OPS-007 item 8; itens 10–13 = OPS-005 item 7.
    `destino "teto de tentativas (3): <o que cada tentativa deixou>"` e ganha um item na fila do dono
    (`fila-do-dono`, tipo `outro`, título "teto de tentativas"), com "replanejar com o planejador" como opção
    recomendada, a mesma saída do PR sem PASS na 3ª rodada.
-3. A Linha abre no máximo **8** sessões por dia. Atingido o teto, a execução não despacha, escreve
+3. A Linha abre no máximo **8** sessões por dia, contadas na caixa (entradas do `historico` de hoje com destino
+   `desktop/linha:` ou `t3/linha:`). Atingido o teto, a execução não despacha, escreve
    `TETO DO DIA: 8/8` no relatório e mantém um item por dia na fila do dono (atualiza, não duplica).
 4. Gasto em dinheiro é **medido, não teto**, enquanto não houver instrumento que o leia na hora do despacho (M6).
 
@@ -107,7 +108,9 @@ itens 5–9 = OPS-007 item 8; itens 10–13 = OPS-005 item 7.
 11. Com mais de **5** itens na fila do lote, **ou** com o mais velho parado há mais de **2 dias**, a rotina que
     despacha entra em modo **só drena**: corrige PR com FAIL ou check vermelho, não abre sessão para lacuna `aberta`
     (é o item 5 do OPS-005, com número e com dono).
-12. Em modo só drena, a primeira linha do relatório da rotina diz `FILA DO LOTE: <n>/5 · mais velho há <d> dias`.
+12. Em modo só drena, o relatório da rotina abre com `FILA DO LOTE: <n>/5 · mais velho há <d> dias`, logo abaixo da
+    linha `LACUNAS NA CAIXA`. Para a rotina que despacha, esta contagem governa; o "≥3" do OPS-005 item 4 segue valendo
+    para a sessão que abre frente nova fora dela.
 13. O lote segue diário (`D-2026-10-28`), sem hora marcada: a consequência do atraso é o item 11, não um aviso a mais.
 
 ## 3. Parte mecânica (não é desta sessão — cartão proposto)
@@ -120,8 +123,11 @@ Itens para uma `sessao-feature` sobre `scripts/lacunas.mjs` e o teste dele, depo
   `wx`, como o `heavy-slot.cjs`. Posse viva de outro: sai com código ≠ 0 e diz de quem é. `soltar <id>` libera.
   `set --estado em-sessao` sem posse própria é recusado.
 - **M3. Devolução.** `sincronizar` trata posse com `ate` vencido: `em-sessao` sem PR volta a `aberta` com histórico
-  `posse vencida`; marca de correção vencida é limpa.
-- **M4. Contador.** `show` e `list --json` expõem `despachos`; `tomar` acima do teto recusa e manda a `com-dono`.
+  `posse vencida`; marca de correção vencida é limpa. A devolução **não incrementa** `despachos`: a tentativa que
+  venceu já foi contada no `tomar`. Substitui a varredura manual do OPS-007 item 8.
+- **M4. Contador.** `show` e `list --json` expõem `despachos` (incrementado só pelo `tomar`, nos dois modos); `tomar`
+  acima do teto recusa e manda a `com-dono`. `pulso --rotina linha` imprime `SESSOES HOJE <n>/8`, lendo as posses
+  tomadas no dia por essa rotina (hoje a rotina conta à mão no `list --json`).
 - **M5. Fila do lote no pulso.** `pulso` imprime `LOTE <n>/<L> · mais velho <d> d` lendo os `aprovar-merge` abertos.
 - **M6. Gasto.** Avaliar se dá para ler gasto por sessão (percentual do plano no Desktop; equivalente no T3). Sem
   leitura confiável, o teto de gasto segue em sessões por dia.
@@ -147,8 +153,10 @@ type Lacuna = { /* … campos atuais … */ posse?: Posse; despachos: number };
 // tomar <id> …   → 0 "posse: <id> · <ferramenta>/<rotina>: <sessao> até <ISO>"
 //                → 3 "RECUSADO posse viva: <ferramenta>/<rotina>: <sessao> desde <ISO>"
 //                → 4 "RECUSADO teto de tentativas (3): <id> → com-dono"
+//                  (só o tomar incrementa `despachos`; a devolução por posse vencida não)
 // soltar <id>    → 0
 // pulso          → acrescenta "LOTE <n>/<L> · mais velho <d> d · SO-DRENA|ABERTO"
+// pulso --rotina linha → acrescenta "SESSOES HOJE <n>/8"
 ```
 
 Constantes propostas (cada uma é número de fork): `TETO_DESPACHOS = 3`, `PRAZO_POSSE_H = 12`, `TETO_SESSOES_DIA = 8`,
