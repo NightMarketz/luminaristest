@@ -1081,15 +1081,6 @@
   },
   {
     "type": "dependency",
-    "from": "features/crm/components/LeadNotesPanel.tsx",
-    "to": "lib/services/dynamic-table.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/crm/components/LeadTasksPanel.tsx",
     "to": "lib/services/dynamic-table.service.ts",
     "rule": {

@@ -17,6 +17,8 @@ export interface LeadActivitiesState {
   activities: CrmRecord[];
   activitiesTableId: string | null;
   reload: () => Promise<void>;
+  /** Registra uma nota (`type: 'note'`) do lead; `actorId` só entra quando informado. Não recarrega: a tela pede `reload`. */
+  addNote: (input: { message: string; actorId?: string | null }) => Promise<unknown>;
 }
 
 /**
@@ -81,5 +83,20 @@ export function useLeadActivities(leadId: string, type?: string): LeadActivities
       });
   }, [rows, leadId, type]);
 
-  return { loading, error, activities, activitiesTableId, reload };
+  const addNote = useCallback(
+    async ({ message, actorId }: { message: string; actorId?: string | null }) => {
+      if (!activitiesTableId) throw new Error('leadActivities table not installed');
+      return DynamicTableService.createRecord(activitiesTableId, {
+        data: {
+          leadId,
+          type: 'note',
+          message,
+          ...(actorId ? { actorId } : {}),
+        },
+      });
+    },
+    [activitiesTableId, leadId],
+  );
+
+  return { loading, error, activities, activitiesTableId, reload, addNote };
 }
