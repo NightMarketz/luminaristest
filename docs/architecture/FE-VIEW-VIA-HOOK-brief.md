@@ -2,7 +2,8 @@
 
 - **Data:** 2026-12-01 · **Sessão:** `sessao-planejamento` · **Lacuna:** `L-20261202-002834-7c3a` (sem nó no vault; ver §9)
 - **Medido em:** `main` = `dc761644c` (01/12/2026).
-- **Estado:** forks F-VH-1..7 **RATIFICADOS** e PR-0 autorizado (dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**; quadro no §7). As fases 1 a 7 seguem sem "executa". Com as variantes ratificadas a regra pega **164 arestas em 122 arquivos** (§1.3), não as 169 do alcance literal que o TLDR cita.
+- **Estado:** forks F-VH-1..7 **RATIFICADOS** e PR-0 autorizado (dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**; quadro no §7). A fase 1 foi autorizada em 02/12/2026 (dono, chat: **"executa a fase 1 da migração"**; PR #1475, em draft); as fases 2 a 7 seguem sem "executa". Com as variantes ratificadas a regra pega **164 arestas em 122 arquivos** (§1.3), não as 169 do alcance literal que o TLDR cita.
+- **Emenda de 02/12/2026:** o §1.4 errou sobre o `getServerSideProps` (corrigido lá). O dono escolheu **"Emendar o Contrato"** (chat, 02/12/2026): o Contrato §3 passa a nomear um carregador de servidor. A direção está ratificada; a forma é o fork **F-VH-8 (§7), RATIFICAÇÃO PENDENTE**. Itens novos: `P0-13` e `F1-4` (§6); contrato no §5.4.
 
 ## TLDR (2 linhas)
 
@@ -85,7 +86,7 @@ O alcance por papel acrescenta 27 arquivos e 37 arestas:
 
 ### 1.4 O que a leitura do código mostrou sobre quem pode importar
 
-- **`getServerSideProps`:** 24 das 26 páginas têm; nenhuma chama serviço dentro dele (só `serverSideTranslations`). Não há caso que peça exceção, e o `depcruise` não enxerga dentro do arquivo: uma exceção para `getServerSideProps` não seria verificável.
+- **`getServerSideProps`** (corrigido em 02/12/2026; a frase de 01/12 dizia "24 das 26 páginas têm; nenhuma chama serviço dentro dele" e estava **errada**): `pages/dashboard/index.tsx:331` chama `DynamicTableService.getTablesSsr` dentro do `getServerSideProps`. É a única página que usa `req`/`res`/`redirect` ali; as outras só leem `locale` e chamam `serverSideTranslations` (grau: verificado em 02/12 por busca de `req`, `res` e `redirect:` em `my-app/pages/**`, que só acha este arquivo entre os 24 com `getServerSideProps`; a busca não cobre página que chegue a serviço no servidor por um módulo de `lib/`). O que ela decide no servidor, nesta ordem: sem token → `/users/login`; chama o serviço; 401/403 → apaga o cookie e manda ao login; outro status ≥ 400 → `props` com `loadError`; sem tabelas → `/dashboard/setup`; senão renderiza com `allTables`. Hook não roda no servidor: esse caso pede o carregador do F-VH-8. O `depcruise` continua sem enxergar dentro do arquivo: o que ele cobra é quem importa o carregador, não onde a chamada está.
 - **Providers:** `lib/context/CurrencyContext.tsx` importa serviço. Está em `lib/**`, fora do alcance; é infra.
 - **`lib/dynamicTableFetch.ts`** (raiz de `lib/`) importa serviço e é importado por `features/dashboard/components/shared/dynamic-tables.client.ts` e `features/crm/lib/crmFetch.ts`.
 - **Hooks:** 65 arquivos `use*.ts(x)` em `features/**`, 34 importam serviço. Nenhum hook dentro de pasta `components/` importa serviço. As pastas de hook que já existem: `features/accounting/hooks/` (4), `features/crm/hooks/` (16), `features/dashboard/category-views/finance/hooks/`, `features/interview/hooks/` (2).
@@ -113,6 +114,8 @@ Texto proposto (dois itens no lugar de um; os trechos entre colchetes dependem d
 >   - [F-VH-2 b: `import type` de `lib/services` é livre; a regra olha chamada, não tipo.]
 >   - `components/**` compartilhado tem regra própria (`U8`, `ADR-MODULE-BOUNDARIES`).
 >   - Gate: `U10-view-via-hook` no `npm run check:arch` do `my-app`. O que já violava em 01/12/2026 está no baseline, que só encolhe: arquivo novo nasce conforme, e arquivo movido ou renomeado conta como novo.
+
+**Emenda de 02/12/2026 (F-VH-8).** A linha "`getServerSideProps` não é exceção: fica com `serverSideTranslations`" sai. No lugar dela (texto no #1474, commit `91c7a72e8`): `getServerSideProps` não importa serviço e, na regra geral, fica só com `serverSideTranslations`; quando a decisão tem de sair do servidor antes da primeira pintura, ele chama um **carregador de servidor**, `my-app/features/<módulo>/ssr/<nome>.ssr.ts`, que recebe o `req`, devolve dado ou desfecho e só é importado por `pages/**`, outro carregador e teste. A lista "Pode" ganha o carregador. Gate: a `U10` o isenta pelo caminho e a `U11-ssr-loader-so-da-pagina` cobra quem o importa.
 
 A primeira frase só troca "Componentes/hooks chamam" por "Hooks chamam" e acrescenta "página" à lista de quem não usa `fetch`/`apiClient` (o que `U1` e `R2b` já cobram em `pages/`); o alcance de `fetch` em `lib/**` continua como está (`R2b`: `lib/**` é infra e fica fora).
 
@@ -266,6 +269,39 @@ export function useXActions(): {
 
 Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'`. Com (a), o hook reexporta (`export type { XView }`) e a tela importa do hook.
 
+### 5.4 Carregador de servidor (emenda de 02/12/2026; forma do F-VH-8, pendente)
+
+Regra no gate (`my-app/.dependency-cruiser.cjs`, provada no #1474):
+
+```js
+const SSR_LOADER = '^features/[^/]+/ssr/[^/]+\\.ssr\\.ts$';
+// U10: from.pathNot = [TEST, HOOK, SSR_LOADER]
+// U11-ssr-loader-so-da-pagina:
+//   from: { pathNot: ['^pages/', TEST, SSR_LOADER] }
+//   to:   { path: SSR_LOADER, dependencyTypesNot: ['type-only'] }
+```
+
+O único carregador da fase 1 (item `F1-4`), com o comportamento de hoje de `pages/dashboard/index.tsx:283-386`:
+
+```ts
+// my-app/features/dashboard/ssr/dashboardTables.ssr.ts
+import type { GetServerSidePropsContext } from 'next';
+
+export type DashboardTablesSsr =
+  | { kind: 'no-token' }                 // sem cookie auth_token (ou vazio)
+  | { kind: 'unauthorized' }             // serviço respondeu 401 ou 403
+  | { kind: 'error'; status: number }    // outro status >= 400
+  | { kind: 'empty' }                    // sem tabelas
+  | { kind: 'ok'; tables: unknown[] };   // o mesmo valor que hoje vai em `allTables`
+
+export function loadDashboardTables(req: GetServerSidePropsContext['req']): Promise<DashboardTablesSsr>;
+```
+
+- O carregador lê o `auth_token` do cabeçalho `cookie` (o mesmo recorte de hoje, linhas 288–299) e chama `DynamicTableService.getTablesSsr({ token, cookie })`. Erro sem `status` numérico continua sendo relançado (rede fora do ar).
+- A página mapeia o desfecho, sem mudar nada do que o usuário vê: `no-token` e `unauthorized` → `/users/login` (no segundo, `deleteCookie('auth_token', { req, res })` antes); `error` → `props` com `allTables: []` e `loadError: status`; `empty` → `/dashboard/setup`; `ok` → `props` com `allTables`.
+- `serverSideTranslations`, a lista de namespaces, os redirecionamentos e o `deleteCookie` ficam na página.
+- As três chamadas de cliente a `getTables()` (linhas 133, 148 e 260) vão para hook em `features/dashboard/hooks/`, na forma do §5.2.
+
 ## 6. Checklist numerado (cada item testável sozinho)
 
 **PR-0 (contrato; base `main`)**
@@ -282,10 +318,13 @@ Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'
 10. `P0-10` (F-VH-4 a) Trava do "só encolhe": `scripts/baseline-so-encolhe.mjs` compara a contagem da `U10` no baseline do PR com a da base; cresceu, falha; base ilegível em PR, falha; a base ainda sem a regra no `.dependency-cruiser.cjs` (o próprio PR-0), dispensa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`, com o caso que reprova.
 11. `P0-11` (F-VH-4 a) Passo no job `frontend` do `ci.yml`, logo depois do `check:arch`, em `pull_request` e `merge_group`. Teste: o passo roda no CI do PR-0 e imprime a dispensa.
 12. `P0-12` (F-VH-4 a) Exceção ao CLAUDE.md §⛔ registrada: linha "Idem (dono, 2026-12-01, F-VH-4…)" no `CLAUDE.md` da raiz e no §4 do `ADR-ARCH-BOUNDARIES.md`.
+13. `P0-13` (F-VH-8, emenda de 02/12/2026) Carregador de servidor no PR-0: Contrato §3 (a linha do `getServerSideProps` e a lista "Pode"), `SSR_LOADER` no `pathNot` da `U10`, regra `U11-ssr-loader-so-da-pagina`, linha `U11` e emenda 2026-12-02 no `ADR-ARCH-BOUNDARIES.md`, a frase do `getServerSideProps` em `GENERATION_CONTRACTS.md` e em `my-app/CLAUDE.md`. Baseline não muda. Teste: plantios, um por caso (carregador com serviço passa; página, outro carregador e teste importando o carregador passam; hook, componente, `lib/` e `components/` importando falham com `U11`; arquivo com o sufixo fora da pasta, na pasta sem o sufixo, em subpasta, em `pages/` ou `.tsx` importando serviço falha com `U10`). **Estado em 02/12:** escrito no #1474 (commit `91c7a72e8`), esperando a ratificação do F-VH-8.
 
 **Fases 1 a 7 (duas branches em sequência, F-VH-6 b: `integration/view-via-hook-borda` e depois `integration/view-via-hook-accounting`; sem "executa" ainda)**
 
 10. `F1-1..F1-13`, `F2-1..F2-26`, `F3-1..F3-19`, `F4-1..F4-14`, `F5-1..F5-14`, `F6-1..F6-16`, `F7-1..F7-19`: um item por arquivo da fase, na ordem da lista do §4.2 (em `pages`, a ordem do §1.2). Cada item: a tela não importa mais `lib/services`, as arestas dela saíram do baseline, o teste da tela passa. Teste do item: `npx depcruise <arquivo> --config .dependency-cruiser.cjs --output-type err` sem `U10` e `npx vitest run <pasta do arquivo>`.
+    - **Fase 1, numeração:** o recorte do baseline do PR-0 tem 15 arquivos, não 13; os itens são `F1-1..F1-15`, na ordem que o #1475 lista.
+    - **`F1-4` (`pages/dashboard/index.tsx`), depende do F-VH-8 ratificado e do `P0-13` na base da fase.** Cria o carregador `features/dashboard/ssr/dashboardTables.ssr.ts` do §5.4; o `getServerSideProps` passa a chamá-lo e a mapear o desfecho; as três chamadas de cliente a `getTables()` vão para hook em `features/dashboard/hooks/`; a página deixa de importar `lib/services` por valor e a entrada dela sai do baseline (150 → 149). Nenhuma rota, redirecionamento, `props`, texto ou log muda. Teste do item: os dois comandos acima; teste de unidade do carregador com um caso por desfecho do §5.4 (`no-token`, `unauthorized` com 401 e com 403, `error`, `empty`, `ok`, e o erro sem `status` relançado); conferência em build de produção dos ramos que dá para provocar: sem cookie → login, cookie inválido → login e cookie apagado, conta sem tabelas → setup, conta com tabelas → dashboard.
 11. `Fn-FIM` (um por fase): os critérios do §4.4.
 12. `F7-FECHA`: baseline com 0 entradas `U10`, emenda final do ADR, frase de transição fora do Contrato.
 
@@ -302,6 +341,7 @@ Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'
 | F-VH-5 | (a) PR-0 deste BRIEF primeiro | a linha de emenda no BRIEF do `MODULE-BOUNDARIES` é do dono ou da sessão dele: fica descrita no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b) |
 | F-VH-6 | (b) duas branches em sequência | nenhum (migração) |
 | F-VH-7 | (a) `features/users/hooks/` | nenhum (migração) |
+| F-VH-8 | **direção ratificada em 02/12** ("Emendar o Contrato"); forma **PENDENTE** | item `P0-13`, escrito no #1474 num commit isolado |
 
 **`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
 
@@ -361,6 +401,45 @@ Não existe `features/users` nem `features/auth`; 6 páginas de `pages/users/**`
 - **Recomendação: (a).** Em (b) `lib/` passa a guardar lógica de domínio, o contrário do critério de 24/11.
 - **O que (b) deixa aberto:** `lib/hooks` vira o lugar de todo hook que não tem feature. `pages/documents/**`, `pages/dashboard/**` e `pages/crm/leads/[id].tsx` já têm feature e não dependem deste fork.
 
+### F-VH-8 — Serviço chamado no `getServerSideProps` (aberto em 02/12/2026)
+
+**Origem.** A fase 1 parou no `F1-4`: `pages/dashboard/index.tsx:331` chama serviço no `getServerSideProps`, o que o §1.4 dizia não existir. O dono recebeu cinco saídas (carregador em `lib/` só com o write-set emendado; função comum dentro de um `use*.ts`; manter a aresta no baseline; tirar a chamada do servidor; carregador de servidor com emenda do Contrato) e respondeu, no chat, em 02/12/2026: **"Emendar o Contrato"**.
+
+**Ratificado:** a direção. O Contrato §3 nomeia um carregador de servidor como segundo chamador permitido de `lib/services/**`, com pasta e nome fixos, e as três chamadas de cliente da página vão para hook.
+
+**RATIFICAÇÃO PENDENTE:** as quatro escolhas abaixo. O #1474 traz o texto com as recomendadas, num commit isolado (`91c7a72e8`); se alguma mudar, o commit é refeito.
+
+**8.1 Onde mora e como se chama**
+
+- **(a) `features/<módulo>/ssr/<nome>.ssr.ts`**, pasta e sufixo juntos.
+- **(b) `lib/ssr/<nome>.ssr.ts`.**
+- **Recomendação: (a).** É o critério do dono de 24/11 e do F-VH-7 (a): lógica de frontend de um módulo mora em `features/<x>/`. O caminho inteiro entra na regex da regra, então um arquivo só com o sufixo, ou só na pasta, continua barrado (provado). A pasta não se chama `server/` porque a `U5` barra todo caminho com esse segmento. Dentro de `pages/` não dá: no Pages Router todo arquivo de lá vira rota.
+- **O que (b) deixa aberto:** `lib/` passa a guardar regra de domínio do dashboard, e a `U10` não olha `lib/`: o carregador ficaria fora do gate, igual ao `lib/dynamicTableFetch.ts` de hoje.
+
+**8.2 Quem pode importar o carregador**
+
+- **(a) Regra nova no gate, `U11-ssr-loader-so-da-pagina`:** só `pages/**`, outro carregador e teste; `import type` livre.
+- **(b) Sem regra; fica no texto do Contrato.**
+- **Recomendação: (a).** Sem ela, um componente importa o carregador e chega ao serviço por um caminho que a `U10` não vê. Custo: uma regra, zero entradas no baseline.
+- **O que (a) não cobre** (declarado no Contrato e no ADR): o `depcruise` vê arquivo, não função. Uma página que chame o carregador dentro do componente passa no gate.
+
+**8.3 O que o carregador recebe e devolve**
+
+- **(a) Recebe o `req`, devolve dado ou desfecho;** redirecionar, apagar cookie e montar `props` ficam no `getServerSideProps` da página (§5.4).
+- **(b) Recebe o contexto inteiro e devolve o resultado pronto do `getServerSideProps`** (`redirect` ou `props`).
+- **(c) Recebe `{ token, cookie }`,** como o `getTablesSsr` de hoje.
+- **Recomendação: (a).** O `req` não existe no navegador: é o que cobre, por construção, o buraco que o gate não vê em 8.2. E a página continua dona da navegação, o que deixa o `F1-4` sem mudança de comportamento fácil de conferir.
+- **O que (b) deixa aberto:** rota de login, limpeza de cookie e lista de namespaces de tradução passam a morar na feature; o `F1-4` vira uma mudança maior do que "tirar a aresta". **O que (c) deixa aberto:** dá para chamar do navegador com o cookie lido em `document.cookie`; nada na assinatura impede.
+
+**8.4 Quando pode existir um carregador**
+
+- **(a) Só quando a decisão tem de sair do servidor antes da primeira pintura** (redirecionar, validar a sessão, devolver estado de erro). Dado que a tela pode buscar depois de montar vai por hook. Quem cobra é a revisão; o gate não mede isso.
+- **(b) Livre:** qualquer página pode carregar dado no servidor por um carregador.
+- **Recomendação: (a).** Hoje há uma página nessa situação. Com (b) o carregador vira um segundo caminho geral para dado de tela, sem estado de carregamento nem de erro no formato do §5.2, e a regra "a tela recebe do hook" perde o sentido.
+- **O que (a) deixa aberto:** o critério não é mecânico. Se aparecerem carregadores que só buscam dado, o sinal é a contagem de arquivos `*.ssr.ts`, que hoje é 0 e passa a 1 com o `F1-4`.
+
+**Fora deste fork, e ainda aberto:** fechar na `U10` o caminho tela → módulo de `lib/` → serviço (`lib/dynamicTableFetch.ts`, reexportado por `features/crm/lib/crmFetch.ts`). Muda o alcance ratificado no F-VH-1 e o tamanho do baseline; está descrito no corpo do #1474.
+
 ## 8. Pendente de validação externa
 
 Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de camada, sem mudança de comportamento. As fases 3 a 7 tocam tela fiscal/contábil; o que as protege é o teste que já existe, a conferência em build de produção (§4.4, item 6) e o revisor independente. Nenhum gate humano (PVA, NF-e, RFB) é acionado.
@@ -380,7 +459,7 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 | PR | Arquivos |
 |---|---|
 | **PR-0** | `.claude/skills/_ARCHITECTURE-CONTRACT.md`, `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, `my-app/eslint.gate.config.mjs`, `my-app/CLAUDE.md`, `docs/adr/ADR-ARCH-BOUNDARIES.md`, `docs/claude-skills/GENERATION_CONTRACTS.md`; com F-VH-4 a: `scripts/baseline-so-encolhe.mjs`, `scripts/baseline-so-encolhe.test.mjs`, `.github/workflows/ci.yml`, `CLAUDE.md` (raiz, uma linha no §⛔); com o #1468 na `main`: `.claude/skills-archive/README.md`, `docs/claude-skills/GENERATION_RULES_FRONTEND.md` |
-| **Fase 1** | `my-app/pages/{crm/leads,documents,dashboard,users}/**`, `my-app/features/interview/{components,hooks}/**`, `my-app/features/{users,documents,dashboard,crm}/hooks/**` (novos; F-VH-7), baseline |
+| **Fase 1** | `my-app/pages/{crm/leads,documents,dashboard,users}/**`, `my-app/features/interview/{components,hooks}/**`, `my-app/features/{users,documents,dashboard,crm}/hooks/**` (novos; F-VH-7), baseline; com o F-VH-8 ratificado: `my-app/features/dashboard/ssr/**` (novo; `F1-4`) |
 | **Fase 2** | `my-app/features/crm/{components,hooks}/**`, `my-app/features/dashboard/**`, baseline |
 | **Fases 3–7** | `my-app/features/accounting/{components,hooks}/**` (com F-VH-1 b também `AccountingView.tsx`, `governance/**`, `lib/**`), baseline; na fase 7, `docs/adr/ADR-ARCH-BOUNDARIES.md` e `.claude/skills/_ARCHITECTURE-CONTRACT.md` |
 
