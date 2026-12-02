@@ -81,6 +81,9 @@ dívida que já existe) e o teste que descobre `jobs/*Scheduler.ts` e reprova sc
 Idem (dono, 2026-10-28, `D-2026-10-28-FLUXO-AUTONOMO`): o `revisor-independente` roda **só em PR vermelho de código**
 (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), antes do lote de merge
 do dono, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+Idem (dono, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): um passo no job que já roda o
+`check:arch` do `my-app` compara a contagem da `U10` no baseline com a da base do PR
+(`scripts/baseline-so-encolhe.mjs`); só a `U10`.
 
 **Citação a `docs/audit/**` em comentário de teste, ADR ou doc é HISTÓRICA** — o caminho não existe
 mais; use `git show b617d8f1:<caminho>` se precisar.
