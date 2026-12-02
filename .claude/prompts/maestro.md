@@ -60,7 +60,7 @@ CICLO
    Escolha de rotina: faça e declare no PR, em 'Escolhas tomadas'. Fork de produto, de lei, de arquitetura ou
    irreversível não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
    Nó sem BRIEF mas com autorização de planejamento → agente `planejador` (sessao-planejamento).
-   Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, só à noite),
+   Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, só à noite; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`),
    `classificador` e qualquer busca/coleta/leitura cega (`Leitura cega`) sempre em **Haiku** (nunca Opus).
    Se o tipo de agente não carregar na sessão, despache um filho no modelo do cabeçalho dele, com a instrução de seguir
    o arquivo ao pé da letra. Melhoria `M` da revisão já está na caixa (o revisor registra): segue o passo 3b pela matriz. Nó sem 'executa' → só lista.

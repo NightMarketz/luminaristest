@@ -36,7 +36,8 @@ PASTA DA PASSAGEM: T="$(git rev-parse --git-common-dir)/turno" (crie se faltar).
 4. Despacho, UM POR VEZ (espere voltar antes do próximo; nunca dois revisores na máquina). Sempre o agente
    `revisor-independente` com isolation worktree, o BRIEF do nó no prompt e `rodada: <k>`. Se esse tipo de agente
    não carregar na sessão agendada (aconteceu com o maestro em 25/11), despache um filho em **Opus** (em PR fiscal/contábil/schema/auth; **Sonnet** fora de frente fiscal), em worktree
-   isolada, com a instrução de seguir `.claude/agents/revisor-independente.md` ao pé da letra, e anote isso no bloco.
+   isolada, com a instrução de seguir `.claude/agents/revisor-independente.md` ao pé da letra, e anote isso no bloco
+   (exceção do dono, só para este filho: `D-2026-12-02-REVISOR-FILHO-SONNET`).
    - PR de fase (branch longa, mais de 4 commits de item): rodada 1 em FATIAS por área, cada uma com até 4 commits de
      item (`git log --oneline <base>..<head>`), uma fatia por despacho. Depois das fatias, uma PASSADA INTEGRADA sobre o
      diff inteiro, pedindo só o que cruza fatias: contrato entre camadas, migração, atomicidade e o que o BRIEF pede

@@ -23,7 +23,7 @@ Quem roda em qual modelo. A fonte é o campo `model:` de cada arquivo em `.claud
 |---|---|---|
 | `planejador` | Fable | `.claude/agents/planejador.md` |
 | `implementador` | Sonnet | `.claude/agents/implementador.md` |
-| `revisor-independente` | Opus | `.claude/agents/revisor-independente.md` |
+| `revisor-independente` | Opus (exceção: o filho do plano B do revisor da noite pode ser Sonnet fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`) | `.claude/agents/revisor-independente.md` |
 | `classificador` e qualquer subagente de busca, leitura ou coleta | Haiku | `.claude/agents/classificador.md` |
 
 - **A regra de 23/09 deixou de valer.** `D-2026-09-23-SONNET-PARA-OPUS-LOW` mandava todo papel de Sonnet para
