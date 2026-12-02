@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isTableSchema, type IDynamicTableData } from '../../dashboard/components/shared/dynamic-tables.client';
 import { useAuth } from '../../../lib/context/AuthContext';
-import { fetchAllRows } from '../lib/crmFetch';
+import { fetchAllRows } from '../../../lib/services/dynamic-table.service';
 import { pickDisplayName } from './useActorNames';
 import type { CrmRecord } from './useCrmData';
 

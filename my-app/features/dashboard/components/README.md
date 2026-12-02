@@ -39,7 +39,7 @@ components/
 | Arquivo | Responsabilidade |
 |---|---|
 | `DynamicForm.tsx` | Orquestrador do form. Mapeia cada `ISchemaField` para o componente correto via dispatch por tipo + heurística por nome (currency, percentage, work schedule, BANT slider, textarea, report type). Validação inline + agrupamento automático de campos de endereço. |
-| `RelationSelector.tsx` | Dropdown async (com portal) para `type === 'relation'`. Faz lookup ao montar via `fetchRelatedTableData`. Suporta single + multiple. |
+| `RelationSelector.tsx` | Dropdown async (com portal) para `type === 'relation'`. Faz lookup ao montar pelo `fetchRelated` do hook `useRelatedTableData` (`features/dashboard/hooks`). Suporta single + multiple. |
 
 ### `forms/dynamic-form-fields/`
 
@@ -60,8 +60,8 @@ components/
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `dynamic-tables.client.ts` | **Type definitions canônicas** (`IDynamicTable`, `IDynamicTableData`, `ITableSchema`, `ISchemaField`) + `isTableSchema()` type guard + `useTableData()` hook. Importado por **todo** o módulo dashboard. |
-| `relation-utils.client.ts` | `fetchRelatedTableData()` + `formatRelatedDisplayValue()` — helpers client-side para resolver labels de relations. |
+| `dynamic-tables.client.ts` | **Type definitions canônicas** (`IDynamicTable`, `IDynamicTableData`, `ITableSchema`, `ISchemaField`) + `isTableSchema()` type guard. O hook `useTableData()` saiu daqui para `features/dashboard/hooks/useTableData.ts` (Contrato §3). Importado por **todo** o módulo dashboard. |
+| `relation-utils.client.ts` | `formatRelatedDisplayValue()` — função pura que monta o label de um registro relacionado. A leitura das linhas é do hook `useRelatedTableData` (`features/dashboard/hooks`). |
 | `EditRecordButton.tsx` | Botão pencil que abre Modal com `DynamicForm` em modo edit. Trata field-level errors do backend (`details`). |
 | `FloatingActionButton.tsx` | Botão azul "+" que abre Modal com `DynamicForm` em modo create. Trata mesma estrutura de erro. Lazy-loads `DynamicForm` via `next/dynamic`. |
 | `GenericDataSidebar.tsx` | Slide-over panel read-only para inspecionar um record. Resolve relations via `useTableRelationLookups`. |

@@ -30,9 +30,13 @@ vi.mock('../../../../lib/services/simples.service', async (orig) => ({
 const getTables = vi.fn();
 vi.mock('../../../../lib/services/dynamic-table.service', () => ({ DynamicTableService: { getTables: (...a: unknown[]) => getTables(...a) } }));
 vi.mock('@/features/dashboard/components/shared/relation-utils.client', () => ({
-  fetchRelatedTableData: async () => [{ id: 'emp-1', data: { name: 'Ana' } }, { id: 'emp-2', data: { name: 'Bia' } }],
   formatRelatedDisplayValue: (r: { data: { name: string } }) => r.data.name,
 }));
+// A função do hook é uma só: ela está no dep array do `carregar`, e uma nova a cada render refaria a carga.
+const { relatedTableData } = vi.hoisted(() => ({
+  relatedTableData: { fetchRelated: async () => [{ id: 'emp-1', data: { name: 'Ana' } }, { id: 'emp-2', data: { name: 'Bia' } }] },
+}));
+vi.mock('@/features/dashboard/hooks/useRelatedTableData', () => ({ useRelatedTableData: () => relatedTableData }));
 // RelationSelector canônico substituído por um <select> (o componente real busca a tabela no BE).
 vi.mock('@/features/dashboard/components/forms/RelationSelector', () => ({
   default: ({ name, value, onChange }: { name: string; value: string; onChange: (n: string, v: string) => void }) => (

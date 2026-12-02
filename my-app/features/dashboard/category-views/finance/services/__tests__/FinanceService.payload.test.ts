@@ -1,7 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { toSaleItemPayload } from '../FinanceService';
-
-vi.mock('@/lib/services/dynamic-table.service', () => ({ DynamicTableService: {} }));
 
 describe('toSaleItemPayload (FE-INCR-VENDA-PACOTE item 6)', () => {
     it('pacote vai com type Package, packageId e a quantidade N', () => {

@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { renderHook, cleanup, act } from '@testing-library/react';
 import { useSalesCreateForm, type UseSalesCreateFormOptions } from '../useSalesCreateForm';
-import { FinanceService } from '../../../services/FinanceService';
+import type { SaleActions } from '../useSaleActions';
 import type { PackageCatalog } from '../../../utils/packageSale';
 import type { SaleData } from '../../../types/sales.types';
 
-vi.mock('../../../services/FinanceService', () => ({
-    // INV F-40.2: o "Finalizar" cria o rascunho e finaliza por updateSale.
-    FinanceService: { createSaleWithItems: vi.fn(async () => 'sale-1'), updateSale: vi.fn(async () => ({})) },
+// INV F-40.2: o "Finalizar" cria o rascunho e finaliza por updateSale.
+const saleActions = vi.hoisted(() => ({
+    createSaleWithItems: vi.fn<SaleActions['createSaleWithItems']>(async () => 'sale-1'),
+    updateSale: vi.fn<SaleActions['updateSale']>(async () => ({})),
 }));
+vi.mock('../useSaleActions', () => ({ useSaleActions: () => saleActions }));
 
 const catalog: PackageCatalog = {
     pkgA: { name: 'Pacote A', price: 300, validityDays: 180, active: true },
@@ -31,10 +33,10 @@ function addPackage(hook: ReturnType<typeof setup>, packageId: string, unitPrice
     act(() => hook.result.current.updateItem(id, { packageId, unitPrice, quantity }));
 }
 
-const lastSaleData = (): SaleData => vi.mocked(FinanceService.createSaleWithItems).mock.calls.at(-1)![2];
+const lastSaleData = (): SaleData => saleActions.createSaleWithItems.mock.calls.at(-1)![2];
 
 describe('useSalesCreateForm — variante packages (FE-INCR-VENDA-PACOTE)', () => {
-    beforeEach(() => vi.mocked(FinanceService.createSaleWithItems).mockClear());
+    beforeEach(() => saleActions.createSaleWithItems.mockClear());
     afterEach(() => cleanup());
 
     it('item 1/5: trocar para packages limpa os itens e desliga o cliente avulso', () => {

@@ -1,7 +1,7 @@
 import React, { ReactNode, useState, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
 import dynamic from 'next/dynamic';
-import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
+import { useRecordActions } from '../../hooks/useRecordActions';
 import { notify } from '@/lib/notifications/notify';
 import type { ITableSchema } from './dynamic-tables.client';
 
@@ -57,6 +57,7 @@ export function FloatingActionButton({
   onClick
 }: FloatingActionButtonProps) {
   const { t } = useTranslation(['common', 'database']);
+  const { createRecord } = useRecordActions();
   const finalModalTitle = modalTitle || t('common:new_record', 'Add New Record');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -93,7 +94,7 @@ export function FloatingActionButton({
     }
 
     try {
-      await DynamicTableService.createRecord(tableId, { data: formData }, { silent: true });
+      await createRecord(tableId, { data: formData }, { silent: true });
       setIsModalOpen(false);
       if (onSuccess) onSuccess();
       return true;
@@ -115,7 +116,7 @@ export function FloatingActionButton({
     } finally {
       setIsSubmitting(false);
     }
-  }, [tableId, onSuccess, t]);
+  }, [tableId, onSuccess, t, createRecord]);
 
   return (
     <>

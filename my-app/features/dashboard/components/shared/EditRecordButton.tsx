@@ -3,7 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
 import type { ITableSchema, IDynamicTableData } from '../shared/dynamic-tables.client';
-import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
+import { useRecordActions } from '../../hooks/useRecordActions';
 import { Modal } from '@/components/ui/Modal';
 import DynamicForm from '../forms/DynamicForm';
 
@@ -31,6 +31,7 @@ interface EditRecordButtonProps {
 
 function EditRecordButton({ tableId, tableSchema, record, onSuccess, className = '', tableName, tableInternalName }: EditRecordButtonProps) {
   const { t } = useTranslation(['common', 'database']);
+  const { updateRecord } = useRecordActions();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -68,7 +69,7 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
 
   const handleUpdateRecord = useCallback(async (formData: Record<string, unknown>) => {
     try {
-      await DynamicTableService.updateRecord(tableId, record.id, { data: formData });
+      await updateRecord(tableId, record.id, { data: formData });
       onSuccess();
       handleCloseModal();
       return true;
@@ -92,7 +93,7 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
       setFormError(msg);
       return false;
     }
-  }, [tableId, record.id, onSuccess, t]);
+  }, [tableId, record.id, onSuccess, t, updateRecord]);
 
   const handleDirtyChange = useCallback(() => setIsDirty(true), []);
 

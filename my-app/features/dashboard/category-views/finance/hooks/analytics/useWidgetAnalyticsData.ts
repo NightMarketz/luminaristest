@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 
-import { FinanceService } from '../../services/FinanceService';
+import { DynamicTableService } from '@/lib/services/dynamic-table.service';
+import { chartDataUrl } from '../../services/FinanceService';
 import type {
   AnalyticsPresetGroup,
   ChartData,
@@ -63,7 +64,7 @@ export function useWidgetAnalyticsData(options: UseWidgetAnalyticsDataOptions = 
           ? `/analytics/presets/${encodeURIComponent(presetKey)}?${search.toString()}`
           : `/analytics/presets?${search.toString()}`;
 
-        const body = await FinanceService.getCustomData(url) as Record<string, unknown> | null;
+        const body = await DynamicTableService.getCustomData(url) as Record<string, unknown> | null;
         if (abortController.signal.aborted) return;
         setPresetGroups(Array.isArray((body as { data?: unknown })?.data) ? (body as { data: AnalyticsPresetGroup[] }).data : []);
       } catch (err: unknown) {
@@ -90,7 +91,7 @@ export function useWidgetAnalyticsData(options: UseWidgetAnalyticsDataOptions = 
     async function fetchData() {
       try {
         setLoadingData(true);
-        const body = await FinanceService.fetchChartData(chartKey as string, datePreset, presetKey);
+        const body = await DynamicTableService.getCustomData(chartDataUrl(chartKey as string, datePreset, presetKey));
         if (abortController.signal.aborted) return;
         const normalized = normalizeChartData(body);
         setChartData(normalized);

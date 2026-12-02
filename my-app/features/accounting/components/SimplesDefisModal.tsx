@@ -3,7 +3,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { simplesService, type SimplesDefisView } from '../../../lib/services/simples.service';
 import RelationSelector from '@/features/dashboard/components/forms/RelationSelector';
-import { fetchRelatedTableData, formatRelatedDisplayValue } from '@/features/dashboard/components/shared/relation-utils.client';
+import { formatRelatedDisplayValue } from '@/features/dashboard/components/shared/relation-utils.client';
+import { useRelatedTableData } from '@/features/dashboard/hooks/useRelatedTableData';
 import { detectarTabelaSocios, ordenarTabelasSocios, tabelasDaLista, type TabelaSocios } from '../lib/defisSocios';
 import { formatPctHundredths } from '../lib/fiscalProfileForm';
 import { formatCents } from '../lib/formatCents';
@@ -66,11 +67,6 @@ const FORMA_LABEL: Record<(typeof FORMAS_DOACAO)[number], string> = {
 
 const statusDe = (e: unknown): unknown => (e && typeof e === 'object' ? (e as { status?: unknown }).status : undefined);
 
-async function linhasDaTabela(tableId: string): Promise<Array<{ id: string; rotulo: string }>> {
-  const rows = await fetchRelatedTableData(tableId);
-  return rows.map((r) => ({ id: String(r.id), rotulo: formatRelatedDisplayValue(r) }));
-}
-
 export interface SimplesDefisModalProps {
   unitId: string;
   ano: number;
@@ -89,6 +85,7 @@ export interface SimplesDefisModalProps {
  */
 export function SimplesDefisModal({ unitId, ano, isOpen, onClose }: SimplesDefisModalProps) {
   const { t, tRef } = useAccountingT();
+  const { fetchRelated } = useRelatedTableData();
   const [view, setView] = useState<SimplesDefisView | null>(null);
   const [form, setForm] = useState<DefisForm>(() => toDefisForm(null));
   const [tabelas, setTabelas] = useState<TabelaSocios[]>([]);
@@ -129,11 +126,15 @@ export function SimplesDefisModal({ unitId, ano, isOpen, onClose }: SimplesDefis
       if (r !== req.current) return;
       setTabelas(ordenarTabelasSocios(lista));
       const ids = v.digitado?.socios.map((s) => s.contactId) ?? [];
+      const linhasDaTabela = async (tableId: string): Promise<Array<{ id: string; rotulo: string }>> => {
+        const rows = await fetchRelated(tableId);
+        return rows.map((row) => ({ id: String(row.id), rotulo: formatRelatedDisplayValue(row) }));
+      };
       const achada = await detectarTabelaSocios(ids, lista, linhasDaTabela);
       if (r !== req.current) return;
       setTabelaSocios(achada ? achada.tabela.id : ordenarTabelasSocios(lista)[0]?.id ?? '');
     })();
-  }, [isOpen, ano, unitId, tRef]);
+  }, [isOpen, ano, unitId, tRef, fetchRelated]);
 
   const set = <K extends keyof DefisForm>(k: K, v: DefisForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setSocio = (i: number, p: Partial<DefisSocioLinha>) => setForm((f) => ({ ...f, socios: f.socios.map((s, j) => (j === i ? { ...s, ...p } : s)) }));

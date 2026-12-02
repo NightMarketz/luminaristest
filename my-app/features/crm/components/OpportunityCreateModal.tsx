@@ -1,13 +1,11 @@
 import React, { useEffect, useState, useId } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
-import { CrmService, type ConvertLeadToOpportunityPayload } from '../../../lib/services/crm.service';
+import type { ConvertLeadToOpportunityPayload } from '../../../lib/services/crm.service';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { fetchAllRows } from '../lib/crmFetch';
 import { DEFAULT_CURRENCY } from '../lib/constants';
 import { parseBrl } from '../../accounting/lib/parseBrl';
-import type { CrmRecord } from '../hooks/useCrmData';
+import { useOpportunityCreate } from '../hooks/useOpportunityCreate';
 
 type Currency = 'BRL' | 'USD' | 'EUR';
 const CURRENCIES: Currency[] = ['BRL', 'USD', 'EUR'];
@@ -21,14 +19,9 @@ interface OpportunityCreateModalProps {
   onCreated: () => void | Promise<void>;
 }
 
-interface DynTable {
-  id: string;
-  internalName?: string;
-}
-
 /**
  * Capture modal that creates a first-class opportunity FROM a lead via the atomic
- * `CrmService.convertLeadToOpportunity` transition (the lead stays Open). Collects
+ * convert-lead-to-opportunity transition (`useOpportunityCreate`; the lead stays Open). Collects
  * name (required), pipeline (required, from `leadPipelines`), optional
  * amount/currency, and optional account link. Built on the canonical `Modal.tsx`
  * primitive; mirror of `LeadConvertModal`.
@@ -50,45 +43,10 @@ export function OpportunityCreateModal({
   const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY as Currency);
   const [accountId, setAccountId] = useState('');
 
-  const [pipelines, setPipelines] = useState<CrmRecord[]>([]);
-  const [accounts, setAccounts] = useState<CrmRecord[]>([]);
-
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Falha ao carregar pipelines/contas: sem isto o "Criar" ficava desabilitado (pipeline vazio) sem dizer por quê.
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // Load the pipelines + accounts (by internalName, fetch-all) when the modal opens.
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    (async () => {
-      setLoadFailed(false);
-      try {
-        const tablesRes = await DynamicTableService.getTables();
-        const tables: DynTable[] = (tablesRes?.data ?? []) as DynTable[];
-        const pipelinesTable = tables.find((tbl) => tbl?.internalName === 'leadPipelines') ?? null;
-        const accountsTable = tables.find((tbl) => tbl?.internalName === 'crmAccounts') ?? null;
-        const [pipelineRows, accountRows] = await Promise.all([
-          pipelinesTable?.id ? (fetchAllRows(pipelinesTable.id) as Promise<CrmRecord[]>) : Promise.resolve([]),
-          accountsTable?.id ? (fetchAllRows(accountsTable.id) as Promise<CrmRecord[]>) : Promise.resolve([]),
-        ]);
-        if (cancelled) return;
-        setPipelines(pipelineRows);
-        setAccounts(accountRows);
-      } catch {
-        if (!cancelled) {
-          setPipelines([]);
-          setAccounts([]);
-          setLoadFailed(true);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, reloadKey]);
+  // Pipelines + contas chegam do hook, que carrega enquanto o modal está aberto e avisa a falha da carga.
+  const { pipelines, accounts, loadFailed, reload, create } = useOpportunityCreate({ enabled: isOpen });
 
   // Reset the form each time the modal (re)opens — prefill name with the lead name
   // and default the account link when the lead is already converted.
@@ -124,7 +82,7 @@ export function OpportunityCreateModal({
     };
 
     try {
-      await CrmService.convertLeadToOpportunity(payload);
+      await create(payload);
       await onCreated();
       onClose();
     } catch (err) {
@@ -193,7 +151,7 @@ export function OpportunityCreateModal({
         {loadFailed ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300">
             <span>{t('opp.load_error', 'Não foi possível carregar os pipelines.')}</span>
-            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="rounded-lg border border-rose-300 px-2 py-1 dark:border-rose-800">
+            <button type="button" onClick={() => reload()} className="rounded-lg border border-rose-300 px-2 py-1 dark:border-rose-800">
               {t('common.retry', 'Tentar novamente')}
             </button>
           </div>

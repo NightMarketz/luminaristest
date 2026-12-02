@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { fetchAllRows } from '../lib/crmFetch';
+import { DynamicTableService, fetchAllRows } from '../../../lib/services/dynamic-table.service';
 import { isTableSchema, type ITableSchema } from '../../dashboard/components/shared/dynamic-tables.client';
 
 export interface ActorOption {

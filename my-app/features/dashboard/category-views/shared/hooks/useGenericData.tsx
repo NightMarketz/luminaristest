@@ -14,8 +14,8 @@
  */
 
 import { useCallback } from 'react';
+import { useTableData } from '../../../hooks/useTableData';
 import {
-    useTableData,
     isTableSchema,
     type IDynamicTable,
     type IDynamicTableData,

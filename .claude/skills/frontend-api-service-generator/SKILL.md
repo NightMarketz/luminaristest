@@ -97,7 +97,7 @@ cd my-app && npx tsc --noEmit
 - **[FEAPI-004]** **Não sub-especifique o tipo de retorno**: incluir todos os campos que a API retorna e o frontend lê (incl. `id`/`createdAt`/`updatedAt`). Campo faltante força `as any` no consumidor — sintoma de que o tipo local divergiu do `Response` DTO
 - **[FEAPI-003]** Não esqueça a paginação nas respostas de listagem: `{ data: T[]; pagination: { page, limit, totalCount, totalPages } }`
 - Para consumir tabelas dinâmicas, reuse `DynamicTableService` (frontend) e resolva a tabela por `internalName` (`tables.find(t => t.internalName === 'leads')`) — não hardcode IDs de tabela
-- `GET /dynamic-tables/:id/data` retorna **só 50 linhas por padrão** (cap 200). Para alimentar KPIs/listas/boards, **pagine** (fetch-all até `totalPages`, `limit=200`) — não confie no default. Ref: `features/crm/lib/crmFetch.ts`
+- `GET /dynamic-tables/:id/data` retorna **só 50 linhas por padrão** (cap 200). Para alimentar KPIs/listas/boards, **pagine** (fetch-all até `totalPages`, `limit=200`) — não confie no default. Ref: `my-app/lib/services/dynamic-table.service.ts` (`fetchAllRows`)
 - **[FEAPI-006]** **Não chute o path da rota** — bata exatamente com o backend (`/api/<x>` montado em `routes/index.ts`). Path errado = 404 que o `tsc` não acusa.
 
 ## Lacunas e débitos (OPS-007)

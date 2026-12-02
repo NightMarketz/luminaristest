@@ -31,7 +31,7 @@ import { useOwnerFilter, OWNER_FILTER_ALL } from '../../../crm/hooks/useOwnerFil
 import { useTableViews } from './hooks/useTableViews';
 import { SavedViewsMenu } from './components/SavedViewsMenu';
 import { ConfirmDeleteModal } from '../../shared/components/ConfirmDeleteModal';
-import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
+import { useRecordActions } from '../../hooks/useRecordActions';
 import type { SavedViewConfig } from '../../../../lib/services/savedView.service';
 
 // ─────────────────────────────────────────────────────────────
@@ -89,6 +89,7 @@ export default function GenericTabbedView({
     enableBulkActions = false,
 }: GenericTabbedViewProps) {
     const { t } = useTranslation(['common', 'database', 'crm']);
+    const { deleteRecordsBatch } = useRecordActions();
     const [activeTableId, setActiveTableId] = useState<string>('');
     const [query, setQuery] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
@@ -244,7 +245,7 @@ export default function GenericTabbedView({
         setIsBulkDeleting(true);
         setBulkError(null);
         try {
-            await DynamicTableService.deleteRecordsBatch(activeTableId, Array.from(selectedIds));
+            await deleteRecordsBatch(activeTableId, Array.from(selectedIds));
             setIsBulkConfirmOpen(false);
             clearSelection();
             await refetch();
@@ -256,7 +257,7 @@ export default function GenericTabbedView({
         } finally {
             setIsBulkDeleting(false);
         }
-    }, [selectedIds, activeTableId, clearSelection, refetch, t]);
+    }, [selectedIds, activeTableId, clearSelection, refetch, t, deleteRecordsBatch]);
 
     // Clear selection whenever the active table or filters change (stale ids).
     useEffect(() => {

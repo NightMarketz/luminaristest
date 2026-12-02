@@ -38,9 +38,11 @@ const LINHAS: Record<string, Array<{ id: string; data: { name: string } }>> = {
   'tbl-crm': [{ id: 'c-1', data: { name: 'Carla' } }, { id: 'c-2', data: { name: 'Davi' } }],
 };
 vi.mock('@/features/dashboard/components/shared/relation-utils.client', () => ({
-  fetchRelatedTableData: async (id: string) => LINHAS[id] ?? [],
   formatRelatedDisplayValue: (r: { data: { name: string } }) => r.data.name,
 }));
+// A função do hook é uma só: ela está no dep array do efeito do modal, e uma nova a cada render refaria a carga.
+const relatedTableData = { fetchRelated: async (id: string) => LINHAS[id] ?? [] };
+vi.mock('@/features/dashboard/hooks/useRelatedTableData', () => ({ useRelatedTableData: () => relatedTableData }));
 // RelationSelector canônico substituído por um <select> sobre as linhas da tabela recebida.
 vi.mock('@/features/dashboard/components/forms/RelationSelector', () => ({
   default: ({ name, value, onChange, targetTable }: { name: string; value: string; onChange: (n: string, v: string) => void; targetTable: string }) => (

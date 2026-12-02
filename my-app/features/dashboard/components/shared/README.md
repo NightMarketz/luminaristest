@@ -10,7 +10,7 @@ and the higher-level category-views.
 | File | Purpose |
 |------|---------|
 | `dynamic-tables.client.ts` | **Canonical type definitions** — `IDynamicTable`, `IDynamicTableData`, `ITableSchema`, `ISchemaField`, `isTableSchema()`. Every component in the dashboard imports types from here. |
-| `relation-utils.client.ts` | Client-side helpers for fetching and formatting related-table records (`fetchRelatedTableData`, `formatRelatedDisplayValue`). Used by `RelationSelector` and directly by sidebar components. |
+| `relation-utils.client.ts` | Pure client-side helper that formats a related-table record into a label (`formatRelatedDisplayValue`). Fetching the rows is done by the `useRelatedTableData` hook (`features/dashboard/hooks`). Used by `RelationSelector` and by the relation-lookup hooks. |
 | `GenericDataSidebar.tsx` | Read-only slide-over panel for inspecting a single `IDynamicTableData` record. Resolves FK relations via `useTableRelationLookups`. |
 | `EditRecordButton.tsx` | FAB-style button that opens a `DynamicForm` in a modal for editing an existing record. |
 | `FloatingActionButton.tsx` | FAB-style button that opens a `DynamicForm` in a modal for creating a new record. |

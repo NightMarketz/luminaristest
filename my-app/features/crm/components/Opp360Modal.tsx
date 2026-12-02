@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
-import { CrmService } from '../../../lib/services/crm.service';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { notify } from '../../../lib/notifications/notify';
 import type { CrmRecord } from '../hooks/useCrmData';
 import type { ProposalCapture } from '../hooks/useOppPipelineBoard';
+import { useOpportunityAdvance } from '../hooks/useOpportunityAdvance';
 import { GradientHeader } from './ui/GradientHeader';
 import { StatusBadge } from './ui/StatusBadge';
 import { ProposalCaptureModal } from './ProposalCaptureModal';
@@ -33,13 +33,17 @@ function SectionCard({ title, children }: { title: string; children: React.React
 /**
  * Opportunity 360 detail rendered as a MODAL (not a route) — mirror of
  * `Lead360Modal`. Shows the opportunity fields and an "Avançar etapa" action that
- * runs the atomic `CrmService.advanceOpportunity` transition. When the next stage
+ * runs the atomic advance-opportunity transition (`useOpportunityAdvance`). When the next stage
  * is a closing stage (`closed_won`/`closed_lost`) the backend sets status Won/Lost
  * + closedAt; a `proposal` next stage opens the capture modal first.
  */
 export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, onChanged }: Opp360ModalProps) {
   const { t } = useTranslation('crm');
-  const [advancing, setAdvancing] = useState(false);
+  // A recarga e o fechamento rodam dentro da janela de `advancing` (useOpportunityAdvance), como antes.
+  const { advancing, advance } = useOpportunityAdvance(async () => {
+    await onChanged();
+    onClose();
+  });
   const [capturingProposal, setCapturingProposal] = useState(false);
 
   const d = opportunity?.data ?? {};
@@ -67,21 +71,16 @@ export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, 
   // stored type. Proposal stages pass the captured amount/currency/win%.
   const runAdvance = async (capture?: ProposalCapture) => {
     if (!opportunity || !nextStage) return;
-    setAdvancing(true);
     try {
-      await CrmService.advanceOpportunity({
+      await advance({
         opportunityId: opportunity.id,
         stageId: nextStage.id,
         amount: capture?.amount,
         currency: capture?.currency,
         winProbability: capture?.winProbability,
       });
-      await onChanged();
-      onClose();
     } catch (err) {
       notify(resolveErrorMessage(err, t), 'error', 'CRM');
-    } finally {
-      setAdvancing(false);
     }
   };
 
