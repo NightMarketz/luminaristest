@@ -138,6 +138,7 @@ export const LOTE_DURO = [
   ['server/prisma/**', 'schema ou migração'],
   ['server/src/jobs/**/migrat*', 'migração de dado por job'],
   ['scripts/migrat*', 'migração no deploy (F-MR-3 b)'],
+  ['scripts/smoke-migration*', 'gate que prova a migração sobre cópia do banco real: enfraquecê-lo deixa migração perigosa passar'],
   ['server/src/middleware/auth.ts', 'autenticação'],
   ['server/src/routes/auth.ts', 'rota de autenticação'],
   ['server/src/lib/jwt*', 'emissão e verificação do token'],
@@ -204,6 +205,23 @@ export const LOTE_DURO = [
   ['**/CLAUDE.md', 'regra de agente'],
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
+].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
+
+// Arquivo sensível (guarda de varredura, classe-risco.test.mjs, MR-10) que um humano leu e decidiu deixar FORA da lista
+// dura: o PR dele, se vermelho de código, entra com o PASS do revisor. Cada linha traz o motivo lido. A lista só encolhe: o
+// teste reprova entrada que não casa nenhum arquivo versionado. `scripts/classe-risco*` está na lista dura: todo PR que
+// mexe aqui ou na LOTE_DURO vai ao lote do dono.
+export const LOTE_CONFERIDO = [
+  ['my-app/components/layout/AuthSplitLayout.tsx', 'só o layout visual da tela de login; não autentica nem guarda sessão (nome casa "auth")'],
+  ['server/src/jobs/DataExchangeStaleSweepScheduler.ts', 'varredura de troca de dados parada; nome casa "psc" (SweeP SCheduler), nada de PSC'],
+  ['server/src/jobs/VecOrphanSweepScheduler.ts', 'varredura de vetor órfão; nome casa "psc" (SweeP SCheduler), nada de PSC'],
+  ['my-app/features/accounting/governance/*Assignment*', 'atribuição de contador (assign ≠ sign): tela de governança; a regra de quem acessa está no server'],
+  ['my-app/lib/services/accountantAssignments.service.ts', 'cliente HTTP da atribuição de contador (assign ≠ sign)'],
+  ['server/src/controllers/accountantAssignmentController.ts', 'controller da atribuição de contador (assign ≠ sign); a rota e a policy já são vermelhas por accountant*'],
+  ['server/src/features/accounting/*/*AccountantAssignment*', 'DTO, modelo, repositório e serviço da atribuição de contador (assign ≠ sign)'],
+  ['server/src/lib/nfe.ts', 'lê a NF-e recebida e verifica a assinatura dela; não assina nem chama a porta de DF-e (F-MR-2 b)'],
+  ['server/src/lib/factory.ts', 'raiz de composição: instancia o PscAssinador mas não assina; os arquivos que assinam e transmitem estão na lista dura. Dúvida registrada no PR: mover para LOTE_DURO se o dono quiser'],
+  ['server/src/routes/docs/*.paths.ts', 'documentação OpenAPI das rotas; o efeito aparece em server/public/openapi.json, que é da lista dura'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // "Bump x from 4.104.0 to 7.43.0" → major mudou. Grupo minor-patch do dependabot não traz versão.

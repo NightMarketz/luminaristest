@@ -1,7 +1,11 @@
 // node --test scripts/classe-risco.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classificar, bumpMajor, compararPackageJson, arquivoAusente, versaoDoSpec } from './classe-risco.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { classificar, bumpMajor, compararPackageJson, arquivoAusente, versaoDoSpec, LOTE_DURO, LOTE_CONFERIDO } from './classe-risco.mjs';
 
 const pj = (obj) => JSON.stringify(obj, null, 2);
 // O #952: express 4→5 num PR de várias dependências, título sem versão.
@@ -213,4 +217,59 @@ test('dependência major e lista vazia exigem revisor; verde e draft de texto n�
   assert.equal(classificar({ arquivos: [] }).revisor, true);
   assert.equal(classificar({ arquivos: ['my-app/features/crm/Kanban.tsx'] }).revisor, false);
   assert.equal(classificar({ arquivos: ['docs/plano/decisoes/D-x.md'], draft: true }).revisor, false);
+});
+
+// MR-10 (F-MR-4 a): guarda de varredura. Todo arquivo de código versionado que é sensível (importa módulo de
+// server/src/features/accounting/dfe/**, importa lib de assinatura ou tem nome de auth, token, pagamento, migração,
+// assinatura, certificado, PSC ou Reinf) tem de casar uma linha da LOTE_DURO ou da LOTE_CONFERIDO. Arquivo novo e
+// sensível sem linha reprova aqui: o autor decide se entra na lista dura ou na conferida, com o motivo lido.
+const RAIZ = fileURLToPath(new URL('..', import.meta.url));
+const CODIGO = /\.(ts|tsx|js|jsx|mjs|cjs|mts)$/;
+const NOME_SENSIVEL = /auth|jwt|token|login|signup|payment|charge|webhook|migrat|sign|cert|psc|reinf/i;
+const IMPORTS = /(?:from\s+|import\s*\(\s*|require\s*\(\s*|import\s+)['"]([^'"]+)['"]/g;
+const SO_TIPO = /\b(?:import|export)\s+type\b[^;]*?from\s+['"][^'"]+['"]/gs;
+const LIB_ASSINATURA = /(?:dfeXmlSign|nfeSignature|nfseSignature)$/;
+
+function codigoVersionado() {
+  const todos = execFileSync('git', ['ls-files'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter(Boolean);
+  // Teste e a infraestrutura dele (server/test/**) não chegam ao ambiente de produção.
+  return todos.filter((f) => CODIGO.test(f) && !/__tests__|\.test\./.test(f) && !f.startsWith('server/test/'));
+}
+
+export function ehSensivel(arquivo, texto) {
+  if (NOME_SENSIVEL.test(arquivo.split('/').pop())) return true;
+  // `import type` não chama a porta de DF-e: some antes da leitura dos imports.
+  for (const m of texto.replace(SO_TIPO, '').matchAll(IMPORTS)) {
+    let alvo = m[1];
+    if (LIB_ASSINATURA.test(alvo)) return true;
+    if (alvo.startsWith('.')) alvo = path.posix.normalize(path.posix.join(path.posix.dirname(arquivo), alvo));
+    if (/(^|\/)accounting\/dfe(\/|$)/.test(alvo)) return true;
+  }
+  return false;
+}
+
+test('MR-10: o detector de arquivo sensível vê nome, import relativo da pasta dfe e lib de assinatura', () => {
+  assert.equal(ehSensivel('server/src/lib/x.ts', ''), false);
+  assert.equal(ehSensivel('server/src/lib/jwtX.ts', ''), true);
+  assert.equal(ehSensivel('server/src/features/accounting/services/A.ts', "import { x } from '../dfe/DfePort';"), true);
+  assert.equal(ehSensivel('server/src/lib/a.ts', "import { x } from '../features/accounting/dfe/Port';"), true);
+  assert.equal(ehSensivel('server/src/lib/a.ts', "import { x } from './dfeXmlSign';"), true);
+  assert.equal(ehSensivel('server/src/lib/a.ts', "const m = await import('./nfseSignature');"), true);
+  assert.equal(ehSensivel('server/src/features/accounting/models/a.ts', "import type { K } from '../dfe/DfePort';"), false);
+  assert.equal(ehSensivel('server/src/lib/a.ts', "import { x } from '../crm/Port';"), false);
+});
+
+test('MR-10: todo arquivo sensível versionado casa a LOTE_DURO ou a LOTE_CONFERIDO', () => {
+  const semLinha = codigoVersionado().filter((f) => {
+    if (LOTE_DURO.some((d) => d.re.test(f)) || LOTE_CONFERIDO.some((d) => d.re.test(f))) return false;
+    return ehSensivel(f, fs.readFileSync(path.join(RAIZ, f), 'utf8'));
+  });
+  assert.deepEqual(semLinha, [], 'arquivo sensível sem linha: acrescente à LOTE_DURO (vai ao lote) ou à LOTE_CONFERIDO (com o motivo lido)');
+});
+
+test('MR-10: a LOTE_CONFERIDO só encolhe — entrada que não casa nenhum arquivo versionado reprova', () => {
+  const todos = execFileSync('git', ['ls-files'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter(Boolean);
+  const orfas = LOTE_CONFERIDO.filter((c) => !todos.some((f) => c.re.test(f))).map((c) => c.glob);
+  assert.deepEqual(orfas, []);
+  for (const c of LOTE_CONFERIDO) assert.ok(c.motivo.trim().length > 10, `${c.glob}: falta o motivo lido`);
 });
