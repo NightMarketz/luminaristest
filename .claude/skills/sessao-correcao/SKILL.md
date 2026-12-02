@@ -75,9 +75,14 @@ que não morde não é pronto.
    "limpeza" além do mínimo necessário pra fazer o teste-guarda passar.
    Você já verifica seu próprio trabalho por padrão; não adicione camadas
    extras de checagem.
-5. Qualquer decisão não coberta por este documento — mesmo que pareça
-   rotineira ou de baixo risco — deve ser documentada e a execução
-   pausada nesse ponto. Nunca escolha um caminho por conta própria.
+5. Decisão não coberta por este documento que seja fork de produto, de
+   lei, de arquitetura ou irreversível deve ser documentada e a execução
+   pausada nesse ponto. Escolha de rotina você faz e declara em
+   "Escolhas tomadas" no relatório e no PR (dono, 2026-11-10). Na dúvida
+   entre rotina e fork, é fork. Campo do formulário com placeholder
+   continua sendo pausa imediata. As regras 1 e 3 não são rotina: arquivo
+   fora da localização e causa raiz diferente continuam sendo PARE e
+   reporte.
 
 ### Sequência obrigatória
 1. Rode o teste-guarda (ou o comando-guarda, literal como está no

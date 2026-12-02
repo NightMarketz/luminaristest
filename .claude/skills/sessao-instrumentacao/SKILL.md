@@ -105,10 +105,13 @@ morde, e zero mudança em código de aplicação.
    quebrado envenena a sessão de correção seguinte.
 4. Um teste por lacuna, a lacuna do formulário. Casos adjacentes que
    "valeria cobrir junto" vão pra "Achados fora de escopo".
-5. Qualquer decisão não coberta por este documento — inclusive escolha
-   entre interpretações do comportamento correto esperado — deve ser
-   registrada e a execução pausada. Interpretar comportamento esperado
-   é decisão do dono, não sua.
+5. Escolha entre interpretações do comportamento correto esperado é
+   fork de produto: registre e pause. Interpretar comportamento esperado
+   é decisão do dono, não sua. O mesmo vale para fork de lei, de
+   arquitetura ou irreversível. Escolha de rotina (nome do caso,
+   fixture, arquivo do teste) você faz e declara em "Escolhas tomadas"
+   (dono, 2026-11-10). Na dúvida entre rotina e fork, é fork. Campo do
+   formulário com placeholder continua sendo pausa imediata.
 
 ### Sequência obrigatória
 1. Rode a suíte atual e registre o estado (o que já falha antes de
