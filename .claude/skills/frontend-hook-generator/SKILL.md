@@ -39,14 +39,13 @@ Antes de gerar, leia `.claude/skills/_ARCHITECTURE-CONTRACT.md` — as regras cr
 ```
 my-app/lib/hooks/useTheme.ts
 my-app/features/crm/hooks/useCrmData.ts
-my-app/features/crm/lib/crmFetch.ts
 my-app/lib/services/dynamic-table.service.ts
 my-app/lib/api/api-client.ts
 ```
 
 ## ⭐ Exemplo de referência canônico (espelhe este arquivo)
 
-- **Paginação fetch-all (DynamicTable)** → `my-app/features/crm/lib/crmFetch.ts` (`fetchAllRows`): itera `page` até `totalPages` com `limit=200`, tipos locais (`DynamicRow`, zero `any`), via service layer. É a ÚNICA peça exemplar do CRM — use-a sempre que o hook alimentar KPIs/listas/boards.
+- **Paginação fetch-all (DynamicTable)** → `my-app/lib/services/dynamic-table.service.ts` (`fetchAllRows`): itera `page` até `totalPages` com `limit=200`, tipos locais (`DynamicRow`, zero `any`), via service layer. É a ÚNICA peça exemplar do CRM — use-a sempre que o hook alimentar KPIs/listas/boards.
 - **Hook de dados de view (limpo)** → `my-app/features/crm/hooks/useCrmData.ts`: resolve tabelas por `internalName` (nunca índice `[0]`), memoiza lookups/derivados com `useMemo`, fetch via service, retorna estado + handlers — focado (~150 linhas). **NÃO** espelhe `category-views/leads/hooks/useLeadsView.ts`: é o hook **monolítico legacy** (251 linhas, 49 hook-calls) — anti-exemplo de decomposição.
 
 Leia o arquivo correspondente ANTES de gerar.
@@ -73,7 +72,7 @@ Leia o arquivo correspondente ANTES de gerar.
    }, [deps])
    ```
 5. **[FEHOOK-006]** O hook é **data/UI plumbing, não regra de negócio**: nada de invariante de domínio (preço, contabilidade, transição de estado, autorização) dentro do hook. Mapeamento/derivação de view é ok; decisão de negócio sobe ao service/backend. Retornar: `{ data, isLoading, error, refetch }`.
-6. **[FEHOOK-004]** **Paginação (DynamicTable):** `GET /dynamic-tables/:id/data` retorna **no máximo 50 linhas por padrão** (cap 200). Hooks que alimentam KPIs/listas/boards precisam buscar **todas as páginas** — senão a view trunca silenciosamente em 50 (KPIs e contagens erradas com volume). Use um helper de fetch-all que itera `page` até `totalPages` (`limit=200`). Referência: `my-app/features/crm/lib/crmFetch.ts` (`fetchAllRows`).
+6. **[FEHOOK-004]** **Paginação (DynamicTable):** `GET /dynamic-tables/:id/data` retorna **no máximo 50 linhas por padrão** (cap 200). Hooks que alimentam KPIs/listas/boards precisam buscar **todas as páginas** — senão a view trunca silenciosamente em 50 (KPIs e contagens erradas com volume). Use um helper de fetch-all que itera `page` até `totalPages` (`limit=200`). Referência: `my-app/lib/services/dynamic-table.service.ts` (`fetchAllRows`).
 7. **[FEHOOK-007]** **Type-safety (sem `any` local):** tipe objetos de tabela/resposta do service com interfaces locais mínimas (ex.: `interface DynTable { id: string; internalName?: string; schema?: unknown }`) em vez de `any`/`any[]`. No `catch`, use `catch (e)` (`e: unknown`) com narrowing — `e instanceof Error ? e.message : 'Falha…'`. Exceção: o `Record<string, any>` dos dados dinâmicos da DynamicTable é contrato do engine e fica.
 8. **[FEHOOK-006]** **Memoize dados derivados:** `filter`/`sort`/`group`/`find`/`reduce` sobre listas no corpo do hook DEVEM ir em `useMemo([deps])` — sem isso recalculam a cada render (inclusive em updates de context não relacionados). Mesma regra do `frontend-page-generator`.
 
