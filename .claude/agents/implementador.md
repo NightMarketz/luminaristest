@@ -31,6 +31,8 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 
 ## Vale nos dois modos
 
+- Antes de escrever uma camada, leia a seção dela em `docs/claude-skills/GENERATION_CONTRACTS.md` e o arquivo
+  `GENERATION_RULES_*.md` que a seção aponta (regras de gate das geradoras arquivadas em 29/11).
 - Gates antes de empurrar: `npx tsc --noEmit` do lado que você tocou, os testes do escopo (`npx jest <caminho>
   --selectProjects unit`, `npx vitest run <caminho>`) e `npm run check:arch`. Suíte inteira é do CI.
 - A prova é o CI do PR. Não grave `.claude/retornos/` nem bloco PROVA: esse mecanismo foi aposentado em 10/11.
