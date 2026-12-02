@@ -17,7 +17,7 @@ Esta view é grande demais para um único README. Use os links abaixo conforme s
 | **[README.md](./README.md)** *(você está aqui)* | Overview · arquitetura macro · navegação | Primeira vez no Finance, ou para entender como as peças se conectam |
 | **[SALES.md](./SALES.md)** | Sales sub-view · master-detail · modal Nova Venda | Mexendo em vendas, criação, items, payment |
 | **[EXPENSES.md](./EXPENSES.md)** | Expenses sub-view · flat-record pattern | Mexendo em despesas, soft-delete, schema-driven columns |
-| **[SHARED.md](./SHARED.md)** | FinanceService · types · utils · common | Tocando código que afeta múltiplos sub-views |
+| **[SHARED.md](./SHARED.md)** | useSaleActions · FinanceService.ts (funções puras) · types · utils · common | Tocando código que afeta múltiplos sub-views |
 | **ANALYTICS.md** ⏳ | Pendente — aguarda auditoria do grupo | Em construção |
 
 ---
@@ -33,7 +33,7 @@ A FinanceView é o **maior módulo do dashboard**. Diferentemente de Products/Se
 Decisões-chave que moldam toda a arquitetura:
 
 - **Tabs no nível root, não nested:** O `FinanceView.tsx` decide qual sub-view renderizar via state local. Cada sub-view é **independente** — pode ser usada isoladamente (ex: widgets) ou em conjunto.
-- **Shared infrastructure no nível da feature:** `services/FinanceService.ts`, `hooks/shared/useFinanceData.ts`, `types/common.types.ts`, `utils/` — tudo compartilhado pelos 3 sub-views. **Não é "global"** — é específico do domínio Finance.
+- **Shared infrastructure no nível da feature:** `services/FinanceService.ts` (funções puras), `hooks/sales/useSaleActions.ts`, `hooks/shared/useFinanceData.ts`, `types/common.types.ts`, `utils/` — tudo compartilhado pelos 3 sub-views. **Não é "global"** — é específico do domínio Finance.
 - **Cada sub-view tem padrão próprio:** Sales usa master-detail, Expenses usa schema-grid, Analytics usa cards/charts. **Não tentamos forçar um único padrão** — cada domínio tem seu paradigma natural.
 
 ---
@@ -50,7 +50,7 @@ graph TD
     A -.uses.-> F[useFinanceData<br/>table discovery]
     A -.uses.-> G[CategoryHeader · CategoryTabs<br/>shared layout]
 
-    D -.depends on.-> H[FinanceService<br/>flat service layer]
+    D -.depends on.-> H[Hooks de dados<br/>useSaleActions · useTableData]
     E -.depends on.-> H
 
     H --> I[(Backend API)]
@@ -89,7 +89,7 @@ Total: **~66 arquivos · ~5000+ LOC** distribuídos em 4 grupos.
 | File | LOC | Concern |
 |---|---|---|
 | `FinanceView.tsx` | ~185 | Root orchestrator (tabs + widget mode) |
-| `services/FinanceService.ts` | ~115 | Flat service layer (createSaleWithItems, updateSale, fetchChartData, etc.) |
+| `services/FinanceService.ts` | ~50 | Funções puras: `toSaleItemPayload` e as URLs de analytics (`chartDataUrl`, `discoverKpisUrl`, `drillDownUrl`) |
 | `hooks/shared/useFinanceData.ts` | ~40 | Discovery de expenses, sales, saleItems tables |
 | `types/common.types.ts` | ~70 | Canonical aliases (SchemaField, TableSchema, DynamicRecord, PeriodFilter) |
 | `utils/normalizers.ts` | ~70 | Flat-record pattern (`normalizeRows<T>`) |
@@ -156,7 +156,7 @@ sequenceDiagram
     participant FV as FinanceView
     participant UFD as useFinanceData
     participant SV as Sub-views<br/>(Sales/Expenses/Analytics)
-    participant FS as FinanceService
+    participant FS as Hooks de dados<br/>(useTableData · useSaleActions)
 
     U->>FV: clicks "Financeiro" no menu
     FV->>UFD: useFinanceData(tables)
@@ -192,7 +192,7 @@ sequenceDiagram
 
 | Precisa de... | Vai em... |
 |---|---|
-| Disparar HTTP para sales/expenses | `FinanceService.X()` — nunca chame `DynamicTableService` direto |
+| Disparar HTTP para sales/expenses | Um hook: `useSaleActions` nas escritas da venda, `useRecordActions` (`features/dashboard/hooks/`) em registro genérico. Tela, componente e auxiliar não importam `lib/services` por valor (Contrato §3) |
 | Descobrir tabelas (expensesTable, salesTable) | `useFinanceData(tables)` |
 | Formatar valor monetário em chart (sem Context) | `formatBRL(value)` |
 | Formatar em componente React | `useFormatCurrency()` ou `useRenderTypedValue()` |
@@ -234,13 +234,12 @@ Unificar geraria um hook gigante com flags do tipo `if (forSales)`. Separação 
 
 Documentado em [SHARED.md → Normalizers](./SHARED.md#normalizers).
 
-### Por que `FinanceService` é uma classe com métodos estáticos?
+### Por que `FinanceService.ts` só tem funções puras?
 
-Padrão "Flat Service Architecture" do skill `frontend-architecture-standard`. Razões:
-- Imports stable (`import { FinanceService } from ...; FinanceService.updateSale(...)`)
-- IDE-friendly (autocomplete na classe)
-- Sem instanciação acidental
-- Mock simples em testes
+Era uma classe com métodos estáticos (padrão "Flat Service Architecture") que chamava `DynamicTableService`. O Contrato §3 (dono, 01/12/2026) põe um hook entre a tela e `lib/services/**`, e o `check:arch` cobra (regra `U10-view-via-hook`). Por isso:
+- as escritas da venda foram para `hooks/sales/useSaleActions.ts`;
+- as leituras de analytics ficam nos hooks de `hooks/analytics/*`, que usam as funções de URL deste arquivo;
+- em teste, moca-se `useSaleActions` (ou o serviço de `lib/services`), não `FinanceService`.
 
 ---
 
@@ -275,7 +274,7 @@ Padrão "Flat Service Architecture" do skill `frontend-architecture-standard`. R
 
 - **Skill:** [`category-view-standard`](../../../../../.claude/skills/category-view-standard) — padrões teóricos
 - **Sibling category-views:** [`products/`](../products/) · [`services/`](../services/) · [`people/`](../people/)
-- **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — Flat Service Architecture (aplicada em `FinanceService`)
+- **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — Flat Service Architecture (vale para `lib/services/**`; no Finance quem chama o serviço são os hooks)
 
 ---
 

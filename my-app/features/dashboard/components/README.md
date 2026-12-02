@@ -60,7 +60,7 @@ components/
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `dynamic-tables.client.ts` | **Type definitions canônicas** (`IDynamicTable`, `IDynamicTableData`, `ITableSchema`, `ISchemaField`) + `isTableSchema()` type guard + `useTableData()` hook. Importado por **todo** o módulo dashboard. |
+| `dynamic-tables.client.ts` | **Type definitions canônicas** (`IDynamicTable`, `IDynamicTableData`, `ITableSchema`, `ISchemaField`) + `isTableSchema()` type guard. O hook `useTableData()` saiu daqui para `features/dashboard/hooks/useTableData.ts` (Contrato §3). Importado por **todo** o módulo dashboard. |
 | `relation-utils.client.ts` | `fetchRelatedTableData()` + `formatRelatedDisplayValue()` — helpers client-side para resolver labels de relations. |
 | `EditRecordButton.tsx` | Botão pencil que abre Modal com `DynamicForm` em modo edit. Trata field-level errors do backend (`details`). |
 | `FloatingActionButton.tsx` | Botão azul "+" que abre Modal com `DynamicForm` em modo create. Trata mesma estrutura de erro. Lazy-loads `DynamicForm` via `next/dynamic`. |
