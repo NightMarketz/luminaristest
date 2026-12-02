@@ -679,6 +679,6 @@ e a matriz nova não fala de prioridade.
   dono está no §1d. Segue a regra: nenhuma retipagem da caixa.
 - Onda 2e decidida pelo dono em 02/12 (questionários sobre os 14 erros caros da medição 6; §1b, fim); e378 com a
   rotulagem corrigida pelo dono depois das leituras (não muda o resultado da medição 6).
-- Onda 2e no script em 02/12: v15 (§2); a cópia global segue na v14 até o merge (sem `instalar`).
+- Onda 2e no script em 02/12: v15 (§2); a cópia global segue na v8 até o merge (sem `instalar`).
 - **Próximo:** uma nova medição só com achados que nenhuma das seis viu, com o `INSTRUCOES.md` levando a onda 2e literal
   e o comparador importando `rotearLeituras` e `ladoDoDono`. As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.
