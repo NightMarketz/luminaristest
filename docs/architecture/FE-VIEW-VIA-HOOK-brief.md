@@ -4,6 +4,7 @@
 - **Medido em:** `main` = `dc761644c` (01/12/2026).
 - **Estado:** forks F-VH-1..7 **RATIFICADOS** e PR-0 autorizado (dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**; quadro no §7). A fase 1 foi autorizada em 02/12/2026 (dono, chat: **"executa a fase 1 da migração"**; PR #1475, em draft); as fases 2 a 7 seguem sem "executa". Com as variantes ratificadas a regra pega **164 arestas em 122 arquivos** (§1.3), não as 169 do alcance literal que o TLDR cita.
 - **Emenda de 02/12/2026:** o §1.4 errou sobre o `getServerSideProps` (corrigido lá). O dono escolheu **"Emendar o Contrato"** (chat, 02/12/2026): o Contrato §3 passa a nomear um carregador de servidor. A direção foi ratificada primeiro; a forma é o fork **F-VH-8 (§7), RATIFICADO em 02/12/2026** (dono, chat: "Ratifico as quatro"). No mesmo dia o dono decidiu entre este carregador, em `features/`, e um em `lib/` que a fase 1 já tinha commitado (`3a5b63f3f`, #1475): **"Vale o F-VH-8"**. Itens novos: `P0-13` e `F1-4` (§6); contrato no §5.4.
+- **Fork aberto em 02/12/2026: F-VH-9 (§7), RATIFICAÇÃO PENDENTE.** Fechar no gate o caminho tela → módulo de `lib/` → serviço, que a `U10` não vê (dono, chat, 02/12/2026: **"Sim, abre o fork"**; a frase abre o fork, não ratifica opção). Medido em `ce462f47e`: 2 arestas de origem (164 → 166, ou 165). Nada dele foi escrito em código, regra ou Contrato. Não trava o PR-0 como está nem os itens da fase 1.
 
 ## TLDR (2 linhas)
 
@@ -158,6 +159,7 @@ A `U10` entra em `forbidden` de `my-app/.dependency-cruiser.cjs`. Nada mais muda
 - **`path` em lista, não em alternância aninhada.** A forma `'^(pages/|features/(.+/)?components/)'` o `depcruise` 18.8 recusa ("unsafe regular expression. Bailing out"); verificado.
 - **Nome `U10`:** `U8` e `U9` são do `ADR-MODULE-BOUNDARIES`.
 - **Emenda de 02/12/2026 (F-VH-8, ratificado em 02/12):** o `pathNot` da `U10` ganha o carregador de servidor e nasce a `U11-ssr-loader-so-da-pagina`. Regex e regra no §5.4.
+- **Fork aberto em 02/12/2026 (F-VH-9, RATIFICAÇÃO PENDENTE):** o `from` da `U10` não cobre `lib/`. Um módulo de `lib/` fora de `lib/services` que importe serviço passa, e a tela que o importa também. Alargar o `from` fecha o caminho com 2 arestas a mais no baseline; opções, medida e recomendação no §7. Até a ratificação a regra fica como está.
 - **`import type` existe no grafo** porque a config tem `tsPreCompilationDeps: true`; `dependencyTypesNot: ['type-only']` no `to` funciona (verificado: 169 → 144).
 
 ### 3.2 Baseline
@@ -332,6 +334,8 @@ export function loadDashboardTables(req: GetServerSidePropsContext['req']): Prom
 
 ## 7. Forks — RATIFICADOS em 01/12/2026
 
+**Em 02/12/2026:** F-VH-1 a F-VH-8 estão ratificados; o **F-VH-9 está com RATIFICAÇÃO PENDENTE** (última linha da tabela e a seção dele, no fim deste §).
+
 **Ratificação:** dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**. Vale a opção marcada "Recomendação" em cada fork abaixo; o texto dos forks fica como foi escrito.
 
 | Fork | Ratificado | Efeito no PR-0 |
@@ -344,6 +348,7 @@ export function loadDashboardTables(req: GetServerSidePropsContext['req']): Prom
 | F-VH-6 | (b) duas branches em sequência | nenhum (migração) |
 | F-VH-7 | (a) `features/users/hooks/` | nenhum (migração) |
 | F-VH-8 | **ratificado em 02/12**: direção ("Emendar o Contrato") e forma, as quatro recomendadas ("Ratifico as quatro") | item `P0-13`, escrito no #1474 num commit isolado |
+| F-VH-9 | **RATIFICAÇÃO PENDENTE** (aberto em 02/12; dono, chat: "Sim, abre o fork") | nenhum enquanto pendente; se ratificado como recomendado, item `P0-14` |
 
 **`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
 
@@ -358,6 +363,7 @@ export function loadDashboardTables(req: GetServerSidePropsContext['req']): Prom
 - **Recomendação: (b).** A regra é "hook entre a tela e o serviço"; em (a) a tela escapa por endereço: `AccountingView.tsx` (a View principal do maior módulo), as 6 telas de `governance/` e os 2 setups da entrevista ficam fora, e qualquer componente novo criado fora de `components/` também. Precedente de regra por lista de quem pode: `C1` (`ADR-ARCH-BOUNDARIES` §1.2). O custo de (b) é plano, não argumento: 37 arestas a mais no baseline do PR-0 e 27 arquivos distribuídos pelas fases (§4.2).
 - **O que (a) deixa aberto:** as 11 telas e o caminho View → auxiliar → serviço (§1.4).
 - **Limite que fica nos dois:** o `depcruise` vê arquivo, não símbolo. Uma tela que importe uma função comum exportada de dentro de um `use*.ts`, ou de `lib/**` (`lib/dynamicTableFetch.ts`), passa. Fechar isso pediria regra de ESLint, que é aparato a mais (CLAUDE.md §⛔) e não está proposto. Em (b) a isenção do hook é pelo nome do arquivo (`use[A-Z]*.ts(x)`), em qualquer pasta: um `use*.ts` dentro de `components/` também passaria, embora o texto do Contrato o mande para `features/<x>/hooks/`. Hoje nenhum hook em pasta `components/` importa serviço.
+- **Nota de 02/12/2026 (não muda o que foi ratificado):** a frase acima junta dois casos e erra num. A função comum exportada de dentro de um `use*.ts` pede mesmo ESLint, porque o `depcruise` não vê símbolo. O módulo de `lib/**` não pede: basta o `from` da `U10` cobrar também `lib/` fora de `lib/services`, e isso é o fork F-VH-9.
 
 ### F-VH-2 — `import type` de `lib/services` numa tela
 
@@ -442,7 +448,99 @@ Não existe `features/users` nem `features/auth`; 6 páginas de `pages/users/**`
 - **Recomendação: (a).** Hoje há uma página nessa situação. Com (b) o carregador vira um segundo caminho geral para dado de tela, sem estado de carregamento nem de erro no formato do §5.2, e a regra "a tela recebe do hook" perde o sentido.
 - **O que (a) deixa aberto:** o critério não é mecânico. Se aparecerem carregadores que só buscam dado, o sinal é a contagem de arquivos `*.ssr.ts`, que hoje é 0 e passa a 1 com o `F1-4`.
 
-**Fora deste fork, e ainda aberto:** fechar na `U10` o caminho tela → módulo de `lib/` → serviço (`lib/dynamicTableFetch.ts`, reexportado por `features/crm/lib/crmFetch.ts`). Muda o alcance ratificado no F-VH-1 e o tamanho do baseline; está descrito no corpo do #1474.
+**Fora deste fork:** fechar na `U10` o caminho tela → módulo de `lib/` → serviço (`lib/dynamicTableFetch.ts`, reexportado por `features/crm/lib/crmFetch.ts`). Muda o alcance ratificado no F-VH-1 e o tamanho do baseline. Virou o fork F-VH-9, abaixo.
+
+### F-VH-9 — Caminho tela → módulo de `lib/` → serviço (aberto em 02/12/2026, RATIFICAÇÃO PENDENTE)
+
+**Origem.** A `U10` cobra `pages/` e `features/`. `lib/` ficou fora do `from`, e o Contrato §3 lista `lib/**` inteiro em "Pode". Com isso um módulo de `lib/` que importe serviço passa no gate, e a tela que importa esse módulo chega ao serviço sem hook. A fase 1 usou esse caminho uma vez (`my-app/lib/dashboardTablesSsr.ts`, commit `3a5b63f3f`), e o F-VH-8 o desfez. Perguntado "Abro o fork para fechar na `U10` o caminho tela → `lib/` → serviço?", o dono respondeu no chat, em 02/12/2026: **"Sim, abre o fork"**. A frase abre o fork. Nenhuma opção abaixo está ratificada, e nada dele foi escrito no #1474.
+
+**Medida (02/12, `ce462f47e`, branch do PR-0; `depcruise` real com saída JSON; 689 módulos fora de teste). Grau: verificado, salvo onde marcado.**
+
+Quem importa `lib/services` por valor, de fora de `lib/services`:
+
+| Origem | Arestas |
+|---|---|
+| `features/` que não é hook | 153 |
+| `pages/` que não é hook | 11 |
+| **soma (o baseline da `U10`)** | **164** |
+| `features/` hook | 37 |
+| `components/` hook | 5 |
+| `components/` que não é hook | 5 |
+| **`lib/` fora de `lib/services`, que não é hook** | **2** |
+| `lib/` hook | 0 |
+| `types/` | 0 |
+
+As duas arestas de `lib/`:
+
+1. **`lib/dynamicTableFetch.ts` → `lib/services/dynamic-table.service.ts`.** Exporta `fetchAllRows`, a paginação sobre `DynamicTableService.getTableData`. Importam o módulo: `features/crm/lib/crmFetch.ts`, que só reexporta (tipo e valor), e `features/dashboard/components/shared/dynamic-tables.client.ts`, que já está no baseline pela aresta direta ao mesmo serviço. O `crmFetch.ts` é importado por 6 hooks de `features/crm/hooks/` e por uma tela, `features/crm/components/OpportunityCreateModal.tsx:7` (usa `fetchAllRows` nas linhas 74 e 75). É a única tela que hoje chega a um serviço por dentro de `lib/`; ela já está no baseline por duas arestas diretas.
+2. **`lib/context/CurrencyContext.tsx` → `lib/services/user.service.ts`.** A chamada é `UserService.updatePreferences`, na linha 91, dentro do `CurrencyProvider`. 21 arquivos importam o módulo (18 telas de `features/dashboard/**`, `pages/_app.tsx`, `pages/users/profile.tsx` e 1 hook). O que eles importam: `useFormatCurrency` (14), `useCurrency` (5), `CurrencyProvider` (1, o `_app`) e a constante `SUPPORTED_CURRENCIES`. Aqui a tela consome um hook exportado pelo arquivo do contexto; quem chama o serviço é o provedor.
+
+`lib/context/` tem 5 arquivos `<Nome>Context.tsx`; só esse importa serviço por valor. Nenhum módulo fora de `lib/services` reexporta serviço por valor (o filtro foi calibrado no reexport conhecido do `crmFetch.ts`).
+
+A regra candidata, rodada com uma config temporária que troca só o `from` da `U10`:
+
+| `from` da `U10` | Arestas | Arquivos |
+|---|---|---|
+| como está (`pages/`, `features/`) | 164 | 122 |
+| mais `lib/` fora de `lib/services` | 166 | 124 |
+| tudo menos `components/` e `lib/services` (cobre também `types/`) | 166 | 124 |
+| mais `lib/` fora de `lib/services`, com `lib/context/<Nome>Context.tsx` isento | 165 | 123 |
+
+**Não medido:** a branch da fase 1 (`feat/view-via-hook-fase-1`, `7d8c9b883`). O diff dela contra a `integration/view-via-hook-borda` não toca `my-app/lib/` nem `features/crm/lib/` (verificado por `git diff --name-only`), então as duas arestas são as mesmas lá (inferido).
+
+**Por que basta fechar na origem.** A regra olha a última aresta, a que chega em `lib/services`. Se fora de `lib/services` só hook, carregador de servidor (e, em 9.2 b, provedor de contexto) importam serviço por valor, todo caminho de uma tela até um serviço passa por um deles ou por `components/**`, que é da `U8`. Não é preciso regra que siga o caminho inteiro.
+
+**9.1 Fechar ou deixar declarado**
+
+- **(a) Fechar na origem:** o `from` da `U10` passa a cobrar também `lib/` fora de `lib/services`.
+- **(b) Regra transitiva:** barrar a tela que *alcança* serviço por qualquer caminho sem hook (`reachable` do `depcruise`).
+- **(c) Deixar como limite declarado,** que é o estado de hoje (F-VH-1).
+- **Recomendação: (a).** Custa 1 ou 2 entradas no baseline e nenhuma regra nova. É a mesma forma da `U10`: entra com baseline e o baseline só encolhe.
+- **O que (b) deixa aberto:** não rodei essa forma no `depcruise`. Ela cobraria da tela uma aresta que não é dela (a tela importa `lib/x`, quem importa o serviço é `lib/x`), o baseline cresceria por tela e não por origem, e com (a) ela fica redundante.
+- **O que (c) deixa aberto:** o caminho continua livre e o gate não avisa quando ele for usado de novo. Já foi usado uma vez durante a própria migração.
+
+**9.2 Que módulo de `lib/` pode chamar serviço**
+
+- **(a) Só hook, pelo nome do arquivo,** como em `features/`. Baseline 166. O `CurrencyContext.tsx` teria de tirar a chamada para um arquivo `use<Nome>.ts`, e esse arquivo teria de ficar em `lib/`, porque a `U2` proíbe `lib/` importar `features/`.
+- **(b) Hook e provedor de contexto: `lib/context/<Nome>Context.tsx`,** pasta e sufixo juntos, como o carregador de servidor (8.1). Baseline 165. O `CurrencyContext.tsx` não muda.
+- **Recomendação: (b).** Provedor mais hook de consumo é a forma que o React dá ao estado global, e a tela já recebe esse estado por `useCurrency` e `useFormatCurrency`. Tirar a chamada para um `use*.ts` em `lib/` mudaria o nome do arquivo e não quem chama. O Contrato já nomeia `lib/context` em "Pode"; (b) mantém isso e estreita o resto de `lib/`.
+- **O que (b) deixa aberto:** uma função comum exportada de um `<Nome>Context.tsx` que chame serviço passa no gate. É a mesma cegueira de símbolo do hook pelo nome. Hoje 5 arquivos casam com o padrão e 1 importa serviço.
+- **O que (a) deixa aberto:** um hook de preferência do usuário passa a morar em `lib/`, que é o que o F-VH-7 (a) recusou para página ("`lib/` passa a guardar lógica de domínio"). A outra saída, mover o provedor para `features/`, é assunto do `MODULE-BOUNDARIES`, nó vizinho, e não está planejada aqui.
+
+**9.3 Como a regra entra no gate**
+
+O `scripts/baseline-so-encolhe.mjs` conta as entradas pelo nome da regra (`U10-view-via-hook`), reprova se a contagem cresceu contra a base do PR e só dispensa quando a config da base ainda não tem esse nome.
+
+- **(a) A mesma `U10`, no #1474, antes do merge.** O baseline nasce com 165 (ou 166) em vez de 164, dentro da dispensa que o PR-0 já usa. Vira o item `P0-14`, em commit isolado.
+- **(b) A mesma `U10`, depois que o #1474 estiver na `main`.** A contagem não pode crescer. O PR que alargar a regra tem de corrigir no mesmo diff os arquivos que ela pega, sem entrada nova no baseline.
+- **(c) Regra com nome novo (`U12`).** Fica fora da trava, que por decisão do F-VH-4 conta só a `U10`. Ou nasce com baseline vazio, e custa o mesmo que (b), ou nasce com baseline sem trava, e pôr trava nela pede exceção nova no §⛔ do `CLAUDE.md`.
+- **Recomendação: (a).** A regra é contrato e entra com o PR de contrato, enquanto a dispensa vale. Risco: o #1474 já saiu de draft e espera o revisor; ele ganha mais um commit. Se o #1474 for mergeado antes desta ratificação, sobra (b).
+- **O que (b) deixa aberto:** mistura mudança de contrato e de código no mesmo PR. **O que (c) deixa aberto:** uma regra de alcance sem "só encolhe" mecânico, ou um aparato novo.
+
+**9.4 Para onde vai o `fetchAllRows`** (só existe se 9.1 = a)
+
+- **(a) Para dentro de `lib/services/dynamic-table.service.ts`,** o mesmo arquivo do serviço que ele pagina. `lib/dynamicTableFetch.ts` deixa de existir.
+- **(b) Para um arquivo novo em `lib/services/`.**
+- **(c) Para dentro de um arquivo de hook em `features/crm/hooks/`.**
+- **Recomendação: (a).** É paginação sobre um método do próprio serviço, sem estado de tela. Na conta do baseline: sai a aresta de `lib/dynamicTableFetch.ts` (−1) e o `dynamic-tables.client.ts` não ganha nenhuma, porque já tem aresta para esse arquivo.
+- **O que (b) deixa aberto:** o `dynamic-tables.client.ts` ganha uma aresta nova (alvo novo), e a trava reprova o PR se ele não sair do baseline no mesmo diff. **O que (c) deixa aberto:** vira função comum dentro de arquivo de hook, o caso que o F-VH-1 declara como limite, e `features/dashboard`, que também usa a função, teria de importar de outra feature.
+- **Vale para (a) e (b):** o reexport por valor do `crmFetch.ts` passa a ser uma aresta `features/` → `lib/services` e entra na `U10`. O item remove o reexport: os 6 hooks importam do serviço, e o `OpportunityCreateModal.tsx` recebe por hook.
+
+**Itens que passam a existir se o fork for ratificado como recomendado** (não valem até lá, e não estão no §6):
+
+- **`P0-14`** (no #1474, commit isolado): o `from` da `U10` passa a `^(pages|features|lib)/` com `^lib/services/` e `^lib/context/[^/]+Context\.tsx$` no `pathNot`. O baseline ganha só a aresta `lib/dynamicTableFetch.ts` → `lib/services/dynamic-table.service.ts` (165). Mudam o Contrato §3 (linhas "Pode", "Não pode" e a do gate), o `my-app/CLAUDE.md` (gate que hoje diz "em `pages/` e `features/`") e a emenda do `ADR-ARCH-BOUNDARIES.md`, com as provas plantadas e a saída colada: (1) módulo comum de `lib/` importa serviço por valor e falha; (2) `lib/hooks/useX.ts` passa; (3) `lib/services/a.ts` → `lib/services/b.ts` passa; (4) `lib/context/XContext.tsx` passa; (5) `lib/context/x.ts` falha; (6) `lib/XContext.tsx`, fora da pasta, falha; (7) `import type` a partir de `lib/` passa.
+- **Um item na fase 2** (`features/crm` e `features/dashboard`, §4.2): o 9.4 (a), com a remoção do reexport e o `OpportunityCreateModal.tsx` por hook. Baseline: sai a aresta de `lib/` e saem as duas do modal.
+- **§10, fase 2:** entram `my-app/lib/dynamicTableFetch.ts`, `my-app/lib/services/dynamic-table.service.ts`, `my-app/features/crm/lib/crmFetch.ts` e os quatro testes que citam esses módulos (`features/crm/lib/__tests__/crmFetch.test.ts`, `features/crm/components/__tests__/OpportunityCreateModal.brd.test.tsx`, `features/crm/hooks/__tests__/schemaEnvelope.test.tsx`, `lib/__tests__/swallowedLoadFailures.test.tsx`).
+
+**O que muda no que já foi ratificado.** O alcance do F-VH-1 (b), `pages/**` mais `features/**` que não é hook, ganha `lib/**` fora de `lib/services`. A linha "Pode" do Contrato §3, que hoje diz `lib/**`, passa a nomear hook de `lib/`, provedor de contexto e o próprio `lib/services`. O F-VH-4 não muda: a trava conta o mesmo nome de regra.
+
+**O fork não trava** o PR-0 como está nem os itens `F1-*`: nenhum deles toca os dois arquivos de `lib/`.
+
+**O que continua aberto com qualquer opção:**
+
+- `components/**` que não é hook importando serviço por valor: 5 arestas (`components/layout/Navbar.tsx`, `components/widgets/chat/components/DocumentSelector.tsx`, `components/widgets/crm-report/CrmReportWidget.tsx`, `components/widgets/dashboard-grid/dashboard-grid.tsx`, `components/widgets/erp-view/ErpViewWidget.tsx`). É da `U8`, do `MODULE-BOUNDARIES`; não planejo.
+- Chamada de rede direta em `lib/`: `lib/context/AuthContext.tsx:72` e `:164` chamam `fetch` (`/auth/me` e `/auth/logout`). `lib/**` está fora da `R2b` e da `U1`. A tela não chega a serviço por aí; é outro assunto, descrito no §11.
+- A função comum exportada de dentro de um `use*.ts` (F-VH-1): o `depcruise` não vê símbolo.
 
 ## 8. Pendente de validação externa
 
@@ -473,6 +571,8 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 
 - `L-20261202-014355-7fff` (débito, engenharia, G4 · E4 · silencioso · verificado): "o baseline só encolhe" não tem trava mecânica em nenhum dos dois pacotes; o CI só roda `npm run check:arch`, e `npm run check:arch:baseline` num PR absorve violação nova de qualquer regra. O F-VH-4 trata disso só para a `U10`; `U1`–`U7` e o server ficam com essa lacuna.
 
+- (02/12, sem id na caixa: saiu P2 de engenharia, fora da meta, e o `add` com `--pai` recusou; matriz §8b) `my-app/lib/context/AuthContext.tsx:72` e `:164` chamam `fetch` direto, sem passar por `lib/services` nem pelo `api-client`. A `R2b` e a `U1` não olham `lib/**`. Classe `spec`, engenharia; o fato é **verificado** (leitura do arquivo), se é desvio ou desenho do bootstrap de sessão é **não avaliado**. Apareceu ao medir o F-VH-9 e não é fechado por ele.
+
 O resto do que apareceu está nos forks (ordem com o `MODULE-BOUNDARIES`, F-VH-5) ou é trabalho já planejado de outro nó (`U8`/`U9` ainda desligadas no `my-app`, do `MODULE-BOUNDARIES` PR-9.x).
 
 ## 12. Primeiro comando da sessão de feature (forks ratificados e "executa" do PR-0 dados em 01/12/2026)
@@ -491,3 +591,5 @@ Se N divergir da tabela do §1.3 para a variante ratificada, a sessão registra 
 3. **Caso adversarial tentado:** que a medida de 01/12 estivesse inflada por testes ou por hooks dentro de `components/`. Não estava: o `grep` exclui `__tests__`, e nenhum hook em pasta `components/` importa serviço. O que apareceu foi o inverso: a medida deixa de fora 27 arquivos que acessam serviço sem estar em `components/` (§1.3).
 4. **Checagem que teria falhado:** a soma por fase (§4.2) fecha em 121 arquivos e 169 arestas, as mesmas do grafo; a regra candidata rodou no `depcruise` real e a primeira forma do `path` foi recusada (§3.1), o que corrigiu o esboço.
 5. **Duas primeiras linhas:** o TLDR traz a medida, o tamanho do PR-0 e da migração, e o risco principal (alcance literal deixa telas e auxiliares de fora).
+
+**F-VH-9 (02/12):** os números são **verificados** (`depcruise` real em `ce462f47e`, quatro formas do `from`). Caso adversarial tentado: que fechar na origem não bastasse, por haver serviço reexportado por valor fora de `lib/services` ou módulo de `lib/` falando com o `api-client`. Não há nenhum dos dois; apareceu só o `fetch` direto do `AuthContext.tsx` (§11). Checagem que teria falhado: o filtro de reexport foi calibrado no reexport conhecido do `crmFetch.ts` antes de eu citar "nenhum", e as contagens 166 e 165 saíram da regra rodada, não de soma à mão.
