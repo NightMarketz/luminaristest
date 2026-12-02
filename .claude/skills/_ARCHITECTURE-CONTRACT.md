@@ -12,6 +12,8 @@
 
 Antes de escrever qualquer componente, classe, helper ou padrão, **procure o canônico que o projeto já tem e reuse-o**. Construir paralelos bespoke produz "módulos ilha" fora do padrão — foi a causa-raiz da revisão reprovada do CRM (`RecordTable`, `CrmKpiCard`, `CrmBarChart`, páginas com `max-w-*` divergentes, detalhe em rota). Se um canônico genuinamente não atende, espelhe o layout dele e justifique o desvio no relatório.
 
+> *Nota (29/11/2026):* as skills `*-generator` citadas na tabela abaixo foram arquivadas em `.claude/skills-archive/` (motivo e restauração no `README.md` de lá). O canônico e as golden refs de cada linha continuam valendo; quem implementa é a `sessao-feature`, com o agente `.claude/agents/implementador.md`.
+
 | Necessidade | Canônico a reusar (NÃO recriar) |
 |---|---|
 | Tabela de registros (CRUD inline) | `features/dashboard/category-views/shared/components/GenericTable.tsx` + `GenericRow.tsx` + `RowActionsCell.tsx` (via `GenericTabbedView.tsx`). Skill: `frontend-table-screen-generator`. Golden ref verificada: `features/crm/components/CrmTableScreen.tsx`. **Anti-exemplo: `RecordTable.tsx` (deletado).** |
