@@ -560,7 +560,7 @@ function flags(argv) {
 }
 
 function linha(l) {
-  const alerta = (l.geracao > GERACAO_MAX && despachavel(l) ?' ⚠ geração > 2: ao dono' : '') + (l.rodada ? ` · rodada ${l.rodada}` : '');
+  const alerta = (l.geracao > GERACAO_MAX && despachavel(l) ? ' ⚠ geração > 2: ao dono' : '') + (l.rodada ? ` · rodada ${l.rodada}` : '');
   const atraso = atrasada(l) ? ' · ⏰ prazo vencido' : '';
   return `${l.id} · ${l.estado} · ${l.classe} ${rotuloMatriz(l)} · ${l.local} · ger ${l.geracao}${alerta}${atraso}\n    ${l.oQue}` +
     (l.destino ? `\n    → ${l.destino}` : '');

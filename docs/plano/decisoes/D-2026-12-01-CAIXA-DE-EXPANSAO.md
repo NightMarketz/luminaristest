@@ -37,8 +37,10 @@ valia para tudo, menos para esta filha. Além disso, `pulso` e `paradas` somavam
    despachável; com as filhas entrando, ela encheria a fila do dono.
 5. **`paradas` não conta expansão `aberta`** (ela está parada por regra, não por esquecimento). Expansão em `em-sessao`,
    `em-pr` ou `com-dono` continua contando: aí alguém a pegou.
-6. **`pulso` separa as duas caixas.** Os campos antigos mantêm o sentido (`meta`, `backlog`, `paradas`…); entra o campo
-   `expansao` (expansão não final) e a linha impressa acrescenta `caixa de expansão (à parte): expansão <n>`. As palavras
+6. **`pulso` separa as duas caixas.** No retorno, `conta` segue sendo a soma das duas; entram `contaPrincipal` (contagem por
+   estado sem a expansão) e `expansao` (expansão não final). `meta` e `backlog` mantêm o sentido; `paradas` muda de
+   sentido (item 5: deixa de contar a expansão `aberta`). A linha impressa passa a começar por `caixa principal:`, cujas
+   contagens por estado vêm de `contaPrincipal`, e termina com `caixa de expansão (à parte): expansão <n>`. As palavras
    `DRENO` e `backlog <n>` seguem na linha.
 
 ## O que não muda
