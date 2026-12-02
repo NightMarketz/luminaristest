@@ -44,7 +44,9 @@
 //   node scripts/lacunas.mjs triar [--simular]   (fork, gate e geração > 2 abertos → com-dono; o passo 0 do maestro;
 //        a regra da geração vale só para lacuna despachável: a de expansão fica na caixa de expansão)
 //   node scripts/lacunas.mjs sincronizar [--simular]   (lê o GitHub com `gh`: PR mergeado que toca o arquivo → resolvida;
-//        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr)
+//        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
+//        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
+//        continua contando)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno]   (uma linha: estados, paradas, dias desde o último despacho a
 //        em-sessao e se é preciso propor o cartão "Drenar a caixa"; --marcar-dreno grava que o cartão foi proposto, e
 //        por 1 dia nenhuma outra sessão o propõe de novo)
@@ -571,7 +573,7 @@ export function prDaLacuna(l, prs) {
 // Também olha a `aberta` que já traz o campo `pr` (L-…-a82c): se o PR mergeou, a lacuna sai em `conferir` (não resolve
 // sozinha: o `pr` dela pode ser o PR onde o achado nasceu).
 export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), simular = false, agora = new Date() }) {
-  const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [] };
+  const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [], devolvidas: [] };
   for (const l of listar(dir).filter((x) => x.estado === 'em-pr' || x.estado === 'em-sessao' || (x.estado === 'aberta' && x.pr))) {
     const n = prDaLacuna(l, prs);
     if (!n) { if (l.estado !== 'aberta') r.semPr.push(l.id); continue; }
@@ -599,6 +601,31 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), si
       r.promovidas.push(l.id);
     }
     if (mud && !simular) mudar(l.id, { ...mud, pr: n }, dir, agora);
+  }
+  // M3 — posse vencida (D-2026-12-02 §2.4): `em-sessao` que não ganhou PR e passou do prazo de 12 h volta a `aberta`;
+  // marca de correção vencida sai de cima da `em-pr`, que segue `em-pr`. Lacuna que esta rodada já moveu (ou mandou a
+  // `conferir`) fica como está. A tentativa continua contando: quem conta é o `tomar`, e a devolução não mexe nisso.
+  const mexidas = new Set([...r.resolvidas, ...r.reabertas, ...r.promovidas, ...r.conferir.map((c) => c.id)]);
+  const mapa = travas(dir);
+  const vivas = new Map();   // id → número da trava que é a posse viva (ou tomada em andamento) da lacuna
+  for (const l of listar(dir)) {
+    const p = (l.estado === 'em-sessao' || l.estado === 'em-pr' || mapa.has(l.id)) ? posseDe(l, dir, agora, mapa) : null;
+    if (p?.viva && p.n !== undefined) vivas.set(l.id, p.n);
+    if (!p || p.viva || mexidas.has(l.id) || (l.estado !== 'em-sessao' && l.estado !== 'em-pr')) continue;
+    r.devolvidas.push({ id: l.id, modo: p.modo, quem: quemDaPosse(p), desde: p.desde });
+    if (!simular) devolver(l, p, 'posse vencida', ' (sincronizar)', dir, agora);
+  }
+  // Trava que sobrou sem ser a posse de ninguém (tomar que morreu no meio, cópia antiga que moveu a lacuna): sai depois
+  // do prazo. Antes disso fica: pode ser de um `tomar` em andamento.
+  if (!simular) {
+    for (const [id, ts] of travas(dir)) {
+      for (const t of ts) {
+        if (vivas.get(id) === t.n) continue;
+        let idade = 0;
+        try { idade = Date.now() - statSync(t.arquivo).mtimeMs; } catch { continue; }
+        if (idade > PRAZO_POSSE_H * 3_600_000) rmSync(t.arquivo, { force: true });
+      }
+    }
   }
   return r;
 }
@@ -906,7 +933,10 @@ function main() {
     } catch { /* sem origin/main: só o estado do GitHub decide */ }
     const r = sincronizar(pasta(), { prs, arquivosDoPr, integrados, simular: !!f.simular });
     console.log(`resolvidas ${r.resolvidas.length} · reabertas ${r.reabertas.length} · em-sessao→em-pr ${r.promovidas.length}` +
-      ` · sem número de PR ${r.semPr.length}${f.simular ? ' (simulação: nada gravado)' : ''}`);
+      ` · sem número de PR ${r.semPr.length} · posse vencida ${r.devolvidas.length}${f.simular ? ' (simulação: nada gravado)' : ''}`);
+    for (const d of r.devolvidas) {
+      console.log(`posse vencida: ${d.id} · ${d.quem} desde ${d.desde} → ${d.modo === 'sessao' ? 'aberta' : 'em-pr sem a marca de correção'}`);
+    }
     for (const c of r.conferir) console.log(`conferir: ${c.id} · PR #${c.pr} mergeado sem tocar ${c.arquivo}`);
     for (const id of r.semPr) console.log(`sem PR: ${id}`);
   } else if (cmd === 'pulso') {

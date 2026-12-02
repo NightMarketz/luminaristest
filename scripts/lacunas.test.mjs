@@ -1,7 +1,7 @@
 // node --test scripts/lacunas.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -625,4 +625,91 @@ test('M2: modos — sessão só sobre aberta (ou em-sessao vencida); --correcao 
   assert.deepEqual(r2.historico.slice(-2).map((h) => [h.estado, !!h.semTransicao]), [['aberta', false], ['em-sessao', false]]);
   assert.match(r2.historico.at(-2).destino, /^posse vencida: \?\/\?: sessão do maestro desde .* \(retomada no tomar\)$/);
   assert.equal(despachosDe(r2), 2);
+});
+
+// ── M3: posse vencida volta à fila pelo sincronizar (D-2026-12-02 §2.4) ──────────────────────────────────────────────
+const SEM_PR = { prs: new Map(), arquivosDoPr: () => [] };
+const travasDe = (dir, id) => readdirSync(dir).filter((n) => n.startsWith(`${id}.`) && n.endsWith('.posse'));
+
+test('M3 posse vencida: em-sessao sem PR volta a aberta depois de 12 h; antes fica; a devolução não conta nem desconta despacho', () => {
+  const dir = nova();
+  const a = adicionar({ ...base, local: 'a.ts:1' }, dir, horas(-48));
+  tomar(a.id, linhaT3('sessão A'), dir, T0);
+  // dentro do prazo: fica com quem tomou
+  assert.deepEqual(sincronizar(dir, { ...SEM_PR, agora: horas(PRAZO_POSSE_H - 1) }).devolvidas, []);
+  assert.equal(registro(dir, a.id).estado, 'em-sessao');
+  // vencida, em simulação: lista e não grava
+  const sim = sincronizar(dir, { ...SEM_PR, simular: true, agora: horas(PRAZO_POSSE_H + 1) });
+  assert.deepEqual(sim.devolvidas, [{ id: a.id, modo: 'sessao', quem: 't3/linha: sessão A', desde: T0.toISOString() }]);
+  assert.deepEqual([registro(dir, a.id).estado, travasDe(dir, a.id).length], ['em-sessao', 1], 'simulação não grava nem apaga a trava');
+  // vencida: volta a aberta, com o motivo no histórico, sem posse e sem trava
+  const r = sincronizar(dir, { ...SEM_PR, agora: horas(PRAZO_POSSE_H + 1) });
+  assert.deepEqual(r.devolvidas.map((d) => d.id), [a.id]);
+  const reg = registro(dir, a.id);
+  assert.deepEqual([reg.estado, reg.posse, travasDe(dir, a.id)], ['aberta', undefined, []]);
+  assert.equal(reg.destino, `posse vencida: t3/linha: sessão A desde ${T0.toISOString()} (sincronizar)`);
+  assert.deepEqual([reg.historico.at(-1).estado, reg.historico.at(-1).destino, !!reg.historico.at(-1).semTransicao], ['aberta', reg.destino, false]);
+  assert.equal(despachosDe(reg), 1, 'a tentativa continua contando: a devolução não mexe em despachos');
+  // não devolve duas vezes, e a lacuna se toma de novo (2º despacho)
+  assert.deepEqual(sincronizar(dir, { ...SEM_PR, agora: horas(PRAZO_POSSE_H + 2) }).devolvidas, []);
+  assert.equal(despachosDe(tomar(a.id, linhaT3('sessão B'), dir, horas(PRAZO_POSSE_H + 2)).l), 2);
+});
+
+test('M3: marca de correção vencida sai da em-pr (que segue em-pr); em-sessao que ganhou PR sobe em vez de voltar; marca de cópia antiga vence igual', () => {
+  const dir = nova();
+  // correção tomada pelo comando, PR segue aberto
+  const c = adicionar({ ...base, local: 'c.ts:1' }, dir, horas(-72));
+  mudar(c.id, { estado: 'em-pr', destino: 'PR #20 aberto', pr: '20' }, dir, horas(-48));
+  tomar(c.id, linhaT3('rodada 2', { correcao: true }), dir, T0);
+  // correção marcada por cópia antiga (set --estado em-pr --destino "<marca>")
+  const v = adicionar({ ...base, local: 'v.ts:1' }, dir, horas(-72));
+  mudar(v.id, { estado: 'em-pr', destino: 'PR #21 aberto', pr: '21' }, dir, horas(-48));
+  mudar(v.id, { estado: 'em-pr', destino: `desktop/maestro: correção rodada 1 · desde ${T0.toISOString()}` }, dir, T0);
+  // em-sessao vencida, mas o PR dela está aberto: sobe a em-pr, não volta à fila
+  const s = adicionar({ ...base, local: 's.ts:1' }, dir, horas(-72));
+  tomar(s.id, linhaT3('sessão S'), dir, T0);
+  mudar(s.id, { estado: 'em-sessao', destino: 'sessão S', pr: '22', sessao: 'sessão S' }, dir, horas(1));
+  // em-sessao marcada por cópia antiga, sem ferramenta nem rotina no destino
+  const m = adicionar({ ...base, local: 'm.ts:1' }, dir, horas(-72));
+  const rm = registro(dir, m.id);
+  rm.estado = 'em-sessao'; rm.destino = 'sessão do maestro';
+  rm.historico.push({ em: T0.toISOString(), estado: 'em-sessao', destino: 'sessão do maestro' });
+  regravar(dir, rm);
+  // aberta e com-dono não entram
+  const ab = adicionar({ ...base, local: 'ab.ts:1' }, dir, horas(-72));
+  const prs = new Map([['20', { state: 'OPEN' }], ['21', { state: 'OPEN' }], ['22', { state: 'OPEN' }]]);
+  const r = sincronizar(dir, { prs, arquivosDoPr: () => [], agora: horas(PRAZO_POSSE_H + 1) });
+  assert.deepEqual(r.promovidas, [s.id]);
+  assert.deepEqual(r.devolvidas.map((d) => [d.id, d.modo, d.quem]).sort(), [
+    [c.id, 'correcao', 't3/linha: rodada 2'], [m.id, 'sessao', '?/?: sessão do maestro'], [v.id, 'correcao', 'desktop/maestro: rodada 1'],
+  ].sort());
+  const [rc, rv, rs, rm2, rab] = [c, v, s, m, ab].map((x) => registro(dir, x.id));
+  assert.deepEqual([rc.estado, rc.pr, rc.posse, rc.historico.at(-1).semTransicao, travasDe(dir, c.id)], ['em-pr', '20', undefined, true, []]);
+  assert.equal(rc.destino, `posse vencida (correção): t3/linha: rodada 2 desde ${T0.toISOString()} (sincronizar)`);
+  assert.deepEqual([rv.estado, rv.pr], ['em-pr', '21']);
+  assert.match(rv.destino, /^posse vencida \(correção\): desktop\/maestro: rodada 1 desde .* \(sincronizar\)$/);
+  assert.deepEqual([rs.estado, rs.pr, rs.posse], ['em-pr', '22', undefined]);
+  assert.deepEqual([rm2.estado, rab.estado], ['aberta', 'aberta']);
+  assert.deepEqual([c, v, s, m].map((x) => despachosDe(registro(dir, x.id))), [1, 1, 1, 1]);
+  // depois da devolução, a correção se toma de novo e a rodada seguinte não acha nada vencido
+  tomar(c.id, linhaT3('rodada 3', { correcao: true }), dir, horas(PRAZO_POSSE_H + 2));
+  assert.deepEqual(sincronizar(dir, { prs, arquivosDoPr: () => [], agora: horas(PRAZO_POSSE_H + 3) }).devolvidas, []);
+});
+
+test('M3: trava que sobrou sem dono sai depois de 12 h; a recente e a da posse viva ficam', () => {
+  const dir = nova();
+  const viva = adicionar({ ...base, local: 'a.ts:1' }, dir);
+  tomar(viva.id, linhaT3('sessão viva'), dir);
+  const orfa = adicionar({ ...base, local: 'b.ts:1' }, dir);
+  const velha = join(dir, `${orfa.id}.1.posse`);
+  const recente = join(dir, `${orfa.id}.2.posse`);
+  writeFileSync(velha, JSON.stringify({ ...posseValida, desde: horas(-30, new Date()).toISOString(), ate: horas(-18, new Date()).toISOString() }));
+  writeFileSync(recente, '{');
+  const ontem = horas(-13, new Date());
+  utimesSync(velha, ontem, ontem);
+  sincronizar(dir, { ...SEM_PR, simular: true });
+  assert.equal(existsSync(velha), true, 'simulação não apaga');
+  sincronizar(dir, SEM_PR);
+  assert.deepEqual([existsSync(velha), existsSync(recente), travasDe(dir, viva.id).length], [false, true, 1]);
+  assert.equal(registro(dir, orfa.id).estado, 'aberta');
 });
