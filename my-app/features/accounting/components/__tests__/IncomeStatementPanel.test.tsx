@@ -27,6 +27,7 @@ const report: IncomeStatementReport = {
   grossRevenue: { accounts: [{ accountId: 'r1', code: '3.1', name: 'Serviços', amountCents: '100000' }], totalCents: '100000' },
   revenueDeductions: { accounts: [], totalCents: '0' },
   costOfGoodsSold: { accounts: [], totalCents: '0' },
+  financialResult: { accounts: [], totalCents: '0' },
   expenses: { accounts: [{ accountId: 'x1', code: '4.1', name: 'Salários', amountCents: '-40000' }], totalCents: '-40000' },
   netResult: { amountCents: '60000', isComputed: true, computation: 'sum' },
   reportStatus: 'OK', diagnostics,
@@ -78,10 +79,9 @@ describe('IncomeStatementPanel (render)', () => {
   // ── Teste-guarda L-20261125-110224-f870 (instrumentação 2026-12-01) ──
   // O servidor devolve `financialResult` (3.5 receitas financeiras +, 4.3 despesas financeiras −;
   // emenda 3.3 E3). O painel o descartava: com juros/tarifas lançados o Resultado Líquido não fechava
-  // com a soma das seções visíveis. Mesma classe do costOfGoodsSold acima. Fixture sem anotação de
-  // tipo de propósito: o tipo do front ainda não conhece o campo (a correção o acrescenta).
+  // com a soma das seções visíveis. Mesma classe do costOfGoodsSold acima.
   it('guarda: renderiza a seção de Resultado Financeiro (3.5/4.3) quando o backend a devolve', async () => {
-    const withFinancial = {
+    const withFinancial: IncomeStatementReport = {
       ...report,
       financialResult: {
         accounts: [
@@ -92,7 +92,7 @@ describe('IncomeStatementPanel (render)', () => {
       },
       netResult: { amountCents: '67800', isComputed: true, computation: 'sum' },
     };
-    vi.mocked(accountingService.getIncomeStatement).mockResolvedValue(withFinancial as IncomeStatementReport);
+    vi.mocked(accountingService.getIncomeStatement).mockResolvedValue(withFinancial);
 
     const { container } = render(<IncomeStatementPanel unitId="u1" />);
     fireEvent.click(screen.getByRole('button', { name: /Gerar DRE/ }));
