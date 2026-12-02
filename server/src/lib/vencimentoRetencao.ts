@@ -1,5 +1,5 @@
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/accounting/models/dates';
-import { isHoliday, weekdayOf, type Feriados } from '../features/packages/models/validity';
+import { naoEhDiaUtilFederal, type Feriados } from '../features/packages/models/validity';
 
 /**
  * BE-INCR-RETENCOES-FONTE PR-1 (BRIEF item 4, C8) — vencimento do título de imposto da retenção, puro. Mora em `lib/` e não
@@ -23,6 +23,17 @@ export function ultimoDiaUtilAteDia20(competencia: string, feriados: Feriados, c
   if (mes < 1 || mes > 12) throw new Error(`competência inválida: '${competencia}' (esperado YYYY-MM)`);
   const [a, ms] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
   let dia = dayNumberFromDateOnly(`${a}-${String(ms).padStart(2, '0')}-20`);
-  while (weekdayOf(dia) === 0 || weekdayOf(dia) === 6 || isHoliday(dateOnlyFromDayNumber(dia), feriados, codMun)) dia -= 1;
+  while (naoEhDiaUtilFederal(dia, feriados, codMun)) dia -= 1;
+  return dateOnlyFromDayNumber(dia);
+}
+
+/**
+ * L-20261201-124235-cafd — último dia útil federal do mês seguinte a `mes` (dezembro ⇒ janeiro do ano seguinte): DARF de
+ * IRPJ/CSLL (Lei 9.430/1996 arts. 5º e 6º; `vencimentoQuotaUnica`). Mesma régua de dia útil federal da retenção.
+ */
+export function ultimoDiaUtilFederalDoMesSeguinte(ano: number, mes: number, feriados: Feriados, codMun: string | null): string {
+  const [a, m] = mes >= 11 ? [ano + 1, mes - 10] : [ano, mes + 2];
+  let dia = dayNumberFromDateOnly(`${a}-${String(m).padStart(2, '0')}-01`) - 1;
+  while (naoEhDiaUtilFederal(dia, feriados, codMun)) dia -= 1;
   return dateOnlyFromDayNumber(dia);
 }

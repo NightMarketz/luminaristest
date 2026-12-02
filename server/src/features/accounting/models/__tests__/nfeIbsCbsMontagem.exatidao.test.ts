@@ -9,8 +9,11 @@ import type { CClassTribIbsCbs, CstIbsCbs } from '../ibsCbsTabelas';
  * Regra de parada da onda: diferença NO domínio da tabela ⇒ é arredondamento legal, não refatoração (registrar e parar).
  */
 
-/** Meio-para-cima de n/d (n ≥ 0), em BigInt — a regra que a montagem documenta ("meio-para-cima, 4 casas"). */
-const meioParaCima = (n: bigint, d: bigint): bigint => (2n * n + d) / (2n * d);
+/** Meio-para-o-par de n/d (n ≥ 0), em BigInt — a regra que a montagem documenta (dono, 28/11, F-RTC-6: HALF_EVEN). */
+const meioParaPar = (n: bigint, d: bigint): bigint => {
+  const meioParaCima = (2n * n + d) / (2n * d);
+  return (2n * n) % (2n * d) === d && meioParaCima % 2n === 1n ? meioParaCima - 1n : meioParaCima;
+};
 /** "0.1000" → 1000n (4 casas exatas por texto, sem passar por float). */
 const bp4 = (s: string): bigint => {
   const [i, f = ''] = s.split('.');
@@ -20,10 +23,10 @@ const reais = (c: bigint): string => `${c / 100n}.${String(c % 100n).padStart(2,
 /** "12.34" → 1234n (texto de 2 casas, sem float). */
 const centavosDe = (s: string): bigint => BigInt(s.replace('.', ''));
 const aliqEfetOraculo = (p: string, pRed: number): string => {
-  const e = meioParaCima(bp4(p) * (1_000_000n - BigInt(Math.round(pRed * 10_000))), 1_000_000n);
+  const e = meioParaPar(bp4(p) * (1_000_000n - BigInt(Math.round(pRed * 10_000))), 1_000_000n);
   return `${e / 10_000n}.${String(e % 10_000n).padStart(4, '0')}`;
 };
-const valorOraculo = (vBC: bigint, p: string): bigint => meioParaCima(vBC * bp4(p), 1_000_000n);
+const valorOraculo = (vBC: bigint, p: string): bigint => meioParaPar(vBC * bp4(p), 1_000_000n);
 
 const CST = (ind_gRed: 0 | 1): CstIbsCbs => ({ cst: ind_gRed ? '200' : '000', ind_gIBSCBS: 1, ind_gRed } as unknown as CstIbsCbs);
 const CC = (pRed: number): CClassTribIbsCbs => ({ cClassTrib: '000001', pRedIBS: pRed, pRedCBS: pRed } as unknown as CClassTribIbsCbs);
