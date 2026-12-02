@@ -1378,6 +1378,15 @@
   },
   {
     "type": "dependency",
+    "from": "lib/dynamicTableFetch.ts",
+    "to": "lib/services/dynamic-table.service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "U10-view-via-hook"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "pages/crm/leads/[id].tsx",
     "to": "lib/services/crm.service.ts",
     "rule": {

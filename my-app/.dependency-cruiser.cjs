@@ -10,6 +10,8 @@ const HOOK = '(^|/)use[A-Z][^/]*\\.tsx?$';
 // Carregador de servidor = `features/<módulo>/ssr/<nome>.ssr.ts`: pasta E sufixo, os dois (U10, U11).
 // A pasta não se chama `server/`: a U5 barra todo caminho com esse segmento.
 const SSR_LOADER = '^features/[^/]+/ssr/[^/]+\\.ssr\\.ts$';
+// Provedor de contexto = `lib/context/<Nome>Context.tsx`: pasta E sufixo, sem subpasta (U10).
+const CONTEXT_PROVIDER = '^lib/context/[^/]+Context\\.tsx$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -65,11 +67,13 @@ module.exports = {
       name: 'U10-view-via-hook',
       severity: 'error',
       comment:
-        'Contrato §3 (dono, 01/12/2026): em pages/ e features/, só hook (use<Nome>.ts/tsx) importa lib/services; ' +
+        'Contrato §3 (dono, 01/12/2026): em pages/, features/ e lib/ (fora de lib/services), só hook ' +
+        '(use<Nome>.ts/tsx) e provedor de contexto (lib/context/<Nome>Context.tsx) importam lib/services; ' +
         'página, View, componente e auxiliar recebem do hook. `import type` é livre. ' +
-        'Emenda 02/12/2026: o carregador de servidor (features/<módulo>/ssr/<nome>.ssr.ts) também importa.',
+        'Emenda 02/12/2026: o carregador de servidor (features/<módulo>/ssr/<nome>.ssr.ts) também importa. ' +
+        'Emenda 02/12/2026 (F-VH-9): a regra cobra também lib/.',
       // Lista, não alternância aninhada: o depcruise recusa a regex composta como insegura.
-      from: { path: '^(pages|features)/', pathNot: [TEST, HOOK, SSR_LOADER] },
+      from: { path: '^(pages|features|lib)/', pathNot: [TEST, HOOK, SSR_LOADER, '^lib/services/', CONTEXT_PROVIDER] },
       to: { path: '^lib/services/', dependencyTypesNot: ['type-only'] },
     },
     {
