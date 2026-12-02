@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'next-i18next';
-import { LocationService } from '../../../../../lib/services/location.service';
+import { useCepLookup } from '../../../hooks/useCepLookup';
 
 type CepAddressFieldProps = {
   name: string;
@@ -14,6 +14,7 @@ type CepAddressFieldProps = {
 
 export default function CepAddressField({ name, value, onChange, applyPatch, className, disabled }: CepAddressFieldProps) {
   const { t } = useTranslation(['common']);
+  const { fetchCep } = useCepLookup();
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const lastFetchedRef = React.useRef<string>('');
@@ -34,7 +35,7 @@ export default function CepAddressField({ name, value, onChange, applyPatch, cla
       try {
         setError(null);
         setLoading(true);
-        const data = await LocationService.fetchCepData(cepDigits);
+        const data = await fetchCep(cepDigits);
         if (data?.erro) throw new Error(t('cep_not_found', 'ZIP code not found'));
         if (cancelled) return;
         lastFetchedRef.current = cepDigits;
@@ -59,7 +60,7 @@ export default function CepAddressField({ name, value, onChange, applyPatch, cla
       }
     })();
     return () => { cancelled = true; };
-  }, [value, name, applyPatch]);
+  }, [value, name, applyPatch, fetchCep]);
 
   return (
     <div className="relative space-y-1">
