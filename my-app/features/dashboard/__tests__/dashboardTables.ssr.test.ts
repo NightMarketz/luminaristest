@@ -77,7 +77,7 @@ describe('loadDashboardTables', () => {
     svc.getTablesSsr.mockResolvedValueOnce({ data: [{ id: 't1' }] });
     await loadDashboardTables(req('auth_token=segredo-123'));
 
-    expect(log.mock.calls.map((c) => c[0])).toEqual([
+    expect(log.mock.calls.map((c: unknown[]) => c[0])).toEqual([
       '[Dashboard SSR] Checking auth status...',
       '[Dashboard SSR] Validating token...',
       '[Dashboard SSR] API response status:',
