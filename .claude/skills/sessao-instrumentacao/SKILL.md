@@ -77,7 +77,8 @@ falha evidencia a lacuna (não erro de import, não fixture quebrada, não
 timeout de ambiente). Critério de verificação: os testes do escopo rodam (o novo + os do
 mesmo módulo), o teste novo é o único vermelho NOVO (o ruído pré-existente registrado no
 passo 1 não conta), e o motivo da falha é a asserção final — não a
-preparação. Nenhuma linha de código de aplicação é alterada.
+preparação. Nenhuma linha de código de aplicação é alterada. Para lacuna `inferido`, o teste que NÃO falha
+tem saída escrita: ver "Saídas quando o teste não falha" no fim da Sequência obrigatória.
 
 Forma alternativa — comando-guarda isolado: quando a lacuna é do próprio
 ambiente de execução da suíte (ordem de arquivos, shard, cache, custo de
@@ -117,12 +118,34 @@ morde, e zero mudança em código de aplicação.
 3. Rode. Confirme: falha, é o único vermelho novo, e a falha é na
    asserção final com mensagem que evidencia a lacuna. Se falhar por
    outro motivo, corrija O TESTE (nunca a aplicação) até a falha ser a
-   certa.
+   certa. Se o teste PASSA, ou falha só em parte do que a lacuna afirma, e a lacuna é `inferido`: não mexa na
+   aplicação nem afrouxe o teste; vale "Saídas quando o teste não falha" (abaixo).
 4. Atualize a linha da lacuna no GAP-MAP com a referência ao teste
    (caminho + nome do caso).
 5. Relatório final: teste criado, motivo exato da falha (colar a
    mensagem), confirmação de zero mudança em código de aplicação, e
    "Achados fora de escopo" (mesmo vazia).
+
+### Saídas quando o teste não falha (lacuna `inferido`)
+Vale só para lacuna da caixa com `certeza: inferido` (dono, 2026-12-02 — ver "Ratificações do próprio template").
+Rode o teste do passo 3 e escolha UMA das três saídas, colando no relatório a saída literal do teste:
+1. **Falha pelo motivo da lacuna** (a definição de pronto): `node scripts/lacunas.mjs classificar <id> --motivo
+   "teste <caminho::caso> falha por <asserção>" --certeza verificado`. A lacuna vira verificado e segue para a
+   `sessao-correcao`, com este teste como guarda.
+2. **Não reproduziu — o teste passa em tudo o que a lacuna afirma:** não corrija e não afrouxe o teste.
+   `node scripts/lacunas.mjs set <id> --estado descartada --destino "não reproduziu: <caminho::caso> passa;
+   asserções: <quais afirmações da lacuna ele cobre>; saída: <trecho>"`. Só vale se o teste cobre cada afirmação da
+   lacuna e reproduz a condição em que ela morde (ver "O motivo certo inclui a condição certa"); condição que só
+   existe em outro lugar é ACHADO, não "não reproduziu". Lacuna `verificado` cujo teste passa é contradição: PARE e
+   reporte (regra 5), não descarte.
+3. **Provou só em parte — o teste falha por parte do que a lacuna afirma:** não descarte a lacuna inteira. Reescreva-a
+   só com a parte provada: `add --pai <id>` com o texto só do que o teste provou e `--certeza verificado`, e
+   `set <id> --estado descartada --destino "reescrita em <novo id>: provado <…>; não provado <…>"`. O teste vermelho
+   é o guarda da lacuna nova.
+
+Os comandos acima são da caixa do maestro (`scripts/lacunas.mjs`); o texto da lacuna não é editado no lugar, por isso
+a saída 3 cria a filha. Commit de teste (`test:`) leva o trailer `Lacuna: <id>` (ver a `sessao-correcao`, "Trailers de
+commit").
 
 ---
 
@@ -192,3 +215,10 @@ escrita.
   **ÚNICO vermelho**" e o passo 3 "o único vermelho **novo**"; alinhada ao passo 3. Na mesma ratificação,
   entrou o **comando-guarda isolado** como forma aceita de guarda (origem: instrumentação do shard 2/4 de
   integração, PR #588, em que o guarda era um comando com o banco-modelo frio, não um teste da suíte).
+- **2026-12-02, dono (chat, questionário de uma sessão de montagem): opção "Ratifico a, b e d"** para o texto
+  "(a) nova seção 'Saídas quando o teste não falha', só para lacuna inferido: [1] falha pelo motivo → `classificar
+  --certeza verificado` e segue; [2] 'não reproduziu': passa em tudo que a lacuna afirma E na condição em que ela
+  morde → `set --estado descartada`, lacuna verificado que passa = PARE (regra 5); [3] provou só em parte → nova
+  lacuna `--pai` só com o provado + a original descartada 'reescrita em <id>'". Entrou no formulário (Definição de
+  pronto, passo 3 da Sequência e a seção acima). Base: plano de resolução v2 de 01/12 (o v3 não foi lido). Nota:
+  `docs/plano/decisoes/D-2026-12-02-LINHA-MONTAGEM-DO-PLANO.md`.

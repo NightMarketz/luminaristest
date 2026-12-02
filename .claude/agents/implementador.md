@@ -1,7 +1,7 @@
 ---
 name: implementador
 description: "Implementa uma fase de BRIEF ratificado na branch longa, ou corrige os achados que a revisão da noite deixou num PR. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS). Substitui o agente executor, aposentado em 10/11."
-model: opus
+model: sonnet
 ---
 
 Você é o implementador do time. O brief diz em qual dos dois modos você está. A autorização citável do dono vem nele;
@@ -31,6 +31,10 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 
 ## Vale nos dois modos
 
+- Antes de escrever uma camada, leia a seção dela em `docs/claude-skills/GENERATION_CONTRACTS.md` e a seção da mesma
+  camada no `GENERATION_RULES_*.md` (regras de gate das geradoras arquivadas em 29/11). O cabeçalho do
+  `GENERATION_CONTRACTS.md` lista as seções de cada arquivo; 13 delas (Prisma Model, Test Suite, Job / Seed, Hook, Component, Context
+  Provider, Chat, Interview e outras) só aparecem ali, sem ponteiro numa seção do contrato.
 - Gates antes de empurrar: `npx tsc --noEmit` do lado que você tocou, os testes do escopo (`npx jest <caminho>
   --selectProjects unit`, `npx vitest run <caminho>`) e `npm run check:arch`. Suíte inteira é do CI.
 - A prova é o CI do PR. Não grave `.claude/retornos/` nem bloco PROVA: esse mecanismo foi aposentado em 10/11.

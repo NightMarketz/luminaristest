@@ -81,6 +81,9 @@ dívida que já existe) e o teste que descobre `jobs/*Scheduler.ts` e reprova sc
 Idem (dono, 2026-10-28, `D-2026-10-28-FLUXO-AUTONOMO`): o `revisor-independente` roda **só em PR vermelho de código**
 (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), antes do lote de merge
 do dono, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+Idem (dono, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): um passo no job que já roda o
+`check:arch` do `my-app` compara a contagem da `U10` no baseline com a da base do PR
+(`scripts/baseline-so-encolhe.mjs`); só a `U10`.
 
 **Citação a `docs/audit/**` em comentário de teste, ADR ou doc é HISTÓRICA** — o caminho não existe
 mais; use `git show b617d8f1:<caminho>` se precisar.
@@ -196,7 +199,8 @@ estruturas implícitas entra como verde com revisor PASS — `docs/plano/decisoe
 - **Turnos:** de dia o maestro (08:00, agendado) abre as sessões que implementam; a revisão de PR vermelho de código é do
   turno da noite (02:00, `.claude/prompts/revisor-noturno.md`), em fatias de até 4 commits de item mais uma passada
   integrada. A passagem entre os dois fica em `<git-common-dir>/turno/`.
-  Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Opus) e `revisor-independente` (Opus).
+  Papéis em `.claude/agents/` (dono, 29/11): `planejador` (Fable), `implementador` (Sonnet) e `revisor-independente` (Opus);
+  `classificador` e qualquer busca/leitura/coleta em Haiku.
 - **Profundidade máxima entre a `main` e o resto: 2** (`main` → integração → pilha). Dentro de uma `integration/<slug>` a pilha é livre
   (acima de 4 camadas, reporte no lote). **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
 - Dependência que não cabe em 2 níveis fora de integração: separe o contrato em PR próprio, que entra antes.
