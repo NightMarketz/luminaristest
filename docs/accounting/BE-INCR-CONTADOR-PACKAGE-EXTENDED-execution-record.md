@@ -1,6 +1,10 @@
 # C6b — Plano de execução granular: BE-INCR-CONTADOR-PACKAGE-EXTENDED
 
-> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único [`docs/SDD-LUMINARIS.md`](../SDD-LUMINARIS.md) — **registro de execução** deste incremento; o estado do nó vive na §M5.1 e a fila na Parte III. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-plan.md`). Aqui: registro de execução do incremento CONTADOR-PACKAGE-EXTENDED (C6b), executado em 17/09.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
+> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único `docs/SDD-LUMINARIS.md` (removido em 2026-12-02) — **registro de execução** deste incremento; o estado do nó vive na §M5.1 e a fila na Parte III. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
 
 
 > **✅ EXECUTADO 2026-09-17: PR-1 #337 `daf76279` · PR-2 #338 `15c8bf53` · PR-3 #340 `373d00d4`. Reviews independentes: PR-1 PASS (+1 MÉDIO fechado), PR-2 FAIL→PASS (2 ALTO + 1 MÉDIO), PR-3 FAIL→PASS (1 BLOQUEANTE na migração). Desvios registrados nos PRs; nenhum fork novo.**

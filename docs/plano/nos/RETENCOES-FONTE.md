@@ -67,7 +67,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
 
 ## Fold 28/10 — fila de pesquisa de 27/10 (blocos 1, 2 e 4)
 
-- Resumo da fila: [[PESQUISA-FILA-2026-10-27]]. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
+- Resumo da fila: saiu do vault ([[REMOVIDOS-2026-12-02]]); o dossiê e o BRIEF têm o detalhe. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
 - **Resolvidas em fonte oficial:** P-RET-5 (IN RFB 2.110 vigente, arts. 108–115, 133, 166 e 167: lista exaustiva, dispensas,
   regra do Simples), P-RET-6 (código **116201**; adicional 114106), P-RET-7 (RIR/2018 art. 677 § 2º: soma do mês) e P-RET-8
   (CPRB: **3,5% até 2027-12-31, 11% desde 2028**).

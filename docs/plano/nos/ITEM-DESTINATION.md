@@ -24,7 +24,7 @@ atualizado: "2026-11-21"
 
 ## Docs
 
-- [`docs/accounting/PLANO-POS-CONTADOR-2026-09-23.md`](../../accounting/PLANO-POS-CONTADOR-2026-09-23.md) — Fase 3, item 3.1
+- [`docs/accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md`](../../accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) — Fase 3, item 3.1
 - [`docs/accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md`](../../accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md)
 - [`docs/accounting/BE-INCR-ITEM-DESTINATION-brief.md`](../../accounting/BE-INCR-ITEM-DESTINATION-brief.md) — BRIEF (29/09, `sessao-planejamento`): 20 itens, forks F-ID-1..9 **ratificados na recomendação** ([[D-2026-09-29-ITEM-DESTINATION-FORKS]]); a espera pelo 0.8(e) foi dispensada para planejar (decisão 16 de 29/09) e virou F-ID-4 + pendência P-1
 

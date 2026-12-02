@@ -1,13 +1,17 @@
 # C8 — Plano de execução granular: BE-INCR-FIXED-ASSETS (imobilizado + depreciação + retificação versionada)
 
-> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único [`docs/SDD-LUMINARIS.md`](../SDD-LUMINARIS.md) — **registro de execução** deste incremento; o estado do nó vive na §M5.1 e a fila na Parte III. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `BE-INCR-FIXED-ASSETS-execution-plan.md`). Aqui: registro de execução do incremento FIXED-ASSETS (C8), 17/09.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
+> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único `docs/SDD-LUMINARIS.md` (removido em 2026-12-02) — **registro de execução** deste incremento; o estado do nó vive na §M5.1 e a fila na Parte III. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
 
 
 > **Estado: plano de execução (granularização do BRIEF), 2026-09-17.** ADR `ADR-INCR-FIXED-ASSETS.md` (Proposed +
 > parecer §4); BRIEF `BE-INCR-FIXED-ASSETS-brief.md` com **37 comportamentos**; F-FA1..9 delegados, **F-FA10/12/13 → (a)
 > ✅ ratificados 2026-09-16** (`CEDULA-DECISAO-2026-09-16-forks-c11-c12-c6b-c8-seed.md`). **Implementação continua exigindo
 > "executa" do dono (ORCH-006)** — este documento NÃO altera o BRIEF: desce-o ao nível de PR/passo/arquivo/teste
-> (precedente `BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-plan.md` #336 → "executa" no mesmo dia) e registra **2 forks
+> (precedente `BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-record.md` #336 → "executa" no mesmo dia) e registra **2 forks
 > novos (F-FA14/F-FA15)** que a leitura do código pós-C6b expôs. Escrito em `sessao-planejamento` (item 5 de
 > `PLANO-SESSAO-2026-09-17-pontas-nao-codigo.md`, Fork F-PS-3 → a ratificado 17/09).
 
@@ -52,7 +56,7 @@ Nenhum achado contradiz o BRIEF; A2/A4/A8 corrigem **contagens e pressupostos** 
 
 ## 1. Forks NOVOS — RATIFICADO 2026-09-18 (desdobram A2/A3; não reabrem F-FA1..13)
 
-> Registro citável em `docs/accounting/CADEIA-A.md §1` (elo A-00, sessão interativa 2026-09-18,
+> Registro citável em `docs/accounting/REGISTRO-CADEIA-A.md §1` (elo A-00, sessão interativa 2026-09-18,
 > `AskUserQuestion` com contexto/recomendação/custo de errar).
 
 | Fork | Pergunta | Caminhos | Recomendação (não-vinculante) | **Ratificado (2026-09-18)** |
@@ -60,7 +64,7 @@ Nenhum achado contradiz o BRIEF; A2/A4/A8 corrigem **contagens e pressupostos** 
 | **F-FA14** | **Uma migração** para todo o C8 (Fase 0 do `_PARALLELIZATION-CONTRACT.md`) no PR-1, ou **uma por PR** (precedente C6b: migração só no PR-3)? | (a) **única no PR-1** — 3 tabelas + 9 colunas, shapes já fixados pelo BRIEF itens 1–7; PR-2..5 sem migração · (b) por PR (PR-1 tabelas+seed; PR-2 nada; PR-3 nada; PR-4 colunas do job; PR-5 nada) — 2 migrações | **(a)** — o BRIEF fecha os shapes (F-FA10 a decidiu a chave da taxa); uma migração = um `smoke:migration` contra o `dev.db` real, um S6 vacuoso, um review do passo de maior blast radius. (b) vale se o dono quiser o PR-1 mínimo — custo: 2ª migração aditiva no PR-4 | **(b)** — dono escolheu o PR-1 mínimo. **Nota:** sob (b) o Passo 28 (PR-5, coluna `sourceItemRef`) também vira migração aditiva própria — **3** migrações no total (PR-1, PR-4, PR-5), não 2 |
 | **F-FA15** | Quem cria `GET /api/accounting/data-exchange/jobs` (lista): o C8 (item 30, PR-4) ou o `FE-INCR-REVIEW` (F-FE-RV-1 a)? | (a) **regra pré-decidida: quem mergear primeiro cria; o segundo rebaseia e só estende** (C8 acrescenta `supersedesJobId`/`supersededByJobId`; o FE acrescenta nada) — shape único: `{ unitId, direction?, kind?, status?, year?, page, limit }` → `{ items: DataExchangeJob[] (+periodStart/End), total, page, limit }`, policy `canRead` · (b) `BE-INCR-DATA-EXCHANGE-JOBS-LIST` próprio (P, 1 rota) executado **antes** dos dois · (c) C8 sempre cria; FE espera | **(a)** — evita uma 3ª autorização para 1 rota e evita bloquear o FE no C8 (maior peça); o shape fica escrito aqui **e** no BRIEF FE-REVIEW §2.2 para não divergir. (b) é a versão limpa se o dono preferir zero acoplamento | **(a)** — dono seguiu a recomendação |
 
-**Achado adicional ratificado 2026-09-18 (`CADEIA-A.md §2`):** o nó "C9 — Retificação ECD/ECF
+**Achado adicional ratificado 2026-09-18 (`REGISTRO-CADEIA-A.md §2`):** o nó "C9 — Retificação ECD/ECF
 VERSIONADA" do `GRAFO-DEPENDENCIAS-2026-09-14.md` **já está absorvido** neste BRIEF (Bloco G / PR-4,
 ver ADR §"Nó do master map"). Não existe mais "BRIEF do C9" a autorizar separadamente — "executa C8"
 cobre a retificação versionada ECD/ECF. Dono confirmou ("Pode seguir") em 2026-09-18.
@@ -68,7 +72,7 @@ cobre a retificação versionada ECD/ECF. Dono confirmou ("Pode seguir") em 2026
 **Dependência nova achada nesta sessão:** A-01 (C12, `BE-INCR-SPED-IDENTITY-MASKS-brief.md`) deve
 mergear antes deste C8 abrir o **PR-4** — write-set overlap real em `SpedEcdDto.ts`/`SpedEcfDto.ts`/
 `SpedEcfRealDto.ts` (bloco `superRefine` do `declarant`, reuso de `SignerSchema`). C12 não colide com
-PR-1/2/3/5; pode rodar em paralelo a eles. Detalhe em `CADEIA-A.md §3`.
+PR-1/2/3/5; pode rodar em paralelo a eles. Detalhe em `REGISTRO-CADEIA-A.md §3`.
 
 ---
 

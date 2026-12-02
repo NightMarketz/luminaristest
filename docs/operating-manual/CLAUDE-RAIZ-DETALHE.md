@@ -119,8 +119,9 @@ Monorepo: `server/` (Express + Prisma, **camadas estritas**) e `my-app/` (Next.j
 As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação sempre-ativa que aponta pra eles:
 
 - **Plano (estado, fila, régua, destino):** vault `docs/plano/` — gere e leia `docs/plano/_INDEX.md` (`node scripts/plano-vault.mjs index`; não versionado) → a nota do nó →
-  só o trilho/rejeitada que ela linka (protocolo em `docs/plano/README.md`). **Não abra o `docs/SDD-LUMINARIS.md`
-  inteiro** (snapshot consolidado de 23/09); citação "master map §N" resolve em `docs/plano/_ANCORAS.md`.
+  só o trilho/rejeitada que ela linka (protocolo em `docs/plano/README.md`). **É o único plano do projeto**: o SDD e os
+  planos/roadmaps/backlogs antigos foram removidos (`docs/plano/REMOVIDOS-2026-12-02.md`); **não crie plano, roadmap nem lista
+  paralela fora de `docs/plano/`** (trabalho novo = nó em `docs/plano/nos/`). Citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
 - **Memória durável (armadilhas, correções do dono, decisões-marco) = ObsidianVault** — pre-flight: leia
   `c:\Users\smurf\ObsidianVault\30 Projects\Luminaris\MEMORY.md` e busque com
   `node "$env:USERPROFILE\.gemini\config\plugins\engineering-rigor\scripts\vault-search.mjs" --query "<termos>" --top 5`;

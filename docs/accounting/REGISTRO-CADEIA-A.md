@@ -1,6 +1,10 @@
 # CADEIA-A — Trecho A (núcleo contábil em código: C12 → C8)
 
-> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único [`docs/SDD-LUMINARIS.md`](../SDD-LUMINARIS.md) — migrado para a **§III.3**. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `CADEIA-A.md`). Aqui: registro citável das decisões da abertura do Trecho A (núcleo contábil C12 → C8), 18/09.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
+> **⛔ SUPERSEDIDO em 2026-09-23** pelo plano único `docs/SDD-LUMINARIS.md` (removido em 2026-12-02) — migrado para a **§III.3**. Mantido no mesmo caminho só como registro; não é fonte de fila nem de estado.
 
 
 > **Elo A-00, 2026-09-18.** Registro citável (ORCH-006) das decisões tomadas na abertura do Trecho A,
@@ -10,7 +14,7 @@
 
 ## 1. Forks do plano granular do C8 — RATIFICADOS 2026-09-18
 
-Fonte: `BE-INCR-FIXED-ASSETS-execution-plan.md §1`. Apresentados via `AskUserQuestion` com contexto
+Fonte: `BE-INCR-FIXED-ASSETS-execution-record.md §1`. Apresentados via `AskUserQuestion` com contexto
 (opções + recomendação + custo de errar, regra §57 do CLAUDE.md).
 
 | Fork | Pergunta | Opção escolhida pelo dono | Recomendação do agente | Nota |
@@ -86,7 +90,7 @@ A-23 fold (consolidação do Trecho A no master map)
 > **[Fold 2026-09-21] HISTÓRICO.** As duas frases foram dadas em **18/09** (corpos de #353 e #354). Estado em
 > `origin/main` `0548d19a`: **A-01 C12 ✅ #353** · **A-04 C8 PR-1 ✅ #354 · PR-2 ✅ #355 · PR-3 ✅ #356 · PR-4 ⬜ ·
 > PR-5 ⬜** (PR-4 destravado pelo merge do C12) · **A-23 fold ⬜** (master map sem fold desde #351). Fila vigente:
-> [`PROXIMOS-PASSOS-2026-09-17.md`](PROXIMOS-PASSOS-2026-09-17.md), fold 21/09.
+> `PROXIMOS-PASSOS-2026-09-17.md` (removido em 2026-12-02), fold 21/09.
 
 As frases literais **"executa C12"** e **"executa C8"** (que agora inclui, explicitamente, a
 retificação versionada ECD/ECF ex-"C9") ainda não foram dadas pelo dono. Sem elas, **A-01 não abre**

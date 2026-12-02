@@ -1,5 +1,9 @@
 # F-E8-1 reaberto: PAA de terceiro × assinatura de NF-e/NFC-e do salão. 2026-10-11
 
+> 📎 **REGISTRO DE EVIDÊNCIA — NÃO É PLANO** (reclassificado em 2026-12-02; antes `BE-INCR-DFE-ASSINATURA-PLANEJAMENTO-2026-10-11.md`). Aqui: análise do fork F-E8-1 (PAA de terceiro × assinatura de NF-e/NFC-e), 11/10, com estado legal verificado em 17/10.
+> Não define fila nem estado. O plano único é `docs/plano/` ([README](../plano/README.md)); o estado manda no frontmatter do nó.
+> Os avisos "SUPERSEDIDO" abaixo são do texto original e foram mantidos como histórico.
+
 > **ESTADO LEGAL VERIFICADO 2026-10-17** (verificação legal de 17/10; só referência, não muda item nem fork deste documento):
 > - **PAA:** confere (Aj. 9/22 cl. 1ª §§1º–2º, red. Aj. 46/25 [V-D06]; o Aj. 21/26 só muda a cl. 2ª [V-D05]).
 > - **ICP-Brasil:** MP 2.200-2/2001 vigente (art. 10 §1º e art. 11 [V-D01]).
