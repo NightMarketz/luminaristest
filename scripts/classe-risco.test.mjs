@@ -223,9 +223,9 @@ test('dependência major e lista vazia exigem revisor; verde e draft de texto n�
 // server/src/features/accounting/dfe/**, importa lib de assinatura ou tem nome de auth, token, pagamento, migração,
 // assinatura, certificado, PSC ou Reinf) tem de casar uma linha da LOTE_DURO ou da LOTE_CONFERIDO. Arquivo novo e
 // sensível sem linha reprova aqui: o autor decide se entra na lista dura ou na conferida, com o motivo lido.
-// Medido em 02/12/2026 no escopo do BRIEF §4.3: 1991 arquivos de código (BRIEF, 28/11: 1990), 128 sensíveis (BRIEF: 131,
-// que contava `import type` e `server/test/**`), 104 na LOTE_DURO (BRIEF: 92, antes das linhas do A2 e do M1) e 24 só na
-// LOTE_CONFERIDO; zero sem linha.
+// Medido em 02/12/2026 no escopo do BRIEF §4.3: 1990 arquivos de código (= BRIEF, 28/11; eram 1991 antes de o MR-4 apagar o
+// `prova-runner.mjs`), 128 sensíveis (BRIEF: 131, que contava `import type` e `server/test/**`), 105 na LOTE_DURO (BRIEF:
+// 92, antes das linhas do A2, do M1 e do `factory.ts`) e 23 só na LOTE_CONFERIDO; zero sem linha.
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const CODIGO = /\.(ts|tsx|js|jsx|mjs|cjs|mts)$/;
 const RAIZES = /^(server\/src|my-app|scripts)\//;
@@ -301,7 +301,7 @@ test('PR vermelho que toca a lista dura vai ao lote, mesmo quando o arquivo duro
     'server/src/features/accounting/services/DfeSignerService.ts', 'server/src/features/accounting/services/PscCredentialService.ts',
     'server/src/jobs/DfePollScheduler.ts', 'server/src/features/accounting/services/ReinfService.ts',
     'server/.dependency-cruiser-known-violations.json', 'server/eslint.config.mjs', '.github/workflows/ci.yml',
-    '.claude/settings.json', 'scripts/classe-risco.mjs', 'scripts/lacunas.mjs']) {
+    '.claude/settings.json', 'scripts/classe-risco.mjs', 'scripts/lacunas.mjs', 'server/src/lib/factory.ts']) {
     const r = classificar({ arquivos: [BASE_COD, f] });
     assert.equal(r.lote, true, f);
     assert.match(r.motivosLote.join('\n'), /lista dura/, f);

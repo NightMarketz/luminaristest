@@ -186,6 +186,7 @@ export const LOTE_DURO = [
   ['**/*ompanySigner*', 'signatário da empresa'],
   ['**/*scCredential*', 'credencial PSC'],
   ['**/*scProvider*', 'provedor PSC'],
+  ['server/src/lib/factory.ts', 'raiz de composição: instancia o PscAssinador (`:70`); na lista dura por decisão do dono (chat, 02/12: "Move factory.ts para a lista dura")'],
   ['**/dfeEnvio*', 'envio do DF-e'],
   ['**/*fePoll*', 'polling do DF-e'],
   ['server/src/routes/dfe*', 'rota de DF-e'],
@@ -222,7 +223,6 @@ export const LOTE_CONFERIDO = [
   ['server/src/controllers/accountantAssignmentController.ts', 'controller da atribuição de contador (assign ≠ sign); a rota e a policy já são vermelhas por accountant*'],
   ['server/src/features/accounting/*/*AccountantAssignment*', 'DTO, modelo, repositório e serviço da atribuição de contador (assign ≠ sign)'],
   ['server/src/lib/nfe.ts', 'lê a NF-e recebida e verifica a assinatura dela; não assina nem chama a porta de DF-e (F-MR-2 b)'],
-  ['server/src/lib/factory.ts', 'raiz de composição: instancia o PscAssinador mas não assina; os arquivos que assinam e transmitem estão na lista dura. Dúvida registrada no PR: mover para LOTE_DURO se o dono quiser'],
   ['server/src/routes/docs/*.paths.ts', 'documentação OpenAPI das rotas; o efeito aparece em server/public/openapi.json, que é da lista dura'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
