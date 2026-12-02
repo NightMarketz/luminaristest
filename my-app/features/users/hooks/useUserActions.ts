@@ -1,12 +1,19 @@
 import { useCallback, useState } from 'react';
 import { UserService } from '../../../lib/services/user.service';
 import type { IUser } from '../../../types/User';
-import type { CreateUserInput } from '@/types/contracts/users/UserDto.gen';
+import type {
+  CreateUserInput,
+  UpdatePreferencesInput,
+  UpdateUserInput,
+} from '@/types/contracts/users/UserDto.gen';
 
 export interface UserActions {
   /** `true` enquanto alguma escrita deste hook está em voo. */
   saving: boolean;
   createUser: (input: CreateUserInput) => Promise<IUser>;
+  updateProfile: (userId: string, input: UpdateUserInput) => Promise<IUser>;
+  /** Idioma e moeda do usuário autenticado. */
+  updatePreferences: (input: UpdatePreferencesInput) => Promise<{ success: boolean; data: IUser }>;
 }
 
 /**
@@ -30,5 +37,15 @@ export function useUserActions(): UserActions {
     [track],
   );
 
-  return { saving: pending > 0, createUser };
+  const updateProfile = useCallback(
+    (userId: string, input: UpdateUserInput) => track(() => UserService.updateProfile(userId, input)),
+    [track],
+  );
+
+  const updatePreferences = useCallback(
+    (input: UpdatePreferencesInput) => track(() => UserService.updatePreferences(input)),
+    [track],
+  );
+
+  return { saving: pending > 0, createUser, updateProfile, updatePreferences };
 }

@@ -85,11 +85,12 @@ const PLAN_COLORS: Record<string, { bg: string; text: string; border: string; gl
 };
 
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
-import { UserService } from '../../lib/services/user.service';
+import { useUserActions } from '../../features/users/hooks/useUserActions';
 
 function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const { t } = useTranslation('common');
   const router = useRouter();
+  const { updateProfile, updatePreferences } = useUserActions();
   const { user: actor, isLoading: authLoading, login: updateAuthContext } = useAuth();
 
   // Mock current plan — purely visual
@@ -170,8 +171,7 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
     }
 
     try {
-      // Use centralized UserService
-      const updatedUser = await UserService.updateProfile(actor.id, payload);
+      const updatedUser = await updateProfile(actor.id, payload);
 
       setSuccess(t('profileUpdatedSuccess', 'Profile updated successfully!'));
 
@@ -209,7 +209,7 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
     try {
       // Save to DB
       // atalho: os dois vêm de <select> com as opções do contrato (pt|en, BRL|USD|EUR); o servidor devolve 400 se divergir.
-      await UserService.updatePreferences({
+      await updatePreferences({
         locale: preferencesLocale as UpdatePreferencesInput['locale'],
         currency: preferencesCurrency as UpdatePreferencesInput['currency'],
       });
