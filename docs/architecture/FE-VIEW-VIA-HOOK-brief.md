@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-01 · **Sessão:** `sessao-planejamento` · **Lacuna:** `L-20261202-002834-7c3a` (sem nó no vault; ver §9)
 - **Medido em:** `main` = `dc761644c` (01/12/2026).
-- **Estado:** BRIEF escrito, **forks F-VH-1..7 com RATIFICAÇÃO PENDENTE**. Não é "executa": nenhuma regra ligada, o Contrato não mudou, nenhum código escrito.
+- **Estado:** forks F-VH-1..7 **RATIFICADOS** e PR-0 autorizado (dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**; quadro no §7). As fases 1 a 7 seguem sem "executa". Com as variantes ratificadas a regra pega **164 arestas em 122 arquivos** (§1.3), não as 169 do alcance literal que o TLDR cita.
 
 ## TLDR (2 linhas)
 
@@ -16,6 +16,7 @@ Risco principal: o alcance que a decisão nomeia (`pages/**` + `features/**/comp
   - **O que ela cobre** (grau: verificado, é o texto da opção): a regra, o baseline que só encolhe e uma sessão de planejamento para o PR-0 de contrato.
   - **Leitura desta sessão** (grau: **inferido**): planejar também a medição e a migração por feature cabe em "em etapas" e foi o que a sessão que abriu esta pediu. Se o dono entender que a citação cobre só o PR-0, os §4 e os itens 10 a 12 do checklist ficam como proposta e pedem autorização própria.
   - **O que ela não cobre:** executar. O PR-0 e cada fase pedem o "executa" do dono depois dos forks ratificados (ORCH-006; `D-2026-10-28-FLUXO-AUTONOMO`: o "executa" vale para o BRIEF inteiro).
+- **Autorização de execução (só o PR-0):** dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**. Cobre os itens `P0-1..P0-12` do §6. Não cobre as fases 1 a 7: a frase nomeia o PR-0, e cada branch de fase pede o "executa" próprio.
 - **Insumos lidos:** `.claude/skills/_ARCHITECTURE-CONTRACT.md` §3; `my-app/.dependency-cruiser.cjs` e o baseline `.dependency-cruiser-known-violations.json`; `my-app/package.json` (scripts `check:arch*`); `docs/adr/ADR-ARCH-BOUNDARIES.md` inteiro; `my-app/eslint.gate.config.mjs`; `docs/claude-skills/GENERATION_CONTRACTS.md` (linhas 84–89); `docs/architecture/MODULE-BOUNDARIES-brief.md` (§1.3, §5.1, §7, §11); as regras arquivadas FEMOD-003/004, FEPAGE-001 e FEHOOK-003/005 (`git show origin/claude/luminaris-skills-audit-d0f9d7:<caminho>`); `my-app/features/accounting/hooks/useUnitKit.ts`; `scripts/lacunas.mjs` e `scripts/classe-risco.mjs`; `.github/CODEOWNERS`.
 - **Nós vizinhos:**
   - [`MODULE-BOUNDARIES`](../plano/nos/MODULE-BOUNDARIES.md) (BRIEF ratificado em 24/11, frontend pendente): reserva `U8-components-no-domain-service` (`components/**` → `lib/services`, 11 arestas hoje) e `U9-cross-feature-via-public`; o PR-9.x move widgets de domínio para `features/<x>/widgets/` e o contêiner da Navbar para `features/shell/`. Mesmos choke points deste BRIEF: Contrato §3, `my-app/.dependency-cruiser.cjs`, o baseline e `ADR-ARCH-BOUNDARIES.md`. Critério do dono no §7.2 de lá: `components/` é o visual, `features/<x>/` é a lógica de frontend e chama serviço.
@@ -278,14 +279,35 @@ Depende de F-VH-2. Com (b), `import type { XView } from 'lib/services/x.service'
 7. `P0-7` Gate rápido novo em `my-app/CLAUDE.md`.
 8. `P0-8` Se o #1468 estiver na `main`: `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` (§2.2). Senão, o item fica registrado no corpo do PR-0 como pendente do #1468.
 9. `P0-9` `npm run check:arch` verde no CI do PR-0.
+10. `P0-10` (F-VH-4 a) Trava do "só encolhe": `scripts/baseline-so-encolhe.mjs` compara a contagem da `U10` no baseline do PR com a da base; cresceu, falha; base ilegível em PR, falha; a base ainda sem a regra no `.dependency-cruiser.cjs` (o próprio PR-0), dispensa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`, com o caso que reprova.
+11. `P0-11` (F-VH-4 a) Passo no job `frontend` do `ci.yml`, logo depois do `check:arch`, em `pull_request` e `merge_group`. Teste: o passo roda no CI do PR-0 e imprime a dispensa.
+12. `P0-12` (F-VH-4 a) Exceção ao CLAUDE.md §⛔ registrada: linha "Idem (dono, 2026-12-01, F-VH-4…)" no `CLAUDE.md` da raiz e no §4 do `ADR-ARCH-BOUNDARIES.md`.
 
-**Fases 1 a 7 (base `integration/view-via-hook`, ou as duas branches do F-VH-6, que está pendente)**
+**Fases 1 a 7 (duas branches em sequência, F-VH-6 b: `integration/view-via-hook-borda` e depois `integration/view-via-hook-accounting`; sem "executa" ainda)**
 
 10. `F1-1..F1-13`, `F2-1..F2-26`, `F3-1..F3-19`, `F4-1..F4-14`, `F5-1..F5-14`, `F6-1..F6-16`, `F7-1..F7-19`: um item por arquivo da fase, na ordem da lista do §4.2 (em `pages`, a ordem do §1.2). Cada item: a tela não importa mais `lib/services`, as arestas dela saíram do baseline, o teste da tela passa. Teste do item: `npx depcruise <arquivo> --config .dependency-cruiser.cjs --output-type err` sem `U10` e `npx vitest run <pasta do arquivo>`.
 11. `Fn-FIM` (um por fase): os critérios do §4.4.
 12. `F7-FECHA`: baseline com 0 entradas `U10`, emenda final do ADR, frase de transição fora do Contrato.
 
-## 7. Forks — RATIFICAÇÃO PENDENTE (nenhum decidido nesta sessão)
+## 7. Forks — RATIFICADOS em 01/12/2026
+
+**Ratificação:** dono, chat, 01/12/2026: **"ratifico os recomendados nos 7 forks, executa o PR-0"**. Vale a opção marcada "Recomendação" em cada fork abaixo; o texto dos forks fica como foi escrito.
+
+| Fork | Ratificado | Efeito no PR-0 |
+|---|---|---|
+| F-VH-1 | (b) por papel | `from`: todo arquivo de `pages/**` e `features/**` que não seja hook (`use[A-Z]*.ts(x)`) |
+| F-VH-2 | (b) `import type` isento | `to.dependencyTypesNot: ['type-only']` |
+| F-VH-3 | (a) auxiliar não importa serviço | os auxiliares entram no baseline; **`features/dev/seed/**` não sai da regra** (ver abaixo) |
+| F-VH-4 | (a) trava, só a `U10` | itens `P0-10..P0-12` |
+| F-VH-5 | (a) PR-0 deste BRIEF primeiro | a linha de emenda no BRIEF do `MODULE-BOUNDARIES` é do dono ou da sessão dele: fica descrita no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b) |
+| F-VH-6 | (b) duas branches em sequência | nenhum (migração) |
+| F-VH-7 | (a) `features/users/hooks/` | nenhum (migração) |
+
+**`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
+
+**Trava (F-VH-4 a): o que ela não pega.** Compara contagem, como a opção ratificada descreve. Um PR que tire uma aresta da `U10` e ponha outra passa, e arquivo movido com o baseline regenerado também, embora o Contrato diga que "arquivo movido ou renomeado conta como novo": nesse caso quem pega é o diff do baseline e o `CODEOWNERS`. A comparação por aresta fecharia isso; é mais do que foi ratificado e fica anotada no `destino` da `L-20261202-014355-7fff`, junto com `U1`–`U7` e o server.
+
+**Fases (§4.2).** A tabela é do alcance literal (121 arquivos). Com F-VH-1 b e F-VH-2 b, os arquivos a migrar são os 122 do baseline do PR-0; a distribuição dos 27 de fora de `components/` está no último parágrafo do §4.2. O recorte exato de cada fase sai do baseline no primeiro commit da branch de fase.
 
 ### F-VH-1 — Alcance de "quem não pode"
 
@@ -357,7 +379,7 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 
 | PR | Arquivos |
 |---|---|
-| **PR-0** | `.claude/skills/_ARCHITECTURE-CONTRACT.md`, `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, `my-app/eslint.gate.config.mjs`, `my-app/CLAUDE.md`, `docs/adr/ADR-ARCH-BOUNDARIES.md`, `docs/claude-skills/GENERATION_CONTRACTS.md`; com o #1468 na `main`: `.claude/skills-archive/README.md`, `docs/claude-skills/GENERATION_RULES_FRONTEND.md` |
+| **PR-0** | `.claude/skills/_ARCHITECTURE-CONTRACT.md`, `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, `my-app/eslint.gate.config.mjs`, `my-app/CLAUDE.md`, `docs/adr/ADR-ARCH-BOUNDARIES.md`, `docs/claude-skills/GENERATION_CONTRACTS.md`; com F-VH-4 a: `scripts/baseline-so-encolhe.mjs`, `scripts/baseline-so-encolhe.test.mjs`, `.github/workflows/ci.yml`, `CLAUDE.md` (raiz, uma linha no §⛔); com o #1468 na `main`: `.claude/skills-archive/README.md`, `docs/claude-skills/GENERATION_RULES_FRONTEND.md` |
 | **Fase 1** | `my-app/pages/{crm/leads,documents,dashboard,users}/**`, `my-app/features/interview/{components,hooks}/**`, `my-app/features/{users,documents,dashboard,crm}/hooks/**` (novos; F-VH-7), baseline |
 | **Fase 2** | `my-app/features/crm/{components,hooks}/**`, `my-app/features/dashboard/**`, baseline |
 | **Fases 3–7** | `my-app/features/accounting/{components,hooks}/**` (com F-VH-1 b também `AccountingView.tsx`, `governance/**`, `lib/**`), baseline; na fase 7, `docs/adr/ADR-ARCH-BOUNDARIES.md` e `.claude/skills/_ARCHITECTURE-CONTRACT.md` |
@@ -370,7 +392,7 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 
 O resto do que apareceu está nos forks (ordem com o `MODULE-BOUNDARIES`, F-VH-5) ou é trabalho já planejado de outro nó (`U8`/`U9` ainda desligadas no `my-app`, do `MODULE-BOUNDARIES` PR-9.x).
 
-## 12. Primeiro comando da sessão de feature (depois dos forks ratificados e do "executa")
+## 12. Primeiro comando da sessão de feature (forks ratificados e "executa" do PR-0 dados em 01/12/2026)
 
 ```bash
 git fetch origin && git switch -c contrato/view-via-hook-pr0 origin/main
