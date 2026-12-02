@@ -63,6 +63,9 @@
 //        [--nivel norma|adr|brief|nota]   (RF-04; obrigatório em C3 com trecho; norma só com prova lida se o arquivo está em
 //          docs/accounting/fontes-oficiais/ e na tabela "Texto versionado" do MANIFEST; senão --prova suspeita. Onda 2b)
 //        [--busca "<termos e pastas procurados>"]   (obrigatória quando a P1 respondeu não: escolha, proposta, aberta sem trecho)
+//        [--visivel "<o que o usuário vê>"]   (onda 2e: defeito visível sem linha da base; troca --fonte/--trecho, exige --busca)
+//        [--no-planejador <NÓ> --no-planejador-trecho "<decisão-base escrita>" [--no-planejador-fonte <arq>] [--no-planejador-ref <branch>]]
+//          (onda 2e: proposta ou referência aberta cuja decisão o achado manda ao nó → planejador do nó; fork novo sobe ao dono)
 //        [--atomica nao --dividir "<as alegações separadas>"]
 //   node scripts/lacunas.mjs dividir <id> --parte-a "<o quê>" --parte-b "<o quê>" --motivo "<por quê>"   (regra 0)
 //   node scripts/lacunas.mjs reescrever <id> --o-que "<o que sobra>" --resolvido "<o que já saiu e a medida>"   (RF-10 parcial)
@@ -80,7 +83,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 14;
+export const VERSAO = 15;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -562,6 +565,10 @@ export function donoDoAchado(a) {
   // R2 (§1) e RF-12 adiantado (onda 2, §1b): suspeita vai à investigação antes de qualquer dono; o tipo é o candidato.
   // Onda 2d: só nos tipos que leem código; referência aberta, proposta e escolha não têm prova a investigar.
   if (a.prova === 'suspeita' && TIPOS_COM_PROVA.includes(a.tipo)) return 'investigação (R2: uma rodada, promove ou descarta)';
+  // Onda 2e (dono, 02/12, 4633): a decisão que o achado manda a um nó, com a decisão-base escrita (trecho conferido),
+  // vai ao planejador do nó; só fork novo sobe ao dono. Vence a tabela 3 e o RF-08 da proposta D4/D5: o BRIEF que o
+  // planejador escreve é o que passa pela ratificação.
+  if (a.planejador?.no) return `planejador do nó ${a.planejador.no} (decide e anota no BRIEF; fork novo sobe ao dono)`;
   switch (a.tipo) {
     case 'defeito': case 'ausencia': return 'implementador';
     // RF-09 (onda 2): gate humano ou dado externo vai ao runbook; o agente de teste não consegue escrever esse teste.
@@ -586,6 +593,33 @@ export function donoDoAchado(a) {
       return 'dono (pergunta fechada)';
     default: return null;
   }
+}
+
+// Lado de um dono (§1d, dono 28/11): dono = dono, PO, revisão depois do PO, triagem, decisor nomeado na referência;
+// agente = implementador, agente de teste, agente, investigação, parecer, revisão adversária + revisor técnico, runbook,
+// verificado (—), planejador do nó (onda 2e) e `recusado` (saída recusada). Dono sem lado conhecido é erro: todo retorno
+// novo de donoDoAchado precisa entrar aqui (o teste enumera).
+export function ladoDoDono(dono) {
+  const d = String(dono ?? '').trim();
+  if (!d) throw new Error('dono vazio não tem lado');
+  if (d === '—' || d === 'recusado') return 'agente';
+  if (d.startsWith('dono') || d.startsWith('PO (dono)') || d.startsWith('revisão adversária, depois PO') || d.endsWith('(nomeado na referência)')) return 'dono';
+  if (/^(investigação|implementador|agente|runbook|revisão adversária \+ revisor técnico|planejador do nó)/.test(d)) return 'agente';
+  throw new Error(`dono sem lado conhecido: ${d}`);
+}
+
+// Onda 2e (dono, 02/12): A e B concordam → esse dono; C igual a A ou a B → esse dono; os três diferentes → lado da
+// maioria: 2 ou 3 leituras do lado agente vão a um agente de investigação; ao dono só com 2 ou 3 do lado dono.
+// `donos` = [A, B] ou [A, B, C] (retornos de donoDoAchado, `recusado` ou rótulos do mesmo vocabulário via `lado`).
+export function rotearLeituras(donos, lado = ladoDoDono) {
+  const [a, b, c] = donos;
+  if (a === b) return { dono: a, via: 'dupla' };
+  if (c === undefined) return { dono: null, via: 'desempate pendente (leitor C)' };
+  if (c === a || c === b) return { dono: c, via: 'desempate' };
+  const agentes = [a, b, c].filter((d) => lado(d) === 'agente').length;
+  return agentes >= 2
+    ? { dono: 'investigação (três leituras discordam; maioria no lado agente)', via: 'três discordam' }
+    : { dono: 'dono (três leituras discordam; maioria no lado dono)', via: 'três discordam' };
 }
 
 // R1: a citação se confere por busca literal no arquivo. Espaço em branco colapsa (quebra de linha do Markdown);
@@ -684,6 +718,25 @@ export function validarAchado(c) {
     a.decisor = String(c.decisor);
     a.decisorRef = { fonte: String(fonte), trecho: String(trecho), ...(c.decisorRef ? { ref: String(c.decisorRef) } : {}) };
   }
+  // Onda 2e (dono, 02/12, 4633): decisão que o achado manda a um nó vai ao planejador do nó, se a decisão-base está
+  // escrita: trecho dela citado e conferido pela R1 em `tipar`, como o do --decisor. Vale onde há decisão pendente
+  // (proposta e referência aberta); não se soma ao decisor nomeado.
+  if (c.noPlanejador !== undefined) {
+    if (c.noPlanejador === true || !String(c.noPlanejador).trim()) throw new Error('--no-planejador exige o nó que decide (ex.: EFD-REINF)');
+    if (!['proposta', 'referencia-aberta'].includes(c.tipo)) throw new Error(`--no-planejador só vale em proposta ou referência aberta (decisão pendente), não em ${c.tipo} (${REGRA_ACHADO} §1b onda 2e)`);
+    if (c.decisor !== undefined) throw new Error('--no-planejador e --decisor não se somam: ou a referência nomeia quem decide, ou a decisão vai ao nó');
+    const fonte = c.noPlanejadorFonte ?? c.fonte, trecho = c.noPlanejadorTrecho;
+    if (!fonte || !trecho || fonte === true || trecho === true) throw new Error('--no-planejador exige --no-planejador-trecho (e --no-planejador-fonte, ou --fonte) da decisão-base escrita');
+    a.planejador = { no: String(c.noPlanejador).trim(), fonte: String(fonte), trecho: String(trecho),
+      ...(c.noPlanejadorRef ? { ref: String(c.noPlanejadorRef) } : {}) };
+  }
+  // Onda 2e (dono, 02/12, 0ba1 e c5a6): bug visível é DEFEITO mesmo sem linha da base que o cubra. Sem trecho, o achado
+  // diz o que o usuário vê (--visivel) e onde procurou o trecho (--busca, como todo "não" da P1). A prova segue exigida.
+  if (c.visivel !== undefined) {
+    if (c.visivel === true || !String(c.visivel).trim()) throw new Error('--visivel exige o que o usuário vê (o erro na tela ou na saída)');
+    if (c.tipo !== 'defeito') throw new Error(`--visivel só vale em defeito, não em ${c.tipo} (${REGRA_ACHADO} §1b onda 2e)`);
+    a.visivel = String(c.visivel);
+  }
   // RF-09 (onda 2): `entrega:<nó|PR>` = espera uma entrega planejada (fatia de ADR, PR-n de BRIEF, merge de PR aberto).
   // Onda 2c: até dois valores de tipos diferentes, separados por vírgula ("entrega:#1443,decisao:dono").
   const b = String(c.bloqueio ?? 'nenhum').trim();
@@ -698,8 +751,12 @@ export function validarAchado(c) {
     a.refCodigo = String(c.refCodigo);
   }
   a.dependeDe = lista(c.dependeDe);
-  if (TIPOS_COM_TRECHO.includes(c.tipo)) {
-    if (!c.fonte || !c.trecho) throw new Error(`tipo ${c.tipo} exige --fonte e --trecho da referência (P1 = sim; ${REGRA_ACHADO} tabela 2)`);
+  if (TIPOS_COM_TRECHO.includes(c.tipo) && !(c.fonte && c.trecho)) {
+    if (!a.visivel) throw new Error(`tipo ${c.tipo} exige --fonte e --trecho da referência (P1 = sim; ${REGRA_ACHADO} tabela 2)${c.tipo === 'defeito' ? '; bug visível sem trecho: --visivel e --busca (onda 2e)' : ''}`);
+    if (!c.busca || c.busca === true || !String(c.busca).trim()) {
+      throw new Error(`defeito visível sem trecho exige --busca "<termos e pastas procurados>": a P1 só responde não depois da busca (${REGRA_ACHADO} §1b onda 2e)`);
+    }
+    a.busca = String(c.busca);
   }
   if (c.tipo === 'referencia-aberta' && !c.pergunta && !(c.fonte && c.trecho)) {
     throw new Error('referencia-aberta exige --pergunta (ou os dois trechos em conflito em --trecho)');
@@ -756,6 +813,10 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
     a.decisorRef.conferido = conferirTrecho(a.decisorRef.fonte, a.decisorRef.trecho, raiz, a.decisorRef.ref);
     if (a.decisorRef.conferido !== true) throw new Error(`trecho do --decisor não conferido na fonte (R1: ${a.decisorRef.conferido}); sem trecho, o dono sai da tabela 3`);
   }
+  if (a.planejador) {
+    a.planejador.conferido = conferirTrecho(a.planejador.fonte, a.planejador.trecho, raiz, a.planejador.ref);
+    if (a.planejador.conferido !== true) throw new Error(`trecho da decisão-base do --no-planejador não conferido na fonte (R1: ${a.planejador.conferido}); sem decisão escrita, o dono sai do tipo (onda 2e)`);
+  }
   const l = ler(dir, id);
   const de = l.achado ?? null;
   l.achado = a;
@@ -810,7 +871,7 @@ export function rotuloAchado(l) {
   if (!a) return 'sem tipo';
   const r1 = a.referencia?.conferido === false ? ' · ✗ R1' : '';
   const extra = [a.risco !== 'nenhum' ? `risco ${a.risco}` : '', a.bloqueio !== 'nenhum' ? a.bloqueio : '',
-    a.atomica === false ? 'dividir' : ''].filter(Boolean).join(' · ');
+    a.atomica === false ? 'dividir' : '', a.visivel ? 'visível' : '', a.planejador ? `nó ${a.planejador.no}` : ''].filter(Boolean).join(' · ');
   return `${a.tipo.toUpperCase()}${a.prova ? `/${a.prova}` : ''}${extra ? ` · ${extra}` : ''}${r1}`;
 }
 
@@ -934,7 +995,9 @@ function main() {
       console.log(linha(tipar(f._[0], { tipo: f.tipo, prova: f.prova, risco: f.risco, assunto: f.assunto,
         reversibilidade: f.reversibilidade, bloqueio: f.bloqueio, dependeDe: f.dependeDe, fonte: f.fonte, trecho: f.trecho,
         pergunta: f.pergunta, ref: f.ref, refCodigo: f.refCodigo, nivel: f.nivel, busca: f.busca, atomica: f.atomica, dividir: f.dividir, decisor: f.decisor, decisorFonte: f.decisorFonte,
-        decisorTrecho: f.decisorTrecho, decisorRef: f.decisorRef, motivo: f.motivo, por: f.por })));
+        decisorTrecho: f.decisorTrecho, decisorRef: f.decisorRef, visivel: f.visivel, noPlanejador: f.noPlanejador,
+        noPlanejadorFonte: f.noPlanejadorFonte, noPlanejadorTrecho: f.noPlanejadorTrecho, noPlanejadorRef: f.noPlanejadorRef,
+        motivo: f.motivo, por: f.por })));
     }
   } else if (cmd === 'reescrever') {
     console.log(linha(reescrever(f._[0], { oQue: f.oQue, resolvido: f.resolvido })));

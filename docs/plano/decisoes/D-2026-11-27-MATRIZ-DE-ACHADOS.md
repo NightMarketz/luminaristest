@@ -4,14 +4,14 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Todo achado da caixa recebe um tipo contra uma referência escrita (defeito, ausência, sem prova, referência aberta, proposta), com dono derivado; soma-se à matriz de 25/11"
 estado: "decided"
-autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'. Onda 2c (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 12 células da medição 4, respostas 'Trecho que não decide é P1 não', 'Cédula conta, achado não', 'Código errado hoje é DEFEITO', 'Pela letra: escolha', 'PROPOSTA ao PO', 'Verificado + entrega:<PR>' e 'Ajusta os três'. Onda 2d (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 5, respostas 'Lei, e salvar', 'Só onde há código', 'Falha e sucesso no mesmo commit', 'A peça que o trecho nomeia', 'Nível maior alcança', 'Artefato mandado é código', 'Divide pela regra 0' e 'Escolha vira cédula'. v14, congelamento e desenho da medição 6 (§1d): dono, chat, 2026-11-28, 'v14 agora, com a onda 2d. Depois dela a matriz fica congelada: nenhuma regra nova até a medição 6 terminar', 'e0a7: a sua leitura está confirmada. Cédula minha tem nível de ADR, e a exclusão de escopo do BRIEF não a afasta. Sai de PROPOSTA' e a 'MUDANÇA DE DESENHO (vale para a medição 6)' (leitura obrigatória, roteamento por dupla, gate por custo do erro). Lados do gate (§1d): dono, chat, 2026-11-28, questionário, respostas 'Runbook vai ser um bot com vps e revisão vai ser agente', 'Só o terceiro é seu', 'Erro caro se o caso é de agente' e 'Os 60, antes das leituras'. Onda 2e (§1b, fim): dono, chat, 2026-12-02, dois questionários sobre os 14 erros caros da medição 6, respostas 'Lado da maioria', 'Bug visível é DEFEITO', 'Implementador entrega', 'Planejador do nó', 'Veículo técnico é do agente' e 'Rotulei errado: é agente'."
+autorizacao: "dono, chat, 2026-11-27: colou a 'MATRIZ DE CLASSIFICAÇÃO DE ACHADOS' (§1 abaixo) e pediu 'Atualiza todos da caixa de lacunas com essa nova classificação'. A forma de integração (§3) é escolha do agente, reversível, e vai ao dono como pergunta (§4). §1b e §1c: dono, chat, 2026-11-28 (texto colado na conversa, com o bloco 'Resposta para colar no agente'), aceitou o estudo caso a caso e mandou a onda 1 (RF-01, 02, 03, 04 ajustado, 05, 08, 13, 21; RF-15 pelo RF-01), a medição e as ondas 2 e 3. Onda 2 (§1b, fim): dono, chat, 2026-11-28, questionário sobre os quatro grupos de divergência da medição 2, respostas 'Onda 2 + busca', 'Main + RF-10 parcial', 'Quem usa o produto' e 'Confirma o BRIEF inteiro'. Onda 2b (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 3, respostas 'Script, pela fonte', 'Toda suspeita', 'Tipo pelo código do PR', 'Pelo dado ou obrigação', 'Fork pendente ou nó dono', 'Cédula vira trecho, segue a árvore', 'Adiantar: PROPOSTA contra o trecho' e 'Pelo efeito no produto'. Onda 2c (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 12 células da medição 4, respostas 'Trecho que não decide é P1 não', 'Cédula conta, achado não', 'Código errado hoje é DEFEITO', 'Pela letra: escolha', 'PROPOSTA ao PO', 'Verificado + entrega:<PR>' e 'Ajusta os três'. Onda 2d (§1b, fim): dono, chat, 2026-11-28, dois questionários sobre as 16 células da medição 5, respostas 'Lei, e salvar', 'Só onde há código', 'Falha e sucesso no mesmo commit', 'A peça que o trecho nomeia', 'Nível maior alcança', 'Artefato mandado é código', 'Divide pela regra 0' e 'Escolha vira cédula'. v14, congelamento e desenho da medição 6 (§1d): dono, chat, 2026-11-28, 'v14 agora, com a onda 2d. Depois dela a matriz fica congelada: nenhuma regra nova até a medição 6 terminar', 'e0a7: a sua leitura está confirmada. Cédula minha tem nível de ADR, e a exclusão de escopo do BRIEF não a afasta. Sai de PROPOSTA' e a 'MUDANÇA DE DESENHO (vale para a medição 6)' (leitura obrigatória, roteamento por dupla, gate por custo do erro). Lados do gate (§1d): dono, chat, 2026-11-28, questionário, respostas 'Runbook vai ser um bot com vps e revisão vai ser agente', 'Só o terceiro é seu', 'Erro caro se o caso é de agente' e 'Os 60, antes das leituras'. Onda 2e (§1b, fim): dono, chat, 2026-12-02, dois questionários sobre os 14 erros caros da medição 6, respostas 'Lado da maioria', 'Bug visível é DEFEITO', 'Implementador entrega', 'Planejador do nó', 'Veículo técnico é do agente' e 'Rotulei errado: é agente'. v15 (§2): dono, chat, 2026-12-02, 'Sim, faz a v15'."
 atualizado: "2026-11-28"
 ---
 # D-2026-11-27-MATRIZ-DE-ACHADOS
 
 **Estado:** `decided` quanto à matriz (texto do dono, §1). A integração com a
 [D-2026-11-25-MATRIZ-DE-LACUNAS](D-2026-11-25-MATRIZ-DE-LACUNAS.md) é aditiva (§3) e o que fica para o dono está em §4.
-Implementação: `scripts/lacunas.mjs` v14 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
+Implementação: `scripts/lacunas.mjs` v15 (`tipar`, `reescrever`, `list --tipo`, contagem `sem tipo` e `R1 ✗` no `pulso`), testes em
 `scripts/lacunas-achado.test.mjs`.
 
 **Por quê:** a matriz de 25/11 mede o tamanho do dano (gravidade, exposição, detecção) e deriva a prioridade, mas a
@@ -263,21 +263,26 @@ item). O que é do script entrou na v14 (§2): a prova só nos tipos que leem c�
 ### Onda 2e (dono, chat, 2026-12-02, dois questionários sobre os 14 erros caros da medição 6)
 
 Feita depois da medição 6 (§1d), que encerrou o congelamento. O dono viu cada grupo de erros caros com o que os leitores
-leram e escolheu, nas seis perguntas, a opção estrutural. Ainda não está no script (a v14 segue a mesma).
+leram e escolheu, nas seis perguntas, a opção estrutural. O que é do script entrou na v15 (§2): o roteamento pelo lado
+da maioria, o defeito visível sem trecho e o planejador do nó. O resto é regra de leitura.
 
 - **Três discordando: decide o lado da maioria (72d3, 990d, 28b7, e917, 6bcd, c057, a62d).** Emenda o desenho da
   medição 6 (§1d, item 2). Com dois ou três leitores no lado agente, o achado vai a um agente de investigação, que escolhe
   o dono e anota. Sobe ao dono só com dois ou três leitores no lado dele.
 - **Bug visível é DEFEITO (0ba1, c5a6).** Erro que o usuário vê na tela (ação que termina em erro, campo que se apaga
   sozinho) é DEFEITO e vai ao implementador, mesmo sem linha da base que o cubra. PROPOSTA fica para comportamento novo.
+  Emenda a tabela 2 ("defeito exige trecho") só para o bug visível: no lugar do trecho, o que o usuário vê e a busca.
 - **Peça que um BRIEF ratificado nomeia vai ao implementador (24af, 0e31).** É AUSÊNCIA ou SEM PROVA com `entrega:`,
   mesmo sem BRIEF próprio da tela. PROPOSTA só quando nenhum BRIEF a nomeia. Estende a "A P2 lê a peça que o trecho nomeia"
   da onda 2d às peças que o BRIEF deixa como lacuna para outro incremento.
 - **Decisão que o achado manda ao nó vai ao planejador do nó (4633).** Com a decisão de base escrita (aqui, a guarda do
   A1 da D-2026-11-22) e o nó nomeado no achado, o planejador decide e anota no BRIEF; só fork novo sobe ao dono. Não vai
-  ao PO nem à revisão depois dele.
+  ao PO nem à revisão depois dele. Emenda o RF-08 da proposta D4–D5 e a tabela 3 da referência aberta, quando a
+  decisão-base está escrita e o nó está nomeado.
 - **Veículo técnico é ESCOLHA do agente (36c5).** Quando o BRIEF fixa a regra (o quê) e falta só como ela chega à
   instância (sync, migração, rollout), o agente decide e anota. REFERÊNCIA ABERTA fica para a regra de negócio que falta.
+  Emenda o RF-08 da referência aberta técnica (C4 a partir do D3) para o veículo: ele é ESCOLHA em qualquer
+  reversibilidade.
 - **Rotulagem corrigida (e378).** O dono confirmou que rotulou errado: o nó NFSE-PAULISTANA tem EXECUTA de 24/11 e o
   adaptador é peça nomeada no BRIEF, lado agente. A correção vem depois das leituras e não muda o resultado registrado da
   medição 6 (§1d), que segue contra a rotulagem dada antes delas.
@@ -561,6 +566,9 @@ sem as saídas de A e B, com o mesmo `INSTRUCOES.md`.
   acima do teto. O PO é o dono final dos 3 acertos do lado do dono (4039, 8d67, bf10) e de 4 dos caros; o desacordo
   entre a rotulagem e os leitores no PO é de critério (quando o PO decide), não de leitura, e a matriz congelada não o
   resolve. Divergência vai a este relatório, não à matriz (congelamento acima).
+- **Código que rodou:** o comparador importa `scripts/lacunas.mjs` desta worktree, e o sha256 dele não fixa o script. A
+  medição 6 rodou sobre o `lacunas.mjs` do commit `2155cdee1` (v14). Com a v15, o mesmo comparador grava um
+  `resultado6.json` idêntico byte a byte ao de 02/12: nenhum achado da amostra usa os campos novos.
 
 ## 2. Como o script grava
 
@@ -599,6 +607,18 @@ sem as saídas de A e B, com o mesmo `INSTRUCOES.md`.
   na v13. A suspeita vai à investigação só nos três tipos que a exigem. **Leitura do agente:** norma não salva (fora da
   tabela do `MANIFEST`) ou fonte externa não é trecho de referência aberta, proposta nem escolha; esses tipos se gravam
   sem trecho, com `--pergunta` e `--busca`, até o texto entrar em `fontes-oficiais/` (L-20261128-222456-e3f2).
+- **v15 (§1b onda 2e):** `ladoDoDono(dono)` diz o lado de cada dono derivado pelo §1d (planejador do nó e `recusado`
+  são agente) e recusa dono sem lado conhecido; `rotearLeituras([A, B, C])` aplica a dupla, o desempate e, com os três
+  diferentes, o lado da maioria (dois ou três do lado agente → investigação; ao dono só com dois ou três do lado dele).
+  As próximas medições importam as duas em vez de copiar a tabela. `--visivel "<o que o usuário vê>"` só em defeito:
+  troca `--fonte`/`--trecho` e exige `--busca`; a prova segue exigida. `--no-planejador <NÓ>` em proposta ou referência
+  aberta, com `--no-planejador-trecho` (e `--no-planejador-fonte`, ou `--fonte`; `--no-planejador-ref` para outra
+  branch) da decisão-base, conferido pela R1 (falhou → recusa); não se soma ao `--decisor`; o dono derivado vira
+  `planejador do nó <NÓ>` e vence a proposta D4–D5 e a tabela 3. **Leituras do agente:** a busca no defeito visível
+  (a onda 2 já pede busca antes de todo "não" da P1, e sem ela o campo viraria atalho para não procurar o trecho); o
+  planejador aceito também na referência aberta, não só na proposta (a resposta do dono fala da decisão que o achado manda
+  ao nó, qualquer que seja o tipo). A peça nomeada por BRIEF (AUSÊNCIA ou SEM PROVA com `entrega:`) e o veículo técnico
+  (ESCOLHA) já se gravam como na v14: são regra de leitura.
 - **R1** é do script: `tipar` procura o trecho literal no arquivo da fonte (só o espaço em branco colapsa) e grava
   `conferido: true | false | "externo"` (fonte fora do repositório). Referência que vive noutra branch leva `ref` e é
   lida com `git show ref:fonte`. O `pulso` conta os `R1 ✗`.
@@ -659,5 +679,6 @@ e a matriz nova não fala de prioridade.
   dono está no §1d. Segue a regra: nenhuma retipagem da caixa.
 - Onda 2e decidida pelo dono em 02/12 (questionários sobre os 14 erros caros da medição 6; §1b, fim); e378 com a
   rotulagem corrigida pelo dono depois das leituras (não muda o resultado da medição 6).
-- **Próximo:** a onda 2e no script (v15: o roteamento dos três discordando pelo lado da maioria e o que for do `tipar`),
-  e uma nova medição só com achados que nenhuma das seis viu. As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.
+- Onda 2e no script em 02/12: v15 (§2); a cópia global segue na v14 até o merge (sem `instalar`).
+- **Próximo:** uma nova medição só com achados que nenhuma das seis viu, com o `INSTRUCOES.md` levando a onda 2e literal
+  e o comparador importando `rotearLeituras` e `ladoDoDono`. As células 1be4, b70f, 26dd, df4e e 82c3 seguem pendentes.

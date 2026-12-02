@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, maisRestritivo, paradas, prioridade, reescrever, tipar, validarAchado } from './lacunas.mjs';
+import { adicionar, atrasada, conferirTrecho, dividir, donoDoAchado, ladoDoDono, maisRestritivo, paradas, prioridade, reescrever, rotearLeituras, tipar, validarAchado } from './lacunas.mjs';
 
 const nova = () => mkdtempSync(join(tmpdir(), 'lacunas-achado-'));
 const eixos = { dominio: 'contabil', gravidade: 'G2', exposicao: 'E1', deteccao: 'ruidoso', certeza: 'verificado' };
@@ -294,4 +294,61 @@ test('onda 2d: prova só nos tipos que leem código; norma não salva não é tr
   const sem = tipar(l.id, { tipo: 'referencia-aberta', assunto: 'C3', pergunta: 'a lei manda a linha?', busca: 'decisoes/ adr/', motivo: 'x' }, dir, new Date(), raiz);
   assert.match(sem.achado.dono, /^agente \(parecer/, 'sem trecho, o dono sai da tabela 3');
   assert.equal(tipar(l.id, { ...ra, nivel: 'brief' }, dir, new Date(), raiz).achado.dono.startsWith('agente (parecer'), true, 'o BRIEF como decisão segue valendo');
+});
+
+test('onda 2e: todo dono tem lado; três discordando vão ao lado da maioria', () => {
+  const casos = [
+    [{ tipo: 'defeito', prova: 'suspeita' }, 'agente'], [{ tipo: 'defeito', prova: 'apontado' }, 'agente'],
+    [{ tipo: 'sem-prova', prova: 'apontado', bloqueio: 'insumo:PVA' }, 'agente'], [{ tipo: 'sem-prova', prova: 'apontado', bloqueio: 'nenhum' }, 'agente'],
+    [{ tipo: 'proposta', reversibilidade: 'D4' }, 'dono'], [{ tipo: 'proposta' }, 'dono'], [{ tipo: 'escolha' }, 'agente'],
+    [{ tipo: 'verificado' }, 'agente'], [{ tipo: 'triagem' }, 'dono'],
+    [{ tipo: 'referencia-aberta', decisor: 'contador' }, 'dono'], [{ tipo: 'referencia-aberta', assunto: 'C3' }, 'agente'],
+    [{ tipo: 'referencia-aberta', assunto: 'C5' }, 'dono'], [{ tipo: 'referencia-aberta', assunto: 'C4', reversibilidade: 'D1' }, 'agente'],
+    [{ tipo: 'referencia-aberta', assunto: 'C4', reversibilidade: 'D5' }, 'agente'], [{ tipo: 'referencia-aberta', assunto: 'C4' }, 'dono'],
+    [{ tipo: 'referencia-aberta', assunto: 'C1' }, 'dono'], [{ tipo: 'proposta', reversibilidade: 'D5', planejador: { no: 'EFD-REINF' } }, 'agente'],
+  ];
+  for (const [a, lado] of casos) assert.equal(ladoDoDono(donoDoAchado(a)), lado, JSON.stringify(a));
+  assert.equal(ladoDoDono('recusado'), 'agente');
+  assert.throws(() => ladoDoDono('alguém novo'), /sem lado conhecido/, 'retorno novo sem lado é erro, não palpite');
+  const imp = 'implementador', teste = 'agente de teste', po = 'PO (dono)', tela = 'dono (pergunta com a tela)';
+  assert.deepEqual(rotearLeituras([po, po]), { dono: po, via: 'dupla' });
+  assert.equal(rotearLeituras([po, imp]).dono, null, 'sem C, o desempate fica pendente');
+  assert.deepEqual(rotearLeituras([po, imp, imp]), { dono: imp, via: 'desempate' });
+  assert.match(rotearLeituras([po, imp, teste]).dono, /^investigação .*maioria no lado agente/, '2 do lado agente → investigação');
+  assert.match(rotearLeituras([imp, teste, 'recusado']).dono, /^investigação/, '3 do lado agente → investigação');
+  assert.match(rotearLeituras([po, tela, imp]).dono, /^dono .*maioria no lado dono/, 'ao dono só com 2 do lado dono');
+  assert.equal(ladoDoDono(rotearLeituras([po, imp, teste]).dono), 'agente');
+  assert.equal(ladoDoDono(rotearLeituras([po, tela, imp]).dono), 'dono');
+});
+
+test('onda 2e: bug visível é defeito sem linha da base, com --visivel e --busca; a prova segue', () => {
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado' }), /--visivel e --busca/);
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado', visivel: 'campo marca não encontrado' }), /exige --busca/);
+  assert.throws(() => validarAchado({ tipo: 'defeito', visivel: 'x', busca: 'decisoes/' }), /--prova/, 'a prova segue exigida');
+  for (const tipo of ['ausencia', 'sem-prova', 'proposta']) {
+    assert.throws(() => validarAchado({ tipo, ...(tipo === 'proposta' ? {} : { prova: 'apontado' }), visivel: 'x', busca: 'decisoes/' }), /só vale em defeito/, tipo);
+  }
+  assert.throws(() => validarAchado({ tipo: 'defeito', prova: 'apontado', visivel: true, busca: 'b' }), /o que o usuário vê/);
+  const a = validarAchado({ tipo: 'defeito', prova: 'apontado', visivel: 'o campo limpa o valor enquanto o catálogo carrega', busca: 'BC-10 BC-11 decisoes/' });
+  assert.equal(a.dono, 'implementador'); assert.equal(a.referencia, undefined); assert.match(a.busca, /BC-10/);
+  const dir = nova(), raiz = repo(); const l = adicionar(bug, dir);
+  const t = tipar(l.id, { tipo: 'defeito', prova: 'apontado', visivel: 'botão excluir leva a 409', busca: 'BC-10', motivo: 'x' }, dir, new Date(), raiz);
+  assert.equal(t.achado.visivel, 'botão excluir leva a 409');
+  const com = validarAchado({ tipo: 'defeito', prova: 'apontado', fonte: 'docs/brief.md', trecho: 'o saldo' });
+  assert.equal(com.busca, undefined, 'com trecho, nada muda');
+});
+
+test('onda 2e: decisão mandada a um nó vai ao planejador do nó, com a decisão-base conferida', () => {
+  const base = { tipo: 'proposta', busca: 'decisoes/ adr/', noPlanejador: 'EFD-REINF', noPlanejadorFonte: 'docs/brief.md', noPlanejadorTrecho: 'o saldo soma o sinal' };
+  assert.match(validarAchado(base).dono, /^planejador do nó EFD-REINF/);
+  assert.match(validarAchado({ ...base, reversibilidade: 'D5' }).dono, /^planejador do nó/, 'vence o RF-08 da proposta D4/D5');
+  assert.match(validarAchado({ ...base, tipo: 'referencia-aberta', assunto: 'C3', pergunta: 'canal muda valor fiscal?' }).dono, /^planejador do nó/);
+  assert.throws(() => validarAchado({ ...base, noPlanejadorTrecho: undefined }), /--no-planejador-trecho/);
+  assert.throws(() => validarAchado({ ...base, noPlanejador: true }), /exige o nó/);
+  assert.throws(() => validarAchado({ ...base, tipo: 'escolha' }), /só vale em proposta ou referência aberta/);
+  assert.throws(() => validarAchado({ ...base, tipo: 'referencia-aberta', assunto: 'C1', pergunta: 'p', decisor: 'contador', decisorTrecho: 'o contador', decisorFonte: 'x.md' }), /não se somam/);
+  const dir = nova(), raiz = repo(); const l = adicionar(bug, dir);
+  const ok = tipar(l.id, { ...base, motivo: 'x' }, dir, new Date(), raiz);
+  assert.equal(ok.achado.planejador.conferido, true); assert.equal(ladoDoDono(ok.achado.dono), 'agente');
+  assert.throws(() => tipar(l.id, { ...base, noPlanejadorTrecho: 'texto que não está lá', motivo: 'x' }, dir, new Date(), raiz), /não conferido/);
 });
