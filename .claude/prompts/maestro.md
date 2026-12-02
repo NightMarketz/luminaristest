@@ -119,7 +119,9 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
   (`list --paradas`): id · estado · dias no estado · motivo (sem vaga, espera o pai, aguarda PR, aguarda resposta).
   **Conferir** (`sincronizar`): id · PR · o que o diff mostrou.
 - LOTE VERMELHO para eu aprovar: número · título · motivo do vermelho · CI · revisor (veredito e rodada 1–3;
-  "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número. Abaixo de cada PR,
+  "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número, no chat desta sessão:
+  o merge de vermelho só sai com a minha frase aqui; item `aprovar-merge` respondido na fila do dono só informa
+  (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3 item 7). Abaixo de cada PR,
   um achado por linha: id (`A` introduzido, `P` pré-existente) · `arquivo:linha` · classe · destino (corrigido ·
   estava errado · era intencional · não importava; vazio enquanto não se sabe).
 - Perguntas pendentes (se não perguntei ainda).
