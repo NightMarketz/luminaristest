@@ -11,12 +11,24 @@ interface DynTable {
   schema?: unknown;
 }
 
+/** Campos que o formulário de tarefa do lead informa; o resto (`status`, `leadId`, `order`) é do hook. */
+export interface LeadTaskInput {
+  name: string;
+  date: string;
+  priority: string;
+  assigneeId: string | null;
+}
+
 export interface LeadTasksState {
   loading: boolean;
   error: string | null;
   tasks: CrmRecord[];
   tasksTableId: string | null;
   reload: () => Promise<void>;
+  /** Cria a tarefa do lead em "To Do". Não recarrega: a tela pede `reload`. */
+  createTask: (input: LeadTaskInput) => Promise<unknown>;
+  /** Troca o status da tarefa (concluir/reabrir). Não recarrega: a tela pede `reload`. */
+  setTaskStatus: (taskId: string, status: string) => Promise<unknown>;
 }
 
 // Status ordering for the secondary sort (open work first, Done last).
@@ -31,7 +43,10 @@ const STATUS_ORDER: Record<string, number> = {
  * Loads the `tasks` table (resolved by stable `internalName`, never by index),
  * fetches all rows and narrows them to a single lead. Sorted by due date (`date`)
  * ascending, then by status so open work surfaces first. Returns the resolved
- * table id so the panel can create/update records via the generic service.
+ * table id (the panel gates its form on it) and the write actions.
+ *
+ * Escritas (`createTask`, `setTaskStatus`): devolvem a Promise do serviço e não guardam `saving`
+ * (BRIEF §5.2) — o "ocupado" da tela é por linha e cobre também a recarga.
  */
 export function useLeadTasks(leadId: string): LeadTasksState {
   const [loading, setLoading] = useState(true);
@@ -86,5 +101,31 @@ export function useLeadTasks(leadId: string): LeadTasksState {
       });
   }, [rows, leadId]);
 
-  return { loading, error, tasks, tasksTableId, reload };
+  const createTask = useCallback(
+    async ({ name, date, priority, assigneeId }: LeadTaskInput) => {
+      if (!tasksTableId) throw new Error('tasks table not installed');
+      return DynamicTableService.createRecord(tasksTableId, {
+        data: {
+          name,
+          status: 'To Do',
+          date,
+          priority,
+          assigneeId,
+          leadId,
+          order: 0,
+        },
+      });
+    },
+    [tasksTableId, leadId],
+  );
+
+  const setTaskStatus = useCallback(
+    async (taskId: string, status: string) => {
+      if (!tasksTableId) throw new Error('tasks table not installed');
+      return DynamicTableService.updateRecord(tasksTableId, taskId, { data: { status } });
+    },
+    [tasksTableId],
+  );
+
+  return { loading, error, tasks, tasksTableId, reload, createTask, setTaskStatus };
 }

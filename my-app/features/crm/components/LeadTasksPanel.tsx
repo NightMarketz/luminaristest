@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { useLeadTasks } from '../hooks/useLeadTasks';
 import { useActorNames } from '../hooks/useActorNames';
@@ -35,12 +34,12 @@ function PriorityBadge({ priority }: { priority: string }) {
 /**
  * Real CRM tasks for a single lead, rendered inside the Lead360 modal. Lists
  * the lead's tasks (toggle Done, priority, due date, owner) and offers inline
- * creation. All persistence goes through the generic DynamicTableService — no
- * bespoke table, modal-not-route, service layer only.
+ * creation. All persistence goes through the `useLeadTasks` actions — no
+ * bespoke table, modal-not-route.
  */
 export function LeadTasksPanel({ leadId, onChanged }: LeadTasksPanelProps) {
   const { t } = useTranslation('crm');
-  const { loading, error, tasks, tasksTableId, reload } = useLeadTasks(leadId);
+  const { loading, error, tasks, tasksTableId, reload, createTask, setTaskStatus } = useLeadTasks(leadId);
 
   const { actors, actorName, schema } = useActorNames(tasksTableId, 'assigneeId');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -70,7 +69,7 @@ export function LeadTasksPanel({ leadId, onChanged }: LeadTasksPanelProps) {
     setBusyId(taskId);
     setActionError(null);
     try {
-      await DynamicTableService.updateRecord(tasksTableId, taskId, { data: { status: nextStatus } });
+      await setTaskStatus(taskId, nextStatus);
       await reload();
       onChanged?.();
     } catch (err) {
@@ -99,17 +98,7 @@ export function LeadTasksPanel({ leadId, onChanged }: LeadTasksPanelProps) {
     setSubmitting(true);
     setFormError(null);
     try {
-      await DynamicTableService.createRecord(tasksTableId, {
-        data: {
-          name,
-          status: 'To Do',
-          date: formDate,
-          priority: formPriority,
-          assigneeId: formAssignee || null,
-          leadId,
-          order: 0,
-        },
-      });
+      await createTask({ name, date: formDate, priority: formPriority, assigneeId: formAssignee || null });
       resetForm();
       setCreating(false);
       await reload();
