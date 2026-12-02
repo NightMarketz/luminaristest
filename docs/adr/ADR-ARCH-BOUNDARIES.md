@@ -131,6 +131,10 @@ hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW
   `to` = `^lib/services/` com `dependencyTypesNot: ['type-only']`. `import type { X }` e `import { type X }` saem
   `type-only` e ficam livres; import misto (`import { svc, type X }`) é aresta de valor. `components/` compartilhado
   fica com a `U8` do `ADR-MODULE-BOUNDARIES`.
+- **Limite da regra** (declarado no BRIEF, F-VH-1 b): a isenção do hook é pelo nome do arquivo. O Contrato §3 põe o
+  hook em `features/<x>/**` fora de pasta `components/`; um `use<Nome>.ts(x)` dentro de `components/` ou de `pages/`
+  passa no gate. Em 01/12, 34 hooks importam serviço por valor e nenhum está nesses dois lugares. O `depcruise` vê
+  arquivo, não símbolo: tela que importe função comum exportada de um `use*.ts` também passa.
 - **Baseline antes/depois** (`main` em `dc761644c`): 23 → **187**. `U10`: 0 → **164 arestas em 122 arquivos**. `U2` 1,
   `U3` 18 e `U7` 4 não mudam; o diff do baseline só acrescenta entradas `U10` (1476 linhas a mais, 0 a menos).
   `features/dev/seed/**` não é isento (F-VH-3 a): a aresta dele está no baseline.
@@ -144,6 +148,8 @@ hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW
   - o mesmo import num auxiliar novo `features/crm/plantioU10.ts` (fora de `components/`) → exit 1, mesma regra;
   - `import type { KitInstallationView } from '../lib/services/accountingKit.service'` em `pages/index.tsx` → exit 0;
     na forma `import { type KitInstallationView }` → exit 0;
+  - import misto `import { accountingKitService, type KitInstallationView }` em `pages/index.tsx` → exit 1,
+    `error U10-view-via-hook: pages/index.tsx → lib/services/accountingKit.service.ts`;
   - contraprova: o import de valor num hook novo `features/crm/usePlantioU10.ts` → exit 0 (e
     `features/accounting/hooks/useUnitKit.ts`, que já importa serviço, não tem entrada no baseline).
 - **Trava do "só encolhe" (F-VH-4 a):** `scripts/baseline-so-encolhe.mjs`, passo "Baseline da U10 só encolhe" no job
