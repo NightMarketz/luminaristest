@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { DynamicTableService } from '../../lib/services/dynamic-table.service';
+import { useDashboardSidebar, type SidebarCategory } from './hooks/useDashboardSidebar';
 import { IconType } from 'react-icons';
 import {
   MdStorefront,
@@ -24,15 +24,6 @@ import {
 import { HiOutlineTrash } from 'react-icons/hi';
 import { useTranslation } from 'next-i18next';
 import { useConfirmModal } from '@/components/ui/feedback/useConfirmModal';
-
-// Define o tipo de dados que esperamos da nossa API
-interface SidebarCategory {
-  key: string;
-  displayName: string;
-  i18nKey?: string;
-  icon?: string;
-  count: number;
-}
 
 // Define as props que o componente receberá
 interface DashboardSidebarProps {
@@ -70,11 +61,9 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
   const { t } = useTranslation('common');
   const { confirmNode, confirm } = useConfirmModal();
-  const [categories, setCategories] = useState<SidebarCategory[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // a carga das categorias (API + padrão que falta) e a exclusão do sistema são do hook
+  const { categories, isLoading, error, reload, deleteSystem } = useDashboardSidebar(DEFAULT_CATEGORIES);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Em tela estreita (w-64 = 256 px de 375) a barra nasce recolhida.
@@ -100,36 +89,6 @@ export function DashboardSidebar({
     });
   }, []);
 
-  useEffect(() => {
-    async function fetchSidebarData() {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const result = await DynamicTableService.getSidebar();
-
-        // Merge API categories with Defaults
-        const apiCategories = result.data as SidebarCategory[];
-        const existingKeys = new Set(apiCategories.map(c => c.key));
-
-        // Add defaults only if they don't exist in API response
-        const newCategories = [...apiCategories];
-        DEFAULT_CATEGORIES.forEach(def => {
-          if (!existingKeys.has(def.key)) {
-            newCategories.push(def);
-          }
-        });
-
-        setCategories(newCategories);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load sidebar');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchSidebarData();
-  }, [reloadKey]);
-
   const handleDeleteSystem = useCallback(async () => {
     if (isDeleting) return;
     await confirm({
@@ -138,7 +97,7 @@ export function DashboardSidebar({
       onConfirm: async () => {
         try {
           setIsDeleting(true);
-          await DynamicTableService.deleteSystem();
+          await deleteSystem();
           window.location.href = '/dashboard/setup';
         } catch {
           // Error already handled automatically by apiClient.
@@ -147,7 +106,7 @@ export function DashboardSidebar({
         }
       },
     });
-  }, [isDeleting, t, confirm]);
+  }, [isDeleting, t, confirm, deleteSystem]);
 
   if (isLoading) {
     return <div className={`p-4 ${isCollapsed ? 'w-20' : 'w-64'} transition-all text-gray-500 dark:text-gray-400`}>{t('loading')}...</div>;
@@ -159,7 +118,7 @@ export function DashboardSidebar({
         <p role="alert" className="text-sm text-red-500">{t('errorLoading')}</p>
         <button
           type="button"
-          onClick={() => setReloadKey((k) => k + 1)}
+          onClick={() => reload()}
           className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100 dark:border-neutral-700 dark:text-gray-200 dark:hover:bg-neutral-800"
         >
           {t('try_again', 'Try again')}
