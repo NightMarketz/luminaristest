@@ -6,7 +6,8 @@
 - **Emenda de 02/12/2026:** o §1.4 errou sobre o `getServerSideProps` (corrigido lá). O dono escolheu **"Emendar o Contrato"** (chat, 02/12/2026): o Contrato §3 passa a nomear um carregador de servidor. A direção foi ratificada primeiro; a forma é o fork **F-VH-8 (§7), RATIFICADO em 02/12/2026** (dono, chat: "Ratifico as quatro"). No mesmo dia o dono decidiu entre este carregador, em `features/`, e um em `lib/` que a fase 1 já tinha commitado (`3a5b63f3f`, #1475): **"Vale o F-VH-8"**. Itens novos: `P0-13` e `F1-4` (§6); contrato no §5.4.
 - **Fork F-VH-9 (§7): aberto e RATIFICADO em 02/12/2026.** Fechar no gate o caminho tela → módulo de `lib/` → serviço, que a `U10` não vê. O dono abriu o fork (chat: **"Sim, abre o fork"**) e, perguntado "Ratifica as recomendadas do F-VH-9 (9.1 a 9.4)?", respondeu **"Ratifico as quatro"**. Valem 9.1 (a), 9.2 (b), 9.3 (a) e 9.4 (a): a `U10` passa a cobrar `lib/` fora de `lib/services`, com o provedor de contexto isento (164 → 165 no baseline). Itens novos no §6: `P0-14` (no #1474; texto final no §5.5) e `F2-FETCH` (fase 2). **`P0-14`: escrito em 02/12/2026** (dono, chat: **"Executa o P0-14"**), no commit `3cca8325f` do #1474; a medição confirmou 164 → 165, e a `integration/view-via-hook-borda` avançou até essa ponta por push direto em fast-forward, que a proteção da branch aceitou. O risco de o #1474 ser mergeado sem o item acabou. **`F2-FETCH`: não é desta sessão.** A sessão da fase 1 relatou que o dono escreveu no chat dela "Ratifico as recomendadas do F-VH-9, executa a fase 2"; é relato de outra sessão, que esta não conferiu, e a fase 2 roda em sessão própria.
 - **Registro de 02/12/2026, depois da fase 2 (#1478).** Três das quatro "Lacunas de spec" do corpo do #1478 estão escritas no §6. As respostas do dono vieram por relato da sessão "Luminaris skills audit"; esta sessão não leu o chat dele, e nenhuma resposta traz "executa". (1) Export puro de `lib/services` repassado por hook: fica como contenção, e o BRIEF ganha o item `INV-PUROS` (inventário e proposta de destino; §6, item 13). (2) Numeração da fase 2: `F2-1..F2-23` mais `F2-FETCH`, não `F2-26`; o recorte é o do baseline na ponta da fase 1 (§6, item 10). (3) `finance/services/FinanceService.ts`: item novo `BORDA-FINSVC`, em commit próprio na integração depois do #1478 (§6, item 14). A quarta (regra da linha "Forma:" dos hooks) não foi ratificada naquela hora e virou o fork F-VH-10 (linha abaixo). Este parágrafo é o estado na hora do registro: o "executa" de `INV-PUROS` e de `BORDA-FINSVC` e a ratificação do F-VH-10 vieram depois, no mesmo dia.
-- **Fork F-VH-10 (§7): aberto e RATIFICADO em 02/12/2026.** Tipos de hook: o que cada um faz, para que serve e a forma dele em cada pasta. O dono mandou abrir (chat, 02/12/2026, por relato da sessão "Luminaris skills audit": **"Sim, abre"**, à pergunta "O planejamento abre o fork dos tipos de hook antes da fase 3?"). No mesmo dia respondeu as cinco escolhas pelo questionário daquela sessão (relato; esta sessão não leu o chat dele): 10.1 (a) **"Catálogo fechado"**, 10.2 (a) em etapas **"União, da fase 3"**, 10.3 (b) **"Dono da janela"**, 10.4 (a) **"Tipo aceito com condições"** e 10.5 (b) em etapas **"Texto + gate, em etapas"**. No mesmo questionário deu "executa" a `INV-PUROS`, `BORDA-FINSVC`, `TIPOS-CONTRATO` e `TIPOS-LINHAS`. Perguntas e rótulos literais no bloco de ratificação do fork (§7). A fase 3 em diante segue sem "executa"; o #1474, o #1475 e o #1478 não mudam.
+- **Fork F-VH-10 (§7): aberto e RATIFICADO em 02/12/2026.** Tipos de hook: o que cada um faz, para que serve e a forma dele em cada pasta. O dono mandou abrir (chat, 02/12/2026, por relato da sessão "Luminaris skills audit": **"Sim, abre"**, à pergunta "O planejamento abre o fork dos tipos de hook antes da fase 3?"). No mesmo dia respondeu as cinco escolhas pelo questionário daquela sessão (relato; esta sessão não leu o chat dele): 10.1 (a) **"Catálogo fechado"**, 10.2 (a) em etapas **"União, da fase 3"**, 10.3 (b) **"Dono da janela"**, 10.4 (a) **"Tipo aceito com condições"** e 10.5 (b) em etapas **"Texto + gate, em etapas"**. No mesmo questionário deu "executa" a `INV-PUROS`, `BORDA-FINSVC`, `TIPOS-CONTRATO` e `TIPOS-LINHAS`. Perguntas e rótulos literais no bloco de ratificação do fork (§7). Depois o dono escreveu no chat desta sessão: **"Ratifico as cinco"** (02/12/2026), lido como as cinco escolhas do F-VH-10 nas opções recomendadas. A fase 3 em diante segue sem "executa"; o #1474, o #1475 e o #1478 não mudam.
+- **Itens do "executa" de 02/12, feitos neste BRIEF:** `INV-PUROS` (§5.6), `TIPOS-CONTRATO` (§5.2, com o texto para o Contrato no §5.2.6), `TIPOS-LINHAS` (§5.7) e a medida do `TIPOS-PASTA` (§5.8). **Dois forks novos, com RATIFICAÇÃO PENDENTE (§7):** F-VH-11 (a regra do `TIPOS-PASTA` põe 3 arestas a mais na `U10`, e a trava do F-VH-4 reprova baseline que cresce) e F-VH-12 (onde mora o módulo puro que sai de `lib/services`). Código e contrato não são desta sessão: primeiros comandos no §12.
 
 ## TLDR (2 linhas)
 
@@ -184,7 +185,7 @@ A `U10` entra em `forbidden` de `my-app/.dependency-cruiser.cjs`. Nada mais muda
 
 ### 4.1 Forma do hook (contrato de saída, §5.2) e regra de corte
 
-Cada item de fase é **um arquivo de tela** (ou um grupo que divide o mesmo hook) e vira **um commit** com o id do item no título. O commit: cria ou estende o hook em `features/<x>/hooks/`, troca a chamada na tela pelo hook, **remove do baseline as arestas daquele arquivo** e ajusta o teste da tela se ele mocava o serviço por um caminho que mudou. Sem mudança de comportamento: nenhuma rota, DTO, texto ou layout muda.
+O tipo do hook, a forma e a pasta saem do catálogo do §5.2 (F-VH-10): hook que não cabe em tipo nenhum é lacuna de spec, e a sessão pausa. Cada item de fase é **um arquivo de tela** (ou um grupo que divide o mesmo hook) e vira **um commit** com o id do item no título. O commit: cria ou estende o hook em `features/<x>/hooks/`, troca a chamada na tela pelo hook, **remove do baseline as arestas daquele arquivo** e ajusta o teste da tela se ele mocava o serviço por um caminho que mudou. Sem mudança de comportamento: nenhuma rota, DTO, texto ou layout muda.
 
 ### 4.2 Fases (alcance literal; 121 arquivos, 169 arestas)
 
@@ -243,34 +244,118 @@ Seis dos sete estão em accounting. Com a `U10` na `main`, um desses PRs que acr
 
 O objeto do §3.1.
 
-### 5.2 Forma do hook (referência: `features/accounting/hooks/useUnitKit.ts`)
+### 5.2 Tipos de hook e a forma de cada um (catálogo fechado do F-VH-10; referência da leitura: `features/accounting/hooks/useUnitKit.ts`)
+
+Reescrito em 02/12/2026 pelo item `TIPOS-CONTRATO`, com as cinco opções ratificadas do F-VH-10 (§7). O texto anterior, com uma forma só (união na leitura, `saving` na escrita), está no histórico deste arquivo até o commit `cb79955a6`. As linhas "Forma:" dos hooks das fases 1 e 2 citam "BRIEF §5.2": a referência continua valendo, e o §5.7 diz o que cada uma vira.
 
 O repo não usa `react-query` nem `swr`: o hook é `useState` + `useEffect` + `useCallback`, com guarda de "só a última carga vale".
+
+**Regra do catálogo (10.1 (a)).** Todo hook de `my-app` é de um dos sete tipos abaixo. Hook que cabe num tipo não declara nada. A linha "Forma:" do cabeçalho fica só para o hook que desvia da forma do seu tipo, e diz o motivo. Hook que não cabe em tipo nenhum é lacuna de spec: a sessão registra e pausa, não inventa tipo. Nada confere o tipo nem a forma por máquina; é item de revisão.
+
+| Tipo | O que faz | Para que serve | Forma |
+|---|---|---|---|
+| **Leitura** | Chama o serviço ao montar ou quando a chave muda, guarda o resultado, descarta a resposta atrasada e oferece recarga | A tela mostra dado do servidor sem chamar serviço nem guardar "carregando" e "erro" | §5.2.1 |
+| **Leitura com ações** | O mesmo, mais as escritas sobre o dado que carregou | Uma lista ou painel que a própria tela altera | A leitura pelo §5.2.1 e cada escrita pelo §5.2.2 |
+| **Ação com estado** | Escreve quando a tela pede e guarda o "ocupado" | Botão ou formulário que trava enquanto envia | §5.2.2 |
+| **Ação sem estado** | Devolve funções estáveis que chamam o serviço; não guarda nada | A tela dispara uma escrita ou uma consulta num clique, ou dentro do próprio efeito, e cuida ela mesma do "ocupado" | §5.2.3 |
+| **Composição** | Junta outros hooks, soma os estados deles e acrescenta uma ação | Uma view que precisa de tabela, relações e uma escrita num lugar só | Objeto com os campos dos hooks que usa; cada parte segue a forma do seu tipo |
+| **Estado de tela** | Guarda filtro, ordenação e página; recebe o dado pronto. Não importa serviço | Tirar da View a lógica de interação | Livre |
+| **Infra** | Tema, tradução, foco, guarda de requisição, sensores. Não importa serviço | Comportamento comum a várias telas | Livre |
+
+Sobre a composição: nenhuma das cinco escolhas fixa forma própria para ela. "Cada parte segue a forma do seu tipo" é a leitura desta sessão de "a Tabela 1, com a forma que o 10.2 a 10.4 fixarem" (**inferido**).
+
+#### 5.2.1 Leitura: união (10.2 (a), em etapas)
 
 ```ts
 // features/<x>/hooks/use<Nome>.ts
 import { xService, type XView } from '../../../lib/services/x.service';
 
-// Leitura: um membro por estado (estreita com `&`).
 export type XState =
   | { state: 'loading' }
   | { state: 'error'; error: string }
-  | { state: 'loaded'; data: XView };
+  | { state: 'loaded'; data: XView; reloading?: boolean };
 
 export function useX(id: string, opts?: { enabled?: boolean }): XState & { reload: () => void };
+```
 
-// Escrita: a ação devolve a Promise; a tela decide toast e fechamento de modal.
+- O discriminante é `state`. Os membros mínimos são `loading`, `error` e `loaded`.
+- Membro a mais é permitido quando a tela tem um estado a mais (`none`, `idle`).
+- O nome do campo do dado é livre (`data` no esboço).
+- Recarregar dado já carregado fica em `loaded`, com `reloading` opcional. É o que mantém a lista anterior na tela.
+- `reload` fica fora da união.
+- **Desvios aceitos, com a linha "Forma:":** hook que guarda mais de um recurso independente; e valor direto, com um padrão enquanto carrega, quando a tela não tem estado de carga nem de erro (`useInstalledCrmModules`).
+- "A tela já lia assim" deixa de ser motivo para hook novo.
+- **Em etapas:** vale para hook de leitura criado da fase 3 em diante. Os que já existem com campo solto ficam como estão, listados como conhecidos no §5.7. Converter um deles é item à parte, sem "executa".
+
+#### 5.2.2 Escrita: a ação devolve a Promise, e o indicador mora com quem é dono da janela (10.3 (b))
+
+```ts
+// A janela cobre só a chamada do hook: o hook guarda o indicador.
 export function useXActions(): {
-  saving: boolean;
+  saving: boolean;                                   // ou um por ação (`removing`, `uploading`) quando o hook separa
   create: (input: XCreateInput) => Promise<XView>;   // XCreateInput de @/types/contracts/<domínio>/*.gen.ts
   remove: (id: string) => Promise<void>;
 };
+
+// A janela cobre mais que a chamada (recarga, fechamento, `onCreated`, por linha): a tela guarda; o hook só devolve a Promise.
+export function useXCreate(): { create: (input: XCreateInput) => Promise<XView> };
 ```
+
+- A ação sempre devolve a Promise. A tela decide aviso e fechamento de modal.
+- O hook guarda o indicador quando a janela cobre só a chamada (ou as chamadas) dele. O nome é `saving`, ou um por ação quando o hook separa.
+- A tela guarda quando a janela cobre mais que a chamada: recarga, fechamento, `onCreated`, por linha.
+- O hook não recebe da tela o que rodar depois do envio. O `afterAdvance` do `useLeadAdvance` fica como conhecido; o `useOpportunityAdvance` tem o mesmo parâmetro e a opção ratificada não o nomeia (tratado como conhecido no §5.7, **inferido**).
+
+#### 5.2.3 Ação sem estado: tipo aceito, com três condições (10.4 (a))
+
+1. **Ações nomeadas**, com entrada e saída declaradas em tipo de `@/types/contracts/**` ou da feature, não com `Parameters<…>` ou `ReturnType<…>` do serviço. Nunca o objeto do serviço.
+2. **Identidade estável:** constante do módulo ou `useCallback` com `[]`.
+3. **Guard, mapper e constante do serviço não passam por ele.** Vão para onde o `INV-PUROS` definir: o inventário está no §5.6, e o lugar é o fork F-VH-12 (§7), com ratificação pendente. Até lá esta condição diz o que não fazer, e não para onde levar.
+
+Conhecidos, sem mudança agora, por falharem na condição 1: `useRecordActions`, `useCepLookup` e `useDashboardTables` (corpo lido); `useSaleActions`, `useFieldCustomization`, `useSetupActions` e `useUserLookup` (corpo não lido).
+
+#### 5.2.4 Lugar de cada hook, por pasta (10.5 (b), parte de texto)
+
+| Pasta | O que mora ali |
+|---|---|
+| `features/<x>/hooks/` | Todo hook da feature que importa serviço (leitura, leitura com ações, ação com ou sem estado, composição), e o estado de tela da feature. **Hook novo com serviço nasce aqui** |
+| `features/dashboard/category-views/<v>/hooks/` | O par: `use<V>Data` importa serviço ou compõe quem importa; `use<V>Logic` é estado de tela e não importa serviço. O `useKanbanLogic` importa serviço e fica como conhecido |
+| `features/<x>/**` fora de `hooks/` e de `components/` | Hook sem serviço (tradução, utilitário da feature). Hook novo com serviço não nasce aqui. Os dois de `features/accounting/governance` (`useGovernedSave`, `useActiveAssignment`) ficam como conhecidos |
+| `lib/hooks` | Infra comum a mais de uma feature. O F-VH-9 9.2 (b) permite hook com serviço em `lib/`, e o F-VH-10 não mexe nisso; hoje não há nenhum |
+| `components/ui` | Comportamento de UI, sem serviço |
+| `components/widgets/*/hooks` | Não decidido aqui: é da `U8`, do `MODULE-BOUNDARIES` (§11) |
+| `features/**/components/` e `pages/` | Nenhum hook |
+
+A Tabela 2 do F-VH-10 (§7) fica como retrato de 02/12, não como regra. Hoje o gate reconhece o hook só pelo nome do arquivo: o lugar é item de revisão até a regra do `TIPOS-PASTA` entrar (medida no §5.8; segura pelo fork F-VH-11, §7).
+
+#### 5.2.5 O que vale para todos os tipos
 
 - Guarda de corrida: contador em `useRef` (como `reqRef` no `useUnitKit`) ou flag de cancelamento no cleanup do `useEffect` (FEHOOK-005 arquivada).
 - A tela não recebe o serviço por prop nem por retorno do hook.
 - O hook não importa de `components/**` nem de `pages/**` (`U4` já barra a segunda).
 - Tipos de entrada continuam vindo de `@/types/contracts/**` (`my-app/CLAUDE.md`, gates 6 a 8).
+
+#### 5.2.6 Texto para o Contrato §3 (entra em PR próprio de contrato, não neste BRIEF nem no #1474)
+
+O dono escolheu "PR próprio de contrato" (relato, §7): contra a `integration/view-via-hook-borda`, antes da fase 3. O que segue é a spec desse PR. Linhas de `.claude/skills/_ARCHITECTURE-CONTRACT.md` na ponta `3cca8325f`.
+
+**Linha 208 ("Pode").** A frase atual fica inteira e ganha, no fim, o texto por pasta:
+
+> Em `features/`, hook novo que importa serviço nasce em pasta `hooks/`: `features/<x>/hooks/` e, nas category-views, `<v>/hooks/`, onde o `use<V>Data` importa serviço e o `use<V>Logic` não. Fora de `hooks/` fica só hook sem serviço. Os que já existem fora dessa regra são conhecidos e estão listados no `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` §5.2.4.
+
+**Linha 209 ("Não pode").** Só a frase do meio muda. Hoje: "A página e a View recebem do hook o estado (`data`, `loading`, `error`) e as ações; não chamam o serviço." Passa a ser:
+
+> A página e a View recebem do hook o estado e as ações, na forma do tipo do hook, e não chamam o serviço. Os tipos e as formas são o catálogo fechado do `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` §5.2 (F-VH-10): o hook de leitura criado da fase 3 da migração em diante devolve uma união com discriminante `state` (`loading`, `error`, `loaded`); a ação devolve a Promise, e o indicador de ocupado fica com quem é dono da janela; o hook que só repassa ações tem ações nomeadas, com tipos de contrato e identidade estável. O hook que desvia da forma do seu tipo diz o motivo na linha "Forma:" do cabeçalho. O hook que não cabe em tipo nenhum é lacuna de spec.
+
+**Linha 221 ("Gate").** Não muda neste PR. A frase "o gate reconhece o hook pelo nome do arquivo, em qualquer pasta" continua verdadeira até a regra do `TIPOS-PASTA` entrar, e é o PR da regra que a troca.
+
+**Espelhos, na mesma mudança** (repetem a frase do Contrato, mais curta; não acrescentam regra):
+
+- `my-app/CLAUDE.md`, item 9: depois de "recebem do hook o estado e as ações", acrescentar "na forma do tipo do hook (catálogo no BRIEF §5.2); hook novo com serviço nasce em `features/<x>/hooks/`".
+- `docs/adr/ADR-ARCH-BOUNDARIES.md`, parágrafo "Limite da regra": a frase que cita o Contrato ("põe o hook em `features/<x>/**` fora de pasta `components/`") ganha "e, desde o F-VH-10, o hook novo com serviço em pasta `hooks/`". O limite em si (o gate vê só o nome do arquivo) continua escrito. A linha da `U10` na tabela não muda: a regra não muda.
+- `docs/claude-skills/GENERATION_CONTRACTS.md`, item "Page-level data": o hook de feature mora em `features/<x>/hooks/`, o de leitura devolve a união de `state`, e a frase aponta para o BRIEF §5.2.
+
+**Gates desse PR:** `node .claude/skills/skill-audit/skill-audit.mjs run` com 0 findings (toca `.claude/skills/**`); nenhum arquivo de `skill-audit/**` é editado. Não há código: `tsc` e `check:arch` não são gate dele. **Dependência:** as frases apontam para este BRIEF, que hoje só existe na branch do #1472. O `CLAUDE.md` da raiz já cita o arquivo desde o #1474, na mesma condição.
 
 ### 5.3 Onde a tela busca o tipo de leitura
 
@@ -748,6 +833,8 @@ O `scripts/baseline-so-encolhe.mjs` conta as entradas pelo nome da regra (`U10-v
 | 10.4 | "F-VH-10, escolha 10.4: o que fazer com o hook que só chama o serviço e não guarda nada (11 hoje, como useRecordActions e useCepLookup)?" | **"Tipo aceito com condições (Recomendado)"** | (a) |
 | 10.5 | "F-VH-10, escolha 10.5 (a última do fork): o lugar de cada hook, por pasta, vira regra?" | **"Texto + gate, em etapas (Recomendado)"** | (b), em etapas |
 
+**Confirmação direta (dono, chat desta sessão, 02/12/2026): "Ratifico as cinco".** É a primeira frase do dono sobre o F-VH-10 que esta sessão leu. Ela veio depois do relato acima e não nomeia opção. Esta sessão a lê como as cinco escolhas do fork (10.1 a 10.5), nas opções recomendadas, que são as mesmas do relato; é o mesmo molde do "Ratifico as quatro" do F-VH-8 e do F-VH-9. Não cobre o F-VH-11 (uma escolha) nem o F-VH-12 (três), que seguem pendentes, e não traz "executa": o "executa" dos quatro itens continua sendo só o do relato abaixo.
+
 Texto da opção do 10.5 como mostrado ao dono: "O texto por pasta entra no §5.2 e no Contrato §3 (hook com serviço nasce em `features/<x>/hooks/`; `use<V>Logic` não importa serviço; nenhum hook em `components/` nem `pages/`). Depois, em item próprio (TIPOS-PASTA), a U10 só isenta `use*` dentro de pasta `hooks/` em `features/` e `pages/`; `lib/` fica como o F-VH-9 ratificou. Não medido: a regra ainda não rodou no depcruise; 2 hooks de `accounting/governance` iriam ao baseline."
 
 Onde o texto curto da cédula e o corpo do fork diferem, esta sessão segue o corpo do fork, que é o que a opção recomendada descreve (**inferido**: a cédula resume, não emenda). O caso que achei: a cédula diz "nenhum hook em `components/` nem `pages/`", e a tabela do 10.5 diz `features/**/components/` e `pages/`, com `components/ui` (comportamento de UI, sem serviço) e `components/widgets/*/hooks` (não decidido, da `U8`) em linhas próprias.
@@ -946,8 +1033,10 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 | **Fase 2** | `my-app/features/crm/{components,hooks}/**`, `my-app/features/dashboard/**`, baseline; com o F-VH-9 ratificado (`F2-FETCH`): `my-app/lib/dynamicTableFetch.ts` (apagado), `my-app/lib/services/dynamic-table.service.ts`, `my-app/lib/services/__tests__/dynamic-table.fetchAllRows.test.ts` (novo), `my-app/features/crm/lib/crmFetch.ts` e `my-app/features/crm/lib/__tests__/crmFetch.test.ts` (apagados), `my-app/lib/__tests__/swallowedLoadFailures.test.tsx` |
 | **`BORDA-FINSVC`** (item 14; com "executa" de 02/12; PR próprio contra a integração, só depois de o #1478 estar nela) | `my-app/features/dashboard/category-views/finance/services/**` (apagado), `my-app/features/dashboard/category-views/finance/utils/{saleItemPayload,analyticsUrls}.ts` e `utils/__tests__/saleItemPayload.test.ts` (novos), `my-app/features/dashboard/category-views/finance/hooks/analytics/{useAnalyticsData,useDrillDownData,useWidgetAnalyticsData}.ts`, `hooks/sales/useSaleActions.ts`, `components/sales/__tests__/SaleItemsManager.serviceQuantity.test.tsx`, `finance/README.md`, `finance/SHARED.md`, `my-app/features/dashboard/category-views/planning/README.md`; `.claude/skills/_REUSE-CRITERION.md` (linha 33; "Atualiza na mesma mudança"). **Fora do write-set:** `.claude/skills/skill-audit/**` (agente não edita) |
 | **`INV-PUROS`** (item 13) | só este BRIEF |
-| **F-VH-10, se ratificado** (`TIPOS-CONTRATO` e `TIPOS-LINHAS`; sem "executa") | este BRIEF (§5.2, §4.1 e a tabela das linhas "Forma:"); `.claude/skills/_ARCHITECTURE-CONTRACT.md` (a frase do §3 sobre o estado que a tela recebe e, com o 10.5 (a) ou (b), o texto por pasta) |
-| **`TIPOS-PASTA`** (só com o 10.5 (b); sem "executa") | `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, o teste da regra no molde do `P0-14`, `docs/adr/ADR-ARCH-BOUNDARIES.md` e este BRIEF |
+| **`TIPOS-CONTRATO` e `TIPOS-LINHAS`** (F-VH-10 ratificado; com "executa" de 02/12) | só este BRIEF (§5.2, §4.1 e §5.7) |
+| **PR de contrato do F-VH-10** (dono, relato: "PR próprio de contrato"; contra a integração, antes da fase 3; spec no §5.2.6) | `.claude/skills/_ARCHITECTURE-CONTRACT.md` (§3, linhas 208 e 209), `my-app/CLAUDE.md` (item 9), `docs/adr/ADR-ARCH-BOUNDARIES.md` (parágrafo "Limite da regra"), `docs/claude-skills/GENERATION_CONTRACTS.md` (item "Page-level data"). **Fora do write-set:** `.claude/skills/skill-audit/**` |
+| **`TIPOS-PASTA`, medida** (10.5 (b); incluída no "executa" de 02/12) | só este BRIEF (§5.8) |
+| **`TIPOS-PASTA`, regra** (sem "executa"; segura pelo F-VH-11) | `my-app/.dependency-cruiser.cjs`, o teste da regra no molde do `P0-14`, `docs/adr/ADR-ARCH-BOUNDARIES.md`, `.claude/skills/_ARCHITECTURE-CONTRACT.md` (§3, linha 221) e este BRIEF; com o F-VH-11 (a): `my-app/features/accounting/governance/{useGovernedSave,useActiveAssignment}.ts`, movidos para uma pasta `hooks/`, e os arquivos que os importam; com o F-VH-11 (b): `my-app/.dependency-cruiser-known-violations.json` |
 | **Fases 3–7** | `my-app/features/accounting/{components,hooks}/**` (com F-VH-1 b também `AccountingView.tsx`, `governance/**`, `lib/**`), baseline; na fase 7, `docs/adr/ADR-ARCH-BOUNDARIES.md` e `.claude/skills/_ARCHITECTURE-CONTRACT.md` |
 
 **Choke points (PAR-001), seriais com o `MODULE-BOUNDARIES` frontend:** `.claude/skills/_ARCHITECTURE-CONTRACT.md`, `my-app/.dependency-cruiser.cjs`, `my-app/.dependency-cruiser-known-violations.json`, `docs/adr/ADR-ARCH-BOUNDARIES.md`. O baseline é editado por todo commit de item: dentro de uma fase os commits são seriais.
