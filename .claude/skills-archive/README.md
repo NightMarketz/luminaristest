@@ -20,11 +20,16 @@ As 25 que não foram levadas:
 
 - **Sem sujeito (8):** falam da persona `luminaris-orchestrator` ou da invocação da própria skill geradora, que não rodam
   mais. ORCH-001, ORCH-003, ORCH-004, ORCH-005, ORCH-006, ORCH-008, FULL-002, FULL-008.
-- **Conflito com o Contrato (2):** FEMOD-003 e FEPAGE-001 proíbem a View e a página de chamar `lib/services`; o Contrato §3
-  (`.claude/skills/_ARCHITECTURE-CONTRACT.md`, "Service layer") manda componente e hook chamarem. O dono decidiu em 01/12/2026 pela regra estrita, em etapas: o Contrato §3 passa a
-  exigir o hook, e os arquivos que hoje importam `lib/services` (medido em 01/12: 11 de 26 páginas e 110 de 241 componentes
-  de feature) entram num baseline que só encolhe. Até o PR de contrato entrar, vale o Contrato como está; lacuna
-  `L-20261202-002834-7c3a`.
+- **Coberta pelo Contrato §3 (1):** FEMOD-003 (a View e `components/` consomem estado pelo hook, sem `lib/services`,
+  `apiClient` nem `fetch` cru). Desde o #1474 (02/12/2026) é o Contrato §3, "Hook entre a tela e o serviço"
+  (`.claude/skills/_ARCHITECTURE-CONTRACT.md`), cobrado pela `U10-view-via-hook` e pela `U1-no-direct-api-client` no
+  `npm run check:arch` do `my-app`, com baseline que só encolhe. A decisão é do dono, em 01/12/2026 ("Regra estrita, em
+  etapas"); lacuna `L-20261202-002834-7c3a`. A FEMOD-003 não entra na contagem das 75 acima, que não foi refeita.
+- **Coberta em parte pelo Contrato §3 (1):** FEPAGE-001. A proibição de `lib/services`, `apiClient` e `fetch` na página é
+  hoje o Contrato §3 (`U10`, `U1`, mesmos gates). Duas partes **não foram levadas e não têm regra ativa**: "a página é
+  casca de rota" (importa a View do módulo por `dynamic()` e só a renderiza) e "a página não define hook de dados"
+  (`export function use<...>`). O Contrato §3 que o dono ratificou em 01/12/2026 deixa a página receber o estado e as
+  ações do hook (fork F-VH-13 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`, opção (a), ratificada em 02/12/2026).
 - **Vencidas (15):** citam código que não existe mais.
   - FEAPI-002 (classe com `static async`) e FECOMP-002 (`React.FC`): o código não segue mais a forma.
   - CHAT-005, DOCPROC-004 e DOCPROC-005: citam Qdrant, `vectorRepository.search` e a skill de planilha estruturada. As
