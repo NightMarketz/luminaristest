@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useId } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
-import { CrmService, type ConvertLeadToOpportunityPayload } from '../../../lib/services/crm.service';
+import type { ConvertLeadToOpportunityPayload } from '../../../lib/services/crm.service';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { DEFAULT_CURRENCY } from '../lib/constants';
 import { parseBrl } from '../../accounting/lib/parseBrl';
@@ -21,7 +21,7 @@ interface OpportunityCreateModalProps {
 
 /**
  * Capture modal that creates a first-class opportunity FROM a lead via the atomic
- * `CrmService.convertLeadToOpportunity` transition (the lead stays Open). Collects
+ * convert-lead-to-opportunity transition (`useOpportunityCreate`; the lead stays Open). Collects
  * name (required), pipeline (required, from `leadPipelines`), optional
  * amount/currency, and optional account link. Built on the canonical `Modal.tsx`
  * primitive; mirror of `LeadConvertModal`.
@@ -46,7 +46,7 @@ export function OpportunityCreateModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Pipelines + contas chegam do hook, que carrega enquanto o modal está aberto e avisa a falha da carga.
-  const { pipelines, accounts, loadFailed, reload } = useOpportunityCreate({ enabled: isOpen });
+  const { pipelines, accounts, loadFailed, reload, create } = useOpportunityCreate({ enabled: isOpen });
 
   // Reset the form each time the modal (re)opens — prefill name with the lead name
   // and default the account link when the lead is already converted.
@@ -82,7 +82,7 @@ export function OpportunityCreateModal({
     };
 
     try {
-      await CrmService.convertLeadToOpportunity(payload);
+      await create(payload);
       await onCreated();
       onClose();
     } catch (err) {

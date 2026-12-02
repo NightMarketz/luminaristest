@@ -1081,15 +1081,6 @@
   },
   {
     "type": "dependency",
-    "from": "features/crm/components/OpportunityCreateModal.tsx",
-    "to": "lib/services/crm.service.ts",
-    "rule": {
-      "severity": "error",
-      "name": "U10-view-via-hook"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "features/crm/components/reports/CrmReportBuilder.tsx",
     "to": "lib/services/crmReports.service.ts",
     "rule": {
