@@ -1,7 +1,7 @@
 # PRE-ADR-HARNESS — Linha de produção determinística: o motor `harness/` e o programa de fases C a K
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed**. Os forks F-HAR-1..9 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
+- **Status:** **Proposed**. Os forks F-HAR-1..10 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
   antes da ratificação deste PRE-ADR e do "executa" do dono.
 - **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*, sobre o levantamento do Configurador T3. As 59 escolhas
   estão em `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido no commit
@@ -75,6 +75,8 @@ assinada, Day 2 e LGPD (A2, B2, B9, C1–C7).
    write_set: ["harness/**", "evidence/**", "scripts/classe-risco*", "scripts/worktree-deps.mjs", "scripts/lacunas*", "scripts/heavy-slot.cjs", ".claude/agents/**", ".claude/prompts/maestro.md", "my-app/.env.example", "my-app/.gitignore", "server/scripts/restore-*", "server/src/lib/logger.ts"]
    registros: ["package.json", "package-lock.json", "turbo.json", ".github/workflows/ci.yml", "scripts/classe-risco.mjs"]
    ```
+
+   A lista completa é a união do `write_set` das fases no BRIEF §13; o esboço acima é o resumo.
 
    Se F-HAR-4 for (a), nasce também `HARNESS-LGPD` com o `write_set` da fase J (BRIEF §J).
 3. **Execução** pelo método de hoje (A5): `implementador` (Sonnet) por fase, `revisor-independente` (Opus) em cada PR
@@ -250,6 +252,29 @@ mesma** máscara, "com um código só". A fronteira do §4 barra `harness/** →
 
 **Recomendação: (a).** A fronteira existe para o motor não alcançar banco nem serviço do produto. Uma função pura,
 nomeada no teste, não fere isso. A ordem J3 → H2 entra nas dependências do BRIEF (§12). **RATIFICAÇÃO PENDENTE.**
+
+### F-HAR-10 — Saídas de falha que o C5 não desenha
+
+A decisão (C2, C5) fixa estados e códigos, mas não diz para onde vai a tarefa em quatro casos. Conferi a tabela do
+ADR §2.4 linha a linha contra os 9 códigos do C2 e as 4 falhas possíveis depois do `BUILDING`:
+
+1. `INFRA_ERROR` declarado no `BUILDING`: é o único dos 9 códigos sem linha.
+2. E2E vermelho em `E2E_LOCAL`: o PR **já foi mergeado**.
+3. PR fechado sem merge em `MERGE_QUEUE`.
+4. Sign-off recusado em `HUMAN_SIGNOFF`.
+
+Hoje a única saída dos casos 2 a 4 é `dono_cancela`, e o caso 1 fica sem transição.
+
+- **(a)** `INFRA_ERROR` volta ao `BUILDING` **gastando** tentativa, como o `GATE_FAILED`, e o disjuntor do I2 segura
+  o laço. Os casos 2 a 4 vão para `CIRCUIT_BREAKER_TRIPPED`, cada um com o motivo na trilha e um item na fila do dono:
+  reverter, abrir hotfix ou cancelar é decisão dele. Saem pelo `dono_libera` ou pelo `dono_cancela` de hoje.
+- (b) `INFRA_ERROR` volta sem gastar tentativa. Os casos 2 a 4 abrem uma tarefa nova ligada à original (hotfix no
+  caso 2) e a original vai para `CANCELLED`.
+- (c) Os quatro vão direto para `CANCELLED`, com tarefa nova aberta pelo dono.
+
+**Recomendação: (a).** Não cria estado nem evento automático depois do merge. Mantém o I2: sem tentativa automática
+depois do disjuntor. Na (b), uma falha de infraestrutura que se repete roda sem teto. Até a ratificação, a fase B
+implementa só as linhas do ADR §2.4 e recusa (saída 3) os quatro casos. **RATIFICAÇÃO PENDENTE.**
 
 ## 7. O que a ratificação destrava
 

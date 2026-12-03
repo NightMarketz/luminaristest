@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-03 · **Autor:** `sessao-planejamento`, papel `planejador` · **Perfil previsto:** `sonnet-alto` por
   fase (implementador), `opus-medio` na revisão de cada PR de fase.
-- **Status:** **RASCUNHO. Forks F-HAR-1..9 pendentes.** Nenhuma fase executa antes de três coisas: o PRE-ADR ratificado,
+- **Status:** **RASCUNHO. Forks F-HAR-1..10 pendentes.** Nenhuma fase executa antes de três coisas: o PRE-ADR ratificado,
   o nó `HARNESS` criado e o "executa" do dono.
 - **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*. As escolhas estão em
   `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido em `fef8cde1f`). A seção
@@ -11,7 +11,7 @@
   escolhas são do agente, por delegação, e o dono ainda não as confirmou. Cada item deste BRIEF cita o item da decisão
   (A1–K5) que o sustenta, e o §0 diz onde mexer se o dono corrigir um item.
 - **Documentos irmãos:**
-  - [`PRE-ADR-HARNESS`](../adr/PRE-ADR-HARNESS.md): problema, alternativas e forks F-HAR-1..9.
+  - [`PRE-ADR-HARNESS`](../adr/PRE-ADR-HARNESS.md): problema, alternativas e forks F-HAR-1..10.
   - [`ADR-HARNESS`](../adr/ADR-HARNESS.md): arquitetura do motor, com a tabela de transições do C5.
 - **Base:** `origin/main` = `98883d874` (03/12).
 
@@ -45,7 +45,7 @@ Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela qu
 | C2 códigos de saída | §4.1; ADR §2.4 |
 | C3 Output Envelope | §4.4; F-HAR-5 |
 | C4 Input Envelope | §4.3; fase B item 6 |
-| C5 estados | Fase B; ADR §2.4; F-HAR-8 |
+| C5 estados | Fase B; ADR §2.4; F-HAR-8; F-HAR-10 |
 | C6 limites numa fonte só | Fase C itens 8–10; §4.6 |
 | C7 golden task por skill e papel | Fase H item 4; §6 |
 | D1 escopo e segredo | Fase D itens 1–4 |
@@ -178,6 +178,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 
 1. `harness/engine/maquina.ts`: a tabela do ADR §2.4 como dado (`TRANSICOES satisfies TabelaTransicoes`), guardas como
    funções puras. Prova: um teste por linha da tabela (aceita) e um por guarda (recusa).
+   - As quatro saídas de falha do F-HAR-10 entram como linhas pela opção ratificada.
+   - Sem ratificação, a CLI recusa essas quatro com a saída 3, e um teste cobre cada recusa.
 2. `harness/engine/armazem.ts`: estado em `<git-common-dir>/harness/estado/<task_id>.json`.
    - Gravação: temporário + `rename`, sob trava `<task_id>.lock` aberta com `wx` e o PID, como no `heavy-slot.cjs`.
    - Trava de processo morto é retomada.
@@ -662,7 +664,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 3. **Ensaio de reversão (K4)** feito uma vez, como descrito no §7. O resultado vai no PR.
 4. **CI verde** em todo PR de fase e no PR de fecho da `integration/harness`.
 5. **Sign-off do dono** no fecho (G5, item na fila).
-6. Os forks F-HAR-1..9 ratificados e citados no PR.
+6. Os forks F-HAR-1..10 ratificados e citados no PR.
 7. **Depois do K3, fora dele:** a maestro LLM sai (B9 a), com a emenda do `maestro.md` em PR próprio.
 
 ## 7. Reversão (K4)
@@ -721,7 +723,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | #1507 (esta decisão) | antes de tudo | Sem a decisão aprovada, nenhuma fase tem autorização |
 | `L-20261203-005804-141e` (`scripts/classe-risco.mjs`) | junto da P0 | Mesmo arquivo: dois PRs em paralelo conflitam |
 | #1458 (`REVIEW.md`, SAST) | antes da E-3 e da F | O SAST e a D6 citam um texto que não está na `main` |
-| J3 (máscara) | antes da H | O H2 usa a máscara do J3 (F-HAR-9) |
+| J3 (máscara) | antes da H | O H2 usa a máscara do J3 (F-HAR-9). Se F-HAR-4 = (a), o J vive em `integration/lgpd`. Caminho: o J3 entra na `main` pelo merge da fase, e a `main` é mergeada em `integration/harness` antes do PR da H. A pilha cruzada `harness` sobre `lgpd` fica proibida. |
 
 ## 13. Write-set e registros por fase
 
