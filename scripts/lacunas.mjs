@@ -297,7 +297,9 @@ export function posseDe(l, dir, agora = new Date(), mapa = travas(dir)) {
     if (!p) { try { idade = Date.now() - statSync(t.arquivo).mtimeMs; } catch { /* sumiu: não é posse */ } }
     // o registro já traz esta trava: o `tomar` terminou, e a carência não se aplica (se o estado saiu do modo, é órfã)
     const jaGravada = !!p && l.posse?.desde === p.desde;
-    const emTomada = !jaGravada && idade >= 0 && idade < CARENCIA_TOMADA_MS;
+    // em módulo: o `agora` de quem lê é fixado no começo do `tomar`, e o vizinho que começou 1 ms depois pode ter criado
+    // a trava antes; `desde` à frente do meu relógio também é tomada em andamento, não sobra (L-20261203-061619-e661)
+    const emTomada = !jaGravada && Math.abs(idade) < CARENCIA_TOMADA_MS;
     // …e nenhuma cópia antiga despachou a lacuna de novo depois dela (`set --estado em-sessao` da v9 não mexe em trava)
     const confirmada = jaGravada && l.estado === ESTADO_DO_MODO[p.modo] && !((l.historico ?? []).filter(ehDespacho).at(-1)?.em > p.desde);
     if (p && (confirmada || emTomada)) return { ...p, n: t.n, viva: new Date(p.ate) > agora };
