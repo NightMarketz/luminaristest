@@ -495,3 +495,22 @@ test('P0-4: harness/README.md é vermelho só de texto, como .md dentro de .clau
   assert.deepEqual(forma(r), { classe: 'vermelho', revisor: false, lote: true });
   assert.deepEqual(forma(r), forma(classificar({ arquivos: ['.claude/skills/x/SKILL.md'] })));
 });
+
+// L-20261203-005804-141e (F3): configuração de gate, folha e policy fora do contábil saíam verdes — um PR que afrouxa o
+// gate passa no próprio CI afrouxado e a maestro o mergeava sozinha.
+test('L-141e: configuração de gate, folha (DP) e policies são vermelho de código, com revisor', () => {
+  for (const f of ['server/eslint.config.mjs', 'server/jest.config.js', 'server/scripts/coverage-gate.js',
+    'server/.dependency-cruiser-known-violations.json', 'scripts/baseline-so-encolhe.mjs', 'scripts/test-scope-guard.cjs',
+    'my-app/vitest.config.ts', 'server/src/features/dp/services/DpVinculoService.ts',
+    'server/src/features/dp/models/__tests__/ferias.test.ts', 'server/src/features/dp/policies/x.ts',
+    'server/src/features/attachments/policies/AttachmentPolicy.ts',
+    'server/src/features/users/policies/__tests__/UserPolicy.spec.ts']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+  }
+  // vizinhos que a lacuna não cita continuam verdes
+  const r = classificar({ arquivos: ['server/src/features/attachments/services/AttachmentService.ts',
+    'server/src/features/dpx/y.ts', 'server/scripts/outro.js', 'scripts/test-scope-guard.test.mjs'] });
+  assert.equal(r.classe, 'verde', r.motivos.join('; '));
+});

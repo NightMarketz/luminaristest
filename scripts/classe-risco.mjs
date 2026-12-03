@@ -133,6 +133,17 @@ export const VERMELHO = [
   // porque a maestro classifica com o script da checkout da main). `.md` dentro dela segue a regra de texto (SO_TEXTO).
   ['harness/**', 'motor da linha determinística (estados, gates e trilha)'],
   ['t3.json', 'ações do T3 que chamam o motor'],
+  // G12 — configuração de gate, folha e policy (F3; L-20261203-005804-141e). Afrouxar o gate passa no próprio CI
+  // afrouxado. Fica no fim da lista: vale o primeiro glob que casa, e o motivo dos caminhos já listados não muda.
+  ['server/eslint.config.mjs', 'configuração de gate: lint do server'],
+  ['server/jest.config.js', 'configuração de gate: jest do server (coverageThreshold)'],
+  ['server/scripts/coverage-gate.js', 'gate de cobertura'],
+  ['server/.dependency-cruiser-known-violations.json', 'baseline do check:arch do server'],
+  ['scripts/baseline-so-encolhe.mjs', 'gate que só deixa a baseline encolher'],
+  ['scripts/test-scope-guard.cjs', 'guarda de escopo dos testes'],
+  ['my-app/vitest.config.ts', 'configuração de gate: vitest do my-app'],
+  ['server/src/features/dp/**', 'folha (DP)'],
+  ['server/src/features/*/policies/**', 'policy de autorização'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // Lista dura (dono, 10/11, D-2026-11-10-METODO-FABLE-5-2; respostas dos forks F-MR-2, 3 e 8 em 02/12/2026): PR vermelho
