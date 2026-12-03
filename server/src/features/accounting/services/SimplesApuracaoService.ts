@@ -698,8 +698,9 @@ export class SimplesApuracaoService {
       receitaPaCents: Number(receitaPa > 0n ? receitaPa : 0n),
       folhaPaCents: folhaPa === null ? 0 : Number(folhaPa),
       sublimiteExcedido,
-      // PA sem receita nem catálogo: nenhuma atividade. A de fachada {SERVICO, cTribNac:null} caía em ATIVIDADE_SEM_ANEXO e
+      // Sem linha no subrazão nem catálogo: nenhuma atividade. A de fachada {SERVICO, cTribNac:null} caía em ATIVIDADE_SEM_ANEXO e
       // zerava o RBT12, que é a receita dos 12 meses anteriores ao PA (Res. CGSN 140 art. 22 § 1º; L-20261127-075358-b535).
+      // PA com receita e sem atividade é barrado abaixo.
       atividades: entrada,
     };
     let dasSemSegregacaoCents: number | null = null;
@@ -717,6 +718,12 @@ export class SimplesApuracaoService {
       calculada = { competencia, regime: 'SIMPLES', rbt12Cents: 0, janelaRbt12: janela, mesesFaltantes: [], atividades: [], totalCalculadoCents: 0, tabela: [] };
     }
     if (entrada.length === 0) calculada = { ...calculada, atividades: [], totalCalculadoCents: 0 };
+    // A1 (#1455): lista vazia não prova PA sem receita. Receita sem linha no subrazão (histórico; no caixa a base recebida dela
+    // não se conhece) não tem atividade a tributar (art. 22 caput) ⇒ bloqueia o registro; o RBT12 calculado fica.
+    if (entrada.length === 0 && (receitaPa > 0n || (!subrazao.has(competencia) && (receitas.get(competencia) ?? 0n) > 0n))) {
+      apuracaoInput = null;
+      alertas.push({ severity: 'WARNING', codigo: 'ATIVIDADE_SEM_ANEXO', detalhe: `${competencia} tem receita declarada no histórico e nenhuma linha no subrazão: não há atividade com anexo a tributar` });
+    }
     // F-PI-2 (dono, 10/10): o piso elevou o ISS acima do % puro da tabela — orientar a desmarcar o benefício na faixa.
     // ISS-TRANSICAO-IBS PR-2 item 10: o texto interpola o piso lido da linha vigente no PA, não mais o "2%" fixo.
     for (const a of calculada.atividades) {
