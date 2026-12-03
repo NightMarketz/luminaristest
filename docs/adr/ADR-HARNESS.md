@@ -1,9 +1,10 @@
 # ADR-HARNESS — Motor de estados da linha determinística (`harness/`)
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed.** Os forks que tocam este ADR (F-HAR-1, F-HAR-5, F-HAR-6, F-HAR-8, F-HAR-9 e F-HAR-10)
-  foram **ratificados (a)** pelo dono em 2026-12-03 ([`PRE-ADR-HARNESS`](PRE-ADR-HARNESS.md) §6.1). Passa a Accepted
-  junto com o PRE-ADR, que depende do #1507. A ratificação não é o "executa".
+- **Status:** **Accepted** em 2026-12-03, junto com o PRE-ADR. Os forks que tocam este ADR (F-HAR-1, F-HAR-5, F-HAR-6,
+  F-HAR-8, F-HAR-9 e F-HAR-10) foram **ratificados (a)** pelo dono em 2026-12-03
+  ([`PRE-ADR-HARNESS`](PRE-ADR-HARNESS.md) §6.1). O #1507 está na `main` (`f1e852ac2`) e o "executa" do programa está no
+  campo `autorizacao` do nó [`HARNESS`](../plano/nos/HARNESS.md) (#1509).
 - **Classe:** DECISÃO ARQUITETURAL (processo de desenvolvimento; não é código de produto)
 - **Autorização:** a do PRE-ADR (dono, chat, 2026-12-02, "tome as decisões"; escolhas em
   `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md`, PR #1507 aberto, lido em `fef8cde1f`). K5 manda este ADR
