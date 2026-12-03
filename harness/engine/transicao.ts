@@ -112,6 +112,15 @@ function revisorObrigatorio({ amb, tarefa }: Contexto): boolean {
 const comFrase: Coletor = ({ opcoes }) => ({ fatos: { frase: opcoes.frase } });
 const semFatos: Coletor = () => ({ fatos: {} });
 
+/**
+ * Na liberação, o PR fechado sem merge sai da tarefa, para a tentativa nova poder publicar outro. PR aberto fica: o que
+ * vem depois é correção sobre ele.
+ */
+const donoLibera: Coletor = (ctx) => {
+  const fechado = prDe(ctx)?.estado === 'CLOSED';
+  return { fatos: { frase: ctx.opcoes.frase }, muda: fechado ? { pr: undefined, head_sha: undefined } : undefined };
+};
+
 /** Quem não está aqui não mede nada: a guarda que precisa do fato recusa. */
 export const COLETORES: Partial<Record<Evento, Coletor>> = {
   spec_entregue: (ctx) => {
@@ -161,7 +170,7 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
   },
   assinado,
   assinatura_recusada: comFrase,
-  dono_libera: comFrase,
+  dono_libera: donoLibera,
   dono_cancela: comFrase,
 };
 
