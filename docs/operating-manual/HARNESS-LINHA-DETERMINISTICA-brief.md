@@ -576,7 +576,7 @@ export const OutputEnvelope = z.object({
 
 ### 4.5 `EstadoTarefa` e `LinhaAuditoria` (C5, G6)
 
-- 2026-12-03 (correção do PR #1515, achado A1): cada item de `saidas` guarda o `evento` que consumiu o Output Envelope. O mesmo evento com o mesmo envelope é repetição (§4.10); outro evento com esse envelope sai 3.
+- 2026-12-03 (correção do PR #1515, achados A1 e A4): cada item de `saidas` guarda o `evento` que consumiu o Output Envelope. Envelope que já está em `saidas` tem só dois desfechos: sai 0, nada gravado, se foi este mesmo evento que o consumiu, a última transição da tarefa é este evento e a tarefa continua no estado que essa transição deixou (repetição, §4.10, no mesmo estado de destino); em todos os outros casos, inclusive com o mesmo evento, sai 3 ("o Output Envelope já foi consumido por <evento>"), nada gravado nem contado. Envelope consumido nunca é reavaliado pelas guardas. No destino de `limite`, `ambiguidade`, `revisao_pass` e `e2e_ok` o 0 sai antes de o envelope ser lido.
 
 ```ts
 export const EstadoTarefa = z.object({

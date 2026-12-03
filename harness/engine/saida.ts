@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
+import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
 import { OutputEnvelope } from '../schemas/output-envelope.ts';
 import { ultimaLinha } from './auditoria.ts';
 import { guarda, infra } from './erros.ts';
+import { repetida } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { primeiraLinha } from './processo.ts';
 import type { Colhido, Contexto } from './transicao.ts';
@@ -41,13 +43,16 @@ function lerSaida({ amb, tarefa, opcoes }: Contexto): SaidaLida | undefined {
 }
 
 /**
- * A entrada única de `--saida`: o envelope que um evento já consumiu não vale como prova em outro (BRIEF §4.5). O mesmo
- * evento com o mesmo envelope é repetição, e quem decide é `repetida`.
+ * A entrada única de `--saida` (BRIEF §4.5). Envelope que já está em `saidas` só passa como repetição, que `repetida`
+ * decide: foi este evento que o consumiu, a última transição da tarefa é este evento e a tarefa continua no mesmo estado
+ * de destino. Nos outros casos, inclusive com o mesmo evento, sai 3; envelope consumido nunca volta às guardas.
  */
-export function entregue(ctx: Contexto): SaidaLida | undefined {
+export function entregue(ctx: Contexto, ultima: LinhaAuditoria | undefined): SaidaLida | undefined {
   const saida = lerSaida(ctx);
   const antes = ctx.tarefa.saidas.find((s) => s.sha256 === saida?.sha256);
-  if (antes && antes.evento !== ctx.evento) throw guarda(`o Output Envelope já foi consumido por ${antes.evento}; não prova ${ctx.evento}`);
+  if (antes && !repetida(ctx.tarefa, ctx.evento, ultima, antes.sha256)) {
+    throw guarda(`o Output Envelope já foi consumido por ${antes.evento}; não é prova nova`);
+  }
   return saida;
 }
 

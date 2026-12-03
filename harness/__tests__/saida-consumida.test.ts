@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { CABECA, escrever, mundo, NO, SPEC } from './apoio.ts';
 
 /**
- * Achado A1 da revisão do PR #1515: envelope já consumido por um evento não vale como prova nova em outro. Um guarda
- * por consumidor de `--saida`; repetir o mesmo evento com o mesmo envelope continua saindo 0 (BRIEF §4.10).
+ * Achados A1 e A4 (rodada 2) da revisão do PR #1515: envelope já consumido não vale como prova nova, nem para outro
+ * evento nem para o mesmo num ciclo posterior. Repeti-lo só sai 0 no mesmo estado de destino (BRIEF §4.10, ADR §2.5).
  */
 function cenario() {
   const m = mundo();
@@ -20,10 +20,11 @@ function cenario() {
   };
   /** Recusa pelo motivo certo: sair 3 por outra guarda não prova nada aqui. */
   const consumido = async (de: string, evento: string, arquivo: string) => {
-    const antes = m.trilha().length;
+    const [estado, antes] = [m.estado(), m.trilha().length];
     const r = await t(evento, '--saida', arquivo);
     assert.equal(r.codigo, 3, `${evento} aceitou o envelope: ${r.saida}`);
     assert.match(r.erro, new RegExp(`já foi consumido por ${de}`));
+    assert.deepEqual(m.estado(), estado);
     assert.equal(m.trilha().length, antes);
   };
   const repetido = async (evento: string, arquivo: string) => {
@@ -111,4 +112,68 @@ test('saida_lida repetida com o mesmo envelope sai 0 sem gastar outra tentativa'
   await c.ok('saida_lida', '--saida', falha);
   await c.repetido('saida_lida', falha);
   assert.equal(c.m.estado()?.attempt, 2);
+});
+
+test('A4: limite recusa o próprio envelope de um ciclo anterior, depois de dono_libera e despacho', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'BUILDING', attempt: 1 });
+  const pede = c.envelope('pede', { codigo_declarado: 'NEEDS_HUMAN', pr: undefined });
+  await c.ok('limite', '--saida', pede);
+  await c.ok('dono_libera', '--frase', 'segue', '--sessao', 'dono');
+  await c.despacha('s2');
+  await c.consumido('limite', 'limite', pede);
+  assert.equal(c.m.estado()?.estado, 'BUILDING');
+});
+
+test('A4: ambiguidade recusa o próprio envelope depois de spec_entregue, sem dono_libera', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'INTAKE' });
+  await c.ok('spec_entregue');
+  const duvida = c.envelope('duvida', {
+    codigo_declarado: 'BLOCKED_AMBIGUITY', pr: undefined, bloqueio: { pergunta: 'qual?', opcoes: ['a', 'b'] },
+  });
+  await c.ok('ambiguidade', '--saida', duvida);
+  escrever(c.m.repo, SPEC, '# BRIEF com a resposta\n');
+  await c.ok('spec_entregue');
+  await c.consumido('ambiguidade', 'ambiguidade', duvida);
+  assert.equal(c.m.estado()?.estado, 'SPEC_LOCKED');
+});
+
+test('A4: saida_lida recusa o próprio envelope depois de dono_libera e despacho, sem gastar tentativa', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'BUILDING', attempt: 1 });
+  const falha = c.envelope('falha', { codigo_declarado: 'GATE_FAILED', pr: undefined });
+  await c.ok('saida_lida', '--saida', falha);
+  await c.ok('limite', '--saida', c.envelope('pede', { attempt: 2, codigo_declarado: 'NEEDS_HUMAN', pr: undefined }));
+  await c.ok('dono_libera', '--frase', 'segue', '--sessao', 'dono');
+  await c.despacha('s2');
+  await c.consumido('saida_lida', 'saida_lida', falha);
+  assert.equal(c.m.estado()?.attempt, 1);
+});
+
+test('A4: saida_lida recusa o próprio envelope quando a tarefa andou e voltou a BUILDING', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'BUILDING', attempt: 1 });
+  const impl = c.envelope('impl');
+  await c.ok('saida_lida', '--saida', impl);
+  c.m.classe.revisor = true;
+  await c.ok('ci_verde');
+  // a reprova não gasta tentativa: o envelope ainda é da tentativa corrente, e só a regra do consumo o recusa
+  await c.ok('revisao_reprova');
+  await c.consumido('saida_lida', 'saida_lida', impl);
+  assert.deepEqual([c.m.estado()?.estado, c.m.estado()?.attempt], ['BUILDING', 1]);
+});
+
+test('A4: e2e_ok recusa o próprio envelope de volta em E2E_LOCAL', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'BUILDING', attempt: 1 });
+  await c.ok('saida_lida', '--saida', c.envelope('impl'));
+  await c.ok('ci_verde');
+  c.m.gh.state = 'MERGED';
+  await c.ok('merge_observado');
+  const prova = c.envelope('e2e');
+  await c.ok('e2e_ok', '--saida', prova);
+  // o caminho real de volta esbarra no PR já mergeado (L-20261203-220341-cb24): o estado é semeado, com `saidas`
+  c.m.semear({ ...c.m.estado(), estado: 'E2E_LOCAL' });
+  await c.consumido('e2e_ok', 'e2e_ok', prova);
 });

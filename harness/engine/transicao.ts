@@ -238,12 +238,12 @@ async function aplicar(ctx: Contexto): Promise<string> {
   const ultima = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.tipo === 'transicao');
   // `saida_lida` lê o envelope antes da checagem de repetição; os outros, só quando o estado ainda tem linha para eles.
   const cedo = evento === 'saida_lida';
-  let saida = cedo ? entregue(ctx) : undefined;
+  let saida = cedo ? entregue(ctx, ultima) : undefined;
   if (repetida(tarefa, evento, ultima, saida?.sha256)) return jaEsta(tarefa);
   if (cedo && !saida && mortaJaContada(ctx)) return jaEsta(tarefa);
   if (linhasDe(tarefa.estado, evento).length === 0) throw guarda(`evento ${evento} não vale em ${tarefa.estado}`);
   if (!cedo) {
-    saida = entregue(ctx);
+    saida = entregue(ctx, ultima);
     if (repetida(tarefa, evento, ultima, saida?.sha256)) return jaEsta(tarefa);
   }
   const colhido = await (COLETORES[evento] ?? semFatos)({ ...ctx, saida });
