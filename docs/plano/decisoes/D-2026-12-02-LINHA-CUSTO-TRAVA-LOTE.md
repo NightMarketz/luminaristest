@@ -77,7 +77,48 @@ caminhos não escolhidos).
    aprova por dia não foi medido.
 7. **Onde o dono aprova (dono, chat, 02/12, por questionário: "Só no chat da maestro").** O item `aprovar-merge` na fila
    do dono só informa e conta para o limite do item 2. O merge de PR vermelho sai só com a frase do dono no chat da
-   sessão da maestro; resposta escrita na fila não basta.
+   sessão da maestro; resposta escrita na fila não basta. **Emendado em 02/12/2026: a fila escrita passou a valer para a rotina do T3; ver §3-A abaixo.**
+
+### 3-A. Emenda do item 7 (dono, chat com o Configurador T3, 02/12/2026)
+
+**Autorização (frases literais do dono):**
+
+- (a) "Mudar a regra do repositório: a resposta na fila vale para a rotina do T3, já que você vai abolir o Desktop. O Desktop emenda a decisão."
+- (b) "Esperar a emenda" (resposta sobre o PR #1500: ele só entra depois que o item 7 estiver coerente com a tabela de merge do `maestro.md` que o #1500 traz).
+- (c) "Leva todo o trabalho para resolver os merges corretamente pelo t3code".
+
+O item 7 acima fica como estava escrito de manhã; esta emenda o substitui onde diverge. Há três canais; vale o que está em
+vigor na `main` no momento do merge.
+
+**Canal 1 — fila escrita (vale para a rotina "Merge do lote do dono" do T3, e só para ela).** O item `aprovar-merge` que
+o dono respondeu **por escrito** na fila (`<git-common-dir>/turno/dono-*.md`) autoriza o merge do PR vermelho feito pela
+rotina "Merge do lote do dono" do T3. Nenhuma outra rotina ou sessão mergeia por esse canal. É exceção declarada ao "Fora da maestro, nenhuma
+sessão mergeia" do `CLAUDE.md` raiz, autorizada pela frase (a); o `CLAUDE.md` raiz não é tocado por esta emenda. Condições, **todas conferidas na hora do merge**, não na hora da resposta:
+
+1. o dono nomeou o PR **por número** na resposta;
+2. a ponta do PR é **igual à registrada na fila**;
+3. **todos os checks verdes**;
+4. `MERGEABLE`, fora de draft, base `main`;
+5. PASS do `revisor-independente` **na mesma ponta**, quando a classe do PR tem `revisor: obrigatório`.
+
+Ponta nova ou CI vermelho **devolve o item ao dono** (a rotina não mergeia e escreve o motivo na fila). O limite de 5 por
+rodada do §3 item 2 continua valendo.
+
+**Canal 2 — frase no chat da maestro.** Continua valendo na sessão da maestro do Desktop **enquanto essa sessão existir**.
+Quando o dono abolir o Desktop do projeto, a fila escrita (canal 1) é o único canal.
+
+**Canal 3 — vermelho sem lote.** *Fora desta emenda.* Depende da tabela de merge do `maestro.md` que o PR #1500 traz
+(vermelho de código com `lote: não`, PASS do revisor na ponta e CI verde entra sem nova frase, com base na frase do dono já
+citada em `D-2026-11-10-METODO-FABLE-5-2.md`, "Lista dura"). O #1500 estava aberto, não mergeado, quando esta emenda foi
+escrita; o Configurador T3 acrescenta o canal 3 depois, junto com a ressalva de que a exigência da frase do item 7 vale só
+para o PR que a tabela manda ao lote.
+
+**Registro.** Os 4 merges de 02/12/2026 às 19:30 UTC (#1444, #1402, #1409 e #1410) foram feitos pela rotina do T3 sob o
+canal 1, com confirmação do dono nesta data.
+
+**Leitura do agente (o dono confirma ou corrige no lote):** o canal 1 não cria gate, hook nem rodada de revisão: é a
+conferência que a rotina já faria antes de mergear, escrita num lugar só. A rotina "Merge do lote do dono" vive na tarefa
+agendada do T3; este texto não a reescreve.
 
 ### 4. Desktop × T3 (dono: "Rotinas no T3")
 
