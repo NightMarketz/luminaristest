@@ -1,5 +1,7 @@
 # Contrato de retorno de subagente
 
+> **APOSENTADO em 10/11/2026** (`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`): retornos em `.claude/retornos/`, o bloco PROVA e o agente `executor` não existem mais. A prova é o CI do PR; quem implementa é o `implementador`. Este arquivo fica só como registro histórico — não o siga.
+
 > **Isto é tráfego entre agentes, não reporte humano.** Denso de propósito. A metade humana do que um
 > subagente descobre é outro artefato — `REPORTE-HUMANO-FORMAT.md`.
 

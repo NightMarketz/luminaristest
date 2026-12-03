@@ -13,7 +13,7 @@ As regras detalhadas vivem nos docs abaixo — este raiz mantém o índice ativo
 - **Gate humano / dado externo (`RUNBOOK-FORMAT.md`):** sem sessão de agente; assinatura e julgamento são do dono (exceções em `CLAUDE-RAIZ-DETALHE.md`).
 
 ## ⛔ Bancada desligada (2026-08-09) e escopo aninhado
-- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua.
+- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua. As antigas exceções (`check:arch`, `no-console`, scheduler/catch, `revisor-independente` em PR vermelho, `U10` no baseline do `my-app`, guarda da `LOTE_DURO`) seguem pelas próprias decisões (`CLAUDE-RAIZ-DETALHE.md`).
 - **Path-scoped:** `server/CLAUDE.md` (camadas backend/tx) · `my-app/CLAUDE.md` (FE canônico, `neutral-*`, vitest).
 
 ## STOP — reflexo binário (DynamicTable × Prisma)
@@ -47,7 +47,7 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 - **Máquina (`D-2026-11-04-RECURSOS-LOCAIS`):** worktree nova usa `node scripts/worktree-deps.mjs` (nunca `npm ci`); remova só com `git worktree remove` (nunca `rm -rf`). Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
 
 ## Merge, branch longa (`D-2026-11-25-BRANCH-LONGA-E-TURNOS`) e turnos
-- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → `revisor-independente` (só código) e **lote diário** (exceção Faixa 1 em `D-2026-11-10-FAIXA1-MERGE-LIVRE.md`).
+- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → a tabela de merge do passo 2 do `maestro.md` decide pela linha impressa: `lote: não` com PASS da noite entra pela maestro; `lote: sim` vai ao **lote diário** (Faixa 1 absorvida — `D-2026-11-10-METODO-FABLE-5-2.md`).
 - Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); turno noite = `revisor-noturno.md` (02:00); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 
 ## Regras que ficam no raiz (texto literal do raiz anterior, restaurado em 2026-12-02)
