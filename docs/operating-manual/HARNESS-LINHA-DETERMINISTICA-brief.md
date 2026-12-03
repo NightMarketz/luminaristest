@@ -211,8 +211,12 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 9. Emenda do `maestro.md` (B9 b):
    - o passo que hoje decide estado passa a chamar `npx tsx harness/cli.ts transicao …`;
    - a maestro continua despachando e mergeando pela tabela;
-   - tarefa que já estava em voo antes da fase B termina pelo método de hoje, sem importação para o motor. **Escolha
-     de rotina, declarar no PR.**
+   - tarefa que já estava em voo antes da fase B (sessão aberta ou PR publicado antes da regra) termina pelo método de
+     hoje, sem importação para o motor. **Escolha de rotina, declarar no PR.**
+   - nó com vários PRs de fase e lacuna sem BRIEF ou sem nó, mesmo em tarefa nova, também terminam pelo método de hoje,
+     sem importação. **Decisão do dono (03/12, L-20261203-182005-b312, opção (b) em passos), exceção provisória**, com
+     duas saídas: "uma tarefa por PR de fase" entra em PR próprio antes do fecho `integration/harness` → `main`; a
+     lacuna sem BRIEF ou sem nó é planejada junto e entra antes de a maestro LLM sair (§6 item 7).
 10. Detector (F-HAR-1 = a):
     - `harness/detect/estado.mjs`, só com módulos `node:`. Lê o diretório de estado e imprime `MUDOU <motivo>` ou
       `SEM_MUDANCA` (§4.8).
@@ -661,6 +665,7 @@ registrada na fila do dono desse dia).** A tag só nasce no deploy (fase H item 
 | Borda | Regra |
 |---|---|
 | **Dado antigo** | Estado com `versao` menor migra na leitura. Tarefa em voo antes da fase B termina pelo método de hoje, sem importação |
+| **Fora do motor (provisório)** | Nó com vários PRs de fase e lacuna sem BRIEF ou sem nó, mesmo novos, terminam pelo método de hoje, sem importação. Decisão do dono (03/12, L-20261203-182005-b312, opção (b) em passos). Saídas: "uma tarefa por PR de fase" em PR próprio antes do fecho `integration/harness` → `main`; lacuna sem BRIEF ou sem nó planejada junto, antes de a maestro LLM sair (§6 item 7) |
 | **Repetição** | O mesmo evento no mesmo destino é idempotente (0, sem linha nova). O mesmo Output Envelope lido 2 vezes: compara o `sha256` e não conta tentativa |
 | **Concorrência** | Trava `wx` por tarefa. Duas rotinas na mesma tarefa: a segunda sai 1 sem gravar. A trava de processo morto é retomada |
 | **Uso errado** | Saída 2, com uma linha de uso |
