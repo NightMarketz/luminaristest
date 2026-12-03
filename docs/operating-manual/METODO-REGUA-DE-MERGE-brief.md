@@ -88,7 +88,7 @@ BRIEF **não** a adota no checklist: ela é a opção (b) do fork F-MR-2.
 | `lib/nfe.ts` | lê a NF-e recebida e **verifica** a assinatura dela (`verifyNfeSignature`, `:5`); não assina nem transmite | `lote: não` |
 | `lib/nfeXml.ts`, `accounting/models/nfeMontagem.ts`, `accounting/models/janelaEventos.ts` | montagem do XML e janela de eventos; nenhuma chamada à porta nem à assinatura (`grep`; o `nfeXml.ts:6` só cita em comentário quem assina) | `lote: não` |
 | `lib/danfe/**` | leitor do XML autorizado; nenhuma chamada à porta (`grep`) | `lote: não` |
-| `server/src/lib/factory.ts` | raiz de composição: instancia o `PscAssinador` (`:70`) | **verde** sozinho |
+| `server/src/lib/factory.ts` | raiz de composição: instancia o `PscAssinador` (`:70`); entrou na lista dura por decisão do dono (chat, 02/12: "Move factory.ts para a lista dura") | `lote: sim` |
 | `my-app/features/accounting/AccountingView.tsx` | monta a seção do assinador local (`:35`); a tela em si está em `components/dfe/**`, que é `lote: sim` | `lote: não` |
 | `accounting/services/dfeEnvio.ts`, `FiscalDocumentEmissionService.ts`, `DfeSignerService.ts`, `DfeAssinaturaResolver.ts`, `FiscalCertificateService.ts`, `PscCredentialService.ts`, `lib/dfeXmlSign.ts`, `lib/nfeSignature.ts`, `lib/nfse*.ts` | emissão, assinatura e credencial | `lote: sim` |
 | `my-app/lib/services/auth.service.ts`, `my-app/pages/users/login.tsx`, `signup.tsx` | cliente e telas de login | `lote: não` |
@@ -393,6 +393,9 @@ acrescentar o glob." A2 e M1 são duas ocorrências dele em 17 dias.
 
 > **Respondido em 02/12/2026** (dono, chat, por questionário): "F-MR-8 opção (a)": ficam os cinco grupos. Na pergunta, o grupo 5 (`ChargeReceivable*` /
 > `ReceivableCharge*` e `server/src/jobs/**/migrat*`) foi resumido como "e o resto".
+>
+> **Acréscimo respondido em 02/12/2026** (dono, chat): `scripts/lacunas*`, vermelho desde o #1483, entra na lista dura
+> como a própria régua: "Sim, entra" (`L-20261202-210847-6eb4`).
 
 - **Evidência.** A cédula do #1223 (`:57-65`) lista o que o agente pôs por conta própria, com a frase "O dono pode
   tirar qualquer um". O dono nunca respondeu: o PR não entrou. São todos para o lado do lote.

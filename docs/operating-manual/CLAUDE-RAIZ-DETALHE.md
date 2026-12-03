@@ -92,7 +92,7 @@ O texto integral está em `docs/operating-manual/REASONING-TRAITS.md`. A lista c
 
 ### Bancada desligada — exceções ratificadas e histórico
 - `docs/audit/` (removido em `b617d8f1`): citações históricas em código/ADR usam `git show b617d8f1:<caminho>`.
-- Exceções ratificadas à regra de não criar aparato novo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); e `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+- Exceções ratificadas à regra de não criar aparato novo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); e `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12); e a guarda de varredura da `LOTE_DURO` (F-MR-4, 02/12).
 
 ### Como propor solução (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md`)
 Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (prevalece sobre "não narre opções que não vai seguir"):
@@ -206,11 +206,15 @@ lê o código como o `tsc`; não reabre bancada, rodada nem revisor. Idem (dono,
 2026-10-23, F-OBS-13/14 de `ADR-OBSERVABILIDADE.md`): `catch` silencioso no ESLint do server (com o ledger de
 dívida que já existe) e o teste que descobre `jobs/*Scheduler.ts` e reprova scheduler sem caso de alerta.
 Idem (dono, 2026-10-28, `D-2026-10-28-FLUXO-AUTONOMO`): o `revisor-independente` roda **só em PR vermelho de código**
-(`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), antes do lote de merge
-do dono, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+(`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), com o veredito lido pela
+tabela de merge do `maestro.md`, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
 Idem (dono, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): um passo no job que já roda o
 `check:arch` do `my-app` compara a contagem da `U10` no baseline com a da base do PR
 (`scripts/baseline-so-encolhe.mjs`); só a `U10`.
+Idem (dono, 2026-12-02, F-MR-4=a de `METODO-REGUA-DE-MERGE-brief.md`): um teste em `scripts/classe-risco.test.mjs`, no job
+`scripts-tests` que já roda, varre `git ls-files` e reprova arquivo de código sensível (importa a pasta `accounting/dfe`
+ou lib de assinatura, ou tem nome de auth, token, pagamento, migração, assinatura, certificado, PSC ou Reinf) que não
+casa a `LOTE_DURO` nem a `LOTE_CONFERIDO`; a `LOTE_CONFERIDO` só encolhe. Não é aparato de auditoria novo: é teste da régua.
 
 **Citação a `docs/audit/**` em comentário de teste, ADR ou doc é HISTÓRICA** — o caminho não existe
 mais; use `git show b617d8f1:<caminho>` se precisar.
@@ -303,11 +307,13 @@ não vai seguir":
 
 ### Merge por classe de risco (dono, 2026-10-28)
 `node scripts/classe-risco.mjs pr <n>` decide. **Verde** → a sessão maestro (`.claude/prompts/maestro.md`) mergeia
-sozinha (squash) com todos os checks verdes, sem conflito e fora de draft. **Vermelho** → revisor-independente e
-depois o **lote diário**: liste os PRs (número · título · motivo do vermelho · CI · veredito do revisor) e espere o
-dono confirmar por número. Fora da maestro, nenhuma sessão mergeia, nem verde. Regra em
-`docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`. Exceção (dono, 2026-11-10): vermelho da faixa 1 da auditoria de
-estruturas implícitas entra como verde com revisor PASS — `docs/plano/decisoes/D-2026-11-10-FAIXA1-MERGE-LIVRE.md`.
+sozinha (squash) com todos os checks verdes, sem conflito e fora de draft. **Vermelho** → a ação sai da **tabela de
+merge do passo 2 do `maestro.md`**, indexada pela linha que o script imprime (`revisor:` e `lote:`): `lote: não` com PASS
+da revisão da noite no SHA de cabeça entra pela maestro (squash); `lote: sim` vai ao **lote diário** (número · título ·
+motivo do vermelho · CI · veredito do revisor), e o dono confirma por número no chat da maestro. Fora da maestro,
+nenhuma sessão mergeia, nem verde. A regra não se repete aqui: vale a tabela. Origem em
+`docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`; a lista dura, a faixa 1 absorvida e as respostas dos forks estão em
+`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`.
 
 ### Branch de integração e GAP-MAP por feature (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md`)
 - **Feature/tema com 2+ PRs** (mesmo nó, mesma faixa, arquivos em comum) usa `integration/<slug>`: os PRs formam uma **pilha
