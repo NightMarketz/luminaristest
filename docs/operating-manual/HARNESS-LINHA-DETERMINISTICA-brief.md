@@ -95,7 +95,7 @@ Cada fase é um PR para a `integration/harness` (A2), feito pelo `implementador`
 |---|---|---|---|---|
 | **P0** (se F-HAR-2 = a) | `main` | Ampliação do `classe-risco` (F3) | #1504 | Sim: toca a `LOTE_DURO` |
 | **C** | `integration/harness` | Workspace, schemas, limites, fronteira, CI | P0 na `main` | Sim: `harness/limits.json` |
-| **B** | idem | Motor, estados, CLI, trilha e detector | C | Sim: `harness/engine/merge-queue*` |
+| **B** | idem | Motor, estados, CLI, trilha e detector | C; lacuna `L-20261203-061619-e661` corrigida (§12) | Sim: `harness/engine/merge-queue*` |
 | **D** | idem | Caminhos, segredo, shell, `.env` sintético, container | B | Sim: `harness/paths.json` e `harness/hooks/**` |
 | **E-1 / E-2 / E-3** (F-HAR-3 = a) | idem | Gates de 0 token | D | E-1 sim; E-2 e E-3 só se tocarem a lista dura |
 | **F** | idem | Agentes e contexto JIT | E-1 | Não (`.claude/**` já é vermelho) |
@@ -730,6 +730,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | #1504 (moratória) | antes da P0 | Sem a A1, os gates novos da E colidem com a regra ⛔ |
 | #1507 (esta decisão) | antes de tudo | Sem a decisão aprovada, nenhuma fase tem autorização |
 | `L-20261203-005804-141e` (`scripts/classe-risco.mjs`) | junto da P0 | Mesmo arquivo: dois PRs em paralelo conflitam |
+| `L-20261203-061619-e661` (`scripts/lacunas.mjs`, `tomar()` sob corrida) | antes da B; de preferência antes da C | O F-HAR-6 (a) faz o motor confiar na posse da caixa: com dois ganhadores na mesma lacuna, o motor despacha duas vezes. O teste "M2 corrida" (`scripts/lacunas.test.mjs`) já falhou no CI do #1508 (2 ganhadores em 8). A C também toca `scripts/lacunas.mjs`: a correção entra na `main` antes, e a `main` é mergeada na integração. |
 | #1458 (`REVIEW.md`, SAST) | antes da E-3 e da F | O SAST e a D6 citam um texto que não está na `main` |
 | PR do J3 (máscara, direto na `main`) | antes da H | O H2 usa a máscara do J3 (F-HAR-9 a). Ajuste do dono de 03/12: o J3 é um PR próprio na `main`, fora da `integration/lgpd`. Depois do merge, a `main` é mergeada na `integration/harness` antes do PR da H. A H e o K3 não esperam o fecho da `integration/lgpd` nem o J2. |
 
