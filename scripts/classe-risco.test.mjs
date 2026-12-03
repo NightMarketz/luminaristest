@@ -437,3 +437,80 @@ test('a lista dura não muda classe, revisor nem motivos: só o lote (a base é 
   }
   assert.deepEqual(quebras.slice(0, 10), []);
 });
+
+// HARNESS P0-3 (B1 de D-2026-12-02-LINHA-DETERMINISTICA): mexer nos workspaces do package.json da raiz é vermelho. A
+// comparação de dependências não lê o campo, e o 3º workspace entrava verde. Só o package.json no PR: com um arquivo de
+// harness/ junto, o P0-1 já deixaria o PR vermelho e o caso não provaria esta regra.
+const RAIZ_PJ = { name: 'luminaris-monorepo', private: true, workspaces: ['server', 'my-app'], devDependencies: { turbo: '2.8.21' } };
+const raizNoPr = (antes, depois, arquivo = 'package.json') => classificar({ arquivos: [arquivo],
+  pacotes: [{ arquivo, antes: pj(antes), depois: pj(depois) }] });
+
+test('P0-3: acrescentar, tirar ou trocar workspace no package.json da raiz é vermelho, com revisor e no lote', () => {
+  for (const workspaces of [['server', 'my-app', 'harness'], ['server'], ['server', 'web'], undefined]) {
+    const r = raizNoPr(RAIZ_PJ, { ...RAIZ_PJ, workspaces });
+    assert.equal(r.classe, 'vermelho', String(workspaces));
+    assert.equal(r.revisor, true, String(workspaces));
+    assert.equal(r.lote, true, String(workspaces));
+    assert.match(r.motivos.join('\n'), /^workspaces: /, String(workspaces));
+    assert.match(r.motivosLote.join('\n'), /workspaces: /, String(workspaces));
+  }
+});
+
+test('P0-3: package.json da raiz sem mexer nos workspaces continua verde; fora da raiz o campo não conta', () => {
+  const semMexer = raizNoPr(RAIZ_PJ, { ...RAIZ_PJ, scripts: { typecheck: 'turbo run typecheck' }, devDependencies: { turbo: '2.9.0' } });
+  assert.equal(semMexer.classe, 'verde', semMexer.motivos.join('; '));
+  const aninhado = raizNoPr({ name: 'server' }, { name: 'server', workspaces: ['x'] }, 'server/package.json');
+  assert.equal(aninhado.classe, 'verde', aninhado.motivos.join('; '));
+});
+
+// HARNESS P0-4: os caminhos dos itens P0-1 e P0-2, no modo arquivos. `harness/` ainda não existe: os globs são inertes
+// até a fase C.
+test('P0-1/P0-4: harness/** e t3.json são vermelho de código, com revisor; fora da lista dura não vão ao lote', () => {
+  for (const f of ['harness/engine/maquina.ts', 'harness/package.json', 'harness/criticos.json', 'harness/detect/rotina.mjs', 't3.json']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.equal(r.lote, false, f);
+  }
+  // vizinho de nome parecido continua verde
+  const r = classificar({ arquivos: ['my-app/features/harness/x.tsx', 'scripts/harness.mjs', 'server/t3.json'] });
+  assert.equal(r.classe, 'verde', r.motivos.join('; '));
+});
+
+test('P0-2/P0-4: hooks, paths.json, limits.json e merge-queue* do motor são vermelhos e da lista dura', () => {
+  for (const f of ['harness/hooks/pre-tool-use.mjs', 'harness/hooks/lib/segredo.ts', 'harness/paths.json',
+    'harness/limits.json', 'harness/engine/merge-queue.ts', 'harness/engine/merge-queue.test.ts']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.equal(r.lote, true, f);
+    assert.match(r.motivosLote.join('\n'), /lista dura/, f);
+  }
+});
+
+// Escolha de rotina (P0-4): .md dentro de harness/** segue a regra que já vale para .md dentro de .claude/** (SO_TEXTO).
+test('P0-4: harness/README.md é vermelho só de texto, como .md dentro de .claude/**', () => {
+  const forma = ({ classe, revisor, lote }) => ({ classe, revisor, lote });
+  const r = classificar({ arquivos: ['harness/README.md'] });
+  assert.deepEqual(forma(r), { classe: 'vermelho', revisor: false, lote: true });
+  assert.deepEqual(forma(r), forma(classificar({ arquivos: ['.claude/skills/x/SKILL.md'] })));
+});
+
+// L-20261203-005804-141e (F3): configuração de gate, folha e policy fora do contábil saíam verdes — um PR que afrouxa o
+// gate passa no próprio CI afrouxado e a maestro o mergeava sozinha.
+test('L-141e: configuração de gate, folha (DP) e policies são vermelho de código, com revisor', () => {
+  for (const f of ['server/eslint.config.mjs', 'server/jest.config.js', 'server/scripts/coverage-gate.js',
+    'server/.dependency-cruiser-known-violations.json', 'scripts/baseline-so-encolhe.mjs', 'scripts/test-scope-guard.cjs',
+    'my-app/vitest.config.ts', 'server/src/features/dp/services/DpVinculoService.ts',
+    'server/src/features/dp/models/__tests__/ferias.test.ts', 'server/src/features/dp/policies/x.ts',
+    'server/src/features/attachments/policies/AttachmentPolicy.ts',
+    'server/src/features/users/policies/__tests__/UserPolicy.spec.ts']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+  }
+  // vizinhos que a lacuna não cita continuam verdes
+  const r = classificar({ arquivos: ['server/src/features/attachments/services/AttachmentService.ts',
+    'server/src/features/dpx/y.ts', 'server/scripts/outro.js', 'scripts/test-scope-guard.test.mjs'] });
+  assert.equal(r.classe, 'verde', r.motivos.join('; '));
+});

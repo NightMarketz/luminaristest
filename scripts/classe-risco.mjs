@@ -129,6 +129,21 @@ export const VERMELHO = [
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
   ['scripts/lacunas*', 'script que decide despacho e posse da caixa de lacunas'],
+  // G11 — linha determinística (F3 de D-2026-12-02-LINHA-DETERMINISTICA; F-HAR-2 = a: entra na main antes da fase C,
+  // porque a maestro classifica com o script da checkout da main). `.md` dentro dela segue a regra de texto (SO_TEXTO).
+  ['harness/**', 'motor da linha determinística (estados, gates e trilha)'],
+  ['t3.json', 'ações do T3 que chamam o motor'],
+  // G12 — configuração de gate, folha e policy (F3; L-20261203-005804-141e). Afrouxar o gate passa no próprio CI
+  // afrouxado. Fica no fim da lista: vale o primeiro glob que casa, e o motivo dos caminhos já listados não muda.
+  ['server/eslint.config.mjs', 'configuração de gate: lint do server'],
+  ['server/jest.config.js', 'configuração de gate: jest do server (coverageThreshold)'],
+  ['server/scripts/coverage-gate.js', 'gate de cobertura'],
+  ['server/.dependency-cruiser-known-violations.json', 'baseline do check:arch do server'],
+  ['scripts/baseline-so-encolhe.mjs', 'gate que só deixa a baseline encolher'],
+  ['scripts/test-scope-guard.cjs', 'guarda de escopo dos testes'],
+  ['my-app/vitest.config.ts', 'configuração de gate: vitest do my-app'],
+  ['server/src/features/dp/**', 'folha (DP)'],
+  ['server/src/features/*/policies/**', 'policy de autorização'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // Lista dura (dono, 10/11, D-2026-11-10-METODO-FABLE-5-2; respostas dos forks F-MR-2, 3 e 8 em 02/12/2026): PR vermelho
@@ -208,6 +223,12 @@ export const LOTE_DURO = [
   ['**/CLAUDE.md', 'regra de agente'],
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
+  // Linha determinística (F3; caminho do MERGE_QUEUE fixado no ADR-HARNESS §5): o que decide o merge e o que o motor
+  // pode tocar só o dono mergeia.
+  ['harness/hooks/**', 'hooks do motor'],
+  ['harness/paths.json', 'caminhos e allowlist de shell do motor'],
+  ['harness/limits.json', 'limites do motor'],
+  ['harness/engine/merge-queue*', 'código do motor que decide MERGE_QUEUE'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // Arquivo sensível (guarda de varredura, classe-risco.test.mjs, MR-10) que um humano leu e decidiu deixar FORA da lista
@@ -383,6 +404,18 @@ export function compararPackageJson(antes, depois, arquivo) {
   return { majors, duvidas };
 }
 
+// Workspace novo (ou retirado) no package.json da raiz traz árvore de código e dependências que nenhuma linha da lista
+// conhece, e compararPackageJson não lê o campo (B1 de D-2026-12-02-LINHA-DETERMINISTICA). Qualquer diferença no valor
+// conta, inclusive a ordem. JSON ilegível já vira dúvida lá, então aqui não conta de novo.
+export function mudouWorkspaces(antes, depois) {
+  const campo = (texto) => JSON.stringify((texto === null || texto === undefined ? null : JSON.parse(texto))?.workspaces ?? null);
+  try {
+    return campo(antes) !== campo(depois);
+  } catch {
+    return false;
+  }
+}
+
 // revisor: o revisor-independente é obrigatório só no vermelho de CÓDIGO (D-2026-11-06-REVISAO-CONVERGENCIA).
 // Arquivo vermelho em .md (cédula, ADR, gate, CLAUDE.md, agente, skill) vai ao lote do dono sem revisor.
 const SO_TEXTO = /\.md$/i;
@@ -425,6 +458,10 @@ export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
   }
   for (const d of majors) motivar(`dependência major: ${d}`);
   for (const d of duvidas) motivar(`dependência ilegível (em dúvida, vermelho): ${d}`);
+  if ((pacotes ?? []).some((p) => p.arquivo === 'package.json' && mudouWorkspaces(p.antes, p.depois))) {
+    motivar('workspaces: o package.json da raiz mudou o campo "workspaces"');
+    revisor = true;
+  }
   if (!majors.length && bumpMajor(titulo)) motivar(`dependência major: ${titulo}`);
   if (majors.length || duvidas.length || bumpMajor(titulo)) revisor = true;
   if (pacotes === null && arquivos.some((f) => PACKAGE_JSON.test(f))) {
