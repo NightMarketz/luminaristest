@@ -35,13 +35,13 @@ test('a caixa recusa o tomar: o motor sai com o código dela e não grava', asyn
   assert.equal(m.trilha().length, 0);
 });
 
-test('despacho de lacuna: toma a posse; repetido não chama a caixa de novo; sessão nova passa por ela', async () => {
+test('despacho de lacuna: toma a posse; repetido só repete o tomar; sessão nova passa por ela', async () => {
   const m = lacuna();
   assert.equal((await m.rodar('transicao', ID, 'despacho', ...ROTINA)).codigo, 0);
   assert.deepEqual(m.caixa.chamadas.at(-1), ['tomar', ID, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's1']);
   m.caixa.chamadas.length = 0;
   assert.match((await m.rodar('transicao', ID, 'despacho', ...ROTINA)).saida, /^repetido/);
-  assert.deepEqual(m.caixa.chamadas, []);
+  assert.deepEqual(comandos(m.caixa.chamadas), ['tomar']);
   m.caixa.recusa = { comando: 'tomar', status: 3, stderr: 'RECUSADO\n' };
   assert.equal((await m.rodar('transicao', ID, 'despacho', '--rotina', 'linha', '--sessao', 's2')).codigo, 3);
   assert.equal(m.trilha().length, 1);
@@ -125,4 +125,48 @@ test('caixa real: repetir o tomar da mesma sessão é aceito e não conta outro 
   assert.deepEqual([lida().despachos, lida().estado, lida().no], [1, 'em-sessao', NO]);
   assert.equal(tomar('s2').status, 3);
   assert.match(caixa(['pulso', '--rotina', 'linha']).stdout, /^SESSOES HOJE 1\//m);
+});
+
+/** Achado A2 da revisão do PR #1515: o passo 3c do `maestro.md` manda soltar e repetir o `despacho` da mesma sessão. */
+test('despacho repetido da mesma sessão volta a tomar a posse; recusa da caixa vira o código do despacho', async () => {
+  const m = lacuna();
+  assert.equal((await m.rodar('transicao', ID, 'despacho', ...ROTINA)).codigo, 0);
+  for (const status of [3, 4]) {
+    m.caixa.recusa = { comando: 'tomar', status, stderr: 'RECUSADO\n' };
+    const r = await m.rodar('transicao', ID, 'despacho', ...ROTINA);
+    assert.equal(r.codigo, status, r.saida);
+    assert.match(r.erro, /^RECUSA caixa tomar: RECUSADO/);
+  }
+  assert.equal(m.trilha().length, 1);
+  // no teto de sessões do dia a repetição legítima continua saindo 0
+  m.caixa.recusa = undefined;
+  m.caixa.sessoesHoje = 8;
+  assert.match((await m.rodar('transicao', ID, 'despacho', ...ROTINA)).saida, /^repetido/);
+});
+
+test('caixa real: depois do soltar, o despacho repetido retoma a posse e outra rotina é recusada', async () => {
+  const pasta = pastaNova();
+  const env = {
+    ...process.env,
+    LUMINARIS_LACUNAS_DIR: join(pasta, 'lacunas'),
+    LUMINARIS_TURNO_DIR: join(pasta, 'turno'),
+    LACUNAS_TOOLS_DIR: join(pasta, 'tools'),
+    LUMINARIS_HARNESS_DIR: join(pasta, 'harness'),
+  };
+  const caixa = executor(process.execPath, [fileURLToPath(new URL('../../scripts/lacunas.mjs', import.meta.url))], pasta, env);
+  const add = caixa(['add', '--local', 'a.ts:1', '--classe', 'defeito', '--o-que', 'de mentira', '--evidencia', 'e',
+    '--dominio', 'engenharia', '--gravidade', 'G4', '--exposicao', 'E4', '--deteccao', 'ruidoso', '--certeza', 'assumido', '--no', NO]);
+  assert.equal(add.status, 0, add.stderr);
+  const id = /L-\d{8}-\d{6}-[0-9a-f]{4}/.exec(add.stdout)?.[0] as string;
+  const m = mundo();
+  (m.amb as { caixa: unknown }).caixa = caixa;
+  m.semear({ task_id: id, tipo: 'lacuna', estado: 'PLAN_APPROVED' });
+  const despacha = () => m.rodar('transicao', id, 'despacho', '--rotina', 'maestro', '--sessao', 's1');
+  const primeiro = await despacha();
+  assert.equal(primeiro.codigo, 0, primeiro.erro);
+  assert.equal(caixa(['soltar', id]).status, 0);
+  const segundo = await despacha();
+  assert.equal(segundo.codigo, 0, segundo.erro);
+  const outra = caixa(['tomar', id, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 'outra']);
+  assert.equal(outra.status, 3, `outra rotina tomou a lacuna: ${outra.stdout}`);
 });

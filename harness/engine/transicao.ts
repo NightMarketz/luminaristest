@@ -191,7 +191,8 @@ const jaEsta = (t: EstadoTarefa): string => `repetido: ${t.task_id} já está em
 
 /**
  * `despacho` com a tarefa já em `BUILDING` retoma a mesma tentativa (BRIEF §4.10: repetir tem de ser seguro). Mesma
- * rotina e sessão do despacho que abriu a tentativa: nada novo. Sessão nova, ou primeira sessão de uma tentativa
+ * rotina e sessão do despacho que abriu a tentativa: nada novo no motor, mas a lacuna repete o `tomar`, porque a posse
+ * pode ter sido solta; a recusa da caixa é a saída do `despacho`. Sessão nova, ou primeira sessão de uma tentativa
  * aberta por outro evento (saída, CI vermelho, reprovação): passa pela caixa, conta no teto do dia e vira linha
  * `acao`, sem gastar tentativa.
  */
@@ -199,6 +200,7 @@ function retomarDespacho(ctx: Contexto): string {
   const { amb, tarefa, opcoes, limites } = ctx;
   const abriu = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.evento === 'despacho' || (l.tipo === 'transicao' && l.para === 'BUILDING'));
   if (abriu?.evento === 'despacho' && campoDoComando(abriu, 'rotina') === opcoes.rotina && campoDoComando(abriu, 'sessao') === opcoes.sessao) {
+    tomar(ctx);
     return jaEsta(tarefa);
   }
   if (sessoesHoje(ctx) >= limites.sessoes_dia) {
