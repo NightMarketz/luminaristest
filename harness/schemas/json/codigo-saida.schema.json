@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "SUCCESS",
+    "BLOCKED_AMBIGUITY",
+    "SCOPE_EXCEEDED",
+    "GATE_FAILED",
+    "LOOP_DETECTED",
+    "BUDGET_EXCEEDED",
+    "NEEDS_HUMAN",
+    "INFRA_ERROR",
+    "NOT_REPRODUCED"
+  ]
+}

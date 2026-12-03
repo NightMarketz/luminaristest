@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "INTAKE",
+    "SPEC_LOCKED",
+    "PLAN_APPROVED",
+    "BUILDING",
+    "STATIC_GATES",
+    "RED_TEAM",
+    "MERGE_QUEUE",
+    "E2E_LOCAL",
+    "EVIDENCE_READY",
+    "HUMAN_SIGNOFF",
+    "DONE",
+    "BLOCKED_AMBIGUITY",
+    "CIRCUIT_BREAKER_TRIPPED",
+    "FAST_TRACK_HOTFIX",
+    "CANCELLED"
+  ]
+}
