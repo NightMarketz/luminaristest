@@ -1,6 +1,7 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { accountantAssignmentsService } from '../../../lib/services/accountantAssignments.service';
 import { accountingService } from '../../../lib/services/accounting.service';
 import { accountingContactsService } from '../../../lib/services/accountingContacts.service';
@@ -1016,5 +1017,17 @@ describe('contabilidade — recarregar depois da mutação pede o recorte atual 
       trigger: () => press(named('Ignorar')),
       change: () => { fireEvent.change(screen.getByLabelText('Conta bancária'), { target: { value: 'g2' } }); },
     });
+  });
+});
+
+describe('useLatestCallback', () => {
+  it('mantém a identidade e chama a função do último render, mesmo guardada antes', () => {
+    const { result, rerender } = renderHook((unit: string) => useLatestCallback((suffix: string) => unit + suffix), {
+      initialProps: 'A',
+    });
+    const held = result.current;
+    rerender('B');
+    expect(result.current).toBe(held);
+    expect(held('!')).toBe('B!');
   });
 });

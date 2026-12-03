@@ -22,7 +22,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -297,6 +297,7 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
   useEffect(() => {
     void fetchPayables();
   }, [fetchPayables]);
+  const refetchPayables = useLatestCallback(fetchPayables);
 
   const beginCounterparties = useLatestRequest();
   // Suppliers feed both the filter bar's counterparty select and the create modal;
@@ -380,7 +381,7 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
         });
       }
       setAction(null);
-      await fetchPayables();
+      await refetchPayables();
       onLedgerChange?.();
     } catch (err: unknown) {
       const { message, code } = resolveErrorWithCode(err, t('contasAPagar.error.action', 'Não foi possível concluir a operação.'));
@@ -513,7 +514,7 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
         onSuccess={() => {
           setIsCreateOpen(false);
           setCreateSeed(undefined);
-          void fetchPayables();
+          void refetchPayables();
           onLedgerChange?.();
         }}
         onNavigateToPeriods={onNavigateToPeriods}

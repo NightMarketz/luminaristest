@@ -23,7 +23,7 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { Field, UF_CODES, inputClass } from './SpedGenerationPanel';
 import { JobPicker, formatTimestamp, shortId } from './ReviewPanel';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 /** Rótulo de cada `ExportKind` que pode aparecer num manifesto: os 3 SPED do núcleo + os 6 extras (BRIEF item 12). */
 export const EXPORT_KIND_LABEL: Record<string, string> = {
@@ -74,13 +74,14 @@ export function DeliveryPanel({ unitId, onNavigateTab }: DeliveryPanelProps) {
   }, [unitId, tRef, beginContacts]);
 
   useEffect(() => { void fetchContacts(); }, [fetchContacts]);
+  const refetchContacts = useLatestCallback(fetchContacts);
   const [historyKey, setHistoryKey] = useState(0);
 
   return (
     <section className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5" data-testid="delivery-panel">
       <h2 className="mb-1 text-lg font-semibold text-neutral-200">{t('delivery.title', 'Entrega ao contador')}</h2>
       <p className="mb-5 text-sm text-neutral-500">{t('delivery.subtitle', 'O sistema não envia nada — registra que você despachou o pacote pelo seu canal.')}</p>
-      <ContactsSection unitId={unitId} contacts={contacts} error={contactsError} onChanged={() => void fetchContacts()} />
+      <ContactsSection unitId={unitId} contacts={contacts} error={contactsError} onChanged={() => void refetchContacts()} />
       <BuildSection unitId={unitId} contacts={contacts} onNavigateTab={onNavigateTab} onDelivered={() => setHistoryKey((k) => k + 1)} />
       <HistorySection key={historyKey} unitId={unitId} contacts={contacts} />
     </section>
@@ -543,11 +544,12 @@ function HistorySection({ unitId, contacts }: { unitId: string; contacts: Accoun
     }
   }, [unitId, status, tRef, beginHistory]);
   useEffect(() => { void load(); }, [load]);
+  const refetchHistory = useLatestCallback(load);
 
   async function retry(id: string) {
     try {
       await accountingDeliveryService.retry(id, unitId);
-      void load();
+      void refetchHistory();
     } catch (err: unknown) {
       setError(resolveErrorWithCode(err, t('delivery.error.generic', 'Não foi possível concluir a operação.')).message);
     }

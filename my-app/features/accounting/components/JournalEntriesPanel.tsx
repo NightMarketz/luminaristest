@@ -14,7 +14,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { useAccountingT } from '../lib/useAccountingT';
 import { resolveError } from '../lib/resolveError';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── sub-components ────────────────────────────────────────────────────────────
 
@@ -310,6 +310,7 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
   useEffect(() => {
     void fetchEntries();
   }, [fetchEntries]);
+  const refetchEntries = useLatestCallback(fetchEntries);
 
   // ── reverse ────────────────────────────────────────────────────────────────
   const confirmEntry = confirmReverseId
@@ -331,7 +332,7 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
         ...(extemporaneousReason && { extemporaneousReason }),
       });
       setConfirmReverseId(null);
-      await fetchEntries();
+      await refetchEntries();
       onReversalComplete?.();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('journalEntries.error.reverse', 'Erro ao estornar lançamento.');

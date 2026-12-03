@@ -6,7 +6,7 @@ import { FixedAssetsSection } from './FixedAssetsSection';
 import { FixedAssetClassesSection } from './FixedAssetClassesSection';
 import { DepreciationRatesSection } from './DepreciationRatesSection';
 import { FixedAssetAccountsSection } from './FixedAssetAccountsSection';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 export type FixedAssetsSectionId = 'bens' | 'classes' | 'taxas' | 'contas';
 
@@ -49,6 +49,7 @@ export function FixedAssetsPanel({ unitId, onLedgerChange, onNavigateToPeriods, 
   }, [unitId, tRef, beginClasses]);
 
   useEffect(() => { reloadClasses(); }, [reloadClasses]);
+  const refetchClasses = useLatestCallback(reloadClasses);
 
   const beginAccounts = useLatestRequest();
   // Plano de contas: só folhas (`acceptsEntries`); o valor dos selects é o **id**.
@@ -97,7 +98,7 @@ export function FixedAssetsPanel({ unitId, onLedgerChange, onNavigateToPeriods, 
           onNavigateToContas={() => setSection('contas')}
         />
       )}
-      {section === 'classes' && <FixedAssetClassesSection unitId={unitId} classes={classes} accounts={accounts} onChanged={reloadClasses} />}
+      {section === 'classes' && <FixedAssetClassesSection unitId={unitId} classes={classes} accounts={accounts} onChanged={refetchClasses} />}
       {section === 'taxas' && <DepreciationRatesSection unitId={unitId} />}
       {section === 'contas' && <FixedAssetAccountsSection unitId={unitId} accounts={accounts} />}
     </section>

@@ -23,7 +23,7 @@ import { SPED_ECF_REAL_ANCHOR } from './SpedEcfRealPanel';
 import { LalurEntryModal, LIVRO_LABEL } from './LalurEntryModal';
 import { LalurParteBModal } from './LalurParteBModal';
 import { LalurParteBMovementsSection } from './LalurParteBMovementsSection';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 interface LalurPanelProps {
   unitId: string;
@@ -117,6 +117,8 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
 
   useEffect(() => { void fetchEntries(); }, [fetchEntries]);
   useEffect(() => { void fetchParteB(); }, [fetchParteB]);
+  const refetchEntries = useLatestCallback(fetchEntries);
+  const refetchParteB = useLatestCallback(fetchParteB);
 
   const beginAccounts = useLatestRequest();
   // Plano de contas (select de `accountId` — por id) e PARTEB_PADRAO (descrição do COD_PB_RFB na tabela).
@@ -174,11 +176,11 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
       if (toArchive.kind === 'entry') {
         await lalurService.archiveEntry(toArchive.row.id, unitId);
         setToArchive(null);
-        await fetchEntries();
+        await refetchEntries();
       } else {
         await lalurService.archiveParteB(toArchive.row.id, unitId);
         setToArchive(null);
-        await fetchParteB();
+        await refetchParteB();
       }
     } catch (err: unknown) {
       if (isForbidden(err)) setReadOnly(true);
@@ -447,7 +449,7 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
         unitId={unitId}
         year={year}
         editing={parteBModal.editing}
-        onSuccess={() => void fetchParteB()}
+        onSuccess={() => void refetchParteB()}
         onForbidden={() => setReadOnly(true)}
       />
       <LalurEntryModal
@@ -459,7 +461,7 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
         parteBAccounts={parteB}
         accounts={accounts}
         editing={entryModal.editing}
-        onSuccess={() => void fetchEntries()}
+        onSuccess={() => void refetchEntries()}
         onForbidden={() => setReadOnly(true)}
       />
 

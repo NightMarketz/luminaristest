@@ -15,7 +15,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDateNumericBR } from '@/features/dashboard/shared/utils/formatters';
 import { inputClass } from './SpedGenerationPanel';
 import { LalurMovementModal } from './LalurMovementModal';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 type Period = LalurParteBBalancesDiagnostic['periods'][number];
 type ClosingAction = { kind: 'close' | 'reopen'; quarter: LalurQuarter };
@@ -110,7 +110,7 @@ export function LalurParteBMovementsSection({ unitId, initialYear, parteBAccount
   useEffect(() => { void fetchMovements(); }, [fetchMovements]);
   useEffect(() => { void fetchDiag(); }, [fetchDiag]);
 
-  const reloadAll = () => { void fetchMovements(); void fetchDiag(); };
+  const reloadAll = useLatestCallback(() => { void fetchMovements(); void fetchDiag(); });
 
   async function runArchive() {
     if (!toArchive) return;

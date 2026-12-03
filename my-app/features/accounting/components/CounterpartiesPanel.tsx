@@ -10,7 +10,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { CreateCounterpartyModal } from './CreateCounterpartyModal';
 import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 
 // ── type badge ─────────────────────────────────────────────────────────────
@@ -84,6 +84,7 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
   useEffect(() => {
     void fetchCounterparties();
   }, [fetchCounterparties]);
+  const refetchCounterparties = useLatestCallback(fetchCounterparties);
 
   async function runArchive() {
     if (!toArchive) return;
@@ -92,7 +93,7 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
     try {
       await counterpartiesService.archiveCounterparty(toArchive.id, unitId);
       setToArchive(null);
-      await fetchCounterparties();
+      await refetchCounterparties();
     } catch (err: unknown) {
       setArchiveError(resolveError(err, t('contrapartes.error.archive', 'Não foi possível arquivar a contraparte.')));
     } finally {
@@ -227,7 +228,7 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
         unitId={unitId}
         onSuccess={() => {
           setIsCreateOpen(false);
-          void fetchCounterparties();
+          void refetchCounterparties();
         }}
       />
 

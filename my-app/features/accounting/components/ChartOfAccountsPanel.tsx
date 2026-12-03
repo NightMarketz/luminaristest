@@ -3,7 +3,7 @@ import { ConfirmModal } from '../../../components/ui/feedback/ConfirmModal';
 import { accountingService } from '../../../lib/services/accounting.service';
 import type { CreateAccountInput } from '@/types/contracts/accounting/PostingDto.gen';
 import { useAccountingT } from '../lib/useAccountingT';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -107,6 +107,7 @@ export function ChartOfAccountsPanel({ unitId, canManage }: ChartOfAccountsPanel
   useEffect(() => {
     void fetchAccounts();
   }, [fetchAccounts]);
+  const refetchAccounts = useLatestCallback(fetchAccounts);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -125,7 +126,7 @@ export function ChartOfAccountsPanel({ unitId, canManage }: ChartOfAccountsPanel
       await accountingService.createAccount(body);
       setNewAccount(EMPTY_FORM);
       setShowAddForm(false);
-      await fetchAccounts();
+      await refetchAccounts();
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('chartOfAccounts.error.create', 'Erro ao criar conta.');
       setError(msg);
@@ -141,7 +142,7 @@ export function ChartOfAccountsPanel({ unitId, canManage }: ChartOfAccountsPanel
     try {
       await accountingService.deleteAccount(confirmDeleteId, unitId);
       setConfirmDeleteId(null);
-      await fetchAccounts();
+      await refetchAccounts();
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('chartOfAccounts.error.delete', 'Erro ao excluir conta.');
       setDeleteError(msg);

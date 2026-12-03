@@ -11,7 +11,7 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { resolveGovernanceError } from './governanceError';
 import { PolicyVersionDetailModal } from './PolicyVersionDetailModal';
 import type { GovernanceScope } from './GovernanceScope';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 export interface PolicyVersionsPanelProps {
   unitId: string;
@@ -78,6 +78,7 @@ export function PolicyVersionsPanel({ unitId, governance, onAssignmentLost }: Po
     }
   }, [unitId, target, status, governance, tRef, beginVersions]);
   useEffect(() => { void load(); }, [load]);
+  const refetch = useLatestCallback(load);
 
   // Modo próprio: assignmentId → "contato (CRC)". Informativo — falha deixa o id abreviado.
   useEffect(() => {
@@ -189,7 +190,7 @@ export function PolicyVersionsPanel({ unitId, governance, onAssignmentLost }: Po
           unitId={unitId}
           governance={governance}
           onClose={() => setOpenId(null)}
-          onChanged={() => void load()}
+          onChanged={() => void refetch()}
           onAssignmentLost={onAssignmentLost}
         />
       )}

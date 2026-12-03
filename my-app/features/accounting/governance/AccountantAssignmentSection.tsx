@@ -10,7 +10,7 @@ import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { formatTimestamp } from '../components/ReviewPanel';
 import { EndAssignmentModal, InviteAccountantModal } from './AssignmentModals';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const th = 'px-3 py-2.5 font-medium';
 const td = 'px-3 py-2';
@@ -75,11 +75,12 @@ export function AccountantAssignmentSection({ unitId }: AccountantAssignmentSect
   }, [unitId, tRef, loadContacts, beginRows, beginContacts]);
 
   useEffect(() => { void load(); }, [load]);
+  const refetch = useLatestCallback(load);
 
   const contactName = (id: string) => contacts.find((c) => c.id === id)?.name ?? '—';
   const active = rows.find((r) => r.status === 'ACTIVE') ?? null;
   const pending = rows.find((r) => r.status === 'PENDING') ?? null;
-  const done = () => { setInviting(false); setEnding(null); void load(); };
+  const done = () => { setInviting(false); setEnding(null); void refetch(); };
 
   return (
     <section className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5" data-testid="accountant-assignment-section">

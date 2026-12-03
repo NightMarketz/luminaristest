@@ -15,7 +15,7 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { formatBp } from '../lib/simplesGrid';
 import { formatDate } from '../lib/formatDate';
 import { Field, inputClass } from './spedFormParts';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 /** id da seção — o aviso "sem sócio no ano" do Y600 na ECF leva a ela (FE-INCR-ECF-Y600 item 7). */
 export const PARTNERS_ANCHOR = 'cadastro-socios';
@@ -121,6 +121,7 @@ export function PartnersSection({ unitId }: { unitId: string }) {
   }, [unitId, filtroData, tRef, beginList]);
 
   useEffect(() => { void fetchList(); }, [fetchList]);
+  const refetchList = useLatestCallback(fetchList);
 
   function openNew() {
     setEditando(null);
@@ -148,7 +149,7 @@ export function PartnersSection({ unitId }: { unitId: string }) {
       if (editando) await partnersService.update(editando.id, body);
       else await partnersService.create(body);
       setModalOpen(false);
-      void fetchList();
+      void refetchList();
     } catch (err: unknown) {
       setFormError(serverError(err, 'partners.error.save', 'Não foi possível salvar o sócio.'));
     } finally {
@@ -163,7 +164,7 @@ export function PartnersSection({ unitId }: { unitId: string }) {
     try {
       await partnersService.remove(toRemove.id, unitId);
       setToRemove(null);
-      void fetchList();
+      void refetchList();
     } catch (err: unknown) {
       setRemoveError(serverError(err, 'partners.error.remove', 'Não foi possível remover o sócio.'));
     } finally {

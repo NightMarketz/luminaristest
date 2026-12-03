@@ -27,7 +27,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -352,6 +352,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
   useEffect(() => {
     void fetchReceivables();
   }, [fetchReceivables]);
+  const refetchReceivables = useLatestCallback(fetchReceivables);
 
   const beginCounterparties = useLatestRequest();
   // Customers feed both the filter bar's counterparty select and the create modal;
@@ -474,7 +475,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         });
       }
       setAction(null);
-      await fetchReceivables();
+      await refetchReceivables();
       onLedgerChange?.();
     } catch (err: unknown) {
       const { message, code } = resolveErrorWithCode(err, t('contasAReceber.error.action', 'Não foi possível concluir a operação.'));
@@ -615,7 +616,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         counterparties={counterparties}
         onSuccess={() => {
           setIsCreateOpen(false);
-          void fetchReceivables();
+          void refetchReceivables();
           onLedgerChange?.();
         }}
         onNavigateToPeriods={onNavigateToPeriods}

@@ -15,7 +15,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -276,6 +276,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
+  const refetchAll = useLatestCallback(fetchAll);
 
   // ── editor ─────────────────────────────────────────────────────────────────
   function openEditor(entry: ApprovalEntry | null) {
@@ -338,7 +339,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
       if ((action.type === 'approve' || action.type === 'reject') && pending.length === 1 && pendingPage > 1) {
         setPendingPage((p) => p - 1);
       } else {
-        await fetchAll();
+        await refetchAll();
       }
       // approve == post (F5): only that command moves the ledger.
       if (action.type === 'approve') onLedgerChange?.();
@@ -355,7 +356,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
           'approvals.error.conflict',
           'Alguém alterou este lançamento enquanto esta tela estava aberta. A lista foi recarregada — confira e tente de novo.',
         );
-        const fresh = await fetchAll();
+        const fresh = await refetchAll();
         // atalho: the row may have changed STATUS too (someone else approved it). We don't
         // re-derive whether the command still applies — the server owns the state machine and
         // answers with its own error. We only guarantee the version is fresh.
@@ -546,7 +547,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
           }}
           onSuccess={() => {
             setEditing(null);
-            void fetchAll();
+            void refetchAll();
           }}
         />
       )}

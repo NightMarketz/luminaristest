@@ -18,7 +18,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { Field, inputClass } from './SpedGenerationPanel';
 import { ProviderFeeAccountSection } from './ProviderFeeAccountSection';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const LIMIT = 20;
 const isForbidden = (err: unknown) => !!err && typeof err === 'object' && (err as { status?: number }).status === 403;
@@ -111,6 +111,7 @@ export function BankSettlementPanel({ unitId, glAccountId, onLedgerChange }: Ban
   }, [unitId, statementId, status, page, tRef, beginList]);
 
   useEffect(() => { void load(); }, [load]);
+  const refetch = useLatestCallback(load);
 
   // Item 7 (F-FEE-E1 → a): o plano de contas só é lido quando a seção da tarifa aparece (extrato de provedor).
   useEffect(() => {
@@ -129,7 +130,7 @@ export function BankSettlementPanel({ unitId, glAccountId, onLedgerChange }: Ban
     try {
       const s = await bankSettlementService.scan(unitId, statementId);
       setSummary({ ...s, at: new Date().toLocaleString('pt-BR') });
-      await load();
+      await refetch();
     } catch (err: unknown) {
       setError(resolveErrorWithCode(err, t('bankSettlement.error.generic', 'Não foi possível concluir a operação.')).message);
     } finally {
@@ -282,8 +283,8 @@ export function BankSettlementPanel({ unitId, glAccountId, onLedgerChange }: Ban
           action={action}
           methods={methodsFor(selected)}
           onClose={() => setAction(null)}
-          onDone={(ledgerChanged) => { setAction(null); void load(); if (ledgerChanged) onLedgerChange?.(); }}
-          onStale={() => void load()}
+          onDone={(ledgerChanged) => { setAction(null); void refetch(); if (ledgerChanged) onLedgerChange?.(); }}
+          onStale={() => void refetch()}
         />
       )}
     </section>
