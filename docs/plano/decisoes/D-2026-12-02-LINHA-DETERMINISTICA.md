@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Linha de produção determinística (OpenBot + T3 Code): os 59 itens pendentes do levantamento do Configurador T3, de A1 a K5"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-02: \"tome as decisões\", sobre o documento colado \"Decisões pendentes — implantar a linha de produção determinística (OpenBot + T3 Code)\" (Configurador T3, 02/12). Antes, no mesmo chat: \"Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora\". As escolhas abaixo são do agente, por delegação; o dono as confirma ou corrige ao aprovar o PR no lote. Em 03/12 o dono colou as correções do Configurador T3 (B2, B4, D2, D4, I1, K2) com a ordem \"Antes do commit e do PR, aplique estas correções\". No mesmo dia colou 5 ajustes (I2, B2/I1, D1/D4, golden tasks, B5) com \"Depois de aplicar e passar a checagem do vault, faça o commit e abra o PR para o meu lote, respeitando a ordem depois do #1504\"."
+autorizacao: "dono, chat, 2026-12-02: \"tome as decisões\", sobre o documento colado \"Decisões pendentes — implantar a linha de produção determinística (OpenBot + T3 Code)\" (Configurador T3, 02/12). Antes, no mesmo chat: \"Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora\". As escolhas abaixo são do agente, por delegação; o dono as confirma ou corrige ao aprovar o PR no lote. Em 03/12 o dono colou as correções do Configurador T3 (B2, B4, D2, D4, I1, K2) com a ordem \"Antes do commit e do PR, aplique estas correções\". No mesmo dia colou 5 ajustes (I2, B2/I1, D1/D4, golden tasks, B5) com \"Depois de aplicar e passar a checagem do vault, faça o commit e abra o PR para o meu lote, respeitando a ordem depois do #1504\". Ainda em 03/12 colou a correção do Configurador T3 conferida no banco do T3 0.1.12, só leitura (B2, F1, I1), com \"Faça o commit na branch do #1507\"."
 atualizado: "2026-12-03"
 ---
 # D-2026-12-02-LINHA-DETERMINISTICA
@@ -21,7 +21,8 @@ control plane de 0 token, os gates, os agentes, a evidência, o Day 2 e a divis�
 decidir. Antes de decidir, os pontos que o levantamento deixou `[?]` foram conferidos na `main` `ed061d48b` (02/12).
 Em 03/12 o Configurador T3 (só leitura) mandou correções; as linhas de Docker, `t3.json`, `.env`, CLI do T3 e
 worktrees órfãs foram conferidas de novo nesse dia, na máquina, por esta sessão, assim como as de `settings.json` e de
-`.env` no git. As linhas com grau "I (Configurador, 03/12)" são leitura dele e não foram repetidas aqui:
+`.env` no git. As linhas com grau "(Configurador, 03/12)" são dele e não foram repetidas aqui: "I" é leitura da
+documentação ou do formato; "V" é conferência no banco do T3 0.1.12, só leitura, sem os campos secretos das tarefas:
 
 | Fato | Resultado | Grau |
 |---|---|---|
@@ -35,14 +36,19 @@ worktrees órfãs foram conferidas de novo nesse dia, na máquina, por esta sess
 | Sentry / OpenTelemetry | nenhum `@sentry/` nem `@opentelemetry/` nos 3 `package.json` | V |
 | `.claude/settings.local.json` | ignorado pelo git (`.gitignore:27`); `scripts/worktree-deps.mjs` não o copia | V |
 | `t3.json` | existe na checkout principal, **não rastreado** e não ignorado; lido em 03/12 | V |
-| Cópia de `.env` pela ação "Preparar worktree" | a ação copia `server/.env` e `my-app/.env.local` da checkout principal para cada worktree (`t3.json`, linha 6 em 03/12) | V |
+| Cópia de `.env` pela ação "Preparar worktree" | a linha da ação copia `server/.env` e `my-app/.env.local` da checkout principal para a worktree (`t3.json`, linha 6 em 03/12) | V |
+| Onde a "Preparar worktree" roda | só 1 das 17 worktrees em `~/.t3/worktrees/Luminaris/` tem `server/.env` (`git worktree list`, 03/12) | V |
+| Worktrees de rotina | nas 2 examinadas não há `.env` nem `node_modules`: a "Preparar worktree" aparentemente não roda nelas | I (Configurador, 03/12) |
 | Ação "Gate: worktrees órfãs" do `t3.json` | chama `C:/Users/smurf/OpenBot/Shared/frota/worktrees_orfas.mjs --gate --md C:/Users/smurf/OpenBot/Shared/painel/…`, script da frota; com `--gate` sai com 1 quando reprova e com 2 quando dá erro. É a única linha do `t3.json` com caminho absoluto | V |
 | `scripts/worktrees-paradas.mjs` | só lista; não tem saída de falha | V |
 | `t3 thread start` e `t3 thread send` | existem na CLI instalada (`t3 v0.1.12`) | V |
 | `.claude/settings.json` | `defaultMode: "plan"` | V |
 | `.env` no git | só o `server/.env.example` é rastreado; o `my-app/.gitignore` ignora `.env*`, exemplo incluído | V |
 | Rotina do OpenBot | o formato de criação só aceita instrução ao agente, sem passo só de script | I (Configurador, 03/12) |
-| Tarefa agendada do T3 0.1.12 | a documentação não descreve tarefa que só roda script, nem checagem antes de chamar o modelo, nem modelo escolhido por tarefa (vem da configuração do projeto ou do ambiente): cada execução abre uma sessão com modelo | I (Configurador, 03/12) |
+| Tarefa agendada do T3 0.1.12: o que ela guarda | cada tarefa guarda o próprio modelo, o modo de permissão e a estratégia de worktree | V (Configurador, 03/12) |
+| Tarefa agendada do T3 0.1.12: script | não há campo de script: toda execução leva um prompt a um modelo | V pelo esquema (Configurador, 03/12) |
+| Rotinas do T3 que já existem | revisor noturno (02:00, nunca rodou), merge do lote do dono (08:00) e merge do verde (08:30): as 3 em Sonnet, full access e worktree nova de `origin/main` | V (Configurador, 03/12) |
+| Worktrees na máquina | 38 (`git worktree list`, 03/12); o `worktrees_orfas.mjs --gate` reprova acima de 40 (`--max-total`, padrão 40, linha 19) | V |
 | Zod | só em `server/package.json` (`^4.6.7`); a raiz tem só `turbo` e os workspaces `server`, `my-app` | V |
 | OpenAPI | `server/public/openapi.json` existe, gerado por `npm run docs:generate` | V |
 | Caminhos verdes que deveriam ser vermelhos | configs de gate, `features/dp/**` e policies fora do contábil saem verdes no `classificar` | V |
@@ -121,15 +127,21 @@ frota OpenBot o usa.
 
 **B2 — Orquestração: (a) + (c), sem Workflows de Labs.** O motor (script em `harness/`) faz todas as transições; as
 ações do `t3.json` só o chamam; as scheduled tasks do T3 dão o gatilho de tempo (I1).
-- **A tarefa agendada do T3 não é de 0 token [I].** O T3 0.1.12 não descreve tarefa que só roda script, nem checagem
-  antes de chamar o modelo, nem modelo por tarefa: cada execução abre uma sessão com modelo. Por isso, em toda rotina
-  do T3, a sessão roda primeiro o detector (I1) e termina se a resposta for `SEM_MUDANCA`; com `MUDOU`, segue. O custo
-  é uma sessão curta por execução, não zero, e entra no orçamento do I2.
-- **Onde e como a tarefa agendada roda [?]**, a conferir antes de ligar a primeira rotina: (a) em que modo de permissão
-  ela roda, já que o `.claude/settings.json` do projeto tem `defaultMode: "plan"` [V] e a rotina pode parar esperando
-  aprovação; (b) se cada execução cria worktree, o que dispararia a "Preparar worktree" (D4) e contaria no limite de
-  worktrees. Preferência do dono: rodar na checkout local, sem worktree nova. Acesso total (full access) só com
-  autorização expressa do dono.
+- **A tarefa agendada do T3 não é de 0 token [V pelo esquema].** Cada tarefa guarda o próprio modelo, o modo de
+  permissão e a estratégia de worktree [V, Configurador, 03/12], mas não tem campo de script: toda execução leva um
+  prompt a um modelo. Por isso, em toda rotina nova do T3, a sessão roda primeiro o detector (I1) e termina se a
+  resposta for `SEM_MUDANCA`; com `MUDOU`, segue. O custo é uma sessão curta por execução, não zero, e entra no
+  orçamento do I2. Leitura do agente: a tarefa da rotina nova grava Haiku, que basta para rodar o detector e despachar
+  o agente do papel (F1).
+- **Onde e como a tarefa agendada roda.** Modo de permissão e worktree são escolhidos por tarefa [V]. As 3 rotinas que
+  já existem (I1) rodam em full access e em worktree nova de `origin/main` [V, Configurador, 03/12] e ficam como estão.
+  Rotina nova não herda o full access: o modo é escolhido na criação, e full access só com autorização expressa do
+  dono, rotina por rotina. Com um modo que pede aprovação, a rotina pode parar esperando ninguém (o projeto tem
+  `defaultMode: "plan"` [V]); qual modo sem full access deixa o detector rodar sozinho fica a conferir [?].
+  Preferência do dono: rodar na checkout local, sem worktree nova; depende de o T3 oferecer tarefa agendada fora de
+  worktree [?]. Em worktree nova valem duas consequências: (a) nas 2 worktrees de rotina examinadas não há `.env` nem
+  `node_modules` [I, Configurador, 03/12], então o detector não teria as dependências do `harness/` (B1: `tsx` e Zod);
+  como resolver fica aberto; (b) cada execução soma uma worktree, que precisa de limpeza (I1).
 - **Workflows ficam fora:** pediriam `workflowsEnabled` no T3 e dariam ao T3 um estado de fluxo que o motor já guarda.
 - **Alternativa não adotada:** Workflows (Labs) só como gatilho, com um passo de código sem modelo. Pede
   `workflowsEnabled`. Reavaliar depois do K3, ou antes se o custo medido das sessões curtas incomodar (rotina de custo
@@ -243,8 +255,10 @@ executado"); sem ele, os dois casos não rodam fora do container, e a fase D lev
 **D4 — Segredos nas worktrees: `.env` sintético por padrão**, gerado do `server/.env.example` com chaves de teste
 (o `my-app` não tem arquivo de exemplo [V]; a fase D cria um). O `.env.example` fica fora do bloqueio de segredo
 (D1). O `my-app/.gitignore` ignora `.env*` [V], então a fase D acrescenta `!.env.example` para versionar o exemplo. O `.env`
-real só entra numa thread marcada como de integração, por decisão do dono naquela thread. Hoje a ação "Preparar
-worktree" do `t3.json` copia `server/.env` e `my-app/.env.local` da checkout principal para cada worktree [V, 03/12].
+real só entra numa thread marcada como de integração, por decisão do dono naquela thread. Hoje a linha da ação
+"Preparar worktree" do `t3.json` copia `server/.env` e `my-app/.env.local` da checkout principal para a worktree
+[V, 03/12]. Ela não roda em toda worktree: só 1 das 17 worktrees do T3 tem `server/.env` [V, 03/12], e nas 2 de
+rotina examinadas não há `.env` nem `node_modules` [I, Configurador, 03/12].
 O Configurador T3 troca essa ação para gerar o `.env` sintético (K2), depois que a fase D criar o exemplo do `my-app`.
 É a condição (a) do B2 para versionar o `t3.json`.
 
@@ -328,8 +342,9 @@ domínio do `classe-risco.mjs` (sem cópia) e acrescenta os outros.
 | dependency-auditor | Cria para ler changelog e advisory; licença, SCA e allowlist são script | Haiku |
 
 A coluna "Modelo" vale para o agente em `.claude/agents/`, que fixa o modelo no próprio arquivo (`model:`, como os 4
-de hoje [V]). Numa rotina do T3, a sessão agendada usa o modelo da configuração do projeto ou do ambiente (B2); ela
-roda o detector e, se houver mudança, despacha o agente do papel, que roda no modelo da tabela [I].
+de hoje [V]). Numa rotina do T3, a tarefa agendada guarda o próprio modelo [V, Configurador, 03/12]; as 3 rotinas que
+já existem usam Sonnet. Leitura do agente: a rotina nova grava Haiku (B2), porque a sessão só roda o detector e, se
+houver mudança, despacha o agente do papel, que roda no modelo da tabela [I].
 
 **F2 — Contexto JIT:** meio-termo. `harness/context` (Node) monta o pacote do envelope filtrando por `allowed_paths` e
 chama `cbm_compact.py` e os `*_ptc.py` como CLI quando existirem na máquina. Sem eles, cai para a lista de arquivos e
@@ -425,11 +440,14 @@ a versão. OpenTelemetry com coletor próprio (sem SaaS, por causa do J3) vira n
 
 ## I. Rotinas e custo
 
-**I1 — Rotinas** (dono, frequência e detector; os horários são leitura do agente e evitam a maestro das 08:00 e o
-revisor da noite das 02:00):
+**I1 — Rotinas** (dono, frequência e detector; os horários das rotinas novas são leitura do agente e evitam as 3
+rotinas do T3 que já existem, às 02:00, 08:00 e 08:30):
 
 | Rotina | Dono | Frequência | Detector que roda primeiro |
 |---|---|---|---|
+| Revisor noturno (já existe; nunca rodou) | T3 | 02:00 | não levantado |
+| Merge do lote do dono (já existe; só mergeia o que o dono aprovou por escrito na fila dele) | T3 | 08:00 | não levantado |
+| Merge do verde (já existe) | T3 | 08:30 | não levantado |
 | Heartbeats existentes | OpenBot | ficam onde estão; não migram | `heartbeat_mudou.py` (do levantamento) |
 | Gardening / GC | T3 | semanal, domingo 04:00 | a fila do knip mudou |
 | Golden tasks | T3 | verificação diária às 05:00; a rodada mensal do dia 1 continua | compara o hash de modelo, prompt e `harness/` com o da última rodada e encerra se nada mudou (no dia 1 roda mesmo sem mudança) |
@@ -439,9 +457,20 @@ revisor da noite das 02:00):
 | Worktrees órfãs | T3 | diário, 07:00 | `worktrees_orfas.mjs --gate` da frota (nota abaixo) |
 | Custo e drift | OpenBot (TokensOptimizer) | semanal, segunda 07:30 | — |
 
-- **Nas linhas do T3** a sessão agendada roda o detector antes de qualquer outro passo e termina se a resposta for
-  `SEM_MUDANCA` (B2). Cada execução custa uma sessão curta, contada no I2. Antes de ligar a primeira, confere-se o
-  modo de permissão e se ela cria worktree (B2, [?]); a preferência é a checkout local, sem worktree nova.
+- **Nas rotinas novas do T3** a sessão agendada roda o detector antes de qualquer outro passo e termina se a resposta
+  for `SEM_MUDANCA` (B2). Cada execução custa uma sessão curta, contada no I2. Modelo, modo de permissão e worktree são
+  escolhidos na criação de cada uma (B2): Haiku (leitura do agente), modo sem full access salvo autorização do dono, e
+  a checkout local se o T3 oferecer tarefa agendada fora de worktree [?].
+- **As 3 rotinas que já existem** ficam como estão: Sonnet, full access e worktree nova de `origin/main`
+  [V, Configurador, 03/12]. Os prompts delas não foram levantados aqui, e este registro não lhes dá detector. O
+  revisor noturno nunca rodou; a causa não foi levantada (lacuna no fim do arquivo).
+- **Limpeza das worktrees de rotina.** Rotina em worktree nova soma uma worktree por execução: hoje há 38, e o
+  `worktrees_orfas.mjs --gate` reprova acima de 40 [V]. Leitura do agente: (1) se o T3 tiver limpeza automática de
+  worktree [?], o Configurador a liga para as tarefas agendadas; (2) sem ela, a rotina das 07:00 remove, antes do gate,
+  as worktrees de rotina sem mudança local e sem commit que não esteja no remoto, só com `git worktree remove` (nunca
+  `--force` nem `rm -rf`), e põe as outras na fila do dono. O (2) depende de o T3 aceitar que a worktree que ele criou
+  seja removida por fora [?] e de um modo de permissão que deixe a rotina remover. Até um dos dois existir, a contagem
+  é lacuna (fim do arquivo).
 - **Nas linhas do OpenBot** vale a mesma ressalva (B5): o detector não usa modelo, mas a rotina abre uma sessão para
   rodá-lo [I].
 - **Worktrees órfãs:** vale o `C:/Users/smurf/OpenBot/Shared/frota/worktrees_orfas.mjs`, que a ação "Gate: worktrees
@@ -455,8 +484,8 @@ revisor da noite das 02:00):
   que já existem. Recalculado todo mês pela rotina de custo.
 - **Por tarefa:** o teto do papel × `max_attempts`.
 - **Global por dia:** continua o de 8 sessões por dia da Linha.
-- **Sessões curtas dos detectores (B2):** cada execução de rotina do T3 abre uma sessão com modelo, mesmo quando
-  termina em `SEM_MUDANCA`. Esse custo entra no orçamento: o detector conta como um papel no cálculo "por papel"
+- **Sessões curtas dos detectores (B2):** cada execução de rotina do T3 leva um prompt a um modelo [V pelo esquema],
+  mesmo quando termina em `SEM_MUDANCA`. Esse custo entra no orçamento: o detector conta como um papel no cálculo "por papel"
   acima (p90 × 1,5), mas o teto dele vale só até a resposta do detector. Se a resposta for `MUDOU`, o gasto seguinte
   conta no teto do agente despachado. Enquanto não houver histórico para o p90, o detector não dispara
   `CIRCUIT_BREAKER_TRIPPED`: só é medido. A rotina de custo mede à parte o total mensal dessas sessões; o limiar que leva a reavaliar a alternativa de Workflows do B2 é do dono,
@@ -508,7 +537,7 @@ O `busy_timeout` de 5000 e o rate-limit que já existem ficam. Os números saem 
 
 **K2 — Configurador T3 (informativo):** aceito. Acréscimo: ele também troca a ação "Preparar worktree" para o `.env`
 sintético (D4) e, cumpridas as duas condições do B2, passa o `t3.json` para o repositório, sempre com cópia datada. As
-correções e os ajustes que ele mandou em 03/12 já estão neste registro (B2, B4, B5, D1, D2, D4, H3, I1, I2).
+correções e os ajustes que ele mandou em 03/12 já estão neste registro (B2, B4, B5, D1, D2, D4, F1, H3, I1, I2).
 
 **K3 — Pronto:** aceita a proposta, com três acréscimos: o CI da `integration/harness` verde; o ensaio de reversão do K4
 feito uma vez; e o sign-off do dono no fecho.
@@ -527,7 +556,9 @@ arquitetura do motor (`docs/adr/ADR-HARNESS.md`: B1, B2, C1, C5) é escrito pela
 | Item | Ação | Quando |
 |---|---|---|
 | A4, E1 | Colar no `.claude/settings.json` o bloco de hooks e o `deny` de `harness/hooks/**` | Fim da fase E |
-| B3 | `t3 service install` | Antes de ligar as rotinas do I1 |
+| B3 | `t3 service install` | Antes de ligar as rotinas novas do I1 |
+| B2, I1 | Autorizar full access numa rotina nova, se um modo sem ele não bastar | Por rotina, na criação |
+| I1 | Ligar a limpeza automática de worktree do T3, se existir [?], ou autorizar a rotina das 07:00 a remover worktrees de rotina com `git worktree remove` | Antes que a contagem passe de 40 (hoje 38) |
 | B7 | Atualizar o T3 | Só na próxima stable, com a nota de versão lida |
 | E3 | Ligar a fila de merge do GitHub, se o plano da conta tiver o recurso [?] | Fase E |
 | E3 | Instalar o gitleaks e outros binários dos gates locais | Fase E |
@@ -543,14 +574,19 @@ arquitetura do motor (`docs/adr/ADR-HARNESS.md`: B1, B2, C1, C5) é escrito pela
 
 - **J2:** prazos e bases legais de retenção. Saem da pesquisa no acervo na fase J; o que for ambíguo vai ao dono com a
   pergunta exata para o contador ou o advogado.
-- **[?] a conferir antes de ligar a primeira rotina do T3 (B2):** em que modo de permissão a tarefa agendada roda
-  (o projeto tem `defaultMode: "plan"`) e se cada execução cria worktree. Preferência: checkout local, sem worktree
-  nova; acesso total só com autorização expressa do dono.
+- **[?] a conferir pelo Configurador T3 antes de criar cada rotina nova (B2, I1):** se o T3 roda tarefa agendada fora
+  de worktree (a preferência do dono é a checkout local); se há limpeza automática de worktree e se está ligada; qual
+  modo de permissão sem full access deixa o detector rodar sem parar (o projeto tem `defaultMode: "plan"`); se o T3
+  aceita que a worktree que ele criou seja removida por fora com `git worktree remove`.
+- **[I] a "Preparar worktree" não roda nas worktrees de rotina** (Configurador, 03/12; só 1 das 17 worktrees do T3 tem
+  `server/.env` [V]). Se a rotina nova rodar em worktree nova, o detector fica sem as dependências do `harness/`; a
+  sessão de planejamento escolhe entre detector sem dependência, preparar a worktree na rotina ou rodar na checkout
+  local (B1, B2).
 - **[?] a conferir na fase que usa:** se o serviço do Docker sobe (D2, fase D; o `docker info` falhou em 03/12); se o
   plano da conta do GitHub tem fila de merge (E3, fase E); se a thread do T3 grava custo nos `.jsonl` do Claude Code
   (G6, fase G).
-- **[I] rotina sempre abre sessão com modelo (B2, B5):** no T3, inferido da documentação da 0.1.12; no OpenBot, do
-  formato de criação de rotina. Se um dos dois passar a aceitar rotina que só roda script, o detector dele volta a ser
+- **Rotina sempre abre sessão com modelo (B2, B5):** no T3, [V pelo esquema] (a tarefa agendada não tem campo de
+  script; Configurador, 03/12); no OpenBot, [I] pelo formato de criação de rotina. Se um dos dois passar a aceitar rotina que só roda script, o detector dele volta a ser
   de 0 token e o B2 ou o B5 é revisto.
 - **Custo das sessões curtas dos detectores (B2, I2):** medido pela rotina de custo. O dono fixa, depois da 1ª
   medição, o limiar mensal acima do qual se reavaliam os Workflows (Labs) só como gatilho, com passo de código sem
@@ -579,3 +615,6 @@ O nó em `docs/plano/nos/` nasce depois do PRE-ADR ratificado. Nenhum código an
 
 - `L-20261203-005804-141e`: a lista VERMELHO do `classe-risco` deixa verdes as configs de gate, a folha e as policies
   fora do contábil (F3).
+- `L-20261203-044904-e83b` (gate, ao dono): as 3 rotinas do T3 criam uma worktree nova por execução sem limpeza
+  conferida; com 38 hoje, o gate de worktrees órfãs reprova acima de 40 (I1).
+- `L-20261203-044905-51df`: o revisor noturno das 02:00 nunca rodou; a causa não foi levantada (I1).
