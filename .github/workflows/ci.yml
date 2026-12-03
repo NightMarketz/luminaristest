@@ -21,24 +21,29 @@ on:
 permissions:
   contents: read
 
-# Cancela a run superada só em PR. Na main, cancelar fazia duas pushes seguidas matarem a run da
-# primeira — e o commit dela ficava sem CI nenhuma. Na main a run nova espera a anterior terminar.
+# Cancela a run superada só em PR. Em push o grupo é por sha: com um grupo só por ref, o GitHub cancela
+# a run PENDENTE quando chega outra, e se a nova pular os jobs pesados (job `changes`) o código do push
+# cancelado ficaria sem teste nenhum.
 # Turborepo (turbo.json, PR-3 do MONOREPO-WORKSPACES): telemetria anônima vem ligada por padrão; aqui fica desligada.
 env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Todo job tem `timeout-minutes` (~2–3× a duração medida em 2026-10-28). Sem ele, o padrão do
 # GitHub é 360 min: um Jest pendurado queimava 6 h de runner antes de alguém perceber.
 
 jobs:
-  # PR que só mexe em Markdown não roda typecheck, testes, build nem docker. Exceção: a spec do
-  # gate C5 (`docs/architecture/lint-layer-gate.md`), lida pelo `debt-ledger-check`. Os testes leem
-  # `docs/accounting/fontes-oficiais/` (txt/pdf/xlsx/html), então a regra é por extensão, não por
-  # pasta. Push na main roda tudo. Os jobs baratos (governança, skills, zinc) rodam sempre.
+  # Mudança que não alcança server, my-app, Docker nem build não roda typecheck, testes, coverage,
+  # frontend nem docker. Falha fechado: só pula Markdown e os scripts de processo listados no `case`
+  # abaixo; qualquer outro arquivo, diff vazio, evento desconhecido ou base do push indisponível roda
+  # tudo. Script novo de `scripts/` só entra na lista depois de conferir que nada pesado o usa.
+  # Exceção do Markdown: a spec do gate C5 (`docs/architecture/lint-layer-gate.md`), lida pelo
+  # `debt-ledger-check`. Os testes leem `docs/accounting/fontes-oficiais/` (txt/pdf/xlsx/html), então
+  # docs não é liberado por pasta. Os jobs baratos (scripts, governança, skills, zinc) rodam sempre.
+  # O nome do job ficou o antigo para não mexer em check já conhecido.
   changes:
     name: Changes – só Markdown?
     runs-on: ubuntu-latest
@@ -61,25 +66,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_EVENT_NAME}" != "merge_group" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
+          full() { echo "$1 — roda tudo."; echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          # --no-renames: mover um arquivo de server para um nome liberado tem de listar também a origem.
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
             git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
-            FILES=$(git diff --name-only FETCH_HEAD HEAD)
+            FILES=$(git diff --no-renames --name-only FETCH_HEAD HEAD)
+          elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            FILES=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            # O intervalo inteiro do push (`before` → ponta), não só o último commit.
+            BEFORE=$(node -p "require(process.env.GITHUB_EVENT_PATH).before || ''")
+            [[ "${BEFORE}" =~ ^[0-9a-f]{40}$ && ! "${BEFORE}" =~ ^0+$ ]] || full "Push sem base"
+            git fetch --no-tags --depth=1 origin "${BEFORE}" || full "Base do push indisponível"
+            FILES=$(git diff --no-renames --name-only "${BEFORE}" HEAD) || full "Diff do push falhou"
           else
-            FILES=$(git diff --name-only HEAD^1 HEAD)
+            full "Evento ${GITHUB_EVENT_NAME}"
           fi
-          CODE=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
-          SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
           printf '%s\n' "${FILES}"
-          if [ -z "${FILES}" ] || [ -n "${CODE}${SPEC}" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Só Markdown — typecheck, testes, build e docker pulados."
-            echo "code=false" >> "$GITHUB_OUTPUT"
-          fi
+          [ -n "${FILES}" ] || full "Diff vazio"
+          while IFS= read -r f; do
+            case "$f" in
+              docs/architecture/lint-layer-gate.md) full "Spec do gate C5" ;;
+              *.md) ;;
+              scripts/arch-hook.mjs|scripts/git-hooks/plano-index.sh|scripts/runbook-tela.mjs) ;;
+              scripts/classe-risco.mjs|scripts/paralelo.mjs|scripts/plano-vault.mjs|scripts/lacunas.mjs) ;;
+              scripts/session-cost.mjs|scripts/session-start-deps.mjs|scripts/worktrees-paradas.mjs) ;;
+              scripts/baseline-so-encolhe.test.mjs|scripts/ci-changes.test.mjs|scripts/classe-risco.test.mjs) ;;
+              scripts/heavy-slot.test.mjs|scripts/lacunas.test.mjs|scripts/lacunas-matriz.test.mjs) ;;
+              scripts/paralelo.test.mjs|scripts/plano-vault.test.mjs|scripts/seeds-trava-producao.test.mjs) ;;
+              scripts/session-cost.test.mjs|scripts/test-scope-guard.test.mjs|scripts/workspace-layout.test.mjs) ;;
+              *) full "Alcança código ou é desconhecido: $f" ;;
+            esac
+          done <<< "${FILES}"
+          echo "Só Markdown e scripts de processo — typecheck, testes, coverage, frontend e docker pulados."
+          echo "code=false" >> "$GITHUB_OUTPUT"
 
   # O job do server era serial e levava ~40 min: unit (2,5) + integração (11) + o tripwire de
   # handles re-rodando TUDO com `--detectOpenHandles` (implica runInBand, 22–25). Agora: estático
@@ -278,7 +299,7 @@ jobs:
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
   # reprovar (e não ficar "skipped" = pendente eterno) quando algum shard falha. "skipped" só
-  # passa quando o `changes` mandou pular (PR só de Markdown); fora disso continua reprovando.
+  # passa quando o `changes` mandou pular; fora disso continua reprovando.
   server:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
