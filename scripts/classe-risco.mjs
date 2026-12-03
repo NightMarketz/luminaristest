@@ -393,6 +393,18 @@ export function compararPackageJson(antes, depois, arquivo) {
   return { majors, duvidas };
 }
 
+// Workspace novo (ou retirado) no package.json da raiz traz árvore de código e dependências que nenhuma linha da lista
+// conhece, e compararPackageJson não lê o campo (B1 de D-2026-12-02-LINHA-DETERMINISTICA). Qualquer diferença no valor
+// conta, inclusive a ordem. JSON ilegível já vira dúvida lá, então aqui não conta de novo.
+export function mudouWorkspaces(antes, depois) {
+  const campo = (texto) => JSON.stringify((texto === null || texto === undefined ? null : JSON.parse(texto))?.workspaces ?? null);
+  try {
+    return campo(antes) !== campo(depois);
+  } catch {
+    return false;
+  }
+}
+
 // revisor: o revisor-independente é obrigatório só no vermelho de CÓDIGO (D-2026-11-06-REVISAO-CONVERGENCIA).
 // Arquivo vermelho em .md (cédula, ADR, gate, CLAUDE.md, agente, skill) vai ao lote do dono sem revisor.
 const SO_TEXTO = /\.md$/i;
@@ -435,6 +447,10 @@ export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
   }
   for (const d of majors) motivar(`dependência major: ${d}`);
   for (const d of duvidas) motivar(`dependência ilegível (em dúvida, vermelho): ${d}`);
+  if ((pacotes ?? []).some((p) => p.arquivo === 'package.json' && mudouWorkspaces(p.antes, p.depois))) {
+    motivar('workspaces: o package.json da raiz mudou o campo "workspaces"');
+    revisor = true;
+  }
   if (!majors.length && bumpMajor(titulo)) motivar(`dependência major: ${titulo}`);
   if (majors.length || duvidas.length || bumpMajor(titulo)) revisor = true;
   if (pacotes === null && arquivos.some((f) => PACKAGE_JSON.test(f))) {
