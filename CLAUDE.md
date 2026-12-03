@@ -51,7 +51,7 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 - Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); turno noite = `revisor-noturno.md` (02:00); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 
 ## Regras que ficam no raiz (texto literal do raiz anterior, restaurado em 2026-12-02)
-- **Merge:** Fora da maestro, nenhuma sessão mergeia, nem verde. (`D-2026-10-28-FLUXO-AUTONOMO.md`)
+- **Merge:** Fora da maestro, nenhuma sessão mergeia, nem verde. (`D-2026-10-28-FLUXO-AUTONOMO.md`) Exceção: as rotinas de merge do T3, nos limites de `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A e §3-B.
 - **Pilhas:** **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
 - **Sessão aberta por sessão não abre outra:** propõe o cartão. Prefira continuar a sessão que tem o contexto (`SendMessage`).
 - **Como propor:** "remendo × tudo de uma vez" é dilema falso — grande ou arriscada, gere a versão incremental da estrutural antes de pensar em remendo.

@@ -314,6 +314,7 @@ motivo do vermelho · CI · veredito do revisor), e o dono confirma por número 
 nenhuma sessão mergeia, nem verde. A regra não se repete aqui: vale a tabela. Origem em
 `docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`; a lista dura, a faixa 1 absorvida e as respostas dos forks estão em
 `docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`.
+**Emenda de 03/12/2026:** "Fora da maestro, nenhuma sessão mergeia, nem verde" tem exceção: as rotinas de merge do T3, nos limites de `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A ("Merge do lote do dono", canal 1) e §3-B ("Merge do verde": verde e linhas de merge da tabela).
 
 ### Branch de integração e GAP-MAP por feature (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md`)
 - **Feature/tema com 2+ PRs** (mesmo nó, mesma faixa, arquivos em comum) usa `integration/<slug>`: os PRs formam uma **pilha

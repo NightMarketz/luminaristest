@@ -2,7 +2,7 @@
 
 > Cole o bloco abaixo num chat **seu** (aberto por você, não por outra sessão), uma vez por dia, ou deixe o agendamento
 > do T3 das 08:00 rodá-lo (o texto do agendamento cita a sua frase; `D-2026-11-25-BRANCH-LONGA-E-TURNOS` §4).
-> A 1ª linha é a sua autorização citável para o dia (ORCH-006). Regra: `docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`.
+> A 1ª linha é a sua autorização citável para o dia (ORCH-006). Regra: `docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`. No T3, a rotina "Merge do verde" também executa o verde e as linhas de merge do passo 2, com limites próprios (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3-B); quem for mergear relê o estado do PR na hora.
 
 ---
 

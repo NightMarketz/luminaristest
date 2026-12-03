@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Linha de defeitos: teto de tentativas e de sessões, posse por lacuna com prazo de 12 h e limite da fila do lote"
 estado: "decided"
 autorizacao: "dono, chat, 2026-12-02: \"Vamos focar aqui em disparar uma sessão pra terminar de preparar o ambiente e outra para as correções\" e \"Sim, dispara\" (cobre planejar e escrever as regras; não cobre código nem merge). No questionário da sessão de planejamento, no mesmo dia: custo e parada, \"3 tentativas + 8 sessões/dia (Recomendado)\"; mesma lacuna em duas sessões, \"Posse por lacuna, 12 h (Recomendado)\"; lote do dono, \"Limite 5, só drena (Recomendado)\"; Desktop × T3, \"Rotinas no T3\"."
-atualizado: "2026-12-02"
+atualizado: "2026-12-03"
 ---
 # D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE
 
@@ -77,7 +77,7 @@ caminhos não escolhidos).
    aprova por dia não foi medido.
 7. **Onde o dono aprova (dono, chat, 02/12, por questionário: "Só no chat da maestro").** O item `aprovar-merge` na fila
    do dono só informa e conta para o limite do item 2. O merge de PR vermelho sai só com a frase do dono no chat da
-   sessão da maestro; resposta escrita na fila não basta. **Emendado em 02/12/2026: a fila escrita passou a valer para a rotina do T3 (canal 1), a frase no chat segue valendo na maestro (canal 2) e o vermelho sem lote entra pela tabela do `maestro.md` (canal 3); os canais 1, 2 e 3 estão em vigor, ver §3-A abaixo.**
+   sessão da maestro; resposta escrita na fila não basta. **Emendado em 02/12/2026: a fila escrita passou a valer para a rotina do T3 (canal 1), a frase no chat segue valendo na maestro (canal 2) e o vermelho sem lote entra pela tabela do `maestro.md` (canal 3); os canais 1, 2 e 3 estão em vigor, ver §3-A abaixo.** Quem executa no T3: §3-B (03/12).
 
 ### 3-A. Emenda do item 7 (dono, chat com o Configurador T3, 02/12/2026)
 
@@ -122,11 +122,10 @@ A exigência da frase do item 7 (canais 1 e 2) **vale só para o PR que a tabela
 o item "LOTE VERMELHO" do resumo da maestro (`maestro.md`, linhas 139 a 142). PR que a tabela manda mergear não vira item
 `aprovar-merge`, e não conta no limite de 5 do §3 item 2.
 
-**Quem executa o canal 3:** a maestro (Desktop), enquanto essa sessão existir, e só ela, porque a tabela é o passo 2 do
-`maestro.md`. A rotina "Merge do lote do dono" do T3 **não** mergeia por este canal: mergeia só pelo canal 1, até o dono
-mandar outra coisa. Quando o dono abolir o Desktop, quem passa a executar a tabela do passo 2 é decisão dele (nova frase):
-esta emenda não a atribui à rotina do T3. O canal 3 não altera o `CLAUDE.md` raiz, não cria gate nem hook, e a lista dura
-continua sendo a do `classe-risco.mjs`.
+**Quem executa o canal 3 (emendado em 03/12/2026, ver §3-B):** a rotina "Merge do verde" do T3 e, enquanto essa sessão
+existir, a maestro (Desktop). O texto de 02/12 dava o canal só à maestro e deixava o executor do T3 para uma nova frase do
+dono; a frase veio e está na §3-B. A rotina "Merge do lote do dono" do T3 **não** mergeia por este canal: mergeia só pelo
+canal 1. O canal 3 não cria gate nem hook, e a lista dura continua sendo a do `classe-risco.mjs`.
 
 **Registro.** Os 4 merges de 02/12/2026 às 19:30 UTC (#1444, #1402, #1409 e #1410) foram feitos pela rotina do T3 sob o
 canal 1, com confirmação do dono nesta data.
@@ -134,6 +133,50 @@ canal 1, com confirmação do dono nesta data.
 **Leitura do agente (o dono confirma ou corrige no lote):** o canal 1 não cria gate, hook nem rodada de revisão: é a
 conferência que a rotina já faria antes de mergear, escrita num lugar só. A rotina "Merge do lote do dono" vive na tarefa
 agendada do T3; este texto não a reescreve.
+
+### 3-B. Executor de merge no T3 (dono, chat com o Configurador T3, 02-03/12/2026; escrito em 03/12/2026)
+
+**Autorização (frases literais do dono):**
+
+- "Leva todo o trabalho para resolver os merges corretamente pelo t3code";
+- à pergunta "Para os merges rodarem só pelo T3, a rotina 'Merge do verde' passa a ser também a executora oficial da tabela
+  de merge (inclui vermelho de código com 'lote: não', PASS do revisor e CI verde)? Hoje só a maestro do Desktop pode fazer
+  isso, e o CLAUDE.md diz que fora da maestro ninguém mergeia, nem verde.", a resposta foi "Sim, T3 executa (Recommended)",
+  opção descrita assim: "O T3 abre um PR de regra declarando as rotinas do T3 executoras do verde e da tabela.";
+- sobre o verde, antes: "liga o verde para o que estiver finalizado";
+- sobre o Dependabot ir ao lote mesmo verde: "sim";
+- "pr's sem main ou integration precisam ser tratados como órfãos".
+
+Vale a partir do merge deste texto na `main`. Substitui a §3-A onde diverge (quem executa o canal 3) e, junto com o canal 1,
+é exceção ao "Fora da maestro, nenhuma sessão mergeia, nem verde" do `CLAUDE.md` raiz, que passa a remeter para cá.
+
+**Rotina "Merge do verde" do T3.** É executora do verde e das linhas da tabela de merge do passo 2 de
+`.claude/prompts/maestro.md` **cuja ação é mergear**: o vermelho `lote: não` na `main` com PASS e sem achado `A` aberto, o
+PR de fase na integração com PASS e o fecho de `integration/<slug>` nas condições da própria linha. A tabela continua sendo
+a fonte e não se copia aqui. Em todo merge: CI verde, `MERGEABLE`, fora de draft e, onde há veredito, a ponta (SHA de
+cabeça) é a que o tem. **(brief do Configurador T3)** Até 5 merges por rodada, um por vez; este 5 é da rodada desta rotina
+e não é a fila do lote do §3.
+
+**O que a rotina "Merge do verde" não mergeia:**
+
+- **Dependabot:** vai ao lote, mesmo verde.
+- **Órfão:** PR fora de draft cuja base não é `main` nem `integration/*` não se mergeia; é listado ao dono. **(leitura do
+  agente)** Isso alcança também a camada de uma pilha, mesmo dentro de uma integração, enquanto a base dela for a branch de
+  outro PR.
+
+As duas regras acima são desta rotina; esta subseção não muda o que o `maestro.md` manda a maestro fazer.
+
+**(brief do Configurador T3) O que fica sem executor no T3:** a rotina não despacha `implementador` nem revisor e não
+corrige FAIL; lista no relatório. Essa parte da tabela, e a abertura de sessão para verde com check vermelho ou em conflito,
+continua sem executor no T3.
+
+**Rotina "Merge do lote do dono":** continua só pelo canal 1. A frase da §3-A "a fila escrita (canal 1) é o único canal" trata
+da aprovação do dono para o PR que a tabela manda ao lote; não retira o canal 3 da rotina "Merge do verde".
+
+**Maestro do Desktop:** continua autorizada enquanto existir. Com mais de um executor, **(brief do Configurador T3)** quem for
+mergear relê o estado do PR na hora (aberto ou não, ponta, checks, `mergeable`, draft).
+
+Esta subseção não cria gate, hook nem rodada de revisão.
 
 ### 4. Desktop × T3 (dono: "Rotinas no T3")
 
