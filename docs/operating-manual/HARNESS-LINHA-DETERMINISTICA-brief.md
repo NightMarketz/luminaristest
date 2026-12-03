@@ -556,10 +556,13 @@ export const InputEnvelope = z.object({
 
 ### 4.4 `OutputEnvelope` (C3, F-HAR-5)
 
+- 2026-12-03 (correção do PR #1515, achado A4, L-20261203-213346-abd1; opção (a) decidida pelo Configurador T3 por delegação do dono): `papel` é campo obrigatório, com o enum de `role` do §4.3, e `revisao_pass` só aceita `revisor-independente`. Limite: o campo é declarado por quem escreve o envelope; barra engano, não fraude.
+
 ```ts
 export const OutputEnvelope = z.object({
   versao: z.literal(1),
   task_id: z.string(), attempt: z.number().int().min(1),
+  papel: InputEnvelope.shape.role,
   codigo_declarado: CodigoSaida,
   branch: z.string(), head_sha: z.string().regex(/^[0-9a-f]{40}$/).optional(),
   pr: z.number().int().optional(),

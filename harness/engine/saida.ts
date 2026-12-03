@@ -132,9 +132,13 @@ export function limite(ctx: Contexto): Colhido {
   };
 }
 
-/** PASS = envelope da revisão com `SUCCESS` e o SHA que ela leu; a guarda compara com o cabeça do PR. */
+/** PASS = envelope da revisão (`papel` revisor-independente) com `SUCCESS` e o SHA que ela leu; a guarda compara com o cabeça do PR. */
 export function revisaoPass(ctx: Contexto): Colhido {
   const saida = daTentativa(ctx.tarefa, ctx.saida);
+  const papel = saida?.envelope.papel;
+  if (papel && papel !== 'revisor-independente') {
+    throw guarda(`revisao_pass só aceita o Output Envelope de revisor-independente; este declara ${papel}`);
+  }
   const pr = prCitado(ctx, saida);
   const { codigo_declarado: codigo, head_sha: sha } = saida?.envelope ?? {};
   return {

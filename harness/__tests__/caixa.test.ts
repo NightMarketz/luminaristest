@@ -17,8 +17,8 @@ function lacuna(muda: Parameters<ReturnType<typeof mundo>['semear']>[0] = {}) {
 }
 
 const envelope = (m: ReturnType<typeof mundo>, muda: Record<string, unknown>) => escrever(m.repo, 'saida.json', JSON.stringify({
-  versao: 1, task_id: ID, attempt: 1, codigo_declarado: 'SUCCESS', branch: 'b', arquivos_tocados: [], gates_locais: [],
-  lacunas_registradas: [], resumo: 'r', ...muda,
+  versao: 1, task_id: ID, attempt: 1, papel: 'implementador', codigo_declarado: 'SUCCESS', branch: 'b', arquivos_tocados: [],
+  gates_locais: [], lacunas_registradas: [], resumo: 'r', ...muda,
 }));
 
 test('a caixa recusa o tomar: o motor sai com o código dela e não grava', async () => {

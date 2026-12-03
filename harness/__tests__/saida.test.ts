@@ -14,8 +14,8 @@ function preparado(muda: Parameters<ReturnType<typeof mundo>['semear']>[0] = { e
   const envelope = (campos: Partial<OutputEnvelope> = {}) => {
     const attempt = campos.attempt ?? 1;
     const dado: OutputEnvelope = {
-      versao: 1, task_id: NO, attempt, codigo_declarado: 'SUCCESS', branch: 'feat/x', arquivos_tocados: [],
-      gates_locais: [], lacunas_registradas: [], resumo: `r${n}`, ...campos,
+      versao: 1, task_id: NO, attempt, papel: 'implementador', codigo_declarado: 'SUCCESS', branch: 'feat/x',
+      arquivos_tocados: [], gates_locais: [], lacunas_registradas: [], resumo: `r${n}`, ...campos,
     };
     return escrever(m.pasta, `sessao${n++}/.harness/saida/${attempt}.json`, JSON.stringify(dado));
   };
@@ -107,12 +107,23 @@ test('NEEDS_HUMAN no envelope abre o disjuntor; SUCCESS não', async () => {
 
 test('revisao_pass só vale com PASS no SHA de cabeça do PR', async () => {
   const m = preparado({ estado: 'RED_TEAM', attempt: 1, pr: 7 });
+  const revisao = (campos: Partial<OutputEnvelope>) => m.envelope({ papel: 'revisor-independente', ...campos });
   for (const campos of [{}, { head_sha: 'c'.repeat(40) }, { head_sha: CABECA, codigo_declarado: 'GATE_FAILED' as const }]) {
-    assert.equal((await m.evento('revisao_pass', '--saida', m.envelope(campos))).codigo, 3);
+    assert.equal((await m.evento('revisao_pass', '--saida', revisao(campos))).codigo, 3);
   }
   assert.equal((await m.evento('revisao_pass')).codigo, 3);
-  assert.equal((await m.evento('revisao_pass', '--saida', m.envelope({ head_sha: CABECA }))).codigo, 0);
+  assert.equal((await m.evento('revisao_pass', '--saida', revisao({ head_sha: CABECA }))).codigo, 0);
   assert.equal(m.estado()?.estado, 'MERGE_QUEUE');
+});
+
+test('revisao_pass só aceita o envelope que declara papel revisor-independente', async () => {
+  const m = preparado({ estado: 'RED_TEAM', attempt: 1, pr: 7 });
+  // envelope nunca consumido, com SUCCESS no SHA de cabeça: só o papel o separa do PASS
+  const r = await m.evento('revisao_pass', '--saida', m.envelope({ head_sha: CABECA }));
+  assert.equal(r.codigo, 3, r.saida);
+  assert.match(r.erro, /só aceita o Output Envelope de revisor-independente; este declara implementador/);
+  assert.equal(m.estado()?.estado, 'RED_TEAM');
+  assert.equal(m.trilha().length, 0);
 });
 
 test('e2e_ok pede prova quando o diff tem runtime e grava nao_aplicavel quando não tem', async () => {

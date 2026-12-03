@@ -20,8 +20,8 @@ test('ciclo de mentira: INTAKE → DONE só pela CLI', async (t) => {
     roteiro.push(`$ harness ${curto.map((a) => (a.includes(' ') ? `"${a}"` : a)).join(' ')}`, `  ${r.saida}  [saída ${r.codigo}]`);
   }
   const envelope = (nome: string, campos: Partial<OutputEnvelope>) => escrever(m.pasta, `${nome}/.harness/saida/1.json`, JSON.stringify({
-    versao: 1, task_id: NO, attempt: 1, codigo_declarado: 'SUCCESS', branch: 'feat/x', arquivos_tocados: [],
-    gates_locais: [], lacunas_registradas: [], resumo: nome, ...campos,
+    versao: 1, task_id: NO, attempt: 1, papel: 'implementador', codigo_declarado: 'SUCCESS', branch: 'feat/x',
+    arquivos_tocados: [], gates_locais: [], lacunas_registradas: [], resumo: nome, ...campos,
   } satisfies OutputEnvelope));
   const transicao = (para: string, evento: string, ...resto: string[]) => passo(para, 'transicao', NO, evento, ...resto);
 
@@ -32,7 +32,7 @@ test('ciclo de mentira: INTAKE → DONE só pela CLI', async (t) => {
   await transicao('STATIC_GATES', 'saida_lida', '--saida', envelope('builder', { pr: 7 }));
   m.classe.revisor = true;
   await transicao('RED_TEAM', 'ci_verde');
-  await transicao('MERGE_QUEUE', 'revisao_pass', '--saida', envelope('revisor', { head_sha: CABECA }));
+  await transicao('MERGE_QUEUE', 'revisao_pass', '--saida', envelope('revisor', { papel: 'revisor-independente', head_sha: CABECA }));
   m.gh.state = 'MERGED';
   await transicao('E2E_LOCAL', 'merge_observado');
   await transicao('EVIDENCE_READY', 'e2e_ok', '--saida', envelope('e2e', { gates_locais: [{ nome: 'e2e', exit: 0 }] }));

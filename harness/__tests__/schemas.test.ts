@@ -61,8 +61,8 @@ contrato('InputEnvelope', InputEnvelope, {
 ]);
 
 const saida = {
-  versao: 1, task_id: 'HARNESS', attempt: 1, codigo_declarado: 'SUCCESS', branch: 'feat/x', arquivos_tocados: [],
-  gates_locais: [{ nome: 'tsc', exit: 0 }], lacunas_registradas: [], resumo: 'ok',
+  versao: 1, task_id: 'HARNESS', attempt: 1, papel: 'implementador', codigo_declarado: 'SUCCESS', branch: 'feat/x',
+  arquivos_tocados: [], gates_locais: [{ nome: 'tsc', exit: 0 }], lacunas_registradas: [], resumo: 'ok',
 };
 const bloqueio = { pergunta: 'qual?', opcoes: ['a', 'b'] };
 
@@ -70,6 +70,8 @@ contrato('OutputEnvelope', OutputEnvelope, saida, [
   ['BLOCKED_AMBIGUITY exige bloqueio', { codigo_declarado: 'BLOCKED_AMBIGUITY', bloqueio }, { codigo_declarado: 'BLOCKED_AMBIGUITY' }],
   ['bloqueio tem 2 opções ou mais', { bloqueio }, { bloqueio: { pergunta: 'qual?', opcoes: ['a'] } }],
   ['código declarado da lista', { codigo_declarado: 'GATE_FAILED' }, { codigo_declarado: 'FAIL' }],
+  ['papel é um role do InputEnvelope', { papel: 'revisor-independente' }, { papel: 'revisor' }],
+  ['papel é obrigatório', { papel: 'implementador' }, { papel: undefined }],
   ['head_sha, se vier, é sha1', { head_sha: sha1 }, { head_sha: 'HEAD' }],
   ['resumo até 2000', { resumo: 'x'.repeat(2000) }, { resumo: 'x'.repeat(2001) }],
   ['attempt começa em 1', { attempt: 1 }, { attempt: 0 }],

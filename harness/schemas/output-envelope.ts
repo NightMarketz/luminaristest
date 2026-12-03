@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { CodigoSaida } from './codigo-saida.ts';
+import { InputEnvelope } from './input-envelope.ts';
 
 /** BRIEF HARNESS §4.4 (C3, F-HAR-5): o que a sessão grava em `.harness/saida/<attempt>.json`. */
 export const OutputEnvelope = z.object({
   versao: z.literal(1),
   task_id: z.string(),
   attempt: z.number().int().min(1),
+  /** O papel de quem escreve o envelope. É declaração dele: barra engano, não fraude. */
+  papel: InputEnvelope.shape.role,
   codigo_declarado: CodigoSaida,
   branch: z.string(),
   head_sha: z.string().regex(/^[0-9a-f]{40}$/).optional(),
