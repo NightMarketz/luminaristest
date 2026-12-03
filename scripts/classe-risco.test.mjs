@@ -462,3 +462,36 @@ test('P0-3: package.json da raiz sem mexer nos workspaces continua verde; fora d
   const aninhado = raizNoPr({ name: 'server' }, { name: 'server', workspaces: ['x'] }, 'server/package.json');
   assert.equal(aninhado.classe, 'verde', aninhado.motivos.join('; '));
 });
+
+// HARNESS P0-4: os caminhos dos itens P0-1 e P0-2, no modo arquivos. `harness/` ainda não existe: os globs são inertes
+// até a fase C.
+test('P0-1/P0-4: harness/** e t3.json são vermelho de código, com revisor; fora da lista dura não vão ao lote', () => {
+  for (const f of ['harness/engine/maquina.ts', 'harness/package.json', 'harness/criticos.json', 'harness/detect/rotina.mjs', 't3.json']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.equal(r.lote, false, f);
+  }
+  // vizinho de nome parecido continua verde
+  const r = classificar({ arquivos: ['my-app/features/harness/x.tsx', 'scripts/harness.mjs', 'server/t3.json'] });
+  assert.equal(r.classe, 'verde', r.motivos.join('; '));
+});
+
+test('P0-2/P0-4: hooks, paths.json, limits.json e merge-queue* do motor são vermelhos e da lista dura', () => {
+  for (const f of ['harness/hooks/pre-tool-use.mjs', 'harness/hooks/lib/segredo.ts', 'harness/paths.json',
+    'harness/limits.json', 'harness/engine/merge-queue.ts', 'harness/engine/merge-queue.test.ts']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.equal(r.lote, true, f);
+    assert.match(r.motivosLote.join('\n'), /lista dura/, f);
+  }
+});
+
+// Escolha de rotina (P0-4): .md dentro de harness/** segue a regra que já vale para .md dentro de .claude/** (SO_TEXTO).
+test('P0-4: harness/README.md é vermelho só de texto, como .md dentro de .claude/**', () => {
+  const forma = ({ classe, revisor, lote }) => ({ classe, revisor, lote });
+  const r = classificar({ arquivos: ['harness/README.md'] });
+  assert.deepEqual(forma(r), { classe: 'vermelho', revisor: false, lote: true });
+  assert.deepEqual(forma(r), forma(classificar({ arquivos: ['.claude/skills/x/SKILL.md'] })));
+});
