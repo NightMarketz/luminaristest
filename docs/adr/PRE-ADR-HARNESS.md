@@ -1,7 +1,7 @@
 # PRE-ADR-HARNESS — Linha de produção determinística: o motor `harness/` e o programa de fases C a K
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed**. Os forks F-HAR-1..8 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
+- **Status:** **Proposed**. Os forks F-HAR-1..9 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
   antes da ratificação deste PRE-ADR e do "executa" do dono.
 - **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*, sobre o levantamento do Configurador T3. As 59 escolhas
   estão em `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido no commit
@@ -95,7 +95,8 @@ O motor rejeitado em 21/09 era **de domínio**: orquestrava mutações de negóc
 com fila, e perdeu para a convenção `atomicUntil` do Contrato §2.3. O `harness/` é **de processo**: não importa nada de
 `server/src`, não toca banco do produto, não roda em produção e só move uma tarefa de desenvolvimento entre estados.
 Para manter a fronteira, o BRIEF põe na fase C uma regra do `dependency-cruiser` (ou teste equivalente) que barra
-`harness/** → server/src/**` e `server/** → harness/**`. Se o dono enxergar colisão mesmo assim, o caminho é ADR novo
+`harness/** → server/src/**` e `server/** → harness/**`. A única exceção possível é a função pura de máscara de PII,
+se o F-HAR-9 sair (a); ela é nomeada no teste, arquivo por arquivo. Se o dono enxergar colisão mesmo assim, o caminho é ADR novo
 e o PRE-ADR para aqui.
 
 ## 5. Ajustes pela `main` que andou depois da decisão
@@ -235,6 +236,20 @@ tarefas. A decisão não diz se o dono assina cada tarefa ou o release que as ju
 
 **Recomendação: (a).** É a letra do C5 e mantém a fila do dono curta (LINHA-CUSTO limita itens abertos). O fast-track
 (H1) continua com sign-off imediato da tarefa. **RATIFICAÇÃO PENDENTE.**
+
+### F-HAR-9 — Onde mora a máscara de PII comum ao J3 e ao H2
+
+O J3 põe a máscara no logger e no `auditFreeTextMask` (`server/`). O H2 manda o sanitizador do `harness/` usar **a
+mesma** máscara, "com um código só". A fronteira do §4 barra `harness/** → server/src/**`.
+
+- **(a) Módulo puro no `server`**, `server/src/lib/pii/mascara.ts`, sem dependência e sem I/O. O teste de fronteira da
+  fase C abre **uma exceção nomeada** para esse arquivo, e só para ele. O H espera o J3.
+- (b) Um 4º workspace `packages/pii`, importado pelos dois. Mais um item no lockfile, no `worktree-deps.mjs` e no
+  Dockerfile do server.
+- (c) Uma cópia no `harness/` com teste de paridade. É a segunda implementação que o H2 proíbe.
+
+**Recomendação: (a).** A fronteira existe para o motor não alcançar banco nem serviço do produto. Uma função pura,
+nomeada no teste, não fere isso. A ordem J3 → H2 entra nas dependências do BRIEF (§12). **RATIFICAÇÃO PENDENTE.**
 
 ## 7. O que a ratificação destrava
 
