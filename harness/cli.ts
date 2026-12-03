@@ -5,7 +5,8 @@ import { type Ambiente, ambienteReal } from './engine/ambiente.ts';
 import { comTrava, idValido, lerEstado, listarEstados } from './engine/armazem.ts';
 import { montarEnvelope } from './engine/envelope.ts';
 import { ErroDoMotor, guarda, infra, uso } from './engine/erros.ts';
-import { DO_EVENTO, gravarComTrilha, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
+import { gravarComTrilha } from './engine/registro.ts';
+import { DO_EVENTO, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
 import { Estado } from './schemas/estado.ts';
 import type { EstadoTarefa } from './schemas/estado-tarefa.ts';
 import { Evento } from './schemas/evento.ts';
@@ -19,7 +20,7 @@ import { ESQUEMAS } from './schemas/registro.ts';
 export const USO = {
   estado: 'estado <task_id>',
   abrir: 'abrir <task_id> --spec <caminho> --autorizacao "<frase>"',
-  transicao: 'transicao <task_id> <evento> [--saida <arq>] [--pr <n>] [--rotina <r>] [--sessao "<s>"] [--frase "<dono>"] [--motivo "<m>"] [--manifesto <arq>] [--release <tag>]',
+  transicao: 'transicao <task_id> <evento> [--saida <arq>] [--pr <n>] [--rotina <r>] [--sessao "<s>"] [--frase "<dono>"] [--motivo "<m>"] [--manifesto <arq>] [--release <tag>] (com --release, --manifesto é o do release)',
   envelope: 'envelope <task_id>',
   listar: 'listar [--estado <E>]',
   validar: 'validar <arquivo> --schema <nome>',

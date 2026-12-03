@@ -1,20 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { Evento } from '../schemas/evento.ts';
 import { Limites } from '../schemas/limites.ts';
-import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
-import { canonico, hashDoManifesto, Manifesto } from '../schemas/manifesto.ts';
 import type { Ambiente } from './ambiente.ts';
-import { comTrava, lerEstado, lerGravado, prepararEstado } from './armazem.ts';
+import { comTrava, lerEstado } from './armazem.ts';
+import { assinado, assinarRelease } from './assinatura.ts';
 import { espelharNaCaixa, noDaLacuna, sessoesNaCaixa, tomar } from './caixa.ts';
 import { ErroDoMotor, guarda, infra, uso } from './erros.ts';
-import { acrescentar, lerTrilha, ultimaLinha } from './auditoria.ts';
+import { lerTrilha, ultimaLinha } from './auditoria.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
-import { avaliar, type Conferencia, type Fatos, linhasDe, repetida } from './maquina.ts';
+import { avaliar, type Fatos, linhasDe, repetida } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { lerSpec, temForkPendente, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
+import { campoDoComando, conferirPacote, gravarComTrilha, linhaDaTrilha } from './registro.ts';
 import { ambiguidade, e2eOk, lerSaida, limite, mortaJaContada, revisaoPass, type SaidaLida, saidaLida } from './saida.ts';
 
 /** `transicao <task_id> <evento>`: mede os fatos, avalia na máquina e grava estado e trilha sob a trava. */
@@ -47,16 +46,13 @@ export const DO_EVENTO: Readonly<Record<Evento, { aceita: readonly Opcao[]; exig
   dono_cancela: { aceita: ['frase', 'sessao'], exige: ['frase', 'sessao'] },
 };
 
-/** `ator` dono = o motor não autentica ninguém: registra a frase citada e quem chamou (BRIEF §4.10). */
-const DO_DONO: readonly Evento[] = ['assinado', 'assinatura_recusada', 'dono_libera', 'dono_cancela'];
-
 export interface Contexto {
   amb: Ambiente; tarefa: EstadoTarefa; evento: Evento; opcoes: Opcoes; limites: Limites;
   /** Só em `saida_lida`, lido antes da checagem de repetição (o mesmo envelope é o mesmo evento). */
   saida?: SaidaLida;
 }
 /** O que o motor mediu que também fica na linha da trilha. */
-export type Marca = { sem_envelope?: true; e2e?: 'verde' | 'nao_aplicavel' };
+export type Marca = { sem_envelope?: true; e2e?: 'verde' | 'nao_aplicavel'; sha256_assinado?: string };
 export interface Colhido {
   fatos: Omit<Fatos, 'limites'>; muda?: Partial<EstadoTarefa>; fila?: ItemDaFila; marca?: Marca;
   /** A pergunta de uma ambiguidade, que a caixa guarda no destino. */
@@ -78,18 +74,6 @@ function prDe({ amb, tarefa }: Contexto): PrLido | undefined {
 }
 
 const doDia = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-
-/** O que a trilha guarda de cada chamada, além do evento: quem chamou e o que citou. */
-const comandoDe = (opcoes: Opcoes, marca?: Marca): string | undefined => {
-  const { rotina, sessao, frase, motivo, release } = opcoes;
-  const texto = canonico({ rotina, sessao, frase, motivo, release, ...marca });
-  if (texto === '{}') return undefined;
-  if (texto.length > 500) throw guarda(`frase ou motivo longo demais para a trilha (${texto.length} de 500)`);
-  return texto;
-};
-
-const campoDoComando = (linha: LinhaAuditoria | undefined, campo: string): unknown =>
-  linha?.comando ? (JSON.parse(linha.comando) as Record<string, unknown>)[campo] : undefined;
 
 /**
  * Sessões que a rotina abriu hoje (dia local). As de lacuna são contadas pela caixa; as de nó, que a caixa não vê,
@@ -123,23 +107,6 @@ function revisorObrigatorio({ amb, tarefa }: Contexto): boolean {
     if (typeof revisor === 'boolean') return revisor;
   } catch { /* cai na recusa abaixo */ }
   throw infra(`classe-risco pr ${tarefa.pr} saiu com ${r.status}: ${primeiraLinha(r.stderr)}`);
-}
-
-export const arquivoDoManifesto = ({ amb, tarefa, opcoes }: Contexto): string =>
-  resolve(amb.repo, opcoes.manifesto ?? `evidence/${tarefa.task_id}/manifest.json`);
-
-/** `EVIDENCE_READY → HUMAN_SIGNOFF`: o manifesto da tarefa existe e é desta tarefa. Quem o compila é a fase G. */
-function conferirPacote(ctx: Contexto): { pacote: Conferencia; hash?: string; caminho: string } {
-  const caminho = arquivoDoManifesto(ctx);
-  const lido = lerGravado(caminho, Manifesto);
-  const nao = (motivo: string) => ({ pacote: { ok: false as const, motivo }, caminho });
-  if (!lido) return nao(`manifesto não encontrado em ${caminho}`);
-  const { dado } = lido;
-  const t = ctx.tarefa;
-  if (dado.task_id !== t.task_id) return nao(`o manifesto é da tarefa ${dado.task_id}`);
-  if (dado.spec_id !== t.spec_id || dado.spec_hash !== t.spec_hash) return nao('o manifesto cita outro BRIEF (spec_id ou spec_hash)');
-  if (dado.pr !== t.pr) return nao(`o manifesto cita o PR ${dado.pr}, a tarefa o ${t.pr ?? '(nenhum)'}`);
-  return { pacote: { ok: true }, hash: hashDoManifesto(lido.bruto), caminho };
 }
 
 const comFrase: Coletor = ({ opcoes }) => ({ fatos: { frase: opcoes.frase } });
@@ -192,6 +159,7 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
       },
     };
   },
+  assinado,
   assinatura_recusada: comFrase,
   dono_libera: comFrase,
   dono_cancela: comFrase,
@@ -217,34 +185,6 @@ function itemDeParada(ctx: Contexto, para: EstadoTarefa['estado'], codigo?: stri
     ],
     destrava: '`dono_libera` volta a PLAN_APPROVED; `dono_cancela` encerra em CANCELLED',
   };
-}
-
-export function linhaDaTrilha(
-  ctx: Contexto, tipo: LinhaAuditoria['tipo'], para: EstadoTarefa['estado'], marca?: Marca,
-): LinhaAuditoria {
-  return {
-    versao: 1,
-    ts: ctx.amb.agora().toISOString(),
-    ator: DO_DONO.includes(ctx.evento) ? 'dono' : 'motor',
-    tipo,
-    task_id: ctx.tarefa.task_id,
-    de: ctx.tarefa.estado,
-    para,
-    evento: ctx.evento,
-    comando: comandoDe(ctx.opcoes, marca),
-  };
-}
-
-/** Estado em temporário, linha na trilha, `rename`: sem linha não há estado novo. */
-export function gravarComTrilha(raiz: string, tarefa: EstadoTarefa, linha: LinhaAuditoria): void {
-  const preparado = prepararEstado(raiz, tarefa);
-  try {
-    acrescentar(raiz, linha);
-  } catch (e) {
-    preparado.descartar();
-    throw e instanceof ErroDoMotor ? e : infra(`não gravei a trilha: ${(e as Error).message}`);
-  }
-  preparado.publicar();
 }
 
 const jaEsta = (t: EstadoTarefa): string => `repetido: ${t.task_id} já está em ${t.estado}; nada gravado`;
@@ -315,6 +255,8 @@ export function transicionar(amb: Ambiente, id: string, evento: Evento, opcoes: 
     if (opcoes[nome] !== undefined && !aceita.includes(nome)) throw uso(`o evento ${evento} não lê --${nome}`);
   }
   for (const nome of exige ?? []) if (!opcoes[nome]?.trim()) throw uso(`o evento ${evento} exige --${nome}`);
+  // O sign-off de release anda várias tarefas de uma vez, e a repetição dele é do pacote inteiro.
+  if (evento === 'assinado' && opcoes.release !== undefined) return assinarRelease(amb, id, opcoes, lerLimites());
   return comTrava(amb.raiz, [id], () => {
     const tarefa = lerEstado(amb.raiz, id);
     if (!tarefa) throw uso(`tarefa ${id} não existe`);

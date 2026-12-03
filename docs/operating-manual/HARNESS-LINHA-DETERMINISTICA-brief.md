@@ -653,7 +653,8 @@ registrada na fila do dono desse dia).** A tag só nasce no deploy (fase H item 
 - O nome é **criado ao montar o pacote do release**, e o deploy usa o mesmo.
 - `assinatura` é opcional também aqui. O `sha256_manifesto` dela cobre o manifesto de release **menos `assinatura`** (o
   nome `release` entra).
-- `assinado --release <tag>` confere o pacote e grava o `release` nas tarefas listadas.
+- `assinado --release <tag>` confere o pacote e grava o `release` no **estado** das tarefas listadas (`EstadoTarefa.release`).
+  Gravar a assinatura (e o `release`) no manifesto da tarefa é a fase G, item 4.
 
 ### 4.10 Bordas (o formulário da skill)
 
