@@ -51,6 +51,7 @@ export function mundo() {
     falha: false,
   };
   const classe = { revisor: false };
+  const caixa = { chamadas: [] as string[][], no: NO, sessoesHoje: 0, recusa: undefined as undefined | { comando: string; status: number; stderr: string } };
   const relogio = { agora: new Date('2026-12-03T15:00:00.000Z') };
   const saidas: string[] = [];
   const erros: string[] = [];
@@ -69,6 +70,14 @@ export function mundo() {
       return { status: verde ? 0 : 8, stdout: JSON.stringify(gh.checks.map((bucket) => ({ bucket, name: 'ci', state: bucket }))), stderr: '' };
     },
     classeRisco: () => ok(JSON.stringify({ classe: 'vermelho', revisor: classe.revisor, lote: false })),
+    caixa: (args) => {
+      caixa.chamadas.push([...args]);
+      const [comando, id] = args;
+      if (caixa.recusa && caixa.recusa.comando === comando) return { status: caixa.recusa.status, stdout: '', stderr: caixa.recusa.stderr };
+      if (comando === 'show') return ok(JSON.stringify({ id, no: caixa.no }));
+      if (comando === 'pulso') return ok(`LOTE 0/5 · mais velho 0 d · ABERTO\nSESSOES HOJE ${caixa.sessoesHoje}/8\n`);
+      return ok('');
+    },
     saida: (l) => void saidas.push(l),
     erro: (l) => void erros.push(l),
   };
@@ -86,7 +95,7 @@ export function mundo() {
   };
 
   return {
-    pasta, repo, amb, gh, classe, relogio, rodar,
+    pasta, repo, amb, gh, classe, caixa, relogio, rodar,
     semear: (muda: Partial<EstadoTarefa>) => gravarEstado(amb.raiz, { ...base, ...muda }),
     estado: (id = NO) => lerEstado(amb.raiz, id),
     trilha: () => lerTrilha(amb.raiz),

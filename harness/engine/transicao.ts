@@ -7,6 +7,7 @@ import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
 import { canonico, hashDoManifesto, Manifesto } from '../schemas/manifesto.ts';
 import type { Ambiente } from './ambiente.ts';
 import { comTrava, lerEstado, lerGravado, prepararEstado } from './armazem.ts';
+import { espelharNaCaixa, noDaLacuna, sessoesNaCaixa, tomar } from './caixa.ts';
 import { ErroDoMotor, guarda, infra, uso } from './erros.ts';
 import { acrescentar, lerTrilha, ultimaLinha } from './auditoria.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
@@ -56,7 +57,11 @@ export interface Contexto {
 }
 /** O que o motor mediu que também fica na linha da trilha. */
 export type Marca = { sem_envelope?: true; e2e?: 'verde' | 'nao_aplicavel' };
-export interface Colhido { fatos: Omit<Fatos, 'limites'>; muda?: Partial<EstadoTarefa>; fila?: ItemDaFila; marca?: Marca }
+export interface Colhido {
+  fatos: Omit<Fatos, 'limites'>; muda?: Partial<EstadoTarefa>; fila?: ItemDaFila; marca?: Marca;
+  /** A pergunta de uma ambiguidade, que a caixa guarda no destino. */
+  pergunta?: string;
+}
 type Coletor = (ctx: Contexto) => Colhido | Promise<Colhido>;
 
 export const lerLimites = (): Limites =>
@@ -64,8 +69,9 @@ export const lerLimites = (): Limites =>
 
 const specDe = ({ amb, tarefa }: Contexto) => lerSpec(amb.repo, tarefa.spec_id);
 
-/** O nó do plano de uma tarefa. Para lacuna, o campo `no` da caixa (item 8). */
-export const noDaTarefa = (tarefa: EstadoTarefa): string | undefined => (tarefa.tipo === 'no' ? tarefa.task_id : undefined);
+/** O nó do plano de uma tarefa. Para lacuna, o campo `no` da caixa. */
+export const noDaTarefa = (amb: Ambiente, tarefa: EstadoTarefa): string | undefined =>
+  (tarefa.tipo === 'no' ? tarefa.task_id : noDaLacuna(amb, tarefa.task_id));
 
 function prDe({ amb, tarefa }: Contexto): PrLido | undefined {
   return tarefa.pr === undefined ? undefined : lerPr(amb.gh, tarefa.pr);
@@ -85,14 +91,17 @@ const comandoDe = (opcoes: Opcoes, marca?: Marca): string | undefined => {
 const campoDoComando = (linha: LinhaAuditoria | undefined, campo: string): unknown =>
   linha?.comando ? (JSON.parse(linha.comando) as Record<string, unknown>)[campo] : undefined;
 
-/** Sessões que a rotina abriu hoje (dia local), contadas pelas linhas de `despacho` da trilha. */
-function sessoesDaTrilha(amb: Ambiente, rotina: string): number {
+/**
+ * Sessões que a rotina abriu hoje (dia local). As de lacuna são contadas pela caixa; as de nó, que a caixa não vê,
+ * pelas linhas de `despacho` da trilha.
+ */
+function sessoesHoje({ amb, opcoes }: Contexto): number {
+  const rotina = opcoes.rotina as string;
   const hoje = doDia(amb.agora());
-  return lerTrilha(amb.raiz).filter((l) =>
-    l.evento === 'despacho' && doDia(new Date(l.ts)) === hoje && campoDoComando(l, 'rotina') === rotina).length;
+  const deNo = lerTrilha(amb.raiz).filter((l) => l.evento === 'despacho' && !l.task_id?.startsWith('L-')
+    && doDia(new Date(l.ts)) === hoje && campoDoComando(l, 'rotina') === rotina).length;
+  return sessoesNaCaixa(amb, rotina) + deNo;
 }
-
-const sessoesHoje = ({ amb, opcoes }: Contexto): number => sessoesDaTrilha(amb, opcoes.rotina as string);
 
 function ciDoPr({ amb, tarefa }: Contexto): 'verde' | 'nao_verde' {
   const r = somenteLeitura(amb.gh)(['pr', 'checks', String(tarefa.pr), '--json', 'bucket,name,state']);
@@ -149,7 +158,7 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
   },
   plano_aprovado: async (ctx) => {
     const spec = specDe(ctx);
-    const noId = noDaTarefa(ctx.tarefa);
+    const noId = noDaTarefa(ctx.amb, ctx.tarefa);
     const writeSet = noId ? await writeSetEfetivo(ctx.amb.repo, noId, spec) : undefined;
     return { fatos: { spec, forkPendente: spec && temForkPendente(spec.texto), writeSet } };
   },
@@ -188,16 +197,20 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
   dono_cancela: comFrase,
 };
 
+/** Por que a tarefa parou: o que quem chamou citou ou, sem isso, o que o motor mediu. */
+function porqueParou({ tarefa, evento, opcoes }: Contexto, codigo?: string): string {
+  const medido = `${codigo ? `${codigo}, ` : ''}tentativa ${tarefa.attempt}, rodada ${tarefa.rodada_revisao}`;
+  return `${evento} em ${tarefa.estado}: ${opcoes.motivo ?? opcoes.frase ?? medido}`;
+}
+
 /** Toda entrada em `CIRCUIT_BREAKER_TRIPPED` ou `BLOCKED_AMBIGUITY` deixa um item para o dono. */
 function itemDeParada(ctx: Contexto, para: EstadoTarefa['estado'], codigo?: string): ItemDaFila | undefined {
   if (para !== 'CIRCUIT_BREAKER_TRIPPED') return undefined;
-  const { tarefa, evento, opcoes } = ctx;
-  const medido = `${codigo ? `${codigo}, ` : ''}tentativa ${tarefa.attempt}, rodada ${tarefa.rodada_revisao}`;
-  const porque = opcoes.motivo ?? opcoes.frase ?? medido;
+  const { tarefa } = ctx;
   return {
     tipo: 'outro',
     alvo: tarefa.task_id,
-    travou: `${evento} em ${tarefa.estado}: ${porque}`,
+    travou: porqueParou(ctx, codigo),
     opcoes: [
       '(recomendada) ler a trilha e liberar com `dono_libera` e a sua frase; custo: a tarefa gasta novas tentativas',
       'cancelar com `dono_cancela` e a sua frase; custo: o trabalho da tarefa é descartado',
@@ -238,19 +251,23 @@ const jaEsta = (t: EstadoTarefa): string => `repetido: ${t.task_id} já está em
 
 /**
  * `despacho` com a tarefa já em `BUILDING` retoma a mesma tentativa (BRIEF §4.10: repetir tem de ser seguro). Mesma
- * rotina e sessão: nada novo. Sessão nova: conta no teto do dia e vira linha `acao`, sem gastar tentativa.
+ * rotina e sessão do despacho que abriu a tentativa: nada novo. Sessão nova, ou primeira sessão de uma tentativa
+ * aberta por outro evento (saída, CI vermelho, reprovação): passa pela caixa, conta no teto do dia e vira linha
+ * `acao`, sem gastar tentativa.
  */
 function retomarDespacho(ctx: Contexto): string {
   const { amb, tarefa, opcoes, limites } = ctx;
-  const anterior = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.evento === 'despacho');
-  if (campoDoComando(anterior, 'rotina') === opcoes.rotina && campoDoComando(anterior, 'sessao') === opcoes.sessao) {
+  const abriu = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.evento === 'despacho' || (l.tipo === 'transicao' && l.para === 'BUILDING'));
+  if (abriu?.evento === 'despacho' && campoDoComando(abriu, 'rotina') === opcoes.rotina && campoDoComando(abriu, 'sessao') === opcoes.sessao) {
     return jaEsta(tarefa);
   }
   if (sessoesHoje(ctx) >= limites.sessoes_dia) {
     throw new ErroDoMotor(4, `teto de ${limites.sessoes_dia} sessões no dia atingido`);
   }
   const nova = { ...tarefa, atualizado_em: amb.agora().toISOString() };
-  gravarComTrilha(amb.raiz, nova, linhaDaTrilha(ctx, 'acao', tarefa.estado));
+  const linha = linhaDaTrilha(ctx, 'acao', tarefa.estado);
+  tomar(ctx);
+  gravarComTrilha(amb.raiz, nova, linha);
   return `${tarefa.task_id}: tentativa ${tarefa.attempt} retomada por outra sessão`;
 }
 
@@ -285,7 +302,8 @@ async function aplicar(ctx: Contexto): Promise<string> {
   });
   const linha = linhaDaTrilha(ctx, 'transicao', veredito.para, colhido.marca);
   const item = colhido.fila ?? itemDeParada(ctx, veredito.para, colhido.fatos.codigo);
-  // A fila vem antes do estado: se a gravação falhar, repetir atualiza o mesmo item.
+  // A caixa e a fila vêm antes do estado: se ela recusar, nada é gravado; se a gravação falhar, repetir é seguro.
+  espelharNaCaixa(ctx, veredito.para, colhido, porqueParou(ctx, colhido.fatos.codigo));
   if (item) anotarNaFila(amb.turno, item, amb.agora());
   gravarComTrilha(amb.raiz, nova, linha);
   return `${tarefa.task_id}: ${tarefa.estado} -> ${veredito.para} (tentativa ${veredito.attempt}, rodada ${veredito.rodada_revisao})`;

@@ -102,6 +102,7 @@ export function ambiguidade(ctx: Contexto): Colhido {
   return {
     fatos: { codigo },
     muda: copiada(ctx.tarefa, saida),
+    pergunta: bloqueio?.pergunta,
     fila: bloqueio && {
       tipo: 'fork',
       alvo: ctx.tarefa.task_id,

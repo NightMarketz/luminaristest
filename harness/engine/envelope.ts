@@ -49,7 +49,7 @@ export async function montarEnvelope(amb: Ambiente, tarefa: EstadoTarefa): Promi
   const spec = lerSpec(amb.repo, tarefa.spec_id);
   if (!spec) throw guarda(`BRIEF não encontrado em ${tarefa.spec_id}`);
   if (tarefa.spec_hash !== undefined && spec.hash !== tarefa.spec_hash) throw guarda('o BRIEF mudou desde que foi travado');
-  const noId = noDaTarefa(tarefa);
+  const noId = noDaTarefa(amb, tarefa);
   const permitidos = noId ? await writeSetEfetivo(amb.repo, noId, spec) : undefined;
   if (!permitidos?.length) throw guarda(`${tarefa.task_id} sem nó com write_set`);
   return InputEnvelope.parse({

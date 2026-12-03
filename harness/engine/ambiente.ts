@@ -13,6 +13,7 @@ export interface Ambiente {
   git: Executor;
   gh: Executor;
   classeRisco: Executor;
+  caixa: Executor;
   saida(linha: string): void;
   erro(linha: string): void;
 }
@@ -34,6 +35,7 @@ export function ambienteReal(cwd: string, env: NodeJS.ProcessEnv): Ambiente {
     git: executor('git', [], repo, env),
     gh: executor('gh', [], repo, env),
     classeRisco: executor(process.execPath, [doMotor('classe-risco.mjs')], repo, env),
+    caixa: executor(process.execPath, [doMotor('lacunas.mjs')], repo, env),
     saida: (linha) => void process.stdout.write(`${linha}\n`),
     erro: (linha) => void process.stderr.write(`${linha}\n`),
   };
