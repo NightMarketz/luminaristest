@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Linha de produção determinística (OpenBot + T3 Code): os 59 itens pendentes do levantamento do Configurador T3, de A1 a K5"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-02: \"tome as decisões\", sobre o documento colado \"Decisões pendentes — implantar a linha de produção determinística (OpenBot + T3 Code)\" (Configurador T3, 02/12). Antes, no mesmo chat: \"Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora\". As escolhas abaixo são do agente, por delegação; o dono as confirma ou corrige ao aprovar o PR no lote. Em 03/12 o dono colou as correções do Configurador T3 (B2, B4, D2, D4, I1, K2) com a ordem \"Antes do commit e do PR, aplique estas correções\". No mesmo dia colou 5 ajustes (I2, B2/I1, D1/D4, golden tasks, B5) com \"Depois de aplicar e passar a checagem do vault, faça o commit e abra o PR para o meu lote, respeitando a ordem depois do #1504\". Ainda em 03/12 colou a correção do Configurador T3 conferida no banco do T3 0.1.12, só leitura (B2, F1, I1), com \"Faça o commit na branch do #1507\". Por último, em 03/12, colou as respostas do Configurador T3 (só leitura) às perguntas de B2 e I1 e sobre o revisor noturno, com \"Atualize o registro e a caixa na branch do #1507\". Em seguida colou, sem instrução própria, o relatório do Configurador sobre o teste de remoção de worktree com junção e as 8 removíveis; esta sessão o aplicou no registro e na caixa como as respostas anteriores."
+autorizacao: "dono, chat, 2026-12-02: \"tome as decisões\", sobre o documento colado \"Decisões pendentes — implantar a linha de produção determinística (OpenBot + T3 Code)\" (Configurador T3, 02/12). Antes, no mesmo chat: \"Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora\". As escolhas abaixo são do agente, por delegação; o dono as confirma ou corrige ao aprovar o PR no lote. Em 03/12 o dono colou as correções do Configurador T3 (B2, B4, D2, D4, I1, K2) com a ordem \"Antes do commit e do PR, aplique estas correções\". No mesmo dia colou 5 ajustes (I2, B2/I1, D1/D4, golden tasks, B5) com \"Depois de aplicar e passar a checagem do vault, faça o commit e abra o PR para o meu lote, respeitando a ordem depois do #1504\". Ainda em 03/12 colou a correção do Configurador T3 conferida no banco do T3 0.1.12, só leitura (B2, F1, I1), com \"Faça o commit na branch do #1507\". Por último, em 03/12, colou as respostas do Configurador T3 (só leitura) às perguntas de B2 e I1 e sobre o revisor noturno, com \"Atualize o registro e a caixa na branch do #1507\". Em seguida colou, sem instrução própria, o relatório do Configurador sobre o teste de remoção de worktree com junção e as 8 removíveis; esta sessão o aplicou no registro e na caixa como as respostas anteriores. Depois colou, também sem instrução própria, a conferência do Configurador feita depois da remoção (8 worktrees e 21 das 22 pastas removidas, rotina de teste deixada para depois); esta sessão conferiu na máquina, só leitura, o gate, as pastas e o depósito, e aplicou."
 atualizado: "2026-12-03"
 ---
 # D-2026-12-02-LINHA-DETERMINISTICA
@@ -52,14 +52,14 @@ secretos das tarefas:
 | Rotinas do T3 que já existem | revisor noturno (02:00; a 1ª execução foi em 03/12, com status `succeeded`), merge do lote do dono (08:00) e merge do verde (08:30): as 3 em Sonnet, full access e worktree nova de `origin/main` | V (Configurador, 03/12) |
 | Tarefa agendada do T3 0.1.12: estratégia `root` | o código da 0.1.12 tem `workspaceStrategy: "root"` para tarefa agendada; pelo nome, deve ser a checkout local; não testado | I (Configurador, 03/12) |
 | Tarefa agendada do T3 0.1.12: modo de permissão | só o full access roda comando sem pedir aprovação; o `auto` (aprovação automática pelo provedor) pode servir e precisa de teste; o padrão do código da tag é full access | I (Configurador, 03/12) |
-| Limpeza automática de worktree do T3 | existe em Settings → Worktrees → Cleanup, vem desligada e não está definida no `settings.json` do T3; apaga também arquivos ignorados pelo git, como o `.env`; no Windows o T3 apaga a pasta com o apagamento recursivo do Node; a rotina que escolhe o que a limpeza apaga não foi achada no código, nem se ela alcança `.claude/worktrees` | V / I (Configurador, 03/12) |
+| Limpeza automática de worktree do T3 | existe em Settings → Worktrees → Cleanup, vem desligada e não está definida no `settings.json` do T3; apaga também arquivos ignorados pelo git, como o `.env`; no Windows o T3 apaga a pasta com o apagamento recursivo do Node; pela leitura do código instalado, com os ajustes atuais ela não alcança `.claude/worktrees` | V / I (Configurador, 03/12) |
 | Remoção, por fora, de worktree criada pelo T3 | pelo código da 0.1.12, ao reabrir a thread ou iniciar um turno, o T3 limpa o registro antigo e recria a pasta, e só dá erro se a recriação falhar; não testado no app | I (Configurador, 03/12) |
 | `node_modules` das worktrees preparadas pelo `scripts/worktree-deps.mjs` | é uma junção para o depósito compartilhado de dependências (linha 99) | V |
 | Apagar worktree com a junção do `node_modules` | teste em pasta descartável (Git 2.56, Node 24.20): `git worktree remove`, com ou sem `--force`, deixa a pasta com as junções; o apagamento recursivo do Node apaga a pasta; `rmdir` na junção tira só o atalho; nos três o depósito ficou intacto. A sequência `rmdir` → `git worktree remove` → conferir o depósito não foi testada de uma vez | V (Configurador, 03/12) |
-| Pastas que sobraram em `.claude/worktrees` | 22 pastas sem registro no `git worktree list`, nenhuma com `server/.env`; 10 delas com as 3 junções do `worktree-deps.mjs` (raiz, `my-app` e `server`; 30 no total); nas 22, nenhum arquivo fora das junções, só pastas vazias; a leitura é que são sobras de `git worktree remove`, e o gate conta só as registradas | V / I |
-| `.worktreeinclude` | copia `server/.env` e `my-app/.env.local` da checkout principal para toda worktree que o Claude Code cria (`D-2026-11-04-RECURSOS-LOCAIS`); as 25 worktrees registradas em `.claude/worktrees` têm `server/.env` | V |
-| As 8 removíveis de 03/12 | 6 em `~/.t3/worktrees/Luminaris/` (5 com junção; 1 sem `node_modules` nem `.env`) e 2 em `.claude/worktrees` (`agent-a50ca2c1…`, `agent-af1e1646…`), com junção e uma cópia do `server/.env` com a mesma data de modificação do original; o conteúdo não foi comparado | V (Configurador, 03/12; a data, aqui) |
-| Worktrees na máquina | 38 pelo `git worktree list` na madrugada de 03/12; mais tarde no mesmo dia, 40 na conta do Configurador e 42 no `worktrees_orfas.mjs --gate --json` (só leitura), 8 delas removíveis. O gate já reprova pelas duas regras: mais de 40 no total e mais de 5 removíveis (`--max-total` 40 e `--max-seguras` 5, linhas 19 e 20; saída 1) | V |
+| Pastas que sobraram em `.claude/worktrees` | 22 pastas sem registro no `git worktree list`, nenhuma com `server/.env`; 10 delas com as 3 junções do `worktree-deps.mjs` (raiz, `my-app` e `server`; 30 no total); nas 22, nenhum arquivo fora das junções, só pastas vazias; a leitura é que são sobras de `git worktree remove`, e o gate conta só as registradas. Depois da remoção de 03/12 sobrou 1, a `youthful-austin-3b2d7b`, vazia e sem junção, presa por uma sessão aberta (relato do Configurador) | V / I |
+| `.worktreeinclude` | copia `server/.env` e `my-app/.env.local` da checkout principal para toda worktree que o Claude Code cria (`D-2026-11-04-RECURSOS-LOCAIS`); todas as worktrees registradas em `.claude/worktrees` têm `server/.env` (25 de 25 antes da remoção de 03/12; 27 de 27 depois) | V |
+| As 8 removíveis de 03/12 | 6 em `~/.t3/worktrees/Luminaris/` (5 com junção; 1 sem `node_modules` nem `.env`) e 2 em `.claude/worktrees` (`agent-a50ca2c1…`, `agent-af1e1646…`), com junção e uma cópia do `server/.env` com a mesma data de modificação do original; o conteúdo não foi comparado. Removidas em 03/12 pelo Configurador (relato dele); o gate, conferido aqui depois, mostra 0 removíveis | V (Configurador, 03/12; a data e o gate, aqui) |
+| Worktrees na máquina | 38 pelo `git worktree list` na madrugada de 03/12; mais tarde no mesmo dia, 40 na conta do Configurador e 42 no `worktrees_orfas.mjs --gate --json` (só leitura), 8 delas removíveis. O gate reprovou pelas duas regras: mais de 40 no total e mais de 5 removíveis (`--max-total` 40 e `--max-seguras` 5, linhas 19 e 20; saída 1). Depois da remoção, o gate passa: 40 no total, 0 removíveis, saída 0 (conferido aqui em 03/12). 40 é o teto, e a próxima worktree volta a reprovar se nada sair antes | V |
 | Zod | só em `server/package.json` (`^4.6.7`); a raiz tem só `turbo` e os workspaces `server`, `my-app` | V |
 | OpenAPI | `server/public/openapi.json` existe, gerado por `npm run docs:generate` | V |
 | Caminhos verdes que deveriam ser vermelhos | configs de gate, `features/dp/**` e policies fora do contábil saem verdes no `classificar` | V |
@@ -490,26 +490,29 @@ rotinas do T3 que já existem, às 02:00, 08:00 e 08:30):
   03/12]. Este registro não as altera nem lhes dá detector; os prompts delas não foram levantados aqui. O
   revisor noturno rodou pela primeira vez em 03/12 às 02:00, com status `succeeded` no T3 [V, Configurador, 03/12]; o
   que a revisão produziu não foi lido.
-- **Limpeza das worktrees de rotina.** Rotina em worktree nova soma uma worktree por execução, e o gate já reprova: em
-  03/12 eram 42 worktrees, 8 delas removíveis, e o `worktrees_orfas.mjs --gate` reprova acima de 40 no total e de 5
-  removíveis [V]. A limpeza automática do T3 existe (Settings → Worktrees → Cleanup) e vem desligada [V / I,
-  Configurador, 03/12]. Ela apaga também os arquivos ignorados pelo git, como o `.env`. O `scripts/worktree-deps.mjs`
+- **Limpeza das worktrees de rotina.** Rotina em worktree nova soma uma worktree por execução. Em 03/12 eram 42
+  worktrees, 8 delas removíveis, e o `worktrees_orfas.mjs --gate` reprova acima de 40 no total e de 5 removíveis [V].
+  Depois, ainda em 03/12, o Configurador removeu as 8 e 21 das 22 pastas que sobraram (relato dele); o gate passou a
+  passar com 40 worktrees e 0 removíveis, e o depósito tem as 3 entradas com `.ok` e `node_modules` preenchido [V,
+  conferido aqui, só leitura]. 40 é o teto: a próxima worktree de rotina volta a reprovar o gate se nada for removido
+  antes [I]. A limpeza automática do T3 existe (Settings → Worktrees → Cleanup) e vem desligada [V / I, Configurador,
+  03/12]. Ela apaga também os arquivos ignorados pelo git, como o `.env`; pela leitura do código instalado, com os
+  ajustes atuais ela não alcança `.claude/worktrees` [I, Configurador, 03/12]. O `scripts/worktree-deps.mjs`
   liga o `node_modules` ao depósito compartilhado por junção [V]; no teste do Configurador em pasta descartável, nem o
   `git worktree remove` nem o apagamento recursivo do Node, que o T3 usa no Windows, seguiram a junção, e o depósito
   ficou intacto [V, Configurador, 03/12]. O `git worktree remove` deixa a pasta com as junções [V, Configurador,
-  03/12]: em `.claude/worktrees` há 22 pastas sem registro no git, 10 com as 3 junções e nenhum arquivo fora delas
+  03/12]: em `.claude/worktrees` havia 22 pastas sem registro no git, 10 com as 3 junções e nenhum arquivo fora delas
   [V], que a leitura dá como sobras de remoção [I]; o gate não as conta. Isso vale para toda worktree que o
   `worktree-deps.mjs` prepara, não só as de rotina, e vai além deste I1 (lacuna `fdb0` no fim do arquivo). Leitura do
-  agente: (1) o Configurador liga a limpeza do T3 só no projeto
-  Luminaris, para worktrees sem commit além da branch principal e preservando as que têm mudança não commitada, depois
-  de achar no código o que ela escolhe apagar e se alcança `.claude/worktrees` [?]; (2) até isso, a rotina das 07:00
+  agente: (1) o Configurador liga a limpeza do T3 só no projeto Luminaris, para worktrees sem commit além da branch
+  principal e preservando as que têm mudança não commitada; (2) até isso, a rotina das 07:00
   remove, antes do gate, as worktrees de rotina sem mudança local e sem commit que não esteja no remoto: primeiro
   `rmdir` em cada junção (as 3), depois `git worktree remove` (nunca `--force` nem `rm -rf`), e confere o depósito; as outras
   vão para a fila do dono. O T3 tolera que a worktree dele seja removida por fora: ao reabrir a thread ou iniciar um
   turno, limpa o registro e recria a pasta [I, Configurador, 03/12; código, não testado no app]. O (2) ainda depende
-  de um modo de permissão que deixe a rotina remover, e a sequência inteira não foi testada de uma vez. As rotinas
-  novas em `root` (B2) não somam worktree. A remoção das removíveis de hoje é do dono, que pode autorizar o
-  Configurador a fazê-la com a mesma sequência (lacuna no fim do arquivo).
+  de um modo de permissão que deixe a rotina remover; o método da remoção de 03/12 não veio no texto colado. As
+  rotinas novas em `root` (B2) não somam worktree. Uma pasta das 22, a `youthful-austin-3b2d7b`, continua lá, vazia e
+  sem junção [V], presa por uma sessão aberta (relato do Configurador).
 - **Nas linhas do OpenBot** vale a mesma ressalva (B5): o detector não usa modelo, mas a rotina abre uma sessão para
   rodá-lo [I].
 - **Worktrees órfãs:** vale o `C:/Users/smurf/OpenBot/Shared/frota/worktrees_orfas.mjs`, que a ação "Gate: worktrees
@@ -597,10 +600,9 @@ arquitetura do motor (`docs/adr/ADR-HARNESS.md`: B1, B2, C1, C5) é escrito pela
 | A4, E1 | Colar no `.claude/settings.json` o bloco de hooks e o `deny` de `harness/hooks/**` | Fim da fase E |
 | B3 | `t3 service install` | Antes de ligar as rotinas novas do I1 |
 | B2, I1 | Autorizar full access numa rotina nova, se o `auto` não bastar (o padrão do código é full access [I], por isso a criação escolhe o modo) | Por rotina, na criação |
-| I1 | Autorizar o Configurador T3 a remover as removíveis de hoje (8 em 03/12: 6 do T3 e 2 em `.claude/worktrees` com cópia do `server/.env`): `rmdir` em cada junção, `git worktree remove`, conferir o depósito | Já: o gate reprova desde 03/12 |
-| I1 | Ligar, pelo Configurador T3, a limpeza automática de worktree do T3 só no projeto Luminaris, depois de achado no código o que ela escolhe apagar [?]; ou autorizar a rotina das 07:00 a remover worktrees de rotina com `rmdir` nas junções e `git worktree remove` | Já: o gate reprova desde 03/12 (42 worktrees, 8 removíveis) |
-| I1 | Autorizar a remoção das 22 pastas que sobraram em `.claude/worktrees` (sem registro no git, então o `git worktree remove` não serve): `rmdir` em cada junção, depois `rmdir` sem recursão nas pastas vazias, da mais funda para cima, que falha se houver algo dentro; conferir o depósito | Junto com a remoção das 8 |
-| B2 | Autorizar a rotina de teste do `root` e do `auto` no T3: gasta tokens e roda um agente na checkout principal | Antes de criar a 1ª rotina nova do I1 |
+| I1 | Ligar, pelo Configurador T3, a limpeza automática de worktree do T3 só no projeto Luminaris (pela leitura do código instalado, com os ajustes atuais ela não alcança `.claude/worktrees` [I]); ou autorizar a rotina das 07:00 a remover worktrees de rotina com `rmdir` nas junções e `git worktree remove` | Antes da próxima execução de rotina do T3: o gate passa com 40, no teto |
+| I1 | Fechar a sessão "Medição 5 da matriz de achados (onda 2c)", que prende a pasta `youthful-austin-3b2d7b` (vazia, a última das 22 que sobraram), e avisar o Configurador para removê-la | Quando a sessão puder fechar |
+| B2 | Autorizar a rotina de teste do `root` e do `auto` no T3: gasta tokens e roda um agente na checkout principal | Antes de criar a 1ª rotina nova do I1; o dono deixou para depois em 03/12 (relato do Configurador) |
 | B7 | Atualizar o T3 | Só na próxima stable, com a nota de versão lida |
 | E3 | Ligar a fila de merge do GitHub, se o plano da conta tiver o recurso [?] | Fase E |
 | E3 | Instalar o gitleaks e outros binários dos gates locais | Fase E |
@@ -612,15 +614,17 @@ arquitetura do motor (`docs/adr/ADR-HARNESS.md`: B1, B2, C1, C5) é escrito pela
 | B2 | Ligar `workflowsEnabled` (Labs) no T3 | Não: fica desligado; reavaliar se o custo das sessões curtas incomodar |
 | A1 | Em `.claude/skills/skill-audit/SKILL.md:175`, trocar "quando o Bloco A (…) fechar (moratória do `CLAUDE.md`)" por "como nó do plano (`D-2026-12-02-MORATORIA-REVOGADA`)". A pasta tem `deny` de edição para agente | Quando quiser; só texto |
 
+**Executado em 03/12, pelo Configurador T3** (relato dele, colado pelo dono; conferido aqui, só leitura, pelo
+`worktrees_orfas.mjs --gate`, pela lista de `.claude/worktrees` e pelo depósito): a remoção das 8 removíveis e de 21
+das 22 pastas que sobraram em `.claude/worktrees`. O gate passa com 40 worktrees e 0 removíveis [V].
+
 ## Fica aberto
 
 - **J2:** prazos e bases legais de retenção. Saem da pesquisa no acervo na fase J; o que for ambíguo vai ao dono com a
   pergunta exata para o contador ou o advogado.
 - **A conferir pelo Configurador T3 antes de criar cada rotina nova (B2, I1),** a partir dos relatórios dele de 03/12:
   testar se a estratégia `root` roda na checkout local [I] e se o modo `auto` deixa o detector rodar sem parar [I],
-  numa rotina de teste que depende de autorização do dono (tabela acima); achar no código o que a limpeza automática do
-  T3 escolhe apagar e se ela alcança `.claude/worktrees` [?]; testar de uma vez a sequência `rmdir` nas junções →
-  `git worktree remove` → conferir o depósito.
+  numa rotina de teste que depende de autorização do dono e que ele deixou para depois em 03/12 (tabela acima).
 - **[I] a "Preparar worktree" não roda nas worktrees de rotina** (Configurador, 03/12, 3 examinadas; a das 02:00 de
   03/12 conferida aqui [V]; só 1 das 17 worktrees do T3 tinha `server/.env` [V]). Se o `root` não for a checkout local
   e a rotina nova rodar em worktree nova, o detector fica sem as dependências do `harness/`; a sessão de planejamento
@@ -661,8 +665,9 @@ O nó em `docs/plano/nos/` nasce depois do PRE-ADR ratificado. Nenhum código an
 - `L-20261203-005804-141e`: a lista VERMELHO do `classe-risco` deixa verdes as configs de gate, a folha e as policies
   fora do contábil (F3).
 - `L-20261203-044904-e83b` (gate, ao dono): as 3 rotinas do T3 criam uma worktree nova por execução e a limpeza
-  automática do T3 está desligada; o gate de worktrees órfãs já reprova (42 worktrees e 8 removíveis em 03/12), e há
-  22 pastas que sobraram em `.claude/worktrees` sem registro no git (I1).
+  automática do T3 está desligada. O gate de worktrees órfãs reprovou em 03/12 (42 worktrees e 8 removíveis); depois
+  da remoção feita pelo Configurador no mesmo dia, passa com 40, no teto, e a próxima worktree de rotina volta a
+  reprovar se a limpeza não for ligada ou autorizada. Continua aberta por isso (I1).
 - `L-20261203-053422-fdb0` (defeito, operação, caixa de expansão): a regra de remover worktree só com
   `git worktree remove` deixa a pasta de toda worktree preparada pelo `worktree-deps.mjs` com as 3 junções e pastas
   vazias, e o gate não conta pasta sem registro. O remédio estrutural é um comando versionado de remoção (junções,
