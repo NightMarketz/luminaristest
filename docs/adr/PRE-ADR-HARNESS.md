@@ -1,8 +1,8 @@
 # PRE-ADR-HARNESS — Linha de produção determinística: o motor `harness/` e o programa de fases C a K
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed**. Os forks F-HAR-1..10 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
-  antes da ratificação deste PRE-ADR e do "executa" do dono.
+- **Status:** **Proposed**. Os forks F-HAR-1..10 (§6) estão **RATIFICADOS (a)** pelo dono em 2026-12-03, com um ajuste
+  no F-HAR-4 + F-HAR-9 (§6.1). Nenhum código autorizado: a ratificação **não é o "executa"**, e o #1507 segue aberto.
 - **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*, sobre o levantamento do Configurador T3. As 59 escolhas
   estão em `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido no commit
   `fef8cde1f` da branch `claude/unruffled-rosalind-4c714f`). A seção "Próximo passo" dela manda a sessão de planejamento
@@ -111,9 +111,9 @@ Conferidos em `98883d874`; nenhum muda escolha, só redação. Ficam para o dono
 - **B1 "mexer no `package.json` da raiz é vermelho":** no modo `arquivos` o `classe-risco` devolve `verde` para ele
   [V]; no modo `pr` não foi conferido [?]. Entra no PR do F-HAR-2.
 
-## 6. Forks pendentes de ratificação
+## 6. Forks (ratificados em 2026-12-03)
 
-Cada um: caminhos, recomendação com motivo, status. **Nenhum ratificado aqui.**
+Cada um: caminhos, recomendação com motivo, status. A ratificação e o ajuste estão no §6.1.
 
 ### F-HAR-1 — Onde o detector das rotinas novas roda (B1, B2; "Fica aberto" da decisão)
 
@@ -132,7 +132,7 @@ worktrees de rotina examinadas não há `.env` nem `node_modules` [I/V].
 
 **Recomendação: (a).** É o único caminho que não depende de nenhum dos dois fatos [I]. O motor tipado só roda na
 sessão despachada com `MUDOU`, que abre worktree própria e preparada (B2). Se o teste do `root` passar, (a) continua
-servindo sem mudança. **RATIFICAÇÃO PENDENTE.**
+servindo sem mudança. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-2 — Onde entra a ampliação do `classe-risco` (F3, K1)
 
@@ -152,7 +152,7 @@ script da própria checkout da `main` (§0). A lista nova só chega lá no fecho
 - (c) F3 literal, sem mais nada. As fases B a K entram verdes na integração; o vermelho só aparece no fecho.
 
 **Recomendação: (a).** Menor diff, sem regra nova na maestro, e protege desde a 1ª fase. Emenda a letra do F3 ("no
-mesmo PR" → "no PR anterior à fase C"), não a intenção. **RATIFICAÇÃO PENDENTE.**
+mesmo PR" → "no PR anterior à fase C"), não a intenção. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-3 — Fatiar a fase E (A2, K1, E1–E5)
 
@@ -169,7 +169,7 @@ o PR inteiro vai ao lote do dono porque `harness/hooks/**` é `LOTE_DURO` (F3).
   desfaz sozinho, como pede a A2.
 - (b) 1 PR, como a letra da A2.
 
-**Recomendação: (a).** As outras fases cabem num PR cada. **RATIFICAÇÃO PENDENTE.**
+**Recomendação: (a).** As outras fases cabem num PR cada. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-4 — Branch da fase J (A2, K1, J1–J4)
 
@@ -180,8 +180,9 @@ K1 põe J em paralelo a partir da E porque não toca o motor. A2 diz uma branch 
 
 **Recomendação: (a).** O J2 depende da pesquisa no acervo `ctresb/leis` e de resposta do contador ou advogado
 (pendente de validação externa) e seguraria o K3 sem motivo de motor. O J1 mexe em `server/prisma/**` (`LOTE_DURO`) e
-o J3 e o J4 no `server`, sem nada em comum com `harness/` a não ser o `ci.yml`, que é registro serial. **RATIFICAÇÃO
-PENDENTE.**
+o J3 e o J4 no `server`, sem nada em comum com `harness/` a não ser o `ci.yml`, que é registro serial. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
+**Ajuste do dono (com o F-HAR-9):** o J3 (máscara de PII) **não** vai para a `integration/lgpd`. Entra num PR próprio
+direto na `main`, antes da fase H. Na `integration/lgpd` ficam o J1, o J2 e o J4.
 
 ### F-HAR-5 — Como o Output Envelope chega ao motor (C3)
 
@@ -196,7 +197,7 @@ C3 diz que o envelope JSON é a saída final do agente e que o motor o lê; não
 - (d) Bloco no corpo do PR. Só existe depois do PR; `BLOCKED_AMBIGUITY` antes do PR fica sem envelope.
 
 **Recomendação: (a).** Não entra no `git diff` (não esbarra no gate de `allowed_paths`), existe antes do PR e não
-depende de formato de terceiros. **RATIFICAÇÃO PENDENTE.**
+depende de formato de terceiros. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-6 — Quem guarda o estado de uma tarefa que é lacuna (C5, C6, G4)
 
@@ -211,7 +212,7 @@ O motor guarda o ciclo do C5. A decisão unifica só os limites (C6).
 - (c) Os dois guardam tudo. Duas fontes que divergem.
 
 **Recomendação: (a).** Incremento da estrutural sem reescrever a caixa; a chamada pela CLI respeita a posse mecânica da
-v10. **RATIFICAÇÃO PENDENTE.**
+v10. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-7 — Lista de módulos críticos "importa" do `classe-risco` (E5)
 
@@ -224,7 +225,7 @@ o `VERMELHO` não marca quais entradas são de domínio (§0).
 - (b) Acrescentar ao `VERMELHO` um 3º campo `dominio: true` e ler o `.mjs` direto. Mexe no formato de uma lista dura.
 - (c) Copiar os caminhos para o JSON, com teste de paridade. É a cópia que a E5 proibiu.
 
-**Recomendação: (a).** Mantém um lugar só e não muda o formato do `classe-risco`. **RATIFICAÇÃO PENDENTE.**
+**Recomendação: (a).** Mantém um lugar só e não muda o formato do `classe-risco`. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-8 — Unidade do sign-off humano (C5, G5)
 
@@ -237,7 +238,7 @@ tarefas. A decisão não diz se o dono assina cada tarefa ou o release que as ju
 - (b) Um sign-off por tarefa: cada tarefa abre item na fila; o release só sai com todas assinadas.
 
 **Recomendação: (a).** É a letra do C5 e mantém a fila do dono curta (LINHA-CUSTO limita itens abertos). O fast-track
-(H1) continua com sign-off imediato da tarefa. **RATIFICAÇÃO PENDENTE.**
+(H1) continua com sign-off imediato da tarefa. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
 
 ### F-HAR-9 — Onde mora a máscara de PII comum ao J3 e ao H2
 
@@ -251,7 +252,9 @@ mesma** máscara, "com um código só". A fronteira do §4 barra `harness/** →
 - (c) Uma cópia no `harness/` com teste de paridade. É a segunda implementação que o H2 proíbe.
 
 **Recomendação: (a).** A fronteira existe para o motor não alcançar banco nem serviço do produto. Uma função pura,
-nomeada no teste, não fere isso. A ordem J3 → H2 entra nas dependências do BRIEF (§12). **RATIFICAÇÃO PENDENTE.**
+nomeada no teste, não fere isso. A ordem J3 → H2 entra nas dependências do BRIEF (§12). **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
+**Ajuste do dono (com o F-HAR-4):** o J3 é um PR próprio direto na `main`, antes da fase H. A H e o K3 não esperam o
+fecho da `integration/lgpd` nem o J2.
 
 ### F-HAR-10 — Saídas de falha que o C5 não desenha
 
@@ -273,13 +276,28 @@ Hoje a única saída dos casos 2 a 4 é `dono_cancela`, e o caso 1 fica sem tran
 - (c) Os quatro vão direto para `CANCELLED`, com tarefa nova aberta pelo dono.
 
 **Recomendação: (a).** Não cria estado nem evento automático depois do merge. Mantém o I2: sem tentativa automática
-depois do disjuntor. Na (b), uma falha de infraestrutura que se repete roda sem teto. Até a ratificação, a fase B
-implementa só as linhas do ADR §2.4 e recusa (saída 3) os quatro casos. **RATIFICAÇÃO PENDENTE.**
+depois do disjuntor. Na (b), uma falha de infraestrutura que se repete roda sem teto. **RATIFICADO (a)** (dono, chat, 2026-12-03; §6.1).
+
+### 6.1 Ratificação (2026-12-03)
+
+Dono, chat, 2026-12-03, repassado pela sessão que abriu esta:
+
+> "F-HAR-1..10 = a, com um ajuste na combinação F-HAR-4 + F-HAR-9: o J3 (máscara de PII) vai num PR próprio direto
+> na main, antes da fase H. Corrija o BRIEF §12 e §J para dizer isso. Assim a H, e o K3, não esperam o fecho da
+> integration/lgpd nem o J2. Esta ratificação não é o "executa"."
+
+- Os 10 forks ficam na opção (a). O F-HAR-10 (a) vira linhas da tabela do ADR §2.4.
+- O ajuste muda só onde entra o J3 (BRIEF §2, §3 fase J, §12 e §13).
+- **Não autoriza:** o nó em `docs/plano/nos/`, a `integration/harness`, o PR do F-HAR-2 nem o despacho de fase.
+  Falta o "executa", e o #1507 (as 59 escolhas) segue sem aprovação.
 
 ## 7. O que a ratificação destrava
 
-1. Nó `HARNESS` (e `HARNESS-LGPD`, se F-HAR-4 = a) em `docs/plano/nos/`, com o `write_set` do BRIEF.
-2. `ADR-HARNESS` passa a Accepted, com os forks ratificados.
+Com os forks ratificados, falta o seguinte:
+
+1. Com o #1507 aprovado, o nó `HARNESS` e o `HARNESS-LGPD` (F-HAR-4 = a) em `docs/plano/nos/`, com o `write_set` do
+   BRIEF.
+2. O `ADR-HARNESS` passa a Accepted junto com este PRE-ADR, que depende do #1507.
 3. Com o "executa" do dono: o PR do F-HAR-2 (se a), depois a criação da `integration/harness` e o despacho da fase C.
 
 ## 8. Caso adversarial e checagem (OPS-001)

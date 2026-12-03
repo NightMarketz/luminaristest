@@ -2,8 +2,9 @@
 
 - **Data:** 2026-12-03 · **Autor:** `sessao-planejamento`, papel `planejador` · **Perfil previsto:** `sonnet-alto` por
   fase (implementador), `opus-medio` na revisão de cada PR de fase.
-- **Status:** **RASCUNHO. Forks F-HAR-1..10 pendentes.** Nenhuma fase executa antes de três coisas: o PRE-ADR ratificado,
-  o nó `HARNESS` criado e o "executa" do dono.
+- **Status:** **RASCUNHO, forks F-HAR-1..10 ratificados (a)** em 2026-12-03, com o ajuste do J3 (PRE-ADR §6.1). A
+  ratificação **não é o "executa"**. Nenhuma fase executa antes de três coisas: o #1507 aprovado, o nó `HARNESS`
+  criado e o "executa" do dono.
 - **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*. As escolhas estão em
   `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido em `fef8cde1f`). A seção
   "Próximo passo" pede este BRIEF "cortado nas fases do K1" (K5).
@@ -99,10 +100,11 @@ Cada fase é um PR para a `integration/harness` (A2), feito pelo `implementador`
 | **E-1 / E-2 / E-3** (F-HAR-3 = a) | idem | Gates de 0 token | D | E-1 sim; E-2 e E-3 só se tocarem a lista dura |
 | **F** | idem | Agentes e contexto JIT | E-1 | Não (`.claude/**` já é vermelho) |
 | **G** | idem | Evidência, manifesto e trilha por ação | B, F | Sim, se o hook do G6 ficar em `harness/hooks/**` |
-| **H** | idem | Day 2 | G; J3 (F-HAR-9) | Não, salvo hook |
+| **H** | idem | Day 2 | G; J3 na `main` e a `main` mergeada na integração (F-HAR-9) | Não, salvo hook |
 | **I** | idem | Detectores das rotinas e orçamento | B, H (golden) | Não |
-| **J** (F-HAR-4 = a) | `integration/lgpd` | LGPD | começa depois da E-2 | Sim: `server/prisma/**` |
-| **Fecho** | `main` | `integration/harness` → `main` | todas, e o K3 | Sim |
+| **J3** (ajuste de 03/12) | `main`, PR próprio | Máscara de PII (`server/src/lib/pii/`), logger e `auditFreeTextMask` | pode começar depois da E-2 (K1); mergeado **antes da H** | Pelo `classe-risco pr` (não toca `server/prisma/**`) |
+| **J** (F-HAR-4 = a) | `integration/lgpd` | LGPD: J1, J2 e J4 | começa depois da E-2 | Sim: `server/prisma/**` |
+| **Fecho** | `main` | `integration/harness` → `main` | P0 a I, J3 e o K3. **Não** espera a `integration/lgpd` nem o J2 | Sim |
 
 Regra comum a todas as fases:
 - A sessão de implementação fecha com handoff ao fim de cada fase: PR aberto, CI verde e o retorno.
@@ -174,12 +176,13 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
     - o `classe-risco pr <n>` impresso, que tem de sair vermelho por causa da P0;
     - "Escolhas tomadas".
 
-### Fase B — motor de estados, CLI, trilha e detector (B2, B5, B9, C2–C5, G6, F-HAR-1, F-HAR-6, F-HAR-8)
+### Fase B — motor de estados, CLI, trilha e detector (B2, B5, B9, C2–C5, G6, F-HAR-1, F-HAR-6, F-HAR-8, F-HAR-10)
 
 1. `harness/engine/maquina.ts`: a tabela do ADR §2.4 como dado (`TRANSICOES satisfies TabelaTransicoes`), guardas como
    funções puras. Prova: um teste por linha da tabela (aceita) e um por guarda (recusa).
-   - As quatro saídas de falha do F-HAR-10 entram como linhas pela opção ratificada.
-   - Sem ratificação, a CLI recusa essas quatro com a saída 3, e um teste cobre cada recusa.
+   - As quatro saídas de falha do F-HAR-10 (a) entram como linhas (ADR §2.4): `INFRA_ERROR` gasta tentativa;
+     `e2e_falhou`, `pr_fechado` e `assinatura_recusada` vão para `CIRCUIT_BREAKER_TRIPPED`, com item na fila do dono.
+   - Um teste de cobertura confere que cada um dos 9 códigos do C2 tem ao menos uma linha.
 2. `harness/engine/armazem.ts`: estado em `<git-common-dir>/harness/estado/<task_id>.json`.
    - Gravação: temporário + `rename`, sob trava `<task_id>.lock` aberta com `wx` e o PID, como no `heavy-slot.cjs`.
    - Trava de processo morto é retomada.
@@ -387,7 +390,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 ### Fase H — Day 2 (H1–H6, C7)
 
 1. Sanitizador (H2): `harness/sanitize/` com CLI.
-   - Aplica a máscara do J3, com o lugar dela pelo F-HAR-9. **Espera o J3.**
+   - Aplica a máscara do J3 em `server/src/lib/pii/` (F-HAR-9 a), pela exceção nomeada no teste de fronteira.
+   - **Espera o PR do J3 na `main`** e a `main` mergeada na `integration/harness`. Não espera a `integration/lgpd`.
    - O motor o roda de novo no início de toda entrada de incidente.
 2. Fast-track (H1):
    - o evento `incidente_critico` aceita só entrada que passou pelo sanitizador e cuja classe esteja na lista do H1;
@@ -444,14 +448,17 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    contrato em `harness/rotinas/README.md`, porque as rotinas do OpenBot moram fora do repositório.
 6. **Handoff:** PR na integração.
 
-### Fase J — LGPD (J1–J4; branch pelo F-HAR-4)
+### Fase J — LGPD (J1–J4; F-HAR-4 a, com o ajuste do J3 de 03/12)
 
-1. **J3 primeiro**, porque o H2 espera por ele:
-   - máscara de CPF e CNPJ com e sem pontuação, validados pelo dígito, mais e-mail e telefone;
-   - entra no logger e no `auditFreeTextMask`;
-   - uma função de saída única para telemetria e analytics;
-   - lugar do módulo pelo F-HAR-9.
-2. J1:
+1. **J3 primeiro, num PR próprio direto na `main`**, antes da fase H, porque o H2 espera por ele:
+   - **Por que fora da `integration/lgpd`** (dono, 03/12): a H e o K3 não esperam o fecho da `integration/lgpd` nem o
+     J2, que depende de resposta jurídica.
+   - Conteúdo: máscara de CPF e CNPJ com e sem pontuação, validados pelo dígito, mais e-mail e telefone.
+   - A máscara entra no logger e no `auditFreeTextMask`, com uma função de saída única para telemetria e analytics.
+   - Lugar: `server/src/lib/pii/mascara.ts`, função pura, sem dependência e sem I/O (F-HAR-9 a).
+   - Não é pilha: o PR sai da `main` e não depende da `integration/lgpd` nem da `integration/harness`.
+   - Depois do merge, a `main` é mergeada na `integration/harness` antes do PR da H.
+2. J1 (na `integration/lgpd`, como o J2 e o J4):
    - `/// @pii` ou `/// @not-pii` em `server/prisma/schema.prisma`;
    - lint no CI que falha quando um campo com nome de dado pessoal não tem nenhuma das duas;
    - `REDACTED_KEYS` do logger gerado do schema e conferido pelo "codegen em sincronia".
@@ -467,7 +474,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - teto de `take`;
    - rotação de log.
    - O `busy_timeout` de 5000 e o rate-limit de hoje ficam.
-5. **Handoff:** por PR de J. Com F-HAR-4 = a, o fecho da `integration/lgpd` segue a tabela da maestro, separado do K3.
+5. **Handoff:** por PR de J. O J3 fecha sozinho na `main`. O J1, o J2 e o J4 fecham com a `integration/lgpd` pela
+   tabela da maestro, separados do K3.
 
 ### Fecho — `integration/harness` → `main` (K3, K4)
 
@@ -723,7 +731,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | #1507 (esta decisão) | antes de tudo | Sem a decisão aprovada, nenhuma fase tem autorização |
 | `L-20261203-005804-141e` (`scripts/classe-risco.mjs`) | junto da P0 | Mesmo arquivo: dois PRs em paralelo conflitam |
 | #1458 (`REVIEW.md`, SAST) | antes da E-3 e da F | O SAST e a D6 citam um texto que não está na `main` |
-| J3 (máscara) | antes da H | O H2 usa a máscara do J3 (F-HAR-9). Se F-HAR-4 = (a), o J vive em `integration/lgpd`. Caminho: o J3 entra na `main` pelo merge da fase, e a `main` é mergeada em `integration/harness` antes do PR da H. A pilha cruzada `harness` sobre `lgpd` fica proibida. |
+| PR do J3 (máscara, direto na `main`) | antes da H | O H2 usa a máscara do J3 (F-HAR-9 a). Ajuste do dono de 03/12: o J3 é um PR próprio na `main`, fora da `integration/lgpd`. Depois do merge, a `main` é mergeada na `integration/harness` antes do PR da H. A H e o K3 não esperam o fecho da `integration/lgpd` nem o J2. |
 
 ## 13. Write-set e registros por fase
 
@@ -740,8 +748,11 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | G | `harness/evidence/**`, `evidence/**`, `harness/hooks/post-tool-use.mjs`, `harness/gates/metadados-pr.mjs` | `.github/workflows/ci.yml` |
 | H | `harness/sanitize/**`, `harness/golden/**`, `scripts/deploy/**`, `server/scripts/restore-check.mjs`, `server/src/lib/logger.ts`, `server/src/app.ts` | — |
 | I | `harness/detect/**`, `harness/orcamento/**`, `harness/rotinas/**` | — |
-| J | `server/prisma/schema.prisma`, `server/src/lib/logger.ts`, `server/src/features/accounting/audit/auditFreeTextMask.ts`, `server/src/lib/pii/**` (F-HAR-9), `server/src/middleware/**` (timeout), `server/src/app.ts` | `.github/workflows/ci.yml` |
+| J3 (`main`) | `server/src/lib/pii/**` (F-HAR-9 a), `server/src/lib/logger.ts`, `server/src/features/accounting/audit/auditFreeTextMask.ts` | — |
+| J (`integration/lgpd`) | `server/prisma/schema.prisma`, `server/src/lib/logger.ts` (`REDACTED_KEYS`, J1), `server/src/middleware/**` (timeout), `server/src/app.ts` | `.github/workflows/ci.yml` |
 
-- `server/src/lib/logger.ts` e `server/src/app.ts` estão na H e na J: com F-HAR-4 = a, as duas branches tocam esses
-  arquivos. Quem mergear depois rebaseia. O `paralelo.mjs` não as põe na mesma onda.
+- `server/src/lib/logger.ts` está no J3, na H e no J1; `server/src/app.ts`, na H e na J.
+  - O J3 entra primeiro na `main`, e as duas integrações o recebem pela `main`.
+  - Entre a H e a `integration/lgpd`, quem mergear depois rebaseia.
+  - O `paralelo.mjs` não as põe na mesma onda.
 - O `zinc-guard` é um job do CI. O caminho do script foi conferido só pelo nome do job [?], e a fase E-3 confere.

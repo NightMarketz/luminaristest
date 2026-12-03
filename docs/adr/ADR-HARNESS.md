@@ -1,8 +1,9 @@
 # ADR-HARNESS — Motor de estados da linha determinística (`harness/`)
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed.** Passa a Accepted com a ratificação do [`PRE-ADR-HARNESS`](PRE-ADR-HARNESS.md) e dos forks
-  que tocam este ADR (F-HAR-1, F-HAR-5, F-HAR-6, F-HAR-8, F-HAR-9 e F-HAR-10).
+- **Status:** **Proposed.** Os forks que tocam este ADR (F-HAR-1, F-HAR-5, F-HAR-6, F-HAR-8, F-HAR-9 e F-HAR-10)
+  foram **ratificados (a)** pelo dono em 2026-12-03 ([`PRE-ADR-HARNESS`](PRE-ADR-HARNESS.md) §6.1). Passa a Accepted
+  junto com o PRE-ADR, que depende do #1507. A ratificação não é o "executa".
 - **Classe:** DECISÃO ARQUITETURAL (processo de desenvolvimento; não é código de produto)
 - **Autorização:** a do PRE-ADR (dono, chat, 2026-12-02, "tome as decisões"; escolhas em
   `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md`, PR #1507 aberto, lido em `fef8cde1f`). K5 manda este ADR
@@ -24,7 +25,8 @@ passa essa decisão para código de 0 token (B2, B9) e fecha os contratos (C1–
 - Node + TypeScript, executado por `tsx`, validado por **Zod 4** na mesma major do `server` (`^4.6.7`).
 - Pasta `harness/`, **3º workspace npm** da raiz (`package.json` → `workspaces: ["server", "my-app", "harness"]`), com
   `zod` e `tsx` próprios. O motor não lê `server/node_modules` e não importa `server/src` (regra de fronteira na fase
-  C). A única exceção possível: se o F-HAR-9 sair (a), a função pura de máscara de PII, nomeada no teste de fronteira.
+  C). A exceção única, pelo F-HAR-9 (a), é a função pura de máscara de PII em `server/src/lib/pii/`, nomeada no teste
+  de fronteira. Ela entra na `main` por um PR próprio (J3) antes da fase H.
 - Python fica fora: só a frota OpenBot o usa.
 - `scripts/worktree-deps.mjs` passa a conhecer o `harness/package.json` (lista fixa, PRE-ADR §0).
 
@@ -89,6 +91,10 @@ EVIDENCE_READY → HUMAN_SIGNOFF → DONE`. Desvios: `BLOCKED_AMBIGUITY`, `CIRCU
 | `SPEC_LOCKED`, `BUILDING` | `BLOCKED_AMBIGUITY` | `ambiguidade` | código declarado `BLOCKED_AMBIGUITY`; item `fork` na fila do dono |
 | `BLOCKED_AMBIGUITY` | `SPEC_LOCKED` | `spec_entregue` | BRIEF mudou (`spec_hash` novo) |
 | qualquer não final | `CIRCUIT_BREAKER_TRIPPED` | `limite` | `attempt` passaria de `max_attempts`; 4ª rodada de revisão; orçamento estourado (I2); 2ª falha seguida do hook de `Stop` (`LOOP_DETECTED`, E1); `NEEDS_HUMAN` |
+| `BUILDING` | `BUILDING` | `saida_lida` | código `INFRA_ERROR` com `attempt + 1 ≤ max_attempts`; gasta tentativa (F-HAR-10 a) |
+| `E2E_LOCAL` | `CIRCUIT_BREAKER_TRIPPED` | `e2e_falhou` | E2E vermelho depois do merge; motivo na trilha e item na fila do dono (F-HAR-10 a) |
+| `MERGE_QUEUE` | `CIRCUIT_BREAKER_TRIPPED` | `pr_fechado` | o PR está `CLOSED` sem merge; motivo na trilha e item na fila do dono (F-HAR-10 a) |
+| `HUMAN_SIGNOFF` | `CIRCUIT_BREAKER_TRIPPED` | `assinatura_recusada` | recusa do dono citada; item na fila do dono (F-HAR-10 a) |
 | `CIRCUIT_BREAKER_TRIPPED` | `PLAN_APPROVED` | `dono_libera` | frase do dono citada; `attempt` volta a 0 |
 | qualquer não final | `CANCELLED` | `dono_cancela` | frase do dono citada |
 
@@ -97,9 +103,9 @@ EVIDENCE_READY → HUMAN_SIGNOFF → DONE`. Desvios: `BLOCKED_AMBIGUITY`, `CIRCU
 - `E2E_STAGING` não existe: não há staging (C5).
 - `FAST_TRACK_HOTFIX` pula fila e horário do lote, **não pula gate** (H1); o sign-off é imediato.
 - Sem tentativa automática depois de `CIRCUIT_BREAKER_TRIPPED` (I2).
-- **Fora da tabela, de propósito:** quatro saídas de falha que a decisão não desenha. São o `INFRA_ERROR` no
-  `BUILDING`, o E2E vermelho depois do merge, o PR fechado sem merge e o sign-off recusado. Vão pelo F-HAR-10; até
-  lá, o motor recusa as quatro com a saída 3.
+- **Saídas de falha que a decisão não desenhava (F-HAR-10 a, ratificado em 03/12).** São quatro: o `INFRA_ERROR`
+  no `BUILDING`, o E2E vermelho depois do merge, o PR fechado sem merge e o sign-off recusado. O `INFRA_ERROR` gasta
+  tentativa. As outras três param no disjuntor, e cabe ao dono reverter, abrir hotfix ou cancelar.
 
 ### 2.5 Gravação e concorrência
 
@@ -120,8 +126,8 @@ EVIDENCE_READY → HUMAN_SIGNOFF → DONE`. Desvios: `BLOCKED_AMBIGUITY`, `CIRCU
 ## 4. Forks deste ADR
 
 F-HAR-1 (onde o detector roda), F-HAR-5 (por onde chega o Output Envelope), F-HAR-6 (dono do estado da lacuna),
-F-HAR-8 (unidade do sign-off), F-HAR-9 (lugar da máscara de PII) e F-HAR-10 (saídas de falha fora da tabela). Texto, caminhos e recomendação em [`PRE-ADR-HARNESS` §6](PRE-ADR-HARNESS.md).
-**RATIFICAÇÃO PENDENTE.**
+F-HAR-8 (unidade do sign-off), F-HAR-9 (lugar da máscara de PII) e F-HAR-10 (saídas de falha). Texto, caminhos e recomendação em [`PRE-ADR-HARNESS` §6](PRE-ADR-HARNESS.md).
+**Todos ratificados (a)** pelo dono em 2026-12-03 (PRE-ADR §6.1).
 
 ## 5. Escolhas tomadas (rotina, declaradas)
 
