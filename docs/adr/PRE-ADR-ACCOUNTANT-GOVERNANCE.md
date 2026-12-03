@@ -8,7 +8,7 @@
   [`PRE-ADR-FISCAL-OBLIGATION-PROFILE`](ADR-FISCAL-OBLIGATION-PROFILE-regime-porte.md) (24/09).
 - **Nó:** [[GOV-CONTADOR]] (hoje `subno`, fora da régua — vira nó de régua **se** este PRE-ADR for ratificado).
 - **Autor:** `sessao-planejamento` (agente). Forks decididos pelo dono, fora desta sessão.
-- **Origem do conteúdo:** Fase 5 do [`PLANO-POS-CONTADOR-2026-09-23`](../accounting/PLANO-POS-CONTADOR-2026-09-23.md)
+- **Origem do conteúdo:** Fase 5 do [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23`](../accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md)
   (item 0 da resposta do contador) + inventário 5.1 medido nesta sessão (§2).
 
 ## TLDR

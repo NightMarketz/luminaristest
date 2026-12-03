@@ -16,6 +16,8 @@ metadata:
 
 # Frontend Design System
 
+> *Nota (29/11/2026):* as skills `frontend-*-generator` citadas neste arquivo foram arquivadas em `.claude/skills-archive/` (motivo e restauração no `README.md` de lá). Onde o texto fala em "skill de frontend", leia: qualquer trabalho de UI feito por `sessao-feature` com o agente `.claude/agents/implementador.md`.
+
 ## Purpose
 
 As regras estruturais cross-cutting vivem em `.claude/skills/_ARCHITECTURE-CONTRACT.md`; esta skill detalha a camada visual.
