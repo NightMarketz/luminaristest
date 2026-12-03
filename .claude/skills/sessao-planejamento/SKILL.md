@@ -79,6 +79,7 @@ entrada e saída em forma materializável (schema esboçado, não prosa);
 cada um com os caminhos descritos, uma recomendação com justificativa,
 e status RATIFICAÇÃO PENDENTE. Nenhum fork se auto-ratifica: o BRIEF
 está pronto quando os forks estão LISTADOS, não quando estão decididos.
+Fork de produto passa antes pela skill `consulta-odoo`, que pode devolvê-lo já respondido por decisão do dono.
 Decisão é do dono, fora desta sessão.
 
 ### Regras de escopo — invioláveis
@@ -108,7 +109,8 @@ Decisão é do dono, fora desta sessão.
 2. Leia os insumos listados. Produza o esqueleto do BRIEF: lista de
    comportamentos candidatos, ainda sem detalhe.
 3. Para cada comportamento: detalhe, contrato tocado, e classificação —
-   direto (sem fork) ou fork (caminhos + recomendação + PENDENTE).
+   direto (sem fork) ou fork (caminhos + recomendação + PENDENTE; se for de
+   produto, rode antes a skill `consulta-odoo`).
 4. Esboce os contratos de entrada/saída em forma de schema. Para cada
    comando, rota ou função do contrato, responda as **bordas**:
    - dado antigo: como lê registro gravado antes da mudança (campo
