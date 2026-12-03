@@ -179,7 +179,7 @@ function semLinha(evento: Evento, f: Fatos): string {
 
 /**
  * ADR §2.5: o mesmo evento repetido no mesmo estado de destino não conta de novo. Há linha para (estado, evento): é um
- * evento novo, salvo o mesmo Output Envelope (BRIEF §4.10, comparado pelo sha256). Não há linha: repetiu se a última
+ * evento novo, salvo o Output Envelope que este mesmo evento já consumiu (BRIEF §4.10, pelo sha256). Não há linha: repetiu se a última
  * transição da tarefa foi este evento e deixou a tarefa onde ela está.
  */
 export function repetida(
@@ -188,7 +188,7 @@ export function repetida(
   ultima: { evento?: Evento; para?: Estado } | undefined,
   sha256Saida?: string,
 ): boolean {
-  if (evento === 'saida_lida' && sha256Saida !== undefined && tarefa.saidas.some((s) => s.sha256 === sha256Saida)) return true;
+  if (sha256Saida !== undefined && tarefa.saidas.some((s) => s.sha256 === sha256Saida && s.evento === evento)) return true;
   if (linhasDe(tarefa.estado, evento).length > 0) return false;
   return ultima?.evento === evento && ultima.para === tarefa.estado;
 }

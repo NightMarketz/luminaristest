@@ -15,7 +15,7 @@ import type { Colhido, Contexto } from './transicao.ts';
  */
 export interface SaidaLida { envelope: OutputEnvelope; sha256: string }
 
-export function lerSaida({ amb, tarefa, opcoes }: Contexto): SaidaLida | undefined {
+function lerSaida({ amb, tarefa, opcoes }: Contexto): SaidaLida | undefined {
   if (opcoes.saida === undefined) return undefined;
   const caminho = resolve(amb.repo, opcoes.saida);
   let bytes: Buffer;
@@ -40,6 +40,17 @@ export function lerSaida({ amb, tarefa, opcoes }: Contexto): SaidaLida | undefin
   return { envelope: lido.data, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
+/**
+ * A entrada única de `--saida`: o envelope que um evento já consumiu não vale como prova em outro (BRIEF §4.5). O mesmo
+ * evento com o mesmo envelope é repetição, e quem decide é `repetida`.
+ */
+export function entregue(ctx: Contexto): SaidaLida | undefined {
+  const saida = lerSaida(ctx);
+  const antes = ctx.tarefa.saidas.find((s) => s.sha256 === saida?.sha256);
+  if (antes && antes.evento !== ctx.evento) throw guarda(`o Output Envelope já foi consumido por ${antes.evento}; não prova ${ctx.evento}`);
+  return saida;
+}
+
 /** A tentativa em construção; no planejamento, antes do primeiro despacho, é a 1. */
 function daTentativa(tarefa: EstadoTarefa, saida: SaidaLida | undefined): SaidaLida | undefined {
   const esperada = Math.max(1, tarefa.attempt);
@@ -49,10 +60,10 @@ function daTentativa(tarefa: EstadoTarefa, saida: SaidaLida | undefined): SaidaL
   return saida;
 }
 
-function copiada(tarefa: EstadoTarefa, saida: SaidaLida | undefined): Partial<EstadoTarefa> {
+function copiada({ tarefa, evento }: Contexto, saida: SaidaLida | undefined): Partial<EstadoTarefa> {
   if (!saida || tarefa.saidas.some((s) => s.sha256 === saida.sha256)) return {};
   const { attempt, codigo_declarado } = saida.envelope;
-  return { saidas: [...tarefa.saidas, { attempt, sha256: saida.sha256, codigo_declarado }] };
+  return { saidas: [...tarefa.saidas, { attempt, evento, sha256: saida.sha256, codigo_declarado }] };
 }
 
 /** O PR da tarefa, citado no envelope ou em `--pr`: os três, quando existem, têm de ser o mesmo. */
@@ -92,16 +103,16 @@ export function saidaLida(ctx: Contexto): Colhido {
   const saida = daTentativa(ctx.tarefa, ctx.saida);
   if (!saida) return sessaoMorta(ctx);
   const pr = prCitado(ctx, saida);
-  return { fatos: { codigo: saida.envelope.codigo_declarado, pr }, muda: { ...copiada(ctx.tarefa, saida), ...aberto(pr) } };
+  return { fatos: { codigo: saida.envelope.codigo_declarado, pr }, muda: { ...copiada(ctx, saida), ...aberto(pr) } };
 }
 
 export function ambiguidade(ctx: Contexto): Colhido {
-  const saida = daTentativa(ctx.tarefa, lerSaida(ctx));
+  const saida = daTentativa(ctx.tarefa, ctx.saida);
   if (!saida) return { fatos: {} };
   const { codigo_declarado: codigo, bloqueio } = saida.envelope;
   return {
     fatos: { codigo },
-    muda: copiada(ctx.tarefa, saida),
+    muda: copiada(ctx, saida),
     pergunta: bloqueio?.pergunta,
     fila: bloqueio && {
       tipo: 'fork',
@@ -114,21 +125,21 @@ export function ambiguidade(ctx: Contexto): Colhido {
 }
 
 export function limite(ctx: Contexto): Colhido {
-  const saida = daTentativa(ctx.tarefa, lerSaida(ctx));
+  const saida = daTentativa(ctx.tarefa, ctx.saida);
   return {
     fatos: { codigo: saida?.envelope.codigo_declarado, motivo: ctx.opcoes.motivo },
-    muda: copiada(ctx.tarefa, saida),
+    muda: copiada(ctx, saida),
   };
 }
 
 /** PASS = envelope da revisão com `SUCCESS` e o SHA que ela leu; a guarda compara com o cabeça do PR. */
 export function revisaoPass(ctx: Contexto): Colhido {
-  const saida = daTentativa(ctx.tarefa, lerSaida(ctx));
+  const saida = daTentativa(ctx.tarefa, ctx.saida);
   const pr = prCitado(ctx, saida);
   const { codigo_declarado: codigo, head_sha: sha } = saida?.envelope ?? {};
   return {
     fatos: { pr, revisao: codigo === 'SUCCESS' && sha ? { sha } : undefined },
-    muda: { ...copiada(ctx.tarefa, saida), ...(pr && { head_sha: pr.head }) },
+    muda: { ...copiada(ctx, saida), ...(pr && { head_sha: pr.head }) },
   };
 }
 
@@ -147,12 +158,12 @@ function temRuntime({ amb }: Contexto, pr: number): boolean {
 
 /** E2E verde = envelope `SUCCESS` com o gate local `e2e` em 0; sem superfície de runtime vale `nao_aplicavel`. */
 export function e2eOk(ctx: Contexto): Colhido {
-  const saida = daTentativa(ctx.tarefa, lerSaida(ctx));
+  const saida = daTentativa(ctx.tarefa, ctx.saida);
   const { pr } = ctx.tarefa;
   if (pr === undefined) return { fatos: {} };
   const provas = saida?.envelope.gates_locais.filter((g) => g.nome === 'e2e') ?? [];
   if (provas.some((g) => g.exit !== 0)) throw guarda('o envelope declara E2E vermelho: o evento é e2e_falhou');
   const verde = saida?.envelope.codigo_declarado === 'SUCCESS' && provas.length > 0;
   const e2e = verde ? 'verde' as const : temRuntime(ctx, pr) ? undefined : 'nao_aplicavel' as const;
-  return { fatos: { e2e }, muda: copiada(ctx.tarefa, saida), marca: e2e && { e2e } };
+  return { fatos: { e2e }, muda: copiada(ctx, saida), marca: e2e && { e2e } };
 }

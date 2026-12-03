@@ -14,7 +14,7 @@ import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { lerSpec, temForkPendente, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
 import { campoDoComando, conferirPacote, gravarComTrilha, linhaDaTrilha } from './registro.ts';
-import { ambiguidade, e2eOk, lerSaida, limite, mortaJaContada, revisaoPass, type SaidaLida, saidaLida } from './saida.ts';
+import { ambiguidade, e2eOk, entregue, limite, mortaJaContada, revisaoPass, type SaidaLida, saidaLida } from './saida.ts';
 
 /** `transicao <task_id> <evento>`: mede os fatos, avalia na máquina e grava estado e trilha sob a trava. */
 
@@ -48,7 +48,7 @@ export const DO_EVENTO: Readonly<Record<Evento, { aceita: readonly Opcao[]; exig
 
 export interface Contexto {
   amb: Ambiente; tarefa: EstadoTarefa; evento: Evento; opcoes: Opcoes; limites: Limites;
-  /** Só em `saida_lida`, lido antes da checagem de repetição (o mesmo envelope é o mesmo evento). */
+  /** O envelope de `--saida`, lido num ponto só (`entregue`). */
   saida?: SaidaLida;
 }
 /** O que o motor mediu que também fica na linha da trilha. */
@@ -225,10 +225,16 @@ async function aplicar(ctx: Contexto): Promise<string> {
     throw guarda('o BRIEF mudou depois de travado: a máquina não tem linha para trocar o spec_hash em SPEC_LOCKED');
   }
   const ultima = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.tipo === 'transicao');
-  const saida = evento === 'saida_lida' ? lerSaida(ctx) : undefined;
+  // `saida_lida` lê o envelope antes da checagem de repetição; os outros, só quando o estado ainda tem linha para eles.
+  const cedo = evento === 'saida_lida';
+  let saida = cedo ? entregue(ctx) : undefined;
   if (repetida(tarefa, evento, ultima, saida?.sha256)) return jaEsta(tarefa);
-  if (evento === 'saida_lida' && !saida && mortaJaContada(ctx)) return jaEsta(tarefa);
+  if (cedo && !saida && mortaJaContada(ctx)) return jaEsta(tarefa);
   if (linhasDe(tarefa.estado, evento).length === 0) throw guarda(`evento ${evento} não vale em ${tarefa.estado}`);
+  if (!cedo) {
+    saida = entregue(ctx);
+    if (repetida(tarefa, evento, ultima, saida?.sha256)) return jaEsta(tarefa);
+  }
   const colhido = await (COLETORES[evento] ?? semFatos)({ ...ctx, saida });
   const veredito = avaliar(tarefa, evento, { ...colhido.fatos, limites: ctx.limites });
   if (!veredito.ok) throw new ErroDoMotor(veredito.saida, veredito.motivo);

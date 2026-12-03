@@ -32,7 +32,8 @@ test('SUCCESS com PR aberto vai a STATIC_GATES e o hash do envelope fica no esta
   assert.equal(r.codigo, 0, r.erro);
   const t = m.estado();
   assert.deepEqual([t?.estado, t?.pr, t?.head_sha], ['STATIC_GATES', 7, CABECA]);
-  assert.deepEqual(t?.saidas, [{ attempt: 1, sha256: createHash('sha256').update(readFileSync(arquivo)).digest('hex'), codigo_declarado: 'SUCCESS' }]);
+  const sha256 = createHash('sha256').update(readFileSync(arquivo)).digest('hex');
+  assert.deepEqual(t?.saidas, [{ attempt: 1, evento: 'saida_lida', sha256, codigo_declarado: 'SUCCESS' }]);
   assert.match((await m.evento('saida_lida', '--saida', arquivo)).saida, /^repetido/);
   assert.equal(m.trilha().length, 1);
 });

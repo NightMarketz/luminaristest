@@ -84,7 +84,8 @@ contrato('EstadoTarefa', EstadoTarefa, {
   ['tipo é lacuna ou nó', { tipo: 'lacuna' }, { tipo: 'pr' }],
   ['estado da lista', { estado: 'CANCELLED' }, { estado: 'PRONTO' }],
   ['autorizacao citada', { autorizacao: 'x' }, { autorizacao: '' }],
-  ['saída lida guarda o código declarado', { saidas: [{ attempt: 1, sha256, codigo_declarado: 'SUCCESS' }] }, { saidas: [{ attempt: 1, sha256 }] }],
+  ['saída lida guarda o código declarado', { saidas: [{ attempt: 1, evento: 'saida_lida', sha256, codigo_declarado: 'SUCCESS' }] }, { saidas: [{ attempt: 1, evento: 'saida_lida', sha256 }] }],
+  ['saída lida guarda o evento que a consumiu', { saidas: [{ attempt: 1, evento: 'limite', sha256, codigo_declarado: 'SUCCESS' }] }, { saidas: [{ attempt: 1, sha256, codigo_declarado: 'SUCCESS' }] }],
   ['atualizado_em é instante ISO', { atualizado_em: quando }, { atualizado_em: '03/12/2026' }],
 ]);
 

@@ -573,6 +573,8 @@ export const OutputEnvelope = z.object({
 
 ### 4.5 `EstadoTarefa` e `LinhaAuditoria` (C5, G6)
 
+- 2026-12-03 (correção do PR #1515, achado A1): cada item de `saidas` guarda o `evento` que consumiu o Output Envelope. O mesmo evento com o mesmo envelope é repetição (§4.10); outro evento com esse envelope sai 3.
+
 ```ts
 export const EstadoTarefa = z.object({
   versao: z.literal(1), task_id: z.string(), tipo: z.enum(['lacuna', 'no']),
@@ -580,7 +582,7 @@ export const EstadoTarefa = z.object({
   autorizacao: z.string().min(1),
   attempt: z.number().int().min(0), rodada_revisao: z.number().int().min(0),
   pr: z.number().int().optional(), head_sha: z.string().optional(), release: z.string().optional(),
-  saidas: z.array(z.object({ attempt: z.number().int(), sha256: z.string(), codigo_declarado: CodigoSaida })),
+  saidas: z.array(z.object({ attempt: z.number().int(), evento: Evento, sha256: z.string(), codigo_declarado: CodigoSaida })),
   atualizado_em: z.string().datetime(),
 });
 export const LinhaAuditoria = z.object({

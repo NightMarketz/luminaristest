@@ -157,7 +157,9 @@ test('repetida: mesmo evento já no destino', () => {
 });
 
 test('repetida: o mesmo Output Envelope não conta de novo', () => {
-  const lida = tarefa('BUILDING', { saidas: [{ attempt: 1, sha256: hash, codigo_declarado: 'GATE_FAILED' }] });
+  const lida = tarefa('BUILDING', { saidas: [{ attempt: 1, evento: 'saida_lida', sha256: hash, codigo_declarado: 'GATE_FAILED' }] });
   assert.equal(repetida(lida, 'saida_lida', undefined, hash), true);
   assert.equal(repetida(lida, 'saida_lida', undefined, 'c'.repeat(64)), false);
+  // o envelope é de quem o consumiu: para outro evento não há repetição
+  assert.equal(repetida(lida, 'limite', undefined, hash), false);
 });
