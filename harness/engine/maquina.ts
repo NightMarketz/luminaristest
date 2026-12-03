@@ -177,19 +177,27 @@ function semLinha(evento: Evento, f: Fatos): string {
   return `código ${f.codigo} pede o evento ${pede}`;
 }
 
+/** A marca da linha da trilha em que a sessão morta foi contada: essa transição não consumiu Output Envelope. */
+export const semEnvelope = (linha: { comando?: string } | undefined): boolean =>
+  linha?.comando?.includes('"sem_envelope":true') ?? false;
+
 /**
  * ADR §2.5: o mesmo evento repetido no mesmo estado de destino não conta de novo, ou seja, a última transição da tarefa
- * é este evento e a tarefa continua no estado que ela deixou. Output Envelope que já está em `saidas` (BRIEF §4.10, pelo
- * sha256): é repetição só se, além disso, foi este mesmo evento que o consumiu; nos outros casos `entregue` recusa. Sem
- * envelope consumido: havendo linha para (estado, evento), é evento novo.
+ * é este evento e a tarefa continua no estado que ela deixou. Sem envelope consumido: havendo linha para (estado,
+ * evento), é evento novo. Output Envelope que já está em `saidas` (BRIEF §4.10, pelo sha256) é repetição só se for o que
+ * essa última transição consumiu: foi este evento que o consumiu, ele é o último de `saidas` e a linha da transição não é
+ * a da sessão morta; nos outros casos `entregue` recusa. No destino de `limite`, `ambiguidade`, `revisao_pass` e
+ * `e2e_ok`, sem linha no estado que deixam, o motor pergunta aqui sem ler o envelope.
  */
 export function repetida(
   tarefa: EstadoTarefa,
   evento: Evento,
-  ultima: { evento?: Evento; para?: Estado } | undefined,
+  ultima: { evento?: Evento; para?: Estado; comando?: string } | undefined,
   sha256Saida?: string,
 ): boolean {
   const consumido = tarefa.saidas.find((s) => s.sha256 === sha256Saida);
-  if (consumido ? consumido.evento !== evento : linhasDe(tarefa.estado, evento).length > 0) return false;
+  if (consumido) {
+    if (consumido.evento !== evento || consumido !== tarefa.saidas.at(-1) || semEnvelope(ultima)) return false;
+  } else if (linhasDe(tarefa.estado, evento).length > 0) return false;
   return ultima?.evento === evento && ultima.para === tarefa.estado;
 }

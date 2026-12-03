@@ -177,3 +177,31 @@ test('A4: e2e_ok recusa o próprio envelope de volta em E2E_LOCAL', async () => 
   c.m.semear({ ...c.m.estado(), estado: 'E2E_LOCAL' });
   await c.consumido('e2e_ok', 'e2e_ok', prova);
 });
+
+test('A4: depois de dois saida-refaz, só o envelope do segundo repete', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'BUILDING', attempt: 1 });
+  const e1 = c.envelope('e1', { codigo_declarado: 'GATE_FAILED', pr: undefined });
+  await c.ok('saida_lida', '--saida', e1);
+  const e2 = c.envelope('e2', { attempt: 2, codigo_declarado: 'GATE_FAILED', pr: undefined });
+  await c.ok('saida_lida', '--saida', e2);
+  await c.consumido('saida_lida', 'saida_lida', e1);
+  const estado = c.m.estado();
+  await c.repetido('saida_lida', e2);
+  assert.deepEqual(c.m.estado(), estado);
+});
+
+test('A4: depois da sessão morta, o envelope do saida-refaz anterior não repete', async () => {
+  const c = cenario();
+  c.m.semear({ estado: 'BUILDING', attempt: 1 });
+  const e1 = c.envelope('e1', { codigo_declarado: 'GATE_FAILED', pr: undefined });
+  await c.ok('saida_lida', '--saida', e1);
+  const vencePosse = () => { c.m.relogio.agora = new Date(c.m.relogio.agora.getTime() + 13 * 3_600_000); };
+  vencePosse();
+  await c.ok('saida_lida');
+  assert.equal(c.m.estado()?.attempt, 3);
+  await c.consumido('saida_lida', 'saida_lida', e1);
+  // a marca é a da linha da transição: vencer a posse outra vez não devolve o envelope
+  vencePosse();
+  await c.consumido('saida_lida', 'saida_lida', e1);
+});

@@ -6,7 +6,7 @@ import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
 import { OutputEnvelope } from '../schemas/output-envelope.ts';
 import { ultimaLinha } from './auditoria.ts';
 import { guarda, infra } from './erros.ts';
-import { repetida } from './maquina.ts';
+import { repetida, semEnvelope } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { primeiraLinha } from './processo.ts';
 import type { Colhido, Contexto } from './transicao.ts';
@@ -44,8 +44,8 @@ function lerSaida({ amb, tarefa, opcoes }: Contexto): SaidaLida | undefined {
 
 /**
  * A entrada única de `--saida` (BRIEF §4.5). Envelope que já está em `saidas` só passa como repetição, que `repetida`
- * decide: foi este evento que o consumiu, a última transição da tarefa é este evento e a tarefa continua no mesmo estado
- * de destino. Nos outros casos, inclusive com o mesmo evento, sai 3; envelope consumido nunca volta às guardas.
+ * decide: é o envelope que a última transição da tarefa consumiu, por este evento, e a tarefa continua no estado que ela
+ * deixou. Nos outros casos, inclusive com o mesmo evento, sai 3; envelope consumido nunca volta às guardas.
  */
 export function entregue(ctx: Contexto, ultima: LinhaAuditoria | undefined): SaidaLida | undefined {
   const saida = lerSaida(ctx);
@@ -100,7 +100,7 @@ function sessaoMorta(ctx: Contexto): Colhido {
 /** A sessão morta já foi contada e nada aconteceu na tarefa desde então: repetir não conta outra. */
 export function mortaJaContada(ctx: Contexto): boolean {
   const ultima = ultimaLinha(ctx.amb.raiz, ctx.tarefa.task_id, () => true);
-  if (ultima?.evento !== 'saida_lida' || !ultima.comando?.includes('"sem_envelope":true')) return false;
+  if (ultima?.evento !== 'saida_lida' || !semEnvelope(ultima)) return false;
   return !venceu(ctx, ultima.ts);
 }
 
