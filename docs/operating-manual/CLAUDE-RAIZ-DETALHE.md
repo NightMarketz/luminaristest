@@ -92,7 +92,7 @@ O texto integral está em `docs/operating-manual/REASONING-TRAITS.md`. A lista c
 
 ### Bancada desligada — exceções ratificadas e histórico
 - `docs/audit/` (removido em `b617d8f1`): citações históricas em código/ADR usam `git show b617d8f1:<caminho>`.
-- Exceções ratificadas à regra de não criar aparato novo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); e `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12); e a guarda de varredura da `LOTE_DURO` (F-MR-4, 02/12).
+- A regra de não criar aparato novo foi **revogada em 02/12/2026** (`D-2026-12-02-MORATORIA-REVOGADA`). Os gates que eram exceção a ela continuam valendo pelas próprias decisões: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12); e a guarda de varredura da `LOTE_DURO` no teste da régua (F-MR-4, 02/12).
 
 ### Como propor solução (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md`)
 Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (prevalece sobre "não narre opções que não vai seguir"):
@@ -196,10 +196,10 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
 
 Removidos `docs/audit/`, `bancada-gate.mjs`, `review-ledger-check.mjs` e os passos do `ci.yml`. **Não os recrie.**
 
-**Regra permanente:** enquanto houver item do Bloco A (gates humanos/dado externo em `docs/plano/gates/`, ex-master map §5.1) com **oráculo
-externo** aberto há mais de 14 dias (hoje: **4 de 4**), **não monte aparato de auditoria novo** — nem
-gate, nem rodada, nem mais um revisor. O gargalo é PVA / NF-e real / contador / implantar (medida em
-`docs/operating-manual/CLAUDE-RAIZ-DETALHE.md`).
+**Moratória REVOGADA (dono, 2026-12-02, `D-2026-12-02-MORATORIA-REVOGADA`):** a antiga regra permanente — enquanto
+houver item do Bloco A com **oráculo externo** aberto há mais de 14 dias, não montar aparato de auditoria novo (nem gate,
+nem rodada, nem revisor) — não vale mais. Aparato novo entra como nó do plano; o limite anti-laço do T3 continua.
+Histórico — as exceções abaixo foram ratificadas enquanto a moratória valia e seguem valendo pelas próprias decisões:
 Exceção ratificada (dono, 2026-10-13): o gate estático de fronteiras `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4) —
 lê o código como o `tsc`; não reabre bancada, rodada nem revisor. Idem (dono, 2026-10-23, F-OBS-8 de
 `PRE-ADR-OBSERVABILIDADE.md`): `no-console` no ESLint do server, no job de lint que já roda. Idem (dono,

@@ -55,8 +55,9 @@ Formato de cada traço: **gatilho** (quando dispara) → **política** (o que fa
   emparelhado com o "todo bug vira patch de gate" do `PLAYBOOK.md §6` ele forma um laço que se
   alimenta. Medido: 5 rodadas de auditoria, 31 itens triados, **17 deles sobre o próprio
   instrumento**, e 0 linha de código de aplicação alterada. **A regra fica; o limite é: aplique T3
-  UMA vez por artefato, declare o gap, e não converta o gap em rodada nova enquanto houver um oráculo
-  externo por exercer.** Diagnóstico em `ORACLE-DEFICIT.md` §2.1.
+  UMA vez por artefato e declare o gap.** Diagnóstico em `ORACLE-DEFICIT.md` §2.1. (A cláusula
+  "não converta o gap em rodada nova enquanto houver um oráculo externo por exercer" caiu com a
+  moratória em 02/12/2026 — `D-2026-12-02-MORATORIA-REVOGADA`; gap que vira aparato entra como nó do plano.)
 
 ## T4. Critério antes de conteúdo
 
