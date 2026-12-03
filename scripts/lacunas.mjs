@@ -12,7 +12,9 @@
 // ~/.claude/tools/lacunas/lacunas.mjs, e a cópia serve a worktree antiga e a qualquer outro repositório git da máquina
 // (cada repositório tem a sua caixa, no próprio .git):
 //   node "$HOME/.claude/tools/lacunas/lacunas.mjs" add …     (mesmos comandos, mesma caixa)
-// Mudou o script? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`; enquanto a cópia global estiver atrás, todo
+// Os tetos da posse vêm de harness/limits.json; `instalar` leva o arquivo para o lado da cópia (limits.json). Sem ele,
+// ou com ele inválido, o script sai com 1: não há valor embutido.
+// Mudou o script ou o limits.json? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`; enquanto a cópia global estiver atrás, todo
 // comando rodado daqui avisa no stderr. No sentido inverso (este script atrás da cópia global, isto é, worktree
 // desatualizada), `tomar` e `set` são recusados (sai com 1, "RECUSADO cópia velha: …"); ler, `add` e `soltar` seguem.
 // $LACUNAS_TOOLS_DIR troca a pasta da cópia (teste).
@@ -81,12 +83,32 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 10;
+export const VERSAO = 11;
 const EU = fileURLToPath(import.meta.url);
+// No repositório o script mora em scripts/ e lê o arquivo do harness; a cópia global lê o que o `instalar` pôs ao lado.
+const ARQUIVO_LIMITES = basename(dirname(EU)) === 'scripts'
+  ? join(dirname(EU), '..', 'harness', 'limits.json')
+  : join(dirname(EU), 'limits.json');
+
+// Falha fechada (BRIEF HARNESS C-9): arquivo ausente ou inválido derruba o script com 1.
+function lerLimites() {
+  let dados;
+  try {
+    dados = JSON.parse(readFileSync(ARQUIVO_LIMITES, 'utf8'));
+  } catch (e) {
+    throw new Error(`limites ausentes ou ilegíveis em ${ARQUIVO_LIMITES}: ${e.message}`);
+  }
+  const ruins = ['posse_h', 'despachos_max', 'sessoes_dia'].filter((c) => !(Number.isInteger(dados?.[c]) && dados[c] > 0));
+  if (dados?.versao !== 1 || ruins.length) {
+    throw new Error(`limites inválidos em ${ARQUIVO_LIMITES}: esperado versao 1 e inteiro positivo em ${ruins.join(', ') || 'versao'}`);
+  }
+  return dados;
+}
+const LIMITES = lerLimites();
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
 export const FINAIS = ['resolvida', 'descartada'];
@@ -117,9 +139,9 @@ export const EIXOS = ['dominio', 'gravidade', 'impacto', 'exposicao', 'deteccao'
 // Regra de despacho da Linha (dono, 02/12 — D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE; mecânica M1..M7 do BRIEF
 // docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md). Decide se a rotina abre sessão, como o heavy-slot decide a
 // vaga: não julga código nem barra merge.
-export const TETO_DESPACHOS = 3;    // despachos a sessão por lacuna; o 4º `tomar` manda a com-dono
-export const PRAZO_POSSE_H = 12;    // horas até a posse vencer
-export const TETO_SESSOES_DIA = 8;  // sessões por dia de uma rotina (`pulso --rotina`)
+export const TETO_DESPACHOS = LIMITES.despachos_max;  // despachos a sessão por lacuna; o `tomar` seguinte manda a com-dono
+export const PRAZO_POSSE_H = LIMITES.posse_h;          // horas até a posse vencer
+export const TETO_SESSOES_DIA = LIMITES.sessoes_dia;   // sessões por dia de uma rotina (`pulso --rotina`)
 export const LIMITE_LOTE = 5;       // itens `aprovar-merge` abertos na fila do dono
 export const IDADE_LOTE_D = 2;      // dias do item mais velho; acima de um dos dois a rotina só drena
 export const FERRAMENTAS = ['desktop', 't3'];
@@ -909,6 +931,7 @@ export function instalar(dir = pastaGlobal()) {
   const la = versaoDe(alvo);
   if (la > VERSAO) throw new Error(`a cópia global é mais nova (v${la}) que este script (v${VERSAO}): instale de uma worktree atualizada`);
   mkdirSync(dir, { recursive: true });
+  copyFileSync(ARQUIVO_LIMITES, join(dir, 'limits.json')); // antes do script: cópia nova nunca fica sem os limites
   copyFileSync(EU, alvo);
   return alvo;
 }

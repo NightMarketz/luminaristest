@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "server",
-    "my-app"
+    "my-app",
+    "harness"
   ],
   "packageManager": "npm@11.19.0",
   "engines": {

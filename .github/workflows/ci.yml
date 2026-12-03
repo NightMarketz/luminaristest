@@ -45,6 +45,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      harness: ${{ steps.diff.outputs.harness }}
     steps:
       # O checkout de PR é o merge commit; HEAD^1 é a base na hora do merge. Em merge_group NÃO se usa
       # HEAD^1: com o método rebase a branch da fila recebe os commits do PR um a um (HEAD^1 seria o
@@ -62,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_EVENT_NAME}" != "merge_group" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "code=true" >> "$GITHUB_OUTPUT"; echo "harness=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
@@ -74,6 +75,13 @@ jobs:
           CODE=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
           SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
           printf '%s\n' "${FILES}"
+          # lacunas e heavy-slot leem harness/limits.json: mudança neles roda o job do harness.
+          HARNESS=$(printf '%s\n' "${FILES}" | grep -E '^(harness/|scripts/(lacunas|heavy-slot))' || true)
+          if [ -z "${FILES}" ] || [ -n "${HARNESS}" ]; then
+            echo "harness=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "harness=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ -z "${FILES}" ] || [ -n "${CODE}${SPEC}" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -494,6 +502,37 @@ jobs:
 
       - name: node --test scripts/*.test.mjs
         run: node --test scripts/*.test.mjs
+
+  # Motor do harness (docs/operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md, fase C). Os testes dele incluem a
+  # fronteira com o produto e a paridade de limites com os scripts. `--import tsx`: o Node do .nvmrc não roda .ts sozinho.
+  harness:
+    name: Harness – typecheck, testes e schemas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [changes]
+    if: needs.changes.outputs.harness == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: harness
+        run: npx tsc --noEmit
+
+      - name: Testes
+        run: npm run -w harness test
+
+      - name: Schemas em sincronia com o Zod
+        run: npm run -w harness schemas:check
 
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =

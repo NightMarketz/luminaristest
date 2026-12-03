@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "spec_entregue",
+    "incidente_critico",
+    "plano_aprovado",
+    "despacho",
+    "saida_lida",
+    "ci_verde",
+    "ci_vermelho",
+    "revisao_pass",
+    "revisao_reprova",
+    "merge_observado",
+    "e2e_ok",
+    "pacote_pronto",
+    "assinado",
+    "ambiguidade",
+    "limite",
+    "e2e_falhou",
+    "pr_fechado",
+    "assinatura_recusada",
+    "dono_libera",
+    "dono_cancela"
+  ]
+}
