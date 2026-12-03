@@ -1,7 +1,7 @@
 # PRE-ADR-HARNESS — Linha de produção determinística: o motor `harness/` e o programa de fases C a K
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed**. Os forks F-HAR-1..7 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
+- **Status:** **Proposed**. Os forks F-HAR-1..8 (§6) estão todos **RATIFICAÇÃO PENDENTE**. Nenhum código autorizado
   antes da ratificação deste PRE-ADR e do "executa" do dono.
 - **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*, sobre o levantamento do Configurador T3. As 59 escolhas
   estão em `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido no commit
@@ -222,6 +222,19 @@ o `VERMELHO` não marca quais entradas são de domínio (§0).
 - (c) Copiar os caminhos para o JSON, com teste de paridade. É a cópia que a E5 proibiu.
 
 **Recomendação: (a).** Mantém um lugar só e não muda o formato do `classe-risco`. **RATIFICAÇÃO PENDENTE.**
+
+### F-HAR-8 — Unidade do sign-off humano (C5, G5)
+
+C5 diz que `HUMAN_SIGNOFF` é o sign-off **do release** (deploy), não do merge. Entre dois deploys entram várias
+tarefas. A decisão não diz se o dono assina cada tarefa ou o release que as junta.
+
+- **(a) Um sign-off por release:** as tarefas em `EVIDENCE_READY` entram no pacote do próximo release (o manifesto do
+  release lista os manifestos das tarefas); o dono assina o release e todas passam a `DONE`. Um item na fila por
+  release.
+- (b) Um sign-off por tarefa: cada tarefa abre item na fila; o release só sai com todas assinadas.
+
+**Recomendação: (a).** É a letra do C5 e mantém a fila do dono curta (LINHA-CUSTO limita itens abertos). O fast-track
+(H1) continua com sign-off imediato da tarefa. **RATIFICAÇÃO PENDENTE.**
 
 ## 7. O que a ratificação destrava
 
