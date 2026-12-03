@@ -601,3 +601,420 @@ describe('contabilidade — resposta velha não sobrescreve a atual (L-20261113-
     });
   });
 });
+
+// ── A1 (revisão da noite de 03/12, #1465): recarregar depois da mutação com o carregador do recorte velho ──
+
+/** Carregamento observado: responde na hora e anota, na ordem, o recorte pedido. */
+function track(service: object, method: string, keyOf: (args: unknown[]) => string, value: (key: string) => unknown, asked: string[] = []) {
+  now(service, method, (args) => { const key = keyOf(args); asked.push(key); return value(key); });
+  return asked;
+}
+
+/** Mutação presa em voo até o caso soltar. */
+const inFlight = (service: object, method: string) => hold(service, method, () => 'm');
+
+async function press(find: () => HTMLElement) {
+  fireEvent.click(await waitFor(find));
+}
+const named = (name: string | RegExp) => () => screen.getByRole('button', { name });
+const titled = (title: string) => () => screen.getByTitle(title);
+/** O confirmar do modal, quando repete o texto do botão da linha (que leva `title`). */
+const untitled = (name: string) => () => {
+  const found = screen.getAllByRole('button', { name }).filter((b) => !b.getAttribute('title'));
+  expect(found, `confirmação "${name}"`).toHaveLength(1);
+  return found[0];
+};
+
+/**
+ * A mutação fica em voo, o recorte troca, a mutação volta. O recarregamento que ela dispara pede o recorte
+ * atual: com o de quando o botão foi clicado, ele seria o último pedido e a resposta velha venceria sempre.
+ */
+async function expectRefetchOfCurrent(o: {
+  asked: string[];
+  mutation: ReturnType<typeof hold>;
+  previous: string;
+  current: string;
+  trigger: () => Promise<void>;
+  change: () => void | Promise<void>;
+  release?: () => Promise<void>;
+}) {
+  await waitFor(() => expect(o.asked).toContain(o.previous));
+  await o.trigger();
+  await o.mutation.asked('m');
+  await o.change();
+  await waitFor(() => expect(o.asked).toContain(o.current));
+  const before = o.asked.length;
+  await (o.release ?? (() => o.mutation.answer('m', {})))();
+  const after = o.asked.slice(before);
+  expect(after.length, 'a mutação não recarregou').toBeGreaterThan(0);
+  expect(after, 'recarregou o recorte de quando o botão foi clicado').toEqual(after.map(() => o.current));
+}
+
+async function refetchAfterUnitChange(
+  element: (unitId: string) => React.ReactElement,
+  o: { asked: string[]; mutation: ReturnType<typeof hold>; trigger: () => Promise<void>; release?: () => Promise<void> },
+) {
+  const change = mountByUnit(element);
+  await expectRefetchOfCurrent({ ...o, previous: 'A', current: 'B', change });
+}
+
+const coded = (code: string) => Object.assign(new Error(code), { code });
+
+describe('contabilidade — recarregar depois da mutação pede o recorte atual (A1, #1465)', () => {
+  const chart = (u: string) => <ChartOfAccountsPanel unitId={u} canManage />;
+  const deleteFirstAccount = async () => { await press(named('Excluir')); await press(named('Sim, excluir')); };
+
+  it.each([
+    ['a exclusão volta antes de a unidade nova responder', false],
+    ['a unidade nova responde antes de a exclusão voltar', true],
+  ])('ChartOfAccountsPanel: contas da unidade anterior não voltam à tela — %s', async (_ordem, newUnitFirst) => {
+    silenceAll();
+    const old = { accounts: [account('zz-u1')] };
+    const fresh = { accounts: [account('zz-u2')] };
+    const newUnit = hold(accountingService, 'getAccounts', unitArg);
+    // u1 responde na hora; u2 fica presa
+    const spy = vi.mocked(bag(accountingService).getAccounts);
+    const held = spy.getMockImplementation()!;
+    spy.mockImplementation((...args: unknown[]) => (unitArg(args) === 'u1' ? Promise.resolve(old) : held(...args)));
+    const deletion = inFlight(accountingService, 'deleteAccount');
+    const view = render(chart('u1'));
+    await deleteFirstAccount();
+    await deletion.asked('m');
+    view.rerender(chart('u2'));
+    await newUnit.asked('u2');
+    if (newUnitFirst) await newUnit.answer('u2', fresh);
+    await deletion.answer('m', {});
+    await newUnit.answer('u2', fresh);
+    await waitFor(() => expect(marker('u2')().length, 'a unidade atual não está na tela').toBeGreaterThan(0));
+    expect(marker('u1')(), 'as contas da unidade anterior estão na tela').toHaveLength(0);
+  });
+
+  it('ChartOfAccountsPanel: criar conta', async () => {
+    silenceAll();
+    const asked = track(accountingService, 'getAccounts', unitArg, (u) => ({ accounts: [account(`zz-${u}`)] }));
+    await refetchAfterUnitChange(chart, {
+      asked,
+      mutation: inFlight(accountingService, 'createAccount'),
+      trigger: async () => {
+        await press(named('Nova Conta'));
+        fireEvent.change(screen.getByPlaceholderText('Ex: 1.1.01'), { target: { value: '9.9' } });
+        fireEvent.change(screen.getByPlaceholderText('Ex: Caixa'), { target: { value: 'Nova' } });
+        await press(named('Salvar'));
+      },
+    });
+  });
+
+  it('ChartOfAccountsPanel: excluir conta', async () => {
+    silenceAll();
+    const asked = track(accountingService, 'getAccounts', unitArg, (u) => ({ accounts: [account(`zz-${u}`)] }));
+    await refetchAfterUnitChange(chart, { asked, mutation: inFlight(accountingService, 'deleteAccount'), trigger: deleteFirstAccount });
+  });
+
+  it('JournalEntriesPanel: estornar', async () => {
+    silenceAll();
+    const asked = track(accountingService, 'listEntries', unitArg, (u) => ({ entries: [entry(u)], total: 1 }));
+    await refetchAfterUnitChange((u) => <JournalEntriesPanel unitId={u} onReversalComplete={noop} onNavigateToPeriods={noop} />, {
+      asked,
+      mutation: inFlight(accountingService, 'reverseEntry'),
+      trigger: async () => {
+        await press(named(/Estornar/));
+        fireEvent.change(document.getElementById('reverse-reason')!, { target: { value: 'motivo' } });
+        await press(named('Confirmar estorno'));
+      },
+    });
+  });
+
+  it('AccountsPayablePanel: cancelar título', async () => {
+    silenceAll();
+    const asked = track(accountsPayableService, 'listPayables', unitArg,
+      (u) => ({ payables: [{ ...title(u), supplierName: `zz-${u}`, payments: [] }], total: 1 }));
+    await refetchAfterUnitChange((u) => <AccountsPayablePanel unitId={u} />, {
+      asked,
+      mutation: inFlight(accountsPayableService, 'cancelPayable'),
+      trigger: async () => { await press(titled('Cancelar a conta')); await press(named('Confirmar cancelamento')); },
+    });
+  });
+
+  it('AccountsReceivablePanel: cancelar título', async () => {
+    silenceAll();
+    const asked = track(accountsReceivableService, 'listReceivables', unitArg,
+      (u) => ({ receivables: [{ ...title(u), customerName: `zz-${u}`, receipts: [] }], total: 1 }));
+    await refetchAfterUnitChange((u) => <AccountsReceivablePanel unitId={u} />, {
+      asked,
+      mutation: inFlight(accountsReceivableService, 'cancelReceivable'),
+      trigger: async () => { await press(titled('Cancelar a conta')); await press(named('Confirmar cancelamento')); },
+    });
+  });
+
+  it('BankSettlementPanel: varrer extrato', async () => {
+    silenceAll();
+    now(accountingService, 'listBankStatements', ([u]) => ({ statements: [statement(String(u))], total: 1 }));
+    const asked = track(bankSettlementService, 'list', unitArg, () => ({ items: [], total: 0 }));
+    const scan = inFlight(bankSettlementService, 'scan');
+    await refetchAfterUnitChange((u) => <BankSettlementPanel unitId={u} glAccountId="g1" onLedgerChange={noop} />, {
+      asked,
+      mutation: scan,
+      trigger: () => press(() => {
+        const button = screen.getByRole('button', { name: 'Varrer extrato' }) as HTMLButtonElement;
+        expect(button.disabled).toBe(false);
+        return button;
+      }),
+      release: () => scan.answer('m', { created: 0, skipped: 0, ambiguous: 0, none: 0, stale: 0 }),
+    });
+  });
+
+  const counterparties = (u: string) => <CounterpartiesPanel unitId={u} />;
+
+  it('CounterpartiesPanel: arquivar', async () => {
+    silenceAll();
+    const asked = track(counterpartiesService, 'listCounterparties', unitArg, (u) => [counterparty(u)]);
+    await refetchAfterUnitChange(counterparties, {
+      asked,
+      mutation: inFlight(counterpartiesService, 'archiveCounterparty'),
+      trigger: async () => { await press(named('Arquivar')); await press(named('Confirmar arquivamento')); },
+    });
+  });
+
+  // representa a outra forma da classe: o modal filho chama o `onSuccess` que recebeu antes do `await`
+  it('CounterpartiesPanel: cadastrar pelo modal', async () => {
+    silenceAll();
+    const asked = track(counterpartiesService, 'listCounterparties', unitArg, (u) => [counterparty(u)]);
+    await refetchAfterUnitChange(counterparties, {
+      asked,
+      mutation: inFlight(counterpartiesService, 'createCounterparty'),
+      trigger: async () => {
+        await press(named('Nova Contraparte'));
+        fireEvent.change(screen.getByPlaceholderText('Nome da contraparte…'), { target: { value: 'Nova' } });
+        await press(named('Cadastrar'));
+      },
+    });
+  });
+
+  it('DeliveryPanel: reprocessar entrega', async () => {
+    silenceAll();
+    const asked = track(accountingDeliveryService, 'list', unitArg, (u) => ({
+      items: [{
+        id: `d-${u}`, unitId: u, contactId: 'c1', periodStart: '2025-01-01', periodEnd: '2025-12-31', status: 'FAILED',
+        attemptCount: 1, failedAt: '2026-01-01T10:00:00.000Z', sentAt: null, failureReason: `zz-${u}`, items: [],
+      }],
+    }));
+    await refetchAfterUnitChange((u) => <DeliveryPanel unitId={u} onNavigateTab={noop} />, {
+      asked,
+      mutation: inFlight(accountingDeliveryService, 'retry'),
+      trigger: () => press(named('Reprocessar')),
+    });
+  });
+
+  it('DimensionsPanel: arquivar eixo', async () => {
+    silenceAll();
+    const asked = track(dimensionsService, 'listCatalog', unitArg, (u) => [{
+      definition: { id: `def-${u}`, unitId: u, code: 'CC', name: `zz-${u}`, status: 'ACTIVE' }, values: [],
+    }]);
+    await refetchAfterUnitChange((u) => <DimensionsPanel unitId={u} />, {
+      asked,
+      mutation: inFlight(dimensionsService, 'archiveDefinition'),
+      trigger: async () => { await press(titled('Arquivar o eixo')); await press(untitled('Arquivar')); },
+    });
+  });
+
+  const approvals = () => {
+    now(entryApprovalsService, 'listPending', () => ({ entries: [], total: 0 }));
+    return track(accountingService, 'listEntries', unitArg, (u) => ({ entries: [entry(u, 'Draft')], total: 1 }));
+  };
+  const submitDraft = async () => { await press(titled('Enviar para aprovação')); await press(untitled('Enviar')); };
+
+  it('EntryApprovalsPanel: enviar rascunho', async () => {
+    silenceAll();
+    const asked = approvals();
+    await refetchAfterUnitChange((u) => <EntryApprovalsPanel unitId={u} onLedgerChange={noop} />, {
+      asked, mutation: inFlight(entryApprovalsService, 'submitDraft'), trigger: submitDraft,
+    });
+  });
+
+  it('EntryApprovalsPanel: conflito de versão', async () => {
+    silenceAll();
+    const asked = approvals();
+    const submission = inFlight(entryApprovalsService, 'submitDraft');
+    await refetchAfterUnitChange((u) => <EntryApprovalsPanel unitId={u} onLedgerChange={noop} />, {
+      asked, mutation: submission, trigger: submitDraft, release: () => submission.fail('m', coded('CONFLICT')),
+    });
+  });
+
+  const assets = (u: string) => (
+    <FixedAssetsSection unitId={u} classes={[]} accounts={[]} onLedgerChange={noop} onNavigateToPeriods={noop} onNavigateToContas={noop} />
+  );
+
+  it('FixedAssetsSection: reconciliar', async () => {
+    silenceAll();
+    const asked = track(fixedAssetsService, 'listAssets', unitArg, (u) => [asset(u)]);
+    const reconcile = inFlight(fixedAssetsService, 'reconcile');
+    await refetchAfterUnitChange(assets, {
+      asked,
+      mutation: reconcile,
+      trigger: () => press(named('Reconciliar')),
+      release: () => reconcile.answer('m', { checked: 0, repaired: 0, draftsCreated: 0, issues: [] }),
+    });
+  });
+
+  it('FixedAssetsSection: remover bem', async () => {
+    silenceAll();
+    const asked = track(fixedAssetsService, 'listAssets', unitArg, (u) => [asset(u)]);
+    await refetchAfterUnitChange(assets, {
+      asked,
+      mutation: inFlight(fixedAssetsService, 'deleteAsset'),
+      trigger: async () => { await press(named('Remover')); await press(named('Confirmar remoção')); },
+    });
+  });
+
+  const archiveLalur = async () => { await press(named('Arquivar')); await press(named('Confirmar arquivamento')); };
+
+  it('LalurPanel: arquivar ajuste', async () => {
+    silenceAll();
+    now(lalurService, 'listParteB', () => []);
+    const asked = track(lalurService, 'listEntries', unitArg, (u) => [lalurEntry({ histLancamento: `zz-${u}` })]);
+    await refetchAfterUnitChange((u) => <LalurPanel unitId={u} />, {
+      asked, mutation: inFlight(lalurService, 'archiveEntry'), trigger: archiveLalur,
+    });
+  });
+
+  it('LalurPanel: arquivar conta da Parte B', async () => {
+    silenceAll();
+    now(lalurService, 'listEntries', () => []);
+    const asked = track(lalurService, 'listParteB', unitArg, (u) => [parteB({ descricao: `zz-${u}` })]);
+    await refetchAfterUnitChange((u) => <LalurPanel unitId={u} />, {
+      asked, mutation: inFlight(lalurService, 'archiveParteB'), trigger: archiveLalur,
+    });
+  });
+
+  it('LalurParteBMovementsSection: arquivar movimento', async () => {
+    silenceAll();
+    const asked = track(lalurService, 'listMovements', unitArg, (u) => [{
+      id: `m-${u}`, unitId: u, parteBId: 'b1', year: 2025, quarter: 'T01', codTributo: 'I', valorCents: 1000,
+      indicador: 'CR', contrapartidaId: null, historico: `zz-${u}`, indLanAnt: 'N', origem: 'user', createdAt: '',
+      updatedAt: '', deletedAt: null,
+    }]);
+    track(lalurService, 'getParteBBalances', unitArg, () => ({
+      year: 2025,
+      periods: ['T01', 'T02', 'T03', 'T04'].map((quarter) => ({ quarter, closed: false, accounts: [] })),
+      divergences: [], warnings: [],
+    }), asked);
+    await refetchAfterUnitChange((u) => (
+      <LalurParteBMovementsSection unitId={u} initialYear={2025} parteBAccounts={[]} readOnly={false} onForbidden={noop} onShowEntry={noop} />
+    ), { asked, mutation: inFlight(lalurService, 'archiveMovement'), trigger: archiveLalur });
+  });
+
+  it('PartnersSection: remover sócio', async () => {
+    silenceAll();
+    const asked = track(partnersService, 'list', unitArg, (u) => ({
+      data: '2026-11-03', somaParticipacaoBp: 6000, aviso: null,
+      socios: [{
+        id: 'p1', nome: `zz-${u}`, taxId: '52998224725', tipoPessoa: 'PF', residenteBrasil: true, participacaoBp: 6000,
+        entradaEm: '2020-01-01', saidaEm: null, outrasParticipacoes: [], updatedAt: '2026-01-01T00:00:00.000Z',
+      }],
+    }));
+    await refetchAfterUnitChange((u) => <PartnersSection unitId={u} />, {
+      asked,
+      mutation: inFlight(partnersService, 'remove'),
+      trigger: async () => { await press(named('Remover zz-A')); await press(named('Confirmar remoção')); },
+    });
+  });
+
+  const periods = (u: string) => <PeriodsPanel unitId={u} />;
+  const futurePeriod = (u: string) => [{
+    id: 'p1', userId: 'o', unitId: u, year: 2026, month: 1, status: 'FUTURE', openedAt: null, closedAt: null,
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+  }];
+
+  it('PeriodsPanel: semear o exercício', async () => {
+    silenceAll();
+    const asked = track(accountingService, 'listPeriods', unitArg, () => []);
+    await refetchAfterUnitChange(periods, {
+      asked, mutation: inFlight(accountingService, 'seedYear'), trigger: () => press(named(/^Semear/)),
+    });
+  });
+
+  it('PeriodsPanel: abrir período', async () => {
+    silenceAll();
+    const asked = track(accountingService, 'listPeriods', unitArg, futurePeriod);
+    await refetchAfterUnitChange(periods, {
+      asked, mutation: inFlight(accountingService, 'openPeriod'), trigger: () => press(named('Abrir')),
+    });
+  });
+
+  it('PeriodsPanel: transição perdida (PERIOD_STATUS_CHANGED)', async () => {
+    silenceAll();
+    const asked = track(accountingService, 'listPeriods', unitArg, futurePeriod);
+    const opening = inFlight(accountingService, 'openPeriod');
+    await refetchAfterUnitChange(periods, {
+      asked, mutation: opening, trigger: () => press(named('Abrir')),
+      release: () => opening.fail('m', coded('PERIOD_STATUS_CHANGED')),
+    });
+  });
+
+  const reconciliation = (u: string) => <ReconciliationPanel unitId={u} onLedgerChange={noop} />;
+  const statements = () => {
+    now(accountingService, 'getAccounts', () => ({ accounts: [account('Banco')] }));
+    return track(accountingService, 'listBankStatements', unitArg, (u) => ({ statements: [statement(u)], total: 1 }));
+  };
+
+  it('ReconciliationPanel: importar extrato', async () => {
+    silenceAll();
+    const asked = statements();
+    const importing = inFlight(accountingService, 'importBankStatement');
+    await refetchAfterUnitChange(reconciliation, {
+      asked,
+      mutation: importing,
+      trigger: async () => {
+        await waitFor(() => expect((screen.getByRole('button', { name: 'Selecionar arquivo' }) as HTMLButtonElement).disabled).toBe(false));
+        document.querySelectorAll('input[type="date"]').forEach((input) => fireEvent.change(input, { target: { value: '2025-03-01' } }));
+        fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'e.csv')] } });
+      },
+      release: () => importing.answer('m', { created: true, lineCount: 1 }),
+    });
+  });
+
+  it('ReconciliationPanel: auto-conciliar', async () => {
+    silenceAll();
+    const asked = statements();
+    const matching = inFlight(accountingService, 'autoMatchStatement');
+    await refetchAfterUnitChange(reconciliation, {
+      asked,
+      mutation: matching,
+      trigger: () => press(named('Auto-conciliar')),
+      release: () => matching.answer('m', { matched: 0, ambiguous: 0, zeroCandidates: 0, processed: 0 }),
+    });
+  });
+
+  it('ReconciliationPanel: excluir extrato', async () => {
+    silenceAll();
+    const asked = statements();
+    await refetchAfterUnitChange(reconciliation, {
+      asked,
+      mutation: inFlight(accountingService, 'deleteBankStatement'),
+      trigger: async () => { await press(named('Excluir')); await press(named('Sim, excluir')); },
+    });
+  });
+
+  it('ReconciliationPanel: ignorar linha pendente', async () => {
+    silenceAll();
+    now(accountingService, 'getAccounts', () => ({
+      accounts: [account('Banco um', { id: 'g1', code: '1.1.2' }), account('Banco dois', { id: 'g2', code: '1.1.3' })],
+    }));
+    const asked = track(accountingService, 'getPendingReport', fieldAt(0, 'glAccountId'), (gl) => ({
+      account: { id: gl, code: '1.1.2', name: 'Banco' },
+      unmatchedLines: [{ id: `l-${gl}`, date: '2025-03-10', amountCents: -100, description: `zz-${gl}`, externalRef: null, status: 'UNMATCHED' }],
+      unmatchedPostings: [],
+      totals: { lineCount: 1, lineTotalCents: -100, postingCount: 0 },
+    }));
+    render(reconciliation('u1'));
+    fireEvent.click(screen.getByText('Fila pendente'));
+    await expectRefetchOfCurrent({
+      asked,
+      mutation: inFlight(accountingService, 'setLineIgnored'),
+      previous: 'g1',
+      current: 'g2',
+      trigger: () => press(named('Ignorar')),
+      change: () => { fireEvent.change(screen.getByLabelText('Conta bancária'), { target: { value: 'g2' } }); },
+    });
+  });
+});
