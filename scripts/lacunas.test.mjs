@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
@@ -953,4 +953,43 @@ test('M7 CLI: script atrás da cópia global recusa tomar e set (sai com 1, nada
   const copia = instalar(tools);
   const g = spawnSync('node', [copia, 'tomar', id, ...TOMAR], { env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools }, encoding: 'utf8' });
   assert.deepEqual([g.status, g.stderr], [0, '']);
+});
+
+// C-9 (BRIEF HARNESS): os três tetos vêm de harness/limits.json. Cópia do script numa árvore temporária.
+function arvoreComLimites(limites) {
+  const raiz = nova();
+  mkdirSync(join(raiz, 'scripts'));
+  const copia = join(raiz, 'scripts', 'lacunas.mjs');
+  writeFileSync(copia, readFileSync(script));
+  if (limites !== null) {
+    mkdirSync(join(raiz, 'harness'));
+    writeFileSync(join(raiz, 'harness', 'limits.json'), limites);
+  }
+  return copia;
+}
+
+test('C-9: limits.json alterado muda o teto de despachos, o prazo da posse e o teto de sessões', async () => {
+  const copia = arvoreComLimites('{"versao":1,"posse_h":5,"despachos_max":1,"sessoes_dia":2}');
+  const alterada = await import(pathToFileURL(copia).href);
+  assert.deepEqual([alterada.TETO_DESPACHOS, alterada.PRAZO_POSSE_H, alterada.TETO_SESSOES_DIA], [1, 5, 2]);
+});
+
+test('C-9: limits.json ausente ou inválido falha fechado com 1, sem gravar na caixa', () => {
+  for (const limites of [null, '{"versao":1,"posse_h":12,"despachos_max":3}', '{"versao":2,"posse_h":12,"despachos_max":3,"sessoes_dia":8}', 'não é json']) {
+    const caixa = nova();
+    const env = { ...process.env, LUMINARIS_LACUNAS_DIR: caixa, LACUNAS_TOOLS_DIR: nova() };
+    const r = spawnSync('node', [arvoreComLimites(limites), ...ADD], { env, encoding: 'utf8' });
+    assert.equal(r.status, 1, `${limites}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /limites (ausentes ou ilegíveis|inválidos)/);
+    assert.equal(readdirSync(caixa).length, 0);
+  }
+});
+
+test('C-9: instalar leva o limits.json para o lado da cópia global', () => {
+  const tools = nova();
+  instalar(tools);
+  assert.equal(
+    readFileSync(join(tools, 'limits.json'), 'utf8'),
+    readFileSync(fileURLToPath(new URL('../harness/limits.json', import.meta.url)), 'utf8'),
+  );
 });
