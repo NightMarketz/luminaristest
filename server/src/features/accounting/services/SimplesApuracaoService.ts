@@ -42,6 +42,8 @@ import type { IServiceFiscalProfileRepository } from '../repositories/IServiceFi
 import type { ISimplesApuracaoRepository } from '../repositories/ISimplesApuracaoRepository';
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
 import type { IPartnerRepository } from '../repositories/IPartnerRepository';
+import type { IPostingRepository } from '../repositories/IPostingRepository';
+import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { OutraParticipacao } from '../dtos/PartnerDto';
 import { alertasDeInterdependencia, alertasDeParceria, alertasDeProjecao, receitaProjetadaDoAno, type ContratoParceria, type SocioComParticipacoes } from '../models/taxOptimizationAlertas';
 import type { IIssBeneficioMunicipalRepository } from '../repositories/IIssBeneficioMunicipalRepository';
@@ -352,6 +354,8 @@ export class SimplesApuracaoService {
     private readonly productFiscalRepo: Pick<IProductFiscalProfileRepository, 'findManyByProductRefs'>,
     /** EFICIENCIA-FISCAL PR-4 (item 20): sócios e as participações informadas, para o aviso de interdependência. */
     private readonly partnerRepo: Pick<IPartnerRepository, 'list'>,
+    /** L-20261121-200757-976c: outra unidade da PJ com movimento na janela ⇒ 400, como o IRPJ (`TaxAssessmentService`). */
+    private readonly postingRepo: Pick<IPostingRepository, 'unitIdsWithMovement'>,
   ) {}
 
   /** EFICIENCIA-FISCAL PR-2 (item 13): NCM e CSOSN dos produtos das linhas de revenda do PA. */
@@ -405,17 +409,22 @@ export class SimplesApuracaoService {
       throw new NotFoundError(`Documento de origem '${sourceDocumentId}' não encontrado nesta unidade.`);
     }
     const vigente = await this.repo.findConfirmada(scope, competencia);
+    // Item 25: o DAS do MEI registra pela mesma rota (regime 'MEI'); o gate dentro da tx relê as entradas do SIMEI.
+    const mei = await this.ehMei(scope, competencia);
+    // A montagem recusa com 400 (perfil, PJ multiunidade): roda ANTES de qualquer gravação, inclusive no ramo idempotente.
+    // A resposta é a visão desta mesma montagem — remontar depois de gravar devolveria 400 com o efeito já feito.
+    const { m, responder }: {
+      m: { calculada: ApuracaoCalculada | ApuracaoSimei; impressao: string; alertas: AlertaSimples[]; regimeApuracao?: 'COMPETENCIA' | 'CAIXA'; baseCaixa?: BaseCaixa | null; impedimentoCaixa?: ImpedimentoCaixa | null };
+      responder: () => Promise<ApuracaoSimples | ApuracaoMei>;
+    } = mei
+      ? await this.montarMei(scope, competencia).then((x) => ({ m: x, responder: () => this.visaoMei(scope, competencia, x) }))
+      : await this.montar(scope, competencia).then((x) => ({ m: x, responder: () => this.visao(scope, competencia, x) }));
     if (vigente && vigente.numeroDocumento === input.numeroDocumento && vigente.valorOficialCents === BigInt(input.valorCents)) {
       // F-SD-8 (a): o ramo idempotente aceita o documento e grava se mudou (ausente/null = mantém o atual).
       if (sourceDocumentId && sourceDocumentId !== vigente.sourceDocumentId) await this.anexarDocumento(scope, vigente, sourceDocumentId);
       await this.provisionar(scope, vigente, null);
-      return this.calcular(scope, competencia);
+      return responder();
     }
-    // Item 25: o DAS do MEI registra pela mesma rota (regime 'MEI'); o gate dentro da tx relê as entradas do SIMEI.
-    const mei = await this.ehMei(scope, competencia);
-    const m: { calculada: ApuracaoCalculada | ApuracaoSimei; impressao: string; alertas: AlertaSimples[]; regimeApuracao?: 'COMPETENCIA' | 'CAIXA'; baseCaixa?: BaseCaixa | null; impedimentoCaixa?: ImpedimentoCaixa | null } = mei
-      ? await this.montarMei(scope, competencia)
-      : await this.montar(scope, competencia);
     const bloqueio = m.alertas.filter((a) => BLOQUEANTES.includes(a.codigo));
     if (bloqueio.length > 0) {
       throw new ValidationError(`A apuração de ${competencia} não pode ser registrada: ${bloqueio.map((b) => `${b.codigo} (${b.detalhe})`).join('; ')}.`, { alertas: bloqueio });
@@ -468,7 +477,7 @@ export class SimplesApuracaoService {
       return { nova: row, anterior: atual };
     });
     await this.provisionar(scope, nova, anterior);
-    return this.calcular(scope, competencia);
+    return responder();
   }
 
   /** F-SD-8 (a): troca o documento do DAS vigente + `tax.simples_das.documento_anexado`, na mesma tx. */
@@ -521,6 +530,17 @@ export class SimplesApuracaoService {
     // subrazão (decisão do dono 07/10 pelo BRIEF item 10: o histórico é da PRÉ-adoção). Os dois no mesmo mês ⇒ alerta.
     const janela = janelaRbt12(competencia, inicioLc214Competencia(linhas, `${competencia}-01`));
     const todos = meses(`${ano - 1}-01` < janela.de ? `${ano - 1}-01` : janela.de, competencia);
+    // L-20261121-200757-976c (contenção): a receita soma só esta unidade, e a Res. CGSN 140 art. 16 § 2º manda somar
+    // todos os estabelecimentos. Outra unidade da PJ com movimento nos meses lidos ⇒ 400 nomeado, como o IRPJ/CSLL.
+    // A soma dos estabelecimentos é a estrutural (montador único EFICIENCIA-FISCAL, grupo CGSN 196 #1436).
+    const de = mesBounds(Number(todos[0].slice(0, 4)), Number(todos[0].slice(5, 7))).from;
+    const ate = mesBounds(ano, Number(competencia.slice(5, 7))).to;
+    const outras = (await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, de, ate)).filter((u) => u !== scope.unitId);
+    if (outras.length > 0) {
+      throw new ValidationError(`outra unidade da PJ com movimento entre ${todos[0]} e ${competencia}: o Simples soma todos os estabelecimentos (Res. CGSN 140 art. 16 § 2º) e a apuração consolidada ainda não existe.`, {
+        unidadesComMovimento: outras,
+      });
+    }
     const [historico, subrazao] = await Promise.all([this.entradasRepo.findHistorico(scope, todos, tx), this.receitaRepo.somaPorCompetencia(scope, todos, tx)]);
     const hist = new Map(historico.map((h) => [h.competencia, h]));
     const receitas: Receitas = new Map();
