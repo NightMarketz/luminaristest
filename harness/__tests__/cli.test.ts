@@ -237,6 +237,13 @@ test('validar: 0 no contrato, 3 fora dele', async () => {
   assert.match(r.erro, /fora do esquema limites/);
   escrever(m.repo, 'torto.json', '{');
   assert.equal((await m.rodar('validar', 'torto.json', '--schema', 'limites')).codigo, 3);
+  // arquivo que não há e arquivo que não se lê (uma pasta no lugar dele): a tabela do BRIEF §4.2 só prevê 0 ou 3
+  escrever(m.repo, 'pasta.json/dentro', '');
+  for (const arquivo of ['nao-ha.json', 'pasta.json']) {
+    const falho = await m.rodar('validar', arquivo, '--schema', 'limites');
+    assert.equal(falho.codigo, 3, `${arquivo}: ${falho.erro}`);
+    assert.match(falho.erro, /^RECUSA não li /);
+  }
 });
 
 test('o processo de verdade sai com o código e a linha de recusa', () => {

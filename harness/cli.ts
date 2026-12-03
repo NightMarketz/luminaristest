@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { type Ambiente, ambienteReal } from './engine/ambiente.ts';
 import { comTrava, idValido, lerEstado, listarEstados } from './engine/armazem.ts';
 import { montarEnvelope } from './engine/envelope.ts';
-import { ErroDoMotor, guarda, infra, uso } from './engine/erros.ts';
+import { ErroDoMotor, guarda, uso } from './engine/erros.ts';
 import { gravarComTrilha } from './engine/registro.ts';
 import { DO_EVENTO, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
 import { Estado } from './schemas/estado.ts';
@@ -121,7 +121,8 @@ const validar: Rodar = (args, amb) => {
   try {
     texto = readFileSync(arquivo, 'utf8');
   } catch (e) {
-    throw infra(`não li ${arquivo}: ${(e as Error).message}`);
+    // a tabela do BRIEF §4.2 só prevê 0 ou 3: arquivo que não se lê não passou na validação
+    throw guarda(`não li ${arquivo}: ${(e as Error).message}`);
   }
   let bruto: unknown;
   try {
