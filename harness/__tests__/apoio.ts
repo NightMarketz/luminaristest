@@ -64,7 +64,7 @@ export function mundo() {
       gh.chamadas.push([...args]);
       if (gh.falha) return { status: 1, stdout: '', stderr: 'gh fora do ar' };
       if (args[1] === 'view') return ok(JSON.stringify({ state: gh.state, headRefOid: gh.head }));
-      if (args[1] === 'diff') return ok(`${gh.arquivos.join('\n')}\n`);
+      if (args[1] === 'diff') return ok(gh.arquivos.map((a) => `diff --git a/${a} b/${a}\n+linha\n`).join(''));
       const verde = gh.checks.every((b) => b !== 'fail' && b !== 'pending');
       return { status: verde ? 0 : 8, stdout: JSON.stringify(gh.checks.map((bucket) => ({ bucket, name: 'ci', state: bucket }))), stderr: '' };
     },

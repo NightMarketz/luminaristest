@@ -14,6 +14,7 @@ import { avaliar, type Conferencia, type Fatos, linhasDe, repetida } from './maq
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { lerSpec, temForkPendente, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
+import { ambiguidade, e2eOk, lerSaida, limite, mortaJaContada, revisaoPass, type SaidaLida, saidaLida } from './saida.ts';
 
 /** `transicao <task_id> <evento>`: mede os fatos, avalia na máquina e grava estado e trilha sob a trava. */
 
@@ -48,8 +49,14 @@ export const DO_EVENTO: Readonly<Record<Evento, { aceita: readonly Opcao[]; exig
 /** `ator` dono = o motor não autentica ninguém: registra a frase citada e quem chamou (BRIEF §4.10). */
 const DO_DONO: readonly Evento[] = ['assinado', 'assinatura_recusada', 'dono_libera', 'dono_cancela'];
 
-export interface Contexto { amb: Ambiente; tarefa: EstadoTarefa; evento: Evento; opcoes: Opcoes; limites: Limites }
-export interface Colhido { fatos: Omit<Fatos, 'limites'>; muda?: Partial<EstadoTarefa>; fila?: ItemDaFila }
+export interface Contexto {
+  amb: Ambiente; tarefa: EstadoTarefa; evento: Evento; opcoes: Opcoes; limites: Limites;
+  /** Só em `saida_lida`, lido antes da checagem de repetição (o mesmo envelope é o mesmo evento). */
+  saida?: SaidaLida;
+}
+/** O que o motor mediu que também fica na linha da trilha. */
+export type Marca = { sem_envelope?: true; e2e?: 'verde' | 'nao_aplicavel' };
+export interface Colhido { fatos: Omit<Fatos, 'limites'>; muda?: Partial<EstadoTarefa>; fila?: ItemDaFila; marca?: Marca }
 type Coletor = (ctx: Contexto) => Colhido | Promise<Colhido>;
 
 export const lerLimites = (): Limites =>
@@ -67,9 +74,9 @@ function prDe({ amb, tarefa }: Contexto): PrLido | undefined {
 const doDia = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /** O que a trilha guarda de cada chamada, além do evento: quem chamou e o que citou. */
-const comandoDe = (opcoes: Opcoes): string | undefined => {
+const comandoDe = (opcoes: Opcoes, marca?: Marca): string | undefined => {
   const { rotina, sessao, frase, motivo, release } = opcoes;
-  const texto = canonico({ rotina, sessao, frase, motivo, release });
+  const texto = canonico({ rotina, sessao, frase, motivo, release, ...marca });
   if (texto === '{}') return undefined;
   if (texto.length > 500) throw guarda(`frase ou motivo longo demais para a trilha (${texto.length} de 500)`);
   return texto;
@@ -155,7 +162,11 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
   merge_observado: (ctx) => ({ fatos: { pr: prDe(ctx) } }),
   pr_fechado: (ctx) => ({ fatos: { pr: prDe(ctx), motivo: ctx.opcoes.motivo } }),
   e2e_falhou: ({ opcoes }) => ({ fatos: { motivo: opcoes.motivo } }),
-  limite: ({ opcoes }) => ({ fatos: { motivo: opcoes.motivo } }),
+  saida_lida: saidaLida,
+  ambiguidade,
+  limite,
+  revisao_pass: revisaoPass,
+  e2e_ok: e2eOk,
   pacote_pronto: (ctx) => {
     const { pacote, hash, caminho } = conferirPacote(ctx);
     return {
@@ -178,10 +189,11 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
 };
 
 /** Toda entrada em `CIRCUIT_BREAKER_TRIPPED` ou `BLOCKED_AMBIGUITY` deixa um item para o dono. */
-function itemDeParada(ctx: Contexto, para: EstadoTarefa['estado']): ItemDaFila | undefined {
+function itemDeParada(ctx: Contexto, para: EstadoTarefa['estado'], codigo?: string): ItemDaFila | undefined {
   if (para !== 'CIRCUIT_BREAKER_TRIPPED') return undefined;
   const { tarefa, evento, opcoes } = ctx;
-  const porque = opcoes.motivo ?? opcoes.frase ?? `tentativa ${tarefa.attempt}, rodada ${tarefa.rodada_revisao}`;
+  const medido = `${codigo ? `${codigo}, ` : ''}tentativa ${tarefa.attempt}, rodada ${tarefa.rodada_revisao}`;
+  const porque = opcoes.motivo ?? opcoes.frase ?? medido;
   return {
     tipo: 'outro',
     alvo: tarefa.task_id,
@@ -194,7 +206,9 @@ function itemDeParada(ctx: Contexto, para: EstadoTarefa['estado']): ItemDaFila |
   };
 }
 
-export function linhaDaTrilha(ctx: Contexto, tipo: LinhaAuditoria['tipo'], para: EstadoTarefa['estado']): LinhaAuditoria {
+export function linhaDaTrilha(
+  ctx: Contexto, tipo: LinhaAuditoria['tipo'], para: EstadoTarefa['estado'], marca?: Marca,
+): LinhaAuditoria {
   return {
     versao: 1,
     ts: ctx.amb.agora().toISOString(),
@@ -204,7 +218,7 @@ export function linhaDaTrilha(ctx: Contexto, tipo: LinhaAuditoria['tipo'], para:
     de: ctx.tarefa.estado,
     para,
     evento: ctx.evento,
-    comando: comandoDe(ctx.opcoes),
+    comando: comandoDe(ctx.opcoes, marca),
   };
 }
 
@@ -254,11 +268,11 @@ async function aplicar(ctx: Contexto): Promise<string> {
     throw guarda('o BRIEF mudou depois de travado: a máquina não tem linha para trocar o spec_hash em SPEC_LOCKED');
   }
   const ultima = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.tipo === 'transicao');
-  if (linhasDe(tarefa.estado, evento).length === 0) {
-    if (repetida(tarefa, evento, ultima)) return jaEsta(tarefa);
-    throw guarda(`evento ${evento} não vale em ${tarefa.estado}`);
-  }
-  const colhido = await (COLETORES[evento] ?? semFatos)(ctx);
+  const saida = evento === 'saida_lida' ? lerSaida(ctx) : undefined;
+  if (repetida(tarefa, evento, ultima, saida?.sha256)) return jaEsta(tarefa);
+  if (evento === 'saida_lida' && !saida && mortaJaContada(ctx)) return jaEsta(tarefa);
+  if (linhasDe(tarefa.estado, evento).length === 0) throw guarda(`evento ${evento} não vale em ${tarefa.estado}`);
+  const colhido = await (COLETORES[evento] ?? semFatos)({ ...ctx, saida });
   const veredito = avaliar(tarefa, evento, { ...colhido.fatos, limites: ctx.limites });
   if (!veredito.ok) throw new ErroDoMotor(veredito.saida, veredito.motivo);
   const nova = EstadoTarefa.parse({
@@ -269,8 +283,8 @@ async function aplicar(ctx: Contexto): Promise<string> {
     rodada_revisao: veredito.rodada_revisao,
     atualizado_em: amb.agora().toISOString(),
   });
-  const linha = linhaDaTrilha(ctx, 'transicao', veredito.para);
-  const item = colhido.fila ?? itemDeParada(ctx, veredito.para);
+  const linha = linhaDaTrilha(ctx, 'transicao', veredito.para, colhido.marca);
+  const item = colhido.fila ?? itemDeParada(ctx, veredito.para, colhido.fatos.codigo);
   // A fila vem antes do estado: se a gravação falhar, repetir atualiza o mesmo item.
   if (item) anotarNaFila(amb.turno, item, amb.agora());
   gravarComTrilha(amb.raiz, nova, linha);
