@@ -487,6 +487,9 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 1. Os critérios do §6, todos com prova.
 2. Tag `pre-harness-AAAAMMDD` antes do merge (K4).
 3. O PR de fecho vai ao lote do dono (lista dura) com o pacote de evidência do próprio programa.
+4. As duas saídas da exceção provisória do motor (fase B, item 9; L-20261203-182005-b312), cada uma no seu prazo: "uma
+   tarefa por PR de fase" entra em PR próprio antes do fecho; "lacuna sem BRIEF ou sem nó" é planejada junto, entra
+   antes de a maestro LLM sair (§6 item 7) e **não é trava do fecho**.
 
 ## 4. Contratos esboçados
 

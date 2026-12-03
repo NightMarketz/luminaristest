@@ -48,6 +48,9 @@ passa essa decisão para código de 0 token (B2, B9) e fecha os contratos (C1–
 - **Todas as transições são do motor.** Ações do `t3.json` e a maestro só o chamam. Na transição (B9 b), a maestro
   despacha sessões e mergeia pela tabela; o estado é do motor desde o fim da fase B. A maestro LLM sai depois do H3 e do
   K3 (B9 a).
+  **Emenda 2026-12-03 (decisão do dono na L-20261203-182005-b312, opção (b) em passos)** — exceção provisória: nó com
+  vários PRs de fase e lacuna sem BRIEF ou sem nó terminam pelo método de hoje, com as saídas e os prazos no
+  [BRIEF](../operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md) (fase B, item 9, e Fecho).
 - **A tarefa agendada do T3 não é de 0 token** [V pelo esquema]: toda execução abre sessão com modelo. A sessão roda o
   detector primeiro e encerra em `SEM_MUDANCA`. Onde o detector roda é o F-HAR-1.
 - **OpenBot → T3:** `t3 thread start|send` (B4). **T3 → OpenBot:** detector lendo o estado (B5).
