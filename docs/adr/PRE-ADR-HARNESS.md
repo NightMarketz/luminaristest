@@ -1,13 +1,17 @@
 # PRE-ADR-HARNESS — Linha de produção determinística: o motor `harness/` e o programa de fases C a K
 
 - **Data:** 2026-12-03
-- **Status:** **Proposed**. Os forks F-HAR-1..10 (§6) estão **RATIFICADOS (a)** pelo dono em 2026-12-03, com um ajuste
-  no F-HAR-4 + F-HAR-9 (§6.1). Nenhum código autorizado: a ratificação **não é o "executa"**, e o #1507 segue aberto.
-- **Autorização:** dono, chat, 2026-12-02: *"tome as decisões"*, sobre o levantamento do Configurador T3. As 59 escolhas
+- **Status:** **Accepted** em 2026-12-03. Os forks F-HAR-1..10 (§6) estão **RATIFICADOS (a)** pelo dono em 2026-12-03,
+  com um ajuste no F-HAR-4 + F-HAR-9 (§6.1). O #1507 entrou na `main` (`f1e852ac2`), o #1508 também (`a5dccd7f1`), e o
+  "executa" veio depois da ratificação, no mesmo dia (campo `autorizacao` de [`HARNESS`](../plano/nos/HARNESS.md) e [`HARNESS-LGPD`](../plano/nos/HARNESS-LGPD.md), #1509):
+  *"Programa inteiro"*. Quem mandou passar a Accepted: dono, brief da sessão maestro de 03/12, repassado pelo
+  Configurador T3: *"Antes da primeira fase, passe o PRE-ADR e o ADR do harness para Accepted."*
+  As ações que são só do dono (BRIEF §8) continuam parando a fase que as espera.
+- **Autorização de planejamento (histórico, de quando o texto nasceu):** dono, chat, 2026-12-02: *"tome as decisões"*, sobre o levantamento do Configurador T3. As 59 escolhas
   estão em `docs/plano/decisoes/D-2026-12-02-LINHA-DETERMINISTICA.md` (PR #1507, **aberto**, lido no commit
   `fef8cde1f` da branch `claude/unruffled-rosalind-4c714f`). A seção "Próximo passo" dela manda a sessão de planejamento
   escrever o PRE-ADR, o `ADR-HARNESS` e o BRIEF por fases (K5). A sessão que abriu esta repassou a ordem.
-- **Passo 1 (a autorização cobre o item?):** cobre **planejar**: PRE-ADR, ADR e BRIEF. Não cobre código, branch
+- **Passo 1 (a autorização cobre o item?; registro de antes do "executa"):** cobre **planejar**: PRE-ADR, ADR e BRIEF. Não cobre código, branch
   `integration/harness` nem nó em `docs/plano/nos/`. **Ressalva:** as 59 escolhas são do agente por delegação e o dono
   ainda não as confirmou no lote. Este rascunho é **condicional** ao #1507: cada parte cita o item (A1–K5) que usa, e a
   tabela de rastreio do BRIEF (§0) diz onde mexer se o dono corrigir um item.
@@ -292,6 +296,10 @@ Dono, chat, 2026-12-03, repassado pela sessão que abriu esta:
   Falta o "executa", e o #1507 (as 59 escolhas) segue sem aprovação.
 
 ## 7. O que a ratificação destrava
+
+> **Atualização de 03/12:** os itens 1 e 2 abaixo estão cumpridos (#1507 e #1509 na `main`; este PRE-ADR e o
+> `ADR-HARNESS` Accepted) e o "executa" do item 3 foi dado. A ordem de execução é a do BRIEF §2: P0 na `main`
+> primeiro. A frase "Não autoriza" do §6.1 descreve o momento da ratificação.
 
 Com os forks ratificados, falta o seguinte:
 
