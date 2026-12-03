@@ -24,7 +24,7 @@ seguinte**, que vai bater na regra 3 dela e parar.
 | Situação | Sessão correta |
 |---|---|
 | Já existe teste-guarda vermelho | `sessao-correcao` |
-| A lacuna **não está** no GAP-MAP nem na caixa do maestro (`scripts/lacunas.mjs`) | Nenhuma — a moratória suspende rodada de descoberta (`CLAUDE.md` §⛔) |
+| A lacuna **não está** no GAP-MAP nem na caixa do maestro (`scripts/lacunas.mjs`) | Nenhuma — registre antes na caixa (`node scripts/lacunas.mjs add`); esta sessão só instrumenta lacuna listada |
 | É feature ausente, não lacuna (o comportamento nunca existiu) | `sessao-planejamento` → `sessao-feature` |
 | Gate humano ou dado externo | Nenhuma — runbook humano |
 
@@ -51,9 +51,9 @@ seguinte**, que vai bater na regra 3 dela e parar.
 ## O formulário — preencher ANTES de executar
 
 > Pré-requisito: este prompt só é preenchível para lacuna que já está
-> LISTADA no GAP-MAP com decisão do dono priorizando-a. Instrumentar
-> lacuna listada é permitido sob a moratória; usar esta sessão pra
-> descobrir lacuna nova não é. Se durante a escrita do teste você
+> LISTADA no GAP-MAP com decisão do dono priorizando-a. Usar esta
+> sessão pra descobrir lacuna nova não é permitido: lacuna nova vai
+> antes para a caixa. Se durante a escrita do teste você
 > encontrar outra lacuna, ela vai para "Achados fora de escopo" — não
 > ganha teste nesta sessão.
 
