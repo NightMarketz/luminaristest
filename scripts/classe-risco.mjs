@@ -129,6 +129,10 @@ export const VERMELHO = [
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
   ['scripts/lacunas*', 'script que decide despacho e posse da caixa de lacunas'],
+  // G11 — linha determinística (F3 de D-2026-12-02-LINHA-DETERMINISTICA; F-HAR-2 = a: entra na main antes da fase C,
+  // porque a maestro classifica com o script da checkout da main). `.md` dentro dela segue a regra de texto (SO_TEXTO).
+  ['harness/**', 'motor da linha determinística (estados, gates e trilha)'],
+  ['t3.json', 'ações do T3 que chamam o motor'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // Lista dura (dono, 10/11, D-2026-11-10-METODO-FABLE-5-2; respostas dos forks F-MR-2, 3 e 8 em 02/12/2026): PR vermelho
