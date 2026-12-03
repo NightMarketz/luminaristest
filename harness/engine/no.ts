@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import { infra } from './erros.ts';
+import { guarda, infra } from './erros.ts';
 
-/** O que o motor lê do plano: o BRIEF (`spec_id`) e o `write_set` do nó. */
+/** O que o motor lê do plano: o BRIEF (`spec_id`) e o `write_set` do nó, que o BRIEF pode estreitar. */
 
 export interface Spec { hash: string; texto: string }
 
@@ -49,4 +49,35 @@ export async function writeSetDoNo(repo: string, id: string): Promise<string[] |
   const lido = Caminhos.safeParse(nota.fm.write_set ?? []);
   if (!lido.success) throw infra(`write_set do nó ${id} não é uma lista de caminhos`);
   return lido.data;
+}
+
+/**
+ * O que o BRIEF declara no frontmatter (`write_set: [...]`, o mesmo formato da nota do nó, lido pelo mesmo parser).
+ * `undefined` = o BRIEF não declara e vale o do nó.
+ */
+async function writeSetDoBrief(spec: Spec): Promise<string[] | undefined> {
+  const bloco = /^---\n([\s\S]*?)\n---\n/.exec(spec.texto)?.[1];
+  if (!bloco || !/^write_set\s*:/m.test(bloco)) return undefined;
+  const parseNote = await doScript<(texto: string) => { fm: Record<string, unknown> }>('plano-vault.mjs', 'parseNote');
+  try {
+    return Caminhos.min(1).parse(parseNote(spec.texto).fm.write_set);
+  } catch (e) {
+    throw guarda(`o BRIEF declara um write_set ilegível: ${(e as Error).message.split('\n')[0]}`);
+  }
+}
+
+const ehGlob = (caminho: string): boolean => /[*?]/.test(caminho);
+
+/** O BRIEF só estreita: cada caminho dele tem de caber no `write_set` do nó. */
+export async function writeSetEfetivo(repo: string, noId: string, spec: Spec | undefined): Promise<string[] | undefined> {
+  const doNo = await writeSetDoNo(repo, noId);
+  const doBrief = spec && (await writeSetDoBrief(spec));
+  if (doNo === undefined || doBrief === undefined) return doNo;
+  const globToRegex = await doScript<(glob: string) => RegExp>('paralelo.mjs', 'globToRegex');
+  // Caminho literal casa pelo glob do nó. Glob do BRIEF só cabe se for igual ou estiver sob um `pasta/**` do nó.
+  const cabe = (caminho: string): boolean => doNo.some((g) =>
+    g === caminho || (g.endsWith('/**') && caminho.startsWith(g.slice(0, -2))) || (!ehGlob(caminho) && globToRegex(g).test(caminho)));
+  const fora = doBrief.filter((c) => c.split('/').includes('..') || !cabe(c));
+  if (fora.length > 0) throw guarda(`o BRIEF declara caminho fora do write_set do nó ${noId}: ${fora.join(', ')}`);
+  return doBrief;
 }

@@ -12,7 +12,7 @@ import { acrescentar, lerTrilha, ultimaLinha } from './auditoria.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
 import { avaliar, type Conferencia, type Fatos, linhasDe, repetida } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
-import { lerSpec, temForkPendente, writeSetDoNo } from './no.ts';
+import { lerSpec, temForkPendente, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
 
 /** `transicao <task_id> <evento>`: mede os fatos, avalia na máquina e grava estado e trilha sob a trava. */
@@ -56,6 +56,9 @@ export const lerLimites = (): Limites =>
   Limites.parse(JSON.parse(readFileSync(new URL('../limits.json', import.meta.url), 'utf8')));
 
 const specDe = ({ amb, tarefa }: Contexto) => lerSpec(amb.repo, tarefa.spec_id);
+
+/** O nó do plano de uma tarefa. Para lacuna, o campo `no` da caixa (item 8). */
+export const noDaTarefa = (tarefa: EstadoTarefa): string | undefined => (tarefa.tipo === 'no' ? tarefa.task_id : undefined);
 
 function prDe({ amb, tarefa }: Contexto): PrLido | undefined {
   return tarefa.pr === undefined ? undefined : lerPr(amb.gh, tarefa.pr);
@@ -139,7 +142,8 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
   },
   plano_aprovado: async (ctx) => {
     const spec = specDe(ctx);
-    const writeSet = ctx.tarefa.tipo === 'no' ? await writeSetDoNo(ctx.amb.repo, ctx.tarefa.task_id) : undefined;
+    const noId = noDaTarefa(ctx.tarefa);
+    const writeSet = noId ? await writeSetEfetivo(ctx.amb.repo, noId, spec) : undefined;
     return { fatos: { spec, forkPendente: spec && temForkPendente(spec.texto), writeSet } };
   },
   despacho: (ctx) => ({ fatos: { sessoesHoje: sessoesHoje(ctx) } }),

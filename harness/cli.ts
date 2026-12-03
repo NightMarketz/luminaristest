@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Ambiente, ambienteReal } from './engine/ambiente.ts';
 import { comTrava, idValido, lerEstado, listarEstados } from './engine/armazem.ts';
+import { montarEnvelope } from './engine/envelope.ts';
 import { ErroDoMotor, guarda, infra, uso } from './engine/erros.ts';
 import { DO_EVENTO, gravarComTrilha, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
 import { Estado } from './schemas/estado.ts';
@@ -19,6 +20,7 @@ export const USO = {
   estado: 'estado <task_id>',
   abrir: 'abrir <task_id> --spec <caminho> --autorizacao "<frase>"',
   transicao: 'transicao <task_id> <evento> [--saida <arq>] [--pr <n>] [--rotina <r>] [--sessao "<s>"] [--frase "<dono>"] [--motivo "<m>"] [--manifesto <arq>] [--release <tag>]',
+  envelope: 'envelope <task_id>',
   listar: 'listar [--estado <E>]',
   validar: 'validar <arquivo> --schema <nome>',
 } as const;
@@ -93,6 +95,13 @@ const transicao: Rodar = async (args, amb) => {
   amb.saida(await transicionar(amb, idValido(id), evento.data, lidos.flags as Opcoes));
 };
 
+const envelope: Rodar = async (args, amb) => {
+  const [id] = lerArgs(args, 1, []).posicionais as [string];
+  const tarefa = lerEstado(amb.raiz, idValido(id));
+  if (!tarefa) throw uso(`tarefa ${id} não existe`);
+  amb.saida(JSON.stringify(await montarEnvelope(amb, tarefa), null, 2));
+};
+
 const listar: Rodar = (args, amb) => {
   const filtro = lerArgs(args, 0, ['estado']).flags.estado;
   if (filtro !== undefined && !Estado.safeParse(filtro).success) throw uso(`estado desconhecido ${filtro}`);
@@ -127,7 +136,7 @@ const validar: Rodar = (args, amb) => {
   amb.saida(`ok: ${nome}`);
 };
 
-const COMANDOS: Readonly<Record<Comando, Rodar>> = { estado, abrir, transicao, listar, validar };
+const COMANDOS: Readonly<Record<Comando, Rodar>> = { estado, abrir, transicao, envelope, listar, validar };
 
 const eComando = (nome: string): nome is Comando => Object.hasOwn(COMANDOS, nome);
 
