@@ -1,0 +1,19 @@
+{
+  "name": "luminaris-harness",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --import tsx --test \"__tests__/*.test.ts\"",
+    "schemas:gerar": "tsx schemas/gerar-json.ts",
+    "schemas:check": "tsx schemas/gerar-json.ts --check"
+  },
+  "dependencies": {
+    "tsx": "~4.21.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "^5.3.3"
+  }
+}
