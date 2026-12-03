@@ -77,7 +77,7 @@ caminhos não escolhidos).
    aprova por dia não foi medido.
 7. **Onde o dono aprova (dono, chat, 02/12, por questionário: "Só no chat da maestro").** O item `aprovar-merge` na fila
    do dono só informa e conta para o limite do item 2. O merge de PR vermelho sai só com a frase do dono no chat da
-   sessão da maestro; resposta escrita na fila não basta. **Emendado em 02/12/2026: a fila escrita passou a valer para a rotina do T3; ver §3-A abaixo.**
+   sessão da maestro; resposta escrita na fila não basta. **Emendado em 02/12/2026: a fila escrita passou a valer para a rotina do T3 (canal 1), a frase no chat segue valendo na maestro (canal 2) e o vermelho sem lote entra pela tabela do `maestro.md` (canal 3); os canais 1, 2 e 3 estão em vigor, ver §3-A abaixo.**
 
 ### 3-A. Emenda do item 7 (dono, chat com o Configurador T3, 02/12/2026)
 
@@ -107,11 +107,26 @@ rodada do §3 item 2 continua valendo.
 **Canal 2 — frase no chat da maestro.** Continua valendo na sessão da maestro do Desktop **enquanto essa sessão existir**.
 Quando o dono abolir o Desktop do projeto, a fila escrita (canal 1) é o único canal.
 
-**Canal 3 — vermelho sem lote.** *Fora desta emenda.* Depende da tabela de merge do `maestro.md` que o PR #1500 traz
-(vermelho de código com `lote: não`, PASS do revisor na ponta e CI verde entra sem nova frase, com base na frase do dono já
-citada em `D-2026-11-10-METODO-FABLE-5-2.md`, "Lista dura"). O #1500 estava aberto, não mergeado, quando esta emenda foi
-escrita; o Configurador T3 acrescenta o canal 3 depois, junto com a ressalva de que a exigência da frase do item 7 vale só
-para o PR que a tabela manda ao lote.
+**Canal 3 — vermelho de código sem lote (em vigor desde o merge do #1500, `ed061d48b`, 02/12/2026).** O PR vermelho de
+código que `scripts/classe-risco.mjs` imprime com `lote: não (entra com revisor PASS)` (fora da lista dura `LOTE_DURO`),
+com **PASS do `revisor-independente` na mesma ponta (SHA de cabeça), sem achado `A` aberto, CI verde, `MERGEABLE`, fora de
+draft e base `main`**, entra pela tabela de merge do passo 2 de `.claude/prompts/maestro.md` (linhas 34 a 45; a ação é a da
+linha 38) **sem nova frase do dono**. A base é a frase do dono já registrada em `D-2026-11-10-METODO-FABLE-5-2.md`, seção
+"Lista dura" (linha 75): "Todo vermelho de código com revisor PASS (até 3 rodadas) e CI verde entra sozinho." Valem pela
+mesma tabela, sem frase: o PR de fecho de `integration/<slug>` para `main` que sai `lote: não` com PASS em todo PR de fase
+(linha 43) e o PR de fase na integração com PASS (linha 42). Sem bloco do revisor na ponta, FAIL ou 3 rodadas sem PASS (linhas
+39 a 41), e todo PR com `lote: sim` (linhas 36 e 37) ou em pilha fora de integração (linha 45), **não** entram por este
+canal: vão ao lote.
+
+A exigência da frase do item 7 (canais 1 e 2) **vale só para o PR que a tabela manda ao lote**, o `lote: sim`; é o que diz
+o item "LOTE VERMELHO" do resumo da maestro (`maestro.md`, linhas 139 a 142). PR que a tabela manda mergear não vira item
+`aprovar-merge`, e não conta no limite de 5 do §3 item 2.
+
+**Quem executa o canal 3:** a maestro (Desktop), enquanto essa sessão existir, e só ela, porque a tabela é o passo 2 do
+`maestro.md`. A rotina "Merge do lote do dono" do T3 **não** mergeia por este canal: mergeia só pelo canal 1, até o dono
+mandar outra coisa. Quando o dono abolir o Desktop, quem passa a executar a tabela do passo 2 é decisão dele (nova frase):
+esta emenda não a atribui à rotina do T3. O canal 3 não altera o `CLAUDE.md` raiz, não cria gate nem hook, e a lista dura
+continua sendo a do `classe-risco.mjs`.
 
 **Registro.** Os 4 merges de 02/12/2026 às 19:30 UTC (#1444, #1402, #1409 e #1410) foram feitos pela rotina do T3 sob o
 canal 1, com confirmação do dono nesta data.
