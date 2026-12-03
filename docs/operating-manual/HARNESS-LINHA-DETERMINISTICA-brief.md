@@ -410,7 +410,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - alerta com pass@1 caindo 10 p.p. ou mais, ou mediana de tokens subindo 25% ou mais;
    - o alerta trava a promoção da mudança que o disparou.
 6. Deploy com rollback por tag (H4): `scripts/deploy/` novo.
-   - Cria `release-AAAAMMDD-HHMM`, confere o `/health` por 5 minutos e volta sozinho à tag anterior.
+   - Cria a tag `release-AAAAMMDD-HHMM`, confere o `/health` por 5 minutos e volta sozinho à tag anterior.
+   - Não escolhe o nome: recebe o do manifesto de release assinado (§4.9, emenda de 03/12).
    - Volta só o app.
    - **Insumo ausente:** o procedimento de deploy de hoje não está no repositório (§10).
 7. Restore periódico (H5): `server/scripts/restore-check.mjs`, ao lado do `db-backup.mjs`. Faz:
@@ -630,6 +631,29 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
   "gerado_em": "<ISO>",
   "assinatura": { "quem": "dono", "quando": "<ISO>", "sha256_manifesto": "<hex>", "frase": "<citação>" } }
 ```
+
+**Emenda de 2026-12-03 (`L-20261203-162316-3216`, opção (b); decidida pelo Configurador T3 por delegação do dono e
+registrada na fila do dono desse dia).** A tag só nasce no deploy (fase H item 6), depois do `pacote_pronto`.
+
+- `release` e `assinatura` são **opcionais** no manifesto da tarefa: gravam-se no `assinado` ou depois dele.
+- **Hash do manifesto da tarefa** (`sha256_manifesto`): SHA-256 do JSON canônico (chaves em ordem, sem espaço, UTF-8) de
+  **todos os campos menos `release` e `assinatura`**. Hoje entram `versao`, `task_id`, `spec_id`, `spec_hash`, `pr`,
+  `merge_sha`, `arquivos` e `gerado_em`; campo novo entra por padrão. Função única: `hashDoManifesto`
+  (`harness/schemas/manifesto.ts`).
+- **Manifesto de release** (F-HAR-8 a; contrato `harness/schemas/manifesto-release.ts`; lugar padrão
+  `evidence/<release>/release.json`):
+
+```json
+{ "versao": 1, "release": "release-AAAAMMDD-HHMM",
+  "tarefas": [{ "task_id": "L-…", "sha256_manifesto": "<hex>" }],
+  "gerado_em": "<ISO>",
+  "assinatura": { "quem": "dono", "quando": "<ISO>", "sha256_manifesto": "<hex>", "frase": "<citação>" } }
+```
+
+- O nome é **criado ao montar o pacote do release**, e o deploy usa o mesmo.
+- `assinatura` é opcional também aqui. O `sha256_manifesto` dela cobre o manifesto de release **menos `assinatura`** (o
+  nome `release` entra).
+- `assinado --release <tag>` confere o pacote e grava o `release` nas tarefas listadas.
 
 ### 4.10 Bordas (o formulário da skill)
 

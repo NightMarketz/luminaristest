@@ -8,6 +8,7 @@ import { Evento } from './evento.ts';
 import { InputEnvelope } from './input-envelope.ts';
 import { Limites } from './limites.ts';
 import { LinhaAuditoria } from './linha-auditoria.ts';
+import { ManifestoRelease } from './manifesto-release.ts';
 import { Manifesto } from './manifesto.ts';
 import { OutputEnvelope } from './output-envelope.ts';
 
@@ -22,6 +23,7 @@ export const ESQUEMAS: Readonly<Record<string, z.ZodType>> = {
   'linha-auditoria': LinhaAuditoria,
   limites: Limites,
   manifesto: Manifesto,
+  'manifesto-release': ManifestoRelease,
 };
 
 /**

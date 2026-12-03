@@ -10,7 +10,8 @@ import { Evento } from '../schemas/evento.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
 import { Limites } from '../schemas/limites.ts';
 import { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
-import { Manifesto } from '../schemas/manifesto.ts';
+import { hashDoManifestoDeRelease, ManifestoRelease } from '../schemas/manifesto-release.ts';
+import { hashDoManifesto, Manifesto } from '../schemas/manifesto.ts';
 import { OutputEnvelope } from '../schemas/output-envelope.ts';
 
 type Remendo = Record<string, unknown>;
@@ -114,13 +115,15 @@ contrato('Limites', Limites, limites, [
 const arquivo = { caminho: 'e2e/trace.zip', sha256, bytes: 0 };
 const assinatura = { quem: 'dono', quando, sha256_manifesto: sha256, frase: 'assino' };
 
-contrato('Manifesto', Manifesto, {
+const manifesto = {
   versao: 1, task_id: 'HARNESS', spec_id: 'docs/x-brief.md', spec_hash: sha256, pr: 1, merge_sha: sha1,
-  release: 'release-20261203-1200', arquivos: [arquivo], gerado_em: quando,
-}, [
+  arquivos: [arquivo], gerado_em: quando,
+};
+
+contrato('Manifesto', Manifesto, manifesto, [
   ['assinatura só depois de assinado, e do dono', { assinatura }, { assinatura: { ...assinatura, quem: 'motor' } }],
   ['assinatura cita a frase', { assinatura: undefined }, { assinatura: { ...assinatura, frase: '' } }],
-  ['release no formato', { release: 'release-20261231-2359' }, { release: 'v1' }],
+  ['release só existe depois de assinado; quando existe, segue o formato', { release: undefined }, { release: 'v1' }],
   ['merge_sha é sha1', { merge_sha: '0'.repeat(40) }, { merge_sha: sha256 }],
   ['caminho relativo à pasta de evidência', { arquivos: [{ ...arquivo, caminho: 'a..b/c' }] }, { arquivos: [{ ...arquivo, caminho: '../fora' }] }],
   ['caminho sem raiz', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, caminho: '/etc/x' }] }],
@@ -128,3 +131,39 @@ contrato('Manifesto', Manifesto, {
   ['hash de arquivo é sha256', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, sha256: sha1 }] }],
   ['bytes não negativo', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, bytes: -1 }] }],
 ]);
+
+const noRelease = { task_id: 'HARNESS', sha256_manifesto: sha256 };
+
+contrato('ManifestoRelease', ManifestoRelease, { versao: 1, release: 'release-20261203-1200', tarefas: [noRelease], gerado_em: quando }, [
+  ['nome no formato', { release: 'release-20261231-2359' }, { release: 'v1' }],
+  ['nome obrigatório', { release: 'release-20261203-1200' }, { release: undefined }],
+  ['ao menos uma tarefa', { tarefas: [noRelease] }, { tarefas: [] }],
+  ['tarefa não se repete', { tarefas: [noRelease, { ...noRelease, task_id: 'OUTRA' }] }, { tarefas: [noRelease, noRelease] }],
+  ['tarefa traz o hash do manifesto dela', { tarefas: [noRelease] }, { tarefas: [{ task_id: 'HARNESS' }] }],
+  ['assinatura do dono', { assinatura }, { assinatura: { ...assinatura, quem: 'motor' } }],
+]);
+
+test('hash do manifesto da tarefa: gravar release e assinatura depois não o muda', () => {
+  const antes = hashDoManifesto(manifesto);
+  assert.equal(hashDoManifesto({ ...manifesto, release: 'release-20261203-1200', assinatura }), antes);
+});
+
+test('hash do manifesto da tarefa: todo outro campo entra, inclusive um estranho ao schema', () => {
+  const antes = hashDoManifesto(manifesto);
+  const outros: Remendo[] = [
+    { versao: 2 }, { task_id: 'OUTRA' }, { spec_id: 'docs/y-brief.md' }, { spec_hash: 'c'.repeat(64) }, { pr: 2 },
+    { merge_sha: 'd'.repeat(40) }, { arquivos: [] }, { arquivos: [{ ...arquivo, bytes: 1 }] },
+    { gerado_em: '2026-12-04T12:00:00.000Z' }, { extra: true },
+  ];
+  for (const remendo of outros) assert.notEqual(hashDoManifesto({ ...manifesto, ...remendo }), antes, JSON.stringify(remendo));
+});
+
+test('hash do manifesto da tarefa: a ordem das chaves não conta', () => {
+  assert.equal(hashDoManifesto(Object.fromEntries(Object.entries(manifesto).reverse())), hashDoManifesto(manifesto));
+});
+
+test('hash do manifesto de release: o nome entra, a assinatura não', () => {
+  const pacote = { versao: 1, release: 'release-20261203-1200', tarefas: [noRelease], gerado_em: quando };
+  assert.equal(hashDoManifestoDeRelease({ ...pacote, assinatura }), hashDoManifestoDeRelease(pacote));
+  assert.notEqual(hashDoManifestoDeRelease({ ...pacote, release: 'release-20261204-1200' }), hashDoManifestoDeRelease(pacote));
+});
