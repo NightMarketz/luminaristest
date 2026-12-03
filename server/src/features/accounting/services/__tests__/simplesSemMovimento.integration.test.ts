@@ -58,4 +58,31 @@ describe('L-20261127-075358-b535 — PA sem receita no Simples (Res. CGSN 140 ar
       alertas: a.alertas.map((x: { codigo: string }) => x.codigo).filter((c: string) => c === 'ATIVIDADE_SEM_ANEXO' || c === 'RBT12_INCOMPLETO'),
     }).toEqual({ rbt12Cents: 59_000_000, totalCalculadoCents: 0, alertas: [] });
   });
+
+  // A1 da revisão de 03/12 (#1455): "sem receita" se decide pela receita do PA, não pela lista de atividades vazia. Art. 22
+  // caput: o valor devido sai da alíquota efetiva "sobre a receita bruta total mensal". Os dois casos gravam estado em 2026-07
+  // e por isso vêm depois do caso sem receita.
+  const calcularERegistrar = async (numeroDocumento: string) => {
+    const calc = await request(app).post('/api/accounting/simples/apuracoes/2026-07/calcular').set(authHeader(user)).send({ unitId: UNIT });
+    expect(calc.status).toBe(200);
+    const das = await request(app).put('/api/accounting/simples/apuracoes/2026-07/das').set(authHeader(user)).send({ unitId: UNIT, numeroDocumento, valorCents: 100, vencimento: '2026-08-20' });
+    const a = calc.body.data;
+    return {
+      rbt12Cents: a.rbt12Cents,
+      alertas: a.alertas.map((x: { codigo: string }) => x.codigo).filter((c: string) => c === 'ATIVIDADE_SEM_ANEXO' || c === 'RBT12_INCOMPLETO'),
+      das: [das.status, das.body.code ?? null],
+    };
+  };
+
+  it('A1 — receita do PA só no histórico (sem linha no subrazão) ⇒ ATIVIDADE_SEM_ANEXO bloqueia o DAS, com o RBT12 mantido', async () => {
+    const h = await request(app).put('/api/accounting/simples/historico/2026-07').set(authHeader(user)).send({ unitId: UNIT, receitaBrutaCents: 5_000_000 });
+    expect(h.status).toBe(200);
+    expect(await calcularERegistrar('A1-COMPETENCIA')).toEqual({ rbt12Cents: 59_000_000, alertas: ['ATIVIDADE_SEM_ANEXO'], das: [400, 'VALIDATION_ERROR'] });
+  });
+
+  it('A1 — o mesmo no regime de caixa: a base recebida é zero, mas o PA tem receita declarada sem subrazão ⇒ bloqueia', async () => {
+    const perfil = await request(app).put('/api/accounting/company-fiscal-profile/2026').set(authHeader(user)).send({ unitId: UNIT, regime: 'SIMPLES', simplesRegimeApuracao: 'CAIXA', simplesCaixaPrazoCartaoDebitoDias: 1, simplesCaixaPrazoCartaoCreditoDias: 30 });
+    expect(perfil.status).toBe(200);
+    expect(await calcularERegistrar('A1-CAIXA')).toEqual({ rbt12Cents: 59_000_000, alertas: ['ATIVIDADE_SEM_ANEXO'], das: [400, 'VALIDATION_ERROR'] });
+  });
 });
