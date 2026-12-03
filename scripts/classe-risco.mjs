@@ -212,6 +212,12 @@ export const LOTE_DURO = [
   ['**/CLAUDE.md', 'regra de agente'],
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
+  // Linha determinística (F3; caminho do MERGE_QUEUE fixado no ADR-HARNESS §5): o que decide o merge e o que o motor
+  // pode tocar só o dono mergeia.
+  ['harness/hooks/**', 'hooks do motor'],
+  ['harness/paths.json', 'caminhos e allowlist de shell do motor'],
+  ['harness/limits.json', 'limites do motor'],
+  ['harness/engine/merge-queue*', 'código do motor que decide MERGE_QUEUE'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // Arquivo sensível (guarda de varredura, classe-risco.test.mjs, MR-10) que um humano leu e decidiu deixar FORA da lista
