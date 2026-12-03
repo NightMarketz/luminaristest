@@ -12,7 +12,7 @@ atualizado: "2026-12-03"
 **Estado:** `decided`  
 **Autorização:** dono, chat, 2026-12-03 (as duas falas abaixo)  
 **Depende de:** —  
-**Desbloqueia:** — (a integração ainda não tem nó nem BRIEF; abrir exige "executa" do dono)  
+**Desbloqueia:** [[BOTADMIN-SYNC]] (planejado em 03/12; implementar exige "executa" do dono)  
 **Lacuna:** `L-20261203-133547-9540`
 
 ## Decisão
@@ -37,6 +37,10 @@ O Luminaris não constrói agendamento online nem lembrete/WhatsApp próprios.
 
 Cada item é pergunta do BRIEF da integração; nenhum é escolha de rotina sem passar por lá.
 
+**Decididos depois, no mesmo dia:** os itens abaixo viraram os forks de [[D-2026-12-03-BOTADMIN-FORKS]]. Nessa cédula o
+dono corrigiu o vocabulário: *escala* é do departamento pessoal; o horário livre e a marcação para cliente são do
+BotAdmin. A tabela acima e o texto abaixo ficam como foram escritos.
+
 - Recepção que marca ou altera **pela tela do Luminaris**: pede ao BotAdmin e espera a resposta, ou grava local e
   sincroniza depois. E o que acontece com o BotAdmin fora do ar.
 - Cliente que chega pelo WhatsApp: o cadastro nasce no BotAdmin e como entra no Luminaris.
@@ -54,6 +58,15 @@ Cada item é pergunta do BRIEF da integração; nenhum é escolha de rotina sem 
   agendas divergem. Se o BotAdmin gerencia, essas checagens não podem vetar a linha sincronizada. O defeito já na caixa
   de `noOverlap` contar agendamento cancelado passa a impedir a sincronização: o BotAdmin libera o horário, o Luminaris
   não.
+
+## Correção de 2026-12-03 (mesma sessão, depois de ler o código)
+
+O item "Restrição que pesa nesse item" acima estava grande demais. Verificado: escrita **de sistema** pula `noOverlap`,
+`immutableAfter` e `lifecycle` (`DynamicTableService.ts`), e o gate de escala do PR 1432 sai quando `ctx.isSystem`
+(`origin/escala-base/pr-3`, `AppointmentsPlugin.assertWithinAvailability`). Se a cópia gravar como sistema, esses não a
+recusam, e o defeito do `noOverlap` com cancelado não impede a sincronização. O que ainda recusa na `main` é a checagem
+antiga de `workSchedule`. O desenho é o fork F-IB-7 do
+[`PRE-ADR-INTEGRA-BOTADMIN`](../../adr/PRE-ADR-INTEGRA-BOTADMIN.md); o nó é [[BOTADMIN-SYNC]].
 
 ## Restrição que continua valendo
 
