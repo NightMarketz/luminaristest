@@ -114,7 +114,7 @@ CICLO
    - Antes de despachar lacuna, leia `lacunas.mjs pulso --rotina maestro` (D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE; mecânica em
      OPS-007 de `.claude/skills/_OPERATING-GATES.md`): linha `LOTE … SO-DRENA` → não abra sessão nova de lacuna, só corrija
      ou integre o que já está na fila; `SESSOES HOJE 8/8` → pare de abrir sessão de lacuna hoje.
-   - Antes de abrir a sessão, `lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina maestro --sessao "<sessão>"`
+   - Antes de abrir a sessão (lacuna no motor: passo 3c), `lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina maestro --sessao "<sessão>"`
      (`set --estado em-sessao` é recusado sem posse). Saiu com **0** → abra a sessão. **3** (posse viva de outra rotina) →
      pule a lacuna. **4** (teto de 3 despachos; o script já a levou a `com-dono`) → não abra e escreva o item na fila do
      dono. Sessão que não abriu → `lacunas.mjs soltar <id>`. No brief, os ids, a autorização
@@ -122,6 +122,25 @@ CICLO
      Ordem: achado do caminho antes de achado de rodada (`--rodada`); defeito antes de débito; lacuna com
      `arquivoForaDaCheckout` ou em código de PR não mergeado espera a branch de origem. PR aberto → `em-pr --pr <n>`.
      As linhas novas vão à seção "Lacunas da caixa" do GAP-MAP no seu PR só de docs do dia.
+
+3c. Estado no motor (nó HARNESS, ADR-HARNESS §2.2). Tarefa nova que tem BRIEF e `write_set` (nó de PR único, ou lacuna
+   cujo campo `no` aponta um nó) tem o estado decidido pelo motor: nos passos 2, 3 e 3b, registre cada passo dela com
+   `npx tsx harness/cli.ts transicao <id> <evento>`. Você continua despachando e mergeando pelas tabelas; o motor não
+   faz nenhum dos dois. Em voo (sessão aberta ou PR publicado antes desta regra), nó com vários PRs de fase e lacuna sem
+   BRIEF ou sem nó terminam pelo método de hoje, sem importação para o motor.
+   - Antes de abrir a sessão: `abrir <id> --spec <BRIEF> --autorizacao "<frase>"`, `transicao <id> spec_entregue`,
+     `plano_aprovado` e `despacho --rotina maestro --sessao "<sessão>"`. Numa lacuna o `despacho` faz o `tomar`: não
+     chame `lacunas.mjs tomar` nem `set --estado em-sessao` para ela. Saiu com **0** → abra a sessão; outro código → não
+     abra, leia a linha `RECUSA` (**4**: item na fila do dono). Sessão que não abriu: lacuna → `lacunas.mjs soltar <id>`,
+     e o próximo `despacho` retoma a tentativa.
+   - O brief da sessão leva a saída de `harness/cli.ts envelope <id>` e pede o Output Envelope
+     (`harness/schemas/output-envelope.ts`) em `.harness/saida/<tentativa>.json`, na worktree dela.
+   - Ao voltar: `saida_lida --saida <arquivo>` (sem arquivo: sem `--saida`, depois de vencida a posse); depois
+     `ci_verde` ou `ci_vermelho`, `revisao_pass --saida <arquivo>` ou `revisao_reprova`, `merge_observado`, e
+     `e2e_ok --saida <arquivo>` ou `e2e_falhou --motivo "…"`. Fora do caminho: `ambiguidade --saida`, `limite`,
+     `pr_fechado --motivo`.
+   - Resposta do dono: `dono_libera` ou `dono_cancela`, com `--frase "<a dele>" --sessao "<sessão>"`. Ao liberar uma
+     lacuna, devolva-a também na caixa (`set <id> --estado aberta`, ou `em-pr --pr <n>`): o motor não faz isso.
 
 4. Enquanto as sessões trabalham, não faça polling: você é retomada quando elas terminam. Ao voltar, vá ao passo 1.
 

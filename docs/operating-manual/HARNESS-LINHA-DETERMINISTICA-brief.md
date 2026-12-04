@@ -211,8 +211,12 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 9. Emenda do `maestro.md` (B9 b):
    - o passo que hoje decide estado passa a chamar `npx tsx harness/cli.ts transicao …`;
    - a maestro continua despachando e mergeando pela tabela;
-   - tarefa que já estava em voo antes da fase B termina pelo método de hoje, sem importação para o motor. **Escolha
-     de rotina, declarar no PR.**
+   - tarefa que já estava em voo antes da fase B (sessão aberta ou PR publicado antes da regra) termina pelo método de
+     hoje, sem importação para o motor. **Escolha de rotina, declarar no PR.**
+   - nó com vários PRs de fase e lacuna sem BRIEF ou sem nó, mesmo em tarefa nova, também terminam pelo método de hoje,
+     sem importação. **Decisão do dono (03/12, L-20261203-182005-b312, opção (b) em passos), exceção provisória**, com
+     duas saídas: "uma tarefa por PR de fase" entra em PR próprio antes do fecho `integration/harness` → `main`; a
+     lacuna sem BRIEF ou sem nó é planejada junto e entra antes de a maestro LLM sair (§6 item 7).
 10. Detector (F-HAR-1 = a):
     - `harness/detect/estado.mjs`, só com módulos `node:`. Lê o diretório de estado e imprime `MUDOU <motivo>` ou
       `SEM_MUDANCA` (§4.8).
@@ -410,7 +414,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - alerta com pass@1 caindo 10 p.p. ou mais, ou mediana de tokens subindo 25% ou mais;
    - o alerta trava a promoção da mudança que o disparou.
 6. Deploy com rollback por tag (H4): `scripts/deploy/` novo.
-   - Cria `release-AAAAMMDD-HHMM`, confere o `/health` por 5 minutos e volta sozinho à tag anterior.
+   - Cria a tag `release-AAAAMMDD-HHMM`, confere o `/health` por 5 minutos e volta sozinho à tag anterior.
+   - Não escolhe o nome: recebe o do manifesto de release assinado (§4.9, emenda de 03/12).
    - Volta só o app.
    - **Insumo ausente:** o procedimento de deploy de hoje não está no repositório (§10).
 7. Restore periódico (H5): `server/scripts/restore-check.mjs`, ao lado do `db-backup.mjs`. Faz:
@@ -482,6 +487,9 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 1. Os critérios do §6, todos com prova.
 2. Tag `pre-harness-AAAAMMDD` antes do merge (K4).
 3. O PR de fecho vai ao lote do dono (lista dura) com o pacote de evidência do próprio programa.
+4. As duas saídas da exceção provisória do motor (fase B, item 9; L-20261203-182005-b312), cada uma no seu prazo: "uma
+   tarefa por PR de fase" entra em PR próprio antes do fecho; "lacuna sem BRIEF ou sem nó" é planejada junto, entra
+   antes de a maestro LLM sair (§6 item 7) e **não é trava do fecho**.
 
 ## 4. Contratos esboçados
 
@@ -548,10 +556,13 @@ export const InputEnvelope = z.object({
 
 ### 4.4 `OutputEnvelope` (C3, F-HAR-5)
 
+- 2026-12-03 (correção do PR #1515, achado A4, L-20261203-213346-abd1; opção (a) decidida pelo Configurador T3 por delegação do dono): `papel` é campo obrigatório, com o enum de `role` do §4.3, e `revisao_pass` só aceita `revisor-independente`. Limite: o campo é declarado por quem escreve o envelope; barra engano, não fraude.
+
 ```ts
 export const OutputEnvelope = z.object({
   versao: z.literal(1),
   task_id: z.string(), attempt: z.number().int().min(1),
+  papel: InputEnvelope.shape.role,
   codigo_declarado: CodigoSaida,
   branch: z.string(), head_sha: z.string().regex(/^[0-9a-f]{40}$/).optional(),
   pr: z.number().int().optional(),
@@ -565,6 +576,8 @@ export const OutputEnvelope = z.object({
 
 ### 4.5 `EstadoTarefa` e `LinhaAuditoria` (C5, G6)
 
+- 2026-12-03 (correção do PR #1515, achados A1 e A4): cada item de `saidas` guarda o `evento` que consumiu o Output Envelope. Envelope que já está em `saidas` tem só dois desfechos: sai 0, nada gravado, se for o envelope que a última transição da tarefa consumiu e a tarefa continuar no estado que ela deixou (repetição, §4.10, no mesmo estado de destino). O motor o reconhece sem campo novo: foi este evento que o consumiu, a última transição é este evento e o `para` dela é o estado atual, ele é o último item de `saidas` e a linha dessa transição não é a da sessão morta (`sem_envelope`). Em todos os outros casos, inclusive com o mesmo evento, sai 3 ("o Output Envelope já foi consumido por `<evento>`"), nada gravado nem contado. Envelope consumido nunca é reavaliado pelas guardas. No destino de `limite`, `ambiguidade`, `revisao_pass` e `e2e_ok` o 0 sai antes de o envelope ser lido, e essa regra não chega a ser aplicada.
+
 ```ts
 export const EstadoTarefa = z.object({
   versao: z.literal(1), task_id: z.string(), tipo: z.enum(['lacuna', 'no']),
@@ -572,7 +585,7 @@ export const EstadoTarefa = z.object({
   autorizacao: z.string().min(1),
   attempt: z.number().int().min(0), rodada_revisao: z.number().int().min(0),
   pr: z.number().int().optional(), head_sha: z.string().optional(), release: z.string().optional(),
-  saidas: z.array(z.object({ attempt: z.number().int(), sha256: z.string(), codigo_declarado: CodigoSaida })),
+  saidas: z.array(z.object({ attempt: z.number().int(), evento: Evento, sha256: z.string(), codigo_declarado: CodigoSaida })),
   atualizado_em: z.string().datetime(),
 });
 export const LinhaAuditoria = z.object({
@@ -631,11 +644,36 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
   "assinatura": { "quem": "dono", "quando": "<ISO>", "sha256_manifesto": "<hex>", "frase": "<citação>" } }
 ```
 
+**Emenda de 2026-12-03 (`L-20261203-162316-3216`, opção (b); decidida pelo Configurador T3 por delegação do dono e
+registrada na fila do dono desse dia).** A tag só nasce no deploy (fase H item 6), depois do `pacote_pronto`.
+
+- `release` e `assinatura` são **opcionais** no manifesto da tarefa: gravam-se no `assinado` ou depois dele.
+- **Hash do manifesto da tarefa** (`sha256_manifesto`): SHA-256 do JSON canônico (chaves em ordem, sem espaço, UTF-8) de
+  **todos os campos menos `release` e `assinatura`**. Hoje entram `versao`, `task_id`, `spec_id`, `spec_hash`, `pr`,
+  `merge_sha`, `arquivos` e `gerado_em`; campo novo entra por padrão. Função única: `hashDoManifesto`
+  (`harness/schemas/manifesto.ts`).
+- **Manifesto de release** (F-HAR-8 a; contrato `harness/schemas/manifesto-release.ts`; lugar padrão
+  `evidence/<release>/release.json`):
+
+```json
+{ "versao": 1, "release": "release-AAAAMMDD-HHMM",
+  "tarefas": [{ "task_id": "L-…", "sha256_manifesto": "<hex>" }],
+  "gerado_em": "<ISO>",
+  "assinatura": { "quem": "dono", "quando": "<ISO>", "sha256_manifesto": "<hex>", "frase": "<citação>" } }
+```
+
+- O nome é **criado ao montar o pacote do release**, e o deploy usa o mesmo.
+- `assinatura` é opcional também aqui. O `sha256_manifesto` dela cobre o manifesto de release **menos `assinatura`** (o
+  nome `release` entra).
+- `assinado --release <tag>` confere o pacote e grava o `release` no **estado** das tarefas listadas (`EstadoTarefa.release`).
+  Gravar a assinatura (e o `release`) no manifesto da tarefa é a fase G, item 4.
+
 ### 4.10 Bordas (o formulário da skill)
 
 | Borda | Regra |
 |---|---|
 | **Dado antigo** | Estado com `versao` menor migra na leitura. Tarefa em voo antes da fase B termina pelo método de hoje, sem importação |
+| **Fora do motor (provisório)** | Nó com vários PRs de fase e lacuna sem BRIEF ou sem nó, mesmo novos, terminam pelo método de hoje, sem importação. Decisão do dono (03/12, L-20261203-182005-b312, opção (b) em passos). Saídas: "uma tarefa por PR de fase" em PR próprio antes do fecho `integration/harness` → `main`; lacuna sem BRIEF ou sem nó planejada junto, antes de a maestro LLM sair (§6 item 7) |
 | **Repetição** | O mesmo evento no mesmo destino é idempotente (0, sem linha nova). O mesmo Output Envelope lido 2 vezes: compara o `sha256` e não conta tentativa |
 | **Concorrência** | Trava `wx` por tarefa. Duas rotinas na mesma tarefa: a segunda sai 1 sem gravar. A trava de processo morto é retomada |
 | **Uso errado** | Saída 2, com uma linha de uso |
