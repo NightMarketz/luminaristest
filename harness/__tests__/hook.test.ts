@@ -300,3 +300,39 @@ test('como processo: 0 segue, 2 bloqueia com motivo, e falha interna também sai
   writeFileSync(join(base, 'gitdir', 'HEAD'), 'ref: refs/heads/t3/ligada\n');
   assert.equal(rodar(comando('git push --force-with-lease origin t3/ligada', ligada), ligada).status, 0);
 });
+
+test('Read e Grep em caminho de segredo são barrados, com ou sem envelope; o exemplo e o resto seguem', () => {
+  for (const env of [null, IMPL]) {
+    for (const file_path of ['server/.env', 'my-app/.env.local', 'SERVER/.ENV', '.env.production', 'certs/a.pem', 'x/y.pfx',
+      join(raiz, 'server', '.env'), 'harness/../server/.env', 'server/.env.', 'server\\.env']) {
+      assert.match(usar('Read', { file_path }, env) ?? '', /caminho de segredo/, file_path);
+    }
+    for (const file_path of ['server/.env.example', 'my-app/.env.example', 'server/src/env.ts', 'docs/a.md', join(base, 'fora.txt')]) {
+      assert.equal(usar('Read', { file_path }, env), null, file_path);
+    }
+  }
+  assert.ok(usar('Read', {}));
+});
+
+test('Grep: path de segredo ou glob que alcança segredo é barrado; filtro comum segue', () => {
+  assert.match(usar('Grep', { pattern: 'KEY', path: 'server/.env' }) ?? '', /caminho de segredo/);
+  for (const glob of ['.env', '.env*', '**/.env', 'server/.env.local', '*', '**/*', 'server/**', '*.pem', '**/*.{pfx,p12}',
+    '*.{ts,env}', '*.ts .env', '*.ts,*.key', '*.local', '.E?V', '**/.[e]nv']) {
+    assert.match(usar('Grep', { pattern: 'KEY', glob }) ?? '', /alcança arquivo de segredo/, glob);
+  }
+  for (const glob of ['*.ts', '**/*.{ts,tsx}', '**/*.test.*', '*.json', '.env.example', '**/.env.example', '!*.ts', 'src/*.md']) {
+    assert.equal(usar('Grep', { pattern: 'KEY', glob }), null, glob);
+  }
+  assert.equal(usar('Grep', { pattern: '\\.env', path: 'harness' }), null);
+  // Glob só lista nomes
+  assert.equal(usar('Glob', { pattern: '**/.env*' }), null);
+});
+
+test('pelo stdin: Read de segredo sai 2', () => {
+  const r = spawnSync(process.execPath, [fileURLToPath(url)], {
+    input: JSON.stringify({ cwd: raiz, tool_name: 'Read', tool_input: { file_path: join(raiz, 'server', '.env') } }),
+    encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: raiz },
+  });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /BLOQUEADO pelo harness/);
+});

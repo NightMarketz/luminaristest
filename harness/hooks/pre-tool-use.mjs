@@ -3,7 +3,7 @@
 // sai 2. NÃO está ligado: ligar é o colar do dono no fim da fase E-1.
 //
 // Duas camadas:
-//   - valem sempre: caminho de segredo, comando barrado (D3) e `.harness/entrada.json` (quem grava é o motor);
+//   - valem sempre: caminho de segredo (escrita, `Read`, `Grep` e argumento de shell), comando barrado (D3) e `.harness/entrada.json` (quem grava é o motor);
 //   - valem só com o Input Envelope da sessão (`<raiz>/.harness/entrada.json`): `allowed_paths`/`forbidden_paths` na
 //     escrita e a allowlist de shell do papel (`harness/paths.json`).
 //
@@ -896,6 +896,41 @@ function decidirShell(comando, dialeto, ctx) {
   return avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
 }
 
+// ───────────────────────────── leitura ─────────────────────────────
+
+// Nomes contra os quais o `glob` do Grep é provado. `.env.test.local` fica de fora para a busca em `*.test.*` seguir.
+const AMOSTRAS_DE_BUSCA = [...AMOSTRAS.filter((a) => a !== '.env.test.local'),
+  'x.pfx', 'x.p12', 'x.pem', 'x.key', 'x.crt', 'x.cer'];
+
+/** O `--glob` do ripgrep vence o `.gitignore`: um glob que casa o nome de um segredo o traz para a busca. */
+function globAlcancaSegredo(glob, paths) {
+  const padroes = glob.split(/\s+/).flatMap((g) => (g.includes('{') ? [g] : g.split(',')));
+  return padroes.filter((g) => g !== '' && !g.startsWith('!')).flatMap((g) => chaves(g)).some((g) => {
+    const nome = g.replace(/\\/g, '/').split('/').pop();
+    if (!/[*?[]/.test(nome)) return ehSegredo(normalizar(g), paths);
+    const re = nome.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.');
+    try {
+      const regex = new RegExp(`^${re}$`, 'i');
+      return AMOSTRAS_DE_BUSCA.some((a) => regex.test(a));
+    } catch {
+      return true;
+    }
+  });
+}
+
+/** `Read` e `Grep` abrem conteúdo. `Glob` só lista nomes e segue. */
+function decidirLeitura(nome, dados, ctx) {
+  const alvo = nome === 'Read' ? dados.file_path : dados.path;
+  if (typeof alvo === 'string' && alvo !== '') {
+    const abs = normalizar(alvo, ctx.cwd);
+    if (ehSegredo(abs, ctx.paths) || ehSegredo(real(abs), ctx.paths)) return `${alvo} é caminho de segredo (D1)`;
+  } else if (nome === 'Read') return 'leitura sem caminho: o hook não consegue conferir';
+  if (nome === 'Grep' && typeof dados.glob === 'string' && globAlcancaSegredo(dados.glob, ctx.paths)) {
+    return `o glob "${dados.glob}" alcança arquivo de segredo (D1): filtre pela extensão ou use path`;
+  }
+  return null;
+}
+
 // ───────────────────────────── decisão e entrada ─────────────────────────────
 
 const ESCRITA = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -906,6 +941,7 @@ export function decidir(entrada, ctx) {
   const nome = entrada?.tool_name;
   const dados = entrada?.tool_input ?? {};
   if (ESCRITA.has(nome)) return decidirEscrita(dados.file_path ?? dados.notebook_path, ctx);
+  if (nome === 'Read' || nome === 'Grep') return decidirLeitura(nome, dados, ctx);
   if (nome === 'Monitor' && dados.command === undefined) return null;
   if (SHELL.has(nome)) return decidirShell(dados.command, nome === 'PowerShell' ? 'pwsh' : 'bash', ctx);
   return null;
