@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -158,6 +158,64 @@ test('--gravar recusado não grava nada, nem toca o que já estava lá', async (
   await recusas();
   assert.equal(readFileSync(arquivo, 'utf8'), 'anterior');
   assert.deepEqual(readdirSync(join(m.repo, '.harness')), ['entrada.json']);
+});
+
+test('--gravar não troca o envelope de outra task_id; ausente, ilegível ou da mesma task ele grava', async () => {
+  const m = preparado();
+  m.travar();
+  const arquivo = join(m.repo, '.harness', 'entrada.json');
+  const grava = () => m.rodar('envelope', NO, '--gravar');
+  const montado = JSON.parse((await m.rodar('envelope', NO)).saida);
+
+  // envelope válido de outra tarefa, ou sem task_id: recusa com 3 e o arquivo fica byte a byte
+  for (const outro of [{ ...montado, task_id: 'OUTRA' }, { ...montado, task_id: undefined }]) {
+    const antes = JSON.stringify({ ...outro, allowed_paths: ['server/**'] });
+    escrever(m.repo, '.harness/entrada.json', antes);
+    const r = await grava();
+    assert.equal(r.codigo, 3, r.erro);
+    assert.match(r.erro, /não troca o envelope de outra task_id/);
+    assert.equal(readFileSync(arquivo, 'utf8'), antes);
+    assert.deepEqual(readdirSync(join(m.repo, '.harness')), ['entrada.json']);
+  }
+
+  // quem está de fora troca de tarefa de propósito apagando o arquivo
+  rmSync(arquivo);
+  assert.equal((await grava()).codigo, 0);
+  // ausente (acima), mesma task, e o que o hook não lê como envelope: grava
+  for (const antes of [null, 'anterior', '{', '{"role":"implementador"}', JSON.stringify({ ...montado, task_id: 'OUTRA', invalido: 'x' })]) {
+    if (antes !== null) escrever(m.repo, '.harness/entrada.json', antes);
+    assert.equal((await grava()).codigo, 0, String(antes));
+    assert.deepEqual(hook.lerEnvelope(m.repo), montado, String(antes));
+  }
+});
+
+test('envelope ilegível: o hook segue fechado, manda parar e reportar, e a regravação de fora destrava', async () => {
+  const m = preparado();
+  m.travar();
+  const usar = (tool_name: string, tool_input: Record<string, unknown>) => hook.decidir(
+    { tool_name, tool_input },
+    { raiz: m.repo, cwd: m.repo, branch: 't3/minha', envelope: hook.lerEnvelope(m.repo), paths: PATHS },
+  );
+  escrever(m.repo, '.harness/entrada.json', '{');
+  const tentativas: [string, Record<string, unknown>][] = [
+    ['Write', { file_path: 'app/demo.ts' }], ['Write', { file_path: '.harness/entrada.json' }],
+    ['Edit', { file_path: '.harness/entrada.json' }], ['Bash', { command: `npx tsx harness/cli.ts envelope ${NO} --gravar` }],
+    ['Bash', { command: 'rm .harness/entrada.json' }], ['Bash', { command: 'git status' }],
+    ['PowerShell', { command: 'Remove-Item .harness/entrada.json' }], ['Monitor', { command: 'git status' }],
+  ];
+  for (const [ferramenta, entrada] of tentativas) {
+    const motivo = usar(ferramenta, entrada) ?? '';
+    assert.notEqual(motivo, '', `${ferramenta} ${JSON.stringify(entrada)}`);
+    // o despacho não grava o envelope: nenhuma mensagem manda esperar por ele
+    assert.doesNotMatch(motivo, /o despacho regravar|gravado pelo despacho/, motivo);
+  }
+  for (const [ferramenta, entrada] of [tentativas[0], tentativas[3]] as [string, Record<string, unknown>][]) {
+    assert.match(usar(ferramenta, entrada) ?? '', /pare e reporte.*de fora.*envelope <id> --gravar/i, ferramenta);
+  }
+  // de fora da sessão (sem o hook), o mesmo comando grava por cima do arquivo ilegível
+  assert.equal((await m.rodar('envelope', NO, '--gravar')).codigo, 0);
+  assert.equal(usar('Write', { file_path: 'app/demo.ts' }), null);
+  assert.match(usar('Write', { file_path: '.harness/entrada.json' }) ?? '', /envelope <id> --gravar.*a sessão não escreve nele/);
 });
 
 test('nota sem frontmatter não derruba o plano; frontmatter quebrado recusa; nó ausente não libera escopo', async () => {

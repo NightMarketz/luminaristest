@@ -78,11 +78,30 @@ export async function remontarEnvelope(amb: Ambiente, taskId: string, specId: st
 }
 
 /**
- * Grava o envelope na raiz da worktree em que o comando rodou, onde o hook de pré-uso o lê. Quem pede é a própria sessão,
- * como 1º passo (L-20261204-010224-649b, opção a): o `despacho` roda antes de a worktree dela existir.
+ * A `task_id` do envelope já gravado, pela leitura do próprio hook. `undefined` = não há envelope que o hook aceite
+ * (ausente ou ilegível), e gravar é o conserto.
  */
-export function gravarEnvelope(amb: Ambiente, envelope: InputEnvelope): string {
+async function tarefaDoEnvelopeGravado(repo: string): Promise<{ task_id: unknown } | undefined> {
+  const hook = (await import(new URL('../hooks/pre-tool-use.mjs', import.meta.url).href)) as { lerEnvelope?: unknown };
+  if (typeof hook.lerEnvelope !== 'function') throw infra('harness/hooks/pre-tool-use.mjs não exporta lerEnvelope');
+  const lido = (hook.lerEnvelope as (raiz: string) => { task_id?: unknown; invalido?: unknown } | null)(repo);
+  return lido && !lido.invalido ? { task_id: lido.task_id } : undefined;
+}
+
+/**
+ * Grava o envelope na raiz da worktree em que o comando rodou, onde o hook de pré-uso o lê. Quem pede é a própria sessão,
+ * como 1º passo (L-20261204-010224-649b, opção a): o `despacho` roda antes de a worktree dela existir. Por isso não troca
+ * o envelope de outra `task_id`: a sessão não alarga o próprio escopo pedindo o de outra tarefa. A guarda depende do hook,
+ * que não deixa a sessão apagar o arquivo; trocar de tarefa é apagá-lo de fora e gravar de novo.
+ */
+export async function gravarEnvelope(amb: Ambiente, envelope: InputEnvelope): Promise<string> {
   const destino = join(amb.repo, '.harness', 'entrada.json');
+  const atual = await tarefaDoEnvelopeGravado(amb.repo);
+  if (atual && atual.task_id !== envelope.task_id) {
+    const outra = typeof atual.task_id === 'string' ? atual.task_id : '(sem task_id)';
+    throw guarda(`${destino} é o envelope de ${outra}: --gravar não troca o envelope de outra task_id. `
+      + 'Pare e reporte; quem despachou apaga o arquivo, de fora da sessão, e grava de novo');
+  }
   const gravacao = prepararGravacao(destino, envelope);
   try {
     gravacao.publicar();

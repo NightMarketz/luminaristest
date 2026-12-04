@@ -112,7 +112,7 @@ const envelope: Rodar = async (args, amb) => {
   const tarefa = lerEstado(amb.raiz, idValido(id));
   if (!tarefa) throw uso(`tarefa ${id} não existe`);
   const montado = await montarEnvelope(amb, tarefa);
-  amb.saida(gravar ? `${id}: envelope gravado em ${gravarEnvelope(amb, montado)}` : JSON.stringify(montado, null, 2));
+  amb.saida(gravar ? `${id}: envelope gravado em ${await gravarEnvelope(amb, montado)}` : JSON.stringify(montado, null, 2));
 };
 
 const listar: Rodar = (args, amb) => {

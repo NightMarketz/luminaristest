@@ -83,16 +83,21 @@ export function ehSegredo(caminho, paths) {
 
 const ehEntrada = (rel) => rel !== null && rel.toLowerCase() === '.harness/entrada.json';
 
+const ENTRADA_E_DO_MOTOR = '.harness/entrada.json é gravado pelo motor (envelope <id> --gravar); a sessão não escreve nele';
+// Com o arquivo ilegível a sessão não tem saída própria: só quem a despachou regrava, sem o hook no caminho.
+const ilegivel = (motivo, efeito) => `Input Envelope ilegível (${motivo}): ${efeito}. Pare e reporte: quem despachou regrava de fora, `
+  + 'com `harness/cli.ts envelope <id> --gravar` nesta worktree';
+
 function decidirEscrita(bruto, ctx) {
   if (typeof bruto !== 'string' || bruto === '') return 'escrita sem caminho: o hook não consegue conferir';
   const abs = normalizar(bruto, ctx.cwd);
   const destino = real(abs);
   if (ehSegredo(abs, ctx.paths) || ehSegredo(destino, ctx.paths)) return `${bruto} é caminho de segredo (D1)`;
   const rels = [relativo(abs, ctx.raiz), relativo(destino, real(normalizar(ctx.raiz)))];
-  if (rels.some(ehEntrada)) return '.harness/entrada.json é gravado pelo despacho do motor; a sessão não escreve nele';
+  if (rels.some(ehEntrada)) return ENTRADA_E_DO_MOTOR;
   const envelope = ctx.envelope;
   if (envelope === null) return null;
-  if (envelope.invalido) return `Input Envelope ilegível (${envelope.invalido}): nada é escrito até o despacho regravar`;
+  if (envelope.invalido) return ilegivel(envelope.invalido, 'nada é escrito');
   if (rels.some((r) => r === null)) return `${bruto} está fora da worktree`;
   const papel = ctx.paths.papeis[envelope.role];
   if (!papel) return `o papel "${envelope.role}" não tem entrada em harness/paths.json: não escreve`;
@@ -784,7 +789,7 @@ function executar(ws, st, redirs = []) {
   if (REDE.has(prog)) return `${prog} é barrado (D3)`;
   if (GRAVADORES.has(prog)) {
     const alvo = args.find((w) => ehEntrada(relativo(normalizar(w.t, st.cwd ?? st.ctx.raiz), st.ctx.raiz)));
-    if (alvo) return '.harness/entrada.json é gravado pelo despacho do motor';
+    if (alvo) return ENTRADA_E_DO_MOTOR;
   }
   if (APAGAR.has(prog)) return apagar(prog, args, st);
   if (prog === 'git') return git(args, st);
@@ -871,7 +876,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       if (r.op === '<<' || r.op === '<<<' || NADA.has(r.t.toLowerCase())) continue;
       if (apontaSegredo(r.t, st.ctx.paths)) return `"${r.t}" é caminho de segredo (D1)`;
       if (r.op.includes('>') && ehEntrada(relativo(normalizar(r.t, st.cwd ?? st.ctx.raiz), st.ctx.raiz))) {
-        return '.harness/entrada.json é gravado pelo despacho do motor';
+        return ENTRADA_E_DO_MOTOR;
       }
     }
     if (ws.length === 0) continue;
@@ -895,7 +900,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
 
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';
-  if (ctx.envelope?.invalido) return `Input Envelope ilegível (${ctx.envelope.invalido}): sem shell até o despacho regravar`;
+  if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
   const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, alvosDeFora: false, dialeto };
   return avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
 }
