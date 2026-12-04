@@ -9,11 +9,14 @@
 //
 // É trava contra engano e atalho, não é sandbox. Com envelope, o `npx` (e `bunx`, `npm exec`, `pnpm dlx`) só roda pacote
 // de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
-// nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Não pega: código dentro de
-// ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`, `npm run x`, binário plantado em `node_modules` dentro
-// do escopo), configuração do npm vinda de ambiente ou `.npmrc`, para qual banco o `prisma migrate dev` aponta,
-// ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do Windows e API .NET chamada do
-// PowerShell. Isolamento de verdade é o container do item 7.
+// nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
+// `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
+// `npm exec` e a atribuição de `npm_config_*`. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
+// cmd.exe relê a linha). Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
+// `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
+// (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd (L-20261204-224440-293a), para qual banco o
+// `prisma migrate dev` aponta, ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do
+// Windows e API .NET chamada do PowerShell. Isolamento de verdade é o container do item 7.
 //
 // Sem envelope, passam (medido com o hook como processo, só o texto): `GIT_DIR=`, `GIT_COMMON_DIR=`, `GIT_WORK_TREE=`
 // (prefixo, `export` ou `$env:`), `git --git-dir`, `git -C <pasta fora da worktree>` e `PATH=<pasta>:$PATH`. Apontados
@@ -746,6 +749,9 @@ function ambiente(nome, valor, st) {
   // Sem envelope, trocar HOME só pesa se um git rodar depois: `git()` recusa (L-20261204-035015-0c3b).
   if (ENV_DA_CONFIG_GLOBAL.test(nome)) st.trocas.configGlobal = nome;
   if (st.ctx.envelope && ENV_DO_MOTOR.test(nome)) st.trocas.motor = nome;
+  // `npm_config_call`, `npm_config_script_shell`, `npm_config_prefix`…: o npm/npx lê qualquer opção do ambiente, em
+  // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
+  if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
   if (st.ctx.envelope && /^NODE_OPTIONS$/i.test(nome)) {
     const fora = v === null ? [] : v.split(/\s+/).filter((t) => t && !OPCAO_INERTE_DO_NODE.test(t));
     return v === null || fora.length
@@ -1091,7 +1097,13 @@ function npm(args, st) {
     return posicionais(resto, NPM_COM_VALOR).length ? 'npm install <pacote> é barrado (D3): use harness/sandbox/instalar.mjs' : null;
   }
   if (NPM_CI.has(sub.t)) return 'npm ci é barrado em worktree (D3): use node scripts/worktree-deps.mjs';
-  if (sub.t === 'exec' || sub.t === 'x') return executorDePacote(resto, st);
+  if (st.ctx.envelope) {
+    // o npm lê `-c`/`--call` em qualquer posição antes de `--`, até antes do subcomando (`npm -c "…" exec tsc`)
+    const fim = args.findIndex((w) => w.t === '--');
+    const c = (fim < 0 ? args : args.slice(0, fim)).find((w) => OPCAO_DE_CHAMADA(w.t));
+    if (c) return `com envelope, o npm não recebe -c/--call ("${c.t}"): o texto vai ao shell do npm (cmd.exe no Windows), que o hook não lê`;
+  }
+  if (sub.t === 'exec' || sub.t === 'x') return executorDePacote(resto, st, true);
   let script = null;
   let depois = resto;
   if (['run', 'run-script', 'rum', 'urn'].includes(sub.t)) {
@@ -1105,20 +1117,27 @@ function npm(args, st) {
 }
 
 /** `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. */
-function executorDePacote(args, st) {
+function executorDePacote(args, st, formaNpm = false) {
+  const fora = () => foraDoConjunto(args, st, formaNpm);
   let i = 0;
   while (i < args.length && args[i].t.startsWith('-')) {
     const t = args[i].t;
     if (t === '--') { i++; break; }
-    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null) ?? foraDoConjunto(args, st);
-    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null) ?? foraDoConjunto(args, st);
+    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null) ?? fora();
+    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null) ?? fora();
     i += ['-p', '--package', '-w', '--workspace'].includes(t) ? 2 : 1;
   }
   const pacote = args[i];
-  if (!pacote) return foraDoConjunto(args, st);
+  if (!pacote) return fora();
   const semVersao = pacote.t.replace(/(?<=.)@[^/@]*$/, '');
-  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st) ?? foraDoConjunto(args, st);
+  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st) ?? fora();
 }
+
+/**
+ * `-c`, `--call`, `--call=`, `---c`, `-yc` (o nopt do npm abre combinação de letra curta): o texto vai ao shell do
+ * npm, que no Windows é o cmd.exe, onde a aspa simples não protege nada (A1 da rodada 2 do #1522).
+ */
+const OPCAO_DE_CHAMADA = (t) => /^-+call(?:=|$)/.test(t) || /^-{2,}c(?:=|$)/.test(t) || /^-[A-Za-z]*c[A-Za-z]*(?:=|$)/.test(t);
 
 /**
  * Com envelope, o `npx` só roda pacote do conjunto fechado (L-20261204-185013-ad6e): `npx cross-env mv …` e
@@ -1131,15 +1150,16 @@ const CONJUNTO_DO_NPX = new Map([['jest', true], ['tsc', false], ['vitest', true
 // seguinte, e por isso fica fora. `-w` só leva valor que não começa com `-`, como lá.
 const NPX_SEM_VALOR = new Set(['-y', '--yes', '--no-install', '-q', '--quiet', '--offline', '--prefer-offline']);
 
-function foraDoConjunto(args, st) {
+function foraDoConjunto(args, st, formaNpm = false) {
   if (!st.ctx.envelope) return null;
   const barra = (porque) => `com envelope, o npx só roda pacote do conjunto fechado (${[...CONJUNTO_DO_NPX.keys()].join(', ')}): ${porque}`;
   const pacotes = [];
   let chamada = false;
+  let duplo = false;
   let i = 0;
   for (; i < args.length; i++) {
     const t = args[i].t;
-    if (t === '--') { i++; break; }
+    if (t === '--') { i++; duplo = true; break; }
     if (!t.startsWith('-')) break;
     if (NPX_SEM_VALOR.has(t)) continue;
     const igual = /^(-p|--package|-w|--workspace|--call)=(.*)$/s.exec(t); // `-c=` o laço de cima não lê: fica barrado
@@ -1160,6 +1180,16 @@ function foraDoConjunto(args, st) {
     if (!CONJUNTO_DO_NPX.has(m[1])) return barra(`"${m[1]}" está fora`);
     if (m[2] !== undefined && !CONJUNTO_DO_NPX.get(m[1])) return barra(`"${p.t}": ${m[1]} com versão baixaria outro pacote`);
   }
+  // Pacote do conjunto, mas o texto do `-c` vai ao shell do npm (cmd.exe no Windows), que relê aspas de outro jeito:
+  // o hook não interpreta um segundo dialeto, recusa (A1 da rodada 2 do #1522).
+  if (chamada) return 'com envelope, o npx não roda -c/--call: o texto vai ao shell do npm (cmd.exe no Windows), que o hook não lê; rode o pacote direto';
+  // `npm exec` lê como opção dele o que vem depois do pacote (`npm exec tsc --version` imprime a versão do npm); o
+  // `npx` põe `--` antes do pacote e não lê.
+  if (formaNpm && !duplo) {
+    const fim = args.findIndex((w, k) => k > i && w.t === '--');
+    const opcao = args.slice(i + 1, fim < 0 ? args.length : fim).find((w) => w.t.startsWith('-'));
+    if (opcao) return `com envelope, o npm exec lê "${opcao.t}" como opção do npm, não do pacote: use npx ou npm exec -- <pacote> …`;
+  }
   return null;
 }
 
@@ -1167,6 +1197,16 @@ function foraDoConjunto(args, st) {
  * Comando que um programa da allowlist roda por dentro (`npx -c`, `heavy-slot.cjs … --`): com envelope, passa também
  * pela allowlist do papel, senão `npx -c "mv .harness fora"` entra pela porta do `npx` (L-20261204-032632-540a).
  */
+/**
+ * Argumento que o cmd.exe relê (heavy-slot e shim `.cmd`/`.bat`): a aspa dupla dentro dele fecha a citação e o que vem
+ * depois vira comando do cmd (`'a" & npx rimraf x & "b'`, medido com echo). Vale com e sem envelope. Sem medida: `%`,
+ * PowerShell 7 e argumento de variável (L-20261204-224440-293a).
+ */
+function aspaQueOCmdRele(ws, porque) {
+  const w = ws.slice(1).find((x) => x.t.includes('"'));
+  return w ? `argumento com aspa dupla ("${w.t}"): ${porque}, e a aspa fecha a citação no cmd.exe: barrado` : null;
+}
+
 function aninhado(ws, st) {
   const m = executar(ws, st);
   return m ?? (st.ctx.envelope && ws.length ? naAllowlist(ws, st.ctx) : null);
@@ -1178,12 +1218,16 @@ function noNode(prog, args, st) {
   const resto = args.slice(i + 1);
   if (/(?:^|\/)heavy-slot\.cjs$/.test(script)) {
     const corte = resto.findIndex((w) => w.t === '--');
-    return corte < 0 ? null : aninhado(resto.slice(corte + 1), st);
+    if (corte < 0) return null;
+    const ws = resto.slice(corte + 1);
+    return aspaQueOCmdRele(ws, 'o heavy-slot cita cada argumento uma vez para o cmd.exe (scripts/heavy-slot.cjs:174-186) e o shim .cmd relê %*')
+      ?? aninhado(ws, st);
   }
+  if (/(?:^|\/)npm\/bin\/npx-cli\.js$/.test(script)) return executorDePacote(resto, st);
   if (/\/jest(?:-cli)?\/bin\/jest\.js$|\.bin\/jest$/.test(script)) return executar([palavraDe('jest'), ...resto], st);
   if (/\/vitest\/vitest\.mjs$|\.bin\/vitest$/.test(script)) return executar([palavraDe('vitest'), ...resto], st);
   if (/\/prisma\/build\/index\.js$|\.bin\/prisma$/.test(script)) return executar([palavraDe('prisma'), ...resto], st);
-  if (/\/npm\/bin\/npm-cli\.js$/.test(script)) return npm(resto, st);
+  if (/(?:^|\/)npm\/bin\/npm-cli\.js$/.test(script)) return npm(resto, st);
   const antes = textos(args);
   const run = antes.indexOf('--run');
   if (prog === 'node' && run >= 0) return npm([palavraDe('run'), ...args.slice(run + 1)], st);
@@ -1257,6 +1301,10 @@ function executar(ws, st, redirs = []) {
   if (cabeca.din && /[$`%]/.test(base)) return `o programa vem de variável ou substituição ("${cabeca.t}"): o hook não consegue conferir`;
   const prog = nomeDe(cabeca.t);
   const segredo = () => segredoNos(prog, args, st);
+  if (/\.(?:cmd|bat)$/i.test(base)) {
+    const m = aspaQueOCmdRele(ws, `o shim ${base} relê %* no cmd.exe`);
+    if (m) return m;
+  }
 
   if (prog in COM_VALOR_DO_ENVOLTORIO) {
     if (prog === 'command' && args.some((w) => /^-[vV]$/.test(w.t))) return null;

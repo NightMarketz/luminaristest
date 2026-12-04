@@ -317,8 +317,8 @@ test('540a: com envelope, o comando que npx -c e heavy-slot rodam por dentro pas
     'node scripts/heavy-slot.cjs run --label a -- mv .harness fora', 'node scripts/heavy-slot.cjs run -- python x.py']) {
     assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
   }
-  for (const command of ['npx -c "npx tsc --noEmit"', 'npx -c "git status && npm run test:changed"',
-    'node scripts/heavy-slot.cjs run --label tsc -- npx tsc --noEmit', 'npx tsc --noEmit']) {
+  // `npx -c` com comando da allowlist passava aqui; desde a rodada 2 do #1522 (A1) sai inteiro: teste 'ad6e A1'
+  for (const command of ['node scripts/heavy-slot.cjs run --label tsc -- npx tsc --noEmit', 'npx tsc --noEmit']) {
     assert.equal(bash(command, IMPL), null, command);
   }
   // sem envelope não há allowlist: o aninhado segue só pelas regras universais
@@ -457,8 +457,8 @@ test('ad6e: com envelope, o npx só roda pacote do conjunto fechado, em qualquer
     'npx vitest run src/a.test.ts', 'npx prisma generate', 'npx prisma@6 generate', 'npx prisma@6 migrate dev --name x',
     'npx -y turbo@2.8.21 --version', 'npx --yes tsc --noEmit', 'npx --no-install tsc --noEmit', 'npx -q tsc --noEmit',
     'npx --quiet tsc --noEmit', 'npx --offline tsc --noEmit', 'npx --prefer-offline tsc --noEmit', 'npx -- tsc --noEmit',
-    'npx -w server tsc --noEmit', 'npx --workspace=server tsc --noEmit', 'npx -p tsx -c "tsx harness/cli.ts listar"',
-    'npx --package=tsx tsx harness/cli.ts listar', 'npx -c "npx tsc --noEmit"', 'npx eslint harness', 'npx next build',
+    'npx -w server tsc --noEmit', 'npx --workspace=server tsc --noEmit',
+    'npx --package=tsx tsx harness/cli.ts listar', 'npx eslint harness', 'npx next build',
     'npx ts-node -r tsconfig-paths/register src/jobs/x.ts', 'npx depcruise src --config .dependency-cruiser.cjs --output-type err',
     'node scripts/heavy-slot.cjs run --label tsc -- npx tsc --noEmit', 'npx']) {
     assert.equal(bash(command, IMPL), null, command);
@@ -466,6 +466,69 @@ test('ad6e: com envelope, o npx só roda pacote do conjunto fechado, em qualquer
   assert.equal(pwsh('npx tsc --noEmit', IMPL), null);
   // sem envelope nada muda: o npx segue só pelas regras universais
   for (const command of ['npx cross-env mv a b', 'npx rimraf x', 'npx -c "mv a b"', 'npx --prefix x tsc', 'npx tsc@npm:rimraf x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('ad6e A1: com envelope, npx -c, npm_config_*, npx-cli.js e argumento com aspa que o cmd relê são barrados', () => {
+  // o texto do `-c` vai ao shell do npm (cmd.exe no Windows), onde a aspa simples não protege: com envelope, `-c` sai
+  for (const command of [`npx -c "npx tsc '& npx rimraf .harness/entrada.json & echo '"`, 'npx -c "npx tsc --noEmit"',
+    `npx --call "npx tsc '& npx rimraf x & echo '"`, `npx --call="npx tsc '& npx rimraf x & echo '"`,
+    'npx -p tsx -c "tsx harness/cli.ts listar"', 'npx -w -c "mv .harness fora"', 'npx --workspace -c "npx tsc --noEmit"',
+    'npx -y -c "npx tsc --noEmit"', 'npx -c "git status && npm run test:changed"',
+    `node scripts/heavy-slot.cjs run -- npx -c "npx tsc '& npx rimraf x & echo '"`]) {
+    assert.match(bash(command, IMPL) ?? '', /-c|--call|conjunto fechado|allowlist/, command);
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  assert.match(pwsh(`npx -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call/);
+  assert.match(pwsh(`npx.cmd -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|aspa/);
+  // `npm exec` lê como opção dele o que vem depois do pacote (`npm exec tsc --version` imprime a versão do npm)
+  for (const command of ['node node_modules/npm/bin/npm-cli.js exec tsc -c "mv .harness fora"',
+    'node node_modules/npm/bin/npm-cli.js exec -c "npx tsc --noEmit"', 'node node_modules/npm/bin/npm-cli.js x tsc --call=x',
+    'node node_modules/npm/bin/npm-cli.js exec tsc --prefix ../fora', 'node node_modules/npm/bin/npm-cli.js -c "mv .harness fora" exec tsc',
+    'node node_modules/npm/bin/npm-cli.js exec -yc "mv .harness fora"', 'npx -yc "mv .harness fora"', 'npx ---c "mv .harness fora"',
+    'npx -call "mv .harness fora"', 'npx -c=mv tsc']) {
+    assert.match(bash(command, IMPL) ?? '', /npm exec|-c\/--call|conjunto fechado/, command);
+  }
+  // npm_config_* em qualquer caixa
+  for (const command of ['npm_config_call="mv .harness fora" npx tsc', 'NPM_CONFIG_PREFIX=../fora npx tsc --noEmit',
+    'export npm_config_script_shell=./harness/sh; npx tsc', 'env npm_config_registry=https://exemplo.invalid npx tsc',
+    'printf -v npm_config_call %s x; export npm_config_call; npx tsc', 'declare -x npm_config_cache=../fora; npx tsc',
+    'cmd /c "set npm_config_call=mv .harness fora && npx tsc"']) {
+    assert.match(bash(command, IMPL) ?? '', /npm_config_/i, command);
+  }
+  for (const command of ["$env:npm_config_call='mv .harness fora'; npx tsc", 'Set-Item env:NPM_CONFIG_PREFIX ../fora; npx tsc',
+    "[Environment]::SetEnvironmentVariable('npm_config_call','x'); npx tsc"]) {
+    assert.match(pwsh(command, IMPL) ?? '', /npm_config_/i, command);
+  }
+  // npx-cli.js rodado pelo node é o npx
+  for (const command of ['node node_modules/npm/bin/npx-cli.js rimraf .harness/entrada.json',
+    'node "C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js" cross-env mv .harness fora',
+    'node node_modules/npm/bin/npx-cli.js -c "npx tsc --noEmit"']) {
+    assert.match(bash(command, IMPL) ?? '', /conjunto fechado|-c\/--call/, command);
+  }
+  assert.equal(bash('node node_modules/npm/bin/npx-cli.js tsc --noEmit', IMPL), null);
+  assert.match(bash('node node_modules/npm/bin/npx-cli.js prisma migrate reset') ?? '', /prisma migrate reset/);
+  // argumento com aspa dupla que o cmd relê: heavy-slot cita uma vez e o shim .cmd repassa %*; vale também sem envelope
+  for (const env of [IMPL, null]) {
+    for (const command of [`node scripts/heavy-slot.cjs run -- npx tsc 'a" & npx rimraf .harness/entrada.json & "b'`,
+      `node scripts/heavy-slot.cjs run --label a -- npm run test:changed 'a" & git push --force & "b'`,
+      `npx.cmd tsc 'a" & npx rimraf x & "b'`, `npm.cmd run x 'a" & git push --force & "b'`]) {
+      assert.match(bash(command, env) ?? '', /aspa dupla/, command);
+    }
+    assert.match(pwsh(`npx.cmd tsc 'a" & npx rimraf x & "b'`, env) ?? '', /aspa dupla/);
+  }
+  // vizinhos legítimos
+  for (const command of ['npx tsc --noEmit', 'npx -w server tsc --noEmit', 'npx -y tsc --noEmit',
+    'node scripts/heavy-slot.cjs run --label tsc -- npx tsc --noEmit',
+    "node scripts/heavy-slot.cjs run -- npx jest 'src/a b.test.ts' --selectProjects unit",
+    'node node_modules/npm/bin/npm-cli.js run test:changed', 'NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  assert.equal(pwsh('npx.cmd tsc --noEmit', IMPL), null);
+  // sem envelope, o -c e o npm_config_* seguem pelas regras universais
+  for (const command of ['npx -c "mv a b"', 'npm_config_cache=../c npx tsc', 'node node_modules/npm/bin/npm-cli.js exec tsc --version',
+    'npx -w -c "mv a b"']) {
     assert.equal(bash(command), null, command);
   }
 });
