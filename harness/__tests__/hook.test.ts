@@ -296,6 +296,19 @@ test('sem envelope o git comum continua passando', () => {
   assert.equal(pwsh('$env:GIT_PAGER = "cat"; git log'), null);
 });
 
+// ───── E-1, 1º item: as 5 lacunas do hook (reproduções passadas como texto; nada é executado) ─────
+
+test('31b7: git clone|init --template traz hooks de fora e é barrado; sem o template o git segue', () => {
+  for (const command of ['git clone --template=/tmp/t a b', 'git init --template=/tmp/t', 'git init --template /tmp/t x',
+    'git clone --templ=/tmp/t a b', 'git clone --template="$T" a b', 'git init --template=harness/t']) {
+    for (const env of [null, IMPL]) assert.match(bash(command, env) ?? '', /--template|allowlist/, command);
+    assert.match(bash(command) ?? '', /--template traz hooks/, command);
+  }
+  for (const command of ['git init', 'git clone a b', 'git init --template= x', 'git clone --depth 1 a b', 'git init -q x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
     'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {

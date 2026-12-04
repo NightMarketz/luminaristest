@@ -799,6 +799,10 @@ function comandosDoGit(sub, resto, st) {
     return linha(depois.slice(primeiro(depois, new Set())));
   }
   if (sub === 'config') return configGravada(resto, st);
+  if (sub === 'clone' || sub === 'init') {
+    const m = templateDoGit(resto);
+    if (m) return m;
+  }
   const regra = Object.hasOwn(COMANDO_EM_OPCAO, sub) ? COMANDO_EM_OPCAO[sub] : null;
   for (let k = 0; k < resto.length; k++) {
     const { t } = resto[k];
@@ -813,6 +817,21 @@ function comandosDoGit(sub, resto, st) {
     }
     const m = avaliar(valor);
     if (m) return m;
+  }
+  return null;
+}
+
+/**
+ * `git clone|init --template=<dir>` copia os hooks de uma pasta que o hook não lê, como `init.templateDir` e
+ * `GIT_TEMPLATE_DIR` (L-20261204-032642-31b7). Vale da abreviação `--t` em diante; só o valor vazio, que desliga, passa.
+ */
+function templateDoGit(resto) {
+  for (let k = 0; k < resto.length; k++) {
+    const w = resto[k];
+    if (w.t === '--') break;
+    if (!w.t.startsWith('--') || !longa(w.t, '--template', 3)) continue;
+    const valor = w.t.includes('=') ? w.t.slice(w.t.indexOf('=') + 1) : resto[k + 1]?.t;
+    if (w.din || valor === undefined || valor !== '') return `git --template traz hooks de uma pasta que o hook não lê: barrado`;
   }
   return null;
 }
