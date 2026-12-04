@@ -342,3 +342,185 @@ comentada no código, onboarding na tx do install) e jobs/`server.ts` (`PurgeDel
   enxerga chamada do Prisma. A linha entra no `CLAUDE.md` raiz no PR que ligar a regra, citando esta data.
 - Limite da medida: regex, não AST. A regra de lint é a medida definitiva; se ela achar mais que o baseline acima,
   o achado vai à caixa antes de qualquer supressão.
+
+## 11. Emenda de 24/11/2026 — ligação das regras (PR-2 do BRIEF de execução; §11.5 = `users/public/` e `M4`)
+
+Autorização: dono, chat, 24/11/2026: "Executa o BRIEF inteiro". Esta emenda registra o que o §8 item 4 pede: o baseline
+antes/depois de cada regra ligada e a prova de que cada uma morde. As regras valem na branch
+`integration/module-boundaries-be`; a `main` as recebe no fechamento, com baseline medido de novo.
+
+### 11.1 O que entrou, e onde o texto dos §2–§3 muda
+
+| Regra | Como entrou | Diferença para o texto de 20/10 |
+|---|---|---|
+| `M1a-no-foreign-repository` | como no §2 | — |
+| `M1-cross-feature-via-public` | alvo permitido = `features/<x>/public/` | o §2 dizia "pelo `index.ts`" (F-MB-1 b) |
+| `M3-public-no-repository` | `public/` não importa `repositories/` | regra nova, que este ADR não tinha (F-MBE-3 a) |
+| `D2-domain-is-pure` | como a "D1" do §2 | o nome muda: `D1` já é `D1-dp-core-not-optional` desde 03/11 (F-MBE-4 a). Onde o §2, o §8 e o §10 dizem "D1" para a pureza de `domain/`, leia `D2` |
+| `J1-job-is-entrypoint` | como no §2, com as isenções do F-MB-6 (a) | — |
+| `L5`, `L6` (alteradas) | o `to` ganha `PUBLIC_EXEC`: arquivo de `public/` que não é `*.types.ts` | ajuste novo (F-MBE-3 a). O esboço do BRIEF chamava a constante de `FOREIGN_PUBLIC_EXEC`; ela não distingue a feature de origem, então ficou `PUBLIC_EXEC` |
+| `U8-components-no-domain-service` | como no §3, sem exceção nomeada (F-MB-10 b) | — |
+| `U9-cross-feature-via-public` | alvo permitido = `features/<x>/public/` | o §3 dizia "pelo `index`" |
+| `M2` | **não entrou** | liga por feature, no PR que move as pastas (F-MB-12 a, F-MBE-2 c) |
+
+### 11.2 Baseline antes/depois por regra
+
+| Regra | Medida do BRIEF (`main` `d3f3a201c`, 24/11) | Gravado no PR-2 (depois do PR-0, PR-1a e PR-1b) |
+|---|---|---|
+| `M1` | 393 | **378** |
+| `M1a` | 49 | **36** |
+| `J1` | 18 | **16** |
+| `M3` | — (regra nova) | **0** (não entra no arquivo) |
+| `D2` | 0 | **0** (não entra no arquivo) |
+| `L5` | 4 | **0** |
+| `L6` | 4 | **0** |
+| `U8` | 11 | **11** |
+| `U9` | 45 | **45** |
+
+A `M1` caiu 13 no PR-0 (os imports de `BindingScope` passaram a `public/`) e mais 2 no PR-1a/PR-1b; o BRIEF previa 380
+depois do PR-0. Arquivo de baseline: server 11 → 441 entradas, my-app 23 → 79, só acréscimo. As contagens por regra da
+config versionada são iguais às da config temporária da sessão de planejamento rodada na mesma árvore
+(`M1` 378, `M1a` 36, `J1` 16, `X3` 11; `U8` 11, `U9` 45).
+
+### 11.3 Prova de que cada regra morde (saída literal de `npm run check:arch`, 24/11)
+
+Cada plantio é um arquivo de sonda criado, o gate rodado e o arquivo removido. Com o plantio: exit ≠ 0 e a linha
+`error` abaixo. Com a contraprova: `✔ no dependency violations found` e exit 0. Baseline ignorado em todas as rodadas:
+441 (server) e 79 (my-app).
+
+| Regra | Plantio | Saída | Exit |
+|---|---|---|---|
+| `M1a` | `crm/services/__sondaM1a.ts` importa `accounting/repositories/IPayableRepository` | `error M1a-no-foreign-repository: src/features/crm/services/__sondaM1a.ts → src/features/accounting/repositories/IPayableRepository.ts` (e a mesma aresta em `M1-cross-feature-via-public`) | 2 |
+| `M1` | `crm/services/__sondaM1.ts` importa `fx/services/PtaxSyncService` | `error M1-cross-feature-via-public: src/features/crm/services/__sondaM1.ts → src/features/fx/services/PtaxSyncService.ts` | 1 |
+| `D2` | `analytics/domain/__sondaD2.ts` importa `analytics/services/AnalyticsService` | `error D2-domain-is-pure: src/features/analytics/domain/__sondaD2.ts → src/features/analytics/services/AnalyticsService.ts` | 1 |
+| `J1` | `jobs/__sondaJ1.ts` importa `lib/prisma` | `error J1-job-is-entrypoint: src/jobs/__sondaJ1.ts → src/lib/prisma.ts` | 1 |
+| `M3` | `fx/public/__sondaM3.ts` com `export * from '../repositories/IPtaxRateRepository'` | `error M3-public-no-repository: src/features/fx/public/__sondaM3.ts → src/features/fx/repositories/IPtaxRateRepository.ts` | 1 |
+| `L5` | `sectorKits/policies/__sondaL5.ts` importa `accountingBinding/public/bindingScope` | `error L5-policy-is-pure: src/features/sectorKits/policies/__sondaL5.ts → src/features/accountingBinding/public/bindingScope.ts` | 1 |
+| `L5` (própria feature) | `accountingBinding/policies/__sondaL5.ts` importa `../public/bindingScope` | `error L5-policy-is-pure: src/features/accountingBinding/policies/__sondaL5.ts → src/features/accountingBinding/public/bindingScope.ts` | 1 |
+| `L6` | `sectorKits/models/__sondaL6.ts` importa `accountingBinding/public/bindingScope` | `error L6-model-dto-are-leaves: src/features/sectorKits/models/__sondaL6.ts → src/features/accountingBinding/public/bindingScope.ts` | 1 |
+| `U8` | `components/__sondaU8.tsx` importa `lib/services/user.service` | `error U8-components-no-domain-service: components/__sondaU8.tsx → lib/services/user.service.ts` | 1 |
+| `U9` | `features/crm/__sondaU9.ts` importa `features/dashboard/shared/utils/formatters` | `error U9-cross-feature-via-public: features/crm/__sondaU9.ts → features/dashboard/shared/utils/formatters.ts` | 1 |
+
+| Regra | Contraprova | Exit |
+|---|---|---|
+| `M1a` | o mesmo import a partir de `accounting/services/__sondaM1a.ts` (mesma feature) | 0 |
+| `M1` | `fx/public/__sonda.ts` plantado e importado por `crm/services/__sondaM1.ts` | 0 |
+| `D2` | `analytics/domain/__sondaD2.ts` importa `analytics/core/models/ChartPreset` | 0 |
+| `J1` | `jobs/__sondaJ1.ts` importa `lib/factory` | 0 |
+| `M3` | `fx/public/__sondaM3.ts` com `export * from '../models/ptax'` | 0 |
+| `L5` | `sectorKits/policies/__sondaL5.ts` importa `accountingBinding/public/bindingScope.types` | 0 |
+| `L6` | `sectorKits/models/__sondaL6.ts` importa `accountingBinding/public/bindingScope.types` | 0 |
+| `U8` | `components/__sondaU8.tsx` importa `lib/utils/nonEmpty` | 0 |
+| `U9` | `features/dashboard/public/__sonda.ts` plantado e importado por `features/crm/__sondaU9.ts` | 0 |
+
+Depois de cada caso o arquivo de sonda foi removido e o `git status` não mostrou sobra. A prova rodou no Windows, com
+o `node_modules` pela junção do depósito; o resultado do CI (Linux) é o que vale para o my-app.
+
+### 11.4 Declarado
+
+- **`L5`/`L6` na própria feature:** o texto do F-MBE-3 (a) fala em "`public/` de outra feature". A regra gravada barra
+  também a policy que importa o `public/` executável da própria feature (linha "própria feature" do §11.3), porque o
+  `to` não enxerga a feature do `from`. Hoje a medida é 0 nos dois casos.
+- **Lint de `public/`** (`export *` e import por efeito colateral, F-MBE-3 a): o BRIEF não atribuía a regra a nenhum
+  PR (lacuna `L-20261124-193620-f833`). Dono, questionário, 24/11: "No PR-2". Entrou como R6 no
+  `server/eslint.config.mjs` (`no-restricted-syntax` em `src/features/*/public/**`; spec em
+  `docs/architecture/lint-layer-gate.md` §R6), no job de lint que já roda. Baseline 0. Prova (24/11):
+  `fx/public/__sondaLint.ts` com `export * from '../models/ptax'` ⇒ `npx eslint` exit 1 (`R6 … export * em public/ de
+  feature`); com `import '../models/ptax'` ⇒ exit 1 (`R6 … import por efeito colateral`); com
+  `export type { PtaxRate } from '../models/ptax'` ⇒ exit 0; `npm run lint` inteiro ⇒ exit 0. O bloco de `public/`
+  repete os seletores do `catch` silencioso (OBS-R8), que seguem valendo ali (plantio: exit 1). A linha de exceção no
+  `CLAUDE.md` raiz não foi acrescentada: a decisão do F-MBE-3 não a pede, ao contrário do §10.4 para a regra de posse.
+- **Skill `job-generator` × `J1`:** a skill mandava o job usar o Prisma direto e não usar o `getFactory()` (lacuna
+  `L-20261124-193622-4901`). Dono, questionário, 24/11: "Regra agora". A regra `JOB-005`, o passo 3 do contrato de
+  geração, os anti-padrões, o caso `happy-2` dos evals e o controle do `skill-audit` passam a mandar o job pelo
+  `getFactory()`; Prisma direto fica só no seed de volume em `server/scripts/`. `jobs/PurgeDeletedRecords.ts` está
+  marcado na skill como dívida do baseline da `J1` até o PR-7.x. O eval comportamental da skill não foi rodado de novo.
+- **`IUser` e `Role` × `M1`:** as skills mandam service e policy importarem `IUser` e `Role` de
+  `features/users/models/User.model` (`SVC-006`, `POL-008`, linha "Actor" do Contrato §2, `GENERATION_CONTRACTS.md`).
+  Plantio de 24/11: `crm/services/__sondaIUser.ts` com esse import ⇒ `error M1-cross-feature-via-public`, exit 1. O
+  baseline tem 17 arestas `M1` com esse destino. Dono, questionário, 24/11: "Tudo em user.types.ts":
+  `users/public/user.types.ts` reexporta o tipo `IUser` e o enum `Role` de `models/`; `*.types.ts` passa a valer para
+  tipo e enum/constante de `models/`, com regra nova que impede o arquivo de importar outra pasta. Vai em PR próprio na
+  pilha, antes do PR-3.x, que reponta os imports existentes e as regras das skills. **Até lá as skills citadas seguem
+  apontando `users/models/`** (lacuna `L-20261124-194301-a802`). Feito no PR seguinte: §11.5.
+- **Contrato e skills:** o §2 do `_ARCHITECTURE-CONTRACT.md`, o `GENERATION_CONTRACTS.md` e as skills geradoras de
+  service, repository, policy, dto, workflow, CRUD, fullstack e feature de frontend passam a dizer as duas regras
+  (import entre features só por `public/`; peça de feature em pasta de camada).
+
+### 11.5 Emenda de 24/11/2026 — `users/public/user.types.ts`, regra `M4` e `BindingScope` em `models/`
+
+Autorização: dono, chat, 24/11/2026: "Executa o BRIEF inteiro"; questionário de 24/11 (sessão do PR-2): "Tudo em
+user.types.ts (Recommended)"; questionário de 24/11 (sessão deste PR): "Mover BindingScope já (Recommended)". PR próprio
+na pilha de `integration/module-boundaries-be`, entre o PR-2 e o PR-3.x. Fecha a lacuna `L-20261124-194301-a802`.
+
+**O que entrou**
+
+- `server/src/features/users/public/user.types.ts` reexporta, por nome, o tipo `IUser` e o enum `Role` de
+  `models/User.model`. Os 17 arquivos de produção de outras features que importavam `users/models/User.model`
+  (20 linhas de import: 12 policies, 4 services, 1 repository) passam a importar a porta. Controller, route, job,
+  `lib/` e teste ficam como estavam: estão fora do `from` da `M1`.
+- O arquivo `public/<nome>.types.ts` deixa de ser "só tipo": vale para tipo, enum e constante que moram em `models/`
+  ou `dtos/` da própria feature. A `L5` e a `L6` seguem deixando policy, model e dto importarem esse arquivo pelo nome.
+- Regra nova `M4-public-types-only-models-dtos`: `from ^src/features/([^/]+)/public/.*\.types\.ts$` (fora testes) →
+  `to` com `pathNot ^src/features/$1/(models|dtos)/`. O arquivo só importa `models/` e `dtos/` da própria feature.
+  Severidade de erro; nasce em 0 e não entra no known-violations.
+- `accountingBinding/scope/BindingScope.ts` → `accountingBinding/models/BindingScope.ts` (destino da tabela §5.3 do
+  BRIEF, antecipado do PR-3.x dessa feature). Motivo: com o arquivo em `scope/`, a `M4` media 1
+  (`accountingBinding/public/bindingScope.types.ts → accountingBinding/scope/BindingScope.ts`; lacuna
+  `L-20261124-201656-6a27`). 17 arquivos repontados para `models/BindingScope`; os dois controllers de `sectorKits`
+  passam a importar por `accountingBinding/public/` (2 arestas `M1` pagas). A pasta `scope/` de `accountingBinding`
+  deixa de existir; as outras pastas dessa feature na tabela §5.3 seguem para o PR-3.x.
+- Textos alinhados: `SVC-006` e `POL-008` (SKILL.md e governance.md), a linha "Actor" e a linha de import entre
+  features do Contrato §2, `GENERATION_CONTRACTS.md`, o template `example-appointments` do
+  `fullstack-feature-generator` e a linha de `*.types.ts` do `backend-dto-generator`. O eval `happy-1` da
+  `backend-policy-generator` troca `contains:User.model` por `contains-code:users/public/user.types` e
+  `absent-code:users/models/User.model`.
+
+**Baseline antes/depois (server, `.dependency-cruiser-known-violations.json`)**
+
+| Regra | Depois do PR-2 | Depois deste PR |
+|---|---|---|
+| `M1` | 378 | **359** (−17 para `users/models/User.model`, −2 de `sectorKits/controllers` para `accountingBinding/scope/BindingScope`) |
+| `M1a` | 36 | 36 |
+| `J1` | 16 | 16 |
+| `X3` | 11 | 11 |
+| `M4` | — (regra nova) | **0** (não entra no arquivo) |
+| Total | 441 | **422** |
+
+Diff do baseline: 19 entradas removidas, 0 acrescentadas (conferido por conjunto de `regra + from → to`). As 4 arestas
+`M1` e as 4 `M1a` para `users/repositories/IUserRepository` ficam para o PR-8.x.
+
+**Prova de que a `M4` morde** (saída literal de `depcruise src --config .dependency-cruiser.cjs --ignore-known …
+--output-type err`, 24/11; 422 conhecidas ignoradas em todas as rodadas)
+
+| Caso | Sonda | Saída | Exit |
+|---|---|---|---|
+| service da própria feature | `fx/public/__sondaM4.types.ts` com `export type { PtaxSyncService } from '../services/PtaxSyncService'` | `error M4-public-types-only-models-dtos: src/features/fx/public/__sondaM4.types.ts → src/features/fx/services/PtaxSyncService.ts` | 1 |
+| `public/` executável da mesma feature | `accountingBinding/public/__sondaM4.types.ts` com `export { resolveBindingScope } from './bindingScope'` | `error M4-public-types-only-models-dtos: src/features/accountingBinding/public/__sondaM4.types.ts → src/features/accountingBinding/public/bindingScope.ts` | 1 |
+| `*.types.ts` de outra feature | `fx/public/__sondaM4.types.ts` com `export type { IUser } from '../../users/public/user.types'` | `error M4-public-types-only-models-dtos: src/features/fx/public/__sondaM4.types.ts → src/features/users/public/user.types.ts` | 1 |
+| pacote externo | `fx/public/__sondaM4.types.ts` com `export type { ZodTypeAny } from 'zod'` | `error M4-public-types-only-models-dtos: src/features/fx/public/__sondaM4.types.ts → ../../../../../../.luminaris-deps/ws-fdb06403b753/server/node_modules/zod/index.js` | 1 |
+| contraprova: `models/` da própria feature (tipo e constante) | `fx/public/__sondaM4.types.ts` com `export { PTAX_SOURCE, type PtaxCurrency } from '../models/ptax'` | `✔ no dependency violations found (2168 modules, 10004 dependencies cruised)` | 0 |
+| contraprova: `dtos/` da própria feature | `users/public/__sondaM4.types.ts` com `export type { ListUsersQuery } from '../dtos/UserDto'` | `✔ no dependency violations found (2168 modules, 10004 dependencies cruised)` | 0 |
+| contraprova: o import do 1º caso fora de `*.types.ts` | `fx/public/__sondaM4.ts` com o mesmo `export type` | `✔ no dependency violations found (2168 modules, 10004 dependencies cruised)` | 0 |
+
+Sem sonda o gate cruza 2167 módulos; com cada sonda, 2168: a sonda entrou no grafo. Depois de cada caso a sonda foi
+removida (e a pasta `fx/public/`, criada só para o plantio); `git status` sem sobra. Antes de mover o `BindingScope`, a
+mesma regra dava `error M4-public-types-only-models-dtos: src/features/accountingBinding/public/bindingScope.types.ts →
+src/features/accountingBinding/scope/BindingScope.ts`, exit 1.
+
+**Declarado**
+
+- **A `M4` é literal:** o `*.types.ts` não importa o `*.types.ts` de outra feature nem pacote externo (casos 3 e 4). Tipo
+  que dependa de outro módulo mora em `models/` e sai reexportado.
+- **A `M4` olha a aresta, não o símbolo:** função definida dentro de `models/` e reexportada pelo `*.types.ts` passa. O
+  `BindingScope.ts`, agora em `models/`, tem duas funções puras; o `bindingScope.types.ts` reexporta só o tipo. Quem
+  segura `models/` é a `L6` (folha: não importa camada executável).
+- **`Role` é enum, valor em runtime:** policy de outra feature importa um valor por arquivo `*.types.ts`. É o que a
+  resposta do dono fixou.
+- **Controle do `skill-audit` não gravado:** a assertion nova de `POL-008` ficou sem controle em
+  `skill-audit/controls/`, porque o `.claude/settings.json` nega escrita em `.claude/skills/skill-audit/**` (lacuna
+  `L-20261124-201658-b9e7`). Prova feita sem ele: `skill-audit.mjs batch-eval backend-policy-generator` com saída boa ⇒
+  `happy-1 (9/9)`; com o caminho velho no código e o novo só em comentário ⇒ `happy-1 (7/9)`, `FAIL` nas duas
+  assertions. O eval comportamental da skill não foi rodado de novo.
+- **Ambiente da prova:** Windows, com o `node_modules` pela junção do depósito (daí o caminho do pacote externo no
+  caso 4). O resultado do CI (Linux) é o que vale.
