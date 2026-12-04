@@ -494,19 +494,24 @@ test('ad6e A1: com envelope, npx -c, npm_config_*, npx-cli.js e argumento com as
   for (const command of ['npm_config_call="mv .harness fora" npx tsc', 'NPM_CONFIG_PREFIX=../fora npx tsc --noEmit',
     'export npm_config_script_shell=./harness/sh; npx tsc', 'env npm_config_registry=https://exemplo.invalid npx tsc',
     'printf -v npm_config_call %s x; export npm_config_call; npx tsc', 'declare -x npm_config_cache=../fora; npx tsc',
-    'cmd /c "set npm_config_call=mv .harness fora && npx tsc"']) {
-    assert.match(bash(command, IMPL) ?? '', /npm_config_/i, command);
+    'cmd /c "set npm_config_call=mv .harness fora && npx tsc"', 'typeset -x npm_config_call=x; npx tsc',
+    'read npm_config_call <<< x; export npm_config_call; npx tsc', 'cmd /c "set "npm_config_call=x" && npx tsc"']) {
+    assert.match(bash(command, IMPL) ?? '', /não define npm_config_/i, command);
   }
   for (const command of ["$env:npm_config_call='mv .harness fora'; npx tsc", 'Set-Item env:NPM_CONFIG_PREFIX ../fora; npx tsc',
-    "[Environment]::SetEnvironmentVariable('npm_config_call','x'); npx tsc"]) {
-    assert.match(pwsh(command, IMPL) ?? '', /npm_config_/i, command);
+    "[Environment]::SetEnvironmentVariable('npm_config_call','x'); npx tsc", "${env:npm_config_call}='x'; npx tsc",
+    'New-Item env:npm_config_call -Value x; npx tsc', 'Set-Content env:npm_config_call x; npx tsc']) {
+    assert.match(pwsh(command, IMPL) ?? '', /não define npm_config_/i, command);
   }
   // npx-cli.js rodado pelo node é o npx
   for (const command of ['node node_modules/npm/bin/npx-cli.js rimraf .harness/entrada.json',
     'node "C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js" cross-env mv .harness fora',
-    'node node_modules/npm/bin/npx-cli.js -c "npx tsc --noEmit"']) {
+    'node node_modules/npm/bin/npx-cli.js -c "npx tsc --noEmit"', 'node node_modules/npm/bin/npx-cli rimraf x',
+    'node node_modules/npm/bin/NPX-CLI.JS rimraf x',
+    'node node_modules/npm/bin/npm-cli exec -- rimraf x', 'node node_modules/npm/bin/NPM-CLI.js exec -- rimraf x']) {
     assert.match(bash(command, IMPL) ?? '', /conjunto fechado|-c\/--call/, command);
   }
+  assert.match(pwsh('node node_modules\\npm\\bin\\npx-cli.js rimraf x', IMPL) ?? '', /conjunto fechado/);
   assert.equal(bash('node node_modules/npm/bin/npx-cli.js tsc --noEmit', IMPL), null);
   assert.match(bash('node node_modules/npm/bin/npx-cli.js prisma migrate reset') ?? '', /prisma migrate reset/);
   // argumento com aspa dupla que o cmd relê: heavy-slot cita uma vez e o shim .cmd repassa %*; vale também sem envelope

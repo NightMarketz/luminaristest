@@ -1223,11 +1223,12 @@ function noNode(prog, args, st) {
     return aspaQueOCmdRele(ws, 'o heavy-slot cita cada argumento uma vez para o cmd.exe (scripts/heavy-slot.cjs:174-186) e o shim .cmd relê %*')
       ?? aninhado(ws, st);
   }
-  if (/(?:^|\/)npm\/bin\/npx-cli\.js$/.test(script)) return executorDePacote(resto, st);
+  // sem `.js` e em qualquer caixa o node acha o mesmo arquivo no Windows
+  if (/(?:^|\/)npm\/bin\/npx-cli(?:\.js)?$/i.test(script)) return executorDePacote(resto, st);
   if (/\/jest(?:-cli)?\/bin\/jest\.js$|\.bin\/jest$/.test(script)) return executar([palavraDe('jest'), ...resto], st);
   if (/\/vitest\/vitest\.mjs$|\.bin\/vitest$/.test(script)) return executar([palavraDe('vitest'), ...resto], st);
   if (/\/prisma\/build\/index\.js$|\.bin\/prisma$/.test(script)) return executar([palavraDe('prisma'), ...resto], st);
-  if (/(?:^|\/)npm\/bin\/npm-cli\.js$/.test(script)) return npm(resto, st);
+  if (/(?:^|\/)npm\/bin\/npm-cli(?:\.js)?$/i.test(script)) return npm(resto, st);
   const antes = textos(args);
   const run = antes.indexOf('--run');
   if (prog === 'node' && run >= 0) return npm([palavraDe('run'), ...args.slice(run + 1)], st);
