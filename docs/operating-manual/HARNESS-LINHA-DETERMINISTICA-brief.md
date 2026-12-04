@@ -871,7 +871,7 @@ const Medicao = z.object({
 | Métrica | Como o motor mede | Fonte | O que falta hoje |
 |---|---|---|---|
 | **CI concluído** | nenhum check com `bucket: pending`; sem isso não há medição e a chamada sai 3 ("CI ainda rodando") | `gh pr checks` (já em `LEITURAS`, `merge-queue.ts:9`) | o coletor não separa pendente de vermelho [V] |
-| **O mesmo erro** | `assinatura` igual à da medição anterior do mesmo `ciclo` | medição | o estado não guarda os nomes das falhas [V] |
+| **O mesmo erro** | `assinatura` igual à da medição anterior do mesmo `ciclo`, as duas com `granularidade: teste`. No grão `check` a assinatura não muda enquanto o mesmo job estiver vermelho, então ali ela **não** conta como mesmo erro | medição | o estado não guarda os nomes das falhas [V]; sem ids de teste a métrica não existe (F-MOD-3) |
 | **Os erros diminuíram** | `n` menor que o da medição anterior do mesmo `ciclo`, na **mesma** `granularidade`; granularidades diferentes não se comparam e contam como "sem progresso" | medição | idem; e, no nível de check, um job que cai de 10 testes vermelhos para 3 tem a mesma assinatura e o mesmo `n` (F-MOD-3) |
 | **Código novo** | `diff_hash` que não aparece em nenhuma medição anterior do mesmo `ciclo` | `gh pr diff` (já em `LEITURAS`) | o estado guarda só o último `head_sha` [V] |
 | **Falha de infraestrutura** | três casos, cada um com a sua pergunta: CI sem `fail` e com `cancel` (F-MOD-6); sessão morta, posse vencida sem envelope (`saida.ts:91`, F-MOD-5); `INFRA_ERROR` declarado no envelope (F-MOD-4) | `gh pr checks`; relógio e ausência do arquivo; envelope | só a sessão morta é medida pelo motor hoje; o resto é declaração [V] |
@@ -891,16 +891,21 @@ liberação ficaria sem medição [V]. O `limite` de tarefa com PR aberto passa 
 **O que continua sendo declaração.** `gates_locais` do envelope não entra em medição nem libera nada. Só a medição do
 CI, lida pelo motor, sustenta a regra.
 
+**Medição de infraestrutura não entra em comparação.** Medição com `infra: true` tem `n = 0` e pode trazer o diff
+novo. As três comparações (mesmo erro, diminuíram, código novo) e as guardas da `regra_libera` usam só medições com
+`infra: false`; a de infra fica gravada para o teto de repetições e para a trilha.
+
 **Limite honesto (grau I):** sem o item 4 do §14.4 (falhas por id de teste), a regra "erros diminuindo" quase nunca
-dispara no caso comum, porque a contagem por check não desce enquanto o job não fica verde. A liberação automática
-fica correta, porém rara. É o F-MOD-3.
+dispara no caso comum, porque a contagem por check não desce enquanto o job não fica verde, e "o mesmo erro" não é
+medido. A liberação automática fica correta, porém rara, e a parada antecipada só pega o caso "sem código novo". O
+mesmo vale quando o artefato falta e a medição cai para `check`. É o F-MOD-3.
 
 ### 14.3 Escolhas declaradas (o dono pode mudar; não são forks)
 
 | # | Escolha | De quem | Parâmetro (`harness/limits.json`) |
 |---|---|---|---|
 | E-1 | Ordem da próxima: `FAST_TRACK_HOTFIX` primeiro; depois lacuna P0, lacuna P1, e a mais antiga entre o resto (lacunas e nós) | Configurador; o hotfix na frente é leitura minha do H1 | — |
-| E-2 | Parar antes do limite quando o mesmo erro se repete 2 vezes ou não há código novo | Configurador | `mesmo_erro_max: 2` |
+| E-2 | Parar antes do limite quando o mesmo erro se repete 2 vezes (só medido por id de teste, §14.2) ou não há código novo | Configurador; a restrição ao grão `teste` é do planejador | `mesmo_erro_max: 2` |
 | E-3 | No modo até acabar, a tarefa travada vai à fila do dono e as outras seguem; 3 travadas seguidas pausam | Configurador | `travadas_seguidas_max: 3` |
 | E-4 | Só o dono troca o modo; a troca fica na trilha | Configurador | — |
 | E-5 | "Diminuíram" é contagem menor. Falha nova entre as que restam não impede | planejador | — |
@@ -939,10 +944,12 @@ de handoff; o PR é um só, porque o dono pediu a emenda do ADR "no mesmo PR".
 
 **M2 — saída do disjuntor**
 
-5. **Parada antecipada (E-2):** no `ci_vermelho`, `mesmo_erro_max` medições seguidas com a mesma assinatura, ou medição
-   sem código novo, levam ao `CIRCUIT_BREAKER_TRIPPED` (`LOOP_DETECTED`) mesmo com tentativa sobrando. Esta parada é
+5. **Parada antecipada (E-2):** no `ci_vermelho`, `mesmo_erro_max` medições seguidas com a mesma assinatura no grão
+   `teste`, ou medição sem código novo, levam ao `CIRCUIT_BREAKER_TRIPPED` (`LOOP_DETECTED`) mesmo com tentativa sobrando. Esta parada é
    "sem progresso": vai ao dono.
-   - Prova: três casos de tabela (mesmo erro 2 vezes; diff repetido; erro diferente com diff novo segue ao `BUILDING`).
+   - Medições de infra ficam fora da conta (§14.2). No grão `check`, o mesmo job vermelho com diff novo **segue**.
+   - Prova: casos de tabela (mesmo erro 2 vezes por teste; diff repetido; erro diferente com diff novo segue ao
+     `BUILDING`; mesmo check vermelho com diff novo segue; medição de infra no meio não muda o resultado).
 6. **`regra_libera`:** evento novo, `CIRCUIT_BREAKER_TRIPPED → PLAN_APPROVED`, ator `motor`. Guardas, todas medidas:
    parada por teto de tentativas (E-6); `paradas = 1`; `liberacoes_auto < liberacoes_auto_max`; as duas últimas
    medições do ciclo mostram erros diminuindo **e** código novo. Efeito: `ciclo + 1`, `liberacoes_auto + 1`, e o que a
@@ -966,10 +973,15 @@ de handoff; o PR é um só, porque o dono pediu a emenda do ADR "no mesmo PR".
    - Prova: arquivo ausente lê como com autorização; troca sem `--frase` sai 2; a linha da trilha existe.
 10. **Comando `proxima`:** imprime a próxima pela ordem E-1 e se ela pode começar agora (modo e tetos), sem mudar nada.
     - Prova: tabela de ordem (hotfix, P0, P1, mais antiga, empate pelo `task_id`); saída estável em duas chamadas.
-11. **Guarda de modo no `despacho`:** com autorização exige o ok do dono (F-MOD-1); uma por vez recusa enquanto a vez
-    estiver usada; até acabar recusa enquanto estiver pausado.
+11. **Guarda de modo no 1º `despacho` da tarefa** (`despachos = 0`): com autorização exige o ok do dono (F-MOD-1);
+    uma por vez recusa enquanto a vez estiver usada por outra tarefa; até acabar recusa enquanto estiver pausado.
+    - Os despachos seguintes da mesma tarefa (nova tentativa, repetição de infra, liberação) **não** passam pela
+      guarda de modo: quem começou termina ou trava. Os tetos continuam valendo em todos.
+    - Uma por vez: o 1º despacho grava `vez: {usada_por: <task_id>}`. A vez só volta a `livre` por ato do dono
+      (`modo --definir`, inclusive repetindo o mesmo modo): o modo "pega uma, leva até o fim ou até travar, e para".
     - As tarefas fora do motor (exceção da b312) **não** são alcançadas pelos modos enquanto a exceção valer.
-    - Prova: matriz modo × situação, com a saída de cada célula (0, 3 ou 4).
+    - Prova: matriz modo × situação, com a saída de cada célula (0, 3 ou 4); a 2ª tentativa da tarefa que usou a
+      vez passa; outra tarefa é recusada mesmo depois de a primeira chegar a `DONE`.
 12. **Os tetos valem nos três modos:** teste em matriz, 3 modos × (sessões do dia, builders, vagas pesadas, orçamento),
     cada célula recusando com saída 4. Esta fase não cria teto: usa as guardas da fase I (item 3) e a de hoje.
 13. **Travadas seguidas (E-3):** no modo até acabar, tarefa que entra em `CIRCUIT_BREAKER_TRIPPED` ou
@@ -992,7 +1004,7 @@ de handoff; o PR é um só, porque o dono pediu a emenda do ADR "no mesmo PR".
     §14.7, no mesmo PR.
     - Prova: `grep` das frases da tabela do §14.7 não encontra mais a redação antiga sem a emenda ao lado.
 17. **`harness/limits.json`** com os parâmetros novos; `VERSAO` do `scripts/lacunas.mjs` sobe (linha 17 do script).
-    O `instalar` **não** roda de worktree da integração (L-…-23fa): fica para depois do fecho, na `main`.
+    O `instalar` **não** roda de worktree da integração: fica para depois do fecho, na `main`.
     - Prova: os testes de leitura do `limits.json` em `scripts/lacunas.test.mjs` e `scripts/heavy-slot.test.mjs`.
 18. **Handoff:** PR aberto na integração, em draft até o CI verde, com as "Escolhas tomadas" (§14.3) e as respostas
     dos forks citadas. Se a sessão chegar ao limite de contexto, fecha no fim do M2 e a seguinte continua **no mesmo
@@ -1020,7 +1032,7 @@ export const Modo = z.object({
   versao: z.literal(1),
   modo: z.enum(['ate_acabar', 'uma_por_vez', 'com_autorizacao']),
   desde: z.string().datetime(), frase: z.string().min(1),
-  vez: z.enum(['livre', 'usada']),         // só lida no modo uma_por_vez
+  vez: z.union([z.literal('livre'), z.object({ usada_por: z.string() })]),  // só lida no modo uma_por_vez
   travadas_seguidas: z.number().int().min(0),
   pausado: z.object({ desde: z.string().datetime(), motivo: z.string() }).optional(),
 });
@@ -1055,7 +1067,7 @@ export const Modo = z.object({
 | Situação medida | O motor faz | Quem é chamado |
 |---|---|---|
 | CI vermelho, erro diferente do anterior ou 1ª medição, diff novo, tentativa sobrando | `ci_vermelho` → `BUILDING` (gasta tentativa, como hoje) | ninguém |
-| Mesmo erro `mesmo_erro_max` vezes, ou sem código novo | para (`LOOP_DETECTED`) | dono, "sem progresso" |
+| Mesmo erro `mesmo_erro_max` vezes (por id de teste), ou sem código novo | para (`LOOP_DETECTED`) | dono, "sem progresso" |
 | Teto de tentativas, 1ª parada, erros diminuindo e código novo, liberação não usada | para e libera pela regra, 1 vez | ninguém; fica na trilha |
 | Teto de tentativas sem as duas condições | para | dono, "sem progresso" |
 | 2ª parada, por qualquer motivo | para | dono, "2ª parada" |
@@ -1102,7 +1114,8 @@ o fork não tiver resposta. As definições de medição ficam neste BRIEF (§14
 > 5. **§2.4, marcador do F-HAR-10.** "O `INFRA_ERROR` gasta tentativa" passa a "O `INFRA_ERROR` não gasta tentativa".
 >    As outras três saídas não mudam: param no disjuntor, e cabe ao dono reverter, abrir hotfix ou cancelar.
 
-**Frases que ficam contraditas** (todas lidas nesta sessão [V], linhas em `b37016c5a`):
+**Frases que ficam contraditas** (cada citação conferida por busca literal no arquivo [V], linhas em `b37016c5a`;
+citação que atravessa quebra de linha foi lida nas duas linhas):
 
 | Onde | Frase | O que acontece com ela |
 |---|---|---|
@@ -1113,7 +1126,8 @@ o fork não tiver resposta. As definições de medição ficam neste BRIEF (§14
 | `ADR-HARNESS.md:102` | `dono_libera` como única saída do disjuntor | item 3 acrescenta a linha `regra_libera`; a linha do `dono_libera` em si é da 1a4d e da d750 (F-MOD-8) |
 | `ADR-HARNESS.md:109` | "Sem tentativa automática depois de `CIRCUIT_BREAKER_TRIPPED` (I2)." | item 4 |
 | `ADR-HARNESS.md:110-112` | "O `INFRA_ERROR` gasta tentativa." | item 5 |
-| `ADR-HARNESS.md:120-121` | "a maestro vira despachante e depois sai" | continua verdade; lê-se com o item 1 |
+| `ADR-HARNESS.md:123-124` | "a maestro vira despachante e depois sai" | continua verdade; lê-se com o item 1 |
+| `ADR-HARNESS.md:59` ("O motor não mergeia") e `harness/engine/merge-queue.ts:12` ("o motor só lê o GitHub") | o motor não escreve no GitHub | **só** com F-MOD-6 (a), que dá ao motor o `gh run rerun`; o F-MOD-3 (a) acrescenta uma leitura (`gh run download`), sem contradizer. O merge não muda em nenhum caso |
 | `PRE-ADR-HARNESS.md:275-277` | "(a) `INFRA_ERROR` volta ao `BUILDING` **gastando** tentativa … Saem pelo `dono_libera` ou pelo `dono_cancela` de hoje." | nota datada ao lado, apontando a emenda |
 | `PRE-ADR-HARNESS.md:282-283` | "Mantém o I2: sem tentativa automática depois do disjuntor. Na (b), uma falha de infraestrutura que se repete roda sem teto." | nota datada; o risco "sem teto" que a recomendação apontava é o que o F-MOD-4 responde |
 | `PRE-ADR-HARNESS.md:293` | "O F-HAR-10 (a) vira linhas da tabela do ADR §2.4." | nota datada |
@@ -1131,7 +1145,8 @@ Cada um traz as opções, a recomendada primeiro, e o custo. Nenhum se ratifica 
 
 **F-MOD-1 — No modo com autorização, o que vale como o ok do dono?** O ADR §2.2 diz que a maestro despacha, e o
 `executa` do nó cobre o BRIEF inteiro (`D-2026-10-28-FLUXO-AUTONOMO`). O padrão novo é "só começa com o ok dele".
-- (a) **Recomendada.** O ok é por tarefa: o motor põe na fila "a próxima seria X" e o `despacho` exige a frase. É a
+- (a) **Recomendada.** O ok é por tarefa, exigido só no 1º despacho dela: o motor põe na fila "a próxima seria X" e
+  esse `despacho` exige a frase. É a
   letra da decisão. Custo: um item na fila por tarefa enquanto o modo for o padrão; o fluxo autônomo de hoje passa a
   depender de o dono trocar o modo.
 - (b) O `executa` do nó já é o ok das tarefas daquele nó; a pergunta só aparece para tarefa sem `executa`. Custo: o
@@ -1148,7 +1163,8 @@ Cada um traz as opções, a recomendada primeiro, e o custo. Nenhum se ratifica 
   `.github/workflows/ci.yml` (registro; a fase D e a E-2 também o tocam), nos reporters de teste, e dá ao motor a
   leitura `gh run download` (`merge-queue.ts`, lista dura).
 - (b) Por check do CI, sem artefato. Custo: nenhum arquivo fora do `harness/`; em troca, a regra do dono fica quase
-  inerte, porque um job vermelho continua um job vermelho até ficar verde.
+  inerte, porque um job vermelho continua um job vermelho até ficar verde, e "o mesmo erro" deixa de ser medido (a
+  parada antecipada só pega diff repetido).
 
 **F-MOD-4 — `INFRA_ERROR` declarado pela sessão: o que o motor exige para não gastar tentativa, e qual é o teto?** A
 decisão do dono não fixa teto, e o PRE-ADR recusou a opção sem teto.
@@ -1165,10 +1181,10 @@ decisão do dono não fixa teto, e o PRE-ADR recusou a opção sem teto.
   e cada repetição custa 12 h de posse. Custo: máquina que cai consome tentativa.
 - (b) Não gasta, e conta no teto do F-MOD-4. Custo: até 3 × 12 h de espera antes de o dono ver o item.
 
-**F-MOD-6 — CI sem falha e com check cancelado: quem manda rodar de novo?** O ADR §2.2 e o `somenteLeitura` dizem que o
-motor só lê o GitHub.
+**F-MOD-6 — CI sem falha e com check cancelado: quem manda rodar de novo?** O ADR §2.2 diz que o motor não mergeia, e o
+`somenteLeitura` (`merge-queue.ts:12`) recusa tudo que não seja leitura do PR.
 - (a) **Recomendada.** O motor ganha uma escrita, `gh run rerun <id> --failed`, só quando a medição é `infra: true`,
-  contada no teto do F-MOD-4. É o único desenho de 0 token. Custo: emenda a mais no ADR ("o motor só lê"), fora das
+  contada no teto do F-MOD-4. É o único desenho de 0 token. Custo: emenda a mais no ADR (o motor passa a escrever no GitHub), fora das
   frases do dono, e mudança em `merge-queue.ts` (lista dura).
 - (b) O motor não escreve: a repetição é um despacho novo, sem gastar tentativa, e a sessão reexecuta. Custo: uma
   sessão com modelo para apertar um botão, contada nas sessões do dia e no orçamento.
