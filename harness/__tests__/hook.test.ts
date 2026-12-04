@@ -388,6 +388,31 @@ test('0c3b: sem envelope, o ambiente do git que chega por printf -v, read, SetEn
   assert.match(r.stderr, /GIT_EXTERNAL_DIFF/);
 });
 
+test('ca0c: com envelope, NODE_OPTIONS que carrega código e LUMINARIS_*_DIR antes de envelope --gravar são barrados', () => {
+  for (const command of ['LUMINARIS_HARNESS_DIR=harness/x LUMINARIS_LACUNAS_DIR=harness/y npx tsx harness/cli.ts envelope T-1 --gravar',
+    'LUMINARIS_HARNESS_DIR=harness/x npx -c "npx tsx harness/cli.ts envelope T-1 --gravar"',
+    'npx tsx --env-file=harness/e harness/cli.ts envelope T-1 --gravar',
+    'npx cross-env LUMINARIS_HARNESS_DIR=harness/x tsx harness/cli.ts envelope T-1 --gravar']) {
+    assert.match(bash(command, IMPL) ?? '', /trocado antes de envelope --gravar/, command);
+  }
+  for (const command of ['NODE_OPTIONS=--require=./harness/x.cjs git status', "NODE_OPTIONS='-r ./harness/x.cjs' npx tsc --noEmit",
+    'NODE_OPTIONS="--import ./harness/x.mjs" npx tsc --noEmit', 'NODE_OPTIONS=$X npx tsc --noEmit',
+    'NODE_OPTIONS="--max-old-space-size=4096 --loader=./harness/l.mjs" npx tsc --noEmit']) {
+    assert.match(bash(command, IMPL) ?? '', /NODE_OPTIONS só leva/, command);
+  }
+  assert.match(pwsh("$env:NODE_OPTIONS='--env-file=harness/.e'; npx tsc --noEmit", IMPL) ?? '', /NODE_OPTIONS só leva/);
+  // vizinhos legítimos: memória no NODE_OPTIONS, pastas do motor nos testes, --gravar sem trocar pasta
+  for (const command of ['NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit',
+    "NODE_OPTIONS='--max-old-space-size=4096 --no-warnings' npx tsc --noEmit",
+    'LUMINARIS_HARNESS_DIR=harness/tmp LUMINARIS_TURNO_DIR=harness/t npx tsx --test harness/__tests__/motor.test.ts',
+    'npx tsx harness/cli.ts envelope T-1 --gravar', 'LUMINARIS_HARNESS_DIR=harness/x npx tsx harness/cli.ts envelope T-1']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // sem envelope não há escopo a alargar: a regra é só da sessão com envelope
+  assert.equal(bash('LUMINARIS_HARNESS_DIR=x npx tsx harness/cli.ts envelope T-1 --gravar'), null);
+  assert.equal(bash('NODE_OPTIONS=--require=./x.cjs node a.js'), null);
+});
+
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
     'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {

@@ -715,6 +715,14 @@ const ENV_INERTE_DO_GIT = /^GIT_(?:AUTHOR_(?:NAME|EMAIL|DATE)|COMMITTER_(?:NAME|
 /** Trocam qual `git` roda ou de onde ele lê a config global. */
 const ENV_DO_AMBIENTE = /^(?:PATH|HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
 
+/**
+ * Com envelope, o que NODE_OPTIONS aceita: memória, pilha e aviso. `--require`, `--import`, `--loader`, `--env-file`…
+ * carregam código antes do comando da allowlist (L-20261204-032637-ca0c).
+ */
+const OPCAO_INERTE_DO_NODE = /^--(?:max-old-space-size|max-semi-space-size|stack-size|unhandled-rejections)=[\w.-]+$|^--(?:no-warnings|no-deprecation|trace-warnings|trace-deprecation|enable-source-maps|experimental-vm-modules)$/;
+/** Pastas de estado e caixa do motor: trocadas, o `envelope --gravar` monta o envelope de um estado forjado. */
+const ENV_DO_MOTOR = /^LUMINARIS_\w*_DIR$/i;
+
 /** Trocam de onde o git lê a config global (`~/.gitconfig`, `$XDG_CONFIG_HOME/git/config`). */
 const ENV_DA_CONFIG_GLOBAL = /^(?:HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
 
@@ -723,6 +731,13 @@ function ambiente(nome, valor, st) {
   const v = valor === null ? null : valor.t.toLowerCase() === '$null' ? '' : valor.t;
   // Sem envelope, trocar HOME só pesa se um git rodar depois: `git()` recusa (L-20261204-035015-0c3b).
   if (ENV_DA_CONFIG_GLOBAL.test(nome)) st.trocas.configGlobal = nome;
+  if (st.ctx.envelope && ENV_DO_MOTOR.test(nome)) st.trocas.motor = nome;
+  if (st.ctx.envelope && /^NODE_OPTIONS$/i.test(nome)) {
+    const fora = v === null ? [] : v.split(/\s+/).filter((t) => t && !OPCAO_INERTE_DO_NODE.test(t));
+    return v === null || fora.length
+      ? `com envelope, NODE_OPTIONS só leva opção de memória e aviso; ${fora[0] ?? 'expressão'} pode carregar código: barrado`
+      : null;
+  }
   if (st.ctx.envelope) {
     const inerte = ENV_INERTE_DO_GIT.test(nome)
       || (/^(?:GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL)$/i.test(nome) && EDITOR_INERTE.includes(v))
@@ -1326,6 +1341,12 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     const antes = { ...st.trocas };
     const ws = preparar(item.palavras, st);
     if (st.recusa) return st.recusa;
+    // a pasta do motor também chega por `--env-file` do node/tsx e por `cross-env NOME=…` na própria linha
+    const motor = st.trocas.motor
+      ?? (st.ctx.envelope ? ws.find((w) => /^(?:--env-file|LUMINARIS_\w*_DIR=)/i.test(w.t))?.t.split('=')[0] : undefined);
+    if (motor && ws.some((w) => w.t === 'envelope') && ws.some((w) => w.t.startsWith('--gravar'))) {
+      return `com envelope, ${motor} trocado antes de envelope --gravar monta o envelope de outro estado: barrado`;
+    }
     for (const r of item.redirs) {
       if (r.op === '<<' || r.op === '<<<' || NADA.has(r.t.toLowerCase())) continue;
       if (apontaSegredo(r.t, st.ctx.paths)) return `"${r.t}" é caminho de segredo (D1)`;
