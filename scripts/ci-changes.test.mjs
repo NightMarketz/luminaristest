@@ -58,9 +58,16 @@ test('produto, CI, script lido pelo produto e desconhecido rodam tudo', () => {
   for (const f of ['server/src/app.ts', 'my-app/.env.example', '.github/workflows/ci.yml', 'package-lock.json', 'harness/package.json',
     'scripts/test-scope-guard.cjs', 'scripts/gen-simples-anexos.mjs', 'scripts/novo.mjs', 'docs/architecture/lint-layer-gate.md',
     'docs/accounting/fontes-oficiais/x.txt', 'docs/accounting/fontes-oficiais/x.md', 'harness/limits.json', 'docker-compose.yml',
-    'pesquisas-legais/brief-pes4-f0-f1/docs/D09_index-html.html']) {
+    'pesquisas-legais/brief-pes4-f0-f1/docs/D09_index-html.html', 'pesquisas-legais/brief-pes4-f0-f1/relatorio.md',
+    '.claude/settings.json']) {
     assert.equal(roda(['harness/cli.ts', f]).code, 'true', f);
   }
+});
+
+test('dossiês, skills e testes de processo pulam o produto', () => {
+  const r = roda(['pesquisas-legais/ecf-y600/docs/D01.html', 'pesquisas-legais/x/coleta.py', '.claude/skills/consulta-odoo/scripts/erp.mjs',
+    '.claude/skills-archive/x/evals/evals.json', 'scripts/consulta-odoo-erp.test.mjs', 'scripts/seeds-trava-producao.test.mjs']);
+  assert.deepEqual(r, { harness: 'false', code: 'false' });
 });
 
 test('mover arquivo do produto para dentro do harness roda tudo', () => {
@@ -94,9 +101,26 @@ test('nada liberado é citado pelo produto, pelos jobs pesados ou importado por 
     .filter((f) => /\.([cm]?[jt]sx?|json|ya?ml|sh|py)$|Dockerfile$/.test(f))
     .map((f) => [f, ler(f)]);
   produto.push(['ci.yml (jobs pesados)', jobsPesados]);
+  // Linha inteira de comentário cita sem ler.
+  const semComentario = (texto) => texto.split(/\r?\n/).filter((l) => !/^\s*(\/\/|\/?\*|#)/.test(l)).join('\n');
+  // Scripts não liberados que o produto chama, e o que eles importam: também contam como produto.
+  const chamados = new Set(ls('scripts').filter((s) => !liberados.includes(s) && /\.[cm]?js$/.test(s) && !/\.test\./.test(s)
+    && produto.some(([, texto]) => semComentario(texto).includes(posix.basename(s)))));
+  for (const s of chamados) {
+    for (const [, alvo] of ler(s).matchAll(/(?:from\s+|require\(\s*|import\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const caminho = posix.join(posix.dirname(s), alvo);
+      if (existsSync(join(RAIZ, caminho))) chamados.add(caminho);
+    }
+  }
+  assert.ok(chamados.has('scripts/heavy-slot.cjs'));
   const achados = [];
+  for (const [f, texto] of [...produto, ...[...chamados].map((s) => [s, ler(s)])]) {
+    const codigo = semComentario(texto);
+    if (/pesquisas-legais(?!\/brief-pes4-f0-f1\/)/.test(codigo)) achados.push(`${f} cita pesquisas-legais/ fora de brief-pes4-f0-f1`);
+    if (/\.claude(['"`]\s*,\s*['"`]|\/)skills/.test(codigo)) achados.push(`${f} cita .claude/skills`);
+  }
   for (const [f, texto] of produto) {
-    for (const s of liberados) if (texto.includes(posix.basename(s))) achados.push(`${f} cita ${s}`);
+    for (const s of liberados) if (semComentario(texto).includes(posix.basename(s))) achados.push(`${f} cita ${s}`);
     // O package.json da raiz cita `harness` só como workspace.
     if (f !== 'package.json' && /(\.\.\/|['"`])harness(\/|['"`])/.test(texto)) achados.push(`${f} cita harness/`);
   }

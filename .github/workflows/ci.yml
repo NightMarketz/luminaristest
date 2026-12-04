@@ -35,7 +35,8 @@ concurrency:
 # GitHub é 360 min: um Jest pendurado queimava 6 h de runner antes de alguém perceber.
 
 jobs:
-  # PR que só mexe em Markdown, no motor do harness ou em script de processo que o produto não lê não
+  # PR que só mexe em Markdown, dossiês de `pesquisas-legais/` (menos `brief-pes4-f0-f1/`, lido por
+  # testes), skills (`.claude/skills*`), motor do harness ou script de processo que o produto não lê não
   # roda typecheck do produto, testes, build nem docker. Falha fechado: só pula o que está no `case`
   # abaixo; o resto roda tudo. `scripts/ci-changes.test.mjs` reprova se o produto passar a citar algo
   # liberado. Markdown que roda tudo: a spec do gate C5 (`docs/architecture/lint-layer-gate.md`, lida
@@ -89,7 +90,9 @@ jobs:
           while IFS= read -r f; do
             case "$f" in
               docs/architecture/lint-layer-gate.md|docs/accounting/fontes-oficiais/*) ALCANCA="$f" ;;
+              pesquisas-legais/brief-pes4-f0-f1/*) ALCANCA="$f" ;;
               *.md) ;;
+              pesquisas-legais/*|.claude/skills/*|.claude/skills-archive/*) ;;
               harness/limits.json|harness/package.json|harness/env/gerar-sintetico.mjs) ALCANCA="$f" ;;
               harness/*) ;;
               scripts/arch-hook.mjs|scripts/git-hooks/plano-index.sh|scripts/runbook-tela.mjs) ;;
@@ -99,6 +102,7 @@ jobs:
               scripts/heavy-slot.test.mjs|scripts/lacunas.test.mjs|scripts/lacunas-matriz.test.mjs) ;;
               scripts/paralelo.test.mjs|scripts/plano-vault.test.mjs|scripts/session-cost.test.mjs) ;;
               scripts/test-scope-guard.test.mjs|scripts/workspace-layout.test.mjs) ;;
+              scripts/consulta-odoo-erp.test.mjs|scripts/seeds-trava-producao.test.mjs) ;;
               *) ALCANCA="$f" ;;
             esac
             [ -z "${ALCANCA}" ] || break
@@ -107,7 +111,7 @@ jobs:
             echo "Roda tudo: ${ALCANCA:-diff vazio}"
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Só Markdown, harness e scripts de processo — typecheck, testes, build e docker do produto pulados."
+            echo "Só documentação, skills, harness e scripts de processo — typecheck, testes, build e docker do produto pulados."
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
