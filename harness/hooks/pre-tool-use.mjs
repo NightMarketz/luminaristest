@@ -610,6 +610,8 @@ function git(args, st) {
   if (st.ctx.envelope) {
     const m = globaisComEnvelope(globais, st);
     if (m) return m;
+  } else if (st.trocas.configGlobal) {
+    return `${st.trocas.configGlobal} trocado antes do git aponta a config global para outro arquivo: barrado`;
   }
   const sub = args[i];
   if (!sub) return null;
@@ -713,9 +715,14 @@ const ENV_INERTE_DO_GIT = /^GIT_(?:AUTHOR_(?:NAME|EMAIL|DATE)|COMMITTER_(?:NAME|
 /** Trocam qual `git` roda ou de onde ele lê a config global. */
 const ENV_DO_AMBIENTE = /^(?:PATH|HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
 
+/** Trocam de onde o git lê a config global (`~/.gitconfig`, `$XDG_CONFIG_HOME/git/config`). */
+const ENV_DA_CONFIG_GLOBAL = /^(?:HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
+
 /** Atribuição de ambiente (prefixo, `export`, `env`, `$env:`, `set`). `valor` nulo = expressão que o hook não lê. */
 function ambiente(nome, valor, st) {
   const v = valor === null ? null : valor.t.toLowerCase() === '$null' ? '' : valor.t;
+  // Sem envelope, trocar HOME só pesa se um git rodar depois: `git()` recusa (L-20261204-035015-0c3b).
+  if (ENV_DA_CONFIG_GLOBAL.test(nome)) st.trocas.configGlobal = nome;
   if (st.ctx.envelope) {
     const inerte = ENV_INERTE_DO_GIT.test(nome)
       || (/^(?:GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL)$/i.test(nome) && EDITOR_INERTE.includes(v))
@@ -745,19 +752,98 @@ function ambienteDoPwsh(variavel, valor, st) {
 
 /** `export X=…`, `set X=…` do cmd e `Set-Item Env:X …`. */
 function ambientePorComando(prog, args, st) {
-  if (['export', 'declare', 'typeset', 'readonly', 'local'].includes(prog)) {
+  if (st.dialeto === 'bash' && ['export', 'declare', 'typeset', 'readonly', 'local'].includes(prog)) {
+    const flags = args.filter((w) => w.t.startsWith('-') && !w.din).map((w) => w.t).join('');
+    const exporta = prog === 'export' || flags.includes('x');
+    // `declare -n ref=GIT_PAGER`: o que se grava em `ref` depois vai para a variável apontada
+    const referencia = prog !== 'export' && flags.includes('n');
     for (const w of args) {
-      const m = atribuicao(w, st);
+      if (w.t.startsWith('-') && !w.din) continue;
+      if (w.din && !/^[A-Za-z_]\w*\+?=/.test(w.t)) {
+        if (w.t.includes('=') || exporta) return `${prog} de nome dinâmico (${w.t}): o hook não consegue conferir`;
+        continue;
+      }
+      const alvo = referencia ? /^[A-Za-z_]\w*=([A-Za-z_]\w*)$/.exec(w.t)?.[1] : undefined;
+      const m = alvo ? ambiente(alvo, null, st) : atribuicao(w, st) ?? (w.t.includes('=') ? null : exportado(w, st));
+      if (m) return m;
+    }
+  }
+  if (st.dialeto === 'bash') {
+    // `for NOME in …` grava em NOME; `for ((…))` não tem nome
+    const nomes = prog === 'for' ? args.slice(0, 1).filter((w) => !w.t.startsWith('(')) : nomesQueRecebemValor(prog, args);
+    for (const w of nomes) {
+      if (w.din || !/^[A-Za-z_]\w*$/.test(w.t)) return `${prog} grava numa variável de nome dinâmico: o hook não consegue conferir`;
+      st.vars.delete(w.t);
+      const m = ambiente(w.t, null, st);
       if (m) return m;
     }
   }
   if (prog === 'set' && st.dialeto === 'cmd' && args.length) return atribuicao(palavraDe(textos(args).join(' ')), st);
   if (!['set-item', 'si', 'new-item', 'ni', 'set-content', 'sc', 'add-content', 'ac'].includes(prog)) return null;
-  const k = args.findIndex((w) => /^env:[\\/]?\w+$/i.test(w.t));
+  const k = args.findIndex((w) => /^env:/i.test(w.t));
   if (k < 0) return null;
+  const nome = /^env:[\\/]?(\w+)$/i.exec(args[k].t)?.[1];
+  if (!nome || (args[k].din && !args[k].aspas)) return `${prog} ${args[k].t}: nome de variável de ambiente que o hook não lê`;
   const v = args.findIndex((w) => /^-value$/i.test(w.t));
   const valor = v >= 0 ? args[v + 1] : posicionais(args.slice(k + 1))[0];
-  return ambiente(args[k].t.replace(/^env:[\\/]?/i, ''), valor ?? null, st);
+  return ambiente(nome, valor ?? null, st);
+}
+
+/**
+ * `[Environment]::SetEnvironmentVariable('NOME', 'valor')` do PowerShell: o parser de palavras parte a chamada, então
+ * ela é lida no texto. Nome ou valor fora de aspas simples é expressão que o hook não lê (L-20261204-035015-0c3b).
+ */
+function setEnvironmentVariable(texto, st) {
+  const chamada = /\[\s*(?:System\.)?Environment\s*\]\s*::\s*SetEnvironmentVariable\s*\(([^)]*)\)?/gi;
+  for (const [, dentro] of texto.matchAll(chamada)) {
+    const m = /^\s*(?:'(\w+)'|"(\w+)")\s*,\s*(?:'([^']*)'|"([^"$`]*)"|(.*?))\s*(?:,|$)/s.exec(dentro);
+    if (!m) return 'SetEnvironmentVariable com nome que o hook não lê: barrado';
+    const valor = m[3] ?? m[4];
+    const r = ambiente(m[1] ?? m[2], valor === undefined ? null : palavraDe(valor), st);
+    if (r) return r;
+  }
+  return null;
+}
+
+/** `export NOME` sem `=`: exporta o valor que a variável já tem; só é lido se veio de atribuição literal no mesmo texto. */
+function exportado(w, st) {
+  if (!/^[A-Za-z_]\w*$/.test(w.t)) return null;
+  const valor = st.vars.get(w.t);
+  return ambiente(w.t, valor === undefined ? null : palavraDe(valor), st);
+}
+
+/**
+ * Builtins do bash que gravam numa variável um valor que o hook não lê: `printf -v NOME`, `read NOME…`,
+ * `mapfile`/`readarray NOME` (L-20261204-035015-0c3b). Devolve as palavras que são nomes de variável.
+ */
+function nomesQueRecebemValor(prog, args) {
+  if (prog === 'printf') {
+    // `-v` só é opção na frente do formato; depois dele é argumento
+    const w = args[0];
+    if (!w || w.din || !w.t.startsWith('-v')) return [];
+    return w.t === '-v' ? (args[1] ? [args[1]] : []) : [{ ...w, t: w.t.slice(2) }];
+  }
+  const comValor = { read: 'dnNptui', mapfile: 'dnOsuCc', readarray: 'dnOsuCc' }[prog];
+  if (!comValor) return [];
+  const nomes = [];
+  for (let k = 0; k < args.length; k++) {
+    const t = args[k].t;
+    if (t === '--') { nomes.push(...args.slice(k + 1)); break; }
+    if (/^-[A-Za-z]/.test(t) && !args[k].din) {
+      // `-a NOME` (read) também grava; as letras de `comValor` consomem o resto ou a próxima palavra
+      for (let j = 1; j < t.length; j++) {
+        if (t[j] === 'a' || comValor.includes(t[j])) {
+          const resto = t.slice(j + 1);
+          const valor = resto ? { ...args[k], t: resto } : args[++k];
+          if (t[j] === 'a' && valor) nomes.push(valor);
+          break;
+        }
+      }
+      continue;
+    }
+    nomes.push(args[k]);
+  }
+  return prog === 'read' ? nomes : nomes.slice(-1);
 }
 
 /**
@@ -1229,10 +1315,15 @@ function redirecionamentoNoEscopo(r, st) {
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
   const st = { ...pai, dialeto, vars: new Map(pai.vars) };
+  if (dialeto === 'pwsh') {
+    const m = setEnvironmentVariable(texto, st);
+    if (m) return m;
+  }
   const pilha = [];
   for (const item of analisarShell(texto, dialeto)) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
+    const antes = { ...st.trocas };
     const ws = preparar(item.palavras, st);
     if (st.recusa) return st.recusa;
     for (const r of item.redirs) {
@@ -1259,14 +1350,23 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     }
     if (MUDA_DIRETORIO.has(nomeDe(ws[0].t))) mudarDiretorio(ws.slice(1), st);
     else if (['popd', 'pop-location'].includes(nomeDe(ws[0].t))) st.cwd = null;
+    // no bash, `HOME=x node a` troca o ambiente só daquele comando: a marca não passa para o seguinte
+    if (dialeto === 'bash' && !MUDA_O_SHELL.has(nomeDe(ws[0].t))) {
+      for (const k of Object.keys(st.trocas)) if (!(k in antes)) delete st.trocas[k];
+      Object.assign(st.trocas, antes);
+    }
   }
   return null;
 }
 
+/** Builtins que mudam o ambiente do próprio shell (a troca vale para os comandos seguintes). */
+const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'eval', 'source', '.', 'printf', 'read',
+  'mapfile', 'readarray', 'for', 'builtin', 'command', 'set']);
+
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';
   if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
-  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, alvosDeFora: false, dialeto };
+  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, trocas: {}, alvosDeFora: false, dialeto };
   return avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
 }
 

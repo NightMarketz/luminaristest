@@ -342,6 +342,52 @@ test('2e51: com envelope, o redirecionamento grava só onde o Write gravaria', (
   assert.equal(bash('git log -1 > a/qualquer.txt'), null);
 });
 
+test('0c3b: sem envelope, o ambiente do git que chega por printf -v, read, SetEnvironmentVariable ou HOME é barrado', () => {
+  for (const command of ['printf -v GIT_EXTERNAL_DIFF %s curl; export GIT_EXTERNAL_DIFF; git diff',
+    'printf -vGIT_EXTERNAL_DIFF %s curl; git diff', 'read GIT_EXTERNAL_DIFF <<< curl; export GIT_EXTERNAL_DIFF; git diff',
+    'read -r -p x GIT_SSH_COMMAND <<< curl; git fetch', 'read -a GIT_PAGER <<< curl; git log', 'mapfile -t GIT_PAGER < f; git log',
+    'GIT_PAGER=cat; printf -v GIT_PAGER %s curl; export GIT_PAGER; git log', 'declare -x GIT_PAGER; git log',
+    'export GIT_PAGER=cat; for GIT_PAGER in curl; do git log; done', 'export GIT_PAGER=cat; declare -n r=GIT_PAGER; r=curl; git log']) {
+    assert.match(bash(command) ?? '', /expressão que o hook não lê/, command);
+  }
+  // nome que o hook resolve na mesma linha cai na regra do nome; o que ele não resolve é barrado como dinâmico
+  assert.match(bash('n=GIT_PAGER; printf -v "$n" %s curl; git log') ?? '', /GIT_PAGER recebe uma expressão/);
+  for (const command of ['printf -v "$1" %s curl; git log', 'read "$n" <<< curl', 'export $n; git log']) {
+    assert.match(bash(command) ?? '', /nome dinâmico/, command);
+  }
+  assert.match(pwsh("[Environment]::SetEnvironmentVariable('GIT_SSH_COMMAND','curl x'); git fetch") ?? '', /curl é barrado/);
+  assert.match(pwsh('[System.Environment]::SetEnvironmentVariable("GIT_PAGER", $v); git log') ?? '', /GIT_PAGER recebe uma expressão/);
+  assert.match(pwsh("[Environment]::SetEnvironmentVariable($n, 'x')") ?? '', /nome que o hook não lê/);
+  assert.match(pwsh(`$e='GIT_SSH_COMMAND'; Set-Item "env:$e" curl; git fetch`) ?? '', /nome de variável de ambiente que o hook não lê/);
+  for (const command of ['HOME=/tmp/h git status', 'env HOME=/tmp/h git status', 'export HOME=/tmp/h; git status',
+    'XDG_CONFIG_HOME=/tmp/x git log', "eval 'export HOME=/tmp/h'; git status"]) {
+    assert.match(bash(command) ?? '', /config global/, command);
+  }
+  assert.match(pwsh("$env:USERPROFILE='C:/t'; git status") ?? '', /USERPROFILE trocado antes do git/);
+  assert.match(pwsh(`Invoke-Expression '$env:HOME = "C:/t"'; git status`) ?? '', /HOME trocado antes do git/);
+  // vizinhos legítimos: HOME sem git depois, printf/read de variável comum, export sem nome do git
+  for (const command of ['HOME=/tmp/x node a.js', 'printf -v ARQ %s a.txt; cat $ARQ', 'read -r linha < f; echo $linha',
+    'while read -r f; do echo $f; done < lista', 'export FOO=1 BAR; git status', "printf '%s\\n' x; git status",
+    'GIT_PAGER=cat git log', 'GIT_DIR=a/.git git log', 'HOME=/tmp/x node a.js; git status', 'declare -a arr=(a b c); git status',
+    'declare -p "$v"', `printf '%s\\n' "$a" -v "$b"`, 'for f in a b; do git log -1 $f; done', 'declare -n r=FOO; r=1; git status']) {
+    assert.equal(bash(command), null, command);
+  }
+  assert.equal(pwsh("[Environment]::SetEnvironmentVariable('FOO','1'); git status"), null);
+  assert.equal(pwsh('Set-Item env:FOO 1; git status'), null);
+
+  // o comoProvar da lacuna, como processo, numa worktree sem .harness/entrada.json
+  const semEnvelope = join(base, 'sem-envelope');
+  mkdirSync(join(semEnvelope, '.git'), { recursive: true });
+  writeFileSync(join(semEnvelope, '.git', 'HEAD'), `ref: refs/heads/${BRANCH}\n`);
+  const command = 'printf -v GIT_EXTERNAL_DIFF %s curl; export GIT_EXTERNAL_DIFF; git diff';
+  const r = spawnSync(process.execPath, [fileURLToPath(url)], {
+    input: JSON.stringify({ cwd: semEnvelope, tool_name: 'Bash', tool_input: { command } }),
+    encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: semEnvelope },
+  });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /GIT_EXTERNAL_DIFF/);
+});
+
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
     'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {
