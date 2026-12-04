@@ -1,7 +1,8 @@
 // O que `instalar.mjs` e `red-team.mjs` dividem: pré-condição do Docker, leitura do repositório e o palco.
 //
 // O container nunca recebe a worktree crua: ela pode ter `.env` real. Recebe um palco, que é uma pasta temporária com
-// cópias só dos arquivos que o git lista, sem os de `segredo` em `harness/paths.json` e sem link simbólico.
+// cópias só dos arquivos que o git lista (o red-team: versionados e alvos), sem os de `segredo` em `harness/paths.json` e
+// sem link simbólico.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';

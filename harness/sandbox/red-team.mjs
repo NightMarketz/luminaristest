@@ -2,8 +2,9 @@
 // container descartável SEM rede (`--network none`).
 //
 // Duas etapas: uma imagem de dependências, montada com rede só a partir dos manifestos (`npm ci`) e reaproveitada
-// enquanto eles não mudam; e a rodada, sem rede, que recebe só para leitura um palco com a árvore de trabalho sem os
-// arquivos de segredo. O teste roda sobre uma cópia, e o ambiente que ele enxerga é o sintético.
+// enquanto eles não mudam; e a rodada, sem rede, que recebe só para leitura um palco com os arquivos versionados (no
+// estado da árvore de trabalho) e os alvos do teste, sem os de segredo. Arquivo novo que o alvo importa precisa de
+// `git add` antes. O teste roda sobre uma cópia, e o ambiente que ele enxerga é o sintético.
 //
 //   node harness/sandbox/red-team.mjs <arquivo em __adversarial__>... [--raiz <dir>]
 //
@@ -53,6 +54,16 @@ export function lerAlvos(caminhos, workspaces) {
   return { workspace, alvos, relativos: alvos.map((a) => a.slice(workspace.length + 1)) };
 }
 
+/**
+ * O que pode ir para o palco: o versionado e os alvos do teste. Arquivo solto, mesmo não ignorado, fica no host: a lista
+ * `segredo` não prevê todo nome que um segredo pode ter.
+ */
+export function arquivosDoPalco(raiz, alvos) {
+  const soltos = alvos.map((a) => `:(literal)${a}`);
+  return [...new Set([...listarDoGit(raiz, ['--cached']),
+    ...listarDoGit(raiz, ['--others', '--exclude-standard', '--', ...soltos])])];
+}
+
 function receita(repo, workspace) {
   return [
     `FROM ${repo.imagem}`,
@@ -100,10 +111,10 @@ export async function executar(argv, escrever) {
     const palco = join(temp, 'palco');
     mkdirSync(contexto);
     mkdirSync(palco);
-    const arvore = montarPalco(raiz, listarDoGit(raiz, ['--cached', '--others', '--exclude-standard']), palco);
+    const arvore = montarPalco(raiz, arquivosDoPalco(raiz, alvos), palco);
     const faltando = alvos.filter((a) => !arvore.dentro.includes(a));
     if (faltando.length > 0) throw new Saida(1, `o git não lista: ${faltando.join(', ')} (inexistente ou ignorado)`);
-    escrever(`palco: ${arvore.dentro.length} arquivo(s); de fora por segredo ou link: ${arvore.fora.length}`);
+    escrever(`palco: ${arvore.dentro.length} arquivo(s) (versionados e alvos); de fora por segredo ou link: ${arvore.fora.length}`);
 
     const manifestos = montarPalco(raiz, listarDoGit(raiz, ['--', ...MANIFESTOS]), contexto);
     const texto = receita(repo, workspace);

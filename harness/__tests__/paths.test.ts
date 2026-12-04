@@ -19,7 +19,7 @@ test('paths.json passa no esquema', () => {
 test('o bloqueio lista os arquivos de segredo do D1, na raiz e em subpasta', () => {
   const variantes = ['.env', '.env.local', '.env.development', '.env.development.local', '.env.test',
     '.env.test.local', '.env.production', '.env.production.local', 'a1.pfx', 'a1.p12', 'cadeia.pem', 'a1.key',
-    'ac.crt', 'ac.cer'];
+    'ac.crt', 'ac.cer', '.env.staging', '.env.bak', '.env.old', '.env.production.bak', '.envrc'];
   for (const nome of variantes) {
     assert.ok(segredo(nome), nome);
     assert.ok(segredo(`server/certificados/${nome}`), `server/certificados/${nome}`);
@@ -28,7 +28,7 @@ test('o bloqueio lista os arquivos de segredo do D1, na raiz e em subpasta', () 
 
 test('o .env.example e arquivo de nome parecido ficam liberados', () => {
   for (const nome of ['.env.example', 'server/.env.example', 'my-app/.env.example', 'server/src/env.ts',
-    'docs/process.env', '.envrc.md']) {
+    'docs/process.env']) {
     assert.equal(segredo(nome), false, nome);
   }
 });

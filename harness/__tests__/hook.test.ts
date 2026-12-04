@@ -203,7 +203,7 @@ test('o que parece barrado mas não é passa', () => {
 
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
-    'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env']) {
+    'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {
     assert.match(escreve(caminho) ?? '', /segredo/, caminho);
     assert.match(escreve(caminho, envelope('implementador', ['**'])) ?? '', /segredo/, caminho);
   }
@@ -212,7 +212,9 @@ test('caminho de segredo: escrita e shell', () => {
     'node -e "require(\'fs\').readFileSync(\'.env\',\'utf8\')"', 'source .env', '. ./.env',
     'node --env-file=server/.env x.js', 'git show HEAD:server/.env', 'cat < .env', 'echo x > server/.env',
     'cat {server,my-app}/.env', 'grep SECRET .env', 'grep "/x" .env', 'grep -rn x .env', 'grep --regexp=x .env',
-    'git diff -b .env', 'openssl pkcs12 -in a1.pfx', 'echo $(cat .env)', 'F=.env; cat $F', 'env cat .env']) {
+    'git diff -b .env', 'openssl pkcs12 -in a1.pfx', 'echo $(cat .env)', 'F=.env; cat $F', 'env cat .env',
+    'cat server/.env.staging', 'cp server/.env.bak /tmp/x', 'cat server/.env.s*', 'cat server/.ENV.st*',
+    'git show HEAD:server/.env.staging']) {
     assert.match(bash(command) ?? '', /segredo/, command);
   }
   for (const command of ['Get-Content .env', 'gc .\\server\\.env', 'Select-String -Path .env x',
@@ -306,7 +308,8 @@ test('como processo: 0 segue, 2 bloqueia com motivo, e falha interna também sai
 test('Read e Grep em caminho de segredo são barrados, com ou sem envelope; o exemplo e o resto seguem', () => {
   for (const env of [null, IMPL]) {
     for (const file_path of ['server/.env', 'my-app/.env.local', 'SERVER/.ENV', '.env.production', 'certs/a.pem', 'x/y.pfx',
-      join(raiz, 'server', '.env'), 'harness/../server/.env', 'server/.env.', 'server\\.env']) {
+      join(raiz, 'server', '.env'), 'harness/../server/.env', 'server/.env.', 'server\\.env', 'server/.env.staging',
+      'server/.env.bak']) {
       assert.match(usar('Read', { file_path }, env) ?? '', /caminho de segredo/, file_path);
     }
     for (const file_path of ['server/.env.example', 'my-app/.env.example', 'server/src/env.ts', 'docs/a.md', join(base, 'fora.txt')]) {
@@ -319,7 +322,7 @@ test('Read e Grep em caminho de segredo são barrados, com ou sem envelope; o ex
 test('Grep: path de segredo ou glob que alcança segredo é barrado; filtro comum segue', () => {
   assert.match(usar('Grep', { pattern: 'KEY', path: 'server/.env' }) ?? '', /caminho de segredo/);
   for (const glob of ['.env', '.env*', '**/.env', 'server/.env.local', '*', '**/*', 'server/**', '*.pem', '**/*.{pfx,p12}',
-    '*.{ts,env}', '*.ts .env', '*.ts,*.key', '*.local', '.E?V', '**/.[e]nv']) {
+    '*.{ts,env}', '*.ts .env', '*.ts,*.key', '*.local', '.E?V', '**/.[e]nv', '.env.sta*', '**/.ENV.q?', '*.bak']) {
     assert.match(usar('Grep', { pattern: 'KEY', glob }) ?? '', /alcança arquivo de segredo/, glob);
   }
   for (const glob of ['*.ts', '**/*.{ts,tsx}', '**/*.test.*', '*.json', '.env.example', '**/.env.example', '!*.ts', 'src/*.md']) {

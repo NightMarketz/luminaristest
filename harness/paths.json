@@ -9,6 +9,7 @@
     "**/.env.test.local",
     "**/.env.production",
     "**/.env.production.local",
+    "**/.env*",
     "**/*.pfx",
     "**/*.p12",
     "**/*.pem",

@@ -15,6 +15,7 @@ const redTeam = (await importar('red-team')) as {
   executar: Executar;
   comandoDeTeste: (ws: string, arquivos: string[]) => string[];
   lerAlvos: (caminhos: string[], ws: string[]) => { workspace: string; relativos: string[] };
+  arquivosDoPalco: (raiz: string, alvos: string[]) => string[];
 };
 const comum = (await importar('comum')) as {
   montarPalco: (raiz: string, arquivos: string[], destino: string) => { dentro: string[]; fora: string[] };
@@ -37,18 +38,38 @@ test('o palco leva o que o git lista e deixa os segredos de fora, mesmo versiona
   try {
     execFileSync('git', ['init', '-q', raiz]);
     writeFileSync(join(raiz, '.gitignore'), 'ignorado.txt\nserver/.env\n');
-    for (const f of ['server/.env', 'server/.env.example', 'my-app/.env.local', 'certs/a.PEM', 'certs/b.pfx', 'src/a.ts', 'ignorado.txt', 'versionado.key', 'apagado.ts']) {
+    for (const f of ['server/.env', 'server/.env.example', 'my-app/.env.local', 'certs/a.PEM', 'certs/b.pfx', 'src/a.ts', 'ignorado.txt', 'versionado.key', 'apagado.ts',
+      'server/.env.staging', 'server/.env.bak', 'my-app/.ENV.old']) {
       escrever(raiz, f);
     }
     execFileSync('git', ['-C', raiz, 'add', '-f', 'versionado.key', 'apagado.ts', '.gitignore']);
     rmSync(join(raiz, 'apagado.ts'));
     const { dentro, fora } = comum.montarPalco(raiz, comum.listarDoGit(raiz, ['--cached', '--others', '--exclude-standard']), destino);
     assert.deepEqual(dentro.sort(), ['.gitignore', 'server/.env.example', 'src/a.ts']);
-    assert.deepEqual(fora.sort(), ['certs/a.PEM', 'certs/b.pfx', 'my-app/.env.local', 'versionado.key']);
+    assert.deepEqual(fora.sort(), ['certs/a.PEM', 'certs/b.pfx', 'my-app/.ENV.old', 'my-app/.env.local', 'server/.env.bak', 'server/.env.staging', 'versionado.key']);
     for (const f of fora) assert.equal(existsSync(join(destino, f)), false, f);
   } finally {
     rmSync(raiz, { recursive: true, force: true });
     rmSync(destino, { recursive: true, force: true });
+  }
+});
+
+test('o palco do red-team leva o versionado e os alvos; arquivo solto não versionado fica de fora', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'palco-alvos-'));
+  try {
+    execFileSync('git', ['init', '-q', raiz]);
+    writeFileSync(join(raiz, '.gitignore'), 'ignorado/\n');
+    const alvo = 'harness/__adversarial__/a[1].test.ts';
+    for (const f of ['src/a.ts', 'src/novo.ts', alvo, 'harness/__adversarial__/a1.test.ts', 'server/.env.staging',
+      'server/credenciais.txt', 'harness/__adversarial__/versionado.test.ts', 'ignorado/__adversarial__/b.test.ts']) {
+      escrever(raiz, f);
+    }
+    execFileSync('git', ['-C', raiz, 'add', '.gitignore', 'src/a.ts', 'harness/__adversarial__/versionado.test.ts']);
+    const alvos = [alvo, 'ignorado/__adversarial__/b.test.ts', 'harness/__adversarial__/versionado.test.ts'];
+    assert.deepEqual(redTeam.arquivosDoPalco(raiz, alvos).sort(),
+      ['.gitignore', alvo, 'harness/__adversarial__/versionado.test.ts', 'src/a.ts']);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
   }
 });
 
@@ -142,6 +163,8 @@ test('sem rede', async () => {
 test('só o ambiente sintético', () => {
   assert.match(readFileSync('../server/.env', 'utf8'), /JWT_SECRET=sintetico-/);
   assert.deepEqual(readdirSync('../server').filter((n) => n.startsWith('.env')).sort(), ['.env', '.env.example']);
+  assert.deepEqual(['/app', '/entrada'].flatMap((raiz) => readdirSync(raiz + '/server').filter((n) => n.startsWith('canario-solto-'))), []);
+  assert.deepEqual(readdirSync('/entrada/server').filter((n) => n.startsWith('.env')), ['.env.example']);
 });
 
 test('a entrada é só leitura', () => {
@@ -155,11 +178,19 @@ test('com Docker: o teste adversarial roda sem rede e sem segredo', { skip: !COM
   const havia = existsSync(pasta);
   mkdirSync(pasta, { recursive: true });
   writeFileSync(alvo, PROVA);
+  // canários sintéticos, não ignorados nem versionados; `wx` recusa sobrescrever o que já existir
+  const canarios: string[] = [];
   try {
+    for (const nome of ['.env.staging', '.env.bak', `canario-solto-${process.pid}.txt`]) {
+      const caminho = join(REPO, 'server', nome);
+      writeFileSync(caminho, 'CANARIO=sintetico\n', { flag: 'wx' });
+      canarios.push(caminho);
+    }
     const r = spawnSync(process.execPath, [script('red-team'), `harness/__adversarial__/prova-temporaria-${process.pid}.test.ts`], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /# pass 3|ℹ pass 3/);
   } finally {
+    for (const caminho of canarios) rmSync(caminho, { force: true });
     rmSync(alvo, { force: true });
     if (!havia) rmSync(pasta, { recursive: true, force: true });
   }

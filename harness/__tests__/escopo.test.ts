@@ -32,6 +32,11 @@ test('os padrões de segredo de paths.json barram o `.env` e deixam passar o `.e
   const escopo = { allowed_paths: ['server/**', 'my-app/**'], forbidden_paths: segredo };
   assert.deepEqual(avaliarEscopo(['my-app/.env.example', 'server/.env.example'], escopo), []);
   assert.deepEqual(avaliarEscopo(['server/.env'], escopo), ['server/.env está em forbidden_paths']);
+  assert.deepEqual(avaliarEscopo(['server/.env.staging'], escopo), ['server/.env.staging está em forbidden_paths']);
+  assert.deepEqual(avaliarEscopo(['server/.env.example.bak'], escopo), ['server/.env.example.bak está em forbidden_paths']);
+  // a liberação do exemplo vale só contra os globs de segredo: o `proibido` do papel continua valendo
+  assert.deepEqual(avaliarEscopo(['server/.env.example'], { ...escopo, forbidden_paths: [...segredo, 'server/**'] }),
+    ['server/.env.example está em forbidden_paths']);
 });
 
 test('arquivosDoDiff: os dois lados do rename entram; cabeçalho que não se lê é o pior caso', () => {

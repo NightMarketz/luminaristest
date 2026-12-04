@@ -13,14 +13,21 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globToRegex } from '../../scripts/paralelo.mjs';
 
+const { segredo: SEGREDO, segredo_liberado: LIBERADO } = JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8'));
+
+// sem caixa na proibição: no Windows `Server/.ENV` é o mesmo arquivo
+const semCaixa = (g) => new RegExp(globToRegex(g).source, 'i');
+
 /** Uma linha por violação; lista vazia = dentro do escopo. */
 export function avaliarEscopo(arquivos, { allowed_paths: permitidos, forbidden_paths: proibidos }) {
   if (arquivos.length === 0) return ['o diff veio vazio ou não se lê'];
   const permite = permitidos.map((g) => globToRegex(g));
-  // sem caixa na proibição: no Windows `Server/.ENV` é o mesmo arquivo
-  const proibe = proibidos.map((g) => new RegExp(globToRegex(g).source, 'i'));
+  const proibe = proibidos.map((g) => ({ g, r: semCaixa(g) }));
+  const exemplo = LIBERADO.map(semCaixa);
   return arquivos.flatMap((arquivo) => {
-    if (proibe.some((r) => r.test(arquivo))) return [`${arquivo} está em forbidden_paths`];
+    // o `.env.example` casa `**/.env*`: a liberação vale só contra os globs de segredo, não contra o `proibido` do papel
+    const liberado = exemplo.some((r) => r.test(arquivo));
+    if (proibe.some(({ g, r }) => r.test(arquivo) && !(liberado && SEGREDO.includes(g)))) return [`${arquivo} está em forbidden_paths`];
     return permite.some((r) => r.test(arquivo)) ? [] : [`${arquivo} está fora de allowed_paths`];
   });
 }

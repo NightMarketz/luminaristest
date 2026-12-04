@@ -393,7 +393,10 @@ function primeiro(args, comValor) {
 // ───── segredo em argumento de comando ─────
 
 const AMOSTRAS = ['.env', '.env.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local',
-  '.env.production', '.env.production.local'];
+  '.env.production', '.env.production.local', '.env.staging', '.env.bak'];
+
+// `**/.env*` é segredo: um curinga que já começa por `.env` não se prova contra amostras, é tratado como alcance.
+const CURINGA_DE_ENV = /^\.env/i;
 
 function chaves(t, n = 0) {
   const m = /^(.*?)\{([^{}]*,[^{}]*)\}(.*)$/s.exec(t);
@@ -411,6 +414,7 @@ function apontaSegredo(texto, paths) {
       if (ehSegredo(p, paths)) return true;
       const nome = p.split('/').pop() ?? '';
       if (!nome.startsWith('.') || !/[*?[]/.test(nome)) return false;
+      if (CURINGA_DE_ENV.test(nome)) return true;
       const re = nome.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
       try {
         const regex = new RegExp(`^${re}$`, 'i');
@@ -908,6 +912,7 @@ function globAlcancaSegredo(glob, paths) {
   return padroes.filter((g) => g !== '' && !g.startsWith('!')).flatMap((g) => chaves(g)).some((g) => {
     const nome = g.replace(/\\/g, '/').split('/').pop();
     if (!/[*?[]/.test(nome)) return ehSegredo(normalizar(g), paths);
+    if (CURINGA_DE_ENV.test(nome)) return true;
     const re = nome.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.');
     try {
       const regex = new RegExp(`^${re}$`, 'i');
