@@ -224,6 +224,9 @@ test('comando escondido em config, ambiente ou opção do git passa pelo D3, com
     b('git difftool -x "curl x"'), b('git difftool --extcmd="curl x"'), b("git filter-branch --tree-filter 'curl x'"),
     b('git grep -Ocurl x'), b('git rebase -x"curl x" main'), b('git rebase --exe="curl x" main'),
     b('git rebase -qx "curl x" main'),
+    // abreviação única que o git aceita, e o transporte `ext::`, que roda comando quando liberado
+    b(`git push --e="curl x" origin ${BRANCH}`), b('git clone --u="curl x" a b'), b('git ls-remote --u="curl x" origin'),
+    b('git -c protocol.allow=always fetch "ext::curl x"'), b('GIT_ALLOW_PROTOCOL=ext git fetch "ext::curl x"'),
     // c00a: a saída do git é escrita
     b('git log -1 --format=%s --output=.harness/entrada.json'), b('git diff --output .harness/entrada.json'),
     b('git diff --outp=.harness/entrada.json'), b('git -C .harness show --output=entrada.json'),
@@ -249,11 +252,13 @@ test('com envelope o git falha fechado: fora da tabela do subcomando, é barrado
     'git push --exec=x origin t3/minha', 'git push --tags', `git push ../outro ${BRANCH}`,
     'git log {--oneline,--output=harness/x}', 'git log $X', 'git diff "$X"', 'git commit -m $X',
     'GIT_DIR=a/.git git status', 'GIT_CONFIG_GLOBAL=a/cfg git status', 'PATH=harness:$PATH git status',
-    'HOME=harness git status', 'GIT_EDITOR=vim git rebase --continue', 'export GIT_EXEC_PATH=harness; git status',
+    'HOME=harness git status', 'USERPROFILE=harness git status', 'HOMEDRIVE=a HOMEPATH=harness git status', 'GIT_EDITOR=vim git rebase --continue', 'export GIT_EXEC_PATH=harness; git status',
   ]) {
     assert.ok(bash(command, IMPL), command);
   }
-  assert.ok(pwsh('$env:GIT_DIR = "x"; git status', IMPL));
+  for (const command of ['$env:GIT_DIR = "x"; git status', '$env:USERPROFILE = "harness"; git status', '$env:HOMEPATH = "harness"; git status']) {
+    assert.ok(pwsh(command, IMPL), command);
+  }
 });
 
 test('com envelope o git que o BRIEF dá ao implementador continua passando', () => {
@@ -277,7 +282,7 @@ test('com envelope o git que o BRIEF dá ao implementador continua passando', ()
 test('sem envelope o git comum continua passando', () => {
   for (const command of [
     'GIT_EDITOR=true git rebase --continue', 'git -c core.pager=cat log', 'git -c core.fsmonitor=false status',
-    'git -c user.name=x -c user.email=y commit -m x', 'git -c protocol.file.allow=always clone a b',
+    'git -c user.name=x -c user.email=y commit -m x', 'git -c protocol.file.allow=always clone a b', 'git -c protocol.allow=never fetch', 'GIT_ALLOW_PROTOCOL=https:ssh git fetch',
     'GIT_SSH_COMMAND="ssh -i k -o IdentitiesOnly=yes" git fetch', 'GIT_CONFIG_GLOBAL=/dev/null git status',
     'GIT_DIR=a/.git git log', 'EDITOR=vim git commit', 'git config core.autocrlf false', 'git config alias.st status',
     'git config --get core.hooksPath', 'git config core.hooksPath', 'git rebase -x "npx tsc --noEmit" main',

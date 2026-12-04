@@ -664,7 +664,7 @@ function d3DoGit(sub, resto, outroRepo, st) {
 /** Chave de config cujo valor o git executa. */
 const CONFIG_COM_COMANDO = /^(?:core\.(?:fsmonitor|sshcommand|pager|editor|askpass|gitproxy|alternaterefscommand)|sequence\.editor|diff\.external|diff\..+\.(?:command|textconv)|merge\..+\.driver|filter\..+\.(?:clean|smudge|process)|(?:difftool|mergetool|browser|man)\..+\.(?:cmd|path)|credential(?:\..+)?\.helper|pager\..+|interactive\.difffilter|gpg(?:\..+)?\.program|uploadpack\.packobjectshook|remote\..+\.(?:uploadpack|receivepack)|trailer\..+\.(?:command|cmd))$/i;
 /** Chave que traz comando de um arquivo ou pasta que o hook não lê: só o valor que desliga passa. */
-const CONFIG_DE_FORA = /^(?:include(?:if\..+)?\.path|core\.hookspath|init\.templatedir|protocol\.ext\.allow)$/i;
+const CONFIG_DE_FORA = /^(?:include(?:if\..+)?\.path|core\.hookspath|init\.templatedir|protocol\.(?:ext\.)?allow)$/i;
 
 function configDoGit(chave, valor, st) {
   if (CONFIG_DE_FORA.test(chave)) {
@@ -711,7 +711,7 @@ const ENV_QUE_TRAZ_CONFIG = /^GIT_(?:CONFIG(?!_NOSYSTEM$)\w*|EXEC_PATH|TEMPLATE_
 const ENV_QUE_GRAVA = /^GIT_(?:TRACE\w*|INDEX_FILE)$/i;
 const ENV_INERTE_DO_GIT = /^GIT_(?:AUTHOR_(?:NAME|EMAIL|DATE)|COMMITTER_(?:NAME|EMAIL|DATE)|TERMINAL_PROMPT|OPTIONAL_LOCKS|MERGE_AUTOEDIT|LITERAL_PATHSPECS|PROGRESS_DELAY|REFLOG_ACTION)$/i;
 /** Trocam qual `git` roda ou de onde ele lê a config global. */
-const ENV_DO_AMBIENTE = /^(?:PATH|HOME|XDG_CONFIG_HOME)$/i;
+const ENV_DO_AMBIENTE = /^(?:PATH|HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
 
 /** Atribuição de ambiente (prefixo, `export`, `env`, `$env:`, `set`). `valor` nulo = expressão que o hook não lê. */
 function ambiente(nome, valor, st) {
@@ -722,6 +722,9 @@ function ambiente(nome, valor, st) {
       || (/^(?:GIT_PAGER|PAGER)$/i.test(nome) && PAGER_INERTE.includes(v));
     return !inerte && (/^GIT_/i.test(nome) || ENV_COM_COMANDO.test(nome) || ENV_DO_AMBIENTE.test(nome))
       ? `com envelope a sessão não define ${nome}: muda o que o git executa` : null;
+  }
+  if (/^GIT_ALLOW_PROTOCOL$/i.test(nome)) {
+    return v === null || /(?:^|:)ext(?:$|:)|[$%]/.test(v) ? `${nome} libera o transporte ext::, que roda comando: barrado` : null;
   }
   if (![ENV_COM_COMANDO, ENV_QUE_TRAZ_CONFIG, ENV_QUE_GRAVA].some((r) => r.test(nome))) return null;
   if (v === null) return `${nome} recebe uma expressão que o hook não lê: barrado`;
@@ -757,19 +760,22 @@ function ambientePorComando(prog, args, st) {
   return ambiente(args[k].t.replace(/^env:[\\/]?/i, ''), valor ?? null, st);
 }
 
-/** Opção que entrega um comando ao git: as longas com o prefixo mínimo que o git aceita, e a letra com quem a precede. */
+/**
+ * Opção que entrega um comando ao git: as longas valem desde `--x`, porque o git aceita a abreviação única (`--e=` no
+ * push) e barrar a ambígua não custa nada; a letra vem com as que consomem o resto do agrupamento antes dela.
+ */
 const COMANDO_EM_OPCAO = {
-  rebase: { longas: [['--exec', 4]], letra: 'x', comValor: 'sXC' },
-  push: { longas: [['--receive-pack', 6], ['--exec', 4]] },
-  fetch: { longas: [['--upload-pack', 5]] },
-  pull: { longas: [['--upload-pack', 5]] },
-  clone: { longas: [['--upload-pack', 5]], letra: 'u', comValor: 'bojc' },
-  'ls-remote': { longas: [['--upload-pack', 5], ['--exec', 4]] },
-  'fetch-pack': { longas: [['--upload-pack', 5], ['--exec', 4]] },
-  'send-pack': { longas: [['--receive-pack', 6], ['--exec', 4]] },
-  archive: { longas: [['--exec', 4]] },
-  difftool: { longas: [['--extcmd', 4]], letra: 'x', comValor: 't' },
-  grep: { longas: [['--open-files-in-pager', 4]], letra: 'O', comValor: 'efABCm', grudado: true },
+  rebase: { longas: ['--exec'], letra: 'x', comValor: 'sXC' },
+  push: { longas: ['--receive-pack', '--exec'] },
+  fetch: { longas: ['--upload-pack'] },
+  pull: { longas: ['--upload-pack'] },
+  clone: { longas: ['--upload-pack'], letra: 'u', comValor: 'bojc' },
+  'ls-remote': { longas: ['--upload-pack', '--exec'] },
+  'fetch-pack': { longas: ['--upload-pack', '--exec'] },
+  'send-pack': { longas: ['--receive-pack', '--exec'] },
+  archive: { longas: ['--exec'] },
+  difftool: { longas: ['--extcmd'], letra: 'x', comValor: 't' },
+  grep: { longas: ['--open-files-in-pager'], letra: 'O', comValor: 'efABCm', grudado: true },
 };
 
 function valorDaCurta(t, { letra, comValor }) {
@@ -798,7 +804,7 @@ function comandosDoGit(sub, resto, st) {
     const { t } = resto[k];
     if (t === '--') break;
     let valor;
-    const longaComComando = regra?.longas.some(([nome, minimo]) => longa(t, nome, minimo))
+    const longaComComando = regra?.longas.some((nome) => longa(t, nome, 3))
       || (sub === 'filter-branch' && /^--[\w-]+-filter(?:=|$)/.test(t));
     if (longaComComando) valor = t.includes('=') ? t.slice(t.indexOf('=') + 1) : regra?.grudado ? '' : resto[k + 1]?.t;
     else if (regra) {
