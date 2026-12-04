@@ -286,6 +286,10 @@ deixaria as sessões sem `.env`.
 O Configurador T3 troca essa ação para gerar o `.env` sintético (K2), depois que a fase D criar o exemplo do `my-app`.
 É a condição (a) do B2 para versionar o `t3.json`.
 
+**Nota de 04/12 na D4** (dono, chat da maestro): o gerador do `.env` sintético é chamado pelo
+`scripts/worktree-deps.mjs`, quando faltam `server/.env` e `my-app/.env.local` e o gerador existe; o hook
+`SessionStart` (`scripts/session-start-deps.mjs`) chega na E-1.
+
 **D5 — Pastas somente leitura:** não reorganizar. `harness/paths.json` mapeia papel → pastas de leitura, de escrita e
 proibidas. `/specs` = BRIEFs em `docs/plano/` e `docs/operating-manual/`; `/adr` = `docs/adr/`; `/invariants` =
 invariantes dos BRIEFs e `.claude/skills/_ARCHITECTURE-CONTRACT.md`.

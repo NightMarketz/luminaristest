@@ -263,6 +263,14 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - **Pré-condição:** `docker info` sai 0. Isso depende do dono ligar o serviço do Docker (§8). Sem ele, os dois
      scripts saem 1 com "Docker indisponível", e o item fica pendente no PR.
 8. **Handoff:** PR na integração. O hook ainda **não** está ligado: ligar é o colar da A4, no fim da E-1.
+9. `.env` sintético na preparação da worktree (D4; dono, chat da maestro, 04/12; entra no mesmo PR, antes do handoff do
+   item 8):
+   - `scripts/worktree-deps.mjs` chama o gerador do item 6 só quando faltam `server/.env` **e** `my-app/.env.local` na
+     raiz da worktree e o arquivo do gerador existe. A existência é perguntada por `lstat`; os destinos não são lidos.
+   - Faltando só um, não chama. Gerador ausente ou saindo diferente de 0 não muda o exit code das dependências.
+   - As duas linhas (`server/.env`, `my-app/.env.local`) saem do `.worktreeinclude`.
+   - A chamada por `SessionStart` (`scripts/session-start-deps.mjs`) entra no bloco de hooks da E-1.
+   - Prova: `scripts/worktree-deps.test.mjs`, no job `Scripts – node --test`.
 
 ### Fase E-1 — hooks e gates locais (E1, A4; F-HAR-3 = a)
 
@@ -779,7 +787,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | P0 | `scripts/classe-risco.mjs`, `scripts/classe-risco.test.mjs` | — |
 | C | `harness/package.json`, `harness/tsconfig.json`, `harness/schemas/**`, `harness/limits.json`, `harness/__tests__/**`, `scripts/worktree-deps.mjs`, `scripts/workspace-layout.test.mjs`, `scripts/lacunas.mjs`, `scripts/lacunas.test.mjs`, `scripts/heavy-slot.cjs`, `scripts/heavy-slot.test.mjs`, `.gitignore` | `package.json`, `package-lock.json`, `.github/workflows/ci.yml` |
 | B | `harness/engine/**`, `harness/cli.ts`, `harness/detect/estado.mjs`, `harness/__tests__/**`, `.claude/prompts/maestro.md` | — |
-| D | `harness/paths.json`, `harness/schemas/paths.ts`, `harness/hooks/pre-tool-use.mjs`, `harness/gates/escopo.mjs`, `harness/env/**`, `harness/sandbox/**`, `my-app/.env.example`, `my-app/.gitignore` | `.github/workflows/ci.yml` |
+| D | `harness/paths.json`, `harness/schemas/paths.ts`, `harness/hooks/pre-tool-use.mjs`, `harness/gates/escopo.mjs`, `harness/env/**`, `harness/sandbox/**`, `my-app/.env.example`, `my-app/.gitignore`, `.worktreeinclude`, `scripts/worktree-deps.mjs`, `scripts/worktree-deps.test.mjs` | `.github/workflows/ci.yml` |
 | E-1 | `harness/hooks/**`, `harness/gates/anti-burla.mjs` | — |
 | E-2 | `harness/gates/**`, `harness/criticos.ts`, `harness/criticos.json`, `server/scripts/coverage-gate.js`, `server/eslint.config.mjs`, `my-app/eslint.config.mjs` | `.github/workflows/ci.yml`, `package-lock.json` (se o property-based entrar) |
 | E-3 | `harness/gates/**`, `scripts/worktrees-orfas.mjs`, `scripts/worktrees-orfas.test.mjs`, `scripts/zinc-guard*` (ampliar) | `.github/workflows/ci.yml` |
