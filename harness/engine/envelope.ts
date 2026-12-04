@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
+import { Paths } from '../schemas/paths.ts';
 import type { Ambiente } from './ambiente.ts';
 import { guarda, infra } from './erros.ts';
 import { lerSpec, writeSetEfetivo } from './no.ts';
@@ -25,6 +26,12 @@ function modeloDoPapel(repo: string): string {
   const modelo = /^model:\s*(\S+)\s*$/m.exec(/^---\n([\s\S]*?)\n---/.exec(texto)?.[1] ?? '')?.[1];
   if (!modelo) throw infra(`${REGRA_DO_PAPEL} não declara model no frontmatter`);
   return modelo;
+}
+
+/** O que a tentativa não lê nem escreve: o bloco de segredo e o `proibido` do papel, de `harness/paths.json` (D1, D5). */
+export function caminhosProibidos(): string[] {
+  const paths = Paths.parse(JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8')));
+  return [...paths.segredo, ...(paths.papeis[PAPEL]?.proibido ?? [])];
 }
 
 function cabecaDaWorktree(amb: Ambiente): string {
@@ -65,7 +72,7 @@ export async function montarEnvelope(amb: Ambiente, tarefa: EstadoTarefa): Promi
     max_attempts: limites.despachos_max,
     base_sha: cabecaDaWorktree(amb),
     allowed_paths: permitidos,
-    forbidden_paths: [], // `harness/paths.json` é da fase D
+    forbidden_paths: caminhosProibidos(),
     token_budget: SEM_ORCAMENTO,
     regras_jit: [REGRA_DO_PAPEL],
     autorizacao: tarefa.autorizacao,

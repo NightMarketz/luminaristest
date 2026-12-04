@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { SEM_ORCAMENTO } from '../engine/envelope.ts';
 import { lerSpec } from '../engine/no.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
+import { Paths } from '../schemas/paths.ts';
 import { BASE, escrever, mundo, NO, SPEC } from './apoio.ts';
+
+const PATHS = Paths.parse(JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8')));
 
 function preparado() {
   const m = mundo();
@@ -21,9 +25,11 @@ test('o envelope sai do estado, do nó e do papel; nada é digitado', async () =
   assert.deepEqual(InputEnvelope.parse(JSON.parse(r.saida)), {
     versao: 1, task_id: NO, no_id: NO, spec_id: SPEC, spec_hash: lerSpec(m.repo, SPEC)?.hash, role: 'implementador',
     model: 'sonnet', attempt: 1, max_attempts: 3, base_sha: BASE,
-    allowed_paths: ['harness/**', '.claude/prompts/maestro.md'], forbidden_paths: [], token_budget: SEM_ORCAMENTO,
+    allowed_paths: ['harness/**', '.claude/prompts/maestro.md'], forbidden_paths: PATHS.segredo,
+    token_budget: SEM_ORCAMENTO,
     regras_jit: ['.claude/agents/implementador.md'], autorizacao: 'executa', contexto: [{ caminho: SPEC }],
   });
+  assert.ok(PATHS.segredo.includes('**/.env'));
   m.travar({ estado: 'BUILDING', attempt: 2 });
   assert.equal(JSON.parse((await m.rodar('envelope', NO)).saida).attempt, 2);
   assert.equal(m.trilha().length, 0);
