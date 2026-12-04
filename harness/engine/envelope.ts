@@ -93,8 +93,24 @@ async function tarefaDoEnvelopeGravado(repo: string): Promise<{ task_id: unknown
  * como 1º passo (L-20261204-010224-649b, opção a): o `despacho` roda antes de a worktree dela existir. Por isso não troca
  * o envelope de outra `task_id`: a sessão não alarga o próprio escopo pedindo o de outra tarefa. A guarda depende do hook,
  * que não deixa a sessão apagar o arquivo; trocar de tarefa é apagá-lo de fora e gravar de novo.
+ *
+ * Só grava com estado, caixa e repositório do lugar padrão da worktree (L-20261204-032637-ca0c): com qualquer variável
+ * de `TROCAM_A_ORIGEM` definida, recusa (guarda, código 3) antes de ler ou gravar. Recusa qualquer valor, não só pasta
+ * de fora da worktree: um script põe estado forjado numa pasta temporária tão bem quanto numa de dentro. Nenhum
+ * chamador legítimo roda o `--gravar` real com elas (o maestro roda sem; os testes montam o `Ambiente` em memória).
+ * Limites (não fecha): um script ainda grava ou apaga `.harness/entrada.json` direto, forja o estado no lugar padrão
+ * (`<git-common-dir>/harness`), importa o motor e monta o `Ambiente` à mão, ou põe um `git` falso na frente do `PATH`
+ * (o motor chama `git` pelo nome). A proteção de verdade é a regra fora do alcance da sessão (L-20261204-171020-3cdc).
  */
+export function exigirOrigemPadrao(trocadas: readonly string[]): void {
+  if (trocadas.length) {
+    throw guarda(`envelope --gravar só grava com estado, caixa e repositório do lugar padrão da worktree; `
+      + `definida(s): ${trocadas.join(', ')}. Rode sem ela(s); nada foi lido nem gravado`);
+  }
+}
+
 export async function gravarEnvelope(amb: Ambiente, envelope: InputEnvelope): Promise<string> {
+  exigirOrigemPadrao(amb.origemTrocada);
   const destino = join(amb.repo, '.harness', 'entrada.json');
   const atual = await tarefaDoEnvelopeGravado(amb.repo);
   if (atual && atual.task_id !== envelope.task_id) {

@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { gravarEstado } from '../engine/armazem.ts';
 import { SEM_ORCAMENTO } from '../engine/envelope.ts';
 import { lerSpec, writeSetDoNo } from '../engine/no.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
 import { Paths } from '../schemas/paths.ts';
-import { BASE, escrever, mundo, NO, SPEC } from './apoio.ts';
+import { BASE, escrever, mundo, NO, nota, pastaNova, SPEC } from './apoio.ts';
 
 const PATHS = Paths.parse(JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8')));
 
@@ -232,6 +234,93 @@ test('nota sem frontmatter não derruba o plano; frontmatter quebrado recusa; n�
     await assert.rejects(writeSetDoNo(m.repo, NO), /não li o plano em docs\/plano: quebrada\.md/, quebrado);
     assert.notEqual((await m.rodar('envelope', NO)).codigo, 0, quebrado);
   }
+});
+
+// ───── ca0c: a CLI real recusa --gravar com a origem trocada por variável de ambiente ─────
+
+/** Repositório git de verdade, com 1 commit e o estado da tarefa no lugar padrão (`<git-common-dir>/harness`). */
+function repositorioReal(pasta: string, nome: string) {
+  const repo = join(pasta, nome);
+  mkdirSync(repo, { recursive: true });
+  const git = (...args: string[]) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...args], {
+      cwd: repo, encoding: 'utf8', env: semOrigemTrocada(),
+    });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  git('init', '-q');
+  escrever(repo, `docs/plano/nos/${NO}.md`, nota(NO, ['harness/**', 'app/**']));
+  escrever(repo, SPEC, '# BRIEF de mentira\n');
+  escrever(repo, '.claude/agents/implementador.md', '---\nname: implementador\nmodel: sonnet\n---\ntexto\n');
+  git('add', '-A');
+  git('commit', '-qm', 'fixture');
+  gravarEstado(join(repo, '.git', 'harness'), {
+    versao: 1, task_id: NO, tipo: 'no', estado: 'PLAN_APPROVED', spec_id: SPEC, spec_hash: lerSpec(repo, SPEC)?.hash,
+    autorizacao: 'executa', attempt: 0, rodada_revisao: 0, saidas: [], atualizado_em: '2026-12-04T12:00:00.000Z',
+  });
+  return repo;
+}
+
+/** O ambiente do processo sem nada que troque a origem: a suíte roda com `LUMINARIS_*_DIR` temporários definidos. */
+function semOrigemTrocada(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const nome of Object.keys(env)) if (/^(?:GIT_|LUMINARIS_)/i.test(nome)) delete env[nome];
+  return env;
+}
+
+const CLI = fileURLToPath(new URL('../cli.ts', import.meta.url));
+const TSX = import.meta.resolve('tsx');
+
+test('ca0c: a CLI real recusa --gravar com estado, caixa ou repositório trocados por variável; sem variável grava', () => {
+  const pasta = pastaNova();
+  const repo = repositorioReal(pasta, 'wt');
+  const forjado = repositorioReal(pasta, 'forjado'); // estado e plano válidos: sem a guarda, o --gravar gravaria
+  const cli = (env: NodeJS.ProcessEnv, ...args: string[]) => spawnSync(process.execPath, ['--import', TSX, CLI, ...args], {
+    cwd: repo, encoding: 'utf8', env: { ...semOrigemTrocada(), ...env },
+  });
+  const arvore = () => readdirSync(pasta, { recursive: true, encoding: 'utf8' }).sort().join('\n');
+  const entrada = join(repo, '.harness', 'entrada.json');
+
+  const trocas: Record<string, string> = {
+    LUMINARIS_HARNESS_DIR: join(forjado, '.git', 'harness'),
+    LUMINARIS_LACUNAS_DIR: join(pasta, 'lacunas'),
+    LUMINARIS_TURNO_DIR: join(pasta, 'turno'),
+    GIT_DIR: join(forjado, '.git'),
+    GIT_COMMON_DIR: join(forjado, '.git'),
+    GIT_WORK_TREE: forjado,
+  };
+  const casos: [string, NodeJS.ProcessEnv][] = Object.entries(trocas).map(([nome, valor]) => [nome, { [nome]: valor }]);
+  // a recusa vem antes da descoberta do repositório: GIT_DIR que não existe também sai 3, com o nome
+  casos.push(['GIT_DIR', { GIT_DIR: join(pasta, 'nao-existe') }]);
+  if (process.platform === 'win32') casos.push(['GIT_DIR', { git_dir: join(forjado, '.git') }]); // ambiente sem caixa
+  for (const [nome, env] of casos) {
+    const antes = arvore();
+    const r = cli(env, 'envelope', NO, '--gravar');
+    assert.equal(r.status, 3, `${JSON.stringify(env)}: ${r.stderr}`);
+    assert.match(r.stderr, new RegExp(`^RECUSA .*${nome}`, 'm'), nome);
+    assert.equal(arvore(), antes, `${nome}: nada gravado nem tocado`);
+  }
+  assert.equal(existsSync(join(repo, '.harness')), false);
+  assert.equal(existsSync(join(forjado, '.harness')), false);
+
+  // o envelope que já estava lá fica byte a byte
+  escrever(repo, '.harness/entrada.json', 'anterior');
+  assert.equal(cli({ LUMINARIS_HARNESS_DIR: trocas.LUMINARIS_HARNESS_DIR }, 'envelope', NO, '--gravar').status, 3);
+  assert.equal(readFileSync(entrada, 'utf8'), 'anterior');
+  rmSync(join(repo, '.harness'), { recursive: true });
+
+  // o modo que só imprime e o --spec/--base (gate de escopo) seguem com a variável definida
+  const impresso = cli({ LUMINARIS_HARNESS_DIR: trocas.LUMINARIS_HARNESS_DIR }, 'envelope', NO);
+  assert.equal(impresso.status, 0, impresso.stderr);
+  assert.equal(InputEnvelope.parse(JSON.parse(impresso.stdout)).task_id, NO);
+  const remontado = cli({ GIT_DIR: join(repo, '.git') }, 'envelope', NO, '--spec', SPEC, '--base', BASE);
+  assert.equal(remontado.status, 0, remontado.stderr);
+
+  // o par: sem variável, a mesma linha grava no lugar padrão
+  const r = cli({}, 'envelope', NO, '--gravar');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(InputEnvelope.parse(JSON.parse(readFileSync(entrada, 'utf8'))).task_id, NO);
+  assert.equal(existsSync(join(forjado, '.harness')), false);
 });
 
 test('o docs/plano real resolve o nó HARNESS, e id inexistente não dá escopo', async () => {
