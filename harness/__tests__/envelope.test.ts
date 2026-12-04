@@ -25,7 +25,7 @@ test('o envelope sai do estado, do nó e do papel; nada é digitado', async () =
   assert.deepEqual(InputEnvelope.parse(JSON.parse(r.saida)), {
     versao: 1, task_id: NO, no_id: NO, spec_id: SPEC, spec_hash: lerSpec(m.repo, SPEC)?.hash, role: 'implementador',
     model: 'sonnet', attempt: 1, max_attempts: 3, base_sha: BASE,
-    allowed_paths: ['harness/**', '.claude/prompts/maestro.md'], forbidden_paths: PATHS.segredo,
+    allowed_paths: ['harness/**', '.claude/prompts/maestro.md', 'app/**'], forbidden_paths: PATHS.segredo,
     token_budget: SEM_ORCAMENTO,
     regras_jit: ['.claude/agents/implementador.md'], autorizacao: 'executa', contexto: [{ caminho: SPEC }],
   });

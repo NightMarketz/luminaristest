@@ -534,6 +534,38 @@ jobs:
       - name: Schemas em sincronia com o Zod
         run: npm run -w harness schemas:check
 
+  # Gate de escopo (BRIEF HARNESS, fase D, item 3): o diff do PR cabe no `write_set` do nó que o corpo declara em
+  # `task_id:` e `spec_id:`. Sem as duas linhas o PR está fora do motor e o job sai 0 (BRIEF §4.10). O corpo é dado não
+  # confiável: entra só por variável de ambiente. Nó e BRIEF saem da árvore da base, para o PR não alargar o próprio escopo.
+  harness-escopo:
+    name: Harness – gate de escopo do PR
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Escopo do diff
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          node harness/gates/escopo.mjs --pr --base "$BASE_SHA" --repo-base "$RUNNER_TEMP/base"
+
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =
   # fatia própria), este job falha SÓ quando a mudança INTRODUZ um `zinc-` novo — mesmo

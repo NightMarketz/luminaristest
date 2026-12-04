@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Ambiente, ambienteReal } from './engine/ambiente.ts';
 import { comTrava, idValido, lerEstado, listarEstados } from './engine/armazem.ts';
-import { montarEnvelope } from './engine/envelope.ts';
+import { montarEnvelope, remontarEnvelope } from './engine/envelope.ts';
 import { ErroDoMotor, guarda, uso } from './engine/erros.ts';
 import { gravarComTrilha } from './engine/registro.ts';
 import { DO_EVENTO, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
@@ -21,7 +21,7 @@ export const USO = {
   estado: 'estado <task_id>',
   abrir: 'abrir <task_id> --spec <caminho> --autorizacao "<frase>"',
   transicao: 'transicao <task_id> <evento> [--saida <arq>] [--pr <n>] [--rotina <r>] [--sessao "<s>"] [--frase "<dono>"] [--motivo "<m>"] [--manifesto <arq>] [--release <tag>] (com --release, --manifesto é o do release)',
-  envelope: 'envelope <task_id>',
+  envelope: 'envelope <task_id> [--spec <caminho> --base <sha>] (com os dois, remonta sem estado, para o gate de escopo)',
   listar: 'listar [--estado <E>]',
   validar: 'validar <arquivo> --schema <nome>',
 } as const;
@@ -97,7 +97,13 @@ const transicao: Rodar = async (args, amb) => {
 };
 
 const envelope: Rodar = async (args, amb) => {
-  const [id] = lerArgs(args, 1, []).posicionais as [string];
+  const lidos = lerArgs(args, 1, ['spec', 'base']);
+  const id = lidos.posicionais[0] as string;
+  if (Object.keys(lidos.flags).length > 0) {
+    const [spec, base] = [exigida(lidos, 'spec'), exigida(lidos, 'base')];
+    amb.saida(JSON.stringify(await remontarEnvelope(amb, id, spec.replace(/\\/g, '/'), base), null, 2));
+    return;
+  }
   const tarefa = lerEstado(amb.raiz, idValido(id));
   if (!tarefa) throw uso(`tarefa ${id} não existe`);
   amb.saida(JSON.stringify(await montarEnvelope(amb, tarefa), null, 2));
