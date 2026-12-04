@@ -666,6 +666,11 @@ jobs:
             node harness/gates/openapi-sync.mjs
           fi
 
+      # VCR com injeção de falha (item 10): só cobra adapter somado ou com código alterado.
+      - name: Adapters novos ou alterados têm gravação e falha injetada
+        if: ${{ !cancelled() && env.GATE_BASE != '' }}
+        run: node harness/gates/vcr-adapters.mjs --base "$GATE_BASE"
+
       # Limites medidos sobre os últimos 30 PRs mergeados (item 3), em harness/gates/tamanho-diff.json.
       # Só em pull_request: em merge_group o diff contra a main soma as entradas à frente na fila.
       - name: Tamanho do diff
