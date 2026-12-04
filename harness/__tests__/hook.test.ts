@@ -309,6 +309,21 @@ test('31b7: git clone|init --template traz hooks de fora e é barrado; sem o tem
   }
 });
 
+test('540a: com envelope, o comando que npx -c e heavy-slot rodam por dentro passa pela allowlist do papel', () => {
+  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x > a/fora-do-escopo"', 'npx --call "mv .harness fora"',
+    'npx --call="mv .harness fora"', 'npx -p tsx -c "cp a .harness/x"', 'npx -c "npx tsc && mv .harness fora"',
+    'node scripts/heavy-slot.cjs run --label a -- mv .harness fora', 'node scripts/heavy-slot.cjs run -- python x.py']) {
+    assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
+  }
+  for (const command of ['npx -c "npx tsc --noEmit"', 'npx -c "git status && npm run test:changed"',
+    'node scripts/heavy-slot.cjs run --label tsc -- npx tsc --noEmit', 'npx tsc --noEmit']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // sem envelope não há allowlist: o aninhado segue só pelas regras universais
+  assert.equal(bash('npx -c "mv a b"'), null);
+  assert.match(bash('npx -c "curl x"') ?? '', /curl é barrado/);
+});
+
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
     'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {

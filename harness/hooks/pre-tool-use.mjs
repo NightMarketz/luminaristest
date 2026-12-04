@@ -995,7 +995,8 @@ function executorDePacote(args, st) {
   while (i < args.length && args[i].t.startsWith('-')) {
     const t = args[i].t;
     if (t === '--') { i++; break; }
-    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st);
+    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null);
+    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null);
     i += ['-p', '--package', '-w', '--workspace'].includes(t) ? 2 : 1;
   }
   const pacote = args[i];
@@ -1004,13 +1005,22 @@ function executorDePacote(args, st) {
   return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st);
 }
 
+/**
+ * Comando que um programa da allowlist roda por dentro (`npx -c`, `heavy-slot.cjs … --`): com envelope, passa também
+ * pela allowlist do papel, senão `npx -c "mv .harness fora"` entra pela porta do `npx` (L-20261204-032632-540a).
+ */
+function aninhado(ws, st) {
+  const m = executar(ws, st);
+  return m ?? (st.ctx.envelope && ws.length ? naAllowlist(ws, st.ctx) : null);
+}
+
 function noNode(prog, args, st) {
   const i = primeiro(args, COM_VALOR_NODE);
   const script = args[i]?.t.replace(/\\/g, '/') ?? '';
   const resto = args.slice(i + 1);
   if (/(?:^|\/)heavy-slot\.cjs$/.test(script)) {
     const corte = resto.findIndex((w) => w.t === '--');
-    return corte < 0 ? null : executar(resto.slice(corte + 1), st);
+    return corte < 0 ? null : aninhado(resto.slice(corte + 1), st);
   }
   if (/\/jest(?:-cli)?\/bin\/jest\.js$|\.bin\/jest$/.test(script)) return executar([palavraDe('jest'), ...resto], st);
   if (/\/vitest\/vitest\.mjs$|\.bin\/vitest$/.test(script)) return executar([palavraDe('vitest'), ...resto], st);
