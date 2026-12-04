@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,13 @@ test('avaliarEscopo: dentro passa; fora, proibido e diff vazio são violação',
   // o permitido diferencia caixa: no CI (Linux) são arquivos distintos
   assert.equal(avaliarEscopo(['App/x.ts'], ESCOPO).length, 1);
   assert.equal(avaliarEscopo([], ESCOPO).length, 1);
+});
+
+test('os padrões de segredo de paths.json barram o `.env` e deixam passar o `.env.example`', () => {
+  const { segredo } = JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8')) as { segredo: string[] };
+  const escopo = { allowed_paths: ['server/**', 'my-app/**'], forbidden_paths: segredo };
+  assert.deepEqual(avaliarEscopo(['my-app/.env.example', 'server/.env.example'], escopo), []);
+  assert.deepEqual(avaliarEscopo(['server/.env'], escopo), ['server/.env está em forbidden_paths']);
 });
 
 test('arquivosDoDiff: os dois lados do rename entram; cabeçalho que não se lê é o pior caso', () => {

@@ -119,9 +119,11 @@ test('implementador: fora de allowed_paths, de forbidden_paths ou da allowlist, 
 test('revisor independente: lê, roda o teste e escreve só em __adversarial__', () => {
   const env = envelope('revisor-independente');
   for (const command of ['npx jest src/a.test.ts --selectProjects unit', 'node --test harness/__adversarial__/a.test.mjs',
-    'npx vitest run src/a.test.ts', 'npm run test:changed']) {
+    'npx vitest run src/a.test.ts', 'npm run test:changed',
+    'node harness/sandbox/red-team.mjs server/src/__adversarial__/__tests__/a.test.ts']) {
     assert.equal(bash(command, env), null, command);
   }
+  assert.ok(bash('node harness/sandbox/instalar.mjs zod', env));
   assert.ok(bash('git commit -m x', env));
   assert.ok(bash('node script.mjs', env));
   assert.equal(escreve('server/src/__adversarial__/a.test.ts', env), null);

@@ -63,7 +63,7 @@
       "leitura": ["**"],
       "escrita": ["**/__adversarial__/**", ".harness/saida/**"],
       "proibido": [],
-      "shell": ["node --test", "node --import tsx --test", "npx jest", "npx vitest", "npm run test:changed"]
+      "shell": ["node --test", "node --import tsx --test", "npx jest", "npx vitest", "npm run test:changed", "node harness/sandbox/red-team.mjs"]
     },
     "planejador": {
       "leitura": ["**"],
