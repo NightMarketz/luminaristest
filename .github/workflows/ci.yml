@@ -635,8 +635,15 @@ jobs:
             node harness/gates/ratchet.mjs
           else
             git fetch --no-tags origin "refs/heads/${BASE_REF}"
+            echo "GATE_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
             node harness/gates/ratchet.mjs --base FETCH_HEAD
           fi
+
+      # Limites medidos sobre os últimos 30 PRs mergeados (item 3), em harness/gates/tamanho-diff.json.
+      # Só em pull_request: em merge_group o diff contra a main soma as entradas à frente na fila.
+      - name: Tamanho do diff
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && env.GATE_BASE != '' }}
+        run: node harness/gates/tamanho-diff.mjs --base "$GATE_BASE"
 
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =

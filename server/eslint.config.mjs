@@ -106,4 +106,12 @@ export default tseslint.config(
     files: ['src/**/__tests__/**/*.ts', 'src/**/*.test.ts'],
     rules: { 'no-restricted-imports': 'off', 'no-console': 'off', 'no-empty': 'off', 'no-restricted-syntax': 'off' },
   },
+  // Linha determinística, fase E-2 (D-2026-12-02-LINHA-DETERMINISTICA, E3). 'warn' porque quem bloqueia é o ratchet: ele
+  // compara as violações de cada arquivo com o baseline da regra. Limite medido: P95 das funções tocadas nos últimos
+  // 30 PRs mergeados (04/12/2026).
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.ts'],
+    rules: { complexity: ['warn', 16] },
+  },
 );

@@ -1,7 +1,10 @@
 // Regras de lint sob ratchet (E2): cada uma tem um baseline próprio, que só encolhe. Entrada nova aqui entra com o
 // baseline medido no mesmo PR; o nome literal `<lado>:<regra>` é o que o ratchet procura na base para saber se a regra
 // já existia lá.
-export const REGISTRO = [];
+export const REGISTRO = [
+  'server:complexity',
+  'my-app:complexity',
+];
 
 export const LADOS = {
   server: { alvos: ['src'], config: 'eslint.config.mjs', sonda: 'src/app.ts' },
