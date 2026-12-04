@@ -308,8 +308,23 @@ jobs:
         with:
           pattern: coverage-*
           path: server/coverage-shards
+      # O piso é ratchet (BRIEF da linha determinística, fase E-2, item 6): em PR e merge_group o gate compara o
+      # coverageThreshold do checkout com o da ponta da base e reprova se desceu. Base ilegível falha, não pula.
       - name: Piso de cobertura (coverageThreshold.global do jest.config.js)
-        run: node scripts/coverage-gate.js coverage-shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -z "${BASE_REF}" ]; then
+            node scripts/coverage-gate.js coverage-shards
+          else
+            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+            node scripts/coverage-gate.js coverage-shards --base FETCH_HEAD
+          fi
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
   # reprovar (e não ficar "skipped" = pendente eterno) quando algum shard falha. "skipped" só
