@@ -413,6 +413,63 @@ test('ca0c: com envelope, NODE_OPTIONS que carrega código e LUMINARIS_*_DIR ant
   assert.equal(bash('NODE_OPTIONS=--require=./x.cjs node a.js'), null);
 });
 
+test('ad6e: com envelope, o npx só roda pacote do conjunto fechado, em qualquer grafia e por qualquer porta', () => {
+  const FECHADO = /conjunto fechado/;
+  // as três reproduções da revisão, as grafias da mesma porta e as portas indiretas que chegam ao mesmo executor
+  for (const command of ['npx cross-env mv .harness fora', 'npx env mv .harness fora', 'npx rimraf .harness/entrada.json',
+    'npx rimraf@5 .harness/entrada.json', 'npx tsc@npm:rimraf .harness/entrada.json', 'npx tsc@file:../x .harness/entrada.json',
+    'npx jest@github:a/b x', 'npx jest@git+https://exemplo.invalid/x.git x', 'npx ./harness/x/tsc --noEmit',
+    'npx harness/x/tsc --noEmit', 'npx C:/fora/tsc --noEmit', 'P=rimraf; npx $P .harness/entrada.json',
+    'npx -p rimraf tsc', 'npx --package rimraf tsc', 'npx --package=rimraf tsc', 'npx -p=rimraf tsc',
+    'npx -p rimraf -c "npx tsc --noEmit"', 'npx -c "npx tsc --noEmit" -p rimraf', 'npx -p $P tsc',
+    'npx --prefix ../fora tsc --noEmit', 'npx --script-shell ./harness/sh -c "npx tsc --noEmit"',
+    'npx --shell ./harness/sh -c "npx tsc --noEmit"', 'npx --registry https://exemplo.invalid tsc', 'npx --userconfig harness/rc tsc',
+    'npx --cache ../fora tsc', 'npx --yes=false rimraf x', 'npx --no tsc rimraf .harness/entrada.json',
+    'npx -c="mv .harness fora"', 'npx --no prisma rimraf .harness/entrada.json', 'npx -y TSC --noEmit',
+    'npx -w --prefix tsc jest src/a.test.ts --selectProjects unit', 'npx tsc@latest --noEmit', 'npx depcruise@16 src',
+    'npx.cmd rimraf .harness/entrada.json', 'bunx rimraf .harness/entrada.json',
+    'npx -c "npx cross-env mv .harness fora"', 'npx -c "npx rimraf .harness/entrada.json"',
+    'node scripts/heavy-slot.cjs run -- npx rimraf .harness/entrada.json',
+    'node scripts/heavy-slot.cjs run --label a -- npx cross-env mv .harness fora',
+    'node node_modules/npm/bin/npm-cli.js exec -- rimraf .harness/entrada.json']) {
+    assert.match(bash(command, IMPL) ?? '', FECHADO, command);
+  }
+  assert.match(pwsh('npx rimraf .harness/entrada.json', IMPL) ?? '', FECHADO);
+  assert.match(pwsh('npx.cmd cross-env mv .harness fora', IMPL) ?? '', FECHADO);
+  // portas que outra camada já barra (o programa em variável, a tabela do git, a allowlist do papel): seguem barradas
+  assert.match(bash('npx $P .harness/entrada.json', IMPL) ?? '', /vem de variável/);
+  assert.match(bash('git rebase -x "npx rimraf .harness/entrada.json" HEAD~1', IMPL) ?? '', /git rebase|conjunto fechado/);
+  for (const command of ['git bisect run npx rimraf .harness/entrada.json', 'pnpm dlx rimraf .harness/entrada.json',
+    'yarn exec rimraf .harness/entrada.json', 'npm exec rimraf .harness/entrada.json', 'npm exec -- rimraf x', 'npm x rimraf x']) {
+    assert.match(bash(command, IMPL) ?? '', /allowlist|conjunto fechado/, command);
+  }
+  const revisor = envelope('revisor-independente');
+  for (const command of ['npx rimraf .harness/entrada.json', 'npx -p rimraf jest src/a.test.ts --selectProjects unit',
+    'npx jest@npm:rimraf .harness/entrada.json', 'npx cross-env mv .harness fora']) {
+    assert.match(bash(command, revisor) ?? '', /allowlist|conjunto fechado/, command);
+  }
+  for (const command of ['npx jest src/a.test.ts --selectProjects unit', 'npx vitest run src/a.test.ts']) {
+    assert.equal(bash(command, revisor), null, command);
+  }
+  // o uso legítimo do implementador continua passando
+  for (const command of ['npx tsc --noEmit', 'npx tsx harness/cli.ts envelope T-1 --gravar', 'npx tsx harness/cli.ts listar',
+    'npx jest src/a.test.ts --selectProjects unit', 'npx jest@30 src/a.test.ts --selectProjects unit',
+    'npx vitest run src/a.test.ts', 'npx prisma generate', 'npx prisma@6 generate', 'npx prisma@6 migrate dev --name x',
+    'npx -y turbo@2.8.21 --version', 'npx --yes tsc --noEmit', 'npx --no-install tsc --noEmit', 'npx -q tsc --noEmit',
+    'npx --quiet tsc --noEmit', 'npx --offline tsc --noEmit', 'npx --prefer-offline tsc --noEmit', 'npx -- tsc --noEmit',
+    'npx -w server tsc --noEmit', 'npx --workspace=server tsc --noEmit', 'npx -p tsx -c "tsx harness/cli.ts listar"',
+    'npx --package=tsx tsx harness/cli.ts listar', 'npx -c "npx tsc --noEmit"', 'npx eslint harness', 'npx next build',
+    'npx ts-node -r tsconfig-paths/register src/jobs/x.ts', 'npx depcruise src --config .dependency-cruiser.cjs --output-type err',
+    'node scripts/heavy-slot.cjs run --label tsc -- npx tsc --noEmit', 'npx']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  assert.equal(pwsh('npx tsc --noEmit', IMPL), null);
+  // sem envelope nada muda: o npx segue só pelas regras universais
+  for (const command of ['npx cross-env mv a b', 'npx rimraf x', 'npx -c "mv a b"', 'npx --prefix x tsc', 'npx tsc@npm:rimraf x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
     'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {

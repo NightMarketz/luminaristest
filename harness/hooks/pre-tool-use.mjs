@@ -7,10 +7,13 @@
 //   - valem só com o Input Envelope da sessão (`<raiz>/.harness/entrada.json`): `allowed_paths`/`forbidden_paths` na
 //     escrita e a allowlist de shell do papel (`harness/paths.json`).
 //
-// É trava contra engano e atalho, não é sandbox. Não pega: código dentro de interpretador (`node -e`, script `.sh`,
-// `npm run x`), o que o `npx` baixa e roda, para qual banco o `prisma migrate dev` aponta, ferramenta MCP que abre
-// shell ou escreve arquivo, alias do git, nome curto 8.3 do Windows e API .NET chamada do PowerShell. Isolamento de
-// verdade é o container do item 7.
+// É trava contra engano e atalho, não é sandbox. Com envelope, o `npx` (e `bunx`, `npm exec`, `pnpm dlx`) só roda pacote
+// de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
+// nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Não pega: código dentro de
+// ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`, `npm run x`, binário plantado em `node_modules` dentro
+// do escopo), configuração do npm vinda de ambiente ou `.npmrc`, para qual banco o `prisma migrate dev` aponta,
+// ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do Windows e API .NET chamada do
+// PowerShell. Isolamento de verdade é o container do item 7.
 //
 // Sem envelope, passam (medido com o hook como processo, só o texto): `GIT_DIR=`, `GIT_COMMON_DIR=`, `GIT_WORK_TREE=`
 // (prefixo, `export` ou `$env:`), `git --git-dir`, `git -C <pasta fora da worktree>` e `PATH=<pasta>:$PATH`. Apontados
@@ -1107,14 +1110,57 @@ function executorDePacote(args, st) {
   while (i < args.length && args[i].t.startsWith('-')) {
     const t = args[i].t;
     if (t === '--') { i++; break; }
-    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null);
-    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null);
+    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null) ?? foraDoConjunto(args, st);
+    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null) ?? foraDoConjunto(args, st);
     i += ['-p', '--package', '-w', '--workspace'].includes(t) ? 2 : 1;
   }
   const pacote = args[i];
-  if (!pacote) return null;
+  if (!pacote) return foraDoConjunto(args, st);
   const semVersao = pacote.t.replace(/(?<=.)@[^/@]*$/, '');
-  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st);
+  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st) ?? foraDoConjunto(args, st);
+}
+
+/**
+ * Com envelope, o `npx` só roda pacote do conjunto fechado (L-20261204-185013-ad6e): `npx cross-env mv …` e
+ * `npx rimraf …` passavam porque `npx` está na allowlist do implementador. Valor é o nome do binário; versão só onde
+ * o binário é o próprio pacote (`tsc@x` e `depcruise@x` baixariam outro pacote do registro).
+ */
+const CONJUNTO_DO_NPX = new Map([['jest', true], ['tsc', false], ['vitest', true], ['prisma', true], ['tsx', true],
+  ['eslint', true], ['next', true], ['turbo', true], ['ts-node', true], ['depcruise', false]]);
+// Opções sem valor conferidas no pré-parser do `npx` (npm/bin/npx-cli.js): `--no` vira `--no-yes`, que engole a palavra
+// seguinte, e por isso fica fora. `-w` só leva valor que não começa com `-`, como lá.
+const NPX_SEM_VALOR = new Set(['-y', '--yes', '--no-install', '-q', '--quiet', '--offline', '--prefer-offline']);
+
+function foraDoConjunto(args, st) {
+  if (!st.ctx.envelope) return null;
+  const barra = (porque) => `com envelope, o npx só roda pacote do conjunto fechado (${[...CONJUNTO_DO_NPX.keys()].join(', ')}): ${porque}`;
+  const pacotes = [];
+  let chamada = false;
+  let i = 0;
+  for (; i < args.length; i++) {
+    const t = args[i].t;
+    if (t === '--') { i++; break; }
+    if (!t.startsWith('-')) break;
+    if (NPX_SEM_VALOR.has(t)) continue;
+    const igual = /^(-p|--package|-w|--workspace|--call)=(.*)$/s.exec(t); // `-c=` o laço de cima não lê: fica barrado
+    const nome = igual?.[1] ?? t;
+    if (!['-p', '--package', '-w', '--workspace', '-c', '--call'].includes(nome)) return barra(`a opção "${t}" não está entre as conhecidas`);
+    if (nome === '-c' || nome === '--call') chamada = true;
+    const valor = igual ? { ...args[i], t: igual[2] } : args[i + 1];
+    if (!igual && !((nome === '-w' || nome === '--workspace') && /^-/.test(valor?.t ?? '-'))) i++;
+    if (nome === '-p' || nome === '--package') pacotes.push(valor);
+    if ((nome === '-w' || nome === '--workspace') && valor?.din) return barra(`o workspace "${valor.t}" vem de variável`);
+  }
+  if (!chamada || args[i]) pacotes.push(args[i]);
+  for (const p of pacotes) {
+    if (!p) continue;
+    if (p.din) return barra(`o pacote "${p.t}" vem de variável`);
+    const m = /^([a-z][a-z0-9._-]*)(?:@([\w.^~*+-]+))?$/.exec(p.t);
+    if (!m) return barra(`"${p.t}" não é nome de pacote com versão comum (caminho, apelido ou outra origem)`);
+    if (!CONJUNTO_DO_NPX.has(m[1])) return barra(`"${m[1]}" está fora`);
+    if (m[2] !== undefined && !CONJUNTO_DO_NPX.get(m[1])) return barra(`"${p.t}": ${m[1]} com versão baixaria outro pacote`);
+  }
+  return null;
 }
 
 /**
