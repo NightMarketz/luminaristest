@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { SEM_ORCAMENTO } from '../engine/envelope.ts';
-import { lerSpec } from '../engine/no.ts';
+import { lerSpec, writeSetDoNo } from '../engine/no.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
 import { Paths } from '../schemas/paths.ts';
 import { BASE, escrever, mundo, NO, SPEC } from './apoio.ts';
@@ -157,4 +158,27 @@ test('--gravar recusado não grava nada, nem toca o que já estava lá', async (
   await recusas();
   assert.equal(readFileSync(arquivo, 'utf8'), 'anterior');
   assert.deepEqual(readdirSync(join(m.repo, '.harness')), ['entrada.json']);
+});
+
+test('nota sem frontmatter não derruba o plano; frontmatter quebrado recusa; nó ausente não libera escopo', async () => {
+  const m = preparado();
+  m.travar();
+  escrever(m.repo, 'docs/plano/README.md', '# sem frontmatter\n');
+  escrever(m.repo, 'docs/plano/decisoes/D-1.md', 'texto solto\n---\nid: "DEMO"\nwrite_set: ["**"]\n---\n');
+  const r = await m.rodar('envelope', NO);
+  assert.equal(r.codigo, 0, r.erro);
+  assert.deepEqual(JSON.parse(r.saida).allowed_paths, ['harness/**', '.claude/prompts/maestro.md', 'app/**']);
+  assert.equal(await writeSetDoNo(m.repo, 'README'), undefined);
+  for (const quebrado of ['---\nid: "X"\n', '---\nid: X sem aspas\n---\n', '---\nsem dois pontos\n---\n']) {
+    escrever(m.repo, 'docs/plano/quebrada.md', quebrado);
+    await assert.rejects(writeSetDoNo(m.repo, NO), /não li o plano em docs\/plano: quebrada\.md/, quebrado);
+    assert.notEqual((await m.rodar('envelope', NO)).codigo, 0, quebrado);
+  }
+});
+
+test('o docs/plano real resolve o nó HARNESS, e id inexistente não dá escopo', async () => {
+  const real = fileURLToPath(new URL('../..', import.meta.url));
+  const writeSet = await writeSetDoNo(real, 'HARNESS');
+  assert.ok(writeSet?.some((c) => c.startsWith('harness/')), JSON.stringify(writeSet));
+  assert.equal(await writeSetDoNo(real, 'NAO-EXISTE-ESTE-NO'), undefined);
 });
