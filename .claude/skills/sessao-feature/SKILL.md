@@ -87,7 +87,7 @@ suposição no código). Nada além da spec.
      único ao dono (leituras possíveis, efeito de cada uma, a mais
      conservadora primeiro). Continue só nas partes independentes e
      liste o que ficou bloqueado. Fork de produto: rode antes a skill
-      `consulta-odoo`.
+     `consulta-odoo`.
    - **Escolha de rotina:** nenhum dos cinco muda (nome, ordem, formato
      sem efeito de contrato, status HTTP dentro da mesma classe). Faça,
      como um colega cuidadoso, pela leitura mais conservadora; declare na

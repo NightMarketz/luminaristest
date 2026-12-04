@@ -9,7 +9,7 @@ generator-skills: 11
 
 | # | Skill | name=dir | stable-id | status | ver | size | rules | gov.md | gov-rules | evals | links |
 |---|---|:--:|:--:|:--:|:--:|--:|--:|:--:|--:|:--:|:--:|
-| 1 | `consulta-odoo` | ok | ✅ | validated | 1.0.0 | 202 | 0 | — | 0 | — | ok |
+| 1 | `consulta-odoo` | ok | ✅ | validated | 1.0.0 | 203 | 0 | — | 0 | — | ok |
 | 2 | `frontend-design-system` | ok | ✅ | validated | 1.0.0 | 159 | 6 | ✅ | 6 | ✅ | ok |
 | 3 | `luminaris-gate-copilot` | ok | ✅ | validated | 1.0.0 | 102 | 4 | — | 0 | — | ok |
 | 4 | `luminaris-implementer` | ok | ✅ | validated | 1.1.0 | 265 | 6 | ✅ | 6 | ✅ | ok |

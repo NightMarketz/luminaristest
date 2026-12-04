@@ -15,6 +15,7 @@ const MAX_ARQUIVOS = 1500;
 const MAX_SAIDA = 18000;
 const EXTENSOES = ['py', 'js', 'ts', 'vue', 'html', 'xml', 'json', 'csv'];
 const TEXTO = new RegExp(`\\.(${EXTENSOES.join('|')})$`);
+const REPOS = ['odoo/odoo', 'frappe/erpnext', 'frappe/frappe', 'frappe/payments', 'frappe/hrms'];
 
 class Incompleta extends Error {}
 
@@ -40,7 +41,16 @@ function imprimir(linhas) {
 const pastaDe = (repo, sha, dir) => join(dir, `${repo.split('/')[1]}@${sha.slice(0, 7)}`);
 const arquivoDe = (pasta, caminho) => join(pasta, caminho.replaceAll('/', '__'));
 
+// O caminho vira nome de arquivo local: barra invertida e dois-pontos mudam o destino no Windows, e `..` sobe de pasta.
+const caminhoSeguro = (c) => !/[\\:\0]/.test(c) && c.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+
+function conferirRepo(repo) {
+  if (!REPOS.includes(repo)) throw new Error(`repositório fora da lista da skill: ${repo}`);
+}
+
 async function arvore(repo, sha, dir) {
+  conferirRepo(repo);
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) throw new Error(`sha inválido: ${sha}`);
   const pasta = pastaDe(repo, sha, dir);
   mkdirSync(pasta, { recursive: true });
   const cache = join(pasta, '_arvore.txt');
@@ -49,7 +59,10 @@ async function arvore(repo, sha, dir) {
     if (json.truncated) throw new Incompleta('a árvore veio cortada pelo GitHub');
     writeFileSync(cache, json.tree.filter((n) => n.type === 'blob').map((n) => n.path).join('\n'));
   }
-  return { pasta, caminhos: readFileSync(cache, 'utf8').split('\n') };
+  const caminhos = readFileSync(cache, 'utf8').split('\n');
+  const recusado = caminhos.find((c) => !caminhoSeguro(c));
+  if (recusado !== undefined) throw new Incompleta(`a árvore tem caminho recusado: ${JSON.stringify(recusado)}`);
+  return { pasta, caminhos };
 }
 
 async function baixar(repo, sha, pasta, caminhos) {
@@ -135,6 +148,7 @@ const lerLinhas = (arquivo) => readFileSync(arquivo, 'utf8').split(/\r?\n/);
 
 const comandos = {
   async sha([repo, ramo]) {
+    conferirRepo(repo);
     console.log((await gh([`repos/${repo}/commits/${ramo}`, '--jq', '.sha'])).trim());
   },
   async arvore([repo, sha, dir, filtro]) {
@@ -145,6 +159,8 @@ const comandos = {
     imprimir(achados);
   },
   async baixar([repo, sha, dir, ...pedidos]) {
+    const recusado = pedidos.find((c) => !caminhoSeguro(c));
+    if (recusado !== undefined) throw new Error(`caminho recusado: ${JSON.stringify(recusado)}`);
     const { pasta } = await arvore(repo, sha, dir);
     const falhas = await baixar(repo, sha, pasta, pedidos);
     imprimir(pedidos.filter((c) => existsSync(arquivoDe(pasta, c))).map((c) => arquivoDe(pasta, c)));
@@ -183,7 +199,11 @@ const comandos = {
     imprimir(blocos);
   },
   async trecho([arquivo, de, ate]) {
-    imprimir(lerLinhas(arquivo).slice(Number(de) - 1, Number(ate)).map((l, k) => `${Number(de) + k}:${l}`));
+    const [inicio, fim] = [Number(de), Number(ate)];
+    if (!Number.isInteger(inicio) || !Number.isInteger(fim) || inicio < 1 || fim < inicio) {
+      throw new Error(`intervalo inválido: ${de} ${ate}`);
+    }
+    imprimir(lerLinhas(arquivo).slice(inicio - 1, fim).map((l, k) => `${inicio + k}:${l}`));
   },
 };
 
