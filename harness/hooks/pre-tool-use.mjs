@@ -7,10 +7,27 @@
 //   - valem só com o Input Envelope da sessão (`<raiz>/.harness/entrada.json`): `allowed_paths`/`forbidden_paths` na
 //     escrita e a allowlist de shell do papel (`harness/paths.json`).
 //
-// É trava contra engano e atalho, não é sandbox. Não pega: código dentro de interpretador (`node -e`, script `.sh`,
-// `npm run x`), o que o `npx` baixa e roda, para qual banco o `prisma migrate dev` aponta, ferramenta MCP que abre
-// shell ou escreve arquivo, alias do git, nome curto 8.3 do Windows e API .NET chamada do PowerShell. Isolamento de
-// verdade é o container do item 7.
+// É trava contra engano e atalho, não é sandbox. Com envelope, o `npx` (e `bunx`, `npm exec`, `pnpm dlx`) só roda pacote
+// de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
+// nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
+// `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
+// `npm exec` e a atribuição de `npm_config_*`. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
+// cmd.exe relê a linha). Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
+// `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
+// (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd (L-20261204-224440-293a), para qual banco o
+// `prisma migrate dev` aponta, ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do
+// Windows e API .NET chamada do PowerShell. Isolamento de verdade é o container do item 7.
+//
+// Sem envelope, passam (medido com o hook como processo, só o texto): `GIT_DIR=`, `GIT_COMMON_DIR=`, `GIT_WORK_TREE=`
+// (prefixo, `export` ou `$env:`), `git --git-dir`, `git -C <pasta fora da worktree>` e `PATH=<pasta>:$PATH`. Apontados
+// para uma pasta com config própria (ou um `git` próprio), um git comum pode executar um programa que o hook não leu.
+// Com envelope são barrados (o `-C` só quando sai da worktree; `git -C harness status` segue). `HOME`, `USERPROFILE`,
+// `XDG_CONFIG_HOME`, `HOMEDRIVE` e `HOMEPATH` antes do git são barrados também sem envelope; a diferença não é de
+// proteção: sem envelope a sessão grava `.git/config` e `~/.gitconfig` com `Write` e roda `git config core.fsmonitor`,
+// que dão o mesmo efeito. É assimetria conhecida, que vem do histórico: `GIT_DIR=a/.git git log` ficou fixado como uso
+// legítimo sem envelope na fase D (#1519, teste "sem envelope o git comum continua passando"), e a troca de `HOME` não
+// tinha uso fixado; o dono aceitou o limite em 04/12. A proteção de verdade é uma regra fora do alcance da sessão
+// (L-20261204-171020-3cdc), a planejar.
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -610,6 +627,8 @@ function git(args, st) {
   if (st.ctx.envelope) {
     const m = globaisComEnvelope(globais, st);
     if (m) return m;
+  } else if (st.trocas.configGlobal) {
+    return `${st.trocas.configGlobal} trocado antes do git aponta a config global para outro arquivo: barrado`;
   }
   const sub = args[i];
   if (!sub) return null;
@@ -713,9 +732,32 @@ const ENV_INERTE_DO_GIT = /^GIT_(?:AUTHOR_(?:NAME|EMAIL|DATE)|COMMITTER_(?:NAME|
 /** Trocam qual `git` roda ou de onde ele lê a config global. */
 const ENV_DO_AMBIENTE = /^(?:PATH|HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
 
+/**
+ * Com envelope, o que NODE_OPTIONS aceita: memória, pilha e aviso. `--require`, `--import`, `--loader`, `--env-file`…
+ * carregam código antes do comando da allowlist (L-20261204-032637-ca0c).
+ */
+const OPCAO_INERTE_DO_NODE = /^--(?:max-old-space-size|max-semi-space-size|stack-size|unhandled-rejections)=[\w.-]+$|^--(?:no-warnings|no-deprecation|trace-warnings|trace-deprecation|enable-source-maps|experimental-vm-modules)$/;
+/** Pastas de estado e caixa do motor: trocadas, o `envelope --gravar` monta o envelope de um estado forjado. */
+const ENV_DO_MOTOR = /^LUMINARIS_\w*_DIR$/i;
+
+/** Trocam de onde o git lê a config global (`~/.gitconfig`, `$XDG_CONFIG_HOME/git/config`). */
+const ENV_DA_CONFIG_GLOBAL = /^(?:HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
+
 /** Atribuição de ambiente (prefixo, `export`, `env`, `$env:`, `set`). `valor` nulo = expressão que o hook não lê. */
 function ambiente(nome, valor, st) {
   const v = valor === null ? null : valor.t.toLowerCase() === '$null' ? '' : valor.t;
+  // Sem envelope, trocar HOME só pesa se um git rodar depois: `git()` recusa (L-20261204-035015-0c3b).
+  if (ENV_DA_CONFIG_GLOBAL.test(nome)) st.trocas.configGlobal = nome;
+  if (st.ctx.envelope && ENV_DO_MOTOR.test(nome)) st.trocas.motor = nome;
+  // `npm_config_call`, `npm_config_script_shell`, `npm_config_prefix`…: o npm/npx lê qualquer opção do ambiente, em
+  // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
+  if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
+  if (st.ctx.envelope && /^NODE_OPTIONS$/i.test(nome)) {
+    const fora = v === null ? [] : v.split(/\s+/).filter((t) => t && !OPCAO_INERTE_DO_NODE.test(t));
+    return v === null || fora.length
+      ? `com envelope, NODE_OPTIONS só leva opção de memória e aviso; ${fora[0] ?? 'expressão'} pode carregar código: barrado`
+      : null;
+  }
   if (st.ctx.envelope) {
     const inerte = ENV_INERTE_DO_GIT.test(nome)
       || (/^(?:GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL)$/i.test(nome) && EDITOR_INERTE.includes(v))
@@ -745,19 +787,98 @@ function ambienteDoPwsh(variavel, valor, st) {
 
 /** `export X=…`, `set X=…` do cmd e `Set-Item Env:X …`. */
 function ambientePorComando(prog, args, st) {
-  if (['export', 'declare', 'typeset', 'readonly', 'local'].includes(prog)) {
+  if (st.dialeto === 'bash' && ['export', 'declare', 'typeset', 'readonly', 'local'].includes(prog)) {
+    const flags = args.filter((w) => w.t.startsWith('-') && !w.din).map((w) => w.t).join('');
+    const exporta = prog === 'export' || flags.includes('x');
+    // `declare -n ref=GIT_PAGER`: o que se grava em `ref` depois vai para a variável apontada
+    const referencia = prog !== 'export' && flags.includes('n');
     for (const w of args) {
-      const m = atribuicao(w, st);
+      if (w.t.startsWith('-') && !w.din) continue;
+      if (w.din && !/^[A-Za-z_]\w*\+?=/.test(w.t)) {
+        if (w.t.includes('=') || exporta) return `${prog} de nome dinâmico (${w.t}): o hook não consegue conferir`;
+        continue;
+      }
+      const alvo = referencia ? /^[A-Za-z_]\w*=([A-Za-z_]\w*)$/.exec(w.t)?.[1] : undefined;
+      const m = alvo ? ambiente(alvo, null, st) : atribuicao(w, st) ?? (w.t.includes('=') ? null : exportado(w, st));
+      if (m) return m;
+    }
+  }
+  if (st.dialeto === 'bash') {
+    // `for NOME in …` grava em NOME; `for ((…))` não tem nome
+    const nomes = prog === 'for' ? args.slice(0, 1).filter((w) => !w.t.startsWith('(')) : nomesQueRecebemValor(prog, args);
+    for (const w of nomes) {
+      if (w.din || !/^[A-Za-z_]\w*$/.test(w.t)) return `${prog} grava numa variável de nome dinâmico: o hook não consegue conferir`;
+      st.vars.delete(w.t);
+      const m = ambiente(w.t, null, st);
       if (m) return m;
     }
   }
   if (prog === 'set' && st.dialeto === 'cmd' && args.length) return atribuicao(palavraDe(textos(args).join(' ')), st);
   if (!['set-item', 'si', 'new-item', 'ni', 'set-content', 'sc', 'add-content', 'ac'].includes(prog)) return null;
-  const k = args.findIndex((w) => /^env:[\\/]?\w+$/i.test(w.t));
+  const k = args.findIndex((w) => /^env:/i.test(w.t));
   if (k < 0) return null;
+  const nome = /^env:[\\/]?(\w+)$/i.exec(args[k].t)?.[1];
+  if (!nome || (args[k].din && !args[k].aspas)) return `${prog} ${args[k].t}: nome de variável de ambiente que o hook não lê`;
   const v = args.findIndex((w) => /^-value$/i.test(w.t));
   const valor = v >= 0 ? args[v + 1] : posicionais(args.slice(k + 1))[0];
-  return ambiente(args[k].t.replace(/^env:[\\/]?/i, ''), valor ?? null, st);
+  return ambiente(nome, valor ?? null, st);
+}
+
+/**
+ * `[Environment]::SetEnvironmentVariable('NOME', 'valor')` do PowerShell: o parser de palavras parte a chamada, então
+ * ela é lida no texto. Nome ou valor fora de aspas simples é expressão que o hook não lê (L-20261204-035015-0c3b).
+ */
+function setEnvironmentVariable(texto, st) {
+  const chamada = /\[\s*(?:System\.)?Environment\s*\]\s*::\s*SetEnvironmentVariable\s*\(([^)]*)\)?/gi;
+  for (const [, dentro] of texto.matchAll(chamada)) {
+    const m = /^\s*(?:'(\w+)'|"(\w+)")\s*,\s*(?:'([^']*)'|"([^"$`]*)"|(.*?))\s*(?:,|$)/s.exec(dentro);
+    if (!m) return 'SetEnvironmentVariable com nome que o hook não lê: barrado';
+    const valor = m[3] ?? m[4];
+    const r = ambiente(m[1] ?? m[2], valor === undefined ? null : palavraDe(valor), st);
+    if (r) return r;
+  }
+  return null;
+}
+
+/** `export NOME` sem `=`: exporta o valor que a variável já tem; só é lido se veio de atribuição literal no mesmo texto. */
+function exportado(w, st) {
+  if (!/^[A-Za-z_]\w*$/.test(w.t)) return null;
+  const valor = st.vars.get(w.t);
+  return ambiente(w.t, valor === undefined ? null : palavraDe(valor), st);
+}
+
+/**
+ * Builtins do bash que gravam numa variável um valor que o hook não lê: `printf -v NOME`, `read NOME…`,
+ * `mapfile`/`readarray NOME` (L-20261204-035015-0c3b). Devolve as palavras que são nomes de variável.
+ */
+function nomesQueRecebemValor(prog, args) {
+  if (prog === 'printf') {
+    // `-v` só é opção na frente do formato; depois dele é argumento
+    const w = args[0];
+    if (!w || w.din || !w.t.startsWith('-v')) return [];
+    return w.t === '-v' ? (args[1] ? [args[1]] : []) : [{ ...w, t: w.t.slice(2) }];
+  }
+  const comValor = { read: 'dnNptui', mapfile: 'dnOsuCc', readarray: 'dnOsuCc' }[prog];
+  if (!comValor) return [];
+  const nomes = [];
+  for (let k = 0; k < args.length; k++) {
+    const t = args[k].t;
+    if (t === '--') { nomes.push(...args.slice(k + 1)); break; }
+    if (/^-[A-Za-z]/.test(t) && !args[k].din) {
+      // `-a NOME` (read) também grava; as letras de `comValor` consomem o resto ou a próxima palavra
+      for (let j = 1; j < t.length; j++) {
+        if (t[j] === 'a' || comValor.includes(t[j])) {
+          const resto = t.slice(j + 1);
+          const valor = resto ? { ...args[k], t: resto } : args[++k];
+          if (t[j] === 'a' && valor) nomes.push(valor);
+          break;
+        }
+      }
+      continue;
+    }
+    nomes.push(args[k]);
+  }
+  return prog === 'read' ? nomes : nomes.slice(-1);
 }
 
 /**
@@ -799,6 +920,10 @@ function comandosDoGit(sub, resto, st) {
     return linha(depois.slice(primeiro(depois, new Set())));
   }
   if (sub === 'config') return configGravada(resto, st);
+  if (sub === 'clone' || sub === 'init') {
+    const m = templateDoGit(resto);
+    if (m) return m;
+  }
   const regra = Object.hasOwn(COMANDO_EM_OPCAO, sub) ? COMANDO_EM_OPCAO[sub] : null;
   for (let k = 0; k < resto.length; k++) {
     const { t } = resto[k];
@@ -813,6 +938,21 @@ function comandosDoGit(sub, resto, st) {
     }
     const m = avaliar(valor);
     if (m) return m;
+  }
+  return null;
+}
+
+/**
+ * `git clone|init --template=<dir>` copia os hooks de uma pasta que o hook não lê, como `init.templateDir` e
+ * `GIT_TEMPLATE_DIR` (L-20261204-032642-31b7). Vale da abreviação `--t` em diante; só o valor vazio, que desliga, passa.
+ */
+function templateDoGit(resto) {
+  for (let k = 0; k < resto.length; k++) {
+    const w = resto[k];
+    if (w.t === '--') break;
+    if (!w.t.startsWith('--') || !longa(w.t, '--template', 3)) continue;
+    const valor = w.t.includes('=') ? w.t.slice(w.t.indexOf('=') + 1) : resto[k + 1]?.t;
+    if (w.din || valor === undefined || valor !== '') return `git --template traz hooks de uma pasta que o hook não lê: barrado`;
   }
   return null;
 }
@@ -957,7 +1097,13 @@ function npm(args, st) {
     return posicionais(resto, NPM_COM_VALOR).length ? 'npm install <pacote> é barrado (D3): use harness/sandbox/instalar.mjs' : null;
   }
   if (NPM_CI.has(sub.t)) return 'npm ci é barrado em worktree (D3): use node scripts/worktree-deps.mjs';
-  if (sub.t === 'exec' || sub.t === 'x') return executorDePacote(resto, st);
+  if (st.ctx.envelope) {
+    // o npm lê `-c`/`--call` em qualquer posição antes de `--`, até antes do subcomando (`npm -c "…" exec tsc`)
+    const fim = args.findIndex((w) => w.t === '--');
+    const c = (fim < 0 ? args : args.slice(0, fim)).find((w) => OPCAO_DE_CHAMADA(w.t));
+    if (c) return `com envelope, o npm não recebe -c/--call ("${c.t}"): o texto vai ao shell do npm (cmd.exe no Windows), que o hook não lê`;
+  }
+  if (sub.t === 'exec' || sub.t === 'x') return executorDePacote(resto, st, true);
   let script = null;
   let depois = resto;
   if (['run', 'run-script', 'rum', 'urn'].includes(sub.t)) {
@@ -971,18 +1117,99 @@ function npm(args, st) {
 }
 
 /** `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. */
-function executorDePacote(args, st) {
+function executorDePacote(args, st, formaNpm = false) {
+  const fora = () => foraDoConjunto(args, st, formaNpm);
   let i = 0;
   while (i < args.length && args[i].t.startsWith('-')) {
     const t = args[i].t;
     if (t === '--') { i++; break; }
-    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st);
+    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null) ?? fora();
+    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null) ?? fora();
     i += ['-p', '--package', '-w', '--workspace'].includes(t) ? 2 : 1;
   }
   const pacote = args[i];
-  if (!pacote) return null;
+  if (!pacote) return fora();
   const semVersao = pacote.t.replace(/(?<=.)@[^/@]*$/, '');
-  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st);
+  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st) ?? fora();
+}
+
+/**
+ * `-c`, `--call`, `--call=`, `---c`, `-yc` (o nopt do npm abre combinação de letra curta): o texto vai ao shell do
+ * npm, que no Windows é o cmd.exe, onde a aspa simples não protege nada (A1 da rodada 2 do #1522).
+ */
+const OPCAO_DE_CHAMADA = (t) => /^-+call(?:=|$)/.test(t) || /^-{2,}c(?:=|$)/.test(t) || /^-[A-Za-z]*c[A-Za-z]*(?:=|$)/.test(t);
+
+/**
+ * Com envelope, o `npx` só roda pacote do conjunto fechado (L-20261204-185013-ad6e): `npx cross-env mv …` e
+ * `npx rimraf …` passavam porque `npx` está na allowlist do implementador. Valor é o nome do binário; versão só onde
+ * o binário é o próprio pacote (`tsc@x` e `depcruise@x` baixariam outro pacote do registro).
+ */
+const CONJUNTO_DO_NPX = new Map([['jest', true], ['tsc', false], ['vitest', true], ['prisma', true], ['tsx', true],
+  ['eslint', true], ['next', true], ['turbo', true], ['ts-node', true], ['depcruise', false]]);
+// Opções sem valor conferidas no pré-parser do `npx` (npm/bin/npx-cli.js): `--no` vira `--no-yes`, que engole a palavra
+// seguinte, e por isso fica fora. `-w` só leva valor que não começa com `-`, como lá.
+const NPX_SEM_VALOR = new Set(['-y', '--yes', '--no-install', '-q', '--quiet', '--offline', '--prefer-offline']);
+
+function foraDoConjunto(args, st, formaNpm = false) {
+  if (!st.ctx.envelope) return null;
+  const barra = (porque) => `com envelope, o npx só roda pacote do conjunto fechado (${[...CONJUNTO_DO_NPX.keys()].join(', ')}): ${porque}`;
+  const pacotes = [];
+  let chamada = false;
+  let duplo = false;
+  let i = 0;
+  for (; i < args.length; i++) {
+    const t = args[i].t;
+    if (t === '--') { i++; duplo = true; break; }
+    if (!t.startsWith('-')) break;
+    if (NPX_SEM_VALOR.has(t)) continue;
+    const igual = /^(-p|--package|-w|--workspace|--call)=(.*)$/s.exec(t); // `-c=` o laço de cima não lê: fica barrado
+    const nome = igual?.[1] ?? t;
+    if (!['-p', '--package', '-w', '--workspace', '-c', '--call'].includes(nome)) return barra(`a opção "${t}" não está entre as conhecidas`);
+    if (nome === '-c' || nome === '--call') chamada = true;
+    const valor = igual ? { ...args[i], t: igual[2] } : args[i + 1];
+    if (!igual && !((nome === '-w' || nome === '--workspace') && /^-/.test(valor?.t ?? '-'))) i++;
+    if (nome === '-p' || nome === '--package') pacotes.push(valor);
+    if ((nome === '-w' || nome === '--workspace') && valor?.din) return barra(`o workspace "${valor.t}" vem de variável`);
+  }
+  if (!chamada || args[i]) pacotes.push(args[i]);
+  for (const p of pacotes) {
+    if (!p) continue;
+    if (p.din) return barra(`o pacote "${p.t}" vem de variável`);
+    const m = /^([a-z][a-z0-9._-]*)(?:@([\w.^~*+-]+))?$/.exec(p.t);
+    if (!m) return barra(`"${p.t}" não é nome de pacote com versão comum (caminho, apelido ou outra origem)`);
+    if (!CONJUNTO_DO_NPX.has(m[1])) return barra(`"${m[1]}" está fora`);
+    if (m[2] !== undefined && !CONJUNTO_DO_NPX.get(m[1])) return barra(`"${p.t}": ${m[1]} com versão baixaria outro pacote`);
+  }
+  // Pacote do conjunto, mas o texto do `-c` vai ao shell do npm (cmd.exe no Windows), que relê aspas de outro jeito:
+  // o hook não interpreta um segundo dialeto, recusa (A1 da rodada 2 do #1522).
+  if (chamada) return 'com envelope, o npx não roda -c/--call: o texto vai ao shell do npm (cmd.exe no Windows), que o hook não lê; rode o pacote direto';
+  // `npm exec` lê como opção dele o que vem depois do pacote (`npm exec tsc --version` imprime a versão do npm); o
+  // `npx` põe `--` antes do pacote e não lê.
+  if (formaNpm && !duplo) {
+    const fim = args.findIndex((w, k) => k > i && w.t === '--');
+    const opcao = args.slice(i + 1, fim < 0 ? args.length : fim).find((w) => w.t.startsWith('-'));
+    if (opcao) return `com envelope, o npm exec lê "${opcao.t}" como opção do npm, não do pacote: use npx ou npm exec -- <pacote> …`;
+  }
+  return null;
+}
+
+/**
+ * Comando que um programa da allowlist roda por dentro (`npx -c`, `heavy-slot.cjs … --`): com envelope, passa também
+ * pela allowlist do papel, senão `npx -c "mv .harness fora"` entra pela porta do `npx` (L-20261204-032632-540a).
+ */
+/**
+ * Argumento que o cmd.exe relê (heavy-slot e shim `.cmd`/`.bat`): a aspa dupla dentro dele fecha a citação e o que vem
+ * depois vira comando do cmd (`'a" & npx rimraf x & "b'`, medido com echo). Vale com e sem envelope. Sem medida: `%`,
+ * PowerShell 7 e argumento de variável (L-20261204-224440-293a).
+ */
+function aspaQueOCmdRele(ws, porque) {
+  const w = ws.slice(1).find((x) => x.t.includes('"'));
+  return w ? `argumento com aspa dupla ("${w.t}"): ${porque}, e a aspa fecha a citação no cmd.exe: barrado` : null;
+}
+
+function aninhado(ws, st) {
+  const m = executar(ws, st);
+  return m ?? (st.ctx.envelope && ws.length ? naAllowlist(ws, st.ctx) : null);
 }
 
 function noNode(prog, args, st) {
@@ -991,12 +1218,17 @@ function noNode(prog, args, st) {
   const resto = args.slice(i + 1);
   if (/(?:^|\/)heavy-slot\.cjs$/.test(script)) {
     const corte = resto.findIndex((w) => w.t === '--');
-    return corte < 0 ? null : executar(resto.slice(corte + 1), st);
+    if (corte < 0) return null;
+    const ws = resto.slice(corte + 1);
+    return aspaQueOCmdRele(ws, 'o heavy-slot cita cada argumento uma vez para o cmd.exe (scripts/heavy-slot.cjs:174-186) e o shim .cmd relê %*')
+      ?? aninhado(ws, st);
   }
+  // sem `.js` e em qualquer caixa o node acha o mesmo arquivo no Windows
+  if (/(?:^|\/)npm\/bin\/npx-cli(?:\.js)?$/i.test(script)) return executorDePacote(resto, st);
   if (/\/jest(?:-cli)?\/bin\/jest\.js$|\.bin\/jest$/.test(script)) return executar([palavraDe('jest'), ...resto], st);
   if (/\/vitest\/vitest\.mjs$|\.bin\/vitest$/.test(script)) return executar([palavraDe('vitest'), ...resto], st);
   if (/\/prisma\/build\/index\.js$|\.bin\/prisma$/.test(script)) return executar([palavraDe('prisma'), ...resto], st);
-  if (/\/npm\/bin\/npm-cli\.js$/.test(script)) return npm(resto, st);
+  if (/(?:^|\/)npm\/bin\/npm-cli(?:\.js)?$/i.test(script)) return npm(resto, st);
   const antes = textos(args);
   const run = antes.indexOf('--run');
   if (prog === 'node' && run >= 0) return npm([palavraDe('run'), ...args.slice(run + 1)], st);
@@ -1070,6 +1302,10 @@ function executar(ws, st, redirs = []) {
   if (cabeca.din && /[$`%]/.test(base)) return `o programa vem de variável ou substituição ("${cabeca.t}"): o hook não consegue conferir`;
   const prog = nomeDe(cabeca.t);
   const segredo = () => segredoNos(prog, args, st);
+  if (/\.(?:cmd|bat)$/i.test(base)) {
+    const m = aspaQueOCmdRele(ws, `o shim ${base} relê %* no cmd.exe`);
+    if (m) return m;
+  }
 
   if (prog in COM_VALOR_DO_ENVOLTORIO) {
     if (prog === 'command' && args.some((w) => /^-[vV]$/.test(w.t))) return null;
@@ -1184,22 +1420,47 @@ function naAllowlist(ws, ctx) {
   return `"${textos(ws).slice(0, 3).join(' ')}" não está na allowlist de shell do papel ${ctx.envelope.role} (harness/paths.json)`;
 }
 
+/**
+ * Com envelope, `>` de um comando da allowlist grava como o Write: dentro de `allowed_paths` e fora de `forbidden_paths`
+ * (L-20261204-032635-2e51). Destino em variável, ou relativo a um diretório que o hook não conhece, é barrado.
+ */
+function redirecionamentoNoEscopo(r, st) {
+  const barra = (porque) => `com envelope, o redirecionamento "${r.op} ${r.t}" é barrado: ${porque}`;
+  if (r.din || /[$%`~]/.test(r.t)) return barra('o destino depende de variável ou expansão');
+  if (!absoluto(r.t) && st.cwd === null) return barra('é relativo a um diretório que o hook não conhece');
+  const m = decidirEscrita(r.t, { ...st.ctx, cwd: st.cwd ?? st.ctx.raiz });
+  return m ? barra(m) : null;
+}
+
 /** Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…). */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
   const st = { ...pai, dialeto, vars: new Map(pai.vars) };
+  if (dialeto === 'pwsh') {
+    const m = setEnvironmentVariable(texto, st);
+    if (m) return m;
+  }
   const pilha = [];
   for (const item of analisarShell(texto, dialeto)) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
+    const antes = { ...st.trocas };
     const ws = preparar(item.palavras, st);
     if (st.recusa) return st.recusa;
+    // a pasta do motor também chega por `--env-file` do node/tsx e por `cross-env NOME=…` na própria linha
+    const motor = st.trocas.motor
+      ?? (st.ctx.envelope ? ws.find((w) => /^(?:--env-file|LUMINARIS_\w*_DIR=)/i.test(w.t))?.t.split('=')[0] : undefined);
+    if (motor && ws.some((w) => w.t === 'envelope') && ws.some((w) => w.t.startsWith('--gravar'))) {
+      return `com envelope, ${motor} trocado antes de envelope --gravar monta o envelope de outro estado: barrado`;
+    }
     for (const r of item.redirs) {
       if (r.op === '<<' || r.op === '<<<' || NADA.has(r.t.toLowerCase())) continue;
       if (apontaSegredo(r.t, st.ctx.paths)) return `"${r.t}" é caminho de segredo (D1)`;
       if (r.op.includes('>') && ehEntrada(relativo(normalizar(r.t, st.cwd ?? st.ctx.raiz), st.ctx.raiz))) {
         return ENTRADA_E_DO_MOTOR;
       }
+      const m = r.op.includes('>') && st.ctx.envelope ? redirecionamentoNoEscopo(r, st) : null;
+      if (m) return m;
     }
     if (ws.length === 0) continue;
     // No PowerShell, linha que começa em `$x` ou texto entre aspas é expressão; só vira comando com `&` ou `.`.
@@ -1216,14 +1477,23 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     }
     if (MUDA_DIRETORIO.has(nomeDe(ws[0].t))) mudarDiretorio(ws.slice(1), st);
     else if (['popd', 'pop-location'].includes(nomeDe(ws[0].t))) st.cwd = null;
+    // no bash, `HOME=x node a` troca o ambiente só daquele comando: a marca não passa para o seguinte
+    if (dialeto === 'bash' && !MUDA_O_SHELL.has(nomeDe(ws[0].t))) {
+      for (const k of Object.keys(st.trocas)) if (!(k in antes)) delete st.trocas[k];
+      Object.assign(st.trocas, antes);
+    }
   }
   return null;
 }
 
+/** Builtins que mudam o ambiente do próprio shell (a troca vale para os comandos seguintes). */
+const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'eval', 'source', '.', 'printf', 'read',
+  'mapfile', 'readarray', 'for', 'builtin', 'command', 'set']);
+
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';
   if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
-  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, alvosDeFora: false, dialeto };
+  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, trocas: {}, alvosDeFora: false, dialeto };
   return avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
 }
 
