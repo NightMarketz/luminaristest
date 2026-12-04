@@ -4,6 +4,12 @@
 export const REGISTRO = [
   'server:complexity',
   'my-app:complexity',
+  'server:luminaris/sem-date-now',
+  'server:luminaris/env-fora-de-config',
+  'server:luminaris/fetch-fora-de-adapter',
+  'my-app:luminaris/sem-date-now',
+  'my-app:luminaris/env-fora-de-config',
+  'my-app:luminaris/fetch-fora-de-adapter',
 ];
 
 export const LADOS = {
