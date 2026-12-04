@@ -549,14 +549,29 @@ function opcoesGlobaisDoGit(args) {
   let i = 0;
   let outroRepo = false;
   let alias = false;
+  let porFora = null; // opção que entrega config ou os programas do git por um caminho que o hook não lê
+  const configs = [];
+  const diretorios = [];
+  const outras = [];
   while (i < args.length && args[i].t.startsWith('-')) {
-    const t = args[i].t;
+    const w = args[i];
+    const t = w.t;
+    if (/^-c/.test(t)) {
+      const par = t === '-c' ? args[i + 1] : { ...w, t: t.slice(2) };
+      if (par) configs.push(par);
+      alias ||= /^alias\./i.test(par?.t ?? '');
+      i += t === '-c' ? 2 : 1;
+      continue;
+    }
+    if (/^--(?:config-env(?:=|$)|exec-path=)/.test(t)) porFora ??= t.split('=')[0];
     if (/^--(?:git-dir|work-tree|namespace)=/.test(t)) outroRepo = true;
-    if (['-C', '--git-dir', '--work-tree', '--namespace'].includes(t)) { outroRepo = true; i += 2; continue; }
-    if (t === '-c') { alias ||= /^alias\./i.test(args[i + 1]?.t ?? ''); i += 2; continue; }
-    i++;
+    const comValor = ['-C', '--git-dir', '--work-tree', '--namespace'].includes(t);
+    outroRepo ||= comValor;
+    if (t === '-C') diretorios.push(args[i + 1]);
+    else outras.push(t);
+    i += comValor || t === '--config-env' ? 2 : 1;
   }
-  return { i, outroRepo, alias };
+  return { i, outroRepo, alias, porFora, configs, diretorios, outras };
 }
 
 function soNaPropriaBranch(flags, refspecs, outroRepo, st) {
@@ -584,12 +599,29 @@ function gitPush(resto, outroRepo, st) {
 }
 
 function git(args, st) {
-  const { i, outroRepo, alias } = opcoesGlobaisDoGit(args);
+  const globais = opcoesGlobaisDoGit(args);
+  const { i, outroRepo, alias } = globais;
   if (alias) return 'git -c alias.… esconde o comando: barrado';
+  if (globais.porFora) return `git ${globais.porFora} troca a config ou os programas do git por fora da linha: barrado`;
+  for (const par of globais.configs) {
+    const m = configDaLinha(par, st);
+    if (m) return m;
+  }
+  if (st.ctx.envelope) {
+    const m = globaisComEnvelope(globais, st);
+    if (m) return m;
+  }
   const sub = args[i];
   if (!sub) return null;
   if (sub.din) return 'subcomando do git em variável: o hook não consegue conferir';
   const resto = args.slice(i + 1);
+  return d3DoGit(sub, resto, outroRepo, st)
+    ?? comandosDoGit(sub.t, resto, st)
+    ?? saidasDoGit(sub.t, resto, globais.diretorios, st)
+    ?? (st.ctx.envelope ? foraDaTabela(sub.t, resto) : null);
+}
+
+function d3DoGit(sub, resto, outroRepo, st) {
   const flags = textos(resto);
   const variavel = () => (resto.some((w) => w.din) ? `git ${sub.t} com argumento em variável: o hook não consegue conferir` : null);
   switch (sub.t) {
@@ -619,17 +651,290 @@ function git(args, st) {
       return 'trocar de branch é barrado (D3); para restaurar arquivo use `git checkout -- <arquivo>`';
     }
     case 'rebase': {
-      for (let k = 0; k < resto.length; k++) {
-        const exec = /^--exec=(.*)$/s.exec(resto[k].t)?.[1] ?? (['-x', '--exec'].includes(resto[k].t) ? resto[k + 1]?.t : undefined);
-        const m = exec === undefined ? null : avaliarTexto(exec, 'bash', st);
-        if (m) return m;
-      }
       const alvos = posicionais(resto, new Set(['--onto', '-x', '--exec', '-s', '--strategy', '-X']));
       return alvos.length > 1 && alvos[1].t !== st.ctx.branch ? 'git rebase <base> <branch> troca de branch: barrado (D3)' : null;
     }
     default:
       return null;
   }
+}
+
+// ───── o git que executa o que vem em config, ambiente ou opção (D3), e o que ele grava ─────
+
+/** Chave de config cujo valor o git executa. */
+const CONFIG_COM_COMANDO = /^(?:core\.(?:fsmonitor|sshcommand|pager|editor|askpass|gitproxy|alternaterefscommand)|sequence\.editor|diff\.external|diff\..+\.(?:command|textconv)|merge\..+\.driver|filter\..+\.(?:clean|smudge|process)|(?:difftool|mergetool|browser|man)\..+\.(?:cmd|path)|credential(?:\..+)?\.helper|pager\..+|interactive\.difffilter|gpg(?:\..+)?\.program|uploadpack\.packobjectshook|remote\..+\.(?:uploadpack|receivepack)|trailer\..+\.(?:command|cmd))$/i;
+/** Chave que traz comando de um arquivo ou pasta que o hook não lê: só o valor que desliga passa. */
+const CONFIG_DE_FORA = /^(?:include(?:if\..+)?\.path|core\.hookspath|init\.templatedir|protocol\.ext\.allow)$/i;
+
+function configDoGit(chave, valor, st) {
+  if (CONFIG_DE_FORA.test(chave)) {
+    return ['', 'never'].includes(valor) || NADA.has(valor.toLowerCase()) ? null
+      : `a config ${chave} traz comando de um lugar que o hook não lê: barrada`;
+  }
+  if (/^alias\./i.test(chave)) return avaliarTexto(valor.startsWith('!') ? valor.slice(1) : `git ${valor}`, 'bash', st);
+  return CONFIG_COM_COMANDO.test(chave) ? avaliarTexto(valor.replace(/^!/, ''), 'bash', st) : null;
+}
+
+const parDeConfig = (t) => { const k = t.indexOf('='); return k < 0 ? [t, 'true'] : [t.slice(0, k), t.slice(k + 1)]; };
+
+function configDaLinha(par, st) {
+  const [chave, valor] = parDeConfig(par.t);
+  if (par.din && /[$`%]/.test(chave)) return 'git -c com a chave em variável: o hook não consegue conferir';
+  return configDoGit(chave, valor, st);
+}
+
+const CONFIG_INERTE = /^(?:core\.(?:quotepath|autocrlf|safecrlf|longpaths|abbrev)|color\.[\w.]+|advice\.\w+|log\.date)$/i;
+const EDITOR_INERTE = ['true', ':'];
+const PAGER_INERTE = ['cat', ''];
+const GLOBAIS_COM_ENVELOPE = new Set(['--no-pager', '-P', '--no-optional-locks', '--literal-pathspecs']);
+
+function globaisComEnvelope({ outras, diretorios, configs }, st) {
+  const opcao = outras.find((o) => !GLOBAIS_COM_ENVELOPE.has(o));
+  if (opcao) return `com envelope, git ${opcao} é barrado: opção global fora da lista`;
+  let base = st.cwd;
+  for (const d of diretorios) {
+    base = !d || d.din || base === null ? null : normalizar(d.t, base);
+    if (base === null || relativo(base, st.ctx.raiz) === null) return 'com envelope, git -C só dentro da worktree';
+  }
+  const par = configs.find((w) => {
+    const [chave, valor] = parDeConfig(w.t);
+    if (w.din && !w.aspas) return true;
+    if (CONFIG_INERTE.test(chave)) return false;
+    if (/^core\.pager$/i.test(chave)) return !PAGER_INERTE.includes(valor);
+    return !(/^(?:core|sequence)\.editor$/i.test(chave) && EDITOR_INERTE.includes(valor));
+  });
+  return par ? `com envelope, git -c ${par.t} é barrado: chave fora da lista` : null;
+}
+
+const ENV_COM_COMANDO = /^(?:GIT_(?:EXTERNAL_DIFF|SSH|SSH_COMMAND|PAGER|EDITOR|SEQUENCE_EDITOR|ASKPASS|PROXY_COMMAND)|SSH_ASKPASS|EDITOR|VISUAL|PAGER)$/i;
+const ENV_QUE_TRAZ_CONFIG = /^GIT_(?:CONFIG(?!_NOSYSTEM$)\w*|EXEC_PATH|TEMPLATE_DIR)$/i;
+const ENV_QUE_GRAVA = /^GIT_(?:TRACE\w*|INDEX_FILE)$/i;
+const ENV_INERTE_DO_GIT = /^GIT_(?:AUTHOR_(?:NAME|EMAIL|DATE)|COMMITTER_(?:NAME|EMAIL|DATE)|TERMINAL_PROMPT|OPTIONAL_LOCKS|MERGE_AUTOEDIT|LITERAL_PATHSPECS|PROGRESS_DELAY|REFLOG_ACTION)$/i;
+/** Trocam qual `git` roda ou de onde ele lê a config global. */
+const ENV_DO_AMBIENTE = /^(?:PATH|HOME|XDG_CONFIG_HOME)$/i;
+
+/** Atribuição de ambiente (prefixo, `export`, `env`, `$env:`, `set`). `valor` nulo = expressão que o hook não lê. */
+function ambiente(nome, valor, st) {
+  const v = valor === null ? null : valor.t.toLowerCase() === '$null' ? '' : valor.t;
+  if (st.ctx.envelope) {
+    const inerte = ENV_INERTE_DO_GIT.test(nome)
+      || (/^(?:GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL)$/i.test(nome) && EDITOR_INERTE.includes(v))
+      || (/^(?:GIT_PAGER|PAGER)$/i.test(nome) && PAGER_INERTE.includes(v));
+    return !inerte && (/^GIT_/i.test(nome) || ENV_COM_COMANDO.test(nome) || ENV_DO_AMBIENTE.test(nome))
+      ? `com envelope a sessão não define ${nome}: muda o que o git executa` : null;
+  }
+  if (![ENV_COM_COMANDO, ENV_QUE_TRAZ_CONFIG, ENV_QUE_GRAVA].some((r) => r.test(nome))) return null;
+  if (v === null) return `${nome} recebe uma expressão que o hook não lê: barrado`;
+  if (ENV_COM_COMANDO.test(nome)) return avaliarTexto(v, 'bash', st);
+  if (ENV_QUE_GRAVA.test(nome)) return gravacaoDoGit(v, st.cwd ?? st.ctx.raiz, st);
+  return v === '' || NADA.has(v.toLowerCase()) ? null : `${nome} troca a config ou os programas do git: barrado`;
+}
+
+function atribuicao(w, st) {
+  const m = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(w.t);
+  return m ? ambiente(m[1], { ...w, t: m[2] }, st) : null;
+}
+
+function ambienteDoPwsh(variavel, valor, st) {
+  const nome = /^\{?env:(\w+)\}?$/i.exec(variavel)?.[1];
+  return nome ? ambiente(nome, valor, st) : null;
+}
+
+/** `export X=…`, `set X=…` do cmd e `Set-Item Env:X …`. */
+function ambientePorComando(prog, args, st) {
+  if (['export', 'declare', 'typeset', 'readonly', 'local'].includes(prog)) {
+    for (const w of args) {
+      const m = atribuicao(w, st);
+      if (m) return m;
+    }
+  }
+  if (prog === 'set' && st.dialeto === 'cmd' && args.length) return atribuicao(palavraDe(textos(args).join(' ')), st);
+  if (!['set-item', 'si', 'new-item', 'ni', 'set-content', 'sc', 'add-content', 'ac'].includes(prog)) return null;
+  const k = args.findIndex((w) => /^env:[\\/]?\w+$/i.test(w.t));
+  if (k < 0) return null;
+  const v = args.findIndex((w) => /^-value$/i.test(w.t));
+  const valor = v >= 0 ? args[v + 1] : posicionais(args.slice(k + 1))[0];
+  return ambiente(args[k].t.replace(/^env:[\\/]?/i, ''), valor ?? null, st);
+}
+
+/** Opção que entrega um comando ao git: as longas com o prefixo mínimo que o git aceita, e a letra com quem a precede. */
+const COMANDO_EM_OPCAO = {
+  rebase: { longas: [['--exec', 4]], letra: 'x', comValor: 'sXC' },
+  push: { longas: [['--receive-pack', 6], ['--exec', 4]] },
+  fetch: { longas: [['--upload-pack', 5]] },
+  pull: { longas: [['--upload-pack', 5]] },
+  clone: { longas: [['--upload-pack', 5]], letra: 'u', comValor: 'bojc' },
+  'ls-remote': { longas: [['--upload-pack', 5], ['--exec', 4]] },
+  'fetch-pack': { longas: [['--upload-pack', 5], ['--exec', 4]] },
+  'send-pack': { longas: [['--receive-pack', 6], ['--exec', 4]] },
+  archive: { longas: [['--exec', 4]] },
+  difftool: { longas: [['--extcmd', 4]], letra: 'x', comValor: 't' },
+  grep: { longas: [['--open-files-in-pager', 4]], letra: 'O', comValor: 'efABCm', grudado: true },
+};
+
+function valorDaCurta(t, { letra, comValor }) {
+  if (!letra || !/^-[^-]/.test(t)) return undefined;
+  for (let j = 1; j < t.length; j++) {
+    if (t[j] === letra) return t.slice(j + 1);
+    if (comValor.includes(t[j])) break;
+  }
+  return undefined;
+}
+
+function comandosDoGit(sub, resto, st) {
+  const avaliar = (texto) => (texto ? avaliarTexto(texto, 'bash', st) : null);
+  // `bisect run` e `submodule foreach` recebem o comando em palavras ou num texto só
+  const linha = (ws) => (ws.length === 1 ? avaliar(ws[0].t) : executar(ws, st));
+  if (sub === 'bisect') return resto[0]?.t === 'run' ? linha(resto.slice(1)) : null;
+  if (sub === 'submodule') {
+    const k = resto.findIndex((w) => w.t === 'foreach');
+    if (k < 0) return null;
+    const depois = resto.slice(k + 1);
+    return linha(depois.slice(primeiro(depois, new Set())));
+  }
+  if (sub === 'config') return configGravada(resto, st);
+  const regra = Object.hasOwn(COMANDO_EM_OPCAO, sub) ? COMANDO_EM_OPCAO[sub] : null;
+  for (let k = 0; k < resto.length; k++) {
+    const { t } = resto[k];
+    if (t === '--') break;
+    let valor;
+    const longaComComando = regra?.longas.some(([nome, minimo]) => longa(t, nome, minimo))
+      || (sub === 'filter-branch' && /^--[\w-]+-filter(?:=|$)/.test(t));
+    if (longaComComando) valor = t.includes('=') ? t.slice(t.indexOf('=') + 1) : regra?.grudado ? '' : resto[k + 1]?.t;
+    else if (regra) {
+      const colado = valorDaCurta(t, regra);
+      if (colado !== undefined) valor = colado || (regra.grudado ? '' : resto[k + 1]?.t);
+    }
+    const m = avaliar(valor);
+    if (m) return m;
+  }
+  return null;
+}
+
+/** `git config <chave> <valor>` grava o que o git vai executar depois. */
+function configGravada(resto, st) {
+  if (textos(resto).some((t) => /^(?:-l$|-e$|--(?:get|unset|list|remove-section|rename-section|edit))/.test(t))) return null;
+  let p = posicionais(resto, new Set(['-f', '--file', '--blob', '--type', '--default', '--comment', '--value']));
+  if (p[0]?.t === 'set') p = p.slice(1);
+  else if (['get', 'list', 'unset', 'rename-section', 'remove-section', 'edit'].includes(p[0]?.t)) return null;
+  return p.length < 2 ? null : configDoGit(p[0].t, p[1].t, st);
+}
+
+function gravacaoDoGit(alvo, base, st) {
+  if (apontaSegredo(alvo, st.ctx.paths)) return `"${alvo}" é caminho de segredo (D1)`;
+  return ehEntrada(relativo(normalizar(alvo, base), st.ctx.raiz)) ? ENTRADA_E_DO_MOTOR : null;
+}
+
+function saidasDoGit(sub, resto, diretorios, st) {
+  const base = diretorios.reduce((b, d) => normalizar(d?.t ?? '', b), st.cwd ?? st.ctx.raiz);
+  const alvos = [];
+  for (let k = 0; k < resto.length; k++) {
+    const { t } = resto[k];
+    if (t === '--') break;
+    if (t.startsWith('--') && (longa(t, '--output', 4) || longa(t, '--output-directory', 4))) {
+      alvos.push(t.includes('=') ? t.slice(t.indexOf('=') + 1) : resto[k + 1]?.t);
+    } else if (['format-patch', 'archive', 'bugreport', 'diagnose'].includes(sub) && t.startsWith('-o')) {
+      alvos.push(t.slice(2) || resto[k + 1]?.t);
+    }
+  }
+  if (sub === 'bundle') {
+    const p = posicionais(resto);
+    if (p[0]?.t === 'create') alvos.push(p[1]?.t);
+  }
+  for (const alvo of alvos) {
+    const m = alvo ? gravacaoDoGit(alvo, base, st) : null;
+    if (m) return m;
+  }
+  return null;
+}
+
+// ───── com envelope o git falha fechado ─────
+
+const nomes = (...listas) => new Set(listas.join(' ').split(' ').filter(Boolean));
+const LONGAS_DE_DIFF = 'patch no-patch stat numstat shortstat dirstat summary compact-summary patch-with-stat patch-with-raw raw '
+  + 'name-only name-status check color no-color color-words word-diff word-diff-regex unified find-renames find-copies '
+  + 'find-copies-harder break-rewrites no-renames diff-filter relative no-relative ignore-space-at-eol ignore-space-change '
+  + 'ignore-all-space ignore-blank-lines ignore-cr-at-eol exit-code quiet cached staged merge-base abbrev no-abbrev full-index '
+  + 'binary text pickaxe-all pickaxe-regex src-prefix dst-prefix no-prefix histogram patience minimal diff-algorithm '
+  + 'function-context inter-hunk-context submodule ignore-submodules no-ext-diff no-textconv stat-width stat-count';
+const COM_VALOR_DE_LOG = 'max-count skip since until after before author committer grep';
+const LONGAS_DE_LOG = `${COM_VALOR_DE_LOG} oneline graph decorate no-decorate format pretty abbrev-commit no-abbrev-commit all `
+  + 'branches tags remotes first-parent merges no-merges min-parents max-parents reverse follow date relative-date '
+  + 'left-right left-only right-only cherry-pick cherry-mark cherry ancestry-path topo-order date-order author-date-order '
+  + 'regexp-ignore-case extended-regexp fixed-strings perl-regexp invert-grep all-match walk-reflogs simplify-by-decoration '
+  + 'full-history no-walk boundary source cc parents children show-pulls not';
+const COM_VALOR_DE_COMMIT = 'message file reuse-message author date trailer fixup squash';
+
+/**
+ * Um subcomando por linha do `git …` que o BRIEF dá a um papel. `curtas` não leva valor; `grudadas` leva valor opcional
+ * colado; `separadas` e as longas de `comValor` consomem o argumento seguinte. O que não está aqui é barrado, inclusive
+ * abreviado: `--output`, `--ext-diff`, `--exec`/`-x` e o que ainda não existe.
+ */
+const TABELA_DO_GIT = {
+  status: {
+    curtas: 'sbvz', grudadas: 'u', separadas: '', comValor: nomes(),
+    longas: nomes('short branch porcelain long untracked-files ignored verbose show-stash ahead-behind no-ahead-behind '
+      + 'renames no-renames find-renames column no-column null ignore-submodules'),
+  },
+  add: {
+    curtas: 'AunvN', grudadas: '', separadas: '', comValor: nomes(),
+    longas: nomes('all no-all update intent-to-add dry-run verbose ignore-removal no-ignore-removal renormalize chmod '
+      + 'ignore-errors sparse refresh'),
+  },
+  commit: {
+    curtas: 'avqsoi', grudadas: 'u', separadas: 'mFC', comValor: nomes(COM_VALOR_DE_COMMIT),
+    longas: nomes(COM_VALOR_DE_COMMIT, 'cleanup all amend no-edit allow-empty allow-empty-message only include signoff '
+      + 'no-signoff quiet verbose dry-run short porcelain long branch status no-status reset-author untracked-files no-gpg-sign'),
+  },
+  diff: { curtas: 'puswbRzaW', grudadas: 'UMCBl', separadas: 'SGO', numero: true, comValor: nomes(), longas: nomes(LONGAS_DE_DIFF) },
+  log: {
+    curtas: 'puswbRzaWgiEFmc', grudadas: 'UMCBl', separadas: 'nSGOL', numero: true, comValor: nomes(COM_VALOR_DE_LOG),
+    longas: nomes(LONGAS_DE_DIFF, LONGAS_DE_LOG),
+  },
+  rebase: {
+    curtas: 'qvfknm', grudadas: 'rC', separadas: 'X', comValor: nomes('onto strategy-option'),
+    longas: nomes('onto continue abort skip quit show-current-patch autosquash no-autosquash autostash no-autostash '
+      + 'keep-base fork-point no-fork-point root quiet verbose stat no-stat no-ff force-rebase merge rebase-merges '
+      + 'no-rebase-merges keep-empty no-keep-empty empty strategy-option committer-date-is-author-date reset-author-date '
+      + 'ignore-date signoff reapply-cherry-picks no-reapply-cherry-picks ignore-whitespace whitespace'),
+  },
+  push: {
+    curtas: 'uqvnfd', grudadas: '', separadas: '', comValor: nomes(),
+    longas: nomes('set-upstream quiet verbose dry-run porcelain progress no-progress force-with-lease force-if-includes '
+      + 'force delete atomic thin no-thin'),
+  },
+};
+
+function foraDaTabela(sub, resto) {
+  const regra = Object.hasOwn(TABELA_DO_GIT, sub) ? TABELA_DO_GIT[sub] : null;
+  if (!regra) return null; // subcomando fora da tabela: quem barra é a allowlist do papel
+  const barra = (w, porque) => `com envelope, git ${sub} "${w.t}" é barrado: ${porque}`;
+  const ws = resto.flatMap((w) => (w.aspas ? [w] : chaves(w.t).map((t) => ({ ...w, t }))));
+  for (let k = 0; k < ws.length; k++) {
+    const w = ws[k];
+    if (w.t === '--') break;
+    if (w.din && !(w.aspas && /^(?:--[\w-]+=|-[A-Za-z])/.test(w.t))) return barra(w, 'argumento em variável pode virar opção');
+    if (w.t.length < 2 || !w.t.startsWith('-') || (regra.numero && /^-\d+$/.test(w.t))) continue;
+    let consome = false;
+    if (w.t.startsWith('--')) {
+      const nome = w.t.slice(2).split('=')[0];
+      if (!regra.longas.has(nome)) return barra(w, 'opção fora da lista do subcomando');
+      consome = !w.t.includes('=') && regra.comValor.has(nome);
+    } else {
+      for (let j = 1; j < w.t.length; j++) {
+        if (regra.curtas.includes(w.t[j])) continue;
+        if (regra.grudadas.includes(w.t[j])) break;
+        if (regra.separadas.includes(w.t[j])) { consome = j === w.t.length - 1; break; }
+        return barra(w, `-${w.t[j]} fora da lista do subcomando`);
+      }
+    }
+    if (!consome) continue;
+    k++;
+    if (ws[k]?.din && !ws[k].aspas) return barra(ws[k], 'valor em variável sem aspas pode virar opção');
+  }
+  if (sub !== 'push') return null;
+  const remoto = posicionais(resto)[0];
+  return remoto && !/^\w[\w.-]*$/.test(remoto.t) ? barra(remoto, 'o destino tem de ser o nome de um remoto') : null;
 }
 
 const NPM_INSTALL = new Set(['install', 'i', 'in', 'ins', 'inst', 'insta', 'instal', 'isnt', 'isnta', 'isntal', 'isntall', 'add']);
@@ -764,7 +1069,12 @@ function executar(ws, st, redirs = []) {
     if (prog === 'command' && args.some((w) => /^-[vV]$/.test(w.t))) return null;
     const comValor = new Set(COM_VALOR_DO_ENVOLTORIO[prog]);
     let i = primeiro(args, comValor);
-    if (prog === 'env') while (/^[A-Za-z_]\w*=/.test(args[i]?.t ?? '')) i++;
+    if (prog === 'env') {
+      for (; /^[A-Za-z_]\w*=/.test(args[i]?.t ?? ''); i++) {
+        const m = atribuicao(args[i], st);
+        if (m) return m;
+      }
+    }
     if (prog === 'timeout') i++;
     return segredoNos(prog, args.slice(0, i), st)
       ?? executar(args.slice(i), { ...st, alvosDeFora: st.alvosDeFora || prog === 'xargs' }, redirs);
@@ -784,7 +1094,7 @@ function executar(ws, st, redirs = []) {
   if ((prog === 'pnpm' || prog === 'yarn') && ['exec', 'dlx'].includes(args[0]?.t)) return executorDePacote(args.slice(1), st);
   if (prog === 'find') return segredo() ?? find(args, st);
 
-  const s = segredo();
+  const s = segredo() ?? ambientePorComando(prog, args, st);
   if (s) return s;
   if (REDE.has(prog)) return `${prog} é barrado (D3)`;
   if (GRAVADORES.has(prog)) {
@@ -824,13 +1134,18 @@ function preparar(palavras, st) {
     else if (st.dialeto === 'bash' && /^[A-Za-z_]\w*\+?=/.test(t)) {
       const [, nome, valor] = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(t);
       guardar(nome, { ...ws[0], t: valor });
+      st.recusa ??= ambiente(nome, { ...ws[0], t: valor }, st);
       ws.shift();
     } else if (st.dialeto === 'pwsh' && t.startsWith('$') && /^\+?=$/.test(ws[1]?.t ?? '')) {
       guardar(t.slice(1), ws.length === 3 ? ws[2] : null);
+      st.recusa ??= ambienteDoPwsh(t.slice(1), ws.length === 3 ? ws[2] : null, st);
       ws.splice(0, 2);
       if (ws.length === 1 && (ws[0].aspas || ws[0].din || /^\d/.test(ws[0].t))) ws.shift();
-    } else if (st.dialeto === 'pwsh' && /^\$[\w:]+\+?=./.test(t)) ws[0] = { ...ws[0], t: t.slice(t.indexOf('=') + 1) };
-    else break;
+    } else if (st.dialeto === 'pwsh' && /^\$\{?[\w:]+\}?\+?=./.test(t)) {
+      const valor = { ...ws[0], t: t.slice(t.indexOf('=') + 1) };
+      st.recusa ??= ambienteDoPwsh(t.slice(1, t.indexOf('=')).replace(/\+$/, ''), ws.length === 1 ? valor : null, st);
+      ws[0] = valor;
+    } else break;
   }
   return ws.flatMap((w) => {
     if (!w.din) return [w];
@@ -872,6 +1187,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
     const ws = preparar(item.palavras, st);
+    if (st.recusa) return st.recusa;
     for (const r of item.redirs) {
       if (r.op === '<<' || r.op === '<<<' || NADA.has(r.t.toLowerCase())) continue;
       if (apontaSegredo(r.t, st.ctx.paths)) return `"${r.t}" é caminho de segredo (D1)`;

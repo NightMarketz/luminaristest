@@ -201,6 +201,96 @@ test('o que parece barrado mas não é passa', () => {
   }
 });
 
+// ───── o git como classe: L-20261204-022143-dbe1, -022144-c00a, -015849-47fb ─────
+
+test('comando escondido em config, ambiente ou opção do git passa pelo D3, com e sem envelope', () => {
+  const casos: Caso[] = [
+    b('git -c core.fsmonitor="curl x" status'), p('git -c core.fsmonitor="curl x" status'),
+    b('git -c core.sshCommand="gh pr merge 1" push'), b('git -c diff.external="rm -rf ../fora" diff'),
+    b('GIT_EXTERNAL_DIFF="curl x" git diff'), b('GIT_SSH_COMMAND="rm -rf ../fora" git push'),
+    b('export GIT_SSH_COMMAND="curl x"; git push'), b('env GIT_EXTERNAL_DIFF=curl git diff'),
+    p('$env:GIT_SSH_COMMAND = "curl x"; git push'), p('$env:GIT_EXTERNAL_DIFF="curl x"; git diff'),
+    p('Set-Item Env:GIT_PAGER "curl x"; git log'),
+    b('git -c core.pager="curl x" log'), b('git -c core.editor="curl x" commit'),
+    b('git -c core.hooksPath=a/hooks commit -m x'), b('git -c credential.helper="!curl x" push'),
+    b('GIT_EDITOR="curl x" git commit'), b('GIT_PAGER="curl x" git log'), b('GIT_ASKPASS=curl git fetch'),
+    b('GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=curl git status'),
+    b('git --config-env=core.fsmonitor=X status'), b('git --exec-path=a/bin status'),
+    b('git -c include.path=a/cfg status'), b('git -ccore.fsmonitor=curl status'), b('git -c "$KV" status'),
+    b('git config core.fsmonitor "curl x"'), b("git config --global alias.x '!curl x'"),
+    b('git fetch --upload-pack="curl x" origin'), b('git fetch --upl="curl x" origin'),
+    b('git push --receive-pack "curl x" origin'), b('git clone -u "curl x" a b'), b('git bisect run curl x'),
+    b("git submodule foreach 'curl x'"), b('git submodule foreach --recursive rm -rf ../../fora'),
+    b('git difftool -x "curl x"'), b('git difftool --extcmd="curl x"'), b("git filter-branch --tree-filter 'curl x'"),
+    b('git grep -Ocurl x'), b('git rebase -x"curl x" main'), b('git rebase --exe="curl x" main'),
+    b('git rebase -qx "curl x" main'),
+    // c00a: a saída do git é escrita
+    b('git log -1 --format=%s --output=.harness/entrada.json'), b('git diff --output .harness/entrada.json'),
+    b('git diff --outp=.harness/entrada.json'), b('git -C .harness show --output=entrada.json'),
+    b('git format-patch -o server/.env -1'), b('git archive -o .harness/entrada.json HEAD'),
+    b('git archive -oserver/.env HEAD'), b('git bundle create .harness/entrada.json HEAD'),
+    b('GIT_TRACE=.harness/entrada.json git status'), p('git diff --output=.harness\\entrada.json'),
+  ];
+  for (const [ferramenta, command] of casos) {
+    for (const env of [null, IMPL]) assert.ok(usar(ferramenta, { command }, env), `${env?.constructor.name ?? 'sem'}: ${command}`);
+  }
+});
+
+test('com envelope o git falha fechado: fora da tabela do subcomando, é barrado', () => {
+  for (const command of [
+    // 47fb: --exec recusado, dentro ou fora do escopo
+    'git rebase -x "rm -rf .harness" HEAD~1', 'git rebase -x "mv .harness fora" HEAD~1',
+    'git rebase -x "echo x > a/fora-do-escopo" HEAD~1', 'git rebase --exec="npx tsc --noEmit" HEAD~1',
+    'git rebase -i HEAD~1', 'git rebase -s outra main', 'git rebase --update-refs main',
+    'git -c user.name=x commit -m y', 'git -c core.fsmonitor=true status', 'git --git-dir=a/.git status',
+    'git -C .. status', 'git --paginate log', 'git log --ext-diff', 'git diff --textconv',
+    'git diff --output=harness/x', 'git log --ou=harness/x', 'git log --show-signature', 'git log --opcao-nova',
+    'git add -f harness/a.ts', 'git commit --no-verify -m x', 'git commit -nm x', 'git commit -e',
+    'git push --exec=x origin t3/minha', 'git push --tags', `git push ../outro ${BRANCH}`,
+    'git log {--oneline,--output=harness/x}', 'git log $X', 'git diff "$X"', 'git commit -m $X',
+    'GIT_DIR=a/.git git status', 'GIT_CONFIG_GLOBAL=a/cfg git status', 'PATH=harness:$PATH git status',
+    'HOME=harness git status', 'GIT_EDITOR=vim git rebase --continue', 'export GIT_EXEC_PATH=harness; git status',
+  ]) {
+    assert.ok(bash(command, IMPL), command);
+  }
+  assert.ok(pwsh('$env:GIT_DIR = "x"; git status', IMPL));
+});
+
+test('com envelope o git que o BRIEF dá ao implementador continua passando', () => {
+  for (const command of [
+    'git status -sb', 'git status --porcelain=v1 -uall', 'git --no-pager log -3 --oneline', 'git -P diff --stat',
+    'git -c core.quotepath=false status', 'git -c core.pager=cat log -n 5 --format="%h %s"', 'git -C harness status',
+    'git log --since "2 days ago" --author=x -p -U3 -- harness', 'git diff --cached --name-status -M50% HEAD~1..HEAD',
+    'git diff --check origin/main...HEAD', 'git add -A harness', 'git add -u', 'git commit -am "x"',
+    'git commit --amend --no-edit', 'git commit -m "x" -m "- y" --trailer "Lacuna: L-1"', 'git commit -F harness/msg.txt',
+    'git rebase --onto main b37016c', 'GIT_EDITOR=true git rebase --continue', 'GIT_PAGER=cat git log',
+    'git rebase --abort', `git push origin HEAD:${BRANCH}`, `git push -u origin ${BRANCH}`,
+  ]) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  assert.equal(pwsh("git commit -m @'\n[harness] x\n'@", IMPL), null);
+  // pregado como estava: `fetch` não está na allowlist do papel, e a substituição passa pela allowlist
+  assert.match(bash('git fetch origin', IMPL) ?? '', /allowlist/);
+  assert.match(bash("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"", IMPL) ?? '', /allowlist/);
+});
+
+test('sem envelope o git comum continua passando', () => {
+  for (const command of [
+    'GIT_EDITOR=true git rebase --continue', 'git -c core.pager=cat log', 'git -c core.fsmonitor=false status',
+    'git -c user.name=x -c user.email=y commit -m x', 'git -c protocol.file.allow=always clone a b',
+    'GIT_SSH_COMMAND="ssh -i k -o IdentitiesOnly=yes" git fetch', 'GIT_CONFIG_GLOBAL=/dev/null git status',
+    'GIT_DIR=a/.git git log', 'EDITOR=vim git commit', 'git config core.autocrlf false', 'git config alias.st status',
+    'git config --get core.hooksPath', 'git config core.hooksPath', 'git rebase -x "npx tsc --noEmit" main',
+    'git bisect run npx tsc --noEmit', 'git log --output=harness/log.txt', 'git format-patch -o harness/p -1',
+    'git archive -o a.tar HEAD', 'git fetch origin', 'git difftool -x diff', 'git submodule foreach git status',
+    'git -c credential.helper= fetch', 'git -c credential.helper=store fetch', 'git grep -O -n x',
+    'git diff --output-indicator-new=+', 'git rebase -Xtheirs main',
+  ]) {
+    assert.equal(bash(command), null, command);
+  }
+  assert.equal(pwsh('$env:GIT_PAGER = "cat"; git log'), null);
+});
+
 test('caminho de segredo: escrita e shell', () => {
   for (const caminho of ['.env', 'server/.env', 'server/.env.local', 'certs/a1.pfx', join(raiz, 'server', '.env'),
     'SERVER/.ENV', '.env.', '.env::$DATA', 'server\\.env', 'harness/.env', 'server/.env.staging', 'server/.env.bak']) {
