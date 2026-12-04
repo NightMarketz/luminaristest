@@ -11,6 +11,17 @@
 // `npm run x`), o que o `npx` baixa e roda, para qual banco o `prisma migrate dev` aponta, ferramenta MCP que abre
 // shell ou escreve arquivo, alias do git, nome curto 8.3 do Windows e API .NET chamada do PowerShell. Isolamento de
 // verdade é o container do item 7.
+//
+// Sem envelope, passam (medido com o hook como processo, só o texto): `GIT_DIR=`, `GIT_COMMON_DIR=`, `GIT_WORK_TREE=`
+// (prefixo, `export` ou `$env:`), `git --git-dir`, `git -C <pasta fora da worktree>` e `PATH=<pasta>:$PATH`. Apontados
+// para uma pasta com config própria (ou um `git` próprio), um git comum pode executar um programa que o hook não leu.
+// Com envelope são barrados (o `-C` só quando sai da worktree; `git -C harness status` segue). `HOME`, `USERPROFILE`,
+// `XDG_CONFIG_HOME`, `HOMEDRIVE` e `HOMEPATH` antes do git são barrados também sem envelope; a diferença não é de
+// proteção: sem envelope a sessão grava `.git/config` e `~/.gitconfig` com `Write` e roda `git config core.fsmonitor`,
+// que dão o mesmo efeito. É assimetria conhecida, que vem do histórico: `GIT_DIR=a/.git git log` ficou fixado como uso
+// legítimo sem envelope na fase D (#1519, teste "sem envelope o git comum continua passando"), e a troca de `HOME` não
+// tinha uso fixado e estava na reprodução da 1ª rodada; o dono aceitou o limite em 04/12. A proteção de verdade é uma
+// regra fora do alcance da sessão (L-20261204-171020-3cdc), a planejar.
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
