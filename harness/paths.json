@@ -1,0 +1,81 @@
+{
+  "versao": 1,
+  "segredo": [
+    "**/.env",
+    "**/.env.local",
+    "**/.env.development",
+    "**/.env.development.local",
+    "**/.env.test",
+    "**/.env.test.local",
+    "**/.env.production",
+    "**/.env.production.local",
+    "**/*.pfx",
+    "**/*.p12",
+    "**/*.pem",
+    "**/*.key",
+    "**/*.crt",
+    "**/*.cer"
+  ],
+  "segredo_liberado": ["**/.env.example"],
+  "barrado_todos": [
+    "rm -rf <fora da worktree>",
+    "git push --force",
+    "git push -f",
+    "git reset --hard",
+    "git clean -fdx",
+    "git stash (sem -m)",
+    "git checkout <outra branch>",
+    "git switch",
+    "gh pr merge",
+    "curl",
+    "wget",
+    "Invoke-WebRequest",
+    "iwr",
+    "irm",
+    "npm install <pacote>",
+    "npm ci",
+    "prisma migrate reset",
+    "prisma migrate deploy",
+    "teste sem escopo"
+  ],
+  "papeis": {
+    "implementador": {
+      "leitura": ["**"],
+      "escrita": ["<allowed_paths>", ".harness/saida/**"],
+      "proibido": [],
+      "shell": [
+        "git add",
+        "git commit",
+        "git diff",
+        "git log",
+        "git status",
+        "git rebase",
+        "git push",
+        "node",
+        "npx",
+        "tsx",
+        "npm run",
+        "prisma generate",
+        "prisma migrate dev"
+      ]
+    },
+    "revisor-independente": {
+      "leitura": ["**"],
+      "escrita": ["**/__adversarial__/**", ".harness/saida/**"],
+      "proibido": [],
+      "shell": ["node --test", "node --import tsx --test", "npx jest", "npx vitest", "npm run test:changed"]
+    },
+    "planejador": {
+      "leitura": ["**"],
+      "escrita": ["docs/plano/**", "<BRIEF>", ".harness/saida/**"],
+      "proibido": [],
+      "shell": []
+    },
+    "dependency-auditor": {
+      "leitura": ["**"],
+      "escrita": [".harness/saida/**"],
+      "proibido": [],
+      "shell": ["node harness/sandbox/instalar.mjs"]
+    }
+  }
+}
