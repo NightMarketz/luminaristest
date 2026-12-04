@@ -1,5 +1,5 @@
-// Regras de lint sob ratchet (E2): cada uma tem um baseline próprio, que só encolhe. Entrada nova aqui entra com o
-// baseline medido no mesmo PR; o nome literal `<lado>:<regra>` é o que o ratchet procura na base para saber se a regra
+// Regras sob ratchet (E2), de lint ou próprias do harness (`harness/…`, produzidas pelo ratchet.mjs): cada uma tem um
+// baseline próprio, que só encolhe. Entrada nova aqui entra com o baseline medido no mesmo PR; o nome literal `<lado>:<regra>` é o que o ratchet procura na base para saber se a regra
 // já existia lá.
 export const REGISTRO = [
   'server:complexity',
@@ -10,6 +10,7 @@ export const REGISTRO = [
   'my-app:luminaris/sem-date-now',
   'my-app:luminaris/env-fora-de-config',
   'my-app:luminaris/fetch-fora-de-adapter',
+  'server:harness/invariante-sem-propriedade',
 ];
 
 export const LADOS = {

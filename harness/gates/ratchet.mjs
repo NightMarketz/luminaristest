@@ -13,10 +13,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decidir, entradasDaRegra } from '../../scripts/baseline-so-encolhe.mjs';
+import { entradasSemPropriedade } from './propriedade.mjs';
 import { LADOS, REGISTRO, baselineDe, partes } from './regras.mjs';
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 const REGISTRO_NA_ARVORE = 'harness/gates/regras.mjs';
+// regra que o ESLint não sabe medir (precisa cruzar arquivos): o próprio harness produz as entradas
+const PROPRIAS = { 'server:harness/invariante-sem-propriedade': entradasSemPropriedade };
 const posix = (c) => c.replaceAll('\\', '/');
 
 /** Relatório JSON do ESLint → entradas no formato de baseline do dependency-cruiser (uma por violação). */
@@ -162,9 +165,10 @@ function main(argv) {
   let falhou = false;
   for (const lado of new Set(regras.map((r) => r.lado))) {
     const doLado = regras.filter((r) => r.lado === lado);
-    const relatorio = lintar(lado, doLado);
+    const doLint = doLado.filter(({ nome }) => !PROPRIAS[nome]);
+    const relatorio = doLint.length ? lintar(lado, doLint) : [];
     for (const { nome } of doLado) {
-      const atual = entradasDoRelatorio(relatorio, nome, RAIZ);
+      const atual = PROPRIAS[nome]?.(nome, RAIZ) ?? entradasDoRelatorio(relatorio, nome, RAIZ);
       const arquivo = join(RAIZ, baselineDe(nome));
       if (atualizar) {
         mkdirSync(dirname(arquivo), { recursive: true });

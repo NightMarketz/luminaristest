@@ -8,3 +8,6 @@ jest.useFakeTimers({
     'setTimeout', 'clearTimeout',
   ],
 });
+// O --seed do jest fixa a ordem dos testes, não os valores que uma propriedade gera: a semente do fast-check também.
+const fc = require('fast-check');
+fc.configureGlobal({ ...fc.readConfigureGlobal(), seed: Number(process.env.GATE_SEMENTE) });

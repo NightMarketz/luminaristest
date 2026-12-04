@@ -45,7 +45,7 @@ const binario = (pasta, pacote, arquivo) => join(dirname(createRequire(join(RAIZ
 function tresVezes(rotulo, args, cwd) {
   for (let rodada = 1; rodada <= RODADAS; rodada++) {
     console.log(`::group::${rotulo}, rodada ${rodada} de ${RODADAS}`);
-    const r = spawnSync(process.execPath, args, { cwd, stdio: 'inherit', env: { ...process.env, GATE_RELOGIO: RELOGIO } });
+    const r = spawnSync(process.execPath, args, { cwd, stdio: 'inherit', env: { ...process.env, GATE_RELOGIO: RELOGIO, GATE_SEMENTE: String(SEMENTE) } });
     console.log('::endgroup::');
     if (r.status !== 0) {
       console.error(`teste-novo-3x: ${rotulo} falhou na rodada ${rodada} de ${RODADAS} (semente ${SEMENTE}, relógio ${RELOGIO})`);
