@@ -600,6 +600,44 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
           node harness/gates/escopo.mjs --pr --base "$BASE_SHA" --repo-base "$RUNNER_TEMP/base"
 
+  # Ratchet das regras de código (BRIEF HARNESS, fase E-2, itens 1 a 3): o ESLint de cada lado contra o baseline de cada
+  # regra em `harness/gates/baselines/`. Roda em todo PR: mudança só de baseline sai com `code=false` e tem de ser julgada.
+  # Em PR e merge_group o baseline também é comparado com o da ponta da base: ele só encolhe (E2).
+  harness-ratchet:
+    name: Harness – ratchet das regras de código
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ratchet
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -z "${BASE_REF}" ]; then
+            node harness/gates/ratchet.mjs
+          else
+            git fetch --no-tags origin "refs/heads/${BASE_REF}"
+            node harness/gates/ratchet.mjs --base FETCH_HEAD
+          fi
+
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =
   # fatia própria), este job falha SÓ quando a mudança INTRODUZ um `zinc-` novo — mesmo
