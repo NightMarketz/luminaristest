@@ -2,5 +2,5 @@
 # (--worktree, subagente, sessão paralela do app). Sintaxe do .gitignore; arquivo versionado nunca é copiado.
 # Dono, chat, 2026-11-04: "Me da um prompt para implementar todas as 7 sugestões". Doc:
 # https://code.claude.com/docs/en/worktrees. Não use o hook WorktreeCreate: ele substitui a criação e desliga este arquivo.
-server/.env
-my-app/.env.local
+# Nenhum arquivo listado: os `.env` do checkout principal deixaram de ser copiados na fase D do HARNESS (D4 de
+# D-2026-12-02-LINHA-DETERMINISTICA). O scripts/worktree-deps.mjs gera os sintéticos quando faltam os dois.

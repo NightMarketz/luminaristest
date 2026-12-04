@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { Evento } from '../schemas/evento.ts';
-import { Limites } from '../schemas/limites.ts';
+import type { Limites } from '../schemas/limites.ts';
 import type { Ambiente } from './ambiente.ts';
 import { comTrava, lerEstado } from './armazem.ts';
 import { assinado, assinarRelease } from './assinatura.ts';
-import { espelharNaCaixa, noDaLacuna, sessoesNaCaixa, tomar } from './caixa.ts';
+import { espelharNaCaixa, sessoesNaCaixa, tomar } from './caixa.ts';
 import { ErroDoMotor, guarda, infra, uso } from './erros.ts';
+import { conferirEscopo } from './escopo.ts';
 import { lerTrilha, ultimaLinha } from './auditoria.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
 import { avaliar, type Fatos, linhasDe, repetida } from './maquina.ts';
@@ -15,6 +15,7 @@ import { lerSpec, temForkPendente, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
 import { campoDoComando, conferirPacote, gravarComTrilha, linhaDaTrilha } from './registro.ts';
 import { ambiguidade, e2eOk, entregue, limite, mortaJaContada, revisaoPass, type SaidaLida, saidaLida } from './saida.ts';
+import { lerLimites, noDaTarefa } from './tarefa.ts';
 
 /** `transicao <task_id> <evento>`: mede os fatos, avalia na máquina e grava estado e trilha sob a trava. */
 
@@ -60,14 +61,7 @@ export interface Colhido {
 }
 type Coletor = (ctx: Contexto) => Colhido | Promise<Colhido>;
 
-export const lerLimites = (): Limites =>
-  Limites.parse(JSON.parse(readFileSync(new URL('../limits.json', import.meta.url), 'utf8')));
-
 const specDe = ({ amb, tarefa }: Contexto) => lerSpec(amb.repo, tarefa.spec_id);
-
-/** O nó do plano de uma tarefa. Para lacuna, o campo `no` da caixa. */
-export const noDaTarefa = (amb: Ambiente, tarefa: EstadoTarefa): string | undefined =>
-  (tarefa.tipo === 'no' ? tarefa.task_id : noDaLacuna(amb, tarefa.task_id));
 
 function prDe({ amb, tarefa }: Contexto): PrLido | undefined {
   return tarefa.pr === undefined ? undefined : lerPr(amb.gh, tarefa.pr);
@@ -139,10 +133,13 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
     return { fatos: { spec, forkPendente: spec && temForkPendente(spec.texto), writeSet } };
   },
   despacho: (ctx) => ({ fatos: { sessoesHoje: sessoesHoje(ctx) } }),
-  ci_verde: (ctx) => {
+  ci_verde: async (ctx) => {
     const pr = prDe(ctx);
     if (!pr) return { fatos: {} };
-    return { fatos: { pr, ci: ciDoPr(ctx), revisorObrigatorio: revisorObrigatorio(ctx) }, muda: { head_sha: pr.head } };
+    const ci = ciDoPr(ctx);
+    // `STATIC_GATES` é CI verde e escopo: o diff fora do que a tarefa pode escrever não passa, mesmo com o CI verde.
+    if (ci === 'verde' && ctx.tarefa.estado === 'STATIC_GATES') await conferirEscopo(ctx.amb, ctx.tarefa);
+    return { fatos: { pr, ci, revisorObrigatorio: revisorObrigatorio(ctx) }, muda: { head_sha: pr.head } };
   },
   merge_observado: (ctx) => ({ fatos: { pr: prDe(ctx) } }),
   pr_fechado: (ctx) => ({ fatos: { pr: prDe(ctx), motivo: ctx.opcoes.motivo } }),

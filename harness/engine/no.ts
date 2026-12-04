@@ -32,7 +32,9 @@ export async function doScript<F>(nome: string, exporta: string): Promise<F> {
   return modulo[exporta] as F;
 }
 
-const Notas = z.array(z.object({ fm: z.record(z.string(), z.unknown()) }));
+// `fm: null` é a nota sem frontmatter (README, decisão em prosa): não é nó, como no `buildIndex` do plano.
+// Frontmatter quebrado não chega aqui: o `loadVault` estoura.
+const Notas = z.array(z.object({ fm: z.record(z.string(), z.unknown()).nullable() }));
 const Caminhos = z.array(z.string().min(1));
 
 /** `write_set` do nó `id` em `docs/plano` da worktree. `undefined` = não há nó com esse id. */
@@ -44,9 +46,9 @@ export async function writeSetDoNo(repo: string, id: string): Promise<string[] |
   } catch (e) {
     throw infra(`não li o plano em docs/plano: ${(e as Error).message.split('\n')[0]}`);
   }
-  const nota = notas.find((n) => n.fm.id === id);
-  if (!nota) return undefined;
-  const lido = Caminhos.safeParse(nota.fm.write_set ?? []);
+  const fm = notas.find((n) => n.fm?.id === id)?.fm;
+  if (!fm) return undefined;
+  const lido = Caminhos.safeParse(fm.write_set ?? []);
   if (!lido.success) throw infra(`write_set do nó ${id} não é uma lista de caminhos`);
   return lido.data;
 }

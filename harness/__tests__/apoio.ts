@@ -40,14 +40,14 @@ const ok = (stdout: string): Resultado => ({ status: 0, stdout, stderr: '' });
 export function mundo() {
   const pasta = pastaNova();
   const repo = join(pasta, 'repo');
-  escrever(repo, `docs/plano/nos/${NO}.md`, nota(NO, ['harness/**', '.claude/prompts/maestro.md']));
+  escrever(repo, `docs/plano/nos/${NO}.md`, nota(NO, ['harness/**', '.claude/prompts/maestro.md', 'app/**']));
   escrever(repo, SPEC, '# BRIEF de mentira\n');
   const gh = {
     chamadas: [] as string[][],
     state: 'OPEN' as 'OPEN' | 'CLOSED' | 'MERGED',
     head: CABECA,
     checks: ['pass', 'skipping'] as string[],
-    arquivos: ['server/src/app.ts'] as string[],
+    arquivos: ['app/demo.ts'] as string[], // runtime e dentro do write_set do DEMO
     falha: false,
   };
   const classe = { revisor: false };

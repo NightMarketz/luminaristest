@@ -7,6 +7,7 @@
 // `my-app/node_modules` tem o que o my-app resolve em versão diferente (o mesmo vale para `harness/node_modules`).
 // Essas pastas viram junção.
 // O cliente Prisma não é compartilhado: sai em `server/generated/prisma` da própria worktree (`prisma generate`).
+// No fim, se faltam `server/.env` e `my-app/.env.local`, gera os dois sintéticos (harness/env/gerar-sintetico.mjs).
 //
 // Uso (na raiz da worktree):  node scripts/worktree-deps.mjs
 // Argumentos `server`/`my-app` de antes são aceitos e ignorados: o workspace instala inteiro.
@@ -16,7 +17,7 @@
 // `rmdir <junção>` sem `/S`, que tira só o link.
 // Não rode `npm ci` na worktree com as junções no lugar: ele apaga o `node_modules`, que é o do depósito.
 import { createHash } from 'node:crypto';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,6 +69,27 @@ function withLock(dir, fn) {
   }
 }
 
+// `.env` sintético (D4 de D-2026-12-02-LINHA-DETERMINISTICA; BRIEF HARNESS fase D, item 9): só quando faltam os dois
+// destinos e o gerador existe. O `lstat` pergunta se existem, sem ler (link quebrado conta como existente). Nada aqui
+// muda o exit code das dependências: o que der errado vira uma linha de aviso.
+function ambienteSintetico() {
+  const destinos = ['server/.env', 'my-app/.env.local'];
+  const gerador = 'harness/env/gerar-sintetico.mjs';
+  const aviso = (motivo) => console.log(`AVISO: .env sintético não gerado: ${String(motivo).trim().split(/\r?\n/)[0]}`);
+  try {
+    const existe = (rel) => fs.lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
+    const faltam = destinos.filter((d) => !existe(d));
+    if (faltam.length === 0) return;
+    if (faltam.length < destinos.length) return aviso(`falta só ${faltam[0]}, e o gerador só roda quando faltam os dois`);
+    if (!existe(gerador)) return;
+    const r = spawnSync(process.execPath, [path.join(root, gerador), '--raiz', root], { encoding: 'utf8' });
+    if (r.status === 0) process.stdout.write(r.stdout);
+    else aviso(`o gerador saiu com ${r.status}: ${r.stdout || r.stderr || r.error?.message}`);
+  } catch (e) {
+    aviso(e.message);
+  }
+}
+
 if (!fs.existsSync(path.join(root, 'package-lock.json'))) throw new Error('package-lock.json não existe: rode na raiz da worktree');
 const entry = path.join(store, `ws-${chave(NPM_CI, ...ARQUIVOS.slice(0, -1).map((f) => path.join(root, f)))}`);
 
@@ -102,3 +124,4 @@ if (PASTAS.every((p) => isJunctionTo(path.join(root, p), path.join(entry, p)))) 
   }
 }
 run('npx prisma generate', path.join(root, 'server'));
+ambienteSintetico();

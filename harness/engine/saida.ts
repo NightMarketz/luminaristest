@@ -5,6 +5,7 @@ import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
 import { OutputEnvelope } from '../schemas/output-envelope.ts';
 import { ultimaLinha } from './auditoria.ts';
+import { arquivosDoDiff } from './diff.ts';
 import { guarda, infra } from './erros.ts';
 import { repetida, semEnvelope } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
@@ -158,11 +159,8 @@ const SEM_RUNTIME = /^(docs|scripts|harness)\//;
 function temRuntime({ amb }: Contexto, pr: number): boolean {
   const r = somenteLeitura(amb.gh)(['pr', 'diff', String(pr)]);
   if (r.status !== 0) throw infra(`gh pr diff ${pr} saiu com ${r.status}: ${primeiraLinha(r.stderr)}`);
-  const cabecalhos = r.stdout.split(/\r?\n/).filter((l) => l.startsWith('diff --git '));
-  return cabecalhos.length === 0 || cabecalhos.some((l) => {
-    const [, de, para] = /^diff --git a\/(\S+) b\/(\S+)$/.exec(l) ?? [];
-    return !de || !para || !SEM_RUNTIME.test(de) || !SEM_RUNTIME.test(para);
-  });
+  const arquivos = arquivosDoDiff(r.stdout);
+  return arquivos === undefined || arquivos.some((a) => !SEM_RUNTIME.test(a));
 }
 
 /** E2E verde = envelope `SUCCESS` com o gate local `e2e` em 0; sem superfície de runtime vale `nao_aplicavel`. */

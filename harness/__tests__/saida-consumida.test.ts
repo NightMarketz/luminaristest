@@ -60,7 +60,7 @@ test('e2e_ok recusa o envelope do build como E2E verde', async () => {
   await c.ok('ci_verde');
   c.m.gh.state = 'MERGED';
   await c.ok('merge_observado');
-  await c.consumido('saida_lida', 'e2e_ok', impl); // diff com server/src/app.ts (runtime)
+  await c.consumido('saida_lida', 'e2e_ok', impl); // diff com app/demo.ts (runtime)
   const prova = c.envelope('e2e');
   await c.ok('e2e_ok', '--saida', prova);
   await c.repetido('e2e_ok', prova);
