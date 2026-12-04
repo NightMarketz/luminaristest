@@ -40,7 +40,7 @@ jobs:
   # abaixo; o resto roda tudo. `scripts/ci-changes.test.mjs` reprova se o produto passar a citar algo
   # liberado. Markdown que roda tudo: a spec do gate C5 (`docs/architecture/lint-layer-gate.md`, lida
   # pelo `debt-ledger-check`) e o corpus `docs/accounting/fontes-oficiais/`, lido por testes. Do harness,
-  # `limits.json` (lido pelo `heavy-slot.cjs`) e `package.json` (pelo `worktree-deps.mjs`) rodam tudo.
+  # `limits.json` (lido pelo `heavy-slot.cjs`) e `package.json` e `env/gerar-sintetico.mjs` (pelo `worktree-deps.mjs`, a partir da fase D) rodam tudo.
   # Push na main roda tudo. Os jobs baratos (scripts, governança, skills,
   # zinc) rodam sempre; o do harness segue a regra própria. O nome do job ficou o antigo.
   changes:
@@ -90,7 +90,7 @@ jobs:
             case "$f" in
               docs/architecture/lint-layer-gate.md|docs/accounting/fontes-oficiais/*) ALCANCA="$f" ;;
               *.md) ;;
-              harness/limits.json|harness/package.json) ALCANCA="$f" ;;
+              harness/limits.json|harness/package.json|harness/env/gerar-sintetico.mjs) ALCANCA="$f" ;;
               harness/*) ;;
               scripts/arch-hook.mjs|scripts/git-hooks/plano-index.sh|scripts/runbook-tela.mjs) ;;
               scripts/classe-risco.mjs|scripts/paralelo.mjs|scripts/plano-vault.mjs|scripts/lacunas.mjs) ;;
