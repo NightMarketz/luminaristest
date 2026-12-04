@@ -20,8 +20,8 @@
 // proteção: sem envelope a sessão grava `.git/config` e `~/.gitconfig` com `Write` e roda `git config core.fsmonitor`,
 // que dão o mesmo efeito. É assimetria conhecida, que vem do histórico: `GIT_DIR=a/.git git log` ficou fixado como uso
 // legítimo sem envelope na fase D (#1519, teste "sem envelope o git comum continua passando"), e a troca de `HOME` não
-// tinha uso fixado e estava na reprodução da 1ª rodada; o dono aceitou o limite em 04/12. A proteção de verdade é uma
-// regra fora do alcance da sessão (L-20261204-171020-3cdc), a planejar.
+// tinha uso fixado; o dono aceitou o limite em 04/12. A proteção de verdade é uma regra fora do alcance da sessão
+// (L-20261204-171020-3cdc), a planejar.
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
