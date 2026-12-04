@@ -654,6 +654,18 @@ jobs:
             node harness/gates/ratchet.mjs --base FETCH_HEAD
           fi
 
+      # Codegen em sincronia (item 4): só deriva nova do openapi.json reprova; a antiga está no baseline.
+      - name: openapi.json em sincronia com o gerador
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${GATE_BASE:-}" ]; then
+            node harness/gates/openapi-sync.mjs --base "$GATE_BASE"
+          else
+            node harness/gates/openapi-sync.mjs
+          fi
+
       # Limites medidos sobre os últimos 30 PRs mergeados (item 3), em harness/gates/tamanho-diff.json.
       # Só em pull_request: em merge_group o diff contra a main soma as entradas à frente na fila.
       - name: Tamanho do diff
