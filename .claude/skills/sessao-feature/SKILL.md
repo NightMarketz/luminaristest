@@ -14,7 +14,8 @@ metadata:
 
 Não implemente menos ("deixei preparado pra depois") nem mais ("aproveitei e já fiz"). Toda ambiguidade
 da spec que seja fork de produto, de lei, de arquitetura ou irreversível é **lacuna de spec**: registra e
-pausa. Escolha de rotina você faz e declara (regra 2).
+pausa. Escolha de rotina você faz e declara (regra 2). Dúvida de regra de produto passa antes pela skill
+`consulta-odoo`.
 
 ## Roteamento — quando NÃO é esta sessão
 
@@ -85,7 +86,8 @@ suposição no código). Nada além da spec.
      escolha, mesmo que pareça rotineiro. Junte todas num questionário
      único ao dono (leituras possíveis, efeito de cada uma, a mais
      conservadora primeiro). Continue só nas partes independentes e
-     liste o que ficou bloqueado.
+     liste o que ficou bloqueado. Fork de produto: rode antes a skill
+     `consulta-odoo`.
    - **Escolha de rotina:** nenhum dos cinco muda (nome, ordem, formato
      sem efeito de contrato, status HTTP dentro da mesma classe). Faça,
      como um colega cuidadoso, pela leitura mais conservadora; declare na
