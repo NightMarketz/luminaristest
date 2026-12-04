@@ -4,6 +4,7 @@ import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
 import { Paths } from '../schemas/paths.ts';
 import type { Ambiente } from './ambiente.ts';
+import { prepararGravacao } from './armazem.ts';
 import { guarda, infra } from './erros.ts';
 import { lerSpec, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
@@ -74,6 +75,22 @@ export async function remontarEnvelope(amb: Ambiente, taskId: string, specId: st
   if (taskId.startsWith('L-')) throw guarda(`${taskId} é lacuna: o nó dela mora na caixa, que não existe fora da máquina do motor`);
   const escopo = await escopoDaTarefa(amb, taskId, specId, taskId);
   return { versao: 1 as const, task_id: taskId, spec_id: specId, base_sha: baseSha, ...escopo };
+}
+
+/**
+ * Grava o envelope na raiz da worktree em que o comando rodou, onde o hook de pré-uso o lê. Quem pede é a própria sessão,
+ * como 1º passo (L-20261204-010224-649b, opção a): o `despacho` roda antes de a worktree dela existir.
+ */
+export function gravarEnvelope(amb: Ambiente, envelope: InputEnvelope): string {
+  const destino = join(amb.repo, '.harness', 'entrada.json');
+  const gravacao = prepararGravacao(destino, envelope);
+  try {
+    gravacao.publicar();
+  } catch (e) {
+    gravacao.descartar();
+    throw infra(`não gravei ${destino}: ${(e as Error).message}`);
+  }
+  return destino;
 }
 
 export async function montarEnvelope(amb: Ambiente, tarefa: EstadoTarefa): Promise<InputEnvelope> {

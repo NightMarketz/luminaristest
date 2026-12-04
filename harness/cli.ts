@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Ambiente, ambienteReal } from './engine/ambiente.ts';
 import { comTrava, idValido, lerEstado, listarEstados } from './engine/armazem.ts';
-import { montarEnvelope, remontarEnvelope } from './engine/envelope.ts';
+import { gravarEnvelope, montarEnvelope, remontarEnvelope } from './engine/envelope.ts';
 import { ErroDoMotor, guarda, uso } from './engine/erros.ts';
 import { gravarComTrilha } from './engine/registro.ts';
 import { DO_EVENTO, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
@@ -21,7 +21,7 @@ export const USO = {
   estado: 'estado <task_id>',
   abrir: 'abrir <task_id> --spec <caminho> --autorizacao "<frase>"',
   transicao: 'transicao <task_id> <evento> [--saida <arq>] [--pr <n>] [--rotina <r>] [--sessao "<s>"] [--frase "<dono>"] [--motivo "<m>"] [--manifesto <arq>] [--release <tag>] (com --release, --manifesto é o do release)',
-  envelope: 'envelope <task_id> [--spec <caminho> --base <sha>] (com os dois, remonta sem estado, para o gate de escopo)',
+  envelope: 'envelope <task_id> [--gravar | --spec <caminho> --base <sha>] (--gravar escreve .harness/entrada.json na worktree; --spec com --base remonta sem estado, para o gate de escopo)',
   listar: 'listar [--estado <E>]',
   validar: 'validar <arquivo> --schema <nome>',
 } as const;
@@ -29,7 +29,8 @@ type Comando = keyof typeof USO;
 
 interface Lidos { posicionais: string[]; flags: Record<string, string> }
 
-function lerArgs(args: readonly string[], posicionais: number, flags: readonly string[]): Lidos {
+/** `chaves` são as opções sem valor; presentes, entram em `flags` com texto vazio. */
+function lerArgs(args: readonly string[], posicionais: number, flags: readonly string[], chaves: readonly string[] = []): Lidos {
   const lidos: Lidos = { posicionais: [], flags: {} };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] as string;
@@ -38,9 +39,10 @@ function lerArgs(args: readonly string[], posicionais: number, flags: readonly s
       continue;
     }
     const nome = arg.slice(2);
-    if (!flags.includes(nome)) throw uso(`opção desconhecida ${arg}`);
+    const chave = chaves.includes(nome);
+    if (!chave && !flags.includes(nome)) throw uso(`opção desconhecida ${arg}`);
     if (nome in lidos.flags) throw uso(`opção repetida ${arg}`);
-    const valor = args[++i];
+    const valor = chave ? '' : args[++i];
     if (valor === undefined) throw uso(`falta o valor de ${arg}`);
     lidos.flags[nome] = valor;
   }
@@ -97,16 +99,20 @@ const transicao: Rodar = async (args, amb) => {
 };
 
 const envelope: Rodar = async (args, amb) => {
-  const lidos = lerArgs(args, 1, ['spec', 'base']);
+  const lidos = lerArgs(args, 1, ['spec', 'base'], ['gravar']);
   const id = lidos.posicionais[0] as string;
-  if (Object.keys(lidos.flags).length > 0) {
+  const gravar = 'gravar' in lidos.flags;
+  const remontar = 'spec' in lidos.flags || 'base' in lidos.flags;
+  if (gravar && remontar) throw uso('--gravar grava o envelope montado do estado da tarefa: não combina com --spec nem --base');
+  if (remontar) {
     const [spec, base] = [exigida(lidos, 'spec'), exigida(lidos, 'base')];
     amb.saida(JSON.stringify(await remontarEnvelope(amb, id, spec.replace(/\\/g, '/'), base), null, 2));
     return;
   }
   const tarefa = lerEstado(amb.raiz, idValido(id));
   if (!tarefa) throw uso(`tarefa ${id} não existe`);
-  amb.saida(JSON.stringify(await montarEnvelope(amb, tarefa), null, 2));
+  const montado = await montarEnvelope(amb, tarefa);
+  amb.saida(gravar ? `${id}: envelope gravado em ${gravarEnvelope(amb, montado)}` : JSON.stringify(montado, null, 2));
 };
 
 const listar: Rodar = (args, amb) => {

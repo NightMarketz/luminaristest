@@ -133,8 +133,10 @@ CICLO
      chame `lacunas.mjs tomar` nem `set --estado em-sessao` para ela. Saiu com **0** → abra a sessão; outro código → não
      abra, leia a linha `RECUSA` (**4**: item na fila do dono). Sessão que não abriu: lacuna → `lacunas.mjs soltar <id>`,
      e o próximo `despacho` retoma a tentativa.
-   - O brief da sessão leva a saída de `harness/cli.ts envelope <id>` e pede o Output Envelope
-     (`harness/schemas/output-envelope.ts`) em `.harness/saida/<tentativa>.json`, na worktree dela.
+   - O brief da sessão leva a saída de `harness/cli.ts envelope <id>`, manda como 1º passo rodar
+     `npx tsx harness/cli.ts envelope <id> --gravar` na própria worktree (grava o `.harness/entrada.json` que o hook lê;
+     recusou → a sessão para e reporta) e pede o Output Envelope (`harness/schemas/output-envelope.ts`) em
+     `.harness/saida/<tentativa>.json`, na worktree dela.
    - Ao voltar: `saida_lida --saida <arquivo>` (sem arquivo: sem `--saida`, depois de vencida a posse); depois
      `ci_verde` ou `ci_vermelho`, `revisao_pass --saida <arquivo>` ou `revisao_reprova`, `merge_observado`, e
      `e2e_ok --saida <arquivo>` ou `e2e_falhou --motivo "…"`. Fora do caminho: `ambiguidade --saida`, `limite`,
