@@ -8,8 +8,8 @@ estado_detalhe: "executa do programa inteiro (dono, 03/12); começa pela P0; a l
 depende_de: ["[[D-2026-12-02-LINHA-DETERMINISTICA]]"]
 autorizacao: "dono, 2026-12-03, questionário (AskUserQuestion) no chat do Configurador T3: alcance do \"executa\" = \"Programa inteiro\" (opção: \"Um \\\"executa\\\" cobre todas as fases do plano; as ações que são só suas continuam parando o avanço.\"), valendo quando os PRs entrarem; coordenação = \"Maestro + eu vigio\"; #1504, #1507 e #1508 = \"Aprovo os três\". Forks F-HAR-1..10 (a) com o ajuste do J3: PRE-ADR-HARNESS §6.1"
 ancora_sdd: "—"
-atualizado: "2026-12-03"
-prs: ["#1512", "#1513", "#1515"]
+atualizado: "2026-12-04"
+prs: ["#1512", "#1513", "#1515", "#1519"]
 perfil_previsto: "sonnet-alto"
 perfil_evidencia: "BRIEF: implementador Sonnet por fase, revisor Opus em cada PR de fase"
 write_set: ["scripts/classe-risco.mjs", "scripts/classe-risco.test.mjs", "harness/**", "scripts/worktree-deps.mjs", "scripts/workspace-layout.test.mjs", "scripts/lacunas.mjs", "scripts/lacunas.test.mjs", "scripts/heavy-slot.cjs", "scripts/heavy-slot.test.mjs", ".gitignore", ".claude/prompts/maestro.md", "my-app/.env.example", "my-app/.gitignore", "server/scripts/coverage-gate.js", "server/eslint.config.mjs", "my-app/eslint.config.mjs", "scripts/worktrees-orfas.mjs", "scripts/worktrees-orfas.test.mjs", "scripts/zinc-guard*", ".claude/agents/**", "evidence/**", "scripts/deploy/**", "server/scripts/restore-check.mjs", "server/src/lib/logger.ts", "server/src/app.ts", "server/src/lib/pii/**", "server/src/features/accounting/audit/auditFreeTextMask.ts"]
