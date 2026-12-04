@@ -104,6 +104,7 @@ Cada fase é um PR para a `integration/harness` (A2), feito pelo `implementador`
 | **I** | idem | Detectores das rotinas e orçamento | B, H (golden) | Não |
 | **J3** (ajuste de 03/12) | `main`, PR próprio | Máscara de PII (`server/src/lib/pii/`), logger e `auditFreeTextMask` | pode começar depois da E-2 (K1); mergeado **antes da H** | Pelo `classe-risco pr` (não toca `server/prisma/**`) |
 | **J** (F-HAR-4 = a) | `integration/lgpd` | LGPD: J1, J2 e J4 | começa depois da E-2 | Sim: `server/prisma/**` |
+| **M** (proposta de 03/12, §14; forks F-MOD abertos) | `integration/harness`, PR próprio | Modos de operação, tetos e saída do disjuntor | B, I e as dependências do §14.9 | Sim: `harness/limits.json` |
 | **Fecho** | `main` | `integration/harness` → `main` | P0 a I, J3 e o K3. **Não** espera a `integration/lgpd` nem o J2 | Sim |
 
 Regra comum a todas as fases:
@@ -795,3 +796,446 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
   - Entre a H e a `integration/lgpd`, quem mergear depois rebaseia.
   - O `paralelo.mjs` não as põe na mesma onda.
 - O `zinc-guard` é um job do CI. O caminho do script foi conferido só pelo nome do job [?], e a fase E-3 confere.
+
+---
+
+## 14. Fase M — modos de operação, tetos e saída do disjuntor (proposta de 2026-12-03, `L-20261203-230417-ca25`)
+
+- **Status:** PROPOSTA. Os forks F-MOD-1..9 do §14.8 estão com **RATIFICAÇÃO PENDENTE**. Nada desta seção executa antes
+  de o dono respondê-los.
+- **Efeito da marca acima [V]:** `temForkPendente` (`harness/engine/no.ts:24`) passa a valer para este BRIEF, e o
+  `plano_aprovado` de uma tarefa do motor com este `spec_id` é recusado (`transicao.ts:139`). As fases deste programa
+  correm fora do motor (exceção da L-20261203-182005-b312, §4.10), então nenhuma fase em andamento é barrada.
+- **Esta seção não muda nenhuma linha vigente.** As linhas dos §2 a §13 que a fase altera estão listadas no §14.7 e só
+  mudam no PR da implementação, junto com a emenda do ADR. A única linha acrescentada fora daqui é a da tabela do §2.
+- **Base lida:** `integration/harness` = `b37016c5a` (fase B mergeada, #1515).
+- **Graus:** os mesmos do topo (V, I, ?).
+
+### 14.1 Autorização e o que ela cobre
+
+Fonte: `<git-common-dir>/turno/dono-2026-12-03.md`, item da `L-20261203-230417-ca25`. São três blocos, e este BRIEF
+não os mistura.
+
+**Palavras do dono (citadas):**
+- "Isso é um caso de 0token, deveria ter métodos que vai dizer quando seguir, quando parar a task, quando já engatilhar
+  outra, não? Em vez de exigir a minha frase deve ter mais métricas que são importantes"
+- "Deve existir modos de operações, um que vai pegar até terminar todas, um que pega um por vez e um que pega só se o
+  humano autorizar"
+- Em pergunta de opções: modo padrão = "Com autorização"; saída da parada = "Regra libera 1 vez".
+
+**Decidido pelo dono (registro da fila):**
+1. Três modos: (a) até acabar, que puxa a próxima sozinho; (b) uma por vez, que pega uma, leva até o fim ou até travar,
+   e para; (c) com autorização, que mostra qual seria a próxima e só começa com o ok dele. Padrão: com autorização. A
+   leitura de "um por vez" em (b) é do Configurador, apresentada ao dono.
+2. Os tetos valem em todos os modos: sessões por dia, builders paralelos, vagas pesadas e orçamento.
+3. Saída do disjuntor: falha de infraestrutura (GitHub, rede, máquina) repete sem gastar tentativa. Com erros
+   diminuindo e código novo, o motor libera sozinho UMA vez. Sem progresso, ou na 2ª parada, vai para o dono.
+4. Seguir, parar e puxar a próxima são regra do motor, sem modelo (0 token).
+
+**Sugestões do Configurador, sem medição** (o dono pode mudar; entram no §14.3 como escolhas declaradas, não como
+decisão): ordem da próxima; parada antes do limite; no modo até acabar, travada vai à fila e 3 seguidas pausam; só o
+dono troca o modo.
+
+**Continua só do dono, e esta fase não automatiza:** assinar a entrega, cancelar ou descartar, ambiguidade de
+requisito, lei, dinheiro, o que não tem volta, e o que já era dele antes. A fase não dá ao motor nenhum merge.
+
+**Passo 1 da skill:** a autorização cobre planejar e, com os forks respondidos, implementar este item em PR próprio
+antes do fecho. Ela **não** cobre as lacunas `L-20261203-212230-56ff`, `-220342-d750` e `-222909-1a4d`, que seguem com
+o dono; onde esta fase encosta nas mesmas linhas, o ponto está no F-MOD-8, sem resposta minha.
+
+### 14.2 O que o motor mede (0 token) e o que falta para medir
+
+Estado de hoje [V]: `EstadoTarefa` (§4.5) guarda `attempt`, `rodada_revisao`, `pr`, o último `head_sha` e `saidas`. O
+coletor do CI (`transicao.ts:90`, `ciDoPr`) lê `gh pr checks --json bucket,name,state` e devolve só `verde` ou
+`nao_verde`: os nomes dos checks são descartados, e check pendente conta como `nao_verde`. O Output Envelope (§4.4)
+traz `gates_locais: [{nome, exit}]`, que é declaração da sessão. Nada disso responde "o mesmo erro", "diminuíram" ou
+"código novo".
+
+**O que passa a ser gravado:** uma **medição** por leitura de CI que não saiu verde, em `medicoes[]` no estado:
+
+```ts
+const Medicao = z.object({
+  ciclo: z.number().int().min(1),          // sobe a cada liberação (do dono ou da regra)
+  despacho: z.number().int().min(1),       // nº do despacho, que nunca volta a 0 (ver item 2 do §14.4)
+  ts: z.string().datetime(),
+  head_sha: z.string(),                    // lido antes e depois da leitura dos checks; se mudou, não há medição
+  diff_hash: z.string(),                   // SHA-256 do `gh pr diff` normalizado (ver "código novo")
+  granularidade: z.enum(['check', 'teste']),
+  falhas: z.array(z.string()),             // ids ordenados; no máximo 200, o resto vira `…+N` no fim
+  n: z.number().int().min(0),              // total de falhas, mesmo quando `falhas` foi cortada
+  assinatura: z.string(),                  // SHA-256 da lista completa de ids, ordenada
+  infra: z.boolean(),                      // nenhum `fail`, só `cancel` (ver F-MOD-6)
+});
+```
+
+| Métrica | Como o motor mede | Fonte | O que falta hoje |
+|---|---|---|---|
+| **CI concluído** | nenhum check com `bucket: pending`; sem isso não há medição e a chamada sai 3 ("CI ainda rodando") | `gh pr checks` (já em `LEITURAS`, `merge-queue.ts:9`) | o coletor não separa pendente de vermelho [V] |
+| **O mesmo erro** | `assinatura` igual à da medição anterior do mesmo `ciclo` | medição | o estado não guarda os nomes das falhas [V] |
+| **Os erros diminuíram** | `n` menor que o da medição anterior do mesmo `ciclo`, na **mesma** `granularidade`; granularidades diferentes não se comparam e contam como "sem progresso" | medição | idem; e, no nível de check, um job que cai de 10 testes vermelhos para 3 tem a mesma assinatura e o mesmo `n` (F-MOD-3) |
+| **Código novo** | `diff_hash` que não aparece em nenhuma medição anterior do mesmo `ciclo` | `gh pr diff` (já em `LEITURAS`) | o estado guarda só o último `head_sha` [V] |
+| **Falha de infraestrutura** | três casos, cada um com a sua pergunta: CI sem `fail` e com `cancel` (F-MOD-6); sessão morta, posse vencida sem envelope (`saida.ts:91`, F-MOD-5); `INFRA_ERROR` declarado no envelope (F-MOD-4) | `gh pr checks`; relógio e ausência do arquivo; envelope | só a sessão morta é medida pelo motor hoje; o resto é declaração [V] |
+| **1ª ou 2ª parada; liberação já usada** | contadores `paradas` e `liberacoes_auto` no estado | estado | não existem [V] |
+| **Travadas seguidas (modo até acabar)** | contador em `modo.json` (§14.5) | arquivo do modo | não existe [V] |
+
+**Por que `diff_hash` e não o SHA da árvore.** O merge ou o rebase da base muda o `head_sha` e a árvore sem trabalho
+novo. O `diff_hash` é o SHA-256 do diff do PR contra a base, sem as linhas `index …` e sem os números das linhas `@@`.
+Merge da base que não toca os arquivos do PR dá o mesmo hash. Merge da base que mexe no contexto de um arquivo do PR
+dá hash novo e conta como código novo: é um falso positivo aceito, limitado porque a liberação automática é uma só.
+Voltar a um estado já medido (A, B, A) **não** é código novo.
+
+**Onde a medição é gravada.** No `ci_vermelho` e **também no `limite`**. Hoje, no teto, o `ci_vermelho` sai 4 sem
+gravar (`cabeTentativa`, `maquina.ts`) e o coletor do `limite` não lê o CI (`saida.ts:132`): a tentativa que decide a
+liberação ficaria sem medição [V]. O `limite` de tarefa com PR aberto passa a medir antes de decidir.
+
+**O que continua sendo declaração.** `gates_locais` do envelope não entra em medição nem libera nada. Só a medição do
+CI, lida pelo motor, sustenta a regra.
+
+**Limite honesto (grau I):** sem o item 4 do §14.4 (falhas por id de teste), a regra "erros diminuindo" quase nunca
+dispara no caso comum, porque a contagem por check não desce enquanto o job não fica verde. A liberação automática
+fica correta, porém rara. É o F-MOD-3.
+
+### 14.3 Escolhas declaradas (o dono pode mudar; não são forks)
+
+| # | Escolha | De quem | Parâmetro (`harness/limits.json`) |
+|---|---|---|---|
+| E-1 | Ordem da próxima: `FAST_TRACK_HOTFIX` primeiro; depois lacuna P0, lacuna P1, e a mais antiga entre o resto (lacunas e nós) | Configurador; o hotfix na frente é leitura minha do H1 | — |
+| E-2 | Parar antes do limite quando o mesmo erro se repete 2 vezes ou não há código novo | Configurador | `mesmo_erro_max: 2` |
+| E-3 | No modo até acabar, a tarefa travada vai à fila do dono e as outras seguem; 3 travadas seguidas pausam | Configurador | `travadas_seguidas_max: 3` |
+| E-4 | Só o dono troca o modo; a troca fica na trilha | Configurador | — |
+| E-5 | "Diminuíram" é contagem menor. Falha nova entre as que restam não impede | planejador | — |
+| E-6 | A regra só libera parada por **teto de tentativas**. Orçamento estourado não libera (os tetos valem em todos os modos); `NEEDS_HUMAN`, E2E vermelho depois do merge, PR fechado e sign-off recusado são do dono (ADR §2.4); a 4ª rodada de revisão é linha da 56ff (F-MOD-8) | planejador | — |
+| E-7 | O modo mora em `<git-common-dir>/harness/modo.json`, fora do git. Arquivo ausente = com autorização | planejador | — |
+| E-8 | Tarefa gravada antes desta fase não ganha liberação automática (§14.5, "dado antigo") | planejador | — |
+| E-9 | `proxima` só ordena tarefas que já estão no motor. Abrir tarefa (`abrir --spec --autorizacao`) continua sendo planejamento, fora do encadeamento | planejador | — |
+
+A ordem "P0, P1, a mais antiga" é da caixa: a prioridade é derivada por `prioridade()` (`scripts/lacunas.mjs:160`) e
+não é campo gravado da lacuna [V]; se o `show` e o `list --json` a imprimem não foi reconferido nesta sessão [I], e o motor pode importar a função (`doScript`, `harness/engine/no.ts`). Enquanto a 2ª saída da b312 não
+entrar (lacuna sem BRIEF fora do motor), a ordem só alcança as lacunas que têm BRIEF e tarefa aberta.
+
+### 14.4 Checklist
+
+Uma fase, um PR sobre a `integration/harness`, antes do fecho. Os blocos M1 a M4 são a ordem de trabalho e os pontos
+de handoff; o PR é um só, porque o dono pediu a emenda do ADR "no mesmo PR".
+
+**M1 — identidade e medição**
+
+1. **Estado na versão seguinte**, com `ciclo`, `despachos`, `paradas`, `liberacoes_auto`, `infra_seguidas` e
+   `medicoes` (§14.5). O detector (`harness/detect/estado.mjs`: `CAMPOS_DO_ESTADO`, `VERSAO_LIDA`) acompanha.
+   - Prova: teste que lê um estado gravado pela fase B (fixture real, não sintética) e o migra; o teste de paridade
+     do detector; teste de que o leitor antigo recusa o arquivo novo com saída 1 (`armazem.ts:54`).
+2. **Identidade de despacho no envelope** (consome a `L-20261203-231110-5fcc`): o envelope e o nome do arquivo usam um
+   número de despacho que nunca volta a 0. Sem isso, a repetição de infra e a liberação reescrevem `<attempt>.json` e
+   a regra do envelope consumido (§4.5) recusa bytes iguais [V: `saida.ts:50` e `:60`].
+   - Prova: dois despachos seguidos sem `attempt` subir entregam envelopes distintos e os dois são aceitos; o mesmo
+     envelope entregue de novo continua saindo 3 ou 0 pela regra de hoje.
+3. **Medição do CI** no `ci_vermelho` e no `limite` (§14.2): só com checks concluídos; `head_sha` lido antes e depois.
+   - Prova: testes com `gh` de mentira para pendente (sai 3, nada gravado), cabeça que mudou no meio (sai 1), vermelho
+     (medição gravada) e só cancelado (`infra: true`).
+4. **Falhas por id de teste** (só se F-MOD-3 = a): os jobs de teste publicam um artefato `harness-falhas.json`
+   (`{versao, head_sha, job, falhas: [ids]}`) e o motor o lê.
+   - `gh run download` não está em `LEITURAS` [V]: entra como leitura nova, e `merge-queue.ts` é da lista dura.
+   - Prova: medição com `granularidade: teste`; artefato ausente ou de outro `head_sha` cai para `check`.
+
+**M2 — saída do disjuntor**
+
+5. **Parada antecipada (E-2):** no `ci_vermelho`, `mesmo_erro_max` medições seguidas com a mesma assinatura, ou medição
+   sem código novo, levam ao `CIRCUIT_BREAKER_TRIPPED` (`LOOP_DETECTED`) mesmo com tentativa sobrando. Esta parada é
+   "sem progresso": vai ao dono.
+   - Prova: três casos de tabela (mesmo erro 2 vezes; diff repetido; erro diferente com diff novo segue ao `BUILDING`).
+6. **`regra_libera`:** evento novo, `CIRCUIT_BREAKER_TRIPPED → PLAN_APPROVED`, ator `motor`. Guardas, todas medidas:
+   parada por teto de tentativas (E-6); `paradas = 1`; `liberacoes_auto < liberacoes_auto_max`; as duas últimas
+   medições do ciclo mostram erros diminuindo **e** código novo. Efeito: `ciclo + 1`, `liberacoes_auto + 1`, e o que a
+   linha do `dono_libera` fizer com `attempt`, `rodada_revisao` e o PR (F-MOD-8).
+   - A linha da trilha leva os números que decidiram (`n` antes e depois, os dois `diff_hash` curtos).
+   - Prova: a tabela do §14.6, caso a caso; a 2ª parada nunca libera; tarefa migrada nunca libera.
+7. **O que vai ao dono diz o porquê:** o item da fila da parada traz "sem progresso" (com a assinatura repetida ou o
+   diff repetido) ou "2ª parada", e as opções de hoje (`dono_libera`, `dono_cancela`).
+   - Prova: o texto do item em cada um dos três motivos.
+8. **Infraestrutura não gasta tentativa:** a linha `BUILDING → BUILDING` do `INFRA_ERROR` deixa de subir `attempt` e
+   passa a subir `infra_seguidas`; qualquer outro desfecho zera `infra_seguidas`. O que conta como infraestrutura e o
+   teto de repetições saem do F-MOD-4, do F-MOD-5 e do F-MOD-6.
+   - Cada repetição é um despacho: conta nas sessões do dia, no orçamento e na concorrência (decisão 2 do dono).
+   - Para `tipo: lacuna`, a caixa conta todo `tomar` e recusa o 4º (`scripts/lacunas.mjs:419`) [V]: é o F-MOD-9.
+   - Prova: N repetições de infra não mexem em `attempt`; a de número teto + 1 para no disjuntor e vai ao dono.
+
+**M3 — modos e a próxima**
+
+9. **Arquivo do modo e comando `modo`** (§14.5). Só muda com `--frase` do dono; a troca grava uma linha na trilha
+   (`ator: dono`, `tipo: acao`, sem `task_id`).
+   - Prova: arquivo ausente lê como com autorização; troca sem `--frase` sai 2; a linha da trilha existe.
+10. **Comando `proxima`:** imprime a próxima pela ordem E-1 e se ela pode começar agora (modo e tetos), sem mudar nada.
+    - Prova: tabela de ordem (hotfix, P0, P1, mais antiga, empate pelo `task_id`); saída estável em duas chamadas.
+11. **Guarda de modo no `despacho`:** com autorização exige o ok do dono (F-MOD-1); uma por vez recusa enquanto a vez
+    estiver usada; até acabar recusa enquanto estiver pausado.
+    - As tarefas fora do motor (exceção da b312) **não** são alcançadas pelos modos enquanto a exceção valer.
+    - Prova: matriz modo × situação, com a saída de cada célula (0, 3 ou 4).
+12. **Os tetos valem nos três modos:** teste em matriz, 3 modos × (sessões do dia, builders, vagas pesadas, orçamento),
+    cada célula recusando com saída 4. Esta fase não cria teto: usa as guardas da fase I (item 3) e a de hoje.
+13. **Travadas seguidas (E-3):** no modo até acabar, tarefa que entra em `CIRCUIT_BREAKER_TRIPPED` ou
+    `BLOCKED_AMBIGUITY` soma 1; tarefa que chega a `EVIDENCE_READY` zera; em `travadas_seguidas_max` o modo fica
+    pausado e entra **um** item na fila. Só o dono despausa.
+    - Prova: 2 travadas, 1 que chega, 3 travadas: pausa só no fim; o item da fila é um.
+
+**M4 — encadeamento e registro**
+
+14. **Comando `avancar`:** para cada tarefa não final, aplica as transições que o motor observa sozinho
+    (`ci_verde`, `ci_vermelho`, `merge_observado`, `pr_fechado`, sessão morta, `regra_libera`) e, no fim, imprime
+    `PROXIMA <task_id>` ou `NADA <motivo>`. Idempotente: duas chamadas seguidas sem fato novo não gravam nada.
+    - Ele **não abre sessão**. Abrir sessão é de quem o chamou (§14.6, "Encadeamento").
+    - Prova: duas chamadas seguidas (a 2ª não acrescenta linha à trilha); duas ao mesmo tempo (a trava por tarefa
+      deixa uma passar); tarefa em `CIRCUIT_BREAKER_TRIPPED` com liberação pendente é retomada.
+15. **Quem lê o envelope chama o `avancar` no mesmo turno** (`.claude/prompts/maestro.md` e os prompts de rotina da
+    fase I): depois do `saida_lida`, roda `avancar` e segue a linha impressa.
+    - Prova: revisão do diff do prompt; o trecho cita o comando e as duas respostas.
+16. **Emenda datada** do ADR-HARNESS (texto no §14.7), nota no PRE-ADR (F-HAR-10) e as linhas deste BRIEF listadas no
+    §14.7, no mesmo PR.
+    - Prova: `grep` das frases da tabela do §14.7 não encontra mais a redação antiga sem a emenda ao lado.
+17. **`harness/limits.json`** com os parâmetros novos; `VERSAO` do `scripts/lacunas.mjs` sobe (linha 17 do script).
+    O `instalar` **não** roda de worktree da integração (L-…-23fa): fica para depois do fecho, na `main`.
+    - Prova: os testes de leitura do `limits.json` em `scripts/lacunas.test.mjs` e `scripts/heavy-slot.test.mjs`.
+18. **Handoff:** PR aberto na integração, em draft até o CI verde, com as "Escolhas tomadas" (§14.3) e as respostas
+    dos forks citadas. Se a sessão chegar ao limite de contexto, fecha no fim do M2 e a seguinte continua **no mesmo
+    PR**.
+
+**O que a revisão deve conseguir provar:** que nenhuma liberação acontece sem as duas medições; que a 2ª parada nunca
+se libera sozinha; que nenhum modo passa por cima de um teto; que repetição de infra tem teto; que arquivo antigo e
+arquivo novo não se corrompem um ao outro.
+
+### 14.5 Contratos esboçados e bordas
+
+```ts
+// EstadoTarefa: o que entra (o resto fica como no §4.5). A versão sobe 1 sobre a que estiver na integração.
+ciclo: z.number().int().min(1),
+despachos: z.number().int().min(0),        // todo `despacho`, inclusive repetição de infra; nunca volta a 0
+paradas: z.number().int().min(0),          // entradas em CIRCUIT_BREAKER_TRIPPED
+liberacoes_auto: z.number().int().min(0),
+infra_seguidas: z.number().int().min(0),
+medicoes: z.array(Medicao).max(20),        // as mais novas; a trilha guarda o resumo de todas
+
+// Evento: + 'regra_libera'
+
+// <git-common-dir>/harness/modo.json
+export const Modo = z.object({
+  versao: z.literal(1),
+  modo: z.enum(['ate_acabar', 'uma_por_vez', 'com_autorizacao']),
+  desde: z.string().datetime(), frase: z.string().min(1),
+  vez: z.enum(['livre', 'usada']),         // só lida no modo uma_por_vez
+  travadas_seguidas: z.number().int().min(0),
+  pausado: z.object({ desde: z.string().datetime(), motivo: z.string() }).optional(),
+});
+
+// limits.json: + "mesmo_erro_max": 2, "liberacoes_auto_max": 1, "travadas_seguidas_max": 3,
+//                "infra_seguidas_max": <F-MOD-4>
+```
+
+| Comando | Faz | Saída |
+|---|---|---|
+| `modo` | Imprime o modo, a vez e a pausa | 0 |
+| `modo --definir <m> --frase "<dono>" --sessao <s>` | Troca o modo, libera a vez e tira a pausa | 0; 2 sem `--frase` ou com modo desconhecido |
+| `proxima` | Imprime `{modo, proxima?, pode, recusa?}` em JSON; não grava | 0 |
+| `avancar` | Item 14 | 0 com `PROXIMA` ou `NADA`; 1 se alguma leitura externa falhou (o que deu certo fica gravado) |
+| `transicao <id> regra_libera` | Item 6 | 0; 3 se alguma guarda falha |
+
+| Borda | Regra |
+|---|---|
+| **Dado antigo, lido pelo motor novo** | Migra na leitura: `ciclo: 1`, `despachos: attempt`, `paradas`: 1 se o estado é `CIRCUIT_BREAKER_TRIPPED`, senão 0; `liberacoes_auto` = o teto (E-8: a trilha pode ter perdido paradas antigas pela retenção de 180 dias, L-20261203-231111-0a8a); `medicoes: []` |
+| **Dado novo, lido pelo motor antigo** | O estado é comum às worktrees. Motor antigo recusa com saída 1 (`armazem.ts:54`) e o detector antigo lança (`estado.mjs:49`) [V]. Fecha, não corrompe. Consequência: worktree de rotina criada de uma `main` anterior ao fecho para de ler o estado assim que a 1ª tarefa for gravada pelo motor novo |
+| **Repetição** | `regra_libera` repetido no destino sai 0 sem linha nova. `avancar` repetido não grava. `modo --definir` com o mesmo modo regrava `desde` e a linha da trilha (é ato do dono) |
+| **Concorrência** | Trava `wx` por tarefa, como hoje; `modo.json` com a mesma trava. Dois `avancar`: o que perde a trava de uma tarefa pula essa tarefa e sai 1 no fim. Processo que morre entre o `limite` e o `regra_libera`: a tarefa fica no disjuntor com a marca `liberavel` na linha do `limite`, sem item na fila; o próximo `avancar` aplica a liberação, ou, se a guarda já não passa, escreve o item e para |
+| **Uso errado** | Saída 2: modo desconhecido, `--definir` sem `--frase`, evento sem tarefa |
+| **Quem pode** | `regra_libera` e `avancar`: qualquer chamador, porque só guardas medidas decidem. `modo --definir`: frase do dono, gravada com `ator: dono`; o motor não autentica (mesma regra do §4.10) |
+| **Contagem** | `attempt` sobe como hoje, menos na repetição de infra. `despachos` sobe em todo despacho e nunca zera. `paradas` nunca zera. `liberacoes_auto`: F-MOD-2. `infra_seguidas` zera em qualquer desfecho que não seja infra. `travadas_seguidas` zera quando uma tarefa chega a `EVIDENCE_READY` e na troca de modo |
+| **Recusa × impresso** | Todo teto recusa com saída 4. `proxima` só imprime. Nenhum aviso substitui recusa |
+| **Efeito ao lado** | Fila do dono: o motor escreve o item de parada (como hoje) e o item de pausa; **não** escreve item quando a regra libera. Caixa: na liberação pela regra, a lacuna não vai a `com-dono` (F-MOD-9 diz como o `tomar` seguinte passa) |
+| **Formato gravado** | `modo.json` e o estado, com `versao`; linha de trilha de `regra_libera` com `comando` = `{n_antes, n_depois, diff_antes, diff_depois}`; linha de `modo` com `{modo, frase, sessao}` |
+
+### 14.6 Como o motor decide, caso a caso, e o encadeamento
+
+| Situação medida | O motor faz | Quem é chamado |
+|---|---|---|
+| CI vermelho, erro diferente do anterior ou 1ª medição, diff novo, tentativa sobrando | `ci_vermelho` → `BUILDING` (gasta tentativa, como hoje) | ninguém |
+| Mesmo erro `mesmo_erro_max` vezes, ou sem código novo | para (`LOOP_DETECTED`) | dono, "sem progresso" |
+| Teto de tentativas, 1ª parada, erros diminuindo e código novo, liberação não usada | para e libera pela regra, 1 vez | ninguém; fica na trilha |
+| Teto de tentativas sem as duas condições | para | dono, "sem progresso" |
+| 2ª parada, por qualquer motivo | para | dono, "2ª parada" |
+| Infraestrutura, abaixo do teto de repetições | repete sem gastar tentativa | ninguém |
+| Infraestrutura, no teto | para | dono |
+| Orçamento, `NEEDS_HUMAN`, E2E vermelho, PR fechado, sign-off recusado, ambiguidade | como hoje | dono |
+
+**Encadeamento.** O que o motor decide sem modelo: se a tarefa segue, para ou libera, e qual é a próxima. O que ele
+**não** faz: abrir a sessão do implementador, que é um modelo e custa tokens em qualquer desenho.
+
+- **Fim de sessão:** quem lê o Output Envelope (hoje a maestro; depois as rotinas da fase I) aplica o `saida_lida` e
+  chama `avancar` no mesmo turno. O `avancar` devolve `PROXIMA <id>` e essa mesma sessão despacha. Não há sessão extra.
+- **Espera externa (o CI):** o estado local não muda quando o CI termina, então o detector de hoje
+  (`harness/detect/estado.mjs`) responde `SEM_MUDANCA` [V]. Alguém precisa chamar `avancar`. Quem chama é o F-MOD-7.
+  O ADR §2.2 já registra que a tarefa agendada do T3 sempre abre sessão com modelo: com ela, a **decisão** é de 0
+  token e a **acordada** custa o prefixo da sessão.
+- Esta sessão não criou rotina, tarefa agendada do Windows nem ajuste do repositório. O que o desenho pede nesse
+  sentido está escrito como pergunta no F-MOD-7.
+
+### 14.7 Emenda do ADR-HARNESS — TEXTO PROPOSTO (não aplicado; entra no PR da implementação)
+
+A emenda contém só o que as frases do dono decidiram. O que depende de fork está entre colchetes e não entra enquanto
+o fork não tiver resposta. As definições de medição ficam neste BRIEF (§14.2), não no ADR.
+
+> **Emenda de AAAA-MM-DD (`L-20261203-230417-ca25`; decidida pelo dono em 2026-12-03, fila `dono-2026-12-03.md`).**
+> Frases do dono: "Isso é um caso de 0token, deveria ter métodos que vai dizer quando seguir, quando parar a task,
+> quando já engatilhar outra, não? Em vez de exigir a minha frase deve ter mais métricas que são importantes"; "Deve
+> existir modos de operações, um que vai pegar até terminar todas, um que pega um por vez e um que pega só se o humano
+> autorizar"; modo padrão: "Com autorização"; saída da parada: "Regra libera 1 vez".
+>
+> 1. **§2.2, modos de operação.** O motor tem três modos: até acabar, uma por vez e com autorização. O padrão é com
+>    autorização. Os tetos (sessões por dia, builders paralelos, vagas pesadas e orçamento) valem nos três. Seguir,
+>    parar e puxar a próxima são regra do motor, sem modelo. A frase "a maestro despacha sessões" passa a ler-se
+>    "despacha a tarefa que o motor indica, quando o modo permite". [Como o ok do modo com autorização é dado: F-MOD-1.]
+> 2. **§2.4, linha `BUILDING → BUILDING` (`INFRA_ERROR`).** Falha de infraestrutura (GitHub, rede, máquina) repete
+>    **sem gastar tentativa**. Substitui "gasta tentativa (F-HAR-10 a)". [O que o motor mede para aceitar a falha como
+>    infraestrutura e o teto de repetições: F-MOD-4, F-MOD-5 e F-MOD-6.]
+> 3. **§2.4, linha nova `CIRCUIT_BREAKER_TRIPPED → PLAN_APPROVED` (`regra_libera`).** Com erros diminuindo e código
+>    novo, medidos pelo motor, ele libera sozinho uma vez. Sem progresso, ou na 2ª parada, a saída continua sendo o
+>    `dono_libera` ou o `dono_cancela`. [O que a liberação faz com `attempt`, `rodada_revisao` e o PR segue a linha do
+>    `dono_libera`: F-MOD-8. "Uma vez" por tarefa ou por liberação do dono: F-MOD-2.]
+> 4. **§2.4, marcador "Sem tentativa automática depois de `CIRCUIT_BREAKER_TRIPPED` (I2)."** Passa a: "Depois de
+>    `CIRCUIT_BREAKER_TRIPPED` há no máximo uma liberação automática, pela regra do item 3. Fora dela, só o dono."
+> 5. **§2.4, marcador do F-HAR-10.** "O `INFRA_ERROR` gasta tentativa" passa a "O `INFRA_ERROR` não gasta tentativa".
+>    As outras três saídas não mudam: param no disjuntor, e cabe ao dono reverter, abrir hotfix ou cancelar.
+
+**Frases que ficam contraditas** (todas lidas nesta sessão [V], linhas em `b37016c5a`):
+
+| Onde | Frase | O que acontece com ela |
+|---|---|---|
+| `ADR-HARNESS.md:48-50` | "a maestro despacha sessões e mergeia pela tabela" | item 1 da emenda; o merge não muda |
+| `ADR-HARNESS.md:83` | guardas do `despacho` | ganha a guarda de modo (item 1); builders e vagas entram pela fase I |
+| `ADR-HARNESS.md:97` | linha `limite` | ganha a parada antecipada (E-2), que é **sugestão do Configurador**, não frase do dono; é a mesma linha da 56ff (F-MOD-8) |
+| `ADR-HARNESS.md:98` | "gasta tentativa (F-HAR-10 a)" | item 2 |
+| `ADR-HARNESS.md:102` | `dono_libera` como única saída do disjuntor | item 3 acrescenta a linha `regra_libera`; a linha do `dono_libera` em si é da 1a4d e da d750 (F-MOD-8) |
+| `ADR-HARNESS.md:109` | "Sem tentativa automática depois de `CIRCUIT_BREAKER_TRIPPED` (I2)." | item 4 |
+| `ADR-HARNESS.md:110-112` | "O `INFRA_ERROR` gasta tentativa." | item 5 |
+| `ADR-HARNESS.md:120-121` | "a maestro vira despachante e depois sai" | continua verdade; lê-se com o item 1 |
+| `PRE-ADR-HARNESS.md:275-277` | "(a) `INFRA_ERROR` volta ao `BUILDING` **gastando** tentativa … Saem pelo `dono_libera` ou pelo `dono_cancela` de hoje." | nota datada ao lado, apontando a emenda |
+| `PRE-ADR-HARNESS.md:282-283` | "Mantém o I2: sem tentativa automática depois do disjuntor. Na (b), uma falha de infraestrutura que se repete roda sem teto." | nota datada; o risco "sem teto" que a recomendação apontava é o que o F-MOD-4 responde |
+| `PRE-ADR-HARNESS.md:293` | "O F-HAR-10 (a) vira linhas da tabela do ADR §2.4." | nota datada |
+| `D-2026-12-02-LINHA-DETERMINISTICA.md:536-537` (I2) | "Ao estourar: `CIRCUIT_BREAKER_TRIPPED`. … Não há nova tentativa automática." | fora do pedido da emenda, mas contradita: nota datada, se o dono quiser a decisão anotada |
+| `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` e `CLAUDE.md` raiz | "no máximo 3 despachos por lacuna (o 4º pedido vira `com-dono`)" | contradita para `tipo: lacuna` pela repetição de infra e pela liberação (F-MOD-9); **não** está nas frases do dono |
+| Este BRIEF, `:183` (fase B, item 1) | "`INFRA_ERROR` gasta tentativa" | muda no PR da implementação |
+| Este BRIEF, §4.2, §4.4, §4.5, §4.6 | CLI, envelope, estado e limites | ganham os contratos do §14.5 |
+| Este BRIEF, §4.10 "Contagem" (`:681`) | "Sessão que morreu sem envelope consome a tentativa quando a posse vence (12 h)" | depende do F-MOD-5 |
+| Este BRIEF, §5 | tabela caixa × motor | linha nova para `regra_libera` e para a repetição de infra (F-MOD-9) |
+| `harness/engine/saida.ts:90-98` | a sessão morta vale como `INFRA_ERROR` e gasta tentativa | depende do F-MOD-5 |
+
+### 14.8 Forks — RATIFICAÇÃO PENDENTE
+
+Cada um traz as opções, a recomendada primeiro, e o custo. Nenhum se ratifica aqui.
+
+**F-MOD-1 — No modo com autorização, o que vale como o ok do dono?** O ADR §2.2 diz que a maestro despacha, e o
+`executa` do nó cobre o BRIEF inteiro (`D-2026-10-28-FLUXO-AUTONOMO`). O padrão novo é "só começa com o ok dele".
+- (a) **Recomendada.** O ok é por tarefa: o motor põe na fila "a próxima seria X" e o `despacho` exige a frase. É a
+  letra da decisão. Custo: um item na fila por tarefa enquanto o modo for o padrão; o fluxo autônomo de hoje passa a
+  depender de o dono trocar o modo.
+- (b) O `executa` do nó já é o ok das tarefas daquele nó; a pergunta só aparece para tarefa sem `executa`. Custo: o
+  modo padrão quase não muda o comportamento de hoje, e "com autorização" vira nome sem efeito para nó autorizado.
+
+**F-MOD-2 — "Libera sozinho UMA vez": uma vez por tarefa ou uma vez a cada liberação do dono?**
+- (a) **Recomendada.** Uma vez na vida da tarefa. "Na 2ª parada vai para o dono" lê-se assim sem ajuste. Custo: tarefa
+  longa que o dono já liberou não ganha outra chance automática.
+- (b) Uma vez por ciclo do dono: o `dono_libera` devolve a liberação. Custo: uma tarefa pode alternar parada e
+  liberação sem fim visível para o dono, e `paradas` deixa de bastar como contador.
+
+**F-MOD-3 — Em que grão o motor conta "erros"?**
+- (a) **Recomendada.** Por id de teste, com um artefato de falhas publicado pelos jobs de teste. Custo: mexe no
+  `.github/workflows/ci.yml` (registro; a fase D e a E-2 também o tocam), nos reporters de teste, e dá ao motor a
+  leitura `gh run download` (`merge-queue.ts`, lista dura).
+- (b) Por check do CI, sem artefato. Custo: nenhum arquivo fora do `harness/`; em troca, a regra do dono fica quase
+  inerte, porque um job vermelho continua um job vermelho até ficar verde.
+
+**F-MOD-4 — `INFRA_ERROR` declarado pela sessão: o que o motor exige para não gastar tentativa, e qual é o teto?** A
+decisão do dono não fixa teto, e o PRE-ADR recusou a opção sem teto.
+- (a) **Recomendada.** A declaração vale quando o motor mede que não houve código novo desde o despacho (mesmo
+  `diff_hash`; sem PR aberto não há o que medir e vale a declaração), com teto de 3 seguidas; no teto, para e vai ao
+  dono. Custo: o estado não guarda a branch da tarefa [V], então antes do PR o motor confia na sessão dentro do teto.
+- (b) Só não gasta tentativa a falha que o motor mede sozinho (F-MOD-5 e F-MOD-6); `INFRA_ERROR` declarado continua
+  gastando. Custo: rede ou GitHub fora do ar durante a sessão consome tentativa, contra a letra da decisão.
+- (c) A declaração basta, com o mesmo teto. Custo: sessão que declara infra sem trabalhar ganha repetições grátis.
+
+**F-MOD-5 — Sessão morta (posse de 12 h vencida, sem envelope) é falha de infraestrutura?** Hoje vale como
+`INFRA_ERROR` e gasta tentativa (`saida.ts:90`).
+- (a) **Recomendada.** Continua gastando tentativa. O motor não distingue máquina reiniciada de sessão que se perdeu,
+  e cada repetição custa 12 h de posse. Custo: máquina que cai consome tentativa.
+- (b) Não gasta, e conta no teto do F-MOD-4. Custo: até 3 × 12 h de espera antes de o dono ver o item.
+
+**F-MOD-6 — CI sem falha e com check cancelado: quem manda rodar de novo?** O ADR §2.2 e o `somenteLeitura` dizem que o
+motor só lê o GitHub.
+- (a) **Recomendada.** O motor ganha uma escrita, `gh run rerun <id> --failed`, só quando a medição é `infra: true`,
+  contada no teto do F-MOD-4. É o único desenho de 0 token. Custo: emenda a mais no ADR ("o motor só lê"), fora das
+  frases do dono, e mudança em `merge-queue.ts` (lista dura).
+- (b) O motor não escreve: a repetição é um despacho novo, sem gastar tentativa, e a sessão reexecuta. Custo: uma
+  sessão com modelo para apertar um botão, contada nas sessões do dia e no orçamento.
+
+**F-MOD-7 — Quem chama o `avancar` quando o CI termina e nenhuma sessão está acordada?**
+- (a) **Recomendada, por ser a que menos supõe.** As rotinas que já existem no T3 chamam o `avancar` no 1º passo.
+  Custo: toda acordada abre sessão com modelo (o prefixo, ~30 a 80 mil tokens pelo cliente usado, medida do `CLAUDE.md`
+  raiz), e a espera dura até a rotina seguinte. Não cria nada novo.
+- (b) Uma tarefa agendada do Windows roda `avancar` a cada N minutos e só abre sessão do T3 (`t3 thread start`, B4)
+  quando sair `PROXIMA`. É a única com 0 token durante a espera. Custo: **pergunta ao dono**, porque esta sessão não
+  cria tarefa agendada; e depende de dois fatos não conferidos [?]: se `t3 thread start` abre sessão a partir de um
+  processo sem janela, e o que acontece depois de reiniciar a máquina.
+- (c) A sessão, antes de encerrar, deixa um processo esperando o CI. Custo: depende de o T3 não matar processos
+  filhos e de a máquina não reiniciar [?, assumido]; se falhar, falha calada.
+
+**F-MOD-8 — Sobreposição com a 56ff, a d750 e a 1a4d (não decididas; não resolvo).** A `regra_libera` herda as duas
+perguntas da linha `ADR-HARNESS.md:102`: se a liberação lê o PR (1a4d) e se zera `rodada_revisao` (d750). A parada
+antecipada (E-2) mexe na linha `:97`, a mesma da 4ª rodada (56ff).
+- (a) **Recomendada.** O dono responde as três antes de a fase M começar, e a `regra_libera` faz o mesmo que o
+  `dono_libera` fizer. Custo: a fase M espera três respostas.
+- (b) A fase M copia o comportamento de hoje e é reaberta quando as três saírem. Custo: duas emendas nas mesmas
+  linhas do ADR e retrabalho no motor.
+
+**F-MOD-9 — Lacuna da caixa: o teto de 3 despachos da caixa cede à repetição de infra e à liberação pela regra?** A
+caixa conta todo `tomar`, recusa o 4º e só o dono recomeça a conta (`scripts/lacunas.mjs:46-48`, `:419`) [V]. É regra
+do dono (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE`).
+- (a) **Recomendada.** A caixa ganha duas entradas para o motor: despacho de infra que não conta, e recomeço da conta
+  na liberação pela regra, cada um gravado no histórico da lacuna. Custo: muda `scripts/lacunas.mjs` (com `VERSAO`),
+  emenda a decisão de custo e a linha do `CLAUDE.md` raiz.
+- (b) O teto da caixa fica absoluto: a repetição de infra e a liberação valem só para `tipo: no`; lacuna vai ao dono
+  no 4º despacho. Custo: a decisão nova não vale para a Linha de defeitos, que é onde mais tarefas travam.
+
+### 14.9 Dependências de merge
+
+| Arquivo ou PR | Quando | O que quebra se a ordem inverter |
+|---|---|---|
+| Fase I (guardas de builders, vagas e orçamento; detectores) | antes | "Os tetos valem em todos os modos" não tem o que testar: hoje só existe a guarda de sessões do dia, e ela é por rotina (`transicao.ts:82`) [V] |
+| `L-20261203-231110-5fcc` (identidade de ciclo no envelope) | antes, ou junto como item 2 | Repetição de infra e liberação reescrevem `<attempt>.json` e o envelope consumido recusa |
+| 1ª saída da b312 ("uma tarefa por PR de fase") | antes | As duas mudam `EstadoTarefa`: quem entra depois sobe a versão de novo e migra duas vezes. Entrando antes, a fase M parte da versão dela |
+| 2ª saída da b312 (lacuna sem BRIEF no motor) | logo depois; não trava | Sem ela a ordem P0, P1 só alcança lacuna com BRIEF e tarefa aberta |
+| `L-20261203-212230-56ff`, `-220342-d750`, `-222909-1a4d` | antes (F-MOD-8 a) | Duas emendas nas mesmas linhas do ADR |
+| Fase D (`t3/harness-fase-d`: `ci.yml`, hooks, gates) | antes | Com F-MOD-3 (a), o `ci.yml` é registro das duas |
+| Fase E-2 (gates de teste no CI) | antes, se F-MOD-3 = a | O artefato de falhas sai dos mesmos jobs |
+| Fecho `integration/harness` → `main` | depois | O dono pediu este item em PR próprio antes do fecho |
+
+Ver também, sem mudar por esta fase: `L-20261203-231110-dc0d` (linha fantasma se o `rename` falhar: a `regra_libera`
+herda o risco e o `avancar` repetido o expõe mais vezes), `L-20261203-231111-0a8a` (retenção de 180 dias: motivo da
+E-8) e `L-20261203-233122-a513` (no destino do `limite`, repetir sai 0 antes de abrir o envelope: a medição do item 3
+é gravada na 1ª chamada, e a repetição não mede de novo).
+
+### 14.10 Write-set, registros e ações do dono
+
+| Fase | `write_set` | `registros` |
+|---|---|---|
+| M | `harness/engine/**`, `harness/cli.ts`, `harness/schemas/**`, `harness/detect/estado.mjs`, `harness/limits.json`, `harness/__tests__/**`, `.claude/prompts/maestro.md`, `docs/adr/ADR-HARNESS.md`, `docs/adr/PRE-ADR-HARNESS.md`, `docs/operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md`, `scripts/lacunas.mjs`, `scripts/lacunas.test.mjs` | `.github/workflows/ci.yml` (só com F-MOD-3 a) |
+
+- `harness/limits.json` e `harness/engine/merge-queue*` estão na lista dura: o PR vai ao lote do dono.
+- A nota do nó `HARNESS` **não** foi tocada nesta sessão (o diff ficou só neste BRIEF). O `write_set` do nó já cobre
+  `harness/**`; os caminhos de `docs/` e de `scripts/` acima entram na nota quando a fase for autorizada.
+
+**Ações só do dono:** responder os forks F-MOD-1..9; responder a 56ff, a d750 e a 1a4d; trocar o modo quando quiser
+(comando `modo --definir`, com a frase dele); com F-MOD-7 (b), criar a tarefa agendada.
+
+**Insumos ausentes:** se `t3 thread start` abre sessão a partir de um processo sem janela e o que o T3 faz com
+processos filhos de uma sessão encerrada (Configurador T3; F-MOD-7); como `scripts/heavy-slot.cjs` valida campo novo
+do `limits.json` (não lido aqui [?]; o item 17 confere).
+
+**Pendente de validação externa:** nada. Esta fase não tem regra fiscal, contábil nem legal.
+
+**Achados fora de escopo:** nenhum registro novo na caixa. O que apareceu (check pendente contado como vermelho, estado sem a branch da tarefa, teto de despachos da caixa) é deste item e está nos itens 3 e 8 e nos forks F-MOD-4 e F-MOD-9.
