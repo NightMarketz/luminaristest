@@ -1213,6 +1213,18 @@ function naAllowlist(ws, ctx) {
   return `"${textos(ws).slice(0, 3).join(' ')}" não está na allowlist de shell do papel ${ctx.envelope.role} (harness/paths.json)`;
 }
 
+/**
+ * Com envelope, `>` de um comando da allowlist grava como o Write: dentro de `allowed_paths` e fora de `forbidden_paths`
+ * (L-20261204-032635-2e51). Destino em variável, ou relativo a um diretório que o hook não conhece, é barrado.
+ */
+function redirecionamentoNoEscopo(r, st) {
+  const barra = (porque) => `com envelope, o redirecionamento "${r.op} ${r.t}" é barrado: ${porque}`;
+  if (r.din || /[$%`~]/.test(r.t)) return barra('o destino depende de variável ou expansão');
+  if (!absoluto(r.t) && st.cwd === null) return barra('é relativo a um diretório que o hook não conhece');
+  const m = decidirEscrita(r.t, { ...st.ctx, cwd: st.cwd ?? st.ctx.raiz });
+  return m ? barra(m) : null;
+}
+
 /** Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…). */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
@@ -1229,6 +1241,8 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       if (r.op.includes('>') && ehEntrada(relativo(normalizar(r.t, st.cwd ?? st.ctx.raiz), st.ctx.raiz))) {
         return ENTRADA_E_DO_MOTOR;
       }
+      const m = r.op.includes('>') && st.ctx.envelope ? redirecionamentoNoEscopo(r, st) : null;
+      if (m) return m;
     }
     if (ws.length === 0) continue;
     // No PowerShell, linha que começa em `$x` ou texto entre aspas é expressão; só vira comando com `&` ou `.`.

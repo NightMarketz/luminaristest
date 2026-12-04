@@ -310,7 +310,9 @@ test('31b7: git clone|init --template traz hooks de fora e é barrado; sem o tem
 });
 
 test('540a: com envelope, o comando que npx -c e heavy-slot rodam por dentro passa pela allowlist do papel', () => {
-  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x > a/fora-do-escopo"', 'npx --call "mv .harness fora"',
+  // o `>` da 2ª reprodução também cai no escopo de escrita (2e51); o `echo` dentro do escopo prova a allowlist
+  assert.match(bash('npx -c "echo x > a/fora-do-escopo"', IMPL) ?? '', /allowlist|redirecionamento/);
+  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x > harness/dentro"', 'npx --call "mv .harness fora"',
     'npx --call="mv .harness fora"', 'npx -p tsx -c "cp a .harness/x"', 'npx -c "npx tsc && mv .harness fora"',
     'node scripts/heavy-slot.cjs run --label a -- mv .harness fora', 'node scripts/heavy-slot.cjs run -- python x.py']) {
     assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
@@ -322,6 +324,22 @@ test('540a: com envelope, o comando que npx -c e heavy-slot rodam por dentro pas
   // sem envelope não há allowlist: o aninhado segue só pelas regras universais
   assert.equal(bash('npx -c "mv a b"'), null);
   assert.match(bash('npx -c "curl x"') ?? '', /curl é barrado/);
+});
+
+test('2e51: com envelope, o redirecionamento grava só onde o Write gravaria', () => {
+  for (const command of ['git log -1 --format=%B > a/fora-do-escopo', 'git log -1 --format=%B > .git/config',
+    'git status >> server/a.ts', 'git diff &> ../fora.txt', 'npm run test:changed 2> docs/x.log', 'git status > "$F"',
+    'git status > ~/x', `git status > ${join(base, 'fora.txt')}`]) {
+    assert.match(bash(command, IMPL) ?? '', /redirecionamento/, command);
+  }
+  assert.match(pwsh('git status *> server/x.txt', IMPL) ?? '', /redirecionamento/);
+  for (const command of ['git status 2>&1', 'git status > /dev/null', 'git log -3 > harness/log.txt',
+    'git status > .harness/saida/s.txt', 'git status 2>/dev/null', 'git status >&2']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  assert.equal(pwsh('git status > $null', IMPL), null);
+  // sem envelope não há allowed_paths: o redirecionamento comum segue
+  assert.equal(bash('git log -1 > a/qualquer.txt'), null);
 });
 
 test('caminho de segredo: escrita e shell', () => {
