@@ -35,10 +35,15 @@ concurrency:
 # GitHub é 360 min: um Jest pendurado queimava 6 h de runner antes de alguém perceber.
 
 jobs:
-  # PR que só mexe em Markdown não roda typecheck, testes, build nem docker. Exceção: a spec do
-  # gate C5 (`docs/architecture/lint-layer-gate.md`), lida pelo `debt-ledger-check`. Os testes leem
-  # `docs/accounting/fontes-oficiais/` (txt/pdf/xlsx/html), então a regra é por extensão, não por
-  # pasta. Push na main roda tudo. Os jobs baratos (governança, skills, zinc) rodam sempre.
+  # PR que só mexe em Markdown, dossiês de `pesquisas-legais/` (menos `brief-pes4-f0-f1/`, lido por
+  # testes), skills (`.claude/skills*`), motor do harness ou script de processo que o produto não lê não
+  # roda typecheck do produto, testes, build nem docker. Falha fechado: só pula o que está no `case`
+  # abaixo; o resto roda tudo. `scripts/ci-changes.test.mjs` reprova se o produto passar a citar algo
+  # liberado. Markdown que roda tudo: a spec do gate C5 (`docs/architecture/lint-layer-gate.md`, lida
+  # pelo `debt-ledger-check`) e o corpus `docs/accounting/fontes-oficiais/`, lido por testes. Do harness,
+  # `limits.json` (lido pelo `heavy-slot.cjs`) e `package.json` e `env/gerar-sintetico.mjs` (pelo `worktree-deps.mjs`, a partir da fase D) rodam tudo.
+  # Push na main roda tudo. Os jobs baratos (scripts, governança, skills,
+  # zinc) rodam sempre; o do harness segue a regra própria. O nome do job ficou o antigo.
   changes:
     name: Changes – só Markdown?
     runs-on: ubuntu-latest
@@ -65,15 +70,14 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_EVENT_NAME}" != "merge_group" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"; echo "harness=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # --no-renames: mover um arquivo do produto para um caminho liberado tem de listar também a origem.
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
             git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
-            FILES=$(git diff --name-only FETCH_HEAD HEAD)
+            FILES=$(git diff --no-renames --name-only FETCH_HEAD HEAD)
           else
-            FILES=$(git diff --name-only HEAD^1 HEAD)
+            FILES=$(git diff --no-renames --name-only HEAD^1 HEAD)
           fi
-          CODE=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
-          SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
           printf '%s\n' "${FILES}"
           # lacunas e heavy-slot leem harness/limits.json: mudança neles roda o job do harness.
           HARNESS=$(printf '%s\n' "${FILES}" | grep -E '^(harness/|scripts/(lacunas|heavy-slot))' || true)
@@ -82,10 +86,32 @@ jobs:
           else
             echo "harness=false" >> "$GITHUB_OUTPUT"
           fi
-          if [ -z "${FILES}" ] || [ -n "${CODE}${SPEC}" ]; then
+          ALCANCA=""
+          while IFS= read -r f; do
+            case "$f" in
+              docs/architecture/lint-layer-gate.md|docs/accounting/fontes-oficiais/*) ALCANCA="$f" ;;
+              pesquisas-legais/brief-pes4-f0-f1/*) ALCANCA="$f" ;;
+              *.md) ;;
+              pesquisas-legais/*|.claude/skills/*|.claude/skills-archive/*) ;;
+              harness/limits.json|harness/package.json|harness/env/gerar-sintetico.mjs) ALCANCA="$f" ;;
+              harness/*) ;;
+              scripts/arch-hook.mjs|scripts/git-hooks/plano-index.sh|scripts/runbook-tela.mjs) ;;
+              scripts/classe-risco.mjs|scripts/paralelo.mjs|scripts/plano-vault.mjs|scripts/lacunas.mjs) ;;
+              scripts/session-cost.mjs|scripts/session-start-deps.mjs|scripts/worktrees-paradas.mjs) ;;
+              scripts/baseline-so-encolhe.test.mjs|scripts/ci-changes.test.mjs|scripts/classe-risco.test.mjs) ;;
+              scripts/heavy-slot.test.mjs|scripts/lacunas.test.mjs|scripts/lacunas-matriz.test.mjs) ;;
+              scripts/paralelo.test.mjs|scripts/plano-vault.test.mjs|scripts/session-cost.test.mjs) ;;
+              scripts/test-scope-guard.test.mjs|scripts/workspace-layout.test.mjs) ;;
+              scripts/consulta-odoo-erp.test.mjs|scripts/seeds-trava-producao.test.mjs) ;;
+              *) ALCANCA="$f" ;;
+            esac
+            [ -z "${ALCANCA}" ] || break
+          done <<< "${FILES}"
+          if [ -z "${FILES}" ] || [ -n "${ALCANCA}" ]; then
+            echo "Roda tudo: ${ALCANCA:-diff vazio}"
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Só Markdown — typecheck, testes, build e docker pulados."
+            echo "Só documentação, skills, harness e scripts de processo — typecheck, testes, build e docker do produto pulados."
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -286,7 +312,7 @@ jobs:
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
   # reprovar (e não ficar "skipped" = pendente eterno) quando algum shard falha. "skipped" só
-  # passa quando o `changes` mandou pular (PR só de Markdown); fora disso continua reprovando.
+  # passa quando o `changes` mandou pular; fora disso continua reprovando.
   server:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
