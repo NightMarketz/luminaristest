@@ -1,0 +1,530 @@
+{
+  "geradoPor": "harness/criticos.ts (não editar à mão)",
+  "entradas": [
+    {
+      "glob": "server/src/features/accounting/**",
+      "motivo": "contábil/fiscal (razão, apuração, SPED, NF-e, Reinf)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/accountingBinding/**",
+      "motivo": "ponte venda → razão",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/legalParameters/**",
+      "motivo": "parâmetro legal (alíquota, teto, tabela)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/features/accounting/**",
+      "motivo": "tela fiscal/contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/middleware/auth.ts",
+      "motivo": "autenticação",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/sped*",
+      "motivo": "serializer da ECD (corpo do SPED)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/ecf*",
+      "motivo": "serializer da ECF (Presumido e Real)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/nf*",
+      "motivo": "NF-e/NFC-e/NFS-e: parser, XML, assinatura, custo por regime",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/dfeXmlSign*",
+      "motivo": "assinatura XMLDSig do DF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/danfe/**",
+      "motivo": "DANFE (leitor do XML autorizado)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/reinf*",
+      "motivo": "serializer da EFD-Reinf",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/reinf/**",
+      "motivo": "XSD oficial da EFD-Reinf",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/prazoReinf*",
+      "motivo": "prazo legal de entrega da Reinf",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/vencimentoRetencao*",
+      "motivo": "vencimento legal da retenção na fonte",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/ibsCbs*",
+      "motivo": "apuração IBS/CBS",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/mit.*",
+      "motivo": "arquivo do MIT (DCTFWeb)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/referentialCatalog*",
+      "motivo": "catálogo referencial da RFB",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/cnpj*",
+      "motivo": "CNPJ alfanumérico e chave de acesso da NF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/**/saleLine*",
+      "motivo": "regra da linha de venda que alimenta a ponte contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/sped*",
+      "motivo": "monta signatário J930/0930 e perfil do SPED (expandSignerContacts)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/simples*",
+      "motivo": "backfill de caixa antes da apuração do Simples",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/accounting*",
+      "motivo": "controller contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/accountant*",
+      "motivo": "controller contábil (contador)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/*Fiscal*",
+      "motivo": "controller fiscal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/fiscal*",
+      "motivo": "controller fiscal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/lalur*",
+      "motivo": "controller do LALUR/LACS",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/nf*",
+      "motivo": "controller de NF-e/NFC-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/danfe*",
+      "motivo": "controller do DANFE",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/reinf*",
+      "motivo": "controller da EFD-Reinf",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/tax*",
+      "motivo": "controller de apuração/simulação de tributo",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/ibsCbs*",
+      "motivo": "controller de IBS/CBS",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/withholding*",
+      "motivo": "controller de retenção na fonte",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/issBeneficio*",
+      "motivo": "controller de benefício de ISS",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/mitExport*",
+      "motivo": "controller do MIT",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/psc*",
+      "motivo": "controller de credencial PSC (assinatura)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/companySigner*",
+      "motivo": "controller de signatário da empresa",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/legalParameter*",
+      "motivo": "controller de parâmetro legal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/unitGuard.*",
+      "motivo": "guarda de unidade das rotas contábeis/fiscais",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/closing*",
+      "motivo": "controller de fechamento",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/fixedAsset*",
+      "motivo": "controller do imobilizado",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/depreciation*",
+      "motivo": "controller de depreciação",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/profitDistribution*",
+      "motivo": "controller de distribuição de lucro",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/interestOnEquity*",
+      "motivo": "controller de JCP",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/referential*",
+      "motivo": "controller do plano referencial",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/entryApproval*",
+      "motivo": "controller de aprovação de lançamento",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/reconcil*",
+      "motivo": "controller de conciliação",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/bankSettlement*",
+      "motivo": "controller de liquidação bancária",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/payable*",
+      "motivo": "controller do contas a pagar",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/receivable*",
+      "motivo": "controller do contas a receber",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/paymentAccount*",
+      "motivo": "controller de conta de pagamento",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/collectionCharge*",
+      "motivo": "controller de cobrança",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/counterparty*",
+      "motivo": "controller de contraparte",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/partner*",
+      "motivo": "controller de sócios",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/dimension*",
+      "motivo": "controller de dimensão contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/sourceDocument*",
+      "motivo": "controller de documento-fonte",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/documentAttachment*",
+      "motivo": "controller de anexo de lançamento",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/dataExchange*",
+      "motivo": "controller de troca de dados com o contador",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/controllers/**/productDestination*",
+      "motivo": "controller de destinação de produto",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/accounting*",
+      "motivo": "rota contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/lalur.ts",
+      "motivo": "rota do LALUR/LACS",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/nfe.ts",
+      "motivo": "rota de NF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/dfe.ts",
+      "motivo": "rota de DF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/reinfBatches.ts",
+      "motivo": "rota da EFD-Reinf",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/simples.ts",
+      "motivo": "rota do Simples",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/taxAssessments.ts",
+      "motivo": "rota de apuração",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/serviceFiscalSuggestions.ts",
+      "motivo": "rota de sugestão fiscal de serviço",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/legalParameters.ts",
+      "motivo": "rota de parâmetro legal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/routes/mitExports.ts",
+      "motivo": "rota do MIT",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/**/*iscal*",
+      "motivo": "regra fiscal fora de features/accounting (guarda da venda, sugestão, perfil)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/sectorKits/kits/_shared/**",
+      "motivo": "conteúdo fiscal e referencial canônico dos kits",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/jobs/**/*ccounting*",
+      "motivo": "job de sync/reconcile/seed contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/jobs/**/*fePoll*",
+      "motivo": "job de polling do DF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/jobs/**/*egalParams*",
+      "motivo": "job de parâmetro legal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/jobs/**/migratePlano*",
+      "motivo": "migração do plano de contas",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/pages/accounting/**",
+      "motivo": "página contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/accounting*",
+      "motivo": "cliente HTTP contábil",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/*iscal*",
+      "motivo": "cliente HTTP fiscal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/sped*",
+      "motivo": "cliente HTTP do SPED",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/nfe*",
+      "motivo": "cliente HTTP de NF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/dfe*",
+      "motivo": "cliente HTTP de DF-e",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/lalur*",
+      "motivo": "cliente HTTP do LALUR",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/simples*",
+      "motivo": "cliente HTTP do Simples",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/taxAssessments*",
+      "motivo": "cliente HTTP de apuração",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/legalParameters*",
+      "motivo": "cliente HTTP de parâmetro legal",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/lib/services/**/fixedAssets*",
+      "motivo": "cliente HTTP do imobilizado",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/dp/**",
+      "motivo": "folha (DP)",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/*/policies/**",
+      "motivo": "policy de autorização",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/middleware/*uth*",
+      "motivo": "autenticação",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/middleware/*Auth*",
+      "motivo": "autenticação",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/routes/auth.ts",
+      "motivo": "rota de autenticação",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/lib/jwt*",
+      "motivo": "emissão e verificação do token",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/lib/authUtils*",
+      "motivo": "utilitário de autenticação",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/controllers/**/auth*",
+      "motivo": "controller de autenticação",
+      "origem": "extra"
+    },
+    {
+      "glob": "my-app/lib/context/AuthContext*",
+      "motivo": "sessão do usuário no FE",
+      "origem": "extra"
+    },
+    {
+      "glob": "my-app/lib/hoc/withAuth*",
+      "motivo": "guarda de tela",
+      "origem": "extra"
+    },
+    {
+      "glob": "my-app/lib/services/auth.service*",
+      "motivo": "cliente HTTP de login",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/features/accounting/scope/**",
+      "motivo": "tenancy (AccountingScope)",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/lib/decimalMoney*",
+      "motivo": "conversão de dinheiro em centavos",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/lib/mpReleaseReport*",
+      "motivo": "conversão de dinheiro em centavos (relatório do Mercado Pago)",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/lib/cnab*",
+      "motivo": "conversão de dinheiro em centavos (CNAB)",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/features/accounting/models/money.ts",
+      "motivo": "conversão de dinheiro em centavos",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/features/accountingBinding/interpreter/money.ts",
+      "motivo": "conversão de dinheiro em centavos",
+      "origem": "extra"
+    },
+    {
+      "glob": "server/src/features/sales/models/discountAllocation*",
+      "motivo": "rateio de desconto em centavos",
+      "origem": "extra"
+    },
+    {
+      "glob": "my-app/lib/services/collectionCharges.service.ts",
+      "motivo": "conversão de dinheiro em centavos no FE",
+      "origem": "extra"
+    },
+    {
+      "glob": "my-app/features/dashboard/category-views/finance/utils/packageSale.ts",
+      "motivo": "conversão de dinheiro em centavos no FE",
+      "origem": "extra"
+    }
+  ]
+}

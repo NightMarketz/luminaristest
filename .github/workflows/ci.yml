@@ -79,8 +79,9 @@ jobs:
             FILES=$(git diff --no-renames --name-only HEAD^1 HEAD)
           fi
           printf '%s\n' "${FILES}"
-          # lacunas e heavy-slot leem harness/limits.json: mudança neles roda o job do harness.
-          HARNESS=$(printf '%s\n' "${FILES}" | grep -E '^(harness/|scripts/(lacunas|heavy-slot))' || true)
+          # lacunas e heavy-slot leem harness/limits.json; harness/criticos.ts lê o classe-risco (que usa o paralelo):
+          # mudança neles roda o job do harness.
+          HARNESS=$(printf '%s\n' "${FILES}" | grep -E '^(harness/|scripts/(lacunas|heavy-slot|classe-risco|paralelo))' || true)
           if [ -z "${FILES}" ] || [ -n "${HARNESS}" ]; then
             echo "harness=true" >> "$GITHUB_OUTPUT"
           else
@@ -559,6 +560,13 @@ jobs:
 
       - name: Schemas em sincronia com o Zod
         run: npm run -w harness schemas:check
+
+      - name: Módulos críticos em sincronia com a régua de risco
+        run: node --import tsx harness/criticos.ts --check
+
+      - name: Testes dos gates
+        working-directory: harness
+        run: node --import tsx --test "gates/*.test.mjs"
 
   # Gate de escopo (BRIEF HARNESS, fase D, item 3): o diff do PR cabe no `write_set` do nó que o corpo declara em
   # `task_id:` e `spec_id:`. Sem as duas linhas o PR está fora do motor e o job sai 0 (BRIEF §4.10). O corpo é dado não
