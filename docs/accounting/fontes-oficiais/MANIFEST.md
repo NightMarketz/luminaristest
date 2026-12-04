@@ -192,3 +192,10 @@ acrescentadas a mao com o sha do disco (o script reescreve o manifesto so com a 
 - **moc70-anexo-i** lido no navegador embutido (o host recusa download fora dele); sha256 **igual** (`5eb4cf2010b1…`). **moc70-visao-geral** copiado do dossie `dfe-mtls-psc`, sha256 igual.
 - **nfe-nt-2025-002-v152** e **nfe-nt-2025-001-v103** copiados do dossie `verif-2026-10-17-nfe-nfce-dfe` ([P1]/[P2]), sha256 iguais aos de 17/10. A v1.51 (`nfe-nt-2025-002-v151`) fica superada.
 - Ajustes SINIEF 19/16 e 07/05 rebaixados do CONFAZ pelo `legal.py`: sha256 iguais aos de 17/10 (`6692d344…`, `f44adf45…`) — sem alteracao desde entao. Dossie: `pesquisas-legais/x10a-pr0-leiaute-saida/`.
+
+**01/12/2026** — BRIEF `FE-INCR-NFCE` (leiaute do DANFE NFC-e), dono no chat: *"Sim, pode baixar"*. Um arquivo, rebaixado do
+Portal da NF-e com cookie de sessão; o PDF não ficou no repositório.
+- **manual-danfe-nfce-v60** — <https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=k/IuuaW4YiY=> — Manual de
+  Padrões Técnicos do DANFE NFC-e e QR Code v6.0 (março/2025), 40 pp., 1.887.904 bytes, sha256
+  `bf906cc212f1edd19b1df7d1cdf4fbf5e73c3fec77567b6e69fa74453c95db5e` (**igual** ao D01 da transcrição de 29/10).
+  §§2–3 transcritos em `TRANSCRICAO-DANFE-NFCe-leiaute-2026-12-01.md`.
