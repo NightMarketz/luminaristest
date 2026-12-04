@@ -168,7 +168,7 @@ As duas regras acima são desta rotina; esta subseção não muda o que o `maest
 
 **(brief do Configurador T3) O que fica sem executor no T3:** a rotina não despacha `implementador` nem revisor e não
 corrige FAIL; lista no relatório. Essa parte da tabela, e a abertura de sessão para verde com check vermelho ou em conflito,
-continua sem executor no T3.
+continua sem executor no T3. *(Emendado em 03/12/2026: ver a emenda no fim desta nota.)*
 
 **Rotina "Merge do lote do dono":** continua só pelo canal 1. A frase da §3-A "a fila escrita (canal 1) é o único canal" trata
 da aprovação do dono para o PR que a tabela manda ao lote; não retira o canal 3 da rotina "Merge do verde".
@@ -211,3 +211,20 @@ Integrador. As regras 1 a 3 valem por lacuna, em qualquer ferramenta, e não dep
 - A Linha nasce só drenando; lacuna `aberta` P1 espera o primeiro lote.
 - Mais três checks por candidato no pré-voo, todos de leitura.
 - Enquanto for texto, a regra depende de cada rotina seguir o pré-voo; sessão do dono que despacha sem ele não é barrada.
+
+## Emenda de 03/12/2026: próximo passo, correção e pilha (dono, chat com o Configurador T3)
+
+Frases, tabela e perguntas em [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md).
+O texto acima fica como estava; esta emenda o substitui onde diverge, e cada ponto só muda quando a rotina que o executa
+existir ou for mudada.
+
+- **§3 (lote).** A "Merge do verde" passa a criar os itens `aprovar-merge` enquanto houver menos de 5 abertos. No modo só
+  drena, a correção de PR continua.
+- **§3-A (canal 1).** As cinco condições não mudam. PR que é base de PR aberto: antes do merge a rotina troca a base das
+  camadas e mergeia com merge commit (§4.6 da nota). A condição "base `main`" não muda (pergunta 6 da nota).
+- **§3-B (executor no T3).** A frase "a rotina não despacha `implementador` nem revisor e não corrige FAIL" segue valendo
+  para a "Merge do verde"; o que deixa de ficar sem executor é a correção de FAIL, check vermelho e conflito, que passa à
+  rotina "Correção de PR". A "Merge do verde" ganha as rodadas das 14:00 e 16:00, cria a pergunta do lote, lista passo e
+  responsável de todo PR e a lista "consertar ou fechar". Para a base com camada, a única edição de PR que ela pode fazer é
+  `gh pr edit --base` nas camadas. O órfão continua sem merge.
+- **Teto do dia (OPS-007 item 7).** A tentativa de correção de PR conta nas 8 sessões.
