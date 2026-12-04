@@ -695,6 +695,55 @@ jobs:
           git fetch --no-tags origin "refs/heads/${BASE_REF}"
           node harness/gates/diff-coverage.mjs --base FETCH_HEAD --server coverage-shards
 
+  # Teste novo rodado 3 vezes com semente e relógio fixos (item 8). Sem teste novo, não instala nada.
+  harness-teste-novo:
+    name: Harness – teste novo 3 vezes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    env:
+      OPENAI_API_KEY: ci-dummy-openai-key
+      JWT_SECRET: ci-dummy-jwt-secret-0123456789abcdef
+      DATABASE_URL: file:./ci.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Listar testes novos
+        id: lista
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF}"
+          fi
+          git fetch --no-tags origin "refs/heads/${BASE_REF}"
+          echo "base=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          node harness/gates/teste-novo-3x.mjs --base FETCH_HEAD --listar | tee -a "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        if: steps.lista.outputs.tem == 'true'
+        run: npm ci
+
+      - name: Generate Prisma Client
+        if: steps.lista.outputs.server == 'true'
+        working-directory: server
+        run: npx prisma generate
+
+      - name: Rodar 3 vezes
+        if: steps.lista.outputs.tem == 'true'
+        run: node harness/gates/teste-novo-3x.mjs --base "${{ steps.lista.outputs.base }}"
+
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =
   # fatia própria), este job falha SÓ quando a mudança INTRODUZ um `zinc-` novo — mesmo
