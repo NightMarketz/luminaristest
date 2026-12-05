@@ -92,9 +92,10 @@
 // Duas leituras (revisão 1 do #1529, A1): o fecho dessas unidades (`fimDaConta`, `fimDoPar`) não imita a regra de aspa do
 // bash, que decide pela aspa, crase e escape onde a conta fecha. Por isso `decidirShell` lê a linha duas vezes: a leitura
 // por unidade acima e a leitura de antes do E-1 (`leituraDeAntes`: `$((`/`((` só são conta quando o `fecho` com aspas
-// fecha em `))`, sem `$[`, `${…}` casado, subscrito nem lista como unidade), e barra se qualquer uma barrar. Assim nada
-// que a leitura de antes barrava passa. Custo: a segunda leitura roda só quando a primeira não barra e a linha tem `((`,
-// `[`, `${` ou `=(`. Não pega (igual antes do E-1): a crase dentro de `$((` no corpo de heredoc sem aspas, porque o
+// fecha em `))`, sem `$[`, `${…}` casado, subscrito, lista nem `[[ … ]]` como unidade), e barra se qualquer uma barrar.
+// Reservada escrita com escape ou aspa (`\!`, `\if`, `'do'`) é palavra comum e não abre `[[` nem conta; `[[ … ]]` como
+// unidade só existe na leitura nova (revisão 2 do #1529), então `[[ a || $x ]]` volta ao valor da base. Custo: a segunda
+// leitura roda só quando a primeira não barra e a linha tem `((`, `[`, `${` ou `=(`. Não pega (igual antes do E-1): a crase dentro de `$((` no corpo de heredoc sem aspas, porque o
 // `fecho` não pula crase; e o `<<'E'`/`<<"E"` dentro de conta, que as duas leituras tomam por heredoc.
 //
 // Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
@@ -457,7 +458,7 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   const literais = [];
   // posição em que o bash aceita atribuição (e lê `nome[` como subscrito): só reservada e atribuição antes
   const posicaoDeAtribuicao = () => !redir
-    && palavras.every((p) => ATRIBUICAO.test(p.t) || (!p.aspas && RESERVADAS.has(p.t)));
+    && palavras.every((p) => ATRIBUICAO.test(p.t) || p.reservada);
 
   // `m` marca, caractere a caractere, o que veio fora de aspas e de escape: só ali o bash expande chave e curinga
   // `l` é o texto que a palavra guarda depois de tirar aspa e escape (a substituição de verdade vira `\0`): o `$(…)` ou a
@@ -479,9 +480,15 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       if (l.split('`').length % 2 === 0) w.guardados.push(l.slice(l.lastIndexOf('`') + 1));
     }
     const atribuicao = !redir && palavras.every((p) => ATRIBUICAO.test(p.t)) && ATRIBUICAO.test(w.t);
+    // reservada só sem aspa e sem escape: o bash lê `\!`, `\if` e `'do'` como palavra comum (revisão 2 do #1529)
+    if (!w.aspas && !m.includes('0')) {
+      w.cru = true;
+      if (RESERVADAS.has(w.t)) w.reservada = true;
+    }
     const ws = bash && !atribuicao ? reescritas(w, m) : [w];
-    const abreColchete = bash && !redir && w.t === '[[' && m === '11'
-      && palavras.every((p) => !p.aspas && RESERVADAS.has(p.t));
+    // a leitura de antes do E-1 não tem `[[ … ]]` como unidade (revisão 2 do #1529)
+    const abreColchete = bash && !leituraDeAntes && !redir && w.t === '[[' && m === '11'
+      && palavras.every((p) => p.reservada);
     if (abreColchete) colchete = true;
     else if (colchete && w.t === ']]' && m === '11') colchete = false;
     if (redir) { redirs.push(...ws.map((x) => ({ ...x, op: redir }))); redir = null; } else palavras.push(...ws);
@@ -758,8 +765,8 @@ const ATRIBUICAO = /^[A-Za-z_]\w*(?:\[.*?\])?\+?=/s;
 /** Começo de comando: só palavra reservada antes, ou `for` (o `for ((…))` aritmético). */
 function posicaoDeComando(ps) {
   let n = 0;
-  while (n < ps.length && !ps[n].aspas && RESERVADAS.has(ps[n].t)) n++;
-  return n === ps.length || (n === ps.length - 1 && !ps[n].aspas && ps[n].t === 'for');
+  while (n < ps.length && ps[n].reservada) n++;
+  return n === ps.length || (n === ps.length - 1 && ps[n].cru && ps[n].t === 'for');
 }
 const MAX_CHAVES = 64;
 const MAX_SUBSTITUICOES = 64;
@@ -3135,7 +3142,7 @@ function decidirShell(comando, dialeto, ctx) {
   leituraDeAntes = true;
   try {
     const antes = lerLinha(comando, dialeto, ctx);
-    return antes && `${antes} (na leitura em que conta, \`$[\`, \`\${…}\`, subscrito e lista não são unidade)`;
+    return antes && `${antes} (na leitura em que conta, \`$[\`, \`\${…}\`, subscrito, lista e \`[[ … ]]\` não são unidade)`;
   } finally {
     leituraDeAntes = false;
   }

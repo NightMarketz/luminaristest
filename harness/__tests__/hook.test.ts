@@ -1799,3 +1799,28 @@ test('E-1 passagens (revisão 1 do #1529, A2): `yarnpkg` é o yarn, direto e pel
   assert.match(bash('yarnpkg git reset --hard') ?? '', /reset/);
   assert.match(bash('corepack yarnpkg git reset --hard') ?? '', /reset/);
 });
+
+test('E-1 passagens (revisão 2 do #1529): reservada com escape ou aspa não abre `[[`, e `[[ … ]]` fica fora da leitura de antes', () => {
+  // no bash, `\!`, `\if`, `'do'` são palavras comuns: o `[[` seguinte é argumento e `&`, `|`, `||` separam comandos
+  const formas = (cmd: string) => [`\\! [[ & ${cmd}\n]](`, `\\! [[ & ${cmd} ; echo ]]`, `\\! [[ | ${cmd} ; echo ]]`,
+    `\\if [[ || ${cmd} ; echo ]]`, `\\then [[ | ${cmd} ; echo ]]`, `\\do [[ & ${cmd} ; echo ]]`,
+    `'!' [[ & ${cmd} ; echo ]]`, `"!" [[ || ${cmd} ; echo ]]`, `'do' [[ & ${cmd} ; echo ]]`];
+  for (const cmd of [RESET, 'cat server/.env']) {
+    for (const command of formas(cmd)) {
+      assert.notEqual(bash(command), null, `sem envelope: ${command}`);
+      assert.notEqual(bash(command, IMPL), null, `com envelope: ${command}`);
+    }
+  }
+  for (const command of ['[[ -n $x ]] && echo ok', '[[ $x =~ ^(a|b)$ ]]', '[[ a < b ]]',
+    'if [[ -n $x ]]; then echo ok; fi', '! [[ -n $x ]] && echo ok', 'while [[ -n $x ]]; do x=; done']) {
+    assert.equal(bash(command), null, command);
+  }
+  // `[[` com aspas colada (`[[''`) também é palavra comum no bash
+  assert.notEqual(bash(`[['' | ${RESET} }`), null);
+  // volta ao valor da base (ef295a0fe, 2|2): na leitura de antes, `||`/`|`/`&` dentro de `[[ … ]]` separa comando e o
+  // programa seguinte vem de variável
+  for (const command of ['[[ $a == b || $c == d ]]', '[[ a || $x ]]', '[[ a | $x ]]', '[[ a & $x ]]']) {
+    assert.match(bash(command) ?? '', /variável/, `sem envelope: ${command}`);
+    assert.notEqual(bash(command, IMPL), null, `com envelope: ${command}`);
+  }
+});
