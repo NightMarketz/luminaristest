@@ -145,7 +145,8 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
 - LOTE VERMELHO para eu aprovar (os PRs que a tabela do passo 2 manda ao lote): número · título · motivo do vermelho · CI · revisor (veredito e rodada 1–3;
   "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número, no chat desta sessão:
   aqui o merge de vermelho sai com a minha frase; o item `aprovar-merge` que eu responder por escrito na fila vale para a
-  rotina "Merge do lote do dono" do T3, nas condições da emenda (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3-A). Abaixo de cada PR,
+  rotina "Merge do lote do dono" do T3, nas condições da emenda (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3-A; base `main`
+  ou `integration/*`, emenda de 04/12). Abaixo de cada PR,
   um achado por linha: id (`A` introduzido, `P` pré-existente) · `arquivo:linha` · classe · destino (corrigido ·
   estava errado · era intencional · não importava; vazio enquanto não se sabe).
 - Perguntas pendentes (se não perguntei ainda).
