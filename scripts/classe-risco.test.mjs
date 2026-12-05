@@ -514,3 +514,62 @@ test('L-141e: configuração de gate, folha (DP) e policies são vermelho de có
     'server/src/features/dpx/y.ts', 'server/scripts/outro.js', 'scripts/test-scope-guard.test.mjs'] });
   assert.equal(r.classe, 'verde', r.motivos.join('; '));
 });
+
+// `gh` falso para o modo pr, carregado por --import no processo da CLI (não há gh de mentira no PATH: execFileSync não
+// roda .cmd no Windows). O --jq é imitado só no que o caso precisa: sai o valor de cada campo que o filtro cita.
+const GH_FALSO = `
+import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+const itens = JSON.parse(process.env.GH_FALSO_ITENS);
+cp.execFileSync = (cmd, args) => {
+  if (cmd !== 'gh') throw new Error('comando inesperado: ' + cmd);
+  if (args[0] === 'pr') return JSON.stringify({ title: 'refactor: move', isDraft: false,
+    baseRefOid: 'a'.repeat(40), headRefOid: 'b'.repeat(40), url: 'https://github.com/o/r/pull/9' });
+  const i = args.indexOf('--jq');
+  if (i < 0) return JSON.stringify(itens);
+  const campos = ['filename', 'previous_filename'].filter((c) => args[i + 1].includes('.' + c));
+  return itens.flatMap((item) => campos.map((c) => item[c]).filter(Boolean)).map((v) => v + String.fromCharCode(10)).join('');
+};
+syncBuiltinESMExports();
+`;
+const modoPr = (itens) => JSON.parse(execFileSync(process.execPath,
+  ['--import', `data:text/javascript,${encodeURIComponent(GH_FALSO)}`, 'scripts/classe-risco.mjs', 'pr', '9', '--json'],
+  { cwd: RAIZ, encoding: 'utf8', env: { ...process.env, GH_FALSO_ITENS: JSON.stringify(itens) } }));
+
+test('L-71b2: no modo pr, renomear arquivo vermelho ou da lista dura para caminho verde não sai verde', () => {
+  const comum = { filename: 'my-app/features/crm/Kanban.tsx', status: 'modified' };
+  const fiscal = modoPr([comum, { filename: 'server/src/features/crm/Apuracao.ts', status: 'renamed',
+    previous_filename: 'server/src/features/accounting/services/Apuracao.ts' }]);
+  assert.equal(fiscal.classe, 'vermelho');
+  assert.equal(fiscal.revisor, true);
+  const duro = modoPr([comum, { filename: 'docs/arquivo/migration.sql', status: 'renamed',
+    previous_filename: 'server/prisma/migrations/20261110_x/migration.sql' }]);
+  assert.equal(duro.classe, 'vermelho');
+  assert.equal(duro.lote, true);
+});
+
+test('L-2f73: afrouxar ou tirar check:arch, lint ou lint:gate de server/ ou my-app/package.json é vermelho, com revisor', () => {
+  const gates = { lint: 'eslint src', 'check:arch': 'depcruise src', 'lint:gate': 'eslint . --config eslint.gate.config.mjs' };
+  for (const arquivo of ['server/package.json', 'my-app/package.json']) {
+    for (const nome of Object.keys(gates)) {
+      for (const novo of ['echo ok', undefined]) {
+        const r = classificar({ arquivos: [arquivo], pacotes: [{ arquivo, antes: pj({ scripts: gates }),
+          depois: pj({ scripts: { ...gates, [nome]: novo } }) }] });
+        assert.equal(r.classe, 'vermelho', `${arquivo} ${nome} → ${novo}`);
+        assert.equal(r.revisor, true, `${arquivo} ${nome} → ${novo}`);
+      }
+    }
+    // script que não é gate continua verde
+    const r = classificar({ arquivos: [arquivo], pacotes: [{ arquivo, antes: pj({ scripts: gates }),
+      depois: pj({ scripts: { ...gates, dev: 'next dev' } }) }] });
+    assert.equal(r.classe, 'verde', r.motivos.join('; '));
+  }
+});
+
+test('L-26af: os quatro tsconfig do typecheck são vermelho de código, com revisor', () => {
+  for (const f of ['server/tsconfig.json', 'server/tsconfig.test.json', 'my-app/tsconfig.json', 'my-app/tsconfig.vitest.json']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+  }
+});
