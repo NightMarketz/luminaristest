@@ -11,7 +11,7 @@ atualizado: "2026-12-05"
 
 **Estado:** `decided`  
 **Autorização:** dono, chat do Configurador T3, 2026-12-05 11:40: "Aprovar as 4 (Recomendado)"  
-**Depende de:** [D-2026-12-02-LINHA-DETERMINISTICA](D-2026-12-02-LINHA-DETERMINISTICA.md)  
+**Depende de:** —  
 **Desbloqueia:** a fase CF-1 do nó [HARNESS-COBERTURA-FRONT](../nos/HARNESS-COBERTURA-FRONT.md), depois que o #1523 entrar na `integration/harness`  
 
 ## De onde vem
@@ -23,40 +23,28 @@ versionado; por isso as perguntas e a resposta ficam copiadas aqui.
 
 ## As quatro perguntas, como foram feitas
 
-A primeira opção de cada item é a recomendada.
+Cópia sem alteração dos quatro itens do arquivo do turno (só o nível do título muda). A primeira opção de cada item
+é a recomendada. Os graus são os que a maestro declarou.
 
-1. **Executa da fase CF-1.** O nó e o BRIEF cobriam só planejar.
-   - (1) "executa" a CF-1, construída pelos turnos depois do #1523 mergeado (o item CF-1.6 segue o F-CF-2). Custo: as
-     duas regras bloqueiam PR do `my-app` desde o primeiro dia; o legado entra no baseline; mais uma fase na fila dos
-     turnos.
-   - (2) Responder os forks primeiro e dar um "executa" só. Custo: o front segue sem regra própria até lá.
-   - (3) Não construir agora. Custo: a L-20261204-214358-4cf7 fica parada no BRIEF.
-2. **F-CF-1, ferramenta para medir linha alterada no front.** Não há medição de linha no `my-app`; em 05/12
-   `@vitest/coverage-v8` ficou não aprovado.
-   - (a) Esperar o `dependency-auditor` da fase F e propor `@vitest/coverage-v8@5.1.1` por ele; a CF-1 não depende
-     disso. Custo: porcentagem por linha só depois da F.
-   - (b) Aprovar a dependência agora. Custo: ao menos 7 entradas novas no lockfile sem auditor; changelog e advisory à
-     mão.
-   - (c) Sem porcentagem no front: CF-2 cancelada. Custo: o gate nunca prova que a linha alterada rodou; emenda a linha
-     315 do BRIEF do programa.
-   - (d) Provedor próprio sobre a cobertura bruta do V8. Custo: troca o pool do vitest, ainda pede `v8-to-istanbul` e
-     soma código próprio.
-3. **F-CF-2, arquivo antigo sem teste tocado por um PR.** O baseline nasce com 95 arquivos sem teste direto (8
-   críticos) e 36 sem alcance; o ratchet da E-2 só cobra arquivo novo.
-   - (a) Hook e lógica: tocou linha executável, sai do baseline no mesmo PR; componente e página: só arquivo novo.
-     Custo: correção pequena num dos 95 passa a exigir o primeiro teste.
-   - (b) Todos os papéis. Custo: soma os 36 de componente e página, 10 deles páginas do CRM que pedem montar a tela.
-   - (c) Só arquivo novo. Custo: os 131 do baseline só ganham teste por iniciativa de alguém.
-4. **F-CF-3, pisos da porcentagem no front (só se houver CF-2).** O BRIEF do programa fixa 90% nos críticos e 60% no
-   front; no código da E-2, os 134 arquivos críticos do front entrariam na faixa `critico` do server.
-   - (a) Os mesmos números em duas faixas só do front (90% `my-app-critico`, 60% `my-app`), em aviso até o dono ver a
-     primeira tabela; passar a bloquear é um PR vermelho. Custo: até lá não barra; emenda a linha 314.
-   - (b) Pisos por papel desde o início (80% hook/lógica, 60% componente/página, 90% crítico). Custo: números sem
-     medição; mesma emenda.
-   - (c) Como a E-2 faria sozinha. Custo: o primeiro PR que tocar tela contábil mal coberta reprova sem ninguém ter
-     visto a medição.
+#### outro · executa da fase CF-1 (PR #1525) · aberto por Maestro harness 09:00 em 09:26 · grau verificado
+- o que travou: o nó `HARNESS-COBERTURA-FRONT` e o BRIEF cobrem só planejar; "Código, dependência e fork esperam o dono" (frontmatter do nó e linha 16 do BRIEF, head `1ecb5c8606`). Os turnos de harness cobrem HARNESS e HARNESS-LGPD; este é nó novo.
+- opções, a recomendada primeiro: (1) "executa" a CF-1, construída pelos turnos depois do #1523 mergeado (o item CF-1.6 segue o F-CF-2). Custo: as duas regras bloqueiam PR do `my-app` desde o primeiro dia; o legado entra no baseline; mais uma fase na fila dos turnos. (2) Responder os forks primeiro e dar um "executa" só. Custo: o front segue sem regra própria até lá. (3) Não construir agora. Custo: a L-20261204-214358-4cf7 fica parada no BRIEF.
+- o que destrava: a maestro pode despachar o implementador da CF-1.
 
-As contagens e medições citadas nas perguntas são do planejador (BRIEF §1 e §2.3) e não foram reconferidas pela maestro.
+#### fork · F-CF-1, ferramenta para medir linha alterada no front (PR #1525) · aberto por Maestro harness 09:00 em 09:26 · grau verificado (fork lido no BRIEF §6; medições são do planejador, não reconferidas)
+- o que travou: não há medição de linha no `my-app`; em 05/12 `@vitest/coverage-v8` ficou não aprovado e nenhuma das três opções de 04/12 foi escolhida.
+- opções, a recomendada primeiro: (a) Esperar o `dependency-auditor` da fase F e propor `@vitest/coverage-v8@5.1.1` por ele; a CF-1 não depende disso. Custo: porcentagem por linha só depois da F. (b) Aprovar a dependência agora. Custo: ao menos 7 entradas novas no lockfile sem auditor; changelog e advisory à mão. (c) Sem porcentagem no front: CF-2 cancelada. Custo: o gate nunca prova que a linha alterada rodou; emenda a linha 315 do BRIEF do programa. (d) Provedor próprio sobre a cobertura bruta do V8. Custo: troca o pool do vitest, ainda pede `v8-to-istanbul` e soma código próprio.
+- o que destrava: a fase CF-2 (com a/b).
+
+#### fork · F-CF-2, arquivo antigo sem teste tocado por um PR (PR #1525) · aberto por Maestro harness 09:00 em 09:26 · grau verificado (fork lido no BRIEF §6; contagens do planejador)
+- o que travou: o baseline nasce com 95 arquivos sem teste direto (8 críticos) e 36 sem alcance; o ratchet da E-2 só cobra arquivo novo.
+- opções, a recomendada primeiro: (a) Hook e lógica: tocou linha executável, sai do baseline no mesmo PR; componente e página: só arquivo novo. Custo: correção pequena num dos 95 passa a exigir o primeiro teste. (b) Todos os papéis. Custo: soma os 36 de componente e página, 10 deles páginas do CRM que pedem montar a tela. (c) Só arquivo novo. Custo: os 131 do baseline só ganham teste por iniciativa de alguém.
+- o que destrava: o item CF-1.6 entra (a/b) ou sai (c).
+
+#### fork · F-CF-3, pisos da porcentagem no front (só se houver CF-2) (PR #1525) · aberto por Maestro harness 09:00 em 09:26 · grau verificado (fork lido no BRIEF §6)
+- o que travou: o BRIEF do programa fixa 90% nos críticos e 60% no front (linhas 314–315); no código da E-2, os 134 arquivos críticos do front entrariam na faixa `critico` do server, a 90% somados e bloqueando; não há medição.
+- opções, a recomendada primeiro: (a) Os mesmos números em duas faixas só do front (90% `my-app-critico`, 60% `my-app`), em aviso até você ver a primeira tabela; passar a bloquear é um PR vermelho. Custo: até lá não barra; emenda a linha 314. (b) Pisos por papel desde o início (80% hook/lógica, 60% componente/página, 90% crítico). Custo: números sem medição; mesma emenda. (c) Como a E-2 faria sozinha. Custo: o primeiro PR que tocar tela contábil mal coberta reprova sem ninguém ter visto a medição.
+- o que destrava: o item CF-2.4.
 
 ## Resposta do dono (literal)
 
@@ -86,12 +74,19 @@ Registro da resposta no arquivo do turno, copiado sem alteração:
 
 - Não aprova merge de nenhum PR, inclusive o #1525 e o #1523.
 - Não aprova instalação. `@vitest/coverage-v8` segue não aprovada.
-- Não autoriza a fase CF-2 antes de o F-CF-1 se cumprir (o `dependency-auditor` da fase F existir e a dependência ser
-  proposta por ele).
-- As duas faixas do front ficam em aviso até o dono ver a primeira tabela medida. Passar a bloquear é outra decisão
-  dele, por PR vermelho que muda `FRONT_BLOQUEIA` (BRIEF §6, F-CF-3, opção (a)).
+- Não autoriza a fase CF-2 antes de o F-CF-1 se cumprir.
+- As duas faixas do front ficam em aviso até o dono ver a primeira tabela medida.
 - Não emenda o BRIEF do programa (`HARNESS-LINHA-DETERMINISTICA-brief.md`) nem `docs/plano/nos/HARNESS.md`: isso é a
   lacuna `L-20261205-121518-4219`, depois do #1523.
+
+## O que a resposta não diz (leitura do planejador, não é decisão)
+
+- Se a CF-2 precisa de um "executa" novo depois de o F-CF-1 se cumprir.
+- O que conta como "o F-CF-1 se cumprir": a dependência proposta pelo `dependency-auditor` ou aprovada pelo dono.
+- Se a troca das faixas do front de aviso para bloqueio pede resposta nova do dono. A opção (a) como foi perguntada diz
+  "passar a bloquear é um PR vermelho".
+
+Nenhum dos três é decidido aqui; voltam ao dono quando a CF-2 for a próxima fase.
 
 ## Onde a decisão está escrita
 

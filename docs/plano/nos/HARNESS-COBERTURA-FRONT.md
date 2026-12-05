@@ -17,7 +17,7 @@ registros: ["my-app/package.json", "package-lock.json", ".github/workflows/ci.ym
 ---
 # HARNESS-COBERTURA-FRONT — Regras próprias de cobertura do front (my-app)
 
-**Estado:** `planned` — CF-1 com executa do dono (05/12 11:40), espera o #1523 entrar na `integration/harness`; forks F-CF-1, F-CF-2 e F-CF-3 ratificados com a opção (a); CF-2 bloqueada até o `dependency-auditor` da fase F  
+**Estado:** `planned` — CF-1 com executa do dono (05/12 11:40), espera o #1523 entrar na integration/harness; forks F-CF-1, F-CF-2 e F-CF-3 ratificados com a opção (a); CF-2 bloqueada até o dependency-auditor da fase F  
 **Autorização:** frontmatter.
 **Desbloqueia:** —
 
