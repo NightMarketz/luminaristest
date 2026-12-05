@@ -966,6 +966,16 @@ test('revisão 1 do #1524 (rodada 2): curinga que começa por `-` também vira o
   assert.match(bash('git log --grep=foo*') ?? '', /entre aspas/);
 });
 
+test('revisão 1 do #1524 (rodada 2): `rm *.log` não é recursivo; o curinga que pode virar `-rf` diz o motivo', () => {
+  aninhadosDaRodada2();
+  // o nome que termina em `.log` não vira opção que o rm aceite (o `.` não é opção): o rm para sem apagar
+  for (const command of ['rm *.log', 'rm ./*.log', 'rm -f *.log', 'rm -- *']) assert.equal(bash(command), null, command);
+  // `*`, `*rf`, `*sive` podem virar `-rf`/`--recursive`: a mensagem diz isso e o remédio
+  for (const command of ['rm *', 'rm *rf', 'rm *sive']) {
+    assert.match(bash(command) ?? '', /rm com curinga no começo da palavra antes de `--`: o nome que a própria linha criar pode virar `-rf`, e então apagar recursivo barrado \(D3\).*`rm \.\/\*`/, command);
+  }
+});
+
 test('revisão 1 do #1524 (rodada 2): curinga que casou nomes não se prova pelo disco depois de um comando que grava na linha', () => {
   aninhadosDaRodada2();
   // `cp -r server/. harness` põe o `.env` dentro de `harness` antes do `cat harness/*` expandir

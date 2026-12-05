@@ -805,8 +805,27 @@ const GRAVADORES = new Set([...APAGAR, 'mv', 'move', 'move-item', 'cp', 'copy', 
 const PODE_SER_OPCAO = (w) => /^(?:[*?[]|-)/.test(w.curinga ?? ''); // `-*`/`--u*` casam `-rf`/`--upload-pack=x`
 const antesDoCorte = (args) => { const k = args.findIndex((w) => w.t === '--' && !w.curinga); return k < 0 ? args : args.slice(0, k); };
 
+/**
+ * Pedaço literal do fim do padrão (depois do último `*`, `?` ou `]`): o nome que o curinga casa termina nele. O `rm` do
+ * GNU para com erro, sem apagar nada, na primeira opção que não conhece; a palavra só vira opção recursiva se for um
+ * agrupamento de letras que ele conhece com `r`/`R` (`-rf`) ou um começo de `--recursive`. Fim com outro caractere
+ * (`*.log`: o `.`) não vira: `rm *.log` não é recursivo.
+ */
+function rmPodeVirarRecursivo(padrao) {
+  let corte = 0;
+  for (let i = 0; i < padrao.length; i++) {
+    if (padrao[i] === '\\') i++;
+    else if ('*?]'.includes(padrao[i])) corte = i + 1;
+  }
+  const fim = semEscape(padrao.slice(corte));
+  return /^[-dfirRIv]*$/.test(fim) || '--recursive'.includes(fim);
+}
+
+/** Curinga antes do `--` que pode virar a opção recursiva que a própria linha criou antes (`touch ./-rf; rm *`). */
+const curingaViraRecursivo = (prog, args) => antesDoCorte(args)
+  .some((w) => PODE_SER_OPCAO(w) && (prog !== 'rm' || rmPodeVirarRecursivo(w.curinga)));
+
 function ehRecursivo(prog, args, st) {
-  if (antesDoCorte(args).some(PODE_SER_OPCAO)) return true;
   return args.some(({ t }) => {
     if ((prog === 'remove-item' || prog === 'ri' || st.dialeto === 'pwsh') && t.startsWith('-')) {
       const nome = t.split(':')[0].toLowerCase();
@@ -853,7 +872,16 @@ function apagarForaDaWorktree(alvo, st) {
 }
 
 function apagar(prog, args, st) {
-  if (!ehRecursivo(prog, args, st)) return null;
+  const explicito = ehRecursivo(prog, args, st);
+  if (!explicito && !curingaViraRecursivo(prog, args)) return null;
+  const m = apagarRecursivo(prog, args, st);
+  // recursivo só porque o curinga pode virar `-rf`: a mensagem diz isso e o remédio
+  return m && !explicito
+    ? `${prog} com curinga no começo da palavra antes de \`--\`: o nome que a própria linha criar pode virar \`-rf\`, e então ${m}; escreva o caminho (\`${prog} ./*\`) ou ponha depois de \`--\``
+    : m;
+}
+
+function apagarRecursivo(prog, args, st) {
   const alvos = alvosDe(prog, args);
   if (st.alvosDeFora || alvos.length === 0) return 'apagar recursivo barrado (D3): os alvos vêm de outro comando e o hook não os vê';
   for (const alvo of alvos) {
