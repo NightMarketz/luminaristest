@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+// Cobertura das linhas alteradas (E4): 90% nos módulos críticos (harness/criticos.json), 70% no resto do server e 60% no
+// my-app fora de componente só visual (SO_VISUAL).
+//   node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards 7] [--my-app <dir>] [--raiz <repo>]
+// Os diretórios são os dos coverage-final.json (no CI, os artefatos dos shards). Linha alterada conta quando uma
+// instrução começa nela; coberta quando algum shard a executou. A conta é por faixa (soma de todos os arquivos do
+// diff), não por arquivo. Arquivo do server alterado que não aparece na cobertura reprova. Sem --my-app as linhas do
+// front são listadas como não medidas e não reprovam (o vitest ainda não gera cobertura).
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { globToRegex } from '../../scripts/paralelo.mjs';
+
+export const PISOS = { critico: 90, server: 70, 'my-app': 60 };
+
+/** Componente só visual: desenha, não decide. Fora destes caminhos o front entra na conta. */
+export const SO_VISUAL = [
+  'my-app/components/ui/**',
+  'my-app/**/icons/**',
+  'my-app/**/*Icon.tsx',
+  'my-app/**/*Skeleton.tsx',
+  'my-app/pages/_document.tsx',
+];
+
+const FORA = /(^|\/)(__tests__|__mocks__)\/|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$/;
+// o mesmo recorte do collectCoverageFrom do jest do server
+const SERVER = /^server\/src\/(?!scripts\/|types\/|server\.ts$|app\.ts$).+\.ts$/;
+const FRONT = /^my-app\/(pages|features|components|lib)\/.+\.[jt]sx?$/;
+
+const casaAlgum = (globs) => {
+  const res = globs.map(globToRegex);
+  return (caminho) => res.some((re) => re.test(caminho));
+};
+
+/** @returns {{lado:'server'|'my-app', faixa:keyof typeof PISOS} | null} */
+export function classificar(caminho, globsCriticos) {
+  if (FORA.test(caminho)) return null;
+  const lado = SERVER.test(caminho) ? 'server' : FRONT.test(caminho) ? 'my-app' : null;
+  if (!lado || (lado === 'my-app' && casaAlgum(SO_VISUAL)(caminho))) return null;
+  return { lado, faixa: casaAlgum(globsCriticos)(caminho) ? 'critico' : lado };
+}
+
+/** `git diff --unified=0` → Map(caminho → linhas somadas ou mudadas no lado novo). */
+export function linhasAlteradas(diff) {
+  const saida = new Map();
+  let caminho = null;
+  let cabecalho = false;
+  for (const linha of diff.split('\n')) {
+    if (linha.startsWith('diff --git ')) {
+      cabecalho = true;
+      caminho = null;
+    } else if (cabecalho && linha.startsWith('+++ ')) {
+      caminho = linha.startsWith('+++ b/') ? linha.slice(6).replace(/\t?\r?$/, '') : null;
+    } else if (linha.startsWith('@@ ')) {
+      cabecalho = false;
+      const m = /^@@ [^+]*\+(\d+)(?:,(\d+))? @@/.exec(linha);
+      const quantas = m[2] === undefined ? 1 : Number(m[2]);
+      if (!caminho || quantas === 0) continue;
+      const linhas = saida.get(caminho) ?? [];
+      for (let i = 0; i < quantas; i++) linhas.push(Number(m[1]) + i);
+      saida.set(caminho, linhas);
+    }
+  }
+  return saida;
+}
+
+/** Junta coverage-final.json de vários shards: Map(caminho no repo → Map(linha → alguém executou)). */
+export function linhasCobertas(relatorios, lado) {
+  const marca = `/${lado}/`;
+  const saida = new Map();
+  for (const relatorio of relatorios) {
+    for (const [chave, dado] of Object.entries(relatorio)) {
+      const absoluto = String(dado.path ?? chave).replaceAll('\\', '/');
+      const corte = absoluto.lastIndexOf(marca);
+      if (corte < 0) continue;
+      const caminho = absoluto.slice(corte + 1);
+      const linhas = saida.get(caminho) ?? new Map();
+      for (const [id, pos] of Object.entries(dado.statementMap)) {
+        const n = pos.start.line;
+        linhas.set(n, linhas.get(n) === true || dado.s[id] > 0);
+      }
+      saida.set(caminho, linhas);
+    }
+  }
+  return saida;
+}
+
+export function medir({ alteradas, globsCriticos, cobertura }) {
+  const faixas = Object.fromEntries(Object.keys(PISOS).map((f) => [f, { total: 0, cobertas: 0 }]));
+  const faltas = [];
+  const semDado = [];
+  const naoMedidos = [];
+  for (const [caminho, linhas] of alteradas) {
+    const classe = classificar(caminho, globsCriticos);
+    if (!classe) continue;
+    const dados = cobertura[classe.lado];
+    if (!dados) {
+      naoMedidos.push(caminho);
+      continue;
+    }
+    const doArquivo = dados.get(caminho);
+    if (!doArquivo) {
+      semDado.push(caminho);
+      continue;
+    }
+    const descobertas = [];
+    for (const n of linhas) {
+      if (!doArquivo.has(n)) continue;
+      faixas[classe.faixa].total++;
+      if (doArquivo.get(n)) faixas[classe.faixa].cobertas++;
+      else descobertas.push(n);
+    }
+    if (descobertas.length) faltas.push({ caminho, faixa: classe.faixa, linhas: descobertas });
+  }
+  return { faixas, faltas, semDado, naoMedidos };
+}
+
+export function julgar({ faixas, faltas, semDado, naoMedidos }) {
+  const texto = [];
+  let ok = semDado.length === 0;
+  const abaixo = new Set();
+  for (const [faixa, { total, cobertas }] of Object.entries(faixas)) {
+    if (!total) continue;
+    const pct = (cobertas / total) * 100;
+    const passa = pct >= PISOS[faixa];
+    if (!passa) {
+      ok = false;
+      abaixo.add(faixa);
+    }
+    texto.push(`${passa ? 'OK  ' : 'FAIL'} ${faixa}: ${cobertas}/${total} linhas alteradas cobertas (${pct.toFixed(1)}%, piso ${PISOS[faixa]}%)`);
+  }
+  for (const f of faltas.filter((x) => abaixo.has(x.faixa))) texto.push(`  sem teste: ${f.caminho}:${f.linhas.join(',')}`);
+  for (const c of semDado) texto.push(`FAIL sem dado de cobertura para arquivo alterado: ${c}`);
+  if (naoMedidos.length) texto.push(`PENDENTE (não mede, não reprova): ${naoMedidos.length} arquivo(s) do front sem relatório: ${naoMedidos.join(', ')}`);
+  if (!texto.length) texto.push('nenhuma linha executável alterada nas faixas medidas');
+  return { ok, texto: texto.join('\n') };
+}
+
+function relatoriosDe(dir) {
+  return readdirSync(dir, { recursive: true })
+    .filter((f) => String(f).endsWith('coverage-final.json'))
+    .map((f) => JSON.parse(readFileSync(join(dir, String(f)), 'utf8')));
+}
+
+function main(argv) {
+  const opcao = (nome) => (argv.includes(nome) ? argv[argv.indexOf(nome) + 1] : undefined);
+  const base = opcao('--base');
+  const dirServer = opcao('--server');
+  if (!base || !dirServer) {
+    console.error('uso: node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards 7] [--my-app <dir>]');
+    return 2;
+  }
+  const raiz = resolve(opcao('--raiz') ?? fileURLToPath(new URL('../..', import.meta.url)));
+  const diff = execFileSync(
+    'git',
+    ['-C', raiz, '-c', 'core.quotepath=false', 'diff', '--unified=0', '--find-renames', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', `${base}...HEAD`, '--', 'server/src', 'my-app'],
+    { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
+  );
+  const { entradas } = JSON.parse(readFileSync(new URL('../criticos.json', import.meta.url), 'utf8'));
+  const doServer = relatoriosDe(dirServer);
+  const esperados = Number(opcao('--shards') ?? 7);
+  if (doServer.length !== esperados) {
+    console.error(`diff-coverage: esperava ${esperados} coverage-final.json do server, achei ${doServer.length}`);
+    return 1;
+  }
+  const dirFront = opcao('--my-app');
+  const { ok, texto } = julgar(
+    medir({
+      alteradas: linhasAlteradas(diff),
+      globsCriticos: entradas.map((e) => e.glob),
+      cobertura: { server: linhasCobertas(doServer, 'server'), 'my-app': dirFront ? linhasCobertas(relatoriosDe(dirFront), 'my-app') : null },
+    }),
+  );
+  (ok ? console.log : console.error)(`diff-coverage (base ${base}):\n${texto}`);
+  return ok ? 0 : 1;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

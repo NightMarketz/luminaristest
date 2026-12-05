@@ -33,6 +33,35 @@ const EXPRESS = {
   message: 'Layer boundary (contrato §2): Service não importa Express (sem req/res). HTTP fica no Controller.',
 };
 
+/**
+ * Regra que aponta todo nó que casa com um dos seletores.
+ * @param {string} message
+ * @param {...string} seletores
+ */
+const proibir = (message, ...seletores) => ({
+  meta: { type: /** @type {const} */ ('problem'), schema: [] },
+  create: (/** @type {any} */ context) =>
+    Object.fromEntries(seletores.map((s) => [s, (/** @type {any} */ node) => context.report({ node, message })])),
+});
+
+const REGRAS_DE_EFEITO = {
+  rules: {
+    'sem-date-now': proibir(
+      'Date.now() só em src/lib/clock.ts: peça o instante ao relógio, para o teste poder fixá-lo.',
+      "MemberExpression[object.name='Date'][property.name='now']",
+    ),
+    'env-fora-de-config': proibir(
+      'process.env só em src/config/: leia a variável lá e importe o valor.',
+      "MemberExpression[object.name='process'][property.name='env']",
+    ),
+    'fetch-fora-de-adapter': proibir(
+      'fetch só no adapter de saída (src/lib/outboundHttp.ts): ele aplica timeout, retry e redação.',
+      "CallExpression[callee.name='fetch']",
+      'CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.name="fetch"]',
+    ),
+  },
+};
+
 export default tseslint.config(
   {
     ignores: ['dist/**', 'generated/**', 'node_modules/**', 'coverage/**', '**/*.js', '**/*.mjs'],
@@ -106,4 +135,24 @@ export default tseslint.config(
     files: ['src/**/__tests__/**/*.ts', 'src/**/*.test.ts'],
     rules: { 'no-restricted-imports': 'off', 'no-console': 'off', 'no-empty': 'off', 'no-restricted-syntax': 'off' },
   },
+  // Linha determinística, fase E-2 (D-2026-12-02-LINHA-DETERMINISTICA, E3). 'warn' porque quem bloqueia é o ratchet: ele
+  // compara as violações de cada arquivo com o baseline da regra. Limite medido: P95 das funções tocadas nos últimos
+  // 30 PRs mergeados (04/12/2026).
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.ts'],
+    rules: { complexity: ['warn', 16] },
+  },
+  // Linha determinística, fase E-2: três fronteiras de efeito, cada uma com o único lugar onde o efeito é permitido.
+  // São regras próprias (e não no-restricted-*) para não entrar na conta de dívida de camada do gate C5.
+  ...[
+    ['sem-date-now', ['src/lib/clock.ts']],
+    ['env-fora-de-config', ['src/config/**']],
+    ['fetch-fora-de-adapter', ['src/lib/outboundHttp.ts']],
+  ].map(([regra, permitido]) => ({
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.ts', .../** @type {string[]} */ (permitido)],
+    plugins: { luminaris: REGRAS_DE_EFEITO },
+    rules: { [`luminaris/${regra}`]: 'warn' },
+  })),
 );
