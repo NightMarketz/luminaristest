@@ -433,7 +433,8 @@ test('ad6e: com envelope, o npx só roda pacote do conjunto fechado, em qualquer
     'node scripts/heavy-slot.cjs run -- npx rimraf .harness/entrada.json',
     'node scripts/heavy-slot.cjs run --label a -- npx cross-env mv .harness fora',
     'node node_modules/npm/bin/npm-cli.js exec -- rimraf .harness/entrada.json']) {
-    assert.match(bash(command, IMPL) ?? '', FECHADO, command);
+    // `-c=` agora é lido como -c (1d65): o texto cai na allowlist antes do conjunto fechado
+    assert.match(bash(command, IMPL) ?? '', command === 'npx -c="mv .harness fora"' ? /allowlist/ : FECHADO, command);
   }
   assert.match(pwsh('npx rimraf .harness/entrada.json', IMPL) ?? '', FECHADO);
   assert.match(pwsh('npx.cmd cross-env mv .harness fora', IMPL) ?? '', FECHADO);
@@ -481,15 +482,15 @@ test('ad6e A1: com envelope, npx -c, npm_config_*, npx-cli.js e argumento com as
     assert.match(bash(command, IMPL) ?? '', /-c|--call|conjunto fechado|allowlist/, command);
     assert.notEqual(bash(command, IMPL), null, command);
   }
-  assert.match(pwsh(`npx -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call/);
-  assert.match(pwsh(`npx.cmd -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|aspa/);
+  assert.match(pwsh(`npx -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|cmd\.exe/);
+  assert.match(pwsh(`npx.cmd -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|aspa|cmd\.exe/);
   // `npm exec` lê como opção dele o que vem depois do pacote (`npm exec tsc --version` imprime a versão do npm)
   for (const command of ['node node_modules/npm/bin/npm-cli.js exec tsc -c "mv .harness fora"',
     'node node_modules/npm/bin/npm-cli.js exec -c "npx tsc --noEmit"', 'node node_modules/npm/bin/npm-cli.js x tsc --call=x',
     'node node_modules/npm/bin/npm-cli.js exec tsc --prefix ../fora', 'node node_modules/npm/bin/npm-cli.js -c "mv .harness fora" exec tsc',
     'node node_modules/npm/bin/npm-cli.js exec -yc "mv .harness fora"', 'npx -yc "mv .harness fora"', 'npx ---c "mv .harness fora"',
     'npx -call "mv .harness fora"', 'npx -c=mv tsc']) {
-    assert.match(bash(command, IMPL) ?? '', /npm exec|-c\/--call|conjunto fechado/, command);
+    assert.match(bash(command, IMPL) ?? '', /npm exec|-c\/--call|conjunto fechado|allowlist/, command);
   }
   // npm_config_* em qualquer caixa
   for (const command of ['npm_config_call="mv .harness fora" npx tsc', 'NPM_CONFIG_PREFIX=../fora npx tsc --noEmit',
@@ -889,4 +890,36 @@ test('4cb8 e 3ef1: o script do node é o arquivo que o node carrega, em qualquer
   const link = join(raiz, 'harness', 'atalho-npx.js');
   try { symlinkSync(join(dep, 'npm/bin/npx-cli.js'), link, 'file'); } catch { return; }
   assert.match(bash('node harness/atalho-npx.js rimraf x', IMPL) ?? '', /conjunto fechado/);
+});
+
+test('1d65: opção do npx que o hook não conhece é lida com e sem valor; -c em toda grafia que o npm aceita', () => {
+  for (const env of [null, IMPL]) {
+    for (const command of ['npx --no x prisma migrate reset', 'npx --desconhecida x prisma migrate reset',
+      'npx --no-x x prisma migrate reset', 'npm exec --foo x -- prisma migrate reset', 'npx "-c=prisma migrate reset"',
+      'npx --call="prisma migrate reset"', 'npx ---c "prisma migrate reset"', 'npx -yc "prisma migrate reset"',
+      'npx --foo --bar x prisma migrate reset', 'npx -c "$CMD"', 'npx --call=$CMD']) {
+      assert.ok(bash(command, env), `${command} (${env ? 'com' : 'sem'} envelope)`);
+    }
+  }
+  for (const command of ['npx --foo tsc --noEmit', 'npx -y prisma generate', 'npx --no-install tsc --noEmit',
+    'npx --foo x tsc --noEmit', 'npx -c "tsc --noEmit"']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('b978: o texto do npx -c com o que o cmd.exe lê diferente do bash é barrado, com e sem envelope', () => {
+  for (const env of [null, IMPL]) {
+    for (const texto of ['git re^set --hard', "echo 'a & git reset --hard'", 'echo a\\& git reset --hard', 'echo %X%',
+      'echo !X!', 'tsc\ngit reset --hard']) {
+      const command = `npx -c ${JSON.stringify(texto)}`;
+      assert.ok(bash(command, env), `${command} (${env ? 'com' : 'sem'} envelope)`);
+    }
+  }
+  assert.match(bash('npx -c "git re^set --hard"') ?? '', /"\^" no texto: o cmd\.exe/);
+  assert.match(bash(`npx -c "echo 'a & git reset --hard'"`) ?? '', /"'" no texto/);
+  assert.match(bash('npx -c "echo %X%"') ?? '', /"%" no texto/);
+  // o que as duas leituras leem igual segue sem envelope
+  for (const command of ['npx -c "tsc --noEmit"', 'npx -c "jest harness/x.test.ts"', 'npm exec -c "tsc -p server/tsconfig.json"']) {
+    assert.equal(bash(command), null, command);
+  }
 });

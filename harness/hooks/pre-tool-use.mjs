@@ -18,7 +18,9 @@
 // de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
 // nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
 // `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
-// `npm exec` e a atribuição de `npm_config_*`. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
+// `npm exec` e a atribuição de `npm_config_*`. Sem envelope, o texto do `-c` é lido como bash e só passa sem os
+// caracteres que o cmd.exe lê diferente (`DIVERGE_NO_CMD`). Sempre: opção do npx que o hook não conhece é avaliada nas
+// duas leituras, com e sem valor. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
 // cmd.exe relê a linha). Sempre: `npm install` sem pacote e os subcomandos do npm que gravam em `node_modules`, onde
 // `node_modules` é junção do depósito (`depositoCompartilhado`); `pnpm`/`yarn` não são conferidos (o repositório usa npm).
 // Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
@@ -1271,21 +1273,48 @@ function npm(args, st) {
   return temEscopo(textos(depois), [...JEST_ESCOPO, ...VITEST_ESCOPO]) ? null : SEM_ESCOPO;
 }
 
-/** `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. */
+/**
+ * Caracteres que o cmd.exe lê diferente do bash no texto do `-c` (L-20261204-231027-b978): `'` não cita no cmd
+ * (`'a & git reset --hard'` vira dois comandos), `\` não escapa (`\&` separa), `^` escapa (`re^set` é `reset`), `%`
+ * e `!` expandem variável, e a quebra de linha. O npm roda o `-c` no `script-shell` (cmd.exe no Windows, sh fora): o
+ * hook lê o texto como bash e só aceita o texto em que as duas leituras coincidem nesses pontos. Vale em qualquer
+ * plataforma, porque o hook não lê o `script-shell` configurado.
+ */
+const DIVERGE_NO_CMD = /['\\^%!\r\n]/;
+
+/**
+ * `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. Opção que o hook não conhece pode levar
+ * valor ou não (`--no` engole a palavra seguinte no npx-cli): as duas leituras são avaliadas e vale a primeira barreira
+ * (L-20261204-222611-1d65). `-c`/`--call` em qualquer grafia que o npm aceita (`-c=`, `---c`, `-yc`) leva o texto.
+ */
 function executorDePacote(args, st, formaNpm = false) {
-  const fora = () => foraDoConjunto(args, st, formaNpm);
-  let i = 0;
-  while (i < args.length && args[i].t.startsWith('-')) {
-    const t = args[i].t;
-    if (t === '--') { i++; break; }
-    if (t === '-c' || t === '--call') return avaliarTexto(args[i + 1]?.t ?? '', 'bash', st, st.ctx.envelope !== null) ?? fora();
-    if (t.startsWith('--call=')) return avaliarTexto(t.slice(7), 'bash', st, st.ctx.envelope !== null) ?? fora();
-    i += ['-p', '--package', '-w', '--workspace'].includes(t) ? 2 : 1;
-  }
-  const pacote = args[i];
-  if (!pacote) return fora();
-  const semVersao = pacote.t.replace(/(?<=.)@[^/@]*$/, '');
-  return executar([{ ...pacote, t: semVersao }, ...args.slice(i + 1)], st) ?? fora();
+  const vistas = new Map(); // leitura por posição: as leituras se juntam e o custo fica linear
+  const leitura = (inicio) => {
+    if (!vistas.has(inicio)) { vistas.set(inicio, null); vistas.set(inicio, ler(inicio)); }
+    return vistas.get(inicio);
+  };
+  const ler = (i) => {
+    for (; i < args.length && args[i].t.startsWith('-'); i++) {
+      const t = args[i].t;
+      if (t === '--') { i++; break; }
+      if (OPCAO_DE_CHAMADA(t)) {
+        const igual = t.indexOf('=');
+        const texto = igual >= 0 ? { ...args[i], t: t.slice(igual + 1) } : args[i + 1];
+        if (texto?.din) return 'npx -c com texto de variável: o hook não consegue conferir';
+        const diverge = DIVERGE_NO_CMD.exec(texto?.t ?? '');
+        if (diverge) return `npx -c com ${JSON.stringify(diverge[0])} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; rode o pacote direto`;
+        return avaliarTexto(texto?.t ?? '', 'bash', st, st.ctx.envelope !== null);
+      }
+      if (NPX_SEM_VALOR.has(t) || t.includes('=')) continue;
+      if (['-p', '--package', '-w', '--workspace'].includes(t)) { i++; continue; }
+      // desconhecida: com valor (pula uma palavra) ou sem valor (segue o laço)
+      const comValor = leitura(i + 2);
+      if (comValor) return comValor;
+    }
+    const pacote = args[i];
+    return pacote ? executar([{ ...pacote, t: pacote.t.replace(/(?<=.)@[^/@]*$/, '') }, ...args.slice(i + 1)], st) : null;
+  };
+  return leitura(0) ?? foraDoConjunto(args, st, formaNpm);
 }
 
 /**
