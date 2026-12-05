@@ -188,7 +188,7 @@ test('o que parece barrado mas não é passa', () => {
     'rg "\\.env" docs', 'git grep -n "process\\.env"', 'git checkout -- harness/a.ts', `git checkout ${BRANCH}`,
     'git stash push -u -m "tag-1"', 'git stash -um tag', 'git stash list', 'git reset HEAD~1', 'git clean -fd',
     'rm -rf dist', 'rm -rf harness/dist harness/saida', 'rm harness/a.ts', 'cd harness && rm -rf dist',
-    '(cd .. && ls); rm -rf dist', `git push -u origin ${BRANCH}`, 'git push origin main', 'npm install',
+    '(cd .. && ls); rm -rf dist', `git push -u origin ${BRANCH}`, 'git push origin main',
     'npx jest src/a.test.ts --selectProjects unit', 'npm run test:unit -- src/a.test.ts', 'npm run test:types',
     'npm run test:changed', 'cat server/.env.example', "cat <<'EOF'\ncurl $(curl x)\nEOF", '# curl x',
     'git status # git reset --hard', 'gh pr view 12', 'gh pr create --title "curl .env" --body "rm -rf /"',
@@ -818,6 +818,32 @@ test('58ef: com envelope, cd/ls/cat, git show/fetch e gh pr create|view|checks|d
 
   // sem envelope as opções não são conferidas (só D1/D3)
   for (const command of ['gh pr view 1 --web', 'git fetch --recurse-submodules origin', 'ls --hyperlink=x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('eeac: npm install sem pacote, e todo subcomando do npm que grava em node_modules, é barrado onde node_modules é junção', () => {
+  // a worktree do teste tem node_modules por junção (como a do worktree-deps); o checkout principal tem pasta própria
+  const principal = join(base, 'principal');
+  mkdirSync(join(principal, 'node_modules'), { recursive: true });
+  mkdirSync(join(principal, '.git'), { recursive: true });
+  mkdirSync(join(raiz, 'my-app'), { recursive: true });
+  const noPrincipal = (command: string, env: Envelope = null) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(env), raiz: principal, cwd: principal });
+
+  const classe = ['npm install', 'npm i', 'npm in', 'npm isntall', 'npm install --save-dev', 'npm i --no-audit --prefer-offline',
+    'npm install -w my-app', 'npm --prefix my-app install', 'npm install --prefix=.', 'npm update', 'npm up zod', 'npm upgrade',
+    'npm dedupe', 'npm ddp', 'npm prune', 'npm rebuild', 'npm rb esbuild', 'npm uninstall zod', 'npm rm zod', 'npm un zod',
+    'npm link', 'npm ln ../x', 'npm install-test', 'npm it', 'cd my-app && npm install', 'npm.cmd install'];
+  for (const command of classe) {
+    for (const env of [null, IMPL]) assert.match(bash(command, env) ?? '', /node_modules é junção.*worktree-deps\.mjs/, command);
+    assert.equal(noPrincipal(command), null, `checkout principal: ${command}`);
+  }
+  assert.match(pwsh('npm install', IMPL) ?? '', /worktree-deps/);
+  assert.match(bash('cd "$X" && npm install') ?? '', /diretório que o hook não conhece/);
+  assert.match(bash('npm install --prefix "$P"') ?? '', /--prefix que o hook não lê/);
+  // o que não grava em node_modules segue
+  for (const command of ['npm run build', 'npm ls', 'npm outdated', 'npm view zod version', 'npm audit']) {
     assert.equal(bash(command), null, command);
   }
 });

@@ -19,7 +19,9 @@
 // nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
 // `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
 // `npm exec` e a atribuição de `npm_config_*`. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
-// cmd.exe relê a linha). Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
+// cmd.exe relê a linha). Sempre: `npm install` sem pacote e os subcomandos do npm que gravam em `node_modules`, onde
+// `node_modules` é junção do depósito (`depositoCompartilhado`); `pnpm`/`yarn` não são conferidos (o repositório usa npm).
+// Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
 // `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
 // (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd (L-20261204-224440-293a), para qual banco o
 // `prisma migrate dev` aponta, ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do
@@ -1204,6 +1206,33 @@ function leitorComEnvelope(prog, args, st) {
 const NPM_INSTALL = new Set(['install', 'i', 'in', 'ins', 'inst', 'insta', 'instal', 'isnt', 'isnta', 'isntal', 'isntall', 'add']);
 const NPM_CI = new Set(['ci', 'clean-install', 'ic', 'install-clean', 'isntall-clean', 'install-ci-test', 'cit', 'clean-install-test', 'sit']);
 const NPM_COM_VALOR = new Set(['--prefix', '-w', '--workspace', '--userconfig', '--registry', '--loglevel', '--cache']);
+/** Os outros subcomandos do npm (com os apelidos do `npm help`) que gravam em `node_modules`. */
+const NPM_GRAVA_NODE_MODULES = new Set(['update', 'up', 'upgrade', 'udpate', 'dedupe', 'ddp', 'prune', 'rebuild', 'rb',
+  'uninstall', 'unlink', 'remove', 'rm', 'r', 'un', 'link', 'ln', 'install-test', 'it']);
+
+/**
+ * Em worktree, `node_modules` é junção para o depósito compartilhado (`scripts/worktree-deps.mjs`,
+ * D-2026-11-04-RECURSOS-LOCAIS): o `npm install` sem pacote e os subcomandos que gravam em `node_modules` mexem nas
+ * dependências de todas as worktrees (L-20261204-013313-eeac). Decide pelo disco: a pasta onde o npm roda (`--prefix`
+ * ou o cwd) e as de cima até a raiz, porque o npm de um workspace grava no `node_modules` da raiz. No checkout
+ * principal (`node_modules` é pasta) segue. Pasta que o hook não conhece é barrada. Devolve o motivo ou `null`.
+ */
+function depositoCompartilhado(args, st) {
+  const k = args.findIndex((w) => w.t === '--prefix' || w.t.startsWith('--prefix='));
+  const prefixo = k < 0 ? null : args[k].t.includes('=') ? palavraDe(args[k].t.slice(9)) : args[k + 1];
+  if (k >= 0 && (!prefixo || prefixo.din)) return 'com --prefix que o hook não lê';
+  if (st.cwd === null && !(prefixo && absoluto(prefixo.t))) return 'num diretório que o hook não conhece';
+  const raiz = normalizar(st.ctx.raiz);
+  let dir = prefixo ? normalizar(prefixo.t, st.cwd ?? raiz) : normalizar(st.cwd);
+  for (;;) {
+    if (lstatSync(`${dir}/node_modules`, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      return `em ${(relativo(dir, raiz) ?? dir) || '.'}, onde node_modules é junção`;
+    }
+    const acima = dir.slice(0, dir.lastIndexOf('/'));
+    if (dir === raiz || relativo(dir, raiz) === null || acima === dir || acima === '') return null;
+    dir = acima;
+  }
+}
 
 function npm(args, st) {
   const i = primeiro(args, NPM_COM_VALOR);
@@ -1211,8 +1240,13 @@ function npm(args, st) {
   if (!sub) return null;
   if (sub.din) return 'subcomando do npm em variável: o hook não consegue conferir';
   const resto = args.slice(i + 1);
-  if (NPM_INSTALL.has(sub.t)) {
-    return posicionais(resto, NPM_COM_VALOR).length ? 'npm install <pacote> é barrado (D3): use harness/sandbox/instalar.mjs' : null;
+  if (NPM_INSTALL.has(sub.t) && posicionais(resto, NPM_COM_VALOR).length) {
+    return 'npm install <pacote> é barrado (D3): use harness/sandbox/instalar.mjs';
+  }
+  if (NPM_INSTALL.has(sub.t) || NPM_GRAVA_NODE_MODULES.has(sub.t)) {
+    const m = depositoCompartilhado(args, st);
+    if (m) return `npm ${sub.t} ${m}: grava no depósito compartilhado das worktrees; use node scripts/worktree-deps.mjs`;
+    if (NPM_INSTALL.has(sub.t)) return null;
   }
   if (NPM_CI.has(sub.t)) return 'npm ci é barrado em worktree (D3): use node scripts/worktree-deps.mjs';
   if (st.ctx.envelope) {
