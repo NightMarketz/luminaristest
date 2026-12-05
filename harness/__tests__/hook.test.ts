@@ -1584,7 +1584,9 @@ test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só �
     `if [[ ${S} -eq 1 ]]; then :; fi`, `echo ok && [[ ${S} -eq 1 ]]`, `declare -i x='$(${RESET})'`, `local x='$(${RESET})'`,
     `export x='$(${RESET})'`, `printf -v ${S} x`, `builtin printf -v ${S} x`, `read ${S} <<< x`, `unset ${S}`, `test -v ${S}`,
     `[ -v ${S} ]`, `compgen -W '$(${RESET})'`, `trap 'echo $(${RESET})' EXIT`, `PS4='$(${RESET})' bash -xc ls`,
-    `env PS4='$(${RESET})' bash -xc ls`, `f() { let 'x=$(${RESET})'; }`, `x='$(${RESET})'; eval "$x"`, `a[$(${RESET})]=1`]) {
+    `env PS4='$(${RESET})' bash -xc ls`, `f() { let 'x=$(${RESET})'; }`, `x='$(${RESET})'; eval "$x"`, `a[$(${RESET})]=1`,
+    `[[ 1 -eq ${S} ]]`, `[[ x == y || ${S} -gt 0 ]]`, `[[ -v ${S} ]]`, `printf -v${S} x`, `read -r -t 1 ${S} <<< x`,
+    `read -p ok -- ${S} <<< x`, `read -ra ${S} <<< x`, `test -R ${S}`]) {
     for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
   }
   // argumento comum entre aspas simples entra no programa como texto: passa sem envelope e, com envelope, como na base
@@ -1595,7 +1597,11 @@ test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só �
   for (const command of comuns) {
     for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
   }
-  for (const command of ["echo 'nunca `git reset --hard`'", "grep -n '$(git reset --hard' notas.txt"]) {
+  // formato do printf, prompt do read e comparação de texto do test/`[[` não voltam ao bash (sondado com touch)
+  for (const command of ["echo 'nunca `git reset --hard`'", "grep -n '$(git reset --hard' notas.txt",
+    "printf '%s\\n' 'doc: $(git reset --hard)'", "printf 'doc: `git reset --hard`\\n'", `printf '%d' ${S}`,
+    "[ \"$a\" = '$(git reset --hard)' ]", "test \"$a\" != '$(git reset --hard)'", `[ ${S} -eq 1 ]`,
+    "[[ $a == '$(git reset --hard)' ]]", "read -p 'rodar $(git reset --hard)? ' r", "read -r -d '$(git reset --hard)' r"]) {
     assert.equal(bash(command), null, command);
   }
 });

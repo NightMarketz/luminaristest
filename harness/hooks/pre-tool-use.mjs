@@ -94,9 +94,12 @@
 // tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
 // também como comando, com D1 e D3 (`guardadoQueRoda`), porque conta, subscrito, `${!x}`, `${x@P}` e `eval` o rodam; o
 // `x+=` soma ao valor conhecido antes de ler. Só onde o texto chega ao bash de novo (`palavrasQueReavaliam`): a
-// atribuição da frente e a de `env`, e todo argumento de `let`, `declare`/`local`/`export`…, `printf`, `read`, `unset`,
-// `test`/`[`/`[[`, `eval`, `trap`, `compgen`… ou de programa vindo de variável. Argumento comum (`git commit -m '…$(x)…'`,
-// `node -e '…`${x}`…'`) entra no programa como texto e não é lido.
+// atribuição da frente e a de `env`, todo argumento de `let`, `declare`/`local`/`export`…, `unset`, `eval`, `trap`,
+// `compgen`… ou de programa vindo de variável, e em `printf`/`read`/`test`/`[`/`[[` só o que volta (`argumentosRelidos`:
+// nome do `-v`, nomes do `read`, operando de `-v`/`-R`, lados de `-eq`…`-ge` no `[[`). Argumento comum (`git commit -m
+// '…$(x)…'`, `node -e '…`${x}`…'`, formato do printf, prompt do read, comparação de texto) entra como texto e não é lido.
+// Custo: o hook não segue a variável até o uso, então a atribuição (também por `export`/`local`/`declare`) que guarda
+// entre aspas simples um `$(…)`/crase com comando barrado por D1/D3 é barrada mesmo que o valor só vá a argumento comum (`m='…`git reset --hard`…'; git commit -m "$m"`): escreva o texto direto no argumento.
 // Com envelope, além do `((`/`$[` acima: `${` só na forma sem conta (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`,
 // parâmetro especial, `${nome:-…}` e os outros operadores de padrão/troca/caixa), no texto cru, também entre aspas
 // dupla, em comentário e em heredoc; fora só o miolo de aspa simples de argumento comum (`trechosLiterais`: `node -e
@@ -2695,6 +2698,45 @@ function guardadoQueRoda(s, st) {
 const REAVALIA_ARGUMENTO = new Set(['let', 'declare', 'typeset', 'local', 'export', 'readonly', 'printf', 'read', 'mapfile',
   'readarray', 'unset', 'test', '[', '[[', 'shift', 'eval', 'trap', 'alias', 'getopts', 'wait', 'compgen', 'complete']);
 
+const CONTA_DO_COLCHETE = new Set(['-eq', '-ne', '-lt', '-le', '-gt', '-ge']);
+/**
+ * Em `printf`, `read`, `test`/`[` e `[[` só alguns argumentos voltam ao bash (sondado com `touch` em pasta temporária):
+ * o nome do `-v` do printf, os nomes do `read` (não o texto de `-p`/`-d`/`-t`…), o operando de `-v`/`-R` do test e,
+ * no `[[`, também os dois lados de `-eq`…`-ge` (conta). Formato, prompt e comparação de texto não são relidos.
+ * Devolve null para os demais builtins (todos os argumentos contam).
+ */
+function argumentosRelidos(nome, args) {
+  const out = [];
+  if (nome === 'printf') {
+    for (let k = 0; k < args.length && /^-./.test(args[k].t) && args[k].t !== '--'; k++) {
+      if (args[k].t === '-v') out.push(args[++k]);
+      else if (/^-v./.test(args[k].t)) out.push(args[k]);
+    }
+    return out.filter(Boolean);
+  }
+  if (nome === 'read') {
+    let k = 0;
+    for (; k < args.length && /^-./.test(args[k].t); k++) {
+      if (args[k].t === '--') { k++; break; }
+      const letras = args[k].t.slice(1);
+      const j = [...letras].findIndex((c) => 'adinNptu'.includes(c));
+      if (j < 0) continue;
+      if (j < letras.length - 1) { if (letras[j] === 'a') out.push(args[k]); continue; }
+      if (letras[j] === 'a') out.push(args[k + 1]);
+      k++;
+    }
+    return [...out, ...args.slice(k)].filter(Boolean);
+  }
+  if (nome === 'test' || nome === '[' || nome === '[[') {
+    args.forEach((w, k) => {
+      if ((w.t === '-v' || w.t === '-R') && args[k + 1]) out.push(args[k + 1]);
+      if (nome === '[[' && CONTA_DO_COLCHETE.has(w.t)) out.push(...[args[k - 1], args[k + 1]].filter(Boolean));
+    });
+    return out;
+  }
+  return null;
+}
+
 /**
  * Palavras cujo texto guardado o bash reavalia: a atribuição da frente (e as de `env`) e todos os
  * argumentos de um builtin de REAVALIA_ARGUMENTO ou de programa que vem de variável. Argumento comum (`git commit -m
@@ -2707,6 +2749,8 @@ function palavrasQueReavaliam(palavras) {
     while (/^-/.test(palavras[i + 1]?.t ?? '')) i++;
   }
   const cabeca = palavras[i];
+  const so = cabeca && !cabeca.din ? argumentosRelidos(nomeDe(cabeca.t), palavras.slice(i + 1)) : null;
+  if (so) return [...palavras.slice(0, i), ...so];
   if (cabeca && (cabeca.din || REAVALIA_ARGUMENTO.has(nomeDe(cabeca.t)))) return palavras;
   // `env NOME='…'` grava no ambiente do filho como o prefixo (`PS4`, `PROMPT_COMMAND` são reavaliados pelo bash filho)
   if (cabeca && nomeDe(cabeca.t) === 'env') return [...palavras.slice(0, i), ...palavras.slice(i).filter((w) => ATRIBUICAO.test(w.t))];
