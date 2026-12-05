@@ -942,3 +942,67 @@ test('c61a: git clone -c/--config passa pela mesma regra do git -c, com e sem en
     assert.equal(bash(command), null, command);
   }
 });
+
+test('5974: mudança persistente de ambiente ou do registro é barrada, com e sem envelope', () => {
+  const persistentesPwsh = [
+    "[Environment]::SetEnvironmentVariable('PATH', 'C:\\x', 'User')",
+    '[System.Environment]::SetEnvironmentVariable("GIT_DIR", "x", "Machine")',
+    "[Environment]::SetEnvironmentVariable('X', 'y', [EnvironmentVariableTarget]::User)",
+    "[Environment]::SetEnvironmentVariable('X', 'y', [System.EnvironmentVariableTarget]::Machine)",
+    "[Environment]::SetEnvironmentVariable('X', $v, 1)",
+    "[Environment]::SetEnvironmentVariable('X', 'y', $alvo)",
+    "[Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\\Environment', 'X', 'y')",
+    "[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Default')",
+    'Set-ItemProperty -Path HKCU:\\Environment -Name X -Value y',
+    "Set-ItemProperty 'HKCU:\\Environment' X y",
+    'New-ItemProperty -Path:HKLM:\\Software\\X -Name Y -Value 1',
+    'Remove-ItemProperty HKCU:\\Environment X',
+    'sp HKCU:\\Environment X y',
+    'New-Item -Path HKCU:\\Software\\Classes\\ms-settings\\shell\\open\\command -Force',
+    'Remove-Item -Recurse Registry::HKEY_CURRENT_USER\\Software\\X',
+    'ni Microsoft.PowerShell.Core\\Registry::HKCU\\Software\\X',
+    'Set-Location HKCU:\\Environment; Set-ItemProperty . X y',
+    'cd HKLM:',
+    'New-PSDrive -Name R -PSProvider Registry -Root HKEY_USERS',
+    'Set-ItemProperty -Path $p -Name X -Value y',
+    'Set-ItemProperty -Name X -Value y $p',
+    'Set-ItemProperty -Path:$p -Name X -Value y',
+    'setx PATH C:\\x',
+    'setx.exe GIT_DIR x /M',
+    'reg add HKCU\\Environment /v X /d y /f',
+    'reg.exe delete HKCU\\Software\\X /f',
+    'reg import x.reg',
+    'reg load HKU\\T x.dat',
+    'reg restore HKCU\\Software\\X x.hiv',
+    'reg copy HKCU\\A HKCU\\B',
+    'reg $sub HKCU\\X',
+    'cmd /c reg add HKCU\\Environment /v X /d y',
+  ];
+  const persistentesBash = ['setx PATH x', 'reg add HKCU\\\\Environment //v X //d y', 'cmd //c "setx X y"',
+    'powershell -Command "Set-ItemProperty HKCU:\\\\Environment X y"',
+    "pwsh -c \"[Environment]::SetEnvironmentVariable('X','y','User')\""];
+  for (const env of [null, IMPL]) {
+    for (const c of persistentesPwsh) assert.ok(pwsh(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+    for (const c of persistentesBash) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+  }
+  assert.match(pwsh("[Environment]::SetEnvironmentVariable('PATH', 'C:\\x', 'User')") ?? '', /persistente/);
+  assert.match(pwsh('reg add HKCU\\Environment /v X /d y') ?? '', /registro do Windows/);
+  assert.match(pwsh('setx PATH x') ?? '', /persistente/);
+  // alvo Process (o padrão), leitura do registro e caminho de arquivo seguem sem envelope
+  for (const c of [
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y')",
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y', 'Process')",
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y', [EnvironmentVariableTarget]::Process)",
+    'Get-ItemProperty HKCU:\\Environment',
+    'gp HKLM:\\Software\\X',
+    'Get-ChildItem HKCU:\\Software',
+    'Test-Path HKCU:\\Software\\X',
+    'reg query HKCU\\Environment',
+    'reg export HKCU\\Software\\X x.reg',
+    'Set-ItemProperty -Path .\\a.txt -Name IsReadOnly -Value $false',
+    "Write-Output 'HKCU:\\Environment'",
+  ]) {
+    assert.equal(pwsh(c), null, c);
+  }
+  assert.equal(bash('echo HKCU:/Environment'), null);
+});

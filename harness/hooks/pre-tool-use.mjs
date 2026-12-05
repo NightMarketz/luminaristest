@@ -28,7 +28,16 @@
 // (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd num `.cmd` chamado direto (no heavy-slot, o próprio
 // script recusa `"`, `%`, `!` e quebra de linha quando o alvo não é `.exe`: L-20261204-224440-293a), para qual banco o
 // `prisma migrate dev` aponta, ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do
-// Windows e API .NET chamada do PowerShell. Isolamento de verdade é o container do item 7.
+// Windows e API .NET chamada do PowerShell (fora `[Environment]::SetEnvironmentVariable` e `[Registry]`, abaixo).
+// Isolamento de verdade é o container do item 7.
+//
+// Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
+// `reg` fora de query/compare/export, `SetEnvironmentVariable` com alvo que não é Process, `[Registry]`/`[RegistryKey]`
+// do .NET, cmdlet de item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e
+// `New-PSDrive` do provedor Registry. Não pega: arquivo de perfil do shell (`~/.bashrc`, `$PROFILE`; com envelope cai
+// no escopo de escrita, sem envelope passa), `wmic`, caminho do registro montado em variável nos cmdlets de item
+// (`$p='HKCU:\x'; New-Item $p`), o tipo .NET por variável (`$t=[type]'Microsoft.Win32.Registry'`) e COM
+// (`WScript.Shell` RegWrite).
 //
 // Sem envelope, passam (medido com o hook como processo, só o texto): `GIT_DIR=`, `GIT_COMMON_DIR=`, `GIT_WORK_TREE=`
 // (prefixo, `export` ou `$env:`), `git --git-dir`, `git -C <pasta fora da worktree>` e `PATH=<pasta>:$PATH`. Apontados
@@ -856,15 +865,69 @@ function ambientePorComando(prog, args, st) {
   return ambiente(nome, valor ?? null, st);
 }
 
+const ALVO_DO_PROCESSO = /^(?:'process'|"process"|\[\s*(?:System\.)?EnvironmentVariableTarget\s*\]\s*::\s*Process|0)$/i;
+const REGISTRO = 'grava no registro do Windows (ambiente persistente, associação de programa, execução automática): barrado';
+// cmdlets que só leem um caminho do registro; qualquer outro com caminho do registro é barrado (inclusive
+// `Set-Location HKCU:`, que faria o caminho relativo seguinte cair no registro)
+const LEITOR_DO_REGISTRO = new Set(['get-item', 'gi', 'get-itemproperty', 'gp', 'get-itempropertyvalue', 'gpv',
+  'get-childitem', 'gci', 'ls', 'dir', 'test-path', 'resolve-path', 'rvpa', 'get-acl']);
+const CAMINHO_DO_REGISTRO = /^(?:-\w+:)?(?:HK(?:CU|LM|CR|U|CC)|HKEY_\w+)(?::|\\|\/|$)|Registry::/i;
+// cmdlets que recebem caminho de provedor do PowerShell (item, propriedade, local, conteúdo, ACL) e os aliases deles
+const ALIAS_DE_PROVEDOR = new Set(['si', 'ni', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir', 'cpi', 'copy', 'cp', 'mi',
+  'move', 'mv', 'rni', 'ren', 'cli', 'sl', 'cd', 'chdir', 'pushd', 'sc', 'ac', 'clc', 'ii']);
+const CMDLET_DE_PROVEDOR = (prog) =>
+  ALIAS_DE_PROVEDOR.has(prog) || PROPRIEDADE_QUE_GRAVA.has(prog)
+  || /^[a-z]+-(?:item|itemproperty|location|content|acl|childitem)$/.test(prog);
+// cmdlets de propriedade de item: no Windows, o alvo de escrita delas é o registro na prática; caminho em variável barra
+const PROPRIEDADE_QUE_GRAVA = new Set(['set-itemproperty', 'sp', 'new-itemproperty', 'remove-itemproperty', 'rp',
+  'rename-itemproperty', 'rnp', 'copy-itemproperty', 'cpp', 'move-itemproperty', 'mp', 'clear-itemproperty', 'clp']);
+
+/**
+ * Mudança persistente de ambiente ou do registro do Windows (L-20261204-…-5974), com e sem envelope: `setx`,
+ * `reg add|delete|import|load|unload|restore|copy|save` e cmdlet do PowerShell que recebe caminho do registro sem ser
+ * só leitor; `New-PSDrive` do provedor Registry. Arquivo de perfil (`~/.bashrc`, `$PROFILE`) e `wmic` ficam no resíduo
+ * declarado no cabeçalho.
+ */
+function persistente(prog, args, dialeto) {
+  if (prog === 'setx') return 'setx muda o ambiente de forma persistente (usuário/máquina): barrado';
+  if (prog === 'reg') {
+    const sub = args[0];
+    if (!sub || sub.din) return 'subcomando do reg em variável: o hook não consegue conferir';
+    return /^(?:query|compare|export|flags|\/\?|-\?)$/i.test(sub.t) ? null : `reg ${sub.t}: ${REGISTRO}`;
+  }
+  if (['new-psdrive', 'ndr', 'mount'].includes(prog) && args.some((w) => /^registry$/i.test(w.t) || w.din)) {
+    return `${prog} do provedor Registry: ${REGISTRO}`;
+  }
+  if (dialeto !== 'pwsh' || LEITOR_DO_REGISTRO.has(prog) || !CMDLET_DE_PROVEDOR(prog)) return null;
+  if (args.some((w) => CAMINHO_DO_REGISTRO.test(w.t))) return `${prog} com caminho do registro: ${REGISTRO}`;
+  // o caminho é o valor de -Path/-LiteralPath/-PSPath (ou `-Path:valor`); sem ele, qualquer palavra que não seja o
+  // valor de -Name, -NewName, -Value, -Type ou -PropertyType pode ser o caminho posicional
+  const k = args.findIndex((w) => /^-(?:literal|ps)?path(?::|$)/i.test(w.t));
+  const candidatos = k >= 0 ? [/:./.test(args[k].t.slice(1)) ? args[k] : args[k + 1]]
+    : args.filter((w, i) => !/^-(?:name|newname|value|type|propertytype)$/i.test(args[i - 1]?.t ?? ''));
+  if (PROPRIEDADE_QUE_GRAVA.has(prog) && candidatos.some((w) => w?.din && !w.aspas)) {
+    return `${prog} com caminho em variável: pode ${REGISTRO.replace('grava', 'gravar')}`;
+  }
+  return null;
+}
+
 /**
  * `[Environment]::SetEnvironmentVariable('NOME', 'valor')` do PowerShell: o parser de palavras parte a chamada, então
  * ela é lida no texto. Nome ou valor fora de aspas simples é expressão que o hook não lê (L-20261204-035015-0c3b).
  */
 function setEnvironmentVariable(texto, st) {
+  // `[Microsoft.Win32.Registry]::SetValue(…)`, `[Microsoft.Win32.RegistryKey]::OpenBaseKey(…)`: o registro pelo .NET
+  // (L-20261204-…-5974). Leitura e escrita caem juntas: o hook não separa as duas pelo texto da chamada.
+  if (/\[\s*(?:Microsoft\.Win32\.)?Registry(?:Key)?\s*\]\s*::/i.test(texto)) return REGISTRO;
   const chamada = /\[\s*(?:System\.)?Environment\s*\]\s*::\s*SetEnvironmentVariable\s*\(([^)]*)\)?/gi;
   for (const [, dentro] of texto.matchAll(chamada)) {
     const m = /^\s*(?:'(\w+)'|"(\w+)")\s*,\s*(?:'([^']*)'|"([^"$`]*)"|(.*?))\s*(?:,|$)/s.exec(dentro);
     if (!m) return 'SetEnvironmentVariable com nome que o hook não lê: barrado';
+    // 3º argumento: só o alvo Process (o padrão) fica no processo; User e Machine gravam no registro e valem para
+    // todo processo novo do usuário ou da máquina, e alvo em variável o hook não lê
+    if (m[0].trimEnd().endsWith(',') && !ALVO_DO_PROCESSO.test(dentro.slice(m[0].length).trim())) {
+      return 'SetEnvironmentVariable com alvo que não é Process muda o ambiente de forma persistente (usuário/máquina): barrado';
+    }
     const valor = m[3] ?? m[4];
     const r = ambiente(m[1] ?? m[2], valor === undefined ? null : palavraDe(valor), st);
     if (r) return r;
@@ -1571,7 +1634,7 @@ function executar(ws, st, redirs = []) {
   if ((prog === 'pnpm' || prog === 'yarn') && ['exec', 'dlx'].includes(args[0]?.t)) return executorDePacote(args.slice(1), st);
   if (prog === 'find') return segredo() ?? find(args, st);
 
-  const s = segredo() ?? ambientePorComando(prog, args, st);
+  const s = segredo() ?? ambientePorComando(prog, args, st) ?? persistente(prog, args, st.dialeto);
   if (s) return s;
   if (REDE.has(prog)) return `${prog} é barrado (D3)`;
   if (GRAVADORES.has(prog)) {
