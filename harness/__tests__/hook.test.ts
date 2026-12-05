@@ -1006,3 +1006,14 @@ test('5974: mudança persistente de ambiente ou do registro é barrada, com e se
   }
   assert.equal(bash('echo HKCU:/Environment'), null);
 });
+
+test('64e5: com envelope, opção inerte do NODE_OPTIONS passa em qualquer grafia de separador; a que carrega código não', () => {
+  for (const op of ['--max_old_space_size=4096', '--max-old_space-size=4096', '--no_warnings', '--stack_size=2000',
+    '--enable_source_maps', '--max_old_space_size=4096 --no_deprecation']) {
+    assert.equal(bash(`NODE_OPTIONS="${op}" npx tsc --noEmit`, IMPL), null, op);
+  }
+  for (const op of ['--re_quire=./x.js', '--experimental_loader=./x.mjs', '--im_port=./x.mjs', '--max_old_space_size=1 -r ./x.js',
+    '--max_old_space_size=$X']) {
+    assert.match(bash(`NODE_OPTIONS="${op}" npx tsc --noEmit`, IMPL) ?? '', /NODE_OPTIONS|barrad|express/, op);
+  }
+});

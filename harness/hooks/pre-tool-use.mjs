@@ -790,7 +790,10 @@ function ambiente(nome, valor, st) {
   // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
   if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
   if (st.ctx.envelope && /^NODE_OPTIONS$/i.test(nome)) {
-    const fora = v === null ? [] : v.split(/\s+/).filter((t) => t && !OPCAO_INERTE_DO_NODE.test(t));
+    // o node aceita `_` no lugar de `-` no nome de qualquer opção (`--max_old_space_size`): compara pelo nome com `-`
+    // (L-20261204-185017-64e5); o valor depois do `=` fica como veio
+    const nomeComHifen = (t) => t.replace(/^[^=]*/, (n) => n.replace(/_/g, '-'));
+    const fora = v === null ? [] : v.split(/\s+/).filter((t) => t && !OPCAO_INERTE_DO_NODE.test(nomeComHifen(t)));
     return v === null || fora.length
       ? `com envelope, NODE_OPTIONS só leva opção de memória e aviso; ${fora[0] ?? 'expressão'} pode carregar código: barrado`
       : null;
