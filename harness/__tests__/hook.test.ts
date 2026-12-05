@@ -966,6 +966,15 @@ test('revisão 1 do #1524 (rodada 2): curinga que começa por `-` também vira o
   assert.match(bash('git log --grep=foo*') ?? '', /entre aspas/);
 });
 
+test('revisão 1 do #1524 (rodada 2): `$((…))` e `((…))` são aritmética, não curinga; a substituição de dentro segue lida', () => {
+  aninhadosDaRodada2();
+  for (const command of ['echo $((2*3))', 'n=$((i*2)); echo $n', '((i*2))', 'echo $(( (1+2) * 3 ))']) assert.equal(bash(command), null, command);
+  for (const command of ['echo $(( 1 + $(git reset --hard) ))', 'echo $(( $(git reset --hard) * 2 ))', 'echo $((git reset --hard) )',
+    'echo $((git reset --hard); echo *)', '((i++)); git reset --hard', '(( $(git reset --hard) ))', 'echo $(( `git reset --hard` ))']) {
+    assert.match(bash(command) ?? '', /git reset --hard é barrado \(D3\)/, command);
+  }
+});
+
 test('revisão 1 do #1524 (rodada 2): `rm *.log` não é recursivo; o curinga que pode virar `-rf` diz o motivo', () => {
   aninhadosDaRodada2();
   // o nome que termina em `.log` não vira opção que o rm aceite (o `.` não é opção): o rm para sem apagar

@@ -367,6 +367,19 @@ export function analisarShell(texto, dialeto = 'bash') {
     } else if (dialeto === 'cmd' && c === '^') {
       juntar(d);
       i += 2;
+    } else if (bash && c === '$' && d === '(' && texto[i + 2] === '(' && texto[fecho(texto, i + 2, bash) + 1] === ')') {
+      // `$((…))` é aritmética, não subshell: o `*` ali é multiplicação. Só a substituição de dentro vira comando
+      // (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )` e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
+      const f = fecho(texto, i + 2, bash) + 1;
+      substituicoes(texto.slice(i + 3, f - 1), bash).forEach(sub);
+      juntar(texto.slice(i, f + 1), true);
+      i = f + 1;
+    } else if (bash && c === '(' && d === '(' && !palavra && palavras.length === 0
+      && texto[fecho(texto, i + 1, bash) + 1] === ')') {
+      // `((i*2))` no lugar do comando é aritmética: só a substituição de dentro vira comando
+      const f = fecho(texto, i + 1, bash) + 1;
+      substituicoes(texto.slice(i + 2, f - 1), bash).forEach(sub);
+      i = f + 1;
     } else if ((c === '$' && d === '(') || (bash && (c === '<' || c === '>') && d === '(')) {
       const f = fecho(texto, i + 1, bash);
       sub(texto.slice(i + 2, f));
