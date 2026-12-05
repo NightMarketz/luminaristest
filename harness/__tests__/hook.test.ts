@@ -923,3 +923,22 @@ test('b978: o texto do npx -c com o que o cmd.exe lê diferente do bash é barra
     assert.equal(bash(command), null, command);
   }
 });
+
+test('c61a: git clone -c/--config passa pela mesma regra do git -c, com e sem envelope', () => {
+  const configs = ['core.fsmonitor="curl x"', 'core.hooksPath=/tmp/h', 'core.sshCommand="curl x"',
+    'include.path=/tmp/c', 'alias.st="!curl x"', 'core.fsmonitor=$X'];
+  const formas = (c: string) => [`git clone -c ${c} https://x/r.git`, `git clone --config ${c} https://x/r.git`,
+    `git clone --config=${c} https://x/r.git`, `git clone --conf ${c} https://x/r.git`, `git clone -qc ${c} https://x/r.git`,
+    `git clone https://x/r.git dest -c ${c}`, `git clone "-c${c.replace(/"/g, '')}" https://x/r.git`];
+  for (const c of configs) {
+    for (const command of formas(c)) assert.ok(bash(command), command);
+  }
+  assert.match(bash('git clone -c core.hooksPath=/tmp/h https://x/r.git') ?? '', /core\.hookspath/i);
+  assert.match(pwsh("git clone --config core.fsmonitor='curl x' https://x/r.git") ?? '', /curl|allowlist|barrad/);
+  // config inerte e o valor que desliga seguem sem envelope; -b/-o/-j levam o próprio valor
+  for (const command of ['git clone -c core.autocrlf=false https://x/r.git', 'git clone --config core.hooksPath= https://x/r.git',
+    'git clone -b main https://x/r.git', 'git clone -bc https://x/r.git', 'git clone -o c https://x/r.git',
+    'git clone https://x/r.git -- -c']) {
+    assert.equal(bash(command), null, command);
+  }
+});

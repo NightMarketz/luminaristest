@@ -956,6 +956,10 @@ function comandosDoGit(sub, resto, st) {
     const m = templateDoGit(resto);
     if (m) return m;
   }
+  if (sub === 'clone') {
+    const m = configDoClone(resto, st);
+    if (m) return m;
+  }
   const regra = Object.hasOwn(COMANDO_EM_OPCAO, sub) ? COMANDO_EM_OPCAO[sub] : null;
   for (let k = 0; k < resto.length; k++) {
     const { t } = resto[k];
@@ -985,6 +989,33 @@ function templateDoGit(resto) {
     if (!w.t.startsWith('--') || !longa(w.t, '--template', 3)) continue;
     const valor = w.t.includes('=') ? w.t.slice(w.t.indexOf('=') + 1) : resto[k + 1]?.t;
     if (w.din || valor === undefined || valor !== '') return `git --template traz hooks de uma pasta que o hook não lê: barrado`;
+  }
+  return null;
+}
+
+/**
+ * `git clone -c|--config <chave>=<valor>` grava a config no repositório novo e o git a usa já no checkout (o
+ * `core.fsmonitor` roda): mesma regra do `git -c` (`configDaLinha`), com e sem envelope (L-20261204-164710-c61a).
+ * Vale `--config`, `--config=`, a abreviação desde `--c`, `-c` solto e no fim de um agrupamento (`-qc`, `-cX=Y`).
+ */
+const CURTA_DE_CONFIG_DO_CLONE = { letra: 'c', comValor: 'bouj' };
+
+function configDoClone(resto, st) {
+  for (let k = 0; k < resto.length; k++) {
+    const w = resto[k];
+    if (w.t === '--') break;
+    let par;
+    if (w.t.startsWith('--') && longa(w.t, '--config', 3)) {
+      par = w.t.includes('=') ? { ...w, t: w.t.slice(w.t.indexOf('=') + 1) } : resto[k + 1];
+    } else {
+      const colado = valorDaCurta(w.t, CURTA_DE_CONFIG_DO_CLONE);
+      if (colado === undefined) continue;
+      par = colado ? { ...w, t: colado } : resto[k + 1];
+    }
+    if (!par) continue;
+    if (par.din && !/=/.test(par.t)) return 'git clone -c com a config em variável: o hook não consegue conferir';
+    const m = configDaLinha(par, st);
+    if (m) return m.replace(/^git -c/, 'git clone -c');
   }
   return null;
 }
