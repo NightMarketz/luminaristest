@@ -939,8 +939,26 @@ test('revisão 1 do #1524 (rodada 2): o curinga não prova nada sobre o que a pr
     assert.equal(bash(command), null, command);
   }
   // curinga sem nome que case no disco: o D1 confere contra nomes de segredo (a linha pode criar a pasta antes)
-  assert.match(bash('cp -r server s; cat s/*') ?? '', /"s\/\*" é caminho de segredo \(D1\)/);
+  assert.match(bash('cp -r server s; cat s/*') ?? '', /"s\/\*" é curinga que o hook não leu no disco .*\(D1\)/);
   assert.equal(bash('cat harness/nada/*.ts'), null);
+});
+
+test('revisão 1 do #1524 (rodada 2): curinga que começa por `-` também vira opção, inclusive nas opções globais do git', () => {
+  aninhadosDaRodada2();
+  const barrados: [string, RegExp][] = [
+    ['touch ./--upload-pack=x; git fetch origin --u*', /vira opção/],
+    ['touch ./--exec-path=x; git --e* status', /opção global do git com curinga/],
+    ['touch ./-rf; rm -* ../outro', /própria worktree|recursiv/],
+    ['touch ./-delete; find . -d*', /vira expressão/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command) ?? '', motivo, command);
+  // a mensagem diz o conserto certo: aspas no padrão do `-name`; e o curinga que não casa nada não é chamado de segredo
+  assert.match(bash('find . -name *.ts') ?? '', /entre aspas \(`-name '\*\.ts'`\)/);
+  assert.equal(bash("find . -name '*.ts'"), null);
+  const semNome = bash('ls dist/*') ?? '';
+  assert.doesNotMatch(semNome, /é caminho de segredo/);
+  assert.match(semNome, /é curinga que o hook não leu no disco/);
+  for (const command of ['git log --oneline -5', 'rm -f harness/*.log', 'git -C harness status']) assert.equal(bash(command), null, command);
 });
 
 test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o bash os reescreve', () => {

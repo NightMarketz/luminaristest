@@ -780,9 +780,13 @@ function curingaAlcancaSegredo(padrao) {
 }
 
 function segredoNos(prog, args, st) {
-  const achado = candidatosACaminho(prog, args)
-    .find((w) => apontaSegredo(w.t, st.ctx.paths) || (w.semDisco && curingaAlcancaSegredo(w.curinga)));
-  return achado ? `"${achado.t}" é caminho de segredo (D1)` : null;
+  const candidatos = candidatosACaminho(prog, args);
+  const achado = candidatos.find((w) => apontaSegredo(w.t, st.ctx.paths));
+  if (achado) return `"${achado.t}" é caminho de segredo (D1)`;
+  const amostra = candidatos.find((w) => w.semDisco && curingaAlcancaSegredo(w.curinga));
+  return amostra
+    ? `"${amostra.t}" é curinga que o hook não leu no disco (pasta desconhecida ou sem nome que case, que a própria linha pode criar) e pode alcançar segredo (D1): escreva o nome ou filtre pela extensão`
+    : null;
 }
 
 // ───── comandos barrados (D3) ─────
@@ -796,7 +800,7 @@ const GRAVADORES = new Set([...APAGAR, 'mv', 'move', 'move-item', 'cp', 'copy', 
  * Curinga no começo da palavra, antes do `--`, pode virar a opção que a própria linha criou antes (`touch ./-rf; rm *`,
  * `touch ./--upload-pack=x; git fetch *`): o disco de antes da linha não prova que não vira.
  */
-const PODE_SER_OPCAO = (w) => /^[*?[]/.test(w.curinga ?? '');
+const PODE_SER_OPCAO = (w) => /^(?:[*?[]|-)/.test(w.curinga ?? ''); // `-*`/`--u*` casam `-rf`/`--upload-pack=x`
 const antesDoCorte = (args) => { const k = args.findIndex((w) => w.t === '--' && !w.curinga); return k < 0 ? args : args.slice(0, k); };
 
 function ehRecursivo(prog, args, st) {
@@ -932,6 +936,9 @@ function git(args, st) {
     if (m) return m;
   } else if (st.trocas.configGlobal) {
     return `${st.trocas.configGlobal} trocado antes do git aponta a config global para outro arquivo: barrado`;
+  }
+  if (args.slice(0, i).some((w) => w.curinga)) {
+    return 'opção global do git com curinga (`git --e* status`): o nome que a própria linha criar vira opção; barrado';
   }
   const sub = args[i];
   if (!sub) return null;
@@ -1949,7 +1956,7 @@ function shellFilho(prog, args, st, redirs) {
 }
 
 function find(args, st) {
-  if (args.some(PODE_SER_OPCAO)) return 'find com curinga no começo da palavra: o nome que a própria linha criar vira expressão (`-delete`, `-exec`); escreva o caminho (`./*`)';
+  if (args.some(PODE_SER_OPCAO)) return 'find com curinga no começo da palavra: o nome que a própria linha criar vira expressão (`-delete`, `-exec`); ponha o padrão entre aspas (`-name \'*.ts\'`) ou escreva o caminho (`./*`)';
   const inicio = [];
   for (const w of args) { if (/^[-(!]/.test(w.t)) break; inicio.push(w); }
   if (args.some((w) => w.t === '-delete')) {
