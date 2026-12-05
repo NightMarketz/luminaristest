@@ -19,8 +19,12 @@ try {
   process.exit(0); // fora de um checkout git: nada a fazer
 }
 
-// Workspace npm (PR-3 do MONOREPO-WORKSPACES): o worktree-deps liga as três pastas de uma vez, a partir do lockfile da raiz.
-const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules'];
+// Workspace npm (PR-3 do MONOREPO-WORKSPACES): o worktree-deps liga as pastas de uma vez, a partir do lockfile da raiz.
+// `harness/node_modules` entra quando a branch tem o harness (fase C, L-20261203-160555-8b7f): é a mesma lista do
+// worktree-deps, que a liga junto.
+const existe = (rel) => fs.lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
+const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules',
+  ...(existe('harness/package.json') ? ['harness/node_modules'] : [])];
 function avisaPastaPropria() {
   const proprias = PASTAS.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isSymbolicLink() === false);
   if (proprias.length) {
@@ -32,6 +36,17 @@ function avisaPastaPropria() {
 }
 const faltando = PASTAS.filter((p) => !fs.existsSync(path.join(root, p)));
 if (!faltando.length) {
+  // Dependências no lugar e sem os dois `.env`: só o sintético (L-20261204-040206-d1a0). Mesma condição do gerador, que
+  // só roda quando faltam os dois; com um só, o worktree-deps avisaria a cada sessão, e aqui fica calado. O `lstat`
+  // pergunta se existem, sem ler.
+  if (!existe('server/.env') && !existe('my-app/.env.local')) {
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'worktree-deps.mjs'), '--so-env'], {
+      cwd: root, encoding: 'utf8',
+    });
+    const saida = `${r.stdout ?? ''}`.trim();
+    if (r.status === 0 && saida) console.log(saida);
+    else if (r.status !== 0) console.log(`AVISO: scripts/worktree-deps.mjs --so-env falhou (exit ${r.status}); rode-o na raiz da worktree.`);
+  }
   avisaPastaPropria();
   process.exit(0);
 }
