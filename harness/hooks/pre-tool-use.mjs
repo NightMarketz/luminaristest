@@ -24,8 +24,8 @@
 // de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
 // nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
 // `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
-// `npm exec` e a atribuição de `npm_config_*`. Sem envelope, o texto do `-c` é lido como bash e só passa sem os
-// caracteres que o cmd.exe lê diferente (`DIVERGE_NO_CMD`). Sempre: opção do npx que o hook não conhece é avaliada nas
+// `npm exec` e a atribuição de `npm_config_*`. Sem envelope, o texto do `-c` é lido como bash e só passa feito só de
+// letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido). Sempre: opção do npx que o hook não conhece é avaliada nas
 // duas leituras, com e sem valor. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
 // cmd.exe relê a linha). Sempre: `npm install` sem pacote e os subcomandos do npm que gravam em `node_modules`, onde
 // `node_modules` é junção do depósito (`depositoCompartilhado`); `pnpm`/`yarn` não são conferidos (o repositório usa npm).
@@ -1408,13 +1408,15 @@ function npm(args, st) {
 }
 
 /**
- * Caracteres que o cmd.exe lê diferente do bash no texto do `-c` (L-20261204-231027-b978): `'` não cita no cmd
- * (`'a & git reset --hard'` vira dois comandos), `\` não escapa (`\&` separa), `^` escapa (`re^set` é `reset`), `%`
- * e `!` expandem variável, e a quebra de linha. O npm roda o `-c` no `script-shell` (cmd.exe no Windows, sh fora): o
- * hook lê o texto como bash e só aceita o texto em que as duas leituras coincidem nesses pontos. Vale em qualquer
- * plataforma, porque o hook não lê o `script-shell` configurado.
+ * O texto do `-c` vai ao `script-shell` do npm (cmd.exe no Windows, sh fora), e o hook o lê como bash
+ * (L-20261204-231027-b978). Só passa o texto feito dos caracteres que as duas leituras leem igual: letra, dígito,
+ * espaço e `_ . , / : = @ + -`. Todo o resto é recusado, porque cada um diverge em algum ponto: `'` e `"` citam
+ * diferente, `\` não escapa no cmd, `^` escapa só no cmd, `%`/`!` expandem só no cmd, `#` comenta só no bash
+ * (`echo x #& git reset --hard` são dois comandos no cmd), `&`, `|`, `;`, `<`, `>` e `()` separam ou agrupam diferente,
+ * `$`, `` ` ``, `*`, `?`, `[`, `{`, `~` expandem só no bash, e a quebra de linha. Vale em qualquer plataforma, porque o
+ * hook não lê o `script-shell` configurado.
  */
-const DIVERGE_NO_CMD = /['\\^%!\r\n]/;
+const MESMA_LEITURA_NO_CMD = /^[A-Za-z0-9 _.,/:=@+-]*$/;
 
 /**
  * `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. Opção que o hook não conhece pode levar
@@ -1435,8 +1437,11 @@ function executorDePacote(args, st, formaNpm = false) {
         const igual = t.indexOf('=');
         const texto = igual >= 0 ? { ...args[i], t: t.slice(igual + 1) } : args[i + 1];
         if (texto?.din) return 'npx -c com texto de variável: o hook não consegue conferir';
-        const diverge = DIVERGE_NO_CMD.exec(texto?.t ?? '');
-        if (diverge) return `npx -c com ${JSON.stringify(diverge[0])} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; rode o pacote direto`;
+        const diverge = (texto?.t ?? '').split('').find((ch) => !MESMA_LEITURA_NO_CMD.test(ch));
+        if (diverge !== undefined) {
+          return `npx -c com ${JSON.stringify(diverge)} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; `
+            + 'o -c só leva letra, dígito, espaço e _ . , / : = @ + -; rode o pacote direto';
+        }
         return avaliarTexto(texto?.t ?? '', 'bash', st, st.ctx.envelope !== null);
       }
       if (NPX_SEM_VALOR.has(t) || t.includes('=')) continue;

@@ -312,9 +312,13 @@ test('31b7: git clone|init --template traz hooks de fora e é barrado; sem o tem
 
 test('540a: com envelope, o comando que npx -c e heavy-slot rodam por dentro passa pela allowlist do papel', () => {
   // o `>` da 2ª reprodução também cai no escopo de escrita (2e51); o `echo` dentro do escopo prova a allowlist
-  assert.match(bash('npx -c "echo x > a/fora-do-escopo"', IMPL) ?? '', /allowlist|redirecionamento/);
-  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x > harness/dentro"', 'npx --call "mv .harness fora"',
-    'npx --call="mv .harness fora"', 'npx -p tsx -c "cp a .harness/x"', 'npx -c "npx tsc && mv .harness fora"',
+  // desde a revisão 1 do #1524 (b978) o `>` e o `&` já caem no conjunto permitido do -c, antes da allowlist
+  for (const command of ['npx -c "echo x > a/fora-do-escopo"', 'npx -c "echo x > harness/dentro"',
+    'npx -c "npx tsc && mv .harness fora"']) {
+    assert.match(bash(command, IMPL) ?? '', /no texto: o cmd\.exe|allowlist|redirecionamento/, command);
+  }
+  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x"', 'npx --call "mv .harness fora"',
+    'npx --call="mv .harness fora"', 'npx -p tsx -c "cp a .harness/x"',
     'node scripts/heavy-slot.cjs run --label a -- mv .harness fora', 'node scripts/heavy-slot.cjs run -- python x.py']) {
     assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
   }
@@ -968,7 +972,11 @@ test('1d65: opção do npx que o hook não conhece é lida com e sem valor; -c e
 test('b978: o texto do npx -c com o que o cmd.exe lê diferente do bash é barrado, com e sem envelope', () => {
   for (const env of [null, IMPL]) {
     for (const texto of ['git re^set --hard', "echo 'a & git reset --hard'", 'echo a\\& git reset --hard', 'echo %X%',
-      'echo !X!', 'tsc\ngit reset --hard']) {
+      'echo !X!', 'tsc\ngit reset --hard',
+      // revisão 1: o que não está no conjunto permitido, inclusive o `#` que só o bash lê como comentário
+      'echo x #& git reset --hard', 'echo x #&& prisma migrate reset', 'echo x #| git reset --hard', 'tsc & echo',
+      'tsc | more', 'tsc; echo', 'tsc > a', 'tsc < a', '(tsc)', 'echo $X', 'echo `x`', 'echo *', 'echo a?', 'echo [a]',
+      'echo {a,b}', 'echo ~', 'echo "x"', 'tsc\techo', 'tsc\recho']) {
       const command = `npx -c ${JSON.stringify(texto)}`;
       assert.ok(bash(command, env), `${command} (${env ? 'com' : 'sem'} envelope)`);
     }
@@ -976,6 +984,8 @@ test('b978: o texto do npx -c com o que o cmd.exe lê diferente do bash é barra
   assert.match(bash('npx -c "git re^set --hard"') ?? '', /"\^" no texto: o cmd\.exe/);
   assert.match(bash(`npx -c "echo 'a & git reset --hard'"`) ?? '', /"'" no texto/);
   assert.match(bash('npx -c "echo %X%"') ?? '', /"%" no texto/);
+  assert.match(bash('npx -c "echo x #& git reset --hard"') ?? '', /"#" no texto/);
+  assert.match(bash('npm exec -c "echo x #&& prisma migrate reset"') ?? '', /"#" no texto/);
   // o que as duas leituras leem igual segue sem envelope
   for (const command of ['npx -c "tsc --noEmit"', 'npx -c "jest harness/x.test.ts"', 'npm exec -c "tsc -p server/tsconfig.json"']) {
     assert.equal(bash(command), null, command);
