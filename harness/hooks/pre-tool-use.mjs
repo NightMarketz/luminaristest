@@ -1836,7 +1836,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
 
 /** Builtins que mudam o ambiente do próprio shell (a troca vale para os comandos seguintes). */
 const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'eval', 'source', '.', 'printf', 'read',
-  'mapfile', 'readarray', 'for', 'builtin', 'command', 'set']);
+  'mapfile', 'readarray', 'for', 'select', 'getopts', 'builtin', 'command', 'set']);
 
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';

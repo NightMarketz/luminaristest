@@ -1015,6 +1015,8 @@ test('5d4f: builtin que grava variável de nome em argumento passa pela regra da
     for (const c of barrados) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
   }
   assert.match(bash('declare -n r; r=GIT_PAGER') ?? '', /sem alvo/);
+  // HOME gravado por select/getopts vale para o git seguinte, como o do read
+  for (const c of ['getopts ab HOME; git log', 'select HOME in /tmp/h; do git log; done']) assert.ok(bash(c), c);
   // nome comum, expansão que só lê (`:-`) e select/getopts em nome comum seguem sem envelope
   for (const c of ['echo ${LUMI:=1} ${HOME:-x}', 'select x in a b; do echo $x; done', 'getopts ab opt', 'declare -n r=LUMI']) {
     assert.equal(bash(c), null, c);
