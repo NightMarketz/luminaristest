@@ -18,6 +18,7 @@ interface Hook {
   decidir(entrada: { tool_name: string; tool_input?: Record<string, unknown> }, ctx: Contexto): string | null;
   testeSemEscopo(runner: 'jest' | 'vitest', args: string[]): boolean;
   globParaRegex(glob: string): RegExp;
+  analisarShell(texto: string, dialeto?: string): { palavras?: { t: string; din: boolean; curinga?: string }[] }[];
 }
 
 const url = new URL('../hooks/pre-tool-use.mjs', import.meta.url);
@@ -816,6 +817,75 @@ test('3c2a (revisão 1): com envelope, cd e pushd só levam a um diretório que 
   // o Set-Location do PowerShell não lê CDPATH
   assert.equal(hook.decidir({ tool_name: 'PowerShell', tool_input: { command: 'cd -Path harness; ls' } },
     { ...ctx(IMPL), ambiente: { CDPATH: '..' } } as Contexto), null);
+});
+
+/** Repositório aninhado sem HEAD (`harness/ch`) e completo (`harness/q`), para as grafias que o bash reescreve. */
+function aninhadosDaRodada2() {
+  const ch = join(raiz, 'harness', 'ch');
+  const q = join(raiz, 'harness', 'q');
+  for (const d of ['objects', 'refs']) for (const r of [ch, q]) mkdirSync(join(r, d), { recursive: true });
+  writeFileSync(join(ch, 'config'), '[core]\n');
+  writeFileSync(join(q, 'HEAD'), 'ref: refs/heads/main\n');
+}
+
+test('revisão 1 do #1524 (rodada 2): a expansão de chave do bash é feita uma vez na palavra, e toda regra lê a palavra expandida', () => {
+  aninhadosDaRodada2();
+  const palavras = (texto: string) => hook.analisarShell(texto, 'bash').flatMap((i) => (i.palavras ?? []).map((w) => w.t));
+  assert.deepEqual(palavras('echo {01..03} {a..e..2} {3..1} x{a,b{c,d}}y {a,} {{a,b} {a}{b,c}'),
+    ['echo', '01', '02', '03', 'a', 'c', 'e', '3', '2', '1', 'xay', 'xbcy', 'xbdy', 'a', '{a', '{b', '{a}b', '{a}c']);
+  // o que o bash não expande: chave citada ou escapada, `{}`, `{x}`, `${…}` e a atribuição
+  assert.deepEqual(palavras(`echo '{a,b}' "{c,d}" \\{e,f} {} HEAD@{1} \${A:-b,c} {x..}`),
+    ['echo', '{a,b}', '{c,d}', '{e,f}', '{}', 'HEAD@{1}', '${A:-b,c}', '{x..}']);
+  assert.deepEqual(palavras('A=x{a,b} git log'), ['A=x{a,b}', 'git', 'log']);
+  // expansão grande demais fica em variável (o hook não lê)
+  assert.equal(hook.analisarShell('echo {1..100000}', 'bash')[0]?.palavras?.[1]?.din, true);
+
+  // com envelope: redirecionamento, git -C, D1 em argumento, rev:caminho e --body-file/-F
+  const comEnvelope: [string, RegExp][] = [
+    ['git log -1 --format=x > harness/ch/HE{A..A}D && git -C harness/ch status', /HEAD, que torna a pasta/],
+    ['git log -1 --format=x > harness/ch/.gi{t..t} && git -C harness/ch status', /dentro de um \.git/],
+    ['git log -1 --format=x > harness/ch/{HEAD,}', /HEAD, que torna a pasta/],
+    ['git -C harness/{q..q} status', /harness\/q é outro repositório/],
+    ['git -C harness/{q,} status', /harness\/q é outro repositório/],
+    ['cat server/.en{v..v}', /segredo \(D1\)/],
+    ['git show HEAD:server/.en{v..v}', /segredo \(D1\)/],
+    ['gh pr create --draft --title t --body-file server/.en{v..v}', /segredo \(D1\)/],
+    ['git commit -F server/.en{v..v}', /segredo \(D1\)/],
+  ];
+  for (const [command, motivo] of comEnvelope) assert.match(bash(command, IMPL) ?? '', motivo, command);
+  // sem envelope: D1, flags do D3 e o nome do programa
+  const semEnvelope: [string, RegExp][] = [
+    ['cat server/.en{v..v}', /segredo \(D1\)/], ['ca{t,} server/.env', /segredo \(D1\)/],
+    ['git push --forc{e..e}', /D3/], ['git push -{f,}', /D3/], ['git push origin {+,}HEAD:main', /D3/], ['{git,push,--force}', /D3/],
+    ['git reset --har{d..d}', /D3/], ['git reset --{hard,}', /D3/], ['git clean -f{d,x,}', /D3/], ['rm -r{f..f} .', /D3/],
+  ];
+  for (const [command, motivo] of semEnvelope) assert.match(bash(command) ?? '', motivo, command);
+  // o que o bash não expande continua passando
+  for (const command of ['git log --oneline HEAD@{1}', 'git diff stash@{0}', 'git -C harness status', 'git status']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  for (const command of ['git log --oneline HEAD@{1}', 'git diff stash@{0}', 'find . -name x -exec echo {} ;',
+    'echo ${HOME} ${A:-b,c}', `echo '{a,b}' "{c,d}"`, 'rm -r{f..f} harness/tmp']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o bash os reescreve', () => {
+  aninhadosDaRodada2();
+  const palavras = (texto: string) => hook.analisarShell(texto, 'bash').flatMap((i) => (i.palavras ?? []).map((w) => `${w.t}${w.din ? '^' : ''}`));
+  assert.deepEqual(palavras(String.raw`echo $'a\x41\101é\n' $"b" ~ ~/x a=~ x~ HEAD~1 '~'`),
+    ['echo', 'aAAé\n', 'b', '~^', '~/x^', 'a=~^', 'x~', 'HEAD~1', '~']);
+  // D1 e D3 leem o texto decodificado
+  for (const command of [String.raw`cat $'server/.\x65nv'`, String.raw`cat $'server/.\145nv'`, 'cat $"server/.env"']) {
+    assert.match(bash(command) ?? '', /segredo \(D1\)/, command);
+  }
+  assert.match(bash("git push $'--force'") ?? '', /D3/);
+  assert.match(bash("git log > $'harness/ch/HEAD' && git -C harness/ch status", IMPL) ?? '', /HEAD, que torna a pasta/);
+  // til vira pasta que o texto não resolve: com envelope, git -C e redirecionamento param
+  for (const command of ['git -C ~/x status', 'git -C ~ status', 'git log > ~/HEAD']) {
+    assert.match(bash(command, IMPL) ?? '', /só dentro da worktree|variável ou expansão/, command);
+  }
+  assert.equal(bash('git log --oneline HEAD~1', IMPL), null);
 });
 
 test('02a4: com envelope, npx playwright (rotina de verificar sites) entra no conjunto; o -p typescript continua fora', () => {

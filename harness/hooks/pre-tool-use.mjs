@@ -53,6 +53,14 @@
 // no sistema.
 // Isolamento de verdade é o container do item 7.
 //
+// O que o bash reescreve na palavra antes de rodar (revisão 1 do #1524, rodada 2) é feito uma vez, onde a palavra sai das
+// aspas (`analisarShell`/`preparar`), e toda regra lê o resultado (redirecionamento, `-C`/`--prefix`, D1, `rev:caminho`,
+// `--body-file`/`-F`, flags do D3, nome do programa): a chave (`{a,b}`, `{a..c}`; mais de 64 palavras vira variável), o
+// `$'…'` decodificado, o `$"…"` como aspa dupla e o til na frente ou depois de `=`/`:` (por cima: o bash só o expande
+// ali na atribuição) como expansão que o hook não lê.
+// Não pega: `set +B` (desliga a chave: o hook a expande assim mesmo, mais palavras) e o catálogo de `$"…"`
+// (TEXTDOMAIN).
+//
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
 // item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e `New-PSDrive` do provedor
@@ -263,15 +271,20 @@ export function analisarShell(texto, dialeto = 'bash') {
   let chamada = false;
   const heredocs = [];
 
-  const juntar = (s, din = false) => {
-    palavra ??= { t: '', din: false, aspas: false };
+  // `m` marca, caractere a caractere, o que veio fora de aspas e de escape: só ali o bash expande chave e curinga
+  const juntar = (s, din = false, livre = false) => {
+    palavra ??= { t: '', din: false, aspas: false, m: '' };
     palavra.t += s;
+    palavra.m += (livre ? '1' : '0').repeat(s.length);
     palavra.din ||= din;
   };
   const fecharPalavra = () => {
     if (!palavra) return;
-    if (redir) { redirs.push({ ...palavra, op: redir }); redir = null; } else palavras.push(palavra);
+    const { m, ...w } = palavra;
     palavra = null;
+    const atribuicao = !redir && palavras.every((p) => ATRIBUICAO.test(p.t)) && ATRIBUICAO.test(w.t);
+    const ws = bash && !atribuicao ? reescritas(w, m) : [w];
+    if (redir) { redirs.push(...ws.map((x) => ({ ...x, op: redir }))); redir = null; } else palavras.push(...ws);
   };
   const fecharComando = () => {
     fecharPalavra();
@@ -360,6 +373,14 @@ export function analisarShell(texto, dialeto = 'bash') {
       if (f < 0) f = texto.length;
       juntar(texto.slice(i, f + 1), true);
       i = f + 1;
+    } else if (bash && c === '$' && d === "'") {
+      // `$'…'` (ANSI-C): o bash decodifica os escapes antes de rodar
+      const [s, fim] = ansiC(texto, i + 2);
+      juntar(s);
+      palavra.aspas = true;
+      i = fim;
+    } else if (bash && c === '$' && d === '"') {
+      i++; // `$"…"` (tradução de locale) é aspa dupla
     } else if (c === '$' || (dialeto === 'cmd' && c === '%')) {
       juntar(c, c === '%' || /[\w?@*#!:]/.test(d));
       i++;
@@ -410,13 +431,110 @@ export function analisarShell(texto, dialeto = 'bash') {
     } else if ((c === '{' || c === '}') && (pwsh || (!palavra && /^(?:\s|;|$)/.test(d)))) {
       fecharComando();
       i++;
+    } else if (bash && c === '~' && (!palavra || (/[=:]$/.test(palavra.t) && palavra.m.endsWith('1')))) {
+      // til no começo da palavra (ou depois de `=`/`:`) vira HOME, PWD, OLDPWD ou a pasta de outro usuário
+      juntar(c, true);
+      i++;
     } else {
-      juntar(c);
+      juntar(c, false, true);
       i++;
     }
   }
   fecharComando();
   return itens;
+}
+
+const ATRIBUICAO = /^[A-Za-z_]\w*\+?=/;
+const MAX_CHAVES = 64;
+
+/**
+ * O que o bash reescreve na palavra antes de rodar, feito uma vez aqui para toda regra herdar (revisão 1 do #1524):
+ * expansão de chave (`{a,b}`, `{a..c}`, `{1..9..2}`) vira as palavras que o bash produz. `{}`, `{x}` e `HEAD@{1}`
+ * não expandem.
+ */
+function reescritas(w, m) {
+  const partes = expandirChaves(w.t, m, 0);
+  if (partes === null) return [{ ...w, din: true }];
+  return partes
+    .filter((p) => p.t !== '' || w.aspas)
+    .map((p) => ({ ...w, t: p.t }));
+}
+
+function expandirChaves(t, m, n) {
+  if (n > 16) return null;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] !== '{' || m[i] !== '1') continue;
+    let prof = 0;
+    const virgulas = [];
+    let j = i;
+    for (; j < t.length; j++) {
+      if (m[j] !== '1') continue;
+      if (t[j] === '{') prof++;
+      else if (t[j] === '}' && --prof === 0) break;
+      else if (t[j] === ',' && prof === 1) virgulas.push(j);
+    }
+    if (j >= t.length) continue;
+    const pre = [t.slice(0, i), m.slice(0, i)];
+    const pos = [t.slice(j + 1), m.slice(j + 1)];
+    let alternativas;
+    if (virgulas.length) {
+      const cortes = [i, ...virgulas, j];
+      alternativas = cortes.slice(1).map((c, k) => [t.slice(cortes[k] + 1, c), m.slice(cortes[k] + 1, c)]);
+    } else {
+      const corpo = t.slice(i + 1, j);
+      const seq = /\./.test(corpo) && !m.slice(i + 1, j).includes('0') ? sequencia(corpo) : null;
+      if (seq === null) continue;
+      if (seq.length > MAX_CHAVES) return null;
+      alternativas = seq.map((s) => [s, '0'.repeat(s.length)]);
+    }
+    const out = [];
+    for (const [a, am] of alternativas) {
+      const sub = expandirChaves(pre[0] + a + pos[0], pre[1] + am + pos[1], n + 1);
+      if (sub === null) return null;
+      out.push(...sub);
+      if (out.length > MAX_CHAVES) return null;
+    }
+    return out;
+  }
+  return [{ t, m }];
+}
+
+function sequencia(corpo) {
+  const num = /^([-+]?\d+)\.\.([-+]?\d+)(?:\.\.([-+]?\d+))?$/.exec(corpo);
+  const letra = /^([A-Za-z])\.\.([A-Za-z])(?:\.\.([-+]?\d+))?$/.exec(corpo);
+  const r = num ?? letra;
+  if (!r) return null;
+  const a = num ? Number(r[1]) : r[1].charCodeAt(0);
+  const b = num ? Number(r[2]) : r[2].charCodeAt(0);
+  const passo = Math.abs(Number(r[3] ?? 1)) || 1;
+  if (Math.abs(b - a) / passo > MAX_CHAVES) return Array(MAX_CHAVES + 1).fill('');
+  const zero = (s) => /^[-+]?0\d/.test(s);
+  const largura = num && (zero(r[1]) || zero(r[2])) ? Math.max(r[1].length, r[2].length) : 0;
+  const out = [];
+  for (let x = a; a <= b ? x <= b : x >= b; x += a <= b ? passo : -passo) {
+    if (!num) out.push(String.fromCharCode(x));
+    else out.push(x < 0 ? `-${String(-x).padStart(largura - 1, '0')}` : String(x).padStart(largura, '0'));
+  }
+  return out;
+}
+
+/** Decodifica `$'…'` a partir do 1º caractere depois da aspa; devolve o texto e o índice depois da aspa final. */
+function ansiC(texto, i) {
+  const SIMPLES = { a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
+  let s = '';
+  while (i < texto.length && texto[i] !== "'") {
+    if (texto[i] !== '\\') { s += texto[i++]; continue; }
+    const e = texto[i + 1] ?? '';
+    let r;
+    if (e in SIMPLES) { s += SIMPLES[e]; i += 2; }
+    else if ((r = /^[0-7]{1,3}/.exec(texto.slice(i + 1, i + 4)))) { s += String.fromCharCode(parseInt(r[0], 8) & 0xff); i += 1 + r[0].length; }
+    else if (e === 'x' && (r = /^[0-9a-fA-F]{1,2}/.exec(texto.slice(i + 2, i + 4)))) { s += String.fromCharCode(parseInt(r[0], 16)); i += 2 + r[0].length; }
+    else if ((e === 'u' || e === 'U') && (r = new RegExp(`^[0-9a-fA-F]{1,${e === 'u' ? 4 : 8}}`).exec(texto.slice(i + 2, i + 10)))) {
+      s += String.fromCodePoint(Math.min(parseInt(r[0], 16), 0x10ffff)); i += 2 + r[0].length;
+    } else if (e === 'c' && texto[i + 2]) { s += String.fromCharCode(texto[i + 2].toUpperCase().charCodeAt(0) & 0x1f); i += 3; }
+    else { s += '\\'; i++; }
+  }
+  return [s, i + 1];
 }
 
 const nomeDe = (t) => t.replace(/\\/g, '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/, '');
@@ -1422,10 +1540,11 @@ function depositoCompartilhado(args, st) {
   const prefixos = [];
   for (let k = 0; k < opcoes.length; k++) {
     const t = opcoes[k].t;
-    if (!t.startsWith('-') || opcoes[k].din) continue;
+    if (!t.startsWith('-')) continue;
     const nome = t.replace(/^-+/, '').split('=')[0].toLowerCase();
+    if (opcoes[k].din && /[$`~]/.test(nome)) return `com ${t}, nome de opção que o hook não lê`;
     if (t === '-C' || nome === 'prefix') {
-      const valor = t.includes('=') ? palavraDe(t.slice(t.indexOf('=') + 1)) : opcoes[k + 1];
+      const valor = t.includes('=') ? { ...opcoes[k], t: t.slice(t.indexOf('=') + 1) } : opcoes[k + 1];
       if (!valor || valor.din || valor.t === '') return `com ${t} que o hook não lê`;
       prefixos.push(valor.t);
     } else if (/^-C./.test(t) || (nome.length >= 2 && 'prefix'.startsWith(nome))) {
@@ -1996,7 +2115,7 @@ function anotarLinha(ws, st) {
   if (!ESCRITA_LIDA_PELO_HOOK.has(prog)) { st.linha.outro ??= prog; return; }
   if (prog !== 'git' && prog !== 'gh') return;
   let dir = st.cwd;
-  if (prog === 'git') for (const d of opcoesGlobaisDoGit(ws.slice(1)).diretorios) dir = d && dir !== null ? normalizar(d.t, dir) : null;
+  if (prog === 'git') for (const d of opcoesGlobaisDoGit(ws.slice(1)).diretorios) dir = d && !d.din && dir !== null ? normalizar(d.t, dir) : null;
   const rel = dir === null ? null : relativo(dir, normalizar(st.ctx.raiz));
   if (rel !== '') st.linha.gitFora ??= `${prog} em ${rel ?? 'diretório desconhecido'}`;
 }
