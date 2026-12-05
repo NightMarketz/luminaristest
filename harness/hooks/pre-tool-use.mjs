@@ -42,12 +42,16 @@
 // Isolamento de verdade é o container do item 7.
 //
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
-// `reg` fora de query/compare/export, `SetEnvironmentVariable` com alvo que não é Process, `[Registry]`/`[RegistryKey]`
-// do .NET, cmdlet de item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e
-// `New-PSDrive` do provedor Registry. Não pega: arquivo de perfil do shell (`~/.bashrc`, `$PROFILE`; com envelope cai
-// no escopo de escrita, sem envelope passa), `wmic`, caminho do registro montado em variável nos cmdlets de item
-// (`$p='HKCU:\x'; New-Item $p`), o tipo .NET por variável (`$t=[type]'Microsoft.Win32.Registry'`) e COM
-// (`WScript.Shell` RegWrite).
+// `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
+// item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e `New-PSDrive` do provedor
+// Registry. `SetEnvironmentVariable` é conjunto permitido: toda menção ao método (sem crase) tem de estar numa chamada
+// na forma estrita `[Environment]::SetEnvironmentVariable('NOME', 'valor' ou $v[, 'Process'|0|[EnvironmentVariableTarget]::Process])`
+// (`SET_ENV_ESTRITO`); membro estático dinâmico (`]::'…'`, `]::(…)`, `]::$m`) e reflexão (`GetMethod`, `InvokeMember`)
+// são barrados. Não pega: o nome do método montado em texto que outro comando executa (`iex ('[Environment]::Set'+
+// 'EnvironmentVariable(…)')`, `Add-Type` com C#, scriptblock criado de texto), arquivo de perfil do shell
+// (`~/.bashrc`, `$PROFILE`; com envelope cai no escopo de escrita, sem envelope passa), `wmic`, caminho do registro
+// montado em variável nos cmdlets de item (`$p='HKCU:\x'; New-Item $p`), o tipo .NET do registro por variável
+// (`$t=[type]'Microsoft.Win32.Registry'`) e COM (`WScript.Shell` RegWrite).
 //
 // Sem envelope, passam (medido com o hook como processo, só o texto): `GIT_DIR=`, `GIT_COMMON_DIR=`, `GIT_WORK_TREE=`
 // (prefixo, `export` ou `$env:`), `git --git-dir`, `git -C <pasta fora da worktree>` e `PATH=<pasta>:$PATH`. Apontados
@@ -908,7 +912,6 @@ function ambientePorComando(prog, args, st) {
   return ambiente(nome, valor ?? null, st);
 }
 
-const ALVO_DO_PROCESSO = /^(?:'process'|"process"|\[\s*(?:System\.)?EnvironmentVariableTarget\s*\]\s*::\s*Process|0)$/i;
 const REGISTRO = 'grava no registro do Windows (ambiente persistente, associação de programa, execução automática): barrado';
 // cmdlets que só leem um caminho do registro; qualquer outro com caminho do registro é barrado (inclusive
 // `Set-Location HKCU:`, que faria o caminho relativo seguinte cair no registro)
@@ -933,6 +936,8 @@ const PROPRIEDADE_QUE_GRAVA = new Set(['set-itemproperty', 'sp', 'new-itemproper
  */
 function persistente(prog, args, dialeto) {
   if (prog === 'setx') return 'setx muda o ambiente de forma persistente (usuário/máquina): barrado';
+  // o editor do registro importa um .reg em silêncio (`regedit /s x.reg`); o regini aplica um script de registro
+  if (['regedit', 'regedt32', 'regini'].includes(prog)) return `${prog}: ${REGISTRO}`;
   if (prog === 'reg') {
     const sub = args[0];
     if (!sub || sub.din) return 'subcomando do reg em variável: o hook não consegue conferir';
@@ -955,25 +960,42 @@ function persistente(prog, args, dialeto) {
 }
 
 /**
- * `[Environment]::SetEnvironmentVariable('NOME', 'valor')` do PowerShell: o parser de palavras parte a chamada, então
- * ela é lida no texto. Nome ou valor fora de aspas simples é expressão que o hook não lê (L-20261204-035015-0c3b).
+ * A única forma de `SetEnvironmentVariable` que passa: `[Environment]::SetEnvironmentVariable(NOME, VALOR[, ALVO])`
+ * com NOME literal entre aspas, VALOR literal entre aspas ou uma variável `$x`, e ALVO ausente ou Process (o padrão).
+ * Tudo o que o texto escreve de outro jeito (alvo User/Machine, argumento que é expressão, nome do método entre aspas,
+ * `.Invoke`, `$t::`, crase) não prova o alvo Process e é barrado (5974, conjunto permitido).
+ */
+const SET_ENV_ESTRITO = new RegExp(String.raw`\[\s*(?:System\.)?Environment\s*\]\s*::\s*SetEnvironmentVariable\s*\(`
+  + String.raw`\s*(?:'(\w+)'|"(\w+)")\s*,\s*(?:'([^']*)'|"([^"$]*)"|(\$\w+))\s*`
+  + String.raw`(?:,\s*(?:'process'|"process"|\[\s*(?:System\.)?EnvironmentVariableTarget\s*\]\s*::\s*Process|0)\s*)?\)`, 'gi');
+
+/**
+ * `[Environment]::SetEnvironmentVariable` do PowerShell (L-20261204-164711-5974 e L-20261204-035015-0c3b): o parser
+ * de palavras parte a chamada, então ela é lida no texto. Cada menção ao método (sem crase, que o PowerShell ignora
+ * no nome) tem de estar dentro de uma chamada na forma estrita de `SET_ENV_ESTRITO`; senão é barrada. Também é barrado o
+ * membro estático dinâmico (`::` seguido de aspa, `(`, `$` ou crase) e a reflexão (`GetMethod`, `InvokeMember`), que
+ * chamam o método sem escrever o nome. O valor `$x` vai ao `ambiente` como expressão que o hook não lê.
  */
 function setEnvironmentVariable(texto, st) {
   // `[Microsoft.Win32.Registry]::SetValue(…)`, `[Microsoft.Win32.RegistryKey]::OpenBaseKey(…)`: o registro pelo .NET
   // (L-20261204-…-5974). Leitura e escrita caem juntas: o hook não separa as duas pelo texto da chamada.
-  if (/\[\s*(?:Microsoft\.Win32\.)?Registry(?:Key)?\s*\]\s*::/i.test(texto)) return REGISTRO;
-  const chamada = /\[\s*(?:System\.)?Environment\s*\]\s*::\s*SetEnvironmentVariable\s*\(([^)]*)\)?/gi;
-  for (const [, dentro] of texto.matchAll(chamada)) {
-    const m = /^\s*(?:'(\w+)'|"(\w+)")\s*,\s*(?:'([^']*)'|"([^"$`]*)"|(.*?))\s*(?:,|$)/s.exec(dentro);
-    if (!m) return 'SetEnvironmentVariable com nome que o hook não lê: barrado';
-    // 3º argumento: só o alvo Process (o padrão) fica no processo; User e Machine gravam no registro e valem para
-    // todo processo novo do usuário ou da máquina, e alvo em variável o hook não lê
-    if (m[0].trimEnd().endsWith(',') && !ALVO_DO_PROCESSO.test(dentro.slice(m[0].length).trim())) {
-      return 'SetEnvironmentVariable com alvo que não é Process muda o ambiente de forma persistente (usuário/máquina): barrado';
-    }
+  const t = texto.replace(/`/g, '');
+  if (/\[\s*(?:Microsoft\.Win32\.)?Registry(?:Key)?\s*\]\s*::/i.test(t)) return REGISTRO;
+  if (/(?:\]|\$[\w:]+)\s*::\s*['"($`]/.test(texto)) return 'membro estático com nome dinâmico (`::` seguido de aspa, parêntese, $ ou crase): o hook não lê qual método roda; barrado';
+  if (/\.\s*GetMethods?\s*\(|\bInvokeMember\b|\.\s*GetMember\s*\(/i.test(t)) return 'reflexão do .NET (GetMethod, InvokeMember): o hook não lê qual método roda; barrado';
+  const cobertas = [];
+  for (const m of t.matchAll(SET_ENV_ESTRITO)) {
+    cobertas.push([m.index, m.index + m[0].length]);
     const valor = m[3] ?? m[4];
     const r = ambiente(m[1] ?? m[2], valor === undefined ? null : palavraDe(valor), st);
     if (r) return r;
+  }
+  for (const m of t.matchAll(/SetEnvironmentVariable/gi)) {
+    if (!cobertas.some(([a, b]) => m.index >= a && m.index < b)) {
+      return 'SetEnvironmentVariable fora da forma [Environment]::SetEnvironmentVariable(\'NOME\', \'valor\'[, \'Process\']): '
+        + 'nome, valor ou alvo que o hook não lê não prova que o alvo é o processo (User e Machine mudam o ambiente de '
+        + 'forma persistente); barrado';
+    }
   }
   return null;
 }

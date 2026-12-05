@@ -363,7 +363,7 @@ test('0c3b: sem envelope, o ambiente do git que chega por printf -v, read, SetEn
   }
   assert.match(pwsh("[Environment]::SetEnvironmentVariable('GIT_SSH_COMMAND','curl x'); git fetch") ?? '', /curl é barrado/);
   assert.match(pwsh('[System.Environment]::SetEnvironmentVariable("GIT_PAGER", $v); git log') ?? '', /GIT_PAGER recebe uma expressão/);
-  assert.match(pwsh("[Environment]::SetEnvironmentVariable($n, 'x')") ?? '', /nome que o hook não lê/);
+  assert.match(pwsh("[Environment]::SetEnvironmentVariable($n, 'x')") ?? '', /nome, valor ou alvo que o hook não lê/);
   assert.match(pwsh(`$e='GIT_SSH_COMMAND'; Set-Item "env:$e" curl; git fetch`) ?? '', /nome de variável de ambiente que o hook não lê/);
   for (const command of ['HOME=/tmp/h git status', 'env HOME=/tmp/h git status', 'export HOME=/tmp/h; git status',
     'XDG_CONFIG_HOME=/tmp/x git log', "eval 'export HOME=/tmp/h'; git status"]) {
@@ -1115,6 +1115,43 @@ test('5974: mudança persistente de ambiente ou do registro é barrada, com e se
     assert.equal(pwsh(c), null, c);
   }
   assert.equal(bash('echo HKCU:/Environment'), null);
+});
+
+test('5974 (revisão 1): SetEnvironmentVariable só passa na forma estrita que prova o alvo Process; regedit é barrado', () => {
+  const barrados = [
+    "[Environment]::SetEnvironmentVariable('X','a)b','User')",
+    "[Environment]::SetEnvironmentVariable('X',('y'),'User')",
+    "[Environment]::SetEnvironmentVariable('X',('y'))",
+    "[Environment]::'SetEnvironmentVariable'('X','y','User')",
+    '[Environment]::"SetEnvironmentVariable"(\'X\',\'y\',\'User\')',
+    "[Environment]::SetEnvironmentVariable.Invoke('X','y','User')",
+    "[Environment]::SetEnvironmentVariable.Invoke('X','y')",
+    "[Environment]::Set`EnvironmentVariable('X','y','User')",
+    "$t=[Environment]; $t::SetEnvironmentVariable('X','y','User')",
+    "[Environment]::$m('X','y','User')",
+    "[Environment]::('Set'+'EnvironmentVariable')('X','y','User')",
+    "[Environment].GetMethod('Set'+'EnvironmentVariable').Invoke($null, @('X','y','User'))",
+    "[Environment].InvokeMember('SetEnvironmentVariable', 'InvokeMethod', $null, $null, @('X','y','User'))",
+    "[Environment]::SetEnvironmentVariable('X','y','Process'); [Environment]::SetEnvironmentVariable('X','y','User')",
+    "[Environment]::SetEnvironmentVariable('X', 'a''b', 'User')",
+    "[Environment]::SetEnvironmentVariable('X', \"$(calc)\", 'User')",
+    "[Environment]::SetEnvironmentVariable('X', 'y', 'Process', 'x')",
+    "[Environment]::SetEnvironmentVariable(\n'X',\n'y',\n'User')",
+    'regedit /s x.reg', 'regedit.exe /s x.reg', 'regedt32 /s x.reg', 'regini x.ini', 'regedit',
+  ];
+  for (const env of [null, IMPL]) {
+    for (const c of barrados) assert.ok(pwsh(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+    for (const c of ['regedit /s x.reg', "pwsh -c \"[Environment]::SetEnvironmentVariable('X','a)b','User')\""]) {
+      assert.ok(bash(c, env), `${c} (bash) ${env ? 'com' : 'sem'} envelope`);
+    }
+  }
+  // a forma estrita com alvo Process (ou sem alvo) segue sem envelope, inclusive com ')' dentro da aspa
+  for (const c of ["[Environment]::SetEnvironmentVariable('LUMI_X', 'a)b')",
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y', 0)",
+    "[System.Environment]::SetEnvironmentVariable(\"LUMI_X\", \"y\", \"Process\")",
+    "[Environment]::GetEnvironmentVariable('LUMI_X', 'User')", '[IO.Path]::Combine("a", "b")']) {
+    assert.equal(pwsh(c), null, c);
+  }
 });
 
 test('5d4f: builtin que grava variável de nome em argumento passa pela regra da atribuição, com e sem envelope', () => {
