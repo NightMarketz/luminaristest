@@ -60,13 +60,16 @@
 // ali na atribuição), inclusive o que a chave põe ali (`{~/x,}`), como expansão que o hook não lê.
 // O curinga fora de aspas (`*`, `?`, `[…]`, inclusive o que chega de variável sem aspas) vira os nomes
 // que o disco de antes da linha casa, com as opções padrão do bash (sem dotglob, extglob, nocaseglob, globstar, nullglob);
-// a palavra guarda o padrão. Sem disco legível (diretório desconhecido, mais de 1000 nomes) o D1 confere o padrão contra
-// nomes de segredo. Com envelope, curinga em `git -C`, redirecionamento e `--prefix`/`-C` do npm é barrado; com e sem
-// envelope, curinga no nome do programa e no script do node, e `shopt`/`bash -O` de opção de curinga, `GLOBIGNORE` e
-// `BASHOPTS`. Não pega: arquivo que a própria linha cria antes do curinga (`touch ./--force; git push origin *`), o
-// colchete casado por cima (qualquer caractere: mais nomes, nunca menos), `set +B` (desliga a chave: o hook a expande
-// assim mesmo, mais palavras), o catálogo de `$"…"` (TEXTDOMAIN) e o curinga em argumento que nenhuma regra lê como
-// caminho (`npm run build -w harness*`).
+// a palavra guarda o padrão. Sem disco legível (diretório desconhecido, mais de 1000 nomes) ou sem nome que case (a
+// própria linha pode criá-lo: `cp -r server s; cat s/*`) o D1 confere o padrão contra nomes de segredo. Com envelope,
+// curinga em `git -C`, redirecionamento e `--prefix`/`-C` do npm é barrado; com e sem envelope, curinga no nome do
+// programa e no script do node, em argumento de `git push/reset/clean/stash` e no começo da palavra (antes de `--`) do
+// git, do `rm` (conta como recursivo) e do `find`, porque o nome que a própria linha criar vira opção
+// (`touch ./--force; git push origin *`); e `shopt`/`bash -O` de opção de curinga, `GLOBIGNORE` e `BASHOPTS`.
+// Não pega: o nome que a própria linha cria e vira opção de outro programa (`npm`, `npx`, `gh`), o colchete casado por
+// cima (qualquer caractere: mais nomes, nunca menos), `set +B` (desliga a chave: o hook a expande assim mesmo, mais
+// palavras), o catálogo de `$"…"` (TEXTDOMAIN) e o curinga em argumento que nenhuma regra lê como caminho
+// (`npm run build -w harness*`).
 //
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
@@ -789,7 +792,15 @@ const APAGAR = new Set(['rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri'
 const GRAVADORES = new Set([...APAGAR, 'mv', 'move', 'move-item', 'cp', 'copy', 'copy-item', 'tee', 'tee-object',
   'set-content', 'out-file', 'add-content', 'new-item', 'clear-content', 'rename-item', 'truncate']);
 
+/**
+ * Curinga no começo da palavra, antes do `--`, pode virar a opção que a própria linha criou antes (`touch ./-rf; rm *`,
+ * `touch ./--upload-pack=x; git fetch *`): o disco de antes da linha não prova que não vira.
+ */
+const PODE_SER_OPCAO = (w) => /^[*?[]/.test(w.curinga ?? '');
+const antesDoCorte = (args) => { const k = args.findIndex((w) => w.t === '--' && !w.curinga); return k < 0 ? args : args.slice(0, k); };
+
 function ehRecursivo(prog, args, st) {
+  if (antesDoCorte(args).some(PODE_SER_OPCAO)) return true;
   return args.some(({ t }) => {
     if ((prog === 'remove-item' || prog === 'ri' || st.dialeto === 'pwsh') && t.startsWith('-')) {
       const nome = t.split(':')[0].toLowerCase();
@@ -891,8 +902,12 @@ function soNaPropriaBranch(flags, refspecs, outroRepo, st) {
   return null;
 }
 
+// Curinga fora de aspas no argumento de um comando cuja flag o D3 lê: o disco de antes da linha não prova nada, porque a
+// própria linha pode criar `./--force` antes (`touch ./--force; git push origin *`). Vale como argumento em variável.
+const naoLido = (w) => w.din || Boolean(w.curinga);
+
 function gitPush(resto, outroRepo, st) {
-  if (resto.some((w) => w.din)) return 'git push com argumento em variável: o hook não consegue conferir';
+  if (resto.some(naoLido)) return 'git push com argumento em variável ou curinga: o hook não consegue conferir';
   const flags = textos(resto).filter((t) => t.startsWith('-'));
   const refspecs = textos(posicionais(resto, new Set(['-o', '--repo', '--push-option', '--receive-pack', '--exec']))).slice(1);
   if (flags.some((f) => curta(f, 'f') || longa(f, '--force', 4) || longa(f, '--mirror', 4))
@@ -920,8 +935,11 @@ function git(args, st) {
   }
   const sub = args[i];
   if (!sub) return null;
-  if (sub.din) return 'subcomando do git em variável: o hook não consegue conferir';
+  if (naoLido(sub)) return 'subcomando do git em variável ou curinga: o hook não consegue conferir';
   const resto = args.slice(i + 1);
+  if (antesDoCorte(resto).some(PODE_SER_OPCAO)) {
+    return `git ${sub.t} com curinga no começo da palavra antes de \`--\`: o nome que a própria linha criar vira opção; escreva o caminho (\`./*\`) ou ponha depois de \`--\``;
+  }
   return d3DoGit(sub, resto, outroRepo, st)
     ?? comandosDoGit(sub.t, resto, st)
     ?? saidasDoGit(sub.t, resto, globais.diretorios, st)
@@ -930,7 +948,7 @@ function git(args, st) {
 
 function d3DoGit(sub, resto, outroRepo, st) {
   const flags = textos(resto);
-  const variavel = () => (resto.some((w) => w.din) ? `git ${sub.t} com argumento em variável: o hook não consegue conferir` : null);
+  const variavel = () => (resto.some(naoLido) ? `git ${sub.t} com argumento em variável ou curinga: o hook não consegue conferir` : null);
   switch (sub.t) {
     case 'push':
       return gitPush(resto, outroRepo, st);
@@ -941,7 +959,7 @@ function d3DoGit(sub, resto, outroRepo, st) {
         ? 'git clean -fdx é barrado (D3)' : null);
     case 'stash': {
       const verbo = resto[0];
-      if (verbo?.din) return variavel();
+      if (verbo && naoLido(verbo)) return variavel();
       const empurra = !verbo || verbo.t.startsWith('-') || verbo.t === 'push' || verbo.t === 'save';
       const temMensagem = flags.some((f) => /^-[a-zA-Z]*m/.test(f) || longa(f, '--message', 4));
       return empurra && !temMensagem ? 'git stash sem -m é barrado (D3): o stash é compartilhado entre as worktrees' : null;
@@ -1931,6 +1949,7 @@ function shellFilho(prog, args, st, redirs) {
 }
 
 function find(args, st) {
+  if (args.some(PODE_SER_OPCAO)) return 'find com curinga no começo da palavra: o nome que a própria linha criar vira expressão (`-delete`, `-exec`); escreva o caminho (`./*`)';
   const inicio = [];
   for (const w of args) { if (/^[-(!]/.test(w.t)) break; inicio.push(w); }
   if (args.some((w) => w.t === '-delete')) {
@@ -2095,8 +2114,9 @@ function preparar(palavras, st) {
     // guarda o padrão (`curinga`) para as regras que recusam curinga onde o hook resolve caminho com envelope
     if (!bash || !w.curinga) return [w];
     const nomes = expandirNoDisco(w.curinga, st.cwd);
-    if (nomes === null) return [{ ...w, semDisco: true }];
-    return nomes.length === 0 ? [w] : nomes.map((t) => ({ ...w, t }));
+    // nada casa no disco de antes da linha: a própria linha pode criar o que o curinga pega (`cp -r server s; cat s/*`)
+    if (nomes === null || nomes.length === 0) return [{ ...w, semDisco: true }];
+    return nomes.map((t) => ({ ...w, t }));
   });
 }
 

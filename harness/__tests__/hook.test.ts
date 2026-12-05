@@ -908,7 +908,7 @@ test('revisão 1 do #1524 (rodada 2): com envelope, curinga fora de aspas num ca
       assert.match(bash(command) ?? '', /segredo \(D1\)/, command);
     }
     assert.match(bash('gh pr create --draft --title t --body-file harness/seg/*', IMPL) ?? '', /x\.pem" é caminho de segredo/);
-    assert.match(bash('cd harness/f && git push origin *') ?? '', /D3/);
+    assert.match(bash('cd harness/f && git push origin *') ?? '', /D3|curinga/);
     assert.match(bash('rm -rf *') ?? '', /própria worktree/);
     assert.equal(bash("cat 'harness/seg/*'"), null);
     assert.equal(bash('cat harness/seg/*.ts'), null);
@@ -923,6 +923,24 @@ test('revisão 1 do #1524 (rodada 2): com envelope, curinga fora de aspas num ca
   for (const [command, ctx] of [['node harness/*.mjs', IMPL], ['node scripts/*.mjs', undefined]] as const) {
     assert.match(bash(command, ctx) ?? '', /script em curinga/, command);
   }
+});
+
+test('revisão 1 do #1524 (rodada 2): o curinga não prova nada sobre o que a própria linha cria antes dele', () => {
+  aninhadosDaRodada2();
+  // o nome criado na linha vira opção: git (push/reset/clean/stash e começo da palavra antes de `--`), rm e find
+  const barrados: [string, RegExp][] = [
+    ['touch ./--force; git push origin *', /curinga/], ['git push origin harness/*', /git push com argumento em variável ou curinga/],
+    ['touch ./--hard; git reset *', /curinga/], ['touch ./--upload-pack=x; git fetch *', /vira opção/], ['git * status', /subcomando do git em variável ou curinga/],
+    ['touch ./-rf; rm *', /própria worktree/], ['touch ./-delete; find *', /vira expressão/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command) ?? '', motivo, command);
+  // o caminho escrito com `./` ou depois de `--` não vira opção
+  for (const command of ['git add ./*.md', 'git diff -- *.md', 'git checkout -- *.md', 'rm harness/*.log', 'find ./* -name x', 'ls *']) {
+    assert.equal(bash(command), null, command);
+  }
+  // curinga sem nome que case no disco: o D1 confere contra nomes de segredo (a linha pode criar a pasta antes)
+  assert.match(bash('cp -r server s; cat s/*') ?? '', /"s\/\*" é caminho de segredo \(D1\)/);
+  assert.equal(bash('cat harness/nada/*.ts'), null);
 });
 
 test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o bash os reescreve', () => {
