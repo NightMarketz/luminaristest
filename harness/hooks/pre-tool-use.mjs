@@ -270,7 +270,7 @@ function substituicoes(t, bash) {
  * Quebra a linha em comandos simples. Item: `{palavras, redirs, chamada}` ou `{abre}`/`{fecha}` (subshell). O miolo de
  * `$(…)`, crase e `<(…)` vira comando próprio. Palavra: `{t, din, aspas}` (`din`: depende de variável ou substituição).
  */
-export function analisarShell(texto, dialeto = 'bash') {
+export function analisarShell(texto, dialeto = 'bash', prof = 0) {
   const bash = dialeto === 'bash';
   const pwsh = dialeto === 'pwsh';
   const itens = [];
@@ -303,7 +303,12 @@ export function analisarShell(texto, dialeto = 'bash') {
     palavras = [];
     redirs = [];
   };
-  const sub = (miolo) => itens.push({ abre: true }, ...analisarShell(miolo, dialeto), { fecha: true });
+  // substituição dentro de substituição: cada nível relê o texto até o fecho; sem teto a leitura cresce com o quadrado
+  // da entrada, e o hook morto pelo `timeout` falha aberto
+  const fundo = { t: '', din: true, aspas: false, excesso: `substituição aninhada mais de ${MAX_SUBSTITUICOES} vezes` };
+  const sub = (miolo) => itens.push({ abre: true }, ...(prof >= MAX_SUBSTITUICOES
+    ? [{ palavras: [fundo], redirs: [], chamada: false }]
+    : analisarShell(miolo, dialeto, prof + 1)), { fecha: true });
 
   const consumirHeredocs = (i) => {
     for (const h of heredocs.splice(0)) {
@@ -469,6 +474,7 @@ export function analisarShell(texto, dialeto = 'bash') {
 
 const ATRIBUICAO = /^[A-Za-z_]\w*\+?=/;
 const MAX_CHAVES = 64;
+const MAX_SUBSTITUICOES = 64;
 
 /**
  * O que o bash reescreve na palavra antes de rodar, feito uma vez aqui para toda regra herdar (revisão 1 do #1524):
@@ -476,6 +482,10 @@ const MAX_CHAVES = 64;
  * (`*`, `?`, `[`) marca `curinga`, porque o disco decide o resultado. `{}`, `{x}` e `HEAD@{1}` não expandem.
  */
 function reescritas(w, m) {
+  // entrada grande, conferida em tempo linear antes de expandir: chave aninhada fundo (ou aberta sem fechar) faz a
+  // expansão rodar em tempo quadrático, e o hook morto pelo `timeout` do PreToolUse falha aberto
+  const excesso = excessoDaPalavra(w.t, m);
+  if (excesso) return [{ ...w, din: true, excesso }];
   const partes = expandirChaves(w.t, m, 0);
   if (partes === null) return [{ ...w, din: true }];
   return partes
@@ -487,6 +497,22 @@ function reescritas(w, m) {
       const padrao = padraoDeCuringa(p.t, p.m);
       return padrao === null ? { ...w, t: p.t, din } : { ...w, t: p.t, din, curinga: padrao };
     });
+}
+
+const MAX_PROFUNDIDADE_DE_CHAVE = 32;
+const MAX_CURINGAS_NA_PALAVRA = 32;
+
+/** Motivo para recusar a palavra antes de expandir (uma passada), ou `null`. */
+function excessoDaPalavra(t, m) {
+  let prof = 0;
+  let curingas = 0;
+  for (let k = 0; k < t.length; k++) {
+    if (m[k] !== '1') continue;
+    if (t[k] === '{' && ++prof > MAX_PROFUNDIDADE_DE_CHAVE) return `chave aninhada (ou aberta) mais de ${MAX_PROFUNDIDADE_DE_CHAVE} vezes`;
+    if (t[k] === '}' && prof > 0) prof--;
+    if ('*?['.includes(t[k]) && ++curingas > MAX_CURINGAS_NA_PALAVRA) return `mais de ${MAX_CURINGAS_NA_PALAVRA} curingas numa palavra`;
+  }
+  return null;
 }
 
 function tilLivre(t, m) {
@@ -518,18 +544,38 @@ function padraoDeCuringa(t, m = '1'.repeat(t.length)) {
 const temCuringaNoSegmento = (seg) => padraoDeCuringa(seg.replace(/\\./g, 'x')) !== null;
 const semEscape = (seg) => seg.replace(/\\(.)/g, '$1');
 
-/** Um segmento do padrão em regex, por cima: o colchete inteiro casa qualquer caractere (mais nome, nunca menos). */
+/**
+ * Um segmento do padrão como casador, por cima: o colchete inteiro casa qualquer caractere (mais nome, nunca menos),
+ * sem diferença de caixa. Casa em tempo O(padrão × nome) (volta só à última estrela): regex com muitos `.*` contra um
+ * nome longo do disco leva tempo exponencial, e o hook morto pelo `timeout` falha aberto.
+ */
 function regexDoSegmento(seg) {
-  let re = '';
+  const tokens = []; // string = letra; '*' e '?' como objetos
   for (let i = 0; i < seg.length; i++) {
     const c = seg[i];
-    if (c === '\\') { re += (seg[++i] ?? '\\').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); continue; }
-    if (c === '*') re += '.*';
-    else if (c === '?') re += '.';
-    else if (c === '[' && seg.indexOf(']', i + 2) > 0) { re += '.'; i = seg.indexOf(']', i + 2); }
-    else re += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (c === '\\') { tokens.push((seg[++i] ?? '\\').toLowerCase()); continue; }
+    if (c === '*') { if (tokens.at(-1) !== ESTRELA) tokens.push(ESTRELA); } else if (c === '?') tokens.push(QUALQUER);
+    else if (c === '[' && seg.indexOf(']', i + 2) > 0) { tokens.push(QUALQUER); i = seg.indexOf(']', i + 2); } else tokens.push(c.toLowerCase());
   }
-  return new RegExp(`^${re}$`, 'is');
+  return { test: (nome) => casaTokens(tokens, nome.toLowerCase()) };
+}
+
+const ESTRELA = { estrela: true };
+const QUALQUER = { qualquer: true };
+
+function casaTokens(p, s) {
+  let i = 0;
+  let j = 0;
+  let estrela = -1;
+  let volta = 0;
+  while (j < s.length) {
+    if (i < p.length && (p[i] === QUALQUER || p[i] === s[j])) { i++; j++; }
+    else if (i < p.length && p[i] === ESTRELA) { estrela = i++; volta = j; }
+    else if (estrela >= 0) { i = estrela + 1; j = ++volta; }
+    else return false;
+  }
+  while (i < p.length && p[i] === ESTRELA) i++;
+  return i === p.length;
 }
 
 const MAX_CURINGA = 1000;
@@ -2156,6 +2202,8 @@ function preparar(palavras, st) {
     if (w.aspas) return [palavraDe(valor)];
     // o valor sem aspas passa pelo curinga do bash como a palavra escrita (`D=server/*; cat $D`)
     return valor.split(/\s+/).filter(Boolean).map((t) => {
+      const excesso = bash ? excessoDaPalavra(t, '1'.repeat(t.length)) : null;
+      if (excesso) st.recusa ??= `palavra grande demais para o hook conferir a tempo (${excesso}): barrado`;
       const padrao = bash ? padraoDeCuringa(t) : null;
       return padrao === null ? palavraDe(t) : { ...palavraDe(t), curinga: padrao };
     });
@@ -2274,6 +2322,8 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   for (const item of analisarShell(texto, dialeto)) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
+    const grande = [...item.palavras, ...item.redirs].find((w) => w.excesso);
+    if (grande) return `palavra grande demais para o hook conferir a tempo (${grande.excesso}): barrado`;
     const antes = { ...st.trocas };
     const ws = preparar(item.palavras, st);
     if (st.recusa) return st.recusa;

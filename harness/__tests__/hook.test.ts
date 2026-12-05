@@ -975,6 +975,28 @@ test('revisão 1 do #1524 (rodada 2): `$((…))` e `((…))` são aritmética, n
   }
 });
 
+test('revisão 1 do #1524 (rodada 2): entrada grande é recusada antes de expandir, em tempo linear (o `timeout` do hook falha aberto)', () => {
+  aninhadosDaRodada2();
+  const rapido = (command: string, motivo: RegExp) => {
+    const t0 = Date.now();
+    assert.match(bash(command) ?? '', motivo, command.slice(0, 40));
+    assert.ok(Date.now() - t0 < 5000, `${command.slice(0, 40)}: ${Date.now() - t0} ms`);
+  };
+  const k = 40000;
+  rapido(`echo ${'{'.repeat(k)}a,b${'}'.repeat(k)}; git reset --hard`, /palavra grande demais.*chave aninhada/);
+  rapido(`echo ${'$('.repeat(k)}x${')'.repeat(k)}; git reset --hard`, /palavra grande demais.*substituição aninhada/);
+  rapido(`echo ${'"$(echo '.repeat(k)}x${')"'.repeat(k)}; git reset --hard`, /palavra grande demais.*substituição aninhada/);
+  rapido(`echo ${'a*'.repeat(k)}; git reset --hard`, /palavra grande demais.*curingas numa palavra/);
+  rapido(`x=${'a*'.repeat(k)}; echo $x; git reset --hard`, /palavra grande demais|git reset --hard é barrado/);
+  // o curinga que casa nomes no disco não volta atrás em cada `*` (antes, regex com 30 `.*` contra nome longo passava de 60 s)
+  const d = join(raiz, 'harness', 'longo');
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, 'a'.repeat(200)), '');
+  rapido(`ls harness/longo/${'a*'.repeat(30)}b; git reset --hard`, /git reset --hard é barrado \(D3\)/);
+  // o que é pequeno segue passando
+  for (const command of ['echo {a,{b,{c,d}}}', 'echo $(echo $(echo x))', 'ls harness/*']) assert.equal(bash(command), null, command);
+});
+
 test('revisão 1 do #1524 (rodada 2): `rm *.log` não é recursivo; o curinga que pode virar `-rf` diz o motivo', () => {
   aninhadosDaRodada2();
   // o nome que termina em `.log` não vira opção que o rm aceite (o `.` não é opção): o rm para sem apagar
