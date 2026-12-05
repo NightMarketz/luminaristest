@@ -8,6 +8,9 @@
 //     escrita e a allowlist de shell do papel (`harness/paths.json`). Também com envelope: nada grava dentro de um `.git`
 //     (Write, redirecionamento, arquivo que o git grava) e nenhum comando roda numa pasta que o disco mostra ser outro
 //     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`).
+//     Diretório conhecido é só o que o texto resolve (`mudarDiretorio`): `cd`/`pushd` com um destino literal; sem
+//     destino, `-`, `~`, variável, pilha do pushd e, no bash com CDPATH (na linha ou herdado) ou `shopt`, o nome
+//     relativo que não começa por `./` deixam o diretório desconhecido.
 //     O nome curto 8.3 (`GIT~1`) só é pego quando a pasta existe e o `real` devolve o nome longo; não foi medido aqui
 //     (o volume desta máquina não gera nome curto). `cd`/`ls`/`cat`, `git show`/`fetch` e `gh pr create|view|checks|diff`
 //     levam só as opções da sua lista (`OPCOES_DE_LEITOR`, `TABELA_DO_GIT`, `OPCOES_DO_GH`); o ambiente que troca o pager,
@@ -794,6 +797,7 @@ function ambiente(nome, valor, st) {
   // Sem envelope, trocar HOME só pesa se um git rodar depois: `git()` recusa (L-20261204-035015-0c3b).
   if (ENV_DA_CONFIG_GLOBAL.test(nome)) st.trocas.configGlobal = nome;
   if (st.ctx.envelope && ENV_DO_MOTOR.test(nome)) st.trocas.motor = nome;
+  if (/^CDPATH$/i.test(nome) && st.cdpath) st.cdpath.ativo = true;
   // `npm_config_call`, `npm_config_script_shell`, `npm_config_prefix`…: o npm/npx lê qualquer opção do ambiente, em
   // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
   if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
@@ -1727,9 +1731,23 @@ function preparar(palavras, st) {
 
 const MUDA_DIRETORIO = new Set(['cd', 'chdir', 'set-location', 'sl', 'pushd', 'push-location']);
 
+/** Opções de `cd`/`pushd`/`Set-Location` que não mudam o destino (`/d` é do `cd` do cmd). */
+const OPCAO_DE_CD = /^(?:-[LPe@]+|\/d|-(?:path|literalpath))$/i;
+
+/**
+ * O diretório seguinte só é conhecido quando o texto sozinho o resolve (L-20261204-182508-3c2a, revisão 1 do #1524):
+ * um único destino literal, só com letra, dígito, `_`, `.`, `/`, `\`, `:`, espaço e `-` (sem começar por `-` ou `+`).
+ * Fica desconhecido (`null`) todo o resto: sem destino (`cd`, `pushd`: HOME ou a pilha), `cd -`, `~`, variável,
+ * expansão, `+N`/`-N` da pilha, opção que o hook não conhece e mais de um destino. No bash, com CDPATH na linha, herdado
+ * do ambiente ou com `shopt` na linha (`cdable_vars`), o nome relativo que não começa por `.`/`..` também fica
+ * desconhecido: o bash procura a pasta em cada entrada do CDPATH antes da atual.
+ */
 function mudarDiretorio(args, st) {
-  const alvo = posicionais(args).find((w) => !/^\/d$/i.test(w.t));
-  if (!alvo || alvo.din || alvo.t === '-' || /[~%$]/.test(alvo.t) || (!absoluto(alvo.t) && st.cwd === null)) st.cwd = null;
+  const resto = args.filter((w) => w.t !== '--' && !(OPCAO_DE_CD.test(w.t) && !w.din));
+  const alvo = resto.length === 1 ? resto[0] : null;
+  const literal = alvo !== null && !alvo.din && /^[\w ./\\:-]+$/.test(alvo.t) && !/^[-+]/.test(alvo.t);
+  const peloCdpath = literal && st.dialeto === 'bash' && st.cdpath.ativo && !absoluto(alvo.t) && !/^\.\.?(?:[\\/]|$)/.test(alvo.t);
+  if (!literal || peloCdpath || (!absoluto(alvo.t) && st.cwd === null)) st.cwd = null;
   else st.cwd = normalizar(alvo.t, st.cwd ?? '');
 }
 
@@ -1746,7 +1764,10 @@ const ehRepositorio = (p) => existe(`${p}/.git`) || (existe(`${p}/HEAD`) && exis
  * pelo texto: vale para o cwd do evento, para o `cd` da linha e para o `git -C`. Diretório desconhecido também é barrado.
  */
 function outroRepositorio(dir, st) {
-  if (dir === null) return 'roda num diretório que vem de variável ou expansão, que o hook não conhece';
+  if (dir === null) {
+    return 'roda num diretório que o texto não resolve (variável ou expansão, cd sem destino literal, cd -, ~, pilha do '
+      + 'pushd ou CDPATH): use cd ./pasta ou o caminho a partir da raiz';
+  }
   const raiz = normalizar(st.ctx.raiz);
   const rel = relativo(dir, raiz);
   if (rel === null || relativo(real(dir), real(raiz)) === null) return 'roda fora da worktree';
@@ -1790,6 +1811,9 @@ function redirecionamentoNoEscopo(r, st) {
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
   const st = { ...pai, dialeto, vars: new Map(pai.vars) };
+  // CDPATH ou `shopt` (cdable_vars) em qualquer ponto do texto, por qualquer via (atribuição, referência, eval): o `cd`
+  // seguinte deixa de ser resolvido pelo texto
+  if (/cdpath|cdable|\bshopt\b/i.test(texto)) st.cdpath.ativo = true;
   if (dialeto === 'pwsh') {
     const m = setEnvironmentVariable(texto, st);
     if (m) return m;
@@ -1857,7 +1881,9 @@ const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';
   if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
-  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, trocas: {}, alvosDeFora: false, dialeto };
+  // CDPATH herdado da sessão (`ctx.ambiente` só nos testes): objeto compartilhado com os textos aninhados, como `passos`
+  const cdpath = { ativo: Boolean((ctx.ambiente ?? process.env).CDPATH) };
+  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto };
   return avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
 }
 

@@ -738,6 +738,37 @@ test('3c2a e 5213: com envelope, nada grava em .git e nenhum comando roda num re
   assert.equal(escreve('.git/config'), null);
 });
 
+test('3c2a (revisão 1): com envelope, cd e pushd só levam a um diretório que o texto resolve; CDPATH deixa o nome relativo desconhecido', () => {
+  // builtins na allowlist do teste, para o caso chegar ao git que roda no diretório que o cd escolheu
+  const impl = paths.papeis.implementador;
+  const extra = ['export', 'declare', 'shopt', 'eval', 'pushd', 'popd'];
+  const comExtra = { ...paths, papeis: { ...paths.papeis, implementador: { ...impl, shell: [...(impl?.shell ?? []), ...extra] } } } as Paths;
+  const comAmbiente = (command: string, ambiente: Record<string, string>) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(IMPL), paths: comExtra, ambiente } as Contexto);
+  const desconhecido = /diretório que o texto não resolve/;
+  for (const command of ['CDPATH=.. cd noenv; git commit -m x', 'CDPATH=..; cd noenv; git commit -m x',
+    'export CDPATH=/c/Users; cd harness; git status', 'declare -x CDPATH=..; cd noenv && git status',
+    'shopt -s cdable_vars; cd noenv; git status', 'eval "CDPATH=.."; cd noenv; git status',
+    'cd; git status', 'cd -; git status', 'cd ~; git status', 'cd ~/x; git status', 'cd $VAR; git status', 'cd "$VAR"; git status',
+    'pushd; git status', 'pushd +1; git status', 'pushd -n harness; git status', 'pushd -1; git status',
+    'cd harness harness; git status', 'cd -- -x; git status', 'popd; git status']) {
+    // `cd $VAR` e `cd -- -x` já param no leitor do cd (argumento em variável, opção fora da lista)
+    const motivo = /CDPATH|cdable/.test(command) ? desconhecido : /texto não resolve|argumento em variável|opção fora da lista/;
+    assert.match(comAmbiente(command, {}) ?? '', motivo, command);
+  }
+  // CDPATH herdado do ambiente da sessão: o nome relativo fica desconhecido; ./ e o caminho absoluto continuam resolvidos
+  assert.match(comAmbiente('cd harness && ls', { CDPATH: '..' }) ?? '', desconhecido);
+  assert.equal(comAmbiente('cd ./harness && ls', { CDPATH: '..' }), null);
+  assert.equal(comAmbiente(`cd ${raiz.replace(/\\/g, '/')}/harness && ls`, { CDPATH: '..' }), null);
+  // sem CDPATH, o fluxo da 58ef segue
+  for (const command of ['cd harness && ls', 'cd harness && ls -la', 'pushd harness && ls', 'cd ./harness; cd ..; git status']) {
+    assert.equal(comAmbiente(command, {}), null, command);
+  }
+  // o Set-Location do PowerShell não lê CDPATH
+  assert.equal(hook.decidir({ tool_name: 'PowerShell', tool_input: { command: 'cd -Path harness; ls' } },
+    { ...ctx(IMPL), ambiente: { CDPATH: '..' } } as Contexto), null);
+});
+
 test('02a4: com envelope, npx playwright (rotina de verificar sites) entra no conjunto; o -p typescript continua fora', () => {
   for (const command of ['npx playwright screenshot http://localhost:3000 a.png', 'npx playwright@1.50.0 screenshot --device="iPhone 13" http://localhost:3000 b.png',
     'npx -y playwright --version']) {
