@@ -1635,6 +1635,16 @@ test('E-1 passagens (df71, conserto final do #1529): A2 `${!a[x]}` relê o subsc
   for (const env of [null, IMPL]) assert.notEqual(bash(`x='a[$(${RESET})]'; echo \${!a[x]}`, env), null);
 });
 
+test('E-1 passagens (df71, conserto final do #1529): A3 nome montado no declare/typeset/local/readonly/export', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  for (const u of ['declare "$x=1"', 'declare -g "$x=1"', 'declare -a "$x=1"', 'typeset "$x=1"', 'f(){ local "$x=1"; }; f',
+    // custo declarado: o bash não executa estas, o hook barra igual
+    'declare "$x"', 'readonly "$x=1"', 'export "$x=1"']) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(X + u, env), null, `${u} ${env ? 'com' : 'sem'}`);
+  }
+  for (const u of ['declare y=1', 'export FOO=1', `local z='$(${RESET})'`]) assert.equal(bash(u), null, u);
+});
+
 test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
   const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index'),
     b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),

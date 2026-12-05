@@ -2859,6 +2859,8 @@ function lugarQueRele(palavras) {
   if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(nome)) {
     if (nome !== 'export' && args.some((w) => /^-[A-Za-z]*[in]/.test(w.t))) return `\`${nome} -i/-n\``;
     if (args.some((w) => /^[A-Za-z_]\w*\[/.test(w.t))) return `subscrito no \`${nome}\``;
+    // nome que não é simples (vem de expansão, `"$x=1"`): o bash relê o nome como `printf -v "$x"`
+    if (args.some((w) => !/^-/.test(w.t) && !NOME_SIMPLES.test(w.t.split(/\+?=/)[0]))) return `nome montado no \`${nome}\``;
   }
   if (nome === '[[' && args.some((w) => !w.aspas && CONTA_DO_COLCHETE.has(w.t))) return 'conta no `[[`';
   if (nome === 'shift' && args.some((w) => contaComNome(w.t))) return 'conta do `shift`';
