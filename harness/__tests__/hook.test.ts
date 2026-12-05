@@ -1593,6 +1593,9 @@ test('E-1 passagens (2a09): `npm_config_call` no ambiente é lido como o `-c` do
     `env npm_config_call=${C} npm exec x`, 'npm_config_call="$X" npm exec x', `npm_config_call='a;b' npm exec x`]) {
     for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
   }
+  for (const command of [`$env:npm_config_call=${C}; npm exec x`, `$env:NPM_CONFIG_CALL = 'a;b'; npm exec x`]) {
+    for (const env of [null, IMPL]) assert.notEqual(pwsh(command, env), null, `pwsh ${command} ${env ? 'com' : 'sem'}`);
+  }
   for (const command of ['npm exec tsc -- --noEmit', 'npm_config_loglevel=silent npm run build', 'npm_config_call=tsc npm exec x']) {
     assert.equal(bash(command), null, command);
   }
@@ -1609,17 +1612,27 @@ test('E-1 passagens (9383): onde node_modules é junção, pnpm/yarn/corepack s�
     'pnpm -r install', 'pnpm --filter server add x', 'pnpm recursive install', 'pnpm --foo run build', 'pnpm update',
     'pnpm remove x', 'pnpm store prune', 'pnpm config set x y', 'yarn install', 'yarn --cwd server add x',
     'yarn workspace server add x', 'pnpm -C server install', 'pnpm --dir=server install', 'corepack enable',
-    'corepack yarn', 'npx pnpm install', 'pnpm $SUB', 'pnpm pkg set x=y', 'yarn up']) {
+    'corepack yarn', 'npx pnpm install', 'pnpm $SUB', 'pnpm pkg set x=y', 'yarn up', 'pnpm uni x', 'pnpm dislink x',
+    'yarn i', 'yarn rm x', 'yarn update', 'corepack pnpm@9 install', 'corepack use pnpm@9']) {
     assert.match(bash(command) ?? '', /junção/, command);
   }
   for (const command of ['pnpm test', 'pnpm run build', 'yarn build', 'pnpm --version', 'pnpm exec tsc --noEmit', 'yarn -v',
     'pnpm ls', 'pnpm why x', 'pnpm config get registry', 'pnpm -r run build', 'pnpm --filter server test', 'yarn run build',
-    'yarn workspace server build', 'corepack --version', 'corepack pnpm test', 'pnpm audit', 'pnpm tsc --noEmit']) {
+    'yarn workspace server build', 'corepack --version', 'corepack pnpm test', 'pnpm audit', 'pnpm tsc --noEmit',
+    'yarn node scripts/x.mjs', 'corepack pnpm@9 test']) {
     assert.equal(bash(command), null, command);
   }
   // o fallback do pnpm/yarn roda o binário quando não há script: o nome é avaliado como programa
   assert.match(bash('pnpm git reset --hard') ?? '', /reset/);
   assert.match(bash(`pnpm exec git reset --hard`) ?? '', /reset/);
-  // no checkout principal (node_modules é pasta) segue como antes
-  for (const command of ['pnpm install', 'npm install', 'yarn', 'pnpm add x']) assert.equal(noPrincipal(command), null, command);
+  assert.match(noPrincipal('corepack pnpm@9 exec git reset --hard') ?? '', /reset/);  // no checkout principal (node_modules é pasta) segue como antes
+  for (const command of ['pnpm install', 'npm install', 'yarn', 'pnpm add x', 'pnpm $SUB', 'yarn "$cmd"']) {
+    assert.equal(noPrincipal(command), null, command);
+  }
+  // salvo a pasta da worktree em `--dir`/`-C`/`--cwd`, antes ou depois do comando, com ou sem `=`
+  const wt = raiz.replace(/\\/g, '/');
+  for (const command of [`pnpm --dir ${wt} install`, `pnpm install --dir ${wt}`, `pnpm install --dir=${wt}`,
+    `pnpm add x -C ${wt}`, `yarn add x --cwd ${wt}`, `yarn add x --cwd=${wt}`, `yarn --cwd ${wt}`]) {
+    assert.match(noPrincipal(command) ?? '', /junção/, `checkout principal: ${command}`);
+  }
 });

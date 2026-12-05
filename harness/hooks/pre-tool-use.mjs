@@ -44,13 +44,14 @@
 // desconhecida antes do subcomando é barrada (o npm a deixa engolir a palavra seguinte). `--prefix` abreviado ou colado,
 // em variável, `--userconfig`/`--globalconfig` e cwd desconhecido contam como junção. No checkout principal segue, fora
 // o `--prefix` que aponta para uma worktree. `pnpm`/`yarn` seguem a mesma decisão (9383, `gerenciador`): onde há junção
-// (com `--dir`/`--cwd` lidos como `--prefix`) só passa o conjunto que não grava (`run`, `test`, `exec`, `ls`, `why`,
+// (com `--dir`/`-C`/`--cwd` lidos como `--prefix`, antes ou depois do comando) só passa o conjunto que não grava (`run`, `test`, `exec`, `ls`, `why`,
 // `audit` sem fix, `config get`…), opção desconhecida antes do comando e comando em variável são barrados, e `yarn` sem
 // comando é o install; `corepack pnpm|yarn|npm …` é lido como o gerenciador e o resto do corepack é barrado ali. Em
 // qualquer lugar, `exec`/`dlx`/`pnpx` vão ao `executorDePacote` e a palavra que não é comando do gerenciador (script ou,
 // sem script, binário) é avaliada como programa. Não pega: script do package.json que grava em `node_modules`, `.npmrc`/
-// `.yarnrc` que troca a pasta, `yarn workspaces foreach` (barrado onde há junção), comando novo de versão futura do
-// gerenciador (lido como script).
+// `.yarnrc` que troca a pasta, `yarn workspaces foreach` (barrado onde há junção), comando novo ou apelido de versão
+// futura do gerenciador (lido como script ou binário), comando em variável fora da junção (`pnpm $X` no checkout
+// principal não é conferido).
 // Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
 // `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
 // (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd num `.cmd` chamado direto (no heavy-slot, o próprio
@@ -2063,7 +2064,7 @@ const GERENCIADOR = {
       'approve-builds', 'ignored-builds', 'cache', 'catalog', 'access', 'adduser', 'bugs', 'deprecate', 'dist-tag', 'docs',
       'edit', 'home', 'info', 'issues', 'login', 'logout', 'owner', 'ping', 'prefix', 'profile', 'pkg', 'repo', 's', 'se',
       'search', 'set-script', 'show', 'star', 'stars', 'team', 'token', 'unpublish', 'unstar', 'v', 'version', 'view',
-      'whoami']),
+      'whoami', 'uni', 'dislink', 'ci', 'clean-install', 'install-clean', 'restart', 'stop']),
     seguros: new Set(['run', 'run-script', 'start', 'test', 't', 'tst', 'exec', 'dlx', 'ls', 'list', 'll', 'la', 'why',
       'outdated', 'licenses', 'root', 'bin', 'help', 'audit', 'config', 'c', 'get', 'store', 'cache', 'cat-file', 'cat-index',
       'find-hash', 'info', 'view', 'v', 'show', 'bugs', 'docs', 'home', 'issues', 'repo', 'search', 's', 'se', 'ping',
@@ -2077,9 +2078,11 @@ const GERENCIADOR = {
       'dedupe', 'dlx', 'exec', 'explain', 'generate-lock-entry', 'global', 'help', 'import', 'info', 'init', 'install',
       'licenses', 'link', 'list', 'login', 'logout', 'node', 'npm', 'outdated', 'owner', 'pack', 'patch', 'patch-commit',
       'plugin', 'policies', 'publish', 'rebuild', 'remove', 'run', 'search', 'set', 'stage', 'tag', 'team', 'unlink',
-      'unplug', 'up', 'upgrade', 'upgrade-interactive', 'version', 'versions', 'why', 'workspace', 'workspaces']),
+      'unplug', 'up', 'upgrade', 'upgrade-interactive', 'version', 'versions', 'why', 'workspace', 'workspaces',
+      // grafias que a lista do `yarn help` (1.22) não mostra e o hook não confirmou: contam como comando que grava
+      'generateLockEntry', 'upgradeInteractive', 'i', 'r', 'rm', 'un', 'uninstall', 'update', 'ln', 'rb', 'isntall']),
     seguros: new Set(['run', 'exec', 'bin', 'help', 'info', 'licenses', 'list', 'outdated', 'why', 'audit', 'config',
-      'versions', 'explain', 'dlx']),
+      'versions', 'explain', 'dlx', 'node']),
   },
 };
 
@@ -2115,7 +2118,9 @@ function gerenciador(prog, args, st) {
   while (args[i] && !args[i].din && g.repete.has(args[i].t)) i++;
   const sub = args[i];
   const resto = args.slice(i + 1);
-  const comoPrefixo = args.slice(0, i).map((w) => {
+  // `--dir`/`-C`/`--cwd` valem antes ou depois do comando (`pnpm install --dir x`): toda opção até `--` é avaliada
+  const fim = args.findIndex((w) => w.t === '--');
+  const comoPrefixo = (fim < 0 ? args : args.slice(0, fim)).map((w) => {
     const m = /^--(?:dir|cwd)(=.*)?$/.exec(w.t);
     return m ? { ...w, t: `--prefix${m[1] ?? ''}` } : w;
   });
@@ -2130,13 +2135,14 @@ function gerenciador(prog, args, st) {
         + '(run, test, exec, ls, why, outdated, audit sem fix, config get…); para as dependências use node scripts/worktree-deps.mjs';
     }
   }
-  if (!sub) return null;
-  if (sub.din) return `comando do ${prog} em variável: o hook não consegue conferir`;
+  // comando em variável fora da junção: segue como antes do 9383 (não conferido; resíduo declarado no cabeçalho)
+  if (!sub || sub.din) return null;
   if (prog === 'yarn' && sub.t === 'workspace') {
     // `yarn workspace <nome> <comando…>`: o comando roda como `yarn <comando…>` dentro do pacote
     return resto.length < 2 ? null : gerenciador(prog, [...args.slice(0, i), ...resto.slice(1)], st);
   }
   if (sub.t === 'exec' || sub.t === 'dlx') return executorDePacote(resto, st);
+  if (prog === 'yarn' && sub.t === 'node') return executar([sub, ...resto], st); // `yarn node x.js` é o node
   return g.comandos.has(sub.t) ? null : executar([sub, ...resto], st);
 }
 
@@ -2147,7 +2153,9 @@ function gerenciador(prog, args, st) {
 function corepack(args, st) {
   const sub = args.find((w) => !w.t.startsWith('-'));
   if (args.some((w) => ['--version', '-v', '--help', '-h'].includes(w.t)) && (!sub || args.indexOf(sub) > 0)) return null;
-  if (sub && !sub.din && ['pnpm', 'yarn', 'npm', 'npx', 'pnpx'].includes(sub.t)) return executar(args.slice(args.indexOf(sub)), st);
+  // `corepack pnpm@9 install`: a versão fixada não muda o comando
+  const nome = sub && !sub.din ? sub.t.replace(/(?<=.)@[^/@]*$/, '') : null;
+  if (['pnpm', 'yarn', 'npm', 'npx', 'pnpx'].includes(nome)) return executar([{ ...sub, t: nome }, ...args.slice(args.indexOf(sub) + 1)], st);
   const m = depositoCompartilhado([], st);
   return m ? `corepack ${sub?.t ?? ''} ${m}: o corepack grava shims ou roda o install; ali use node scripts/worktree-deps.mjs` : null;
 }
