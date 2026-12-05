@@ -62,8 +62,14 @@ ao arquivo seguindo imports de valor, sem atravessar módulo que aquele teste su
 Três arquivos de `types/` têm valor de runtime e entram como lógica: `Role.ts`, `Task.types.ts`, `UserContext.ts`. O
 recorte `FRONT` da E-2 deixa `types/` inteiro de fora.
 
-Dezoito hooks e dezesseis arquivos de lógica só aparecem em teste como alvo de `vi.mock`: a contagem ingênua de imports
-os daria como testados.
+Dezoito hooks, dezesseis arquivos de lógica e 25 componentes só aparecem em teste como alvo de `vi.mock`: a contagem
+ingênua de imports os daria como testados (328 arquivos com teste direto; sem os substituídos e sem `import type`, 259).
+
+**Críticos no front.** O `harness/criticos.json` da E-2 tem 17 globs do `my-app` (`features/accounting/**`,
+`pages/accounting/**`, serviços fiscais, autenticação e dois arquivos de financeiro). Eles casam **134** dos 521
+arquivos medidos: 99 componentes, 27 de lógica, 7 hooks e 1 página. Desses, 8 (7 de lógica e 1 hook) não têm teste
+direto; nenhum componente ou página crítico está sem alcance. No `classificar` da E-2, arquivo do front que casa glob
+crítico cai na faixa `critico` (90%), somado às linhas do server.
 
 ### 1.3 O "só visual" da E-2 não se sustenta
 
@@ -154,6 +160,9 @@ linha alterada nem que assere o comportamento. A primeira parte é a fase CF-2; 
 - O job `frontend` do CI roda o vitest com cobertura e publica um `coverage-final.json`; o `harness-diff-coverage`
   baixa o artefato e passa `--my-app`, caminho que o script da E-2 já lê.
 - A conta é por faixa (soma dos arquivos do diff), como no server.
+- O front tem duas faixas próprias: `my-app-critico` (os 134 arquivos que casam glob crítico) e `my-app` (o resto). As
+  linhas do front deixam de somar na faixa `critico` do server: sem isso, ligar o relatório do front mudaria o
+  resultado da faixa do server e o período em aviso do front não teria como valer para as telas contábeis.
 - Os pisos são os do F-CF-3.
 - Arquivo medido do front, alterado e ausente do relatório, reprova, como no server (`semDado`). Para isso o vitest
   lista todo arquivo do escopo, mesmo o que nenhum teste carrega (`coverage.include`).
@@ -186,17 +195,25 @@ Cada item é um commit, com o id no título.
 4. **CF-1.4 — As duas regras no ratchet.** Entram em `REGISTRO` (`regras.mjs`) e em `PROPRIAS` (`ratchet.mjs`), com os
    baselines `harness/gates/baselines/my-app.sem-teste-direto.json` e `my-app.sem-alcance-de-teste.json` medidos no
    mesmo PR.
+   - Cada função de `PROPRIAS` tem a assinatura que o `ratchet.mjs` já chama: `(nome, raiz) => Entrada[]`.
    - Prova: `node harness/gates/ratchet.mjs --lado my-app` sai 0 na branch; com um hook novo sem teste, sai 1 e nomeia
-     o arquivo; apagando um teste que é o único direto de um arquivo, sai 1.
+     o arquivo; apagando um teste que é o único direto de um arquivo, sai 1. Esse comando também roda o ESLint do
+     `my-app` (as regras de lint do mesmo lado), então pede as dependências instaladas
+     (`node scripts/worktree-deps.mjs`). Sem instalar: `node harness/gates/alcance-front.mjs --listar`.
 5. **CF-1.5 — `diff-coverage.mjs` usa a mesma classificação.** Saem `SO_VISUAL` e `FRONT`; a função `classificar` chama
    `classificarFront`. A linha `PENDENTE` passa a dizer que a presença de teste é cobrada pelo ratchet e que a
    porcentagem espera o F-CF-1. O código de saída não muda.
+   - `classificar` hoje recebe só o caminho, e os predicados precisam do texto. O `main` lê do checkout o texto de cada
+     arquivo do front que aparece no diff e o entrega ao `medir` num `Map` (caminho → texto); arquivo apagado não
+     aparece no lado novo do diff. Nos testes, o `Map` vem em memória.
    - Prova: `cd harness && node --import tsx --test gates/diff-coverage.test.mjs` (o comando do job `harness` do CI), com
      caso novo: `components/ui/Modal.tsx` alterado
      aparece como medido; `types/x.gen.ts` não aparece.
 6. **CF-1.6 — Arquivo antigo tocado (só se o F-CF-2 for ratificado com (a) ou (b)).** `alcance-front.mjs --base <ref>`
    cruza o diff com o baseline e reprova arquivo do baseline que teve linha executável alterada, nos papéis que o fork
    definir. Sem resposta ao fork, o item não é implementado e o PR diz isso.
+   - "Linha executável", sem mapa de cobertura, é definida pelo texto: linha do lado novo do diff que, tirados os
+     comentários, não fica vazia. Linha só de tipo conta (a regra erra para o lado de cobrar).
    - Prova: teste com diff em memória: linha de comentário alterada não cobra; linha de código alterada cobra; arquivo
      que saiu do baseline no mesmo PR passa.
 7. **CF-1.7 — Handoff.** PR na `integration/harness` com a tabela de cada regra (bloqueia ou avisa, baseline inicial,
@@ -214,10 +231,13 @@ Cada item é um commit, com o id no título.
 10. **CF-2.3 — CI.** O job `frontend` roda com `--coverage` e publica o artefato `coverage-my-app`; o
     `harness-diff-coverage` passa a depender dele e chama o script com `--my-app`.
     - Prova: a execução do PR mostra a linha da faixa `my-app` com numerador e denominador.
-11. **CF-2.4 — Pisos e ausência de dado.** `PISOS` segue o F-CF-3; arquivo medido do front ausente do relatório
-    reprova; uma constante `FRONT_BLOQUEIA` decide se a faixa do front reprova ou só avisa, e só muda por PR vermelho.
-    - Prova: `diff-coverage.test.mjs` com três casos: faixa abaixo do piso com `FRONT_BLOQUEIA` falso sai 0 e imprime
-      `AVISO`; com verdadeiro sai 1; arquivo ausente do relatório sai 1.
+11. **CF-2.4 — Faixas, pisos e ausência de dado.** `PISOS` ganha `my-app-critico` e mantém `my-app`, com os números do
+    F-CF-3; arquivo do front que casa glob crítico vai para `my-app-critico`, e não mais para `critico`. Arquivo medido
+    do front ausente do relatório reprova. Uma constante `FRONT_BLOQUEIA` decide se as duas faixas do front reprovam ou
+    só avisam, e só muda por PR vermelho.
+    - Prova: `diff-coverage.test.mjs` com quatro casos: faixa do front abaixo do piso com `FRONT_BLOQUEIA` falso sai 0
+      e imprime `AVISO`; com verdadeiro sai 1; arquivo ausente do relatório sai 1; linha descoberta em
+      `my-app/features/accounting/**` não altera o numerador nem o denominador da faixa `critico`.
 12. **CF-2.5 — Fim do PENDENTE.** A linha some do `julgar` quando `--my-app` é obrigatório no CI.
     - Prova: `rg PENDENTE harness/gates/diff-coverage.mjs` não acha nada.
 13. **CF-2.6 — Handoff.** PR na `integration/harness` com a primeira medição de cobertura de linha do front.
@@ -253,8 +273,14 @@ classificarFront(caminho: string, texto: string):
   | { medido: false, fora: string, motivo: string }
   | null                                             // fora do escopo
 
-entradasSemTesteDireto(arquivos: Map<string, string>): Entrada[]   // Entrada = { rule: { name }, from, to: '#1' }
-entradasSemAlcance(arquivos: Map<string, string>): Entrada[]
+// puras, para o teste: arquivos = Map(caminho → texto)
+semTesteDireto(arquivos: Map<string, string>): string[]
+semAlcance(arquivos: Map<string, string>): string[]
+
+// as que o ratchet chama (PROPRIAS): leem a árvore de `raiz` e devolvem no formato do ratchet
+entradasSemTesteDireto(nome: string, raiz: string): Entrada[]
+entradasSemAlcance(nome: string, raiz: string): Entrada[]
+// Entrada = { rule: { name: nome }, from: string, to: '#1', linha: 1, mensagem: string }
 ```
 
 Baseline no formato da E-2, uma entrada por arquivo:
@@ -264,10 +290,10 @@ Baseline no formato da E-2, uma entrada por arquivo:
 
 | Borda | Resposta |
 |---|---|
-| Dado antigo | Na base, a regra não existe em `REGISTRO`; o ratchet da E-2 já trata regra nova (procura o nome literal na base). Baseline ausente com regra registrada: sai 1 |
+| Dado antigo | Na base, a regra não existe em `REGISTRO`; o `decidir` do `baseline-so-encolhe.mjs` dispensa a comparação no PR que cria a regra. Baseline ausente com regra registrada: "baseline ilegível", sai 1. Baseline com entradas e zero achado: reprova (canário do ratchet), e pede regravar |
 | Repetição | O gate só lê. `--atualizar` duas vezes grava o mesmo arquivo (entradas ordenadas por `from`) |
 | Concorrência | Dois PRs que tiram entradas do mesmo baseline conflitam no JSON; pagar dívida não obriga a regravar (folga do ratchet), então o conflito só aparece em quem regrava. Resolve-se regravando sobre a base nova |
-| Uso errado | Flag desconhecida, `--base` sem ref ou ref inexistente: sai 2 com a linha de uso. JSON inválido: sai 2 |
+| Uso errado | `alcance-front.mjs`: flag desconhecida, `--base` sem ref ou `front-cobertura.json` inválido saem 2 com a linha de uso. `ratchet.mjs` fica como está na E-2: `--base` sem valor ou `--lado` inválido saem 2; ref inexistente lança |
 | Quem pode | Qualquer sessão roda o gate. Baseline maior que o da base só entra por PR vermelho (regra E2 do programa) |
 | Contagem | Uma entrada por arquivo. Arquivo que não está mais no escopo sai do baseline na próxima regravação |
 | Recusa × só imprime | Recusa: as linhas "Bloqueia" da §2.3. Só imprime: imports não resolvidos, folga do baseline e, na CF-2, a faixa do front enquanto `FRONT_BLOQUEIA` for falso |
@@ -300,8 +326,9 @@ Baseline no formato da E-2, uma entrada por arquivo:
   - **(a) Recomendada — esperar o `dependency-auditor` da fase F e então propor `@vitest/coverage-v8@5.1.1` por ele.**
     A CF-1 entra já e o front deixa de estar sem regra enquanto isso. Custo: a porcentagem por linha só chega depois da
     fase F. Diferença para a opção B antiga: lá o front ficava sem piso nenhum até a fase F.
-  - (b) Aprovar agora `@vitest/coverage-v8@5.1.1` como `devDependency` do `my-app`. Custo: 6 pacotes novos no lockfile
-    sem auditor; a leitura de changelog e advisory é manual.
+  - (b) Aprovar agora `@vitest/coverage-v8@5.1.1` como `devDependency` do `my-app`. Custo: 7 entradas novas no
+    lockfile sem auditor (o pacote, 5 transitivos novos e uma segunda versão de `@bcoe/v8-coverage`); a leitura de
+    changelog e advisory é manual. O peer `@vitest/browser` é opcional e não entra.
   - (c) O front não mede porcentagem por linha: a CF-1 é o regime definitivo e a CF-2 é cancelada. Custo: o gate nunca
     prova que a linha alterada foi executada; a linha 315 do BRIEF do programa é emendada para tirar os 60%.
   - (d) Provedor próprio sobre a cobertura bruta do V8. Custo: a sonda da §1.4 mostra que exige trocar o pool do
@@ -312,7 +339,7 @@ Baseline no formato da E-2, uma entrada por arquivo:
 ### F-CF-2 — Arquivo antigo sem teste, quando o PR mexe nele
 
 - **Evidência:** §2.3: o baseline nasce com 95 arquivos sem teste direto e 36 sem alcance. O ratchet da E-2 só cobra
-  arquivo novo; arquivo do baseline pode ser alterado para sempre sem ganhar teste.
+  arquivo novo; arquivo do baseline pode ser alterado para sempre sem ganhar teste. Oito dos 95 são críticos (§1.2).
 - **Opções:**
   - **(a) Recomendada — hook e lógica: tocou linha executável, sai do baseline no mesmo PR; componente e página: só
     arquivo novo é cobrado.** Custo: correção pequena num dos 95 arquivos passa a exigir o primeiro teste dele.
@@ -324,15 +351,20 @@ Baseline no formato da E-2, uma entrada por arquivo:
 
 ### F-CF-3 — Pisos da porcentagem (só vale se a CF-2 existir)
 
-- **Evidência:** o BRIEF do programa fixa 60% para o front (linha 315), ratificado pelo "executa" de 03/12. Não há
-  medição de linha do front (§1.4), e o mesmo BRIEF manda medir limite em vez de estimar (fase E-2, item 3).
+- **Evidência:**
+  - o BRIEF do programa fixa 90% nos críticos e 60% no front (linhas 314–315), ratificados pelo "executa" de 03/12;
+  - 134 dos 521 arquivos medidos do front são críticos (§1.2). No código da E-2, ao ligar o relatório do front, eles
+    entram na faixa `critico` a 90%, somados ao server, e reprovam desde o primeiro dia;
+  - não há medição de linha do front (§1.4), e o mesmo BRIEF manda medir limite em vez de estimar (fase E-2, item 3).
 - **Opções:**
-  - **(a) Recomendada — 60% único para os quatro papéis, em aviso até o dono ver a primeira tabela medida; depois
-    bloqueia.** A troca de aviso para bloqueio é um PR vermelho que muda `FRONT_BLOQUEIA`. Pisos por papel só depois
-    dessa medição.
-  - (b) Pisos por papel desde o início: 80% em hook e lógica, 60% em componente e página. Custo: números sem medição.
-  - (c) 60% único, bloqueando desde o primeiro dia. Custo: o primeiro PR que tocar arquivo mal coberto reprova sem
-    ninguém ter visto a medição.
+  - **(a) Recomendada — os números já ratificados, em duas faixas próprias do front: 90% em `my-app-critico` e 60% em
+    `my-app`, as duas em aviso até o dono ver a primeira tabela medida; depois bloqueiam.** A troca de aviso para
+    bloqueio é um PR vermelho que muda `FRONT_BLOQUEIA`. Pisos por papel só depois dessa medição.
+  - (b) Pisos por papel desde o início: 80% em hook e lógica, 60% em componente e página, 90% nos críticos. Custo:
+    números por papel sem medição.
+  - (c) Como o código da E-2 faria sozinho: crítico do front somado à faixa `critico` do server a 90% e o resto a 60%,
+    bloqueando desde o primeiro dia. Custo: o primeiro PR que tocar tela contábil mal coberta reprova sem ninguém ter
+    visto a medição, e a faixa do server passa a depender de linhas do front.
 - **Efeito:** define o item CF-2.4.
 
 ## 7. Escolhas tomadas (rotina, declaradas)
@@ -340,7 +372,8 @@ Baseline no formato da E-2, uma entrada por arquivo:
 - As duas regras entram no ratchet da E-2 e bloqueiam desde o primeiro dia, como as outras regras do ratchet: o legado
   fica no baseline.
 - Análise de import por expressão regular dentro do harness, como o `propriedade.mjs` da E-2, em vez do
-  `dependency-cruiser`: o gate roda só com `git` e `node`, e o harness não passa a depender da instalação do `my-app`.
+  `dependency-cruiser`: o cálculo das duas regras roda só com `git` e `node`. O `ratchet.mjs --lado my-app`, que as
+  julga junto das regras de lint do mesmo lado, continua pedindo a instalação do `my-app`, como na E-2.
 - `vi.mock` com `importActual` conta como substituído (o predicado só nega).
 - O "só visual" é lista explícita mais predicado, e não pasta.
 
