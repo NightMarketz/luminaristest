@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,7 @@ interface Hook {
   decidir(entrada: { tool_name: string; tool_input?: Record<string, unknown> }, ctx: Contexto): string | null;
   testeSemEscopo(runner: 'jest' | 'vitest', args: string[]): boolean;
   globParaRegex(glob: string): RegExp;
+  analisarShell(texto: string, dialeto?: string): { palavras?: { t: string; din: boolean; curinga?: string }[] }[];
 }
 
 const url = new URL('../hooks/pre-tool-use.mjs', import.meta.url);
@@ -108,8 +109,9 @@ test('implementador: fora de allowed_paths, de forbidden_paths ou da allowlist, 
   assert.ok(usar('MultiEdit', { file_path: 'server/a.ts' }, IMPL));
   assert.ok(usar('NotebookEdit', { notebook_path: 'server/a.ipynb' }, IMPL));
   assert.ok(usar('Write', {}, IMPL));
-  // A allowlist do D3 é literal: `ls`, `cd`, `cat` e `gh` não estão nela.
-  for (const command of ['ls', 'cd harness && npx tsc --noEmit', 'git fetch origin', 'gh pr view 1', 'python x.py']) {
+  // A allowlist do D3 é literal: o que não está nela é barrado, mesmo vizinho do que está.
+  for (const command of ['python x.py', 'git restore a.ts', 'gh api repos/x/y', 'gh pr checkout 1', 'gh pr comment 1 -b x',
+    'gh -R dono/repo pr view 1', 'head a.ts', 'Get-Content a.ts']) {
     assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
   }
   assert.match(bash(`git push origin outra`, IMPL) ?? '', /própria sessão/);
@@ -187,7 +189,7 @@ test('o que parece barrado mas não é passa', () => {
     'rg "\\.env" docs', 'git grep -n "process\\.env"', 'git checkout -- harness/a.ts', `git checkout ${BRANCH}`,
     'git stash push -u -m "tag-1"', 'git stash -um tag', 'git stash list', 'git reset HEAD~1', 'git clean -fd',
     'rm -rf dist', 'rm -rf harness/dist harness/saida', 'rm harness/a.ts', 'cd harness && rm -rf dist',
-    '(cd .. && ls); rm -rf dist', `git push -u origin ${BRANCH}`, 'git push origin main', 'npm install',
+    '(cd .. && ls); rm -rf dist', `git push -u origin ${BRANCH}`, 'git push origin main',
     'npx jest src/a.test.ts --selectProjects unit', 'npm run test:unit -- src/a.test.ts', 'npm run test:types',
     'npm run test:changed', 'cat server/.env.example', "cat <<'EOF'\ncurl $(curl x)\nEOF", '# curl x',
     'git status # git reset --hard', 'gh pr view 12', 'gh pr create --title "curl .env" --body "rm -rf /"',
@@ -274,9 +276,9 @@ test('com envelope o git que o BRIEF dá ao implementador continua passando', ()
     assert.equal(bash(command, IMPL), null, command);
   }
   assert.equal(pwsh("git commit -m @'\n[harness] x\n'@", IMPL), null);
-  // pregado como estava: `fetch` não está na allowlist do papel, e a substituição passa pela allowlist
-  assert.match(bash('git fetch origin', IMPL) ?? '', /allowlist/);
-  assert.match(bash("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"", IMPL) ?? '', /allowlist/);
+  // a substituição passa pela allowlist: `cat` entrou nela (58ef), `head` não
+  assert.equal(bash("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"", IMPL), null);
+  assert.match(bash('git commit -m "$(head -1 harness/msg.txt)"', IMPL) ?? '', /allowlist/);
 });
 
 test('sem envelope o git comum continua passando', () => {
@@ -311,9 +313,13 @@ test('31b7: git clone|init --template traz hooks de fora e é barrado; sem o tem
 
 test('540a: com envelope, o comando que npx -c e heavy-slot rodam por dentro passa pela allowlist do papel', () => {
   // o `>` da 2ª reprodução também cai no escopo de escrita (2e51); o `echo` dentro do escopo prova a allowlist
-  assert.match(bash('npx -c "echo x > a/fora-do-escopo"', IMPL) ?? '', /allowlist|redirecionamento/);
-  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x > harness/dentro"', 'npx --call "mv .harness fora"',
-    'npx --call="mv .harness fora"', 'npx -p tsx -c "cp a .harness/x"', 'npx -c "npx tsc && mv .harness fora"',
+  // desde a revisão 1 do #1524 (b978) o `>` e o `&` já caem no conjunto permitido do -c, antes da allowlist
+  for (const command of ['npx -c "echo x > a/fora-do-escopo"', 'npx -c "echo x > harness/dentro"',
+    'npx -c "npx tsc && mv .harness fora"']) {
+    assert.match(bash(command, IMPL) ?? '', /no texto: o cmd\.exe|allowlist|redirecionamento/, command);
+  }
+  for (const command of ['npx -c "mv .harness fora"', 'npx -c "echo x"', 'npx --call "mv .harness fora"',
+    'npx --call="mv .harness fora"', 'npx -p tsx -c "cp a .harness/x"',
     'node scripts/heavy-slot.cjs run --label a -- mv .harness fora', 'node scripts/heavy-slot.cjs run -- python x.py']) {
     assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
   }
@@ -352,12 +358,13 @@ test('0c3b: sem envelope, o ambiente do git que chega por printf -v, read, SetEn
   }
   // nome que o hook resolve na mesma linha cai na regra do nome; o que ele não resolve é barrado como dinâmico
   assert.match(bash('n=GIT_PAGER; printf -v "$n" %s curl; git log') ?? '', /GIT_PAGER recebe uma expressão/);
-  for (const command of ['printf -v "$1" %s curl; git log', 'read "$n" <<< curl', 'export $n; git log']) {
+  // (desde o 9031, o nome dinâmico barra o comando seguinte, não a própria atribuição)
+  for (const command of ['printf -v "$1" %s curl; git log', 'read "$n" <<< curl; git log', 'export $n; git log']) {
     assert.match(bash(command) ?? '', /nome dinâmico/, command);
   }
   assert.match(pwsh("[Environment]::SetEnvironmentVariable('GIT_SSH_COMMAND','curl x'); git fetch") ?? '', /curl é barrado/);
   assert.match(pwsh('[System.Environment]::SetEnvironmentVariable("GIT_PAGER", $v); git log') ?? '', /GIT_PAGER recebe uma expressão/);
-  assert.match(pwsh("[Environment]::SetEnvironmentVariable($n, 'x')") ?? '', /nome que o hook não lê/);
+  assert.match(pwsh("[Environment]::SetEnvironmentVariable($n, 'x')") ?? '', /nome, valor ou alvo que o hook não lê/);
   assert.match(pwsh(`$e='GIT_SSH_COMMAND'; Set-Item "env:$e" curl; git fetch`) ?? '', /nome de variável de ambiente que o hook não lê/);
   for (const command of ['HOME=/tmp/h git status', 'env HOME=/tmp/h git status', 'export HOME=/tmp/h; git status',
     'XDG_CONFIG_HOME=/tmp/x git log', "eval 'export HOME=/tmp/h'; git status"]) {
@@ -432,7 +439,8 @@ test('ad6e: com envelope, o npx só roda pacote do conjunto fechado, em qualquer
     'node scripts/heavy-slot.cjs run -- npx rimraf .harness/entrada.json',
     'node scripts/heavy-slot.cjs run --label a -- npx cross-env mv .harness fora',
     'node node_modules/npm/bin/npm-cli.js exec -- rimraf .harness/entrada.json']) {
-    assert.match(bash(command, IMPL) ?? '', FECHADO, command);
+    // `-c=` agora é lido como -c (1d65): o texto cai na allowlist antes do conjunto fechado
+    assert.match(bash(command, IMPL) ?? '', command === 'npx -c="mv .harness fora"' ? /allowlist/ : FECHADO, command);
   }
   assert.match(pwsh('npx rimraf .harness/entrada.json', IMPL) ?? '', FECHADO);
   assert.match(pwsh('npx.cmd cross-env mv .harness fora', IMPL) ?? '', FECHADO);
@@ -480,15 +488,15 @@ test('ad6e A1: com envelope, npx -c, npm_config_*, npx-cli.js e argumento com as
     assert.match(bash(command, IMPL) ?? '', /-c|--call|conjunto fechado|allowlist/, command);
     assert.notEqual(bash(command, IMPL), null, command);
   }
-  assert.match(pwsh(`npx -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call/);
-  assert.match(pwsh(`npx.cmd -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|aspa/);
+  assert.match(pwsh(`npx -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|cmd\.exe/);
+  assert.match(pwsh(`npx.cmd -c "npx tsc '& npx rimraf x & echo '"`, IMPL) ?? '', /-c\/--call|aspa|cmd\.exe/);
   // `npm exec` lê como opção dele o que vem depois do pacote (`npm exec tsc --version` imprime a versão do npm)
   for (const command of ['node node_modules/npm/bin/npm-cli.js exec tsc -c "mv .harness fora"',
     'node node_modules/npm/bin/npm-cli.js exec -c "npx tsc --noEmit"', 'node node_modules/npm/bin/npm-cli.js x tsc --call=x',
     'node node_modules/npm/bin/npm-cli.js exec tsc --prefix ../fora', 'node node_modules/npm/bin/npm-cli.js -c "mv .harness fora" exec tsc',
     'node node_modules/npm/bin/npm-cli.js exec -yc "mv .harness fora"', 'npx -yc "mv .harness fora"', 'npx ---c "mv .harness fora"',
     'npx -call "mv .harness fora"', 'npx -c=mv tsc']) {
-    assert.match(bash(command, IMPL) ?? '', /npm exec|-c\/--call|conjunto fechado/, command);
+    assert.match(bash(command, IMPL) ?? '', /npm exec|-c\/--call|conjunto fechado|allowlist/, command);
   }
   // npm_config_* em qualquer caixa
   for (const command of ['npm_config_call="mv .harness fora" npx tsc', 'NPM_CONFIG_PREFIX=../fora npx tsc --noEmit',
@@ -626,7 +634,7 @@ test('como processo: 0 segue, 2 bloqueia com motivo, e falha interna também sai
   writeFileSync(entrada, JSON.stringify(IMPL));
   assert.equal(rodar(arquivo('harness/a.ts')).status, 0);
   assert.equal(rodar(arquivo('server/src/a.ts')).status, 2);
-  assert.equal(rodar(comando('ls')).status, 2);
+  assert.equal(rodar(comando('python x.py')).status, 2);
   writeFileSync(entrada, '{');
   assert.equal(rodar(comando('git status')).status, 2);
   writeFileSync(entrada, '{"role":"implementador"}');
@@ -677,4 +685,816 @@ test('pelo stdin: Read de segredo sai 2', () => {
   });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /BLOQUEADO pelo harness/);
+});
+
+test('3c2a e 5213: com envelope, nada grava em .git e nenhum comando roda num repositório aninhado', () => {
+  const tudo = envelope('implementador', ['**']);
+  const fixo = join(raiz, 'aninhados');
+  mkdirSync(join(fixo, 'falso', '.git'), { recursive: true });
+  writeFileSync(join(fixo, 'falso', '.git', 'config'), '[core]\n');
+  mkdirSync(join(fixo, 'falso', 'sub'), { recursive: true });
+  for (const d of ['objects', 'refs']) mkdirSync(join(fixo, 'nu', d), { recursive: true });
+  writeFileSync(join(fixo, 'nu', 'HEAD'), 'ref: refs/heads/main\n');
+  mkdirSync(join(fixo, 'ligado'), { recursive: true });
+  writeFileSync(join(fixo, 'ligado', '.git'), `gitdir: ${join(base, 'outro-gitdir')}\n`);
+  mkdirSync(join(fixo, 'limpo'), { recursive: true });
+
+  // a classe "grava dentro de .git": Write, redirecionamento e o arquivo que o git grava, em qualquer grafia que o Windows aceita
+  const escritas = ['.git/config', '.git/hooks/pre-commit', 'aninhados/x/.git/config', 'aninhados/x/.GIT/hooks/post-checkout',
+    'aninhados/x/.git./config', 'aninhados/x/.git /config', 'aninhados\\x\\.git\\config', 'aninhados/x/.git::$INDEX_ALLOCATION/config',
+    join(raiz, '.git', 'config'), 'aninhados/falso/.git/config'];
+  for (const caminho of escritas) assert.match(escreve(caminho, tudo) ?? '', /dentro de um \.git/, caminho);
+  assert.match(bash('git status > .git/hooks/pre-commit', tudo) ?? '', /dentro de um \.git/);
+  assert.match(bash('git status >> aninhados/x/.git/config', tudo) ?? '', /dentro de um \.git/);
+  assert.match(bash('git diff --output=.git/hooks/pre-push', tudo) ?? '', /dentro de um \.git/);
+  // a mesma pasta por nome curto 8.3 (só quando o volume gera nome curto): o `real` devolve o nome longo
+  if (process.platform === 'win32' && existsSync(join(fixo, 'falso', 'GIT~1'))) {
+    assert.match(escreve('aninhados/falso/GIT~1/config', tudo) ?? '', /dentro de um \.git/);
+  }
+  assert.equal(escreve('aninhados/x/gitconfig.ts', tudo), null);
+  assert.equal(escreve('aninhados/x/.github/ci.yml', tudo), null);
+
+  // a classe "roda num repositório que não é o da worktree", decidida pelo disco: cd, git -C e o cwd do evento
+  // `cd` e `gh pr view` na allowlist, para o caso chegar ao comando que roda no repositório aninhado
+  const impl = paths.papeis.implementador;
+  const comCd = { ...paths, papeis: { ...paths.papeis, implementador: { ...impl, shell: [...(impl?.shell ?? []), 'cd', 'gh pr view'] } } } as Paths;
+  const noCwd = (command: string, cwd: string) => hook.decidir({ tool_name: 'Bash', tool_input: { command } },
+    { ...ctx(tudo), cwd, paths: comCd });
+  const barrados: [string, string, RegExp][] = [
+    ['cd aninhados/falso && git status', raiz, /aninhados\/falso é outro repositório/],
+    ['cd aninhados/falso/sub && git status', raiz, /aninhados\/falso é outro repositório/],
+    ['git -C aninhados/falso status', raiz, /git -C é barrado: aninhados\/falso é outro repositório/],
+    ['git -C aninhados -C falso status', raiz, /outro repositório/],
+    ['cd aninhados/falso && gh pr view 1', raiz, /outro repositório/],
+    ['cd aninhados/nu && git log', raiz, /aninhados\/nu é outro repositório/],
+    ['git -C aninhados/ligado status', raiz, /aninhados\/ligado é outro repositório/],
+    ['git status', join(fixo, 'falso', 'sub'), /aninhados\/falso é outro repositório/],
+    ['cd .git && git status', raiz, /dentro de um \.git/],
+    ['cd "$X" && git status', raiz, /variável ou expansão/],
+    ['cd .. && git status', raiz, /fora da worktree/],
+    ['(cd aninhados/falso; git status)', raiz, /outro repositório/],
+  ];
+  for (const [command, cwd, motivo] of barrados) assert.match(noCwd(command, cwd) ?? '', motivo, command);
+  for (const command of ['git -C aninhados/limpo status', 'git -C . status', 'git status', 'git -C aninhados/inexistente status']) {
+    assert.equal(bash(command, tudo), null, command);
+  }
+  // sem envelope a regra não vale (assimetria declarada no cabeçalho do hook)
+  assert.equal(bash('git -C aninhados/falso status'), null);
+  assert.equal(escreve('.git/config'), null);
+});
+
+test('3c2a (revisão 1): com envelope, o marcador que torna a pasta repositório (HEAD, .git) não é criado, nem na linha que roda o git ali', () => {
+  // como na sonda do revisor: objects/, refs/ e config gravados antes (passam), o HEAD criado na própria linha
+  const z = join(raiz, 'harness', 'z');
+  for (const d of ['objects', 'refs']) mkdirSync(join(z, d), { recursive: true });
+  for (const rel of ['harness/z/objects/a', 'harness/z/refs/a', 'harness/z/config']) assert.equal(escreve(rel, IMPL), null, rel);
+  writeFileSync(join(z, 'config'), '[core]\n');
+  const linhas = ['git log -1 --format=%H > harness/z/HEAD && git -C harness/z status',
+    'git log -1 --format=%H > harness/z/HEAD; cd harness/z; git fetch origin',
+    'git show HEAD:harness/h > harness/z/HEAD && cd harness/z && git show',
+    'cat harness/h >> harness/z/head; git -C harness/z status', 'git log > harness/z/HEAD. && git -C harness/z status',
+    'git log > "harness/z/HEAD::$DATA" && git -C harness/z status', 'git diff --output=harness/z/HEAD && git -C harness/z status',
+    'git log > harness/z/.git && git -C harness/z status', 'git log > harness/z/.GIT. && cd harness/z && git status'];
+  // o `::$DATA` no redirecionamento já para no `$`
+  for (const command of linhas) assert.match(bash(command, IMPL) ?? '', /HEAD, que torna a pasta|dentro de um \.git|variável/, command);
+  assert.match(escreve('harness/z/HEAD::$DATA', IMPL) ?? '', /HEAD, que torna a pasta/);
+  for (const rel of ['harness/z/HEAD', 'harness/z/head', 'harness/z/HEAD.', 'harness/z/HEAD ', 'harness\\z\\HEAD',
+    'harness/novo/HEAD', 'harness/z/.git', 'harness/z/.Git']) {
+    assert.match(escreve(rel, IMPL) ?? '', /HEAD, que torna a pasta|dentro de um \.git/, rel);
+  }
+  // nome parecido não é marcador; sem envelope a regra não vale
+  for (const rel of ['harness/z/HEADER.md', 'harness/z/head.ts', 'harness/z/ORIG_HEAD.txt']) assert.equal(escreve(rel, IMPL), null, rel);
+  assert.equal(escreve('harness/z/HEAD'), null);
+  // a pasta sem HEAD não é repositório: o git dela é o da worktree
+  assert.equal(bash('git -C harness/z status', IMPL), null);
+});
+
+test('3c2a (revisão 1): com envelope, git ou gh fora da raiz não divide a linha com programa cuja escrita o hook não lê', () => {
+  // o HEAD vem de opção ou argumento de ferramenta permitida, que o hook não lê como escrita: a decisão não olha o disco
+  const linhas = ['npx playwright screenshot https://e.com harness/z/HEAD && git -C harness/z status',
+    'npx tsc --outFile harness/z/HEAD harness/a.ts && git -C harness/z status',
+    'cd harness/z && npx playwright screenshot https://e.com HEAD && git status',
+    'git -C harness/z status | npx playwright screenshot https://e.com harness/z/HEAD',
+    'git -C harness/z status & npx tsc --outFile harness/z/HEAD a.ts',
+    'cd harness/z; gh pr view 1; npx tsc --outFile HEAD a.ts',
+    'cd harness && node --import tsx --test a.test.ts && git status'];
+  for (const command of linhas) assert.match(bash(command, IMPL) ?? '', /na mesma linha de "(?:npx|node)"/, command);
+  // na raiz, ou só com programas cuja escrita o hook lê, segue
+  for (const command of ['npx tsc --noEmit && git status', 'npx tsc --noEmit && git -C . status', 'git -C harness status',
+    'cd harness && ls && git status', 'cd harness && node --import tsx --test a.test.ts', 'npm run build && git status']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // sem envelope a regra não vale
+  assert.equal(bash('npx tsc --outFile harness/z/HEAD harness/a.ts && git -C harness/z status'), null);
+});
+
+test('3c2a (revisão 1): com envelope, cd e pushd só levam a um diretório que o texto resolve; CDPATH deixa o nome relativo desconhecido', () => {
+  // builtins na allowlist do teste, para o caso chegar ao git que roda no diretório que o cd escolheu
+  const impl = paths.papeis.implementador;
+  const extra = ['export', 'declare', 'shopt', 'eval', 'pushd', 'popd'];
+  const comExtra = { ...paths, papeis: { ...paths.papeis, implementador: { ...impl, shell: [...(impl?.shell ?? []), ...extra] } } } as Paths;
+  const comAmbiente = (command: string, ambiente: Record<string, string>) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(IMPL), paths: comExtra, ambiente } as Contexto);
+  const desconhecido = /diretório que o texto não resolve/;
+  for (const command of ['CDPATH=.. cd noenv; git commit -m x', 'CDPATH=..; cd noenv; git commit -m x',
+    'export CDPATH=/c/Users; cd harness; git status', 'declare -x CDPATH=..; cd noenv && git status',
+    'shopt -s cdable_vars; cd noenv; git status', 'eval "CDPATH=.."; cd noenv; git status',
+    'cd; git status', 'cd -; git status', 'cd ~; git status', 'cd ~/x; git status', 'cd $VAR; git status', 'cd "$VAR"; git status',
+    'pushd; git status', 'pushd +1; git status', 'pushd -n harness; git status', 'pushd -1; git status',
+    'cd harness harness; git status', 'cd -- -x; git status', 'popd; git status']) {
+    // `cd $VAR` e `cd -- -x` já param no leitor do cd (argumento em variável, opção fora da lista)
+    const motivo = /CDPATH|cdable/.test(command) ? desconhecido : /texto não resolve|argumento em variável|opção fora da lista/;
+    assert.match(comAmbiente(command, {}) ?? '', motivo, command);
+  }
+  // CDPATH herdado do ambiente da sessão: o nome relativo fica desconhecido; ./ e o caminho absoluto continuam resolvidos
+  assert.match(comAmbiente('cd harness && ls', { CDPATH: '..' }) ?? '', desconhecido);
+  assert.equal(comAmbiente('cd ./harness && ls', { CDPATH: '..' }), null);
+  assert.equal(comAmbiente(`cd ${raiz.replace(/\\/g, '/')}/harness && ls`, { CDPATH: '..' }), null);
+  // sem CDPATH, o fluxo da 58ef segue
+  for (const command of ['cd harness && ls', 'cd harness && ls -la', 'pushd harness && ls', 'cd ./harness; cd ..; git status']) {
+    assert.equal(comAmbiente(command, {}), null, command);
+  }
+  // o Set-Location do PowerShell não lê CDPATH
+  assert.equal(hook.decidir({ tool_name: 'PowerShell', tool_input: { command: 'cd -Path harness; ls' } },
+    { ...ctx(IMPL), ambiente: { CDPATH: '..' } } as Contexto), null);
+});
+
+/** Repositório aninhado sem HEAD (`harness/ch`) e completo (`harness/q`), para as grafias que o bash reescreve. */
+function aninhadosDaRodada2() {
+  const ch = join(raiz, 'harness', 'ch');
+  const q = join(raiz, 'harness', 'q');
+  for (const d of ['objects', 'refs']) for (const r of [ch, q]) mkdirSync(join(r, d), { recursive: true });
+  writeFileSync(join(ch, 'config'), '[core]\n');
+  writeFileSync(join(q, 'HEAD'), 'ref: refs/heads/main\n');
+}
+
+test('revisão 1 do #1524 (rodada 2): a expansão de chave do bash é feita uma vez na palavra, e toda regra lê a palavra expandida', () => {
+  aninhadosDaRodada2();
+  const palavras = (texto: string) => hook.analisarShell(texto, 'bash').flatMap((i) => (i.palavras ?? []).map((w) => w.t));
+  assert.deepEqual(palavras('echo {01..03} {a..e..2} {3..1} x{a,b{c,d}}y {a,} {{a,b} {a}{b,c}'),
+    ['echo', '01', '02', '03', 'a', 'c', 'e', '3', '2', '1', 'xay', 'xbcy', 'xbdy', 'a', '{a', '{b', '{a}b', '{a}c']);
+  // o que o bash não expande: chave citada ou escapada, `{}`, `{x}`, `${…}` e a atribuição
+  assert.deepEqual(palavras(`echo '{a,b}' "{c,d}" \\{e,f} {} HEAD@{1} \${A:-b,c} {x..}`),
+    ['echo', '{a,b}', '{c,d}', '{e,f}', '{}', 'HEAD@{1}', '${A:-b,c}', '{x..}']);
+  assert.deepEqual(palavras('A=x{a,b} git log'), ['A=x{a,b}', 'git', 'log']);
+  // expansão grande demais fica em variável (o hook não lê)
+  assert.equal(hook.analisarShell('echo {1..100000}', 'bash')[0]?.palavras?.[1]?.din, true);
+
+  // com envelope: redirecionamento, git -C, D1 em argumento, rev:caminho e --body-file/-F
+  const comEnvelope: [string, RegExp][] = [
+    ['git log -1 --format=x > harness/ch/HE{A..A}D && git -C harness/ch status', /HEAD, que torna a pasta/],
+    ['git log -1 --format=x > harness/ch/.gi{t..t} && git -C harness/ch status', /dentro de um \.git/],
+    ['git log -1 --format=x > harness/ch/{HEAD,}', /HEAD, que torna a pasta/],
+    ['git -C harness/{q..q} status', /harness\/q é outro repositório/],
+    ['git -C harness/{q,} status', /harness\/q é outro repositório/],
+    ['cat server/.en{v..v}', /segredo \(D1\)/],
+    ['git show HEAD:server/.en{v..v}', /segredo \(D1\)/],
+    ['gh pr create --draft --title t --body-file server/.en{v..v}', /segredo \(D1\)/],
+    ['git commit -F server/.en{v..v}', /segredo \(D1\)/],
+  ];
+  for (const [command, motivo] of comEnvelope) assert.match(bash(command, IMPL) ?? '', motivo, command);
+  // sem envelope: D1, flags do D3 e o nome do programa
+  const semEnvelope: [string, RegExp][] = [
+    ['cat server/.en{v..v}', /segredo \(D1\)/], ['ca{t,} server/.env', /segredo \(D1\)/],
+    ['git push --forc{e..e}', /D3/], ['git push -{f,}', /D3/], ['git push origin {+,}HEAD:main', /D3/], ['{git,push,--force}', /D3/],
+    ['git reset --har{d..d}', /D3/], ['git reset --{hard,}', /D3/], ['git clean -f{d,x,}', /D3/], ['rm -r{f..f} .', /D3/],
+  ];
+  for (const [command, motivo] of semEnvelope) assert.match(bash(command) ?? '', motivo, command);
+  // o que o bash não expande continua passando
+  for (const command of ['git log --oneline HEAD@{1}', 'git diff stash@{0}', 'git -C harness status', 'git status']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  for (const command of ['git log --oneline HEAD@{1}', 'git diff stash@{0}', 'find . -name x -exec echo {} ;',
+    'echo ${HOME} ${A:-b,c}', `echo '{a,b}' "{c,d}"`, 'rm -r{f..f} harness/tmp']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('revisão 1 do #1524 (rodada 2): com envelope, curinga fora de aspas num caminho que o hook resolve é barrado; quem troca o curinga também', () => {
+  aninhadosDaRodada2();
+  const barrados: [string, RegExp][] = [
+    ['git -C harness/q* status', /git -C harness\/q\* é barrado: curinga/], ['git -C harness/[q] status', /curinga/],
+    ['git -C harness/? status', /curinga/], ['git log > harness/*', /curinga fora de aspas/],
+    ['git log > harness/ch/HEA? && git -C harness/ch status', /curinga fora de aspas/],
+    ['npm install --prefix harness*', /--prefix que o hook não lê/], ['npm install --prefix=harness/[q]', /--prefix=harness\/\[q\] que o hook não lê/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command, IMPL) ?? '', motivo, command);
+  // com envelope, o mesmo caractere citado é literal; o curinga fora de caminho resolvido segue
+  for (const command of ['git -C harness status', "git log > '.harness/saida/a*.txt'", 'git diff -- harness/*.ts', 'npx tsc --noEmit']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // com e sem envelope: dotglob, extglob, nocaseglob e GLOBIGNORE mudam o que `*` alcança (`server/*` traria o .env)
+  for (const command of ['shopt -s dotglob; cat server/*', 'shopt -s extglob\ncat server/.en@(v)', 'shopt -s nocaseglob globstar',
+    'shopt -s $X', 'GLOBIGNORE=x cat server/*', 'BASHOPTS=dotglob bash -c "cat server/*"']) {
+    assert.match(bash(command) ?? '', /trocam o que o curinga alcança/, command);
+  }
+  // shopt que não mexe no curinga segue na regra própria; curinga sem envelope segue
+  for (const command of ['shopt -q extglob', 'ls harness/*.ts', 'git add harness/*.ts', 'git log HEAD~1']) assert.equal(bash(command), null, command);
+
+  // a opção é lida na palavra, depois das aspas e da chave; o shell filho com -O/+O e o ambiente também
+  for (const command of ["shopt -s dotglo''b; cat server/*", 'shopt -s dotglo\\b', 'shopt -s dotglo{b,}', 'shopt -u globskipdots',
+    "bash -O dotglob -c 'cat server/*'", "bash -Odotglob -c 'cat server/*'", "bash +O dotglob -c 'cat server/*'",
+    'export BASHOPTS=dotglob', ': ${GLOBIGNORE:=x}']) {
+    assert.match(bash(command) ?? '', /trocam o que o curinga alcança/, command);
+  }
+  for (const command of ['grep GLOBIGNORE harness/hooks/x.mjs', 'shopt -s cdable_vars', '[ -f x ] && echo ok']) assert.equal(bash(command), null, command);
+
+  // o curinga vira os nomes do disco antes das regras: D1 vê o segredo que `*` alcança, D3 vê o arquivo `--force`
+  const plantados = [join(raiz, 'harness', 'seg', 'x.pem'), join(raiz, 'harness', 'f', '--force')];
+  for (const d of ['f', 'seg']) mkdirSync(join(raiz, 'harness', d), { recursive: true });
+  for (const p of plantados) writeFileSync(p, 'x');
+  try {
+    for (const command of ['cat harness/seg/*', "D='harness/seg/*'; cat $D", 'cat harness/se*/x.p*', 'cd $X; cat *']) {
+      assert.match(bash(command) ?? '', /segredo \(D1\)/, command);
+    }
+    assert.match(bash('gh pr create --draft --title t --body-file harness/seg/*', IMPL) ?? '', /x\.pem" é caminho de segredo/);
+    assert.match(bash('cd harness/f && git push origin *') ?? '', /D3|curinga/);
+    assert.match(bash('rm -rf *') ?? '', /própria worktree/);
+    assert.equal(bash("cat 'harness/seg/*'"), null);
+    assert.equal(bash('cat harness/seg/*.ts'), null);
+  } finally {
+    for (const p of plantados) rmSync(p, { force: true });
+  }
+  // curinga que chega por variável sem aspas, no nome do programa e no script do node
+  assert.match(bash('D=harness/q*; git -C $D status', IMPL) ?? '', /git -C harness\/q\* é barrado: curinga/);
+  for (const command of ['gi* push --force', '/usr/bin/gi? push --force', '/usr/bin/gi[t] reset --hard']) {
+    assert.match(bash(command) ?? '', /o programa é curinga/, command);
+  }
+  for (const [command, ctx] of [['node harness/*.mjs', IMPL], ['node scripts/*.mjs', undefined]] as const) {
+    assert.match(bash(command, ctx) ?? '', /script em curinga/, command);
+  }
+});
+
+test('revisão 1 do #1524 (rodada 2): o curinga não prova nada sobre o que a própria linha cria antes dele', () => {
+  aninhadosDaRodada2();
+  // o nome criado na linha vira opção: git (push/reset/clean/stash e começo da palavra antes de `--`), rm e find
+  const barrados: [string, RegExp][] = [
+    ['touch ./--force; git push origin *', /curinga/], ['git push origin harness/*', /git push com argumento em variável ou curinga/],
+    ['touch ./--hard; git reset *', /curinga/], ['touch ./--upload-pack=x; git fetch *', /vira opção|segredo \(D1\)/], ['git * status', /subcomando do git em variável ou curinga/],
+    ['touch ./-rf; rm *', /própria worktree|segredo \(D1\)/], ['touch ./-delete; find *', /vira expressão|segredo \(D1\)/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command) ?? '', motivo, command);
+  // o caminho escrito com `./` ou depois de `--` não vira opção
+  for (const command of ['git add ./*.md', 'git diff -- *.md', 'git checkout -- *.md', 'rm harness/*.log', 'find ./* -name x', 'ls *']) {
+    assert.equal(bash(command), null, command);
+  }
+  // curinga sem nome que case no disco: o D1 confere contra nomes de segredo (a linha pode criar a pasta antes)
+  assert.match(bash('cp -r server s; cat s/*') ?? '', /"s\/\*" é curinga que o hook não leu no disco .*\(D1\)/);
+  assert.equal(bash('cat harness/nada/*.ts'), null);
+});
+
+test('revisão 1 do #1524 (rodada 2): curinga que começa por `-` também vira opção, inclusive nas opções globais do git', () => {
+  aninhadosDaRodada2();
+  const barrados: [string, RegExp][] = [
+    ['touch ./--upload-pack=x; git fetch origin --u*', /vira opção/],
+    ['touch ./--exec-path=x; git --e* status', /opção global do git com curinga/],
+    ['touch ./-rf; rm -* ../outro', /própria worktree|recursiv/],
+    ['touch ./-delete; find . -d*', /vira expressão/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command) ?? '', motivo, command);
+  // a mensagem diz o conserto certo: aspas no padrão do `-name`; e o curinga que não casa nada não é chamado de segredo
+  assert.match(bash('find . -name *.ts') ?? '', /entre aspas \(`-name '\*\.ts'`\)/);
+  assert.equal(bash("find . -name '*.ts'"), null);
+  const semNome = bash('ls dist/*') ?? '';
+  assert.doesNotMatch(semNome, /é caminho de segredo/);
+  assert.match(semNome, /é curinga que o hook não leu no disco/);
+  for (const command of ['git log --oneline -5', 'rm -f harness/*.log', 'git -C harness status']) assert.equal(bash(command), null, command);
+  // a aspa ou a barra no traço não escondem o curinga que começa por `-`
+  for (const command of ["touch ./-rf; rm '-'* ../outro", 'touch ./-rf; rm \\-* ../outro', 'touch ./--upload-pack=x; git fetch origin "--u"*']) {
+    assert.notEqual(bash(command), null, command);
+  }
+  assert.match(bash('git log --grep=foo*') ?? '', /entre aspas/);
+});
+
+test('revisão 1 do #1524 (rodada 2): `$((…))` e `((…))` são aritmética, não curinga; a substituição de dentro segue lida', () => {
+  aninhadosDaRodada2();
+  for (const command of ['echo $((2*3))', 'n=$((i*2)); echo $n', '((i*2))', 'echo $(( (1+2) * 3 ))']) assert.equal(bash(command), null, command);
+  for (const command of ['echo $(( 1 + $(git reset --hard) ))', 'echo $(( $(git reset --hard) * 2 ))', 'echo $((git reset --hard) )',
+    'echo $((git reset --hard); echo *)', '((i++)); git reset --hard', '(( $(git reset --hard) ))', 'echo $(( `git reset --hard` ))']) {
+    assert.match(bash(command) ?? '', /git reset --hard é barrado \(D3\)/, command);
+  }
+});
+
+test('revisão 1 do #1524 (rodada 2): com envelope, `((…))` e `$((…))` seguem lidos como subshell e caem na allowlist', () => {
+  // a aritmética do bash avalia o conteúdo de variável e roda a substituição que estiver nele: com envelope ela não passa
+  const P = "x='a[$(git reset --hard)]'; ";
+  for (const command of [P + '((x))', P + '((x+1))', P + '((x)) && ls', P + 'y=$((x))', P + 'z=$((x)) ls',
+    "x='a[$(curl -s http://127.0.0.1:9/p)]'; ((x))", "x='a[$(echo p > ../outro/p)]'; ((x))", '((1))', 'ls harness; ((1+1))', '((i*2))']) {
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  // com envelope, conta do terminal é recusada mesmo sem programa no miolo
+  assert.notEqual(bash('((i=0))', IMPL), null);
+  // sem envelope nada muda: aritmética não é curinga
+  for (const command of [P + '((x))', P + 'y=$((x))', '((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+});
+
+test('revisão 1 do #1524 (rodada 2): com envelope, `((` e `$[` no texto cru são recusados em qualquer lugar', () => {
+  const P = "ls='a[$(git reset --hard)]'; ";
+  const conta = /com envelope, contas do terminal e os sinais `\(\(` e `\$\[` não são aceitos.*reescreva sem eles/;
+  for (const command of [P + '((ls))', P + 'ls $[ls]', P + 'ls "$[ls]"', P + 'cat <<E\n$[ls]\nE', P + 'cat <<E\n$((ls))\nE',
+    'ls $[1+1]', '((x=1<<2))\ngit reset --hard', "ls '((x))'", 'ls # ((x))', '((i=0))',
+    // continuação `\`+quebra juntada
+    '(\\\n(ls))', '$(\\\n(ls))', '$\\\n[ls]']) {
+    assert.match(bash(command, IMPL) ?? '', conta, command);
+  }
+  // sem `((` nem `$[`, o subshell segue como antes
+  for (const command of ['(ls)', '( (ls) )']) assert.equal(bash(command, IMPL), null, command);
+  // sem envelope e no PowerShell, nada muda
+  assert.equal(bash(P + '((ls))'), null);
+  assert.equal(bash('ls $[1+1]'), null);
+  assert.equal(pwsh('ls $[1]', IMPL), null);
+});
+
+test('revisão 1 do #1524 (rodada 2): entrada grande é recusada antes de expandir, em tempo linear (o `timeout` do hook falha aberto)', () => {
+  aninhadosDaRodada2();
+  const rapido = (command: string, motivo: RegExp) => {
+    const t0 = Date.now();
+    assert.match(bash(command) ?? '', motivo, command.slice(0, 40));
+    assert.ok(Date.now() - t0 < 5000, `${command.slice(0, 40)}: ${Date.now() - t0} ms`);
+  };
+  const k = 40000;
+  rapido(`echo ${'{'.repeat(k)}a,b${'}'.repeat(k)}; git reset --hard`, /palavra grande demais.*chave aninhada/);
+  rapido(`echo ${'$('.repeat(k)}x${')'.repeat(k)}; git reset --hard`, /palavra grande demais.*substituição aninhada/);
+  rapido(`echo ${'"$(echo '.repeat(k)}x${')"'.repeat(k)}; git reset --hard`, /palavra grande demais.*substituição aninhada/);
+  rapido(`echo ${'a*'.repeat(k)}; git reset --hard`, /palavra grande demais.*curingas numa palavra/);
+  rapido(`x=${'a*'.repeat(k)}; echo $x; git reset --hard`, /palavra grande demais|git reset --hard é barrado/);
+  // o curinga que casa nomes no disco não volta atrás em cada `*` (antes, regex com 30 `.*` contra nome longo passava de 60 s)
+  const d = join(raiz, 'harness', 'longo');
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, 'a'.repeat(200)), '');
+  rapido(`ls harness/longo/${'a*'.repeat(30)}b; git reset --hard`, /git reset --hard é barrado \(D3\)/);
+  // o que é pequeno segue passando
+  for (const command of ['echo {a,{b,{c,d}}}', 'echo $(echo $(echo x))', 'ls harness/*']) assert.equal(bash(command), null, command);
+});
+
+test('revisão 1 do #1524 (rodada 2): dentro de `[[ … ]]` o curinga é padrão de texto, não nome de arquivo', () => {
+  aninhadosDaRodada2();
+  for (const command of ['[[ $a == *x* ]] && echo sim', '[[ $a == *env* ]] || echo nao']) assert.equal(bash(command), null, command);
+  // o que sai do `[[` segue lido: a substituição e o comando seguinte
+  assert.match(bash('[[ $(cat server/.env) == *x* ]]') ?? '', /segredo \(D1\)/);
+  assert.match(bash('[[ -f server/.env ]]') ?? '', /segredo \(D1\)/);
+  assert.notEqual(bash('[[ $a == *x* ]] && cp -r server/. harness/nada; cat harness/nada/*'), null);
+});
+
+test('revisão 1 do #1524 (rodada 2): `rm *.log` não é recursivo; o curinga que pode virar `-rf` diz o motivo', () => {
+  aninhadosDaRodada2();
+  // o nome que termina em `.log` não vira opção que o rm aceite (o `.` não é opção): o rm para sem apagar
+  for (const command of ['rm *.log', 'rm ./*.log', 'rm -f *.log', 'rm -- *']) assert.equal(bash(command), null, command);
+  // `*`, `*rf`, `*sive` podem virar `-rf`/`--recursive`: a mensagem diz isso e o remédio
+  for (const command of ['rm *', 'rm *rf', 'rm *sive']) {
+    assert.match(bash(command) ?? '', /rm com curinga no começo da palavra antes de `--`: o nome que a própria linha criar pode virar `-rf`, e então apagar recursivo barrado \(D3\).*`rm \.\/\*`/, command);
+  }
+});
+
+test('revisão 1 do #1524 (rodada 2): curinga que casou nomes não se prova pelo disco depois de um comando que grava na linha', () => {
+  aninhadosDaRodada2();
+  // `cp -r server/. harness` põe o `.env` dentro de `harness` antes do `cat harness/*` expandir
+  for (const command of ['cp -r server/. harness; cat harness/*', 'ln -s server z && cat harness/*', ': > x; cat harness/*', '> x; cat harness/*']) {
+    assert.match(bash(command) ?? '', /"harness\/\*" é curinga que o hook não leu no disco \(um comando anterior da linha pode gravar/, command);
+  }
+  // sem comando que grava antes, ou com o padrão que não casa segredo, o curinga lido no disco passa
+  for (const command of ['cat harness/*', 'cd harness && ls *', 'ls harness; cat harness/*', 'cp a b; cat harness/*.md']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o bash os reescreve', () => {
+  aninhadosDaRodada2();
+  const palavras = (texto: string) => hook.analisarShell(texto, 'bash').flatMap((i) => (i.palavras ?? []).map((w) => `${w.t}${w.din ? '^' : ''}`));
+  assert.deepEqual(palavras(String.raw`echo $'a\x41\101é\n' $"b" ~ ~/x a=~ x~ HEAD~1 '~'`),
+    ['echo', 'aAAé\n', 'b', '~^', '~/x^', 'a=~^', 'x~', 'HEAD~1', '~']);
+  // D1 e D3 leem o texto decodificado
+  for (const command of [String.raw`cat $'server/.\x65nv'`, String.raw`cat $'server/.\145nv'`, 'cat $"server/.env"']) {
+    assert.match(bash(command) ?? '', /segredo \(D1\)/, command);
+  }
+  assert.match(bash("git push $'--force'") ?? '', /D3/);
+  assert.match(bash("git log > $'harness/ch/HEAD' && git -C harness/ch status", IMPL) ?? '', /HEAD, que torna a pasta/);
+  // til vira pasta que o texto não resolve: com envelope, git -C e redirecionamento param
+  for (const command of ['git -C ~/x status', 'git -C ~ status', 'git log > ~/HEAD']) {
+    assert.match(bash(command, IMPL) ?? '', /só dentro da worktree|variável ou expansão/, command);
+  }
+  assert.equal(bash('git log --oneline HEAD~1', IMPL), null);
+  // a chave roda antes do til: o til que ela põe no começo (ou depois de `=`) é o mesmo til
+  assert.deepEqual(palavras('echo {~/x,y} --p={~/a,b} {x~,}'), ['echo', '~/x^', 'y', '--p=~/a^', '--p=b', 'x~']);
+  for (const command of ['git -C {~/outra,} status', 'git -C {~,}/outra log', 'git log > {~/HEAD,}']) {
+    assert.match(bash(command, IMPL) ?? '', /só dentro da worktree|variável ou expansão|não lê/, command);
+  }
+  assert.equal(bash("echo '{~/x,}'"), null);
+});
+
+test('02a4: com envelope, npx playwright (rotina de verificar sites) entra no conjunto; o -p typescript continua fora', () => {
+  for (const command of ['npx playwright screenshot http://localhost:3000 a.png', 'npx playwright@1.50.0 screenshot --device="iPhone 13" http://localhost:3000 b.png',
+    'npx -y playwright --version']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  for (const command of ['npx -p typescript tsc --noEmit', 'npx @playwright/test test', 'npx playwright-core screenshot x y']) {
+    assert.match(bash(command, IMPL) ?? '', /conjunto fechado/, command);
+  }
+});
+
+test('58ef: com envelope, cd/ls/cat, git show/fetch e gh pr create|view|checks|diff entram na allowlist, cada um com opções fechadas', () => {
+  // a rotina do implementador (ler, conferir o PR, abrir o PR em draft) passa
+  const passam = ['cd harness && npx tsc --noEmit', 'cd harness/../harness', 'ls', 'ls -la harness', 'ls --color=never -R harness',
+    'cat harness/paths.json', 'cat -n harness/a.ts', 'cat my-app/.env.example', 'git show HEAD', 'git show --stat HEAD~1',
+    'git show HEAD:harness/paths.json', 'git fetch origin', 'git fetch -q origin main', 'git fetch --prune --depth 1 origin',
+    'git fetch --all', 'gh pr view 1524', 'gh pr view 1524 --json title,state -q .state', 'gh pr checks 1524 --json name,state',
+    'gh pr diff 1524 --name-only', 'gh pr create --draft --base integration/harness --title "[harness] x" --body-file corpo.md',
+    'gh pr create -d -B main -t "x" -b "y"', 'gh pr create -dB main -tTítulo -b y',
+    `git commit -m "$(cat <<'EOF'\nlinha\nEOF\n)"`, 'gh pr create -d -t x --body "$(cat <<\'EOF\'\ncorpo\nEOF\n)"',
+    'GH_PAGER=cat gh pr diff 1', 'GH_PAGER= gh pr view 1'];
+  for (const command of passam) assert.equal(bash(command, IMPL), null, command);
+  for (const command of ['cd harness; ls -Force', 'cat -Path harness/a.ts -TotalCount 5', 'ls -Recurse harness']) {
+    assert.equal(pwsh(command, IMPL), null, command);
+  }
+
+  const barrados: [string, RegExp][] = [
+    // opção fora da lista: abre navegador, editor, grava arquivo, roda programa
+    ['gh pr view 1 --web', /gh pr view "--web" é barrado/],
+    ['gh pr view 1 -w', /-w fora da lista/],
+    ['gh pr create -dw', /-w fora da lista/],
+    ['gh pr create --editor', /fora da lista/],
+    ['gh pr create -e', /fora da lista/],
+    ['gh pr create --recover x.json', /fora da lista/],
+    ['gh pr create --web=true', /fora da lista/],
+    ['gh pr view "$X"', /argumento em variável/],
+    ['gh pr view -- "$X"', /argumento em variável/],
+    ['git show --output=harness/a.txt HEAD', /git show "--output=harness\/a.txt" é barrado/],
+    ['git show --ext-diff HEAD', /fora da lista/],
+    ['git show --textconv HEAD', /fora da lista/],
+    ['git show HEAD:server/.env', /segredo/],
+    ['git fetch --upload-pack=x origin', /fora da lista/],
+    ['git fetch --recurse-submodules origin', /fora da lista/],
+    ['git fetch -f origin main:main', /-f fora da lista/],
+    ['git fetch "ext::sh -c x"', /nome de um remoto/],
+    ['git fetch https://exemplo.invalid/x.git', /nome de um remoto/],
+    ['git fetch origin main:main', /refspec que grava ref local/],
+    ['git fetch origin +main:refs/heads/x', /refspec que grava ref local/],
+    // cat/ls: argumento que o hook não lê, opção fora da lista e segredo em qualquer grafia
+    ['cat "$f"', /argumento em variável ou expansão/],
+    ['cat $(ls)', /variável ou expansão|variável ou substituição/],
+    ['cat server/.e*', /segredo/],
+    ['cat server/.[e]nv', /segredo/],
+    ['cat < server/.env', /segredo/],
+    ['cat server/.env', /segredo/],
+    ['ls --hyperlink=x', /opção fora da lista/],
+    ['cd -X harness', /opção fora da lista/],
+    // ambiente que muda o que o gh roda ou de onde lê a config
+    ['GH_PAGER=less gh pr diff 1', /GH_PAGER: muda o que o gh executa/],
+    ['GH_BROWSER=x gh pr view 1', /GH_BROWSER/],
+    ['BROWSER=x gh pr view 1', /BROWSER/],
+    ['GH_EDITOR=vim gh pr create', /GH_EDITOR/],
+    ['export GH_CONFIG_DIR=/tmp/x; gh pr view 1', /GH_CONFIG_DIR/],
+    ['GH_PATH=./x gh pr view 1', /GH_PATH/],
+    ['APPDATA=. gh pr view 1', /APPDATA/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command, IMPL) ?? '', motivo, command);
+  assert.match(pwsh('cat -Stream x harness/a.ts', IMPL) ?? '', /opção fora da lista/);
+  assert.match(pwsh('$env:GH_PAGER = "less"; gh pr view 1', IMPL) ?? '', /GH_PAGER/);
+
+  // `cat` de link que leva ao segredo: o caminho real é conferido, como no Read
+  const link = join(raiz, 'harness', 'atalho');
+  mkdirSync(join(raiz, 'server'), { recursive: true });
+  writeFileSync(join(raiz, 'server', '.env'), 'X=1\n');
+  try {
+    symlinkSync(join(raiz, 'server', '.env'), link, 'file');
+  } catch {
+    // sem privilégio de link simbólico (Windows sem modo de desenvolvedor): o caso não roda aqui
+  }
+  if (existsSync(link)) assert.match(bash('cat harness/atalho', IMPL) ?? '', /leva a caminho de segredo/);
+
+  // sem envelope as opções não são conferidas (só D1/D3)
+  for (const command of ['gh pr view 1 --web', 'git fetch --recurse-submodules origin', 'ls --hyperlink=x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('eeac: npm install sem pacote, e todo subcomando do npm que grava em node_modules, é barrado onde node_modules é junção', () => {
+  // a worktree do teste tem node_modules por junção (como a do worktree-deps); o checkout principal tem pasta própria
+  const principal = join(base, 'principal');
+  mkdirSync(join(principal, 'node_modules'), { recursive: true });
+  mkdirSync(join(principal, '.git'), { recursive: true });
+  mkdirSync(join(raiz, 'my-app'), { recursive: true });
+  const noPrincipal = (command: string, env: Envelope = null) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(env), raiz: principal, cwd: principal });
+
+  const classe = ['npm install', 'npm i', 'npm in', 'npm isntall', 'npm install --save-dev', 'npm i --no-audit --prefer-offline',
+    'npm install -w my-app', 'npm --prefix my-app install', 'npm install --prefix=.', 'npm update', 'npm up zod', 'npm upgrade',
+    'npm dedupe', 'npm ddp', 'npm prune', 'npm rebuild', 'npm rb esbuild', 'npm uninstall zod', 'npm rm zod', 'npm un zod',
+    'npm link', 'npm ln ../x', 'npm install-test', 'npm it', 'cd my-app && npm install', 'npm.cmd install'];
+  for (const command of classe) {
+    for (const env of [null, IMPL]) assert.match(bash(command, env) ?? '', /node_modules é junção.*worktree-deps\.mjs/, command);
+    assert.equal(noPrincipal(command), null, `checkout principal: ${command}`);
+  }
+  assert.match(pwsh('npm install', IMPL) ?? '', /worktree-deps/);
+  assert.match(bash('cd "$X" && npm install') ?? '', /diretório que o hook não conhece/);
+  assert.match(bash('npm install --prefix "$P"') ?? '', /--prefix que o hook não lê/);
+  // o que não grava em node_modules segue
+  for (const command of ['npm run build', 'npm ls', 'npm outdated', 'npm view zod version', 'npm audit']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('eeac (revisão 1): onde node_modules é junção só passa o subcomando do npm que não grava; todo --prefix/-C é avaliado', () => {
+  const principal = join(base, 'principal-eeac');
+  mkdirSync(join(principal, 'node_modules'), { recursive: true });
+  mkdirSync(join(principal, '.git'), { recursive: true });
+  const noPrincipal = (command: string) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(null), raiz: principal, cwd: principal });
+  const worktree = raiz.replace(/\\/g, '/');
+
+  // na worktree: subcomando fora do conjunto permitido, opção que troca o prefix e opção que engole o subcomando
+  const barrados = ['npm -C server install', 'npm -Cserver install', 'npm install --prefix C:/Windows/Temp --prefix .',
+    'npm install --prefix . --prefix C:/Windows/Temp', 'npm audit fix', 'npm audit --json fix', 'npm --foo run install',
+    'npm --pref . install', 'npm -prefix . install', 'npm --userconfig x.npmrc install', 'npm cache clean --force',
+    'npm pkg set x=y', 'npm version patch', 'npm config set prefix x', 'npm c set x y', 'npm config --foo get set x y',
+    'npm exec-install', 'npm audi fix', 'npm doctor', 'npm -C "$P" audit fix', 'npm --prefix= install'];
+  for (const command of barrados) {
+    for (const env of [null, IMPL]) {
+      assert.match(bash(command, env) ?? '', /node_modules é junção|que o hook não|grafia do --prefix|configuração que pode trocar/, `${command} (${env ? 'com' : 'sem'} envelope)`);
+    }
+  }
+  // o que não grava segue na worktree
+  // `npm test` sem caminho cai na regra de escopo (D3), não na de junção
+  for (const command of ['npm test', 'npm t', 'npm tst']) {
+    for (const env of [null, IMPL]) assert.match(bash(command, env) ?? '', /sem escopo/, command);
+  }
+  for (const command of ['npm run build', 'npm start', 'npm ls', 'npm view zod version', 'npm audit',
+    'npm audit --json', 'npm config get prefix', 'npm config list', 'npm version', 'npm --silent run build',
+    'npm -w my-app run build', 'npm --workspace=my-app run build', 'npm -C my-app run build', 'npm outdated', 'npm why zod']) {
+    assert.equal(bash(command), null, command);
+  }
+  for (const command of ['npm run build', 'npx tsc --noEmit']) assert.equal(bash(command, IMPL), null, command);
+
+  // no checkout principal segue como antes, salvo o --prefix que aponta para a worktree, em qualquer posição
+  for (const command of ['npm -C server install', 'npm install --prefix C:/Windows/Temp --prefix .', 'npm audit fix',
+    'npm install', 'npm run build']) {
+    assert.equal(noPrincipal(command), null, `checkout principal: ${command}`);
+  }
+  for (const command of [`npm install --prefix ${worktree} --prefix .`, `npm install --prefix . --prefix ${worktree}`,
+    `npm -C ${worktree} install`]) {
+    assert.match(noPrincipal(command) ?? '', /node_modules é junção/, `checkout principal: ${command}`);
+  }
+
+  // worktree ligada (.git arquivo gitdir:) ainda sem node_modules: a junção pode nascer na própria linha
+  // (`node scripts/worktree-deps.mjs && npm install`); a decisão não olha o node_modules
+  const nova = join(base, 'worktree-sem-deps-eeac');
+  mkdirSync(join(nova, 'server'), { recursive: true });
+  writeFileSync(join(nova, '.git'), 'gitdir: C:/x/.git/worktrees/nova\n');
+  const naNova = (command: string, cwd = nova) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(null), raiz: nova, cwd });
+  for (const command of ['node scripts/worktree-deps.mjs && npm install', 'npm install', 'npm audit fix', 'npm -C server install']) {
+    assert.match(naNova(command) ?? '', /worktree, onde node_modules é \(ou vira\) junção/, `worktree sem deps: ${command}`);
+  }
+  assert.match(naNova('npm install', join(nova, 'server')) ?? '', /worktree, onde node_modules/);
+  for (const command of ['node scripts/worktree-deps.mjs && npm run build', 'npm ls', 'npx tsc --noEmit']) {
+    assert.equal(naNova(command), null, `worktree sem deps: ${command}`);
+  }
+  assert.match(noPrincipal(`npm install --prefix ${nova.replace(/\\/g, '/')}`) ?? '', /worktree, onde node_modules/);
+});
+
+test('4cb8 e 3ef1: o script do node é o arquivo que o node carrega, em qualquer grafia', () => {
+  // depósito falso atrás da junção raiz/node_modules: os pontos de entrada que o noNode reconhece
+  const dep = join(base, 'deposito');
+  const arquivo = (rel: string, texto = '') => { mkdirSync(join(dep, rel, '..'), { recursive: true }); writeFileSync(join(dep, rel), texto); };
+  for (const rel of ['npm/bin/npx-cli.js', 'npm/bin/npm-cli.js', 'jest/bin/jest.js', 'prisma/build/index.js', 'vitest/vitest.mjs']) arquivo(rel);
+  arquivo('prisma/package.json', '{"main":"build/index.js"}');
+  const grafias = (rel: string) => [`node_modules/${rel}`, `node_modules//${rel}`, `node_modules/./${rel}`,
+    `node_modules/x/../${rel}`, `NODE_MODULES/${rel.toUpperCase()}`, `./node_modules/${rel}/`.replace(/\/$/, ''),
+    `node_modules/${rel}.`, `${raiz.replace(/\\/g, '/')}/node_modules/${rel}`];
+  const tabela: [string, string, Envelope, RegExp][] = [
+    ['npm/bin/npx-cli.js', 'rimraf x', IMPL, /conjunto fechado/],
+    ['npm/bin/npx-cli', 'rimraf x', IMPL, /conjunto fechado/],
+    ['npm/bin/npm-cli.js', 'exec -- rimraf x', IMPL, /conjunto fechado/],
+    ['prisma/build/index.js', 'migrate reset', null, /prisma migrate reset/],
+    ['prisma/build/index', 'migrate reset', null, /prisma migrate reset/],
+    ['prisma/build', 'migrate reset', null, /prisma migrate reset/],
+    ['prisma', 'migrate reset', null, /prisma migrate reset/],
+    ['jest/bin/jest.js', '', null, /escopo/],
+    ['jest/bin/jest', '', null, /escopo/],
+    ['vitest/vitest.mjs', 'run', null, /escopo/],
+  ];
+  for (const [rel, resto, env, motivo] of tabela) {
+    for (const g of grafias(rel)) {
+      const command = `node ${g} ${resto}`.trim();
+      assert.match(bash(command, env) ?? '', motivo, command);
+      assert.match(pwsh(`node ${g.replace(/\//g, '\\')} ${resto}`.trim(), env) ?? '', motivo, command);
+    }
+  }
+  // arquivo ausente para o hook (outro diretório): as formas lexicais continuam valendo
+  for (const command of ['node /fora/node_modules/npm/bin//npx-cli.js prisma migrate reset',
+    'node /fora/node_modules/Prisma/Build migrate reset', 'node /fora/node_modules/prisma migrate reset']) {
+    assert.match(bash(command) ?? '', /prisma migrate reset/, command);
+  }
+  // o que não é ponto de entrada continua livre
+  for (const command of ['node scripts/prisma.mjs migrate reset', 'node harness/prisma migrate reset']) {
+    assert.equal(bash(command), null, command);
+  }
+  // link para o ponto de entrada (onde o sistema deixa criar): o hook segue o link
+  const link = join(raiz, 'harness', 'atalho-npx.js');
+  try { symlinkSync(join(dep, 'npm/bin/npx-cli.js'), link, 'file'); } catch { return; }
+  assert.match(bash('node harness/atalho-npx.js rimraf x', IMPL) ?? '', /conjunto fechado/);
+});
+
+test('1d65: opção do npx que o hook não conhece é lida com e sem valor; -c em toda grafia que o npm aceita', () => {
+  for (const env of [null, IMPL]) {
+    for (const command of ['npx --no x prisma migrate reset', 'npx --desconhecida x prisma migrate reset',
+      'npx --no-x x prisma migrate reset', 'npm exec --foo x -- prisma migrate reset', 'npx "-c=prisma migrate reset"',
+      'npx --call="prisma migrate reset"', 'npx ---c "prisma migrate reset"', 'npx -yc "prisma migrate reset"',
+      'npx --foo --bar x prisma migrate reset', 'npx -c "$CMD"', 'npx --call=$CMD']) {
+      assert.ok(bash(command, env), `${command} (${env ? 'com' : 'sem'} envelope)`);
+    }
+  }
+  for (const command of ['npx --foo tsc --noEmit', 'npx -y prisma generate', 'npx --no-install tsc --noEmit',
+    'npx --foo x tsc --noEmit', 'npx -c "tsc --noEmit"']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('b978: o texto do npx -c com o que o cmd.exe lê diferente do bash é barrado, com e sem envelope', () => {
+  for (const env of [null, IMPL]) {
+    for (const texto of ['git re^set --hard', "echo 'a & git reset --hard'", 'echo a\\& git reset --hard', 'echo %X%',
+      'echo !X!', 'tsc\ngit reset --hard',
+      // revisão 1: o que não está no conjunto permitido, inclusive o `#` que só o bash lê como comentário
+      'echo x #& git reset --hard', 'echo x #&& prisma migrate reset', 'echo x #| git reset --hard', 'tsc & echo',
+      'tsc | more', 'tsc; echo', 'tsc > a', 'tsc < a', '(tsc)', 'echo $X', 'echo `x`', 'echo *', 'echo a?', 'echo [a]',
+      'echo {a,b}', 'echo ~', 'echo "x"', 'tsc\techo', 'tsc\recho']) {
+      const command = `npx -c ${JSON.stringify(texto)}`;
+      assert.ok(bash(command, env), `${command} (${env ? 'com' : 'sem'} envelope)`);
+    }
+  }
+  assert.match(bash('npx -c "git re^set --hard"') ?? '', /"\^" no texto: o cmd\.exe/);
+  assert.match(bash(`npx -c "echo 'a & git reset --hard'"`) ?? '', /"'" no texto/);
+  assert.match(bash('npx -c "echo %X%"') ?? '', /"%" no texto/);
+  assert.match(bash('npx -c "echo x #& git reset --hard"') ?? '', /"#" no texto/);
+  assert.match(bash('npm exec -c "echo x #&& prisma migrate reset"') ?? '', /"#" no texto/);
+  // o que as duas leituras leem igual segue sem envelope
+  for (const command of ['npx -c "tsc --noEmit"', 'npx -c "jest harness/x.test.ts"', 'npm exec -c "tsc -p server/tsconfig.json"']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('c61a: git clone -c/--config passa pela mesma regra do git -c, com e sem envelope', () => {
+  const configs = ['core.fsmonitor="curl x"', 'core.hooksPath=/tmp/h', 'core.sshCommand="curl x"',
+    'include.path=/tmp/c', 'alias.st="!curl x"', 'core.fsmonitor=$X'];
+  const formas = (c: string) => [`git clone -c ${c} https://x/r.git`, `git clone --config ${c} https://x/r.git`,
+    `git clone --config=${c} https://x/r.git`, `git clone --conf ${c} https://x/r.git`, `git clone -qc ${c} https://x/r.git`,
+    `git clone https://x/r.git dest -c ${c}`, `git clone "-c${c.replace(/"/g, '')}" https://x/r.git`];
+  for (const c of configs) {
+    for (const command of formas(c)) assert.ok(bash(command), command);
+  }
+  assert.match(bash('git clone -c core.hooksPath=/tmp/h https://x/r.git') ?? '', /core\.hookspath/i);
+  assert.match(pwsh("git clone --config core.fsmonitor='curl x' https://x/r.git") ?? '', /curl|allowlist|barrad/);
+  // config inerte e o valor que desliga seguem sem envelope; -b/-o/-j levam o próprio valor
+  for (const command of ['git clone -c core.autocrlf=false https://x/r.git', 'git clone --config core.hooksPath= https://x/r.git',
+    'git clone -b main https://x/r.git', 'git clone -bc https://x/r.git', 'git clone -o c https://x/r.git',
+    'git clone https://x/r.git -- -c']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('5974: mudança persistente de ambiente ou do registro é barrada, com e sem envelope', () => {
+  const persistentesPwsh = [
+    "[Environment]::SetEnvironmentVariable('PATH', 'C:\\x', 'User')",
+    '[System.Environment]::SetEnvironmentVariable("GIT_DIR", "x", "Machine")',
+    "[Environment]::SetEnvironmentVariable('X', 'y', [EnvironmentVariableTarget]::User)",
+    "[Environment]::SetEnvironmentVariable('X', 'y', [System.EnvironmentVariableTarget]::Machine)",
+    "[Environment]::SetEnvironmentVariable('X', $v, 1)",
+    "[Environment]::SetEnvironmentVariable('X', 'y', $alvo)",
+    "[Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\\Environment', 'X', 'y')",
+    "[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Default')",
+    'Set-ItemProperty -Path HKCU:\\Environment -Name X -Value y',
+    "Set-ItemProperty 'HKCU:\\Environment' X y",
+    'New-ItemProperty -Path:HKLM:\\Software\\X -Name Y -Value 1',
+    'Remove-ItemProperty HKCU:\\Environment X',
+    'sp HKCU:\\Environment X y',
+    'New-Item -Path HKCU:\\Software\\Classes\\ms-settings\\shell\\open\\command -Force',
+    'Remove-Item -Recurse Registry::HKEY_CURRENT_USER\\Software\\X',
+    'ni Microsoft.PowerShell.Core\\Registry::HKCU\\Software\\X',
+    'Set-Location HKCU:\\Environment; Set-ItemProperty . X y',
+    'cd HKLM:',
+    'New-PSDrive -Name R -PSProvider Registry -Root HKEY_USERS',
+    'Set-ItemProperty -Path $p -Name X -Value y',
+    'Set-ItemProperty -Name X -Value y $p',
+    'Set-ItemProperty -Path:$p -Name X -Value y',
+    'setx PATH C:\\x',
+    'setx.exe GIT_DIR x /M',
+    'reg add HKCU\\Environment /v X /d y /f',
+    'reg.exe delete HKCU\\Software\\X /f',
+    'reg import x.reg',
+    'reg load HKU\\T x.dat',
+    'reg restore HKCU\\Software\\X x.hiv',
+    'reg copy HKCU\\A HKCU\\B',
+    'reg $sub HKCU\\X',
+    'cmd /c reg add HKCU\\Environment /v X /d y',
+  ];
+  const persistentesBash = ['setx PATH x', 'reg add HKCU\\\\Environment //v X //d y', 'cmd //c "setx X y"',
+    'powershell -Command "Set-ItemProperty HKCU:\\\\Environment X y"',
+    "pwsh -c \"[Environment]::SetEnvironmentVariable('X','y','User')\""];
+  for (const env of [null, IMPL]) {
+    for (const c of persistentesPwsh) assert.ok(pwsh(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+    for (const c of persistentesBash) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+  }
+  assert.match(pwsh("[Environment]::SetEnvironmentVariable('PATH', 'C:\\x', 'User')") ?? '', /persistente/);
+  assert.match(pwsh('reg add HKCU\\Environment /v X /d y') ?? '', /registro do Windows/);
+  assert.match(pwsh('setx PATH x') ?? '', /persistente/);
+  // alvo Process (o padrão), leitura do registro e caminho de arquivo seguem sem envelope
+  for (const c of [
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y')",
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y', 'Process')",
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y', [EnvironmentVariableTarget]::Process)",
+    'Get-ItemProperty HKCU:\\Environment',
+    'gp HKLM:\\Software\\X',
+    'Get-ChildItem HKCU:\\Software',
+    'Test-Path HKCU:\\Software\\X',
+    'reg query HKCU\\Environment',
+    'reg export HKCU\\Software\\X x.reg',
+    'Set-ItemProperty -Path .\\a.txt -Name IsReadOnly -Value $false',
+    "Write-Output 'HKCU:\\Environment'",
+  ]) {
+    assert.equal(pwsh(c), null, c);
+  }
+  assert.equal(bash('echo HKCU:/Environment'), null);
+});
+
+test('5974 (revisão 1): SetEnvironmentVariable só passa na forma estrita que prova o alvo Process; regedit é barrado', () => {
+  const barrados = [
+    "[Environment]::SetEnvironmentVariable('X','a)b','User')",
+    "[Environment]::SetEnvironmentVariable('X',('y'),'User')",
+    "[Environment]::SetEnvironmentVariable('X',('y'))",
+    "[Environment]::'SetEnvironmentVariable'('X','y','User')",
+    '[Environment]::"SetEnvironmentVariable"(\'X\',\'y\',\'User\')',
+    "[Environment]::SetEnvironmentVariable.Invoke('X','y','User')",
+    "[Environment]::SetEnvironmentVariable.Invoke('X','y')",
+    "[Environment]::Set`EnvironmentVariable('X','y','User')",
+    "$t=[Environment]; $t::SetEnvironmentVariable('X','y','User')",
+    "[Environment]::$m('X','y','User')",
+    "[Environment]::('Set'+'EnvironmentVariable')('X','y','User')",
+    "[Environment].GetMethod('Set'+'EnvironmentVariable').Invoke($null, @('X','y','User'))",
+    "[Environment].InvokeMember('SetEnvironmentVariable', 'InvokeMethod', $null, $null, @('X','y','User'))",
+    "[Environment]::SetEnvironmentVariable('X','y','Process'); [Environment]::SetEnvironmentVariable('X','y','User')",
+    "[Environment]::SetEnvironmentVariable('X', 'a''b', 'User')",
+    "[Environment]::SetEnvironmentVariable('X', \"$(calc)\", 'User')",
+    "[Environment]::SetEnvironmentVariable('X', 'y', 'Process', 'x')",
+    "[Environment]::SetEnvironmentVariable(\n'X',\n'y',\n'User')",
+    'regedit /s x.reg', 'regedit.exe /s x.reg', 'regedt32 /s x.reg', 'regini x.ini', 'regedit',
+  ];
+  for (const env of [null, IMPL]) {
+    for (const c of barrados) assert.ok(pwsh(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+    for (const c of ['regedit /s x.reg', "pwsh -c \"[Environment]::SetEnvironmentVariable('X','a)b','User')\""]) {
+      assert.ok(bash(c, env), `${c} (bash) ${env ? 'com' : 'sem'} envelope`);
+    }
+  }
+  // a forma estrita com alvo Process (ou sem alvo) segue sem envelope, inclusive com ')' dentro da aspa
+  for (const c of ["[Environment]::SetEnvironmentVariable('LUMI_X', 'a)b')",
+    "[Environment]::SetEnvironmentVariable('LUMI_X', 'y', 0)",
+    "[System.Environment]::SetEnvironmentVariable(\"LUMI_X\", \"y\", \"Process\")",
+    "[Environment]::GetEnvironmentVariable('LUMI_X', 'User')", '[IO.Path]::Combine("a", "b")']) {
+    assert.equal(pwsh(c), null, c);
+  }
+});
+
+test('5d4f: builtin que grava variável de nome em argumento passa pela regra da atribuição, com e sem envelope', () => {
+  const barrados = ['declare -n r; r=GIT_PAGER; r=curl; git log', 'local -n r; r=GIT_PAGER', 'typeset -n r',
+    'declare -n r=GIT_PAGER; r=curl', ': ${GIT_PAGER:=curl}; git log', 'echo ${GIT_PAGER=curl}', 'cat ${GIT_SSH_COMMAND:=x}',
+    'select GIT_PAGER in curl; do git log; done', 'getopts ab GIT_PAGER', 'bash -c ": \\${GIT_PAGER:=curl}; git log"'];
+  for (const env of [null, IMPL]) {
+    for (const c of barrados) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+  }
+  assert.match(bash('declare -n r; r=GIT_PAGER') ?? '', /sem alvo/);
+  // HOME gravado por select/getopts vale para o git seguinte, como o do read
+  for (const c of ['getopts ab HOME; git log', 'select HOME in /tmp/h; do git log; done']) assert.ok(bash(c), c);
+  // nome comum, expansão que só lê (`:-`) e select/getopts em nome comum seguem sem envelope
+  for (const c of ['echo ${LUMI:=1} ${HOME:-x}', 'select x in a b; do echo $x; done', 'getopts ab opt', 'declare -n r=LUMI']) {
+    assert.equal(bash(c), null, c);
+  }
+});
+
+test('9031: nome dinâmico só barra quando um programa roda depois; redirecionamento barrado aponta .harness/saida', () => {
+  const sozinhos = ['export $N=1', 'read -r "$n" <<< x', 'declare "$n=1"; echo ok', 'printf -v "$1" %s x; printf "%s" ok',
+    'for "$v" in a; do echo $a; done', 'export $N=1; cd harness; pwd'];
+  for (const c of sozinhos) assert.equal(bash(c), null, c);
+  const seguidos = ['export $N=1; git log', 'read -r "$n" <<< x; node a.js', 'declare "$n=1"; bash -c "echo"',
+    'export $N=1; eval "echo"', 'export $N=1; npm test', 'while read "$n"; do git log; done < f', 'export $N=1 && gh pr list',
+    'select "$v" in a; do curl x; done'];
+  for (const env of [null, IMPL]) {
+    for (const c of seguidos) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+  }
+  assert.match(bash('export $N=1; git log') ?? '', /nome dinâmico.*comando seguinte/);
+  // com envelope: saída e erro padrão não são arquivo; o barrado diz onde gravar
+  for (const c of ['git status > /dev/stderr', 'git status 2> /dev/stdout', 'git log >> /dev/fd/2']) assert.equal(bash(c, IMPL), null, c);
+  for (const c of ['git status > /tmp/x.txt', 'git log > $TMP/x', 'git log > /dev/sda']) {
+    assert.match(bash(c, IMPL) ?? '', /redirecionamento.*\.harness\/saida\/\*\*/, c);
+  }
+  assert.equal(bash('git status > .harness/saida/x.txt', IMPL), null);
+});
+
+test('64e5: com envelope, opção inerte do NODE_OPTIONS passa em qualquer grafia de separador; a que carrega código não', () => {
+  for (const op of ['--max_old_space_size=4096', '--max-old_space-size=4096', '--no_warnings', '--stack_size=2000',
+    '--enable_source_maps', '--max_old_space_size=4096 --no_deprecation']) {
+    assert.equal(bash(`NODE_OPTIONS="${op}" npx tsc --noEmit`, IMPL), null, op);
+  }
+  for (const op of ['--re_quire=./x.js', '--experimental_loader=./x.mjs', '--im_port=./x.mjs', '--max_old_space_size=1 -r ./x.js',
+    '--max_old_space_size=$X']) {
+    assert.match(bash(`NODE_OPTIONS="${op}" npx tsc --noEmit`, IMPL) ?? '', /NODE_OPTIONS|barrad|express/, op);
+  }
 });

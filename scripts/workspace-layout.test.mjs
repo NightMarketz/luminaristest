@@ -61,6 +61,10 @@ for (const p of ['node_modules', 'my-app/node_modules', 'server/node_modules']) 
   );
   fs.mkdirSync(path.join(raiz, 'my-app'));
   fs.mkdirSync(path.join(raiz, 'server', 'node_modules', 'zod'), { recursive: true }); // npm ci do layout de antes
+  // worktree já configurada: com os dois .env no lugar o hook não chama o gerador do sintético (d1a0, coberto em
+  // scripts/worktree-deps.test.mjs), e aqui só o layout das dependências está em teste
+  fs.writeFileSync(path.join(raiz, 'server', '.env'), 'FICTICIO=1\n');
+  fs.writeFileSync(path.join(raiz, 'my-app', '.env.local'), 'FICTICIO=1\n');
   return raiz;
 }
 const hook = (raiz) =>

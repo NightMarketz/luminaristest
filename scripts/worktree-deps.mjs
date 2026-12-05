@@ -9,7 +9,7 @@
 // O cliente Prisma não é compartilhado: sai em `server/generated/prisma` da própria worktree (`prisma generate`).
 // No fim, se faltam `server/.env` e `my-app/.env.local`, gera os dois sintéticos (harness/env/gerar-sintetico.mjs).
 //
-// Uso (na raiz da worktree):  node scripts/worktree-deps.mjs
+// Uso (na raiz da worktree):  node scripts/worktree-deps.mjs   (só o `.env` sintético: --so-env)
 // Argumentos `server`/`my-app` de antes são aceitos e ignorados: o workspace instala inteiro.
 // Depósito: $LUMINARIS_DEPS_STORE ou ~/.luminaris-deps. Apagar o depósito é seguro: a próxima chamada reinstala.
 // Para remover uma worktree, use `git worktree remove` (não `rm -rf`, que pode seguir a junção para o depósito). Ele
@@ -88,6 +88,13 @@ function ambienteSintetico() {
   } catch (e) {
     aviso(e.message);
   }
+}
+
+// `--so-env`: só o `.env` sintético, sem tocar nas dependências. É o que o hook SessionStart chama quando as pastas
+// `node_modules` já estão no lugar e faltam os dois `.env` (L-20261204-040206-d1a0).
+if (process.argv.slice(2).includes('--so-env')) {
+  ambienteSintetico();
+  process.exit(0);
 }
 
 if (!fs.existsSync(path.join(root, 'package-lock.json'))) throw new Error('package-lock.json não existe: rode na raiz da worktree');

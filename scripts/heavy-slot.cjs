@@ -22,6 +22,7 @@ const HELD_ENV = 'LUMINARIS_HEAVY_SLOT_HELD';
 const ARQUIVO_LIMITES = path.join(__dirname, '..', 'harness', 'limits.json');
 
 class LimitesInvalidos extends Error {}
+class ArgumentoRecusado extends Error {} // sai 1 como LimitesInvalidos: o comando não rodou
 
 function vagasPadrao() {
   let dados;
@@ -172,16 +173,57 @@ async function acquire({
 }
 
 // No Windows, `npx`/`next` são .cmd e só rodam pelo cmd.exe; cada argumento vai citado e com `^` nos metacaracteres,
-// como o cross-spawn faz. Sem isso o `>` de um `node -e "…=>…"` vira redirecionamento. Limite: um .cmd que repassa
-// `%*` (shim do npm) reinterpreta metacaracteres; para argumento com `> | &`, chame o `node` direto. No POSIX, sem shell.
+// como o cross-spawn faz. Sem isso o `>` de um `node -e "…=>…"` vira redirecionamento. No POSIX, sem shell.
 const META = /([()\][%!^"`<>&|;, *?])/g;
 const quoteWin = (a) => `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1')}"`.replace(META, '^$1');
-function spawnCmd(cmd) {
-  if (process.platform !== 'win32') return spawn(cmd[0], cmd.slice(1), { stdio: 'inherit', env: process.env });
+const linhaWin = (cmd) => {
   // Executável com espaço (C:\Program Files\nodejs\node.exe) vai entre aspas: o cmd.exe não aceita `^ ` no nome.
   const exe = /\s/.test(cmd[0]) ? `"${cmd[0]}"` : cmd[0].replace(META, '^$1');
-  const line = [exe, ...cmd.slice(1).map(quoteWin)].join(' ');
-  return spawn(process.env.comspec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
+  return [exe, ...cmd.slice(1).map(quoteWin)].join(' ');
+};
+
+// Programa que o cmd.exe acharia para `nome`: a pasta atual e depois o PATH, com as extensões do PATHEXT.
+function alvoWin(nome, env, cwd) {
+  if (/[\\/]/.test(nome) || path.extname(nome)) return nome;
+  const exts = (env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const chavePath = Object.keys(env).find((k) => k.toUpperCase() === 'PATH');
+  // o Windows acha `npx` em `npx.cmd` e `NPX.CMD` igual: a comparação ignora a caixa, como a do sistema de arquivos dele
+  for (const dir of [cwd, ...String(chavePath ? env[chavePath] : '').split(';').filter(Boolean)]) {
+    let nomes;
+    try {
+      nomes = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    const porCaixa = new Map(nomes.map((n) => [n.toLowerCase(), n]));
+    for (const ext of exts) {
+      const real = porCaixa.get((nome + ext).toLowerCase());
+      if (real !== undefined) return path.join(dir, real);
+    }
+  }
+  return nome;
+}
+
+/**
+ * Argumento que o cmd.exe leria duas vezes (L-20261204-224440-293a). A linha acima cita cada argumento para UMA leitura
+ * do cmd.exe; um `.cmd`/`.bat` (shim do npm, `npx`, `next`) repassa `%*` e o cmd relê: a aspa dupla do argumento fecha
+ * a citação (`a" & outro & "b` roda `outro`), `%` e `!` expandem variável e a quebra de linha corta o comando. Esses
+ * argumentos são recusados quando o alvo não é um `.exe`/`.com`; com o `.exe` direto (`node.exe`), passam. Devolve o
+ * motivo ou null.
+ */
+function argumentoQueOCmdRele(cmd, { platform = process.platform, env = process.env, cwd = process.cwd() } = {}) {
+  if (platform !== 'win32') return null;
+  const alvo = alvoWin(cmd[0], env, cwd);
+  if (/\.(?:exe|com)$/i.test(alvo)) return null;
+  const a = cmd.slice(1).find((x) => /["%!\r\n]/.test(x));
+  return a === undefined ? null
+    : `heavy-slot: o argumento ${JSON.stringify(a)} tem ${JSON.stringify(/["%!\r\n]/.exec(a)[0])}, e ${path.basename(alvo)} não é .exe: ` +
+      'o cmd.exe relê a linha no .cmd e o argumento viraria outro comando. Chame o programa pelo .exe (node.exe …) ou tire o caractere.';
+}
+
+function spawnCmd(cmd) {
+  if (process.platform !== 'win32') return spawn(cmd[0], cmd.slice(1), { stdio: 'inherit', env: process.env });
+  return spawn(process.env.comspec || 'cmd.exe', ['/d', '/s', '/c', `"${linhaWin(cmd)}"`], {
     stdio: 'inherit', env: process.env, windowsVerbatimArguments: true,
   });
 }
@@ -192,6 +234,8 @@ async function run(argv) {
   const opts = sep === -1 ? [] : argv.slice(0, sep);
   const cmd = sep === -1 ? argv : argv.slice(sep + 1);
   if (!cmd.length) throw new Error('uso: node scripts/heavy-slot.cjs run [--label <nome>] -- <comando> [args...]');
+  const recusa = argumentoQueOCmdRele(cmd);
+  if (recusa) throw new ArgumentoRecusado(recusa);
   const li = opts.indexOf('--label');
   const release = await acquire({ label: li !== -1 ? opts[li + 1] : cmd.join(' ') });
   const child = spawnCmd(cmd);
@@ -201,12 +245,12 @@ async function run(argv) {
   return code;
 }
 
-module.exports = { acquire, holders, config, run, HELD_ENV };
+module.exports = { acquire, holders, config, run, HELD_ENV, argumentoQueOCmdRele, linhaWin };
 
 if (require.main === module) {
   const [sub, ...rest] = process.argv.slice(2);
   if (sub === 'run') {
-    run(rest).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(e instanceof LimitesInvalidos ? 1 : 2); });
+    run(rest).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(e instanceof LimitesInvalidos || e instanceof ArgumentoRecusado ? 1 : 2); });
   } else if (sub === 'status') {
     let cfg;
     try {

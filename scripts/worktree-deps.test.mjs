@@ -120,6 +120,63 @@ test('gerador ausente: não falha e nada é criado', () => {
   for (const f of DESTINOS) assert.equal(existe(raiz, f), false);
 });
 
+// ───── hook SessionStart (scripts/session-start-deps.mjs): L-20261203-160555-8b7f e L-20261204-040206-d1a0 ─────
+
+// Raiz falsa que também é um repositório git (o hook acha a raiz pelo `git rev-parse`). `stub` troca o worktree-deps por
+// um script que só anota os argumentos, para o teste ver se e como o hook o chama sem instalar nada.
+function raizDoHook({ stub = false, ...opcoes } = {}) {
+  const raiz = raizFalsa(opcoes);
+  escrever(raiz, 'scripts/session-start-deps.mjs', fs.readFileSync(path.join(REPO, 'scripts', 'session-start-deps.mjs')));
+  if (stub) {
+    escrever(raiz, 'scripts/worktree-deps.mjs',
+      "import fs from 'node:fs';\nfs.appendFileSync('chamadas.txt', JSON.stringify(process.argv.slice(2)) + '\\n');\n");
+  }
+  const g = spawnSync('git', ['init', '-q'], { cwd: raiz, encoding: 'utf8' });
+  assert.equal(g.status, 0, g.stderr);
+  return raiz;
+}
+const rodarHook = (raiz) => spawnSync(process.execPath, [path.join(raiz, 'scripts', 'session-start-deps.mjs')], { cwd: raiz, encoding: 'utf8' });
+const chamadas = (raiz) => (existe(raiz, 'chamadas.txt') ? ler(raiz, 'chamadas.txt').trim().split('\n').map((l) => JSON.parse(l)) : []);
+
+test('d1a0: SessionStart com as pastas no lugar e sem os dois .env gera o sintético (worktree-deps --so-env)', () => {
+  const raiz = raizDoHook();
+  const r = rodarHook(raiz);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^gerado: server\/\.env$/m);
+  assert.match(ler(raiz, 'server/.env'), /^JWT_SECRET=sintetico-[0-9a-f]{64}$/m);
+  assert.match(ler(raiz, 'my-app/.env.local'), /^NEXT_PUBLIC_FICTICIA=abc$/m);
+  // as dependências não foram tocadas: o --so-env não passa pelo npm nem cria depósito
+  assert.doesNotMatch(r.stdout, /workspace:|ligadas ao depósito/);
+});
+
+test('d1a0: com um dos .env, ou os dois, o SessionStart não chama o worktree-deps (mesma condição do gerador)', () => {
+  for (const destinos of [{ 'server/.env': 'FICTICIO=1\n' }, { 'my-app/.env.local': 'FICTICIO=1\n' },
+    { 'server/.env': 'FICTICIO=1\n', 'my-app/.env.local': 'FICTICIO=2\n' }]) {
+    const raiz = raizDoHook({ stub: true, destinos });
+    const r = rodarHook(raiz);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(chamadas(raiz), [], JSON.stringify(destinos));
+    assert.doesNotMatch(r.stdout, /gerado:|\.env/);
+  }
+});
+
+test('8b7f: harness/node_modules faltando (com harness/package.json) faz o SessionStart chamar o worktree-deps inteiro', () => {
+  const raiz = raizDoHook({ stub: true, destinos: { 'server/.env': 'X=1\n', 'my-app/.env.local': 'X=2\n' } });
+  fs.rmSync(path.join(raiz, 'harness', 'node_modules'), { recursive: true });
+  const r = rodarHook(raiz);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(chamadas(raiz), [[]]);
+  assert.match(r.stdout, /\(harness\/node_modules\) ligadas ao depósito/);
+  // branch sem o harness: a pasta não entra na lista e nada é chamado
+  const semHarness = raizDoHook({ stub: true, destinos: { 'server/.env': 'X=1\n', 'my-app/.env.local': 'X=2\n' } });
+  fs.rmSync(path.join(semHarness, 'harness'), { recursive: true });
+  assert.equal(rodarHook(semHarness).status, 0);
+  assert.deepEqual(chamadas(semHarness), []);
+  // pasta própria em harness/node_modules entra no aviso de pasta própria
+  assert.match(rodarHook(raizDoHook({ stub: true, destinos: { 'server/.env': 'X=1\n', 'my-app/.env.local': 'X=2\n' } })).stdout,
+    /AVISO: pasta própria .*harness\/node_modules/);
+});
+
 test('gerador recusa (exemplo ausente): uma linha de aviso, e o exit code é o das dependências', () => {
   const raiz = raizFalsa({ exemplos: false });
   const r = rodar(raiz);
