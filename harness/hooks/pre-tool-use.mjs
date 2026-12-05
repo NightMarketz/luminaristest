@@ -2288,7 +2288,8 @@ function corepack(args, st) {
   const sub = args.find((w) => !w.t.startsWith('-'));
   if (args.some((w) => ['--version', '-v', '--help', '-h'].includes(w.t)) && (!sub || args.indexOf(sub) > 0)) return null;
   // `corepack pnpm@9 install`: a versão fixada não muda o comando
-  const nome = sub && !sub.din ? sub.t.replace(/(?<=.)@[^/@]*$/, '') : null;
+  const versao = sub && !sub.din ? sub.t.replace(/(?<=.)@[^/@]*$/, '') : null;
+  const nome = versao === 'yarnpkg' ? 'yarn' : versao; // `corepack yarnpkg` é o yarn
   if (['pnpm', 'yarn', 'npm', 'npx', 'pnpx'].includes(nome)) return executar([{ ...sub, t: nome }, ...args.slice(args.indexOf(sub) + 1)], st);
   const m = depositoCompartilhado([], st);
   return m ? `corepack ${sub?.t ?? ''} ${m}: o corepack grava shims ou roda o install; ali use node scripts/worktree-deps.mjs` : null;
@@ -2602,7 +2603,8 @@ function executar(ws, st, redirs = []) {
     return segredo() ?? avaliarTexto(textos(linha).join(' ').replace(/,/g, ' '), 'pwsh', st);
   }
   if (prog === 'npx' || prog === 'bunx' || prog === 'pnpx') return executorDePacote(args, st);
-  if (prog === 'pnpm' || prog === 'yarn') return gerenciador(prog, args, st);
+  // `yarnpkg` é o mesmo binário do yarn (revisão 1 do #1529, A2)
+  if (prog === 'pnpm' || prog === 'yarn' || prog === 'yarnpkg') return gerenciador(prog === 'yarnpkg' ? 'yarn' : prog, args, st);
   if (prog === 'corepack') return corepack(args, st);
   if (prog === 'find') return segredo() ?? find(args, st);
 

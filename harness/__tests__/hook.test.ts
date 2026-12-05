@@ -1786,3 +1786,16 @@ test('E-1 passagens (9383): onde node_modules é junção, pnpm/yarn/corepack s�
     assert.match(noPrincipal(command) ?? '', /junção/, `checkout principal: ${command}`);
   }
 });
+
+test('E-1 passagens (revisão 1 do #1529, A2): `yarnpkg` é o yarn, direto e pelo corepack', () => {
+  for (const command of ['yarnpkg', 'yarnpkg add x', 'yarnpkg install', 'yarnpkg workspace server add x',
+    'corepack yarnpkg install', 'corepack yarnpkg', 'yarnpkg --cwd server add x']) {
+    assert.match(bash(command) ?? '', /junção/, command);
+  }
+  for (const command of ['yarnpkg node scripts/x.mjs', 'yarnpkg build', 'yarnpkg run build', 'yarnpkg -v',
+    'corepack yarnpkg build']) {
+    assert.equal(bash(command), null, command);
+  }
+  assert.match(bash('yarnpkg git reset --hard') ?? '', /reset/);
+  assert.match(bash('corepack yarnpkg git reset --hard') ?? '', /reset/);
+});
