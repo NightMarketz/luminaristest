@@ -106,8 +106,10 @@
 //
 // Apagar `.git` (E-1, L-6a40), com e sem envelope, recursivo ou não: `rm`/`rmdir`/`rd`/`del`/`Remove-Item` com alvo que
 // tem um segmento `.git` (caixa, `.git.` e `.git ` inclusive; `..` não salva), curinga que começa em `.` e casa `.git`,
-// ou com o diretório atual dentro de um `.git` (`apagarGit`). Custo: `rm -f .git/index.lock` e a limpeza de
-// `.git/rebase-merge` à mão ficam barrados. Não pega: alvo com variável no meio sem `-r` (`rm -f $d/index`), `find .git
+// ou com o diretório atual dentro de um `.git` (`apagarGit`). Passa o estado transitório que o git manda apagar à mão
+// (`estadoTransitorioDoGit`: `*.lock`, MERGE_HEAD e afins, `rebase-merge`/`rebase-apply`, `hooks/*.sample`), só pelo
+// nome exato. Custo: com o diretório atual dentro do `.git` (`cd .git && rm -f index.lock`), ORIG_HEAD, logs e hook de
+// verdade seguem barrados. Não pega: alvo com variável no meio sem `-r` (`rm -f $d/index`), `find .git
 // -delete`, `mv .git x`, `cp … .git/…` sem envelope e o nome curto 8.3 (`GIT~1`).
 //
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
@@ -1118,6 +1120,32 @@ function apagarForaDaWorktree(alvo, st) {
 }
 
 const SEGMENTO_GIT = /^\.git[. ]*$/i; // `.git`, `.GIT`, `.git.` e `.git ` (o Windows tira ponto e espaço do fim)
+// o que o próprio git manda apagar à mão quando fica para trás (trava de processo morto, merge/rebase/cherry-pick
+// largado) e o exemplo de hook que ele instala: nada disso é histórico, índice nem configuração
+const ESTADO_DO_GIT = /^(?:MERGE_(?:HEAD|MSG|MODE)|CHERRY_PICK_HEAD|REVERT_HEAD|FETCH_HEAD|AUTO_MERGE|SQUASH_MSG|COMMIT_EDITMSG)$/i;
+
+/**
+ * Alvo dentro de um `.git` que é estado transitório: arquivo `*.lock` em qualquer nível, os arquivos de ESTADO_DO_GIT na
+ * raiz do `.git`, as pastas `rebase-merge`/`rebase-apply` e `hooks/*.sample`. Um só `.git` no caminho, nada de `..`,
+ * `.` nem curinga fora do último segmento (e ali só no nome de `*.lock`/`*.sample`).
+ */
+function estadoTransitorioDoGit(segmentos) {
+  // barra no fim segue o link que estiver no lugar da pasta: fica de fora
+  if (segmentos.length > 1 && segmentos[segmentos.length - 1] === '') return false;
+  const limpos = segmentos.map((s) => semEscape(s)).filter((s, i) => s !== '' || i === 0);
+  const g = limpos.findIndex((s) => SEGMENTO_GIT.test(s));
+  if (g < 0 || limpos.slice(g + 1).some((s) => SEGMENTO_GIT.test(s))) return false;
+  const dentro = limpos.slice(g + 1);
+  if (dentro.length === 0 || dentro.some((s) => s === '..' || s === '.')) return false;
+  const ultimo = dentro[dentro.length - 1];
+  if (dentro.slice(0, -1).some((s) => /[*?[\]{}]/.test(s))) return false;
+  if (/^[^?[\]{}]+\.lock$/i.test(ultimo)) return true;
+  if (/[*?[\]{}]/.test(ultimo)) {
+    return dentro.length === 2 && /^hooks$/i.test(dentro[0]) && /^[^?[\]{}]*\.sample$/i.test(ultimo);
+  }
+  if (dentro.length === 1) return ESTADO_DO_GIT.test(ultimo) || /^rebase-(?:merge|apply)$/i.test(ultimo);
+  return dentro.length === 2 && /^hooks$/i.test(dentro[0]) && /\.sample$/i.test(ultimo);
+}
 
 /**
  * Alvo que é `.git` ou fica dentro dele (L-6a40), recursivo ou não: pelo texto (cada segmento, `..` inclusive), pelo
@@ -1130,6 +1158,7 @@ function apagarGit(prog, args, st) {
   for (const alvo of alvosDe(prog, args)) {
     for (const t of [alvo.t, ...(alvo.curinga ? [alvo.curinga] : [])]) {
       const segmentos = t.replace(/\\/g, '/').split('/');
+      if (estadoTransitorioDoGit(segmentos)) continue;
       const git = segmentos.some((s) => SEGMENTO_GIT.test(semEscape(s))
         || (s.startsWith('.') && /[*?[]/.test(s) && regexDoSegmento(s).test('.git')));
       if (git) return motivo(`"${alvo.t}"`);
