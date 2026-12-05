@@ -39,7 +39,10 @@
 // (L-20261204-171020-3cdc), a planejar.
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+const requerer = createRequire(import.meta.url);
 
 // ───────────────────────────── caminhos ─────────────────────────────
 
@@ -1365,9 +1368,26 @@ function aninhado(ws, st) {
   return m ?? (st.ctx.envelope && ws.length ? naAllowlist(ws, st.ctx) : null);
 }
 
+/**
+ * O arquivo que `node <script>` carrega, em minúsculas (L-20261204-232658-4cb8 e L-20261204-231029-3ef1). Regra sobre a
+ * classe "o mesmo arquivo com outra grafia": o caminho é normalizado (`//`, `/./`, `..`, `\`, ponto e espaço no fim),
+ * resolvido como o node resolve a entrada (extensão omitida, pasta com `index.js` ou `main` do package.json) quando o
+ * arquivo existe, e seguido nos links (`real`). A caixa sai porque o sistema de arquivos do Windows não a distingue.
+ * Com o arquivo ausente (ou o diretório desconhecido), as regexes de `noNode` aceitam as formas sem extensão e de pasta.
+ */
+function scriptDoNode(w, st) {
+  if (!w) return '';
+  let alvo = normalizar(w.t, st.cwd ?? '');
+  if (absoluto(alvo)) {
+    try { alvo = normalizar(requerer.resolve(alvo)); } catch { /* ausente: fica o caminho escrito */ }
+    alvo = real(alvo);
+  }
+  return alvo.toLowerCase();
+}
+
 function noNode(prog, args, st) {
   const i = primeiro(args, COM_VALOR_NODE);
-  const script = args[i]?.t.replace(/\\/g, '/') ?? '';
+  const script = scriptDoNode(args[i], st);
   const resto = args.slice(i + 1);
   if (/(?:^|\/)heavy-slot\.cjs$/.test(script)) {
     const corte = resto.findIndex((w) => w.t === '--');
@@ -1376,12 +1396,13 @@ function noNode(prog, args, st) {
     return aspaQueOCmdRele(ws, 'o heavy-slot cita cada argumento uma vez para o cmd.exe (scripts/heavy-slot.cjs:174-186) e o shim .cmd relê %*')
       ?? aninhado(ws, st);
   }
-  // sem `.js` e em qualquer caixa o node acha o mesmo arquivo no Windows
-  if (/(?:^|\/)npm\/bin\/npx-cli(?:\.js)?$/i.test(script)) return executorDePacote(resto, st);
-  if (/\/jest(?:-cli)?\/bin\/jest\.js$|\.bin\/jest$/.test(script)) return executar([palavraDe('jest'), ...resto], st);
-  if (/\/vitest\/vitest\.mjs$|\.bin\/vitest$/.test(script)) return executar([palavraDe('vitest'), ...resto], st);
-  if (/\/prisma\/build\/index\.js$|\.bin\/prisma$/.test(script)) return executar([palavraDe('prisma'), ...resto], st);
-  if (/(?:^|\/)npm\/bin\/npm-cli(?:\.js)?$/i.test(script)) return npm(resto, st);
+  // `script` já vem normalizado e em minúsculas (scriptDoNode); as formas sem extensão e de pasta valem quando o arquivo
+  // não existe para o hook resolver
+  if (/(?:^|\/)npm\/bin\/npx-cli(?:\.js)?$/.test(script)) return executorDePacote(resto, st);
+  if (/(?:^|\/)jest(?:-cli)?\/bin\/jest(?:\.js)?$|(?:^|\/)\.bin\/jest$/.test(script)) return executar([palavraDe('jest'), ...resto], st);
+  if (/(?:^|\/)vitest\/vitest\.mjs$|(?:^|\/)\.bin\/vitest$/.test(script)) return executar([palavraDe('vitest'), ...resto], st);
+  if (/(?:^|\/)node_modules\/prisma(?:\/build(?:\/index(?:\.js)?)?)?$|(?:^|\/)prisma\/build\/index(?:\.js)?$|(?:^|\/)\.bin\/prisma$/.test(script)) return executar([palavraDe('prisma'), ...resto], st);
+  if (/(?:^|\/)npm\/bin\/npm-cli(?:\.js)?$/.test(script)) return npm(resto, st);
   const antes = textos(args);
   const run = antes.indexOf('--run');
   if (prog === 'node' && run >= 0) return npm([palavraDe('run'), ...args.slice(run + 1)], st);

@@ -847,3 +847,46 @@ test('eeac: npm install sem pacote, e todo subcomando do npm que grava em node_m
     assert.equal(bash(command), null, command);
   }
 });
+
+test('4cb8 e 3ef1: o script do node é o arquivo que o node carrega, em qualquer grafia', () => {
+  // depósito falso atrás da junção raiz/node_modules: os pontos de entrada que o noNode reconhece
+  const dep = join(base, 'deposito');
+  const arquivo = (rel: string, texto = '') => { mkdirSync(join(dep, rel, '..'), { recursive: true }); writeFileSync(join(dep, rel), texto); };
+  for (const rel of ['npm/bin/npx-cli.js', 'npm/bin/npm-cli.js', 'jest/bin/jest.js', 'prisma/build/index.js', 'vitest/vitest.mjs']) arquivo(rel);
+  arquivo('prisma/package.json', '{"main":"build/index.js"}');
+  const grafias = (rel: string) => [`node_modules/${rel}`, `node_modules//${rel}`, `node_modules/./${rel}`,
+    `node_modules/x/../${rel}`, `NODE_MODULES/${rel.toUpperCase()}`, `./node_modules/${rel}/`.replace(/\/$/, ''),
+    `node_modules/${rel}.`, `${raiz.replace(/\\/g, '/')}/node_modules/${rel}`];
+  const tabela: [string, string, Envelope, RegExp][] = [
+    ['npm/bin/npx-cli.js', 'rimraf x', IMPL, /conjunto fechado/],
+    ['npm/bin/npx-cli', 'rimraf x', IMPL, /conjunto fechado/],
+    ['npm/bin/npm-cli.js', 'exec -- rimraf x', IMPL, /conjunto fechado/],
+    ['prisma/build/index.js', 'migrate reset', null, /prisma migrate reset/],
+    ['prisma/build/index', 'migrate reset', null, /prisma migrate reset/],
+    ['prisma/build', 'migrate reset', null, /prisma migrate reset/],
+    ['prisma', 'migrate reset', null, /prisma migrate reset/],
+    ['jest/bin/jest.js', '', null, /escopo/],
+    ['jest/bin/jest', '', null, /escopo/],
+    ['vitest/vitest.mjs', 'run', null, /escopo/],
+  ];
+  for (const [rel, resto, env, motivo] of tabela) {
+    for (const g of grafias(rel)) {
+      const command = `node ${g} ${resto}`.trim();
+      assert.match(bash(command, env) ?? '', motivo, command);
+      assert.match(pwsh(`node ${g.replace(/\//g, '\\')} ${resto}`.trim(), env) ?? '', motivo, command);
+    }
+  }
+  // arquivo ausente para o hook (outro diretório): as formas lexicais continuam valendo
+  for (const command of ['node /fora/node_modules/npm/bin//npx-cli.js prisma migrate reset',
+    'node /fora/node_modules/Prisma/Build migrate reset', 'node /fora/node_modules/prisma migrate reset']) {
+    assert.match(bash(command) ?? '', /prisma migrate reset/, command);
+  }
+  // o que não é ponto de entrada continua livre
+  for (const command of ['node scripts/prisma.mjs migrate reset', 'node harness/prisma migrate reset']) {
+    assert.equal(bash(command), null, command);
+  }
+  // link para o ponto de entrada (onde o sistema deixa criar): o hook segue o link
+  const link = join(raiz, 'harness', 'atalho-npx.js');
+  try { symlinkSync(join(dep, 'npm/bin/npx-cli.js'), link, 'file'); } catch { return; }
+  assert.match(bash('node harness/atalho-npx.js rimraf x', IMPL) ?? '', /conjunto fechado/);
+});
