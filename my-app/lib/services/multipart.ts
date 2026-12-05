@@ -61,6 +61,21 @@ export async function postMultipart<T>(path: string, form: FormData): Promise<T>
 }
 
 /**
+ * PUT a `FormData` body (same contract as `postMultipart`, other verb). ADDITIVE (FE-INCR-NFCE PR-A, BAL-8): the
+ * fiscal-certificate upload route is `PUT /fiscal-certificates/:unitId`, and `apiClient` cannot send multipart.
+ */
+export async function putMultipart<T>(path: string, form: FormData): Promise<T> {
+  const response = await fetch(`${multipartBaseUrl()}${path}`, {
+    method: 'PUT',
+    headers: multipartAuthHeaders(),
+    body: form,
+  });
+  if (!response.ok) throw await multipartParseError(response);
+  const res = (await response.json()) as Envelope<T>;
+  return res.data;
+}
+
+/**
  * Stream a binary GET (e.g. a PDF receipt) to a browser download via a transient object URL. Extracted BY MOVE from
  * `accounting.service.ts` (`reconStreamDownload`) when the package-sale receipt became its 2nd consumer
  * (FE-INCR-PACOTE-VALIDADE). `dataExchange.service.ts` still carries its own copy (out-of-scope finding).

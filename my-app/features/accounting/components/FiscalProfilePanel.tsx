@@ -29,6 +29,8 @@ const FORM_ERROR_LABEL: Record<FiscalProfileFormError, string> = {
   pisCofinsRegimeRequired: 'Escolha o regime de PIS/COFINS.',
   dpsSerieInvalid: 'A série da DPS deve ser um número inteiro.',
   pctInvalid: 'Percentual inválido — use o formato 2,00 (até 2 casas).',
+  nfeSerieInvalid: 'A série da NF-e deve ser um inteiro de 0 a 889.',
+  nfceSerieInvalid: 'A série da NFC-e deve ser um inteiro de 0 a 889.',
 };
 
 const REG_ESP_TRIB = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -267,6 +269,44 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
                 </Field>
               </div>
               <p className="text-xs text-neutral-500">{t('fiscalProfile.dpsSerieNote', 'No modo manual o portal numera a DPS (Guia do Emissor Web, G3) — a série só vale para outro parceiro.')}</p>
+            </fieldset>
+
+            {/* ── Emitente da NF-e / NFC-e (BAL-6) ───────────────────────── */}
+            <fieldset className={fieldset} aria-label={t('fiscalProfile.group.emitenteNfe', 'Emitente da NF-e / NFC-e')}>
+              <legend className={legend}>{t('fiscalProfile.group.emitenteNfe', 'Emitente da NF-e / NFC-e')}</legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label={t('fiscalProfile.field.razaoSocial', 'Razão social')}>
+                  <input value={form.razaoSocial} onChange={(e) => set('razaoSocial', e.target.value)} maxLength={60} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.inscricaoEstadual', 'Inscrição estadual (só algarismos)')}>
+                  <input value={form.inscricaoEstadual} onChange={(e) => set('inscricaoEstadual', e.target.value)} inputMode="numeric" maxLength={14} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.enderLogradouro', 'Logradouro')}>
+                  <input value={form.enderLogradouro} onChange={(e) => set('enderLogradouro', e.target.value)} maxLength={60} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.enderNumero', 'Número')}>
+                  <input value={form.enderNumero} onChange={(e) => set('enderNumero', e.target.value)} maxLength={60} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.enderComplemento', 'Complemento')}>
+                  <input value={form.enderComplemento} onChange={(e) => set('enderComplemento', e.target.value)} maxLength={60} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.enderBairro', 'Bairro')}>
+                  <input value={form.enderBairro} onChange={(e) => set('enderBairro', e.target.value)} maxLength={60} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.enderMunicipio', 'Município')}>
+                  <input value={form.enderMunicipio} onChange={(e) => set('enderMunicipio', e.target.value)} maxLength={60} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.enderCep', 'CEP (8 dígitos)')}>
+                  <input value={form.enderCep} onChange={(e) => set('enderCep', e.target.value)} inputMode="numeric" maxLength={8} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.nfeSerie', 'Série da NF-e (modelo 55)')}>
+                  <input value={form.nfeSerie} onChange={(e) => set('nfeSerie', e.target.value)} inputMode="numeric" maxLength={3} className={`w-full ${inputClass}`} />
+                </Field>
+                <Field label={t('fiscalProfile.field.nfceSerie', 'Série da NFC-e (modelo 65)')}>
+                  <input value={form.nfceSerie} onChange={(e) => set('nfceSerie', e.target.value)} inputMode="numeric" maxLength={3} className={`w-full ${inputClass}`} />
+                </Field>
+              </div>
+              <p className="text-xs text-neutral-500">{t('fiscalProfile.emitenteNfeNote', 'Campo vazio limpa o valor gravado. Séries: inteiro de 0 a 889.')}</p>
             </fieldset>
 
             {/* ── ISS ────────────────────────────────────────────────────── */}

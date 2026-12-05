@@ -2379,8 +2379,11 @@
       "regimeRequired": "Escolha o regime tributário.",
       "pisCofinsRegimeRequired": "Escolha o regime de PIS/COFINS.",
       "dpsSerieInvalid": "A série da DPS deve ser um número inteiro.",
-      "pctInvalid": "Percentual inválido — use o formato 2,00 (até 2 casas)."
+      "pctInvalid": "Percentual inválido — use o formato 2,00 (até 2 casas).",
+      "nfeSerieInvalid": "A série da NF-e deve ser um inteiro de 0 a 889.",
+      "nfceSerieInvalid": "A série da NFC-e deve ser um inteiro de 0 a 889."
     },
+    "emitenteNfeNote": "Campo vazio limpa o valor gravado. Séries: inteiro de 0 a 889.",
     "noAccount": "— nenhuma —",
     "unit": {
       "title": "Perfil fiscal da unidade",
@@ -2397,6 +2400,7 @@
     "group": {
       "regime": "Regime",
       "emitente": "Emitente da NFS-e",
+      "emitenteNfe": "Emitente da NF-e / NFC-e",
       "iss": "ISS",
       "totTrib": "Tributos aproximados (%)",
       "ibsCbs": "IBS/CBS",
@@ -2413,6 +2417,16 @@
       "regEspTrib": "Regime especial de tributação (0–9)",
       "regApTribSN": "Regime de apuração pelo Simples",
       "dpsSerie": "Série da DPS",
+      "razaoSocial": "Razão social",
+      "inscricaoEstadual": "Inscrição estadual (só algarismos)",
+      "enderLogradouro": "Logradouro",
+      "enderNumero": "Número",
+      "enderComplemento": "Complemento",
+      "enderBairro": "Bairro",
+      "enderMunicipio": "Município",
+      "enderCep": "CEP (8 dígitos)",
+      "nfeSerie": "Série da NF-e (modelo 55)",
+      "nfceSerie": "Série da NFC-e (modelo 65)",
       "issAliquota": "Alíquota do ISS (%)",
       "issRetidoTomadorPj": "ISS retido pelo tomador pessoa jurídica",
       "pTotTribSN": "Simples Nacional",
@@ -2497,6 +2511,109 @@
         "cIndOp": "Indicador da operação (vazio = padrão do salão)",
         "cLocPrestacao": "Município da prestação (IBGE, 7 dígitos)",
         "xDescServ": "Descrição do serviço na nota"
+      }
+    },
+    "certificate": {
+      "title": "Certificado fiscal (A1)",
+      "subtitle": "Certificado A1 (.pfx) da unidade, usado para assinar a NFC-e no servidor. A senha é enviada uma vez e não é guardada na tela.",
+      "none": "Esta unidade ainda não tem certificado fiscal.",
+      "cnpj": "CNPJ do certificado",
+      "validity": "Validade",
+      "daysLeft": "Dias para vencer",
+      "expired": "O certificado está vencido: a NFC-e não será assinada até um certificado válido ser enviado.",
+      "expiring": "O certificado vence em até 30 dias. Renove com a certificadora e envie o novo arquivo.",
+      "file": "Arquivo do certificado (.pfx)",
+      "senha": "Senha do certificado",
+      "send": "Enviar certificado",
+      "replace": "Substituir certificado",
+      "error": {
+        "load": "Não foi possível carregar o certificado fiscal.",
+        "upload": "Não foi possível enviar o certificado."
+      },
+      "formError": {
+        "fileRequired": "Escolha o arquivo do certificado (.pfx).",
+        "senhaRequired": "Informe a senha do certificado."
+      }
+    },
+    "csc": {
+      "title": "CSC da NFC-e",
+      "subtitle": "Código de Segurança do Contribuinte (CSC) e seu ID, por ambiente. O CSC é enviado uma vez e nunca é exibido de novo; só o ID aparece aqui.",
+      "ambiente": {
+        "homologacao": "Homologação",
+        "producao": "Produção"
+      },
+      "idLabel": "ID",
+      "notSet": "não configurado",
+      "select": "Escolha…",
+      "save": "Salvar CSC",
+      "field": {
+        "ambiente": "Ambiente",
+        "cscId": "ID do CSC",
+        "csc": "CSC"
+      },
+      "error": {
+        "load": "Não foi possível carregar o CSC da NFC-e.",
+        "save": "Não foi possível salvar o CSC."
+      },
+      "formError": {
+        "ambienteRequired": "Escolha o ambiente.",
+        "cscIdRequired": "Informe o ID do CSC.",
+        "cscRequired": "Informe o CSC."
+      }
+    },
+    "product": {
+      "error": {
+        "load": "Não foi possível carregar os produtos.",
+        "save": "Não foi possível salvar o cadastro fiscal do produto."
+      },
+      "title": "Cadastro fiscal dos produtos",
+      "subtitle": "NCM, CFOP, origem, GTIN e CST de cada produto. Sem cadastro, a venda do produto não emite NFC-e. Nenhum valor é sugerido: informe o que o contador definiu.",
+      "empty": "Nenhum produto cadastrado.",
+      "missingCount": "{{n}} de {{total}} produtos sem cadastro fiscal.",
+      "col": {
+        "name": "Produto",
+        "ncm": "NCM",
+        "cfop": "CFOP",
+        "cEan": "GTIN",
+        "actions": "Ações"
+      },
+      "noProfile": "sem cadastro",
+      "edit": "Editar",
+      "configure": "Configurar",
+      "select": "Selecione…",
+      "none": "Não informar",
+      "modal": {
+        "title": "Cadastro fiscal do produto"
+      },
+      "field": {
+        "ncm": "NCM (8 dígitos)",
+        "cest": "CEST (7 dígitos, se houver)",
+        "origem": "Origem da mercadoria (0 a 8)",
+        "cfopPadrao": "CFOP padrão (4 dígitos)",
+        "uCom": "Unidade comercial",
+        "cEan": "GTIN (8, 12, 13 ou 14 dígitos) ou SEM GTIN",
+        "csosn": "CSOSN (Simples Nacional)",
+        "cstIcms": "CST do ICMS",
+        "cstPis": "CST do PIS",
+        "cstCofins": "CST da COFINS",
+        "ibsCbsCst": "IBS/CBS — CST (3 dígitos)",
+        "ibsCbsClassTrib": "IBS/CBS — cClassTrib (6 dígitos)",
+        "xProd": "Descrição do produto na nota (opcional)"
+      },
+      "note": "Campo opcional vazio limpa o valor gravado.",
+      "formError": {
+        "ncmRequired": "Informe o NCM.",
+        "origemRequired": "Escolha a origem da mercadoria.",
+        "origemInvalid": "A origem da mercadoria deve ser um inteiro de 0 a 8.",
+        "cfopRequired": "Informe o CFOP padrão.",
+        "uComRequired": "Informe a unidade comercial.",
+        "cEanRequired": "Informe o GTIN ou \"SEM GTIN\".",
+        "cstPisRequired": "Escolha o CST do PIS.",
+        "cstPisInvalid": "CST do PIS desconhecido.",
+        "cstCofinsRequired": "Escolha o CST da COFINS.",
+        "cstCofinsInvalid": "CST da COFINS desconhecido.",
+        "csosnInvalid": "CSOSN desconhecido.",
+        "cstIcmsInvalid": "CST do ICMS desconhecido."
       }
     },
     "cancel": "Cancelar",

@@ -49,6 +49,15 @@ export interface FiscalProfileView {
   inscricaoMunicipal: string | null;
   cnae: string | null;
   dpsSerie: number;
+  // emitente da NF-e/NFC-e (BE-INCR-NFCE item 8/PR-3; FiscalProfileService.ts:132-142) — texto livre
+  inscricaoEstadual: string | null;
+  razaoSocial: string | null;
+  enderLogradouro: string | null;
+  enderNumero: string | null;
+  enderComplemento: string | null;
+  enderBairro: string | null;
+  enderMunicipio: string | null;
+  enderCep: string | null;
   nfeSerie: number;
   nfceSerie: number;
   regEspTrib: number;

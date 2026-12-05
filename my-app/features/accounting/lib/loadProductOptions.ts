@@ -1,3 +1,4 @@
+import { fetchAllRows } from '../../../lib/dynamicTableFetch';
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 
 export interface ProductOption {
@@ -17,8 +18,8 @@ export async function loadProductOptions(): Promise<ProductOption[]> {
     (tbl) => (tbl as { internalName?: string }).internalName === 'products',
   );
   if (!products) return [];
-  const rows = await DynamicTableService.getTableData(products.id, 'limit=500');
-  return ((rows.data ?? []) as Array<{ id?: string; data?: Record<string, unknown> }>)
+  const rows = await fetchAllRows(products.id);
+  return rows
     .map((r) => ({
       id: String(r.id ?? ''),
       name: typeof r.data?.name === 'string' && r.data.name ? r.data.name : String(r.id ?? ''),

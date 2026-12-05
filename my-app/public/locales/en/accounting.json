@@ -2387,8 +2387,11 @@
       "regimeRequired": "Choose the tax regime.",
       "pisCofinsRegimeRequired": "Choose the PIS/COFINS regime.",
       "dpsSerieInvalid": "The DPS series must be an integer.",
-      "pctInvalid": "Invalid percentage — use the format 2,00 (up to 2 decimals)."
+      "pctInvalid": "Invalid percentage — use the format 2,00 (up to 2 decimals).",
+      "nfeSerieInvalid": "The NF-e series must be an integer from 0 to 889.",
+      "nfceSerieInvalid": "The NFC-e series must be an integer from 0 to 889."
     },
+    "emitenteNfeNote": "An empty field clears the saved value. Series: integer from 0 to 889.",
     "faltante": {
       "codMun": "Issuer municipality (IBGE code)",
       "pTotTribSNCent": "Approximate taxes — Simples Nacional (%)",
@@ -2410,6 +2413,16 @@
       "creditMonofasicoInsumo": "PIS/COFINS credit on single-phase products used as a service input (IN RFB 2.121 art. 178)",
       "creditIncludesIpi": "PIS/COFINS credit includes IPI (fixed rule: no)",
       "dpsSerie": "DPS series",
+      "razaoSocial": "Legal name",
+      "inscricaoEstadual": "State registration (digits only)",
+      "enderLogradouro": "Street",
+      "enderNumero": "Number",
+      "enderComplemento": "Complement",
+      "enderBairro": "Neighborhood",
+      "enderMunicipio": "City",
+      "enderCep": "ZIP code (8 digits)",
+      "nfeSerie": "NF-e series (model 55)",
+      "nfceSerie": "NFC-e series (model 65)",
       "emissaoForaDoMes": "Out-of-month accrual date",
       "ibsCbsClassTrib": "cClassTrib (6 digits, starts with the CST)",
       "ibsCbsCst": "CST (3 digits)",
@@ -2439,6 +2452,7 @@
       "cost": "Purchase cost (NF-e)",
       "emissao": "Issuing",
       "emitente": "NFS-e issuer",
+      "emitenteNfe": "NF-e / NFC-e issuer",
       "ibsCbs": "IBS/CBS",
       "iss": "ISS",
       "regime": "Regime",
@@ -2503,6 +2517,109 @@
       "remove": "Delete",
       "subtitle": "National tax code, NBS and place of service for each service. Without a profile, the service sale does not issue an NFS-e.",
       "title": "Service tax profiles"
+    },
+    "certificate": {
+      "title": "Tax certificate (A1)",
+      "subtitle": "The unit's A1 certificate (.pfx), used to sign the NFC-e on the server. The password is sent once and is not kept on screen.",
+      "none": "This unit has no tax certificate yet.",
+      "cnpj": "Certificate CNPJ",
+      "validity": "Validity",
+      "daysLeft": "Days until expiry",
+      "expired": "The certificate has expired: the NFC-e will not be signed until a valid certificate is uploaded.",
+      "expiring": "The certificate expires within 30 days. Renew it with the certificate authority and upload the new file.",
+      "file": "Certificate file (.pfx)",
+      "senha": "Certificate password",
+      "send": "Upload certificate",
+      "replace": "Replace certificate",
+      "error": {
+        "load": "Could not load the tax certificate.",
+        "upload": "Could not upload the certificate."
+      },
+      "formError": {
+        "fileRequired": "Choose the certificate file (.pfx).",
+        "senhaRequired": "Enter the certificate password."
+      }
+    },
+    "csc": {
+      "title": "NFC-e CSC",
+      "subtitle": "Taxpayer Security Code (CSC) and its ID, per environment. The CSC is sent once and is never shown again; only the ID appears here.",
+      "ambiente": {
+        "homologacao": "Sandbox",
+        "producao": "Production"
+      },
+      "idLabel": "ID",
+      "notSet": "not configured",
+      "select": "Choose…",
+      "save": "Save CSC",
+      "field": {
+        "ambiente": "Environment",
+        "cscId": "CSC ID",
+        "csc": "CSC"
+      },
+      "error": {
+        "load": "Could not load the NFC-e CSC.",
+        "save": "Could not save the CSC."
+      },
+      "formError": {
+        "ambienteRequired": "Choose the environment.",
+        "cscIdRequired": "Enter the CSC ID.",
+        "cscRequired": "Enter the CSC."
+      }
+    },
+    "product": {
+      "error": {
+        "load": "Could not load the products.",
+        "save": "Could not save the product's tax registration."
+      },
+      "title": "Product tax registration",
+      "subtitle": "NCM, CFOP, origin, GTIN and CST of each product. Without a registration, selling the product does not issue an NFC-e. No value is suggested: enter what the accountant defined.",
+      "empty": "No products registered.",
+      "missingCount": "{{n}} of {{total}} products without tax registration.",
+      "col": {
+        "name": "Product",
+        "ncm": "NCM",
+        "cfop": "CFOP",
+        "cEan": "GTIN",
+        "actions": "Actions"
+      },
+      "noProfile": "not registered",
+      "edit": "Edit",
+      "configure": "Configure",
+      "select": "Select…",
+      "none": "Do not set",
+      "modal": {
+        "title": "Product tax registration"
+      },
+      "field": {
+        "ncm": "NCM (8 digits)",
+        "cest": "CEST (7 digits, if any)",
+        "origem": "Goods origin (0 to 8)",
+        "cfopPadrao": "Default CFOP (4 digits)",
+        "uCom": "Commercial unit",
+        "cEan": "GTIN (8, 12, 13 or 14 digits) or SEM GTIN",
+        "csosn": "CSOSN (Simples Nacional)",
+        "cstIcms": "ICMS CST",
+        "cstPis": "PIS CST",
+        "cstCofins": "COFINS CST",
+        "ibsCbsCst": "IBS/CBS — CST (3 digits)",
+        "ibsCbsClassTrib": "IBS/CBS — cClassTrib (6 digits)",
+        "xProd": "Product description on the invoice (optional)"
+      },
+      "note": "An empty optional field clears the stored value.",
+      "formError": {
+        "ncmRequired": "Enter the NCM.",
+        "origemRequired": "Choose the goods origin.",
+        "origemInvalid": "Goods origin must be an integer from 0 to 8.",
+        "cfopRequired": "Enter the default CFOP.",
+        "uComRequired": "Enter the commercial unit.",
+        "cEanRequired": "Enter the GTIN or \"SEM GTIN\".",
+        "cstPisRequired": "Choose the PIS CST.",
+        "cstPisInvalid": "Unknown PIS CST.",
+        "cstCofinsRequired": "Choose the COFINS CST.",
+        "cstCofinsInvalid": "Unknown COFINS CST.",
+        "csosnInvalid": "Unknown CSOSN.",
+        "cstIcmsInvalid": "Unknown ICMS CST."
+      }
     },
     "simplesNote": "Simples Nacional: no ICMS and PIS/COFINS through Simples — current system rule; revisit in X10a.",
     "unit": {

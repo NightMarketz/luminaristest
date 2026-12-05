@@ -59,6 +59,18 @@ export interface FiscalProfileForm {
   regEspTrib: string;
   regApTribSN: string;
   dpsSerie: string;
+  /** BAL-6 — emitente da NF-e/NFC-e. Vazio vai como `null` (limpa o valor gravado); nunca string vazia. */
+  razaoSocial: string;
+  inscricaoEstadual: string;
+  enderLogradouro: string;
+  enderNumero: string;
+  enderComplemento: string;
+  enderBairro: string;
+  enderMunicipio: string;
+  enderCep: string;
+  /** BAL-6 — séries da NF-e (55) e da NFC-e (65), inteiro 0–889 (o DTO tem `.default(1)`: omitir zeraria para 1). */
+  nfeSerie: string;
+  nfceSerie: string;
   /** em %, vírgula: `"2,00"`. */
   issAliquota: string;
   issRetidoTomadorPj: boolean;
@@ -82,9 +94,6 @@ export interface FiscalProfileForm {
     csllRecolherAccountId: string | null;
     pacoteCTribNac: string | null;
     pacoteCNBS: string | null;
-    /** H2 22-2: o DTO tem `.default(1)` — omitidas no PUT total, voltariam a 1. */
-    nfeSerie: number;
-    nfceSerie: number;
   };
 }
 
@@ -98,6 +107,9 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
       pisCofinsCreditExcludesIcms: true, pisCofinsCreditFromSimplesSupplier: false, pisCofinsCreditMonofasicoInsumo: true, // defaults do DTO
       icmsRecuperavelAccountId: '', pisCofinsRecuperavelAccountId: '',
       codMun: '', inscricaoMunicipal: '', cnae: '', regEspTrib: '0', regApTribSN: '', dpsSerie: '1',
+      razaoSocial: '', inscricaoEstadual: '', enderLogradouro: '', enderNumero: '', enderComplemento: '',
+      enderBairro: '', enderMunicipio: '', enderCep: '',
+      nfeSerie: '1', nfceSerie: '1', // defaults do DTO
       issAliquota: '', issRetidoTomadorPj: false,
       pTotTribSN: '', pTotTribFed: '', pTotTribEst: '', pTotTribMun: '',
       ibsCbsInformar: null, ibsCbsCst: '', ibsCbsClassTrib: '',
@@ -105,7 +117,6 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
       carried: {
         insumoExpenseAccountId: null, irpjDespesaAccountId: null, csllDespesaAccountId: null,
         irpjRecolherAccountId: null, csllRecolherAccountId: null, pacoteCTribNac: null, pacoteCNBS: null,
-        nfeSerie: 1, nfceSerie: 1, // defaults do DTO
       },
     };
   }
@@ -124,6 +135,16 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
     regEspTrib: String(v.regEspTrib),
     regApTribSN: v.regApTribSN == null ? '' : String(v.regApTribSN),
     dpsSerie: String(v.dpsSerie),
+    razaoSocial: text(v.razaoSocial),
+    inscricaoEstadual: text(v.inscricaoEstadual),
+    enderLogradouro: text(v.enderLogradouro),
+    enderNumero: text(v.enderNumero),
+    enderComplemento: text(v.enderComplemento),
+    enderBairro: text(v.enderBairro),
+    enderMunicipio: text(v.enderMunicipio),
+    enderCep: text(v.enderCep),
+    nfeSerie: String(v.nfeSerie),
+    nfceSerie: String(v.nfceSerie),
     issAliquota: formatPctHundredths(v.issAliquotaBp),
     issRetidoTomadorPj: v.issRetidoTomadorPj,
     pTotTribSN: formatPctHundredths(v.pTotTribSNCent),
@@ -144,8 +165,6 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
       csllRecolherAccountId: v.csllRecolherAccountId,
       pacoteCTribNac: v.pacoteCTribNac,
       pacoteCNBS: v.pacoteCNBS,
-      nfeSerie: v.nfeSerie,
-      nfceSerie: v.nfceSerie,
     },
   };
 }
@@ -154,7 +173,16 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
 const nullable = (s: string): string | null => (s.trim() === '' ? null : s.trim());
 
 /** Sufixos de `fiscalProfile.error.*`. */
-export type FiscalProfileFormError = 'regimeRequired' | 'pisCofinsRegimeRequired' | 'dpsSerieInvalid' | 'pctInvalid';
+export type FiscalProfileFormError =
+  | 'regimeRequired' | 'pisCofinsRegimeRequired' | 'dpsSerieInvalid' | 'pctInvalid' | 'nfeSerieInvalid' | 'nfceSerieInvalid';
+
+/** Série da NF-e/NFC-e: inteiro 0–889 (FiscalProfileDto.ts). Vazio/ilegível = erro de formulário, nunca omitido (voltaria a 1). */
+const parseSerie = (s: string): number | null => {
+  const raw = s.trim();
+  if (!/^\d{1,3}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n <= 889 ? n : null;
+};
 
 export type FiscalProfileBuild = { ok: true; body: UpsertFiscalProfileInput } | { ok: false; error: FiscalProfileFormError };
 
@@ -171,6 +199,10 @@ export function toUpsertFiscalProfile(unitId: string, f: FiscalProfileForm): Fis
   const pisCofinsRegime: PisCofinsRegime = simples || f.pisCofinsRegime === '' ? 'SIMPLES' : f.pisCofinsRegime;
 
   if (!/^\d{1,5}$/.test(f.dpsSerie.trim())) return { ok: false, error: 'dpsSerieInvalid' };
+  const nfeSerie = parseSerie(f.nfeSerie);
+  if (nfeSerie === null) return { ok: false, error: 'nfeSerieInvalid' };
+  const nfceSerie = parseSerie(f.nfceSerie);
+  if (nfceSerie === null) return { ok: false, error: 'nfceSerieInvalid' };
   const iss = parsePctHundredths(f.issAliquota);
   const sn = parsePctHundredths(f.pTotTribSN);
   const fed = parsePctHundredths(f.pTotTribFed);
@@ -201,8 +233,16 @@ export function toUpsertFiscalProfile(unitId: string, f: FiscalProfileForm): Fis
     inscricaoMunicipal: nullable(f.inscricaoMunicipal),
     cnae: nullable(f.cnae),
     dpsSerie: Number(f.dpsSerie),
-    nfeSerie: f.carried.nfeSerie,
-    nfceSerie: f.carried.nfceSerie,
+    nfeSerie,
+    nfceSerie,
+    inscricaoEstadual: nullable(f.inscricaoEstadual),
+    razaoSocial: nullable(f.razaoSocial),
+    enderLogradouro: nullable(f.enderLogradouro),
+    enderNumero: nullable(f.enderNumero),
+    enderComplemento: nullable(f.enderComplemento),
+    enderBairro: nullable(f.enderBairro),
+    enderMunicipio: nullable(f.enderMunicipio),
+    enderCep: nullable(f.enderCep),
     regEspTrib: Number(f.regEspTrib),
     regApTribSN: simples && f.regApTribSN !== '' ? Number(f.regApTribSN) : null,
     issAliquotaBp: iss,
