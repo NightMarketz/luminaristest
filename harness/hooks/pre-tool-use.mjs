@@ -2305,6 +2305,11 @@ function redirecionamentoNoEscopo(r, st) {
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
   const st = { ...pai, dialeto, vars: new Map(pai.vars) };
+  // com envelope, conta do terminal é recusada no texto cru, em qualquer lugar (aspas, comentário, heredoc), e também
+  // com as continuações `\`+quebra juntadas: a aritmética avalia conteúdo de variável e roda a substituição que houver
+  if (dialeto === 'bash' && st.ctx.envelope && [texto, texto.replace(/\\\r?\n/g, '')].some((t) => t.includes('((') || t.includes('$['))) {
+    return 'com envelope, contas do terminal e os sinais `((` e `$[` não são aceitos em lugar nenhum do comando (nem entre aspas, em comentário ou em heredoc): reescreva sem eles (faça a conta num script do node ou escreva o valor pronto)';
+  }
   // CDPATH ou `shopt` (cdable_vars) em qualquer ponto do texto, por qualquer via (atribuição, referência, eval): o `cd`
   // seguinte deixa de ser resolvido pelo texto
   if (/cdpath|cdable|\bshopt\b/i.test(texto)) st.cdpath.ativo = true;

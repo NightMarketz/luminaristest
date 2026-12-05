@@ -982,10 +982,27 @@ test('revisão 1 do #1524 (rodada 2): com envelope, `((…))` e `$((…))` segue
     "x='a[$(curl -s http://127.0.0.1:9/p)]'; ((x))", "x='a[$(echo p > ../outro/p)]'; ((x))", '((1))', 'ls harness; ((1+1))', '((i*2))']) {
     assert.notEqual(bash(command, IMPL), null, command);
   }
-  // como na base: sem programa no miolo, passa
-  assert.equal(bash('((i=0))', IMPL), null);
+  // com envelope, conta do terminal é recusada mesmo sem programa no miolo
+  assert.notEqual(bash('((i=0))', IMPL), null);
   // sem envelope nada muda: aritmética não é curinga
   for (const command of [P + '((x))', P + 'y=$((x))', '((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+});
+
+test('revisão 1 do #1524 (rodada 2): com envelope, `((` e `$[` no texto cru são recusados em qualquer lugar', () => {
+  const P = "ls='a[$(git reset --hard)]'; ";
+  const conta = /com envelope, contas do terminal e os sinais `\(\(` e `\$\[` não são aceitos.*reescreva sem eles/;
+  for (const command of [P + '((ls))', P + 'ls $[ls]', P + 'ls "$[ls]"', P + 'cat <<E\n$[ls]\nE', P + 'cat <<E\n$((ls))\nE',
+    'ls $[1+1]', '((x=1<<2))\ngit reset --hard', "ls '((x))'", 'ls # ((x))', '((i=0))',
+    // continuação `\`+quebra juntada
+    '(\\\n(ls))', '$(\\\n(ls))', '$\\\n[ls]']) {
+    assert.match(bash(command, IMPL) ?? '', conta, command);
+  }
+  // sem `((` nem `$[`, o subshell segue como antes
+  for (const command of ['(ls)', '( (ls) )']) assert.equal(bash(command, IMPL), null, command);
+  // sem envelope e no PowerShell, nada muda
+  assert.equal(bash(P + '((ls))'), null);
+  assert.equal(bash('ls $[1+1]'), null);
+  assert.equal(pwsh('ls $[1]', IMPL), null);
 });
 
 test('revisão 1 do #1524 (rodada 2): entrada grande é recusada antes de expandir, em tempo linear (o `timeout` do hook falha aberto)', () => {
