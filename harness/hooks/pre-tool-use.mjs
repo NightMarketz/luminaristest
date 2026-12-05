@@ -14,7 +14,9 @@
 //     git nela: a decisão não depende do disco que a linha muda. Não fecha o git que o código de ferramenta permitida
 //     roda por dentro (`node -e`, script do `npm run`, abaixo): ali a sessão cria o que quiser e roda o git onde quiser.
 //     Nenhum comando roda numa pasta que o disco mostra ser outro
-//     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`).
+//     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`);
+//     para programa que não é git nem gh esse disco é o de antes da linha (`npx tsc --outFile x/HEAD … && cd x && npm run
+//     build` passa): só o git que ele roda por dentro vê o repositório novo, e esse é o resíduo do `node -e` acima.
 //     Diretório conhecido é só o que o texto resolve (`mudarDiretorio`): `cd`/`pushd` com um destino literal; sem
 //     destino, `-`, `~`, variável, pilha do pushd e, no bash com CDPATH (na linha ou herdado) ou `shopt`, o nome
 //     relativo que não começa por `./` deixam o diretório desconhecido.
