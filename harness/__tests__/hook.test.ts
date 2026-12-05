@@ -1627,7 +1627,9 @@ test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), r
     b('cd harness && rm -rf ../.git'), b('cd .git && rm -f index'), b('cd .git && rm -f index.lock'), b('rm -rf ./.git./'),
     // estado transitório só no nome exato: `..`, `.`, barra no fim, curinga no meio e outro alvo junto não passam
     b('rm -f .git/HEAD'), b('rm -f .git/ORIG_HEAD'), b('rm -f .git/config'), b('rm -rf .git/logs'), b('rm -f .git/hooks/pre-commit'),
-    b('rm -rf .git/hooks'), b('rm -rf .git/rebase-merge/'), b('rm -rf .git/rebase-merge/../objects'), b('rm -rf .git/*'),
+    b('rm -rf .git/hooks'), b('rm -rf .git/rebase-merge/../objects'), b('rm -rf .git/*'), b('rm -rf .git/rebase-merge/../refs'),
+    b('rm -rf .git/x.lock/../objects'), b('rm -rf .git/hooks/a.sample/../../objects'), b('rm -rf .git/index.lock/'),
+    b('rm -rf .git/rebase-merge/x/'),
     b('rm -f .git/../.git/index'), b('rm -f .git/./index'), b('rm -f .git/index.lock .git/index'), b('rm -rf .g*/rebase-merge'),
     b('rm -f .git/hooks/x.sample/../pre-commit'),
     p('Remove-Item .git -Recurse -Force'), p('ri -Force .git\\index'), p('rd /s /q .git')];
@@ -1641,7 +1643,9 @@ test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), r
     // correção do #1529: o que o próprio git manda apagar à mão quando fica para trás passa sem envelope
     'rm -f .git/index.lock', 'rm .git/index.lock', "rm -f '.git/index.lock'", 'rm -f .git\\index.lock', 'rm -f .git/*.lock',
     'rm -f .git/refs/heads/main.lock', 'rm .git/MERGE_HEAD', 'rm -f .git/CHERRY_PICK_HEAD .git/MERGE_MSG',
-    'rm -rf .git/rebase-merge', 'rm -rf .git/rebase-apply', 'rm -f .git/hooks/pre-commit.sample', 'rm -f .git/hooks/*.sample']) {
+    'rm -rf .git/rebase-merge', 'rm -rf .git/rebase-apply', 'rm -f .git/hooks/pre-commit.sample', 'rm -f .git/hooks/*.sample',
+    // correção do #1529 (3ª): barra no fim das pastas de rebase é o mesmo alvo
+    'rm -rf .git/rebase-merge/', 'rm -rf .git/rebase-apply/', 'rm -rf ./.git/rebase-merge//']) {
     assert.equal(bash(command), null, command);
   }
   for (const command of ['Remove-Item -Force .git/index.lock', 'ri -Force .git\\index.lock', 'Remove-Item .git\\MERGE_HEAD',
