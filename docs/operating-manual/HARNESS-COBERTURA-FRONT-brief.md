@@ -161,10 +161,10 @@ linha alterada nem que assere o comportamento. A primeira parte é a fase CF-2; 
 - O job `frontend` do CI roda o vitest com cobertura e publica um `coverage-final.json`; o `harness-diff-coverage`
   baixa o artefato e passa `--my-app`, caminho que o script da E-2 já lê.
 - A conta é por faixa (soma dos arquivos do diff), como no server.
-- O front tem duas faixas próprias: `my-app-critico` (os 134 arquivos que casam glob crítico) e `my-app` (o resto). As
-  linhas do front deixam de somar na faixa `critico` do server: sem isso, ligar o relatório do front mudaria o
-  resultado da faixa do server e o período em aviso do front não teria como valer para as telas contábeis.
-- Os pisos são os do F-CF-3.
+- As faixas e os pisos dependem do F-CF-3. Nas opções (a) e (b), o front tem duas faixas próprias: `my-app-critico`
+  (os 134 arquivos que casam glob crítico) e `my-app` (o resto), e as linhas do front deixam de somar na faixa
+  `critico` do server. Na opção (c), fica como o código da E-2 está: crítico do front na faixa `critico`, junto do
+  server.
 - Arquivo medido do front, alterado e ausente do relatório, reprova, como no server (`semDado`). Para isso o vitest
   lista todo arquivo do escopo, mesmo o que nenhum teste carrega (`coverage.include`).
 - A cobertura só liga com `--coverage`, no CI. O `vitest run` local não muda.
@@ -232,7 +232,9 @@ Cada item é um commit, com o id no título.
 10. **CF-2.3 — CI.** O job `frontend` roda com `--coverage` e publica o artefato `coverage-my-app`; o
     `harness-diff-coverage` passa a depender dele e chama o script com `--my-app`.
     - Prova: a execução do PR mostra a linha da faixa `my-app` com numerador e denominador.
-11. **CF-2.4 — Faixas, pisos e ausência de dado.** `PISOS` ganha `my-app-critico` e mantém `my-app`, com os números do
+11. **CF-2.4 — Faixas, pisos e ausência de dado.** Depende do F-CF-3; o texto abaixo vale para as opções (a) e (b).
+    Na opção (c), `PISOS` e `classificar` ficam como na E-2, não há `FRONT_BLOQUEIA` e sobra só o caso do arquivo
+    ausente. `PISOS` ganha `my-app-critico` e mantém `my-app`, com os números do
     F-CF-3; arquivo do front que casa glob crítico vai para `my-app-critico`, e não mais para `critico`. Arquivo medido
     do front ausente do relatório reprova. Uma constante `FRONT_BLOQUEIA` decide se as duas faixas do front reprovam ou
     só avisam, e só muda por PR vermelho.
@@ -297,7 +299,7 @@ Baseline no formato da E-2, uma entrada por arquivo:
 | Uso errado | `alcance-front.mjs`: flag desconhecida, `--base` sem ref ou `front-cobertura.json` inválido saem 2 com a linha de uso. `ratchet.mjs` fica como está na E-2: `--base` sem valor ou `--lado` inválido saem 2; ref inexistente lança |
 | Quem pode | Qualquer sessão roda o gate. Baseline maior que o da base só entra por PR vermelho (regra E2 do programa) |
 | Contagem | Uma entrada por arquivo. Arquivo que não está mais no escopo sai do baseline na próxima regravação |
-| Recusa × só imprime | Recusa: as linhas "Bloqueia" da §2.3. Só imprime: imports não resolvidos, folga do baseline e, na CF-2, a faixa do front enquanto `FRONT_BLOQUEIA` for falso |
+| Recusa × só imprime | Recusa: as linhas "Bloqueia" da §2.3. Só imprime: imports não resolvidos, folga do baseline e, na CF-2, as faixas do front enquanto `FRONT_BLOQUEIA` for falso (F-CF-3, opções (a) e (b)) |
 | Efeito ao lado | Só `ratchet.mjs --atualizar` escreve baseline; a sessão comita. Na CF-2, o job `frontend` escreve o artefato `coverage-my-app` |
 | Formato gravado | Baselines como em §4.2; artefato `coverage-my-app/coverage-final.json` no formato istanbul que o `linhasCobertas` da E-2 já lê |
 | PR aberto quando o gate liga | Recebe o check ao sincronizar com a base. Arquivo novo dele sem teste reprova, e a sessão dona do PR corrige |
@@ -327,8 +329,9 @@ Baseline no formato da E-2, uma entrada por arquivo:
   - **(a) Recomendada — esperar o `dependency-auditor` da fase F e então propor `@vitest/coverage-v8@5.1.1` por ele.**
     A CF-1 entra já e o front deixa de estar sem regra enquanto isso. Custo: a porcentagem por linha só chega depois da
     fase F. Diferença para a opção B antiga: lá o front ficava sem piso nenhum até a fase F.
-  - (b) Aprovar agora `@vitest/coverage-v8@5.1.1` como `devDependency` do `my-app`. Custo: 7 entradas novas no
-    lockfile sem auditor (o pacote, 5 transitivos novos e uma segunda versão de `@bcoe/v8-coverage`); a leitura de
+  - (b) Aprovar agora `@vitest/coverage-v8@5.1.1` como `devDependency` do `my-app`. Custo: ao menos 7 entradas novas no
+    lockfile sem auditor (o pacote, 5 dependências diretas ausentes e uma segunda versão de `@bcoe/v8-coverage`; as
+    dependências delas não foram conferidas); a leitura de
     changelog e advisory é manual. O peer `@vitest/browser` é opcional e não entra.
   - (c) O front não mede porcentagem por linha: a CF-1 é o regime definitivo e a CF-2 é cancelada. Custo: o gate nunca
     prova que a linha alterada foi executada; a linha 315 do BRIEF do programa é emendada para tirar os 60%.
@@ -355,18 +358,20 @@ Baseline no formato da E-2, uma entrada por arquivo:
 - **Evidência:**
   - o BRIEF do programa fixa 90% nos críticos e 60% no front (linhas 314–315), ratificados pelo "executa" de 03/12;
   - 134 dos 521 arquivos medidos do front são críticos (§1.2). No código da E-2, ao ligar o relatório do front, eles
-    entram na faixa `critico` a 90%, somados ao server, e reprovam desde o primeiro dia;
+    entram na faixa `critico`, julgados a 90% na mesma soma do server e bloqueando;
   - não há medição de linha do front (§1.4), e o mesmo BRIEF manda medir limite em vez de estimar (fase E-2, item 3).
 - **Opções:**
   - **(a) Recomendada — os números já ratificados, em duas faixas próprias do front: 90% em `my-app-critico` e 60% em
     `my-app`, as duas em aviso até o dono ver a primeira tabela medida; depois bloqueiam.** A troca de aviso para
     bloqueio é um PR vermelho que muda `FRONT_BLOQUEIA`. Pisos por papel só depois dessa medição.
-  - (b) Pisos por papel desde o início: 80% em hook e lógica, 60% em componente e página, 90% nos críticos. Custo:
-    números por papel sem medição.
+  - (b) Pisos por papel desde o início: 80% em hook e lógica, 60% em componente e página, e 90% na faixa
+    `my-app-critico`, separada do server como na (a). Custo: números por papel sem medição.
   - (c) Como o código da E-2 faria sozinho: crítico do front somado à faixa `critico` do server a 90% e o resto a 60%,
     bloqueando desde o primeiro dia. Custo: o primeiro PR que tocar tela contábil mal coberta reprova sem ninguém ter
     visto a medição, e a faixa do server passa a depender de linhas do front.
-- **Efeito:** define o item CF-2.4.
+- **Efeito:** (a) e (b) criam a faixa `my-app-critico` e a constante `FRONT_BLOQUEIA` no item CF-2.4; a (b) soma pisos
+  por papel; a (c) deixa `PISOS` e `classificar` como na E-2. (a) e (b) mudam como o "90% nos críticos" já ratificado é
+  somado, e por isso pedem a emenda da §8.
 
 ## 7. Escolhas tomadas (rotina, declaradas)
 
@@ -384,6 +389,8 @@ Baseline no formato da E-2, uma entrada por arquivo:
   #1523 (na caixa: `L-20261205-121518-4219`):
   - linhas 314–315: trocar "60% no `my-app` fora de componente só visual. Esse 'só visual' é definido por glob e
     declarado no PR" por uma remissão a este BRIEF;
+  - linha 314, se o F-CF-3 for (a) ou (b): dizer que o "90% nos críticos" do front é somado numa faixa própria, e não
+    junto do server;
   - tabela de write-set por fase (linha 792): a linha da E-2 não cobre `harness/gates/front-*` nem
     `my-app/vitest.config.ts`.
 - **`docs/plano/nos/HARNESS.md`:** falta o link para o nó irmão `HARNESS-COBERTURA-FRONT`. Não foi editado aqui porque
