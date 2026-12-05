@@ -116,7 +116,8 @@
 // (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`, parâmetro especial, `${nome:-…}` e os outros operadores de
 // padrão/troca/caixa), no texto cru, também entre aspas dupla, em comentário e em heredoc; fora o miolo de aspa simples
 // de argumento comum (`trechosLiterais`: `node -e '…`${a[0]}`…'` passa) e o corpo de heredoc de delimitador entre aspas
-// quando nenhuma palavra da linha é shell, `eval`, `source` ou programa vindo de variável (`semCorposLiterais`: o corpo do
+// quando nenhuma palavra da linha é shell, `eval`, `source`, programa vindo de variável ou palavra que o bash relê
+// (atribuição, `PS4=`, `trap`, `let`, `declare`…) (`semCorposLiterais`: o corpo do
 // `git commit -m "$(cat <<'EOF'…)"` e do `gh pr create --body` passa), que o bash não expande; e atribuição com subscrito
 // (`a[i]=1`) ou lista com `[` (`b=([i]=1)`).
 // `let`, `declare -i`, `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e
@@ -2926,7 +2927,8 @@ function semCorposLiterais(cru, itens) {
   if (!itens.literais?.length || cru.includes('\r')) return cru;
   const shell = itens.some((it) => it.palavras && (it.palavras[indiceDaCabeca(it.palavras)]?.din || it.palavras.some((w) =>
     SHELLS_POSIX.has(nomeDe(w.t)) || SHELLS_PWSH.has(nomeDe(w.t)) || ['eval', 'source', '.'].includes(nomeDe(w.t)))));
-  if (shell) return cru;
+  // palavra que o bash relê (atribuição, `PS4=`, `trap`, `let`, `declare`…) leva o corpo a um lugar que o expande depois
+  if (shell || itens.some((it) => it.palavras && palavrasQueReavaliam(it.palavras).length)) return cru;
   let desde = 0;
   for (const { corpo, delimitador } of itens.literais) {
     if (!corpo) continue;

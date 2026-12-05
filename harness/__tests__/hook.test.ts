@@ -1672,6 +1672,11 @@ test('E-1 passagens (df71, conserto final do #1529): B corpo de heredoc entre as
     "git commit -m \"$(cat <<EOF\ndocs ${a[x]}\nEOF\n)\"", "cat <<'EOF'\nx\nEOF\necho ${a[x]}"]) {
     assert.notEqual(bash(command, IMPL), null, command);
   }
+  // corpo de heredoc com aspas em palavra que o bash relê (atribuição, `PS4=`, `trap`, `let`, `declare`) segue conferido
+  const h = "\"$(cat <<'EOF'\n${a[x]}\nEOF\n)\"";
+  for (const command of [`y=${h}`, `y=${h} git status`, `PS4=${h} git status`, `trap ${h} EXIT`, `let ${h}`, `declare y=${h}`]) {
+    assert.match(bash(command, IMPL) ?? '', /não é aceito em lugar nenhum/, command);
+  }
 });
 
 test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
