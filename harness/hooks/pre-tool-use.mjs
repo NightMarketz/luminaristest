@@ -105,10 +105,20 @@
 // atribuição de `PS0`..`PS4`, `PROMPT_COMMAND`, `BASH_ENV`, `ENV`. Custo: a regra é da linha, não segue a variável, então
 // conta com nome em qualquer ponto mais um texto que só cita o comando barrado é barrado
 // (`n=$((n+1)); git commit -m 'nunca `git reset --hard`'`): separe em duas chamadas.
-// Com envelope, além do `((`/`$[` acima: `${` só na forma sem conta (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`,
-// parâmetro especial, `${nome:-…}` e os outros operadores de padrão/troca/caixa), no texto cru, também entre aspas
-// dupla, em comentário e em heredoc; fora só o miolo de aspa simples de argumento comum (`trechosLiterais`: `node -e
-// '…`${a[0]}`…'` passa), que o bash não expande; e atribuição com subscrito (`a[i]=1`) ou lista com `[` (`b=([i]=1)`).
+// Conserto final do #1529: o corte `${p:x}` vale para qualquer parâmetro (`${1:x}`, `${a[@]:x}`, `${@:1:x}`, `${!v:x}`,
+// `${#:x}`…) e `${!a[x]}` conta como subscrito; no `declare`/`typeset`/`local`/`readonly`/`export`, nome que não é
+// simples (`"$x=1"`) relê como o `-v` do printf (custo: `declare "$x"`, `readonly "$x=1"` e `export "$x=1"`, que o bash
+// não executa, são barrados igual); atribuição a variável inteira (`INTEIRAS`: RANDOM, SRANDOM, OPTIND, HISTCMD, BASHPID,
+// EUID, PPID, UID) com valor que não é número literal é conta (`RANDOM=$x`, `RANDOM+=x`, `for RANDOM in`, `read RANDOM`,
+// `printf -v RANDOM`; custo: o prefixo `RANDOM=x cmd`, que o bash ignora, é barrado igual). `OPTIND=1; RANDOM=42` passa.
+// A lista de lugares que relêem é um reconhecedor POR ENUMERAÇÃO (sondado com `touch`): forma fora dela é lacuna aberta.
+// Com envelope, além do `((`/`$[` acima: atribuição a variável inteira só com número literal; `${` só na forma sem conta
+// (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`, parâmetro especial, `${nome:-…}` e os outros operadores de
+// padrão/troca/caixa), no texto cru, também entre aspas dupla, em comentário e em heredoc; fora o miolo de aspa simples
+// de argumento comum (`trechosLiterais`: `node -e '…`${a[0]}`…'` passa) e o corpo de heredoc de delimitador entre aspas
+// quando nenhuma palavra da linha é shell, `eval`, `source` ou programa vindo de variável (`semCorposLiterais`: o corpo do
+// `git commit -m "$(cat <<'EOF'…)"` e do `gh pr create --body` passa), que o bash não expande; e atribuição com subscrito
+// (`a[i]=1`) ou lista com `[` (`b=([i]=1)`).
 // `let`, `declare -i`, `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e
 // `source` não estão na allowlist. Não pega, sem envelope: o valor montado na hora a partir de pedaços que sozinhos não
 // formam `$(…)` (`a='$(git '; b='reset --hard)'; y=$a$b`), lido de arquivo, saída de comando, ambiente herdado ou
@@ -428,6 +438,8 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   // primeiro lugar que relê um nome no código executado (conta, subscrito, `${!x}`…); vai em `itens.rele`
   let rele = null;
   const marcar = (motivo) => { if (bash && motivo) rele ??= motivo; };
+  // corpos de heredoc com delimitador entre aspas entregues a programa que não é shell (o bash não os expande)
+  const literais = [];
   // posição em que o bash aceita atribuição (e lê `nome[` como subscrito): só reservada e atribuição antes
   const posicaoDeAtribuicao = () => !redir
     && palavras.every((p) => ATRIBUICAO.test(p.t) || (!p.aspas && RESERVADAS.has(p.t)));
@@ -474,6 +486,7 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     const filhos = prof >= MAX_SUBSTITUICOES ? [{ palavras: [fundo], redirs: [], chamada: false }]
       : analisarShell(miolo, dialeto, prof + 1, aritmetica);
     marcar(filhos.rele);
+    literais.push(...(filhos.literais ?? []));
     itens.push({ abre: true }, ...filhos, { fecha: true });
   };
 
@@ -489,7 +502,8 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
         linhas.push(linha);
       }
       if (h.shell) sub(linhas.join('\n'));
-      else if (!h.literal) {
+      else if (h.literal) literais.push({ corpo: linhas.join('\n'), delimitador: h.delimitador });
+      else {
         substituicoes(linhas.join('\n'), bash).forEach(sub);
         marcar(releNoTexto(linhas.join('\n').replace(/\\[\\$`]/g, '  ')));
       }
@@ -705,6 +719,7 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   }
   fecharComando();
   if (rele) itens.rele = rele;
+  if (literais.length) itens.literais = literais;
   return itens;
 }
 
@@ -2901,6 +2916,35 @@ function trechosLiterais(itens) {
 // (padrão, troca, maiúscula); subscrito, `:início`, `!` e `@op` avaliam conta ou relêem o conteúdo
 const EXPANSAO_SEM_CONTA = /^\$\{(?:(?:#?[A-Za-z_]\w*|[@*#?$!-]|\d+)\}|[A-Za-z_]\w*(?::?[-=?+]|##?|%%?|\/|\^|,))/;
 
+/**
+ * Apaga do texto cru o corpo dos heredocs de delimitador entre aspas (`cat <<'EOF'` do commit e do `gh pr create`): o
+ * bash não expande esse corpo. Só quando nenhuma palavra da linha é shell, `eval`, `source`/`.` ou programa vindo de
+ * variável (o corpo poderia chegar a um shell por pipe) e o texto não tem `\r`; o corpo tem de estar logo depois do
+ * `<<'delimitador'` e antes da linha do delimitador.
+ */
+function semCorposLiterais(cru, itens) {
+  if (!itens.literais?.length || cru.includes('\r')) return cru;
+  const shell = itens.some((it) => it.palavras && (it.palavras[indiceDaCabeca(it.palavras)]?.din || it.palavras.some((w) =>
+    SHELLS_POSIX.has(nomeDe(w.t)) || SHELLS_PWSH.has(nomeDe(w.t)) || ['eval', 'source', '.'].includes(nomeDe(w.t)))));
+  if (shell) return cru;
+  let desde = 0;
+  for (const { corpo, delimitador } of itens.literais) {
+    if (!corpo) continue;
+    const d = delimitador.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const abre = new RegExp(`<<-?[ \\t]*(?:\\\\|['"])${d}['"]?`, 'g');
+    abre.lastIndex = desde;
+    const m = abre.exec(cru);
+    if (!m) return cru;
+    const ini = cru.indexOf('\n', m.index) + 1;
+    if (ini === 0 || !cru.startsWith(corpo, ini)) return cru;
+    const fim = ini + corpo.length;
+    if (!new RegExp(`^\\n\\t*${d}(?:\\n|$)`).test(cru.slice(fim))) return cru;
+    cru = cru.slice(0, ini) + corpo.replace(/[^\n]/g, ' ') + cru.slice(fim);
+    desde = fim;
+  }
+  return cru;
+}
+
 /** Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…). */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
@@ -2925,6 +2969,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     }
     let cru = texto;
     for (const [a, b] of trechosLiterais(itens)) cru = cru.slice(0, a + 1) + ' '.repeat(b - a - 1) + cru.slice(b);
+    cru = semCorposLiterais(cru, itens);
     for (const t of [cru, cru.replace(/\\\r?\n/g, '')]) {
       for (const { index } of t.matchAll(/\$\{/g)) {
         if (!EXPANSAO_SEM_CONTA.test(t.slice(index))) {

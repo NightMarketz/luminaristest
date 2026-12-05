@@ -1660,6 +1660,20 @@ test('E-1 passagens (df71, conserto final do #1529): A4 atribuição a variável
   }
 });
 
+test('E-1 passagens (df71, conserto final do #1529): B corpo de heredoc entre aspas no commit e no PR não é conferido', () => {
+  const corpo = (c: string) => [`git commit -m "$(cat <<'EOF'\ndocs: usa ${c}\nEOF\n)"`,
+    `gh pr create --title t --body "$(cat <<'EOF'\n- usa ${c}\nEOF\n)"`];
+  for (const c of ['${x.y}', '${o.a}', '${a[0]}', '${v:x}']) {
+    for (const command of corpo(c)) for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  // heredoc que chega a um shell, sem aspas no delimitador ou com o texto expandido fora dele segue conferido
+  for (const command of ["bash <<'EOF'\necho ${a[x]}\nEOF", "cat <<'EOF' | sh -s\necho ${a[x]}\nEOF",
+    "X=bash; cat <<'EOF' | $X\necho ${a[x]}\nEOF", "cat <<EOF\necho ${a[x]}\nEOF",
+    "git commit -m \"$(cat <<EOF\ndocs ${a[x]}\nEOF\n)\"", "cat <<'EOF'\nx\nEOF\necho ${a[x]}"]) {
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+});
+
 test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
   const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index'),
     b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),
