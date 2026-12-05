@@ -32,7 +32,10 @@
 // nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
 // `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
 // `npm exec` e a atribuição de `npm_config_*`. Sem envelope, o texto do `-c` é lido como bash e só passa feito só de
-// letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido). Sempre: opção do npx que o hook não conhece é avaliada nas
+// letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido); o `npm_config_call` posto no
+// ambiente (prefixo, `export`, `declare -x`, `env`, atribuição solta com `set -a`) é a mesma opção e passa pela mesma
+// leitura (`textoDeChamada`, 2a09). As outras chaves do npm sem envelope (`script_shell`, `node_options`, `userconfig`…)
+// e o que a sessão herdou no ambiente não são conferidos. Sempre: opção do npx que o hook não conhece é avaliada nas
 // duas leituras, com e sem valor. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
 // cmd.exe relê a linha). Sempre, onde `node_modules` é junção do depósito (na raiz da worktree, no cwd ou no valor de
 // cada `--prefix`/`-C`; `depositoCompartilhado`), e em toda worktree ligada (`.git` arquivo gitdir:) mesmo antes da
@@ -40,7 +43,15 @@
 // (`NPM_SEGURO_EM_WORKTREE`: run, test, start, exec, ls, view, outdated, audit sem `fix`, `config get|list`…), e opção
 // desconhecida antes do subcomando é barrada (o npm a deixa engolir a palavra seguinte). `--prefix` abreviado ou colado,
 // em variável, `--userconfig`/`--globalconfig` e cwd desconhecido contam como junção. No checkout principal segue, fora
-// o `--prefix` que aponta para uma worktree. `pnpm`/`yarn` não são conferidos (o repositório usa npm).
+// o `--prefix` que aponta para uma worktree. `pnpm`/`yarn` seguem a mesma decisão (9383, `gerenciador`): onde há junção
+// (com `--dir`/`-C`/`--cwd` lidos como `--prefix`, antes ou depois do comando) só passa o conjunto que não grava (`run`, `test`, `exec`, `ls`, `why`,
+// `audit` sem fix, `config get`…), opção desconhecida antes do comando e comando em variável são barrados, e `yarn` sem
+// comando é o install; `corepack pnpm|yarn|npm …` é lido como o gerenciador e o resto do corepack é barrado ali. Em
+// qualquer lugar, `exec`/`dlx`/`pnpx` vão ao `executorDePacote` e a palavra que não é comando do gerenciador (script ou,
+// sem script, binário) é avaliada como programa. Não pega: script do package.json que grava em `node_modules`, `.npmrc`/
+// `.yarnrc` que troca a pasta, `yarn workspaces foreach` (barrado onde há junção), comando novo ou apelido de versão
+// futura do gerenciador (lido como script ou binário), comando em variável fora da junção (`pnpm $X` no checkout
+// principal não é conferido).
 // Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
 // `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
 // (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd num `.cmd` chamado direto (no heavy-slot, o próprio
@@ -70,6 +81,66 @@
 // cima (qualquer caractere: mais nomes, nunca menos), `set +B` (desliga a chave: o hook a expande assim mesmo, mais
 // palavras), o catálogo de `$"…"` (TEXTDOMAIN) e o curinga em argumento que nenhuma regra lê como caminho
 // (`npm run build -w harness*`).
+//
+// Onde o `<<` não é heredoc (E-1, L-5e78 e L-c4a0): `analisarShell` lê como unidade, até o fecho casado e sem heredoc,
+// a conta `$((…))`/`((…))` (no começo do comando, depois de reservada e no `for ((…))`), o `$[…]`, o `${…}` (com `${`,
+// `$(`, crase e aspa de dentro), o subscrito `nome[…]` onde cabe atribuição (com espaço dentro) e a lista `nome=(…)`
+// (também no `declare`); dentro de `[[ … ]]`, `<`, `>`, `(`, `)`, `|` e `&` são da condição. A substituição de dentro de
+// cada unidade vira comando; na conta, aspa simples não a protege (L-be8b). Na dúvida o texto é lido como comando: `((`
+// que não fecha em `))` segue como subshell (como no bash) e `${`/`$[` sem fecho são barrados. Não lê como unidade o que
+// o bash só decide na hora: alias, `shopt extglob` no meio da linha e `[[` vindo de variável.
+// Duas leituras (revisão 1 do #1529, A1): o fecho dessas unidades (`fimDaConta`, `fimDoPar`) não imita a regra de aspa do
+// bash, que decide pela aspa, crase e escape onde a conta fecha. Por isso `decidirShell` lê a linha duas vezes: a leitura
+// por unidade acima e a leitura de antes do E-1 (`leituraDeAntes`: `$((`/`((` só são conta quando o `fecho` com aspas
+// fecha em `))`, sem `$[`, `${…}` casado, subscrito, lista nem `[[ … ]]` como unidade), e barra se qualquer uma barrar.
+// Reservada escrita com escape ou aspa (`\!`, `\if`, `'do'`) é palavra comum e não abre `[[` nem conta; `[[ … ]]` como
+// unidade só existe na leitura nova (revisão 2 do #1529), então `[[ a || $x ]]` volta ao valor da base. Custo: a segunda
+// leitura roda só quando a primeira não barra e a linha tem `((`, `[`, `${` ou `=(`. Não pega (igual antes do E-1): a crase dentro de `$((` no corpo de heredoc sem aspas, porque o
+// `fecho` não pula crase; e o `<<'E'`/`<<"E"` dentro de conta, que as duas leituras tomam por heredoc.
+//
+// Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
+// tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
+// também como comando, com D1 e D3 (`guardadoQueRoda`); o `x+=` soma ao valor conhecido antes de ler. O que decide não é
+// como o texto é guardado (atribuição, `printf -v`, `read <<<`, `for … in`, `set --`, argumento de função, `$_`,
+// `mapfile`, `case`…), é a linha ter um LUGAR QUE RELÊ um nome no código executado (`relida`, decidido em
+// `decidirShell`, valendo também para o texto de `bash -c`/`eval`): conta com nome (`$((x))`, `((x))`, `$[x]`, `$(($1))`),
+// subscrito com nome (`${a[x]}`, `a[x]=`, `([x]=…)`), `${v:x}`, `${!x}`, `${x@P}` (`releNoTexto`, achados pelo parser
+// fora de aspa simples, de comentário e de heredoc de delimitador entre aspas), `let`, `eval`, `declare -i/-n`, conta do
+// `[[` (`-eq`…`-ge`), `wait -p`, `shift` com nome, e nome com subscrito no `unset`, no `-v` do printf, nos nomes do read e
+// no `-v`/`-R` do test (`lugarQueRele`). Texto guardado + lugar que relê = barrado; sem lugar que relê, o texto é literal
+// (`m='…`git reset --hard`…'; git commit -m "$m"` passa). Barram sozinhos, sem lugar que relê, os textos que rodam por si
+// (`palavrasQueRodam`): argumento de `trap`, `alias`, `compgen`, `complete`, `eval`, programa vindo de variável e a
+// atribuição de `PS0`..`PS4`, `PROMPT_COMMAND`, `BASH_ENV`, `ENV`. Custo: a regra é da linha, não segue a variável, então
+// conta com nome em qualquer ponto mais um texto que só cita o comando barrado é barrado
+// (`n=$((n+1)); git commit -m 'nunca `git reset --hard`'`): separe em duas chamadas.
+// Conserto final do #1529: o corte `${p:x}` vale para qualquer parâmetro (`${1:x}`, `${a[@]:x}`, `${@:1:x}`, `${!v:x}`,
+// `${#:x}`…) e `${!a[x]}` conta como subscrito; no `declare`/`typeset`/`local`/`readonly`/`export`, nome que não é
+// simples (`"$x=1"`) relê como o `-v` do printf (custo: `declare "$x"`, `readonly "$x=1"` e `export "$x=1"`, que o bash
+// não executa, são barrados igual); atribuição a variável inteira (`INTEIRAS`: RANDOM, SRANDOM, OPTIND, HISTCMD, BASHPID,
+// EUID, PPID, UID) com valor que não é número literal é conta (`RANDOM=$x`, `RANDOM+=x`, `for RANDOM in`, `read RANDOM`,
+// `printf -v RANDOM`; custo: o prefixo `RANDOM=x cmd`, que o bash ignora, é barrado igual). `OPTIND=1; RANDOM=42` passa.
+// A lista de lugares que relêem é um reconhecedor POR ENUMERAÇÃO (sondado com `touch`): forma fora dela é lacuna aberta.
+// Com envelope, além do `((`/`$[` acima: atribuição a variável inteira só com número literal; `${` só na forma sem conta
+// (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`, parâmetro especial, `${nome:-…}` e os outros operadores de
+// padrão/troca/caixa), no texto cru, também entre aspas dupla, em comentário e em heredoc; fora o miolo de aspa simples
+// de argumento comum (`trechosLiterais`: `node -e '…`${a[0]}`…'` passa) e o corpo de heredoc de delimitador entre aspas
+// quando nenhuma palavra da linha é shell, `eval`, `source`, programa vindo de variável ou palavra que o bash relê
+// (atribuição, `PS4=`, `trap`, `let`, `declare`…) (`semCorposLiterais`: o corpo do
+// `git commit -m "$(cat <<'EOF'…)"` e do `gh pr create --body` passa), que o bash não expande; e atribuição com subscrito
+// (`a[i]=1`) ou lista com `[` (`b=([i]=1)`).
+// `let`, `declare -i`, `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e
+// `source` não estão na allowlist. Não pega, sem envelope: o valor montado na hora a partir de pedaços que sozinhos não
+// formam `$(…)` (`a='$(git '; b='reset --hard)'; y=$a$b`), lido de arquivo, saída de comando, ambiente herdado ou
+// `${y/…/…}`, quando chega a lugar que relê; o texto que um programa devolve ao bash por conta própria; o corpo de
+// heredoc de delimitador entre aspas lido por `read`/`mapfile`; e o `trap` sem `$(…)` (`trap 'git reset --hard' EXIT`).
+//
+// Apagar `.git` (E-1, L-6a40), com e sem envelope, recursivo ou não: `rm`/`rmdir`/`rd`/`del`/`Remove-Item` com alvo que
+// tem um segmento `.git` (caixa, `.git.` e `.git ` inclusive; `..` não salva), curinga que começa em `.` e casa `.git`,
+// ou com o diretório atual dentro de um `.git` (`apagarGit`). Passa o estado transitório que o git manda apagar à mão
+// (`estadoTransitorioDoGit`: `*.lock`, MERGE_HEAD e afins, `rebase-merge`/`rebase-apply`, com ou sem barra no fim,
+// `hooks/*.sample`), só pelo nome exato, sem `..` nem `.`. Custo: com o diretório atual dentro do `.git`
+// (`cd .git && rm -f index.lock`), ORIG_HEAD, logs e hook de verdade seguem barrados. Não pega: alvo com variável no meio sem `-r` (`rm -f $d/index`), `find .git
+// -delete`, `mv .git x`, `cp … .git/…` sem envelope e o nome curto 8.3 (`GIT~1`).
 //
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
@@ -257,13 +328,110 @@ function fecho(t, i, bash) {
   return t.length;
 }
 
+/**
+ * Pula a construção que abre em `j` e tem fecho próprio (escape, crase, `$(…)`, `$((…))`, `$[…]`, `${…}`): devolve o
+ * índice do último caractere dela, -1 se ela não fecha, ou `null` se em `j` não abre nenhuma.
+ */
+function pularConstrucao(t, j, prof) {
+  const c = t[j];
+  const d = t[j + 1];
+  if (c === '\\') return j + 1;
+  if (c === '`') return t.indexOf('`', j + 1);
+  if (c !== '$') return null;
+  if (d === '(') {
+    const k = t[j + 2] === '(' ? fimDaConta(t, j + 3, prof + 1) : -1;
+    if (k >= 0) return k + 1;
+    const f = fecho(t, j + 1, true);
+    return f >= t.length ? -1 : f;
+  }
+  if (d === '[') return fimDoPar(t, j + 1, '[', ']', false, prof + 1);
+  if (d === '{') return fimDoPar(t, j + 1, '{', '}', true, prof + 1);
+  return null;
+}
+
+/**
+ * Índice do `fecha` que casa com o `abre` em `i`, ou -1. Sem heredoc: dentro de `${…}`, `$[…]`, subscrito e lista de
+ * atribuição o bash não lê `<<` como redireção. `aspas`: a aspa protege o fecho (fora de conta).
+ */
+function fimDoPar(t, i, abre, fecha, aspas, prof = 0) {
+  if (prof > MAX_SUBSTITUICOES) return -1;
+  let n = 0;
+  for (let j = i; j < t.length; j++) {
+    const c = t[j];
+    const k = j > i ? pularConstrucao(t, j, prof) : null;
+    if (k !== null) {
+      if (k < 0) return -1;
+      j = k;
+    } else if (aspas && (c === "'" || c === '"')) {
+      const f = fimDaAspa(t, j, c === "'" ? '' : '\\');
+      if (f < 0) return -1;
+      j = f;
+    } else if (c === abre) n++;
+    else if (c === fecha && --n === 0) return j;
+  }
+  return -1;
+}
+
+/**
+ * Índice do primeiro `)` do `))` que fecha a conta cujo miolo começa em `i` (depois de `((` ou `$((`), ou -1 (o bash
+ * então lê subshell). Na conta o `<<` é deslocamento, não heredoc, e a aspa não protege a substituição.
+ */
+function fimDaConta(t, i, prof = 0) {
+  if (prof > MAX_SUBSTITUICOES) return -1;
+  let n = 0;
+  for (let j = i; j < t.length; j++) {
+    const k = pularConstrucao(t, j, prof);
+    if (k !== null) {
+      if (k < 0) return -1;
+      j = k;
+    } else if (t[j] === '(') n++;
+    else if (t[j] === ')') {
+      if (n > 0) n--;
+      else return t[j + 1] === ')' ? j : -1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Segunda leitura da linha (revisão 1 do #1529, A1): ligada só durante a 2ª passada de `decidirShell`, faz `$((`, `((`,
+ * `$[`, `${…}`, subscrito e lista serem lidos como antes do E-1 (ef295a0fe). Fora dela (testes que chamam
+ * `analisarShell` direto inclusive) vale a leitura por unidade.
+ */
+let leituraDeAntes = false;
+
 function substituicoes(t, bash) {
   const out = [];
   for (let i = 0; i < t.length; i++) {
-    if (t[i] === '$' && t[i + 1] === '(') { const f = fecho(t, i + 1, bash); out.push(t.slice(i + 2, f)); i = f; }
+    const conta = bash && !leituraDeAntes && t[i] === '$' && t[i + 1] === '(' && t[i + 2] === '(' ? fimDaConta(t, i + 3) : -1;
+    if (conta >= 0) { out.push(...substituicoes(t.slice(i + 3, conta), bash)); i = conta + 1; }
+    else if (t[i] === '$' && t[i + 1] === '(') { const f = fecho(t, i + 1, bash); out.push(t.slice(i + 2, f)); i = f; }
     else if (bash && t[i] === '`') { const f = t.indexOf('`', i + 1); if (f < 0) break; out.push(t.slice(i + 1, f)); i = f; }
   }
   return out;
+}
+
+/** Conta que lê um nome (variável ou posicional), não só número: `10#` é base, `0x1f` é número. */
+function contaComNome(e) {
+  const s = e.replace(/\d+#/g, '');
+  return /(?<![\w#])[A-Za-z_]/.test(s) || /\$[\d_@*#?!${]/.test(s);
+}
+
+/**
+ * Lugar que relê um nome no texto que o bash expande (sem aspa simples nem escape): conta com nome (`$((x))`, `$[x]`),
+ * subscrito com nome (`${a[x]}`), `${v:x}`, `${!x}` e `${x@P}`. Ali o conteúdo da variável é lido de novo como conta ou
+ * nome, e a substituição guardada nele roda.
+ */
+function releNoTexto(t) {
+  for (const m of t.matchAll(/\$\(\((.*?)\)\)/gs)) if (contaComNome(m[1])) return 'conta com nome';
+  for (const m of t.matchAll(/\$\[(.*?)\]/gs)) if (contaComNome(m[1])) return 'conta `$[…]` com nome';
+  for (const m of t.matchAll(/\$\{[#!]?[A-Za-z_]\w*\[([^\]]*)\]/g)) if (contaComNome(m[1])) return 'subscrito com nome';
+  // corte (posição ou tamanho) em qualquer parâmetro: nome, `!nome`, elemento de vetor, posicional e especial
+  for (const m of t.matchAll(/\$\{!?(?:[A-Za-z_]\w*(?:\[[^\]]*\])?|\d+|[@*#?$!_0-]):(?![-=?+])([^}]*)\}/g)) {
+    if (contaComNome(m[1])) return '`${v:x}`';
+  }
+  if (/\$\{!(?:[A-Za-z_]\w*|\d+)\}/.test(t) || /\$\{[A-Za-z_]\w*@P\}/.test(t)) return '`${!x}`/`${x@P}`';
+  return null;
 }
 
 /**
@@ -279,25 +447,55 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   let palavra = null;
   let redir = null;
   let chamada = false;
+  // dentro de `[[ … ]]` o bash lê `<`, `>`, `(`, `)`, `|` e `&` como parte da condição (nem redireção nem heredoc)
+  let colchete = false;
+  let k;
   const heredocs = [];
+  // primeiro lugar que relê um nome no código executado (conta, subscrito, `${!x}`…); vai em `itens.rele`
+  let rele = null;
+  const marcar = (motivo) => { if (bash && motivo) rele ??= motivo; };
+  // corpos de heredoc com delimitador entre aspas entregues a programa que não é shell (o bash não os expande)
+  const literais = [];
+  // posição em que o bash aceita atribuição (e lê `nome[` como subscrito): só reservada e atribuição antes
+  const posicaoDeAtribuicao = () => !redir
+    && palavras.every((p) => ATRIBUICAO.test(p.t) || p.reservada);
 
   // `m` marca, caractere a caractere, o que veio fora de aspas e de escape: só ali o bash expande chave e curinga
-  const juntar = (s, din = false, livre = false) => {
-    palavra ??= { t: '', din: false, aspas: false, m: '' };
+  // `l` é o texto que a palavra guarda depois de tirar aspa e escape (a substituição de verdade vira `\0`): o `$(…)` ou a
+  // crase que sobra ali é texto que o bash roda se o reavaliar (conta, subscrito, `${!x}`, `eval`)
+  const juntar = (s, din = false, livre = false, lit = din ? '\0' : s) => {
+    palavra ??= { t: '', din: false, aspas: false, m: '', l: '' };
     palavra.t += s;
     palavra.m += (livre ? '1' : '0').repeat(s.length);
+    palavra.l += lit;
     palavra.din ||= din;
   };
   const fecharPalavra = () => {
     if (!palavra) return;
-    const { m, ...w } = palavra;
+    const { m, l, ...w } = palavra;
     palavra = null;
+    if (bash && (l.includes('$(') || l.includes('`'))) {
+      w.guardados = substituicoes(l, true);
+      // crase sem par: o resto do texto, como o bash leria
+      if (l.split('`').length % 2 === 0) w.guardados.push(l.slice(l.lastIndexOf('`') + 1));
+    }
     const atribuicao = !redir && palavras.every((p) => ATRIBUICAO.test(p.t)) && ATRIBUICAO.test(w.t);
+    // reservada só sem aspa e sem escape: o bash lê `\!`, `\if` e `'do'` como palavra comum (revisão 2 do #1529)
+    if (!w.aspas && !m.includes('0')) {
+      w.cru = true;
+      if (RESERVADAS.has(w.t)) w.reservada = true;
+    }
     const ws = bash && !atribuicao ? reescritas(w, m) : [w];
+    // a leitura de antes do E-1 não tem `[[ … ]]` como unidade (revisão 2 do #1529)
+    const abreColchete = bash && !leituraDeAntes && !redir && w.t === '[[' && m === '11'
+      && palavras.every((p) => p.reservada);
+    if (abreColchete) colchete = true;
+    else if (colchete && w.t === ']]' && m === '11') colchete = false;
     if (redir) { redirs.push(...ws.map((x) => ({ ...x, op: redir }))); redir = null; } else palavras.push(...ws);
   };
   const fecharComando = () => {
     fecharPalavra();
+    colchete = false;
     redir = null;
     if (palavras.length || redirs.length) { itens.push({ palavras, redirs, chamada }); chamada = false; }
     palavras = [];
@@ -306,9 +504,13 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   // substituição dentro de substituição: cada nível relê o texto até o fecho; sem teto a leitura cresce com o quadrado
   // da entrada, e o hook morto pelo `timeout` falha aberto
   const fundo = { t: '', din: true, aspas: false, excesso: `substituição aninhada mais de ${MAX_SUBSTITUICOES} vezes` };
-  const sub = (miolo) => itens.push({ abre: true }, ...(prof >= MAX_SUBSTITUICOES
-    ? [{ palavras: [fundo], redirs: [], chamada: false }]
-    : analisarShell(miolo, dialeto, prof + 1, aritmetica)), { fecha: true });
+  const sub = (miolo) => {
+    const filhos = prof >= MAX_SUBSTITUICOES ? [{ palavras: [fundo], redirs: [], chamada: false }]
+      : analisarShell(miolo, dialeto, prof + 1, aritmetica);
+    marcar(filhos.rele);
+    literais.push(...(filhos.literais ?? []));
+    itens.push({ abre: true }, ...filhos, { fecha: true });
+  };
 
   const consumirHeredocs = (i) => {
     for (const h of heredocs.splice(0)) {
@@ -322,7 +524,11 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
         linhas.push(linha);
       }
       if (h.shell) sub(linhas.join('\n'));
-      else if (!h.literal) substituicoes(linhas.join('\n'), bash).forEach(sub);
+      else if (h.literal) literais.push({ corpo: linhas.join('\n'), delimitador: h.delimitador });
+      else {
+        substituicoes(linhas.join('\n'), bash).forEach(sub);
+        marcar(releNoTexto(linhas.join('\n').replace(/\\[\\$`]/g, '  ')));
+      }
     }
     return i;
   };
@@ -331,6 +537,10 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   while (i < texto.length) {
     const c = texto[i];
     const d = texto[i + 1] ?? '';
+    if (colchete && palavra?.t === ']]' && palavra.m === '11' && '<>()|&;\n'.includes(c)) {
+      fecharPalavra(); // `[[ a < b ]]&&cmd`: o `]]` fecha a condição antes do operador
+      continue;
+    }
     if (pwsh && c === '@' && (d === "'" || d === '"') && /^\r?\n/.test(texto.slice(i + 2, i + 4))) {
       const fim = texto.indexOf(`\n${d}@`, i + 2);
       const corpo = texto.slice(i + 2, fim < 0 ? texto.length : fim).replace(/^\r?\n/, '');
@@ -346,21 +556,37 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       s += texto.slice(ini, fim < 0 ? texto.length : fim);
       juntar(s);
       palavra.aspas = true;
+      // trecho entre aspas simples do texto de cima (posição no próprio `texto`): o bash não expande nada ali
+      if (bash && prof === 0 && fim >= 0) (palavra.simples ??= []).push([i, fim]);
       i = fim < 0 ? texto.length : fim + 1;
     } else if (c === '"') {
       let j = i + 1;
       let s = '';
+      let sl = '';
       let din = false;
+      // `vis`: o que o bash expande na aspa dupla (escape e substituição viram espaço), para achar lugar que relê
+      let vis = '';
       while (j < texto.length && texto[j] !== '"') {
         const x = texto[j];
         const y = texto[j + 1] ?? '';
-        if ((bash && x === '\\' && '"\\$`'.includes(y)) || (pwsh && x === '`')) { s += y; j += 2; }
+        if ((bash && x === '\\' && '"\\$`'.includes(y)) || (pwsh && x === '`')) { s += y; sl += y; vis += ' '; j += 2; }
         else if (bash && x === '\\' && y === '\n') j += 2;
-        else if (x === '$' && y === '(') { const f = fecho(texto, j + 1, bash); sub(texto.slice(j + 2, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
-        else if (bash && x === '`') { let f = texto.indexOf('`', j + 1); if (f < 0) f = texto.length; sub(texto.slice(j + 1, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
-        else { if ((x === '$' && /[\w{?@*#!]/.test(y)) || (dialeto === 'cmd' && x === '%')) din = true; s += x; j++; }
+        else if (bash && aritmetica && !leituraDeAntes && x === '$' && y === '(' && texto[j + 2] === '('
+          && (k = fimDaConta(texto, j + 3)) >= 0) {
+          // `"$((…))"`: conta, não subshell (sem heredoc no miolo); só a substituição de dentro vira comando
+          substituicoes(texto.slice(j + 3, k), bash).forEach(sub);
+          if (contaComNome(texto.slice(j + 3, k))) marcar('conta com nome');
+          s += texto.slice(j, k + 2);
+          sl += '\0';
+          vis += ' ';
+          din = true;
+          j = k + 2;
+        } else if (x === '$' && y === '(') { const f = fecho(texto, j + 1, bash); sub(texto.slice(j + 2, f)); s += texto.slice(j, f + 1); sl += '\0'; vis += ' '; din = true; j = f + 1; }
+        else if (bash && x === '`') { let f = texto.indexOf('`', j + 1); if (f < 0) f = texto.length; sub(texto.slice(j + 1, f)); s += texto.slice(j, f + 1); sl += '\0'; vis += ' '; din = true; j = f + 1; }
+        else { if ((x === '$' && /[\w{?@*#!]/.test(y)) || (dialeto === 'cmd' && x === '%')) din = true; s += x; sl += x; vis += x; j++; }
       }
-      juntar(s, din);
+      marcar(releNoTexto(vis));
+      juntar(s, din, false, sl);
       palavra.aspas = true;
       i = j + 1;
     } else if (bash && c === '\\') {
@@ -372,19 +598,46 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (dialeto === 'cmd' && c === '^') {
       juntar(d);
       i += 2;
-    } else if (bash && aritmetica && c === '$' && d === '(' && texto[i + 2] === '(' && texto[fecho(texto, i + 2, bash) + 1] === ')') {
-      // sem envelope, `$((…))` é aritmética, não subshell: o `*` ali é multiplicação. Só a substituição de dentro vira comando
-      // (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )` e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
-      const f = fecho(texto, i + 2, bash) + 1;
-      substituicoes(texto.slice(i + 3, f - 1), bash).forEach(sub);
-      juntar(texto.slice(i, f + 1), true);
-      i = f + 1;
-    } else if (bash && aritmetica && c === '(' && d === '(' && !palavra && palavras.length === 0
-      && texto[fecho(texto, i + 1, bash) + 1] === ')') {
-      // `((i*2))` no lugar do comando é aritmética: só a substituição de dentro vira comando
-      const f = fecho(texto, i + 1, bash) + 1;
-      substituicoes(texto.slice(i + 2, f - 1), bash).forEach(sub);
-      i = f + 1;
+    } else if (bash && aritmetica && leituraDeAntes && c === '$' && d === '(' && texto[i + 2] === '('
+      && texto[(k = fecho(texto, i + 2, bash)) + 1] === ')') {
+      // leitura de antes do E-1: conta só quando o `fecho` (com aspa, escape e heredoc) fecha em `))`
+      substituicoes(texto.slice(i + 3, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 3, k))) marcar('conta com nome');
+      juntar(texto.slice(i, k + 2), true);
+      i = k + 2;
+    } else if (bash && aritmetica && leituraDeAntes && c === '(' && d === '(' && !palavra && palavras.length === 0
+      && texto[(k = fecho(texto, i + 1, bash)) + 1] === ')') {
+      substituicoes(texto.slice(i + 2, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 2, k))) marcar('conta com nome');
+      i = k + 2;
+    } else if (bash && aritmetica && !leituraDeAntes && c === '$' && d === '(' && texto[i + 2] === '('
+      && (k = fimDaConta(texto, i + 3)) >= 0) {
+      // sem envelope, `$((…))` é aritmética, não subshell: o `*` ali é multiplicação e o `<<` é deslocamento (não abre
+      // heredoc). Só a substituição de dentro vira comando (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )`
+      // e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
+      substituicoes(texto.slice(i + 3, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 3, k))) marcar('conta com nome');
+      juntar(texto.slice(i, k + 2), true);
+      i = k + 2;
+    } else if (bash && aritmetica && !leituraDeAntes && c === '(' && d === '(' && !palavra && posicaoDeComando(palavras)
+      && (k = fimDaConta(texto, i + 2)) >= 0) {
+      // `((i*2))` no lugar do comando (também depois de `if`, `while`, `!`, `do`… e no `for ((…))`) é aritmética
+      substituicoes(texto.slice(i + 2, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 2, k))) marcar('conta com nome');
+      i = k + 2;
+    } else if (bash && !leituraDeAntes && c === '$' && d === '[') {
+      // `$[…]` é conta (forma antiga de `$((…))`): o `<<` ali não abre heredoc
+      const f = fimDoPar(texto, i + 1, '[', ']', false);
+      if (f < 0) {
+        juntar(texto.slice(i), true);
+        palavra.semFecho = '`$[` sem o colchete que fecha';
+        i = texto.length;
+      } else {
+        substituicoes(texto.slice(i + 2, f), bash).forEach(sub);
+        if (contaComNome(texto.slice(i + 2, f))) marcar('conta `$[…]` com nome');
+        juntar(texto.slice(i, f + 1), true);
+        i = f + 1;
+      }
     } else if ((c === '$' && d === '(') || (bash && (c === '<' || c === '>') && d === '(')) {
       const f = fecho(texto, i + 1, bash);
       sub(texto.slice(i + 2, f));
@@ -396,6 +649,19 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       sub(texto.slice(i + 1, f));
       juntar(texto.slice(i, f + 1), true);
       i = f + 1;
+    } else if (bash && !leituraDeAntes && c === '$' && d === '{') {
+      // `${…}` vai até a chave que fecha (com `${`, `$(`, crase e aspa de dentro); a substituição de dentro vira comando
+      const f = fimDoPar(texto, i + 1, '{', '}', true);
+      if (f < 0) {
+        juntar(texto.slice(i), true);
+        palavra.semFecho = '`${` sem a chave que fecha';
+        i = texto.length;
+      } else {
+        substituicoes(texto.slice(i + 2, f), bash).forEach(sub);
+        marcar(releNoTexto(texto.slice(i, f + 1)));
+        juntar(texto.slice(i, f + 1), true);
+        i = f + 1;
+      }
     } else if (c === '$' && d === '{') {
       let f = texto.indexOf('}', i + 2);
       if (f < 0) f = texto.length;
@@ -424,6 +690,25 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (c === '\n') {
       fecharComando();
       i = consumirHeredocs(i + 1);
+    } else if (colchete && '<>()|&'.includes(c)) {
+      juntar(c, false, true);
+      i++;
+    } else if (bash && !leituraDeAntes && c === '[' && palavra && /^[A-Za-z_]\w*$/.test(palavra.t) && !palavra.m.includes('0')
+      && posicaoDeAtribuicao() && (k = fimDoPar(texto, i, '[', ']', true)) >= 0) {
+      // `nome[…]` onde cabe atribuição: o bash lê o subscrito inteiro (com espaço e `<<`) como parte da palavra
+      substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 1, k))) marcar('subscrito com nome em atribuição');
+      juntar(texto.slice(i, k + 1), /[$`]/.test(texto.slice(i + 1, k)));
+      i = k + 1;
+    } else if (bash && !leituraDeAntes && c === '(' && palavra && /^[A-Za-z_]\w*(?:\[.*\])?\+?=$/s.test(palavra.t) && palavra.m.endsWith('1')
+      && (k = fimDoPar(texto, i, '(', ')', true)) >= 0) {
+      // `nome=(…)` (também em `declare -a nome=(…)`): lista de atribuição, lida inteira como parte da palavra (sem heredoc)
+      substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
+      for (const m of texto.slice(i + 1, k).matchAll(/\[([^\]]*)\]\+?=/g)) if (contaComNome(m[1])) marcar('subscrito com nome em lista');
+      // o texto cru vai para o guardado (por cima): elemento entre aspas simples com `$(…)` é lido como comando
+      juntar(texto.slice(i, k + 1), true, false, texto.slice(i, k + 1));
+      palavra.lista = true;
+      i = k + 1;
     } else if (c === '<' || c === '>' || (c === '&' && d === '>')) {
       if (palavra && /^(\d+|\*)$/.test(palavra.t)) palavra = null; else fecharPalavra();
       const heredoc = bash && c === '<' && d === '<' && texto[i + 2] !== '<'
@@ -469,10 +754,20 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     }
   }
   fecharComando();
+  if (rele) itens.rele = rele;
+  if (literais.length) itens.literais = literais;
   return itens;
 }
 
-const ATRIBUICAO = /^[A-Za-z_]\w*\+?=/;
+// `nome=`, `nome+=` e `nome[subscrito]=` (o subscrito chega inteiro, lido até o `]` que fecha)
+const ATRIBUICAO = /^[A-Za-z_]\w*(?:\[.*?\])?\+?=/s;
+
+/** Começo de comando: só palavra reservada antes, ou `for` (o `for ((…))` aritmético). */
+function posicaoDeComando(ps) {
+  let n = 0;
+  while (n < ps.length && ps[n].reservada) n++;
+  return n === ps.length || (n === ps.length - 1 && ps[n].cru && ps[n].t === 'for');
+}
 const MAX_CHAVES = 64;
 const MAX_SUBSTITUICOES = 64;
 
@@ -932,7 +1227,58 @@ function apagarForaDaWorktree(alvo, st) {
   return null;
 }
 
+const SEGMENTO_GIT = /^\.git[. ]*$/i; // `.git`, `.GIT`, `.git.` e `.git ` (o Windows tira ponto e espaço do fim)
+// o que o próprio git manda apagar à mão quando fica para trás (trava de processo morto, merge/rebase/cherry-pick
+// largado) e o exemplo de hook que ele instala: nada disso é histórico, índice nem configuração
+const ESTADO_DO_GIT = /^(?:MERGE_(?:HEAD|MSG|MODE)|CHERRY_PICK_HEAD|REVERT_HEAD|FETCH_HEAD|AUTO_MERGE|SQUASH_MSG|COMMIT_EDITMSG)$/i;
+
+/**
+ * Alvo dentro de um `.git` que é estado transitório: arquivo `*.lock` em qualquer nível, os arquivos de ESTADO_DO_GIT na
+ * raiz do `.git`, as pastas `rebase-merge`/`rebase-apply` e `hooks/*.sample`. Um só `.git` no caminho, nada de `..`,
+ * `.` nem curinga fora do último segmento (e ali só no nome de `*.lock`/`*.sample`).
+ */
+function estadoTransitorioDoGit(segmentos) {
+  const barraNoFim = segmentos.length > 1 && segmentos[segmentos.length - 1] === '';
+  const limpos = segmentos.map((s) => semEscape(s)).filter((s, i) => s !== '' || i === 0);
+  const g = limpos.findIndex((s) => SEGMENTO_GIT.test(s));
+  if (g < 0 || limpos.slice(g + 1).some((s) => SEGMENTO_GIT.test(s))) return false;
+  const dentro = limpos.slice(g + 1);
+  if (dentro.length === 0 || dentro.some((s) => s === '..' || s === '.')) return false;
+  // barra no fim só nas pastas `rebase-merge/` e `rebase-apply/` (mesmo alvo que sem barra); nos arquivos fica de fora
+  if (barraNoFim && !(dentro.length === 1 && /^rebase-(?:merge|apply)$/i.test(dentro[0]))) return false;
+  const ultimo = dentro[dentro.length - 1];
+  if (dentro.slice(0, -1).some((s) => /[*?[\]{}]/.test(s))) return false;
+  if (/^[^?[\]{}]+\.lock$/i.test(ultimo)) return true;
+  if (/[*?[\]{}]/.test(ultimo)) {
+    return dentro.length === 2 && /^hooks$/i.test(dentro[0]) && /^[^?[\]{}]*\.sample$/i.test(ultimo);
+  }
+  if (dentro.length === 1) return ESTADO_DO_GIT.test(ultimo) || /^rebase-(?:merge|apply)$/i.test(ultimo);
+  return dentro.length === 2 && /^hooks$/i.test(dentro[0]) && /\.sample$/i.test(ultimo);
+}
+
+/**
+ * Alvo que é `.git` ou fica dentro dele (L-6a40), recursivo ou não: pelo texto (cada segmento, `..` inclusive), pelo
+ * curinga que começa em `.` e casa `.git`, e pelo diretório atual dentro de um `.git`. Variável fica com o recursivo.
+ */
+function apagarGit(prog, args, st) {
+  const motivo = (alvo) => `apagar ${alvo} barrado (D3): é o .git ou fica dentro dele (o histórico e o índice da worktree)`;
+  const cwd = st.cwd === null ? null : relativo(st.cwd, st.ctx.raiz);
+  if (cwd && cwd.split('/').some((s) => SEGMENTO_GIT.test(s))) return motivo(`em ${cwd}`);
+  for (const alvo of alvosDe(prog, args)) {
+    for (const t of [alvo.t, ...(alvo.curinga ? [alvo.curinga] : [])]) {
+      const segmentos = t.replace(/\\/g, '/').split('/');
+      if (estadoTransitorioDoGit(segmentos)) continue;
+      const git = segmentos.some((s) => SEGMENTO_GIT.test(semEscape(s))
+        || (s.startsWith('.') && /[*?[]/.test(s) && regexDoSegmento(s).test('.git')));
+      if (git) return motivo(`"${alvo.t}"`);
+    }
+  }
+  return null;
+}
+
 function apagar(prog, args, st) {
+  const git = apagarGit(prog, args, st);
+  if (git) return git;
   const explicito = ehRecursivo(prog, args, st);
   if (!explicito && !curingaViraRecursivo(prog, args)) return null;
   const m = apagarRecursivo(prog, args, st);
@@ -1169,6 +1515,8 @@ function ambiente(nome, valor, st) {
   // `npm_config_call`, `npm_config_script_shell`, `npm_config_prefix`…: o npm/npx lê qualquer opção do ambiente, em
   // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
   if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
+  // sem envelope, o `npm_config_call` é o `-c` do npx por outra porta: o texto passa pela mesma leitura (2a09)
+  if (/^npm_config_call$/i.test(nome)) return textoDeChamada(v === null ? null : { ...valor, t: v }, st, nome);
   if (st.ctx.envelope && /^NODE_OPTIONS$/i.test(nome)) {
     // o node aceita `_` no lugar de `-` no nome de qualquer opção (`--max_old_space_size`): compara pelo nome com `-`
     // (L-20261204-185017-64e5); o valor depois do `=` fica como veio
@@ -1837,6 +2185,124 @@ function npm(args, st) {
 }
 
 /**
+ * pnpm e yarn (9383): o que cada um tem de comando próprio, as opções conhecidas antes dele e o subconjunto que não grava
+ * em `node_modules`. Palavra fora de `comandos` é script do package.json ou, sem script, binário (`pnpm tsc`, `yarn tsc`):
+ * o hook a avalia como programa. `recursive`/`multi`/`m` do pnpm só repetem o comando seguinte em cada pacote.
+ */
+const GERENCIADOR = {
+  pnpm: {
+    comValor: new Set(['-C', '--dir', '--filter', '-F', '--filter-prod', '--reporter', '--loglevel', '--workspace-concurrency',
+      '--test-pattern', '--changed-files-ignore-pattern', '--resume-from']),
+    semValor: new Set(['-r', '--recursive', '-w', '--workspace-root', '-s', '--silent', '--parallel', '--stream',
+      '--aggregate-output', '--if-present', '--no-bail', '--bail', '--sort', '--no-sort', '--reverse', '--color', '--no-color',
+      '--json', '--fail-if-no-match', '--include-workspace-root']),
+    repete: new Set(['recursive', 'multi', 'm']),
+    comandos: new Set(['add', 'install', 'i', 'update', 'up', 'upgrade', 'remove', 'rm', 'uninstall', 'un', 'link', 'ln',
+      'unlink', 'import', 'rebuild', 'rb', 'prune', 'fetch', 'install-test', 'it', 'patch', 'patch-commit', 'patch-remove',
+      'dedupe', 'deploy', 'audit', 'exec', 'dlx', 'create', 'run', 'run-script', 'test', 't', 'tst', 'start', 'init',
+      'publish', 'pack', 'list', 'ls', 'll', 'la', 'outdated', 'why', 'licenses', 'store', 'root', 'bin', 'config', 'c',
+      'get', 'set', 'setup', 'env', 'server', 'self-update', 'doctor', 'cat-file', 'cat-index', 'find-hash', 'help',
+      'approve-builds', 'ignored-builds', 'cache', 'catalog', 'access', 'adduser', 'bugs', 'deprecate', 'dist-tag', 'docs',
+      'edit', 'home', 'info', 'issues', 'login', 'logout', 'owner', 'ping', 'prefix', 'profile', 'pkg', 'repo', 's', 'se',
+      'search', 'set-script', 'show', 'star', 'stars', 'team', 'token', 'unpublish', 'unstar', 'v', 'version', 'view',
+      'whoami', 'uni', 'dislink', 'ci', 'clean-install', 'install-clean', 'restart', 'stop']),
+    seguros: new Set(['run', 'run-script', 'start', 'test', 't', 'tst', 'exec', 'dlx', 'ls', 'list', 'll', 'la', 'why',
+      'outdated', 'licenses', 'root', 'bin', 'help', 'audit', 'config', 'c', 'get', 'store', 'cache', 'cat-file', 'cat-index',
+      'find-hash', 'info', 'view', 'v', 'show', 'bugs', 'docs', 'home', 'issues', 'repo', 'search', 's', 'se', 'ping',
+      'whoami', 'prefix']),
+  },
+  yarn: {
+    comValor: new Set(['--cwd']),
+    semValor: new Set(['-s', '--silent', '--verbose', '--offline', '--no-progress', '--json', '--non-interactive']),
+    repete: new Set(),
+    comandos: new Set(['access', 'add', 'audit', 'autoclean', 'bin', 'cache', 'check', 'config', 'constraints', 'create',
+      'dedupe', 'dlx', 'exec', 'explain', 'generate-lock-entry', 'global', 'help', 'import', 'info', 'init', 'install',
+      'licenses', 'link', 'list', 'login', 'logout', 'node', 'npm', 'outdated', 'owner', 'pack', 'patch', 'patch-commit',
+      'plugin', 'policies', 'publish', 'rebuild', 'remove', 'run', 'search', 'set', 'stage', 'tag', 'team', 'unlink',
+      'unplug', 'up', 'upgrade', 'upgrade-interactive', 'version', 'versions', 'why', 'workspace', 'workspaces',
+      // grafias que a lista do `yarn help` (1.22) não mostra e o hook não confirmou: contam como comando que grava
+      'generateLockEntry', 'upgradeInteractive', 'i', 'r', 'rm', 'un', 'uninstall', 'update', 'ln', 'rb', 'isntall']),
+    seguros: new Set(['run', 'exec', 'bin', 'help', 'info', 'licenses', 'list', 'outdated', 'why', 'audit', 'config',
+      'versions', 'explain', 'dlx', 'node']),
+  },
+};
+
+/** A forma do comando seguro que não grava: `audit` sem `fix`, `config get|list`, `store path|status`, `cache list|view`. */
+function formaSeguraDoGerenciador(sub, resto) {
+  if (resto.some((w) => w.din)) return false;
+  const p = posicionais(resto)[0]?.t;
+  if (sub === 'audit') return !resto.some((w) => /^--fix(?:=|$)/.test(w.t) || w.t === 'fix');
+  if (sub === 'config' || sub === 'c') return ['get', 'list', undefined].includes(p);
+  if (sub === 'store') return ['path', 'status'].includes(p);
+  if (sub === 'cache') return ['list', 'view', 'dir'].includes(p);
+  return true;
+}
+
+/**
+ * `pnpm`/`yarn` (9383, decisão "Só em worktree" do eeac): onde `node_modules` é junção (`depositoCompartilhado`, com
+ * `--dir`/`--cwd` lidos como `--prefix`), só passa o conjunto que não grava; opção desconhecida antes do comando, comando
+ * em variável e `yarn` sem comando (é o install) são barrados. Em qualquer lugar, `exec`/`dlx` e o binário do fallback
+ * são avaliados como programa.
+ */
+function gerenciador(prog, args, st) {
+  const g = GERENCIADOR[prog];
+  let i = 0;
+  let estranha = null;
+  for (; i < args.length && args[i].t.startsWith('-'); i++) {
+    const t = args[i].t;
+    if (['--version', '-v', '--help', '-h'].includes(t)) return null;
+    if (t === '--') { i++; break; }
+    if (g.comValor.has(t)) { i++; continue; }
+    if (g.semValor.has(t) || (t.includes('=') && g.comValor.has(t.split('=')[0]))) continue;
+    estranha ??= t;
+  }
+  while (args[i] && !args[i].din && g.repete.has(args[i].t)) i++;
+  const sub = args[i];
+  const resto = args.slice(i + 1);
+  // `--dir`/`-C`/`--cwd` valem antes ou depois do comando (`pnpm install --dir x`): toda opção até `--` é avaliada
+  const fim = args.findIndex((w) => w.t === '--');
+  const comoPrefixo = (fim < 0 ? args : args.slice(0, fim)).map((w) => {
+    const m = /^--(?:dir|cwd)(=.*)?$/.exec(w.t);
+    return m ? { ...w, t: `--prefix${m[1] ?? ''}` } : w;
+  });
+  const m = depositoCompartilhado(comoPrefixo, st);
+  if (m) {
+    if (estranha) return `${prog} com "${estranha}" antes do comando ${m}: o hook não sabe se ela engole a palavra seguinte`;
+    if (sub?.din) return `comando do ${prog} em variável ${m}: o hook não consegue conferir`;
+    const naoGrava = sub ? !g.comandos.has(sub.t) || (g.seguros.has(sub.t) && formaSeguraDoGerenciador(sub.t, resto))
+      : prog === 'pnpm';
+    if (!naoGrava && !(prog === 'yarn' && sub?.t === 'workspace')) {
+      return `${prog} ${sub?.t ?? '(sem comando, que é o install)'} ${m}: ali só passa o que não grava em node_modules `
+        + '(run, test, exec, ls, why, outdated, audit sem fix, config get…); para as dependências use node scripts/worktree-deps.mjs';
+    }
+  }
+  // comando em variável fora da junção: segue como antes do 9383 (não conferido; resíduo declarado no cabeçalho)
+  if (!sub || sub.din) return null;
+  if (prog === 'yarn' && sub.t === 'workspace') {
+    // `yarn workspace <nome> <comando…>`: o comando roda como `yarn <comando…>` dentro do pacote
+    return resto.length < 2 ? null : gerenciador(prog, [...args.slice(0, i), ...resto.slice(1)], st);
+  }
+  if (sub.t === 'exec' || sub.t === 'dlx') return executorDePacote(resto, st);
+  if (prog === 'yarn' && sub.t === 'node') return executar([sub, ...resto], st); // `yarn node x.js` é o node
+  return g.comandos.has(sub.t) ? null : executar([sub, ...resto], st);
+}
+
+/**
+ * `corepack <pnpm|yarn|npm…>` roda o gerenciador: lido como ele. O resto do corepack (`enable`, `use`, `install`, `up`)
+ * grava shims ou roda o install: barrado onde `node_modules` é junção.
+ */
+function corepack(args, st) {
+  const sub = args.find((w) => !w.t.startsWith('-'));
+  if (args.some((w) => ['--version', '-v', '--help', '-h'].includes(w.t)) && (!sub || args.indexOf(sub) > 0)) return null;
+  // `corepack pnpm@9 install`: a versão fixada não muda o comando
+  const versao = sub && !sub.din ? sub.t.replace(/(?<=.)@[^/@]*$/, '') : null;
+  const nome = versao === 'yarnpkg' ? 'yarn' : versao; // `corepack yarnpkg` é o yarn
+  if (['pnpm', 'yarn', 'npm', 'npx', 'pnpx'].includes(nome)) return executar([{ ...sub, t: nome }, ...args.slice(args.indexOf(sub) + 1)], st);
+  const m = depositoCompartilhado([], st);
+  return m ? `corepack ${sub?.t ?? ''} ${m}: o corepack grava shims ou roda o install; ali use node scripts/worktree-deps.mjs` : null;
+}
+
+/**
  * O texto do `-c` vai ao `script-shell` do npm (cmd.exe no Windows, sh fora), e o hook o lê como bash
  * (L-20261204-231027-b978). Só passa o texto feito dos caracteres que as duas leituras leem igual: letra, dígito,
  * espaço e `_ . , / : = @ + -`. Todo o resto é recusado, porque cada um diverge em algum ponto: `'` e `"` citam
@@ -1846,6 +2312,20 @@ function npm(args, st) {
  * hook não lê o `script-shell` configurado.
  */
 const MESMA_LEITURA_NO_CMD = /^[A-Za-z0-9 _.,/:=@+-]*$/;
+
+/**
+ * O texto que o npm entrega ao shell dele: o `-c`/`--call` do npx e o `npm_config_call` do ambiente, que é a mesma
+ * opção lida por outra porta (2a09). `texto` nulo ou `din` = o hook não lê; fora do conjunto do cmd.exe, barrado.
+ */
+function textoDeChamada(texto, st, origem) {
+  if (texto === null || texto?.din) return `${origem} com texto de variável: o hook não consegue conferir`;
+  const diverge = (texto?.t ?? '').split('').find((ch) => !MESMA_LEITURA_NO_CMD.test(ch));
+  if (diverge !== undefined) {
+    return `${origem} com ${JSON.stringify(diverge)} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; `
+      + 'o texto só leva letra, dígito, espaço e _ . , / : = @ + -; rode o pacote direto';
+  }
+  return avaliarTexto(texto?.t ?? '', 'bash', st, st.ctx.envelope !== null);
+}
 
 /**
  * `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. Opção que o hook não conhece pode levar
@@ -1864,14 +2344,7 @@ function executorDePacote(args, st, formaNpm = false) {
       if (t === '--') { i++; break; }
       if (OPCAO_DE_CHAMADA(t)) {
         const igual = t.indexOf('=');
-        const texto = igual >= 0 ? { ...args[i], t: t.slice(igual + 1) } : args[i + 1];
-        if (texto?.din) return 'npx -c com texto de variável: o hook não consegue conferir';
-        const diverge = (texto?.t ?? '').split('').find((ch) => !MESMA_LEITURA_NO_CMD.test(ch));
-        if (diverge !== undefined) {
-          return `npx -c com ${JSON.stringify(diverge)} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; `
-            + 'o -c só leva letra, dígito, espaço e _ . , / : = @ + -; rode o pacote direto';
-        }
-        return avaliarTexto(texto?.t ?? '', 'bash', st, st.ctx.envelope !== null);
+        return textoDeChamada(igual >= 0 ? { ...args[i], t: t.slice(igual + 1) } : args[i + 1], st, 'npx -c');
       }
       if (NPX_SEM_VALOR.has(t) || t.includes('=')) continue;
       if (['-p', '--package', '-w', '--workspace'].includes(t)) { i++; continue; }
@@ -2136,8 +2609,10 @@ function executar(ws, st, redirs = []) {
     const linha = args.filter((w) => !/^-(?:filepath|argumentlist|args|nonewwindow|wait|passthru)$/i.test(w.t));
     return segredo() ?? avaliarTexto(textos(linha).join(' ').replace(/,/g, ' '), 'pwsh', st);
   }
-  if (prog === 'npx' || prog === 'bunx') return executorDePacote(args, st);
-  if ((prog === 'pnpm' || prog === 'yarn') && ['exec', 'dlx'].includes(args[0]?.t)) return executorDePacote(args.slice(1), st);
+  if (prog === 'npx' || prog === 'bunx' || prog === 'pnpx') return executorDePacote(args, st);
+  // `yarnpkg` é o mesmo binário do yarn (revisão 1 do #1529, A2)
+  if (prog === 'pnpm' || prog === 'yarn' || prog === 'yarnpkg') return gerenciador(prog === 'yarnpkg' ? 'yarn' : prog, args, st);
+  if (prog === 'corepack') return corepack(args, st);
   if (prog === 'find') return segredo() ?? find(args, st);
 
   const s = segredo() ?? ambientePorComando(prog, args, st) ?? persistente(prog, args, st.dialeto);
@@ -2179,9 +2654,24 @@ function preparar(palavras, st) {
     const t = ws[0]?.t ?? '';
     if (ws.length === 0) break;
     if (!ws[0].aspas && RESERVADAS.has(t)) ws.shift();
-    else if (st.dialeto === 'bash' && /^[A-Za-z_]\w*\+?=/.test(t)) {
-      const [, nome, valor] = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(t);
-      guardar(nome, { ...ws[0], t: valor });
+    else if (st.dialeto === 'bash' && ATRIBUICAO.test(t)) {
+      const [, nome, subscrito, mais, valor] = /^([A-Za-z_]\w*)(\[.*?\])?(\+?)=(.*)$/s.exec(t);
+      // com envelope, subscrito em atribuição e lista com `[` são recusados: o bash avalia o índice como conta, e a conta
+      // roda a substituição guardada no conteúdo da variável (`x='a[$(cmd)]'; a[x]=1`)
+      if (st.ctx.envelope && (subscrito || (ws[0].lista && valor.includes('[')))) {
+        st.recusa ??= `com envelope, "${t}" é recusado: índice de lista em atribuição é conta do terminal (avalia variável como expressão)`;
+      }
+      // `x+=` junta ao valor conhecido: o texto guardado é o da soma (`x='$(git '; x+='reset --hard)'`)
+      const antes = mais && !subscrito && !ws[0].din ? st.vars.get(nome) : undefined;
+      if (typeof antes === 'string' && /\$\(|`/.test(antes + valor)) {
+        for (const s of substituicoes(antes + valor, true)) {
+          const m = guardadoQueRoda(s, st);
+          if (m && st.relida) st.relida.guardado ??= m;
+          else st.recusa ??= m;
+        }
+      }
+      // `nome[i]=` troca um elemento: o valor de `nome` deixa de ser conhecido
+      guardar(nome, subscrito ? null : { ...ws[0], t: typeof antes === 'string' ? antes + valor : valor });
       st.recusa ??= ambiente(nome, { ...ws[0], t: valor }, st);
       ws.shift();
     } else if (st.dialeto === 'pwsh' && t.startsWith('$') && /^\+?=$/.test(ws[1]?.t ?? '')) {
@@ -2301,6 +2791,199 @@ function redirecionamentoNoEscopo(r, st) {
   return m ? barra(m) : null;
 }
 
+/**
+ * Texto que a palavra guarda com `$(…)` ou crase (aspa simples, escape, `$'…'`): o bash o roda se reavaliar a palavra
+ * (conta, subscrito, `${!x}`, `${x@P}`, `eval`), e o hook não segue o valor até lá. Lido como comando, só D1 e D3.
+ */
+function guardadoQueRoda(s, st) {
+  // o texto guardado tem a própria conta: lugar que relê dentro dele não decide a linha de fora
+  const m = avaliarTexto(s, 'bash', { ...st, relida: { lugar: null, guardado: null } }, false);
+  return m ? `o texto guardado "$(${s.slice(0, 60)})" roda como comando se o bash o reavalia (conta, subscrito, eval): ${m}` : null;
+}
+
+// builtins que relêem o texto de um argumento como conta, subscrito, nome de variável ou comando (`let 'x=$(…)'`,
+// `printf -v 'a[$(…)]'`, `[ -v 'a[$(…)]' ]`, `compgen -W '$(…)'`, `trap '…$(…)…'`); `command`/`builtin`/`time` na frente
+// não mudam o programa
+const REAVALIA_ARGUMENTO = new Set(['let', 'declare', 'typeset', 'local', 'export', 'readonly', 'printf', 'read', 'mapfile',
+  'readarray', 'unset', 'test', '[', '[[', 'shift', 'eval', 'trap', 'alias', 'getopts', 'wait', 'compgen', 'complete']);
+
+const CONTA_DO_COLCHETE = new Set(['-eq', '-ne', '-lt', '-le', '-gt', '-ge']);
+/**
+ * Em `printf`, `read`, `test`/`[` e `[[` só alguns argumentos voltam ao bash (sondado com `touch` em pasta temporária):
+ * o nome do `-v` do printf, os nomes do `read` (não o texto de `-p`/`-d`/`-t`…), o operando de `-v`/`-R` do test e,
+ * no `[[`, também os dois lados de `-eq`…`-ge` (conta). Formato, prompt e comparação de texto não são relidos.
+ * Devolve null para os demais builtins (todos os argumentos contam).
+ */
+function argumentosRelidos(nome, args) {
+  const out = [];
+  if (nome === 'printf') {
+    for (let k = 0; k < args.length && /^-./.test(args[k].t) && args[k].t !== '--'; k++) {
+      if (args[k].t === '-v') out.push(args[++k]);
+      else if (/^-v./.test(args[k].t)) out.push(args[k]);
+    }
+    return out.filter(Boolean);
+  }
+  if (nome === 'read') {
+    let k = 0;
+    for (; k < args.length && /^-./.test(args[k].t); k++) {
+      if (args[k].t === '--') { k++; break; }
+      const letras = args[k].t.slice(1);
+      const j = [...letras].findIndex((c) => 'adinNptu'.includes(c));
+      if (j < 0) continue;
+      if (j < letras.length - 1) { if (letras[j] === 'a') out.push(args[k]); continue; }
+      if (letras[j] === 'a') out.push(args[k + 1]);
+      k++;
+    }
+    return [...out, ...args.slice(k)].filter(Boolean);
+  }
+  if (nome === 'test' || nome === '[' || nome === '[[') {
+    args.forEach((w, k) => {
+      if ((w.t === '-v' || w.t === '-R') && args[k + 1]) out.push(args[k + 1]);
+      if (nome === '[[' && CONTA_DO_COLCHETE.has(w.t)) out.push(...[args[k - 1], args[k + 1]].filter(Boolean));
+    });
+    return out;
+  }
+  return null;
+}
+
+/**
+ * Palavras cujo texto guardado o bash reavalia: a atribuição da frente (e as de `env`) e todos os
+ * argumentos de um builtin de REAVALIA_ARGUMENTO ou de programa que vem de variável. Argumento comum (`git commit -m
+ * '… $(x) …'`, `node -e '…`${x}`…'`) entra no programa como texto e não volta ao bash: não é guardado.
+ */
+function palavrasQueReavaliam(palavras) {
+  let i = 0;
+  while (i < palavras.length && (ATRIBUICAO.test(palavras[i].t) || (!palavras[i].aspas && RESERVADAS.has(palavras[i].t)))) i++;
+  for (; i < palavras.length && ['command', 'builtin', 'time'].includes(palavras[i].t); i++) {
+    while (/^-/.test(palavras[i + 1]?.t ?? '')) i++;
+  }
+  const cabeca = palavras[i];
+  const so = cabeca && !cabeca.din ? argumentosRelidos(nomeDe(cabeca.t), palavras.slice(i + 1)) : null;
+  if (so) return [...palavras.slice(0, i), ...so];
+  if (cabeca && (cabeca.din || REAVALIA_ARGUMENTO.has(nomeDe(cabeca.t)))) return palavras;
+  // `env NOME='…'` grava no ambiente do filho como o prefixo (`PS4`, `PROMPT_COMMAND` são reavaliados pelo bash filho)
+  if (cabeca && nomeDe(cabeca.t) === 'env') return [...palavras.slice(0, i), ...palavras.slice(i).filter((w) => ATRIBUICAO.test(w.t))];
+  return palavras.slice(0, i);
+}
+
+/** Posição do programa: depois de atribuição, palavra reservada e `command`/`builtin`/`time` (com as opções). */
+function indiceDaCabeca(palavras) {
+  let i = 0;
+  while (i < palavras.length && (ATRIBUICAO.test(palavras[i].t) || (!palavras[i].aspas && RESERVADAS.has(palavras[i].t)))) i++;
+  for (; i < palavras.length && ['command', 'builtin', 'time'].includes(palavras[i].t); i++) {
+    while (/^-/.test(palavras[i + 1]?.t ?? '')) i++;
+  }
+  return i;
+}
+
+// programas que rodam o texto do argumento como comando, sem precisar de outro lugar que o releia
+const RODA_O_TEXTO = new Set(['trap', 'alias', 'compgen', 'complete', 'eval']);
+// variáveis cujo valor o bash expande (e roda a substituição) ao mostrar o prompt, no `-x` ou ao abrir o shell
+const VAR_QUE_RODA = /^(?:PS[0-4]|PROMPT_COMMAND|BASH_ENV|ENV)(?:\[.*?\])?\+?=/s;
+
+/**
+ * Palavras cujo texto guardado roda por si: argumentos de trap/alias/compgen/complete/eval, todas as palavras de
+ * programa que vem de variável, e a atribuição de PS0..PS4/PROMPT_COMMAND/BASH_ENV/ENV (na frente, no `env` ou em
+ * export/declare/local/readonly).
+ */
+function palavrasQueRodam(palavras) {
+  const i = indiceDaCabeca(palavras);
+  const cabeca = palavras[i];
+  const nome = cabeca ? nomeDe(cabeca.t) : '';
+  const decl = ['env', 'export', 'declare', 'typeset', 'local', 'readonly'].includes(nome);
+  const out = [...palavras.slice(0, i), ...(decl ? palavras.slice(i + 1) : [])].filter((w) => VAR_QUE_RODA.test(w.t));
+  if (cabeca && (cabeca.din || RODA_O_TEXTO.has(nome))) out.push(...palavras.slice(i));
+  return out;
+}
+
+const NOME_SIMPLES = /^[A-Za-z_]\w*$/;
+/**
+ * Lugar do comando simples que relê um nome (o bash lê de novo, como conta ou nome, o conteúdo do que recebe): `let`,
+ * `eval`, `declare -i/-n`, subscrito em declaração, conta do `[[` (`-eq`…), `shift` com nome, `wait -p`, `unset` com
+ * subscrito e nome com subscrito no `-v` do printf, nos nomes do read e no `-v`/`-R` do test. Sondado com `touch`.
+ */
+function lugarQueRele(palavras) {
+  const i = indiceDaCabeca(palavras);
+  const cabeca = palavras[i];
+  const inteira = palavras.slice(0, i).find(atribuiContaInteira);
+  if (inteira) return `atribuição a variável inteira (\`${inteira.t.split(/\+?=/)[0]}\`)`;
+  if (!cabeca || cabeca.din) return null;
+  const nome = nomeDe(cabeca.t);
+  const args = palavras.slice(i + 1);
+  if (nome === 'let' || nome === 'eval') return `\`${nome}\``;
+  if (nome === 'for' && args[0] && !args[0].aspas && INTEIRAS.test(args[0].t)) return `\`for\` em variável inteira`;
+  if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(nome)) {
+    if (nome !== 'export' && args.some((w) => /^-[A-Za-z]*[in]/.test(w.t))) return `\`${nome} -i/-n\``;
+    if (args.some((w) => /^[A-Za-z_]\w*\[/.test(w.t))) return `subscrito no \`${nome}\``;
+    // nome que não é simples (vem de expansão, `"$x=1"`): o bash relê o nome como `printf -v "$x"`
+    if (args.some((w) => !/^-/.test(w.t) && !NOME_SIMPLES.test(w.t.split(/\+?=/)[0]))) return `nome montado no \`${nome}\``;
+    const decl = args.find(atribuiContaInteira);
+    if (decl) return `atribuição a variável inteira no \`${nome}\``;
+  }
+  if (nome === '[[' && args.some((w) => !w.aspas && CONTA_DO_COLCHETE.has(w.t))) return 'conta no `[[`';
+  if (nome === 'shift' && args.some((w) => contaComNome(w.t))) return 'conta do `shift`';
+  if (nome === 'wait' && args.some((w) => /^-\w*p/.test(w.t))) return '`wait -p`';
+  if (nome === 'unset' && args.some((w) => !w.t.startsWith('-') && !NOME_SIMPLES.test(w.t))) return '`unset` com subscrito';
+  const relido = argumentosRelidos(nome, args)?.find((w) => {
+    const t = w.t.replace(/^-v(?=.)/, '');
+    return !NOME_SIMPLES.test(t) || (nome !== 'test' && nome !== '[' && nome !== '[[' && INTEIRAS.test(t));
+  });
+  return relido ? `nome com subscrito ou variável inteira no \`${nome}\`` : null;
+}
+
+// variáveis que o bash trata como inteiras (`declare -pi` de um bash limpo): atribuir a elas é uma conta
+const INTEIRAS = /^(?:RANDOM|SRANDOM|OPTIND|HISTCMD|BASHPID|EUID|PPID|UID)$/;
+/** `RANDOM=x`, `OPTIND+=$y`: atribuição a variável inteira com valor que não é número literal. */
+function atribuiContaInteira(w) {
+  const m = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(w.t);
+  return Boolean(m && INTEIRAS.test(m[1]) && !/^\d+$/.test(m[2]));
+}
+
+/** Trechos entre aspas simples (posição no texto) das palavras que o bash não relê (fora de `palavrasQueReavaliam`). */
+function trechosLiterais(itens) {
+  const out = [];
+  for (const item of itens) {
+    if (!item.palavras) continue;
+    const relidas = new Set(palavrasQueReavaliam(item.palavras));
+    for (const w of [...item.palavras, ...item.redirs]) if (!relidas.has(w)) out.push(...(w.simples ?? []));
+  }
+  return out;
+}
+
+// com envelope, a única forma de `${` aceita: nome ou parâmetro especial, `#nome`, e nome seguido de operador sem conta
+// (padrão, troca, maiúscula); subscrito, `:início`, `!` e `@op` avaliam conta ou relêem o conteúdo
+const EXPANSAO_SEM_CONTA = /^\$\{(?:(?:#?[A-Za-z_]\w*|[@*#?$!-]|\d+)\}|[A-Za-z_]\w*(?::?[-=?+]|##?|%%?|\/|\^|,))/;
+
+/**
+ * Apaga do texto cru o corpo dos heredocs de delimitador entre aspas (`cat <<'EOF'` do commit e do `gh pr create`): o
+ * bash não expande esse corpo. Só quando nenhuma palavra da linha é shell, `eval`, `source`/`.` ou programa vindo de
+ * variável (o corpo poderia chegar a um shell por pipe) e o texto não tem `\r`; o corpo tem de estar logo depois do
+ * `<<'delimitador'` e antes da linha do delimitador.
+ */
+function semCorposLiterais(cru, itens) {
+  if (!itens.literais?.length || cru.includes('\r')) return cru;
+  const shell = itens.some((it) => it.palavras && (it.palavras[indiceDaCabeca(it.palavras)]?.din || it.palavras.some((w) =>
+    SHELLS_POSIX.has(nomeDe(w.t)) || SHELLS_PWSH.has(nomeDe(w.t)) || ['eval', 'source', '.'].includes(nomeDe(w.t)))));
+  // palavra que o bash relê (atribuição, `PS4=`, `trap`, `let`, `declare`…) leva o corpo a um lugar que o expande depois
+  if (shell || itens.some((it) => it.palavras && palavrasQueReavaliam(it.palavras).length)) return cru;
+  let desde = 0;
+  for (const { corpo, delimitador } of itens.literais) {
+    if (!corpo) continue;
+    const d = delimitador.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const abre = new RegExp(`<<-?[ \\t]*(?:\\\\|['"])${d}['"]?`, 'g');
+    abre.lastIndex = desde;
+    const m = abre.exec(cru);
+    if (!m) return cru;
+    const ini = cru.indexOf('\n', m.index) + 1;
+    if (ini === 0 || !cru.startsWith(corpo, ini)) return cru;
+    const fim = ini + corpo.length;
+    if (!new RegExp(`^\\n\\t*${d}(?:\\n|$)`).test(cru.slice(fim))) return cru;
+    cru = cru.slice(0, ini) + corpo.replace(/[^\n]/g, ' ') + cru.slice(fim);
+    desde = fim;
+  }
+  return cru;
+}
+
 /** Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…). */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
@@ -2309,6 +2992,30 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   // com as continuações `\`+quebra juntadas: a aritmética avalia conteúdo de variável e roda a substituição que houver
   if (dialeto === 'bash' && st.ctx.envelope && [texto, texto.replace(/\\\r?\n/g, '')].some((t) => t.includes('((') || t.includes('$['))) {
     return 'com envelope, contas do terminal e os sinais `((` e `$[` não são aceitos em lugar nenhum do comando (nem entre aspas, em comentário ou em heredoc): reescreva sem eles (faça a conta num script do node ou escreva o valor pronto)';
+  }
+  const itens = analisarShell(texto, dialeto, 0, !st.ctx.envelope);
+  if (itens.rele && st.relida) st.relida.lugar ??= itens.rele;
+  // com envelope, `${` só na forma sem conta, no texto cru (aspa dupla, comentário e heredoc inclusive); fora só o miolo
+  // de aspa simples de argumento comum, que o bash não expande nem relê (`node -e '…${a[0]}…'`)
+  if (dialeto === 'bash' && st.ctx.envelope) {
+    // atribuição a variável inteira (`RANDOM=x`, `declare OPTIND=$y`) é conta: com envelope só com número literal
+    for (const it of itens) {
+      if (!it.palavras) continue;
+      const i = indiceDaCabeca(it.palavras);
+      const decl = ['declare', 'typeset', 'local', 'export', 'readonly'].includes(nomeDe(it.palavras[i]?.t ?? ''));
+      const w = [...it.palavras.slice(0, i), ...(decl ? it.palavras.slice(i + 1) : [])].find(atribuiContaInteira);
+      if (w) return `com envelope, \`${w.t.slice(0, 30)}\` não é aceito: atribuir a variável inteira (RANDOM, OPTIND…) é uma conta; só número literal`;
+    }
+    let cru = texto;
+    for (const [a, b] of trechosLiterais(itens)) cru = cru.slice(0, a + 1) + ' '.repeat(b - a - 1) + cru.slice(b);
+    cru = semCorposLiterais(cru, itens);
+    for (const t of [cru, cru.replace(/\\\r?\n/g, '')]) {
+      for (const { index } of t.matchAll(/\$\{/g)) {
+        if (!EXPANSAO_SEM_CONTA.test(t.slice(index))) {
+          return `com envelope, "${t.slice(index, index + 20)}" não é aceito em lugar nenhum do comando (nem entre aspas): subscrito, \`\${x:início}\`, \`\${!x}\` e \`\${x@…}\` avaliam conta ou relêem o conteúdo da variável; use \`\${nome}\`, \`\${nome:-padrão}\` ou escreva o valor pronto`;
+        }
+      }
+    }
   }
   // CDPATH ou `shopt` (cdable_vars) em qualquer ponto do texto, por qualquer via (atribuição, referência, eval): o `cd`
   // seguinte deixa de ser resolvido pelo texto
@@ -2328,9 +3035,24 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   const pilha = [];
   // com envelope, `((…))` e `$((…))` são lidos como subshell (o miolo vira programa e cai na allowlist): a aritmética
   // do bash avalia o conteúdo de variável como expressão e roda a substituição que estiver nele (`x='a[$(cmd)]'; ((x))`)
-  for (const item of analisarShell(texto, dialeto, 0, !st.ctx.envelope)) {
+  for (const item of itens) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
+    const aberta = [...item.palavras, ...item.redirs].find((w) => w.semFecho);
+    if (aberta) return `${aberta.semFecho}: o hook não sabe onde a palavra acaba, barrado`;
+    // texto guardado com `$(…)`/crase que esconde comando barrado: barra na hora onde o texto roda por si; nas demais
+    // palavras (atribuição, argumento comum, here-string, `for … in`, `case`) fica anotado, e a linha só é barrada se
+    // também tiver um lugar que relê um nome (decidirShell)
+    const rodam = new Set(palavrasQueRodam(item.palavras));
+    for (const w of [...item.palavras, ...item.redirs]) {
+      for (const s of w.guardados ?? []) {
+        if (!rodam.has(w) && st.relida?.guardado) break;
+        const m = guardadoQueRoda(s, st);
+        if (m && (rodam.has(w) || !st.relida)) return m;
+        if (m) st.relida.guardado ??= m;
+      }
+    }
+    if (dialeto === 'bash' && st.relida) st.relida.lugar ??= lugarQueRele(item.palavras);
     const grande = [...item.palavras, ...item.redirs].find((w) => w.excesso);
     if (grande) return `palavra grande demais para o hook conferir a tempo (${grande.excesso}): barrado`;
     const antes = { ...st.trocas };
@@ -2413,11 +3135,29 @@ const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';
   if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
+  const m = lerLinha(comando, dialeto, ctx);
+  // revisão 1 do #1529 (A1): o fecho de conta, `$[`, `${…}`, subscrito e lista não imita a aspa do bash; a linha é lida
+  // de novo como antes do E-1 e barra se qualquer leitura barrar (sem essas unidades no texto, as leituras são iguais)
+  if (m || !/\(\(|\[|\$\{|=\(/.test(comando)) return m;
+  leituraDeAntes = true;
+  try {
+    const antes = lerLinha(comando, dialeto, ctx);
+    return antes && `${antes} (na leitura em que conta, \`$[\`, \`\${…}\`, subscrito, lista e \`[[ … ]]\` não são unidade)`;
+  } finally {
+    leituraDeAntes = false;
+  }
+}
+
+function lerLinha(comando, dialeto, ctx) {
   // CDPATH herdado da sessão (`ctx.ambiente` só nos testes): objeto compartilhado com os textos aninhados, como `passos`
   const cdpath = { ativo: Boolean((ctx.ambiente ?? process.env).CDPATH) };
   const linha = { gitFora: null, outro: null };
-  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto, linha };
+  // texto guardado que esconde comando barrado × lugar que relê um nome, em qualquer ponto da linha (textos de
+  // `bash -c`/`eval` inclusive): os dois juntos barram (L-df71, L-d66f, L-f30e)
+  const relida = { lugar: null, guardado: null };
+  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto, linha, relida };
   const m = avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
+  if (!m && relida.lugar && relida.guardado) return `${relida.guardado} (a linha tem lugar que relê um nome: ${relida.lugar})`;
   if (m || !linha.gitFora || !linha.outro) return m;
   return `com envelope, ${linha.gitFora} na mesma linha de "${linha.outro}" é barrado: "${linha.outro}" pode gravar HEAD ou `
     + '.git por opção ou argumento que o hook não lê, e o repositório aninhado é conferido no disco de antes da linha; '
