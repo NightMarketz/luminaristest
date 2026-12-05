@@ -43,7 +43,14 @@
 // (`NPM_SEGURO_EM_WORKTREE`: run, test, start, exec, ls, view, outdated, audit sem `fix`, `config get|list`…), e opção
 // desconhecida antes do subcomando é barrada (o npm a deixa engolir a palavra seguinte). `--prefix` abreviado ou colado,
 // em variável, `--userconfig`/`--globalconfig` e cwd desconhecido contam como junção. No checkout principal segue, fora
-// o `--prefix` que aponta para uma worktree. `pnpm`/`yarn` não são conferidos (o repositório usa npm).
+// o `--prefix` que aponta para uma worktree. `pnpm`/`yarn` seguem a mesma decisão (9383, `gerenciador`): onde há junção
+// (com `--dir`/`--cwd` lidos como `--prefix`) só passa o conjunto que não grava (`run`, `test`, `exec`, `ls`, `why`,
+// `audit` sem fix, `config get`…), opção desconhecida antes do comando e comando em variável são barrados, e `yarn` sem
+// comando é o install; `corepack pnpm|yarn|npm …` é lido como o gerenciador e o resto do corepack é barrado ali. Em
+// qualquer lugar, `exec`/`dlx`/`pnpx` vão ao `executorDePacote` e a palavra que não é comando do gerenciador (script ou,
+// sem script, binário) é avaliada como programa. Não pega: script do package.json que grava em `node_modules`, `.npmrc`/
+// `.yarnrc` que troca a pasta, `yarn workspaces foreach` (barrado onde há junção), comando novo de versão futura do
+// gerenciador (lido como script).
 // Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
 // `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
 // (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd num `.cmd` chamado direto (no heavy-slot, o próprio
@@ -2036,6 +2043,116 @@ function npm(args, st) {
 }
 
 /**
+ * pnpm e yarn (9383): o que cada um tem de comando próprio, as opções conhecidas antes dele e o subconjunto que não grava
+ * em `node_modules`. Palavra fora de `comandos` é script do package.json ou, sem script, binário (`pnpm tsc`, `yarn tsc`):
+ * o hook a avalia como programa. `recursive`/`multi`/`m` do pnpm só repetem o comando seguinte em cada pacote.
+ */
+const GERENCIADOR = {
+  pnpm: {
+    comValor: new Set(['-C', '--dir', '--filter', '-F', '--filter-prod', '--reporter', '--loglevel', '--workspace-concurrency',
+      '--test-pattern', '--changed-files-ignore-pattern', '--resume-from']),
+    semValor: new Set(['-r', '--recursive', '-w', '--workspace-root', '-s', '--silent', '--parallel', '--stream',
+      '--aggregate-output', '--if-present', '--no-bail', '--bail', '--sort', '--no-sort', '--reverse', '--color', '--no-color',
+      '--json', '--fail-if-no-match', '--include-workspace-root']),
+    repete: new Set(['recursive', 'multi', 'm']),
+    comandos: new Set(['add', 'install', 'i', 'update', 'up', 'upgrade', 'remove', 'rm', 'uninstall', 'un', 'link', 'ln',
+      'unlink', 'import', 'rebuild', 'rb', 'prune', 'fetch', 'install-test', 'it', 'patch', 'patch-commit', 'patch-remove',
+      'dedupe', 'deploy', 'audit', 'exec', 'dlx', 'create', 'run', 'run-script', 'test', 't', 'tst', 'start', 'init',
+      'publish', 'pack', 'list', 'ls', 'll', 'la', 'outdated', 'why', 'licenses', 'store', 'root', 'bin', 'config', 'c',
+      'get', 'set', 'setup', 'env', 'server', 'self-update', 'doctor', 'cat-file', 'cat-index', 'find-hash', 'help',
+      'approve-builds', 'ignored-builds', 'cache', 'catalog', 'access', 'adduser', 'bugs', 'deprecate', 'dist-tag', 'docs',
+      'edit', 'home', 'info', 'issues', 'login', 'logout', 'owner', 'ping', 'prefix', 'profile', 'pkg', 'repo', 's', 'se',
+      'search', 'set-script', 'show', 'star', 'stars', 'team', 'token', 'unpublish', 'unstar', 'v', 'version', 'view',
+      'whoami']),
+    seguros: new Set(['run', 'run-script', 'start', 'test', 't', 'tst', 'exec', 'dlx', 'ls', 'list', 'll', 'la', 'why',
+      'outdated', 'licenses', 'root', 'bin', 'help', 'audit', 'config', 'c', 'get', 'store', 'cache', 'cat-file', 'cat-index',
+      'find-hash', 'info', 'view', 'v', 'show', 'bugs', 'docs', 'home', 'issues', 'repo', 'search', 's', 'se', 'ping',
+      'whoami', 'prefix']),
+  },
+  yarn: {
+    comValor: new Set(['--cwd']),
+    semValor: new Set(['-s', '--silent', '--verbose', '--offline', '--no-progress', '--json', '--non-interactive']),
+    repete: new Set(),
+    comandos: new Set(['access', 'add', 'audit', 'autoclean', 'bin', 'cache', 'check', 'config', 'constraints', 'create',
+      'dedupe', 'dlx', 'exec', 'explain', 'generate-lock-entry', 'global', 'help', 'import', 'info', 'init', 'install',
+      'licenses', 'link', 'list', 'login', 'logout', 'node', 'npm', 'outdated', 'owner', 'pack', 'patch', 'patch-commit',
+      'plugin', 'policies', 'publish', 'rebuild', 'remove', 'run', 'search', 'set', 'stage', 'tag', 'team', 'unlink',
+      'unplug', 'up', 'upgrade', 'upgrade-interactive', 'version', 'versions', 'why', 'workspace', 'workspaces']),
+    seguros: new Set(['run', 'exec', 'bin', 'help', 'info', 'licenses', 'list', 'outdated', 'why', 'audit', 'config',
+      'versions', 'explain', 'dlx']),
+  },
+};
+
+/** A forma do comando seguro que não grava: `audit` sem `fix`, `config get|list`, `store path|status`, `cache list|view`. */
+function formaSeguraDoGerenciador(sub, resto) {
+  if (resto.some((w) => w.din)) return false;
+  const p = posicionais(resto)[0]?.t;
+  if (sub === 'audit') return !resto.some((w) => /^--fix(?:=|$)/.test(w.t) || w.t === 'fix');
+  if (sub === 'config' || sub === 'c') return ['get', 'list', undefined].includes(p);
+  if (sub === 'store') return ['path', 'status'].includes(p);
+  if (sub === 'cache') return ['list', 'view', 'dir'].includes(p);
+  return true;
+}
+
+/**
+ * `pnpm`/`yarn` (9383, decisão "Só em worktree" do eeac): onde `node_modules` é junção (`depositoCompartilhado`, com
+ * `--dir`/`--cwd` lidos como `--prefix`), só passa o conjunto que não grava; opção desconhecida antes do comando, comando
+ * em variável e `yarn` sem comando (é o install) são barrados. Em qualquer lugar, `exec`/`dlx` e o binário do fallback
+ * são avaliados como programa.
+ */
+function gerenciador(prog, args, st) {
+  const g = GERENCIADOR[prog];
+  let i = 0;
+  let estranha = null;
+  for (; i < args.length && args[i].t.startsWith('-'); i++) {
+    const t = args[i].t;
+    if (['--version', '-v', '--help', '-h'].includes(t)) return null;
+    if (t === '--') { i++; break; }
+    if (g.comValor.has(t)) { i++; continue; }
+    if (g.semValor.has(t) || (t.includes('=') && g.comValor.has(t.split('=')[0]))) continue;
+    estranha ??= t;
+  }
+  while (args[i] && !args[i].din && g.repete.has(args[i].t)) i++;
+  const sub = args[i];
+  const resto = args.slice(i + 1);
+  const comoPrefixo = args.slice(0, i).map((w) => {
+    const m = /^--(?:dir|cwd)(=.*)?$/.exec(w.t);
+    return m ? { ...w, t: `--prefix${m[1] ?? ''}` } : w;
+  });
+  const m = depositoCompartilhado(comoPrefixo, st);
+  if (m) {
+    if (estranha) return `${prog} com "${estranha}" antes do comando ${m}: o hook não sabe se ela engole a palavra seguinte`;
+    if (sub?.din) return `comando do ${prog} em variável ${m}: o hook não consegue conferir`;
+    const naoGrava = sub ? !g.comandos.has(sub.t) || (g.seguros.has(sub.t) && formaSeguraDoGerenciador(sub.t, resto))
+      : prog === 'pnpm';
+    if (!naoGrava && !(prog === 'yarn' && sub?.t === 'workspace')) {
+      return `${prog} ${sub?.t ?? '(sem comando, que é o install)'} ${m}: ali só passa o que não grava em node_modules `
+        + '(run, test, exec, ls, why, outdated, audit sem fix, config get…); para as dependências use node scripts/worktree-deps.mjs';
+    }
+  }
+  if (!sub) return null;
+  if (sub.din) return `comando do ${prog} em variável: o hook não consegue conferir`;
+  if (prog === 'yarn' && sub.t === 'workspace') {
+    // `yarn workspace <nome> <comando…>`: o comando roda como `yarn <comando…>` dentro do pacote
+    return resto.length < 2 ? null : gerenciador(prog, [...args.slice(0, i), ...resto.slice(1)], st);
+  }
+  if (sub.t === 'exec' || sub.t === 'dlx') return executorDePacote(resto, st);
+  return g.comandos.has(sub.t) ? null : executar([sub, ...resto], st);
+}
+
+/**
+ * `corepack <pnpm|yarn|npm…>` roda o gerenciador: lido como ele. O resto do corepack (`enable`, `use`, `install`, `up`)
+ * grava shims ou roda o install: barrado onde `node_modules` é junção.
+ */
+function corepack(args, st) {
+  const sub = args.find((w) => !w.t.startsWith('-'));
+  if (args.some((w) => ['--version', '-v', '--help', '-h'].includes(w.t)) && (!sub || args.indexOf(sub) > 0)) return null;
+  if (sub && !sub.din && ['pnpm', 'yarn', 'npm', 'npx', 'pnpx'].includes(sub.t)) return executar(args.slice(args.indexOf(sub)), st);
+  const m = depositoCompartilhado([], st);
+  return m ? `corepack ${sub?.t ?? ''} ${m}: o corepack grava shims ou roda o install; ali use node scripts/worktree-deps.mjs` : null;
+}
+
+/**
  * O texto do `-c` vai ao `script-shell` do npm (cmd.exe no Windows, sh fora), e o hook o lê como bash
  * (L-20261204-231027-b978). Só passa o texto feito dos caracteres que as duas leituras leem igual: letra, dígito,
  * espaço e `_ . , / : = @ + -`. Todo o resto é recusado, porque cada um diverge em algum ponto: `'` e `"` citam
@@ -2342,8 +2459,9 @@ function executar(ws, st, redirs = []) {
     const linha = args.filter((w) => !/^-(?:filepath|argumentlist|args|nonewwindow|wait|passthru)$/i.test(w.t));
     return segredo() ?? avaliarTexto(textos(linha).join(' ').replace(/,/g, ' '), 'pwsh', st);
   }
-  if (prog === 'npx' || prog === 'bunx') return executorDePacote(args, st);
-  if ((prog === 'pnpm' || prog === 'yarn') && ['exec', 'dlx'].includes(args[0]?.t)) return executorDePacote(args.slice(1), st);
+  if (prog === 'npx' || prog === 'bunx' || prog === 'pnpx') return executorDePacote(args, st);
+  if (prog === 'pnpm' || prog === 'yarn') return gerenciador(prog, args, st);
+  if (prog === 'corepack') return corepack(args, st);
   if (prog === 'find') return segredo() ?? find(args, st);
 
   const s = segredo() ?? ambientePorComando(prog, args, st) ?? persistente(prog, args, st.dialeto);

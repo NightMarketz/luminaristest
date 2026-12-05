@@ -1597,3 +1597,29 @@ test('E-1 passagens (2a09): `npm_config_call` no ambiente é lido como o `-c` do
     assert.equal(bash(command), null, command);
   }
 });
+
+test('E-1 passagens (9383): onde node_modules é junção, pnpm/yarn/corepack só passam o conjunto que não grava', () => {
+  const principal = join(base, 'principal-9383');
+  mkdirSync(join(principal, 'node_modules'), { recursive: true });
+  mkdirSync(join(principal, '.git'), { recursive: true });
+  const noPrincipal = (command: string) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(null), raiz: principal, cwd: principal });
+  // a worktree do teste tem node_modules por junção
+  for (const command of ['pnpm install', 'pnpm add x', 'pnpm i', 'yarn', 'yarn add x', 'corepack pnpm install',
+    'pnpm -r install', 'pnpm --filter server add x', 'pnpm recursive install', 'pnpm --foo run build', 'pnpm update',
+    'pnpm remove x', 'pnpm store prune', 'pnpm config set x y', 'yarn install', 'yarn --cwd server add x',
+    'yarn workspace server add x', 'pnpm -C server install', 'pnpm --dir=server install', 'corepack enable',
+    'corepack yarn', 'npx pnpm install', 'pnpm $SUB', 'pnpm pkg set x=y', 'yarn up']) {
+    assert.match(bash(command) ?? '', /junção/, command);
+  }
+  for (const command of ['pnpm test', 'pnpm run build', 'yarn build', 'pnpm --version', 'pnpm exec tsc --noEmit', 'yarn -v',
+    'pnpm ls', 'pnpm why x', 'pnpm config get registry', 'pnpm -r run build', 'pnpm --filter server test', 'yarn run build',
+    'yarn workspace server build', 'corepack --version', 'corepack pnpm test', 'pnpm audit', 'pnpm tsc --noEmit']) {
+    assert.equal(bash(command), null, command);
+  }
+  // o fallback do pnpm/yarn roda o binário quando não há script: o nome é avaliado como programa
+  assert.match(bash('pnpm git reset --hard') ?? '', /reset/);
+  assert.match(bash(`pnpm exec git reset --hard`) ?? '', /reset/);
+  // no checkout principal (node_modules é pasta) segue como antes
+  for (const command of ['pnpm install', 'npm install', 'yarn', 'pnpm add x']) assert.equal(noPrincipal(command), null, command);
+});
