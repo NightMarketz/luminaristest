@@ -57,7 +57,7 @@
 // aspas (`analisarShell`/`preparar`), e toda regra lê o resultado (redirecionamento, `-C`/`--prefix`, D1, `rev:caminho`,
 // `--body-file`/`-F`, flags do D3, nome do programa): a chave (`{a,b}`, `{a..c}`; mais de 64 palavras vira variável), o
 // `$'…'` decodificado, o `$"…"` como aspa dupla e o til na frente ou depois de `=`/`:` (por cima: o bash só o expande
-// ali na atribuição) como expansão que o hook não lê.
+// ali na atribuição), inclusive o que a chave põe ali (`{~/x,}`), como expansão que o hook não lê.
 // O curinga fora de aspas (`*`, `?`, `[…]`, inclusive o que chega de variável sem aspas) vira os nomes
 // que o disco de antes da linha casa, com as opções padrão do bash (sem dotglob, extglob, nocaseglob, globstar, nullglob);
 // a palavra guarda o padrão. Sem disco legível (diretório desconhecido, mais de 1000 nomes) o D1 confere o padrão contra
@@ -465,9 +465,19 @@ function reescritas(w, m) {
   return partes
     .filter((p) => p.t !== '' || w.aspas)
     .map((p) => {
+      // o bash expande a chave antes do til: `{~/x,}` vira `~/x` e depois HOME, então o til que a chave pôs no começo
+      // da palavra (ou depois de `=`/`:`) é expansão que o hook não lê, como o til escrito ali
+      const din = w.din || tilLivre(p.t, p.m);
       const padrao = padraoDeCuringa(p.t, p.m);
-      return padrao === null ? { ...w, t: p.t } : { ...w, t: p.t, curinga: padrao };
+      return padrao === null ? { ...w, t: p.t, din } : { ...w, t: p.t, din, curinga: padrao };
     });
+}
+
+function tilLivre(t, m) {
+  for (let k = t.indexOf('~'); k >= 0; k = t.indexOf('~', k + 1)) {
+    if (m[k] === '1' && (k === 0 || (/[=:]/.test(t[k - 1]) && m[k - 1] === '1'))) return true;
+  }
+  return false;
 }
 
 const ESCAPE_DE_CURINGA = /[*?[\]\\]/;

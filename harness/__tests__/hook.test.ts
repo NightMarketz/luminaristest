@@ -941,6 +941,12 @@ test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o b
     assert.match(bash(command, IMPL) ?? '', /só dentro da worktree|variável ou expansão/, command);
   }
   assert.equal(bash('git log --oneline HEAD~1', IMPL), null);
+  // a chave roda antes do til: o til que ela põe no começo (ou depois de `=`) é o mesmo til
+  assert.deepEqual(palavras('echo {~/x,y} --p={~/a,b} {x~,}'), ['echo', '~/x^', 'y', '--p=~/a^', '--p=b', 'x~']);
+  for (const command of ['git -C {~/outra,} status', 'git -C {~,}/outra log', 'git log > {~/HEAD,}']) {
+    assert.match(bash(command, IMPL) ?? '', /só dentro da worktree|variável ou expansão|não lê/, command);
+  }
+  assert.equal(bash("echo '{~/x,}'"), null);
 });
 
 test('02a4: com envelope, npx playwright (rotina de verificar sites) entra no conjunto; o -p typescript continua fora', () => {
