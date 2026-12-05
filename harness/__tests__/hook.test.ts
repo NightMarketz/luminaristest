@@ -768,6 +768,25 @@ test('3c2a (revisão 1): com envelope, o marcador que torna a pasta repositório
   assert.equal(bash('git -C harness/z status', IMPL), null);
 });
 
+test('3c2a (revisão 1): com envelope, git ou gh fora da raiz não divide a linha com programa cuja escrita o hook não lê', () => {
+  // o HEAD vem de opção ou argumento de ferramenta permitida, que o hook não lê como escrita: a decisão não olha o disco
+  const linhas = ['npx playwright screenshot https://e.com harness/z/HEAD && git -C harness/z status',
+    'npx tsc --outFile harness/z/HEAD harness/a.ts && git -C harness/z status',
+    'cd harness/z && npx playwright screenshot https://e.com HEAD && git status',
+    'git -C harness/z status | npx playwright screenshot https://e.com harness/z/HEAD',
+    'git -C harness/z status & npx tsc --outFile harness/z/HEAD a.ts',
+    'cd harness/z; gh pr view 1; npx tsc --outFile HEAD a.ts',
+    'cd harness && node --import tsx --test a.test.ts && git status'];
+  for (const command of linhas) assert.match(bash(command, IMPL) ?? '', /na mesma linha de "(?:npx|node)"/, command);
+  // na raiz, ou só com programas cuja escrita o hook lê, segue
+  for (const command of ['npx tsc --noEmit && git status', 'npx tsc --noEmit && git -C . status', 'git -C harness status',
+    'cd harness && ls && git status', 'cd harness && node --import tsx --test a.test.ts', 'npm run build && git status']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // sem envelope a regra não vale
+  assert.equal(bash('npx tsc --outFile harness/z/HEAD harness/a.ts && git -C harness/z status'), null);
+});
+
 test('3c2a (revisão 1): com envelope, cd e pushd só levam a um diretório que o texto resolve; CDPATH deixa o nome relativo desconhecido', () => {
   // builtins na allowlist do teste, para o caso chegar ao git que roda no diretório que o cd escolheu
   const impl = paths.papeis.implementador;

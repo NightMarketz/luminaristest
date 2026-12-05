@@ -7,9 +7,13 @@
 //   - valem só com o Input Envelope da sessão (`<raiz>/.harness/entrada.json`): `allowed_paths`/`forbidden_paths` na
 //     escrita e a allowlist de shell do papel (`harness/paths.json`). Também com envelope: nada grava dentro de um `.git`
 //     nem cria um arquivo `.git` (gitdir:) ou `HEAD` em pasta nenhuma (Write, redirecionamento, arquivo que o git grava),
-//     o que fecha por construção a pasta que vira repositório na mesma linha que roda o git nela; pelo código de
-//     ferramenta permitida (`node -e`, abaixo) a sessão cria o que quiser e roda o git onde quiser, com ou sem
-//     repositório aninhado. Nenhum comando roda numa pasta que o disco mostra ser outro
+//     e git ou gh fora da raiz da worktree só divide a linha com programa cuja escrita o hook lê inteira
+//     (`ESCRITA_LIDA_PELO_HOOK`: cd, ls, cat, git, gh…), em qualquer ordem; com `npx`/`node`/`npm`/`tsx` na linha (que
+//     gravam por opção ou argumento, como `tsc --outFile` ou `playwright screenshot <arquivo>`) o git só roda na raiz.
+//     Isso fecha por construção, para todo git e gh que o hook lê, a pasta que vira repositório na mesma linha que roda o
+//     git nela: a decisão não depende do disco que a linha muda. Não fecha o git que o código de ferramenta permitida
+//     roda por dentro (`node -e`, script do `npm run`, abaixo): ali a sessão cria o que quiser e roda o git onde quiser.
+//     Nenhum comando roda numa pasta que o disco mostra ser outro
 //     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`).
 //     Diretório conhecido é só o que o texto resolve (`mudarDiretorio`): `cd`/`pushd` com um destino literal; sem
 //     destino, `-`, `~`, variável, pilha do pushd e, no bash com CDPATH (na linha ou herdado) ou `shopt`, o nome
@@ -1955,6 +1959,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       const m = naAllowlist(ws, st.ctx);
       if (m) return m;
     }
+    if (st.ctx.envelope) anotarLinha(ws, st);
     if (MUDA_DIRETORIO.has(nomeDe(ws[0].t))) mudarDiretorio(ws.slice(1), st);
     else if (['popd', 'pop-location'].includes(nomeDe(ws[0].t))) st.cwd = null;
     // no bash, `HOME=x node a` troca o ambiente só daquele comando: a marca não passa para o seguinte
@@ -1966,6 +1971,29 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   return null;
 }
 
+/**
+ * Programas cuja escrita o hook lê inteira (redirecionamento, opção que grava do git, Write): só eles deixam a decisão
+ * de repositório aninhado ao disco. Todo o resto (node, npx, tsx, npm, prisma, shell aninhado…) pode gravar `HEAD` ou
+ * `.git` por opção ou argumento que o hook não lê como escrita (`tsc --outFile`, `playwright screenshot <arquivo>`).
+ */
+const ESCRITA_LIDA_PELO_HOOK = new Set([...MUDA_DIRETORIO, 'ls', 'dir', 'cat', 'pwd', 'echo', 'true', ':', 'git', 'gh']);
+
+/**
+ * L-20261204-182508-3c2a, revisão 1 do #1524: `outroRepositorio` decide pelo disco de ANTES da linha. Com envelope, git ou
+ * gh fora da raiz da worktree (cwd do `cd` ou `git -C`) só roda numa linha em que todo outro passo é de
+ * `ESCRITA_LIDA_PELO_HOOK`; assim nada que o hook não lê cria o repositório na mesma linha, em qualquer ordem (pipe, `&`,
+ * laço). Anota no estado compartilhado da linha; `decidirShell` decide no fim.
+ */
+function anotarLinha(ws, st) {
+  const prog = nomeDe(ws[0].t);
+  if (!ESCRITA_LIDA_PELO_HOOK.has(prog)) { st.linha.outro ??= prog; return; }
+  if (prog !== 'git' && prog !== 'gh') return;
+  let dir = st.cwd;
+  if (prog === 'git') for (const d of opcoesGlobaisDoGit(ws.slice(1)).diretorios) dir = d && dir !== null ? normalizar(d.t, dir) : null;
+  const rel = dir === null ? null : relativo(dir, normalizar(st.ctx.raiz));
+  if (rel !== '') st.linha.gitFora ??= `${prog} em ${rel ?? 'diretório desconhecido'}`;
+}
+
 /** Builtins que mudam o ambiente do próprio shell (a troca vale para os comandos seguintes). */
 const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'eval', 'source', '.', 'printf', 'read',
   'mapfile', 'readarray', 'for', 'select', 'getopts', 'builtin', 'command', 'set']);
@@ -1975,8 +2003,13 @@ function decidirShell(comando, dialeto, ctx) {
   if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
   // CDPATH herdado da sessão (`ctx.ambiente` só nos testes): objeto compartilhado com os textos aninhados, como `passos`
   const cdpath = { ativo: Boolean((ctx.ambiente ?? process.env).CDPATH) };
-  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto };
-  return avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
+  const linha = { gitFora: null, outro: null };
+  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto, linha };
+  const m = avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
+  if (m || !linha.gitFora || !linha.outro) return m;
+  return `com envelope, ${linha.gitFora} na mesma linha de "${linha.outro}" é barrado: "${linha.outro}" pode gravar HEAD ou `
+    + '.git por opção ou argumento que o hook não lê, e o repositório aninhado é conferido no disco de antes da linha; '
+    + 'rode o git na raiz da worktree ou em chamada própria';
 }
 
 // ───────────────────────────── leitura ─────────────────────────────
