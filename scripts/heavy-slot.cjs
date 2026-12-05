@@ -187,8 +187,19 @@ function alvoWin(nome, env, cwd) {
   if (/[\\/]/.test(nome) || path.extname(nome)) return nome;
   const exts = (env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
   const chavePath = Object.keys(env).find((k) => k.toUpperCase() === 'PATH');
+  // o Windows acha `npx` em `npx.cmd` e `NPX.CMD` igual: a comparação ignora a caixa, como a do sistema de arquivos dele
   for (const dir of [cwd, ...String(chavePath ? env[chavePath] : '').split(';').filter(Boolean)]) {
-    for (const ext of exts) if (fs.existsSync(path.join(dir, nome + ext))) return path.join(dir, nome + ext);
+    let nomes;
+    try {
+      nomes = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    const porCaixa = new Map(nomes.map((n) => [n.toLowerCase(), n]));
+    for (const ext of exts) {
+      const real = porCaixa.get((nome + ext).toLowerCase());
+      if (real !== undefined) return path.join(dir, real);
+    }
   }
   return nome;
 }

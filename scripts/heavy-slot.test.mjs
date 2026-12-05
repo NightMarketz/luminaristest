@@ -170,11 +170,17 @@ test('293a: no Windows, aspa dupla, %, ! e quebra de linha para alvo que não é
     for (const a of ['tsc', '--noEmit', 'a & b', 'x>y', 'a b', "it's"]) assert.equal(argumentoQueOCmdRele([alvo, a], win), null, `${alvo} ${a}`);
   }
   // .exe e .com recebem uma leitura só, que a linha cita
-  for (const alvo of ['ferramenta', 'node.exe', 'C:\\Program Files\\nodejs\\node.exe', 'x.COM']) {
+  // `ferramenta` e `FERRAMENTA` acham `ferramenta.exe` pelo PATHEXT `.EXE`: a busca ignora a caixa, como o Windows,
+  // também quando o teste roda num sistema de arquivos que diferencia caixa (o CI em Linux)
+  for (const alvo of ['ferramenta', 'FERRAMENTA', 'node.exe', 'C:\\Program Files\\nodejs\\node.exe', 'x.COM']) {
     for (const a of ruins) assert.equal(argumentoQueOCmdRele([alvo, a], win), null, `${alvo} ${JSON.stringify(a)}`);
   }
-  // fora do Windows não há cmd.exe
-  assert.equal(argumentoQueOCmdRele(['npx', ruins[0]], { ...win, platform: 'linux' }), null);
+  // fora do Windows não há cmd.exe: nenhum alvo recusa nenhum argumento
+  for (const platform of ['linux', 'darwin']) {
+    for (const alvo of ['npx', 'npx.cmd', 'next', 'desconhecido', 'ferramenta']) {
+      for (const a of ruins) assert.equal(argumentoQueOCmdRele([alvo, a], { ...win, platform }), null, `${platform} ${alvo} ${JSON.stringify(a)}`);
+    }
+  }
   // a linha de uma leitura: cada argumento citado e com ^ nos metacaracteres
   assert.equal(linhaWin(['npx', 'a & b', 'x"y']), 'npx ^"a^ ^&^ b^" ^"x\\^"y^"');
 });
