@@ -1560,12 +1560,19 @@ test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lid
   }
   // com envelope: `${` fora da forma sem conta, subscrito em atribuição e lista com `[` são recusados no texto
   for (const command of ['git log --grep="${a[x]}"', 'git commit -m "${HOME:x}"', 'git commit -m "${HOME: -1}"',
-    'git commit -m "${!x}"', 'git commit -m "${x@P}"', 'git log --format="${a[@]:x}"', "git commit -m 'literal ${a[x]} entre simples'",
-    'a[x]=1 git status', 'b=([x]=1) git status']) {
+    'git commit -m "${!x}"', 'git commit -m "${x@P}"', 'git log --format="${a[@]:x}"',
+    'a[x]=1 git status', 'b=([x]=1) git status',
+    // correção do #1529: aspa simples só livra argumento comum; onde o bash relê ou expande, segue recusado
+    "bash -c 'echo ${a[x]}'", "eval 'echo ${a[x]}'", "let 'y=${a[x]}'", "y='${a[x]}'", "export y='${a[x]}'",
+    "cat <<E\n'${a[x]}'\nE", "ls # it's\necho ${a[x]} '", "echo $'a\\'b' ${a[x]} 'c'", "echo '${a[0]}'\"${a[x]}\"",
+    "echo \"'${a[x]}'\"", "git log --format=\"${a[@]:x}\" -m 'ok'"]) {
     assert.notEqual(bash(command, IMPL), null, command);
   }
   for (const command of ['git commit -m "docs: explica git reset --hard"', 'git log --format="${HOME}"', 'git log -n "${N:-3}"',
-    'git log --grep="${#x}"', 'git log --grep="${x%/*}"', 'b=(um dois) git status']) {
+    'git log --grep="${#x}"', 'git log --grep="${x%/*}"', 'b=(um dois) git status',
+    // correção do #1529: miolo de aspa simples de argumento comum não é expandido
+    "git commit -m 'literal ${a[x]} entre simples'", "node -e 'const a=[1]; console.log(`${a[0]}`)'",
+    "node -e 'console.log(`${1+1}`)'", "node -e 'const o={a:1}; console.log(`${o.a}`)'"]) {
     assert.equal(bash(command, IMPL), null, command);
   }
 });
@@ -1583,12 +1590,12 @@ test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só �
   // argumento comum entre aspas simples entra no programa como texto: passa sem envelope e, com envelope, como na base
   const comuns = ["git commit -m 'docs: nunca use `git reset --hard`'", "git commit -m 'docs: nunca use $(git reset --hard)'",
     "git commit -m 'docs: a variavel `$HOME` explicada'", "git commit -m 'docs: usa `${nome}` no texto'",
-    "node -e 'const x=1; console.log(`${x} oi`)'", "git commit -m 'docs: o `npm run build` falhou'", `git commit -m ${S}`];
+    "node -e 'const x=1; console.log(`${x} oi`)'", "git commit -m 'docs: o `npm run build` falhou'", `git commit -m ${S}`,
+    "node -e 'const a=[1]; console.log(`${a[0]}`)'"];
   for (const command of comuns) {
     for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
   }
-  for (const command of ["node -e 'const a=[1]; console.log(`${a[0]}`)'", "echo 'nunca `git reset --hard`'",
-    "grep -n '$(git reset --hard' notas.txt"]) {
+  for (const command of ["echo 'nunca `git reset --hard`'", "grep -n '$(git reset --hard' notas.txt"]) {
     assert.equal(bash(command), null, command);
   }
 });

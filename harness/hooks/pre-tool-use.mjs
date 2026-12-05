@@ -99,10 +99,12 @@
 // `node -e '…`${x}`…'`) entra no programa como texto e não é lido.
 // Com envelope, além do `((`/`$[` acima: `${` só na forma sem conta (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`,
 // parâmetro especial, `${nome:-…}` e os outros operadores de padrão/troca/caixa), no texto cru, também entre aspas
-// simples e em heredoc (custo: `node -e '…`${a[0]}`…'` é recusado com envelope); e atribuição com subscrito (`a[i]=1`) ou lista com `[` (`b=([i]=1)`). `let`, `declare -i`,
-// `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e `source` não estão na
-// allowlist. Não pega, sem envelope: o valor montado na hora (`y=$a$b`, `printf -v`, `read`, arquivo, ambiente
-// herdado, `${y/…/…}`) e o corpo de heredoc de delimitador entre aspas, que não é lido.
+// dupla, em comentário e em heredoc; fora só o miolo de aspa simples de argumento comum (`trechosLiterais`: `node -e
+// '…`${a[0]}`…'` passa), que o bash não expande; e atribuição com subscrito (`a[i]=1`) ou lista com `[` (`b=([i]=1)`).
+// `let`, `declare -i`, `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e
+// `source` não estão na allowlist. Não pega, sem envelope: o valor montado na hora (`y=$a$b`, `printf -v`, `read`,
+// arquivo, saída de comando, ambiente herdado, `${y/…/…}`) quando chega a conta, subscrito, `${!x}`, `${x@P}` ou
+// `eval`; o texto que um programa devolve ao bash por conta própria; e o corpo de heredoc de delimitador entre aspas.
 //
 // Apagar `.git` (E-1, L-6a40), com e sem envelope, recursivo ou não: `rm`/`rmdir`/`rd`/`del`/`Remove-Item` com alvo que
 // tem um segmento `.git` (caixa, `.git.` e `.git ` inclusive; `..` não salva), curinga que começa em `.` e casa `.git`,
@@ -477,6 +479,8 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       s += texto.slice(ini, fim < 0 ? texto.length : fim);
       juntar(s);
       palavra.aspas = true;
+      // trecho entre aspas simples do texto de cima (posição no próprio `texto`): o bash não expande nada ali
+      if (bash && prof === 0 && fim >= 0) (palavra.simples ??= []).push([i, fim]);
       i = fim < 0 ? texto.length : fim + 1;
     } else if (c === '"') {
       let j = i + 1;
@@ -2709,6 +2713,17 @@ function palavrasQueReavaliam(palavras) {
   return palavras.slice(0, i);
 }
 
+/** Trechos entre aspas simples (posição no texto) das palavras que o bash não relê (fora de `palavrasQueReavaliam`). */
+function trechosLiterais(itens) {
+  const out = [];
+  for (const item of itens) {
+    if (!item.palavras) continue;
+    const relidas = new Set(palavrasQueReavaliam(item.palavras));
+    for (const w of [...item.palavras, ...item.redirs]) if (!relidas.has(w)) out.push(...(w.simples ?? []));
+  }
+  return out;
+}
+
 // com envelope, a única forma de `${` aceita: nome ou parâmetro especial, `#nome`, e nome seguido de operador sem conta
 // (padrão, troca, maiúscula); subscrito, `:início`, `!` e `@op` avaliam conta ou relêem o conteúdo
 const EXPANSAO_SEM_CONTA = /^\$\{(?:(?:#?[A-Za-z_]\w*|[@*#?$!-]|\d+)\}|[A-Za-z_]\w*(?::?[-=?+]|##?|%%?|\/|\^|,))/;
@@ -2722,9 +2737,13 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (dialeto === 'bash' && st.ctx.envelope && [texto, texto.replace(/\\\r?\n/g, '')].some((t) => t.includes('((') || t.includes('$['))) {
     return 'com envelope, contas do terminal e os sinais `((` e `$[` não são aceitos em lugar nenhum do comando (nem entre aspas, em comentário ou em heredoc): reescreva sem eles (faça a conta num script do node ou escreva o valor pronto)';
   }
-  // com envelope, `${` só na forma sem conta, no texto cru (aspa, comentário e heredoc inclusive, como o `((` acima)
+  const itens = analisarShell(texto, dialeto, 0, !st.ctx.envelope);
+  // com envelope, `${` só na forma sem conta, no texto cru (aspa dupla, comentário e heredoc inclusive); fora só o miolo
+  // de aspa simples de argumento comum, que o bash não expande nem relê (`node -e '…${a[0]}…'`)
   if (dialeto === 'bash' && st.ctx.envelope) {
-    for (const t of [texto, texto.replace(/\\\r?\n/g, '')]) {
+    let cru = texto;
+    for (const [a, b] of trechosLiterais(itens)) cru = cru.slice(0, a + 1) + ' '.repeat(b - a - 1) + cru.slice(b);
+    for (const t of [cru, cru.replace(/\\\r?\n/g, '')]) {
       for (const { index } of t.matchAll(/\$\{/g)) {
         if (!EXPANSAO_SEM_CONTA.test(t.slice(index))) {
           return `com envelope, "${t.slice(index, index + 20)}" não é aceito em lugar nenhum do comando (nem entre aspas): subscrito, \`\${x:início}\`, \`\${!x}\` e \`\${x@…}\` avaliam conta ou relêem o conteúdo da variável; use \`\${nome}\`, \`\${nome:-padrão}\` ou escreva o valor pronto`;
@@ -2750,7 +2769,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   const pilha = [];
   // com envelope, `((…))` e `$((…))` são lidos como subshell (o miolo vira programa e cai na allowlist): a aritmética
   // do bash avalia o conteúdo de variável como expressão e roda a substituição que estiver nele (`x='a[$(cmd)]'; ((x))`)
-  for (const item of analisarShell(texto, dialeto, 0, !st.ctx.envelope)) {
+  for (const item of itens) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
     const aberta = [...item.palavras, ...item.redirs].find((w) => w.semFecho);
