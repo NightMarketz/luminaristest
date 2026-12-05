@@ -997,6 +997,15 @@ test('revisão 1 do #1524 (rodada 2): entrada grande é recusada antes de expand
   for (const command of ['echo {a,{b,{c,d}}}', 'echo $(echo $(echo x))', 'ls harness/*']) assert.equal(bash(command), null, command);
 });
 
+test('revisão 1 do #1524 (rodada 2): dentro de `[[ … ]]` o curinga é padrão de texto, não nome de arquivo', () => {
+  aninhadosDaRodada2();
+  for (const command of ['[[ $a == *x* ]] && echo sim', '[[ $a == *env* ]] || echo nao']) assert.equal(bash(command), null, command);
+  // o que sai do `[[` segue lido: a substituição e o comando seguinte
+  assert.match(bash('[[ $(cat server/.env) == *x* ]]') ?? '', /segredo \(D1\)/);
+  assert.match(bash('[[ -f server/.env ]]') ?? '', /segredo \(D1\)/);
+  assert.notEqual(bash('[[ $a == *x* ]] && cp -r server/. harness/nada; cat harness/nada/*'), null);
+});
+
 test('revisão 1 do #1524 (rodada 2): `rm *.log` não é recursivo; o curinga que pode virar `-rf` diz o motivo', () => {
   aninhadosDaRodada2();
   // o nome que termina em `.log` não vira opção que o rm aceite (o `.` não é opção): o rm para sem apagar

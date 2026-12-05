@@ -844,6 +844,8 @@ function segredoNos(prog, args, st) {
   if (achado) return `"${achado.t}" é caminho de segredo (D1)`;
   // o disco de antes da linha não basta quando ele não casou nada ou quando um comando anterior da linha grava
   // (`cp -r server/. harness; cat harness/*`): o curinga é conferido contra nomes de segredo
+  // dentro de `[[ … ]]` o bash não expande curinga: o padrão é comparado com texto, não vira nome de arquivo
+  if (prog === '[[') return null;
   const amostra = candidatos.find((w) => (w.semDisco || w.depoisDeEscrita) && curingaAlcancaSegredo(w.curinga));
   if (!amostra) return null;
   const motivo = amostra.semDisco ? 'pasta desconhecida ou sem nome que case' : 'um comando anterior da linha pode gravar';
