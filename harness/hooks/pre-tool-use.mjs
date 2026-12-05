@@ -32,7 +32,10 @@
 // nome resolve (o binário local ou o do registro, quando não há instalação) não é conferido. Com envelope também saem o
 // `-c`/`--call` do npx e do npm (o texto vai ao cmd.exe, dialeto que o hook não lê), a opção depois do pacote no
 // `npm exec` e a atribuição de `npm_config_*`. Sem envelope, o texto do `-c` é lido como bash e só passa feito só de
-// letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido). Sempre: opção do npx que o hook não conhece é avaliada nas
+// letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido); o `npm_config_call` posto no
+// ambiente (prefixo, `export`, `declare -x`, `env`, atribuição solta com `set -a`) é a mesma opção e passa pela mesma
+// leitura (`textoDeChamada`, 2a09). As outras chaves do npm sem envelope (`script_shell`, `node_options`, `userconfig`…)
+// e o que a sessão herdou no ambiente não são conferidos. Sempre: opção do npx que o hook não conhece é avaliada nas
 // duas leituras, com e sem valor. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
 // cmd.exe relê a linha). Sempre, onde `node_modules` é junção do depósito (na raiz da worktree, no cwd ou no valor de
 // cada `--prefix`/`-C`; `depositoCompartilhado`), e em toda worktree ligada (`.git` arquivo gitdir:) mesmo antes da
@@ -1363,6 +1366,8 @@ function ambiente(nome, valor, st) {
   // `npm_config_call`, `npm_config_script_shell`, `npm_config_prefix`…: o npm/npx lê qualquer opção do ambiente, em
   // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
   if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
+  // sem envelope, o `npm_config_call` é o `-c` do npx por outra porta: o texto passa pela mesma leitura (2a09)
+  if (/^npm_config_call$/i.test(nome)) return textoDeChamada(v === null ? null : { ...valor, t: v }, st, nome);
   if (st.ctx.envelope && /^NODE_OPTIONS$/i.test(nome)) {
     // o node aceita `_` no lugar de `-` no nome de qualquer opção (`--max_old_space_size`): compara pelo nome com `-`
     // (L-20261204-185017-64e5); o valor depois do `=` fica como veio
@@ -2042,6 +2047,20 @@ function npm(args, st) {
 const MESMA_LEITURA_NO_CMD = /^[A-Za-z0-9 _.,/:=@+-]*$/;
 
 /**
+ * O texto que o npm entrega ao shell dele: o `-c`/`--call` do npx e o `npm_config_call` do ambiente, que é a mesma
+ * opção lida por outra porta (2a09). `texto` nulo ou `din` = o hook não lê; fora do conjunto do cmd.exe, barrado.
+ */
+function textoDeChamada(texto, st, origem) {
+  if (texto === null || texto?.din) return `${origem} com texto de variável: o hook não consegue conferir`;
+  const diverge = (texto?.t ?? '').split('').find((ch) => !MESMA_LEITURA_NO_CMD.test(ch));
+  if (diverge !== undefined) {
+    return `${origem} com ${JSON.stringify(diverge)} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; `
+      + 'o texto só leva letra, dígito, espaço e _ . , / : = @ + -; rode o pacote direto';
+  }
+  return avaliarTexto(texto?.t ?? '', 'bash', st, st.ctx.envelope !== null);
+}
+
+/**
  * `npx`, `npm exec`, `pnpm dlx` e parentes: o programa de verdade é o pacote. Opção que o hook não conhece pode levar
  * valor ou não (`--no` engole a palavra seguinte no npx-cli): as duas leituras são avaliadas e vale a primeira barreira
  * (L-20261204-222611-1d65). `-c`/`--call` em qualquer grafia que o npm aceita (`-c=`, `---c`, `-yc`) leva o texto.
@@ -2058,14 +2077,7 @@ function executorDePacote(args, st, formaNpm = false) {
       if (t === '--') { i++; break; }
       if (OPCAO_DE_CHAMADA(t)) {
         const igual = t.indexOf('=');
-        const texto = igual >= 0 ? { ...args[i], t: t.slice(igual + 1) } : args[i + 1];
-        if (texto?.din) return 'npx -c com texto de variável: o hook não consegue conferir';
-        const diverge = (texto?.t ?? '').split('').find((ch) => !MESMA_LEITURA_NO_CMD.test(ch));
-        if (diverge !== undefined) {
-          return `npx -c com ${JSON.stringify(diverge)} no texto: o cmd.exe (shell do npm no Windows) lê diferente do bash; `
-            + 'o -c só leva letra, dígito, espaço e _ . , / : = @ + -; rode o pacote direto';
-        }
-        return avaliarTexto(texto?.t ?? '', 'bash', st, st.ctx.envelope !== null);
+        return textoDeChamada(igual >= 0 ? { ...args[i], t: t.slice(igual + 1) } : args[i + 1], st, 'npx -c');
       }
       if (NPX_SEM_VALOR.has(t) || t.includes('=')) continue;
       if (['-p', '--package', '-w', '--workspace'].includes(t)) { i++; continue; }

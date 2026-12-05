@@ -1585,3 +1585,15 @@ test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), r
     assert.equal(bash(command), null, command);
   }
 });
+
+test('E-1 passagens (2a09): `npm_config_call` no ambiente é lido como o `-c` do npx, sem envelope; com envelope segue barrado', () => {
+  const C = JSON.stringify(RESET);
+  for (const command of [`npm_config_call=${C} npm exec x`, `export npm_config_call=${C}; npm exec x`,
+    `NPM_CONFIG_CALL=${C} npm x y`, `declare -x npm_config_call=${C}; npx y`, `set -a; npm_config_call=${C}; npm exec x`,
+    `env npm_config_call=${C} npm exec x`, 'npm_config_call="$X" npm exec x', `npm_config_call='a;b' npm exec x`]) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  for (const command of ['npm exec tsc -- --noEmit', 'npm_config_loglevel=silent npm run build', 'npm_config_call=tsc npm exec x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
