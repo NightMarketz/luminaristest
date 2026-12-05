@@ -5,7 +5,11 @@
 // Duas camadas:
 //   - valem sempre: caminho de segredo (escrita, `Read`, `Grep` e argumento de shell), comando barrado (D3) e `.harness/entrada.json` (quem grava é o motor);
 //   - valem só com o Input Envelope da sessão (`<raiz>/.harness/entrada.json`): `allowed_paths`/`forbidden_paths` na
-//     escrita e a allowlist de shell do papel (`harness/paths.json`).
+//     escrita e a allowlist de shell do papel (`harness/paths.json`). Também com envelope: nada grava dentro de um `.git`
+//     (Write, redirecionamento, arquivo que o git grava) e nenhum comando roda numa pasta que o disco mostra ser outro
+//     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`).
+//     O nome curto 8.3 (`GIT~1`) só é pego quando a pasta existe e o `real` devolve o nome longo; não foi medido aqui
+//     (o volume desta máquina não gera nome curto).
 //
 // É trava contra engano e atalho, não é sandbox. Com envelope, o `npx` (e `bunx`, `npm exec`, `pnpm dlx`) só roda pacote
 // de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
@@ -99,6 +103,8 @@ export function ehSegredo(caminho, paths) {
 }
 
 const ehEntrada = (rel) => rel !== null && rel.toLowerCase() === '.harness/entrada.json';
+/** Caminho dentro de um `.git`, em qualquer nível (o `normalizar` já tirou `.git.`, `.git ` e `.git::$DATA`). */
+const dentroDeGit = (rel) => rel !== null && rel.split('/').some((s) => s.toLowerCase() === '.git');
 
 const ENTRADA_E_DO_MOTOR = '.harness/entrada.json é gravado pelo motor (envelope <id> --gravar); a sessão não escreve nele';
 // Com o arquivo ilegível a sessão não tem saída própria: só quem a despachou regrava, sem o hook no caminho.
@@ -116,6 +122,8 @@ function decidirEscrita(bruto, ctx) {
   if (envelope === null) return null;
   if (envelope.invalido) return ilegivel(envelope.invalido, 'nada é escrito');
   if (rels.some((r) => r === null)) return `${bruto} está fora da worktree`;
+  // L-20261204-164712-5213 e L-20261204-182508-3c2a: config e hooks de um `.git` são programa que o git roda
+  if (rels.some(dentroDeGit)) return `${bruto} fica dentro de um .git (config e hooks que o git executa): com envelope a sessão não grava ali`;
   const papel = ctx.paths.papeis[envelope.role];
   if (!papel) return `o papel "${envelope.role}" não tem entrada em harness/paths.json: não escreve`;
   const expandir = (globs) => globs.flatMap((g) => (g === '<allowed_paths>' ? envelope.allowed_paths
@@ -715,6 +723,8 @@ function globaisComEnvelope({ outras, diretorios, configs }, st) {
     base = !d || d.din || base === null ? null : normalizar(d.t, base);
     if (base === null || relativo(base, st.ctx.raiz) === null) return 'com envelope, git -C só dentro da worktree';
   }
+  const aninhado = diretorios.length ? outroRepositorio(base, st) : null;
+  if (aninhado) return `com envelope, git -C é barrado: ${aninhado}`;
   const par = configs.find((w) => {
     const [chave, valor] = parDeConfig(w.t);
     if (w.din && !w.aspas) return true;
@@ -968,6 +978,8 @@ function configGravada(resto, st) {
 
 function gravacaoDoGit(alvo, base, st) {
   if (apontaSegredo(alvo, st.ctx.paths)) return `"${alvo}" é caminho de segredo (D1)`;
+  // com envelope, o arquivo que o git grava passa pela mesma regra do Write (escopo e `.git`)
+  if (st.ctx.envelope) return decidirEscrita(alvo, { ...st.ctx, cwd: base });
   return ehEntrada(relativo(normalizar(alvo, base), st.ctx.raiz)) ? ENTRADA_E_DO_MOTOR : null;
 }
 
@@ -1408,6 +1420,30 @@ function mudarDiretorio(args, st) {
 
 const NADA = new Set(['/dev/null', 'nul', '$null']);
 
+const existe = (p) => lstatSync(p, { throwIfNoEntry: false }) !== undefined;
+/** Pasta que o git trata como repositório: tem `.git` (pasta ou arquivo `gitdir:`) ou é um repositório nu. */
+const ehRepositorio = (p) => existe(`${p}/.git`) || (existe(`${p}/HEAD`) && existe(`${p}/objects`) && existe(`${p}/refs`));
+
+/**
+ * Com envelope, todo comando roda na worktree e no repositório dela (L-20261204-182508-3c2a). O git sobe de pasta em
+ * pasta procurando um repositório; uma pasta da worktree que já é repositório (criada antes por Write, cópia ou por
+ * fora) tem config e hooks próprios, que o git e quem o chama (gh, npm) executam sem o hook ler. Decide pelo disco, não
+ * pelo texto: vale para o cwd do evento, para o `cd` da linha e para o `git -C`. Diretório desconhecido também é barrado.
+ */
+function outroRepositorio(dir, st) {
+  if (dir === null) return 'roda num diretório que vem de variável ou expansão, que o hook não conhece';
+  const raiz = normalizar(st.ctx.raiz);
+  const rel = relativo(dir, raiz);
+  if (rel === null || relativo(real(dir), real(raiz)) === null) return 'roda fora da worktree';
+  if (dentroDeGit(rel)) return 'roda dentro de um .git';
+  const partes = rel === '' ? [] : rel.split('/');
+  for (let k = 1; k <= partes.length; k++) {
+    const sub = partes.slice(0, k).join('/');
+    if (ehRepositorio(`${raiz}/${sub}`)) return `${sub} é outro repositório git dentro da worktree (config e hooks que o hook não leu)`;
+  }
+  return null;
+}
+
 function naAllowlist(ws, ctx) {
   const papel = ctx.paths.papeis[ctx.envelope.role];
   const [cabeca, ...args] = ws;
@@ -1463,6 +1499,8 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       if (m) return m;
     }
     if (ws.length === 0) continue;
+    const fora = st.ctx.envelope ? outroRepositorio(st.cwd, st) : null;
+    if (fora) return `com envelope, "${textos(ws).slice(0, 3).join(' ')}" é barrado: ${fora}`;
     // No PowerShell, linha que começa em `$x` ou texto entre aspas é expressão; só vira comando com `&` ou `.`.
     if (dialeto === 'pwsh' && !item.chamada && ws[0].t.startsWith('$')) {
       const s = segredoNos('', ws, st);

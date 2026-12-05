@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -677,4 +677,60 @@ test('pelo stdin: Read de segredo sai 2', () => {
   });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /BLOQUEADO pelo harness/);
+});
+
+test('3c2a e 5213: com envelope, nada grava em .git e nenhum comando roda num repositório aninhado', () => {
+  const tudo = envelope('implementador', ['**']);
+  const fixo = join(raiz, 'aninhados');
+  mkdirSync(join(fixo, 'falso', '.git'), { recursive: true });
+  writeFileSync(join(fixo, 'falso', '.git', 'config'), '[core]\n');
+  mkdirSync(join(fixo, 'falso', 'sub'), { recursive: true });
+  for (const d of ['objects', 'refs']) mkdirSync(join(fixo, 'nu', d), { recursive: true });
+  writeFileSync(join(fixo, 'nu', 'HEAD'), 'ref: refs/heads/main\n');
+  mkdirSync(join(fixo, 'ligado'), { recursive: true });
+  writeFileSync(join(fixo, 'ligado', '.git'), `gitdir: ${join(base, 'outro-gitdir')}\n`);
+  mkdirSync(join(fixo, 'limpo'), { recursive: true });
+
+  // a classe "grava dentro de .git": Write, redirecionamento e o arquivo que o git grava, em qualquer grafia que o Windows aceita
+  const escritas = ['.git/config', '.git/hooks/pre-commit', 'aninhados/x/.git/config', 'aninhados/x/.GIT/hooks/post-checkout',
+    'aninhados/x/.git./config', 'aninhados/x/.git /config', 'aninhados\\x\\.git\\config', 'aninhados/x/.git::$INDEX_ALLOCATION/config',
+    join(raiz, '.git', 'config'), 'aninhados/falso/.git/config'];
+  for (const caminho of escritas) assert.match(escreve(caminho, tudo) ?? '', /dentro de um \.git/, caminho);
+  assert.match(bash('git status > .git/hooks/pre-commit', tudo) ?? '', /dentro de um \.git/);
+  assert.match(bash('git status >> aninhados/x/.git/config', tudo) ?? '', /dentro de um \.git/);
+  assert.match(bash('git diff --output=.git/hooks/pre-push', tudo) ?? '', /dentro de um \.git/);
+  // a mesma pasta por nome curto 8.3 (só quando o volume gera nome curto): o `real` devolve o nome longo
+  if (process.platform === 'win32' && existsSync(join(fixo, 'falso', 'GIT~1'))) {
+    assert.match(escreve('aninhados/falso/GIT~1/config', tudo) ?? '', /dentro de um \.git/);
+  }
+  assert.equal(escreve('aninhados/x/gitconfig.ts', tudo), null);
+  assert.equal(escreve('aninhados/x/.github/ci.yml', tudo), null);
+
+  // a classe "roda num repositório que não é o da worktree", decidida pelo disco: cd, git -C e o cwd do evento
+  // `cd` e `gh pr view` na allowlist, para o caso chegar ao comando que roda no repositório aninhado
+  const impl = paths.papeis.implementador;
+  const comCd = { ...paths, papeis: { ...paths.papeis, implementador: { ...impl, shell: [...(impl?.shell ?? []), 'cd', 'gh pr view'] } } } as Paths;
+  const noCwd = (command: string, cwd: string) => hook.decidir({ tool_name: 'Bash', tool_input: { command } },
+    { ...ctx(tudo), cwd, paths: comCd });
+  const barrados: [string, string, RegExp][] = [
+    ['cd aninhados/falso && git status', raiz, /aninhados\/falso é outro repositório/],
+    ['cd aninhados/falso/sub && git status', raiz, /aninhados\/falso é outro repositório/],
+    ['git -C aninhados/falso status', raiz, /git -C é barrado: aninhados\/falso é outro repositório/],
+    ['git -C aninhados -C falso status', raiz, /outro repositório/],
+    ['cd aninhados/falso && gh pr view 1', raiz, /outro repositório/],
+    ['cd aninhados/nu && git log', raiz, /aninhados\/nu é outro repositório/],
+    ['git -C aninhados/ligado status', raiz, /aninhados\/ligado é outro repositório/],
+    ['git status', join(fixo, 'falso', 'sub'), /aninhados\/falso é outro repositório/],
+    ['cd .git && git status', raiz, /dentro de um \.git/],
+    ['cd "$X" && git status', raiz, /variável ou expansão/],
+    ['cd .. && git status', raiz, /fora da worktree/],
+    ['(cd aninhados/falso; git status)', raiz, /outro repositório/],
+  ];
+  for (const [command, cwd, motivo] of barrados) assert.match(noCwd(command, cwd) ?? '', motivo, command);
+  for (const command of ['git -C aninhados/limpo status', 'git -C . status', 'git status', 'git -C aninhados/inexistente status']) {
+    assert.equal(bash(command, tudo), null, command);
+  }
+  // sem envelope a regra não vale (assimetria declarada no cabeçalho do hook)
+  assert.equal(bash('git -C aninhados/falso status'), null);
+  assert.equal(escreve('.git/config'), null);
 });
