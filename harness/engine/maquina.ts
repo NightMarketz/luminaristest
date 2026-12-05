@@ -96,10 +96,12 @@ export interface Linha {
   evento: Evento;
   /** Códigos do C2 que esta linha trata. */
   codigos?: readonly CodigoSaida[];
-  /** Escolhe entre linhas do mesmo evento; não é recusa. */
-  quando?: (fatos: Fatos) => boolean;
+  /** Escolhe entre linhas do mesmo evento (vale a primeira que serve); não é recusa. */
+  quando?: (fatos: Fatos, tarefa: EstadoTarefa) => boolean;
   guardas: readonly Guarda[];
   contador?: 'gasta_tentativa' | 'gasta_rodada' | 'zera_tentativa';
+  /** Lote em que o item do dono entra quando esta linha para a tarefa. */
+  rotulo?: string;
 }
 export type TabelaTransicoes = readonly Linha[];
 
@@ -124,7 +126,9 @@ export const TRANSICOES = [
   { id: 'ci-fila', de: ['STATIC_GATES'], para: 'MERGE_QUEUE', evento: 'ci_verde', quando: (f) => f.revisorObrigatorio === false, guardas: [g.ciVerde] },
   { id: 'ci-vermelho', de: ['STATIC_GATES'], para: 'BUILDING', evento: 'ci_vermelho', guardas: [g.cabeTentativa], contador: 'gasta_tentativa' },
   { id: 'pass', de: ['RED_TEAM'], para: 'MERGE_QUEUE', evento: 'revisao_pass', guardas: [g.passNoHead] },
-  { id: 'reprova', de: ['RED_TEAM'], para: 'BUILDING', evento: 'revisao_reprova', guardas: [g.cabeRodada], contador: 'gasta_rodada' },
+  // D-2026-11-06-REVISAO-CONVERGENCIA item 4: só volta a BUILDING a reprova que deixa outra rodada; a do teto para.
+  { id: 'reprova', de: ['RED_TEAM'], para: 'BUILDING', evento: 'revisao_reprova', quando: (f, t) => t.rodada_revisao + 1 < f.limites.rodadas_revisao, guardas: [], contador: 'gasta_rodada' },
+  { id: 'reprova-teto', de: ['RED_TEAM'], para: 'CIRCUIT_BREAKER_TRIPPED', evento: 'revisao_reprova', guardas: [g.cabeRodada], contador: 'gasta_rodada', rotulo: 'repensar a abordagem' },
   { id: 'merge', de: ['MERGE_QUEUE'], para: 'E2E_LOCAL', evento: 'merge_observado', guardas: [g.prMergeado] },
   { id: 'e2e', de: ['E2E_LOCAL'], para: 'EVIDENCE_READY', evento: 'e2e_ok', guardas: [g.e2eProvado] },
   { id: 'pacote', de: ['EVIDENCE_READY'], para: 'HUMAN_SIGNOFF', evento: 'pacote_pronto', guardas: [g.pacoteGravado] },
@@ -155,7 +159,7 @@ export type Avaliacao =
 export function avaliar(tarefa: EstadoTarefa, evento: Evento, fatos: Fatos): Avaliacao {
   const candidatas = linhasDe(tarefa.estado, evento);
   if (candidatas.length === 0) return { ok: false, saida: 3, motivo: `evento ${evento} não vale em ${tarefa.estado}` };
-  const linha = candidatas.find((l) => l.quando?.(fatos) ?? true);
+  const linha = candidatas.find((l) => l.quando?.(fatos, tarefa) ?? true);
   if (!linha) return { ok: false, saida: 3, motivo: semLinha(evento, fatos) };
   for (const guarda of linha.guardas) {
     const recusa = guarda(tarefa, fatos);

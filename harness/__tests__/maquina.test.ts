@@ -34,6 +34,7 @@ const aceitas: Record<IdLinha, Aceita> = {
   'ci-vermelho': ['STATIC_GATES', 'ci_vermelho', {}, 'BUILDING'],
   pass: ['RED_TEAM', 'revisao_pass', { pr: pr('OPEN'), revisao: { sha: head } }, 'MERGE_QUEUE'],
   reprova: ['RED_TEAM', 'revisao_reprova', {}, 'BUILDING'],
+  'reprova-teto': ['RED_TEAM', 'revisao_reprova', {}, 'CIRCUIT_BREAKER_TRIPPED', { rodada_revisao: 2 }],
   merge: ['MERGE_QUEUE', 'merge_observado', { pr: pr('MERGED') }, 'E2E_LOCAL'],
   e2e: ['E2E_LOCAL', 'e2e_ok', { e2e: 'nao_aplicavel' }, 'EVIDENCE_READY'],
   pacote: ['EVIDENCE_READY', 'pacote_pronto', { pacote: { ok: true } }, 'HUMAN_SIGNOFF'],
