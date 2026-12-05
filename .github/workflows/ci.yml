@@ -333,6 +333,24 @@ jobs:
       - name: Architecture boundaries (check:arch)
         run: npm run check:arch
 
+      # Trava do "só encolhe" da U10 (dono, 01/12/2026, F-VH-4; ADR-ARCH-BOUNDARIES, emenda 2026-12-01). O check:arch
+      # barra aresta nova, mas quem regenera o baseline absorve o que quiser: este passo compara a contagem de
+      # entradas da U10 no baseline do checkout com a da ponta da base. Só a U10. Base ilegível falha, não pula.
+      # Em merge_group a base vem do payload, como no job `changes`.
+      - name: Baseline da U10 só encolhe
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF}"
+          fi
+          git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+          node scripts/baseline-so-encolhe.mjs --base FETCH_HEAD
+
       - name: Dead code (check:dead, advisory)
         continue-on-error: true
         run: npm run check:dead
@@ -459,8 +477,8 @@ jobs:
       - name: Plano vault íntegro (links e dependências resolvem)
         run: node scripts/plano-vault.mjs check
 
-  # Testes dos scripts de processo (`scripts/*.test.mjs`: classe-risco, heavy-slot, lacunas, paralelo, plano-vault,
-  # prova-runner, session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
+  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, heavy-slot, lacunas, paralelo, plano-vault,
+  # session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
   # Lacuna L-20261114-204424-7432: nenhum passo do CI os rodava, e regressão neles só aparecia rodando à mão.
   scripts-tests:
     name: Scripts – node --test

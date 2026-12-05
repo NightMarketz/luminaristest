@@ -671,7 +671,7 @@ Pré-condições (verificar antes de começar):
 ### [EMENDA 2026-09-28] Passos 12–14 — SPED pela tela (FE-FIX-SPED-ECD-SIGNERS + contrato gerado PR-1)
 
 > Preparado por agente em 2026-09-28, **em branco** (A3 do `PLANO-PENDENCIAS-FE-DTO-2026-09-28.md`, F-A3 → a;
-> item 19 do `PLANO-FE-CONTRACT-TYPES-2026-09-28.md` §6.4). Cobre a aba **Contabilidade → Compliance**
+> item 19 do `DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` §6.4). Cobre a aba **Contabilidade → Compliance**
 > depois do FE-FIX-SPED-ECD-SIGNERS (J930 sem `identQualif`, CRC/UF do CRC/e-mail/fone na linha) e do
 > PR-1 do contrato gerado (o body dos três formulários passou a ser o tipo gerado do DTO). O H1 (PVA)
 > herda o `.txt` do passo 12.
@@ -873,7 +873,7 @@ Assinatura do executor (passo 14, reexecução 04/11): agente claude-opus-5-5, A
 
 ### [EMENDA 2026-09-28] Passo 15 — telas contábeis com o body tipado (contrato gerado PR-2)
 
-> Preparado por agente em 2026-09-28, **em branco** (`PLANO-FE-CONTRACT-TYPES-2026-09-28.md` §7). O PR-2
+> Preparado por agente em 2026-09-28, **em branco** (`DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` §7). O PR-2
 > trocou o body de escrita destas telas pelo tipo gerado do DTO; o fio deveria ser o mesmo de antes. Mesmas
 > pré-condições dos passos 12–14 (commit do merge do PR-2 ou posterior, build de produção, cópia do `dev.db`).
 > Em cada linha: executar a ação uma vez e colar status + corpo do request no Network.
@@ -1028,7 +1028,7 @@ Assinatura do executor (passo 15): agente claude-opus-5-5, AI tester, sob autori
 
 ### [EMENDA 2026-09-28] Passo 16 — e-Lalur: movimentos M410, fechamento do trimestre e diagnóstico (FE-INCR-LALUR-PR2)
 
-> Preparado por agente em 2026-09-28, **em branco** (`PLANO-ONDA1-FE-2026-09-28.md` §4). Mesmas pré-condições dos
+> Preparado por agente em 2026-09-28, **em branco** (`FE-ONDA1-brief-2026-09-28.md` §4). Mesmas pré-condições dos
 > passos 12–14 (commit do merge do FE-INCR-LALUR-PR2 ou posterior, build de produção, cópia do `dev.db`), num
 > tenant em Lucro Real com ao menos 2 contas da Parte B do mesmo tributo (seed `seed-real`).
 
@@ -1121,7 +1121,7 @@ Assinatura do executor (passo 16): agente claude-opus-5-5, AI tester, sob autori
 
 ### [EMENDA 2026-09-28] Passo 17 — SPED: qualificação do assinante e contador do cadastro (FE-INCR-SPED-SIGNERS)
 
-> Preparado por agente em 2026-09-28, **em branco** (`PLANO-ONDA1-FE-2026-09-28.md` §5). Mesmas pré-condições dos
+> Preparado por agente em 2026-09-28, **em branco** (`FE-ONDA1-brief-2026-09-28.md` §5). Mesmas pré-condições dos
 > passos 12–14 (commit do merge do FE-INCR-SPED-SIGNERS ou posterior). Para o item c), um contador cadastrado em
 > `/api/accounting/contacts` na unidade (com e sem telefone).
 
@@ -1746,7 +1746,7 @@ Assinatura do executor (passo 20): agente claude-opus-5-5, AI tester, sob autori
 
 ### [EMENDA 2026-10-03] Passo 21 — CRM, usuários, vendas, login e setup com o body tipado (contrato gerado PR-3)
 
-> Preparado por agente em 2026-10-03, **em branco** (`PLANO-FE-CONTRACT-TYPES-2026-09-28.md` §8, item 5). O PR-3
+> Preparado por agente em 2026-10-03, **em branco** (`DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` §8, item 5). O PR-3
 > trocou o body de escrita destes 7 services pelo tipo gerado do DTO e tirou os spreads condicionais dos chamadores
 > (`k: v || undefined`); o fio deveria ser o mesmo de antes. Mesmas pré-condições dos passos 12–14 (commit do merge
 > do PR-3 ou posterior, build de produção, cópia do `dev.db`). Em cada linha: executar a ação uma vez e colar status

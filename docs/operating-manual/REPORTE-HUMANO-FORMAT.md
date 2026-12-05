@@ -101,10 +101,9 @@ Varreria `docs/**` atrás do marcador `reporte-humano:` e reprova por:
 `--self-test` roda contra as duas fixtures de `scripts/fixtures/` (uma boa, uma ruim) e falha se a
 boa reprovar ou a ruim passar. `--path <arquivo>` checa um arquivo só.
 
-**Deliberadamente fora do CI.** A moratória do `CLAUDE.md` §⛔ proíbe montar aparato de auditoria novo
-enquanto houver item do Bloco A com oráculo externo aberto — e há 4 de 4. Isto é um comando que se
-roda ao fechar um artefato humano, não um gate a mais na fila. Ligar no `ci.yml` é decisão do dono,
-depois que o Bloco A fechar.
+**Deliberadamente fora do CI.** Isto é um comando que se roda ao fechar um artefato humano, não um gate
+a mais na fila. Ligar no `ci.yml` é decisão do dono e entra como nó do plano (a moratória que o segurava
+foi revogada em `D-2026-12-02-MORATORIA-REVOGADA`).
 
 ## Duas coisas que o verificador aprendeu apanhando (2026-09-09)
 

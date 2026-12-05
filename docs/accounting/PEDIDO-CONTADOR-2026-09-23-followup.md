@@ -1,4 +1,4 @@
-# Follow-up ao contador — 2ª rodada (Fase 0.8 do PLANO-POS-CONTADOR-2026-09-23)
+# Follow-up ao contador — 2ª rodada (Fase 0.8 do RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23)
 
 > **SUPERSEDIDO em 10/10/2026 por [`PEDIDO-CONTADOR-2026-10-10-UNICO.md`](PEDIDO-CONTADOR-2026-10-10-UNICO.md)**
 > (dono, chat: "Devemos montar um pedido único"). Não enviar este; fica como histórico.

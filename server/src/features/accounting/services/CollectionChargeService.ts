@@ -87,16 +87,19 @@ export interface CollectionPollSummary {
   redriven: number;
   refreshed: number;
   failed: number;
-  /** Onda 4 / 4.3 — cobranças que o job PAROU de consultar neste tick (4xx definitivo repetido do provedor). Ausente se 0. */
+  /** Onda 4 / 4.3 — cobranças que chegaram ao teto neste tick (4xx definitivo repetido do provedor) e aguardam o alerta. Ausente se 0. */
   abandoned?: number;
+  /** Os ids delas, para `confirmarDesistenciaDePoll` depois que o alerta sair. Ausente se 0. */
+  abandonedIds?: string[];
 }
 
 /**
  * Onda 4 / 4.3 — a re-consulta (`getCharge`) que falha não repete a cada tick para sempre. Falha de 5xx/rede/429/408 é
  * TRANSITÓRIA: a cobrança segue PENDING (o provedor volta e ela pode estar paga) e só é espaçada por backoff exponencial
  * (`nextPollAt`: 10 min, 20 min, … até 4 h; o tick é de 15 min). 4xx DEFINITIVO (404/403/422…, a mesma lista de
- * `isDefinitive`) repetido `POLL_PERMANENT_MAX` vezes SEGUIDAS (`pollPermanentCount`; um 5xx/rede/429/408 no meio reinicia a sequência e só espaça por backoff) ⇒ `pollGaveUpAt`: o job PARA de consultar, `logger.error` e
- * alerta, mas a cobrança segue PENDING (e VIVA). NÃO vira FAILED: FAILED solta o índice de uma-viva-por-título, e um 400/403
+ * `isDefinitive`) repetido `POLL_PERMANENT_MAX` vezes SEGUIDAS (`pollPermanentCount`; um 5xx/rede/429/408 no meio reinicia a sequência e só espaça por backoff) ⇒ `logger.error` e alerta; `pollGaveUpAt` (o job PARA de
+ * consultar) só é gravado depois que o alerta saiu (`confirmarDesistenciaDePoll`) — até lá ela segue na fila, no teto do
+ * backoff, e o alerta é reemitido (L-20261125-120205-670c). A cobrança segue PENDING (e VIVA).NÃO vira FAILED: FAILED solta o índice de uma-viva-por-título, e um 400/403
  * pode ser da conta ou do provedor inteiro, não da cobrança — o Pix/boleto ainda pode ser pago. Reabilita sozinha quando um
  * webhook válido traz o estado (`limparPollState`); cancelar/consultar à mão continua valendo. 401 é da credencial (P2-4) e
  * não conta.
@@ -332,7 +335,10 @@ export class CollectionChargeService {
           try {
             result = await port.getCharge(resolved, row.providerRef);
           } catch (error) {
-            if (await this.registrarFalhaDePoll(row, error)) summary.abandoned = (summary.abandoned ?? 0) + 1;
+            if (await this.registrarFalhaDePoll(row, error)) {
+          summary.abandoned = (summary.abandoned ?? 0) + 1;
+          (summary.abandonedIds ??= []).push(row.id);
+        }
             throw await this.translateProviderError(account, error);
           }
           await this.applyProviderResult(row.id, result);
@@ -350,8 +356,13 @@ export class CollectionChargeService {
     return summary;
   }
 
+  /** O alerta do abandono saiu (ou não há webhook): agora o job para de consultar estas cobranças. */
+  public async confirmarDesistenciaDePoll(ids: readonly string[]): Promise<void> {
+    await this.repo.markPollGaveUp(ids, POLL_PERMANENT_MAX, this.now());
+  }
+
   /**
-   * 4.3 — uma falha do `getCharge` no job. Devolve `true` se o job desistiu da cobrança (4xx definitivo no teto). Falha ao
+   * 4.3 — uma falha do `getCharge` no job. Devolve `true` se a cobrança está no teto (4xx definitivo). Falha ao
    * gravar o controle não derruba o tick: vira `logger.error` e a cobrança volta no próximo (sem backoff).
    */
   private async registrarFalhaDePoll(row: CollectionCharge, error: unknown): Promise<boolean> {
@@ -365,8 +376,8 @@ export class CollectionChargeService {
     const permanentes = definitivo ? row.pollPermanentCount + 1 : 0;
     try {
       if (definitivo && permanentes >= POLL_PERMANENT_MAX) {
-        await this.repo.updatePollState(row.id, { pollAttempts: attempts, pollPermanentCount: permanentes, pollGaveUpAt: this.now(), nextPollAt: null, pollLastError: lastError });
-        logger.error('collection_charge_poll: 4xx definitivo repetido do provedor — o job parou de consultar a cobrança (segue PENDING; conferir no provedor)', {
+        await this.repo.updatePollState(row.id, { pollAttempts: attempts, pollPermanentCount: permanentes, nextPollAt: new Date(this.now().getTime() + POLL_BACKOFF_MAX_MS), pollLastError: lastError });
+        logger.error('collection_charge_poll: 4xx definitivo repetido do provedor — o job para de consultar a cobrança assim que o alerta sair (segue PENDING; conferir no provedor)', {
           collectionChargeId: row.id,
           httpStatus: status,
           attempts,

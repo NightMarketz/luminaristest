@@ -60,7 +60,7 @@ real tinha 0 `FiscalDocument` em 28/09 — [`BE-INCR-DFE-TPAMB-brief.md`](BE-INC
 | 3 | Enviar ao emissor nacional | **PARCIAL** (só com pessoa no portal) | Ficha (`EmissionService.ts:294`) + retorno pelo XML com releitura (`LifecycleService.ts:351-425`); 21 testes. Por API: nada | [`BE-INCR-DFE-MANUAL-brief.md`](BE-INCR-DFE-MANUAL-brief.md); API direta fora (decisão 2 de 26/09) |
 | 4 | Webservices municipais | **NÃO TEM** | Nenhum padrão municipal no código | ADR §11.1 item 3 (um adaptador por protocolo; município é configuração; só via Focus); [`DOSSIE-DECISOES-2026-09-29.md`](DOSSIE-DECISOES-2026-09-29.md) §0 U2 |
 | 5 | NF-e de produto (SEFAZ) | **NÃO TEM** | `EmissionService.ts:399-403` recusa `kind='NFE'` | BRIEF X10b Fase E (pendente de transcrição do leiaute de saída) |
-| 6 | NFC-e | **NÃO TEM** | `DfeKind = 'NFSE' \| 'NFE'` (`DfeEmissorPort.ts:13`) | F-PLAN-2 (a) em [`PLANO-EMISSAO-FISCAL-2026-09-27.md`](PLANO-EMISSAO-FISCAL-2026-09-27.md); nó [`X10a`](../plano/nos/X10a.md) |
+| 6 | NFC-e | **NÃO TEM** | `DfeKind = 'NFSE' \| 'NFE'` (`DfeEmissorPort.ts:13`) | F-PLAN-2 (a) em [`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](CRITERIOS-EMISSAO-FISCAL-2026-09-27.md); nó [`X10a`](../plano/nos/X10a.md) |
 | 7 | Campos IBS/CBS | **PARCIAL** | Grupo `IBSCBS` com CST e `cClassTrib` (`DpsPayloadDto.ts:109-127`, `EmissionService.ts:686-695`); valores só do retorno | BRIEF X10b §0 (5d), §5 p5, §6 item 2 (tabela de CST fora do corpus) |
 | 8 | Cancelamento e substituição | **PARCIAL** | Cancelamento manual com XML do evento (`LifecycleService.ts:450-479`); por máquina só contra adaptador falso; substituição não existe | BRIEF X10b `[113-116]` (substituição fora do MVP); nó X11 aberto (dossiê §2); **F-FE-DFE-9** em [`FE-INCR-DFE-brief.md`](FE-INCR-DFE-brief.md) §4 |
 | 9 | Consulta e emissão assíncrona | **PARCIAL** | Estados, job de polling e reenvio (`LifecycleService.ts:84-228`, `jobs/dfePollPending.job.ts`); 35 testes. Falta a chamada real | ADR §10 F-DFE-5 (c); GAP-MAP "consultar, cancelar e webhook usam o ambiente do env" |
@@ -211,7 +211,7 @@ Nada aqui é novo; são ponteiros para quem abrir o BRIEF do X10i ou reabrir a d
 | Documento | Mudança |
 |---|---|
 | [`FE-INCR-DFE-brief.md`](FE-INCR-DFE-brief.md) §7 | achado A8 (entrega ao tomador) |
-| [`PLANO-EMISSAO-FISCAL-2026-09-27.md`](PLANO-EMISSAO-FISCAL-2026-09-27.md), "Achados fora de escopo" | item 4, com os três forks F-MCE |
+| [`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](CRITERIOS-EMISSAO-FISCAL-2026-09-27.md), "Achados fora de escopo" | item 4, com os três forks F-MCE |
 | Notas [`X10i`](../plano/nos/X10i.md), [`FE-INCR-DFE`](../plano/nos/FE-INCR-DFE.md) e [`D5`](../plano/gates/D5.md) | seção "Fold 02/10" no corpo; frontmatter intocado (nenhum estado mudou) |
 | [`09-integracoes-e-ecossistema`](../plano/destino/09-integracoes-e-ecossistema.md) | duas marcas `⟨corr 02/10⟩`: emissão direta fora por decisão; entrega ao tomador sem decisão |
 | [`README.md`](README.md) §6 | linha para este mapa |

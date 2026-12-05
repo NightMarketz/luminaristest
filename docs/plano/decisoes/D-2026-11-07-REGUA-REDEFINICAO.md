@@ -10,7 +10,7 @@ atualizado: "2026-11-07"
 # D-2026-11-07-REGUA-REDEFINICAO
 
 **Estado:** `decided`. **Autorização:** dono, chat, 07/11/2026 (citação no frontmatter).
-**Base:** [[PROPOSTA-REGUA-REDEFINICAO-2026-11-07]] (medição de 07/11, graus V/I/A lá).
+**Base:** `PROPOSTA-REGUA-REDEFINICAO-2026-11-07` (medição de 07/11, graus V/I/A lá; arquivo removido, ver [[REMOVIDOS-2026-12-02]]).
 
 > **Ajustada em 07/11** por [[D-2026-11-07-REGUA-DENOMINADOR]] (dono, chat: "Ajusta o que vale de cada uma e resolve o
 > conflito"). Q1 e Q3 valem como estão. A regra do Q2 vale, mas o [[X10a]] **segue aberto (`inflight`)** até a EMENDA-4 e o FE do
