@@ -89,6 +89,13 @@
 // cada unidade vira comando; na conta, aspa simples não a protege (L-be8b). Na dúvida o texto é lido como comando: `((`
 // que não fecha em `))` segue como subshell (como no bash) e `${`/`$[` sem fecho são barrados. Não lê como unidade o que
 // o bash só decide na hora: alias, `shopt extglob` no meio da linha e `[[` vindo de variável.
+// Duas leituras (revisão 1 do #1529, A1): o fecho dessas unidades (`fimDaConta`, `fimDoPar`) não imita a regra de aspa do
+// bash, que decide pela aspa, crase e escape onde a conta fecha. Por isso `decidirShell` lê a linha duas vezes: a leitura
+// por unidade acima e a leitura de antes do E-1 (`leituraDeAntes`: `$((`/`((` só são conta quando o `fecho` com aspas
+// fecha em `))`, sem `$[`, `${…}` casado, subscrito nem lista como unidade), e barra se qualquer uma barrar. Assim nada
+// que a leitura de antes barrava passa. Custo: a segunda leitura roda só quando a primeira não barra e a linha tem `((`,
+// `[`, `${` ou `=(`. Não pega (igual antes do E-1): a crase dentro de `$((` no corpo de heredoc sem aspas, porque o
+// `fecho` não pula crase; e o `<<'E'`/`<<"E"` dentro de conta, que as duas leituras tomam por heredoc.
 //
 // Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
 // tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
@@ -385,10 +392,17 @@ function fimDaConta(t, i, prof = 0) {
   return -1;
 }
 
+/**
+ * Segunda leitura da linha (revisão 1 do #1529, A1): ligada só durante a 2ª passada de `decidirShell`, faz `$((`, `((`,
+ * `$[`, `${…}`, subscrito e lista serem lidos como antes do E-1 (ef295a0fe). Fora dela (testes que chamam
+ * `analisarShell` direto inclusive) vale a leitura por unidade.
+ */
+let leituraDeAntes = false;
+
 function substituicoes(t, bash) {
   const out = [];
   for (let i = 0; i < t.length; i++) {
-    const conta = bash && t[i] === '$' && t[i + 1] === '(' && t[i + 2] === '(' ? fimDaConta(t, i + 3) : -1;
+    const conta = bash && !leituraDeAntes && t[i] === '$' && t[i + 1] === '(' && t[i + 2] === '(' ? fimDaConta(t, i + 3) : -1;
     if (conta >= 0) { out.push(...substituicoes(t.slice(i + 3, conta), bash)); i = conta + 1; }
     else if (t[i] === '$' && t[i + 1] === '(') { const f = fecho(t, i + 1, bash); out.push(t.slice(i + 2, f)); i = f; }
     else if (bash && t[i] === '`') { const f = t.indexOf('`', i + 1); if (f < 0) break; out.push(t.slice(i + 1, f)); i = f; }
@@ -550,7 +564,8 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
         const y = texto[j + 1] ?? '';
         if ((bash && x === '\\' && '"\\$`'.includes(y)) || (pwsh && x === '`')) { s += y; sl += y; vis += ' '; j += 2; }
         else if (bash && x === '\\' && y === '\n') j += 2;
-        else if (bash && aritmetica && x === '$' && y === '(' && texto[j + 2] === '(' && (k = fimDaConta(texto, j + 3)) >= 0) {
+        else if (bash && aritmetica && !leituraDeAntes && x === '$' && y === '(' && texto[j + 2] === '('
+          && (k = fimDaConta(texto, j + 3)) >= 0) {
           // `"$((…))"`: conta, não subshell (sem heredoc no miolo); só a substituição de dentro vira comando
           substituicoes(texto.slice(j + 3, k), bash).forEach(sub);
           if (contaComNome(texto.slice(j + 3, k))) marcar('conta com nome');
@@ -576,7 +591,20 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (dialeto === 'cmd' && c === '^') {
       juntar(d);
       i += 2;
-    } else if (bash && aritmetica && c === '$' && d === '(' && texto[i + 2] === '(' && (k = fimDaConta(texto, i + 3)) >= 0) {
+    } else if (bash && aritmetica && leituraDeAntes && c === '$' && d === '(' && texto[i + 2] === '('
+      && texto[(k = fecho(texto, i + 2, bash)) + 1] === ')') {
+      // leitura de antes do E-1: conta só quando o `fecho` (com aspa, escape e heredoc) fecha em `))`
+      substituicoes(texto.slice(i + 3, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 3, k))) marcar('conta com nome');
+      juntar(texto.slice(i, k + 2), true);
+      i = k + 2;
+    } else if (bash && aritmetica && leituraDeAntes && c === '(' && d === '(' && !palavra && palavras.length === 0
+      && texto[(k = fecho(texto, i + 1, bash)) + 1] === ')') {
+      substituicoes(texto.slice(i + 2, k), bash).forEach(sub);
+      if (contaComNome(texto.slice(i + 2, k))) marcar('conta com nome');
+      i = k + 2;
+    } else if (bash && aritmetica && !leituraDeAntes && c === '$' && d === '(' && texto[i + 2] === '('
+      && (k = fimDaConta(texto, i + 3)) >= 0) {
       // sem envelope, `$((…))` é aritmética, não subshell: o `*` ali é multiplicação e o `<<` é deslocamento (não abre
       // heredoc). Só a substituição de dentro vira comando (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )`
       // e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
@@ -584,13 +612,13 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       if (contaComNome(texto.slice(i + 3, k))) marcar('conta com nome');
       juntar(texto.slice(i, k + 2), true);
       i = k + 2;
-    } else if (bash && aritmetica && c === '(' && d === '(' && !palavra && posicaoDeComando(palavras)
+    } else if (bash && aritmetica && !leituraDeAntes && c === '(' && d === '(' && !palavra && posicaoDeComando(palavras)
       && (k = fimDaConta(texto, i + 2)) >= 0) {
       // `((i*2))` no lugar do comando (também depois de `if`, `while`, `!`, `do`… e no `for ((…))`) é aritmética
       substituicoes(texto.slice(i + 2, k), bash).forEach(sub);
       if (contaComNome(texto.slice(i + 2, k))) marcar('conta com nome');
       i = k + 2;
-    } else if (bash && c === '$' && d === '[') {
+    } else if (bash && !leituraDeAntes && c === '$' && d === '[') {
       // `$[…]` é conta (forma antiga de `$((…))`): o `<<` ali não abre heredoc
       const f = fimDoPar(texto, i + 1, '[', ']', false);
       if (f < 0) {
@@ -614,7 +642,7 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       sub(texto.slice(i + 1, f));
       juntar(texto.slice(i, f + 1), true);
       i = f + 1;
-    } else if (bash && c === '$' && d === '{') {
+    } else if (bash && !leituraDeAntes && c === '$' && d === '{') {
       // `${…}` vai até a chave que fecha (com `${`, `$(`, crase e aspa de dentro); a substituição de dentro vira comando
       const f = fimDoPar(texto, i + 1, '{', '}', true);
       if (f < 0) {
@@ -658,14 +686,14 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (colchete && '<>()|&'.includes(c)) {
       juntar(c, false, true);
       i++;
-    } else if (bash && c === '[' && palavra && /^[A-Za-z_]\w*$/.test(palavra.t) && !palavra.m.includes('0')
+    } else if (bash && !leituraDeAntes && c === '[' && palavra && /^[A-Za-z_]\w*$/.test(palavra.t) && !palavra.m.includes('0')
       && posicaoDeAtribuicao() && (k = fimDoPar(texto, i, '[', ']', true)) >= 0) {
       // `nome[…]` onde cabe atribuição: o bash lê o subscrito inteiro (com espaço e `<<`) como parte da palavra
       substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
       if (contaComNome(texto.slice(i + 1, k))) marcar('subscrito com nome em atribuição');
       juntar(texto.slice(i, k + 1), /[$`]/.test(texto.slice(i + 1, k)));
       i = k + 1;
-    } else if (bash && c === '(' && palavra && /^[A-Za-z_]\w*(?:\[.*\])?\+?=$/s.test(palavra.t) && palavra.m.endsWith('1')
+    } else if (bash && !leituraDeAntes && c === '(' && palavra && /^[A-Za-z_]\w*(?:\[.*\])?\+?=$/s.test(palavra.t) && palavra.m.endsWith('1')
       && (k = fimDoPar(texto, i, '(', ')', true)) >= 0) {
       // `nome=(…)` (também em `declare -a nome=(…)`): lista de atribuição, lida inteira como parte da palavra (sem heredoc)
       substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
@@ -3098,6 +3126,20 @@ const MUDA_O_SHELL = new Set(['export', 'declare', 'typeset', 'readonly', 'local
 function decidirShell(comando, dialeto, ctx) {
   if (typeof comando !== 'string') return 'comando de shell ausente: o hook não consegue conferir';
   if (ctx.envelope?.invalido) return ilegivel(ctx.envelope.invalido, 'sem shell');
+  const m = lerLinha(comando, dialeto, ctx);
+  // revisão 1 do #1529 (A1): o fecho de conta, `$[`, `${…}`, subscrito e lista não imita a aspa do bash; a linha é lida
+  // de novo como antes do E-1 e barra se qualquer leitura barrar (sem essas unidades no texto, as leituras são iguais)
+  if (m || !/\(\(|\[|\$\{|=\(/.test(comando)) return m;
+  leituraDeAntes = true;
+  try {
+    const antes = lerLinha(comando, dialeto, ctx);
+    return antes && `${antes} (na leitura em que conta, \`$[\`, \`\${…}\`, subscrito e lista não são unidade)`;
+  } finally {
+    leituraDeAntes = false;
+  }
+}
+
+function lerLinha(comando, dialeto, ctx) {
   // CDPATH herdado da sessão (`ctx.ambiente` só nos testes): objeto compartilhado com os textos aninhados, como `passos`
   const cdpath = { ativo: Boolean((ctx.ambiente ?? process.env).CDPATH) };
   const linha = { gitFora: null, outro: null };

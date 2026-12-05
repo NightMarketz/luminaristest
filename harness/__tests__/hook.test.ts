@@ -1571,12 +1571,14 @@ test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lid
     assert.notEqual(bash(command, IMPL), null, command);
   }
   for (const command of ['git commit -m "docs: explica git reset --hard"', 'git log --format="${HOME}"', 'git log -n "${N:-3}"',
-    'git log --grep="${#x}"', 'git log --grep="${x%/*}"', 'b=(um dois) git status',
+    'git log --grep="${#x}"', 'git log --grep="${x%/*}"',
     // correção do #1529: miolo de aspa simples de argumento comum não é expandido
     "git commit -m 'literal ${a[x]} entre simples'", "node -e 'const a=[1]; console.log(`${a[0]}`)'",
     "node -e 'console.log(`${1+1}`)'", "node -e 'const o={a:1}; console.log(`${o.a}`)'"]) {
     assert.equal(bash(command, IMPL), null, command);
   }
+  // revisão 1 do #1529 (A1): a leitura de antes do E-1 não toma a lista como unidade e recusa `(um`; volta a ser como antes
+  assert.notEqual(bash('b=(um dois) git status', IMPL), null);
 });
 
 test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só é guardado onde o bash o reavalia', () => {
@@ -1676,6 +1678,28 @@ test('E-1 passagens (df71, conserto final do #1529): B corpo de heredoc entre as
   const h = "\"$(cat <<'EOF'\n${a[x]}\nEOF\n)\"";
   for (const command of [`y=${h}`, `y=${h} git status`, `PS4=${h} git status`, `trap ${h} EXIT`, `let ${h}`, `declare y=${h}`]) {
     assert.match(bash(command, IMPL) ?? '', /não é aceito em lugar nenhum/, command);
+  }
+});
+
+test('E-1 passagens (revisão 1 do #1529, A1): fecho de conta escondido por aspa, crase ou escape não esconde o resto', () => {
+  // o bash decide pela aspa onde a conta fecha; o `fimDaConta` não: a linha é lida também como antes do E-1
+  const nucleo = "$(( echo '))' ; @P@ ) )";
+  const formas = [`echo ${nucleo}`, `echo "${nucleo}"`, 'echo $(( echo "))" ; @P@ ) )', "(( echo '))' ; @P@ ) )",
+    `x=${nucleo}`, `a[${nucleo}]=1`, `cat <<E\n${nucleo}\nE`, `echo $( echo ${nucleo} )`, `echo \`echo ${nucleo}\``,
+    "echo $(( x ? 1 : '))' ; @P@ ) )", "echo $[ '] ' ; $(@P@) ]", "for (( i='))' ; @P@ ; )) ; do break; done",
+    "echo ${v:-'}' } $(@P@)", 'echo $(( echo `echo ))` ; @P@ ) )', 'echo $(( echo \\)\\) ; @P@ ) )',
+    "echo $(( echo $'))' ; @P@ ) )", "echo $(( echo $(echo '))') ; @P@ ) )", "echo $(( echo ${v:-'))'} ; @P@ ) )",
+    "if (( echo '))' ; @P@ ) ) ; then :; fi", "a=( ')' ; @P@ )", "echo $[ '] ' ] ; @P@ ]"];
+  for (const f of formas) {
+    for (const alvo of [RESET, 'cat server/.env']) {
+      const command = f.replace('@P@', alvo);
+      for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+    }
+  }
+  // a conta de uso comum segue passando sem envelope
+  for (const command of ['echo $(( "$n" + 1 ))', '(( "${#a[@]}" > 0 )) && echo ok', 'echo $(( $(wc -l < f) + 1 ))',
+    'echo $(( 1 << 2 ))', 'for (( i=0; i<3; i++ )); do echo $i; done', 'echo $[ 1 + 2 ]', 'a=( x y ); echo ${a[1]}']) {
+    assert.equal(bash(command), null, command);
   }
 });
 
