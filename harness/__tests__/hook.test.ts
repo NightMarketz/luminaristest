@@ -1548,11 +1548,13 @@ test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lid
   const usos = ['y=$[x]', 'y=${a[x]}', 'y=${HOME:x}', 'let y=x', 'declare -i y=x', 'printf -v "a[x]" 1', '[ -v "a[x]" ]',
     'git commit -m "${a[x]}"', 'git commit -m "${HOME:x}"', 'git log --grep="${a[x]}"', 'echo $((x))', '(( x ))',
     '[[ x -eq 0 ]]', 'a[x]=1', 'b=([x]=1)', 'a+=([x]=1)', 'y=(a [x]=1)', 'echo ${!x}', 'echo "${x@P}"'];
-  // sem envelope: a atribuição que guarda `$(…)` (ou crase) como texto já é lida como comando (D3)
+  // sem envelope: o texto guardado com `$(…)` (ou crase) é lido como comando (D3) quando a linha tem lugar que relê
   for (const u of usos) assert.match(bash(X + u) ?? '', /reavalia/, u);
   for (const guardado of ['x="a[\\$(git reset --hard)]"', 'x=a\\[\\$\\(git\\ reset\\ --hard\\)\\]', "x=$'a[\\x24(git reset --hard)]'",
     "x='a[`git reset --hard`]'", "x='a[$(git '; x+='reset --hard)]'"]) {
-    assert.match(bash(guardado) ?? '', /reavalia/, guardado);
+    assert.match(bash(`${guardado}; echo $((x))`) ?? '', /reavalia/, guardado);
+    // correção do #1529 (3ª): a atribuição sozinha não relê; sem lugar que relê o texto é literal
+    assert.equal(bash(guardado), null, `${guardado} sozinho`);
   }
   // texto guardado sem comando barrado segue
   for (const command of ["x='a[$(date)]'; echo $x", "git commit -m 'docs: explica git reset --hard'", 'echo \'$(ls)\'']) {
@@ -1581,16 +1583,25 @@ test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só �
   const S = `'a[$(${RESET})]'`;
   // onde o bash relê o argumento (conta, subscrito, nome de variável, lista de palavras, comando): barrado com e sem envelope
   for (const command of [`let 'x=$(${RESET})'`, `command let 'x=$(${RESET})'`, `[[ ${S} -eq 1 ]]`, `{ [[ ${S} -eq 1 ]]; }`,
-    `if [[ ${S} -eq 1 ]]; then :; fi`, `echo ok && [[ ${S} -eq 1 ]]`, `declare -i x='$(${RESET})'`, `local x='$(${RESET})'`,
-    `export x='$(${RESET})'`, `printf -v ${S} x`, `builtin printf -v ${S} x`, `read ${S} <<< x`, `unset ${S}`, `test -v ${S}`,
+    `if [[ ${S} -eq 1 ]]; then :; fi`, `echo ok && [[ ${S} -eq 1 ]]`, `declare -i x='$(${RESET})'`, `printf -v ${S} x`, `builtin printf -v ${S} x`, `read ${S} <<< x`, `unset ${S}`, `test -v ${S}`,
     `[ -v ${S} ]`, `compgen -W '$(${RESET})'`, `trap 'echo $(${RESET})' EXIT`, `PS4='$(${RESET})' bash -xc ls`,
     `env PS4='$(${RESET})' bash -xc ls`, `f() { let 'x=$(${RESET})'; }`, `x='$(${RESET})'; eval "$x"`, `a[$(${RESET})]=1`,
     `[[ 1 -eq ${S} ]]`, `[[ x == y || ${S} -gt 0 ]]`, `[[ -v ${S} ]]`, `printf -v${S} x`, `read -r -t 1 ${S} <<< x`,
-    `read -p ok -- ${S} <<< x`, `read -ra ${S} <<< x`, `test -R ${S}`]) {
+    `read -p ok -- ${S} <<< x`, `read -ra ${S} <<< x`, `test -R ${S}`,
+    // correção do #1529 (3ª): o que decide é a linha ter lugar que relê um nome, não a forma de guardar o texto
+    `printf -v x %s ${S}; echo $((x))`, `printf -v x ${S}; echo $((x))`, `read x <<< ${S}; echo $((x))`,
+    `IFS= read -r x <<< ${S}; echo $((x))`, `for x in ${S}; do echo $((x)); done`, `set -- ${S}; echo $(($1))`,
+    `set -- ${S}; x=$1; echo $((x))`, `f(){ echo $(($1)); }; f ${S}`, `f(){ local x=$1; echo $((x)); }; f ${S}`,
+    `: "\${x:=a[\\$(${RESET})]}"; echo $((x))`, `mapfile -t v <<< ${S}; echo $((v[0]))`,
+    `case ${S} in *) x=$_;; esac; echo $((x))`, `: ${S}; x=$_; echo $((x))`, `true ${S}; echo $(($_))`,
+    `x=${S}; bash -c 'echo $((x))'`, `x=${S}; echo "\${a[x]}"`, `x=${S}\necho $((x))`, `x=${S}; cat <<E\n$((x))\nE`]) {
     for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
   }
+  // custo declarado: conta com nome na linha + texto que só cita o comando barrado
+  assert.notEqual(bash("n=$((n+1)); git commit -m 'nunca `git reset --hard`'"), null);
   // argumento comum entre aspas simples entra no programa como texto: passa sem envelope e, com envelope, como na base
   const comuns = ["git commit -m 'docs: nunca use `git reset --hard`'", "git commit -m 'docs: nunca use $(git reset --hard)'",
+    "m='explica `git reset --hard`'; git commit -m \"$m\"", `x=${S}; git commit -m "$x"`,
     "git commit -m 'docs: a variavel `$HOME` explicada'", "git commit -m 'docs: usa `${nome}` no texto'",
     "node -e 'const x=1; console.log(`${x} oi`)'", "git commit -m 'docs: o `npm run build` falhou'", `git commit -m ${S}`,
     "node -e 'const a=[1]; console.log(`${a[0]}`)'"];
@@ -1601,7 +1612,11 @@ test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só �
   for (const command of ["echo 'nunca `git reset --hard`'", "grep -n '$(git reset --hard' notas.txt",
     "printf '%s\\n' 'doc: $(git reset --hard)'", "printf 'doc: `git reset --hard`\\n'", `printf '%d' ${S}`,
     "[ \"$a\" = '$(git reset --hard)' ]", "test \"$a\" != '$(git reset --hard)'", `[ ${S} -eq 1 ]`,
-    "[[ $a == '$(git reset --hard)' ]]", "read -p 'rodar $(git reset --hard)? ' r", "read -r -d '$(git reset --hard)' r"]) {
+    "[[ $a == '$(git reset --hard)' ]]", "read -p 'rodar $(git reset --hard)? ' r", "read -r -d '$(git reset --hard)' r",
+    // correção do #1529 (3ª): guardar sem lugar que relê é texto literal; conta sem nome não relê; heredoc que só cita
+    `local x='$(${RESET})'`, `export x='$(${RESET})'`, `read x <<< ${S}; echo "$x"`, `x=${S}; echo $((1+2))`,
+    "echo $((1+2)); git commit -m 'nunca `git reset --hard`'", `x=${S}; echo "\${x:-a}" "\${#x}"`,
+    "cat > n.md <<'EOF'\necho $((x)) e `git reset --hard`\nEOF", `x=${S}; echo '$((x))'`, `x=${S} # $((x))`]) {
     assert.equal(bash(command), null, command);
   }
 });
