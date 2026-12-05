@@ -1,7 +1,9 @@
 # BRIEF — Regras próprias de cobertura do front (`my-app`)
 
 **Nó:** `docs/plano/nos/HARNESS-COBERTURA-FRONT.md` · **Branch longa:** `integration/harness` · **Data:** 2026-12-05
-**Estado:** forks F-CF-1 a F-CF-3 com RATIFICAÇÃO PENDENTE. Este documento não autoriza código.
+**Estado:** 2026-12-05 — forks F-CF-1 a F-CF-3 **RATIFICADOS** pelo dono com a opção (a) e fase CF-1 com "executa"
+(§0 e §6; cédula `docs/plano/decisoes/D-2026-12-05-COBERTURA-FRONT-EXECUTA-CF1-E-FORKS.md`). A CF-1 começa depois que o
+#1523 entrar na `integration/harness`. A fase CF-2 segue bloqueada e sem autorização.
 
 ## 0. Contexto fixo
 
@@ -14,6 +16,15 @@
     no próximo turno; sai um nó em docs/plano com as regras próprias de cobertura do front. A E-2 segue com o aviso
     PENDENTE; `@vitest/coverage-v8` continua não aprovado."
   - A autorização cobre o nó e este BRIEF. Não cobre código, dependência nem ratificação de fork.
+- **Autorização (construir a fase CF-1) e ratificação dos forks:**
+  - dono, 05/12/2026 11:40, chat do Configurador T3, em `<git-common-dir>/turno/dono-2026-12-05.md` (seção
+    "respondido 2026-12-05 11:40"), sobre as quatro perguntas da Maestro harness das 09:00 (executa da CF-1 e forks
+    F-CF-1, F-CF-2 e F-CF-3): "Aprovar as 4 (Recomendado)". Cédula:
+    `docs/plano/decisoes/D-2026-12-05-COBERTURA-FRONT-EXECUTA-CF1-E-FORKS.md`.
+  - Cobre construir a CF-1 (itens CF-1.1 a CF-1.7) depois que o #1523 entrar na `integration/harness`, sem
+    dependência nova.
+  - Não cobre merge de PR (inclusive #1525 e #1523), instalação nem a CF-2 antes de o F-CF-1 se cumprir.
+    `@vitest/coverage-v8` segue não aprovada.
 - **Insumos lidos** (base `origin/integration/harness` em `7ea05b076`; E-2 em `origin/t3/harness-fase-e2` `cdf317887`,
   PR #1523):
   - `harness/gates/diff-coverage.mjs` da E-2 (181 linhas): `PISOS`, `SO_VISUAL`, `FRONT`, `medir`, `julgar` e a linha
@@ -100,8 +111,8 @@ crítico cai na faixa `critico` (90%), somado às linhas do server.
 
 ## 2. As regras
 
-A fase CF-1 não usa dependência nova. A fase CF-2 (porcentagem nas linhas alteradas) só existe se o F-CF-1 for
-ratificado com ferramenta.
+A fase CF-1 não usa dependência nova. A fase CF-2 (porcentagem nas linhas alteradas) espera o F-CF-1 se cumprir: o
+`dependency-auditor` da fase F existir e a ferramenta ser proposta por ele (F-CF-1 ratificado com (a), §6).
 
 ### 2.1 O que fica de fora, o motivo e a prova
 
@@ -146,7 +157,7 @@ As duas regras entram no ratchet da E-2 como regras próprias do harness, cada u
 | Situação | Resultado |
 |---|---|
 | Arquivo no baseline, não tocado | passa |
-| Arquivo no baseline, tocado no PR | depende do F-CF-2 |
+| Arquivo no baseline, tocado no PR | hook e lógica: linha executável alterada reprova, até o arquivo sair do baseline no mesmo PR; componente e página: passa (F-CF-2 ratificado com (a), item CF-1.6) |
 | Teste apagado ou trocado por `vi.mock`, deixando o arquivo sem teste | reprova (entrada nova fora do baseline) |
 | Arquivo renomeado | leva a própria dívida (`renomes` do `comparar`) |
 | Import interno que o gate não resolve | não conta como alcance; a saída lista o total (aviso) |
@@ -161,10 +172,9 @@ linha alterada nem que assere o comportamento. A primeira parte é a fase CF-2; 
 - O job `frontend` do CI roda o vitest com cobertura e publica um `coverage-final.json`; o `harness-diff-coverage`
   baixa o artefato e passa `--my-app`, caminho que o script da E-2 já lê.
 - A conta é por faixa (soma dos arquivos do diff), como no server.
-- As faixas e os pisos dependem do F-CF-3. Nas opções (a) e (b), o front tem duas faixas próprias: `my-app-critico`
-  (os 134 arquivos que casam glob crítico) e `my-app` (o resto), e as linhas do front deixam de somar na faixa
-  `critico` do server. Na opção (c), fica como o código da E-2 está: crítico do front na faixa `critico`, junto do
-  server.
+- Faixas e pisos (F-CF-3 ratificado com (a)): o front tem duas faixas próprias, `my-app-critico` (os 134 arquivos que
+  casam glob crítico), a 90%, e `my-app` (o resto), a 60%; as linhas do front deixam de somar na faixa `critico` do
+  server. As duas ficam em aviso até o dono ver a primeira tabela medida.
 - Arquivo medido do front, alterado e ausente do relatório, reprova, como no server (`semDado`). Para isso o vitest
   lista todo arquivo do escopo, mesmo o que nenhum teste carrega (`coverage.include`).
 - A cobertura só liga com `--coverage`, no CI. O `vitest run` local não muda.
@@ -203,27 +213,33 @@ Cada item é um commit, com o id no título.
      (`node scripts/worktree-deps.mjs`). Sem instalar: `node harness/gates/alcance-front.mjs --listar`.
 5. **CF-1.5 — `diff-coverage.mjs` usa a mesma classificação.** Saem `SO_VISUAL` e `FRONT`; a função `classificar` chama
    `classificarFront`. A linha `PENDENTE` passa a dizer que a presença de teste é cobrada pelo ratchet e que a
-   porcentagem espera o F-CF-1. O código de saída não muda.
+   porcentagem espera a fase CF-2 (F-CF-1). O código de saída não muda.
    - `classificar` hoje recebe só o caminho, e os predicados precisam do texto. O `main` lê do checkout o texto de cada
      arquivo do front que aparece no diff e o entrega ao `medir` num `Map` (caminho → texto); arquivo apagado não
      aparece no lado novo do diff. Nos testes, o `Map` vem em memória.
    - Prova: `cd harness && node --import tsx --test gates/diff-coverage.test.mjs` (o comando do job `harness` do CI), com
      caso novo: `components/ui/Modal.tsx` alterado
      aparece como medido; `types/x.gen.ts` não aparece.
-6. **CF-1.6 — Arquivo antigo tocado (só se o F-CF-2 for ratificado com (a) ou (b)).** `alcance-front.mjs --base <ref>`
-   cruza o diff com o baseline e reprova arquivo do baseline que teve linha executável alterada, nos papéis que o fork
-   definir. Sem resposta ao fork, o item não é implementado e o PR diz isso.
+6. **CF-1.6 — Arquivo antigo tocado (F-CF-2 ratificado com (a)).** `alcance-front.mjs --base <ref>` cruza o diff com
+   o baseline `my-app.sem-teste-direto.json` e reprova hook ou arquivo de lógica do baseline que teve linha executável
+   alterada e continua no baseline. Componente e página do baseline `my-app.sem-alcance-de-teste.json` não são
+   cobrados ao serem tocados: neles, só arquivo novo.
    - "Linha executável", sem mapa de cobertura, é definida pelo texto: linha do lado novo do diff que, tirados os
      comentários, não fica vazia. Linha só de tipo conta (a regra erra para o lado de cobrar).
-   - Prova: teste com diff em memória: linha de comentário alterada não cobra; linha de código alterada cobra; arquivo
-     que saiu do baseline no mesmo PR passa.
+   - Prova: teste com diff em memória: linha de comentário alterada não cobra; linha de código alterada em hook ou
+     lógica cobra; arquivo que saiu do baseline no mesmo PR passa; componente e página do baseline com linha de código
+     alterada passam.
 7. **CF-1.7 — Handoff.** PR na `integration/harness` com a tabela de cada regra (bloqueia ou avisa, baseline inicial,
    comando que prova), a lista `soVisual` declarada e a diferença entre os baselines medidos e os da §2.3.
 
-### Fase CF-2 — porcentagem nas linhas alteradas (bloqueada pelo F-CF-1 e pelo F-CF-3)
+### Fase CF-2 — porcentagem nas linhas alteradas (bloqueada: espera o F-CF-1 se cumprir)
 
-8. **CF-2.1 — Ferramenta.** Entra como o F-CF-1 ratificar. Se for `@vitest/coverage-v8`: `devDependency` do `my-app`
-   na versão exata do vitest (`5.1.1`), com o lockfile.
+Sem "executa". A resposta do dono de 05/12 não autoriza a CF-2 antes de o F-CF-1 se cumprir, nem instalação. Os itens
+abaixo já estão escritos com as opções ratificadas (F-CF-1 (a) e F-CF-3 (a)).
+
+8. **CF-2.1 — Ferramenta.** `@vitest/coverage-v8` é proposta pelo `dependency-auditor` da fase F (F-CF-1 ratificado
+   com (a)); até lá segue não aprovada. Se entrar: `devDependency` do `my-app` na versão exata do vitest (`5.1.1`), com
+   o lockfile.
    - Prova: `npm ls @vitest/coverage-v8` mostra uma versão só, igual à do vitest.
 9. **CF-2.2 — Configuração de cobertura no `my-app/vitest.config.ts`.** Provedor, relatório `json`, `include` igual ao
    escopo do `front-cobertura.json`, desligada por padrão.
@@ -232,12 +248,11 @@ Cada item é um commit, com o id no título.
 10. **CF-2.3 — CI.** O job `frontend` roda com `--coverage` e publica o artefato `coverage-my-app`; o
     `harness-diff-coverage` passa a depender dele e chama o script com `--my-app`.
     - Prova: a execução do PR mostra a linha da faixa `my-app` com numerador e denominador.
-11. **CF-2.4 — Faixas, pisos e ausência de dado.** Depende do F-CF-3; o texto abaixo vale para as opções (a) e (b).
-    Na opção (c), `PISOS` e `classificar` ficam como na E-2, não há `FRONT_BLOQUEIA` e sobra só o caso do arquivo
-    ausente. `PISOS` ganha `my-app-critico` e mantém `my-app`, com os números do
-    F-CF-3; arquivo do front que casa glob crítico vai para `my-app-critico`, e não mais para `critico`. Arquivo medido
-    do front ausente do relatório reprova. Uma constante `FRONT_BLOQUEIA` decide se as duas faixas do front reprovam ou
-    só avisam, e só muda por PR vermelho.
+11. **CF-2.4 — Faixas, pisos e ausência de dado (F-CF-3 ratificado com (a)).** `PISOS` ganha `my-app-critico` (90%)
+    e mantém `my-app` (60%); arquivo do front que casa glob crítico vai para `my-app-critico`, e não mais para
+    `critico`. Arquivo medido do front ausente do relatório reprova. Uma constante `FRONT_BLOQUEIA` decide se as duas
+    faixas do front reprovam ou só avisam; nasce falsa (aviso) e só muda por PR vermelho, depois de o dono ver a
+    primeira tabela medida.
     - Prova: `diff-coverage.test.mjs` com quatro casos: faixa do front abaixo do piso com `FRONT_BLOQUEIA` falso sai 0
       e imprime `AVISO`; com verdadeiro sai 1; arquivo ausente do relatório sai 1; linha descoberta em
       `my-app/features/accounting/**` não altera o numerador nem o denominador da faixa `critico`.
@@ -299,7 +314,7 @@ Baseline no formato da E-2, uma entrada por arquivo:
 | Uso errado | `alcance-front.mjs`: flag desconhecida, `--base` sem ref ou `front-cobertura.json` inválido saem 2 com a linha de uso. `ratchet.mjs` fica como está na E-2: `--base` sem valor ou `--lado` inválido saem 2; ref inexistente lança |
 | Quem pode | Qualquer sessão roda o gate. Baseline maior que o da base só entra por PR vermelho (regra E2 do programa) |
 | Contagem | Uma entrada por arquivo. Arquivo que não está mais no escopo sai do baseline na próxima regravação |
-| Recusa × só imprime | Recusa: as linhas "Bloqueia" da §2.3. Só imprime: imports não resolvidos, folga do baseline e, na CF-2, as faixas do front enquanto `FRONT_BLOQUEIA` for falso (F-CF-3, opções (a) e (b)) |
+| Recusa × só imprime | Recusa: as linhas "Bloqueia" da §2.3. Só imprime: imports não resolvidos, folga do baseline e, na CF-2, as faixas do front enquanto `FRONT_BLOQUEIA` for falso (F-CF-3, opção (a)) |
 | Efeito ao lado | Só `ratchet.mjs --atualizar` escreve baseline; a sessão comita. Na CF-2, o job `frontend` escreve o artefato `coverage-my-app` |
 | Formato gravado | Baselines como em §4.2; artefato `coverage-my-app/coverage-final.json` no formato istanbul que o `linhasCobertas` da E-2 já lê |
 | PR aberto quando o gate liga | Recebe o check ao sincronizar com a base. Arquivo novo dele sem teste reprova, e a sessão dona do PR corrige |
@@ -310,16 +325,21 @@ Baseline no formato da E-2, uma entrada por arquivo:
 
 | Fase | Itens | PR | O que a revisão prova | Comando | Invariantes |
 |---|---|---|---|---|---|
-| CF-1 | CF-1.1 a CF-1.7 | 1 PR na `integration/harness`, depois do #1523 | As exclusões têm predicado; as duas regras reprovam arquivo novo sem teste e teste apagado; `Modal.tsx` deixou de ser "só visual" | `cd harness && node --import tsx --test gates/front-papeis.test.mjs gates/alcance-front.test.mjs gates/diff-coverage.test.mjs` e `node harness/gates/ratchet.mjs --lado my-app` | Nenhum arquivo de `harness/` importa `my-app/`; os baselines das outras regras da E-2 não mudam; o código de saída do `diff-coverage` no server não muda |
-| CF-2 | CF-2.1 a CF-2.6 | 1 PR na `integration/harness`, depois da CF-1 e dos forks | O relatório do front existe no CI; a faixa `my-app` aparece com numerador e denominador; arquivo ausente reprova | `cd harness && node --import tsx --test gates/diff-coverage.test.mjs` e a execução do CI do próprio PR | O `vitest run` local não liga cobertura; a faixa do server não muda de resultado |
+| CF-1 | CF-1.1 a CF-1.7 | 1 PR na `integration/harness`, depois do #1523 | As exclusões têm predicado; as duas regras reprovam arquivo novo sem teste e teste apagado; hook ou lógica do baseline com linha executável tocada reprova, e componente ou página do baseline tocados passam; `Modal.tsx` deixou de ser "só visual" | `cd harness && node --import tsx --test gates/front-papeis.test.mjs gates/alcance-front.test.mjs gates/diff-coverage.test.mjs` e `node harness/gates/ratchet.mjs --lado my-app` | Nenhum arquivo de `harness/` importa `my-app/`; os baselines das outras regras da E-2 não mudam; o código de saída do `diff-coverage` no server não muda |
+| CF-2 | CF-2.1 a CF-2.6 | 1 PR na `integration/harness`, depois da CF-1 e de o F-CF-1 se cumprir; ainda sem "executa" | O relatório do front existe no CI; a faixa `my-app` aparece com numerador e denominador; arquivo ausente reprova | `cd harness && node --import tsx --test gates/diff-coverage.test.mjs` e a execução do CI do próprio PR | O `vitest run` local não liga cobertura; a faixa do server não muda de resultado |
 
 - O gate inteiro roda no CI. A suíte completa do vitest é bloqueada localmente (`FULL_SUITE`), por isso todo comando de
   prova acima é de escopo: teste de unidade do harness ou um arquivo de teste do `my-app`.
 - Cada fase fecha com handoff no item de handoff (CF-1.7 e CF-2.6): PR aberto, tabela no corpo e próximo passo com
   responsável.
-- Sem #1523 mergeado, a CF-1 não começa.
+- A CF-1 tem "executa" do dono (05/12 11:40) e não começa antes de o #1523 entrar na `integration/harness`.
+- A CF-2 não tem "executa": não começa antes de o F-CF-1 se cumprir.
 
-## 6. Forks — RATIFICAÇÃO PENDENTE
+## 6. Forks — RATIFICADOS em 05/12/2026
+
+Dono, 05/12/2026 11:40, chat do Configurador T3: "Aprovar as 4 (Recomendado)" (o executa da CF-1 e os três forks
+abaixo). Cédula: `docs/plano/decisoes/D-2026-12-05-COBERTURA-FRONT-EXECUTA-CF1-E-FORKS.md`. As opções ficam escritas
+como foram propostas.
 
 ### F-CF-1 — Ferramenta para medir linha alterada no front
 
@@ -340,6 +360,9 @@ Baseline no formato da E-2, uma entrada por arquivo:
     código próprio de conversão.
 - **Efeito:** (a) e (b) destravam a CF-2, em momentos diferentes; (c) e (d) mudam o checklist.
 
+**RATIFICADO: (a)** — dono: "Aprovar as 4 (Recomendado)". Registro no turno: "esperar o dependency-auditor da fase F e
+então propor @vitest/coverage-v8 por ele. A dependência segue não aprovada."
+
 ### F-CF-2 — Arquivo antigo sem teste, quando o PR mexe nele
 
 - **Evidência:** §2.3: o baseline nasce com 95 arquivos sem teste direto e 36 sem alcance. O ratchet da E-2 só cobra
@@ -352,6 +375,9 @@ Baseline no formato da E-2, uma entrada por arquivo:
   - (c) Só arquivo novo é cobrado, em todos os papéis. Custo: os 131 arquivos do baseline só ganham teste por
     iniciativa de alguém.
 - **Efeito:** (a) e (b) ligam o item CF-1.6; (c) o retira.
+
+**RATIFICADO: (a)** — dono: "Aprovar as 4 (Recomendado)". Registro no turno: "hook e lógica: tocou linha executável,
+sai do baseline no mesmo PR; componente e página: só arquivo novo."
 
 ### F-CF-3 — Pisos da porcentagem (só vale se a CF-2 existir)
 
@@ -373,6 +399,10 @@ Baseline no formato da E-2, uma entrada por arquivo:
   por papel; a (c) deixa `PISOS` e `classificar` como na E-2. (a) e (b) mudam como o "90% nos críticos" já ratificado é
   somado, e por isso pedem a emenda da §8.
 
+**RATIFICADO: (a)** — dono: "Aprovar as 4 (Recomendado)". Registro no turno: "90% my-app-critico e 60% my-app, em
+faixas próprias do front, em aviso até o dono ver a primeira tabela medida." A frase "depois bloqueiam" da opção não
+é automática: a troca é o PR vermelho que muda `FRONT_BLOQUEIA`, e a resposta do dono não a aprova.
+
 ## 7. Escolhas tomadas (rotina, declaradas)
 
 - As duas regras entram no ratchet da E-2 e bloqueiam desde o primeiro dia, como as outras regras do ratchet: o legado
@@ -389,7 +419,7 @@ Baseline no formato da E-2, uma entrada por arquivo:
   #1523 (na caixa: `L-20261205-121518-4219`):
   - linhas 314–315: trocar "60% no `my-app` fora de componente só visual. Esse 'só visual' é definido por glob e
     declarado no PR" por uma remissão a este BRIEF;
-  - linha 314, se o F-CF-3 for (a) ou (b): dizer que o "90% nos críticos" do front é somado numa faixa própria, e não
+  - linha 314 (F-CF-3 ratificado com (a)): dizer que o "90% nos críticos" do front é somado numa faixa própria, e não
     junto do server;
   - tabela de write-set por fase (linha 792): a linha da E-2 não cobre `harness/gates/front-*` nem
     `my-app/vitest.config.ts`.
