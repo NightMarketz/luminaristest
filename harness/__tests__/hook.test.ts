@@ -738,6 +738,32 @@ test('3c2a e 5213: com envelope, nada grava em .git e nenhum comando roda num re
   assert.equal(escreve('.git/config'), null);
 });
 
+test('3c2a (revisão 1): com envelope, o marcador que torna a pasta repositório (HEAD, .git) não é criado, nem na linha que roda o git ali', () => {
+  // como na sonda do revisor: objects/, refs/ e config gravados antes (passam), o HEAD criado na própria linha
+  const z = join(raiz, 'harness', 'z');
+  for (const d of ['objects', 'refs']) mkdirSync(join(z, d), { recursive: true });
+  for (const rel of ['harness/z/objects/a', 'harness/z/refs/a', 'harness/z/config']) assert.equal(escreve(rel, IMPL), null, rel);
+  writeFileSync(join(z, 'config'), '[core]\n');
+  const linhas = ['git log -1 --format=%H > harness/z/HEAD && git -C harness/z status',
+    'git log -1 --format=%H > harness/z/HEAD; cd harness/z; git fetch origin',
+    'git show HEAD:harness/h > harness/z/HEAD && cd harness/z && git show',
+    'cat harness/h >> harness/z/head; git -C harness/z status', 'git log > harness/z/HEAD. && git -C harness/z status',
+    'git log > "harness/z/HEAD::$DATA" && git -C harness/z status', 'git diff --output=harness/z/HEAD && git -C harness/z status',
+    'git log > harness/z/.git && git -C harness/z status', 'git log > harness/z/.GIT. && cd harness/z && git status'];
+  // o `::$DATA` no redirecionamento já para no `$`
+  for (const command of linhas) assert.match(bash(command, IMPL) ?? '', /HEAD, que torna a pasta|dentro de um \.git|variável/, command);
+  assert.match(escreve('harness/z/HEAD::$DATA', IMPL) ?? '', /HEAD, que torna a pasta/);
+  for (const rel of ['harness/z/HEAD', 'harness/z/head', 'harness/z/HEAD.', 'harness/z/HEAD ', 'harness\\z\\HEAD',
+    'harness/novo/HEAD', 'harness/z/.git', 'harness/z/.Git']) {
+    assert.match(escreve(rel, IMPL) ?? '', /HEAD, que torna a pasta|dentro de um \.git/, rel);
+  }
+  // nome parecido não é marcador; sem envelope a regra não vale
+  for (const rel of ['harness/z/HEADER.md', 'harness/z/head.ts', 'harness/z/ORIG_HEAD.txt']) assert.equal(escreve(rel, IMPL), null, rel);
+  assert.equal(escreve('harness/z/HEAD'), null);
+  // a pasta sem HEAD não é repositório: o git dela é o da worktree
+  assert.equal(bash('git -C harness/z status', IMPL), null);
+});
+
 test('3c2a (revisão 1): com envelope, cd e pushd só levam a um diretório que o texto resolve; CDPATH deixa o nome relativo desconhecido', () => {
   // builtins na allowlist do teste, para o caso chegar ao git que roda no diretório que o cd escolheu
   const impl = paths.papeis.implementador;

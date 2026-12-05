@@ -6,7 +6,10 @@
 //   - valem sempre: caminho de segredo (escrita, `Read`, `Grep` e argumento de shell), comando barrado (D3) e `.harness/entrada.json` (quem grava é o motor);
 //   - valem só com o Input Envelope da sessão (`<raiz>/.harness/entrada.json`): `allowed_paths`/`forbidden_paths` na
 //     escrita e a allowlist de shell do papel (`harness/paths.json`). Também com envelope: nada grava dentro de um `.git`
-//     (Write, redirecionamento, arquivo que o git grava) e nenhum comando roda numa pasta que o disco mostra ser outro
+//     nem cria um arquivo `.git` (gitdir:) ou `HEAD` em pasta nenhuma (Write, redirecionamento, arquivo que o git grava),
+//     o que fecha por construção a pasta que vira repositório na mesma linha que roda o git nela; pelo código de
+//     ferramenta permitida (`node -e`, abaixo) a sessão cria o que quiser e roda o git onde quiser, com ou sem
+//     repositório aninhado. Nenhum comando roda numa pasta que o disco mostra ser outro
 //     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`).
 //     Diretório conhecido é só o que o texto resolve (`mudarDiretorio`): `cd`/`pushd` com um destino literal; sem
 //     destino, `-`, `~`, variável, pilha do pushd e, no bash com CDPATH (na linha ou herdado) ou `shopt`, o nome
@@ -155,6 +158,12 @@ function decidirEscrita(bruto, ctx) {
   if (rels.some((r) => r === null)) return `${bruto} está fora da worktree`;
   // L-20261204-164712-5213 e L-20261204-182508-3c2a: config e hooks de um `.git` são programa que o git roda
   if (rels.some(dentroDeGit)) return `${bruto} fica dentro de um .git (config e hooks que o git executa): com envelope a sessão não grava ali`;
+  // revisão 1 do #1524: o `.git` (pasta ou arquivo `gitdir:`) cai acima; o outro marcador sem o qual o git não trata uma
+  // pasta como repositório é o `HEAD` (repositório nu: HEAD, objects/ e refs/). Barrado em qualquer pasta, sem olhar o
+  // disco, porque objects/ e refs/ podem vir na mesma linha que roda o git ali
+  if (rels.some((r) => r !== null && r.split('/').pop().toLowerCase() === 'head')) {
+    return `${bruto} é um HEAD, que torna a pasta um repositório git (config e hooks que o hook não lê): com envelope a sessão não cria`;
+  }
   const papel = ctx.paths.papeis[envelope.role];
   if (!papel) return `o papel "${envelope.role}" não tem entrada em harness/paths.json: não escreve`;
   const expandir = (globs) => globs.flatMap((g) => (g === '<allowed_paths>' ? envelope.allowed_paths
