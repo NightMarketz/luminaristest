@@ -399,8 +399,11 @@ function contaComNome(e) {
 function releNoTexto(t) {
   for (const m of t.matchAll(/\$\(\((.*?)\)\)/gs)) if (contaComNome(m[1])) return 'conta com nome';
   for (const m of t.matchAll(/\$\[(.*?)\]/gs)) if (contaComNome(m[1])) return 'conta `$[…]` com nome';
-  for (const m of t.matchAll(/\$\{#?[A-Za-z_]\w*\[([^\]]*)\]/g)) if (contaComNome(m[1])) return 'subscrito com nome';
-  for (const m of t.matchAll(/\$\{[A-Za-z_]\w*:(?![-=?+])([^}]*)\}/g)) if (contaComNome(m[1])) return '`${v:x}`';
+  for (const m of t.matchAll(/\$\{[#!]?[A-Za-z_]\w*\[([^\]]*)\]/g)) if (contaComNome(m[1])) return 'subscrito com nome';
+  // corte (posição ou tamanho) em qualquer parâmetro: nome, `!nome`, elemento de vetor, posicional e especial
+  for (const m of t.matchAll(/\$\{!?(?:[A-Za-z_]\w*(?:\[[^\]]*\])?|\d+|[@*#?$!_0-]):(?![-=?+])([^}]*)\}/g)) {
+    if (contaComNome(m[1])) return '`${v:x}`';
+  }
   if (/\$\{!(?:[A-Za-z_]\w*|\d+)\}/.test(t) || /\$\{[A-Za-z_]\w*@P\}/.test(t)) return '`${!x}`/`${x@P}`';
   return null;
 }

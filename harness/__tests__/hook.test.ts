@@ -1621,6 +1621,20 @@ test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só �
   }
 });
 
+test('E-1 passagens (df71, conserto final do #1529): A1 corte em qualquer parâmetro relê o nome', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  for (const u of ['echo ${1:x}', 'echo ${10:x}', 'echo ${a[0]:x}', 'echo ${a[@]:x}', 'echo ${a[*]:x}', 'echo ${@:x}',
+    'echo "${*:x}"', 'echo ${@:1:x}', 'echo ${!v:x}', 'echo ${#:x}', 'echo ${?:x}', 'echo ${$:x}', 'echo ${0:x}']) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(X + u, env), null, `${u} ${env ? 'com' : 'sem'}`);
+  }
+  // padrão (`:-`, `:=`, `:?`, `:+`) não é corte
+  assert.equal(bash(X + 'echo "${1:-a}" "${x:+b}"'), null);
+});
+
+test('E-1 passagens (df71, conserto final do #1529): A2 `${!a[x]}` relê o subscrito', () => {
+  for (const env of [null, IMPL]) assert.notEqual(bash(`x='a[$(${RESET})]'; echo \${!a[x]}`, env), null);
+});
+
 test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
   const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index'),
     b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),
