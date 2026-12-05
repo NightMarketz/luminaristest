@@ -108,8 +108,9 @@ test('implementador: fora de allowed_paths, de forbidden_paths ou da allowlist, 
   assert.ok(usar('MultiEdit', { file_path: 'server/a.ts' }, IMPL));
   assert.ok(usar('NotebookEdit', { notebook_path: 'server/a.ipynb' }, IMPL));
   assert.ok(usar('Write', {}, IMPL));
-  // A allowlist do D3 é literal: `ls`, `cd`, `cat` e `gh` não estão nela.
-  for (const command of ['ls', 'cd harness && npx tsc --noEmit', 'git fetch origin', 'gh pr view 1', 'python x.py']) {
+  // A allowlist do D3 é literal: o que não está nela é barrado, mesmo vizinho do que está.
+  for (const command of ['python x.py', 'git restore a.ts', 'gh api repos/x/y', 'gh pr checkout 1', 'gh pr comment 1 -b x',
+    'gh -R dono/repo pr view 1', 'head a.ts', 'Get-Content a.ts']) {
     assert.match(bash(command, IMPL) ?? '', /allowlist/, command);
   }
   assert.match(bash(`git push origin outra`, IMPL) ?? '', /própria sessão/);
@@ -274,9 +275,9 @@ test('com envelope o git que o BRIEF dá ao implementador continua passando', ()
     assert.equal(bash(command, IMPL), null, command);
   }
   assert.equal(pwsh("git commit -m @'\n[harness] x\n'@", IMPL), null);
-  // pregado como estava: `fetch` não está na allowlist do papel, e a substituição passa pela allowlist
-  assert.match(bash('git fetch origin', IMPL) ?? '', /allowlist/);
-  assert.match(bash("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"", IMPL) ?? '', /allowlist/);
+  // a substituição passa pela allowlist: `cat` entrou nela (58ef), `head` não
+  assert.equal(bash("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"", IMPL), null);
+  assert.match(bash('git commit -m "$(head -1 harness/msg.txt)"', IMPL) ?? '', /allowlist/);
 });
 
 test('sem envelope o git comum continua passando', () => {
@@ -626,7 +627,7 @@ test('como processo: 0 segue, 2 bloqueia com motivo, e falha interna também sai
   writeFileSync(entrada, JSON.stringify(IMPL));
   assert.equal(rodar(arquivo('harness/a.ts')).status, 0);
   assert.equal(rodar(arquivo('server/src/a.ts')).status, 2);
-  assert.equal(rodar(comando('ls')).status, 2);
+  assert.equal(rodar(comando('python x.py')).status, 2);
   writeFileSync(entrada, '{');
   assert.equal(rodar(comando('git status')).status, 2);
   writeFileSync(entrada, '{"role":"implementador"}');
@@ -742,5 +743,81 @@ test('02a4: com envelope, npx playwright (rotina de verificar sites) entra no co
   }
   for (const command of ['npx -p typescript tsc --noEmit', 'npx @playwright/test test', 'npx playwright-core screenshot x y']) {
     assert.match(bash(command, IMPL) ?? '', /conjunto fechado/, command);
+  }
+});
+
+test('58ef: com envelope, cd/ls/cat, git show/fetch e gh pr create|view|checks|diff entram na allowlist, cada um com opções fechadas', () => {
+  // a rotina do implementador (ler, conferir o PR, abrir o PR em draft) passa
+  const passam = ['cd harness && npx tsc --noEmit', 'cd harness/../harness', 'ls', 'ls -la harness', 'ls --color=never -R harness',
+    'cat harness/paths.json', 'cat -n harness/a.ts', 'cat my-app/.env.example', 'git show HEAD', 'git show --stat HEAD~1',
+    'git show HEAD:harness/paths.json', 'git fetch origin', 'git fetch -q origin main', 'git fetch --prune --depth 1 origin',
+    'git fetch --all', 'gh pr view 1524', 'gh pr view 1524 --json title,state -q .state', 'gh pr checks 1524 --json name,state',
+    'gh pr diff 1524 --name-only', 'gh pr create --draft --base integration/harness --title "[harness] x" --body-file corpo.md',
+    'gh pr create -d -B main -t "x" -b "y"', 'gh pr create -dB main -tTítulo -b y',
+    `git commit -m "$(cat <<'EOF'\nlinha\nEOF\n)"`, 'gh pr create -d -t x --body "$(cat <<\'EOF\'\ncorpo\nEOF\n)"',
+    'GH_PAGER=cat gh pr diff 1', 'GH_PAGER= gh pr view 1'];
+  for (const command of passam) assert.equal(bash(command, IMPL), null, command);
+  for (const command of ['cd harness; ls -Force', 'cat -Path harness/a.ts -TotalCount 5', 'ls -Recurse harness']) {
+    assert.equal(pwsh(command, IMPL), null, command);
+  }
+
+  const barrados: [string, RegExp][] = [
+    // opção fora da lista: abre navegador, editor, grava arquivo, roda programa
+    ['gh pr view 1 --web', /gh pr view "--web" é barrado/],
+    ['gh pr view 1 -w', /-w fora da lista/],
+    ['gh pr create -dw', /-w fora da lista/],
+    ['gh pr create --editor', /fora da lista/],
+    ['gh pr create -e', /fora da lista/],
+    ['gh pr create --recover x.json', /fora da lista/],
+    ['gh pr create --web=true', /fora da lista/],
+    ['gh pr view "$X"', /argumento em variável/],
+    ['gh pr view -- "$X"', /argumento em variável/],
+    ['git show --output=harness/a.txt HEAD', /git show "--output=harness\/a.txt" é barrado/],
+    ['git show --ext-diff HEAD', /fora da lista/],
+    ['git show --textconv HEAD', /fora da lista/],
+    ['git show HEAD:server/.env', /segredo/],
+    ['git fetch --upload-pack=x origin', /fora da lista/],
+    ['git fetch --recurse-submodules origin', /fora da lista/],
+    ['git fetch -f origin main:main', /-f fora da lista/],
+    ['git fetch "ext::sh -c x"', /nome de um remoto/],
+    ['git fetch https://exemplo.invalid/x.git', /nome de um remoto/],
+    ['git fetch origin main:main', /refspec que grava ref local/],
+    ['git fetch origin +main:refs/heads/x', /refspec que grava ref local/],
+    // cat/ls: argumento que o hook não lê, opção fora da lista e segredo em qualquer grafia
+    ['cat "$f"', /argumento em variável ou expansão/],
+    ['cat $(ls)', /variável ou expansão|variável ou substituição/],
+    ['cat server/.e*', /segredo/],
+    ['cat server/.[e]nv', /segredo/],
+    ['cat < server/.env', /segredo/],
+    ['cat server/.env', /segredo/],
+    ['ls --hyperlink=x', /opção fora da lista/],
+    ['cd -X harness', /opção fora da lista/],
+    // ambiente que muda o que o gh roda ou de onde lê a config
+    ['GH_PAGER=less gh pr diff 1', /GH_PAGER: muda o que o gh executa/],
+    ['GH_BROWSER=x gh pr view 1', /GH_BROWSER/],
+    ['BROWSER=x gh pr view 1', /BROWSER/],
+    ['GH_EDITOR=vim gh pr create', /GH_EDITOR/],
+    ['export GH_CONFIG_DIR=/tmp/x; gh pr view 1', /GH_CONFIG_DIR/],
+    ['GH_PATH=./x gh pr view 1', /GH_PATH/],
+    ['APPDATA=. gh pr view 1', /APPDATA/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command, IMPL) ?? '', motivo, command);
+  assert.match(pwsh('cat -Stream x harness/a.ts', IMPL) ?? '', /opção fora da lista/);
+  assert.match(pwsh('$env:GH_PAGER = "less"; gh pr view 1', IMPL) ?? '', /GH_PAGER/);
+
+  // `cat` de link que leva ao segredo: o caminho real é conferido, como no Read
+  const link = join(raiz, 'harness', 'atalho');
+  mkdirSync(join(raiz, 'server'), { recursive: true });
+  writeFileSync(join(raiz, 'server', '.env'), 'X=1\n');
+  try {
+    symlinkSync(join(raiz, 'server', '.env'), link, 'file');
+  } catch {
+    // sem privilégio de link simbólico (Windows sem modo de desenvolvedor): o caso não roda aqui
+  }
+  if (existsSync(link)) assert.match(bash('cat harness/atalho', IMPL) ?? '', /leva a caminho de segredo/);
+
+  // sem envelope as opções não são conferidas (só D1/D3)
+  for (const command of ['gh pr view 1 --web', 'git fetch --recurse-submodules origin', 'ls --hyperlink=x']) {
+    assert.equal(bash(command), null, command);
   }
 });

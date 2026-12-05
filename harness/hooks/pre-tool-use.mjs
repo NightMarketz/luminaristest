@@ -9,7 +9,10 @@
 //     (Write, redirecionamento, arquivo que o git grava) e nenhum comando roda numa pasta que o disco mostra ser outro
 //     repositório (`.git` próprio ou repositório nu), fora da worktree ou num diretório desconhecido (`outroRepositorio`).
 //     O nome curto 8.3 (`GIT~1`) só é pego quando a pasta existe e o `real` devolve o nome longo; não foi medido aqui
-//     (o volume desta máquina não gera nome curto).
+//     (o volume desta máquina não gera nome curto). `cd`/`ls`/`cat`, `git show`/`fetch` e `gh pr create|view|checks|diff`
+//     levam só as opções da sua lista (`OPCOES_DE_LEITOR`, `TABELA_DO_GIT`, `OPCOES_DO_GH`); o ambiente que troca o pager,
+//     o navegador, o editor ou a pasta de config do gh é barrado. Não pega: `pager`/`browser` gravados antes na config do
+//     gh do usuário (fora da worktree, a sessão com envelope não grava lá).
 //
 // É trava contra engano e atalho, não é sandbox. Com envelope, o `npx` (e `bunx`, `npm exec`, `pnpm dlx`) só roda pacote
 // de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
@@ -750,6 +753,13 @@ const OPCAO_INERTE_DO_NODE = /^--(?:max-old-space-size|max-semi-space-size|stack
 /** Pastas de estado e caixa do motor: trocadas, o `envelope --gravar` monta o envelope de um estado forjado. */
 const ENV_DO_MOTOR = /^LUMINARIS_\w*_DIR$/i;
 
+/**
+ * O que o `gh` roda ou de onde lê a config (`gh help environment`): pager, navegador, editor, a pasta da config (que traz
+ * `pager`, `browser` e `editor`) e o caminho do próprio gh que as extensões chamam. `%APPDATA%` é a pasta da config no
+ * Windows. `EDITOR`, `VISUAL`, `PAGER`, `HOME` e `XDG_CONFIG_HOME` já são barrados pela regra do git.
+ */
+const ENV_DO_GH = /^(?:GH_(?:PAGER|BROWSER|EDITOR|CONFIG_DIR|PATH)|BROWSER|APPDATA)$/i;
+
 /** Trocam de onde o git lê a config global (`~/.gitconfig`, `$XDG_CONFIG_HOME/git/config`). */
 const ENV_DA_CONFIG_GLOBAL = /^(?:HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|XDG_CONFIG_HOME)$/i;
 
@@ -767,6 +777,10 @@ function ambiente(nome, valor, st) {
     return v === null || fora.length
       ? `com envelope, NODE_OPTIONS só leva opção de memória e aviso; ${fora[0] ?? 'expressão'} pode carregar código: barrado`
       : null;
+  }
+  if (st.ctx.envelope && ENV_DO_GH.test(nome)) {
+    const inerte = (/^GH_PAGER$/i.test(nome) && PAGER_INERTE.includes(v)) || (/^GH_EDITOR$/i.test(nome) && EDITOR_INERTE.includes(v));
+    return inerte ? null : `com envelope a sessão não define ${nome}: muda o que o gh executa ou de onde ele lê a config`;
   }
   if (st.ctx.envelope) {
     const inerte = ENV_INERTE_DO_GIT.test(nome)
@@ -1061,7 +1075,14 @@ const TABELA_DO_GIT = {
     longas: nomes('set-upstream quiet verbose dry-run porcelain progress no-progress force-with-lease force-if-includes '
       + 'force delete atomic thin no-thin'),
   },
+  // sem `--upload-pack`, `--recurse-submodules`, `--force`, `--update-head-ok`; o remoto e o refspec são conferidos abaixo
+  fetch: {
+    curtas: 'qvptn', grudadas: '', separadas: 'j', comValor: nomes('depth jobs'),
+    longas: nomes('quiet verbose prune no-prune tags no-tags all dry-run progress no-progress depth jobs'),
+  },
 };
+// `git show` lê como o `git log -p`: a mesma tabela barra `--output`, `--ext-diff` e `--textconv`
+TABELA_DO_GIT.show = TABELA_DO_GIT.log;
 
 function foraDaTabela(sub, resto) {
   const regra = Object.hasOwn(TABELA_DO_GIT, sub) ? TABELA_DO_GIT[sub] : null;
@@ -1090,9 +1111,94 @@ function foraDaTabela(sub, resto) {
     k++;
     if (ws[k]?.din && !ws[k].aspas) return barra(ws[k], 'valor em variável sem aspas pode virar opção');
   }
-  if (sub !== 'push') return null;
-  const remoto = posicionais(resto)[0];
-  return remoto && !/^\w[\w.-]*$/.test(remoto.t) ? barra(remoto, 'o destino tem de ser o nome de um remoto') : null;
+  if (sub !== 'push' && sub !== 'fetch') return null;
+  const [remoto, ...refspecs] = posicionais(resto, new Set(['--depth', '--jobs', '-j']));
+  if (remoto && !/^\w[\w.-]*$/.test(remoto.t)) return barra(remoto, 'o destino tem de ser o nome de um remoto');
+  // `git fetch origin main:main` ou `+x:y` grava ref local; o fetch só traz para as refs do remoto
+  const grava = sub === 'fetch' ? refspecs.find((w) => w.t.includes(':') || w.t.startsWith('+')) : undefined;
+  return grava ? barra(grava, 'refspec que grava ref local') : null;
+}
+
+/**
+ * Com envelope, o `gh pr …` da allowlist só leva as opções da sua linha (L-20261204-58ef). Fica de fora o que abre
+ * navegador ou editor (`-w/--web`, `-e/--editor`), o que lê arquivo de recuperação (`--recover`) e o que ainda não existe.
+ * Argumento em variável fora do valor de uma opção pode virar opção (o pflag lê `"--web"` com aspas): barrado.
+ */
+const OPCOES_DO_GH = {
+  create: {
+    comValor: nomes('-t --title -b --body -F --body-file -B --base -H --head -l --label -r --reviewer -a --assignee '
+      + '-m --milestone -p --project -T --template'),
+    sem: nomes('-d --draft -f --fill --fill-first --fill-verbose --dry-run --no-maintainer-edit'),
+  },
+  view: { comValor: nomes('--json -q --jq -t --template'), sem: nomes('-c --comments') },
+  checks: { comValor: nomes('--json -q --jq -t --template -i --interval'), sem: nomes('--watch --required --fail-fast') },
+  diff: { comValor: nomes('--color'), sem: nomes('--name-only --patch') },
+};
+const COM_VALOR_GLOBAL_DO_GH = nomes('-R --repo');
+
+function ghComEnvelope(args, p) {
+  const regra = p[0]?.t === 'pr' && Object.hasOwn(OPCOES_DO_GH, p[1]?.t) ? OPCOES_DO_GH[p[1].t] : null;
+  if (!regra) return null; // fora da linha: quem barra é a allowlist do papel
+  const barra = (w, porque) => `com envelope, gh pr ${p[1].t} "${w.t}" é barrado: ${porque}`;
+  const comValor = (o) => regra.comValor.has(o) || COM_VALOR_GLOBAL_DO_GH.has(o);
+  for (let k = 0; k < args.length; k++) {
+    const w = args[k];
+    if (w.t === '--') {
+      const din = args.slice(k + 1).find((x) => x.din);
+      return din ? barra(din, 'argumento em variável') : null;
+    }
+    if (w.din) return barra(w, 'argumento em variável pode virar opção');
+    if (!w.t.startsWith('-') || w.t === '-') continue;
+    const nome = w.t.split('=')[0];
+    if (w.t.startsWith('--')) {
+      if (comValor(nome)) { if (!w.t.includes('=')) k++; continue; }
+      if (regra.sem.has(nome) && !w.t.includes('=')) continue;
+      return barra(w, 'opção fora da lista do subcomando');
+    }
+    // curtas do pflag: `-dR x`, `-tTítulo` (valor colado) ou `-d`
+    let consome = false;
+    for (let j = 1; j < w.t.length; j++) {
+      const o = `-${w.t[j]}`;
+      if (regra.sem.has(o)) continue;
+      if (comValor(o)) { consome = j === w.t.length - 1; break; }
+      return barra(w, `${o} fora da lista do subcomando`);
+    }
+    if (consome) k++;
+  }
+  return null;
+}
+
+/**
+ * Com envelope, `cd`, `ls` e `cat` da allowlist (L-20261204-58ef): opção só da lista fechada de cada um e nenhum argumento
+ * em variável (`cat "$f"` lê o que o hook não viu). O `cat` lê como o Read: o caminho real do link também é conferido.
+ */
+const OPCOES_DE_LEITOR = {
+  bash: {
+    cd: /^-[LPe@]+$/,
+    ls: /^-[1aAbBcCdfFgGhHiklLmnNopqQrRsStuUvwxXZ]+$|^--(?:all|almost-all|human-readable|recursive|reverse|size|directory|classify|inode|numeric-uid-gid|no-group|dereference|si|group-directories-first|full-time|color(?:=(?:auto|always|never))?|sort=(?:none|size|time|version|extension|name)|time-style=[\w+%:-]+|format=(?:long|single-column|across|commas|verbose|horizontal|vertical))$/,
+    cat: /^-[AbeEnstTuv]+$|^--(?:show-all|number-nonblank|show-ends|number|squeeze-blank|show-tabs|show-nonprinting)$/,
+  },
+  // PowerShell: `cd`, `ls` e `cat` são Set-Location, Get-ChildItem e Get-Content
+  pwsh: {
+    cd: /^-(?:path|literalpath)$/i,
+    ls: /^-(?:path|literalpath|recurse|force|name|directory|file|hidden|depth|filter|include|exclude)$/i,
+    cat: /^-(?:path|literalpath|totalcount|head|first|tail|last|raw|encoding)$/i,
+  },
+};
+
+function leitorComEnvelope(prog, args, st) {
+  const opcoes = (OPCOES_DE_LEITOR[st.dialeto] ?? OPCOES_DE_LEITOR.bash)[prog];
+  for (const w of args) {
+    if (w.din) return `com envelope, ${prog} "${w.t}" é barrado: argumento em variável ou expansão que o hook não lê`;
+    if (w.t.startsWith('-') && w.t !== '-' && w.t !== '--' && !opcoes.test(w.t)) {
+      return `com envelope, ${prog} "${w.t}" é barrado: opção fora da lista do comando`;
+    }
+    if (prog === 'cat' && !w.t.startsWith('-') && st.cwd !== null) {
+      const abs = normalizar(w.t, st.cwd);
+      if (ehSegredo(real(abs), st.ctx.paths)) return `"${w.t}" leva a caminho de segredo (D1)`;
+    }
+  }
+  return null;
 }
 
 const NPM_INSTALL = new Set(['install', 'i', 'in', 'ins', 'inst', 'insta', 'instal', 'isnt', 'isnta', 'isntal', 'isntall', 'add']);
@@ -1361,8 +1467,10 @@ function executar(ws, st, redirs = []) {
   if (prog === 'gh') {
     const p = posicionais(args, new Set(['-R', '--repo']));
     if (p.slice(0, 2).some((w) => w.din)) return 'subcomando do gh em variável: o hook não consegue conferir';
-    return p[0]?.t === 'pr' && p[1]?.t === 'merge' ? 'gh pr merge é barrado (D3)' : null;
+    if (p[0]?.t === 'pr' && p[1]?.t === 'merge') return 'gh pr merge é barrado (D3)';
+    return st.ctx.envelope ? ghComEnvelope(args, p) : null;
   }
+  if (st.ctx.envelope && ['cd', 'ls', 'cat'].includes(prog)) return leitorComEnvelope(prog, args, st);
   if (prog === 'npm') return npm(args, st);
   if (prog === 'prisma') {
     const p = posicionais(args, new Set(['--schema', '--config']));
