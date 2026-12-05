@@ -1645,6 +1645,21 @@ test('E-1 passagens (df71, conserto final do #1529): A3 nome montado no declare/
   for (const u of ['declare y=1', 'export FOO=1', `local z='$(${RESET})'`]) assert.equal(bash(u), null, u);
 });
 
+test('E-1 passagens (df71, conserto final do #1529): A4 atribuição a variável inteira é conta', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  const usos = ['RANDOM=x', 'RANDOM=$x', 'RANDOM+=x', 'OPTIND=x', 'SRANDOM=x', 'HISTCMD=x', 'for RANDOM in x; do :; done',
+    'read RANDOM <<< x', 'printf -v RANDOM x'];
+  for (const u of usos) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(X + u, env), null, `${u} ${env ? 'com' : 'sem'}`);
+    // com envelope, valor que não é número literal é recusado mesmo sem texto guardado
+    assert.notEqual(bash(u, IMPL), null, `${u} com, sozinho`);
+  }
+  const passa = 'OPTIND=1; RANDOM=42; SECONDS=0';
+  for (const command of [passa, `${passa}; git commit -m 'nunca \`git reset --hard\`'`]) {
+    for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+});
+
 test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
   const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index'),
     b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),

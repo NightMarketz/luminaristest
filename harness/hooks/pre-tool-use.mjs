@@ -2852,22 +2852,38 @@ const NOME_SIMPLES = /^[A-Za-z_]\w*$/;
 function lugarQueRele(palavras) {
   const i = indiceDaCabeca(palavras);
   const cabeca = palavras[i];
+  const inteira = palavras.slice(0, i).find(atribuiContaInteira);
+  if (inteira) return `atribuição a variável inteira (\`${inteira.t.split(/\+?=/)[0]}\`)`;
   if (!cabeca || cabeca.din) return null;
   const nome = nomeDe(cabeca.t);
   const args = palavras.slice(i + 1);
   if (nome === 'let' || nome === 'eval') return `\`${nome}\``;
+  if (nome === 'for' && args[0] && !args[0].aspas && INTEIRAS.test(args[0].t)) return `\`for\` em variável inteira`;
   if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(nome)) {
     if (nome !== 'export' && args.some((w) => /^-[A-Za-z]*[in]/.test(w.t))) return `\`${nome} -i/-n\``;
     if (args.some((w) => /^[A-Za-z_]\w*\[/.test(w.t))) return `subscrito no \`${nome}\``;
     // nome que não é simples (vem de expansão, `"$x=1"`): o bash relê o nome como `printf -v "$x"`
     if (args.some((w) => !/^-/.test(w.t) && !NOME_SIMPLES.test(w.t.split(/\+?=/)[0]))) return `nome montado no \`${nome}\``;
+    const decl = args.find(atribuiContaInteira);
+    if (decl) return `atribuição a variável inteira no \`${nome}\``;
   }
   if (nome === '[[' && args.some((w) => !w.aspas && CONTA_DO_COLCHETE.has(w.t))) return 'conta no `[[`';
   if (nome === 'shift' && args.some((w) => contaComNome(w.t))) return 'conta do `shift`';
   if (nome === 'wait' && args.some((w) => /^-\w*p/.test(w.t))) return '`wait -p`';
   if (nome === 'unset' && args.some((w) => !w.t.startsWith('-') && !NOME_SIMPLES.test(w.t))) return '`unset` com subscrito';
-  const relido = argumentosRelidos(nome, args)?.find((w) => !NOME_SIMPLES.test(w.t.replace(/^-v(?=.)/, '')));
-  return relido ? `nome com subscrito no \`${nome}\`` : null;
+  const relido = argumentosRelidos(nome, args)?.find((w) => {
+    const t = w.t.replace(/^-v(?=.)/, '');
+    return !NOME_SIMPLES.test(t) || (nome !== 'test' && nome !== '[' && nome !== '[[' && INTEIRAS.test(t));
+  });
+  return relido ? `nome com subscrito ou variável inteira no \`${nome}\`` : null;
+}
+
+// variáveis que o bash trata como inteiras (`declare -pi` de um bash limpo): atribuir a elas é uma conta
+const INTEIRAS = /^(?:RANDOM|SRANDOM|OPTIND|HISTCMD|BASHPID|EUID|PPID|UID)$/;
+/** `RANDOM=x`, `OPTIND+=$y`: atribuição a variável inteira com valor que não é número literal. */
+function atribuiContaInteira(w) {
+  const m = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(w.t);
+  return Boolean(m && INTEIRAS.test(m[1]) && !/^\d+$/.test(m[2]));
 }
 
 /** Trechos entre aspas simples (posição no texto) das palavras que o bash não relê (fora de `palavrasQueReavaliam`). */
@@ -2899,6 +2915,14 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   // com envelope, `${` só na forma sem conta, no texto cru (aspa dupla, comentário e heredoc inclusive); fora só o miolo
   // de aspa simples de argumento comum, que o bash não expande nem relê (`node -e '…${a[0]}…'`)
   if (dialeto === 'bash' && st.ctx.envelope) {
+    // atribuição a variável inteira (`RANDOM=x`, `declare OPTIND=$y`) é conta: com envelope só com número literal
+    for (const it of itens) {
+      if (!it.palavras) continue;
+      const i = indiceDaCabeca(it.palavras);
+      const decl = ['declare', 'typeset', 'local', 'export', 'readonly'].includes(nomeDe(it.palavras[i]?.t ?? ''));
+      const w = [...it.palavras.slice(0, i), ...(decl ? it.palavras.slice(i + 1) : [])].find(atribuiContaInteira);
+      if (w) return `com envelope, \`${w.t.slice(0, 30)}\` não é aceito: atribuir a variável inteira (RANDOM, OPTIND…) é uma conta; só número literal`;
+    }
     let cru = texto;
     for (const [a, b] of trechosLiterais(itens)) cru = cru.slice(0, a + 1) + ' '.repeat(b - a - 1) + cru.slice(b);
     for (const t of [cru, cru.replace(/\\\r?\n/g, '')]) {
