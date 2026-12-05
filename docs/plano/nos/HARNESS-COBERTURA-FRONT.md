@@ -42,7 +42,8 @@ front imprime `PENDENTE`). Programa: `docs/operating-manual/HARNESS-LINHA-DETERM
   `@vitest/coverage-v8` por ele.
 - **F-CF-2:** arquivo antigo sem teste, quando o PR mexe nele. Recomendada: hook e lógica saem do baseline ao serem
   tocados; componente e página, só arquivo novo.
-- **F-CF-3:** pisos da porcentagem. Recomendada: 60% único, em aviso até a primeira medição.
+- **F-CF-3:** pisos da porcentagem. Recomendada: duas faixas próprias do front, 90% nos 134 arquivos críticos e 60%
+  no resto, as duas em aviso até a primeira medição.
 
 ## Ordem
 

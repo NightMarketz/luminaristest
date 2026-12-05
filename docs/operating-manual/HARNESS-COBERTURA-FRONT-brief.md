@@ -63,7 +63,8 @@ Três arquivos de `types/` têm valor de runtime e entram como lógica: `Role.ts
 recorte `FRONT` da E-2 deixa `types/` inteiro de fora.
 
 Dezoito hooks, dezesseis arquivos de lógica e 25 componentes só aparecem em teste como alvo de `vi.mock`: a contagem
-ingênua de imports os daria como testados (328 arquivos com teste direto; sem os substituídos e sem `import type`, 259).
+ingênua de imports os daria como testados. Numa medição anterior, com um recorte de 557 arquivos, contar `vi.mock` e
+`import type` como teste dava 328 arquivos com teste direto; sem eles, 260.
 
 **Críticos no front.** O `harness/criticos.json` da E-2 tem 17 globs do `my-app` (`features/accounting/**`,
 `pages/accounting/**`, serviços fiscais, autenticação e dois arquivos de financeiro). Eles casam **134** dos 521
