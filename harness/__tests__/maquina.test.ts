@@ -111,6 +111,34 @@ for (const [nome, de, evento, f, saida, motivo, remendo] of recusadas) {
   });
 }
 
+// L-20261203-212230-56ff: a reprova da rodada = teto não volta a BUILDING (D-2026-11-06-REVISAO-CONVERGENCIA item 4).
+test('reprova da rodada = teto vai direto ao disjuntor; as anteriores voltam a BUILDING', () => {
+  for (const teto of [limites.rodadas_revisao, 2]) {
+    const f: Fatos = { limites: { ...limites, rodadas_revisao: teto } };
+    for (let rodada = 1; rodada <= teto; rodada++) {
+      const r = avaliar(tarefa('RED_TEAM', { rodada_revisao: rodada - 1 }), 'revisao_reprova', f);
+      assert.ok(r.ok, r.ok ? '' : r.motivo);
+      assert.deepEqual([r.para, r.rodada_revisao], [rodada < teto ? 'BUILDING' : 'CIRCUIT_BREAKER_TRIPPED', rodada], `teto ${teto}, ${rodada}ª reprova`);
+    }
+  }
+});
+
+test('depois de 3 reprovas não existe 4ª rodada que chegue a MERGE_QUEUE', () => {
+  let atual = tarefa('RED_TEAM');
+  // evento recusado não move a tarefa, como no motor
+  const tenta = (evento: Evento, f: Omit<Fatos, 'limites'> = {}) => {
+    const r = avaliar(atual, evento, fatos(f));
+    if (r.ok) atual = { ...atual, estado: r.para, attempt: r.attempt, rodada_revisao: r.rodada_revisao };
+  };
+  for (let rodada = 1; rodada <= limites.rodadas_revisao; rodada++) {
+    tenta('revisao_reprova');
+    tenta('saida_lida', { codigo: 'SUCCESS', pr: pr('OPEN') });
+    tenta('ci_verde', { ci: 'verde', revisorObrigatorio: true });
+  }
+  tenta('revisao_pass', { pr: pr('OPEN'), revisao: { sha: head } });
+  assert.deepEqual([atual.estado, atual.rodada_revisao], ['CIRCUIT_BREAKER_TRIPPED', limites.rodadas_revisao]);
+});
+
 test('cada um dos 9 códigos do C2 tem ao menos uma linha', () => {
   const tratados = new Set(TRANSICOES.flatMap((l): readonly CodigoSaida[] => ('codigos' in l ? l.codigos : [])));
   assert.equal(CodigoSaida.options.length, 9);
