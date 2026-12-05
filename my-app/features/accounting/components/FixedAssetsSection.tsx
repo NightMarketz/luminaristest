@@ -19,6 +19,7 @@ import { formatDate, scopeToday } from '../lib/formatDate';
 import { inputClass } from './SpedGenerationPanel';
 import { FixedAssetFormModal } from './FixedAssetFormModal';
 import { ActivateAssetModal, DisposeAssetModal } from './FixedAssetCommandModals';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const ASSETS_PER_PAGE = 25;
 
@@ -84,18 +85,23 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
   const [reconcileBusy, setReconcileBusy] = useState(false);
   const [reconcileResult, setReconcileResult] = useState<ReconcileFixedAssetsResult | null>(null);
 
+  const beginAssets = useLatestRequest();
   const fetchAssets = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginAssets();
     setLoading(true);
     setError(null);
     try {
-      setAssets(await fixedAssetsService.listAssets({ unitId, status: statusFilter || undefined, classId: classFilter || undefined }));
+      const rows = await fixedAssetsService.listAssets({ unitId, status: statusFilter || undefined, classId: classFilter || undefined });
+      if (!isCurrent()) return;
+      setAssets(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveError(err, tRef.current('fixedAssets.error.load', 'Erro ao carregar os bens.')));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, statusFilter, classFilter, tRef]);
+  }, [unitId, statusFilter, classFilter, tRef, beginAssets]);
 
   useEffect(() => { void fetchAssets(); }, [fetchAssets]);
   useEffect(() => { setPage(1); }, [statusFilter, classFilter]);

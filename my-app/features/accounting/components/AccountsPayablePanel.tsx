@@ -22,6 +22,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -264,9 +265,11 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionPeriodError, setActionPeriodError] = useState(false);
 
+  const beginPayables = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
   const fetchPayables = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginPayables();
     setLoading(true);
     setError(null);
     try {
@@ -280,30 +283,36 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
         q: filters.q,
         overdue: filters.overdue,
       });
+      if (!isCurrent()) return;
       setPayables(result.payables);
       setTotal(result.total);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveErrorWithCode(err, tRef.current('contasAPagar.error.load', 'Erro ao carregar as contas a pagar.')).message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, tRef, filters, page]);
+  }, [unitId, tRef, filters, page, beginPayables]);
 
   useEffect(() => {
     void fetchPayables();
   }, [fetchPayables]);
 
+  const beginCounterparties = useLatestRequest();
   // Suppliers feed both the filter bar's counterparty select and the create modal;
   // a failed fetch must not block either — falls back to an empty list.
   const fetchCounterparties = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginCounterparties();
     try {
       const list = await counterpartiesService.listCounterparties({ unitId, type: 'SUPPLIER' });
+      if (!isCurrent()) return;
       setCounterparties(list);
     } catch {
+      if (!isCurrent()) return;
       setCounterparties([]);
     }
-  }, [unitId]);
+  }, [unitId, beginCounterparties]);
 
   useEffect(() => {
     void fetchCounterparties();

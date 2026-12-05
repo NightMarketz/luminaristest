@@ -28,6 +28,7 @@ import { ReconciliationMatchModal } from './ReconciliationMatchModal';
 import { resolveError, resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { BankSettlementPanel } from './BankSettlementPanel';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const STATEMENTS_PER_PAGE = 10;
 
@@ -347,21 +348,25 @@ function StatementsSubView({ unitId, glAccountId, accountLabel, onLedgerChange }
   const [deleteTarget, setDeleteTarget] = useState<BankStatement | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const beginStatements = useLatestRequest();
   const fetchStatements = useCallback(async () => {
+    const isCurrent = beginStatements();
     setLoading(true);
     setError(null);
     try {
       const result = await accountingService.listBankStatements(unitId, page, STATEMENTS_PER_PAGE);
+      if (!isCurrent()) return;
       setStatements(result.statements);
       setTotal(result.total);
     } catch (e) {
+      if (!isCurrent()) return;
       setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
       setStatements([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, page, tRef]);
+  }, [unitId, page, tRef, beginStatements]);
 
   useEffect(() => {
     void fetchStatements();
@@ -681,9 +686,12 @@ function PendingSubView({ unitId, glAccountId, onLedgerChange }: PendingSubViewP
   const [ignoringId, setIgnoringId] = useState<string | null>(null);
   const [matchLine, setMatchLine] = useState<BankStatementLine | null>(null);
 
+  const beginReport = useLatestRequest();
   const fetchReport = useCallback(async () => {
+    const isCurrent = beginReport();
     if (!glAccountId) {
       setReport(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -695,14 +703,16 @@ function PendingSubView({ unitId, glAccountId, onLedgerChange }: PendingSubViewP
         from: from || undefined,
         to: to || undefined,
       });
+      if (!isCurrent()) return;
       setReport(result);
     } catch (e) {
+      if (!isCurrent()) return;
       setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
       setReport(null);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, glAccountId, from, to, tRef]);
+  }, [unitId, glAccountId, from, to, tRef, beginReport]);
 
   useEffect(() => {
     void fetchReport();

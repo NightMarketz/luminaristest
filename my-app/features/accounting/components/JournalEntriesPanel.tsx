@@ -14,6 +14,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { useAccountingT } from '../lib/useAccountingT';
 import { resolveError } from '../lib/resolveError';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── sub-components ────────────────────────────────────────────────────────────
 
@@ -286,21 +287,25 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
   const [provenanceBusyId, setProvenanceBusyId] = useState<string | null>(null);
   const [provenanceDocs, setProvenanceDocs] = useState<JournalEntrySourceLink[] | null>(null);
 
+  const beginEntries = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
   const fetchEntries = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginEntries();
     setLoading(true);
     setError(null);
     try {
       const result = await accountingService.listEntries({ unitId });
+      if (!isCurrent()) return;
       setEntries(result.entries);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       const msg = err instanceof Error ? err.message : tRef.current('journalEntries.error.load', 'Erro ao carregar lançamentos.');
       setError(msg);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, tRef]);
+  }, [unitId, tRef, beginEntries]);
 
   useEffect(() => {
     void fetchEntries();
