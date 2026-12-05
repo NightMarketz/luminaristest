@@ -970,6 +970,22 @@ test('eeac (revisão 1): onde node_modules é junção só passa o subcomando do
     `npm -C ${worktree} install`]) {
     assert.match(noPrincipal(command) ?? '', /node_modules é junção/, `checkout principal: ${command}`);
   }
+
+  // worktree ligada (.git arquivo gitdir:) ainda sem node_modules: a junção pode nascer na própria linha
+  // (`node scripts/worktree-deps.mjs && npm install`); a decisão não olha o node_modules
+  const nova = join(base, 'worktree-sem-deps-eeac');
+  mkdirSync(join(nova, 'server'), { recursive: true });
+  writeFileSync(join(nova, '.git'), 'gitdir: C:/x/.git/worktrees/nova\n');
+  const naNova = (command: string, cwd = nova) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(null), raiz: nova, cwd });
+  for (const command of ['node scripts/worktree-deps.mjs && npm install', 'npm install', 'npm audit fix', 'npm -C server install']) {
+    assert.match(naNova(command) ?? '', /worktree, onde node_modules é \(ou vira\) junção/, `worktree sem deps: ${command}`);
+  }
+  assert.match(naNova('npm install', join(nova, 'server')) ?? '', /worktree, onde node_modules/);
+  for (const command of ['node scripts/worktree-deps.mjs && npm run build', 'npm ls', 'npx tsc --noEmit']) {
+    assert.equal(naNova(command), null, `worktree sem deps: ${command}`);
+  }
+  assert.match(noPrincipal(`npm install --prefix ${nova.replace(/\\/g, '/')}`) ?? '', /worktree, onde node_modules/);
 });
 
 test('4cb8 e 3ef1: o script do node é o arquivo que o node carrega, em qualquer grafia', () => {

@@ -33,7 +33,8 @@
 // letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido). Sempre: opção do npx que o hook não conhece é avaliada nas
 // duas leituras, com e sem valor. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
 // cmd.exe relê a linha). Sempre, onde `node_modules` é junção do depósito (na raiz da worktree, no cwd ou no valor de
-// cada `--prefix`/`-C`; `depositoCompartilhado`): só passa o subcomando do npm do conjunto que não grava
+// cada `--prefix`/`-C`; `depositoCompartilhado`), e em toda worktree ligada (`.git` arquivo gitdir:) mesmo antes da
+// junção existir (ela pode nascer na própria linha: `node scripts/worktree-deps.mjs && npm install`): só passa o subcomando do npm do conjunto que não grava
 // (`NPM_SEGURO_EM_WORKTREE`: run, test, start, exec, ls, view, outdated, audit sem `fix`, `config get|list`…), e opção
 // desconhecida antes do subcomando é barrada (o npm a deixa engolir a palavra seguinte). `--prefix` abreviado ou colado,
 // em variável, `--userconfig`/`--globalconfig` e cwd desconhecido contam como junção. No checkout principal segue, fora
@@ -1435,10 +1436,14 @@ function depositoCompartilhado(args, st) {
   if (st.cwd === null && prefixos.some((p) => !absoluto(p))) return 'com --prefix relativo a um diretório que o hook não conhece';
   const raiz = normalizar(st.ctx.raiz);
   const juncao = (dir) => lstatSync(`${dir}/node_modules`, { throwIfNoEntry: false })?.isSymbolicLink();
+  // revisão 1 do #1524: a junção pode nascer na própria linha (`node scripts/worktree-deps.mjs && npm install`); a
+  // worktree ligada (`.git` arquivo gitdir:) conta como junção mesmo antes dela existir, sem olhar o node_modules
+  const worktree = (dir) => lstatSync(`${dir}/.git`, { throwIfNoEntry: false })?.isFile();
   const pastas = [...prefixos.map((p) => normalizar(p, st.cwd ?? raiz)), ...(st.cwd === null ? [] : [normalizar(st.cwd)]), raiz];
   for (let dir of pastas) {
     for (;;) {
       if (juncao(dir)) return `em ${(relativo(dir, raiz) ?? dir) || '.'}, onde node_modules é junção`;
+      if (worktree(dir)) return `em ${(relativo(dir, raiz) ?? dir) || '.'}, worktree, onde node_modules é (ou vira) junção`;
       const acima = dir.slice(0, dir.lastIndexOf('/'));
       if (dir === raiz || relativo(dir, raiz) === null || acima === dir || acima === '') break;
       dir = acima;
