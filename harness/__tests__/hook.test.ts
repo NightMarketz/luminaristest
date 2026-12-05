@@ -870,6 +870,61 @@ test('revisão 1 do #1524 (rodada 2): a expansão de chave do bash é feita uma 
   }
 });
 
+test('revisão 1 do #1524 (rodada 2): com envelope, curinga fora de aspas num caminho que o hook resolve é barrado; quem troca o curinga também', () => {
+  aninhadosDaRodada2();
+  const barrados: [string, RegExp][] = [
+    ['git -C harness/q* status', /git -C harness\/q\* é barrado: curinga/], ['git -C harness/[q] status', /curinga/],
+    ['git -C harness/? status', /curinga/], ['git log > harness/*', /curinga fora de aspas/],
+    ['git log > harness/ch/HEA? && git -C harness/ch status', /curinga fora de aspas/],
+    ['npm install --prefix harness*', /--prefix que o hook não lê/], ['npm install --prefix=harness/[q]', /--prefix=harness\/\[q\] que o hook não lê/],
+  ];
+  for (const [command, motivo] of barrados) assert.match(bash(command, IMPL) ?? '', motivo, command);
+  // com envelope, o mesmo caractere citado é literal; o curinga fora de caminho resolvido segue
+  for (const command of ['git -C harness status', "git log > '.harness/saida/a*.txt'", 'git diff -- harness/*.ts', 'npx tsc --noEmit']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // com e sem envelope: dotglob, extglob, nocaseglob e GLOBIGNORE mudam o que `*` alcança (`server/*` traria o .env)
+  for (const command of ['shopt -s dotglob; cat server/*', 'shopt -s extglob\ncat server/.en@(v)', 'shopt -s nocaseglob globstar',
+    'shopt -s $X', 'GLOBIGNORE=x cat server/*', 'BASHOPTS=dotglob bash -c "cat server/*"']) {
+    assert.match(bash(command) ?? '', /trocam o que o curinga alcança/, command);
+  }
+  // shopt que não mexe no curinga segue na regra própria; curinga sem envelope segue
+  for (const command of ['shopt -q extglob', 'ls harness/*.ts', 'git add harness/*.ts', 'git log HEAD~1']) assert.equal(bash(command), null, command);
+
+  // a opção é lida na palavra, depois das aspas e da chave; o shell filho com -O/+O e o ambiente também
+  for (const command of ["shopt -s dotglo''b; cat server/*", 'shopt -s dotglo\\b', 'shopt -s dotglo{b,}', 'shopt -u globskipdots',
+    "bash -O dotglob -c 'cat server/*'", "bash -Odotglob -c 'cat server/*'", "bash +O dotglob -c 'cat server/*'",
+    'export BASHOPTS=dotglob', ': ${GLOBIGNORE:=x}']) {
+    assert.match(bash(command) ?? '', /trocam o que o curinga alcança/, command);
+  }
+  for (const command of ['grep GLOBIGNORE harness/hooks/x.mjs', 'shopt -s cdable_vars', '[ -f x ] && echo ok']) assert.equal(bash(command), null, command);
+
+  // o curinga vira os nomes do disco antes das regras: D1 vê o segredo que `*` alcança, D3 vê o arquivo `--force`
+  const plantados = [join(raiz, 'harness', 'seg', 'x.pem'), join(raiz, 'harness', 'f', '--force')];
+  for (const d of ['f', 'seg']) mkdirSync(join(raiz, 'harness', d), { recursive: true });
+  for (const p of plantados) writeFileSync(p, 'x');
+  try {
+    for (const command of ['cat harness/seg/*', "D='harness/seg/*'; cat $D", 'cat harness/se*/x.p*', 'cd $X; cat *']) {
+      assert.match(bash(command) ?? '', /segredo \(D1\)/, command);
+    }
+    assert.match(bash('gh pr create --draft --title t --body-file harness/seg/*', IMPL) ?? '', /x\.pem" é caminho de segredo/);
+    assert.match(bash('cd harness/f && git push origin *') ?? '', /D3/);
+    assert.match(bash('rm -rf *') ?? '', /própria worktree/);
+    assert.equal(bash("cat 'harness/seg/*'"), null);
+    assert.equal(bash('cat harness/seg/*.ts'), null);
+  } finally {
+    for (const p of plantados) rmSync(p, { force: true });
+  }
+  // curinga que chega por variável sem aspas, no nome do programa e no script do node
+  assert.match(bash('D=harness/q*; git -C $D status', IMPL) ?? '', /git -C harness\/q\* é barrado: curinga/);
+  for (const command of ['gi* push --force', '/usr/bin/gi? push --force', '/usr/bin/gi[t] reset --hard']) {
+    assert.match(bash(command) ?? '', /o programa é curinga/, command);
+  }
+  for (const [command, ctx] of [['node harness/*.mjs', IMPL], ['node scripts/*.mjs', undefined]] as const) {
+    assert.match(bash(command, ctx) ?? '', /script em curinga/, command);
+  }
+});
+
 test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o bash os reescreve', () => {
   aninhadosDaRodada2();
   const palavras = (texto: string) => hook.analisarShell(texto, 'bash').flatMap((i) => (i.palavras ?? []).map((w) => `${w.t}${w.din ? '^' : ''}`));

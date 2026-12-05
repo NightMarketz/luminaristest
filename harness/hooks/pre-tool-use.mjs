@@ -58,8 +58,15 @@
 // `--body-file`/`-F`, flags do D3, nome do programa): a chave (`{a,b}`, `{a..c}`; mais de 64 palavras vira variável), o
 // `$'…'` decodificado, o `$"…"` como aspa dupla e o til na frente ou depois de `=`/`:` (por cima: o bash só o expande
 // ali na atribuição) como expansão que o hook não lê.
-// Não pega: `set +B` (desliga a chave: o hook a expande assim mesmo, mais palavras) e o catálogo de `$"…"`
-// (TEXTDOMAIN).
+// O curinga fora de aspas (`*`, `?`, `[…]`, inclusive o que chega de variável sem aspas) vira os nomes
+// que o disco de antes da linha casa, com as opções padrão do bash (sem dotglob, extglob, nocaseglob, globstar, nullglob);
+// a palavra guarda o padrão. Sem disco legível (diretório desconhecido, mais de 1000 nomes) o D1 confere o padrão contra
+// nomes de segredo. Com envelope, curinga em `git -C`, redirecionamento e `--prefix`/`-C` do npm é barrado; com e sem
+// envelope, curinga no nome do programa e no script do node, e `shopt`/`bash -O` de opção de curinga, `GLOBIGNORE` e
+// `BASHOPTS`. Não pega: arquivo que a própria linha cria antes do curinga (`touch ./--force; git push origin *`), o
+// colchete casado por cima (qualquer caractere: mais nomes, nunca menos), `set +B` (desliga a chave: o hook a expande
+// assim mesmo, mais palavras), o catálogo de `$"…"` (TEXTDOMAIN) e o curinga em argumento que nenhuma regra lê como
+// caminho (`npm run build -w harness*`).
 //
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
@@ -91,7 +98,7 @@
 // também passam, como o `git -C` acima: `cd <pasta fora da worktree>; git …` (o git lê a config daquela pasta) e a
 // atribuição em prefixo na chamada de uma função do shell (`f(){ git log; }; HOME=/tmp/h f`: o corpo é lido na
 // definição, sem o ambiente da chamada).
-import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -449,15 +456,87 @@ const MAX_CHAVES = 64;
 
 /**
  * O que o bash reescreve na palavra antes de rodar, feito uma vez aqui para toda regra herdar (revisão 1 do #1524):
- * expansão de chave (`{a,b}`, `{a..c}`, `{1..9..2}`) vira as palavras que o bash produz. `{}`, `{x}` e `HEAD@{1}`
- * não expandem.
+ * expansão de chave (`{a,b}`, `{a..c}`, `{1..9..2}`) vira as palavras que o bash produz; curinga fora de aspas
+ * (`*`, `?`, `[`) marca `curinga`, porque o disco decide o resultado. `{}`, `{x}` e `HEAD@{1}` não expandem.
  */
 function reescritas(w, m) {
   const partes = expandirChaves(w.t, m, 0);
   if (partes === null) return [{ ...w, din: true }];
   return partes
     .filter((p) => p.t !== '' || w.aspas)
-    .map((p) => ({ ...w, t: p.t }));
+    .map((p) => {
+      const padrao = padraoDeCuringa(p.t, p.m);
+      return padrao === null ? { ...w, t: p.t } : { ...w, t: p.t, curinga: padrao };
+    });
+}
+
+const ESCAPE_DE_CURINGA = /[*?[\]\\]/;
+
+/**
+ * O padrão de curinga da palavra, ou `null` sem curinga: `*` e `?` fora de aspas, ou `[` fora de aspas com um `]` fora
+ * de aspas depois (sem ele o bash lê `[` como letra: `[ -f x ]`). O que veio entre aspas sai escapado com `\`, como o
+ * bash o lê no casamento. `m` é a máscara de `analisarShell` (`1` = fora de aspas); sem ela, tudo conta como fora.
+ */
+function padraoDeCuringa(t, m = '1'.repeat(t.length)) {
+  const livre = (k) => m[k] === '1';
+  let tem = false;
+  for (let k = 0; k < t.length && !tem; k++) {
+    if (!livre(k)) continue;
+    if (t[k] === '*' || t[k] === '?') tem = true;
+    else if (t[k] === '[') for (let j = k + 2; j < t.length && !tem; j++) tem = livre(j) && t[j] === ']';
+  }
+  if (!tem) return null;
+  return [...t].map((c, k) => (!livre(k) && ESCAPE_DE_CURINGA.test(c) ? `\\${c}` : c)).join('');
+}
+
+const temCuringaNoSegmento = (seg) => padraoDeCuringa(seg.replace(/\\./g, 'x')) !== null;
+const semEscape = (seg) => seg.replace(/\\(.)/g, '$1');
+
+/** Um segmento do padrão em regex, por cima: o colchete inteiro casa qualquer caractere (mais nome, nunca menos). */
+function regexDoSegmento(seg) {
+  let re = '';
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i];
+    if (c === '\\') { re += (seg[++i] ?? '\\').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); continue; }
+    if (c === '*') re += '.*';
+    else if (c === '?') re += '.';
+    else if (c === '[' && seg.indexOf(']', i + 2) > 0) { re += '.'; i = seg.indexOf(']', i + 2); }
+    else re += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`, 'is');
+}
+
+const MAX_CURINGA = 1000;
+
+/**
+ * O que o bash põe no lugar do curinga, lido no disco de antes da linha (opções padrão: sem dotglob, nome com ponto na
+ * frente só quando o segmento começa por ponto; sem nullglob, nada casado deixa a palavra como veio, `[]`). `null`
+ * quando o hook não pode ler: padrão relativo com diretório desconhecido ou mais de `MAX_CURINGA` nomes.
+ */
+function expandirNoDisco(padrao, cwd) {
+  const segs = padrao.split('/');
+  if (!/^(?:\/|[A-Za-z]:)/.test(padrao) && cwd === null) return null;
+  let atuais = [null];
+  let usou = false;
+  for (const seg of segs) {
+    if (!temCuringaNoSegmento(seg)) {
+      atuais = atuais.map((a) => (a === null ? semEscape(seg) : `${a}/${semEscape(seg)}`));
+      continue;
+    }
+    usou = true;
+    const re = regexDoSegmento(seg);
+    const ponto = /^(?:\\)?\./.test(seg);
+    const prox = [];
+    for (const a of atuais) {
+      let nomes;
+      const dir = a === null ? cwd : normalizar(a === '' ? '/' : a, cwd ?? '');
+      try { nomes = readdirSync(/^[A-Za-z]:$/.test(dir) ? `${dir}/` : dir); } catch { continue; }
+      for (const n of nomes.sort()) if (re.test(n) && (ponto || !n.startsWith('.'))) prox.push(a === null ? n : `${a}/${n}`);
+      if (prox.length > MAX_CURINGA) return null;
+    }
+    atuais = prox;
+  }
+  return usou ? atuais.filter((a) => existsSync(normalizar(a, cwd ?? ''))) : [];
 }
 
 function expandirChaves(t, m, n) {
@@ -676,8 +755,20 @@ function candidatosACaminho(prog, args) {
   });
 }
 
+/** Nomes de segredo sem ponto na frente (`*.pem`, `*.key`…), para o curinga que o hook não leu no disco. */
+const AMOSTRAS_SEM_PONTO = ['x.pem', 'x.key', 'x.crt', 'x.cer', 'x.pfx', 'x.p12'];
+
+/** Curinga que o hook não expandiu (diretório desconhecido, nomes demais): o último segmento alcança um segredo? */
+function curingaAlcancaSegredo(padrao) {
+  const seg = padrao.split('/').pop() ?? '';
+  if (!temCuringaNoSegmento(seg)) return false;
+  const re = regexDoSegmento(seg);
+  return (/^(?:\\)?\./.test(seg) ? AMOSTRAS : AMOSTRAS_SEM_PONTO).some((a) => re.test(a));
+}
+
 function segredoNos(prog, args, st) {
-  const achado = candidatosACaminho(prog, args).find((w) => apontaSegredo(w.t, st.ctx.paths));
+  const achado = candidatosACaminho(prog, args)
+    .find((w) => apontaSegredo(w.t, st.ctx.paths) || (w.semDisco && curingaAlcancaSegredo(w.curinga)));
   return achado ? `"${achado.t}" é caminho de segredo (D1)` : null;
 }
 
@@ -739,7 +830,8 @@ function apagar(prog, args, st) {
   const alvos = alvosDe(prog, args);
   if (st.alvosDeFora || alvos.length === 0) return 'apagar recursivo barrado (D3): os alvos vêm de outro comando e o hook não os vê';
   for (const alvo of alvos) {
-    const m = apagarForaDaWorktree(alvo, st);
+    // curinga: o padrão escrito (`rm -rf *` na raiz é a própria worktree) e cada nome que o disco pôs no lugar
+    const m = (alvo.curinga ? apagarForaDaWorktree({ ...alvo, t: semEscape(alvo.curinga) }, st) : null) ?? apagarForaDaWorktree(alvo, st);
     if (m) return m;
   }
   return null;
@@ -898,6 +990,7 @@ function globaisComEnvelope({ outras, diretorios, configs }, st) {
   if (opcao) return `com envelope, git ${opcao} é barrado: opção global fora da lista`;
   let base = st.cwd;
   for (const d of diretorios) {
+    if (d?.curinga) return `com envelope, git -C ${d.curinga} é barrado: curinga fora de aspas, o disco decide o diretório`;
     base = !d || d.din || base === null ? null : normalizar(d.t, base);
     if (base === null || relativo(base, st.ctx.raiz) === null) return 'com envelope, git -C só dentro da worktree';
   }
@@ -945,6 +1038,8 @@ function ambiente(nome, valor, st) {
   if (ENV_DA_CONFIG_GLOBAL.test(nome)) st.trocas.configGlobal = nome;
   if (st.ctx.envelope && ENV_DO_MOTOR.test(nome)) st.trocas.motor = nome;
   if (/^CDPATH$/i.test(nome) && st.cdpath) st.cdpath.ativo = true;
+  // GLOBIGNORE liga o dotglob; BASHOPTS no ambiente liga as opções no bash filho
+  if (/^(?:GLOBIGNORE|BASHOPTS)$/.test(nome)) return CURINGA_TROCADO;
   // `npm_config_call`, `npm_config_script_shell`, `npm_config_prefix`…: o npm/npx lê qualquer opção do ambiente, em
   // qualquer caixa (L-20261204-185013-ad6e, A1 da rodada 2). O `.npmrc` é a outra fonte e fica fora (L-20261204-222609-c1bb).
   if (st.ctx.envelope && /^npm_config_/i.test(nome)) return `com envelope a sessão não define ${nome}: muda o que o npm/npx roda`;
@@ -1545,7 +1640,7 @@ function depositoCompartilhado(args, st) {
     if (opcoes[k].din && /[$`~]/.test(nome)) return `com ${t}, nome de opção que o hook não lê`;
     if (t === '-C' || nome === 'prefix') {
       const valor = t.includes('=') ? { ...opcoes[k], t: t.slice(t.indexOf('=') + 1) } : opcoes[k + 1];
-      if (!valor || valor.din || valor.t === '') return `com ${t} que o hook não lê`;
+      if (!valor || valor.din || valor.curinga || valor.t === '') return `com ${t} que o hook não lê`;
       prefixos.push(valor.t);
     } else if (/^-C./.test(t) || (nome.length >= 2 && 'prefix'.startsWith(nome))) {
       return `com ${t}, grafia do --prefix que o hook não resolve`;
@@ -1763,6 +1858,7 @@ function scriptDoNode(w, st) {
 
 function noNode(prog, args, st) {
   const i = primeiro(args, COM_VALOR_NODE);
+  if (args[i]?.curinga) return `${prog} com o script em curinga fora de aspas ("${args[i].curinga}"): o disco decide o que roda, o hook não consegue conferir`;
   const script = scriptDoNode(args[i], st);
   const resto = args.slice(i + 1);
   if (/(?:^|\/)heavy-slot\.cjs$/.test(script)) {
@@ -1802,6 +1898,7 @@ function shellFilho(prog, args, st, redirs) {
   };
   if (SHELLS_POSIX.has(prog)) {
     const c = args.findIndex((w) => /^-[a-z]*c[a-z]*$/.test(w.t));
+    if (shellTrocaOCuringa(c >= 0 ? args.slice(0, c + 1) : args)) return CURINGA_TROCADO;
     if (c >= 0) return avaliarTexto(posicionais(args.slice(c + 1))[0]?.t ?? '', 'bash', st);
     return posicionais(args).length ? null : daEntrada();
   }
@@ -1843,6 +1940,33 @@ function find(args, st) {
   return null;
 }
 
+/**
+ * O curinga é lido com as opções padrão do bash (sem dotglob, extglob, nocaseglob, globstar, nullglob, failglob, com
+ * globskipdots): quem as troca muda o que `*` alcança (`shopt -s dotglob` faz `server/*` trazer o `.env`). Lido nas
+ * palavras, depois das aspas e da chave: `shopt -s dotglo''b` e `dotglo{b,}` são `dotglob`.
+ */
+const CURINGA_TROCADO = 'shopt/bash -O de opção de curinga (dotglob, extglob, nocaseglob, globstar…), GLOBIGNORE ou '
+  + 'BASHOPTS trocam o que o curinga alcança: barrado';
+const OPCAO_DE_CURINGA = (w) => w.din || /glob|nocase/i.test(w.t);
+
+/** `shopt` que liga ou desliga (`-s`/`-u`, ou flag em variável) uma opção de curinga ou uma em variável. */
+function trocaOCuringa(args) {
+  const flags = args.filter((w) => w.t.startsWith('-') && !w.din).map((w) => w.t.slice(1)).join('');
+  const muda = /[su]/.test(flags) || args.some((w) => w.din);
+  return muda && args.some((w) => (w.din || !w.t.startsWith('-')) && OPCAO_DE_CURINGA(w));
+}
+
+/** `bash -O dotglob`, `-Odotglob`, `+O dotglob` antes do texto. */
+function shellTrocaOCuringa(args) {
+  for (let k = 0; k < args.length; k++) {
+    const m = /^[-+][A-Za-z]*O(.*)$/.exec(args[k].t);
+    if (!m || args[k].aspas) continue;
+    const nome = m[1] !== '' ? { ...args[k], t: m[1] } : args[k + 1];
+    if (!nome || OPCAO_DE_CURINGA(nome)) return true;
+  }
+  return false;
+}
+
 /** Um comando simples já sem atribuição nem palavra reservada: desembrulha e aplica o D3 e o segredo. */
 function executar(ws, st, redirs = []) {
   if (ws.length === 0) return null;
@@ -1850,9 +1974,11 @@ function executar(ws, st, redirs = []) {
   const [cabeca, ...args] = ws;
   const base = cabeca.t.replace(/\\/g, '/').split('/').pop();
   if (cabeca.din && /[$`%]/.test(base)) return `o programa vem de variável ou substituição ("${cabeca.t}"): o hook não consegue conferir`;
+  if (cabeca.curinga) return `o programa é curinga fora de aspas ("${cabeca.curinga}"): o disco decide o que roda, o hook não consegue conferir`;
   const prog = nomeDe(cabeca.t);
   if (st.trocas.nomeDinamico && !SEM_PROGRAMA.has(prog)) return st.trocas.nomeDinamico;
   const segredo = () => segredoNos(prog, args, st);
+  if (prog === 'shopt' && st.dialeto === 'bash' && trocaOCuringa(args)) return CURINGA_TROCADO;
   if (/\.(?:cmd|bat)$/i.test(base)) {
     const m = aspaQueOCmdRele(ws, `o shim ${base} relê %* no cmd.exe`);
     if (m) return m;
@@ -1942,12 +2068,25 @@ function preparar(palavras, st) {
       ws[0] = valor;
     } else break;
   }
+  const bash = st.dialeto === 'bash';
   return ws.flatMap((w) => {
     if (!w.din) return [w];
     const ref = /^\$(?:\{([\w:]+)\}|([\w:]+))$/.exec(w.t);
     const valor = ref && st.vars.get(ref[1] ?? ref[2]);
     if (valor === undefined || valor === null) return [w];
-    return (w.aspas ? [valor] : valor.split(/\s+/).filter(Boolean)).map(palavraDe);
+    if (w.aspas) return [palavraDe(valor)];
+    // o valor sem aspas passa pelo curinga do bash como a palavra escrita (`D=server/*; cat $D`)
+    return valor.split(/\s+/).filter(Boolean).map((t) => {
+      const padrao = bash ? padraoDeCuringa(t) : null;
+      return padrao === null ? palavraDe(t) : { ...palavraDe(t), curinga: padrao };
+    });
+  }).flatMap((w) => {
+    // curinga trocado pelos nomes do disco, uma vez aqui: D1, D3 e o resto leem o que o bash passa ao programa. A palavra
+    // guarda o padrão (`curinga`) para as regras que recusam curinga onde o hook resolve caminho com envelope
+    if (!bash || !w.curinga) return [w];
+    const nomes = expandirNoDisco(w.curinga, st.cwd);
+    if (nomes === null) return [{ ...w, semDisco: true }];
+    return nomes.length === 0 ? [w] : nomes.map((t) => ({ ...w, t }));
   });
 }
 
@@ -2024,6 +2163,7 @@ function redirecionamentoNoEscopo(r, st) {
   const barra = (porque) => `com envelope, o redirecionamento "${r.op} ${r.t}" é barrado: ${porque}`
     + '; arquivo de saída ou temporário vai em .harness/saida/** (escrita de todo papel)';
   if (r.din || /[$%`~]/.test(r.t)) return barra('o destino depende de variável ou expansão');
+  if (r.curinga) return barra('curinga fora de aspas: o disco decide o destino');
   if (!absoluto(r.t) && st.cwd === null) return barra('é relativo a um diretório que o hook não conhece');
   const m = decidirEscrita(r.t, { ...st.ctx, cwd: st.cwd ?? st.ctx.raiz });
   return m ? barra(m) : null;
@@ -2115,7 +2255,7 @@ function anotarLinha(ws, st) {
   if (!ESCRITA_LIDA_PELO_HOOK.has(prog)) { st.linha.outro ??= prog; return; }
   if (prog !== 'git' && prog !== 'gh') return;
   let dir = st.cwd;
-  if (prog === 'git') for (const d of opcoesGlobaisDoGit(ws.slice(1)).diretorios) dir = d && !d.din && dir !== null ? normalizar(d.t, dir) : null;
+  if (prog === 'git') for (const d of opcoesGlobaisDoGit(ws.slice(1)).diretorios) dir = d && !d.din && !d.curinga && dir !== null ? normalizar(d.t, dir) : null;
   const rel = dir === null ? null : relativo(dir, normalizar(st.ctx.raiz));
   if (rel !== '') st.linha.gitFora ??= `${prog} em ${rel ?? 'diretório desconhecido'}`;
 }
