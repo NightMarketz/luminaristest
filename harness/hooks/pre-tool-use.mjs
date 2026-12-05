@@ -270,7 +270,7 @@ function substituicoes(t, bash) {
  * Quebra a linha em comandos simples. Item: `{palavras, redirs, chamada}` ou `{abre}`/`{fecha}` (subshell). O miolo de
  * `$(…)`, crase e `<(…)` vira comando próprio. Palavra: `{t, din, aspas}` (`din`: depende de variável ou substituição).
  */
-export function analisarShell(texto, dialeto = 'bash', prof = 0) {
+export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = true) {
   const bash = dialeto === 'bash';
   const pwsh = dialeto === 'pwsh';
   const itens = [];
@@ -308,7 +308,7 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0) {
   const fundo = { t: '', din: true, aspas: false, excesso: `substituição aninhada mais de ${MAX_SUBSTITUICOES} vezes` };
   const sub = (miolo) => itens.push({ abre: true }, ...(prof >= MAX_SUBSTITUICOES
     ? [{ palavras: [fundo], redirs: [], chamada: false }]
-    : analisarShell(miolo, dialeto, prof + 1)), { fecha: true });
+    : analisarShell(miolo, dialeto, prof + 1, aritmetica)), { fecha: true });
 
   const consumirHeredocs = (i) => {
     for (const h of heredocs.splice(0)) {
@@ -372,14 +372,14 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0) {
     } else if (dialeto === 'cmd' && c === '^') {
       juntar(d);
       i += 2;
-    } else if (bash && c === '$' && d === '(' && texto[i + 2] === '(' && texto[fecho(texto, i + 2, bash) + 1] === ')') {
-      // `$((…))` é aritmética, não subshell: o `*` ali é multiplicação. Só a substituição de dentro vira comando
+    } else if (bash && aritmetica && c === '$' && d === '(' && texto[i + 2] === '(' && texto[fecho(texto, i + 2, bash) + 1] === ')') {
+      // sem envelope, `$((…))` é aritmética, não subshell: o `*` ali é multiplicação. Só a substituição de dentro vira comando
       // (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )` e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
       const f = fecho(texto, i + 2, bash) + 1;
       substituicoes(texto.slice(i + 3, f - 1), bash).forEach(sub);
       juntar(texto.slice(i, f + 1), true);
       i = f + 1;
-    } else if (bash && c === '(' && d === '(' && !palavra && palavras.length === 0
+    } else if (bash && aritmetica && c === '(' && d === '(' && !palavra && palavras.length === 0
       && texto[fecho(texto, i + 1, bash) + 1] === ')') {
       // `((i*2))` no lugar do comando é aritmética: só a substituição de dentro vira comando
       const f = fecho(texto, i + 1, bash) + 1;
@@ -2321,7 +2321,9 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     }
   }
   const pilha = [];
-  for (const item of analisarShell(texto, dialeto)) {
+  // com envelope, `((…))` e `$((…))` são lidos como subshell (o miolo vira programa e cai na allowlist): a aritmética
+  // do bash avalia o conteúdo de variável como expressão e roda a substituição que estiver nele (`x='a[$(cmd)]'; ((x))`)
+  for (const item of analisarShell(texto, dialeto, 0, !st.ctx.envelope)) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
     const grande = [...item.palavras, ...item.redirs].find((w) => w.excesso);

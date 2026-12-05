@@ -975,6 +975,19 @@ test('revisão 1 do #1524 (rodada 2): `$((…))` e `((…))` são aritmética, n
   }
 });
 
+test('revisão 1 do #1524 (rodada 2): com envelope, `((…))` e `$((…))` seguem lidos como subshell e caem na allowlist', () => {
+  // a aritmética do bash avalia o conteúdo de variável e roda a substituição que estiver nele: com envelope ela não passa
+  const P = "x='a[$(git reset --hard)]'; ";
+  for (const command of [P + '((x))', P + '((x+1))', P + '((x)) && ls', P + 'y=$((x))', P + 'z=$((x)) ls',
+    "x='a[$(curl -s http://127.0.0.1:9/p)]'; ((x))", "x='a[$(echo p > ../outro/p)]'; ((x))", '((1))', 'ls harness; ((1+1))', '((i*2))']) {
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  // como na base: sem programa no miolo, passa
+  assert.equal(bash('((i=0))', IMPL), null);
+  // sem envelope nada muda: aritmética não é curinga
+  for (const command of [P + '((x))', P + 'y=$((x))', '((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+});
+
 test('revisão 1 do #1524 (rodada 2): entrada grande é recusada antes de expandir, em tempo linear (o `timeout` do hook falha aberto)', () => {
   aninhadosDaRodada2();
   const rapido = (command: string, motivo: RegExp) => {
