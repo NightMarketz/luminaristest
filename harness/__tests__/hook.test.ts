@@ -911,6 +911,48 @@ test('eeac: npm install sem pacote, e todo subcomando do npm que grava em node_m
   }
 });
 
+test('eeac (revisão 1): onde node_modules é junção só passa o subcomando do npm que não grava; todo --prefix/-C é avaliado', () => {
+  const principal = join(base, 'principal-eeac');
+  mkdirSync(join(principal, 'node_modules'), { recursive: true });
+  mkdirSync(join(principal, '.git'), { recursive: true });
+  const noPrincipal = (command: string) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(null), raiz: principal, cwd: principal });
+  const worktree = raiz.replace(/\\/g, '/');
+
+  // na worktree: subcomando fora do conjunto permitido, opção que troca o prefix e opção que engole o subcomando
+  const barrados = ['npm -C server install', 'npm -Cserver install', 'npm install --prefix C:/Windows/Temp --prefix .',
+    'npm install --prefix . --prefix C:/Windows/Temp', 'npm audit fix', 'npm audit --json fix', 'npm --foo run install',
+    'npm --pref . install', 'npm -prefix . install', 'npm --userconfig x.npmrc install', 'npm cache clean --force',
+    'npm pkg set x=y', 'npm version patch', 'npm config set prefix x', 'npm c set x y', 'npm config --foo get set x y',
+    'npm exec-install', 'npm audi fix', 'npm doctor', 'npm -C "$P" audit fix', 'npm --prefix= install'];
+  for (const command of barrados) {
+    for (const env of [null, IMPL]) {
+      assert.match(bash(command, env) ?? '', /node_modules é junção|que o hook não|grafia do --prefix|configuração que pode trocar/, `${command} (${env ? 'com' : 'sem'} envelope)`);
+    }
+  }
+  // o que não grava segue na worktree
+  // `npm test` sem caminho cai na regra de escopo (D3), não na de junção
+  for (const command of ['npm test', 'npm t', 'npm tst']) {
+    for (const env of [null, IMPL]) assert.match(bash(command, env) ?? '', /sem escopo/, command);
+  }
+  for (const command of ['npm run build', 'npm start', 'npm ls', 'npm view zod version', 'npm audit',
+    'npm audit --json', 'npm config get prefix', 'npm config list', 'npm version', 'npm --silent run build',
+    'npm -w my-app run build', 'npm --workspace=my-app run build', 'npm -C my-app run build', 'npm outdated', 'npm why zod']) {
+    assert.equal(bash(command), null, command);
+  }
+  for (const command of ['npm run build', 'npx tsc --noEmit']) assert.equal(bash(command, IMPL), null, command);
+
+  // no checkout principal segue como antes, salvo o --prefix que aponta para a worktree, em qualquer posição
+  for (const command of ['npm -C server install', 'npm install --prefix C:/Windows/Temp --prefix .', 'npm audit fix',
+    'npm install', 'npm run build']) {
+    assert.equal(noPrincipal(command), null, `checkout principal: ${command}`);
+  }
+  for (const command of [`npm install --prefix ${worktree} --prefix .`, `npm install --prefix . --prefix ${worktree}`,
+    `npm -C ${worktree} install`]) {
+    assert.match(noPrincipal(command) ?? '', /node_modules é junção/, `checkout principal: ${command}`);
+  }
+});
+
 test('4cb8 e 3ef1: o script do node é o arquivo que o node carrega, em qualquer grafia', () => {
   // depósito falso atrás da junção raiz/node_modules: os pontos de entrada que o noNode reconhece
   const dep = join(base, 'deposito');

@@ -27,8 +27,12 @@
 // `npm exec` e a atribuição de `npm_config_*`. Sem envelope, o texto do `-c` é lido como bash e só passa feito só de
 // letra, dígito, espaço e `_ . , / : = @ + -` (`MESMA_LEITURA_NO_CMD`, conjunto permitido). Sempre: opção do npx que o hook não conhece é avaliada nas
 // duas leituras, com e sem valor. Sempre: argumento com aspa dupla no heavy-slot ou num `.cmd`/`.bat` (o
-// cmd.exe relê a linha). Sempre: `npm install` sem pacote e os subcomandos do npm que gravam em `node_modules`, onde
-// `node_modules` é junção do depósito (`depositoCompartilhado`); `pnpm`/`yarn` não são conferidos (o repositório usa npm).
+// cmd.exe relê a linha). Sempre, onde `node_modules` é junção do depósito (na raiz da worktree, no cwd ou no valor de
+// cada `--prefix`/`-C`; `depositoCompartilhado`): só passa o subcomando do npm do conjunto que não grava
+// (`NPM_SEGURO_EM_WORKTREE`: run, test, start, exec, ls, view, outdated, audit sem `fix`, `config get|list`…), e opção
+// desconhecida antes do subcomando é barrada (o npm a deixa engolir a palavra seguinte). `--prefix` abreviado ou colado,
+// em variável, `--userconfig`/`--globalconfig` e cwd desconhecido contam como junção. No checkout principal segue, fora
+// o `--prefix` que aponta para uma worktree. `pnpm`/`yarn` não são conferidos (o repositório usa npm).
 // Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
 // `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
 // (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd num `.cmd` chamado direto (no heavy-slot, o próprio
@@ -1344,33 +1348,72 @@ function leitorComEnvelope(prog, args, st) {
 
 const NPM_INSTALL = new Set(['install', 'i', 'in', 'ins', 'inst', 'insta', 'instal', 'isnt', 'isnta', 'isntal', 'isntall', 'add']);
 const NPM_CI = new Set(['ci', 'clean-install', 'ic', 'install-clean', 'isntall-clean', 'install-ci-test', 'cit', 'clean-install-test', 'sit']);
-const NPM_COM_VALOR = new Set(['--prefix', '-w', '--workspace', '--userconfig', '--registry', '--loglevel', '--cache']);
-/** Os outros subcomandos do npm (com os apelidos do `npm help`) que gravam em `node_modules`. */
-const NPM_GRAVA_NODE_MODULES = new Set(['update', 'up', 'upgrade', 'udpate', 'dedupe', 'ddp', 'prune', 'rebuild', 'rb',
-  'uninstall', 'unlink', 'remove', 'rm', 'r', 'un', 'link', 'ln', 'install-test', 'it']);
+const NPM_COM_VALOR = new Set(['--prefix', '-C', '-w', '--workspace', '--userconfig', '--registry', '--loglevel', '--cache']);
+/** Opções do npm sem valor que podem vir antes do subcomando sem engolir a palavra seguinte. */
+const NPM_SEM_VALOR = new Set(['-s', '--silent', '-q', '--quiet', '-d', '-dd', '-ddd', '--verbose', '-y', '--yes',
+  '--workspaces', '-ws', '--include-workspace-root', '--if-present', '--json', '--offline', '--prefer-offline',
+  '--no-audit', '--no-fund', '--ignore-scripts']);
+/**
+ * Onde `node_modules` é junção, só passam os subcomandos que não gravam nele (conjunto permitido, eeac). `audit` só
+ * sem `fix`; `config` só `get`/`list`; `version` só sem argumento (com argumento grava o package.json e roda scripts).
+ */
+const NPM_SEGURO_EM_WORKTREE = new Set(['run', 'run-script', 'rum', 'urn', 'test', 't', 'tst', 'start', 'exec', 'x',
+  'ls', 'list', 'la', 'll', 'view', 'v', 'info', 'show', 'outdated', 'explain', 'why', 'help', 'root', 'prefix', 'bin',
+  'query', 'fund', 'audit', 'config', 'c', 'version']);
+
+/** O subcomando seguro só na forma que não grava: `audit` sem `fix`, `config get|list`, `version` sem argumento. */
+function formaSegura(sub, resto) {
+  if (resto.some((w) => w.din)) return false;
+  if (sub === 'audit') return !resto.some((w) => w.t === 'fix');
+  if (sub === 'config' || sub === 'c') {
+    return resto.every((w) => ['--json', '-l', '--long'].includes(w.t) || !w.t.startsWith('-'))
+      && ['get', 'list', 'ls'].includes(posicionais(resto)[0]?.t ?? 'list');
+  }
+  if (sub === 'version') return resto.every((w) => w.t === '--json');
+  return true;
+}
 
 /**
  * Em worktree, `node_modules` é junção para o depósito compartilhado (`scripts/worktree-deps.mjs`,
- * D-2026-11-04-RECURSOS-LOCAIS): o `npm install` sem pacote e os subcomandos que gravam em `node_modules` mexem nas
- * dependências de todas as worktrees (L-20261204-013313-eeac). Decide pelo disco: a pasta onde o npm roda (`--prefix`
- * ou o cwd) e as de cima até a raiz, porque o npm de um workspace grava no `node_modules` da raiz. No checkout
- * principal (`node_modules` é pasta) segue. Pasta que o hook não conhece é barrada. Devolve o motivo ou `null`.
+ * D-2026-11-04-RECURSOS-LOCAIS): o que grava em `node_modules` mexe nas dependências de todas as worktrees
+ * (L-20261204-013313-eeac). Responde se o npm roda onde há junção: na raiz da worktree, na pasta onde o npm roda (o cwd
+ * e o valor de **cada** `--prefix`/`-C`, porque o npm de um workspace grava no `node_modules` da raiz) ou nas de cima
+ * até a raiz. Devolve o motivo ou `null` (checkout principal, onde `node_modules` é pasta). O que o texto não resolve
+ * conta como junção: `--prefix`/`-C` em variável ou sem valor, grafia abreviada ou colada (`--pref`, `-prefix`,
+ * `-Cserver`), `--userconfig`/`--globalconfig` (o arquivo pode trocar o prefix) e o cwd desconhecido.
  */
 function depositoCompartilhado(args, st) {
-  const k = args.findIndex((w) => w.t === '--prefix' || w.t.startsWith('--prefix='));
-  const prefixo = k < 0 ? null : args[k].t.includes('=') ? palavraDe(args[k].t.slice(9)) : args[k + 1];
-  if (k >= 0 && (!prefixo || prefixo.din)) return 'com --prefix que o hook não lê';
-  if (st.cwd === null && !(prefixo && absoluto(prefixo.t))) return 'num diretório que o hook não conhece';
-  const raiz = normalizar(st.ctx.raiz);
-  let dir = prefixo ? normalizar(prefixo.t, st.cwd ?? raiz) : normalizar(st.cwd);
-  for (;;) {
-    if (lstatSync(`${dir}/node_modules`, { throwIfNoEntry: false })?.isSymbolicLink()) {
-      return `em ${(relativo(dir, raiz) ?? dir) || '.'}, onde node_modules é junção`;
+  const fim = args.findIndex((w) => w.t === '--');
+  const opcoes = fim < 0 ? args : args.slice(0, fim);
+  const prefixos = [];
+  for (let k = 0; k < opcoes.length; k++) {
+    const t = opcoes[k].t;
+    if (!t.startsWith('-') || opcoes[k].din) continue;
+    const nome = t.replace(/^-+/, '').split('=')[0].toLowerCase();
+    if (t === '-C' || nome === 'prefix') {
+      const valor = t.includes('=') ? palavraDe(t.slice(t.indexOf('=') + 1)) : opcoes[k + 1];
+      if (!valor || valor.din || valor.t === '') return `com ${t} que o hook não lê`;
+      prefixos.push(valor.t);
+    } else if (/^-C./.test(t) || (nome.length >= 2 && 'prefix'.startsWith(nome))) {
+      return `com ${t}, grafia do --prefix que o hook não resolve`;
+    } else if (/^(?:user|global)config$/.test(nome)) {
+      return `com ${t}, arquivo de configuração que pode trocar o --prefix`;
     }
-    const acima = dir.slice(0, dir.lastIndexOf('/'));
-    if (dir === raiz || relativo(dir, raiz) === null || acima === dir || acima === '') return null;
-    dir = acima;
   }
+  if (st.cwd === null && prefixos.every((p) => !absoluto(p))) return 'num diretório que o hook não conhece';
+  if (st.cwd === null && prefixos.some((p) => !absoluto(p))) return 'com --prefix relativo a um diretório que o hook não conhece';
+  const raiz = normalizar(st.ctx.raiz);
+  const juncao = (dir) => lstatSync(`${dir}/node_modules`, { throwIfNoEntry: false })?.isSymbolicLink();
+  const pastas = [...prefixos.map((p) => normalizar(p, st.cwd ?? raiz)), ...(st.cwd === null ? [] : [normalizar(st.cwd)]), raiz];
+  for (let dir of pastas) {
+    for (;;) {
+      if (juncao(dir)) return `em ${(relativo(dir, raiz) ?? dir) || '.'}, onde node_modules é junção`;
+      const acima = dir.slice(0, dir.lastIndexOf('/'));
+      if (dir === raiz || relativo(dir, raiz) === null || acima === dir || acima === '') break;
+      dir = acima;
+    }
+  }
+  return null;
 }
 
 function npm(args, st) {
@@ -1382,11 +1425,6 @@ function npm(args, st) {
   if (NPM_INSTALL.has(sub.t) && posicionais(resto, NPM_COM_VALOR).length) {
     return 'npm install <pacote> é barrado (D3): use harness/sandbox/instalar.mjs';
   }
-  if (NPM_INSTALL.has(sub.t) || NPM_GRAVA_NODE_MODULES.has(sub.t)) {
-    const m = depositoCompartilhado(args, st);
-    if (m) return `npm ${sub.t} ${m}: grava no depósito compartilhado das worktrees; use node scripts/worktree-deps.mjs`;
-    if (NPM_INSTALL.has(sub.t)) return null;
-  }
   if (NPM_CI.has(sub.t)) return 'npm ci é barrado em worktree (D3): use node scripts/worktree-deps.mjs';
   if (st.ctx.envelope) {
     // o npm lê `-c`/`--call` em qualquer posição antes de `--`, até antes do subcomando (`npm -c "…" exec tsc`)
@@ -1394,6 +1432,19 @@ function npm(args, st) {
     const c = (fim < 0 ? args : args.slice(0, fim)).find((w) => OPCAO_DE_CHAMADA(w.t));
     if (c) return `com envelope, o npm não recebe -c/--call ("${c.t}"): o texto vai ao shell do npm (cmd.exe no Windows), que o hook não lê`;
   }
+  const m = depositoCompartilhado(args, st);
+  if (m) {
+    // opção desconhecida antes do subcomando engole a palavra seguinte (`npm --foo run install` roda o install)
+    const estranha = args.slice(0, i).find((w, k, a) => w.t.startsWith('-') && !NPM_SEM_VALOR.has(w.t)
+      && !NPM_COM_VALOR.has(w.t) && !(k > 0 && NPM_COM_VALOR.has(a[k - 1].t))
+      && !(w.t.includes('=') && NPM_COM_VALOR.has(w.t.split('=')[0])));
+    if (estranha) return `npm com "${estranha.t}" antes do subcomando ${m}: o hook não sabe se ela engole a palavra seguinte`;
+    if (!NPM_SEGURO_EM_WORKTREE.has(sub.t) || !formaSegura(sub.t, resto)) {
+      return `npm ${sub.t} ${m}: ali só passam os subcomandos do npm que não gravam em node_modules (run, test, start, exec, `
+        + 'ls, view, outdated, audit sem fix, config get…); para as dependências use node scripts/worktree-deps.mjs';
+    }
+  }
+  if (NPM_INSTALL.has(sub.t)) return null;
   if (sub.t === 'exec' || sub.t === 'x') return executorDePacote(resto, st, true);
   let script = null;
   let depois = resto;
