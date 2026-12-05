@@ -984,8 +984,9 @@ test('revisão 1 do #1524 (rodada 2): com envelope, `((…))` e `$((…))` segue
   }
   // com envelope, conta do terminal é recusada mesmo sem programa no miolo
   assert.notEqual(bash('((i=0))', IMPL), null);
-  // sem envelope nada muda: aritmética não é curinga
-  for (const command of [P + '((x))', P + 'y=$((x))', '((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+  // sem envelope a aritmética não é curinga; desde o E-1 (df71) é a atribuição que guarda `$(…)` que é barrada (D3)
+  for (const command of ['((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+  for (const command of [P + '((x))', P + 'y=$((x))']) assert.match(bash(command) ?? '', /reavalia/, command);
 });
 
 test('revisão 1 do #1524 (rodada 2): com envelope, `((` e `$[` no texto cru são recusados em qualquer lugar', () => {
@@ -1000,7 +1001,8 @@ test('revisão 1 do #1524 (rodada 2): com envelope, `((` e `$[` no texto cru sã
   // sem `((` nem `$[`, o subshell segue como antes
   for (const command of ['(ls)', '( (ls) )']) assert.equal(bash(command, IMPL), null, command);
   // sem envelope e no PowerShell, nada muda
-  assert.equal(bash(P + '((ls))'), null);
+  assert.match(bash(P + '((ls))') ?? '', /reavalia/); // E-1 (df71): a atribuição que guarda `$(…)` é que barra
+  assert.equal(bash('((ls))'), null);
   assert.equal(bash('ls $[1+1]'), null);
   assert.equal(pwsh('ls $[1]', IMPL), null);
 });
@@ -1538,5 +1540,32 @@ test('E-1 passagens (5e78, c4a0, be8b): `<<` dentro de conta, de `[[ … ]]` e d
     '[[ x =~ (a|b) ]] && echo sim', '[[ a < b ]] && echo ok', 'i=0; arr[i]=1', 'b=(um dois)', 'a[1<<2]=1\necho ok',
     'cat <<FIM\n((1<<2))\nFIM', '((cd harness && ls); echo fim)']) {
     assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lido como comando; com envelope, `${` só na forma sem conta', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  const usos = ['y=$[x]', 'y=${a[x]}', 'y=${HOME:x}', 'let y=x', 'declare -i y=x', 'printf -v "a[x]" 1', '[ -v "a[x]" ]',
+    'git commit -m "${a[x]}"', 'git commit -m "${HOME:x}"', 'git log --grep="${a[x]}"', 'echo $((x))', '(( x ))',
+    '[[ x -eq 0 ]]', 'a[x]=1', 'b=([x]=1)', 'a+=([x]=1)', 'y=(a [x]=1)', 'echo ${!x}', 'echo "${x@P}"'];
+  // sem envelope: a atribuição que guarda `$(…)` (ou crase) como texto já é lida como comando (D3)
+  for (const u of usos) assert.match(bash(X + u) ?? '', /reavalia/, u);
+  for (const guardado of ['x="a[\\$(git reset --hard)]"', 'x=a\\[\\$\\(git\\ reset\\ --hard\\)\\]', "x=$'a[\\x24(git reset --hard)]'",
+    "x='a[`git reset --hard`]'", "x='a[$(git '; x+='reset --hard)]'", "git commit -m 'a[$(git reset --hard)]'"]) {
+    assert.match(bash(guardado) ?? '', /reavalia/, guardado);
+  }
+  // texto guardado sem comando barrado segue
+  for (const command of ["x='a[$(date)]'; echo $x", "git commit -m 'docs: explica git reset --hard'", 'echo \'$(ls)\'']) {
+    assert.equal(bash(command), null, command);
+  }
+  // com envelope: `${` fora da forma sem conta, subscrito em atribuição e lista com `[` são recusados no texto
+  for (const command of ['git log --grep="${a[x]}"', 'git commit -m "${HOME:x}"', 'git commit -m "${HOME: -1}"',
+    'git commit -m "${!x}"', 'git commit -m "${x@P}"', 'git log --format="${a[@]:x}"', "git commit -m 'literal ${a[x]} entre simples'",
+    'a[x]=1 git status', 'b=([x]=1) git status']) {
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  for (const command of ['git commit -m "docs: explica git reset --hard"', 'git log --format="${HOME}"', 'git log -n "${N:-3}"',
+    'git log --grep="${#x}"', 'git log --grep="${x%/*}"', 'b=(um dois) git status']) {
+    assert.equal(bash(command, IMPL), null, command);
   }
 });

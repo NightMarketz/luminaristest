@@ -79,6 +79,17 @@
 // que não fecha em `))` segue como subshell (como no bash) e `${`/`$[` sem fecho são barrados. Não lê como unidade o que
 // o bash só decide na hora: alias, `shopt extglob` no meio da linha e `[[` vindo de variável.
 //
+// Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
+// tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
+// também como comando, com D1 e D3 (`guardadoQueRoda`), porque conta, subscrito, `${!x}`, `${x@P}` e `eval` o rodam; o
+// `x+=` soma ao valor conhecido antes de ler. Custo: mensagem de commit com `$(git reset --hard)` escrito é barrada.
+// Com envelope, além do `((`/`$[` acima: `${` só na forma sem conta (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`,
+// parâmetro especial, `${nome:-…}` e os outros operadores de padrão/troca/caixa), no texto cru, também entre aspas
+// simples e em heredoc; e atribuição com subscrito (`a[i]=1`) ou lista com `[` (`b=([i]=1)`). `let`, `declare -i`,
+// `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e `source` não estão na
+// allowlist. Não pega, sem envelope: o valor montado na hora (`y=$a$b`, `printf -v`, `read`, arquivo, ambiente
+// herdado, `${y/…/…}`) e o corpo de heredoc de delimitador entre aspas, que não é lido.
+//
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
 // item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e `New-PSDrive` do provedor
@@ -363,16 +374,24 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     && palavras.every((p) => ATRIBUICAO.test(p.t) || (!p.aspas && RESERVADAS.has(p.t)));
 
   // `m` marca, caractere a caractere, o que veio fora de aspas e de escape: só ali o bash expande chave e curinga
-  const juntar = (s, din = false, livre = false) => {
-    palavra ??= { t: '', din: false, aspas: false, m: '' };
+  // `l` é o texto que a palavra guarda depois de tirar aspa e escape (a substituição de verdade vira `\0`): o `$(…)` ou a
+  // crase que sobra ali é texto que o bash roda se o reavaliar (conta, subscrito, `${!x}`, `eval`)
+  const juntar = (s, din = false, livre = false, lit = din ? '\0' : s) => {
+    palavra ??= { t: '', din: false, aspas: false, m: '', l: '' };
     palavra.t += s;
     palavra.m += (livre ? '1' : '0').repeat(s.length);
+    palavra.l += lit;
     palavra.din ||= din;
   };
   const fecharPalavra = () => {
     if (!palavra) return;
-    const { m, ...w } = palavra;
+    const { m, l, ...w } = palavra;
     palavra = null;
+    if (bash && (l.includes('$(') || l.includes('`'))) {
+      w.guardados = substituicoes(l, true);
+      // crase sem par: o resto do texto, como o bash leria
+      if (l.split('`').length % 2 === 0) w.guardados.push(l.slice(l.lastIndexOf('`') + 1));
+    }
     const atribuicao = !redir && palavras.every((p) => ATRIBUICAO.test(p.t)) && ATRIBUICAO.test(w.t);
     const ws = bash && !atribuicao ? reescritas(w, m) : [w];
     const abreColchete = bash && !redir && w.t === '[[' && m === '11'
@@ -440,23 +459,25 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (c === '"') {
       let j = i + 1;
       let s = '';
+      let sl = '';
       let din = false;
       while (j < texto.length && texto[j] !== '"') {
         const x = texto[j];
         const y = texto[j + 1] ?? '';
-        if ((bash && x === '\\' && '"\\$`'.includes(y)) || (pwsh && x === '`')) { s += y; j += 2; }
+        if ((bash && x === '\\' && '"\\$`'.includes(y)) || (pwsh && x === '`')) { s += y; sl += y; j += 2; }
         else if (bash && x === '\\' && y === '\n') j += 2;
         else if (bash && aritmetica && x === '$' && y === '(' && texto[j + 2] === '(' && (k = fimDaConta(texto, j + 3)) >= 0) {
           // `"$((…))"`: conta, não subshell (sem heredoc no miolo); só a substituição de dentro vira comando
           substituicoes(texto.slice(j + 3, k), bash).forEach(sub);
           s += texto.slice(j, k + 2);
+          sl += '\0';
           din = true;
           j = k + 2;
-        } else if (x === '$' && y === '(') { const f = fecho(texto, j + 1, bash); sub(texto.slice(j + 2, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
-        else if (bash && x === '`') { let f = texto.indexOf('`', j + 1); if (f < 0) f = texto.length; sub(texto.slice(j + 1, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
-        else { if ((x === '$' && /[\w{?@*#!]/.test(y)) || (dialeto === 'cmd' && x === '%')) din = true; s += x; j++; }
+        } else if (x === '$' && y === '(') { const f = fecho(texto, j + 1, bash); sub(texto.slice(j + 2, f)); s += texto.slice(j, f + 1); sl += '\0'; din = true; j = f + 1; }
+        else if (bash && x === '`') { let f = texto.indexOf('`', j + 1); if (f < 0) f = texto.length; sub(texto.slice(j + 1, f)); s += texto.slice(j, f + 1); sl += '\0'; din = true; j = f + 1; }
+        else { if ((x === '$' && /[\w{?@*#!]/.test(y)) || (dialeto === 'cmd' && x === '%')) din = true; s += x; sl += x; j++; }
       }
-      juntar(s, din);
+      juntar(s, din, false, sl);
       palavra.aspas = true;
       i = j + 1;
     } else if (bash && c === '\\') {
@@ -556,7 +577,9 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       && (k = fimDoPar(texto, i, '(', ')', true)) >= 0) {
       // `nome=(…)` (também em `declare -a nome=(…)`): lista de atribuição, lida inteira como parte da palavra (sem heredoc)
       substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
-      juntar(texto.slice(i, k + 1), true);
+      // o texto cru vai para o guardado (por cima): elemento entre aspas simples com `$(…)` é lido como comando
+      juntar(texto.slice(i, k + 1), true, false, texto.slice(i, k + 1));
+      palavra.lista = true;
       i = k + 1;
     } else if (c === '<' || c === '>' || (c === '&' && d === '>')) {
       if (palavra && /^(\d+|\*)$/.test(palavra.t)) palavra = null; else fecharPalavra();
@@ -2322,9 +2345,19 @@ function preparar(palavras, st) {
     if (ws.length === 0) break;
     if (!ws[0].aspas && RESERVADAS.has(t)) ws.shift();
     else if (st.dialeto === 'bash' && ATRIBUICAO.test(t)) {
-      const [, nome, subscrito, valor] = /^([A-Za-z_]\w*)(\[.*?\])?\+?=(.*)$/s.exec(t);
+      const [, nome, subscrito, mais, valor] = /^([A-Za-z_]\w*)(\[.*?\])?(\+?)=(.*)$/s.exec(t);
+      // com envelope, subscrito em atribuição e lista com `[` são recusados: o bash avalia o índice como conta, e a conta
+      // roda a substituição guardada no conteúdo da variável (`x='a[$(cmd)]'; a[x]=1`)
+      if (st.ctx.envelope && (subscrito || (ws[0].lista && valor.includes('[')))) {
+        st.recusa ??= `com envelope, "${t}" é recusado: índice de lista em atribuição é conta do terminal (avalia variável como expressão)`;
+      }
+      // `x+=` junta ao valor conhecido: o texto guardado é o da soma (`x='$(git '; x+='reset --hard)'`)
+      const antes = mais && !subscrito && !ws[0].din ? st.vars.get(nome) : undefined;
+      if (typeof antes === 'string' && /\$\(|`/.test(antes + valor)) {
+        for (const s of substituicoes(antes + valor, true)) st.recusa ??= guardadoQueRoda(s, st);
+      }
       // `nome[i]=` troca um elemento: o valor de `nome` deixa de ser conhecido
-      guardar(nome, subscrito ? null : { ...ws[0], t: valor });
+      guardar(nome, subscrito ? null : { ...ws[0], t: typeof antes === 'string' ? antes + valor : valor });
       st.recusa ??= ambiente(nome, { ...ws[0], t: valor }, st);
       ws.shift();
     } else if (st.dialeto === 'pwsh' && t.startsWith('$') && /^\+?=$/.test(ws[1]?.t ?? '')) {
@@ -2444,6 +2477,19 @@ function redirecionamentoNoEscopo(r, st) {
   return m ? barra(m) : null;
 }
 
+/**
+ * Texto que a palavra guarda com `$(…)` ou crase (aspa simples, escape, `$'…'`): o bash o roda se reavaliar a palavra
+ * (conta, subscrito, `${!x}`, `${x@P}`, `eval`), e o hook não segue o valor até lá. Lido como comando, só D1 e D3.
+ */
+function guardadoQueRoda(s, st) {
+  const m = avaliarTexto(s, 'bash', st, false);
+  return m ? `o texto guardado "$(${s.slice(0, 60)})" roda como comando se o bash o reavalia (conta, subscrito, eval): ${m}` : null;
+}
+
+// com envelope, a única forma de `${` aceita: nome ou parâmetro especial, `#nome`, e nome seguido de operador sem conta
+// (padrão, troca, maiúscula); subscrito, `:início`, `!` e `@op` avaliam conta ou relêem o conteúdo
+const EXPANSAO_SEM_CONTA = /^\$\{(?:(?:#?[A-Za-z_]\w*|[@*#?$!-]|\d+)\}|[A-Za-z_]\w*(?::?[-=?+]|##?|%%?|\/|\^|,))/;
+
 /** Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…). */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
@@ -2452,6 +2498,16 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   // com as continuações `\`+quebra juntadas: a aritmética avalia conteúdo de variável e roda a substituição que houver
   if (dialeto === 'bash' && st.ctx.envelope && [texto, texto.replace(/\\\r?\n/g, '')].some((t) => t.includes('((') || t.includes('$['))) {
     return 'com envelope, contas do terminal e os sinais `((` e `$[` não são aceitos em lugar nenhum do comando (nem entre aspas, em comentário ou em heredoc): reescreva sem eles (faça a conta num script do node ou escreva o valor pronto)';
+  }
+  // com envelope, `${` só na forma sem conta, no texto cru (aspa, comentário e heredoc inclusive, como o `((` acima)
+  if (dialeto === 'bash' && st.ctx.envelope) {
+    for (const t of [texto, texto.replace(/\\\r?\n/g, '')]) {
+      for (const { index } of t.matchAll(/\$\{/g)) {
+        if (!EXPANSAO_SEM_CONTA.test(t.slice(index))) {
+          return `com envelope, "${t.slice(index, index + 20)}" não é aceito em lugar nenhum do comando (nem entre aspas): subscrito, \`\${x:início}\`, \`\${!x}\` e \`\${x@…}\` avaliam conta ou relêem o conteúdo da variável; use \`\${nome}\`, \`\${nome:-padrão}\` ou escreva o valor pronto`;
+        }
+      }
+    }
   }
   // CDPATH ou `shopt` (cdable_vars) em qualquer ponto do texto, por qualquer via (atribuição, referência, eval): o `cd`
   // seguinte deixa de ser resolvido pelo texto
@@ -2476,6 +2532,12 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
     const aberta = [...item.palavras, ...item.redirs].find((w) => w.semFecho);
     if (aberta) return `${aberta.semFecho}: o hook não sabe onde a palavra acaba, barrado`;
+    for (const w of [...item.palavras, ...item.redirs]) {
+      for (const s of w.guardados ?? []) {
+        const m = guardadoQueRoda(s, st);
+        if (m) return m;
+      }
+    }
     const grande = [...item.palavras, ...item.redirs].find((w) => w.excesso);
     if (grande) return `palavra grande demais para o hook conferir a tempo (${grande.excesso}): barrado`;
     const antes = { ...st.trocas };
