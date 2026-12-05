@@ -87,14 +87,15 @@ EVIDENCE_READY → HUMAN_SIGNOFF → DONE`. Desvios: `BLOCKED_AMBIGUITY`, `CIRCU
 | `STATIC_GATES` | `MERGE_QUEUE` | `ci_verde` | CI verde e PR verde |
 | `STATIC_GATES` | `BUILDING` | `ci_vermelho` | `attempt + 1 ≤ max_attempts` |
 | `RED_TEAM` | `MERGE_QUEUE` | `revisao_pass` | PASS da revisão no SHA de cabeça do PR |
-| `RED_TEAM` | `BUILDING` | `revisao_reprova` | rodada ≤ 3 (`D-2026-11-06-REVISAO-CONVERGENCIA`) |
+| `RED_TEAM` | `BUILDING` | `revisao_reprova` | a rodada desta reprova fica abaixo do teto de 3, ou seja, 1ª e 2ª (`D-2026-11-06-REVISAO-CONVERGENCIA`) |
+| `RED_TEAM` | `CIRCUIT_BREAKER_TRIPPED` | `revisao_reprova` | a rodada desta reprova é o teto (a 3ª): não volta a `BUILDING`; item na fila do dono marcado "repensar a abordagem" (emenda de 04/12). Reprova acima do teto é recusada |
 | `MERGE_QUEUE` | `E2E_LOCAL` | `merge_observado` | o PR está `MERGED` no GitHub |
 | `E2E_LOCAL` | `EVIDENCE_READY` | `e2e_ok` | E2E Playwright headless contra o build de produção verde; diff sem superfície de runtime grava `nao_aplicavel` |
 | `EVIDENCE_READY` | `HUMAN_SIGNOFF` | `pacote_pronto` | manifesto SHA-256 gravado (G2, G3); item na fila do dono (G5) |
 | `HUMAN_SIGNOFF` | `DONE` | `assinado` | assinatura no manifesto (quem, quando, hash); unidade do sign-off = F-HAR-8 |
 | `SPEC_LOCKED`, `BUILDING` | `BLOCKED_AMBIGUITY` | `ambiguidade` | código declarado `BLOCKED_AMBIGUITY`; item `fork` na fila do dono |
 | `BLOCKED_AMBIGUITY` | `SPEC_LOCKED` | `spec_entregue` | BRIEF mudou (`spec_hash` novo) |
-| qualquer não final | `CIRCUIT_BREAKER_TRIPPED` | `limite` | `attempt` passaria de `max_attempts`; 4ª rodada de revisão; orçamento estourado (I2); 2ª falha seguida do hook de `Stop` (`LOOP_DETECTED`, E1); `NEEDS_HUMAN` |
+| qualquer não final | `CIRCUIT_BREAKER_TRIPPED` | `limite` | `attempt` passaria de `max_attempts`; teto de rodadas de revisão já gasto; orçamento estourado (I2); 2ª falha seguida do hook de `Stop` (`LOOP_DETECTED`, E1); `NEEDS_HUMAN` |
 | `BUILDING` | `BUILDING` | `saida_lida` | código `INFRA_ERROR` com `attempt + 1 ≤ max_attempts`; gasta tentativa (F-HAR-10 a) |
 | `E2E_LOCAL` | `CIRCUIT_BREAKER_TRIPPED` | `e2e_falhou` | E2E vermelho depois do merge; motivo na trilha e item na fila do dono (F-HAR-10 a) |
 | `MERGE_QUEUE` | `CIRCUIT_BREAKER_TRIPPED` | `pr_fechado` | o PR está `CLOSED` sem merge; motivo na trilha e item na fila do dono (F-HAR-10 a) |
@@ -107,6 +108,10 @@ EVIDENCE_READY → HUMAN_SIGNOFF → DONE`. Desvios: `BLOCKED_AMBIGUITY`, `CIRCU
 - `E2E_STAGING` não existe: não há staging (C5).
 - `FAST_TRACK_HOTFIX` pula fila e horário do lote, **não pula gate** (H1); o sign-off é imediato.
 - Sem tentativa automática depois de `CIRCUIT_BREAKER_TRIPPED` (I2).
+  **Emenda 2026-12-04 (decisão do dono na L-20261203-212230-56ff):** "recusar na 3a reprova: a reprova da rodada = teto
+  vai direto ao disjuntor/lote 'repensar a abordagem', sem voltar a BUILDING (D-2026-11-06 item 4, simetrico ao
+  cabeTentativa)". Antes a 3ª reprova voltava a `BUILDING`, e uma 4ª rodada com PASS chegava ao `MERGE_QUEUE`. A emenda
+  não muda o `dono_libera`: a contagem de rodadas depois da liberação é a L-20261203-220342-d750, com o dono.
 - **Saídas de falha que a decisão não desenhava (F-HAR-10 a, ratificado em 03/12).** São quatro: o `INFRA_ERROR`
   no `BUILDING`, o E2E vermelho depois do merge, o PR fechado sem merge e o sign-off recusado. O `INFRA_ERROR` gasta
   tentativa. As outras três param no disjuntor, e cabe ao dono reverter, abrir hotfix ou cancelar.
