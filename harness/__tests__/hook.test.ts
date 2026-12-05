@@ -1551,7 +1551,7 @@ test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lid
   // sem envelope: a atribuição que guarda `$(…)` (ou crase) como texto já é lida como comando (D3)
   for (const u of usos) assert.match(bash(X + u) ?? '', /reavalia/, u);
   for (const guardado of ['x="a[\\$(git reset --hard)]"', 'x=a\\[\\$\\(git\\ reset\\ --hard\\)\\]', "x=$'a[\\x24(git reset --hard)]'",
-    "x='a[`git reset --hard`]'", "x='a[$(git '; x+='reset --hard)]'", "git commit -m 'a[$(git reset --hard)]'"]) {
+    "x='a[`git reset --hard`]'", "x='a[$(git '; x+='reset --hard)]'"]) {
     assert.match(bash(guardado) ?? '', /reavalia/, guardado);
   }
   // texto guardado sem comando barrado segue
@@ -1567,6 +1567,29 @@ test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lid
   for (const command of ['git commit -m "docs: explica git reset --hard"', 'git log --format="${HOME}"', 'git log -n "${N:-3}"',
     'git log --grep="${#x}"', 'git log --grep="${x%/*}"', 'b=(um dois) git status']) {
     assert.equal(bash(command, IMPL), null, command);
+  }
+});
+
+test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só é guardado onde o bash o reavalia', () => {
+  const S = `'a[$(${RESET})]'`;
+  // onde o bash relê o argumento (conta, subscrito, nome de variável, lista de palavras, comando): barrado com e sem envelope
+  for (const command of [`let 'x=$(${RESET})'`, `command let 'x=$(${RESET})'`, `[[ ${S} -eq 1 ]]`, `{ [[ ${S} -eq 1 ]]; }`,
+    `if [[ ${S} -eq 1 ]]; then :; fi`, `echo ok && [[ ${S} -eq 1 ]]`, `declare -i x='$(${RESET})'`, `local x='$(${RESET})'`,
+    `export x='$(${RESET})'`, `printf -v ${S} x`, `builtin printf -v ${S} x`, `read ${S} <<< x`, `unset ${S}`, `test -v ${S}`,
+    `[ -v ${S} ]`, `compgen -W '$(${RESET})'`, `trap 'echo $(${RESET})' EXIT`, `PS4='$(${RESET})' bash -xc ls`,
+    `env PS4='$(${RESET})' bash -xc ls`, `f() { let 'x=$(${RESET})'; }`, `x='$(${RESET})'; eval "$x"`, `a[$(${RESET})]=1`]) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  // argumento comum entre aspas simples entra no programa como texto: passa sem envelope e, com envelope, como na base
+  const comuns = ["git commit -m 'docs: nunca use `git reset --hard`'", "git commit -m 'docs: nunca use $(git reset --hard)'",
+    "git commit -m 'docs: a variavel `$HOME` explicada'", "git commit -m 'docs: usa `${nome}` no texto'",
+    "node -e 'const x=1; console.log(`${x} oi`)'", "git commit -m 'docs: o `npm run build` falhou'", `git commit -m ${S}`];
+  for (const command of comuns) {
+    for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  for (const command of ["node -e 'const a=[1]; console.log(`${a[0]}`)'", "echo 'nunca `git reset --hard`'",
+    "grep -n '$(git reset --hard' notas.txt"]) {
+    assert.equal(bash(command), null, command);
   }
 });
 

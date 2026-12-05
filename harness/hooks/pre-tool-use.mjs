@@ -93,10 +93,13 @@
 // Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
 // tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
 // também como comando, com D1 e D3 (`guardadoQueRoda`), porque conta, subscrito, `${!x}`, `${x@P}` e `eval` o rodam; o
-// `x+=` soma ao valor conhecido antes de ler. Custo: mensagem de commit com `$(git reset --hard)` escrito é barrada.
+// `x+=` soma ao valor conhecido antes de ler. Só onde o texto chega ao bash de novo (`palavrasQueReavaliam`): a
+// atribuição da frente e a de `env`, e todo argumento de `let`, `declare`/`local`/`export`…, `printf`, `read`, `unset`,
+// `test`/`[`/`[[`, `eval`, `trap`, `compgen`… ou de programa vindo de variável. Argumento comum (`git commit -m '…$(x)…'`,
+// `node -e '…`${x}`…'`) entra no programa como texto e não é lido.
 // Com envelope, além do `((`/`$[` acima: `${` só na forma sem conta (`EXPANSAO_SEM_CONTA`: `${nome}`, `${#nome}`,
 // parâmetro especial, `${nome:-…}` e os outros operadores de padrão/troca/caixa), no texto cru, também entre aspas
-// simples e em heredoc; e atribuição com subscrito (`a[i]=1`) ou lista com `[` (`b=([i]=1)`). `let`, `declare -i`,
+// simples e em heredoc (custo: `node -e '…`${a[0]}`…'` é recusado com envelope); e atribuição com subscrito (`a[i]=1`) ou lista com `[` (`b=([i]=1)`). `let`, `declare -i`,
 // `local -i`, `[[ … -eq … ]]`, `test`/`[ -v`, `printf -v`, `read`, `unset`, `shift`, `eval` e `source` não estão na
 // allowlist. Não pega, sem envelope: o valor montado na hora (`y=$a$b`, `printf -v`, `read`, arquivo, ambiente
 // herdado, `${y/…/…}`) e o corpo de heredoc de delimitador entre aspas, que não é lido.
@@ -2653,6 +2656,30 @@ function guardadoQueRoda(s, st) {
   return m ? `o texto guardado "$(${s.slice(0, 60)})" roda como comando se o bash o reavalia (conta, subscrito, eval): ${m}` : null;
 }
 
+// builtins que relêem o texto de um argumento como conta, subscrito, nome de variável ou comando (`let 'x=$(…)'`,
+// `printf -v 'a[$(…)]'`, `[ -v 'a[$(…)]' ]`, `compgen -W '$(…)'`, `trap '…$(…)…'`); `command`/`builtin`/`time` na frente
+// não mudam o programa
+const REAVALIA_ARGUMENTO = new Set(['let', 'declare', 'typeset', 'local', 'export', 'readonly', 'printf', 'read', 'mapfile',
+  'readarray', 'unset', 'test', '[', '[[', 'shift', 'eval', 'trap', 'alias', 'getopts', 'wait', 'compgen', 'complete']);
+
+/**
+ * Palavras cujo texto guardado o bash reavalia: a atribuição da frente (e as de `env`) e todos os
+ * argumentos de um builtin de REAVALIA_ARGUMENTO ou de programa que vem de variável. Argumento comum (`git commit -m
+ * '… $(x) …'`, `node -e '…`${x}`…'`) entra no programa como texto e não volta ao bash: não é guardado.
+ */
+function palavrasQueReavaliam(palavras) {
+  let i = 0;
+  while (i < palavras.length && (ATRIBUICAO.test(palavras[i].t) || (!palavras[i].aspas && RESERVADAS.has(palavras[i].t)))) i++;
+  for (; i < palavras.length && ['command', 'builtin', 'time'].includes(palavras[i].t); i++) {
+    while (/^-/.test(palavras[i + 1]?.t ?? '')) i++;
+  }
+  const cabeca = palavras[i];
+  if (cabeca && (cabeca.din || REAVALIA_ARGUMENTO.has(nomeDe(cabeca.t)))) return palavras;
+  // `env NOME='…'` grava no ambiente do filho como o prefixo (`PS4`, `PROMPT_COMMAND` são reavaliados pelo bash filho)
+  if (cabeca && nomeDe(cabeca.t) === 'env') return [...palavras.slice(0, i), ...palavras.slice(i).filter((w) => ATRIBUICAO.test(w.t))];
+  return palavras.slice(0, i);
+}
+
 // com envelope, a única forma de `${` aceita: nome ou parâmetro especial, `#nome`, e nome seguido de operador sem conta
 // (padrão, troca, maiúscula); subscrito, `:início`, `!` e `@op` avaliam conta ou relêem o conteúdo
 const EXPANSAO_SEM_CONTA = /^\$\{(?:(?:#?[A-Za-z_]\w*|[@*#?$!-]|\d+)\}|[A-Za-z_]\w*(?::?[-=?+]|##?|%%?|\/|\^|,))/;
@@ -2699,7 +2726,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
     const aberta = [...item.palavras, ...item.redirs].find((w) => w.semFecho);
     if (aberta) return `${aberta.semFecho}: o hook não sabe onde a palavra acaba, barrado`;
-    for (const w of [...item.palavras, ...item.redirs]) {
+    for (const w of palavrasQueReavaliam(item.palavras)) {
       for (const s of w.guardados ?? []) {
         const m = guardadoQueRoda(s, st);
         if (m) return m;
