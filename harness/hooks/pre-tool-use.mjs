@@ -18,7 +18,8 @@
 //     (o volume desta máquina não gera nome curto). `cd`/`ls`/`cat`, `git show`/`fetch` e `gh pr create|view|checks|diff`
 //     levam só as opções da sua lista (`OPCOES_DE_LEITOR`, `TABELA_DO_GIT`, `OPCOES_DO_GH`); o ambiente que troca o pager,
 //     o navegador, o editor ou a pasta de config do gh é barrado. Não pega: `pager`/`browser` gravados antes na config do
-//     gh do usuário (fora da worktree, a sessão com envelope não grava lá).
+//     gh do usuário (fora da worktree, a sessão com envelope não grava lá), e `GH_HOST`/`GH_DEBUG` na frente do gh com
+//     envelope (outro host para o `gh pr`, log de depuração das requisições no stderr), que passam.
 //
 // É trava contra engano e atalho, não é sandbox. Com envelope, o `npx` (e `bunx`, `npm exec`, `pnpm dlx`) só roda pacote
 // de um conjunto fechado de nomes, com opções conhecidas e sem caminho nem outra origem (`foraDoConjunto`); qual pacote o
@@ -39,6 +40,10 @@
 // script recusa `"`, `%`, `!` e quebra de linha quando o alvo não é `.exe`: L-20261204-224440-293a), para qual banco o
 // `prisma migrate dev` aponta, ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do
 // Windows e API .NET chamada do PowerShell (fora `[Environment]::SetEnvironmentVariable` e `[Registry]`, abaixo).
+// Também não pega, com envelope: o arquivo que uma ferramenta permitida grava por opção ou argumento dela, que não passa
+// pelo escopo de escrita (`tsc --outFile ../x.js`; `npx playwright screenshot <url> <arquivo>`, inclusive
+// `.harness/entrada.json`; `npx playwright codegen -o ../fora.js`), e o que `npx playwright install --with-deps` instala
+// no sistema.
 // Isolamento de verdade é o container do item 7.
 //
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
