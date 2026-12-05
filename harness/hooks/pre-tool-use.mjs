@@ -90,6 +90,12 @@
 // allowlist. Não pega, sem envelope: o valor montado na hora (`y=$a$b`, `printf -v`, `read`, arquivo, ambiente
 // herdado, `${y/…/…}`) e o corpo de heredoc de delimitador entre aspas, que não é lido.
 //
+// Apagar `.git` (E-1, L-6a40), com e sem envelope, recursivo ou não: `rm`/`rmdir`/`rd`/`del`/`Remove-Item` com alvo que
+// tem um segmento `.git` (caixa, `.git.` e `.git ` inclusive; `..` não salva), curinga que começa em `.` e casa `.git`,
+// ou com o diretório atual dentro de um `.git` (`apagarGit`). Custo: `rm -f .git/index.lock` e a limpeza de
+// `.git/rebase-merge` à mão ficam barrados. Não pega: alvo com variável no meio sem `-r` (`rm -f $d/index`), `find .git
+// -delete`, `mv .git x`, `cp … .git/…` sem envelope e o nome curto 8.3 (`GIT~1`).
+//
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
 // item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e `New-PSDrive` do provedor
@@ -1097,7 +1103,30 @@ function apagarForaDaWorktree(alvo, st) {
   return null;
 }
 
+const SEGMENTO_GIT = /^\.git[. ]*$/i; // `.git`, `.GIT`, `.git.` e `.git ` (o Windows tira ponto e espaço do fim)
+
+/**
+ * Alvo que é `.git` ou fica dentro dele (L-6a40), recursivo ou não: pelo texto (cada segmento, `..` inclusive), pelo
+ * curinga que começa em `.` e casa `.git`, e pelo diretório atual dentro de um `.git`. Variável fica com o recursivo.
+ */
+function apagarGit(prog, args, st) {
+  const motivo = (alvo) => `apagar ${alvo} barrado (D3): é o .git ou fica dentro dele (o histórico e o índice da worktree)`;
+  const cwd = st.cwd === null ? null : relativo(st.cwd, st.ctx.raiz);
+  if (cwd && cwd.split('/').some((s) => SEGMENTO_GIT.test(s))) return motivo(`em ${cwd}`);
+  for (const alvo of alvosDe(prog, args)) {
+    for (const t of [alvo.t, ...(alvo.curinga ? [alvo.curinga] : [])]) {
+      const segmentos = t.replace(/\\/g, '/').split('/');
+      const git = segmentos.some((s) => SEGMENTO_GIT.test(semEscape(s))
+        || (s.startsWith('.') && /[*?[]/.test(s) && regexDoSegmento(s).test('.git')));
+      if (git) return motivo(`"${alvo.t}"`);
+    }
+  }
+  return null;
+}
+
 function apagar(prog, args, st) {
+  const git = apagarGit(prog, args, st);
+  if (git) return git;
   const explicito = ehRecursivo(prog, args, st);
   if (!explicito && !curingaViraRecursivo(prog, args)) return null;
   const m = apagarRecursivo(prog, args, st);

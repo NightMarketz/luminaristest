@@ -1569,3 +1569,19 @@ test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lid
     assert.equal(bash(command, IMPL), null, command);
   }
 });
+
+test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
+  const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index.lock'),
+    b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),
+    b('cd harness && rm -rf ../.git'), b('cd .git && rm -f index'), b('rm -rf ./.git./'),
+    p('Remove-Item .git -Recurse -Force'), p('ri -Force .git\\index.lock'), p('rd /s /q .git')];
+  for (const [ferramenta, command] of casos) {
+    for (const env of [null, IMPL]) {
+      const m = ferramenta === 'Bash' ? bash(command, env) : pwsh(command, env);
+      assert.match(m ?? '', /\.git/, `${command} ${env ? 'com' : 'sem'}`);
+    }
+  }
+  for (const command of ['rm -rf dist', 'rm -f .gitignore', 'rm -rf .github/tmp', 'rm -rf harness/.gitkeep', 'rm -f .gitattributes']) {
+    assert.equal(bash(command), null, command);
+  }
+});
