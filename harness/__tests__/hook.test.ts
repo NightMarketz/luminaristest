@@ -734,3 +734,13 @@ test('3c2a e 5213: com envelope, nada grava em .git e nenhum comando roda num re
   assert.equal(bash('git -C aninhados/falso status'), null);
   assert.equal(escreve('.git/config'), null);
 });
+
+test('02a4: com envelope, npx playwright (rotina de verificar sites) entra no conjunto; o -p typescript continua fora', () => {
+  for (const command of ['npx playwright screenshot http://localhost:3000 a.png', 'npx playwright@1.50.0 screenshot --device="iPhone 13" http://localhost:3000 b.png',
+    'npx -y playwright --version']) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  for (const command of ['npx -p typescript tsc --noEmit', 'npx @playwright/test test', 'npx playwright-core screenshot x y']) {
+    assert.match(bash(command, IMPL) ?? '', /conjunto fechado/, command);
+  }
+});

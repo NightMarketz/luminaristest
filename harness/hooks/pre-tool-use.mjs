@@ -1157,7 +1157,8 @@ const OPCAO_DE_CHAMADA = (t) => /^-+call(?:=|$)/.test(t) || /^-{2,}c(?:=|$)/.tes
  * o binário é o próprio pacote (`tsc@x` e `depcruise@x` baixariam outro pacote do registro).
  */
 const CONJUNTO_DO_NPX = new Map([['jest', true], ['tsc', false], ['vitest', true], ['prisma', true], ['tsx', true],
-  ['eslint', true], ['next', true], ['turbo', true], ['ts-node', true], ['depcruise', false]]);
+  ['eslint', true], ['next', true], ['turbo', true], ['ts-node', true], ['depcruise', false],
+  ['playwright', true]]); // `npx playwright screenshot` é a rotina de verificar sites (L-20261204-224441-02a4)
 // Opções sem valor conferidas no pré-parser do `npx` (npm/bin/npx-cli.js): `--no` vira `--no-yes`, que engole a palavra
 // seguinte, e por isso fica fora. `-w` só leva valor que não começa com `-`, como lá.
 const NPX_SEM_VALOR = new Set(['-y', '--yes', '--no-install', '-q', '--quiet', '--offline', '--prefer-offline']);
