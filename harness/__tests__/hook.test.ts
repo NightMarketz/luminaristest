@@ -1498,3 +1498,45 @@ test('64e5: com envelope, opção inerte do NODE_OPTIONS passa em qualquer grafi
     assert.match(bash(`NODE_OPTIONS="${op}" npx tsc --noEmit`, IMPL) ?? '', /NODE_OPTIONS|barrad|express/, op);
   }
 });
+
+// ── E-1 passagens (claude/harness-e1-passagens) ──
+const RESET = 'git reset --hard';
+
+test('E-1 passagens: `${…}` é lido até a chave que fecha e a substituição de dentro vira comando', () => {
+  for (const command of [`echo \${a[$(${RESET})]}`, `echo \${x:-$(${RESET})}`, `echo \${x:-\`${RESET}\`}`,
+    `echo \${x:-\${y:-$(${RESET})}}`, `echo \${x:-"}"$(${RESET})}`, `y=\${a[$(${RESET})]}`]) {
+    assert.notEqual(bash(command), null, command);
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  // `${` sem a chave que fecha é recusado: o hook não sabe onde a palavra acaba
+  assert.match(bash('echo ${x:-abc') ?? '', /sem a chave que fecha/);
+  for (const command of ['echo ${HOME:0:3}', 'echo ${arr[0]} ${arr[$i]}', 'echo ${x:-padrao}', 'echo "${x:-$(date)}"',
+    'echo ${x:-}', 'echo ${#x}']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (5e78, c4a0, be8b): `<<` dentro de conta, de `[[ … ]]` e de subscrito não é heredoc', () => {
+  const casos = [
+    // 5e78
+    `for ((i=1<<2;i<1;i++)); do :; done\n${RESET}`, `echo $[1<<2]\n${RESET}`, `if ((1<<2)); then :; fi\n${RESET}`,
+    `while ((0<<2)); do :; done\n${RESET}`, `! ((1<<2))\n${RESET}`, `if true; then ((1<<2)); fi\n${RESET}`,
+    `a[1<<2]=1\n${RESET}`, `a[ 1 << 2 ]=1\n${RESET}`, `x=1 d[1<<2]=2 true\n${RESET}`, `declare -a b=([1<<2]=1)\n${RESET}`,
+    `b=( [1<<2]=1 )\n${RESET}`, `echo "$[1<<2]"\n${RESET}`,
+    // a conta não abre heredoc nem com delimitador de nome
+    `for ((i=1<<x;i<1;i++)); do :; done\n${RESET}\nx`, `echo $((1<<x))\n${RESET}\nx`, `echo "$((1<<x))"\n${RESET}\nx`,
+    // c4a0
+    `[[ x =~ (a<<2) ]]\n${RESET}`, `[[ a < b ]] && [[ x == a<<2 ]]\n${RESET}`, `[[ a < b ]]&&${RESET}`,
+    // be8b: aspa simples não protege dentro da conta
+    `echo "$(( '$(${RESET})' ))"`, `echo $(( '$(${RESET})' ))`,
+    // `$[` sem o colchete que fecha
+    'echo $[1+2',
+  ];
+  for (const command of casos) assert.notEqual(bash(command), null, command);
+  for (const command of ['cat <<2 > /dev/null\ncorpo\n2', 'echo $((1<<2))\necho ok', 'for ((i=0;i<3;i++)); do echo $i; done',
+    'echo $((1+2))', 'x=5; echo $((x+1))', 'n=0; n=$((n+1))', 'if [[ $count -eq 0 ]]; then echo vazio; fi',
+    '[[ x =~ (a|b) ]] && echo sim', '[[ a < b ]] && echo ok', 'i=0; arr[i]=1', 'b=(um dois)', 'a[1<<2]=1\necho ok',
+    'cat <<FIM\n((1<<2))\nFIM', '((cd harness && ls); echo fim)']) {
+    assert.equal(bash(command), null, command);
+  }
+});

@@ -71,6 +71,14 @@
 // palavras), o catálogo de `$"…"` (TEXTDOMAIN) e o curinga em argumento que nenhuma regra lê como caminho
 // (`npm run build -w harness*`).
 //
+// Onde o `<<` não é heredoc (E-1, L-5e78 e L-c4a0): `analisarShell` lê como unidade, até o fecho casado e sem heredoc,
+// a conta `$((…))`/`((…))` (no começo do comando, depois de reservada e no `for ((…))`), o `$[…]`, o `${…}` (com `${`,
+// `$(`, crase e aspa de dentro), o subscrito `nome[…]` onde cabe atribuição (com espaço dentro) e a lista `nome=(…)`
+// (também no `declare`); dentro de `[[ … ]]`, `<`, `>`, `(`, `)`, `|` e `&` são da condição. A substituição de dentro de
+// cada unidade vira comando; na conta, aspa simples não a protege (L-be8b). Na dúvida o texto é lido como comando: `((`
+// que não fecha em `))` segue como subshell (como no bash) e `${`/`$[` sem fecho são barrados. Não lê como unidade o que
+// o bash só decide na hora: alias, `shopt extglob` no meio da linha e `[[` vindo de variável.
+//
 // Mudança persistente de ambiente e registro do Windows (L-20261204-164711-5974), com e sem envelope: barra `setx`,
 // `reg` fora de query/compare/export, `regedit`/`regedt32`/`regini`, `[Registry]`/`[RegistryKey]` do .NET, cmdlet de
 // item/propriedade/local com caminho `HKCU:`/`HKLM:`/`Registry::` (só os leitores passam) e `New-PSDrive` do provedor
@@ -257,10 +265,77 @@ function fecho(t, i, bash) {
   return t.length;
 }
 
+/**
+ * Pula a construção que abre em `j` e tem fecho próprio (escape, crase, `$(…)`, `$((…))`, `$[…]`, `${…}`): devolve o
+ * índice do último caractere dela, -1 se ela não fecha, ou `null` se em `j` não abre nenhuma.
+ */
+function pularConstrucao(t, j, prof) {
+  const c = t[j];
+  const d = t[j + 1];
+  if (c === '\\') return j + 1;
+  if (c === '`') return t.indexOf('`', j + 1);
+  if (c !== '$') return null;
+  if (d === '(') {
+    const k = t[j + 2] === '(' ? fimDaConta(t, j + 3, prof + 1) : -1;
+    if (k >= 0) return k + 1;
+    const f = fecho(t, j + 1, true);
+    return f >= t.length ? -1 : f;
+  }
+  if (d === '[') return fimDoPar(t, j + 1, '[', ']', false, prof + 1);
+  if (d === '{') return fimDoPar(t, j + 1, '{', '}', true, prof + 1);
+  return null;
+}
+
+/**
+ * Índice do `fecha` que casa com o `abre` em `i`, ou -1. Sem heredoc: dentro de `${…}`, `$[…]`, subscrito e lista de
+ * atribuição o bash não lê `<<` como redireção. `aspas`: a aspa protege o fecho (fora de conta).
+ */
+function fimDoPar(t, i, abre, fecha, aspas, prof = 0) {
+  if (prof > MAX_SUBSTITUICOES) return -1;
+  let n = 0;
+  for (let j = i; j < t.length; j++) {
+    const c = t[j];
+    const k = j > i ? pularConstrucao(t, j, prof) : null;
+    if (k !== null) {
+      if (k < 0) return -1;
+      j = k;
+    } else if (aspas && (c === "'" || c === '"')) {
+      const f = fimDaAspa(t, j, c === "'" ? '' : '\\');
+      if (f < 0) return -1;
+      j = f;
+    } else if (c === abre) n++;
+    else if (c === fecha && --n === 0) return j;
+  }
+  return -1;
+}
+
+/**
+ * Índice do primeiro `)` do `))` que fecha a conta cujo miolo começa em `i` (depois de `((` ou `$((`), ou -1 (o bash
+ * então lê subshell). Na conta o `<<` é deslocamento, não heredoc, e a aspa não protege a substituição.
+ */
+function fimDaConta(t, i, prof = 0) {
+  if (prof > MAX_SUBSTITUICOES) return -1;
+  let n = 0;
+  for (let j = i; j < t.length; j++) {
+    const k = pularConstrucao(t, j, prof);
+    if (k !== null) {
+      if (k < 0) return -1;
+      j = k;
+    } else if (t[j] === '(') n++;
+    else if (t[j] === ')') {
+      if (n > 0) n--;
+      else return t[j + 1] === ')' ? j : -1;
+    }
+  }
+  return -1;
+}
+
 function substituicoes(t, bash) {
   const out = [];
   for (let i = 0; i < t.length; i++) {
-    if (t[i] === '$' && t[i + 1] === '(') { const f = fecho(t, i + 1, bash); out.push(t.slice(i + 2, f)); i = f; }
+    const conta = bash && t[i] === '$' && t[i + 1] === '(' && t[i + 2] === '(' ? fimDaConta(t, i + 3) : -1;
+    if (conta >= 0) { out.push(...substituicoes(t.slice(i + 3, conta), bash)); i = conta + 1; }
+    else if (t[i] === '$' && t[i + 1] === '(') { const f = fecho(t, i + 1, bash); out.push(t.slice(i + 2, f)); i = f; }
     else if (bash && t[i] === '`') { const f = t.indexOf('`', i + 1); if (f < 0) break; out.push(t.slice(i + 1, f)); i = f; }
   }
   return out;
@@ -279,7 +354,13 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   let palavra = null;
   let redir = null;
   let chamada = false;
+  // dentro de `[[ … ]]` o bash lê `<`, `>`, `(`, `)`, `|` e `&` como parte da condição (nem redireção nem heredoc)
+  let colchete = false;
+  let k;
   const heredocs = [];
+  // posição em que o bash aceita atribuição (e lê `nome[` como subscrito): só reservada e atribuição antes
+  const posicaoDeAtribuicao = () => !redir
+    && palavras.every((p) => ATRIBUICAO.test(p.t) || (!p.aspas && RESERVADAS.has(p.t)));
 
   // `m` marca, caractere a caractere, o que veio fora de aspas e de escape: só ali o bash expande chave e curinga
   const juntar = (s, din = false, livre = false) => {
@@ -294,10 +375,15 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     palavra = null;
     const atribuicao = !redir && palavras.every((p) => ATRIBUICAO.test(p.t)) && ATRIBUICAO.test(w.t);
     const ws = bash && !atribuicao ? reescritas(w, m) : [w];
+    const abreColchete = bash && !redir && w.t === '[[' && m === '11'
+      && palavras.every((p) => !p.aspas && RESERVADAS.has(p.t));
+    if (abreColchete) colchete = true;
+    else if (colchete && w.t === ']]' && m === '11') colchete = false;
     if (redir) { redirs.push(...ws.map((x) => ({ ...x, op: redir }))); redir = null; } else palavras.push(...ws);
   };
   const fecharComando = () => {
     fecharPalavra();
+    colchete = false;
     redir = null;
     if (palavras.length || redirs.length) { itens.push({ palavras, redirs, chamada }); chamada = false; }
     palavras = [];
@@ -331,6 +417,10 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   while (i < texto.length) {
     const c = texto[i];
     const d = texto[i + 1] ?? '';
+    if (colchete && palavra?.t === ']]' && palavra.m === '11' && '<>()|&;\n'.includes(c)) {
+      fecharPalavra(); // `[[ a < b ]]&&cmd`: o `]]` fecha a condição antes do operador
+      continue;
+    }
     if (pwsh && c === '@' && (d === "'" || d === '"') && /^\r?\n/.test(texto.slice(i + 2, i + 4))) {
       const fim = texto.indexOf(`\n${d}@`, i + 2);
       const corpo = texto.slice(i + 2, fim < 0 ? texto.length : fim).replace(/^\r?\n/, '');
@@ -356,7 +446,13 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
         const y = texto[j + 1] ?? '';
         if ((bash && x === '\\' && '"\\$`'.includes(y)) || (pwsh && x === '`')) { s += y; j += 2; }
         else if (bash && x === '\\' && y === '\n') j += 2;
-        else if (x === '$' && y === '(') { const f = fecho(texto, j + 1, bash); sub(texto.slice(j + 2, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
+        else if (bash && aritmetica && x === '$' && y === '(' && texto[j + 2] === '(' && (k = fimDaConta(texto, j + 3)) >= 0) {
+          // `"$((…))"`: conta, não subshell (sem heredoc no miolo); só a substituição de dentro vira comando
+          substituicoes(texto.slice(j + 3, k), bash).forEach(sub);
+          s += texto.slice(j, k + 2);
+          din = true;
+          j = k + 2;
+        } else if (x === '$' && y === '(') { const f = fecho(texto, j + 1, bash); sub(texto.slice(j + 2, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
         else if (bash && x === '`') { let f = texto.indexOf('`', j + 1); if (f < 0) f = texto.length; sub(texto.slice(j + 1, f)); s += texto.slice(j, f + 1); din = true; j = f + 1; }
         else { if ((x === '$' && /[\w{?@*#!]/.test(y)) || (dialeto === 'cmd' && x === '%')) din = true; s += x; j++; }
       }
@@ -372,19 +468,30 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (dialeto === 'cmd' && c === '^') {
       juntar(d);
       i += 2;
-    } else if (bash && aritmetica && c === '$' && d === '(' && texto[i + 2] === '(' && texto[fecho(texto, i + 2, bash) + 1] === ')') {
-      // sem envelope, `$((…))` é aritmética, não subshell: o `*` ali é multiplicação. Só a substituição de dentro vira comando
-      // (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )` e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
-      const f = fecho(texto, i + 2, bash) + 1;
-      substituicoes(texto.slice(i + 3, f - 1), bash).forEach(sub);
-      juntar(texto.slice(i, f + 1), true);
-      i = f + 1;
-    } else if (bash && aritmetica && c === '(' && d === '(' && !palavra && palavras.length === 0
-      && texto[fecho(texto, i + 1, bash) + 1] === ')') {
-      // `((i*2))` no lugar do comando é aritmética: só a substituição de dentro vira comando
-      const f = fecho(texto, i + 1, bash) + 1;
-      substituicoes(texto.slice(i + 2, f - 1), bash).forEach(sub);
-      i = f + 1;
+    } else if (bash && aritmetica && c === '$' && d === '(' && texto[i + 2] === '(' && (k = fimDaConta(texto, i + 3)) >= 0) {
+      // sem envelope, `$((…))` é aritmética, não subshell: o `*` ali é multiplicação e o `<<` é deslocamento (não abre
+      // heredoc). Só a substituição de dentro vira comando (`$(( $(git reset --hard) * 2 ))`); `$((git reset --hard) )`
+      // e `$((cmd); cmd)` não fecham em `))` e seguem abaixo
+      substituicoes(texto.slice(i + 3, k), bash).forEach(sub);
+      juntar(texto.slice(i, k + 2), true);
+      i = k + 2;
+    } else if (bash && aritmetica && c === '(' && d === '(' && !palavra && posicaoDeComando(palavras)
+      && (k = fimDaConta(texto, i + 2)) >= 0) {
+      // `((i*2))` no lugar do comando (também depois de `if`, `while`, `!`, `do`… e no `for ((…))`) é aritmética
+      substituicoes(texto.slice(i + 2, k), bash).forEach(sub);
+      i = k + 2;
+    } else if (bash && c === '$' && d === '[') {
+      // `$[…]` é conta (forma antiga de `$((…))`): o `<<` ali não abre heredoc
+      const f = fimDoPar(texto, i + 1, '[', ']', false);
+      if (f < 0) {
+        juntar(texto.slice(i), true);
+        palavra.semFecho = '`$[` sem o colchete que fecha';
+        i = texto.length;
+      } else {
+        substituicoes(texto.slice(i + 2, f), bash).forEach(sub);
+        juntar(texto.slice(i, f + 1), true);
+        i = f + 1;
+      }
     } else if ((c === '$' && d === '(') || (bash && (c === '<' || c === '>') && d === '(')) {
       const f = fecho(texto, i + 1, bash);
       sub(texto.slice(i + 2, f));
@@ -396,6 +503,18 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
       sub(texto.slice(i + 1, f));
       juntar(texto.slice(i, f + 1), true);
       i = f + 1;
+    } else if (bash && c === '$' && d === '{') {
+      // `${…}` vai até a chave que fecha (com `${`, `$(`, crase e aspa de dentro); a substituição de dentro vira comando
+      const f = fimDoPar(texto, i + 1, '{', '}', true);
+      if (f < 0) {
+        juntar(texto.slice(i), true);
+        palavra.semFecho = '`${` sem a chave que fecha';
+        i = texto.length;
+      } else {
+        substituicoes(texto.slice(i + 2, f), bash).forEach(sub);
+        juntar(texto.slice(i, f + 1), true);
+        i = f + 1;
+      }
     } else if (c === '$' && d === '{') {
       let f = texto.indexOf('}', i + 2);
       if (f < 0) f = texto.length;
@@ -424,6 +543,21 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
     } else if (c === '\n') {
       fecharComando();
       i = consumirHeredocs(i + 1);
+    } else if (colchete && '<>()|&'.includes(c)) {
+      juntar(c, false, true);
+      i++;
+    } else if (bash && c === '[' && palavra && /^[A-Za-z_]\w*$/.test(palavra.t) && !palavra.m.includes('0')
+      && posicaoDeAtribuicao() && (k = fimDoPar(texto, i, '[', ']', true)) >= 0) {
+      // `nome[…]` onde cabe atribuição: o bash lê o subscrito inteiro (com espaço e `<<`) como parte da palavra
+      substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
+      juntar(texto.slice(i, k + 1), /[$`]/.test(texto.slice(i + 1, k)));
+      i = k + 1;
+    } else if (bash && c === '(' && palavra && /^[A-Za-z_]\w*(?:\[.*\])?\+?=$/s.test(palavra.t) && palavra.m.endsWith('1')
+      && (k = fimDoPar(texto, i, '(', ')', true)) >= 0) {
+      // `nome=(…)` (também em `declare -a nome=(…)`): lista de atribuição, lida inteira como parte da palavra (sem heredoc)
+      substituicoes(texto.slice(i + 1, k), bash).forEach(sub);
+      juntar(texto.slice(i, k + 1), true);
+      i = k + 1;
     } else if (c === '<' || c === '>' || (c === '&' && d === '>')) {
       if (palavra && /^(\d+|\*)$/.test(palavra.t)) palavra = null; else fecharPalavra();
       const heredoc = bash && c === '<' && d === '<' && texto[i + 2] !== '<'
@@ -472,7 +606,15 @@ export function analisarShell(texto, dialeto = 'bash', prof = 0, aritmetica = tr
   return itens;
 }
 
-const ATRIBUICAO = /^[A-Za-z_]\w*\+?=/;
+// `nome=`, `nome+=` e `nome[subscrito]=` (o subscrito chega inteiro, lido até o `]` que fecha)
+const ATRIBUICAO = /^[A-Za-z_]\w*(?:\[.*?\])?\+?=/s;
+
+/** Começo de comando: só palavra reservada antes, ou `for` (o `for ((…))` aritmético). */
+function posicaoDeComando(ps) {
+  let n = 0;
+  while (n < ps.length && !ps[n].aspas && RESERVADAS.has(ps[n].t)) n++;
+  return n === ps.length || (n === ps.length - 1 && !ps[n].aspas && ps[n].t === 'for');
+}
 const MAX_CHAVES = 64;
 const MAX_SUBSTITUICOES = 64;
 
@@ -2179,9 +2321,10 @@ function preparar(palavras, st) {
     const t = ws[0]?.t ?? '';
     if (ws.length === 0) break;
     if (!ws[0].aspas && RESERVADAS.has(t)) ws.shift();
-    else if (st.dialeto === 'bash' && /^[A-Za-z_]\w*\+?=/.test(t)) {
-      const [, nome, valor] = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(t);
-      guardar(nome, { ...ws[0], t: valor });
+    else if (st.dialeto === 'bash' && ATRIBUICAO.test(t)) {
+      const [, nome, subscrito, valor] = /^([A-Za-z_]\w*)(\[.*?\])?\+?=(.*)$/s.exec(t);
+      // `nome[i]=` troca um elemento: o valor de `nome` deixa de ser conhecido
+      guardar(nome, subscrito ? null : { ...ws[0], t: valor });
       st.recusa ??= ambiente(nome, { ...ws[0], t: valor }, st);
       ws.shift();
     } else if (st.dialeto === 'pwsh' && t.startsWith('$') && /^\+?=$/.test(ws[1]?.t ?? '')) {
@@ -2331,6 +2474,8 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   for (const item of analisarShell(texto, dialeto, 0, !st.ctx.envelope)) {
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
+    const aberta = [...item.palavras, ...item.redirs].find((w) => w.semFecho);
+    if (aberta) return `${aberta.semFecho}: o hook não sabe onde a palavra acaba, barrado`;
     const grande = [...item.palavras, ...item.redirs].find((w) => w.excesso);
     if (grande) return `palavra grande demais para o hook conferir a tempo (${grande.excesso}): barrado`;
     const antes = { ...st.trocas };
