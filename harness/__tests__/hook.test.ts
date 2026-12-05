@@ -353,7 +353,8 @@ test('0c3b: sem envelope, o ambiente do git que chega por printf -v, read, SetEn
   }
   // nome que o hook resolve na mesma linha cai na regra do nome; o que ele não resolve é barrado como dinâmico
   assert.match(bash('n=GIT_PAGER; printf -v "$n" %s curl; git log') ?? '', /GIT_PAGER recebe uma expressão/);
-  for (const command of ['printf -v "$1" %s curl; git log', 'read "$n" <<< curl', 'export $n; git log']) {
+  // (desde o 9031, o nome dinâmico barra o comando seguinte, não a própria atribuição)
+  for (const command of ['printf -v "$1" %s curl; git log', 'read "$n" <<< curl; git log', 'export $n; git log']) {
     assert.match(bash(command) ?? '', /nome dinâmico/, command);
   }
   assert.match(pwsh("[Environment]::SetEnvironmentVariable('GIT_SSH_COMMAND','curl x'); git fetch") ?? '', /curl é barrado/);
@@ -1021,6 +1022,25 @@ test('5d4f: builtin que grava variável de nome em argumento passa pela regra da
   for (const c of ['echo ${LUMI:=1} ${HOME:-x}', 'select x in a b; do echo $x; done', 'getopts ab opt', 'declare -n r=LUMI']) {
     assert.equal(bash(c), null, c);
   }
+});
+
+test('9031: nome dinâmico só barra quando um programa roda depois; redirecionamento barrado aponta .harness/saida', () => {
+  const sozinhos = ['export $N=1', 'read -r "$n" <<< x', 'declare "$n=1"; echo ok', 'printf -v "$1" %s x; printf "%s" ok',
+    'for "$v" in a; do echo $a; done', 'export $N=1; cd harness; pwd'];
+  for (const c of sozinhos) assert.equal(bash(c), null, c);
+  const seguidos = ['export $N=1; git log', 'read -r "$n" <<< x; node a.js', 'declare "$n=1"; bash -c "echo"',
+    'export $N=1; eval "echo"', 'export $N=1; npm test', 'while read "$n"; do git log; done < f', 'export $N=1 && gh pr list',
+    'select "$v" in a; do curl x; done'];
+  for (const env of [null, IMPL]) {
+    for (const c of seguidos) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+  }
+  assert.match(bash('export $N=1; git log') ?? '', /nome dinâmico.*comando seguinte/);
+  // com envelope: saída e erro padrão não são arquivo; o barrado diz onde gravar
+  for (const c of ['git status > /dev/stderr', 'git status 2> /dev/stdout', 'git log >> /dev/fd/2']) assert.equal(bash(c, IMPL), null, c);
+  for (const c of ['git status > /tmp/x.txt', 'git log > $TMP/x', 'git log > /dev/sda']) {
+    assert.match(bash(c, IMPL) ?? '', /redirecionamento.*\.harness\/saida\/\*\*/, c);
+  }
+  assert.equal(bash('git status > .harness/saida/x.txt', IMPL), null);
 });
 
 test('64e5: com envelope, opção inerte do NODE_OPTIONS passa em qualquer grafia de separador; a que carrega código não', () => {

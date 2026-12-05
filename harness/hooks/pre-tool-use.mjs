@@ -837,6 +837,18 @@ function ambienteDoPwsh(variavel, valor, st) {
   return nome ? ambiente(nome, valor, st) : null;
 }
 
+/**
+ * Variável de nome dinâmico (`export $N=…`, `read $N`): o hook não sabe qual nome recebe o valor. Sozinha não roda
+ * nada, então não é barrada na hora (L-20261204-185016-9031); a marca fica no shell e barra o próximo comando que
+ * não seja builtin de variável ou de texto, porque ele (ou um git dentro dele) herdaria o ambiente que o hook não leu.
+ */
+const SEM_PROGRAMA = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'read', 'printf', 'mapfile',
+  'readarray', 'for', 'select', 'getopts', 'echo', 'true', 'false', ':', 'test', '[', 'unset', 'shift', 'cd', 'pwd',
+  'do', 'done', 'then', 'fi', 'else', 'elif', 'if', 'while', 'until', 'case', 'esac']);
+function adiarNomeDinamico(st, motivo) {
+  st.trocas.nomeDinamico ??= `${motivo}: o comando seguinte herdaria um ambiente que o hook não consegue conferir`;
+}
+
 /** `export X=…`, `set X=…` do cmd e `Set-Item Env:X …`. */
 function ambientePorComando(prog, args, st) {
   if (st.dialeto === 'bash' && ['export', 'declare', 'typeset', 'readonly', 'local'].includes(prog)) {
@@ -847,7 +859,7 @@ function ambientePorComando(prog, args, st) {
     for (const w of args) {
       if (w.t.startsWith('-') && !w.din) continue;
       if (w.din && !/^[A-Za-z_]\w*\+?=/.test(w.t)) {
-        if (w.t.includes('=') || exporta) return `${prog} de nome dinâmico (${w.t}): o hook não consegue conferir`;
+        if (w.t.includes('=') || exporta) adiarNomeDinamico(st, `${prog} de nome dinâmico (${w.t})`);
         continue;
       }
       // `declare -n r` sem alvo: o `r=GIT_PAGER` seguinte vira o alvo e o `r=curl` depois grava nele (L-20261204-185015-5d4f)
@@ -862,7 +874,7 @@ function ambientePorComando(prog, args, st) {
     const nomes = prog === 'for' || prog === 'select' ? args.slice(0, 1).filter((w) => !w.t.startsWith('('))
       : prog === 'getopts' ? args.slice(1, 2) : nomesQueRecebemValor(prog, args);
     for (const w of nomes) {
-      if (w.din || !/^[A-Za-z_]\w*$/.test(w.t)) return `${prog} grava numa variável de nome dinâmico: o hook não consegue conferir`;
+      if (w.din || !/^[A-Za-z_]\w*$/.test(w.t)) { adiarNomeDinamico(st, `${prog} grava numa variável de nome dinâmico`); continue; }
       st.vars.delete(w.t);
       const m = ambiente(w.t, null, st);
       if (m) return m;
@@ -1613,6 +1625,7 @@ function executar(ws, st, redirs = []) {
   const base = cabeca.t.replace(/\\/g, '/').split('/').pop();
   if (cabeca.din && /[$`%]/.test(base)) return `o programa vem de variável ou substituição ("${cabeca.t}"): o hook não consegue conferir`;
   const prog = nomeDe(cabeca.t);
+  if (st.trocas.nomeDinamico && !SEM_PROGRAMA.has(prog)) return st.trocas.nomeDinamico;
   const segredo = () => segredoNos(prog, args, st);
   if (/\.(?:cmd|bat)$/i.test(base)) {
     const m = aspaQueOCmdRele(ws, `o shim ${base} relê %* no cmd.exe`);
@@ -1763,7 +1776,10 @@ function naAllowlist(ws, ctx) {
  * (L-20261204-032635-2e51). Destino em variável, ou relativo a um diretório que o hook não conhece, é barrado.
  */
 function redirecionamentoNoEscopo(r, st) {
-  const barra = (porque) => `com envelope, o redirecionamento "${r.op} ${r.t}" é barrado: ${porque}`;
+  // saída e erro padrão não são arquivo (L-20261204-185016-9031); a mensagem aponta a pasta de saída de todo papel
+  if (/^\/dev\/(?:stdout|stderr|fd\/[12])$/.test(r.t)) return null;
+  const barra = (porque) => `com envelope, o redirecionamento "${r.op} ${r.t}" é barrado: ${porque}`
+    + '; arquivo de saída ou temporário vai em .harness/saida/** (escrita de todo papel)';
   if (r.din || /[$%`~]/.test(r.t)) return barra('o destino depende de variável ou expansão');
   if (!absoluto(r.t) && st.cwd === null) return barra('é relativo a um diretório que o hook não conhece');
   const m = decidirEscrita(r.t, { ...st.ctx, cwd: st.cwd ?? st.ctx.raiz });
