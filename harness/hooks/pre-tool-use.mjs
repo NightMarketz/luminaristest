@@ -49,6 +49,14 @@
 // legítimo sem envelope na fase D (#1519, teste "sem envelope o git comum continua passando"), e a troca de `HOME` não
 // tinha uso fixado; o dono aceitou o limite em 04/12. A proteção de verdade é uma regra fora do alcance da sessão
 // (L-20261204-171020-3cdc), a planejar.
+//
+// Builtins do bash que gravam numa variável cujo nome vem em argumento (L-20261204-185015-5d4f), com e sem envelope:
+// `export`/`declare`/`local`/`readonly`, `declare -n` (o alvo na mesma palavra; sem alvo é barrado, porque o
+// `r=GIT_PAGER` seguinte é que o escolhe), `printf -v`, `read`, `mapfile`/`readarray`, `for`, `select`, `getopts` e a
+// expansão `${NOME:=…}`/`${NOME=…}` em qualquer ponto da linha passam pela mesma regra da atribuição. Sem envelope
+// também passam, como o `git -C` acima: `cd <pasta fora da worktree>; git …` (o git lê a config daquela pasta) e a
+// atribuição em prefixo na chamada de uma função do shell (`f(){ git log; }; HOME=/tmp/h f`: o corpo é lido na
+// definição, sem o ambiente da chamada).
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -842,14 +850,17 @@ function ambientePorComando(prog, args, st) {
         if (w.t.includes('=') || exporta) return `${prog} de nome dinâmico (${w.t}): o hook não consegue conferir`;
         continue;
       }
+      // `declare -n r` sem alvo: o `r=GIT_PAGER` seguinte vira o alvo e o `r=curl` depois grava nele (L-20261204-185015-5d4f)
+      if (referencia && !w.t.includes('=')) return `${prog} -n ${w.t} sem alvo na mesma palavra: o hook não segue a referência`;
       const alvo = referencia ? /^[A-Za-z_]\w*=([A-Za-z_]\w*)$/.exec(w.t)?.[1] : undefined;
       const m = alvo ? ambiente(alvo, null, st) : atribuicao(w, st) ?? (w.t.includes('=') ? null : exportado(w, st));
       if (m) return m;
     }
   }
   if (st.dialeto === 'bash') {
-    // `for NOME in …` grava em NOME; `for ((…))` não tem nome
-    const nomes = prog === 'for' ? args.slice(0, 1).filter((w) => !w.t.startsWith('(')) : nomesQueRecebemValor(prog, args);
+    // `for NOME in …` e `select NOME in …` gravam em NOME (`for ((…))` não tem nome); `getopts opções NOME` também
+    const nomes = prog === 'for' || prog === 'select' ? args.slice(0, 1).filter((w) => !w.t.startsWith('('))
+      : prog === 'getopts' ? args.slice(1, 2) : nomesQueRecebemValor(prog, args);
     for (const w of nomes) {
       if (w.din || !/^[A-Za-z_]\w*$/.test(w.t)) return `${prog} grava numa variável de nome dinâmico: o hook não consegue conferir`;
       st.vars.delete(w.t);
@@ -1766,6 +1777,14 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   if (dialeto === 'pwsh') {
     const m = setEnvironmentVariable(texto, st);
     if (m) return m;
+  }
+  if (dialeto === 'bash') {
+    // `${NOME:=valor}` e `${NOME=valor}` gravam NOME ao expandir, em qualquer lugar da linha (`: ${GIT_PAGER:=curl}`):
+    // lidos no texto, com o valor tratado como expressão (L-20261204-185015-5d4f)
+    for (const [, nome] of texto.matchAll(/\$\{\s*([A-Za-z_]\w*)\s*:?=/g)) {
+      const m = ambiente(nome, null, st);
+      if (m) return m;
+    }
   }
   const pilha = [];
   for (const item of analisarShell(texto, dialeto)) {

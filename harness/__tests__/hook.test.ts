@@ -1007,6 +1007,20 @@ test('5974: mudança persistente de ambiente ou do registro é barrada, com e se
   assert.equal(bash('echo HKCU:/Environment'), null);
 });
 
+test('5d4f: builtin que grava variável de nome em argumento passa pela regra da atribuição, com e sem envelope', () => {
+  const barrados = ['declare -n r; r=GIT_PAGER; r=curl; git log', 'local -n r; r=GIT_PAGER', 'typeset -n r',
+    'declare -n r=GIT_PAGER; r=curl', ': ${GIT_PAGER:=curl}; git log', 'echo ${GIT_PAGER=curl}', 'cat ${GIT_SSH_COMMAND:=x}',
+    'select GIT_PAGER in curl; do git log; done', 'getopts ab GIT_PAGER', 'bash -c ": \\${GIT_PAGER:=curl}; git log"'];
+  for (const env of [null, IMPL]) {
+    for (const c of barrados) assert.ok(bash(c, env), `${c} ${env ? 'com' : 'sem'} envelope`);
+  }
+  assert.match(bash('declare -n r; r=GIT_PAGER') ?? '', /sem alvo/);
+  // nome comum, expansão que só lê (`:-`) e select/getopts em nome comum seguem sem envelope
+  for (const c of ['echo ${LUMI:=1} ${HOME:-x}', 'select x in a b; do echo $x; done', 'getopts ab opt', 'declare -n r=LUMI']) {
+    assert.equal(bash(c), null, c);
+  }
+});
+
 test('64e5: com envelope, opção inerte do NODE_OPTIONS passa em qualquer grafia de separador; a que carrega código não', () => {
   for (const op of ['--max_old_space_size=4096', '--max-old_space-size=4096', '--no_warnings', '--stack_size=2000',
     '--enable_source_maps', '--max_old_space_size=4096 --no_deprecation']) {
