@@ -930,8 +930,8 @@ test('revisão 1 do #1524 (rodada 2): o curinga não prova nada sobre o que a pr
   // o nome criado na linha vira opção: git (push/reset/clean/stash e começo da palavra antes de `--`), rm e find
   const barrados: [string, RegExp][] = [
     ['touch ./--force; git push origin *', /curinga/], ['git push origin harness/*', /git push com argumento em variável ou curinga/],
-    ['touch ./--hard; git reset *', /curinga/], ['touch ./--upload-pack=x; git fetch *', /vira opção/], ['git * status', /subcomando do git em variável ou curinga/],
-    ['touch ./-rf; rm *', /própria worktree/], ['touch ./-delete; find *', /vira expressão/],
+    ['touch ./--hard; git reset *', /curinga/], ['touch ./--upload-pack=x; git fetch *', /vira opção|segredo \(D1\)/], ['git * status', /subcomando do git em variável ou curinga/],
+    ['touch ./-rf; rm *', /própria worktree|segredo \(D1\)/], ['touch ./-delete; find *', /vira expressão|segredo \(D1\)/],
   ];
   for (const [command, motivo] of barrados) assert.match(bash(command) ?? '', motivo, command);
   // o caminho escrito com `./` ou depois de `--` não vira opção
@@ -959,6 +959,23 @@ test('revisão 1 do #1524 (rodada 2): curinga que começa por `-` também vira o
   assert.doesNotMatch(semNome, /é caminho de segredo/);
   assert.match(semNome, /é curinga que o hook não leu no disco/);
   for (const command of ['git log --oneline -5', 'rm -f harness/*.log', 'git -C harness status']) assert.equal(bash(command), null, command);
+  // a aspa ou a barra no traço não escondem o curinga que começa por `-`
+  for (const command of ["touch ./-rf; rm '-'* ../outro", 'touch ./-rf; rm \\-* ../outro', 'touch ./--upload-pack=x; git fetch origin "--u"*']) {
+    assert.notEqual(bash(command), null, command);
+  }
+  assert.match(bash('git log --grep=foo*') ?? '', /entre aspas/);
+});
+
+test('revisão 1 do #1524 (rodada 2): curinga que casou nomes não se prova pelo disco depois de um comando que grava na linha', () => {
+  aninhadosDaRodada2();
+  // `cp -r server/. harness` põe o `.env` dentro de `harness` antes do `cat harness/*` expandir
+  for (const command of ['cp -r server/. harness; cat harness/*', 'ln -s server z && cat harness/*', ': > x; cat harness/*', '> x; cat harness/*']) {
+    assert.match(bash(command) ?? '', /"harness\/\*" é curinga que o hook não leu no disco \(um comando anterior da linha pode gravar/, command);
+  }
+  // sem comando que grava antes, ou com o padrão que não casa segredo, o curinga lido no disco passa
+  for (const command of ['cat harness/*', 'cd harness && ls *', 'ls harness; cat harness/*', 'cp a b; cat harness/*.md']) {
+    assert.equal(bash(command), null, command);
+  }
 });
 
 test('revisão 1 do #1524 (rodada 2): til, $\'…\' e $"…" são lidos como o bash os reescreve', () => {

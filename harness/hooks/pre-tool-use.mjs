@@ -783,10 +783,12 @@ function segredoNos(prog, args, st) {
   const candidatos = candidatosACaminho(prog, args);
   const achado = candidatos.find((w) => apontaSegredo(w.t, st.ctx.paths));
   if (achado) return `"${achado.t}" é caminho de segredo (D1)`;
-  const amostra = candidatos.find((w) => w.semDisco && curingaAlcancaSegredo(w.curinga));
-  return amostra
-    ? `"${amostra.t}" é curinga que o hook não leu no disco (pasta desconhecida ou sem nome que case, que a própria linha pode criar) e pode alcançar segredo (D1): escreva o nome ou filtre pela extensão`
-    : null;
+  // o disco de antes da linha não basta quando ele não casou nada ou quando um comando anterior da linha grava
+  // (`cp -r server/. harness; cat harness/*`): o curinga é conferido contra nomes de segredo
+  const amostra = candidatos.find((w) => (w.semDisco || w.depoisDeEscrita) && curingaAlcancaSegredo(w.curinga));
+  if (!amostra) return null;
+  const motivo = amostra.semDisco ? 'pasta desconhecida ou sem nome que case' : 'um comando anterior da linha pode gravar';
+  return `"${amostra.semDisco ? amostra.t : amostra.curinga}" é curinga que o hook não leu no disco (${motivo}; a própria linha pode criar o nome) e pode alcançar segredo (D1): escreva o nome ou filtre pela extensão`;
 }
 
 // ───── comandos barrados (D3) ─────
@@ -945,7 +947,7 @@ function git(args, st) {
   if (naoLido(sub)) return 'subcomando do git em variável ou curinga: o hook não consegue conferir';
   const resto = args.slice(i + 1);
   if (antesDoCorte(resto).some(PODE_SER_OPCAO)) {
-    return `git ${sub.t} com curinga no começo da palavra antes de \`--\`: o nome que a própria linha criar vira opção; escreva o caminho (\`./*\`) ou ponha depois de \`--\``;
+    return `git ${sub.t} com curinga no começo da palavra antes de \`--\`: o nome que a própria linha criar vira opção; escreva o caminho (\`./*\`), ponha depois de \`--\` ou ponha o valor entre aspas (\`--grep='foo*'\`)`;
   }
   return d3DoGit(sub, resto, outroRepo, st)
     ?? comandosDoGit(sub.t, resto, st)
@@ -2123,11 +2125,13 @@ function preparar(palavras, st) {
     const nomes = expandirNoDisco(w.curinga, st.cwd);
     // nada casa no disco de antes da linha: a própria linha pode criar o que o curinga pega (`cp -r server s; cat s/*`)
     if (nomes === null || nomes.length === 0) return [{ ...w, semDisco: true }];
-    return nomes.map((t) => ({ ...w, t }));
+    return nomes.map((t) => (st.linhaGravou ? { ...w, t, depoisDeEscrita: true } : { ...w, t }));
   });
 }
 
 const MUDA_DIRETORIO = new Set(['cd', 'chdir', 'set-location', 'sl', 'pushd', 'push-location']);
+/** Comandos que não criam nome no disco (sem redirecionamento de saída): não sujam o curinga dos seguintes. */
+const SO_LE = new Set([...MUDA_DIRETORIO, 'popd', 'pop-location', 'ls', 'dir', 'cat', 'pwd', 'echo', 'true', ':', 'grep', 'head', 'tail', 'wc']);
 
 /** Opções de `cd`/`pushd`/`Set-Location` que não mudam o destino (`/d` é do `cd` do cmd). */
 const OPCAO_DE_CD = /^(?:-[LPe@]+|\/d|-(?:path|literalpath))$/i;
@@ -2247,7 +2251,10 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       const m = r.op.includes('>') && st.ctx.envelope ? redirecionamentoNoEscopo(r, st) : null;
       if (m) return m;
     }
-    if (ws.length === 0) continue;
+    if (ws.length === 0) {
+      if (item.redirs.some((r) => r.op.includes('>'))) st.linhaGravou = true; // `> x; cat *`
+      continue;
+    }
     const fora = st.ctx.envelope ? outroRepositorio(st.cwd, st) : null;
     if (fora) return `com envelope, "${textos(ws).slice(0, 3).join(' ')}" é barrado: ${fora}`;
     // No PowerShell, linha que começa em `$x` ou texto entre aspas é expressão; só vira comando com `&` ou `.`.
@@ -2263,6 +2270,8 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       if (m) return m;
     }
     if (st.ctx.envelope) anotarLinha(ws, st);
+    // comando que pode criar nome no disco: o curinga dos comandos seguintes não se prova pelo disco de antes da linha
+    if (!SO_LE.has(nomeDe(ws[0].t)) || item.redirs.some((r) => r.op.includes('>'))) st.linhaGravou = true;
     if (MUDA_DIRETORIO.has(nomeDe(ws[0].t))) mudarDiretorio(ws.slice(1), st);
     else if (['popd', 'pop-location'].includes(nomeDe(ws[0].t))) st.cwd = null;
     // no bash, `HOME=x node a` troca o ambiente só daquele comando: a marca não passa para o seguinte
