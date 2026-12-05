@@ -80,6 +80,7 @@ export function mundo() {
     },
     saida: (l) => void saidas.push(l),
     erro: (l) => void erros.push(l),
+    origemTrocada: [],
   };
 
   async function rodar(...argv: string[]) {

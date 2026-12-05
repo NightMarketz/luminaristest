@@ -1,9 +1,9 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { type Ambiente, ambienteReal } from './engine/ambiente.ts';
+import { type Ambiente, ambienteReal, origemTrocada } from './engine/ambiente.ts';
 import { comTrava, idValido, lerEstado, listarEstados } from './engine/armazem.ts';
-import { gravarEnvelope, montarEnvelope, remontarEnvelope } from './engine/envelope.ts';
+import { exigirOrigemPadrao, gravarEnvelope, montarEnvelope, remontarEnvelope } from './engine/envelope.ts';
 import { ErroDoMotor, guarda, uso } from './engine/erros.ts';
 import { gravarComTrilha } from './engine/registro.ts';
 import { DO_EVENTO, type Opcoes, OPCOES, transicionar } from './engine/transicao.ts';
@@ -181,6 +181,8 @@ const chamado = process.argv[1];
 if (chamado && import.meta.url === pathToFileURL(realpathSync(chamado)).href) {
   const argv = process.argv.slice(2);
   try {
+    // Antes de ler o ambiente: com `GIT_DIR` apontando para o nada, `ambienteReal` já cairia em infra (1), não em guarda (3).
+    if (argv[0] === 'envelope' && argv.includes('--gravar')) exigirOrigemPadrao(origemTrocada(process.env));
     process.exitCode = await executar(argv, ambienteReal(process.cwd(), process.env));
   } catch (e) {
     process.exitCode = recusar(e, argv[0], (linha) => void process.stderr.write(`${linha}\n`));
