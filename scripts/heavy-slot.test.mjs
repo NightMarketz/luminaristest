@@ -154,3 +154,44 @@ test('C-9: limits.json ausente ou inválido falha fechado com 1, sem rodar o com
     }
   }
 });
+
+// L-20261204-224440-293a: argumento que o cmd.exe releria num .cmd é recusado antes de pegar vaga.
+const { argumentoQueOCmdRele, linhaWin } = createRequire(import.meta.url)('./heavy-slot.cjs');
+
+test('293a: no Windows, aspa dupla, %, ! e quebra de linha para alvo que não é .exe são recusados', () => {
+  const bin = novoDir();
+  for (const f of ['npx.cmd', 'next.bat', 'ferramenta.exe']) fs.writeFileSync(path.join(bin, f), '');
+  const win = { platform: 'win32', env: { Path: bin, PATHEXT: '.COM;.EXE;.BAT;.CMD' }, cwd: novoDir() };
+  const ruins = ['a" & echo MARCA & "b', '%PATH%', '!X!', 'a\nb', 'a\r\nb'];
+  for (const alvo of ['npx', 'npx.cmd', 'next', 'NPX', path.join(bin, 'npx.cmd'), 'desconhecido']) {
+    for (const a of ruins) {
+      assert.match(argumentoQueOCmdRele([alvo, '--version', a], win) ?? '', /relê a linha/, `${alvo} ${JSON.stringify(a)}`);
+    }
+    for (const a of ['tsc', '--noEmit', 'a & b', 'x>y', 'a b', "it's"]) assert.equal(argumentoQueOCmdRele([alvo, a], win), null, `${alvo} ${a}`);
+  }
+  // .exe e .com recebem uma leitura só, que a linha cita
+  for (const alvo of ['ferramenta', 'node.exe', 'C:\\Program Files\\nodejs\\node.exe', 'x.COM']) {
+    for (const a of ruins) assert.equal(argumentoQueOCmdRele([alvo, a], win), null, `${alvo} ${JSON.stringify(a)}`);
+  }
+  // fora do Windows não há cmd.exe
+  assert.equal(argumentoQueOCmdRele(['npx', ruins[0]], { ...win, platform: 'linux' }), null);
+  // a linha de uma leitura: cada argumento citado e com ^ nos metacaracteres
+  assert.equal(linhaWin(['npx', 'a & b', 'x"y']), 'npx ^"a^ ^&^ b^" ^"x\\^"y^"');
+});
+
+test('293a: CLI run com o argumento recusado sai 1 sem rodar o comando nem pegar vaga', { skip: process.platform !== 'win32' }, () => {
+  const dir = novoDir();
+  const bin = novoDir();
+  const marca = path.join(novoDir(), 'rodou.txt');
+  fs.writeFileSync(path.join(bin, 'falso.cmd'), `@echo rodou> "${marca}"\r\n`);
+  const chave = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'heavy-slot.cjs');
+  const r = spawnSync(process.execPath, [script, 'run', '--', 'falso', 'a" & echo MARCA & "b'], {
+    encoding: 'utf8', env: { ...process.env, ...envCom(dir, 1), CI: '', [chave]: `${bin};${process.env[chave]}` },
+  });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /relê a linha/);
+  assert.equal(fs.existsSync(marca), false);
+  assert.doesNotMatch(r.stdout, /MARCA/);
+  assert.equal(fs.readdirSync(dir).length, 0);
+});

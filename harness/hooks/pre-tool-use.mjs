@@ -25,7 +25,8 @@
 // `node_modules` é junção do depósito (`depositoCompartilhado`); `pnpm`/`yarn` não são conferidos (o repositório usa npm).
 // Não pega: código dentro de ferramenta permitida (`node -e`, `npx tsx -e`, script `.sh`,
 // `npm run x`, binário plantado em `node_modules` dentro do escopo), configuração do npm vinda de `.npmrc`
-// (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd (L-20261204-224440-293a), para qual banco o
+// (L-20261204-222609-c1bb), `%` e PowerShell 7 relidos pelo cmd num `.cmd` chamado direto (no heavy-slot, o próprio
+// script recusa `"`, `%`, `!` e quebra de linha quando o alvo não é `.exe`: L-20261204-224440-293a), para qual banco o
 // `prisma migrate dev` aponta, ferramenta MCP que abre shell ou escreve arquivo, alias do git, nome curto 8.3 do
 // Windows e API .NET chamada do PowerShell. Isolamento de verdade é o container do item 7.
 //
