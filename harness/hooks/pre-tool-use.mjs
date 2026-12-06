@@ -102,7 +102,8 @@
 // pode barrar (L-20261205-210212-9b8b). Custo: barra `echo ${ a; } $x ${ b; }` (o candidato longo do primeiro corpo põe
 // `$x` em posição de programa) e linha que estoura o orçamento dos corpos, contado em O(n) antes de alocar e próprio de
 // cada leitura da linha: 1000 leituras, 400 mil caracteres, 20 mil passos de aninhamento, candidato de até 20 mil
-// caracteres (medido: até 32 corpos `x=${ date; }` numa linha, ou 32 linhas `${ x }` num heredoc literal, passam).
+// caracteres (medido: até 44 corpos `x=${ date; }` numa linha, ou 38 linhas `${ x }` num heredoc literal, passam).
+// A conta numa pasta só roda antes da leitura do texto: o que já não cabe barra sem pagar a leitura.
 // A pasta que um corpo deixa vale para os outros corpos e para o resto da linha; cada corpo roda uma vez por caminho, por
 // isso um `cd` de corpo dentro de laço (`for …; do x=${ cd sub; }; done`) é seguido uma vez só.
 //
@@ -2999,8 +3000,13 @@ function semCorposLiterais(cru, itens) {
  */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   const vistas = new Set([pai.cwd]);
+  const corpo = dialeto === 'bash' && ABRE_CORPO.test(texto);
+  // a conta dos corpos numa pasta só é o mínimo que `lerCorpos` vai cobrar: se já não cabe, barra antes da leitura
+  if (corpo && pai.orcamentoCorpo && !contarCorpos(texto, pai.orcamentoCorpo, 1)) {
+    return `na substituição \`\${ …; }\` do bash 5.3, lida como comando: ${TETO_CORPO}`;
+  }
   const m = lerTexto(texto, dialeto, { ...pai, cwds: vistas }, aplicarAllowlist);
-  if (m || dialeto !== 'bash' || !ABRE_CORPO.test(texto)) return m;
+  if (m || !corpo) return m;
   return lerCorpos(texto, pai, vistas);
 }
 
@@ -3031,12 +3037,43 @@ const CORPO_RELEITURAS = 8;
 const CORPO_PASSOS = 20_000;
 const TETO_CORPO = 'a linha tem substituições `${ …; }` (ou `${` seguido de espaço) e fechos `}` demais para o hook conferir: '
   + 'divida o comando em chamadas menores; para gravar um arquivo, use a ferramenta de escrita (Write/Edit) em vez de heredoc ou echo';
+const cabeCorpo = (orc, leituras, caracteres) => orc.leituras + leituras <= CORPO_LEITURAS
+  && orc.caracteres + caracteres <= CORPO_CARACTERES;
+// O(n): aberturas (início do corpo), posições de `}` e a conta da primeira passada (cada candidato em `pastas` pastas),
+// antes de alocar candidato. `null` quando a conta já passa do orçamento.
+function contarCorpos(texto, orc, pastas) {
+  const inicios = [];
+  ABRE_CORPO_G.lastIndex = 0;
+  for (let a = ABRE_CORPO_G.exec(texto); a; a = ABRE_CORPO_G.exec(texto)) {
+    if (!cabeCorpo(orc, inicios.length + 1, 0)) { ABRE_CORPO_G.lastIndex = 0; return null; }
+    inicios.push([a.index, a[0]]);
+  }
+  ABRE_CORPO_G.lastIndex = 0;
+  const fechos = [];
+  for (let k = texto.indexOf('}'); k >= 0; k = texto.indexOf('}', k + 1)) fechos.push(k);
+  const somaDepois = new Float64Array(fechos.length + 1);
+  for (let j = fechos.length - 1; j >= 0; j--) somaDepois[j] = somaDepois[j + 1] + fechos[j];
+  const corpos = [];
+  let leituras = 0;
+  let caracteres = 0;
+  let j = 0;
+  for (const [index, a] of inicios) {
+    const inicio = index + a.indexOf('{') + 1;
+    while (j < fechos.length && fechos[j] < inicio) j++;
+    const n = fechos.length - j;
+    leituras += Math.max(n, 1) * pastas;
+    caracteres += (n > 0 ? somaDepois[j] - n * inicio : texto.length - inicio) * pastas;
+    if (!cabeCorpo(orc, leituras, caracteres)) return null;
+    corpos.push({ inicio, j, limpo: false, semFecho: null });
+  }
+  return { inicios, fechos, corpos };
+}
 function lerCorpos(texto, pai, vistas) {
   const aplicarAllowlist = false;
   const semEnvelope = { ...pai.ctx, envelope: null };
   const orc = pai.orcamentoCorpo ?? { leituras: 0, caracteres: 0, releituras: 0, passos: 0 };
   const motivo = (m) => `na substituição \`\${ …; }\` do bash 5.3, lida como comando: ${m}`;
-  const cabe = (leituras, caracteres) => orc.leituras + leituras <= CORPO_LEITURAS && orc.caracteres + caracteres <= CORPO_CARACTERES;
+  const cabe = (leituras, caracteres) => cabeCorpo(orc, leituras, caracteres);
   // `inteiro`: releitura do texto todo a partir da pasta que um corpo deixa; fora do orçamento de caracteres, com no
   // máximo CORPO_RELEITURAS por leitura da linha. Toda leitura (inteira ou de candidato) tem o teto CORPO_MAIOR, e os
   // passos que ela dá (textos aninhados de crase, `$(…)`, `bash -c` inclusive) somam em CORPO_PASSOS.
@@ -3057,31 +3094,9 @@ function lerCorpos(texto, pai, vistas) {
     orc.passos += passos.n;
     return { m, fim };
   };
-  // O(n): aberturas (início do corpo), posições de `}` e a conta da primeira passada, antes de alocar candidato
-  const inicios = [];
-  ABRE_CORPO_G.lastIndex = 0;
-  for (let a = ABRE_CORPO_G.exec(texto); a; a = ABRE_CORPO_G.exec(texto)) {
-    if (!cabe(inicios.length + 1, 0)) return motivo(TETO_CORPO);
-    inicios.push([a.index, a[0]]);
-  }
-  ABRE_CORPO_G.lastIndex = 0;
-  const fechos = [];
-  for (let k = texto.indexOf('}'); k >= 0; k = texto.indexOf('}', k + 1)) fechos.push(k);
-  const somaDepois = new Float64Array(fechos.length + 1);
-  for (let j = fechos.length - 1; j >= 0; j--) somaDepois[j] = somaDepois[j + 1] + fechos[j];
-  const corpos = [];
-  let leituras = 0;
-  let caracteres = 0;
-  let j = 0;
-  for (const [index, a] of inicios) {
-    const inicio = index + a.indexOf('{') + 1;
-    while (j < fechos.length && fechos[j] < inicio) j++;
-    const n = fechos.length - j;
-    leituras += Math.max(n, 1) * vistas.size;
-    caracteres += (n > 0 ? somaDepois[j] - n * inicio : texto.length - inicio) * vistas.size;
-    if (!cabe(leituras, caracteres)) return motivo(TETO_CORPO);
-    corpos.push({ inicio, j, limpo: false, semFecho: null });
-  }
+  const conta = contarCorpos(texto, orc, vistas.size);
+  if (!conta) return motivo(TETO_CORPO);
+  const { inicios, fechos, corpos } = conta;
   // dentro do candidato, a abertura de outro corpo vira `;` (o corpo dela segue lido como comando, aqui e nos candidatos
   // dela): `echo ${ a; } ${ b; }` não faz do segundo `${` um programa. Mesmo comprimento; montado uma vez, em O(n).
   const partes = [];
