@@ -1852,6 +1852,17 @@ test('E-1 passagens (L-9b8b): a substituição `${ comando; }` / `${| comando; }
     'x=${| cd .git; }; rm -f index']) {
     assert.notEqual(bash(command), null, command);
   }
+  // a pasta que um corpo deixa vale também dentro de outro corpo, mesmo com aspa entre os dois
+  for (const a of ['${ ', '${| ']) {
+    for (const command of [`y="${a}cd .git; }"; echo ${a}rm -f index; }`, `echo "${a}cd .git; }" ${a}rm -f index; }`,
+      `x=${a}cd .git; }\necho "${a}rm -f index; }"`]) {
+      assert.notEqual(bash(command), null, JSON.stringify(command));
+    }
+  }
+  for (const command of ['cd .git; cd ..; x=${ date; }; rm -f index', 'x=${ cd sub; }; y="${ date; }"; echo ${ touch P; }',
+    'x=${ cd sub; }; y="${ cd ..; }"; echo ${ touch P; }', 'cd sub; x=${ cd sub; }; cd ..; touch P']) {
+    assert.equal(bash(command), null, command);
+  }
   for (const command of ['echo ${HOME}', 'echo "${x:-a b}"', 'echo ${#a[@]}', 'i=0; arr[i]=1', 'a[0]=1; echo ${a[0]}',
     'x=${ date; }', 'echo "${ date; } ok"', 'git status; x=${| echo; }', 'x=${ cd sub; }; touch P',
     "node -e 'console.log(`${ 1 + 1 }`)'", 'echo ${ date; } ${ date; }', 'echo "${ echo a; }" "${ echo b; }"',

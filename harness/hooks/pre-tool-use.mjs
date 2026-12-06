@@ -101,6 +101,8 @@
 // quando a leitura de um texto bash não barra e ele tem a abertura, `lerCorpos` lê cada corpo candidato como comando e só
 // pode barrar (L-20261205-210212-9b8b). Custo: barra `echo ${ a; } $x ${ b; }` (o candidato longo do primeiro corpo põe
 // `$x` em posição de programa) e linha com abertura seguida de umas 100 ou mais `}` (teto de 200 leituras de corpo).
+// A pasta que um corpo deixa vale para os outros corpos e para o resto da linha; cada corpo roda uma vez por caminho, por
+// isso um `cd` de corpo dentro de laço (`for …; do x=${ cd sub; }; done`) é seguido uma vez só.
 //
 // Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
 // tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
@@ -3011,7 +3013,7 @@ const SEM_FECHO = 'o hook não sabe onde a palavra acaba';
  * (todo `}` depois da abertura; sem nenhum, o fim do texto) é um corpo candidato, lido em cada pasta por que a leitura
  * do texto passou. Barra se um candidato barra; candidato que só não fecha palavra (aspa que abriu antes do corpo, `'}'`) é
  * relevado quando outro candidato da mesma abertura lê limpo, e barra quando nenhum lê. A pasta que um corpo deixa vale
- * para o resto: o texto inteiro é lido de novo a partir dela. Os corpos são lidos como sem envelope (sem allowlist nem
+ * para os outros corpos e para o resto: o texto inteiro é lido de novo a partir dela. Os corpos são lidos como sem envelope (sem allowlist nem
  * regra de envelope): com envelope, `${` seguido de espaço ou `|` já é barrado no texto cru fora do miolo de aspa simples
  * de argumento comum, que o bash não roda (`node -e '…${ a }…'`). As leituras de corpo da linha inteira dividem um teto
  * de 200 passos; estourado, barra.
@@ -3020,7 +3022,6 @@ function lerCorpos(texto, pai, vistas) {
   const aplicarAllowlist = false;
   const semEnvelope = { ...pai.ctx, envelope: null };
   const passos = pai.passosCorpo ?? { n: 0 };
-  const deixadas = new Set();
   const ler = (t, cwd) => {
     const st = { ...pai, ctx: semEnvelope, cwd, vars: new Map(pai.vars), passos, passosCorpo: passos,
       cdpath: { ...pai.cdpath }, trocas: { ...pai.trocas }, linha: pai.linha && { ...pai.linha },
@@ -3028,8 +3029,7 @@ function lerCorpos(texto, pai, vistas) {
     const fim = new Set([cwd]);
     const m = lerTexto(t, 'bash', { ...st, cwds: fim }, aplicarAllowlist)
       ?? (st.relida?.lugar && st.relida.guardado ? `${st.relida.guardado} (a linha tem lugar que relê um nome: ${st.relida.lugar})` : null);
-    for (const c of fim) if (c !== cwd) deixadas.add(c);
-    return m;
+    return { m, fim };
   };
   const motivo = (m) => `na substituição \`\${ …; }\` do bash 5.3, lida como comando: ${m}`;
   // dentro do candidato, a abertura de outro corpo vira `;` (o corpo dela segue lido como comando, aqui e nos candidatos
@@ -3040,28 +3040,46 @@ function lerCorpos(texto, pai, vistas) {
     const k = a.indexOf('{');
     neutro = `${neutro.slice(0, index)};${' '.repeat(k)}${a[k + 1] === '|' ? ' ' : a.slice(k + 1)}${neutro.slice(index + a.length)}`;
   }
-  for (const { index, 0: abertura } of aberturas) {
+  const corpos = aberturas.map(({ index, 0: abertura }) => {
     const corpo = neutro.slice(index + abertura.indexOf('{') + 1);
     const fins = [];
     for (let k = corpo.indexOf('}'); k >= 0; k = corpo.indexOf('}', k + 1)) fins.push(k);
     if (fins.length === 0) fins.push(corpo.length);
-    let limpo = false;
-    let semFecho = null;
-    for (const f of fins) {
-      for (const cwd of vistas) {
-        const m = ler(corpo.slice(0, f), cwd);
+    return { corpo, fins, limpo: false, semFecho: null };
+  });
+  // A pasta que um corpo deixa vale para os outros corpos e para o resto da linha (`y="${ cd .git; }"; echo
+  // ${ rm -f index; }`). Cada estado é uma pasta e os corpos que já rodaram no caminho até ela: sem laço, um corpo roda
+  // uma vez, então não é relido na pasta que ele mesmo deixou (`${ cd sub; }` não vira sub/sub/sub…) e a busca termina.
+  // O texto inteiro é relido uma vez por pasta que um corpo deixa; as pastas dessa releitura seguem só para os corpos.
+  const vistos = new Set();
+  const relidas = new Set([pai.cwd]);
+  const fila = [...vistas].map((cwd) => [cwd, 0n]);
+  while (fila.length > 0) {
+    const [cwd, usados] = fila.shift();
+    const chave = `${usados}:${cwd}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    for (const [i, k] of corpos.entries()) {
+      const bit = 1n << BigInt(i);
+      if (usados & bit) continue;
+      for (const f of k.fins) {
+        const { m, fim } = ler(k.corpo.slice(0, f), cwd);
         if (m && !m.includes(SEM_FECHO)) return motivo(m);
-        if (m) semFecho ??= m;
-        else limpo = true;
+        if (m) k.semFecho ??= m;
+        else k.limpo = true;
+        for (const c of fim) {
+          if (c === cwd) continue;
+          fila.push([c, usados | bit]);
+          if (relidas.has(c)) continue;
+          relidas.add(c);
+          const r = ler(texto, c);
+          if (r.m && !r.m.includes(SEM_FECHO)) return motivo(`com a pasta que um corpo deixa: ${r.m}`);
+          for (const d of r.fim) if (d !== c) fila.push([d, usados | bit]);
+        }
       }
     }
-    if (!limpo) return motivo(semFecho);
   }
-  for (const cwd of deixadas) {
-    if (cwd === pai.cwd) continue;
-    const m = ler(texto, cwd);
-    if (m && !m.includes(SEM_FECHO)) return motivo(`com a pasta que um corpo deixa: ${m}`);
-  }
+  for (const k of corpos) if (!k.limpo) return motivo(k.semFecho);
   return null;
 }
 
