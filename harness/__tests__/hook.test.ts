@@ -984,8 +984,9 @@ test('revisão 1 do #1524 (rodada 2): com envelope, `((…))` e `$((…))` segue
   }
   // com envelope, conta do terminal é recusada mesmo sem programa no miolo
   assert.notEqual(bash('((i=0))', IMPL), null);
-  // sem envelope nada muda: aritmética não é curinga
-  for (const command of [P + '((x))', P + 'y=$((x))', '((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+  // sem envelope a aritmética não é curinga; desde o E-1 (df71) é a atribuição que guarda `$(…)` que é barrada (D3)
+  for (const command of ['((1))', 'echo $((2*3))']) assert.equal(bash(command), null, command);
+  for (const command of [P + '((x))', P + 'y=$((x))']) assert.match(bash(command) ?? '', /reavalia/, command);
 });
 
 test('revisão 1 do #1524 (rodada 2): com envelope, `((` e `$[` no texto cru são recusados em qualquer lugar', () => {
@@ -1000,7 +1001,8 @@ test('revisão 1 do #1524 (rodada 2): com envelope, `((` e `$[` no texto cru sã
   // sem `((` nem `$[`, o subshell segue como antes
   for (const command of ['(ls)', '( (ls) )']) assert.equal(bash(command, IMPL), null, command);
   // sem envelope e no PowerShell, nada muda
-  assert.equal(bash(P + '((ls))'), null);
+  assert.match(bash(P + '((ls))') ?? '', /reavalia/); // E-1 (df71): a atribuição que guarda `$(…)` é que barra
+  assert.equal(bash('((ls))'), null);
   assert.equal(bash('ls $[1+1]'), null);
   assert.equal(pwsh('ls $[1]', IMPL), null);
 });
@@ -1496,5 +1498,419 @@ test('64e5: com envelope, opção inerte do NODE_OPTIONS passa em qualquer grafi
   for (const op of ['--re_quire=./x.js', '--experimental_loader=./x.mjs', '--im_port=./x.mjs', '--max_old_space_size=1 -r ./x.js',
     '--max_old_space_size=$X']) {
     assert.match(bash(`NODE_OPTIONS="${op}" npx tsc --noEmit`, IMPL) ?? '', /NODE_OPTIONS|barrad|express/, op);
+  }
+});
+
+// ── E-1 passagens (claude/harness-e1-passagens) ──
+const RESET = 'git reset --hard';
+
+test('E-1 passagens: `${…}` é lido até a chave que fecha e a substituição de dentro vira comando', () => {
+  for (const command of [`echo \${a[$(${RESET})]}`, `echo \${x:-$(${RESET})}`, `echo \${x:-\`${RESET}\`}`,
+    `echo \${x:-\${y:-$(${RESET})}}`, `echo \${x:-"}"$(${RESET})}`, `y=\${a[$(${RESET})]}`]) {
+    assert.notEqual(bash(command), null, command);
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  // `${` sem a chave que fecha é recusado: o hook não sabe onde a palavra acaba
+  assert.match(bash('echo ${x:-abc') ?? '', /sem a chave que fecha/);
+  for (const command of ['echo ${HOME:0:3}', 'echo ${arr[0]} ${arr[$i]}', 'echo ${x:-padrao}', 'echo "${x:-$(date)}"',
+    'echo ${x:-}', 'echo ${#x}']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (5e78, c4a0, be8b): `<<` dentro de conta, de `[[ … ]]` e de subscrito não é heredoc', () => {
+  const casos = [
+    // 5e78
+    `for ((i=1<<2;i<1;i++)); do :; done\n${RESET}`, `echo $[1<<2]\n${RESET}`, `if ((1<<2)); then :; fi\n${RESET}`,
+    `while ((0<<2)); do :; done\n${RESET}`, `! ((1<<2))\n${RESET}`, `if true; then ((1<<2)); fi\n${RESET}`,
+    `a[1<<2]=1\n${RESET}`, `a[ 1 << 2 ]=1\n${RESET}`, `x=1 d[1<<2]=2 true\n${RESET}`, `declare -a b=([1<<2]=1)\n${RESET}`,
+    `b=( [1<<2]=1 )\n${RESET}`, `echo "$[1<<2]"\n${RESET}`,
+    // a conta não abre heredoc nem com delimitador de nome
+    `for ((i=1<<x;i<1;i++)); do :; done\n${RESET}\nx`, `echo $((1<<x))\n${RESET}\nx`, `echo "$((1<<x))"\n${RESET}\nx`,
+    // c4a0
+    `[[ x =~ (a<<2) ]]\n${RESET}`, `[[ a < b ]] && [[ x == a<<2 ]]\n${RESET}`, `[[ a < b ]]&&${RESET}`,
+    // be8b: aspa simples não protege dentro da conta
+    `echo "$(( '$(${RESET})' ))"`, `echo $(( '$(${RESET})' ))`,
+    // `$[` sem o colchete que fecha
+    'echo $[1+2',
+  ];
+  for (const command of casos) assert.notEqual(bash(command), null, command);
+  for (const command of ['cat <<2 > /dev/null\ncorpo\n2', 'echo $((1<<2))\necho ok', 'for ((i=0;i<3;i++)); do echo $i; done',
+    'echo $((1+2))', 'x=5; echo $((x+1))', 'n=0; n=$((n+1))', 'if [[ $count -eq 0 ]]; then echo vazio; fi',
+    '[[ x =~ (a|b) ]] && echo sim', '[[ a < b ]] && echo ok', 'i=0; arr[i]=1', 'b=(um dois)', 'a[1<<2]=1\necho ok',
+    'cat <<FIM\n((1<<2))\nFIM', '((cd harness && ls); echo fim)']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (df71, d66f, f30e): texto guardado com substituição é lido como comando; com envelope, `${` só na forma sem conta', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  const usos = ['y=$[x]', 'y=${a[x]}', 'y=${HOME:x}', 'let y=x', 'declare -i y=x', 'printf -v "a[x]" 1', '[ -v "a[x]" ]',
+    'git commit -m "${a[x]}"', 'git commit -m "${HOME:x}"', 'git log --grep="${a[x]}"', 'echo $((x))', '(( x ))',
+    '[[ x -eq 0 ]]', 'a[x]=1', 'b=([x]=1)', 'a+=([x]=1)', 'y=(a [x]=1)', 'echo ${!x}', 'echo "${x@P}"'];
+  // sem envelope: o texto guardado com `$(…)` (ou crase) é lido como comando (D3) quando a linha tem lugar que relê
+  for (const u of usos) assert.match(bash(X + u) ?? '', /reavalia/, u);
+  for (const guardado of ['x="a[\\$(git reset --hard)]"', 'x=a\\[\\$\\(git\\ reset\\ --hard\\)\\]', "x=$'a[\\x24(git reset --hard)]'",
+    "x='a[`git reset --hard`]'", "x='a[$(git '; x+='reset --hard)]'"]) {
+    assert.match(bash(`${guardado}; echo $((x))`) ?? '', /reavalia/, guardado);
+    // correção do #1529 (3ª): a atribuição sozinha não relê; sem lugar que relê o texto é literal
+    assert.equal(bash(guardado), null, `${guardado} sozinho`);
+  }
+  // texto guardado sem comando barrado segue
+  for (const command of ["x='a[$(date)]'; echo $x", "git commit -m 'docs: explica git reset --hard'", 'echo \'$(ls)\'']) {
+    assert.equal(bash(command), null, command);
+  }
+  // com envelope: `${` fora da forma sem conta, subscrito em atribuição e lista com `[` são recusados no texto
+  for (const command of ['git log --grep="${a[x]}"', 'git commit -m "${HOME:x}"', 'git commit -m "${HOME: -1}"',
+    'git commit -m "${!x}"', 'git commit -m "${x@P}"', 'git log --format="${a[@]:x}"',
+    'a[x]=1 git status', 'b=([x]=1) git status',
+    // correção do #1529: aspa simples só livra argumento comum; onde o bash relê ou expande, segue recusado
+    "bash -c 'echo ${a[x]}'", "eval 'echo ${a[x]}'", "let 'y=${a[x]}'", "y='${a[x]}'", "export y='${a[x]}'",
+    "cat <<E\n'${a[x]}'\nE", "ls # it's\necho ${a[x]} '", "echo $'a\\'b' ${a[x]} 'c'", "echo '${a[0]}'\"${a[x]}\"",
+    "echo \"'${a[x]}'\"", "git log --format=\"${a[@]:x}\" -m 'ok'"]) {
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  for (const command of ['git commit -m "docs: explica git reset --hard"', 'git log --format="${HOME}"', 'git log -n "${N:-3}"',
+    'git log --grep="${#x}"', 'git log --grep="${x%/*}"',
+    // correção do #1529: miolo de aspa simples de argumento comum não é expandido
+    "git commit -m 'literal ${a[x]} entre simples'", "node -e 'const a=[1]; console.log(`${a[0]}`)'",
+    "node -e 'console.log(`${1+1}`)'", "node -e 'const o={a:1}; console.log(`${o.a}`)'"]) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+  // revisão 1 do #1529 (A1): a leitura de antes do E-1 não toma a lista como unidade e recusa `(um`; volta a ser como antes
+  assert.notEqual(bash('b=(um dois) git status', IMPL), null);
+});
+
+test('E-1 passagens (df71, correção do #1529): texto entre aspas simples só é guardado onde o bash o reavalia', () => {
+  const S = `'a[$(${RESET})]'`;
+  // onde o bash relê o argumento (conta, subscrito, nome de variável, lista de palavras, comando): barrado com e sem envelope
+  for (const command of [`let 'x=$(${RESET})'`, `command let 'x=$(${RESET})'`, `[[ ${S} -eq 1 ]]`, `{ [[ ${S} -eq 1 ]]; }`,
+    `if [[ ${S} -eq 1 ]]; then :; fi`, `echo ok && [[ ${S} -eq 1 ]]`, `declare -i x='$(${RESET})'`, `printf -v ${S} x`, `builtin printf -v ${S} x`, `read ${S} <<< x`, `unset ${S}`, `test -v ${S}`,
+    `[ -v ${S} ]`, `compgen -W '$(${RESET})'`, `trap 'echo $(${RESET})' EXIT`, `PS4='$(${RESET})' bash -xc ls`,
+    `env PS4='$(${RESET})' bash -xc ls`, `f() { let 'x=$(${RESET})'; }`, `x='$(${RESET})'; eval "$x"`, `a[$(${RESET})]=1`,
+    `[[ 1 -eq ${S} ]]`, `[[ x == y || ${S} -gt 0 ]]`, `[[ -v ${S} ]]`, `printf -v${S} x`, `read -r -t 1 ${S} <<< x`,
+    `read -p ok -- ${S} <<< x`, `read -ra ${S} <<< x`, `test -R ${S}`,
+    // correção do #1529 (3ª): o que decide é a linha ter lugar que relê um nome, não a forma de guardar o texto
+    `printf -v x %s ${S}; echo $((x))`, `printf -v x ${S}; echo $((x))`, `read x <<< ${S}; echo $((x))`,
+    `IFS= read -r x <<< ${S}; echo $((x))`, `for x in ${S}; do echo $((x)); done`, `set -- ${S}; echo $(($1))`,
+    `set -- ${S}; x=$1; echo $((x))`, `f(){ echo $(($1)); }; f ${S}`, `f(){ local x=$1; echo $((x)); }; f ${S}`,
+    `: "\${x:=a[\\$(${RESET})]}"; echo $((x))`, `mapfile -t v <<< ${S}; echo $((v[0]))`,
+    `case ${S} in *) x=$_;; esac; echo $((x))`, `: ${S}; x=$_; echo $((x))`, `true ${S}; echo $(($_))`,
+    `x=${S}; bash -c 'echo $((x))'`, `x=${S}; echo "\${a[x]}"`, `x=${S}\necho $((x))`, `x=${S}; cat <<E\n$((x))\nE`]) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  // custo declarado: conta com nome na linha + texto que só cita o comando barrado
+  assert.notEqual(bash("n=$((n+1)); git commit -m 'nunca `git reset --hard`'"), null);
+  // argumento comum entre aspas simples entra no programa como texto: passa sem envelope e, com envelope, como na base
+  const comuns = ["git commit -m 'docs: nunca use `git reset --hard`'", "git commit -m 'docs: nunca use $(git reset --hard)'",
+    "m='explica `git reset --hard`'; git commit -m \"$m\"", `x=${S}; git commit -m "$x"`,
+    "git commit -m 'docs: a variavel `$HOME` explicada'", "git commit -m 'docs: usa `${nome}` no texto'",
+    "node -e 'const x=1; console.log(`${x} oi`)'", "git commit -m 'docs: o `npm run build` falhou'", `git commit -m ${S}`,
+    "node -e 'const a=[1]; console.log(`${a[0]}`)'"];
+  for (const command of comuns) {
+    for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  // formato do printf, prompt do read e comparação de texto do test/`[[` não voltam ao bash (sondado com touch)
+  for (const command of ["echo 'nunca `git reset --hard`'", "grep -n '$(git reset --hard' notas.txt",
+    "printf '%s\\n' 'doc: $(git reset --hard)'", "printf 'doc: `git reset --hard`\\n'", `printf '%d' ${S}`,
+    "[ \"$a\" = '$(git reset --hard)' ]", "test \"$a\" != '$(git reset --hard)'", `[ ${S} -eq 1 ]`,
+    "[[ $a == '$(git reset --hard)' ]]", "read -p 'rodar $(git reset --hard)? ' r", "read -r -d '$(git reset --hard)' r",
+    // correção do #1529 (3ª): guardar sem lugar que relê é texto literal; conta sem nome não relê; heredoc que só cita
+    `local x='$(${RESET})'`, `export x='$(${RESET})'`, `read x <<< ${S}; echo "$x"`, `x=${S}; echo $((1+2))`,
+    "echo $((1+2)); git commit -m 'nunca `git reset --hard`'", `x=${S}; echo "\${x:-a}" "\${#x}"`,
+    "cat > n.md <<'EOF'\necho $((x)) e `git reset --hard`\nEOF", `x=${S}; echo '$((x))'`, `x=${S} # $((x))`]) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (df71, conserto final do #1529): A1 corte em qualquer parâmetro relê o nome', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  for (const u of ['echo ${1:x}', 'echo ${10:x}', 'echo ${a[0]:x}', 'echo ${a[@]:x}', 'echo ${a[*]:x}', 'echo ${@:x}',
+    'echo "${*:x}"', 'echo ${@:1:x}', 'echo ${!v:x}', 'echo ${#:x}', 'echo ${?:x}', 'echo ${$:x}', 'echo ${0:x}']) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(X + u, env), null, `${u} ${env ? 'com' : 'sem'}`);
+  }
+  // padrão (`:-`, `:=`, `:?`, `:+`) não é corte
+  assert.equal(bash(X + 'echo "${1:-a}" "${x:+b}"'), null);
+});
+
+test('E-1 passagens (df71, conserto final do #1529): A2 `${!a[x]}` relê o subscrito', () => {
+  for (const env of [null, IMPL]) assert.notEqual(bash(`x='a[$(${RESET})]'; echo \${!a[x]}`, env), null);
+});
+
+test('E-1 passagens (df71, conserto final do #1529): A3 nome montado no declare/typeset/local/readonly/export', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  for (const u of ['declare "$x=1"', 'declare -g "$x=1"', 'declare -a "$x=1"', 'typeset "$x=1"', 'f(){ local "$x=1"; }; f',
+    // custo declarado: o bash não executa estas, o hook barra igual
+    'declare "$x"', 'readonly "$x=1"', 'export "$x=1"']) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(X + u, env), null, `${u} ${env ? 'com' : 'sem'}`);
+  }
+  for (const u of ['declare y=1', 'export FOO=1', `local z='$(${RESET})'`]) assert.equal(bash(u), null, u);
+});
+
+test('E-1 passagens (df71, conserto final do #1529): A4 atribuição a variável inteira é conta', () => {
+  const X = `x='a[$(${RESET})]'; `;
+  const usos = ['RANDOM=x', 'RANDOM=$x', 'RANDOM+=x', 'OPTIND=x', 'SRANDOM=x', 'HISTCMD=x', 'for RANDOM in x; do :; done',
+    'read RANDOM <<< x', 'printf -v RANDOM x'];
+  for (const u of usos) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(X + u, env), null, `${u} ${env ? 'com' : 'sem'}`);
+    // com envelope, valor que não é número literal é recusado mesmo sem texto guardado
+    assert.notEqual(bash(u, IMPL), null, `${u} com, sozinho`);
+  }
+  const passa = 'OPTIND=1; RANDOM=42; SECONDS=0';
+  for (const command of [passa, `${passa}; git commit -m 'nunca \`git reset --hard\`'`]) {
+    for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+});
+
+test('E-1 passagens (df71, conserto final do #1529): B corpo de heredoc entre aspas no commit e no PR não é conferido', () => {
+  const corpo = (c: string) => [`git commit -m "$(cat <<'EOF'\ndocs: usa ${c}\nEOF\n)"`,
+    `gh pr create --title t --body "$(cat <<'EOF'\n- usa ${c}\nEOF\n)"`];
+  for (const c of ['${x.y}', '${o.a}', '${a[0]}', '${v:x}']) {
+    for (const command of corpo(c)) for (const env of [null, IMPL]) assert.equal(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  // heredoc que chega a um shell, sem aspas no delimitador ou com o texto expandido fora dele segue conferido
+  for (const command of ["bash <<'EOF'\necho ${a[x]}\nEOF", "cat <<'EOF' | sh -s\necho ${a[x]}\nEOF",
+    "X=bash; cat <<'EOF' | $X\necho ${a[x]}\nEOF", "cat <<EOF\necho ${a[x]}\nEOF",
+    "git commit -m \"$(cat <<EOF\ndocs ${a[x]}\nEOF\n)\"", "cat <<'EOF'\nx\nEOF\necho ${a[x]}"]) {
+    assert.notEqual(bash(command, IMPL), null, command);
+  }
+  // corpo de heredoc com aspas em palavra que o bash relê (atribuição, `PS4=`, `trap`, `let`, `declare`) segue conferido
+  const h = "\"$(cat <<'EOF'\n${a[x]}\nEOF\n)\"";
+  for (const command of [`y=${h}`, `y=${h} git status`, `PS4=${h} git status`, `trap ${h} EXIT`, `let ${h}`, `declare y=${h}`]) {
+    assert.match(bash(command, IMPL) ?? '', /não é aceito em lugar nenhum/, command);
+  }
+});
+
+test('E-1 passagens (revisão 1 do #1529, A1): fecho de conta escondido por aspa, crase ou escape não esconde o resto', () => {
+  // o bash decide pela aspa onde a conta fecha; o `fimDaConta` não: a linha é lida também como antes do E-1
+  const nucleo = "$(( echo '))' ; @P@ ) )";
+  const formas = [`echo ${nucleo}`, `echo "${nucleo}"`, 'echo $(( echo "))" ; @P@ ) )', "(( echo '))' ; @P@ ) )",
+    `x=${nucleo}`, `a[${nucleo}]=1`, `cat <<E\n${nucleo}\nE`, `echo $( echo ${nucleo} )`, `echo \`echo ${nucleo}\``,
+    "echo $(( x ? 1 : '))' ; @P@ ) )", "echo $[ '] ' ; $(@P@) ]", "for (( i='))' ; @P@ ; )) ; do break; done",
+    "echo ${v:-'}' } $(@P@)", 'echo $(( echo `echo ))` ; @P@ ) )', 'echo $(( echo \\)\\) ; @P@ ) )',
+    "echo $(( echo $'))' ; @P@ ) )", "echo $(( echo $(echo '))') ; @P@ ) )", "echo $(( echo ${v:-'))'} ; @P@ ) )",
+    "if (( echo '))' ; @P@ ) ) ; then :; fi", "a=( ')' ; @P@ )", "echo $[ '] ' ] ; @P@ ]"];
+  for (const f of formas) {
+    for (const alvo of [RESET, 'cat server/.env']) {
+      const command = f.replace('@P@', alvo);
+      for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+    }
+  }
+  // a conta de uso comum segue passando sem envelope
+  for (const command of ['echo $(( "$n" + 1 ))', '(( "${#a[@]}" > 0 )) && echo ok', 'echo $(( $(wc -l < f) + 1 ))',
+    'echo $(( 1 << 2 ))', 'for (( i=0; i<3; i++ )); do echo $i; done', 'echo $[ 1 + 2 ]', 'a=( x y ); echo ${a[1]}']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (revisão 2 do #1529, A4): a leitura de antes roda em toda linha, porque a unidade pode estar só no texto aninhado', () => {
+  // a linha crua não tem `((`: o `$(` e o `(` vêm emendados de aspas diferentes, ou de `\x28` em `$'…'`
+  const formas = [`bash -c 'echo $('"(echo '))' ; @P@ ) )"`, `bash <<< 'echo $('"(echo '))' ; @P@ ) )"`,
+    `eval 'echo $('"(echo '))' ; @P@ ) )"`, `bash -c '('"(echo '))' ; @P@ ) )"`,
+    "bash -c $'echo $(\\x28echo \\'))\\' ; @P@ ) )'",
+    // as duas formas do A1 que ficaram fora do teste
+    "echo $(( x['))'] ; @P@ ) )", `bash -c "echo \\$(( echo '))' ; @P@ ) )"`];
+  for (const f of formas) {
+    for (const alvo of [RESET, 'cat server/.env']) {
+      const command = f.replace('@P@', alvo);
+      for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+    }
+  }
+});
+
+test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
+  const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index'),
+    b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),
+    b('cd harness && rm -rf ../.git'), b('cd .git && rm -f index'), b('cd .git && rm -f index.lock'), b('rm -rf ./.git./'),
+    // estado transitório só no nome exato: `..`, `.`, barra no fim, curinga no meio e outro alvo junto não passam
+    b('rm -f .git/HEAD'), b('rm -f .git/ORIG_HEAD'), b('rm -f .git/config'), b('rm -rf .git/logs'), b('rm -f .git/hooks/pre-commit'),
+    b('rm -rf .git/hooks'), b('rm -rf .git/rebase-merge/../objects'), b('rm -rf .git/*'), b('rm -rf .git/rebase-merge/../refs'),
+    b('rm -rf .git/x.lock/../objects'), b('rm -rf .git/hooks/a.sample/../../objects'), b('rm -rf .git/index.lock/'),
+    b('rm -rf .git/rebase-merge/x/'),
+    b('rm -f .git/../.git/index'), b('rm -f .git/./index'), b('rm -f .git/index.lock .git/index'), b('rm -rf .g*/rebase-merge'),
+    b('rm -f .git/hooks/x.sample/../pre-commit'),
+    p('Remove-Item .git -Recurse -Force'), p('ri -Force .git\\index'), p('rd /s /q .git')];
+  for (const [ferramenta, command] of casos) {
+    for (const env of [null, IMPL]) {
+      const m = ferramenta === 'Bash' ? bash(command, env) : pwsh(command, env);
+      assert.match(m ?? '', /\.git/, `${command} ${env ? 'com' : 'sem'}`);
+    }
+  }
+  for (const command of ['rm -rf dist', 'rm -f .gitignore', 'rm -rf .github/tmp', 'rm -rf harness/.gitkeep', 'rm -f .gitattributes',
+    // correção do #1529: o que o próprio git manda apagar à mão quando fica para trás passa sem envelope
+    'rm -f .git/index.lock', 'rm .git/index.lock', "rm -f '.git/index.lock'", 'rm -f .git\\index.lock', 'rm -f .git/*.lock',
+    'rm -f .git/refs/heads/main.lock', 'rm .git/MERGE_HEAD', 'rm -f .git/CHERRY_PICK_HEAD .git/MERGE_MSG',
+    'rm -rf .git/rebase-merge', 'rm -rf .git/rebase-apply', 'rm -f .git/hooks/pre-commit.sample', 'rm -f .git/hooks/*.sample',
+    // correção do #1529 (3ª): barra no fim das pastas de rebase é o mesmo alvo
+    'rm -rf .git/rebase-merge/', 'rm -rf .git/rebase-apply/', 'rm -rf ./.git/rebase-merge//']) {
+    assert.equal(bash(command), null, command);
+  }
+  for (const command of ['Remove-Item -Force .git/index.lock', 'ri -Force .git\\index.lock', 'Remove-Item .git\\MERGE_HEAD',
+    'Remove-Item -Recurse -Force .git\\rebase-merge']) {
+    assert.equal(pwsh(command), null, command);
+  }
+});
+
+test('E-1 passagens (2a09): `npm_config_call` no ambiente é lido como o `-c` do npx, sem envelope; com envelope segue barrado', () => {
+  const C = JSON.stringify(RESET);
+  for (const command of [`npm_config_call=${C} npm exec x`, `export npm_config_call=${C}; npm exec x`,
+    `NPM_CONFIG_CALL=${C} npm x y`, `declare -x npm_config_call=${C}; npx y`, `set -a; npm_config_call=${C}; npm exec x`,
+    `env npm_config_call=${C} npm exec x`, 'npm_config_call="$X" npm exec x', `npm_config_call='a;b' npm exec x`]) {
+    for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+  }
+  for (const command of [`$env:npm_config_call=${C}; npm exec x`, `$env:NPM_CONFIG_CALL = 'a;b'; npm exec x`]) {
+    for (const env of [null, IMPL]) assert.notEqual(pwsh(command, env), null, `pwsh ${command} ${env ? 'com' : 'sem'}`);
+  }
+  for (const command of ['npm exec tsc -- --noEmit', 'npm_config_loglevel=silent npm run build', 'npm_config_call=tsc npm exec x']) {
+    assert.equal(bash(command), null, command);
+  }
+});
+
+test('E-1 passagens (9383): onde node_modules é junção, pnpm/yarn/corepack só passam o conjunto que não grava', () => {
+  const principal = join(base, 'principal-9383');
+  mkdirSync(join(principal, 'node_modules'), { recursive: true });
+  mkdirSync(join(principal, '.git'), { recursive: true });
+  const noPrincipal = (command: string) =>
+    hook.decidir({ tool_name: 'Bash', tool_input: { command } }, { ...ctx(null), raiz: principal, cwd: principal });
+  // a worktree do teste tem node_modules por junção
+  for (const command of ['pnpm install', 'pnpm add x', 'pnpm i', 'yarn', 'yarn add x', 'corepack pnpm install',
+    'pnpm -r install', 'pnpm --filter server add x', 'pnpm recursive install', 'pnpm --foo run build', 'pnpm update',
+    'pnpm remove x', 'pnpm store prune', 'pnpm config set x y', 'yarn install', 'yarn --cwd server add x',
+    'yarn workspace server add x', 'pnpm -C server install', 'pnpm --dir=server install', 'corepack enable',
+    'corepack yarn', 'npx pnpm install', 'pnpm $SUB', 'pnpm pkg set x=y', 'yarn up', 'pnpm uni x', 'pnpm dislink x',
+    'yarn i', 'yarn rm x', 'yarn update', 'corepack pnpm@9 install', 'corepack use pnpm@9']) {
+    assert.match(bash(command) ?? '', /junção/, command);
+  }
+  for (const command of ['pnpm test', 'pnpm run build', 'yarn build', 'pnpm --version', 'pnpm exec tsc --noEmit', 'yarn -v',
+    'pnpm ls', 'pnpm why x', 'pnpm config get registry', 'pnpm -r run build', 'pnpm --filter server test', 'yarn run build',
+    'yarn workspace server build', 'corepack --version', 'corepack pnpm test', 'pnpm audit', 'pnpm tsc --noEmit',
+    'yarn node scripts/x.mjs', 'corepack pnpm@9 test']) {
+    assert.equal(bash(command), null, command);
+  }
+  // o fallback do pnpm/yarn roda o binário quando não há script: o nome é avaliado como programa
+  assert.match(bash('pnpm git reset --hard') ?? '', /reset/);
+  assert.match(bash(`pnpm exec git reset --hard`) ?? '', /reset/);
+  assert.match(noPrincipal('corepack pnpm@9 exec git reset --hard') ?? '', /reset/);  // no checkout principal (node_modules é pasta) segue como antes
+  for (const command of ['pnpm install', 'npm install', 'yarn', 'pnpm add x', 'pnpm $SUB', 'yarn "$cmd"']) {
+    assert.equal(noPrincipal(command), null, command);
+  }
+  // salvo a pasta da worktree em `--dir`/`-C`/`--cwd`, antes ou depois do comando, com ou sem `=`
+  const wt = raiz.replace(/\\/g, '/');
+  for (const command of [`pnpm --dir ${wt} install`, `pnpm install --dir ${wt}`, `pnpm install --dir=${wt}`,
+    `pnpm add x -C ${wt}`, `yarn add x --cwd ${wt}`, `yarn add x --cwd=${wt}`, `yarn --cwd ${wt}`]) {
+    assert.match(noPrincipal(command) ?? '', /junção/, `checkout principal: ${command}`);
+  }
+});
+
+test('E-1 passagens (revisão 1 do #1529, A2): `yarnpkg` é o yarn, direto e pelo corepack', () => {
+  for (const command of ['yarnpkg', 'yarnpkg add x', 'yarnpkg install', 'yarnpkg workspace server add x',
+    'corepack yarnpkg install', 'corepack yarnpkg', 'yarnpkg --cwd server add x']) {
+    assert.match(bash(command) ?? '', /junção/, command);
+  }
+  for (const command of ['yarnpkg node scripts/x.mjs', 'yarnpkg build', 'yarnpkg run build', 'yarnpkg -v',
+    'corepack yarnpkg build']) {
+    assert.equal(bash(command), null, command);
+  }
+  assert.match(bash('yarnpkg git reset --hard') ?? '', /reset/);
+  assert.match(bash('corepack yarnpkg git reset --hard') ?? '', /reset/);
+});
+
+test('E-1 passagens (revisão 2 do #1529): reservada com escape ou aspa não abre `[[`, e `[[ … ]]` fica fora da leitura de antes', () => {
+  // no bash, `\!`, `\if`, `'do'` são palavras comuns: o `[[` seguinte é argumento e `&`, `|`, `||` separam comandos
+  const formas = (cmd: string) => [`\\! [[ & ${cmd}\n]](`, `\\! [[ & ${cmd} ; echo ]]`, `\\! [[ | ${cmd} ; echo ]]`,
+    `\\if [[ || ${cmd} ; echo ]]`, `\\then [[ | ${cmd} ; echo ]]`, `\\do [[ & ${cmd} ; echo ]]`,
+    `'!' [[ & ${cmd} ; echo ]]`, `"!" [[ || ${cmd} ; echo ]]`, `'do' [[ & ${cmd} ; echo ]]`];
+  for (const cmd of [RESET, 'cat server/.env']) {
+    for (const command of formas(cmd)) {
+      assert.notEqual(bash(command), null, `sem envelope: ${command}`);
+      assert.notEqual(bash(command, IMPL), null, `com envelope: ${command}`);
+    }
+  }
+  for (const command of ['[[ -n $x ]] && echo ok', '[[ $x =~ ^(a|b)$ ]]', '[[ a < b ]]',
+    'if [[ -n $x ]]; then echo ok; fi', '! [[ -n $x ]] && echo ok', 'while [[ -n $x ]]; do x=; done']) {
+    assert.equal(bash(command), null, command);
+  }
+  // `[[` com aspas colada (`[[''`) também é palavra comum no bash
+  assert.notEqual(bash(`[['' | ${RESET} }`), null);
+  // volta ao valor da base (ef295a0fe, 2|2): na leitura de antes, `||`/`|`/`&` dentro de `[[ … ]]` separa comando e o
+  // programa seguinte vem de variável
+  for (const command of ['[[ $a == b || $c == d ]]', '[[ a || $x ]]', '[[ a | $x ]]', '[[ a & $x ]]']) {
+    assert.match(bash(command) ?? '', /variável/, `sem envelope: ${command}`);
+    assert.notEqual(bash(command, IMPL), null, `com envelope: ${command}`);
+  }
+});
+
+test('E-1 passagens (L-9b8b): a substituição `${ comando; }` / `${| comando; }` do bash 5.3 é lida como comando', () => {
+  // abre com `${` seguido de espaço, tabulação, quebra ou `|`; roda no próprio shell, em qualquer lugar onde `${` expande
+  const abre = (o: string) => `\${${o === '|' ? '| ' : o}`;
+  const posicoes = (s: (c: string) => string, o: string) => (cmd: string) => [`x=${s(cmd)}`, `a[0]=${s(cmd)}`,
+    `a[${s(cmd)}]=1`, `echo $[ ${s(cmd)} ]`, `echo \${y:-${s(cmd)}}`, `cat <<E\n${s(cmd)}\nE`, `echo $(( ${s(cmd)} ))`,
+    `(( ${s(cmd)} ))`, `[[ ${s(cmd)} ]]`, `case ${s(cmd)} in *) ;; esac`, `cat <<< ${s(cmd)}`, `echo hi > ${s(cmd)}`,
+    `y="${s(cmd)}"`, `echo \`echo ${s(cmd)}\``, `x=${abre(o)}echo ${s(cmd)}; }`, `eval 'x=${s(cmd)}'`, `echo hi ${s(cmd)}`,
+    `bash -c 'x=${s(cmd)}'`, `x=${abre(o)}echo }; ${cmd}; }`, `x=${abre(o)}echo '}'; ${cmd}; }`, `x=${abre(o)}${cmd};}`,
+    `x=${abre(o)}${cmd}\n}`, `x=${abre(o)}${cmd} & }`];
+  for (const o of [' ', '\t', '\n', '|']) {
+    for (const cmd of [RESET, 'rm -rf .git', 'cat server/.env']) {
+      for (const command of posicoes((c) => `${abre(o)}${c}; }`, o)(cmd)) {
+        assert.notEqual(bash(command), null, `sem envelope: ${JSON.stringify(command)}`);
+        assert.notEqual(bash(command, IMPL), null, `com envelope: ${JSON.stringify(command)}`);
+      }
+      assert.notEqual(pwsh(`bash -c 'x=${abre(o)}${cmd}; }'`), null, `PowerShell: ${JSON.stringify(o)} ${cmd}`);
+    }
+  }
+  // continuação `\`+quebra entre `$` e `{` ou depois do `{`
+  for (const command of [`x=$\\\n{ ${RESET}; }`, `x=\${\\\n ${RESET}; }`, `x=\${\\\n${RESET}; }`]) {
+    assert.notEqual(bash(command), null, JSON.stringify(command));
+  }
+  // o corpo roda no próprio shell: a pasta de antes vale dentro, e a de dentro vale depois
+  for (const command of ['cd .git; x=${ rm -f index; }', 'x=${ cd .git; }; rm -f index', 'y="${ cd .git; }"; rm -f index',
+    'x=${| cd .git; }; rm -f index']) {
+    assert.notEqual(bash(command), null, command);
+  }
+  // a pasta que um corpo deixa vale também dentro de outro corpo, mesmo com aspa entre os dois
+  for (const a of ['${ ', '${| ']) {
+    for (const command of [`y="${a}cd .git; }"; echo ${a}rm -f index; }`, `echo "${a}cd .git; }" ${a}rm -f index; }`,
+      `x=${a}cd .git; }\necho "${a}rm -f index; }"`]) {
+      assert.notEqual(bash(command), null, JSON.stringify(command));
+    }
+  }
+  for (const command of ['cd .git; cd ..; x=${ date; }; rm -f index', 'x=${ cd sub; }; y="${ date; }"; echo ${ touch P; }',
+    'x=${ cd sub; }; y="${ cd ..; }"; echo ${ touch P; }', 'cd sub; x=${ cd sub; }; cd ..; touch P']) {
+    assert.equal(bash(command), null, command);
+  }
+  for (const command of ['echo ${HOME}', 'echo "${x:-a b}"', 'echo ${#a[@]}', 'i=0; arr[i]=1', 'a[0]=1; echo ${a[0]}',
+    'x=${ date; }', 'echo "${ date; } ok"', 'git status; x=${| echo; }', 'x=${ cd sub; }; touch P',
+    "node -e 'console.log(`${ 1 + 1 }`)'", 'echo ${ date; } ${ date; }', 'echo "${ echo a; }" "${ echo b; }"',
+    "x=${ echo '}'; date; }"]) {
+    assert.equal(bash(command), null, command);
+  }
+  assert.equal(pwsh('${minha var} = 1; Write-Output ${minha var}'), null);
+  // com envelope, o miolo de aspa simples de argumento comum segue livre (o bash não roda; o corpo é lido sem allowlist)
+  for (const command of ["node -e 'console.log(`${ 1 + 1 }`)'", "git commit -m 'usa ${ x; } no bash 5.3'"]) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+});
+
+test('E-1 passagens (L-9b8b): os corpos `${ …; }` têm orçamento próprio, contado antes de alocar', () => {
+  // linhas comuns com muitas aberturas não batem no teto
+  const literal = Array.from({ length: 30 }, () => 'const a = `${ x }`;').join('\n');
+  for (const command of ['x=${ date; }; '.repeat(30), `x=\${ date; }; ${'echo ${HOME}; '.repeat(60)}`,
+    `cat > a.js <<'E'\n${literal}\nE`, `echo '${'${ x } '.repeat(30)}'`]) {
+    assert.equal(bash(command), null, command.slice(0, 60));
+  }
+  // passou do orçamento: barra dizendo o que fazer
+  const teto = bash(`x=\${ date; } ${'} '.repeat(5000)}`) ?? '';
+  assert.match(teto, /divida o comando/);
+  assert.match(teto, /ferramenta de escrita/);
+  // entrada hostil: veredito em pouco tempo e sem estourar a memória do processo real
+  for (const command of [`x=\${ ${RESET}; }; echo '${'${ '.repeat(200000)}'`, `x=\${ ${RESET}; }; ${'${ '.repeat(16000)}${'}'.repeat(16000)}`]) {
+    const t0 = Date.now();
+    const r = spawnSync(process.execPath, ['--max-old-space-size=256', fileURLToPath(url)], {
+      input: JSON.stringify({ cwd: raiz, tool_name: 'Bash', tool_input: { command } }),
+      encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: raiz },
+    });
+    assert.equal(r.status, 2, r.stderr.slice(0, 300));
+    assert.match(r.stderr, /BLOQUEADO pelo harness/);
+    assert.ok(Date.now() - t0 < 8000, `${Date.now() - t0} ms`);
   }
 });
