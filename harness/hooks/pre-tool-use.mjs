@@ -100,7 +100,9 @@
 // A substituição do bash 5.3 que roda no próprio shell (`${ cmd; }`, `${| cmd; }`) não é unidade em nenhuma das duas:
 // quando a leitura de um texto bash não barra e ele tem a abertura, `lerCorpos` lê cada corpo candidato como comando e só
 // pode barrar (L-20261205-210212-9b8b). Custo: barra `echo ${ a; } $x ${ b; }` (o candidato longo do primeiro corpo põe
-// `$x` em posição de programa) e linha com abertura seguida de umas 100 ou mais `}` (teto de 200 leituras de corpo).
+// `$x` em posição de programa) e linha que estoura o orçamento dos corpos, contado em O(n) antes de alocar e próprio de
+// cada leitura da linha: 1000 leituras, 400 mil caracteres, 20 mil passos de aninhamento, candidato de até 20 mil
+// caracteres (medido: até 32 corpos `x=${ date; }` numa linha, ou 32 linhas `${ x }` num heredoc literal, passam).
 // A pasta que um corpo deixa vale para os outros corpos e para o resto da linha; cada corpo roda uma vez por caminho, por
 // isso um `cd` de corpo dentro de laço (`for …; do x=${ cd sub; }; done`) é seguido uma vez só.
 //
@@ -3015,38 +3017,83 @@ const SEM_FECHO = 'o hook não sabe onde a palavra acaba';
  * relevado quando outro candidato da mesma abertura lê limpo, e barra quando nenhum lê. A pasta que um corpo deixa vale
  * para os outros corpos e para o resto: o texto inteiro é lido de novo a partir dela. Os corpos são lidos como sem envelope (sem allowlist nem
  * regra de envelope): com envelope, `${` seguido de espaço ou `|` já é barrado no texto cru fora do miolo de aspa simples
- * de argumento comum, que o bash não roda (`node -e '…${ a }…'`). As leituras de corpo da linha inteira dividem um teto
- * de 200 passos; estourado, barra.
+ * de argumento comum, que o bash não roda (`node -e '…${ a }…'`).
+ *
+ * Orçamento: as leituras de corpo de uma leitura da linha (`lerLinha`) dividem `CORPO_LEITURAS` leituras e
+ * `CORPO_CARACTERES` caracteres lidos; cada leitura tem o seu próprio teto de passos de aninhamento. O que a primeira
+ * passada vai custar (cada candidato em cada pasta inicial) é contado em O(n) antes de alocar qualquer candidato: se já
+ * passa do orçamento, barra na hora (o veredito é o mesmo: o teto barraria). Estourado, barra dizendo o que fazer.
  */
+const CORPO_LEITURAS = 1000;
+const CORPO_CARACTERES = 400_000;
+const CORPO_MAIOR = 20_000; // um candidato maior que isso não é lido: a leitura é superlinear em palavras; barra
+const CORPO_RELEITURAS = 8;
+const CORPO_PASSOS = 20_000;
+const TETO_CORPO = 'a linha tem substituições `${ …; }` (ou `${` seguido de espaço) e fechos `}` demais para o hook conferir: '
+  + 'divida o comando em chamadas menores; para gravar um arquivo, use a ferramenta de escrita (Write/Edit) em vez de heredoc ou echo';
 function lerCorpos(texto, pai, vistas) {
   const aplicarAllowlist = false;
   const semEnvelope = { ...pai.ctx, envelope: null };
-  const passos = pai.passosCorpo ?? { n: 0 };
-  const ler = (t, cwd) => {
-    const st = { ...pai, ctx: semEnvelope, cwd, vars: new Map(pai.vars), passos, passosCorpo: passos,
+  const orc = pai.orcamentoCorpo ?? { leituras: 0, caracteres: 0, releituras: 0, passos: 0 };
+  const motivo = (m) => `na substituição \`\${ …; }\` do bash 5.3, lida como comando: ${m}`;
+  const cabe = (leituras, caracteres) => orc.leituras + leituras <= CORPO_LEITURAS && orc.caracteres + caracteres <= CORPO_CARACTERES;
+  // `inteiro`: releitura do texto todo a partir da pasta que um corpo deixa; fora do orçamento de caracteres, com no
+  // máximo CORPO_RELEITURAS por leitura da linha. Toda leitura (inteira ou de candidato) tem o teto CORPO_MAIOR, e os
+  // passos que ela dá (textos aninhados de crase, `$(…)`, `bash -c` inclusive) somam em CORPO_PASSOS.
+  const ler = (t, cwd, inteiro = false) => {
+    if (t.length > CORPO_MAIOR || (inteiro ? ++orc.releituras > CORPO_RELEITURAS : !cabe(1, t.length))
+      || orc.passos >= CORPO_PASSOS) {
+      return { m: TETO_CORPO, fim: new Set() };
+    }
+    orc.leituras += 1;
+    if (!inteiro) orc.caracteres += t.length;
+    const passos = { n: 0 };
+    const st = { ...pai, ctx: semEnvelope, cwd, vars: new Map(pai.vars), passos, orcamentoCorpo: orc,
       cdpath: { ...pai.cdpath }, trocas: { ...pai.trocas }, linha: pai.linha && { ...pai.linha },
       relida: pai.relida && { ...pai.relida } };
     const fim = new Set([cwd]);
     const m = lerTexto(t, 'bash', { ...st, cwds: fim }, aplicarAllowlist)
       ?? (st.relida?.lugar && st.relida.guardado ? `${st.relida.guardado} (a linha tem lugar que relê um nome: ${st.relida.lugar})` : null);
+    orc.passos += passos.n;
     return { m, fim };
   };
-  const motivo = (m) => `na substituição \`\${ …; }\` do bash 5.3, lida como comando: ${m}`;
-  // dentro do candidato, a abertura de outro corpo vira `;` (o corpo dela segue lido como comando, aqui e nos candidatos
-  // dela): `echo ${ a; } ${ b; }` não faz do segundo `${` um programa
-  const aberturas = [...texto.matchAll(ABRE_CORPO_G)];
-  let neutro = texto;
-  for (const { index, 0: a } of aberturas) {
-    const k = a.indexOf('{');
-    neutro = `${neutro.slice(0, index)};${' '.repeat(k)}${a[k + 1] === '|' ? ' ' : a.slice(k + 1)}${neutro.slice(index + a.length)}`;
+  // O(n): aberturas (início do corpo), posições de `}` e a conta da primeira passada, antes de alocar candidato
+  const inicios = [];
+  ABRE_CORPO_G.lastIndex = 0;
+  for (let a = ABRE_CORPO_G.exec(texto); a; a = ABRE_CORPO_G.exec(texto)) {
+    if (!cabe(inicios.length + 1, 0)) return motivo(TETO_CORPO);
+    inicios.push([a.index, a[0]]);
   }
-  const corpos = aberturas.map(({ index, 0: abertura }) => {
-    const corpo = neutro.slice(index + abertura.indexOf('{') + 1);
-    const fins = [];
-    for (let k = corpo.indexOf('}'); k >= 0; k = corpo.indexOf('}', k + 1)) fins.push(k);
-    if (fins.length === 0) fins.push(corpo.length);
-    return { corpo, fins, limpo: false, semFecho: null };
-  });
+  ABRE_CORPO_G.lastIndex = 0;
+  const fechos = [];
+  for (let k = texto.indexOf('}'); k >= 0; k = texto.indexOf('}', k + 1)) fechos.push(k);
+  const somaDepois = new Float64Array(fechos.length + 1);
+  for (let j = fechos.length - 1; j >= 0; j--) somaDepois[j] = somaDepois[j + 1] + fechos[j];
+  const corpos = [];
+  let leituras = 0;
+  let caracteres = 0;
+  let j = 0;
+  for (const [index, a] of inicios) {
+    const inicio = index + a.indexOf('{') + 1;
+    while (j < fechos.length && fechos[j] < inicio) j++;
+    const n = fechos.length - j;
+    leituras += Math.max(n, 1) * vistas.size;
+    caracteres += (n > 0 ? somaDepois[j] - n * inicio : texto.length - inicio) * vistas.size;
+    if (!cabe(leituras, caracteres)) return motivo(TETO_CORPO);
+    corpos.push({ inicio, j, limpo: false, semFecho: null });
+  }
+  // dentro do candidato, a abertura de outro corpo vira `;` (o corpo dela segue lido como comando, aqui e nos candidatos
+  // dela): `echo ${ a; } ${ b; }` não faz do segundo `${` um programa. Mesmo comprimento; montado uma vez, em O(n).
+  const partes = [];
+  let desde = 0;
+  for (const [index, a] of inicios) {
+    const k = a.indexOf('{');
+    partes.push(texto.slice(desde, index), ';', ' '.repeat(k), a[k + 1] === '|' ? ' ' : a.slice(k + 1));
+    desde = index + a.length;
+  }
+  partes.push(texto.slice(desde));
+  const neutro = partes.join('');
+  const finsDe = (k) => (k.j < fechos.length ? fechos.slice(k.j) : [texto.length]);
   // A pasta que um corpo deixa vale para os outros corpos e para o resto da linha (`y="${ cd .git; }"; echo
   // ${ rm -f index; }`). Cada estado é uma pasta e os corpos que já rodaram no caminho até ela: sem laço, um corpo roda
   // uma vez, então não é relido na pasta que ele mesmo deixou (`${ cd sub; }` não vira sub/sub/sub…) e a busca termina.
@@ -3062,8 +3109,8 @@ function lerCorpos(texto, pai, vistas) {
     for (const [i, k] of corpos.entries()) {
       const bit = 1n << BigInt(i);
       if (usados & bit) continue;
-      for (const f of k.fins) {
-        const { m, fim } = ler(k.corpo.slice(0, f), cwd);
+      for (const f of finsDe(k)) {
+        const { m, fim } = ler(neutro.slice(k.inicio, f), cwd);
         if (m && !m.includes(SEM_FECHO)) return motivo(m);
         if (m) k.semFecho ??= m;
         else k.limpo = true;
@@ -3072,7 +3119,7 @@ function lerCorpos(texto, pai, vistas) {
           fila.push([c, usados | bit]);
           if (relidas.has(c)) continue;
           relidas.add(c);
-          const r = ler(texto, c);
+          const r = ler(texto, c, true);
           if (r.m && !r.m.includes(SEM_FECHO)) return motivo(`com a pasta que um corpo deixa: ${r.m}`);
           for (const d of r.fim) if (d !== c) fila.push([d, usados | bit]);
         }
@@ -3256,7 +3303,7 @@ function lerLinha(comando, dialeto, ctx) {
   // `bash -c`/`eval` inclusive): os dois juntos barram (L-df71, L-d66f, L-f30e)
   const relida = { lugar: null, guardado: null };
   const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto, linha, relida,
-    passosCorpo: { n: 0 } };
+    orcamentoCorpo: { leituras: 0, caracteres: 0, releituras: 0, passos: 0 } };
   const m = avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
   if (!m && relida.lugar && relida.guardado) return `${relida.guardado} (a linha tem lugar que relê um nome: ${relida.lugar})`;
   if (m || !linha.gitFora || !linha.outro) return m;

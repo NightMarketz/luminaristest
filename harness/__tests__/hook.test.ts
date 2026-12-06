@@ -1875,3 +1875,27 @@ test('E-1 passagens (L-9b8b): a substituição `${ comando; }` / `${| comando; }
     assert.equal(bash(command, IMPL), null, command);
   }
 });
+
+test('E-1 passagens (L-9b8b): os corpos `${ …; }` têm orçamento próprio, contado antes de alocar', () => {
+  // linhas comuns com muitas aberturas não batem no teto
+  const literal = Array.from({ length: 30 }, () => 'const a = `${ x }`;').join('\n');
+  for (const command of ['x=${ date; }; '.repeat(30), `x=\${ date; }; ${'echo ${HOME}; '.repeat(60)}`,
+    `cat > a.js <<'E'\n${literal}\nE`, `echo '${'${ x } '.repeat(30)}'`]) {
+    assert.equal(bash(command), null, command.slice(0, 60));
+  }
+  // passou do orçamento: barra dizendo o que fazer
+  const teto = bash(`x=\${ date; } ${'} '.repeat(5000)}`) ?? '';
+  assert.match(teto, /divida o comando/);
+  assert.match(teto, /ferramenta de escrita/);
+  // entrada hostil: veredito em pouco tempo e sem estourar a memória do processo real
+  for (const command of [`x=\${ ${RESET}; }; echo '${'${ '.repeat(200000)}'`, `x=\${ ${RESET}; }; ${'${ '.repeat(16000)}${'}'.repeat(16000)}`]) {
+    const t0 = Date.now();
+    const r = spawnSync(process.execPath, ['--max-old-space-size=256', fileURLToPath(url)], {
+      input: JSON.stringify({ cwd: raiz, tool_name: 'Bash', tool_input: { command } }),
+      encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: raiz },
+    });
+    assert.equal(r.status, 2, r.stderr.slice(0, 300));
+    assert.match(r.stderr, /BLOQUEADO pelo harness/);
+    assert.ok(Date.now() - t0 < 8000, `${Date.now() - t0} ms`);
+  }
+});
