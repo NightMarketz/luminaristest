@@ -1703,6 +1703,21 @@ test('E-1 passagens (revisão 1 do #1529, A1): fecho de conta escondido por aspa
   }
 });
 
+test('E-1 passagens (revisão 2 do #1529, A4): a leitura de antes roda em toda linha, porque a unidade pode estar só no texto aninhado', () => {
+  // a linha crua não tem `((`: o `$(` e o `(` vêm emendados de aspas diferentes, ou de `\x28` em `$'…'`
+  const formas = [`bash -c 'echo $('"(echo '))' ; @P@ ) )"`, `bash <<< 'echo $('"(echo '))' ; @P@ ) )"`,
+    `eval 'echo $('"(echo '))' ; @P@ ) )"`, `bash -c '('"(echo '))' ; @P@ ) )"`,
+    "bash -c $'echo $(\\x28echo \\'))\\' ; @P@ ) )'",
+    // as duas formas do A1 que ficaram fora do teste
+    "echo $(( x['))'] ; @P@ ) )", `bash -c "echo \\$(( echo '))' ; @P@ ) )"`];
+  for (const f of formas) {
+    for (const alvo of [RESET, 'cat server/.env']) {
+      const command = f.replace('@P@', alvo);
+      for (const env of [null, IMPL]) assert.notEqual(bash(command, env), null, `${command} ${env ? 'com' : 'sem'}`);
+    }
+  }
+});
+
 test('E-1 passagens (6a40): apagar `.git` ou algo dentro dele é barrado (D3), recursivo ou não, com e sem envelope', () => {
   const casos: Caso[] = [b('rm -rf .git'), b('rm -r ./.git/'), b('rm -rf .git/objects'), b('rm -f .git/index'),
     b('rm -rf .GIT'), b('rm -rf ".git"'), b('rm -rf harness/../.git'), b('rm -rf .gi?'), b('rm -rf .g*'), b('rmdir .git/refs'),
