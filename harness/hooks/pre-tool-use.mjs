@@ -97,6 +97,10 @@
 // unidade só existe na leitura nova (revisão 2 do #1529), então `[[ a || $x ]]` volta ao valor da base. Custo: a segunda
 // leitura roda só quando a primeira não barra e a linha tem `((`, `[`, `${` ou `=(`. Não pega (igual antes do E-1): a crase dentro de `$((` no corpo de heredoc sem aspas, porque o
 // `fecho` não pula crase; e o `<<'E'`/`<<"E"` dentro de conta, que as duas leituras tomam por heredoc.
+// A substituição do bash 5.3 que roda no próprio shell (`${ cmd; }`, `${| cmd; }`) não é unidade em nenhuma das duas:
+// quando a leitura de um texto bash não barra e ele tem a abertura, `lerCorpos` lê cada corpo candidato como comando e só
+// pode barrar (L-20261205-210212-9b8b). Custo: barra `echo ${ a; } $x ${ b; }` (o candidato longo do primeiro corpo põe
+// `$x` em posição de programa) e linha com abertura seguida de umas 100 ou mais `}` (teto de 200 leituras de corpo).
 //
 // Texto guardado que roda depois (E-1, L-df71, L-d66f e L-f30e), com e sem envelope: a palavra cujo texto, depois de
 // tirar aspa e escape (`'…'`, `\$\(`, `$'\x24(…)'`, `"\$(…)"`, a lista `nome=(…)` crua), tem `$(…)` ou crase é lida
@@ -2984,8 +2988,84 @@ function semCorposLiterais(cru, itens) {
   return cru;
 }
 
-/** Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…). */
+/**
+ * Avalia um texto de shell (o da ferramenta ou o miolo de `bash -c`, `powershell -Command`, `cmd /c`…): a leitura de
+ * sempre (`lerTexto`) e, só quando ela não barra e o texto bash tem a abertura de `${ comando; }`, a dos corpos
+ * (`lerCorpos`), que só pode barrar (L-20261205-210212-9b8b).
+ */
 function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
+  const vistas = new Set([pai.cwd]);
+  const m = lerTexto(texto, dialeto, { ...pai, cwds: vistas }, aplicarAllowlist);
+  if (m || dialeto !== 'bash' || !ABRE_CORPO.test(texto)) return m;
+  return lerCorpos(texto, pai, vistas);
+}
+
+// Substituição do bash 5.3 que roda no próprio shell: `${` seguido de espaço, tabulação, quebra ou `|`, com `\`+quebra
+// permitida entre `$` e `{` e logo depois do `{`. Procurada no texto cru, em qualquer lugar (aspas simples inclusive).
+const ABRE_CORPO = /\$(?:\\\r?\n)*\{(?:[ \t\r\n|]|\\\r?\n)/;
+const ABRE_CORPO_G = new RegExp(ABRE_CORPO.source, 'g');
+const SEM_FECHO = 'o hook não sabe onde a palavra acaba';
+
+/**
+ * Lê como comando o corpo de cada `${ …; }` / `${| …; }` do texto, sem imitar o casamento de chaves: cada fim possível
+ * (todo `}` depois da abertura; sem nenhum, o fim do texto) é um corpo candidato, lido em cada pasta por que a leitura
+ * do texto passou. Barra se um candidato barra; candidato que só não fecha palavra (aspa que abriu antes do corpo, `'}'`) é
+ * relevado quando outro candidato da mesma abertura lê limpo, e barra quando nenhum lê. A pasta que um corpo deixa vale
+ * para o resto: o texto inteiro é lido de novo a partir dela. Os corpos são lidos como sem envelope (sem allowlist nem
+ * regra de envelope): com envelope, `${` seguido de espaço ou `|` já é barrado no texto cru fora do miolo de aspa simples
+ * de argumento comum, que o bash não roda (`node -e '…${ a }…'`). As leituras de corpo da linha inteira dividem um teto
+ * de 200 passos; estourado, barra.
+ */
+function lerCorpos(texto, pai, vistas) {
+  const aplicarAllowlist = false;
+  const semEnvelope = { ...pai.ctx, envelope: null };
+  const passos = pai.passosCorpo ?? { n: 0 };
+  const deixadas = new Set();
+  const ler = (t, cwd) => {
+    const st = { ...pai, ctx: semEnvelope, cwd, vars: new Map(pai.vars), passos, passosCorpo: passos,
+      cdpath: { ...pai.cdpath }, trocas: { ...pai.trocas }, linha: pai.linha && { ...pai.linha },
+      relida: pai.relida && { ...pai.relida } };
+    const fim = new Set([cwd]);
+    const m = lerTexto(t, 'bash', { ...st, cwds: fim }, aplicarAllowlist)
+      ?? (st.relida?.lugar && st.relida.guardado ? `${st.relida.guardado} (a linha tem lugar que relê um nome: ${st.relida.lugar})` : null);
+    for (const c of fim) if (c !== cwd) deixadas.add(c);
+    return m;
+  };
+  const motivo = (m) => `na substituição \`\${ …; }\` do bash 5.3, lida como comando: ${m}`;
+  // dentro do candidato, a abertura de outro corpo vira `;` (o corpo dela segue lido como comando, aqui e nos candidatos
+  // dela): `echo ${ a; } ${ b; }` não faz do segundo `${` um programa
+  const aberturas = [...texto.matchAll(ABRE_CORPO_G)];
+  let neutro = texto;
+  for (const { index, 0: a } of aberturas) {
+    const k = a.indexOf('{');
+    neutro = `${neutro.slice(0, index)};${' '.repeat(k)}${a[k + 1] === '|' ? ' ' : a.slice(k + 1)}${neutro.slice(index + a.length)}`;
+  }
+  for (const { index, 0: abertura } of aberturas) {
+    const corpo = neutro.slice(index + abertura.indexOf('{') + 1);
+    const fins = [];
+    for (let k = corpo.indexOf('}'); k >= 0; k = corpo.indexOf('}', k + 1)) fins.push(k);
+    if (fins.length === 0) fins.push(corpo.length);
+    let limpo = false;
+    let semFecho = null;
+    for (const f of fins) {
+      for (const cwd of vistas) {
+        const m = ler(corpo.slice(0, f), cwd);
+        if (m && !m.includes(SEM_FECHO)) return motivo(m);
+        if (m) semFecho ??= m;
+        else limpo = true;
+      }
+    }
+    if (!limpo) return motivo(semFecho);
+  }
+  for (const cwd of deixadas) {
+    if (cwd === pai.cwd) continue;
+    const m = ler(texto, cwd);
+    if (m && !m.includes(SEM_FECHO)) return motivo(`com a pasta que um corpo deixa: ${m}`);
+  }
+  return null;
+}
+
+function lerTexto(texto, dialeto, pai, aplicarAllowlist) {
   if (++pai.passos.n > 200) return 'comando aninhado demais para conferir';
   const st = { ...pai, dialeto, vars: new Map(pai.vars) };
   // com envelope, conta do terminal é recusada no texto cru, em qualquer lugar (aspas, comentário, heredoc), e também
@@ -3036,6 +3116,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
   // com envelope, `((…))` e `$((…))` são lidos como subshell (o miolo vira programa e cai na allowlist): a aritmética
   // do bash avalia o conteúdo de variável como expressão e roda a substituição que estiver nele (`x='a[$(cmd)]'; ((x))`)
   for (const item of itens) {
+    st.cwds?.add(st.cwd); // só anota a pasta para `lerCorpos`; não decide nada
     if (item.abre) { pilha.push(st.cwd); continue; }
     if (item.fecha) { if (pilha.length) st.cwd = pilha.pop(); continue; }
     const aberta = [...item.palavras, ...item.redirs].find((w) => w.semFecho);
@@ -3102,6 +3183,7 @@ function avaliarTexto(texto, dialeto, pai, aplicarAllowlist = false) {
       Object.assign(st.trocas, antes);
     }
   }
+  st.cwds?.add(st.cwd);
   return null;
 }
 
@@ -3155,7 +3237,8 @@ function lerLinha(comando, dialeto, ctx) {
   // texto guardado que esconde comando barrado × lugar que relê um nome, em qualquer ponto da linha (textos de
   // `bash -c`/`eval` inclusive): os dois juntos barram (L-df71, L-d66f, L-f30e)
   const relida = { lugar: null, guardado: null };
-  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto, linha, relida };
+  const st = { ctx, cwd: normalizar(ctx.cwd), vars: new Map(), passos: { n: 0 }, cdpath, trocas: {}, alvosDeFora: false, dialeto, linha, relida,
+    passosCorpo: { n: 0 } };
   const m = avaliarTexto(comando, dialeto, st, ctx.envelope !== null);
   if (!m && relida.lugar && relida.guardado) return `${relida.guardado} (a linha tem lugar que relê um nome: ${relida.lugar})`;
   if (m || !linha.gitFora || !linha.outro) return m;

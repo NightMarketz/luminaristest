@@ -1824,3 +1824,43 @@ test('E-1 passagens (revisão 2 do #1529): reservada com escape ou aspa não abr
     assert.notEqual(bash(command, IMPL), null, `com envelope: ${command}`);
   }
 });
+
+test('E-1 passagens (L-9b8b): a substituição `${ comando; }` / `${| comando; }` do bash 5.3 é lida como comando', () => {
+  // abre com `${` seguido de espaço, tabulação, quebra ou `|`; roda no próprio shell, em qualquer lugar onde `${` expande
+  const abre = (o: string) => `\${${o === '|' ? '| ' : o}`;
+  const posicoes = (s: (c: string) => string, o: string) => (cmd: string) => [`x=${s(cmd)}`, `a[0]=${s(cmd)}`,
+    `a[${s(cmd)}]=1`, `echo $[ ${s(cmd)} ]`, `echo \${y:-${s(cmd)}}`, `cat <<E\n${s(cmd)}\nE`, `echo $(( ${s(cmd)} ))`,
+    `(( ${s(cmd)} ))`, `[[ ${s(cmd)} ]]`, `case ${s(cmd)} in *) ;; esac`, `cat <<< ${s(cmd)}`, `echo hi > ${s(cmd)}`,
+    `y="${s(cmd)}"`, `echo \`echo ${s(cmd)}\``, `x=${abre(o)}echo ${s(cmd)}; }`, `eval 'x=${s(cmd)}'`, `echo hi ${s(cmd)}`,
+    `bash -c 'x=${s(cmd)}'`, `x=${abre(o)}echo }; ${cmd}; }`, `x=${abre(o)}echo '}'; ${cmd}; }`, `x=${abre(o)}${cmd};}`,
+    `x=${abre(o)}${cmd}\n}`, `x=${abre(o)}${cmd} & }`];
+  for (const o of [' ', '\t', '\n', '|']) {
+    for (const cmd of [RESET, 'rm -rf .git', 'cat server/.env']) {
+      for (const command of posicoes((c) => `${abre(o)}${c}; }`, o)(cmd)) {
+        assert.notEqual(bash(command), null, `sem envelope: ${JSON.stringify(command)}`);
+        assert.notEqual(bash(command, IMPL), null, `com envelope: ${JSON.stringify(command)}`);
+      }
+      assert.notEqual(pwsh(`bash -c 'x=${abre(o)}${cmd}; }'`), null, `PowerShell: ${JSON.stringify(o)} ${cmd}`);
+    }
+  }
+  // continuação `\`+quebra entre `$` e `{` ou depois do `{`
+  for (const command of [`x=$\\\n{ ${RESET}; }`, `x=\${\\\n ${RESET}; }`, `x=\${\\\n${RESET}; }`]) {
+    assert.notEqual(bash(command), null, JSON.stringify(command));
+  }
+  // o corpo roda no próprio shell: a pasta de antes vale dentro, e a de dentro vale depois
+  for (const command of ['cd .git; x=${ rm -f index; }', 'x=${ cd .git; }; rm -f index', 'y="${ cd .git; }"; rm -f index',
+    'x=${| cd .git; }; rm -f index']) {
+    assert.notEqual(bash(command), null, command);
+  }
+  for (const command of ['echo ${HOME}', 'echo "${x:-a b}"', 'echo ${#a[@]}', 'i=0; arr[i]=1', 'a[0]=1; echo ${a[0]}',
+    'x=${ date; }', 'echo "${ date; } ok"', 'git status; x=${| echo; }', 'x=${ cd sub; }; touch P',
+    "node -e 'console.log(`${ 1 + 1 }`)'", 'echo ${ date; } ${ date; }', 'echo "${ echo a; }" "${ echo b; }"',
+    "x=${ echo '}'; date; }"]) {
+    assert.equal(bash(command), null, command);
+  }
+  assert.equal(pwsh('${minha var} = 1; Write-Output ${minha var}'), null);
+  // com envelope, o miolo de aspa simples de argumento comum segue livre (o bash não roda; o corpo é lido sem allowlist)
+  for (const command of ["node -e 'console.log(`${ 1 + 1 }`)'", "git commit -m 'usa ${ x; } no bash 5.3'"]) {
+    assert.equal(bash(command, IMPL), null, command);
+  }
+});
