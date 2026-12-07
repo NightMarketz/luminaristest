@@ -17,6 +17,7 @@ paths = [
 
 [[allowlists]]
 description = "Chaves dummy explicitas usadas no workflow de CI"
+condition = "AND"
 paths = [
   '''^\.github/workflows/ci\.yml$''',
 ]

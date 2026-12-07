@@ -515,7 +515,7 @@ jobs:
           set -uo pipefail
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
-            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+            git fetch --no-tags origin "refs/heads/${BASE_REF}"
             BASE="FETCH_HEAD"
           elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             git fetch --no-tags --depth=50 origin "${GITHUB_BASE_REF}"
