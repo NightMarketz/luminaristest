@@ -1,0 +1,240 @@
+{
+  "version": "1.0.0",
+  "loggingAndMetrics": {
+    "errorLogSink": {
+      "envVar": "LOG_ERROR_DIR",
+      "defaultRelativeDir": "server/logs",
+      "filePattern": "errors-YYYY-MM-DD.ndjson",
+      "persistedLevels": ["warn", "error"],
+      "retentionDays": 14
+    },
+    "accessLogSink": {
+      "envVar": "LOG_ACCESS_DIR",
+      "productionDir": "/app/logs/access",
+      "retentionDays": 190
+    },
+    "metrics": {
+      "httpTimingMetricName": "http_request",
+      "catalogGateEvent": "http.request",
+      "slowCallPersistedLevel": "warn"
+    },
+    "alertSink": {
+      "envVar": "ALERT_WEBHOOK_URL",
+      "requiredInProductionCompose": true,
+      "timeoutMs": 3000,
+      "deliveryFailureLogEvent": "alert.failed"
+    }
+  },
+  "rules": [
+    {
+      "id": "ALT-001",
+      "source": "accounting_sync_reconcile",
+      "event": "reconcile_summary",
+      "catalogLogEvent": "job.completed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/AccountingSyncScheduler.ts", "server/src/jobs/accountingSyncReconcileCli.ts"],
+      "trigger": "Passada de reconciliação contábil encerra com blocked > 0, failed > 0 ou pendingWriteFailed > 0.",
+      "expectedAction": "Inspecionar logs de contexto failed/blocked, corrigir dado de origem (unidade ou valor) e reexecutar npm run accounting:reconcile (docs/runbooks/accounting-sync-reconciliation.md).",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-002",
+      "source": "accounting_sync_reconcile",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "critical",
+      "emitters": ["server/src/jobs/AccountingSyncScheduler.ts"],
+      "trigger": "Exceção não tratada lançada durante runOnce() do AccountingSyncScheduler.",
+      "expectedAction": "Ler npm run logs:errors (errors-YYYY-MM-DD.ndjson), verificar saúde do SQLite (/data/dev.db) e reexecutar npm run accounting:reconcile após normalização.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-003",
+      "source": "sped_ecd",
+      "event": "generation_failed",
+      "catalogLogEvent": null,
+      "metricName": "sped_ecd_generate",
+      "severity": "high",
+      "emitters": ["server/src/features/accounting/services/SpedGenerationService.ts"],
+      "trigger": "Falha ao gravar arquivo gerado da SPED ECD em ATTACHMENTS_DIR; job marcado como FAILED com supersedesJobId limpo.",
+      "expectedAction": "Verificar espaço/permissão no volume attachments_data (ATTACHMENTS_DIR) e disparar nova geração da ECD para a unidade.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-004",
+      "source": "sped_ecf",
+      "event": "generation_failed",
+      "catalogLogEvent": null,
+      "metricName": "sped_ecf_generate",
+      "severity": "high",
+      "emitters": [
+        "server/src/features/accounting/services/SpedEcfGenerationService.ts",
+        "server/src/features/accounting/services/SpedEcfRealGenerationService.ts"
+      ],
+      "trigger": "Falha ao gravar arquivo gerado da SPED ECF (Presumido ou Real, distinto por kind) em ATTACHMENTS_DIR; job marcado como FAILED.",
+      "expectedAction": "Verificar espaço/permissão no volume attachments_data (ATTACHMENTS_DIR) e reemitir o job de ECF.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-005",
+      "source": "data_exchange_export",
+      "event": "generation_failed",
+      "catalogLogEvent": "job.completed",
+      "metricName": "data_exchange_export",
+      "severity": "high",
+      "emitters": [
+        "server/src/features/accounting/services/DataExchangeExportService.ts",
+        "server/src/jobs/DataExchangeStaleSweepScheduler.ts"
+      ],
+      "trigger": "Falha ao salvar pacote de exportação no storage OU job preso em PROCESSING acima de DATA_EXCHANGE_PROCESSING_STALE_MS convertido em FAILED (reason=stale_processing).",
+      "expectedAction": "Conferir storage de anexos e logs de erro por jobId/unitId; solicitar nova exportação do pacote contábil.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-006",
+      "source": "dfe_poll",
+      "event": "reconcile_summary",
+      "catalogLogEvent": "job.completed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/DfePollScheduler.ts"],
+      "trigger": "Desistência de polling de DF-e (gaveUp > 0), assinador local indisponível >= 1h (transporteAdiadoAlerta > 0), abandono definitivo >= 7 dias ou alertas de contingência NFC-e (PERTO_DO_PRAZO, VENCIDA, ORFA_FALHOU).",
+      "expectedAction": "Conferir conectividade do assinador local / portal SEFAZ ou ADN para os documentIds listados e regularizar/consultar manualmente as notas pendentes.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-007",
+      "source": "dfe_poll",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "critical",
+      "emitters": ["server/src/jobs/DfePollScheduler.ts"],
+      "trigger": "Exceção lançada no poll principal ou em fases subsequentes (fasesFalharam) do DfePollScheduler.",
+      "expectedAction": "Inspecionar evento job.failed no log de erros para identificar a fase afetada e validar credenciais/banco antes do próximo tick.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-008",
+      "source": "collection_charge_poll",
+      "event": "reconcile_summary",
+      "catalogLogEvent": "job.completed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/CollectionChargePollScheduler.ts"],
+      "trigger": "Cobrança abandonada pelo job (abandoned > 0) após respostas 4xx definitivas repetidas do provedor de pagamento.",
+      "expectedAction": "Verificar os IDs abandonados no painel do provedor (ex.: Mercado Pago) e reconciliar/reemitir a cobrança.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-009",
+      "source": "collection_charge_poll",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/CollectionChargePollScheduler.ts"],
+      "trigger": "Exceção não tratada em runOnce() do CollectionChargePollScheduler.",
+      "expectedAction": "Verificar integração outbound (integration.failed), chaves PAYMENT_CREDENTIAL_KEYS e conectividade com o provedor.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-010",
+      "source": "mp_release_report",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/MpReleaseReportScheduler.ts"],
+      "trigger": "Exceção na busca diária do relatório de liberações do Mercado Pago (ReleaseReportService.fetchAll).",
+      "expectedAction": "Conferir validade da credencial da PaymentAccount ativa e disponibilidade da API do Mercado Pago; watermark preserva a janela para o próximo ciclo.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-011",
+      "source": "legal_params_recalc",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/LegalParamsRecalcScheduler.ts"],
+      "trigger": "Exceção ao processar jobs pendentes de recálculo de apuração fiscal após publicação/revogação de parâmetro legal.",
+      "expectedAction": "Inspecionar jobs em legal_parameter_recalc_jobs e logs de erro do servidor para destravar o recálculo.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-012",
+      "source": "ptax_rate",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/PtaxRateScheduler.ts"],
+      "trigger": "Exceção na sincronização periódica de cotações PTAX com o Banco Central (PtaxSyncService.syncClosings).",
+      "expectedAction": "Aguardar retry automático no próximo tick (30 min); se persistir em dia útil, verificar conectividade outbound com a API Olinda/BCB.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-013",
+      "source": "process",
+      "event": "uncaught_exception",
+      "catalogLogEvent": "process.uncaught_exception",
+      "metricName": null,
+      "severity": "critical",
+      "emitters": ["server/src/server.ts"],
+      "trigger": "Exceção síncrona/assíncrona não capturada no processo Node.js (process.on('uncaughtException')), seguida de gracefulShutdown com exitCode=1.",
+      "expectedAction": "Ler imediatamente errors-YYYY-MM-DD.ndjson, confirmar reinício do container (restart: unless-stopped) e, se introduzido por deploy recente, avaliar rollback ao backup pré-migração (RUNBOOK-M2-DEPLOY-SMOKE.md).",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-014",
+      "source": "vec_orphan_sweep",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/VecOrphanSweepScheduler.ts"],
+      "trigger": "Exceção na varredura diária de vetores órfãos no arquivo SQLite vec0 (VECTOR_DB_PATH).",
+      "expectedAction": "Verificar integridade/permissão de escrita de /data/vectors.db; se necessário, executar npm run rag:reindex em janela controlada.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-015",
+      "source": "purge_deleted_records",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/PurgeDeletedRecords.ts"],
+      "trigger": "Falha isolada em um dos passos de expurgo de retenção LGPD (90 dias / sessões de entrevista / anexos).",
+      "expectedAction": "Identificar o step informado no payload (ex.: DynamicTableData, CrmAttachment), corrigir bloqueio de FK ou storage e aguardar o próximo ciclo diário.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-016",
+      "source": "data_exchange_stale_sweep",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/DataExchangeStaleSweepScheduler.ts"],
+      "trigger": "Exceção na varredura de jobs de exportação órfãos em PROCESSING.",
+      "expectedAction": "Inspecionar logs job.failed de data_exchange_stale_sweep e disponibilidade do banco SQLite.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-017",
+      "source": "subledger_redrive",
+      "event": "blocked_permanent",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/features/accounting/services/reconcilePendingRecorder.ts"],
+      "trigger": "Pendência determinística permanente (alert='permanent') ao cancelar/estornar subrazão, emitida uma única vez por captura (alertedAt).",
+      "expectedAction": "Consultar pendências abertas da unidade por sourceType/sourceId/reasonCode, desbloquear a condição contábil (ex.: período fechado) e reconciliar.",
+      "autoHealEligible": false
+    }
+  ]
+}
