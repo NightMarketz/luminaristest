@@ -73,9 +73,9 @@ citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
 
 ### Definição de pronto (única)
 Um documento BRIEF contendo: (1) checklist numerado de comportamentos
-implementáveis, cada um testável individualmente; (2) contratos de
+implementáveis, cada um testável individualmente; (2) seção `## Critérios de aceite (DoR)` com no mínimo 3 cenários verificáveis no formato `Dado / Quando / Então` (incluindo ao menos 1 caso de erro ou borda e a camada de verificação correspondente, conforme [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)); (3) contratos de
 entrada e saída em forma materializável (schema esboçado, não prosa);
-(3) lista de forks — toda decisão com mais de um caminho razoável —
+(4) lista de forks — toda decisão com mais de um caminho razoável —
 cada um com os caminhos descritos, uma recomendação com justificativa,
 e status RATIFICAÇÃO PENDENTE. Nenhum fork se auto-ratifica: o BRIEF
 está pronto quando os forks estão LISTADOS, não quando estão decididos.
@@ -128,7 +128,7 @@ Decisão é do dono, fora desta sessão.
    - formato gravado: nome de arquivo e campos que outra rotina lê.
 
    Borda sem resposta entra como fork PENDENTE. Não fica em branco.
-5. BRIEF final com as seções: checklist numerado, contratos **com as
+5. BRIEF final com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
    bordas**, **fases**, forks pendentes de ratificação, pendências de
    validação externa, insumos ausentes, achados fora de escopo,
    **dependências de merge** (mesmo vazias).

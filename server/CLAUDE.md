@@ -16,6 +16,7 @@ Docs de referência (leia sob demanda — não carregam sozinhos):
 4. `tsc` limpo é gate: `cd server && npx tsc --noEmit` — não avance vermelho.
 5. Gate autoritativo (período/saldo/status) re-checado **dentro** do `runTransaction`, com `tx` propagado ao repo; `@@unique` não fecha TOCTOU sozinho.
 6. Service que chama `postEntry` (com ou sem subrazão; sem, `commit 2 — nenhum`): **2 commits + reconcile** (o `postEntry` abre a própria tx raiz — "mesma tx" não existe), cabeçalho `atomicUntil` no primeiro JSDoc e 1 teste por linha (Contrato §2.3). Não invente engine/fila/plugin para isso: motor de domínio é decisão rejeitada (`docs/adr/ADR-DOMAIN-MOTOR-rejected.md`).
+7. **Definition of Ready (DoR):** antes de gerar código de feature nova, verifique se o BRIEF/spec possui pelo menos 3 critérios `Dado / Quando / Então` ([DOR-TEMPLATE.md](../docs/operating-manual/DOR-TEMPLATE.md)); se não existir, pare e peça o DoR primeiro (exceção: `sessao-correcao` com teste-guarda vermelho).
 
 ## Armadilha de ambiente — cliente Prisma stale entre worktrees
 
