@@ -1,0 +1,32 @@
+title = "Luminaris gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Corpus legal publico (HTML/TXT da RFB, ICP-Brasil e legislacao)"
+paths = [
+  '''^pesquisas-legais/''',
+]
+
+[[allowlists]]
+description = "Exemplos sinteticos de curl/Bearer em runbooks de operacao"
+paths = [
+  '''^docs/accounting/RUNBOOK-.*\.md$''',
+]
+
+[[allowlists]]
+description = "Chaves dummy explicitas usadas no workflow de CI"
+paths = [
+  '''^\.github/workflows/ci\.yml$''',
+]
+regexes = [
+  '''ci-dummy-[A-Za-z0-9_-]+''',
+]
+
+[[allowlists]]
+description = "Fixtures sinteticas de testes automatizados do server"
+paths = [
+  '''^server/src/.*/__tests__/.*\.test\.ts$''',
+  '''^server/test/helpers/auth\.ts$''',
+]
