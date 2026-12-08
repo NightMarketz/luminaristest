@@ -55,7 +55,7 @@
       "source": "sped_ecd",
       "event": "generation_failed",
       "catalogLogEvent": null,
-      "metricName": "sped_ecd_generate",
+      "metricName": "sped_ecd_generation",
       "severity": "high",
       "emitters": ["server/src/features/accounting/services/SpedGenerationService.ts"],
       "trigger": "Falha ao gravar arquivo gerado da SPED ECD em ATTACHMENTS_DIR; job marcado como FAILED com supersedesJobId limpo.",
@@ -67,7 +67,7 @@
       "source": "sped_ecf",
       "event": "generation_failed",
       "catalogLogEvent": null,
-      "metricName": "sped_ecf_generate",
+      "metricName": ["sped_ecf_generation", "sped_ecf_real_generation"],
       "severity": "high",
       "emitters": [
         "server/src/features/accounting/services/SpedEcfGenerationService.ts",

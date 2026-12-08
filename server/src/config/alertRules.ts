@@ -20,7 +20,9 @@ export const AlertRuleSchema = z
     source: z.enum(ALERT_SOURCES),
     event: z.enum(ALERT_EVENTS),
     catalogLogEvent: z.enum(LOG_EVENTS).nullable(),
-    metricName: z.string().min(1).nullable(),
+    metricName: z
+      .union([z.string().min(1), z.array(z.string().min(1)).min(1)])
+      .nullable(),
     severity: AlertSeveritySchema,
     emitters: z.array(z.string().min(1)).min(1),
     trigger: z.string().min(1),

@@ -6,7 +6,8 @@
  *   2. todo `event` de `ALERT_EVENTS` está coberto pelo catálogo declarativo;
  *   3. não há IDs nem pares `(source, event)` duplicados em `alertRules.json`;
  *   4. todo caminho em `emitters` existe fisicamente no repositório;
- *   5. toda regra `(id, source, event)` de `alertRules.json` está documentada em `docs/observability/ALERTAS.md`.
+ *   5. toda regra `(id, source, event)` de `alertRules.json` está documentada em `docs/observability/ALERTAS.md`;
+ *   6. todo `metricName` existe como `startTimer` num emissor da regra e aparece no documento.
  */
 import fs from 'fs';
 import path from 'path';
@@ -40,32 +41,47 @@ describe('catálogo declarativo de alertas e observabilidade (paridade código �
   });
 
   it('toda source de ALERT_SOURCES e todo event de ALERT_EVENTS possuem regra declarada sem duplicatas', () => {
-    const ids = new Set<string>();
-    const pairs = new Set<string>();
+    // As asserções comparam listas para a falha NOMEAR o que está faltando ou repetido.
+    const { rules } = ALERT_OBSERVABILITY_CONFIG;
+    const repeated = (values: string[]) => values.filter((v, i) => values.indexOf(v) !== i);
 
-    for (const rule of ALERT_OBSERVABILITY_CONFIG.rules) {
-      expect(ids.has(rule.id)).toBe(false);
-      ids.add(rule.id);
+    expect(repeated(rules.map((r) => r.id))).toEqual([]);
+    expect(repeated(rules.map((r) => `${r.source}::${r.event}`))).toEqual([]);
 
-      const pair = `${rule.source}::${rule.event}`;
-      expect(pairs.has(pair)).toBe(false);
-      pairs.add(pair);
+    const missingEmitters = rules
+      .flatMap((r) => r.emitters)
+      .filter((emitter) => !fs.existsSync(path.join(REPO_ROOT, emitter)));
+    expect(missingEmitters).toEqual([]);
 
-      for (const emitter of rule.emitters) {
-        const fullPath = path.join(REPO_ROOT, emitter);
-        expect(fs.existsSync(fullPath)).toBe(true);
-      }
-    }
+    const sourcesWithoutRule = ALERT_SOURCES.filter(
+      (source) => getAlertRulesForSource(source).length === 0,
+    );
+    expect(sourcesWithoutRule).toEqual([]);
 
-    for (const source of ALERT_SOURCES) {
-      const rules = getAlertRulesForSource(source);
-      expect(rules.length).toBeGreaterThan(0);
-    }
+    const coveredEvents = new Set(rules.map((r) => r.event));
+    expect(ALERT_EVENTS.filter((ev) => !coveredEvents.has(ev))).toEqual([]);
+  });
 
-    const coveredEvents = new Set(ALERT_OBSERVABILITY_CONFIG.rules.map((r) => r.event));
-    for (const ev of ALERT_EVENTS) {
-      expect(coveredEvents.has(ev)).toBe(true);
-    }
+  it('todo metricName é um timer que um emissor da própria regra abre, e aparece no doc', () => {
+    const metrics = ALERT_OBSERVABILITY_CONFIG.rules.flatMap((rule) =>
+      [rule.metricName ?? []].flat().map((name) => ({ rule, name })),
+    );
+    expect(metrics.length).toBeGreaterThan(0);
+
+    const notInCode = metrics
+      .filter(({ rule, name }) =>
+        rule.emitters.every(
+          (emitter) =>
+            !fs.readFileSync(path.join(REPO_ROOT, emitter), 'utf8').includes(`startTimer('${name}'`),
+        ),
+      )
+      .map(({ rule, name }) => `${rule.id}: ${name}`);
+    expect(notInCode).toEqual([]);
+
+    const notInDoc = metrics
+      .filter(({ name }) => !docText.includes(`\`${name}\``))
+      .map(({ rule, name }) => `${rule.id}: ${name}`);
+    expect(notInDoc).toEqual([]);
   });
 
   it('docs/observability/ALERTAS.md documenta exatamente todas as regras (id, source, event) do catálogo JSON', () => {
