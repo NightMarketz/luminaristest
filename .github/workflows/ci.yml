@@ -386,7 +386,7 @@ jobs:
           TZ: America/Sao_Paulo
 
   # Constrói as duas imagens de deploy (ADR-M2) sem push. Nenhum outro job exercita os
-  # Dockerfiles: sem este, a troca de imagem base (node:22-alpine) só seria testada no próximo
+  # Dockerfiles: sem este, a troca de imagem base (node:24-alpine) só seria testada no próximo
   # build real. Advisory por decisão do dono (2026-10-28): job vermelho aparece no PR, mas não
   # reprova o workflow.
   docker-build:
