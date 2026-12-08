@@ -19,7 +19,7 @@ autorizado num BRIEF que a `sessao-feature` consegue executar sem inventar nada.
 
 | Situação | Sessão correta |
 |---|---|
-| Já existe spec/BRIEF com comportamentos listados | `sessao-feature` |
+| Já existe spec/BRIEF com comportamentos listados | `sessao-feature` — exceto BRIEF dentro do alcance do [DoR](../../../docs/operating-manual/DOR-TEMPLATE.md) sem a seção: complete a seção nele, nesta sessão |
 | A lacuna está no GAP-MAP e falta o teste que falha | `sessao-instrumentacao` |
 | Existe teste-guarda vermelho reproduzindo a lacuna | `sessao-correcao` |
 | **Não há autorização citável do dono** | **Nenhuma — recuse o preenchimento** (ORCH-006) |
@@ -73,9 +73,9 @@ citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
 
 ### Definição de pronto (única)
 Um documento BRIEF contendo: (1) checklist numerado de comportamentos
-implementáveis, cada um testável individualmente; (2) contratos de
+implementáveis, cada um testável individualmente; (2) seção `## Critérios de aceite (DoR)` com no mínimo 3 critérios verificáveis, em `Dado / Quando / Então` ou checklist binário conforme o comportamento (incluindo ao menos 1 caso de erro ou borda e a camada de verificação correspondente, conforme [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)); (3) contratos de
 entrada e saída em forma materializável (schema esboçado, não prosa);
-(3) lista de forks — toda decisão com mais de um caminho razoável —
+(4) lista de forks — toda decisão com mais de um caminho razoável —
 cada um com os caminhos descritos, uma recomendação com justificativa,
 e status RATIFICAÇÃO PENDENTE. Nenhum fork se auto-ratifica: o BRIEF
 está pronto quando os forks estão LISTADOS, não quando estão decididos.
@@ -85,7 +85,8 @@ Decisão é do dono, fora desta sessão.
 ### Regras de escopo — invioláveis
 1. Esta sessão NÃO escreve código de aplicação, NÃO cria branch, NÃO
    edita spec existente de outro item. Saída é um documento novo, nada
-   mais.
+   mais. Única exceção: completar a seção `Critérios de aceite (DoR)` no BRIEF do próprio item
+   (tabela de roteamento acima).
 2. Moratória: planejar item já autorizado é permitido; abrir rodada de
    descoberta não. Se o planejamento revelar que falta informação que
    exigiria varrer o repo além dos insumos listados, registre como
@@ -128,7 +129,7 @@ Decisão é do dono, fora desta sessão.
    - formato gravado: nome de arquivo e campos que outra rotina lê.
 
    Borda sem resposta entra como fork PENDENTE. Não fica em branco.
-5. BRIEF final com as seções: checklist numerado, contratos **com as
+5. BRIEF final com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` ou checklist binário, seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
    bordas**, **fases**, forks pendentes de ratificação, pendências de
    validação externa, insumos ausentes, achados fora de escopo,
    **dependências de merge** (mesmo vazias).
