@@ -2,6 +2,8 @@
 // Presença de teste no front (BRIEF HARNESS-COBERTURA-FRONT §2.2 e §2.3). Hook e lógica pedem teste direto; componente e
 // página pedem alcance por imports. As duas regras entram no ratchet (regras.mjs). Roda só com `git` e `node`.
 //   node harness/gates/alcance-front.mjs --listar [--raiz <repo>]       o que está sem teste hoje
+//   node harness/gates/alcance-front.mjs --base <ref> [--raiz <repo>]   hook ou lógica do baseline com linha executável
+//                                                                       alterada reprova (o ratchet --base também roda)
 // Saídas: 0 passa, 1 reprova, 2 uso errado ou ambiente.
 // Limites: prova que há teste ligado ao arquivo, não que ele executa a linha alterada nem que assere o comportamento.
 // A análise é por expressão regular: import só de tipo escrito sem `type` conta como import de valor.
@@ -9,9 +11,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { linhasAlteradas } from './diff-coverage.mjs';
 import { classificarFront, lerConfig, semComentariosNasLinhas, soVisualQueDecide } from './front-papeis.mjs';
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
+const BASELINE_DIRETO = 'harness/gates/baselines/my-app.sem-teste-direto.json';
 const TESTE = /\.(test|spec)\.tsx?$/;
 const APOIO = /(^|\/)(__tests__|__mocks__)\//;
 const PREPARO = 'my-app/vitest.setup.ts';
@@ -136,17 +140,50 @@ export function entradasSemAlcance(nome, raiz) {
   return entradas(nome, caminhos, 'componente ou página que nenhum teste alcança por imports (módulo substituído por vi.mock não passa)');
 }
 
-const USO = 'uso: node harness/gates/alcance-front.mjs --listar [--raiz <repo>]';
+const temCodigo = (linhas, numeros) => numeros.some((n) => (linhas[n - 1] ?? '').trim() !== '');
+
+/**
+ * CF-1.6 (F-CF-2): do baseline de teste direto, quem teve linha executável alterada. Linha executável = linha do lado
+ * novo que, tirados os comentários, não fica vazia. `renomes`: novo → antigo (o arquivo movido leva a própria dívida).
+ */
+export function tocadosNoBaseline({ diff, baseline, textos, renomes = new Map(), config }) {
+  const devem = new Set(baseline.map((e) => e.from));
+  return [...linhasAlteradas(diff)]
+    .filter(([caminho, numeros]) => {
+      if (!devem.has(caminho) && !devem.has(renomes.get(caminho))) return false;
+      const texto = textos.get(caminho);
+      if (texto === undefined || classificarFront(caminho, texto, config)?.regra !== 'teste-direto') return false;
+      return temCodigo(semComentariosNasLinhas(texto).split('\n'), numeros);
+    })
+    .map(([caminho]) => caminho)
+    .sort();
+}
+
+/** @returns {{ ok: boolean, linhas: string[] }} */
+export function julgarTocados(raiz, base) {
+  const intervalo = ['--find-renames', '--no-ext-diff', `${base}...HEAD`, '--', 'my-app'];
+  const diff = git(raiz, 'diff', '--unified=0', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', ...intervalo);
+  const renomes = new Map(
+    git(raiz, 'diff', '--name-status', ...intervalo).split('\n').filter((l) => l.startsWith('R')).map((l) => l.split('\t')).map(([, antigo, novo]) => [novo, antigo]),
+  );
+  const textos = new Map([...linhasAlteradas(diff).keys()].map((c) => [c, git(raiz, 'show', `HEAD:${c}`)]));
+  const baseline = JSON.parse(readFileSync(join(raiz, BASELINE_DIRETO), 'utf8'));
+  const devem = tocadosNoBaseline({ diff, baseline, textos, renomes, config: lerConfig(raiz) });
+  const linhas = devem.map((c) => `sem-teste-direto: ${c} teve linha executável alterada e continua no baseline. Escreva o teste direto dele e tire a linha de ${BASELINE_DIRETO} neste PR.`);
+  return { ok: !devem.length, linhas: linhas.length ? linhas : ['sem-teste-direto: nenhum arquivo do baseline teve linha executável alterada'] };
+}
+
+const USO = 'uso: node harness/gates/alcance-front.mjs (--listar | --base <ref>) [--raiz <repo>]';
 
 function lerArgs(argv) {
   const lidos = {};
   for (let i = 0; i < argv.length; i++) {
     const nome = argv[i];
     if (nome === '--listar') lidos.listar = true;
-    else if (nome === '--raiz' && argv[i + 1] && !argv[i + 1].startsWith('-')) lidos[nome.slice(2)] = argv[++i];
+    else if ((nome === '--base' || nome === '--raiz') && argv[i + 1] && !argv[i + 1].startsWith('-')) lidos[nome.slice(2)] = argv[++i];
     else return null;
   }
-  return lidos.listar ? lidos : null;
+  return Boolean(lidos.listar) === Boolean(lidos.base) ? null : lidos;
 }
 
 function listar(raiz) {
@@ -166,7 +203,10 @@ function main(argv) {
   }
   const raiz = resolve(args.raiz ?? RAIZ);
   try {
-    return listar(raiz);
+    if (args.listar) return listar(raiz);
+    const { ok, linhas } = julgarTocados(raiz, args.base);
+    (ok ? console.log : console.error)(linhas.join('\n'));
+    return ok ? 0 : 1;
   } catch (e) {
     console.error(`alcance-front: ${e.message}`);
     if (e instanceof Reprova) return 1;
