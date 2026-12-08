@@ -452,3 +452,37 @@ faixas próprias do front, em aviso até o dono ver a primeira tabela medida." A
 
 - `L-20261205-121518-4219` (spec, engenharia, G4): a emenda ao BRIEF do programa e o link em `HARNESS.md`, descritos na
   §8. Filha da `L-20261204-214358-4cf7`; caiu na caixa de expansão.
+
+## Critérios de aceite (DoR)
+
+Valem para a fase CF-1.
+
+1. **Dado** um hook ou arquivo de lógica novo sem teste direto, ou um componente ou página novo sem alcance, **quando**
+   roda `node harness/gates/ratchet.mjs --lado my-app`, **então** sai 1 e nomeia o arquivo; na branch com os baselines
+   medidos, sai 0 (§2.3; CF-1.4) — *Verificação:* `node --test`
+2. **Dado** um arquivo cujo único teste direto é apagado ou trocado por `vi.mock`, **quando** o ratchet roda, **então**
+   reprova com entrada fora do baseline (§2.3; CF-1.4) — *Verificação:* `node --test`
+- [ ] `vi.mock` (inclusive com `importActual`), `import type` e import por barril não contam como teste direto; o barril
+  vale como passagem no alcance, e `import()` dinâmico conta como import de valor (CF-1.3) — *Verificação:* `node --test`
+- [ ] `.gen.ts` fica fora, `types/Role.ts` é medido como lógica e componente com ternário listado em `soVisual` é
+  recusado (§2.1; CF-1.2) — *Verificação:* `node --test`
+3. **Dado** um arquivo do baseline, **quando** o PR altera linha executável de hook ou lógica e ele continua no baseline,
+   **então** `alcance-front.mjs --base <ref>` reprova; linha só de comentário, componente, página ou arquivo que saiu do
+   baseline no mesmo PR passam (CF-1.6; F-CF-2 (a)) — *Verificação:* `node --test`
+- [ ] Flag desconhecida, `--base` sem ref ou `front-cobertura.json` inválido fazem `alcance-front.mjs` sair 2 com a linha
+  de uso (§4.3) — *Verificação:* `node --test`
+- [ ] `--atualizar` rodado duas vezes grava o mesmo arquivo, com as entradas ordenadas por `from` (§4.3) —
+  *Verificação:* `node --test`
+- [ ] No `diff-coverage.mjs`, `components/ui/Modal.tsx` alterado aparece como medido, `types/x.gen.ts` não aparece e o
+  código de saída não muda (CF-1.5) — *Verificação:* `node --test`
+
+- [ ] **Não funcional:** dependências novas na fase CF-1 = 0; o diff não toca `package.json` nem `package-lock.json` (§0;
+  §2; §10) — *Verificação:* `node --test` dos gates sem instalar pacote novo, e a lista de arquivos do PR
+
+## Fora de escopo
+
+- Fase CF-2 (porcentagem nas linhas alteradas, faixas, pisos e CI do front): bloqueada e sem "executa" (§0; §3; §5).
+- Instalar `@vitest/coverage-v8`: segue não aprovada (§0; F-CF-1).
+- Provar que o teste executa a linha alterada ou que assere o comportamento (§2.3).
+- Emenda ao BRIEF do programa e link em `docs/plano/nos/HARNESS.md` (§8; `L-20261205-121518-4219`).
+- Property-based no `my-app` (`L-20261204-214952-2c3d`, §0).
