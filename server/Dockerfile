@@ -1,8 +1,8 @@
 # ---- builder ----
 # Debian slim (glibc) no lugar do alpine (musl): o binário do sqlite-vec (`sqlite-vec-linux-x64`, RAG-PR-A) é ligado
-# contra a glibc e não carrega no musl (dono, chat, 2026-11-06: "Base node:22-slim"). O openssl é o que o engine do
+# contra a glibc e não carrega no musl (dono, chat, 2026-11-06: "Base node:22-slim"; migrado para node:24-slim LTS em 2026-12-08 mantendo Debian Bookworm). O openssl é o que o engine do
 # Prisma lê, e a slim não o traz.
-FROM node:22-slim AS builder
+FROM node:24-slim AS builder
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 
@@ -25,7 +25,7 @@ RUN npm run build -w luminaris-server \
     && npm prune --omit=dev -w luminaris-server --ignore-scripts
 
 # ---- runner ----
-FROM node:22-slim AS runner
+FROM node:24-slim AS runner
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /data /app/storage/attachments /app/logs/access \
