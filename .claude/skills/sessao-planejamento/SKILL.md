@@ -85,7 +85,8 @@ Decisão é do dono, fora desta sessão.
 ### Regras de escopo — invioláveis
 1. Esta sessão NÃO escreve código de aplicação, NÃO cria branch, NÃO
    edita spec existente de outro item. Saída é um documento novo, nada
-   mais.
+   mais. Única exceção: completar a seção `Critérios de aceite (DoR)` no BRIEF do próprio item
+   (tabela de roteamento acima).
 2. Moratória: planejar item já autorizado é permitido; abrir rodada de
    descoberta não. Se o planejamento revelar que falta informação que
    exigiria varrer o repo além dos insumos listados, registre como

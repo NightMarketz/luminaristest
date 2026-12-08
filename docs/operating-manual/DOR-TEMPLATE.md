@@ -34,7 +34,7 @@ Para conferir, compare o commit que criou cada arquivo: `git log origin/main --d
 2. **Dado** [estado inicial], **quando** [ação], **então** [resultado observável] — *Verificação:* [...]
 3. **Dado** [entrada inválida / condição de borda ou concorrência], **quando** [ação], **então** [erro tipado / recusa sem efeito colateral] — *Verificação:* [...]
 
-<!-- Tela, validação, CRUD ou restrição técnica: use checklist no lugar dos cenários acima. -->
+<!-- Escolha o formato por comportamento (regra 1) e apague o que não usar. Tela, validação, CRUD ou restrição técnica usam os itens de checklist abaixo; feature com os dois tipos de comportamento mistura os dois formatos. -->
 - [ ] [comportamento observável que passa ou falha] — *Verificação:* [...]
 - [ ] [...] — *Verificação:* [...]
 - [ ] [entrada inválida ou borda: o que é recusado e o que o usuário vê] — *Verificação:* [...]
