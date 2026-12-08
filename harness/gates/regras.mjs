@@ -11,6 +11,8 @@ export const REGISTRO = [
   'my-app:luminaris/env-fora-de-config',
   'my-app:luminaris/fetch-fora-de-adapter',
   'server:harness/invariante-sem-propriedade',
+  'my-app:harness/sem-teste-direto',
+  'my-app:harness/sem-alcance-de-teste',
 ];
 
 export const LADOS = {

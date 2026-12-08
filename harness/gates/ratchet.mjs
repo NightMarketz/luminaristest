@@ -13,13 +13,18 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decidir, entradasDaRegra } from '../../scripts/baseline-so-encolhe.mjs';
+import { entradasSemAlcance, entradasSemTesteDireto } from './alcance-front.mjs';
 import { entradasSemPropriedade } from './propriedade.mjs';
 import { LADOS, REGISTRO, baselineDe, partes } from './regras.mjs';
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 const REGISTRO_NA_ARVORE = 'harness/gates/regras.mjs';
 // regra que o ESLint não sabe medir (precisa cruzar arquivos): o próprio harness produz as entradas
-const PROPRIAS = { 'server:harness/invariante-sem-propriedade': entradasSemPropriedade };
+const PROPRIAS = {
+  'server:harness/invariante-sem-propriedade': entradasSemPropriedade,
+  'my-app:harness/sem-teste-direto': entradasSemTesteDireto,
+  'my-app:harness/sem-alcance-de-teste': entradasSemAlcance,
+};
 const posix = (c) => c.replaceAll('\\', '/');
 
 /** Relatório JSON do ESLint → entradas no formato de baseline do dependency-cruiser (uma por violação). */
