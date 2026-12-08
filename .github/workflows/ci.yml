@@ -500,7 +500,7 @@ jobs:
 
   # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, dor-gate, heavy-slot, lacunas, paralelo, plano-vault,
   # session-cost, test-scope-guard, workspace-layout, db-backup-restore, deploy-migrate). A maioria só usa módulos do Node;
-  # o teste de backup (`db-backup-restore`) carrega o `better-sqlite3` de `server/`, então este job instala o `server/` com `npm ci`.
+  # o teste de backup (`db-backup-restore`) carrega o `better-sqlite3` do workspace `server/`, então este job roda `npm ci` na raiz (workspaces).
   # Lacuna L-20261114-204424-7432: nenhum passo do CI os rodava, e regressão neles só aparecia rodando à mão.
   scripts-tests:
     name: Scripts – node --test
@@ -514,10 +514,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Dependências do server (better-sqlite3 para o teste de backup)
-        working-directory: server
+      - name: Dependências (better-sqlite3 para o teste de backup)
         run: npm ci
 
       - name: node --test scripts/*.test.mjs
