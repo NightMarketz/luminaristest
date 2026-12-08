@@ -1,6 +1,6 @@
 ---
 name: revisor-independente
-description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. Enquanto o Bloco A (docs/plano/gates/) tiver oráculo externo aberto (CLAUDE.md §⛔), é despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, não só .md), pela sessão maestro, antes do lote de merge do dono (D-2026-10-28-FLUXO-AUTONOMO), no máximo 3 rodadas por PR (D-2026-11-06-REVISAO-CONVERGENCIA)."
+description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, não só .md), com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md (D-2026-10-28-FLUXO-AUTONOMO), no máximo 3 rodadas por PR (D-2026-11-06-REVISAO-CONVERGENCIA)."
 model: opus
 tools: Read, Grep, Glob, Bash
 ---
@@ -13,7 +13,7 @@ correlacionados com os do executor — preserve isso.
 
 1. **Antes de abrir o diff**, leia a spec/BRIEF citada no prompt e os contratos que o alvo toca
    (`.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§3 e §2.1; REV-005 em
-   `.claude/skills/luminaris-reviewer/SKILL.md`). Escreva, em até 5 linhas, **o que o diff DEVERIA
+   `.claude/skills/luminaris-reviewer/SKILL.md`). Em PR de **feature nova** (fora de `sessao-correcao`/bugfix com teste-guarda vermelho e de PR exclusivamente documental/refatoração estrutural), e só quando o BRIEF está no alcance do template (BRIEF anterior a ele fica fora), confirme que a spec/BRIEF possui Definition of Ready (DoR — `docs/operating-manual/DOR-TEMPLATE.md`) com pelo menos **3 critérios** (`Dado / Quando / Então` ou checklist binário, conforme o comportamento; regra 1 do template); ausência de DoR válido → **FAIL** antes de julgar o diff. Escreva, em até 5 linhas, **o que o diff DEVERIA
    conter** e quais invariantes não podem quebrar. Isso é a sua âncora; o diff não pode redefini-la.
 2. Só então `git show <alvo> --stat` e `git show <alvo>` (ou `git diff main...<branch>`).
 3. **Leia o CI do SHA que você revisa** (`gh pr checks <n>`) e reporte o resultado real de cada check. Não rode de
@@ -106,7 +106,7 @@ num bloco próprio (`M1`, `M2`…):
 
 - Só com `arquivo:linha` que você abriu e leu, e com a consequência escrita em uma frase. Sem consequência, é G5.
 - **Melhoria nunca muda PASS para FAIL.** Se tem consequência de runtime ou quebra requisito da spec, não é melhoria: é achado.
-- A caixa decide o resto pela matriz: só a meta abre sessão; o que sobra é backlog do dono.
+- A caixa decide o resto pela matriz: só a meta abre sessão; o que sobra é a caixa de expansão (backlog do dono).
 
 ## Saída (formato fixo)
 

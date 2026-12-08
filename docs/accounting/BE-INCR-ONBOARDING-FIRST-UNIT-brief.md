@@ -2,7 +2,7 @@
 
 > Produzido em sessão de planejamento, 2026-09-07, sob a autorização do dono **"Pode seguir a ordem
 > natural"** (mesma data), cuja ordem enunciada e aceita era: sign-off de browser → fold no master map →
-> **BRIEF do I1**. Nó I1 do [plano em grafo](ONBOARDING-WIZARD-plano-grafo-brief.md), com o nó I1b
+> **BRIEF do I1**. Nó I1 do [plano em grafo](ONBOARDING-WIZARD-grafo-brief.md), com o nó I1b
 > (backfill do `unitId` legado) que nasceu da ratificação **F-I1-3 → (b)**. **Nenhum fork se auto-ratifica.**
 >
 > **RATIFICAÇÕES 2026-09-07 (dono, via `AskUserQuestion`, duas rodadas — a segunda após o agente apontar o

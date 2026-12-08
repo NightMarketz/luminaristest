@@ -15,10 +15,10 @@
 > adaptador de referência deste próprio BRIEF) não devolvia `numero`/`nNFSe`, o que quebraria o guard de
 > completude do ADR (D3 iv) em qualquer caminho de autorização — corrigido no mesmo PR, com teste contra o
 > adaptador real. Detalhe consolidado em
-> [`ACCOUNTING-MASTER-MAP.md`](ACCOUNTING-MASTER-MAP.md) (fold 2026-09-18, régua 45/57 — fiscal 9/16) e em
+> `ACCOUNTING-MASTER-MAP.md` (removido em 2026-12-02) (fold 2026-09-18, régua 45/57 — fiscal 9/16) e em
 > [`README.md`](README.md).
 
-> Produzido em `sessao-planejamento` (2026-09-17), nó **X10b** do [grafo 14/09](GRAFO-DEPENDENCIAS-2026-09-14.md)
+> Produzido em `sessao-planejamento` (2026-09-17), nó **X10b** do grafo 14/09 (removido em 2026-12-02)
 > (`X10b → X10a → X10i → X11`), item 13 do módulo fiscal (§7.1 do master map). Executa o
 > [`ADR-INCR-DFE-EMISSAO-PARCEIRO.md`](../adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md) (Accepted, F-DFE-1..11
 > ratificados 08/09, emendas 10/09 e 14/09-R8) com as **duas decisões do dono desta sessão** (§0).

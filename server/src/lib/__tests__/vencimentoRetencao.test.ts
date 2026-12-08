@@ -34,6 +34,13 @@ describe('ultimoDiaUtilAteDia20 (item 4)', () => {
     expect(ultimoDiaUtilAteDia20('2026-03', feriados, '3304557')).toBe('2026-04-20');
   });
 
+  // L-20261201-124235-cafd — feriado móvel federal (CTN art. 210 p.ú.): 20/02/2023 = segunda de Carnaval ⇒ recua à
+  // sexta 17/02; 20/06/2019 = Corpus Christi ⇒ quarta 19/06. Sem município: o móvel federal vale para todos.
+  it('feriado móvel federal recua o dia 20 (Carnaval 2023, Corpus Christi 2019)', () => {
+    expect(ultimoDiaUtilAteDia20('2023-01', FERIADOS_SEMENTE, null)).toBe('2023-02-17');
+    expect(ultimoDiaUtilAteDia20('2019-05', FERIADOS_SEMENTE, null)).toBe('2019-06-19');
+  });
+
   it('competência fora de YYYY-MM ⇒ erro', () => {
     expect(() => ultimoDiaUtilAteDia20('2026-13', FERIADOS_SEMENTE, null)).toThrow();
     expect(() => ultimoDiaUtilAteDia20('202603', FERIADOS_SEMENTE, null)).toThrow();
