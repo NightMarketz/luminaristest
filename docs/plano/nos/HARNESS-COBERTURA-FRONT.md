@@ -8,8 +8,8 @@ estado_detalhe: "CF-1 com executa do dono (05/12 11:40), espera o #1523 entrar n
 depende_de: ["[[HARNESS]]"]
 autorizacao: "dono, 2026-12-04 ~20:15, sobre a L-20261204-214358-4cf7: \"Devemos criar regras próprias para o front\"; dono, 2026-12-05 00:40, turno/dono-2026-12-04.md: \"a maestro despacha o planejador no próximo turno; sai um nó em docs/plano com as regras próprias de cobertura do front. A E-2 segue com o aviso PENDENTE; `@vitest/coverage-v8` continua não aprovado.\" Cobre planejar (nó e BRIEF). Dono, 2026-12-05 11:40, chat do Configurador T3, turno/dono-2026-12-05.md, sobre o executa da CF-1 e os forks F-CF-1 a F-CF-3: \"Aprovar as 4 (Recomendado)\" (D-2026-12-05-COBERTURA-FRONT-EXECUTA-CF1-E-FORKS). Cobre construir a fase CF-1 depois que o #1523 entrar na integration/harness, sem dependência nova. Não cobre merge de PR, instalação nem a fase CF-2"
 ancora_sdd: "—"
-atualizado: "2026-12-05"
-prs: []
+atualizado: "2026-12-08"
+prs: ["#1554"]
 perfil_previsto: "sonnet-alto"
 perfil_evidencia: "BRIEF: implementador Sonnet por fase; harness/gates é vermelho com revisor obrigatório (classe-risco.mjs arquivos, conferido em 05/12)"
 write_set: ["harness/gates/front-cobertura.json", "harness/gates/front-papeis.mjs", "harness/gates/front-papeis.test.mjs", "harness/gates/alcance-front.mjs", "harness/gates/alcance-front.test.mjs", "harness/gates/baselines/my-app.sem-teste-direto.json", "harness/gates/baselines/my-app.sem-alcance-de-teste.json", "harness/gates/diff-coverage.mjs", "harness/gates/diff-coverage.test.mjs", "harness/gates/ratchet.mjs", "harness/gates/regras.mjs", "harness/schemas/**", "my-app/vitest.config.ts"]
