@@ -192,7 +192,7 @@ const crlf = (texto: string) => texto.replace(/\n/g, '\r\n');
  * Repo com `naBase` commitado em `server/src/` e `core.autocrlf=true`; `depois` reescreve a árvore (`renomear` antes,
  * com `git mv`). Devolve as falhas do gate de formatação sobre os arquivos tocados.
  */
-function formatacao(naBase: Record<string, string>, depois: Record<string, string>, renomear: [string, string][] = []) {
+function formatacao(naBase: Record<string, string>, depois: Record<string, string>, renomear: [string, string][] = [], rodar: Rodar = comPrettier) {
   const { raiz, git, commit } = comBase();
   git('config', 'core.autocrlf', 'true');
   const bin = join(raiz, 'server', 'node_modules', 'prettier', 'bin');
@@ -211,7 +211,7 @@ function formatacao(naBase: Record<string, string>, depois: Record<string, strin
   const paths = JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8'));
   // como o `git diff --no-renames` do hook: o nome antigo e o novo
   const arquivos = [...renomear.flat(), ...Object.keys(depois)].map((nome) => `server/src/${nome}`);
-  const gate = stop.rodarGates({ raiz, base, arquivos, envelope: null, paths, rodar: comPrettier }).find((g) => g.nome === 'formatação');
+  const gate = stop.rodarGates({ raiz, base, arquivos, envelope: null, paths, rodar }).find((g) => g.nome === 'formatação');
   assert.ok(gate, 'o gate de formatação não rodou');
   return gate.falhas;
 }
@@ -239,6 +239,24 @@ test('formatação com ratchet: arquivo novo mal formatado e arquivo que deixou 
 
 test('formatação: erro de sintaxe barra mesmo em arquivo legado', () => {
   assert.match(formatacao({ 'legado.ts': FEIO }, { 'legado.ts': 'export const a = (\n' })[0] ?? '', /saiu 2/);
+});
+
+test('formatação: prettier que não rodou barra com o texto dele, na base ou no texto atual (8695, A1)', () => {
+  const semBuffer = { status: null, stdout: '', stderr: '', error: new Error('spawnSync ENOBUFS') };
+  const saiu2 = { status: 2, stdout: '', stderr: '[error] configuração quebrada' };
+  // 1ª chamada com --stdin-filepath = texto da base; 2ª = texto atual
+  for (const [chamada, resultado, texto] of [
+    [1, semBuffer, /ENOBUFS/], [2, semBuffer, /ENOBUFS/], [1, saiu2, /configuração quebrada/], [2, saiu2, /configuração quebrada/],
+  ] as const) {
+    let stdin = 0;
+    const rodar: Rodar = (cmd, args, opcoes) => (args.includes('--stdin-filepath') && ++stdin === chamada
+      ? (resultado as unknown as SpawnSyncReturns<string>)
+      : comPrettier(cmd, args, opcoes));
+    const falhas = formatacao({ 'bom.ts': BOM_FORMATO }, { 'bom.ts': FEIO }, [], rodar);
+    assert.equal(falhas.length, 1, `chamada ${chamada}: ${falhas.join(' | ')}`);
+    assert.match(falhas[0] ?? '', texto);
+    assert.doesNotMatch(falhas[0] ?? '', /deixou de passar|arquivo novo/);
+  }
 });
 
 test('como processo: lê o evento do stdin, sai 2 e depois 0 com stop_hook_active', () => {
