@@ -14,7 +14,7 @@ test('faixa por caminho: crítico, resto do server, front, e o que fica fora', (
   assert.equal(classificar('server/src/features/accounting/services/X.ts', CRITICOS).faixa, 'critico');
   assert.equal(classificar('server/src/lib/x.ts', CRITICOS).faixa, 'server');
   assert.equal(classificar('my-app/lib/services/x.ts', CRITICOS).faixa, 'my-app');
-  for (const fora of ['server/src/app.ts', 'server/src/scripts/a.ts', 'server/src/lib/__tests__/a.test.ts', 'my-app/components/ui/Button.tsx', 'my-app/features/a/TableSkeleton.tsx', 'server/prisma/schema.prisma']) {
+  for (const fora of ['server/src/app.ts', 'server/src/scripts/a.ts', 'server/src/lib/__tests__/a.test.ts', 'my-app/types/x.gen.ts', 'my-app/lib/__tests__/y.test.ts', 'server/prisma/schema.prisma']) {
     assert.equal(classificar(fora, CRITICOS), null, fora);
   }
 });
@@ -81,4 +81,19 @@ test('ponta a ponta: diff real de um repositório temporário contra o relatóri
   assert.match(ruim.stderr, /server\/src\/lib\/a\.ts:2/);
   assert.equal(rodar([1, 1]).status, 0);
   rmSync(repo, { recursive: true, force: true });
+});
+
+test('front: a classificação é a do front-papeis (CF-1.5)', () => {
+  const modal = 'my-app/components/ui/Modal.tsx';
+  const alteradas = new Map([[modal, [1]], ['my-app/types/x.gen.ts', [1]], ['my-app/components/ui/Button.tsx', [1]], ['my-app/lib/t.ts', [1]]]);
+  const textos = new Map([
+    [modal, 'export const Modal = ({ a }) => (a ? <div /> : null);'],
+    ['my-app/components/ui/Button.tsx', 'export const Button = () => <button />;'],
+    ['my-app/lib/t.ts', 'export interface T { a: string }'],
+  ]);
+  const medida = medir({ alteradas, textos, globsCriticos: CRITICOS, cobertura: { server: new Map(), 'my-app': null } });
+  assert.deepEqual(medida.naoMedidos, [modal]);
+  const r = julgar(medida);
+  assert.equal(r.ok, true);
+  assert.match(r.texto, /PENDENTE.*ratchet.*CF-2/);
 });

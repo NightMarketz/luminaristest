@@ -1,44 +1,44 @@
 #!/usr/bin/env node
 // Cobertura das linhas alteradas (E4): 90% nos módulos críticos (harness/criticos.json), 70% no resto do server e 60% no
-// my-app fora de componente só visual (SO_VISUAL).
+// my-app. O que fica de fora no front é decidido pelo front-papeis.mjs (BRIEF HARNESS-COBERTURA-FRONT, CF-1.5).
 //   node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards 7] [--my-app <dir>] [--raiz <repo>]
 // Os diretórios são os dos coverage-final.json (no CI, os artefatos dos shards). Linha alterada conta quando uma
 // instrução começa nela; coberta quando algum shard a executou. A conta é por faixa (soma de todos os arquivos do
 // diff), não por arquivo. Arquivo do server alterado que não aparece na cobertura reprova. Sem --my-app as linhas do
-// front são listadas como não medidas e não reprovam (o vitest ainda não gera cobertura).
+// front são listadas como não medidas e não reprovam (o vitest ainda não gera cobertura); a presença de teste no front é
+// cobrada pelo ratchet.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globToRegex } from '../../scripts/paralelo.mjs';
+import { classificarFront } from './front-papeis.mjs';
 
 export const PISOS = { critico: 90, server: 70, 'my-app': 60 };
-
-/** Componente só visual: desenha, não decide. Fora destes caminhos o front entra na conta. */
-export const SO_VISUAL = [
-  'my-app/components/ui/**',
-  'my-app/**/icons/**',
-  'my-app/**/*Icon.tsx',
-  'my-app/**/*Skeleton.tsx',
-  'my-app/pages/_document.tsx',
-];
 
 const FORA = /(^|\/)(__tests__|__mocks__)\/|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$/;
 // o mesmo recorte do collectCoverageFrom do jest do server
 const SERVER = /^server\/src\/(?!scripts\/|types\/|server\.ts$|app\.ts$).+\.ts$/;
-const FRONT = /^my-app\/(pages|features|components|lib)\/.+\.[jt]sx?$/;
 
 const casaAlgum = (globs) => {
   const res = globs.map(globToRegex);
   return (caminho) => res.some((re) => re.test(caminho));
 };
 
-/** @returns {{lado:'server'|'my-app', faixa:keyof typeof PISOS} | null} */
-export function classificar(caminho, globsCriticos) {
-  if (FORA.test(caminho)) return null;
-  const lado = SERVER.test(caminho) ? 'server' : FRONT.test(caminho) ? 'my-app' : null;
-  if (!lado || (lado === 'my-app' && casaAlgum(SO_VISUAL)(caminho))) return null;
-  return { lado, faixa: casaAlgum(globsCriticos)(caminho) ? 'critico' : lado };
+const ehDoFront = (caminho, texto) => classificarFront(caminho, texto)?.medido === true && !caminho.endsWith('.d.ts');
+
+const ladoDe = (caminho, texto) => {
+  if (!FORA.test(caminho) && SERVER.test(caminho)) return 'server';
+  return ehDoFront(caminho, texto) ? 'my-app' : null;
+};
+
+/**
+ * `texto` é o do arquivo do front (os predicados de exclusão leem o conteúdo); sem ele, só os globs excluem.
+ * @returns {{lado:'server'|'my-app', faixa:keyof typeof PISOS} | null}
+ */
+export function classificar(caminho, globsCriticos, texto) {
+  const lado = ladoDe(caminho, texto);
+  return lado && { lado, faixa: casaAlgum(globsCriticos)(caminho) ? 'critico' : lado };
 }
 
 /** `git diff --unified=0` → Map(caminho → linhas somadas ou mudadas no lado novo). */
@@ -86,13 +86,13 @@ export function linhasCobertas(relatorios, lado) {
   return saida;
 }
 
-export function medir({ alteradas, globsCriticos, cobertura }) {
+export function medir({ alteradas, globsCriticos, cobertura, textos = new Map() }) {
   const faixas = Object.fromEntries(Object.keys(PISOS).map((f) => [f, { total: 0, cobertas: 0 }]));
   const faltas = [];
   const semDado = [];
   const naoMedidos = [];
   for (const [caminho, linhas] of alteradas) {
-    const classe = classificar(caminho, globsCriticos);
+    const classe = classificar(caminho, globsCriticos, textos.get(caminho));
     if (!classe) continue;
     const dados = cobertura[classe.lado];
     if (!dados) {
@@ -132,7 +132,7 @@ export function julgar({ faixas, faltas, semDado, naoMedidos }) {
   }
   for (const f of faltas.filter((x) => abaixo.has(x.faixa))) texto.push(`  sem teste: ${f.caminho}:${f.linhas.join(',')}`);
   for (const c of semDado) texto.push(`FAIL sem dado de cobertura para arquivo alterado: ${c}`);
-  if (naoMedidos.length) texto.push(`PENDENTE (não mede, não reprova): ${naoMedidos.length} arquivo(s) do front sem relatório: ${naoMedidos.join(', ')}`);
+  if (naoMedidos.length) texto.push(`PENDENTE (não mede, não reprova): ${naoMedidos.length} arquivo(s) do front sem relatório (a presença de teste é cobrada pelo ratchet; a porcentagem espera a fase CF-2, F-CF-1): ${naoMedidos.join(', ')}`);
   if (!texto.length) texto.push('nenhuma linha executável alterada nas faixas medidas');
   return { ok, texto: texto.join('\n') };
 }
@@ -165,9 +165,14 @@ function main(argv) {
     return 1;
   }
   const dirFront = opcao('--my-app');
+  const alteradas = linhasAlteradas(diff);
+  const textos = new Map(
+    [...alteradas.keys()].filter((c) => c.startsWith('my-app/') && existsSync(join(raiz, c))).map((c) => [c, readFileSync(join(raiz, c), 'utf8')]),
+  );
   const { ok, texto } = julgar(
     medir({
-      alteradas: linhasAlteradas(diff),
+      alteradas,
+      textos,
       globsCriticos: entradas.map((e) => e.glob),
       cobertura: { server: linhasCobertas(doServer, 'server'), 'my-app': dirFront ? linhasCobertas(relatoriosDe(dirFront), 'my-app') : null },
     }),
