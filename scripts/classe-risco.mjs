@@ -140,6 +140,7 @@ export const VERMELHO = [
   ['server/scripts/coverage-gate.js', 'gate de cobertura'],
   ['server/.dependency-cruiser-known-violations.json', 'baseline do check:arch do server'],
   ['scripts/baseline-so-encolhe.mjs', 'gate que só deixa a baseline encolher'],
+  ['scripts/dor-gate*', 'gate do DoR em BRIEF novo'],
   ['scripts/test-scope-guard.cjs', 'guarda de escopo dos testes'],
   ['my-app/vitest.config.ts', 'configuração de gate: vitest do my-app'],
   ['server/src/features/dp/**', 'folha (DP)'],

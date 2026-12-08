@@ -496,6 +496,14 @@ test('P0-4: harness/README.md é vermelho só de texto, como .md dentro de .clau
   assert.deepEqual(forma(r), forma(classificar({ arquivos: ['.claude/skills/x/SKILL.md'] })));
 });
 
+// F-DOR-7 (a) (dono, 08/12/2026): afrouxar o gate do DoR não passa como verde; entra com o PASS do revisor.
+test('F-DOR-7: scripts/dor-gate* é vermelho com revisor e fora da lista dura', () => {
+  for (const f of ['scripts/dor-gate.mjs', 'scripts/dor-gate.test.mjs']) {
+    const r = classificar({ arquivos: [f] });
+    assert.deepEqual({ classe: r.classe, revisor: r.revisor, lote: r.lote }, { classe: 'vermelho', revisor: true, lote: false }, f);
+  }
+});
+
 // L-20261203-005804-141e (F3): configuração de gate, folha e policy fora do contábil saíam verdes — um PR que afrouxa o
 // gate passa no próprio CI afrouxado e a maestro o mergeava sozinha.
 test('L-141e: configuração de gate, folha (DP) e policies são vermelho de código, com revisor', () => {
