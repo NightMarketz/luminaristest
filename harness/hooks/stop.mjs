@@ -87,10 +87,12 @@ function avaliarFormatacao({ raiz, base, prettier, arquivos, rodar }) {
   if (r.status !== 1 || !listados.length || !listados.every((l) => doPacote.includes(l))) {
     return [`prettier --list-different em server/ saiu ${r.status}:\n${linhas(r.stderr || r.stdout)}`];
   }
-  const passa = (arquivo, texto) => {
+  // `erro`: o prettier não rodou ou saiu com erro; não é reprova do conteúdo e não pode virar "já reprovava na base"
+  const conferir = (arquivo, texto) => {
     const lf = texto.replace(/\r\n/g, '\n');
     const f = rodar(process.execPath, [prettier, '--ignore-unknown', '--stdin-filepath', arquivo], { cwd, input: lf });
-    return f.status === 0 && f.stdout === lf;
+    if (f.status === 0) return { passa: f.stdout === lf, erro: null };
+    return { passa: false, erro: `saiu ${f.status}:\n${linhas(f.error?.message || f.stderr || f.stdout)}` };
   };
   // `-z`: status, nome antigo e nome novo de cada renomeado
   const campos = (rodar('git', ['-C', raiz, 'diff', '--name-status', '-z', '--find-renames', '--diff-filter=R', base, '--']).stdout ?? '').split('\0');
@@ -101,8 +103,12 @@ function avaliarFormatacao({ raiz, base, prettier, arquivos, rodar }) {
     const noRepo = `server/${arquivo}`;
     const naBase = rodar('git', ['-C', raiz, 'show', `${base}:${antigos.get(noRepo) ?? noRepo}`]);
     const novo = naBase.status !== 0;
-    if (!novo && !passa(arquivo, naBase.stdout)) continue;
-    if (passa(arquivo, readFileSync(join(cwd, arquivo), 'utf8'))) continue;
+    const antes = novo ? null : conferir(arquivo, naBase.stdout);
+    if (antes && !antes.erro && !antes.passa) continue;
+    const agora = conferir(arquivo, readFileSync(join(cwd, arquivo), 'utf8'));
+    const erro = antes?.erro ?? agora.erro;
+    if (erro) { falhas.push(`${noRepo}: prettier no texto ${antes?.erro ? 'da base' : 'atual'} ${erro}`); continue; }
+    if (agora.passa) continue;
     const motivo = novo ? 'arquivo novo fora do prettier' : 'passava no prettier na base e deixou de passar';
     falhas.push(`server/${arquivo}: ${motivo} (corrija com cd server && npx prettier --write --end-of-line auto ${arquivo})`);
   }
