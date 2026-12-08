@@ -1,0 +1,285 @@
+{
+  "limites": {
+    "linhas": 1786,
+    "arquivos": 16,
+    "complexidade": 16
+  },
+  "regra": "linhas e arquivos: P90 dos PRs com código; complexidade: P95 das funções tocadas",
+  "medidoEm": "2026-12-04",
+  "distribuicao": {
+    "prs": 30,
+    "prsComCodigo": 16,
+    "linhasComCodigo": {
+      "p50": 50,
+      "p75": 258,
+      "p90": 1786,
+      "p95": 2181,
+      "p100": 2181
+    },
+    "linhasTodos": {
+      "p50": 4,
+      "p75": 88,
+      "p90": 300,
+      "p95": 1786,
+      "p100": 2181
+    },
+    "arquivosComCodigo": {
+      "p50": 2,
+      "p75": 3,
+      "p90": 16,
+      "p95": 22,
+      "p100": 22
+    },
+    "funcoesTocadas": {
+      "total": 582,
+      "p50": 2,
+      "p75": 4,
+      "p90": 9,
+      "p95": 16,
+      "p99": 34,
+      "p100": 114
+    }
+  },
+  "amostra": [
+    {
+      "pr": 1519,
+      "base": "integration/harness",
+      "commit": "3e4be2663",
+      "arquivos": 16,
+      "linhas": 2181,
+      "complexidadeMaxima": 114
+    },
+    {
+      "pr": 1520,
+      "base": "main",
+      "commit": "cc2020c48",
+      "arquivos": 1,
+      "linhas": 222,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1517,
+      "base": "main",
+      "commit": "b03dd67b1",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1515,
+      "base": "integration/harness",
+      "commit": "b37016c5a",
+      "arquivos": 22,
+      "linhas": 1786,
+      "complexidadeMaxima": 21
+    },
+    {
+      "pr": 1513,
+      "base": "integration/harness",
+      "commit": "cda3816dd",
+      "arquivos": 14,
+      "linhas": 300,
+      "complexidadeMaxima": 9
+    },
+    {
+      "pr": 1512,
+      "base": "main",
+      "commit": "8d5331101",
+      "arquivos": 1,
+      "linhas": 37,
+      "complexidadeMaxima": 27
+    },
+    {
+      "pr": 1445,
+      "base": "main",
+      "commit": "60d5c4c4f",
+      "arquivos": 2,
+      "linhas": 35,
+      "complexidadeMaxima": 90
+    },
+    {
+      "pr": 1511,
+      "base": "main",
+      "commit": "0e62dd29a",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1510,
+      "base": "main",
+      "commit": "f3f8e4ae1",
+      "arquivos": 1,
+      "linhas": 4,
+      "complexidadeMaxima": 29
+    },
+    {
+      "pr": 1509,
+      "base": "main",
+      "commit": "9f5ef2a09",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1471,
+      "base": "main",
+      "commit": "ed05d170e",
+      "arquivos": 1,
+      "linhas": 20,
+      "complexidadeMaxima": 9
+    },
+    {
+      "pr": 1427,
+      "base": "integration/dp-f2-motor",
+      "commit": "14adb6296",
+      "arquivos": 3,
+      "linhas": 88,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1404,
+      "base": "main",
+      "commit": "52a1dfee7",
+      "arquivos": 2,
+      "linhas": 5,
+      "complexidadeMaxima": 13
+    },
+    {
+      "pr": 1499,
+      "base": "main",
+      "commit": "8ac7d1830",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1508,
+      "base": "main",
+      "commit": "a5dccd7f1",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1507,
+      "base": "main",
+      "commit": "f1e852ac2",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1504,
+      "base": "main",
+      "commit": "ecb05cdf4",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1506,
+      "base": "main",
+      "commit": "98883d874",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1505,
+      "base": "main",
+      "commit": "7fbf5d199",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1500,
+      "base": "main",
+      "commit": "ed061d48b",
+      "arquivos": 2,
+      "linhas": 258,
+      "complexidadeMaxima": 25
+    },
+    {
+      "pr": 1503,
+      "base": "main",
+      "commit": "419bb77a3",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1481,
+      "base": "main",
+      "commit": "e31aa7ddf",
+      "arquivos": 1,
+      "linhas": 453,
+      "complexidadeMaxima": 49
+    },
+    {
+      "pr": 1472,
+      "base": "main",
+      "commit": "361a737c8",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1469,
+      "base": "main",
+      "commit": "c1e18c717",
+      "arquivos": 3,
+      "linhas": 118,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1486,
+      "base": "main",
+      "commit": "ed843f3ef",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1487,
+      "base": "main",
+      "commit": "3a89bb94a",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1484,
+      "base": "main",
+      "commit": "6317a9d84",
+      "arquivos": 2,
+      "linhas": 4,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1483,
+      "base": "main",
+      "commit": "e66287b59",
+      "arquivos": 1,
+      "linhas": 4,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1482,
+      "base": "main",
+      "commit": "9b49c2662",
+      "arquivos": 0,
+      "linhas": 0,
+      "complexidadeMaxima": 0
+    },
+    {
+      "pr": 1410,
+      "base": "main",
+      "commit": "22c07a26c",
+      "arquivos": 2,
+      "linhas": 50,
+      "complexidadeMaxima": 31
+    }
+  ]
+}
