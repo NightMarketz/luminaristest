@@ -455,3 +455,43 @@ Classe de risco: PR-2 é vermelho (motor e comportamento da agenda), com revisor
 **Choke points (PAR-001):** `server/src/lib/factory.ts` (PR-3, PR-4, PR-5), `server/src/routes/index.ts` (PR-3),
 `server/src/features/dynamicTables/rules/RuleRegistry.ts` (PR-1). **Não toca:** `server/prisma/schema.prisma`,
 `server/src/features/dp/**`, `DynamicTableService.ts`, `MODULE_REGISTRY`.
+
+## Critérios de aceite (DoR)
+
+1. **Dado** um profissional ou recurso com padrão vivo, **quando** o usuário cria um agendamento ou muda horário,
+   profissional ou recurso, **então** grava se o intervalo couber inteiro numa só faixa disponível dos padrões da unidade
+   do agendamento ou sem unidade; senão responde 400 `OUTSIDE_AVAILABILITY` sem gravar. Alvo sem nenhum padrão vivo passa,
+   e mudar só o `status` não passa pelo gate (itens 5, 24, 29; F-ESC-15, F-ESC-19) — *Verificação:* `*.integration.test.ts`
+2. **Dado** um horário fora da disponibilidade, **quando** o agendamento vem com `availabilityOverride: true`, **então**
+   grava se houver motivo e responde 400 `OVERRIDE_REASON_REQUIRED` se não houver (item 25) — *Verificação:*
+   `*.integration.test.ts`
+3. **Dado** um agendamento automático de venda fora da escala ou em conflito, **quando** a venda o gera, **então** ele vai
+   para o primeiro horário livre do dia ou, sem horário, é gravado como encaixe com motivo `AUTO_FROM_SALE`, e a venda não
+   falha (item 28; F-ESC-16) — *Verificação:* `*.integration.test.ts`
+4. **Dado** um funcionário com `workSchedule` válido, **quando** a migração roda duas vezes, **então** não há padrão
+   duplicado, dia `active: false` não vira turno e o horário antes aceito nos dias `active` continua aceito com o processo
+   em `TZ=UTC` e em `TZ=America/Sao_Paulo` (itens 22, 30) — *Verificação:* `*.integration.test.ts`
+5. **Dado** um padrão vivo de uma pessoa, **quando** se grava outro padrão ou turno dela que se sobrepõe no tempo, na mesma
+   unidade ou em outra, **então** a gravação é recusada com `SCHEDULE_OVERLAP` e os dois ids; padrão de outro dono não
+   aparece nem conflita (itens 7, 13, 14, 19) — *Verificação:* `*.integration.test.ts`
+6. **Dado** um feriado já projetado, **quando** o sync roda de novo, **então** não duplica a exceção; se o usuário o
+   desligou, o sync não o recria, o gate o ignora e o usuário pode religá-lo (itens 15, 39; F-ESC-23, F-ESC-25) —
+   *Verificação:* `*.integration.test.ts`
+7. **Dado** um afastamento devolvido pela `AbsenceSourcePort`, **quando** o reconcile roda, **então** cria ou atualiza a
+   exceção `ABSENCE`/`HR` sem duplicar, apaga a do afastamento que sumiu, pula e conta o vínculo sem `employeeRef` e não
+   toca no parceiro (itens 43, 45, 48) — *Verificação:* `*.integration.test.ts`
+- [ ] `GET /api/scheduling/availability` devolve `unrestricted: true` com a janela inteira para alvo sem padrão vivo, e
+  leitura por outro dono dá 404 ou lista vazia (itens 31, 34; F-ESC-21, F-ESC-22) — *Verificação:* `*.integration.test.ts`
+
+**Não funcional:** janela de consulta de `availability` e `free-slots` ≤ 31 dias (acima disso, 400 `RANGE_TOO_LARGE`;
+item 33), e unidade nova recebe os feriados em até 24 h pelo job diário (item 41) — *Verificação:*
+`*.integration.test.ts` (janela) e `*.test.ts` (job e caso de alerta)
+
+## Fora de escopo
+
+- FE: tela da escala, seletor de horário livre na agenda e encaixe (`FE-INCR-ESCALA`, cabeçalho "Escopo").
+- Aprovação de escala (F-ESC-9, decidido fora desta fase).
+- Mudar a `DpJornada` ou criar a porta do DP que consome a escala (F-ESC-8; D-3).
+- O DP chamar a projeção depois do commit (etapa a2 do F-ESC-7, BRIEF do DP) e editar `server/src/features/dp/**` (§11).
+- Alerta de vínculo do parceiro, trabalho em feriado e conformidade da escala do CLT (§5, P1–P3).
+- `server/prisma/schema.prisma`, `DynamicTableService.ts` e `MODULE_REGISTRY` (§11, "Não toca").
