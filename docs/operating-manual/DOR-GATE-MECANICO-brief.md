@@ -1,7 +1,7 @@
 # BRIEF — DoR: requisito não funcional no template e gate mecânico no CI
 
 **Nó:** `GOV-AUDITORIA-LACUNAS` · **Lacunas:** `L-20261208-040734-473c` (parte 1) e `L-20261208-040734-8d93` (parte 2)
-**Estado:** forks `F-DOR-1..8` em **RATIFICAÇÃO PENDENTE**. Nada implementado.
+**Estado:** forks `F-DOR-1..8` **ratificados** na recomendação (dono, 2026-12-08). Nada implementado; a implementação espera o #1538 entrar na `main`.
 **Base lida:** branch `feat/dor-gate-sprint1` do #1538 em `e590c34ea` (ainda não está na `main`) e `main` em `9c189a2d1`. Se o #1538 mudar antes de entrar, releia o template e o nó.
 
 ## Contexto
@@ -9,7 +9,7 @@
 O #1538 cria o `docs/operating-manual/DOR-TEMPLATE.md`, mas o template não pede o requisito não funcional com número (uma das 4 camadas da regra do dono de 07/12) e nenhum script ou job o confere.
 
 **Autorização para planejar:** dono, chat desta sessão, 2026-12-08 ("Planeje pela branch"), em resposta à pergunta que suspendia a pré-condição do #1538.
-**Autorização para implementar:** não existe ainda. O campo `autorizacao` do nó cobre os Sprints 1 a 3 do plano de 07/12 e não cita gate mecânico (ver `F-DOR-8`).
+**Autorização para implementar:** dono, chat desta sessão, 2026-12-08: "Ratifico as 8". Pelo `F-DOR-8 (a)`, estende a `autorizacao` do nó, que cobria os Sprints 1 a 3 do plano de 07/12. A fase 1 acrescenta ao campo do nó: `dono, chat, 2026-12-08: ratificação de F-DOR-1..8 — requisito não funcional no DoR e gate mecânico no CI (docs/operating-manual/DOR-GATE-MECANICO-brief.md)`.
 
 ## Critérios de aceite (DoR)
 
@@ -144,7 +144,7 @@ A leitura de `CORTE` no `fetch` é esboço: a implementação pode expor `--impr
 
 ## Casos de teste (`scripts/dor-gate.test.mjs`)
 
-Casos que dependem de fork seguem a recomendação.
+Casos que dependem de fork seguem o caminho ratificado.
 
 | Caso | Entrada | Esperado |
 |---|---|---|
@@ -184,12 +184,14 @@ Um PR para a `main`, 2 commits na ordem pedida; não precisa de `integration/<sl
 
 | Fase | Itens | O que a revisão prova | Handoff |
 |---|---|---|---|
-| 1 | T-1 a T-4, mais `write_set` e link deste BRIEF no nó | as 4 camadas estão no template e o bloco copiável as traz | commit 1 |
+| 1 | T-1 a T-4, mais `autorizacao`, `write_set` e link deste BRIEF no nó | as 4 camadas estão no template e o bloco copiável as traz | commit 1 |
 | 2 | G-A a G-J, casos G-1 a G-25, C-1 e C-2 | gate vermelho sem a seção e verde com ela, no CI real | corpo do PR |
 
-## Forks — todos RATIFICAÇÃO PENDENTE
+## Forks — ratificados
 
-| Fork | Pergunta | Caminhos | Recomendação e motivo |
+Dono, 2026-12-08: "Ratifico as 8". Em cada linha vale o caminho em negrito.
+
+| Fork | Pergunta | Caminhos | Ratificado e motivo |
 |---|---|---|---|
 | **F-DOR-1** | Os 7 BRIEFs abertos hoje (6 PRs) entram na regra? | (a) sim: cada PR acrescenta a seção antes de entrar; (b) lista única de dispensados no script | **(a)**. É o texto do template ("não estava na `main`"). Custo: 7 arquivos. |
 | **F-DOR-2** | Que nomes o gate julga? | (a) só `brief`; (b) `brief` e `spec` | **(b)**. O template diz "BRIEF/spec" e (a) deixa escapar quem nomear `-spec.md`. A tarefa citou só BRIEF. |
