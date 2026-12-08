@@ -1,0 +1,45 @@
+{
+  "versao": 1,
+  "escopo": [
+    "my-app/pages/**/*.ts",
+    "my-app/pages/**/*.tsx",
+    "my-app/features/**/*.ts",
+    "my-app/features/**/*.tsx",
+    "my-app/components/**/*.ts",
+    "my-app/components/**/*.tsx",
+    "my-app/lib/**/*.ts",
+    "my-app/lib/**/*.tsx",
+    "my-app/types/**/*.ts",
+    "my-app/types/**/*.tsx"
+  ],
+  "fora": [
+    {
+      "nome": "teste",
+      "motivo": "não é produto",
+      "globs": ["my-app/**/__tests__/**", "my-app/**/__mocks__/**", "my-app/**/*.test.*", "my-app/**/*.spec.*"]
+    },
+    {
+      "nome": "gerado",
+      "motivo": "sai do DTO do server e não é editado à mão (o dtoShapeSnapshot reprova arquivo fora de sincronia)",
+      "globs": ["my-app/types/**/*.gen.ts"]
+    },
+    { "nome": "so-tipos", "motivo": "sem instrução que um teste possa executar", "predicado": "soTipos" },
+    { "nome": "barril", "motivo": "só reexporta", "predicado": "barril" },
+    { "nome": "so-visual", "motivo": "desenha e não decide", "predicado": "soVisual" }
+  ],
+  "soVisual": [
+    "my-app/components/ui/Button.tsx",
+    "my-app/components/ui/GalaxyBackground.tsx",
+    "my-app/components/ui/GalaxyCard.tsx"
+  ],
+  "papeis": [
+    {
+      "papel": "hook",
+      "globs": ["my-app/**/hooks/**", "my-app/**/use[A-Z]*.ts", "my-app/**/use[A-Z]*.tsx"],
+      "regra": "teste-direto"
+    },
+    { "papel": "logica", "globs": ["my-app/**/*.ts"], "regra": "teste-direto" },
+    { "papel": "pagina", "globs": ["my-app/pages/**/*.tsx"], "regra": "alcance" },
+    { "papel": "componente", "globs": ["my-app/**/*.tsx"], "regra": "alcance" }
+  ]
+}
