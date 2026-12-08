@@ -381,3 +381,40 @@ continua a do dono: linha própria (`INICIO_CGSN190`) × reaproveitar um marco �
   `formatoLinha.ts`. O PR-1 não muda a forma do `valorJson` do teto, então a colisão esperada é nula. Mesmo assim rebaseie
   depois do F3.
 - **#1425/#1326** (ponte DP → Simples) tocam `SimplesApuracaoService.ts` e `SimplesDto.ts`. O PR-2..4 entra depois deles.
+
+## Critérios de aceite (DoR)
+
+1. **Dado** o Anexo III em 2027-01, RBT12 de R$ 4.500.000,00 e `sublimiteExcedido=false`, **quando** `apurar()` aplica o
+   teto do ISS na 6ª faixa, **então** o IBS fica em 0,0310% e o excesso vai aos federais (IRPJ +0,3859; CSLL +0,1654;
+   CBS +0,2121; CPP +0,3363 p.p.); um caso de 2026-12 dá o mesmo resultado de hoje (item 1; F-196-1 (a)) —
+   *Verificação:* `*.test.ts`
+2. **Dado** a linha `ISS_LIMITE` terminando em 2032-12-31 e o Anexo III sem linha de teto, **quando** a competência é
+   2032-12, **então** sai `ParametroLegalAusenteError`; em 2033-01 não há erro, e mover só a linha muda o resultado sem
+   tocar no código (item 3) — *Verificação:* `*.test.ts`
+- [ ] `sn1-teto-iii-2027-01-01` e `sn1-teto-iv-2027-01-01` são republicadas em linha nova com `supersedesId` e
+  `transfereAIbs:true`, e regerar a semente não volta a `false` (item 2) — *Verificação:* `*.test.ts`
+3. **Dado** um Simples em 2027-02, **quando** `obrigacoesPorRegime` é consultado, **então** a DEFIS do ano-base 2026 sai
+   como OBRIGATÓRIA (item 5) — *Verificação:* `*.test.ts`
+4. **Dado** uma venda finalizada em 31/01/2027 com NFS-e autorizada em 01/02/2027, **quando** o PR-2b apura a base do DAS,
+   **então** a receita entra no PA 02/2027; sem documento fiscal, vale a competência da realização (item 7; F-196-2 (a)) —
+   *Verificação:* `*.integration.test.ts`
+5. **Dado** um recebível de serviço do Anexo III, **quando** é baixado em 2027-03 com R$ 10,00 de juros de mora, **então**
+   os R$ 10,00 entram uma única vez por (baixa, linha) na receita do Anexo III do PA 03/2027; o mesmo em 2026-12 fica
+   fora (item 8; §4; F-196-3 (a)) — *Verificação:* `*.integration.test.ts`
+6. **Dado** um recebível sem venda de origem, **quando** é baixado com juros de mora de 2027 em diante, **então** sai o
+   aviso `ENCARGO_MORA_SEM_VENDA` e o valor fica fora da base (item 8; §4) — *Verificação:* `*.integration.test.ts`
+7. **Dado** um tomador marcado como público, **quando** há venda a ele em 2027-01, **então** a receita aparece segregada no
+   espelho do PGDAS-D e o total não muda (item 9; F-196-4 (a)) — *Verificação:* `*.integration.test.ts`
+
+- [ ] **Não funcional:** diferenças de número entre a semente e os Anexos I–V da Res. CGSN 196 (toda faixa, repartição e
+  teto de 2027 em diante), fora o `transfereAIbs` de 2027–2028 do item 2, = 0 (item 4) — *Verificação:* `*.test.ts`
+
+## Fora de escopo
+
+- F-196-5 / `L-20261124-122830-f73e` (`INICIO_PRIMEIRA_FAIXA` sem linha de data própria): segue com o dono (§5).
+- `L-20261114-214052-b25f` (forma da janela do RBT12) e `L-20261121-194911-ffd3` (cenário sem origem): fecham em outros
+  nós (§0).
+- Os literais de data fora de `simplesCalc.ts` (nó ONDA3-2, §0).
+- Emissor NF-e/NFS-e do optante (`L-20261126-210839-b9d5`) e a nota mensal consolidada do MEI (§8).
+- Contabilização dos juros e da multa de mora: a conta de receita financeira continua (F-196-3).
+- Consulta de natureza jurídica do CNPJ: vem depois da marca manual (F-196-4).
