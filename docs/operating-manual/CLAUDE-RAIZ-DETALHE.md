@@ -92,7 +92,7 @@ O texto integral está em `docs/operating-manual/REASONING-TRAITS.md`. A lista c
 
 ### Bancada desligada — exceções ratificadas e histórico
 - `docs/audit/` (removido em `b617d8f1`): citações históricas em código/ADR usam `git show b617d8f1:<caminho>`.
-- Exceções ratificadas à regra de não criar aparato novo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); e `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); e as quatro peças da `D-2026-12-01-ADOCAO-REVISAO` (dono, chat, 02/12: "Sim, as quatro valem"): `REVIEW.md` lido pelo `revisor-independente`, SAST no CI (aviso até a triagem do 1º resultado, depois bloqueante), hook pre-push opcional em `scripts/git-hooks/` e contador sem LLM no `scripts/session-cost.mjs`, sem arquivo-ledger.
+- A regra de não criar aparato novo foi **revogada em 02/12/2026** (`D-2026-12-02-MORATORIA-REVOGADA`). Os gates que eram exceção a ela continuam valendo pelas próprias decisões: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12); a guarda de varredura da `LOTE_DURO` no teste da régua (F-MR-4, 02/12); e as quatro peças da `D-2026-12-01-ADOCAO-REVISAO` (dono, chat, 02/12: "Sim, as quatro valem"): `REVIEW.md` lido pelo `revisor-independente`, SAST no CI (aviso até a triagem do 1º resultado, depois bloqueante), hook pre-push opcional em `scripts/git-hooks/` e contador sem LLM no `scripts/session-cost.mjs`, sem arquivo-ledger.
 
 ### Como propor solução (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md`)
 Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (prevalece sobre "não narre opções que não vai seguir"):
@@ -176,6 +176,8 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
   rotina a sessão faz e declara no PR ("Escolhas tomadas"); pausa e pergunta só em fork de produto, de lei, de
   arquitetura ou irreversível; na dúvida entre rotina e fork, é fork; campo de formulário com placeholder continua
   parando a sessão.
+- **Dúvida de regra de produto (dono, 2026-12-03 — `docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md`):**
+  antes de pausar, rode a skill `consulta-odoo`; ela diz quando o Odoo responde e quando a pausa continua.
 - **Geradoras congeladas (dono, 2026-11-10, mesma decisão):** as skills geradoras e o pipeline orquestrador →
   implementador → revisor não são invocados nem mantidos; valem o Contrato e os exemplos de referência. O `skill-audit`
   continua gate.
@@ -196,21 +198,25 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
 
 Removidos `docs/audit/`, `bancada-gate.mjs`, `review-ledger-check.mjs` e os passos do `ci.yml`. **Não os recrie.**
 
-**Regra permanente:** enquanto houver item do Bloco A (gates humanos/dado externo em `docs/plano/gates/`, ex-master map §5.1) com **oráculo
-externo** aberto há mais de 14 dias (hoje: **4 de 4**), **não monte aparato de auditoria novo** — nem
-gate, nem rodada, nem mais um revisor. O gargalo é PVA / NF-e real / contador / implantar (medida em
-`docs/operating-manual/CLAUDE-RAIZ-DETALHE.md`).
+**Moratória REVOGADA (dono, 2026-12-02, `D-2026-12-02-MORATORIA-REVOGADA`):** a antiga regra permanente — enquanto
+houver item do Bloco A com **oráculo externo** aberto há mais de 14 dias, não montar aparato de auditoria novo (nem gate,
+nem rodada, nem revisor) — não vale mais. Aparato novo entra como nó do plano; o limite anti-laço do T3 continua.
+Histórico — as exceções abaixo foram ratificadas enquanto a moratória valia e seguem valendo pelas próprias decisões:
 Exceção ratificada (dono, 2026-10-13): o gate estático de fronteiras `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4) —
 lê o código como o `tsc`; não reabre bancada, rodada nem revisor. Idem (dono, 2026-10-23, F-OBS-8 de
 `PRE-ADR-OBSERVABILIDADE.md`): `no-console` no ESLint do server, no job de lint que já roda. Idem (dono,
 2026-10-23, F-OBS-13/14 de `ADR-OBSERVABILIDADE.md`): `catch` silencioso no ESLint do server (com o ledger de
 dívida que já existe) e o teste que descobre `jobs/*Scheduler.ts` e reprova scheduler sem caso de alerta.
 Idem (dono, 2026-10-28, `D-2026-10-28-FLUXO-AUTONOMO`): o `revisor-independente` roda **só em PR vermelho de código**
-(`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), antes do lote de merge
-do dono, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+(`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), com o veredito lido pela
+tabela de merge do `maestro.md`, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
 Idem (dono, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): um passo no job que já roda o
 `check:arch` do `my-app` compara a contagem da `U10` no baseline com a da base do PR
 (`scripts/baseline-so-encolhe.mjs`); só a `U10`.
+Idem (dono, 2026-12-02, F-MR-4=a de `METODO-REGUA-DE-MERGE-brief.md`): um teste em `scripts/classe-risco.test.mjs`, no job
+`scripts-tests` que já roda, varre `git ls-files` e reprova arquivo de código sensível (importa a pasta `accounting/dfe`
+ou lib de assinatura, ou tem nome de auth, token, pagamento, migração, assinatura, certificado, PSC ou Reinf) que não
+casa a `LOTE_DURO` nem a `LOTE_CONFERIDO`; a `LOTE_CONFERIDO` só encolhe. Não é aparato de auditoria novo: é teste da régua.
 
 **Citação a `docs/audit/**` em comentário de teste, ADR ou doc é HISTÓRICA** — o caminho não existe
 mais; use `git show b617d8f1:<caminho>` se precisar.
@@ -303,11 +309,14 @@ não vai seguir":
 
 ### Merge por classe de risco (dono, 2026-10-28)
 `node scripts/classe-risco.mjs pr <n>` decide. **Verde** → a sessão maestro (`.claude/prompts/maestro.md`) mergeia
-sozinha (squash) com todos os checks verdes, sem conflito e fora de draft. **Vermelho** → revisor-independente e
-depois o **lote diário**: liste os PRs (número · título · motivo do vermelho · CI · veredito do revisor) e espere o
-dono confirmar por número. Fora da maestro, nenhuma sessão mergeia, nem verde. Regra em
-`docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`. Exceção (dono, 2026-11-10): vermelho da faixa 1 da auditoria de
-estruturas implícitas entra como verde com revisor PASS — `docs/plano/decisoes/D-2026-11-10-FAIXA1-MERGE-LIVRE.md`.
+sozinha (squash) com todos os checks verdes, sem conflito e fora de draft. **Vermelho** → a ação sai da **tabela de
+merge do passo 2 do `maestro.md`**, indexada pela linha que o script imprime (`revisor:` e `lote:`): `lote: não` com PASS
+da revisão da noite no SHA de cabeça entra pela maestro (squash); `lote: sim` vai ao **lote diário** (número · título ·
+motivo do vermelho · CI · veredito do revisor), e o dono confirma por número no chat da maestro. Fora da maestro,
+nenhuma sessão mergeia, nem verde. A regra não se repete aqui: vale a tabela. Origem em
+`docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`; a lista dura, a faixa 1 absorvida e as respostas dos forks estão em
+`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`.
+**Emenda de 03/12/2026:** "Fora da maestro, nenhuma sessão mergeia, nem verde" tem exceção: as rotinas de merge do T3, nos limites de `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A ("Merge do lote do dono", canal 1) e §3-B ("Merge do verde": verde e linhas de merge da tabela).
 
 ### Branch de integração e GAP-MAP por feature (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md`)
 - **Feature/tema com 2+ PRs** (mesmo nó, mesma faixa, arquivos em comum) usa `integration/<slug>`: os PRs formam uma **pilha
@@ -329,6 +338,8 @@ estruturas implícitas entra como verde com revisor PASS — `docs/plano/decisoe
 - **Turnos:** de dia o maestro (08:00, agendado) abre as sessões que implementam; a revisão de PR vermelho de código é do
   turno da noite (02:00, `.claude/prompts/revisor-noturno.md`), em fatias de até 4 commits de item mais uma passada
   integrada. A passagem entre os dois fica em `<git-common-dir>/turno/`.
+  **Emenda de 03/12:** a revisão ganhou a janela das 12:00 e todo PR sai de cada rodada com um próximo passo e um
+  responsável (revisão, correção, merge, pergunta ao dono): `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`.
   Papéis em `.claude/agents/` (dono, 29/11): `planejador` (Fable), `implementador` (Sonnet) e `revisor-independente` (Opus; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`);
   `classificador` e qualquer busca/leitura/coleta em Haiku.
 - **Profundidade máxima entre a `main` e o resto: 2** (`main` → integração → pilha). Dentro de uma `integration/<slug>` a pilha é livre

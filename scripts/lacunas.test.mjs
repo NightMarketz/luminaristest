@@ -524,6 +524,19 @@ test('M2 corrida: 8 processos tomam as mesmas lacunas no mesmo instante — em c
   }
 });
 
+// A janela da corrida (L-20261203-061619-e661), sem depender de escalonamento: o `tomar` fixa `agora` quando começa, e
+// o vizinho que chamou 1 ms depois cria a trava antes dele. A trava do vizinho tem `desde` no futuro do meu `agora` e
+// ainda não está no registro: é tomada em andamento, não sobra.
+test('M2 corrida (guarda determinística): trava de tomada em andamento com desde à frente do meu relógio recusa com 3', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  const vizinho = { ...posseValida, sessao: 'sessão vizinha', desde: new Date(+T0 + 2).toISOString(), ate: horas(PRAZO_POSSE_H, new Date(+T0 + 2)).toISOString() };
+  writeFileSync(join(dir, `${l.id}.1.posse`), JSON.stringify(vizinho));
+  assert.throws(() => tomar(l.id, linhaT3('sessão B'), dir, T0), recusa(3, /^RECUSADO posse viva: t3\/linha: sessão vizinha desde /));
+  assert.deepEqual(readdirSync(dir).sort(), [`${l.id}.1.posse`, `${l.id}.json`], 'a recusa não cria trava nem apaga a do vizinho');
+  assert.equal(registro(dir, l.id).estado, 'aberta');
+});
+
 test('M2: trava que sobrou (tomar que morreu no meio, ou cópia antiga que moveu a lacuna) não prende a lacuna', () => {
   const dir = nova();
   // resto de um `tomar` que morreu entre criar a trava e gravar o registro, há mais de 2 minutos

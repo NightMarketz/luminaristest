@@ -937,7 +937,8 @@
     "section": {
       "grossRevenue": "Gross Revenue",
       "revenueDeductions": "(−) Revenue Deductions",
-      "costOfGoodsSold": "(−) Cost of Goods Sold",
+      "costOfGoodsSold": "(−) Cost of Goods and Services Sold",
+      "financialResult": "Financial Result",
       "expenses": "(−) Expenses"
     },
     "netResult": "Net Result for the Period",

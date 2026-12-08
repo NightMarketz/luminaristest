@@ -26,8 +26,11 @@ literais nem a medição. Onde o texto abaixo diz "neste PR", é o #1223. O que 
    PROVA (MR-4) vai em PR próprio, porque apaga script. "Teste e fix num PR só" (MR-5) foi escrito em 02/12 com a resposta do
    F-MR-6 (dois commits por lacuna, `test:` e depois `fix:`), e a emenda de papéis e modelos (MR-7) com os papéis de
    29/11 (o F-MR-7 ficou sem objeto).
-3. **A resposta 1 ("Estender com lista dura") não está em vigor** até a fase 2 do BRIEF mergear. Até lá vale a regra da
-   `main`: vermelho vai ao lote do dono com o veredito da revisão da noite. O texto final da resposta 1 segue as
+3. **A resposta 1 ("Estender com lista dura") entra em vigor quando o PR da fase 2 do BRIEF mergear** (MR-8 a MR-13; branch
+   `claude/brief-fase-2-mr8-mr13-b4692e`). Até lá vale a regra da `main`: vermelho vai ao lote do dono com o veredito da
+   revisão da noite. Escrita em 02/12: `LOTE_DURO` e o campo `lote` (MR-8), o invariante do lote (MR-9), a guarda de
+   varredura com a `LOTE_CONFERIDO` (MR-10), os testes (MR-11), a tabela do `maestro.md` (MR-12) e as repetições da regra
+   (MR-13). O texto final da resposta 1 segue as
    respostas dos forks F-MR-1 a F-MR-5 e F-MR-8. O F-MR-1 foi respondido em 02/12: "Vale também no fechamento" (opção
    (b): a lista dura vale também para o PR `integration/<slug>` → `main`). O item "PR `integration/<slug>` → `main`"
    de "Não coberto, fica como está" fica, com isso, respondido. Os outros cinco foram respondidos em 02/12, por questionário, todos na opção

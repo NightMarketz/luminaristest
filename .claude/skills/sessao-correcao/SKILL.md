@@ -64,10 +64,7 @@ que não morde não é pronto.
    toque.
 2. Se durante a correção você encontrar OUTRA lacuna, defeito ou melhoria
    possível: registre em uma seção "Achados fora de escopo" no relatório
-   final e NÃO corrija. Achado não é tarefa. (Nota: registrar achado
-   observado durante a correção não viola moratória de censo — moratória
-   suspende rodadas de descoberta, não o relato do que apareceu no
-   caminho.)
+   final e NÃO corrija. Achado não é tarefa.
 3. Se a lacuna se revelar diferente do descrito (causa raiz em outro
    lugar, teste-guarda testando a coisa errada), PARE e reporte a
    divergência — não reinterprete a tarefa.

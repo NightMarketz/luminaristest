@@ -386,7 +386,7 @@ jobs:
           TZ: America/Sao_Paulo
 
   # Constrói as duas imagens de deploy (ADR-M2) sem push. Nenhum outro job exercita os
-  # Dockerfiles: sem este, a troca de imagem base (node:22-alpine) só seria testada no próximo
+  # Dockerfiles: sem este, a troca de imagem base (node:24-alpine) só seria testada no próximo
   # build real. Advisory por decisão do dono (2026-10-28): job vermelho aparece no PR, mas não
   # reprova o workflow.
   docker-build:
@@ -460,7 +460,10 @@ jobs:
     steps:
       # `fetch-depth: 0` foi removido em 2026-08-09 junto com a bancada: o único passo que
       # precisava da história inteira era o `review-ledger-check.mjs`, que não existe mais.
+      # `fetch-depth: 2`: o gate do DoR usa HEAD^1 como base do PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Assert operating-gates layer exists
         shell: bash
@@ -477,8 +480,26 @@ jobs:
       - name: Plano vault íntegro (links e dependências resolvem)
         run: node scripts/plano-vault.mjs check
 
-  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, heavy-slot, lacunas, paralelo, plano-vault,
-  # prova-runner, session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
+      # BRIEF/spec novo precisa da seção de critérios do DOR-TEMPLATE (F-DOR-1..8, dono, 08/12/2026).
+      # Em merge_group a base vem do payload, como no job `changes`. Base ou corte ilegível falha, não pula.
+      - name: DoR em BRIEF novo
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+            BASE=$(git rev-parse FETCH_HEAD)
+          else
+            BASE=$(git rev-parse HEAD^1)
+          fi
+          CORTE=$(node scripts/dor-gate.mjs --imprime-corte)
+          git fetch --no-tags --depth=1 origin "${CORTE}"
+          node scripts/dor-gate.mjs --base "${BASE}"
+
+  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, dor-gate, heavy-slot, lacunas, paralelo, plano-vault,
+  # session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
   # Lacuna L-20261114-204424-7432: nenhum passo do CI os rodava, e regressão neles só aparecia rodando à mão.
   scripts-tests:
     name: Scripts – node --test
@@ -513,7 +534,11 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+            git fetch --no-tags origin "refs/heads/${BASE_REF}"
+            BASE="FETCH_HEAD"
+          elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             git fetch --no-tags --depth=50 origin "${GITHUB_BASE_REF}"
             BASE="origin/${GITHUB_BASE_REF}"
           else
@@ -580,3 +605,34 @@ jobs:
             if (scanned === 0) console.log("::warning title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões.");
             if (res.length > 0) { console.log("::error title=SAST::achado novo — corrija ou suprima na linha com `// nosemgrep: <regra> -- motivo`."); process.exit(1); }
           '
+
+  # Linter leve de infraestrutura (Dockerfiles + auditoria de segurança dos workflows).
+  # Advisory inicialmente para visibilidade sem travar PRs existentes enquanto a baseline fecha.
+  # continue-on-error fica em cada step (não no job): no nível do job o check ainda reporta
+  # FAILURE e cancela os steps seguintes (pulando my-app/Dockerfile e zizmor).
+  infra-lint:
+    name: Infra – hadolint & zizmor (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Hadolint (server/Dockerfile)
+        continue-on-error: true
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: server/Dockerfile
+
+      - name: Hadolint (my-app/Dockerfile)
+        continue-on-error: true
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: my-app/Dockerfile
+
+      - name: Zizmor (workflows security audit)
+        continue-on-error: true
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          online-audits: false
+          advanced-security: false
+          inputs: .github/workflows

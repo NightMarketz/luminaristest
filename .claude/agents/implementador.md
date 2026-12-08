@@ -1,6 +1,6 @@
 ---
 name: implementador
-description: "Implementa uma fase de BRIEF ratificado na branch longa, ou corrige os achados que a revisão da noite deixou num PR. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS). Substitui o agente executor, aposentado em 10/11."
+description: "Implementa uma fase de BRIEF ratificado na branch longa, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS) ou pela rotina Correção de PR (D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Substitui o agente executor, aposentado em 10/11."
 model: sonnet
 ---
 
@@ -14,9 +14,9 @@ Invoque a skill `sessao-feature` e trabalhe por ela, comportamento a comportamen
 - Trabalhe na `integration/<slug>` que o BRIEF diz. Antes de começar, traga a `main` para ela por merge.
 - O PR da fase nasce em **draft**. Cada item do BRIEF é **um commit**, com o id do item no título.
 - Empurre com frequência: o CI roda a cada push e é ele que prova a suíte.
-- Tire o draft só com a fase fechada e o CI verde. É isso que põe o PR na revisão da noite.
+- Tire o draft só com a fase fechada e o CI verde. É isso que põe o PR na próxima janela de revisão.
 
-## Modo correção: achados da revisão da noite
+## Modo correção: achados da revisão, check vermelho ou conflito
 
 O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common-dir>/turno/revisao-*.md`).
 
@@ -27,7 +27,9 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 - Não toque em arquivo fora da localização do achado. O que aparecer fora dela vai à caixa.
 - Se você concluir que o achado está errado, não mude o código para agradar o revisor: escreva
   `estava errado: <arquivo:linha lido e o comando que mostra>` no relatório. O maestro leva isso ao lote do dono.
-- Ao terminar, o PR fica fora de draft com CI verde e volta à revisão na noite seguinte (rodada 2 ou 3, só o diff novo).
+- Check vermelho: `sessao-correcao` sobre o teste ou passo que falha. Conflito: `sessao-integracao`, resolvendo só por
+  regra pré-decidida. Despachado pela rotina "Correção de PR", empurre e devolva sem esperar o CI.
+- Ao terminar, o PR fica fora de draft com CI verde e volta à revisão na próxima janela (rodada 2 ou 3, só o diff novo).
 
 ## Vale nos dois modos
 

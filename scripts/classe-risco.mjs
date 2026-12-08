@@ -3,7 +3,8 @@
 //   node scripts/classe-risco.mjs pr <n> [--json]        → lê o PR com `gh pr view`
 //   node scripts/classe-risco.mjs arquivos <caminho...>  → classifica uma lista local (ex.: git diff --name-only)
 // Verde  → a maestro mergeia sozinha com CI verde, sem conflito, fora de draft.
-// Vermelho → revisor-independente roda e o PR entra no lote diário do dono, que aprova por número.
+// Vermelho → a ação sai da tabela de merge do passo 2 de .claude/prompts/maestro.md, pela linha impressa (`revisor:` e
+//            `lote:`); `lote: sim` vai ao lote diário do dono, que aprova por número.
 // Em dúvida, vermelho: a lista abaixo só cresce por decisão do dono.
 import { execFileSync } from 'node:child_process';
 import { globToRegex } from './paralelo.mjs';
@@ -128,6 +129,123 @@ export const VERMELHO = [
   ['scripts/classe-risco*', 'régua de merge por classe de risco'],
   ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
   ['scripts/lacunas*', 'script que decide despacho e posse da caixa de lacunas'],
+  // G11 — linha determinística (F3 de D-2026-12-02-LINHA-DETERMINISTICA; F-HAR-2 = a: entra na main antes da fase C,
+  // porque a maestro classifica com o script da checkout da main). `.md` dentro dela segue a regra de texto (SO_TEXTO).
+  ['harness/**', 'motor da linha determinística (estados, gates e trilha)'],
+  ['t3.json', 'ações do T3 que chamam o motor'],
+  // G12 — configuração de gate, folha e policy (F3; L-20261203-005804-141e). Afrouxar o gate passa no próprio CI
+  // afrouxado. Fica no fim da lista: vale o primeiro glob que casa, e o motivo dos caminhos já listados não muda.
+  ['server/eslint.config.mjs', 'configuração de gate: lint do server'],
+  ['server/jest.config.js', 'configuração de gate: jest do server (coverageThreshold)'],
+  ['server/scripts/coverage-gate.js', 'gate de cobertura'],
+  ['server/.dependency-cruiser-known-violations.json', 'baseline do check:arch do server'],
+  ['scripts/baseline-so-encolhe.mjs', 'gate que só deixa a baseline encolher'],
+  ['scripts/dor-gate*', 'gate do DoR em BRIEF novo'],
+  ['scripts/test-scope-guard.cjs', 'guarda de escopo dos testes'],
+  ['my-app/vitest.config.ts', 'configuração de gate: vitest do my-app'],
+  ['server/src/features/dp/**', 'folha (DP)'],
+  ['server/src/features/*/policies/**', 'policy de autorização'],
+].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
+
+// Lista dura (dono, 10/11, D-2026-11-10-METODO-FABLE-5-2; respostas dos forks F-MR-2, 3 e 8 em 02/12/2026): PR vermelho
+// que toca um destes caminhos NÃO entra com o PASS do revisor; segue no lote do dono. Vale só para PR que já é
+// vermelho: não torna vermelho um PR verde. Cada linha diz o porquê. A guarda de varredura (classe-risco.test.mjs,
+// MR-10) obriga todo arquivo sensível a casar aqui ou em LOTE_CONFERIDO.
+export const LOTE_DURO = [
+  ['server/prisma/**', 'schema ou migração'],
+  ['server/src/jobs/**/migrat*', 'migração de dado por job'],
+  ['scripts/migrat*', 'migração no deploy (F-MR-3 b)'],
+  ['scripts/lacunas*', 'script que decide despacho e posse da caixa de lacunas: é vermelho (dono, 02/12) e, como a régua, muda quem a maestro despacha e merge; na lista dura por resposta do dono (chat, 02/12: "Sim, entra")'],
+  ['scripts/smoke-migration*','gate que prova a migração sobre cópia do banco real: enfraquecê-lo deixa migração perigosa passar'],
+  ['server/src/middleware/auth.ts', 'autenticação'],
+  ['server/src/routes/auth.ts', 'rota de autenticação'],
+  ['server/src/lib/jwt*', 'emissão e verificação do token'],
+  ['**/authController*', 'controller de autenticação'],
+  ['**/authUtil*', 'utilitário de autenticação (authUtils, authUtilityController)'],
+  ['my-app/lib/context/AuthContext*', 'sessão do usuário no FE'],
+  ['my-app/lib/hoc/withAuth*', 'guarda de tela (withAuth)'],
+  ['my-app/lib/services/auth.service*', 'cliente HTTP de login (F-MR-3 b)'],
+  ['my-app/pages/users/login*', 'tela de login (F-MR-3 b)'],
+  ['my-app/pages/users/signup*', 'tela de cadastro (F-MR-3 b)'],
+  ['server/src/features/dynamicTables/services/DynamicTableService.ts', 'motor DynamicTable'],
+  ['server/public/openapi.json', 'contrato público da API'],
+  ['**/*dtoShapeSnapshot*', 'teste do snapshot de shape dos DTOs'],
+  ['**/__dto-shapes__.json', 'snapshot de shape dos DTOs'],
+  ['my-app/types/contracts/**', 'contrato gerado do FE'],
+  // Pagamento: cobrança, conta de pagamento, provedor, relatório de liberação, webhook e registro de pagamento da venda.
+  ['**/*ollectionCharge*', 'cobrança (pagamento)'],
+  ['**/*hargeReceivable*', 'cobrança do recebível'],
+  ['**/*eceivableCharge*', 'cobrança do recebível'],
+  ['**/*aymentAccount*', 'conta de pagamento'],
+  ['**/*aymentProvider*', 'provedor de pagamento'],
+  ['**/*egisterPayment*', 'registro de pagamento da venda (F-MR-3 b)'],
+  ['server/src/features/accounting/collection/**', 'provedor de cobrança'],
+  ['**/*eleaseReport*', 'relatório de liberação do provedor'],
+  ['**/*ebhook*', 'webhook'],
+  // DF-e: emissão, transmissão, assinatura e credencial.
+  ['server/src/features/accounting/dfe/**', 'emissão, transmissão e assinatura de DF-e'],
+  ['**/*dfeXmlSign*', 'assinatura XMLDSig do DF-e'],
+  ['**/*nfeSignature*', 'assinatura da NF-e'],
+  ['server/src/lib/nfse*', 'NFS-e: DPS, evento, leitura e assinatura'],
+  ['my-app/features/accounting/components/dfe/**', 'tela de emissão e assinatura de DF-e'],
+  ['**/*feAssinador*', 'assinador local do DF-e'],
+  ['**/assinador*', 'estado do assinador local'],
+  ['**/*iscalCertificate*', 'custódia do certificado fiscal'],
+  ['**/*iscalDocumentEmission*', 'emissão do documento fiscal'],
+  // Quem chama a porta de DF-e e quem guarda segredo fiscal (F-MR-2 b, achado A2 do #1223).
+  ['**/*iscalDocumentLifecycle*', 'cancela, reenvia e consulta DF-e na SEFAZ (F-MR-2 b)'],
+  ['**/*fceContingencia*', 'transmite a contingência da NFC-e (F-MR-2 b)'],
+  ['**/*iscalNumberVoid*', 'inutiliza numeração na SEFAZ (F-MR-2 b)'],
+  ['**/*fceCsc*', 'custódia do CSC da NFC-e (F-MR-2 b)'],
+  ['**/*feSigner*', 'assinador do DF-e'],
+  ['**/*feAssinatura*', 'resolução da assinatura do DF-e'],
+  ['**/*ompanySigner*', 'signatário da empresa'],
+  ['**/*scCredential*', 'credencial PSC'],
+  ['**/*scProvider*', 'provedor PSC'],
+  ['server/src/lib/factory.ts', 'raiz de composição: instancia o PscAssinador (`:70`); na lista dura por decisão do dono (chat, 02/12: "Move factory.ts para a lista dura")'],
+  ['**/dfeEnvio*', 'envio do DF-e'],
+  ['**/*fePoll*', 'polling do DF-e'],
+  ['server/src/routes/dfe*', 'rota de DF-e'],
+  ['**/*einf*', 'EFD-Reinf'],
+  ['server/src/lib/reinf/**', 'XSD oficial da EFD-Reinf'],
+  // Pasta de decisão do dono: fica no lote com qualquer extensão (o .md já ficaria, por ser vermelho de texto).
+  ['docs/plano/gates/**', 'gate humano'],
+  ['docs/plano/decisoes/**', 'cédula de decisão do dono'],
+  ['docs/plano/trilhos/**', 'trilho travado'],
+  ['docs/plano/rejeitadas/**', 'decisão rejeitada'],
+  ['docs/adr/**', 'decisão de arquitetura'],
+  // Baselines e o próprio aparato de gate.
+  ['**/.dependency-cruiser*', 'baseline e regra do check:arch'],
+  ['**/eslint*.config.*', 'regra de lint que é gate'],
+  ['scripts/debt-ledger-check.mjs', 'ledger de dívida'],
+  ['.github/**', 'CI e automação do repositório'],
+  ['.claude/**', 'regra de agente, skill ou gate'],
+  ['CLAUDE.md', 'regra de agente'],
+  ['**/CLAUDE.md', 'regra de agente'],
+  ['scripts/classe-risco*', 'régua de merge por classe de risco'],
+  ['scripts/paralelo.mjs', 'globToRegex que a régua usa'],
+  // Linha determinística (F3; caminho do MERGE_QUEUE fixado no ADR-HARNESS §5): o que decide o merge e o que o motor
+  // pode tocar só o dono mergeia.
+  ['harness/hooks/**', 'hooks do motor'],
+  ['harness/paths.json', 'caminhos e allowlist de shell do motor'],
+  ['harness/limits.json', 'limites do motor'],
+  ['harness/engine/merge-queue*', 'código do motor que decide MERGE_QUEUE'],
+].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
+
+// Arquivo sensível (guarda de varredura, classe-risco.test.mjs, MR-10) que um humano leu e decidiu deixar FORA da lista
+// dura: o PR dele, se vermelho de código, entra com o PASS do revisor. Cada linha traz o motivo lido. A lista só encolhe: o
+// teste reprova entrada que não casa nenhum arquivo versionado. `scripts/classe-risco*` está na lista dura: todo PR que
+// mexe aqui ou na LOTE_DURO vai ao lote do dono.
+export const LOTE_CONFERIDO = [
+  ['my-app/components/layout/AuthSplitLayout.tsx', 'só o layout visual da tela de login; não autentica nem guarda sessão (nome casa "auth")'],
+  ['server/src/jobs/DataExchangeStaleSweepScheduler.ts', 'varredura de troca de dados parada; nome casa "psc" (SweeP SCheduler), nada de PSC'],
+  ['server/src/jobs/VecOrphanSweepScheduler.ts', 'varredura de vetor órfão; nome casa "psc" (SweeP SCheduler), nada de PSC'],
+  ['my-app/features/accounting/governance/*Assignment*', 'atribuição de contador (assign ≠ sign): tela de governança; a regra de quem acessa está no server'],
+  ['my-app/lib/services/accountantAssignments.service.ts', 'cliente HTTP da atribuição de contador (assign ≠ sign)'],
+  ['server/src/controllers/accountantAssignmentController.ts', 'controller da atribuição de contador (assign ≠ sign); a rota e a policy já são vermelhas por accountant*'],
+  ['server/src/features/accounting/*/*AccountantAssignment*', 'DTO, modelo, repositório e serviço da atribuição de contador (assign ≠ sign)'],
+  ['server/src/lib/nfe.ts', 'lê a NF-e recebida e verifica a assinatura dela; não assina nem chama a porta de DF-e (F-MR-2 b)'],
+  ['server/src/routes/docs/*.paths.ts', 'documentação OpenAPI das rotas; o efeito aparece em server/public/openapi.json, que é da lista dura'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // "Bump x from 4.104.0 to 7.43.0" → major mudou. Grupo minor-patch do dependabot não traz versão.
@@ -287,6 +405,18 @@ export function compararPackageJson(antes, depois, arquivo) {
   return { majors, duvidas };
 }
 
+// Workspace novo (ou retirado) no package.json da raiz traz árvore de código e dependências que nenhuma linha da lista
+// conhece, e compararPackageJson não lê o campo (B1 de D-2026-12-02-LINHA-DETERMINISTICA). Qualquer diferença no valor
+// conta, inclusive a ordem. JSON ilegível já vira dúvida lá, então aqui não conta de novo.
+export function mudouWorkspaces(antes, depois) {
+  const campo = (texto) => JSON.stringify((texto === null || texto === undefined ? null : JSON.parse(texto))?.workspaces ?? null);
+  try {
+    return campo(antes) !== campo(depois);
+  } catch {
+    return false;
+  }
+}
+
 // revisor: o revisor-independente é obrigatório só no vermelho de CÓDIGO (D-2026-11-06-REVISAO-CONVERGENCIA).
 // Arquivo vermelho em .md (cédula, ADR, gate, CLAUDE.md, agente, skill) vai ao lote do dono sem revisor.
 const SO_TEXTO = /\.md$/i;
@@ -295,15 +425,30 @@ const PACKAGE_JSON = /(^|\/)package\.json$/;
 
 // pacotes: [{ arquivo, antes, depois }] lidos do PR (modo pr). undefined = não lido (modo arquivos); null = a
 // leitura falhou — com package.json no PR, vermelho: sem o conteúdo não dá para provar que nenhuma major mudou.
+//
+// lote (MR-9, D-2026-11-10-METODO-FABLE-5-2): PR vermelho entra com o PASS do revisor, sem o dono, só quando TODO motivo
+// dele é "arquivo vermelho de código fora da lista dura". Qualquer outro motivo vai ao lote por padrão: `motivar()` põe o
+// motivo nos dois vetores, e só a exceção declarada (`foraDaLista`) o poupa. Motivo novo que alguém acrescente aqui cai no
+// lote sem editar mais nada. Contrato da saída: `.claude/prompts/maestro.md` (tabela de merge) e METODO-REGUA-DE-MERGE-brief §4.1.
 export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
   const motivos = [];
+  const motivosLote = [];
   let revisor = false;
+  const motivar = (texto, { foraDaLista = false, textoLote = texto } = {}) => {
+    motivos.push(texto);
+    if (!foraDaLista) motivosLote.push(textoLote);
+  };
   for (const f of arquivos) {
     const hit = VERMELHO.find((v) => v.re.test(f));
     if (hit) {
-      motivos.push(`${f} — ${hit.motivo}`);
-      if (!SO_TEXTO.test(f)) revisor = true;
+      const texto = SO_TEXTO.test(f);
+      if (!texto) revisor = true;
+      motivar(`${f} — ${hit.motivo}`, texto
+        ? { textoLote: `${f} — vermelho de texto (decisão do dono, sem revisor)` }
+        : { foraDaLista: true }); // o único motivo que não é lote: código vermelho, a lista dura confere abaixo
     }
+    const duro = LOTE_DURO.find((d) => d.re.test(f));
+    if (duro) motivosLote.push(`${f} — lista dura: ${duro.motivo}`); // vale também para arquivo verde: só pesa se o PR for vermelho
   }
   const majors = [];
   const duvidas = [];
@@ -312,18 +457,25 @@ export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
     majors.push(...r.majors);
     duvidas.push(...r.duvidas);
   }
-  for (const d of majors) motivos.push(`dependência major: ${d}`);
-  for (const d of duvidas) motivos.push(`dependência ilegível (em dúvida, vermelho): ${d}`);
-  if (!majors.length && bumpMajor(titulo)) motivos.push(`dependência major: ${titulo}`);
-  if (majors.length || duvidas.length || bumpMajor(titulo)) revisor = true;
-  if (pacotes === null && arquivos.some((f) => PACKAGE_JSON.test(f))) {
-    motivos.push('package.json do PR não pôde ser lido (em dúvida, vermelho)');
+  for (const d of majors) motivar(`dependência major: ${d}`);
+  for (const d of duvidas) motivar(`dependência ilegível (em dúvida, vermelho): ${d}`);
+  if ((pacotes ?? []).some((p) => p.arquivo === 'package.json' && mudouWorkspaces(p.antes, p.depois))) {
+    motivar('workspaces: o package.json da raiz mudou o campo "workspaces"');
     revisor = true;
   }
-  if (/n[ãa]o mergear/i.test(titulo)) motivos.push('título pede para não mergear');
-  if (draft) motivos.push('PR em draft');
-  if (arquivos.length === 0) { motivos.push('sem lista de arquivos (em dúvida, vermelho)'); revisor = true; }
-  return { classe: motivos.length ? 'vermelho' : 'verde', motivos, revisor };
+  if (!majors.length && bumpMajor(titulo)) motivar(`dependência major: ${titulo}`);
+  if (majors.length || duvidas.length || bumpMajor(titulo)) revisor = true;
+  if (pacotes === null && arquivos.some((f) => PACKAGE_JSON.test(f))) {
+    motivar('package.json do PR não pôde ser lido (em dúvida, vermelho)');
+    revisor = true;
+  }
+  if (/n[ãa]o mergear/i.test(titulo)) motivar('título pede para não mergear');
+  if (draft) motivar('PR em draft');
+  if (arquivos.length === 0) { motivar('sem lista de arquivos (em dúvida, vermelho)'); revisor = true; }
+  const vermelho = motivos.length > 0;
+  // lote só existe no vermelho: a lista dura não muda a classe de um PR verde.
+  const lote = vermelho && motivosLote.length > 0;
+  return { classe: vermelho ? 'vermelho' : 'verde', motivos, revisor, lote, motivosLote: lote ? motivosLote : [] };
 }
 
 function gh(args) {
@@ -388,6 +540,8 @@ if (isMain) {
   if (json) console.log(JSON.stringify(r));
   else {
     const rev = r.classe === 'vermelho' ? ` · revisor: ${r.revisor ? 'obrigatório' : 'não (só texto)'}` : '';
-    console.log([r.classe + rev, ...r.motivos.map((m) => `  - ${m}`)].join('\n'));
+    const lote = r.classe === 'vermelho' ? ` · lote: ${r.lote ? 'sim' : 'não (entra com revisor PASS)'}` : '';
+    console.log([r.classe + rev + lote, ...r.motivos.map((m) => `  - ${m}`),
+      ...r.motivosLote.map((m) => `  - lote: ${m}`)].join('\n'));
   }
 }
