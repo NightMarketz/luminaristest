@@ -19,7 +19,7 @@ autorizado num BRIEF que a `sessao-feature` consegue executar sem inventar nada.
 
 | Situação | Sessão correta |
 |---|---|
-| Já existe spec/BRIEF com comportamentos listados | `sessao-feature` |
+| Já existe spec/BRIEF com comportamentos listados | `sessao-feature` — exceto BRIEF dentro do alcance do [DoR](../../../docs/operating-manual/DOR-TEMPLATE.md) sem a seção: complete a seção nele, nesta sessão |
 | A lacuna está no GAP-MAP e falta o teste que falha | `sessao-instrumentacao` |
 | Existe teste-guarda vermelho reproduzindo a lacuna | `sessao-correcao` |
 | **Não há autorização citável do dono** | **Nenhuma — recuse o preenchimento** (ORCH-006) |

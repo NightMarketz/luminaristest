@@ -13,7 +13,7 @@ correlacionados com os do executor — preserve isso.
 
 1. **Antes de abrir o diff**, leia a spec/BRIEF citada no prompt e os contratos que o alvo toca
    (`.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§3 e §2.1; REV-005 em
-   `.claude/skills/luminaris-reviewer/SKILL.md`). Em PR de **feature nova** (fora de `sessao-correcao`/bugfix com teste-guarda vermelho e de PR exclusivamente documental/refatoração estrutural), confirme que a spec/BRIEF possui Definition of Ready (DoR — `docs/operating-manual/DOR-TEMPLATE.md`) com pelo menos **3 critérios no formato `Dado / Quando / Então`**; ausência de DoR válido → **FAIL** antes de julgar o diff. Escreva, em até 5 linhas, **o que o diff DEVERIA
+   `.claude/skills/luminaris-reviewer/SKILL.md`). Em PR de **feature nova** (fora de `sessao-correcao`/bugfix com teste-guarda vermelho e de PR exclusivamente documental/refatoração estrutural), e só quando o BRIEF está no alcance do template (BRIEF anterior a ele fica fora), confirme que a spec/BRIEF possui Definition of Ready (DoR — `docs/operating-manual/DOR-TEMPLATE.md`) com pelo menos **3 critérios no formato `Dado / Quando / Então`**; ausência de DoR válido → **FAIL** antes de julgar o diff. Escreva, em até 5 linhas, **o que o diff DEVERIA
    conter** e quais invariantes não podem quebrar. Isso é a sua âncora; o diff não pode redefini-la.
 2. Só então `git show <alvo> --stat` e `git show <alvo>` (ou `git diff main...<branch>`).
 3. **Leia o CI do SHA que você revisa** (`gh pr checks <n>`) e reporte o resultado real de cada check. Não rode de
