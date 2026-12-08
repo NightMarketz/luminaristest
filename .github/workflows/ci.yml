@@ -544,9 +544,8 @@ jobs:
           else
             BASE="${GITHUB_SHA}~1"
           fi
-          ADDED=$(git diff --unified=0 "${BASE}...${GITHUB_SHA}" -- \
-                    'my-app/**/*.ts' 'my-app/**/*.tsx' 'my-app/**/*.css' 'my-app/**/*.scss' \
-                  | grep -E '^\+' | grep -v '^\+\+\+' | grep 'zinc-' || true)
+          # Filtro testado em scripts/zinc-guard.test.mjs (node --test scripts/*.test.mjs).
+          ADDED=$(bash scripts/zinc-guard.sh "${BASE}" "${GITHUB_SHA}") || exit 2
           if [ -n "${ADDED}" ]; then
             echo "::error::New 'zinc-' introduced — dark surfaces must use neutral-* (contract §4)."
             echo "${ADDED}"
