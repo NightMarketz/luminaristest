@@ -13,6 +13,7 @@ perfil_previsto: "opus-medio"
 perfil_evidencia: "3 PRs ortogonais: (1) template de DoR + skills + revisor + CLAUDE.md; (2) projeto Jest acceptance + job no ci.yml com COVERAGE_SHARDS=8 + test-scope-guard; (3) alertRules.json/ts + ALERTAS.md + alertRulesParity.test.ts"
 write_set: ["docs/operating-manual/DOR-TEMPLATE.md", "docs/plano/nos/GOV-AUDITORIA-LACUNAS.md", ".claude/skills/sessao-planejamento/SKILL.md", ".claude/skills/sessao-feature/SKILL.md", ".claude/agents/revisor-independente.md", "CLAUDE.md", "server/CLAUDE.md", "my-app/CLAUDE.md", "server/jest.config.js", "server/package.json", "scripts/test-scope-guard.cjs", "scripts/test-scope-guard.test.mjs", ".github/workflows/ci.yml", "docs/operating-manual/TESTES.md", "docs/operating-manual/MERGE-POR-RISCO-brief.md", "server/src/config/alertRules.json", "server/src/config/alertRules.ts", "server/src/config/__tests__/alertRulesParity.test.ts", "docs/observability/ALERTAS.md", "docs/adr/ADR-OBSERVABILIDADE.md", "docker-compose.yml", "scripts/dor-gate.mjs", "scripts/dor-gate.test.mjs", "scripts/classe-risco.mjs", "scripts/classe-risco.test.mjs"]
 registros: []
+prs: ["#1542"]
 ---
 # GOV-AUDITORIA-LACUNAS — Fechamento das lacunas de auditoria do repositório
 

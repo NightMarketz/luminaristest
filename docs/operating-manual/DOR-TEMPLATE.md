@@ -10,6 +10,8 @@
 
 O gate vale para BRIEF/spec que **ainda não estava na `main` quando este template entrou**. BRIEF anterior segue como está: não é devolvido ao planejamento nem reprovado por falta da seção.
 
+A conferência mecânica é [`scripts/dor-gate.mjs`](../../scripts/dor-gate.mjs), passo do check obrigatório `Governance – OPS-001 layer present`: julga o BRIEF/spec novo que o PR cria, edita ou renomeia. O BRIEF coberto pelas exceções acima declara, em linha própria, `DoR: dispensado — <correcao|refatoracao|documental|bump> — <motivo>`.
+
 Para conferir, compare o commit que criou cada arquivo: `git log origin/main --diff-filter=A --format="%h %cs" -- <arquivo>`. BRIEF com commit anterior ao deste template está fora do gate; BRIEF sem commit na `main` está dentro.
 
 ## Regras do gate de entrada
