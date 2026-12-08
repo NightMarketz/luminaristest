@@ -300,3 +300,40 @@ Fases A–E: `server/src/features/integrations/botadmin/**`, `server/src/control
 O `DynamicTableService.ts` não é editado.
 **Choke points:** `schema.prisma`, `lib/factory.ts`, `routes/index.ts`, `routes/docs.paths.ts`, `public/openapi.json`,
 `audit/auditCanonical.ts`, `dtoShapeSnapshot.test.ts`, `test/helpers/db.ts`.
+
+## Critérios de aceite (DoR)
+
+Verificação contra o BotAdmin falso (item 7).
+
+1. **Dado** uma unidade sem ligação, **quando** o dono da conta a liga com uma chave e `GET /integration/v1/account`
+   responde com versão de contrato suportada, **então** a ligação guarda id da conta e fuso, registra o endereço do aviso
+   e o segredo, marca `agendaProvider` na mesma transação, e chave e segredo não voltam em resposta (itens 1 e 2) —
+   *Verificação:* `*.integration.test.ts`
+2. **Dado** uma unidade ou uma conta do BotAdmin já ligada, **quando** se tenta uma segunda ligação, **então** responde
+   409; unidade ou pendência de outro usuário responde 404 (item 3; §2.4) — *Verificação:* `*.integration.test.ts`
+3. **Dado** uma versão de contrato não suportada ou uma resposta fora do contrato, **quando** o Luminaris a recebe,
+   **então** a ligação não ativa e a resposta não é aplicada (itens 2 e 7) — *Verificação:* `*.integration.test.ts`
+4. **Dado** cadastros de serviço e profissional já enviados, **quando** o ciclo roda de novo sem mudança, **então** não há
+   chamada ao BotAdmin; um valor fora do limite recusa só aquele registro, com motivo visível e sem truncar (itens 13 e
+   15) — *Verificação:* `*.integration.test.ts`
+5. **Dado** um aviso com assinatura, conta ou horário inválidos, **quando** chega na rota de aviso, **então** responde
+   401; e a mesma mudança aplicada duas vezes, ou uma versão mais velha, não altera nada (itens 18 e 19) —
+   *Verificação:* `*.integration.test.ts`
+6. **Dado** uma unidade ligada, **quando** se marca, remarca ou cancela e o BotAdmin não responde, **então** sai 503 e
+   nada é gravado; repetir o mesmo `clientRequestId` não cria segundo agendamento (itens 28 e 29) —
+   *Verificação:* `*.integration.test.ts`
+- [ ] Marcar sem profissional em unidade ligada responde 400; horário ocupado ou versão velha no BotAdmin responde 409
+  com o motivo (itens 30 e 31) — *Verificação:* `*.integration.test.ts`
+- [ ] Eventos de ligação, desligamento, resolução de pendência e recusa entram na trilha sem nome, telefone, documento,
+  chave ou segredo (item 36) — *Verificação:* `*.integration.test.ts`
+
+- [ ] **Não funcional:** janela de aceite do aviso assinado = 5 minutos (item 18); ocorrências de chave ou segredo em
+  resposta, log ou trilha = 0 (item 1) — *Verificação:* `*.integration.test.ts`
+
+## Fora de escopo
+
+- Telas do Luminaris para unidade ligada: nó de FE, na caixa (`L-20261203-140444-573a`, §8).
+- O que o BotAdmin precisa construir no outro repositório (B1–B10, §3).
+- Recursos (sala/equipamento): fora da v1 (§7).
+- Escrita do sincronizador em venda, lançamento ou cadastro de cliente (§2.4).
+- Apagar cliente no BotAdmin (item 12) e editar o `DynamicTableService.ts` (§10).
