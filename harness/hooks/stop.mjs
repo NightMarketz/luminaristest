@@ -1,7 +1,7 @@
 // Hook Stop/SubagentStop (BRIEF HARNESS fase E-1, item 1; E1/E3 "Local"). Roda sobre o diff da sessão:
 //   tsc do pacote tocado (harness, server, my-app) · escopo (gate da D, só com envelope) · anti-burla · formatação
-//   (prettier do server, nos arquivos do server tocados) · segredos (caminho de segredo no diff; gitleaks só se o binário
-//   estiver no PATH).
+//   (prettier do server, nos arquivos do server tocados, com ratchet) · segredos (caminho de segredo no diff; gitleaks só
+//   se o binário estiver no PATH).
 // Falhou: sai 2 com a lista (o Claude Code devolve o stderr à sessão, que continua). Com `stop_hook_active` a sessão já
 // está continuando por causa deste hook: se ainda falha, é a 2ª falha seguida, e o hook grava `LOOP_DETECTED` no Output
 // Envelope (`.harness/saida/<attempt>.json`, só com envelope) e sai 0, para não entrar em laço.
@@ -70,6 +70,46 @@ function binDe(raiz, pacote, modulo, caminho) {
 }
 
 /**
+ * Formatação com ratchet (D-2026-12-02-LINHA-DETERMINISTICA E3; L-20261205-164736-8695): reprova arquivo novo fora do
+ * prettier e arquivo que passava na base e deixou de passar; o que já reprovava na base não precisa ser reformatado.
+ * O fim de linha não conta: com `core.autocrlf=true` o checkout sai em CRLF e o git grava LF. A 1ª passada usa
+ * `--end-of-line auto`; só o que ela lista é conferido um a um, com o texto em LF, atual e da base (`git show`).
+ * Renomeado com `git mv` é comparado com o nome antigo. Limites: um legado pode piorar; renomeado sem `git add` conta
+ * como novo.
+ */
+function avaliarFormatacao({ raiz, base, prettier, arquivos, rodar }) {
+  const cwd = join(raiz, 'server');
+  const doPacote = arquivos.map((a) => a.slice('server/'.length));
+  const r = rodar(process.execPath, [prettier, '--list-different', '--ignore-unknown', '--end-of-line', 'auto', ...doPacote], { cwd });
+  if (r.status === 0) return [];
+  const listados = (r.stdout ?? '').split(/\r?\n/).filter(Boolean).map((l) => l.replace(/\\/g, '/'));
+  // saída 1 é a lista dos fora do prettier; outra saída (sintaxe, configuração) ou linha estranha reprova com o texto dele
+  if (r.status !== 1 || !listados.length || !listados.every((l) => doPacote.includes(l))) {
+    return [`prettier --list-different em server/ saiu ${r.status}:\n${linhas(r.stderr || r.stdout)}`];
+  }
+  const passa = (arquivo, texto) => {
+    const lf = texto.replace(/\r\n/g, '\n');
+    const f = rodar(process.execPath, [prettier, '--ignore-unknown', '--stdin-filepath', arquivo], { cwd, input: lf });
+    return f.status === 0 && f.stdout === lf;
+  };
+  // `-z`: status, nome antigo e nome novo de cada renomeado
+  const campos = (rodar('git', ['-C', raiz, 'diff', '--name-status', '-z', '--find-renames', '--diff-filter=R', base, '--']).stdout ?? '').split('\0');
+  const antigos = new Map();
+  for (let i = 0; i + 2 < campos.length; i += 3) antigos.set(campos[i + 2], campos[i + 1]);
+  const falhas = [];
+  for (const arquivo of listados) {
+    const noRepo = `server/${arquivo}`;
+    const naBase = rodar('git', ['-C', raiz, 'show', `${base}:${antigos.get(noRepo) ?? noRepo}`]);
+    const novo = naBase.status !== 0;
+    if (!novo && !passa(arquivo, naBase.stdout)) continue;
+    if (passa(arquivo, readFileSync(join(cwd, arquivo), 'utf8'))) continue;
+    const motivo = novo ? 'arquivo novo fora do prettier' : 'passava no prettier na base e deixou de passar';
+    falhas.push(`server/${arquivo}: ${motivo} (corrija com cd server && npx prettier --write --end-of-line auto ${arquivo})`);
+  }
+  return falhas;
+}
+
+/**
  * Os gates. `arquivos`: caminhos relativos do diff da sessão. Devolve `[{nome, exit, falhas}]`, um por gate rodado.
  * `rodar` é o spawn (troca nos testes).
  */
@@ -96,8 +136,7 @@ export function rodarGates({ raiz, base, arquivos, envelope, paths, rodar = roda
     const prettier = binDe(raiz, 'server', 'prettier', 'bin/prettier.cjs');
     if (!prettier) gate('formatação', ['prettier não encontrado para server/: rode node scripts/worktree-deps.mjs']);
     else {
-      const r = rodar(process.execPath, [prettier, '--check', '--ignore-unknown', ...doServer.map((a) => a.slice('server/'.length))], { cwd: join(raiz, 'server') });
-      gate('formatação', r.status === 0 ? [] : [`prettier --check em server/ saiu ${r.status} (corrija com npx prettier --write <arquivo>):\n${linhas(r.stdout || r.stderr)}`]);
+      gate('formatação', avaliarFormatacao({ raiz, base, prettier, arquivos: doServer, rodar }));
     }
   }
 
