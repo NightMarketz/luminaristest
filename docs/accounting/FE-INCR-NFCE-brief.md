@@ -417,3 +417,43 @@ para não gravar o mesmo dado duas vezes.
 
 **Choke points (PAR-001):** `schema.prisma`, `routes/docs/*.paths.ts`, snapshot de shape dos DTOs (PR-0);
 `accounting.json` pt/en, `AccountingView.tsx`, `my-app/package.json` (PR-A..D).
+
+## Critérios de aceite (DoR)
+
+1. **Dada** uma venda não finalizada com `porTipo.NFCE.enabled`, **quando** o operador usa "Finalizar e emitir NFC-e",
+   **então** a tela faz duas chamadas (finaliza, depois emite), a falha na emissão não desfaz a venda e a venda
+   finalizada oferece "Emitir NFC-e" para repetir (BAL-10; F-BAL-6 b) — *Verificação:* `vitest`
+2. **Dada** uma venda finalizada cujo preview devolve `ok:false`, **quando** o operador tenta emitir, **então** a tela
+   mostra os `faltantes` com o link para o cadastro que resolve e não deixa emitir (BAL-11) — *Verificação:* `vitest`
+3. **Dada** uma NFC-e autorizada com protocolo gravado, **quando** o produto é editado e o cupom é pedido, **então** o
+   modelo continua o do `payloadJson` da tentativa transmitida (BAL-3; F-BAL-1 a) —
+   *Verificação:* `*.integration.test.ts`
+4. **Dado** um pedido de cupom que não pode gerar cupom, **quando** a rota é chamada, **então** responde: 404 para
+   documento de outra unidade, 422 para `kind` diferente de `NFCE`, 409 para status fora de autorizado ou contingência
+   e 409 para autorizado sem protocolo (BAL-2; BAL-4; F-BAL-11 a) — *Verificação:* `*.integration.test.ts`
+5. **Dado** `consumidor.cpf` com dígito verificador inválido, ou enviado com `kind` diferente de `NFCE`, **quando** o
+   preview ou a emissão é chamado, **então** a resposta é 400 (BAL-34; §3.3) — *Verificação:* `*.integration.test.ts`
+6. **Dada** uma NFC-e sem `janela.cancelarAte`, **quando** o operador vai cancelar, **então** a tela diz que o prazo não
+   está disponível sem calculá-lo de `authorizedAt`, pede justificativa de 15 a 255, exige a confirmação "a mercadoria
+   não saiu" e avisa que cancelar a nota não estorna a venda nem o razão (BAL-14) — *Verificação:* `vitest`
+- [ ] O cupom é impresso e reimpresso pela impressão do navegador, sem menu nem o resto da tela, e não há opção de
+  dispensar a impressão (BAL-20; BAL-21; F-BAL-4 a; F-BAL-5 a) — *Verificação:* `vitest`
+- [ ] A senha do certificado não fica em estado persistente nem em log, e o CSC gravado nunca é reexibido (BAL-8;
+  BAL-9) — *Verificação:* `vitest`
+- [ ] **Não funcional:** no cupom, QR de pelo menos 25×25 mm, largura configurável de 58 ou 80 mm e margens laterais
+  ≥ 2 mm (BAL-18; BAL-20) — *Verificação:* `vitest`; impressão real e leitura do QR por `runbook-tela` (§2)
+
+## Fora de escopo
+
+- Lista com filtro de período e tipo e XML em lote (§0; `L-20261201-124754-1432`).
+- Número inicial por série (`L-20261201-124751-4b98`) e consulta de status da SEFAZ (`L-20261201-124755-48d7`) (§0).
+- Mais de uma forma de pagamento e troco na venda (§0; `L-20261201-124752-5ad3`).
+- Envio da nota ao cliente (F-MCE-1) e NFC-e sem papel (F-BAL-5 a; §7).
+- Tela de emissão de NF-e 55 e de NFS-e (§0).
+- Assinador no caixa e impressão sem diálogo (F-NE-1; F-BAL-4).
+- Texto próprio de correção das rejeições, até haver lista com fonte (BAL-13).
+- Botão de cancelamento por substituição 110112 (BAL-14).
+- Cálculo da carga tributária na tela (BAL-33; `L-20261201-141225-f7a2`).
+- Oferta ou bloqueio ligado ao Ajuste SINIEF 23/26, até a resposta do contador (§5).
+- Logo no cupom (PR-E): PR próprio depois do PR-C, ainda sem itens de checklist; estes critérios não o cobrem
+  (F-BAL-13 b; §8).

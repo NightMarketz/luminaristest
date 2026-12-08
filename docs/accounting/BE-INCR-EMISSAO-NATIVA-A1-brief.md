@@ -375,3 +375,40 @@ PR-1 × Fase C do #1453 (`SefazSoapClient.ts`); PR-0 × PR-1 do INTEGRA-CONTADOR
 4. **Checagem que teria falhado:** se algum código já abrisse o `keyCiphertext`, o EN-1 seria duplicado — a busca por
    `open(` sobre a tabela não achou.
 5. **Duas primeiras linhas:** o cabeçalho "Em duas linhas" traz o caminho e os dois riscos.
+
+## Critérios de aceite (DoR)
+
+Cobrem o PR-0 e o PR-A (EN-0 a EN-13). O XSD (EN-14 a EN-16) e a NT 2026.005 (EN-17 a EN-23) seguem no §5, sem critério
+aqui: dependem do pacote de esquemas (insumo D4, §10) ou das respostas do §9.
+
+1. **Dado** o A1 de teste enviado, os perfis e uma venda finalizada, em SQLite real, **quando** a emissão é pedida pela
+   HTTP, **então** o documento fica `AUTHORIZED`, com o `nfeProc` anexado e a assinatura verificada (EN-11) —
+   *Verificação:* `*.integration.test.ts`
+2. **Dada** uma autorização cuja resposta se perdeu, **quando** a consulta a recupera, **então** a nota tem uma única
+   autorização (EN-12; §5.0, PR-A) — *Verificação:* `*.integration.test.ts`
+3. **Dada** uma unidade sem certificado, com certificado vencido, de CNPJ diferente do emitente ou sem o uso
+   "autenticação de cliente", **quando** a emissão é pedida, **então** a resposta é 400 `emissao_bloqueada` com o
+   faltante nomeado e nenhum número é consumido (EN-9) — *Verificação:* `*.test.ts`
+4. **Dadas** duas unidades com certificados diferentes e a SEFAZ falsa que exige certificado de cliente, **quando** cada
+   documento é transmitido ou consultado, inclusive pelo job de consulta, **então** a chamada apresenta o certificado da
+   unidade do documento (EN-7) — *Verificação:* `*.integration.test.ts`
+5. **Dado** `DFE_ASSINADOR=a1` sem a referência do parecer no env, **quando** o ambiente é `producao`, **então** a porta
+   fica desabilitada com `dfe_a1_guarda_sem_parecer`; em `homologacao` a referência não é exigida (EN-10; F-NE-2 b) —
+   *Verificação:* `*.test.ts`
+- [ ] Sem chaveiro, a leitura do A1 responde 503 antes de ler; sem linha ou com certificado vencido, devolve erro
+  nomeado (EN-1; §6) — *Verificação:* `*.test.ts`
+- [ ] Certificado que vence em até 30 dias gera aviso no pré-voo (EN-9) — *Verificação:* `*.test.ts`
+- [ ] **Não funcional:** a chave privada aparece em 0 logs, DTOs, respostas e no `DfeCallContext` serializado, e o A1
+  guardado tem 1 único leitor no código, `FiscalCertificateService.abrirParaUso` (§5.0, PR-0; EN-1; EN-4; §6) —
+  *Verificação:* `*.test.ts`
+
+## Fora de escopo
+
+- Tela de emissão de NFC-e e DANFE (`FE-INCR-NFCE`, Fase 1-FE, BRIEF próprio; §4).
+- NFS-e nativa, NF-e 55, CRT 3, Paulistana e CC-e (Fases 4 a 6; §4).
+- Assinador local para cliente com A3 (estacionado, F-NE-1 a) e NFC-e off-line no caixa (F-NE-5 a).
+- CRT 2, MEI e optante do Simples no regime regular do IBS/CBS: não cobertos (EN-22).
+- Escrita em `simplesCalc` (EN-23; §5.0, PR-C).
+- Gates humanos H-NE-1 a H-NE-3: parecer, homologação SEFAZ-SP e produção (§7).
+- F-REINF-2, que fica na lacuna `L-20261122-030543-4633` (§1).
+- Os pontos da comparação com emissores reais que o §4 não cobre (§0).
