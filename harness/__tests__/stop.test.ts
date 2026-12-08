@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -171,9 +172,73 @@ test('rodarGates: tsc do pacote tocado, prettier do server e caminho de segredo'
   gates = stop.rodarGates({ raiz, base: m1, arquivos, envelope: null, paths, rodar });
   assert.match(de('tsc harness')?.falhas[0] ?? '', /saiu 1:\n {4}src\/a\.ts erro/);
   assert.deepEqual(de('tsc server')?.falhas, []);
-  assert.match(de('formatação')?.falhas[0] ?? '', /prettier --check/);
+  assert.match(de('formatação')?.falhas[0] ?? '', /prettier --list-different em server\/ saiu 1/);
   const prettier = chamadas.find((c) => (c[1] ?? '').includes('prettier'));
-  assert.deepEqual(prettier?.slice(2), ['--check', '--ignore-unknown', 'src/a.ts']);
+  assert.deepEqual(prettier?.slice(2), ['--list-different', '--ignore-unknown', '--end-of-line', 'auto', 'src/a.ts']);
+});
+
+// O prettier e a configuração de verdade do server: o repo de teste só tem um binário vazio, e o spawn troca por este.
+const PRETTIER = createRequire(new URL('../../server/package.json', import.meta.url)).resolve('prettier/bin/prettier.cjs');
+const comPrettier: Rodar = (cmd, args, opcoes) => {
+  const reais = cmd === process.execPath && (args[0] ?? '').endsWith('prettier.cjs') ? [PRETTIER, ...args.slice(1)] : args;
+  return spawnSync(cmd, reais, { encoding: 'utf8', ...opcoes });
+};
+
+const BOM_FORMATO = "export const a = 'x';\n";
+const FEIO = 'export const a = "x"\n';
+const crlf = (texto: string) => texto.replace(/\n/g, '\r\n');
+
+/**
+ * Repo com `naBase` commitado em `server/src/` e `core.autocrlf=true`; `depois` reescreve a árvore (`renomear` antes,
+ * com `git mv`). Devolve as falhas do gate de formatação sobre os arquivos tocados.
+ */
+function formatacao(naBase: Record<string, string>, depois: Record<string, string>, renomear: [string, string][] = []) {
+  const { raiz, git, commit } = comBase();
+  git('config', 'core.autocrlf', 'true');
+  const bin = join(raiz, 'server', 'node_modules', 'prettier', 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'prettier.cjs'), '');
+  writeFileSync(join(raiz, '.gitignore'), 'node_modules/\n');
+  writeFileSync(join(raiz, 'server', '.prettierrc.json'), readFileSync(new URL('../../server/.prettierrc.json', import.meta.url)));
+  mkdirSync(join(raiz, 'server', 'src'), { recursive: true });
+  const escrever = (arquivos: Record<string, string>) => {
+    for (const [nome, texto] of Object.entries(arquivos)) writeFileSync(join(raiz, 'server', 'src', nome), texto);
+  };
+  escrever(naBase);
+  const base = commit('base-server');
+  for (const [de, para] of renomear) git('mv', `server/src/${de}`, `server/src/${para}`);
+  escrever(depois);
+  const paths = JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8'));
+  // como o `git diff --no-renames` do hook: o nome antigo e o novo
+  const arquivos = [...renomear.flat(), ...Object.keys(depois)].map((nome) => `server/src/${nome}`);
+  const gate = stop.rodarGates({ raiz, base, arquivos, envelope: null, paths, rodar: comPrettier }).find((g) => g.nome === 'formatação');
+  assert.ok(gate, 'o gate de formatação não rodou');
+  return gate.falhas;
+}
+
+test('formatação: fim de linha do Windows (CRLF) não reprova arquivo bem formatado (8695)', () => {
+  assert.deepEqual(formatacao({ 'a.ts': BOM_FORMATO }, { 'a.ts': crlf(BOM_FORMATO.repeat(2)), 'novo.ts': crlf(BOM_FORMATO) }), []);
+  // fim de linha misturado por uma edição: o git grava LF do mesmo jeito
+  assert.deepEqual(formatacao({ 'a.ts': BOM_FORMATO }, { 'a.ts': `${crlf(BOM_FORMATO)}${BOM_FORMATO}` }), []);
+});
+
+test('formatação com ratchet: legado que já reprovava na base não precisa ser reformatado, nem renomeado (8695)', () => {
+  assert.deepEqual(formatacao({ 'legado.ts': FEIO }, { 'legado.ts': crlf(FEIO.repeat(2)) }), []);
+  assert.deepEqual(formatacao({ 'legado.ts': FEIO }, {}, [['legado.ts', 'movido.ts']]), []);
+});
+
+test('formatação com ratchet: arquivo novo mal formatado e arquivo que deixou de passar barram (8695)', () => {
+  const falhas = formatacao(
+    { 'bom.ts': BOM_FORMATO, 'legado.ts': FEIO },
+    { 'bom.ts': crlf(FEIO), 'legado.ts': crlf(FEIO.repeat(2)), 'novo.ts': FEIO },
+  );
+  assert.equal(falhas.length, 2, falhas.join('\n'));
+  assert.match(falhas[0] ?? '', /^server\/src\/bom\.ts: passava no prettier na base e deixou de passar/);
+  assert.match(falhas[1] ?? '', /^server\/src\/novo\.ts: arquivo novo fora do prettier/);
+});
+
+test('formatação: erro de sintaxe barra mesmo em arquivo legado', () => {
+  assert.match(formatacao({ 'legado.ts': FEIO }, { 'legado.ts': 'export const a = (\n' })[0] ?? '', /saiu 2/);
 });
 
 test('como processo: lê o evento do stdin, sai 2 e depois 0 com stop_hook_active', () => {
