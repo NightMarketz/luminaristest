@@ -386,3 +386,40 @@ sessão). Falha no AP: `sourcesOf(…, 'CANCELLED')` admite 4 estados, e `casCom
 (fato 9). O contrato passou a ser comando → `{de, para}`. **Checagem que teria falhado se o inventário estivesse errado:** o
 `grep` de `updatePayable`/`updateReceivable` com `status` no objeto, com 3 linhas de contexto, que achou os 11 sítios dos
 fatos 3 e 4.
+
+## Critérios de aceite (DoR)
+
+1. **Dado** uma spec de máquina, **quando** `lifecycleProblems` a avalia, **então** devolve vazio se ela é consistente e
+   aponta o problema quando uma regra do item 0.2 é quebrada; importar o módulo com spec inválida não lança (itens 0.2,
+   0.6) — *Verificação:* `*.test.ts`
+2. **Dado** a máquina do AP, **quando** se pede `sourcesFor('completeCancelling')`, **então** vem só `CANCELLING`; e
+   `assertCommand` com par fora do comando, ou mesmo estado sem `sameState`, lança `ValidationError` com o par e o comando
+   (itens 0.3, 0.5) — *Verificação:* `*.test.ts`
+3. **Dado** um registro em estado fora do `de` do comando, **quando** o método de transição do repositório roda, **então**
+   devolve 0 e não grava (item 1.3; §5.3) — *Verificação:* `*.integration.test.ts`
+4. **Dado** uma chamada de usuário num sítio que passou a ser condicional, **quando** o status muda entre a leitura legal e
+   a escrita, **então** responde `ConflictError` 409 com o código do agregado; par ilegal já visto na leitura continua 400;
+   em job e compensação, 0 linhas vira `BLOCKED` ou log pelo caminho que o serviço já tem, nunca silêncio (itens 2.2, 3.4,
+   4.2; F-SM-6) — *Verificação:* `*.integration.test.ts`
+5. **Dado** um sítio declarado sem mudança de desfecho, **quando** passa a usar o comando, **então** os testes atuais do
+   serviço seguem verdes sem editar expectativa, inclusive o recálculo que repete o status sem gravar `status` (itens 1.4,
+   3.5; §12) — *Verificação:* `*.test.ts` e `*.integration.test.ts`
+6. **Dado** os estados do DF-e, **quando** `isValidResultTransition` é comparada antes e depois sobre o produto cartesiano,
+   **então** o resultado é igual para todo par e nenhuma aresta nova entra (itens 5.1, 5.3) — *Verificação:* `*.test.ts`
+- [ ] `updatePayable` e `updateReceivable` recusam `status` na compilação, tanto no literal quanto na variável tipada com o
+  `UpdateInput` do Prisma (item 3.2) — *Verificação:* `*.test.ts` com `// @ts-expect-error`, conferido no job de `tsc`
+- [ ] Os DTOs de leitura dos 9 agregados trazem `allowedActions` com os comandos permitidos pelo status e expostos por
+  rota; o servidor continua recusando por período, saldo e policy (item 6.1; F-SM-4) — *Verificação:* `*.test.ts`
+
+**Não funcional:** cada transição é 1 `updateMany`, com os campos companheiros na mesma instrução, e os métodos novos do
+repositório abrem 0 transações (item 3.3; §5.3, regra 4) — *Verificação:* `*.integration.test.ts`
+
+## Fora de escopo
+
+- Telas em `my-app/` (`FE-INCR-MAQUINA-DE-ESTADOS`, §10); os tipos gerados do item 6.1 não são tela.
+- `lifecycle` em preset DynamicTable (§0.2, §10).
+- Estado novo, transição nova ou mudança de regra de negócio (§0.2).
+- Decidir os itens abertos da caixa sobre transições do DF-e (§0.2, item 5.3).
+- Fases, hooks, eventos, registry, fila ou agregado que se persiste (§0.2, motor rejeitado).
+- Teste que varre o schema atrás de `status` sem máquina (F-SM-3, caminho (b) não escolhido).
+- Rota, migração ou evento de auditoria novos (§11, "Registros").
