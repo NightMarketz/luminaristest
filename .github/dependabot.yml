@@ -29,6 +29,19 @@ updates:
       # docs/accounting/MONOREPO-WORKSPACES-brief.md). Reabrir quando a máquina mudar ou uma release nova rodar nela.
       - dependency-name: turbo
         versions: [">= 2.9.0"]
+      # Majors com breaking changes (migração manual dedicada; evita ruído diário de PRs permanentemente vermelhos):
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "express"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/express"
+        update-types: ["version-update:semver-major"]
 
   # Mantém os SHAs fixados no ci.yml atualizados (o comentário "# vX.Y.Z" é reescrito junto).
   - package-ecosystem: github-actions
