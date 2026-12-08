@@ -1,12 +1,12 @@
 # BRIEF — DoR: requisito não funcional no template e gate mecânico no CI
 
 **Nó:** `GOV-AUDITORIA-LACUNAS` · **Lacunas:** `L-20261208-040734-473c` (parte 1) e `L-20261208-040734-8d93` (parte 2)
-**Estado:** forks `F-DOR-1..8` **ratificados** na recomendação (dono, 2026-12-08). Nada implementado; a implementação espera o #1538 entrar na `main`.
-**Base lida:** branch `feat/dor-gate-sprint1` do #1538 em `e590c34ea` (ainda não está na `main`) e `main` em `9c189a2d1`. Se o #1538 mudar antes de entrar, releia o template e o nó.
+**Estado:** forks `F-DOR-1..8` **ratificados** na recomendação (dono, 2026-12-08). O #1538 entrou na `main` em 2026-12-08 (`7e5491eaa`). Este BRIEF não implementa nada.
+**Base lida:** branch do #1538 em `e590c34ea` sobre a `main` em `9c189a2d1`. O template e o nó entraram sem diferença para o que foi lido.
 
 ## Contexto
 
-O #1538 cria o `docs/operating-manual/DOR-TEMPLATE.md`, mas o template não pede o requisito não funcional com número (uma das 4 camadas da regra do dono de 07/12) e nenhum script ou job o confere.
+O #1538 criou o `docs/operating-manual/DOR-TEMPLATE.md`, mas o template não pede o requisito não funcional com número (uma das 4 camadas da regra do dono de 07/12) e nenhum script ou job o confere.
 
 **Autorização para planejar:** dono, chat desta sessão, 2026-12-08 ("Planeje pela branch"), em resposta à pergunta que suspendia a pré-condição do #1538.
 **Autorização para implementar:** dono, chat desta sessão, 2026-12-08: "Ratifico as 8". Pelo `F-DOR-8 (a)`, estende a `autorizacao` do nó, que cobria os Sprints 1 a 3 do plano de 07/12. A fase 1 acrescenta ao campo do nó: `dono, chat, 2026-12-08: ratificação de F-DOR-1..8 — requisito não funcional no DoR e gate mecânico no CI (docs/operating-manual/DOR-GATE-MECANICO-brief.md)`.
@@ -73,7 +73,7 @@ O #1538 cria o `docs/operating-manual/DOR-TEMPLATE.md`, mas o template não pede
 ### §2 Funções puras
 
 ```ts
-const CORTE: string;                       // sha do squash do #1538 na main; preenchido na implementação
+const CORTE: string;                       // = '7e5491eaac0ea928a8e9a4f9d3a2e65aa1a60c93' (squash do #1538 na main)
 function ehAlvo(caminho: string): boolean; // G-B
 function placeholdersDoTemplate(template: string): string[]; // os `[...]` do bloco ```markdown
 function avaliar(texto: string, placeholders: string[]): {
@@ -208,7 +208,7 @@ Nada: não há regra contábil, fiscal ou legal.
 
 ## Insumos ausentes
 
-- Sha de `CORTE`: só existe depois que o #1538 entrar na `main`.
+Nenhum. `CORTE` = `7e5491eaac0ea928a8e9a4f9d3a2e65aa1a60c93`.
 
 ## Achados fora de escopo
 
@@ -216,7 +216,7 @@ Nada: não há regra contábil, fiscal ou legal.
 
 ## Dependências de merge
 
-- #1538 · antes · template e nó não existem na `main` e `CORTE` fica sem valor.
+- #1538 · antes · **cumprida** em 2026-12-08 (`7e5491eaa`).
 - #1516 (mexe em `scripts/classe-risco*`) · antes · conflito no mesmo arquivo do item G-I.
 - #1539, #1535 e #1458 (mexem em `ci.yml`) · sem ordem fixa · rebase do que entrar por último.
 - #1424, #1426, #1436, #1457, #1525, #1532 · logo depois (com `F-DOR-1 a`) · ficam vermelhos na merge queue sem a seção.
@@ -228,4 +228,4 @@ Nada: não há regra contábil, fiscal ou legal.
 | 1 | `docs/operating-manual/DOR-TEMPLATE.md`, `docs/plano/nos/GOV-AUDITORIA-LACUNAS.md` |
 | 2 | `scripts/dor-gate.mjs`, `scripts/dor-gate.test.mjs`, `scripts/classe-risco.mjs`, `scripts/classe-risco.test.mjs`, `.github/workflows/ci.yml`, `docs/operating-manual/DOR-TEMPLATE.md` |
 
-Choke points da PAR-001: nenhum. O `write_set` do nó **não** foi gravado por esta sessão porque a nota ainda não está na `main`; é o primeiro item da fase 1.
+Choke points da PAR-001: nenhum. O `write_set` do nó **não** foi gravado por esta sessão (a nota não estava na `main` quando o BRIEF foi escrito); é item da fase 1.
