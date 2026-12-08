@@ -5,7 +5,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import withAuth from '../../lib/hoc/withAuth';
 import { DocumentIcon, TableCellsIcon, BookOpenIcon } from '@heroicons/react/24/outline';
-import { DocumentService } from '../../lib/services/document.service';
+import { useDocumentUpload } from '../../features/documents/hooks/useDocumentUpload';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 
 // Helper to format bytes into human-readable units
@@ -28,10 +28,8 @@ function DocumentCreatePage() {
   const [fileName, setFileName] = useState('');
   const [fileSize, setFileSize] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [tokenEstimate, setTokenEstimate] = useState<number | null>(null);
-  const [tokenFailed, setTokenFailed] = useState(false);
+  const { tokenEstimate, tokenFailed, estimateTokens, uploading: submitting, upload } = useDocumentUpload();
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [documentPurpose, setDocumentPurpose] = useState<DocumentPurpose>('DATA_ANALYSIS');
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>): void {
@@ -41,36 +39,20 @@ function DocumentCreatePage() {
     setSelectedFile(file);
     setFileName(file.name);
     setFileSize(file.size);
-    setTokenEstimate(null);
-    setTokenFailed(false);
-    const formData = new FormData();
-    formData.append('file', file);
-    DocumentService.getTokenCost(formData)
-      .then((data) => setTokenEstimate(data.tokens ?? null))
-      .catch((err) => {
-        console.error('Failed to fetch token cost:', err);
-        setTokenFailed(true);
-      });
+    estimateTokens(file);
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
     try {
       if (!selectedFile) {
         throw new Error('No file selected');
       }
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('documentPurpose', documentPurpose);
-      
-      await DocumentService.uploadDocument(formData);
+      await upload(selectedFile, documentPurpose);
       router.push('/documents');
     } catch (error: unknown) {
       setError(resolveErrorMessage(error, t));
-    } finally {
-      setSubmitting(false);
     }
   }
 

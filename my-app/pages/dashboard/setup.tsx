@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { getCookie } from 'cookies-next';
 import { useAuth } from '../../lib/context/AuthContext';
-import { DynamicTableService } from '../../lib/services/dynamic-table.service';
+import { useTablesProbe } from '../../features/dashboard/hooks/useTablesProbe';
 import { QuickSetup, TotalControlSetup, AiInterviewSetup } from '../../features/interview/setup';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
@@ -16,6 +16,7 @@ function SetupDashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const [checking, setChecking] = useState(true);
+  const { hasTables } = useTablesProbe();
 
   useEffect(() => {
     // Se já houver tabelas, redireciona para o dashboard completo
@@ -26,8 +27,7 @@ function SetupDashboardPage() {
         return;
       }
       try {
-        const body = await DynamicTableService.getTables();
-        if (body?.data && Array.isArray(body.data) && body.data.length > 0) {
+        if (await hasTables()) {
           router.replace('/dashboard');
           return;
         }
@@ -42,7 +42,7 @@ function SetupDashboardPage() {
       }
     }
     checkTables();
-  }, [authLoading, user, router]);
+  }, [authLoading, user, router, hasTables]);
 
   const tabClasses = (tabMode: 'quick' | 'totalControl' | 'aiInterview') =>
     `px-6 py-3 font-semibold text-lg rounded-t-lg transition-colors duration-300 focus:outline-none cursor-pointer border-b-2 ${mode === tabMode

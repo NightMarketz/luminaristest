@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import withAuth from '../../lib/hoc/withAuth';
@@ -6,10 +6,9 @@ import { useAuth } from '../../lib/context/AuthContext';
 import { useStableT } from '../../lib/hooks/useStableT';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next';
-import type { DocumentResponseDto } from '../../features/documents/dtos/DocumentDto';
 import { DocumentIcon, TableCellsIcon, BookOpenIcon, TrashIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { CloudArrowUpIcon, DocumentTextIcon } from '@heroicons/react/24/solid';
-import { DocumentService } from '../../lib/services/document.service';
+import { useDocumentList } from '../../features/documents/hooks/useDocumentList';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 import { ConfirmModal } from '../../components/ui/feedback/ConfirmModal';
 import { notify } from '../../lib/notifications/notify';
@@ -26,8 +25,8 @@ export const getServerSideProps: GetServerSideProps = async (context: GetServerS
 type ActiveTab = 'all' | 'data_analysis' | 'knowledge_base';
 
 function DocumentListPage() {
-  // `t` para renderizar, `tRef.current` dentro do fetch — ver `lib/hooks/useStableT`.
-  const { t, tRef } = useStableT('common');
+  // `t` estável de `lib/hooks/useStableT`; a carga mora em `useDocumentList` e a tela traduz a causa do erro.
+  const { t } = useStableT('common');
   const { user } = useAuth();
   const router = useRouter();
 
@@ -35,63 +34,24 @@ function DocumentListPage() {
     router.push('/documents/create');
   }
 
-  const [documents, setDocuments] = useState<DocumentResponseDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { documents, loading, loadError, reload: fetchDocuments, removing: deleting, remove } = useDocumentList();
+  const error = loadError ? resolveErrorMessage(loadError.cause, t) : null;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [activeTab, setActiveTab] = useState<ActiveTab>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  const fetchDocuments = useCallback(async (silent = false) => {
-    if (!silent) {
-      setLoading(true);
-      setError(null);
-    }
-    try {
-      const result = await DocumentService.getDocuments() as { data?: { documents?: unknown[] } | unknown[] };
-      // Backend returns { success, data: { documents: [...], totalCount } }.
-      // Fall back to a bare array in case the endpoint shape changes.
-      const payload = result?.data;
-      const list = Array.isArray(payload)
-        ? payload
-        : (payload?.documents ?? []);
-      setDocuments(list as typeof documents);
-    } catch (e) {
-      // Reconsulta silenciosa que falha não derruba a lista já mostrada.
-      if (!silent) setError(resolveErrorMessage(e, tRef.current));
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [tRef]);
-
-  useEffect(() => {
-    fetchDocuments();
-  }, [fetchDocuments]);
-
-  // Documento em PENDING/PROCESSING muda no servidor sem evento: reconsulta a cada 5 s enquanto houver um.
-  const hasPending = documents.some((d) => d.status === 'PENDING' || d.status === 'PROCESSING');
-  useEffect(() => {
-    if (!hasPending) return;
-    const timer = setInterval(() => { void fetchDocuments(true); }, 5000);
-    return () => clearInterval(timer);
-  }, [hasPending, fetchDocuments]);
 
   const toggleExpand = (id: string) => {
     setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
   async function handleDelete(docId: string) {
-    setDeleting(true);
     try {
-      await DocumentService.deleteDocument(docId);
-      setDocuments(prev => prev.filter(doc => doc.id !== docId));
+      await remove(docId);
       notify(t('documentDeleted', { defaultValue: 'Documento excluído com sucesso.' }), 'success');
     } catch (error) {
       notify(t('documentDeleteError', { defaultValue: 'Erro ao excluir documento.' }), 'error');
     } finally {
-      setDeleting(false);
       setConfirmDeleteId(null);
     }
   }

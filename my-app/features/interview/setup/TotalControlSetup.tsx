@@ -3,7 +3,8 @@ import { useRouter } from 'next/router';
 import { getCookie } from 'cookies-next';
 import { useAuth } from '../../../lib/context/AuthContext';
 import { useTranslation } from 'next-i18next';
-import { SetupService, type CreateDashboardPayload } from '../../../lib/services/setup.service';
+import type { CreateDashboardPayload } from '../../../lib/services/setup.service';
+import { useSetupActions } from '../hooks/useSetupActions';
 import FiscalQuestion from '../components/AiInterviewSetup/FiscalQuestion';
 import type { FiscalOnboarding } from '../hooks/useAiInterview';
 import { notifyAccountingDraft } from './accountingDraftNotice';
@@ -65,6 +66,7 @@ export default function TotalControlSetup() {
   // I4 PR-4 (F-I4-9 a): antes de criar, a pergunta fechada de regime/porte (+ ICMS em Presumido/Real).
   const [askFiscal, setAskFiscal] = useState(false);
   const { t, i18n } = useTranslation('common');
+  const { fetchPresets: requestPresets, fetchPresetDetails, createDashboard } = useSetupActions();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +89,7 @@ export default function TotalControlSetup() {
       setIsLoading(true);
       setLoadError(null);
       try {
-        setPresets(await SetupService.getPresets());
+        setPresets(await requestPresets());
       } catch (err: unknown) {
         setLoadError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -96,7 +98,7 @@ export default function TotalControlSetup() {
     }
 
     fetchPresets();
-  }, [user, authLoading, reloadKey]);
+  }, [user, authLoading, reloadKey, requestPresets]);
 
   function handleSelectPreset(preset: Preset) {
     setSelectedPreset(preset);
@@ -110,7 +112,7 @@ export default function TotalControlSetup() {
     setIsFetchingDetails(true);
     setError(null);
     try {
-      const presetData: IPresetDetails = await SetupService.getPresetDetails(selectedPreset.key);
+      const presetData: IPresetDetails = await fetchPresetDetails(selectedPreset.key);
       setPresetDetails(presetData);
 
       // Inicializa os estados de customização (as travas entre tabelas ficam no servidor)
@@ -167,7 +169,7 @@ export default function TotalControlSetup() {
         fiscal,
       };
 
-      const created = await SetupService.createDashboard(payload);
+      const created = await createDashboard(payload);
       notifyAccountingDraft(created.accounting, t);
 
       // 2. Redirecionar para o dashboard em caso de sucesso

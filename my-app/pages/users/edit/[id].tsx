@@ -12,7 +12,8 @@ import type { GetServerSidePropsContext, GetServerSidePropsResult, InferGetServe
 // Using Roles constant for select options
 import { getCookie } from 'cookies-next';
 import { NextPage } from 'next';
-import { UserService } from '../../../lib/services/user.service';
+import { useUserActions } from '../../../features/users/hooks/useUserActions';
+import { useUserLookup } from '../../../features/users/hooks/useUserLookup';
 import type { UpdateUserInput } from '@/types/contracts/users/UserDto.gen';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 
@@ -52,6 +53,8 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
   const userId = typeof userIdFromQuery === 'string' ? userIdFromQuery : undefined;
 
   const { user: actor, isLoading: authLoading } = useAuth();
+  const { fetchUser } = useUserLookup();
+  const { updateProfile } = useUserActions();
 
   const [formData, setFormData] = useState<Partial<UserEditFormData>>({
     name: '',
@@ -83,7 +86,7 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
     setError(null);
 
     try {
-      const userData = await UserService.getUserById(userId);
+      const userData = await fetchUser(userId);
 
       if (!userData) {
         throw new Error('No user data found in response');
@@ -114,7 +117,7 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
     } finally {
       setPageLoading(false);
     }
-  }, [userId, actor, authLoading, t]);
+  }, [userId, actor, authLoading, t, fetchUser]);
 
   // Efeito para carregar os dados do usuário quando o componente montar ou o userId mudar
   useEffect(() => {
@@ -198,7 +201,7 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
     }
 
     try {
-      const updatedUser = await UserService.updateProfile(userId, updatePayload);
+      const updatedUser = await updateProfile(userId, updatePayload);
 
       if (!updatedUser) {
         throw new Error(t('userEditInvalidResponseData', 'Invalid data structure in API response'));

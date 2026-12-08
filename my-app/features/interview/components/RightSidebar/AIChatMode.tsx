@@ -1,12 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Button, Checkbox } from '@/components/ui';
-import {
-  InterviewApiError,
-  InterviewService,
-  type CustomizeFieldsChange,
-  type CustomizeFieldsResult,
-} from '@/lib/services/interview.service';
+import type { CustomizeFieldsChange, CustomizeFieldsResult } from '@/lib/services/interview.service';
+import { useFieldCustomization } from '../../hooks/useFieldCustomization';
 import type { CustomizeFieldsDtoInput } from '@/types/contracts/interview/CustomizeFields.dto.gen';
 import { IAiMessage, ITable, ITableField } from '../../types/RightSidebarTypes';
 
@@ -63,6 +59,7 @@ function toMessage(entry: ITable['conversationHistory'][number]): IAiMessage {
  */
 function AIChatMode({ tableData, sessionId, onSaveChanges, onSync, onClose, onSessionLost }: AIChatModeProps) {
   const { t, i18n } = useTranslation('common');
+  const { customizeFields, errorBody } = useFieldCustomization();
   // Idioma da UI (mesma regra do useAiInterview): a IA responde nele; sem instância i18n, o servidor assume português.
   const localeField = i18n?.language ? { locale: i18n.language.startsWith('en') ? ('en' as const) : ('pt' as const) } : {};
   // Item 14: o histórico é o do servidor; o cliente só acrescenta notas locais de erro até a próxima resposta.
@@ -102,7 +99,7 @@ function AIChatMode({ tableData, sessionId, onSaveChanges, onSync, onClose, onSe
   /** Item 17: ramifica pelo `code` do corpo, não pelo status. */
   const handleError = (error: unknown, fallback: string) => {
     setDiscarded([]); // o "ficou fora" era do turno anterior
-    const code = error instanceof InterviewApiError ? error.body.code : undefined;
+    const code = errorBody(error).code;
     if (code === 'INTERVIEW_SESSION_NOT_FOUND') {
       setProposal(null);
       addNote(t('onboardingFieldsAiSessionLost'));
@@ -132,7 +129,7 @@ function AIChatMode({ tableData, sessionId, onSaveChanges, onSync, onClose, onSe
     setIsSending(true);
     try {
       const body = { kind: 'message', sessionId, tableKey: tableData.key, message, ...localeField } satisfies CustomizeFieldsDtoInput;
-      applyResult(await InterviewService.customizeFields(body));
+      applyResult(await customizeFields(body));
     } catch (error) {
       handleError(error, t('onboardingFieldsAiSendFailed'));
     } finally {
@@ -153,7 +150,7 @@ function AIChatMode({ tableData, sessionId, onSaveChanges, onSync, onClose, onSe
         ? { kind: 'decision', sessionId, tableKey, proposalId, decision, acknowledgeSensitive: true }
         : { kind: 'decision', sessionId, tableKey, proposalId, decision };
       // Item 15: sobe a tabela que o servidor devolveu (no `applyResult`), não uma montada no cliente.
-      const data = await InterviewService.customizeFields(body);
+      const data = await customizeFields(body);
       applyResult(data, decision === 'apply' && data.applied === true);
     } catch (error) {
       handleError(error, t('onboardingFieldsAiDecisionFailed'));

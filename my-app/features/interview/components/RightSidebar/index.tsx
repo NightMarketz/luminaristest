@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Checkbox } from '@/components/ui';
-import { InterviewApiError, InterviewService } from '@/lib/services/interview.service';
+import { useFieldCustomization } from '../../hooks/useFieldCustomization';
 import { nonEmpty } from '@/lib/utils/nonEmpty';
 import type { CustomizeFieldsDtoInput } from '@/types/contracts/interview/CustomizeFields.dto.gen';
 import { ITable, ITableField, RightSidebarProps, InteractionMode } from '../../types/RightSidebarTypes';
@@ -36,6 +36,7 @@ function manualIssues(body: Record<string, unknown>): Array<{ name: string; reas
  */
 function RightSidebar({ selectedTable, isVisible, sessionId, onUpdateTable, onSessionLost }: RightSidebarProps) {
   const { t } = useTranslation('common');
+  const { customizeFields, errorBody } = useFieldCustomization();
   const [tableData, setTableData] = useState<ITable | null>(selectedTable);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveMessage, setSaveMessage] = useState<string>("");
@@ -135,7 +136,7 @@ function RightSidebar({ selectedTable, isVisible, sessionId, onUpdateTable, onSe
 
   /** Item 10: ramifica pelo `code` do corpo; a edição local fica na tela para o usuário corrigir. */
   const saveErrorMessage = (error: unknown): string | null => {
-    const body = error instanceof InterviewApiError ? error.body : {};
+    const body = errorBody(error);
     if (body.code === 'INTERVIEW_SESSION_NOT_FOUND') {
       onSessionLost?.();
       return t('onboardingFieldsAiSessionLost');
@@ -170,7 +171,7 @@ function RightSidebar({ selectedTable, isVisible, sessionId, onUpdateTable, onSe
       const body: CustomizeFieldsDtoInput = sensitiveNames.length > 0 && acknowledged
         ? { kind: 'manual', sessionId, tableKey, changes, acknowledgeSensitive: true }
         : { kind: 'manual', sessionId, tableKey, changes };
-      const data = await InterviewService.customizeFields(body);
+      const data = await customizeFields(body);
       setTableData(data.table);
       onUpdateTable(data.table);
       setAcknowledged(false);
