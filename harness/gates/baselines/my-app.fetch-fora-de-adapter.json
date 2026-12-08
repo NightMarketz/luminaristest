@@ -1,0 +1,4 @@
+[
+  {"rule":{"name":"my-app:luminaris/fetch-fora-de-adapter"},"from":"my-app/lib/context/AuthContext.tsx","to":"#1"},
+  {"rule":{"name":"my-app:luminaris/fetch-fora-de-adapter"},"from":"my-app/lib/context/AuthContext.tsx","to":"#2"}
+]
