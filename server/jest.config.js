@@ -87,16 +87,15 @@ module.exports = {
     coverageDirectory: '<rootDir>/coverage',
     coverageReporters: ['text-summary', 'lcov'],
 
-    // Ratchet floor: set just below the current measured baseline (2026-06-26: 43.8% stmts /
-    // 29.0% branches / 38.5% funcs / 44.7% lines — after the feature test rollout Stages 1-5).
-    // It only FAILS the run if coverage REGRESSES below the floor. Raise these numbers as more
-    // coverage lands (dynamicTables, pipelines) so the gain never silently slips.
+    // Piso em ratchet: só sobe, até o inteiro do valor medido no CI, e o scripts/coverage-gate.js reprova piso menor
+    // que o da base. Medido em 04/12/2026 sobre os 7 shards (run 47256171995 da main): 86.11% statements,
+    // 75.46% branches, 88.12% funcs, 89.95% lines.
     coverageThreshold: {
         global: {
-            statements: 50,
-            branches: 36,
-            functions: 46,
-            lines: 51,
+            statements: 86,
+            branches: 75,
+            functions: 88,
+            lines: 89,
         },
     },
 };

@@ -79,8 +79,9 @@ jobs:
             FILES=$(git diff --no-renames --name-only HEAD^1 HEAD)
           fi
           printf '%s\n' "${FILES}"
-          # lacunas e heavy-slot leem harness/limits.json: mudança neles roda o job do harness.
-          HARNESS=$(printf '%s\n' "${FILES}" | grep -E '^(harness/|scripts/(lacunas|heavy-slot))' || true)
+          # lacunas e heavy-slot leem harness/limits.json; harness/criticos.ts lê o classe-risco (que usa o paralelo):
+          # mudança neles roda o job do harness.
+          HARNESS=$(printf '%s\n' "${FILES}" | grep -E '^(harness/|scripts/(lacunas|heavy-slot|classe-risco|paralelo))' || true)
           if [ -z "${FILES}" ] || [ -n "${HARNESS}" ]; then
             echo "harness=true" >> "$GITHUB_OUTPUT"
           else
@@ -307,8 +308,23 @@ jobs:
         with:
           pattern: coverage-*
           path: server/coverage-shards
+      # O piso é ratchet (BRIEF da linha determinística, fase E-2, item 6): em PR e merge_group o gate compara o
+      # coverageThreshold do checkout com o da ponta da base e reprova se desceu. Base ilegível falha, não pula.
       - name: Piso de cobertura (coverageThreshold.global do jest.config.js)
-        run: node scripts/coverage-gate.js coverage-shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -z "${BASE_REF}" ]; then
+            node scripts/coverage-gate.js coverage-shards
+          else
+            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+            node scripts/coverage-gate.js coverage-shards --base FETCH_HEAD
+          fi
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
   # reprovar (e não ficar "skipped" = pendente eterno) quando algum shard falha. "skipped" só
@@ -560,6 +576,13 @@ jobs:
       - name: Schemas em sincronia com o Zod
         run: npm run -w harness schemas:check
 
+      - name: Módulos críticos em sincronia com a régua de risco
+        run: node --import tsx harness/criticos.ts --check
+
+      - name: Testes dos gates
+        working-directory: harness
+        run: node --import tsx --test "gates/*.test.mjs"
+
   # Gate de escopo (BRIEF HARNESS, fase D, item 3): o diff do PR cabe no `write_set` do nó que o corpo declara em
   # `task_id:` e `spec_id:`. Sem as duas linhas o PR está fora do motor e o job sai 0 (BRIEF §4.10). O corpo é dado não
   # confiável: entra só por variável de ambiente. Nó e BRIEF saem da árvore da base, para o PR não alargar o próprio escopo.
@@ -602,6 +625,152 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
           node harness/gates/escopo.mjs --pr --base "$BASE_SHA" --repo-base "$RUNNER_TEMP/base"
+
+  # Ratchet das regras de código (BRIEF HARNESS, fase E-2, itens 1 a 3): o ESLint de cada lado contra o baseline de cada
+  # regra em `harness/gates/baselines/`. Roda em todo PR: mudança só de baseline sai com `code=false` e tem de ser julgada.
+  # Em PR e merge_group o baseline também é comparado com o da ponta da base: ele só encolhe (E2).
+  harness-ratchet:
+    name: Harness – ratchet das regras de código
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ratchet
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -z "${BASE_REF}" ]; then
+            node harness/gates/ratchet.mjs
+          else
+            git fetch --no-tags origin "refs/heads/${BASE_REF}"
+            echo "GATE_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+            node harness/gates/ratchet.mjs --base FETCH_HEAD
+          fi
+
+      # Codegen em sincronia (item 4): só deriva nova do openapi.json reprova; a antiga está no baseline.
+      - name: openapi.json em sincronia com o gerador
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${GATE_BASE:-}" ]; then
+            node harness/gates/openapi-sync.mjs --base "$GATE_BASE"
+          else
+            node harness/gates/openapi-sync.mjs
+          fi
+
+      # VCR com injeção de falha (item 10): só cobra adapter somado ou com código alterado.
+      - name: Adapters novos ou alterados têm gravação e falha injetada
+        if: ${{ !cancelled() && env.GATE_BASE != '' }}
+        run: node harness/gates/vcr-adapters.mjs --base "$GATE_BASE"
+
+      # Limites medidos sobre os últimos 30 PRs mergeados (item 3), em harness/gates/tamanho-diff.json.
+      # Só em pull_request: em merge_group o diff contra a main soma as entradas à frente na fila.
+      - name: Tamanho do diff
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && env.GATE_BASE != '' }}
+        run: node harness/gates/tamanho-diff.mjs --base "$GATE_BASE"
+
+  # Cobertura das linhas alteradas (item 7), sobre os mesmos artefatos dos 7 shards do server. O front ainda não gera
+  # cobertura no CI: as linhas dele saem como não medidas.
+  harness-diff-coverage:
+    name: Harness – cobertura das linhas alteradas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [changes, server-tests]
+    if: needs.changes.outputs.code == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage-shards
+
+      - name: Cobertura das linhas alteradas
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF}"
+          fi
+          git fetch --no-tags origin "refs/heads/${BASE_REF}"
+          node harness/gates/diff-coverage.mjs --base FETCH_HEAD --server coverage-shards
+
+  # Teste novo rodado 3 vezes com semente e relógio fixos (item 8). Sem teste novo, não instala nada.
+  harness-teste-novo:
+    name: Harness – teste novo 3 vezes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    env:
+      OPENAI_API_KEY: ci-dummy-openai-key
+      JWT_SECRET: ci-dummy-jwt-secret-0123456789abcdef
+      DATABASE_URL: file:./ci.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Listar testes novos
+        id: lista
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF}"
+          fi
+          git fetch --no-tags origin "refs/heads/${BASE_REF}"
+          echo "base=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          node harness/gates/teste-novo-3x.mjs --base FETCH_HEAD --listar | tee -a "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        if: steps.lista.outputs.tem == 'true'
+        run: npm ci
+
+      - name: Generate Prisma Client
+        if: steps.lista.outputs.server == 'true'
+        working-directory: server
+        run: npx prisma generate
+
+      - name: Rodar 3 vezes
+        if: steps.lista.outputs.tem == 'true'
+        run: node harness/gates/teste-novo-3x.mjs --base "${{ steps.lista.outputs.base }}"
 
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =
