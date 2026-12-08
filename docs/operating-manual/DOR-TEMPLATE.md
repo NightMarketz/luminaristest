@@ -14,10 +14,12 @@ Para conferir, compare o commit que criou cada arquivo: `git log origin/main --d
 
 ## Regras do gate de entrada
 
-1. **Formato obrigatório (`Dado / Quando / Então`):** todo BRIEF ou spec de feature nova dentro do alcance acima deve conter a seção `## Critérios de aceite (DoR)` com **no mínimo 3 cenários** verificáveis (incluindo pelo menos 1 caminho de erro/borda).
-2. **Sem código antes do DoR:** se o BRIEF/spec alvo, dentro do alcance, não contiver os critérios `Dado / Quando / Então` preenchidos (ou trouxer placeholders), a sessão de implementação **para antes de gerar código** e solicita o preenchimento do DoR.
-3. **Vínculo com o Definition of Done (DoD):** cada critério `Dado / Quando / Então` deve apontar a camada de verificação correspondente em [`TESTES.md`](TESTES.md) (`unit`, `integration`, `acceptance`, `vitest` ou `runbook-tela`). Fluxos ponta a ponta HTTP + banco entram em `*.acceptance.test.ts`, do projeto Jest e do job `acceptance` (entram pelo PR #1539). Enquanto `server/jest.config.js` não tiver o projeto `acceptance`, use `*.integration.test.ts`: um `*.acceptance.test.ts` cairia no projeto `unit`.
-4. **Verificação adversarial:** o [`.claude/agents/revisor-independente.md`](../../.claude/agents/revisor-independente.md) confere a presença de pelo menos 3 critérios `Dado / Quando / Então` no passo 1 (antes de abrir o diff) e reprova PR de feature nova, dentro do alcance, sem DoR válido.
+1. **Formato obrigatório (pelo tipo de comportamento):** todo BRIEF ou spec de feature nova dentro do alcance acima deve conter a seção `## Critérios de aceite (DoR)` com **no mínimo 3 critérios** verificáveis (incluindo pelo menos 1 caminho de erro/borda). O formato segue o comportamento:
+   - **`Dado / Quando / Então`:** regra de negócio, fluxo condicional e máquina de estado.
+   - **Checklist binário:** tela, validação, CRUD e restrição técnica. Cada item é um comportamento observável que passa ou falha, sem palavra vaga (*rápido, seguro, intuitivo*) sem número ou referência.
+2. **Sem código antes do DoR:** se o BRIEF/spec alvo, dentro do alcance, não contiver os critérios preenchidos no formato da regra 1 (ou trouxer placeholders), a sessão de implementação **para antes de gerar código** e solicita o preenchimento do DoR.
+3. **Vínculo com o Definition of Done (DoD):** cada critério, cenário ou item de checklist, deve apontar a camada de verificação correspondente em [`TESTES.md`](TESTES.md) (`unit`, `integration`, `acceptance`, `vitest` ou `runbook-tela`). Fluxos ponta a ponta HTTP + banco entram em `*.acceptance.test.ts`, do projeto Jest e do job `acceptance` (entram pelo PR #1539). Enquanto `server/jest.config.js` não tiver o projeto `acceptance`, use `*.integration.test.ts`: um `*.acceptance.test.ts` cairia no projeto `unit`.
+4. **Verificação adversarial:** o [`.claude/agents/revisor-independente.md`](../../.claude/agents/revisor-independente.md) confere a presença de pelo menos 3 critérios no formato da regra 1 no passo 1 (antes de abrir o diff) e reprova PR de feature nova, dentro do alcance, sem DoR válido.
 
 ---
 
@@ -31,6 +33,11 @@ Para conferir, compare o commit que criou cada arquivo: `git log origin/main --d
 1. **Dado** [estado inicial / pré-condição concreta], **quando** [ação / chamada / evento], **então** [resultado observável e mensurável] — *Verificação:* [`*.acceptance.test.ts` (regra 3) | `*.integration.test.ts` | `*.test.ts` | `vitest`]
 2. **Dado** [estado inicial], **quando** [ação], **então** [resultado observável] — *Verificação:* [...]
 3. **Dado** [entrada inválida / condição de borda ou concorrência], **quando** [ação], **então** [erro tipado / recusa sem efeito colateral] — *Verificação:* [...]
+
+<!-- Tela, validação, CRUD ou restrição técnica: use checklist no lugar dos cenários acima. -->
+- [ ] [comportamento observável que passa ou falha] — *Verificação:* [...]
+- [ ] [...] — *Verificação:* [...]
+- [ ] [entrada inválida ou borda: o que é recusado e o que o usuário vê] — *Verificação:* [...]
 
 ## Fora de escopo
 - [O que deliberadamente não será alterado nesta tarefa]

@@ -2,7 +2,7 @@
 id: "GOV-AUDITORIA-LACUNAS"
 tipo: "plataforma"
 dominio: "plataforma"
-titulo: "Fechamento das lacunas de auditoria: DoR (Dado/Quando/Então), job acceptance no CI, catálogo declarativo de alertas e auto-healing pós-M2"
+titulo: "Fechamento das lacunas de auditoria: DoR (Dado/Quando/Então ou checklist binário), job acceptance no CI, catálogo declarativo de alertas e auto-healing pós-M2"
 estado: "inflight"
 estado_detalhe: "07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]"
 depende_de: ["[[OBS]]?", "[[M2]]?"]
@@ -28,7 +28,7 @@ A auditoria objetiva de 15 itens do repositório classificou o projeto no estág
 
 ## Critérios de aceite (DoR)
 
-1. **Dado** um novo incremento de feature sendo preparado ou revisado no repositório, **quando** a `sessao-planejamento`, a `sessao-feature` ou o `revisor-independente` avaliarem o BRIEF/spec, **então** exigem a seção `Critérios de aceite (DoR)` com no mínimo 3 cenários no formato `Dado / Quando / Então` conforme [`DOR-TEMPLATE.md`](../../operating-manual/DOR-TEMPLATE.md), preservando exceção explícita para `sessao-correcao` com teste-guarda vermelho — *Verificação:* `node .claude/skills/skill-audit/skill-audit.mjs run` e `node scripts/plano-vault.mjs check`.
+1. **Dado** um novo incremento de feature sendo preparado ou revisado no repositório, **quando** a `sessao-planejamento`, a `sessao-feature` ou o `revisor-independente` avaliarem o BRIEF/spec, **então** exigem a seção `Critérios de aceite (DoR)` com no mínimo 3 critérios, em `Dado / Quando / Então` ou checklist binário conforme o comportamento, segundo [`DOR-TEMPLATE.md`](../../operating-manual/DOR-TEMPLATE.md), preservando exceção explícita para `sessao-correcao` com teste-guarda vermelho — *Verificação:* `node .claude/skills/skill-audit/skill-audit.mjs run` e `node scripts/plano-vault.mjs check`.
 2. **Dado** um PR com mudança de código (`changes.outputs.code == 'true'`) submetido ao GitHub Actions, **quando** o workflow `.github/workflows/ci.yml` executar, **então** um job explícito `acceptance` roda os testes do projeto Jest `acceptance` (`*.acceptance.test.ts` e `*.e2e.integration.test.ts`) separadamente de `unit` e `integration`, publica o shard `coverage-acceptance` para `server-coverage` (`COVERAGE_SHARDS=8`) e bloqueia o check agregador `Server – typecheck & test` em caso de falha — *Verificação:* `npx jest --selectProjects acceptance --listTests` e `node --test scripts/test-scope-guard.test.mjs`.
 3. **Dado** o conjunto de fontes em `AlertPayload['source']` de `server/src/lib/alertWebhook.ts`, **quando** todas as 14 fontes estiverem declaradas em `server/src/config/alertRules.json` e documentadas em `docs/observability/ALERTAS.md`, **então** o schema Zod em `alertRules.ts` valida sem erro e `alertRulesParity.test.ts` passa — *Verificação:* `alertRulesParity.test.ts` (`unit`).
 4. **Dado** a adição de uma nova `source` em `AlertPayload` sem a entrada correspondente em `server/src/config/alertRules.json` ou em `docs/observability/ALERTAS.md`, **quando** a suíte unitária rodar `alertRulesParity.test.ts`, **então** o teste falha (vermelho) apontando explicitamente a fonte não catalogada — *Verificação:* prova negativa em `alertRulesParity.test.ts`.
