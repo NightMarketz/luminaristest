@@ -805,6 +805,26 @@ test('M4: correção sobre lacuna que já gastou as 3 sessões não vai ao dono 
   assert.equal(registro(dir, l.id).despachos, 7);
 });
 
+test('M4: sessão cujo nome começa por "correção " é despacho a sessão — o que faz a correção é o estado em-pr, não o texto', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-72));
+  const abrir = (i, h) => tomar(l.id, linhaT3(`correção ${l.id} tentativa ${i}`), dir, horas(h));
+  for (const [i, h] of [[1, -60], [2, -58], [3, -56]]) { abrir(i, h); soltar(l.id, dir, horas(h + 1)); }
+  assert.equal(sessoesDe(registro(dir, l.id)), 3);
+  assert.throws(() => abrir(4, -54), recusa(4, /teto de tentativas/));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 3]);
+  // a base do teto lê o mesmo predicado: devolvida pelo dono, cabem 3 sessões e a 4ª para de novo
+  mudar(l.id, { estado: 'aberta', destino: 'dono: pode tentar de novo' }, dir, horas(-52));
+  for (const [i, h] of [[5, -50], [6, -48], [7, -46]]) { abrir(i, h); soltar(l.id, dir, horas(h + 1)); }
+  assert.throws(() => abrir(8, -44), recusa(4, /teto de tentativas/));
+  // regravar o destino da própria posse com o texto da marca não é outro despacho nem derruba a posse
+  const v = adicionar({ ...base, local: 'v.ts:1' }, dir, horas(-72));
+  const { posse } = tomar(v.id, linhaT3('correção X'), dir, horas(-2));
+  mudar(v.id, { estado: 'em-sessao', destino: 't3/linha: correção X · rodando', sessao: 'correção X' }, dir, horas(-1));
+  assert.equal(despachosDe(registro(dir, v.id)), 1);
+  assert.equal(posseDe(registro(dir, v.id), dir, T0)?.desde, posse.desde);
+});
+
 test('M4 compatibilidade: sem o campo, despachos vem do histórico; despacho de cópia antiga (que não mexe no campo) também conta', () => {
   const dir = nova();
   const l = adicionar(base, dir, horas(-72));

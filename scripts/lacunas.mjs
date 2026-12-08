@@ -330,9 +330,11 @@ export class Recusa extends Error {
 }
 
 const RE_CORRECAO = /^(desktop|t3)\/[^:/\s]+: correção /;
+// A marca de correção só existe sobre `em-pr`: em `em-sessao`, "correção …" é o nome livre que a sessão deu a si mesma.
+const ehCorrecao = (h) => h.estado === 'em-pr' && RE_CORRECAO.test(String(h.destino ?? ''));
 // Entrada do histórico que é um despacho a sessão: transição para `em-sessao`, ou marca de correção sobre `em-pr`
 // (D-2026-12-02 §1.4). Devolução, `soltar` e regravação de destino não são: o destino delas não começa pela marca.
-const ehDespacho = (h) => (h.estado === 'em-sessao' && !h.semTransicao) || RE_CORRECAO.test(String(h.destino ?? ''));
+const ehDespacho = (h) => (h.estado === 'em-sessao' && !h.semTransicao) || ehCorrecao(h);
 // O contador (M4) é o campo `despachos`, que só o `tomar` incrementa. Registro antigo não traz o campo, e cópia antiga
 // do script despacha sem mexer nele: por isso vale o maior entre o campo e o que o histórico mostra.
 export const despachosDe = (l) => Math.max(Number.isInteger(l.despachos) && l.despachos > 0 ? l.despachos : 0,
@@ -340,7 +342,7 @@ export const despachosDe = (l) => Math.max(Number.isInteger(l.despachos) && l.de
 const DESTINO_TETO = `teto de tentativas (${TETO_DESPACHOS}):`;
 // Correção sobre PR que já existe conta no teto de 3 do PR (rotina "Correção de PR"), não no teto da lacuna (dono, 04/12,
 // pergunta 7 da D-2026-12-03). O teto da lacuna conta só os despachos a sessão: o total menos as marcas de correção.
-const correcoesAte = (l, fim) => (l.historico ?? []).slice(0, fim).filter((h) => RE_CORRECAO.test(String(h.destino ?? ''))).length;
+const correcoesAte = (l, fim) => (l.historico ?? []).slice(0, fim).filter(ehCorrecao).length;
 export const sessoesDe = (l) => Math.max(0, despachosDe(l) - correcoesAte(l, Infinity));
 // `tetoBase` é gravado em despachos (total). Em sessões, desconta as correções feitas até a ida ao dono pelo teto.
 const baseSessoes = (l) => {
