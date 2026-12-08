@@ -184,7 +184,7 @@
       "metricName": null,
       "severity": "critical",
       "emitters": ["server/src/server.ts"],
-      "trigger": "Exceção síncrona/assíncrona não capturada no processo Node.js (process.on('uncaughtException')), seguida de gracefulShutdown com exitCode=1.",
+      "trigger": "Exceção não capturada no processo Node.js (process.on('uncaughtException')), seguida de gracefulShutdown com exitCode=1. Promise rejeitada sem tratamento (unhandledRejection) não dispara este alerta: o servidor só registra process.unhandled_rejection no log e continua.",
       "expectedAction": "Ler imediatamente errors-YYYY-MM-DD.ndjson, confirmar reinício do container (restart: unless-stopped) e, se introduzido por deploy recente, avaliar rollback ao backup pré-migração (RUNBOOK-M2-DEPLOY-SMOKE.md).",
       "autoHealEligible": false
     },
