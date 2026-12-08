@@ -40,6 +40,14 @@ COPY --from=builder --chown=node:node /app/server/generated ./generated
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/server/package.json ./package.json
 
+# Migração (etapa separada, ADR-M2 §2 decisão 4): `scripts/migrate-deploy.mjs` roda DENTRO desta imagem pelo deploy.mjs
+# (`docker compose run … node /app/scripts/migrate-deploy.mjs`), faz o backup do banco e depois `prisma migrate deploy`.
+# Precisa do schema, das migrações e do CLI do prisma (dependência de produção, mantida pelo npm prune).
+COPY --from=builder --chown=node:node /app/server/prisma/schema.prisma ./prisma/schema.prisma
+COPY --from=builder --chown=node:node /app/server/prisma/migrations ./prisma/migrations
+COPY --chown=node:node scripts/migrate-deploy.mjs ./scripts/migrate-deploy.mjs
+ENV LUMINARIS_SERVER_DIR=/app
+
 EXPOSE 3001
 
 # BRD F-03.4: o servidor não sobe sem NODE_ENV; a imagem é a de deploy.

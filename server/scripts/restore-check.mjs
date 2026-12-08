@@ -18,7 +18,7 @@
 // Saídas: 0 OK, 1 falha de integridade/RPO/RTO/contagem, 2 uso inválido.
 
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -27,6 +27,9 @@ import { createRequire } from 'node:module';
 
 const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
+
+// Mesmo conjunto de tabelas-sentinela do db-backup.mjs (SENTINEL_TABLES).
+const REQUIRED_SENTINELS = ['journal_entries', 'users', 'units', 'accounting_bindings'];
 
 const args = process.argv.slice(2);
 const hasFlag = (name) => args.includes(`--${name}`);
@@ -140,6 +143,13 @@ try {
     throw new Error('manifesto inválido: faltam campos files.db.filename/sha256');
   }
 
+  // Mesmo conjunto que server/scripts/db-backup.mjs (SENTINEL_TABLES). Manifesto sem essas contagens
+  // não prova que o backup é do banco da aplicação — um banco vazio passaria sem elas.
+  const ausentesNoManifesto = REQUIRED_SENTINELS.filter((t) => !(t in (manifest.sentinels ?? {})));
+  if (ausentesNoManifesto.length > 0) {
+    failures.push(`manifesto sem sentinelas obrigatórias: ${ausentesNoManifesto.join(', ')}`);
+  }
+
   const createdMs = Date.parse(manifest.created_at);
   if (Number.isNaN(createdMs)) {
     failures.push('created_at inválido no manifesto');
@@ -155,6 +165,10 @@ try {
   const srcDb = join(backupDir, manifest.files.db.filename);
   if (!existsSync(srcDb)) {
     throw new Error(`arquivo db ausente: ${srcDb}`);
+  }
+
+  if (statSync(srcDb).size === 0) {
+    failures.push(`backup ${manifest.files.db.filename} tem 0 byte (vazio)`);
   }
 
   const actualDbSha = sha256File(srcDb);
