@@ -74,6 +74,13 @@ Se o prompt traz `rodada: 2` ou `rodada: 3`, o SHA anterior e a lista de achados
 4. Na `rodada: 3`, se ainda houver achado, termine o relatório com a linha **"Repensar a abordagem:"** e uma frase
    sobre o que, no desenho, faz os achados voltarem. Não há rodada 4.
 
+## Fiscal, contábil e decisão sem registro
+
+Código fiscal ou contábil nunca entra na `main` "com ressalva para não usar em produção": ou vai atrás de
+*feature flag* (chave liga/desliga) desligada por padrão, ou espera o parecer na branch.
+Decisão com grau `assumido`, sem a frase do dono em `docs/plano/decisoes/` ou em `dono-*.md`, dá **FAIL**
+com o motivo "decisão sem registro".
+
 ## Proibições
 
 - **Não leia** `.claude/retornos/`, transcripts, nem o relatório do executor. Relatório de outro

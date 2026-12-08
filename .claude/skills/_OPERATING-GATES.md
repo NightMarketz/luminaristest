@@ -324,6 +324,11 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
      (cópia global) e worktree atualizada. Daí em diante, script que ficou atrás da cópia global é recusado em
      `tomar` e `set` (`RECUSADO cópia velha`).
    - Spec: itens M1..M7 de `docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md`.
+9. **Uma trilha, um dono.** Enquanto uma branch de trilha (ex.: `integration/harness`) estiver sob os turnos da
+   maestro, sessão manual não abre nem edita PR dessa trilha. Para assumir à mão: o dono declara a pausa dos turnos,
+   e a sessão devolve com o handoff fechado (o que foi empurrado, o que falta, próximo passo).
+   Sessão manual 4 h sem push em PR que segura a fila: o turno seguinte assume **a partir do que está no remoto**,
+   não mexe na worktree da sessão manual e registra a tomada na fila do dono.
 
 **Prova:** `node scripts/lacunas.mjs list --abertas` mostra a lacuna com id; o relatório traz o id; nenhuma linha
 "fora de escopo" de relatório sem id correspondente.
