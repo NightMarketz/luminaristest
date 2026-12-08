@@ -586,18 +586,27 @@ jobs:
   # Gate de escopo (BRIEF HARNESS, fase D, item 3): o diff do PR cabe no `write_set` do nó que o corpo declara em
   # `task_id:` e `spec_id:`. Sem as duas linhas o PR está fora do motor e o job sai 0 (BRIEF §4.10). O corpo é dado não
   # confiável: entra só por variável de ambiente. Nó e BRIEF saem da árvore da base, para o PR não alargar o próprio escopo.
+  # Em `merge_group` o GitHub não envia payload/body de PR (cada PR já passou neste gate em `pull_request` antes da fila);
+  # reporta sucesso rápido para não travar a Merge Queue em "Expected" se listado como check obrigatório.
   harness-escopo:
     name: Harness – gate de escopo do PR
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Merge queue pass-through
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "merge_group: escopo do PR validado no evento pull_request antes da fila."
+
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
       - name: Setup Node
+        if: github.event_name == 'pull_request'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -605,9 +614,11 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies
+        if: github.event_name == 'pull_request'
         run: npm ci
 
       - name: Escopo do diff
+        if: github.event_name == 'pull_request'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

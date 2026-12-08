@@ -89,6 +89,17 @@ async function tarefaDoEnvelopeGravado(repo: string): Promise<{ task_id: unknown
 }
 
 /**
+ * Recusa (guarda, código 3) quando alguma variável de `TROCAM_A_ORIGEM` está definida; a regra e os limites estão no
+ * comentário de `gravarEnvelope`, que a chama antes de ler ou gravar.
+ */
+export function exigirOrigemPadrao(trocadas: readonly string[]): void {
+  if (trocadas.length) {
+    throw guarda(`envelope --gravar só grava com estado, caixa e repositório do lugar padrão da worktree; `
+      + `definida(s): ${trocadas.join(', ')}. Rode sem ela(s); nada foi lido nem gravado`);
+  }
+}
+
+/**
  * Grava o envelope na raiz da worktree em que o comando rodou, onde o hook de pré-uso o lê. Quem pede é a própria sessão,
  * como 1º passo (L-20261204-010224-649b, opção a): o `despacho` roda antes de a worktree dela existir. Por isso não troca
  * o envelope de outra `task_id`: a sessão não alarga o próprio escopo pedindo o de outra tarefa. A guarda depende do hook,
@@ -102,13 +113,6 @@ async function tarefaDoEnvelopeGravado(repo: string): Promise<{ task_id: unknown
  * (`<git-common-dir>/harness`), importa o motor e monta o `Ambiente` à mão, ou põe um `git` falso na frente do `PATH`
  * (o motor chama `git` pelo nome). A proteção de verdade é a regra fora do alcance da sessão (L-20261204-171020-3cdc).
  */
-export function exigirOrigemPadrao(trocadas: readonly string[]): void {
-  if (trocadas.length) {
-    throw guarda(`envelope --gravar só grava com estado, caixa e repositório do lugar padrão da worktree; `
-      + `definida(s): ${trocadas.join(', ')}. Rode sem ela(s); nada foi lido nem gravado`);
-  }
-}
-
 export async function gravarEnvelope(amb: Ambiente, envelope: InputEnvelope): Promise<string> {
   exigirOrigemPadrao(amb.origemTrocada);
   const destino = join(amb.repo, '.harness', 'entrada.json');

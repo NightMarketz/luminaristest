@@ -116,7 +116,9 @@ test('--gravar escreve o envelope onde o hook lê, e o hook passa a aplicar allo
   assert.equal(escreve('.harness/saida/1.json'), null);
   assert.match(escreve('server/src/a.ts') ?? '', /fora de allowed_paths do papel implementador/);
   assert.equal(shell('git status'), null);
-  assert.match(shell('ls') ?? '', /allowlist de shell do papel implementador/);
+  // `ls` entrou na allowlist do implementador no 58ef (L-20261204-013308-58ef); `make` continua fora dela
+  assert.equal(shell('ls'), null);
+  assert.match(shell('make build') ?? '', /allowlist de shell do papel implementador/);
   for (const ferramenta of ['Write', 'Edit', 'MultiEdit']) {
     assert.match(usar(ferramenta, { file_path: '.harness/entrada.json' }) ?? '', /a sessão não escreve nele/, ferramenta);
   }
