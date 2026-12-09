@@ -1,0 +1,56 @@
+# Listener de merge do PR verde (sem IA). Texto de referência: docs/adr/PRE-ADR-LISTENER-MERGE-VERDE.md.
+#
+# Entrega DESLIGADA: o job só roda com a variável de repositório MERGE_LISTENER_ON = 'true'. Ligado, ainda fica em
+# dry-run (decide e registra, sem rotular nem mergear) até MERGE_LISTENER_DRY_RUN = 'false'. Quem liga é o dono, depois
+# de ratificar os forks F-LMV-1..6 e de emendar a §3-B de D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.
+#
+# Segurança: `workflow_run` e `schedule` rodam sempre a partir da branch padrão. Este workflow NÃO faz checkout do ramo do
+# PR e não executa nada dele: só lê o PR pela API e roda o scripts/classe-risco.mjs da main.
+name: Merge listener
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    - cron: '*/10 * * * *' # rede de segurança: o evento acima pode não chegar
+  workflow_dispatch:
+
+# Escrita só aqui: enfileirar na merge queue e rotular o PR enfileirado.
+permissions:
+  contents: write
+  pull-requests: write
+
+# Uma execução por vez: duas leem o mesmo estado e duplicariam a contagem do dia. Não cancela a que está rodando.
+concurrency:
+  group: merge-listener
+  cancel-in-progress: false
+
+jobs:
+  listener:
+    name: Merge listener
+    if: ${{ vars.MERGE_LISTENER_ON == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      MERGE_LISTENER_ON: ${{ vars.MERGE_LISTENER_ON }}
+      MERGE_LISTENER_DRY_RUN: ${{ vars.MERGE_LISTENER_DRY_RUN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Avaliar e enfileirar o verde
+        run: node scripts/merge-listener.mjs --ledger merge-listener.jsonl
+      - name: Guardar o registro
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: merge-listener-${{ github.run_id }}
+          path: merge-listener.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
