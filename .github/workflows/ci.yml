@@ -672,6 +672,46 @@ jobs:
           advanced-security: false
           inputs: .github/workflows
 
+  # Desliga o auto-merge que ESTE fluxo armou quando um push seguinte deixa o PR com `doc_only != 'true'`
+  # (ex.: commit 1 só em `docs/`, commit 2 em `.claude/skills/` ou `server/src/`). O auto-merge armado em
+  # `doc-only-automerge` sobrevive a pushes e entraria na fila sem o dono quando o CI completo passasse. Só
+  # desliga o que foi armado pelo `github-actions`: auto-merge ligado por pessoa não é tocado.
+  doc-only-disable-automerge:
+    name: Doc-only – disable auto-merge (PR deixou de ser só documento)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [doc-only]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.doc-only.outputs.doc_only != 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Disable auto-merge armed by the doc-only flow
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          ENABLER=$(gh pr view "${PR_NUMBER}" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')
+          case "${ENABLER}" in
+            github-actions|app/github-actions|github-actions\[bot\])
+              gh pr merge "${PR_NUMBER}" --disable-auto
+              echo "Auto-merge desligado no PR #${PR_NUMBER}: o push deixou de ser doc-only (armado por ${ENABLER})."
+              ;;
+            "")
+              echo "Sem auto-merge ativo no PR #${PR_NUMBER}."
+              ;;
+            *)
+              echo "Auto-merge do PR #${PR_NUMBER} foi ligado por ${ENABLER}, não pelo fluxo doc-only: mantido."
+              ;;
+          esac
+
   # Liga auto-merge / enfileira na merge queue da main exclusivamente para PRs `doc_only=true`
   # fora de draft, do próprio repositório, após `governance-presence` (plano-vault + DoR) e `server`
   # passarem. PRs em faixa do CODEOWNERS (`.claude/**`, `CLAUDE.md`, `.github/**`, `scripts/**`,
