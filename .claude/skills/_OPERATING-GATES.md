@@ -282,8 +282,12 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    `--pr` o script recusa); no merge, `lacunas.mjs sincronizar` resolve o que o PR tocou. Parada é tempo no estado atual
    (`aberta` 3 d, `em-sessao` 2 d, `com-dono` 3 d, `em-pr` 7 d): `list --paradas` lista e o resumo do dia dá o motivo.
 7. **Teto de tentativas e de sessões** (dono, 02/12/2026, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE`). Uma lacuna recebe no
-   máximo **3 despachos** a sessão (o primeiro e duas correções). **Quem conta é o script:** cada `tomar` do item 8
-   (com ou sem `--correcao`) soma 1 no campo `despachos`, que `show <id>` e `list --json` imprimem; em registro antigo,
+   máximo **3 despachos a sessão**. A correção sobre PR que já existe (`tomar --correcao`) **não entra nesse teto**: ela
+   conta só no teto de 3 tentativas do PR, da rotina "Correção de PR" (dono, 04/12/2026, pergunta 7 da
+   `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO`; o `tomar --correcao` nunca manda a lacuna a `com-dono` pelo teto, da
+   v11 do script em diante). **Quem conta é o script:** cada `tomar` do item 8
+   (com ou sem `--correcao`) soma 1 no campo `despachos`, que `show <id>` e `list --json` imprimem; o teto compara os
+   despachos a sessão, que são esse total menos as marcas de correção do `historico`; em registro antigo,
    sem o campo, o número vem do `historico` (entradas `em-sessao` sem `semTransicao`, mais as marcas de correção, cujo
    destino **começa** por `<ferramenta>/<rotina>: correção`). `soltar`, `set` e a devolução por posse vencida não somam
    nem zeram: a sessão que morreu já está contada. Pedido de 4º despacho **não abre sessão**: o `tomar` sai com
@@ -297,7 +301,8 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    mantém um item por dia na fila do dono. Gasto em dinheiro é **medido, não teto**: nada o lê na hora do despacho.
    **A correção de PR conta nas 8** (03/12/2026, `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO` §4.2): a rotina
    "Correção de PR" toma a lacuna do PR com `--rotina linha --correcao`; tentativa sem lacuna soma pelo bloco em
-   `turno/correcao-<hoje>.md`. O teto de 3 tentativas do PR vale junto do de 3 despachos da lacuna: para o primeiro.
+   `turno/correcao-<hoje>.md`. O teto da correção é só o de 3 tentativas do PR (pergunta 7 da D-2026-12-03, respondida
+   em 04/12 contra a recomendação de parar no primeiro dos dois tetos).
 8. **Uma lacuna, uma sessão: posse com prazo de 12 h** (mesma decisão). Vale por lacuna, para qualquer ferramenta e
    qualquer rotina (Desktop, T3, Maestro, Linha, sessão do dono).
    - **Tomar antes de abrir:** `node scripts/lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina <rotina>

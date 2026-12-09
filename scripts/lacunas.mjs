@@ -41,8 +41,9 @@
 //        posse viva de outro: sai com 3 e "RECUSADO posse viva: <ferramenta>/<rotina>: <sessão> desde <ISO>". Abra a sessão
 //        só depois do 0. Sem --correcao: aberta → em-sessao. Com --correcao: a lacuna segue em-pr e ganha dono (correção
 //        sobre PR que já existe). A corrida entre duas rotinas se decide na criação da trava <id>.<n>.posse, na pasta da caixa.
-//        Só o `tomar` conta despacho (campo `despachos`, que `show` e `list --json` imprimem). Teto de 3: o 4º pedido não
-//        abre sessão, sai com 4 e "RECUSADO teto de tentativas (3): <id> → com-dono", e a lacuna vai a com-dono com o
+//        Só o `tomar` conta despacho (campo `despachos`, que `show` e `list --json` imprimem). Teto de 3 despachos a SESSÃO
+//        (a correção com --correcao conta no `despachos`, mas só no teto do PR, da rotina: dono, 04/12, pergunta 7 da
+//        D-2026-12-03; --correcao nunca manda a lacuna a com-dono pelo teto). O 4º pedido de sessão não abre sessão, sai com 4 e "RECUSADO teto de tentativas (3): <id> → com-dono", e a lacuna vai a com-dono com o
 //        destino "teto de tentativas (3): …"; o dono devolve com `set <id> --estado aberta` e a conta de 3 recomeça)
 //   node scripts/lacunas.mjs soltar <id>   (a sessão não abriu, ou terminou sem PR: em-sessao volta a aberta; em correção,
 //        só a marca sai. Sempre sai com 0. A tentativa continua contando)
@@ -85,7 +86,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 10;
+export const VERSAO = 11;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -329,14 +330,26 @@ export class Recusa extends Error {
 }
 
 const RE_CORRECAO = /^(desktop|t3)\/[^:/\s]+: correção /;
+// A marca de correção só existe sobre `em-pr`: em `em-sessao`, "correção …" é o nome livre que a sessão deu a si mesma.
+const ehCorrecao = (h) => h.estado === 'em-pr' && RE_CORRECAO.test(String(h.destino ?? ''));
 // Entrada do histórico que é um despacho a sessão: transição para `em-sessao`, ou marca de correção sobre `em-pr`
 // (D-2026-12-02 §1.4). Devolução, `soltar` e regravação de destino não são: o destino delas não começa pela marca.
-const ehDespacho = (h) => (h.estado === 'em-sessao' && !h.semTransicao) || RE_CORRECAO.test(String(h.destino ?? ''));
+const ehDespacho = (h) => (h.estado === 'em-sessao' && !h.semTransicao) || ehCorrecao(h);
 // O contador (M4) é o campo `despachos`, que só o `tomar` incrementa. Registro antigo não traz o campo, e cópia antiga
 // do script despacha sem mexer nele: por isso vale o maior entre o campo e o que o histórico mostra.
 export const despachosDe = (l) => Math.max(Number.isInteger(l.despachos) && l.despachos > 0 ? l.despachos : 0,
   (l.historico ?? []).filter(ehDespacho).length);
 const DESTINO_TETO = `teto de tentativas (${TETO_DESPACHOS}):`;
+// Correção sobre PR que já existe conta no teto de 3 do PR (rotina "Correção de PR"), não no teto da lacuna (dono, 04/12,
+// pergunta 7 da D-2026-12-03). O teto da lacuna conta só os despachos a sessão: o total menos as marcas de correção.
+const correcoesAte = (l, fim) => (l.historico ?? []).slice(0, fim).filter(ehCorrecao).length;
+export const sessoesDe = (l) => Math.max(0, despachosDe(l) - correcoesAte(l, Infinity));
+// `tetoBase` é gravado em despachos (total). Em sessões, desconta as correções feitas até a ida ao dono pelo teto.
+const baseSessoes = (l) => {
+  if (!l.tetoBase) return 0;
+  const i = (l.historico ?? []).findLastIndex((h) => h.estado === 'com-dono' && String(h.destino ?? '').startsWith(DESTINO_TETO));
+  return Math.max(0, l.tetoBase - correcoesAte(l, i < 0 ? Infinity : i));
+};
 const recusaTeto = (id) => new Recusa(4, `RECUSADO teto de tentativas (${TETO_DESPACHOS}): ${id} → com-dono`);
 
 function apagarTravas(dir, id, { abaixoDe = Infinity } = {}) {
@@ -391,12 +404,14 @@ export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {},
         ? 'sessão nova só sobre aberta (ou em-sessao com posse vencida); correção sobre PR que já existe usa --correcao'
         : '--correcao só sobre em-pr'}`);
     }
-    // Teto (D-2026-12-02 §1.1): a lacuna recebe 3 despachos; o 4º pedido não abre sessão e manda a lacuna ao dono.
-    // `tetoBase` guarda quantos despachos havia quando ela foi ao dono: se ele a devolver à fila, a conta de 3 recomeça dali.
+    // Teto (D-2026-12-02 §1.1): a lacuna recebe 3 despachos a sessão; o 4º pedido não abre sessão e manda a lacuna ao
+    // dono. `tetoBase` guarda quantos despachos havia quando ela foi ao dono: se ele a devolver à fila, a conta de 3
+    // recomeça dali. A correção (--correcao) não passa por aqui: o teto dela é o do PR (pergunta 7 da D-2026-12-03).
     const feitos = despachosDe(l);
-    if (feitos - (l.tetoBase ?? 0) >= TETO_DESPACHOS) {
+    const sessoes = sessoesDe(l);
+    if (modo === 'sessao' && sessoes - baseSessoes(l) >= TETO_DESPACHOS) {
       l.estado = 'com-dono';
-      l.destino = `${DESTINO_TETO} ${feitos} despachos sem fechar a lacuna; replanejar com o planejador`;
+      l.destino = `${DESTINO_TETO} ${sessoes - baseSessoes(l)} despachos a sessão sem fechar a lacuna; replanejar com o planejador`;
       l.historico.push({ em: agora.toISOString(), estado: 'com-dono', destino: l.destino, ...(l.pr ? { pr: l.pr } : {}) });
       l.despachos = feitos; l.tetoBase = feitos;
       delete l.posse;
