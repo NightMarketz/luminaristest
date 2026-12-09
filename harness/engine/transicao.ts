@@ -9,7 +9,7 @@ import { ErroDoMotor, guarda, infra, uso } from './erros.ts';
 import { conferirEscopo } from './escopo.ts';
 import { lerTrilha, ultimaLinha } from './auditoria.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
-import { avaliar, type Fatos, linhasDe, repetida } from './maquina.ts';
+import { type Avaliacao, avaliar, type Fatos, linhasDe, repetida } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { lerSpec, temForkPendente, writeSetEfetivo } from './no.ts';
 import { primeiraLinha } from './processo.ts';
@@ -171,20 +171,23 @@ export const COLETORES: Partial<Record<Evento, Coletor>> = {
   dono_cancela: comFrase,
 };
 
-/** Por que a tarefa parou: o que quem chamou citou ou, sem isso, o que o motor mediu. */
-function porqueParou({ tarefa, evento, opcoes }: Contexto, codigo?: string): string {
-  const medido = `${codigo ? `${codigo}, ` : ''}tentativa ${tarefa.attempt}, rodada ${tarefa.rodada_revisao}`;
-  return `${evento} em ${tarefa.estado}: ${opcoes.motivo ?? opcoes.frase ?? medido}`;
+type Aceito = Extract<Avaliacao, { ok: true }>;
+
+/** Por que a tarefa parou: o rótulo da linha e o que quem chamou citou ou, sem isso, o que o motor mediu. */
+function porqueParou({ tarefa, evento, opcoes }: Contexto, { linha, rodada_revisao }: Aceito, codigo?: string): string {
+  const medido = `${codigo ? `${codigo}, ` : ''}tentativa ${tarefa.attempt}, rodada ${rodada_revisao}`;
+  const rotulo = linha.rotulo ? `${linha.rotulo}; ` : '';
+  return `${evento} em ${tarefa.estado}: ${rotulo}${opcoes.motivo ?? opcoes.frase ?? medido}`;
 }
 
 /** Toda entrada em `CIRCUIT_BREAKER_TRIPPED` ou `BLOCKED_AMBIGUITY` deixa um item para o dono. */
-function itemDeParada(ctx: Contexto, para: EstadoTarefa['estado'], codigo?: string): ItemDaFila | undefined {
-  if (para !== 'CIRCUIT_BREAKER_TRIPPED') return undefined;
+function itemDeParada(ctx: Contexto, aceito: Aceito, codigo?: string): ItemDaFila | undefined {
+  if (aceito.para !== 'CIRCUIT_BREAKER_TRIPPED') return undefined;
   const { tarefa } = ctx;
   return {
     tipo: 'outro',
     alvo: tarefa.task_id,
-    travou: porqueParou(ctx, codigo),
+    travou: porqueParou(ctx, aceito, codigo),
     opcoes: [
       '(recomendada) ler a trilha e liberar com `dono_libera` e a sua frase; custo: a tarefa gasta novas tentativas',
       'cancelar com `dono_cancela` e a sua frase; custo: o trabalho da tarefa é descartado',
@@ -255,9 +258,9 @@ async function aplicar(ctx: Contexto): Promise<string> {
     atualizado_em: amb.agora().toISOString(),
   });
   const linha = linhaDaTrilha(ctx, 'transicao', veredito.para, colhido.marca);
-  const item = colhido.fila ?? itemDeParada(ctx, veredito.para, colhido.fatos.codigo);
+  const item = colhido.fila ?? itemDeParada(ctx, veredito, colhido.fatos.codigo);
   // A caixa e a fila vêm antes do estado: se ela recusar, nada é gravado; se a gravação falhar, repetir é seguro.
-  espelharNaCaixa(ctx, veredito.para, colhido, porqueParou(ctx, colhido.fatos.codigo));
+  espelharNaCaixa(ctx, veredito.para, colhido, porqueParou(ctx, veredito, colhido.fatos.codigo));
   if (item) anotarNaFila(amb.turno, item, amb.agora());
   gravarComTrilha(amb.raiz, nova, linha);
   return `${tarefa.task_id}: ${tarefa.estado} -> ${veredito.para} (tentativa ${veredito.attempt}, rodada ${veredito.rodada_revisao})`;
