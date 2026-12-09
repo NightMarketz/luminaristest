@@ -24,7 +24,7 @@ const CONFIG = {
     FALLBACK: 'gpt-4o-mini',
 
     // Model for chat completions (good balance of quality and cost)
-    CHAT: 'gpt-3.5-turbo',
+    CHAT: 'gpt-4o-mini',
 
     // Model for tool usage (requires tool capabilities)
     TOOLS: 'gpt-4o'
