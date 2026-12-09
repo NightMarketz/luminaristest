@@ -109,6 +109,11 @@ import { FixedAssetRepository } from '../features/accounting/repositories/FixedA
 import { FiscalDocumentRepository } from '../features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
 import { LalurRepository } from '../features/accounting/repositories/LalurRepository';
+// Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
+import { ecdChartStructureRule } from '../features/accounting/paises/br/EcdChartStructureRule';
+import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/LalurAccountDeletionGuard';
+import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/TaxProvisionClosingGuard';
+import { statementParserBr } from '../features/accounting/paises/br/StatementParserBr';
 import { PackageBalanceRepository } from '../features/packages/repositories/PackageBalanceRepository';
 import { PackageAcceptanceRepository } from '../features/packages/repositories/PackageAcceptanceRepository';
 
@@ -174,6 +179,7 @@ import { SpedEcfRealGenerationService } from '../features/accounting/services/Sp
 import { ExerciseClosingService } from '../features/accounting/services/ExerciseClosingService';
 import { PayableService } from '../features/accounting/services/PayableService';
 import { ReceivableService } from '../features/accounting/services/ReceivableService';
+import { ReconcilePendingRecorder } from '../features/accounting/services/reconcilePendingRecorder';
 import { DimensionService } from '../features/accounting/services/DimensionService';
 import { DimensionReportService } from '../features/accounting/services/DimensionReportService';
 import { TieOutDiagnosticService } from '../features/accounting/services/TieOutDiagnosticService';
@@ -375,7 +381,8 @@ import type { ISystemProvisioningPolicy } from '../features/onboarding/policies/
 import type { IAccountingEventMapper } from '../features/accounting/sync/mappers/IAccountingEventMapper';
 import type { PostEntryInput } from '../features/accounting/dtos/PostingDto';
 import type { AccountingScope } from '../features/accounting/scope/AccountingScope';
-import type { BindingScope, IAccountingBindingRepository } from '../features/accountingBinding/repositories/IAccountingBindingRepository';
+import type { IAccountingBindingRepository } from '../features/accountingBinding/repositories/IAccountingBindingRepository';
+import type { BindingScope } from '../features/accountingBinding/public/bindingScope.types';
 import { AccountingBindingV1Schema } from '../features/accountingBinding/dtos/AccountingBindingDto';
 import { ValidationError } from './errors';
 import type { ChartLookupPort, PostingValidatePort } from '../features/accountingBinding/models/types';
@@ -1338,7 +1345,8 @@ export class ApplicationFactory {
       auditService,
       this.repositories.sourceProvenance,
       this.repositories.dimension,
-      this.repositories.lalur,
+      new LalurAccountDeletionGuard(this.repositories.lalur), // ECF 3C item 19 (adaptador BR da porta AccountDeletionGuard)
+      ecdChartStructureRule, // BE-INCR-PLANO-4-NIVEIS (adaptador BR da porta ChartStructureRule — Manual da ECD)
       // IRRF-DISTRIBUICAO PR-1 item 6 (opção (b) do dono, 21/10): referencial das folhas do plano padrão. Adaptador tardio —
       // o ReferentialMappingService é construído mais abaixo; a chamada só acontece em runtime.
       { ensureCanonicalMappings: (scope) => referentialMappingService.ensureCanonicalMappings(scope) },
@@ -1511,6 +1519,7 @@ export class ApplicationFactory {
       auditService,
       this.policies.accounting,
     );
+    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
     const payableService = new PayableService(
       this.repositories.payable,
       this.repositories.account,
@@ -1535,6 +1544,8 @@ export class ApplicationFactory {
       // BE-INCR-FIXED-ASSETS PR-5 (item 22/28, decisão do dono 23/09): lê o SourceDocument.rawJson
       // da recognition para redriveFixedAssetDrafts — nunca uma 2ª cópia do breakdown no Payable.
       this.repositories.sourceProvenance,
+      // BE-INCR-CANCELAMENTO-CANCELLING PR-0 (0.9): BLOCKED do cancelamento/estorno na bandeja do reconcile + alerta na 1ª captura.
+      pendingRecorder,
     );
 
     // Extracted from the literal so CrmReceivableBridge (below) shares the same instance.
@@ -1547,6 +1558,7 @@ export class ApplicationFactory {
       this.policies.accounting,
       this.repositories.counterparty,
       this.repositories.collectionCharge, // BE-INCR-PAYMENT-PROVIDER PR-2 (P2-13)
+      pendingRecorder, // BE-INCR-CANCELAMENTO-CANCELLING PR-0 (F-AR-1 a): BLOCKED do estorno do recebimento na bandeja
     );
 
     const reconciliationService = new ReconciliationService(
@@ -1554,6 +1566,7 @@ export class ApplicationFactory {
       this.repositories.account,
       this.policies.accounting,
       auditService,
+      statementParserBr, // OFX/CNAB (adaptador BR da porta StatementParser)
     );
     // BE-INCR-BANK-SETTLEMENT (nó F7): consome AP/AR/posting/conciliação JÁ existentes pelos serviços
     // deles (protocolo claim→book→finalize não é reaberto, F-F7-4 a); leituras de título/linha pelo repo
@@ -1576,6 +1589,7 @@ export class ApplicationFactory {
       this.repositories.collectionCharge, // BE-INCR-PAYMENT-PROVIDER PR-3 (P3-6)
       this.repositories.companyFiscalProfile, // IBS-CBS-2027 PR-4 (item 19a): regime da competência do split
       this.repositories.fiscalProfile, // IBS-CBS-2027 PR-4 (item 19a): contas de IBS/CBS a recolher
+      legalParameterService, // Onda 3.2: fotografia OBRIGACAO_REGIME (início da apuração de IBS/CBS)
     );
     // BE-INCR-PAYMENT-PROVIDER PR-2: o adaptador sai do `provider` da conta — MP é o único da porta hoje (P2-1).
     const collectionChargeService = new CollectionChargeService(
@@ -1612,6 +1626,7 @@ export class ApplicationFactory {
       this.repositories.companyFiscalProfile, // X13 PR-2: regime da empresa (itens 15/17)
       this.repositories.accountantAssignment, // GOV-CONTADOR política versionada (item 13)
       this.repositories.accountingPolicyVersion,
+      legalParameterService, // Onda 3.2 #4 + MODULE-BOUNDARIES PR-1a: fotografia ISS_LIMITE + LC116_SERVICO (fim do ISS e validate)
     );
     // BE-INCR-DFE (nó X10b, PR-1): perfil fiscal do serviço (F-DFE-6 a) — extraído como const própria
     // (não só inline no literal abaixo) porque FiscalDocumentEmissionService (PR-2) também a injeta.
@@ -2151,7 +2166,7 @@ export class ApplicationFactory {
         this.repositories.posting,
         postingService,
         this.policies.accounting,
-        this.repositories.taxAssessment, // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente
+        new TaxProvisionClosingGuard(this.repositories.taxAssessment), // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente (adaptador BR da porta ClosingGuard)
       ),
       payable: payableService,
       withholding: withholdingService, // RETENCOES-FONTE PR-2

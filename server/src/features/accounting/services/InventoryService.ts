@@ -3,6 +3,7 @@ import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { InventoryItem } from 'generated/prisma';
 import { MAX_CENTS, centsFromDb } from '../models/money';
+import { divHalfUp } from '../models/retencaoParams';
 import {
   INVENTORY_COGS_SOURCE_TYPE,
   INVENTORY_INBOUND_SOURCE_TYPE,
@@ -252,7 +253,9 @@ export class InventoryService implements IInventoryService {
           throw new ValidationError(`Estoque insuficiente para o produto '${item.description || productRef}'.`);
         }
         // Moving average derived in-tx; residue absorbed (D6). Never a persisted per-unit float.
-        const valueDelta = Math.round((centsFromDb(item.totalValueCents) * qty) / item.qtyOnHand);
+        // Onda 2.3: em BigInt (HALF_UP), não `Math.round(float)` — total × qty passa de 2^53 com totais e saldos altos.
+        // `qtyOnHand`/`qty` são Int (fração fora do MVP; `assertQty`), então não há fração a converter aqui.
+        const valueDelta = Number(divHalfUp(BigInt(centsFromDb(item.totalValueCents)) * BigInt(qty), BigInt(item.qtyOnHand)));
 
         // Atomic CAS (D4): decrement qty+value ONLY if enough stock. count===1 wins; a loser (or a
         // concurrent baixa that drained the SKU) gets 0 and is rejected — qtyOnHand never negative.
@@ -376,6 +379,42 @@ export class InventoryService implements IInventoryService {
   // ---------------------------------------------------------------------------
   // Reverse a receipt (INBOUND) — cancel side of the AP→estoque purchase bridge (D3(b))
   // ---------------------------------------------------------------------------
+
+  /**
+   * CANCELLING PR-0 (item 0.4 i, F-CX-2 a) — pré-cheque de LEITURA do `reverseStockForReceipt`: diz se o desfazer passaria agora, sem mutar.
+   * Mesma régua do `decrementForCogs` (`qtyOnHand >= qty`, por item, somando as entradas do mesmo item); movimento com REVERSAL já gravado
+   * (replay) não conta. NÃO é atômico com o desfazer (estoque vendido entre os dois ainda lança no CAS autoritativo, dentro da tx do
+   * `reverseStockForReceipt`) — serve para o cancelamento quase nunca ficar em CANCELLING por causa evitável.
+   */
+  async canReverseStockForReceipt(
+    scope: AccountingScope,
+    params: Pick<ReverseStockForReceiptParams, 'sourceType' | 'sourceId' | 'reversalEventId'>,
+  ): Promise<boolean> {
+    if (!this.policy.canManageInventory(scope)) {
+      throw new ForbiddenError('Você não tem permissão para estornar estoque.');
+    }
+    const originals = await this.inventoryRepo.findMovementsBySource(scope, {
+      kind: 'INBOUND',
+      sourceType: params.sourceType,
+      sourceId: params.sourceId,
+    });
+    const needed = new Map<string, number>();
+    for (const original of originals) {
+      const existing = await this.inventoryRepo.findMovementBySource(scope, {
+        inventoryItemId: original.inventoryItemId,
+        kind: 'REVERSAL',
+        sourceType: params.sourceType,
+        sourceId: params.reversalEventId,
+      });
+      if (existing) continue;
+      needed.set(original.inventoryItemId, (needed.get(original.inventoryItemId) ?? 0) + original.qtyDelta);
+    }
+    for (const [inventoryItemId, qty] of needed) {
+      const item = await this.inventoryRepo.findById(scope, inventoryItemId);
+      if (!item || item.deletedAt != null || item.qtyOnHand < qty) return false;
+    }
+    return true;
+  }
 
   /**
    * Re-remove the stock a purchase had received when that purchase is cancelled (INCR-INVENTORY

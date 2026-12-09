@@ -1283,7 +1283,7 @@ model Payable {
   inventoryQty        Int? // INCR-INVENTORY D3(b): units received by this purchase; paired with inventoryProductRef. receiveStock gets amountCents as the TOTAL value (avoids per-unit rounding).
   counterpartyId      String // FK Counterparty (INCR-COUNTERPARTY / A1) — NOT NULL since SEC-A1-5 (2nd migration, F-NN1(a)): createPayable resolves a body id RE-SCOPED (SEC-A1-1) or mints the identity from supplierName, so there is no null branch left. supplierName stays the snapshot.
   counterparty        Counterparty     @relation(fields: [counterpartyId], references: [id], onDelete: Restrict) // F-NN2(a): SET NULL is unrepresentable on a NOT NULL column; archive is soft (SEC-A1-4), so RESTRICT never fires in the real flow.
-  status              String // OPEN | PARTIALLY_PAID | PAYING | PAID | CANCELLED (see PAYABLE_STATUSES)
+  status              String // OPEN | PARTIALLY_PAID | PAYING | PAID | CANCELLING | CANCELLED (see PAYABLE_STATUSES)
   paidCents           BigInt           @default(0) // BE-INCR-PARTIAL-SETTLEMENT (F-PS1 c): cache atomico de SUM(payments ACTIVE); gate de soma `paidCents <= amountCents - novo`; nunca fonte de relatorio oficial
   recoverableTaxLines String? // X6 F-X6-8 a: JSON [{accountId, amountCents}] dos créditos a recuperar reconhecidos NO MESMO entry (D estoque líquido + D a recuperar / C fornecedores = amountCents); persistido para o re-drive do reconcile reconstruir o mesmo entry
   // BE-INCR-FIXED-ASSETS PR-5 (nó C8, item 20-21, F-FA12 a): itens CFOP 1551/2551 desta NF-e NÃO
@@ -1296,6 +1296,7 @@ model Payable {
   createdById         String? // actor who created (AccountingScope.actorUserId); plain string
   cancelledById       String? // actor who cancelled; plain string
   cancelReason        String?
+  cancelReversalDate  String? // CANCELLING PR-0 (0.1 i): 'YYYY-MM-DD' da data do estorno, gravada junto com a intenção (status CANCELLING) para a retomada; NULL = nunca cancelado
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
   deletedAt           DateTime?
@@ -2405,6 +2406,19 @@ model FiscalDocument {
   // X10a PR-9 (E-9, F-NFCE-E1-6 b) — infNFeSupl {qrCode, urlChave} da NFC-e emitida em contingência off-line: o DANFE sai
   // antes da autorização, então o BE entrega o QR Code da nota impressa. null na emissão normal.
   contingenciaSuplJson    String?
+  // Onda 4 / 4.1 — o polling de SENT|PROCESSING (`dfe_poll_pending`) não repete para sempre o mesmo documento que falha:
+  // `pollAttempts` conta as falhas seguidas da consulta (zera no sucesso), `nextPollAt` é o relógio do backoff exponencial
+  // (NÃO é o `updatedAt`, que alimenta o rodízio das outras varreduras), `pollGaveUpAt` marca o teto atingido — o job para de
+  // consultar e alerta; o documento NÃO muda de status (REJECTED liberaria o reenvio sem a SEFAZ ter dito que não recebeu).
+  pollAttempts            Int                     @default(0)
+  nextPollAt              DateTime?
+  pollGaveUpAt            DateTime?
+  pollLastError           String? // truncado a 500 — só a mensagem da última falha
+  // Lacuna 6e13 — episódio de adiamento por transporte indisponível (assinador local fora; adia sem gastar tentativa):
+  // `pollDeferredSince` = 1º adiamento do episódio, `pollAlertedAt` = quando o alerta do episódio saiu (1 por episódio). Outra
+  // falha da consulta ou o sucesso encerram o episódio (os dois voltam a null).
+  pollDeferredSince       DateTime?
+  pollAlertedAt           DateTime?
   createdById             String?
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
@@ -2748,6 +2762,7 @@ model ReconcilePendingItem {
   lastSeenAt   DateTime  @updatedAt
   resolvedAt   DateTime? // null = ainda pendente
   attempts     Int       @default(1)
+  alertedAt    DateTime? // CANCELLING PR-0 (0.1 ii): alerta de BLOCKED/idade já enviado (NULL = nenhum); resolvePending zera
 
   @@unique([userId, unitId, sourceType, sourceId])
   @@index([userId, unitId, resolvedAt])
@@ -3285,6 +3300,17 @@ model CollectionCharge {
   payerSnapshotJson    String // PII — fora do AuditEvent (P2-14)
   instrumentJson       String?
   failReason           String?
+  // Onda 4 / 4.3 — a re-consulta do job (`collection_charge_poll`) não repete para sempre a cobrança cujo `getCharge` falha:
+  // `pollAttempts` conta as falhas seguidas (zera no sucesso), `nextPollAt` é o relógio do backoff (NÃO é o `updatedAt`,
+  // que decide a CREATING velha), `pollLastError` o último motivo. 5xx/rede só espaça; 4xx definitivo repetido ⇒
+  // `pollGaveUpAt` (o job para e alerta) — a cobrança segue PENDING e VIVA (FAILED soltaria o índice de uma-viva-por-título
+  // com o Pix/boleto ainda pagável no provedor).
+  pollAttempts         Int            @default(0)
+  // Falhas de 4xx DEFINITIVO seguidas (um 5xx/rede/429/408 ou um sucesso zera): só ela decide o abandono (`pollGaveUpAt`).
+  pollPermanentCount   Int            @default(0)
+  nextPollAt           DateTime?
+  pollGaveUpAt         DateTime?
+  pollLastError        String?
   createdById          String?
   cancelledById        String?
   createdAt            DateTime       @default(now())

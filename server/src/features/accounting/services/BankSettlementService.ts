@@ -13,7 +13,7 @@
  *              teste: controllers/__tests__/bankSettlementController.integration.test.ts — "confirm exato (item 6/7)" (linha MATCHED); FAILED+failedStep por falha injetada em "retry (item 9)"
  */
 import type { Prisma } from 'generated/prisma';
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
 import type { AccountingScope } from '../scope/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
@@ -31,7 +31,7 @@ import type { ReceivableService } from './ReceivableService';
 import type { PostingService } from './PostingService';
 import { centsFromDb } from '../models/money';
 import { dateOnlyFromDayNumber, toUtcDayNumber } from '../models/dates';
-import { resolvePaymentMethodAccount } from '../models/Payable.model';
+import { resolvePaymentMethodAccount, TITULO_EM_CANCELAMENTO_CODE } from '../models/Payable.model';
 import { PROVIDER_BALANCE_METHOD } from '../models/Receivable.model';
 import { TERMINAL_CHARGE_STATUSES, type CollectionChargeStatus } from '../models/CollectionCharge.model';
 import { mpReleaseFeeCents } from '../../../lib/mpReleaseReport';
@@ -41,6 +41,8 @@ import type { ICollectionChargeRepository } from '../repositories/ICollectionCha
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import { IBS_CBS_ANTES_DE_2027 } from '../dtos/IbsCbsAssessmentDto';
+import { antesDoInicioDaApuracaoIbsCbs } from '../models/ibsCbsParams';
+import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { IBS_CBS_SIMPLES_MEI } from './IbsCbsAssessmentService';
 import {
   BANK_CHARGE_SOURCE_TYPE,
@@ -150,6 +152,8 @@ export class BankSettlementService {
     // IBS-CBS-2027 PR-4 (item 19a): regime da competência do split e contas de IBS/CBS a recolher (as mesmas do item 12).
     private readonly companyProfileRepo: Pick<ICompanyFiscalProfileRepository, 'findByYear'>,
     private readonly fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findByScope'>,
+    // Onda 3.2 (fatia 3): o início da apuração de IBS/CBS é linha (`OBRIGACAO_REGIME/IBS_CBS_APURACAO`), não `2027-01` no DTO.
+    private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
   ) {}
 
   // ── Scan (itens 2, 3, 10) ─────────────────────────────────────────────────────────────────────
@@ -626,6 +630,10 @@ export class BankSettlementService {
       if (orphan) {
         throw new ValidationError(`settlement_orphan_suspected: o título já tem ${titleType === 'PAYABLE' ? 'pagamento' : 'recebimento'} ACTIVE '${orphan}' igual a este item (mesma data, valor e método) sem vínculo — concilie à mão antes de repetir.`);
       }
+      // CANCELLING PR-0 (0.8): título em cancelamento é morto para baixa nova — 409 nomeado (não o genérico `title_not_open`).
+      if (titleType === 'PAYABLE' && title?.status === 'CANCELLING') {
+        throw new ConflictError('TITULO_EM_CANCELAMENTO: a conta a pagar está em cancelamento — não aceita baixa.', TITULO_EM_CANCELAMENTO_CODE);
+      }
       const settleable = titleType === 'PAYABLE' ? ['OPEN', 'PARTIALLY_PAID'] : ['OPEN', 'PARTIALLY_RECEIVED'];
       if (!title || !settleable.includes(title.status)) throw new ValidationError('title_not_open: o título não está aberto para baixa.');
       // Review #326 F2: proposto/encargo foram derivados do saldo NO SCAN. Se o saldo mudou (parcial
@@ -714,7 +722,9 @@ export class BankSettlementService {
     let split: SplitCtx | null = null;
     if (splitValues) {
       const competencia = splitValues.competencia ?? competenciaPadraoDoSplit(day);
-      if (competencia < '2027-01') throw new ValidationError(IBS_CBS_ANTES_DE_2027, null, 'IBS_CBS_ANTES_DE_2027');
+      if (antesDoInicioDaApuracaoIbsCbs(await this.legalParams.fotografia(['OBRIGACAO_REGIME']), competencia)) {
+        throw new ValidationError(IBS_CBS_ANTES_DE_2027, null, 'IBS_CBS_ANTES_DE_2027');
+      }
       const ano = Number(competencia.slice(0, 4));
       const perfil = await this.companyProfileRepo.findByYear(scope, ano, tx);
       if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de informar o split.`);

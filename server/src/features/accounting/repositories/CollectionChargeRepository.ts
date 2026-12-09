@@ -88,11 +88,15 @@ export class CollectionChargeRepository implements ICollectionChargeRepository {
     });
   }
 
-  public async findPollable(staleBefore: Date): Promise<CollectionCharge[]> {
+  public async findPollable(staleBefore: Date, now: Date = new Date()): Promise<CollectionCharge[]> {
     return prisma.collectionCharge.findMany({
       where: {
         deletedAt: null,
-        OR: [{ status: 'PENDING' }, { status: 'CREATING', updatedAt: { lt: staleBefore } }],
+        // Onda 4 / 4.3: a PENDING em backoff (`nextPollAt` no futuro) fica fora até vencer; a que o job abandonou, até um webhook/ação manual a reabilitar.
+        OR: [
+          { status: 'PENDING', pollGaveUpAt: null, OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }] },
+          { status: 'CREATING', updatedAt: { lt: staleBefore } },
+        ],
       },
       orderBy: [{ createdAt: 'asc' }],
     });
@@ -105,6 +109,22 @@ export class CollectionChargeRepository implements ICollectionChargeRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<number> {
     const r = await (tx ?? prisma).collectionCharge.updateMany({ where: { id, status: from, deletedAt: null }, data });
+    return r.count;
+  }
+
+  public async updatePollState(
+    id: string,
+    patch: { pollAttempts?: number; pollPermanentCount?: number; nextPollAt?: Date | null; pollGaveUpAt?: Date | null; pollLastError?: string | null },
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    await (tx ?? prisma).collectionCharge.updateMany({ where: { id, deletedAt: null }, data: patch });
+  }
+
+  public async markPollGaveUp(ids: readonly string[], minPermanentCount: number, at: Date): Promise<number> {
+    const r = await prisma.collectionCharge.updateMany({
+      where: { id: { in: [...ids] }, deletedAt: null, status: 'PENDING', pollGaveUpAt: null, pollPermanentCount: { gte: minPermanentCount } },
+      data: { pollGaveUpAt: at, nextPollAt: null },
+    });
     return r.count;
   }
 

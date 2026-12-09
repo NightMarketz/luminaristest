@@ -6,6 +6,11 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
 - **Plano (estado, fila, régua, destino):** vault `docs/plano/` — gere e leia `docs/plano/_INDEX.md` (`node scripts/plano-vault.mjs index`; não versionado) → a nota do nó →
   só o trilho/rejeitada que ela linka (protocolo em `docs/plano/README.md`). **Não abra o `docs/SDD-LUMINARIS.md`
   inteiro** (snapshot consolidado de 23/09); citação "master map §N" resolve em `docs/plano/_ANCORAS.md`.
+- **Memória durável (armadilhas, correções do dono, decisões-marco) = ObsidianVault** — pre-flight: leia
+  `c:\Users\smurf\ObsidianVault\30 Projects\Luminaris\MEMORY.md` e busque com
+  `node "$env:USERPROFILE\.gemini\config\plugins\engineering-rigor\scripts\vault-search.mjs" --query "<termos>" --top 5`;
+  protocolo de leitura/escrita e fronteira repo × vault em `AGENTS.md`. A auto-memória do Claude Code segue em uso
+  e vale **o mesmo que o vault** na consulta (dono, 24/11): leia as duas; conflito se resolve pela hierarquia do `AGENTS.md`.
 - **Bar de qualidade / camadas:** `.claude/skills/_ARCHITECTURE-CONTRACT.md`
 - **Antes de mudar estrutura ou dependência entre camadas, leia `docs/adr/`** (índice em `docs/adr/INDEX.md`).
   Fronteiras mecanizadas: `docs/adr/ADR-ARCH-BOUNDARIES.md` — `npm run check:arch` (server/ e my-app/) bloqueia
@@ -38,7 +43,10 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
 - **Lacuna achada fora do escopo não fica no relatório** (dono, 2026-11-11): o que é da tarefa a sessão resolve; o resto
   vai à caixa `node scripts/lacunas.mjs add` (nunca por `SendMessage`; worktree antiga sem o arquivo usa a cópia
   `node "$HOME/.claude/tools/lacunas/lacunas.mjs"`, mesma caixa), e o maestro abre a sessão que resolve —
-  `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`. **Registrou alguma? Rode `lacunas.mjs pulso`:** se
+  `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`. **Matriz** (dono, 25/11): todo `add` leva
+  `--dominio`, `--gravidade`/`--impacto <G1..G5>`, `--exposicao`, `--deteccao` e `--certeza`; a prioridade P0–P3 é derivada; a meta do
+  dreno é P0 + P1 + P2 fiscal; G5 (nit/estilo) fica fora da contagem — `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`
+  (resto do critério em `D-2026-11-25-CRITERIO-DE-ENTRADA-DA-CAIXA.md`). **Registrou alguma? Rode `lacunas.mjs pulso`:** se
   imprimir `DRENO` (nenhum maestro despachou há 1 dia), proponha um cartão "Drenar a caixa de lacunas" e rode
   `pulso --marcar-dreno` (dono, 21/11). Rodada de revisão pedida pelo dono registra com `--rodada <nome>`.
 - **Gate humano e dado externo NÃO têm sessão de agente** — PVA, sign-off de browser, deploy, XML de
@@ -177,12 +185,19 @@ estruturas implícitas entra como verde com revisor PASS — `docs/plano/decisoe
   comando. **Depois da migração, não edite o `GAP-MAP.md` para registrar lacuna** (BRIEF pendente, só roda quando a Faixa 1
   fechar; até lá valem a regra antiga e o escritor único da Faixa 1). Detalhe e sequência na decisão.
 
-## Pilhas e tamanho de PR (dono, 2026-11-08; emendado em 2026-11-10 acima)
-- **Um PR por item do GAP-MAP**, mergeado direto na `main` sempre que a dependência permitir, ou na `integration/<slug>` do tema.
+## Pilhas e tamanho de PR (dono, 2026-11-08; emendado em 2026-11-10 acima e em 2026-11-25)
+- **Branch longa, poucos PRs** (dono, 25/11: "1 teste bem feito valha mais que 100 testes pequenos diários" —
+  `docs/plano/decisoes/D-2026-11-25-BRANCH-LONGA-E-TURNOS.md`): o trabalho vive na `integration/<slug>`; o PR é **por fase
+  que se testa junta**, nasce em draft e sai dele com CI verde; **cada item do BRIEF ou lacuna é um commit** com o id no
+  título. PR-0 de contrato segue próprio. Lacuna P0 ou com gatilho `vazamento` sai em PR próprio, direto na `main`.
+- **Turnos:** de dia o maestro (08:00, agendado) abre as sessões que implementam; a revisão de PR vermelho de código é do
+  turno da noite (02:00, `.claude/prompts/revisor-noturno.md`), em fatias de até 4 commits de item mais uma passada
+  integrada. A passagem entre os dois fica em `<git-common-dir>/turno/`.
+  Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Opus) e `revisor-independente` (Opus).
 - **Profundidade máxima entre a `main` e o resto: 2** (`main` → integração → pilha). Dentro de uma `integration/<slug>` a pilha é livre
   (acima de 4 camadas, reporte no lote). **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
 - Dependência que não cabe em 2 níveis fora de integração: separe o contrato em PR próprio, que entra antes.
-- **Não junte tarefas extras num PR** só para reduzir a contagem de PRs: PR grande piora a revisão.
+- **O PR de fase junta os itens da mesma fase, não tarefa de outro tema:** o que não é do BRIEF ou do grupo vai à caixa.
 - Ao mergear o pai (squash), rebaseie o filho com `git rebase --onto` e troque a base do PR para a `main` antes de nova rodada de CI.
 
 ## Gates de envio [OPS-001] — antes de fechar resposta/relatório/PR

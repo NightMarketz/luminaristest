@@ -6,7 +6,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { ApplicationFactory } from '@/lib/factory';
+import { ApplicationFactory, getFactory } from '@/lib/factory';
 import type { AccountingScope } from '@/features/accounting/scope/AccountingScope';
 import { resolveAccountingScopeInternal } from '@/features/accounting/scope/resolveAccountingScopeInternal';
 import { maybeSyncSaleFinalized } from '@/features/accounting/sync/bridges/SaleSalesAccountingBridge';
@@ -121,9 +121,9 @@ describe('itens 10–11 — histórico pré-adoção', () => {
     for (let m = 7; m <= 12; m++) await f().getSimplesEntradasService().upsertHistorico(scope(), `2025-${String(m).padStart(2, '0')}`, { unitId: UNIT, receitaBrutaCents: 100 });
     for (let m = 1; m <= 4; m++) await f().getSimplesEntradasService().upsertHistorico(scope(), `2026-0${m}`, { unitId: UNIT, receitaBrutaCents: 100 });
     // PA 2026-06 → janela 2025-06..2026-05: falta só 2026-05.
-    const alerta = await f().getSimplesEntradasService().alertaRbt12(scope(), '2026-06', new Set());
+    const alerta = await f().getSimplesEntradasService().alertaRbt12(scope(), '2026-06', new Set(), '2027-01');
     expect(alerta).toEqual({ codigo: 'RBT12_INCOMPLETO', detalhe: 'sem receita declarada em 2026-05' });
-    expect(await f().getSimplesEntradasService().alertaRbt12(scope(), '2026-06', new Set(['2026-05']))).toBeNull();
+    expect(await f().getSimplesEntradasService().alertaRbt12(scope(), '2026-06', new Set(['2026-05']), '2027-01')).toBeNull();
   });
 });
 
@@ -187,7 +187,8 @@ describe('item 14 — opção IBS/CBS por semestre', () => {
     const ok = await perfil(2027, { ibsCbsOpcaoS2: 'REGULAR' });
     expect(ok.status).toBe(200);
     expect(ok.body.data).toMatchObject({ ibsCbsOpcaoS1: null, ibsCbsOpcaoS2: 'REGULAR' });
-    expect([ibsCbsNoDas(ok.body.data, '2026-12'), ibsCbsNoDas(ok.body.data, '2027-06'), ibsCbsNoDas(ok.body.data, '2027-07')]).toEqual([false, true, false]);
+    const marcos = await getFactory().getLegalParameterService().fotografia(['MARCO_LEGAL']); // semeado pela migração (MARCO_LEGAL/INICIO_OPCAO_IBS_CBS_DAS)
+    expect([ibsCbsNoDas(ok.body.data, '2026-12', marcos), ibsCbsNoDas(ok.body.data, '2027-06', marcos), ibsCbsNoDas(ok.body.data, '2027-07', marcos)]).toEqual([false, true, false]);
   });
 });
 

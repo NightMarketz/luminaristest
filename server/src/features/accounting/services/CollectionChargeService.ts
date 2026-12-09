@@ -34,7 +34,7 @@ import {
   mapMercadoPagoStatus,
   type CollectionChargeStatus,
 } from '../models/CollectionCharge.model';
-import type { CreateChargeInputDto, ListCollectionChargesQueryDto } from '../dtos/CollectionChargeDto';
+import { PayerSchema, type CreateChargeInputDto, type ListCollectionChargesQueryDto } from '../dtos/CollectionChargeDto';
 import { writtenDocumentNumber } from '../models/Receivable.model';
 import type { ICollectionChargeRepository } from '../repositories/ICollectionChargeRepository';
 import type { IPaymentAccountRepository } from '../repositories/IPaymentAccountRepository';
@@ -87,7 +87,27 @@ export interface CollectionPollSummary {
   redriven: number;
   refreshed: number;
   failed: number;
+  /** Onda 4 / 4.3 — cobranças que chegaram ao teto neste tick (4xx definitivo repetido do provedor) e aguardam o alerta. Ausente se 0. */
+  abandoned?: number;
+  /** Os ids delas, para `confirmarDesistenciaDePoll` depois que o alerta sair. Ausente se 0. */
+  abandonedIds?: string[];
 }
+
+/**
+ * Onda 4 / 4.3 — a re-consulta (`getCharge`) que falha não repete a cada tick para sempre. Falha de 5xx/rede/429/408 é
+ * TRANSITÓRIA: a cobrança segue PENDING (o provedor volta e ela pode estar paga) e só é espaçada por backoff exponencial
+ * (`nextPollAt`: 10 min, 20 min, … até 4 h; o tick é de 15 min). 4xx DEFINITIVO (404/403/422…, a mesma lista de
+ * `isDefinitive`) repetido `POLL_PERMANENT_MAX` vezes SEGUIDAS (`pollPermanentCount`; um 5xx/rede/429/408 no meio reinicia a sequência e só espaça por backoff) ⇒ `logger.error` e alerta; `pollGaveUpAt` (o job PARA de
+ * consultar) só é gravado depois que o alerta saiu (`confirmarDesistenciaDePoll`) — até lá ela segue na fila, no teto do
+ * backoff, e o alerta é reemitido (L-20261125-120205-670c). A cobrança segue PENDING (e VIVA).NÃO vira FAILED: FAILED solta o índice de uma-viva-por-título, e um 400/403
+ * pode ser da conta ou do provedor inteiro, não da cobrança — o Pix/boleto ainda pode ser pago. Reabilita sozinha quando um
+ * webhook válido traz o estado (`limparPollState`); cancelar/consultar à mão continua valendo. 401 é da credencial (P2-4) e
+ * não conta.
+ */
+export const POLL_PERMANENT_MAX = 3;
+const POLL_BACKOFF_BASE_MS = 600_000;
+const POLL_BACKOFF_MAX_MS = 4 * 3_600_000;
+const POLL_LAST_ERROR_MAX = 500;
 
 /**
  * CollectionChargeService — cobrança por provedor contra um título do AR (BE-INCR-PAYMENT-PROVIDER PR-2, P2-2..P2-15;
@@ -270,8 +290,9 @@ export class CollectionChargeService {
     const charge = await this.repo.findByProviderRefAnyScope(account.id, verification.resourceRef);
     if (!charge) return { status: 200 }; // ordem que não é nossa: nada a acordar, e o MP não deve reenviar
     try {
-      const result = await this.callProvider(account, () => port.getCharge(resolved, verification.resourceRef));
+      const result = await this.callProvider(account, () => port.getCharge(resolved, verification.resourceRef, 'webhook'));
       await this.applyProviderResult(charge.id, result);
+      await this.limparPollState(charge);
     } catch (error) {
       logger.error('webhook de cobrança: falha ao re-consultar — fica para o job', {
         collectionChargeId: charge.id,
@@ -284,7 +305,7 @@ export class CollectionChargeService {
   /** Job (P2-9): re-consulta as PENDING e reenvia as CREATING com mais de 10 min (P2-3). */
   async pollPending(): Promise<CollectionPollSummary> {
     const summary: CollectionPollSummary = { scanned: 0, redriven: 0, refreshed: 0, failed: 0 };
-    const rows = await this.repo.findPollable(new Date(this.now().getTime() - STALE_CREATING_MS));
+    const rows = await this.repo.findPollable(new Date(this.now().getTime() - STALE_CREATING_MS), this.now());
     if (rows.length === 0) return summary;
     let keyring: Keyring;
     try {
@@ -310,8 +331,18 @@ export class CollectionChargeService {
         } else if (row.providerRef) {
           const resolved = this.resolve(account, keyring);
           const port = this.providerFor(account.provider);
-          const result = await this.callProvider(account, () => port.getCharge(resolved, row.providerRef!));
+          let result: ChargeResult;
+          try {
+            result = await port.getCharge(resolved, row.providerRef);
+          } catch (error) {
+            if (await this.registrarFalhaDePoll(row, error)) {
+          summary.abandoned = (summary.abandoned ?? 0) + 1;
+          (summary.abandonedIds ??= []).push(row.id);
+        }
+            throw await this.translateProviderError(account, error);
+          }
           await this.applyProviderResult(row.id, result);
+          await this.limparPollState(row);
           summary.refreshed += 1;
         }
       } catch (error) {
@@ -323,6 +354,60 @@ export class CollectionChargeService {
       }
     }
     return summary;
+  }
+
+  /** O alerta do abandono saiu (ou não há webhook): agora o job para de consultar estas cobranças. */
+  public async confirmarDesistenciaDePoll(ids: readonly string[]): Promise<void> {
+    await this.repo.markPollGaveUp(ids, POLL_PERMANENT_MAX, this.now());
+  }
+
+  /**
+   * 4.3 — uma falha do `getCharge` no job. Devolve `true` se a cobrança está no teto (4xx definitivo). Falha ao
+   * gravar o controle não derruba o tick: vira `logger.error` e a cobrança volta no próximo (sem backoff).
+   */
+  private async registrarFalhaDePoll(row: CollectionCharge, error: unknown): Promise<boolean> {
+    const status = error instanceof CollectionProviderError ? error.httpStatus : null;
+    if (status === 401) return false; // credencial: a conta sai do job (P2-4); não é falha da cobrança
+    const attempts = row.pollAttempts + 1;
+    const lastError = (error instanceof Error ? error.message : String(error)).slice(0, POLL_LAST_ERROR_MAX);
+    const definitivo = isDefinitive(status) && status !== 408;
+    // Só 4xx definitivo CONSECUTIVO conta para o abandono: falha transitória reinicia a sequência (e `pollAttempts` segue
+    // contando todas as falhas seguidas só para o expoente do backoff).
+    const permanentes = definitivo ? row.pollPermanentCount + 1 : 0;
+    try {
+      if (definitivo && permanentes >= POLL_PERMANENT_MAX) {
+        await this.repo.updatePollState(row.id, { pollAttempts: attempts, pollPermanentCount: permanentes, nextPollAt: new Date(this.now().getTime() + POLL_BACKOFF_MAX_MS), pollLastError: lastError });
+        logger.error('collection_charge_poll: 4xx definitivo repetido do provedor — o job para de consultar a cobrança assim que o alerta sair (segue PENDING; conferir no provedor)', {
+          collectionChargeId: row.id,
+          httpStatus: status,
+          attempts,
+          error: lastError,
+        });
+        return true;
+      }
+      const delay = Math.min(POLL_BACKOFF_BASE_MS * 2 ** (attempts - 1), POLL_BACKOFF_MAX_MS);
+      await this.repo.updatePollState(row.id, { pollAttempts: attempts, pollPermanentCount: permanentes, nextPollAt: new Date(this.now().getTime() + delay), pollLastError: lastError });
+      return false;
+    } catch (writeError) {
+      logger.error('collection_charge_poll: não gravou o controle de retentativa — a cobrança volta no próximo tick', {
+        collectionChargeId: row.id,
+        error: writeError instanceof Error ? writeError.message : String(writeError),
+      });
+      return false;
+    }
+  }
+
+  /** Re-consulta que deu certo zera a contagem, o backoff e a desistência — só escreve se havia algo a limpar. */
+  private async limparPollState(row: CollectionCharge): Promise<void> {
+    if (!(row.pollAttempts > 0 || row.pollPermanentCount > 0 || row.nextPollAt || row.pollGaveUpAt || row.pollLastError)) return;
+    try {
+      await this.repo.updatePollState(row.id, { pollAttempts: 0, pollPermanentCount: 0, nextPollAt: null, pollGaveUpAt: null, pollLastError: null });
+    } catch (error) {
+      logger.warn('collection_charge_poll: não limpou o controle de retentativa', {
+        collectionChargeId: row.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   // ── Leituras ───────────────────────────────────────────────────────────────
@@ -373,7 +458,11 @@ export class CollectionChargeService {
     const last = await this.repo.findLastByCounterparty(scope, receivable.counterpartyId);
     if (last) return JSON.parse(last.payerSnapshotJson) as PayerInput;
     const counterparty = await this.counterpartyRepo.findById(scope, receivable.counterpartyId);
-    return counterparty?.taxId ? { identification: { number: counterparty.taxId } } as Partial<PayerInput> : {};
+    // Só pré-preenche o que o `PayerSchema` aceita: CNPJ alfanumérico daria 400 enquanto o MP não o confirmar (lacuna bff7).
+    const number = counterparty?.taxId;
+    return number && PayerSchema.shape.identification.shape.number.safeParse(number).success
+      ? ({ identification: { number } } as Partial<PayerInput>)
+      : {};
   }
 
   // ── Internos ───────────────────────────────────────────────────────────────
@@ -597,9 +686,16 @@ function isLiveChargeUniqueViolation(error: unknown): boolean {
   return Array.isArray(target) ? target.includes('receivableId') : String(target ?? '').includes('receivableId');
 }
 
-/** 4xx definitivo =qualquer 4xx exceto 401 (credencial, P2-4), 409 e 429 (transitórios) — P2-3. */
+/**
+ * 4xx definitivo =qualquer 4xx exceto 401 (credencial, P2-4), 409, 423 e 429 (transitórios) — P2-3. 423 `resource_locked`
+ * do MP = "Idempotency key locked, retry later" (requisição anterior com a mesma chave ainda em voo): FAILED faria a
+ * próxima cobrança nascer com chave nova e poderia duplicar a ordem; fica CREATING e o job reenvia com a MESMA chave
+ * (lacuna d0ed).
+ */
 function isDefinitive(status: number | null): boolean {
-  return status !== null && status >= 400 && status < 500 && status !== 401 && status !== 409 && status !== 429;
+  return (
+    status !== null && status >= 400 && status < 500 && status !== 401 && status !== 409 && status !== 423 && status !== 429
+  );
 }
 
 /** F4 (a): prazo sempre explícito. Boleto = dias corridos até o 3º dia útil (seg–sex, fuso de Brasília); Pix = 24 h. */

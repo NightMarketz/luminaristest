@@ -1,5 +1,6 @@
 import { request } from 'node:https';
 import { logger } from '../../../../lib/logger';
+import { SEFAZ_CALL_TOTAL_MS } from '../../../../lib/outboundHttp';
 import { DfeTransporteError } from '../DfeEmissorPort';
 import type { SefazServico } from './sefazConfig';
 import type { SefazTransporte } from './SefazTransporte';
@@ -45,8 +46,12 @@ export class SefazTransporteError extends DfeTransporteError {
 
 export interface SefazSoapOptions {
   transporte: TransporteTls;
+  /** Inatividade da conexão/socket (reinicia a cada byte). */
   connectTimeoutMs?: number;
+  /** Inatividade da resposta (reinicia a cada byte). */
   responseTimeoutMs?: number;
+  /** Prazo TOTAL da chamada (conexão + resposta, sem reiniciar). Padrão `SEFAZ_CALL_TOTAL_MS` (30 s; dono, 24/11/2026). */
+  totalTimeoutMs?: number;
 }
 
 export const envelopeSoap = (servico: SefazServico, xml: string): string =>
@@ -59,6 +64,11 @@ export function extrairResultado(soap: string): string {
   return m[1].trim();
 }
 
+/** Prazo de CONEXÃO de uma chamada SOAP (socket `timeout` do `request`). Constante única; o total é `SEFAZ_CALL_TOTAL_MS`. */
+export const SEFAZ_CONNECT_TIMEOUT_MS = 10_000;
+/** INATIVIDADE da resposta (`res.setTimeout`: reinicia a cada dado) — conceito distinto do prazo TOTAL `SEFAZ_CALL_TOTAL_MS`. */
+export const SEFAZ_RESPONSE_INACTIVITY_MS = 30_000;
+
 export class SefazSoapClient implements SefazTransporte {
   constructor(private readonly opts: SefazSoapOptions) {}
 
@@ -66,7 +76,8 @@ export class SefazSoapClient implements SefazTransporte {
   async call(url: string, servico: SefazServico, xml: string): Promise<string> {
     const body = envelopeSoap(servico, xml);
     const startedAt = Date.now();
-    const { transporte, connectTimeoutMs = 10_000, responseTimeoutMs = 30_000 } = this.opts;
+    const { transporte, connectTimeoutMs = SEFAZ_CONNECT_TIMEOUT_MS, responseTimeoutMs = SEFAZ_RESPONSE_INACTIVITY_MS, totalTimeoutMs = SEFAZ_CALL_TOTAL_MS } = this.opts;
+    let relogio: NodeJS.Timeout | undefined;
     let requisicaoEscrita = false; // `finish` do ClientRequest: o corpo já foi entregue ao socket — a SEFAZ pode tê-lo recebido
     try {
       const resposta = await new Promise<{ status: number; body: string }>((resolve, reject) => {
@@ -96,6 +107,11 @@ export class SefazSoapClient implements SefazTransporte {
         });
         req.on('timeout', () => req.destroy(new SefazTransporteError('sefaz_timeout', 'conexão')));
         req.on('error', reject);
+        // Os dois timeouts acima são de INATIVIDADE (resposta em conta-gotas não os dispara): o prazo total corta de vez.
+        relogio = setTimeout(() => {
+          reject(new SefazTransporteError('sefaz_timeout', 'total'));
+          req.destroy();
+        }, totalTimeoutMs);
         req.end(body);
       });
       logger.event(resposta.status < 400 ? 'info' : 'warn', 'integration.call', 'outbound call', {
@@ -124,6 +140,8 @@ export class SefazSoapClient implements SefazTransporte {
       const derrubada = /ECONNRESET|EPIPE|socket hang up/i.test(texto);
       const codigo = /CERT|SSL|TLS|EPROTO/i.test(texto) ? 'sefaz_tls' : derrubada ? (requisicaoEscrita ? 'sefaz_timeout' : 'sefaz_tls') : 'sefaz_http';
       throw new SefazTransporteError(codigo, code || String(error));
+    } finally {
+      clearTimeout(relogio);
     }
   }
 }

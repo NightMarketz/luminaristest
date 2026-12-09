@@ -12,6 +12,7 @@ import type { DfeCallContext } from '../../DfeEmissorPort';
 import { serializeNfe } from '../../../../../lib/nfeXml';
 import { assinarEnveloped } from '../../../../../lib/dfeXmlSign';
 import type { NfePayload } from '../../../dtos/NfePayloadDto';
+import { DEFAULT_TIMEOUT_MS, SEFAZ_CALL_TOTAL_MS } from '../../../../../lib/outboundHttp';
 
 /**
  * X10a PR-7 — adaptador `sefaz` contra a SEFAZ falsa (HTTPS local com TLS mútuo) e o PSC falso (API v0). EMENDA-1 itens
@@ -52,7 +53,7 @@ describe('SefazNfeEmissor', () => {
     await psc.stop();
   });
   afterEach(() => {
-    Object.assign(sefaz.controle, { cStatAutorizacao: null, perderRespostaAutorizacao: false, cStatEvento: null, cStatInutilizacao: null, atrasoMs: 0 });
+    Object.assign(sefaz.controle, { cStatAutorizacao: null, perderRespostaAutorizacao: false, cStatConsulta: null, cStatEvento: null, cStatInutilizacao: null, atrasoMs: 0 });
   });
 
   const emitir = (payload: NfePayload) => emissor.emitir({ kind: 'NFCE', ref: 'd:1', ambiente: 'homologacao', cnpjEmitente: payload.infNFe.emit.CNPJ, partnerAccountRef: null, payload, ctx });
@@ -70,6 +71,71 @@ describe('SefazNfeEmissor', () => {
     sefaz.controle.atrasoMs = 400;
     const lento = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, connectTimeoutMs: 100, responseTimeoutMs: 100 });
     await expect(lento.call(sefaz.endpoint('SP', 65, 'homologacao', 'NFeStatusServico4'), 'NFeStatusServico4', '<x/>')).rejects.toThrow(/sefaz_timeout/);
+  });
+
+  it('4.2d: prazo TOTAL por chamada — com os timeouts de inatividade folgados, o total (150 ms) corta a resposta lenta', async () => {
+    sefaz.controle.atrasoMs = 800;
+    const total = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, connectTimeoutMs: 10_000, responseTimeoutMs: 10_000, totalTimeoutMs: 150 });
+    const inicio = Date.now();
+    await expect(total.call(sefaz.endpoint('SP', 65, 'homologacao', 'NFeStatusServico4'), 'NFeStatusServico4', '<x/>')).rejects.toThrow(/sefaz_timeout: total/);
+    expect(Date.now() - inicio).toBeLessThan(700);
+  });
+
+  it('4.2d: estourar o prazo total CANCELA a requisição — o servidor vê a conexão fechar logo, sem esperar a resposta lenta', async () => {
+    sefaz.controle.atrasoMs = 1_200;
+    const total = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, connectTimeoutMs: 10_000, responseTimeoutMs: 10_000, totalTimeoutMs: 150 });
+    await expect(total.call(sefaz.endpoint('SP', 65, 'homologacao', 'NFeStatusServico4'), 'NFeStatusServico4', '<x/>')).rejects.toThrow(/sefaz_timeout: total/);
+    // Sem `req.destroy()` a conexão só fecha quando a resposta lenta chega (1,2 s); com ele, em milissegundos.
+    const limite = Date.now() + 500;
+    while (sefaz.conexoesAbertas > 0 && Date.now() < limite) await new Promise((r) => setTimeout(r, 10));
+    expect(sefaz.conexoesAbertas).toBe(0);
+  });
+
+  describe('4.2d: o prazo total no relógio do cliente (timers falsos; I/O real)', () => {
+    const FAKE_TIMERS: Parameters<typeof jest.useFakeTimers>[0] = { doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'Date', 'performance', 'hrtime'] };
+    const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+    const url = () => sefaz.endpoint('SP', 65, 'homologacao', 'NFeStatusServico4');
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
+
+    it('sem `totalTimeoutMs` o cliente corta aos 30 s (padrão ratificado): nem aos 29,999 s, nem depois', async () => {
+      jest.useFakeTimers(FAKE_TIMERS);
+      sefaz.controle.atrasoMs = 120_000; // o timer do servidor também é falso: a resposta nunca chega
+      // Inatividade folgada: só o prazo total pode cortar. `totalTimeoutMs` fica de fora de propósito (é o padrão que se prova).
+      const cliente = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, connectTimeoutMs: 600_000, responseTimeoutMs: 600_000 });
+      const chamadasAntes = sefaz.controle.chamadas.length;
+      let encerrada = false;
+      const chamada = cliente.call(url(), 'NFeStatusServico4', '<x/>');
+      const resultado = chamada.then(() => undefined, (e: unknown) => e).finally(() => {
+        encerrada = true;
+      });
+      const limite = Date.now() + 4_000;
+      while (sefaz.controle.chamadas.length === chamadasAntes && Date.now() < limite) await tick(); // a requisição chegou à SEFAZ falsa
+      expect(sefaz.controle.chamadas.length).toBe(chamadasAntes + 1);
+
+      jest.advanceTimersByTime(SEFAZ_CALL_TOTAL_MS - 1);
+      await tick();
+      expect(encerrada).toBe(false);
+      jest.advanceTimersByTime(1);
+      await tick();
+      expect(encerrada).toBe(true);
+      expect(await resultado).toMatchObject({ code: 'sefaz_timeout', message: expect.stringContaining('sefaz_timeout: total') });
+    });
+
+    it('chamada que responde a tempo NÃO deixa o timer do prazo total pendurado (clearTimeout no finally)', async () => {
+      jest.useFakeTimers(FAKE_TIMERS);
+      const cliente = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem } });
+      expect(jest.getTimerCount()).toBe(0);
+      await expect(cliente.call(url(), 'NFeStatusServico4', '<x/>')).resolves.toContain('<cStat>107</cStat>');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  it('4.2d: o prazo total padrão é o ratificado (30 s) e o default de timeout da SEFAZ no wrapper concorda', () => {
+    expect(SEFAZ_CALL_TOTAL_MS).toBe(30_000);
+    expect(DEFAULT_TIMEOUT_MS.sefaz).toBe(SEFAZ_CALL_TOTAL_MS);
   });
 
   it('E-5: lote com UMA nota e indSinc=1; cStat 100 ⇒ AUTHORIZED com nfeProc (NFe + protNFe); partnerRef = chave', async () => {
@@ -115,6 +181,28 @@ describe('SefazNfeEmissor', () => {
   it('E-8: nota que não consta (217) ⇒ PROCESSING com o código — quem rejeita é o ciclo (F-ADN-8 a)', async () => {
     const p = nova();
     expect(await emissor.consultar(p.infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'PROCESSING', errors: [{ code: '217' }] });
+  });
+
+  // L-20261124-054021-cbc8 — MOC 7.0 VG §5.1.6 (Tab. 5-4): denegada recebe protocolo e CONSOME o número; por isso não é REJECTED
+  // (a rejeitada libera o reenvio com o mesmo número) nem PROCESSING (o polling a repetiria para sempre).
+  it.each(['110', '301', '302'])('E-8: uso denegado (cStat %s) ⇒ DENIED terminal com o código — nunca PROCESSING nem REJECTED', async (cStat) => {
+    const p = nova();
+    sefaz.controle.cStatConsulta = cStat;
+    expect(await emissor.consultar(p.infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'DENIED', errors: [{ code: cStat }] });
+  });
+
+  it('E-8: cStat da consulta que NÃO diz nada sobre a nota (serviço paralisado 108, consumo indevido 656) segue PROCESSING', async () => {
+    const p = nova();
+    for (const cStat of ['108', '109', '656']) {
+      sefaz.controle.cStatConsulta = cStat;
+      expect(await emissor.consultar(p.infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'PROCESSING', errors: [{ code: cStat }] });
+    }
+  });
+
+  it('E-5: denegada já na resposta síncrona do lote (prot 110) ⇒ DENIED, não REJECTED', async () => {
+    const p = nova();
+    sefaz.controle.cStatAutorizacao = '110';
+    expect(await emitir(p)).toMatchObject({ status: 'DENIED', partnerRef: p.infNFe.Id.slice(3), errors: [{ code: '110' }] });
   });
 
   it('E-7: cancelamento 110111 assinado; 135 ⇒ CANCELLED; 501 ⇒ OUT_OF_WINDOW', async () => {
