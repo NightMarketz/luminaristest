@@ -1,8 +1,8 @@
 # Listener de merge do PR verde (sem IA). Texto de referência: docs/adr/PRE-ADR-LISTENER-MERGE-VERDE.md.
 #
-# Entrega DESLIGADA: o job só roda com a variável de repositório MERGE_LISTENER_ON = 'true'. Ligado, ainda fica em
-# dry-run (decide e registra, sem rotular nem mergear) até MERGE_LISTENER_DRY_RUN = 'false'. Quem liga é o dono, depois
-# de ratificar os forks F-LMV-1..6 e de emendar a §3-B de D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.
+# O job só roda com a variável de repositório MERGE_LISTENER_ON = 'true'. Com MERGE_LISTENER_DRY_RUN diferente de 'false' fica em
+# dry-run (decide e registra, sem rotular nem mergear). O dono ratificou os forks e mandou ligar as duas variáveis em
+# 2026-12-09 (emenda de 09/12 de D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE). Desligar: gh variable set MERGE_LISTENER_ON --body false.
 #
 # Segurança: `workflow_run` e `schedule` rodam sempre a partir da branch padrão. Este workflow NÃO faz checkout do ramo do
 # PR e não executa nada dele: só lê o PR pela API e roda o scripts/classe-risco.mjs da main.

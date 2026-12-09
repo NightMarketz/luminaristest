@@ -1,7 +1,7 @@
 # PRE-ADR-LISTENER-MERGE-VERDE — Gatilho sem IA que enfileira PR verde na merge queue
 
 - **Data:** 2026-12-09
-- **Status:** **Proposed**. Os forks F-LMV-1..6 (§5) estão **abertos**; nada aqui está ratificado. **A implementação (script, testes, workflow) já está neste PR, entregue DESLIGADA** (§3).
+- **Status:** **Accepted** em 2026-12-09, valendo a partir do merge do PR #1557. Os forks F-LMV-1..6 (§5) estão **ratificados** pelo dono (§5.1). A implementação (script, testes, workflow) está no mesmo PR, junto com a emenda de 09/12 de `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` e a frase de exceção do `CLAUDE.md` raiz.
 - **Autorização (passo 1 — a autorização cobre o item?):** dono, chat, 2026-12-09, duas frases: o desenho ("só o desenho",
   rascunho `LISTENER-MERGE-VERDE` do CI Fixer) e, depois, *"Sim, redigir PRE-ADR"*. Cobre **planejar**: este PRE-ADR.
   **Não cobre** script, workflow, nó em `docs/plano/nos/` (`docs/plano/README.md`: só depois de PRE-ADR ratificado),
@@ -146,6 +146,19 @@ e CI quebrada; qualquer alteração em `classe-risco.mjs` (ele é a fonte, não 
 | **F-LMV-5** | Onde mora o registro | **(a) Job summary + artefato do workflow**; o ledger local do desenho original não existe no runner. | (b) Gravar em `turno/` por uma rotina local que baixa o artefato; (c) commit no repo (**não**: um PR por merge). |
 | **F-LMV-6** | Liga direto ou com dry-run | **(a) 7 dias de dry-run** (decide e registra, sem enfileirar), depois liga. Mede o volume real (F-LMV-2), prova o token (F-LMV-3) e confere as decisões contra o que a maestro mergeou. | (b) Liga direto com o teto de 5/dia nos primeiros dias. |
 
+### 5.1 Ratificação (dono, chat, 2026-12-09)
+
+Frases literais: "1. pode ratificar"; "2. Pode assinar a emenda e afrase de exceção"; "3. Pode ligar as duas variáveis".
+
+| Fork | Resultado |
+|---|---|
+| F-LMV-1 a F-LMV-5 | **(a)**, como recomendado (fiscal fora e sem rótulo; 5 por execução e 10 por dia UTC; Actions; o listener é o gatilho do verde de `main`; registro em job summary e artefato) |
+| F-LMV-6 | **liga direto**: o dono mandou ligar `MERGE_LISTENER_ON` e `MERGE_LISTENER_DRY_RUN`, em vez dos 7 dias de dry-run recomendados. O teto de 10 por dia (F-LMV-2) é o freio dos primeiros dias. |
+
+O que isso deixa sem prova: o token do Actions enfileirar na queue (**?** do §0). A primeira execução real é a prova; o
+interruptor é `gh variable set MERGE_LISTENER_ON --body false`. A emenda e a frase de exceção estão em
+`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` (emenda de 09/12) e no `CLAUDE.md` raiz.
+
 ## 6. Riscos
 
 - **Terceiro executor sem emenda** (F-LMV-4): se ligado antes da §3-B, quebra o "fora da maestro ninguém mergeia".
@@ -158,14 +171,13 @@ e CI quebrada; qualquer alteração em `classe-risco.mjs` (ele é a fonte, não 
 
 ## 7. Próximo passo
 
-1. O dono responde F-LMV-1..6 (um questionário curto; as recomendações acima estão marcadas).
-2. Com respostas: sessão de planejamento escreve o `ADR-LISTENER-MERGE-VERDE` e a **emenda da §3-B** (texto proposto; quem
-   assina é o dono). Só então nasce o nó em `docs/plano/nos/`.
-3. Ligar, em duas variáveis de repositório (nenhuma existe hoje): `MERGE_LISTENER_ON=true` (dry-run, 7 dias), depois
-   `MERGE_LISTENER_DRY_RUN=false`. Antes do segundo passo: emenda da §3-B ratificada e a prova de que o token do Actions
-   enfileira (F-LMV-3, **?** do §0).
+1. ~~O dono responde F-LMV-1..6~~ — feito em 09/12 (§5.1).
+2. ~~Emenda da §3-B e frase de exceção~~ — escritas neste PR, por ordem do dono. Faltam, se o dono quiser, o
+   `ADR-LISTENER-MERGE-VERDE` e o nó em `docs/plano/nos/` (o BRIEF por fase foi dispensado pelo "Já implementa nesse pr mesmo").
+3. Ligar as duas variáveis (`MERGE_LISTENER_ON=true`, `MERGE_LISTENER_DRY_RUN=false`): ordenado pelo dono em 09/12 (§5.1).
+   Só faz efeito depois do merge do #1557, porque o workflow precisa estar na `main`.
 
-## 8. O que está implementado neste PR (entregue desligado)
+## 8. O que está implementado neste PR
 
 | Peça | Arquivo |
 |---|---|
