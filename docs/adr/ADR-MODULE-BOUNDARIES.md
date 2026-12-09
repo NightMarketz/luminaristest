@@ -485,18 +485,18 @@ na pilha de `integration/module-boundaries-be`, entre o PR-2 e o PR-3.x. Fecha a
 
 | Regra | Depois do PR-2 | Depois deste PR |
 |---|---|---|
-| `M1` | 378 | **359** (−17 para `users/models/User.model`, −2 de `sectorKits/controllers` para `accountingBinding/scope/BindingScope`) |
+| `M1` | 385 | **366** (−17 para `users/models/User.model`, −2 de `sectorKits/controllers` para `accountingBinding/scope/BindingScope`) |
 | `M1a` | 36 | 36 |
 | `J1` | 16 | 16 |
 | `X3` | 11 | 11 |
 | `M4` | — (regra nova) | **0** (não entra no arquivo) |
-| Total | 441 | **422** |
+| Total | 448 | **429** |
 
 Diff do baseline: 19 entradas removidas, 0 acrescentadas (conferido por conjunto de `regra + from → to`). As 4 arestas
 `M1` e as 4 `M1a` para `users/repositories/IUserRepository` ficam para o PR-8.x.
 
 **Prova de que a `M4` morde** (saída literal de `depcruise src --config .dependency-cruiser.cjs --ignore-known …
---output-type err`, 24/11; 422 conhecidas ignoradas em todas as rodadas)
+--output-type err`, 24/11; 422 conhecidas ignoradas em todas as rodadas, 429 depois da re-medição de 25/11)
 
 | Caso | Sonda | Saída | Exit |
 |---|---|---|---|
