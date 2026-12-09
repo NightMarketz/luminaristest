@@ -36,7 +36,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
 | I6 | `src/controllers/` não importa `features/accounting/scope/resolveAccountingScopeInternal.ts` — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
 | M1a | feature não importa `repositories/` de outra feature, nem a interface, nem por `import type`. Emenda 2026-11-24 (§8) | 36 (em 24/11) |
-| M1 | feature só importa outra por `features/<x>/public/`. Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 378 (em 24/11); 359 depois da emenda §8.1 |
+| M1 | feature só importa outra por `features/<x>/public/`. Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 359 após emenda §8.1 (#1384) |
 | M3 | `features/<x>/public/` não importa nem reexporta `repositories/` (F-MBE-3 a). Emenda 2026-11-24 (§8) | **0** |
 | D2 | `domain/` é pura: não importa repository, service, controller, route, `lib/prisma` nem Express (F-MBE-4 a). Emenda 2026-11-24 (§8) | **0** |
 | J1 | `src/jobs/` não importa repository nem `lib/prisma`; fora da regra: `jobs/repositories/` e as CLIs `migratePlano4NiveisCli`, `rekeyLegacyUnitCli`, `seedAccountingFixtureCli`. Emenda 2026-11-24 (§8) | 16 (em 24/11) |
@@ -336,21 +336,29 @@ Concordância com o gate: com os plantios presentes, `npm run check:arch` deu ex
 - **Não entra aqui:** a `M2` (peça de feature em pasta de camada) liga por feature, no PR que move as pastas de cada
   uma (F-MBE-2 c).
 - **Cobertura:** a exceção de 13/10 (§4): gate estático que lê o código; não é bancada, rodada nem revisor.
-- **Uso do `check:arch:baseline` (§3):** o comando rodou duas vezes neste PR. Primeiro só para trocar o formato do
-  arquivo (o depcruise instalado grava `unresolvedTo` e `dependencyTypes` em toda entrada), com o mesmo conjunto de
-  entradas; some o aviso `stale known violations`. Depois para gravar as entradas das regras novas, que é o que o §5
-  pede de quem liga regra. Nenhuma entrada das regras antigas foi acrescentada.
+- **Uso do `check:arch:baseline` (§3):** o comando rodou três vezes neste PR. Primeiro só para trocar o formato do
+  arquivo (o depcruise instalado grava `unresolvedTo` e `dependencyTypes` em toda entrada), com as mesmas violações
+  (2 dos ciclos `X3` passam a ser gravados a partir de outra aresta do mesmo ciclo); some o aviso
+  `stale known violations`. Depois para gravar as entradas das regras novas, que é o que o §5 pede de quem liga regra.
+  Nenhuma violação das regras antigas foi acrescentada. A terceira é a re-medição de 25/11, abaixo.
+- **Re-medição de 25/11 (commit `eed859c87`):** a pilha foi rebaseada sobre a `main` (`40b6ab8f4`). Sem a `M1` na
+  `main`, ela tinha criado 8 arestas entre `accounting` e `legalParameters` e pago 1
+  (`FiscalProfileDto` → `legalParameters/models/hoje`). O baseline do server foi de 441 para 448 (`M1` 378 → 385).
+  Absorver violação não é o uso que o §3 dá ao comando (só ao pagar dívida): foi decisão do dono no questionário de
+  25/11 da sessão de integração, "Absorver + lacuna". Pagar as 8 por portas em `public/` está na caixa
+  (`L-20261125-232827-551c`, que lista as 8).
 
 **Baseline antes/depois (arquivo `.dependency-cruiser-known-violations.json`):**
 
 | Pacote | Antes | Depois | O que entrou |
 |---|---|---|---|
-| server | 11 (`X3` 11) | 441 | `M1` 378 · `M1a` 36 · `J1` 16. `M3`, `D2`, `L5` e `L6` medem 0 e não entram |
+| server | 11 (`X3` 11) | 448 | `M1` 385 · `M1a` 36 · `J1` 16 (em 24/11: 441, `M1` 378). `M3`, `D2`, `L5` e `L6` medem 0 e não entram |
 | my-app | 23 (`U2` 1 · `U3` 18 · `U7` 4) | 79 | `U9` 45 · `U8` 11 |
 
 O "antes" do server é o da ponta da pilha: 27 na `main` de 24/11 (`d3f3a201c`), 20 depois do PR-0 (`L5` 4 → 0 e 3
-`X3` já pagas) e 11 depois do PR-1a e do PR-1b (`L4` 4 → 0, `L6` 4 → 0, `X3` −1). O diff do baseline neste PR só
-acrescenta: 430 entradas no server e 56 no my-app, 0 removidas.
+`X3` já pagas) e 11 depois do PR-1a e do PR-1b (`L4` 4 → 0, `L6` 4 → 0, `X3` −1). Contra a base, o baseline deste
+PR acrescenta 437 entradas das regras novas no server (448 − 11) e 56 no my-app, e não tira violação nenhuma. Por
+chave `from` → `to`, 2 entradas `X3` do server trocam de aresta dentro do mesmo ciclo.
 
 **Prova de que morde (condição que falha, 24/11):** um plantio por regra dá exit ≠ 0 citando a regra, e a contraprova
 dá exit 0. A saída literal dos 19 casos está no `ADR-MODULE-BOUNDARIES.md` §11.3. Plantios removidos (`git status`
