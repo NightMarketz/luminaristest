@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Linha de defeitos: teto de tentativas e de sessões, posse por lacuna com prazo de 12 h e limite da fila do lote"
 estado: "decided"
 autorizacao: "dono, chat, 2026-12-02: \"Vamos focar aqui em disparar uma sessão pra terminar de preparar o ambiente e outra para as correções\" e \"Sim, dispara\" (cobre planejar e escrever as regras; não cobre código nem merge). No questionário da sessão de planejamento, no mesmo dia: custo e parada, \"3 tentativas + 8 sessões/dia (Recomendado)\"; mesma lacuna em duas sessões, \"Posse por lacuna, 12 h (Recomendado)\"; lote do dono, \"Limite 5, só drena (Recomendado)\"; Desktop × T3, \"Rotinas no T3\"."
-atualizado: "2026-12-03"
+atualizado: "2026-12-09"
 ---
 # D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE
 
@@ -177,6 +177,37 @@ da aprovação do dono para o PR que a tabela manda ao lote; não retira o canal
 mergear relê o estado do PR na hora (aberto ou não, ponta, checks, `mergeable`, draft).
 
 Esta subseção não cria gate, hook nem rodada de revisão.
+
+### 3-C. Listener local de PR verde (dono, chat com o CI Fixer, 09/12/2026)
+
+**Autorização (frases literais do dono):** "Da pra criar um listener 0token pra pr verde ser mergeado em paralelo sempre que
+aparecer 1 commit verde?"; "Escreve o desenho"; e, às três perguntas do desenho, "1. pode emendar", "2. sim", "3. sim"
+(emendar a §3-B e a `CLAUDE.md`; teto de 10 por dia; aceitar que só roda com a máquina ligada).
+
+**Executor.** Passa a existir um terceiro executor do canal 3, o listener local `scripts/merge-listener.mjs`: script
+determinístico, sem IA, que consulta o `gh` a cada poucos minutos. Ele **substitui só o passo "verde" da rotina "Merge do
+verde"**; o resto da rotina e a maestro seguem como na §3-B. Só um executor automático do verde fica ligado por vez, e todos
+relêem o estado do PR na hora.
+
+**O que ele mergeia:** PR de classe verde pelo `classe-risco.mjs` **da `main`** (não o da branch do PR), com base `main`,
+`MERGEABLE`/`CLEAN`, TODOS os checks em sucesso e nenhum pendente, CI contra a base atual, fora de draft, do mesmo repo, sem
+PR pai aberto **e sem PR filho em cima**, e sem veto do dono na fila `dono-*.md` nem "não mergear sem o dono" na descrição.
+O merge usa `--match-head-commit <SHA avaliado>`.
+
+**O que ele não mergeia:** vermelho (inclui todo `accounting/**`, sem rótulo de exceção), `integration/*`, Dependabot,
+draft, fork e órfão.
+
+**Freios.** Teto de 10 merges por dia, contando só verdes e somando todos os executores; interruptor `MERGE_LISTENER_ON=false`;
+ledger em `<git-common-dir>/turno/merge-listener.jsonl`; nunca `--admin` e nenhum bypass de token; na `main`, `gh pr merge`
+só enfileira, e o ledger grava "mergeado" só depois de confirmar `MERGED`. Falha de merge não tenta de novo na força. O
+teto de 5 `aprovar-merge` do §3 limita despacho de sessão e não se aplica aqui.
+
+**Condição para valer.** Esta emenda só vale quando o nó `LISTENER-MERGE-VERDE` estiver implementado e o PR do script puser
+`scripts/merge-listener*` em VERMELHO e LOTE_DURO no `classe-risco.mjs`, para o listener não mergear mudança nele mesmo. O
+nó nasce de PRE-ADR ratificado (`docs/plano/README.md`). Exceção ao "Fora da maestro, nenhuma sessão mergeia" do `CLAUDE.md`
+raiz, que remete para cá.
+
+Esta subseção não cria gate nem hook por si: o gate é o nó citado.
 
 ### 4. Desktop × T3 (dono: "Rotinas no T3")
 
