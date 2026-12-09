@@ -76,10 +76,14 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
             git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
-            FILES=$(git diff --name-only FETCH_HEAD HEAD)
+            RAW=$(git diff --no-renames --name-status FETCH_HEAD HEAD)
           else
-            FILES=$(git diff --name-only HEAD^1 HEAD)
+            RAW=$(git diff --no-renames --name-status HEAD^1 HEAD)
           fi
+          # `--no-renames`: renomeação vira remoção da origem + adição do destino, e os DOIS caminhos entram na
+          # lista. Sem isso `--name-only` listava só o destino e mover `.claude/skills/a/SKILL.md` ou
+          # `scripts/a.mjs` para `docs/` parecia PR só de documento.
+          FILES=$(printf '%s\n' "${RAW}" | cut -f2-)
           printf '%s\n' "${FILES}"
 
           # Faixa excluída do fast-track (Opção A + CODEOWNERS + specs/fixtures lidas por testes).
