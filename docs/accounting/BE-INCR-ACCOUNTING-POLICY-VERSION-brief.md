@@ -7,7 +7,7 @@
 ## 0. Cabeçalho
 
 - **Item:** nó [[GOV-CONTADOR]], "Falta: […] política versionada (F-GOV-6 b)". Origem: passo 5.2 do
-  [`PLANO-POS-CONTADOR-2026-09-23`](PLANO-POS-CONTADOR-2026-09-23.md) ("parâmetros de política versionados com
+  [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23`](RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) ("parâmetros de política versionados com
   aprovação"), PRE-ADR [`ACCOUNTANT-GOVERNANCE`](../adr/PRE-ADR-ACCOUNTANT-GOVERNANCE.md) §3 item 3
   (`AccountingPolicyVersion`), e §6 de [`BE-INCR-ACCOUNTANT-GOVERNANCE-brief.md`](BE-INCR-ACCOUNTANT-GOVERNANCE-brief.md):
   *"vai em incremento próprio. As configurações da família I-3 continuam com o operador até lá. É esse incremento que

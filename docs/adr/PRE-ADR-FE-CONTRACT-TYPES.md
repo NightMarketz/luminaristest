@@ -239,7 +239,7 @@ FE depender do **fonte** do servidor, e o grafo medido abaixo mostra o que viria
 - Varredura das divergências atuais (Prompt B): a migração dos PR-2/PR-3 as expõe service a service, então a
   varredura deixa de ser necessária para os services migrados.
 
-> **Plano granular de execução (28/09):** `docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md`. Ele traz as
+> **Plano granular de execução (28/09):** `docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md`. Ele traz as
 > sondas G1–G7, os passos do PR-1, o mapeamento chamada → rota → schema do PR-2 e do PR-3, o protocolo de erro
 > de `tsc` e os riscos. Mudança técnica em relação ao §11.2: o gerador roda com **`format: false`** (G3), e com
 > isso o prettier sai do caminho.
@@ -248,7 +248,7 @@ FE depender do **fonte** do servidor, e o grafo medido abaixo mostra o que viria
 
 **Autorização:** *"Pode planejar com bastante granularidade aqui para fecharmos qualquer ponta solta e reiscos
 abertas, pode decidir tudo"* (dono, chat, 28/09).
-**Resultado:** `docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md` **v2**, com evidências G1–G19, decisões
+**Resultado:** `docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md` **v2**, com evidências G1–G19, decisões
 D1–D18 e a sequência mestre. Nota de decisão: `docs/plano/decisoes/D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE.md`.
 Nó do vault: `FE-CONTRACT-TYPES`.
 

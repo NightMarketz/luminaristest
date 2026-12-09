@@ -2,7 +2,7 @@
 
 > **Sessão:** `sessao-planejamento`. Só documento: nenhum código, nenhuma branch nova.
 > **Autorização:** dono, chat, 2026-10-16: *"Documenta essas duas mexidas e faz uma proposta em Brief antes"*,
-> dada logo depois de a lista de merge do lote (`docs/plano/ORDEM-MERGE-2026-10-16.md`) apontar o motor como ponto de
+> dada logo depois de a lista de merge do lote (`docs/plano/ORDEM-MERGE-2026-10-16.md`, removido em 2026-12-02) apontar o motor como ponto de
 > revisão. O escopo é este: registrar o que os dois PRs mudam no motor e propor o que fazer **antes** de
 > mergear #731 e #730. **Não** autoriza merge nem código.
 > **Graus:** V = verificado lendo o diff/arquivo nesta sessão; I = inferido.
@@ -67,7 +67,7 @@ findDataByFieldEquals(tableId, filters: FieldEquals[], limit): Promise<{ rows; t
 
 ## 3. Checklist proposto (antes de mergear #731 e #730)
 
-1. **Registro:** este BRIEF fica versionado e citado na linha do I11 e do I7 em `ORDEM-MERGE-2026-10-16.md`. *(direto)*
+1. **Registro:** este BRIEF fica versionado e citado na linha do I11 e do I7 em `ORDEM-MERGE-2026-10-16.md` (removido em 2026-12-02; `docs/plano/REMOVIDOS-2026-12-02.md`). *(direto)*
 2. **Semântica da igualdade do agente:** ver F-DT-1.
 3. **Prova zero-diff e ADR-P2 depois do I7:** ver F-DT-2.
 4. **Precedente para a regra STOP:** ver F-DT-3.

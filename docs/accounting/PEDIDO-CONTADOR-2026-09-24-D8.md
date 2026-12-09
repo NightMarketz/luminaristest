@@ -2,7 +2,7 @@
 
 > Rascunho preparado pelo agente (skill `luminaris-contador-liaison`). **O dono envia** (CTD-001).
 > Escopo: **só o D8** — P6 do `RUNBOOK-H1-PVA.md`, único bloqueio restante do H1 no preflight de 24/09
-> (`docs/plano/gates/H1.md`). Os demais itens do follow-up 0.8 do `PLANO-POS-CONTADOR-2026-09-23.md`
+> (`docs/plano/gates/H1.md`). Os demais itens do follow-up 0.8 do `RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md`
 > (a, b, d, e) **não** entram aqui — decisão do dono de 24/09 de pedir só o que destrava o H1.
 
 ---

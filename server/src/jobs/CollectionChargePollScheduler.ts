@@ -7,7 +7,7 @@
  * atalho: lock local; teto = 1 réplica (SQLite single-host); upgrade a lease distribuída só se multi-réplica.
  */
 import logger, { type EventLogger } from '../lib/logger';
-import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
+import { deliverAlertWebhook, sendAlertWebhook, type AlertDelivery, type AlertPayload } from '../lib/alertWebhook';
 import { getFactory } from '../lib/factory';
 import type { CollectionPollSummary } from '../features/accounting/services/CollectionChargeService';
 
@@ -23,6 +23,9 @@ export interface CollectionChargePollSchedulerDeps {
   log?: JobLogger;
   /** Nó OBS, item 10 (F-OBS-7 a): remote alert on failure. Default = the fire-and-forget webhook. */
   alert?: (payload: AlertPayload) => void;
+  /** Alerta do abandono: precisa saber se saiu antes de marcar a desistência. */
+  entregarAlerta?: (payload: AlertPayload) => Promise<AlertDelivery>;
+  confirmarDesistencia?: (ids: readonly string[]) => Promise<void>;
 }
 
 export class CollectionChargePollScheduler {
@@ -32,11 +35,26 @@ export class CollectionChargePollScheduler {
   private readonly poll: () => Promise<CollectionPollSummary>;
   private readonly log: JobLogger;
   private readonly alert: (payload: AlertPayload) => void;
+  private readonly entregarAlerta: (payload: AlertPayload) => Promise<AlertDelivery>;
+  private readonly confirmarDesistencia: (ids: readonly string[]) => Promise<void>;
 
   constructor(deps: CollectionChargePollSchedulerDeps = {}) {
     this.poll = deps.poll ?? (() => getFactory().getCollectionChargeService().pollPending());
     this.log = deps.log ?? logger;
     this.alert = deps.alert ?? sendAlertWebhook;
+    this.entregarAlerta = deps.entregarAlerta ?? deliverAlertWebhook;
+    this.confirmarDesistencia = deps.confirmarDesistencia ?? ((ids) => getFactory().getCollectionChargeService().confirmarDesistenciaDePoll(ids));
+  }
+
+  /** Alerta antes, marca depois (L-20261125-120205-670c): sem entrega, a cobrança segue na fila e o alerta volta. */
+  private async alertarAbandono(abandoned: number, ids: readonly string[]): Promise<void> {
+    const entrega = await this.entregarAlerta({ source: 'collection_charge_poll', event: 'reconcile_summary', timestamp: new Date().toISOString(), job: JOB, abandoned });
+    if (entrega === 'failed') return;
+    try {
+      await this.confirmarDesistencia(ids);
+    } catch (error) {
+      this.log.event('error', 'job.failed', JOB, { job: JOB, fase: 'confirmar_alerta', collectionChargeIds: ids, error: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   async runOnce(): Promise<CollectionPollSummary | { skipped: 'lock' }> {
@@ -49,10 +67,8 @@ export class CollectionChargePollScheduler {
       const summary = await this.poll();
       if (summary.failed > 0) this.log.event('warn', 'job.completed', JOB, { job: JOB, ...summary });
       else this.log.event('info', 'job.completed', JOB, { job: JOB, ...summary });
-      // Onda 4 / 4.3: cobrança que o job abandonou (4xx definitivo repetido do provedor; segue PENDING) — alguém confere no provedor.
-      if ((summary.abandoned ?? 0) > 0) {
-        this.alert({ source: 'collection_charge_poll', event: 'reconcile_summary', timestamp: new Date().toISOString(), job: JOB, abandoned: summary.abandoned });
-      }
+      // Onda 4 / 4.3: cobrança que o job vai abandonar (4xx definitivo repetido do provedor; segue PENDING) — alguém confere no provedor.
+      if ((summary.abandoned ?? 0) > 0) await this.alertarAbandono(summary.abandoned!, summary.abandonedIds ?? []);
       return summary;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

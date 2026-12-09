@@ -48,7 +48,7 @@
 | P13 | Não existe canal de notificação de saída (e-mail, SMS, WhatsApp) no `server/` | `grep -rliE "nodemailer\|sendMail\|whatsapp\|twilio" server/src` → só um preset de campanhas | V |
 | P14 | A LC 214 art. 10 § 5º (**redação vigente**, LC 227/2026) diz que, se não ocorre o fornecimento a que se refere o pagamento antecipado, aplicam-se "as regras aplicáveis ao cancelamento". **Se o vencimento é "não fornecimento", isso é interpretação**, não fato | `fontes-oficiais/TRANSCRICAO-LC214-art10-pagamento-antecipado-2026-09-27.md` §1 (errata 29/09) | V (o texto) / I (a aplicação) |
 | P15 | Venda, dia e datas: `scopeDay`/`scopeToday` resolvem o dia-calendário no fuso do escopo. Um campo date-only guardado em `DateTime` segue a convenção meia-noite UTC, e a comparação usa `toUtcDayNumber`/`dayNumberFromDateOnly` | `models/dates.ts:44,65,81-96` | V |
-| P16 | O I5 (ratificado em 29/09, F-I5-1 a) planeja `NoMapperForUnitError` (`NO_MAPPER_FOR_UNIT`) na lista de skip e no enum `ReconcilePendingReasonCode` | `ONBOARDING-WIZARD-plano-grafo-brief.md:406-407`; nota [`I5`](../plano/nos/I5.md) | V (o plano) |
+| P16 | O I5 (ratificado em 29/09, F-I5-1 a) planeja `NoMapperForUnitError` (`NO_MAPPER_FOR_UNIT`) na lista de skip e no enum `ReconcilePendingReasonCode` | `ONBOARDING-WIZARD-grafo-brief.md:406-407`; nota [`I5`](../plano/nos/I5.md) | V (o plano) |
 
 **O que muda na premissa da nota:** "hoje não há vencimento" continua verdade no comportamento, mas os **dois
 campos já existem** (P1). O incremento é de **aplicação**, com **zero migração de schema** (`expiresAt`

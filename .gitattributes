@@ -4,7 +4,13 @@
 .claude/workflows/*.js   text eol=lf
 .claude/workflows/*.mjs  text eol=lf
 .claude/skills/**/*.mjs  text eol=lf
+harness/**               text eol=lf
+scripts/**/*.sh          text eol=lf
+scripts/**/*.mjs         text eol=lf
+scripts/**/*.cjs         text eol=lf
 my-app/types/contracts/**/*.gen.ts text eol=lf linguist-generated=true
+# Hooks rodam no `sh` do Git: CR no fim da linha quebra o script no Windows.
+scripts/git-hooks/*.sh text eol=lf
 # XSD oficiais da EFD-Reinf: cópia byte a byte do zip da RFB (CRLF incluso) — sem normalização de fim de linha.
 server/src/lib/reinf/xsd/*.xsd -text
 

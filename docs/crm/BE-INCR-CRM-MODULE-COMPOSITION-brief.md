@@ -5,7 +5,7 @@
 > na área de crm?"** (mesma data), executando a direção **F-I8-1 → (d)** ratificada horas antes:
 > *"CRM é categoria que tem módulos completos que precisa de custom dentro dele; então nós selecionamos
 > se vai existir CRM e, a partir daí, teremos módulos menores que compõem CRM."* É o BRIEF do nó **I8**
-> do [plano em grafo do wizard](../accounting/ONBOARDING-WIZARD-plano-grafo-brief.md). Vive em
+> do [plano em grafo do wizard](../accounting/ONBOARDING-WIZARD-grafo-brief.md). Vive em
 > `docs/crm/` (e não em `docs/accounting/`) porque o item é de onboarding/DynamicTable, não contábil —
 > desvio deliberado da nota de saída padrão da sessão. **Nenhum fork se auto-ratifica.**
 >

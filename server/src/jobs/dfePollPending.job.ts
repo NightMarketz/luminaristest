@@ -21,8 +21,9 @@ export function readDfePollAfterMs(): number {
 /**
  * Onda 4 / 4.1 (L1 do #1392) — cada fase DEPOIS do poll é isolada: a que lança é registrada (OBS-R8: `job.failed` com a fase) e
  * entra em `fasesFalharam`, as outras seguem no mesmo tick, e o `DfePollScheduler` emite os alertas do poll primeiro e depois o
- * `job_failed` da fase (OBS-R11). Desde a lacuna 2374 os marcadores "já alertei" (`pollGaveUpAt`/`pollAlertedAt`) não são mais
- * gravados por `pollPendingOnce`, e sim por `confirmarAlertaDePoll` depois da entrega do webhook: um `summary` perdido por uma
+ * `job_failed` da fase (OBS-R11). Desde a lacuna 2374 os marcadores "já alertei" (`pollGaveUpAt`/`pollAlertedAt`) dos três alertas
+ * do poll (desistência, transporte e abandono definitivo) não são mais gravados por `pollPendingOnce`, e sim por
+ * `confirmarAlertaDePoll` depois da entrega do webhook: um `summary` perdido por uma
  * fase que lançou não perde mais o alerta de forma permanente (o documento volta no tick seguinte) — o isolamento segue valendo
  * para a fase não derrubar as outras nem o alerta do poll.
  */

@@ -10,6 +10,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 
 interface ReconciliationMatchModalProps {
@@ -43,21 +44,25 @@ export function ReconciliationMatchModal({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const beginSuggestions = useLatestRequest();
   const load = useCallback(async () => {
     if (!line) return;
+    const isCurrent = beginSuggestions();
     setLoading(true);
     setError(null);
     setSelectedId(null);
     try {
       const result = await accountingService.getLineSuggestions(line.id, unitId);
+      if (!isCurrent()) return;
       setSuggestions(result);
     } catch (e) {
+      if (!isCurrent()) return;
       setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
       setSuggestions([]);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [line, unitId, tRef]);
+  }, [line, unitId, tRef, beginSuggestions]);
 
   useEffect(() => {
     if (isOpen && line) void load();

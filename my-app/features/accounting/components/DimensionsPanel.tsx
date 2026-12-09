@@ -12,6 +12,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { DimensionReports } from './DimensionReports';
 import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 
 // ── tree helpers ────────────────────────────────────────────────────────────────
@@ -96,22 +97,28 @@ export function DimensionsPanel({ unitId }: DimensionsPanelProps) {
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
+  const beginCatalog = useLatestRequest();
   const fetchCatalog = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginCatalog();
     setLoading(true);
     setError(null);
     try {
-      setCatalog(await dimensionsService.listCatalog({ unitId, includeArchived }));
+      const rows = await dimensionsService.listCatalog({ unitId, includeArchived });
+      if (!isCurrent()) return;
+      setCatalog(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveError(err, tRef.current('dimensions.error.load', 'Erro ao carregar as dimensões.')));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, includeArchived, tRef]);
+  }, [unitId, includeArchived, tRef, beginCatalog]);
 
   useEffect(() => {
     void fetchCatalog();
   }, [fetchCatalog]);
+  const refetchCatalog = useLatestCallback(fetchCatalog);
 
   async function runArchive() {
     if (!archiveTarget) return;
@@ -124,7 +131,7 @@ export function DimensionsPanel({ unitId }: DimensionsPanelProps) {
         await dimensionsService.archiveValue(archiveTarget.id, unitId);
       }
       setArchiveTarget(null);
-      await fetchCatalog();
+      await refetchCatalog();
     } catch (err: unknown) {
       setArchiveError(resolveError(err, t('dimensions.error.archive', 'Não foi possível arquivar.')));
     } finally {
@@ -236,7 +243,7 @@ export function DimensionsPanel({ unitId }: DimensionsPanelProps) {
         onClose={() => setIsDefOpen(false)}
         onSuccess={() => {
           setIsDefOpen(false);
-          void fetchCatalog();
+          void refetchCatalog();
         }}
       />
 
@@ -247,7 +254,7 @@ export function DimensionsPanel({ unitId }: DimensionsPanelProps) {
         onClose={() => setValueAxis(null)}
         onSuccess={() => {
           setValueAxis(null);
-          void fetchCatalog();
+          void refetchCatalog();
         }}
       />
 

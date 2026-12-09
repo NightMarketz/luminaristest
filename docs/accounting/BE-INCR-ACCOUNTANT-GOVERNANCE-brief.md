@@ -10,7 +10,7 @@
 ## 0. Cabeçalho
 
 - **Item:** nó [[GOV-CONTADOR]] (`docs/plano/nos/GOV-CONTADOR.md`), passo **5.2** da Fase 5 do
-  [`PLANO-POS-CONTADOR-2026-09-23`](PLANO-POS-CONTADOR-2026-09-23.md) (linhas 119–130).
+  [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23`](RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) (linhas 119–130).
 - **Autorização:** dono, entrevista de 29/09/2026, decisão **15** de
   `docs/plano/decisoes/D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE.md`, nas palavras *"Ratificar recomendações"*:
   *"F-GOV-2 a · 3 a · 4 a · 5 a · 6 b · F-V1 c · V2 a · V3 b · V4 a. Entram no escopo as 2 lacunas novas

@@ -19,6 +19,7 @@ import { formatDate, scopeToday } from '../lib/formatDate';
 import { inputClass } from './SpedGenerationPanel';
 import { FixedAssetFormModal } from './FixedAssetFormModal';
 import { ActivateAssetModal, DisposeAssetModal } from './FixedAssetCommandModals';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const ASSETS_PER_PAGE = 25;
 
@@ -84,20 +85,26 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
   const [reconcileBusy, setReconcileBusy] = useState(false);
   const [reconcileResult, setReconcileResult] = useState<ReconcileFixedAssetsResult | null>(null);
 
+  const beginAssets = useLatestRequest();
   const fetchAssets = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginAssets();
     setLoading(true);
     setError(null);
     try {
-      setAssets(await fixedAssetsService.listAssets({ unitId, status: statusFilter || undefined, classId: classFilter || undefined }));
+      const rows = await fixedAssetsService.listAssets({ unitId, status: statusFilter || undefined, classId: classFilter || undefined });
+      if (!isCurrent()) return;
+      setAssets(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveError(err, tRef.current('fixedAssets.error.load', 'Erro ao carregar os bens.')));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, statusFilter, classFilter, tRef]);
+  }, [unitId, statusFilter, classFilter, tRef, beginAssets]);
 
   useEffect(() => { void fetchAssets(); }, [fetchAssets]);
+  const refetchAssets = useLatestCallback(fetchAssets);
   useEffect(() => { setPage(1); }, [statusFilter, classFilter]);
 
   const classById = new Map(classes.map((c) => [c.id, c]));
@@ -107,7 +114,7 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
 
   /** Ativar/baixar/depreciar/reconciliar mexem no razão: recarrega a lista e avisa a tela de cima. */
   function afterLedgerChange() {
-    void fetchAssets();
+    void refetchAssets();
     onLedgerChange?.();
   }
 
@@ -116,7 +123,7 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
     setToActivate(null);
     setToDispose(null);
     setNotice(t('fixedAssets.conflict', 'O bem mudou — lista recarregada. Confira e tente de novo.'));
-    void fetchAssets();
+    void refetchAssets();
   }
 
   async function runDepreciation() {
@@ -154,7 +161,7 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
     try {
       await fixedAssetsService.deleteAsset(toDelete.id, unitId);
       setToDelete(null);
-      void fetchAssets();
+      void refetchAssets();
     } catch (err: unknown) {
       setDeleteError(resolveError(err, tRef.current('fixedAssets.delete.error', 'Não foi possível remover o bem.')));
     } finally {
@@ -368,7 +375,7 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
         unitId={unitId}
         classes={classes}
         editing={formModal.editing}
-        onSuccess={() => void fetchAssets()}
+        onSuccess={() => void refetchAssets()}
       />
       <ActivateAssetModal
         asset={toActivate}

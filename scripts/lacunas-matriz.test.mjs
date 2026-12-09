@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { adicionar, atrasada, backlog, classificar, ehMeta, filtrarPrioridade, grupos, listar, mudar, paradas, prioridade, pulso } from './lacunas.mjs';
+import { adicionar, atrasada, backlog, classificar, contaNaCaixa, ehMeta, filtrarPrioridade, grupos, listar, mudar, paradas, prioridade, pulso, triar } from './lacunas.mjs';
+// namespace: o guarda de D-2026-12-01 falha pelo comportamento ausente, não por import quebrado
+import * as caixa from './lacunas.mjs';
 
 const nova = () => mkdtempSync(join(tmpdir(), 'lacunas-matriz-'));
 const script = fileURLToPath(new URL('./lacunas.mjs', import.meta.url));
@@ -165,14 +167,87 @@ test('§7 admissão: fora da meta é backlog ordenado por P; fork/gate e admitid
   assert.deepEqual(backlog(listar(dir)).map((x) => x.id), [p2.id]);
 });
 
-test('§8b: lacuna filha só entra se cair na meta; geração > 2 vai ao dono no triar', () => {
+test('D-2026-12-01: filha fora da meta não é recusada — cai na caixa de expansão; G5 também entra', () => {
   const dir = nova();
   const pai = adicionar(bug, dir);
-  assert.throws(() => adicionar({ ...bug, local: 'f.ts:1', classe: 'debito', gravidade: 'G3', dominio: 'engenharia', pai: pai.id }, dir),
-    /filha fora da meta \(P2\)/);
-  assert.throws(() => adicionar({ ...nit, pai: pai.id }, dir), /filha fora da meta \(G5\)/);
+  const fora = adicionar({ ...bug, local: 'f.ts:1', classe: 'debito', gravidade: 'G3', dominio: 'engenharia', pai: pai.id }, dir);
+  assert.equal(fora.geracao, 2);
+  assert.equal(fora.estado, 'aberta');
+  assert.ok(caixa.ehExpansao(listar(dir).find((l) => l.id === fora.id)), 'P2 não fiscal: expansão');
+  const g5 = adicionar({ ...nit, pai: pai.id }, dir);
+  assert.equal(g5.geracao, 2, 'G5 filha é registrada');
+  assert.ok(!contaNaCaixa(g5), 'G5 segue fora da contagem');
   const fiscal = adicionar({ ...bug, local: 'g.ts:1', classe: 'debito', gravidade: 'G3', dominio: 'fiscal', pai: pai.id }, dir);
-  assert.equal(fiscal.geracao, 2, 'P2 fiscal é meta: entra');
+  assert.equal(fiscal.geracao, 2, 'P2 fiscal é meta: entra, e não é expansão');
+  assert.ok(!caixa.ehExpansao(fiscal));
+});
+
+test('D-2026-12-01: ehExpansao = com matriz, G1–G4, que despachavel() rejeita; expansao() não muda backlog()', () => {
+  const dir = nova();
+  const t0 = new Date('2026-12-01T12:00:00Z');
+  const p3 = adicionar({ ...bug, local: 'a.ts:1', classe: 'debito', gravidade: 'G4', dominio: 'produto' }, dir, t0);
+  const meta = adicionar(bug, dir, t0);
+  const fork = adicionar({ ...feat, local: 'c.ts:1', classe: 'fork', dominio: 'produto', impacto: 'G4' }, dir, t0);
+  const g5 = adicionar(nit, dir, t0);
+  writeFileSync(join(dir, 'legada.json'), JSON.stringify({ id: 'legada', criada: t0.toISOString(), estado: 'aberta', geracao: 1, local: 'z.ts:1',
+    classe: 'debito', oQue: 'x', evidencia: 'y', destino: '', historico: [{ em: t0.toISOString(), estado: 'aberta' }] }));
+  const por = Object.fromEntries(listar(dir).map((l) => [l.id, caixa.ehExpansao(l)]));
+  assert.deepEqual(por, { [p3.id]: true, [meta.id]: false, [fork.id]: false, [g5.id]: false, legada: false });
+  assert.deepEqual(caixa.expansao(listar(dir)).map((l) => l.id), [p3.id]);
+  classificar(p3.id, { admitir: true, motivo: 'dono: entra' }, dir, t0);
+  assert.deepEqual(caixa.expansao(listar(dir)), [], 'admitida é despachável: sai da expansão');
+});
+
+test('D-2026-12-01: triar só manda ao dono a geração > 2 despachável; expansão fica na caixa', () => {
+  const dir = nova();
+  const p1 = adicionar(bug, dir);
+  const p2 = adicionar({ ...bug, local: 'p2.ts:1', pai: p1.id }, dir);
+  const f3 = adicionar({ ...bug, local: 'p3.ts:1', pai: p2.id }, dir); // geração 3, meta
+  const e3 = adicionar({ ...bug, local: 'e3.ts:1', classe: 'debito', gravidade: 'G3', dominio: 'engenharia', pai: p2.id }, dir); // geração 3, expansão
+  const n3 = adicionar({ ...nit, pai: p2.id }, dir); // geração 3, G5
+  assert.deepEqual(triar(dir).map((x) => x.id), [f3.id]);
+  const est = Object.fromEntries(listar(dir).map((l) => [l.id, l.estado]));
+  assert.equal(est[f3.id], 'com-dono');
+  assert.equal(est[e3.id], 'aberta');
+  assert.equal(est[n3.id], 'aberta');
+});
+
+test('D-2026-12-01: paradas não conta expansão aberta; pulso separa as duas caixas', () => {
+  const dir = nova();
+  const t0 = new Date('2026-11-01T12:00:00Z');
+  const agora = new Date('2026-12-01T12:00:00Z');
+  const meta = adicionar(bug, dir, t0);
+  const exp = adicionar({ ...bug, local: 'e.ts:1', classe: 'debito', gravidade: 'G3', dominio: 'engenharia' }, dir, t0);
+  assert.deepEqual(paradas(dir, { agora }).map((l) => l.id), [meta.id]);
+  const p = pulso(dir, agora);
+  assert.equal(p.paradas, 1);
+  assert.equal(p.expansao, 1);
+  assert.equal(p.backlog, 1, 'campo antigo preservado');
+  assert.equal(p.meta, 1, 'meta continua só a da caixa principal');
+  assert.deepEqual(p.contaPrincipal, { aberta: 1 }, 'a caixa principal não soma a expansão');
+  assert.equal(p.conta.aberta, 2, 'conta segue sendo a soma');
+  assert.equal(listar(dir).find((l) => l.id === exp.id).estado, 'aberta');
+});
+
+test('D-2026-12-01 CLI: add --pai fora da meta diz expansão; list --expansao; pulso imprime expansão <n> e backlog <n>', () => {
+  const dir = nova();
+  const env = { ...process.env, LUMINARIS_LACUNAS_DIR: dir };
+  const run = (...a) => spawnSync('node', [script, ...a], { env, encoding: 'utf8' });
+  const pai = run('add', '--local', 'a.ts:1', '--classe', 'defeito', '--dominio', 'contabil', '--gravidade', 'G2', '--exposicao', 'E1',
+    '--deteccao', 'ruidoso', '--certeza', 'verificado', '--o-que', 'x', '--evidencia', 'y');
+  assert.equal(pai.status, 0, pai.stderr);
+  const idPai = listar(dir)[0].id;
+  const filha = run('add', '--local', 'b.ts:1', '--classe', 'debito', '--dominio', 'engenharia', '--gravidade', 'G3', '--exposicao', 'E1',
+    '--deteccao', 'ruidoso', '--certeza', 'inferido', '--o-que', 'achado de expansão', '--evidencia', 'y', '--pai', idPai);
+  assert.equal(filha.status, 0, filha.stderr);
+  assert.match(filha.stdout, /^na caixa: L-.* foi para a caixa de expansão/);
+  const exp = run('list', '--expansao');
+  assert.equal(exp.status, 0, exp.stderr);
+  assert.match(exp.stdout, /b\.ts:1/);
+  assert.doesNotMatch(exp.stdout, /a\.ts:1/);
+  assert.match(run('list', '--backlog').stdout, /b\.ts:1/, '--backlog segue igual');
+  assert.equal(Array.isArray(JSON.parse(run('list', '--json').stdout)), true, '--json segue sendo a lista crua');
+  assert.match(run('pulso').stdout, /^caixa principal: aberta 1 · meta .*backlog 1 .*expansão 1/);
 });
 
 test('G5 não vira parada nem forma grupo', () => {
@@ -202,7 +277,7 @@ test('CLI: add com eixos, list --prioridade, classificar e pulso', () => {
   assert.match(run('list', '--prioridade', 'meta').stdout, /defeito P0 \(G1·E2·silencioso·inferido·fiscal · gatilho norma\) · b\.ts:1/);
   assert.doesNotMatch(run('list', '--prioridade', 'meta').stdout, /a\.ts:1/);
   assert.equal(run('list', '--gravidade', 'meta').status, 1, '--gravidade saiu do list');
-  assert.match(run('pulso').stdout, /meta 1 \(dano 1 · falta 0 · sem matriz 0\) · atrasadas 0 · backlog 0 · G5 1/);
+  assert.match(run('pulso').stdout, /meta 1 \(dano 1 · falta 0 · sem matriz 0\) · atrasadas 0 · backlog 0 · G5 1 .*expansão 0/);
   const id = listar(dir).find((l) => l.local === 'a.ts:1').id;
   const r = run('classificar', id, '--motivo', 'é duplicação real', '--gravidade', 'G3', '--exposicao', 'E1', '--deteccao', 'ruidoso',
     '--certeza', 'verificado');
