@@ -54,7 +54,9 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SERVER = join(ROOT, 'server');
+// Na imagem Docker do server o layout é /app/{dist,generated,prisma,node_modules} (sem pasta server/):
+// a imagem define LUMINARIS_SERVER_DIR=/app. No repositório, o default é <repo>/server.
+const SERVER = process.env.LUMINARIS_SERVER_DIR ? resolve(process.env.LUMINARIS_SERVER_DIR) : join(ROOT, 'server');
 const SELF = fileURLToPath(import.meta.url);
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require(join(SERVER, 'generated', 'prisma'));
@@ -165,14 +167,27 @@ async function backup(dbPath, backupDir) {
   return { path: dest, preCounts };
 }
 
+/**
+ * Caminho do CLI do Prisma (build/index.js) pelo node_modules a partir de SERVER. Sem `npx`: na imagem não
+ * há bin no PATH e o npx tentaria baixar. `require.resolve('prisma')` não serve: o `exports` do pacote aponta
+ * para types.js, então procura-se o build/index.js nos node_modules visíveis a partir de SERVER.
+ */
+function prismaCliPath() {
+  const from = createRequire(join(SERVER, 'package.json'));
+  for (const base of from.resolve.paths('prisma') ?? []) {
+    const cli = join(base, 'prisma', 'build', 'index.js');
+    if (existsSync(cli)) return cli;
+  }
+  throw new Error('CLI do prisma não encontrado nos node_modules de ' + SERVER + ' (dependência de produção do server).');
+}
+
 /** Passo 2 — `prisma migrate deploy` contra o alvo real. */
 function migrateDeploy(dbPath) {
   const url = `file:${dbPath.replace(/\\/g, '/')}`;
-  return execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+  return execFileSync(process.execPath, [prismaCliPath(), 'migrate', 'deploy', '--schema', join(SERVER, 'prisma', 'schema.prisma')], {
     cwd: SERVER,
     env: { ...process.env, DATABASE_URL: url },
     encoding: 'utf8',
-    shell: process.platform === 'win32',
     stdio: 'pipe',
   });
 }

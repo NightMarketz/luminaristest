@@ -33,7 +33,7 @@
 
 > **Pedido do dono** (chat, 2026-10-28): *"Faz o fold dos achados da fila de pesquisa de 27/10 (blocos 1 a 6) no vault e
 > nos BRIEFs, junto com os 7 dossiês, num PR sem merge."* Escopo: este BRIEF e a nota do nó. **Só fato de fonte oficial:
-> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: [[PESQUISA-FILA-2026-10-27]].
+> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: saiu do vault (`docs/plano/REMOVIDOS-2026-12-02.md`); o dossiê em `pesquisas-legais/fila-2026-10-27-*` tem o detalhe.
 
 1. **P-REINF-7: `classTrib` 01.** Salão e clínica do Simples tributados pelos Anexos III ou V (CPP dentro do DAS) informam
    **01**, "Empresa enquadrada no regime de tributação Simples Nacional com tributação previdenciária substituída"; **02** é

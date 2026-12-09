@@ -1,7 +1,7 @@
 # BE-INCR-FIXED-ASSETS (C8) PR-4 — transcrição J801 + J932 (ECD L9)
 
 > **Estado:** transcrição CONCLUÍDA em 2026-09-23 (insumo documental do Passo 18 de
-> `BE-INCR-FIXED-ASSETS-execution-plan.md`, docs-only). **Não implementa nada.**
+> `BE-INCR-FIXED-ASSETS-execution-record.md`, docs-only). **Não implementa nada.**
 > Autorização: dono — *"Executa C8"* (18/09) + download do Manual ECD L9 autorizado em sessão (23/09).
 > Padrão seguido: `BE-INCR-SPED-IDENTITY-MASKS-transcription-J930-0930.md` (PR #339).
 >

@@ -1,0 +1,24 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "D01_exibirArquivo-aspx",
+      "url": "https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=HInG7WD5Sj8=",
+      "url_final": "https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=HInG7WD5Sj8=",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-11-28T19:21:06-03:00",
+      "sha256": "5219882256663336301c0daa36e9d4bcece49b15f100025b39c9cf913055b85e",
+      "arquivo": "docs/D01_exibirArquivo-aspx.pdf",
+      "texto": "docs/D01_exibirArquivo-aspx.txt",
+      "bytes": 502258,
+      "sha256_texto": "4c6fd4105d3f119323a99c143a5b217a40955ab52e326981ec10e15c4415ac16",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "nt-2026-005-simples-nfe",
+  "pergunta": "O que a NT 2026.005 v1.00 exige da NF-e e NFC-e do Simples Nacional e do MEI, e a partir de quando?",
+  "criado": "2026-11-28T19:20:04-03:00"
+}

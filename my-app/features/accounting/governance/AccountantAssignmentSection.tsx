@@ -10,6 +10,7 @@ import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { formatTimestamp } from '../components/ReviewPanel';
 import { EndAssignmentModal, InviteAccountantModal } from './AssignmentModals';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const th = 'px-3 py-2.5 font-medium';
 const td = 'px-3 py-2';
@@ -41,32 +42,45 @@ export function AccountantAssignmentSection({ unitId }: AccountantAssignmentSect
   const [inviting, setInviting] = useState(false);
   const [ending, setEnding] = useState<AccountantAssignmentView | null>(null);
 
+  const beginContacts = useLatestRequest();
   const loadContacts = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginContacts();
     try {
-      setContacts((await accountingContactsService.listContacts(unitId)).filter((c) => c.deletedAt === null));
+      const list = await accountingContactsService.listContacts(unitId);
+      if (!isCurrent()) return;
+      setContacts(list.filter((c) => c.deletedAt === null));
     } catch {
+      if (!isCurrent()) return;
       setContacts([]);
     }
-  }, [unitId]);
+  }, [unitId, beginContacts]);
 
+  const beginRows = useLatestRequest();
   const load = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginRows();
+    beginContacts(); // contatos do escopo anterior ainda em voo deixam de valer
     try {
-      setRows(await accountantAssignmentsService.listByScope(unitId));
+      const list = await accountantAssignmentsService.listByScope(unitId);
+      if (!isCurrent()) return;
+      setRows(list);
       setError(null);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveError(err, tRef.current('governance.error.load', 'Erro ao carregar as atribuições do contador.')));
     }
+    if (!isCurrent()) return;
     await loadContacts();
-  }, [unitId, tRef, loadContacts]);
+  }, [unitId, tRef, loadContacts, beginRows, beginContacts]);
 
   useEffect(() => { void load(); }, [load]);
+  const refetch = useLatestCallback(load);
 
   const contactName = (id: string) => contacts.find((c) => c.id === id)?.name ?? '—';
   const active = rows.find((r) => r.status === 'ACTIVE') ?? null;
   const pending = rows.find((r) => r.status === 'PENDING') ?? null;
-  const done = () => { setInviting(false); setEnding(null); void load(); };
+  const done = () => { setInviting(false); setEnding(null); void refetch(); };
 
   return (
     <section className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5" data-testid="accountant-assignment-section">

@@ -15,6 +15,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -233,10 +234,12 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionPeriodError, setActionPeriodError] = useState(false);
 
+  const beginQueue = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
   // Returns the freshly read rows so a caller (the 409 path) can re-point at its own row.
   const fetchAll = useCallback(async () => {
     if (!unitId) return null;
+    const isCurrent = beginQueue();
     setLoading(true);
     setError(null);
     try {
@@ -253,24 +256,27 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
         accountingService.listEntries({ unitId, limit: 200 }),
         entryApprovalsService.listPending({ unitId, page: pendingPage, limit: PENDING_PER_PAGE }),
       ]);
+      if (!isCurrent()) return null;
       const nextDrafts = all.entries.filter((e) => e.status === 'Draft');
       setDrafts(nextDrafts);
       setPending(queue.entries);
       setPendingTotal(queue.total);
       return { drafts: nextDrafts, pending: queue.entries };
     } catch (err: unknown) {
+      if (!isCurrent()) return null;
       setError(
         resolveErrorWithCode(err, tRef.current('approvals.error.load', 'Erro ao carregar a fila de aprovação.')).message,
       );
       return null;
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, tRef, pendingPage]);
+  }, [unitId, tRef, pendingPage, beginQueue]);
 
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
+  const refetchAll = useLatestCallback(fetchAll);
 
   // ── editor ─────────────────────────────────────────────────────────────────
   function openEditor(entry: ApprovalEntry | null) {
@@ -333,7 +339,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
       if ((action.type === 'approve' || action.type === 'reject') && pending.length === 1 && pendingPage > 1) {
         setPendingPage((p) => p - 1);
       } else {
-        await fetchAll();
+        await refetchAll();
       }
       // approve == post (F5): only that command moves the ledger.
       if (action.type === 'approve') onLedgerChange?.();
@@ -350,7 +356,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
           'approvals.error.conflict',
           'Alguém alterou este lançamento enquanto esta tela estava aberta. A lista foi recarregada — confira e tente de novo.',
         );
-        const fresh = await fetchAll();
+        const fresh = await refetchAll();
         // atalho: the row may have changed STATUS too (someone else approved it). We don't
         // re-derive whether the command still applies — the server owns the state machine and
         // answers with its own error. We only guarantee the version is fresh.
@@ -541,7 +547,7 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
           }}
           onSuccess={() => {
             setEditing(null);
-            void fetchAll();
+            void refetchAll();
           }}
         />
       )}
