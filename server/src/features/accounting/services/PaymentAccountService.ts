@@ -156,7 +156,7 @@ export class PaymentAccountService {
         scope,
         id,
         {
-          credentialCiphertext: sealed.blob,
+          credentialCiphertext: new Uint8Array(sealed.blob), // TS 5.9: Buffer<ArrayBufferLike> não casa com Bytes do Prisma
           credentialKeyVersion: sealed.keyVersion,
           credentialSetAt: new Date(),
           credentialSetById: scope.actorUserId, // F5 PR-3 (G5): o job mpReleaseReportFetch roda em nome deste usuário
