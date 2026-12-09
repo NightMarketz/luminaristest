@@ -283,7 +283,7 @@ jobs:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, server-static, server-tests, server-coverage]
+    needs: [changes, server-static, server-tests, server-coverage, sast]
     if: always()
     steps:
       - name: All server jobs passed
@@ -553,6 +553,58 @@ jobs:
             exit 1
           fi
           echo "OK: no new zinc- added."
+
+  # SAST (D-2026-12-01-ADOCAO-REVISAO, ponto 2b). BLOQUEANTE desde a triagem do 1º resultado (01/12,
+  # run 46577902030: 4 achados, os 4 falsos positivos, suprimidos na linha com `// nosemgrep: <regra> -- motivo`).
+  # Achado novo reprova o job e o agregador `server`: corrija, ou suprima na linha com o motivo (falso positivo)
+  # — nunca por --exclude-rule aqui, que cega a regra no repo inteiro. Falha da FERRAMENTA (semgrep/registry
+  # fora, exit > 1) continua aviso alto, não vermelho: rede instável não trava o merge.
+  # Ferramenta: Semgrep CE. Motor LGPL-2.1; regras do registry sob a Semgrep Rules License v1.0 (uso
+  # interno, sem redistribuir) — vale para repo público ou privado, sem GitHub Advanced Security.
+  # Alternativa: CodeQL (grátis só em repo público; privado exige GHAS).
+  sast:
+    name: SAST – semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Semgrep (registry p/typescript, p/nodejs, p/react, p/secrets)
+        shell: bash
+        run: |
+          set -uo pipefail
+          # pipx: o Python do runner é "externally managed" (PEP 668), `pip install` puro falha.
+          pipx run --spec semgrep==1.185.0 semgrep scan --metrics=off --disable-version-check \
+            --config p/typescript --config p/nodejs --config p/react --config p/secrets \
+            --exclude '**/__tests__/**' --exclude '**/*.test.*' --exclude '**/*.spec.*' \
+            --exclude '**/node_modules/**' --exclude '**/.next/**' --exclude 'server/public/**' \
+            --json --output semgrep.json server/src my-app scripts
+          rc=$?
+          # semgrep: 0 = sem achado, 1 = achado(s); o resto é falha da ferramenta.
+          if [ "$rc" -gt 1 ] || ! [ -s semgrep.json ]; then
+            echo "::warning title=SAST NÃO RODOU::semgrep saiu com $rc — nenhum arquivo foi analisado nesta run."
+            echo "### SAST: NÃO RODOU (semgrep exit $rc)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node -e '
+            const r = require("./semgrep.json");
+            const res = r.results || [], scanned = (r.paths && r.paths.scanned || []).length;
+            for (const f of res) {
+              const msg = (f.extra.message || "").replace(/\r?\n/g, " ").slice(0, 400);
+              console.log(`::error file=${f.path},line=${f.start.line},title=semgrep ${f.check_id}::${msg}`);
+            }
+            const errs = (r.errors || []).length;
+            const by = {};
+            for (const f of res) by[f.check_id] = (by[f.check_id] || 0) + 1;
+            const lines = [`### SAST: ${res.length} achado(s) em ${scanned} arquivo(s) analisado(s); ${errs} erro(s) de parse`, "", "| regra | achados |", "|---|---|"];
+            for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) lines.push(`| ${k} | ${v} |`);
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            console.log(`SAST: ${res.length} achado(s), ${scanned} arquivo(s) analisado(s), ${errs} erro(s).`);
+            if (scanned === 0) console.log("::warning title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões.");
+            if (res.length > 0) { console.log("::error title=SAST::achado novo — corrija ou suprima na linha com `// nosemgrep: <regra> -- motivo`."); process.exit(1); }
+          '
 
   # Linter leve de infraestrutura (Dockerfiles + auditoria de segurança dos workflows).
   # Advisory inicialmente para visibilidade sem travar PRs existentes enquanto a baseline fecha.
