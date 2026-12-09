@@ -58,7 +58,7 @@ export async function runSchedulingRollout(now: Date = new Date(), effects?: IDy
   const repo = new DynamicTableRepository();
   const policy = new DynamicTablePolicy();
   const tables = new DynamicTableService(repo, policy);
-  const rollout = new SchedulingRolloutService(new PresetSyncService(tables, repo, policy), repo, tables, {
+  const rollout = new SchedulingRolloutService(new PresetSyncService(tables, repo, policy), repo, writeEffects, tables, {
     findAllDataByTableId: (id) => repo.findAllDataByTableId(id),
     updateTableData: (user, id, dto, options) => tables.updateTableData(user, id, dto as never, options),
   });
