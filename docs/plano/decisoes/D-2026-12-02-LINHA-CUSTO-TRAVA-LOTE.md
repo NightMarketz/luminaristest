@@ -98,7 +98,7 @@ sessão mergeia" do `CLAUDE.md` raiz, autorizada pela frase (a); o `CLAUDE.md` r
 1. o dono nomeou o PR **por número** na resposta;
 2. a ponta do PR é **igual à registrada na fila**;
 3. **todos os checks verdes**;
-4. `MERGEABLE`, fora de draft, base `main`;
+4. `MERGEABLE`, fora de draft, base `main` (emenda de 04/12/2026, no fim desta nota: ou `integration/*`);
 5. PASS do `revisor-independente` **na mesma ponta**, quando a classe do PR tem `revisor: obrigatório`.
 
 Ponta nova ou CI vermelho **devolve o item ao dono** (a rotina não mergeia e escreve o motivo na fila). O limite de 5 por
@@ -228,3 +228,15 @@ existir ou for mudada.
   responsável de todo PR e a lista "consertar ou fechar". Para a base com camada, a única edição de PR que ela pode fazer é
   `gh pr edit --base` nas camadas. O órfão continua sem merge.
 - **Teto do dia (OPS-007 item 7).** A tentativa de correção de PR conta nas 8 sessões.
+
+## Emenda de 04/12/2026: respostas do dono às perguntas da D-2026-12-03
+
+Respostas em [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md) §8. O texto acima
+fica como estava; esta emenda o substitui onde diverge.
+
+- **§3-A (canal 1), condição 4** (pergunta 6, "Aceitar integration/*"): base `main` **ou `integration/*`**. As outras
+  quatro condições não mudam. Método: o que o dono escreveu na resposta; sem método escrito, squash, e merge commit
+  quando o PR é base de PR aberto. Substitui a frase "A condição 'base `main`' não muda" da emenda de 03/12.
+- **§1.1 (teto de 3 despachos)** (pergunta 7, "Só o teto do PR", contra a recomendação): a correção sobre PR que já
+  existe (`tomar --correcao`) não conta no teto da lacuna; conta só no teto de 3 tentativas do PR, da rotina "Correção
+  de PR". O teto da lacuna passa a contar só despachos a sessão (`scripts/lacunas.mjs` v11).

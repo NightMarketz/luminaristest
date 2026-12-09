@@ -38,8 +38,9 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    Ordem: P0 antes (pela lacuna do PR), depois a base antes da camada, depois o PR mais antigo.
 
 5. Pare e pergunte, sem despachar, quando: já há 3 blocos `iniciada` do PR desde a última resposta do dono a um item
-   "correção parada"; a última conferência é `repetiu`; é FAIL e não há rodada de revisão sobrando (3 usadas); o `tomar`
-   saiu com 4 (teto da lacuna). Escreva UM item na fila do dono (skill `fila-do-dono`, tipo `outro`, título
+   "correção parada"; a última conferência é `repetiu`; é FAIL e não há rodada de revisão sobrando (3 usadas; bloco
+   `resolução` não conta); o bloco mais novo do PR é `resolução … · FAIL` (revisão da resolução de conflito reprovada:
+   teto de 1 por conflito, dono 04/12); o `tomar` saiu com 4 (só acontece com script anterior à v11). Escreva UM item na fila do dono (skill `fila-do-dono`, tipo `outro`, título
    "correção parada"), com o PR, a ponta, as assinaturas e as opções (replanejar com o planejador | mais uma tentativa
    com a orientação dele | deixar para o dono | fechar), uma recomendada. Item aberto do mesmo PR: atualize, não duplique.
 
@@ -49,7 +50,8 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    Lote cheio (`SO-DRENA`) não para a correção.
    PR com lacuna ligada: `node scripts/lacunas.mjs tomar <id> --ferramenta t3 --rotina linha --sessao "correcao-pr #<n> t<k>" --correcao`
    em UMA lacuna (a de maior prioridade). Saiu com 3: outra sessão a tem, pule o PR. Saiu com 4: passo 5. Lacuna que não
-   está `em-pr`: trate como `lacuna: nenhuma`.
+   está `em-pr`: trate como `lacuna: nenhuma`. A tentativa conta só no teto de 3 do PR, não no teto de 3 despachos da
+   lacuna (dono, 04/12, pergunta 7 da nota: "Só o teto do PR"; o `tomar --correcao` da v11 não manda a lacuna ao dono).
 
 7. Despacho, UM POR VEZ. Antes, acrescente o bloco:
    ## #<n> · tentativa <k> · <SHA antes> · iniciada <HH:MM> · <fail|ci|conflito> · lacuna: <id|nenhuma>
@@ -64,7 +66,8 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
      `sessao-instrumentacao` antes). Um commit por achado.
    - check vermelho: `sessao-correcao` sobre o teste ou passo que falha, diff mínimo.
    - conflito: `sessao-integracao`; merge da base na branch, resolvendo só por regra pré-decidida. Conflito sem regra:
-     não resolve; item `conflito-sem-regra` na fila com os dois lados.
+     não resolve; item `conflito-sem-regra` na fila com os dois lados (dono, 04/12: "Sempre para", também em PR com
+     revisor).
    Subida para Opus só pelos 4 sinais objetivos de `sessao-correcao`.
    Voltou: `## … resultado: <SHA depois> · <empurrado|sem push> · <HH:MM>` abaixo do bloco; `soltar <id>` se tomou posse.
    Não espere o CI: quem confere é a próxima execução.
