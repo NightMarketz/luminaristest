@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "plataforma"
 titulo: "Agente externo (Grok Bot, agents_chat, BotAdmin…) entra no Luminaris pelo catálogo de ferramentas, como principal próprio vinculado ao usuário, sempre operado por ele; o servidor só devolve os campos da finalidade do vínculo; um modelo só de principal e concessão para chat, teammates e agente externo, nessa ordem"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-09: \"o cliente assim como BYOK, traz seu agente tbm, então ele conecta a conta do grok bot, do open bot ou agents_chat ou botAdmin para que possamos linkar a conta do agente externo à conta do nosso usuário\"; depois: \"Agentes externos sempre operados pelo usuário\"; depois da lista de onde o desenho podia estar errado e das respostas do agente a cada ponto, à pergunta \"Uso estas respostas como base do nó 'Vínculo de agente externo'?\": \"Sim pode usar essas respostas\"; depois da apuração de LGPD arts. 12 e 13, BotAdmin e OAuth do MCP, à pergunta \"Aprova a classificação de sensibilidade N0–N5 como está?\": \"Aprovar N0–N5\""
+autorizacao: "dono, chat, 2026-12-09: \"o cliente assim como BYOK, traz seu agente tbm, então ele conecta a conta do grok bot, do open bot ou agents_chat ou botAdmin para que possamos linkar a conta do agente externo à conta do nosso usuário\"; depois: \"Agentes externos sempre operados pelo usuário\"; depois da lista de onde o desenho podia estar errado e das respostas do agente a cada ponto, à pergunta \"Uso estas respostas como base do nó 'Vínculo de agente externo'?\": \"Sim pode usar essas respostas\"; depois da apuração de LGPD arts. 12 e 13, BotAdmin e OAuth do MCP, à pergunta \"Aprova a classificação de sensibilidade N0–N5 como está?\": \"Aprovar N0–N5\"; depois, sobre o item em aberto \"o tenant contrata o BotAdmin direto ou o Luminaris o oferece?\": \"O tenant contrata o BotAdmin direto como serviço adicional ao Luminaris\""
 atualizado: "2026-12-09"
 ---
 # D-2026-12-09-VINCULO-AGENTE-EXTERNO
@@ -85,8 +85,8 @@ ou Twilio com credencial do usuário. Não há arquivo de MCP nem de OAuth no re
 Consequências:
 - "Operado pelo usuário" vale para **configuração e chave de IA**, não para a **infraestrutura**: quem opera o
   deploy do BotAdmin é operador do tenant **contratado diretamente pelo tenant**, como o provedor BYOK do dossiê de 29/10.
-  A regra continua de pé se o tenant contratar o BotAdmin por conta própria (contrato e termos próprios, fora do
-  Luminaris). Se o Luminaris vender ou embutir o BotAdmin, ele vira **suboperador do Luminaris**.
+  O dono decidiu que é assim (seção "BotAdmin: contratação" abaixo). Se o Luminaris um dia vender, cobrar ou embutir o
+  BotAdmin, ele vira **suboperador do Luminaris** e esta decisão precisa ser revista.
 - A API nos EUA já é transferência internacional (art. 33) de todo dado que passa pelo BotAdmin, com ou sem Luminaris.
 - Para vincular ao Luminaris, o BotAdmin precisa ganhar cliente MCP com OAuth (trabalho no repositório dele).
 
@@ -108,9 +108,19 @@ Desenho que decorre disso (proposta para o PRE-ADR): cada instância do M2 é o 
 usuário já está nela), emite token com audiência = URL da instância, escopo = finalidade do vínculo, e aceita só
 `client_id` de uma lista de agentes que o usuário aprovou.
 
+## BotAdmin: contratação (dono, chat, 2026-12-09: "O tenant contrata o BotAdmin direto como serviço adicional ao Luminaris")
+
+- O BotAdmin é **operador do tenant**, contratado por ele direto: contrato, termos de uso, cobrança e a base da
+  transferência internacional (art. 33, API nos EUA) ficam entre o tenant e o BotAdmin. O Luminaris não é parte nem
+  suboperador.
+- "Serviço adicional" quer dizer que o Luminaris pode apresentar o BotAdmin como complemento, sem vender, cobrar nem
+  embutir. Se isso mudar, vale a última frase da consequência acima.
+- Do lado do Luminaris nada muda nas regras: ele envia ao BotAdmin só o que o termo do vínculo instrui (regra 4,
+  art. 39), só pela finalidade de mensageria e agenda (classificação N2) e registra cada envio (regra 11, art. 37).
+- A tela do vínculo mostra ao tenant que o BotAdmin é contratado à parte e roda nos EUA (provedor e país do vínculo, regra 4).
+
 ## Em aberto (não decidido aqui)
 
-- **BotAdmin:** o tenant contrata o BotAdmin direto (operador dele) ou o Luminaris o oferece (suboperador)?
 - **OpenBot:** a nota [[TEAMMATES]] registra (29/10) que é app desktop de terceiro, sem API e com licença PolyForm
   Noncommercial 1.0.0. Não foi verificado se ele funciona como cliente MCP. Grok Bot e agents_chat também não.
 - **Pergunta ao advogado:** "Um termo de vinculação assinado pelo tenant, que instrui o Luminaris a enviar categorias

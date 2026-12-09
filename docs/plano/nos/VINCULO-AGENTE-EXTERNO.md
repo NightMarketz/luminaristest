@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Vínculo de agente externo — o cliente traz o próprio agente (Grok Bot, agents_chat, BotAdmin…), vincula à conta dele e o agente usa o catálogo de ferramentas por MCP, como principal próprio, só com os campos da finalidade do vínculo"
 estado: "planned"
-estado_detalhe: "09/12: nó registrado com as regras de D-2026-12-09-VINCULO-AGENTE-EXTERNO; sem PRE-ADR, sem BRIEF, sem 'Autorizo planejar'. Apurado no mesmo dia: token pseudonimizado segue dado pessoal (LGPD art. 12), BotAdmin é SaaS com API nos EUA e sem cliente MCP, servidor OAuth do MCP é trabalho deste nó; classificação N0–N5 aprovada pelo dono. Antes do PRE-ADR: o dono decidir como o tenant contrata o BotAdmin"
+estado_detalhe: "09/12: nó registrado com as regras de D-2026-12-09-VINCULO-AGENTE-EXTERNO; sem PRE-ADR, sem BRIEF, sem 'Autorizo planejar'. Apurado no mesmo dia: token pseudonimizado segue dado pessoal (LGPD art. 12), BotAdmin é SaaS com API nos EUA e sem cliente MCP, servidor OAuth do MCP é trabalho deste nó; classificação N0–N5 aprovada pelo dono; o dono decidiu que o tenant contrata o BotAdmin direto (operador do tenant, não suboperador do Luminaris). Próximo passo: 'Autorizo planejar' do dono para o PRE-ADR"
 depende_de: ["[[TEAMMATES]]"]
 ancora_sdd: "§7"
 autorizacao: "dono, chat, 2026-12-09: \"Sim pode usar essas respostas\", à pergunta \"Uso estas respostas como base do nó 'Vínculo de agente externo'?\" — registro do nó e da decisão, só docs; não cobre PRE-ADR, BRIEF, código nem merge"
@@ -15,7 +15,8 @@ atualizado: "2026-12-09"
 **Estado:** `planned` — 09/12: nó registrado com as regras de [[D-2026-12-09-VINCULO-AGENTE-EXTERNO]]; sem PRE-ADR,
 sem BRIEF, sem "Autorizo planejar". Apurado no mesmo dia: token pseudonimizado segue dado pessoal (LGPD art. 12),
 BotAdmin é SaaS com API nos EUA e sem cliente MCP, servidor OAuth do MCP é trabalho deste nó; classificação N0–N5
-aprovada pelo dono. Antes do PRE-ADR: o dono decidir como o tenant contrata o BotAdmin  
+aprovada pelo dono; o dono decidiu que o tenant contrata o BotAdmin direto (operador do tenant, não suboperador do
+Luminaris). Próximo passo: "Autorizo planejar" do dono para o PRE-ADR  
 **Autorização:** dono, chat, 2026-12-09: "Sim pode usar essas respostas" — registro do nó e da decisão, só docs.
 Registro do nó antes do PRE-ADR a pedido do dono (mesmo caminho do [[TEAMMATES]] e do [[BUILDER-VERTICAIS]])  
 **Depende de:** [[TEAMMATES]] (catálogo `TOOL_CLASS`, cliente MCP, F-TM-13 OAuth em nó próprio)  
@@ -47,9 +48,10 @@ Resolvidos em 09/12 (detalhe na seção "Apurado em 09/12" da decisão):
 - OAuth do MCP — o servidor é deste nó (o F-TM-13 do [PRE-ADR-TEAMMATES](../../adr/PRE-ADR-TEAMMATES.md) é o lado
   cliente); requisitos da especificação MCP 2026-07-28 listados na decisão.
 - Classificação de sensibilidade — N0–N5 aprovada pelo dono (tabela na decisão).
+- Contratação do BotAdmin — o tenant contrata direto, como serviço adicional; o BotAdmin é operador do tenant e o
+  Luminaris não é parte nem suboperador (seção "BotAdmin: contratação" da decisão).
 
-Ainda abertos:
-- O tenant contrata o BotAdmin direto ou o Luminaris o oferece (operador do tenant × suboperador do Luminaris).
+Ainda abertos (não bloqueiam o PRE-ADR, entram nele como risco):
 - Pergunta ao advogado da decisão; lacunas L1 e L2 do dossiê `pesquisas-legais/lgpd-teammates-ia-mcp/relatorio.md`
   estendidas a cada agente.
 - Cliente MCP com OAuth no BotAdmin: trabalho no repositório dele, fora deste nó.
