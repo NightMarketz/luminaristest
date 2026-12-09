@@ -22,6 +22,7 @@ pausa. Escolha de rotina você faz e declara (regra 2). Dúvida de regra de prod
 | Situação | Sessão correta |
 |---|---|
 | Não existe spec com comportamentos listados | `sessao-planejamento` |
+| Feature nova com BRIEF dentro do alcance do DoR (BRIEF anterior ao template fica fora) e sem seção `Critérios de aceite (DoR)` com 3+ critérios (`Dado / Quando / Então` ou checklist binário, conforme o comportamento; [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)) | `sessao-planejamento` — peça/preencha o DoR antes de gerar código |
 | Existem forks `RATIFICAÇÃO PENDENTE` na spec | **Nenhuma** — o dono ratifica primeiro |
 | É defeito em comportamento que já deveria funcionar | `sessao-instrumentacao` → `sessao-correcao` |
 | O contrato de entrada de um nó vizinho é insuficiente | **Nenhuma** — regra 3: é lacuna de spec, não conserto no vizinho |

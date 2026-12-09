@@ -350,7 +350,7 @@ jobs:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, server-static, server-tests, acceptance, server-coverage]
+    needs: [changes, server-static, server-tests, acceptance, server-coverage, sast]
     if: always()
     steps:
       - name: All server jobs passed
@@ -453,7 +453,7 @@ jobs:
           TZ: America/Sao_Paulo
 
   # Constrói as duas imagens de deploy (ADR-M2) sem push. Nenhum outro job exercita os
-  # Dockerfiles: sem este, a troca de imagem base (node:22-alpine) só seria testada no próximo
+  # Dockerfiles: sem este, a troca de imagem base (node:24-alpine) só seria testada no próximo
   # build real. Advisory por decisão do dono (2026-10-28): job vermelho aparece no PR, mas não
   # reprova o workflow.
   docker-build:
@@ -527,7 +527,10 @@ jobs:
     steps:
       # `fetch-depth: 0` foi removido em 2026-08-09 junto com a bancada: o único passo que
       # precisava da história inteira era o `review-ledger-check.mjs`, que não existe mais.
+      # `fetch-depth: 2`: o gate do DoR usa HEAD^1 como base do PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Assert operating-gates layer exists
         shell: bash
@@ -544,7 +547,25 @@ jobs:
       - name: Plano vault íntegro (links e dependências resolvem)
         run: node scripts/plano-vault.mjs check
 
-  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, heavy-slot, lacunas, paralelo, plano-vault,
+      # BRIEF/spec novo precisa da seção de critérios do DOR-TEMPLATE (F-DOR-1..8, dono, 08/12/2026).
+      # Em merge_group a base vem do payload, como no job `changes`. Base ou corte ilegível falha, não pula.
+      - name: DoR em BRIEF novo
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+            BASE=$(git rev-parse FETCH_HEAD)
+          else
+            BASE=$(git rev-parse HEAD^1)
+          fi
+          CORTE=$(node scripts/dor-gate.mjs --imprime-corte)
+          git fetch --no-tags --depth=1 origin "${CORTE}"
+          node scripts/dor-gate.mjs --base "${BASE}"
+
+  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, dor-gate, heavy-slot, lacunas, paralelo, plano-vault,
   # session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
   # Lacuna L-20261114-204424-7432: nenhum passo do CI os rodava, e regressão neles só aparecia rodando à mão.
   scripts-tests:
@@ -580,7 +601,11 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+            git fetch --no-tags origin "refs/heads/${BASE_REF}"
+            BASE="FETCH_HEAD"
+          elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             git fetch --no-tags --depth=50 origin "${GITHUB_BASE_REF}"
             BASE="origin/${GITHUB_BASE_REF}"
           else
@@ -595,3 +620,86 @@ jobs:
             exit 1
           fi
           echo "OK: no new zinc- added."
+
+  # SAST (D-2026-12-01-ADOCAO-REVISAO, ponto 2b). BLOQUEANTE desde a triagem do 1º resultado (01/12,
+  # run 46577902030: 4 achados, os 4 falsos positivos, suprimidos na linha com `// nosemgrep: <regra> -- motivo`).
+  # Achado novo reprova o job e o agregador `server`: corrija, ou suprima na linha com o motivo (falso positivo)
+  # — nunca por --exclude-rule aqui, que cega a regra no repo inteiro. Falha da FERRAMENTA (semgrep/registry
+  # fora, exit > 1) continua aviso alto, não vermelho: rede instável não trava o merge.
+  # Ferramenta: Semgrep CE. Motor LGPL-2.1; regras do registry sob a Semgrep Rules License v1.0 (uso
+  # interno, sem redistribuir) — vale para repo público ou privado, sem GitHub Advanced Security.
+  # Alternativa: CodeQL (grátis só em repo público; privado exige GHAS).
+  sast:
+    name: SAST – semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Semgrep (registry p/typescript, p/nodejs, p/react, p/secrets)
+        shell: bash
+        run: |
+          set -uo pipefail
+          # pipx: o Python do runner é "externally managed" (PEP 668), `pip install` puro falha.
+          pipx run --spec semgrep==1.185.0 semgrep scan --metrics=off --disable-version-check \
+            --config p/typescript --config p/nodejs --config p/react --config p/secrets \
+            --exclude '**/__tests__/**' --exclude '**/*.test.*' --exclude '**/*.spec.*' \
+            --exclude '**/node_modules/**' --exclude '**/.next/**' --exclude 'server/public/**' \
+            --json --output semgrep.json server/src my-app scripts
+          rc=$?
+          # semgrep: 0 = sem achado, 1 = achado(s); o resto é falha da ferramenta.
+          if [ "$rc" -gt 1 ] || ! [ -s semgrep.json ]; then
+            echo "::warning title=SAST NÃO RODOU::semgrep saiu com $rc — nenhum arquivo foi analisado nesta run."
+            echo "### SAST: NÃO RODOU (semgrep exit $rc)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node -e '
+            const r = require("./semgrep.json");
+            const res = r.results || [], scanned = (r.paths && r.paths.scanned || []).length;
+            for (const f of res) {
+              const msg = (f.extra.message || "").replace(/\r?\n/g, " ").slice(0, 400);
+              console.log(`::error file=${f.path},line=${f.start.line},title=semgrep ${f.check_id}::${msg}`);
+            }
+            const errs = (r.errors || []).length;
+            const by = {};
+            for (const f of res) by[f.check_id] = (by[f.check_id] || 0) + 1;
+            const lines = [`### SAST: ${res.length} achado(s) em ${scanned} arquivo(s) analisado(s); ${errs} erro(s) de parse`, "", "| regra | achados |", "|---|---|"];
+            for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) lines.push(`| ${k} | ${v} |`);
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            console.log(`SAST: ${res.length} achado(s), ${scanned} arquivo(s) analisado(s), ${errs} erro(s).`);
+            if (scanned === 0) console.log("::warning title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões.");
+            if (res.length > 0) { console.log("::error title=SAST::achado novo — corrija ou suprima na linha com `// nosemgrep: <regra> -- motivo`."); process.exit(1); }
+          '
+
+  # Linter leve de infraestrutura (Dockerfiles + auditoria de segurança dos workflows).
+  # Advisory inicialmente para visibilidade sem travar PRs existentes enquanto a baseline fecha.
+  # continue-on-error fica em cada step (não no job): no nível do job o check ainda reporta
+  # FAILURE e cancela os steps seguintes (pulando my-app/Dockerfile e zizmor).
+  infra-lint:
+    name: Infra – hadolint & zizmor (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Hadolint (server/Dockerfile)
+        continue-on-error: true
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: server/Dockerfile
+
+      - name: Hadolint (my-app/Dockerfile)
+        continue-on-error: true
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: my-app/Dockerfile
+
+      - name: Zizmor (workflows security audit)
+        continue-on-error: true
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          online-audits: false
+          advanced-security: false
+          inputs: .github/workflows
