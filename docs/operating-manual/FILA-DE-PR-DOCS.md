@@ -1,0 +1,79 @@
+# Fila de PR de documento: regras anti-engarrafamento
+
+Nó do plano: [`GOV-FILA-DOCS`](../plano/nos/GOV-FILA-DOCS.md). Item 9 do OPS-005 em
+`.claude/skills/_OPERATING-GATES.md` aponta para cá. Em divergência com uma decisão `D-…` do dono, vale a decisão.
+
+## Por que existe
+
+Os PRs de documento travam por **conflito**, não por revisão. Poucos arquivos comuns são editados por quase todo PR;
+cada merge envelhece todos os outros. Tocados em `origin/main` nos últimos 30 dias (`git log --since=30.days --name-only`,
+medido em 2026-12-09):
+
+| Arquivo quente | Commits/30 d |
+|---|---|
+| `CLAUDE.md` | 24 |
+| `docs/operating-manual/GAP-MAP.md` | 24 |
+| `.claude/prompts/maestro.md` | 19 |
+| `.claude/skills/_OPERATING-GATES.md` | 12 |
+| `scripts/lacunas.mjs` (linha `VERSAO`) | 10 |
+| `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md` | 9 |
+| `.claude/skills/sessao-feature/SKILL.md` | 9 |
+
+A lista é a de referência; o `scripts/fila-docs.mjs` usa a mesma (constante `QUENTES`). Arquivo que passar de
+8 commits/30 d entra aqui no próximo PR do nó.
+
+## Regras
+
+1. **WIP 1 por arquivo quente, por ramo de destino.** No máximo **1 PR aberto, fora de draft, por arquivo quente
+   e por ramo de destino** (`baseRefName`). PR para `integration/*` não ocupa a vaga da `main`, porque não conflita
+   com ela até o ramo de integração landar. Quem vai abrir o segundo para o mesmo destino espera o primeiro landar,
+   entra no PR existente (com o dono do PR) ou abre em draft. Se a fila crescer, rode o `consolidar-docs` (seção abaixo)
+   antes de culpar a regra: em 2026-12-09, os 7 PRs CLEAN da `main` juntavam com 0 conflito, só faltava merge.
+2. **TTL: 48 h ou 20 commits atrás.** PR que toca arquivo quente e passou de 48 h aberto ou de 20 commits atrás de
+   `main` é **atualizado (rebase) ou listado em "consertar ou fechar"**. Fechar, só com o dono (OPS-005 item 8).
+   O contador mede só a idade; "commits atrás" é manual: `git rev-list --count <branch>..origin/main`.
+3. **Pilha só com base declarada.** PR empilhado diz na descrição `Base: #<n>` e aponta a branch base para o PR
+   de baixo. Sem isso, não se empilha.
+4. **Doc separado de código.** Texto de regra, prompt ou skill não viaja dentro de PR de feature. A feature leva só a
+   linha mínima que ela precisa (ex.: o bump de `VERSAO`); o resto vai num PR de doc próprio, pequeno.
+5. **Rebase cedo, não no fim.** Antes de pedir revisão e logo depois de qualquer merge que toque o mesmo arquivo
+   quente. Conflito de 1 linha resolvido hoje não vira conflito de 40 linhas na sexta.
+6. **Arquivo comum: acrescentar no fim da seção, não no meio.** Linha nova de índice, ADR ou tabela vai no fim do
+   bloco a que pertence; nunca reordene nem reformate linhas vizinhas no mesmo PR.
+7. **`VERSAO` de `scripts/lacunas.mjs` é monotônica.** O `instalar()` recusa rebaixar e o M7 recusa `tomar`/`set`
+   com cópia velha, então hash não serve. Em conflito: **`VERSAO = max(base, PR) + 1`**, feito no último rebase
+   antes do merge; os testes de `lacunas.test.mjs` usam `VERSAO±1` e não mudam.
+8. **Quem abre conta.** Antes de abrir PR que toca arquivo quente, rode `node scripts/fila-docs.mjs` (só lê,
+   via `gh pr list`) e cite a linha do arquivo no relatório. Saída `CHEIO` no arquivo = não abre fora de draft.
+   O contador conta só os PRs para `main`; para outro destino, use `--base integration/<x>`.
+
+## Consolidar vários PRs de uma vez (`scripts/consolidar-docs.mjs`)
+
+Simula a junção de N PRs, em ordem crescente de número, sobre a base, e escreve numa pasta os arquivos já juntados
+e um `RELATORIO.md`. Assim não é preciso rebasear cada PR a cada merge.
+
+```
+node scripts/consolidar-docs.mjs --prs 1539,1540,1545 [--base origin/main] [--out tmp/consolidado] [--files a,b]
+```
+
+- **Só lê o git.** Busca `pull/N/head` em `refs/consolidar/N` e escreve só em `--out`. Não mexe em ramo, índice nem
+  worktree, e não abre PR. Sai com `0` se ficou LIMPO e com `1` se ficou PENDENTE.
+- **Resolve sozinho** (o relatório conta cada caso):
+  - **união**: os dois lados só acrescentaram linhas no mesmo ponto. Ficam as duas, e linha idêntica não se repete
+    (regra 6).
+  - **VERSAO**: os dois lados subiram `VERSAO` a partir da mesma base. O resultado é `max + 1`, mesmo quando os dois
+    escreveram o mesmo número e o git juntou "limpo" (regra 7).
+- **Não resolve**: dois lados reescrevendo a mesma linha, arquivo apagado de um lado e mudado do outro, ou binário.
+  Esses casos ficam com marcadores `<<<<<<<` para decisão humana, e o script não junta os PRs seguintes por cima
+  desse arquivo.
+- **Limites:**
+  - A união é textual. Confira a ordem de itens numerados e linhas de tabela.
+  - Em `docs/plano/decisoes/D-*.md`, união não dispensa o dono.
+  - O botão de merge do GitHub não usa este script nem merge driver. O resultado vira **um PR consolidado**, aberto
+    por quem tem permissão, que fecha os originais com o dono (OPS-005 item 8).
+
+## O que fica fora do repositório (dono / DevOps / rotina)
+
+- CODEOWNERS e merge queue/auto-merge para PR só de doc: DevOps (fase F3 do nó).
+- Varredura diária de PRs envelhecidos (rebase ou "consertar ou fechar"): rotina do CI Fixer (fase F4 do nó).
+- Quebra de `maestro.md`, `_OPERATING-GATES.md` e `CLAUDE.md` em índice + arquivos por regra: fase F2, com OK do dono.
