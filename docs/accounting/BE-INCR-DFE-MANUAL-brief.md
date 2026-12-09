@@ -1,7 +1,7 @@
 # BRIEF — BE-INCR-DFE-MANUAL (emissão manual sem parceiro + releitura do XML autorizado) — nó DFE-MANUAL
 
 > Produzido em `sessao-planejamento` (2026-09-27), nó [`DFE-MANUAL`](../plano/nos/DFE-MANUAL.md), Fases A–B do
-> [`PLANO-EMISSAO-FISCAL-2026-09-27.md`](PLANO-EMISSAO-FISCAL-2026-09-27.md). Executa as decisões 4 e 5 de
+> [`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](CRITERIOS-EMISSAO-FISCAL-2026-09-27.md). Executa as decisões 4 e 5 de
 > [`D-2026-09-26-EMISSAO-FISCAL-BYOK`](../plano/decisoes/D-2026-09-26-EMISSAO-FISCAL-BYOK.md) e a emenda §11 do
 > [`ADR-INCR-DFE-EMISSAO-PARCEIRO.md`](../adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md).
 > **Este documento NÃO escreve código** — checklist + contratos esboçados. **Forks F-MAN-1..5: ✅ RATIFICADOS

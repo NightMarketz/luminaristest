@@ -76,7 +76,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
 > Só esta seção. O frontmatter, o cabeçalho e "O que espera o dono" ficam como estão porque os PRs abertos #929 e #933
 > editam essas linhas. Onde a lista acima diverge, vale esta seção; o próximo fold do nó acerta o cabeçalho.
 
-- Resumo da fila: [[PESQUISA-FILA-2026-10-27]]. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
+- Resumo da fila: saiu do vault ([[REMOVIDOS-2026-12-02]]); o dossiê e o BRIEF têm o detalhe. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
 - **Resolvidas em fonte oficial:** P-REINF-7 (`classTrib` **01** para Simples dos Anexos III e V; 99 fora do Simples) e
   P-REINF-5 (o portal web aceita os R-4000, até 100 notas por evento).
 - **P-REINF-2:** mapa de 23 serviços pela Tabela 01 oficial; o contador confirma uma vez.

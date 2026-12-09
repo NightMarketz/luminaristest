@@ -8,7 +8,7 @@
 Cinco itens do plano contábil são gates que **nenhum agente fecha** — não por falta de ferramenta, mas
 por natureza. Um agente que receba "faça o sign-off no PVA" produz **narrativa plausível**, que é
 indistinguível de execução real quando o registro aceita "fiz e funcionou". É a classe de falha que o
-`ORACLE-DEFICIT.md` descreve e que a moratória do `CLAUDE.md` protege.
+`ORACLE-DEFICIT.md` descreve.
 
 O formato abaixo tem três propriedades que um prompt não teria, e cada uma resiste a um modo de fraude:
 

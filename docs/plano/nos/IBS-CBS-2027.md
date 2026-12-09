@@ -68,7 +68,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
 
 ## Fold 28/10 — fila de pesquisa de 27/10 (blocos 4 e 5)
 
-- Resumo da fila: [[PESQUISA-FILA-2026-10-27]]. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
+- Resumo da fila: saiu do vault ([[REMOVIDOS-2026-12-02]]); o dossiê e o BRIEF têm o detalhe. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
 - **cClassTrib (item 3):** **000001**/CST 000 para o salão e **200029**/CST 200, redução de 60%, para serviço médico do Anexo III,
   na tabela oficial do SVRS (carga de 05/10/2026, já com a v1.70) e na IT 2025.002 v1.70 transcrita em `main`. O item 3 continua
   sem seed. O indOp 030101 foi conferido em 28/10 no Anexo C v1.01 (dossiê `fila-2026-10-28-d1f-indop`).

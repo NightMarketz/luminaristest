@@ -1,6 +1,6 @@
 # Transcrição — monofásico de PIS/COFINS: bebidas frias e combustíveis (2026-09-25)
 
-> Passo 1.5 do `docs/accounting/PLANO-POS-CONTADOR-2026-09-23.md` (Fase 1, lacuna **C-2**), autorizado pelo dono
+> Passo 1.5 do `docs/accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md` (Fase 1, lacuna **C-2**), autorizado pelo dono
 > em 25/09 ("Instrumenta a Fase 1"). Insumo do teste-guarda C-2 e da correção futura (passo 1.8, **não autorizada**).
 >
 > **Método** (memória `tabela-transcrita-de-lei`): redação **vigente** da versão compilada do Planalto; trechos

@@ -1,5 +1,5 @@
 /**
- * SIG-NFE — teste-guarda (PLANO-POS-CONTADOR-2026-09-23 Fase 2, passo 2.2; GAP-MAP 14). Autorização do
+ * SIG-NFE — teste-guarda (RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23 Fase 2, passo 2.2; GAP-MAP 14). Autorização do
  * dono em chat, 2026-09-26: "instrumenta a assinatura".
  *
  * LACUNA: `parseNfe` (`lib/nfe.ts:270`) e `NfeImportService.importPurchase` (`:97`) nunca leem a

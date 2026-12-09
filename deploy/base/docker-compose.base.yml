@@ -1,0 +1,80 @@
+# Template base multi-instância (ADR-M2: 1 instância/cliente, Build Once / Deploy Many).
+# Nenhum `build:` na VPS: consome apenas imagens imutáveis por digest SHA-256 publicadas no GHCR.
+# Uso:
+#   docker compose -p luminaris-<slug> -f deploy/base/docker-compose.base.yml --env-file /srv/luminaris/<slug>/.env up -d
+services:
+  server:
+    image: ${IMAGE_SERVER_REF:?defina IMAGE_SERVER_REF (ghcr.io/.../luminaris-server@sha256:...)}
+    ports:
+      - "127.0.0.1:${HOST_SERVER_PORT:?defina HOST_SERVER_PORT}:3001"
+    environment:
+      NODE_ENV: production
+      APP_RELEASE: ${APP_RELEASE:?defina APP_RELEASE (release-AAAAMMDD-HHMM)}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env da instancia}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?defina OPENAI_API_KEY no .env da instancia}
+      DATABASE_URL: file:/data/dev.db
+      VECTOR_DB_PATH: /data/vectors.db
+      ATTACHMENTS_DIR: /app/storage/attachments
+      LOG_ACCESS_DIR: /app/logs/access
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:?defina ALLOWED_ORIGIN (https://cliente.dominio)}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:?defina ALERT_WEBHOOK_URL}
+    volumes:
+      - sqlite_data:/data
+      - attachments_data:/app/storage/attachments
+      - access_logs:/app/logs/access
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${MEM_LIMIT_SERVER:-1g}
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/ready').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+  frontend:
+    image: ${IMAGE_WEB_REF:?defina IMAGE_WEB_REF (ghcr.io/.../luminaris-web@sha256:...)}
+    ports:
+      - "127.0.0.1:${HOST_WEB_PORT:?defina HOST_WEB_PORT}:3000"
+    depends_on:
+      server:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/my-app/.next/cache
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${MEM_LIMIT_WEB:-1g}
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r)=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+volumes:
+  sqlite_data:
+  attachments_data:
+  access_logs:

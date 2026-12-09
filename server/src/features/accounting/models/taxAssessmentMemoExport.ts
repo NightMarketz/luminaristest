@@ -3,10 +3,10 @@ import { MemoriaCalculoSchema } from './taxAssessmentCalc';
 import { isLalurMes, isLalurQuarter, periodoBounds, type LalurPeriodo } from './Lalur.model';
 import { linhaEcfDoPasso, linhaEcfDoResumo, type LinhaEcf } from './taxAssessmentEcfLinhas';
 import { RastreioApuracaoSchema, type RastreioLinha } from './taxAssessmentRastreio';
-import { ultimoDiaUtilDoMesSeguinte } from '../../../lib/ibsCbsApuracao';
+import { ultimoDiaUtilFederalDoMesSeguinte } from '../../../lib/vencimentoRetencao';
 
-/** Os feriados que `ultimoDiaUtilDoMesSeguinte` recebe (a fotografia `FERIADO_NACIONAL` do LEGAL-PARAMS). */
-export type Feriados = Parameters<typeof ultimoDiaUtilDoMesSeguinte>[2];
+/** Os feriados que `ultimoDiaUtilFederalDoMesSeguinte` recebe (a fotografia `FERIADO_NACIONAL` do LEGAL-PARAMS). */
+export type Feriados = Parameters<typeof ultimoDiaUtilFederalDoMesSeguinte>[2];
 
 /**
  * X7 Fase C PR-1 — memória de cálculo das apurações no pacote do contador (`EXPORT_TAX_ASSESSMENT_MEMO`).
@@ -82,12 +82,13 @@ export function selecionarApuracoes(rows: readonly TaxAssessment[], w: MemoWindo
  *  - estimativa mensal `A01..A12`: último dia útil do mês seguinte (art. 6º caput; dezembro ⇒ janeiro, § 3º);
  *  - ajuste anual `A00`: último dia útil de março do ano seguinte (art. 6º § 1º I);
  *  - CSLL: as mesmas (art. 28).
- * Tributo federal ⇒ só feriado nacional (`codMun = null`).
+ * Vencimento em dezembro (`A11`): é o dia útil anterior ao último dia útil do ano (L-20261201-140004-e5d6).
+ * Tributo federal ⇒ feriado nacional + móveis sem expediente federal (`codMun = null`; L-20261201-124235-cafd).
  */
 export function vencimentoQuotaUnica(anoCalendario: number, periodo: LalurPeriodo, feriados: Feriados): string {
-  if (periodo === 'A00') return ultimoDiaUtilDoMesSeguinte(anoCalendario + 1, 2, feriados, null);
-  if (isLalurMes(periodo)) return ultimoDiaUtilDoMesSeguinte(anoCalendario, Number(periodo.slice(1)), feriados, null);
-  return ultimoDiaUtilDoMesSeguinte(anoCalendario, Number(periodo.slice(1)) * 3, feriados, null);
+  if (periodo === 'A00') return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario + 1, 2, feriados, null);
+  if (isLalurMes(periodo)) return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario, Number(periodo.slice(1)), feriados, null);
+  return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario, Number(periodo.slice(1)) * 3, feriados, null);
 }
 
 /** Item 9: só IRPJ/CSLL têm a regra; PIS/COFINS (X8, mesmo model, `M01..M12`) saem com a coluna vazia. */

@@ -304,7 +304,7 @@ já** (F-NFE5 (a)); nada aqui depende de dado externo de terceiro (diferente do 
 **Contexto.** O PR #130 mergeou (`5c04bd1`) → o **bloqueador de ordenação F-NFE5 caiu**: a ponte de compra
 AP→estoque está em `main` (verificado: `inventoryProductRef`/`inventoryQty` no `schema.prisma` de `origin/main`,
 `PayableService.createPayable` :194-211). Ao redigir o plano de execução
-([BE-INCR-NFE-impl-plan.md](../accounting/BE-INCR-NFE-impl-plan.md)), a **leitura do código** (não deste ADR)
+(BE-INCR-NFE-impl-plan.md (removido em 2026-12-02)), a **leitura do código** (não deste ADR)
 expôs dois furos que o desenho original não cobria. Ambos ratificados por sinal humano, fork a fork.
 
 | Fork | Furo (confirmado em disco) | **RATIFICADO** |

@@ -127,7 +127,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/sales.ts", "server/s
 
 > Só esta seção. O frontmatter e o cabeçalho ficam como estão porque o PR aberto #930 edita essas linhas.
 
-- Resumo da fila: [[PESQUISA-FILA-2026-10-27]]. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
+- Resumo da fila: saiu do vault ([[REMOVIDOS-2026-12-02]]); o dossiê e o BRIEF têm o detalhe. Detalhe e fontes no BRIEF, seção "Emenda 28/10".
 - **P-EF-6:** em SP, cosméticos (NCM 3303–3305) estão fora da ICMS-ST desde 01/04/2026 (Portaria SRE 94/2025; RC 33677/2026).
   O #930 já segue essa leitura (linhas de SP com `vigenteAte` 2026-03-31); outras UFs entram quando houver cliente nelas.
 - **P-EF-8:** SUP de SP em 2026 = R$ 2.413,62 por profissional por mês até 5 (faixas no BRIEF), vencimento trimestral; salão

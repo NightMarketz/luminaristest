@@ -22,7 +22,7 @@ o fake do repositório não acumula estado, então a asserção do "segundo anex
 
 | Campo | Conteúdo |
 |---|---|
-| Item | **NFE-X — BE-INCR-PROVENANCE-ATTACH**, Bloco A da fila §5.1 do [ACCOUNTING-MASTER-MAP.md](ACCOUNTING-MASTER-MAP.md) (linha do item **NFE-X**) |
+| Item | **NFE-X — BE-INCR-PROVENANCE-ATTACH**, Bloco A da fila §5.1 do ACCOUNTING-MASTER-MAP.md (removido em 2026-12-02) (linha do item **NFE-X**) |
 | Autorização | **F-D2→(a) ratificado pelo dono em 2026-08-28**, entrevista fork-a-fork registrada no [BE-INCR-NFE-destino-brief.md §8](BE-INCR-NFE-destino-brief.md). Mergeado em `main` no PR #226 (`2c04f599`) |
 | Ordem | **Parte da decisão:** vem **ANTES** de apagar a `claude/nfe-fase-b` ([destino-brief §3.2](BE-INCR-NFE-destino-brief.md), passo 1) |
 | Cobertura | Cobre **exatamente** este item: extrair `PostingService.attachSourceDocument` para `main`. **Não** cobre a NF-e (item 11, travado em dado externo) nem o `@@unique` do F-D4 (dívida declarada) |
