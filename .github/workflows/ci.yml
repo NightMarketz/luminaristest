@@ -38,7 +38,8 @@ concurrency:
 jobs:
   # Detector de PR só de documentação (D-2026-12-09-FILA-DE-PR-DOCS, F3 — Opção A).
   # Emite dois sinais independentes:
-  #   - doc_only=true: TODOS os arquivos casam `docs/**` ou `*.md` E NENHUM toca faixa do CODEOWNERS
+  #   - doc_only=true: TODOS os arquivos casam `docs/**` ou `*.md`, NENHUM é remoção/renomeação (origem)
+  #     E NENHUM toca faixa do CODEOWNERS
   #     (`.claude/**`, `CLAUDE.md`, `.github/**`, `scripts/**`, `pesquisas-legais/**`, decisões/gates/
   #     trilhos/rejeitadas/ADRs ou pastas de código com CODEOWNERS) nem fixtures/specs lidas por testes
   #     (`docs/accounting/fontes-oficiais/**`, `docs/architecture/lint-layer-gate.md`). Pula os jobs
@@ -84,6 +85,7 @@ jobs:
           # lista. Sem isso `--name-only` listava só o destino e mover `.claude/skills/a/SKILL.md` ou
           # `scripts/a.mjs` para `docs/` parecia PR só de documento.
           FILES=$(printf '%s\n' "${RAW}" | cut -f2-)
+          REMOVED=$(printf '%s\n' "${RAW}" | awk -F'\t' '$1 == "D" { print $2 }')
           printf '%s\n' "${FILES}"
 
           # Faixa excluída do fast-track (Opção A + CODEOWNERS + specs/fixtures lidas por testes).
@@ -94,7 +96,9 @@ jobs:
           NON_MD=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
           SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
 
-          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${BLOCKED}" ]; then
+          # Remoção (inclui a origem de uma renomeação) nunca é doc-only: o `skill-audit` (SG-027) confere que os links
+          # de `SKILL.md` para `docs/**` e `*.md` existem, e esse job só roda com `doc_only != 'true'`.
+          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${BLOCKED}${REMOVED}" ]; then
             echo "Doc-only elegível (Opção A) — jobs pesados pulados; auto-merge liberado após governance-presence."
             echo "doc_only=true" >> "$GITHUB_OUTPUT"
             echo "code=false" >> "$GITHUB_OUTPUT"
