@@ -13,6 +13,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
     types: [checks_requested]
 
@@ -35,24 +36,30 @@ concurrency:
 # GitHub é 360 min: um Jest pendurado queimava 6 h de runner antes de alguém perceber.
 
 jobs:
-  # PR que só mexe em Markdown não roda typecheck, testes, build nem docker. Exceção: a spec do
-  # gate C5 (`docs/architecture/lint-layer-gate.md`), lida pelo `debt-ledger-check`. Os testes leem
-  # `docs/accounting/fontes-oficiais/` (txt/pdf/xlsx/html), então a regra é por extensão, não por
-  # pasta. Push na main roda tudo. Os jobs baratos (governança, skills, zinc) rodam sempre.
-  changes:
-    name: Changes – só Markdown?
+  # Detector de PR só de documentação (D-2026-12-09-FILA-DE-PR-DOCS, F3 — Opção A).
+  # Emite dois sinais independentes:
+  #   - doc_only=true: TODOS os arquivos casam `docs/**` ou `*.md` E NENHUM toca faixa do CODEOWNERS
+  #     (`.claude/**`, `CLAUDE.md`, `.github/**`, `scripts/**`, `pesquisas-legais/**`, decisões/gates/
+  #     trilhos/rejeitadas/ADRs ou pastas de código com CODEOWNERS) nem fixtures/specs lidas por testes
+  #     (`docs/accounting/fontes-oficiais/**`, `docs/architecture/lint-layer-gate.md`). Pula os jobs
+  #     pesados e habilita auto-merge na merge queue após `governance-presence` e `server`.
+  #   - code=false: PR `doc_only=true` OU só `*.md` (exceto `docs/architecture/lint-layer-gate.md`),
+  #     pulando server/frontend/docker/sast mesmo quando toca `.claude/**` ou `CLAUDE.md`, mas mantendo
+  #     `skill-governance`, `scripts-tests`, `zinc-guard` e revisão obrigatória do dono.
+  # Push na main sempre roda tudo (`doc_only=false`, `code=true`).
+  doc-only:
+    name: Doc-only – elegível para fast-track
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      doc_only: ${{ steps.diff.outputs.doc_only }}
       code: ${{ steps.diff.outputs.code }}
     steps:
       # O checkout de PR é o merge commit; HEAD^1 é a base na hora do merge. Em merge_group NÃO se usa
       # HEAD^1: com o método rebase a branch da fila recebe os commits do PR um a um (HEAD^1 seria o
       # penúltimo commit do próprio PR), e uma entrada só de Markdown atrás de outra com código herdaria
-      # `code=false`. Lá o diff é contra a ponta atual de
-      # `merge_group.base_ref` (a main), não contra `base_sha`: a documentação do GitHub o descreve como o
-      # pai do grupo, que na fila em série pode ser a entrada anterior. Contra a main, o diff cobre todas as
-      # entradas à frente: só pode sair maior (mais testes), nunca menor.
+      # `code=false`. Lá o diff é contra a ponta atual de `merge_group.base_ref` (a main), cobrindo
+      # todas as entradas à frente: só pode sair maior (mais testes), nunca menor.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
@@ -62,7 +69,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_EVENT_NAME}" != "merge_group" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "doc_only=false" >> "$GITHUB_OUTPUT"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
@@ -71,14 +80,27 @@ jobs:
           else
             FILES=$(git diff --name-only HEAD^1 HEAD)
           fi
-          CODE=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
-          SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
           printf '%s\n' "${FILES}"
-          if [ -z "${FILES}" ] || [ -n "${CODE}${SPEC}" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Só Markdown — typecheck, testes, build e docker pulados."
+
+          # Faixa excluída do fast-track (Opção A + CODEOWNERS + specs/fixtures lidas por testes).
+          BLOCKED_RE='^(\.claude/|\.github/|scripts/|pesquisas-legais/|docs/accounting/fontes-oficiais/|docs/plano/(decisoes|gates|trilhos|rejeitadas)/|docs/adr/|server/prisma/|server/src/features/accounting/|server/src/features/accountingBinding/|server/src/features/legalParameters/|(.*/)?CLAUDE\.md$|docs/architecture/lint-layer-gate\.md$)'
+
+          NON_DOC=$(printf '%s\n' "${FILES}" | grep -vE '^(docs/.+|.*\.md)$' || true)
+          BLOCKED=$(printf '%s\n' "${FILES}" | grep -E "${BLOCKED_RE}" || true)
+          NON_MD=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
+          SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
+
+          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${BLOCKED}" ]; then
+            echo "Doc-only elegível (Opção A) — jobs pesados pulados; auto-merge liberado após governance-presence."
+            echo "doc_only=true" >> "$GITHUB_OUTPUT"
             echo "code=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "${FILES}" ] && [ -z "${NON_MD}${SPEC}" ]; then
+            echo "Só Markdown em faixa protegida/CODEOWNERS — typecheck/testes/build/docker/sast pulados, sem auto-merge."
+            echo "doc_only=false" >> "$GITHUB_OUTPUT"
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "doc_only=false" >> "$GITHUB_OUTPUT"
+            echo "code=true" >> "$GITHUB_OUTPUT"
           fi
 
   # O job do server era serial e levava ~40 min: unit (2,5) + integração (11) + o tripwire de
@@ -89,8 +111,8 @@ jobs:
     name: Server – typecheck & lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    needs: [doc-only]
+    if: needs.doc-only.outputs.code == 'true'
     defaults:
       run:
         working-directory: server
@@ -169,8 +191,8 @@ jobs:
     name: Server – ${{ matrix.project }} tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    needs: [doc-only]
+    if: needs.doc-only.outputs.code == 'true'
     strategy:
       fail-fast: false
       # Integração em 4: com 3, o shard mais pesado levava 6 min contra ~3 dos outros
@@ -278,16 +300,16 @@ jobs:
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
   # reprovar (e não ficar "skipped" = pendente eterno) quando algum shard falha. "skipped" só
-  # passa quando o `changes` mandou pular (PR só de Markdown); fora disso continua reprovando.
+  # passa quando o `doc-only` mandou pular (PR só de Markdown); fora disso continua reprovando.
   server:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, server-static, server-tests, server-coverage, sast]
+    needs: [doc-only, server-static, server-tests, server-coverage, sast]
     if: always()
     steps:
       - name: All server jobs passed
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.changes.outputs.code != 'false') }}
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || (contains(needs.*.result, 'skipped') && needs.doc-only.outputs.code != 'false') }}
         run: exit 1
       - run: echo "OK"
 
@@ -295,8 +317,8 @@ jobs:
     name: Frontend – build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    needs: [doc-only]
+    if: needs.doc-only.outputs.code == 'true'
     defaults:
       run:
         working-directory: my-app
@@ -336,7 +358,7 @@ jobs:
       # Trava do "só encolhe" da U10 (dono, 01/12/2026, F-VH-4; ADR-ARCH-BOUNDARIES, emenda 2026-12-01). O check:arch
       # barra aresta nova, mas quem regenera o baseline absorve o que quiser: este passo compara a contagem de
       # entradas da U10 no baseline do checkout com a da ponta da base. Só a U10. Base ilegível falha, não pula.
-      # Em merge_group a base vem do payload, como no job `changes`.
+      # Em merge_group a base vem do payload, como no job `doc-only`.
       - name: Baseline da U10 só encolhe
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: .
@@ -393,8 +415,8 @@ jobs:
     name: Docker – build ${{ matrix.image }} (advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    needs: [doc-only]
+    if: needs.doc-only.outputs.code == 'true'
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -430,6 +452,8 @@ jobs:
     name: Skill governance – skill-audit run --all
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: [doc-only]
+    if: needs.doc-only.outputs.doc_only != 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -481,7 +505,7 @@ jobs:
         run: node scripts/plano-vault.mjs check
 
       # BRIEF/spec novo precisa da seção de critérios do DOR-TEMPLATE (F-DOR-1..8, dono, 08/12/2026).
-      # Em merge_group a base vem do payload, como no job `changes`. Base ou corte ilegível falha, não pula.
+      # Em merge_group a base vem do payload, como no job `doc-only`. Base ou corte ilegível falha, não pula.
       - name: DoR em BRIEF novo
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         shell: bash
@@ -506,6 +530,8 @@ jobs:
     name: Scripts – node --test
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: [doc-only]
+    if: needs.doc-only.outputs.doc_only != 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -531,6 +557,8 @@ jobs:
     name: Design – no new zinc-
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    needs: [doc-only]
+    if: needs.doc-only.outputs.doc_only != 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -571,8 +599,8 @@ jobs:
     name: SAST – semgrep
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    needs: [doc-only]
+    if: needs.doc-only.outputs.code == 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -619,6 +647,8 @@ jobs:
     name: Infra – hadolint & zizmor (advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    needs: [doc-only]
+    if: needs.doc-only.outputs.doc_only != 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -641,3 +671,45 @@ jobs:
           online-audits: false
           advanced-security: false
           inputs: .github/workflows
+
+  # Liga auto-merge / enfileira na merge queue da main exclusivamente para PRs `doc_only=true`
+  # fora de draft, do próprio repositório, após `governance-presence` (plano-vault + DoR) e `server`
+  # passarem. PRs em faixa do CODEOWNERS (`.claude/**`, `CLAUDE.md`, `.github/**`, `scripts/**`,
+  # decisões/gates/trilhos/rejeitadas/ADRs) têm `doc_only=false` e nunca entram aqui.
+  doc-only-automerge:
+    name: Doc-only – enable auto-merge (merge queue)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [doc-only, governance-presence, server]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.doc-only.outputs.doc_only == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Enqueue or enable auto-merge (squash via merge queue)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          STATE=$(gh pr view "${PR_NUMBER}" --json mergeStateStatus,autoMergeRequest)
+          ALREADY=$(printf '%s' "${STATE}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.autoMergeRequest ? 'true' : 'false');")
+          STATUS=$(printf '%s' "${STATE}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.mergeStateStatus || '');")
+          if [ "${ALREADY}" = "true" ]; then
+            echo "Auto-merge já ativo no PR #${PR_NUMBER}."
+            exit 0
+          fi
+          if [ "${STATUS}" = "CLEAN" ]; then
+            gh pr merge "${PR_NUMBER}" --squash
+            echo "PR #${PR_NUMBER} enfileirado na merge queue (estado CLEAN)."
+          else
+            gh pr merge "${PR_NUMBER}" --auto --squash
+            echo "Auto-merge (squash/merge queue) habilitado no PR #${PR_NUMBER} (estado ${STATUS})."
+          fi

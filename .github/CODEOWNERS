@@ -2,7 +2,7 @@
 # (F-MRG-5 ratificado pelo dono no chat, 2026-10-24). PR que toca qualquer caminho abaixo
 # espera a aprovação de @web3br1; o resto entra pelo CI. Só vale com o ruleset da main
 # exigindo review de Code Owners, e só depois dos PRs de teste verde/vermelho (§7 item 4b).
-# Limite: ADR em status Proposed também é vermelha, mas CODEOWNERS não lê status — fica no rótulo.
+# Faixa alinhada à D-2026-12-09-FILA-DE-PR-DOCS (Opção A) e scripts/classe-risco.mjs.
 
 # Schema, migrations e dados de parâmetro legal
 /server/prisma/                                   @web3br1
@@ -21,9 +21,16 @@
 /server/src/jobs/checkLegalParamsFormatoCli.ts    @web3br1
 /pesquisas-legais/                                @web3br1
 
-# Regras do agente (qualquer nível)
+# Regras do agente (qualquer nível — Opção A: todo .claude/** exige revisão do dono)
 CLAUDE.md                                         @web3br1
-/.claude/skills/                                  @web3br1
+/.claude/                                         @web3br1
+
+# Decisões, gates humanos, trilhos travados e ADRs (D-2026-12-09-FILA-DE-PR-DOCS §3)
+/docs/plano/decisoes/                             @web3br1
+/docs/plano/gates/                                @web3br1
+/docs/plano/trilhos/                              @web3br1
+/docs/plano/rejeitadas/                           @web3br1
+/docs/adr/                                        @web3br1
 
 # CI, este arquivo e scripts de gate
 /.github/                                         @web3br1
