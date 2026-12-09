@@ -5,6 +5,7 @@ import { CodigoSaida } from './codigo-saida.ts';
 import { Estado } from './estado.ts';
 import { EstadoTarefa } from './estado-tarefa.ts';
 import { Evento } from './evento.ts';
+import { FrontCobertura } from './front-cobertura.ts';
 import { InputEnvelope } from './input-envelope.ts';
 import { Limites } from './limites.ts';
 import { LinhaAuditoria } from './linha-auditoria.ts';
@@ -24,6 +25,7 @@ export const ESQUEMAS: Readonly<Record<string, z.ZodType>> = {
   limites: Limites,
   manifesto: Manifesto,
   'manifesto-release': ManifestoRelease,
+  'front-cobertura': FrontCobertura,
 };
 
 /**

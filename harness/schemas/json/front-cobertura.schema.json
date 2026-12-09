@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "versao": {
+      "type": "number",
+      "const": 1
+    },
+    "escopo": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "fora": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "enum": [
+              "teste",
+              "gerado",
+              "so-tipos",
+              "barril",
+              "so-visual"
+            ]
+          },
+          "motivo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "globs": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "predicado": {
+            "type": "string",
+            "enum": [
+              "soTipos",
+              "barril",
+              "soVisual"
+            ]
+          }
+        },
+        "required": [
+          "nome",
+          "motivo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "soVisual": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "papeis": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "papel": {
+            "type": "string",
+            "enum": [
+              "hook",
+              "logica",
+              "pagina",
+              "componente"
+            ]
+          },
+          "globs": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "regra": {
+            "type": "string",
+            "enum": [
+              "teste-direto",
+              "alcance"
+            ]
+          }
+        },
+        "required": [
+          "papel",
+          "globs",
+          "regra"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "versao",
+    "escopo",
+    "fora",
+    "soVisual",
+    "papeis"
+  ],
+  "additionalProperties": false
+}
