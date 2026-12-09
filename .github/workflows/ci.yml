@@ -39,7 +39,7 @@ jobs:
   # Detector de PR só de documentação (D-2026-12-09-FILA-DE-PR-DOCS, F3 — Opção A).
   # Emite dois sinais independentes:
   #   - doc_only=true: TODOS os arquivos casam `docs/**` ou `*.md`, NENHUM é remoção/renomeação (origem)
-  #     E NENHUM toca faixa do CODEOWNERS
+  #     `scripts/classe-risco.mjs` os classifica `verde` E NENHUM toca faixa do CODEOWNERS
   #     (`.claude/**`, `CLAUDE.md`, `.github/**`, `scripts/**`, `pesquisas-legais/**`, decisões/gates/
   #     trilhos/rejeitadas/ADRs ou pastas de código com CODEOWNERS) nem fixtures/specs lidas por testes
   #     (`docs/accounting/fontes-oficiais/**`, `docs/architecture/lint-layer-gate.md`). Pula os jobs
@@ -91,6 +91,16 @@ jobs:
           # Faixa excluída do fast-track (Opção A + CODEOWNERS + specs/fixtures lidas por testes).
           BLOCKED_RE='^(\.claude/|\.github/|scripts/|pesquisas-legais/|docs/accounting/fontes-oficiais/|docs/plano/(decisoes|gates|trilhos|rejeitadas)/|docs/adr/|server/prisma/|server/src/features/accounting/|server/src/features/accountingBinding/|server/src/features/legalParameters/|(.*/)?CLAUDE\.md$|docs/architecture/lint-layer-gate\.md$)'
 
+          # Mesma faixa da régua de merge (`scripts/classe-risco.mjs`, lista VERMELHO): caminho vermelho para a
+          # régua não é "só documento", mesmo em `.md` (ex.: README em `server/src/features/dp/`). Falha da
+          # régua = não elegível (sai `erro`), nunca elegível.
+          mapfile -t LISTA < <(printf '%s\n' "${FILES}" | grep -v '^$' || true)
+          CLASSE=erro
+          if [ "${#LISTA[@]}" -gt 0 ]; then
+            CLASSE=$(node scripts/classe-risco.mjs arquivos --json "${LISTA[@]}" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).classe" || echo erro)
+          fi
+          echo "classe-risco: ${CLASSE}"
+
           NON_DOC=$(printf '%s\n' "${FILES}" | grep -vE '^(docs/.+|.*\.md)$' || true)
           BLOCKED=$(printf '%s\n' "${FILES}" | grep -E "${BLOCKED_RE}" || true)
           NON_MD=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
@@ -98,7 +108,7 @@ jobs:
 
           # Remoção (inclui a origem de uma renomeação) nunca é doc-only: o `skill-audit` (SG-027) confere que os links
           # de `SKILL.md` para `docs/**` e `*.md` existem, e esse job só roda com `doc_only != 'true'`.
-          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${BLOCKED}${REMOVED}" ]; then
+          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${BLOCKED}${REMOVED}" ] && [ "${CLASSE}" = "verde" ]; then
             echo "Doc-only elegível (Opção A) — jobs pesados pulados; auto-merge liberado após governance-presence."
             echo "doc_only=true" >> "$GITHUB_OUTPUT"
             echo "code=false" >> "$GITHUB_OUTPUT"
