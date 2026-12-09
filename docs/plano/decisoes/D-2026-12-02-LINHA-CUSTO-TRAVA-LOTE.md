@@ -176,22 +176,28 @@ da aprovação do dono para o PR que a tabela manda ao lote; não retira o canal
 **Maestro do Desktop:** continua autorizada enquanto existir. Com mais de um executor, **(brief do Configurador T3)** quem for
 mergear relê o estado do PR na hora (aberto ou não, ponta, checks, `mergeable`, draft).
 
-Esta subseção não cria gate, hook nem rodada de revisão.
+Esta subseção não cria gate, hook nem rodada de revisão. A §3-C emenda esta subseção quando entrar em vigor; até lá vale só a §3-B.
 
 ### 3-C. Listener local de PR verde (dono, chat com o CI Fixer, 09/12/2026)
 
 **Autorização (frases literais do dono):** "Da pra criar um listener 0token pra pr verde ser mergeado em paralelo sempre que
 aparecer 1 commit verde?"; "Escreve o desenho"; e, às três perguntas do desenho, "1. pode emendar", "2. sim", "3. sim"
-(emendar a §3-B e a `CLAUDE.md`; teto de 10 por dia; aceitar que só roda com a máquina ligada).
+(emendar a §3-B e a `CLAUDE.md`; teto de 10 por dia; aceitar que só roda com a máquina ligada). As três perguntas eram:
+(1) emendar a §3-B e o `CLAUDE.md:54` para nomear o listener como executor do verde; (2) teto de 10 merges por dia; (3) aceitar
+que o listener só roda com a máquina ligada.
 
 **Executor.** Passa a existir um terceiro executor do canal 3, o listener local `scripts/merge-listener.mjs`: script
 determinístico, sem IA, que consulta o `gh` a cada poucos minutos. Ele **substitui só o passo "verde" da rotina "Merge do
-verde"**; o resto da rotina e a maestro seguem como na §3-B. Só um executor automático do verde fica ligado por vez, e todos
-relêem o estado do PR na hora.
+verde"**; o resto da rotina e a maestro seguem como na §3-B. Só um executor automático do verde fica ligado por vez: ligar o listener exige a rotina "Merge do verde" com o
+passo verde desligado (e o contrário), e quem liga confere o ledger. Todos os executores gravam no **mesmo ledger** e relêem
+o estado do PR na hora; o teto e a posse do PR se decidem relendo o ledger imediatamente antes de mergear.
 
 **O que ele mergeia:** PR de classe verde pelo `classe-risco.mjs` **da `main`** (não o da branch do PR), com base `main`,
-`MERGEABLE`/`CLEAN`, TODOS os checks em sucesso e nenhum pendente, CI contra a base atual, fora de draft, do mesmo repo, sem
-PR pai aberto **e sem PR filho em cima**, e sem veto do dono na fila `dono-*.md` nem "não mergear sem o dono" na descrição.
+`MERGEABLE`/`CLEAN`, checks exigidos pelo ruleset da `main` presentes e em sucesso (lista vazia, ausente, `skipped` ou `neutral` não contam) e
+nenhum pendente, CI contra a base atual, classe avaliada sobre todos os caminhos do diff no SHA da ponta (origem e destino
+de renames), fora de draft, do mesmo repo, sem
+PR pai aberto, pai nunca fechado sem merge, **sem PR filho em cima** (lista de abertos relida logo antes do merge),
+autor numa lista fechada (humano ou conta de sessão), sem rótulo ou texto de dependência, e sem veto do dono na fila `dono-*.md` nem "não mergear sem o dono" na descrição.
 O merge usa `--match-head-commit <SHA avaliado>`.
 
 **O que ele não mergeia:** vermelho (inclui todo `accounting/**`, sem rótulo de exceção), `integration/*`, Dependabot,
@@ -199,15 +205,17 @@ draft, fork e órfão.
 
 **Freios.** Teto de 10 merges por dia, contando só verdes e somando todos os executores; interruptor `MERGE_LISTENER_ON=false`;
 ledger em `<git-common-dir>/turno/merge-listener.jsonl`; nunca `--admin` e nenhum bypass de token; na `main`, `gh pr merge`
-só enfileira, e o ledger grava "mergeado" só depois de confirmar `MERGED`. Falha de merge não tenta de novo na força. O
+só enfileira, e o ledger grava "mergeado" só depois de confirmar `MERGED`. O teto conta no enfileirar. Ejeção da fila ou falha de merge vira
+entrada no ledger e item na fila do dono, e não reenfileira sem novo SHA e nova avaliação. A fila `dono-*.md` é lida na
+`main` remota (`git fetch` ou `gh api`) a cada ciclo. O
 teto de 5 `aprovar-merge` do §3 limita despacho de sessão e não se aplica aqui.
 
 **Condição para valer.** Esta emenda só vale quando o nó `LISTENER-MERGE-VERDE` estiver implementado e o PR do script puser
 `scripts/merge-listener*` em VERMELHO e LOTE_DURO no `classe-risco.mjs`, para o listener não mergear mudança nele mesmo. O
-nó nasce de PRE-ADR ratificado (`docs/plano/README.md`). Exceção ao "Fora da maestro, nenhuma sessão mergeia" do `CLAUDE.md`
-raiz, que remete para cá.
+nó nasce de PRE-ADR ratificado (`docs/plano/README.md`). O listener é script, não sessão: a exceção do `CLAUDE.md` raiz
+sobre ele é separada da exceção das rotinas do T3 e não autoriza sessão nova a mergear.
 
-Esta subseção não cria gate nem hook por si: o gate é o nó citado.
+Esta subseção não vale sozinha: só entra em vigor com o nó `LISTENER-MERGE-VERDE` implementado e ratificado.
 
 ### 4. Desktop × T3 (dono: "Rotinas no T3")
 
