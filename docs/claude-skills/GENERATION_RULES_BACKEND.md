@@ -34,7 +34,7 @@ Origem: `.claude/skills-archive/backend-policy-generator/governance.md`.
 - `POL-003` — `canListAll` exige `actor?.role === Role.ADMIN` (listar todo o tenant é privilégio admin).
 - `POL-004` — ownership em `canView`/`canUpdate`/`canDelete`: `actor?.id === ownerId || actor?.role === Role.ADMIN`.
 - `POL-007` — actor `IUser | null`; `null` → `false` (exceto signup público explícito) (caso `edge-1`).
-- `POL-008` — imports de `../../users/models/User.model` (`IUser` type-only + `Role` local), nunca `@prisma/client`.
+- `POL-008` — imports de `../../users/public/user.types` (`IUser` type-only + `Role` local), nunca `users/models/User.model` direto nem `@prisma/client`.
 
 ## Prisma Model
 
