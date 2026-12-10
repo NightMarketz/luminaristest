@@ -248,7 +248,7 @@ export function ehSensivel(arquivo, texto) {
     let alvo = m[1];
     if (LIB_ASSINATURA.test(alvo)) return true;
     if (alvo.startsWith('.')) alvo = path.posix.normalize(path.posix.join(path.posix.dirname(arquivo), alvo));
-    if (/(^|\/)accounting\/dfe(\/|$)/.test(alvo)) return true;
+    if (/(^|\/)accounting\/((adapters\/)?dfe(\/|$)|ports\/(DfeEmissorPort|AssinadorRemotoPort)$|domain\/splitCents$)/.test(alvo)) return true;
   }
   return false;
 }
@@ -257,6 +257,8 @@ test('MR-10: o detector de arquivo sensível vê nome, import relativo da pasta 
   assert.equal(ehSensivel('server/src/lib/x.ts', ''), false);
   assert.equal(ehSensivel('server/src/lib/jwtX.ts', ''), true);
   assert.equal(ehSensivel('server/src/features/accounting/services/A.ts', "import { x } from '../dfe/DfePort';"), true);
+  assert.equal(ehSensivel('server/src/features/accounting/services/A.ts', "import { x } from '../adapters/dfe/y';"), true);
+  assert.equal(ehSensivel('server/src/features/accounting/services/A.ts', "import { x } from '../ports/DfeEmissorPort';"), true);
   assert.equal(ehSensivel('server/src/lib/a.ts', "import { x } from '../features/accounting/dfe/Port';"), true);
   assert.equal(ehSensivel('server/src/lib/a.ts', "import { x } from './dfeXmlSign';"), true);
   assert.equal(ehSensivel('server/src/lib/a.ts', "const m = await import('./nfseSignature');"), true);
