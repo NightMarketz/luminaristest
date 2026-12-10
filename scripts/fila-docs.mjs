@@ -40,7 +40,7 @@ export function avaliar(prs, agora = new Date(), quentes = QUENTES, base = 'main
 export function formatar(linhas) {
   return linhas
     .map(({ arquivo, abertos, cheio, velhos }) => {
-      const estado = cheio ? 'CHEIO' : 'OK';
+      const estado = cheio ? 'CHEIO' : abertos.length >= WIP ? 'OCUPADO' : 'OK';
       const lista = abertos.map((p) => `#${p.number}${p.velho ? '(VELHO)' : ''}`).join(' ') || '—';
       return `${estado.padEnd(5)} ${abertos.length}/${WIP} ${arquivo} · ${lista}${velhos.length ? ' · VELHO' : ''}`;
     })

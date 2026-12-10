@@ -4,20 +4,20 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Fila de PR de documento: WIP por arquivo quente, TTL, pilha com base declarada e contador read-only"
 estado: "planned"
-estado_detalhe: "09/12: regras ratificadas (D-2026-12-09-FILA-DE-PR-DOCS). F1, F5 e F6 escritos localmente, sem commit; F2 descartada; F3 (opção A) com o DevOps; F4 espera os scripts na main."
+estado_detalhe: "09/12: regras ratificadas (D-2026-12-09-FILA-DE-PR-DOCS). F1, F5 e F6 no PR #1561; F2 descartada; F3 (opção A) com o DevOps; F4 espera os scripts na main."
 depende_de: []
 autorizacao: "dono, chat com o Engenheiro Luminaris, 2026-12-09: 'Pode Ratificar' (D-2026-12-09-FILA-DE-PR-DOCS)"
 ancora_sdd: "fora do SDD consolidado (governança de fila de PR)"
-atualizado: "2026-12-09"
+atualizado: "2026-12-10"
 perfil_previsto: "sonnet-medio"
 perfil_evidencia: "só doc + 1 script read-only com teste de função pura"
 write_set: ["docs/operating-manual/FILA-DE-PR-DOCS.md", "docs/plano/nos/GOV-FILA-DOCS.md", ".claude/skills/_OPERATING-GATES.md", "scripts/fila-docs.mjs", "scripts/fila-docs.test.mjs", "scripts/consolidar-docs.mjs", "scripts/consolidar-docs.test.mjs", "docs/plano/decisoes/D-2026-12-09-FILA-DE-PR-DOCS.md"]
 registros: []
-prs: []
+prs: ["#1561"]
 ---
 # GOV-FILA-DOCS — Fila de PR de documento
 
-**Estado:** `planned` — F1, F5 e F6 escritos localmente; F2 descartada; F3 com o DevOps; F4 espera os scripts na `main`.
+**Estado:** `planned` — F1, F5 e F6 no PR #1561; F2 descartada; F3 com o DevOps; F4 espera os scripts na `main`.
 **Autorização:** [`D-2026-12-09-FILA-DE-PR-DOCS`](../decisoes/D-2026-12-09-FILA-DE-PR-DOCS.md) (ratificada pelo dono em 09/12).
 **Depende de:** nada.
 **Âncora no SDD consolidado:** fora do SDD consolidado.
@@ -36,7 +36,7 @@ PRs de doc travam por conflito em poucos arquivos comuns (`CLAUDE.md` e `GAP-MAP
   `.claude/**`, `CLAUDE.md`, `.github/**` e `scripts/**` seguem com o dono. Implementação: Engenheiro DevOps.
 - **F4 — varredura diária.** Rotina do CI Fixer (dias úteis 08:30): rebase ou "consertar ou fechar" para PR acima
   do TTL. Criar depois que `fila-docs.mjs` e `consolidar-docs.mjs` estiverem na `main`.
-- **F5 — contador.** `scripts/fila-docs.mjs` (read-only) imprime PRs por arquivo quente e idade; `CHEIO`/`VELHO`.
+- **F5 — contador.** `scripts/fila-docs.mjs` (read-only) imprime PRs por arquivo quente e idade; `OCUPADO`/`CHEIO`/`VELHO`.
   Conta por ramo de destino (`--base`, padrão `main`).
 - **F6 — consolidador.** `scripts/consolidar-docs.mjs` simula a junção de N PRs, resolve sozinho a união de
   acréscimos e o `VERSAO` (max+1), marca o resto como pendente e escreve os arquivos + `RELATORIO.md` em `--out`.

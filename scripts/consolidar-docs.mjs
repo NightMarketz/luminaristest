@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Consolida N PRs abertos de uma vez (nó GOV-FILA-DOCS): simula a junção de todos sobre a base,
 // resolve sozinho os conflitos mecânicos e escreve os arquivos limpos + um relatório numa pasta.
-// Uso: node scripts/consolidar-docs.mjs --prs 1539,1540 [--base origin/main] [--out tmp/consolidado] [--files a,b]
+// Uso: node scripts/consolidar-docs.mjs --prs 1539,1540 [--base origin/main] [--out <tmpdir>/consolidado] [--files a,b]
 //      node scripts/consolidar-docs.mjs --refs ramoA,ramoB ...   (refs locais; teste/offline)
 // Não mexe em ramo, índice nem worktree: só lê o git (e busca pull/N/head em refs/consolidar/N) e escreve em --out.
 // Regras de resolução (FILA-DE-PR-DOCS.md, regras 6 e 7):
-//   uniao   — os dois lados só acrescentaram linhas no mesmo ponto → mantém as duas (sem repetir linha igual)
+//   uniao   — os dois lados só acrescentaram linhas no mesmo ponto → mantém as duas; só some o trecho em que o fim
+//             de um lado é igual ao começo do outro (nunca se filtra linha solta: perderia linha em branco e cerca)
 //   versao  — os dois lados mudaram `VERSAO = N` → max(ours, theirs) + 1
 //   pendente — qualquer outro caso: fica com marcadores <<<<<<< e vai para o relatório (decisão humana)
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -15,6 +16,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RE_VERSAO = /^(\s*(?:export\s+)?(?:const|let|var)\s+VERSAO\s*=\s*)(\d+)(.*)$/;
+
+const RE_CERCA = /^\s*(```|~~~)/;
+
+// Quantas linhas do começo de `theirs` já são o fim de `ours`. Número ímpar de cercas no trecho não vale:
+// seria a cerca que fecha um lado confundida com a que abre o outro.
+function sobreposicao(ours, theirs) {
+  for (let k = Math.min(ours.length, theirs.length); k > 0; k--) {
+    const trecho = theirs.slice(0, k);
+    if (trecho.every((l, i) => l === ours[ours.length - k + i])
+      && trecho.filter((l) => RE_CERCA.test(l)).length % 2 === 0) return k;
+  }
+  return 0;
+}
 
 // texto com marcadores diff3 (git merge-file --diff3) → { texto, auto: [{tipo}], pendentes }
 export function resolverConflitos(texto) {
@@ -45,8 +59,7 @@ export function resolverConflitos(texto) {
       out.push(`${vo[1]}${Math.max(Number(vo[2]), Number(vt[2])) + 1}${vo[3]}`);
       auto.push({ tipo: 'versao' });
     } else if (base.length === 0) {
-      const vistos = new Set(ours);
-      out.push(...ours, ...theirs.filter((l) => !vistos.has(l)));
+      out.push(...ours, ...theirs.slice(sobreposicao(ours, theirs)));
       auto.push({ tipo: 'uniao' });
     } else {
       out.push(...bloco);
@@ -84,9 +97,21 @@ export function ajustarVersao(res, ours, anc, theirs) {
 function git(args, opts = {}) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts });
 }
-function conteudo(cwd, ref, arquivo) {
-  const r = spawnSync('git', ['show', `${ref}:${arquivo}`], { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  return r.status === 0 ? r.stdout : null;
+// Texto do arquivo na ref; null só quando o arquivo não existe lá. Qualquer outra falha do git lança erro, para não
+// virar "apagado". Binário ou fora de UTF-8 volta com '\0' na frente: compara por igualdade, mas nunca é gravado.
+export function conteudo(cwd, ref, arquivo) {
+  const opts = { cwd, maxBuffer: 256 * 1024 * 1024 };
+  const r = spawnSync('git', ['cat-file', 'blob', `${ref}:${arquivo}`], opts);
+  if (r.status !== 0) {
+    const t = spawnSync('git', ['ls-tree', '-z', '--full-tree', ref, '--', arquivo], opts);
+    if (t.status !== 0 || t.stdout.length) throw new Error(`git cat-file falhou em ${ref}:${arquivo}: ${r.stderr ?? r.error}`);
+    return null;
+  }
+  try {
+    const texto = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(r.stdout);
+    if (!texto.includes('\0')) return texto;
+  } catch { /* fora de UTF-8 */ }
+  return `\0${r.stdout.toString('latin1')}`;
 }
 
 // Junta cada ref, em ordem, sobre o acumulado. Devolve { arquivos: Map(path → texto|null), relatorio: [...] }
@@ -98,7 +123,7 @@ export function consolidar({ cwd, base, refs, files }) {
   try {
     for (const { nome, ref } of refs) {
       const mb = git(['merge-base', base, ref], { cwd }).trim();
-      const mudados = git(['diff', '--name-only', mb, ref], { cwd }).split('\n').filter(Boolean)
+      const mudados = git(['diff', '--name-only', '--no-renames', '-z', mb, ref], { cwd }).split('\0').filter(Boolean)
         .filter((f) => !files || files.includes(f));
       for (const arquivo of mudados) {
         const ours = acumulado.has(arquivo) ? acumulado.get(arquivo) : conteudo(cwd, base, arquivo);
@@ -111,15 +136,18 @@ export function consolidar({ cwd, base, refs, files }) {
           relatorio.push(linha);
           continue;
         }
-        if (theirs === null || ours === null) {
-          // apagado de um lado: só é limpo se o outro lado não mudou
-          if (ours === anc) acumulado.set(arquivo, theirs);
-          else if (theirs !== anc) { linha.pendentes = 1; linha.nota = 'apagado de um lado e mudado no outro'; travados.set(arquivo, nome); }
+        if (theirs !== null && [ours, anc, theirs].some((t) => t?.includes('\0'))) {
+          linha.pendentes = 1; linha.nota = 'binário ou fora de UTF-8'; travados.set(arquivo, nome);
           relatorio.push(linha);
           continue;
         }
-        if (ours.includes('\0') || theirs.includes('\0')) {
-          linha.pendentes = 1; linha.nota = 'binário'; travados.set(arquivo, nome);
+        if (theirs === null || ours === null) {
+          // apagado de um lado: só é limpo se o outro lado não mudou
+          if (ours === anc) {
+            acumulado.set(arquivo, theirs);
+            if (theirs === null) linha.nota = 'apagado';
+          }
+          else if (theirs !== anc) { linha.pendentes = 1; linha.nota = 'apagado de um lado e mudado no outro'; travados.set(arquivo, nome); }
           relatorio.push(linha);
           continue;
         }
@@ -171,7 +199,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const argv = process.argv.slice(2);
   const cwd = process.cwd();
   const base = arg(argv, '--base', 'origin/main');
-  const out = path.resolve(arg(argv, '--out', 'tmp/consolidado'));
+  const out = path.resolve(arg(argv, '--out', path.join(os.tmpdir(), 'consolidado')));
   const files = arg(argv, '--files') ? arg(argv, '--files').split(',') : null;
   let refs;
   if (arg(argv, '--prs')) {

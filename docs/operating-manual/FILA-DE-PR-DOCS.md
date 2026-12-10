@@ -44,7 +44,8 @@ A lista é a de referência; o `scripts/fila-docs.mjs` usa a mesma (constante `Q
    com cópia velha, então hash não serve. Em conflito: **`VERSAO = max(base, PR) + 1`**, feito no último rebase
    antes do merge; os testes de `lacunas.test.mjs` usam `VERSAO±1` e não mudam.
 8. **Quem abre conta.** Antes de abrir PR que toca arquivo quente, rode `node scripts/fila-docs.mjs` (só lê,
-   via `gh pr list`) e cite a linha do arquivo no relatório. Saída `CHEIO` no arquivo = não abre fora de draft.
+   via `gh pr list`) e cite a linha do arquivo no relatório. Saída `OCUPADO` (a vaga já tem
+   dono) ou `CHEIO` (já passou do limite) no arquivo = não abre fora de draft.
    O contador conta só os PRs para `main`; para outro destino, use `--base integration/<x>`.
 
 ## Consolidar vários PRs de uma vez (`scripts/consolidar-docs.mjs`)
@@ -53,18 +54,19 @@ Simula a junção de N PRs, em ordem crescente de número, sobre a base, e escre
 e um `RELATORIO.md`. Assim não é preciso rebasear cada PR a cada merge.
 
 ```
-node scripts/consolidar-docs.mjs --prs 1539,1540,1545 [--base origin/main] [--out tmp/consolidado] [--files a,b]
+node scripts/consolidar-docs.mjs --prs 1539,1540,1545 [--base origin/main] [--out <pasta>] [--files a,b]
 ```
 
 - **Só lê o git.** Busca `pull/N/head` em `refs/consolidar/N` e escreve só em `--out`. Não mexe em ramo, índice nem
-  worktree, e não abre PR. Sai com `0` se ficou LIMPO e com `1` se ficou PENDENTE.
+  worktree, e não abre PR. Sem `--out`, grava em `consolidado/` na pasta temporária do sistema. Sai com `0` se ficou LIMPO e com `1` se ficou PENDENTE.
 - **Resolve sozinho** (o relatório conta cada caso):
-  - **união**: os dois lados só acrescentaram linhas no mesmo ponto. Ficam as duas, e linha idêntica não se repete
-    (regra 6).
+  - **união**: os dois lados só acrescentaram linhas no mesmo ponto. Ficam as duas inteiras; só não se repete
+    o trecho em que o fim de um lado é igual ao começo do outro (regra 6).
   - **VERSAO**: os dois lados subiram `VERSAO` a partir da mesma base. O resultado é `max + 1`, mesmo quando os dois
     escreveram o mesmo número e o git juntou "limpo" (regra 7).
-- **Não resolve**: dois lados reescrevendo a mesma linha, arquivo apagado de um lado e mudado do outro, ou binário.
-  Esses casos ficam com marcadores `<<<<<<<` para decisão humana, e o script não junta os PRs seguintes por cima
+- **Não resolve**: dois lados reescrevendo a mesma linha, arquivo apagado de um lado e mudado do outro, ou binário
+  (inclui texto fora de UTF-8). A linha reescrita fica com marcadores `<<<<<<<`; apagado e binário ficam só como
+  pendentes no relatório. Tudo isso é decisão humana, e o script não junta os PRs seguintes por cima
   desse arquivo.
 - **Limites:**
   - A união é textual. Confira a ordem de itens numerados e linhas de tabela.

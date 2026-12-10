@@ -31,6 +31,12 @@ test('1b: um PR só → OK', () => {
   assert.equal(l.cheio, false);
 });
 
+test('1c: vaga tomada por um PR → a saída diz OCUPADO, não OK', () => {
+  const txt = formatar(avaliar([pr(10, ['CLAUDE.md'])], AGORA));
+  assert.match(txt, /^OCUPADO 1\/1 CLAUDE\.md · #10$/m);
+  assert.match(txt, /^OK +0\/1 /m);
+});
+
 test('2: PR com mais de 48 h → VELHO; com 47 h não', () => {
   const res = avaliar(
     [pr(20, ['.claude/prompts/maestro.md'], { createdAt: '2026-12-07T11:00:00Z' }), pr(21, ['CLAUDE.md'], { createdAt: '2026-12-07T13:00:00Z' })],
