@@ -42,9 +42,11 @@ jobs:
   #     `scripts/classe-risco.mjs` os classifica `verde` E NENHUM toca faixa do CODEOWNERS
   #     (`.claude/**`, `CLAUDE.md`, `.github/**`, `scripts/**`, `pesquisas-legais/**`, decisões/gates/
   #     trilhos/rejeitadas/ADRs ou pastas de código com CODEOWNERS) nem fixtures/specs lidas por testes
-  #     (`docs/accounting/fontes-oficiais/**`, `docs/architecture/lint-layer-gate.md`). Pula os jobs
+  #     (`docs/accounting/fontes-oficiais/**`, `docs/architecture/lint-layer-gate.md`,
+  #     `docs/observability/ALERTAS.md`), `AGENTS.md`/`REVIEW.md`, `governance/**` e `docs/operating-manual/**`.
+  #     Todo arquivo precisa terminar em `.md`; rótulo ou texto "não mergear" impede o auto-merge. Pula os jobs
   #     pesados e habilita auto-merge na merge queue após `governance-presence` e `server`.
-  #   - code=false: PR `doc_only=true` OU só `*.md` (exceto `docs/architecture/lint-layer-gate.md`),
+  #   - code=false: PR `doc_only=true` OU só `*.md` (exceto `lint-layer-gate.md` e `ALERTAS.md`, lidos por teste),
   #     pulando server/frontend/docker/sast mesmo quando toca `.claude/**` ou `CLAUDE.md`, mas mantendo
   #     `skill-governance`, `scripts-tests`, `zinc-guard` e revisão obrigatória do dono.
   # Push na main sempre roda tudo (`doc_only=false`, `code=true`).
@@ -104,7 +106,7 @@ jobs:
           NON_DOC=$(printf '%s\n' "${FILES}" | grep -vE '^(docs/.+|.*\.md)$' || true)
           BLOCKED=$(printf '%s\n' "${FILES}" | grep -E "${BLOCKED_RE}" || true)
           NON_MD=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
-          SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
+          SPEC=$(printf '%s\n' "${FILES}" | grep -xF -e 'docs/architecture/lint-layer-gate.md' -e 'docs/observability/ALERTAS.md' || true)
 
           # Remoção (inclui a origem de uma renomeação) nunca é doc-only: o `skill-audit` (SG-027) confere que os links
           # de `SKILL.md` para `docs/**` e `*.md` existem, e esse job só roda com `doc_only != 'true'`.
