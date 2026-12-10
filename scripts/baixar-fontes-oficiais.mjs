@@ -249,7 +249,7 @@ const FONTES = [
     url: 'http://www.planalto.gov.br/ccivil_03/leis/l9718.htm',
     arquivo: 'Lei-9718-1998.html',
   },
-  // Fase 1 do PLANO-POS-CONTADOR-2026-09-23 (passo 1.5, C-2) — autorizado pelo dono em 2026-09-25.
+  // Fase 1 do RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23 (passo 1.5, C-2) — autorizado pelo dono em 2026-09-25.
   {
     id: 'lei-13097-2015',
     assunto: 'Monofasico — bebidas frias (art. 14 e ss., NCM; substitui o art. 58-A da Lei 10.833)',
@@ -274,6 +274,14 @@ const FONTES = [
     tipo: 'rfb-ato',
     idAto: 92278,
     arquivo: 'Res-CGSN-140-2018.json',
+  },
+  {
+    id: 'res-cgsn-196-2026',
+    assunto: 'Simples — art. 21 III (excesso do ISS a federais e IBS, 2027) e Anexos I–V de 2027 em diante (lacunas 09b7, b535)',
+    titulo: 'Resolucao CGSN 196/2026 (texto multivigente + Anexos I–V; DOU 24/11/2026)',
+    tipo: 'rfb-ato',
+    idAto: 154694,
+    arquivo: 'Res-CGSN-196-2026.json',
   },
   {
     id: 'res-cgsn-140-2018-anexo-xi',

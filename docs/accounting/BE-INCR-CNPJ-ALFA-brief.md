@@ -5,7 +5,7 @@
 > - RISCO, corrigido no comentário: a norma diz só "previsão de implementação a partir de julho de 2026" [D24]. A data efetiva de produção não está na norma, e "em produção desde 01/07/2026" saiu do código. As alterações posteriores da IN 2.119 (2.290, 2.333, 2.340, 2.345) não tocam o art. 2º p.ú. nem o Anexo XV [D24][D25].
 
 > Produzido por **sessão de planejamento**, 2026-09-07, sobre `origin/main` `09ae49a2` (+ PR #270 em
-> merge). **Rodada 1** do [PLANO-SDD-SEQUENCIAL-2026-09-07.md](PLANO-SDD-SEQUENCIAL-2026-09-07.md).
+> merge). **Rodada 1** do PLANO-SDD-SEQUENCIAL-2026-09-07.md (removido em 2026-12-02).
 > Não contém código de aplicação, não ratifica fork. Todo fork abaixo está **RATIFICAÇÃO PENDENTE**.
 
 ## Cabeçalho

@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Branch longa com poucos PRs, revisão extensa à noite e maestro agendado: implementação de dia, um teste bem feito por PR"
 estado: "decided"
 autorizacao: "dono, chat, 2026-11-25: \"Não da pra só criar aqui os bots e colocar eles pra trabalhar?\" (maestro e classificador agendados); \"Agora cria a infraestrutura com implementador, com revisor etc, não seria interessante pegar uma branch pra trabalhar em implementações grandes por dia e fazer a revisão a noite?\"; \"Agora devemos trabalhar em branchs longas com poucos pr's para que tenhamos que testar pouco, mas testar de forma extensa e com qualidade. Para que 1 teste bem feito valha mais que 100 testes pequenos diários\"; questionário de 25/11: hora da revisão = '02:00', PR de regra = 'Sim, abre o PR'"
-atualizado: "2026-11-25"
+atualizado: "2026-12-03"
 ---
 # D-2026-11-25-BRANCH-LONGA-E-TURNOS
 
@@ -126,3 +126,19 @@ proibição continua para o veredito: melhoria nunca muda PASS para FAIL. O que 
   carregou". O `description` agora está entre aspas.
 - `executor.md` sai do repositório (aposentado em 10/11 com os retornos PROVA; lacuna `L-20261125-191944-de23`).
 
+## 7. Emenda de 03/12/2026: segunda janela e correção (dono, chat com o Configurador T3)
+
+Frases, tabela e perguntas em [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md).
+O texto acima fica como estava; esta emenda o substitui onde diverge, e cada ponto só muda quando a rotina que o executa
+existir.
+
+| Seção | Passa a valer |
+|---|---|
+| §2.1 | o maestro continua sem despachar o revisor; de dia quem o despacha é a janela do meio-dia |
+| §2.2 | duas janelas, 02:00 e 12:00, mesmo prompt e mesmo agente, um revisor por vez; entra quem está fora de draft, com CI verde, sem conflito e com a base resolvida |
+| §2.5 | conflito resolvido depois do PASS é revisado só na resolução, e conta como rodada |
+| §2.6 | o merge continua esperando o PASS; a rodada de merge vem logo depois de cada janela |
+| §3 | o `revisao-<data>.md` recebe também o meio-dia, por acréscimo; passagem nova `correcao-<data>.md` |
+| §4 | agendamentos novos: "Revisor do meio-dia" 12:00, "Correção de PR" 09:00 e 16:30; "Merge do verde" também às 14:00 e 16:00 |
+| §5 | "cada rodada de revisão leva um dia" passa a até duas rodadas por dia |
+| §6 | a correção de FAIL é despachada pela rotina "Correção de PR"; o planejador e o `implementador` de fase seguem com o maestro; o PR corrigido volta na próxima janela |

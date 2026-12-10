@@ -1,5 +1,7 @@
 # Contrato de retorno de subagente
 
+> **APOSENTADO em 10/11/2026** (`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`): retornos em `.claude/retornos/`, o bloco PROVA e o agente `executor` não existem mais. A prova é o CI do PR; quem implementa é o `implementador`. Este arquivo fica só como registro histórico — não o siga.
+
 > **Isto é tráfego entre agentes, não reporte humano.** Denso de propósito. A metade humana do que um
 > subagente descobre é outro artefato — `REPORTE-HUMANO-FORMAT.md`.
 
@@ -29,7 +31,7 @@ Todo subagente encerra devolvendo isto — e **gravando o mesmo texto** em
 tarefa: <o que foi pedido, uma linha>
 agente: <qual persona/skill, e onde rodou — worktree própria?>
 modelo: <modelo/esforço que rodou, ex. opus-5.5/low>
-perfil-previsto: <rótulo "Perfil de execução" do classificador, ou "—">
+perfil-previsto: <"—" desde 29/11/2026, quando o rótulo "Perfil de execução" saiu do classificador; o modelo por papel está no CLAUDE.md>
 rodadas-de-review: <quem integra preenche: rodadas até PASS e achados por rodada, ex. "2 (5 → 0)"; "—" antes do review>
 custo: <última linha de `node scripts/session-cost.mjs`, rodado como último passo, ex. "US$ 3.10 · claude-sonnet-5-5 US$ 2.40 + claude-opus-5-5 US$ 0.70 · 42 min">
 veredicto: PASS | FAIL | BLOCKED
@@ -351,7 +353,7 @@ Os 5 primeiros consertos (H9/H1/R6/R3/H6) tiveram revisor independente. Os 11 se
 H2, H3, H4, H5, H7, #9, e as correções de falso-positivo que eles causaram) foram conferidos só pelo
 mesmo agente que os escreveu — sem terceiro. **Não abro rodada de revisor para fechar isto agora**:
 o `CLAUDE.md` §⛔ proíbe montar aparato de auditoria novo (gate, rodada ou revisor) enquanto o Bloco A
-do `ACCOUNTING-MASTER-MAP.md` tiver oráculo externo aberto há mais de 14 dias — hoje ainda **4 de 4**
+em `docs/plano/gates/` (ex-`ACCOUNTING-MASTER-MAP.md`, removido) tiver oráculo externo aberto há mais de 14 dias — hoje ainda **4 de 4**
 (confirmado em `ACCOUNTING-MASTER-MAP.md:640`, 2026-09-09). Uma rodada de revisão sobre a guarda de
 evidência-fabricada É essa classe de aparato, ainda que o motivo pareça bom. Decisão do dono, mesma
 data: respeitar a moratória. Reabre quando o Bloco A fechar — não antes, e não por iniciativa própria

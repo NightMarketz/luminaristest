@@ -324,6 +324,7 @@ export const getDanfeFiscalDocument = async (req: Request, res: Response) => {
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Length', String(buffer.length));
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
+    // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write -- PDF gerado no servidor (application/pdf, attachment); nada do request vai ao corpo. Triagem SAST 01/12 (D-2026-12-01-ADOCAO-REVISAO, 2b).
     return res.send(buffer);
   } catch (error) {
     return handleApiError(error, res);

@@ -49,11 +49,25 @@ describe.each(cases)('$source — alert on failure', ({ source, build }) => {
 
 describe('collection_charge_poll — cobrança abandonada pelo job por 4xx definitivo repetido (Onda 4 / 4.3)', () => {
   it('abandoned > 0 ⇒ alerta remoto reconcile_summary; sem abandono, nenhum alerta', async () => {
-    const alert = jest.fn();
-    await new CollectionChargePollScheduler({ poll: async () => ({ scanned: 2, redriven: 0, refreshed: 1, failed: 1, abandoned: 1 }), log: silentLog(), alert }).runOnce();
-    expect(alert).toHaveBeenCalledWith(expect.objectContaining({ source: 'collection_charge_poll', event: 'reconcile_summary', abandoned: 1 }));
-    const quieto = jest.fn();
-    await new CollectionChargePollScheduler({ poll: async () => ({ scanned: 1, redriven: 0, refreshed: 1, failed: 0 }), log: silentLog(), alert: quieto }).runOnce();
+    const entregarAlerta = jest.fn(async () => 'delivered' as const);
+    const confirmarDesistencia = jest.fn(async () => {});
+    await new CollectionChargePollScheduler({ poll: async () => ({ scanned: 2, redriven: 0, refreshed: 1, failed: 1, abandoned: 1, abandonedIds: ['c1'] }), log: silentLog(), entregarAlerta, confirmarDesistencia }).runOnce();
+    expect(entregarAlerta).toHaveBeenCalledWith(expect.objectContaining({ source: 'collection_charge_poll', event: 'reconcile_summary', abandoned: 1 }));
+    expect(confirmarDesistencia).toHaveBeenCalledWith(['c1']);
+    const quieto = jest.fn(async () => 'delivered' as const);
+    await new CollectionChargePollScheduler({ poll: async () => ({ scanned: 1, redriven: 0, refreshed: 1, failed: 0 }), log: silentLog(), entregarAlerta: quieto, confirmarDesistencia }).runOnce();
     expect(quieto).not.toHaveBeenCalled();
+  });
+
+  it('marca só depois da entrega: failed não confirma; disabled confirma; confirmar que falha vira job.failed sem derrubar o tick', async () => {
+    const poll = async () => ({ scanned: 1, redriven: 0, refreshed: 0, failed: 1, abandoned: 1, abandonedIds: ['c1'] });
+    const confirmarDesistencia = jest.fn(async () => {});
+    await new CollectionChargePollScheduler({ poll, log: silentLog(), entregarAlerta: async () => 'failed', confirmarDesistencia }).runOnce();
+    expect(confirmarDesistencia).not.toHaveBeenCalled();
+    await new CollectionChargePollScheduler({ poll, log: silentLog(), entregarAlerta: async () => 'disabled', confirmarDesistencia }).runOnce();
+    expect(confirmarDesistencia).toHaveBeenCalledWith(['c1']);
+    const log = silentLog();
+    await expect(new CollectionChargePollScheduler({ poll, log, entregarAlerta: async () => 'delivered', confirmarDesistencia: () => Promise.reject(new Error('db down')) }).runOnce()).resolves.toMatchObject({ abandoned: 1 });
+    expect(log.event).toHaveBeenCalledWith('error', 'job.failed', 'collection_charge_poll', expect.objectContaining({ fase: 'confirmar_alerta', collectionChargeIds: ['c1'], error: 'db down' }));
   });
 });

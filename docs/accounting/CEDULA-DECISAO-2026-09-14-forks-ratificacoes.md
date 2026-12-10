@@ -2,7 +2,7 @@
 
 > **O que este doc é:** o registro citável (ORCH-006) das decisões do dono tomadas em **questionário**
 > (`AskUserQuestion`, 2 rodadas × 4 perguntas, sessão de 2026-09-14) sobre os nós `decide` do
-> `GRAFO-DEPENDENCIAS-2026-09-11.md` §3 e sobre quatro autorizações que estavam sem item de fila.
+> `HISTORICO-GRAFO-2026-09-11.md` §3 e sobre quatro autorizações que estavam sem item de fila.
 > **O que não é:** decisão de agente — cada opção foi escolhida pelo dono; a recomendação do agente
 > estava marcada e é registrada ao lado para o caso de o dono ter decidido **contra** ela (R6).
 
@@ -56,5 +56,5 @@ sobre as duas cédulas onde elas divergem**; onde concordam, qualquer uma é cit
 
 ## Fold pendente
 
-Atualizar `GRAFO-DEPENDENCIAS-2026-09-11.md` §3 (R5..R10 → ✅/decididos, X6 → `ready`, F7 → `plan`
+Atualizar `HISTORICO-GRAFO-2026-09-11.md` §3 (R5..R10 → ✅/decididos, X6 → `ready`, F7 → `plan`
 com fork fechado) e `ACCOUNTING-MASTER-MAP.md` §5.1 (SEED-MY, X4-14 como itens) no próximo fold.

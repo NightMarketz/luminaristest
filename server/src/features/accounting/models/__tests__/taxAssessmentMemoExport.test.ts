@@ -7,6 +7,8 @@ import type { TaxAssessment } from 'generated/prisma';
 import type { LinhaLegal } from '../../../legalParameters/models/legalParameter';
 import { MEMO_COLUMNS, RastreioPersistidoInvalidoError, linhaMeta, linhasDaApuracao, vencimentoQuotaUnica } from '../taxAssessmentMemoExport';
 import type { RastreioApuracao } from '../taxAssessmentRastreio';
+import { naoEhDiaUtilFederal } from '../../../packages/models/validity';
+import { dayNumberFromDateOnly } from '../dates';
 
 const feriado = (mmdd: string): LinhaLegal => ({
   id: `f-${mmdd}`, tabela: 'FERIADO_NACIONAL', chave: mmdd, discriminador: null, valorInt: null, valorTexto: null, valorJson: null,
@@ -57,6 +59,34 @@ describe('EMENDA RASTREIO item 9 — vencimento do DARF (quota única; Lei 9.430
     ['A05', BASE, '2027-06-30'],
   ] as const)('%s/2027 ⇒ %s', (periodo, feriados, esperado) => {
     expect(vencimentoQuotaUnica(2027, periodo, feriados)).toBe(esperado);
+  });
+
+  // L-20261201-124235-cafd — prazo federal vence em dia de expediente normal (CTN art. 210 p.ú.): Carnaval (seg/ter),
+  // Paixão e Corpus Christi não são dia útil para a RFB (Agenda Tributária: CPSS fev/2026 em 18/02, IRRF/IOF 3º decêndio
+  // de mar/2026 em 06/04, CPSS jun/2017 em 16/06 — ADE Codac 15/2017). Tabela só com 01-01: o feriado móvel vem do cálculo.
+  it.each([
+    // [ano, período, esperado]
+    [2028, 'A01', '2028-02-25'], // 28 e 29/02/2028 = Carnaval (Páscoa 16/04/2028); 26–27 fim de semana ⇒ sexta 25
+    [2028, 'A00', '2029-03-29'], // 30/03/2029 = Paixão (Páscoa 01/04/2029) ⇒ quinta 29
+    [2029, 'A04', '2029-05-30'], // 31/05/2029 = Corpus Christi (Páscoa + 60) ⇒ quarta 30
+    [2026, 'A01', '2026-02-27'], // controle: Carnaval de 2026 (16–17/02) não toca o fim do mês ⇒ sexta 27
+  ] as const)('feriado móvel federal: %s %s ⇒ %s', (ano, periodo, esperado) => {
+    expect(vencimentoQuotaUnica(ano, periodo, BASE)).toBe(esperado);
+  });
+
+  // L-20261201-140004-e5d6 — PAGAMENTO não vence no último dia útil do ano: Res. CMN 4.880/2020 art. 3º (sem atendimento
+  // presencial, só operações entre instituições). Agenda RFB: estimativa de nov/2025 em 30/12/2025 (31/12 só declarações) e
+  // de nov/2022 em 29/12/2022 (30/12/2022, sexta, último dia útil, sem DARF) — dossiê pesquisas-legais/prazo-pagamento-31-12.
+  it.each([
+    // [ano, período, esperado]
+    [2026, 'A11', '2026-12-30'], // 31/12/2026 (quinta) é o último dia útil do ano ⇒ quarta 30
+    [2022, 'A11', '2022-12-29'], // 31/12/2022 é sábado: o último dia útil é sexta 30 ⇒ quinta 29
+  ] as const)('último dia útil do ano não é útil para pagamento: %s %s ⇒ %s', (ano, periodo, esperado) => {
+    expect(vencimentoQuotaUnica(ano, periodo, BASE)).toBe(esperado);
+  });
+
+  it('a régua é só de pagamento: 31/12/2026 segue dia útil para prazo de entrega', () => {
+    expect(naoEhDiaUtilFederal(dayNumberFromDateOnly('2026-12-31'), BASE, null)).toBe(false);
   });
 
   it('art. 28: a CSLL vence igual ao IRPJ; PIS/COFINS (M01, mesmo model) sai com a coluna vazia', () => {
