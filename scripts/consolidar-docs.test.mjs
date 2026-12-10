@@ -333,3 +333,21 @@ test('24 --prs apaga as refs temporárias e sem --out grava fora do repositório
 test('25 erro do git ao ler o conteúdo não vira "apagado"', () => {
   assert.throws(() => conteudo(os.tmpdir(), 'ref-que-nao-existe', 'x.md'), /ref-que-nao-existe/);
 });
+
+test('26 nome com \\ ou : para com exit 2 e nada é gravado', (t) => {
+  const { dir, g, w } = repo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  w('a.md', 'a\n'); g('add', '-A'); g('commit', '-qm', 'base');
+  // o Windows não cria esses nomes em disco: a árvore é montada direto no git
+  const git = (args, input) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', input }).trim();
+  const blob = git(['hash-object', '-w', '--stdin'], 'do PR\n');
+  ['docs\\x.md', 'nota: x.md'].forEach((arquivo, i) => {
+    const tree = git(['mktree', '-z'], `${git(['ls-tree', '-z', 'main'])}100644 blob ${blob}\t${arquivo}\0`);
+    g('update-ref', `refs/heads/r${i}`, g('commit-tree', tree, '-p', 'main', '-m', 'pr'));
+    const out = path.join(dir, `out${i}`);
+    const r = spawnSync('node', [SCRIPT, '--refs', `r${i}`, '--base', 'main', '--out', out], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.ok(r.stderr.includes(arquivo), r.stderr);
+    assert.equal(fs.existsSync(out), false);
+  });
+});

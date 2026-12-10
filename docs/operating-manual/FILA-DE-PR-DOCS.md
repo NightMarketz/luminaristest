@@ -59,8 +59,8 @@ node scripts/consolidar-docs.mjs --prs 1539,1540,1545 [--base origin/main] [--ou
 
 - **Só lê o git.** Busca `pull/N/head` em `refs/consolidar/N`, apaga essas refs na saída, e escreve só em `--out` (sem ele, numa pasta nova na pasta temporária do sistema, mostrada no fim). Não mexe em ramo, índice nem
   worktree, e não abre PR. Sai com `0` se ficou LIMPO, `1` se ficou PENDENTE e `2` se não deu para rodar: `--out`
-  que já tem arquivos (o script nunca apaga a pasta), `--files` com caminho que nenhum PR muda, ou PR, ref ou base
-  que o git não acha.
+  que já tem arquivos (o script nunca apaga a pasta), `--files` com caminho que nenhum PR muda,
+  nome de arquivo com `\` ou `:` (o Windows não grava), ou PR, ref ou base que o git não acha.
 - **Exclusão e rename** saem no relatório com a nota `apagado`. Ao montar o PR, apague esses arquivos à mão.
 - **Resolve sozinho** (o relatório conta cada caso):
   - **união**: só em `.md` que já existia na base, quando os dois lados só acrescentaram no mesmo ponto (regra 6) um

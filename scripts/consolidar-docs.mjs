@@ -228,6 +228,8 @@ export function consolidar({ cwd, base, refs, files }) {
       const mudados = git(['diff', '--name-only', '--no-renames', '-z', mb, ref], { cwd }).split('\0').filter(Boolean)
         .filter((f) => !files || files.includes(f));
       for (const arquivo of mudados) {
+        // no Windows, `\` vira pasta e `:` vira fluxo oculto: o texto sumiria da saída com LIMPO
+        if (/[\\:]/.test(arquivo)) throw new Error(`${nome}: nome de arquivo com \\ ou : não é aceito: ${arquivo}. Renomeie no PR ou escolha os outros com --files.`);
         const ours = acumulado.has(arquivo) ? acumulado.get(arquivo) : conteudo(cwd, base, arquivo);
         const anc = conteudo(cwd, mb, arquivo);
         const theirs = conteudo(cwd, ref, arquivo);
