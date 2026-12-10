@@ -9,7 +9,7 @@
   **[SEC-A1-5]** — *"Passo NOT NULL num 2º migration que **assere** zero `counterpartyId` NULL
   in-scope **antes** de aplicar (a FK só endurece depois do backfill provar cobertura total)"* —
   dentro do fork **F-CP1→A1 ratificado**; registrado como resíduo em
-  [ACCOUNTING-MASTER-MAP §5.1 B1](ACCOUNTING-MASTER-MAP.md): *"Residual: NOT NULL da FK num 2º
+  ACCOUNTING-MASTER-MAP §5.1 B1 (removido em 2026-12-02): *"Residual: NOT NULL da FK num 2º
   migration + browser sign-off"*. A autorização cobre **exatamente** este item: nem mais (dados
   cadastrais ricos, dedupe/merge, RBAC estão em §6 "Fora de escopo" do ADR), nem menos.
 - **Escopo:** backend. FE é nó vizinho (regra 3), não entra.
@@ -276,7 +276,7 @@ subrazão. Não há artefato externo (PVA, RFB, contador) no caminho crítico.
 ## 6. Achados fora de escopo (registrados, NÃO planejados)
 
 1. **FK `payables.expenseAccountId` `RESTRICT`→`SET NULL`** — risco latente já registrado no
-   [§5.1 item 12](ACCOUNTING-MASTER-MAP.md) do master map. Mesma tabela, mesmo tipo de manobra
+   §5.1 item 12 (removido em 2026-12-02) do master map. Mesma tabela, mesmo tipo de manobra
    (rebuild): há uma economia real em resolver os dois no **mesmo** rebuild. **Mas é frente própria** —
    exige ADR + sinal humano (ORCH-006), e o ADR desta autoriza só o `counterpartyId`. Se o dono quiser
    juntar, é decisão dele antes da implementação, não do implementador durante.

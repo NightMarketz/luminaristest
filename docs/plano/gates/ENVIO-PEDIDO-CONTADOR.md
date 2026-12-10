@@ -22,7 +22,7 @@ atualizado: "2026-09-27"
 ## Docs
 
 - [`docs/accounting/PEDIDO-CONTADOR-2026-09-03.md`](../../accounting/PEDIDO-CONTADOR-2026-09-03.md)
-- [`PLANO-POS-CONTADOR-2026-09-23.md`](../../accounting/PLANO-POS-CONTADOR-2026-09-23.md) — Fase 0.8 (o follow-up desta 2ª rodada)
+- [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md`](../../accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) — Fase 0.8 (o follow-up desta 2ª rodada)
 
 ## Evidência
 

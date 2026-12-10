@@ -101,7 +101,7 @@ describe('acquisitionCost — X6 por regime', () => {
     }
   });
 
-  // ── Teste-guarda da Fase 1 (PLANO-POS-CONTADOR-2026-09-23): instrumentado em 25/09 (#379), verde desde a
+  // ── Teste-guarda da Fase 1 (RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23): instrumentado em 25/09 (#379), verde desde a
   // correção de 25/09 (F-PC-1 → b, F-PC-2 → a). Fonte do esperado: TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md.
   // Base/crédito esperados = o oráculo à mão do cabeçalho (8473 / 784).
   const naoCumul = regime({ pisCofinsRegime: 'NAO_CUMULATIVO' });

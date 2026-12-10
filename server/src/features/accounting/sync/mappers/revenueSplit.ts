@@ -12,11 +12,18 @@
  *  - the proportion comes from the RAW per-nature subtotals (reais); it is applied to
  *    `totalCents` (the actual booked total, already net of any header discount/tax) so a
  *    header discount rateia proportionally between natures;
+ *  - the proportion is computed in INTEGER cents (weights = `reaisToCents` of each subtotal, the canonical converter)
+ *    with exact HALF_UP (`divHalfUp`), never `total * (service / base)` in float: a float quotient loses an exact
+ *    half-cent tie (10 × 0,01/0,20 = 0,4999… → 0 instead of 1; L-20261124-062159-9d1e). `ratearReceita` (subrazão)
+ *    calls this same function and uses the same `divHalfUp`, so ledger and subledger tie out;
  *  - the rounding residue is absorbed by the product line (productCents = total − serviceCents),
  *    guaranteeing serviceCents + productCents === totalCents (no cent lost — exact integer);
  *  - zero-value lines are omitted; with no usable breakdown (absent or base <= 0) it falls back
  *    to a single 3.1 credit (backwards-compatible).
  */
+
+import { reaisToCents } from '../../../../lib/saleLine';
+import { divHalfUp } from '../../models/retencaoParams';
 
 /** Canonical leaf account codes for revenue by nature (ChartOfAccountsFixture). */
 export const SERVICE_REVENUE_ACCOUNT = '3.1'; // Receita de Serviços (renamed by REVENUE-SPLIT — was "Receita de Vendas")
@@ -35,14 +42,21 @@ export function splitRevenueCredit(
 ): RevenueCreditLine[] {
   const service = revenueByNature?.serviceReais ?? 0;
   const product = revenueByNature?.productReais ?? 0;
-  const base = service + product;
 
   // No usable breakdown → single services-account credit (backwards-compatible).
-  if (base <= 0) {
+  if (service + product <= 0) {
     return [{ accountCode: SERVICE_REVENUE_ACCOUNT, debitCents: 0, creditCents: totalCents }];
   }
 
-  const serviceCents = Math.round(totalCents * (service / base));
+  // Weights in integer cents (a negative subtotal carries no weight). Both below half a cent → nothing to proportion:
+  // the whole total goes to services, like the no-breakdown fallback.
+  const serviceWeight = BigInt(Math.max(0, reaisToCents(service)));
+  const baseWeight = serviceWeight + BigInt(Math.max(0, reaisToCents(product)));
+  if (baseWeight <= 0n) {
+    return [{ accountCode: SERVICE_REVENUE_ACCOUNT, debitCents: 0, creditCents: totalCents }];
+  }
+
+  const serviceCents = Number(divHalfUp(BigInt(totalCents) * serviceWeight, baseWeight));
   const productCents = totalCents - serviceCents; // residue lands here → Σ === totalCents
 
   const lines: RevenueCreditLine[] = [];
