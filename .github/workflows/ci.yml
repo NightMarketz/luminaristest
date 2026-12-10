@@ -941,6 +941,21 @@ jobs:
         if: ${{ !cancelled() && env.GATE_BASE != '' }}
         run: node harness/gates/migracao.mjs --base "$GATE_BASE"
 
+      # Item 6: quebra de contrato da API entre o openapi.json da base do PR e o do PR.
+      - name: openapi.json da base
+        if: ${{ !cancelled() && env.GATE_BASE != '' }}
+        run: git show "$GATE_BASE:server/public/openapi.json" > openapi.base.json
+      - name: oasdiff (mudança que quebra cliente)
+        if: ${{ !cancelled() && env.GATE_BASE != '' }}
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
+        with:
+          base: openapi.base.json
+          revision: server/public/openapi.json
+          fail-on: ERR
+          # sem enviar o spec para o oasdiff.com
+          review: false
+          github-token: ''
+
   zinc-guard:
     name: Design – no new zinc-
     runs-on: ubuntu-latest
