@@ -13,7 +13,7 @@
 
 ## Contexto fixo (não rediscutir)
 
-- **Item a planejar:** nó **C12** do `GRAFO-DEPENDENCIAS-2026-09-11.md` (§1 linha C12; §4 fila item 6):
+- **Item a planejar:** nó **C12** do `HISTORICO-GRAFO-2026-09-11.md` (§1 linha C12; §4 fila item 6):
   *"Máscaras de identidade **na geração SPED**: `IDENT_QUALIF`/`COD_ASSIN` (J930) vira **enum do manual**;
   CPF/CNPJ/UF com máscara."*
 - **Autorização:** `CEDULA-DECISAO-2026-09-10-entrevista.md` resposta **3** (*"Nada aproximado — tudo com

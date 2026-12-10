@@ -74,21 +74,30 @@ export class DfePollScheduler {
    * dão alerta DUPLICADO, nunca alerta perdido. Nunca lança: a falha da confirmação é logada e o marcador fica para o realerta.
    */
   private async alertarComMarcador(tipo: AlertaDePoll, payload: AlertPayload, documentIds: readonly string[]): Promise<void> {
+    await this.alertarComMarcadores(payload, [[tipo, documentIds]]);
+  }
+
+  /** Um alerta só, vários marcadores: o alerta final de abandono junta três origens, e cada uma grava o seu (lacunas 3cf5/92c5). */
+  private async alertarComMarcadores(payload: AlertPayload, confirmacoes: ReadonlyArray<readonly [AlertaDePoll, readonly string[]]>): Promise<void> {
     const entrega = await this.entregarAlerta(payload);
     // `failed` já saiu como `alert.failed` (o webhook loga a si mesmo); aqui só não se grava o marcador.
     if (entrega === 'failed') return;
-    try {
-      await this.confirmarAlertas(tipo, documentIds);
-    } catch (error) {
-      this.log.event('error', 'job.failed', JOB, {
-        job: JOB,
-        fase: 'confirmar_alerta',
-        tipo,
-        documentIds,
-        error: error instanceof Error ? error.message : String(error),
-      });
+    for (const [tipo, documentIds] of confirmacoes) {
+      if (documentIds.length === 0) continue;
+      try {
+        await this.confirmarAlertas(tipo, documentIds);
+      } catch (error) {
+        this.log.event('error', 'job.failed', JOB, {
+          job: JOB,
+          fase: 'confirmar_alerta',
+          tipo,
+          documentIds,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
   }
+
 
   async runOnce(): Promise<PollSummary | { skipped: 'lock' }> {
     if (this.running) {
@@ -106,6 +115,7 @@ export class DfePollScheduler {
         summary.failed > 0 ||
         (summary.gaveUp ?? 0) > 0 ||
         (summary.transporteAdiadoAlerta ?? 0) > 0 ||
+        (summary.abandonoDefinitivo ?? 0) > 0 ||
         (summary.attachments?.failed ?? 0) > 0 ||
         (summary.fasesFalharam?.length ?? 0) > 0 ||
         (c && c.failed + c.orfasFalharam + c.pertoDoPrazo + c.vencidas > 0) ||
@@ -149,6 +159,24 @@ export class DfePollScheduler {
             transporteAdiadoDocumentIds: ids,
           },
           ids,
+        );
+      }
+      // Lacunas 3cf5/92c5 (dono 25/11, F-PD-2/3/5 a): o job parou DEFINITIVAMENTE de re-armar documento(s) (idade ≥ 7 dias abandonado, ou
+      // adiado por transporte por esse tempo). UM alerta final por documento — lacuna 2374: o marcador ("o alerta final saiu",
+      // `pollAlertedAt`, e na desistência/adiamento também `pollGaveUpAt`) só é gravado depois da entrega, pela origem de cada id;
+      // sem entrega o id volta no tick seguinte e o alerta é refeito.
+      if ((summary.abandonoDefinitivo ?? 0) > 0) {
+        const porOrigem = summary.abandonoDefinitivoPorOrigem ?? {};
+        await this.alertarComMarcadores(
+          {
+            source: 'dfe_poll',
+            event: 'reconcile_summary',
+            timestamp: new Date().toISOString(),
+            job: JOB,
+            pollAbandonoDefinitivo: summary.abandonoDefinitivo,
+            pollAbandonoDefinitivoDocumentIds: summary.abandonoDefinitivoIds ?? [],
+          },
+          (['abandono_varredor', 'abandono_desistencia', 'abandono_transporte'] as const).map((tipo) => [tipo, porOrigem[tipo] ?? []] as const),
         );
       }
       // X10a PR-9 (decisões 6, 7 e 9): NFC-e off-line perto do prazo/vencida ou órfã não resolvida ⇒ alerta remoto.

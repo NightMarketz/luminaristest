@@ -36,7 +36,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
 | I6 | `src/controllers/` não importa `features/accounting/scope/resolveAccountingScopeInternal.ts` — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
 | M1a | feature não importa `repositories/` de outra feature, nem a interface, nem por `import type`. Emenda 2026-11-24 (§8) | 36 (em 24/11) |
-| M1 | feature só importa outra por `features/<x>/public/`. Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 378 (em 24/11); 359 depois da emenda §8.1; 322 depois da §8.2 |
+| M1 | feature só importa outra por `features/<x>/public/`. Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 366 após emenda §8.1 (#1384); 329 depois da §8.2 |
 | M3 | `features/<x>/public/` não importa nem reexporta `repositories/` (F-MBE-3 a). Emenda 2026-11-24 (§8) | **0** |
 | D2 | `domain/` é pura: não importa repository, service, controller, route, `lib/prisma` nem Express (F-MBE-4 a). Emenda 2026-11-24 (§8). Desde 25/11 (§8.3), nem `lib/factory.ts` | **0** |
 | J1 | `src/jobs/` não importa repository nem `lib/prisma`; fora da regra: `jobs/repositories/` e as CLIs `migratePlano4NiveisCli`, `rekeyLegacyUnitCli`, `seedAccountingFixtureCli`. Emenda 2026-11-24 (§8) | 16 (em 24/11) |
@@ -117,6 +117,8 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | U7 | sem ciclo de import | 4 |
 | U8 | `components/` não importa `lib/services/` (componente é só o visual; a lógica mora em `features/<x>/`). Emenda 2026-11-24 (§8) | 11 (em 24/11) |
 | U9 | feature só importa outra por `features/<x>/public/`. Emenda 2026-11-24 (§8) | 45 (em 24/11) |
+| U10 | em `pages/`, `features/` e `lib/` (fora de `lib/services`), só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01). Também importam o carregador de servidor `features/<módulo>/ssr/<nome>.ssr.ts` (emenda 2026-12-02) e o provedor de contexto `lib/context/<Nome>Context.tsx`; `lib/` entrou no alcance na emenda 2026-12-02 do F-VH-9 | — (regra de 01/12: 164; com `lib/`, em 02/12: 165) |
+| U11 | o carregador de servidor só é importado por `pages/`, por outro carregador e por teste; `import type` é livre (emenda 2026-12-02) | — (regra de 02/12: 0) |
 
 **Ponto cego declarado:** `fetch()` cru é global, não import — o dependency-cruiser **não** o vê. Em 13/10 havia 24 chamadas em `features/`/`components/` (fora `features/dev/`). Mecanizar isso é regra ESLint (`no-restricted-globals`), fatia própria.
 
@@ -128,10 +130,126 @@ contagem de 13/10) → **27 marcados `DEBT: fetch`** e declarados no bloco `debt
 `no-restricted-globals`/`-properties` como regra de camada). Só encolhe. Prova de que morde: sem os marcadores, o
 lint gate dá exit 1 com exatamente esses 27. Fica fora: `lib/context/AuthContext.tsx` (2 `fetch` em `lib/`).
 
+**Emenda 2026-12-01 (dono, chat: "Regra estrita, em etapas"; "ratifico os recomendados nos 7 forks, executa o PR-0") —
+hook entre a tela e o serviço (`U10-view-via-hook`).** O Contrato §3 passa a dizer que, em `pages/` e `features/`, só
+hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`; lacuna
+`L-20261202-002834-7c3a`.
+
+- **Regra:** `from` = `^(pages|features)/`, fora teste e fora hook (`(^|/)use[A-Z][^/]*\.tsx?$`, em qualquer pasta);
+  `to` = `^lib/services/` com `dependencyTypesNot: ['type-only']`. `import type { X }` e `import { type X }` saem
+  `type-only` e ficam livres; import misto (`import { svc, type X }`) é aresta de valor. `components/` compartilhado
+  fica com a `U8` do `ADR-MODULE-BOUNDARIES`.
+- **Limite da regra** (declarado no BRIEF, F-VH-1 b): a isenção do hook é pelo nome do arquivo. O Contrato §3 põe o
+  hook em `features/<x>/**` fora de pasta `components/`; um `use<Nome>.ts(x)` dentro de `components/` ou de `pages/`
+  passa no gate. Em 01/12, 34 hooks importam serviço por valor e nenhum está nesses dois lugares. O `depcruise` vê
+  arquivo, não símbolo: tela que importe função comum exportada de um `use*.ts` também passa.
+- **Baseline antes/depois** (`main` em `dc761644c`): 23 → **187**. `U10`: 0 → **164 arestas em 122 arquivos**. `U2` 1,
+  `U3` 18 e `U7` 4 não mudam; o diff do baseline só acrescenta entradas `U10` (1476 linhas a mais, 0 a menos).
+  `features/dev/seed/**` não é isento (F-VH-3 a): a aresta dele está no baseline.
+- **Prova de que morde** (01/12, condição que falha; cada plantio revertido depois):
+  - antes da regra: `npm run check:arch` exit 0, "no dependency violations found (977 modules, 2889 dependencies
+    cruised)", "23 known violations ignored";
+  - regra ligada, sem baseline: exit 187, "187 dependency violations (187 errors, 0 warnings)", 164 com `U10-view-via-hook`;
+  - regra ligada, com baseline: exit 0, "187 known violations ignored";
+  - `import { UserService } from '../lib/services/user.service'` plantado em `pages/index.tsx` → exit 1,
+    `error U10-view-via-hook: pages/index.tsx → lib/services/user.service.ts`, "1 dependency violations (1 errors, 0 warnings)";
+  - o mesmo import num auxiliar novo `features/crm/plantioU10.ts` (fora de `components/`) → exit 1, mesma regra;
+  - `import type { KitInstallationView } from '../lib/services/accountingKit.service'` em `pages/index.tsx` → exit 0;
+    na forma `import { type KitInstallationView }` → exit 0;
+  - import misto `import { accountingKitService, type KitInstallationView }` em `pages/index.tsx` → exit 1,
+    `error U10-view-via-hook: pages/index.tsx → lib/services/accountingKit.service.ts`;
+  - contraprova: o import de valor num hook novo `features/crm/usePlantioU10.ts` → exit 0 (e
+    `features/accounting/hooks/useUnitKit.ts`, que já importa serviço, não tem entrada no baseline).
+- **Trava do "só encolhe" (F-VH-4 a):** `scripts/baseline-so-encolhe.mjs`, passo "Baseline da U10 só encolhe" no job
+  `frontend` do CI, logo depois do `check:arch`, em `pull_request` e `merge_group`. Compara a **contagem** de entradas
+  `U10` do baseline do checkout com a da ponta da base. Cresceu → falha, nomeando as arestas novas. Base ilegível →
+  falha, não pula. Base ainda sem a regra (o PR que a cria) → dispensa impressa. Teste:
+  `node --test scripts/baseline-so-encolhe.test.mjs`. **Só a `U10`:** `U1`–`U7` e o `server/` seguem por convenção
+  (§3) — lacuna `L-20261202-014355-7fff`.
+- **O que a trava não pega** (declarado): trocar uma aresta por outra mantendo a contagem, e mover ou renomear arquivo
+  regenerando o baseline. Para os dois, o que segura continua sendo o diff do baseline no PR e o `CODEOWNERS` do
+  arquivo. Comparar aresta a aresta é mais do que o F-VH-4 ratificou; fica na mesma lacuna.
+
+**Emenda 2026-12-02 (dono, chat: "Emendar o Contrato") — carregador de servidor (`U10` emendada,
+`U11-ssr-loader-so-da-pagina`).** O dono ratificou a direção e, no mesmo dia, a forma (pasta, nome, quem importa, o
+que recebe, quando pode existir), que é o fork F-VH-8 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` (chat,
+02/12/2026: "Ratifico as quatro").
+
+- **Por que:** o BRIEF §1.4 dizia que nenhuma página chama serviço no `getServerSideProps`. Uma chama:
+  `pages/dashboard/index.tsx` valida a sessão, decide dois redirecionamentos e o estado de erro no servidor, com
+  `DynamicTableService.getTablesSsr`. Hook não roda no servidor. Sem a emenda a aresta só saía do baseline por
+  `lib/`, que a `U10` não vê, ou mudando o comportamento da tela.
+- **Regra:** `SSR_LOADER` = `^features/[^/]+/ssr/[^/]+\.ssr\.ts$` (pasta e sufixo, os dois; `.ts`, sem subpasta). A
+  `U10` ganha `SSR_LOADER` no `pathNot`. A `U11` tem `from` = tudo que não é `^pages/`, teste ou outro carregador, e
+  `to` = `SSR_LOADER` com `dependencyTypesNot: ['type-only']`. A pasta não se chama `server/` porque a `U5` barra todo
+  caminho com esse segmento.
+- **Limite da regra** (declarado no Contrato §3): o `depcruise` vê arquivo, não função. Não cobra que a chamada esteja
+  dentro do `getServerSideProps`, nem que a decisão precisasse ser no servidor; uma página que chame o carregador no
+  componente passa no gate. O que segura é o carregador receber o `req` (no navegador não existe) e a revisão.
+- **Baseline:** não muda. `U10` segue com 164 entradas; `U11` nasce com 0 (não existe carregador ainda; o primeiro é
+  o item `F1-4` da fase 1).
+- **Prova de que morde** (02/12, condição que falha; cada plantio apagado depois, e o `check:arch` sem plantio deu
+  exit 0 antes e depois, "no dependency violations found (977 modules, 2889 dependencies cruised)"):
+  - carregador `features/dashboard/ssr/plantio.ssr.ts` com `import { UserService }` de valor → exit 0;
+  - página `pages/plantio-u11.tsx` importando o carregador → exit 0; outro carregador
+    (`features/crm/ssr/outro.ssr.ts`) e um teste (`features/dashboard/ssr/__tests__/plantio.test.ts`) → exit 0;
+  - componente importando o carregador → exit 1,
+    `error U11-ssr-loader-so-da-pagina: features/crm/components/PlantioU11.tsx → features/dashboard/ssr/plantio.ssr.ts`;
+  - hook importando o carregador → exit 1,
+    `error U11-ssr-loader-so-da-pagina: features/crm/hooks/usePlantioU11.ts → features/dashboard/ssr/plantio.ssr.ts`;
+    o mesmo hook com `import type` → exit 0;
+  - `lib/plantioU11.ts` importando o carregador → exit 2 (`U2-lib-not-ui` e `U11`); `components/PlantioU11.tsx` →
+    exit 2 (`U3-components-not-features` e `U11`);
+  - serviço importado por valor de um arquivo que só parece carregador → exit 1 com `U10-view-via-hook` em cada um:
+    `features/dashboard/plantio.ssr.ts` (sufixo fora da pasta), `features/dashboard/ssr/plantio.ts` (pasta sem o
+    sufixo), `pages/ssr/plantio.ssr.ts`, `features/dashboard/ssr/sub/plantio.ssr.ts` (subpasta) e
+    `features/dashboard/ssr/plantio.ssr.tsx`.
+
+**Emenda 2026-12-02 (dono, chat: "Sim, abre o fork"; "Ratifico as quatro"; "Executa o P0-14") — a `U10` cobra
+`lib/` (F-VH-9).** É o fork F-VH-9 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`, ratificado nas quatro opções
+recomendadas: fechar na origem, hook e provedor de contexto como os que podem, a mesma `U10` antes do merge do PR-0, e
+o `fetchAllRows` dentro de `lib/services` (este último é item da fase 2, não desta emenda).
+
+- **Por que:** a `U10` de 01/12 olhava só `pages/` e `features/`. Uma tela que importasse um módulo comum de `lib/`,
+  e esse módulo o serviço, saía do baseline sem passar por hook. O caminho existe: `lib/dynamicTableFetch.ts` chama
+  `DynamicTableService` e é importado por tela.
+- **Regra:** `CONTEXT_PROVIDER` = `^lib/context/[^/]+Context\.tsx$` (pasta e sufixo, os dois; `.tsx`, sem subpasta).
+  O `from` da `U10` passa de `^(pages|features)/` para `^(pages|features|lib)/`, e o `pathNot` ganha `^lib/services/`
+  e `CONTEXT_PROVIDER`. O `to` e a `U11` não mudam.
+- **Limite da regra** (declarado no Contrato §3): o provedor de contexto é reconhecido pelo caminho. Função comum
+  exportada de um `<Nome>Context.tsx` que chame serviço passa no gate e fica com a revisão. Em 02/12, 5 arquivos casam
+  com o caminho e 1 importa serviço por valor (`lib/context/CurrencyContext.tsx`).
+- **Baseline antes/depois** (`ce462f47e`): 187 → **188**. `U10`: 164 → **165 arestas em 123 arquivos**. `U2` 1,
+  `U3` 18, `U7` 4 e `U11` 0 não mudam. A entrada nova é uma: `lib/dynamicTableFetch.ts` →
+  `lib/services/dynamic-table.service.ts`; o diff do arquivo tem 9 linhas a mais e 0 a menos.
+- **Como o baseline foi escrito:** o `npm run check:arch:baseline` foi rodado e comparado por chave (origem, destino,
+  regra) com o arquivo comitado: 1 entrada nova, 0 sumidas. Só que o `depcruise` instalado (18.8.0) grava cada entrada
+  com dois campos a mais (`unresolvedTo`, `dependencyTypes`) e reescreveria as 187 antigas (1150 linhas a mais, 110 a
+  menos). O arquivo comitado foi restaurado e recebeu só a entrada nova, no formato das outras e na posição em que o
+  gerador a põe. O formato do arquivo inteiro fica como estava; alinhar com o gerador é trabalho à parte.
+- **Prova de que morde** (02/12, condição que falha; cada plantio apagado depois):
+  - regra nova contra o baseline de 187, sem plantio → exit 1,
+    `error U10-view-via-hook: lib/dynamicTableFetch.ts → lib/services/dynamic-table.service.ts`,
+    "1 dependency violations (1 errors, 0 warnings). 977 modules, 2889 dependencies cruised";
+  - módulo comum `lib/plantioP014.ts` com `import { UserService }` de valor → exit 1,
+    `error U10-view-via-hook: lib/plantioP014.ts → lib/services/user.service.ts`;
+  - hook `lib/hooks/usePlantioP014.ts` com o mesmo import → exit 0;
+  - `lib/services/plantioP014.ts` importando `lib/services/user.service.ts` → exit 0;
+  - provedor `lib/context/PlantioP014Context.tsx` com o mesmo import → exit 0;
+  - na pasta, sem o sufixo → exit 1,
+    `error U10-view-via-hook: lib/context/plantioP014.ts → lib/services/user.service.ts`;
+  - com o sufixo, fora da pasta → exit 1,
+    `error U10-view-via-hook: lib/PlantioP014Context.tsx → lib/services/user.service.ts`;
+  - em subpasta → exit 1,
+    `error U10-view-via-hook: lib/context/sub/PlantioP014Context.tsx → lib/services/user.service.ts`;
+  - `lib/plantioP014.ts` com `import type { UserService }` → exit 0;
+  - sem plantio, com o baseline de 188 → exit 0, "no dependency violations found (977 modules, 2889 dependencies
+    cruised)", "188 known violations ignored"; `grep -c U10-view-via-hook` no baseline = 165.
+
 ## 3. Mecânica do gate
 
 - `npm run check:arch` (em `server/` e `my-app/`) — `depcruise … --ignore-known .dependency-cruiser-known-violations.json`. Exit ≠ 0 só com violação fora do baseline.
-- `npm run check:arch:baseline` — regenera o baseline. **Só ao PAGAR dívida** (o arquivo encolhe). Regenerar para engolir violação nova é burlar o gate; o diff do baseline aparece no PR.
+- `npm run check:arch:baseline` — regenera o baseline. **Só ao PAGAR dívida** (o arquivo encolhe). Regenerar para engolir violação nova é burlar o gate; o diff do baseline aparece no PR. Para a `U10` do `my-app` há trava no CI (emenda 2026-12-01, §2).
 - `npm run check:dead` (knip, `--no-exit-code`) e `npm run check:dup` (jscpd, `--exitCode 0`) — CI com `continue-on-error`. Promover a bloqueante = decisão nova.
 - Prova de que o gate morde (13/10, condição que falha): controller plantado importando `PayableRepository` → `L2` exit 1; componente plantado importando `api-client` → `U1` exit 1; arquivo em `dynamicTables/services/` importando `PostingService` → `B1` exit 1. Sem o plantio: exit 0 com "35/18 known violations ignored".
 
@@ -140,6 +258,8 @@ Números de referência em 13/10 (relatório, não meta): duplicação server 3,
 ## 4. Exceção à regra ⛔ do CLAUDE.md raiz
 
 A regra "não monte aparato de auditoria novo — nem gate" (bancada desligada em 2026-08-09) foi levantada no checkpoint. Decisão do dono (chat, 13/10): **exceção explícita** — gate estático que lê o código (como o `tsc` e o lint de camada) é ferramenta de produtividade, não bancada de auditoria (rodada/revisor). A exceção cobre **este** gate; não reabre a bancada nem autoriza revisor/rodada nova.
+
+Idem (dono, chat, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): **um** passo a mais no job que já roda o `check:arch` do `my-app`, comparando a contagem de entradas `U10` do baseline com a da base do PR (`scripts/baseline-so-encolhe.mjs`). Cobre só a `U10`; não é rodada nem revisor, e não se estende a outra regra sem decisão nova.
 
 ## 5. Mudar uma fronteira
 
@@ -217,21 +337,29 @@ Concordância com o gate: com os plantios presentes, `npm run check:arch` deu ex
 - **Não entra aqui:** a `M2` (peça de feature em pasta de camada) liga por feature, no PR que move as pastas de cada
   uma (F-MBE-2 c).
 - **Cobertura:** a exceção de 13/10 (§4): gate estático que lê o código; não é bancada, rodada nem revisor.
-- **Uso do `check:arch:baseline` (§3):** o comando rodou duas vezes neste PR. Primeiro só para trocar o formato do
-  arquivo (o depcruise instalado grava `unresolvedTo` e `dependencyTypes` em toda entrada), com o mesmo conjunto de
-  entradas; some o aviso `stale known violations`. Depois para gravar as entradas das regras novas, que é o que o §5
-  pede de quem liga regra. Nenhuma entrada das regras antigas foi acrescentada.
+- **Uso do `check:arch:baseline` (§3):** o comando rodou três vezes neste PR. Primeiro só para trocar o formato do
+  arquivo (o depcruise instalado grava `unresolvedTo` e `dependencyTypes` em toda entrada), com as mesmas violações
+  (2 dos ciclos `X3` passam a ser gravados a partir de outra aresta do mesmo ciclo); some o aviso
+  `stale known violations`. Depois para gravar as entradas das regras novas, que é o que o §5 pede de quem liga regra.
+  Nenhuma violação das regras antigas foi acrescentada. A terceira é a re-medição de 25/11, abaixo.
+- **Re-medição de 25/11 (commit `eed859c87`):** a pilha foi rebaseada sobre a `main` (`40b6ab8f4`). Sem a `M1` na
+  `main`, ela tinha criado 8 arestas entre `accounting` e `legalParameters` e pago 1
+  (`FiscalProfileDto` → `legalParameters/models/hoje`). O baseline do server foi de 441 para 448 (`M1` 378 → 385).
+  Absorver violação não é o uso que o §3 dá ao comando (só ao pagar dívida): foi decisão do dono no questionário de
+  25/11 da sessão de integração, "Absorver + lacuna". Pagar as 8 por portas em `public/` está na caixa
+  (`L-20261125-232827-551c`, que lista as 8).
 
 **Baseline antes/depois (arquivo `.dependency-cruiser-known-violations.json`):**
 
 | Pacote | Antes | Depois | O que entrou |
 |---|---|---|---|
-| server | 11 (`X3` 11) | 441 | `M1` 378 · `M1a` 36 · `J1` 16. `M3`, `D2`, `L5` e `L6` medem 0 e não entram |
+| server | 11 (`X3` 11) | 448 | `M1` 385 · `M1a` 36 · `J1` 16 (em 24/11: 441, `M1` 378). `M3`, `D2`, `L5` e `L6` medem 0 e não entram |
 | my-app | 23 (`U2` 1 · `U3` 18 · `U7` 4) | 79 | `U9` 45 · `U8` 11 |
 
 O "antes" do server é o da ponta da pilha: 27 na `main` de 24/11 (`d3f3a201c`), 20 depois do PR-0 (`L5` 4 → 0 e 3
-`X3` já pagas) e 11 depois do PR-1a e do PR-1b (`L4` 4 → 0, `L6` 4 → 0, `X3` −1). O diff do baseline neste PR só
-acrescenta: 430 entradas no server e 56 no my-app, 0 removidas.
+`X3` já pagas) e 11 depois do PR-1a e do PR-1b (`L4` 4 → 0, `L6` 4 → 0, `X3` −1). Contra a base, o baseline deste
+PR acrescenta 437 entradas das regras novas no server (448 − 11) e 56 no my-app, e não tira violação nenhuma. Por
+chave `from` → `to`, 2 entradas `X3` do server trocam de aresta dentro do mesmo ciclo.
 
 **Prova de que morde (condição que falha, 24/11):** um plantio por regra dá exit ≠ 0 citando a regra, e a contraprova
 dá exit 0. A saída literal dos 19 casos está no `ADR-MODULE-BOUNDARIES.md` §11.3. Plantios removidos (`git status`
@@ -260,9 +388,10 @@ sem arquivo de sonda).
   `dtos/` da própria feature e não importa mais nada.
 - **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
 - **Cobertura:** a exceção de 13/10 (§4): gate estático que lê o código; não é bancada, rodada nem revisor.
-- **Baseline antes/depois:** server 441 → **422**, só remoção (`M1` 378 → 359: 17 arestas para
+- **Baseline antes/depois:** server 448 → **429**, só remoção (`M1` 385 → 366: 17 arestas para
   `users/models/User.model` e 2 para `accountingBinding/scope/BindingScope`, arquivo que foi para `models/`). A `M4`
-  nasce em 0 e não entra no arquivo. my-app sem mudança (79).
+  nasce em 0 e não entra no arquivo. my-app sem mudança (79). Na medição de 24/11, antes da re-medição de 25/11, eram
+  441 → 422 e `M1` 378 → 359.
 - **Prova de que morde (condição que falha, 24/11):** `fx/public/__sondaM4.types.ts` reexportando
   `../services/PtaxSyncService` ⇒ exit 1 com `error M4-public-types-only-models-dtos:
   src/features/fx/public/__sondaM4.types.ts → src/features/fx/services/PtaxSyncService.ts`; reexportando
@@ -303,7 +432,7 @@ sem arquivo de sonda).
   `^src/lib/factory\.ts$` ao `to`. Todas com severidade de erro.
 - **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
 - **Cobertura:** a exceção de 13/10 (§4): o mesmo gate estático, sem gate, rodada nem revisor novo.
-- **Baseline antes/depois:** server 376 → 376. As regras novas medem 0 e não entram no arquivo; a `D2` segue em 0
+- **Baseline antes/depois:** server 376 → 376 (383 → 383 sobre a integração de 10/12). As regras novas medem 0 e não entram no arquivo; a `D2` segue em 0
   depois de apagado o único arquivo de `domain/` que importava `lib/factory` (`dynamicTables/domain/RelationUtils.ts`,
   sem importador). my-app sem mudança (79).
 - **Prova de que mordem (condição que falha, 25/11):** `dynamicTables/__sondaM2.ts` sem importador e sem import ⇒

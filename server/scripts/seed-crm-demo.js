@@ -9,7 +9,10 @@
  *
  * Usage:  cd server && node scripts/seed-crm-demo.js [--email=user@x] [--leads=80]
  *         (default email: testuser@luminaris.test)
+ *         Só roda com NODE_ENV development ou test e contra banco dentro de server/; fora dele,
+ *         --confirma-banco=<caminho do arquivo> (scripts/lib/seed-env-guard.js).
  */
+require('./lib/seed-env-guard').exigirAmbienteDeSeed('seed-crm-demo');
 const { PrismaClient } = require('../generated/prisma');
 const prisma = new PrismaClient();
 

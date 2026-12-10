@@ -367,7 +367,7 @@ antes/depois de cada regra ligada e a prova de que cada uma morde. As regras val
 
 | Regra | Medida do BRIEF (`main` `d3f3a201c`, 24/11) | Gravado no PR-2 (depois do PR-0, PR-1a e PR-1b) |
 |---|---|---|
-| `M1` | 393 | **378** |
+| `M1` | 393 | **385** (378 em 24/11; ver a re-medição abaixo) |
 | `M1a` | 49 | **36** |
 | `J1` | 18 | **16** |
 | `M3` | — (regra nova) | **0** (não entra no arquivo) |
@@ -378,15 +378,20 @@ antes/depois de cada regra ligada e a prova de que cada uma morde. As regras val
 | `U9` | 45 | **45** |
 
 A `M1` caiu 13 no PR-0 (os imports de `BindingScope` passaram a `public/`) e mais 2 no PR-1a/PR-1b; o BRIEF previa 380
-depois do PR-0. Arquivo de baseline: server 11 → 441 entradas, my-app 23 → 79, só acréscimo. As contagens por regra da
-config versionada são iguais às da config temporária da sessão de planejamento rodada na mesma árvore
-(`M1` 378, `M1a` 36, `J1` 16, `X3` 11; `U8` 11, `U9` 45).
+depois do PR-0. Arquivo de baseline em 24/11: server 11 → 441 entradas, my-app 23 → 79, sem violação retirada. As
+contagens por regra da config versionada em 24/11 são iguais às da config temporária da sessão de planejamento rodada na
+mesma árvore (`M1` 378, `M1a` 36, `J1` 16, `X3` 11; `U8` 11, `U9` 45).
+
+**Re-medição de 25/11** (commit `eed859c87`, depois do rebase da pilha sobre a `main` `40b6ab8f4`): a `main` tinha criado
+8 arestas `M1` entre `accounting` e `legalParameters` e pago 1. `M1` 378 → 385; arquivo do server 441 → 448
+(`M1` 385, `M1a` 36, `J1` 16, `X3` 11); my-app segue em 79. Dono, questionário de 25/11 da sessão de integração:
+"Absorver + lacuna" (`L-20261125-232827-551c`; detalhe em `ADR-ARCH-BOUNDARIES.md` §8).
 
 ### 11.3 Prova de que cada regra morde (saída literal de `npm run check:arch`, 24/11)
 
 Cada plantio é um arquivo de sonda criado, o gate rodado e o arquivo removido. Com o plantio: exit ≠ 0 e a linha
 `error` abaixo. Com a contraprova: `✔ no dependency violations found` e exit 0. Baseline ignorado em todas as rodadas:
-441 (server) e 79 (my-app).
+441 (server, o arquivo de 24/11; desde a re-medição de 25/11 são 448, §11.2) e 79 (my-app).
 
 | Regra | Plantio | Saída | Exit |
 |---|---|---|---|
@@ -480,18 +485,18 @@ na pilha de `integration/module-boundaries-be`, entre o PR-2 e o PR-3.x. Fecha a
 
 | Regra | Depois do PR-2 | Depois deste PR |
 |---|---|---|
-| `M1` | 378 | **359** (−17 para `users/models/User.model`, −2 de `sectorKits/controllers` para `accountingBinding/scope/BindingScope`) |
+| `M1` | 385 | **366** (−17 para `users/models/User.model`, −2 de `sectorKits/controllers` para `accountingBinding/scope/BindingScope`) |
 | `M1a` | 36 | 36 |
 | `J1` | 16 | 16 |
 | `X3` | 11 | 11 |
 | `M4` | — (regra nova) | **0** (não entra no arquivo) |
-| Total | 441 | **422** |
+| Total | 448 | **429** |
 
 Diff do baseline: 19 entradas removidas, 0 acrescentadas (conferido por conjunto de `regra + from → to`). As 4 arestas
 `M1` e as 4 `M1a` para `users/repositories/IUserRepository` ficam para o PR-8.x.
 
 **Prova de que a `M4` morde** (saída literal de `depcruise src --config .dependency-cruiser.cjs --ignore-known …
---output-type err`, 24/11; 422 conhecidas ignoradas em todas as rodadas)
+--output-type err`, 24/11; 422 conhecidas ignoradas em todas as rodadas, 429 depois da re-medição de 25/11)
 
 | Caso | Sonda | Saída | Exit |
 |---|---|---|---|
@@ -653,6 +658,10 @@ as lacunas `L-20261124-222007-2aaa`, `L-20261124-222009-90dd` e `L-20261124-2220
 
 **Baseline (server):** 376 antes e depois; nenhuma entrada acrescentada ou removida. Módulos cruzados: 2176 → 2174 (os
 dois arquivos apagados).
+
+**Remedida em 10/12, sobre a integração com #1384, #1385 e #1387:** 383 antes e depois (`M1` 329, `M1a` 36, `J1` 15, `X3` 3),
+2234 módulos cruzados. Dessas 383, 1 já não ocorre e vem da integração, não deste PR
+(`SystemProvisioningService.ts` → `accounting/models/dates.ts`).
 
 **Prova de que as regras mordem** (saída literal de `npm run check:arch`, 25/11; 376 conhecidas ignoradas)
 
