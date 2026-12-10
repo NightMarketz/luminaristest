@@ -6,7 +6,7 @@
 
 ## 0. Contexto fixo
 
-- **Item:** Fase 3.4 de [`PLANO-POS-CONTADOR-2026-09-23.md:105`](PLANO-POS-CONTADOR-2026-09-23.md). É a emenda do nó
+- **Item:** Fase 3.4 de [`RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md:105`](RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md). É a emenda do nó
   [`C6b`](../plano/nos/C6b.md), que está `done` com a emenda aberta no `estado_detalhe`. Origem: linha 12 da
   [triagem](TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md) (*"memória de cálculo IRPJ/CSLL/PIS/COFINS; créditos por nota e
   item com a regra; aging conciliado; ficha individual do imobilizado; inventário; conciliação apurado ×
@@ -25,7 +25,7 @@
   *"XLSX já existe … Faltam: rota de inventário, export da ficha do imobilizado, export do aging; a memória de
   cálculo depende do X7"*.
 - **Insumos consumados (fato, não se rediscute):** o [`BRIEF do C6b`](BE-INCR-CONTADOR-PACKAGE-EXTENDED-brief.md)
-  (F-C6b-1..5 → a) e o seu [plano de execução](BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-plan.md) (F-C6b-6..8 → a),
+  (F-C6b-1..5 → a) e o seu [plano de execução](BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-record.md) (F-C6b-6..8 → a),
   mergeados em #337/#338/#340. Também valem o ADR-CONTADOR-DELIVERY (F-CD3/4/6/7 → a), o INCR-INVENTORY (D6: a média
   móvel é derivada, o tie-out é por construção), o BE-INCR-FIXED-ASSETS (quota por `sourceId = assetId:yyyy-mm`), a
   EMENDA F-AG4→b do aging (tie-out só com `asOf == hoje`) e o X6 (crédito calculado por item e gravado por nota).

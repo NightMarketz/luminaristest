@@ -120,6 +120,14 @@ export class CollectionChargeRepository implements ICollectionChargeRepository {
     await (tx ?? prisma).collectionCharge.updateMany({ where: { id, deletedAt: null }, data: patch });
   }
 
+  public async markPollGaveUp(ids: readonly string[], minPermanentCount: number, at: Date): Promise<number> {
+    const r = await prisma.collectionCharge.updateMany({
+      where: { id: { in: [...ids] }, deletedAt: null, status: 'PENDING', pollGaveUpAt: null, pollPermanentCount: { gte: minPermanentCount } },
+      data: { pollGaveUpAt: at, nextPollAt: null },
+    });
+    return r.count;
+  }
+
   public async findCompanyName(userId: string): Promise<string | null> {
     const profile = await prisma.companyFiscalProfile.findFirst({
       where: { userId, deletedAt: null },

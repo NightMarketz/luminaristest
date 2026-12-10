@@ -173,6 +173,54 @@ describe('DfePollScheduler — o job desistiu de consultar documento (Onda 4 / 4
   });
 });
 
+describe('DfePollScheduler — abandono definitivo (lacunas 3cf5/92c5, F-PD-2/3/5 a)', () => {
+  const abandono = (): PollSummary =>
+    ({
+      total: 0,
+      updated: 0,
+      skipped: 0,
+      failed: 0,
+      abandonoDefinitivo: 3,
+      abandonoDefinitivoIds: ['doc-a', 'doc-b', 'doc-c'],
+      abandonoDefinitivoPorOrigem: { abandono_varredor: ['doc-a'], abandono_desistencia: ['doc-b'], abandono_transporte: ['doc-c'] },
+    }) as PollSummary;
+
+  it('o resumo com abandono definitivo vira warn e UM alerta (entregue) com os ids; SÓ DEPOIS cada origem grava a sua marca (lacuna 2374)', async () => {
+    const { scheduler, log, alert, entregarAlerta, confirmarAlertas, ordem } = montarEntrega(abandono());
+    await scheduler.runOnce();
+    expect(log.event).toHaveBeenCalledWith('warn', 'job.completed', 'dfe_poll_pending', expect.objectContaining({ abandonoDefinitivo: 3 }));
+    expect(alert).not.toHaveBeenCalled(); // não é mais o fire-and-forget
+    expect(entregarAlerta).toHaveBeenCalledTimes(1);
+    expect(entregarAlerta.mock.calls[0][0]).toMatchObject({
+      source: 'dfe_poll',
+      event: 'reconcile_summary',
+      job: 'dfe_poll_pending',
+      pollAbandonoDefinitivo: 3,
+      pollAbandonoDefinitivoDocumentIds: ['doc-a', 'doc-b', 'doc-c'],
+    });
+    expect(confirmarAlertas.mock.calls).toEqual([
+      ['abandono_varredor', ['doc-a']],
+      ['abandono_desistencia', ['doc-b']],
+      ['abandono_transporte', ['doc-c']],
+    ]);
+    expect(ordem).toEqual(['entregar', 'confirmar', 'confirmar', 'confirmar']);
+  });
+
+  it('lacuna 2374: entrega do alerta final que FALHA não grava marca nenhuma (o documento volta no tick seguinte)', async () => {
+    const { scheduler, entregarAlerta, confirmarAlertas } = montarEntrega(abandono());
+    entregarAlerta.mockResolvedValueOnce('failed');
+    await scheduler.runOnce();
+    expect(entregarAlerta).toHaveBeenCalledTimes(1);
+    expect(confirmarAlertas).not.toHaveBeenCalled();
+  });
+
+  it('controle: tick sem abandono definitivo não alerta por isso', async () => {
+    const alert = jest.fn();
+    await new DfePollScheduler({ poll: async () => ({ total: 1, updated: 1, skipped: 0, failed: 0 }), log: { event: jest.fn() }, alert }).runOnce();
+    expect(alert).not.toHaveBeenCalled();
+  });
+});
+
 describe('DfePollScheduler — transporte adiado há ≥ 1 h (lacuna 92c5)', () => {
   it('o resumo do tick com documento adiado alerta o job com os ids (o service garante UMA vez por episódio)', async () => {
     const { scheduler, entregarAlerta } = montarEntrega({ total: 1, updated: 0, skipped: 1, failed: 0, transporteAdiadoAlerta: 1, transporteAdiadoIds: ['doc-x'] } as PollSummary);

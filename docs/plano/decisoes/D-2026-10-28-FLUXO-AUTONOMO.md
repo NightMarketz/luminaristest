@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Fluxo autônomo: 'executa' por BRIEF inteiro, merge por classe de risco (verde automático, vermelho em lote do dono), revisor-independente só no vermelho e uma sessão maestro diária"
 estado: "decided"
 autorizacao: "dono, chat, 2026-10-28: \"Grande parte das minhas tarefas … eu só tenho selecionado o que é recomendado e pedido para continuar … para que as tarefas … fossem de fato concluídas comitadas e mergeadas sem a minha supervisão tão direta.\" Respostas por AskUserQuestion no mesmo turno"
-atualizado: "2026-10-28"
+atualizado: "2026-12-03"
 ---
 # D-2026-10-28-FLUXO-AUTONOMO
 
@@ -33,6 +33,11 @@ filha. Nenhum desses toques mudava o resultado quando a resposta era a recomenda
 
 ## Emenda
 
+- 03/12: o merge do verde e das linhas da tabela cuja ação é mergear tem também executor no T3 (rotina "Merge do verde"),
+  com limites próprios — [D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE](D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md) §3-B.
+- 02/12 (fase 2 da régua, [D-2026-11-10-METODO-FABLE-5-2](D-2026-11-10-METODO-FABLE-5-2.md)): a resposta 2 passa a ser lida
+  pela tabela de merge do `maestro.md` (passo 2): PR vermelho com `lote: não` entra pela maestro com o PASS da revisão da
+  noite. A cédula não se reescreve; o "não muda" abaixo, sobre a maestro e o vermelho, vale com essa tabela.
 - 06/11: a resposta 3 (revisor só no vermelho) passa a valer só no vermelho de código (`revisor: obrigatório` do
   `classe-risco.mjs`), com teto de 3 rodadas, re-revisão só do diff novo, pré-existente em trilho próprio e a coluna
   destino no lote — [D-2026-11-06-REVISAO-CONVERGENCIA](D-2026-11-06-REVISAO-CONVERGENCIA.md).

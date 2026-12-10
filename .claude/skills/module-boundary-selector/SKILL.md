@@ -13,6 +13,8 @@ metadata:
 
 # Module Boundary Selector
 
+> *Nota (29/11/2026):* a `luminaris-orchestrator` e as skills `*-generator` citadas neste arquivo foram arquivadas em `.claude/skills-archive/` (motivo e restauração no `README.md` de lá). Onde o texto entrega o Registro de Fronteira ao orquestrador ou roteia para uma geradora, o destino hoje é `sessao-planejamento` → `sessao-feature`, com o agente `.claude/agents/implementador.md`.
+
 ## Purpose
 
 Responde, com evidência e por formulário, as quatro perguntas que todo módulo novo (ou reclassificação de existente) exige — **antes** de qualquer scaffolding:

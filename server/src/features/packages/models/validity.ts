@@ -93,6 +93,28 @@ export function isHoliday(dateOnly: string, feriados: Feriados, codMun: string |
   return isNationalHoliday(dateOnly, feriados) || (codMun != null && isLocalHoliday(dateOnly, feriados, codMun));
 }
 
+/**
+ * L-20261201-124235-cafd — datas móveis sem expediente normal na repartição federal (CTN art. 210 p.ú.): segunda e terça de
+ * Carnaval (PASCOA-48/-47), Sexta-feira da Paixão (PASCOA-2) e Corpus Christi (PASCOA+60). A quarta de Cinzas (PASCOA-46) é
+ * útil. Prova: Agenda Tributária RFB (Reinf jan/2026 em 18/02/2026; IRRF 3º decêndio mar/2026 em 06/04/2026) e ADE Codac
+ * 15/2017 (itens do dia 15/06/2017 em 16/06) — dossiê pesquisas-legais/prazo-federal-dia-util. Só para PRAZO federal:
+ * `isNationalHoliday` segue o feriado civil (validade de produto).
+ */
+const MOVEIS_SEM_EXPEDIENTE_FEDERAL = [-48, -47, -2, 60] as const;
+
+export function isFeriadoMovelFederal(dateOnly: string): boolean {
+  const pascoa = dayNumberFromDateOnly(easterSunday(parseInt(dateOnly.slice(0, 4), 10)));
+  const dia = dayNumberFromDateOnly(dateOnly);
+  return MOVEIS_SEM_EXPEDIENTE_FEDERAL.some((n) => pascoa + n === dia);
+}
+
+/** Dia sem expediente para prazo federal: fim de semana, feriado em qualquer esfera (`isHoliday`) ou móvel federal. */
+export function naoEhDiaUtilFederal(dayNumber: number, feriados: Feriados, codMun: string | null): boolean {
+  if (weekdayOf(dayNumber) === 0 || weekdayOf(dayNumber) === 6) return true;
+  const dateOnly = dateOnlyFromDayNumber(dayNumber);
+  return isHoliday(dateOnly, feriados, codMun) || isFeriadoMovelFederal(dateOnly);
+}
+
 /** `null`/`0` = sem validade (o preset aceita 0). `N ≥ 1` → `saleDate + N`, prorrogado se cair em feriado. */
 export function lastValidDay(saleDate: string, validityDays: number | null, feriados: Feriados, codMun: string | null = null): string | null {
   if (validityDays == null || validityDays === 0) return null;

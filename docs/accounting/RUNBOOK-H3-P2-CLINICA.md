@@ -75,6 +75,9 @@ dizendo que deu certo.
 cd server && npm run prove:p2-zero-diff
 ```
 
+> **Congelado como histórico em 25/11/2026** (`ADR-P2-second-vertical.md`, emenda de 25/11): as listas de caminho
+> do script descrevem a árvore como estava no #1387. Um "zero arquivos" sobre ramo posterior não prova nada.
+
 > **Atualizado na implementação (rodada 7 SDD):** script real em
 > `server/src/jobs/proveP2ZeroDiffCli.ts`, exposto pelo script npm acima. Roda
 > `git diff --name-only origin/main...HEAD` e falha se qualquer arquivo cair no perímetro do ADR-P2

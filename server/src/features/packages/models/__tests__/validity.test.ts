@@ -4,6 +4,7 @@ import {
   isDueForExpiry,
   isExpiredForConsumption,
   easterSunday,
+  isFeriadoMovelFederal,
   isHoliday,
   isNationalHoliday,
   lastValidDay,
@@ -141,4 +142,13 @@ describe('competência e chave', () => {
     expect(parseExpiryMovementKey('expiry:cbal123:2026-03-31:1')).toBeNull();
     expect(parseExpiryMovementKey('expiry:cbal123:2026-03-31:0')).toBeNull();
   });
+});
+
+// L-20261201-124235-cafd — prazo federal (CTN art. 210 p.ú.): Carnaval seg/ter, Paixão e Corpus Christi não têm expediente;
+// a quarta de Cinzas tem. Páscoa 2026 = 05/04.
+describe('isFeriadoMovelFederal', () => {
+  it.each([
+    ['2026-02-16', true], ['2026-02-17', true], ['2026-02-18', false], ['2026-04-03', true], ['2026-06-04', true],
+    ['2026-04-05', false], ['2026-06-05', false],
+  ])('%s ⇒ %s', (d, esperado) => expect(isFeriadoMovelFederal(d)).toBe(esperado));
 });

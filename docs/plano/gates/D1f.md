@@ -54,7 +54,7 @@ prs: ["#936"]
 
 ## Fold 28/10 — cClassTrib conferido na tabela oficial (fila de pesquisa de 27/10)
 
-- Resumo da fila: [[PESQUISA-FILA-2026-10-27]]. Dossiê: [`fila-2026-10-27-bloco5-cclasstrib`](../../../pesquisas-legais/fila-2026-10-27-bloco5-cclasstrib/relatorio.md).
+- Resumo da fila: saiu do vault ([[REMOVIDOS-2026-12-02]]); o dossiê e o BRIEF têm o detalhe. Dossiê: [`fila-2026-10-27-bloco5-cclasstrib`](../../../pesquisas-legais/fila-2026-10-27-bloco5-cclasstrib/relatorio.md).
 - **000001 deixa de ser secundário: VERIFICADO.** A tabela oficial está no Portal da Conformidade Fácil, do SVRS, com a carga
   de 05/10/2026, que já inclui as linhas da v1.70 [D01]. O 000001 é "Situações tributadas integralmente pelo IBS e CBS.",
   CST 000, sem redução, aceito na NFS-e. Os serviços 6.01–6.03 (NBS 1.2602) não estão no Anexo III da LC 214, e a esteticista

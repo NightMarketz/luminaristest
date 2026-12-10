@@ -24,7 +24,7 @@ atualizado: "2026-09-28"
 
 - [`docs/accounting/HANDOFF-2026-09-27-emissao-fiscal.md`](../../accounting/HANDOFF-2026-09-27-emissao-fiscal.md) — **passagem de sessão: leia primeiro**
 - [`docs/accounting/BE-INCR-DFE-MANUAL-brief.md`](../../accounting/BE-INCR-DFE-MANUAL-brief.md) — BRIEF (checklist, contratos, forks F-MAN-1..5)
-- [`docs/accounting/PLANO-EMISSAO-FISCAL-2026-09-27.md`](../../accounting/PLANO-EMISSAO-FISCAL-2026-09-27.md) — Fases A–B (e D, a prova humana)
+- [`docs/accounting/CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](../../accounting/CRITERIOS-EMISSAO-FISCAL-2026-09-27.md) — Fases A–B (e D, a prova humana)
 - [`docs/adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md`](../../adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md) — §11 (emenda 27/09)
 - Decisão: [[D-2026-09-26-EMISSAO-FISCAL-BYOK]] (decisões 4 e 5)
 

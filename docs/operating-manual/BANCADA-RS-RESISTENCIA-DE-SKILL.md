@@ -10,6 +10,7 @@
 
 - **Status:** `SPEC-REGISTRADA · MONTAGEM BLOQUEADA`
 - **Data:** 2026-08-10 · **Bloqueio:** moratória do `CLAUDE.md` (2026-08-09) + fronteira do **T3**
+- **Nota 2026-12-02:** a moratória foi revogada (`D-2026-12-02-MORATORIA-REVOGADA`) e o T3 perdeu a cláusula do oráculo. Montar a bancada continua sendo decisão própria (nó do plano); o status acima não muda sozinho.
 - **Executado nesta sessão:** RS-0 ×2 (camada sempre-ativa deste repo; a própria bancada). RS-1..RS-5: **não executados** — §4 diz por quê.
 
 ---
