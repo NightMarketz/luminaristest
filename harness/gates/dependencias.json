@@ -1,0 +1,536 @@
+{
+  "licencas": [
+    "0BSD",
+    "Apache-2.0",
+    "BlueOak-1.0.0",
+    "BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC-BY-4.0",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MIT/X11",
+    "MPL-2.0",
+    "Python-2.0",
+    "Unlicense",
+    "WTFPL",
+    "Zlib"
+  ],
+  "excecoes": [
+    {
+      "pacote": "@img/sharp-libvips-",
+      "licenca": "LGPL-3.0-or-later",
+      "motivo": "binário libvips do sharp (next/image), ligação dinâmica"
+    },
+    {
+      "pacote": "@img/sharp-wasm32",
+      "licenca": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+      "motivo": "idem"
+    },
+    {
+      "pacote": "@img/sharp-win32-",
+      "licenca": "Apache-2.0 AND LGPL-3.0-or-later",
+      "motivo": "idem"
+    },
+    {
+      "pacote": "buffers",
+      "licenca": "",
+      "motivo": "lockfile sem campo license; já presente em 10/12/2026"
+    },
+    {
+      "pacote": "busboy",
+      "licenca": "",
+      "motivo": "lockfile sem campo license; já presente em 10/12/2026"
+    },
+    {
+      "pacote": "streamsearch",
+      "licenca": "",
+      "motivo": "lockfile sem campo license; já presente em 10/12/2026"
+    }
+  ],
+  "advisories": [
+    {
+      "id": "GHSA-27r3-jxmh-p828",
+      "pacote": "body-parser",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-3jxr-9vmj-r5cp",
+      "pacote": "brace-expansion",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-6j4f-fj2g-mc7p",
+      "pacote": "brace-expansion",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-mh99-v99m-4gvg",
+      "pacote": "brace-expansion",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-qhr7-859c-m2p7",
+      "pacote": "brace-expansion",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-rgw5-rvv9-x895",
+      "pacote": "brace-expansion",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-ghv9-86vm-4v8m",
+      "pacote": "cross-spawn",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-m6qr-m48x-3xhh",
+      "pacote": "cross-spawn",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-w3gc-668g-rf8f",
+      "pacote": "cross-spawn",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-ggr8-5vv4-36mx",
+      "pacote": "deepmerge-ts",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-737v-mqg7-c878",
+      "pacote": "defu",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-38f7-945m-qr2g",
+      "pacote": "effect",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-7589-6fvf-x4pw",
+      "pacote": "effect",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-5j98-mcp5-4vw2",
+      "pacote": "glob",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-2933-q333-qg83",
+      "pacote": "i18next-fs-backend",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-8847-338w-5hcj",
+      "pacote": "i18next-fs-backend",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-2883-xcg3-v3hh",
+      "pacote": "js-yaml",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-52cp-r559-cp3m",
+      "pacote": "js-yaml",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-5p4m-2wfm-xmqj",
+      "pacote": "js-yaml",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-23c5-xmqv-rm74",
+      "pacote": "minimatch",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-3ppc-4f35-3m26",
+      "pacote": "minimatch",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-7r86-cg39-jmmj",
+      "pacote": "minimatch",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-2464-fhr4-w9xw",
+      "pacote": "next",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-267c-6grr-h53f",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-26hh-7cqf-hhc6",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-2xp9-vwfh-vxw4",
+      "pacote": "next",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-36qx-fr4f-26g5",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-89xv-2m56-2m9x",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-8h8q-6873-q5fj",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-9qr9-h5gf-34mp",
+      "pacote": "next",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-c4j6-fc7j-m34r",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-h25m-26qc-wcjf",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-m99w-x7hq-7vfj",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-mg66-mrh9-m8jx",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-mwv6-3258-q52c",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-p293-qw3h-jr36",
+      "pacote": "next",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-p3m5-59mp-jv5r",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-p9j2-gv94-2wf4",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-q4gf-8mx6-v5v3",
+      "pacote": "next",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-37ch-88jc-xwx2",
+      "pacote": "path-to-regexp",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-c2c7-rcm5-vvqj",
+      "pacote": "picomatch",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-6g55-p6wh-862q",
+      "pacote": "postcss",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-r28c-9q8g-f849",
+      "pacote": "postcss",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-jqcg-44mw-7w3h",
+      "pacote": "proxy-addr",
+      "severidade": "critical",
+      "prazo": "2027-01-09",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-f88m-g3jw-g9cj",
+      "pacote": "sharp",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-rgj7-g3m4-5g8c",
+      "pacote": "sharp",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-wq5f-xc86-pv6w",
+      "pacote": "sharp",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-ph9p-34f9-6g65",
+      "pacote": "tmp",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-qpx9-hpmf-5gmw",
+      "pacote": "underscore",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-2756-j7rr-9464",
+      "pacote": "unzipper",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-587h-7wmj-h5pm",
+      "pacote": "vite",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-37g9-w4hg-h9qr",
+      "pacote": "ws",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    },
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "pacote": "zod",
+      "severidade": "high",
+      "prazo": "2027-03-10",
+      "motivo": "já no lockfile quando o gate entrou (10/12/2026); corrigir por atualização"
+    }
+  ],
+  "diretas": [
+    "@anthropic-ai/sdk",
+    "@dnd-kit/core",
+    "@dnd-kit/sortable",
+    "@dnd-kit/utilities",
+    "@eslint/eslintrc",
+    "@eslint/js",
+    "@fullcalendar/core",
+    "@fullcalendar/daygrid",
+    "@fullcalendar/interaction",
+    "@fullcalendar/list",
+    "@fullcalendar/react",
+    "@fullcalendar/timegrid",
+    "@google/genai",
+    "@heroicons/react",
+    "@prisma/client",
+    "@stryker-mutator/core",
+    "@stryker-mutator/jest-runner",
+    "@swc/core",
+    "@swc/jest",
+    "@testing-library/dom",
+    "@testing-library/jest-dom",
+    "@testing-library/react",
+    "@types/bcryptjs",
+    "@types/better-sqlite3",
+    "@types/compression",
+    "@types/cors",
+    "@types/express",
+    "@types/jest",
+    "@types/jsonwebtoken",
+    "@types/multer",
+    "@types/node",
+    "@types/node-forge",
+    "@types/pdf-parse",
+    "@types/react",
+    "@types/react-dom",
+    "@types/react-grid-layout",
+    "@types/supertest",
+    "@types/swagger-jsdoc",
+    "@types/swagger-ui-express",
+    "@types/uuid",
+    "@vitejs/plugin-react",
+    "@xmldom/xmldom",
+    "autoprefixer",
+    "bcryptjs",
+    "better-sqlite3",
+    "bwip-js",
+    "compression",
+    "cookies-next",
+    "cors",
+    "cuid",
+    "date-fns",
+    "date-fns-tz",
+    "dependency-cruiser",
+    "dotenv",
+    "eslint",
+    "eslint-config-next",
+    "eslint-config-prettier",
+    "exceljs",
+    "express",
+    "express-rate-limit",
+    "fast-check",
+    "fast-xml-parser",
+    "helmet",
+    "i18next",
+    "jest",
+    "jscpd",
+    "jsdom",
+    "json-schema-to-typescript",
+    "jsonwebtoken",
+    "knip",
+    "mammoth",
+    "multer",
+    "next",
+    "next-i18next",
+    "node-forge",
+    "openai",
+    "pdf-parse",
+    "postcss",
+    "prettier",
+    "prisma",
+    "puppeteer",
+    "re-resizable",
+    "react",
+    "react-dom",
+    "react-grid-layout",
+    "react-i18next",
+    "react-icons",
+    "react-markdown",
+    "react-select",
+    "recharts",
+    "sqlite-vec",
+    "styled-jsx",
+    "supertest",
+    "swagger-jsdoc",
+    "swagger-ui-express",
+    "tailwindcss",
+    "ts-node-dev",
+    "tsc-alias",
+    "tsconfig-paths",
+    "tsx",
+    "turbo",
+    "typescript",
+    "typescript-eslint",
+    "uuid",
+    "vitest",
+    "xml-crypto",
+    "xmllint-wasm",
+    "zod"
+  ]
+}

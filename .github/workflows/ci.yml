@@ -872,6 +872,31 @@ jobs:
   # fatia própria), este job falha SÓ quando a mudança INTRODUZ um `zinc-` novo — mesmo
   # princípio do layer-gate: barra regressão, não força o pagamento da dívida existente.
   # Backlog mensurável: `grep -rn "zinc-" my-app/{features,lib,components,pages,styles}`.
+  # Cadeia de suprimento (BRIEF HARNESS, fase E-3). Os passos independentes rodam mesmo se um reprovar.
+  harness-cadeia:
+    name: Harness – cadeia de suprimento
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # Item 1: SCA high/critical com allowlist com prazo, licenças e allowlist de dependências diretas.
+      - name: SCA (high e critical)
+        run: node harness/gates/dependencias.mjs sca
+      - name: Licenças
+        if: ${{ !cancelled() }}
+        run: node harness/gates/dependencias.mjs licencas
+      - name: Allowlist de dependências diretas
+        if: ${{ !cancelled() }}
+        run: node harness/gates/dependencias.mjs diretas
+
   zinc-guard:
     name: Design – no new zinc-
     runs-on: ubuntu-latest
