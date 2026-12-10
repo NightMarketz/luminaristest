@@ -240,7 +240,7 @@ jobs:
           exit "$status"
 
       # Cobertura por shard é parcial por definição; o piso é aplicado no job `server-coverage`,
-      # sobre a soma dos 7 shards (por isso `--coverageThreshold='{}'` acima).
+      # sobre a soma dos 8 artefatos (7 de server-tests + 1 de acceptance; por isso `--coverageThreshold='{}'` acima).
       - name: Upload coverage do shard
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -250,11 +250,76 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # Stage explícito de testes de aceitação (DoD — GOV-AUDITORIA-LACUNAS Sprint 2), separado de unit e integration.
+  # Roda `*.acceptance.test.ts` e `*.e2e.integration.test.ts` com SQLite real em série (--runInBand) e detector de handles.
+  acceptance:
+    name: Server – acceptance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    defaults:
+      run:
+        working-directory: server
+    env:
+      OPENAI_API_KEY: ci-dummy-openai-key
+      JWT_SECRET: ci-dummy-jwt-secret-0123456789abcdef
+      DATABASE_URL: file:./ci.db
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Restore Jest cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: server/.jest-cache
+          key: jest-${{ runner.os }}-acceptance-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            jest-${{ runner.os }}-acceptance-${{ hashFiles('package-lock.json') }}-
+
+      - name: Run acceptance tests + assert no leaked handles
+        shell: bash
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set -uo pipefail
+          npx jest --selectProjects acceptance --runInBand --detectOpenHandles --cacheDirectory=.jest-cache --coverage --coverageReporters=json --coverageThreshold='{}' 2>&1 | tee jest.log
+          status=${PIPESTATUS[0]}
+          if grep -q "Jest has detected the following" jest.log; then
+            echo "::error::Open handle vazado — algum teste de aceitação não fecha um recurso async (TECH-DEBT-TEST-001)."
+            grep -A15 "Jest has detected the following" jest.log
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Upload coverage de acceptance
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-acceptance
+          path: server/coverage/coverage-final.json
+          if-no-files-found: error
+          retention-days: 3
+
   server-coverage:
     name: Server – coverage gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [server-tests]
+    needs: [server-tests, acceptance]
     defaults:
       run:
         working-directory: server
@@ -274,6 +339,8 @@ jobs:
           pattern: coverage-*
           path: server/coverage-shards
       - name: Piso de cobertura (coverageThreshold.global do jest.config.js)
+        env:
+          COVERAGE_SHARDS: '8'
         run: node scripts/coverage-gate.js coverage-shards
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
@@ -283,7 +350,7 @@ jobs:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, server-static, server-tests, server-coverage, sast]
+    needs: [changes, server-static, server-tests, acceptance, server-coverage, sast]
     if: always()
     steps:
       - name: All server jobs passed
