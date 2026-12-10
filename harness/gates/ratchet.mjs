@@ -6,6 +6,7 @@
 // `decidir` do scripts/baseline-so-encolhe.mjs, a mesma da U10); regra que não está ligada no config do lado.
 // Pagar dívida não obriga a regravar o baseline (regravar tornaria vermelho todo PR de produto que apaga uma violação);
 // a folga que sobra no arquivo aparece na saída. O ESLint roda com --no-inline-config: eslint-disable não conta.
+// Com --base e o lado my-app, roda também o CF-1.6 do alcance-front.mjs: hook ou lógica do baseline com linha tocada.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,13 +14,18 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decidir, entradasDaRegra } from '../../scripts/baseline-so-encolhe.mjs';
+import { entradasSemAlcance, entradasSemTesteDireto, julgarTocados } from './alcance-front.mjs';
 import { entradasSemPropriedade } from './propriedade.mjs';
 import { LADOS, REGISTRO, baselineDe, partes } from './regras.mjs';
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 const REGISTRO_NA_ARVORE = 'harness/gates/regras.mjs';
 // regra que o ESLint não sabe medir (precisa cruzar arquivos): o próprio harness produz as entradas
-const PROPRIAS = { 'server:harness/invariante-sem-propriedade': entradasSemPropriedade };
+const PROPRIAS = {
+  'server:harness/invariante-sem-propriedade': entradasSemPropriedade,
+  'my-app:harness/sem-teste-direto': entradasSemTesteDireto,
+  'my-app:harness/sem-alcance-de-teste': entradasSemAlcance,
+};
 const posix = (c) => c.replaceAll('\\', '/');
 
 /** Relatório JSON do ESLint → entradas no formato de baseline do dependency-cruiser (uma por violação). */
@@ -185,6 +191,11 @@ function main(argv) {
       falhou ||= !ok;
       (ok ? console.log : console.error)(linhas.join('\n'));
     }
+  }
+  if (base && !atualizar && regras.some((r) => r.lado === 'my-app')) {
+    const { ok, linhas } = julgarTocados(RAIZ, base);
+    falhou ||= !ok;
+    (ok ? console.log : console.error)(linhas.join('\n'));
   }
   return falhou ? 1 : 0;
 }
