@@ -10,7 +10,7 @@
 
 import { useState, useCallback, useMemo, useRef } from 'react';
 import type { NewSaleItem, SalesCreateFormState, SaleData, SaleVariant } from '../../types';
-import { FinanceService } from '../../services/FinanceService';
+import { useSaleActions } from './useSaleActions';
 import {
     saleLinesSubtotal,
     isAboveCatalog,
@@ -248,6 +248,8 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     // Submission — useRef snapshot pattern: deps vazios, referência estável
     // ─────────────────────────────────────────────────────────────
 
+    const { createSaleWithItems, updateSale } = useSaleActions();
+
     const submit = useCallback(async (
         salesTableId: string,
         saleItemsTableId: string,
@@ -284,14 +286,14 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 ...(s.variant === 'packages' && canFlagRef.current ? { aboveCatalogPrice: aboveCatalog } : {}),
             };
 
-            const saleId = await FinanceService.createSaleWithItems(salesTableId, saleItemsTableId, saleData, s.items);
+            const saleId = await createSaleWithItems(salesTableId, saleItemsTableId, saleData, s.items);
             if (finalize && beforeFinalize) {
                 let proven = true;
                 try { await beforeFinalize(saleId); } catch { proven = false; }
                 // Totais no corpo: a ponte contábil lê a linha antes do afterUpdate (PUT sem totalAmount não lança nada).
-                if (proven) await FinanceService.updateSale(salesTableId, saleId, { status: 'Finalized', subtotal: sub, totalAmount: total });
+                if (proven) await updateSale(salesTableId, saleId, { status: 'Finalized', subtotal: sub, totalAmount: total });
             } else if (finalize) {
-                await FinanceService.updateSale(salesTableId, saleId, { status: 'Finalized' });
+                await updateSale(salesTableId, saleId, { status: 'Finalized' });
             }
             setState(prev => ({ ...prev, isSubmitting: false }));
             return saleId;
@@ -300,7 +302,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
             setState(prev => ({ ...prev, isSubmitting: false, error: message }));
             throw err; // re-throw so the modal catch block receives the real error
         }
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- stateRef.current always fresh
+    }, [createSaleWithItems, updateSale]); // stateRef.current sempre fresco; as ações do useSaleActions são estáveis
 
     const reset = useCallback(() => {
         setState(createInitialState());

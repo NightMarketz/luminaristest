@@ -9,7 +9,8 @@
 
 import { useMemo, useCallback } from 'react';
 import type { IDynamicTable, ITableSchema } from '../../../components/shared/dynamic-tables.client';
-import { useTableData, isTableSchema } from '../../../components/shared/dynamic-tables.client';
+import { isTableSchema } from '../../../components/shared/dynamic-tables.client';
+import { useTableData } from '../../../hooks/useTableData';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
 import { useTableRelationLookups } from '../../../shared/hooks/useTableRelationLookups';
 

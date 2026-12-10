@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLatestRequest } from './useLatestRequest';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { fetchAllRows } from '../lib/crmFetch';
+import { DynamicTableService, fetchAllRows } from '../../../lib/services/dynamic-table.service';
 import type { CrmRecord } from './useCrmData';
 
 interface DynTable {
@@ -18,6 +17,8 @@ export interface LeadActivitiesState {
   activities: CrmRecord[];
   activitiesTableId: string | null;
   reload: () => Promise<void>;
+  /** Registra uma nota (`type: 'note'`) do lead; `actorId` só entra quando informado. Não recarrega: a tela pede `reload`. */
+  addNote: (input: { message: string; actorId?: string | null }) => Promise<unknown>;
 }
 
 /**
@@ -30,6 +31,9 @@ export interface LeadActivitiesState {
  *
  * An activity is one `leadActivities` row `{ leadId, type, message, actorId? }`
  * — no schema change (mirrors `useLeadNotes`, which narrows to `type === 'note'`).
+ *
+ * Forma: a escrita (`addNote`) devolve a Promise do serviço e não guarda `saving` (BRIEF §5.2) — o "salvando"
+ * do painel de notas cobre também a recarga, que ele pede por `reload`.
  */
 export function useLeadActivities(leadId: string, type?: string): LeadActivitiesState {
   const [loading, setLoading] = useState(true);
@@ -82,5 +86,20 @@ export function useLeadActivities(leadId: string, type?: string): LeadActivities
       });
   }, [rows, leadId, type]);
 
-  return { loading, error, activities, activitiesTableId, reload };
+  const addNote = useCallback(
+    async ({ message, actorId }: { message: string; actorId?: string | null }) => {
+      if (!activitiesTableId) throw new Error('leadActivities table not installed');
+      return DynamicTableService.createRecord(activitiesTableId, {
+        data: {
+          leadId,
+          type: 'note',
+          message,
+          ...(actorId ? { actorId } : {}),
+        },
+      });
+    },
+    [activitiesTableId, leadId],
+  );
+
+  return { loading, error, activities, activitiesTableId, reload, addNote };
 }

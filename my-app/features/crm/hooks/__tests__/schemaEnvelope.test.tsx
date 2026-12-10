@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
-vi.mock('../../../../lib/services/dynamic-table.service', () => ({
+vi.mock('../../../../lib/services/dynamic-table.service', async (orig) => ({
+  ...(await orig<typeof import('../../../../lib/services/dynamic-table.service')>()),
   DynamicTableService: { getTableById: vi.fn() },
-}));
-vi.mock('../../lib/crmFetch', () => ({
   fetchAllRows: vi.fn(async () => []),
 }));
 // usePipelineBoard → useOwnerFilter → useAuth (fora de AuthProvider lançaria no setup).

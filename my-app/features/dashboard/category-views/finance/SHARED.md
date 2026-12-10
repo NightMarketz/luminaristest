@@ -14,7 +14,7 @@ Este documento cobre a **infraestrutura compartilhada da Finance** — código q
 
 A organização segue 6 grupos de concern:
 
-1. **`services/`** — `FinanceService` (Flat Service Architecture)
+1. **`services/`** — `FinanceService.ts`: funções puras (payload do item de venda, URLs de analytics); quem chama a API são os hooks
 2. **`hooks/shared/`** — `useFinanceData` (table discovery)
 3. **`utils/`** — formatters, normalizers, periodFilters, chartConstants, kpiHelpers
 4. **`types/`** — `common.types.ts` (canonical aliases)
@@ -25,7 +25,7 @@ Decisões-chave:
 
 - **Tudo é específico de Finance.** Se algo for útil para outras categorias, deve ser promovido a `dashboard/shared/`. Resistir à tentação de "extrair preventivamente".
 - **Canonical aliases em `common.types.ts`** — `SchemaField = ISchemaField`, `TableSchema = ITableSchema`, `DynamicRecord = IDynamicTableData`. Zero re-declaração — apenas alias para os tipos canônicos do `dynamic-tables.client.ts`.
-- **`FinanceService` segue Flat Service Architecture** — classe com métodos estáticos, nunca instanciada.
+- **`services/FinanceService.ts` só tem funções puras** e não importa `lib/services` (Contrato §3: hook entre a tela e o serviço). As escritas da venda estão em `hooks/sales/useSaleActions.ts`; as leituras de analytics, em `hooks/analytics/*`.
 
 ---
 
@@ -34,7 +34,7 @@ Decisões-chave:
 ```mermaid
 graph TD
     subgraph SVC ["services/"]
-        FS[FinanceService<br/>flat service class]
+        FS[FinanceService.ts<br/>funções puras]
     end
 
     subgraph HOOKS ["hooks/shared/"]
@@ -84,53 +84,43 @@ graph TD
 
 ## 3. File Map by Concern
 
-### `services/FinanceService.ts` (~115 LOC)
+### `services/FinanceService.ts` (~50 LOC)
 
-**Flat Service Architecture** — classe com métodos estáticos, espelha exatamente os endpoints do backend financeiro. Single source of truth para HTTP da Finance.
-
-```typescript
-class FinanceService {
-    // Sales mutations
-    static createSaleWithItems(salesTableId, saleItemsTableId, saleData, items): Promise<string>
-    static updateSale(salesTableId, saleId, saleData, successMessage?): Promise<...>
-
-    // Analytics queries
-    static fetchChartData(chartKey, datePreset, presetKey?, extraParams?): Promise<...>
-    static discoverKPIs(tableId, datePreset): Promise<...>
-    static getDrillDownData(queryParams): Promise<...>
-
-    // Generic
-    static getFinanceRecords(tableId): Promise<...>
-    static getCustomData(url): Promise<...>
-}
-```
-
-**Padrão crítico — `createSaleWithItems`:**
+**Funções puras**, sem chamada de API. O arquivo não importa `lib/services` (Contrato §3: só hook fica entre a tela e o serviço).
 
 ```typescript
-// 1. Create the Sale record
-const saleResponse = await DynamicTableService.createRecord(salesTableId, { data: saleData });
-const saleId = saleResponse?.data?.id ?? saleResponse?.id;
+// Payload do item de venda (modal Nova Venda → linha da tabela de itens)
+toSaleItemPayload(saleId, item): SaleItemData
 
-if (!saleId) throw new Error('Failed to create sale: No ID returned');
-
-// 2. Create Sale Items in parallel
-const itemPromises = items.map(item => DynamicTableService.createRecord(saleItemsTableId, { ... }));
-await Promise.all(itemPromises);
-
-return saleId;
+// URLs de analytics
+chartDataUrl(chartKey, datePreset, presetKey?, extraParams?): string
+discoverKpisUrl(tableId, datePreset): string
+drillDownUrl(queryParams): string
 ```
+
+### `hooks/sales/useSaleActions.ts` (~60 LOC)
+
+Escritas da venda. As ações devolvem a Promise e têm identidade estável; quem chama decide aviso, estado e recarga.
+
+```typescript
+const { createSaleWithItems, updateSale } = useSaleActions();
+// createSaleWithItems(salesTableId, saleItemsTableId, saleData, items): Promise<string>
+// updateSale(salesTableId, saleId, saleData, successMessage?): Promise<unknown>
+```
+
+**Padrão crítico — `createSaleWithItems`:** cria o registro da venda, lê o id (`data.id` ou `id`), lança `Failed to create sale: No ID returned` se não vier, e cria os itens em paralelo com `Promise.all`.
 
 Não usa transação backend — assume que items órfãos são aceitáveis caso o array falhe parcialmente. Aceito (rare edge case).
 
-**Quando usar `FinanceService` vs `DynamicTableService`:**
+**Quem chama o quê:**
 
 | Cenário | Use... |
 |---|---|
-| Lógica de domínio Finance (criar venda com items) | `FinanceService` |
-| Update genérico de record de uma tabela Finance | `FinanceService.updateSale` (com successMessage) |
-| Fetch genérico de tabela qualquer | `DynamicTableService` direto |
-| Endpoints customizados de analytics | `FinanceService.fetchChartData/discoverKPIs/etc.` |
+| Criar venda com itens | `useSaleActions().createSaleWithItems` (chamado por `useSalesCreateForm`) |
+| Update genérico de uma venda | `useSaleActions().updateSale` (chamado por `useSalesData` e `useSalesCreateForm`; aceita `successMessage`) |
+| Ler todas as linhas de uma tabela | `useTableData` (`features/dashboard/hooks/useTableData.ts`) |
+| Endpoints customizados de analytics | Hooks de `hooks/analytics/*`, que montam a URL com `chartDataUrl`, `discoverKpisUrl` ou `drillDownUrl` e chamam `DynamicTableService.getCustomData` |
+| Tela, componente ou auxiliar | Recebe estado e ações do hook; não importa `lib/services` por valor |
 
 ---
 
@@ -322,7 +312,7 @@ Retorna `{ explanation, details[] }` baseado no tipo de processor:
 ## 4. State Ownership
 
 **A camada shared não tem state.** Por design:
-- `FinanceService` é classe estática (zero state)
+- `services/FinanceService.ts` são funções puras (zero state); `useSaleActions` só devolve ações
 - `useFinanceData` retorna um objeto memoizado (sem `useState`)
 - Utils são pure functions
 - Types não têm runtime
@@ -336,7 +326,7 @@ Retorna `{ explanation, details[] }` baseado no tipo de processor:
 
 | Pattern | Aplicação | Onde |
 |---|---|---|
-| Flat Service Architecture | `FinanceService` é classe com static methods | `services/FinanceService.ts` |
+| Hook entre a tela e o serviço (Contrato §3) | Escritas da venda em `useSaleActions`; `FinanceService.ts` só com funções puras | `hooks/sales/useSaleActions.ts`, `services/FinanceService.ts` |
 | Canonical type aliases | Zero re-declaração de tipos compartilhados | `types/common.types.ts:11-32` |
 | Pure utilities | Sem React hooks, deterministic | `utils/{formatters,periodFilters,normalizers,kpiHelpers,chartConstants}` |
 | Module-level constants | `KPI_GROUPS_BY_PROCESSOR`, `CHART_COLORS`, `CHART_MARGINS` | `utils/kpiHelpers.ts:69-100` + `chartConstants.ts` |
@@ -350,19 +340,20 @@ Retorna `{ explanation, details[] }` baseado no tipo de processor:
 
 ## 6. Design Decisions
 
-### Por que `FinanceService` em vez de hooks?
+### Por que as escritas da venda ficam num hook?
 
-Hooks têm overhead de Rules of Hooks + re-renders. Para chamadas one-shot (criar venda, fetch chart data) que **não fazem parte do render lifecycle**, classe estática é mais limpa:
+O Contrato §3 (dono, 01/12/2026) põe um hook entre a tela e `lib/services/**`: só hook, provedor de contexto e carregador de servidor (`features/<módulo>/ssr/<nome>.ssr.ts`) importam serviço por valor, e o `check:arch` cobra (regra `U10-view-via-hook`). Antes, `FinanceService` era uma classe estática que chamava `DynamicTableService`; como não é hook, saiu desse papel na fase 2 do view-via-hook.
 
 ```typescript
-// ✅ Em event handler:
-await FinanceService.createSaleWithItems(...);
+// ✅ No hook do formulário:
+const { createSaleWithItems } = useSaleActions();
+await createSaleWithItems(salesTableId, saleItemsTableId, saleData, items);
 
-// ❌ Não faz sentido hookificar:
-// const { create } = useCreateSaleHook(...); // overhead sem ganho
+// ❌ Em tela, componente ou auxiliar:
+// import { DynamicTableService } from '@/lib/services/dynamic-table.service';
 ```
 
-Hooks são para **fetching que faz parte do render** (`useTableData`). Mutations e custom queries vão pela service layer.
+O hook de escrita só devolve ações: o "enviando" é de quem chama (`useSalesCreateForm`, `useSalesData`) e cobre também o que vem depois da escrita.
 
 ### Por que `common.types.ts` aliasa em vez de re-exportar?
 
@@ -413,13 +404,13 @@ Mantemos em `common/` (intra-Finance) até haver consumer fora da Analytics.
 
 ### "Adicionar um novo endpoint de Finance no backend"
 
-1. Adicionar método estático em `FinanceService.ts`:
+1. Se a URL tem montagem própria, adicionar uma função pura em `FinanceService.ts`:
 ```typescript
-static async myNewEndpoint(param: string) {
-    return DynamicTableService.getCustomData(`/finance/custom?param=${encodeURIComponent(param)}`);
+export function myNewEndpointUrl(param: string): string {
+    return `/finance/custom?param=${encodeURIComponent(param)}`;
 }
 ```
-2. Caller usa via `FinanceService.myNewEndpoint(...)`.
+2. Chamar a API de dentro de um hook (`use<Nome>.ts`), com `DynamicTableService.getCustomData(myNewEndpointUrl(param))`. A tela lê o hook.
 
 ### "Adicionar um novo tipo de filtro temporal (ex: 'last_7_days')"
 
@@ -481,7 +472,7 @@ Critério: deve ser útil **fora da Finance**. Exemplo: se `periodFilters` for �
 ## 8. Known Limitations & Tech Debt
 
 - **`useFinanceData` heurística por substring** (`despesa`, `venda`) — falha para presets em outros idiomas. Aceito (presets atuais cobrem pt-BR + en com `internalName`).
-- **`FinanceService.createSaleWithItems` não tem rollback** — Se 1 item falha, os outros já criados ficam órfãos. Documentado. Em produção a probabilidade é baixa (mesma transação HTTP); aceito.
+- **`createSaleWithItems` (de `useSaleActions`) não tem rollback** — Se 1 item falha, os outros já criados ficam órfãos. Documentado. Em produção a probabilidade é baixa (mesma transação HTTP); aceito.
 - **`formatBRL` hardcoded pt-BR/BRL** — Documentado como limitação intencional. Não usar em componentes React (use `useFormatCurrency`).
 - **`kpiHelpers.ts:KPI_GROUPS_BY_PROCESSOR` hardcoded** — Adicionar processor novo exige edit aqui + backend. Possível futura migração para backend metadata.
 - **`NoDataCard` é Finance-specific** — Já documentado em §6. Pode ser promovido se necessário.
@@ -494,10 +485,10 @@ Critério: deve ser útil **fora da Finance**. Exemplo: se `periodFilters` for �
 
 - **Hub:** [README.md](./README.md) — overview do Finance
 - **Sibling spokes:** [SALES.md](./SALES.md) · [EXPENSES.md](./EXPENSES.md)
-- **Skill:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — Flat Service Architecture (canonical: `FinanceService`)
+- **Skill:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — Flat Service Architecture (vale para `lib/services/**`; no Finance quem chama o serviço são os hooks)
 - **Canonical types source:** `../../../components/shared/dynamic-tables.client.ts`
 - **Dashboard shared (more general):** `features/dashboard/shared/` — utilities used by ALL category-views
-- **Service layer reference:** `lib/services/dynamic-table.service.ts` — backbone usado por `FinanceService`
+- **Service layer reference:** `lib/services/dynamic-table.service.ts` — backbone usado pelos hooks (`useSaleActions`, `hooks/analytics/*`)
 
 ---
 

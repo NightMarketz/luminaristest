@@ -8,7 +8,7 @@ import { useSalesCreateForm } from '../useSalesCreateForm';
  * `subtotal` (e o total recalculado no `submit`) é `quantidade × unitPrice` em float: 3 × 0,10 = 0,30000000000000004.
  * Esperado: o subtotal é exato em centavos — 3 × R$ 0,10 = R$ 0,30.
  */
-vi.mock('../../../services/FinanceService', () => ({ FinanceService: {} }));
+vi.mock('../useSaleActions', () => ({ useSaleActions: () => ({}) }));
 
 describe('useSalesCreateForm — dinheiro', () => {
   it('3 × 0,10 dá subtotal 0,30 exato', () => {

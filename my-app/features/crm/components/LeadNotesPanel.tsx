@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { useAuth } from '../../../lib/context/AuthContext';
 import { useLead360 } from '../context/Lead360Context';
@@ -17,13 +16,13 @@ interface LeadNotesPanelProps {
  * Real CRM notes log for a single lead, rendered inside the Lead360 modal. Each
  * note is a `leadActivities` row (`type === 'note'`) — timestamped and attributed
  * to the acting employee. Lists existing notes and offers inline creation. All
- * persistence goes through the generic DynamicTableService — no bespoke table,
- * modal-not-route, service layer only (mirror of LeadTasksPanel).
+ * persistence goes through the `addNote` action of the Lead360 context (`useLeadActivities`)
+ * — no bespoke table, modal-not-route (mirror of LeadTasksPanel).
  */
 export function LeadNotesPanel({ leadId, onChanged }: LeadNotesPanelProps) {
   const { t } = useTranslation('crm');
   const { user } = useAuth();
-  const { loading, error, activities, activitiesTableId, reload, actors, actorName, schema } = useLead360();
+  const { loading, error, activities, activitiesTableId, reload, addNote, actors, actorName, schema } = useLead360();
   const notes = useMemo(() => activities.filter((r) => String(r.data?.type ?? '') === 'note'), [activities]);
 
   // Inline create form state.
@@ -69,14 +68,7 @@ export function LeadNotesPanel({ leadId, onChanged }: LeadNotesPanelProps) {
     setSubmitting(true);
     setFormError(null);
     try {
-      await DynamicTableService.createRecord(activitiesTableId, {
-        data: {
-          leadId,
-          type: 'note',
-          message: msg,
-          ...(myEmployeeId ? { actorId: myEmployeeId } : {}),
-        },
-      });
+      await addNote({ message: msg, actorId: myEmployeeId });
       setMessage('');
       await reload();
       onChanged?.();

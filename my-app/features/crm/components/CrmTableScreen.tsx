@@ -18,11 +18,10 @@
  *     `tables` prop only needs the resolved table reference.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
 import dynamic from 'next/dynamic';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import type { IDynamicTable } from '../../dashboard/components/shared/dynamic-tables.client';
+import { useCrmTables } from '../hooks/useCrmTables';
 
 // GenericTabbedView pulls in the full canonical table stack (dnd-free) and is a
 // heavy client-only component — load it dynamically like the dashboard does.
@@ -50,27 +49,7 @@ interface CrmTableScreenProps {
 export function CrmTableScreen({ internalName, titleKey, descriptionKey }: CrmTableScreenProps) {
   const { t } = useTranslation('crm');
 
-  const [tables, setTables] = useState<IDynamicTable[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await DynamicTableService.getTables();
-      const list = Array.isArray(res?.data) ? (res.data as unknown as IDynamicTable[]) : [];
-      setTables(list);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to load tables');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { tables, isLoading, error } = useCrmTables();
 
   // Resolve the target table by stable internalName (PRIMARY), falling back to the
   // human-readable name — never by index [0] (API order varies).

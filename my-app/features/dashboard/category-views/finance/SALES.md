@@ -43,8 +43,8 @@ graph TD
     B -.uses.-> K[useFinanceData<br/>shared discovery]
     B -.uses.-> L[useSalesAnalytics<br/>computed totals]
     B -.uses.-> M[useTableRelationLookups<br/>shared hook]
-    H -.calls.-> N[FinanceService.createSaleWithItems]
-    B -.calls.-> O[FinanceService.updateSale]
+    H -.calls.-> N[useSaleActions.createSaleWithItems]
+    B -.calls.-> O[useSaleActions.updateSale]
 ```
 
 **Responsibility separation:**
@@ -54,7 +54,7 @@ graph TD
 | Orchestrator | `views/SalesView.tsx` | Compor hooks, gerenciar `selectedSale` e modal open state | HTTP, lógica de domínio |
 | Data | `hooks/sales/useSalesData.ts` | 3 useTableData, relation lookups, analytics, stock index, updateSale | Filtragem, UI state |
 | Logic | `hooks/sales/useSalesLogic.ts` | Pure: filter, sort, paginate | HTTP, mutations |
-| Form | `hooks/sales/useSalesCreateForm.ts` | Form state, validation, submit (via FinanceService) | Renderização |
+| Form | `hooks/sales/useSalesCreateForm.ts` | Form state, validation, submit (via `useSaleActions`) | Renderização |
 | Table | `components/sales/SalesTable.tsx` | List rendering, badges, actions inline | Edição inline (delega ao panel/modal) |
 | Detail | `components/sales/SaleDetailPanel.tsx` | Mostrar campos da venda + actions | HTTP (recebe `onUpdateSale` callback) |
 | Modal | `components/sales/SalesCreateModal.tsx` | UI do modal Nova Venda, navegação entre tabs | State do form (delega ao hook) |
@@ -94,7 +94,7 @@ sequenceDiagram
     participant D as useSalesData
     participant L as useSalesLogic
     participant W as useSalesCreateForm
-    participant FS as FinanceService
+    participant FS as useSaleActions
 
     Note over V,D: Initialization
     U->>V: opens Sales tab
@@ -116,7 +116,7 @@ sequenceDiagram
     Note over U,FS: User finalizes a sale
     U->>V: clicks "Finalizar" in panel
     V->>D: onUpdateSale(saleId, { status: 'Finalized' })
-    D->>FS: FinanceService.updateSale()
+    D->>FS: updateSale()
     FS-->>D: success
     D->>D: refetch() + refetchItems()
 
@@ -360,7 +360,7 @@ Já está implementado! `SalesTable.tsx:152` e `SaleDetailPanel.tsx:115-129` che
 - **Hub:** [README.md](./README.md) — overview do Finance
 - **Sibling spokes:** [EXPENSES.md](./EXPENSES.md) · [SHARED.md](./SHARED.md)
 - **Skill:** [`category-view-standard`](../../../../../.claude/skills/category-view-standard) — note que Sales se desvia intencionalmente do padrão (master-detail)
-- **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — `FinanceService.createSaleWithItems` é exemplo canônico
+- **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — as escritas da venda estão em `hooks/sales/useSaleActions.ts` (hook entre a tela e `lib/services`, Contrato §3)
 - **Shared types:** `../types/sales.types.ts`, `../types/common.types.ts`
 - **Shared hooks:** `useTableRelationLookups`, `useFinanceData`, `useFilterPersistence`
 - **Shared components:** `RelationSelector`, `useConfirmModal`, `StandardPagination`, `FilterBar`, `FilterGroup`

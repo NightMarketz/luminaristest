@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useTableData, type IDynamicTableData } from '../../../../components/shared/dynamic-tables.client';
+import type { IDynamicTableData } from '../../../../components/shared/dynamic-tables.client';
+import { useTableData } from '../../../../hooks/useTableData';
 
 /** id → `price` do catálogo de serviços (só os com preço > 0). Mesmo padrão do `usePackageCatalog`. */
 export function buildServicePriceIndex(records: IDynamicTableData[]): Record<string, number> {

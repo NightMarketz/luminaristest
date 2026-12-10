@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { formatDateBR } from '@/features/dashboard/shared/utils/formatters';
-import { packageAcceptancesService, hasValidity, toAcceptanceInput, type PackageAcceptance } from '@/lib/services/packageAcceptances.service';
-import { packageBalancesService } from '@/lib/services/packageBalances.service';
+import { usePackageAcceptance } from '../../hooks/sales/usePackageAcceptance';
+import { usePackageSaleValidity } from '../../hooks/sales/usePackageSaleValidity';
 import { useValidityNotice } from '../../hooks/sales/useValidityNotice';
 import { PackageValidityNotice } from './PackageValidityNotice';
 import { PackageValidityPrompt } from './PackageValidityPrompt';
@@ -20,8 +20,6 @@ interface PackageSaleValidityProps {
     isFinalized: boolean;
 }
 
-type AcceptanceState = { status: 'loading' } | { status: 'ready'; acceptance: PackageAcceptance | null } | { status: 'error' };
-
 /**
  * Detalhe da venda de pacote (FE-INCR-PACOTE-VALIDADE itens 12 e 13): a validade em destaque, o aceite (quem, quando,
  * versão do texto) ou o selo "aceite não registrado" com o botão que abre o mesmo bloco da venda, e o PDF do comprovante.
@@ -29,34 +27,12 @@ type AcceptanceState = { status: 'loading' } | { status: 'ready'; acceptance: Pa
  */
 export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, customerId, isFinalized }: PackageSaleValidityProps) {
     const { t } = useTranslation(['finance_view', 'common']);
-    const [acceptanceState, setAcceptanceState] = useState<AcceptanceState>({ status: 'loading' });
-    const [reloadKey, setReloadKey] = useState(0);
-    const [balanceExpiresOn, setBalanceExpiresOn] = useState<string | null>(null);
+    // o aceite gravado e a validade do saldo vêm do hook; `reload()` refaz as duas leituras
+    const { acceptanceState, balanceExpiresOn, reload } = usePackageSaleValidity({ unitId, saleId, packageId, customerId, isFinalized });
+    const { recordAcceptance, downloadReceipt } = usePackageAcceptance();
     const [registering, setRegistering] = useState(false);
     const [accepted, setAccepted] = useState(false);
     const [saving, setSaving] = useState(false);
-
-    useEffect(() => {
-        let alive = true;
-        setAcceptanceState({ status: 'loading' });
-        packageAcceptancesService
-            .getBySale(unitId, saleId)
-            .then((acceptance) => { if (alive) setAcceptanceState({ status: 'ready', acceptance }); })
-            .catch(() => { if (alive) setAcceptanceState({ status: 'error' }); }); // erro notificado pelo apiClient
-        return () => { alive = false; };
-    }, [unitId, saleId, reloadKey]);
-
-    // F13/I4: o saldo creditado carrega a validade do crédito (a recompra a junta); mostrada ao lado quando difere da da venda.
-    useEffect(() => {
-        setBalanceExpiresOn(null);
-        if (!isFinalized || !customerId) return;
-        let alive = true;
-        packageBalancesService
-            .listBalances(unitId, customerId)
-            .then((rows) => { if (alive) setBalanceExpiresOn(rows.find((b) => b.packageId === packageId)?.expiresOn ?? null); })
-            .catch(() => { /* só informativo */ });
-        return () => { alive = false; };
-    }, [unitId, customerId, packageId, isFinalized, reloadKey]);
 
     const needsNotice = acceptanceState.status === 'ready' && acceptanceState.acceptance === null;
     // Sem aceite, o texto vem do servidor agora (mesmo `notice` da venda). Com aceite, nada a buscar.
@@ -67,13 +43,13 @@ export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, custo
     );
 
     const handleRegister = useCallback(async () => {
-        if (noticeState.status !== 'ready' || !hasValidity(noticeState.notice)) return;
+        if (noticeState.status !== 'ready' || !noticeState.active) return;
         setSaving(true);
         try {
-            await packageAcceptancesService.create(toAcceptanceInput(unitId, saleId, noticeState.notice));
+            await recordAcceptance(unitId, saleId, noticeState.active);
             setRegistering(false);
             setAccepted(false);
-            setReloadKey((n) => n + 1);
+            reload();
         } catch {
             // erro notificado pelo apiClient (409 PACKAGE_NOTICE_CHANGED: o texto mudou — refaz a busca e pede de novo)
             setAccepted(false);
@@ -81,18 +57,18 @@ export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, custo
         } finally {
             setSaving(false);
         }
-    }, [noticeState, unitId, saleId, reloadNotice]);
+    }, [noticeState, unitId, saleId, reloadNotice, recordAcceptance, reload]);
 
     const handleDownload = useCallback(() => {
-        packageAcceptancesService.downloadReceipt(unitId, saleId).catch(() => { /* erro já tratado/notificado */ });
-    }, [unitId, saleId]);
+        downloadReceipt(unitId, saleId).catch(() => { /* erro já tratado/notificado */ });
+    }, [unitId, saleId, downloadReceipt]);
 
     const acceptance = acceptanceState.status === 'ready' ? acceptanceState.acceptance : null;
     // Pacote sem validade: não há texto a aceitar nem comprovante a emitir (o servidor responde 400 PACKAGE_WITHOUT_VALIDITY).
-    const noValidity = needsNotice && noticeState.status === 'ready' && !hasValidity(noticeState.notice);
+    const noValidity = needsNotice && noticeState.status === 'ready' && !noticeState.active;
     const expiresOn = acceptance
         ? acceptance.expiresOn
-        : noticeState.status === 'ready' && hasValidity(noticeState.notice) ? noticeState.notice.expiresOn : null;
+        : noticeState.status === 'ready' && noticeState.active ? noticeState.active.expiresOn : null;
 
     return (
         <section data-testid="package-sale-validity" className="space-y-3 rounded-2xl border border-gray-200/70 dark:border-gray-800/70 p-4">
@@ -132,9 +108,9 @@ export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, custo
             )}
 
             {needsNotice && (
-                noticeState.status === 'ready' && hasValidity(noticeState.notice) ? (
+                noticeState.status === 'ready' && noticeState.active ? (
                     <>
-                        <PackageValidityNotice text={noticeState.notice.text} expiresOn={noticeState.notice.expiresOn} />
+                        <PackageValidityNotice text={noticeState.active.text} expiresOn={noticeState.active.expiresOn} />
                         <span
                             data-testid="package-acceptance-missing"
                             className="inline-block rounded-lg bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 px-2 py-1 text-xs font-bold uppercase tracking-wide"

@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
-import { CrmService } from '../../../lib/services/crm.service';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { installedCrmModules, type CrmModuleKey } from '../lib/crmModules';
+import type { CrmModuleKey } from '../lib/crmModules';
+import { useInstalledCrmModules } from '../hooks/useInstalledCrmModules';
+import { useLeadAdvance } from '../hooks/useLeadAdvance';
+import { useLeadNoShow } from '../hooks/useLeadNoShow';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { notify } from '../../../lib/notifications/notify';
 import type { CrmRecord } from '../hooks/useCrmData';
@@ -48,7 +49,12 @@ function SectionCard({ title, children }: { title: string; children: React.React
  */
 export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead360ModalProps) {
   const { t } = useTranslation('crm');
-  const [advancing, setAdvancing] = useState(false);
+  // A recarga e o fechamento rodam dentro da janela de `advancing` (useLeadAdvance), como antes.
+  const { advancing, advance } = useLeadAdvance(async () => {
+    await onChanged();
+    onClose();
+  });
+  const { recordNoShow } = useLeadNoShow();
   // Set while the next stage is a `proposal` and we await amount input.
   const [capturingProposal, setCapturingProposal] = useState(false);
   // Set while the next stage is a `meeting` and we await the meeting date.
@@ -62,21 +68,7 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
   const [noShowSaving, setNoShowSaving] = useState(false);
   // H2 21-3: conversão exige CRM-2A + CRM-2B; oportunidade exige CRM-3 (409 do servidor sem eles). Mesma regra do
   // CrmNav: até a lista chegar só o CRM-0; se ela falhar, mostra tudo (sem esconder por erro).
-  const [modules, setModules] = useState<Set<CrmModuleKey> | 'all'>(() => new Set<CrmModuleKey>(['CRM-0']));
-  useEffect(() => {
-    let alive = true;
-    DynamicTableService.getTables()
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? (res.data as { internalName?: string | null }[]) : [];
-        if (alive) setModules(installedCrmModules(list.map((x) => x?.internalName)));
-      })
-      .catch(() => {
-        if (alive) setModules('all');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const modules = useInstalledCrmModules();
   const has = (m: CrmModuleKey) => modules === 'all' || modules.has(m);
   const canConvert = has('CRM-2A') && has('CRM-2B');
   const canCreateOpp = has('CRM-3');
@@ -108,9 +100,8 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
   // so the backend can create the proposal (it requires an amount).
   const runAdvance = async (capture?: ProposalCapture, meetingAt?: string) => {
     if (!lead || !nextStage) return;
-    setAdvancing(true);
     try {
-      await CrmService.advanceStage({
+      await advance({
         leadId: lead.id,
         stageId: nextStage.id,
         meetingAt: meetingAt || undefined,
@@ -118,12 +109,8 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
         currency: capture?.currency,
         winProbability: capture?.winProbability,
       });
-      await onChanged();
-      onClose();
     } catch (err) {
       notify(resolveErrorMessage(err, t), 'error', 'CRM');
-    } finally {
-      setAdvancing(false);
     }
   };
 
@@ -159,7 +146,7 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
     if (!lead) return;
     setNoShowSaving(true);
     try {
-      await CrmService.recordNoShow({
+      await recordNoShow({
         leadId: lead.id,
         option: capture.option,
         rescheduleAt: capture.option === 'reschedule' ? capture.rescheduleAt : undefined,

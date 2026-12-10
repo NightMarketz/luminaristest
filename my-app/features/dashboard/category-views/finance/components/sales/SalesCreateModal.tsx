@@ -25,7 +25,7 @@ import { SaleItemsManager } from './create/SaleItemsManager';
 import { PaymentTermChips } from './create/inputs';
 import { useFormatCurrency } from '@/lib/context/CurrencyContext';
 import { notify } from '@/lib/notifications/notify';
-import { hasValidity, packageAcceptancesService, toAcceptanceInput } from '@/lib/services/packageAcceptances.service';
+import { usePackageAcceptance } from '../../hooks/sales/usePackageAcceptance';
 import { useValidityNotice } from '../../hooks/sales/useValidityNotice';
 import { PackageValidityPrompt, isValidityAcceptable } from './PackageValidityPrompt';
 import type { SaleItemsVariant, SalesCreateModalProps } from './create/types';
@@ -174,6 +174,7 @@ export default function SalesCreateModal({
     // Trocar pacote, data ou unidade refaz a busca e desmarca o aceite: o texto mostrado é o da compra de agora.
     const chosenPackageId = isPackageSale ? formState.items.find(i => i.packageId)?.packageId : undefined;
     const { state: noticeState, reload: reloadNotice } = useValidityNotice(formState.unitId, chosenPackageId, formState.date);
+    const { recordAcceptance } = usePackageAcceptance();
     const [validityAccepted, setValidityAccepted] = useState(false);
     const noticeKey = noticeState.status === 'ready' ? `${noticeState.notice.saleDate}|${noticeState.notice.textSha256 ?? ''}` : noticeState.status;
     useEffect(() => { setValidityAccepted(false); }, [noticeKey, chosenPackageId, formState.unitId]);
@@ -230,12 +231,12 @@ export default function SalesCreateModal({
         }
         setSubmitError(null);
         try {
-            const activeNotice = noticeState.status === 'ready' && hasValidity(noticeState.notice) ? noticeState.notice : null;
+            const activeNotice = noticeState.status === 'ready' ? noticeState.active ?? null : null;
             const needsAcceptance = activeNotice !== null;
             const registerAcceptance = async (id: string) => {
                 if (!activeNotice) return;
                 try {
-                    await packageAcceptancesService.create(toAcceptanceInput(formState.unitId, id, activeNotice));
+                    await recordAcceptance(formState.unitId, id, activeNotice);
                 } catch (e) {
                     notify(
                         finalize
@@ -261,7 +262,7 @@ export default function SalesCreateModal({
                 : t('common:unknownErrorOccurred', 'Erro desconhecido');
             setSubmitError(msg);
         }
-    }, [canSubmit, packageIssue, headerHasMissingFields, submit, salesTable.id, saleItemsTable.id, onCreated, onClose, t, noticeState, formState.unitId]);
+    }, [canSubmit, packageIssue, headerHasMissingFields, submit, salesTable.id, saleItemsTable.id, onCreated, onClose, t, noticeState, formState.unitId, recordAcceptance]);
 
     const tabs = useMemo(() => [
         { id: 0 as const, label: t('finance_view:sales.modal.tab_general', 'Cabeçalho') },

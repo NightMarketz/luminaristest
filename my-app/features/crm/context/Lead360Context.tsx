@@ -14,6 +14,8 @@ interface Lead360ContextValue {
   loading: boolean;
   error: string | null;
   reload: () => Promise<void>;
+  /** Registra uma nota do lead (ação do `useLeadActivities`); quem chama recarrega. */
+  addNote: (input: { message: string; actorId?: string | null }) => Promise<unknown>;
   /** Resolved actor (employee) rows for the `actorId` relation on activities. */
   actors: ActorOption[];
   actorName: (id: unknown) => string;
@@ -30,11 +32,11 @@ const Lead360Context = createContext<Lead360ContextValue | null>(null);
  * occurred when LeadNotesPanel and LeadTimelinePanel each ran their own hooks.
  */
 export function Lead360Provider({ leadId, children }: { leadId: string; children: React.ReactNode }) {
-  const { loading, error, activities, activitiesTableId, reload } = useLeadActivities(leadId);
+  const { loading, error, activities, activitiesTableId, reload, addNote } = useLeadActivities(leadId);
   const { actors, actorName, schema } = useActorNames(activitiesTableId, 'actorId');
 
   return (
-    <Lead360Context.Provider value={{ leadId, activities, activitiesTableId, loading, error, reload, actors, actorName, schema }}>
+    <Lead360Context.Provider value={{ leadId, activities, activitiesTableId, loading, error, reload, addNote, actors, actorName, schema }}>
       {children}
     </Lead360Context.Provider>
   );

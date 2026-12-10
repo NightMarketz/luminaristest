@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { useTranslation } from 'next-i18next';
-import { hasValidity } from '@/lib/services/packageAcceptances.service';
 import type { ValidityNoticeState } from '../../hooks/sales/useValidityNotice';
 import { PackageValidityNotice } from './PackageValidityNotice';
 
@@ -38,7 +37,7 @@ export function PackageValidityPrompt({ state, accepted, onAcceptedChange, onRet
             </div>
         );
     }
-    if (!hasValidity(state.notice)) {
+    if (!state.active) {
         return (
             <p data-testid="package-without-validity" className="text-base font-semibold text-neutral-700 dark:text-neutral-200">
                 {t('finance_view:sales.validity.none', 'Sem validade')}
@@ -47,7 +46,7 @@ export function PackageValidityPrompt({ state, accepted, onAcceptedChange, onRet
     }
     return (
         <div className="space-y-3">
-            <PackageValidityNotice text={state.notice.text} expiresOn={state.notice.expiresOn} />
+            <PackageValidityNotice text={state.active.text} expiresOn={state.active.expiresOn} />
             <label className="flex items-start gap-3 cursor-pointer select-none">
                 <input
                     type="checkbox"
@@ -70,5 +69,5 @@ export function PackageValidityPrompt({ state, accepted, onAcceptedChange, onRet
 export function isValidityAcceptable(required: boolean, state: ValidityNoticeState, accepted: boolean): boolean {
     if (!required) return true;
     if (state.status !== 'ready') return false;
-    return !hasValidity(state.notice) || accepted;
+    return !state.active || accepted;
 }

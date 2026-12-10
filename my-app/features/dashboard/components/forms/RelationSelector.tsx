@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useStableT } from '../../../../lib/hooks/useStableT';
-import { fetchRelatedTableData, formatRelatedDisplayValue } from '../shared/relation-utils.client';
+import { useRelatedTableData } from '../../hooks/useRelatedTableData';
+import { formatRelatedDisplayValue } from '../shared/relation-utils.client';
 import type { IDynamicTableData } from '../shared/dynamic-tables.client';
 
 interface RelationSelectorProps {
@@ -38,6 +39,7 @@ function RelationSelector({
   const [isOpen, setIsOpen] = useState(false);
   // `t` para renderizar, `tRef.current` dentro do fetch — ver `lib/hooks/useStableT`.
   const { t, tRef } = useStableT(['common']);
+  const { fetchRelated } = useRelatedTableData();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState({ top: 0, left: 0, width: 0 });
@@ -53,7 +55,7 @@ function RelationSelector({
     setError(null);
 
     try {
-      const relatedData = await fetchRelatedTableData(targetTable);
+      const relatedData = await fetchRelated(targetTable);
       if (!relatedData) {
         setError(tRef.current('common:errorLoading', 'Failed to load data.'));
         setIsLoading(false);
@@ -68,7 +70,7 @@ function RelationSelector({
     } finally {
       setIsLoading(false);
     }
-  }, [targetTable, tRef, filterRecord]);
+  }, [targetTable, tRef, filterRecord, fetchRelated]);
 
   useEffect(() => {
     loadRelatedData();

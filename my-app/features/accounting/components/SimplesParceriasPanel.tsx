@@ -4,7 +4,8 @@ import { useConfirmModal } from '../../../components/ui/feedback/useConfirmModal
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { simplesService, type SalaoParceriaContrato } from '../../../lib/services/simples.service';
 import RelationSelector from '@/features/dashboard/components/forms/RelationSelector';
-import { fetchRelatedTableData, formatRelatedDisplayValue } from '@/features/dashboard/components/shared/relation-utils.client';
+import { formatRelatedDisplayValue } from '@/features/dashboard/components/shared/relation-utils.client';
+import { useRelatedTableData } from '@/features/dashboard/hooks/useRelatedTableData';
 import { formatDate } from '../lib/formatDate';
 import { formatPctHundredths } from '../lib/fiscalProfileForm';
 import { resolveError } from '../lib/resolveError';
@@ -35,6 +36,7 @@ interface TableMetaLike {
  */
 export function SimplesParceriasPanel({ unitId }: { unitId: string }) {
   const { t, tRef } = useAccountingT();
+  const { fetchRelated } = useRelatedTableData();
   const [linhas, setLinhas] = useState<SalaoParceriaContrato[]>([]);
   const [employeesTable, setEmployeesTable] = useState<string | null>(null);
   const [nomes, setNomes] = useState<Record<string, string>>({});
@@ -64,7 +66,7 @@ export function SimplesParceriasPanel({ unitId }: { unitId: string }) {
       const id = emp?.id ? String(emp.id) : null;
       setEmployeesTable(id);
       if (id) {
-        const rows = await fetchRelatedTableData(id).catch(() => []);
+        const rows = await fetchRelated(id).catch(() => []);
         if (r === req.current) setNomes(Object.fromEntries(rows.map((row) => [String(row.id), formatRelatedDisplayValue(row)])));
       }
     } catch (e: unknown) {
@@ -72,7 +74,7 @@ export function SimplesParceriasPanel({ unitId }: { unitId: string }) {
     } finally {
       if (r === req.current) setLoading(false);
     }
-  }, [unitId, tRef]);
+  }, [unitId, tRef, fetchRelated]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const set = <K extends keyof ParceriaForm>(k: K, v: ParceriaForm[K]) => setForm((f) => ({ ...f, [k]: v }));

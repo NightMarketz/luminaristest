@@ -7,7 +7,7 @@ import { render, renderHook, screen, waitFor, cleanup } from '@testing-library/r
 // BRD F-73.2 — pontos do front que engolem a falha de carga e mostram painel vazio no lugar de erro.
 // Triagem dos 9 pontos que a ficha nomeia (INVENTARIO-BRD.md, BRD-73). Os 4 cobertos aqui reproduzem; os outros 5
 // são intencionais ou inalcançáveis, e a lista está no GAP-MAP:
-//   1. `fetchAllRows` (`lib/dynamicTableFetch.ts`): página que falha vira `[]` (ou corta a lista no meio).
+//   1. `fetchAllRows` (`lib/services/dynamic-table.service.ts`): página que falha vira `[]` (ou corta a lista no meio).
 //   2. `useKanbanData`: na primeira carga, se todas as tabelas falham, o quadro fica vazio e sem `error`.
 //   3. `usePeopleData` + `InternalPeopleView`: tabela que falha aparece como "Nenhum resultado".
 //   4. `ErpViewWidget`: falha ao listar as tabelas mostra o módulo vazio.
@@ -31,20 +31,23 @@ vi.mock('../context/CurrencyContext', () => ({
     setCurrency: vi.fn(),
   }),
 }));
-vi.mock('../services/dynamic-table.service', () => ({
-  DynamicTableService: {
+// O `fetchAllRows` real mora no mesmo módulo e chama os métodos do objeto do serviço: o módulo fica o real e
+// só os três métodos que os casos usam viram mock, no próprio objeto.
+vi.mock('../services/dynamic-table.service', async (orig) => {
+  const actual = await orig<typeof import('../services/dynamic-table.service')>();
+  Object.assign(actual.DynamicTableService, {
     getTables: vi.fn(),
     getTableById: vi.fn(),
     getTableData: vi.fn(),
-  },
-}));
+  });
+  return actual;
+});
 // O widget só precisa chegar ao ramo de visualização; as visões em si ficam fora do caso.
 vi.mock('@/features/dashboard/category-views/people/PeopleView', () => ({
   PeopleView: () => <div data-testid="people-view" />,
 }));
 
-import { DynamicTableService } from '../services/dynamic-table.service';
-import { fetchAllRows } from '../dynamicTableFetch';
+import { DynamicTableService, fetchAllRows } from '../services/dynamic-table.service';
 import { useKanbanData } from '../../features/dashboard/category-views/kanban/hooks/useKanbanData';
 import InternalPeopleView from '../../features/dashboard/category-views/people/InternalPeopleView';
 import ErpViewWidget from '../../components/widgets/erp-view/ErpViewWidget';

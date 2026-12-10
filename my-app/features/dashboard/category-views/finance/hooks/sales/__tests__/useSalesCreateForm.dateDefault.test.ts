@@ -2,10 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';
 import { useSalesCreateForm } from '../useSalesCreateForm';
 
-// O hook só usa o FinanceService no submit — mocado para o mount não puxar a cadeia do
+// O hook só usa as ações da venda no submit — mocadas para o mount não puxar a cadeia do
 // api-client real.
-vi.mock('../../../services/FinanceService', () => ({
-  FinanceService: vi.fn(),
+vi.mock('../useSaleActions', () => ({
+  useSaleActions: () => ({}),
 }));
 
 // ── Teste-guarda (sessão de instrumentação 2026-09-01) — classe date-only UTC shift ──
