@@ -581,13 +581,27 @@ export class FiscalDocumentLifecycleService {
           logger.error('dfe_poll_pending: falha ao consultar documento — alerta', { documentId: doc.id, error: message });
           summary.failed++;
         }
-        if (await this.registrarFalhaDePoll(scope, doc, message, isPermanentPollError(error), now)) {
+        const prazo = await this.prazoDaContingencia(scope, doc, now);
+        if (await this.registrarFalhaDePoll(scope, doc, message, isPermanentPollError(error), now, prazo)) {
           summary.gaveUp = (summary.gaveUp ?? 0) + 1;
           (summary.gaveUpIds ??= []).push(doc.id);
         }
       }
     }
     return summary;
+  }
+
+  /** F-AL-6 — com a âncora gravada e o prazo de 5 min ainda por vencer, o backoff não pode passar dele. `null` => backoff normal. */
+  private async prazoDaContingencia(scope: AccountingScope, doc: FiscalDocument, now: Date): Promise<Date | null> {
+    if (doc.kind !== 'NFCE') return null;
+    try {
+      const desde = consultaFalhandoDesde(this.currentAttempt(await this.comTentativas(scope, doc)).resultJson);
+      if (desde === null) return null;
+      const prazo = desde + CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS;
+      return prazo > now.getTime() ? new Date(prazo) : null;
+    } catch {
+      return null; // sem leitura, vale o backoff normal — nunca derruba o tick
+    }
   }
 
   /**
@@ -601,7 +615,7 @@ export class FiscalDocumentLifecycleService {
    * Falha ao gravar o controle nunca derruba o tick nem trava os outros documentos: vira `logger.error` e o documento volta na
    * próxima varredura (sem backoff, mas sem head-of-line).
    */
-  private async registrarFalhaDePoll(scope: AccountingScope, doc: FiscalDocument, message: string, permanente: boolean, now: Date): Promise<boolean> {
+  private async registrarFalhaDePoll(scope: AccountingScope, doc: FiscalDocument, message: string, permanente: boolean, now: Date, prazo: Date | null = null): Promise<boolean> {
     const attempts = doc.pollAttempts + 1;
     const lastError = message.slice(0, POLL_LAST_ERROR_MAX);
     const desiste = permanente || attempts >= POLL_MAX_ATTEMPTS;
@@ -617,7 +631,8 @@ export class FiscalDocumentLifecycleService {
         return true;
       }
       const delay = Math.min(POLL_BACKOFF_BASE_MS * 2 ** (attempts - 1), POLL_BACKOFF_MAX_MS);
-      await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + delay), ...EPISODIO_ENCERRADO });
+      const nextPollAt = new Date(Math.min(now.getTime() + delay, prazo?.getTime() ?? Infinity));
+      await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt, ...EPISODIO_ENCERRADO });
       return false;
     } catch (error) {
       logger.error('dfe_poll_pending: não gravou o controle de retentativa — o documento volta no próximo tick', {
