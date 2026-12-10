@@ -925,6 +925,17 @@ jobs:
         with:
           args: git --config=.gitleaks.toml --redact --exit-code=1 --log-opts=${{ env.GATE_BASE || format('{0}~1', github.sha) }}..${{ github.sha }} .
 
+      # Item 4 (só aviso): SBOM CycloneDX do repositório como artefato. `npm sbom` recusa este lockfile
+      # (ESBOMPROBLEMS), por isso o syft. hadolint e build do Docker já avisam nos jobs infra-lint e docker-build.
+      - name: SBOM CycloneDX (advisory)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          artifact-name: sbom.cdx.json
+
   zinc-guard:
     name: Design – no new zinc-
     runs-on: ubuntu-latest
