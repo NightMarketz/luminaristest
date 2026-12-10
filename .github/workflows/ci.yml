@@ -60,12 +60,13 @@ jobs:
       - id: diff
         shell: bash
         run: |
-          set -uo pipefail
+          # O runner liga `-e`; desligado aqui para a falha cair no code=true em vez de derrubar o job.
+          set +e -uo pipefail
           # Decisão em scripts/ci-escopo.mjs (testado): qualquer dúvida ou falha vira code=true.
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             RES=$(node scripts/ci-escopo.mjs HEAD^1 HEAD) || RES="code=true"
           elif [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
-            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')") || BASE_REF=""
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
             if [ -n "${BASE_REF}" ] && git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"; then
               RES=$(node scripts/ci-escopo.mjs FETCH_HEAD HEAD) || RES="code=true"
             else
