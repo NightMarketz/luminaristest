@@ -936,6 +936,11 @@ jobs:
           format: cyclonedx-json
           artifact-name: sbom.cdx.json
 
+      # Item 5: migração destrutiva e expand-and-contract, sobre banco sintético semeado. Dry-run em snapshot: só local.
+      - name: Migrações novas sem destruir dado
+        if: ${{ !cancelled() && env.GATE_BASE != '' }}
+        run: node harness/gates/migracao.mjs --base "$GATE_BASE"
+
   zinc-guard:
     name: Design – no new zinc-
     runs-on: ubuntu-latest
