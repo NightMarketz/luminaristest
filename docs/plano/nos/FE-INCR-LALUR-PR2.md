@@ -4,7 +4,7 @@ tipo: "fe"
 dominio: "fiscal"
 titulo: "FE-INCR-LALUR PR 2 — M410 + fechar trimestre + diagnóstico na tela"
 estado: "done"
-estado_detalhe: "Crescimento do X4. Detalhe granular do item 13 do BRIEF (M410, fechar/reabrir trimestre, diagnóstico) em PLANO-ONDA1-FE-2026-09-28 §4; forks F-FE-L2-1/2 → a decididos 28/09 sob delegação. Nasce tipado pelo contrato gerado (sequência mestre passo 5). MERGEADO #433 `8351c15c` (29/09, itens 1–12; substitui o #431, fechado por branch apagada); lacuna L1: a listagem de movimentos não devolve `processos`, então a edição não envia M415 (só a criação) — decisão do dono"
+estado_detalhe: "Crescimento do X4. Detalhe granular do item 13 do BRIEF (M410, fechar/reabrir trimestre, diagnóstico) em FE-ONDA1-brief-2026-09-28 §4; forks F-FE-L2-1/2 → a decididos 28/09 sob delegação. Nasce tipado pelo contrato gerado (sequência mestre passo 5). MERGEADO #433 `8351c15c` (29/09, itens 1–12; substitui o #431, fechado por branch apagada); lacuna L1: a listagem de movimentos não devolve `processos`, então a edição não envia M415 (só a criação) — decisão do dono"
 depende_de: ["[[X4]]"]
 prs: ["#433"]
 autorizacao: "dono, chat, 2026-09-28: \"Planeja com granularidade\" + \"pode decidir tudo\" (forks decididos sob delegação — D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE) — plano e forks; EXECUTA: \"Me da o prompt para a proxima sessão que vai fazer o 1 a 4 que destrava, cria pr e mergeia esse aqui\" (lançamento da sessão de execução, passos 5–9) + \"Pode criar pr e comittar\""
@@ -13,7 +13,7 @@ atualizado: "2026-09-28"
 ---
 # FE-INCR-LALUR-PR2 — FE-INCR-LALUR PR 2 — M410 + fechar trimestre + diagnóstico na tela
 
-**Estado:** `done` — Crescimento do X4. Detalhe granular do item 13 do BRIEF (M410, fechar/reabrir trimestre, diagnóstico) em PLANO-ONDA1-FE-2026-09-28 §4; forks F-FE-L2-1/2 → a decididos 28/09 sob delegação. Nasce tipado pelo contrato gerado (sequência mestre passo 5). MERGEADO #433 `8351c15c` (29/09, itens 1–12; substitui o #431, fechado por branch apagada); lacuna L1: a listagem de movimentos não devolve `processos`, então a edição não envia M415 (só a criação) — decisão do dono  
+**Estado:** `done` — Crescimento do X4. Detalhe granular do item 13 do BRIEF (M410, fechar/reabrir trimestre, diagnóstico) em FE-ONDA1-brief-2026-09-28 §4; forks F-FE-L2-1/2 → a decididos 28/09 sob delegação. Nasce tipado pelo contrato gerado (sequência mestre passo 5). MERGEADO #433 `8351c15c` (29/09, itens 1–12; substitui o #431, fechado por branch apagada); lacuna L1: a listagem de movimentos não devolve `processos`, então a edição não envia M415 (só a criação) — decisão do dono  
 **Autorização:** dono, chat, 2026-09-28: "Planeja com granularidade" + "pode decidir tudo" (forks decididos sob delegação — D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE) — plano e forks; EXECUTA: "Me da o prompt para a proxima sessão que vai fazer o 1 a 4 que destrava, cria pr e mergeia esse aqui" (lançamento da sessão de execução, passos 5–9) + "Pode criar pr e comittar"  
 **PRs:** #433  
 **Depende de:** [[X4]]  
@@ -23,8 +23,8 @@ atualizado: "2026-09-28"
 ## Docs
 
 - [`docs/accounting/FE-INCR-LALUR-brief.md`](../../accounting/FE-INCR-LALUR-brief.md)
-- [`docs/accounting/PLANO-ONDA1-FE-2026-09-28.md`](../../accounting/PLANO-ONDA1-FE-2026-09-28.md) — plano granular da Onda 1 de FE (28/09)
-- [`docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md`](../../accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md) — sequência mestre (§4) e contrato gerado
+- [`docs/accounting/FE-ONDA1-brief-2026-09-28.md`](../../accounting/FE-ONDA1-brief-2026-09-28.md) — plano granular da Onda 1 de FE (28/09)
+- [`docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md`](../../accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md) — sequência mestre (§4) e contrato gerado
 - Decisão: [[D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE]]
 
 ## Evidência

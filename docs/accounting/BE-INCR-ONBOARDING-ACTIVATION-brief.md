@@ -5,7 +5,7 @@
 > **RATIFICAÇÃO 2026-10-13:** F-I4-4 → (a) e F-I4-5 → (b) ([D-2026-10-13-QUESTIONARIO-BRIEFS-PRONTOS](../plano/decisoes/D-2026-10-13-QUESTIONARIO-BRIEFS-PRONTOS.md)). Nenhum fork deste BRIEF segue pendente. Não é 'executa'.
 
 > Produzido em `sessao-planejamento`, 2026-09-29, sobre `origin/main` `9dd690b3`. Nós [I4](../plano/nos/I4.md) e
-> [I5](../plano/nos/I5.md) do [plano em grafo](ONBOARDING-WIZARD-plano-grafo-brief.md) (§ I4 e I5, linhas 185-221).
+> [I5](../plano/nos/I5.md) do [plano em grafo](ONBOARDING-WIZARD-grafo-brief.md) (§ I4 e I5, linhas 185-221).
 >
 > **Forks ratificados (dono, 2026-09-29, *"Ratificar as recomendações"*, decisão 13 de
 > `D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE`):** F-I4-1 → **(a)** · F-I4-2 → **(b)** · F-I4-3 → **(a)** ·

@@ -15,7 +15,7 @@
 
 > **Pedido do dono** (chat, 2026-10-28): *"Faz o fold dos achados da fila de pesquisa de 27/10 (blocos 1 a 6) no vault e
 > nos BRIEFs, junto com os 7 dossiês, num PR sem merge."* Escopo: este BRIEF e a nota do nó. **Só fato de fonte oficial:
-> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: [[PESQUISA-FILA-2026-10-27]].
+> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: saiu do vault (`docs/plano/REMOVIDOS-2026-12-02.md`); o dossiê em `pesquisas-legais/fila-2026-10-27-*` tem o detalhe.
 
 1. **`cClassTrib` do salão e da clínica (P-IBS-2, 1ª parte; item 3): conferido na tabela oficial.** A tabela está no
    Portal da Conformidade Fácil, do SVRS, com a carga de 05/10/2026, que já traz as linhas da v1.70 (dossiê

@@ -9,7 +9,7 @@
 ## 0. Formulário
 
 - **Item a planejar:** W5. O texto de origem está no plano em grafo de 07/09,
-  [`ONBOARDING-WIZARD-plano-grafo-brief.md`](ONBOARDING-WIZARD-plano-grafo-brief.md) §2 "W5" (l. 349–360) e §3 (l. 424–425).
+  [`ONBOARDING-WIZARD-grafo-brief.md`](ONBOARDING-WIZARD-grafo-brief.md) §2 "W5" (l. 349–360) e §3 (l. 424–425).
   O nó foi criado `planned` pela decisão 12/18 de [[D-2026-09-29-ENTREVISTA-ONDAS-E-1O-CLIENTE]].
 - **Autorização:** *"Autorizo planejar o BRIEF do W5 — sessao-planejamento, sem código, sem 'executa'"* (dono, chat,
   2026-10-15). Ela cobre exatamente o BRIEF do W5. O escopo foi ampliado **pelo próprio dono**, no questionário desta

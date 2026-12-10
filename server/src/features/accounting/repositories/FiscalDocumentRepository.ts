@@ -124,17 +124,40 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
     return (r._sum.vServCents ?? 0n) - (r._sum.vDescIncondCents ?? 0n);
   }
 
-  public async listPending(olderThan: Date, opts: { limit?: number; now?: Date } = {}, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]> {
+  public async listPending(
+    olderThan: Date,
+    opts: { limit?: number; now?: Date; rearme?: { aposMs: number; idadeMaxMs: number } } = {},
+    tx?: Prisma.TransactionClient,
+  ): Promise<FiscalDocument[]> {
     const now = opts.now ?? new Date();
+    // P1.1: o abandonado volta uma vez por ciclo (`aposMs`), enquanto jovem (`createdAt > now − idadeMaxMs`); o complemento (idade >= teto)
+    // é de `listAbandonoDefinitivo`. `nextPollAt` vale para todos: o re-armado que o adiamento por transporte empurrou não volta antes.
+    const rearmado: Prisma.FiscalDocumentWhereInput[] = opts.rearme
+      ? [{ pollGaveUpAt: { lte: new Date(now.getTime() - opts.rearme.aposMs) }, createdAt: { gt: new Date(now.getTime() - opts.rearme.idadeMaxMs) } }]
+      : [];
     return this.db(tx).fiscalDocument.findMany({
       where: {
         status: { in: ['SENT', 'PROCESSING'] },
         deletedAt: null,
         updatedAt: { lt: olderThan },
-        // Onda 4 / 4.1: o documento em backoff ou abandonado pelo job não volta à fila; o manual nunca é consultado.
-        pollGaveUpAt: null,
+        // Onda 4 / 4.1: o documento em backoff não volta à fila; o manual nunca é consultado.
         partner: { not: 'manual' },
-        OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }],
+        AND: [{ OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }] }, { OR: [{ pollGaveUpAt: null }, ...rearmado] }],
+      },
+      orderBy: [{ updatedAt: 'asc' }],
+      ...(opts.limit !== undefined ? { take: opts.limit } : {}),
+    });
+  }
+
+  public async listAbandonoDefinitivo(now: Date, opts: { idadeMaxMs: number; limit?: number }, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]> {
+    return this.db(tx).fiscalDocument.findMany({
+      where: {
+        status: { in: ['SENT', 'PROCESSING'] }, // nota terminal não alerta (lacuna 153d)
+        deletedAt: null,
+        partner: { not: 'manual' },
+        pollGaveUpAt: { not: null },
+        pollAlertedAt: null,
+        createdAt: { lte: new Date(now.getTime() - opts.idadeMaxMs) },
       },
       orderBy: [{ updatedAt: 'asc' }],
       ...(opts.limit !== undefined ? { take: opts.limit } : {}),
@@ -156,7 +179,7 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
         ...accountingScopeWhere(scope),
         deletedAt: null,
         status: { in: [...guard.statusIn] },
-        ...(guard.pollGaveUpAt === null ? { pollGaveUpAt: null } : {}),
+        ...(guard.pollGaveUpAt !== undefined ? { pollGaveUpAt: guard.pollGaveUpAt } : {}),
         ...(guard.pollAlertedAt === null ? { pollAlertedAt: null } : {}),
         ...(guard.hasPollLastError ? { pollLastError: { not: null } } : {}),
         ...(guard.pollAttempts !== undefined ? { pollAttempts: guard.pollAttempts } : {}),
@@ -207,7 +230,8 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
     return this.db(tx).fiscalDocument.findMany({
       where: {
         kind: 'NFCE',
-        status: { in: ['CONTINGENCY', 'SENT', 'PROCESSING', 'REJECTED', 'PENDING_SIGNATURE'] },
+        // DENIED (BE-INCR-DFE-DENIED-SUBSTITUIVEL item 6): a denegada NÃO foi autorizada — segue no alerta até a substituta autorizar (F-DEN-3 a).
+        status: { in: ['CONTINGENCY', 'SENT', 'PROCESSING', 'REJECTED', 'PENDING_SIGNATURE', 'DENIED'] },
         deletedAt: null,
         // Revisão J: a janela é a da TENTATIVA de contingência (o documento pode ser antigo e cair em contingência hoje,
         // no reenvio da rejeitada ou da que esperava a assinatura).

@@ -1,4 +1,12 @@
+---
+tipo: "registro"
+natureza: "perguntas ao dono"
+titulo: "Questionário do dono — F5 PR-2/PR-3 (Mercado Pago), 10/10/2026"
+---
 # Questionário do dono — F5 PR-2/PR-3 (Mercado Pago), 10/10/2026
+
+> 📎 **REGISTRO DE PERGUNTAS AO DONO — NÃO É PLANO** (classificado em 2026-12-02). Perguntas feitas ao dono em 10/10 sobre o F5 PR-2/PR-3 (Mercado Pago). As respostas vivem em [[D-2026-10-10-F5-PR2-FORKS]].
+> O plano único é `docs/plano/` ([[README]]); o estado manda no frontmatter do nó.
 
 O agente de execução parou na fase 1 sem escrever código: o BRIEF tem lacunas que decidem o núcleo do PR-2.
 Os itens abaixo foram conferidos no código, no SDK oficial `mercadopago@3.6.1` e na doc do MP.

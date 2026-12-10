@@ -29,7 +29,7 @@ sequenciou **depois** da extração do `attachSourceDocument` (F-D2).
 
 | Campo | Conteúdo |
 |---|---|
-| Item | **NF-e (ingestão fiscal)** — item **11** da fila §5.1 do [ACCOUNTING-MASTER-MAP.md](ACCOUNTING-MASTER-MAP.md) |
+| Item | **NF-e (ingestão fiscal)** — item **11** da fila §5.1 do ACCOUNTING-MASTER-MAP.md (removido em 2026-12-02) |
 | Autorização | [ADR-INCR-NFE](../adr/ADR-INCR-NFE-fiscal-ingestion.md) **RATIFICADO fork-a-fork pelo dono em 2026-07-20** (PR #131); re-priorizado pelo dono na mesma data como "próximo incremento sequenciado logo APÓS o estoque" |
 | Autorização do **resíduo** aqui tratado | Commit `db1a227f` (2026-08-28), corpo: *"Item 11 da fila, **metade não-destrutiva** […] A branch **NÃO** foi apagada — apagar é a parte irreversível e **espera o carimbo do ADR-P2**."* |
 | Cobertura | A autorização cobre **exatamente** este item. A metade não-destrutiva já foi executada (spec + smoke-gate transportados). **A metade destrutiva — apagar a branch — é o que este BRIEF formula e NÃO decide.** |
@@ -44,7 +44,7 @@ planejamento (regra 4 do formulário).
 - [SMOKE-MIGRATION-GATE-INCR-NFE.md](SMOKE-MIGRATION-GATE-INCR-NFE.md) (`afdab682`) — transporte **fiel**
   verificado por `diff` contra a versão da branch: **conteúdo íntegro**, só um parágrafo de proveniência
   acrescido.
-- [BE-INCR-NFE-impl-plan.md](BE-INCR-NFE-impl-plan.md), [BE-INCR-NFE-integration-plan.md](BE-INCR-NFE-integration-plan.md),
+- BE-INCR-NFE-impl-plan.md (removido em 2026-12-02), BE-INCR-NFE-integration-plan.md (removido em 2026-12-02),
   [BE-INCR-NFE-layout-transcription.md](BE-INCR-NFE-layout-transcription.md).
 - Árvore da branch via `git show claude/nfe-fase-b:<caminho>` (leitura, nunca checkout).
 - `origin/main` re-fetchado nesta passada antes de qualquer medida.
@@ -440,7 +440,7 @@ fork-a-fork, e estão registradas com quem decidiu, quando, e contra qual recome
 
 **Escritas que esta sessão fez, todas autorizadas na entrevista:** este BRIEF ·
 [BE-INCR-NFE-fixtures-README.md](BE-INCR-NFE-fixtures-README.md) (transporte) · tag
-`nfe-fase-b-preserved` (local + `origin`) · fold do [master map](ACCOUNTING-MASTER-MAP.md).
+`nfe-fase-b-preserved` (local + `origin`) · fold do master map (removido em 2026-12-02).
 
 ---
 

@@ -35,7 +35,7 @@ const RESTRICTED = {
     group: ['**/api/api-client'],
     message:
       'Service layer (contrato §3): só lib/services importa apiClient. ' +
-      'Componentes/hooks chamam um *.service.ts — criar/usar um service aqui.',
+      'O hook chama um *.service.ts; página e componente recebem do hook — criar/usar um service aqui.',
   },
   recharts: {
     group: ['recharts'],
@@ -58,7 +58,7 @@ const RESTRICTED = {
 };
 
 /**
- * R2b — `fetch()` cru fora da service layer (contrato §3: componentes/hooks chamam
+ * R2b — `fetch()` cru fora da service layer (contrato §3: o hook chama
  * lib/services/*.service.ts, "nunca fetch/apiClient direto"). Ponto cego declarado do
  * dependency-cruiser (ADR-ARCH-BOUNDARIES §2): `fetch` é global, não import, então só o
  * lint o enxerga. Cobre as três formas de alcançar o global: `fetch(`, `window.fetch(` e
@@ -66,8 +66,8 @@ const RESTRICTED = {
  * lib/** é infraestrutura e fica fora (lib/services e lib/api SÃO o lugar do fetch).
  */
 const FETCH_MESSAGE =
-  'Service layer (contrato §3): fetch() só em lib/services. Componentes/hooks/páginas chamam um ' +
-  '*.service.ts (apiClient, ou multipart.ts para upload/download) — criar/usar um service aqui.';
+  'Service layer (contrato §3): fetch() só em lib/services. O hook chama um *.service.ts (apiClient, ou ' +
+  'multipart.ts para upload/download); página e componente recebem do hook — criar/usar um service aqui.';
 const RAW_FETCH = {
   'no-restricted-globals': ['error', { name: 'fetch', message: FETCH_MESSAGE }],
   'no-restricted-properties': [
