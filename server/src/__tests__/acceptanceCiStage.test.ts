@@ -76,7 +76,7 @@ describe('estágio explícito de aceitação (Jest + CI)', () => {
 
     const aggregatorJob = jobBlock('server');
     expect(aggregatorJob).toMatch(
-      /^\s+needs:\s*\[changes,\s*server-static,\s*server-tests,\s*acceptance,\s*server-coverage,\s*sast\]\s*$/m,
+      /^\s+needs:\s*\[doc-only,\s*server-static,\s*server-tests,\s*acceptance,\s*server-coverage,\s*sast\]\s*$/m,
     );
   });
 });
