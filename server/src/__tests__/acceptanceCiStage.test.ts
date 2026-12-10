@@ -80,3 +80,23 @@ describe('estágio explícito de aceitação (Jest + CI)', () => {
     );
   });
 });
+
+describe('faixa protegida do fast-track doc-only (ci.yml)', () => {
+  const blocked = new RegExp(ciYaml.match(/BLOCKED_RE='([^']+)'/)![1]!);
+
+  it.each([
+    'AGENTS.md',
+    'server/AGENTS.md',
+    'REVIEW.md',
+    'governance/regra.md',
+    'docs/operating-manual/FILA-DE-PR-DOCS.md',
+    'docs/observability/ALERTAS.md',
+  ])('%s não entra em auto-merge', (file) => {
+    expect(blocked.test(file)).toBe(true);
+  });
+
+  it('documento comum continua elegível, e arquivo que não é .md nunca é', () => {
+    expect(blocked.test('docs/plano/nos/EXEMPLO.md')).toBe(false);
+    expect(ciYaml).toContain('[ -z "${NON_DOC}${NON_MD}${BLOCKED}${REMOVED}" ]');
+  });
+});

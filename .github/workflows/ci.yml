@@ -89,7 +89,7 @@ jobs:
           printf '%s\n' "${FILES}"
 
           # Faixa excluída do fast-track (Opção A + CODEOWNERS + specs/fixtures lidas por testes).
-          BLOCKED_RE='^(\.claude/|\.github/|scripts/|pesquisas-legais/|docs/accounting/fontes-oficiais/|docs/plano/(decisoes|gates|trilhos|rejeitadas)/|docs/adr/|server/prisma/|server/src/features/accounting/|server/src/features/accountingBinding/|server/src/features/legalParameters/|(.*/)?CLAUDE\.md$|docs/architecture/lint-layer-gate\.md$)'
+          BLOCKED_RE='^(\.claude/|\.github/|scripts/|pesquisas-legais/|docs/accounting/fontes-oficiais/|docs/plano/(decisoes|gates|trilhos|rejeitadas)/|docs/adr/|server/prisma/|server/src/features/accounting/|server/src/features/accountingBinding/|server/src/features/legalParameters/|(.*/)?CLAUDE\.md$|docs/architecture/lint-layer-gate\.md$|(.*/)?(AGENTS|REVIEW)\.md$|governance/|docs/operating-manual/|docs/observability/ALERTAS\.md$)'
 
           # Mesma faixa da régua de merge (`scripts/classe-risco.mjs`, lista VERMELHO): caminho vermelho para a
           # régua não é "só documento", mesmo em `.md` (ex.: README em `server/src/features/dp/`). Falha da
@@ -108,7 +108,7 @@ jobs:
 
           # Remoção (inclui a origem de uma renomeação) nunca é doc-only: o `skill-audit` (SG-027) confere que os links
           # de `SKILL.md` para `docs/**` e `*.md` existem, e esse job só roda com `doc_only != 'true'`.
-          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${BLOCKED}${REMOVED}" ] && [ "${CLASSE}" = "verde" ]; then
+          if [ -n "${FILES}" ] && [ -z "${NON_DOC}${NON_MD}${BLOCKED}${REMOVED}" ] && [ "${CLASSE}" = "verde" ]; then
             echo "Doc-only elegível (Opção A) — jobs pesados pulados; auto-merge liberado após governance-presence."
             echo "doc_only=true" >> "$GITHUB_OUTPUT"
             echo "code=false" >> "$GITHUB_OUTPUT"
@@ -826,7 +826,14 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          STATE=$(gh pr view "${PR_NUMBER}" --json mergeStateStatus,autoMergeRequest)
+          STATE=$(gh pr view "${PR_NUMBER}" --json mergeStateStatus,autoMergeRequest,labels,title,body)
+          # Mesma trava do `scripts/merge-listener.mjs`: rótulo `nao-mergear` ou "não mergear" no título/descrição.
+          # Lê o PR ao vivo: rótulo e texto mudam sem push, e o payload do evento fica velho.
+          TRAVADO=$(printf '%s' "${STATE}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log((d.labels || []).some((l) => /^n[ãa]o-mergear$/.test(l.name)) || /n[ãa]o mergear/i.test(d.title + ' ' + d.body));")
+          if [ "${TRAVADO}" = "true" ]; then
+            echo "PR #${PR_NUMBER} pede para não mergear: auto-merge não ligado."
+            exit 0
+          fi
           ALREADY=$(printf '%s' "${STATE}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.autoMergeRequest ? 'true' : 'false');")
           STATUS=$(printf '%s' "${STATE}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.mergeStateStatus || '');")
           if [ "${ALREADY}" = "true" ]; then
