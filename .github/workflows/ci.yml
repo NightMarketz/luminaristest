@@ -822,7 +822,7 @@ jobs:
             BASE_REF="${GITHUB_BASE_REF}"
           fi
           git fetch --no-tags origin "refs/heads/${BASE_REF}"
-          node harness/gates/diff-coverage.mjs --base FETCH_HEAD --server coverage-shards
+          node harness/gates/diff-coverage.mjs --base FETCH_HEAD --server coverage-shards --shards 8
 
   # Teste novo rodado 3 vezes com semente e relógio fixos (item 8). Sem teste novo, não instala nada.
   harness-teste-novo:
