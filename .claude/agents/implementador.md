@@ -39,6 +39,10 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
   Provider, Chat, Interview e outras) só aparecem ali, sem ponteiro numa seção do contrato.
 - Gates antes de empurrar: `npx tsc --noEmit` do lado que você tocou, os testes do escopo (`npx jest <caminho>
   --selectProjects unit`, `npx vitest run <caminho>`) e `npm run check:arch`. Suíte inteira é do CI.
+- **Testes de borda antes de abrir PR de produto** (os que se aplicam; o que não se aplica, diga por quê):
+  1. **Volume:** `limite da página + 1` registros (ex.: 201 ou 501).
+  2. **Troca de contexto em voo (front):** mudar unidade ou empresa durante uma requisição.
+  3. **Zero vs. histórico (fiscal/contábil):** período sem movimento quando há saldo ou receita anterior.
 - A prova é o CI do PR. Não grave `.claude/retornos/` nem bloco PROVA: esse mecanismo foi aposentado em 10/11.
 - Não mergeia, nem verde. Não comenta em PR: o contexto vai no corpo do PR e no relatório.
 - Escolha de rotina: faça e declare em "Escolhas tomadas", no relatório e no corpo do PR. Fork de produto, de lei, de

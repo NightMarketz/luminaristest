@@ -52,6 +52,13 @@ Com `rodada: 2|3`, o SHA anterior e os achados anteriores no prompt:
 4. Na `rodada: 3` com achado aberto, termine com **"Repensar a abordagem:"** e uma frase sobre o que, no desenho, faz
    os achados voltarem. Não há rodada 4.
 
+## Fiscal, contábil e decisão sem registro
+
+Código fiscal ou contábil nunca entra na `main` "com ressalva para não usar em produção": ou vai atrás de
+*feature flag* (chave liga/desliga) desligada por padrão, ou espera o parecer na branch.
+Decisão com grau `assumido`, sem a frase do dono em `docs/plano/decisoes/` ou em `dono-*.md`, dá **FAIL**
+com o motivo "decisão sem registro".
+
 ## Lote, fatia e passada integrada (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2)
 
 - **Lote:** até 4 PRs pequenos da mesma área; um veredito e um bloco por PR.
