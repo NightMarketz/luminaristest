@@ -600,7 +600,8 @@ test('paridade com o glob canônico e com o test-scope-guard', async () => {
   const listas = [[], ['--selectProjects', 'unit'], ['--selectProjects', 'unit', 'src/a'], ['src/a', '--selectProjects', 'unit'],
     ['--selectProjects=unit', 'src/a'], ['--runInBand'], ['src/a'], ['--onlyChanged'], ['--changedSince=main'],
     ['-t', 'nome'], ['-t', 'nome', 'src/a'], ['run'], ['run', 'src/a'], ['related', 'src/a'], ['--changed'],
-    ['-c', 'jest.config.js'], ['--listTests'], ['watch'], ['--help'], ['--maxWorkers', '2'], ['--coverage']];
+    ['-c', 'jest.config.js'], ['--listTests'], ['watch'], ['--help'], ['--maxWorkers', '2'], ['--coverage'],
+    ['src/a', '--selectProjects', 'unit', 'acceptance'], ['--selectProjects', 'unit', 'acceptance', '--listTests']];
   for (const runner of ['jest', 'vitest'] as const) {
     for (const args of listas) {
       assert.equal(hook.testeSemEscopo(runner, args), decide({ runner, args, env: {} }) !== null, `${runner} ${args.join(' ')}`);

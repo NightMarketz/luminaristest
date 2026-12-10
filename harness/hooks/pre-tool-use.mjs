@@ -1006,7 +1006,7 @@ const COM_VALOR_TESTE = new Set(['--selectProjects', '--maxWorkers', '-w', '--sh
   '--config', '--reporters', '--reporter', '--testTimeout', '--outputFile', '--cacheDirectory', '--coverageReporters',
   '--coverageThreshold', '--testPathIgnorePatterns', '--seed', '--rootDir', '--root', '--dir', '--project',
   '--environment', '--pool', '--maxConcurrency', '--bail', '--workspace', '--prefix']);
-const NAO_CAMINHO = new Set(['unit', 'integration', 'run', 'watch', 'dev', 'related', 'list']);
+const NAO_CAMINHO = new Set(['unit', 'integration', 'acceptance', 'run', 'watch', 'dev', 'related', 'list']);
 
 const temEscopo = (args, flags) => args.some((a) => flags.some((f) => a === f || a.startsWith(`${f}=`)))
   || args.some((a, i) => !a.startsWith('-') && !COM_VALOR_TESTE.has(args[i - 1]) && !NAO_CAMINHO.has(a));
