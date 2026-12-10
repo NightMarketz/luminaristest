@@ -35,7 +35,7 @@
       "severity": "high",
       "emitters": ["server/src/jobs/AccountingSyncScheduler.ts", "server/src/jobs/accountingSyncReconcileCli.ts"],
       "trigger": "Passada de reconciliação contábil encerra com blocked > 0, failed > 0 ou pendingWriteFailed > 0.",
-      "expectedAction": "Inspecionar logs de contexto failed/blocked, corrigir dado de origem (unidade ou valor) e reexecutar npm run accounting:reconcile (docs/runbooks/accounting-sync-reconciliation.md).",
+      "expectedAction": "Inspecionar logs de contexto failed/blocked, corrigir dado de origem (unidade ou valor) e reexecutar docker compose exec server node dist/jobs/accountingSyncReconcileCli.js (docs/runbooks/accounting-sync-reconciliation.md).",
       "autoHealEligible": false
     },
     {
@@ -47,7 +47,7 @@
       "severity": "critical",
       "emitters": ["server/src/jobs/AccountingSyncScheduler.ts"],
       "trigger": "Exceção não tratada lançada durante runOnce() do AccountingSyncScheduler.",
-      "expectedAction": "Ler npm run logs:errors (errors-YYYY-MM-DD.ndjson), verificar saúde do SQLite (/data/dev.db) e reexecutar npm run accounting:reconcile após normalização.",
+      "expectedAction": "Ler docker compose logs server (docs/observability/ALERTAS.md §1.1), verificar saúde do SQLite (/data/dev.db) e reexecutar docker compose exec server node dist/jobs/accountingSyncReconcileCli.js após normalização.",
       "autoHealEligible": false
     },
     {
@@ -185,7 +185,7 @@
       "severity": "critical",
       "emitters": ["server/src/server.ts"],
       "trigger": "Exceção não capturada no processo Node.js (process.on('uncaughtException')), seguida de gracefulShutdown com exitCode=1. Promise rejeitada sem tratamento (unhandledRejection) não dispara este alerta: o servidor só registra process.unhandled_rejection no log e continua.",
-      "expectedAction": "Ler imediatamente errors-YYYY-MM-DD.ndjson, confirmar reinício do container (restart: unless-stopped) e, se introduzido por deploy recente, avaliar rollback ao backup pré-migração (RUNBOOK-M2-DEPLOY-SMOKE.md).",
+      "expectedAction": "Ler imediatamente docker compose logs server (docs/observability/ALERTAS.md §1.1), confirmar reinício do container (restart: unless-stopped) e, se introduzido por deploy recente, avaliar rollback ao backup pré-migração (RUNBOOK-M2-DEPLOY-SMOKE.md).",
       "autoHealEligible": false
     },
     {
@@ -197,7 +197,7 @@
       "severity": "warning",
       "emitters": ["server/src/jobs/VecOrphanSweepScheduler.ts"],
       "trigger": "Exceção na varredura diária de vetores órfãos no arquivo SQLite vec0 (VECTOR_DB_PATH).",
-      "expectedAction": "Verificar integridade/permissão de escrita de /data/vectors.db; se necessário, executar npm run rag:reindex em janela controlada.",
+      "expectedAction": "Verificar integridade/permissão de escrita de /data/vectors.db; se necessário, executar docker compose exec server node dist/jobs/ragReindexCli.js em janela controlada.",
       "autoHealEligible": false
     },
     {
