@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { projetoDoServer } from '../gates/teste-novo-3x.mjs';
 import { MANIFESTOS, Saida, docker, exigirDocker, lerRepo, listarDoGit, montagem, montarPalco, naVagaPesada, rodarComoScript } from './comum.mjs';
 
 const USO = 'uso: node harness/sandbox/red-team.mjs <arquivo em __adversarial__>... [--raiz <dir>]';
@@ -28,10 +29,10 @@ export function comandoDeTeste(workspace, arquivos) {
     if (arquivos.some((a) => !/(^|\/)__tests__\/.*\.(test|spec)\.ts$/.test(a))) {
       throw new Saida(2, 'no server o teste fica em __adversarial__/__tests__/<nome>.test.ts: fora de __tests__/ o jest não o acha');
     }
-    const integracao = arquivos.filter((a) => /\.integration\.test\./.test(a)).length;
-    if (integracao > 0 && integracao < arquivos.length) throw new Saida(2, 'no server, rode unidade e integração em chamadas separadas');
+    const [projeto, ...outros] = new Set(arquivos.map(projetoDoServer));
+    if (outros.length > 0) throw new Saida(2, 'no server, rode unidade, integração e aceite em chamadas separadas');
     // os caminhos vêm antes de `--selectProjects`: depois dela o jest os lê como nome de projeto e roda tudo
-    return ['npx', 'jest', ...arquivos, '--selectProjects', ...(integracao ? ['integration', '--runInBand'] : ['unit'])];
+    return ['npx', 'jest', ...arquivos, '--selectProjects', projeto, ...(projeto === 'unit' ? [] : ['--runInBand'])];
   }
   throw new Saida(2, `sem comando de teste para o workspace ${workspace}`);
 }

@@ -109,6 +109,10 @@ test('red-team: o comando de cada workspace, com o caminho antes de --selectProj
   assert.deepEqual(redTeam.comandoDeTeste('server', [unidade!]), ['npx', 'jest', unidade, '--selectProjects', 'unit']);
   assert.deepEqual(redTeam.comandoDeTeste('server', [integracao!]),
     ['npx', 'jest', integracao, '--selectProjects', 'integration', '--runInBand']);
+  for (const aceite of ['src/__adversarial__/__tests__/a.acceptance.test.ts', 'src/__adversarial__/__tests__/a.e2e.integration.test.ts']) {
+    assert.deepEqual(redTeam.comandoDeTeste('server', [aceite]), ['npx', 'jest', aceite, '--selectProjects', 'acceptance', '--runInBand']);
+    assert.throws(() => redTeam.comandoDeTeste('server', [integracao!, aceite]), { codigo: 2 });
+  }
   assert.throws(() => redTeam.comandoDeTeste('server', [unidade!, integracao!]), { codigo: 2 });
   assert.throws(() => redTeam.comandoDeTeste('server', ['src/__adversarial__/a.test.ts']), { codigo: 2 });
 });

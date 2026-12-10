@@ -16,10 +16,13 @@ test('cada arquivo de teste cai no runner que o executa', () => {
     'scripts/w.test.mjs',
     'my-app/e2e/fluxo.spec.ts',
     'server/test/solto.test.ts',
+    'server/src/lib/__tests__/a.acceptance.test.ts',
+    'server/src/lib/__tests__/a.e2e.integration.test.ts',
     'server/src/lib/a.ts',
   ]);
   assert.deepEqual(g.unit, ['server/src/lib/__tests__/a.test.ts']);
   assert.deepEqual(g.integration, ['server/src/lib/__tests__/a.integration.test.ts']);
+  assert.deepEqual(g.acceptance, ['server/src/lib/__tests__/a.acceptance.test.ts', 'server/src/lib/__tests__/a.e2e.integration.test.ts']);
   assert.deepEqual(g.front, ['my-app/features/x/__tests__/y.test.tsx']);
   assert.deepEqual(g.node, ['harness/gates/z.test.mjs', 'scripts/w.test.mjs']);
   assert.deepEqual(g.fora, ['my-app/e2e/fluxo.spec.ts', 'server/test/solto.test.ts']);

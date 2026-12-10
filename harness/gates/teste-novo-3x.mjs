@@ -4,7 +4,7 @@
 //   node harness/gates/teste-novo-3x.mjs --base <ref> --listar   só diz o que rodaria (formato de GITHUB_OUTPUT)
 //   node harness/gates/teste-novo-3x.mjs --arquivos <a> <b>…     roda arquivos nomeados
 // Semente: ordem sorteada com SEMENTE no jest e no vitest. Relógio: só o Date é falso, começa em RELOGIO e anda
-// (timers continuam reais), no unit do server e no front. Integração do server leva só a semente (o banco tem relógio
+// (timers continuam reais), no unit do server e no front. Integração e aceite do server levam só a semente (o banco tem relógio
 // próprio) e os testes node (harness/ e scripts/) só as 3 rodadas (o runner não sorteia nem falsifica relógio).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -18,13 +18,19 @@ export const RELOGIO = '2026-06-15T15:00:00.000Z';
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 
+/** Projeto do jest do server que acha o arquivo: espelha os `testMatch` de `server/jest.config.js`. */
+export function projetoDoServer(arquivo) {
+  if (/\.(acceptance|e2e\.integration)\.test\.ts$/.test(arquivo)) return 'acceptance';
+  return arquivo.endsWith('.integration.test.ts') ? 'integration' : 'unit';
+}
+
 /** Separa os arquivos de teste pelo runner que os executa. */
 export function agrupar(arquivos) {
-  const grupos = { unit: [], integration: [], front: [], node: [], fora: [] };
+  const grupos = { unit: [], integration: [], acceptance: [], front: [], node: [], fora: [] };
   for (const a of arquivos) {
     if (!/\.(test|spec)\.[cm]?[jt]sx?$/.test(a)) continue;
     if (/^server\/src\/.*__tests__\/.*\.(test|spec)\.ts$/.test(a)) {
-      grupos[a.endsWith('.integration.test.ts') ? 'integration' : 'unit'].push(a);
+      grupos[projetoDoServer(a)].push(a);
     } else if (/^my-app\/(?!e2e\/).*\.(test|spec)\.tsx?$/.test(a)) grupos.front.push(a);
     else if (/^(harness|scripts)\/.*\.test\.(mjs|ts)$/.test(a)) grupos.node.push(a);
     else grupos.fora.push(a);
@@ -69,7 +75,7 @@ export function rodar(grupos) {
   let ok = true;
   const server = join(RAIZ, 'server');
   const relativo = (lista, pasta) => lista.map((a) => a.slice(pasta.length + 1));
-  if (grupos.unit.length || grupos.integration.length) {
+  if (grupos.unit.length || grupos.integration.length || grupos.acceptance.length) {
     const relogio = barra(fileURLToPath(new URL('./relogio-jest.cjs', import.meta.url)));
     const config = [
       "const base = require('./jest.config.js');",
@@ -78,9 +84,9 @@ export function rodar(grupos) {
       '',
     ].join('\n');
     comConfig(join(server, `.gate-3x.${process.pid}.jest.config.js`), config, (arquivo) => {
-      for (const projeto of ['unit', 'integration']) {
+      for (const projeto of ['unit', 'integration', 'acceptance']) {
         if (!grupos[projeto].length) continue;
-        const extra = projeto === 'integration' ? ['--runInBand', '--forceExit'] : [];
+        const extra = projeto === 'unit' ? [] : ['--runInBand', '--forceExit'];
         const args = [binario('server', 'jest', 'bin/jest.js'), '--config', arquivo, '--randomize', `--seed=${SEMENTE}`, ...extra, '--runTestsByPath', ...relativo(grupos[projeto], 'server'), '--selectProjects', projeto];
         ok = tresVezes(`server ${projeto}`, args, server) && ok;
       }
@@ -118,9 +124,10 @@ function main(argv) {
     return 1;
   }
   const grupos = agrupar(arquivos);
-  const total = grupos.unit.length + grupos.integration.length + grupos.front.length + grupos.node.length;
+  const doServer = grupos.unit.length + grupos.integration.length + grupos.acceptance.length;
+  const total = doServer + grupos.front.length + grupos.node.length;
   if (argv.includes('--listar')) {
-    console.log(`tem=${total > 0}\nserver=${grupos.unit.length + grupos.integration.length > 0}`);
+    console.log(`tem=${total > 0}\nserver=${doServer > 0}`);
     return 0;
   }
   if (grupos.fora.length) console.log(`teste-novo-3x: fora do gate (sem runner conhecido): ${grupos.fora.join(', ')}`);
