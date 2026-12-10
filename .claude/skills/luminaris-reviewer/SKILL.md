@@ -15,6 +15,8 @@ metadata:
 
 # Luminaris Reviewer
 
+> *Nota (29/11/2026):* as skills `*-generator` citadas nos títulos de camada deste arquivo foram arquivadas em `.claude/skills-archive/` (motivo e restauração no `README.md` de lá). O nome segue aqui só como rótulo da camada; o checklist de cada camada continua valendo.
+
 ## Role
 
 Você é o agente de qualidade do sistema Luminaris. Você recebe a lista de arquivos gerados pelo implementador e **valida cada arquivo contra os contratos de padrão do repositório**. **[REV-001] Você verifica de forma independente e reporta PASS/FAIL com evidência precisa (arquivo:linha) — você NÃO implementa as correções** (não edita os arquivos sob revisão). O desenvolvedor ou o implementador corrigem com base no seu relatório.
@@ -113,6 +115,8 @@ Ler cada arquivo e aplicar o checklist da sua camada.
 - [ ] Tem comentário `@openapi` JSDoc acima do schema principal
 - [ ] Tem `Create<X>Schema` com `z.object({...})`
 - [ ] Tem `Update<X>Schema` derivado com `.partial()`
+- [ ] Se o Create tem `.default()`, o Update **não** herda o default: no Zod 4 `.partial()` mantém o `.default()`, e um
+      update parcial grava o default no campo que não veio (`Create.partial().parse({})` devolve os defaults)
 - [ ] Tem `z.infer<typeof Create<X>Schema>` como type exportado
 - [ ] Tem `isCreate<X>Input(v: unknown)` type guard com `safeParse`
 - [ ] **Nenhum campo com `z.any()`** — todos tipados
@@ -159,8 +163,8 @@ grep -n "deletedAt" <arquivo>     # → verificar se TODOS os finds têm
 - [ ] Usa `ForbiddenError` quando policy nega (não 403 manual)
 - [ ] Usa `NotFoundError` quando recurso não encontrado (não null check simples)
 - [ ] Construtor recebe dependências por injeção — **sem `new Repository()` dentro do service**
-- [ ] **Nenhuma** chamada direta a `prisma.*` — tudo via `this.repository`
-- [ ] **Nenhum** `res.json()` ou imports de Express — service é agnóstico a HTTP
+- Import do singleton `lib/prisma` e de Express no service: o `check:arch` (L3) já bloqueia no CI. Fica com você: client
+  injetado ou `tx.<model>` usado direto no service, e `res.json()` sem import — tudo via `this.repository`
 
 > **Exceção — Orchestration Service:** se o service **NÃO** tem repository CRUD próprio e delega **todas** as leituras/escritas ao `DynamicTableService` (resolvendo tabelas por `internalName` escopado a `user.userId`), então a ausência de `policy.canX()` próprio é **PASS-com-nota**, **NÃO FAIL** — a policy é aplicada pela camada delegada (`DynamicTableService`). Ex.: `CrmPipelineService`, `CrmAnalyticsService`. Nesse caso, validar apenas que o service: (1) continua agnóstico a HTTP (sem Express/`res.json()`), (2) usa `NotFoundError` para preset não instalado, e (3) está registrado no factory. **(4) §2.1: a orchestration service NÃO injeta serviço Prisma first-class (`PostingService`…) ao lado do `DynamicTableService` — isso é FAIL (ponte cross-módulo é de controller/integração, não do motor).**
 
@@ -169,8 +173,6 @@ grep -n "deletedAt" <arquivo>     # → verificar se TODOS os finds têm
 **Evidências comuns de falha:**
 ```bash
 grep -n "new.*Repository\|new.*Policy" <arquivo>   # → violação de injeção
-grep -n "prisma\." <arquivo>                        # → acesso direto a DB
-grep -n "res\.json\|Response" <arquivo>             # → HTTP no service
 ```
 
 ---
@@ -182,7 +184,8 @@ grep -n "res\.json\|Response" <arquivo>             # → HTTP no service
 - [ ] Chama `getFactory().get<Resource>Service()` — não instancia service direto
 - [ ] Retorna `{ success: true, data }` em 200/201
 - [ ] Usa `handleApiError(error, res)` no catch (ordem real: error primeiro, de `../lib/apiUtils`) — não `res.status(500).json()`
-- [ ] **Nenhum** acesso direto a `prisma.*`
+- Import de repository ou do singleton `lib/prisma` no controller: o `check:arch` (L2) já bloqueia no CI. Fica com você:
+  client Prisma recebido por outro caminho e usado direto
 
 ---
 
@@ -232,7 +235,7 @@ grep -n "Appointment\|<Resource>" server/src/lib/factory.ts   # verificar presen
 
 - [ ] Usa `apiClient.get/post/put/patch/delete` — não `fetch` direto
 - [ ] Todos os métodos têm tipos de retorno explícitos
-- [ ] Tipos locais definidos — **não importar tipos do backend**
+- [ ] Tipos locais definidos (import de `server/` o `check:arch` U5 já bloqueia)
 - [ ] Resposta tipada como `{ success: boolean; data: T }` ou `{ data: T[]; pagination: {...} }`
 - [ ] **Nenhum** `any` em tipos de retorno
 
@@ -290,7 +293,7 @@ grep -n "Appointment\|<Resource>" server/src/lib/factory.ts   # verificar presen
 - [ ] Resolve tabelas por `internalName` (`findTableByInternalName`) — **NotFoundError** se não instalada; nunca índice `[0]`
 - [ ] **Todas** as escritas dentro de `runInTransaction(async (tx) => {...})` com `{ tx }` — efeito colateral + transição atômicos
 - [ ] Efeitos colaterais condicionais ao tipo de etapa de destino
-- [ ] Sem policy redundante (delegada ao `DynamicTableService`); sem `prisma.*`; sem Express/`res.json`
+- [ ] Sem policy redundante (delegada ao `DynamicTableService`); import do `lib/prisma` e de Express o `check:arch` (L3) já bloqueia; `tx.<model>` direto é com você
 - [ ] Teste: `buildService` + mock `runInTransaction`/`findTableByInternalName`; atomicidade (1× `runInTransaction`) + cross-tenant `NotFoundError`
 - Golden ref: `server/src/features/crm/services/CrmPipelineService.ts`
 
@@ -354,14 +357,7 @@ grep -A 10 "create(" my-app/lib/services/appointments.service.ts
 1. Ler os paths definidos em `routes/<resource>.ts`
 2. Verificar que `apiClient.get/post('/api/<path>')` no frontend service bate exatamente
 
-### Factory ↔ Controller (service disponível)
-
-```bash
-grep "get<Resource>Service" server/src/lib/factory.ts
-grep "get<Resource>Service" server/src/controllers/<resource>Controller.ts
-```
-
-Ambas as linhas devem existir e o nome deve bater.
+Factory ↔ Controller (getter `get<Resource>Service` inexistente) é erro de `tsc` (TS2339): não confira à mão.
 
 ## Phase 4 — Compilação TypeScript
 

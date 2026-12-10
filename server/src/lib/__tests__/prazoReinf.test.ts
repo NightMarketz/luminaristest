@@ -20,6 +20,11 @@ describe('prazoReinfMensal', () => {
     expect(prazoReinfMensal('2028-10', [...BASE, feriado('11-15')])).toBe('2028-11-16');
   });
   it('dezembro vira o ano', () => expect(prazoReinfMensal('2026-12', BASE)).toBe('2027-01-15'));
+  // L-20261201-124235-cafd — Agenda Tributária RFB, dia 18/02/2026: "EFD-Reinf … Janeiro/2026". 15/02 domingo,
+  // 16–17 Carnaval (não é dia de expediente federal — CTN art. 210 p.ú.), quarta de Cinzas é útil.
+  it('Carnaval não é dia útil: 2026-01 ⇒ 2026-02-18', () => expect(prazoReinfMensal('2026-01', BASE)).toBe('2026-02-18'));
+  it('Corpus Christi não é dia útil: 2028-05 ⇒ 15/06/2028 (Páscoa + 60) ⇒ 2028-06-16', () =>
+    expect(prazoReinfMensal('2028-05', BASE)).toBe('2028-06-16'));
   it('competência inválida é bug de quem chamou', () => expect(() => prazoReinfMensal('2026-13', BASE)).toThrow());
 });
 

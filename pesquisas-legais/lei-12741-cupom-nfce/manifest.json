@@ -1,0 +1,66 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 12.741 de 08/12/2012",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2012/lei-12741-2012-12-08.md",
+      "url_final": "https://github.com/ctresb/leis/blob/e33bc65505876c73a657004d6b851ac97beec4fb/federal/leis-ordinarias/2012/lei-12741-2012-12-08.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2012-12-08;12741",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "e33bc65505876c73a657004d6b851ac97beec4fb",
+      "alertas": [],
+      "baixado_em": "2026-12-01T11:10:33-03:00",
+      "sha256": "103976202eaa46665837b129e870b36d9c038030a6d7637e3ee57b4d71f421cc",
+      "arquivo": "docs/D01_lei-12741-2012-12-08.md",
+      "texto": "docs/D01_lei-12741-2012-12-08.txt",
+      "bytes": 6526,
+      "sha256_texto": "4c7055d27d971cd4831a343c20f86a342fb6b23e55fc6313060bb7dc07ed9c84",
+      "captura": {
+        "anterior": {
+          "slug": "emissao-mei-me-por-tipo",
+          "id": "D05",
+          "baixado_em": "2026-10-29T10:29:34-03:00",
+          "sha256_texto": "4c7055d27d971cd4831a343c20f86a342fb6b23e55fc6313060bb7dc07ed9c84"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Decreto nº 8.264 de 05/06/2014",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos/2014/dec-8264-2014-06-05.md",
+      "url_final": "https://github.com/ctresb/leis/blob/39239e708b021186cea3d407a5fc7984f2c725f5/federal/decretos/2014/dec-8264-2014-06-05.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto:2014-06-05;8264",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-10-16",
+      "commit": "39239e708b021186cea3d407a5fc7984f2c725f5",
+      "alertas": [
+        "versao_texto = 'original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-01T11:10:36-03:00",
+      "sha256": "e37a5441aaa3982d632db59b5170e60259103f7db18c65f9df12b58986af8356",
+      "arquivo": "docs/D02_dec-8264-2014-06-05.md",
+      "texto": "docs/D02_dec-8264-2014-06-05.txt",
+      "bytes": 1440,
+      "sha256_texto": "4acb0f3087a8c9ad3bcd856b73ad1c523dad649356a7a2bc67b70aa1067b4dff",
+      "captura": {
+        "anterior": {
+          "slug": "emissao-mei-me-por-tipo",
+          "id": "D06",
+          "baixado_em": "2026-10-29T10:29:35-03:00",
+          "sha256_texto": "4acb0f3087a8c9ad3bcd856b73ad1c523dad649356a7a2bc67b70aa1067b4dff"
+        },
+        "tipo": "IGUAL"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "lei-12741-cupom-nfce",
+  "pergunta": "O cupom da NFC-e precisa informar a carga tributaria (Lei 12.741/2012)? Como o Simples Nacional cumpre?",
+  "criado": "2026-12-01T11:09:08-03:00"
+}

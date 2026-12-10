@@ -6,7 +6,7 @@
 ## 0. Contexto fixo
 
 - **Item:** nó [[W2]] (`docs/plano/nos/W2.md`): "`isCore` real". No plano em grafo de 07/09
-  (`ONBOARDING-WIZARD-plano-grafo-brief.md` §2, "W2"), a lacuna é o achado sup. 2: todas as 17 tabelas nascem
+  (`ONBOARDING-WIZARD-grafo-brief.md` §2, "W2"), a lacuna é o achado sup. 2: todas as 17 tabelas nascem
   `isCore:true` e nada pode ser removido. A nota pede que o F-W2-1 seja reformulado em termos de módulo, pelas
   regras do I8.
 - **Autorização:** *"Autorizo planejar o BRIEF do W2 — sessao-planejamento, sem código, sem 'executa'"* (dono,

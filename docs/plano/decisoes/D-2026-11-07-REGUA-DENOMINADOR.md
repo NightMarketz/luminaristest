@@ -30,7 +30,7 @@ O dono pediu para juntar o que vale de cada uma. Esta nota é o registro dessa j
 | X11 | segue aberto | aberto; fecha com o PR-2 contra o `NullEmissor` | **#1136** |
 | Q3: F6 | `diferidos/`, tipo `diferido` | subnó `deferred` | **pasta e tipo do #1137** (a palavra do dono foi "diferido"), estado `deferred` e as condições de reabertura das duas somadas |
 | D-1 do [[DUVIDAS-INVENTARIO]] e README | não mexeu | marcou como decidido | **#1136** |
-| Proposta com graus V/I/A | [[PROPOSTA-REGUA-REDEFINICAO-2026-11-07]] | — | **#1137**, sem edição |
+| Proposta com graus V/I/A | `PROPOSTA-REGUA-REDEFINICAO-2026-11-07` (removida; [[REMOVIDOS-2026-12-02]]) | — | **#1137**, sem edição |
 
 ## Por que o X10a segue aberto, contra o texto do Q2 (a)
 

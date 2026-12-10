@@ -112,8 +112,12 @@ export interface PollStatePatch {
 export interface PollStateGuard {
   /** O documento ainda está nestes status. */
   statusIn: readonly FiscalDocumentStatus[];
-  /** `null` ⇒ exige `pollGaveUpAt` ainda nulo / `pollAlertedAt` ainda nulo. */
-  pollGaveUpAt?: null;
+  /**
+   * `null` ⇒ exige `pollGaveUpAt` ainda nulo; `Date` ⇒ exige o MESMO instante lido (compare-and-set do #1409: o re-arme manual no meio
+   * do tick vence — a escrita do tick não o desfaz).
+   */
+  pollGaveUpAt?: Date | null;
+  /** `null` ⇒ exige `pollAlertedAt` ainda nulo. */
   pollAlertedAt?: null;
   /** `true` ⇒ exige `pollLastError` ainda preenchido (a falha que originou o alerta). */
   hasPollLastError?: true;
@@ -149,7 +153,10 @@ export interface TransitionData {
   pdfAttachmentId?: string | null;
   sourceDocumentId?: string | null;
   currentAttemptNo?: number;
-  /** rename-on-cancel: `cancelled:<id>:<saleId>` libera o @@unique (memória unique-de-idempotencia-x-soft-delete). */
+  /**
+   * rename-on-cancel: `cancelled:<id>:<saleId>` libera o @@unique (memória unique-de-idempotencia-x-soft-delete). A nota
+   * DENEGADA também renomeia: `denied:<id>:<saleId>` (BE-INCR-DFE-DENIED-SUBSTITUIVEL item 1) — nenhum código decide nada pelo prefixo.
+   */
   saleKey?: string;
   /** BE-INCR-DFE-EVENTOS (item 1) — infNFSe/dhProc [19], gravado no AUTHORIZED. */
   nfseDhProc?: Date | null;
@@ -247,8 +254,21 @@ export interface IFiscalDocumentRepository {
    * SENT|PROCESSING mais velhos que `olderThan` — alvo do job de polling (BRIEF item 27). Sem escopo: o job varre todos.
    * Onda 4 / 4.1: só os DEVIDOS (`nextPollAt` nulo ou `<= now`, sem `pollGaveUpAt`, fora do modo manual, que nunca é
    * consultado), em rodízio por `updatedAt`, até `limit` — o documento que falha sai da vez (backoff) e não ocupa o teto.
+   * Lacunas 3cf5/cf36 (P1.1, dono 25/11): com `opts.rearme`, o documento ABANDONADO volta à fila quando `pollGaveUpAt <= now − aposMs`
+   * e a idade (`createdAt`) é menor que `idadeMaxMs` — e, como todo documento, só se `nextPollAt` permite. Sem `rearme`, o abandonado
+   * nunca volta (comportamento anterior).
    */
-  listPending(olderThan: Date, opts?: { limit?: number; now?: Date }, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]>;
+  listPending(
+    olderThan: Date,
+    opts?: { limit?: number; now?: Date; rearme?: { aposMs: number; idadeMaxMs: number } },
+    tx?: Prisma.TransactionClient,
+  ): Promise<FiscalDocument[]>;
+  /**
+   * Lacunas 3cf5/92c5 (P1.3, F-PD-2 a) — o documento SENT|PROCESSING abandonado (`pollGaveUpAt`) cuja idade (`createdAt`) já
+   * alcançou `idadeMaxMs` (o complemento do re-arme de `listPending`) e que ainda não teve o alerta final (`pollAlertedAt` nulo).
+   * Fora do modo manual, vivo, em rodízio por `updatedAt`, até `limit`. Sem escopo: o job varre todos.
+   */
+  listAbandonoDefinitivo(now: Date, opts: { idadeMaxMs: number; limit?: number }, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]>;
   /**
    * Onda 4 / 4.1 — grava SÓ o controle de retentativa da consulta (nunca o `status`: o resultado da consulta pode ter
    * mudado o documento entre a leitura e esta escrita). Escrever bumpa o `updatedAt`, que é o que manda o documento

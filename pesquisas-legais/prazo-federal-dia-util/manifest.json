@@ -1,0 +1,178 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 5.172 de 25/10/1966",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1966/lei-5172-1966-10-25.md",
+      "url_final": "https://github.com/ctresb/leis/blob/04685ef7689b7028d0dc835e5cde644ad7a2d328/federal/leis-ordinarias/1966/lei-5172-1966-10-25.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1966-10-25;5172",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "04685ef7689b7028d0dc835e5cde644ad7a2d328",
+      "alertas": [],
+      "baixado_em": "2026-12-01T10:41:02-03:00",
+      "sha256": "fe8ef71d4ebe8c0d04d3422ca95853e15291c5c7ca6168cd34ae7b8ee6e3983b",
+      "arquivo": "docs/D01_lei-5172-1966-10-25.md",
+      "texto": "docs/D01_lei-5172-1966-10-25.txt",
+      "bytes": 148085,
+      "sha256_texto": "4c9a86703705688e85cada4149409411b13921ff4505569b0578a20eb9841bee",
+      "captura": {
+        "anterior": {
+          "slug": "ricms-sp-art566-vencimento",
+          "id": "D06",
+          "baixado_em": "2026-11-24T01:21:52-03:00",
+          "sha256_texto": "4c9a86703705688e85cada4149409411b13921ff4505569b0578a20eb9841bee"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 9.430 de 27/12/1996",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1996/lei-9430-1996-12-27.md",
+      "url_final": "https://github.com/ctresb/leis/blob/6c8aa8aa7d6126d14c332df3ab07f956b17f4bf2/federal/leis-ordinarias/1996/lei-9430-1996-12-27.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1996-12-27;9430",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "6c8aa8aa7d6126d14c332df3ab07f956b17f4bf2",
+      "alertas": [],
+      "baixado_em": "2026-12-01T10:41:04-03:00",
+      "sha256": "6e8e20371d0e7796244402441b7e3fc72df83a7bbe640029d4919359a6115bcc",
+      "arquivo": "docs/D02_lei-9430-1996-12-27.md",
+      "texto": "docs/D02_lei-9430-1996-12-27.txt",
+      "bytes": 117629,
+      "sha256_texto": "484dfc5f82cfd701b6ef85be6b5e525d40bede29704b1292e0d3d26219218fbd",
+      "captura": {
+        "anterior": {
+          "slug": "ciclo-fiscal-prazos",
+          "id": "D02",
+          "baixado_em": "2026-11-21T16:05:52-03:00",
+          "sha256_texto": "484dfc5f82cfd701b6ef85be6b5e525d40bede29704b1292e0d3d26219218fbd"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei nº 10.887 de 18/06/2004",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2004/lei-10887-2004-06-18.md",
+      "url_final": "https://github.com/ctresb/leis/blob/ee61f6e360e0f84bcc077910add744eee8bf729b/federal/leis-ordinarias/2004/lei-10887-2004-06-18.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2004-06-18;10887",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "ee61f6e360e0f84bcc077910add744eee8bf729b",
+      "alertas": [],
+      "baixado_em": "2026-12-01T10:45:21-03:00",
+      "sha256": "a169c3432749faf333e68a998cd9c4106cb10daa06f9d70f1686afc5197bcd97",
+      "arquivo": "docs/D03_lei-10887-2004-06-18.md",
+      "texto": "docs/D03_lei-10887-2004-06-18.txt",
+      "bytes": 29967,
+      "sha256_texto": "f325a68767fd97c3ba52331e4e2916b638fa72f516ff9cb55e6b392e8d64ec6d",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Lei nº 11.196 de 21/11/2005",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2005/lei-11196-2005-11-21.md",
+      "url_final": "https://github.com/ctresb/leis/blob/1783bffce7f838dc4e83427466e4dd86e8f1d0c8/federal/leis-ordinarias/2005/lei-11196-2005-11-21.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2005-11-21;11196",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "1783bffce7f838dc4e83427466e4dd86e8f1d0c8",
+      "alertas": [],
+      "baixado_em": "2026-12-01T10:45:26-03:00",
+      "sha256": "de1067f3e6a4801c05376ebfa8276aa4889f42b9c5936601f5d10ed97e0443ba",
+      "arquivo": "docs/D04_lei-11196-2005-11-21.md",
+      "texto": "docs/D04_lei-11196-2005-11-21.txt",
+      "bytes": 196436,
+      "sha256_texto": "ba98f5ece29c9fe0d895e553f228b9b93c38a95feec9d17ffb5d4b9c99c95bee",
+      "captura": {
+        "anterior": {
+          "slug": "parecer-salao-sp-4-pessoas",
+          "id": "D46",
+          "baixado_em": "2026-11-20T19:19:39-03:00",
+          "sha256_texto": "ba98f5ece29c9fe0d895e553f228b9b93c38a95feec9d17ffb5d4b9c99c95bee"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Dia 18/02/2026 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2026/fevereiro/dia-18-02-2026",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2026/fevereiro/dia-18-02-2026",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:00:22-03:00",
+      "sha256": "3108cb3250130d4485090402c2587c47f2472204bd25530988dd36a5db0481d3",
+      "arquivo": "docs/D05_dia-18-02-2026.html",
+      "texto": "docs/D05_dia-18-02-2026.txt",
+      "bytes": 211212,
+      "sha256_texto": "ba3c13639c712af7e41d0dd05ed66b912f11a6973e3d03db3171da914523b015",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D06",
+      "titulo": "Dia 06/04/2026 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2026/abril/dia-06-04-2026",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2026/abril/dia-06-04-2026",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:00:23-03:00",
+      "sha256": "239ea4af18c5ba2fc89a53f8ff7ff3c2b5f956b5b8e407e603f9504d5ca936c7",
+      "arquivo": "docs/D06_dia-06-04-2026.html",
+      "texto": "docs/D06_dia-06-04-2026.txt",
+      "bytes": 221950,
+      "sha256_texto": "f97df00daa604bf2495a034ece17ab39e19242392565f2c5ef489bdebf0e3e59",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D07",
+      "titulo": "Dia 30/12/2025 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2025/dezembro/dia-30-12-2025",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2025/dezembro/dia-30-12-2025",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:00:37-03:00",
+      "sha256": "d852308e1f6c95fce78399648196ba5971d7c512f468a7c5ba9a0dfe7b192ffa",
+      "arquivo": "docs/D07_dia-30-12-2025.html",
+      "texto": "docs/D07_dia-30-12-2025.txt",
+      "bytes": 247594,
+      "sha256_texto": "54cdaaff2b2cf88d2d0b69fa9c24023d8c077f5ebe85ab46dc95ff25348b56b3",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D08",
+      "titulo": "Anexo Único ao ADE Codac nº 15, de 26 de maio de 2017",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/arquivos-e-imagens-agenda-tributaria/agenda-tributaria-2017/ade-codac-no-15-de-26-de-maio-de-2017-com-anexo.pdf",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/arquivos-e-imagens-agenda-tributaria/agenda-tributaria-2017/ade-codac-no-15-de-26-de-maio-de-2017-com-anexo.pdf",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-01T11:00:39-03:00",
+      "sha256": "9f4212bd7f06d7b539661c4b23affe26b48e36cf3696a8bf0185811f5da1cfc8",
+      "arquivo": "docs/D08_ade-codac-no-15-de-26-de-maio-de-2017-com-anexo-pdf.pdf",
+      "texto": "docs/D08_ade-codac-no-15-de-26-de-maio-de-2017-com-anexo-pdf.txt",
+      "bytes": 870382,
+      "sha256_texto": "742721d76f71093ad90021fd109583e2370203d43711a7531b218f4d8c211ad4",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "prazo-federal-dia-util",
+  "pergunta": "Prazo de tributo federal: Carnaval, Sexta-feira da Paixão e Corpus Christi são dia útil (CTN 210 p.u.; Agenda Tributária RFB)?",
+  "criado": "2026-12-01T10:40:54-03:00"
+}

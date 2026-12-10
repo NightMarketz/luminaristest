@@ -22,7 +22,7 @@ atualizado: "2026-10-05"
 ## Docs
 
 - [`docs/adr/PRE-ADR-FE-CONTRACT-TYPES.md`](../../adr/PRE-ADR-FE-CONTRACT-TYPES.md) — spec e forks (§10 pesquisa, §11 ratificação)
-- [`docs/accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md`](../../accounting/PLANO-FE-CONTRACT-TYPES-2026-09-28.md) — plano v2 (evidências G1–G19, decisões D1–D18, sequência mestre, PR-1 passo a passo)
+- [`docs/accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md`](../../accounting/DECISOES-FE-CONTRACT-TYPES-2026-09-28.md) — plano v2 (evidências G1–G19, decisões D1–D18, sequência mestre, PR-1 passo a passo)
 - Decisão: [[D-2026-09-28-FE-CONTRATO-GERADO-E-FORKS-FE]]
 - Explicação didática: https://claude.ai/artifact/QcJU1PPjWsz3PQy8vKzU6i
 

@@ -7,7 +7,7 @@
 > Fontes: `[V-Dnn]`/`[V-Pnn]` = dossiê `pesquisas-legais/verif-2026-10-17-nfe-nfce-dfe/relatorio.md` (PR #754); `[S-Dnn]` = dossiê [`pesquisas-legais/sp-inutilizacao-nfe-nfce-2026-11/relatorio.md`](../../pesquisas-legais/sp-inutilizacao-nfe-nfce-2026-11/relatorio.md). Detalhe e forks: [`BE-INCR-NFCE-EMENDA-3-brief.md`](BE-INCR-NFCE-EMENDA-3-brief.md).
 
 > Produzido por **sessão de planejamento**, 2026-09-07, sobre `origin/main` `a940b702`. **Rodada 2a**
-> do [PLANO-SDD-SEQUENCIAL-2026-09-07.md](PLANO-SDD-SEQUENCIAL-2026-09-07.md) (emenda 2026-09-07).
+> do PLANO-SDD-SEQUENCIAL-2026-09-07.md (removido em 2026-12-02) (emenda 2026-09-07).
 > Não contém código de aplicação. **[EMENDA 2026-09-07 — os 4 forks foram RATIFICADOS pelo dono no mesmo dia** (ver §Forks); F-PREV-3 contra a recomendação: `alreadyImported` com repositório.**]**
 
 ## Cabeçalho

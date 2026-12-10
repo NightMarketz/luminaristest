@@ -37,7 +37,7 @@ PR anterior: [[D-2026-11-24-MODULE-BOUNDARIES-PR3-DYNAMICTABLES-RESPOSTAS]].
   `D2` barrando `lib/factory`, arquivo que chame `getFactory()` também não entra em `domain/`.
 - **Os PR-3.x de `accountingBinding` e `accounting` não mexem no `proveP2ZeroDiffCli.ts`**, embora as listas dele citem
   `accountingBinding/{archetypes,interpreter,models}` e `accounting/`.
-- **Baseline do server sem mudança:** 376.
+- **Baseline do server sem mudança:** 376 em 25/11; 383 remedido em 10/12 sobre a integração.
 
 ## O que esta decisão não faz
 

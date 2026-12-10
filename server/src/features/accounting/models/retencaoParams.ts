@@ -152,6 +152,13 @@ export function divHalfUp(n: bigint, d: bigint): bigint {
   return (n * 2n + d) / (2n * d);
 }
 
+/** Arredondamento HALF_EVEN (ABNT NBR 5891) de `n / d` (n, d ≥ 0): o meio exato vai para o par. */
+export function divHalfEven(n: bigint, d: bigint): bigint {
+  const q = n / d;
+  const dobroDoResto = (n % d) * 2n;
+  return dobroDoResto > d || (dobroDoResto === d && q % 2n === 1n) ? q + 1n : q;
+}
+
 /**
  * A tabela `IRRF_PF_MENSAL` vigente na `data` (o mês do pagamento): faixas ordenadas, redução, dependente e o desconto
  * simplificado em centavos (25% do teto da faixa zero — Lei 9.250 art. 4º § 2º). Sem faixas ou sem dependente/desconto ⇒

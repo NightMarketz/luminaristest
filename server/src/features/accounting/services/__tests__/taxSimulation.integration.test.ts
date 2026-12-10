@@ -104,9 +104,11 @@ describe('item 15 — fator r (rota sob /simples, atendida pelo router de /accou
     expect(FatorRSimulacaoSchema.safeParse({}).success).toBe(false);
   });
 
-  it('Simples sem atividade com anexo no PA ⇒ 400 ATIVIDADE_SEM_ANEXO', async () => {
+  // Antes do b535 (L-20261127-075358-b535) o PA sem receita ganhava a atividade de fachada {SERVICO, cTribNac:null} e caía em
+  // ATIVIDADE_SEM_ANEXO; sem ela, o 400 nomeia o caso real: não há atividade do PA a simular.
+  it('Simples sem receita no PA ⇒ 400 SEM_ATIVIDADE_SUJEITA_AO_FATOR_R', async () => {
     const c = await cena('SIMPLES');
     const r = await request(app).get(`${A}/simples/simulacoes/fator-r`).query({ unitId: c.unit, competencia: '2026-06', folhaAlvoCents: '16800000' }).set(authHeader(c.dono));
-    expect([r.status, r.body.code]).toEqual([400, 'ATIVIDADE_SEM_ANEXO']);
+    expect([r.status, r.body.code]).toEqual([400, 'SEM_ATIVIDADE_SUJEITA_AO_FATOR_R']);
   });
 });

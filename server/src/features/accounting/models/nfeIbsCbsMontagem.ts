@@ -1,5 +1,5 @@
 import type { NfeIbsCbs, NfeIbsCbsTot } from '../dtos/NfeIbsCbsDto';
-import { divHalfUp } from './retencaoParams';
+import { divHalfEven } from './retencaoParams';
 import { parametroIbsCbsVigente, type ParametroIbsCbs } from './ibsCbsParams';
 import { buscarCClassTrib, buscarCst, type CClassTribIbsCbs, type CstIbsCbs, type TabelasIbsCbs } from './ibsCbsTabelas';
 import { dataDoMarco } from './marcoLegal';
@@ -119,11 +119,11 @@ const escalaTexto = (s: string, casas: number): number => {
   return Number(BigInt(m[1] + frac.slice(0, casas).padEnd(casas, '0')) + arredonda);
 };
 const p10k = (p: string): number => escalaTexto(p, 4);
-/** vBC × p% em centavos, meio-para-cima (p com 4 casas): inteiro em BigInt, sem erro de ponto flutuante. */
-const valorCents = (vBCCents: number, p: string): number => Number(divHalfUp(BigInt(vBCCents) * BigInt(p10k(p)), 1_000_000n));
-/** UB28-10: pAliqEfet = p × (1 − pRedAliq/100), 4 casas, arredondada na última (inteiros: p10k × (100% − pRed em 10^-4)). */
+/** vBC × p% em centavos, meio-para-o-par (p com 4 casas): inteiro em BigInt, sem erro de ponto flutuante. */
+const valorCents = (vBCCents: number, p: string): number => Number(divHalfEven(BigInt(vBCCents) * BigInt(p10k(p)), 1_000_000n));
+/** UB28-10: pAliqEfet = p × (1 − pRedAliq/100), 4 casas, meio-para-o-par na última (inteiros: p10k × (100% − pRed em 10^-4)). */
 const aliqEfet = (p: string, pRed: number): string => {
-  const e = divHalfUp(BigInt(p10k(p)) * BigInt(1_000_000 - escalaTexto(pRed.toFixed(4), 4)), 1_000_000n);
+  const e = divHalfEven(BigInt(p10k(p)) * BigInt(1_000_000 - escalaTexto(pRed.toFixed(4), 4)), 1_000_000n);
   return `${e / 10_000n}.${String(e % 10_000n).padStart(4, '0')}`;
 };
 
