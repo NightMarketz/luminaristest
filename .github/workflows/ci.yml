@@ -897,6 +897,34 @@ jobs:
         if: ${{ !cancelled() }}
         run: node harness/gates/dependencias.mjs diretas
 
+      # Base dos gates de diff: ponta da base do PR ou da fila; vazia em push.
+      - name: Base do diff
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -n "${BASE_REF}" ]; then
+            git fetch --no-tags origin "refs/heads/${BASE_REF}"
+            echo "GATE_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+          fi
+
+      # Item 2: segredo nos commits do PR (push: no último commit). Imagem oficial por versão: a gitleaks-action exige
+      # licença paga em organização. No hook local só se o binário existir (instalar é do dono).
+      - name: gitleaks
+        if: ${{ !cancelled() }}
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: '*'
+        with:
+          args: git --config=.gitleaks.toml --redact --exit-code=1 --log-opts=${{ env.GATE_BASE || format('{0}~1', github.sha) }}..${{ github.sha }} .
+
   zinc-guard:
     name: Design – no new zinc-
     runs-on: ubuntu-latest
