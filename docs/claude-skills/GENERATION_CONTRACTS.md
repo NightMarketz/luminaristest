@@ -81,7 +81,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 - Auth guard: use `withAuth` HOC from `lib/hoc/withAuth.tsx` OR check `useAuth()` and redirect
 - i18n: `export const getServerSideProps = async ({ locale }) => ({ props: { ...(await serverSideTranslations(locale, ['common', '<namespace>'])) } })`
 - Dynamic imports: heavy components loaded with `dynamic(() => import(...), { ssr: false })`
-- Page-level data: a feature hook (`use<Name>.ts`) calls the `lib/services/*.service.ts`; the page and the View consume the hook and never import the service (Contract §3, rule `U10-view-via-hook`). `getServerSideProps` never imports a service: it stays with `serverSideTranslations`, and when a decision must leave the server before first paint (redirect, session check, error state) it calls a server loader `features/<module>/ssr/<name>.ssr.ts`, which takes `req` and is imported only by `pages/**` (Contract §3, rule `U11-ssr-loader-so-da-pagina`)
+- Page-level data: a feature hook (`use<Name>.ts`, living in `features/<x>/hooks/`) calls the `lib/services/*.service.ts`; a read hook returns the `state` union (`loading`, `error`, `loaded`) (see `docs/architecture/FE-VIEW-VIA-HOOK-brief.md` §5.2); the page and the View consume the hook and never import the service (Contract §3, rule `U10-view-via-hook`). `getServerSideProps` never imports a service: it stays with `serverSideTranslations`, and when a decision must leave the server before first paint (redirect, session check, error state) it calls a server loader `features/<module>/ssr/<name>.ssr.ts`, which takes `req` and is imported only by `pages/**` (Contract §3, rule `U11-ssr-loader-so-da-pagina`)
 
 ## Frontend Feature Module Contract
 
