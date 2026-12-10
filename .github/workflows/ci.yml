@@ -755,6 +755,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Ponta deste evento: rerun de run antiga não arma nem enfileira um head mais novo (que pode não ser doc-only).
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           STATE=$(gh pr view "${PR_NUMBER}" --json mergeStateStatus,autoMergeRequest)
@@ -765,9 +767,9 @@ jobs:
             exit 0
           fi
           if [ "${STATUS}" = "CLEAN" ]; then
-            gh pr merge "${PR_NUMBER}" --squash
+            gh pr merge "${PR_NUMBER}" --squash --match-head-commit "${HEAD_SHA}"
             echo "PR #${PR_NUMBER} enfileirado na merge queue (estado CLEAN)."
           else
-            gh pr merge "${PR_NUMBER}" --auto --squash
+            gh pr merge "${PR_NUMBER}" --auto --squash --match-head-commit "${HEAD_SHA}"
             echo "Auto-merge (squash/merge queue) habilitado no PR #${PR_NUMBER} (estado ${STATUS})."
           fi
