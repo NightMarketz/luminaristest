@@ -501,7 +501,7 @@ lacuna de spec (respostas literais em `docs/plano/decisoes/D-2026-11-24-MODULE-B
 |---|---|---|
 | §2, PR-2 | só as regras do depcruise e as emendas nos ADRs | o PR-2 (#1380) também ligou o lint de `public/` (R6, do F-MBE-3 a) e alinhou a skill `job-generator` à `J1`. Classe: vermelho, revisor obrigatório (arquivo de skill que não é `.md`) |
 | §2, entre o PR-2 e o PR-3.x | não havia PR | **PR de `users/public`** (#1384): `users/public/user.types.ts` (tipo `IUser` e enum `Role`), regra `M4` (`public/*.types.ts` só importa `models/` e `dtos/` da própria feature; nasce em 0), 17 arquivos repontados, textos das skills. `M1` 378 → 359; baseline 441 → 422. Classe: vermelho, revisor obrigatório |
-| §2, PR-2b | mover `JobWatermarkRepository.ts`; `J1` −1; verde | o PR-2b (#1385) também registra o repositório na `lib/factory.ts` e faz o `accountingSyncReconcile.job.ts` pedi-lo ao `getFactory()`: só mover trocava uma aresta `J1` por outra. `J1` 16 → 15; baseline 422 → 421. Classe: vermelho, revisor obrigatório |
+| §2, PR-2b | mover `JobWatermarkRepository.ts`; `J1` −1; verde | o PR-2b (#1385) também registra o repositório na `lib/factory.ts` e faz o `accountingSyncReconcile.job.ts` pedi-lo ao `getFactory()`: só mover trocava uma aresta `J1` por outra. `J1` 16 → 15; baseline 429 → 428. Classe: vermelho, revisor obrigatório |
 | §5.3, `accountingBinding`, linha `scope/` | `scope/` → `models/` no PR-3.x da feature | pago no #1384 (`BindingScope.ts` em `models/`); o PR-3.x do `accountingBinding` segue com `archetypes/`, `interpreter/`, `runtime/` e `fixtures/` |
 | §2, PR-7.x | `J1` 16 → 0 | parte de 15; do `accountingSyncReconcile.job.ts` restam 5 arestas (4 repositórios e `lib/prisma`) |
 
