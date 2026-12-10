@@ -78,6 +78,7 @@ export class SefazSoapClient implements SefazTransporte {
     const startedAt = Date.now();
     const { transporte, connectTimeoutMs = SEFAZ_CONNECT_TIMEOUT_MS, responseTimeoutMs = SEFAZ_RESPONSE_INACTIVITY_MS, totalTimeoutMs = SEFAZ_CALL_TOTAL_MS } = this.opts;
     let relogio: NodeJS.Timeout | undefined;
+    let requisicaoEscrita = false; // `finish` do ClientRequest: o corpo já foi entregue ao socket — a SEFAZ pode tê-lo recebido
     try {
       const resposta = await new Promise<{ status: number; body: string }>((resolve, reject) => {
         const req = request(
@@ -101,6 +102,9 @@ export class SefazSoapClient implements SefazTransporte {
             res.on('error', reject);
           },
         );
+        req.on('finish', () => {
+          requisicaoEscrita = true;
+        });
         req.on('timeout', () => req.destroy(new SefazTransporteError('sefaz_timeout', 'conexão')));
         req.on('error', reject);
         // Os dois timeouts acima são de INATIVIDADE (resposta em conta-gotas não os dispara): o prazo total corta de vez.
@@ -128,7 +132,14 @@ export class SefazSoapClient implements SefazTransporte {
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
       const code = (error as NodeJS.ErrnoException).code ?? '';
-      throw new SefazTransporteError(/CERT|SSL|TLS|EPROTO|ECONNRESET/i.test(code + String(error)) ? 'sefaz_tls' : 'sefaz_http', code || String(error));
+      const texto = code + String(error);
+      // Conexão derrubada DEPOIS de a requisição ter sido escrita no socket (reset, pipe quebrado, "socket hang up") é tão ambígua quanto
+      // o timeout: a SEFAZ pode ter processado e perdido a resposta (F-AL-6, dono 2026-11-24) — mesmo código, para o envio consultar a
+      // chave antes de contingenciar. Reset/recusa ANTES de a requisição sair (connect) nada levou à SEFAZ: segue contingenciando na hora
+      // (`sefaz_tls`, como antes). Falha de certificado/TLS, antes ou depois, é `sefaz_tls`.
+      const derrubada = /ECONNRESET|EPIPE|socket hang up/i.test(texto);
+      const codigo = /CERT|SSL|TLS|EPROTO/i.test(texto) ? 'sefaz_tls' : derrubada ? (requisicaoEscrita ? 'sefaz_timeout' : 'sefaz_tls') : 'sefaz_http';
+      throw new SefazTransporteError(codigo, code || String(error));
     } finally {
       clearTimeout(relogio);
     }
