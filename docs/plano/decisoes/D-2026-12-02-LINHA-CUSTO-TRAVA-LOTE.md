@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Linha de defeitos: teto de tentativas e de sessões, posse por lacuna com prazo de 12 h e limite da fila do lote"
 estado: "decided"
 autorizacao: "dono, chat, 2026-12-02: \"Vamos focar aqui em disparar uma sessão pra terminar de preparar o ambiente e outra para as correções\" e \"Sim, dispara\" (cobre planejar e escrever as regras; não cobre código nem merge). No questionário da sessão de planejamento, no mesmo dia: custo e parada, \"3 tentativas + 8 sessões/dia (Recomendado)\"; mesma lacuna em duas sessões, \"Posse por lacuna, 12 h (Recomendado)\"; lote do dono, \"Limite 5, só drena (Recomendado)\"; Desktop × T3, \"Rotinas no T3\"."
-atualizado: "2026-12-03"
+atualizado: "2026-12-09"
 ---
 # D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE
 
@@ -98,7 +98,7 @@ sessão mergeia" do `CLAUDE.md` raiz, autorizada pela frase (a); o `CLAUDE.md` r
 1. o dono nomeou o PR **por número** na resposta;
 2. a ponta do PR é **igual à registrada na fila**;
 3. **todos os checks verdes**;
-4. `MERGEABLE`, fora de draft, base `main`;
+4. `MERGEABLE`, fora de draft, base `main` (emenda de 04/12/2026, no fim desta nota: ou `integration/*`);
 5. PASS do `revisor-independente` **na mesma ponta**, quando a classe do PR tem `revisor: obrigatório`.
 
 Ponta nova ou CI vermelho **devolve o item ao dono** (a rotina não mergeia e escreve o motivo na fila). O limite de 5 por
@@ -168,7 +168,7 @@ As duas regras acima são desta rotina; esta subseção não muda o que o `maest
 
 **(brief do Configurador T3) O que fica sem executor no T3:** a rotina não despacha `implementador` nem revisor e não
 corrige FAIL; lista no relatório. Essa parte da tabela, e a abertura de sessão para verde com check vermelho ou em conflito,
-continua sem executor no T3.
+continua sem executor no T3. *(Emendado em 03/12/2026: ver a emenda no fim desta nota.)*
 
 **Rotina "Merge do lote do dono":** continua só pelo canal 1. A frase da §3-A "a fila escrita (canal 1) é o único canal" trata
 da aprovação do dono para o PR que a tabela manda ao lote; não retira o canal 3 da rotina "Merge do verde".
@@ -211,3 +211,68 @@ Integrador. As regras 1 a 3 valem por lacuna, em qualquer ferramenta, e não dep
 - A Linha nasce só drenando; lacuna `aberta` P1 espera o primeiro lote.
 - Mais três checks por candidato no pré-voo, todos de leitura.
 - Enquanto for texto, a regra depende de cada rotina seguir o pré-voo; sessão do dono que despacha sem ele não é barrada.
+
+## Emenda de 03/12/2026: próximo passo, correção e pilha (dono, chat com o Configurador T3)
+
+Frases, tabela e perguntas em [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md).
+O texto acima fica como estava; esta emenda o substitui onde diverge, e cada ponto só muda quando a rotina que o executa
+existir ou for mudada.
+
+- **§3 (lote).** A "Merge do verde" passa a criar os itens `aprovar-merge` enquanto houver menos de 5 abertos. No modo só
+  drena, a correção de PR continua.
+- **§3-A (canal 1).** As cinco condições não mudam. PR que é base de PR aberto: antes do merge a rotina troca a base das
+  camadas e mergeia com merge commit (§4.6 da nota). A condição "base `main`" não muda (pergunta 6 da nota).
+- **§3-B (executor no T3).** A frase "a rotina não despacha `implementador` nem revisor e não corrige FAIL" segue valendo
+  para a "Merge do verde"; o que deixa de ficar sem executor é a correção de FAIL, check vermelho e conflito, que passa à
+  rotina "Correção de PR". A "Merge do verde" ganha as rodadas das 14:00 e 16:00, cria a pergunta do lote, lista passo e
+  responsável de todo PR e a lista "consertar ou fechar". Para a base com camada, a única edição de PR que ela pode fazer é
+  `gh pr edit --base` nas camadas. O órfão continua sem merge.
+- **Teto do dia (OPS-007 item 7).** A tentativa de correção de PR conta nas 8 sessões.
+
+## Emenda de 04/12/2026: respostas do dono às perguntas da D-2026-12-03
+
+Respostas em [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md) §8. O texto acima
+fica como estava; esta emenda o substitui onde diverge.
+
+- **§3-A (canal 1), condição 4** (pergunta 6, "Aceitar integration/*"): base `main` **ou `integration/*`**. As outras
+  quatro condições não mudam. Método: o que o dono escreveu na resposta; sem método escrito, squash, e merge commit
+  quando o PR é base de PR aberto. Substitui a frase "A condição 'base `main`' não muda" da emenda de 03/12.
+- **§1.1 (teto de 3 despachos)** (pergunta 7, "Só o teto do PR", contra a recomendação): a correção sobre PR que já
+  existe (`tomar --correcao`) não conta no teto da lacuna; conta só no teto de 3 tentativas do PR, da rotina "Correção
+  de PR". O teto da lacuna passa a contar só despachos a sessão (`scripts/lacunas.mjs` v11).
+
+## Emenda de 09/12/2026: listener sem IA como executor do verde de `main` (dono, chat)
+
+**Autorização (frases literais do dono, 09/12/2026):**
+
+- "Já implementa nesse pr mesmo" (implementar o listener no PR do PRE-ADR);
+- sobre os forks F-LMV-1..6 do [PRE-ADR-LISTENER-MERGE-VERDE](../../adr/PRE-ADR-LISTENER-MERGE-VERDE.md): "1. pode ratificar";
+- "2. Pode assinar a emenda e afrase de exceção" (esta emenda e a frase de exceção do `CLAUDE.md` raiz);
+- "3. Pode ligar as duas variáveis" (`MERGE_LISTENER_ON` e `MERGE_LISTENER_DRY_RUN`).
+
+O texto acima fica como estava; esta emenda o substitui onde diverge. Vale a partir do merge do PR #1557 (o workflow só
+existe na `main` depois dele).
+
+- **Terceiro executor (§3-B).** Além da rotina "Merge do verde" do T3 e da maestro, o `scripts/merge-listener.mjs`, rodado
+  por `.github/workflows/merge-listener.yml` (sem IA, 0 token), pode **enfileirar na merge queue da `main`** o PR que cumpre
+  todas as travas: base `main`, `mergeStateStatus` `CLEAN`, fora de draft e de fork, autor que não é Dependabot, sem rótulo
+  `nao-mergear` nem "não mergear" no título ou na descrição, que não é base de PR aberto, e `classe-risco.mjs pr <n> --json` =
+  `verde`. O merge é `--squash --match-head-commit <sha avaliado>`, sem `--admin`, sem `--delete-branch` e sem nova tentativa.
+- **Limites.** 5 por execução (o mesmo da §3-B) e 10 por dia UTC, contados pelo rótulo `merge-listener` (mergeados hoje mais
+  os ainda abertos na queue). O limite de 5 itens `aprovar-merge` da §3 não é tocado: o listener não cria item de lote.
+- **O que o listener não faz.** Vermelho (todo caminho fiscal é vermelho no `classe-risco`, então fiscal não entra e não
+  há rótulo `aprovado-dono`), `integration/*`, pilha, órfão, Dependabot, draft e fork. Não resolve conflito, não refaz
+  rebase, não conserta CI. Os canais 1 e 3 e o resto da tabela do `maestro.md` seguem com as rotinas do T3 e a maestro.
+- **Registro.** Cada decisão vira uma linha em job summary e no artefato `merge-listener-<run>` (30 dias). O ledger de
+  `<git-common-dir>/turno/` não existe no runner.
+- **Interruptor.** Variável de repositório `MERGE_LISTENER_ON` (só `true` liga) e `MERGE_LISTENER_DRY_RUN` (só `false` merge de
+  verdade). Desligar: `gh variable set MERGE_LISTENER_ON --body false`.
+- **Ligado direto, sem os 7 dias de dry-run.** O dono mandou ligar as duas variáveis (F-LMV-6, alternativa de ligar direto, em
+  vez da recomendação do agente). A primeira execução real é a prova de que o token do Actions enfileira na queue (**não
+  testado antes**).
+- **(leitura do agente)** A rotina "Merge do verde" e a maestro continuam autorizadas pela §3-B para o verde enquanto o prompt
+  da rotina, que vive no T3 fora do repositório, não for ajustado pelo Configurador T3; a merge queue evita merge duplo e
+  cada executor relê o estado do PR na hora. O dono confirma ou corrige no lote.
+
+Esta emenda é exceção ao "Fora da maestro, nenhuma sessão mergeia, nem verde" do `CLAUDE.md` raiz, que passa a remeter para
+cá também pelo listener. Não cria gate nem hook novo no `.claude/`.

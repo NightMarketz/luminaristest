@@ -35,7 +35,7 @@ test('cada família do E5 tem pelo menos um arquivo crítico', () => {
 });
 
 test('regra, gate, schema e teste de caminho vermelho não viram módulo crítico', () => {
-  for (const glob of ['.github/**', 'harness/**', 'server/prisma/**', 'server/jest.config.js', 'my-app/vitest.config.ts', 'server/src/__tests__/**/jcp*', 'CLAUDE.md']) {
+  for (const glob of ['.github/**', 'harness/**', 'server/prisma/**', 'server/jest.config.js', 'my-app/vitest.config.ts', 'my-app/tsconfig.json', 'my-app/tsconfig.vitest.json', 'server/src/__tests__/**/jcp*', 'CLAUDE.md']) {
     assert.equal(ehDeDominio(glob), false, glob);
   }
   assert.equal(critico('server/src/lib/logger.ts'), false);

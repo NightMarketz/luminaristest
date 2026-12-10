@@ -21,7 +21,7 @@ const regua = (await import(new URL('../scripts/classe-risco.mjs', import.meta.u
 /** Domínio = código de produção do produto. Caminho vermelho de regra, plano, CI, schema, gate ou teste não é módulo. */
 export function ehDeDominio(glob: string): boolean {
   if (!glob.startsWith('server/src/') && !glob.startsWith('my-app/')) return false;
-  return !glob.includes('__tests__') && !/\.config\.[cm]?[jt]s$/.test(glob);
+  return !glob.includes('__tests__') && !/\.config\.[cm]?[jt]s$/.test(glob) && !/(^|\/)tsconfig[^/]*\.json$/.test(glob);
 }
 
 export const EXTRAS: ReadonlyArray<readonly [string, string]> = [

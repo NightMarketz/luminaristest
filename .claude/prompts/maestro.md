@@ -36,23 +36,29 @@ CICLO
      | `vermelho · revisor: não (só texto) · lote: sim` | qualquer | — | lote, sem revisor |
      | `… · lote: sim` | `main` | PASS, FAIL ou sem bloco | lote, com o veredito (FAIL: `implementador` em modo correção antes) |
      | `… · lote: não (entra com revisor PASS)` | `main` | PASS, sem achado `A` aberto | **merge squash**, com checks verdes, `MERGEABLE`, fora de draft |
-     | `… · lote: não (entra com revisor PASS)` | `main` | FAIL | `implementador` em modo correção; a rodada seguinte é da noite seguinte |
-     | `… · lote: não (entra com revisor PASS)` | `main` | sem bloco | não mergeia; lote marcado "aguarda a revisão da noite" |
+     | `… · lote: não (entra com revisor PASS)` | `main` | FAIL | `implementador` em modo correção (quem despacha: ver "Um próximo passo", abaixo); a rodada seguinte é da próxima janela |
+     | `… · lote: não (entra com revisor PASS)` | `main` | sem bloco | não mergeia; lote marcado "aguarda a próxima janela de revisão" |
      | `… · lote: não (entra com revisor PASS)` | `main` | 3 rodadas sem PASS | lote marcado "repensar a abordagem" |
      | `vermelho · revisor: obrigatório · …`, PR de fase | `integration/<slug>` | PASS | merge na integração, com CI verde (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2.6) |
      | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | todo PR de fase teve PASS e o diff do fecho sai `lote: não` | **merge squash**, como a linha 3 (F-MR-1 b) |
      | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | fora disso | lote (D-2026-11-25-BRANCH-LONGA-E-TURNOS §1.7) |
      | qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | lote, com o veredito |
 
-     **De dia você não despacha o revisor**: a revisão é do turno da noite (`.claude/prompts/revisor-noturno.md`,
-     D-2026-11-25-BRANCH-LONGA-E-TURNOS §2). Leia na passagem o bloco do SHA de cabeça. "PASS no SHA de cabeça": push
+     **Você não despacha o revisor**: a revisão é das duas janelas, 02:00 e meio-dia (`.claude/prompts/revisor-noturno.md`,
+     D-2026-11-25-BRANCH-LONGA-E-TURNOS §2, emendada pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Leia na passagem o
+     bloco do SHA de cabeça. "PASS no SHA de cabeça": push
      depois do bloco é SHA novo e tira o PASS; só o merge da `main` sem mudar arquivo do PR não conta (8c, abaixo). Os
      achados `A` do FAIL vão no brief do `implementador`. 3 rodadas sem PASS (D-2026-11-06-REVISAO-CONVERGENCIA).
      Achado `P` (pré-existente) não segura o PR: o revisor o põe na caixa e ele segue pelo passo 3b (OPS-007).
-     **Recuo:** se não existe `revisao-<ontem ou hoje>.md`, ou ele diz `PULADA`, a noite não rodou: despache você o
+     **Recuo:** se não existe `revisao-<ontem ou hoje>.md` com linha `NOITE`, ou a linha `NOITE` mais nova diz `PULADA`, a
+     noite não rodou: despache você o
      `revisor-independente` (isolation worktree, BRIEF do nó no prompt, **um por vez na máquina**: 5 sobrepostos em
      07/11, e o dono relata que o PC trava na sabotagem), nas fatias e lotes do passo 4 do `revisor-noturno.md`, no
      máximo 3 rodadas por PR, e escreva os blocos em `revisao-<hoje>.md`, no mesmo formato.
+   - **Um próximo passo e um responsável (D-2026-12-03 §3):** todo PR fora de draft sai do seu resumo com os dois.
+     Quando existir `$T/correcao-<ontem ou hoje>.md`, o PR com FAIL, check vermelho ou conflito é da rotina "Correção de
+     PR": não abra sessão nem despache `implementador` para ele. Sem esse arquivo, vale o que está escrito aqui. PR cuja
+     branch é base de outro PR aberto: não use `--squash --delete-branch`; siga a ordem do §4.6 da nota.
    - PR em **draft** numa `integration/<slug>` é fase em obra (D-2026-11-25-BRANCH-LONGA-E-TURNOS §1.4): não mergeie,
      não mande ao lote nem à noite; liste em "Em obra" no resumo, com os dias desde o 1º commit.
    - Não re-despache o revisor (D-2026-11-25-MATRIZ-DE-LACUNAS §8): PR que corrige achado de revisão fecha quando a
@@ -160,9 +166,14 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
 - LOTE VERMELHO para eu aprovar (os PRs que a tabela do passo 2 manda ao lote): número · título · motivo do vermelho · CI · revisor (veredito e rodada 1–3;
   "repensar a abordagem" se a 3ª não passou; "só texto"; ou "sem revisor"). Peço por número, no chat desta sessão:
   aqui o merge de vermelho sai com a minha frase; o item `aprovar-merge` que eu responder por escrito na fila vale para a
-  rotina "Merge do lote do dono" do T3, nas condições da emenda (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3-A). Abaixo de cada PR,
+  rotina "Merge do lote do dono" do T3, nas condições da emenda (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3-A; base `main`
+  ou `integration/*`, emenda de 04/12). Abaixo de cada PR,
   um achado por linha: id (`A` introduzido, `P` pré-existente) · `arquivo:linha` · classe · destino (corrigido ·
   estava errado · era intencional · não importava; vazio enquanto não se sabe).
+  PR de fase vermelho leva, logo abaixo do título, um **explicador** de até 3 linhas, escrito por você a partir do diff
+  (não do relatório de quem implementou): o fluxo que muda (entrada → o que faz → onde grava) e as camadas tocadas
+  (route/controller/service/repository/policy/schema/front). Serve para o dono ver abordagem errada cedo: ele pode
+  fechar o PR já na 1ª rodada, sem esperar a 3ª (D-2026-12-01-ADOCAO-REVISAO).
 - Perguntas pendentes (se não perguntei ainda).
 - Parado em mim fora do código: gates humanos, contador, dado externo — uma linha cada.
 - Em obra: PR em draft de branch longa (número · integração · dias em obra · CI do último push).

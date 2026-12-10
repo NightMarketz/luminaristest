@@ -156,6 +156,7 @@ export function IncomeStatementPanel({ unitId }: Props) {
           <SectionTable section={report.revenueDeductions} title={t('incomeStatement.section.revenueDeductions', '(−) Deduções de Receita')} subtitle="3.2" />
           {/* Lei 6.404 art. 187 II: a seção recebe 4.2, 4.7 e a conta do insumo de qualquer código — sem subtítulo de código. */}
           <SectionTable section={report.costOfGoodsSold} title={t('incomeStatement.section.costOfGoodsSold', '(−) Custo das Mercadorias e Serviços Vendidos')} />
+          <SectionTable section={report.financialResult} title={t('incomeStatement.section.financialResult', 'Resultado Financeiro')} subtitle="3.5 / 4.3" />
           <SectionTable section={report.expenses} title={t('incomeStatement.section.expenses', '(−) Despesas')} />
 
           {/* Net result */}

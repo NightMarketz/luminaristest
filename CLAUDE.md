@@ -8,12 +8,12 @@ As regras detalhadas vivem nos docs abaixo — este raiz mantém o índice ativo
 - **Arquitetura e qualidade:** `.claude/skills/_ARCHITECTURE-CONTRACT.md` · `docs/adr/INDEX.md` · `docs/adr/ADR-ARCH-BOUNDARIES.md` (`npm run check:arch`) · `.claude/skills/_REUSE-CRITERION.md` · `docs/adr/ADR-OBSERVABILIDADE.md` · `docs/claude-skills/GENERATION_CONTRACTS.md`.
 - **Disciplina operacional (`OPS-001..007`):** `.claude/skills/_OPERATING-GATES.md` · `PORTABLE-GUIDE.md` · `REASONING-TRAITS.md` · `MODEL-TUNING.md` (delegar pouco, sem scaffolding genérico de verificação, guarda de recall).
 - **Verificação legal/fiscal (`VERIFICACAO-LEGAL.md`):** pesquise antes no acervo `ctresb/leis` (`legal.py`); fonte oficial só com evidência de texto mais novo; detalhe de oráculo em `ORACLE-DEFICIT.md`.
-- **As 5 sessões (`sessao-planejamento` → `sessao-feature` · `sessao-instrumentacao` → `sessao-correcao` · `sessao-integracao`):** escolha pela natureza do trabalho e exija autorização citável (`ORCH-006`; `executa` cobre o BRIEF inteiro — `D-2026-10-28-FLUXO-AUTONOMO.md`).
+- **As 5 sessões (`sessao-planejamento` → `sessao-feature` · `sessao-instrumentacao` → `sessao-correcao` · `sessao-integracao`):** escolha pela natureza do trabalho e exija autorização citável (`ORCH-006`; `executa` cobre o BRIEF inteiro — `D-2026-10-28-FLUXO-AUTONOMO.md`). Feature nova com BRIEF novo (alcance no template) exige DoR válido com 3+ critérios (`Dado / Quando / Então` ou checklist binário; `docs/operating-manual/DOR-TEMPLATE.md`) antes de gerar código; se faltar, pare e peça o DoR primeiro (exceção: bugfix em `sessao-correcao` com teste-guarda vermelho).
 - **Lacuna fora do escopo:** não fica no relatório — registre com `node scripts/lacunas.mjs add` (matriz 6 eixos, meta = P0+P1+P2 fiscal) e rode `pulso` (`CLAUDE-RAIZ-DETALHE.md`).
 - **Gate humano / dado externo (`RUNBOOK-FORMAT.md`):** sem sessão de agente; assinatura e julgamento são do dono (exceções em `CLAUDE-RAIZ-DETALHE.md`).
 
 ## ⛔ Bancada desligada (2026-08-09) e escopo aninhado
-- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua. As antigas exceções (`check:arch`, `no-console`, scheduler/catch, `revisor-independente` em PR vermelho, `U10` no baseline do `my-app`, guarda da `LOTE_DURO`) seguem pelas próprias decisões (`CLAUDE-RAIZ-DETALHE.md`).
+- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua. As antigas exceções (`check:arch`, `no-console`, scheduler/catch, `revisor-independente` em PR vermelho, `U10` no baseline do `my-app`, guarda da `LOTE_DURO`, e as quatro peças da `D-2026-12-01-ADOCAO-REVISAO`: `REVIEW.md`, SAST, hook pre-push, contador de desfechos) seguem pelas próprias decisões (`CLAUDE-RAIZ-DETALHE.md`).
 - **Path-scoped:** `server/CLAUDE.md` (camadas backend/tx) · `my-app/CLAUDE.md` (FE canônico, `neutral-*`, vitest).
 
 ## STOP — reflexo binário (DynamicTable × Prisma)
@@ -47,11 +47,11 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 - **Máquina (`D-2026-11-04-RECURSOS-LOCAIS`):** worktree nova usa `node scripts/worktree-deps.mjs` (nunca `npm ci`); remova só com `git worktree remove` (nunca `rm -rf`). Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
 
 ## Merge, branch longa (`D-2026-11-25-BRANCH-LONGA-E-TURNOS`) e turnos
-- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → a tabela de merge do passo 2 do `maestro.md` decide pela linha impressa: `lote: não` com PASS da noite entra pela maestro; `lote: sim` vai ao **lote diário** (Faixa 1 absorvida — `D-2026-11-10-METODO-FABLE-5-2.md`).
-- Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); turno noite = `revisor-noturno.md` (02:00); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
+- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → a tabela de merge do passo 2 do `maestro.md` decide pela linha impressa: `lote: não` com PASS da revisão entra pela maestro; `lote: sim` vai ao **lote diário** (Faixa 1 absorvida — `D-2026-11-10-METODO-FABLE-5-2.md`).
+- Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); revisão = `revisor-noturno.md` (02:00 e 12:00); todo PR sai de cada rodada com um próximo passo e um responsável (`D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO`); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 
 ## Regras que ficam no raiz (texto literal do raiz anterior, restaurado em 2026-12-02)
-- **Merge:** Fora da maestro, nenhuma sessão mergeia, nem verde. (`D-2026-10-28-FLUXO-AUTONOMO.md`) Exceção: as rotinas de merge do T3, nos limites de `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A e §3-B.
+- **Merge:** Fora da maestro, nenhuma sessão mergeia, nem verde. (`D-2026-10-28-FLUXO-AUTONOMO.md`) Exceção: as rotinas de merge do T3, nos limites de `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A e §3-B, e o listener sem IA (`scripts/merge-listener.mjs`, só o verde de `main`, na merge queue), pela emenda de 09/12 da mesma nota.
 - **Pilhas:** **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
 - **Sessão aberta por sessão não abre outra:** propõe o cartão. Prefira continuar a sessão que tem o contexto (`SendMessage`).
 - **Como propor:** "remendo × tudo de uma vez" é dilema falso — grande ou arriscada, gere a versão incremental da estrutural antes de pensar em remendo.
@@ -60,6 +60,8 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
   rotina a sessão faz e declara no PR ("Escolhas tomadas"); pausa e pergunta só em fork de produto, de lei, de
   arquitetura ou irreversível; na dúvida entre rotina e fork, é fork; campo de formulário com placeholder continua
   parando a sessão.
+- **Dúvida de regra de produto (dono, 2026-12-03 — `docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md`):**
+  antes de pausar, rode a skill `consulta-odoo`; ela diz quando o Odoo responde e quando a pausa continua.
 - **Geradoras congeladas (dono, 2026-11-10, mesma decisão):** as skills geradoras e o pipeline orquestrador →
   implementador → revisor não são invocados nem mantidos; valem o Contrato e os exemplos de referência. O `skill-audit`
   continua gate.

@@ -17,6 +17,7 @@ import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { ChargeBannerNote, ChargeInstrumentView, ChargeStatusBadge, useChargeStatusLabel } from './CollectionChargeParts';
 import { inputClass } from './SpedGenerationPanel';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const PER_PAGE = 20;
 
@@ -50,7 +51,9 @@ export function CollectionChargesList({ unitId, onOpenReceivable }: CollectionCh
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<CollectionChargeView | null>(null);
 
+  const beginList = useLatestRequest();
   const load = useCallback(async () => {
+    const isCurrent = beginList();
     setLoading(true);
     setError(null);
     try {
@@ -61,16 +64,18 @@ export function CollectionChargesList({ unitId, onOpenReceivable }: CollectionCh
         page,
         limit: PER_PAGE,
       });
+      if (!isCurrent()) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
+      if (!isCurrent()) return;
       setItems([]);
       setTotal(0);
       setError(resolveErrorWithCode(e, tRef.current('collectionCharge.list.error', 'Erro ao carregar as cobranças da unidade.')).message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, status, kind, page, tRef]);
+  }, [unitId, status, kind, page, tRef, beginList]);
 
   useEffect(() => {
     void load();
