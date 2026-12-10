@@ -65,8 +65,7 @@ export async function runSchedulingRollout(now: Date = new Date(), effects?: IDy
     updateTableData: (user, id, dto, options) => tables.updateTableData(user, id, dto as never, options),
   });
   const migration = new WorkScheduleMigrationService(repo, {
-    createTableData: (user, tableId, dto) => tables.createTableData(user, tableId, dto as never),
-    deleteTableData: (user, id) => tables.deleteTableData(user, id),
+    runInTransaction: (fn) => tables.runInTransaction((tx) => fn((user, tableId, dto) => tables.createTableData(user, tableId, dto as never, { tx }))),
   });
   const today = localDay(now.getTime(), BR_DEFAULT_TIME_ZONE);
 

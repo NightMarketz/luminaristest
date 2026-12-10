@@ -52,7 +52,7 @@ async function setup(unitTimeZone?: string) {
   const unit = await mk('units', { name: 'Loja', ...(unitTimeZone ? { timeZone: unitTimeZone } : {}) });
   const emp = await mk('employees', { name: 'Ana', role: 'x', email: 'ana@a.co', unitId: unit.id, workSchedule: { monday: { start: '09:00', end: '18:00' } } });
   const svc = await mk('services', { name: 'Corte', category: 'Hair', price: 50, duration: 60 });
-  await new WorkScheduleMigrationService(repo, { createTableData: (u, t, d) => service.createTableData(u, t, d as never), deleteTableData: (u, id) => service.deleteTableData(u, id) }).migrate(ctx, '2026-11-27');
+  await new WorkScheduleMigrationService(repo, { runInTransaction: (fn) => service.runInTransaction((tx) => fn((u, t, d) => service.createTableData(u, t, d as never, { tx }))) }).migrate(ctx, '2026-11-27');
   const book = (startAt: string, endAt: string) =>
     mk('appointments', { unitId: unit.id, serviceId: svc.id, responsibleEmployeeId: emp.id, simpleCustomer: true, simpleCustomerName: 'C', startAt, endAt });
   return { book };

@@ -7,7 +7,8 @@
  * contexto do dono, então o `SchedulesPlugin` valida tudo (item 13/14), como numa escrita do usuário.
  *
  * Idempotente pela marca `migratedFrom = 'workSchedule'` + `employeeId`: o funcionário que já tem um padrão vivo com a
- * marca é pulado. Nunca SQL cru (BRIEF §6 item 5).
+ * marca é pulado. O padrão e os turnos de um funcionário entram na mesma transação: um processo que morre no meio não
+ * deixa padrão marcado sem turnos, que a rodada seguinte pularia. Nunca SQL cru (BRIEF §6 item 5).
  */
 import type { UserContext } from '../../../lib/authUtils';
 import logger from '../../../lib/logger';
@@ -23,9 +24,10 @@ export interface MigrationTablesPort {
   findTableByInternalName(userId: string, internalName: string): Promise<{ id: string } | null>;
   findAllDataByTableId(tableId: string): Promise<MigrationRow[]>;
 }
+export type MigrationCreate = (user: UserContext, tableId: string, dto: { data: Record<string, unknown> }) => Promise<{ id: string }>;
 export interface MigrationWriterPort {
-  createTableData(user: UserContext, tableId: string, dto: { data: Record<string, unknown> }): Promise<{ id: string }>;
-  deleteTableData(user: UserContext, dataId: string): Promise<unknown>;
+  /** Tudo o que `fn` escreve com o `create` recebido entra junto ou não entra. */
+  runInTransaction<T>(fn: (create: MigrationCreate) => Promise<T>): Promise<T>;
 }
 
 export interface WorkScheduleMigrationResult {
@@ -70,26 +72,22 @@ export class WorkScheduleMigrationService {
         continue;
       }
       const unitId = typeof data.unitId === 'string' && data.unitId.trim() !== '' ? data.unitId : undefined;
-      const schedule = await this.writer.createTableData(user, schedules.id, {
-        data: {
-          employeeId: emp.id,
-          ...(unitId ? { unitId } : {}),
-          cycleLengthDays: WEEKLY_CYCLE_DAYS,
-          cycleAnchorDate: WEEKLY_ANCHOR,
-          validFrom: today,
-          origin: 'DECLARED',
-          migratedFrom: MIGRATED_FROM_WORK_SCHEDULE,
-        },
-      });
-      try {
+      await this.writer.runInTransaction(async (create) => {
+        const schedule = await create(user, schedules.id, {
+          data: {
+            employeeId: emp.id,
+            ...(unitId ? { unitId } : {}),
+            cycleLengthDays: WEEKLY_CYCLE_DAYS,
+            cycleAnchorDate: WEEKLY_ANCHOR,
+            validFrom: today,
+            origin: 'DECLARED',
+            migratedFrom: MIGRATED_FROM_WORK_SCHEDULE,
+          },
+        });
         for (const s of shifts) {
-          await this.writer.createTableData(user, shiftsTable.id, { data: { scheduleId: schedule.id, ...s } });
+          await create(user, shiftsTable.id, { data: { scheduleId: schedule.id, ...s } });
         }
-      } catch (e) {
-        // Compensa: sem isto o padrão com a marca e sem os turnos faria a próxima rodada pular o funcionário.
-        await this.writer.deleteTableData(user, schedule.id);
-        throw e;
-      }
+      });
       result.migrated += 1;
       result.shifts += shifts.length;
     }

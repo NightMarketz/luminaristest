@@ -115,4 +115,28 @@ describe('rollout da escala numa instância de antes dela', () => {
     expect(second).toMatchObject({ installed: [], patched: [], unitsWithDefaultTimeZone: 0, migration: { migrated: 0, alreadyMigrated: 2 } });
     expect(await rows('schedules')).toHaveLength(2);
   });
+
+  it('turno que falha não deixa padrão marcado para trás, nem quando apagar também falha; a rodada seguinte migra todos', async () => {
+    await seedLegacyInstance();
+    const now = new Date('2026-11-27T12:00:00Z');
+    const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
+    const create = DynamicTableService.prototype.createTableData;
+    // O processo que morre no meio não chega a compensar: o `deleteTableData` que falha simula isso.
+    const createSpy = jest.spyOn(DynamicTableService.prototype, 'createTableData').mockImplementation(async function (this: DynamicTableService, ...args) {
+      if (args[1] === (await tableOf('scheduleShifts')).id) throw new Error('turno recusado');
+      return create.apply(this, args);
+    });
+    const deleteSpy = jest.spyOn(DynamicTableService.prototype, 'deleteTableData').mockRejectedValue(new Error('processo morto'));
+    try {
+      await expect(runSchedulingRollout(now, effects)).rejects.toThrow();
+    } finally {
+      createSpy.mockRestore();
+      deleteSpy.mockRestore();
+    }
+    expect(await rows('schedules')).toEqual([]);
+
+    const [again] = await runSchedulingRollout(now, effects);
+    expect(again.migration).toEqual({ migrated: 2, alreadyMigrated: 0, withoutWorkDays: 1, shifts: 2 });
+    expect(await rows('scheduleShifts')).toHaveLength(2);
+  });
 });
