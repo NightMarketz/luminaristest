@@ -68,6 +68,8 @@ export interface ICollectionChargeRepository {
    * `pollGaveUpAt`, `pollLastError`. `null` limpa. Bumpa o `updatedAt` (não decide nada para PENDING; a CREATING velha tem o próprio relógio).
    */
   updatePollState(id: string, patch: { pollAttempts?: number; pollPermanentCount?: number; nextPollAt?: Date | null; pollGaveUpAt?: Date | null; pollLastError?: string | null }, tx?: Prisma.TransactionClient): Promise<void>;
+  /** Grava `pollGaveUpAt` numa escrita condicional: só quem segue PENDING, no teto e sem marca (L-20261125-120205-670c). */
+  markPollGaveUp(ids: readonly string[], minPermanentCount: number, at: Date): Promise<number>;
   findCompanyName(userId: string): Promise<string | null>;
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
