@@ -90,3 +90,20 @@ test('zinc-guard: mudança sem zinc- passa (controle)', () => {
   });
   assert.deepEqual(found, []);
 });
+
+test('zinc-guard: cor em hex nova numa tela é achado; token, comentário com #PR, hex-ok, teste e lib não', () => {
+  const found = guardOn(BASE_TSX, {
+    'my-app/features/a.tsx': [
+      'export const A = 1;',
+      "export const B = '#fff';",
+      'export const C = "bg-[#0a0a0a]";',
+      '// ver #908 e a âncora #123',
+      "export const D = '#123456'; // hex-ok: cor da marca do cliente",
+      "export const E = 'text-neutral-900';",
+      '',
+    ].join('\n'),
+    'my-app/features/__tests__/a.test.tsx': "export const F = '#fff';\n",
+    'my-app/lib/cores.ts': "export const G = '#fff';\n",
+  });
+  assert.equal(found.length, 2, `achados: ${JSON.stringify(found)}`);
+});

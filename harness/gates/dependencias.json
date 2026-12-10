@@ -424,6 +424,7 @@
     }
   ],
   "diretas": [
+    "axe-core",
     "@anthropic-ai/sdk",
     "@dnd-kit/core",
     "@dnd-kit/sortable",

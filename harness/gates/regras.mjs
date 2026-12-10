@@ -13,6 +13,7 @@ export const REGISTRO = [
   'server:harness/invariante-sem-propriedade',
   'my-app:harness/sem-teste-direto',
   'my-app:harness/sem-alcance-de-teste',
+  'my-app:harness/texto-fixo',
 ];
 
 export const LADOS = {

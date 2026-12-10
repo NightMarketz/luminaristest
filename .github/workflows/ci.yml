@@ -777,6 +777,12 @@ jobs:
         if: ${{ !cancelled() && env.GATE_BASE != '' }}
         run: node harness/gates/vcr-adapters.mjs --base "$GATE_BASE"
 
+      # FE (fase E-3, item 7): axe nos componentes tocados; branded types só avisa. Texto fixo entra no ratchet acima e
+      # zinc/hex no job zinc-guard.
+      - name: axe nos componentes tocados
+        if: ${{ !cancelled() && env.GATE_BASE != '' }}
+        run: node harness/gates/front-acessivel.mjs --base "$GATE_BASE"
+
       # Limites medidos sobre os últimos 30 PRs mergeados (item 3), em harness/gates/tamanho-diff.json.
       # Só em pull_request: em merge_group o diff contra a main soma as entradas à frente na fila.
       - name: Tamanho do diff
@@ -982,11 +988,11 @@ jobs:
           # Filtro testado em scripts/zinc-guard.test.mjs (node --test scripts/*.test.mjs).
           ADDED=$(bash scripts/zinc-guard.sh "${BASE}" "${GITHUB_SHA}") || exit 2
           if [ -n "${ADDED}" ]; then
-            echo "::error::New 'zinc-' introduced — dark surfaces must use neutral-* (contract §4)."
+            echo "::error::New 'zinc-' or hex color introduced — use neutral-* and design tokens (contract §4)."
             echo "${ADDED}"
             exit 1
           fi
-          echo "OK: no new zinc- added."
+          echo "OK: no new zinc- or hex color added."
 
   # SAST (D-2026-12-01-ADOCAO-REVISAO, ponto 2b). BLOQUEANTE desde a triagem do 1º resultado (01/12,
   # run 46577902030: 4 achados, os 4 falsos positivos, suprimidos na linha com `// nosemgrep: <regra> -- motivo`).
