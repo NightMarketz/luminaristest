@@ -9,10 +9,15 @@ paths = [
   '''^pesquisas-legais/''',
 ]
 
+# Só o bloco de curl de login + curl com Bearer SEU_TOKEN dos runbooks (o achado do gitleaks é multilinha e vai
+# do login até o Bearer). Casa pelo texto do achado (regexTarget = match): sem "Bearer SEU_TOKEN" literal no
+# mesmo achado, a exceção não vale, então um Bearer real no lugar do placeholder volta a ser achado.
+# Não usa `paths` aqui: no gitleaks 8.30 um `paths` isenta o arquivo inteiro, independentemente do `regexes`.
 [[allowlists]]
-description = "Exemplos sinteticos de curl/Bearer em runbooks de operacao"
-paths = [
-  '''^docs/accounting/RUNBOOK-.*\.md$''',
+description = "Exemplo sintetico de curl de login + Bearer placeholder (runbooks de operacao)"
+regexTarget = "match"
+regexes = [
+  '''api/auth/login[^\n]*SEU_USUARIO[^\n]*SUA_SENHA[\s\S]*Bearer SEU_TOKEN''',
 ]
 
 [[allowlists]]
@@ -25,9 +30,14 @@ regexes = [
   '''ci-dummy-[A-Za-z0-9_-]+''',
 ]
 
+# Só os 5 arquivos de fixture de teste que carregam segredo sintetico (auditados no #1535).
+# Outros *.test.ts do server NÃO ficam isentos: um segredo novo neles tem de ser achado.
 [[allowlists]]
-description = "Fixtures sinteticas de testes automatizados do server"
+description = "Fixtures sinteticas de testes automatizados do server (5 arquivos)"
 paths = [
-  '''^server/src/.*/__tests__/.*\.test\.ts$''',
+  '''^server/src/controllers/__tests__/pscCredential\.integration\.test\.ts$''',
+  '''^server/src/controllers/__tests__/rotasSemIntegracao\.lote2\.integration\.test\.ts$''',
+  '''^server/src/features/teammates/dtos/__tests__/TeammatesDto\.test\.ts$''',
+  '''^server/src/jobs/__tests__/grantPlatformAdminCli\.test\.ts$''',
   '''^server/test/helpers/auth\.ts$''',
 ]

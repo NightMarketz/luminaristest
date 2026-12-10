@@ -30,10 +30,20 @@ export function ultimoDiaUtilAteDia20(competencia: string, feriados: Feriados, c
 /**
  * L-20261201-124235-cafd — último dia útil federal do mês seguinte a `mes` (dezembro ⇒ janeiro do ano seguinte): DARF de
  * IRPJ/CSLL (Lei 9.430/1996 arts. 5º e 6º; `vencimentoQuotaUnica`). Mesma régua de dia útil federal da retenção.
+ *
+ * L-20261201-140004-e5d6 — é prazo de PAGAMENTO: o último dia útil do ano também não serve (Res. CMN 4.880/2020 art. 3º:
+ * sem atendimento presencial, só operações entre instituições). Agenda RFB: estimativa de nov/2025 em 30/12/2025 e de
+ * nov/2022 em 29/12/2022 (31/12/2022 sábado) — dossiê pesquisas-legais/prazo-pagamento-31-12. Prazo de ENTREGA de
+ * declaração não passa por aqui.
  */
 export function ultimoDiaUtilFederalDoMesSeguinte(ano: number, mes: number, feriados: Feriados, codMun: string | null): string {
   const [a, m] = mes >= 11 ? [ano + 1, mes - 10] : [ano, mes + 2];
   let dia = dayNumberFromDateOnly(`${a}-${String(m).padStart(2, '0')}-01`) - 1;
   while (naoEhDiaUtilFederal(dia, feriados, codMun)) dia -= 1;
+  if (m === 1) {
+    // `m` é o mês depois do vencimento: 1 ⇒ vence em dezembro e `dia` é o último dia útil do ano ⇒ recua ao útil anterior.
+    dia -= 1;
+    while (naoEhDiaUtilFederal(dia, feriados, codMun)) dia -= 1;
+  }
   return dateOnlyFromDayNumber(dia);
 }

@@ -140,10 +140,15 @@ export const VERMELHO = [
   ['server/scripts/coverage-gate.js', 'gate de cobertura'],
   ['server/.dependency-cruiser-known-violations.json', 'baseline do check:arch do server'],
   ['scripts/baseline-so-encolhe.mjs', 'gate que só deixa a baseline encolher'],
+  ['scripts/dor-gate*', 'gate do DoR em BRIEF novo'],
   ['scripts/test-scope-guard.cjs', 'guarda de escopo dos testes'],
   ['my-app/vitest.config.ts', 'configuração de gate: vitest do my-app'],
   ['server/src/features/dp/**', 'folha (DP)'],
   ['server/src/features/*/policies/**', 'policy de autorização'],
+  ['server/tsconfig.json', 'configuração de gate: typecheck do server'],
+  ['server/tsconfig.test.json', 'configuração de gate: typecheck dos testes do server'],
+  ['my-app/tsconfig.json', 'configuração de gate: typecheck do my-app'],
+  ['my-app/tsconfig.vitest.json', 'configuração de gate: typecheck dos testes do my-app'],
 ].map(([glob, motivo]) => ({ glob, motivo, re: globToRegex(glob) }));
 
 // Lista dura (dono, 10/11, D-2026-11-10-METODO-FABLE-5-2; respostas dos forks F-MR-2, 3 e 8 em 02/12/2026): PR vermelho
@@ -416,6 +421,22 @@ export function mudouWorkspaces(antes, depois) {
   }
 }
 
+// Script de gate trocado ou retirado afrouxa o gate no próprio CI do PR. JSON ilegível já vira dúvida em
+// compararPackageJson, então aqui não conta de novo.
+const PACOTE_COM_GATE = /^(server|my-app)\/package\.json$/;
+const SCRIPTS_DE_GATE = ['lint', 'check:arch', 'lint:gate'];
+
+function gatesMudados(antes, depois) {
+  const scripts = (texto) => (texto === null || texto === undefined ? null : JSON.parse(texto))?.scripts ?? {};
+  try {
+    const a = scripts(antes);
+    const b = scripts(depois);
+    return SCRIPTS_DE_GATE.filter((nome) => a[nome] !== undefined && a[nome] !== b[nome]);
+  } catch {
+    return [];
+  }
+}
+
 // revisor: o revisor-independente é obrigatório só no vermelho de CÓDIGO (D-2026-11-06-REVISAO-CONVERGENCIA).
 // Arquivo vermelho em .md (cédula, ADR, gate, CLAUDE.md, agente, skill) vai ao lote do dono sem revisor.
 const SO_TEXTO = /\.md$/i;
@@ -461,6 +482,12 @@ export function classificar({ arquivos, titulo = '', draft = false, pacotes }) {
   if ((pacotes ?? []).some((p) => p.arquivo === 'package.json' && mudouWorkspaces(p.antes, p.depois))) {
     motivar('workspaces: o package.json da raiz mudou o campo "workspaces"');
     revisor = true;
+  }
+  for (const p of (pacotes ?? []).filter((x) => PACOTE_COM_GATE.test(x.arquivo))) {
+    for (const nome of gatesMudados(p.antes, p.depois)) {
+      motivar(`script de gate: "${nome}" mudou (${p.arquivo})`);
+      revisor = true;
+    }
   }
   if (!majors.length && bumpMajor(titulo)) motivar(`dependência major: ${titulo}`);
   if (majors.length || duvidas.length || bumpMajor(titulo)) revisor = true;
@@ -514,11 +541,11 @@ function lerPacotes(pr, arquivos) {
 }
 
 // A lista de arquivos vem paginada da API: `gh pr view --json files` para nos 100 primeiros (o #1099 tem 441 e os
-// package.json ficavam de fora).
+// package.json ficavam de fora). Renomeado conta pelos dois caminhos: tirar um arquivo do caminho vermelho é tocar nele.
 function lerPr(n) {
   const pr = JSON.parse(gh(['pr', 'view', String(n), '--json', 'title,isDraft,baseRefOid,headRefOid,url']));
   pr.repo = new URL(pr.url).pathname.split('/').slice(1, 3).join('/');
-  const arquivos = gh(['api', `repos/${pr.repo}/pulls/${n}/files`, '--paginate', '--jq', '.[].filename'])
+  const arquivos = gh(['api', `repos/${pr.repo}/pulls/${n}/files`, '--paginate', '--jq', '.[] | .filename, (.previous_filename // empty)'])
     .split(/\r?\n/).filter(Boolean);
   return { arquivos, titulo: pr.title, draft: pr.isDraft, pacotes: lerPacotes(pr, arquivos) };
 }

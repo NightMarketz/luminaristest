@@ -6,18 +6,19 @@ titulo: "Fechamento das lacunas de auditoria: DoR (Dado/Quando/Então ou checkli
 estado: "inflight"
 estado_detalhe: "07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]"
 depende_de: ["[[OBS]]?", "[[M2]]?"]
-autorizacao: "dono, chat, 2026-12-07: aprovação do plano remediacao-auditoria-repo-plan.md (F-AUD-1 a, F-AUD-2 a, F-AUD-3 a — executar Sprints 1, 2 e 3 em PRs separados e registrar Sprint 4 dependente do M2)"
+autorizacao: "dono, chat, 2026-12-07: aprovação do plano remediacao-auditoria-repo-plan.md (F-AUD-1 a, F-AUD-2 a, F-AUD-3 a — executar Sprints 1, 2 e 3 em PRs separados e registrar Sprint 4 dependente do M2); dono, chat, 2026-12-08: ratificação de F-DOR-1..8 — requisito não funcional no DoR e gate mecânico no CI (docs/operating-manual/DOR-GATE-MECANICO-brief.md)"
 ancora_sdd: "fora do SDD consolidado (auditoria de repositório 2026-12-07)"
-atualizado: "2026-12-07"
+atualizado: "2026-12-08"
 perfil_previsto: "opus-medio"
 perfil_evidencia: "3 PRs ortogonais: (1) template de DoR + skills + revisor + CLAUDE.md; (2) projeto Jest acceptance + job no ci.yml com COVERAGE_SHARDS=8 + test-scope-guard; (3) alertRules.json/ts + ALERTAS.md + alertRulesParity.test.ts"
-write_set: ["docs/operating-manual/DOR-TEMPLATE.md", "docs/plano/nos/GOV-AUDITORIA-LACUNAS.md", ".claude/skills/sessao-planejamento/SKILL.md", ".claude/skills/sessao-feature/SKILL.md", ".claude/agents/revisor-independente.md", "CLAUDE.md", "server/CLAUDE.md", "my-app/CLAUDE.md", "server/jest.config.js", "server/package.json", "scripts/test-scope-guard.cjs", "scripts/test-scope-guard.test.mjs", ".github/workflows/ci.yml", "docs/operating-manual/TESTES.md", "docs/operating-manual/MERGE-POR-RISCO-brief.md", "server/src/config/alertRules.json", "server/src/config/alertRules.ts", "server/src/config/__tests__/alertRulesParity.test.ts", "docs/observability/ALERTAS.md", "docs/adr/ADR-OBSERVABILIDADE.md", "docker-compose.yml"]
+write_set: ["docs/operating-manual/DOR-TEMPLATE.md", "docs/plano/nos/GOV-AUDITORIA-LACUNAS.md", ".claude/skills/sessao-planejamento/SKILL.md", ".claude/skills/sessao-feature/SKILL.md", ".claude/agents/revisor-independente.md", "CLAUDE.md", "server/CLAUDE.md", "my-app/CLAUDE.md", "server/jest.config.js", "server/package.json", "scripts/test-scope-guard.cjs", "scripts/test-scope-guard.test.mjs", ".github/workflows/ci.yml", "docs/operating-manual/TESTES.md", "docs/operating-manual/MERGE-POR-RISCO-brief.md", "server/src/config/alertRules.json", "server/src/config/alertRules.ts", "server/src/config/__tests__/alertRulesParity.test.ts", "docs/observability/ALERTAS.md", "docs/adr/ADR-OBSERVABILIDADE.md", "docker-compose.yml", "scripts/dor-gate.mjs", "scripts/dor-gate.test.mjs", "scripts/classe-risco.mjs", "scripts/classe-risco.test.mjs"]
 registros: []
+prs: ["#1542"]
 ---
 # GOV-AUDITORIA-LACUNAS — Fechamento das lacunas de auditoria do repositório
 
 **Estado:** `inflight` — 07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]  
-**Autorização:** dono, chat, 2026-12-07: aprovação do plano `remediacao-auditoria-repo-plan.md` (F-AUD-1 a, F-AUD-2 a, F-AUD-3 a)  
+**Autorização:** dono, chat, 2026-12-07: aprovação do plano `remediacao-auditoria-repo-plan.md` (F-AUD-1 a, F-AUD-2 a, F-AUD-3 a); dono, chat, 2026-12-08: ratificação de F-DOR-1..8 — requisito não funcional no DoR e gate mecânico no CI (docs/operating-manual/DOR-GATE-MECANICO-brief.md)  
 **Depende de:** [[OBS]] (pontilhada, Onda 0 para Sprint 4) · [[M2]] (pontilhada, host VPS e pipeline de deploy para Sprint 4)  
 **Desbloqueia:** estágio Auto-healing (13–15) na régua de maturidade operacional do repositório  
 **Âncora no SDD consolidado:** fora do SDD consolidado (auditoria de repositório 2026-12-07)
@@ -42,5 +43,6 @@ A auditoria objetiva de 15 itens do repositório classificou o projeto no estág
 ## Docs
 
 - [`docs/operating-manual/DOR-TEMPLATE.md`](../../operating-manual/DOR-TEMPLATE.md) — template canônico e regras do gate de entrada `Dado / Quando / Então`
+- BRIEF [`docs/operating-manual/DOR-GATE-MECANICO-brief.md`](https://github.com/NightMarketz/luminaristest/pull/1541) — requisito não funcional no DoR e gate mecânico no CI (`F-DOR-1..8` ratificados; o arquivo entra pelo #1541)
 - [`docs/adr/ADR-OBSERVABILIDADE.md`](../../adr/ADR-OBSERVABILIDADE.md) — política definitiva dos 6 portões e regras `OBS-R1..R14`
 - [`docs/accounting/RUNBOOK-M2-DEPLOY-SMOKE.md`](../../accounting/RUNBOOK-M2-DEPLOY-SMOKE.md) — pré-condições de deploy e backup como rollback (§A5)

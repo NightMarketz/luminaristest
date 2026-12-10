@@ -156,8 +156,10 @@ if (!simulateHealthUrl) {
     console.error('ERRO falha no docker compose pull; nenhuma alteração aplicada.');
     process.exit(1);
   }
-  // Etapa SEPARADA de migração (ADR-M2 §2 decisão 4): executa antes do swap de container.
-  if (runCompose(target, ['run', '--rm', '--no-deps', 'server', 'node', '/app/node_modules/prisma/build/index.js', 'migrate', 'deploy', '--schema=/app/prisma/schema.prisma']) !== 0) {
+  // Etapa SEPARADA de migração (ADR-M2 §2 decisão 4): executa antes do swap de container, DENTRO da imagem do
+  // server, pelo scripts/migrate-deploy.mjs — ele faz backup do banco ANTES de `prisma migrate deploy`
+  // (sem backup não há migração). Não chamar `prisma migrate deploy` direto aqui: contorna o backup.
+  if (runCompose(target, ['run', '--rm', '--no-deps', 'server', 'node', '/app/scripts/migrate-deploy.mjs', '--backup-dir', '/data/backups/migrate-deploy']) !== 0) {
     console.error('ERRO migração separada falhou; swap abortado (volumes e app anterior preservados).');
     process.exit(1);
   }

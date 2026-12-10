@@ -16,9 +16,10 @@ const swc = (syntax) => [
 ];
 
 // Shared config for both projects. Tests are split by Jest "projects":
-//   - unit:        fast, no DB. Everything except *.integration.test.ts.
+//   - unit:        fast, no DB. Everything except *.integration.test.ts and *.acceptance.test.ts.
 //   - integration: hits the real SQLite test DB. Run --runInBand so files never race on the file.
-// Convention: name any test that touches the DB / HTTP stack `*.integration.test.ts`.
+//   - acceptance:  end-to-end HTTP + real SQLite acceptance scenarios (*.acceptance.test.ts, *.e2e.integration.test.ts).
+// Convention: name any test that touches the DB / HTTP stack `*.integration.test.ts` (or `*.acceptance.test.ts` for DoR acceptance criteria).
 const base = {
     testEnvironment: 'node',
     setupFiles: ['<rootDir>/test/jest.setupEnv.ts'],
@@ -61,6 +62,7 @@ module.exports = {
                 '/node_modules/',
                 '/legacy_kpis/',
                 '\\.integration\\.test\\.ts$',
+                '\\.acceptance\\.test\\.ts$',
             ],
         },
         {
@@ -68,6 +70,22 @@ module.exports = {
             displayName: 'integration',
             testMatch: ['**/__tests__/**/*.integration.test.ts'],
             // Banco-modelo aquecido uma vez, fora do beforeAll de 5 s do 1º arquivo do shard (GAP-MAP Nível 4).
+            globalSetup: '<rootDir>/test/jest.integrationGlobalSetup.ts',
+            setupFilesAfterEnv: ['<rootDir>/test/jest.integrationTeardown.ts', '<rootDir>/test/jest.integrationLegalParams.ts'],
+            testPathIgnorePatterns: [
+                '/node_modules/',
+                '/legacy_kpis/',
+                '\\.e2e\\.integration\\.test\\.ts$',
+                '\\.acceptance\\.test\\.ts$',
+            ],
+        },
+        {
+            ...base,
+            displayName: 'acceptance',
+            testMatch: [
+                '**/__tests__/**/*.acceptance.test.ts',
+                '**/__tests__/**/*.e2e.integration.test.ts',
+            ],
             globalSetup: '<rootDir>/test/jest.integrationGlobalSetup.ts',
             setupFilesAfterEnv: ['<rootDir>/test/jest.integrationTeardown.ts', '<rootDir>/test/jest.integrationLegalParams.ts'],
             testPathIgnorePatterns: ['/node_modules/', '/legacy_kpis/'],

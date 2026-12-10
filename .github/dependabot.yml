@@ -2,7 +2,7 @@ version: 2
 
 # Minor/patch agrupados num PR por ecossistema (menos ruído); major chega em PR próprio.
 # Major de @types/node e da imagem node fica de fora: a versão do runtime é decisão do .nvmrc
-# (hoje 22), não do Dependabot — tipos de Node 24 num runtime 22 deixam passar API que não existe.
+# (hoje 24), não do Dependabot — tipos de Node 26 num runtime 24 deixam passar API que não existe.
 updates:
   # Workspace npm (PR-3 do MONOREPO-WORKSPACES): o lockfile é um só, na raiz, e cobre server/ e my-app/.
   - package-ecosystem: npm

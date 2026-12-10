@@ -17,6 +17,7 @@ import { ActiveAssignmentBanner } from '../governance/ActiveAssignmentBanner';
 import { scopeToday } from '../lib/formatDate';
 import { Field, inputClass } from './SpedGenerationPanel';
 import { ReviewDetailModal, type ReviewOwnerTab } from './ReviewDetailModal';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const isForbidden = (err: unknown) => !!err && typeof err === 'object' && (err as { status?: number }).status === 403;
 /** Timestamp → data e hora locais (nunca `slice` de ISO — classe date-only-utc-shift). */
@@ -104,20 +105,26 @@ export function ReviewPanel({ unitId, onNavigateTab, governance, onAssignmentLos
   const [openModal, setOpenModal] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
 
+  const beginReviews = useLatestRequest();
   const fetchReviews = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginReviews();
     try {
-      setReviews(await accountingReviewService.list(unitId, { year, status: status || undefined }, ownerUserId));
+      const rows = await accountingReviewService.list(unitId, { year, status: status || undefined }, ownerUserId);
+      if (!isCurrent()) return;
+      setReviews(rows);
       setError(null);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       if (isForbidden(err)) setForbidden(true);
       const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'), {});
       if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
       setError(message);
     }
-  }, [unitId, year, status, ownerUserId, tRef]);
+  }, [unitId, year, status, ownerUserId, tRef, beginReviews]);
 
   useEffect(() => { void fetchReviews(); }, [fetchReviews]);
+  const refetchReviews = useLatestCallback(fetchReviews);
 
   const yearOptions = Array.from({ length: currentYear - 2015 + 1 }, (_, i) => currentYear - i);
   const selectClass = `${inputClass} py-1.5 text-xs`;
@@ -203,8 +210,8 @@ export function ReviewPanel({ unitId, onNavigateTab, governance, onAssignmentLos
           onClose={() => setOpenModal(false)}
           unitId={unitId}
           initialYear={year}
-          onDone={() => { setOpenModal(false); void fetchReviews(); }}
-          onConflict={() => void fetchReviews()}
+          onDone={() => { setOpenModal(false); void refetchReviews(); }}
+          onConflict={() => void refetchReviews()}
         />
       )}
       {detailId && (
@@ -212,7 +219,7 @@ export function ReviewPanel({ unitId, onNavigateTab, governance, onAssignmentLos
           reviewId={detailId}
           unitId={unitId}
           onClose={() => setDetailId(null)}
-          onChanged={() => void fetchReviews()}
+          onChanged={() => void refetchReviews()}
           onNavigateTab={(tab) => { setDetailId(null); onNavigateTab(tab); }}
           governance={governance}
           active={active}

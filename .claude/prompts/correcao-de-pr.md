@@ -2,6 +2,11 @@
 
 > Roda por agendamento do T3 às 09:00 e às 16:30 (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
 > Regra: `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md` (§4.2 e §4.6).
+>
+> **Claude Ship** (acompanhar um PR ao vivo, num chat seu): 1) ponha a etiqueta `claude-ship` no PR; 2) abra o
+> Claude Code em modo auto, com a branch do PR em checkout; 3) digite `/steward <número>`. Ao parar (`/ship stop`),
+> tire a etiqueta. Enquanto ela estiver lá, esta rotina não toca no PR. Regra:
+> `docs/plano/decisoes/D-2026-12-10-CLAUDE-SHIP-E-CORRECAO.md`.
 
 ---
 
@@ -20,7 +25,7 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
 
 1. Estado. `git fetch origin`; `node scripts/lacunas.mjs sincronizar`; `node scripts/lacunas.mjs list --abertas`;
    `node scripts/lacunas.mjs pulso --rotina linha`;
-   `gh pr list --state open --limit 100 --json number,title,isDraft,mergeable,headRefName,baseRefName,headRefOid,author`.
+   `gh pr list --state open --limit 100 --json number,title,isDraft,mergeable,headRefName,baseRefName,headRefOid,author,labels`.
    Para cada PR fora de draft: `gh pr checks <n>` e o bloco mais novo dele em `revisao-*.md`.
 
 2. Confira as tentativas anteriores. Para cada tentativa com `resultado` e sem `conferida`, com o CI terminado na ponta nova:
@@ -29,17 +34,19 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    revisão, quando a reprodução continua falhando ou a rodada seguinte o marca "não resolvido". Tentativa sem push = repetiu.
 
 3. Ajuste de camada (D-2026-12-03 §4.6; não é tentativa nem sessão). PR fora de draft cuja base acabou de entrar e já aponta
-   para o destino: merge do destino na branch dele, em worktree própria, e push comum. Deu conflito, ou o push não é
+   para o destino, e sem a etiqueta `claude-ship`: merge do destino na branch dele, em worktree própria, e push comum. Deu conflito, ou o push não é
    possível: `git merge --abort` e item na fila do dono. Sem force-push, sem rebase.
 
-4. Candidatos: PR fora de draft em conflito, com check vermelho ou com FAIL no SHA de cabeça. Ficam fora: draft; Dependabot
+4. Candidatos: PR fora de draft em conflito, com check vermelho ou com FAIL no SHA de cabeça. Ficam fora: draft; PR com a
+   etiqueta `claude-ship` (o Claude Ship cuida dele; dois processos não empurram na mesma branch); Dependabot
    com check vermelho (só liste); PR sobre o qual o dono escreveu na fila para esperar ou não mexer; PR com item aberto
    "correção parada"; camada cuja base ainda não está resolvida (§3.1 da nota); check ainda rodando.
    Ordem: P0 antes (pela lacuna do PR), depois a base antes da camada, depois o PR mais antigo.
 
 5. Pare e pergunte, sem despachar, quando: já há 3 blocos `iniciada` do PR desde a última resposta do dono a um item
-   "correção parada"; a última conferência é `repetiu`; é FAIL e não há rodada de revisão sobrando (3 usadas); o `tomar`
-   saiu com 4 (teto da lacuna). Escreva UM item na fila do dono (skill `fila-do-dono`, tipo `outro`, título
+   "correção parada"; a última conferência é `repetiu`; é FAIL e não há rodada de revisão sobrando (3 usadas; bloco
+   `resolução` não conta); o bloco mais novo do PR é `resolução … · FAIL` (revisão da resolução de conflito reprovada:
+   teto de 1 por conflito, dono 04/12); o `tomar` saiu com 4 (só acontece com script anterior à v11). Escreva UM item na fila do dono (skill `fila-do-dono`, tipo `outro`, título
    "correção parada"), com o PR, a ponta, as assinaturas e as opções (replanejar com o planejador | mais uma tentativa
    com a orientação dele | deixar para o dono | fechar), uma recomendada. Item aberto do mesmo PR: atualize, não duplique.
 
@@ -49,7 +56,8 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    Lote cheio (`SO-DRENA`) não para a correção.
    PR com lacuna ligada: `node scripts/lacunas.mjs tomar <id> --ferramenta t3 --rotina linha --sessao "correcao-pr #<n> t<k>" --correcao`
    em UMA lacuna (a de maior prioridade). Saiu com 3: outra sessão a tem, pule o PR. Saiu com 4: passo 5. Lacuna que não
-   está `em-pr`: trate como `lacuna: nenhuma`.
+   está `em-pr`: trate como `lacuna: nenhuma`. A tentativa conta só no teto de 3 do PR, não no teto de 3 despachos da
+   lacuna (dono, 04/12, pergunta 7 da nota: "Só o teto do PR"; o `tomar --correcao` da v11 não manda a lacuna ao dono).
 
 7. Despacho, UM POR VEZ. Antes, acrescente o bloco:
    ## #<n> · tentativa <k> · <SHA antes> · iniciada <HH:MM> · <fail|ci|conflito> · lacuna: <id|nenhuma>
@@ -64,7 +72,8 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
      `sessao-instrumentacao` antes). Um commit por achado.
    - check vermelho: `sessao-correcao` sobre o teste ou passo que falha, diff mínimo.
    - conflito: `sessao-integracao`; merge da base na branch, resolvendo só por regra pré-decidida. Conflito sem regra:
-     não resolve; item `conflito-sem-regra` na fila com os dois lados.
+     não resolve; item `conflito-sem-regra` na fila com os dois lados (dono, 04/12: "Sempre para", também em PR com
+     revisor).
    Subida para Opus só pelos 4 sinais objetivos de `sessao-correcao`.
    Voltou: `## … resultado: <SHA depois> · <empurrado|sem push> · <HH:MM>` abaixo do bloco; `soltar <id>` se tomou posse.
    Não espere o CI: quem confere é a próxima execução.
@@ -77,6 +86,7 @@ FIM: reescreva a 1ª linha da passagem:
 `CORRECAO <data> · tentativas hoje <n> · teto <s>/8 · perguntas <q>`
 e repita no chat, com `LACUNAS NA CAIXA: <n> (<ids>)` na 1ª linha, um PR por linha (#n · o que foi feito · próximo passo) e
 os Dependabot vermelhos só listados.
+PR com a etiqueta `claude-ship` que seria candidato ou teria ajuste de camada: `#n · com o Claude Ship, não toquei`.
 
 NUNCA: mergear; force-push; rebase; mexer em `scripts/classe-risco.mjs` ou na lista dura; pular, apagar ou afrouxar teste ou
 check; despachar revisor; tocar draft, outro PR que não o da tentativa ou `main`; comentar em PR; `npm ci`, suíte inteira

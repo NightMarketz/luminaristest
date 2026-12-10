@@ -6,10 +6,14 @@ import { createRequire } from 'node:module';
 const { decide, guardFullSuite } = createRequire(import.meta.url)('./test-scope-guard.cjs');
 const local = {};
 
-test('jest sem caminho é recusado fora do CI (unit e integração)', () => {
+test('jest sem caminho é recusado fora do CI (unit, integração e acceptance)', () => {
   assert.match(decide({ runner: 'jest', args: ['--selectProjects', 'unit', '--forceExit'], env: local }), /bloqueada/);
   assert.match(
     decide({ runner: 'jest', args: ['--selectProjects', 'integration', '--runInBand', '--shard=1/4'], env: local }),
+    /bloqueada/,
+  );
+  assert.match(
+    decide({ runner: 'jest', args: ['--selectProjects', 'acceptance', '--runInBand'], env: local }),
     /bloqueada/,
   );
   assert.match(decide({ runner: 'jest', args: ['--maxWorkers', '2', '-t', 'estorno'], env: local }), /bloqueada/);
@@ -20,8 +24,12 @@ test('caminho logo depois do --selectProjects é engolido (roda tudo): recusa at
   for (const env of [local, { CI: 'true' }, { FULL_SUITE: '1' }]) {
     assert.match(decide({ runner: 'jest', args: ['--selectProjects', 'unit', p], env }), /virou nome de projeto/);
     assert.match(decide({ runner: 'jest', args: ['--selectProjects=unit', p], env }), /Ponha o caminho antes/);
+    assert.match(decide({ runner: 'jest', args: ['--selectProjects', 'acceptance', p], env }), /acceptance --runInBand/);
   }
-  assert.equal(decide({ runner: 'jest', args: ['--selectProjects', 'unit', 'integration'], env: { CI: 'true' } }), null);
+  assert.equal(
+    decide({ runner: 'jest', args: ['--selectProjects', 'unit', 'integration', 'acceptance'], env: { CI: 'true' } }),
+    null,
+  );
 });
 
 test('jest com escopo passa', () => {
@@ -29,8 +37,10 @@ test('jest com escopo passa', () => {
     ['src/features/accounting/services/__tests__/PostingService.test.ts', '--selectProjects', 'unit'],
     ['--selectProjects', 'unit', '--maxWorkers=2', 'src/x.test.ts'],
     ['--selectProjects', 'integration', '--runInBand', 'itg2000HistoricoRetificacao'],
+    ['src/__tests__/pacoteValidade.e2e.integration.test.ts', '--selectProjects', 'acceptance', '--runInBand'],
     ['--selectProjects', 'unit', '--testPathPatterns', 'dtoShapeSnapshot'],
     ['--selectProjects', 'unit', '--listTests'],
+    ['--selectProjects', 'acceptance', '--listTests'],
     ['--findRelatedTests', 'src/x.ts'],
     ['--changedSince=origin/main'],
   ]) assert.equal(decide({ runner: 'jest', args, env: local }), null, args.join(' '));

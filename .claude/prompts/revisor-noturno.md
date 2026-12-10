@@ -34,10 +34,12 @@ bloco. Onde este texto diz "NOITE" no resumo, a janela do meio-dia escreve "MEIO
      D-2026-11-25-MATRIZ-DE-LACUNAS) → já revisado, pule;
    - SHA novo depois de PASS em que os commits novos são merges e algum teve conflito resolvido à mão
      (`git show --remerge-diff --name-only <merge>` não vazio) → revisão SÓ DA RESOLUÇÃO: o brief leva o remerge-diff e o
-     bloco do PASS; conta como a rodada seguinte. Sem rodada sobrando (3 usadas): não despache; escreva o bloco
-     `BLOCKED` "resolução de conflito sem rodada restante". Commit novo que não é merge → regra normal de SHA novo;
+     bloco do PASS. Tem contador próprio, fora das 3 rodadas (dono, 04/12: "Tem contador à parte"), com teto de UMA por
+     merge com conflito: já há bloco `resolução` desse merge → não despache de novo. FAIL na resolução não tem correção
+     nem segunda revisão: o PR para e vai ao dono (quem escreve o item é a "Correção de PR"). Commit novo que não é
+     merge → regra normal de SHA novo;
    - SHA novo depois de FAIL → rodada seguinte (2 ou 3), com o SHA anterior e os achados do bloco;
-   - 3 rodadas sem PASS → não despache a 4ª: anote "repensar a abordagem";
+   - 3 rodadas sem PASS → não despache a 4ª: anote "repensar a abordagem" (bloco `resolução` não conta como rodada);
    - nenhum bloco → rodada 1. Antes de gastá-la num PR aberto antes de 26/11, procure o veredito antigo nos threads do
      maestro (`t3_thread_search` pelo número do PR); achou PASS para o mesmo SHA → copie o bloco para a passagem como
      "herdado de <thread>" e pule.
@@ -60,7 +62,8 @@ bloco. Onde este texto diz "NOITE" no resumo, a janela do meio-dia escreve "MEIO
    Achado `P` (pré-existente) o revisor põe na caixa com os 6 eixos; confira o id no relatório dele.
 
 5. Escreva o bloco do PR na passagem assim que o revisor voltar (não deixe para o fim: a noite pode ser cortada):
-   `## #<n> · <SHA de cabeça> · rodada <k> · PASS|FAIL|BLOCKED` e, abaixo, a saída do revisor: achados `A` e `P` com
+   `## #<n> · <SHA de cabeça> · rodada <k> · PASS|FAIL|BLOCKED` (revisão da resolução:
+   `## #<n> · <SHA de cabeça> · resolução <SHA curto do merge> · PASS|FAIL`) e, abaixo, a saída do revisor: achados `A` e `P` com
    `arquivo:linha`, classe e reprodução; melhorias `M` com o id da caixa; sabotagem; exit codes. Em PR de fase, uma linha por fatia.
 
 6. Hora de parar: 07:30 na noite que começa antes disso; começando depois, 3 h 30 após o início (15:30 na rotina das 12:00).

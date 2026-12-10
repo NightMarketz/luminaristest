@@ -13,7 +13,10 @@ function unitTestFiles(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const full = path.join(dir, e.name);
         if (e.isDirectory()) return e.name === 'node_modules' ? [] : unitTestFiles(full);
-        const isUnit = /\.(test|spec)\.ts$/.test(e.name) && !e.name.endsWith('.integration.test.ts');
+        const isUnit =
+            /\.(test|spec)\.ts$/.test(e.name) &&
+            !e.name.endsWith('.integration.test.ts') &&
+            !e.name.endsWith('.acceptance.test.ts');
         return isUnit && full.includes(`${path.sep}__tests__${path.sep}`) ? [full] : [];
     });
 }

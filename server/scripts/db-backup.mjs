@@ -145,6 +145,10 @@ if (!existsSync(SOURCE)) {
   console.error(`FALHOU: banco de origem não existe: ${SOURCE}`);
   process.exit(1);
 }
+if (statSync(SOURCE).size === 0) {
+  console.error(`FALHOU: banco de origem tem 0 byte (vazio): ${SOURCE}. Confira DATABASE_URL / --db.`);
+  process.exit(1);
+}
 
 mkdirSync(OUT_DIR, { recursive: true });
 
@@ -163,6 +167,14 @@ const driver = loadSqliteDriver();
 console.log(`origem: ${SOURCE} (driver=${driver.kind})`);
 
 const sentinelsBefore = await readSentinels(driver, SOURCE);
+const ausentes = SENTINEL_TABLES.filter((t) => !(t in sentinelsBefore));
+if (ausentes.length > 0) {
+  console.error(
+    `FALHOU: banco de origem não tem as tabelas-sentinela (${ausentes.join(', ')}) — não é o banco da aplicação. ` +
+      'Confira DATABASE_URL / --db. Nenhum backup foi gerado.',
+  );
+  process.exit(1);
+}
 try {
   await vacuumInto(driver, SOURCE, destPath);
 } catch (e) {

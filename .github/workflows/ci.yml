@@ -103,7 +103,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -196,7 +196,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -240,7 +240,7 @@ jobs:
           exit "$status"
 
       # Cobertura por shard é parcial por definição; o piso é aplicado no job `server-coverage`,
-      # sobre a soma dos 7 shards (por isso `--coverageThreshold='{}'` acima).
+      # sobre a soma dos 8 artefatos (7 de server-tests + 1 de acceptance; por isso `--coverageThreshold='{}'` acima).
       - name: Upload coverage do shard
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -250,18 +250,83 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # Stage explícito de testes de aceitação (DoD — GOV-AUDITORIA-LACUNAS Sprint 2), separado de unit e integration.
+  # Roda `*.acceptance.test.ts` e `*.e2e.integration.test.ts` com SQLite real em série (--runInBand) e detector de handles.
+  acceptance:
+    name: Server – acceptance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    defaults:
+      run:
+        working-directory: server
+    env:
+      OPENAI_API_KEY: ci-dummy-openai-key
+      JWT_SECRET: ci-dummy-jwt-secret-0123456789abcdef
+      DATABASE_URL: file:./ci.db
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Restore Jest cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: server/.jest-cache
+          key: jest-${{ runner.os }}-acceptance-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            jest-${{ runner.os }}-acceptance-${{ hashFiles('package-lock.json') }}-
+
+      - name: Run acceptance tests + assert no leaked handles
+        shell: bash
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set -uo pipefail
+          npx jest --selectProjects acceptance --runInBand --detectOpenHandles --cacheDirectory=.jest-cache --coverage --coverageReporters=json --coverageThreshold='{}' 2>&1 | tee jest.log
+          status=${PIPESTATUS[0]}
+          if grep -q "Jest has detected the following" jest.log; then
+            echo "::error::Open handle vazado — algum teste de aceitação não fecha um recurso async (TECH-DEBT-TEST-001)."
+            grep -A15 "Jest has detected the following" jest.log
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Upload coverage de acceptance
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-acceptance
+          path: server/coverage/coverage-final.json
+          if-no-files-found: error
+          retention-days: 3
+
   server-coverage:
     name: Server – coverage gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [server-tests]
+    needs: [server-tests, acceptance]
     defaults:
       run:
         working-directory: server
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -274,6 +339,8 @@ jobs:
           pattern: coverage-*
           path: server/coverage-shards
       - name: Piso de cobertura (coverageThreshold.global do jest.config.js)
+        env:
+          COVERAGE_SHARDS: '8'
         run: node scripts/coverage-gate.js coverage-shards
 
   # Agregador: mantém o nome do required status check da branch protection. `always()` para
@@ -283,7 +350,7 @@ jobs:
     name: Server – typecheck & test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, server-static, server-tests, server-coverage]
+    needs: [changes, server-static, server-tests, acceptance, server-coverage, sast]
     if: always()
     steps:
       - name: All server jobs passed
@@ -305,7 +372,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -386,7 +453,7 @@ jobs:
           TZ: America/Sao_Paulo
 
   # Constrói as duas imagens de deploy (ADR-M2) sem push. Nenhum outro job exercita os
-  # Dockerfiles: sem este, a troca de imagem base (node:22-alpine) só seria testada no próximo
+  # Dockerfiles: sem este, a troca de imagem base (node:24-alpine) só seria testada no próximo
   # build real. Advisory por decisão do dono (2026-10-28): job vermelho aparece no PR, mas não
   # reprova o workflow.
   docker-build:
@@ -434,7 +501,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -460,7 +527,10 @@ jobs:
     steps:
       # `fetch-depth: 0` foi removido em 2026-08-09 junto com a bancada: o único passo que
       # precisava da história inteira era o `review-ledger-check.mjs`, que não existe mais.
+      # `fetch-depth: 2`: o gate do DoR usa HEAD^1 como base do PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Assert operating-gates layer exists
         shell: bash
@@ -477,20 +547,44 @@ jobs:
       - name: Plano vault íntegro (links e dependências resolvem)
         run: node scripts/plano-vault.mjs check
 
-  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, heavy-slot, lacunas, paralelo, plano-vault,
-  # session-cost, test-scope-guard, workspace-layout). Só usam módulos do Node, então não há `npm ci`.
+      # BRIEF/spec novo precisa da seção de critérios do DOR-TEMPLATE (F-DOR-1..8, dono, 08/12/2026).
+      # Em merge_group a base vem do payload, como no job `changes`. Base ou corte ilegível falha, não pula.
+      - name: DoR em BRIEF novo
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+            BASE=$(git rev-parse FETCH_HEAD)
+          else
+            BASE=$(git rev-parse HEAD^1)
+          fi
+          CORTE=$(node scripts/dor-gate.mjs --imprime-corte)
+          git fetch --no-tags --depth=1 origin "${CORTE}"
+          node scripts/dor-gate.mjs --base "${BASE}"
+
+  # Testes dos scripts de processo (`scripts/*.test.mjs`: baseline-so-encolhe, classe-risco, dor-gate, heavy-slot, lacunas, paralelo, plano-vault,
+  # session-cost, test-scope-guard, workspace-layout, db-backup-restore, deploy-migrate). A maioria só usa módulos do Node;
+  # o teste de backup (`db-backup-restore`) carrega o `better-sqlite3` do workspace `server/`, então este job roda `npm ci` na raiz (workspaces).
   # Lacuna L-20261114-204424-7432: nenhum passo do CI os rodava, e regressão neles só aparecia rodando à mão.
   scripts-tests:
     name: Scripts – node --test
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Dependências (better-sqlite3 para o teste de backup)
+        run: npm ci
 
       - name: node --test scripts/*.test.mjs
         run: node --test scripts/*.test.mjs
@@ -523,15 +617,66 @@ jobs:
           else
             BASE="${GITHUB_SHA}~1"
           fi
-          ADDED=$(git diff --unified=0 "${BASE}...${GITHUB_SHA}" -- \
-                    'my-app/**/*.ts' 'my-app/**/*.tsx' 'my-app/**/*.css' 'my-app/**/*.scss' \
-                  | grep -E '^\+' | grep -v '^\+\+\+' | grep 'zinc-' || true)
+          # Filtro testado em scripts/zinc-guard.test.mjs (node --test scripts/*.test.mjs).
+          ADDED=$(bash scripts/zinc-guard.sh "${BASE}" "${GITHUB_SHA}") || exit 2
           if [ -n "${ADDED}" ]; then
             echo "::error::New 'zinc-' introduced — dark surfaces must use neutral-* (contract §4)."
             echo "${ADDED}"
             exit 1
           fi
           echo "OK: no new zinc- added."
+
+  # SAST (D-2026-12-01-ADOCAO-REVISAO, ponto 2b). BLOQUEANTE desde a triagem do 1º resultado (01/12,
+  # run 46577902030: 4 achados, os 4 falsos positivos, suprimidos na linha com `// nosemgrep: <regra> -- motivo`).
+  # Achado novo reprova o job e o agregador `server`: corrija, ou suprima na linha com o motivo (falso positivo)
+  # — nunca por --exclude-rule aqui, que cega a regra no repo inteiro. Falha da FERRAMENTA (semgrep/registry
+  # fora, exit > 1) continua aviso alto, não vermelho: rede instável não trava o merge.
+  # Ferramenta: Semgrep CE. Motor LGPL-2.1; regras do registry sob a Semgrep Rules License v1.0 (uso
+  # interno, sem redistribuir) — vale para repo público ou privado, sem GitHub Advanced Security.
+  # Alternativa: CodeQL (grátis só em repo público; privado exige GHAS).
+  sast:
+    name: SAST – semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Semgrep (registry p/typescript, p/nodejs, p/react, p/secrets)
+        shell: bash
+        run: |
+          set -uo pipefail
+          # pipx: o Python do runner é "externally managed" (PEP 668), `pip install` puro falha.
+          pipx run --spec semgrep==1.185.0 semgrep scan --metrics=off --disable-version-check \
+            --config p/typescript --config p/nodejs --config p/react --config p/secrets \
+            --exclude '**/__tests__/**' --exclude '**/*.test.*' --exclude '**/*.spec.*' \
+            --exclude '**/node_modules/**' --exclude '**/.next/**' --exclude 'server/public/**' \
+            --json --output semgrep.json server/src my-app scripts
+          rc=$?
+          # semgrep: 0 = sem achado, 1 = achado(s); o resto é falha da ferramenta.
+          if [ "$rc" -gt 1 ] || ! [ -s semgrep.json ]; then
+            echo "::warning title=SAST NÃO RODOU::semgrep saiu com $rc — nenhum arquivo foi analisado nesta run."
+            echo "### SAST: NÃO RODOU (semgrep exit $rc)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node -e '
+            const r = require("./semgrep.json");
+            const res = r.results || [], scanned = (r.paths && r.paths.scanned || []).length;
+            for (const f of res) {
+              const msg = (f.extra.message || "").replace(/\r?\n/g, " ").slice(0, 400);
+              console.log(`::error file=${f.path},line=${f.start.line},title=semgrep ${f.check_id}::${msg}`);
+            }
+            const errs = (r.errors || []).length;
+            const by = {};
+            for (const f of res) by[f.check_id] = (by[f.check_id] || 0) + 1;
+            const lines = [`### SAST: ${res.length} achado(s) em ${scanned} arquivo(s) analisado(s); ${errs} erro(s) de parse`, "", "| regra | achados |", "|---|---|"];
+            for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) lines.push(`| ${k} | ${v} |`);
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            console.log(`SAST: ${res.length} achado(s), ${scanned} arquivo(s) analisado(s), ${errs} erro(s).`);
+            if (scanned === 0) console.log("::warning title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões.");
+            if (res.length > 0) { console.log("::error title=SAST::achado novo — corrija ou suprima na linha com `// nosemgrep: <regra> -- motivo`."); process.exit(1); }
+          '
 
   # Linter leve de infraestrutura (Dockerfiles + auditoria de segurança dos workflows).
   # Advisory inicialmente para visibilidade sem travar PRs existentes enquanto a baseline fecha.
