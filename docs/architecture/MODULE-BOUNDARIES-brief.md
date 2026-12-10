@@ -500,7 +500,7 @@ lacuna de spec (respostas literais em `docs/plano/decisoes/D-2026-11-24-MODULE-B
 | Onde | O BRIEF dizia | O que valeu |
 |---|---|---|
 | §2, PR-2 | só as regras do depcruise e as emendas nos ADRs | o PR-2 (#1380) também ligou o lint de `public/` (R6, do F-MBE-3 a) e alinhou a skill `job-generator` à `J1`. Classe: vermelho, revisor obrigatório (arquivo de skill que não é `.md`) |
-| §2, entre o PR-2 e o PR-3.x | não havia PR | **PR de `users/public`** (#1384): `users/public/user.types.ts` (tipo `IUser` e enum `Role`), regra `M4` (`public/*.types.ts` só importa `models/` e `dtos/` da própria feature; nasce em 0), 17 arquivos repontados, textos das skills. `M1` 378 → 359; baseline 441 → 422. Classe: vermelho, revisor obrigatório |
+| §2, entre o PR-2 e o PR-3.x | não havia PR | **PR de `users/public`** (#1384): `users/public/user.types.ts` (tipo `IUser` e enum `Role`), regra `M4` (`public/*.types.ts` só importa `models/` e `dtos/` da própria feature; nasce em 0), 17 arquivos repontados, textos das skills. `M1` 385 → 366; baseline 448 → 429 (na medida de 24/11: 378 → 359 e 441 → 422). Classe: vermelho, revisor obrigatório |
 | §2, PR-2b | mover `JobWatermarkRepository.ts`; `J1` −1; verde | o PR-2b (#1385) também registra o repositório na `lib/factory.ts` e faz o `accountingSyncReconcile.job.ts` pedi-lo ao `getFactory()`: só mover trocava uma aresta `J1` por outra. `J1` 16 → 15; baseline 429 → 428. Classe: vermelho, revisor obrigatório |
 | §5.3, `accountingBinding`, linha `scope/` | `scope/` → `models/` no PR-3.x da feature | pago no #1384 (`BindingScope.ts` em `models/`); o PR-3.x do `accountingBinding` segue com `archetypes/`, `interpreter/`, `runtime/` e `fixtures/` |
 | §2, PR-7.x | `J1` 16 → 0 | parte de 15; do `accountingSyncReconcile.job.ts` restam 5 arestas (4 repositórios e `lib/prisma`) |
@@ -512,11 +512,23 @@ plantios e pontos declarados no `ADR-MODULE-BOUNDARIES.md` §11.6.
 
 | Onde | O BRIEF dizia | O que valeu |
 |---|---|---|
-| §2, PR-3.x de `dynamicTables` | move as pastas da tabela §5.3 e acrescenta a feature à `M2`; classe verde | o renome muda a chave de 45 entradas do baseline (37 `M1`, 8 `X3`), e o PR paga as 45 em vez de regravá-las: portas em `dynamicTables/public/` (4 arquivos), vocabulário de módulos e `TableLock` em `models/`, tipos do preset em `domain/presets/presetTypes.ts` (arquivo-folha), `analytics/public/analyticsConfiguration.ts`. Baseline 421 → 376 (`M1` 359 → 322, `X3` 11 → 3). Classe: vermelho, revisor obrigatório (o diff tem `skill-audit/check-registries.mjs`) |
+| §2, PR-3.x de `dynamicTables` | move as pastas da tabela §5.3 e acrescenta a feature à `M2`; classe verde | o renome muda a chave de 45 entradas do baseline (37 `M1`, 8 `X3`), e o PR paga as 45 em vez de regravá-las: portas em `dynamicTables/public/` (4 arquivos), vocabulário de módulos e `TableLock` em `models/`, tipos do preset em `domain/presets/presetTypes.ts` (arquivo-folha), `analytics/public/analyticsConfiguration.ts`. Baseline 428 → 383 (`M1` 366 → 329, `X3` 11 → 3; na medida de 24/11: 421 → 376 e 359 → 322). Classe: vermelho, revisor obrigatório (o diff tem `skill-audit/check-registries.mjs`) |
 | §5.3, `presets/` (50/173), "33 das arestas vêm de outras features" | 33 arestas de outras features passam a pedir `public/` | eram 34 entradas `M1` de outras features para as três pastas (33 para `presets/`, 1 para `validation/SchemaValidator`), todas pagas neste PR; mais 3 de `presets/` para `analytics/core/models/`, pagas por `analytics/public/` |
 | §5.5, `skill-audit/check-registries.mjs` | 8 ocorrências a repor | 6 caminhos a trocar, por patch que o dono aplica e a sessão commita: a pasta é negada para escrita de agente. Sem esse commit o `skill-audit run` reprova o PR |
 | §5.3, texto que o `tsc` não vê | skills, `GENERATION_CONTRACTS.md`, `scripts/`, `governance/`, `lint-layer-gate.md` | também as listas de caminho do `server/src/jobs/proveP2ZeroDiffCli.ts` (perímetro zero-diff do ADR-P2, traduzido 1:1) e um teste que lê `analytics/kpis` por caminho relativo ao arquivo movido (`analyticsFieldMappingCoupling.test.ts`); o PR-3.x da `analytics` tem de ajustar esse teste de novo |
 | §6, item 10 | "a `M2` com a feature em `M2_FEATURES` sai 0" prova que nenhum arquivo ficou fora de camada | a `M2` casa pelo `to` e não vê arquivo sem importador; o item foi conferido também por `find` (lacuna `L-20261124-222007-2aaa`) |
+
+### 13.2 Lacunas do PR-3.x de `dynamicTables` (25/11/2026)
+
+Respostas literais em `docs/plano/decisoes/D-2026-11-25-MODULE-BOUNDARIES-LACUNAS-PR3-RESPOSTAS.md`; plantios no
+`ADR-MODULE-BOUNDARIES.md` §11.7.
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §5.1, `M2` | uma regra, com o alvo no `to` e testes fora do `from` | três regras com o mesmo alvo (`M2`, `M2b`, `M2c`): arquivo fora de pasta de camada reprova com ou sem importador, e importador de teste conta. O item 10 do §6 passa a ser provado pelo gate, sem `find` |
+| §5.1, `D2` | barra repository, service, controller, route, Prisma e Express | barra também `lib/factory.ts` |
+| §5.3, `dynamicTables/utils/` | `RelationUtils.ts` e `TableUtils.ts` vão para `domain/` | os dois foram apagados (sem importador de produção nem de teste) |
+| §5.3, texto que o `tsc` não vê | cada PR-3.x repõe os caminhos | o `server/src/jobs/proveP2ZeroDiffCli.ts` saiu dessa lista: ficou congelado na árvore do #1387 (emenda de 25/11 no ADR-P2). Os PR-3.x de `accountingBinding` e `accounting` não mexem nele |
 
 ## Gates de envio [OPS-001]
 
