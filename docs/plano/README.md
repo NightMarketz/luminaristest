@@ -2,9 +2,13 @@
 
 Plano único do projeto em formato de notas (abre como vault no Obsidian; também é markdown comum no repo).
 Estado vivo e fila moram **aqui**, no frontmatter de cada nota. A **ordem de execução** (o que vem primeiro e
-por quê) está em [[FILA-ORDEM]] — ratificada em 14/10/2026 ([[D-2026-10-14-FILA-ORDEM-RATIFICADA]]). O arquivo
-[`docs/SDD-LUMINARIS.md`](../SDD-LUMINARIS.md) é a **versão consolidada de 23/09** (leitura corrida, histórico
-de folds, snapshot da Parte II/III) — não é mais atualizado.
+por quê) está em [[FILA-ORDEM]] — ratificada em 14/10/2026 ([[D-2026-10-14-FILA-ORDEM-RATIFICADA]]).
+
+**Este é o único plano do projeto.** Não existe outro plano, roadmap, backlog nem lista de "próximos passos" no repo. O
+antigo `SDD-LUMINARIS.md` (snapshot de 23/09) e os planos dispersos foram **removidos em 2026-12-02**: a Parte I virou
+`destino/`, a Parte IV virou `destino/IV-*`, a Parte II/III já estava nas notas (`nos/`, `decisoes/`, `trilhos/`…).
+Lista do que saiu e como recuperar cada arquivo do git: [[REMOVIDOS-2026-12-02]]. Texto antigo que cita "SDD:linha" ou
+"master map §N" é histórico: use [[_ANCORAS]] para achar a nota. **Plano novo ou lista paralela = nó novo em `nos/`, nunca arquivo novo fora daqui.**
 
 ## Protocolo de leitura para agentes (economia de contexto)
 
@@ -36,8 +40,9 @@ Citação antiga "master map §5.1" / "§M5.1" / "Bloco A" → [[_ANCORAS]] reso
 | `rejeitadas/` | decisões rejeitadas — reabrir exige ADR + sinal humano |
 | `diferidos/` | domínios diferidos, cada um com ADR/incremento próprio |
 | `destino/` | a visão (SDD Parte I), uma nota por seção; divergências SDD × repo em [[18-caminho]] §18.4 |
-| [[DUVIDAS-INVENTARIO]] | ambiguidades das fontes que o vault **não** decidiu (Z0-a…; X6, X10a/X11/X12 e C9 já decididos) — esperam o dono |
-| `REVISAO-SEMANAL-<data>.md` | avaliação semanal do agente (números medidos, o que fechou, o que espera o dono, projeção de milestones **não ratificada**); a mais recente: [[REVISAO-SEMANAL-2026-10-26]]. Não muda estado nem ordem |
+| `FILA-ORDEM.md` | a **ordem** ratificada (A–G). Só ordem: o estado de cada linha vive nos nós |
+| `QUESTIONARIO-*`, `PERGUNTAS-DE-LEI-*`, `PROPOSTA-COMPLEMENTO-*`, [[DUVIDAS-INVENTARIO]] | **registros** (`tipo: "registro"`, banner no topo): perguntas feitas ao dono, a proposta do agente e as dúvidas do inventário, como foram feitas. **Não são plano**; as respostas vivem em `decisoes/` |
+| [[REMOVIDOS-2026-12-02]] | planos removidos e arquivos renomeados, com o comando para recuperar |
 | `artefatos/` | cópia versionada dos artefatos publicados (roadmap, painéis); o link publicado fica no PR que os gerou |
 
 ## Frontmatter

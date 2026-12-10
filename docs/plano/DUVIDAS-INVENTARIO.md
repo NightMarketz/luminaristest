@@ -1,8 +1,12 @@
 ---
 tipo: "referencia"
 titulo: "Dúvidas do inventário do vault"
+natureza: "dúvidas do inventário"
 ---
 # Dúvidas do inventário (23/09) — esperam decisão do dono
+
+> 📎 **REGISTRO DE DÚVIDAS DO INVENTÁRIO — NÃO É PLANO** (classificado em 2026-12-02). Dúvidas de 23/09 da extração do vault. Itens riscados já foram decididos (a nota citada manda); os demais seguem sem decisão do dono até uma nota em `decisoes/` fechá-los. As menções a "SDD:linha" citam o SDD removido ([[REMOVIDOS-2026-12-02]]).
+> O plano único é `docs/plano/` ([[README]]); o estado manda no frontmatter do nó.
 
 > Levantadas na extração do vault (agente separado + conferência contra o banner 46/57). O vault **não** as
 > decidiu: onde havia leitura ratificada, seguiu-a; onde não, seguiu o grafo de 14/09. Ver também as divergências

@@ -1,7 +1,7 @@
 # BRIEF — W1 · Customização da entrevista chega ao `/dashboard/create`
 
 - **Nó:** [`docs/plano/nos/W1.md`](../plano/nos/W1.md) · substitui o esboço de 07/09 em
-  [`ONBOARDING-WIZARD-plano-grafo-brief.md` §W1](ONBOARDING-WIZARD-plano-grafo-brief.md) (envelhecido).
+  [`ONBOARDING-WIZARD-grafo-brief.md` §W1](ONBOARDING-WIZARD-grafo-brief.md) (envelhecido).
 - **Autorização:** dono, chat, 2026-10-21: "dispara os chats A, C e F agora", sobre o escopo "Autorizo planejar o
   BRIEF do W1 ... — sessao-planejamento, só docs, sem código, sem 'executa'". Cobre **só este BRIEF**; não autoriza
   código, `executa` nem merge.

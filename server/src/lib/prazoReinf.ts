@@ -1,5 +1,5 @@
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/accounting/models/dates';
-import { isNationalHoliday, weekdayOf, type Feriados } from '../features/packages/models/validity';
+import { naoEhDiaUtilFederal, type Feriados } from '../features/packages/models/validity';
 
 /**
  * BE-INCR-EFD-REINF PR-1 (BRIEF item 21 na regra mensal; pacote de lacunas, dono 26/10, ponto 1) — prazo de entrega da
@@ -42,6 +42,6 @@ function dia15Postergado(ano: number, mes: number, feriados: Feriados): string {
   const a = ano + Math.floor((mes - 1) / 12);
   const ms = ((mes - 1) % 12) + 1;
   let dia = dayNumberFromDateOnly(`${a}-${String(ms).padStart(2, '0')}-15`);
-  while (weekdayOf(dia) === 0 || weekdayOf(dia) === 6 || isNationalHoliday(dateOnlyFromDayNumber(dia), feriados)) dia += 1;
+  while (naoEhDiaUtilFederal(dia, feriados, null)) dia += 1;
   return dateOnlyFromDayNumber(dia);
 }

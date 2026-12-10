@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLatestRequest } from './useLatestRequest';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { CrmService, type CrmAnalyticsBundle, type CrmDatePreset } from '../../../lib/services/crm.service';
 
 const EMPTY: CrmAnalyticsBundle = {

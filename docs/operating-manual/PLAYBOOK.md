@@ -144,5 +144,6 @@ escreva o prompt de incremento (§2) pronto pra colar. Não implemente nada.
   **Desfecho (2026-08-09):** o dono desligou a bancada inteira por causa dessa medida — os dois gates
   e o `docs/audit/` inteiro saíram do repositório (`b617d8f1`). Enquanto houver oráculo externo aberto
   há >14 dias no Bloco A, **não se monta aparato de auditoria novo**. Isto não é conselho; é o estado.
+  **Revogado em 2026-12-02** (`D-2026-12-02-MORATORIA-REVOGADA`): aparato novo volta a ser permitido, como nó do plano.
 - Screenshot/validação viva de tela `withAuth`: build de produção, nunca `next dev`; servidor
   fresco do commit exato (memória: stale dev server já mentiu antes).

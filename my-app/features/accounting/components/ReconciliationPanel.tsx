@@ -28,6 +28,7 @@ import { ReconciliationMatchModal } from './ReconciliationMatchModal';
 import { resolveError, resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { BankSettlementPanel } from './BankSettlementPanel';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const STATEMENTS_PER_PAGE = 10;
 
@@ -347,25 +348,30 @@ function StatementsSubView({ unitId, glAccountId, accountLabel, onLedgerChange }
   const [deleteTarget, setDeleteTarget] = useState<BankStatement | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const beginStatements = useLatestRequest();
   const fetchStatements = useCallback(async () => {
+    const isCurrent = beginStatements();
     setLoading(true);
     setError(null);
     try {
       const result = await accountingService.listBankStatements(unitId, page, STATEMENTS_PER_PAGE);
+      if (!isCurrent()) return;
       setStatements(result.statements);
       setTotal(result.total);
     } catch (e) {
+      if (!isCurrent()) return;
       setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
       setStatements([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, page, tRef]);
+  }, [unitId, page, tRef, beginStatements]);
 
   useEffect(() => {
     void fetchStatements();
   }, [fetchStatements]);
+  const refetchStatements = useLatestCallback(fetchStatements);
 
   async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -405,7 +411,7 @@ function StatementsSubView({ unitId, glAccountId, accountLabel, onLedgerChange }
             }),
       );
       setPage(1);
-      await fetchStatements();
+      await refetchStatements();
     } catch (err) {
       const status = (err as { status?: number })?.status;
       const { message, code } = resolveErrorWithCode(err, t('reconciliation.error.generic', 'Ocorreu um erro. Tente novamente.'));
@@ -440,7 +446,7 @@ function StatementsSubView({ unitId, glAccountId, accountLabel, onLedgerChange }
           },
         ),
       );
-      await fetchStatements();
+      await refetchStatements();
       if (summary.matched > 0) onLedgerChange?.();
     } catch (e) {
       setError(resolveError(e, t('reconciliation.error.generic', 'Ocorreu um erro. Tente novamente.')));
@@ -458,7 +464,7 @@ function StatementsSubView({ unitId, glAccountId, accountLabel, onLedgerChange }
       setDeleteTarget(null);
       // A deleted statement may have been the last page's only row.
       if (statements.length === 1 && page > 1) setPage((p) => p - 1);
-      else await fetchStatements();
+      else await refetchStatements();
     } catch (e) {
       setError(resolveError(e, t('reconciliation.error.generic', 'Ocorreu um erro. Tente novamente.')));
     } finally {
@@ -681,9 +687,12 @@ function PendingSubView({ unitId, glAccountId, onLedgerChange }: PendingSubViewP
   const [ignoringId, setIgnoringId] = useState<string | null>(null);
   const [matchLine, setMatchLine] = useState<BankStatementLine | null>(null);
 
+  const beginReport = useLatestRequest();
   const fetchReport = useCallback(async () => {
+    const isCurrent = beginReport();
     if (!glAccountId) {
       setReport(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -695,25 +704,28 @@ function PendingSubView({ unitId, glAccountId, onLedgerChange }: PendingSubViewP
         from: from || undefined,
         to: to || undefined,
       });
+      if (!isCurrent()) return;
       setReport(result);
     } catch (e) {
+      if (!isCurrent()) return;
       setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
       setReport(null);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, glAccountId, from, to, tRef]);
+  }, [unitId, glAccountId, from, to, tRef, beginReport]);
 
   useEffect(() => {
     void fetchReport();
   }, [fetchReport]);
+  const refetchReport = useLatestCallback(fetchReport);
 
   async function handleIgnore(line: BankStatementLine) {
     setIgnoringId(line.id);
     setError(null);
     try {
       await accountingService.setLineIgnored(line.id, unitId, true);
-      await fetchReport();
+      await refetchReport();
     } catch (e) {
       setError(resolveError(e, t('reconciliation.error.generic', 'Ocorreu um erro. Tente novamente.')));
     } finally {
@@ -877,7 +889,7 @@ function PendingSubView({ unitId, glAccountId, onLedgerChange }: PendingSubViewP
         unitId={unitId}
         line={matchLine}
         onMatched={() => {
-          void fetchReport();
+          void refetchReport();
           onLedgerChange?.();
         }}
       />
