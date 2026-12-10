@@ -198,7 +198,7 @@ function git(args, opts = {}) {
 }
 // Texto do arquivo em `ref`, ou null se ele não existe lá. Falha de leitura é erro, nunca "não existe".
 // Link simbólico e submódulo não têm texto para juntar: voltam como binário (`\0`).
-function conteudo(cwd, ref, arquivo) {
+export function conteudo(cwd, ref, arquivo) {
   const [meta] = git(['ls-tree', '-z', '--full-tree', ref, '--', `:(literal)${arquivo}`], { cwd }).split('\t');
   const [modo, tipo, hash] = meta.split(' ');
   if (!tipo || tipo === 'tree') return null;

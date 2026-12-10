@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolverConflitos, tamanhoMarcador, unir } from './consolidar-docs.mjs';
+import { conteudo, resolverConflitos, tamanhoMarcador, unir } from './consolidar-docs.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'consolidar-docs.mjs');
 
@@ -328,4 +328,8 @@ test('24 --prs apaga as refs temporárias e sem --out grava fora do repositório
   assert.equal(fs.readFileSync(path.join(out, 'a.md'), 'utf8').replace(/\r/g, ''), '- um\n- dois\n');
   fs.rmSync(out, { recursive: true, force: true });
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('25 erro do git ao ler o conteúdo não vira "apagado"', () => {
+  assert.throws(() => conteudo(os.tmpdir(), 'ref-que-nao-existe', 'x.md'), /ref-que-nao-existe/);
 });
