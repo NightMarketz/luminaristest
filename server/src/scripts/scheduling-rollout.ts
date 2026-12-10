@@ -55,10 +55,12 @@ export interface InstanceRollout {
 
 export async function runSchedulingRollout(now: Date = new Date(), effects?: IDynamicTableWriteEffects): Promise<InstanceRollout[]> {
   const writeEffects = effects ?? getFactory().getDynamicTableWriteEffects();
+  // O script chama o efeito uma vez por dono, ao fim; o serviço recebe o efeito sem a estrutura para não disparar em dobro.
+  const deferredEffects: IDynamicTableWriteEffects = { afterDataWrite: (owner) => writeEffects.afterDataWrite(owner), afterStructureWrite: async () => undefined };
   const repo = new DynamicTableRepository();
   const policy = new DynamicTablePolicy();
   const tables = new DynamicTableService(repo, policy);
-  const rollout = new SchedulingRolloutService(new PresetSyncService(tables, repo, policy), repo, writeEffects, tables, {
+  const rollout = new SchedulingRolloutService(new PresetSyncService(tables, repo, policy), repo, deferredEffects, tables, {
     findAllDataByTableId: (id) => repo.findAllDataByTableId(id),
     updateTableData: (user, id, dto, options) => tables.updateTableData(user, id, dto as never, options),
   });
