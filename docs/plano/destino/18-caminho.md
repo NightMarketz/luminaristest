@@ -30,8 +30,8 @@ em paralelo — desde que em domínios diferentes (PAR-005: mesmo domínio ⇒ s
 | H1 2ª passada | X4 ✅ · X4-14 · SEED-MY | 2P-1..2P-4 assinados | RUNBOOK-H1 |
 | H3 | C10 (P2 clínica) · H1 | ECD do vertical 2 PVA-limpa | `RUNBOOK-H3-P2-CLINICA.md` |
 | M2 | H2 (pontilhada) | 1º deploy | Parte III §III.2 |
-| C8 PR-4 | C12 ✅ #353 | retificação versionada; jobs listáveis | `CADEIA-A.md` §3 |
-| C8 PR-5 | C8 PR-2/PR-3 ✅ (permutável com PR-4) | contábil +1 (C8 conta no PR-5) | `BE-INCR-FIXED-ASSETS-execution-plan.md` l.84, l.90 |
+| C8 PR-4 | C12 ✅ #353 | retificação versionada; jobs listáveis | `REGISTRO-CADEIA-A.md` §3 |
+| C8 PR-5 | C8 PR-2/PR-3 ✅ (permutável com PR-4) | contábil +1 (C8 conta no PR-5) | `BE-INCR-FIXED-ASSETS-execution-record.md` l.84, l.90 |
 | F7 | R9 ✅ · forks F-F7-1..5 · D1 (Fase C) | baixa por retorno | BRIEF F7 |
 | F5 · F6 | D6 (· P-IA para F5, **ADR adiado R10**) | remessa / Pix | GRAFO 09-14 §3 |
 | X7 | D1 itens 1/1b (Serpro adiado R5) | apuração IRPJ/CSLL | cédula #319 R5 |
@@ -59,7 +59,7 @@ O SDD de 23/09 afirmava as arestas abaixo; o repo não as sustenta. A tabela §1
 
 | # | O SDD dizia | O repo diz | Fonte |
 |---|---|---|---|
-| D-1 | C8 PR-4 ← H1 | PR-4 depende só de C12 ✅ e da transcrição do J801 | `CADEIA-A.md` §3; plano C8 l.83 |
+| D-1 | C8 PR-4 ← H1 | PR-4 depende só de C12 ✅ e da transcrição do J801 | `REGISTRO-CADEIA-A.md` §3; plano C8 l.83 |
 | D-2 | C8 PR-5 ← PR-4 e E9 | PR-4/PR-5 **permutáveis**; PR-5 ← PR-2/PR-3; E9 é dado externo sem aresta ao C8 | plano C8 l.84, 90, 328 |
 | D-3 | C8 PR-5 → "contábil 22/22" | PR-5 dá **+1** (21/22); 22/22 só se a retificação contar como nó próprio — contradiz "C9 não é linha própria" | §M7.1; `CEDULA-DECISAO-2026-09-03-modulos.md:79-80` |
 | D-4 | Fiscal ×7 ← H1; inclui NF-e 55 | Apuração (X7) ← D1 itens 1/1b; X8/X9 ← X7; NF-e 55 é parte do X10b; não há lista "×7" | GRAFO 09-14 §2/§3 |

@@ -6,6 +6,7 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import { json, urlencoded } from 'express';
 import path from 'path';
+import fs from 'fs';
 
 // Routes
 import { router as routes } from './routes';
@@ -77,16 +78,42 @@ export function createApp(): express.Express {
   // Serve static OpenAPI if present
   app.use('/api/docs/static', express.static(path.join(process.cwd(), 'public')));
 
-  // Health check (R19): pings the DB, 503 when degraded.
-  app.get('/health', async (req, res) => {
+  const releaseTag = process.env.APP_RELEASE || process.env.RELEASE_TAG || 'dev';
+
+  // Liveness probe (Sprint 5 / SRE): processo vivo, sem I/O externo.
+  app.get('/health/live', (_req, res) => {
+    return res.status(200).json({
+      status: 'ok',
+      release: releaseTag,
+      uptime: process.uptime(),
+    });
+  });
+
+  // Readiness probe (R19 + Fase H6): valida DB (SELECT 1), pasta de vetores (quando configurada)
+  // e devolve release. Redis opcional nunca derruba readiness (Bloco R do Runbook M2).
+  const readinessHandler: express.RequestHandler = async (_req, res) => {
     const checks: Record<string, string> = {};
 
     // Database ping
     try {
       await prisma.$queryRawUnsafe('SELECT 1');
       checks.database = 'ok';
-    } catch (err) {
+    } catch (_err) {
       checks.database = 'error';
+    }
+
+    // Vector store path check (RAG-PR-A)
+    const vectorDbPath = process.env.VECTOR_DB_PATH;
+    if (!vectorDbPath) {
+      checks.vectors = 'not_configured';
+    } else {
+      try {
+        const target = fs.existsSync(vectorDbPath) ? vectorDbPath : path.dirname(vectorDbPath);
+        fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK);
+        checks.vectors = 'ok';
+      } catch (_err) {
+        checks.vectors = 'error';
+      }
     }
 
     const allOk = Object.values(checks).every((v) => v === 'ok' || v === 'not_configured');
@@ -94,10 +121,14 @@ export function createApp(): express.Express {
 
     return res.status(allOk ? 200 : 503).json({
       status,
+      release: releaseTag,
       uptime: process.uptime(),
       checks,
     });
-  });
+  };
+
+  app.get('/health/ready', readinessHandler);
+  app.get('/health', readinessHandler);
 
   // 404 handler
   app.use('*', (req, res) => {

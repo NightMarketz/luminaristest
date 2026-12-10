@@ -17,7 +17,7 @@
 ## 0. Contexto fixo (não rediscutir)
 
 - **Item a planejar:** nó [`FE-INCR-DFE`](../plano/nos/FE-INCR-DFE.md) = Fase C (passos C.1–C.6) de
-  [`PLANO-EMISSAO-FISCAL-2026-09-27.md`](PLANO-EMISSAO-FISCAL-2026-09-27.md) §"Fase C — Tela". C.1 é este BRIEF.
+  [`CRITERIOS-EMISSAO-FISCAL-2026-09-27.md`](CRITERIOS-EMISSAO-FISCAL-2026-09-27.md) §"Fase C — Tela". C.1 é este BRIEF.
 - **Autorização (ORCH-006):**
   - dono em chat, 27/09: *"Certo, planeje com granularidade e atualize a documentação com nossas decisões do
     fiscal"* — campo `autorizacao` do nó: *"plano (Fase C); o BRIEF abre depois dos forks F-MAN; sem 'executa'"*.
@@ -89,7 +89,7 @@ Erros nomeados que a tela trata (`FiscalDocumentLifecycleService.ts:357-494`): 4
 | F12 | `sale.unitId` aponta para a tabela `units` (`RelationPresets.ts:16-22`), que é o `unitId` do escopo contábil (`EmissionService.ts:519-521` lê o CNPJ de `units` por `scope.unitId`) | verificado o preset; o uso pela tabela `sales` é **inferido** (mesmo campo compartilhado) |
 | F13 | `SaleDetailPanel.tsx` (270 l.) usa `gray-*`/`rounded-xl` legados e o namespace `finance_view`. `NfePanel.tsx:258` usa `input type=file` escondido + botão; `postMultipart` compartilhado em `lib/services/multipart.ts:52` | verificado |
 | F14 | O OpenAPI descreve a `FiscalDocumentView` só por texto (`docs.paths.ts:5311-5381`): o PR-1 não muda path nem schema | verificado |
-| F15 | O `my-app` **não** tem `zod` no `package.json`. Tipos de resposta ficam fora do contrato gerado (D11 de [`PLANO-FE-CONTRACT-TYPES-2026-09-28.md`](PLANO-FE-CONTRACT-TYPES-2026-09-28.md) §3); corpos de escrita usam os `.gen.ts` (`FiscalDocumentDto.gen.ts`, `FiscalProfileDto.gen.ts`, `ServiceFiscalProfileDto.gen.ts`, `DpsPayloadDto.gen.ts` — existem) | verificado |
+| F15 | O `my-app` **não** tem `zod` no `package.json`. Tipos de resposta ficam fora do contrato gerado (D11 de [`DECISOES-FE-CONTRACT-TYPES-2026-09-28.md`](DECISOES-FE-CONTRACT-TYPES-2026-09-28.md) §3); corpos de escrita usam os `.gen.ts` (`FiscalDocumentDto.gen.ts`, `FiscalProfileDto.gen.ts`, `ServiceFiscalProfileDto.gen.ts`, `DpsPayloadDto.gen.ts` — existem) | verificado |
 | F16 | O `payload` da ficha foi validado por `DpsManualPayloadSchema` antes de persistir (`EmissionService.ts:196`) — o FE pode tipá-lo com `DpsManualPayloadInput` (gerado) | verificado |
 
 ### Fatos do Guia do Emissor Público Nacional Web v1.2 (fonte da ficha)
