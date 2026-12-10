@@ -57,19 +57,35 @@ e um `RELATORIO.md`. Assim não é preciso rebasear cada PR a cada merge.
 node scripts/consolidar-docs.mjs --prs 1539,1540,1545 [--base origin/main] [--out <pasta>] [--files a,b]
 ```
 
-- **Só lê o git.** Busca `pull/N/head` em `refs/consolidar/N` e escreve só em `--out`. Não mexe em ramo, índice nem
-  worktree, e não abre PR. Sem `--out`, grava em `consolidado/` na pasta temporária do sistema. Sai com `0` se ficou LIMPO e com `1` se ficou PENDENTE.
+- **Só lê o git.** Busca `pull/N/head` em `refs/consolidar/N`, apaga essas refs na saída, e escreve só em `--out` (sem ele, numa pasta nova na pasta temporária do sistema, mostrada no fim). Não mexe em ramo, índice nem
+  worktree, e não abre PR. Sai com `0` se ficou LIMPO, `1` se ficou PENDENTE e `2` se não deu para rodar: `--out`
+  que já tem arquivos (o script nunca apaga a pasta), `--files` com caminho que nenhum PR muda, ou PR, ref ou base
+  que o git não acha.
+- **Exclusão e rename** saem no relatório com a nota `apagado`. Ao montar o PR, apague esses arquivos à mão.
 - **Resolve sozinho** (o relatório conta cada caso):
-  - **união**: os dois lados só acrescentaram linhas no mesmo ponto. Ficam as duas inteiras; só não se repete
-    o trecho em que o fim de um lado é igual ao começo do outro (regra 6).
+  - **união**: só em `.md` que já existia na base, quando os dois lados só acrescentaram no mesmo ponto (regra 6) um
+    destes dois casos. Ficam os dois acréscimos; o bloco ou item idêntico entra uma vez só.
+    - itens soltos do mesmo tipo (marcador, número ou linha de tabela), sem recuo nem texto junto;
+    - seções inteiras que começam em título `#` do mesmo nível, sem linha de texto em comum.
   - **VERSAO**: os dois lados subiram `VERSAO` a partir da mesma base. O resultado é `max + 1`, mesmo quando os dois
     escreveram o mesmo número e o git juntou "limpo" (regra 7).
-- **Não resolve**: dois lados reescrevendo a mesma linha, arquivo apagado de um lado e mudado do outro, ou binário
-  (inclui texto fora de UTF-8). A linha reescrita fica com marcadores `<<<<<<<`; apagado e binário ficam só como
-  pendentes no relatório. Tudo isso é decisão humana, e o script não junta os PRs seguintes por cima
-  desse arquivo.
+- **Não resolve**: todo o resto vai para decisão humana, e o script não junta os PRs seguintes por cima desse arquivo.
+  - Com marcadores `<<<<<<<` no arquivo: a mesma linha reescrita dos dois lados, item de um lado e seção do outro,
+    subitem, linha de tabela com a mesma 1ª célula, a mesma linha de texto em duas seções (ex.: `- Resultado: PASS`),
+    o mesmo item com a caixa `[ ]`/`[x]` diferente, trecho dentro de bloco de código, comentário ou frontmatter (ou
+    depois de um que o script não sabe se fechou, como cerca com recuo, em item ou em citação), e arquivo criado nos dois lados com texto diferente.
+    Se o próprio texto já tem uma linha como `=======`, os marcadores saem mais longos que ela.
+  - **Sem marcador**, só com a nota no `RELATORIO.md`: arquivo apagado de um lado e mudado do outro, binário, link
+    simbólico, submódulo ou texto fora de UTF-8, e nome que não cabe ao lado de outro (só muda maiúscula, ou é pasta
+    no outro PR).
 - **Limites:**
-  - A união é textual. Confira a ordem de itens numerados e linhas de tabela.
+  - A união é textual. Confira a numeração de itens e títulos, a ordem das linhas de tabela e itens que se
+    contradizem com outras palavras (`prazo 24h` e `prazo 72h` ficam os dois). A 1ª célula é comparada como está escrita: `X` e `**X**` são
+    linhas diferentes.
+  - LIMPO quer dizer "sem conflito de texto". O que o próprio git junta sem conflito não é conferido: pode repetir
+    linha ou deixar um item sob outra seção. Leia o diff do resultado.
+  - A base é a cópia local. O relatório mostra o commit e a data dela; rode `git fetch origin` antes.
+  - Só o texto é gravado: mudança de permissão de execução não aparece.
   - Em `docs/plano/decisoes/D-*.md`, união não dispensa o dono.
   - O botão de merge do GitHub não usa este script nem merge driver. O resultado vira **um PR consolidado**, aberto
     por quem tem permissão, que fecha os originais com o dono (OPS-005 item 8).
