@@ -1,6 +1,6 @@
 # Catálogo de Logs, Métricas e Alertas Operacionais — Luminaris
 
-> Documento operacional canônico pareado com a configuração declarativa [`server/src/config/alertRules.json`](../../server/src/config/alertRules.json), validada em runtime/build por [`server/src/config/alertRules.ts`](../../server/src/config/alertRules.ts) e protegida contra drift por [`server/src/config/__tests__/alertRulesParity.test.ts`](../../server/src/config/__tests__/alertRulesParity.test.ts).
+> Documento operacional canônico pareado com a configuração declarativa [`server/src/config/alertRules.json`](../../server/src/config/alertRules.json), tipada por [`server/src/config/alertRules.ts`](../../server/src/config/alertRules.ts) (sem validação em runtime: hoje só o teste de paridade o importa) e protegida contra drift por [`server/src/config/__tests__/alertRulesParity.test.ts`](../../server/src/config/__tests__/alertRulesParity.test.ts).
 >
 > Política arquitetural: [`docs/adr/ADR-OBSERVABILIDADE.md`](../adr/ADR-OBSERVABILIDADE.md) (`OBS-R1..R14`).
 
