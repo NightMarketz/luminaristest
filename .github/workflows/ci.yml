@@ -783,13 +783,13 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' && env.GATE_BASE != '' }}
         run: node harness/gates/tamanho-diff.mjs --base "$GATE_BASE"
 
-  # Cobertura das linhas alteradas (item 7), sobre os mesmos artefatos dos 7 shards do server. O front ainda não gera
+  # Cobertura das linhas alteradas (item 7), sobre os mesmos 8 artefatos do server (7 shards + acceptance). O front ainda não gera
   # cobertura no CI: as linhas dele saem como não medidas.
   harness-diff-coverage:
     name: Harness – cobertura das linhas alteradas
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [changes, server-tests]
+    needs: [changes, server-tests, acceptance]
     if: needs.changes.outputs.code == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

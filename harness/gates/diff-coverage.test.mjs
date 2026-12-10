@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,4 +96,13 @@ test('front: a classificação é a do front-papeis (CF-1.5)', () => {
   const r = julgar(medida);
   assert.equal(r.ok, true);
   assert.match(r.texto, /PENDENTE.*ratchet.*CF-2/);
+});
+
+test('ci.yml: o job espera todo job que publica coverage-* e conta um artefato por shard', () => {
+  const jobs = new Map(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8').split(/^ {2}(?=[\w-]+:\r?$)/m)
+    .map((bloco) => [bloco.slice(0, bloco.indexOf(':')), bloco]));
+  const publicam = [...jobs].filter(([, b]) => /name: coverage-/.test(b)).map(([n]) => n);
+  assert.deepEqual(publicam, ['server-tests', 'acceptance']);
+  const esperados = /needs: \[(.*)\]/.exec(jobs.get('harness-diff-coverage'))[1].split(', ');
+  for (const job of publicam) assert.ok(esperados.includes(job), `harness-diff-coverage não espera ${job}`);
 });
