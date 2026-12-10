@@ -23,6 +23,30 @@
 
 ---
 
+## Emenda 2026-12-10 — Recorte enxuto de F–I (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`)
+
+Por decisão do dono em 2026-12-10 ([`D-2026-12-10-HARNESS-RECORTE-ENXUTO`](../plano/decisoes/D-2026-12-10-HARNESS-RECORTE-ENXUTO.md)),
+o programa abaixo foi enxugado sem reescrever o histórico das seções seguintes:
+
+- **Já entregues (não reconstruir):** `P0`, `C`, `B`, `D`, `E-1`, `E-2` e `CF-1`; `H4` e `H5` (na `main`, `#1537`/`#1553`);
+  `/health` com `release` do `H6` (`server/src/app.ts`); `I1`, `I4` e `I5` (detectores 0-token e ponte OpenBot/T3 já
+  ativos em `Shared/frota/`).
+- **Escopo ativo restante até `K3`:**
+  - **`E-3` (essencial):** cadeia de suprimento, migração e contrato API/FE (cortar perfumaria a11y/i18n/tokens).
+  - **`J3` na `main` + `release` no `logger.ts` (`H6`)** e **1 lote enxuto de 5 peças** na `integration/harness`:
+    1. `H2` (`harness/sanitize/` usando `J3`);
+    2. `F2` (`harness/context/montar.ts`);
+    3. `I3` (trava mecânica de concorrência no despacho);
+    4. `G1` + `G3` enxuto (`harness/evidence/compilar.ts` 0-token + aviso `EVIDENCE_READY` na fila do dono);
+    5. `F1` parcial (trava de escrita do `revisor-independente` em `**/__adversarial__/**` + Output Envelope JSON).
+- **Congelados / fora deste programa:** 6 subagentes novos do `F1`, `H3` + `C7` (golden tasks + Bancada RS), `I2` (teto
+  dinâmico `p90 × 1,5`), `G4` (`spec_hash` em trailer de PR), `G6` (trilha `PostToolUse`), `G2` (tag GPG) e `H1`
+  (fast-track de incidente).
+- **Desacoplamento:** `HARNESS-LGPD` (`J1`, `J2`, `J4`) segue como trabalho de produto/compliance em `integration/lgpd`
+  assim que `J3` entrar na `main`, sem aguardar o fecho do harness.
+
+---
+
 ## 0. Rastreio: item da decisão → onde este programa o usa
 
 Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela que citam esse item.
@@ -312,6 +336,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 
 ### Fase E-3 — cadeia de suprimento, migração, API e FE (E3, I1)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** manter só o essencial (cadeia de suprimento, migração e contrato API/FE); cortar checagens de a11y, i18n e tokens enquanto não houver dor real.
+
 1. SCA high com allowlist de advisory com prazo; licenças; allowlist de dependências (E3, "Sim").
 2. gitleaks no CI por action (E3, ajuste 6). Binário local: **Dono:** instalar (§8).
 3. SAST como aviso até a triagem do 1º resultado e depois bloqueia, como a `D-2026-12-01-ADOCAO-REVISAO` (#1458).
@@ -339,6 +365,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 11. **Handoff:** PR na integração.
 
 ### Fase F — agentes e contexto (D6, F1, F2)
+
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **mantidos** apenas item 1 (`revisor-independente` confinado em `**/__adversarial__/**`), item 3 (Output Envelope JSON enxuto) e item 5 (`harness/context/montar.ts`). **Congelado:** item 2 (os 6 subagentes novos).
 
 1. Emendar `.claude/agents/revisor-independente.md` para o escopo da D6:
    - entrada: BRIEF com invariantes, contratos e `git diff`;
@@ -414,6 +442,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 
 ### Fase G — evidência, sign-off e trilha (G1–G6, F-HAR-8)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **mantidos** apenas `G1`/`G3` enxutos (itens 1, 3, 4 e 5: compilador 0-token com SHA-256 + `legal.py` + fila do dono). **Congelados:** item 2 (expurgo 30d), item 6 (`G2` GPG), item 7 (`G6` trilha `PostToolUse`) e item 8 (`G4` gate de `spec_hash` em PR).
+
 1. `harness/evidence/compilar.ts`, script de 0 token (F1):
    - grava `evidence/<task_id>/manifest.json` (§4.9) com SHA-256 de cada arquivo;
    - os arquivos vão para a pasta da frota, por variável de ambiente (`LUMINARIS_EVIDENCE_DIR`), **sem caminho
@@ -437,6 +467,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 9. **Handoff:** PR na integração.
 
 ### Fase H — Day 2 (H1–H6, C7)
+
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **já entregues na `main`:** itens 6 (`H4`), 7 (`H5`) e `/health` do item 8 (`H6`). **Mantidos:** item 1 (`H2` `harness/sanitize/` usando `J3`) e campo `release` no `logger.ts` (fecho do `H6`). **Congelados:** item 2 (`H1` fast-track) e itens 3–5 (`H3` + `C7` golden tasks / Bancada RS).
 
 1. Sanitizador (H2): `harness/sanitize/` com CLI.
    - Aplica a máscara do J3 em `server/src/lib/pii/` (F-HAR-9 a), pela exceção nomeada no teste de fronteira.
@@ -475,6 +507,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 
 ### Fase I — rotinas, orçamento e concorrência (I1–I3, B2, B5)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **já cobertos em `Shared/frota/`:** itens 1, 4 e 5 (`I1`, `I4`, `I5` — não duplicar no repo). **Mantido:** item 3 (`I3` trava de concorrência no despacho). **Congelado:** item 2 (`I2` teto dinâmico `p90 × 1,5` com disjuntor).
+
 1. Detectores em `harness/detect/`, só `node:` (F-HAR-1 = a). Um por rotina nova do I1:
    - fila do knip mudou (gardening);
    - hash de modelo, prompt ou `harness/` mudou (golden; no dia 1 roda mesmo sem mudança);
@@ -503,6 +537,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - Prova: teste com o teto cheio, e conferência de que nada da pasta ficou no ar depois da entrega.
 
 ### Fase J — LGPD (J1–J4; F-HAR-4 a, com o ajuste do J3 de 03/12)
+
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** `J3` segue em PR próprio na `main` (pré-requisito do `H2`); `J1`, `J2` e `J4` ficam desacoplados das fases F–I e correm como trabalho de produto/compliance em `integration/lgpd` assim que `J3` entrar na `main`.
 
 1. **J3 primeiro, num PR próprio direto na `main`**, antes da fase H, porque o H2 espera por ele:
    - **Por que fora da `integration/lgpd`** (dono, 03/12): a H e o K3 não esperam o fecho da `integration/lgpd` nem o
