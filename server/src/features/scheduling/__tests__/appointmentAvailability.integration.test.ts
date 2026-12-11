@@ -266,19 +266,22 @@ describe('item 28 — agendamento automático da venda (F-ESC-16)', () => {
     });
   });
 
-  it('turno que começa fora da hora redonda recebe o agendamento no seu início', async () => {
+  it.each([
+    ['vai ao próximo quarto de hora', 480, ['09:15', '10:15'], false],
+    ['sem caber depois do arredondamento, fica o proposto como encaixe', 60, ['07:07', '08:07'], true],
+  ] as const)('turno posterior que abre às 09:10: %s', async (_caso, durationMinutes, [start, end], override) => {
     const s = await seed();
     const sch = await create('schedules', { employeeId: s.employeeId, unitId: s.unitId, cycleLengthDays: 7, cycleAnchorDate: '2024-01-01', validFrom: '2026-01-01' });
-    await create('scheduleShifts', { scheduleId: sch.id, dayOfCycle: 1, startMinute: 550, durationMinutes: 60 });
+    await create('scheduleShifts', { scheduleId: sch.id, dayOfCycle: 1, startMinute: 550, durationMinutes });
     const ctx = await ruleCtx();
     const apptT = await tableId(A, 'appointments');
     expect(await placeAutoAppointment(ctx, apptT, { unitId: s.unitId, employeeId: s.employeeId, proposed: iv(at(MON, '07:07'), at(MON, '08:07')) })).toEqual({
-      slot: iv(at(MON, '09:10'), at(MON, '10:10')),
-      override: false,
+      slot: iv(at(MON, start), at(MON, end)),
+      override,
     });
   });
 
-  it('fora do início do turno, a venda vai ao quarto de hora do relógio: proposto ocupado e depois de BLOCK', async () => {
+  it('a venda vai ao quarto de hora do relógio: proposto ocupado e depois de BLOCK', async () => {
     const s = await seed();
     const sch = await create('schedules', { employeeId: s.employeeId, unitId: s.unitId, cycleLengthDays: 7, cycleAnchorDate: '2024-01-01', validFrom: '2026-01-01' });
     await create('scheduleShifts', { scheduleId: sch.id, dayOfCycle: 1, startMinute: 550, durationMinutes: 480 }); // 09:10–17:10
