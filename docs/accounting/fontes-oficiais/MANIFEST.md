@@ -67,6 +67,8 @@ Os únicos arquivos desta pasta que vão para o git, além deste manifesto e do 
 da tabela acima ou a URL oficial) e a data em que o texto foi lido. A versão do arquivo é a do git (`git log -- <arquivo>`).
 A matriz de achados (`docs/plano/decisoes/D-2026-11-27-MATRIZ-DE-ACHADOS.md`, RF-11 e onda 2b) só aceita norma como
 referência lida quando o arquivo citado está **nesta tabela**: arquivo novo na pasta entra aqui no mesmo commit.
+O teste `scripts/fontes-oficiais-manifest.test.mjs` (job "Scripts – node --test" do CI) confere a tabela nos dois sentidos
+e o sha256 citado logo depois de um arquivo versionado (o do conteúdo do git, fim de linha LF).
 
 | arquivo | o que é | fonte | data |
 |---|---|---|---|
@@ -74,7 +76,10 @@ referência lida quando o arquivo citado está **nesta tabela**: arquivo novo na
 | `IN-RFB-2003-2021-ECD.txt` | texto extraído da IN RFB 2.003/2021 multivigente | `in-2003-2021` | 2026-09-10 |
 | `IN-RFB-2004-2021-ECF.txt` | texto extraído da IN RFB 2.004/2021 multivigente | `in-2004-2021` | 2026-09-10 |
 | `Res-CGSN-140-2018.txt` | texto extraído da Res. CGSN 140/2018 multivigente | `res-cgsn-140-2018` | 2026-09-29 |
+| `Res-CGSN-196-2026-Anexos-III-IV.txt` | Anexos III e IV da Res. CGSN 196/2026 (anexos 87479 e 87480), texto do `pdftotext` | `res-cgsn-196-2026` | 2026-11-28 |
+| `Res-CGSN-196-2026.txt` | texto extraído da Res. CGSN 196/2026 multivigente | `res-cgsn-196-2026` | 2026-11-28 |
 | `TABELA-4310-EFD-CONTRIBUICOES-v1.25.txt` | Tabela 4.3.10 da EFD-Contribuições v1.25, texto do `.doc` (extração com perda: ver `tabela-4310-efd` abaixo) | `tabela-4310-efd` | 2026-09-27 |
+| `TRANSCRICAO-DANFE-NFCe-leiaute-2026-12-01.md` | Manual do DANFE NFC-e e QR Code v6.0, §§ 2–3 (leiaute) | `manual-danfe-nfce-v60` | 2026-12-01 |
 | `TRANSCRICAO-IT2025002-v170-tabelas-IBSCBS-2026-10-27.md` | IT 2025.002 v1.70: CST, cClassTrib e cCredPres do IBS/CBS | Portal NF-e › Documentos › Diversos (URLs e sha256 no cabeçalho do arquivo) | 2026-10-27 |
 | `TRANSCRICAO-LC214-art10-pagamento-antecipado-2026-09-27.md` | LC 214/2025, art. 10 | `lc-214-2025` | 2026-09-27 |
 | `TRANSCRICAO-MOC70-AnexoII-DANFE-2026-10-26.md` | MOC 7.0 Anexo II (DANFE) | `moc70-anexo-ii` | 2026-10-26 |
