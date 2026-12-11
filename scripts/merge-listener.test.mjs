@@ -126,8 +126,15 @@ test('7: desligado não chama nada; dry-run decide e registra sem escrever', () 
 test('7b: padrões seguros — sem variável fica desligado; ligado sem DRY_RUN=false fica em dry-run', () => {
   assert.deepEqual([configuracao({}).ligado, configuracao({}).dryRun], [false, true]);
   assert.deepEqual([configuracao({ MERGE_LISTENER_ON: 'true' }).ligado, configuracao({ MERGE_LISTENER_ON: 'true' }).dryRun], [true, true]);
-  assert.equal(configuracao({ MERGE_LISTENER_ON: 'true', MERGE_LISTENER_DRY_RUN: 'false' }).dryRun, false);
+  const completo = configuracao({ MERGE_LISTENER_ON: 'true', MERGE_LISTENER_DRY_RUN: 'false', MERGE_LISTENER_CREDENCIAL_PROPRIA: 'true' });
+  assert.deepEqual([completo.dryRun, completo.semCredencial], [false, false]);
   assert.equal(configuracao({ MERGE_LISTENER_ON: 'TRUE' }).ligado, false);
+});
+
+test('7c: sem credencial própria não enfileira, mesmo com DRY_RUN=false, e o resumo avisa', () => {
+  const cfg = configuracao({ MERGE_LISTENER_ON: 'true', MERGE_LISTENER_DRY_RUN: 'false', MERGE_LISTENER_CREDENCIAL_PROPRIA: 'false' });
+  assert.deepEqual([cfg.dryRun, cfg.semCredencial], [true, true]);
+  assert.match(resumoMarkdown([], cfg), /MERGE_LISTENER_TOKEN/);
 });
 
 test('8: o workflow não faz checkout nem executa o ramo do PR, e está inerte sem a variável', () => {
@@ -138,6 +145,8 @@ test('8: o workflow não faz checkout nem executa o ramo do PR, e está inerte s
   assert.match(codigo, /if: \$\{\{ vars\.MERGE_LISTENER_ON == 'true' \}\}/);
   assert.match(codigo, /workflow_run:/);
   assert.match(codigo, /cancel-in-progress: false/);
+  assert.match(codigo, /secrets\.MERGE_LISTENER_TOKEN/);
+  assert.doesNotMatch(codigo, /: write/);
 });
 
 test('travaClasse e resumoMarkdown', () => {

@@ -9,9 +9,10 @@
 //
 // Ligado só com `MERGE_LISTENER_ON=true`. Mesmo ligado, `MERGE_LISTENER_DRY_RUN` vale `true` a menos que seja `false`:
 // em dry-run decide e registra, sem rotular nem mergear (F-LMV-6). Sem as duas variáveis o script sai sem fazer nada.
+// Também fica em dry-run sem a credencial própria: um merge pedido com o GITHUB_TOKEN não dispara o CI da fila.
 //
-// Exceção declarada à regra "fora da maestro, nenhuma sessão mergeia": ainda NÃO ratificada (F-LMV-4 do PRE-ADR).
-// Por isso os padrões acima são o lado seguro.
+// Exceção declarada à regra "fora da maestro, nenhuma sessão mergeia", ratificada em 09/12 (PRE-ADR §5.1).
+// Os padrões acima continuam no lado seguro.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,9 +26,12 @@ const DEPENDABOT = /dependabot/i;
 const CAMPOS = 'number,title,body,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,isCrossRepository,author,labels';
 
 export function configuracao(env = process.env) {
+  const pediuMerge = env.MERGE_LISTENER_DRY_RUN === 'false';
+  const credencialPropria = env.MERGE_LISTENER_CREDENCIAL_PROPRIA === 'true';
   return {
     ligado: env.MERGE_LISTENER_ON === 'true',
-    dryRun: env.MERGE_LISTENER_DRY_RUN !== 'false',
+    dryRun: !(pediuMerge && credencialPropria),
+    semCredencial: pediuMerge && !credencialPropria,
     tetoExecucao: TETO_EXECUCAO,
     tetoDia: TETO_DIA,
   };
@@ -132,10 +136,13 @@ function primeiraLinha(e) {
   return String(e?.stderr || e?.message || e).split(/\r?\n/).find(Boolean) ?? 'erro sem mensagem';
 }
 
+export const AVISO_SEM_CREDENCIAL = 'Sem o segredo MERGE_LISTENER_TOKEN: nada é enfileirado.';
+
 export function resumoMarkdown(regs, cfg) {
   const modo = !cfg.ligado ? 'desligado' : cfg.dryRun ? 'dry-run' : 'ligado';
   const linhas = regs.filter((r) => r.pr).map((r) => `| #${r.pr} | ${r.acao} | ${r.trava ?? ''} | ${String(r.motivo ?? '').replace(/\|/g, '/')} |`);
-  return [`### merge-listener (${modo})`, '', '| PR | ação | trava | motivo |', '|---|---|---|---|', ...linhas, ''].join('\n');
+  const aviso = cfg.semCredencial ? [AVISO_SEM_CREDENCIAL, ''] : [];
+  return [`### merge-listener (${modo})`, '', ...aviso, '| PR | ação | trava | motivo |', '|---|---|---|---|', ...linhas, ''].join('\n');
 }
 
 function gh(args) {
@@ -157,6 +164,7 @@ if (isMain) {
   const cfg = configuracao();
   const regs = [];
   writeFileSync(arquivo, '');
+  if (cfg.ligado && cfg.semCredencial) console.log(`::warning::${AVISO_SEM_CREDENCIAL}`);
   const registrar = (r) => { regs.push(r); appendFileSync(arquivo, `${JSON.stringify(r)}\n`); console.log(JSON.stringify(r)); };
   try {
     rodar({ cfg, gh, classificar: classificarPr, registrar });

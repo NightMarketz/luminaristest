@@ -159,6 +159,14 @@ O que isso deixa sem prova: o token do Actions enfileirar na queue (**?** do §0
 interruptor é `gh variable set MERGE_LISTENER_ON --body false`. A emenda e a frase de exceção estão em
 `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` (emenda de 09/12) e no `CLAUDE.md` raiz.
 
+### 5.2 Credencial própria (2026-12-10)
+
+A prova do §5.1 falhou: o #1572, enfileirado pelo token do Actions, não recebeu o CI do `merge_group` e saiu da fila por
+`checks_timed_out`. O robô passa a enfileirar com o segredo `MERGE_LISTENER_TOKEN` (token fine-grained só deste repositório,
+Contents e Pull requests em leitura e escrita). Sem o segredo ele só avalia e registra, mesmo com
+`MERGE_LISTENER_DRY_RUN=false`. Falta provar: que o enfileiramento com esse token dispara o CI, o que só se vê depois de
+criado o segredo.
+
 ## 6. Riscos
 
 - **Terceiro executor sem emenda** (F-LMV-4): se ligado antes da §3-B, quebra o "fora da maestro ninguém mergeia".
