@@ -73,7 +73,8 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
 5. `isCovered(available, appointment)`: o agendamento cabe inteiro numa só faixa disponível. Teste das bordas: início igual
    ao início do turno, fim igual ao fim do turno, um minuto além do turno. [F-ESC-5]
 6. `freeSlots(available, busy, durationMinutes, stepMinutes)`: inícios possíveis alinhados ao passo, sem sobrepor `busy`.
-   Teste: passo 15, duração 45, ocupado no meio do turno. Propriedade: todo slot devolvido passa no `isCovered` e não toca
+   O passo conta do início real do turno (ou da `EXTRA`), não da hora cheia, também quando um bloqueio ou o intervalo de
+   busca corta a faixa (decisão do dono, 2026-12-11). Teste: passo 15, duração 45, ocupado no meio do turno. Propriedade: todo slot devolvido passa no `isCovered` e não toca
    em `busy`.
 7. Validação da escala de **uma** pessoa (`assertNoOverlappingShifts`): turnos do mesmo padrão não se sobrepõem, inclusive
    o que passa da meia-noite contra o primeiro do dia seguinte; dois padrões da mesma pessoa não se sobrepõem no tempo,
@@ -139,7 +140,8 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
     (`DynamicTableVersionService`). O quarto caminho, o agendamento automático da venda (`appointmentSync.ts:133`, direto
     pelo `ctx.repository`), passa a chamar a mesma função pura do gate: fora da escala ou em conflito, procura o primeiro
     horário livre do dia; sem horário, grava com `availabilityOverride: true` e motivo `AUTO_FROM_SALE`. A venda não falha
-    por causa da escala. Fecha a lacuna `L-20261126-180939-51cf`. `isSystem` continua fora do gate de horário, como hoje
+    por causa da escala. O horário procurado fica no quarto de hora do relógio (decisão do dono, 2026-12-11), salvo o
+    início real de um turno posterior ao proposto (exceção técnica: não perder serviço que ocupa o turno todo). Fecha a lacuna `L-20261126-180939-51cf`. `isSystem` continua fora do gate de horário, como hoje
     (manter e testar). [F-ESC-16]
 29. Remarcar (`beforeUpdate` que muda `startAt`/`endAt`/profissional/recurso) passa pelo mesmo gate; mudar só o `status`
     não passa (concluir um atendimento antigo não pode falhar porque a escala mudou depois).
@@ -261,7 +263,7 @@ export const scheduleExceptionSchema = z.object({
 ### 3.2 Núcleo puro e porta de leitura
 
 ```ts
-export interface Interval { start: number; end: number }   // epoch ms, [start, end)
+export interface Interval { start: number; end: number; anchor?: number }   // epoch ms, [start, end); anchor = início real do turno, só em faixa cortada
 export interface ScheduleWithShifts { schedule: ScheduleRow; shifts: ShiftRow[] }
 
 export function resolveAvailability(i: {

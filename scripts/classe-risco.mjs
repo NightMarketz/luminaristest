@@ -170,6 +170,7 @@ export const LOTE_DURO = [
   ['server/prisma/**', 'schema ou migração'],
   ['server/src/jobs/**/migrat*', 'migração de dado por job'],
   ['scripts/migrat*', 'migração no deploy (F-MR-3 b)'],
+  ['server/src/features/scheduling/**/*orkScheduleMigration*', 'migração de dado da escala (workSchedule vira schedules)'],
   ['scripts/smoke-migration*','gate que prova a migração sobre cópia do banco real: enfraquecê-lo deixa migração perigosa passar'],
   ['server/src/middleware/auth.ts', 'autenticação'],
   ['server/src/routes/auth.ts', 'rota de autenticação'],
