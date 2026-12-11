@@ -550,8 +550,8 @@ the complete lifecycle.
 ### 9.7 `noOverlap` — anti-overlap of periods
 
 Rejects records whose `[startField, endField]` interval overlaps that of another existing record sharing
-the same scope. Evaluated on create and update; `isSystem` bypasses it. Uses a SQL query
-(`countOverlaps`), **not** a full scan.
+the same scope. Evaluated on create, and on update when the interval or a scope field changed; `isSystem`
+bypasses it. Uses a SQL query (`countOverlaps`), **not** a full scan.
 
 ```typescript
 noOverlap: [

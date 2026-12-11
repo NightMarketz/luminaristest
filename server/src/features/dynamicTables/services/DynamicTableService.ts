@@ -798,7 +798,7 @@ export class DynamicTableService {
     }
 
     await this.governance.validateAdvancedRules(table, mergedData, validationRepo, dataId);
-    await this.governance.enforceNoOverlap(table, schema, mergedData, isSystem, validationRepo, dataId);
+    await this.governance.enforceNoOverlap(table, schema, mergedData, isSystem, validationRepo, dataId, currentData);
 
     // Rules: beforeUpdate runs outside the transaction (validation-focused, avoids long locks).
     // afterWithId is intentionally mutable: plugins that write to ctx.after (e.g. GoalsPlugin,
@@ -815,7 +815,12 @@ export class DynamicTableService {
       // Gate autoritativo dentro da tx — mesmo motivo do createTableData: a checagem acima é
       // preflight; a re-contagem tx-bound (com excludeId, para a linha não colidir consigo mesma)
       // é o que fecha a janela read-then-write de um reagendamento concorrente.
-      await this.governance.enforceNoOverlap(table, schema, mergedData, isSystem, txRepo, dataId);
+      // A linha é relida aqui: comparar com `currentData` (lida fora da tx) deixaria uma edição de
+      // outro campo regravar, sem checagem, o horário que um reagendamento concorrente já mudou.
+      if (!isSystem && schema.noOverlap?.length) {
+        const fresh = await txRepo.findDataById(dataId);
+        await this.governance.enforceNoOverlap(table, schema, mergedData, isSystem, txRepo, dataId, fresh?.data as Record<string, unknown> | undefined);
+      }
       await this.governance.validateAdvancedRules(table, mergedData, txRepo, dataId);
       // Extract the (possibly mutated) data from afterWithId, stripping the synthetic id field.
       const { id: _afterId, ...persistedData } = afterWithId;
