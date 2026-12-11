@@ -41,7 +41,8 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
      bloco do PASS. Tem contador próprio, fora das 2 rodadas (dono, 04/12: "Tem contador à parte"), com teto de UMA por
      merge com conflito: já há bloco `resolução` desse merge → não despache de novo. FAIL na resolução gasta uma das 2
      tentativas de conflito da "Correção de PR"; a tentativa nova é um merge novo. O brief leva também as fichas dos dois
-     lados: confira se as duas intenções ficaram. PR verde com `conflito-resolvido` e sem bloco → só esta revisão. Commit novo que não é
+     lados: confira se as duas intenções ficaram. PR verde com `conflito-resolvido` e sem bloco → só esta revisão;
+     se nenhum merge dele teve resolução à mão, revise os commits feitos depois da etiqueta. Commit novo que não é
      merge → regra normal de SHA novo;
    - SHA novo depois de FAIL → rodada 2, com o SHA anterior e os achados do bloco;
    - 2 rodadas sem PASS → não despache a 3ª: anote "dividir ou fechar" (bloco `resolução` não conta como rodada);

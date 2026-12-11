@@ -75,15 +75,25 @@ export function travaFicha(body) {
   return faltam.length ? { trava: 'ficha', motivo: `ficha sem: ${faltam.join(', ')}` } : null;
 }
 
-// Só o texto "espera #12" (ou "espera #12, #13") no campo Dependências segura o PR; citar um número não segura.
+// Depois de "espera", "depende" ou "aguarda" no campo Dependências, todo #n segura o PR; citar um número sem isso não segura.
 export function esperaPor(body) {
   const texto = lerFicha(body)['Dependências'] ?? '';
-  return [...texto.matchAll(/espera\s+(?:o\s+)?((?:#\d+(?:\s*(?:,|e)\s*)?)+)/gi)].flatMap((m) => m[1].match(/\d+/g).map(Number));
+  const inicio = texto.search(/\b(espera|depende|aguarda)/i);
+  return inicio < 0 ? [] : [...texto.slice(inicio).matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
 }
 
 export function travaDependencia(pr, abertos) {
   const aberta = esperaPor(pr.body).find((n) => n !== pr.number && abertos.some((o) => o.number === n));
   return aberta ? { trava: 'dependencia', motivo: `espera o #${aberta}, ainda aberto` } : null;
+}
+
+// Fora da lista de abertos não quer dizer mergeado: dependência fechada sem merge continua segurando.
+export function travaDependenciaFechada(pr, estadoDe) {
+  for (const n of esperaPor(pr.body).filter((x) => x !== pr.number)) {
+    const estado = estadoDe(n);
+    if (estado !== 'MERGED') return { trava: 'dependencia', motivo: `espera o #${n}, que está ${estado}, não mergeado` };
+  }
+  return null;
 }
 
 // Primeiro quem outro PR aberto espera, depois o mais antigo.
@@ -101,8 +111,8 @@ export function travasBaratas(pr, abertos) {
     return { trava: 'base', motivo: `base ${pr.baseRefName}: só main e integration/* (PR em cima de PR não entra)` };
   }
   if (pr.mergeStateStatus === 'DIRTY') return { trava: 'conflito', motivo: 'em conflito com a base' };
-  if (temRotulo(pr, CONFLITO)) return { trava: 'conflito', motivo: `etiqueta ${CONFLITO}: espera a correção` };
   if (pr.mergeStateStatus !== 'CLEAN') return { trava: 'estado', motivo: `mergeStateStatus ${pr.mergeStateStatus}` };
+  if (temRotulo(pr, CONFLITO)) return { trava: 'conflito', motivo: `etiqueta ${CONFLITO}: espera a correção` };
   if (DEPENDABOT.test(pr.author?.login ?? '')) return { trava: 'autor', motivo: 'Dependabot vai ao lote, mesmo verde' };
   if ((pr.labels ?? []).some((l) => ROTULOS_BLOQUEIO.has(l.name))) return { trava: 'rotulo', motivo: 'rótulo nao-mergear' };
   if (NAO_MERGEAR.test(pr.title ?? '') || NAO_MERGEAR.test(pr.body ?? '')) {
@@ -183,10 +193,10 @@ export function dataUTC(d) {
 }
 
 // Draft sem commit há mais de 7 dias fecha, e a branch fica. PR fora de draft espera o dono, o revisor ou a correção:
-// não fecha por idade. Base de outro PR aberto também não: fechá-la deixaria a filha órfã.
+// não fecha por idade. Base ou dependência (`espera #n`) de outro PR aberto também não: fechá-la prenderia o outro.
 export function paradoHaDias(pr, abertos, ultimoCommit, agora) {
   if (!pr.isDraft || pr.isCrossRepository || temRotulo(pr, ESPERA_DONO)) return null;
-  if (abertos.some((o) => o.number !== pr.number && o.baseRefName === pr.headRefName)) return null;
+  if (abertos.some((o) => o.number !== pr.number && (o.baseRefName === pr.headRefName || esperaPor(o.body).includes(pr.number)))) return null;
   if (!(diasDesde(pr.createdAt, agora) >= DIAS_PARADO)) return null;
   const dias = diasDesde(ultimoCommit(pr.number), agora);
   return dias >= DIAS_PARADO ? Math.floor(dias) : null;
@@ -247,6 +257,19 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
       reg({ pr: pr.number, sha: pr.headRefOid, acao: 'falhou', trava: 'conflito', motivo: `etiqueta: ${primeiraLinha(e)}` });
     }
   };
+  // Etiqueta em PR que já está limpo e com commit novo: alguém consertou e não trocou. Sai `conflito` e entra
+  // `conflito-resolvido`, que exige o revisor: daqui não dá para saber se houve resolução à mão. Se o commit ainda é o que
+  // caiu da fila, a etiqueta fica.
+  const trocarEtiqueta = (pr) => {
+    const naFila = INTEGRACAO.test(pr.baseRefName) ? null : travaFila(historicoDaFila(gh, pr.number), pr.headRefOid);
+    if (naFila) return;
+    const base = { pr: pr.number, sha: pr.headRefOid };
+    const motivo = `limpo e com a etiqueta ${CONFLITO}: passa a ${CONFLITO_RESOLVIDO} e espera o revisor`;
+    if (cfg.dryRun) { reg({ ...base, acao: 'dry-run', motivo }); return; }
+    rotular(pr.number, CONFLITO_RESOLVIDO, 'conflito resolvido por sessão; exige o revisor mesmo em PR verde');
+    gh(['pr', 'edit', String(pr.number), '--remove-label', CONFLITO]);
+    reg({ ...base, acao: 'etiquetou', motivo });
+  };
   const basesUsadas = new Set(); // integration/*: um por base a cada execução, porque o merge envelhece os outros
   for (const pr of ordenar(abertos)) {
     const base = { pr: pr.number, sha: pr.headRefOid };
@@ -254,7 +277,14 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
     const barata = travasBaratas(pr, abertos);
     if (barata) {
       recusar(barata);
-      if (pr.mergeStateStatus === 'DIRTY' && barata.trava === 'conflito') marcarConflito(pr);
+      if (barata.trava === 'conflito') {
+        if (pr.mergeStateStatus === 'DIRTY') marcarConflito(pr);
+        else {
+          try { trocarEtiqueta(pr); } catch (e) {
+            reg({ ...base, acao: 'falhou', trava: 'conflito', motivo: `etiqueta: ${primeiraLinha(e)}` });
+          }
+        }
+      }
       continue;
     }
     const naIntegracao = INTEGRACAO.test(pr.baseRefName);
@@ -263,10 +293,12 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
     if (hoje + feitos >= cfg.tetoDia) { recusar({ trava: 'teto-dia', motivo: `${cfg.tetoDia} por dia UTC` }); continue; }
     if (naIntegracao && basesUsadas.has(pr.baseRefName)) { recusar({ trava: 'vez', motivo: `um por vez em ${pr.baseRefName}` }); continue; }
     let trava;
-    let etapa = 'classe';
+    let etapa = 'dependencia';
     let atrasado = false;
     try {
-      trava = travaClasse(classificar(pr.number), {
+      trava = travaDependenciaFechada(pr, (n) => JSON.parse(gh(['pr', 'view', String(n), '--json', 'state'])).state);
+      if (!trava) etapa = 'classe';
+      trava ??= travaClasse(classificar(pr.number), {
         revisao: () => { etapa = 'revisao'; return estadoRevisao(gh, pr.headRefOid); },
         exigeRevisao: temRotulo(pr, CONFLITO_RESOLVIDO),
       });

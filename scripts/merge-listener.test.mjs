@@ -23,7 +23,7 @@ const saiu = (reason) => ({ __typename: 'RemovedFromMergeQueueEvent', reason });
 // gh falso: devolve a lista de abertos, a contagem do dia e guarda toda chamada de escrita.
 const checksBons = () => CHECKS_OBRIGATORIOS.map((name) => ({ name, status: 'COMPLETED', conclusion: 'SUCCESS' }));
 function ambiente({ abertos, mergedHoje = 0, rotuladosAbertos = 0, falhaMerge = new Set(), historico = {}, revisao = {},
-  checks = {}, atras = {}, commits = {} }) {
+  checks = {}, atras = {}, commits = {}, estados = {} }) {
   const chamadas = [];
   const gh = (args) => {
     chamadas.push(args);
@@ -43,6 +43,7 @@ function ambiente({ abertos, mergedHoje = 0, rotuladosAbertos = 0, falhaMerge = 
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('statusCheckRollup')) {
       return JSON.stringify({ statusCheckRollup: checks[args[2]] ?? checksBons() });
     }
+    if (args[0] === 'pr' && args[1] === 'view' && args.includes('state')) return JSON.stringify({ state: estados[args[2]] ?? 'MERGED' });
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('commits')) {
       return JSON.stringify({ commits: [{ committedDate: commits[args[2]] }] });
     }
@@ -255,7 +256,9 @@ test('12: sem ficha completa não entra; comentário do modelo, traço e TODO n�
 });
 
 test('13: "espera #n" segura enquanto o outro está aberto e o põe na frente; citar o número não segura', () => {
-  assert.deepEqual(esperaPor(ficha({ 'Dependências': 'espera #9 e #8, depois avisa o #7' })), [9, 8]);
+  for (const texto of ['espera #9 e #8', 'espera: #9, #8', 'Espera o PR #9 e o #8', 'depende do #9 e do #8', 'ao lado do #7; aguarda #9/#8']) {
+    assert.deepEqual(esperaPor(ficha({ 'Dependências': texto })), [9, 8], texto);
+  }
   assert.deepEqual(esperaPor(ficha({ 'Dependências': 'nenhuma; o #9 é vizinho' })), []);
   const depende = pr(73, { body: ficha({ 'Dependências': 'espera #75' }) });
   assert.equal(travasBaratas(depende, [depende, pr(75)]).trava, 'dependencia');
@@ -263,14 +266,38 @@ test('13: "espera #n" segura enquanto o outro está aberto e o põe na frente; c
   assert.deepEqual(ordenar([pr(74), depende, pr(75)]).map((p) => p.number), [75, 73, 74]);
 });
 
+test('13b: dependência fechada sem merge continua segurando; mergeada libera; estado ilegível recusa', () => {
+  const depende = pr(73, { body: ficha({ 'Dependências': 'espera #75' }) });
+  for (const estado of ['CLOSED', undefined]) {
+    const e = roda({ abertos: [depende], estados: { 75: estado ?? '' } });
+    assert.equal(e.ultimo.trava, 'dependencia');
+    assert.equal(merges(e.chamadas).length, 0);
+  }
+  assert.equal(merges(roda({ abertos: [depende], estados: { 75: 'MERGED' } }).chamadas).length, 1);
+});
+
 test('14: conflito ganha a etiqueta uma vez e não trava os outros; com a etiqueta, espera a correção', () => {
   const e = roda({ abertos: [pr(76, { mergeStateStatus: 'DIRTY' }), pr(77)] });
   assert.ok(e.chamadas.some((a) => a[1] === 'edit' && a[2] === '76' && a.includes('conflito')));
   assert.deepEqual(merges(e.chamadas).map((a) => a[2]), ['77']);
-  const marcado = roda({ abertos: [pr(76, { labels: [{ name: 'conflito' }] })] });
-  assert.equal(marcado.ultimo.trava, 'conflito');
-  assert.equal(escritas(marcado.chamadas).length, 0);
+  const ocupado = roda({ abertos: [pr(76, { mergeStateStatus: 'BLOCKED', labels: [{ name: 'conflito' }] })] });
+  assert.equal(ocupado.ultimo.trava, 'estado');
+  assert.equal(escritas(ocupado.chamadas).length, 0);
   assert.equal(escritas(roda({ abertos: [pr(76, { mergeStateStatus: 'DIRTY' })] }, verde, { dryRun: true }).chamadas).length, 0);
+});
+
+test('14b: etiqueta `conflito` em PR já consertado vira `conflito-resolvido`; no commit que caiu da fila ela fica', () => {
+  const marcado = pr(76, { labels: [{ name: 'conflito' }] });
+  const caiu = roda({ abertos: [marcado], historico: { 76: [commit('sha76'), saiu('failed_checks')] } });
+  assert.equal(caiu.ultimo.trava, 'conflito');
+  assert.equal(escritas(caiu.chamadas).length, 0);
+  const novo = { abertos: [marcado], historico: { 76: [commit('velho'), saiu('failed_checks'), commit('sha76')] } };
+  const e = roda(novo);
+  assert.equal(e.ultimo.acao, 'etiquetou');
+  assert.equal(merges(e.chamadas).length, 0);
+  const edits = e.chamadas.filter((a) => a[1] === 'edit').map((a) => a.slice(2));
+  assert.deepEqual(edits, [['76', '--add-label', 'conflito-resolvido'], ['76', '--remove-label', 'conflito']]);
+  assert.equal(escritas(roda(novo, verde, { dryRun: true }).chamadas).length, 0);
 });
 
 test('15: conflito resolvido por sessão pede PASS mesmo em PR verde', () => {
@@ -320,5 +347,6 @@ test('19: só fecha draft parado há 7 dias, com a variável ligada, e mantém a
   assert.equal(fecha([{ ...parado, isDraft: false, body: '' }]).length, 0); // espera o dono, o revisor ou a correção
   assert.equal(fecha([{ ...parado, labels: [{ name: 'espera-dono' }] }]).length, 0);
   assert.equal(fecha([parado, pr(84, { baseRefName: 'ramo-83' })]).length, 0);
+  assert.equal(fecha([parado, pr(85, { body: ficha({ 'Dependências': 'espera #83' }) })]).length, 0); // outro PR depende dele
   assert.equal(configuracao({}).fecharParado, false);
 });

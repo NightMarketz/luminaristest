@@ -81,6 +81,9 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
      Empurrado com conflito resolvido à mão, troque a etiqueta:
      `gh label create conflito-resolvido --force --color 0e8a16` e depois
      `gh pr edit <n> --add-label conflito-resolvido --remove-label conflito`. Ela leva o PR ao revisor, mesmo verde.
+     Sem resolução à mão (merge limpo da base, ou conserto de check por commit comum em PR que o robô tirou da fila):
+     depois do push, só `gh pr edit <n> --remove-label conflito`. Nunca deixe a etiqueta em PR que você já consertou: o
+     robô recusa o PR enquanto ela existir. PR limpo, verde e com a etiqueta não é candidato: confira e troque-a.
    Conte os conflitos por arquivo: linhas `- conflito:<arquivo>` dos `$T/correcao-*.md` dos últimos 30 dias, uma vez por PR.
    Com 3 ou mais e sem lacuna aberta do mesmo arquivo, registre a tarefa de dividi-lo: `node scripts/lacunas.mjs add
    --local <arquivo>:1 --classe debito --dominio engenharia --gravidade G3 --exposicao E2 --deteccao ruidoso --certeza
