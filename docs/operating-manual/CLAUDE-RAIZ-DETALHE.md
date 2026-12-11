@@ -102,6 +102,7 @@ Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (pre
 4. Não sabe descrever a estrutural → leia a camada dona antes de propor; fora do escopo → descreva no relatório/cartão/caixa.
 
 ### Branch de integração, pilhas e `GAP-MAP`
+- **Desde 11/12 (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2) o 1º e o 3º itens abaixo só valem para `integration/*` aberta antes:** PR sai da `main` e volta, e pilha é proibida.
 - `integration/<slug>` recebe pilhas nativas (`gh stack init --base integration/<slug>`, `submit`, `merge`), mergeadas nela com CI verde; a `main` recebe um único PR `integration/<slug> -> main` ao fechar. PR isolado vai direto à `main`; Faixa 1 fica fora da integração (`D-2026-11-10-FAIXA1-MERGE-LIVRE.md`).
 - `GAP-MAP`: `GAP-MAP.md` vira índice gerado por fragmentos `docs/gap-map/<ID>.md`; após migração, não edite `GAP-MAP.md` para registrar lacuna.
 - Profundidade máxima `main -> integração -> pilha` (2 níveis; livre dentro de `integration/<slug>`, reporte acima de 4 camadas). Ao mergear o pai (squash), faça `git rebase --onto` no filho e troque a base do PR para `main`. O PR de fase junta itens da mesma fase; fora disso vai à caixa.
