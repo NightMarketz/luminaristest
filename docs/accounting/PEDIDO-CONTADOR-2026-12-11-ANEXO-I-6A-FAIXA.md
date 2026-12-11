@@ -49,5 +49,8 @@ seeds do Simples vão de `legal_parameters_simples_v1` a `v6`.
 
 **Situação no código (11/12):** o seed `sn1-faixa-i-2029-01-01-f6` ainda tem 19,00%. Para seguir a recomendação, é
 preciso uma linha nova de seed (Anexo I, F6, `aliquotaNominalBp: 1890`, desde 01/01/2029, citando a Res. CGSN 196/2026
-Anexo I) que substitua a atual. A lacuna `L-20261127-004212-731f` guarda a resposta e espera a decisão do dono de
-aplicar.
+Anexo I) que substitua a atual.
+
+**Decisão do dono (11/12/2026, chat):** vale 18,90% de 2029 em diante, mas o seed **não muda agora**: a linha só entra no
+cálculo em 2029 e o CGSN pode publicar errata antes. Rever em janeiro de 2028, ou antes se sair errata do Anexo I da
+Res. CGSN 196. A lacuna `L-20261127-004212-731f` guarda a decisão e a data.
