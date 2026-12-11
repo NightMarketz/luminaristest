@@ -16,10 +16,13 @@ on:
     - cron: '*/10 * * * *' # rede de segurança: o evento acima pode não chegar
   workflow_dispatch:
 
-# Escrita só aqui: enfileirar na merge queue e rotular o PR enfileirado.
+# O token do Actions só lê. Enfileirar e rotular usam a credencial própria (segredo MERGE_LISTENER_TOKEN): um merge
+# pedido com o GITHUB_TOKEN não dispara o CI do `merge_group` e o PR fica parado até o timeout da fila (visto no #1572
+# em 10/12/2026). Sem o segredo o job só avalia e registra (dry-run). A credencial é um token fine-grained só deste
+# repositório, com Contents e Pull requests em leitura e escrita.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 # Uma execução por vez: duas leem o mesmo estado e duplicariam a contagem do dia. Não cancela a que está rodando.
 concurrency:
@@ -33,7 +36,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       MERGE_LISTENER_ON: ${{ vars.MERGE_LISTENER_ON }}
       MERGE_LISTENER_DRY_RUN: ${{ vars.MERGE_LISTENER_DRY_RUN }}
@@ -45,6 +47,9 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Avaliar e enfileirar o verde
+        env:
+          GH_TOKEN: ${{ secrets.MERGE_LISTENER_TOKEN || secrets.GITHUB_TOKEN }}
+          MERGE_LISTENER_CREDENCIAL_PROPRIA: ${{ secrets.MERGE_LISTENER_TOKEN != '' }}
         run: node scripts/merge-listener.mjs --ledger merge-listener.jsonl
       - name: Guardar o registro
         if: ${{ always() }}

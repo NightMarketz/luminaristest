@@ -116,7 +116,9 @@ indicado.
 
 - **OBS-R11 ✔ Falha de job e do processo alerta** (F-OBS-7 a). Scheduler novo injeta `alert` com padrão
   `sendAlertWebhook` e dispara `job_failed` no `catch` do `runOnce`. A fonte nova entra em
-  `AlertPayload.source` na mesma mudança. Gate: F-OBS-14.
+  `ALERT_SOURCES` (`AlertPayload.source` em `server/src/lib/alertWebhook.ts`), no catálogo declarativo
+  `server/src/config/alertRules.json` e na documentação operacional [`docs/observability/ALERTAS.md`](../observability/ALERTAS.md)
+  na mesma mudança. Gates: F-OBS-14 (`schedulerFailureAlert.test.ts`) e `alertRulesParity.test.ts`.
 
 **Formato e retenção**
 
