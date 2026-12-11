@@ -19,7 +19,7 @@ const VALUE_FLAGS = new Set([
   '--maxConcurrency', '--bail',
 ]);
 // Valores de --selectProjects (aceita vários) e subcomandos do vitest não são caminho.
-const NON_PATH_WORDS = new Set(['unit', 'integration', 'run', 'watch', 'dev', 'related', 'list']);
+const NON_PATH_WORDS = new Set(['unit', 'integration', 'acceptance', 'run', 'watch', 'dev', 'related', 'list']);
 
 function isScoped(args, scopeFlags) {
   for (let i = 0; i < args.length; i++) {
@@ -53,9 +53,14 @@ function decide({ runner, args, env }) {
   if (runner === 'jest') {
     const engolido = swallowedBySelectProjects(args);
     if (engolido) {
+      const serialProject = args.includes('acceptance')
+        ? 'acceptance --runInBand'
+        : args.includes('integration')
+          ? 'integration --runInBand'
+          : 'unit';
       return [
         `"${engolido}" virou nome de projeto do --selectProjects, e o jest rodaria a suíte inteira.`,
-        `Ponha o caminho antes: npx jest ${engolido} --selectProjects ${args.includes('integration') ? 'integration --runInBand' : 'unit'}`,
+        `Ponha o caminho antes: npx jest ${engolido} --selectProjects ${serialProject}`,
       ].join('\n');
     }
   }

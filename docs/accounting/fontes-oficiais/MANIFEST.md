@@ -61,6 +61,34 @@ que citava o antigo precisa ser reconferido.
 | ricms-sp-313e | Simples — ICMS-ST de perfumaria/higiene em SP (arts. 313-E e 313-F) | RICMS/SP (Decreto 45.490/2000), pagina dos arts. 313-E a 313-F | `RICMS-SP-art313E-313F.html` | 158.517 | `76c6377a3513` |
 | portaria-sre-94-2025 | Simples — perfumaria/higiene SAI da ST em SP a partir de 01/04/2026 (arts. 1o e 4o) | Portaria SRE 94/2025 (SP) | `Portaria-SRE-94-2025-SP.html` | 148.094 | `68c1b46cafca` |
 
+## Texto versionado nesta pasta
+
+Os únicos arquivos desta pasta que vão para o git, além deste manifesto e do `LEIA-ME.md`. Cada um com a fonte (o `id`
+da tabela acima ou a URL oficial) e a data em que o texto foi lido. A versão do arquivo é a do git (`git log -- <arquivo>`).
+A matriz de achados (`docs/plano/decisoes/D-2026-11-27-MATRIZ-DE-ACHADOS.md`, RF-11 e onda 2b) só aceita norma como
+referência lida quando o arquivo citado está **nesta tabela**: arquivo novo na pasta entra aqui no mesmo commit.
+
+| arquivo | o que é | fonte | data |
+|---|---|---|---|
+| `IN-RFB-1700-2017.txt` | texto extraído da IN RFB 1.700/2017 multivigente (**defasado**: ver a errata de `in-1700-2017` acima) | `in-1700-2017` | 2026-09-10 |
+| `IN-RFB-2003-2021-ECD.txt` | texto extraído da IN RFB 2.003/2021 multivigente | `in-2003-2021` | 2026-09-10 |
+| `IN-RFB-2004-2021-ECF.txt` | texto extraído da IN RFB 2.004/2021 multivigente | `in-2004-2021` | 2026-09-10 |
+| `Res-CGSN-140-2018.txt` | texto extraído da Res. CGSN 140/2018 multivigente | `res-cgsn-140-2018` | 2026-09-29 |
+| `TABELA-4310-EFD-CONTRIBUICOES-v1.25.txt` | Tabela 4.3.10 da EFD-Contribuições v1.25, texto do `.doc` (extração com perda: ver `tabela-4310-efd` abaixo) | `tabela-4310-efd` | 2026-09-27 |
+| `TRANSCRICAO-IT2025002-v170-tabelas-IBSCBS-2026-10-27.md` | IT 2025.002 v1.70: CST, cClassTrib e cCredPres do IBS/CBS | Portal NF-e › Documentos › Diversos (URLs e sha256 no cabeçalho do arquivo) | 2026-10-27 |
+| `TRANSCRICAO-LC214-art10-pagamento-antecipado-2026-09-27.md` | LC 214/2025, art. 10 | `lc-214-2025` | 2026-09-27 |
+| `TRANSCRICAO-MOC70-AnexoII-DANFE-2026-10-26.md` | MOC 7.0 Anexo II (DANFE) | `moc70-anexo-ii` | 2026-10-26 |
+| `TRANSCRICAO-MOC70-NFCe-NFe-saida-2026-10-26.md` | MOC 7.0: leiaute da NF-e e da NFC-e de saída | `moc70-anexo-i`, `moc70-visao-geral` | 2026-10-26 |
+| `TRANSCRICAO-MOC70-assinatura-digital-NFe-2026-09-26.md` | MOC 7.0 e DOC-ICP-04: assinatura digital da NF-e | `moc70-visao-geral`, `moc70-anexo-i`, `doc-icp-04` | 2026-09-26 |
+| `TRANSCRICAO-MOC70-webservices-NFe-2026-10-29.md` | MOC 7.0 Visão Geral: Web Services da NF-e e da NFC-e | `moc70-visao-geral` | 2026-10-29 |
+| `TRANSCRICAO-NFCe-QRCode-contingencia-2026-10-29.md` | NFC-e: QR Code, URLs por UF e contingência (D01–D09, URLs e sha256 no cabeçalho do arquivo) | Portal NF-e | 2026-10-29 |
+| `TRANSCRICAO-NFSe-API-Sefin-ADN-2026-10-13.md` | NFS-e nacional: API da Sefin Nacional e do ADN, ordem do XSD 1.01 | `nfse-manual-emissor`, `nfse-manual-adn`, `nfse-xsd` | 2026-10-13 |
+| `TRANSCRICAO-NFSe-infNFSe-E0010-evento-v1.01-2026-09-27.md` | NFS-e: `infNFSe`, série da DPS, evento de cancelamento | `nfse-anexo-i`, `nfse-anexo-ii`, `nfse-xsd` | 2026-09-27 |
+| `TRANSCRICAO-NT2025002-v152-UB-2026-10-26.md` | NT 2025.002-RTC v1.52, grupo UB | `nfe-nt-2025-002-v152` | 2026-10-26 |
+| `TRANSCRICAO-NT2026010-DANFE-RTC-2026-10-26.md` | NT 2026.010 v1.00, DANFE da reforma | `nt-2026-010-v100` | 2026-10-26 |
+| `TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt` | Anexos da LC 123/2006 e da LC 214/2025 (Simples) | `lc-123-2006`, `lc-214-2025` | 2026-10-07 |
+| `TRANSCRICAO-monofasico-bebidas-combustiveis-2026-09-25.md` | monofásico: bebidas frias e combustíveis | `lei-13097-2015`, `lei-9718-1998`, `tabela-4310-efd` | 2026-09-25 |
+
 ## URLs de origem
 
 - **in-1700-2017** — <https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/81268/visao/multivigente>
