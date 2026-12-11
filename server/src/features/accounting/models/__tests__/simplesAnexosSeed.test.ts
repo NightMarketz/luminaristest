@@ -366,18 +366,20 @@ describe('Res. CGSN 196/2026 — paridade da semente com os Anexos I–V (item 4
     expect(tabelas196.filter((t) => t.tipo === 'TETO_ISS').map((t) => t.anexo)).toEqual(['III', 'III', 'III', 'III', 'III', 'IV', 'IV', 'IV', 'IV', 'IV']);
   });
 
+  /** As duas bordas do ano e o meio: só 1º/06 não vê vigência que começa tarde ou acaba cedo. */
+  const datasDoAno = (ano: number): string[] => [`${ano}-01-01`, `${ano}-06-01`, `${ano}-12-31`];
+
   /**
    * Divergências lei × resolução já na caixa (a semente segue a LEI; nenhuma é "consertada" aqui). Uma entrada nova = vermelho.
    * - L-20261127-004212-731f: Anexo I, 6ª faixa, 2029+ — LC 214 Anexo XVIII (Planalto, 20/11/2026) 19,00%; Res. CGSN 196 18,90%.
    */
-  const DIVERGENCIAS_CONHECIDAS = [2029, 2030, 2031, 2032, 2033].map(
-    (ano) => `${ano}-06-01 Anexo I FAIXA F6: semente {"receitaAteCents":480000000,"aliquotaNominalBp":1900,"parcelaDeduzirCents":37800000} × 196 {"receitaAteCents":480000000,"aliquotaNominalBp":1890,"parcelaDeduzirCents":37800000}`,
+  const DIVERGENCIAS_CONHECIDAS = [2029, 2030, 2031, 2032, 2033].flatMap(datasDoAno).map(
+    (data) => `${data} Anexo I FAIXA F6: semente {"receitaAteCents":480000000,"aliquotaNominalBp":1900,"parcelaDeduzirCents":37800000} × 196 {"receitaAteCents":480000000,"aliquotaNominalBp":1890,"parcelaDeduzirCents":37800000}`,
   );
 
   it('de 2027 a 2033, toda faixa, repartição e teto vigente na semente tem o número do anexo da Res. CGSN 196', () => {
     const divergencias: string[] = [];
-    for (let ano = 2027; ano <= 2033; ano++) {
-      const data = `${ano}-06-01`;
+    for (const data of [2027, 2028, 2029, 2030, 2031, 2032, 2033].flatMap(datasDoAno)) {
       for (const anexo of ['I', 'II', 'III', 'IV', 'V']) {
         const casos: Array<[Tab['tipo'], number | undefined]> = [
           ...[1, 2, 3, 4, 5, 6].map((f): [Tab['tipo'], number] => ['FAIXA', f]),
