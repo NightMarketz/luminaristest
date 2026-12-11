@@ -53,6 +53,7 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-016` | `data_exchange_stale_sweep` | `job_failed` | `job.failed` (`error`) | `high` | Exceção na varredura periódica de jobs de exportação presos em `PROCESSING`. | Inspecionar `job.failed` da varredura e saúde do SQLite. | `false` |
 | `ALT-017` | `subledger_redrive` | `blocked_permanent` | Persistido em `reconcile_pendings` (`alertedAt`) | `high` | Pendência determinística permanente em cancelamento/estorno de subrazão (1 alerta por captura). | Consultar pendência por `sourceType`/`sourceId`/`reasonCode`, resolver bloqueio contábil e reconciliar. | `false` |
 | `ALT-018` | `scheduling_holiday_sync` | `job_failed` | `job.failed` (`error`) | `warning` | A sincronização diária de feriados da escala falha, na rodada inteira ou em um ou mais donos. | Ler `job.reconcile_item_failed` (`userId`) e `job.failed`, corrigir a causa e aguardar a próxima rodada diária (idempotente). | `false` |
+| `ALT-019` | `scheduling_hr_absence_reconcile` | `job_failed` | `job.failed` (`error`) | `warning` | A projeção diária dos afastamentos do DP na agenda falha em um ou mais donos, ou na rodada inteira. | Ler `job.reconcile_item_failed` (`userId`) e `job.failed`, corrigir a causa e aguardar a próxima rodada diária. | `false` |
 
 ---
 

@@ -247,6 +247,18 @@
       "trigger": "A sincronização diária de feriados da escala falha, na rodada inteira ou em um ou mais donos.",
       "expectedAction": "Ler job.reconcile_item_failed (userId) e job.failed, corrigir a causa e aguardar a próxima rodada diária (idempotente).",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-019",
+      "source": "scheduling_hr_absence_reconcile",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/SchedulingHrAbsenceReconcileScheduler.ts"],
+      "trigger": "A projeção diária dos afastamentos do DP na agenda falha em um ou mais donos, ou na rodada inteira.",
+      "expectedAction": "Ler job.reconcile_item_failed (userId) e job.failed, corrigir a causa e aguardar a próxima rodada diária.",
+      "autoHealEligible": false
     }
   ]
 }

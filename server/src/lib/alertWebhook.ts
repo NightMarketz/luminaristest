@@ -72,8 +72,9 @@ export const ALERT_SOURCES = [
   'data_exchange_stale_sweep',
   // CANCELLING PR-0 (0.9): pendência de cancelamento/estorno que não se resolve sozinha (BLOCKED determinístico) — o job de re-drive (PR-2) usa a mesma origem.
   'subledger_redrive',
-  // BE-INCR-ESCALA-BASE item 41: job diário de feriados da escala.
+  // BE-INCR-ESCALA-BASE itens 41 e 46: os dois jobs diários da escala (feriado e afastamento do DP).
   'scheduling_holiday_sync',
+  'scheduling_hr_absence_reconcile',
 ] as const;
 
 export const ALERT_EVENTS = [
