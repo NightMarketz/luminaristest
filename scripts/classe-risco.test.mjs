@@ -504,6 +504,14 @@ test('F-DOR-7: scripts/dor-gate* é vermelho com revisor e fora da lista dura', 
   }
 });
 
+// #1559: o detector de escopo do CI e o listener de merge decidem o que entra sem o CI inteiro.
+test('F3-1559: scripts/ci-escopo* e scripts/merge-listener* são vermelho com revisor e fora da lista dura', () => {
+  for (const f of ['scripts/ci-escopo.mjs', 'scripts/ci-escopo.test.mjs', 'scripts/merge-listener.mjs', 'scripts/merge-listener.test.mjs']) {
+    const r = classificar({ arquivos: [f] });
+    assert.deepEqual({ classe: r.classe, revisor: r.revisor, lote: r.lote }, { classe: 'vermelho', revisor: true, lote: false }, f);
+  }
+});
+
 // L-20261203-005804-141e (F3): configuração de gate, folha e policy fora do contábil saíam verdes — um PR que afrouxa o
 // gate passa no próprio CI afrouxado e a maestro o mergeava sozinha.
 test('L-141e: configuração de gate, folha (DP) e policies são vermelho de código, com revisor', () => {

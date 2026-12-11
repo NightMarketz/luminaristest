@@ -38,8 +38,8 @@ const INSTANT_KEYS = ['startAt', 'endAt'];
 
 /** Dia como escrito: `YYYY-MM-DD`, ISO à meia-noite UTC ou `Date` à meia-noite UTC. Outro formato passa adiante e o schema recusa. */
 export function dayAsWritten(v: unknown): unknown {
-  if (v instanceof Date) return Number.isFinite(v.getTime()) ? v.toISOString().slice(0, 10) : v;
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/.test(v)) return v.slice(0, 10);
+  const text = v instanceof Date && Number.isFinite(v.getTime()) ? v.toISOString() : v;
+  if (typeof text === 'string' && /^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/.test(text)) return text.slice(0, 10);
   return v;
 }
 

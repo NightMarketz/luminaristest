@@ -101,6 +101,9 @@ export class GovernanceEngine {
    * Enforces schema-declared anti-overlap rules (e.g. appointment scheduling conflicts).
    * Bypassed for system-originated writes. Each bound must be a valid date; otherwise the rule
    * is skipped (presence is enforced elsewhere by `required`/`compare`).
+   *
+   * `previous` is the stored row on update: a rule whose interval and scope did not change is skipped,
+   * so a pair that already overlapped when the rule was introduced stays editable.
    */
   async enforceNoOverlap(
     table: IDynamicTable,
@@ -109,8 +112,12 @@ export class GovernanceEngine {
     isSystem: boolean,
     repo: IDynamicTableRepository,
     excludeId?: string,
+    previous?: Row,
   ): Promise<void> {
     if (isSystem) return;
+    const sameInstant = (a: unknown, b: Date): boolean =>
+      a !== undefined && a !== null && new Date(a as string | number | Date).getTime() === b.getTime();
+    const scopeKey = (v: unknown): string => String(v ?? '').trim();
     const rules = schema.noOverlap ?? [];
     for (const rule of rules) {
       const startValue = data[rule.startField];
@@ -129,6 +136,14 @@ export class GovernanceEngine {
       }
       // F-ESC-17 (opt-in): an empty scope field means "no conflict to check", not "conflict with every row".
       if (rule.skipWhenScopeEmpty && scope.length < (rule.scopeFields ?? []).length) continue;
+      if (
+        previous &&
+        sameInstant(previous[rule.startField], start) &&
+        sameInstant(previous[rule.endField], end) &&
+        (rule.scopeFields ?? []).every((f) => scopeKey(previous[f]) === scopeKey(data[f]))
+      ) {
+        continue;
+      }
 
       // Normalize to ISO before binding: validated date fields arrive as Date objects (z.coerce.date),
       // and `String(date)` yields a non-ISO form ("Thu Jan 01 2026 ...") that SQLite's datetime()

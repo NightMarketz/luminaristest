@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Linha de defeitos: teto de tentativas e de sessões, posse por lacuna com prazo de 12 h e limite da fila do lote"
 estado: "decided"
 autorizacao: "dono, chat, 2026-12-02: \"Vamos focar aqui em disparar uma sessão pra terminar de preparar o ambiente e outra para as correções\" e \"Sim, dispara\" (cobre planejar e escrever as regras; não cobre código nem merge). No questionário da sessão de planejamento, no mesmo dia: custo e parada, \"3 tentativas + 8 sessões/dia (Recomendado)\"; mesma lacuna em duas sessões, \"Posse por lacuna, 12 h (Recomendado)\"; lote do dono, \"Limite 5, só drena (Recomendado)\"; Desktop × T3, \"Rotinas no T3\"."
-atualizado: "2026-12-03"
+atualizado: "2026-12-09"
 ---
 # D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE
 
@@ -240,3 +240,39 @@ fica como estava; esta emenda o substitui onde diverge.
 - **§1.1 (teto de 3 despachos)** (pergunta 7, "Só o teto do PR", contra a recomendação): a correção sobre PR que já
   existe (`tomar --correcao`) não conta no teto da lacuna; conta só no teto de 3 tentativas do PR, da rotina "Correção
   de PR". O teto da lacuna passa a contar só despachos a sessão (`scripts/lacunas.mjs` v11).
+
+## Emenda de 09/12/2026: listener sem IA como executor do verde de `main` (dono, chat)
+
+**Autorização (frases literais do dono, 09/12/2026):**
+
+- "Já implementa nesse pr mesmo" (implementar o listener no PR do PRE-ADR);
+- sobre os forks F-LMV-1..6 do [PRE-ADR-LISTENER-MERGE-VERDE](../../adr/PRE-ADR-LISTENER-MERGE-VERDE.md): "1. pode ratificar";
+- "2. Pode assinar a emenda e afrase de exceção" (esta emenda e a frase de exceção do `CLAUDE.md` raiz);
+- "3. Pode ligar as duas variáveis" (`MERGE_LISTENER_ON` e `MERGE_LISTENER_DRY_RUN`).
+
+O texto acima fica como estava; esta emenda o substitui onde diverge. Vale a partir do merge do PR #1557 (o workflow só
+existe na `main` depois dele).
+
+- **Terceiro executor (§3-B).** Além da rotina "Merge do verde" do T3 e da maestro, o `scripts/merge-listener.mjs`, rodado
+  por `.github/workflows/merge-listener.yml` (sem IA, 0 token), pode **enfileirar na merge queue da `main`** o PR que cumpre
+  todas as travas: base `main`, `mergeStateStatus` `CLEAN`, fora de draft e de fork, autor que não é Dependabot, sem rótulo
+  `nao-mergear` nem "não mergear" no título ou na descrição, que não é base de PR aberto, e `classe-risco.mjs pr <n> --json` =
+  `verde`. O merge é `--squash --match-head-commit <sha avaliado>`, sem `--admin`, sem `--delete-branch` e sem nova tentativa.
+- **Limites.** 5 por execução (o mesmo da §3-B) e 10 por dia UTC, contados pelo rótulo `merge-listener` (mergeados hoje mais
+  os ainda abertos na queue). O limite de 5 itens `aprovar-merge` da §3 não é tocado: o listener não cria item de lote.
+- **O que o listener não faz.** Vermelho (todo caminho fiscal é vermelho no `classe-risco`, então fiscal não entra e não
+  há rótulo `aprovado-dono`), `integration/*`, pilha, órfão, Dependabot, draft e fork. Não resolve conflito, não refaz
+  rebase, não conserta CI. Os canais 1 e 3 e o resto da tabela do `maestro.md` seguem com as rotinas do T3 e a maestro.
+- **Registro.** Cada decisão vira uma linha em job summary e no artefato `merge-listener-<run>` (30 dias). O ledger de
+  `<git-common-dir>/turno/` não existe no runner.
+- **Interruptor.** Variável de repositório `MERGE_LISTENER_ON` (só `true` liga) e `MERGE_LISTENER_DRY_RUN` (só `false` merge de
+  verdade). Desligar: `gh variable set MERGE_LISTENER_ON --body false`. Credencial própria e a trava `fila` (10/12): `docs/adr/PRE-ADR-LISTENER-MERGE-VERDE.md` §5.2.
+- **Ligado direto, sem os 7 dias de dry-run.** O dono mandou ligar as duas variáveis (F-LMV-6, alternativa de ligar direto, em
+  vez da recomendação do agente). A primeira execução real é a prova de que o token do Actions enfileira na queue (**não
+  testado antes**).
+- **(leitura do agente)** A rotina "Merge do verde" e a maestro continuam autorizadas pela §3-B para o verde enquanto o prompt
+  da rotina, que vive no T3 fora do repositório, não for ajustado pelo Configurador T3; a merge queue evita merge duplo e
+  cada executor relê o estado do PR na hora. O dono confirma ou corrige no lote.
+
+Esta emenda é exceção ao "Fora da maestro, nenhuma sessão mergeia, nem verde" do `CLAUDE.md` raiz, que passa a remeter para
+cá também pelo listener. Não cria gate nem hook novo no `.claude/`.

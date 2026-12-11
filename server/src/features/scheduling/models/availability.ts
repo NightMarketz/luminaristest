@@ -12,6 +12,8 @@ import type { ExceptionRow, ScheduleRow, ScheduleWithShifts } from './rows';
 export interface Interval {
   start: number;
   end: number;
+  /** Início real do turno (ou da `EXTRA`), gravado só quando a faixa foi cortada e `start` deixou de ser ele. */
+  anchor?: number;
 }
 
 const MINUTE_MS = 60_000;
@@ -33,14 +35,21 @@ export function isScheduleValidOn(s: ScheduleRow, day: string): boolean {
   return day >= s.validFrom && (s.validTo == null || day <= s.validTo);
 }
 
+const anchorOf = (i: Interval) => i.anchor ?? i.start;
+
+/** Pedaço de uma faixa: guarda o início real só quando o corte o deslocou. */
+function piece(start: number, end: number, anchor: number): Interval {
+  return start === anchor ? { start, end } : { start, end, anchor };
+}
+
 function clip(i: Interval, range: Interval): Interval | null {
   const start = Math.max(i.start, range.start);
   const end = Math.min(i.end, range.end);
-  return end > start ? { start, end } : null;
+  return end > start ? piece(start, end, anchorOf(i)) : null;
 }
 
 function byStart(a: Interval, b: Interval): number {
-  return a.start - b.start || a.end - b.end;
+  return a.start - b.start || anchorOf(a) - anchorOf(b) || a.end - b.end;
 }
 
 /**
@@ -67,14 +76,14 @@ export function expandShifts(schedules: ScheduleWithShifts[], range: Interval, t
   return out.sort(byStart);
 }
 
-/** União: ordena e funde os que se sobrepõem ou se tocam. Resultado ordenado e disjunto. */
+/** União: ordena e funde os que se sobrepõem ou se tocam; vale o início real da primeira. Resultado ordenado e disjunto. */
 export function mergeIntervals(xs: Interval[]): Interval[] {
   const sorted = xs.filter((i) => i.end > i.start).sort(byStart);
   const out: Interval[] = [];
   for (const i of sorted) {
     const last = out[out.length - 1];
     if (last && i.start <= last.end) last.end = Math.max(last.end, i.end);
-    else out.push({ start: i.start, end: i.end });
+    else out.push({ ...i });
   }
   return out;
 }
@@ -87,11 +96,11 @@ export function subtractIntervals(a: Interval[], b: Interval[]): Interval[] {
     for (const cut of b) {
       if (cut.end <= cursor) continue;
       if (cut.start >= i.end) break;
-      if (cut.start > cursor) out.push({ start: cursor, end: cut.start });
+      if (cut.start > cursor) out.push(piece(cursor, cut.start, anchorOf(i)));
       cursor = Math.max(cursor, cut.end);
       if (cursor >= i.end) break;
     }
-    if (cursor < i.end) out.push({ start: cursor, end: i.end });
+    if (cursor < i.end) out.push(piece(cursor, i.end, anchorOf(i)));
   }
   return out;
 }
@@ -146,8 +155,8 @@ function overlaps(a: Interval, b: Interval): boolean {
 }
 
 /**
- * Item 6 — inícios possíveis alinhados ao passo (grade de `stepMinutes` contada da época, que no fuso de hora cheia é a
- * grade local), com a duração inteira dentro de uma faixa disponível e sem tocar em `busy`.
+ * Item 6 — inícios possíveis de `stepMinutes` em `stepMinutes`, contados do início real do turno (ou da `EXTRA`), também
+ * quando um bloqueio ou o intervalo de busca cortou a faixa. A duração cabe inteira na faixa e não toca em `busy`.
  */
 export function freeSlots(available: Interval[], busy: Interval[], durationMinutes: number, stepMinutes: number): Interval[] {
   const step = stepMinutes * MINUTE_MS;
@@ -155,7 +164,8 @@ export function freeSlots(available: Interval[], busy: Interval[], durationMinut
   if (step <= 0 || dur <= 0) return [];
   const out: Interval[] = [];
   for (const a of mergeIntervals(available)) {
-    for (let s = Math.ceil(a.start / step) * step; s + dur <= a.end; s += step) {
+    const anchor = anchorOf(a);
+    for (let s = anchor + Math.ceil((a.start - anchor) / step) * step; s + dur <= a.end; s += step) {
       const slot = { start: s, end: s + dur };
       if (!busy.some((b) => overlaps(slot, b))) out.push(slot);
     }

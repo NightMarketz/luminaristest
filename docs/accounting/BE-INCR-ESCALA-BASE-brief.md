@@ -73,7 +73,8 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
 5. `isCovered(available, appointment)`: o agendamento cabe inteiro numa só faixa disponível. Teste das bordas: início igual
    ao início do turno, fim igual ao fim do turno, um minuto além do turno. [F-ESC-5]
 6. `freeSlots(available, busy, durationMinutes, stepMinutes)`: inícios possíveis alinhados ao passo, sem sobrepor `busy`.
-   Teste: passo 15, duração 45, ocupado no meio do turno. Propriedade: todo slot devolvido passa no `isCovered` e não toca
+   O passo conta do início real do turno (ou da `EXTRA`), não da hora cheia, também quando um bloqueio ou o intervalo de
+   busca corta a faixa (decisão do dono, 2026-12-11). Teste: passo 15, duração 45, ocupado no meio do turno. Propriedade: todo slot devolvido passa no `isCovered` e não toca
    em `busy`.
 7. Validação da escala de **uma** pessoa (`assertNoOverlappingShifts`): turnos do mesmo padrão não se sobrepõem, inclusive
    o que passa da meia-noite contra o primeiro do dia seguinte; dois padrões da mesma pessoa não se sobrepõem no tempo,
@@ -99,7 +100,9 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
     sobreposição (item 7).
 15. `SchedulesPlugin` em `scheduleExceptions`: `endAt > startAt`; alvo opcional (ausente = unidade inteira); `kind` e `origin`
     no domínio; usuário não grava `origin ≠ USER` (só `isSystem`). Linha `origin: HR` não é editada nem apagada pelo usuário
-    (400 `EXCEPTION_READ_ONLY`). Linha `origin: HOLIDAY_CALENDAR` pode ser apagada (abrir no feriado), não editada. [F-ESC-6, F-ESC-7]
+    (400 `EXCEPTION_READ_ONLY`). Linha `origin: HOLIDAY_CALENDAR` pode ser **desligada** (abrir no feriado), não editada nem apagada: o "apagar" do usuário
+    vira desligar, e a marca fica, fora do alcance da purga (emenda 4, F-ESC-23). O usuário pode religar: o update aceita
+    só `disabled`, nos dois sentidos (F-ESC-25). [F-ESC-6, F-ESC-7, F-ESC-23, F-ESC-25]
 16. `deleteConstraints`: apagar `schedules` apaga os turnos dele (cascata da regra de preset); apagar uma linha `employees`
     ou `resources` com padrão vivo é recusado (`RESTRICT`). Teste dos dois.
 17. `removability.ts`: as quatro tabelas são do Core e não saem pela tela de módulos.
@@ -137,7 +140,8 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
     (`DynamicTableVersionService`). O quarto caminho, o agendamento automático da venda (`appointmentSync.ts:133`, direto
     pelo `ctx.repository`), passa a chamar a mesma função pura do gate: fora da escala ou em conflito, procura o primeiro
     horário livre do dia; sem horário, grava com `availabilityOverride: true` e motivo `AUTO_FROM_SALE`. A venda não falha
-    por causa da escala. Fecha a lacuna `L-20261126-180939-51cf`. `isSystem` continua fora do gate de horário, como hoje
+    por causa da escala. O horário procurado fica no quarto de hora do relógio (decisão do dono, 2026-12-11), salvo o
+    início real de um turno posterior ao proposto (exceção técnica: não perder serviço que ocupa o turno todo). Fecha a lacuna `L-20261126-180939-51cf`. `isSystem` continua fora do gate de horário, como hoje
     (manter e testar). [F-ESC-16]
 29. Remarcar (`beforeUpdate` que muda `startAt`/`endAt`/profissional/recurso) passa pelo mesmo gate; mudar só o `status`
     não passa (concluir um atendimento antigo não pode falhar porque a escala mudou depois).
@@ -259,7 +263,7 @@ export const scheduleExceptionSchema = z.object({
 ### 3.2 Núcleo puro e porta de leitura
 
 ```ts
-export interface Interval { start: number; end: number }   // epoch ms, [start, end)
+export interface Interval { start: number; end: number; anchor?: number }   // epoch ms, [start, end); anchor = início real do turno, só em faixa cortada
 export interface ScheduleWithShifts { schedule: ScheduleRow; shifts: ShiftRow[] }
 
 export function resolveAvailability(i: {
@@ -346,6 +350,18 @@ Os dezesseis forks, com caminhos e recomendação, estão no [PRE-ADR §5](../ad
 | F-ESC-14 Gate fora da tx | (a) aceita | 24 (sem item novo) |
 | F-ESC-15 Sem escala | (a) sem restrição | 24 |
 | F-ESC-16 Agendamento automático da venda | (a) gate + encaixe `AUTO_FROM_SALE` | 28 |
+| F-ESC-17 Escopo vazio no `noOverlap` (emenda 1) | (a) `skipWhenScopeEmpty` opt-in no motor | 27 |
+| F-ESC-18 Fuso padrão (emenda 1) | (a) grava como dado + job | 11, 41 |
+| F-ESC-19 Escala em outra unidade (emenda 2) | (R2) recusa na unidade sem padrão | 24 |
+| F-ESC-20 Profissional da unidade (emenda 3) | cadastro + escala | 32 |
+| F-ESC-21 Leitura sem padrão vivo (emenda 3) | janela inteira, `unrestricted: true` | 31 |
+| F-ESC-22 Formato do `availability` (emenda 3) | `{ unrestricted, intervals }`, `.strict()` | 31 |
+| F-ESC-23 Feriado apagado depois da purga (emenda 4) | (C) marca que fica: o feriado se desliga, não se apaga | 15, 39 |
+| F-ESC-24 Sync manual sem fuso (emenda 4) | preenche o padrão da borda antes de gravar | 39 |
+| F-ESC-25 Religar o feriado (emenda 4) | `disabled` vai e volta; só esse campo muda | 15 |
+
+As emendas 1 a 4 (F-ESC-17..25) estão em `docs/plano/decisoes/D-2026-11-26-ESCALA-BASE-FORKS.md`, com o achado e a
+resposta literal do dono.
 
 ### Decisões de detalhe sem fork (caminho único pelo que já está decidido)
 
@@ -441,3 +457,43 @@ Classe de risco: PR-2 é vermelho (motor e comportamento da agenda), com revisor
 **Choke points (PAR-001):** `server/src/lib/factory.ts` (PR-3, PR-4, PR-5), `server/src/routes/index.ts` (PR-3),
 `server/src/features/dynamicTables/rules/RuleRegistry.ts` (PR-1). **Não toca:** `server/prisma/schema.prisma`,
 `server/src/features/dp/**`, `DynamicTableService.ts`, `MODULE_REGISTRY`.
+
+## Critérios de aceite (DoR)
+
+1. **Dado** um profissional ou recurso com padrão vivo, **quando** o usuário cria um agendamento ou muda horário,
+   profissional ou recurso, **então** grava se o intervalo couber inteiro numa só faixa disponível dos padrões da unidade
+   do agendamento ou sem unidade; senão responde 400 `OUTSIDE_AVAILABILITY` sem gravar. Alvo sem nenhum padrão vivo passa,
+   e mudar só o `status` não passa pelo gate (itens 5, 24, 29; F-ESC-15, F-ESC-19) — *Verificação:* `*.integration.test.ts`
+2. **Dado** um horário fora da disponibilidade, **quando** o agendamento vem com `availabilityOverride: true`, **então**
+   grava se houver motivo e responde 400 `OVERRIDE_REASON_REQUIRED` se não houver (item 25) — *Verificação:*
+   `*.integration.test.ts`
+3. **Dado** um agendamento automático de venda fora da escala ou em conflito, **quando** a venda o gera, **então** ele vai
+   para o primeiro horário livre do dia ou, sem horário, é gravado como encaixe com motivo `AUTO_FROM_SALE`, e a venda não
+   falha (item 28; F-ESC-16) — *Verificação:* `*.integration.test.ts`
+4. **Dado** um funcionário com `workSchedule` válido, **quando** a migração roda duas vezes, **então** não há padrão
+   duplicado, dia `active: false` não vira turno e o horário antes aceito nos dias `active` continua aceito com o processo
+   em `TZ=UTC` e em `TZ=America/Sao_Paulo` (itens 22, 30) — *Verificação:* `*.integration.test.ts`
+5. **Dado** um padrão vivo de uma pessoa, **quando** se grava outro padrão ou turno dela que se sobrepõe no tempo, na mesma
+   unidade ou em outra, **então** a gravação é recusada com `SCHEDULE_OVERLAP` e os dois ids; padrão de outro dono não
+   aparece nem conflita (itens 7, 13, 14, 19) — *Verificação:* `*.integration.test.ts`
+6. **Dado** um feriado já projetado, **quando** o sync roda de novo, **então** não duplica a exceção; se o usuário o
+   desligou, o sync não o recria, o gate o ignora e o usuário pode religá-lo (itens 15, 39; F-ESC-23, F-ESC-25) —
+   *Verificação:* `*.integration.test.ts`
+7. **Dado** um afastamento devolvido pela `AbsenceSourcePort`, **quando** o reconcile roda, **então** cria ou atualiza a
+   exceção `ABSENCE`/`HR` sem duplicar, apaga a do afastamento que sumiu, pula e conta o vínculo sem `employeeRef` e não
+   toca no parceiro (itens 43, 45, 48) — *Verificação:* `*.integration.test.ts`
+- [ ] `GET /api/scheduling/availability` devolve `unrestricted: true` com a janela inteira para alvo sem padrão vivo, e
+  leitura por outro dono dá 404 ou lista vazia (itens 31, 34; F-ESC-21, F-ESC-22) — *Verificação:* `*.integration.test.ts`
+
+**Não funcional:** janela de consulta de `availability` e `free-slots` ≤ 31 dias (acima disso, 400 `RANGE_TOO_LARGE`;
+item 33), e unidade nova recebe os feriados em até 24 h pelo job diário (item 41) — *Verificação:*
+`*.integration.test.ts` (janela) e `*.test.ts` (job e caso de alerta)
+
+## Fora de escopo
+
+- FE: tela da escala, seletor de horário livre na agenda e encaixe (`FE-INCR-ESCALA`, cabeçalho "Escopo").
+- Aprovação de escala (F-ESC-9, decidido fora desta fase).
+- Mudar a `DpJornada` ou criar a porta do DP que consome a escala (F-ESC-8; D-3).
+- O DP chamar a projeção depois do commit (etapa a2 do F-ESC-7, BRIEF do DP) e editar `server/src/features/dp/**` (§11).
+- Alerta de vínculo do parceiro, trabalho em feriado e conformidade da escala do CLT (§5, P1–P3).
+- `server/prisma/schema.prisma`, `DynamicTableService.ts` e `MODULE_REGISTRY` (§11, "Não toca").

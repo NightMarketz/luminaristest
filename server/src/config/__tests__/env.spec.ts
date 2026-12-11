@@ -7,7 +7,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { buildEnvSchema, validateEnv } from '../env';
+import { allowedOrigin, buildEnvSchema, releaseTag, validateEnv, vectorDbPath } from '../env';
 
 describe('buildEnvSchema', () => {
   it('accepts a minimal valid env (DATABASE_URL present)', () => {
@@ -58,5 +58,28 @@ describe('server/.env.example', () => {
   it('não começa com BOM UTF-8 (EF BB BF): `set -a; . .env` apagaria em silêncio a 1ª linha, o DATABASE_URL (E9)', () => {
     const head = fs.readFileSync(path.resolve(__dirname, '../../../.env.example')).subarray(0, 3);
     expect([...head]).not.toEqual([0xef, 0xbb, 0xbf]);
+  });
+});
+
+describe('leituras lazy usadas pelo app', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it('lê no momento da chamada e aplica os padrões', () => {
+    delete process.env.ALLOWED_ORIGIN;
+    delete process.env.APP_RELEASE;
+    delete process.env.RELEASE_TAG;
+    delete process.env.VECTOR_DB_PATH;
+    expect([allowedOrigin(), releaseTag(), vectorDbPath()]).toEqual(['http://localhost:3000', 'dev', undefined]);
+
+    process.env.ALLOWED_ORIGIN = 'https://app.exemplo';
+    process.env.RELEASE_TAG = 'r1';
+    process.env.VECTOR_DB_PATH = '/data/v.db';
+    expect([allowedOrigin(), releaseTag(), vectorDbPath()]).toEqual(['https://app.exemplo', 'r1', '/data/v.db']);
+
+    process.env.APP_RELEASE = 'r2';
+    expect(releaseTag()).toBe('r2');
   });
 });
