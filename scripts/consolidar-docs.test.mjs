@@ -351,3 +351,57 @@ test('26 nome com \\ ou : para com exit 2 e nada é gravado', (t) => {
     assert.equal(fs.existsSync(out), false);
   });
 });
+
+test('27 título recuado conta como título: seção não vai para baixo dele', () => {
+  for (const recuo of [' ', '  ', '   ']) {
+    ficaPendente(conflito(['## A', 'x', `${recuo}# Grande`], ['## B', 'y']));
+    ficaPendente(conflito(['## A', 'x'], ['## B', 'y', `${recuo}# Grande`]));
+  }
+  // recuado depois do conflito pode ser parte do item de lista acima: continua pendente
+  ficaPendente(conflito(['## A', '- a'], ['## B', '- b'], { depois: ['', '  ## C'] }));
+  // 4 espaços é bloco de código, e subtítulo recuado não muda a hierarquia: junta
+  for (const l of ['    # comando', '  ### sub']) assert.deepEqual(unir(['## A', '', l], ['## B', 'y']), ['## A', '', l, '## B', 'y']);
+});
+
+test('28 a mesma ponta passada duas vezes conta uma vez só', (t) => {
+  const v = (n) => `export const VERSAO = ${n};\n`;
+  for (const refs of ['a,a', 'a,apelido', 'a,b,a']) {
+    const { dir, g, w } = repo();
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    w('v.mjs', v(6)); g('add', '-A'); g('commit', '-qm', 'base');
+    g('checkout', '-qb', 'a'); w('v.mjs', v(7)); g('commit', '-qam', 'a'); g('branch', 'apelido');
+    g('checkout', '-qb', 'b', 'main'); w('b.md', 'b\n'); g('add', '-A'); g('commit', '-qm', 'b');
+    const out = path.join(dir, 'out');
+    const r = spawnSync('node', [SCRIPT, '--refs', refs, '--base', 'main', '--out', out], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(fs.readFileSync(path.join(out, 'v.mjs'), 'utf8'), v(7), refs);
+    assert.match(r.stdout, /mesma ponta de a: não juntado de novo/);
+  }
+});
+
+test('29 arquivo novo cujo nome só muda a caixa de um da base fica pendente', (t) => {
+  const { dir, g, w } = repo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  w('docs/Leiame.md', 'x\n'); g('add', '-A'); g('commit', '-qm', 'base');
+  // o Windows não guarda os dois nomes em disco: o índice do git guarda
+  const novo = (ramo, arquivo, pai) => {
+    g('checkout', '-q', '--detach', pai);
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, encoding: 'utf8', input: 'novo\n' }).trim();
+    g('-c', 'core.ignorecase=false', 'update-index', '--add', '--cacheinfo', `100644,${blob},${arquivo}`);
+    g('update-ref', `refs/heads/${ramo}`, g('commit-tree', g('write-tree'), '-p', pai, '-m', ramo));
+    g('reset', '-q', '--hard', pai);
+  };
+  const roda = (ref, base) => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'consolidar-out-'));
+    t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+    return spawnSync('node', [SCRIPT, '--refs', ref, '--base', base, '--out', out], { cwd: dir, encoding: 'utf8' });
+  };
+  novo('a', 'docs/LEIAME.md', 'main');
+  assert.equal(g('ls-tree', '-r', '--name-only', 'a'), 'docs/LEIAME.md\ndocs/Leiame.md');
+  const r = roda('a', 'main');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /\| a \| `docs\/LEIAME.md` \| 0 \| 0 \| 1 \| nome incompatível com `docs\/Leiame.md` \(sem marcador\) \|/);
+  // se a base já tem os dois nomes, o PR não criou o problema
+  novo('b', 'docs/outro.md', 'a');
+  assert.equal(roda('b', 'a').status, 0);
+});

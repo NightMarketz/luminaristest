@@ -24,7 +24,8 @@ const tipoAvulsa = (l) => {
   if (estrutural(l)) return null;
   return /^[-*+] /.test(l) ? 'marcador' : /^\d+[.)] /.test(l) ? 'numerado' : l.startsWith('|') ? 'tabela' : null;
 };
-const nivelTitulo = (l) => l.match(/^(#{1,6})(?:\s|$)/)?.[1].length ?? 0;
+// `recuado`: aceita também 1 a 3 espaços antes do `#`, que o Markdown ainda lê como título.
+const nivelTitulo = (l, recuado = false) => l.match(recuado ? /^ {0,3}(#{1,6})(?:\s|$)/ : /^(#{1,6})(?:\s|$)/)?.[1].length ?? 0;
 const semCaixa = (l) => l.replace(/^([-*+]|\d+[.)]) \[[ xX]\] /, '$1 ').trimEnd();
 const primeiraCelula = (l) => l.split('|')[1].trim();
 
@@ -59,7 +60,7 @@ function ler(linhas, inicioDoArquivo = false) {
       if (/^<!--/.test(l)) { comentario = true; return; }
       duvida = true;
     }
-    if (nivelTitulo(l)) niveis.push(nivelTitulo(l));
+    if (nivelTitulo(l, true)) niveis.push(nivelTitulo(l, true));
     else if (/^ {0,3}=+\s*$/.test(l)) niveis.push(1);
     else if (/^ {0,3}-+\s*$/.test(l) && i > 0 && !vazia(linhas[i - 1])) niveis.push(2);
   });
@@ -206,14 +207,13 @@ export function conteudo(cwd, ref, arquivo) {
   return git(['cat-file', 'blob', hash], { cwd });
 }
 
-// Outro arquivo do acumulado que não cabe no mesmo disco: o nome só muda na caixa, ou um é pasta do outro.
-function vizinhoIncompativel(acumulado, arquivo) {
+// Outro arquivo dos `nomes` que não cabe no mesmo disco: o nome só muda na caixa, ou um é pasta do outro.
+function vizinhoIncompativel(nomes, arquivo) {
   const a = arquivo.toLowerCase();
-  for (const [k, texto] of acumulado) {
+  return nomes.find((k) => {
     const b = k.toLowerCase();
-    if (texto !== null && k !== arquivo && (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`))) return k;
-  }
-  return null;
+    return k !== arquivo && (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`));
+  }) ?? null;
 }
 
 // Junta cada ref, em ordem, sobre o acumulado. Devolve { arquivos: Map(path → texto|null), relatorio: [...] }
@@ -221,12 +221,22 @@ export function consolidar({ cwd, base, refs, files }) {
   const acumulado = new Map(); // path → texto atual (null = apagado)
   const travados = new Map(); // path → PR que deixou pendente
   const relatorio = [];
+  const pontas = new Map(); // commit → primeiro PR com ele
+  const naBase = git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', base], { cwd }).split('\0').filter(Boolean);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'consolidar-'));
   try {
     for (const { nome, ref } of refs) {
+      const ponta = git(['rev-parse', '--verify', `${ref}^{commit}`], { cwd }).trim();
+      if (pontas.has(ponta)) {
+        // de novo, a mesma mudança pareceria de outro PR e subiria a VERSAO outra vez
+        relatorio.push({ pr: nome, arquivo: '*', uniao: 0, versao: 0, pendentes: 0, nota: `mesma ponta de ${pontas.get(ponta)}: não juntado de novo` });
+        continue;
+      }
+      pontas.set(ponta, nome);
       const mb = git(['merge-base', base, ref], { cwd }).trim();
       const mudados = git(['diff', '--name-only', '--no-renames', '-z', mb, ref], { cwd }).split('\0').filter(Boolean)
         .filter((f) => !files || files.includes(f));
+      const apagados = new Set(mudados.filter((f) => conteudo(cwd, ref, f) === null));
       for (const arquivo of mudados) {
         // no Windows, `\` vira pasta e `:` vira fluxo oculto: o texto sumiria da saída com LIMPO
         if (/[\\:]/.test(arquivo)) throw new Error(`${nome}: nome de arquivo com \\ ou : não é aceito: ${arquivo}. Renomeie no PR ou escolha os outros com --files.`);
@@ -246,7 +256,10 @@ export function consolidar({ cwd, base, refs, files }) {
           travar('binário, link ou fora de UTF-8');
           continue;
         }
-        const vizinho = theirs === null ? null : vizinhoIncompativel(acumulado, arquivo);
+        // arquivo novo também é comparado com a base, menos o que já foi apagado ou que este PR apaga (troca de nome)
+        const nomes = [...acumulado].filter(([, texto]) => texto !== null).map(([k]) => k);
+        if (!naBase.includes(arquivo)) nomes.push(...naBase.filter((k) => !acumulado.has(k) && !apagados.has(k)));
+        const vizinho = theirs === null ? null : vizinhoIncompativel(nomes, arquivo);
         if (vizinho) { travar(`nome incompatível com \`${vizinho}\``); continue; }
         if (theirs === null || ours === null) {
           // apagado de um lado: só é limpo se o outro lado não mudou
