@@ -31,7 +31,7 @@ test('controle: a cópia intacta das skills passa no governance-check', (t) => {
 
 test('gate review com ID que não existe na skill citada é GATE_TARGET_NOT_FOUND', (t) => {
   const { status, out } = governanceCheck(t, (skills) => {
-    const gov = path.join(skills, 'dynamic-table-preset-generator', 'governance.md');
+    const gov = path.join(skills, 'module-boundary-selector', 'governance.md');
     const antes = fs.readFileSync(gov, 'utf8');
     const depois = antes.replace('luminaris-reviewer/REV-005', 'luminaris-reviewer/REV-999');
     assert.notEqual(depois, antes, 'fixture: o gate a sabotar sumiu do governance.md');
