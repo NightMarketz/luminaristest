@@ -161,6 +161,7 @@ export const LOTE_DURO = [
   ['server/prisma/**', 'schema ou migração'],
   ['server/src/jobs/**/migrat*', 'migração de dado por job'],
   ['scripts/migrat*', 'migração no deploy (F-MR-3 b)'],
+  ['server/src/features/scheduling/**/*orkScheduleMigration*', 'migração de dado da escala (workSchedule vira schedules)'],
   ['scripts/lacunas*', 'script que decide despacho e posse da caixa de lacunas: é vermelho (dono, 02/12) e, como a régua, muda quem a maestro despacha e merge; na lista dura por resposta do dono (chat, 02/12: "Sim, entra")'],
   ['scripts/smoke-migration*','gate que prova a migração sobre cópia do banco real: enfraquecê-lo deixa migração perigosa passar'],
   ['server/src/middleware/auth.ts', 'autenticação'],
