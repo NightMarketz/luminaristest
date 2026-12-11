@@ -5,13 +5,15 @@
 //
 // Para cada PR aberto, aplica as travas na ordem abaixo; a primeira que falha encerra e é registrada. O PR que passa em
 // todas é ENFILEIRADO na merge queue da main (`gh pr merge --squash --match-head-commit <sha>`); quem serializa, retesta
-// e faz o squash é a queue. O script nunca resolve conflito, nunca refaz tentativa e nunca executa código do PR.
+// e faz o squash é a queue. O script nunca resolve conflito, nunca devolve à fila um commit que já saiu dela e nunca
+// executa código do PR.
 //
 // Ligado só com `MERGE_LISTENER_ON=true`. Mesmo ligado, `MERGE_LISTENER_DRY_RUN` vale `true` a menos que seja `false`:
 // em dry-run decide e registra, sem rotular nem mergear (F-LMV-6). Sem as duas variáveis o script sai sem fazer nada.
+// Também fica em dry-run sem a credencial própria: um merge pedido com o GITHUB_TOKEN não dispara o CI da fila.
 //
-// Exceção declarada à regra "fora da maestro, nenhuma sessão mergeia": ainda NÃO ratificada (F-LMV-4 do PRE-ADR).
-// Por isso os padrões acima são o lado seguro.
+// Exceção declarada à regra "fora da maestro, nenhuma sessão mergeia", ratificada em 09/12 (PRE-ADR §5.1).
+// Os padrões acima continuam no lado seguro.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,9 +27,12 @@ const DEPENDABOT = /dependabot/i;
 const CAMPOS = 'number,title,body,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,isCrossRepository,author,labels';
 
 export function configuracao(env = process.env) {
+  const pediuMerge = env.MERGE_LISTENER_DRY_RUN === 'false';
+  const credencialPropria = env.MERGE_LISTENER_CREDENCIAL_PROPRIA === 'true';
   return {
     ligado: env.MERGE_LISTENER_ON === 'true',
-    dryRun: env.MERGE_LISTENER_DRY_RUN !== 'false',
+    dryRun: !(pediuMerge && credencialPropria),
+    semCredencial: pediuMerge && !credencialPropria,
     tetoExecucao: TETO_EXECUCAO,
     tetoDia: TETO_DIA,
   };
@@ -60,6 +65,39 @@ export function travaClasse(classe) {
     ? `classe vermelho: ${(classe.motivos ?? [])[0] ?? 'sem motivo listado'}`
     : 'classe ilegível (em dúvida, recusa)';
   return { trava: 'classe', motivo };
+}
+
+// Commit que já saiu da fila (timeout, CI vermelho ou retirada à mão) não volta sozinho: seria o mesmo pedido a cada
+// execução, gastando CI e desfazendo a retirada. `nos` é a linha do tempo do PR, em ordem. Sem achar o commit atual
+// depois da saída, recusa. Limite aceito: commit feito antes da saída e enviado depois também é recusado.
+export function travaFila(nos, sha) {
+  const saida = nos.findLastIndex((x) => x.__typename === 'RemovedFromMergeQueueEvent');
+  if (saida < 0) return null;
+  const chegada = nos.findLastIndex((x) => (x.commit ?? x.afterCommit)?.oid === sha);
+  if (chegada > saida) return null;
+  const motivo = `este commit já saiu da fila (${nos[saida].reason ?? 'sem motivo'}); só volta com commit novo ou à mão`;
+  return { trava: 'fila', motivo };
+}
+
+const CONSULTA_FILA = `query($owner: String!, $name: String!, $n: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $n) {
+      timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
+        nodes {
+          __typename
+          ... on PullRequestCommit { commit { oid } }
+          ... on HeadRefForcePushedEvent { afterCommit { oid } }
+          ... on RemovedFromMergeQueueEvent { reason }
+        }
+      }
+    }
+  }
+}`;
+
+export function historicoDaFila(gh, n) {
+  const vars = ['-F', 'owner={owner}', '-F', 'name={repo}', '-F', `n=${n}`];
+  const resposta = JSON.parse(gh(['api', 'graphql', '-f', `query=${CONSULTA_FILA}`, ...vars]));
+  return resposta.data.repository.pullRequest.timelineItems.nodes;
 }
 
 export function dataUTC(d) {
@@ -105,6 +143,14 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
     }
     const naoVerde = travaClasse(classe);
     if (naoVerde) { reg({ ...base, acao: 'recusou', ...naoVerde }); continue; }
+    let saiu;
+    try {
+      saiu = travaFila(historicoDaFila(gh, pr.number), pr.headRefOid);
+    } catch (e) {
+      reg({ ...base, acao: 'recusou', trava: 'fila', motivo: `histórico da fila ilegível: ${primeiraLinha(e)}` });
+      continue;
+    }
+    if (saiu) { reg({ ...base, acao: 'recusou', ...saiu }); continue; }
     if (cfg.dryRun) {
       feitos += 1;
       reg({ ...base, acao: 'dry-run', motivo: 'enfileiraria' });
@@ -132,10 +178,13 @@ function primeiraLinha(e) {
   return String(e?.stderr || e?.message || e).split(/\r?\n/).find(Boolean) ?? 'erro sem mensagem';
 }
 
+export const AVISO_SEM_CREDENCIAL = 'Sem o segredo MERGE_LISTENER_TOKEN: nada é enfileirado.';
+
 export function resumoMarkdown(regs, cfg) {
   const modo = !cfg.ligado ? 'desligado' : cfg.dryRun ? 'dry-run' : 'ligado';
   const linhas = regs.filter((r) => r.pr).map((r) => `| #${r.pr} | ${r.acao} | ${r.trava ?? ''} | ${String(r.motivo ?? '').replace(/\|/g, '/')} |`);
-  return [`### merge-listener (${modo})`, '', '| PR | ação | trava | motivo |', '|---|---|---|---|', ...linhas, ''].join('\n');
+  const aviso = cfg.semCredencial ? [AVISO_SEM_CREDENCIAL, ''] : [];
+  return [`### merge-listener (${modo})`, '', ...aviso, '| PR | ação | trava | motivo |', '|---|---|---|---|', ...linhas, ''].join('\n');
 }
 
 function gh(args) {
@@ -157,6 +206,7 @@ if (isMain) {
   const cfg = configuracao();
   const regs = [];
   writeFileSync(arquivo, '');
+  if (cfg.ligado && cfg.semCredencial) console.log(`::warning::${AVISO_SEM_CREDENCIAL}`);
   const registrar = (r) => { regs.push(r); appendFileSync(arquivo, `${JSON.stringify(r)}\n`); console.log(JSON.stringify(r)); };
   try {
     rodar({ cfg, gh, classificar: classificarPr, registrar });

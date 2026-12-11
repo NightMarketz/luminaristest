@@ -99,6 +99,7 @@ a classe de risco, que custa várias chamadas de API, fica depois das travas bar
 | `pilha` | o PR não é base de outro PR aberto (o squash deixaria a filha órfã) | API (**novo**) |
 | `teto` / `teto-dia` | até 5 por execução e 10 por dia UTC (F-LMV-2); antes da classe, para não gastar chamadas | contagem |
 | `classe` | `node scripts/classe-risco.mjs pr <n> --json` devolve `verde`; erro, JSON ilegível ou qualquer outra classe **recusa** | `classe-risco` |
+| `fila` | o commit que já saiu da merge queue (falha, timeout, retirada à mão) não volta sozinho: só com commit novo ou à mão. Histórico ilegível recusa. Limite aceito: commit feito antes da saída e enviado depois também é recusado | API (**2026-12-10**) |
 | `merge` | `gh pr merge --squash --match-head-commit <SHA avaliado>`, sem `--admin` e sem `--delete-branch`; falha é registrada e não repetida | API |
 
 O rascunho tinha "classe verde → fiscal com rótulo → fila por base". Aqui a **fila por base** é a própria merge queue e o
@@ -159,6 +160,18 @@ O que isso deixa sem prova: o token do Actions enfileirar na queue (**?** do §0
 interruptor é `gh variable set MERGE_LISTENER_ON --body false`. A emenda e a frase de exceção estão em
 `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` (emenda de 09/12) e no `CLAUDE.md` raiz.
 
+### 5.2 Credencial própria (2026-12-10)
+
+A prova do §5.1 falhou: o #1572, enfileirado pelo token do Actions, não recebeu o CI do `merge_group` e saiu da fila por
+`checks_timed_out`. O robô passa a enfileirar com o segredo `MERGE_LISTENER_TOKEN` (token fine-grained só deste repositório,
+Contents e Pull requests em leitura e escrita). Sem o segredo ele só avalia e registra, mesmo com
+`MERGE_LISTENER_DRY_RUN=false`. Falta provar: que o enfileiramento com esse token dispara o CI, o que só se vê depois de
+criado o segredo. Também **não verificado**: se o token precisa da permissão "Merge queues" e se a organização precisa
+aprová-lo. Falha no enfileiramento deixa o job verde, só com `falhou` no registro: conferir a primeira execução.
+
+Na noite de 10/12 o robô devolveu à fila um PR que o dono não tinha aprovado (#1571, 20:33 BRT). Daí a trava `fila` (§3):
+sem ela, cada execução de 10 min repetiria o enfileiramento de um commit que a fila já recusou.
+
 ## 6. Riscos
 
 - **Terceiro executor sem emenda** (F-LMV-4): se ligado antes da §3-B, quebra o "fora da maestro ninguém mergeia".
@@ -182,9 +195,10 @@ interruptor é `gh variable set MERGE_LISTENER_ON --body false`. A emenda e a fr
 | Peça | Arquivo |
 |---|---|
 | Script (lógica pura + I/O injetável) | `scripts/merge-listener.mjs` |
-| Testes (`node --test scripts/merge-listener.test.mjs`, 12 casos) | `scripts/merge-listener.test.mjs` |
+| Testes (`node --test scripts/merge-listener.test.mjs`, 15 casos) | `scripts/merge-listener.test.mjs` |
 | Workflow: `workflow_run` (CI), cron de 10 min e `workflow_dispatch`; job só com `vars.MERGE_LISTENER_ON == 'true'` | `.github/workflows/merge-listener.yml` |
 
 Mapa dos critérios de §4 para os testes: 1 → caso 1; 2 → casos 2 e 2b; 3 → caso 3; 4 → caso 4; 5 → `--match-head-commit` no caso 1
 (a recusa em si é do GitHub, **?** não simulada) e caso 5 para a falha sem repetição; 6 → caso 6 e 6b; 7 → casos 7 e 7b; 8 → caso 8;
+trava `fila` → casos 9 e 9b;
 9 → o dry-run real do §0 (13,7 s com 38 PRs, 0 chamada de LLM; o teto de 60 s com 50 PRs é **I**, extrapolado).
