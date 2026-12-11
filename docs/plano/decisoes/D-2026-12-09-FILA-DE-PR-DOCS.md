@@ -9,6 +9,8 @@ atualizado: "2026-12-09"
 ---
 # D-2026-12-09-FILA-DE-PR-DOCS
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §2 e §6: a regra 3 (pilha com base declarada) cai; draft com 7 dias sem commit pode ser fechado pelo robô.
+
 **Estado:** `decided`. Ratifica as regras de [`FILA-DE-PR-DOCS.md`](../../operating-manual/FILA-DE-PR-DOCS.md)
 como canônicas para PR que toca arquivo quente. Nó: [`GOV-FILA-DOCS`](../nos/GOV-FILA-DOCS.md).
 
