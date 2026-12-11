@@ -1,4 +1,12 @@
+---
+tipo: "registro"
+natureza: "perguntas ao dono"
+titulo: "Questionário do dono — 10/10/2026"
+---
 # Questionário do dono — 10/10/2026
+
+> 📎 **REGISTRO DE PERGUNTAS AO DONO — NÃO É PLANO** (classificado em 2026-12-02). Perguntas feitas ao dono em 10/10. As respostas e ratificações vivem em [[D-2026-10-10-QUESTIONARIO-DONO]] (as de 11–13/10, nas notas `D-2026-10-1x-QUESTIONARIO-*`); o que ainda espera resposta mora no nó ou gate respectivo.
+> O plano único é `docs/plano/` ([[README]]); o estado manda no frontmatter do nó.
 
 Tudo o que espera decisão sua, num lugar só. Marque uma opção por pergunta, ou responda no chat
 "Q1 a, Q2 a…". Cada resposta vira ratificação citável no vault e destrava o nó.

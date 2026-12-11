@@ -12,7 +12,6 @@ import { UpsertFiscalProfileSchema } from '../../accounting/dtos/FiscalProfileDt
 import type { FiscalProfileService } from '../../accounting/services/FiscalProfileService';
 import { deriveUnitFiscalProfile } from './deriveUnitFiscalProfile';
 import type { ObrigacaoResolvida } from '../../accounting/models/obrigacoesPorRegime';
-import { scopeToday } from '../../accounting/models/dates';
 import { resolveAccountingScopeInternal } from '../../accounting/scope/resolveAccountingScopeInternal';
 import type { IActionProposalRepository } from '../../chat/repositories/IActionProposalRepository';
 import type { IKnowledgeGraphRepository } from '../../chat/repositories/IKnowledgeGraphRepository';
@@ -117,6 +116,8 @@ export class SystemProvisioningService implements ISystemProvisioningService {
     private readonly resetOwners: SystemResetOwners,
     /** Efeitos pós-commit de escrita no motor (KPI) — BE-INCR-DT-NO-CONSUMER-CALLS. */
     private readonly writeEffects: Pick<IDynamicTableWriteEffects, 'afterDataWrite'>,
+    /** BE-INCR-ESCALA-BASE F-ESC-18: fuso padrão da borda do país, gravado na 1ª unidade (a factory liga o da borda BR). */
+    private readonly defaultUnitTimeZone?: string,
   ) {}
 
   async assertCanProvision(ctx: UserContext): Promise<void> {
@@ -194,6 +195,7 @@ export class SystemProvisioningService implements ISystemProvisioningService {
       const data: Record<string, unknown> = { name: unit.name };
       if (unit.cnpj) data.cnpj = unit.cnpj;
       if (unit.type) data.type = unit.type;
+      if (this.defaultUnitTimeZone) data.timeZone = this.defaultUnitTimeZone;
       const row = await this.tables.createTableData(ctx, unitsTable.id, { data });
       return row.id;
     } catch (error) {
@@ -224,7 +226,7 @@ export class SystemProvisioningService implements ISystemProvisioningService {
     try {
       const input = UpsertCompanyFiscalProfileSchema.parse({ unitId, regime, grandePorte: fiscal.grandePorte ?? null });
       const perfil = await this.companyFiscalProfile.upsert(scope, ano, input);
-      return { status: 'criado', ano, obrigacoes: await this.companyFiscalProfile.resolverObrigacoesEm(scopeToday(scope), { regime, inativa: perfil.inativa, condicoes: perfil.condicoes }) };
+      return { status: 'criado', ano, obrigacoes: await this.companyFiscalProfile.resolverObrigacoesEm(scope, ano, { regime, inativa: perfil.inativa, condicoes: perfil.condicoes, inicioAtividadeEm: perfil.inicioAtividadeEm }) };
     } catch (error) {
       logger.error(`Onboarding: falha ao criar o perfil fiscal da empresa do usuário ${ctx.userId} — compensando.`, { error });
       throw await this.compensate(ctx, error, {

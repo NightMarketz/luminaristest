@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Lacuna da caixa recebe matriz de 6 eixos; a prioridade P0–P3 é derivada; meta do dreno = P0 + P1 + fiscal P2"
 estado: "decided"
 autorizacao: "dono, questionário no chat, 2026-11-25: eixos = '6 eixos'; meta = 'P0 + P1 + fiscal P2'; quem = 'Quem registra + maestro'; não-defeito = 'Sim, pelo custo de não ter'. Depois da revisão externa (§6), 'Perfeito pode seguir' sobre R1–R6 e as propostas de C2–C4; ordem dos PRs = 'Integração única' (integration/caixa-gravidade, com o #1408 como 1ª camada). Admissão e revisão (cópia da sessão Claude Ship): §7 'Dobrar na matriz', 4 eixos 'Manter 6 obrigatórios', §9 'Adotar 9a, 9b e 9c' (questionário, 25/11)."
-atualizado: "2026-11-25"
+atualizado: "2026-12-03"
 ---
 # D-2026-11-25-MATRIZ-DE-LACUNAS
 
@@ -172,6 +172,8 @@ Lido nas buscas de 25/11; as páginas oficiais não foram abertas inteiras. As f
 A matriz diz em que ordem as lacunas são tratadas, mas não quantas entram no despacho. Esta seção é o critério de
 parada; os §1–§6 são o rótulo que ele lê.
 
+> **Emenda de 01/12 (caixa de expansão):** o backlog do §7 é a parte `aberta` da caixa de expansão (visão derivada; `list --expansao`, `pulso` mostra `expansão <n>` à parte e `paradas` não a conta); o §8b deixou de recusar a filha fora da meta (`add --pai` a registra na expansão) e o `triar` só manda ao dono a geração > 2 despachável. Regra em [D-2026-12-01-CAIXA-DE-EXPANSAO](D-2026-12-01-CAIXA-DE-EXPANSAO.md); o texto abaixo fica como estava.
+
 **Regra.** O maestro abre sessão só para lacuna da meta (P0, P1 e P2 fiscal) e para `fork`/`gate`, que vão ao dono
 (`com-dono`, como hoje). O resto continua registrado e `aberta`, mas **fora do despacho**: é o backlog.
 - **Backlog** = lacuna `aberta` de G1–G4 fora da meta, que não é `fork` nem `gate` e não foi admitida, ordenada por P.
@@ -227,6 +229,8 @@ o 8b está no `scripts/lacunas.mjs` v7.
   e ela olha só o diff novo.
 
 **8b. Teto de geração.**
+> **Emenda de 01/12 (caixa de expansão):** o primeiro item abaixo (recusa da filha fora da meta) caiu: `add --pai` registra a filha e ela cai na expansão. O segundo vale só para lacuna despachável. [D-2026-12-01-CAIXA-DE-EXPANSAO](D-2026-12-01-CAIXA-DE-EXPANSAO.md).
+
 - Uma sessão aberta para resolver lacuna só registra lacuna filha se ela cair na meta (§7). `add --pai` recusa a filha
   fora da meta ("descreva no relatório, sem add"), e ela vai descrita no relatório.
 - Geração > 2 vai a `com-dono`, marcada "repensar a abordagem": o `triar` faz isso com `GERACAO_MAX` 2. Antes o corte
@@ -242,6 +246,10 @@ o 8b está no `scripts/lacunas.mjs` v7.
   de cada achado. Se o CI ainda não terminou para aquele SHA, ele espera em vez de rodar a cópia local.
 - O maestro não re-despacha o revisor para um SHA que ele já revisou (regra de hoje). Push que só faz merge da `main`,
   sem mudar arquivo do PR, não conta como SHA novo para a revisão.
+
+> **Emenda de 03/12 (8c):** em camada de pilha, o merge da base sem mudar arquivo do PR também não é SHA novo. Merge
+> com conflito resolvido à mão depois de um PASS é revisado só na resolução. O 8a não muda: a rotina "Correção de PR"
+> empurra na própria branch. [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md) §4.3.
 
 ## 9. Implementação e o que vem depois
 

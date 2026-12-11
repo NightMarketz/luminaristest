@@ -109,6 +109,7 @@ import { LalurRepository } from '../features/accounting/repositories/LalurReposi
 import { ecdChartStructureRule } from '../features/accounting/paises/br/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/LalurAccountDeletionGuard';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/TaxProvisionClosingGuard';
+import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
 import { statementParserBr } from '../features/accounting/paises/br/StatementParserBr';
 import { PackageBalanceRepository } from '../features/packages/repositories/PackageBalanceRepository';
 import { PackageAcceptanceRepository } from '../features/packages/repositories/PackageAcceptanceRepository';
@@ -2279,6 +2280,7 @@ export class ApplicationFactory {
         this.repositories.receitaFiscalRecebimento, // X14-CAIXA PR-2 item 8: recebimentos, base do caixa
         this.repositories.productFiscalProfile, // EFICIENCIA-FISCAL PR-2 item 13: avisos SEM_NCM e ICMS_ST_NAO_CONFERIDA
         this.repositories.partner, // EFICIENCIA-FISCAL PR-4 item 20: aviso de interdependência pelos sócios
+        this.repositories.posting, // L-20261121-200757-976c: recusa da PJ multiunidade, como o IRPJ
       ),
       // BE-INCR-SIMPLES-NACIONAL PR-4 (nó X14, itens 27–28): espelhos DASN-SIMEI e DEFIS.
       simplesDeclaracao: new SimplesDeclaracaoService(
@@ -2449,6 +2451,7 @@ export class ApplicationFactory {
           kpiCache: kpiCacheService,
         },
         dynamicTableWriteEffects,
+        BR_DEFAULT_TIME_ZONE, // BE-INCR-ESCALA-BASE F-ESC-18: a 1ª unidade nasce com o fuso da borda BR
       ),
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
       crmReport: new CrmReportService(

@@ -11,7 +11,8 @@ o quê** (§1) e **mudei X, rodo o quê** (§2). O porquê de cada escolha, com 
 | Tipo | Prova | Não prova | Onde |
 |---|---|---|---|
 | **Unit** (server) | a regra: cálculo, validação, policy, DTO, máquina de estados | que a regra está ligada à rota, ao banco e à transação | `**/__tests__/*.test.ts` / `*.spec.ts` |
-| **Integração** (server) | a ligação: rota → serviço → repositório real → SQLite; status HTTP, transação, constraint, erro tipado | a tela | `*.integration.test.ts` |
+| **Integração** (server) | a ligação: rota → serviço → repositório real → SQLite; status HTTP, transação, constraint, erro tipado | a tela | `*.integration.test.ts` (exceto `*.e2e.integration.test.ts`) |
+| **Aceitação / DoD** (server, job `acceptance` do CI) | critérios `Dado / Quando / Então` de ponta a ponta (HTTP + SQLite real + bridges/passes de produção), em job próprio separado de `unit` e `integration` | a tela no navegador | `*.acceptance.test.ts` / `*.e2e.integration.test.ts` |
 | **Front** (vitest) | componente/hook renderiza e reage; payload tipado pelo contrato `.gen.ts` | o backend de verdade (o `fetch` é stub) | `my-app/**/__tests__` |
 | **Tela** (`scripts/runbook-tela.mjs`) | a ligação da tela com a API real, num build de produção, com print + texto + Network | a regra (já provada embaixo) | roteiro JSON + `docs/accounting/runbook-evidence/` |
 | **Runbook** | só o que precisa de oráculo externo ou de decisão do dono (PVA, SEFAZ, portal, contador, LLM real, deploy, dado real) | nada que a máquina consiga provar | `docs/accounting/RUNBOOK-*.md` |
@@ -45,6 +46,7 @@ o PC travava na sabotagem do revisor, e o Windows registrou memória virtual ins
 | só `.md` | nada | o CI pula testes e build (job `changes`) |
 | regra pura do server (cálculo, DTO, policy) | `npx jest <pasta-ou-arquivo> --selectProjects unit` (caminho **antes** do `--selectProjects`) ou `cd server && npm run test:changed` | integração |
 | serviço com repositório, rota, controller, transação | o(s) `*.integration.test.ts` do domínio, um por vez: `npx jest <arquivo> --selectProjects integration --runInBand` | o resto da integração |
+| critério de aceite ponta a ponta (DoR → DoD) | `npx jest <arquivo> --selectProjects acceptance --runInBand` (caminho **antes** do `--selectProjects`) | job `acceptance` (`Server – acceptance tests`, agregado em `Server – typecheck & test`) |
 | `schema.prisma` ou migração | `cd server && npm run smoke:migration` + o teste de integração da migração | tudo |
 | DTO do server | o teste do DTO + `UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot` e commite o JSON + os `.gen.ts` | — |
 | componente ou hook do front | `cd my-app && npx vitest run <pasta>` ou `npm run test:changed` | suíte inteira |
@@ -55,8 +57,9 @@ o PC travava na sabotagem do revisor, e o Windows registrou memória virtual ins
 | tela atrás de `withAuth` | `node scripts/runbook-tela.mjs <roteiro.json>` contra **build de produção** em `127.0.0.1` | — |
 | caso só verificável por oráculo externo | o runbook, só os passos EXT/DEC | — |
 
-**Quem roda o quê numa entrega de agente:** o executor roda os comandos com escopo enquanto desenvolve; a passada que
-vale como prova é a do `prova-runner` (bloco PROVA). Rodar a mesma confirmação final nos dois é repetição.
+**Quem roda o quê numa entrega de agente:** a sessão roda os comandos com escopo enquanto desenvolve; a passada que
+vale como prova é a do CI do PR (o `prova-runner` e o bloco PROVA foram aposentados em 2026-11-10,
+`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`). Repetir localmente a confirmação que o CI já dá é repetição.
 
 ## 3. Mutação (só quando vale)
 

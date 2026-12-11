@@ -22,7 +22,7 @@ atualizado: "2026-09-26"
 
 ## Docs
 
-- [`docs/accounting/PLANO-POS-CONTADOR-2026-09-23.md`](../../accounting/PLANO-POS-CONTADOR-2026-09-23.md) — Fase 2 (passos 2.1–2.4)
+- [`docs/accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md`](../../accounting/RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md) — Fase 2 (passos 2.1–2.4)
 - [`docs/accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md`](../../accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md)
 - [`docs/accounting/BE-INCR-NFE-SIGNATURE-brief.md`](../../accounting/BE-INCR-NFE-SIGNATURE-brief.md) — BRIEF 2.3 (B0–B10, forks)
 - [`docs/accounting/fontes-oficiais/TRANSCRICAO-MOC70-assinatura-digital-NFe-2026-09-26.md`](../../accounting/fontes-oficiais/TRANSCRICAO-MOC70-assinatura-digital-NFe-2026-09-26.md) — MOC 7.0 §4.2, Anexo I (E/F, B07), DOC-ICP-04 v8.3

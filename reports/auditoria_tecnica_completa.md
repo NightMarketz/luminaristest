@@ -721,7 +721,7 @@ SQLite (arquivo), OpenAI (chave), Qdrant (instância). **Sem Docker, sem CI/CD, 
 
 ### Relatórios pré-existentes (verificados)
 - [reports/analytics_architecture_report.md](analytics_architecture_report.md) — bom panorama, mas com imprecisões corrigidas neste relatório (streaming superestimado; cents-safe parcial; DataSanitizer não é à prova de US; testes existem).
-- [reports/kpi_engine_roadmap.md](kpi_engine_roadmap.md) — roadmap de cache/snapshots ainda pendente (válido).
+- reports/kpi_engine_roadmap.md (removido em 2026-12-02) — roadmap de cache/snapshots ainda pendente (válido).
 
 ---
 

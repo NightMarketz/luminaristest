@@ -130,6 +130,7 @@ function makeService(opts: { docs?: Record<string, ReturnType<typeof baseDoc>> }
     findById: jest.fn(async (_scope: unknown, id: string) => (docsById[id] ? { ...docsById[id], attempts: [] } : null)),
     findByPartnerRef: jest.fn(async (ref: string) => Object.values(docsById).find((d) => d.partnerRef === ref) ?? null),
     listPending: jest.fn(async () => Object.values(docsById).filter((d) => d.status === 'SENT' || d.status === 'PROCESSING')),
+    listAbandonoDefinitivo: jest.fn(async () => []),
     updatePollState: jest.fn(async () => true),
     // stateful no status: a drenagem da pendência (DFE-ANEXO-PENDENTE) relê o documento depois da autorização.
     transition: jest.fn(async (_scope: unknown, id: string, data: { status: string }) => {
@@ -197,8 +198,10 @@ describe('isValidResultTransition — item 24, tabela pura (mutation target)', (
     }
   });
 
-  it('MUTATION TARGET: SENT -> CANCELLED nunca é uma transição válida via resultado da porta', () => {
-    expect(isValidResultTransition('SENT', 'CANCELLED')).toBe(false);
+  it('F-DEN-1 a (BE-INCR-DFE-DENIED-SUBSTITUIVEL): CANCELLED só é alvo a partir de SENT/PROCESSING/CONTINGENCY — e só o resultado CANCELLED_AT_FISCO o produz', () => {
+    for (const from of ['SENT', 'PROCESSING', 'CONTINGENCY'] as const) expect(isValidResultTransition(from, 'CANCELLED')).toBe(true);
+    // MUTATION TARGET: a transição AUTHORIZED -> CANCELLED direta segue só pelo cancelar() — nunca por resultado da porta.
+    for (const from of ['AUTHORIZED', 'AUTHORIZED_DIVERGENT', 'CANCEL_ANALYSIS', 'REJECTED', 'PENDING_SIGNATURE'] as const) expect(isValidResultTransition(from, 'CANCELLED')).toBe(false);
   });
 
   it('estados terminais (AUTHORIZED/REJECTED/CANCELLED) não aceitam nenhuma transição de resultado', () => {

@@ -1,0 +1,185 @@
+name: Release – Immutable Images (GHCR)
+
+# Build Once, Deploy Many (Sprint 5 DevOps / Fase H4):
+# Constrói `server` e `my-app` UMA vez por release, publica no GHCR por tag + digest SHA-256,
+# anexa SBOM + provenance OCI, assina via Cosign OIDC (sem chave privada) e gera `release-lock.json`
+# consumido por `scripts/deploy/` na VPS.
+on:
+  push:
+    tags:
+      - 'release-*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag de release (ex.: release-20261207-1200)'
+        required: true
+        type: string
+      push_images:
+        description: 'Publicar e assinar no GHCR (desmarque para dry-run)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  build-and-publish:
+    name: Build & Publish (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: server
+            dockerfile: server/Dockerfile
+          - name: web
+            dockerfile: my-app/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: meta
+        name: Resolve release tag and registry ref
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_PUSH: ${{ inputs.push_images }}
+        run: |
+          set -euo pipefail
+          OWNER_LOWER=$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            DO_PUSH="true"
+          else
+            TAG="${INPUT_TAG}"
+            DO_PUSH="${INPUT_PUSH:-false}"
+          fi
+          IMAGE="ghcr.io/${OWNER_LOWER}/luminaris-${{ matrix.name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "push=${DO_PUSH}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GHCR
+        if: steps.meta.outputs.push == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # NEXT_PUBLIC_API_BASE_URL=/api relativo atrás do Caddy na VPS permite que 1 única imagem
+      # imutável do frontend atenda todas as instâncias de clientes (ADR-M2).
+      - id: build
+        name: Build & Push ${{ matrix.name }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: ${{ steps.meta.outputs.push }}
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=/api
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=release-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.name }}
+
+      - name: Install Cosign
+        if: steps.meta.outputs.push == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign immutable image digest with Cosign (OIDC keyless)
+        if: steps.meta.outputs.push == 'true'
+        shell: bash
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Write digest fragment
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PUSHED: ${{ steps.meta.outputs.push }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const data = {
+              name: process.env.NAME,
+              image: process.env.IMAGE,
+              tag: process.env.TAG,
+              digest: process.env.DIGEST || "dry-run",
+              ref: process.env.DIGEST ? `${process.env.IMAGE}@${process.env.DIGEST}` : `${process.env.IMAGE}:${process.env.TAG}`,
+              pushed: process.env.PUSHED === "true"
+            };
+            fs.writeFileSync(`digest-${process.env.NAME}.json`, JSON.stringify(data, null, 2) + "\n");
+          '
+
+      - name: Upload digest fragment
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-digest-${{ matrix.name }}
+          path: digest-${{ matrix.name }}.json
+          retention-days: 7
+
+  release-lock:
+    name: Assemble release-lock.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [build-and-publish]
+    steps:
+      - name: Download digest fragments
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Generate release-lock.json
+        shell: bash
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const srv = JSON.parse(fs.readFileSync("digests/digest-server.json", "utf8"));
+            const web = JSON.parse(fs.readFileSync("digests/digest-web.json", "utf8"));
+            const lock = {
+              version: 1,
+              release: srv.tag,
+              commit_sha: process.env.COMMIT_SHA,
+              built_at: new Date().toISOString(),
+              pushed: srv.pushed && web.pushed,
+              images: { server: srv, web }
+            };
+            fs.writeFileSync("release-lock.json", JSON.stringify(lock, null, 2) + "\n");
+            console.log(JSON.stringify(lock, null, 2));
+          '
+
+      - name: Upload release-lock.json
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-lock
+          path: release-lock.json
+          retention-days: 90

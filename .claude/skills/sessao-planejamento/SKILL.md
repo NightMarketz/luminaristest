@@ -19,7 +19,7 @@ autorizado num BRIEF que a `sessao-feature` consegue executar sem inventar nada.
 
 | Situação | Sessão correta |
 |---|---|
-| Já existe spec/BRIEF com comportamentos listados | `sessao-feature` |
+| Já existe spec/BRIEF com comportamentos listados | `sessao-feature` — exceto BRIEF dentro do alcance do [DoR](../../../docs/operating-manual/DOR-TEMPLATE.md) sem a seção: complete a seção nele, nesta sessão |
 | A lacuna está no GAP-MAP e falta o teste que falha | `sessao-instrumentacao` |
 | Existe teste-guarda vermelho reproduzindo a lacuna | `sessao-correcao` |
 | **Não há autorização citável do dono** | **Nenhuma — recuse o preenchimento** (ORCH-006) |
@@ -30,8 +30,8 @@ autorizado num BRIEF que a `sessao-feature` consegue executar sem inventar nada.
 ## Onde achar os campos do formulário
 
 Leia o plano pelo protocolo do vault (`docs/plano/README.md`): `_INDEX.md` → a nota do nó → só o
-trilho/rejeitada que ela linka. O `docs/SDD-LUMINARIS.md` é snapshot de 23/09 — nunca leia inteiro;
-citação antiga "master map §N" resolve em `docs/plano/_ANCORAS.md`.
+trilho/rejeitada que ela linka. `docs/plano/` é o único plano (o SDD foi removido: `docs/plano/REMOVIDOS-2026-12-02.md`);
+citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`. Não crie plano fora de `docs/plano/`.
 
 - **Item a planejar:** a nota do nó (`docs/plano/nos/<ID>.md`) — é o "documento e linha" do formulário.
 - **Autorização:** campo `autorizacao` do frontmatter da nota (fila ratificada; ex-master map §5.1) ou `docs/adr/`.
@@ -73,18 +73,20 @@ citação antiga "master map §N" resolve em `docs/plano/_ANCORAS.md`.
 
 ### Definição de pronto (única)
 Um documento BRIEF contendo: (1) checklist numerado de comportamentos
-implementáveis, cada um testável individualmente; (2) contratos de
+implementáveis, cada um testável individualmente; (2) seção `## Critérios de aceite (DoR)` com no mínimo 3 critérios verificáveis, em `Dado / Quando / Então` ou checklist binário conforme o comportamento (incluindo ao menos 1 caso de erro ou borda e a camada de verificação correspondente, conforme [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)); (3) contratos de
 entrada e saída em forma materializável (schema esboçado, não prosa);
-(3) lista de forks — toda decisão com mais de um caminho razoável —
+(4) lista de forks — toda decisão com mais de um caminho razoável —
 cada um com os caminhos descritos, uma recomendação com justificativa,
 e status RATIFICAÇÃO PENDENTE. Nenhum fork se auto-ratifica: o BRIEF
 está pronto quando os forks estão LISTADOS, não quando estão decididos.
+Fork de produto passa antes pela skill `consulta-odoo`, que pode devolvê-lo já respondido por decisão do dono.
 Decisão é do dono, fora desta sessão.
 
 ### Regras de escopo — invioláveis
 1. Esta sessão NÃO escreve código de aplicação, NÃO cria branch, NÃO
    edita spec existente de outro item. Saída é um documento novo, nada
-   mais.
+   mais. Única exceção: completar a seção `Critérios de aceite (DoR)` no BRIEF do próprio item
+   (tabela de roteamento acima).
 2. Moratória: planejar item já autorizado é permitido; abrir rodada de
    descoberta não. Se o planejamento revelar que falta informação que
    exigiria varrer o repo além dos insumos listados, registre como
@@ -108,15 +110,46 @@ Decisão é do dono, fora desta sessão.
 2. Leia os insumos listados. Produza o esqueleto do BRIEF: lista de
    comportamentos candidatos, ainda sem detalhe.
 3. Para cada comportamento: detalhe, contrato tocado, e classificação —
-   direto (sem fork) ou fork (caminhos + recomendação + PENDENTE).
-4. Esboce os contratos de entrada/saída em forma de schema.
-5. BRIEF final com as seções: checklist numerado, contratos, forks
-   pendentes de ratificação, pendências de validação externa, insumos
-   ausentes, achados fora de escopo (mesmo vazias).
+   direto (sem fork) ou fork (caminhos + recomendação + PENDENTE; se for de
+   produto, rode antes a skill `consulta-odoo`).
+4. Esboce os contratos de entrada/saída em forma de schema. Para cada
+   comando, rota ou função do contrato, responda as **bordas**:
+   - dado antigo: como lê registro gravado antes da mudança (campo
+     ausente, marca da versão anterior);
+   - repetição: a mesma chamada, pelo mesmo autor, duas vezes;
+   - concorrência: dois autores ao mesmo tempo, e quem vence quando há
+     resto de execução anterior;
+   - uso errado: argumento faltando, id que não existe, e o código de
+     cada um;
+   - quem pode: que identidade cada comando exige;
+   - contagem: o que conta para cada limite e quando a conta recomeça;
+   - limite que recusa × limite só impresso;
+   - efeito ao lado: quem escreve cada arquivo ou item que o
+     comportamento gera;
+   - formato gravado: nome de arquivo e campos que outra rotina lê.
+
+   Borda sem resposta entra como fork PENDENTE. Não fica em branco.
+5. BRIEF final com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` ou checklist binário, seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
+   bordas**, **fases**, forks pendentes de ratificação, pendências de
+   validação externa, insumos ausentes, achados fora de escopo,
+   **dependências de merge** (mesmo vazias).
+   - **Fases:** quais itens se testam juntos e em que PR, e o que a
+     revisão deve conseguir provar em cada uma
+     (`.claude/agents/planejador.md`, `D-2026-11-25-BRANCH-LONGA-E-TURNOS`
+     §2). Cada fase diz onde a sessão que a implementa fecha com handoff
+     (`CLAUDE.md` §Higiene de contexto).
+   - **Dependências de merge:** uma linha por dependência,
+     `<arquivo ou PR> · antes | junto | logo depois · o que quebra se a
+     ordem inverter`. A sessão de feature repete a linha no corpo do PR
+     (`Depende de:`).
 
 ---
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
+
+**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). O BRIEF entrega, por PR, a ficha pronta para colar (os 8 campos de
+`.github/pull_request_template.md`), e o PR só de docs do próprio BRIEF também leva a dele. O robô de
+merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
 **Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
 `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
@@ -130,15 +163,15 @@ continua; muda o destino do achado:
   --o-que "…"
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
-  o domínio). Com `--pai`, só entra filha da meta: a de fora o `add` recusa, e ela vai descrita no relatório
-  (D-2026-11-25-MATRIZ-DE-LACUNAS §8b). O id entra na linha do relatório e no corpo do PR.
+  o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
+  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
   que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 
 - **Saída padrão:** `docs/accounting/<NOME-DO-INCREMENTO>-brief.md`, espelhando os BRIEFs existentes
-  (`BE-INCR-NFE-impl-plan.md` é o exemplar mais completo — inclui a seção de forks com ratificação).
+  (use como exemplar um BRIEF recente ligado por nó em `docs/plano/nos/` — com a seção de forks e a ratificação).
 - **Escopo do BRIEF = backend por padrão.** A casa separa `BE-INCR-*` de `FE-INCR-*` em incrementos
   distintos; empacotar os dois colide com a regra 3 (o FE é nó vizinho).
 - **Gates que o diff aciona** e por isso pertencem ao checklist, não à improvisação do implementador:

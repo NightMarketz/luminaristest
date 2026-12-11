@@ -93,6 +93,7 @@ export function open(blob: Uint8Array, aad: string, keyVersion: number, keyring:
   if (!key) throw new Error(`Versão de chave ${keyVersion} ausente do keyring.`);
   const buf = Buffer.from(blob);
   if (buf.length < IV_BYTES + TAG_BYTES) throw new Error('Ciphertext truncado.');
+  // nosemgrep: javascript.node-crypto.security.gcm-no-tag-length.gcm-no-tag-length -- a tag é sempre TAG_BYTES (16): o tamanho do blob é checado acima e o setAuthTag recebe a fatia fixa. Triagem SAST 01/12 (D-2026-12-01-ADOCAO-REVISAO, 2b).
   const decipher = createDecipheriv('aes-256-gcm', key, buf.subarray(0, IV_BYTES));
   decipher.setAAD(Buffer.from(aad, 'utf8'));
   decipher.setAuthTag(buf.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));

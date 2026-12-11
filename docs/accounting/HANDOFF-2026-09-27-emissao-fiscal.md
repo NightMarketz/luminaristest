@@ -27,7 +27,7 @@ manual e da releitura está **implementado** (BE-INCR-DFE-MANUAL, nó `DFE-MANUA
 ## 3. O que foi feito (tudo neste PR)
 
 **Docs:** [ADR-DFE §11](../adr/ADR-INCR-DFE-EMISSAO-PARCEIRO.md) (emenda + fatos da Focus + prazos do Ato Conjunto 4) ·
-[plano granular](PLANO-EMISSAO-FISCAL-2026-09-27.md) (Fases 0–H) · [BRIEF](BE-INCR-DFE-MANUAL-brief.md) (18 itens) ·
+[plano granular](CRITERIOS-EMISSAO-FISCAL-2026-09-27.md) (Fases 0–H) · [BRIEF](BE-INCR-DFE-MANUAL-brief.md) (18 itens) ·
 [transcrição NFS-e](fontes-oficiais/TRANSCRICAO-NFSe-infNFSe-E0010-evento-v1.01-2026-09-27.md) (infNFSe, E0010,
 assinatura, evento) · [follow-up ao contador](PEDIDO-CONTADOR-2026-09-23-followup.md) (5 itens, **não enviado**) ·
 13 notas do vault atualizadas + nó `DFE-MANUAL`.

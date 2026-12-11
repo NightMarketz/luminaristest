@@ -98,6 +98,12 @@ do estritamente exigido pela resolução de conflitos.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
+**Exceção às regras 2, 3 e 6: conflito despachado pela rotina "Correção de PR"** (dono, 2026-12-11,
+`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §1). Só nesse despacho, conflito em superfície não listada se
+resolve: leia as fichas (`## Ficha`) dos dois PRs, mantenha as duas intenções e rode os testes do que tocou. Arquivo gerado
+nunca se junta à mão: pegue o da base e recrie pelo comando dele. Continua parando quando as duas tarefas pedem coisas
+opostas. Gate vermelho depois do merge continua sendo a regra 5. O resultado sempre passa pelo revisor, mesmo em PR verde.
+
 **Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
 `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
@@ -110,8 +116,8 @@ continua; muda o destino do achado:
   --o-que "…"
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
-  o domínio). Com `--pai`, só entra filha da meta: a de fora o `add` recusa, e ela vai descrita no relatório
-  (D-2026-11-25-MATRIZ-DE-LACUNAS §8b). O id entra na linha do relatório e no corpo do PR.
+  o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
+  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
   que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
