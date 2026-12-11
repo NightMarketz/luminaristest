@@ -130,6 +130,33 @@ describe('item 32 — freeSlots', () => {
     });
     expect(r.slots).toEqual([{ employeeId: null, resourceId: 'r1', startAt: '2027-01-04T12:00:00.000Z', endAt: '2027-01-04T15:00:00.000Z' }]);
   });
+
+  // Janela que começa fora da grade: 09:07–10:30, duração 30, passo 15.
+  const offGrid = { unitId: 'u1', from: MON('09:07'), to: MON('10:30'), durationMinutes: 30, stepMinutes: 15 };
+  const epochGrid = ['2027-01-04T12:15:00.000Z', '2027-01-04T12:30:00.000Z', '2027-01-04T12:45:00.000Z', '2027-01-04T13:00:00.000Z'];
+
+  it('A1 — profissional sem padrão: grade de stepMinutes, não contada do from; availability não arredonda', async () => {
+    const r = await svc().freeSlots(user, { ...offGrid, employeeId: 'e1' });
+    expect(r.slots.map((s) => s.startAt)).toEqual(epochGrid);
+    const a = await svc().availability(user, { unitId: 'u1', employeeId: 'e1', from: offGrid.from, to: offGrid.to });
+    expect(a.intervals).toEqual([{ startAt: '2027-01-04T12:07:00.000Z', endAt: '2027-01-04T13:30:00.000Z' }]);
+  });
+
+  it('A1 — só recurso sem padrão: a mesma grade', async () => {
+    const r = await svc().freeSlots(user, { ...offGrid, resourceId: 'r1' });
+    expect(r.slots.map((s) => s.startAt)).toEqual(epochGrid);
+  });
+
+  it('A1 — profissional sem padrão com recurso com escala: conta do início real do turno do recurso (item 6)', async () => {
+    const r1 = weekly('s1', { resourceId: 'r1' });
+    r1.shifts[0] = { ...r1.shifts[0], startMinute: 550, durationMinutes: 60 }; // 09:10–10:10
+    const r = await svc({ targetSchedules: async (_o, t) => ('resourceId' in t ? [r1] : []) }).freeSlots(user, {
+      ...offGrid,
+      employeeId: 'e1',
+      resourceId: 'r1',
+    });
+    expect(r.slots.map((s) => s.startAt)).toEqual(['2027-01-04T12:10:00.000Z', '2027-01-04T12:25:00.000Z', '2027-01-04T12:40:00.000Z']);
+  });
 });
 
 describe('item 33 — contrato das queries', () => {

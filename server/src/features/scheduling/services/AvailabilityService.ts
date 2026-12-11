@@ -55,7 +55,8 @@ export class AvailabilityService {
     const exceptions = schedules.length ? await this.rows.applicableExceptions(ownerUserId, target, unitId) : [];
     const timeZone = await this.rows.unitTimeZone(ownerUserId, unitId);
     const intervals = targetAvailabilityOf({ schedules, exceptions, unitId, timeZone, range });
-    return intervals === null ? { unrestricted: true, intervals: [range] } : { unrestricted: false, intervals };
+    // Sem turno não há início real: o `anchor` na época põe o passo do horário livre na grade (não sai nas faixas).
+    return intervals === null ? { unrestricted: true, intervals: [{ ...range, anchor: 0 }] } : { unrestricted: false, intervals };
   }
 
   /** Item 31 — as faixas disponíveis de um alvo na unidade. */
@@ -98,10 +99,12 @@ export class AvailabilityService {
     }
     for (const employeeId of employees) {
       const t = { employeeId };
-      let available = (await this.targetAvailability(user.userId, t, q.unitId, range)).intervals;
+      const own = await this.targetAvailability(user.userId, t, q.unitId, range);
+      let available = own.intervals;
       let busy = await this.rows.busy(user.userId, t, range);
       if (resource) {
-        available = intersect(available, resource.available);
+        // O `intersect` herda o `anchor` do 1º operando: profissional sem escala não tem turno, vale o do recurso.
+        available = own.unrestricted ? resource.available : intersect(available, resource.available);
         busy = [...busy, ...resource.busy];
       }
       push(freeSlots(available, busy, duration, q.stepMinutes), employeeId);
