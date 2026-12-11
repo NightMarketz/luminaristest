@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { classificar, bumpMajor, compararPackageJson, arquivoAusente, versaoDoSpec, VERMELHO, LOTE_DURO, LOTE_CONFERIDO } from './classe-risco.mjs';
+import { EVIDENCIA, classificar, bumpMajor, compararPackageJson, arquivoAusente, versaoDoSpec, VERMELHO, LOTE_DURO, LOTE_CONFERIDO } from './classe-risco.mjs';
 
 const pj = (obj) => JSON.stringify(obj, null, 2);
 // O #952: express 4→5 num PR de várias dependências, título sem versão.
@@ -317,11 +317,20 @@ test('vermelho de texto, major, draft, "não mergear" e lista vazia ficam no lot
   assert.equal(classificar({ arquivos: [] }).lote, true);
 });
 
-test('a lista dura não muda a classe de um PR verde', () => {
-  const r = classificar({ arquivos: ['my-app/lib/hoc/withAuth.tsx', 'server/src/lib/alertWebhook.ts'] });
+test('11/12: a área do dono é vermelha por si, com revisor e lote', () => {
+  for (const f of ['my-app/lib/hoc/withAuth.tsx', 'server/src/lib/alertWebhook.ts', 'server/src/lib/jwt.ts', 'my-app/pages/users/login.tsx',
+    'server/src/features/sales/services/RegisterPaymentService.ts', 'my-app/eslint.gate.config.mjs']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.equal(r.lote, true, f);
+  }
+});
+
+test('11/12: documento baixado em pesquisas-legais não vira área do dono pelo nome', () => {
+  const r = classificar({ arquivos: ['pesquisas-legais/reinf-12001-isencao-12/docs/D01_Nota-20t-c3-a9cnica-20EFD-Reinf-202-2026-pdf.txt'] });
   assert.equal(r.classe, 'verde');
   assert.equal(r.lote, false);
-  assert.deepEqual(r.motivosLote, []);
 });
 
 // Achados da revisão de 11/11: entradas da lista dura que nenhum teste tocava e caminhos que escapavam dela.
@@ -404,6 +413,7 @@ test('M2: major, dependência ilegível e package.json não lido vão ao lote, s
 });
 
 // §4.1 sobre os arquivos reais do repositório, um por vez e em dupla com a base de código vermelho.
+const duroDe = (f) => (EVIDENCIA.test(f) ? undefined : LOTE_DURO.find((d) => d.re.test(f)));
 const TODOS = execFileSync('git', ['ls-files'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter(Boolean);
 
 test('§4.1: invariantes do contrato de saída valem para todo arquivo versionado', () => {
@@ -417,23 +427,24 @@ test('§4.1: invariantes do contrato de saída valem para todo arquivo versionad
       if (r.classe === 'vermelho' && !r.lote) {
         ok(r.revisor === true, 'vermelho fora do lote sem revisor');
         ok(r.motivos.every((m) => m.includes(' — ') && !/lista dura/.test(m)), 'motivo de não-lote que não é código vermelho');
-        ok(arquivos.every((a) => !LOTE_DURO.some((d) => d.re.test(a))), 'arquivo da lista dura fora do lote');
+        ok(arquivos.every((a) => !duroDe(a)), 'arquivo da lista dura fora do lote');
       }
     }
   }
   assert.deepEqual(quebras.slice(0, 10), []);
 });
 
-test('a lista dura não muda classe nem motivos; o revisor só cai no .md que também está nela', () => {
+test('todo arquivo da lista dura é vermelho e vai ao lote; o revisor só cai no .md dela', () => {
   const quebras = [];
   for (const f of TODOS) {
     const hit = VERMELHO.find((v) => v.re.test(f));
     const r = classificar({ arquivos: [f] });
-    const esperado = hit ? [`${f} — ${hit.motivo}`] : [];
+    const duro = duroDe(f);
+    const esperado = hit ? [`${f} — ${hit.motivo}`] : duro ? [`${f} — área do dono: ${duro.motivo}`] : [];
     if (JSON.stringify(r.motivos) !== JSON.stringify(esperado)) quebras.push(`${f}: motivos ${JSON.stringify(r.motivos)}`);
-    if (r.classe !== (hit ? 'vermelho' : 'verde')) quebras.push(`${f}: classe ${r.classe}`);
-    const duro = LOTE_DURO.some((d) => d.re.test(f));
-    if (r.revisor !== Boolean(hit && !(duro && /\.md$/i.test(f)))) quebras.push(`${f}: revisor ${r.revisor}`);
+    if (r.classe !== (hit || duro ? 'vermelho' : 'verde')) quebras.push(`${f}: classe ${r.classe}`);
+    if (r.lote !== Boolean(duro)) quebras.push(`${f}: lote ${r.lote}`);
+    if (r.revisor !== Boolean((hit || duro) && !(duro && /\.md$/i.test(f)))) quebras.push(`${f}: revisor ${r.revisor}`);
   }
   assert.deepEqual(quebras.slice(0, 10), []);
 });

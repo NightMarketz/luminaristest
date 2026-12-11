@@ -18,8 +18,9 @@ diziam; o dono confirma ou corrige ao aprovar o PR. Vale a partir do merge deste
 2. A rotina "Correção de PR" lê as fichas dos dois lados, mantém as duas intenções e roda os testes do que tocou.
 3. Arquivo gerado nunca se junta à mão: pegue o da `main` e recrie pelo comando dele.
 4. Resolvido por sessão, o PR troca `conflito` por `conflito-resolvido` e **sempre passa pelo revisor, mesmo verde**.
-5. O dono só é chamado se as duas tarefas pedem coisas opostas, ou depois de 2 tentativas sem sucesso.
-6. Arquivo com 3 conflitos em 30 dias vira tarefa para dividir o arquivo. Quem conta é a "Correção de PR", pelos
+5. O robô não deixa PR preso: limpo e com commit novo, mas ainda com `conflito`, ele mesmo troca a etiqueta e pede o revisor.
+6. O dono só é chamado se as duas tarefas pedem coisas opostas, ou depois de 2 tentativas sem sucesso.
+7. Arquivo com 3 conflitos em 30 dias vira tarefa para dividir o arquivo. Quem conta é a "Correção de PR", pelos
    relatórios dela **(escolha do agente)**: o robô não tem memória entre execuções.
 
 ## 2. Ficha, organização e limites
@@ -49,7 +50,7 @@ do [modelo de PR](../../../.github/pull_request_template.md):
 
 - `scripts/merge-listener.mjs` mergeia para a `main` (pela merge queue do GitHub, que já existe) e para `integration/*`
   (sem fila lá: o robô confere os checks obrigatórios e mergeia um por base por execução).
-- Condições: fora de draft, ficha completa, dependências mergeadas, CI verde, sem conflito, fora da área do dono (§4) e,
+- Condições: fora de draft, ficha completa, dependências mergeadas (fechada sem merge continua segurando), CI verde, sem conflito, fora da área do dono (§4) e,
   quando a classe ou `conflito-resolvido` exigem, status `revisao` verde **no commit de cabeça**.
 - Teto: 5 por execução, **20 por dia** (era 10).
 - Ordem **(escolha do agente)**: primeiro o PR que outro espera, depois o de número mais antigo. "Mudança de regra
@@ -69,6 +70,11 @@ do [modelo de PR](../../../.github/pull_request_template.md):
 PASS não tira um PR da área do dono. Também espera o dono: apagar branch não mergeada, volume ou dado.
 A régua executável é `scripts/classe-risco.mjs`; em divergência com esta tabela, vale a régua.
 
+**Muda a régua:** até aqui a área do dono só pesava em PR que já fosse vermelho, e um PR só com `jwt.ts`, a tela de login ou
+`RegisterPaymentService.ts` saía verde. Agora qualquer arquivo dela torna o PR vermelho, `lote: sim`. Efeito medido nos 246
+commits da `main` desde 11/11: 2 passariam de verde para o dono. Exceção: documento baixado em `pesquisas-legais/`.
+Responde o fork `L-20261211-125925-32d9` e emenda o "verde fora da lista" da `D-2026-11-10-METODO-FABLE-5-2`.
+
 ## 5. Revisão
 
 - Entra PR fora de draft, com CI verde e `revisor: obrigatório`, ou com `conflito-resolvido`. Rotina de hora em hora.
@@ -79,7 +85,7 @@ A régua executável é `scripts/classe-risco.mjs`; em divergência com esta tab
 ## 6. Limites da fila
 
 - Até **10 PRs abertos**, contando draft. P0 e `vazamento` **não contam** e sempre entram.
-- Draft com 7 dias sem commit é fechado pelo robô, e a branch fica. PR que espera dono ou revisor **não fecha por idade**:
+- Draft com 7 dias sem commit é fechado pelo robô, e a branch fica. Draft que outro PR espera não fecha. PR que espera dono ou revisor **não fecha por idade**:
   o robô só olha draft, e a etiqueta `espera-dono` protege o draft que aguarda resposta.
 - Os dois limites só valem **depois da limpeza da fila** (§7). O fechamento nasce desligado, atrás da variável
   `MERGE_LISTENER_FECHAR_PARADO`.
@@ -109,7 +115,7 @@ reverter o PR.
 
 | Decisão | O que cai | O que entra |
 |---|---|---|
-| [D-2026-11-10-METODO-FABLE-5-2](D-2026-11-10-METODO-FABLE-5-2.md) e a lista dura de 02/12 | ADR, contratos, `factory.ts`, `DynamicTableService.ts` e `scripts/lacunas*` no lote do dono | Só com PASS (§4) |
+| [D-2026-11-10-METODO-FABLE-5-2](D-2026-11-10-METODO-FABLE-5-2.md) e a lista dura de 02/12 | ADR, contratos, `factory.ts`, `DynamicTableService.ts` e `scripts/lacunas*` no lote do dono; a lista dura não muda a classe de PR verde | Só com PASS; a área do dono é vermelha por si (§4) |
 | [D-2026-11-06-REVISAO-CONVERGENCIA](D-2026-11-06-REVISAO-CONVERGENCIA.md) | Até 3 rodadas de revisão | Até 2 (§5) |
 | [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md) | Conflito sem regra sempre para; FAIL na resolução encerra; janelas fixas de 02:00 e 12:00 | Sessão resolve e o revisor confere, até 2 tentativas (§1); de hora em hora (§5) |
 | [D-2026-11-25-BRANCH-LONGA-E-TURNOS](D-2026-11-25-BRANCH-LONGA-E-TURNOS.md) e [D-2026-11-10-BRANCH-DE-INTEGRACAO](D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md) | Trabalho com 2+ PRs vive em `integration/<slug>`, com pilha livre dentro | Integração é exceção; pilha proibida (§2) |
