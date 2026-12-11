@@ -33,3 +33,21 @@ seeds do Simples vão de `legal_parameters_simples_v1` a `v6`.
 > Só atinge comércio com faturamento acima de R$ 3,6 mi em 12 meses. Se o PGDAS-D usar 18,90% e o sistema 19,00%,
 > o valor do DAS calculado aqui fica maior que o oficial. Para corrigir, basta uma linha nova de seed com vigência
 > desde 01/01/2029.
+
+## Resposta do contador (11/12/2026, repassada pelo dono no chat)
+
+1. **O que o PGDAS-D vai cobrar em 2029:** 18,90%, se não sair retificação antes, porque o PGDAS-D é parametrizado
+   pelos Anexos vigentes da Res. CGSN 140/2018 (redação da Res. CGSN 196/2026).
+2. **Erro ou regra?** Os 18,90% de 2029 em diante são **erro material** de consolidação do CGSN: a LC 214 baixa a 6ª
+   faixa para 18,90% em 2027–2028 e volta a 19,00% em 2029, mas a resolução copiou os 18,90% para as tabelas de 2029
+   em diante. Mesmo assim, o sistema deve seguir a resolução enquanto ela estiver vigente.
+3. **Motivos:** o DAS do sistema precisa espelhar a guia oficial (com 19,00% a guia interna sai maior que a emitida);
+   recolher o valor que o sistema oficial calcula não expõe o contribuinte a autuação; há tempo até 2029 para o CGSN
+   corrigir a tabela.
+4. **Recomendação:** 18,90% em 2027–2028 (lei e resolução concordam) e **18,90% de 2029 em diante**, com a linha
+   versionada por vigência, para trocar por 19,00% se sair errata antes de janeiro de 2029.
+
+**Situação no código (11/12):** o seed `sn1-faixa-i-2029-01-01-f6` ainda tem 19,00%. Para seguir a recomendação, é
+preciso uma linha nova de seed (Anexo I, F6, `aliquotaNominalBp: 1890`, desde 01/01/2029, citando a Res. CGSN 196/2026
+Anexo I) que substitua a atual. A lacuna `L-20261127-004212-731f` guarda a resposta e espera a decisão do dono de
+aplicar.
