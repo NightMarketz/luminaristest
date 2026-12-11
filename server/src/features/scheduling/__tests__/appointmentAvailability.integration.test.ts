@@ -278,6 +278,19 @@ describe('item 28 — agendamento automático da venda (F-ESC-16)', () => {
     });
   });
 
+  it('fora do início do turno, a venda vai ao quarto de hora do relógio: proposto ocupado e depois de BLOCK', async () => {
+    const s = await seed();
+    const sch = await create('schedules', { employeeId: s.employeeId, unitId: s.unitId, cycleLengthDays: 7, cycleAnchorDate: '2024-01-01', validFrom: '2026-01-01' });
+    await create('scheduleShifts', { scheduleId: sch.id, dayOfCycle: 1, startMinute: 550, durationMinutes: 480 }); // 09:10–17:10
+    const ctx = await ruleCtx();
+    const apptT = await tableId(A, 'appointments');
+    const place = (a: string, b: string) => placeAutoAppointment(ctx, apptT, { unitId: s.unitId, employeeId: s.employeeId, proposed: iv(a, b) });
+    await create('appointments', appt(s, at(MON, '09:10'), at(MON, '10:10')));
+    expect(await place(at(MON, '10:07'), at(MON, '11:07'))).toEqual({ slot: iv(at(MON, '10:15'), at(MON, '11:15')), override: false });
+    await create('scheduleExceptions', { employeeId: s.employeeId, unitId: s.unitId, kind: 'BLOCK', startAt: at(MON, '10:10'), endAt: at(MON, '10:20') });
+    expect(await place(at(MON, '10:07'), at(MON, '11:07'))).toEqual({ slot: iv(at(MON, '10:30'), at(MON, '11:30')), override: false });
+  });
+
   it('sem horário livre no dia → o proposto como encaixe; sem profissional → o proposto, sem gate', async () => {
     const s = await seed();
     await mondaySchedule({ employeeId: s.employeeId }, s.unitId);

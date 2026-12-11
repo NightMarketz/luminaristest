@@ -25,7 +25,7 @@ export async function placeAutoAppointment(
   if (!i.employeeId) return { slot: i.proposed, override: false };
   const tz = await unitTimeZone(ctx, i.unitId);
   const dayEnd = localMinuteToInstant(addDays(localDay(i.proposed.start, tz), 1), 0, tz);
-  const searchRange = { start: i.proposed.start, end: Math.max(dayEnd, i.proposed.end) };
+  const searchRange: Interval = { start: i.proposed.start, end: Math.max(dayEnd, i.proposed.end) };
   const available = (await targetAvailability(ctx, { employeeId: i.employeeId }, i.unitId, searchRange)) ?? [searchRange];
   const busy = (await ctx.repository.findRowsByFieldValue(apptTableId, 'responsibleEmployeeId', i.employeeId))
     .map((r) => (r.data ?? {}) as Record<string, unknown>)
@@ -34,11 +34,11 @@ export async function placeAutoAppointment(
     .filter((b) => isFinite(b.start) && isFinite(b.end));
   if (isCovered(available, i.proposed) && !busy.some((b) => overlaps(b, i.proposed))) return { slot: i.proposed, override: false };
   const durationMinutes = Math.round((i.proposed.end - i.proposed.start) / 60000);
-  // `freeSlots` conta do início da faixa. Faixa recortada no proposto começa num minuto qualquer (a hora da venda): avança
-  // ao próximo quarto de hora. Faixa que começa depois é início real de turno e fica como está.
+  // O encaixe automático fica em horário redondo (decisão do dono, 2026-12-11): faixa cortada, no proposto ou por um
+  // bloqueio, avança ao próximo quarto de hora do relógio. Só o início real de um turno posterior fica como está.
   const step = AUTO_SLOT_STEP_MINUTES * 60000;
   const ranges = available
-    .map((a) => (a.start > searchRange.start ? a : { start: Math.ceil(a.start / step) * step, end: a.end }))
+    .map((a) => (a.start > searchRange.start && a.anchor === undefined ? a : { start: Math.ceil(a.start / step) * step, end: a.end }))
     .filter((a) => a.start < a.end);
   const first = freeSlots(ranges, busy, durationMinutes, AUTO_SLOT_STEP_MINUTES)[0];
   return first ? { slot: first, override: false } : { slot: i.proposed, override: true };
