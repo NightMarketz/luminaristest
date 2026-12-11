@@ -362,7 +362,7 @@ export const CORRECOES_PELO_ARTIGO = [
   { supersedesId: 'sn1-teto-iv-2027-01-01', id: 'sn8-teto-iv-2027-01-01', anexoRes196: 'IV', fonteUrl: `${RES196}/87480`,
     fonteSha256: 'f43abf935606d16a3728d91eb967e8a8266c916aa8d60baba52431d01707b84e' },
 ];
-const MOTIVO_196 = 'BE-INCR-SIMPLES-CGSN-196 item 2 (F-196-1 a; dono, chat, 2026-11-26: "Ratifico F-196-1 a 4 como recomendado, executa"): '
+const MOTIVO_196 = 'BE-INCR-SIMPLES-CGSN-196 item 2 (F-196-1 b, D-2026-11-28-F-196-1-EMENDA-B; dono, chat, 2026-11-28, questionário; substitui a opção (a) de 2026-11-26): '
   + 'a nota (*) do Anexo XX/XXI da LC 214 para 2027-2028 diz só "federais"; o artigo da LC (art. 18 § 1º-B I, red. LC 214 art. 517) '
   + 'e a Res. CGSN 196 dizem "federais e IBS". Prevalece o artigo.';
 
