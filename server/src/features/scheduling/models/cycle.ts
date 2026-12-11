@@ -4,7 +4,7 @@
  * Contado no número de dia-calendário (date-only, `dayNumberFromDateOnly`), nunca por `Date` local: o fuso do processo
  * não entra (memória date-only-rendering-utc-shift).
  */
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../accounting/public/dates.types';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../lib/dateOnly';
 
 /** `((dia(date) − dia(anchor)) mod n + n) mod n + 1` — 1-based, vale também para data antes da âncora. */
 export function dayOfCycle(date: string, anchor: string, n: number): number {

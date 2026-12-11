@@ -9,7 +9,7 @@
  * do padrão). Nomes em inglês (ADR-PAIS-NA-BORDA R1).
  */
 import { z } from 'zod';
-import { DATE_ONLY_RE, isValidDateOnly } from '../../accounting/public/dates.types';
+import { DATE_ONLY_RE, isValidDateOnly } from '../../../lib/dateOnly';
 
 /** Date-only com calendário real: `2027-02-30` é recusada pelo round-trip, não só pela regex. */
 export const dateOnly = z.string().regex(DATE_ONLY_RE).refine(isValidDateOnly, 'date outside the calendar');
