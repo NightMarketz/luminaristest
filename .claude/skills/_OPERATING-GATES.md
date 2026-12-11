@@ -189,13 +189,14 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
    `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`). Vale para PR aberto e fora de draft: revisão,
    correção, merge, pergunta ao dono ou espera nomeada. A tabela e a precedência estão na nota (§3) e não se copiam aqui.
    A correção é dreno (item 5) e continua no modo só drena do item 7. Parado há mais de 2 dias entra na lista "consertar
-   ou fechar"; nada é fechado sem o dono. É regra de rotina: não julga código nem barra merge.
+   ou fechar"; nada é fechado sem o dono, salvo draft com 7 dias sem commit, que o robô fecha mantendo a branch
+   (`D-2026-12-11-FILA-E-FICHA-DE-PR` §6). É regra de rotina: não julga código nem barra merge.
 9. **Arquivo quente aceita 1 PR por vez** por ramo de destino (dono, 09/12/2026,
    `docs/plano/decisoes/D-2026-12-09-FILA-DE-PR-DOCS.md`). Antes de
    abrir PR que toca arquivo quente (`CLAUDE.md`, `GAP-MAP.md`, `maestro.md`, este doc, `VERSAO` de `lacunas.mjs`…),
    rode `node scripts/fila-docs.mjs` (`--base <ramo>` se o destino não for a `main`) e cite a linha:
    `OCUPADO` ou `CHEIO` = não abre fora de draft. TTL 48 h ou 20 commits atrás,
-   pilha só com `Base: #n`, doc separado de código, `VERSAO` em conflito = max+1. Texto integral e lista em
+   pilha proibida desde 11/12 (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2), doc separado de código, `VERSAO` em conflito = max+1. Texto integral e lista em
    `docs/operating-manual/FILA-DE-PR-DOCS.md` (não se copia aqui).
 
 **Evidência própria (n=1, sessão 2026-07-15).** O debate de personas do início da sessão já diagnosticou

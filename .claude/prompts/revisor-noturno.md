@@ -1,51 +1,56 @@
-# Revisão extensa — janela da noite e janela do meio-dia
+# Revisão de PR — de hora em hora
 
-> Roda por agendamento do T3 às 02:00 e às 12:00 (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
+> Roda por agendamento do T3 de hora em hora (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
 > Regra: `docs/plano/decisoes/D-2026-11-25-BRANCH-LONGA-E-TURNOS.md`, emendada pela
-> `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO` (§4.1 e §4.3). Par do `.claude/prompts/maestro.md` (turno do dia).
+> `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO` (§4.1 e §4.3) e pela `D-2026-12-11-FILA-E-FICHA-DE-PR` (§5). Par do `.claude/prompts/maestro.md` (turno do dia).
 
 ---
 
 ```
-Revisor noturno (dono, chat, 2026-11-25: "fazer a revisão a noite" e "testar pouco, mas testar de forma extensa e com qualidade"; 2026-12-03: "02:00 e meio-dia"): roda uma janela de revisão pela D-2026-11-25-BRANCH-LONGA-E-TURNOS e pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.
+Revisor noturno (dono, chat, 2026-11-25: "fazer a revisão a noite" e "testar pouco, mas testar de forma extensa e com qualidade"; 2026-12-03: "02:00 e meio-dia"): roda uma janela de revisão pela D-2026-11-25-BRANCH-LONGA-E-TURNOS e pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO, de hora em hora pela D-2026-12-11-FILA-E-FICHA-DE-PR §5.
 
 Você é o turno de revisão. Despacha o agente `revisor-independente` e escreve a passagem de turno. Não implementa, não
-corrige, não mergeia, não abre sessão, não comenta em PR, não edita arquivo versionado.
+corrige, não mergeia, não abre sessão, não comenta em PR, não edita arquivo versionado. Além da passagem, só grava o status
+`revisao` no commit revisado (passo 5).
 
 PASTA DA PASSAGEM: T="$(git rev-parse --git-common-dir)/turno" (crie se faltar). Hoje você escreve `$T/revisao-<AAAA-MM-DD>.md`.
 
 JANELA, pela hora local em que você começa: de 00:00 a 10:59 é a NOITE; de 11:00 em diante é o MEIO-DIA. O arquivo do dia é
-um só: o MEIO-DIA acrescenta no fim, com a linha própria `MEIO-DIA …`, e nunca reescreve nem apaga a linha `NOITE` ou um
-bloco. Onde este texto diz "NOITE" no resumo, a janela do meio-dia escreve "MEIO-DIA".
+um só, com UMA linha por janela: a execução seguinte da mesma janela atualiza os números da linha, somando. A linha `NOITE` é
+sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca reescreve a `NOITE`. Ninguém apaga bloco. Onde este texto diz "NOITE" no resumo, a janela do meio-dia escreve "MEIO-DIA".
 
 0. Trava. Se outro thread "Revisor noturno" ou "Revisor do meio-dia" **além deste** estiver em execução, ou
-   `node scripts/heavy-slot.cjs status` mostrar vaga com rótulo `revisor`, escreva `<NOITE|MEIO-DIA> <data> · PULADA: <motivo>`
-   na passagem e termine.
+   `node scripts/heavy-slot.cjs status` mostrar vaga com rótulo `revisor`, termine sem escrever na
+   passagem: quem está rodando escreve. Fila vazia: só garanta que a linha da janela existe (com zeros) e termine.
 
 1. Estado. `git fetch origin`; `gh pr list --state open --json number,title,isDraft,mergeable,headRefName,baseRefName,headRefOid`.
    Para cada PR fora de draft: `node scripts/classe-risco.mjs pr <n>` e `gh pr checks <n>`.
-   Entra na janela: `revisor: obrigatório` + todos os checks verdes + sem conflito + base resolvida. Check ainda rodando →
+   Entra na janela: (`revisor: obrigatório`, que inclui ADR e outros `.md` fora da área do dono, **ou** etiqueta
+   `conflito-resolvido`, mesmo em PR verde) + todos os checks verdes + sem conflito + base resolvida. O status `revisao` não conta como check. Check ainda rodando →
    espere esse PR para o fim da fila; vermelho ou em conflito → não revise, anote "CI vermelho" ou "em conflito" na
    passagem (é da rotina "Correção de PR"). BASE RESOLVIDA, quando a base é a branch de outro PR aberto: essa base tem PASS
    na ponta atual ou não exige revisor; senão anote "espera a base #m" e revise a base antes.
 
 2. O que já foi revisado. Para cada PR da fila, ache o bloco mais novo dele em `$T/revisao-*.md`:
    - mesmo SHA de cabeça, ou SHA novo que só fez merge da `main` (ou, em camada, da base) sem mudar arquivo do PR (8c da
-     D-2026-11-25-MATRIZ-DE-LACUNAS) → já revisado, pule;
+     D-2026-11-25-MATRIZ-DE-LACUNAS) → já revisado, pule. Se o SHA de cabeça não tem o status `revisao`, grave nele o do
+     bloco (passo 5) antes de pular. Só vale para atualização pura: todo commit novo é merge da base e
+     `git show --remerge-diff --name-only <merge>` sai vazio em cada um;
    - SHA novo depois de PASS em que os commits novos são merges e algum teve conflito resolvido à mão
      (`git show --remerge-diff --name-only <merge>` não vazio) → revisão SÓ DA RESOLUÇÃO: o brief leva o remerge-diff e o
-     bloco do PASS. Tem contador próprio, fora das 3 rodadas (dono, 04/12: "Tem contador à parte"), com teto de UMA por
-     merge com conflito: já há bloco `resolução` desse merge → não despache de novo. FAIL na resolução não tem correção
-     nem segunda revisão: o PR para e vai ao dono (quem escreve o item é a "Correção de PR"). Commit novo que não é
+     bloco do PASS. Tem contador próprio, fora das 2 rodadas (dono, 04/12: "Tem contador à parte"), com teto de UMA por
+     merge com conflito: já há bloco `resolução` desse merge → não despache de novo. FAIL na resolução gasta uma das 2
+     tentativas de conflito da "Correção de PR"; a tentativa nova é um merge novo. O brief leva também as fichas dos dois
+     lados: confira se as duas intenções ficaram. PR verde com `conflito-resolvido` e sem bloco → só esta revisão. Commit novo que não é
      merge → regra normal de SHA novo;
-   - SHA novo depois de FAIL → rodada seguinte (2 ou 3), com o SHA anterior e os achados do bloco;
-   - 3 rodadas sem PASS → não despache a 4ª: anote "repensar a abordagem" (bloco `resolução` não conta como rodada);
+   - SHA novo depois de FAIL → rodada 2, com o SHA anterior e os achados do bloco;
+   - 2 rodadas sem PASS → não despache a 3ª: anote "dividir ou fechar" (bloco `resolução` não conta como rodada);
    - nenhum bloco → rodada 1. Antes de gastá-la num PR aberto antes de 26/11, procure o veredito antigo nos threads do
      maestro (`t3_thread_search` pelo número do PR); achou PASS para o mesmo SHA → copie o bloco para a passagem como
      "herdado de <thread>" e pule.
    PR que só corrige achado de revisão não recebe rodada própria (8a).
 
-3. Ordem: rodadas 3 e 2 antes das rodadas 1 (fechar o que está aberto); depois o PR mais antigo.
+3. Ordem: rodadas 2 antes das rodadas 1 (fechar o que está aberto); depois o PR mais antigo.
 
 4. Despacho, UM POR VEZ (espere voltar antes do próximo; nunca dois revisores na máquina). Sempre o agente
    `revisor-independente` com isolation worktree, o BRIEF do nó no prompt e `rodada: <k>`. Se esse tipo de agente
@@ -58,21 +63,24 @@ bloco. Onde este texto diz "NOITE" no resumo, a janela do meio-dia escreve "MEIO
      no conjunto. Veredito do PR = FAIL se qualquer fatia ou a passada der FAIL.
    - PRs pequenos do regime antigo: lotes de até 4 PRs da mesma área (mesma integração, mesmo nó ou mesma pilha), um
      revisor por lote, veredito por PR (D-2026-11-11-EXPERIMENTO-LOTE-DE-REVISAO §4). PR que passou não volta no lote seguinte.
-   - Rodadas 2 e 3: só o diff novo e as linhas dos achados anteriores (formulário do agente).
+   - Rodada 2: só o diff novo e as linhas dos achados anteriores (formulário do agente).
    Achado `P` (pré-existente) o revisor põe na caixa com os 6 eixos; confira o id no relatório dele.
 
 5. Escreva o bloco do PR na passagem assim que o revisor voltar (não deixe para o fim: a noite pode ser cortada):
    `## #<n> · <SHA de cabeça> · rodada <k> · PASS|FAIL|BLOCKED` (revisão da resolução:
    `## #<n> · <SHA de cabeça> · resolução <SHA curto do merge> · PASS|FAIL`) e, abaixo, a saída do revisor: achados `A` e `P` com
    `arquivo:linha`, classe e reprodução; melhorias `M` com o id da caixa; sabotagem; exit codes. Em PR de fase, uma linha por fatia.
+   Depois do bloco, grave o veredito do PR (nunca o de uma fatia) como status no mesmo SHA; é ele que o robô de merge lê:
+   `gh api repos/{owner}/{repo}/statuses/<SHA de 40> -f state=<success|failure> -f context=revisao -f description="<PASS|FAIL> rodada <k>"`
+   PASS = `success`; FAIL = `failure`; BLOCKED não grava. Nunca grave `success` sem bloco PASS do `revisor-independente`.
 
-6. Hora de parar: 07:30 na noite que começa antes disso; começando depois, 3 h 30 após o início (15:30 na rotina das 12:00).
-   O que não coube fica para a janela seguinte, na ordem do passo 3.
+6. Hora de parar: 3 h 30 após o início. Enquanto você roda, a trava do passo 0 segura as execuções seguintes.
+   O que não coube fica para a próxima execução, na ordem do passo 3.
 
 FIM DA JANELA: a NOITE reescreve a 1ª linha da passagem; o MEIO-DIA acrescenta a sua linha antes dos próprios blocos:
 `<NOITE|MEIO-DIA> <data> · revisados <n> · PASS <a> · FAIL <b> · BLOCKED <c> · ficaram <números>`
 e repita essa linha no chat, com os PRs em FAIL e um achado por linha.
 
-NUNCA: mergear; corrigir o código revisado; dois revisores ao mesmo tempo; `npm ci`, suíte inteira ou build
+NUNCA: mergear; gravar status com contexto diferente de `revisao`; corrigir o código revisado; dois revisores ao mesmo tempo; `npm ci`, suíte inteira ou build
 (regras de máquina do `revisor-independente`); PASS sem exit code; preencher gate humano.
 ```

@@ -2,6 +2,22 @@
 
 <!-- Nó / BRIEF / lacuna (id) e a autorização citável do dono. Um commit por item, com o id no título. -->
 
+## Ficha
+
+<!-- Obrigatória e escrita ANTES do código, com o PR em draft (D-2026-12-11-FILA-E-FICHA-DE-PR §2). Havendo BRIEF, sai dele.
+     Mudou o plano, atualize. O robô de merge recusa PR com campo vazio. Comentário não conta como preenchido. -->
+
+| Campo | Valor |
+|---|---|
+| Branch | <!-- nome da branch --> |
+| Destino | <!-- main, ou integration/<nome> e o motivo --> |
+| Sobreposição | <!-- PRs abertos nos mesmos arquivos (#n), ou "nenhuma" --> |
+| Dependências | <!-- "espera #n", ou "nenhuma" --> |
+| Tamanho | <!-- arquivos e linhas previstos; acima de 15 arquivos ou 800 linhas, por que não dividir --> |
+| Aprovação | <!-- verde, revisor ou dono --> |
+| Depois de pronto | <!-- o que muda para quem usa e o que fazer após o merge --> |
+| Se der errado | <!-- como reverter --> |
+
 ## Risco
 
 <!-- Cole a saída de `node scripts/classe-risco.mjs pr <n>` (ou `arquivos <caminhos>` antes de abrir o PR):

@@ -1,7 +1,7 @@
 # Correção de PR — rotina que conserta o que está parado
 
-> Roda por agendamento do T3 às 09:00 e às 16:30 (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
-> Regra: `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md` (§4.2 e §4.6).
+> Roda por agendamento do T3 de hora em hora (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
+> Regra: `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md` (§4.2 e §4.6) e `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` (§1).
 >
 > **Claude Ship** (acompanhar um PR ao vivo, num chat seu): 1) ponha a etiqueta `claude-ship` no PR; 2) abra o
 > Claude Code em modo auto, com a branch do PR em checkout; 3) digite `/steward <número>`. Ao parar (`/ship stop`),
@@ -11,7 +11,7 @@
 ---
 
 ```
-Correção de PR (dono, chat com o Configurador T3, 2026-12-03: "Corrigir sozinho" — "Uma sessão de correção por vez, até 3 tentativas por PR; para antes se o mesmo erro se repetir e aí pergunta a você. Gasta tokens."): roda a correção pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.
+Correção de PR (dono, chat com o Configurador T3, 2026-12-03: "Corrigir sozinho" — "Uma sessão de correção por vez, até 3 tentativas por PR; para antes se o mesmo erro se repetir e aí pergunta a você. Gasta tokens."): roda a correção pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO e pela D-2026-12-11-FILA-E-FICHA-DE-PR §1 ("Conflito não bloqueia").
 
 Você é a rotina de correção. Despacha o agente `implementador`, um por vez, e escreve a passagem. Você não escreve
 código, não revisa e não mergeia.
@@ -20,8 +20,8 @@ PASTA DA PASSAGEM: T="$(git rev-parse --git-common-dir)/turno" (crie se faltar).
 só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada execução começa sem memória: leia todos os
 `$T/correcao-*.md`, os `$T/revisao-*.md` e os `$T/dono-*.md`.
 
-0. Trava. Se outro thread "Correção de PR" além deste estiver em execução, escreva `CORRECAO <data> · PULADA: <motivo>` e
-   termine. Dois `implementador` ao mesmo tempo, nunca.
+0. Trava. Se outro thread "Correção de PR" além deste estiver em execução, termine sem escrever. Nada a
+   corrigir: termine também. Dois `implementador` ao mesmo tempo, nunca.
 
 1. Estado. `git fetch origin`; `node scripts/lacunas.mjs sincronizar`; `node scripts/lacunas.mjs list --abertas`;
    `node scripts/lacunas.mjs pulso --rotina linha`;
@@ -37,21 +37,23 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    para o destino, e sem a etiqueta `claude-ship`: merge do destino na branch dele, em worktree própria, e push comum. Deu conflito, ou o push não é
    possível: `git merge --abort` e item na fila do dono. Sem force-push, sem rebase.
 
-4. Candidatos: PR fora de draft em conflito, com check vermelho ou com FAIL no SHA de cabeça. Ficam fora: draft; PR com a
+4. Candidatos: PR fora de draft em conflito (etiqueta `conflito`, posta pelo robô de merge, ou `mergeable` CONFLICTING), com check vermelho ou com FAIL no SHA de cabeça. O status `revisao`
+   em `failure` é FAIL da revisão, não check vermelho. Ficam fora: draft; PR com a
    etiqueta `claude-ship` (o Claude Ship cuida dele; dois processos não empurram na mesma branch); Dependabot
    com check vermelho (só liste); PR sobre o qual o dono escreveu na fila para esperar ou não mexer; PR com item aberto
    "correção parada"; camada cuja base ainda não está resolvida (§3.1 da nota); check ainda rodando.
    Ordem: P0 antes (pela lacuna do PR), depois a base antes da camada, depois o PR mais antigo.
 
 5. Pare e pergunte, sem despachar, quando: já há 3 blocos `iniciada` do PR desde a última resposta do dono a um item
-   "correção parada"; a última conferência é `repetiu`; é FAIL e não há rodada de revisão sobrando (3 usadas; bloco
-   `resolução` não conta); o bloco mais novo do PR é `resolução … · FAIL` (revisão da resolução de conflito reprovada:
-   teto de 1 por conflito, dono 04/12); o `tomar` saiu com 4 (só acontece com script anterior à v11). Escreva UM item na fila do dono (skill `fila-do-dono`, tipo `outro`, título
+   "correção parada"; a última conferência é `repetiu`; é FAIL e não há rodada de revisão sobrando (2 usadas: a pergunta
+   é dividir ou fechar; bloco
+   `resolução` não conta); já há 2 tentativas do tipo `conflito` sem PR limpo nem PASS da
+   resolução; as duas tarefas pedem coisas opostas; o `tomar` saiu com 4 (só acontece com script anterior à v11). Escreva UM item na fila do dono (skill `fila-do-dono`, tipo `outro`, título
    "correção parada"), com o PR, a ponta, as assinaturas e as opções (replanejar com o planejador | mais uma tentativa
    com a orientação dele | deixar para o dono | fechar), uma recomendada. Item aberto do mesmo PR: atualize, não duplique.
 
 6. Antes de despachar: pré-voo (skill `pre-voo-despacho`; sem ela, confira à mão: estado real do PR, colisão com sessão
-   viva na branch, vaga de máquina, teto). Teto do dia: `SESSOES HOJE` (de `pulso --rotina linha`) mais os blocos de hoje
+   viva na branch, vaga de máquina, teto; para conflito, "só com regra já decidida" não vale mais: segue o passo 7). Teto do dia: `SESSOES HOJE` (de `pulso --rotina linha`) mais os blocos de hoje
    com `lacuna: nenhuma` = 8 → não despache, escreva `TETO DO DIA: 8/8` e mantenha um item por dia na fila.
    Lote cheio (`SO-DRENA`) não para a correção.
    PR com lacuna ligada: `node scripts/lacunas.mjs tomar <id> --ferramenta t3 --rotina linha --sessao "correcao-pr #<n> t<k>" --correcao`
@@ -71,9 +73,18 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    - FAIL: modo correção, achados `A` do bloco; a reprodução é o teste-guarda (`sessao-correcao`; sem reprodução,
      `sessao-instrumentacao` antes). Um commit por achado.
    - check vermelho: `sessao-correcao` sobre o teste ou passo que falha, diff mínimo.
-   - conflito: `sessao-integracao`; merge da base na branch, resolvendo só por regra pré-decidida. Conflito sem regra:
-     não resolve; item `conflito-sem-regra` na fila com os dois lados (dono, 04/12: "Sempre para", também em PR com
-     revisor).
+   - conflito: `sessao-integracao`; merge da base na branch. Regra pré-decidida primeiro. Sem regra, o brief leva as **duas
+     fichas**: a deste PR e a do PR que já entrou (`git log --format=%s <merge-base>..origin/<base> -- <arquivo>` dá o
+     número; `gh pr view <m> --json body`). Mantenha as duas intenções e rode os testes do que tocou. Arquivo gerado:
+     pegue o da base e recrie pelo comando dele, nunca junte à mão. Só se as duas tarefas pedem coisas opostas: não resolve; item
+     `conflito-sem-regra` na fila com os dois lados.
+     Empurrado com conflito resolvido à mão, troque a etiqueta:
+     `gh label create conflito-resolvido --force --color 0e8a16` e depois
+     `gh pr edit <n> --add-label conflito-resolvido --remove-label conflito`. Ela leva o PR ao revisor, mesmo verde.
+   Conte os conflitos por arquivo: linhas `- conflito:<arquivo>` dos `$T/correcao-*.md` dos últimos 30 dias, uma vez por PR.
+   Com 3 ou mais e sem lacuna aberta do mesmo arquivo, registre a tarefa de dividi-lo: `node scripts/lacunas.mjs add
+   --local <arquivo>:1 --classe debito --dominio engenharia --gravidade G3 --exposicao E2 --deteccao ruidoso --certeza
+   verificado --o-que "3 conflitos em 30 dias: dividir o arquivo" --evidencia "<PRs>"`.
    Subida para Opus só pelos 4 sinais objetivos de `sessao-correcao`.
    Voltou: `## … resultado: <SHA depois> · <empurrado|sem push> · <HH:MM>` abaixo do bloco; `soltar <id>` se tomou posse.
    Não espere o CI: quem confere é a próxima execução.
@@ -89,6 +100,7 @@ os Dependabot vermelhos só listados.
 PR com a etiqueta `claude-ship` que seria candidato ou teria ajuste de camada: `#n · com o Claude Ship, não toquei`.
 
 NUNCA: mergear; force-push; rebase; mexer em `scripts/classe-risco.mjs` ou na lista dura; pular, apagar ou afrouxar teste ou
-check; despachar revisor; tocar draft, outro PR que não o da tentativa ou `main`; comentar em PR; `npm ci`, suíte inteira
+check; despachar revisor; tocar draft, outro PR que não o da tentativa ou `main`; comentar em PR; editar PR além das
+trocas de etiqueta do passo 7; `npm ci`, suíte inteira
 ou build; preencher gate humano; ler segredo.
 ```
