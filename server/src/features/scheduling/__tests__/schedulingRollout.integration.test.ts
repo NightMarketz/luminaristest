@@ -139,4 +139,26 @@ describe('rollout da escala numa instância de antes dela', () => {
     expect(again.migration).toEqual({ migrated: 2, alreadyMigrated: 0, withoutWorkDays: 1, shifts: 2 });
     expect(await rows('scheduleShifts')).toHaveLength(2);
   });
+
+  it('par que já se sobrepunha continua editável; remarcar para horário ocupado é recusado', async () => {
+    const s = await seedLegacyInstance();
+    const create = async (t: string, data: Record<string, unknown>) => service.createTableData(ctx, (await tableOf(t)).id, { data } as never);
+    const other = await create('units', { name: 'Filial' });
+    const svc = await create('services', { name: 'Corte', category: 'Hair', price: 50, duration: 60 });
+    const client = { serviceId: svc.id, simpleCustomer: true, simpleCustomerName: 'Cliente' };
+    // O plugin recusa agendar no passado: o dia é sempre futuro, para o teste não vencer.
+    const day = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    // Caio não tem escala: só o noOverlap decide.
+    const base = { responsibleEmployeeId: s.caio, startAt: `${day}T13:00:00Z`, endAt: `${day}T14:00:00Z` };
+    const a = await create('appointments', { ...client, unitId: s.unitId, ...base });
+    const b = await create('appointments', { ...client, unitId: other.id, ...base });
+    await runSchedulingRollout(new Date('2026-11-27T12:00:00Z'), { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined });
+
+    const edit = (id: string, data: Record<string, unknown>) => service.updateTableData(ctx, id, { data } as never);
+    await expect(edit(a.id, { notes: 'x' })).resolves.toBeTruthy();
+    // O formulário devolve o horário inteiro, no mesmo instante: não é remarcação.
+    await expect(edit(a.id, { ...base, startAt: `${day}T10:00:00-03:00` })).resolves.toBeTruthy();
+    await expect(edit(b.id, { startAt: `${day}T13:30:00Z` })).rejects.toMatchObject({ errorCode: 'VALIDATION_ERROR' });
+    await expect(edit(b.id, { status: 'Cancelled' })).resolves.toBeTruthy();
+  });
 });

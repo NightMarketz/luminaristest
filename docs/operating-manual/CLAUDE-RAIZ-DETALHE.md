@@ -308,20 +308,14 @@ não vai seguir":
   saída de comando com `tail`/`grep`.
 
 ### Merge por classe de risco (dono, 2026-10-28)
-`node scripts/classe-risco.mjs pr <n>` decide. **Verde** → a sessão maestro (`.claude/prompts/maestro.md`) mergeia
-sozinha (squash) com todos os checks verdes, sem conflito e fora de draft. **Vermelho** → a ação sai da **tabela de
-merge do passo 2 do `maestro.md`**, indexada pela linha que o script imprime (`revisor:` e `lote:`): `lote: não` com PASS
-da revisão da noite no SHA de cabeça entra pela maestro (squash); `lote: sim` vai ao **lote diário** (número · título ·
-motivo do vermelho · CI · veredito do revisor), e o dono confirma por número no chat da maestro. Fora da maestro,
-nenhuma sessão mergeia, nem verde. A regra não se repete aqui: vale a tabela. Origem em
-`docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`; a lista dura, a faixa 1 absorvida e as respostas dos forks estão em
-`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`.
-**Emenda de 03/12/2026:** "Fora da maestro, nenhuma sessão mergeia, nem verde" tem exceção: as rotinas de merge do T3, nos limites de `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A ("Merge do lote do dono", canal 1) e §3-B ("Merge do verde": verde e linhas de merge da tabela).
+Quem mergeia o quê: tabela "Quem mergeia" do `CLAUDE.md`. O que fazer com cada PR vermelho: tabela do passo 2 do
+`.claude/prompts/maestro.md`. Nada disso se repete aqui. Origens, em `docs/plano/decisoes/`: `D-2026-10-28-FLUXO-AUTONOMO.md`,
+`D-2026-11-10-METODO-FABLE-5-2.md`, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` (§3-A, §3-B e emenda de 09/12, do listener).
 
 ### Branch de integração e GAP-MAP por feature (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md`)
 - **Feature/tema com 2+ PRs** (mesmo nó, mesma faixa, arquivos em comum) usa `integration/<slug>`: os PRs formam uma **pilha
   nativa (`gh stack init --base integration/<slug>`, `submit`, `merge`)** com a integração como base, livre dentro dela (o GitHub
-  rebaseia os de cima; sem `rebase --onto` manual; piloto testou 2 camadas); a sessão que coordena o tema mergeia neles com CI verde; a `main` só recebe **um** PR
+  rebaseia os de cima; sem `rebase --onto` manual; piloto testou 2 camadas); a sessão que coordena o tema mergeia neles com CI verde (vermelho de código, só com PASS da revisão); a `main` só recebe **um** PR
   `integration/<slug>` → `main` quando a feature fecha (classe de risco normal: verde → maestro, vermelho → lote do dono).
 - **PR isolado, sem irmãos, vai direto para a `main`** (regra abaixo, de 08/11). **A Faixa 1 de estruturas implícitas fica
   fora da integração:** ela segue direto na `main` pela `D-2026-11-10-FAIXA1-MERGE-LIVRE`.

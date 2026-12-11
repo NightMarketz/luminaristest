@@ -19,12 +19,17 @@ services:
       VECTOR_DB_PATH: /data/vectors.db
       ATTACHMENTS_DIR: /app/storage/attachments
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:?defina ALLOWED_ORIGIN no .env ao lado deste arquivo — sem ela o CORS cai no default http://localhost:3000 e bloqueia silenciosamente o frontend em qualquer host real}
+      # Catálogo declarativo de regras e ações: server/src/config/alertRules.json e docs/observability/ALERTAS.md.
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:?defina ALERT_WEBHOOK_URL no .env ao lado deste arquivo — sem ela falha de job e do processo não alerta ninguém em produção}
       LOG_ACCESS_DIR: /app/logs/access
+      # Registro de erros (logger.ts, `errors-AAAA-MM-DD.ndjson`, 14 dias). Precisa de volume:
+      # com `read_only: true` o padrão (/app/logs) não é gravável e a escrita falha em silêncio.
+      LOG_ERROR_DIR: /app/logs/errors
     volumes:
       - sqlite_data:/data
       - attachments_data:/app/storage/attachments
       - access_logs:/app/logs/access
+      - error_logs:/app/logs/errors
     read_only: true
     tmpfs:
       - /tmp
@@ -78,3 +83,4 @@ volumes:
   sqlite_data:
   attachments_data:
   access_logs:
+  error_logs:

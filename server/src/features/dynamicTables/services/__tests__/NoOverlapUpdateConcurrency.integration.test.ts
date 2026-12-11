@@ -59,6 +59,22 @@ class BarrierRepo extends DynamicTableRepository {
   }
 }
 
+/** Repositório real que deixa OUTRA gravação acontecer logo depois da primeira leitura da linha. */
+class InterleaveRepo extends DynamicTableRepository {
+  private fired = false;
+  constructor(private readonly between: () => Promise<void>) {
+    super();
+  }
+  async findDataById(...args: Parameters<DynamicTableRepository['findDataById']>) {
+    const row = await super.findDataById(...args);
+    if (!this.fired) {
+      this.fired = true;
+      await this.between();
+    }
+    return row;
+  }
+}
+
 const SCHEMA = {
   fields: [
     { name: 'room', label: 'Room', type: 'string', required: true },
@@ -146,5 +162,26 @@ describe('noOverlap sob concorrência no UPDATE (TOCTOU de reagendamento)', () =
     expect(atTarget).toHaveLength(1);
     // Os perdedores continuam nos seus slots originais — a rejeição não pode ter corrompido nada.
     expect(rows).toHaveLength(N);
+  }, 30000);
+
+  it('horário igual ao de uma leitura VELHA não pula a checagem: o slot já foi ocupado por outro', async () => {
+    const seeder = new DynamicTableService(new DynamicTableRepository(), new DynamicTablePolicy());
+    const ctx = ctxFor('u-upd');
+    const t = await seeder.createTableAsSystem('u-upd', {
+      name: 'Agenda 2', category: 'people', internalName: 'noov_stale_tbl', schema: SCHEMA,
+    } as never);
+    const slot = { room: 'A', startAt: TARGET_START, endAt: TARGET_END };
+    const moved = { room: 'A', startAt: '2026-03-02T10:00:00.000Z', endAt: '2026-03-02T11:00:00.000Z' };
+    const row = await seeder.createTableData(ctx, t.id, { data: slot } as never);
+
+    // Entre a leitura e a gravação, a linha muda de dia e outra ocupa o horário antigo dela.
+    const service = new DynamicTableService(new InterleaveRepo(async () => {
+      await seeder.updateTableData(ctx, row.id, { data: moved } as never);
+      await seeder.createTableData(ctx, t.id, { data: slot } as never);
+    }), new DynamicTablePolicy());
+    await expect(service.updateTableData(ctx, row.id, { data: slot } as never)).rejects.toBeInstanceOf(ValidationError);
+
+    const rows = await prisma.dynamicTableData.findMany({ where: { dynamicTableId: t.id } });
+    expect(rows.filter((r) => (r.data as Record<string, unknown>)?.startAt === TARGET_START)).toHaveLength(1);
   }, 30000);
 });

@@ -52,22 +52,44 @@ function failureFields(url: string, payload: AlertPayload, error: unknown): Reco
   };
 }
 
+export const ALERT_SOURCES = [
+  'accounting_sync_reconcile',
+  'sped_ecd',
+  'sped_ecf',
+  'data_exchange_export',
+  // Nó OBS, item 10: the 5 schedulers that only logged their failure, and the process itself.
+  'dfe_poll',
+  'collection_charge_poll',
+  'mp_release_report',
+  'legal_params_recalc',
+  'ptax_rate',
+  'process',
+  // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9 (caminho 2).
+  'vec_orphan_sweep',
+  // EFX F-19.1: passo da purga LGPD que falhou (os outros seguem no mesmo ciclo).
+  'purge_deleted_records',
+  // EFX F-18.2: a varredura de job de exportação preso em PROCESSING.
+  'data_exchange_stale_sweep',
+  // CANCELLING PR-0 (0.9): pendência de cancelamento/estorno que não se resolve sozinha (BLOCKED determinístico) — o job de re-drive (PR-2) usa a mesma origem.
+  'subledger_redrive',
+  // BE-INCR-ESCALA-BASE item 41: job diário de feriados da escala.
+  'scheduling_holiday_sync',
+] as const;
+
+export const ALERT_EVENTS = [
+  'reconcile_summary',
+  'generation_failed',
+  'job_failed',
+  'uncaught_exception',
+  'blocked_permanent',
+] as const;
+
+export type AlertSource = (typeof ALERT_SOURCES)[number];
+export type AlertEvent = (typeof ALERT_EVENTS)[number];
+
 export interface AlertPayload {
-  source:
-    | 'accounting_sync_reconcile' | 'sped_ecd' | 'sped_ecf' | 'data_exchange_export'
-    // Nó OBS, item 10: the 5 schedulers that only logged their failure, and the process itself.
-    | 'dfe_poll' | 'collection_charge_poll' | 'mp_release_report' | 'legal_params_recalc' | 'ptax_rate' | 'process'
-    // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9 (caminho 2).
-    | 'vec_orphan_sweep'
-    // EFX F-19.1: passo da purga LGPD que falhou (os outros seguem no mesmo ciclo).
-    | 'purge_deleted_records'
-    // EFX F-18.2: a varredura de job de exportação preso em PROCESSING.
-    | 'data_exchange_stale_sweep'
-    // CANCELLING PR-0 (0.9): pendência de cancelamento/estorno que não se resolve sozinha (BLOCKED determinístico) — o job de re-drive (PR-2) usa a mesma origem.
-    | 'subledger_redrive'
-    // BE-INCR-ESCALA-BASE itens 41 e 46: os dois jobs diários da escala (feriado e afastamento do DP).
-    | 'scheduling_holiday_sync' | 'scheduling_hr_absence_reconcile';
-  event: 'reconcile_summary' | 'generation_failed' | 'job_failed' | 'uncaught_exception' | 'blocked_permanent';
+  source: AlertSource;
+  event: AlertEvent;
   timestamp: string; // ISO
   [key: string]: unknown; // free-form fields per trigger (failed, blocked, jobId, kind…)
 }

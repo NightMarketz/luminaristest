@@ -1,4 +1,4 @@
-import './config/env';
+import { allowedOrigin, releaseTag as readReleaseTag, vectorDbPath as readVectorDbPath } from './config/env';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -39,7 +39,7 @@ export function createApp(): express.Express {
   // Middleware
   app.use(helmet());
   // CORS restricted to the frontend origin (R21) — never open cors() in production.
-  app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:3000', credentials: true }));
+  app.use(cors({ origin: allowedOrigin(), credentials: true }));
   app.use(compression());
   // Nó OBS, item 2: opens the per-request context (requestId/route; userId after auth) that every log
   // line carries — before httpTiming so the timing line has the id too.
@@ -78,7 +78,7 @@ export function createApp(): express.Express {
   // Serve static OpenAPI if present
   app.use('/api/docs/static', express.static(path.join(process.cwd(), 'public')));
 
-  const releaseTag = process.env.APP_RELEASE || process.env.RELEASE_TAG || 'dev';
+  const releaseTag = readReleaseTag();
 
   // Liveness probe (Sprint 5 / SRE): processo vivo, sem I/O externo.
   app.get('/health/live', (_req, res) => {
@@ -103,7 +103,7 @@ export function createApp(): express.Express {
     }
 
     // Vector store path check (RAG-PR-A)
-    const vectorDbPath = process.env.VECTOR_DB_PATH;
+    const vectorDbPath = readVectorDbPath();
     if (!vectorDbPath) {
       checks.vectors = 'not_configured';
     } else {

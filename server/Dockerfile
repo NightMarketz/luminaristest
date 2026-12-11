@@ -28,7 +28,7 @@ RUN npm run build -w luminaris-server \
 FROM node:24-slim AS runner
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data /app/storage/attachments /app/logs/access \
+    && mkdir -p /data /app/storage/attachments /app/logs/access /app/logs/errors \
     && chown -R node:node /data /app
 
 WORKDIR /app
@@ -47,6 +47,8 @@ COPY --from=builder --chown=node:node /app/server/prisma/schema.prisma ./prisma/
 COPY --from=builder --chown=node:node /app/server/prisma/migrations ./prisma/migrations
 COPY --chown=node:node scripts/migrate-deploy.mjs ./scripts/migrate-deploy.mjs
 ENV LUMINARIS_SERVER_DIR=/app
+# Leitor do registro de erros (`npm run logs:errors`), para consultar de dentro do contêiner.
+COPY --chown=node:node server/scripts/read-error-log.mjs ./scripts/read-error-log.mjs
 
 EXPOSE 3001
 

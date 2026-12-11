@@ -321,10 +321,12 @@ function gateTargetExists(gate, govDir) {
   if (!t) return false;
   if (gate.type === 'command') return t.trim().length > 0; // comando: presença basta no check estrutural
   if (gate.type === 'review') {
-    // "skill-audit/Gx" → Gx documentado aqui; "outro/qualquer" → aceito (gate nomeado rastreável)
+    // "skill-audit/Gx" → Gx documentado aqui; "<skill>/<ID>" → ID governado no governance.md da skill citada
     const m = t.match(/^skill-audit\/(G\d+|P\d+)$/);
     if (m) return auditGates().has(m[1]);
-    return /\//.test(t); // gate nomeado namespaced
+    const [skill, id, resto] = t.split('/');
+    if (!id || resto !== undefined) return false;
+    return Object.hasOwn(normalizeGovernance(path.join(SKILLS_DIR, skill))?.rules ?? {}, id);
   }
   // static/smoke/eval → caminho em disco
   const [file, frag] = t.split('#');

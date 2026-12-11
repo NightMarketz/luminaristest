@@ -141,6 +141,15 @@ describe('item 13 — SchedulesPlugin em schedules', () => {
     expect(await codeOf(create(A, 'schedules', { employeeId: s.employeeId, ...week() }))).toBe('OK');
   });
 
+  it('vigência com hora do dia é recusada, para o padrão não sumir da checagem de sobreposição', async () => {
+    const s = await seedOwner(A);
+    const a = await create(A, 'schedules', { employeeId: s.employeeId, unitId: s.unitId, ...week() });
+    await create(A, 'scheduleShifts', shift(a.id, 1, 540, 480));
+    expect(await codeOf(update(A, a.id, { validFrom: '2026-01-01T12:00:00Z' }))).toBe('VALIDATION_ERROR');
+    const b = await create(A, 'schedules', { employeeId: s.employeeId, unitId: s.unit2Id, ...week() });
+    expect(await codeOf(create(A, 'scheduleShifts', shift(b.id, 1, 540, 480)))).toBe('SCHEDULE_OVERLAP');
+  });
+
   it('item 7 contra os padrões vivos: a mesma pessoa em duas unidades no mesmo horário → SCHEDULE_OVERLAP', async () => {
     const s = await seedOwner(A);
     const a = await create(A, 'schedules', { employeeId: s.employeeId, unitId: s.unitId, ...week() });

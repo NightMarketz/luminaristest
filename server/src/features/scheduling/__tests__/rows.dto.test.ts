@@ -1,5 +1,5 @@
 import { resourceSchema, scheduleExceptionSchema, scheduleSchema, scheduleShiftSchema } from '../dtos/rows';
-import { validExceptionRows } from '../models/rows';
+import { dayAsWritten, validExceptionRows } from '../models/rows';
 
 /** BE-INCR-ESCALA-BASE item 1 — cada `superRefine` tem um caso que passa e um que falha. */
 describe('scheduling dtos/rows (item 1)', () => {
@@ -88,5 +88,17 @@ describe('scheduling dtos/rows (item 1)', () => {
     const r = resourceSchema.parse({ name: 'Sala 1', kind: 'room' });
     expect(r.isActive).toBe(true);
     expect(resourceSchema.safeParse({ name: '', kind: 'room' }).success).toBe(false);
+  });
+});
+
+describe('dayAsWritten', () => {
+  it('Date e texto seguem a mesma regra: só a meia-noite UTC vira dia; hora quebrada passa adiante', () => {
+    expect(dayAsWritten('2026-01-01T00:00:00Z')).toBe('2026-01-01');
+    expect(dayAsWritten(new Date('2026-01-01T00:00:00Z'))).toBe('2026-01-01');
+    expect(dayAsWritten('2026-01-01T12:00:00Z')).toBe('2026-01-01T12:00:00Z');
+    const noon = new Date('2026-01-01T12:00:00Z');
+    expect(dayAsWritten(noon)).toBe(noon);
+    const invalid = new Date('x');
+    expect(dayAsWritten(invalid)).toBe(invalid);
   });
 });
