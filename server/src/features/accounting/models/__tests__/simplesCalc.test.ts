@@ -394,26 +394,31 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 3 — o fim do ISS no teto ausente vem d
   });
 });
 
-describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 em diante (F-196-1 a; fecha L-20261125-195439-09b7)', () => {
+describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 em diante (F-196-1 b; fecha L-20261125-195439-09b7)', () => {
   // RBT12 R$ 4.500.000,00 (R$ 375 mil/mês), PA de R$ 375 mil, sublimite não excedido. Anexo III 2027: 6ª = 18,50%; ISS pela 5ª
-  // = 6,0997% → teto 5%, excesso 1,0997 p.p. aos federais pela repartição da 6ª; IBS pela 5ª = 0,0310% (peso 0 no excesso).
+  // = 6,0997% → teto 5%, excesso 1,0997 p.p. aos federais e ao IBS na proporção do percentual efetivo de cada um (F-196-1 b,
+  // dono, chat, 28/11/2026, questionário; substitui o (a) de 26/11). IBS pela 5ª = 0,0310% → 0,0328% com a parte dele.
+  // Valores: aritmética exata sobre os Anexos III/IV da Res. CGSN 196 (fontes-oficiais), conferida fora do código; não é
+  // oráculo (assumido com lastro; PEDIDO-CONTADOR-2026-11-28-SIMPLES-ASSUMIDOS.md item 2).
   const comAnexo = (linhas: typeof LINHAS, anexo: string) =>
     linhas.map((l) => (l.id === 'sn1-enq-servico-060101' ? { ...l, valorJson: JSON.stringify({ anexo, fatorR: false, semIss: false }) } : l));
   const pa = (comp: string) => base(comp, { historico: historico(comp, 37_500_000), atividades: [servico(37_500_000)] });
 
-  it('Anexo III, 2027-01: IBS 0,0310% (não muda), federais com o excesso pela repartição da 6ª', () => {
+  it('Anexo III, 2027-01: IBS 0,0310% → 0,0328%, o excesso vai a federais e IBS pelo percentual efetivo; o total não muda', () => {
     const r = apurar(pa('2027-01'), comAnexo(LINHAS, 'III'));
     const a = r.atividades[0];
     expect([a.faixa, a.aliquotaEfetiva]).toEqual([6, '18.5000']);
-    expect(a.tributos).toEqual({ IRPJ: 2_579_073, CSLL: 1_105_422, CBS: 1_417_792, CPP: 2_247_593, ISS: 1_875_000, IBS: 11_608 });
+    expect(a.tributos).toEqual({ IRPJ: 2_578_832, CSLL: 1_105_318, CBS: 1_417_659, CPP: 2_247_383, ISS: 1_875_000, IBS: 12_296 });
+    expect(a.percentuais.IBS).toBe('0.0328');
     expect(r.totalCalculadoCents).toBe(9_236_488);
   });
 
-  it('Anexo IV, 2027-01: IBS 0,0430% (não muda), federais com o excesso pela repartição da 6ª', () => {
+  it('Anexo IV, 2027-01: IBS 0,0430% → 0,0494%, o excesso vai a federais e IBS pelo percentual efetivo; o total não muda', () => {
     const r = apurar(pa('2027-01'), comAnexo(LINHAS, 'IV'));
     const a = r.atividades[0];
     expect([a.faixa, a.aliquotaEfetiva]).toEqual([6, '14.5000']);
-    expect(a.tributos).toEqual({ IRPJ: 3_356_822, CSLL: 1_349_353, CBS: 1_543_725, ISS: 1_875_000, IBS: 16_124 });
+    expect(a.tributos).toEqual({ IRPJ: 3_355_531, CSLL: 1_348_835, CBS: 1_543_132, ISS: 1_875_000, IBS: 18_526 });
+    expect(a.percentuais.IBS).toBe('0.0494');
     expect(r.totalCalculadoCents).toBe(8_141_024);
   });
 
@@ -423,7 +428,8 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
   });
 
   it('o gatilho é a linha (transfereAIbs), não a janela do RBT12: com IBS na repartição da 6ª, só recebe excesso se a linha manda; o total não muda', () => {
-    // Repartição SINTÉTICA da 6ª do Anexo III de 2027 com 1% de IBS: o peso dele no excesso é o da repartição (F-196-1 a).
+    // Repartição SINTÉTICA da 6ª do Anexo III de 2027 com 1% de IBS: com a linha mandando, o IBS recebe parte do excesso
+    // pelo percentual efetivo dele (F-196-1 b); sem a linha, nada.
     const comIbs6 = LINHAS.map((l) =>
       l.id === 'sn1-rep-iii-2027-01-01-f6' ? { ...l, valorJson: JSON.stringify({ IRPJ: 3409, CSLL: 1504, CBS: 1929, CPP: 3058, IBS: 100 }) } : l,
     );
@@ -435,7 +441,7 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
     const nao = apurar(pa('2027-01'), comTeto(false));
     const sim = apurar(pa('2027-01'), comTeto(true));
     expect(nao.atividades[0].tributos.IBS).toBe(11_608); // só a parcela pela 5ª
-    expect(sim.atividades[0].tributos.IBS).toBeGreaterThan(11_608); // + excesso × 1/100 da repartição
+    expect(sim.atividades[0].tributos.IBS).toBeGreaterThan(11_608); // + excesso × peso do IBS no percentual efetivo
     expect(sim.totalCalculadoCents).toBe(nao.totalCalculadoCents);
   });
 });
