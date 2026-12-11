@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { configuracao, rodar, travasBaratas, travaClasse, resumoMarkdown, TETO_DIA, TETO_EXECUCAO } from './merge-listener.mjs';
+import { configuracao, rodar, travasBaratas, travaClasse, travaFila, resumoMarkdown, TETO_DIA, TETO_EXECUCAO } from './merge-listener.mjs';
 
 const pr = (n, extra = {}) => ({
   number: n, title: `feat: ${n}`, body: '', isDraft: false, baseRefName: 'main', headRefName: `ramo-${n}`,
@@ -9,11 +9,21 @@ const pr = (n, extra = {}) => ({
   author: { login: 'web3br1', is_bot: false }, labels: [], ...extra,
 });
 
+const commit = (oid) => ({ __typename: 'PullRequestCommit', commit: { oid } });
+const forcado = (oid) => ({ __typename: 'HeadRefForcePushedEvent', afterCommit: { oid } });
+const saiu = (reason) => ({ __typename: 'RemovedFromMergeQueueEvent', reason });
+
 // gh falso: devolve a lista de abertos, a contagem do dia e guarda toda chamada de escrita.
-function ambiente({ abertos, mergedHoje = 0, rotuladosAbertos = 0, falhaMerge = new Set() }) {
+function ambiente({ abertos, mergedHoje = 0, rotuladosAbertos = 0, falhaMerge = new Set(), historico = {} }) {
   const chamadas = [];
   const gh = (args) => {
     chamadas.push(args);
+    if (args[0] === 'api' && args[1] === 'graphql') {
+      const n = Number(args.find((a) => a.startsWith('n=')).slice(2));
+      const nodes = historico[n] ?? [commit(`sha${n}`)];
+      if (nodes instanceof Error) throw nodes;
+      return JSON.stringify({ data: { repository: { pullRequest: { timelineItems: { nodes } } } } });
+    }
     if (args[0] === 'pr' && args[1] === 'list' && args.includes('--label')) {
       return JSON.stringify(Array.from({ length: args.includes('merged') ? mergedHoje : rotuladosAbertos }, (_, i) => ({ number: i })));
     }
@@ -145,8 +155,36 @@ test('8: o workflow não faz checkout nem executa o ramo do PR, e está inerte s
   assert.match(codigo, /if: \$\{\{ vars\.MERGE_LISTENER_ON == 'true' \}\}/);
   assert.match(codigo, /workflow_run:/);
   assert.match(codigo, /cancel-in-progress: false/);
-  assert.match(codigo, /secrets\.MERGE_LISTENER_TOKEN/);
+  assert.match(codigo, /GH_TOKEN: \$\{\{ secrets\.MERGE_LISTENER_TOKEN \|\| secrets\.GITHUB_TOKEN \}\}/);
+  assert.match(codigo, /MERGE_LISTENER_CREDENCIAL_PROPRIA: \$\{\{ secrets\.MERGE_LISTENER_TOKEN != '' \}\}/);
   assert.doesNotMatch(codigo, /: write/);
+});
+
+test('9: commit que já saiu da fila não volta sozinho; commit novo volta', () => {
+  const casos = [
+    [[commit('sha60'), saiu('timeout')], false],
+    [[commit('sha60'), saiu('timeout'), commit('outro')], false], // o novo não é a ponta atual
+    [[commit('velho'), saiu('failed'), commit('sha60')], true],
+    [[commit('velho'), saiu('manual'), forcado('sha60')], true],
+    [[commit('sha60'), saiu('failed'), forcado('sha60'), saiu('manual')], false], // vale a última saída
+  ];
+  for (const [nodes, entra] of casos) {
+    const e = ambiente({ abertos: [pr(60)], historico: { 60: nodes } });
+    rodar({ cfg: ligado, gh: e.gh, classificar: verde, registrar: e.registrar });
+    assert.equal(merges(e.chamadas).length, entra ? 1 : 0);
+    assert.equal(escritas(e.chamadas).length > 0, entra);
+    assert.equal(e.registros.at(-1).trava, entra ? undefined : 'fila');
+  }
+  assert.match(travaFila([commit('a'), saiu('timeout')], 'a').motivo, /timeout/);
+});
+
+test('9b: histórico ilegível recusa só aquele PR (em dúvida, não merge)', () => {
+  const e = ambiente({ abertos: [pr(61), pr(62)], historico: { 61: new Error('api fora') } });
+  rodar({ cfg: ligado, gh: e.gh, classificar: verde, registrar: e.registrar });
+  assert.deepEqual(merges(e.chamadas).map((a) => a[2]), ['62']);
+  const r = e.registros.find((x) => x.pr === 61);
+  assert.deepEqual([r.acao, r.trava], ['recusou', 'fila']);
+  assert.match(r.motivo, /api fora/);
 });
 
 test('travaClasse e resumoMarkdown', () => {

@@ -266,7 +266,7 @@ existe na `main` depois dele).
 - **Registro.** Cada decisão vira uma linha em job summary e no artefato `merge-listener-<run>` (30 dias). O ledger de
   `<git-common-dir>/turno/` não existe no runner.
 - **Interruptor.** Variável de repositório `MERGE_LISTENER_ON` (só `true` liga) e `MERGE_LISTENER_DRY_RUN` (só `false` merge de
-  verdade). Desligar: `gh variable set MERGE_LISTENER_ON --body false`.
+  verdade). Desligar: `gh variable set MERGE_LISTENER_ON --body false`. Credencial própria e a trava `fila` (10/12): `docs/adr/PRE-ADR-LISTENER-MERGE-VERDE.md` §5.2.
 - **Ligado direto, sem os 7 dias de dry-run.** O dono mandou ligar as duas variáveis (F-LMV-6, alternativa de ligar direto, em
   vez da recomendação do agente). A primeira execução real é a prova de que o token do Actions enfileira na queue (**não
   testado antes**).

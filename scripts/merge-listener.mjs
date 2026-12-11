@@ -5,7 +5,8 @@
 //
 // Para cada PR aberto, aplica as travas na ordem abaixo; a primeira que falha encerra e é registrada. O PR que passa em
 // todas é ENFILEIRADO na merge queue da main (`gh pr merge --squash --match-head-commit <sha>`); quem serializa, retesta
-// e faz o squash é a queue. O script nunca resolve conflito, nunca refaz tentativa e nunca executa código do PR.
+// e faz o squash é a queue. O script nunca resolve conflito, nunca devolve à fila um commit que já saiu dela e nunca
+// executa código do PR.
 //
 // Ligado só com `MERGE_LISTENER_ON=true`. Mesmo ligado, `MERGE_LISTENER_DRY_RUN` vale `true` a menos que seja `false`:
 // em dry-run decide e registra, sem rotular nem mergear (F-LMV-6). Sem as duas variáveis o script sai sem fazer nada.
@@ -66,6 +67,39 @@ export function travaClasse(classe) {
   return { trava: 'classe', motivo };
 }
 
+// Commit que já saiu da fila (timeout, CI vermelho ou retirada à mão) não volta sozinho: seria o mesmo pedido a cada
+// execução, gastando CI e desfazendo a retirada. `nos` é a linha do tempo do PR, em ordem. Sem achar o commit atual
+// depois da saída, recusa. Limite aceito: commit feito antes da saída e enviado depois também é recusado.
+export function travaFila(nos, sha) {
+  const saida = nos.findLastIndex((x) => x.__typename === 'RemovedFromMergeQueueEvent');
+  if (saida < 0) return null;
+  const chegada = nos.findLastIndex((x) => (x.commit ?? x.afterCommit)?.oid === sha);
+  if (chegada > saida) return null;
+  const motivo = `este commit já saiu da fila (${nos[saida].reason ?? 'sem motivo'}); só volta com commit novo ou à mão`;
+  return { trava: 'fila', motivo };
+}
+
+const CONSULTA_FILA = `query($owner: String!, $name: String!, $n: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $n) {
+      timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
+        nodes {
+          __typename
+          ... on PullRequestCommit { commit { oid } }
+          ... on HeadRefForcePushedEvent { afterCommit { oid } }
+          ... on RemovedFromMergeQueueEvent { reason }
+        }
+      }
+    }
+  }
+}`;
+
+export function historicoDaFila(gh, n) {
+  const vars = ['-F', 'owner={owner}', '-F', 'name={repo}', '-F', `n=${n}`];
+  const resposta = JSON.parse(gh(['api', 'graphql', '-f', `query=${CONSULTA_FILA}`, ...vars]));
+  return resposta.data.repository.pullRequest.timelineItems.nodes;
+}
+
 export function dataUTC(d) {
   return d.toISOString().slice(0, 10);
 }
@@ -109,6 +143,14 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
     }
     const naoVerde = travaClasse(classe);
     if (naoVerde) { reg({ ...base, acao: 'recusou', ...naoVerde }); continue; }
+    let saiu;
+    try {
+      saiu = travaFila(historicoDaFila(gh, pr.number), pr.headRefOid);
+    } catch (e) {
+      reg({ ...base, acao: 'recusou', trava: 'fila', motivo: `histórico da fila ilegível: ${primeiraLinha(e)}` });
+      continue;
+    }
+    if (saiu) { reg({ ...base, acao: 'recusou', ...saiu }); continue; }
     if (cfg.dryRun) {
       feitos += 1;
       reg({ ...base, acao: 'dry-run', motivo: 'enfileiraria' });
