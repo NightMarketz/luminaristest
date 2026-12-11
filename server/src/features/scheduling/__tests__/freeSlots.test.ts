@@ -14,9 +14,16 @@ describe('freeSlots (item 6)', () => {
     expect(starts).toEqual(['09:00', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00', '11:15', '13:00', '13:15']);
   });
 
-  it('início fora da grade começa no próximo passo', () => {
+  it('conta do início da faixa, também fora da hora redonda', () => {
     const slots = freeSlots([{ start: t(9, 10), end: t(10, 30) }], [], 30, 15);
-    expect(slots.map((s) => new Date(s.start).toISOString().slice(11, 16))).toEqual(['09:15', '09:30', '09:45', '10:00']);
+    expect(slots.map((s) => new Date(s.start).toISOString().slice(11, 16))).toEqual(['09:10', '09:25', '09:40', '09:55']);
+  });
+
+  it.each([
+    ['São Paulo 10:00–11:30, duração 90, passo 45', t(13), t(14, 30), 90, 45],
+    ['São Paulo 09:00–10:00, duração 60, passo 50', t(12), t(13), 60, 50],
+  ])('serviço que ocupa o turno inteiro cabe nele: %s', (_nome, start, end, dur, step) => {
+    expect(freeSlots([{ start, end }], [], dur, step)).toEqual([{ start, end }]);
   });
 
   it('propriedade: todo slot passa no isCovered e não toca em busy', () => {
@@ -29,7 +36,8 @@ describe('freeSlots (item 6)', () => {
         for (const s of freeSlots(available, busy, dur15 * 15, step15 * 5)) {
           expect(isCovered(available, s)).toBe(true);
           expect(busy.some((b) => s.start < b.end && b.start < s.end)).toBe(false);
-          expect(s.start % (step15 * 5 * M)).toBe(0);
+          const faixa = available.find((a) => isCovered([a], s))!;
+          expect((s.start - faixa.start) % (step15 * 5 * M)).toBe(0);
         }
       }),
     );

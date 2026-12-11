@@ -73,7 +73,7 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
 5. `isCovered(available, appointment)`: o agendamento cabe inteiro numa só faixa disponível. Teste das bordas: início igual
    ao início do turno, fim igual ao fim do turno, um minuto além do turno. [F-ESC-5]
 6. `freeSlots(available, busy, durationMinutes, stepMinutes)`: inícios possíveis alinhados ao passo, sem sobrepor `busy`.
-   Teste: passo 15, duração 45, ocupado no meio do turno. Propriedade: todo slot devolvido passa no `isCovered` e não toca
+   O passo conta do início de cada faixa disponível, não da hora cheia. Teste: passo 15, duração 45, ocupado no meio do turno. Propriedade: todo slot devolvido passa no `isCovered` e não toca
    em `busy`.
 7. Validação da escala de **uma** pessoa (`assertNoOverlappingShifts`): turnos do mesmo padrão não se sobrepõem, inclusive
    o que passa da meia-noite contra o primeiro do dia seguinte; dois padrões da mesma pessoa não se sobrepõem no tempo,

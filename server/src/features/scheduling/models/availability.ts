@@ -146,8 +146,8 @@ function overlaps(a: Interval, b: Interval): boolean {
 }
 
 /**
- * Item 6 — inícios possíveis alinhados ao passo (grade de `stepMinutes` contada da época, que no fuso de hora cheia é a
- * grade local), com a duração inteira dentro de uma faixa disponível e sem tocar em `busy`.
+ * Item 6 — inícios possíveis de `stepMinutes` em `stepMinutes`, contados do início de cada faixa disponível, com a duração
+ * inteira dentro da faixa e sem tocar em `busy`. Quem recorta a faixa por um intervalo de busca desloca a contagem.
  */
 export function freeSlots(available: Interval[], busy: Interval[], durationMinutes: number, stepMinutes: number): Interval[] {
   const step = stepMinutes * MINUTE_MS;
@@ -155,7 +155,7 @@ export function freeSlots(available: Interval[], busy: Interval[], durationMinut
   if (step <= 0 || dur <= 0) return [];
   const out: Interval[] = [];
   for (const a of mergeIntervals(available)) {
-    for (let s = Math.ceil(a.start / step) * step; s + dur <= a.end; s += step) {
+    for (let s = a.start; s + dur <= a.end; s += step) {
       const slot = { start: s, end: s + dur };
       if (!busy.some((b) => overlaps(slot, b))) out.push(slot);
     }

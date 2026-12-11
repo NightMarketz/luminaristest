@@ -34,7 +34,13 @@ export async function placeAutoAppointment(
     .filter((b) => isFinite(b.start) && isFinite(b.end));
   if (isCovered(available, i.proposed) && !busy.some((b) => overlaps(b, i.proposed))) return { slot: i.proposed, override: false };
   const durationMinutes = Math.round((i.proposed.end - i.proposed.start) / 60000);
-  const first = freeSlots(available, busy, durationMinutes, AUTO_SLOT_STEP_MINUTES)[0];
+  // `freeSlots` conta do início da faixa. Faixa recortada no proposto começa num minuto qualquer (a hora da venda): avança
+  // ao próximo quarto de hora. Faixa que começa depois é início real de turno e fica como está.
+  const step = AUTO_SLOT_STEP_MINUTES * 60000;
+  const ranges = available
+    .map((a) => (a.start > searchRange.start ? a : { start: Math.ceil(a.start / step) * step, end: a.end }))
+    .filter((a) => a.start < a.end);
+  const first = freeSlots(ranges, busy, durationMinutes, AUTO_SLOT_STEP_MINUTES)[0];
   return first ? { slot: first, override: false } : { slot: i.proposed, override: true };
 }
 
