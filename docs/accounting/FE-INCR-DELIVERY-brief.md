@@ -3,7 +3,7 @@
 > **Estado: BRIEF pronto, forks F-FE-DL-1..4 em RATIFICAÇÃO PENDENTE.** Produzido por `sessao-planejamento`
 > em 2026-09-17 contra `origin/main` **`85378005`** (#343), item 4 de `PLANO-SESSAO-2026-09-17-pontas-nao-codigo.md`
 > (Fork F-PS-1 → a). Não contém código de aplicação. **Implementação exige "executa" próprio do dono** (ORCH-006).
-> **Registra como contrato — não como surpresa — a quebra avisada em `BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-plan.md`
+> **Registra como contrato — não como surpresa — a quebra avisada em `BE-INCR-CONTADOR-PACKAGE-EXTENDED-execution-record.md`
 > §5.1:** `manifest.files[].kind` é `ExportKind` (`'EXPORT_SPED_ECD' | 'EXPORT_SPED_ECF' | …`), **nunca** `'ECD'|'ECF'`.
 
 ## Cabeçalho

@@ -62,6 +62,34 @@ que citava o antigo precisa ser reconferido.
 | portaria-sre-94-2025 | Simples — perfumaria/higiene SAI da ST em SP a partir de 01/04/2026 (arts. 1o e 4o) | Portaria SRE 94/2025 (SP) | `Portaria-SRE-94-2025-SP.html` | 148.094 | `68c1b46cafca` |
 | res-cgsn-196-2026-anexos | Simples — Anexos I a V da Res. CGSN 140 na redação da Res. CGSN 196/2026 (art. 3º), 2027 em diante; paridade com a semente (BE-INCR-SIMPLES-CGSN-196 item 4) | transcrição dos anexos 87477–87481 do ato 154694 (RFB, visão multivigente, baixados em 25/11/2026 no dossiê `pesquisas-legais/dp-tabelas-irrf-das-sst` D11–D15; gerada por `scripts/gen-simples-anexos.mjs --transcrever-196`) | `TRANSCRICAO-SIMPLES-ANEXOS-RES-CGSN-196-2026-11-25.txt` | 33.948 | `cb3e6b089199` |
 
+## Texto versionado nesta pasta
+
+Os únicos arquivos desta pasta que vão para o git, além deste manifesto e do `LEIA-ME.md`. Cada um com a fonte (o `id`
+da tabela acima ou a URL oficial) e a data em que o texto foi lido. A versão do arquivo é a do git (`git log -- <arquivo>`).
+A matriz de achados (`docs/plano/decisoes/D-2026-11-27-MATRIZ-DE-ACHADOS.md`, RF-11 e onda 2b) só aceita norma como
+referência lida quando o arquivo citado está **nesta tabela**: arquivo novo na pasta entra aqui no mesmo commit.
+
+| arquivo | o que é | fonte | data |
+|---|---|---|---|
+| `IN-RFB-1700-2017.txt` | texto extraído da IN RFB 1.700/2017 multivigente (**defasado**: ver a errata de `in-1700-2017` acima) | `in-1700-2017` | 2026-09-10 |
+| `IN-RFB-2003-2021-ECD.txt` | texto extraído da IN RFB 2.003/2021 multivigente | `in-2003-2021` | 2026-09-10 |
+| `IN-RFB-2004-2021-ECF.txt` | texto extraído da IN RFB 2.004/2021 multivigente | `in-2004-2021` | 2026-09-10 |
+| `Res-CGSN-140-2018.txt` | texto extraído da Res. CGSN 140/2018 multivigente | `res-cgsn-140-2018` | 2026-09-29 |
+| `TABELA-4310-EFD-CONTRIBUICOES-v1.25.txt` | Tabela 4.3.10 da EFD-Contribuições v1.25, texto do `.doc` (extração com perda: ver `tabela-4310-efd` abaixo) | `tabela-4310-efd` | 2026-09-27 |
+| `TRANSCRICAO-IT2025002-v170-tabelas-IBSCBS-2026-10-27.md` | IT 2025.002 v1.70: CST, cClassTrib e cCredPres do IBS/CBS | Portal NF-e › Documentos › Diversos (URLs e sha256 no cabeçalho do arquivo) | 2026-10-27 |
+| `TRANSCRICAO-LC214-art10-pagamento-antecipado-2026-09-27.md` | LC 214/2025, art. 10 | `lc-214-2025` | 2026-09-27 |
+| `TRANSCRICAO-MOC70-AnexoII-DANFE-2026-10-26.md` | MOC 7.0 Anexo II (DANFE) | `moc70-anexo-ii` | 2026-10-26 |
+| `TRANSCRICAO-MOC70-NFCe-NFe-saida-2026-10-26.md` | MOC 7.0: leiaute da NF-e e da NFC-e de saída | `moc70-anexo-i`, `moc70-visao-geral` | 2026-10-26 |
+| `TRANSCRICAO-MOC70-assinatura-digital-NFe-2026-09-26.md` | MOC 7.0 e DOC-ICP-04: assinatura digital da NF-e | `moc70-visao-geral`, `moc70-anexo-i`, `doc-icp-04` | 2026-09-26 |
+| `TRANSCRICAO-MOC70-webservices-NFe-2026-10-29.md` | MOC 7.0 Visão Geral: Web Services da NF-e e da NFC-e | `moc70-visao-geral` | 2026-10-29 |
+| `TRANSCRICAO-NFCe-QRCode-contingencia-2026-10-29.md` | NFC-e: QR Code, URLs por UF e contingência (D01–D09, URLs e sha256 no cabeçalho do arquivo) | Portal NF-e | 2026-10-29 |
+| `TRANSCRICAO-NFSe-API-Sefin-ADN-2026-10-13.md` | NFS-e nacional: API da Sefin Nacional e do ADN, ordem do XSD 1.01 | `nfse-manual-emissor`, `nfse-manual-adn`, `nfse-xsd` | 2026-10-13 |
+| `TRANSCRICAO-NFSe-infNFSe-E0010-evento-v1.01-2026-09-27.md` | NFS-e: `infNFSe`, série da DPS, evento de cancelamento | `nfse-anexo-i`, `nfse-anexo-ii`, `nfse-xsd` | 2026-09-27 |
+| `TRANSCRICAO-NT2025002-v152-UB-2026-10-26.md` | NT 2025.002-RTC v1.52, grupo UB | `nfe-nt-2025-002-v152` | 2026-10-26 |
+| `TRANSCRICAO-NT2026010-DANFE-RTC-2026-10-26.md` | NT 2026.010 v1.00, DANFE da reforma | `nt-2026-010-v100` | 2026-10-26 |
+| `TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt` | Anexos da LC 123/2006 e da LC 214/2025 (Simples) | `lc-123-2006`, `lc-214-2025` | 2026-10-07 |
+| `TRANSCRICAO-monofasico-bebidas-combustiveis-2026-09-25.md` | monofásico: bebidas frias e combustíveis | `lei-13097-2015`, `lei-9718-1998`, `tabela-4310-efd` | 2026-09-25 |
+
 ## URLs de origem
 
 - **in-1700-2017** — <https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/81268/visao/multivigente>
@@ -197,3 +225,10 @@ acrescentadas a mao com o sha do disco (o script reescreve o manifesto so com a 
 **28/11/2026** — lacunas `L-20261125-195439-09b7` (teto do ISS na 6ª faixa) e `L-20261127-075358-b535` (RBT12 do mês sem receita), dono no chat: *"O texto da norma precisa estar em fontes-oficiais/ com fonte e data; sem isso a prova é suspeita."* Acervo `ctresb/leis` conferido antes (`gh api repos/ctresb/leis/git/trees/main:reguladores/rfb/2026` e `…/2018`): sem `rfb-sijut-154694` (Res. CGSN 196, DOU de 24/11/2026) e sem `rfb-sijut-92278` (Res. CGSN 140). Fonte oficial: API do Normas RFB, por `node scripts/baixar-fontes-oficiais.mjs --so=<id>` (o script reescreve o manifesto só com a entrada; linhas acrescentadas à mão com o mesmo sha256):
 - **res-cgsn-196-2026** (nova) — <https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/visao/multivigente> — `Res-CGSN-196-2026.json`, 177.986 bytes, sha256 `526ea525c4e2089c1979500b9c07665bc960ecc9b5fe905ef7a1662b129089f1`; texto em `Res-CGSN-196-2026.txt` (versionado, sha256 `bf28560197104a1270073c42c505d48b2b6d628ecf1911bb5eca9f412fee641a`). Vigência conferida no art. 8º: art. 2º (art. 21 III, "entre os tributos federais e o IBS correspondentes à mesma faixa") e art. 3º (Anexos I a V) produzem efeitos a partir de 01/01/2027. Anexos III e IV (`…/anexo/87479`, sha256 `6f69ff8f9ad4…`; `…/anexo/87480`, sha256 `f43abf935606…`, iguais aos D13/D14 de `pesquisas-legais/dp-tabelas-irrf-das-sst`, de 25/11) extraídos em `Res-CGSN-196-2026-Anexos-III-IV.txt` (sha256 `4429615d9acde62cac4a596c8aa50be2f369a5ccd9015bbf0525dbe73da2b67e`), com a nota (*) de cada tabela.
 - **res-cgsn-140-2018** (rebaixada com `--forcar`) — <https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/visao/multivigente> — `Res-CGSN-140-2018.json`, 1.834.594 bytes, sha256 `6b6ecac81cbeab665ed275578e5d0c402235cfb96e09b203466fc00529420a03` (era `8d9b024965c1…`: documento novo na mesma URL). O `.txt` (sha256 `da817096e61de98bb22b2fb80005b2acb94970452674970730fb4b01eaff09ae`) mostra a reedição como diff (Res. CGSN 191/196 já compiladas no texto em vigor). Art. 22 § 1º sem alteração: "a receita bruta total acumulada auferida nos 12 (doze) meses anteriores ao do período de apuração" (b535).
+
+**01/12/2026** — BRIEF `FE-INCR-NFCE` (leiaute do DANFE NFC-e), dono no chat: *"Sim, pode baixar"*. Um arquivo, rebaixado do
+Portal da NF-e com cookie de sessão; o PDF não ficou no repositório.
+- **manual-danfe-nfce-v60** — <https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=k/IuuaW4YiY=> — Manual de
+  Padrões Técnicos do DANFE NFC-e e QR Code v6.0 (março/2025), 40 pp., 1.887.904 bytes, sha256
+  `bf906cc212f1edd19b1df7d1cdf4fbf5e73c3fec77567b6e69fa74453c95db5e` (**igual** ao D01 da transcrição de 29/10).
+  §§2–3 transcritos em `TRANSCRICAO-DANFE-NFCe-leiaute-2026-12-01.md`.

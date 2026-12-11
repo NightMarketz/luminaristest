@@ -1,4 +1,12 @@
+---
+tipo: "registro"
+natureza: "perguntas ao dono"
+titulo: "Questionário do dono — F5 PR-3 (relatório de liberações do MP + F7), 10/10/2026"
+---
 # Questionário do dono — F5 PR-3 (relatório de liberações do MP + F7), 10/10/2026
+
+> 📎 **REGISTRO DE PERGUNTAS AO DONO — NÃO É PLANO** (classificado em 2026-12-02). Perguntas feitas ao dono em 10/10 sobre o F5 PR-3 (relatório de liberações do MP + F7). As respostas vivem em [[D-2026-10-10-F5-PR3-FORKS]] e [[D-2026-10-10-F5-PR3-REVIEW-FIXES]].
+> O plano único é `docs/plano/` ([[README]]); o estado manda no frontmatter do nó.
 
 O agente de execução parou antes de escrever código. Ao conferir o BRIEF com o código, achou lacunas que afetam quase todos os itens P3-*.
 A branch `claude/f5-pr3-relatorio` já está preparada, só no local, com os merges do #608 e do PR-2. Retorno completo: `.claude/retornos/f5-pr3.md` (worktree `agent-a620023cd52617d51`).

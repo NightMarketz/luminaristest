@@ -51,7 +51,7 @@ Itens afetados: 2, 7 e 23, §5.4, §6 (F-RET-16) e §8.
 
 > **Pedido do dono** (chat, 2026-10-28): *"Faz o fold dos achados da fila de pesquisa de 27/10 (blocos 1 a 6) no vault e
 > nos BRIEFs, junto com os 7 dossiês, num PR sem merge."* Escopo: este BRIEF e a nota do nó. **Só fato de fonte oficial:
-> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: [[PESQUISA-FILA-2026-10-27]].
+> nenhum fork é ratificado, e não é `executa`.** Resumo da fila: saiu do vault (`docs/plano/REMOVIDOS-2026-12-02.md`); o dossiê em `pesquisas-legais/fila-2026-10-27-*` tem o detalhe.
 
 1. **P-RET-6: código 116201.** Com a DCTFWeb, a retenção do art. 31 da Lei 8.212 sai com o código de receita **116201**, o
    mesmo para 11% e 3,5%; o adicional de retenção (aposentadoria especial, IN 2.110 art. 131) sai com **114106**. A Reinf

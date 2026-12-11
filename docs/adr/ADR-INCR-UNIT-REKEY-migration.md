@@ -47,7 +47,7 @@
     `accounting-scope-foundation-no-multicompany`.
 - **Nós vizinhos:** I1 (onboarding cria a 1ª linha de `units` — mesmo shape de linha), **I6**
   (`resolveAccountingScope` passa a validar `unitId` contra `units`; depende de I1b — plano em grafo
-  `docs/accounting/ONBOARDING-WIZARD-plano-grafo-brief.md:95`), SEED-MY / H1 / H2 (tenants
+  `docs/accounting/ONBOARDING-WIZARD-grafo-brief.md:95`), SEED-MY / H1 / H2 (tenants
   `seed-unit-*`, ver F-RK-2), B-4 (pré-condição).
 
 ---

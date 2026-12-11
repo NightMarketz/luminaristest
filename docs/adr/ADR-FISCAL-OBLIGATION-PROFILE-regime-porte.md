@@ -46,8 +46,8 @@ não conferido em fonte do corpus · **inferido** = dedução.
 | O plano já registra a tensão com o regime-alvo Lucro Real e pede "ADR de regime antes de vender a Essencial" | verificado | `destino/03…:16-17`, `destino/19-riscos-e-premissas.md:17` |
 | Simples (PGDAS-D, fator R) e MEI (DAS) são PROPOSTO; Onda 3 exige PRE-ADR | verificado | `destino/06-catalogo…:85-86`, `destino/18-caminho.md:19` |
 | Nenhum nó da fila trata regime, porte ou aplicabilidade de obrigações | verificado | `docs/plano/_INDEX.md` (fila inteira) |
-| O onboarding (I1) cria a unidade só com `{name, cnpj?, type?}`; nenhum nó I*/W* pede dado fiscal | verificado | `docs/plano/nos/I1.md:27`; `docs/accounting/ONBOARDING-WIZARD-plano-grafo-brief.md` §2 |
-| O contador mandou uma "tabela de obrigações por cliente" (item 1/10), hoje destinada só ao ADR do X7 | verificado (a triagem) | `docs/accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md:54`; `PLANO-POS-CONTADOR-2026-09-23.md:89` |
+| O onboarding (I1) cria a unidade só com `{name, cnpj?, type?}`; nenhum nó I*/W* pede dado fiscal | verificado | `docs/plano/nos/I1.md:27`; `docs/accounting/ONBOARDING-WIZARD-grafo-brief.md` §2 |
+| O contador mandou uma "tabela de obrigações por cliente" (item 1/10), hoje destinada só ao ADR do X7 | verificado (a triagem) | `docs/accounting/TRIAGEM-RESPOSTA-CONTADOR-2026-09-23.md:54`; `RACIOCINIO-ORDEM-POS-CONTADOR-2026-09-23.md:89` |
 
 ### 2.2 O código
 

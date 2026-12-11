@@ -27,6 +27,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -319,9 +320,11 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
   // Remonta o drawer aberto depois de emitir (a lista dele é lida ao montar).
   const [chargesVersion, setChargesVersion] = useState(0);
 
+  const beginReceivables = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
   const fetchReceivables = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginReceivables();
     setLoading(true);
     setError(null);
     try {
@@ -335,30 +338,37 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         q: filters.q,
         overdue: filters.overdue,
       });
+      if (!isCurrent()) return;
       setReceivables(result.receivables);
       setTotal(result.total);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, tRef, filters, page]);
+  }, [unitId, tRef, filters, page, beginReceivables]);
 
   useEffect(() => {
     void fetchReceivables();
   }, [fetchReceivables]);
+  const refetchReceivables = useLatestCallback(fetchReceivables);
 
+  const beginCounterparties = useLatestRequest();
   // Customers feed both the filter bar's counterparty select and the create modal;
   // a failed fetch must not block either — falls back to an empty list.
   const fetchCounterparties = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginCounterparties();
     try {
       const list = await counterpartiesService.listCounterparties({ unitId, type: 'CUSTOMER' });
+      if (!isCurrent()) return;
       setCounterparties(list);
     } catch {
+      if (!isCurrent()) return;
       setCounterparties([]);
     }
-  }, [unitId]);
+  }, [unitId, beginCounterparties]);
 
   useEffect(() => {
     void fetchCounterparties();
@@ -465,7 +475,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         });
       }
       setAction(null);
-      await fetchReceivables();
+      await refetchReceivables();
       onLedgerChange?.();
     } catch (err: unknown) {
       const { message, code } = resolveErrorWithCode(err, t('contasAReceber.error.action', 'Não foi possível concluir a operação.'));
@@ -606,7 +616,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         counterparties={counterparties}
         onSuccess={() => {
           setIsCreateOpen(false);
-          void fetchReceivables();
+          void refetchReceivables();
           onLedgerChange?.();
         }}
         onNavigateToPeriods={onNavigateToPeriods}
