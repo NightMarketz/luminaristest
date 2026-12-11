@@ -9,6 +9,8 @@ atualizado: "2026-12-03"
 ---
 # D-2026-11-25-BRANCH-LONGA-E-TURNOS
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §2: `integration/*` vira exceção (1 aberta, até 5 dias); PR sai da `main` e volta para ela.
+
 **Estado:** `decided` nas três frases do dono citadas acima. Os pontos marcados **(leitura do agente)** são a forma que
 o agente deu à diretriz; o dono os confirma ou corrige ao aprovar este PR no lote.
 

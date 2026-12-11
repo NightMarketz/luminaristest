@@ -14,6 +14,8 @@ REGRAS (leia na sua worktree, que parte da main; não invente régua):
 - `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`, §4.6 (PR com camada em cima). Confira que ela está na sua worktree; se não estiver, não mergeie PR com camada e relate.
 - A régua (fases 1 e 2, #1486 e #1500) está na main: a linha do `classe-risco.mjs` agora traz `lote:`. Ela não amplia o que esta rotina pode mergear.
 
+- `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §3 e §4: esta rotina continua com o robô de merge ativo e é o único caminho automático do PR `lote: sim` (área do dono), que o robô sempre recusa. Com o robô ativo (segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`), PR aprovado que saia `lote: não` é dele: não mergeie, relate.
+
 PASSOS
 1. `git fetch origin`. `T="$(git rev-parse --git-common-dir)/turno"`. Leia TODOS os `$T/dono-*.md`. Itens que contam: blocos `aprovar-merge · #N` (também os já retitulados `RESOLVIDO`, enquanto o PR estiver aberto) com uma resposta do dono que aprova mergear aquele número. Item sem resposta aprovando não conta; resposta que só marca outro número não vale para este. Se o dono escreveu depois, sobre o mesmo PR, para esperar, não mexer ou não aprovar, vale o mais novo.
 2. Para cada PR aprovado ainda ABERTO, releia o estado agora, sem confiar na nota: `gh pr view <n> --json state,isDraft,mergeable,baseRefName,headRefName,headRefOid,statusCheckRollup` e `node scripts/classe-risco.mjs pr <n>`.

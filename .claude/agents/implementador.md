@@ -11,10 +11,13 @@ sem ela, ou se ela não cobre código, pare e devolva.
 
 Invoque a skill `sessao-feature` e trabalhe por ela, comportamento a comportamento, com os contratos em Zod antes da lógica.
 
-- Trabalhe na `integration/<slug>` que o BRIEF diz. Antes de começar, traga a `main` para ela por merge.
-- O PR da fase nasce em **draft**. Cada item do BRIEF é **um commit**, com o id do item no título.
+- **Antes do código** (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2): branch a partir da `main`, commit vazio, PR em **draft** com a seção `## Ficha` do
+  modelo de PR preenchida a partir do BRIEF. Mudou o plano, atualize a ficha. `integration/<nome>` só se o BRIEF disser por
+  que uma peça sozinha quebraria a `main`. PR em cima de PR, nunca.
+- Até 15 arquivos e 800 linhas, sem contar gerados; acima, divida ou explique no campo Tamanho.
+- Cada item do BRIEF é **um commit**, com o id do item no título.
 - Empurre com frequência: o CI roda a cada push e é ele que prova a suíte.
-- Tire o draft só com a fase fechada e o CI verde. É isso que põe o PR na próxima janela de revisão.
+- Tire o draft só com a entrega fechada e o CI verde. É isso que põe o PR na revisão. Concluído = mergeado.
 
 ## Modo correção: achados da revisão, check vermelho ou conflito
 
@@ -27,9 +30,10 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 - Não toque em arquivo fora da localização do achado. O que aparecer fora dela vai à caixa.
 - Se você concluir que o achado está errado, não mude o código para agradar o revisor: escreva
   `estava errado: <arquivo:linha lido e o comando que mostra>` no relatório. O maestro leva isso ao lote do dono.
-- Check vermelho: `sessao-correcao` sobre o teste ou passo que falha. Conflito: `sessao-integracao`, resolvendo só por
-  regra pré-decidida. Despachado pela rotina "Correção de PR", empurre e devolva sem esperar o CI.
-- Ao terminar, o PR fica fora de draft com CI verde e volta à revisão na próxima janela (rodada 2 ou 3, só o diff novo).
+- Check vermelho: `sessao-correcao` sobre o teste ou passo que falha. Conflito: `sessao-integracao`, por
+  regra pré-decidida ou, sem ela, mantendo as duas intenções pelas fichas dos dois PRs; gerado se recria, não se junta à
+  mão; tarefas que pedem coisas opostas param. Despachado pela rotina "Correção de PR", empurre e devolva sem esperar o CI.
+- Ao terminar, o PR fica fora de draft com CI verde e volta à revisão (rodada 2, só o diff novo).
 
 ## Vale nos dois modos
 

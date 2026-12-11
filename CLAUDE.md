@@ -54,16 +54,20 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 | Maestro (`maestro.md`, passo 2) | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Vermelho `lote: sim` só com o número confirmado pelo dono |
 | Rotina T3 "Merge do verde" (§3-B) | O mesmo da maestro, menos o `lote: sim`; nunca Dependabot; até 5 por rodada |
 | Rotina T3 "Merge do lote do dono" (§3-A) | Só o PR que o dono citou por número na fila, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
-| `scripts/merge-listener.mjs` (sem IA) | Só verde para `main`, pela merge queue; nunca Dependabot; até 5 por execução, 10 por dia |
+| `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia |
 | Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, só com PASS |
 | Qualquer outra sessão ou subagente | Nunca, nem verde |
 
+  **Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô; a maestro e a "Merge do verde" param de mergear, e `lote: sim` segue com o dono (`D-2026-12-11-FILA-E-FICHA-DE-PR` §3 e §7).
   Vermelho `lote: sim` ou sem linha na tabela do `maestro.md` → lote diário do dono. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
 
-- Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); revisão = `revisor-noturno.md` (02:00 e 12:00); todo PR sai de cada rodada com um próximo passo e um responsável (`D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO`); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
+- **Ficha antes do código (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2):** abra o PR em draft com commit vazio e a seção `## Ficha` do modelo preenchida; mudou o plano, atualize. Concluída = mergeada.
+- **Um PR = uma entrega:** sai da `main` e volta para ela, 1 commit por item, até 15 arquivos e 800 linhas (gerados não contam; passou, divida ou explique). `integration/<nome>` só quando uma peça sozinha quebraria a `main`: 1 aberta, até 5 dias. Até 10 PRs abertos contando draft (P0/`vazamento` fora da conta), depois da limpeza da fila.
+- **Conflito não bloqueia:** vai à "Correção de PR", que mantém as duas intenções pelas fichas; o resultado passa pelo revisor, mesmo verde. Gerado se recria, não se junta à mão. Revisão: até 2 rodadas.
+- Turno dia = `maestro.md` (08:00); revisão = `revisor-noturno.md` (de hora em hora); todo PR sai de cada rodada com um próximo passo e um responsável (`D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO`); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 
 ## Regras que ficam no raiz (texto literal do raiz anterior, restaurado em 2026-12-02)
-- **Pilhas:** **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
+- **Pilhas:** PR em cima de PR é proibido, também dentro de `integration/*`; a raiz entra primeiro (`D-2026-12-11` §2).
 - **Sessão aberta por sessão não abre outra:** propõe o cartão. Prefira continuar a sessão que tem o contexto (`SendMessage`).
 - **Como propor:** "remendo × tudo de uma vez" é dilema falso — grande ou arriscada, gere a versão incremental da estrutural antes de pensar em remendo.
 - **Gates:** Não repita gate sem ter editado o código que ele cobre.

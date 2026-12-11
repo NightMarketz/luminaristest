@@ -6,7 +6,6 @@
 >
 > **Convenção:** `ADR-<trilho><n>` = decisão; `D0-*` = registro de ratificação humana (gate G0) de uma fase.
 > Onde uma decisão de módulo **não** tem ADR próprio, o ponteiro para onde ela vive está em §Fora-de-ADR.
-> Última atualização: **2026-12-09** (`PRE-ADR-LISTENER-MERGE-VERDE.md`, Accepted — forks F-LMV-1..6 ratificados em 09/12; antes: 2026-12-03, `ADR-HARNESS.md` e `PRE-ADR-HARNESS.md`, Accepted — forks F-HAR-1..10 ratificados (a) e "executa" em 03/12; antes: 2026-11-26, `PRE-ADR-ESCALA-DISPONIBILIDADE.md`, Accepted — forks F-ESC-1..16; antes: 2026-11-24, `ADR-MODULE-BOUNDARIES.md`, Accepted — forks F-MB-1..12; antes: 2026-11-09, `PRE-ADR-LIFECYCLE-TRANSITIONS.md`, Proposed; antes: 2026-11-07, `ADR-ASSINADOR-LOCAL.md`, Accepted; emenda §14 do `ADR-INCR-DFE-EMISSAO-PARCEIRO.md`; antes: 2026-10-30, `PRE-ADR-RAG-DOCUMENTOS.md`, Accepted; antes: 2026-10-23, `ADR-OBSERVABILIDADE.md`, Accepted; antes: 2026-10-20, `ADR-MODULE-BOUNDARIES.md`, Proposed; `ADR-INCR-EFICIENCIA-FISCAL.md`, Proposed — F1.5; `ADR-INCR-IBS-CBS-2027.md`, `ADR-INCR-RETENCOES-FONTE.md` e `ADR-INCR-EFD-REINF.md`, Proposed — onda F1; antes: 2026-10-15, `ADR-W6-field-customization-ai.md`, Accepted; antes: 2026-10-14, `ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`, Accepted; antes: 2026-10-13, `ADR-ARCH-BOUNDARIES.md`, Accepted; antes: 2026-09-29, `ADR-INCR-PAYMENT-PROVIDER-COLLECTION.md`, Proposed; antes: 2026-09-22, primeiro ADR com status `Rejected`: `ADR-DOMAIN-MOTOR-rejected.md`).
 
 ## Buildout contábil (INCR-*)
 
