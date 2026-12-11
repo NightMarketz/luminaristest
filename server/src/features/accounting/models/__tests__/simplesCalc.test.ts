@@ -422,6 +422,26 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
     expect(r.totalCalculadoCents).toBe(8_141_024);
   });
 
+  // 2029 a 2032: o teto do ISS cai (4,5% → 3%) e a fatia do IBS sobe; o IBS segue no rateio até o fim da transição.
+  // Mesma base dos casos de 2027: aritmética exata feita fora do código sobre os Anexos III/IV; assumido com lastro.
+  it.each([
+    ['2029-01', 'III', '18.6000', { IRPJ: 2_567_024, CSLL: 1_100_154, CBS: 1_430_200, CPP: 2_236_979, ISS: 1_687_500, IBS: 240_523 }, '0.6414', 9_262_380],
+    ['2029-01', 'IV', '14.6000', { IRPJ: 3_301_993, CSLL: 1_326_969, CBS: 1_542_988, ISS: 1_687_500, IBS: 302_950 }, '0.8079', 8_162_400],
+    ['2030-01', 'III', '18.6000', { IRPJ: 2_549_609, CSLL: 1_092_690, CBS: 1_420_497, CPP: 2_221_802, ISS: 1_500_000, IBS: 477_782 }, '1.2741', 9_262_380],
+    ['2030-01', 'IV', '14.6000', { IRPJ: 3_245_749, CSLL: 1_304_367, CBS: 1_516_705, ISS: 1_500_000, IBS: 595_579 }, '1.5882', 8_162_400],
+    ['2031-01', 'III', '18.6000', { IRPJ: 2_533_233, CSLL: 1_085_672, CBS: 1_411_373, CPP: 2_207_532, ISS: 1_312_500, IBS: 712_070 }, '1.8989', 9_262_380],
+    ['2031-01', 'IV', '14.6000', { IRPJ: 3_194_318, CSLL: 1_283_698, CBS: 1_492_672, ISS: 1_312_500, IBS: 879_212 }, '2.3446', 8_162_400],
+    ['2032-01', 'III', '18.6000', { IRPJ: 2_517_808, CSLL: 1_079_060, CBS: 1_402_778, CPP: 2_194_089, ISS: 1_125_000, IBS: 943_645 }, '2.5164', 9_262_380],
+    ['2032-01', 'IV', '14.6000', { IRPJ: 3_147_107, CSLL: 1_264_725, CBS: 1_470_611, ISS: 1_125_000, IBS: 1_154_957 }, '3.0799', 8_162_400],
+  ])('%s, Anexo %s: o IBS segue no rateio do excesso e o total não muda', (comp, anexo, efetiva, tributos, pctIbs, total) => {
+    const r = apurar(pa(comp), comAnexo(LINHAS, anexo));
+    const a = r.atividades[0];
+    expect([a.faixa, a.aliquotaEfetiva]).toEqual([6, efetiva]);
+    expect(a.tributos).toEqual(tributos);
+    expect(a.percentuais.IBS).toBe(pctIbs);
+    expect(r.totalCalculadoCents).toBe(total);
+  });
+
   it('2026-12 (transfereAIbs false, sem IBS): igual ao de hoje', () => {
     expect(apurar(pa('2026-12'), comAnexo(LINHAS, 'III')).atividades[0].tributos).toEqual({ IRPJ: 2_585_583, CSLL: 1_108_107, COFINS: 1_184_197, PIS: 256_342, CPP: 2_253_151, ISS: 1_875_000 });
     expect(apurar(pa('2026-12'), comAnexo(LINHAS, 'IV')).atividades[0].tributos).toEqual({ IRPJ: 3_363_759, CSLL: 1_351_791, COFINS: 1_292_061, PIS: 279_789, ISS: 1_875_000 });
