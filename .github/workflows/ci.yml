@@ -60,26 +60,26 @@ jobs:
       - id: diff
         shell: bash
         run: |
-          set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_EVENT_NAME}" != "merge_group" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+          # O runner liga `-e`; desligado aqui para a falha cair no code=true em vez de derrubar o job.
+          set +e -uo pipefail
+          # Decisão em scripts/ci-escopo.mjs (testado): qualquer dúvida ou falha vira code=true.
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            RES=$(node scripts/ci-escopo.mjs HEAD^1 HEAD) || RES="code=true"
+          elif [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
-            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
-            FILES=$(git diff --name-only FETCH_HEAD HEAD)
+            if [ -n "${BASE_REF}" ] && git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"; then
+              RES=$(node scripts/ci-escopo.mjs FETCH_HEAD HEAD) || RES="code=true"
+            else
+              RES="code=true"
+            fi
           else
-            FILES=$(git diff --name-only HEAD^1 HEAD)
+            RES="code=true"
           fi
-          CODE=$(printf '%s\n' "${FILES}" | grep -vE '\.md$' || true)
-          SPEC=$(printf '%s\n' "${FILES}" | grep -xF 'docs/architecture/lint-layer-gate.md' || true)
-          printf '%s\n' "${FILES}"
-          if [ -z "${FILES}" ] || [ -n "${CODE}${SPEC}" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Só Markdown — typecheck, testes, build e docker pulados."
-            echo "code=false" >> "$GITHUB_OUTPUT"
+          if [ "${RES}" != "code=false" ] && [ "${RES}" != "code=true" ]; then
+            RES="code=true"
           fi
+          echo "${RES}"
+          echo "${RES}" >> "$GITHUB_OUTPUT"
 
   # O job do server era serial e levava ~40 min: unit (2,5) + integração (11) + o tripwire de
   # handles re-rodando TUDO com `--detectOpenHandles` (implica runInBand, 22–25). Agora: estático

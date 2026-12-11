@@ -80,3 +80,31 @@ describe('estágio explícito de aceitação (Jest + CI)', () => {
     );
   });
 });
+
+describe('ci.yml só lê e o detector de escopo fica no agregador (fail-closed do #1559)', () => {
+  it('não tem nenhum efeito de merge nem escrita: sem gh pr, GH_TOKEN, ": write" ou mutation de fila', () => {
+    expect(ciYaml).not.toMatch(/gh pr/);
+    expect(ciYaml).not.toContain('GH_TOKEN');
+    expect(ciYaml).not.toMatch(/:\s*['"]?write\b/);
+    expect(ciYaml).not.toContain('enqueuePullRequest');
+    expect(ciYaml).not.toContain('enablePullRequestAutoMerge');
+    expect(ciYaml).not.toMatch(/gh\s+pr\s+merge/);
+    expect(ciYaml).toMatch(/^permissions:\r?\n\s+contents: read\s*$/m);
+  });
+
+  it('o agregador server depende de changes', () => {
+    const needs = /^\s+needs:\s*\[([^\]]*)\]\s*$/m.exec(jobBlock('server'));
+    expect(needs).not.toBeNull();
+    expect(needs![1].split(',').map((x) => x.trim())).toContain('changes');
+  });
+
+  it.each(['skill-governance', 'governance-presence', 'scripts-tests', 'zinc-guard', 'infra-lint'])(
+    'o job leve %s existe e não ganha if: nem needs: no nível do job',
+    (name) => {
+      const block = jobBlock(name);
+      expect(block).not.toBe('');
+      expect(block).not.toMatch(/^ {4}if:/m);
+      expect(block).not.toMatch(/^ {4}needs:/m);
+    },
+  );
+});
