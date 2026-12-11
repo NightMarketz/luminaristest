@@ -1,13 +1,15 @@
 # Pedido ao contador — Anexo I (comércio), 6ª faixa, de 2029 em diante: 19,00% ou 18,90%?
 
-> 11/12/2026. Só levantamento: nada de código, tabela ou seed mudou. É a ambiguidade **A2** de
+> 11/12/2026. Só levantamento: nada de código, tabela ou seed mudou. Aborda a lacuna
+> **`L-20261127-004212-731f`** (spec, fiscal, `com-dono`), que é a ambiguidade **A2** de
 > [`BE-INCR-SIMPLES-NACIONAL-brief.md:285`](BE-INCR-SIMPLES-NACIONAL-brief.md), agora com a Res. CGSN 196/2026.
+> A lacuna continua com o dono até o contador responder: a resposta decide se o seed muda.
 
 ## Onde cada número aparece
 
 | Valor | Onde | Fonte oficial |
 |---|---|---|
-| **19,00%** | LC 214/2025, Anexo XVIII (Anexo I da LC 123), tabela "Vigência: 1º/1/2029": `6ª Faixa De 3.600.000,01 a 4.800.000,00 19,00%` — transcrito em [`fontes-oficiais/TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt:17`](fontes-oficiais/TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt) | <https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm> (transcrição de 07/10/2026; em 11/12 o Planalto recusou a conexão, então o texto não foi relido) |
+| **19,00%** | LC 214/2025, Anexo XVIII (Anexo I da LC 123), tabela "Vigência: 1º/1/2029": `6ª Faixa De 3.600.000,01 a 4.800.000,00 19,00%` — transcrito em [`fontes-oficiais/TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt:17`](fontes-oficiais/TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt) | <https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm>. Texto compilado baixado em 20/11/2026 (sha256 `6efc444b…4f83`), com o mesmo 19,00% e a mesma parcela de R$ 378.000,00 na tabela "Vigência: 1º/1/2029": [`pesquisas-legais/das-espelho-guia/docs/D04_lcp214-htm.txt:14790-14827`](../../pesquisas-legais/das-espelho-guia/docs/D04_lcp214-htm.txt). Em 11/12 o Planalto recusou a conexão, então não houve releitura depois de 20/11. |
 | **19,00%** (o que o código usa) | seed `sn1-faixa-i-2029-01-01-f6`, `aliquotaNominalBp: 1900`, parcela R$ 378.000,00: [`server/prisma/data/legal_parameters_simples_v1.sql:81`](../../server/prisma/data/legal_parameters_simples_v1.sql) e a migração [`20261008090000_seed_simples_legal_parameters/migration.sql:86`](../../server/prisma/migrations/20261008090000_seed_simples_legal_parameters/migration.sql) (linha idêntica). Nenhum seed posterior (v2–v6, `20261017153700_seed_simples_res_cgsn_190`) substitui essa linha. | a mesma LC 214 (`fonte` da linha) |
 | **18,90%** | Res. CGSN 196/2026, Anexo I, tabela "Vigência: 1º/1/2029": `6ª Faixa De 3.600.000,01 a 4.800.000,00 18,90% 378.000,00`. O PDF não está no repositório; rebaixado em 11/12/2026, sha256 `1d5a2e01b55d1572b603db227d875cec7afd78e93bb28ccda49d8bd8114d8da3`. O brief cita o mesmo número no Anexo I da Res. CGSN 190 ([D19] do brief). | <https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87477> |
 
