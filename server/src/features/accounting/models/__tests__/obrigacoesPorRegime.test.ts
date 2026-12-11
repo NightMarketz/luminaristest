@@ -155,7 +155,7 @@ describe('resolvedor (item 4) — precedência IN 2.003 art. 3º §§1º–3º e
 describe('DEFIS do ano-calendário 2026 (art. 144-F)', () => {
   const vigentes = linhasEmVigor(legalParamsSeedRows(SIMPLES_SEED_FILES));
   const defis = (data: string) =>
-    resolverObrigacoes({ regime: 'SIMPLES', inativa: false, condicoes: NENHUMA }, matrizObrigacoesDe(vigentes, data)).find((o) => o.obrigacao === 'DEFIS');
+    resolverObrigacoes({ regime: 'SIMPLES', inativa: false, condicoes: NENHUMA, derivadas: { ingressoComReceitasAnteriores: false } }, matrizObrigacoesDe(vigentes, data)).find((o) => o.obrigacao === 'DEFIS');
   it('Simples em 2027-02: DEFIS OBRIGATORIA, com a fonte do art. 144-F', () => {
     const d = defis('2027-02-15');
     expect(d?.status).toBe('OBRIGATORIA');
