@@ -88,7 +88,7 @@ A régua executável é `scripts/classe-risco.mjs`; em divergência com esta tab
 ## 7. Implantação
 
 **Interruptor.** O robô é o executor quando existe o segredo `MERGE_LISTENER_TOKEN` **e** `MERGE_LISTENER_ON=true`, com
-`MERGE_LISTENER_DRY_RUN` diferente de `true`. Faltando um dos três, continuam valendo a tabela do passo 2 da maestro e a "Merge do verde". Nunca há dois executores.
+`MERGE_LISTENER_DRY_RUN=false`. Faltando um dos três, continuam valendo a tabela do passo 2 da maestro e a "Merge do verde". Nunca há dois executores.
 
 1. Dono pausa a maestro no T3 e aprova este PR pelo número.
 2. Os PRs abertos ganham a ficha.

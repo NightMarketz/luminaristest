@@ -21,7 +21,7 @@ CICLO
 
 2. PRs abertos. Para cada um: `node scripts/classe-risco.mjs pr <n>` e `gh pr checks <n>`.
    - **EXECUTOR do merge (D-2026-12-11-FILA-E-FICHA-DE-PR §7).** Leia `gh secret list` e `gh variable list`. Com o segredo
-     `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN` diferente de `true`, quem mergeia é o
+     `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o
      robô (`scripts/merge-listener.mjs`): você só classifica e despacha. Onde as linhas abaixo dizem "merge", leia "deixe
      para o robô" e diga no resumo o que falta ao PR (ficha, `espera #n`, status `revisao`, etiqueta `conflito`). Única
      exceção: o `lote: sim` cujo número eu confirmar nesta conversa. Faltou algum dos três → vale o texto abaixo como está.

@@ -58,7 +58,7 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 | Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, só com PASS |
 | Qualquer outra sessão ou subagente | Nunca, nem verde |
 
-  **Um executor só:** com o segredo `MERGE_LISTENER_TOKEN` e `MERGE_LISTENER_ON=true`, quem mergeia é o robô; a maestro e a "Merge do verde" param de mergear, e `lote: sim` segue com o dono (`D-2026-12-11-FILA-E-FICHA-DE-PR` §3 e §7).
+  **Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô; a maestro e a "Merge do verde" param de mergear, e `lote: sim` segue com o dono (`D-2026-12-11-FILA-E-FICHA-DE-PR` §3 e §7).
   Vermelho `lote: sim` ou sem linha na tabela do `maestro.md` → lote diário do dono. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
 
 - **Ficha antes do código (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2):** abra o PR em draft com commit vazio e a seção `## Ficha` do modelo preenchida; mudou o plano, atualize. Concluída = mergeada.
