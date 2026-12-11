@@ -12,7 +12,7 @@ import { UpsertFiscalProfileSchema } from '../../accounting/dtos/FiscalProfileDt
 import type { FiscalProfileService } from '../../accounting/services/FiscalProfileService';
 import { deriveUnitFiscalProfile } from './deriveUnitFiscalProfile';
 import type { ObrigacaoResolvida } from '../../accounting/models/obrigacoesPorRegime';
-import { resolveAccountingScopeInternal } from '../../accounting/scope/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../accounting/public/resolveAccountingScopeInternal';
 import type { IActionProposalRepository } from '../../chat/repositories/IActionProposalRepository';
 import type { IKnowledgeGraphRepository } from '../../chat/repositories/IKnowledgeGraphRepository';
 import type { IDashboardLayoutRepository } from '../../dashboardLayout/repositories/IDashboardLayoutRepository';
