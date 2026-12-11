@@ -113,9 +113,12 @@ describe('item 12 — instância de antes da escala recebe tabelas e campo pela 
     const ex = CoreSystemPreset.tables.scheduleExceptions;
     const oldEx = { ...ex, schema: { ...ex.schema, fields: ex.schema.fields.filter((f) => f.name !== 'disabled') } };
     await service.installPresetAsSystem(A, { tables: { ...CoreSystemPreset.tables, scheduleExceptions: oldEx } });
-    const rollout = new SchedulingRolloutService(new PresetSyncService(service, repo, new DynamicTablePolicy()), repo);
+    const effectCalls: string[] = [];
+    const effects = { afterStructureWrite: async (owner: string) => { effectCalls.push(owner); } };
+    const rollout = new SchedulingRolloutService(new PresetSyncService(service, repo, new DynamicTablePolicy()), repo, effects);
     const r = await rollout.ensureInstalled(ctxOf(A, Role.ADMIN));
     expect(r.synced).toEqual([{ table: 'scheduleExceptions', added: ['disabled'] }]);
+    expect(effectCalls).toEqual([A]);
     const schema = (await repo.findTableByInternalName(A, 'scheduleExceptions'))?.schema as ITableSchema;
     expect(schema.fields.find((f) => f.name === 'disabled')).toMatchObject({ type: 'boolean', required: false });
   });
