@@ -12,10 +12,13 @@ import type { ExceptionRow, ScheduleRow, ScheduleWithShifts } from './rows';
 export interface Interval {
   start: number;
   end: number;
-  /** Início real do turno (ou da `EXTRA`), gravado só quando a faixa foi cortada e `start` deixou de ser ele. Sem turno: a meia-noite local da unidade. */
+  /** Início real do turno (ou da `EXTRA`), gravado só quando a faixa foi cortada e `start` deixou de ser ele. */
   anchor?: number;
-  /** Começo de um dia local da grade (sem turno): `mergeIntervals` não o funde à faixa anterior, para não perder o `anchor` do dia. */
-  gridDay?: true;
+  /**
+   * Sem turno (janela inteira, uma só faixa): fuso da unidade. O início dos horários livres conta da meia-noite local de
+   * cada dia e recomeça nela ao virar o dia; a duração pode atravessá-la (o fim da faixa é o fim da janela).
+   */
+  gridTimeZone?: string;
 }
 
 const MINUTE_MS = 60_000;
@@ -30,23 +33,6 @@ export function localMinuteToInstant(day: string, minute: number, timeZone: stri
   const hh = String(Math.floor(minute / 60)).padStart(2, '0');
   const mm = String(minute % 60).padStart(2, '0');
   return fromZonedTime(`${day}T${hh}:${mm}:00`, timeZone).getTime();
-}
-
-/**
- * Alvo sem escala: `range` cortada em um intervalo por dia local, cada um com `anchor` na meia-noite local do próprio dia
- * (a do dia seguinte vem de `localMinuteToInstant`, não de +1440 min: dia de 23/25 h no horário de verão). O passo do
- * horário livre fica na grade local do dia, igual para qualquer `from`/`to` que o toque.
- */
-export function localDayGrid(range: Interval, timeZone: string): Interval[] {
-  if (range.end <= range.start) return [];
-  const out: Interval[] = [];
-  for (let day = localDay(range.start, timeZone), last = localDay(range.end - 1, timeZone); day <= last; day = addDays(day, 1)) {
-    const midnight = localMinuteToInstant(day, 0, timeZone);
-    const next = localMinuteToInstant(addDays(day, 1), 0, timeZone);
-    const i = piece(Math.max(midnight, range.start), Math.min(next, range.end), midnight);
-    out.push(out.length > 0 ? { ...i, gridDay: true as const } : i);
-  }
-  return out;
 }
 
 /** O padrão vale no dia local `day` (vigência inclusiva). */
@@ -101,7 +87,7 @@ export function mergeIntervals(xs: Interval[]): Interval[] {
   const out: Interval[] = [];
   for (const i of sorted) {
     const last = out[out.length - 1];
-    if (last && i.start <= last.end && !i.gridDay) last.end = Math.max(last.end, i.end);
+    if (last && i.start <= last.end) last.end = Math.max(last.end, i.end);
     else out.push({ ...i });
   }
   return out;
@@ -183,6 +169,21 @@ export function freeSlots(available: Interval[], busy: Interval[], durationMinut
   if (step <= 0 || dur <= 0) return [];
   const out: Interval[] = [];
   for (const a of mergeIntervals(available)) {
+    if (a.gridTimeZone) {
+      // Sem turno: cada dia local conta da própria meia-noite (a do seguinte vem do fuso, não de +1440 min); o início
+      // que passaria da meia-noite salta para a grade do dia seguinte, mas a duração só precisa caber na faixa inteira.
+      for (let day = localDay(a.start, a.gridTimeZone); ; day = addDays(day, 1)) {
+        const midnight = localMinuteToInstant(day, 0, a.gridTimeZone);
+        if (midnight >= a.end) break;
+        const next = localMinuteToInstant(addDays(day, 1), 0, a.gridTimeZone);
+        const first = Math.max(a.start, midnight);
+        for (let s = midnight + Math.ceil((first - midnight) / step) * step; s < next && s + dur <= a.end; s += step) {
+          const slot = { start: s, end: s + dur };
+          if (!busy.some((b) => overlaps(slot, b))) out.push(slot);
+        }
+      }
+      continue;
+    }
     const anchor = anchorOf(a);
     for (let s = anchor + Math.ceil((a.start - anchor) / step) * step; s + dur <= a.end; s += step) {
       const slot = { start: s, end: s + dur };

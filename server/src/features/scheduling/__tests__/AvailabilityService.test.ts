@@ -8,7 +8,6 @@ import type { ISchedulingRowRepository } from '../repositories/ISchedulingRowRep
 import type { ScheduleInZone } from '../models/scheduleOverlap';
 import type { UserContext } from '../../../lib/authUtils';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
-import { localDayGrid } from '../models/availability';
 import { AvailabilityQuerySchema, FreeSlotsQuerySchema } from '../dtos/availability';
 
 const user = { userId: 'owner' } as UserContext;
@@ -187,18 +186,34 @@ describe('L-e10a — sem padrão: a grade é a hora local da unidade, não a ép
     expect(b.filter((x) => x >= '2027-01-05T12:00:00.000Z')).toEqual(a);
   });
 
-  it('janela que cruza dois dias: cada dia na sua grade local; 1º dia cortado pelo from', async () => {
+  it('janela que cruza dois dias: cada dia na sua grade local; o início salta para a grade do dia seguinte', async () => {
     const r = await starts(SP, '2027-01-04T22:00:00-03:00', '2027-01-05T01:00:00-03:00', 50, 50);
-    // 04/01 conta da meia-noite: 22:30 (23:20 não cabe antes da virada); 05/01 recomeça às 00:00 (00:50 não cabe até 01:00).
-    expect(r).toEqual(['2027-01-05T01:30:00.000Z', '2027-01-05T03:00:00.000Z']);
+    // 04/01 conta da meia-noite: 22:30 e 23:20 (a duração atravessa a virada); 05/01 recomeça às 00:00.
+    expect(r).toEqual(['2027-01-05T01:30:00.000Z', '2027-01-05T02:20:00.000Z', '2027-01-05T03:00:00.000Z']);
   });
 
-  it('dia de 23 h (horário de verão): o dia seguinte começa na meia-noite local, não em +1440 min', async () => {
-    const g = localDayGrid({ start: Date.parse('2027-03-14T00:00:00-05:00'), end: Date.parse('2027-03-15T02:00:00-04:00') }, 'America/New_York');
-    expect(g.map((i) => [new Date(i.start).toISOString(), new Date(i.end).toISOString(), new Date(i.anchor ?? i.start).toISOString()])).toEqual([
-      ['2027-03-14T05:00:00.000Z', '2027-03-15T04:00:00.000Z', '2027-03-14T05:00:00.000Z'],
-      ['2027-03-15T04:00:00.000Z', '2027-03-15T06:00:00.000Z', '2027-03-15T04:00:00.000Z'],
-    ]);
+  it('nenhum horário livre é cortado na meia-noite: 22:00→02:00, 60 min, passo 30 tem 7 inícios (inclui 23:30)', async () => {
+    const r = await starts(SP, '2027-01-04T22:00:00-03:00', '2027-01-05T02:00:00-03:00', 60, 30);
+    expect(r).toEqual(['01:00', '01:30', '02:00', '02:30', '03:00', '03:30', '04:00'].map((h) => `2027-01-05T${h}:00.000Z`));
+    // igual ao de quem tem um turno real 22:00–02:00
+    const shift = weekly('s1', { employeeId: 'e1' });
+    shift.shifts[0] = { ...shift.shifts[0], startMinute: 1320, durationMinutes: 240 };
+    const real = await svc({ targetSchedules: async () => [shift] }).freeSlots(user, {
+      unitId: 'u1', employeeId: 'e1', from: '2027-01-04T22:00:00-03:00', to: '2027-01-05T02:00:00-03:00', durationMinutes: 60, stepMinutes: 30,
+    });
+    expect(real.slots.map((x) => x.startAt)).toEqual(r);
+  });
+
+  it('duração de 1440 min numa janela de 48 h: 25 inícios (passo 60)', async () => {
+    const r = await starts(SP, '2027-01-04T09:00:00-03:00', '2027-01-06T09:00:00-03:00', 1440, 60);
+    expect(r).toHaveLength(25);
+    expect([r[0], r[24]]).toEqual(['2027-01-04T12:00:00.000Z', '2027-01-05T12:00:00.000Z']);
+  });
+
+  it('dia de 23 h (horário de verão): o dia seguinte recomeça na meia-noite local, não em +1440 min', async () => {
+    // 14/03/2027 em Nova York tem 23 h: meia-noite 05:00Z, a do dia 15 é 04:00Z.
+    const r = await starts('America/New_York', '2027-03-14T22:00:00-05:00', '2027-03-15T02:00:00-04:00', 60, 50);
+    expect(r).toEqual(['2027-03-15T03:30:00.000Z', '2027-03-15T04:00:00.000Z', '2027-03-15T04:50:00.000Z']);
   });
 
   it('a grade não depende do from pedido (mesmo dia, janelas diferentes)', async () => {
