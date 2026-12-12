@@ -4,10 +4,10 @@
 - **PRE-ADR:** [`PRE-ADR-MODULOS-DE-PARCEIROS.md`](../adr/PRE-ADR-MODULOS-DE-PARCEIROS.md) — **Accepted** 12/12 (F-MP-1..14, §8)
 - **Decisão:** [`D-2026-12-12-MODULOS-DE-PARCEIROS.md`](../plano/decisoes/D-2026-12-12-MODULOS-DE-PARCEIROS.md) (MP-1..12; §4 respostas literais)
 - **Data:** 2026-12-12 · **Código medido em:** `main` `3674623ab` (11/12) · **Sessão:** `sessao-planejamento`, papel `planejador`
-- **Estado:** forks do PRE-ADR ratificados; forks F-MP-15..29 deste BRIEF **RATIFICAÇÃO PENDENTE** (§9). Fase E5a (porta de entrada
+- **Estado:** forks do PRE-ADR ratificados; forks F-MP-15..28 deste BRIEF **ratificados pelo dono em 12/12/2026** (§9, um a um); **F-MP-29 PENDENTE** (trava E0.1 e E7.2). Fase E5a (porta de entrada
   do programa) acrescentada em 12/12 a pedido do dono ("Sim, acrescentar"), lacuna `L-20261212-160238-065a`. Fase E7
   (construção guiada do ERP: catálogo único para a IA, preço, consentimento, instalação tolerante, telas por função, guia
-  contínuo, limite contábil, caminho sem preset) acrescentada em 12/12 a pedido do dono ("Sim, acrescentar"), lacuna
+  contínuo, limite contábil; o caminho sem preset saiu pelo F-MP-28 a) acrescentada em 12/12 a pedido do dono ("Sim, acrescentar"), lacuna
   `L-20261212-160824-e190`. Sem código, sem `executa`.
 
 ## 0. Contexto fixo
@@ -354,9 +354,9 @@ tabela, tela, instalação ou cobrança por conta própria.
     tabelas criadas nesta tentativa que tenham 0 linhas, `status = FAILED`; a falha de um parceiro nunca desfaz o núcleo
     nem os outros parceiros. O `SubscriptionItem` do item 46 nasce só na transição para `ACTIVE` (F-MP-26); com 72 h em
     `PENDING_RUNTIME`, o assinante vê aviso com "cancelar sem custo". O wizard termina com relatório por módulo.
-70. Caminho sem preset (E7.5, F-MP-28 **PENDENTE**): se ratificado (b), a pergunta fiscal (regime, porte, ICMS) aparece
-    também quando o matcher devolve `none` e grava o perfil fiscal da empresa; nenhuma ponte liga (item 64 mostra o
-    limite); fecha `L-20261208-200309-1003`. Se (a), o item cai e a lacuna fica aberta.
+70. ~~Caminho sem preset (E7.5)~~ — **fora do BRIEF** (F-MP-28 **(a) RATIFICADO**, dono, 12/12/2026: mantém a decisão
+    de 08/12). O caminho sem preset segue sem pergunta fiscal até existir motor fiscal geral; o item 64 mostra o limite
+    contábil; `L-20261208-200309-1003` continua aberta. O E7 fecha com os itens 61–69.
 
 ## 4. Contratos (esboço materializável) e bordas
 
@@ -982,7 +982,7 @@ entrega; sem PR em cima de PR. A sessão que implementa fecha com handoff ao fim
 | E4 | E4.1 supervisor+contêiner (≈12/750) · E4.2 saúde+orçamento (≈9/600) · E4.3 painel (≈8/500) · E4.4 runbook VPS | 33–39 | isolamento (runbook) e números do F-MP-2 | `revisor-independente` (arquitetural) | opus-medio |
 | E5 | E5.1 kit (≈15/800) · E5.2 parceiro+cessão (≈10/600) · E5.3 submissão+checagens (≈12/750) · E5.4 revisão+catálogo FE (≈12/700) · E5.5 perda de direito (≈5/350) | 40–45 | varredura de escopo; sem cessão não lista | se `classe-risco` pedir | sonnet-alto |
 | E5a | E5a.1 candidatura+modo+espelho no CRM (≈12/700) · E5a.2 triagem+convite+termos (≈11/650) · E5a.3 sandbox revogável+certificação+recertificação/suspensão (≈12/750) · E5a.4 FE triagem e portal (≈10/600) | 52–60 | 1 candidatura aberta por CNPJ; sem os dois termos não há kit; certificação pela esteira do E5 e nunca no catálogo | se `classe-risco` pedir (PII da candidatura) | sonnet-alto |
-| E7 | E7.1 guia contínuo+limite contábil+somente leitura (≈11/600) · E7.6 telas por função com acesso por papel (≈6/350, depois do nó de usuários do tenant) · E7.2 cotação (≈7/400) · E7.3 catálogo único+consentimento (≈13/750) · E7.4 instalação tolerante+compensação+adicionais na cotação (≈10/650) · E7.5 caminho sem preset (≈5/300, só com F-MP-28 b) | 61–70 | IA nunca propõe fora do catálogo; nada instala sem aceite; falha de parceiro não desfaz o núcleo; proposta aplicada 1 vez | `revisor-independente` em E7.3 e E7.4 (instalação e dado pessoal); nos demais, se `classe-risco` pedir | sonnet-alto (E7.4 opus-medio) |
+| E7 | E7.1 guia contínuo+limite contábil+somente leitura (≈11/600) · E7.6 telas por função com acesso por papel (≈6/350, depois do nó de usuários do tenant) · E7.2 cotação (≈7/400) · E7.3 catálogo único+consentimento (≈13/750) · E7.4 instalação tolerante+compensação+adicionais na cotação (≈10/650) · ~~E7.5~~ fora (F-MP-28 a) | 61–70 | IA nunca propõe fora do catálogo; nada instala sem aceite; falha de parceiro não desfaz o núcleo; proposta aplicada 1 vez | `revisor-independente` em E7.3 e E7.4 (instalação e dado pessoal); nos demais, se `classe-risco` pedir | sonnet-alto (E7.4 opus-medio) |
 | E6 | E6.1 item+pró-rata (≈8/550) · E6.2 rateio+entrada+carência (≈9/650) · E6.3 estorno+extrato (≈10/650) · E6.4 FE extratos (≈8/500) | 46–51 | regra de soma no centavo; concorrência liberação×estorno | `revisor-independente` (dinheiro) | opus-medio |
 
 **Gates por PR:** `cd server && npx tsc --noEmit`; `cd my-app && npx tsc --noEmit`; `npm run check:arch` (features novas
@@ -1017,7 +1017,7 @@ sem transação").
 - E3.2 e E5.4 · antes de E7.3 · o consentimento monta o `InstallDto` do item 28 e o catálogo lê versões `LISTED`.
 - E4.1 e E6.1 · antes de E7.4 · `PENDING_RUNTIME` lê o estado do contêiner e o `SubscriptionItem` nasce no `ACTIVE`.
 - E7.3 · antes de E7.4 · a instalação tolerante parte da seleção com consentimento.
-- F-MP-28 ratificado (b) · antes de E7.5 · sem a ratificação o PR não abre (decisão do dono de 08/12 continua valendo).
+- F-MP-28 ratificado (a) em 12/12/2026: não há E7.5; a decisão de 08/12 continua valendo.
 - `BUILDER-VERTICAIS` PR-5/PR-6 (`presets/**`) · antes de E2.2 e E3.1 · os três tocam `presets/modules/`; rebase na ordem.
 
 ## 7. Escolhas de rotina tomadas (declarar no PR)
@@ -1179,10 +1179,10 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 - (a) Mantém a decisão de 08/12: sem pergunta fiscal no caminho sem preset até existir motor fiscal geral; o item 64
   só mostra o limite; `L-20261208-200309-1003` fica aberta. (b) Pergunta fiscal sempre (regime, porte, ICMS),
   gravando o perfil fiscal da empresa, sem ligar ponte nenhuma; fecha a lacuna.
-- **Recomendação: (b)** — regime e porte são da empresa, não do ramo, e o item 64 deixa claro que nada contábil é
-  automático. Como contraria a decisão de 08/12, só vale com o "sim" explícito do dono a este fork; o ponto 8 levado ao
-  dono não basta para revogar a decisão anterior. Grau: `inferido` que o `provision` aceita perfil fiscal sem preset
-  casado (o caminho personalizado passa preset montado; conferir no E7.5).
+- Recomendação do planejamento: (b). O agente recomendou (c) — pedir o perfil fiscal na primeira vez que o cliente usar
+  algo fiscal, pela rota `PUT /api/accounting/fiscal-profile` que já existe (`server/src/routes/accounting.ts:462`).
+- **RATIFICADO (a) — mantém 08/12** — dono, 12/12/2026. Sem pergunta fiscal no caminho sem preset até existir motor
+  fiscal geral; o E7.5 sai do BRIEF; `L-20261208-200309-1003` continua aberta.
 
 ## 10. Pendente de validação externa
 
