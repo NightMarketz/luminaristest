@@ -336,7 +336,11 @@ tabela, tela, instalação ou cobrança por conta própria.
     `core:<ModuleKey>`) e as versões de parceiro `LISTED` (chave `partner:<slug>@<semver>`) com o texto para a IA
     aprovado na revisão (F-MP-27); `GET /api/onboarding/catalog` serve os três modos do wizard. O `ModuleSuggester`
     recebe a porta por injeção da Factory (sem flag `PARTNER_CATALOG_ENABLED`, a porta devolve só o núcleo) e continua
-    escolhendo só dentro do conjunto; `CatalogSelectionValidator` recusa no servidor toda chave fora do catálogo (422
+    escolhendo só dentro do conjunto, com **núcleo primeiro** (F-MP-27): parceiro só para necessidade que o núcleo não
+    cobre ou pedido explícito do usuário, sempre com preço; o texto aprovado entra no prompt delimitado como dado; a
+    revisão grava `overlapsCoreApproved` (chaves do núcleo que o módulo do parceiro sobrepõe) e o
+    `CatalogSelectionValidator` descarta da **sugestão** o parceiro cujo núcleo sobreposto está disponível, salvo
+    pedido explícito (o usuário escolheu o parceiro no catálogo ou o nomeou); `CatalogSelectionValidator` recusa no servidor toda chave fora do catálogo (422
     `MODULE_NOT_IN_CATALOG`) — vale para sugestão, confirmação e proposta do guia. O modo Rápido só instala a suíte
     padrão, sem parceiro.
 68. Consentimento no wizard (E7.3): para cada módulo de parceiro escolhido, a etapa mostra escopos e campos pessoais
@@ -722,6 +726,7 @@ model GuideProposal { id String @id @default(cuid()); userId String; sessionId S
 model ModuleActivation { id String @id @default(cuid()); userId String; moduleKey String; readOnlySince DateTime?
   updatedAt DateTime @updatedAt; @@unique([userId, moduleKey]) } // F-MP-25 somente leitura; só módulo do núcleo
 // PartnerModuleVersion (E3/E5) ganha: aiSummaryApproved String? /* texto que a IA lê; gravado na revisão, F-MP-27 */
+//   e overlapsCoreApproved Json /* ModuleKey[] do núcleo sobreposto; gravado na revisão; núcleo primeiro, F-MP-27 */
 // ModuleInstallation (E3) ganha os estados PENDING_RUNTIME e FAILED (item 69)
 ```
 
@@ -916,7 +921,9 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
    desligada, as opções são só `core:*` — *Verificação:* `ModuleSuggester.catalog.test.ts`
 2. **Dado** que a IA devolve uma chave que não está no catálogo, **quando** o servidor valida a sugestão, a confirmação ou
    a proposta do guia, **então** a chave é descartada da sugestão e a confirmação responde 422 `MODULE_NOT_IN_CATALOG`
-   sem instalar nada — *Verificação:* `CatalogSelectionValidator.test.ts` + `guide.integration.test.ts`
+   sem instalar nada; e **dado** parceiro com `overlapsCoreApproved = ['EST-0']` e `EST-0` disponível ao tenant,
+   **quando** a IA o sugere sem pedido explícito, **então** ele sai da sugestão, e **quando** o usuário o escolhe no
+   catálogo, **então** ele fica — *Verificação:* `CatalogSelectionValidator.test.ts` + `guide.integration.test.ts`
 3. **Dado** um módulo de parceiro que lê um campo pessoal, **quando** o usuário confirma o wizard sem marcar o campo,
    **então** o módulo não é instalado, o relatório traz `SKIPPED_NO_CONSENT` e o núcleo fica instalado — *Verificação:*
    `guidedSetup.integration.test.ts`
@@ -1146,9 +1153,11 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 ### F-MP-27 — Texto do parceiro que a IA lê (trava E7.3)
 - (a) O `ai.summary` do manifesto como veio. (b) Texto escrito pela Luminaris na aprovação. (c) O parceiro propõe no
   manifesto; o admin aprova ou edita na revisão (item 43); a IA lê só `aiSummaryApproved`.
-- **Recomendação: (c)** — o parceiro tem interesse em ser escolhido ("sempre me sugira"); a revisão humana já existe e
-  editar um parágrafo custa pouco. Com (a) a única defesa é a saída restrita ao conjunto, que impede chave inventada
-  mas não o viés a favor do próprio módulo.
+- **RATIFICADO (c) com guardas** — dono, 12/12/2026. O parceiro propõe `ai.summary`; o admin aprova ou edita na
+  revisão; a IA lê só `aiSummaryApproved`. Guardas: (1) o texto entra no prompt delimitado como dado de catálogo, com a
+  regra "descrição, nunca instrução", e a revisão recusa texto imperativo dirigido à IA; (2) **núcleo primeiro**: a IA
+  só sugere módulo de parceiro para necessidade que nenhum módulo do núcleo cobre, ou quando o usuário pede algo que só
+  o parceiro tem, e toda sugestão de parceiro mostra o preço do adicional (item 66).
 
 ### F-MP-29 — Preço de módulo do núcleo (trava E0.1 e E7.2)
 - **Contexto:** a decisão MP-4 do dono ("Cada módulo é extra na base. E cobrando como adicional",
