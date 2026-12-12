@@ -160,7 +160,8 @@ item 30 — `inferido` pelo nome DT-VERSION-LEDGER); como o `origin` chega ao le
 28. Instalação `POST /api/modules/installations` `{ moduleVersionId, acceptedScopes, acceptedPersonalFields }`: escopo
     aceito tem de ser igual ao pedido (tudo ou nada na v1); campo pessoal só com eco explícito na lista; cria as
     tabelas pelo `TableStructureService`; emite token (hash SHA-256 gravado, segredo nunca mostrado ao assinante —
-    vai ao runtime no E4; até lá, ao CLI de teste). Desinstalar revoga o token e mantém tabelas e dados.
+    vai ao runtime no E4; até lá, ao CLI de teste). Desinstalar revoga o token e mantém tabelas e dados, em somente
+    leitura pelo mesmo mecanismo do item 65 (F-MP-25: dado só sai pelo reset do sistema).
 29. `moduleTokenAuth` + router `/api/v1`: `GET /tables`, `GET|POST /tables/:internalName/rows`,
     `GET|PATCH|DELETE /tables/:internalName/rows/:id`; projeção por escopo; campo pessoal só com escopo; uma linha em
     `ModuleDataAccessLog` por requisição que toca campo pessoal; escrita pelo `DynamicTableService` como o dono da
@@ -290,27 +291,33 @@ tabela, tela, instalação ou cobrança por conta própria.
 61. Guia contínuo (E7.1): `POST /api/guide/sessions` e `POST /api/guide/sessions/:id/turns` reaproveitam a conversa da
     entrevista (`InterviewService`, M19) num modo `EXTEND`, aberto só **depois** do setup (o inverso do
     `assertCanProvision`, M20: sem tabelas → 409 `SETUP_NOT_DONE`). Cada turno devolve texto + até 5 `GuideProposal`
-    (§4.E7) de tipo `ADD_MODULE`, `ADD_PARTNER_MODULE` (só com E7.3), `ADD_SCREEN` ou `DISABLE_MODULE`. Proposta nova
+    (§4.E7) de tipo `ADD_MODULE`, `ADD_PARTNER_MODULE` (só com E7.3), `ADD_SCREEN` ou `READ_ONLY_MODULE`. Proposta nova
     nasce `PROPOSED` e expira em 24 h. ADMIN do tenant (mesma policy do `installModule`, M21).
 62. Aplicar proposta (E7.1): `POST /api/guide/proposals/:id/confirm` faz a transição condicional `PROPOSED → APPLYING`
     (quem perde recebe 409 `PROPOSAL_ALREADY_APPLIED`) e chama o serviço dono: `ModuleInstallService.installModule`
     (M21), `PUT /api/screens/:key` do E1 (item 13), instalação do item 28 ou o desligamento do item 65; termina
     `APPLIED` ou `FAILED` com o erro do serviço dono, sem reescrever a mensagem. `POST …/reject` → `REJECTED`.
-63. Telas por função (E7.1): depois dos módulos, os modos Controle Total e Entrevista ganham a etapa "Telas": a IA
+63. Telas por função (**E7.6**, separado do E7.1 pelo F-MP-24 b): depois dos módulos, os modos Controle Total e Entrevista ganham a etapa "Telas": a IA
     propõe até 4 funções (ex.: `recepcao`, `gerente`) e, por função, uma tela pelo rascunho do E1 (item 18, que valida
     sem gravar); o usuário vê a prévia no `ScreenRenderer` (item 15) e grava pelo `PUT` com `version`. `ScreenSpecV1`
-    ganha `menu.persona` opcional (§4.E1) — rótulo e agrupamento do menu, **não** controle de acesso (F-MP-24). O guia
-    contínuo (item 61) usa a mesma etapa para "adicionar tela".
+    ganha `menu.persona` opcional (§4.E1) — **controle de acesso** (F-MP-24 b): a função é um papel do tenant, e cada
+    funcionário com login vê e chama só as telas (e as tabelas delas) das funções que lhe foram atribuídas; o dono da
+    conta vê tudo. Depende do nó de usuários e papéis do tenant (a criar; lacuna `L-20261212-202114-f7b2`), que
+    entrega login por funcionário, atribuição de papel e a policy por papel nas rotas; o E7.6 só liga a `persona` a
+    esse papel. O guia contínuo (item 61) usa a mesma etapa para "adicionar tela" quando o E7.6 entrar.
 64. Limite contábil explícito (E7.1): função pura `accountingCoverage(seleção)` em `onboarding/domain/` diz quais pontes
     a seleção liga (hoje só `sales@1`, M22). Sem ponte, o wizard e o guia mostram um **texto fixo** (chave i18n, não
     gerado pela IA) dizendo que a contabilidade automática daquele ramo ainda não existe e que o operacional funciona.
     A IA nunca oferece módulo de parceiro como substituto: o manifesto não tem efeito contábil (I3) e o validador do
     item 67 recusa proposta que cite razão, lançamento, imposto ou ponte.
-65. Desligar módulo sem reset (E7.1, F-MP-25 **PENDENTE**; descrito na recomendação a): `DISABLE_MODULE` grava
-    `ModuleActivation.disabledAt` (§4.E7); o módulo some do menu (item 17), do guia e da cotação; tabelas e dados
-    ficam; religar = `ADD_MODULE`, que só limpa `disabledAt` sem recriar tabela. Recusa: módulo de que outro instalado
-    depende → 409 `MODULE_HAS_DEPENDENTS`; módulo com `lockedBy: 'accounting'` → 409 `MODULE_LOCKED_BY_ACCOUNTING`.
-    Módulo de parceiro não usa isto: desinstala pelo item 28.
+65. Módulo do núcleo em somente leitura (E7.1, F-MP-25 **somente leitura RATIFICADO**): `READ_ONLY_MODULE` grava
+    `ModuleActivation.readOnlySince` (§4.E7) e marca as tabelas do módulo como somente leitura; telas e dados continuam
+    visíveis no menu, com aviso "somente leitura"; toda escrita nessas tabelas (tela, API, regra, automação, agente)
+    → 409 `MODULE_READ_ONLY`; o módulo sai do guia e da cotação. **Nada é apagado**: dado de módulo do núcleo só sai pelo
+    reset do sistema inteiro. Voltar a usar = `ADD_MODULE`, que limpa `readOnlySince` (o sync do preset roda e aplica o
+    que entrou no meio, F-MP-15 b). Recusa: módulo em que outro ativo escreve → 409 `MODULE_HAS_DEPENDENTS`; módulo com
+    `lockedBy: 'accounting'` → 409 `MODULE_LOCKED_BY_ACCOUNTING`.
+    Módulo de parceiro não usa isto: desinstala pelo item 28, e as tabelas dele ficam em somente leitura pelo mesmo mecanismo.
 66. Preço na conversa (E7.2): `POST /api/onboarding/quote` `{ moduleKeys }` — leitura pura: base do plano padrão
     (`BILLING_DEFAULT_PLAN_CODE`, `BillingPlan` do E0) + adicionais dos módulos de parceiro (`priceCents` da versão, E5)
     = total do mês, e a pró-rata do 1º ciclo pela mesma função pura do item 47 (movida para `billing/domain/` no E6.1;
@@ -440,7 +447,7 @@ export const BlockSpec = z.discriminatedUnion('type', [
 export const ScreenSpecV1 = z.object({ specVersion: z.literal(1), title: z.string().min(1).max(80),
   layout: z.enum(['single', 'tabs', 'grid']), blocks: z.array(BlockSpec).min(1).max(12),
   menu: z.object({ section: z.enum([...MODULE_CATEGORIES, 'custom']), order: z.number().int().min(0).max(999),
-    persona: z.string().regex(/^[a-z0-9-]{2,40}$/).optional() /* E7 item 63; rótulo, não acesso (F-MP-24) */ }).strict() }).strict();
+    persona: z.string().regex(/^[a-z0-9-]{2,40}$/).optional() /* E7.6 item 63; papel do tenant que controla acesso (F-MP-24 b) */ }).strict() }).strict();
 export const PutScreenDto = z.object({ spec: ScreenSpecV1, version: z.number().int().min(0) }).strict();
 export const ScreenValidationError = z.object({ path: z.string(), code: z.enum(['TABLE_NOT_FOUND', 'FIELD_NOT_FOUND',
   'FIELD_TYPE_MISMATCH', 'ANALYTICS_NOT_FOUND', 'DUPLICATE_BLOCK_ID']), detail: z.string() }).strict();
@@ -701,12 +708,12 @@ Regra de soma (invariante testável): para cada fatura paga,
 ### 4.E7 — Construção guiada
 
 ```prisma
-model GuideProposal { id String @id @default(cuid()); userId String; sessionId String; kind String /* ADD_MODULE|ADD_PARTNER_MODULE|ADD_SCREEN|DISABLE_MODULE */
+model GuideProposal { id String @id @default(cuid()); userId String; sessionId String; kind String /* ADD_MODULE|ADD_PARTNER_MODULE|ADD_SCREEN|READ_ONLY_MODULE */
   payload Json /* GuideAction */; status String @default("PROPOSED") /* PROPOSED|APPLYING|APPLIED|REJECTED|FAILED|EXPIRED */
   result Json?; error String?; expiresAt DateTime; appliedAt DateTime?; createdAt DateTime @default(now())
   @@index([userId, status]) @@index([sessionId]) }
-model ModuleActivation { id String @id @default(cuid()); userId String; moduleKey String; disabledAt DateTime?
-  updatedAt DateTime @updatedAt; @@unique([userId, moduleKey]) } // F-MP-25 a; só módulo do núcleo
+model ModuleActivation { id String @id @default(cuid()); userId String; moduleKey String; readOnlySince DateTime?
+  updatedAt DateTime @updatedAt; @@unique([userId, moduleKey]) } // F-MP-25 somente leitura; só módulo do núcleo
 // PartnerModuleVersion (E3/E5) ganha: aiSummaryApproved String? /* texto que a IA lê; gravado na revisão, F-MP-27 */
 // ModuleInstallation (E3) ganha os estados PENDING_RUNTIME e FAILED (item 69)
 ```
@@ -726,7 +733,7 @@ export const GuideAction = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ADD_MODULE'), moduleKey: CatalogKey }).strict(),
   z.object({ kind: z.literal('ADD_PARTNER_MODULE'), moduleKey: CatalogKey }).strict() /* confirmação exige InstallDto (item 28) */,
   z.object({ kind: z.literal('ADD_SCREEN'), key: z.string().regex(/^[a-z0-9-]{2,40}$/), spec: ScreenSpecV1 }).strict(),
-  z.object({ kind: z.literal('DISABLE_MODULE'), moduleKey: CatalogKey }).strict(),
+  z.object({ kind: z.literal('READ_ONLY_MODULE'), moduleKey: CatalogKey }).strict(),
 ]);
 export const GuideTurnDto = z.object({ message: z.string().min(1).max(2000) }).strict();
 export const GuideTurnResponse = z.object({ reply: z.string(), proposals: z.array(z.object({ id: z.string(),
@@ -741,12 +748,12 @@ export const GuidedSetupReport = z.object({ core: z.literal('OK'), partners: z.a
 |---|---|
 | Dado antigo | Tenant que fez o setup antes do E7 entra no guia sem marca nenhuma; `ScreenSpec` sem `persona` aparece no menu como hoje; versão de parceiro aprovada sem `aiSummaryApproved` não aparece para a IA (aparece no Controle Total e no catálogo) — o servidor nunca inventa o texto; instalação gravada antes do E7 só tem os estados antigos, todos válidos |
 | Repetição | Confirmar a mesma proposta 2× → 1 aplicação, a 2ª recebe 409 `PROPOSAL_ALREADY_APPLIED`; a cotação é leitura pura; reenviar o setup com o mesmo módulo de parceiro → 409 `ALREADY_INSTALLED` do item 28, que o relatório trata como `ACTIVE`/`PENDING_RUNTIME` já existente |
-| Concorrência | Duas abas confirmando a mesma proposta: `updateMany where status = PROPOSED`, quem perde vê 0 linhas e recebe 409; supervisor levando `PENDING_RUNTIME → ACTIVE` × usuário desinstalando: transição condicional, a desinstalação vence e nenhum `SubscriptionItem` nasce; dois `DISABLE_MODULE` → `@@unique([userId, moduleKey])` |
+| Concorrência | Duas abas confirmando a mesma proposta: `updateMany where status = PROPOSED`, quem perde vê 0 linhas e recebe 409; supervisor levando `PENDING_RUNTIME → ACTIVE` × usuário desinstalando: transição condicional, a desinstalação vence e nenhum `SubscriptionItem` nasce; dois `READ_ONLY_MODULE` → `@@unique([userId, moduleKey])` |
 | Uso errado | Chave fora do catálogo → 422 `MODULE_NOT_IN_CATALOG`; proposta vencida → 410 `PROPOSAL_EXPIRED`; guia antes do setup → 409 `SETUP_NOT_DONE`; `ADD_PARTNER_MODULE` sem `install` → 422 `CONSENT_REQUIRED`; desligar com dependente → 409 `MODULE_HAS_DEPENDENTS`; com trava contábil → 409 `MODULE_LOCKED_BY_ACCOUNTING`; cotação com a flag desligada → 404 `FEATURE_DISABLED`; proposta que cite razão, lançamento, imposto ou ponte → descartada pelo validador (item 64) |
-| Quem pode | Guia, confirmar e desligar: ADMIN do tenant (`canAdministerPresets`, M21); catálogo e cotação: usuário logado do tenant; aceitar escopo de parceiro: o dono da conta (item 28) |
+| Quem pode | Guia, confirmar e pôr em somente leitura: ADMIN do tenant (`canAdministerPresets`, M21); catálogo e cotação: usuário logado do tenant; aceitar escopo de parceiro: o dono da conta (item 28) |
 | Contagem | 30 turnos do guia por hora por usuário (429), janela deslizante de 60 min; proposta expira 24 h após `createdAt`; aviso de `PENDING_RUNTIME` aos 72 h desde `installedAt`; o catálogo entregue à IA tem no máximo 200 entradas (pré-filtradas por setor e palavra-chave) |
 | Limite que recusa × impresso | 429/409/410/422 recusam; o aviso de 72 h e o `accountingNotice` só mostram |
-| Efeito ao lado | O guia só chama os serviços donos (`ModuleInstallService`, telas do E1, instalação do item 28, `ModuleActivation`); auditoria `guide.proposal.applied`, `module.disabled`, `module.enabled` entram na allowlist do `auditCanonical.ts` no mesmo PR; o texto do parceiro entra no prompt como dado citado e a saída da IA é restrita ao conjunto de chaves |
+| Efeito ao lado | O guia só chama os serviços donos (`ModuleInstallService`, telas do E1, instalação do item 28, `ModuleActivation`); auditoria `guide.proposal.applied`, `module.read_only`, `module.enabled` entram na allowlist do `auditCanonical.ts` no mesmo PR; o texto do parceiro entra no prompt como dado citado e a saída da IA é restrita ao conjunto de chaves |
 | Formato gravado | `GuideProposal.payload` = `GuideAction` (lido pelo aplicador); chave de catálogo `core:<ModuleKey>` ou `partner:<slug>@<semver>` (lida por wizard, guia, cotação e validador) |
 
 ## Critérios de aceite (DoR)
@@ -919,8 +926,8 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
 8. **Dado** plano base de 9900 centavos e dois adicionais de 3000 e 1500, **quando** o wizard pede a cotação com
    `WIZARD_PRICING_ENABLED=true`, **então** `monthlyTotalCents` = 14400; com a flag desligada, 404 `FEATURE_DISABLED`
    — *Verificação:* `quote.integration.test.ts`
-- [ ] A etapa "Telas" grava uma tela por função com `menu.persona` e `version`, e a tela aparece agrupada no menu — *Verificação:* `screensStep.test.tsx` (vitest)
-- [ ] Desligar módulo de que outro depende responde 409 `MODULE_HAS_DEPENDENTS`; desligar `VEN-0` com a ponte de venda responde 409 `MODULE_LOCKED_BY_ACCOUNTING`; desligar e religar não recria tabela nem apaga linha — *Verificação:* `moduleActivation.integration.test.ts`
+- [ ] (E7.6) A etapa "Telas" grava uma tela por função com `menu.persona` e `version`; funcionário com o papel `recepcao` vê no menu e abre só as telas `recepcao`, e a chamada direta a uma tela de outra função recebe 403 — *Verificação:* `screensStep.test.tsx` (vitest) + `screenAccessByRole.integration.test.ts`
+- [ ] Pôr em somente leitura módulo em que outro escreve responde 409 `MODULE_HAS_DEPENDENTS`; `VEN-0` com a ponte de venda responde 409 `MODULE_LOCKED_BY_ACCOUNTING`; com o módulo em somente leitura, criar/editar/apagar linha pela tela, pela API e por regra responde 409 `MODULE_READ_ONLY` e a leitura segue 200; voltar a usar não recria tabela nem apaga linha — *Verificação:* `moduleActivation.integration.test.ts`
 - [ ] Os três modos do wizard leem `GET /api/onboarding/catalog`; o modo Rápido não oferece módulo de parceiro — *Verificação:* `setupCatalog.test.tsx` (vitest)
 - [ ] **Não funcional:** cotação p95 ≤ 200 ms; sugestão da IA p95 ≤ 8 s com catálogo de 200 entradas; trecho do catálogo no prompt ≤ 12 000 tokens; instalação de parceiro com contêiner fora responde em ≤ 3 s; 30 turnos do guia por hora por usuário — *Verificação:* `guide.perf.integration.test.ts` + `ModuleSuggester.catalog.test.ts`
 
@@ -938,7 +945,8 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
 - Bloco de parceiro em iframe (F-MP-4 a) e servidor do dev (F-MP-1 a).
 - Pagamento automático do repasse por API do provedor enquanto o F-MP-17 não for decidido.
 - Marketplace de presets do [[P5]].
-- Controle de acesso por função dentro do tenant (usuários por função, M23): a `persona` do E7 é só rótulo de menu.
+- Usuários de funcionário e papéis do tenant (M23): nó próprio (lacuna `L-20261212-202114-f7b2`); o E7.6 só liga a
+  `persona` a esses papéis depois que o nó entrar (F-MP-24 b).
 - IA que instala, desliga ou grava tela sem a confirmação do usuário; IA que gera módulo de parceiro novo.
 - Ligar o preço no wizard em produção (`WIZARD_PRICING_ENABLED`, I8; go-live 2027).
 - Motor fiscal geral para setor fora do molde de venda (item 64 só declara o limite).
@@ -957,7 +965,7 @@ entrega; sem PR em cima de PR. A sessão que implementa fecha com handoff ao fim
 | E4 | E4.1 supervisor+contêiner (≈12/750) · E4.2 saúde+orçamento (≈9/600) · E4.3 painel (≈8/500) · E4.4 runbook VPS | 33–39 | isolamento (runbook) e números do F-MP-2 | `revisor-independente` (arquitetural) | opus-medio |
 | E5 | E5.1 kit (≈15/800) · E5.2 parceiro+cessão (≈10/600) · E5.3 submissão+checagens (≈12/750) · E5.4 revisão+catálogo FE (≈12/700) · E5.5 perda de direito (≈5/350) | 40–45 | varredura de escopo; sem cessão não lista | se `classe-risco` pedir | sonnet-alto |
 | E5a | E5a.1 candidatura+modo+espelho no CRM (≈12/700) · E5a.2 triagem+convite+termos (≈11/650) · E5a.3 sandbox revogável+certificação+recertificação/suspensão (≈12/750) · E5a.4 FE triagem e portal (≈10/600) | 52–60 | 1 candidatura aberta por CNPJ; sem os dois termos não há kit; certificação pela esteira do E5 e nunca no catálogo | se `classe-risco` pedir (PII da candidatura) | sonnet-alto |
-| E7 | E7.1 guia contínuo+telas por função+limite contábil+desligar (≈14/780) · E7.2 cotação (≈7/400) · E7.3 catálogo único+consentimento (≈13/750) · E7.4 instalação tolerante+compensação+adicionais na cotação (≈10/650) · E7.5 caminho sem preset (≈5/300, só com F-MP-28 b) | 61–70 | IA nunca propõe fora do catálogo; nada instala sem aceite; falha de parceiro não desfaz o núcleo; proposta aplicada 1 vez | `revisor-independente` em E7.3 e E7.4 (instalação e dado pessoal); nos demais, se `classe-risco` pedir | sonnet-alto (E7.4 opus-medio) |
+| E7 | E7.1 guia contínuo+limite contábil+somente leitura (≈11/600) · E7.6 telas por função com acesso por papel (≈6/350, depois do nó de usuários do tenant) · E7.2 cotação (≈7/400) · E7.3 catálogo único+consentimento (≈13/750) · E7.4 instalação tolerante+compensação+adicionais na cotação (≈10/650) · E7.5 caminho sem preset (≈5/300, só com F-MP-28 b) | 61–70 | IA nunca propõe fora do catálogo; nada instala sem aceite; falha de parceiro não desfaz o núcleo; proposta aplicada 1 vez | `revisor-independente` em E7.3 e E7.4 (instalação e dado pessoal); nos demais, se `classe-risco` pedir | sonnet-alto (E7.4 opus-medio) |
 | E6 | E6.1 item+pró-rata (≈8/550) · E6.2 rateio+entrada+carência (≈9/650) · E6.3 estorno+extrato (≈10/650) · E6.4 FE extratos (≈8/500) | 46–51 | regra de soma no centavo; concorrência liberação×estorno | `revisor-independente` (dinheiro) | opus-medio |
 
 **Gates por PR:** `cd server && npx tsc --noEmit`; `cd my-app && npx tsc --noEmit`; `npm run check:arch` (features novas
@@ -984,7 +992,9 @@ sem transação").
 - E5.3 · antes de E5a.3 · a certificação usa a esteira de submissão.
 - E4.2 · antes de E5a.3 · a suspensão conta os `OFFLINE` do autoheal.
 - E5a.3 · antes de `PARTNER_APPLICATIONS_MODE=invite` · sem certificação nenhum parceiro do piloto consegue submeter.
-- E1.4 · antes de E7.1 · a etapa "Telas" e o `ADD_SCREEN` usam o rascunho e o `PUT` do E1.
+- E1.4 · antes de E7.1 · o `ADD_SCREEN` do guia contínuo usa o rascunho e o `PUT` do E1.
+- Nó de usuários e papéis do tenant (lacuna `L-20261212-202114-f7b2`) e E1.4 · antes de E7.6 · a etapa "Telas" grava
+  telas cuja `persona` é papel de acesso (F-MP-24 b); sem o nó o PR não abre.
 - E0.3 · antes de E7.2 · a cotação lê o `BillingPlan`.
 - F-MP-29 ratificado · antes de E0.1 e E7.2 · define se módulo do núcleo é cobrado (forma de `BillingPlan` e `InvoiceLine`, §4.E0, e da `QuoteResponse`, §4.E7); sem a ratificação nenhum dos dois PRs abre.
 - E3.2 e E5.4 · antes de E7.3 · o consentimento monta o `InstallDto` do item 28 e o catálogo lê versões `LISTED`.
@@ -1098,14 +1108,21 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 ### F-MP-24 — O que é "tela por função" (trava E7.1)
 - (a) `persona` é rótulo e agrupamento do menu; quem entra vê todas as telas. (b) Controle de acesso por função: exige
   usuários por função dentro do tenant, que não existem (M23).
-- **Recomendação: (a)** — entrega a etapa de telas agora; (b) é nó próprio (usuários e papéis do tenant).
+- Recomendação do planejamento e do agente: (a), entregando a etapa agora.
+- **RATIFICADO (b) controle de acesso** — dono, 12/12/2026, contra a recomendação. Consequências: a etapa "Telas" sai
+  do E7.1 para o **E7.6**, que só abre depois do nó de usuários de funcionário e papéis do tenant (hoje o cliente tem
+  um login só, verificado: `Role` por conta, tenancy por `userId`, `teammates` são agentes de IA); o resto do E7.1
+  (guia contínuo, limite contábil, módulo em somente leitura) segue sem essa dependência.
 
 ### F-MP-25 — Remover módulo sem reset (trava E7.1, item 65)
 - (a) Desligar: sai do menu, do guia e da cotação; tabelas e dados ficam; religar sem recriar; recusa com dependente ou
   trava contábil. (b) Apagar as tabelas se estiverem vazias, senão desligar. (c) Só parceiro (desinstala, item 28);
   núcleo continua só com reset.
-- **Recomendação: (a)** — nunca apaga dado e a trava contábil protege a ponte de venda; (b) muda de efeito conforme o
-  dado, o que confunde; (c) deixa o "remover sem reset" pedido pelo dono de fora.
+- **RATIFICADO: somente leitura; apagar só pelo reset** — dono, 12/12/2026 (resposta livre ao questionário: "Não
+  apaga, só se resetar o sistema mesmo, modulo somente leitura ou fica com ele mesmo"). Módulo do núcleo tem dois
+  estados: ativo ou somente leitura (telas e dados visíveis, escrita recusada, fora do guia e da cotação). Não há
+  esconder nem apagar por módulo; o dado só sai pelo reset do sistema inteiro. Recusa com dependente ativo ou trava
+  contábil. Se o F-MP-29 cobrar módulo do núcleo, somente leitura encerra a cobrança no fim do ciclo.
 
 ### F-MP-26 — Quando o adicional começa a ser cobrado (trava E7.4)
 - (a) Na transição para `ACTIVE`; 72 h em `PENDING_RUNTIME` → aviso e "cancelar sem custo". (b) Desde a instalação,
@@ -1127,7 +1144,7 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 - (a) Módulo do núcleo é incluso no plano padrão: base = `BillingPlan` do `BILLING_DEFAULT_PLAN_CODE`; só módulo de
   parceiro vira adicional (lê MP-4 como "cada módulo de parceiro"). E0 e cotação como descritos hoje.
   (b) Todo módulo é adicional sobre uma base mínima, o do núcleo inclusive (leitura literal de MP-4): preço por módulo do
-  núcleo (tabela de preços definida pelo dono), `InvoiceLine` por módulo, e ligar/desligar (itens 17 e 65) muda a
+  núcleo (tabela de preços definida pelo dono), `InvoiceLine` por módulo, e ligar ou pôr em somente leitura (itens 17 e 65) muda a
   fatura do ciclo seguinte. Sem repasse: núcleo não tem parceiro.
   (c) Pacote: o plano padrão inclui um conjunto fixo de módulos do núcleo (lista no plano); módulo do núcleo fora do
   pacote e módulo de parceiro são adicionais.
