@@ -290,26 +290,37 @@ item 30 — `inferido` pelo nome DT-VERSION-LEDGER); como o `origin` chega ao le
 ### E7 — Construção guiada do ERP (wizard, guia contínuo, catálogo único)
 
 Cada PR do E7 entra logo depois da fase de que depende (§6), não depois do E6: E7.1 com o E1, E7.2 com o E0, E7.3 com
-o E5, E7.4 com o E4/E6. Regra comum: **a IA propõe, o usuário confirma, o serviço dono executa**; o guia nunca grava
-tabela, tela, instalação ou cobrança por conta própria.
+o E5, E7.4 com o E4/E6. Regra comum: **a IA propõe, o dono da conta pede, o `ADMIN` da Luminaris confirma, o serviço dono executa** (F-UT-7 a +
+resposta do dono de 12/12: "só a Luminaris confirma"); o guia nunca grava tabela, tela, instalação ou cobrança por conta
+própria. O setup inicial (wizard, modos Rápido/Controle Total/Entrevista) continua do próprio cliente, como hoje.
 
 61. Guia contínuo (E7.1): `POST /api/guide/sessions` e `POST /api/guide/sessions/:id/turns` reaproveitam a conversa da
     entrevista (`InterviewService`, M19) num modo `EXTEND`, aberto só **depois** do setup (o inverso do
     `assertCanProvision`, M20: sem tabelas → 409 `SETUP_NOT_DONE`). Cada turno devolve texto + até 5 `GuideProposal`
     (§4.E7) de tipo `ADD_MODULE`, `ADD_PARTNER_MODULE` (só com E7.3), `ADD_SCREEN` ou `READ_ONLY_MODULE`. Proposta nova
-    nasce `PROPOSED` e expira em 24 h. ADMIN do tenant (mesma policy do `installModule`, M21).
-62. Aplicar proposta (E7.1): `POST /api/guide/proposals/:id/confirm` faz a transição condicional `PROPOSED → APPLYING`
-    (quem perde recebe 409 `PROPOSAL_ALREADY_APPLIED`) e chama o serviço dono: `ModuleInstallService.installModule`
+    nasce `PROPOSED` e expira em 24 h. Conversa e pedido: **dono da conta** (funcionário nunca: F-UT-7 a; rota fora do gate
+    do membro, F-UT-3 b). Confirmação: **`ADMIN` da plataforma** (mesma policy do `installModule`, `canAdministerPresets`,
+    M21; F-UT-7 a — não existe "ADMIN do tenant").
+62. Pedir e aplicar proposta (E7.1): o dono da conta pede com `POST /api/guide/proposals/:id/request` (`PROPOSED →
+    REQUESTED`, condicional; leva o `InstallDto` do consentimento em `ADD_PARTNER_MODULE`, item 28, porque o consentimento é
+    do cliente; `REQUESTED` expira 7 dias após `requestedAt`). O `ADMIN` vê a fila em `GET /api/admin/guide/proposals?status=REQUESTED`
+    e aplica com `POST /api/admin/guide/proposals/:id/confirm`, que faz a transição condicional `REQUESTED → APPLYING`
+    (quem perde recebe 409 `PROPOSAL_ALREADY_APPLIED`) no tenant de `GuideProposal.userId`, com o `ADMIN` como autor na
+    trilha (`AuditEvent.actorUserId`), e chama o serviço dono: `ModuleInstallService.installModule`
     (M21), `PUT /api/screens/:key` do E1 (item 13), instalação do item 28 ou o desligamento do item 65; termina
-    `APPLIED` ou `FAILED` com o erro do serviço dono, sem reescrever a mensagem. `POST …/reject` → `REJECTED`.
+    `APPLIED` ou `FAILED` com o erro do serviço dono, sem reescrever a mensagem. Recusar: o dono (`PROPOSED`/`REQUESTED`) ou o
+    `ADMIN` (`REQUESTED`, com motivo) → `REJECTED`.
 63. Telas por função (**E7.6**, separado do E7.1 pelo F-MP-24 b): depois dos módulos, os modos Controle Total e Entrevista ganham a etapa "Telas": a IA
     propõe até 4 funções (ex.: `recepcao`, `gerente`) e, por função, uma tela pelo rascunho do E1 (item 18, que valida
     sem gravar); o usuário vê a prévia no `ScreenRenderer` (item 15) e grava pelo `PUT` com `version`. `ScreenSpecV1`
     ganha `menu.persona` opcional (§4.E1) — **controle de acesso** (F-MP-24 b): a função é um papel do tenant, e cada
-    funcionário com login vê e chama só as telas (e as tabelas delas) das funções que lhe foram atribuídas; o dono da
-    conta vê tudo. Depende do nó de usuários e papéis do tenant (a criar; lacuna `L-20261212-202114-f7b2`), que
-    entrega login por funcionário, atribuição de papel e a policy por papel nas rotas; o E7.6 só liga a `persona` a
-    esse papel. O guia contínuo (item 61) usa a mesma etapa para "adicionar tela" quando o E7.6 entrar.
+    funcionário com login vê e chama só as telas das funções que lhe foram atribuídas; o dono da conta vê tudo. O acesso
+    às tabelas da tela **não é deduzido em tempo de execução** (F-UT-6, do dono: "crie recomendados intuitivos e deixe o
+    dono editar as permissões a vontade"): ao ligar a tela ao papel, o E7.6 grava no `TenantRole` concessões
+    **recomendadas** (tabela com bloco `form`/`kanban` → `WRITE`; só em `table`/`calendar`/`chart`/`kpi` → `READ`) como
+    concessões comuns, já valendo, que o dono edita ou remove no editor de papel; edição do dono nunca é sobrescrita.
+    Depende do nó `USUARIOS-DO-TENANT` (F-UT-1..12 ratificados em 12/12; lacuna `L-20261212-202114-f7b2`), que entrega
+    login por funcionário, papel e a policy por papel nas rotas; o E7.6 só liga a `persona` a esse papel. O guia contínuo (item 61) usa a mesma etapa para "adicionar tela" quando o E7.6 entrar.
 64. Limite contábil explícito (E7.1): função pura `accountingCoverage(seleção)` em `onboarding/domain/` diz quais pontes
     a seleção liga (hoje só `sales@1`, M22). Sem ponte, o wizard e o guia mostram um **texto fixo** (chave i18n, não
     gerado pela IA) dizendo que a contabilidade automática daquele ramo ainda não existe e que o operacional funciona.
@@ -718,7 +729,8 @@ Regra de soma (invariante testável): para cada fatura paga,
 
 ```prisma
 model GuideProposal { id String @id @default(cuid()); userId String; sessionId String; kind String /* ADD_MODULE|ADD_PARTNER_MODULE|ADD_SCREEN|READ_ONLY_MODULE */
-  payload Json /* GuideAction */; status String @default("PROPOSED") /* PROPOSED|APPLYING|APPLIED|REJECTED|FAILED|EXPIRED */
+  payload Json /* GuideAction */; status String @default("PROPOSED") /* PROPOSED|REQUESTED|APPLYING|APPLIED|REJECTED|FAILED|EXPIRED */
+  install Json? /* InstallDto do pedido, ADD_PARTNER_MODULE */; requestedAt DateTime?; confirmedBy String? /* ADMIN */; rejectReason String?
   result Json?; error String?; expiresAt DateTime; appliedAt DateTime?; createdAt DateTime @default(now())
   @@index([userId, status]) @@index([sessionId]) }
 model ModuleActivation { id String @id @default(cuid()); userId String; moduleKey String; readOnlySince DateTime?
@@ -749,7 +761,9 @@ export const GuideTurnDto = z.object({ message: z.string().min(1).max(2000) }).s
 export const GuideTurnResponse = z.object({ reply: z.string(), proposals: z.array(z.object({ id: z.string(),
   action: GuideAction, expiresAt: z.string().datetime() }).strict()).max(5),
   accountingNotice: z.enum(['NONE', 'NO_BRIDGE_FOR_SECTOR']) /* item 64: o FE mostra o texto fixo */ }).strict();
-export const ConfirmProposalDto = z.object({ install: InstallDto.optional() /* obrigatório em ADD_PARTNER_MODULE */ }).strict();
+export const RequestProposalDto = z.object({ install: InstallDto.optional() /* obrigatório em ADD_PARTNER_MODULE; dono da conta */ }).strict();
+export const ConfirmProposalDto = z.object({}).strict(); /* ADMIN; aplica o install gravado no pedido */
+export const RejectProposalDto = z.object({ reason: z.string().min(3).max(500).optional() /* obrigatório quando ADMIN */ }).strict();
 export const GuidedSetupReport = z.object({ core: z.literal('OK'), partners: z.array(z.object({ key: CatalogKey,
   status: z.enum(['ACTIVE', 'PENDING_RUNTIME', 'FAILED', 'SKIPPED_NO_CONSENT']), error: z.string().optional() }).strict()) }).strict();
 ```
@@ -757,11 +771,11 @@ export const GuidedSetupReport = z.object({ core: z.literal('OK'), partners: z.a
 | Borda | Resposta |
 |---|---|
 | Dado antigo | Tenant que fez o setup antes do E7 entra no guia sem marca nenhuma; `ScreenSpec` sem `persona` aparece no menu como hoje; versão de parceiro aprovada sem `aiSummaryApproved` não aparece para a IA (aparece no Controle Total e no catálogo) — o servidor nunca inventa o texto; instalação gravada antes do E7 só tem os estados antigos, todos válidos |
-| Repetição | Confirmar a mesma proposta 2× → 1 aplicação, a 2ª recebe 409 `PROPOSAL_ALREADY_APPLIED`; a cotação é leitura pura; reenviar o setup com o mesmo módulo de parceiro → 409 `ALREADY_INSTALLED` do item 28, que o relatório trata como `ACTIVE`/`PENDING_RUNTIME` já existente |
-| Concorrência | Duas abas confirmando a mesma proposta: `updateMany where status = PROPOSED`, quem perde vê 0 linhas e recebe 409; supervisor levando `PENDING_RUNTIME → ACTIVE` × usuário desinstalando: transição condicional, a desinstalação vence e nenhum `SubscriptionItem` nasce; dois `READ_ONLY_MODULE` → `@@unique([userId, moduleKey])` |
-| Uso errado | Chave fora do catálogo → 422 `MODULE_NOT_IN_CATALOG`; proposta vencida → 410 `PROPOSAL_EXPIRED`; guia antes do setup → 409 `SETUP_NOT_DONE`; `ADD_PARTNER_MODULE` sem `install` → 422 `CONSENT_REQUIRED`; desligar com dependente → 409 `MODULE_HAS_DEPENDENTS`; com trava contábil → 409 `MODULE_LOCKED_BY_ACCOUNTING`; cotação com a flag desligada → 404 `FEATURE_DISABLED`; proposta que cite razão, lançamento, imposto ou ponte → descartada pelo validador (item 64) |
-| Quem pode | Guia, confirmar e pôr em somente leitura: ADMIN do tenant (`canAdministerPresets`, M21); catálogo e cotação: usuário logado do tenant; aceitar escopo de parceiro: o dono da conta (item 28) |
-| Contagem | 30 turnos do guia por hora por usuário (429), janela deslizante de 60 min; proposta expira 24 h após `createdAt`; aviso de `PENDING_RUNTIME` aos 72 h desde `installedAt`; o catálogo entregue à IA tem no máximo 200 entradas (pré-filtradas por setor e palavra-chave) |
+| Repetição | Pedir a mesma proposta 2× → 409 `PROPOSAL_ALREADY_REQUESTED`; confirmar a mesma proposta 2× → 1 aplicação, a 2ª recebe 409 `PROPOSAL_ALREADY_APPLIED`; a cotação é leitura pura; reenviar o setup com o mesmo módulo de parceiro → 409 `ALREADY_INSTALLED` do item 28, que o relatório trata como `ACTIVE`/`PENDING_RUNTIME` já existente |
+| Concorrência | Dois `ADMIN` confirmando a mesma proposta: `updateMany where status = REQUESTED`, quem perde vê 0 linhas e recebe 409; dono recusando × `ADMIN` confirmando: a primeira transição vence, a outra recebe 409; supervisor levando `PENDING_RUNTIME → ACTIVE` × usuário desinstalando: transição condicional, a desinstalação vence e nenhum `SubscriptionItem` nasce; dois `READ_ONLY_MODULE` → `@@unique([userId, moduleKey])` |
+| Uso errado | Chave fora do catálogo → 422 `MODULE_NOT_IN_CATALOG`; proposta vencida → 410 `PROPOSAL_EXPIRED`; guia antes do setup → 409 `SETUP_NOT_DONE`; `ADD_PARTNER_MODULE` pedido sem `install` → 422 `CONSENT_REQUIRED`; confirmar proposta não pedida → 409 `PROPOSAL_NOT_REQUESTED`; desligar com dependente → 409 `MODULE_HAS_DEPENDENTS`; com trava contábil → 409 `MODULE_LOCKED_BY_ACCOUNTING`; cotação com a flag desligada → 404 `FEATURE_DISABLED`; proposta que cite razão, lançamento, imposto ou ponte → descartada pelo validador (item 64) |
+| Quem pode | Guia, pedir proposta e aceitar escopo de parceiro (item 28): o dono da conta; confirmar, aplicar e recusar com motivo (inclusive pôr em somente leitura): `ADMIN` da plataforma (`canAdministerPresets`, M21; F-UT-7 a); catálogo e cotação: usuário logado do tenant; funcionário do tenant: nenhum destes (F-UT-7 a) |
+| Contagem | 30 turnos do guia por hora por usuário (429), janela deslizante de 60 min; proposta expira 24 h após `createdAt` se não for pedida; pedida, 7 dias após `requestedAt`; aviso de `PENDING_RUNTIME` aos 72 h desde `installedAt`; o catálogo entregue à IA tem no máximo 200 entradas (pré-filtradas por setor e palavra-chave) |
 | Limite que recusa × impresso | 429/409/410/422 recusam; o aviso de 72 h e o `accountingNotice` só mostram |
 | Efeito ao lado | O guia só chama os serviços donos (`ModuleInstallService`, telas do E1, instalação do item 28, `ModuleActivation`); auditoria `guide.proposal.applied`, `module.read_only`, `module.enabled` entram na allowlist do `auditCanonical.ts` no mesmo PR; o texto do parceiro entra no prompt como dado citado e a saída da IA é restrita ao conjunto de chaves |
 | Formato gravado | `GuideProposal.payload` = `GuideAction` (lido pelo aplicador); chave de catálogo `core:<ModuleKey>` ou `partner:<slug>@<semver>` (lida por wizard, guia, cotação e validador) |
@@ -932,8 +946,8 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
 5. **Dado** uma falha na emissão do token depois de criar as tabelas, **quando** a instalação do parceiro roda, **então**
    o token fica revogado, as tabelas vazias criadas na tentativa ficam apagadas (soft), a instalação fica `FAILED` e o
    núcleo e os outros parceiros seguem intactos — *Verificação:* `guidedInstall.compensation.integration.test.ts`
-6. **Dado** um tenant com setup concluído, **quando** o ADMIN pede ao guia um módulo do núcleo e confirma a proposta duas
-   vezes em paralelo, **então** o módulo é instalado uma vez (sem o 403 do `assertCanProvision`) e a outra confirmação
+6. **Dado** um tenant com setup concluído cujo dono pediu ao guia um módulo do núcleo, **quando** dois `ADMIN` confirmam a
+   proposta pedida em paralelo, **então** o módulo é instalado uma vez no tenant do dono, com o `ADMIN` como autor na trilha (sem o 403 do `assertCanProvision`) e a outra confirmação
    recebe 409 `PROPOSAL_ALREADY_APPLIED` — *Verificação:* `guide.concurrency.integration.test.ts`
 7. **Dado** um setor sem ponte contábil (seleção sem `PES-0`+`VEN-0`), **quando** a entrevista ou o guia termina,
    **então** a resposta traz `accountingNotice = NO_BRIDGE_FOR_SECTOR` e nenhuma proposta cita razão, lançamento,
@@ -962,7 +976,8 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
 - Marketplace de presets do [[P5]].
 - Usuários de funcionário e papéis do tenant (M23): nó próprio (lacuna `L-20261212-202114-f7b2`); o E7.6 só liga a
   `persona` a esses papéis depois que o nó entrar (F-MP-24 b).
-- IA que instala, desliga ou grava tela sem a confirmação do usuário; IA que gera módulo de parceiro novo.
+- IA que instala, desliga ou grava tela sem o pedido do dono da conta e a confirmação do `ADMIN` (F-UT-7 a); cliente que
+  aplica proposta do guia sozinho; IA que gera módulo de parceiro novo.
 - Ligar o preço no wizard em produção (`WIZARD_PRICING_ENABLED`, I8; go-live 2027).
 - Motor fiscal geral para setor fora do molde de venda (item 64 só declara o limite).
 
