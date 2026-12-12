@@ -51,6 +51,8 @@
 //        a regra da geração vale só para lacuna despachável: a de expansão fica na caixa de expansão)
 //   node scripts/lacunas.mjs sincronizar [--simular]   (lê o GitHub com `gh`: PR mergeado que toca o arquivo → resolvida;
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
+//        mergeado numa branch longa (integration/*) só resolve quando o merge chega à main: antes, sai em "branch longa";
+//        PR com mais de 300 arquivos lê a lista pela API de arquivos (o `gh pr diff` responde 406);
 //        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
 //        continua contando)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno] [--rotina <rotina>]   (1ª linha: estados, paradas, dias desde o
@@ -641,8 +643,13 @@ export function prDaLacuna(l, prs) {
 // de ser reaberta à mão. Mergeado sem tocar fica como está e sai em `conferir`.
 // Também olha a `aberta` que já traz o campo `pr` (L-…-a82c): se o PR mergeou, a lacuna sai em `conferir` (não resolve
 // sozinha: o `pr` dela pode ser o PR onde o achado nasceu).
-export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), simular = false, agora = new Date() }) {
-  const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [], devolvidas: [] };
+// PR mergeado só conta quando chegou à branch principal (L-20261204-002313-1471: o #1515 mergeou em integration/harness e
+// três lacunas viraram resolvidas com o código fora da main). Chegou: base = `principal` (lista sem `baseRefName`, de gh ou
+// teste antigo, conta como principal), um commit de integração da main o cita (`integrados`), ou `chegouNaMain(n, p)` —
+// na CLI, o commit do merge já é ancestral de origin/<principal>. Mergeado fora da main sai em `foraDaMain`: `em-pr`
+// fica `em-pr` (o relógio de paradas avisa se a branch longa parar) e `em-sessao` sobe a `em-pr`.
+export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), principal = 'main', chegouNaMain = () => false, simular = false, agora = new Date() }) {
+  const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [], devolvidas: [], foraDaMain: [] };
   for (const l of listar(dir).filter((x) => x.estado === 'em-pr' || x.estado === 'em-sessao' || (x.estado === 'aberta' && x.pr))) {
     const n = prDaLacuna(l, prs);
     if (!n) { if (l.estado !== 'aberta') r.semPr.push(l.id); continue; }
@@ -650,16 +657,25 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), si
     if (!p) continue;
     const arq = arquivoDe(l.local);
     const porIntegracao = p.state === 'CLOSED' && integrados.has(n);
+    const naMain = p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || !!chegouNaMain(n, p));
     let mud = null;
-    if ((p.state === 'MERGED' || porIntegracao) && l.estado === 'aberta') {
+    if (p.state === 'MERGED' && !naMain) {
+      if (l.estado === 'aberta') continue;   // o `pr` da aberta costuma ser o de nascença: nada a conferir antes da main
+      r.foraDaMain.push({ id: l.id, pr: n, base: p.baseRefName });
+      if (l.estado === 'em-sessao') {
+        mud = { estado: 'em-pr', destino: `PR #${n} mergeado em ${p.baseRefName}, fora da main (sincronizar)` };
+        r.promovidas.push(l.id);
+      }
+    } else if ((naMain || porIntegracao) && l.estado === 'aberta') {
       // `pr` numa lacuna `aberta` costuma ser o PR onde o achado apareceu ("resto fora do PR"), não o que o corrige:
       // mergeou, então um humano confere o diff; resolver sozinho fecharia lacuna que o PR citou e não tocou.
       r.conferir.push({ id: l.id, pr: n, arquivo: arq });
-    } else if (p.state === 'MERGED' || porIntegracao) {
+    } else if (naMain || porIntegracao) {
       if (arquivosDoPr(n).includes(arq)) {
+        const viaRamo = p.baseRefName && p.baseRefName !== principal ? ` em ${p.baseRefName} e já na ${principal}` : '';
         mud = porIntegracao
           ? { estado: 'resolvida', destino: `PR #${n} integrado na main por commit de integração (sincronizar)` }
-          : { estado: 'resolvida', destino: `PR #${n} mergeado em ${String(p.mergedAt ?? '').slice(0, 10)} (sincronizar)` };
+          : { estado: 'resolvida', destino: `PR #${n} mergeado${viaRamo} em ${String(p.mergedAt ?? '').slice(0, 10)} (sincronizar)` };
         r.resolvidas.push(l.id);
       } else r.conferir.push({ id: l.id, pr: n, arquivo: arq });
     } else if (p.state === 'CLOSED' && l.estado !== 'aberta') {
@@ -1466,8 +1482,15 @@ function main() {
     console.log(fs.length ? fs.map((x) => `${x.id} · ${x.classe} → com-dono · ${x.destino}`).join('\n') + (f.simular ? '\n(simulação: nada gravado)' : '') : '(nada a triar)');
   } else if (cmd === 'sincronizar') {
     const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    const lista = JSON.parse(gh(['pr', 'list', '--state', 'all', '--limit', '1000', '--json', 'number,state,mergedAt']));
+    const lista = JSON.parse(gh(['pr', 'list', '--state', 'all', '--limit', '1000', '--json', 'number,state,mergedAt,baseRefName,mergeCommit']));
     const prs = new Map(lista.map((p) => [String(p.number), p]));
+    let principal = 'main';
+    try { principal = gh(['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']).trim() || 'main'; } catch { /* fica main */ }
+    // merge numa branch longa conta quando o commit do merge já está na principal (merge de verdade, não squash)
+    const chegouNaMain = (_n, p) => {
+      if (!p.mergeCommit?.oid) return false;
+      try { execFileSync('git', ['merge-base', '--is-ancestor', p.mergeCommit.oid, `origin/${principal}`], { stdio: 'ignore' }); return true; } catch { return false; }
+    };
     const cache = new Map();
     const arquivosDoPr = (n) => {
       if (!cache.has(n)) cache.set(n, arquivosDoPrPorGh(n, gh));
@@ -1479,13 +1502,14 @@ function main() {
       const subj = execFileSync('git', ['log', 'origin/main', '--since=60.days', '--format=%s'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
       integrados = integradosDosTitulos(subj.split(/\r?\n/));
     } catch { /* sem origin/main: só o estado do GitHub decide */ }
-    const r = sincronizar(pasta(), { prs, arquivosDoPr, integrados, simular: !!f.simular });
+    const r = sincronizar(pasta(), { prs, arquivosDoPr, integrados, principal, chegouNaMain, simular: !!f.simular });
     console.log(`resolvidas ${r.resolvidas.length} · reabertas ${r.reabertas.length} · em-sessao→em-pr ${r.promovidas.length}` +
       ` · sem número de PR ${r.semPr.length} · posse vencida ${r.devolvidas.length}${f.simular ? ' (simulação: nada gravado)' : ''}`);
     for (const d of r.devolvidas) {
       console.log(`posse vencida: ${d.id} · ${d.quem} desde ${d.desde} → ${d.modo === 'sessao' ? 'aberta' : 'em-pr sem a marca de correção'}`);
     }
     for (const c of r.conferir) console.log(`conferir: ${c.id} · PR #${c.pr} mergeado sem tocar ${c.arquivo}`);
+    for (const b of r.foraDaMain) console.log(`branch longa: ${b.id} · PR #${b.pr} mergeado em ${b.base}, fora da ${principal}: não resolve até chegar lá`);
     for (const id of r.semPr) console.log(`sem PR: ${id}`);
   } else if (cmd === 'pulso') {
     if (f.marcarDreno) marcarDreno(pasta());

@@ -1015,3 +1015,33 @@ test('aa18: gh pr diff com HTTP 406 (PR > 300 arquivos) cai na API de arquivos p
   const outro = () => { throw Object.assign(new Error('gh: HTTP 401: Bad credentials'), { stderr: 'HTTP 401' }); };
   assert.throws(() => arquivosDoPrPorGh('8', outro), /401/);
 });
+
+test('1471: PR mergeado em integration/* não resolve até chegar à main; em-sessao sobe a em-pr; chegada pela ancestralidade ou pela citação resolve', () => {
+  const dir = nova();
+  const a = adicionar({ ...base, local: 'a.ts:1' }, dir);
+  const b = adicionar({ ...base, local: 'b.ts:1' }, dir);
+  const c = adicionar({ ...base, local: 'c.ts:1' }, dir);
+  mudar(a.id, { estado: 'em-pr', destino: 'PR #1515', pr: '1515' }, dir);
+  despachar(dir, b.id);
+  mudar(b.id, { estado: 'em-sessao', destino: 'regrava', pr: '1516', sessao: 's' }, dir);
+  mudar(c.id, { estado: 'em-pr', destino: 'PR #1517', pr: '1517' }, dir);
+  const nasc = adicionar({ ...base, local: 'n.ts:1', pr: '1515' }, dir);   // aberta com o pr de nascença: fica de fora
+  const ramo = (n) => ({ state: 'MERGED', mergedAt: '2026-12-03', baseRefName: 'integration/harness', mergeCommit: { oid: `sha${n}` } });
+  const prs = new Map([['1515', ramo(1515)], ['1516', ramo(1516)], ['1517', ramo(1517)]]);
+  const arquivosDoPr = () => ['a.ts', 'b.ts', 'c.ts'];
+  const r = sincronizar(dir, { prs, arquivosDoPr });
+  assert.deepEqual(r.resolvidas, []);
+  assert.deepEqual(r.foraDaMain.map((x) => [x.id, x.pr, x.base]).sort(), [[a.id, '1515', 'integration/harness'], [b.id, '1516', 'integration/harness'], [c.id, '1517', 'integration/harness']].sort());
+  assert.deepEqual([registro(dir, a.id).estado, registro(dir, b.id).estado, registro(dir, c.id).estado], ['em-pr', 'em-pr', 'em-pr']);
+  assert.match(registro(dir, b.id).destino, /^PR #1516 mergeado em integration\/harness, fora da main/);
+  // a integração chega: 1515 por ancestralidade do merge, 1517 pela citação no commit de integração; 1516 continua fora
+  const r2 = sincronizar(dir, { prs, arquivosDoPr, integrados: new Set(['1517']), chegouNaMain: (n) => n === '1515' });
+  assert.deepEqual(r2.resolvidas.sort(), [a.id, c.id].sort());
+  assert.match(registro(dir, a.id).destino, /^PR #1515 mergeado em integration\/harness e já na main em 2026-12-03/);
+  assert.deepEqual(r2.foraDaMain.map((x) => x.id), [b.id]);
+  assert.equal(registro(dir, nasc.id).estado, 'aberta');
+  assert.ok(r2.conferir.some((x) => x.id === nasc.id), 'chegou à main: a aberta vai a conferir, como antes');
+  // base = principal (ou lista sem baseRefName): resolve como antes
+  const r3 = sincronizar(dir, { prs: new Map([['1516', { state: 'MERGED', mergedAt: '2026-12-04', baseRefName: 'master' }]]), arquivosDoPr, principal: 'master' });
+  assert.deepEqual(r3.resolvidas, [b.id]);
+});
