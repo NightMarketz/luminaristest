@@ -12,8 +12,9 @@
 // ~/.claude/tools/lacunas/lacunas.mjs, e a cópia serve a worktree antiga e a qualquer outro repositório git da máquina
 // (cada repositório tem a sua caixa, no próprio .git):
 //   node "$HOME/.claude/tools/lacunas/lacunas.mjs" add …     (mesmos comandos, mesma caixa)
-// Mudou o script? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`; enquanto a cópia global estiver atrás, todo
-// comando rodado daqui avisa no stderr. No sentido inverso (este script atrás da cópia global, isto é, worktree
+// Mudou o script (ou o harness/limits.json, quando existir)? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`;
+// enquanto a cópia global estiver atrás, todo comando rodado daqui avisa no stderr — e também quando ela está na mesma
+// VERSAO com conteúdo diferente (alguém mudou sem subir). No sentido inverso (este script atrás da cópia global, isto é, worktree
 // desatualizada), `tomar` e `set` são recusados (sai com 1, "RECUSADO cópia velha: …"); ler, `add` e `soltar` seguem.
 // $LACUNAS_TOOLS_DIR troca a pasta da cópia (teste).
 //
@@ -108,9 +109,9 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 export const VERSAO = 17;
 const EU = fileURLToPath(import.meta.url);
@@ -1399,6 +1400,23 @@ function versaoDe(arquivo) {
   try { return Number(/^export const VERSAO = (\d+);/m.exec(readFileSync(arquivo, 'utf8'))?.[1] ?? 0); } catch { return 0; }
 }
 
+// O limits.json que acompanha o script (programa HARNESS, #1513/#1582): no repositório, harness/limits.json; na cópia
+// global, ao lado dela. Na main de hoje ele não existe e a impressão é só a do script.
+const limitesDe = (script) => (basename(dirname(script)) === 'scripts'
+  ? join(dirname(script), '..', 'harness', 'limits.json')
+  : join(dirname(script), 'limits.json'));
+
+// Impressão do que define as regras da caixa: o script (fim de linha normalizado, CRLF do Windows não conta) e o
+// limits.json ao lado, se houver. VERSAO igual e impressão diferente = alguém mudou um dos dois sem subir VERSAO, e a
+// cópia global aplica regra diferente da do repositório sobre a mesma caixa (L-20261203-170013-23fa).
+export function impressaoDe(script) {
+  const texto = (f) => { try { return readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
+  const h = createHash('sha256').update(texto(script) ?? '');
+  const lim = texto(limitesDe(script));
+  if (lim !== null) h.update(`\0limits.json\0${lim}`);
+  return h.digest('hex');
+}
+
 function mesmoArquivo(a, b) {
   try { return realpathSync(a).toLowerCase() === realpathSync(b).toLowerCase(); } catch { return false; }
 }
@@ -1410,6 +1428,7 @@ export function instalar(dir = pastaGlobal()) {
   if (la > VERSAO) throw new Error(`a cópia global é mais nova (v${la}) que este script (v${VERSAO}): instale de uma worktree atualizada`);
   mkdirSync(dir, { recursive: true });
   copyFileSync(EU, alvo);
+  if (existsSync(limitesDe(EU))) copyFileSync(limitesDe(EU), join(dir, 'limits.json'));
   return alvo;
 }
 
@@ -1418,6 +1437,9 @@ function avisoCopiaGlobal() {
   const la = versaoDe(alvo);
   if (la && la < VERSAO && !mesmoArquivo(alvo, EU)) {
     console.error(`aviso: a cópia global (${alvo}) está na v${la} e este script na v${VERSAO} — rode: node scripts/lacunas.mjs instalar`);
+  } else if (la && la === VERSAO && !mesmoArquivo(alvo, EU) && impressaoDe(alvo) !== impressaoDe(EU)) {
+    console.error(`aviso: a cópia global (${alvo}) e este script estão na mesma v${VERSAO} com conteúdo diferente (script ou`
+      + ' limits.json): alguém mudou sem subir VERSAO e as duas aplicam regras diferentes na mesma caixa — suba VERSAO e reinstale a cópia');
   }
 }
 

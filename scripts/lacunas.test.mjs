@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, validarDestrava, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
+  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, validarDestrava, impressaoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
@@ -1125,4 +1125,34 @@ test('dff4: classe gate exige --destrava humano ou externo; gate automático é 
   writeFileSync(join(dir, `${legado.id}.json`), JSON.stringify(reg));
   assert.match(triar(dir).find((x) => x.id === legado.id).destino, /sem --destrava: confira se não é gate automático/);
   assert.equal(validarDestrava('  dono: assinatura do runbook B-4 '), 'dono: assinatura do runbook B-4');
+});
+
+test('23fa: cópia global na mesma VERSAO e com conteúdo diferente avisa (sem falhar); cópia igual não; o limits.json entra na impressão', () => {
+  const dir = nova();
+  const tools = nova();
+  const env = { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools };
+  const list = () => spawnSync('node', [script, 'list'], { env, encoding: 'utf8' });
+  instalar(tools);
+  assert.deepEqual([list().status, list().stderr], [0, ''], 'cópia igual: sem aviso');
+  writeFileSync(join(tools, 'lacunas.mjs'), `${readFileSync(script, 'utf8')}\n// teto mudado sem subir VERSAO\n`);
+  const r = list();
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, new RegExp(`mesma v${VERSAO} com conteúdo diferente`));
+  // CRLF × LF não é diferença
+  writeFileSync(join(tools, 'lacunas.mjs'), readFileSync(script, 'utf8').replace(/\r?\n/g, '\r\n'));
+  assert.equal(list().stderr, '');
+  // limits.json: no repositório, ../harness/limits.json; na cópia, ao lado
+  const repo = nova();
+  mkdirSync(join(repo, 'scripts')); mkdirSync(join(repo, 'harness'));
+  writeFileSync(join(repo, 'scripts', 'lacunas.mjs'), 'export const VERSAO = 1;\n');
+  const sem = impressaoDe(join(repo, 'scripts', 'lacunas.mjs'));
+  writeFileSync(join(repo, 'harness', 'limits.json'), '{"despachos_max":3}');
+  const com3 = impressaoDe(join(repo, 'scripts', 'lacunas.mjs'));
+  writeFileSync(join(repo, 'harness', 'limits.json'), '{"despachos_max":4}');
+  const com4 = impressaoDe(join(repo, 'scripts', 'lacunas.mjs'));
+  assert.equal(new Set([sem, com3, com4]).size, 3);
+  const copia = nova();
+  writeFileSync(join(copia, 'lacunas.mjs'), 'export const VERSAO = 1;\n');
+  writeFileSync(join(copia, 'limits.json'), '{"despachos_max":3}');
+  assert.equal(impressaoDe(join(copia, 'lacunas.mjs')), com3, 'cópia com o mesmo limits.json tem a mesma impressão');
 });
