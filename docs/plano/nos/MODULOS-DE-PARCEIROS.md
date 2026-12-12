@@ -49,7 +49,7 @@ internacional); o dev recebe percentual do adicional pago, líquido da taxa, dep
 | E3 | API `/v1`, token de módulo com escopos, eventos de saída | Parcial | — |
 | E4 | Runtime isolado + autoheal + painel | Não | F-MP-16 |
 | E5 | Kit de parceiro + submissão + catálogo | Não | — |
-| E5a | Porta de entrada: candidatura (landing → API pública, espelho no CRM da plataforma), triagem, adesão com termos, kit revogável, certificação por prova prática, piloto de 3–5 | Não | F-MP-19..23 |
+| E5a | Porta de entrada: candidatura (landing → API pública, espelho no CRM da plataforma), triagem, adesão com termos, kit público + sandbox revogável, certificação por prova prática, piloto de 3–5 | Não | F-MP-19..23 |
 | E6 | Adicional na fatura + repasse por fatura paga | Não | F-MP-17, F-MP-18 |
 | E7 | Construção guiada do ERP: catálogo único (núcleo + parceiros) para a IA, preço na conversa, consentimento, instalação tolerante, telas por função, guia contínuo depois do setup, desligar módulo sem reset, limite contábil explícito, caminho sem preset. Cada PR entra logo depois da fase de que depende (E7.1 com E1, E7.2 com E0, E7.3 com E5, E7.4 com E4/E6) | Não | F-MP-24..28, F-MP-29 (E7.2) |
 

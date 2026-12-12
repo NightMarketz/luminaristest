@@ -60,7 +60,7 @@ de módulo que falha.
 | **API pública + token de módulo** | Subconjunto versionado da API (`/v1`), token por (módulo, tenant instalado) com escopos que o assinante aprova na instalação | `server` (nova feature de plataforma) |
 | **Eventos de saída** | Outbox → entrega ao módulo com retentativa e chave de idempotência | `server` |
 | **Autoheal** | Checagem de saúde, reinício, disjuntor, orçamento de erro; estoura → alerta ao dev e ao dono e o módulo sai do ar | Infra + painel |
-| **Kit de parceiro** | Repositório modelo, tipos gerados do `/v1`, imagem do Luminaris com tenant fictício, CLI `validate` / `test` / `submit` | Distribuído ao dev certificado |
+| **Kit de parceiro** | Repositório modelo, tipos gerados do `/v1`, CLI `validate` / `test` / `submit` / `events`; **sem imagem do Luminaris** — o dev usa um sandbox hospedado com token por parceiro (F-MP-21 c do BRIEF, dono, 12/12/2026) | Kit público; o acesso ao sandbox e a submissão é que são do dev certificado |
 | **Cobrança** | Plano, assinatura, adicional, fatura, repasse — Prisma first-class (dinheiro + atomicidade); provedor por interface: Asaas (BR), Stripe (internacional) | `server` (nova feature `billing`) |
 
 ### 3.2 Fronteiras que não mudam
