@@ -183,7 +183,7 @@ do texto do §4, vale esta seção.
 | F-MP-3 | **(a)** escopo por tabela **e** por campo; campo pessoal só com escopo explícito visto na instalação; acesso registrado | E3 marca campo pessoal no schema da DynamicTable e registra acesso |
 | F-MP-4 | **(a)** tela do módulo só declarativa | Sem iframe; bloco que falta é PR nosso no catálogo (E1) |
 | F-MP-5 | **(a)** percentual sobre o adicional pago, líquido da taxa do provedor | E6 guarda a taxa por cobrança |
-| F-MP-6 | **(a)** carência igual ao prazo de contestação + compensação no repasse seguinte (saldo negativo carrega) | E6 |
+| F-MP-6 | **(a)** carência igual ao prazo de contestação + compensação no repasse seguinte (saldo negativo carrega) — **emendado pelo F-MP-18 (b) do BRIEF (dono, 12/12/2026): carência única de 30 dias**, porque o Pix admite devolução por 90 dias (Res. BCB 1/2020 art. 41-A II) e o cartão ≈ 120 | E6 |
 | F-MP-7 | **(b) só PJ**; detalhe: **PJ do Simples e do regime regular; MEI fora** | **Diverge da recomendação.** Sem PF: sem IRRF progressivo e sem EFD-Reinf R-4010 do repasse. Royalty a PJ residente: sem retenção na fonte e sem informar na EFD-Reinf (FAQ EFD-Reinf 2.13.9, relatório §6 item 2). Do optante do Simples guarda-se a declaração de optante, que dispensa a retenção se o pagamento for requalificado como serviço (IN RFB 765/2007 art. 1º; IN SRF 459/2004 art. 3º II). O cadastro do parceiro guarda CNPJ, regime e a declaração |
 | F-MP-8 | **(a)** 6 meses sem assinante **e** sem versão nova; aviso em 3 meses | E5/E6 |
 | F-MP-9 | **(a)** incremental E0..E6, um nó, `executa` por fase | Nó `MODULOS-DE-PARCEIROS`, BRIEF por fase |

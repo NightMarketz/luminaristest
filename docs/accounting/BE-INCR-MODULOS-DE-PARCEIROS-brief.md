@@ -141,8 +141,9 @@ item 30 — `inferido` pelo nome DT-VERSION-LEDGER); como o `origin` chega ao le
     com a contagem.
 22. `PresetSyncService` leva `lifecycle`, `deleteConstraints`, `noOverlap`, `compositeUnique` e `personal` (item 25)
     por união estrutural (acrescenta, nunca remove) e preserva `selectOverrides`; fecha `L-20261127-005112-ebaa`.
-23. Regra nova de preset que o dado existente viola: tratamento pelo F-MP-15 (**PENDENTE**; recomendação: não aplica e
-    devolve pendência com amostra de ids).
+23. Regra nova de preset que o dado existente viola (F-MP-15 **(b) RATIFICADO**, dono, 12/12/2026): a regra é ligada
+    para todo dado novo; as linhas que já violam são marcadas "a corrigir", listadas no `SyncReport` (contagem + ids) e
+    numa lista na configuração da tabela; editar uma delas exige corrigi-la (422 com a regra violada).
 24. FE: edição de campos na configuração da tabela (adicionar, renomear rótulo, opções, arquivar), com o 409 de versão
     explicado ao usuário; i18n pt/en.
 
@@ -178,7 +179,8 @@ item 30 — `inferido` pelo nome DT-VERSION-LEDGER); como o `origin` chega ao le
     servidor do Luminaris fala com ele por API local autenticada (segredo compartilhado em socket Unix) e **nunca**
     recebe o socket do Docker.
 34. Contêiner por versão de módulo, na mesma VPS (F-MP-14), com os tetos do DoR E4: CPU, memória, processos, disco,
-    rootfs só leitura, sem capacidades, usuário não root, rede própria que só alcança a API do Luminaris (+ F-MP-16).
+    rootfs só leitura, sem capacidades, usuário não root, rede própria que só alcança a API do Luminaris e, por proxy de saída, os domínios aprovados do `egress` (F-MP-16 a
+    com guardas: sem domínio genérico de armazenamento, lista nova = versão nova, bytes por domínio com alerta).
 35. Tokens das instalações entregues ao contêiner por arquivo em `tmpfs`, regravado pelo supervisor a cada instalação
     ou revogação; nunca em variável de ambiente nem na imagem.
 36. Saúde: `GET /health` a cada 30 s, timeout 2 s; 3 falhas seguidas → reinício; mais de 3 reinícios em 10 min → fora
@@ -258,11 +260,13 @@ item 30 — `inferido` pelo nome DT-VERSION-LEDGER); como o `origin` chega ao le
     diasDoCiclo)` em `BigInt` (o arredondamento favorece o assinante; escolha declarada).
 48. Rateio da taxa no `PAID`: a taxa da fatura vai às linhas pelo valor, pelo método do maior resto (soma exata).
 49. `PayoutEntry` por linha `ADDON`/`PRORATION` paga: base = linha − taxa rateada; valor = `floor(base × bps / 10000)`;
-    `HELD` até `paidAt + carência(meio)` (F-MP-6 a; dias pelo F-MP-18) e então `AVAILABLE` (`PayoutReleaseScheduler`).
+    `HELD` até `paidAt + 30 dias` para qualquer meio (F-MP-18 b, que emenda o F-MP-6 a) e então `AVAILABLE` (`PayoutReleaseScheduler`).
 50. Estorno/contestação: antes da liberação → `REVERSED`; depois → `PayoutAdjustment` negativo no extrato seguinte;
     saldo negativo carrega (F-MP-6 a).
-51. Extrato mensal `PartnerPayout` (entradas `AVAILABLE` + ajustes; total ≤ 0 carrega); forma de pagamento pelo
-    F-MP-17 (**PENDENTE**); só para `PartnerDeveloper` com CNPJ e cessão aceita; telas de extrato do parceiro e do
+51. Extrato mensal `PartnerPayout` (entradas `AVAILABLE` + ajustes; total ≤ 0 carrega; saldo negativo em mais de 2
+    extratos seguidos trava o pagamento até zerar, F-MP-18); pagamento manual pelo
+    dono (F-MP-17 a): estados `DRAFT → APPROVED → INVOICE_ATTACHED → PAID`; `PAID` exige nota da PJ no valor do extrato e
+    comprovante; só para `PartnerDeveloper` com CNPJ e cessão aceita; telas de extrato do parceiro e do
     admin; `PARTNER_CATALOG_ENABLED` só liga depois desta fase.
 
 ### E7 — Construção guiada do ERP (wizard, guia contínuo, catálogo único)
@@ -657,7 +661,8 @@ model PayoutEntry { id String @id @default(cuid()); partnerId String; invoiceLin
 model PayoutAdjustment { id String @id @default(cuid()); partnerId String; sourceEntryId String @unique
   amountCents BigInt /* negativo */; reason String /* REFUND|CHARGEBACK */; payoutId String?; createdAt DateTime @default(now()) }
 model PartnerPayout { id String @id @default(cuid()); partnerId String; periodMonth String /* YYYY-MM */
-  totalCents BigInt; carriedInCents BigInt; status String /* DRAFT|APPROVED|PAID|CARRIED */; paidAt DateTime?
+  totalCents BigInt; carriedInCents BigInt; status String /* DRAFT|APPROVED|INVOICE_ATTACHED|PAID|CARRIED */
+  invoiceFileId String? /* nota da PJ, valor = totalCents (F-MP-17 a) */; proofFileId String?; paidAt DateTime?
   @@unique([partnerId, periodMonth]) }
 ```
 
@@ -672,7 +677,7 @@ Regra de soma (invariante testável): para cada fatura paga,
 | Concorrência | Liberação (job) × estorno (webhook) na mesma entrada: transição condicional `HELD→AVAILABLE` × `HELD→REVERSED`; quem perde vê 0 linhas e, se a entrada já está `AVAILABLE`, o estorno cria ajuste |
 | Uso errado | Parceiro sem CNPJ/cessão → extrato fica `DRAFT` com motivo; percentual > 10000 bps → 400 |
 | Quem pode | Extrato: o parceiro dono e `PLATFORM_ADMIN`; aprovar/pagar: `PLATFORM_ADMIN` |
-| Contagem | Carência por meio (F-MP-18) desde `paidAt`; extrato por mês civil de `availableAt` (calendário SP) |
+| Contagem | Carência única de 30 dias corridos desde `paidAt` (F-MP-18 b); extrato por mês civil de `availableAt` (calendário SP) |
 | Formato gravado | Extrato CSV `payout-<partnerId>-<YYYY-MM>.csv` com uma linha por entrada/ajuste (lido pelo dono para pagar, F-MP-17 a) |
 
 ### 4.E7 — Construção guiada
@@ -994,24 +999,37 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 ### F-MP-15 — Regra de preset que o dado existente viola (trava E2.2)
 - (a) Não aplica; devolve pendência no `SyncReport` com até 10 ids de amostra; reaplica quando o dado for corrigido.
   (b) Aplica e marca as linhas violadoras como "a corrigir". (c) Aplica só para linhas novas.
-- **Recomendação: (a)** — é o molde do nível (c) do kit de setor (`KitUpgradePending`) e nunca deixa regra meio ligada.
+- Recomendação do planejamento: (a), molde do `KitUpgradePending`. Contra: uma linha antiga deixa todo dado novo sem a regra.
+- **RATIFICADO (b)** — dono, 12/12/2026: protege o dado novo desde o sync e expõe o antigo para correção.
 
 ### F-MP-16 — Saída do contêiner para a internet (trava E4.1)
 - (a) Bloqueada por padrão; lista de domínios declarada no manifesto (`egress`) e aprovada na revisão humana.
   (b) Livre. (c) Sempre bloqueada.
-- **Recomendação: (a)** — módulo que integra serviço externo precisa de saída; livre abre vazamento de dado pessoal
-  (MP-12); a lista torna a responsabilidade verificável.
+- **RATIFICADO (a) com guardas** — dono, 12/12/2026. Até 10 domínios no `egress`, aprovados na revisão humana, e mais:
+  (1) a revisão recusa domínio de armazenamento/hospedagem genérica (buckets, pastebins, encurtadores, túneis);
+  (2) mudar a lista exige versão nova e nova revisão; (3) o supervisor registra bytes de saída por domínio e por
+  instalação, e pico acima do teto do DoR E4 abre alerta no painel, como o autoheal.
 
 ### F-MP-17 — Como o repasse é pago (trava E6.3)
 - (a) Extrato mensal aprovado pelo dono; pagamento feito por ele no banco; marcado como pago com comprovante.
   (b) Transferência automática pela API do provedor (Pix do Asaas).
-- **Recomendação: (a)** no início — mexer dinheiro por API exige credencial de saque no servidor; volume inicial é
-  pequeno. Se o contador confirmar documento fiscal da PJ do parceiro, o "pago" exige o documento anexado.
+- **RATIFICADO (a) com nota antes** — dono, 12/12/2026. Extrato mensal aprovado pelo dono, pago por ele no banco e
+  marcado pago com comprovante; o extrato só fica "pagável" com a nota fiscal da PJ do parceiro anexada, no valor exato
+  do extrato (tipo de nota: pergunta 4 ao contador). Split do Asaas descartado (conflita com carência, ajuste pós-
+  liberação e saldo negativo). Gatilho para rever (b): mais de 20 parceiros pagos num mês → nó próprio com limite
+  diário e aprovação dupla.
 
 ### F-MP-18 — Dias de carência por meio de pagamento (trava E6.2)
 - (a) Cartão 90 dias; Pix e boleto 7 dias. (b) Um prazo único de 30 dias.
-- **Recomendação: (a)**, com os números conferidos nas regras de contestação do Asaas (insumo externo, §10). Grau dos
-  números: `assumido`.
+- Fato novo (verificado, 12/12/2026): devolução de Pix, inclusive pelo MED, pode ser iniciada em até **90 dias** da
+  transação (Regulamento Pix, Res. BCB 1/2020, art. 41-A, II, redação da Res. BCB 167/2021; versão 43 consolidada,
+  `pesquisas-legais/carencia-repasse-pix-cartao/` [D01]). O "Pix 7 dias" da opção (a) estava errado. Cartão ≈ 120 dias
+  pela bandeira (`assumido`, confirmar no contrato do Asaas, §10); boleto sem contestação depois de compensado (`inferido`).
+- **RATIFICADO (b) 30 dias para todo meio + compensação** — dono, 12/12/2026. **Emenda o F-MP-6 (a) do PRE-ADR**: a
+  carência deixa de igualar o prazo de contestação; o risco restante (estorno entre o 31º dia e o fim do prazo do meio)
+  fica com o `PayoutAdjustment` negativo no extrato seguinte. Trava: parceiro com saldo negativo em mais de 2 extratos
+  seguidos não recebe até zerar, e o painel do admin mostra o saldo devedor. Perda máxima aceita: a parte do parceiro
+  na fatura estornada, quando ele sai devendo.
 
 ### F-MP-19 — Conferência do CNPJ ativo e não MEI (trava E5a.2)
 - (a) Manual na triagem: o admin consulta a Receita e anexa o comprovante à candidatura. (b) Consulta automática por API
@@ -1078,7 +1096,8 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 
 - **Asaas:** conta, chave de API de sandbox e produção, token de webhook; conferir na documentação oficial os nomes de
   campo (cliente, cobrança avulsa, `externalReference`, valor líquido/taxa) e de evento — os usados no §4 são `assumido`.
-  Prazos de contestação por meio (F-MP-18) e condições de split.
+  Prazo de chargeback de cartão no contrato (só para medir o risco que a carência de 30 dias deixa à compensação,
+  F-MP-18 b).
 - **Jurídico:** contrato de cessão total com aditivo por versão e MP-8 como condição (relatório §6), termo de
   responsabilidade por dado pessoal (MP-12), termos de uso da assinatura (bloqueio do F-MP-11), termo de parceria e
   política de privacidade da candidatura (E5a), e se suspensão por qualidade pode cortar repasse (F-MP-22).
