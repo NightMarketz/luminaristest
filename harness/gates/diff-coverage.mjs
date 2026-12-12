@@ -4,11 +4,12 @@
 //   node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards <n>] [--my-app <dir>] [--raiz <repo>]
 // Os diretórios são os dos coverage-final.json (no CI, os artefatos dos shards). Linha alterada conta quando uma
 // instrução começa nela; coberta quando algum shard a executou. A conta é por faixa (soma de todos os arquivos do
-// diff), não por arquivo. Arquivo do server alterado que não aparece na cobertura reprova. Sem --my-app as linhas do
+// diff), não por arquivo. Arquivo do server alterado que não aparece na cobertura reprova, salvo o que só tem tipos (sem instrução o jest não o lista). Sem --my-app as linhas do
 // front são listadas como não medidas e não reprovam (o vitest ainda não gera cobertura); a presença de teste no front é
 // cobrada pelo ratchet.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globToRegex } from '../../scripts/paralelo.mjs';
@@ -86,10 +87,28 @@ export function linhasCobertas(relatorios, lado) {
   return saida;
 }
 
+const COMENTARIO_OU_TEXTO = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+
+/**
+ * Arquivo sem nenhuma instrução depois de tirar os tipos (só interface, type e `import type`). O jest não o põe no
+ * coverage-final.json, ainda que um teste o importe, então a ausência dele no relatório não é falta de teste. Na dúvida
+ * (sem texto, enum, sintaxe que o strip não aceita, qualquer resto de código) devolve false e a ausência continua reprovando.
+ */
+export function soTipos(texto) {
+  if (typeof texto !== 'string' || typeof stripTypeScriptTypes !== 'function') return false;
+  try {
+    const js = stripTypeScriptTypes(texto).replace(COMENTARIO_OU_TEXTO, (_, texto) => texto ?? '');
+    return js.replace(/\bexport\s*\{\s*\}\s*;?/g, '').trim() === '';
+  } catch {
+    return false;
+  }
+}
+
 export function medir({ alteradas, globsCriticos, cobertura, textos = new Map() }) {
   const faixas = Object.fromEntries(Object.keys(PISOS).map((f) => [f, { total: 0, cobertas: 0 }]));
   const faltas = [];
   const semDado = [];
+  const semInstrucao = [];
   const naoMedidos = [];
   for (const [caminho, linhas] of alteradas) {
     const classe = classificar(caminho, globsCriticos, textos.get(caminho));
@@ -101,7 +120,7 @@ export function medir({ alteradas, globsCriticos, cobertura, textos = new Map() 
     }
     const doArquivo = dados.get(caminho);
     if (!doArquivo) {
-      semDado.push(caminho);
+      (classe.lado === 'server' && soTipos(textos.get(caminho)) ? semInstrucao : semDado).push(caminho);
       continue;
     }
     const descobertas = [];
@@ -113,10 +132,10 @@ export function medir({ alteradas, globsCriticos, cobertura, textos = new Map() 
     }
     if (descobertas.length) faltas.push({ caminho, faixa: classe.faixa, linhas: descobertas });
   }
-  return { faixas, faltas, semDado, naoMedidos };
+  return { faixas, faltas, semDado, semInstrucao, naoMedidos };
 }
 
-export function julgar({ faixas, faltas, semDado, naoMedidos }) {
+export function julgar({ faixas, faltas, semDado, semInstrucao = [], naoMedidos }) {
   const texto = [];
   let ok = semDado.length === 0;
   const abaixo = new Set();
@@ -132,6 +151,7 @@ export function julgar({ faixas, faltas, semDado, naoMedidos }) {
   }
   for (const f of faltas.filter((x) => abaixo.has(x.faixa))) texto.push(`  sem teste: ${f.caminho}:${f.linhas.join(',')}`);
   for (const c of semDado) texto.push(`FAIL sem dado de cobertura para arquivo alterado: ${c}`);
+  if (semInstrucao.length) texto.push(`OK   só tipos, sem instrução executável (nada a cobrir): ${semInstrucao.join(', ')}`);
   if (naoMedidos.length) texto.push(`PENDENTE (não mede, não reprova): ${naoMedidos.length} arquivo(s) do front sem relatório (a presença de teste é cobrada pelo ratchet; a porcentagem espera a fase CF-2, F-CF-1): ${naoMedidos.join(', ')}`);
   if (!texto.length) texto.push('nenhuma linha executável alterada nas faixas medidas');
   return { ok, texto: texto.join('\n') };
@@ -167,7 +187,7 @@ function main(argv) {
   const dirFront = opcao('--my-app');
   const alteradas = linhasAlteradas(diff);
   const textos = new Map(
-    [...alteradas.keys()].filter((c) => c.startsWith('my-app/') && existsSync(join(raiz, c))).map((c) => [c, readFileSync(join(raiz, c), 'utf8')]),
+    [...alteradas.keys()].filter((c) => existsSync(join(raiz, c))).map((c) => [c, readFileSync(join(raiz, c), 'utf8')]),
   );
   const { ok, texto } = julgar(
     medir({

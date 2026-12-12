@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classificar, julgar, linhasAlteradas, linhasCobertas, medir } from './diff-coverage.mjs';
+import { classificar, julgar, linhasAlteradas, linhasCobertas, medir, soTipos } from './diff-coverage.mjs';
 
 const GATE = fileURLToPath(new URL('./diff-coverage.mjs', import.meta.url));
 const CRITICOS = ['server/src/features/accounting/**'];
@@ -57,6 +57,29 @@ test('shards somam; faixa abaixo do piso reprova e aponta a linha; arquivo sem d
   assert.match(r.texto, /PENDENTE/);
   assert.equal(julgar(medir({ alteradas: new Map([[alvo, [1, 2]]]), globsCriticos: CRITICOS, cobertura })).ok, true);
   assert.equal(julgar(medir({ alteradas: new Map([['server/src/lib/novo.ts', [1]]]), globsCriticos: CRITICOS, cobertura })).ok, false);
+});
+
+test('arquivo só de tipos não tem instrução: o jest não o põe no coverage-final.json e o gate não o cobra', () => {
+  const tipos = 'server/src/features/dynamicTables/models/Tipos.model.ts';
+  const comCodigo = 'server/src/lib/comCodigo.ts';
+  const enumeracao = 'server/src/lib/enumeracao.ts';
+  const textos = new Map([
+    [tipos, "import type { A } from 'generated/prisma';\n// só contrato\nexport interface T extends A {\n  /** doc */\n  x?: boolean;\n}\nexport type U = T | null;\n"],
+    [comCodigo, "import type { A } from 'x';\n// 'http://x'\nexport const url = 'http://x';\nexport interface T extends A { y: string }\n"],
+    [enumeracao, 'export enum E { A, B }\n'],
+  ]);
+  assert.equal(soTipos(textos.get(tipos)), true);
+  assert.equal(soTipos(textos.get(comCodigo)), false);
+  assert.equal(soTipos(textos.get(enumeracao)), false);
+  assert.equal(soTipos(undefined), false);
+  const cobertura = { server: new Map(), 'my-app': null };
+  const r = julgar(medir({ alteradas: new Map([[tipos, [3, 5]]]), textos, globsCriticos: CRITICOS, cobertura }));
+  assert.equal(r.ok, true);
+  assert.match(r.texto, /só tipos.*Tipos\.model\.ts/);
+  // sem o texto, ou com código executável, a ausência no relatório continua reprovando
+  assert.equal(julgar(medir({ alteradas: new Map([[tipos, [3]]]), globsCriticos: CRITICOS, cobertura })).ok, false);
+  assert.equal(julgar(medir({ alteradas: new Map([[comCodigo, [3]]]), textos, globsCriticos: CRITICOS, cobertura })).ok, false);
+  assert.equal(julgar(medir({ alteradas: new Map([[enumeracao, [1]]]), textos, globsCriticos: CRITICOS, cobertura })).ok, false);
 });
 
 test('ponta a ponta: diff real de um repositório temporário contra o relatório', () => {
