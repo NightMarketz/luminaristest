@@ -8,6 +8,7 @@ import type { ISchedulingRowRepository } from '../repositories/ISchedulingRowRep
 import type { ScheduleInZone } from '../models/scheduleOverlap';
 import type { UserContext } from '../../../lib/authUtils';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
+import { localDayGrid } from '../models/availability';
 import { AvailabilityQuerySchema, FreeSlotsQuerySchema } from '../dtos/availability';
 
 const user = { userId: 'owner' } as UserContext;
@@ -175,6 +176,28 @@ describe('L-e10a — sem padrão: a grade é a hora local da unidade, não a ép
     expect(await starts('Asia/Kolkata', '2027-01-04T10:00:00+05:30', '2027-01-04T12:00:00+05:30', 60, 60)).toEqual([
       '2027-01-04T04:30:00.000Z',
       '2027-01-04T05:30:00.000Z',
+    ]);
+  });
+
+  it('passo 50 (não divide 1440): o mesmo dia local dá os mesmos inícios em janelas diferentes', async () => {
+    const d = (s: string) => `2027-01-05T${s}:00-03:00`;
+    const a = await starts(SP, d('09:00'), d('11:00'), 50, 50);
+    const b = await starts(SP, MON('09:00'), d('11:00'), 50, 50);
+    expect(a).toEqual(['2027-01-05T12:10:00.000Z', '2027-01-05T13:00:00.000Z']);
+    expect(b.filter((x) => x >= '2027-01-05T12:00:00.000Z')).toEqual(a);
+  });
+
+  it('janela que cruza dois dias: cada dia na sua grade local; 1º dia cortado pelo from', async () => {
+    const r = await starts(SP, '2027-01-04T22:00:00-03:00', '2027-01-05T01:00:00-03:00', 50, 50);
+    // 04/01 conta da meia-noite: 22:30 (23:20 não cabe antes da virada); 05/01 recomeça às 00:00 (00:50 não cabe até 01:00).
+    expect(r).toEqual(['2027-01-05T01:30:00.000Z', '2027-01-05T03:00:00.000Z']);
+  });
+
+  it('dia de 23 h (horário de verão): o dia seguinte começa na meia-noite local, não em +1440 min', async () => {
+    const g = localDayGrid({ start: Date.parse('2027-03-14T00:00:00-05:00'), end: Date.parse('2027-03-15T02:00:00-04:00') }, 'America/New_York');
+    expect(g.map((i) => [new Date(i.start).toISOString(), new Date(i.end).toISOString(), new Date(i.anchor ?? i.start).toISOString()])).toEqual([
+      ['2027-03-14T05:00:00.000Z', '2027-03-15T04:00:00.000Z', '2027-03-14T05:00:00.000Z'],
+      ['2027-03-15T04:00:00.000Z', '2027-03-15T06:00:00.000Z', '2027-03-15T04:00:00.000Z'],
     ]);
   });
 

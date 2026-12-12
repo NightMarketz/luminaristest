@@ -8,7 +8,7 @@
  */
 import type { UserContext } from '../../../lib/authUtils';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
-import { freeSlots, localDay, localMinuteToInstant, subtractIntervals, targetAvailabilityOf, type Interval, type ScheduleTarget } from '../models/availability';
+import { freeSlots, localDayGrid, subtractIntervals, targetAvailabilityOf, type Interval, type ScheduleTarget } from '../models/availability';
 import { schedulingError } from '../models/errors';
 import { MAX_RANGE_DAYS, type AvailabilityQuery, type AvailabilityResponse, type FreeSlotsQuery, type FreeSlotsResponse } from '../dtos/availability';
 import type { ISchedulingRowRepository } from '../repositories/ISchedulingRowRepository';
@@ -56,10 +56,9 @@ export class AvailabilityService {
     const timeZone = await this.rows.unitTimeZone(ownerUserId, unitId);
     const intervals = targetAvailabilityOf({ schedules, exceptions, unitId, timeZone, range });
     if (intervals !== null) return { unrestricted: false, intervals };
-    // Sem turno não há início real: o `anchor` na meia-noite local do 1º dia da janela põe o passo do horário livre na
-    // grade da unidade (não sai nas faixas). Passo que não divide 1440 min recomeça a cada dia local a partir de `from`.
-    const anchor = localMinuteToInstant(localDay(range.start, timeZone), 0, timeZone);
-    return { unrestricted: true, intervals: [{ ...range, anchor }] };
+    // Sem turno não há início real: um intervalo por dia local, com `anchor` na meia-noite local do dia, põe o passo do
+    // horário livre na grade local de cada dia, igual para qualquer janela (não sai nas faixas: `availability` devolve a janela).
+    return { unrestricted: true, intervals: localDayGrid(range, timeZone) };
   }
 
   /** Item 31 — as faixas disponíveis de um alvo na unidade. */
@@ -68,7 +67,7 @@ export class AvailabilityService {
     const range = this.range(q);
     const target: ScheduleTarget = q.employeeId ? { employeeId: q.employeeId } : { resourceId: q.resourceId as string };
     const a = await this.targetAvailability(user.userId, target, q.unitId, range);
-    return { unrestricted: a.unrestricted, intervals: a.intervals.map((i) => ({ startAt: iso(i.start), endAt: iso(i.end) })) };
+    return { unrestricted: a.unrestricted, intervals: (a.unrestricted ? [range] : a.intervals).map((i) => ({ startAt: iso(i.start), endAt: iso(i.end) })) };
   }
 
   /**
