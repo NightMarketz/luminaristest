@@ -93,6 +93,7 @@ e o sha256 citado logo depois de um arquivo versionado (o do conteúdo do git, f
 | `TRANSCRICAO-NT2025002-v152-UB-2026-10-26.md` | NT 2025.002-RTC v1.52, grupo UB | `nfe-nt-2025-002-v152` | 2026-10-26 |
 | `TRANSCRICAO-NT2026010-DANFE-RTC-2026-10-26.md` | NT 2026.010 v1.00, DANFE da reforma | `nt-2026-010-v100` | 2026-10-26 |
 | `TRANSCRICAO-SIMPLES-ANEXOS-LC123-LC214-2026-10-07.txt` | Anexos da LC 123/2006 e da LC 214/2025 (Simples) | `lc-123-2006`, `lc-214-2025` | 2026-10-07 |
+| `TRANSCRICAO-SIMPLES-ANEXOS-RES-CGSN-196-2026-11-25.txt` | Anexos I a V do Simples na redação da Res. CGSN 196/2026, 2027 em diante (URLs e sha256 no cabeçalho do arquivo) | `res-cgsn-196-2026-anexos` | 2026-11-25 |
 | `TRANSCRICAO-monofasico-bebidas-combustiveis-2026-09-25.md` | monofásico: bebidas frias e combustíveis | `lei-13097-2015`, `lei-9718-1998`, `tabela-4310-efd` | 2026-09-25 |
 
 ## URLs de origem
