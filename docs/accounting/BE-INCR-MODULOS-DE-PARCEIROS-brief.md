@@ -270,9 +270,14 @@ item 30 — `inferido` pelo nome DT-VERSION-LEDGER); como o `origin` chega ao le
 46. `SubscriptionItem` `ADDON` por instalação (`@@unique([moduleInstallationId])`), com preço e percentual
     congelados; criado na instalação (a partir do E7.4, na transição para `ACTIVE`, F-MP-26), encerrado no fim do ciclo em curso ao desinstalar (sem devolução, F-MP-12).
 47. A fatura do ciclo seguinte traz `ADDON` cheio + `PRORATION` dos dias já usados: `floor(preço × diasUsados /
-    diasDoCiclo)` em `BigInt` (o arredondamento favorece o assinante; escolha declarada).
+    diasDoCiclo)` em `BigInt` (o arredondamento favorece o assinante; escolha declarada). Crédito por queda (F-MP-26):
+    o supervisor grava `ModuleOutage` (início/fim) a cada `OFFLINE` do autoheal; no fechamento do ciclo, cada 24 h
+    completas de queda da versão instalada viram linha `OUTAGE_CREDIT` negativa na fatura seguinte,
+    `−floor(preço × diasFora / diasDoCiclo)`, limitada ao valor do `ADDON` do ciclo. Queda da VPS ou deploy nosso e
+    `RETIRED` não geram crédito.
 48. Rateio da taxa no `PAID`: a taxa da fatura vai às linhas pelo valor, pelo método do maior resto (soma exata).
 49. `PayoutEntry` por linha `ADDON`/`PRORATION` paga: base = linha − taxa rateada; valor = `floor(base × bps / 10000)`;
+    linha `OUTAGE_CREDIT` gera entrada negativa `−floor(|linha| × bps / 10000)` no mesmo extrato (o dev paga a queda);
     `HELD` até `paidAt + 30 dias` para qualquer meio (F-MP-18 b, que emenda o F-MP-6 a) e então `AVAILABLE` (`PayoutReleaseScheduler`).
 50. Estorno/contestação: antes da liberação → `REVERSED`; depois → `PayoutAdjustment` negativo no extrato seguinte;
     saldo negativo carrega (F-MP-6 a).
@@ -374,7 +379,7 @@ model Invoice { id String @id @default(cuid()); subscriptionId String; billingAc
   providerChargeRef String? @unique; paymentUrl String?; paidAt DateTime?; paymentMethod String?
   grossCents BigInt?; feeCents BigInt?; netCents BigInt?; createdAt DateTime @default(now())
   @@unique([subscriptionId, periodStart]); @@index([status, dueDate]) }
-model InvoiceLine { id String @id @default(cuid()); invoiceId String; kind String // BASE|ADDON|PRORATION|ADJUSTMENT
+model InvoiceLine { id String @id @default(cuid()); invoiceId String; kind String // BASE|ADDON|PRORATION|ADJUSTMENT|OUTAGE_CREDIT (F-MP-26)
   description String; amountCents BigInt; subscriptionItemId String? /* E6 */; feeAllocatedCents BigInt? /* E6 */
   periodStart DateTime; periodEnd DateTime }
 model BillingWebhookEvent { id String @id @default(cuid()); provider String; providerEventId String; type String
@@ -549,6 +554,8 @@ export const V1Event = z.object({ id: z.string() /* = EventDelivery.sourceKey, c
 ### 4.E4 — Runtime
 
 ```prisma
+model ModuleOutage { id String @id @default(cuid()); moduleVersionId String; startedAt DateTime; endedAt DateTime?
+  reason String /* AUTOHEAL */ } // F-MP-26: base do crédito por queda (item 47)
 model ModuleRuntimeState { id String @id @default(cuid()); moduleVersionId String @unique; containerRef String?
   state String /* STARTING|RUNNING|RESTARTING|OFFLINE */; restartsWindow Json; offlineReason String?; updatedAt DateTime @updatedAt }
 model ModuleHealthSample { id String @id @default(cuid()); moduleVersionId String; bucketStart DateTime
@@ -890,8 +897,11 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
    `addonInvoice.integration.test.ts`
 2. **Dado** fatura paga de 10 000 (base 7000 + adicional 3000) com taxa 199, 2000 bps de percentual, **quando** o
    webhook `PAID` chega, **então** a taxa rateada fica 139 na base e 60 no adicional (139,3 e 59,7; o centavo que sobra
-   vai ao maior resto), a entrada do parceiro é `floor((3000 − 60) × 0,2)` = 588, `HELD` até `paidAt` + carência, e a regra de soma fecha no centavo —
+   vai ao maior resto), a entrada do parceiro é `floor((3000 − 60) × 0,2)` = 588, `HELD` até `paidAt` + 30 dias, e a regra de soma fecha no centavo —
    *Verificação:* `payout.integration.test.ts`
+   **E dado** adicional de 3000 num ciclo de 30 dias com `ModuleOutage` somando 74 h, **quando** o ciclo fecha, **então** a
+   fatura seguinte traz `OUTAGE_CREDIT` de `−floor(3000 × 3 / 30)` = −300 e o extrato do parceiro uma entrada de
+   `−floor(300 × 0,2)` = −60; queda marcada como da VPS não gera linha — *Verificação:* `outageCredit.integration.test.ts`
 3. **Dado** entrada já `AVAILABLE`, **quando** chega `CHARGE_CHARGEBACK`, **então** nasce 1 `PayoutAdjustment` de −588 e
    o extrato seguinte desconta; extrato com total negativo fica `CARRIED` — *Verificação:* `payout.integration.test.ts`
 4. **Dado** liberação e estorno da mesma entrada ao mesmo tempo, **quando** os dois rodam, **então** a entrada termina
@@ -1127,7 +1137,11 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
 ### F-MP-26 — Quando o adicional começa a ser cobrado (trava E7.4)
 - (a) Na transição para `ACTIVE`; 72 h em `PENDING_RUNTIME` → aviso e "cancelar sem custo". (b) Desde a instalação,
   mesmo com o contêiner fora.
-- **Recomendação: (a)** — o assinante não paga módulo que não roda, e o parceiro tem motivo para manter o contêiner no ar.
+- **RATIFICADO (a) + crédito por queda** — dono, 12/12/2026. Observação do dono: o contêiner é hospedado pela
+  Luminaris (F-MP-14), então não cai por infraestrutura do parceiro; o que o tira do ar é o autoheal por bug do código
+  do dev (MP-5, F-MP-2). Regra: cobra a partir de `ACTIVE` (o `PENDING_RUNTIME` cobre só subir o contêiner ou versão
+  que não sobe); 72 h aguardando → aviso e cancelar sem custo; cada 24 h completas `OFFLINE` pelo autoheal no ciclo
+  viram crédito proporcional na fatura seguinte, e o repasse do parceiro cai junto (itens 47 e 49).
 
 ### F-MP-27 — Texto do parceiro que a IA lê (trava E7.3)
 - (a) O `ai.summary` do manifesto como veio. (b) Texto escrito pela Luminaris na aprovação. (c) O parceiro propõe no
