@@ -3,7 +3,7 @@
     "target": "ES2020",
     "module": "commonjs",
     // lib ES2022 (not target) so Error `cause` / ErrorOptions types are available without changing the
-    // emit level or class-field semantics. Node 22 provides all ES2022 runtime APIs.
+    // emit level or class-field semantics. Node 24 provides all ES2022 runtime APIs.
     "lib": ["ES2022"],
     "outDir": "./dist",
     // Cache nativo do tsc (PR-A de docs/accounting/MONOREPO-WORKSPACES-brief.md, F-MW-6): a 2ª rodada sem mudança

@@ -33,7 +33,7 @@
 | 4 | **Guard 2 — immutableAfter** | freezes fields/record when the state condition is met. |
 | 5 | **Guard 3 — lifecycle** | validates the status-field transition. |
 | 6 | `validateAdvancedRules` | runs over `mergedData` (works on partial updates). |
-| 7 | `enforceNoOverlap` | over `mergedData`, excluding the record itself. |
+| 7 | `enforceNoOverlap` | over `mergedData`, excluding the record itself; skipped when interval and scope did not change. |
 | 8 | `runRules('beforeUpdate')` | plugins (mutation of `ctx.after` **persists** — see §6). |
 | 9 | `repository.updateData(persistedData)` | writes the mutated state. |
 | 10 | `runRules('afterUpdate')` | plugins. |
@@ -103,6 +103,9 @@ Runs on create and update; **`isSystem` bypass**. For each `noOverlap` rule:
 - reads `startField`/`endField`; if either is missing/invalid (`Date` NaN), it **skips** (presence is
   the job of `required`/`compare`);
 - builds the scope only from `scopeFields` present in the record;
+- on update, **skips** when neither the interval (compared as instants) nor any `scopeFields` value changed, so
+  a pair that already overlapped when the rule was introduced stays editable. Inside the write transaction the
+  comparison uses the row re-read there, not the one read before it;
 - calls `repository.countOverlaps(...)` — a **SQL query** (`$queryRaw` + `datetime(json_extract(...))`),
   **not** a full scan. **Half-open** test: `existing.start < new.end AND existing.end > new.start`, so
   adjacent intervals do not conflict. `datetime()` normalizes timezones/ISO formats.

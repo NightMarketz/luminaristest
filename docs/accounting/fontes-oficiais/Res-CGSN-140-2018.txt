@@ -669,7 +669,9 @@ a) RBT12: receita bruta acumulada nos doze meses anteriores ao período de apura
 
 b) Aliq: alíquota nominal constante dos Anexos I a V desta Resolução; e
 
-c) PD: parcela a deduzir constante dos Anexos I a V desta Resolução; e
+[REVOGADO] c) PD: parcela a deduzir constante dos Anexos I a V desta Resolução; e
+
+c) PD: parcela a deduzir constante dos Anexos I a V desta Resolução;
 
 III - percentual efetivo de cada tributo o calculado mediante multiplicação da alíquota efetiva pelo percentual de repartição constante dos Anexos I a V desta Resolução, observando-se que:
 
@@ -1599,7 +1601,31 @@ I - autorizados pelos entes federados onde a empresa tiver estabelecimento, incl
 
 II - emitidos diretamente por sistema nacional informatizado, com autorização eletrônica, sem custos para a ME ou EPP, quando houver sua disponibilização no Portal do Simples Nacional.
 
-§ 1º Relativamente à prestação de serviços sujeita ao ISS, a ME ou EPP optante pelo Simples Nacional utilizará a Nota Fiscal de Serviços, conforme modelo aprovado e autorizado pelo Município, ou Distrito Federal, ou outro documento fiscal autorizado conjuntamente pelo Estado e pelo Município da sua circunscrição fiscal. (Lei Complementar nº 123, de 2006, art. 26, inciso I e § 4º)
+[REVOGADO] § 1º Relativamente à prestação de serviços sujeita ao ISS, a ME ou EPP optante pelo Simples Nacional utilizará a Nota Fiscal de Serviços, conforme modelo aprovado e autorizado pelo Município, ou Distrito Federal, ou outro documento fiscal autorizado conjuntamente pelo Estado e pelo Município da sua circunscrição fiscal. (Lei Complementar nº 123, de 2006, art. 26, inciso I e § 4º)
+
+§ 1º Relativamente à prestação de serviços sujeita à Nota Fiscal de Serviços, a Microempresa (ME) ou Empresa de Pequeno Porte (EPP) optante pelo Simples Nacional utilizará, obrigatoriamente, a Nota Fiscal de Serviço eletrônica (NFS-e) de padrão nacional, emitida pelo Emissor Nacional da NFS-e, por meio das seguintes versões:
+
+I - emissor de NFS-e web; e
+
+II - serviço de comunicação do tipo Interface de Programação de Aplicativos (API).
+
+§ 1º-A A ME ou EPP emitirá, ainda, o documento fiscal pelo Emissor Nacional da NFS-e de que trata o § 1º deste artigo quando:
+
+I - a opção pelo Simples Nacional estiver pendente, em discussão administrativa ou judicial, que possa resultar em inclusão retroativa no regime simplificado, ainda que futura e incerta, hipótese em que a emissão pelo Emissor Nacional da NFS-e será realizada como optante pendente a partir do início do período abrangido pela opção;
+
+II - estiver sob efeitos do impedimento de que trata o art. 12 desta Resolução.
+
+§ 1º-B É vedada a emissão, pela ME ou EPP, da NFS-e de que tratam os §§ 1º e 1º-A em operações sujeitas apenas à incidência do ICMS.
+
+§ 1º-C A NFS-e de que tratam os §§ 1º e 1º-A possuirá validade em todo o território nacional e será elemento suficiente para a fundamentação e a constituição do crédito tributário.
+
+§ 1º-D O acesso dos Entes da Federação aos arquivos de dados da NFS-e de padrão nacional ocorrerá por meio de:
+
+I - área restrita do Painel Municipal NFS-e, no caso dos municípios; e
+
+II - disponibilização dos documentos fiscais aos Entes da Federação em ambiente compartilhado de dados.
+
+§ 1º-E O acesso nos termos definidos no § 1º-D se dará mediante o atendimento a requisitos mínimos de segurança do ambiente de dados da NFS-e.
 
 § 2º O salão-parceiro de que trata a Lei nº 12.592, de 2012 deverá emitir documento fiscal para o consumidor com a indicação do total das receitas de serviços e produtos neles empregados e a discriminação das cotas-parte do salão-parceiro e do profissional-parceiro, bem como o CNPJ deste. (Lei Complementar nº 123, de 2006, art. 26, inciso I)
 
@@ -1906,7 +1932,9 @@ Art. 79. A ME ou a EPP optante pelo Simples Nacional poderá ser obrigada ao uso
 
 I - entrega da Guia de Recolhimento do Fundo de Garantia do Tempo de Serviço e Informações à Previdência Social (GFIP), bem como o recolhimento do FGTS, ou de declarações relativas ao Sistema de Escrituração Digital das Obrigações Fiscais, Previdenciárias e Trabalhistas (eSocial), para empresas com empregado;
 
-II - emissão de documento fiscal eletrônico, quando a obrigatoriedade estiver prevista em norma do Confaz ou na legislação municipal;
+[REVOGADO] II - emissão de documento fiscal eletrônico, quando a obrigatoriedade estiver prevista em norma do Confaz ou na legislação municipal;
+
+II - emissão de documento fiscal eletrônico, quando a obrigatoriedade estiver prevista em norma específica.
 
 III - prestação de informações relativas ao ICMS a que se refere o caput do art. 76, desde que a ME ou a EPP esteja obrigada ao uso de documento fiscal eletrônico na forma prevista no inciso II; e
 
@@ -2690,13 +2718,9 @@ Art. 105. O MEI poderá contratar um único empregado que receba exclusivamente 
 
 § 1º Na hipótese referida no caput, o MEI: (Lei Complementar nº 123, de 2006, art. 18-C, § 1º)
 
-[REVOGADO] § 1º O MEI fica dispensado:
-
 I - deverá reter e recolher a contribuição previdenciária devida pelo segurado a seu serviço, na forma estabelecida pela lei, observados prazo e condições estabelecidos pela RFB;
 
 II - ficará obrigado a prestar informações relativas ao segurado a seu serviço, e deve cumprir o disposto no inciso IV do art. 32 da Lei nº 8.212, de 1991;
-
-§ 1º O MEI fica dispensado: (Lei Complementar nº 123, de 2006, art. 2º, inciso I e § 6º; art. 26, §§ 1º, 2º, 5º e 15)
 
 III - estará sujeito ao recolhimento da CPP para a Seguridade Social, a cargo da pessoa jurídica, de que trata o art. 22 da Lei nº 8.212, de 1991, calculada à alíquota de 3% (três por cento) sobre o salário de contribuição previsto no caput.
 
@@ -2757,7 +2781,9 @@ b) ficará obrigado à sua emissão:
 
 2. nas operações com mercadorias para destinatário inscrito no CNPJ, quando o destinatário não emitir nota fiscal de entrada.
 
-§ 1º O MEI fica dispensado:
+[REVOGADO] § 1º O MEI fica dispensado:
+
+§ 1º O MEI fica dispensado: (Lei Complementar nº 123, de 2006, art. 2º, inciso I e § 6º; art. 26, §§ 1º, 2º, 5º e 15)
 
 I – da escrituração dos livros fiscais e contábeis;
 
@@ -3069,7 +3095,9 @@ Art. 121. O contencioso administrativo relativo ao Simples Nacional será de com
 
 § 3º No caso de o contribuinte do Simples Nacional exercer atividades sujeitas à incidência do ICMS e do ISS e ser apurada omissão de receita cuja origem não se consiga identificar, o julgamento caberá ao Estado do Município autuante, salvo na hipótese de o lançamento ter sido efetuado pela RFB, caso em que o julgamento caberá à União. (Lei Complementar nº 123, de 2006, art. 39, caput e §§ 2º e 3º)
 
-§ 4º O ente federado que considerar procedente recurso administrativo do contribuinte contra o indeferimento de sua opção deverá registrar a liberação da respectiva pendência em aplicativo próprio, disponível no Portal do Simples Nacional. (Lei Complementar nº 123, de 2006, art. 16, caput e § 6º; art. 39, §§ 5º e 6º)
+[REVOGADO] § 4º O ente federado que considerar procedente recurso administrativo do contribuinte contra o indeferimento de sua opção deverá registrar a liberação da respectiva pendência em aplicativo próprio, disponível no Portal do Simples Nacional. (Lei Complementar nº 123, de 2006, art. 16, caput e § 6º; art. 39, §§ 5º e 6º)
+
+§ 4º O ente federado que receber impugnação apresentada pelo contribuinte contra o indeferimento de sua opção deverá registrar imediatamente o seu recebimento em aplicativo próprio disponível no Portal do Simples Nacional e, posteriormente, informar, no mesmo aplicativo, o resultado definitivo do recurso administrativo. (Lei Complementar nº 123, de 2006, art. 16, caput e § 6º; art. 39, §§ 5º e 6º)
 
 § 5º Na hipótese do § 4º, o deferimento da opção será efetuado automaticamente pelo sistema do Simples Nacional caso não haja pendências perante outros entes federados, ou, se houver, após a liberação da última pendência que tenha motivado o indeferimento. (Lei Complementar nº 123, de 2006, art. 16, caput e § 6º; art. 39, §§ 5º e 6º)
 
@@ -3619,6 +3647,38 @@ Parágrafo único. O limite de que trata o inciso IV do caput fica alterado para
 Art. 144-A. A emissão da NFS-e por parte do MEI poderá ocorrer em data anterior à entrada em vigor do art. 106-A, a partir da disponibilização das funcionalidades descritas nos incisos I a III do caput do referido artigo.
 
 Art. 144-B. Enquanto não implementado o Módulo da Administração Tributária no Portal Redesim, a opção pelo Simples Nacional feita por ME ou EPP em início de atividade e a ciência do termo de indeferimento da referida opção deverão ser efetuadas com fundamento no art. 6º, § 5º, e no art. 14, parágrafo único, respectivamente, com redação vigente até a entrada em vigor da Resolução CGSN nº 183, de 26 de setembro de 2025.
+
+Art. 144-C. A ME ou a EPP optante pelo regime de caixa no ano-calendário de 2026 que, em 31 de dezembro de 2026, possua valores não recebidos, ainda que de parcelas não vencidas, relativos à prestação de serviços ou a operações com mercadorias realizadas até essa data, deverá integrá-los à base de cálculo do mês de dezembro de 2026.
+
+§ 1º O posterior recebimento dos valores de que trata o caput não implicará nova inclusão na receita bruta mensal.
+
+§ 2º A devolução, o cancelamento ou o desfazimento, ocorrido a partir de 1º de janeiro de 2027, de operação cuja receita tenha sido tributada até 31 de dezembro de 2026 produzirá, no Simples Nacional, os ajustes relativos ao período de apuração original.
+
+Art. 144-D. Para aplicação do art. 23, § 2º, da Lei Complementar nº 123, de 2006, deverão informar previamente os valores de receita bruta e de folha de salários relativos aos períodos anteriores à data-efeito do ingresso no regime, necessários à formação da RBT12 e da FS12 para determinação da alíquota efetiva aplicável, os seguintes contribuintes: (Lei Complementar nº 123, de 2006, art. 2º, §6º, art. 23, § 2º)
+
+I - aqueles cuja opção pelo Simples Nacional produza efeitos em 1º de janeiro de 2027 e que, no ano-calendário de 2026:
+
+a) não tenham estado enquadrados no regime; ou
+
+b) tenham estado enquadrados no regime em apenas parte do ano-calendário.
+
+II - aqueles que passarem a sujeitar-se ao regime do Simples Nacional em 1º de janeiro de 2027 em razão de desenquadramento do Sistema de Recolhimento em Valores Fixos Mensais dos Tributos abrangidos pelo Simples Nacional (Simei) ocorrido no ano-calendário de 2026.
+
+§ 1º O disposto na alínea "b" do inciso I não se aplica à empresa em início de atividade que tenha permanecido enquadrada no regime do Simples Nacional desde a data de sua inscrição no Cadastro Nacional da Pessoa Jurídica (CNPJ) até o dia 31 de dezembro de 2026.
+
+§ 2º As informações de que tratam o caput serão disponibilizadas para conferência e complementação pelo contribuinte no módulo "Receitas Anteriores à Opção" do Programa Gerador do Documento de Arrecadação do Simples Nacional -Declaratório (PGDAS-D), disponível no Portal do Simples Nacional na internet.
+
+§ 3º O módulo de que trata o § 2º poderá apresentar pré-preenchidas as informações obtidas dos sistemas administrados pela Secretaria Especial da Receita Federal do Brasil, especialmente da Escrituração Fiscal Digital das Contribuições (EFD-Contribuições), do Sistema de Escrituração Digital das Obrigações Fiscais, Previdenciárias e Trabalhistas (eSocial) e de outras bases de dados disponíveis.
+
+Art. 144-E. O cumprimento da obrigação de prestar as informações de que trata o art. 144-D observará o seguinte cronograma:
+
+I - as informações relativas às competências de dezembro de 2025 a novembro de 2026 deverão ser confirmadas, alteradas ou complementadas até o dia 20 de dezembro de 2026; e
+
+II - as informações relativas à competência de dezembro de 2026 deverão ser prestadas até o dia 20 de janeiro de 2027.
+
+Parágrafo único. Na hipótese de ausência de manifestação do contribuinte nos prazos previstos nos incisos I e II do caput, serão considerados, para todos os efeitos, inclusive para o cálculo da alíquota efetiva a ser disponibilizada aos emissores de documentos fiscais, os valores constantes do pré-preenchimento realizado pela administração tributária, sem prejuízo da retificação posterior pelo contribuinte e da apuração de diferenças eventualmente devidas.
+
+Art. 144-F. A ME ou a EPP que tenha sido optante pelo Simples Nacional no ano-calendário de 2026 deverá apresentar, até 31 de março de 2027, por meio do módulo do aplicativo PGDAS-D 2018, a Declaração de Informações Socioeconômicas e Fiscais (Defis) relativa aos fatos ocorridos naquele ano.
 
 CAPÍTULO II 
 

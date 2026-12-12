@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "slug": "exemplo-cliente",
+  "domain": "exemplo.luminaris.invalid",
+  "canary": true,
+  "ports": {
+    "server": 13001,
+    "web": 13000
+  },
+  "release": "release-20261207-0000",
+  "images": {
+    "server_ref": "ghcr.io/nightmarketz/luminaris-server:release-20261207-0000",
+    "web_ref": "ghcr.io/nightmarketz/luminaris-web:release-20261207-0000"
+  },
+  "limits": {
+    "server_mem": "1g",
+    "web_mem": "1g"
+  },
+  "backup": {
+    "schedule": "0 3 * * *",
+    "max_rpo_hours": 24
+  }
+}

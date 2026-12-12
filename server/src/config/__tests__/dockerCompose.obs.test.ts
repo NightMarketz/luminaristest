@@ -48,8 +48,9 @@ describe('docker-compose.yml · nó OBS, Fase B', () => {
     expect(server).toMatch(/^\s+ALERT_WEBHOOK_URL: \$\{ALERT_WEBHOOK_URL:\?[^}]+\}\s*$/m);
   });
 
-  it('itens 11/13: LOG_ACCESS_DIR aponta para um caminho montado em volume nomeado e declarado', () => {
-    const dir = /^\s+LOG_ACCESS_DIR: (\S+)\s*$/m.exec(server)?.[1];
+  // Sem volume, o contêiner `read_only` descarta a escrita em silêncio (logger.ts).
+  it.each(['LOG_ACCESS_DIR', 'LOG_ERROR_DIR'])('itens 11/13: %s aponta para um caminho montado em volume nomeado e declarado', (variavel) => {
+    const dir = new RegExp(`^\\s+${variavel}: (\\S+)\\s*$`, 'm').exec(server)?.[1];
     expect(dir).toBeDefined();
 
     const mount = new RegExp(`^\\s+- (\\w+):${dir!.replace(/[/.]/g, '\\$&')}\\s*$`, 'm').exec(server);

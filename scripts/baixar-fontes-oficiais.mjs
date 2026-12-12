@@ -276,6 +276,14 @@ const FONTES = [
     arquivo: 'Res-CGSN-140-2018.json',
   },
   {
+    id: 'res-cgsn-196-2026',
+    assunto: 'Simples — art. 21 III (excesso do ISS a federais e IBS, 2027) e Anexos I–V de 2027 em diante (lacunas 09b7, b535)',
+    titulo: 'Resolucao CGSN 196/2026 (texto multivigente + Anexos I–V; DOU 24/11/2026)',
+    tipo: 'rfb-ato',
+    idAto: 154694,
+    arquivo: 'Res-CGSN-196-2026.json',
+  },
+  {
     id: 'res-cgsn-140-2018-anexo-xi',
     assunto: 'MEI — Anexo XI (ocupacoes permitidas, Tabelas A e B; SIMPLES-PISO-ANEXO-XI F-AX-1) — fonte de scripts/anexo-xi-to-fixture.mjs',
     titulo: 'Resolucao CGSN 140/2018, Anexo XI (binario id 81177, red. Res. CGSN 182/2025, vigencia 01/10/2025)',

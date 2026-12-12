@@ -1,6 +1,7 @@
 // session-cost — soma tokens e custo (US$) das sessões do Claude Code que rodaram numa worktree.
 //   node scripts/session-cost.mjs            → worktree atual (git toplevel)
 //   node scripts/session-cost.mjs <caminho>  → outra worktree
+//   node scripts/session-cost.mjs --desfechos [pasta] → rodadas e destinos de achado das passagens de turno (abaixo)
 // Fonte: os .jsonl que o Claude Code grava em ~/.claude/projects/<cwd codificado>/ (sessão + subagents/),
 // campo `message.usage` de cada resposta. Inclui o revisor despachado como subagente, separado por modelo.
 // Medição para o teste Sonnet × Opus (dono, 2026-10-01) — não é gate, nada roda na CI.
@@ -68,7 +69,98 @@ function readJsonl(file) {
   });
 }
 
+// ── Desfechos da revisão (D-2026-12-01-ADOCAO-REVISAO, ponto 5a) ─────────────────────────────────────────
+//   node scripts/session-cost.mjs --desfechos [pasta]   (padrão: <git-common-dir>/turno)
+// Conta, sem LLM e sem gravar nada, as rodadas e os destinos de achado a partir das passagens de turno:
+// - revisao-AAAA-MM-DD.md (turno da noite): 1ª linha `NOITE … · revisados <n> · PASS <a> · FAIL <b> · BLOCKED <c>`;
+//   um bloco `## #<n> · <SHA> · rodada <k> · PASS|FAIL|BLOCKED` por PR, com os achados `- **A1** ·`, `- **P1** ·`, `- **M1** ·`.
+// - maestro-AAAA-MM-DD.md (resumo do dia): no LOTE VERMELHO, abaixo de cada `- #<n> · …`, um achado por linha
+//   `<A|P><k> · arquivo:linha · classe · <destino>` (`.claude/prompts/maestro.md`, LOTE VERMELHO).
+// Destino fora da lista, ou vazio, conta como "sem destino" — nunca é adivinhado de prosa.
+export const DESTINOS = ['corrigido', 'estava errado', 'era intencional', 'não importava'];
+
+export function parseRevisao(text) {
+  const lines = text.split(/\r?\n/);
+  const h = lines[0]?.match(/^NOITE\s.*?revisados\s+(\d+)\s*·\s*PASS\s+(\d+)\s*·\s*FAIL\s+(\d+)\s*·\s*BLOCKED\s+(\d+)/);
+  const header = h ? { revisados: +h[1], PASS: +h[2], FAIL: +h[3], BLOCKED: +h[4] } : null;
+  const blocks = [];
+  let cur = null;
+  for (const l of lines) {
+    const b = l.match(/^## #(\d+)\s*·\s*([0-9a-f]{7,40})\s*·\s*rodada\s+(\d)\s*·\s*(PASS|FAIL|BLOCKED)\b/);
+    if (b) { cur = { pr: +b[1], sha: b[2], rodada: +b[3], veredito: b[4], achados: { A: 0, P: 0, M: 0 } }; blocks.push(cur); continue; }
+    if (/^## /.test(l)) { cur = null; continue; }
+    const a = cur && l.match(/^\s*-\s+\*\*([APM])\d+\*\*/);
+    if (a) cur.achados[a[1]] += 1;
+  }
+  return { header, blocks };
+}
+
+export function parseLote(text) {
+  const out = [];
+  let pr = null;
+  for (const l of text.split(/\r?\n/)) {
+    if (/^#{1,6}\s/.test(l)) { pr = null; continue; }
+    const p = l.match(/^\s*-\s+#(\d+)\s*·/);
+    if (p) { pr = +p[1]; continue; }
+    const a = pr && l.match(/^\s*-\s+(?:\*\*)?([AP]\d+)(?:\*\*)?\s*·(.*)$/);
+    if (!a) continue;
+    const ultimo = a[2].split('·').at(-1).trim().toLowerCase();
+    out.push({ pr, id: a[1], destino: DESTINOS.includes(ultimo) ? ultimo : '' });
+  }
+  return out;
+}
+
+// files: [{ name, text }]. O dia mais novo vence (o maestro repete o lote enquanto o PR não sai dele).
+export function desfechos(files) {
+  const ordered = [...files].sort((x, y) => x.name.localeCompare(y.name));
+  const rodadas = new Map(); // `${pr}#${rodada}` → bloco
+  const lote = new Map(); // `${pr}#${id}` → destino
+  const avisos = [];
+  const achados = { A: 0, P: 0, M: 0 };
+  for (const f of ordered) {
+    if (/^revisao-/.test(f.name)) {
+      const { header, blocks } = parseRevisao(f.text);
+      for (const b of blocks) {
+        rodadas.set(`${b.pr}#${b.rodada}`, b);
+        for (const k of Object.keys(achados)) achados[k] += b.achados[k];
+      }
+      if (!header) { avisos.push(`${f.name}: sem a linha NOITE no topo`); continue; }
+      const prs = new Set(blocks.map((b) => b.pr)).size;
+      const n = (v) => blocks.filter((b) => b.veredito === v).length;
+      if (prs !== header.revisados || n('PASS') !== header.PASS || n('FAIL') !== header.FAIL || n('BLOCKED') !== header.BLOCKED) {
+        avisos.push(`${f.name}: a linha NOITE diz revisados ${header.revisados} · PASS ${header.PASS} · FAIL ${header.FAIL} · BLOCKED ${header.BLOCKED}; os blocos dão ${prs} · ${n('PASS')} · ${n('FAIL')} · ${n('BLOCKED')}`);
+      }
+    } else if (/^maestro-/.test(f.name)) {
+      for (const a of parseLote(f.text)) lote.set(`${a.pr}#${a.id}`, a.destino);
+    }
+  }
+  const porPr = new Map(); // pr → bloco da maior rodada
+  for (const b of rodadas.values()) if (!porPr.has(b.pr) || porPr.get(b.pr).rodada < b.rodada) porPr.set(b.pr, b);
+  const maxRodada = { 1: 0, 2: 0, 3: 0 };
+  const final = { PASS: 0, FAIL: 0, BLOCKED: 0 };
+  for (const b of porPr.values()) { maxRodada[b.rodada] = (maxRodada[b.rodada] ?? 0) + 1; final[b.veredito] += 1; }
+  const destinos = Object.fromEntries([...DESTINOS, ''].map((d) => [d, 0]));
+  for (const d of lote.values()) destinos[d] += 1;
+  return { prs: porPr.size, rodadas: rodadas.size, maxRodada, final, achados, destinos, achadosNoLote: lote.size, avisos };
+}
+
+function mainDesfechos(dir) {
+  const pasta = dir ?? join(execSync('git rev-parse --path-format=absolute --git-common-dir').toString().trim(), 'turno');
+  if (!existsSync(pasta)) { console.error(`sem passagens de turno em ${pasta}`); process.exit(1); }
+  const files = readdirSync(pasta).filter((n) => /^(revisao|maestro)-\d{4}-\d{2}-\d{2}\.md$/.test(n))
+    .map((name) => ({ name, text: readFileSync(join(pasta, name), 'utf8') }));
+  const r = desfechos(files);
+  const nr = files.filter((f) => f.name.startsWith('revisao-')).length;
+  console.log(`desfechos: ${pasta} · revisao ${nr} · maestro ${files.length - nr}`);
+  console.log(`rodadas: ${r.rodadas} em ${r.prs} PRs · última rodada 1: ${r.maxRodada[1]} · 2: ${r.maxRodada[2]} · 3: ${r.maxRodada[3]} · veredito final PASS ${r.final.PASS} · FAIL ${r.final.FAIL} · BLOCKED ${r.final.BLOCKED}`);
+  console.log(`achados nos blocos: A ${r.achados.A} · P ${r.achados.P} · M ${r.achados.M}`);
+  console.log(`destinos (LOTE do maestro, ${r.achadosNoLote} achados): ${DESTINOS.map((d) => `${d} ${r.destinos[d]}`).join(' · ')} · sem destino ${r.destinos['']}`);
+  if (r.achadosNoLote === 0) console.log('AVISO: nenhum achado no formato do LOTE (`<A|P><k> · arquivo:linha · classe · destino` abaixo de `- #<n> ·`) — não há destino para contar');
+  for (const a of r.avisos) console.log(`AVISO: ${a}`);
+}
+
 function main() {
+  if (process.argv[2] === '--desfechos') return mainDesfechos(process.argv[3]);
   const worktree = process.argv[2] ?? execSync('git rev-parse --show-toplevel').toString().trim();
   const dir = projectDir(worktree);
   if (!existsSync(dir)) { console.error(`sem transcrições em ${dir}`); process.exit(1); }

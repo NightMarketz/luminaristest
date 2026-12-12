@@ -3,7 +3,7 @@
 // de conteúdo, todas com o mesmo usage) — inflaria o custo de toda sessão por um fator ~2-5.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tally, projectDir } from './session-cost.mjs';
+import { tally, projectDir, parseRevisao, parseLote, desfechos } from './session-cost.mjs';
 
 const usage = { input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_input_tokens: 1_000_000,
   cache_creation_input_tokens: 2_000_000, cache_creation: { ephemeral_5m_input_tokens: 1_000_000, ephemeral_1h_input_tokens: 1_000_000 } };
@@ -51,4 +51,69 @@ test('modelo fora da tabela vira custo NaN, não zero silencioso', () => {
 
 test('caminho da worktree codifica como o Claude Code', () => {
   assert.match(projectDir('C:\\Users\\a\\.claude\\worktrees\\x-1'), /C--Users-a--claude-worktrees-x-1$/);
+});
+
+// Desfechos (D-2026-12-01-ADOCAO-REVISAO, 5a). Os erros que estes testes pegam: contar o achado duas vezes (o resumo
+// "Para o maestro" repete `- #1223 · A1 ·` acima do bloco), tirar destino de prosa ("corrigido pelo #1437") e
+// contar a rodada repetida em outra noite como rodada nova.
+
+const NOITE = [
+  'NOITE 2026-11-28 · revisados 2 · PASS 1 · FAIL 1 · BLOCKED 0 · ficaram nenhum',
+  '## Para o maestro das 08:00',
+  '- #1223 · A1 · `maestro.md:34` contradiz `:35`.',
+  '## #1223 · 0d90adda20b257f85da476ba4d2b02c9672f9bbc · rodada 1 · FAIL',
+  '- **A1** · `maestro.md:34` · classe: prosa velha',
+  '- **A2** · `classe-risco.mjs:134` · classe: lista por nome',
+  '- **M1** · `classe-risco.mjs:134` · globs estreitos',
+  '### #1146 · 14e3b7553 · 3 rodadas no regime antigo · REPENSAR (não despachado)',
+  '## #1354 · df40a23109d1bfea897d0030fb83e745480df6d4 · rodada 1 · PASS',
+  '- **P1** · `x.ts:1` · pré-existente',
+].join('\n');
+
+test('revisao: só os blocos `## #n · SHA · rodada k` contam; o resumo do topo não duplica achado', () => {
+  const { header, blocks } = parseRevisao(NOITE);
+  assert.deepEqual(header, { revisados: 2, PASS: 1, FAIL: 1, BLOCKED: 0 });
+  assert.deepEqual(blocks.map((b) => [b.pr, b.rodada, b.veredito, b.achados]),
+    [[1223, 1, 'FAIL', { A: 2, P: 0, M: 1 }], [1354, 1, 'PASS', { A: 0, P: 1, M: 0 }]]);
+});
+
+const LOTE = [
+  '## Lote vermelho',
+  '- #1223 · método Fable · vermelho de código · CI verde · revisor FAIL rodada 2',
+  '  - A1 · `maestro.md:34` · prosa velha · corrigido',
+  '  - **A2** · `classe-risco.mjs:134` · lista por nome · Estava errado',
+  '  - P1 · `x.ts:1` · pré-existente · não importava',
+  '  - A3 · `y.ts:2` · classe · ',
+  '- #1434, #1423: Frontend-build vermelho era o vitest de data fixa (corrigido pelo #1437).',
+  '## Retornos',
+  '- #1422: A1 corrigido no 2fd979239 (só docs).',
+].join('\n');
+
+test('lote: destino só no último campo de uma linha de achado sob `- #n ·`; prosa não vira destino', () => {
+  assert.deepEqual(parseLote(LOTE), [
+    { pr: 1223, id: 'A1', destino: 'corrigido' },
+    { pr: 1223, id: 'A2', destino: 'estava errado' },
+    { pr: 1223, id: 'P1', destino: 'não importava' },
+    { pr: 1223, id: 'A3', destino: '' },
+  ]);
+});
+
+test('desfechos: rodada repetida em outra noite conta uma vez, a maior rodada dá o veredito final, o dia mais novo dá o destino', () => {
+  const r2 = NOITE.replace('revisados 2 · PASS 1 · FAIL 1', 'revisados 1 · PASS 1 · FAIL 0')
+    .replace('rodada 1 · FAIL', 'rodada 2 · PASS').split('\n').slice(0, 5).join('\n');
+  const r = desfechos([
+    { name: 'revisao-2026-11-29.md', text: r2 },
+    { name: 'revisao-2026-11-28.md', text: NOITE },
+    { name: 'revisao-2026-11-30.md', text: NOITE.split('\n').slice(0, 1).join('\n') + '\n' + NOITE.split('\n').slice(8).join('\n') },
+    { name: 'maestro-2026-11-28.md', text: LOTE.replace('· corrigido', '· ') },
+    { name: 'maestro-2026-11-29.md', text: LOTE },
+  ]);
+  assert.equal(r.prs, 2);
+  assert.equal(r.rodadas, 3); // 1223#1, 1223#2, 1354#1 (repetido na noite 30)
+  assert.deepEqual(r.maxRodada, { 1: 1, 2: 1, 3: 0 });
+  assert.deepEqual(r.final, { PASS: 2, FAIL: 0, BLOCKED: 0 });
+  assert.deepEqual(r.destinos, { corrigido: 1, 'estava errado': 1, 'era intencional': 0, 'não importava': 1, '': 1 });
+  // a noite 30 diz revisados 2 / FAIL 1 mas só tem o bloco PASS do #1354: o contador avisa
+  assert.ok(r.avisos.some((a) => a.startsWith('revisao-2026-11-30.md')));
+  assert.ok(!r.avisos.some((a) => a.startsWith('revisao-2026-11-28.md')));
 });

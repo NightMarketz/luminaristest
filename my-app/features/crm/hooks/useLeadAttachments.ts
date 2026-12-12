@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useLatestRequest } from './useLatestRequest';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { CrmService, type AttachmentMeta } from '../../../lib/services/crm.service';
 
 export interface LeadAttachmentsState {

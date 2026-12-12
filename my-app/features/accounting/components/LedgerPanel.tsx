@@ -3,6 +3,7 @@ import { useTranslation } from 'next-i18next';
 import { accountingService, type AccountLedgerReport, type Account } from '../../../lib/services/accounting.service';
 import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 interface Props {
   unitId: string;
@@ -16,26 +17,31 @@ export function LedgerPanel({ unitId }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const beginAccounts = useLatestRequest();
   // Load chart of accounts for the selector
   useEffect(() => {
     if (!unitId) return;
+    const isCurrent = beginAccounts();
     accountingService.getAccounts(unitId).then((r) => {
+      if (!isCurrent()) return;
       const active = r.accounts.filter((a) => !a.deletedAt);
       setAccounts(active);
       if (active.length > 0 && !selectedCode) setSelectedCode(active[0].code);
-    }).catch(() => setError(t('ledger.error.loadAccounts', 'Erro ao carregar plano de contas.')));
-  }, [unitId]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => { if (isCurrent()) setError(t('ledger.error.loadAccounts', 'Erro ao carregar plano de contas.')); });
+  }, [unitId, beginAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const beginLedger = useLatestRequest();
   // Load ledger when account changes
   useEffect(() => {
     if (!unitId || !selectedCode) return;
+    const isCurrent = beginLedger();
     setLoading(true);
     setError(null);
     accountingService.getAccountLedger({ unitId, accountCode: selectedCode })
-      .then((r) => setLedger(r))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t('ledger.error.loadLedger', 'Erro ao carregar razão.')))
-      .finally(() => setLoading(false));
-  }, [unitId, selectedCode]);
+      .then((r) => { if (isCurrent()) setLedger(r); })
+      .catch((err: unknown) => { if (isCurrent()) setError(err instanceof Error ? err.message : t('ledger.error.loadLedger', 'Erro ao carregar razão.')); })
+      .finally(() => { if (isCurrent()) setLoading(false); });
+  }, [unitId, selectedCode, beginLedger]);
 
   return (
     <div className="space-y-4">

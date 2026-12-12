@@ -14,13 +14,15 @@ metadata:
 
 Não implemente menos ("deixei preparado pra depois") nem mais ("aproveitei e já fiz"). Toda ambiguidade
 da spec que seja fork de produto, de lei, de arquitetura ou irreversível é **lacuna de spec**: registra e
-pausa. Escolha de rotina você faz e declara (regra 2).
+pausa. Escolha de rotina você faz e declara (regra 2). Dúvida de regra de produto passa antes pela skill
+`consulta-odoo`.
 
 ## Roteamento — quando NÃO é esta sessão
 
 | Situação | Sessão correta |
 |---|---|
 | Não existe spec com comportamentos listados | `sessao-planejamento` |
+| Feature nova com BRIEF dentro do alcance do DoR (BRIEF anterior ao template fica fora) e sem seção `Critérios de aceite (DoR)` com 3+ critérios (`Dado / Quando / Então` ou checklist binário, conforme o comportamento; [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)) | `sessao-planejamento` — peça/preencha o DoR antes de gerar código |
 | Existem forks `RATIFICAÇÃO PENDENTE` na spec | **Nenhuma** — o dono ratifica primeiro |
 | É defeito em comportamento que já deveria funcionar | `sessao-instrumentacao` → `sessao-correcao` |
 | O contrato de entrada de um nó vizinho é insuficiente | **Nenhuma** — regra 3: é lacuna de spec, não conserto no vizinho |
@@ -85,7 +87,8 @@ suposição no código). Nada além da spec.
      escolha, mesmo que pareça rotineiro. Junte todas num questionário
      único ao dono (leituras possíveis, efeito de cada uma, a mais
      conservadora primeiro). Continue só nas partes independentes e
-     liste o que ficou bloqueado.
+     liste o que ficou bloqueado. Fork de produto: rode antes a skill
+     `consulta-odoo`.
    - **Escolha de rotina:** nenhum dos cinco muda (nome, ordem, formato
      sem efeito de contrato, status HTTP dentro da mesma classe). Faça,
      como um colega cuidadoso, pela leitura mais conservadora; declare na
@@ -132,6 +135,10 @@ suposição no código). Nada além da spec.
 ---
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
+
+**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). Antes do primeiro comportamento, abra o PR em draft com commit vazio e a
+seção `## Ficha` preenchida a partir do BRIEF. O robô de
+merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
 **Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
 `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo

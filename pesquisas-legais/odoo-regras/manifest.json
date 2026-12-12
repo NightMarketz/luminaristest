@@ -1,0 +1,93 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 9.610 de 19/02/1998",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1998/lei-9610-1998-02-19.md",
+      "url_final": "https://github.com/ctresb/leis/blob/7521d5a91a6dee0f901111464d1d5a43f4ff6760/federal/leis-ordinarias/1998/lei-9610-1998-02-19.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1998-02-19;9610",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "7521d5a91a6dee0f901111464d1d5a43f4ff6760",
+      "alertas": [],
+      "baixado_em": "2026-12-03T10:31:52-03:00",
+      "sha256": "4c4059fd013ef1df5b28315d6d2494817474224556cc3b599fa31830f3516957",
+      "arquivo": "docs/D01_lei-9610-1998-02-19.md",
+      "texto": "docs/D01_lei-9610-1998-02-19.txt",
+      "bytes": 72446,
+      "sha256_texto": "2038aa1354d8620c645031641f091a58e71fce8a3c241433781c77ddc0d1600e",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 9.279 de 14/05/1996",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1996/lei-9279-1996-05-14.md",
+      "url_final": "https://github.com/ctresb/leis/blob/73be21d7953e8c1796f6daf314e56706a88eebc5/federal/leis-ordinarias/1996/lei-9279-1996-05-14.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1996-05-14;9279",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "73be21d7953e8c1796f6daf314e56706a88eebc5",
+      "alertas": [],
+      "baixado_em": "2026-12-03T10:31:54-03:00",
+      "sha256": "232176eedbbd78c90d7dae06a7926d8e014169db80d5c079c873e3fa9fed716d",
+      "arquivo": "docs/D02_lei-9279-1996-05-14.md",
+      "texto": "docs/D02_lei-9279-1996-05-14.txt",
+      "bytes": 115798,
+      "sha256_texto": "f024508eb092bef9a9203c6caae91d12eabdedc09eb9d53350956c14cee8decc",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei nº 9.609 de 19/02/1998",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1998/lei-9609-1998-02-19.md",
+      "url_final": "https://github.com/ctresb/leis/blob/1936b8afecf9a3a5dda07fcc0ce135ba04e99db8/federal/leis-ordinarias/1998/lei-9609-1998-02-19.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1998-02-19;9609",
+      "versao_texto": "republicação/retificação",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "1936b8afecf9a3a5dda07fcc0ce135ba04e99db8",
+      "alertas": [
+        "versao_texto = 'republicação/retificação' (não é texto compilado: alterações posteriores não aparecem)",
+        "corpo curto ou com aviso (texto integral pode faltar)"
+      ],
+      "baixado_em": "2026-12-03T10:31:57-03:00",
+      "sha256": "44cec95a5bab2aa35ac65ca69762f97482d53cb770e600d7bbcc854724f31d84",
+      "arquivo": "docs/D03_lei-9609-1998-02-19.md",
+      "texto": "docs/D03_lei-9609-1998-02-19.txt",
+      "bytes": 726,
+      "sha256_texto": "10c8d3f2f3f3b78f84eba4ea55995d73f9ba1ad2d1fde58f97170bda0d940278",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "L9609",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l9609.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/leis/l9609.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-03T10:32:02-03:00",
+      "sha256": "09f5711977d1a6e34a84cfd714f981c516ee0c44ef4fb3ed1bb71009c60ff364",
+      "arquivo": "docs/D04_l9609-htm.html",
+      "texto": "docs/D04_l9609-htm.txt",
+      "bytes": 21993,
+      "sha256_texto": "06a6a26779d6c22331f201f87ce0bea4eab206644ab62c3a3ce28153ccee7854",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "odoo-regras",
+  "pergunta": "Posso observar a estrutura do Odoo, traduzir para a nossa arquitetura e copiar todas as decisoes de negocio?",
+  "criado": "2026-12-03T10:31:50-03:00"
+}

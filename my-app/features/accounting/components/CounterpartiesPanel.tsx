@@ -10,6 +10,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { CreateCounterpartyModal } from './CreateCounterpartyModal';
 import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 
 // ── type badge ─────────────────────────────────────────────────────────────
@@ -58,8 +59,10 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
   const [busy, setBusy] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
+  const beginList = useLatestRequest();
   const fetchCounterparties = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginList();
     setLoading(true);
     setError(null);
     try {
@@ -68,17 +71,20 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
         type: typeFilter === 'ALL' ? undefined : typeFilter,
         includeArchived,
       });
+      if (!isCurrent()) return;
       setCounterparties(data);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(resolveError(err, tRef.current('contrapartes.error.load', 'Erro ao carregar as contrapartes.')));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, typeFilter, includeArchived, tRef]);
+  }, [unitId, typeFilter, includeArchived, tRef, beginList]);
 
   useEffect(() => {
     void fetchCounterparties();
   }, [fetchCounterparties]);
+  const refetchCounterparties = useLatestCallback(fetchCounterparties);
 
   async function runArchive() {
     if (!toArchive) return;
@@ -87,7 +93,7 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
     try {
       await counterpartiesService.archiveCounterparty(toArchive.id, unitId);
       setToArchive(null);
-      await fetchCounterparties();
+      await refetchCounterparties();
     } catch (err: unknown) {
       setArchiveError(resolveError(err, t('contrapartes.error.archive', 'Não foi possível arquivar a contraparte.')));
     } finally {
@@ -222,7 +228,7 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
         unitId={unitId}
         onSuccess={() => {
           setIsCreateOpen(false);
-          void fetchCounterparties();
+          void refetchCounterparties();
         }}
       />
 

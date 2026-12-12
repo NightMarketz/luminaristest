@@ -5,7 +5,7 @@ dominio: "processo"
 titulo: "Lacuna da caixa recebe matriz de 6 eixos; a prioridade P0–P3 é derivada; meta do dreno = P0 + P1 + fiscal P2"
 estado: "decided"
 autorizacao: "dono, questionário no chat, 2026-11-25: eixos = '6 eixos'; meta = 'P0 + P1 + fiscal P2'; quem = 'Quem registra + maestro'; não-defeito = 'Sim, pelo custo de não ter'. Depois da revisão externa (§6), 'Perfeito pode seguir' sobre R1–R6 e as propostas de C2–C4; ordem dos PRs = 'Integração única' (integration/caixa-gravidade, com o #1408 como 1ª camada). Admissão e revisão (cópia da sessão Claude Ship): §7 'Dobrar na matriz', 4 eixos 'Manter 6 obrigatórios', §9 'Adotar 9a, 9b e 9c' (questionário, 25/11)."
-atualizado: "2026-12-01"
+atualizado: "2026-12-03"
 ---
 # D-2026-11-25-MATRIZ-DE-LACUNAS
 
@@ -246,6 +246,10 @@ o 8b está no `scripts/lacunas.mjs` v7.
   de cada achado. Se o CI ainda não terminou para aquele SHA, ele espera em vez de rodar a cópia local.
 - O maestro não re-despacha o revisor para um SHA que ele já revisou (regra de hoje). Push que só faz merge da `main`,
   sem mudar arquivo do PR, não conta como SHA novo para a revisão.
+
+> **Emenda de 03/12 (8c):** em camada de pilha, o merge da base sem mudar arquivo do PR também não é SHA novo. Merge
+> com conflito resolvido à mão depois de um PASS é revisado só na resolução. O 8a não muda: a rotina "Correção de PR"
+> empurra na própria branch. [D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO](D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md) §4.3.
 
 ## 9. Implementação e o que vem depois
 

@@ -1,0 +1,21 @@
+# Deploy por Digest Imutável com Rollback Automático (Fase H4)
+
+## Contrato
+- **Build Once, Deploy Many:** o workflow `.github/workflows/release.yml` constrói as imagens uma única vez e publica `release-lock.json` com os digests SHA-256 no GHCR.
+- **Migração separada:** `deploy.mjs` roda a migração antes do swap e nunca no boot do container (ADR-M2 §2 decisão 4).
+- **Observação e rollback:** confere `/health/ready` por 5 minutos (`--wait-seconds 300`, conferindo `status == "ok"` e `release == tag`). Em qualquer falha, reverte `instance.json` e o container para a release anterior preservando `/data`, anexos e logs.
+
+## Uso
+```bash
+# Dry-run
+node scripts/deploy/deploy.mjs \
+  --instance deploy/instances/<slug>/instance.json \
+  --release-lock release-lock.json \
+  --dry-run
+
+# Deploy real na VPS (após aprovação do dono)
+node scripts/deploy/deploy.mjs \
+  --instance deploy/instances/<slug>/instance.json \
+  --release-lock release-lock.json \
+  --env-file /srv/luminaris/<slug>/.env
+```

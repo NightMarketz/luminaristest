@@ -29,6 +29,7 @@ const report: IncomeStatementReport = {
   grossRevenue: { accounts: [{ accountId: 'r1', code: '3.1', name: 'Serviços', amountCents: '100000' }], totalCents: '100000' },
   revenueDeductions: { accounts: [], totalCents: '0' },
   costOfGoodsSold: { accounts: [], totalCents: '0' },
+  financialResult: { accounts: [], totalCents: '0' },
   expenses: { accounts: [{ accountId: 'x1', code: '4.1', name: 'Salários', amountCents: '-40000' }], totalCents: '-40000' },
   netResult: { amountCents: '60000', isComputed: true, computation: 'sum' },
   reportStatus: 'OK', diagnostics,
@@ -75,6 +76,38 @@ describe('IncomeStatementPanel (render)', () => {
     await waitFor(() => expect(screen.getByText(/Custo das Mercadorias e Serviços Vendidos/)).toBeInTheDocument());
     // -25000 cents → "250,00" visible in the CMV section.
     expect(container.textContent).toContain('250,00');
+  });
+
+  // ── Teste-guarda L-20261125-110224-f870 (instrumentação 2026-12-01) ──
+  // O servidor devolve `financialResult` (3.5 receitas financeiras +, 4.3 despesas financeiras −;
+  // emenda 3.3 E3). O painel o descartava: com juros/tarifas lançados o Resultado Líquido não fechava
+  // com a soma das seções visíveis. Mesma classe do costOfGoodsSold acima.
+  it('guarda: renderiza a seção de Resultado Financeiro (3.5/4.3) quando o backend a devolve', async () => {
+    const withFinancial: IncomeStatementReport = {
+      ...report,
+      financialResult: {
+        accounts: [
+          { accountId: 'f1', code: '3.5.1', name: 'Juros recebidos', amountCents: '12300' },
+          { accountId: 'f2', code: '4.3.1', name: 'Tarifas bancárias', amountCents: '-4500' },
+        ],
+        totalCents: '7800',
+      },
+      netResult: { amountCents: '67800', isComputed: true, computation: 'sum' },
+    };
+    vi.mocked(accountingService.getIncomeStatement).mockResolvedValue(withFinancial);
+
+    const { container } = render(<IncomeStatementPanel unitId="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: /Gerar DRE/ }));
+
+    await waitFor(() => expect(screen.getByText(/Resultado Financeiro/)).toBeInTheDocument());
+    // Linhas e total da seção: 12300 → "123,00"; -4500 → "45,00"; total 7800 → "78,00".
+    expect(screen.getByText(/Juros recebidos/)).toBeInTheDocument();
+    expect(screen.getByText(/Tarifas bancárias/)).toBeInTheDocument();
+    expect(container.textContent).toContain('123,00');
+    expect(container.textContent).toContain('45,00');
+    expect(container.textContent).toContain('78,00');
+    // Resultado Líquido 67800 → "678,00" (= 60000 + 7800): fecha com as seções visíveis.
+    expect(container.textContent).toContain('678,00');
   });
 
   // ── Teste-guarda L-20261121-171655-6052 — seção de custo rotulada como CMV/4.2 ──

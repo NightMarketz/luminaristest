@@ -23,7 +23,12 @@
 
 # Regras do agente (qualquer nível)
 CLAUDE.md                                         @web3br1
-/.claude/skills/                                  @web3br1
+/.claude/                                         @web3br1
+/docs/plano/decisoes/                             @web3br1
+/docs/plano/gates/                                @web3br1
+/docs/plano/trilhos/                              @web3br1
+/docs/plano/rejeitadas/                           @web3br1
+/docs/adr/                                        @web3br1
 
 # CI, este arquivo e scripts de gate
 /.github/                                         @web3br1

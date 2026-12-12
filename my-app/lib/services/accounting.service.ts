@@ -304,6 +304,9 @@ export interface IncomeStatementReport {
   // INCR-INVENTORY — CMV (conta 4.2), between deductions and operating expenses in the DRE.
   // Backend always returns it (empty section when there is no cost booked yet).
   costOfGoodsSold: StatementSection;
+  // Emenda 3.3 E3 — resultado financeiro: 3.5 receitas financeiras (+) e 4.3 despesas financeiras (−).
+  // Backend always returns it (empty section when there is nothing booked).
+  financialResult: StatementSection;
   expenses: StatementSection;
   netResult: { amountCents: string; isComputed: true; computation: string };
   reportStatus: 'OK' | 'WARNING' | 'INVALID';

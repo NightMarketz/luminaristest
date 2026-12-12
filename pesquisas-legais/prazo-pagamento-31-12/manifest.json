@@ -1,0 +1,266 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "RESOLUÇÃO CMN Nº 4.880, DE 23 DE DEZEMBRO DE 2020",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/reguladores/bcb/resolucoes/2020/resolucao-cmn-n-4.880-de-23-de-dezembro-de-2020-296158086.md",
+      "url_final": "https://github.com/ctresb/leis/blob/a19db809aff56506fe9b66b23bbd7d678ee445a9/reguladores/bcb/resolucoes/2020/resolucao-cmn-n-4.880-de-23-de-dezembro-de-2020-296158086.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://www.in.gov.br/web/dou/-/resolucao-cmn-n-4.880-de-23-de-dezembro-de-2020-296158086",
+      "versao_texto": "publicação original",
+      "acervo_baixado_em": "2026-10-21",
+      "commit": "a19db809aff56506fe9b66b23bbd7d678ee445a9",
+      "alertas": [
+        "versao_texto = 'publicação original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-02T00:06:48-03:00",
+      "sha256": "8aef4cd6cad4209dd6fc7a9e2fc9ce2d339f63029e9da5b97947bdb584dc929d",
+      "arquivo": "docs/D01_resolucao-cmn-n-4-880-de-23-de-dezembro-de-2020-296158086.md",
+      "texto": "docs/D01_resolucao-cmn-n-4-880-de-23-de-dezembro-de-2020-296158086.txt",
+      "bytes": 6108,
+      "sha256_texto": "30e90c20c5e807dabd0a57538034f9ea023609cc274b1218409a60e949270209",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Dia 30/12/2025 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2025/dezembro/dia-30-12-2025",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2025/dezembro/dia-30-12-2025",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-02T00:06:57-03:00",
+      "sha256": "d852308e1f6c95fce78399648196ba5971d7c512f468a7c5ba9a0dfe7b192ffa",
+      "arquivo": "docs/D02_dia-30-12-2025.html",
+      "texto": "docs/D02_dia-30-12-2025.txt",
+      "bytes": 247594,
+      "sha256_texto": "54cdaaff2b2cf88d2d0b69fa9c24023d8c077f5ebe85ab46dc95ff25348b56b3",
+      "captura": {
+        "anterior": {
+          "slug": "prazo-federal-dia-util",
+          "id": "D07",
+          "baixado_em": "2026-12-01T11:00:37-03:00",
+          "sha256_texto": "54cdaaff2b2cf88d2d0b69fa9c24023d8c077f5ebe85ab46dc95ff25348b56b3"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Dia 31/12/2025 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2025/dezembro/dia-31-12-2025",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2025/dezembro/dia-31-12-2025",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-02T00:06:59-03:00",
+      "sha256": "4f37d3235bb8b0c076a8ad80d1b613defc6a7c44b0880adfa9c7b06a817a3476",
+      "arquivo": "docs/D03_dia-31-12-2025.html",
+      "texto": "docs/D03_dia-31-12-2025.txt",
+      "bytes": 198921,
+      "sha256_texto": "ba4d85c3fdc67cb42d1027cb2e56fb9476a3fd2fe4ceecf44b6f0b542e6d585f",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Resolução Nº 4.880",
+      "url": "https://www.bcb.gov.br/api/conteudo/app/normativos/exibenormativo?p1=Resolu%C3%A7%C3%A3o%20CMN&p2=4880",
+      "url_final": "https://www.bcb.gov.br/api/conteudo/app/normativos/exibenormativo?p1=Resolu%C3%A7%C3%A3o%20CMN&p2=4880",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-02T00:07:19-03:00",
+      "sha256": "350ae447677b1faf3fb784863e0f855a4c4b6c19766f20e5345985a8a20d6275",
+      "arquivo": "docs/D04_exibenormativo.html",
+      "texto": "docs/D04_exibenormativo.txt",
+      "bytes": 14347,
+      "sha256_texto": "d44491b6094f180d6a3ae935f0d1cbce53390749128622b503fa241f8c06ada0",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Dia 29/12/2022 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2022/dezembro/dia-29-12-2022",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2022/dezembro/dia-29-12-2022",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-02T00:07:30-03:00",
+      "sha256": "a90a26699b9b377d01870652ca36520a5b2fa6d6931dcf9d6829d81f42b381d8",
+      "arquivo": "docs/D05_dia-29-12-2022.html",
+      "texto": "docs/D05_dia-29-12-2022.txt",
+      "bytes": 225473,
+      "sha256_texto": "b325afa9df1aeb8226bcc02fdd20babff8ee17015db5c54363ad425bca2d4f79",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D06",
+      "titulo": "Dia 30/12/2022 — Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2022/dezembro/dia-30-12-2022",
+      "url_final": "https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2022/dezembro/dia-30-12-2022",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-02T00:07:31-03:00",
+      "sha256": "a954eb718815c714924b6efcbe19c600b5dffb73dac1594de97fc448e5e1fdd9",
+      "arquivo": "docs/D06_dia-30-12-2022.html",
+      "texto": "docs/D06_dia-30-12-2022.txt",
+      "bytes": 198576,
+      "sha256_texto": "4f0b252f8d9b07aeada9aa571cb9db3d9089cac90c8b209b7c758118267f2b8f",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D07",
+      "titulo": "Decreto nº 12.955 de 29/04/2026",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos/2026/dec-12955-2026-04-29.md",
+      "url_final": "https://github.com/ctresb/leis/blob/517db958cd0ae2ba36c1f0b524b3cc55fe4198c6/federal/decretos/2026/dec-12955-2026-04-29.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto:2026-04-29;12955",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-10-15",
+      "commit": "517db958cd0ae2ba36c1f0b524b3cc55fe4198c6",
+      "alertas": [
+        "versao_texto = 'original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-03T10:42:31-03:00",
+      "sha256": "5527dbfe923a984a86c22b27ef1c5c0b6f4f0c2996bbe14315e8804afd08bbd9",
+      "arquivo": "docs/D07_dec-12955-2026-04-29.md",
+      "texto": "docs/D07_dec-12955-2026-04-29.txt",
+      "bytes": 779823,
+      "sha256_texto": "5e9edac0c08cbfc7d89c1bbcf32151b31396209c73c4afe4aeeffc93c344ec82",
+      "captura": {
+        "anterior": {
+          "slug": "dec12955-energia-eletrica-credito",
+          "id": "D01",
+          "baixado_em": "2026-11-24T01:24:34-03:00",
+          "sha256_texto": "5e9edac0c08cbfc7d89c1bbcf32151b31396209c73c4afe4aeeffc93c344ec82"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D08",
+      "titulo": "Lei Complementar nº 214 de 16/01/2025",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2025/lcp-214-2025-01-16.md",
+      "url_final": "https://github.com/ctresb/leis/blob/571468687b4dc8d8f1a3b1dbd5f958ff85fad0cf/federal/leis-complementares/2025/lcp-214-2025-01-16.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2025-01-16;214",
+      "versao_texto": "republicação/retificação",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "571468687b4dc8d8f1a3b1dbd5f958ff85fad0cf",
+      "alertas": [
+        "versao_texto = 'republicação/retificação' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-03T10:42:33-03:00",
+      "sha256": "f1f80d77a11f96d8eaf7777d647e577d04abd0fc28420ec22664be7a76ed8851",
+      "arquivo": "docs/D08_lcp-214-2025-01-16.md",
+      "texto": "docs/D08_lcp-214-2025-01-16.txt",
+      "bytes": 1880,
+      "sha256_texto": "69a75533fb995e70146dcbfb8c354916fe2d155b3a163e10d2a110aeaed37e93",
+      "captura": {
+        "anterior": {
+          "slug": "marco-legal-lc214",
+          "id": "D01",
+          "baixado_em": "2026-11-24T09:11:04-03:00",
+          "sha256_texto": "69a75533fb995e70146dcbfb8c354916fe2d155b3a163e10d2a110aeaed37e93"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D09",
+      "titulo": "d12955",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-03T10:42:40-03:00",
+      "sha256": "a02df6ddc5123f8b537edc5faa401a6d994c340b11ca773d047473ee8e80fd93",
+      "arquivo": "docs/D09_d12955-htm.html",
+      "texto": "docs/D09_d12955-htm.txt",
+      "bytes": 3410281,
+      "sha256_texto": "ca64de709815d4c0f378009f3c8c435efeb9fb8188e6551e601f76c303c8876e",
+      "captura": {
+        "anterior": {
+          "slug": "dec12955-energia-eletrica-credito",
+          "id": "D02",
+          "baixado_em": "2026-11-24T01:24:45-03:00",
+          "sha256_texto": "fdd17260256d367e90aaa8f51c289974e9c97078b68b0810b55927533f18671f"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "verif-2026-10-21-ibs-cbs-pr3",
+            "id": "D04"
+          },
+          {
+            "slug": "e1-devolucao-pacote",
+            "id": "D05"
+          },
+          {
+            "slug": "fila-2026-10-27-bloco3-eficiencia",
+            "id": "D07"
+          },
+          {
+            "slug": "fila-2026-10-27-bloco4-draft",
+            "id": "D06"
+          },
+          {
+            "slug": "insumos-salao-sp",
+            "id": "D11"
+          },
+          {
+            "slug": "salao-sr27-base-cbs-parceiro-sem-cnpj",
+            "id": "D06"
+          },
+          {
+            "slug": "salao-prazo-ibs-icms-revenda",
+            "id": "D04"
+          },
+          {
+            "slug": "salao-2027-premissas-fora-simples",
+            "id": "D06"
+          },
+          {
+            "slug": "nfse-2027-salao-parceiro-cbs-ibs",
+            "id": "D05"
+          },
+          {
+            "slug": "dec12955-energia-eletrica-credito",
+            "id": "D02"
+          }
+        ],
+        "diferencas": [
+          "+ I - brinde - o bem ou serviço que, não constituindo objeto das atividades do fornecedor, é fornecido gratuitamente a consumidor final, com finalidade promocional ou publicitária ou de outra estratégia comercial; e (Redação dada pelo Decre",
+          "- II - aplica-se ao bem dado em bonificação sujeito alíquota específica por unidade de medida, inclusive na hipótese do inciso I deste parágrafo.",
+          "+ II - aplica-se ao bem dado em bonificação sujeito a alíquota específica por unidade de medida, inclusive na hipótese do inciso I deste parágrafo."
+        ]
+      },
+      "alertas": [
+        "TEXTO MUDOU desde 2026-11-24. Dossiês que citaram a versão anterior: verif-2026-10-21-ibs-cbs-pr3 D04, e1-devolucao-pacote D05, fila-2026-10-27-bloco3-eficiencia D07, fila-2026-10-27-bloco4-draft D06, insumos-salao-sp D11, salao-sr27-base-cbs-parceiro-sem-cnpj D06, salao-prazo-ibs-icms-revenda D04, salao-2027-premissas-fora-simples D06, nfse-2027-salao-parceiro-cbs-ibs D05, dec12955-energia-eletrica-credito D02. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D10",
+      "titulo": "d13194",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d13194.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d13194.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-03T10:43:02-03:00",
+      "sha256": "f0343577f9a2b500a22c711b6155d773ca8556a2e3b874121806f9ddf9cf44eb",
+      "arquivo": "docs/D10_d13194-htm.html",
+      "texto": "docs/D10_d13194-htm.txt",
+      "bytes": 235514,
+      "sha256_texto": "4a01ec20413d791bdedda1a5dcad6c60b214a65933736880fafbbc2eaf71103d",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "prazo-pagamento-31-12",
+  "pergunta": "31/12 é dia útil para pagamento de tributo federal (DARF) e IBS/CBS? Resolução CMN sem expediente bancário ao público",
+  "criado": "2026-12-02T00:06:31-03:00"
+}

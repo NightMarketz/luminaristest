@@ -23,6 +23,7 @@ import { SPED_ECF_REAL_ANCHOR } from './SpedEcfRealPanel';
 import { LalurEntryModal, LIVRO_LABEL } from './LalurEntryModal';
 import { LalurParteBModal } from './LalurParteBModal';
 import { LalurParteBMovementsSection } from './LalurParteBMovementsSection';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 interface LalurPanelProps {
   unitId: string;
@@ -82,43 +83,59 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
     setError(resolveError(err, fallback));
   }, []);
 
+  const beginEntries = useLatestRequest();
   const fetchEntries = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginEntries();
     setLoading(true);
     setError(null);
     try {
-      setEntries(await lalurService.listEntries({ unitId, year, includeArchived: includeArchivedA }));
+      const rows = await lalurService.listEntries({ unitId, year, includeArchived: includeArchivedA });
+      if (!isCurrent()) return;
+      setEntries(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       onError(err, tRef.current('lalur.error.loadEntries', 'Erro ao carregar os ajustes.'));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, year, includeArchivedA, tRef, onError]);
+  }, [unitId, year, includeArchivedA, tRef, onError, beginEntries]);
 
+  const beginParteB = useLatestRequest();
   const fetchParteB = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginParteB();
     try {
-      setParteB(await lalurService.listParteB({ unitId, includeArchived: includeArchivedB }));
+      const rows = await lalurService.listParteB({ unitId, includeArchived: includeArchivedB });
+      if (!isCurrent()) return;
+      setParteB(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       onError(err, tRef.current('lalur.error.loadParteB', 'Erro ao carregar as contas da Parte B.'));
     }
-  }, [unitId, includeArchivedB, tRef, onError]);
+  }, [unitId, includeArchivedB, tRef, onError, beginParteB]);
 
   useEffect(() => { void fetchEntries(); }, [fetchEntries]);
   useEffect(() => { void fetchParteB(); }, [fetchParteB]);
+  const refetchEntries = useLatestCallback(fetchEntries);
+  const refetchParteB = useLatestCallback(fetchParteB);
 
+  const beginAccounts = useLatestRequest();
   // Plano de contas (select de `accountId` — por id) e PARTEB_PADRAO (descrição do COD_PB_RFB na tabela).
   useEffect(() => {
     if (!unitId) return;
-    accountingService.getAccounts(unitId).then((r) => setAccounts(r.accounts)).catch(() => setAccounts([]));
-  }, [unitId]);
+    const isCurrent = beginAccounts();
+    accountingService.getAccounts(unitId).then((r) => { if (isCurrent()) setAccounts(r.accounts); }).catch(() => { if (isCurrent()) setAccounts([]); });
+  }, [unitId, beginAccounts]);
+  const beginPadrao = useLatestRequest();
   useEffect(() => {
     if (!unitId) return;
+    const isCurrent = beginPadrao();
     lalurService
       .getParteBPadrao(unitId)
-      .then((rows) => setPadrao(new Map(rows.map((r) => [r.codigo, r.descricao]))))
-      .catch(() => setPadrao(new Map()));
-  }, [unitId]);
+      .then((rows) => { if (isCurrent()) setPadrao(new Map(rows.map((r) => [r.codigo, r.descricao]))); })
+      .catch(() => { if (isCurrent()) setPadrao(new Map()); });
+  }, [unitId, beginPadrao]);
 
   // Catálogo por livro presente na lista (descrição + TIPO na tabela) — uma chamada por livro × exercício.
   useEffect(() => {
@@ -159,11 +176,11 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
       if (toArchive.kind === 'entry') {
         await lalurService.archiveEntry(toArchive.row.id, unitId);
         setToArchive(null);
-        await fetchEntries();
+        await refetchEntries();
       } else {
         await lalurService.archiveParteB(toArchive.row.id, unitId);
         setToArchive(null);
-        await fetchParteB();
+        await refetchParteB();
       }
     } catch (err: unknown) {
       if (isForbidden(err)) setReadOnly(true);
@@ -432,7 +449,7 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
         unitId={unitId}
         year={year}
         editing={parteBModal.editing}
-        onSuccess={() => void fetchParteB()}
+        onSuccess={() => void refetchParteB()}
         onForbidden={() => setReadOnly(true)}
       />
       <LalurEntryModal
@@ -444,7 +461,7 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
         parteBAccounts={parteB}
         accounts={accounts}
         editing={entryModal.editing}
-        onSuccess={() => void fetchEntries()}
+        onSuccess={() => void refetchEntries()}
         onForbidden={() => setReadOnly(true)}
       />
 

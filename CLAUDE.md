@@ -8,12 +8,12 @@ As regras detalhadas vivem nos docs abaixo — este raiz mantém o índice ativo
 - **Arquitetura e qualidade:** `.claude/skills/_ARCHITECTURE-CONTRACT.md` · `docs/adr/INDEX.md` · `docs/adr/ADR-ARCH-BOUNDARIES.md` (`npm run check:arch`) · `.claude/skills/_REUSE-CRITERION.md` · `docs/adr/ADR-OBSERVABILIDADE.md` · `docs/claude-skills/GENERATION_CONTRACTS.md`.
 - **Disciplina operacional (`OPS-001..007`):** `.claude/skills/_OPERATING-GATES.md` · `PORTABLE-GUIDE.md` · `REASONING-TRAITS.md` · `MODEL-TUNING.md` (delegar pouco, sem scaffolding genérico de verificação, guarda de recall).
 - **Verificação legal/fiscal (`VERIFICACAO-LEGAL.md`):** pesquise antes no acervo `ctresb/leis` (`legal.py`); fonte oficial só com evidência de texto mais novo; detalhe de oráculo em `ORACLE-DEFICIT.md`.
-- **As 5 sessões (`sessao-planejamento` → `sessao-feature` · `sessao-instrumentacao` → `sessao-correcao` · `sessao-integracao`):** escolha pela natureza do trabalho e exija autorização citável (`ORCH-006`; `executa` cobre o BRIEF inteiro — `D-2026-10-28-FLUXO-AUTONOMO.md`).
+- **As 5 sessões (`sessao-planejamento` → `sessao-feature` · `sessao-instrumentacao` → `sessao-correcao` · `sessao-integracao`):** escolha pela natureza do trabalho e exija autorização citável (`ORCH-006`; `executa` cobre o BRIEF inteiro — `D-2026-10-28-FLUXO-AUTONOMO.md`). Feature nova com BRIEF novo (alcance no template) exige DoR válido com 3+ critérios (`Dado / Quando / Então` ou checklist binário; `docs/operating-manual/DOR-TEMPLATE.md`) antes de gerar código; se faltar, pare e peça o DoR primeiro (exceção: bugfix em `sessao-correcao` com teste-guarda vermelho).
 - **Lacuna fora do escopo:** não fica no relatório — registre com `node scripts/lacunas.mjs add` (matriz 6 eixos, meta = P0+P1+P2 fiscal) e rode `pulso` (`CLAUDE-RAIZ-DETALHE.md`).
 - **Gate humano / dado externo (`RUNBOOK-FORMAT.md`):** sem sessão de agente; assinatura e julgamento são do dono (exceções em `CLAUDE-RAIZ-DETALHE.md`).
 
 ## ⛔ Bancada desligada (2026-08-09) e escopo aninhado
-- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua. As antigas exceções (`check:arch`, `no-console`, scheduler/catch, `revisor-independente` em PR vermelho, `U10` no baseline do `my-app`, guarda da `LOTE_DURO`) seguem pelas próprias decisões (`CLAUDE-RAIZ-DETALHE.md`).
+- `docs/audit/`, `bancada-gate.mjs` e `review-ledger-check.mjs` foram removidos (`git show b617d8f1:<caminho>`) e não são recriados. **A moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d) foi revogada em 02/12** (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano; o limite anti-laço do T3 continua. As antigas exceções (`check:arch`, `no-console`, scheduler/catch, `revisor-independente` em PR vermelho, `U10` no baseline do `my-app`, guarda da `LOTE_DURO`, e as quatro peças da `D-2026-12-01-ADOCAO-REVISAO`: `REVIEW.md`, SAST, hook pre-push, contador de desfechos) seguem pelas próprias decisões (`CLAUDE-RAIZ-DETALHE.md`).
 - **Path-scoped:** `server/CLAUDE.md` (camadas backend/tx) · `my-app/CLAUDE.md` (FE canônico, `neutral-*`, vitest).
 
 ## STOP — reflexo binário (DynamicTable × Prisma)
@@ -44,15 +44,30 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
 - **Sessão e cliente:** limite ~180k tokens (ou pausa >60m com >150k) → feche etapa com handoff e abra sessão nova. Use **CLI puro / `sdk-ts`** (`~30k–39k` de prefixo) quando não precisar de `Artifact`/`Visualize`/Chrome (`t3-code` fica em `~80,9k` vs `~89,9k–110,3k` do `claude-desktop`).
 - **Leitura e PTC local (`Shared/frota/PTC-GUIA.md`):** nunca releia arquivo grande já no contexto nem encadeie `Read`/`Grep` inteiros. Use `python "C:/Users/smurf/OpenBot/Shared/frota/luminaris_ptc.py" resumo|lacunas|pacote|pr-check` em vez de `lacunas.mjs list --json`, e `cbm_compact.py outline|ler|contexto --budget 1200` antes de `Read` (`offset`/`limit <= 120`).
 - **Modelos e papéis (`.claude/agents/`):** `implementador` (**Sonnet**), `planejador` (**Fable**), `classificador` e qualquer subagente de busca/leitura cega/coleta (**Haiku**), `revisor-independente` (**Opus**, obrigatório em PR fiscal/contábil/arquitetural; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`); `test/build` mecânico em **Sonnet**.
-- **Máquina (`D-2026-11-04-RECURSOS-LOCAIS`):** worktree nova usa `node scripts/worktree-deps.mjs` (nunca `npm ci`); remova só com `git worktree remove` (nunca `rm -rf`). Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
+- **Máquina (`D-2026-11-04-RECURSOS-LOCAIS`):** no tronco `Downloads\Luminaris` só roda `git pull --ff-only`; ninguém edita ali. Worktree nova: `just wt-new <dev|ci-fix|review|scratch> <nome>` em `Shared/frota` (as do T3 nascem pelo T3); dependências por `node scripts/worktree-deps.mjs`, nunca `npm ci`. Remover: `just wt-rm` ou `git worktree remove`, nunca `rm -rf` (segue a junção e apaga o depósito compartilhado). Nenhuma sessão faz faxina de worktree alheia: isso é da tarefa das 07:00. Até 3 subagentes/3 cartões; trabalho pesado em `scripts/heavy-slot.cjs` (2 vagas).
 
 ## Merge, branch longa (`D-2026-11-25-BRANCH-LONGA-E-TURNOS`) e turnos
-- `node scripts/classe-risco.mjs pr <n>`: **Verde** → `maestro.md` mergeia (squash); **Vermelho** → a tabela de merge do passo 2 do `maestro.md` decide pela linha impressa: `lote: não` com PASS da noite entra pela maestro; `lote: sim` vai ao **lote diário** (Faixa 1 absorvida — `D-2026-11-10-METODO-FABLE-5-2.md`).
-- Trabalho com 2+ PRs vive em `integration/<slug>` (PR por fase, nasce em draft, 1 commit por item; P0/`vazamento` direto na `main`). Turno dia = `maestro.md` (08:00); turno noite = `revisor-noturno.md` (02:00); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
+- **Quem mergeia.** A classe sai de `node scripts/classe-risco.mjs pr <n>`. Sempre: CI todo verde, sem conflito, fora de draft. Fora desta tabela, ninguém.
+
+| Quem | Pode mergear |
+|---|---|
+| Maestro (`maestro.md`, passo 2) | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Vermelho `lote: sim` só com o número confirmado pelo dono |
+| Rotina T3 "Merge do verde" (§3-B) | O mesmo da maestro, menos o `lote: sim`; nunca Dependabot; até 5 por rodada |
+| Rotina T3 "Merge do lote do dono" (§3-A) | Só o PR que o dono citou por número na fila, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
+| `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia |
+| Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, só com PASS |
+| Qualquer outra sessão ou subagente | Nunca, nem verde |
+
+  **Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô; a maestro e a "Merge do verde" param de mergear, e `lote: sim` segue com o dono (`D-2026-12-11-FILA-E-FICHA-DE-PR` §3 e §7).
+  Vermelho `lote: sim` ou sem linha na tabela do `maestro.md` → lote diário do dono. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
+
+- **Ficha antes do código (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2):** abra o PR em draft com commit vazio e a seção `## Ficha` do modelo preenchida; mudou o plano, atualize. Concluída = mergeada.
+- **Um PR = uma entrega:** sai da `main` e volta para ela, 1 commit por item, até 15 arquivos e 800 linhas (gerados não contam; passou, divida ou explique). `integration/<nome>` só quando uma peça sozinha quebraria a `main`: 1 aberta, até 5 dias. Até 10 PRs abertos contando draft (P0/`vazamento` fora da conta), depois da limpeza da fila.
+- **Conflito não bloqueia:** vai à "Correção de PR", que mantém as duas intenções pelas fichas; o resultado passa pelo revisor, mesmo verde. Gerado se recria, não se junta à mão. Revisão: até 2 rodadas.
+- Turno dia = `maestro.md` (08:00); revisão = `revisor-noturno.md` (de hora em hora); todo PR sai de cada rodada com um próximo passo e um responsável (`D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO`); passagem em `<git-common-dir>/turno/`. Detalhe de pilhas e `GAP-MAP` em `CLAUDE-RAIZ-DETALHE.md`.
 
 ## Regras que ficam no raiz (texto literal do raiz anterior, restaurado em 2026-12-02)
-- **Merge:** Fora da maestro, nenhuma sessão mergeia, nem verde. (`D-2026-10-28-FLUXO-AUTONOMO.md`) Exceção: as rotinas de merge do T3, nos limites de `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A e §3-B.
-- **Pilhas:** **Fora de integração**, filho sobre pai não mergeado continua proibido; a raiz entra primeiro.
+- **Pilhas:** PR em cima de PR é proibido, também dentro de `integration/*`; a raiz entra primeiro (`D-2026-12-11` §2).
 - **Sessão aberta por sessão não abre outra:** propõe o cartão. Prefira continuar a sessão que tem o contexto (`SendMessage`).
 - **Como propor:** "remendo × tudo de uma vez" é dilema falso — grande ou arriscada, gere a versão incremental da estrutural antes de pensar em remendo.
 - **Gates:** Não repita gate sem ter editado o código que ele cobre.
@@ -60,6 +75,8 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). **
   rotina a sessão faz e declara no PR ("Escolhas tomadas"); pausa e pergunta só em fork de produto, de lei, de
   arquitetura ou irreversível; na dúvida entre rotina e fork, é fork; campo de formulário com placeholder continua
   parando a sessão.
+- **Dúvida de regra de produto (dono, 2026-12-03 — `docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md`):**
+  antes de pausar, rode a skill `consulta-odoo`; ela diz quando o Odoo responde e quando a pausa continua.
 - **Geradoras congeladas (dono, 2026-11-10, mesma decisão):** as skills geradoras e o pipeline orquestrador →
   implementador → revisor não são invocados nem mantidos; valem o Contrato e os exemplos de referência. O `skill-audit`
   continua gate.

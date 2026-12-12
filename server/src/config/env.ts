@@ -168,3 +168,11 @@ export const ATTACHMENTS_DIR: string =
   process.env.ATTACHMENTS_DIR || path.resolve(process.cwd(), 'storage/attachments');
 
 
+
+// Lidas a cada chamada, não no import: quem as usa depende do valor no momento do uso (testes trocam a env em runtime).
+/** Origem liberada no CORS (R21): a do frontend. */
+export const allowedOrigin = (): string => process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
+/** Identificador da release devolvido por /health/live e /health/ready. */
+export const releaseTag = (): string => process.env.APP_RELEASE || process.env.RELEASE_TAG || 'dev';
+/** Arquivo do índice vetorial conferido pelo readiness; ausente = não configurado. */
+export const vectorDbPath = (): string | undefined => process.env.VECTOR_DB_PATH;

@@ -47,3 +47,8 @@ atualizado: "2026-11-22"
     se saem.
 
   Replanejar é de outra sessão de planejamento, com autorização própria.
+
+## Nota de 28/11 (não muda o texto acima)
+
+Para a **homologação de NF-e e NFC-e**, [[D-2026-11-28-EMISSAO-NATIVA-FORKS]] (F-NE-2 b) permite a chamada com o A1 do
+cliente antes do parecer, com três travas. Produção, Integra Contador e NFS-e seguem como no item 3.

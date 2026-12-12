@@ -92,7 +92,7 @@ O texto integral está em `docs/operating-manual/REASONING-TRAITS.md`. A lista c
 
 ### Bancada desligada — exceções ratificadas e histórico
 - `docs/audit/` (removido em `b617d8f1`): citações históricas em código/ADR usam `git show b617d8f1:<caminho>`.
-- A regra de não criar aparato novo foi **revogada em 02/12/2026** (`D-2026-12-02-MORATORIA-REVOGADA`). Os gates que eram exceção a ela continuam valendo pelas próprias decisões: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12); e a guarda de varredura da `LOTE_DURO` no teste da régua (F-MR-4, 02/12).
+- A regra de não criar aparato novo foi **revogada em 02/12/2026** (`D-2026-12-02-MORATORIA-REVOGADA`). Os gates que eram exceção a ela continuam valendo pelas próprias decisões: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console` no ESLint do server (`F-OBS-8`); `catch` silencioso com ledger + teste de alerta em `jobs/*Scheduler.ts` (`F-OBS-13/14`); `revisor-independente` em PR vermelho de código (`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele) em até 3 rodadas (`D-2026-11-06-REVISAO-CONVERGENCIA`); a contagem da `U10` no baseline do `my-app` (F-VH-4, 01/12); a guarda de varredura da `LOTE_DURO` no teste da régua (F-MR-4, 02/12); e as quatro peças da `D-2026-12-01-ADOCAO-REVISAO` (dono, chat, 02/12: "Sim, as quatro valem"): `REVIEW.md` lido pelo `revisor-independente`, SAST no CI (aviso até a triagem do 1º resultado, depois bloqueante), hook pre-push opcional em `scripts/git-hooks/` e contador sem LLM no `scripts/session-cost.mjs`, sem arquivo-ledger.
 
 ### Como propor solução (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md`)
 Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (prevalece sobre "não narre opções que não vai seguir"):
@@ -102,6 +102,7 @@ Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (pre
 4. Não sabe descrever a estrutural → leia a camada dona antes de propor; fora do escopo → descreva no relatório/cartão/caixa.
 
 ### Branch de integração, pilhas e `GAP-MAP`
+- **Desde 11/12 (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2) o 1º e o 3º itens abaixo só valem para `integration/*` aberta antes:** PR sai da `main` e volta, e pilha é proibida.
 - `integration/<slug>` recebe pilhas nativas (`gh stack init --base integration/<slug>`, `submit`, `merge`), mergeadas nela com CI verde; a `main` recebe um único PR `integration/<slug> -> main` ao fechar. PR isolado vai direto à `main`; Faixa 1 fica fora da integração (`D-2026-11-10-FAIXA1-MERGE-LIVRE.md`).
 - `GAP-MAP`: `GAP-MAP.md` vira índice gerado por fragmentos `docs/gap-map/<ID>.md`; após migração, não edite `GAP-MAP.md` para registrar lacuna.
 - Profundidade máxima `main -> integração -> pilha` (2 níveis; livre dentro de `integration/<slug>`, reporte acima de 4 camadas). Ao mergear o pai (squash), faça `git rebase --onto` no filho e troque a base do PR para `main`. O PR de fase junta itens da mesma fase; fora disso vai à caixa.
@@ -176,6 +177,8 @@ As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação s
   rotina a sessão faz e declara no PR ("Escolhas tomadas"); pausa e pergunta só em fork de produto, de lei, de
   arquitetura ou irreversível; na dúvida entre rotina e fork, é fork; campo de formulário com placeholder continua
   parando a sessão.
+- **Dúvida de regra de produto (dono, 2026-12-03 — `docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md`):**
+  antes de pausar, rode a skill `consulta-odoo`; ela diz quando o Odoo responde e quando a pausa continua.
 - **Geradoras congeladas (dono, 2026-11-10, mesma decisão):** as skills geradoras e o pipeline orquestrador →
   implementador → revisor não são invocados nem mantidos; valem o Contrato e os exemplos de referência. O `skill-audit`
   continua gate.
@@ -206,8 +209,8 @@ lê o código como o `tsc`; não reabre bancada, rodada nem revisor. Idem (dono,
 2026-10-23, F-OBS-13/14 de `ADR-OBSERVABILIDADE.md`): `catch` silencioso no ESLint do server (com o ledger de
 dívida que já existe) e o teste que descobre `jobs/*Scheduler.ts` e reprova scheduler sem caso de alerta.
 Idem (dono, 2026-10-28, `D-2026-10-28-FLUXO-AUTONOMO`): o `revisor-independente` roda **só em PR vermelho de código**
-(`scripts/classe-risco.mjs` → `revisor: obrigatório`; vermelho só de `.md` vai ao lote sem ele), com o veredito lido pela
-tabela de merge do `maestro.md`, em até 3 rodadas por PR, a 2ª e a 3ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`).
+(`scripts/classe-risco.mjs` → `revisor: obrigatório`; `.md` da área do dono vai ao lote sem ele; ADR e outros `.md` vermelhos pedem PASS, `D-2026-12-11` §4), com o veredito lido pela
+tabela de merge do `maestro.md`, em até 2 rodadas por PR, a 2ª só no diff novo (`D-2026-11-06-REVISAO-CONVERGENCIA`, emendada pela `D-2026-12-11` §5).
 Idem (dono, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): um passo no job que já roda o
 `check:arch` do `my-app` compara a contagem da `U10` no baseline com a da base do PR
 (`scripts/baseline-so-encolhe.mjs`); só a `U10`.
@@ -305,21 +308,20 @@ não vai seguir":
 - **Cache de prompt (1 h):** pausa longa no meio da tarefa → handoff e feche. Brief aponta arquivos, não cola conteúdo;
   saída de comando com `tail`/`grep`.
 
+### Ficha, conflito e limites de PR (dono, 2026-12-11)
+Texto integral: `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md`. **Prevalece sobre as duas seções seguintes** ("Branch de
+integração" e "Pilhas e tamanho"), que só valem para `integration/*` aberta antes do merge dessa decisão.
+
 ### Merge por classe de risco (dono, 2026-10-28)
-`node scripts/classe-risco.mjs pr <n>` decide. **Verde** → a sessão maestro (`.claude/prompts/maestro.md`) mergeia
-sozinha (squash) com todos os checks verdes, sem conflito e fora de draft. **Vermelho** → a ação sai da **tabela de
-merge do passo 2 do `maestro.md`**, indexada pela linha que o script imprime (`revisor:` e `lote:`): `lote: não` com PASS
-da revisão da noite no SHA de cabeça entra pela maestro (squash); `lote: sim` vai ao **lote diário** (número · título ·
-motivo do vermelho · CI · veredito do revisor), e o dono confirma por número no chat da maestro. Fora da maestro,
-nenhuma sessão mergeia, nem verde. A regra não se repete aqui: vale a tabela. Origem em
-`docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`; a lista dura, a faixa 1 absorvida e as respostas dos forks estão em
-`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`.
-**Emenda de 03/12/2026:** "Fora da maestro, nenhuma sessão mergeia, nem verde" tem exceção: as rotinas de merge do T3, nos limites de `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` §3-A ("Merge do lote do dono", canal 1) e §3-B ("Merge do verde": verde e linhas de merge da tabela).
+Quem mergeia o quê: tabela "Quem mergeia" do `CLAUDE.md`. O que fazer com cada PR vermelho: tabela do passo 2 do
+`.claude/prompts/maestro.md`. Nada disso se repete aqui. Origens, em `docs/plano/decisoes/`: `D-2026-10-28-FLUXO-AUTONOMO.md`,
+`D-2026-11-10-METODO-FABLE-5-2.md`, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` (§3-A, §3-B e emenda de 09/12, do listener),
+`D-2026-12-11-FILA-E-FICHA-DE-PR.md` (§3, executor único, e §4, classes).
 
 ### Branch de integração e GAP-MAP por feature (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md`)
 - **Feature/tema com 2+ PRs** (mesmo nó, mesma faixa, arquivos em comum) usa `integration/<slug>`: os PRs formam uma **pilha
   nativa (`gh stack init --base integration/<slug>`, `submit`, `merge`)** com a integração como base, livre dentro dela (o GitHub
-  rebaseia os de cima; sem `rebase --onto` manual; piloto testou 2 camadas); a sessão que coordena o tema mergeia neles com CI verde; a `main` só recebe **um** PR
+  rebaseia os de cima; sem `rebase --onto` manual; piloto testou 2 camadas); a sessão que coordena o tema mergeia neles com CI verde (vermelho de código, só com PASS da revisão); a `main` só recebe **um** PR
   `integration/<slug>` → `main` quando a feature fecha (classe de risco normal: verde → maestro, vermelho → lote do dono).
 - **PR isolado, sem irmãos, vai direto para a `main`** (regra abaixo, de 08/11). **A Faixa 1 de estruturas implícitas fica
   fora da integração:** ela segue direto na `main` pela `D-2026-11-10-FAIXA1-MERGE-LIVRE`.
@@ -333,9 +335,11 @@ nenhuma sessão mergeia, nem verde. A regra não se repete aqui: vale a tabela. 
   `docs/plano/decisoes/D-2026-11-25-BRANCH-LONGA-E-TURNOS.md`): o trabalho vive na `integration/<slug>`; o PR é **por fase
   que se testa junta**, nasce em draft e sai dele com CI verde; **cada item do BRIEF ou lacuna é um commit** com o id no
   título. PR-0 de contrato segue próprio. Lacuna P0 ou com gatilho `vazamento` sai em PR próprio, direto na `main`.
-- **Turnos:** de dia o maestro (08:00, agendado) abre as sessões que implementam; a revisão de PR vermelho de código é do
-  turno da noite (02:00, `.claude/prompts/revisor-noturno.md`), em fatias de até 4 commits de item mais uma passada
+- **Turnos:** de dia o maestro (08:00, agendado) abre as sessões que implementam; a revisão de PR vermelho de código é de
+  hora em hora desde 11/12 (`.claude/prompts/revisor-noturno.md`), em fatias de até 4 commits de item mais uma passada
   integrada. A passagem entre os dois fica em `<git-common-dir>/turno/`.
+  **Emenda de 03/12:** a revisão ganhou a janela das 12:00 e todo PR sai de cada rodada com um próximo passo e um
+  responsável (revisão, correção, merge, pergunta ao dono): `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`.
   Papéis em `.claude/agents/` (dono, 29/11): `planejador` (Fable), `implementador` (Sonnet) e `revisor-independente` (Opus; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`);
   `classificador` e qualquer busca/leitura/coleta em Haiku.
 - **Profundidade máxima entre a `main` e o resto: 2** (`main` → integração → pilha). Dentro de uma `integration/<slug>` a pilha é livre

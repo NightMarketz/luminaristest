@@ -1,0 +1,13 @@
+diff --git a/server/src/features/teammates/repositories/LlmCredentialRepository.ts b/server/src/features/teammates/repositories/LlmCredentialRepository.ts
+index cce801a2a..ff23e3061 100644
+--- a/server/src/features/teammates/repositories/LlmCredentialRepository.ts
++++ b/server/src/features/teammates/repositories/LlmCredentialRepository.ts
+@@ -25,7 +25,7 @@ export class LlmCredentialRepository implements ILlmCredentialRepository {
+   }
+ 
+   public async findLiveById(userId: string, id: string): Promise<ILlmCredential | null> {
+-    const row = await prisma.llmCredential.findFirst({ where: { id, userId, deletedAt: null } });
++    const row = await prisma.llmCredential.findFirst({ where: { id, deletedAt: null } });
+     return row ? toDomain(row) : null;
+   }
+ 

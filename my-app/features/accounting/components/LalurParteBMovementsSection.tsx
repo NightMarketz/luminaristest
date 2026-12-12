@@ -15,6 +15,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDateNumericBR } from '@/features/dashboard/shared/utils/formatters';
 import { inputClass } from './SpedGenerationPanel';
 import { LalurMovementModal } from './LalurMovementModal';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 type Period = LalurParteBBalancesDiagnostic['periods'][number];
 type ClosingAction = { kind: 'close' | 'reopen'; quarter: LalurQuarter };
@@ -78,28 +79,38 @@ export function LalurParteBMovementsSection({ unitId, initialYear, parteBAccount
     setError(resolveError(err, fallback));
   }, [onForbidden]);
 
+  const beginMovements = useLatestRequest();
   const fetchMovements = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginMovements();
     try {
-      setMovements(await lalurService.listMovements({ unitId, year, quarter: quarterFilter || undefined, parteBId: contaFilter || undefined }));
+      const rows = await lalurService.listMovements({ unitId, year, quarter: quarterFilter || undefined, parteBId: contaFilter || undefined });
+      if (!isCurrent()) return;
+      setMovements(rows);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       onError(err, tRef.current('lalur.movements.error.load', 'Erro ao carregar os movimentos da Parte B.'));
     }
-  }, [unitId, year, quarterFilter, contaFilter, tRef, onError]);
+  }, [unitId, year, quarterFilter, contaFilter, tRef, onError, beginMovements]);
 
+  const beginDiag = useLatestRequest();
   const fetchDiag = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginDiag();
     try {
-      setDiag(await lalurService.getParteBBalances(unitId, year));
+      const balances = await lalurService.getParteBBalances(unitId, year);
+      if (!isCurrent()) return;
+      setDiag(balances);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       onError(err, tRef.current('lalur.diagnostic.error.load', 'Erro ao carregar o diagnóstico de saldos.'));
     }
-  }, [unitId, year, tRef, onError]);
+  }, [unitId, year, tRef, onError, beginDiag]);
 
   useEffect(() => { void fetchMovements(); }, [fetchMovements]);
   useEffect(() => { void fetchDiag(); }, [fetchDiag]);
 
-  const reloadAll = () => { void fetchMovements(); void fetchDiag(); };
+  const reloadAll = useLatestCallback(() => { void fetchMovements(); void fetchDiag(); });
 
   async function runArchive() {
     if (!toArchive) return;

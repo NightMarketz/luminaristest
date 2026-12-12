@@ -7,7 +7,7 @@ contrato com a memória externa, que vale para qualquer agente.
 
 - **Vault:** `c:\Users\smurf\ObsidianVault`
 - **Índice do projeto:** `c:\Users\smurf\ObsidianVault\30 Projects\Luminaris\MEMORY.md`
-- **Topologia Git deste projeto:** `GitHub+PR+worktrees` (repo `NightMarketz/luminaristest`; merge por classe de risco — ver `CLAUDE.md`)
+- **Topologia Git deste projeto:** `GitHub+PR+worktrees` (repo `NightMarketz/luminaristest`; merge por classe de risco — ver `CLAUDE.md`). Tronco e worktrees: linha **Máquina** do `CLAUDE.md`
 - **Modelo de Tenancy:** `B2B Multi-Tenant (userId)` — contabilidade escopada por `AccountingScope` (owner/actor userId + unitId), sem multiempresa
 - **Origem desta máquina:** `este PC`
 

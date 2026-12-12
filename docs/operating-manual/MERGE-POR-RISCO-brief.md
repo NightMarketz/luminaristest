@@ -1,7 +1,7 @@
 # BRIEF — Merge por risco (faixas verde / amarela / vermelha)
 
 **Estado:** 2026-10-24 — F-MRG-1..7 ratificados pelo dono (§6). A execução (§7) ainda precisa de autorização
-própria.
+própria. **Emenda 2026-12-07 (DoD — `acceptance` no CI):** todo PR com alteração de código (`changes.outputs.code == 'true'`), em qualquer faixa de risco, só pode ser mergeado com o job explícito `acceptance` (`Server – acceptance tests`) verde, acoplado ao check obrigatório `Server – typecheck & test` em `.github/workflows/ci.yml`.
 **Muda:** a seção "Merge só com PR nomeado" do `CLAUDE.md` e o costume de pôr "não mergear sem OK" no título.
 **Não muda:** a autorização citável (ORCH-006), o OPS-006 (cerimônia por risco no *trabalho*), o CI, a regra ⛔ da
 bancada. O classificador proposto lê caminhos do diff, como o `check:arch` lê imports; não é revisor nem rodada.

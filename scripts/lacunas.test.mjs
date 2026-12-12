@@ -10,7 +10,7 @@ import {
   adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
-  IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA,
+  IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
   VERSAO,
 } from './lacunas.mjs';
 
@@ -757,31 +757,72 @@ test('M4 contrato (BRIEF §4): o 4º tomar sai com 4, manda a lacuna a com-dono 
   assert.deepEqual(Object.fromEntries(JSON.parse(cli(dir, 'list', '--json').stdout).map((x) => [x.id, x.despachos])), { [l.id]: 3, [nunca.id]: 0 });
 });
 
-test('M4: só o tomar conta — soltar, devolução e set não mexem; a correção conta; o dono devolve e a conta de 3 recomeça', () => {
+test('M4: só o tomar conta — soltar, devolução e set não mexem; a correção conta no despachos e fica fora do teto da lacuna; o dono devolve e a conta de 3 recomeça', () => {
   const dir = nova();
   const l = adicionar(base, dir, horas(-72));
-  // 1 despacho a sessão + 2 rodadas de correção = 3
-  tomar(l.id, linhaT3('sessão 1'), dir, horas(-60));
-  mudar(l.id, { estado: 'em-pr', destino: 'PR #30 aberto', pr: '30' }, dir, horas(-59));
-  tomar(l.id, linhaT3('rodada 1', { correcao: true }), dir, horas(-40));
-  sincronizar(dir, { prs: new Map([['30', { state: 'OPEN' }]]), arquivosDoPr: () => [], agora: horas(-20) });   // posse vencida
+  // 1 despacho a sessão + 3 rodadas de correção: 4 despachos, 1 a sessão (dono, 04/12, pergunta 7 da D-2026-12-03)
+  tomar(l.id, linhaT3('sessão 1'), dir, horas(-70));
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #30 aberto', pr: '30' }, dir, horas(-69));
+  tomar(l.id, linhaT3('rodada 1', { correcao: true }), dir, horas(-60));
+  sincronizar(dir, { prs: new Map([['30', { state: 'OPEN' }]]), arquivosDoPr: () => [], agora: horas(-45) });   // posse vencida
   assert.deepEqual([registro(dir, l.id).despachos, registro(dir, l.id).posse], [2, undefined], 'a devolução não conta nem desconta');
-  tomar(l.id, linhaT3('rodada 2', { correcao: true }), dir, horas(-19));
-  mudar(l.id, { estado: 'em-pr', destino: 'nota no destino', pr: '30' }, dir, horas(-18));
-  soltar(l.id, dir, horas(-17));
-  assert.equal(registro(dir, l.id).despachos, 3);
-  // 4º pedido, em modo correção: vai ao dono com o PR ainda no registro
-  assert.throws(() => tomar(l.id, linhaT3('rodada 3', { correcao: true }), dir, horas(-16)), recusa(4, new RegExp(`^RECUSADO teto de tentativas \\(3\\): ${l.id} → com-dono$`)));
-  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).pr], ['com-dono', '30']);
+  tomar(l.id, linhaT3('rodada 2', { correcao: true }), dir, horas(-44));
+  mudar(l.id, { estado: 'em-pr', destino: 'nota no destino', pr: '30' }, dir, horas(-43));
+  soltar(l.id, dir, horas(-42));
+  // a 3ª correção não manda a lacuna ao dono: o teto dela é o do PR, que a rotina conta
+  const { l: r3 } = tomar(l.id, linhaT3('rodada 3', { correcao: true }), dir, horas(-41));
+  assert.deepEqual([r3.estado, r3.despachos, sessoesDe(r3)], ['em-pr', 4, 1]);
+  soltar(l.id, dir, horas(-40));
+  // o PR fecha sem merge e a lacuna volta à fila: mais 2 sessões cabem; a 4ª sessão vai ao dono com o PR no registro
+  mudar(l.id, { estado: 'aberta', destino: 'PR #30 fechado sem merge' }, dir, horas(-39));
+  gastar(dir, l.id, 2, horas(-38));
+  assert.deepEqual([registro(dir, l.id).despachos, sessoesDe(registro(dir, l.id))], [6, 3]);
+  assert.throws(() => tomar(l.id, linhaT3('sessão 4'), dir, horas(-30)), recusa(4, new RegExp(`^RECUSADO teto de tentativas \\(3\\): ${l.id} → com-dono$`)));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).pr, registro(dir, l.id).tetoBase], ['com-dono', '30', 6]);
+  assert.match(registro(dir, l.id).destino, /^teto de tentativas \(3\): 3 despachos a sessão/);
   // sincronizar não percorre com-dono: nem PR mergeado mexe na lacuna que está com o dono
   const s = sincronizar(dir, { prs: new Map([['30', { state: 'MERGED', mergedAt: '2026-12-01' }]]), arquivosDoPr: () => ['server/src/x.ts'], agora: horas(-15) });
   assert.deepEqual([s.resolvidas, s.devolvidas, registro(dir, l.id).estado], [[], [], 'com-dono']);
-  // o dono devolve à fila: mais 3 despachos, e o 4º deles para de novo
+  // o dono devolve à fila: a base (6 despachos, 3 deles correções) vale 3 sessões; mais 3 sessões, e a 4ª para de novo
   mudar(l.id, { estado: 'aberta', destino: 'dono: replanejada, pode tentar de novo' }, dir, horas(-14));
   gastar(dir, l.id, TETO_DESPACHOS, horas(-13));
-  assert.equal(registro(dir, l.id).despachos, 6);
-  assert.throws(() => tomar(l.id, linhaT3('sétima'), dir, T0), recusa(4, /teto de tentativas/));
-  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 6]);
+  assert.equal(registro(dir, l.id).despachos, 9);
+  assert.throws(() => tomar(l.id, linhaT3('sétima sessão'), dir, T0), recusa(4, /teto de tentativas/));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 9]);
+});
+
+test('M4: correção sobre lacuna que já gastou as 3 sessões não vai ao dono — o teto da correção é o do PR', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-72));
+  gastar(dir, l.id, 2, horas(-60));
+  tomar(l.id, linhaT3('sessão 3'), dir, horas(-50));
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #31 aberto', pr: '31' }, dir, horas(-49));
+  for (const [k, h] of [[1, -40], [2, -30], [3, -20], [4, -10]]) {
+    const { l: r } = tomar(l.id, linhaT3(`rodada ${k}`, { correcao: true }), dir, horas(h));
+    assert.deepEqual([r.estado, sessoesDe(r)], ['em-pr', 3]);
+    soltar(l.id, dir, horas(h + 1));
+  }
+  assert.equal(registro(dir, l.id).despachos, 7);
+});
+
+test('M4: sessão cujo nome começa por "correção " é despacho a sessão — o que faz a correção é o estado em-pr, não o texto', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-72));
+  const abrir = (i, h) => tomar(l.id, linhaT3(`correção ${l.id} tentativa ${i}`), dir, horas(h));
+  for (const [i, h] of [[1, -60], [2, -58], [3, -56]]) { abrir(i, h); soltar(l.id, dir, horas(h + 1)); }
+  assert.equal(sessoesDe(registro(dir, l.id)), 3);
+  assert.throws(() => abrir(4, -54), recusa(4, /teto de tentativas/));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 3]);
+  // a base do teto lê o mesmo predicado: devolvida pelo dono, cabem 3 sessões e a 4ª para de novo
+  mudar(l.id, { estado: 'aberta', destino: 'dono: pode tentar de novo' }, dir, horas(-52));
+  for (const [i, h] of [[5, -50], [6, -48], [7, -46]]) { abrir(i, h); soltar(l.id, dir, horas(h + 1)); }
+  assert.throws(() => abrir(8, -44), recusa(4, /teto de tentativas/));
+  // regravar o destino da própria posse com o texto da marca não é outro despacho nem derruba a posse
+  const v = adicionar({ ...base, local: 'v.ts:1' }, dir, horas(-72));
+  const { posse } = tomar(v.id, linhaT3('correção X'), dir, horas(-2));
+  mudar(v.id, { estado: 'em-sessao', destino: 't3/linha: correção X · rodando', sessao: 'correção X' }, dir, horas(-1));
+  assert.equal(despachosDe(registro(dir, v.id)), 1);
+  assert.equal(posseDe(registro(dir, v.id), dir, T0)?.desde, posse.desde);
 });
 
 test('M4 compatibilidade: sem o campo, despachos vem do histórico; despacho de cópia antiga (que não mexe no campo) também conta', () => {

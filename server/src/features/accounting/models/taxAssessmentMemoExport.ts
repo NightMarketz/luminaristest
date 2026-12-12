@@ -82,6 +82,7 @@ export function selecionarApuracoes(rows: readonly TaxAssessment[], w: MemoWindo
  *  - estimativa mensal `A01..A12`: último dia útil do mês seguinte (art. 6º caput; dezembro ⇒ janeiro, § 3º);
  *  - ajuste anual `A00`: último dia útil de março do ano seguinte (art. 6º § 1º I);
  *  - CSLL: as mesmas (art. 28).
+ * Vencimento em dezembro (`A11`): é o dia útil anterior ao último dia útil do ano (L-20261201-140004-e5d6).
  * Tributo federal ⇒ feriado nacional + móveis sem expediente federal (`codMun = null`; L-20261201-124235-cafd).
  */
 export function vencimentoQuotaUnica(anoCalendario: number, periodo: LalurPeriodo, feriados: Feriados): string {

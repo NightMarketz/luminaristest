@@ -6,6 +6,7 @@ import { FixedAssetsSection } from './FixedAssetsSection';
 import { FixedAssetClassesSection } from './FixedAssetClassesSection';
 import { DepreciationRatesSection } from './DepreciationRatesSection';
 import { FixedAssetAccountsSection } from './FixedAssetAccountsSection';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 export type FixedAssetsSectionId = 'bens' | 'classes' | 'taxas' | 'contas';
 
@@ -37,24 +38,29 @@ export function FixedAssetsPanel({ unitId, onLedgerChange, onNavigateToPeriods, 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [classesError, setClassesError] = useState<string | null>(null);
 
+  const beginClasses = useLatestRequest();
   const reloadClasses = useCallback(() => {
     if (!unitId) return;
+    const isCurrent = beginClasses();
     fixedAssetsService
       .listClasses(unitId)
-      .then((rows) => { setClasses(rows); setClassesError(null); })
-      .catch(() => { setClasses([]); setClassesError(tRef.current('fixedAssets.error.classes', 'Não foi possível carregar as classes.')); });
-  }, [unitId, tRef]);
+      .then((rows) => { if (!isCurrent()) return; setClasses(rows); setClassesError(null); })
+      .catch(() => { if (!isCurrent()) return; setClasses([]); setClassesError(tRef.current('fixedAssets.error.classes', 'Não foi possível carregar as classes.')); });
+  }, [unitId, tRef, beginClasses]);
 
   useEffect(() => { reloadClasses(); }, [reloadClasses]);
+  const refetchClasses = useLatestCallback(reloadClasses);
 
+  const beginAccounts = useLatestRequest();
   // Plano de contas: só folhas (`acceptsEntries`); o valor dos selects é o **id**.
   useEffect(() => {
     if (!unitId) return;
+    const isCurrent = beginAccounts();
     accountingService
       .getAccounts(unitId)
-      .then((r) => setAccounts(r.accounts.filter((a) => a.acceptsEntries)))
-      .catch(() => setAccounts([]));
-  }, [unitId]);
+      .then((r) => { if (isCurrent()) setAccounts(r.accounts.filter((a) => a.acceptsEntries)); })
+      .catch(() => { if (isCurrent()) setAccounts([]); });
+  }, [unitId, beginAccounts]);
 
   return (
     <section className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5">
@@ -92,7 +98,7 @@ export function FixedAssetsPanel({ unitId, onLedgerChange, onNavigateToPeriods, 
           onNavigateToContas={() => setSection('contas')}
         />
       )}
-      {section === 'classes' && <FixedAssetClassesSection unitId={unitId} classes={classes} accounts={accounts} onChanged={reloadClasses} />}
+      {section === 'classes' && <FixedAssetClassesSection unitId={unitId} classes={classes} accounts={accounts} onChanged={refetchClasses} />}
       {section === 'taxas' && <DepreciationRatesSection unitId={unitId} />}
       {section === 'contas' && <FixedAssetAccountsSection unitId={unitId} accounts={accounts} />}
     </section>

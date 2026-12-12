@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLatestRequest } from './useLatestRequest';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { fetchAllRows } from '../lib/crmFetch';
 import type { CrmRecord } from './useCrmData';

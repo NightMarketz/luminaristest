@@ -6,6 +6,7 @@ import type { GovernanceScope } from '../governance/GovernanceScope';
 import { resolveGovernanceError } from '../governance/governanceError';
 import { useActiveAssignment } from '../governance/useActiveAssignment';
 import { ActiveAssignmentBanner, activeAssignmentVars } from '../governance/ActiveAssignmentBanner';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 // Fallback pt-BR labels; rendered via t(`periods.months.<n>`) / t(`periods.status.<status>`)
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -55,28 +56,33 @@ export function PeriodsPanel({ unitId, unitName, governance, onAssignmentLost }:
     return message;
   }, [tRef]);
 
+  const beginPeriods = useLatestRequest();
   const load = useCallback(async () => {
     if (!unitId) return;
+    const isCurrent = beginPeriods();
     setLoading(true);
     setError(null);
     try {
       const data = await accountingService.listPeriods(unitId, year, ownerUserId);
+      if (!isCurrent()) return;
       setPeriods(data);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(fail(err, tRef.current('periods.error.load', 'Erro ao carregar períodos.')));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [unitId, year, ownerUserId, tRef, fail]);
+  }, [unitId, year, ownerUserId, tRef, fail, beginPeriods]);
 
   useEffect(() => { void load(); }, [load]);
+  const refetch = useLatestCallback(load);
 
   async function handleSeedYear() {
     setActing(true);
     setError(null);
     try {
       await accountingService.seedYear(unitId, year);
-      await load();
+      await refetch();
     } catch (err: unknown) {
       setError(fail(err, t('periods.error.seed', 'Erro ao semear períodos.')));
     } finally {
@@ -93,14 +99,14 @@ export function PeriodsPanel({ unitId, unitName, governance, onAssignmentLost }:
       if (action === 'hard-close') await accountingService.hardClosePeriod(period.id, unitId, reason);
       if (action === 'reopen')     await accountingService.reopenPeriod(period.id, unitId, reason, ownerUserId);
       setReasonInput(null);
-      await load();
+      await refetch();
     } catch (err: unknown) {
       const message = fail(err, t('periods.error.transition', 'Erro na transição de período.'));
       setError(message);
       // CAS do período perdido: a tela envelheceu — recarrega e mantém a mensagem (o `load` limpa o erro ao começar).
       if ((err as { code?: string } | null)?.code === 'PERIOD_STATUS_CHANGED') {
         setReasonInput(null);
-        await load();
+        await refetch();
         setError(message);
       }
     } finally {

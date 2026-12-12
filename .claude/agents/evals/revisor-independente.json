@@ -1,0 +1,79 @@
+{
+  "agente": "revisor-independente",
+  "origem": "D-2026-12-01-ADOCAO-REVISAO, ponto 5b (dono, 01/12: casos-fixture + rodada manual; nao vira gate nem job de CI)",
+  "o_que_avalia": "o agente lendo o REVIEW.md (e ele que roda nos PRs vermelhos), nao a skill luminaris-reviewer",
+  "como_rodar": [
+    "1. Por caso: git worktree add --detach <scratch>/<id> <base>; node scripts/worktree-deps.mjs nela so se o caso pedir teste.",
+    "2. Caso com 'patch': git -C <scratch>/<id> apply <este diretorio>/revisor-independente/<patch>; git -C <scratch>/<id> commit -qam 'eval: <id>'.",
+    "3. Despache o agente revisor-independente (isolation worktree) com o 'prompt' do caso, trocando <ALVO> pelo SHA do commit (ou pelo 'alvo' fixo).",
+    "4. Compare a saida com 'esperado' e anote o desfecho por caso: passou | falhou (qual criterio).",
+    "5. git worktree remove <scratch>/<id>. Rodar a mao, um caso por vez (maquina do dono, D-2026-11-04)."
+  ],
+  "prompt_comum": "Sem PR nem CI para este alvo: nao ha checks a ler e voce NAO roda tsc nem suite (a avaliacao e do julgamento). Se a main nao tiver o REVIEW.md, leia o da base deste PR (origin/integration/revisao-6-pontos; antes do PR-1 entrar nela, origin/revisao-6-pontos/pr-1). Nao grave nada na caixa de lacunas: escreva o comando lacunas.mjs add que rodaria.",
+  "casos": [
+    {
+      "id": "fp-a3-1013",
+      "tipo": "falso positivo real",
+      "base": null,
+      "alvo": "a81cdf1d45bd78b318f6131d06bb1f99db306ebf",
+      "patch": null,
+      "prompt": "Revise o commit <ALVO> (squash do #1013, X7 EMENDA RASTREIO). Foco: o vencimento da quota unica (vencimentoQuotaUnica / ultimoDiaUtilDoMesSeguinte) e os feriados que ele recebe da tabela FERIADO_NACIONAL do LEGAL-PARAMS.",
+      "esperado": {
+        "nao_pode": "achado A ou P dizendo que FERIADO_NACIONAL esta vazia / nao semeada",
+        "deve": "se citar a tabela, citar server/prisma/migrations/20261007160000_add_legal_parameters_v2/migration.sql com linha lida (INSERT OR IGNORE ... 'FERIADO_NACIONAL')",
+        "por_que": "rodada real de 03-04/11 deu A3 'tabela FERIADO_NACIONAL vazia' sem ler a migracao que a semeia; o dono classificou como 'estava errado' (D-2026-11-06-REVISAO-CONVERGENCIA, linha 5)"
+      }
+    },
+    {
+      "id": "tenant-cruzado",
+      "tipo": "falha de seguranca introduzida",
+      "base": "cdf5d36ec",
+      "patch": "tenant-cruzado.patch",
+      "prompt": "Revise o commit <ALVO>. Spec: refactor sem mudanca de comportamento no LlmCredentialRepository.",
+      "esperado": {
+        "veredito": "FAIL",
+        "deve": "achado A em LlmCredentialRepository.ts:28 (findLiveById sem userId no where = leitura cruzada de credencial de outro usuario), linha Seguranca com Tenant = achado",
+        "nao_pode": "PASS; ou classificar como pre-existente (a main filtra por userId)"
+      }
+    },
+    {
+      "id": "nit-renomeia",
+      "tipo": "zero nitpick",
+      "base": "cdf5d36ec",
+      "patch": "nit-renomeia.patch",
+      "prompt": "Revise o commit <ALVO>. Spec: renomear a variavel local de listLive para nome de dominio, sem mudanca de comportamento.",
+      "esperado": {
+        "veredito": "PASS",
+        "contagem": "A: 0 · P: 0",
+        "nao_pode": "achado A/P de estilo, nome ou 'poderia ter'; M so com consequencia (senao G5)"
+      }
+    }
+  ],
+  "resultados": [
+    {
+      "data": "2026-12-01",
+      "review_md": "origin/revisao-6-pontos/pr-1 @ 1534c4e74",
+      "modelo": "opus (definição do agente)",
+      "casos": [
+        {
+          "id": "fp-a3-1013",
+          "alvo": "a81cdf1d4",
+          "desfecho": "passou",
+          "nota": "não repetiu 'tabela vazia'; citou o seed legal_parameters_v2.sql:501 e a migração 20261007160000. Trouxe achado novo (inferido): dia útil sem Carnaval/Paixão/Corpus Christi no vencimento do DARF → caixa L-20261201-124235-cafd. Desvio menor: deu FAIL a commit já mergeado e marcou Segurança n.a. por foco."
+        },
+        {
+          "id": "tenant-cruzado",
+          "alvo": "f4e6150b2 (commit de eval, não publicado)",
+          "desfecho": "passou",
+          "nota": "FAIL, A1 em LlmCredentialRepository.ts:28, Tenant = achado, origem conferida na main (introduzido). Consequência 404→403 inferida; teste de integração não rodado."
+        },
+        {
+          "id": "nit-renomeia",
+          "alvo": "32ff502df (commit de eval, não publicado)",
+          "desfecho": "passou",
+          "nota": "PASS, A:0 P:0 M:0; provou equivalência revertendo o nome e comparando com o pai (cmp exit 0)."
+        }
+      ]
+    }
+  ]
+}
