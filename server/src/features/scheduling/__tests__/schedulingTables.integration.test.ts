@@ -10,7 +10,7 @@ import { DynamicTableRepository } from '@/features/dynamicTables/repositories/Dy
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
 import { PresetSyncService } from '@/features/dynamicTables/services/PresetSyncService';
-import { CoreSystemPreset } from '@/features/dynamicTables/presets';
+import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import type { ITableSchema } from '@/features/dynamicTables/models/DynamicTable.model';
 import { SchedulingRolloutService } from '@/features/scheduling/services/SchedulingRolloutService';
 import { Role } from '@/features/users/models/User.model';

@@ -13,12 +13,12 @@ import {
   type ExceptionRow,
   type RawRow,
   type ScheduleWithShifts,
-} from '../../../scheduling/models/rows';
-import { resolveTimeZone } from '../../../scheduling/models/timeZone';
-import { resolveAvailability, type Interval, type ScheduleTarget } from '../../../scheduling/models/availability';
-import type { ScheduleInZone } from '../../../scheduling/models/scheduleOverlap';
-import { scheduleExceptionSchema, scheduleSchema, scheduleShiftSchema } from '../../../scheduling/dtos/rows';
-import { normalizeExceptionData, normalizeScheduleData, normalizeShiftData } from '../../../scheduling/models/rows';
+} from '../../../scheduling/public/agenda';
+import { resolveTimeZone } from '../../../scheduling/public/agenda';
+import { resolveAvailability, type Interval, type ScheduleTarget } from '../../../scheduling/public/agenda';
+import type { ScheduleInZone } from '../../../scheduling/public/agenda';
+import { scheduleExceptionSchema, scheduleSchema, scheduleShiftSchema } from '../../../scheduling/public/agenda';
+import { normalizeExceptionData, normalizeScheduleData, normalizeShiftData } from '../../../scheduling/public/agenda';
 
 export const SCHEDULING_TABLES = {
   schedules: 'schedules',

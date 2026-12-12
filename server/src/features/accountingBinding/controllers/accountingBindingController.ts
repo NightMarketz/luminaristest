@@ -2,8 +2,8 @@ import type { Request, Response } from 'express';
 import { handleApiError } from '../../../lib/apiUtils';
 import logger from '../../../lib/logger';
 import { getUserContextFromRequest } from '../../../lib/authUtils';
-import { resolveBindingScope } from '../scope/BindingScope';
-import type { BindingScope } from '../scope/BindingScope';
+import { resolveBindingScope } from '../models/BindingScope';
+import type { BindingScope } from '../models/BindingScope';
 import {
   CompileBindingRequestSchema,
   ListBindingsQuerySchema,
@@ -44,8 +44,8 @@ export interface AccountingBindingControllerDeps {
   /** LAC-B — mesma fábrica-por-escopo, para o `activate-default`. */
   buildActivationService: (scope: BindingScope) => BindingActivationService;
   /**
-   * LAC-B PR-0 (EMENDA-1 item 0b, F-BA-2 → b): recarga dos mappers depois de `Active`. Na rota, a função serializada de
-   * `runtime/mapperReload.ts` (a mesma do onboarding, I4 item 13).
+   * LAC-B PR-0 (EMENDA-1 item 0b, F-BA-2 → b): recarga dos mappers depois de `Active`. Na rota, a recarga serializada da
+   * `lib/factory.ts` (`reloadAccountingMappersSerialized()`, a mesma do onboarding, I4 item 13).
    */
   reloadAccountingMappers: () => Promise<void>;
 }

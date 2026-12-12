@@ -99,7 +99,7 @@ export const VERMELHO = [
   ['server/src/routes/mitExports.ts', 'rota do MIT'],
   // G6 — regra fiscal morando em outra feature (carrega regra).
   ['server/src/features/**/*iscal*', 'regra fiscal fora de features/accounting (guarda da venda, sugestão, perfil)'],
-  ['server/src/features/sectorKits/kits/_shared/**', 'conteúdo fiscal e referencial canônico dos kits'],
+  ['server/src/features/sectorKits/domain/kits/_shared/**', 'conteúdo fiscal e referencial canônico dos kits'],
   // G7 — job contábil/fiscal (carrega regra: sync com o razão, polling do DF-e, recálculo legal, migração do plano).
   ['server/src/jobs/**/*ccounting*', 'job de sync/reconcile/seed contábil'],
   ['server/src/jobs/**/*fePoll*', 'job de polling do DF-e'],
@@ -190,11 +190,18 @@ export const LOTE_DURO = [
   ['**/*aymentAccount*', 'conta de pagamento'],
   ['**/*aymentProvider*', 'provedor de pagamento'],
   ['**/*egisterPayment*', 'registro de pagamento da venda (F-MR-3 b)'],
+  ['server/src/features/accounting/adapters/collection/**', 'provedor de cobrança'],
   ['server/src/features/accounting/collection/**', 'provedor de cobrança'],
+  ['server/src/features/accounting/ports/CollectionProviderPort.ts', 'provedor de cobrança'],
   ['**/*eleaseReport*', 'relatório de liberação do provedor'],
   ['**/*ebhook*', 'webhook'],
   // DF-e: emissão, transmissão, assinatura e credencial.
+  ['server/src/features/accounting/adapters/dfe/**', 'emissão, transmissão e assinatura de DF-e'],
   ['server/src/features/accounting/dfe/**', 'emissão, transmissão e assinatura de DF-e'],
+  ['server/src/features/accounting/domain/__tests__/splitCents.test.ts', 'rateio de centavos do DF-e (vinha da pasta dfe)'],
+  ['server/src/features/accounting/ports/DfeEmissorPort.ts', 'porta de emissão de DF-e'],
+  ['server/src/features/accounting/ports/AssinadorRemotoPort.ts', 'porta de assinatura remota do DF-e'],
+  ['server/src/features/accounting/domain/splitCents.ts', 'rateio de centavos do DF-e (vinha da pasta dfe)'],
   ['**/*dfeXmlSign*', 'assinatura XMLDSig do DF-e'],
   ['**/*nfeSignature*', 'assinatura da NF-e'],
   ['server/src/lib/nfse*', 'NFS-e: DPS, evento, leitura e assinatura'],

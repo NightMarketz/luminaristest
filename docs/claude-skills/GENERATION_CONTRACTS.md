@@ -38,7 +38,7 @@
 - Auth check: call `this.policy.canXxx(actor, targetId?)` before any data access
 - Factory registration: Add to `lib/factory.ts` constructor + getter method `get<Resource>Service()`
 - Interface: Create `I<Resource>Service.ts` only if the service has complex public API or is injected into other services
-- Actor param: services accept `actor: IUser | null` (import `IUser` from `features/users/models/User.model`, NOT `@prisma/client`); `UserContext` from the controller is structurally assignable to `IUser`
+- Actor param: services accept `actor: IUser | null` (import `IUser` from `features/users/public/user.types`, NOT `@prisma/client` and not `users/models/` directly; the `Role` enum comes from the same file); `UserContext` from the controller is structurally assignable to `IUser`
 - Never import prisma directly — always via repository
 - **Prisma model types** (in repositories/interfaces) import from `'generated/prisma'`, NEVER `@prisma/client` (the project uses a custom Prisma output path)
 
@@ -84,6 +84,18 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 - Validation messages: Inline strings like `'Name cannot exceed 100 characters'`
 - Domain model: Companion `<resource>/models/<Resource>.model.ts` with `interface I<Resource>` and enums
 
+## Backend Feature Folder Contract
+
+> Gate: `cd server && npm run check:arch` (rules `M1`, `M1a`, `M3`, `M4`, `D2`; decision in `docs/adr/ADR-MODULE-BOUNDARIES.md` §10–§11).
+
+- Layer folders of `server/src/features/<resource>/`: `services/`, `repositories/`, `policies/`, `models/`, `dtos/`, `domain/`, `ports/`, `adapters/`, `public/`. New feature code goes into one of them — no loose file and no new ad-hoc folder at the feature root
+- Pure logic (calculation, mapping, static table): `server/src/features/<resource>/domain/` — never imports a repository, service, controller, route, `lib/prisma` or Express
+- Interface of something external to the feature: `server/src/features/<resource>/ports/`; its implementation: `server/src/features/<resource>/adapters/`
+- Cross-feature import: only `server/src/features/<other>/public/**`. Never `<other>/repositories/`, `services/`, `models/` or `dtos/`
+- Missing public file: create it in the **target** feature in the same change — types (and enums or constants that live in `models/`) in `public/<name>.types.ts`, functions or executable ports in `public/<name>.ts`. `public/` only re-exports; it never imports `repositories/`, and a `public/<name>.types.ts` imports only the `models/` and `dtos/` of its own feature (rule `M4`)
+- Policies, models and DTOs import from another feature only `public/<name>.types.ts`
+- Reference: `server/src/features/accountingBinding/public/bindingScope.ts` and `bindingScope.types.ts`; `server/src/features/users/public/user.types.ts` (`IUser` and `Role`)
+
 ## Frontend Page Contract
 
 - Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Page
@@ -98,6 +110,7 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 - Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Feature Module
 - Directory: `my-app/features/<name>/`
 - Sub-folders: `components/`, `hooks/`, `types/`, `utils/`, `services/` (optional)
+- Cross-feature import: only through `my-app/features/<other>/public/` (rule `U9` of `cd my-app && npm run check:arch`); create the file in the target feature's `public/` when it does not exist
 - Only hook files (`use<Name>.ts(x)`) import `lib/services/**` by value; components, Views and data helpers receive state and actions from the hook (`import type` is free)
 - Category view: `my-app/features/dashboard/category-views/<name>/<Name>View.tsx` as main export
 - Registration: Add dynamic import in `my-app/pages/dashboard/index.tsx`
@@ -113,23 +126,23 @@ For DynamicTable-backed domains (leads, ERP, CRM) the service orchestrates `Dyna
 
 ## Dynamic Table Preset Contract
 
-- File: `server/src/features/dynamicTables/presets/modules/<category>/<Name>Module.ts`
+- File: `server/src/features/dynamicTables/domain/presets/modules/<category>/<Name>Module.ts`
 - Export: named `export const <name>Module = { name, description, category, schema: { defaultDisplayField, fields: [...] } }`
 - Field types: `string`, `number`, `date`, `datetime`, `boolean`, `select`, `relation`
 - Relation fields: `{ type: 'relation', relation: { targetTable: '@@PRESET_TABLE_KEY::<internalName>' } }`
-- Field presets: reuse from `presets/fields/` (e.g., `import { email, phone } from '../../fields/text/TextPresets'`)
-- Registration: Add to system preset in `presets/systems/<System>Preset.ts`
+- Field presets: reuse from `domain/presets/fields/` (e.g., `import { email, phone } from '../../fields/text/TextPresets'`)
+- Registration: Add to system preset in `domain/presets/systems/<System>Preset.ts`
 - **Limites de plataforma (gate — ver Contrato §2.1):** dinheiro = inteiro em **centavos** (`numberFormat:'integer'`), nunca decimal/float; hierarquia por **code codificado** (`parentId` auto-relacional NÃO é suportado — não há precedente nem tree view); `compositeUnique` é app-level/TOCTOU, **não** constraint de DB.
 
 ## Analytics KPI Contract
 
 - Gate rules (IDs das skills arquivadas): `GENERATION_RULES_FRONTEND.md` § Analytics KPI (processor no server)
-- Processor file: `server/src/features/analytics/kpis/<name>/<Name>KpiProcessor.ts`
+- Processor file: `server/src/features/analytics/domain/kpis/<name>/<Name>KpiProcessor.ts`
 - Processor type: `export const <name>KpiProcessor: AnalyticsProcessor = async (context): Promise<ChartDataPoint[]> => { ... }`
 - Context destructure: `const { rows, params, table } = context`
 - Single-pass: iterate rows ONCE accumulating all metrics
-- Template file: `server/src/features/analytics/kpis/<name>/<Name>KpiTemplate.ts`
-- Registration: Add to `server/src/features/analytics/kpis/index.ts`
+- Template file: `server/src/features/analytics/domain/kpis/<name>/<Name>KpiTemplate.ts`
+- Registration: Add to `server/src/features/analytics/domain/kpis/index.ts`
 - Test: `__tests__/<Name>KpiProcessor.test.ts` with mock rows
 
 ## Workflow Transition Service Contract

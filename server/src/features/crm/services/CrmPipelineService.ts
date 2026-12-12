@@ -1,6 +1,6 @@
 import type { UserContext } from '../../../lib/authUtils';
 import { ModuleNotInstalledError, NotFoundError, ValidationError } from '../../../lib/errors';
-import { moduleOfTable } from '../../dynamicTables/presets/modules/registry';
+import { moduleOfTable } from '../../dynamicTables/public/presets';
 import logger from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
 import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
@@ -8,7 +8,7 @@ import type { IDynamicTableWriteEffects } from '../../integration/services/IDyna
 import type { ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
 import type { AdvanceStageInput, ConvertLeadInput, CreateProposalInput, RecordNoShowInput } from '../dtos/CrmPipelineDto';
 import type { AdvanceOpportunityInput, ConvertLeadToOpportunityInput } from '../dtos/CrmOpportunityDto';
-import { DEFAULT_CURRENCY } from '../constants';
+import { DEFAULT_CURRENCY } from '../models/currencies';
 
 /**
  * CrmPipelineService — server-side orchestration of CRM pipeline transitions.

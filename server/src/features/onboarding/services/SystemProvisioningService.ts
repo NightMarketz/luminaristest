@@ -2,7 +2,7 @@ import logger from '../../../lib/logger';
 import { AppError, ForbiddenError, OnboardingRolledBackError, OnboardingRollbackFailedError } from '../../../lib/errors';
 import type { UserContext } from '../../../types/UserContext';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { PresetTableDefinition } from '../../dynamicTables/presets';
+import type { PresetTableDefinition } from '../../dynamicTables/public/presets';
 import type { UnitInput } from '../../dynamicTables/dtos/CreateDashboard.dto';
 import { UpsertCompanyFiscalProfileSchema } from '../../accounting/dtos/CompanyFiscalProfileDto';
 import type { OnboardingFiscalInput } from '../../accounting/dtos/CompanyFiscalProfileDto';
@@ -12,7 +12,7 @@ import { UpsertFiscalProfileSchema } from '../../accounting/dtos/FiscalProfileDt
 import type { FiscalProfileService } from '../../accounting/services/FiscalProfileService';
 import { deriveUnitFiscalProfile } from './deriveUnitFiscalProfile';
 import type { ObrigacaoResolvida } from '../../accounting/models/obrigacoesPorRegime';
-import { resolveAccountingScopeInternal } from '../../accounting/scope/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../accounting/public/resolveAccountingScopeInternal';
 import type { IActionProposalRepository } from '../../chat/repositories/IActionProposalRepository';
 import type { IKnowledgeGraphRepository } from '../../chat/repositories/IKnowledgeGraphRepository';
 import type { IDashboardLayoutRepository } from '../../dashboardLayout/repositories/IDashboardLayoutRepository';

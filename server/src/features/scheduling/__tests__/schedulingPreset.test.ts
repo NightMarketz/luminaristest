@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { CoreSystemPreset } from '../../dynamicTables/presets';
-import { MODULE_KEYS, MODULE_REGISTRY, moduleOfTable } from '../../dynamicTables/presets/modules/registry';
-import { assertRemovalsAllowed } from '../../dynamicTables/presets/removability';
+import { CoreSystemPreset } from '../../dynamicTables/domain/presets';
+import { MODULE_KEYS, MODULE_REGISTRY, moduleOfTable } from '../../dynamicTables/domain/presets/modules/registry';
+import { assertRemovalsAllowed } from '../../dynamicTables/domain/presets/removability';
 import { SchedulesPlugin } from '../../dynamicTables/rules/plugins/SchedulesPlugin';
 import { globalRuleRegistry } from '../../dynamicTables/rules/RuleRegistry';
 import { resourceSchema, scheduleExceptionSchema, scheduleSchema, scheduleShiftSchema } from '../dtos/rows';

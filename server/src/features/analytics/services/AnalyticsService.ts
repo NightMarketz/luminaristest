@@ -5,19 +5,22 @@
  * to generate analytics preset groups for the frontend.
  */
 
-import { tablePresetSuites } from '../../dynamicTables/presets';
-import { composeSuiteDefaultTables } from '../../dynamicTables/presets/modules/moduleSelection';
-import type { AnalyticsPresetGroup, ChartPreset, ChartType } from '../core/models/ChartPreset';
-import type { AnalyticsConfiguration } from '../core/models/AnalyticsConfiguration';
-import type { PipelineSpec } from '../core/pipeline/Pipeline';
-import { getTemplate } from '../core';
-import { mapConfigurationToProcessorParams, getProcessorKeyFromConfig } from '../engine/FieldMapper';
+import {
+  tablePresetSuites,
+  composeSuiteDefaultTables,
+  type PresetTableDefinition,
+  type PresetSuite,
+} from '../../dynamicTables/public/presets';
+import type { AnalyticsPresetGroup, ChartPreset, ChartType } from '../models/ChartPreset';
+import type { AnalyticsConfiguration } from '../models/AnalyticsConfiguration';
+import type { PipelineSpec } from '../domain/core/pipeline/Pipeline';
+import { getTemplate } from '../domain/core';
+import { mapConfigurationToProcessorParams, getProcessorKeyFromConfig } from './FieldMapper';
 import { validateConfigurations } from './AnalyticsValidator';
 import { kpiCacheService } from './KpiCacheService';
 import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import type { IDynamicTable, ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
-import type { PresetTableDefinition, PresetSuite } from '../../dynamicTables/presets';
 import type { UserContext } from '@/types/UserContext';
 
 /**
