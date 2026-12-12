@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
+  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, validarDestrava, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
@@ -142,7 +142,7 @@ test('triar manda fork, gate e geração > 2 ao dono (§8b da MATRIZ); defeito f
   const dir = nova();
   const d = adicionar(base, dir);
   const f = adicionar({ ...base, local: 'f.ts:1', classe: 'fork', gravidade: undefined, impacto: 'G3' }, dir);
-  const g = adicionar({ ...base, local: 'g.ts:1', classe: 'gate', gravidade: undefined, impacto: 'G2' }, dir);
+  const g = adicionar({ ...base, local: 'g.ts:1', classe: 'gate', gravidade: undefined, impacto: 'G2', destrava: 'contador' }, dir);
   const p1 = adicionar({ ...base, local: 'p1.ts:1' }, dir);
   const p2 = adicionar({ ...base, local: 'p2.ts:1', pai: p1.id }, dir);
   const p3 = adicionar({ ...base, local: 'p3.ts:1', pai: p2.id }, dir);
@@ -1100,4 +1100,29 @@ test('8d63: mudar e classificar em dois processos na mesma lacuna não perdem es
   writeFileSync(trava, 'vivo');
   assert.throws(() => comTrava(dir, l.id, () => 1, { esperaMs: 50 }), /trava do registro .* ocupada/);
   assert.equal(comTrava(dir, l.id, () => comTrava(dir, l.id, () => 'reentrante'), { velhaMs: 0 }), 'reentrante');
+});
+
+test('dff4: classe gate exige --destrava humano ou externo; gate automático é recusado; triar leva o texto ao destino', () => {
+  const dir = nova();
+  const gate = { ...base, classe: 'gate', gravidade: undefined, impacto: 'G2' };
+  assert.throws(() => adicionar({ ...gate, local: 'g1.ts:1' }, dir), /classe gate exige --destrava/);
+  for (const auto of ['CI', 'teste core-boundary.test.ts', 'check:arch do #1380', 'vitest de data', 'tsc']) {
+    assert.throws(() => adicionar({ ...gate, local: 'g1.ts:1', destrava: auto }, dir), /gate automático/, auto);
+  }
+  assert.equal(listar(dir).length, 0, 'nada entrou');
+  const g = adicionar({ ...gate, local: 'g1.ts:1', destrava: 'contador: parecer do Anexo III' }, dir);
+  assert.equal(g.destrava, 'contador: parecer do Anexo III');
+  // set --classe gate pede o mesmo; fork respondido que vira gate leva o destrava
+  const f = adicionar({ ...base, local: 'f.ts:1', classe: 'fork', gravidade: undefined, impacto: 'G3' }, dir);
+  assert.throws(() => mudar(f.id, { estado: 'aberta', destino: 'dono: é gate', classe: 'gate' }, dir), /--destrava/);
+  assert.equal(mudar(f.id, { estado: 'aberta', destino: 'dono: é gate', classe: 'gate', destrava: 'SEFAZ homologação' }, dir).destrava, 'SEFAZ homologação');
+  const t = Object.fromEntries(triar(dir).map((x) => [x.id, x.destino]));
+  assert.match(t[g.id], /^gate humano ou dado externo \(contador: parecer do Anexo III\)/);
+  assert.match(t[f.id], /\(SEFAZ homologação\)/);
+  // gate legado (sem o campo) segue ao dono, com o aviso
+  const legado = adicionar({ ...gate, local: 'leg.ts:1', destrava: 'x' }, dir);
+  const reg = registro(dir, legado.id); delete reg.destrava;
+  writeFileSync(join(dir, `${legado.id}.json`), JSON.stringify(reg));
+  assert.match(triar(dir).find((x) => x.id === legado.id).destino, /sem --destrava: confira se não é gate automático/);
+  assert.equal(validarDestrava('  dono: assinatura do runbook B-4 '), 'dono: assinatura do runbook B-4');
 });

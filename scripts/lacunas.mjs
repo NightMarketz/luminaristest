@@ -69,7 +69,8 @@
 // absoluto alheio) é recusado: a lacuna vai na caixa da checkout onde o arquivo vive, ou no texto, sem caminho inventado.
 //
 // Classes: defeito · debito · spec (o BRIEF pedia e não foi feito) · feature (frente nova, sem spec) ·
-//          fork (escolha de produto, lei, arquitetura ou irreversível) · gate (humano ou dado externo)
+//          fork (escolha de produto, lei, arquitetura ou irreversível) · gate (humano ou dado externo; `add` e
+//          `set --classe gate` exigem --destrava "<quem ou o quê destrava>"; tsc, lint, teste, CI quebrados são defeito/debito)
 // Estados: aberta → em-sessao → em-pr → resolvida | com-dono | descartada (descartada exige o motivo no destino)
 //
 // Matriz (obrigatória no add; D-2026-11-25-MATRIZ-DE-LACUNAS, que substitui o rótulo único da CRITERIO-DE-ENTRADA):
@@ -127,6 +128,19 @@ export const DIAS_PARADA = 3;
 export const LIMITES_DIAS = { aberta: DIAS_PARADA, 'em-sessao': 2, 'com-dono': 3, 'em-pr': 7 };
 // Estas classes nunca abrem sessão sozinhas: o destino é sempre o dono (tabela §2 da D-2026-11-11).
 export const CLASSES_DO_DONO = ['fork', 'gate'];
+// `gate` na caixa é só humano ou dado externo (tabela §2 da D-2026-11-11: PVA, NF-e real, RFB, contador, deploy,
+// sign-off). O CLAUDE.md global chamava de gate também o gate automático quebrado, e teste-guarda e check:arch iam ao
+// dono pelo `triar` (L-20261126-204449-dff4). Por isso a classe gate exige `--destrava`: quem ou o quê a destrava.
+const RE_GATE_AUTOMATICO = /^\s*(tsc|lint|eslint|jest|vitest|testes?|tests?|ci|check:arch|build|typecheck)\b/i;
+export function validarDestrava(destrava) {
+  const d = typeof destrava === 'string' ? destrava.trim() : '';
+  if (!d) {
+    throw new Error('classe gate exige --destrava "<pessoa, órgão ou dado externo que a destrava>" (D-2026-11-11 §2: PVA, NF-e real,'
+      + ' RFB, contador, deploy, sign-off). Gate automático quebrado (tsc, lint, teste, CI, check:arch) é defeito ou debito');
+  }
+  if (RE_GATE_AUTOMATICO.test(d)) throw new Error(`--destrava "${d}" é gate automático: tsc, lint, teste, CI e check:arch quebrados são defeito ou debito, não gate`);
+  return d;
+}
 // Matriz de 6 eixos (dono, 25/11 — D-2026-11-25-MATRIZ-DE-LACUNAS). A natureza é a `classe`; os outros cinco vêm aqui.
 const REGRA = 'D-2026-11-25-MATRIZ-DE-LACUNAS';
 export const DOMINIOS = ['fiscal', 'contabil', 'dados', 'operacao', 'produto', 'engenharia'];
@@ -576,6 +590,7 @@ export function adicionar(campos, dir = pasta(), agora = new Date()) {
   const faltam = ['local', 'classe', 'oQue', 'evidencia'].filter((k) => !campos[k] || !String(campos[k]).trim());
   if (faltam.length) throw new Error(`faltam campos: ${faltam.join(', ')} (lacuna sem evidência não entra)`);
   if (!CLASSES.includes(campos.classe)) throw new Error(`classe inválida: ${campos.classe} (use ${CLASSES.join(' · ')})`);
+  const destrava = campos.classe === 'gate' ? validarDestrava(campos.destrava) : null;
   const matriz = validarMatriz(eixosDe(campos), campos.classe);
   const raiz = campos.raiz ?? git(['rev-parse', '--show-toplevel']);
   validarLocal(campos.local, raiz);
@@ -594,6 +609,7 @@ export function adicionar(campos, dir = pasta(), agora = new Date()) {
     id, criada: agora.toISOString(), estado: 'aberta', geracao,
     local: campos.local, classe: campos.classe, ...matriz, oQue: campos.oQue, evidencia: campos.evidencia,
     comoProvar: campos.comoProvar ?? '', no: campos.no ?? '', pr: campos.pr ?? '', pai: campos.pai ?? '',
+    ...(destrava ? { destrava } : {}),
     rodada: campos.rodada && campos.rodada !== true ? String(campos.rodada) : '',
     origem: { branch: campos.branch ?? git(['rev-parse', '--abbrev-ref', 'HEAD']), cwd: campos.cwd ?? process.cwd() },
     ...(rastreado === false ? { arquivoForaDaCheckout: true } : {}),
@@ -899,7 +915,11 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
     // D-2026-12-01: só lacuna despachável é "repensada" pelo dono; expansão fica na caixa de expansão, sem encher a fila dele
     if (l.geracao > GERACAO_MAX && despachavel(l)) destino = 'geração > 2: repensar a abordagem (a cadeia não está convergindo)';
     else if (l.classe === 'fork') destino = 'fork: pergunta única do dia (AskUserQuestion com contexto)';
-    else if (l.classe === 'gate') destino = 'gate humano ou dado externo: "Parado em mim"';
+    else if (l.classe === 'gate') {
+      destino = l.destrava
+        ? `gate humano ou dado externo (${l.destrava}): "Parado em mim"`
+        : 'gate humano ou dado externo (sem --destrava: confira se não é gate automático): "Parado em mim"';
+    }
     if (!destino) continue;
     feitas.push({ id: l.id, classe: l.classe, destino });
     if (!simular) mudar(l.id, { estado: 'com-dono', destino }, dir, agora);
@@ -910,7 +930,7 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
 // `classe`: fork ou gate respondido pelo dono volta à fila com a classe que a resposta definiu (defeito, feature…).
 // `em-sessao` não se marca mais por aqui (M2): quem abre sessão usa `tomar`, que decide a corrida. O `set` só regrava
 // o destino de uma posse viva que é de quem chama (`sessao` = a sessão da posse). Sair do estado da posse a encerra.
-function mudarSemTrava(id, { estado, destino, pr, classe, sessao }, dir = pasta(), agora = new Date()) {
+function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, dir = pasta(), agora = new Date()) {
   if (!ESTADOS.includes(estado)) throw new Error(`estado inválido: ${estado} (use ${ESTADOS.join(' · ')})`);
   if (!destino || !String(destino).trim()) throw new Error('--destino é obrigatório (sessão, PR, pergunta ou motivo)');
   if (classe !== undefined && !CLASSES.includes(classe)) throw new Error(`classe inválida: ${classe} (use ${CLASSES.join(' · ')})`);
@@ -925,6 +945,7 @@ function mudarSemTrava(id, { estado, destino, pr, classe, sessao }, dir = pasta(
         + ' (para regravar o destino de uma posse sua: set … --sessao "<a mesma sessão>")');
     }
   }
+  if (classe === 'gate' && l.classe !== 'gate') l.destrava = validarDestrava(destrava);
   if (classe !== undefined) l.classe = classe;
   if (pr !== undefined && pr !== true) {
     const n = String(pr).replace(/^#/, '').trim();
@@ -1440,7 +1461,7 @@ function main() {
   const f = flags(resto);
   if (cmd === 'add') {
     const l = adicionar({ local: f.local, classe: f.classe, oQue: f.oQue, evidencia: f.evidencia,
-      comoProvar: f.comoProvar, no: f.no, pr: f.pr, pai: f.pai, rodada: f.rodada, ...eixosDe(f) });
+      comoProvar: f.comoProvar, no: f.no, pr: f.pr, pai: f.pai, rodada: f.rodada, destrava: f.destrava, ...eixosDe(f) });
     console.log(l.duplicada ? `já estava na caixa: ${l.id}` : `na caixa: ${l.id}` + (ehExpansao(l) ? ' · foi para a caixa de expansão (fora da meta: o maestro não despacha; o dono admite com classificar --admitir)' : ''));
     for (const a of l.avisos ?? []) console.error(`aviso: ${a}`);
   } else if (cmd === 'list') {
@@ -1490,7 +1511,7 @@ function main() {
     console.log(JSON.stringify(visao(ler(pasta(), f._[0])), null, 2));
   } else if (cmd === 'set') {
     recusarCopiaVelha(cmd);
-    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao })));
+    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
     if (!f._[0]) {
       console.error(`uso: node scripts/lacunas.mjs ${cmd} <id>${cmd === 'tomar' ? ' --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]' : ''}`);
