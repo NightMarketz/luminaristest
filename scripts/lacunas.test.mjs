@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
+  adicionar, arquivoDe, arquivosDoPrPorGh, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
@@ -994,4 +994,24 @@ test('M7 CLI: script atrás da cópia global recusa tomar e set (sai com 1, nada
   const copia = instalar(tools);
   const g = spawnSync('node', [copia, 'tomar', id, ...TOMAR], { env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools }, encoding: 'utf8' });
   assert.deepEqual([g.status, g.stderr], [0, '']);
+});
+
+// ── Grupo lacunas.mjs, dreno de 12/12 (BRIEF docs/operating-manual/LACUNAS-MJS-GRUPO-12-12-brief.md) ─────────────────
+
+test('aa18: gh pr diff com HTTP 406 (PR > 300 arquivos) cai na API de arquivos paginada; outro erro sobe', () => {
+  const chamadas = [];
+  const erro406 = Object.assign(new Error('Command failed: gh pr diff 1384 --name-only'),
+    { stderr: 'could not find pull request diff: HTTP 406: Sorry, the diff exceeded the maximum number of files (300).' });
+  const gh = (args) => {
+    chamadas.push(args.join(' '));
+    if (args[0] === 'pr') throw erro406;
+    return 'server/a.ts\nscripts/lacunas.mjs\n';
+  };
+  assert.deepEqual(arquivosDoPrPorGh('1384', gh), ['server/a.ts', 'scripts/lacunas.mjs']);
+  assert.deepEqual(chamadas, ['pr diff 1384 --name-only', 'api --paginate repos/{owner}/{repo}/pulls/1384/files --jq .[].filename']);
+  // PR pequeno: só o diff, sem a API
+  assert.deepEqual(arquivosDoPrPorGh('7', () => 'a.ts\r\nb.ts\r\n'), ['a.ts', 'b.ts']);
+  // erro que não é o 406 continua derrubando o comando (ruidoso)
+  const outro = () => { throw Object.assign(new Error('gh: HTTP 401: Bad credentials'), { stderr: 'HTTP 401' }); };
+  assert.throws(() => arquivosDoPrPorGh('8', outro), /401/);
 });

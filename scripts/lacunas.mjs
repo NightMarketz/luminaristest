@@ -108,7 +108,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-export const VERSAO = 16;
+export const VERSAO = 17;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -697,6 +697,18 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), si
     }
   }
   return r;
+}
+
+// Os caminhos que o PR toca. `gh pr diff --name-only` responde HTTP 406 quando o PR passa de 300 arquivos (o #1384
+// derrubava o `sincronizar` inteiro, L-20261210-122217-aa18): aí a lista vem da API de arquivos, paginada. Outro erro sobe.
+export function arquivosDoPrPorGh(n, gh) {
+  try {
+    return gh(['pr', 'diff', String(n), '--name-only']).split(/\r?\n/).filter(Boolean);
+  } catch (e) {
+    const msg = `${e?.message ?? ''}\n${e?.stderr ?? ''}`;
+    if (!/HTTP 406|maximum number of files/i.test(msg)) throw e;
+    return gh(['api', '--paginate', `repos/{owner}/{repo}/pulls/${n}/files`, '--jq', '.[].filename']).split(/\r?\n/).filter(Boolean);
+  }
 }
 
 // Números de PR citados nos títulos de commit que começam por "integração" (squash de um PR de integração).
@@ -1458,7 +1470,7 @@ function main() {
     const prs = new Map(lista.map((p) => [String(p.number), p]));
     const cache = new Map();
     const arquivosDoPr = (n) => {
-      if (!cache.has(n)) cache.set(n, gh(['pr', 'diff', n, '--name-only']).split(/\r?\n/).filter(Boolean));
+      if (!cache.has(n)) cache.set(n, arquivosDoPrPorGh(n, gh));
       return cache.get(n);
     };
     // Commits de integração da main citam os PRs de ramo no título ("integração: Onda 4 (#1345, #1349) (#1378)").
