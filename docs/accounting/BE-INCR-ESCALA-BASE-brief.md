@@ -140,8 +140,9 @@ conflitar). Por isso ele começa medindo o dado real e diz no corpo do PR quanta
     (`DynamicTableVersionService`). O quarto caminho, o agendamento automático da venda (`appointmentSync.ts:133`, direto
     pelo `ctx.repository`), passa a chamar a mesma função pura do gate: fora da escala ou em conflito, procura o primeiro
     horário livre do dia; sem horário, grava com `availabilityOverride: true` e motivo `AUTO_FROM_SALE`. A venda não falha
-    por causa da escala. O horário procurado fica no quarto de hora do relógio (decisão do dono, 2026-12-11), salvo o
-    início real de um turno posterior ao proposto (exceção técnica: não perder serviço que ocupa o turno todo). Fecha a lacuna `L-20261126-180939-51cf`. `isSystem` continua fora do gate de horário, como hoje
+    por causa da escala. O horário procurado fica no quarto de hora do relógio (decisão do dono, 2026-12-11),
+    também quando um turno posterior abre fora dele (turno das 09:10 recebe às 09:15); o serviço que não couber em
+    nenhuma faixa do dia depois desse arredondamento vira encaixe `AUTO_FROM_SALE`. Fecha a lacuna `L-20261126-180939-51cf`. `isSystem` continua fora do gate de horário, como hoje
     (manter e testar). [F-ESC-16]
 29. Remarcar (`beforeUpdate` que muda `startAt`/`endAt`/profissional/recurso) passa pelo mesmo gate; mudar só o `status`
     não passa (concluir um atendimento antigo não pode falhar porque a escala mudou depois).

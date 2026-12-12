@@ -89,7 +89,7 @@ Responde o fork `L-20261211-125925-32d9` e emenda o "verde fora da lista" da `D-
   o robô só olha draft, e a etiqueta `espera-dono` protege o draft que aguarda resposta.
 - Os dois limites só valem **depois da limpeza da fila** (§7). O fechamento nasce desligado, atrás da variável
   `MERGE_LISTENER_FECHAR_PARADO`.
-- O teto de 10 e o tamanho 15/800 são cobrados pelos textos, não pelo robô **(escolha do agente)**.
+- O teto de 10 é cobrado pelos textos. O tamanho 15/800 e o OK do dono (comentário de `web3br1` com a ponta atual; push novo invalida) passam a ser cobrados pelo robô (decisão do dono de 2026-12-12, opção a).
 
 ## 7. Implantação
 

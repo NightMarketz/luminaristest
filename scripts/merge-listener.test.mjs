@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { configuracao, rodar, travasBaratas, travaClasse, travaFila, travaFicha, travaChecks, esperaPor, ordenar, resumoMarkdown,
-  CAMPOS_FICHA, CHECKS_OBRIGATORIOS, TETO_DIA, TETO_EXECUCAO } from './merge-listener.mjs';
+  travaOkDono, travaTamanho, CAMPOS_FICHA, CHECKS_OBRIGATORIOS, TETO_DIA, TETO_EXECUCAO } from './merge-listener.mjs';
 
 const ficha = (extra = {}) => ['| Campo | Plano |', '|---|---|',
   ...CAMPOS_FICHA.map((c) => `| ${c} | ${extra[c] ?? 'preenchido'} |`)].join('\n');
@@ -21,9 +21,10 @@ const forcado = (oid) => ({ __typename: 'HeadRefForcePushedEvent', afterCommit: 
 const saiu = (reason) => ({ __typename: 'RemovedFromMergeQueueEvent', reason });
 
 // gh falso: devolve a lista de abertos, a contagem do dia e guarda toda chamada de escrita.
+const okDono = (sha, extra = {}) => ({ author: { login: 'web3br1' }, body: `OK ${sha}`, ...extra });
 const checksBons = () => CHECKS_OBRIGATORIOS.map((name) => ({ name, status: 'COMPLETED', conclusion: 'SUCCESS' }));
 function ambiente({ abertos, mergedHoje = 0, rotuladosAbertos = 0, falhaMerge = new Set(), historico = {}, revisao = {},
-  checks = {}, atras = {}, commits = {}, estados = {} }) {
+  checks = {}, atras = {}, commits = {}, estados = {}, comentarios = {}, tamanhos = {} }) {
   const chamadas = [];
   const gh = (args) => {
     chamadas.push(args);
@@ -53,6 +54,13 @@ function ambiente({ abertos, mergedHoje = 0, rotuladosAbertos = 0, falhaMerge = 
     if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify(abertos);
     if (args[0] === 'pr' && args[1] === 'merge' && falhaMerge.has(Number(args[2]))) {
       throw Object.assign(new Error('x'), { stderr: 'GraphQL: Head branch was modified\nresto' });
+    }
+    // Por padrão o dono já deu OK na ponta atual e o PR é pequeno: os testes antigos não tratam desses gates.
+    if (args[0] === 'pr' && args[1] === 'view' && args.includes('comments')) {
+      return JSON.stringify({ comments: comentarios[args[2]] ?? [okDono(`sha${args[2]}`)] });
+    }
+    if (args[0] === 'pr' && args[1] === 'view' && args.includes('files')) {
+      return JSON.stringify({ files: tamanhos[args[2]] ?? [{ path: 'a.js', additions: 1, deletions: 0 }] });
     }
     return '';
   };
@@ -349,4 +357,37 @@ test('19: só fecha draft parado há 7 dias, com a variável ligada, e mantém a
   assert.equal(fecha([parado, pr(84, { baseRefName: 'ramo-83' })]).length, 0);
   assert.equal(fecha([parado, pr(85, { body: ficha({ 'Dependências': 'espera #83' }) })]).length, 0); // outro PR depende dele
   assert.equal(configuracao({}).fecharParado, false);
+});
+
+test('20: OK do dono: só vale comentário de web3br1 com "OK" e a ponta atual (push novo invalida)', () => {
+  const sha = 'abc1234def5678abc1234def5678abc1234def56';
+  assert.equal(travaOkDono([okDono(sha)], sha), null);
+  assert.equal(travaOkDono([{ author: { login: 'web3br1' }, body: `ok ${sha.slice(0, 9)}` }], sha), null); // SHA abreviado, minúsculas
+  assert.equal(travaOkDono([], sha).trava, 'ok-dono');
+  assert.equal(travaOkDono(undefined, sha).trava, 'ok-dono');
+  assert.equal(travaOkDono([okDono('0000000000000000000000000000000000000000')], sha).trava, 'ok-dono'); // ponta antiga
+  assert.equal(travaOkDono([{ author: { login: 'outro' }, body: `OK ${sha}` }], sha).trava, 'ok-dono'); // outro autor
+  assert.equal(travaOkDono([{ author: { login: 'web3br1' }, body: `vi ${sha}` }], sha).trava, 'ok-dono'); // sem "OK"
+  assert.equal(travaOkDono([{ author: { login: 'web3br1' }, body: 'OK' }], sha).trava, 'ok-dono'); // sem SHA
+  assert.equal(travaOkDono([{ author: { login: 'web3br1' }, body: `OK abc12` }], sha).trava, 'ok-dono'); // prefixo curto demais
+});
+
+test('21: tamanho: 15 arquivos e 800 linhas passam; 16 arquivos ou 801 linhas travam; lockfile não conta', () => {
+  const arq = (n, linhas = 1) => Array.from({ length: n }, (_, i) => ({ path: `f${i}.js`, additions: linhas, deletions: 0 }));
+  assert.equal(travaTamanho({ files: arq(15) }), null);
+  assert.equal(travaTamanho({ files: [{ path: 'a.js', additions: 500, deletions: 300 }] }), null);
+  assert.equal(travaTamanho({ files: arq(16) }).trava, 'tamanho');
+  assert.equal(travaTamanho({ files: [{ path: 'a.js', additions: 500, deletions: 301 }] }).trava, 'tamanho');
+  assert.equal(travaTamanho({ files: [...arq(15), { path: 'package-lock.json', additions: 9000, deletions: 100 }] }), null);
+});
+
+test('22: rodar recusa PR sem OK do dono na ponta atual ou grande demais, e nada é mergeado', () => {
+  const semOk = roda({ abertos: [pr(90)], comentarios: { 90: [] } });
+  assert.equal(merges(semOk.chamadas).length, 0);
+  assert.equal(semOk.registros.find((x) => x.pr === 90).trava, 'ok-dono');
+  const velho = roda({ abertos: [pr(91)], comentarios: { 91: [okDono('sha-velha')] } });
+  assert.equal(velho.registros.find((x) => x.pr === 91).trava, 'ok-dono');
+  const grande = roda({ abertos: [pr(92)], tamanhos: { 92: Array.from({ length: 16 }, (_, i) => ({ path: `f${i}.js`, additions: 1, deletions: 0 })) } });
+  assert.equal(merges(grande.chamadas).length, 0);
+  assert.equal(grande.registros.find((x) => x.pr === 92).trava, 'tamanho');
 });
