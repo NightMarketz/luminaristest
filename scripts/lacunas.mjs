@@ -53,6 +53,7 @@
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
 //        mergeado numa branch longa (integration/*) só resolve quando o merge chega à main: antes, sai em "branch longa";
 //        PR com mais de 300 arquivos lê a lista pela API de arquivos (o `gh pr diff` responde 406);
+//        com-dono que já teve PR de correção (em-pr no histórico com o mesmo pr) resolve quando ele mergeia na main;
 //        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
 //        continua contando)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno] [--rotina <rotina>]   (1ª linha: estados, paradas, dias desde o
@@ -643,6 +644,12 @@ export function prDaLacuna(l, prs) {
 // de ser reaberta à mão. Mergeado sem tocar fica como está e sai em `conferir`.
 // Também olha a `aberta` que já traz o campo `pr` (L-…-a82c): se o PR mergeou, a lacuna sai em `conferir` (não resolve
 // sozinha: o `pr` dela pode ser o PR onde o achado nasceu).
+// `com-dono` que já teve PR de correção (L-20261202-162828-cc5b): a que foi ao dono pelo teto de tentativas leva o PR
+// aberto junto, e o merge dele a resolve. Conta só o PR que aparece no histórico num `em-pr` — o `pr` de nascença (o PR
+// onde o achado apareceu) não é a correção.
+const comDonoComPrProprio = (l) => l.estado === 'com-dono' && !!l.pr
+  && (l.historico ?? []).some((h) => h.estado === 'em-pr' && String(h.pr ?? '') === String(l.pr));
+
 // PR mergeado só conta quando chegou à branch principal (L-20261204-002313-1471: o #1515 mergeou em integration/harness e
 // três lacunas viraram resolvidas com o código fora da main). Chegou: base = `principal` (lista sem `baseRefName`, de gh ou
 // teste antigo, conta como principal), um commit de integração da main o cita (`integrados`), ou `chegouNaMain(n, p)` —
@@ -650,11 +657,13 @@ export function prDaLacuna(l, prs) {
 // fica `em-pr` (o relógio de paradas avisa se a branch longa parar) e `em-sessao` sobe a `em-pr`.
 export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), principal = 'main', chegouNaMain = () => false, simular = false, agora = new Date() }) {
   const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [], devolvidas: [], foraDaMain: [] };
-  for (const l of listar(dir).filter((x) => x.estado === 'em-pr' || x.estado === 'em-sessao' || (x.estado === 'aberta' && x.pr))) {
+  for (const l of listar(dir).filter((x) => x.estado === 'em-pr' || x.estado === 'em-sessao' || (x.estado === 'aberta' && x.pr) || comDonoComPrProprio(x))) {
     const n = prDaLacuna(l, prs);
     if (!n) { if (l.estado !== 'aberta') r.semPr.push(l.id); continue; }
     const p = prs.get(n);
     if (!p) continue;
+    // com-dono (L-…-cc5b): só o merge na main a tira de lá; PR aberto, fechado ou numa branch longa não mexe nela
+    if (l.estado === 'com-dono' && !(p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || chegouNaMain(n, p)))) continue;
     const arq = arquivoDe(l.local);
     const porIntegracao = p.state === 'CLOSED' && integrados.has(n);
     const naMain = p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || !!chegouNaMain(n, p));

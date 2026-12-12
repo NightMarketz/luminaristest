@@ -780,8 +780,8 @@ test('M4: só o tomar conta — soltar, devolução e set não mexem; a correç�
   assert.throws(() => tomar(l.id, linhaT3('sessão 4'), dir, horas(-30)), recusa(4, new RegExp(`^RECUSADO teto de tentativas \\(3\\): ${l.id} → com-dono$`)));
   assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).pr, registro(dir, l.id).tetoBase], ['com-dono', '30', 6]);
   assert.match(registro(dir, l.id).destino, /^teto de tentativas \(3\): 3 despachos a sessão/);
-  // sincronizar não percorre com-dono: nem PR mergeado mexe na lacuna que está com o dono
-  const s = sincronizar(dir, { prs: new Map([['30', { state: 'MERGED', mergedAt: '2026-12-01' }]]), arquivosDoPr: () => ['server/src/x.ts'], agora: horas(-15) });
+  // o PR #30 fechou sem merge: o sincronizar não tira a lacuna do dono (só o merge na main a resolve, L-…-cc5b)
+  const s = sincronizar(dir, { prs: new Map([['30', { state: 'CLOSED' }]]), arquivosDoPr: () => ['server/src/x.ts'], agora: horas(-15) });
   assert.deepEqual([s.resolvidas, s.devolvidas, registro(dir, l.id).estado], [[], [], 'com-dono']);
   // o dono devolve à fila: a base (6 despachos, 3 deles correções) vale 3 sessões; mais 3 sessões, e a 4ª para de novo
   mudar(l.id, { estado: 'aberta', destino: 'dono: replanejada, pode tentar de novo' }, dir, horas(-14));
@@ -1044,4 +1044,27 @@ test('1471: PR mergeado em integration/* não resolve até chegar à main; em-se
   // base = principal (ou lista sem baseRefName): resolve como antes
   const r3 = sincronizar(dir, { prs: new Map([['1516', { state: 'MERGED', mergedAt: '2026-12-04', baseRefName: 'master' }]]), arquivosDoPr, principal: 'master' });
   assert.deepEqual(r3.resolvidas, [b.id]);
+});
+
+test('cc5b: com-dono com PR de correção resolve quando o PR mergeia na main; com pr só de nascença, aberto, fechado ou em branch longa, nada muda', () => {
+  const dir = nova();
+  const a = adicionar({ ...base, local: 'a.ts:1' }, dir);
+  const b = adicionar({ ...base, local: 'b.ts:1', pr: '40' }, dir);   // pr de nascença
+  const c = adicionar({ ...base, local: 'c.ts:1' }, dir);
+  for (const [l, pr] of [[a, '30'], [c, '31']]) {
+    mudar(l.id, { estado: 'em-pr', destino: `PR #${pr}`, pr }, dir);
+    mudar(l.id, { estado: 'com-dono', destino: 'teto de tentativas (3): 3 despachos a sessão sem fechar a lacuna' }, dir);
+  }
+  mudar(b.id, { estado: 'com-dono', destino: 'fork: pergunta única do dia' }, dir);
+  const arquivosDoPr = () => ['a.ts', 'b.ts', 'c.ts'];
+  for (const st of [{ state: 'OPEN' }, { state: 'CLOSED' }, { state: 'MERGED', baseRefName: 'integration/x' }]) {
+    const r = sincronizar(dir, { prs: new Map([['30', st], ['31', st], ['40', st]]), arquivosDoPr });
+    assert.deepEqual([r.resolvidas, r.reabertas, r.conferir], [[], [], []], JSON.stringify(st));
+    assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['com-dono', 'com-dono', 'com-dono']);
+  }
+  const m = { state: 'MERGED', mergedAt: '2026-12-12', baseRefName: 'main' };
+  const r = sincronizar(dir, { prs: new Map([['30', m], ['31', m], ['40', m]]), arquivosDoPr: (n) => (n === '31' ? ['outro.ts'] : arquivosDoPr()) });
+  assert.deepEqual(r.resolvidas, [a.id]);
+  assert.deepEqual(r.conferir.map((x) => x.id), [c.id], 'mergeado sem tocar o arquivo: conferir');
+  assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['resolvida', 'com-dono', 'com-dono']);
 });
