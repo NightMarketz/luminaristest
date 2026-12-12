@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Cobertura das linhas alteradas (E4): 90% nos módulos críticos (harness/criticos.json), 70% no resto do server e 60% no
 // my-app. O que fica de fora no front é decidido pelo front-papeis.mjs (BRIEF HARNESS-COBERTURA-FRONT, CF-1.5).
-//   node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards 7] [--my-app <dir>] [--raiz <repo>]
+//   node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards <n>] [--my-app <dir>] [--raiz <repo>]
 // Os diretórios são os dos coverage-final.json (no CI, os artefatos dos shards). Linha alterada conta quando uma
 // instrução começa nela; coberta quando algum shard a executou. A conta é por faixa (soma de todos os arquivos do
 // diff), não por arquivo. Arquivo do server alterado que não aparece na cobertura reprova. Sem --my-app as linhas do
@@ -148,7 +148,7 @@ function main(argv) {
   const base = opcao('--base');
   const dirServer = opcao('--server');
   if (!base || !dirServer) {
-    console.error('uso: node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards 7] [--my-app <dir>]');
+    console.error('uso: node harness/gates/diff-coverage.mjs --base <ref> --server <dir> [--shards <n>] [--my-app <dir>]');
     return 2;
   }
   const raiz = resolve(opcao('--raiz') ?? fileURLToPath(new URL('../..', import.meta.url)));
@@ -159,7 +159,7 @@ function main(argv) {
   );
   const { entradas } = JSON.parse(readFileSync(new URL('../criticos.json', import.meta.url), 'utf8'));
   const doServer = relatoriosDe(dirServer);
-  const esperados = Number(opcao('--shards') ?? 7);
+  const esperados = Number(opcao('--shards') ?? process.env.COVERAGE_SHARDS ?? 7);
   if (doServer.length !== esperados) {
     console.error(`diff-coverage: esperava ${esperados} coverage-final.json do server, achei ${doServer.length}`);
     return 1;
