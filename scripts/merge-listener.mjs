@@ -144,6 +144,27 @@ export function estadoRevisao(gh, sha) {
   return statuses.find((s) => s.context === CONTEXTO_REVISAO)?.state ?? null;
 }
 
+// OK do dono (decisão de 2026-12-12, opção a): comentário de web3br1 com "OK" e o SHA da ponta atual.
+// O SHA é do conteúdo: push novo muda a ponta e o OK antigo deixa de valer. Rótulo não serve: não cita SHA.
+const DONO = 'web3br1';
+export function travaOkDono(comentarios, sha, dono = DONO) {
+  const cita = (corpo) => corpo.includes(sha)
+    || (corpo.match(/\b[0-9a-f]{7,40}\b/gi) ?? []).some((h) => sha.toLowerCase().startsWith(h.toLowerCase()));
+  const vale = (comentarios ?? []).some((c) => c?.author?.login === dono && /\bOK\b/i.test(c.body ?? '') && cita(c.body ?? ''));
+  return vale ? null : { trava: 'ok-dono', motivo: `falta comentário de ${dono} com "OK" e a ponta ${String(sha).slice(0, 9)} (push novo invalida o OK)` };
+}
+
+// Tamanho do #1576: até 15 arquivos e 800 linhas (adições + remoções), sem contar lockfiles.
+const TETO_ARQUIVOS = 15;
+const TETO_LINHAS = 800;
+const LOCKFILE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
+export function travaTamanho({ files = [] } = {}) {
+  const proprios = files.filter((f) => !LOCKFILE.test(f.path));
+  const linhas = proprios.reduce((soma, f) => soma + (f.additions ?? 0) + (f.deletions ?? 0), 0);
+  if (proprios.length <= TETO_ARQUIVOS && linhas <= TETO_LINHAS) return null;
+  return { trava: 'tamanho', motivo: `${proprios.length} arquivos e ${linhas} linhas (teto ${TETO_ARQUIVOS} e ${TETO_LINHAS}, sem lockfiles): dividir` };
+}
+
 // Só para integration/*: os 5 checks da main, todos presentes e bons, no commit avaliado.
 export function travaChecks(itens) {
   const ruins = CHECKS_OBRIGATORIOS.filter((nome) => {
@@ -302,6 +323,14 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
         revisao: () => { etapa = 'revisao'; return estadoRevisao(gh, pr.headRefOid); },
         exigeRevisao: temRotulo(pr, CONFLITO_RESOLVIDO),
       });
+      if (!trava) {
+        etapa = 'tamanho';
+        trava = travaTamanho(JSON.parse(gh(['pr', 'view', String(pr.number), '--json', 'files'])));
+      }
+      if (!trava) {
+        etapa = 'ok-dono';
+        trava = travaOkDono(JSON.parse(gh(['pr', 'view', String(pr.number), '--json', 'comments'])).comments, pr.headRefOid);
+      }
       if (!trava && naIntegracao) {
         etapa = 'checks';
         trava = travaChecks(JSON.parse(gh(['pr', 'view', String(pr.number), '--json', 'statusCheckRollup'])).statusCheckRollup);
