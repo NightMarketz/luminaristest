@@ -324,7 +324,17 @@ const SUBLIMITE: Record<Janela['regra'], readonly TributoSimples[]> = {
   'LC214-art517': ['ICMS', 'ISS', 'IBS'],
 };
 
-export function apurar(entrada: ApuracaoInput, linhas: readonly LinhaLegal[]): ApuracaoCalculada {
+/**
+ * Chaves de regra assumida (modelo puro: a chave entra por parâmetro, sem `process.env`).
+ * `rateioExcessoIssSextaFaixaB` — rateio do excesso do teto do ISS na 6ª faixa pela opção (b) (F-196-1 b, dono, 28/11/2026).
+ * DESLIGADA por padrão: é leitura "assumido com lastro" e a TRAVA DE USO do PEDIDO-CONTADOR-2026-11-28-SIMPLES-ASSUMIDOS.md
+ * proíbe usá-la com dado real antes da triagem da resposta do contador. Desligada, o ramo falha fechado.
+ */
+export interface ApuracaoOpcoes {
+  readonly rateioExcessoIssSextaFaixaB?: boolean;
+}
+
+export function apurar(entrada: ApuracaoInput, linhas: readonly LinhaLegal[], opcoes: ApuracaoOpcoes = {}): ApuracaoCalculada {
   const input = ApuracaoInputSchema.parse(entrada);
   const data = `${input.competencia}-01`;
   const usadas = new Map<string, Usada>();
@@ -402,7 +412,11 @@ export function apurar(entrada: ApuracaoInput, linhas: readonly LinhaLegal[]): A
       throw new ParametroLegalAusenteError('SIMPLES_TETO_ISS', data, anexo);
     }
     if (iss && teto && cmp(iss, BP(teto.percentualBp)) > 0) {
-      if (faixa === 6) {
+      if (faixa === 6 && !opcoes.rateioExcessoIssSextaFaixaB) {
+        throw new SimplesRegraNaoRegulamentadaError(
+          `teto do ISS excedido na 6ª faixa do Anexo ${anexo}: o rateio do excesso (opção b, F-196-1) é regra assumida e está travado até a triagem da resposta do contador (PEDIDO-CONTADOR-2026-11-28-SIMPLES-ASSUMIDOS, item 2)`,
+        );
+      } else if (faixa === 6) {
         // 6ª faixa (ISS pela fórmula da 5ª): a nota do anexo só traz a tabela da 5ª, então vale o artigo. Até 2026, Res.
         // CGSN 140 art. 21 III "a": a diferença vai "aos tributos federais da mesma faixa". De 2027 em diante, art. 21 III na
         // redação da Res. CGSN 196 art. 2º e LC 123 art. 18 § 1º-B I (red. LC 214 art. 517, incl. LC 227/2026): "entre os

@@ -4,10 +4,12 @@
  * portal (gate humano X14-DAS).
  */
 import { LEGAL_PARAMS_SEED_FILE_ISS_TRANSICAO, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_V2, SIMPLES_SEED_FILES, legalParamsSeedRows } from '@test/helpers/legalParams';
-import { AtividadeSemAnexoError } from '../../../../lib/errors';
+import { AtividadeSemAnexoError, SimplesRegraNaoRegulamentadaError } from '../../../../lib/errors';
 import { linhaLegalVigente } from '../../../legalParameters/models/legalParameter';
 import { SEGREGACAO_EXCLUI, apurar, apurarSimei, janelaRbt12, rbt12, type ApuracaoInput, type MesReceita } from '../simplesCalc';
 
+/** Liga a opção (b) do rateio do excesso do ISS na 6ª faixa (desligada por padrão: trava de uso do PEDIDO-CONTADOR-2026-11-28). */
+const CHAVE_B = { rateioExcessoIssSextaFaixaB: true } as const;
 const LINHAS = legalParamsSeedRows([...SIMPLES_SEED_FILES, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL]);
 /** O marco `MARCO_LEGAL/INICIO_LC214_RBT12` da semente (2027-01-01) como competência — o que `apurar` lê das linhas. */
 const INICIO_LC214 = '2027-01';
@@ -208,10 +210,29 @@ describe('item 6 — teto do ISS, 6ª faixa, sublimite', () => {
 
   it('teto do ISS excedido na 6ª faixa (X14 PR-3): ISS = 5% e o excesso vai aos federais da 6ª, na proporção da repartição dela (art. 21 III "a")', () => {
     // RBT12 R$ 4,2 mi, Anexo III 2026: 6ª = 17,5714…%; ISS pela 5ª = 18,0086…% × 33,5% = 6,0329% → excesso 1,0329%.
-    const a = apurar(base('2026-06', { historico: historico('2026-06', 35_000_000), atividades: [servico(100_000)] }), LINHAS).atividades[0];
+    const a = apurar(base('2026-06', { historico: historico('2026-06', 35_000_000), atividades: [servico(100_000)] }), LINHAS, CHAVE_B).atividades[0];
     expect(a.faixa).toBe(6);
     // Total 236,04 (resíduo de −0,01 no IRPJ, o maior percentual — § 1º-B II).
     expect(a.tributos).toEqual({ ISS: 5_000, IRPJ: 6_511, CSLL: 2_791, COFINS: 2_982, PIS: 646, CPP: 5_674 });
+  });
+});
+
+describe('trava de uso do rateio do excesso do ISS na 6ª faixa (opção b, F-196-1 b; PEDIDO-CONTADOR-2026-11-28 item 2)', () => {
+  const entrada = (comp: string) => base(comp, { historico: historico(comp, 35_000_000), atividades: [servico(100_000)] });
+
+  it.each(['2026-06', '2027-06'])('chave desligada (padrão) + teto do ISS excedido na 6ª faixa (%s): falha fechado com SimplesRegraNaoRegulamentadaError', (comp) => {
+    expect(() => apurar(entrada(comp), LINHAS)).toThrow(SimplesRegraNaoRegulamentadaError);
+    expect(() => apurar(entrada(comp), LINHAS, { rateioExcessoIssSextaFaixaB: false })).toThrow(SimplesRegraNaoRegulamentadaError);
+  });
+
+  it('chave ligada: o resultado é o da opção (b), igual ao de antes da trava', () => {
+    const a = apurar(entrada('2026-06'), LINHAS, CHAVE_B).atividades[0];
+    expect(a.tributos).toEqual({ ISS: 5_000, IRPJ: 6_511, CSLL: 2_791, COFINS: 2_982, PIS: 646, CPP: 5_674 });
+  });
+
+  it('chave desligada não afeta a apuração que não cai no ramo (6ª faixa com ISS dentro do teto, 5ª faixa)', () => {
+    expect(() => apurar(base('2026-06', { historico: historico('2026-06', 35_000_000), sublimiteExcedido: true, atividades: [servico(100_000)] }), LINHAS)).not.toThrow();
+    expect(() => apurar(base('2026-06', { historico: historico('2026-06', 30_000_000), atividades: [servico(100_000)] }), LINHAS)).not.toThrow();
   });
 });
 
@@ -405,7 +426,7 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
   const pa = (comp: string) => base(comp, { historico: historico(comp, 37_500_000), atividades: [servico(37_500_000)] });
 
   it('Anexo III, 2027-01: IBS 0,0310% → 0,0328%, o excesso vai a federais e IBS pelo percentual efetivo; o total não muda', () => {
-    const r = apurar(pa('2027-01'), comAnexo(LINHAS, 'III'));
+    const r = apurar(pa('2027-01'), comAnexo(LINHAS, 'III'), CHAVE_B);
     const a = r.atividades[0];
     expect([a.faixa, a.aliquotaEfetiva]).toEqual([6, '18.5000']);
     expect(a.tributos).toEqual({ IRPJ: 2_578_832, CSLL: 1_105_318, CBS: 1_417_659, CPP: 2_247_383, ISS: 1_875_000, IBS: 12_296 });
@@ -414,7 +435,7 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
   });
 
   it('Anexo IV, 2027-01: IBS 0,0430% → 0,0494%, o excesso vai a federais e IBS pelo percentual efetivo; o total não muda', () => {
-    const r = apurar(pa('2027-01'), comAnexo(LINHAS, 'IV'));
+    const r = apurar(pa('2027-01'), comAnexo(LINHAS, 'IV'), CHAVE_B);
     const a = r.atividades[0];
     expect([a.faixa, a.aliquotaEfetiva]).toEqual([6, '14.5000']);
     expect(a.tributos).toEqual({ IRPJ: 3_355_531, CSLL: 1_348_835, CBS: 1_543_132, ISS: 1_875_000, IBS: 18_526 });
@@ -434,7 +455,7 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
     ['2032-01', 'III', '18.6000', { IRPJ: 2_517_808, CSLL: 1_079_060, CBS: 1_402_778, CPP: 2_194_089, ISS: 1_125_000, IBS: 943_645 }, '2.5164', 9_262_380],
     ['2032-01', 'IV', '14.6000', { IRPJ: 3_147_107, CSLL: 1_264_725, CBS: 1_470_611, ISS: 1_125_000, IBS: 1_154_957 }, '3.0799', 8_162_400],
   ])('%s, Anexo %s: o IBS segue no rateio do excesso e o total não muda', (comp, anexo, efetiva, tributos, pctIbs, total) => {
-    const r = apurar(pa(comp), comAnexo(LINHAS, anexo));
+    const r = apurar(pa(comp), comAnexo(LINHAS, anexo), CHAVE_B);
     const a = r.atividades[0];
     expect([a.faixa, a.aliquotaEfetiva]).toEqual([6, efetiva]);
     expect(a.tributos).toEqual(tributos);
@@ -443,8 +464,8 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
   });
 
   it('2026-12 (transfereAIbs false, sem IBS): igual ao de hoje', () => {
-    expect(apurar(pa('2026-12'), comAnexo(LINHAS, 'III')).atividades[0].tributos).toEqual({ IRPJ: 2_585_583, CSLL: 1_108_107, COFINS: 1_184_197, PIS: 256_342, CPP: 2_253_151, ISS: 1_875_000 });
-    expect(apurar(pa('2026-12'), comAnexo(LINHAS, 'IV')).atividades[0].tributos).toEqual({ IRPJ: 3_363_759, CSLL: 1_351_791, COFINS: 1_292_061, PIS: 279_789, ISS: 1_875_000 });
+    expect(apurar(pa('2026-12'), comAnexo(LINHAS, 'III'), CHAVE_B).atividades[0].tributos).toEqual({ IRPJ: 2_585_583, CSLL: 1_108_107, COFINS: 1_184_197, PIS: 256_342, CPP: 2_253_151, ISS: 1_875_000 });
+    expect(apurar(pa('2026-12'), comAnexo(LINHAS, 'IV'), CHAVE_B).atividades[0].tributos).toEqual({ IRPJ: 3_363_759, CSLL: 1_351_791, COFINS: 1_292_061, PIS: 279_789, ISS: 1_875_000 });
   });
 
   it('o gatilho é a linha (transfereAIbs), não a janela do RBT12: com IBS na repartição da 6ª, só recebe excesso se a linha manda; o total não muda', () => {
@@ -458,8 +479,8 @@ describe('BE-INCR-SIMPLES-CGSN-196 item 1 — teto do ISS na 6ª faixa de 2027 e
     expect(tetoVigente).toBe('sn8-teto-iii-2027-01-01');
     const comTeto = (transfereAIbs: boolean) =>
       comIbs6.map((l) => (l.id === tetoVigente ? { ...l, valorJson: JSON.stringify({ ...JSON.parse(l.valorJson ?? '{}'), transfereAIbs }) } : l));
-    const nao = apurar(pa('2027-01'), comTeto(false));
-    const sim = apurar(pa('2027-01'), comTeto(true));
+    const nao = apurar(pa('2027-01'), comTeto(false), CHAVE_B);
+    const sim = apurar(pa('2027-01'), comTeto(true), CHAVE_B);
     expect(nao.atividades[0].tributos.IBS).toBe(11_608); // só a parcela pela 5ª
     expect(sim.atividades[0].tributos.IBS).toBeGreaterThan(11_608); // + excesso × peso do IBS no percentual efetivo
     expect(sim.totalCalculadoCents).toBe(nao.totalCalculadoCents);
