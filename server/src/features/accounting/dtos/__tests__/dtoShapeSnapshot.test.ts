@@ -14,6 +14,10 @@
  * `features/<domínio>/dtos/__tests__/__dto-shapes__.json` (o teste fica aqui, no caminho que o
  * GAP-MAP cita; o do contábil é o JSON histórico, inalterado).
  *
+ * PAÍS NA BORDA (G2 do ADR-PAIS-NA-BORDA §3): os DTOs de `features/<domínio>/paises/<cc>/dtos/` entram no MESMO JSON do
+ * domínio, com a chave prefixada `paises/<cc>/` (ex.: `paises/br/BrCompanyFiscalProfileDto.ts`), e o `.gen.ts` vai para
+ * `my-app/types/contracts/<domínio>/paises/<cc>/`. Sem isso, mover um DTO para a borda o tiraria do gate em silêncio.
+ *
  * DESCOBERTA AUTOMÁTICA DE PROPÓSITO: DTO novo, export novo ou DOMÍNIO novo REPROVA até entrar
  * no snapshot — a fronteira não cresce em silêncio (a mesma lógica do allowlist-coverage: emitido
  * sem par declarado é defeito de omissão). Piso: todo domínio com `dtos/` tem ≥ 1 schema.
@@ -78,7 +82,7 @@ async function render(entry: Record<string, unknown>): Promise<string> {
 
 type ShapeMap = Record<string, Record<string, unknown>>;
 
-function collectShapes(dtoDir: string): ShapeMap {
+function collectShapes(dtoDir: string, prefix = ''): ShapeMap {
   const files = fs
     .readdirSync(dtoDir)
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
@@ -93,7 +97,7 @@ function collectShapes(dtoDir: string): ShapeMap {
         entry[name] = z.toJSONSchema(value, { io: 'input', unrepresentable: 'any' });
       }
     }
-    if (Object.keys(entry).length > 0) shapes[file] = entry;
+    if (Object.keys(entry).length > 0) shapes[prefix + file] = entry;
   }
   return shapes;
 }
@@ -112,19 +116,44 @@ interface Dominio {
   gerado: Map<string, string>;
 }
 
+/** `features/<domínio>/paises/<cc>/dtos/` que existem, em ordem (G2). */
+function paisDtoDirs(dominioDir: string): Array<{ cc: string; dir: string }> {
+  const paises = path.join(dominioDir, 'paises');
+  if (!fs.existsSync(paises)) return [];
+  return fs
+    .readdirSync(paises, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && fs.existsSync(path.join(paises, e.name, 'dtos')))
+    .map((e) => ({ cc: e.name, dir: path.join(paises, e.name, 'dtos') }))
+    .sort((a, b) => a.cc.localeCompare(b.cc));
+}
+
+/** Todo `.gen.ts` sob `dir`, recursivo, como caminho relativo a `dir` com `/`. */
+function listGen(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (e.isDirectory()) return listGen(path.join(dir, e.name)).map((r) => `${e.name}/${r}`);
+    return e.name.endsWith('.gen.ts') ? [e.name] : [];
+  });
+}
+
 // Coleta em escopo de módulo: o `it.each` precisa da lista de arquivos no momento da coleta
 // dos testes — e é o nome do teste que carrega o NOME DO ARQUIVO divergente (a primeira versão
 // embrulhava o shape em `{ [file]: … }` e o diff do Jest ELIDIA a chave igual dos dois lados:
 // vermelho sem endereço — medido na mordida, corrigido aqui).
 const dominios: Dominio[] = fs
   .readdirSync(FEATURES_DIR, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && fs.existsSync(path.join(FEATURES_DIR, d.name, 'dtos')))
+  .filter(
+    (d) =>
+      d.isDirectory() &&
+      (fs.existsSync(path.join(FEATURES_DIR, d.name, 'dtos')) || paisDtoDirs(path.join(FEATURES_DIR, d.name)).length > 0),
+  )
   .map((d) => d.name)
   .sort()
   .map((nome) => {
     const dtoDir = path.join(FEATURES_DIR, nome, 'dtos');
     const snapshotPath = path.join(dtoDir, '__tests__', '__dto-shapes__.json');
-    const atual = collectShapes(dtoDir);
+    const atual: ShapeMap = fs.existsSync(dtoDir) ? collectShapes(dtoDir) : {};
+    for (const { cc, dir } of paisDtoDirs(path.join(FEATURES_DIR, nome))) Object.assign(atual, collectShapes(dir, `paises/${cc}/`));
     const snapshotExiste = fs.existsSync(snapshotPath);
     const snapshot: ShapeMap = snapshotExiste ? (JSON.parse(fs.readFileSync(snapshotPath, 'utf8')) as ShapeMap) : {};
     const arquivos = [...new Set([...Object.keys(atual), ...Object.keys(snapshot)])].sort();
@@ -146,21 +175,17 @@ const dominios: Dominio[] = fs
   });
 
 const genFile = (d: Dominio, f: string) => path.join(d.genDir, f.replace(/\.ts$/, '.gen.ts'));
-/** Todo `.gen.ts` esperado em `my-app/types/contracts`, como caminho relativo `<domínio>/<arquivo>`. */
-const esperadosGlobais = new Set(
-  dominios.flatMap((d) => Object.keys(d.fonte).map((f) => `${d.nome}/${path.basename(genFile(d, f))}`)),
-);
+/** `.gen.ts` esperado do arquivo `f` (que pode ser `paises/<cc>/X.ts`), relativo à pasta do domínio, com `/`. */
+const genRel = (f: string) => f.replace(/\.ts$/, '.gen.ts');
+/** Todo `.gen.ts` esperado em `my-app/types/contracts`, como caminho relativo `<domínio>/[paises/<cc>/]<arquivo>`. */
+const esperadosGlobais = new Set(dominios.flatMap((d) => Object.keys(d.fonte).map((f) => `${d.nome}/${genRel(f)}`)));
+/** Só pastas de domínio: um `.gen.ts` solto na raiz de `contracts/` nunca foi gerado por aqui. */
 const genExistentes = (): string[] =>
   fs.existsSync(CONTRACTS_DIR)
     ? fs
         .readdirSync(CONTRACTS_DIR, { withFileTypes: true })
         .filter((e) => e.isDirectory())
-        .flatMap((e) =>
-          fs
-            .readdirSync(path.join(CONTRACTS_DIR, e.name))
-            .filter((g) => g.endsWith('.gen.ts'))
-            .map((g) => `${e.name}/${g}`),
-        )
+        .flatMap((e) => listGen(path.join(CONTRACTS_DIR, e.name)).map((g) => `${e.name}/${g}`))
     : [];
 
 beforeAll(() => {
@@ -175,8 +200,10 @@ for (const d of dominios) {
     beforeAll(async () => {
       for (const f of Object.keys(d.fonte)) d.gerado.set(f, await render(d.fonte[f]));
       if (!UPDATE) return;
-      fs.mkdirSync(d.genDir, { recursive: true });
-      for (const [f, txt] of d.gerado) fs.writeFileSync(genFile(d, f), txt);
+      for (const [f, txt] of d.gerado) {
+        fs.mkdirSync(path.dirname(genFile(d, f)), { recursive: true });
+        fs.writeFileSync(genFile(d, f), txt);
+      }
     });
 
     it('o snapshot comitado existe', () => {
@@ -197,10 +224,8 @@ for (const d of dominios) {
     });
 
     it(`não há .gen.ts órfão em my-app/types/contracts/${d.nome}`, () => {
-      const esperados = new Set(Object.keys(d.fonte).map((f) => path.basename(genFile(d, f))));
-      const orfaos = fs.existsSync(d.genDir)
-        ? fs.readdirSync(d.genDir).filter((g) => g.endsWith('.gen.ts') && !esperados.has(g))
-        : [];
+      const esperados = new Set(Object.keys(d.fonte).map(genRel));
+      const orfaos = listGen(d.genDir).filter((g) => !esperados.has(g));
       expect(orfaos).toEqual([]);
     });
 

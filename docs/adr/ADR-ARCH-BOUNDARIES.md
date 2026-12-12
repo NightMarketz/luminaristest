@@ -29,8 +29,10 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | B1 | motor `features/dynamicTables/**` não importa `accounting`, `accountingBinding`, `legalParameters`, `fx`, `sectorKits` (`AC-2.1-B1`) | **0** |
 | B7 | motor `features/dynamicTables/**` não importa `features/(chat\|analytics\|integration)/services/` — "o motor nunca chama o consumidor" (Contrato §2.1). Emenda 2026-10-20, BE-INCR-DT-NO-CONSUMER-CALLS (dono, chat, 19/10: opção (b), F5 → β). Baseline antes/depois: 2 → **0** (as duas arestas `DynamicTableService → KnowledgeGraphService/KpiCacheService` removidas no mesmo PR; nunca entraram no arquivo de known violations). Prova de que morde: import plantado em `DynamicTableService.ts` → `B7` exit 1 | **0** |
 | C1 | núcleo do razão (`PostingService`, `PeriodService`, `AuditService`, `ExerciseClosingService`, `ReconciliationService` e os repositórios do razão) só importa uma **lista fechada** (§1.2): fiscal e localização (`paises/**`, `TaxAssessment*`, `ILalurRepository`, `lib/ofx\|cnab\|sped\|ecf…`) entram por porta de `ports/LedgerPorts.ts`. Emenda 2026-11-24 (§1.2) | **0** (5 → 0 no PR) |
-| F1 | libs fiscais puras (`lib/{sped,ecf,ecfReal,nfe*,nfse*,mit,cnab,ofx,cnpj,cpf,referentialCatalog}.ts`) só leem `features/*/models/` — nada de service/repository/Prisma/HTTP | 0 |
-| X1 | `lib/` (exceto `factory.ts`) não importa lógica de feature (models permitidos) | 0 |
+| P1 | o centro (`features/<d>/` fora de `paises/`) não importa `features/*/paises/**`, salvo o escopo nomeado `LEGADO_BR` (ADR-PAIS-NA-BORDA §3.1). Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
+| P2 | `features/*/paises/<cc>/` não importa `features/*/paises/<outro>/`. Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
+| F1 | libs fiscais puras (`lib/{sped,ecf,ecfReal,nfe*,nfse*,mit,cnab,ofx,cnpj,cpf,referentialCatalog}.ts`) só leem `features/*/models/` e `features/*/paises/<cc>/models/` (G1, §1.3) — nada de service/repository/Prisma/HTTP | 0 |
+| X1 | `lib/` (exceto `factory.ts`) não importa lógica de feature (models permitidos, inclusive `paises/<cc>/models/`, §1.3) | 0 |
 | X2 | produção não importa teste | 0 |
 | X3 | sem ciclo de import (ciclo que passa por `lib/factory.ts` é isento) | 16 |
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
@@ -96,6 +98,38 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
      estender o `from` é emenda.
   3. A regra lê **import**, não texto: comentários e nomes de domínio brasileiros (NF-e na proveniência, "ECD/I350" no cabeçalho do encerramento) permanecem no núcleo, e a lógica que passou
      para a porta só é protegida contra regressão pelos testes (`ledgerPortsBr.test.ts`, `PostingService.test.ts`, as integrações), não pelo depcruise.
+
+### 1.3 Emenda 2026-12-12 — P1/P2, país na borda (ADR-PAIS-NA-BORDA §3)
+
+- **Decisão:** [`ADR-PAIS-NA-BORDA`](ADR-PAIS-NA-BORDA.md) R3 (F-PB-1 a, F-PBA-5 a; ratificados em 24/11,
+  [`D-2026-11-24-ADR-PAIS-NA-BORDA-FORKS`](../plano/decisoes/D-2026-11-24-ADR-PAIS-NA-BORDA-FORKS.md)). Executada pelo item 0 do PR-0 do
+  [`BE-INCR-EFICIENCIA-FISCAL-EMENDA-MONTADOR-UNICO`](../accounting/BE-INCR-EFICIENCIA-FISCAL-EMENDA-MONTADOR-UNICO-brief.md) (o 1º PR de código entre os
+  BRIEFs emendados, F-MU-13; `executa` de 21/11, "Vale também"). Cobertura: a exceção de 13/10 (§4), como a `B7` e a `D1`.
+- **Regras** (erro; import `type` conta; nascem em 0 e nunca entram no known-violations):
+  - `P1-center-not-country`: `from ^src/features/[^/]+/(?!paises/)` (fora testes e fora `LEGADO_BR`) → `to ^src/features/[^/]+/paises/`. Precisa do
+    país? Porta em `features/<d>/ports/` com adaptador em `paises/<cc>/`, ligados no `lib/factory.ts`.
+  - `P2-country-not-other-country`: `from ^src/features/[^/]+/paises/(<cc>)/` → `to ^src/features/[^/]+/paises/` fora de `paises/<cc>/` (o mesmo país em
+    outro domínio pode).
+  - `LEGADO_BR` (ADR §3.1, a tabela inteira menos o `formatoLinha`, que só entra no ramo (b) do F-PBA-7): em `features/accounting/`, os serviços
+    `SimplesApuracao`, `TaxSimulation`, `TaxAssessment`, `PisCofinsAssessment`, `IbsCbsAssessment`, `TaxAssessmentPeriodos`, `CompanyFiscalProfile`,
+    `FiscalDocumentEmission`, `FiscalDocumentLifecycle`, `FiscalProfile`, o `models/issCompetencia.ts` e a pasta `dfe/`. Conferido em 12/12 contra os write-sets
+    dos BRIEFs emendados: nenhum deles importa `paises/` hoje; cada entrada sai na fatia F5/F6 do ADR §5 que a mover.
+- **Ajustes de gate que a pasta exige (ADR §3, G1–G5):** **G1** `FEATURE_LOGIC` = `^src/features/[^/]+/(?!models/|paises/[^/]+/models/).+` (o modelo do país é
+  folha, como `models/`); **G2** `dtoShapeSnapshot.test.ts` também coleta `features/<d>/paises/<cc>/dtos/`, no JSON do domínio com a chave `paises/<cc>/<arquivo>`, e o
+  `.gen.ts` vai para `my-app/types/contracts/<d>/paises/<cc>/`; **G3** `atomicUntil.boundary.test.ts` também varre `features/<x>/paises/<cc>/services/`; **G4**
+  `scripts/classe-risco.mjs` já classifica `accounting/paises/**` (fiscal) e `dp/paises/**` (folha): sem mudança; **G5** `testMatch` do jest (`**/__tests__/**`),
+  `eslint.config.mjs` (`src/**/services/**`) e `scripts/paralelo.mjs` (sem regra por caminho de feature) já alcançam `features/*/paises/*/**`: sem mudança.
+- **Baseline antes/depois:** **11 → 11** ativas ignoradas (só `X3`), 11 obsoletas, medidas em 12/12 com a config da `main` e com a nova sobre o mesmo código
+  (o ADR §3 previa 27 → 27 em 24/11; o #1375 encolheu o arquivo depois). O G1 não mudou nenhuma contagem.
+- **Prova de que morde (12/12; saídas no corpo do PR):** (1) `paises/br/__sondaP1.ts` importado por `services/__sondaP1.ts` ⇒ exit 1,
+  `error P1-center-not-country`; (2) `paises/zz/__sondaP2.ts` importado por `paises/br/__sondaP2.ts` ⇒ exit 1, `error P2-country-not-other-country`;
+  (3) `lib/sped.ts` importando `paises/br/models/__sondaG1.ts` ⇒ exit 0 com a regra nova e exit 2 (`X1` e `F1`) com o `FEATURE_LOGIC` da `main`; (4) um DTO de sonda em
+  `accounting/paises/br/dtos/` reprova o snapshot ("ARQUIVO NOVO SEM SNAPSHOT") e, com `UPDATE_DTO_SNAPSHOT=1`, entra no JSON como `paises/br/SondaG2Dto.ts` e gera
+  `contracts/accounting/paises/br/SondaG2Dto.gen.ts`; (5) um serviço de sonda em `accounting/paises/br/services/` chamando `.postEntry(` sem cabeçalho reprova o G3; sem
+  plantio, `check:arch` exit 0. Plantios removidos.
+- **Pontos cegos declarados:** a regra lê import, não texto (nome brasileiro no centro, como `Componentes` ou `LinhaLegal`, não é pego); código do país fora de `features/`
+  (`src/lib/{sped,ecf,nfe…}`) não é borda nem centro para a P1 e segue pelas regras F1/X1; `LEGADO_BR` é exceção por caminho, e o que um arquivo dele importa de `paises/`
+  não é limitado.
 
 ## 2. Fronteiras aprovadas — my-app (`my-app/.dependency-cruiser.cjs`)
 
