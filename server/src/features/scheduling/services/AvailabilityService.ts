@@ -8,7 +8,7 @@
  */
 import type { UserContext } from '../../../lib/authUtils';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
-import { freeSlots, subtractIntervals, targetAvailabilityOf, type Interval, type ScheduleTarget } from '../models/availability';
+import { freeSlots, localDay, localMinuteToInstant, subtractIntervals, targetAvailabilityOf, type Interval, type ScheduleTarget } from '../models/availability';
 import { schedulingError } from '../models/errors';
 import { MAX_RANGE_DAYS, type AvailabilityQuery, type AvailabilityResponse, type FreeSlotsQuery, type FreeSlotsResponse } from '../dtos/availability';
 import type { ISchedulingRowRepository } from '../repositories/ISchedulingRowRepository';
@@ -55,8 +55,11 @@ export class AvailabilityService {
     const exceptions = schedules.length ? await this.rows.applicableExceptions(ownerUserId, target, unitId) : [];
     const timeZone = await this.rows.unitTimeZone(ownerUserId, unitId);
     const intervals = targetAvailabilityOf({ schedules, exceptions, unitId, timeZone, range });
-    // Sem turno não há início real: o `anchor` na época põe o passo do horário livre na grade (não sai nas faixas).
-    return intervals === null ? { unrestricted: true, intervals: [{ ...range, anchor: 0 }] } : { unrestricted: false, intervals };
+    if (intervals !== null) return { unrestricted: false, intervals };
+    // Sem turno não há início real: o `anchor` na meia-noite local do 1º dia da janela põe o passo do horário livre na
+    // grade da unidade (não sai nas faixas). Passo que não divide 1440 min recomeça a cada dia local a partir de `from`.
+    const anchor = localMinuteToInstant(localDay(range.start, timeZone), 0, timeZone);
+    return { unrestricted: true, intervals: [{ ...range, anchor }] };
   }
 
   /** Item 31 — as faixas disponíveis de um alvo na unidade. */

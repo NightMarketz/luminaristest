@@ -159,6 +159,32 @@ describe('item 32 — freeSlots', () => {
   });
 });
 
+describe('L-e10a — sem padrão: a grade é a hora local da unidade, não a época em UTC', () => {
+  const starts = async (tz: string, from: string, to: string, durationMinutes: number, stepMinutes: number) =>
+    (await svc({ unitTimeZone: async () => tz }).freeSlots(user, { unitId: 'u1', employeeId: 'e1', from, to, durationMinutes, stepMinutes })).slots.map((s) => s.startAt);
+
+  it('SP (−03:00), passo 120 (não divide 180): faixa 10:00–12:00 local tem 1 início, 10:00 local', async () => {
+    expect(await starts(SP, MON('10:00'), MON('12:00'), 120, 120)).toEqual(['2027-01-04T13:00:00.000Z']);
+  });
+
+  it('SP, passo 40: inícios em 09:20 e 10:00 locais (grade da meia-noite local), não 12:00Z+40k', async () => {
+    expect(await starts(SP, MON('09:00'), MON('11:00'), 40, 40)).toEqual(['2027-01-04T12:20:00.000Z', '2027-01-04T13:00:00.000Z']);
+  });
+
+  it('Asia/Kolkata (+05:30), passo 60: inícios em hora cheia local (04:30Z), não em hora cheia UTC', async () => {
+    expect(await starts('Asia/Kolkata', '2027-01-04T10:00:00+05:30', '2027-01-04T12:00:00+05:30', 60, 60)).toEqual([
+      '2027-01-04T04:30:00.000Z',
+      '2027-01-04T05:30:00.000Z',
+    ]);
+  });
+
+  it('a grade não depende do from pedido (mesmo dia, janelas diferentes)', async () => {
+    const a = await starts(SP, MON('09:00'), MON('11:00'), 40, 40);
+    const b = await starts(SP, MON('08:13'), MON('11:00'), 40, 40);
+    expect(b).toEqual(expect.arrayContaining(a));
+  });
+});
+
 describe('item 33 — contrato das queries', () => {
   const base = { unitId: 'u1', from: MON('09:00'), to: MON('10:00') };
   it('availability: exatamente um alvo, to depois de from, sem campo extra', () => {

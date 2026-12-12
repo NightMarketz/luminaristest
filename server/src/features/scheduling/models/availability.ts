@@ -12,7 +12,7 @@ import type { ExceptionRow, ScheduleRow, ScheduleWithShifts } from './rows';
 export interface Interval {
   start: number;
   end: number;
-  /** Início real do turno (ou da `EXTRA`), gravado só quando a faixa foi cortada e `start` deixou de ser ele. Sem turno: 0. */
+  /** Início real do turno (ou da `EXTRA`), gravado só quando a faixa foi cortada e `start` deixou de ser ele. Sem turno: a meia-noite local da unidade. */
   anchor?: number;
 }
 
