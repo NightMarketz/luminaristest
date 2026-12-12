@@ -210,7 +210,7 @@ describe('item 6 — teto do ISS, 6ª faixa, sublimite', () => {
 
   it('teto do ISS excedido na 6ª faixa (X14 PR-3): ISS = 5% e o excesso vai aos federais da 6ª, na proporção da repartição dela (art. 21 III "a")', () => {
     // RBT12 R$ 4,2 mi, Anexo III 2026: 6ª = 17,5714…%; ISS pela 5ª = 18,0086…% × 33,5% = 6,0329% → excesso 1,0329%.
-    const a = apurar(base('2026-06', { historico: historico('2026-06', 35_000_000), atividades: [servico(100_000)] }), LINHAS, CHAVE_B).atividades[0];
+    const a = apurar(base('2026-06', { historico: historico('2026-06', 35_000_000), atividades: [servico(100_000)] }), LINHAS).atividades[0];
     expect(a.faixa).toBe(6);
     // Total 236,04 (resíduo de −0,01 no IRPJ, o maior percentual — § 1º-B II).
     expect(a.tributos).toEqual({ ISS: 5_000, IRPJ: 6_511, CSLL: 2_791, COFINS: 2_982, PIS: 646, CPP: 5_674 });
@@ -220,9 +220,13 @@ describe('item 6 — teto do ISS, 6ª faixa, sublimite', () => {
 describe('trava de uso do rateio do excesso do ISS na 6ª faixa (opção b, F-196-1 b; PEDIDO-CONTADOR-2026-11-28 item 2)', () => {
   const entrada = (comp: string) => base(comp, { historico: historico(comp, 35_000_000), atividades: [servico(100_000)] });
 
-  it.each(['2026-06', '2027-06'])('chave desligada (padrão) + teto do ISS excedido na 6ª faixa (%s): falha fechado com SimplesRegraNaoRegulamentadaError', (comp) => {
-    expect(() => apurar(entrada(comp), LINHAS)).toThrow(SimplesRegraNaoRegulamentadaError);
-    expect(() => apurar(entrada(comp), LINHAS, { rateioExcessoIssSextaFaixaB: false })).toThrow(SimplesRegraNaoRegulamentadaError);
+  it('chave desligada (padrão) + teto do ISS excedido na 6ª faixa (2027+): falha fechado com SimplesRegraNaoRegulamentadaError', () => {
+    expect(() => apurar(entrada('2027-06'), LINHAS)).toThrow(SimplesRegraNaoRegulamentadaError);
+    expect(() => apurar(entrada('2027-06'), LINHAS, { rateioExcessoIssSextaFaixaB: false })).toThrow(SimplesRegraNaoRegulamentadaError);
+  });
+
+  it('até 2026 a trava não vale: regra regulamentada (Res. CGSN 140 art. 21 III "a"), calcula sem a chave', () => {
+    expect(() => apurar(entrada('2026-06'), LINHAS)).not.toThrow();
   });
 
   it('chave ligada: o resultado é o da opção (b), igual ao de antes da trava', () => {

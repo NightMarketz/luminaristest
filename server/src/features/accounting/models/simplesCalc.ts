@@ -412,7 +412,7 @@ export function apurar(entrada: ApuracaoInput, linhas: readonly LinhaLegal[], op
       throw new ParametroLegalAusenteError('SIMPLES_TETO_ISS', data, anexo);
     }
     if (iss && teto && cmp(iss, BP(teto.percentualBp)) > 0) {
-      if (faixa === 6 && !opcoes.rateioExcessoIssSextaFaixaB) {
+      if (faixa === 6 && teto.transfereAIbs && !opcoes.rateioExcessoIssSextaFaixaB) {
         throw new SimplesRegraNaoRegulamentadaError(
           `teto do ISS excedido na 6ª faixa do Anexo ${anexo}: o rateio do excesso (opção b, F-196-1) é regra assumida e está travado até a triagem da resposta do contador (PEDIDO-CONTADOR-2026-11-28-SIMPLES-ASSUMIDOS, item 2)`,
         );
