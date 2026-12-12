@@ -437,6 +437,31 @@
       "origem": "classe-risco"
     },
     {
+      "glob": "my-app/tsconfig.json",
+      "motivo": "configuração de gate: typecheck do my-app",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/tsconfig.vitest.json",
+      "motivo": "configuração de gate: typecheck dos testes do my-app",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/lib/factory.ts",
+      "motivo": "raiz de composição do server",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "server/src/features/dynamicTables/services/DynamicTableService.ts",
+      "motivo": "motor DynamicTable",
+      "origem": "classe-risco"
+    },
+    {
+      "glob": "my-app/types/contracts/**",
+      "motivo": "contrato gerado do FE",
+      "origem": "classe-risco"
+    },
+    {
       "glob": "server/src/middleware/*uth*",
       "motivo": "autenticação",
       "origem": "extra"
