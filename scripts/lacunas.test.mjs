@@ -1124,6 +1124,16 @@ test('dff4: classe gate exige --destrava humano ou externo; gate automático é 
   const reg = registro(dir, legado.id); delete reg.destrava;
   writeFileSync(join(dir, `${legado.id}.json`), JSON.stringify(reg));
   assert.match(triar(dir).find((x) => x.id === legado.id).destino, /sem --destrava: confira se não é gate automático/);
+  // A1: set de lacuna que JÁ é gate também valida e grava --destrava (o legado ganha o campo; "CI" é recusado)
+  assert.throws(() => mudar(legado.id, { estado: 'aberta', destino: 'dono: confere', classe: 'gate', destrava: 'CI' }, dir), /gate automático/);
+  assert.throws(() => mudar(legado.id, { estado: 'aberta', destino: 'dono: confere', classe: 'gate' }, dir), /--destrava/);
+  assert.equal(registro(dir, legado.id).destrava, undefined, 'recusa não grava');
+  assert.equal(mudar(legado.id, { estado: 'aberta', destino: 'dono: confere', classe: 'gate', destrava: 'contador' }, dir).destrava, 'contador');
+  assert.equal(registro(dir, legado.id).destrava, 'contador', 'gravado em disco');
+  assert.equal(mudar(legado.id, { estado: 'aberta', destino: 'dono: confere de novo', destrava: 'RFB: parecer' }, dir).destrava, 'RFB: parecer', 'sem --classe, em lacuna gate');
+  // --destrava em lacuna que não é gate é erro, não parâmetro ignorado
+  const naoGate = adicionar({ ...base, local: 'ng.ts:1' }, dir);
+  assert.throws(() => mudar(naoGate.id, { estado: 'aberta', destino: 'x', destrava: 'contador' }, dir), /--destrava só vale para classe gate/);
   assert.equal(validarDestrava('  dono: assinatura do runbook B-4 '), 'dono: assinatura do runbook B-4');
 });
 

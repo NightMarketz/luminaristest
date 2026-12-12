@@ -948,7 +948,9 @@ function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, di
         + ' (para regravar o destino de uma posse sua: set … --sessao "<a mesma sessão>")');
     }
   }
-  if (classe === 'gate' && l.classe !== 'gate') l.destrava = validarDestrava(destrava);
+  // `--destrava` nunca é ignorado: vale (e é validado) quando a lacuna é ou vira gate; em outra classe é erro.
+  if (destrava !== undefined && (classe ?? l.classe) !== 'gate') throw new Error('--destrava só vale para classe gate (a lacuna não é nem vira gate)');
+  if (destrava !== undefined || (classe === 'gate' && (l.classe !== 'gate' || !l.destrava))) l.destrava = validarDestrava(destrava);
   if (classe !== undefined) l.classe = classe;
   if (pr !== undefined && pr !== true) {
     const n = String(pr).replace(/^#/, '').trim();
