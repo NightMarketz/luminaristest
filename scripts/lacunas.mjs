@@ -262,6 +262,41 @@ function gravar(dir, l) {
   }
 }
 
+// Trava do registro (L-20261202-162830-8d63): `set`, `classificar`, `soltar`, `tipar`, `reescrever` e o `tomar` leem,
+// mudam e regravam o <id>.json; dois processos na mesma lacuna ao mesmo tempo perdiam a escrita de um deles. Quem muda
+// o registro cria `<id>.trava` com `wx`; quem chega depois espera e tenta de novo. Trava mais velha que `velhaMs` é de
+// processo que morreu e sai. O nome não termina em `.json` nem em `.posse`: versão antiga do script não a enxerga (e
+// também não a respeita: a cópia velha é o assunto do carimbo da caixa). Reentrante no mesmo processo.
+const travasDoProcesso = new Set();
+export function comTrava(dir, id, fn, { esperaMs = 10_000, velhaMs = 30_000 } = {}) {
+  const arquivo = join(dir, `${id}.trava`);
+  if (travasDoProcesso.has(arquivo)) return fn();
+  const fim = Date.now() + esperaMs;
+  for (;;) {
+    try { writeFileSync(arquivo, `${process.pid} ${new Date().toISOString()}`, { flag: 'wx' }); break; } catch (e) {
+      if (e.code === 'ENOENT') return fn();   // pasta que não existe: o próprio fn falha com a mensagem de sempre
+      if (e.code !== 'EEXIST' && e.code !== 'EPERM') throw e;
+      let idade = 0;
+      try { idade = Date.now() - statSync(arquivo).mtimeMs; } catch { continue; }   // acabou de ser solta
+      if (idade > velhaMs) { rmSync(arquivo, { force: true }); continue; }
+      if (Date.now() > fim) throw new Error(`trava do registro ${id} ocupada há ${Math.round(idade / 1000)} s (${arquivo}); rode de novo`);
+      dormir(5 + Math.floor(Math.random() * 10));
+    }
+  }
+  travasDoProcesso.add(arquivo);
+  try { return fn(); } finally {
+    travasDoProcesso.delete(arquivo);
+    rmSync(arquivo, { force: true });
+  }
+}
+// A função que muda o registro, já com a trava. `iDir` = posição do parâmetro `dir` (padrão: a caixa do repositório).
+function travado(fn, iDir) {
+  return (...args) => {
+    if (args[iDir] === undefined) args[iDir] = pasta();
+    return comTrava(args[iDir], args[0], () => fn(...args));
+  };
+}
+
 // ── Posse (M1) ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // Quem está com a lacuna é um campo próprio, `posse`, separado de `estado` (assim a correção sobre `em-pr` também tem
 // dono). A trava é o arquivo `<id>.<n>.posse`, criado com `wx` pelo `tomar`; o campo `posse` do registro é o espelho.
@@ -409,7 +444,7 @@ function devolver(l, p, rotulo, sufixo, dir, agora) {
 //   histórico, para a retomada contar como despacho);
 //   --correcao: a lacuna fica `em-pr` (correção sobre PR que já existe) e ganha dono.
 // Mesma sessão tomando de novo a posse viva que já é dela: devolve a posse, sem contar outro despacho.
-export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {}, dir = pasta(), agora = new Date()) {
+function tomarSemTrava(id, { ferramenta, rotina, sessao, correcao = false } = {}, dir = pasta(), agora = new Date()) {
   const modo = correcao ? 'correcao' : 'sessao';
   const minha = validarPosse({ ferramenta, rotina, sessao: typeof sessao === 'string' ? sessao.trim() : sessao,
     desde: agora.toISOString(), ate: new Date(+agora + PRAZO_POSSE_H * 3_600_000).toISOString(), modo });
@@ -474,10 +509,11 @@ export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {},
   }
   throw new Error(`tomar ${id}: a caixa não parou de mudar em 25 tentativas; rode de novo`);
 }
+export const tomar = travado(tomarSemTrava, 2);
 
 // Libera a posse (a sessão não abriu, ou terminou sem PR). Sem posse, não faz nada. Trava de `tomar` em andamento de
 // outro processo não é tocada.
-export function soltar(id, dir = pasta(), agora = new Date()) {
+function soltarSemTrava(id, dir = pasta(), agora = new Date()) {
   const l = ler(dir, id);
   const p = posseDe(l, dir, agora);
   if (p && l.estado === ESTADO_DO_MODO[p.modo] && (p.implicita || l.posse?.desde === p.desde)) {
@@ -489,6 +525,7 @@ export function soltar(id, dir = pasta(), agora = new Date()) {
   }
   return { l, solta: null };
 }
+export const soltar = travado(soltarSemTrava, 1);
 
 export function listar(dir = pasta(), { abertas = false } = {}) {
   let nomes = [];
@@ -706,8 +743,15 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), pr
     const p = (l.estado === 'em-sessao' || l.estado === 'em-pr' || mapa.has(l.id)) ? posseDe(l, dir, agora, mapa) : null;
     if (p?.viva && p.n !== undefined) vivas.set(l.id, p.n);
     if (!p || p.viva || mexidas.has(l.id) || (l.estado !== 'em-sessao' && l.estado !== 'em-pr')) continue;
-    r.devolvidas.push({ id: l.id, modo: p.modo, quem: quemDaPosse(p), desde: p.desde });
-    if (!simular) devolver(l, p, 'posse vencida', ' (sincronizar)', dir, agora);
+    // relê dentro da trava: entre a listagem e aqui, outro processo pode ter tomado ou movido a lacuna
+    const feita = simular || comTrava(dir, l.id, () => {
+      const atual = ler(dir, l.id);
+      const p2 = posseDe(atual, dir, agora);
+      if (!p2 || p2.viva || (atual.estado !== 'em-sessao' && atual.estado !== 'em-pr')) return false;
+      devolver(atual, p2, 'posse vencida', ' (sincronizar)', dir, agora);
+      return true;
+    });
+    if (feita) r.devolvidas.push({ id: l.id, modo: p.modo, quem: quemDaPosse(p), desde: p.desde });
   }
   // Trava que sobrou sem ser a posse de ninguém (tomar que morreu no meio, cópia antiga que moveu a lacuna): sai depois
   // do prazo. Antes disso fica: pode ser de um `tomar` em andamento.
@@ -866,7 +910,7 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
 // `classe`: fork ou gate respondido pelo dono volta à fila com a classe que a resposta definiu (defeito, feature…).
 // `em-sessao` não se marca mais por aqui (M2): quem abre sessão usa `tomar`, que decide a corrida. O `set` só regrava
 // o destino de uma posse viva que é de quem chama (`sessao` = a sessão da posse). Sair do estado da posse a encerra.
-export function mudar(id, { estado, destino, pr, classe, sessao }, dir = pasta(), agora = new Date()) {
+function mudarSemTrava(id, { estado, destino, pr, classe, sessao }, dir = pasta(), agora = new Date()) {
   if (!ESTADOS.includes(estado)) throw new Error(`estado inválido: ${estado} (use ${ESTADOS.join(' · ')})`);
   if (!destino || !String(destino).trim()) throw new Error('--destino é obrigatório (sessão, PR, pergunta ou motivo)');
   if (classe !== undefined && !CLASSES.includes(classe)) throw new Error(`classe inválida: ${classe} (use ${CLASSES.join(' · ')})`);
@@ -900,12 +944,13 @@ export function mudar(id, { estado, destino, pr, classe, sessao }, dir = pasta()
   if (largou) apagarTravas(dir, id);
   return l;
 }
+export const mudar = travado(mudarSemTrava, 2);
 
 // Matriz de lacuna já gravada (caixa legada, ou reclassificação): mescla os eixos dados sobre os que a lacuna tem e
 // valida o resultado inteiro. Não muda estado nem relógio das paradas, por isso vai a `classificacoes` e não ao
 // `historico`; cada entrada guarda o de → para só dos eixos que mudaram. O prazo da prioridade recomeça daqui.
 // Valor que não é da matriz (ex.: `gravidade: 'bug'` do rótulo único) é descartado na mescla: conta como sem matriz.
-export function classificar(id, campos, dir = pasta(), agora = new Date()) {
+function classificarSemTrava(id, campos, dir = pasta(), agora = new Date()) {
   const { motivo } = campos;
   if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que esta classificação)');
   const l = ler(dir, id);
@@ -930,6 +975,7 @@ export function classificar(id, campos, dir = pasta(), agora = new Date()) {
   gravar(dir, l);
   return l;
 }
+export const classificar = travado(classificarSemTrava, 2);
 
 // §7 Admissão: o maestro despacha só a meta e fork/gate (que vão ao dono). O resto `aberta` de G1–G4 é backlog, fora
 // do despacho, ordenado por P; o dono o revê por semana e promove com `classificar --admitir --motivo`. G5 vai de carona.
@@ -1242,7 +1288,7 @@ export function validarAchado(c) {
   return a;
 }
 
-export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(['rev-parse', '--show-toplevel'])) {
+function tiparSemTrava(id, campos, dir = pasta(), agora = new Date(), raiz = git(['rev-parse', '--show-toplevel'])) {
   const { motivo } = campos;
   if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que este tipo)');
   const a = validarAchado(campos);
@@ -1271,6 +1317,7 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   gravar(dir, l);
   return l;
 }
+export const tipar = travado(tiparSemTrava, 2);
 
 // Regra 0 (D-2026-11-27, dono 28/11 no 47cb): um achado = uma alegação. Divide em `<id>.a`, `<id>.b`… com o mesmo
 // estado, eixos, histórico e relógio do original (dividir não reinicia prazo) e `pai` = o original, que fica
@@ -1300,7 +1347,7 @@ export function dividir(id, partes, { motivo } = {}, dir = pasta(), agora = new 
 // RF-10 parcial, adiantado na onda 2 (§1b): parte do achado já saiu na `main`. O achado é reescrito para o que sobra,
 // mesmo id; o texto antigo e a parte que saiu, com a medida, ficam no histórico (entrada sem transição: não mexe no
 // relógio da parada). O tipo se refaz depois com `tipar`, contra o que sobra.
-export function reescrever(id, { oQue, resolvido } = {}, dir = pasta(), agora = new Date()) {
+function reescreverSemTrava(id, { oQue, resolvido } = {}, dir = pasta(), agora = new Date()) {
   if (!oQue || oQue === true || !String(oQue).trim()) throw new Error('--o-que é obrigatório (o que sobra do achado)');
   if (!resolvido || resolvido === true || !String(resolvido).trim()) throw new Error('--resolvido é obrigatório (o que já saiu e a medida: commit, PR, arquivo:linha)');
   const l = ler(dir, id);
@@ -1311,6 +1358,7 @@ export function reescrever(id, { oQue, resolvido } = {}, dir = pasta(), agora = 
   gravar(dir, l);
   return l;
 }
+export const reescrever = travado(reescreverSemTrava, 2);
 
 export function rotuloAchado(l) {
   const a = l.achado;

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, arquivosDoPrPorGh, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
+  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
@@ -1067,4 +1067,37 @@ test('cc5b: com-dono com PR de correção resolve quando o PR mergeia na main; c
   assert.deepEqual(r.resolvidas, [a.id]);
   assert.deepEqual(r.conferir.map((x) => x.id), [c.id], 'mergeado sem tocar o arquivo: conferir');
   assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['resolvida', 'com-dono', 'com-dono']);
+});
+
+test('8d63: mudar e classificar em dois processos na mesma lacuna não perdem escrita; trava velha não prende; a trava sai no fim', async () => {
+  const dir = nova();
+  const l = adicionar(base, dir);
+  const N = 15;
+  const lib = new URL('./lacunas.mjs', import.meta.url).href;
+  const corpo = (acao) => `import { mudar, classificar } from ${JSON.stringify(lib)};
+    const dir = ${JSON.stringify(dir)}, id = ${JSON.stringify(l.id)};
+    for (let i = 0; i < ${N}; i++) ${acao}`;
+  const rodar = (codigo) => new Promise((ok, falha) => {
+    const p = spawn(process.execPath, ['--input-type=module', '-e', codigo], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('exit', (c) => (c === 0 ? ok() : falha(new Error(`saiu com ${c}: ${err}`))));
+  });
+  await Promise.all([
+    rodar(corpo("mudar(id, { estado: 'aberta', destino: 'destino ' + i }, dir);")),
+    rodar(corpo("classificar(id, { motivo: 'motivo ' + i, exposicao: i % 2 ? 'E1' : 'E2' }, dir);")),
+  ]);
+  const r = registro(dir, l.id);
+  assert.equal(r.historico.length, 1 + N, 'toda entrada do mudar ficou');
+  assert.equal(r.classificacoes.length, N, 'toda classificação ficou');
+  assert.deepEqual(readdirSync(dir).filter((n) => n.endsWith('.trava')), [], 'nenhuma trava sobrou');
+  // trava de processo que morreu (mais velha que o limite) sai; trava viva de outro faz esperar e, no fim, falhar
+  const trava = join(dir, `${l.id}.trava`);
+  writeFileSync(trava, 'morto');
+  const velho = new Date(Date.now() - 60_000);
+  utimesSync(trava, velho, velho);
+  assert.equal(mudar(l.id, { estado: 'aberta', destino: 'depois da trava velha' }, dir).destino, 'depois da trava velha');
+  writeFileSync(trava, 'vivo');
+  assert.throws(() => comTrava(dir, l.id, () => 1, { esperaMs: 50 }), /trava do registro .* ocupada/);
+  assert.equal(comTrava(dir, l.id, () => comTrava(dir, l.id, () => 'reentrante'), { velhaMs: 0 }), 'reentrante');
 });
