@@ -3,6 +3,8 @@
  * unset, POSTs the payload as JSON when set, never propagates on fetch rejection / non-2xx
  * (collapses to a single logger.warn), and respects the short timeout (fake timers).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { deliverAlertWebhook, sendAlertWebhook, type AlertPayload } from '../alertWebhook';
 import { LogEntrySchema } from '../logEvents';
 
@@ -278,14 +280,14 @@ describe('deliverAlertWebhook', () => {
     expect(warned(logSpy)[0]).toMatchObject({ level: 'warn', event: 'alert.failed', errorMessage: 'ECONNREFUSED' });
   });
 
-  it("'failed' em resposta não-2xx — o endpoint recebeu mas não aceitou", async () => {
+  it("[falha:5xx] 'failed' em resposta não-2xx — o endpoint recebeu mas não aceitou", async () => {
     fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status: 503 } as Response);
     await expect(deliverAlertWebhook(payload())).resolves.toBe('failed');
     expect(logSpy).toHaveBeenCalledTimes(1);
     expect(warned(logSpy)[0]).toMatchObject({ event: 'alert.failed', errorMessage: 'alert webhook responded with status 503' });
   });
 
-  it("'failed' no timeout curto — nunca pendura quem aguarda", async () => {
+  it("[falha:timeout] 'failed' no timeout curto — nunca pendura quem aguarda", async () => {
     jest.useFakeTimers();
     fetchSpy = jest.spyOn(global, 'fetch').mockImplementation((_url, init) => {
       return new Promise((_resolve, reject) => {
@@ -305,5 +307,60 @@ describe('deliverAlertWebhook', () => {
     await expect(deliverAlertWebhook(circular as unknown as AlertPayload)).resolves.toBe('failed');
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(logSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Gravação em `__cassettes__/` (harness/gates/vcr-adapters.mjs): a resposta 2xx de um webhook é reproduzida de um arquivo, não
+ * montada à mão no teste, e cada falha de transporte ainda sem caso próprio acima ganha o seu, marcado no título.
+ */
+describe('deliverAlertWebhook — gravação e falha injetada', () => {
+  const ORIGINAL_URL = process.env.ALERT_WEBHOOK_URL;
+  const cassette = JSON.parse(readFileSync(join(__dirname, '__cassettes__', 'alertWebhook.slack-2xx.json'), 'utf8')) as {
+    request: { method: string; headers: Record<string, string> };
+    response: { status: number; headers: Record<string, string>; body: string };
+  };
+  let logSpy: jest.SpyInstance;
+  let fetchSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    process.env.ALERT_WEBHOOK_URL = 'https://alerts.example.com/hook';
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    logSpy.mockRestore();
+    fetchSpy?.mockRestore();
+    if (ORIGINAL_URL === undefined) delete process.env.ALERT_WEBHOOK_URL;
+    else process.env.ALERT_WEBHOOK_URL = ORIGINAL_URL;
+  });
+
+  it('resposta gravada (2xx): entrega, e o POST tem o método e o cabeçalho da requisição gravada', async () => {
+    fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(cassette.response.body, { status: cassette.response.status, headers: cassette.response.headers }));
+    await expect(deliverAlertWebhook(payload())).resolves.toBe('delivered');
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe(cassette.request.method);
+    expect(init.headers).toMatchObject(cassette.request.headers);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('[falha:truncada] corpo cortado depois do 2xx — o corpo nunca é lido, a entrega vale e nada é logado', async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(cassette.response.body.slice(0, 1)));
+        controller.error(new TypeError('terminated'));
+      },
+    });
+    fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response(body, { status: cassette.response.status }));
+    await expect(deliverAlertWebhook(payload())).resolves.toBe('delivered');
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('[falha:truncada] conexão cortada antes da resposta (fetch rejeita com `terminated`) — falha, uma linha `alert.failed`', async () => {
+    fetchSpy = jest.spyOn(global, 'fetch').mockRejectedValue(new TypeError('terminated'));
+    await expect(deliverAlertWebhook(payload())).resolves.toBe('failed');
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(warned(logSpy)[0]).toMatchObject({ event: 'alert.failed', errorName: 'TypeError', errorMessage: 'terminated' });
   });
 });

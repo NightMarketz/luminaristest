@@ -1,0 +1,12 @@
+{
+  "_proveniencia": "Resposta DOCUMENTADA do Incoming Webhook do Slack (200, text/plain, corpo \"ok\"); NAO foi gravada de um webhook real, que exigiria uma URL com segredo. Sem segredo, sem URL real.",
+  "request": {
+    "method": "POST",
+    "headers": { "Content-Type": "application/json" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "text/plain" },
+    "body": "ok"
+  }
+}
