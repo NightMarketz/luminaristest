@@ -80,10 +80,17 @@ do 6dfc (recusa mecânica por SO-DRENA com item velho na conta pararia a Linha s
   sem aviso.
 - **AC7 (1e2c).** Carimbo `18` e script na v17 → `set` e `tomar` saem com 1 e "RECUSADO cópia velha"; `list` e `add` seguem.
   Versão publicada 16 e script na v17 → o `set` roda e o carimbo não muda; versão publicada 17 → o carimbo vira 17.
-- **Não-funcional:** os 3 arquivos de teste da caixa (`node --test scripts/lacunas*.test.mjs`) verdes; o teste da trava roda
-  em menos de 20 s.
-- **Fora de escopo:** 6dfc e 83de (fork); mudar OPS-005, `maestro.md` ou a skill da fila; tocar `integration/harness` ou o
-  #1582 (o `limits.json` entra só pela leitura opcional do item 6); recusa nova no `tomar` além do item 7.
+- **Não funcional:** teste da trava (AC4) ≤ 20 s e `node --test scripts/lacunas*.test.mjs` com 0 falhas, medido no CI do
+  PR e localmente; trava com mais de 30 s não prende o registro — *Verificação:* `node --test` sobre `scripts/lacunas.test.mjs`
+  (regra 3 do `DOR-TEMPLATE.md`).
+
+## Fora de escopo
+
+- L-20261202-163405-6dfc (teto de 8 sessões/dia e SO-DRENA no `tomar`) e L-20261202-162826-83de (LOTE conta `aprovar-merge`
+  de PR já mergeado): fork de processo, vão à fila do dono; a execução espera a resposta.
+- Mudar OPS-005, `maestro.md` ou a skill da fila.
+- Tocar `integration/harness` ou o #1582 (o `limits.json` entra só pela leitura opcional do item 6).
+- Recusa nova no `tomar` além do item 7.
 
 ## Contratos
 
