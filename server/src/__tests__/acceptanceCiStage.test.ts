@@ -3,7 +3,7 @@
  * carrega `server/jest.config.js` e `.github/workflows/ci.yml` reais do disco para garantir:
  *   1. partição disjunta entre `unit`, `integration` e `acceptance` (sem execução duplicada);
  *   2. presença do job explícito `acceptance` no CI;
- *   3. acoplamento de `acceptance` em `server-coverage` (`COVERAGE_SHARDS: '8'`) e no agregador `server`.
+ *   3. acoplamento de `acceptance` em `server-coverage` (`COVERAGE_SHARDS: '8'` no `env:` do workflow) e no agregador `server`.
  */
 import { readFileSync } from 'fs';
 import path from 'path';
@@ -72,7 +72,10 @@ describe('estágio explícito de aceitação (Jest + CI)', () => {
 
     const coverageJob = jobBlock('server-coverage');
     expect(coverageJob).toMatch(/^\s+needs:\s*\[server-tests,\s*acceptance\]\s*$/m);
-    expect(coverageJob).toMatch(/^\s+COVERAGE_SHARDS:\s*'8'\s*$/m);
+    // Fonte única: COVERAGE_SHARDS vive no `env:` do workflow (lido por coverage-gate.js e diff-coverage.mjs);
+    // o job não pode redefini-lo, senão duas fontes divergem.
+    expect(ciYaml).toMatch(/^env:\r?\n(?:[ ]{2}.*\r?\n)*?[ ]{2}COVERAGE_SHARDS:\s*'8'\s*$/m);
+    expect(coverageJob).not.toMatch(/COVERAGE_SHARDS:/);
 
     const aggregatorJob = jobBlock('server');
     expect(aggregatorJob).toMatch(
