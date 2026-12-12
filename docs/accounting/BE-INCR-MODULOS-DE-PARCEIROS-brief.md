@@ -4,7 +4,7 @@
 - **PRE-ADR:** [`PRE-ADR-MODULOS-DE-PARCEIROS.md`](../adr/PRE-ADR-MODULOS-DE-PARCEIROS.md) — **Accepted** 12/12 (F-MP-1..14, §8)
 - **Decisão:** [`D-2026-12-12-MODULOS-DE-PARCEIROS.md`](../plano/decisoes/D-2026-12-12-MODULOS-DE-PARCEIROS.md) (MP-1..12; §4 respostas literais)
 - **Data:** 2026-12-12 · **Código medido em:** `main` `3674623ab` (11/12) · **Sessão:** `sessao-planejamento`, papel `planejador`
-- **Estado:** forks do PRE-ADR ratificados; forks F-MP-15..28 deste BRIEF **ratificados pelo dono em 12/12/2026** (§9, um a um); **F-MP-29 PENDENTE** (trava E0.1 e E7.2). Fase E5a (porta de entrada
+- **Estado:** forks do PRE-ADR ratificados; forks F-MP-15..28 deste BRIEF **ratificados pelo dono em 12/12/2026** (§9, um a um); F-MP-29 **(a)** também (núcleo todo incluso). Nenhum fork pendente. Fase E5a (porta de entrada
   do programa) acrescentada em 12/12 a pedido do dono ("Sim, acrescentar"), lacuna `L-20261212-160238-065a`. Fase E7
   (construção guiada do ERP: catálogo único para a IA, preço, consentimento, instalação tolerante, telas por função, guia
   contínuo, limite contábil; o caminho sem preset saiu pelo F-MP-28 a) acrescentada em 12/12 a pedido do dono ("Sim, acrescentar"), lacuna
@@ -328,10 +328,8 @@ tabela, tela, instalação ou cobrança por conta própria.
     = total do mês, e a pró-rata do 1º ciclo pela mesma função pura do item 47 (movida para `billing/domain/` no E6.1;
     até lá o E7.2 mostra só a base). O wizard mostra o resumo na confirmação e o guia em cada `ADD_PARTNER_MODULE`.
     Desligado por `WIZARD_PRICING_ENABLED=false` até o go-live (I8): com a flag desligada a rota responde 404
-    `FEATURE_DISABLED` e o FE não mostra preço. **Preço do módulo do núcleo: F-MP-29 PENDENTE** (a decisão MP-4 diz
-    "cada módulo é extra na base, cobrado como adicional"; este item e a forma de `QuoteResponse` descrevem só a opção
-    (a) do fork). O PR do E7.2 não abre antes da ratificação; com (b) ou (c) a cotação soma também linhas do núcleo e o
-    orçamento ≈7/400 do §5 é refeito.
+    `FEATURE_DISABLED` e o FE não mostra preço. **Módulo do núcleo é incluso no plano** (F-MP-29 a, dono, 12/12/2026):
+    a cotação soma só a base e os adicionais de parceiro.
 67. Catálogo único (E7.3): porta `ModuleCatalogPort` em `features/moduleCatalog/public/` junta o `MODULE_REGISTRY` (chave
     `core:<ModuleKey>`) e as versões de parceiro `LISTED` (chave `partner:<slug>@<semver>`) com o texto para a IA
     aprovado na revisão (F-MP-27); `GET /api/onboarding/catalog` serve os três modos do wizard. O `ModuleSuggester`
@@ -362,8 +360,8 @@ tabela, tela, instalação ou cobrança por conta própria.
 
 ### 4.E0 — Cobrança
 
-> Forma de `BillingPlan` e de `InvoiceLine` **provisória**: descreve a opção (a) do F-MP-29 (§9, PENDENTE). Com (b) ou
-> (c) entra preço de módulo do núcleo; o E0.1 só abre depois da ratificação.
+> Forma de `BillingPlan` e de `InvoiceLine` **definitiva**: F-MP-29 (a) ratificado (dono, 12/12/2026) — todo o núcleo é
+> incluso no plano padrão; só módulo de parceiro gera `ADDON`.
 
 ```prisma
 model BillingPlan { id String @id @default(cuid()); code String @unique; name String; priceCents BigInt
@@ -1013,7 +1011,7 @@ sem transação").
 - Nó de usuários e papéis do tenant (lacuna `L-20261212-202114-f7b2`) e E1.4 · antes de E7.6 · a etapa "Telas" grava
   telas cuja `persona` é papel de acesso (F-MP-24 b); sem o nó o PR não abre.
 - E0.3 · antes de E7.2 · a cotação lê o `BillingPlan`.
-- F-MP-29 ratificado · antes de E0.1 e E7.2 · define se módulo do núcleo é cobrado (forma de `BillingPlan` e `InvoiceLine`, §4.E0, e da `QuoteResponse`, §4.E7); sem a ratificação nenhum dos dois PRs abre.
+- F-MP-29 ratificado (a) em 12/12/2026: E0.1 e E7.2 abrem com o núcleo incluso no plano (sem preço por módulo do núcleo).
 - E3.2 e E5.4 · antes de E7.3 · o consentimento monta o `InstallDto` do item 28 e o catálogo lê versões `LISTED`.
 - E4.1 e E6.1 · antes de E7.4 · `PENDING_RUNTIME` lê o estado do contêiner e o `SubscriptionItem` nasce no `ACTIVE`.
 - E7.3 · antes de E7.4 · a instalação tolerante parte da seleção com consentimento.
@@ -1041,7 +1039,7 @@ sem transação").
 E0, E3, E4, E6 `opus-medio` (dinheiro com webhook e concorrência; escopo por campo; isolamento na mesma VPS; rateio e
 carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação e cobrança).
 
-## 9. Forks — RATIFICAÇÃO PENDENTE (deste BRIEF)
+## 9. Forks deste BRIEF — todos ratificados pelo dono em 12/12/2026
 
 ### F-MP-15 — Regra de preset que o dado existente viola (trava E2.2)
 - (a) Não aplica; devolve pendência no `SyncReport` com até 10 ids de amostra; reaplica quando o dado for corrigido.
@@ -1139,7 +1137,7 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
   apaga, só se resetar o sistema mesmo, modulo somente leitura ou fica com ele mesmo"). Módulo do núcleo tem dois
   estados: ativo ou somente leitura (telas e dados visíveis, escrita recusada, fora do guia e da cotação). Não há
   esconder nem apagar por módulo; o dado só sai pelo reset do sistema inteiro. Recusa com dependente ativo ou trava
-  contábil. Se o F-MP-29 cobrar módulo do núcleo, somente leitura encerra a cobrança no fim do ciclo.
+  contábil. Somente leitura não mexe na fatura: o núcleo é incluso no plano (F-MP-29 a).
 
 ### F-MP-26 — Quando o adicional começa a ser cobrado (trava E7.4)
 - (a) Na transição para `ACTIVE`; 72 h em `PENDING_RUNTIME` → aviso e "cancelar sem custo". (b) Desde a instalação,
@@ -1171,9 +1169,10 @@ carência). E1, E2, E5, E5a, E7 `sonnet-alto` (E7.4 `opus-medio`: compensação 
   fatura do ciclo seguinte. Sem repasse: núcleo não tem parceiro.
   (c) Pacote: o plano padrão inclui um conjunto fixo de módulos do núcleo (lista no plano); módulo do núcleo fora do
   pacote e módulo de parceiro são adicionais.
-- **Recomendação: (b)** — é a leitura literal de MP-4 e a única que não presume o que o dono não disse; (a) só vale com o
-  "sim" explícito de que MP-4 é só de parceiro. Custo de (b): o dono define o preço de cada módulo do núcleo antes do
-  E0.1, e a tabela de preços entra no escopo do E0. Grau: `inferido` (sem decisão do dono sobre preço do núcleo).
+- Recomendação da revisão: (b); do agente: (c), porque PES-0 e VEN-0 travados pela ponte contábil não podem ir para
+  somente leitura e prenderiam o cliente pagando.
+- **RATIFICADO (a) — núcleo todo incluso** — dono, 12/12/2026. MP-4 vale para módulo de parceiro: o plano padrão cobre
+  todos os módulos do `MODULE_REGISTRY`; só módulo de parceiro vira adicional. E0 e cotação (E7.2) como descritos.
 
 ### F-MP-28 — Pergunta fiscal no caminho sem preset (trava E7.5; reabre decisão do dono de 08/12)
 - (a) Mantém a decisão de 08/12: sem pergunta fiscal no caminho sem preset até existir motor fiscal geral; o item 64

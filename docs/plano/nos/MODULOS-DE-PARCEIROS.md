@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Módulos de parceiros certificados — cobrança da assinatura (Asaas/Stripe), telas declarativas, API /v1 com token de módulo, runtime isolado com autoheal, kit de parceiro e repasse por fatura paga"
 estado: "planned"
-estado_detalhe: "12/12: PRE-ADR Accepted (F-MP-1..14 ratificados por questionário; F-MP-7 = só PJ e F-MP-14 = mesma VPS, ambos contra a recomendação) e BRIEF escrito (docs/accounting/BE-INCR-MODULOS-DE-PARCEIROS-brief.md, fases E0..E7 + E5a, 70 itens); forks F-MP-15..28 do BRIEF ratificados em 12/12 (F-MP-24 = acesso por papel e F-MP-28 = mantém 08/12, contra a recomendação); F-MP-29 PENDENTE (travam E0, E2, E4, E5a, E6 e E7); sem 'executa', sem código · 12/12: fase E5a (porta de entrada do programa: candidatura, triagem, certificação, kit revogável, piloto) acrescentada a pedido do dono ('Sim, acrescentar'), lacuna L-20261212-160238-065a · 12/12: fase E7 (construção guiada do ERP: catálogo único para a IA, preço, consentimento, instalação tolerante, telas por função, guia contínuo, limite contábil, caminho sem preset) acrescentada a pedido do dono, lacuna L-20261212-160824-e190"
+estado_detalhe: "12/12: PRE-ADR Accepted (F-MP-1..14 ratificados por questionário; F-MP-7 = só PJ e F-MP-14 = mesma VPS, ambos contra a recomendação) e BRIEF escrito (docs/accounting/BE-INCR-MODULOS-DE-PARCEIROS-brief.md, fases E0..E7 + E5a, 70 itens); forks F-MP-15..28 do BRIEF ratificados em 12/12 (F-MP-24 = acesso por papel e F-MP-28 = mantém 08/12, contra a recomendação); F-MP-29 = núcleo todo incluso. Nenhum fork pendente; E7.6 depende do nó de usuários do tenant (lacuna L-20261212-202114-f7b2); sem 'executa', sem código · 12/12: fase E5a (porta de entrada do programa: candidatura, triagem, certificação, kit revogável, piloto) acrescentada a pedido do dono ('Sim, acrescentar'), lacuna L-20261212-160238-065a · 12/12: fase E7 (construção guiada do ERP: catálogo único para a IA, preço, consentimento, instalação tolerante, telas por função, guia contínuo, limite contábil, caminho sem preset) acrescentada a pedido do dono, lacuna L-20261212-160824-e190"
 depende_de: ["[[D-2026-12-12-MODULOS-DE-PARCEIROS]]", "[[BUILDER-VERTICAIS]]", "[[MODULE-BOUNDARIES]]?"]
 autorizacao: "dono, chat, 2026-12-12: decisões MP-1..12 e 'pode já desenhar' (PRE-ADR) · dono, questionário, 2026-12-12, na sessão de planejamento aberta pela sessão 'custom-systems-level': F-MP-1..14 ratificados e leitura do agente confirmada ('Confirmo as 5'); F-MP-9: '(a) Incremental E0..E6 (Recomendado)' — um nó, 'executa' por fase. Cobre o PRE-ADR, esta nota e o BRIEF (só docs); não é 'executa' de fase nenhuma"
 perfil_previsto: "opus-medio"
@@ -16,7 +16,7 @@ registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/
 ---
 # MODULOS-DE-PARCEIROS — Módulos de parceiros certificados
 
-**Estado:** `planned` — 12/12: PRE-ADR Accepted (F-MP-1..14 ratificados por questionário; F-MP-7 = só PJ e F-MP-14 = mesma VPS, ambos contra a recomendação) e BRIEF escrito (fases E0..E7 + E5a, 70 itens); forks F-MP-15..28 do BRIEF ratificados em 12/12 (F-MP-24 = acesso por papel e F-MP-28 = mantém 08/12, contra a recomendação); F-MP-29 PENDENTE (travam E0, E2, E4, E5a, E6 e E7); sem 'executa', sem código · 12/12: fase E5a (porta de entrada do programa: candidatura, triagem, certificação, kit revogável, piloto) acrescentada a pedido do dono ('Sim, acrescentar'), lacuna L-20261212-160238-065a  
+**Estado:** `planned` — 12/12: PRE-ADR Accepted (F-MP-1..14 ratificados por questionário; F-MP-7 = só PJ e F-MP-14 = mesma VPS, ambos contra a recomendação) e BRIEF escrito (fases E0..E7 + E5a, 70 itens); forks F-MP-15..28 do BRIEF ratificados em 12/12 (F-MP-24 = acesso por papel e F-MP-28 = mantém 08/12, contra a recomendação); F-MP-29 = núcleo todo incluso. Nenhum fork pendente; E7.6 depende do nó de usuários do tenant (lacuna L-20261212-202114-f7b2); sem 'executa', sem código · 12/12: fase E5a (porta de entrada do programa: candidatura, triagem, certificação, kit revogável, piloto) acrescentada a pedido do dono ('Sim, acrescentar'), lacuna L-20261212-160238-065a  
 **Autorização:** frontmatter. Cobre o PRE-ADR, esta nota e o BRIEF; código só com `executa` por fase (F-MP-9).  
 **Depende de:** [[D-2026-12-12-MODULOS-DE-PARCEIROS]], [[BUILDER-VERTICAIS]], [[MODULE-BOUNDARIES]] (pontilhada: as features novas nascem com `public/`)  
 **Relação com [[P5]]:** este nó concretiza a parte "API pública/webhooks" e o catálogo de módulos do P5; o marketplace de
@@ -43,7 +43,7 @@ internacional); o dev recebe percentual do adicional pago, líquido da taxa, dep
 
 | Fase | Entrega | Vale sem parceiro? | Forks que travam |
 |---|---|---|---|
-| E0 | Cobrança da assinatura base (fatura nossa, Asaas por interface) | Sim | F-MP-29 (E0.1) |
+| E0 | Cobrança da assinatura base (fatura nossa, Asaas por interface) | Sim | — (F-MP-29 a: núcleo incluso) |
 | E1 | Tela declarativa + catálogo de blocos + menu por registro; Kanban reescrito | Sim | — |
 | E2 | Rotas de estrutura de tabela + sync completo (F-BV-7) | Sim | F-MP-15 |
 | E3 | API `/v1`, token de módulo com escopos, eventos de saída | Parcial | — |

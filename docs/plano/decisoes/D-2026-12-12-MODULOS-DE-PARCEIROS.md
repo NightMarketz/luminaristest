@@ -42,6 +42,8 @@ admitir **dev certificado**, que submete e é avaliado pela Luminaris. O resto d
 - **MP-12:** "tela agnóstica" = tela **declarativa** (especificação de blocos ligada a tabelas), renderizada pelo front do
   Luminaris. O código do dev não roda no navegador do assinante e não recebe dado que a tela não pediu.
 - **MP-4 × MP-5:** o percentual incide sobre o **valor do adicional** daquele módulo, não sobre a mensalidade base.
+- **MP-4, alcance (dono, 12/12/2026, F-MP-29 a do BRIEF):** "cada módulo" é **módulo de parceiro**; todo o núcleo
+  (`MODULE_REGISTRY`) é incluso no plano padrão.
 - **MP-11:** a modalidade fiscal do repasse foi pesquisada (dossiê `pesquisas-legais/repasse-dev-modulo-parceiro/`) e
   decidida no F-MP-7 (§4: só PJ); o contrato de cessão e os termos de responsabilidade por dado pessoal (MP-12) são insumo
   externo.
