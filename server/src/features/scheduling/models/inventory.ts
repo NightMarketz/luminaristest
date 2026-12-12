@@ -32,25 +32,28 @@ export function hasWorkSchedule(ws: unknown): boolean {
   return DAYS.some((d) => hasHours((ws as Record<string, Record<string, unknown> | undefined>)[d]));
 }
 
-export function inventoryOf(employees: InventoryRow[], appointments: InventoryRow[]): InventoryCounts {
-  let employeesWithWorkSchedule = 0;
-  let inactiveDaysWithHours = 0;
-  let employeesWithScheduleWithoutUnit = 0;
+type Span = { unit: string; start: number; end: number };
+
+function scheduleCounts(employees: InventoryRow[]) {
+  let withWorkSchedule = 0;
+  let inactiveWithHours = 0;
+  let withoutUnit = 0;
   for (const e of employees) {
     const ws = e.data.workSchedule;
     if (!hasWorkSchedule(ws)) continue;
-    employeesWithWorkSchedule++;
+    withWorkSchedule++;
     for (const d of DAYS) {
       const day = (ws as Record<string, Record<string, unknown> | undefined>)[d];
-      if (day && day.active === false && hasHours(day)) inactiveDaysWithHours++;
+      if (day && day.active === false && hasHours(day)) inactiveWithHours++;
     }
-    if (String(e.data.unitId ?? '').trim() === '') employeesWithScheduleWithoutUnit++;
+    if (String(e.data.unitId ?? '').trim() === '') withoutUnit++;
   }
+  return { withWorkSchedule, inactiveWithHours, withoutUnit };
+}
 
-  const live = appointments.filter((a) => String(a.data.status ?? 'Scheduled') === 'Scheduled');
-  const appointmentsWithoutProfessional = appointments.filter((a) => String(a.data.responsibleEmployeeId ?? '').trim() === '').length;
-  let crossUnitOverlappingPairs = 0;
-  const byPerson = new Map<string, Array<{ unit: string; start: number; end: number }>>();
+/** Agendamentos vivos agrupados por profissional (sem profissional ou com data ilegível ficam de fora). */
+function spansByPerson(live: InventoryRow[]): Map<string, Span[]> {
+  const byPerson = new Map<string, Span[]>();
   for (const a of live) {
     const p = String(a.data.responsibleEmployeeId ?? '').trim();
     const start = Date.parse(String(a.data.startAt ?? ''));
@@ -60,14 +63,32 @@ export function inventoryOf(employees: InventoryRow[], appointments: InventoryRo
     list.push({ unit: String(a.data.unitId ?? ''), start, end });
     byPerson.set(p, list);
   }
+  return byPerson;
+}
+
+function crossUnitPairs(byPerson: Map<string, Span[]>): number {
+  let pairs = 0;
   for (const list of byPerson.values()) {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const x = list[i];
         const y = list[j];
-        if (x.unit !== y.unit && x.start < y.end && y.start < x.end) crossUnitOverlappingPairs++;
+        if (x.unit !== y.unit && x.start < y.end && y.start < x.end) pairs++;
       }
     }
   }
-  return { employeesWithWorkSchedule, inactiveDaysWithHours, employeesWithScheduleWithoutUnit, crossUnitOverlappingPairs, appointmentsWithoutProfessional };
+  return pairs;
+}
+
+export function inventoryOf(employees: InventoryRow[], appointments: InventoryRow[]): InventoryCounts {
+  const { withWorkSchedule, inactiveWithHours, withoutUnit } = scheduleCounts(employees);
+  const live = appointments.filter((a) => String(a.data.status ?? 'Scheduled') === 'Scheduled');
+  const appointmentsWithoutProfessional = appointments.filter((a) => String(a.data.responsibleEmployeeId ?? '').trim() === '').length;
+  return {
+    employeesWithWorkSchedule: withWorkSchedule,
+    inactiveDaysWithHours: inactiveWithHours,
+    employeesWithScheduleWithoutUnit: withoutUnit,
+    crossUnitOverlappingPairs: crossUnitPairs(spansByPerson(live)),
+    appointmentsWithoutProfessional,
+  };
 }

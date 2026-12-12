@@ -5,6 +5,8 @@
  * cai no `fallback` que o chamador passa; o plugin (que não recebe injeção nem importa `paises/`) passa o fuso do
  * processo, que é o que a agenda usava antes desta escala.
  */
+import { processTzEnv } from '@/config/env';
+
 let supported: Set<string> | null = null;
 
 export function isSupportedTimeZone(tz: string): boolean {
@@ -18,7 +20,7 @@ export function isSupportedTimeZone(tz: string): boolean {
  * que o jest isola por arquivo (item 30: regressão em `TZ=UTC` e `TZ=America/Sao_Paulo` no mesmo processo).
  */
 export function processTimeZone(): string {
-  const tz = process.env.TZ;
+  const tz = processTzEnv();
   // `UTC` não está em `Intl.supportedValuesOf` (que lista só as zonas canônicas), mas é fuso válido do processo.
   return tz && (tz === 'UTC' || isSupportedTimeZone(tz)) ? tz : Intl.DateTimeFormat().resolvedOptions().timeZone;
 }

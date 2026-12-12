@@ -176,3 +176,5 @@ export const allowedOrigin = (): string => process.env.ALLOWED_ORIGIN || 'http:/
 export const releaseTag = (): string => process.env.APP_RELEASE || process.env.RELEASE_TAG || 'dev';
 /** Arquivo do índice vetorial conferido pelo readiness; ausente = não configurado. */
 export const vectorDbPath = (): string | undefined => process.env.VECTOR_DB_PATH;
+/** Fuso do processo (`TZ`); ausente = não configurado. Relido a cada chamada: testes trocam o fuso em runtime. */
+export const processTzEnv = (): string | undefined => process.env.TZ;
