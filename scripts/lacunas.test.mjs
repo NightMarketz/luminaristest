@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, validarDestrava, impressaoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
+  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, validarDestrava, impressaoDe, carimboDaCaixa, carimbar, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
@@ -1155,4 +1155,36 @@ test('23fa: cópia global na mesma VERSAO e com conteúdo diferente avisa (sem f
   writeFileSync(join(copia, 'lacunas.mjs'), 'export const VERSAO = 1;\n');
   writeFileSync(join(copia, 'limits.json'), '{"despachos_max":3}');
   assert.equal(impressaoDe(join(copia, 'lacunas.mjs')), com3, 'cópia com o mesmo limits.json tem a mesma impressão');
+});
+
+test('1e2c: carimbo da caixa — script atrás dele não toma nem muda estado; só versão publicada carimba; ler e add seguem', () => {
+  const dir = nova();
+  const tools = nova();
+  const id = adicionar(base, dir).id;
+  const rodar = (publicada, ...args) => spawnSync('node', [script, ...args], { encoding: 'utf8',
+    env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools, LACUNAS_VERSAO_PUBLICADA: String(publicada) } });
+  const TOMAR = ['--ferramenta', 'desktop', '--rotina', 'maestro', '--sessao', 's'];
+  // branch à frente da main: roda, mas não carimba
+  assert.equal(rodar(VERSAO - 1, 'set', id, '--estado', 'aberta', '--destino', 'nota').status, 0);
+  assert.equal(carimboDaCaixa(dir), 0);
+  // versão publicada: carimba
+  assert.equal(rodar(VERSAO, 'tomar', id, ...TOMAR).status, 0);
+  assert.equal(carimboDaCaixa(dir), VERSAO);
+  assert.equal(rodar(VERSAO, 'soltar', id).status, 0);
+  // caixa já escrita por uma versão mais nova: tomar e set recusam sem gravar; o resto segue
+  writeFileSync(join(dir, '_versao'), String(VERSAO + 1));
+  const antes = readFileSync(join(dir, `${id}.json`), 'utf8');
+  for (const args of [['tomar', id, ...TOMAR], ['set', id, '--estado', 'com-dono', '--destino', 'x']]) {
+    const r = rodar(VERSAO + 1, ...args);
+    assert.deepEqual([r.status, r.stdout], [1, ''], args[0]);
+    assert.match(r.stderr, new RegExp(`^RECUSADO cópia velha: a caixa .* já foi escrita pela v${VERSAO + 1} e este script está na v${VERSAO} — \`${args[0]}\``));
+  }
+  assert.equal(readFileSync(join(dir, `${id}.json`), 'utf8'), antes, 'a recusa não grava');
+  for (const args of [['list'], ['show', id], ['pulso'], [...ADD, '--local', 'c1e2c.ts:1']]) assert.equal(rodar(VERSAO + 1, ...args).status, 0, args[0]);
+  // o carimbo nunca desce
+  assert.equal(carimbar(dir, VERSAO), false);
+  assert.equal(carimboDaCaixa(dir), VERSAO + 1);
+  // carimbo ilegível conta como ausente
+  writeFileSync(join(dir, '_versao'), 'lixo');
+  assert.equal(carimboDaCaixa(dir), 0);
 });

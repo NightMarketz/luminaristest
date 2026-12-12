@@ -16,6 +16,8 @@
 // enquanto a cópia global estiver atrás, todo comando rodado daqui avisa no stderr — e também quando ela está na mesma
 // VERSAO com conteúdo diferente (alguém mudou sem subir). No sentido inverso (este script atrás da cópia global, isto é, worktree
 // desatualizada), `tomar` e `set` são recusados (sai com 1, "RECUSADO cópia velha: …"); ler, `add` e `soltar` seguem.
+// O mesmo vale para script atrás do carimbo `<caixa>/_versao` (a maior VERSAO publicada em origin/main que já rodou
+// `tomar` ou `set` nesta caixa), que não depende da cópia global.
 // $LACUNAS_TOOLS_DIR troca a pasta da cópia (teste).
 //
 // Uso:
@@ -1456,6 +1458,43 @@ function recusarCopiaVelha(cmd) {
   }
 }
 
+// Carimbo da caixa (L-20261202-162829-1e2c): a recusa acima depende da cópia global, que só anda quando o dono roda
+// `instalar`. O carimbo `<caixa>/_versao` guarda a maior VERSAO publicada que já escreveu nela: `tomar` e `set` de
+// script atrás dele são recusados, com ou sem cópia global. Só carimba script cuja VERSAO já está em origin/main
+// (publicada): branch em desenvolvimento, à frente da main, não trava a caixa com versão que pode nunca mergear.
+// Versão anterior à 17 não lê o carimbo (não há como consertar a cópia que já existe); a partir dela, toda cópia lê.
+// $LACUNAS_VERSAO_PUBLICADA troca a versão publicada (teste).
+const CARIMBO = '_versao';
+export function carimboDaCaixa(dir = pasta()) {
+  try {
+    const n = Number(readFileSync(join(dir, CARIMBO), 'utf8').trim());
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  } catch { return 0; }
+}
+
+export function recusarCaixaMaisNova(dir, cmd) {
+  const c = carimboDaCaixa(dir);
+  if (c > VERSAO) {
+    throw new Recusa(1, `RECUSADO cópia velha: a caixa (${dir}) já foi escrita pela v${c} e este script está na v${VERSAO} — \`${cmd}\``
+      + ' só roda na versão mais nova: atualize a worktree ou rode o script de uma worktree atual');
+  }
+}
+
+export function versaoPublicada() {
+  if (process.env.LACUNAS_VERSAO_PUBLICADA) return Number(process.env.LACUNAS_VERSAO_PUBLICADA) || 0;
+  return Number(/^export const VERSAO = (\d+);/m.exec(git(['show', 'origin/main:scripts/lacunas.mjs']))?.[1] ?? 0);
+}
+
+// Grava VERSAO no carimbo se ela já foi publicada e é maior que o carimbo. Devolve se gravou.
+export function carimbar(dir, publicada = versaoPublicada()) {
+  if (VERSAO > publicada || carimboDaCaixa(dir) >= VERSAO) return false;
+  mkdirSync(dir, { recursive: true });
+  const tmp = join(dir, `${CARIMBO}.tmp-${process.pid}-${randomBytes(3).toString('hex')}`);
+  writeFileSync(tmp, String(VERSAO));
+  try { renameSync(tmp, join(dir, CARIMBO)); } catch { rmSync(tmp, { force: true }); return false; }
+  return true;
+}
+
 function flags(argv) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -1533,6 +1572,8 @@ function main() {
     console.log(JSON.stringify(visao(ler(pasta(), f._[0])), null, 2));
   } else if (cmd === 'set') {
     recusarCopiaVelha(cmd);
+    recusarCaixaMaisNova(pasta(), cmd);
+    carimbar(pasta());
     console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
     if (!f._[0]) {
@@ -1541,6 +1582,8 @@ function main() {
     }
     if (cmd === 'tomar') {
       recusarCopiaVelha(cmd);
+      recusarCaixaMaisNova(pasta(), cmd);
+      carimbar(pasta());
       const { posse } = tomar(f._[0], { ferramenta: f.ferramenta, rotina: f.rotina, sessao: f.sessao, correcao: !!f.correcao });
       console.log(`posse: ${f._[0]} · ${quemDaPosse(posse)} até ${posse.ate}`);
     } else {
