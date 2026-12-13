@@ -10,7 +10,7 @@
 - **Respeita:** `ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`, `PRE-ADR-BUILDER-VERTICAIS.md` (F-BV-1..7, com a
   emenda do F-BV-6), `ADR-MODULE-BOUNDARIES.md`, `.claude/skills/_ARCHITECTURE-CONTRACT.md §2.1`, trilho T10.
 - **Nó:** [`MODULOS-DE-PARCEIROS`](../plano/nos/MODULOS-DE-PARCEIROS.md) · BRIEF:
-  `BE-INCR-MODULOS-DE-PARCEIROS-brief.md` (fora deste PR, no #1583).
+  `BE-INCR-MODULOS-DE-PARCEIROS-brief.md` (fora deste PR; dividido em #1592 a #1597).
 
 ## TLDR
 
@@ -86,7 +86,7 @@ de módulo que falha.
 
 Fatura paga (webhook do provedor) → apuração por adicional → lançamento de repasse ao dev → pagamento no ciclo seguinte.
 Reembolso ou estorno da fatura depois do repasse: compensa no próximo (F-MP-6). A modalidade fiscal do pagamento ao dev
-vem da pesquisa `pesquisas-legais/repasse-dev-modulo-parceiro/` (F-MP-7).
+vem da pesquisa `repasse-dev-modulo-parceiro/`, fora do repo (F-MP-7).
 
 ## 4. Forks — RATIFICADOS em 12/12/2026 (respostas no §8; o texto abaixo é a proposta)
 
@@ -118,7 +118,7 @@ vem da pesquisa `pesquisas-legais/repasse-dev-modulo-parceiro/` (F-MP-7).
 - **Recomendação: (a) + carência curta** igual ao prazo de contestação do meio de pagamento.
 
 ### F-MP-7 — Modalidade fiscal do repasse
-- Dossiê `pesquisas-legais/repasse-dev-modulo-parceiro/relatorio.md` (12/12). Fork de lei: o dono decide.
+- Dossiê `repasse-dev-modulo-parceiro/relatorio.md`, fora do repo (12/12). Fork de lei: o dono decide.
 - (a) Aceitar dev **PF** (cessão de direitos autorais) e **PJ**; MEI fora (Anexo XI da Res. CGSN 140 sem CNAE 62.xx).
   Para a Luminaris, a PF não gera INSS patronal (Lei 8.212 art. 28 §9º "v"; Dec. 3.048 art. 214 §9º XXI; IN RFB 2.110
   art. 34 XX) e só retém IRRF progressivo; a PJ do regime regular dá crédito integral de CBS a partir de 2027 (LC 214
