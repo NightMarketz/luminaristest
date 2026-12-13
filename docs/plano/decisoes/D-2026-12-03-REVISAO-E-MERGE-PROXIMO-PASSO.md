@@ -9,6 +9,8 @@ atualizado: "2026-12-05"
 ---
 # D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §1 e §5: conflito sem regra deixa de sempre parar (a sessão resolve pelas fichas e o revisor confere, até 2 tentativas); revisão e correção rodam de hora em hora.
+
 **Estado:** `decided` no que as frases do §1 e a tabela do §3 dizem. **(escolha do Configurador)** marca o que o dono não
 respondeu e pode ajustar (§6). **(leitura do agente)** marca a forma que o agente deu à regra (§7). O dono confirma ou
 corrige ao aprovar o PR no lote. As perguntas do §8 foram respondidas pelo dono em 04/12/2026; o §8 registra as respostas

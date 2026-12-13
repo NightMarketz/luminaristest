@@ -9,6 +9,8 @@ atualizado: "2026-12-09"
 ---
 # D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §3: com o robô de merge ativo, a §3-B deixa de mergear, e o teto diário dele passa de 10 para 20. A §3-A continua.
+
 **Estado:** `decided` nas frases do dono citadas acima. Os pontos marcados **(leitura do agente)** são a forma que o agente
 deu à resposta; o dono os confirma ou corrige ao aprovar o PR no lote.
 

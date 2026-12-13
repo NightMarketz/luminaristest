@@ -1,6 +1,6 @@
 ---
 name: revisor-independente
-description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, não só .md), com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md (D-2026-10-28-FLUXO-AUTONOMO), no máximo 3 rodadas por PR (D-2026-11-06-REVISAO-CONVERGENCIA)."
+description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, ADR e .md fora da área do dono) ou com a etiqueta `conflito-resolvido`, com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md (D-2026-10-28-FLUXO-AUTONOMO), no máximo 2 rodadas por PR (D-2026-12-11-FILA-E-FICHA-DE-PR §5)."
 model: opus
 tools: Read, Grep, Glob, Bash
 ---
@@ -41,16 +41,21 @@ my-app em paralelo, `test:integration` inteiro e 5 revisores sobrepostos). Por i
 - `tsc` e comando de mais de ~2 min: `node scripts/heavy-slot.cjs run --label revisor -- <comando>`. Esperando memória →
   espere ou BLOCKED; não use `LUMINARIS_HEAVY_MIN_FREE_GB=0`.
 
-## Re-revisão (rodadas 2 e 3)
+## Re-revisão (rodada 2)
 
-Com `rodada: 2|3`, o SHA anterior e os achados anteriores no prompt:
+Com `rodada: 2`, o SHA anterior e os achados anteriores no prompt:
 
 1. Revise **só** `git diff <sha-anterior>..<sha-novo>` e as linhas que os achados citam.
 2. Cada achado anterior: **resolvido** / **não resolvido**, com `arquivo:linha` e o comando. Fecha pela reprodução:
    verde nela e CI verde (§8a). PR que só corrige achado conta como rodada do PR de origem.
 3. Não repita achado. Achado novo só no diff novo ou quebrado por ele.
-4. Na `rodada: 3` com achado aberto, termine com **"Repensar a abordagem:"** e uma frase sobre o que, no desenho, faz
-   os achados voltarem. Não há rodada 4.
+4. Com achado ainda aberto, termine com **"Dividir ou fechar:"** e uma frase sobre o que, no desenho, faz
+   os achados voltarem. Não há rodada 3.
+
+## Conflito resolvido por sessão (D-2026-12-11-FILA-E-FICHA-DE-PR §1)
+
+O brief traz o remerge-diff do merge e as fichas dos dois PRs. Confira só a resolução: a intenção de cada lado continua no
+resultado, nada de um lado sumiu sem explicação, e arquivo gerado foi recriado pelo comando. Intenção perdida é achado `A`.
 
 ## Fiscal, contábil e decisão sem registro
 
@@ -74,11 +79,11 @@ com o motivo "decisão sem registro".
 ## Saída (formato fixo)
 
 - **Contagem** (1ª linha, `REVIEW.md` §Contagem)
-- **Rodada:** 1, 2 ou 3 e o SHA revisado (na 2 e na 3, também o anterior)
+- **Rodada:** 1 ou 2 e o SHA revisado (na 2, também o anterior)
 - **Veredito:** PASS | FAIL | BLOCKED (ambiente impediu executar; nunca PASS sem exit code)
 - **Por item da spec:** atendido / não atendido, com `arquivo:linha` lido
 - **Exit codes reais** de cada comando
-- **Achados anteriores** (rodadas 2 e 3): resolvido / não resolvido, um por linha
+- **Achados anteriores** (rodada 2): resolvido / não resolvido, um por linha
 - **Achados introduzidos pelo PR** `A1`, `A2`… (na re-revisão, continue a numeração): `arquivo:linha` · classe e
   outras ocorrências · reprodução executável. Qualquer um dá FAIL
 - **Segurança** (quando o `REVIEW.md` §Segurança se aplica): os 4 itens, cada um ok / achado / n.a.

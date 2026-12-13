@@ -9,6 +9,8 @@ atualizado: "2026-11-06"
 ---
 # D-2026-11-06-REVISAO-CONVERGENCIA
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §5: o máximo passa de 3 para 2 rodadas; depois, dividir ou fechar.
+
 **Estado:** `decided`. Emenda a resposta 3 da [D-2026-10-28-FLUXO-AUTONOMO](D-2026-10-28-FLUXO-AUTONOMO.md) (revisor
 só no vermelho). Não cria revisor, gate nem rodada (regra ⛔ do CLAUDE.md): muda o formulário do agente
 `revisor-independente`, o jeito como a maestro o despacha e acrescenta o campo `revisor` ao `scripts/classe-risco.mjs`

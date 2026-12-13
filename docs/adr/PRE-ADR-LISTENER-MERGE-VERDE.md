@@ -1,5 +1,8 @@
 # PRE-ADR-LISTENER-MERGE-VERDE — Gatilho sem IA que enfileira PR verde na merge queue
 
+> **Emendado em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](../plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md) (§3 a §7): o robô passa a
+> mergear também PR vermelho com PASS e PR para `integration/*`, exige ficha, e o teto diário vai de 10 para 20.
+
 - **Data:** 2026-12-09
 - **Status:** **Accepted** em 2026-12-09, valendo a partir do merge do PR #1557. Os forks F-LMV-1..6 (§5) estão **ratificados** pelo dono (§5.1). A implementação (script, testes, workflow) está no mesmo PR, junto com a emenda de 09/12 de `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` e a frase de exceção do `CLAUDE.md` raiz.
 - **Autorização (passo 1 — a autorização cobre o item?):** dono, chat, 2026-12-09, duas frases: o desenho ("só o desenho",

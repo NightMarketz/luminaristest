@@ -9,6 +9,8 @@ atualizado: "2026-12-02"
 ---
 # D-2026-11-10-METODO-FABLE-5-2
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §4: ADR, contratos de API, `factory.ts`, `DynamicTableService.ts` e `scripts/lacunas*` saem do lote do dono e entram com PASS.
+
 **Estado:** `decided`. Emenda a [D-2026-10-28-FLUXO-AUTONOMO](D-2026-10-28-FLUXO-AUTONOMO.md) (resposta 2, merge) e
 absorve a [D-2026-11-10-FAIXA1-MERGE-LIVRE](D-2026-11-10-FAIXA1-MERGE-LIVRE.md). Não cria gate, rodada nem revisor
 (regra ⛔ do CLAUDE.md): tira etapas e muda a régua que já existe.

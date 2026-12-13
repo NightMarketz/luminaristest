@@ -136,6 +136,10 @@ suposição no código). Nada além da spec.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
+**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). Antes do primeiro comportamento, abra o PR em draft com commit vazio e a
+seção `## Ficha` preenchida a partir do BRIEF. O robô de
+merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
+
 **Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
 `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:

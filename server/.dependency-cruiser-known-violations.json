@@ -2773,20 +2773,6 @@
   {
     "type": "dependency",
     "from": "src/features/onboarding/services/SystemProvisioningService.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/onboarding/services/SystemProvisioningService.ts",
     "to": "src/features/accounting/models/obrigacoesPorRegime.ts",
     "unresolvedTo": "../../accounting/models/obrigacoesPorRegime",
     "dependencyTypes": [

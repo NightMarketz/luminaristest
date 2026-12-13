@@ -9,6 +9,8 @@ atualizado: "2026-11-10"
 ---
 # D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE
 
+> **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §2: `integration/*` vira exceção e pilha é proibida. A parte do GAP-MAP não muda.
+
 **Estado:** `decided`. **Emenda** a seção "Pilhas e tamanho de PR" do CLAUDE.md (dono, 08/11): troca a unidade de merge
 na `main` de "um PR por item" para "uma branch de integração por feature". Não cria gate, rodada nem revisor
 (regra ⛔ do CLAUDE.md).

@@ -1,4 +1,5 @@
-# Listener de merge do PR verde (sem IA). Texto de referência: docs/adr/PRE-ADR-LISTENER-MERGE-VERDE.md.
+# Executor único do merge (sem IA). Regra: docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md.
+# Desenho de origem: docs/adr/PRE-ADR-LISTENER-MERGE-VERDE.md.
 #
 # O job só roda com a variável de repositório MERGE_LISTENER_ON = 'true'. Com MERGE_LISTENER_DRY_RUN diferente de 'false' fica em
 # dry-run (decide e registra, sem rotular nem mergear). O dono ratificou os forks e mandou ligar as duas variáveis em
@@ -19,10 +20,12 @@ on:
 # O token do Actions só lê. Enfileirar e rotular usam a credencial própria (segredo MERGE_LISTENER_TOKEN): um merge
 # pedido com o GITHUB_TOKEN não dispara o CI do `merge_group` e o PR fica parado até o timeout da fila (visto no #1572
 # em 10/12/2026). Sem o segredo o job só avalia e registra (dry-run). A credencial é um token fine-grained só deste
-# repositório, com Contents e Pull requests em leitura e escrita.
+# repositório, com Contents e Pull requests em leitura e escrita e Commit statuses em leitura (o status `revisao`).
 permissions:
   contents: read
   pull-requests: read
+  statuses: read
+  checks: read
 
 # Uma execução por vez: duas leem o mesmo estado e duplicariam a contagem do dia. Não cancela a que está rodando.
 concurrency:
@@ -39,6 +42,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       MERGE_LISTENER_ON: ${{ vars.MERGE_LISTENER_ON }}
       MERGE_LISTENER_DRY_RUN: ${{ vars.MERGE_LISTENER_DRY_RUN }}
+      MERGE_LISTENER_FECHAR_PARADO: ${{ vars.MERGE_LISTENER_FECHAR_PARADO }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,7 +50,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Avaliar e enfileirar o verde
+      - name: Avaliar e mergear
         env:
           GH_TOKEN: ${{ secrets.MERGE_LISTENER_TOKEN || secrets.GITHUB_TOKEN }}
           MERGE_LISTENER_CREDENCIAL_PROPRIA: ${{ secrets.MERGE_LISTENER_TOKEN != '' }}
