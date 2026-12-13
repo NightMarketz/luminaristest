@@ -5,11 +5,23 @@ dominio: "plataforma"
 titulo: "Motor de leis da plataforma: a forma da regra legal também vira dado; reabre F-DP-5/F-PES-9 por pedido do dono (14/11)"
 estado: "decided"
 autorizacao: "dono, chat, 2026-11-14: \"Basta construir aqui tbm um motor em que vc encaixa as leis e pode modificar apenas as leis e o comportamento vai se modificando com mais facilidade\" + \"Acho que podemos abstrair e criar um motor de leis para o projeto todo, não?\" + \"Sim, reescreve\" (resposta a \"Reescrevo o BRIEF como motor de leis da plataforma, com nó próprio?\") — decide a direção e autoriza nó e BRIEF; não é 'executa' e não ratifica os forks F-ML-0..14"
-atualizado: "2026-11-14"
+atualizado: "2026-12-13"
+emendada_por: "[[D-2026-12-13-F-ML-0-VARIANTES-POR-VIGENCIA]]"
 ---
 # D-2026-11-14-MOTOR-DE-LEIS — motor de leis da plataforma (14/11/2026)
 
-**Estado:** `decided` quanto à **direção**; os forks de desenho (F-ML-0..14) seguem **RATIFICAÇÃO PENDENTE** no BRIEF
+> **Emendada em 13/12/2026** ([[D-2026-12-13-F-ML-0-VARIANTES-POR-VIGENCIA]]). O dono decidiu o F-ML-0 = **(b),
+> variantes de código por vigência** (*"(b) Versões por vigência"*). Efeitos sobre este registro:
+> - *"Modificar apenas as leis"* passa a significar **"a lei muda num lugar só, com data e prova de qual versão rodou"**.
+>   O meio deixa de ser dado publicado: é a função tipada nova, num PR, escolhida pela data de efeito.
+> - Os forks **F-ML-1..14 caem** (superados; registro no Anexo A do BRIEF). Não há motor, `LEI_REGRA` nem vocabulário por
+>   domínio.
+> - A reabertura do **F-DP-5 / F-PES-9** e do limite do BRIEF do F2 §0.1 (tabela abaixo) **cai junto**: os dois voltam a
+>   valer.
+> - O texto abaixo fica como registro do que foi decidido em 14/11.
+
+**Estado:** `decided` quanto à **direção** (emendada em 13/12, acima); os forks de desenho F-ML-1..14 estão **superados** e
+o F-ML-0 foi decidido em 13/12. Texto original de 14/11: os forks de desenho (F-ML-0..14) seguem **RATIFICAÇÃO PENDENTE** no BRIEF
 [`BE-INCR-LEGAL-REGRAS-brief.md`](../../accounting/BE-INCR-LEGAL-REGRAS-brief.md). **Autorização:** dono, chat, 14/11/2026
 (frontmatter). Nó: [[LEGAL-REGRAS]]. Contexto: [[LEGAL-PARAMS]], [[PES-4]], [[D-2026-11-06-DP-BRIEF-F2]],
 [[D-2026-11-14-DP-ESCOPO-LACUNAS-2]].

@@ -2,43 +2,55 @@
 id: "LEGAL-REGRAS"
 tipo: "plataforma"
 dominio: "plataforma"
-titulo: "Motor de leis da plataforma — a forma da regra legal como dado publicado com vigência (BE-INCR-LEGAL-REGRAS); continuação do LEGAL-PARAMS"
+titulo: "Regra legal com variantes de código por vigência (BE-INCR-LEGAL-REGRAS): a lei muda num lugar só, com data e prova de qual versão rodou; continuação do LEGAL-PARAMS"
 estado: "planned"
-estado_detalhe: "14/11: BRIEF escrito (27 itens ML-1..27 em PR-0..PR-5); forks F-ML-0..14 RATIFICAÇÃO PENDENTE; sem executa. 15/11: revisão independente incorporada — fork novo F-ML-0 (motor × variantes de código por vigência) suspende os itens e os demais forks até o dono decidir; recomendação revista: variantes agora, motor só se uma pessoa for publicar regra sem PR. Direção decidida pelo dono em 14/11 ([[D-2026-11-14-MOTOR-DE-LEIS]]): núcleo genérico + vocabulário por domínio; o DP (PES-4) é o primeiro domínio a adotar; cálculo fiscal que já roda só migra por gatilho (F-ML-11)"
-depende_de: ["[[LEGAL-PARAMS]]", "[[D-2026-11-14-MOTOR-DE-LEIS]]", "[[PES-4]]?"]
-autorizacao: "dono, chat, 2026-11-14: \"Acho que podemos abstrair e criar um motor de leis para o projeto todo, não?\" + \"Sim, reescreve\" (resposta a \"Reescrevo o BRIEF como motor de leis da plataforma, com nó próprio?\") — nó e BRIEF; não é executa e não ratifica os forks F-ML-0..14"
+estado_detalhe: "13/12: dono decidiu o F-ML-0 = (b), variantes por vigência ([[D-2026-12-13-F-ML-0-VARIANTES-POR-VIGENCIA]]); BRIEF reescrito (VG-1..16 em PR-0..PR-4); forks F-VIG-1..6 ratificados pelo dono em 13/12 (todos como recomendado); sem executa. F-ML-1..14 superados (Anexo A do BRIEF). Histórico: 14/11 BRIEF do motor de leis (ML-1..27); 15/11 revisão independente abriu o F-ML-0"
+depende_de: ["[[LEGAL-PARAMS]]", "[[D-2026-11-14-MOTOR-DE-LEIS]]", "[[D-2026-12-13-F-ML-0-VARIANTES-POR-VIGENCIA]]"]
+autorizacao: "dono, chat, 2026-12-13: \"(b) Versões por vigência\" (resposta ao F-ML-0) — reescrever BRIEF e nó; antes, dono, chat, 2026-11-14: \"Acho que podemos abstrair e criar um motor de leis para o projeto todo, não?\" + \"Sim, reescreve\" — nó e BRIEF; nenhuma das duas é executa; forks F-VIG-1..6 ratificados pelo dono em 13/12 (questionário da sessão que coordena)"
 ancora_sdd: "—"
-atualizado: "2026-11-14"
-write_set: ["server/src/features/legalParameters/**", "server/src/routes/legalParameters.ts", "server/src/routes/docs/legal-parameters.paths.ts", "server/src/controllers/legalParameterController.ts", "server/public/openapi.json", "server/.dependency-cruiser.cjs", "docs/adr/ADR-MOTOR-DE-LEIS.md", "docs/adr/ADR-ARCH-BOUNDARIES.md", "server/src/features/dp/models/folha/**", "server/prisma/data/legal_parameters_lei_regra_v1.sql"]
+atualizado: "2026-12-13"
+write_set: ["server/src/features/legalParameters/models/datedRule.ts", "server/src/features/legalParameters/models/__tests__/datedRule.test.ts", "docs/adr/ADR-PAIS-NA-BORDA.md", "server/src/features/accounting/models/simplesCalc.ts", "server/src/features/accounting/models/marcoLegal.ts", "server/src/features/accounting/services/SimplesApuracaoService.ts", "server/src/features/accounting/models/__tests__/rbt12WindowEquivalence.test.ts", "server/src/features/accounting/models/__tests__/fixtures/rbt12-window-golden.json", "server/src/features/dp/models/folha/salario.ts", "server/src/features/dp/models/folha/encargos.ts", "server/src/features/dp/models/folha/afastamento.ts", "server/src/features/dp/models/regrasFolha.ts", "server/src/features/dp/models/folha/__tests__/**", "server/src/features/accounting/services/TaxAssessmentRecalcService.ts"]
+registros: []
 prs: []
 ---
-# LEGAL-REGRAS — motor de leis da plataforma
+# LEGAL-REGRAS — regra legal com variantes de código por vigência
 
-**Estado:** `planned` — 14/11: BRIEF escrito (27 itens ML-1..27 em PR-0..PR-5); forks F-ML-0..14 RATIFICAÇÃO PENDENTE; sem executa. 15/11: revisão independente incorporada — fork novo F-ML-0 (motor × variantes de código por vigência) suspende os itens e os demais forks até o dono decidir; recomendação revista: variantes agora, motor só se uma pessoa for publicar regra sem PR. Direção decidida pelo dono em 14/11 ([[D-2026-11-14-MOTOR-DE-LEIS]]): núcleo genérico + vocabulário por domínio; o DP (PES-4) é o primeiro domínio a adotar; cálculo fiscal que já roda só migra por gatilho (F-ML-11)  
-**Autorização:** dono, chat, 14/11/2026 — *"Acho que podemos abstrair e criar um motor de leis para o projeto todo, não?"* + *"Sim, reescreve"*: nó e BRIEF. **Não** é `executa`.  
-**Depende de:** [[LEGAL-PARAMS]] ✅ (a tabela, o ciclo de publicação, as rotas e a fila de recálculo que hospedam a regra); [[D-2026-11-14-MOTOR-DE-LEIS]]. Condicional: o snapshot do F2 do [[PES-4]] (para o vocabulário `folha` e o PR-4 daqui).  
-**Desbloqueia:** as regras do F3 do [[PES-4]] como dado; a migração por gatilho de cálculo fiscal (cada uma com decisão própria).
+**Estado:** `planned` — 13/12: o dono decidiu o **F-ML-0 = (b)** ([[D-2026-12-13-F-ML-0-VARIANTES-POR-VIGENCIA]]). BRIEF
+reescrito: itens VG-1..16 em PR-0..PR-4; forks **F-VIG-1..6 ratificados (13/12/2026)**, todos como recomendado; sem `executa`. Os forks do motor
+(F-ML-1..14) estão superados e registrados no Anexo A do BRIEF.  
+**Autorização:** dono, chat, 13/12/2026 — *"(b) Versões por vigência"*: reescrever BRIEF e nó. Antes, 14/11 (nó e BRIEF do
+motor). **Não** é `executa`.  
+**Depende de:** [[LEGAL-PARAMS]] ✅ (`LegalParameter`, `MARCO_LEGAL`, fotografia); [[D-2026-11-14-MOTOR-DE-LEIS]] (direção,
+emendada em 13/12). Antes do PR-1: o PR #1578 (Simples, Res. CGSN 196).  
+**Desbloqueia:** a regra de forma do F3 do [[PES-4]] (licença e salário-paternidade, Lei 15.371) nascendo com data e
+prova; o fechamento da lacuna `L-20261114-214052-b25f` (janela do RBT12) no PR-1.
 
 ## O que é
 
-O [[LEGAL-PARAMS]] pôs os **números** de lei em tabela versionada. Este nó põe a **forma** da regra: uma árvore de
-expressão fechada (sem `eval`), publicada como linha `LEI_REGRA` de `LegalParameter`, com vigência, citação do artigo e
-exemplos que precisam passar para publicar. O núcleo é função pura e não conhece domínio; cada domínio registra o seu
-vocabulário de variáveis e monta o contexto.
+Um ajudante do centro (`defineDatedRule` / `pickByDate`, em `features/legalParameters/models/datedRule.ts`; "porVigencia"
+no plano) escolhe, pela data de efeito, qual função TypeScript tipada de uma regra legal roda, e devolve a proveniência:
+regra, variante, `fonte`, data da troca e as linhas de `LegalParameter` consultadas. A data da troca vem de `MARCO_LEGAL`
+(F-VIG-1, recomendado), nunca de literal em código. As variantes brasileiras moram na borda (ou no legado BR, até a fatia
+dele). Primeiro consumidor: a janela do RBT12 (LC 123 × LC 214).
 
-**Fronteiras (não se reabrem aqui):** não gera lançamento ([[R-motor-regras]]); não orquestra, sem DAG nem fila própria
-([[R-motor-dominio]]); não é motor de regra do usuário nem entra no motor DynamicTable; leiautes e serializers continuam
-código.
+**Fronteiras (não se reabrem aqui):** não gera lançamento ([[R-motor-regras]]); não orquestra, sem DAG nem fila
+([[R-motor-dominio]]); não interpreta regra publicada como dado; leiautes e serializers continuam código.
+
+**Gatilho para reabrir o motor (opção a):** quem publique regra sem PR (tela ou papel) **e** um conferente que não seja o
+autor. As duas coisas (BRIEF §0.1).
 
 ## Docs
 
-- [`BE-INCR-LEGAL-REGRAS-brief.md`](../../accounting/BE-INCR-LEGAL-REGRAS-brief.md) — 14/11: checklist, contratos, forks
-  F-ML-0..14 pendentes, insumos ausentes (processador da fila de recálculo não lido; 47 consumidores fiscais só localizados)
-- Decisão: [[D-2026-11-14-MOTOR-DE-LEIS]] (reabre F-DP-5 / F-PES-9 e o limite do BRIEF do F2 §0.1)
+- [`BE-INCR-LEGAL-REGRAS-brief.md`](../../accounting/BE-INCR-LEGAL-REGRAS-brief.md) — 13/12: reescrito para variantes por
+  vigência; contratos, DoR, forks F-VIG-1..6 ratificados em 13/12, Anexo A com o registro do motor (14–15/11)
+- Decisões: [[D-2026-12-13-F-ML-0-VARIANTES-POR-VIGENCIA]] (13/12); [[D-2026-11-14-MOTOR-DE-LEIS]] (14/11, emendada)
+- Revisão: `docs/adr/revisoes/REVIEW-pais-na-borda-e-motor-de-leis-2026-11-15.md` (alternativa A1)
 - Origem: `pesquisas-legais/dp-cobertura-100/COBERTURA-DP.md` e [[D-2026-11-14-DP-ESCOPO-LACUNAS-2]]
 
 ## Próximo
 
-Decidir o **F-ML-0** (BRIEF §0.2). Só se for (a), ratificar F-ML-0..14 (a recomendação de cada um está no BRIEF) e o `executa`. PR-0 a PR-2 não dependem do F2 do DP.
+Falta só o `executa` do dono (forks F-VIG-1..6 ratificados em 13/12). PR-0 não depende de nada; PR-1 espera o
+#1578; PR-2 independe do PR-1.
 
-**Publicação (24/11):** escrito em 14–15/11 na worktree `claude/personal-dept-coverage-c7fea7` e publicado em 24/11 sem mudar o conteúdo, só com esta nota. Os forks do país na borda (F-PB-1..9) foram ratificados em 24/11 (`docs/plano/decisoes/D-2026-11-24-FORKS-DA-CAIXA-E-PAIS-NA-BORDA.md`, PR #1331), e a regra reescrita está em `docs/adr/ADR-PAIS-NA-BORDA.md` (PR da sessão de planejamento de 24/11, branch `claude/adr-pais-na-borda-emendas`). Lacuna de origem: `L-20261124-032018-f96d`.
+**Publicação (24/11):** a versão de 14–15/11 foi escrita na worktree `claude/personal-dept-coverage-c7fea7` e publicada em
+24/11 sem mudar o conteúdo. Lacuna de origem: `L-20261124-032018-f96d`.
