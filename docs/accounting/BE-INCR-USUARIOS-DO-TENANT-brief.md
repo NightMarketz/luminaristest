@@ -13,13 +13,12 @@
 - **Item:** nó `USUARIOS-DO-TENANT` — um cliente com vários logins de funcionário, convite e aceite, papel por
   funcionário, policy por papel nas rotas e telas, trilha por pessoa, desligamento sem apagar histórico, dono vê tudo, e
   o papel como `persona` das telas (E7.6 de MODULOS-DE-PARCEIROS).
-- **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583,
-  sem merge): "a etapa 'Telas' sai do E7.1 para o E7.6, que só abre depois do nó de usuários de funcionário e papéis do
+- **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583, fechado sem merge em 13/12 e dividido em #1591..#1597: o F-MP-24 vive em `docs/accounting/modulos-de-parceiros/00-base.md` (#1592), o E7.6 em `docs/accounting/modulos-de-parceiros/e7.md` (#1597) e a decisão em `D-2026-12-12-MODULOS-DE-PARCEIROS` (#1591)): "a etapa 'Telas' sai do E7.1 para o E7.6, que só abre depois do nó de usuários de funcionário e papéis do
   tenant". Lacuna de origem `L-20261212-202114-f7b2` admitida na meta em 12/12 com esse motivo. **Cobre este BRIEF, o
   PRE-ADR e a nota (só docs). Não é `executa`**: cada fase pede `executa` próprio. Forks ratificados em 12/12/2026; o `executa` da UT-1 ainda não veio.
 - **Insumos:** PRE-ADR acima (fatos U1..U18); `PRE-ADR-ACCOUNTANT-GOVERNANCE.md` (precedente `AccountantAssignment`);
-  `ADR-INCR-APPROVAL-maker-checker.md` (SoD dinâmica); BRIEF de MODULOS-DE-PARCEIROS (`git show
-  origin/docs/modulos-de-parceiros:docs/accounting/BE-INCR-MODULOS-DE-PARCEIROS-brief.md`: item 63, §4.E1, F-MP-24);
+  `ADR-INCR-APPROVAL-maker-checker.md` (SoD dinâmica); BRIEF de MODULOS-DE-PARCEIROS (`docs/accounting/modulos-de-parceiros/e7.md`, #1597: item 63;
+  `00-base.md`, #1592: §F-MP-24; o #1583 original foi fechado sem merge em 13/12);
   `docs/plano/destino/IV-1-fases-da-plataforma.md:117-119`; código da §1.
 - **Nós vizinhos:** consome [[I6]] (resolver de unidade, `done`), [[GOV-CONTADOR]] (`resolveGovernance`, em andamento),
   [[FIX-AUTH-CONTA]] (`tokenVersion`); é consumido por MODULOS-DE-PARCEIROS E7.6 (`persona` → papel, com
@@ -31,7 +30,7 @@ Os fatos U1..U18 estão no PRE-ADR §2. Os que mudam o desenho:
 
 | # | Fato | Onde | O que muda |
 |---|---|---|---|
-| U3/U4 | `AccountingScope` já separa dono e ator; o resolver é o ponto único de 66 controllers | `AccountingScope.ts:14-34`; `AccountingScopeResolver.ts:58-90` | Contabilidade migra em 1 PR, não em 66 |
+| U3/U4 | `AccountingScope` já separa dono e ator; o resolver é o ponto único de 66 controllers | `AccountingScope.ts:14-34`; `AccountingScopeResolver.ts:39-65` | Contabilidade migra em 1 PR, não em 66 |
 | U5 | `AccountingPolicy` é placeholder `!!actorUserId`; SoD liga sozinha com dono ≠ ator | `AccountingPolicy.ts:15-40,284-289` | Capacidade entra na policy; SoD vira real para membro |
 | U8 | `auth.ts` nega por padrão e lê `tokenVersion` por requisição | `auth.ts:39-60,146-150` | Gate do membro no mesmo estilo; desligar = 401 imediato |
 | U9 | `ADMIN` é global; instalar módulo é só `ADMIN`; cadastro cria `USER` | `DynamicTablePolicy.ts:13-15,48-50`; `UserService.ts:68-71` | F-UT-7 (a) ratificado: instalar módulo segue só `ADMIN` |
@@ -133,8 +132,10 @@ que ficam só com o dono (UT-3.1).
     ausente = sistema.
 19. As 5 policies que recebem `AccountingScope` (U18) trocam o placeholder `!!scope.actorUserId` por
     `!!scope.actorUserId && can(scope.access, <capacidade>)`, método a método, pela tabela do item 20; configuração do
-    escopo (perfil fiscal, configurações do escopo, versão de política, credencial PSC, certificado, vínculo do contador,
-    reset, binding e kit) passa a `isOwner(scope)`. SoD (`enforcesSegregationOfDuties`) fica como está: liga sozinha.
+    escopo do **lado do dono** (perfil fiscal, configurações do escopo, **proposta** de versão de política
+    `canProposePolicyVersion`, credencial PSC, certificado, atribuir e encerrar o vínculo do contador, reset, binding e
+    kit) passa a `isOwner(scope)`. O que é do **contador** não muda: `canDecidePolicyVersion` e a leitura do contador
+    ativo em `canReadPolicyVersions` (`AccountingPolicy.ts:262-273`) seguem pelo `resolveGovernance` (item 18). SoD (`enforcesSegregationOfDuties`) fica como está: liga sozinha.
 20. Gate abre as famílias Prisma pela tabela abaixo (membro com **qualquer** capacidade da coluna entra; a policy decide
     o método):
 
@@ -609,7 +610,8 @@ MODULOS-DE-PARCEIROS). O que cada um trava:
 - **Achado — IA (teammates, chat, entrevista) para membro:** registrado na caixa.
 - **Achado — texto do item 61 do BRIEF de MODULOS-DE-PARCEIROS** ("ADMIN do tenant, mesma policy do `installModule`"):
   o código tem `ADMIN` global (U9). Resolvido pela ratificação do F-UT-7 (a): instalar módulo segue só `ADMIN`, e a
-  sessão de MODULOS-DE-PARCEIROS ajustou os itens 61–63 do PR #1583 ("só a Luminaris confirma").
+  sessão de MODULOS-DE-PARCEIROS ajustou os itens 61–63 (hoje em `docs/accounting/modulos-de-parceiros/e7.md`, #1597; o #1583
+  foi fechado e dividido) ("só a Luminaris confirma").
 
 ## 12. Write-set
 

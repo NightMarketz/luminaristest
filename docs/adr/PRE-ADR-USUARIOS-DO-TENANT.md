@@ -4,8 +4,7 @@
 - **Status:** **Proposed — forks ratificados** (dono, questionário na sessão de MODULOS-DE-PARCEIROS, 12/12/2026; §4).
   F-UT-6 ratificado fora das opções listadas e F-UT-7 contra a recomendação (§4). Sem código. **O "executa" da UT-1
   ainda não foi dado**: cada fase pede o seu.
-- **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583,
-  ainda sem merge): "tela por função" é controle de acesso, e o E7.6 só abre depois de um nó de usuários de funcionário e
+- **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583, fechado sem merge em 13/12 e dividido em #1591..#1597: o F-MP-24 vive em `docs/accounting/modulos-de-parceiros/00-base.md` (#1592), o E7.6 em `docs/accounting/modulos-de-parceiros/e7.md` (#1597) e a decisão em `D-2026-12-12-MODULOS-DE-PARCEIROS` (#1591)): "tela por função" é controle de acesso, e o E7.6 só abre depois de um nó de usuários de funcionário e
   papéis do tenant. Lacuna de origem `L-20261212-202114-f7b2` (feature, admitida na meta em 12/12 com esse motivo).
   Planejamento despachado pela sessão de planejamento de MODULOS-DE-PARCEIROS. Cobre este PRE-ADR, a nota do nó e o
   BRIEF (só docs). **Não é "executa".**
@@ -43,7 +42,7 @@ rotas e telas; trilha "quem fez o quê" por pessoa; desligar o funcionário sem 
 | U1 | `enum Role { USER, ADMIN, PLATFORM_ADMIN }`, papel no `User` (por conta) | `server/prisma/schema.prisma:228-233`, `:23` |
 | U2 | 146 models; 114 têm coluna `userId`; a chave é o dono ("scope owner (AccountingScope.ownerUserId)") | `schema.prisma` (awk por model); comentários em `:906`, `:932`, `:1264` |
 | U3 | `AccountingScope` já separa `ownerUserId` (dono, vai ao `where`) de `actorUserId` (autoria); hoje os dois saem do mesmo usuário | `server/src/features/accounting/scope/AccountingScope.ts:14-34`; `resolveAccountingScopeInternal.ts:11-25` |
-| U4 | `AccountingScopeResolver` é o ponto único dos controllers HTTP de contabilidade (valida `unitId` contra `units` do dono) | `AccountingScopeResolver.ts:58-90`; 66 de 89 controllers o usam |
+| U4 | `AccountingScopeResolver` é o ponto único dos controllers HTTP de contabilidade (valida `unitId` contra `units` do dono) | `AccountingScopeResolver.ts:39-65`; 66 de 89 controllers o usam |
 | U5 | `AccountingPolicy` é toda `!!scope.actorUserId` (placeholder "membership check entra quando unidade for compartilhada"); a SoD liga sozinha quando `ownerUserId !== actorUserId` | `features/accounting/policies/AccountingPolicy.ts:15-40`, `:26`, `:284-289` |
 | U6 | Repositórios: 195; 136 filtram por `userId`; 91 pelo `accountingScopeWhere`/`ownerUserId`; os 45 restantes estão em accounting (18), teammates (8), documents (6), chat (4), dp (3) e outros | `find src -path '*repositories*'` + grep |
 | U7 | 88 de 89 controllers leem o usuário do contexto; 23 não passam pelo resolver (DynamicTable, CRM, documentos, dashboard, analytics, chat, teammates, users/auth…) | `server/src/controllers/*.ts` |
@@ -53,7 +52,7 @@ rotas e telas; trilha "quem fez o quê" por pessoa; desligar o funcionário sem 
 | U11 | Ledger do DT já tem ator por versão: `DynamicTableRowVersion.actorUserId` e `DynamicTableSchemaVersion.actorUserId` (sem FK) | `schema.prisma:368`, `:385` |
 | U12 | `AuditEvent` separa `scopeUserId` de `actorUserId`/`actorType`, cadeia por `(scopeUserId, unitId)` com `unitId` obrigatório; sem FK para não apagar a trilha | `schema.prisma:635-660` (comentário `:635-639`, model `:640`) |
 | U13 | Allowlist de payload de auditoria: só chaves listadas sobrevivem; nome, e-mail e texto livre ficam fora | `features/accounting/audit/auditCanonical.ts:9-18` |
-| U14 | Precedente de segundo login no escopo de outro: `AccountantAssignment` (dono × `accountantUserId`, FK `Restrict`, `ENDED` em vez de apagar) e `resolveGovernance` | `schema.prisma:3176-3205`; `AccountingScopeResolver.ts:72-80` |
+| U14 | Precedente de segundo login no escopo de outro: `AccountantAssignment` (dono × `accountantUserId`, FK `Restrict`, `ENDED` em vez de apagar) e `resolveGovernance` | `schema.prisma:3176-3205`; `AccountingScopeResolver.ts:47-55` |
 | U15 | `features/teammates` são agentes de IA (`Teammate.playbook`, `provider`), não pessoas | `schema.prisma:433-441` |
 | U16 | Unidade = linha da DynamicTable `units`; o preset `unitId` (relação) aparece em módulos como `Employees` ("Assigned Unit") | `schema.prisma:581-584`; `presets/modules/core/EmployeesModule.ts:25` |
 | U17 | Não há envio de e-mail no servidor | grep `nodemailer\|sendMail\|resend` vazio (M16 do BRIEF de parceiros) |
@@ -190,7 +189,7 @@ deste repositório e o Odoo não responde.
 - **Ratificado (12/12/2026): (a), contra a recomendação.** Instalar e sincronizar módulo continua só `ADMIN`
   (`canAdministerPresets`). Não existe capacidade `modules.manage` no catálogo. No guia contínuo de MODULOS-DE-PARCEIROS
   "só a Luminaris confirma": o dono da conta conversa e pede; o `ADMIN` confirma e aplica (aplicado pela sessão-mãe nos
-  itens 61–63 do BRIEF de parceiros, PR #1583). A leitura de tenant pelo `ADMIN` global (c) segue como lacuna
+  itens 61–63 do BRIEF de parceiros, hoje em `docs/accounting/modulos-de-parceiros/e7.md`, #1597). A leitura de tenant pelo `ADMIN` global (c) segue como lacuna
   `L-20261212-220008-34d4`.
 
 ### F-UT-8 — Onde fica a trilha das ações de acesso (convite, papel, desligamento)

@@ -6,7 +6,7 @@ titulo: "Usuários de funcionário e papéis do tenant — convite e aceite, pap
 estado: "planned"
 estado_detalhe: "forks ratificados (dono, 12/12/2026: F-UT-1..12; F-UT-6 fora das opções = concessões recomendadas gravadas no papel e editáveis; F-UT-7 (a) = instalar módulo segue só ADMIN). executa da UT-1 ainda não dado. PRE-ADR e BRIEF escritos (docs/accounting/BE-INCR-USUARIOS-DO-TENANT-brief.md, fases UT-1..UT-5, 31 itens, 11 PRs). Forma ratificada: tenantUserId explícito no contexto + gate do membro com negação por padrão (F-UT-3 b); as tabelas não mudam de chave. Nasce do F-MP-24 (b) de MODULOS-DE-PARCEIROS (E7.6 depende deste nó) e da lacuna L-20261212-202114-f7b2. Sem 'executa', sem código"
 depende_de: ["[[I6]]", "[[GOV-CONTADOR]]?", "[[FIX-AUTH-CONTA]]?"]
-autorizacao: "dono, questionário, 2026-12-12: F-MP-24 (b) ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583) — 'tela por função' é controle de acesso e o E7.6 só abre depois do nó de usuários de funcionário e papéis do tenant; lacuna L-20261212-202114-f7b2 admitida na meta em 12/12 com esse motivo. Cobre o PRE-ADR, esta nota e o BRIEF (só docs). Forks F-UT-1..12 ratificados pelo dono em 12/12/2026 (questionário na sessão de MODULOS-DE-PARCEIROS). Não é 'executa' de fase nenhuma: o executa da UT-1 ainda não foi dado"
+autorizacao: "dono, questionário, 2026-12-12: F-MP-24 (b) ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583 fechado sem merge em 13/12 e dividido em #1591..#1597; F-MP-24 em docs/accounting/modulos-de-parceiros/00-base.md, #1592) — 'tela por função' é controle de acesso e o E7.6 só abre depois do nó de usuários de funcionário e papéis do tenant; lacuna L-20261212-202114-f7b2 admitida na meta em 12/12 com esse motivo. Cobre o PRE-ADR, esta nota e o BRIEF (só docs). Forks F-UT-1..12 ratificados pelo dono em 12/12/2026 (questionário na sessão de MODULOS-DE-PARCEIROS). Não é 'executa' de fase nenhuma: o executa da UT-1 ainda não foi dado"
 perfil_previsto: "opus-medio"
 perfil_evidencia: "BRIEF §8: UT-1, UT-3 e UT-4.1 opus-medio (autenticação, escopo contábil, posse no motor DynamicTable); UT-2, UT-4.2, UT-4.3 e UT-5 sonnet-alto"
 atualizado: "2026-12-12"
@@ -20,7 +20,7 @@ registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/
 **Autorização:** frontmatter. Cobre o PRE-ADR, esta nota e o BRIEF; forks ratificados em 12/12/2026; código só com `executa` por fase (nenhum dado ainda).  
 **Depende de:** [[I6]] (resolver de unidade), [[FIX-AUTH-CONTA]] (pontilhada: o `tokenVersion` do lote 1, PR #808, já está na `main`; o nó segue `inflight` por outros lotes), [[GOV-CONTADOR]] (pontilhada: os dois
 editam o `AccountingScopeResolver`; rebase na ordem)  
-**Desbloqueia:** E7.6 de MODULOS-DE-PARCEIROS (telas por função com acesso por papel, F-MP-24 b; nó ainda no PR #1583).
+**Desbloqueia:** E7.6 de MODULOS-DE-PARCEIROS (telas por função com acesso por papel, F-MP-24 b; nó em #1591, E7.6 em `docs/accounting/modulos-de-parceiros/e7.md`, #1597).
 **Lacuna de origem:** `L-20261212-202114-f7b2`.
 
 ## Docs
