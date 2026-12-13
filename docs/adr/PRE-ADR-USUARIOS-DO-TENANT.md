@@ -2,6 +2,7 @@
 
 - **Data:** 2026-12-12
 - **Status:** **Proposed — forks ratificados** (dono, questionário na sessão de MODULOS-DE-PARCEIROS, 12/12/2026; §4).
+  Respostas literais: [`D-2026-12-12-USUARIOS-DO-TENANT`](../plano/decisoes/D-2026-12-12-USUARIOS-DO-TENANT.md).
   F-UT-6 ratificado fora das opções listadas e F-UT-7 contra a recomendação (§4). Sem código. **O "executa" da UT-1
   ainda não foi dado**: cada fase pede o seu.
 - **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583, fechado sem merge em 13/12 e dividido em #1591..#1597: o F-MP-24 vive em `docs/accounting/modulos-de-parceiros/00-base.md` (#1592), o E7.6 em `docs/accounting/modulos-de-parceiros/e7.md` (#1597) e a decisão em `D-2026-12-12-MODULOS-DE-PARCEIROS` (#1591)): "tela por função" é controle de acesso, e o E7.6 só abre depois de um nó de usuários de funcionário e
@@ -102,7 +103,7 @@ não importa `tenantAccess`.
 ## 4. Forks — ratificados pelo dono em 12/12/2026
 
 Respostas do dono em questionário na sessão de planejamento de MODULOS-DE-PARCEIROS, repassadas a esta sessão no mesmo
-dia. Cada fork abaixo leva a linha **Ratificado**; as opções e a recomendação ficam como registro.
+dia. Pergunta e rótulo marcado, fork a fork, em [`D-2026-12-12-USUARIOS-DO-TENANT`](../plano/decisoes/D-2026-12-12-USUARIOS-DO-TENANT.md) §2. Cada fork abaixo leva a linha **Ratificado**; as opções e a recomendação ficam como registro.
 
 `consulta-odoo` **não rodada**. Leitura de memória do modelo do Odoo Community, grau `assumido`: `res.users` com grupos
 (`res.groups`), acesso por model (`ir.model.access`: ler/escrever/criar/apagar), regras por registro e empresas permitidas

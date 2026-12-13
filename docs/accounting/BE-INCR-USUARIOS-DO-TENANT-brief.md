@@ -4,7 +4,8 @@
 - **PRE-ADR:** [`PRE-ADR-USUARIOS-DO-TENANT.md`](../adr/PRE-ADR-USUARIOS-DO-TENANT.md) — **Proposed, forks ratificados** pelo
   dono em 12/12/2026 (PRE-ADR §4). F-UT-6 foi ratificado fora das opções listadas (concessões recomendadas e gravadas,
   editáveis pelo dono) e F-UT-7 em (a), contra a recomendação (instalar módulo segue só `ADMIN`). Este BRIEF já está
-  escrito sobre as ratificações (§9).
+  escrito sobre as ratificações (§9). Respostas literais em
+  [`D-2026-12-12-USUARIOS-DO-TENANT`](../plano/decisoes/D-2026-12-12-USUARIOS-DO-TENANT.md).
 - **Data:** 2026-12-12 · **Código medido em:** `main` `a7df85c30` · **Sessão:** `sessao-planejamento`, papel `planejador`
 - **Estado:** forks ratificados (12/12/2026); sem código. **O `executa` da UT-1 ainda não foi dado**; cada fase pede o seu.
 

@@ -6,7 +6,7 @@ titulo: "Usuários de funcionário e papéis do tenant — convite e aceite, pap
 estado: "planned"
 estado_detalhe: "forks ratificados (dono, 12/12/2026: F-UT-1..12; F-UT-6 fora das opções = concessões recomendadas gravadas no papel e editáveis; F-UT-7 (a) = instalar módulo segue só ADMIN). executa da UT-1 ainda não dado. PRE-ADR e BRIEF escritos (docs/accounting/BE-INCR-USUARIOS-DO-TENANT-brief.md, fases UT-1..UT-5, 31 itens, 11 PRs). Forma ratificada: tenantUserId explícito no contexto + gate do membro com negação por padrão (F-UT-3 b); as tabelas não mudam de chave. Nasce do F-MP-24 (b) de MODULOS-DE-PARCEIROS (E7.6 depende deste nó) e da lacuna L-20261212-202114-f7b2. Sem 'executa', sem código"
 depende_de: ["[[I6]]", "[[GOV-CONTADOR]]?", "[[FIX-AUTH-CONTA]]?"]
-autorizacao: "dono, questionário, 2026-12-12: F-MP-24 (b) ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583 fechado sem merge em 13/12 e dividido em #1591..#1597; F-MP-24 em docs/accounting/modulos-de-parceiros/00-base.md, #1592) — 'tela por função' é controle de acesso e o E7.6 só abre depois do nó de usuários de funcionário e papéis do tenant; lacuna L-20261212-202114-f7b2 admitida na meta em 12/12 com esse motivo. Cobre o PRE-ADR, esta nota e o BRIEF (só docs). Forks F-UT-1..12 ratificados pelo dono em 12/12/2026 (questionário na sessão de MODULOS-DE-PARCEIROS). Não é 'executa' de fase nenhuma: o executa da UT-1 ainda não foi dado"
+autorizacao: "dono, questionário, 2026-12-12: F-MP-24 (b) ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583 fechado sem merge em 13/12 e dividido em #1591..#1597; F-MP-24 em docs/accounting/modulos-de-parceiros/00-base.md, #1592) — 'tela por função' é controle de acesso e o E7.6 só abre depois do nó de usuários de funcionário e papéis do tenant; lacuna L-20261212-202114-f7b2 admitida na meta em 12/12 com esse motivo. Cobre o PRE-ADR, esta nota e o BRIEF (só docs). Forks F-UT-1..12 ratificados pelo dono em 12/12/2026 (questionário na sessão de MODULOS-DE-PARCEIROS; respostas literais em D-2026-12-12-USUARIOS-DO-TENANT). Não é 'executa' de fase nenhuma: o executa da UT-1 ainda não foi dado"
 perfil_previsto: "opus-medio"
 perfil_evidencia: "BRIEF §8: UT-1, UT-3 e UT-4.1 opus-medio (autenticação, escopo contábil, posse no motor DynamicTable); UT-2, UT-4.2, UT-4.3 e UT-5 sonnet-alto"
 atualizado: "2026-12-12"
@@ -25,6 +25,7 @@ editam o `AccountingScopeResolver`; rebase na ordem)
 
 ## Docs
 
+- [[D-2026-12-12-USUARIOS-DO-TENANT]] — 12/12: F-MP-24 (b) que abriu o nó e as respostas literais do dono aos F-UT-1..12
 - [`PRE-ADR-USUARIOS-DO-TENANT.md`](../../adr/PRE-ADR-USUARIOS-DO-TENANT.md) — 12/12, **Proposed, forks ratificados**: fatos U1..U18,
   forma proposta, forks F-UT-1..12 com recomendação, grau e ratificação do dono
 - [`BE-INCR-USUARIOS-DO-TENANT-brief.md`](../../accounting/BE-INCR-USUARIOS-DO-TENANT-brief.md) — 12/12: BRIEF por fase
