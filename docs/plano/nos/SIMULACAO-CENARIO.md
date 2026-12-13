@@ -4,20 +4,20 @@ tipo: "regua-f"
 dominio: "fiscal"
 titulo: "Simulação contábil e fiscal completa de 12 meses sobre um cenário informado pelo usuário (entrada em camadas, padrão realista com fonte, faixa), no motor do produto; salão de SP capital primeiro"
 estado: "planned"
-estado_detalhe: "21/11 (planejamento): PRE-ADR-SIMULACAO-COMPLETA-12-MESES RATIFICADO pelo dono com F-SIM-1..8 (motor do produto, página como protótipo; sem persistência; camadas; 2027 com 2026 histórico; núcleo neutro, SP primeiro; padrão por pesquisa + kit; faixa; congelar a página depois da rodada de texto). BRIEF do PR-0 escrito (BE-INCR-SIMULACAO-CENARIO-PR0-brief.md: emenda à D8 do ADR-INCR-EFICIENCIA-FISCAL + contrato do cenário em Zod + snapshot, sem lógica; 19 itens) com forks novos F-SIM-9..15 PENDENTES. Sem 'executa'. Posição na régua F não decidida pelo dono. PR-1..6 e FE-INCR sem BRIEF"
+estado_detalhe: "13/12 (planejamento): F-SIM-9..15 do PR-0 RATIFICADOS pelo dono (D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0; F-SIM-15 = os 3 modos da página, IG/SZ/MM, contra a recomendação). BRIEF do PR-0 emendado (§5 ratificada, §11 DoR com 7 critérios, §12 fora de escopo, §13 dependências de merge). BRIEFs novos do PR-1..6 e do FE-INCR, cortados em 15 partes de até 15 arquivos e 800 linhas, com forks F-SIM-16..34 RATIFICADOS no mesmo dia (2ª rodada da D-2026-12-13; F-SIM-25 = (b) alíquota de referência sobre toda a compra, contra a recomendação). Sem executa. Posição na régua F não decidida pelo dono. 21/11: PRE-ADR ratificado com F-SIM-1..8; BRIEF do PR-0 escrito"
 depende_de: ["[[EFICIENCIA-FISCAL]]", "[[LEGAL-PARAMS]]"]
 autorizacao: "dono, chat, 2026-11-21: \"Autorizo\", em resposta a \"Autoriza a nota do nó e o BRIEF do PR-0 numa sessão nova?\" — cobre só esta nota e o BRIEF do PR-0: sem código, sem editar o artefato do simulador, sem commit, branch ou PR. PRE-ADR ratificado no mesmo dia (\"Ratifico\"); a ratificação não autoriza código (ORCH-006)"
 ancora_sdd: "—"
-atualizado: "2026-11-21"
+atualizado: "2026-12-13"
 prs: []
 perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "PR-0: 7 forks novos pendentes (F-SIM-9 unidade do Valor, F-SIM-10 forma da fonte, F-SIM-11 sinal e teto do dinheiro, F-SIM-12 ano aceito, F-SIM-13 país na borda, F-SIM-14 campo sem motor, F-SIM-15 sentido da sazonalidade); depois deles: opus-baixo (1 DTO Zod novo, refines com teste, snapshot + .gen.ts, texto da emenda no ADR; sem rota nem serviço). PR-1..6 sem BRIEF"
-write_set: ["docs/adr/ADR-INCR-EFICIENCIA-FISCAL.md", "server/src/features/accounting/dtos/ScenarioDto.ts", "server/src/features/accounting/dtos/__tests__/ScenarioDto.test.ts", "server/src/features/accounting/paises/br/dtos/CenarioBrDto.ts", "server/src/features/accounting/paises/br/dtos/__tests__/CenarioBrDto.test.ts", "server/src/features/accounting/paises/br/dtos/__tests__/fixtures/cenarioSalaoMinimo.ts", "server/src/features/accounting/models/taxSimulation.ts", "server/src/features/accounting/paises/br/models/cenarioSimulacao*.ts", "server/src/features/accounting/paises/br/models/__tests__/cenarioSimulacao*", "server/src/features/accounting/paises/br/services/CenarioSimulacaoService.ts", "server/src/features/accounting/paises/br/services/__tests__/cenarioSimulacao*", "server/src/controllers/cenarioSimulacaoController.ts", "server/src/controllers/__tests__/cenarioSimulacao*"]
-registros: ["server/src/features/accounting/dtos/__tests__/__dto-shapes__.json", "my-app/types/contracts/accounting/ScenarioDto.gen.ts", "my-app/types/contracts/accounting/paises/br/CenarioBrDto.gen.ts", "server/src/lib/factory.ts", "server/src/routes/accounting.ts", "server/src/routes/docs/accounting.tax-simulation.paths.ts", "server/src/routes/docs.paths.ts", "server/public/openapi.json", "server/.dependency-cruiser.cjs"]
+perfil_evidencia: "PR-0: forks ratificados em 13/12; opus-baixo (1 DTO Zod no centro + extensão BR, refines com teste, snapshot + .gen.ts, emenda no ADR; sem rota nem serviço). PR-1..6 e FE: 19 forks ratificados em 13/12 (F-SIM-16..34); sonnet por parte (1a–1d, 2a–2b, 3a–3b, 4a–4b, 5a–5b, 6a–6d, FE-a–FE-b), opus só no revisor fiscal"
+write_set: ["docs/adr/ADR-INCR-EFICIENCIA-FISCAL.md","server/src/features/accounting/dtos/ScenarioDto.ts","server/src/features/accounting/dtos/__tests__/ScenarioDto.test.ts","server/src/features/accounting/paises/br/dtos/CenarioBrDto.ts","server/src/features/accounting/paises/br/dtos/__tests__/CenarioBrDto.test.ts","server/src/features/accounting/paises/br/dtos/__tests__/fixtures/cenarioSalaoMinimo.ts","server/src/features/accounting/models/taxSimulation.ts","server/src/features/accounting/models/__tests__/taxSimulation*","server/src/features/accounting/paises/br/models/cenario/*.ts","server/src/features/accounting/paises/br/models/cenario/importacao/*.ts","server/src/features/accounting/paises/br/models/cenario/__tests__/*","server/src/features/accounting/paises/br/services/CenarioSimulacaoService.ts","server/src/features/accounting/paises/br/services/__tests__/cenarioSimulacao*","server/src/controllers/cenarioSimulacaoController.ts","server/src/controllers/__tests__/cenarioSimulacao*","server/src/routes/docs/accounting.cenario-simulacao.paths.ts","server/src/features/dp/paises/br/models/folha/decimoTerceiro.ts","server/src/features/dp/paises/br/models/folha/pagamentoFerias.ts","server/src/features/dp/paises/br/models/folha/rescisao.ts","server/src/features/dp/paises/br/models/folha/__tests__/*","server/prisma/data/legal_parameters_folha_especial_v1.sql","server/src/features/legalParameters/models/formatoLinha.ts","server/src/features/sectorKits/kits/beautySalon/kit.v7.ts","server/src/features/sectorKits/kits/beautySalon/__tests__/kit.v7*","my-app/features/accounting/components/simulacaoCenario/**","my-app/features/accounting/hooks/useCenarioSimulacao.ts","my-app/features/accounting/AccountingView.tsx","my-app/public/locales/pt/accounting.json","my-app/public/locales/en/accounting.json"]
+registros: ["server/src/features/accounting/dtos/__tests__/__dto-shapes__.json","my-app/types/contracts/accounting/ScenarioDto.gen.ts","my-app/types/contracts/accounting/paises/br/CenarioBrDto.gen.ts","server/src/lib/factory.ts","server/src/routes/accounting.ts","server/src/routes/docs.paths.ts","server/public/openapi.json","server/src/__tests__/openapi-paths.test.ts","server/.dependency-cruiser.cjs","server/src/features/sectorKits/registry.ts"]
 ---
 # SIMULACAO-CENARIO — Simulação completa de 12 meses sobre um cenário informado
 
-**Estado:** `planned` — 21/11 (planejamento): PRE-ADR-SIMULACAO-COMPLETA-12-MESES RATIFICADO pelo dono com F-SIM-1..8. BRIEF do PR-0 escrito, com forks novos F-SIM-9..15 PENDENTES. Sem 'executa'. PR-1..6 e FE-INCR sem BRIEF.  
+**Estado:** `planned` — 13/12 (planejamento): F-SIM-9..15 do PR-0 RATIFICADOS ([D-2026-12-13](../decisoes/D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0.md)). BRIEFs do PR-1..6 e do FE-INCR escritos, com forks F-SIM-16..34 RATIFICADOS no mesmo dia (F-SIM-25 = (b), contra a recomendação). Sem 'executa'. (21/11: PRE-ADR ratificado com F-SIM-1..8; BRIEF do PR-0 escrito.)  
 **Autorização:** dono, chat, 2026-11-21: "Autorizo", em resposta a "Autoriza a nota do nó e o BRIEF do PR-0 numa sessão nova?" — cobre só esta nota e o BRIEF do PR-0 (sem código, sem editar o artefato, sem commit, branch ou PR). O PRE-ADR foi ratificado no mesmo dia ("Ratifico") e a ratificação não autoriza código (ORCH-006).  
 **Depende de:** [[EFICIENCIA-FISCAL]] (dono da D8 que o PR-0 emenda: "simuladores são funções puras sobre o razão/subrazão" passa a aceitar o cenário informado; `simularRegimeAno`, `TaxSimulationDto`), [[LEGAL-PARAMS]] (`LinhaLegal` com vigência: o cenário nunca traz número de lei)  
 **Desbloqueia:** `FE-INCR` da tela do cenário (nó posterior, sem nota), que substitui a página-protótipo; o cenário como ponto de partida do onboarding (PRE-ADR F-SIM-1, I)  
@@ -59,7 +59,25 @@ registros: ["server/src/features/accounting/dtos/__tests__/__dto-shapes__.json",
   contrato (§5), sequência PR-0..6 (§6), insumos ausentes (§7), destino das lacunas do simulador (§8), write-set (§10)
 - [`BE-INCR-SIMULACAO-CENARIO-PR0-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR0-brief.md) — **BRIEF do PR-0 (21/11)**:
   emenda à D8 e à I-5 redigida (item 1), rastreio campo a campo do que o motor lê (§2), 19 itens, contrato esboçado (§4),
-  forks novos F-SIM-9..15 PENDENTES (§5), write-set do PR-0 (§9.1)
+  forks F-SIM-9..15 (§5, **ratificados em 13/12**), write-set do PR-0 (§9.1); emendado em 13/12: `revenueProfile` com os 3
+  modos, `MAX_CENTS` importado, §11 DoR (7 critérios), §12 fora de escopo, §13 dependências de merge
+- [`D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0.md`](../decisoes/D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0.md) — a ratificação de
+  F-SIM-9..15 (dono, questionário, 13/12)
+- BRIEFs de 13/12, todos com DoR, NFR com número, fora de escopo, write-set e dependências de merge:
+  - [`BE-INCR-SIMULACAO-CENARIO-PR1-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR1-brief.md) — motor de 12 meses
+    (1a meses + Simples · 1b rota e serviço · 1c Presumido e Real trimestral · 1d Real por estimativa); F-SIM-16..19, 21, 23, 24
+  - [`BE-INCR-SIMULACAO-CENARIO-PR2-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR2-brief.md) — folha por pessoa
+    (2a 13º, férias e rescisão no DP · 2b folha do cenário e CPP); F-SIM-20; dossiê `pesquisas-legais/simulacao-cenario-folha-pr2/`
+  - [`BE-INCR-SIMULACAO-CENARIO-PR3-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR3-brief.md) — revenda fora do
+    Simples e créditos (3a ICMS · 3b CBS/IBS pela alíquota de referência); F-SIM-22, 25
+  - [`BE-INCR-SIMULACAO-CENARIO-PR4-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR4-brief.md) — caixa e patrimônio
+    (4a vencimentos e caixa · 4b DRE e balanço gerenciais); F-SIM-26..28
+  - [`BE-INCR-SIMULACAO-CENARIO-PR5-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR5-brief.md) — proveniência,
+    sensibilidade e faixa (5a · 5b); F-SIM-29..31
+  - [`BE-INCR-SIMULACAO-CENARIO-PR6-brief.md`](../../accounting/BE-INCR-SIMULACAO-CENARIO-PR6-brief.md) — importação de
+    documentos (6a NFS-e e OFX · 6b–6d PGDAS-D, maquininha, folha, à espera dos arquivos de exemplo); F-SIM-32
+  - [`FE-INCR-SIMULACAO-CENARIO-brief.md`](../../accounting/FE-INCR-SIMULACAO-CENARIO-brief.md) — tela (FE-a formulário em
+    camadas · FE-b resultado, faixa e importação); F-SIM-33, 34
 - [`ADR-INCR-EFICIENCIA-FISCAL.md`](../../adr/ADR-INCR-EFICIENCIA-FISCAL.md) — D8 (linhas 222–225) e I-5 (linha 561), que o PR-0 emenda
 - Oráculo: `pesquisas-legais/parecer-salao-sp-4-pessoas/artefatos/conferencia-pgdas-manual.js` (22 valores oficiais do manual do
   PGDAS-D de 2026)
@@ -67,11 +85,9 @@ registros: ["server/src/features/accounting/dtos/__tests__/__dto-shapes__.json",
 ## O que espera o dono
 
 - **Posição na régua F** (não decidida).
-- **F-SIM-9..15** (BRIEF §5): unidade do `Valor` (rec. família tipada), forma da fonte (rec. objeto com tipo, referência e
-  data), sinal e teto do dinheiro (rec. não negativo até `MAX_CENTS`, sinal só no caixa), ano aceito (rec. só 2027),
-  país na borda (rec. jurisdição discriminada por país, só BR), campo sem motor (rec. contrato inteiro, 400 nomeado até o PR
-  que der motor ao campo), sentido da sazonalidade (rec. fator livre sobre o mês típico, com proveniência por mês).
-- Depois: `executa` do PR-0; BRIEF próprio para cada PR-1..6.
+- **`executa`** por parte (PR-0, depois 1a–1d, 2a–2b, 3a–3b, 4a–4b, 5a–5b, 6a, FE-a–FE-b), na ordem das dependências de
+  merge de cada BRIEF. Todos os forks F-SIM-9..34 estão ratificados ([D-2026-12-13](../decisoes/D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0.md)).
+- **Arquivos de exemplo** do PGDAS-D, de 2 maquininhas e da folha para o 6b–6d (`L-20261213-044135-2d8a`).
 
 ## Evidência
 
