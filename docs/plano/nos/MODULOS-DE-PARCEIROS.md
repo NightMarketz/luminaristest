@@ -28,7 +28,7 @@ presets do P5 segue `deferred`.
   vida, dinheiro; forks F-MP-1..14 ratificados (§8)
 - [`D-2026-12-12-MODULOS-DE-PARCEIROS.md`](../decisoes/D-2026-12-12-MODULOS-DE-PARCEIROS.md) — decisões MP-1..12 do dono,
   leitura do agente confirmada e respostas literais do questionário (§4)
-- [`BE-INCR-MODULOS-DE-PARCEIROS-brief.md`](../../accounting/BE-INCR-MODULOS-DE-PARCEIROS-brief.md) — 12/12: BRIEF por
+- `BE-INCR-MODULOS-DE-PARCEIROS-brief.md` (fora deste PR, no #1583 até o recorte do BRIEF) — 12/12: BRIEF por
   fase E0..E6 com contratos, models, DoR, gates, tamanho e write-set
 - `pesquisas-legais/repasse-dev-modulo-parceiro/relatorio.md` — base fiscal do F-MP-7
 

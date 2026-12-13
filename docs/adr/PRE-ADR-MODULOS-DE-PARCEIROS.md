@@ -10,7 +10,7 @@
 - **Respeita:** `ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`, `PRE-ADR-BUILDER-VERTICAIS.md` (F-BV-1..7, com a
   emenda do F-BV-6), `ADR-MODULE-BOUNDARIES.md`, `.claude/skills/_ARCHITECTURE-CONTRACT.md §2.1`, trilho T10.
 - **Nó:** [`MODULOS-DE-PARCEIROS`](../plano/nos/MODULOS-DE-PARCEIROS.md) · BRIEF:
-  [`BE-INCR-MODULOS-DE-PARCEIROS-brief.md`](../accounting/BE-INCR-MODULOS-DE-PARCEIROS-brief.md).
+  `BE-INCR-MODULOS-DE-PARCEIROS-brief.md` (fora deste PR, no #1583).
 
 ## TLDR
 
