@@ -363,6 +363,55 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - Prova: teste sem as ferramentas no PATH.
 6. **Handoff:** PR na integração.
 
+Os itens 7 a 12 completam a rotina de construção (dono, chat, 08/12: "Pode alterar o plano e adicionar tbm o
+portless"). Entram no mesmo PR, antes do handoff do item 6.
+
+7. Ligação do builder com o motor: emendar `.claude/agents/implementador.md`, que hoje não cita nenhum dos dois
+   envelopes.
+   - Começa por `.harness/entrada.json` (`envelope <task_id> --gravar`) e fica nos `allowed_paths` dele.
+   - Com `tentativa_anterior` (item 8), continua a branch que ela cita, em vez de começar de novo.
+   - Termina com o Output Envelope do item 3, com cada gate rodado em `gates_locais`.
+   - Prova: uma tarefa de exemplo vai do envelope de entrada ao de saída, e o motor aceita a saída.
+8. Segunda tentativa: o builder recebe o que a anterior fez e por que não passou. Hoje o envelope só leva o número.
+   - Campo opcional `tentativa_anterior` no `InputEnvelope` (§4.3): código declarado, gates que falharam, `branch`,
+     `head_sha`, `pr`, arquivos tocados e `resumo`.
+   - Quem monta é o motor, nunca digitado. O `saidas` do estado guarda só `attempt`, `evento`, `sha256` e
+     `codigo_declarado`, então o motor passa a copiar os outros campos ao consumir a saída (`harness/engine/saida.ts`).
+     Regerar o JSON Schema.
+   - Se a Fase M (PR #1518) entrar antes, usa as medições e o número de despacho dela, sem criar um segundo.
+   - Prova: teste em que a 2ª tentativa recebe o gate que falhou na 1ª, e a 1ª não leva o campo.
+9. Pacote de leitura, o que o `montar.ts` (item 5) entrega. Hoje o `contexto` leva só o caminho do BRIEF
+   (`harness/engine/envelope.ts:155`).
+   - Vai no `contexto` do envelope: o BRIEF, os arquivos citados nele que existem e, na 2ª tentativa, os arquivos
+     tocados na anterior.
+   - **Escolha de rotina:** até 30 entradas, nessa ordem; arquivo com mais de 400 linhas entra por faixas.
+   - Prova: teste do teto e da ordem.
+10. Endereço por pasta (portless, sem instalar nada): cada worktree sobe o app com nome e portas próprios, como
+    `<pasta>.localhost:3010` (front) e `:3011` (back).
+    - O `harness/env/gerar-sintetico.mjs` grava `PORT` e `ALLOWED_ORIGIN` no `server/.env` e
+      `NEXT_PUBLIC_API_BASE_URL` no `my-app/.env.local`. A porta tem de estar no arquivo: o `server/.env` vence a
+      variável do comando (`server/src/config/env.ts:16`).
+    - A porta do front vai no comando de subir (`-p`) [?].
+    - **Escolha de rotina:** o checkout principal fica em 3000/3001; os pares das worktrees saem de 3010 em diante e
+      ficam anotados em `<git-common-dir>/harness/portas.json`, fora do git.
+    - Vale para pasta preparada depois da mudança. Pasta com env pronto não é regravada.
+    - Conferir nesta fase [?]: login com cookie pelo nome novo; chamada feita pelo Node a `*.localhost`; o Next em
+      desenvolvimento aceitar o nome.
+    - A ferramenta Portless fica como opção. Instalar é decisão do dono.
+    - O botão "Preparar worktree" e os de subir o app no T3 ficam fora do repositório (Configurador T3, K2).
+    - Prova: duas worktrees no ar ao mesmo tempo, cada front falando com o próprio back.
+11. Banco de teste por pasta, só com dados de mentira.
+    - O caminho do `DATABASE_URL` já é próprio de cada worktree. Falta criar, migrar e semear na preparação.
+    - Nunca copiar nem apontar para banco com dado real.
+    - Prova: worktree nova sobe o back até o healthcheck [?], e o `server/.env` aponta para dentro dela.
+12. Conferir a tela antes de entregar, quando o diff mexe em tela.
+    - O builder sobe o app no endereço da pasta e abre a tela alterada pelo `scripts/runbook-tela.mjs`, que já existe,
+      com `base` e `api` da pasta e a senha `$SEED_ADMIN`.
+    - O resultado vai em `gates_locais` (`nome: "tela"`). O print fica fora do commit, porque a pasta de evidência é
+      versionada.
+    - Os passos entram no `implementador.md` (item 7).
+    - Prova: uma tarefa de tela de exemplo entrega o gate `tela`.
+
 ### Fase G — evidência, sign-off e trilha (G1–G6, F-HAR-8)
 
 1. `harness/evidence/compilar.ts`, script de 0 token (F1):
@@ -447,6 +496,11 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 5. OpenBot → T3 por `t3 thread start|send` (B4), e T3 → OpenBot pelo detector de estado (B5). Só documentar o
    contrato em `harness/rotinas/README.md`, porque as rotinas do OpenBot moram fora do repositório.
 6. **Handoff:** PR na integração.
+7. Apps no ar (dono, chat, 08/12; entra no mesmo PR, antes do handoff do item 6). Complementa o item 3:
+   - o builder encerra o app que subiu antes de entregar, só os próprios processos, nunca por porta ou nome de outra
+     worktree;
+   - **Escolha de rotina:** no máximo 2 apps no ar ao mesmo tempo, o mesmo número das vagas do `heavy-slot`.
+   - Prova: teste com o teto cheio, e conferência de que nada da pasta ficou no ar depois da entrega.
 
 ### Fase J — LGPD (J1–J4; F-HAR-4 a, com o ajuste do J3 de 03/12)
 
@@ -522,6 +576,9 @@ Mais estas saídas:
 - Toda recusa imprime **uma** linha `RECUSA <motivo>` em stderr.
 
 ### 4.3 `InputEnvelope` (C4)
+
+- 2026-12-08 (dono, chat): a Fase F (item 8) acrescenta o campo opcional `tentativa_anterior`; `versao` continua 1. O
+  bloco abaixo é o de hoje.
 
 ```ts
 export const InputEnvelope = z.object({
@@ -694,6 +751,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | D (fora do repositório) | Trocar a ação "Preparar worktree" para o `.env` sintético (pelo Configurador T3) | D4, K2 |
 | E-1 | Colar o bloco `hooks` e o `deny` de `harness/hooks/**` no `.claude/settings.json` | A4, E1 |
 | E-3 | Instalar o gitleaks e os binários locais; ligar a fila de merge, se o plano tiver | E3 |
+| F (fora do repositório) | Trocar as ações de subir back e front para o endereço da pasta (pelo Configurador T3) | Fase F, item 10 |
 | G | Criar a chave de assinatura | G2 |
 | I | `t3 service install`; autorizar o modo de cada rotina nova | B3, B2 |
 | já | Remover as worktrees removíveis, ou autorizar o Configurador | I1 (`L-20261203-044904-e83b`) |
@@ -745,10 +803,10 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | E-1 | `harness/hooks/**`, `harness/gates/anti-burla.mjs` | — |
 | E-2 | `harness/gates/**`, `harness/criticos.ts`, `harness/criticos.json`, `server/scripts/coverage-gate.js`, `server/eslint.config.mjs`, `my-app/eslint.config.mjs` | `.github/workflows/ci.yml`, `package-lock.json` (se o property-based entrar) |
 | E-3 | `harness/gates/**`, `scripts/worktrees-orfas.mjs`, `scripts/worktrees-orfas.test.mjs`, `scripts/zinc-guard*` (ampliar) | `.github/workflows/ci.yml` |
-| F | `.claude/agents/**`, `harness/context/**` | — |
+| F | `.claude/agents/**`, `harness/context/**`, `harness/engine/**`, `harness/schemas/**`, `harness/env/**`, `harness/__tests__/**`, `scripts/worktree-deps.mjs`, `scripts/worktree-deps.test.mjs` | — |
 | G | `harness/evidence/**`, `evidence/**`, `harness/hooks/post-tool-use.mjs`, `harness/gates/metadados-pr.mjs` | `.github/workflows/ci.yml` |
 | H | `harness/sanitize/**`, `harness/golden/**`, `scripts/deploy/**`, `server/scripts/restore-check.mjs`, `server/src/lib/logger.ts`, `server/src/app.ts` | — |
-| I | `harness/detect/**`, `harness/orcamento/**`, `harness/rotinas/**` | — |
+| I | `harness/detect/**`, `harness/orcamento/**`, `harness/rotinas/**`, `harness/engine/**`, `harness/__tests__/**` | — |
 | J3 (`main`) | `server/src/lib/pii/**` (F-HAR-9 a), `server/src/lib/logger.ts`, `server/src/features/accounting/audit/auditFreeTextMask.ts` | — |
 | J (`integration/lgpd`) | `server/prisma/schema.prisma`, `server/src/lib/logger.ts` (`REDACTED_KEYS`, J1), `server/src/middleware/**` (timeout), `server/src/app.ts` | `.github/workflows/ci.yml` |
 
