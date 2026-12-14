@@ -24,6 +24,7 @@ import type { UserContext } from '@/lib/authUtils';
 
 import { ForbiddenError, OnboardingRolledBackError, OnboardingRollbackFailedError, ValidationError } from '@/lib/errors';
 import { InstallModuleSchema } from '@/features/dynamicTables/dtos/InstallModule.dto';
+import { ResetSystemSchema } from '@/features/onboarding/dtos/ResetSystem.dto';
 import { Role } from '@/features/users/models/User.model';
 import { ISchemaField } from '@/features/dynamicTables/models/DynamicTable.model';
 import { keyToPascalCase } from '@/features/dynamicTables/domain/presets/PresetManager';
@@ -511,10 +512,17 @@ export async function deleteUserSystem(req: Request, res: Response) {
     const ctx = getUserContextFromRequest(req);
     if (!ctx) return res.status(401).json({ success: false, error: 'Authentication required' });
 
+    // Confirmação digitada (14/12/2026): sem o texto exato, nada é apagado.
+    const confirmacao = ResetSystemSchema.safeParse(req.body);
+    if (!confirmacao.success) {
+      return res.status(400).json({ success: false, error: 'CONFIRMATION_REQUIRED', message: 'Digite RESETAR para confirmar o reset.' });
+    }
+
     // BE-INCR-RESET-CONSISTENTE (nó I7): policy + purga pelos donos canônicos + cache de KPI — no serviço.
     await getFactory().getSystemProvisioningService().resetUserSystem(ctx);
 
-    logger.info(`User system reset for user ${ctx.id}`);
+    // Registro do reset (log estruturado). Não é a trilha com cadeia de hash: essa só existe por unidade contábil.
+    logger.info('system.reset', { event: 'system.reset', actorUserId: ctx.id, at: new Date().toISOString() });
 
     return res.status(204).end();
   } catch (error) {

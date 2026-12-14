@@ -23,7 +23,10 @@ import {
 } from 'react-icons/md';
 import { HiOutlineTrash } from 'react-icons/hi';
 import { useTranslation } from 'next-i18next';
-import { useConfirmModal } from '@/components/ui/feedback/useConfirmModal';
+import { ConfirmModal } from '@/components/ui/feedback/ConfirmModal';
+
+// Texto que o usuário digita para confirmar o reset (espelha o servidor: confirmação exata).
+const RESET_CONFIRMATION_TEXT = 'RESETAR';
 
 // Define o tipo de dados que esperamos da nossa API
 interface SidebarCategory {
@@ -69,11 +72,12 @@ export function DashboardSidebar({
   seedDataText
 }: DashboardSidebarProps) {
   const { t } = useTranslation('common');
-  const { confirmNode, confirm } = useConfirmModal();
   const [categories, setCategories] = useState<SidebarCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetText, setResetText] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -130,24 +134,30 @@ export function DashboardSidebar({
     fetchSidebarData();
   }, [reloadKey]);
 
-  const handleDeleteSystem = useCallback(async () => {
+  const handleDeleteSystem = useCallback(() => {
     if (isDeleting) return;
-    await confirm({
-      message: t('confirmDeleteSystem', 'Are you sure you want to delete the system? This action cannot be undone.'),
-      variant: 'danger',
-      onConfirm: async () => {
-        try {
-          setIsDeleting(true);
-          await DynamicTableService.deleteSystem();
-          window.location.href = '/dashboard/setup';
-        } catch {
-          // Error already handled automatically by apiClient.
-        } finally {
-          setIsDeleting(false);
-        }
-      },
-    });
-  }, [isDeleting, t, confirm]);
+    setResetText('');
+    setResetOpen(true);
+  }, [isDeleting]);
+
+  const closeResetModal = useCallback(() => {
+    setResetOpen(false);
+    setResetText('');
+  }, []);
+
+  // Só roda com o texto exato digitado; o servidor também exige a confirmação e recusa sem ela.
+  const runResetSystem = useCallback(async () => {
+    if (resetText !== RESET_CONFIRMATION_TEXT) return;
+    try {
+      setIsDeleting(true);
+      await DynamicTableService.deleteSystem(RESET_CONFIRMATION_TEXT);
+      window.location.href = '/dashboard/setup';
+    } catch {
+      // Error already handled automatically by apiClient; o modal continua aberto para nova tentativa.
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [resetText]);
 
   if (isLoading) {
     return <div className={`p-4 ${isCollapsed ? 'w-20' : 'w-64'} transition-all text-gray-500 dark:text-gray-400`}>{t('loading')}...</div>;
@@ -286,7 +296,29 @@ export function DashboardSidebar({
           {isCollapsed ? <HiOutlineTrash size={20} /> : (isDeleting ? t('deleting', 'Deleting') + '…' : t('deleteSystem', 'Delete System'))}
         </button>
       </div>
-      {confirmNode}
+      <ConfirmModal
+        isOpen={resetOpen}
+        onClose={closeResetModal}
+        onConfirm={runResetSystem}
+        variant="danger"
+        title={t('deleteSystemTitle', 'Resetar o sistema?')}
+        message={t('confirmDeleteSystem', 'Are you sure you want to delete the system? This action cannot be undone.')}
+        confirmLabel={t('deleteSystemConfirmLabel', 'Resetar sistema')}
+        isLoading={isDeleting}
+        confirmDisabled={resetText !== RESET_CONFIRMATION_TEXT}
+      >
+        <label htmlFor="reset-system-confirm" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          {t('deleteSystemTypeToConfirm', 'Para confirmar, digite RESETAR:')}
+        </label>
+        <input
+          id="reset-system-confirm"
+          type="text"
+          autoComplete="off"
+          value={resetText}
+          onChange={(e) => setResetText(e.target.value)}
+          className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+        />
+      </ConfirmModal>
     </aside>
   );
 }

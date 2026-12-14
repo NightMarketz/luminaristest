@@ -84,8 +84,9 @@ export const DynamicTableService = {
   async getSidebar(): Promise<SidebarResponse> {
     return apiClient.get('/dashboard/sidebar');
   },
-  async deleteSystem(): Promise<unknown> {
-    return apiClient.delete('/dashboard/system');
+  /** Reset do sistema: o servidor só roda com a confirmação digitada ("RESETAR"); sem ela responde 400. */
+  async deleteSystem(confirm: 'RESETAR'): Promise<unknown> {
+    return apiClient.delete('/dashboard/system', { body: JSON.stringify({ confirm }) });
   },
   // --- Generic ---
   async getCustomData(url: string): Promise<unknown> {

@@ -587,6 +587,9 @@
   "cep_lookup_failed": "Falha ao consultar CEP",
 
   "deleteSystem": "Excluir Sistema",
+  "deleteSystemTitle": "Resetar o sistema?",
+  "deleteSystemTypeToConfirm": "Para confirmar, digite RESETAR:",
+  "deleteSystemConfirmLabel": "Resetar sistema",
   "deleting": "Excluindo",
   "confirmDeleteSystem": "Tem certeza que deseja excluir o sistema? Esta ação não pode ser desfeita.",
 

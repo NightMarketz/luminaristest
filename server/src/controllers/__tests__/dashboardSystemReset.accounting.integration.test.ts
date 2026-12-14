@@ -53,7 +53,7 @@ async function novoUsuario(): Promise<Who> {
 }
 const criar = (who: Who, suiteKey: string, fiscal: Record<string, unknown>) =>
   request(app).post('/api/dashboard/create').set(authHeader(who)).send({ suiteKey, unit: { name: 'Matriz' }, fiscal });
-const resetar = (who: Who) => request(app).delete('/api/dashboard/system').set(authHeader(who));
+const resetar = (who: Who) => request(app).delete('/api/dashboard/system').set(authHeader(who)).send({ confirm: 'RESETAR' });
 const lancamento = (userId: string, unitId: string) =>
   prisma.journalEntry.create({ data: { userId, unitId, date: new Date(), description: 'movimento' } });
 
