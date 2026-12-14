@@ -1,0 +1,113 @@
+{
+  "versao": 1,
+  "projeto": {
+    "nome": "Luminaris",
+    "descricao": "ERP/CRM setorial fiscal-contábil (exemplo reconstruído a partir do CLAUDE.md; valores marcados no 'decisoes' como inferidos)",
+    "fase": "em-andamento",
+    "dono": "o dono",
+    "idioma_docs": "pt-BR",
+    "estrutura": "monorepo server/ (Express + Prisma) e my-app/ (Next.js Pages Router)"
+  },
+  "risco": {
+    "criticidade": "regulada",
+    "oraculo": { "tipo": "humano", "descricao": "lei tributária e contador, validados pelo dono", "fonte": "acervo ctresb/leis (fonte oficial só com evidência de texto mais novo)" },
+    "irreversiveis": ["emissão de documento fiscal", "migração de schema em dado real", "assinatura de gate humano"],
+    "dados_sensiveis": true,
+    "conformidade": ["LGPD", "SPED", "legislação tributária"]
+  },
+  "capacidade": {
+    "humanos": 1,
+    "agentes_simultaneos": 4,
+    "modelos": { "planejamento": "fable", "implementacao": "sonnet", "revisao": "opus", "barato": "haiku" },
+    "tokens_sessao": 180000,
+    "vagas_pesadas": 2,
+    "max_sessoes_dia": 8,
+    "max_subagentes": 3
+  },
+  "stack": {
+    "linguagens": ["TypeScript"],
+    "runtime": "Node.js",
+    "gerenciador_pacotes": "npm",
+    "frameworks": ["Express", "Next.js", "Prisma", "Zod"],
+    "banco": "SQLite",
+    "orm": "Prisma",
+    "monorepo": true,
+    "workspaces": ["server", "my-app"]
+  },
+  "arquitetura": {
+    "estilo": "camadas estritas no backend; FE por features",
+    "camadas": ["Route", "Controller", "Service", "Repository", "Prisma"],
+    "verificador": "npm run check:arch",
+    "tenancy": "AccountingScope",
+    "persistencia": "núcleo que a lei desenha igual para todos = Prisma first-class; tabela que o usuário cria em runtime = DynamicTable",
+    "fronteiras": [
+      { "se": "tabela que o usuário cria/configura em runtime (CRM, formulários, fluxos)", "entao": "DynamicTable (preset + plugin)" },
+      { "se": "núcleo legal igual para todos + atomicidade multi-tabela / volume / imutabilidade", "entao": "Prisma first-class (Model + Service + Repo + Policy)" }
+    ],
+    "stop": [
+      { "pare_se": "injetar serviço Prisma em DynamicTableService/RuleContext/RulePlugin", "motivo": "o motor de plugins não conhece módulos de domínio" },
+      { "pare_se": "modelar entidade contábil/legal como linha de DynamicTable", "motivo": "a lei exige atomicidade e imutabilidade que o motor não entrega" }
+    ]
+  },
+  "convencoes": {
+    "commits": "conventional",
+    "branch_base": "main",
+    "prefixo_branch": "claude/",
+    "idioma_codigo": "en",
+    "limite_raiz_linhas": 120,
+    "lint": "eslint",
+    "format": "prettier",
+    "trailers": ["Lacuna", "Regressao-de"]
+  },
+  "qualidade": {
+    "typecheck": "cd server && npx tsc --noEmit && cd ../my-app && npx tsc --noEmit",
+    "teste_escopo": "npx jest <caminho> --selectProjects unit",
+    "teste_completo": "npm run test",
+    "cobertura_minima": null,
+    "dor_min_criterios": 3,
+    "dor_corte": null,
+    "nao_funcional_obrigatorio": true
+  },
+  "ci_cd": {
+    "provider": "github-actions",
+    "jobs": ["Governance", "Quality", "Security"],
+    "ambientes": ["local", "producao"],
+    "release": { "estrategia": "trunk-continuo", "gatilho": "merge na main" },
+    "branch_protection": { "checks_obrigatorios": ["Governance", "Quality"], "aprovacoes": 0, "squash": true, "proibir_push_direto": true },
+    "seguranca": { "sast": "SAST bloqueante no CI", "dependencias": "dependabot", "segredos": "varredura no pre-push" },
+    "migracoes": { "cmd": "prisma migrate", "gate": "smoke-migration-gate contra dado de formato real" },
+    "deploy": { "estrategia": "manual", "rollback": "restaurar backup + reverter imagem" }
+  },
+  "fluxo": {
+    "nivel": "N3",
+    "merge": { "automatico_verde": true, "quem_mergeia": "rotina maestro", "lote_do_dono": true },
+    "revisao": { "max_rodadas": 3, "independente": true },
+    "lacunas": {
+      "dominios": ["fiscal", "contabil", "dados", "operacao", "produto", "engenharia"],
+      "dominio_critico": "fiscal",
+      "prazos_dias": { "P0": 1, "P1": 7, "P2": 30 },
+      "teto_despachos": 3,
+      "teto_sessoes_dia": 8,
+      "limite_lote": 5,
+      "prazo_posse_h": 12
+    },
+    "turnos": { "maestro": "08:00", "revisor": ["02:00", "12:00"] },
+    "branch_longa": true
+  },
+  "red_paths": [
+    { "glob": "server/src/features/accounting/**", "motivo": "contábil/fiscal (razão, apuração, SPED, NF-e)", "lote": "sempre" },
+    { "glob": "server/prisma/**", "motivo": "schema ou migração", "lote": "sempre" },
+    { "glob": "server/src/middleware/auth.ts", "motivo": "autenticação", "lote": "sempre" },
+    { "glob": ".github/**", "motivo": "CI e automação", "lote": "sempre" },
+    { "glob": ".claude/**", "motivo": "regra de agente, skill ou gate", "lote": "sempre" },
+    { "glob": "**/CLAUDE.md", "motivo": "regra de agente", "lote": "sempre" },
+    { "glob": "docs/plano/decisoes/**", "motivo": "cédula de decisão do dono", "texto": true, "lote": "sempre" },
+    { "glob": "docs/adr/**", "motivo": "decisão de arquitetura", "texto": true, "lote": "sempre" }
+  ],
+  "variaveis": {},
+  "decisoes": {
+    "escolhas_tomadas": ["exemplo reconstruído: 'lote' por entrada de red_paths é INFERIDO da tabela de merge, não lido de classe-risco.mjs"],
+    "forks_pendentes": [],
+    "autorizacao": "exemplo — não usar como configuração real"
+  }
+}

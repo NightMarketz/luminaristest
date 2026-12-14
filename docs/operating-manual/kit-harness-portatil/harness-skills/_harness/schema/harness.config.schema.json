@@ -1,0 +1,222 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "harness.config.schema.json",
+  "title": "harness.config.json — configuração única do harness de um projeto",
+  "description": "Fonte única de verdade que a skill harness-orquestradora produz e que todas as skills de camada leem. Subconjunto de JSON Schema suportado por _harness/bin/validar-config.mjs: type, enum, const, required, properties, items, minimum, maximum.",
+  "type": "object",
+  "required": ["versao", "projeto", "risco", "capacidade", "stack", "arquitetura", "convencoes", "qualidade", "ci_cd", "fluxo", "red_paths", "variaveis"],
+  "properties": {
+    "versao": { "const": 1 },
+    "projeto": {
+      "type": "object",
+      "required": ["nome", "fase", "dono", "idioma_docs"],
+      "properties": {
+        "nome": { "type": "string" },
+        "descricao": { "type": "string" },
+        "fase": { "enum": ["greenfield", "em-andamento", "legado"] },
+        "dono": { "type": "string" },
+        "idioma_docs": { "type": "string" },
+        "estrutura": { "type": "string" }
+      }
+    },
+    "risco": {
+      "type": "object",
+      "required": ["criticidade", "oraculo", "irreversiveis"],
+      "properties": {
+        "criticidade": { "enum": ["baixa", "media", "alta", "regulada"] },
+        "oraculo": {
+          "type": "object",
+          "required": ["tipo", "descricao"],
+          "properties": {
+            "tipo": { "enum": ["humano", "fonte-primaria", "cliente", "nenhum"] },
+            "descricao": { "type": "string" },
+            "fonte": { "type": "string" }
+          }
+        },
+        "irreversiveis": { "type": "array", "items": { "type": "string" } },
+        "dados_sensiveis": { "type": "boolean" },
+        "conformidade": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "capacidade": {
+      "type": "object",
+      "required": ["humanos", "agentes_simultaneos", "modelos", "tokens_sessao", "vagas_pesadas", "max_sessoes_dia", "max_subagentes"],
+      "properties": {
+        "humanos": { "type": "integer", "minimum": 1 },
+        "agentes_simultaneos": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "modelos": {
+          "type": "object",
+          "required": ["planejamento", "implementacao", "revisao", "barato"],
+          "properties": {
+            "planejamento": { "type": "string" },
+            "implementacao": { "type": "string" },
+            "revisao": { "type": "string" },
+            "barato": { "type": "string" }
+          }
+        },
+        "tokens_sessao": { "type": "integer", "minimum": 20000 },
+        "vagas_pesadas": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "max_sessoes_dia": { "type": "integer", "minimum": 1 },
+        "max_subagentes": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "stack": {
+      "type": "object",
+      "required": ["linguagens", "gerenciador_pacotes", "frameworks"],
+      "properties": {
+        "linguagens": { "type": "array", "items": { "type": "string" } },
+        "runtime": { "type": "string" },
+        "gerenciador_pacotes": { "type": "string" },
+        "frameworks": { "type": "array", "items": { "type": "string" } },
+        "banco": { "type": "string" },
+        "orm": { "type": "string" },
+        "monorepo": { "type": "boolean" },
+        "workspaces": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "arquitetura": {
+      "type": "object",
+      "required": ["estilo", "camadas", "verificador", "stop"],
+      "properties": {
+        "estilo": { "type": "string" },
+        "camadas": { "type": "array", "items": { "type": "string" } },
+        "verificador": { "type": "string" },
+        "tenancy": { "type": "string" },
+        "persistencia": { "type": "string" },
+        "fronteiras": {
+          "type": "array",
+          "items": { "type": "object", "required": ["se", "entao"], "properties": { "se": { "type": "string" }, "entao": { "type": "string" } } }
+        },
+        "stop": {
+          "type": "array",
+          "items": { "type": "object", "required": ["pare_se", "motivo"], "properties": { "pare_se": { "type": "string" }, "motivo": { "type": "string" } } }
+        }
+      }
+    },
+    "convencoes": {
+      "type": "object",
+      "required": ["commits", "branch_base", "limite_raiz_linhas", "idioma_codigo"],
+      "properties": {
+        "commits": { "enum": ["conventional", "livre", "custom"] },
+        "branch_base": { "type": "string" },
+        "prefixo_branch": { "type": "string" },
+        "idioma_codigo": { "type": "string" },
+        "limite_raiz_linhas": { "type": "integer", "minimum": 40, "maximum": 300 },
+        "lint": { "type": "string" },
+        "format": { "type": "string" },
+        "nomes": { "type": "object" },
+        "trailers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "qualidade": {
+      "type": "object",
+      "required": ["typecheck", "teste_escopo", "teste_completo", "dor_min_criterios"],
+      "properties": {
+        "typecheck": { "type": "string" },
+        "teste_escopo": { "type": "string" },
+        "teste_completo": { "type": "string" },
+        "build": { "type": "string" },
+        "cobertura_minima": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "dor_min_criterios": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "dor_corte": { "type": ["string", "null"] },
+        "nao_funcional_obrigatorio": { "type": "boolean" },
+        "deps_cmd": { "type": "string" }
+      }
+    },
+    "ci_cd": {
+      "type": "object",
+      "required": ["provider", "jobs", "ambientes", "release", "branch_protection", "seguranca"],
+      "properties": {
+        "provider": { "enum": ["github-actions", "gitlab-ci", "azure-pipelines", "circleci", "jenkins", "bitbucket-pipelines", "outro"] },
+        "jobs": { "type": "array", "items": { "type": "string" } },
+        "ambientes": { "type": "array", "items": { "type": "string" } },
+        "release": {
+          "type": "object",
+          "required": ["estrategia", "gatilho"],
+          "properties": {
+            "estrategia": { "enum": ["trunk-continuo", "tag-semver", "release-train", "manual"] },
+            "gatilho": { "type": "string" }
+          }
+        },
+        "branch_protection": {
+          "type": "object",
+          "required": ["checks_obrigatorios", "aprovacoes", "squash", "proibir_push_direto"],
+          "properties": {
+            "checks_obrigatorios": { "type": "array", "items": { "type": "string" } },
+            "aprovacoes": { "type": "integer", "minimum": 0, "maximum": 6 },
+            "squash": { "type": "boolean" },
+            "proibir_push_direto": { "type": "boolean" }
+          }
+        },
+        "seguranca": {
+          "type": "object",
+          "required": ["sast", "dependencias", "segredos"],
+          "properties": { "sast": { "type": "string" }, "dependencias": { "type": "string" }, "segredos": { "type": "string" } }
+        },
+        "migracoes": { "type": "object", "properties": { "cmd": { "type": "string" }, "gate": { "type": "string" } } },
+        "deploy": {
+          "type": "object",
+          "properties": { "estrategia": { "enum": ["manual", "continuo", "aprovacao", "nenhum"] }, "rollback": { "type": "string" } }
+        }
+      }
+    },
+    "fluxo": {
+      "type": "object",
+      "required": ["nivel", "merge", "revisao", "lacunas", "branch_longa"],
+      "properties": {
+        "nivel": { "enum": ["N0", "N1", "N2", "N3"] },
+        "merge": {
+          "type": "object",
+          "required": ["automatico_verde", "quem_mergeia", "lote_do_dono"],
+          "properties": { "automatico_verde": { "type": "boolean" }, "quem_mergeia": { "type": "string" }, "lote_do_dono": { "type": "boolean" } }
+        },
+        "revisao": {
+          "type": "object",
+          "required": ["max_rodadas", "independente"],
+          "properties": { "max_rodadas": { "type": "integer", "minimum": 1, "maximum": 5 }, "independente": { "type": "boolean" } }
+        },
+        "lacunas": {
+          "type": "object",
+          "required": ["dominios", "dominio_critico", "prazos_dias", "teto_despachos"],
+          "properties": {
+            "dominios": { "type": "array", "items": { "type": "string" } },
+            "dominio_critico": { "type": "string" },
+            "prazos_dias": {
+              "type": "object",
+              "required": ["P0", "P1", "P2"],
+              "properties": { "P0": { "type": "integer", "minimum": 1 }, "P1": { "type": "integer", "minimum": 1 }, "P2": { "type": "integer", "minimum": 1 } }
+            },
+            "teto_despachos": { "type": "integer", "minimum": 1, "maximum": 10 },
+            "teto_sessoes_dia": { "type": "integer", "minimum": 1 },
+            "limite_lote": { "type": "integer", "minimum": 1 },
+            "prazo_posse_h": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "turnos": { "type": "object", "properties": { "maestro": { "type": "string" }, "revisor": { "type": "array", "items": { "type": "string" } } } },
+        "branch_longa": { "type": "boolean" }
+      }
+    },
+    "red_paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["glob", "motivo"],
+        "properties": {
+          "glob": { "type": "string" },
+          "motivo": { "type": "string" },
+          "texto": { "type": "boolean" },
+          "lote": { "enum": ["sempre", "revisor-pass"] }
+        }
+      }
+    },
+    "variaveis": { "type": "object" },
+    "decisoes": {
+      "type": "object",
+      "properties": {
+        "escolhas_tomadas": { "type": "array", "items": { "type": "string" } },
+        "forks_pendentes": { "type": "array", "items": { "type": "string" } },
+        "autorizacao": { "type": "string" }
+      }
+    }
+  }
+}
