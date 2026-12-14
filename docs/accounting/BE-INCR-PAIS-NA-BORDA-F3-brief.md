@@ -1,20 +1,316 @@
 # BE-INCR-PAIS-NA-BORDA-F3 — a plataforma de parâmetros legais deixa de conhecer os domínios
 
-- **Data:** 2026-11-24
+- **Data:** 2026-11-24; **revisão de 13/12/2026** (seções R0–R9 abaixo; onde divergem do texto de 24/11, vale a revisão).
 - **Nó:** [[PAIS-NA-BORDA]], fatia **F3** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5).
-- **Estado:** BRIEF escrito, **forks F-F3-1..5 com RATIFICAÇÃO PENDENTE**, sem `executa`. Nenhum código.
-- **Base:** branch `claude/adr-pais-na-borda-emendas` (PR #1338, aberto em 24/11). Este BRIEF depende do texto do ADR que
-  aquele PR traz.
-- **Sessão:** `sessao-planejamento`.
+- **Estado (13/12):** forks F-F3-1..5 **ratificados (a)** com `executa` em 26/11, e F-F3-6..9 ratificados (a) depois de
+  implementados ([[D-2026-11-26-PAIS-NA-BORDA-F3-FORKS]]). O código foi mergeado **só na `integration/pais-na-borda-f3`**
+  (#1428 em 27/11, #1433 em 28/11). **Forks F-F3-10..14 ratificados pelo dono em 13/12** (questionário da sessão que coordena;
+  §R7 e a mesma decisão): F-F3-10 (a), F-F3-11 (a), **F-F3-12 (b), contra a recomendação**, F-F3-13 (a) e F-F3-14 (a). Pelo
+  F-F3-12 (b), o pouso na `main` é **um PR só**, integração → `main`, acima do teto 15/800, com merge do dono e revisor
+  obrigatório (§R2). Ainda falta o `executa` desta revisão, que é do dono.
+- **Numeração:** o questionário de 13/12 chamou estes forks de F-F3-9..13. Eles foram renumerados para F-F3-10..14 porque o
+  F-F3-9 já existia (o `tipoValor` misto, ratificado em 26/11 no #1433). A ordem é a mesma: o 9 do questionário é o 10 daqui.
+- **Base da revisão:** `origin/main` `a7df85c30` (13/12) e `origin/integration/pais-na-borda-f3` `201d52831`.
+- **Sessão:** `sessao-planejamento` (24/11 e 13/12).
 
 ## TLDR (2 linhas)
 
-O `formatoLinha.ts` sai da plataforma. Cada domínio, e dentro dele cada país, declara os formatos das suas tabelas num
-arquivo de `features/<dominio>/paises/br/legalParameters/`, e o `lib/factory.ts` entrega a lista ao `LegalParameterService`.
-O contrato já serve à `PRAZO_OBRIGACAO` do ciclo e às 6 tabelas da ponte do DP, inclusive à checagem entre tabelas.
-**Risco principal:** a F3 cria a primeira pasta `paises/`. Se ela andar antes do PR-0 do montador, a pasta nasce sem a
-guarda `P1` (F-F3-4). Ao fim da F3 a plataforma ainda importa três coisas da contabilidade: `dates`, `AuditService` e
-`AccountingScope`, que são da F2. Por isso a prova da lacuna `0d37` só fica verde inteira depois da F2 (§0.2).
+A F3 está pronta numa integração que a `main` deixou para trás há 18 dias. Pelo F-F3-12 (b), ela chega à `main` num PR só
+(PR-F3-P, ~80 arquivos), com a explicação exigida pela regra "passou, divida ou explique": o diff fora de uma lista fechada de
+resoluções é idêntico à ponta da integração. Depois vêm o gate de dependência no `revoke` (PR-F3-2, lacuna `a381`) e as
+datas da `675c` em `MARCO_LEGAL` (PR-F3-3).
+**Risco principal:** o PR-F3-P sai do robô de merge, e a revisão tem de ficar nas resoluções; um hunk fora da lista invalida
+o PR. Ele também disputa arquivos com o #1584 (item 0 em dobro) e com o #1569 (fato 6).
+
+---
+
+## R0. Por que esta revisão (divergência reportada, sequência passo 1)
+
+O pedido de 13/12 (sessão `local_0a364302`) partiu de "a F3 ainda não tem BRIEF". O repositório mostra outra coisa (V):
+o BRIEF existe desde 24/11 (#1339), o dono deu `executa` e ratificou os forks em 26/11, e o código existe na integração. A
+tabela "Fatias" da nota do nó na `main` dizia "sem BRIEF" porque o fold do #1428 (`1125638a9`) também ficou só na integração.
+Escolha de rotina, declarada: **revisar este BRIEF** (patch, T4) em vez de escrever um segundo. A revisão cobre o que mudou
+desde 26/11, sem reabrir fork ratificado.
+
+Graus: **V** = verificado nesta sessão (arquivo, `git`, `gh`); **I** = inferido; **A** = assumido.
+
+## R1. Fatos medidos em 13/12
+
+1. **Integração parada.** `integration/pais-na-borda-f3` = `201d52831`, base `40b6ab8f4` (25/11), dois squashes (#1428 PR-F3-0,
+   #1433 PR-F3-1): 82 arquivos, +2101/−991 contra a base (V, `git diff --numstat`). O limite de integração é 5 dias (CLAUDE.md
+   §Merge, `D-2026-11-25-BRANCH-LONGA-E-TURNOS`); ela tem 15 dias desde o último merge (V).
+2. **A decisão só existe na integração.** `docs/plano/decisoes/D-2026-11-26-PAIS-NA-BORDA-F3-FORKS.md` nasceu em `0af0801b8` e
+   não está na `main` (V). Esta revisão a traz como cópia fiel (§R9), porque o BRIEF a cita.
+3. **A `main` mudou um schema que a F3 move.** Desde a base, só um commit tocou o `formatoLinha.ts`: #1450 (`e6eed962e`, 09/12,
+   L-7694) no `ObrigacaoRegimeJson`. Ele acrescenta `'ingressoComReceitasAnteriores'` ao enum de `condicoes[].chave`,
+   `inativa.segueCondicoes` e o array `entregas[]` (`competenciaDe ≤ competenciaAte`, `prazo`, `fonte`), com +14/−3 linhas (V).
+   Na integração esse schema mora em `accounting/models/obrigacoesPorRegime.ts` (+22, item 5). O pouso porta as 14 linhas.
+4. **Conflitos textuais.** `git merge-tree origin/main integration/pais-na-borda-f3` dá 2 (V):
+   - `formatoLinha.ts`: modificado na `main` e apagado na integração (fato 3);
+   - `my-app/.../sales/__tests__/pacoteValidade.test.tsx`: correção de data que a integração carregou da época (#1437). Fica
+     a versão da `main`, e o arquivo sai do pouso.
+5. **Item 0 em dobro.** O #1584 (montador PR-0, aberto, `MERGEABLE`, CI `SUCCESS`, base `main`) traz a guarda `P1`/`P2`/G1–G5
+   com a emenda §1.3 datada de 12/12 e o `LEGADO_BR` medido. O #1428 trouxe o mesmo item 0: `.dependency-cruiser.cjs` +55,
+   `ADR-ARCH-BOUNDARIES.md` +68, `atomicUntil.boundary.test.ts`, `dtoShapeSnapshot.test.ts`. O `P1-center-not-country` não
+   existe na `main` (0 ocorrências, V).
+6. **#1569 (module-boundaries, aberto, `MERGEABLE`, 1049 arquivos).** `merge-tree` contra a F3 dá conflito em
+   `.dependency-cruiser.cjs`, `accounting/services/WithholdingService.ts` e `formatoLinha.ts` (V). Ele também troca o import do
+   `AccountingScope` em `LegalParameterService.ts:4` para `accounting/public/accountingScope.types` e move
+   `accounting/paises/br/*.ts` para `paises/br/adapters/`. Nenhum arquivo que a F3 toca é renomeado por ele (V).
+7. **`integration/dp-f2-motor`** (`14adb62`, 03/12) mexe em `legalParameter.ts` (+7: `ParametroLegalAusenteError` ganha
+   `tabela`, `data` e `chave`), mas não no enum. O `merge-tree` contra a F3 não dá conflito de código (V; só
+   `docs/plano/nos/PES-4.md` e o mesmo `pacoteValidade`).
+8. **A ponte depende do pouso.** O #1440 (ponte PR-P0, draft, "não mergear") parte da integração da F3 e usa
+   `dp/models/legalTables.ts` e `dp/paises/br/legalParameters/index.ts`, que só existem lá (V, corpo e arquivos do PR).
+9. **`a381` confirmada.** Na integração, o registro tem `requiredTables(t)` (`formatRegistry.ts:149`) e nenhum inverso. O
+   `revoke` (`LegalParameterService.ts:347-363` na integração; `:307` na `main`) só marca `REVOKED` e audita (V). Nenhuma tabela
+   real usa `requires` ainda: as 6 da ponte estão no #1440 (draft) e no PR-P1, que foi fechado (#1441, V). Hoje a exposição é
+   zero, e passa a existir no dia em que a ponte publicar `RAT_GRAU_ESTABELECIMENTO`.
+10. **`b25f` já tem a forma do F-ML-0 (b).** A data saiu para `MARCO_LEGAL/INICIO_LC214_RBT12` (#1393), e
+    `janelaRbt12(comp, inicioLc214)` (`simplesCalc.ts:200`) escolhe uma das duas formas pela data (V). Falta só o que o F-ML-0 (b)
+    acrescenta: registrar no snapshot qual variante rodou (helper `porVigencia`, `BE-INCR-LEGAL-REGRAS` §0.2).
+11. **`675c`: 6 das 11 constantes seguem em código** (V, `export const`; as outras 5 não existem mais com esse nome):
+
+    | Constante | Onde | Natureza (pelo comentário do próprio arquivo) |
+    |---|---|---|
+    | `INICIO_TRANSICAO_ISS = '2029-01-01'` | `accounting/models/issTransicao.ts:11` | lei: LC 116 art. 8º-B, incluído pela LC 214 art. 508 |
+    | `ANO_RESULTADO_TRANSICAO_MAX = 2025` | `accounting/models/profitDistribution.ts:22` | lei: art. 6º-A § 3º I (citado no arquivo) |
+    | `IBSCBS_EXIGIDO_DESDE = { crt3Homologacao: '2026-07-01', crt3Producao: '2026-08-03', simples: '2027-01-04' }` | `accounting/dtos/NfeIbsCbsDto.ts:194` | leiaute: NT 2025.002 UB12-10 |
+    | `RTC_SIMPLES_DESDE = '2027-01-04'` | `accounting/models/nfeMontagem.ts:58` | leiaute, **a mesma data** do `.simples` acima |
+    | `ULTIMO_ANO_RETORNO_DECIDIDO = 2025` | `accounting/models/simplesCaixa.ts:70` | decisão de produto (§5 de um BRIEF), não lei |
+    | `PRINCIPAL_ACESSORIO_DESDE = '2027-01-01'` | `accounting/models/taxOptimization.ts:53` | decisão de produto sem norma; o comentário diz que vira `MARCO_LEGAL` quando o dono ratificar |
+
+    As 23 comparações com data ou ano literal, que a `675c` também lista, não foram remedidas (§R8).
+
+## R2. Fases do pouso e das peças novas (cada PR sai da `main` e volta a ela)
+
+Ordem: **#1584 → PR-F3-P → PR-F3-2 → PR-F3-3**. O #1569 pode entrar antes ou depois do PR-F3-P, nunca durante; quem entrar
+depois resolve o conflito do fato 6 pela regra da "Correção de PR" (as duas intenções pelas fichas). O corte em 7 PRs
+(L1..L7) foi o ramo (a) do F-F3-12, recusado pelo dono em 13/12.
+
+| PR | Itens | Arquivos (não gerados) | Linhas | O que a revisão prova |
+|---|---|---|---|---|
+| **PR-F3-P** pouso da integração | itens 1–14 do §3 (já feitos no #1428 e no #1433) + resoluções R2.1–R2.6 | ~80 (I: os 82 da integração, menos o `pacoteValidade` e o que o #1584 já trouxe igual) | ~+2100/−990 (V, `--numstat` da integração) | o diff fora das resoluções é **idêntico** à ponta `201d52831`; cada resolução segue a regra fechada abaixo |
+| **PR-F3-2** gate de dependência (`a381`) | 15–18 (§R5) | 5 | ~300 | 409 com a lista; sem efeito; contagem de leituras |
+| **PR-F3-3** datas da `675c` em `MARCO_LEGAL` | 19–22 (§R5) | ≤ 15 (I, por medir) | ≤ 800 | uma linha por marco com `fonte`; consumidor sem literal |
+
+**Como o PR-F3-P é montado.** Uma branch da `main` (com o #1584 já mergeado) recebe `git merge --no-ff
+origin/integration/pais-na-borda-f3`. O commit de merge guarda a história do #1428 e do #1433. As resoluções formam uma lista
+fechada, e cada uma tem uma regra:
+
+- **R2.1 `formatoLinha.ts`** (modificado na `main`, apagado na integração): continua apagado. As 14 linhas do #1450 (fato 3)
+  são portadas para o `ObrigacaoRegimeJson` em `accounting/models/obrigacoesPorRegime.ts`, que é onde a integração pôs o schema.
+- **R2.2 `pacoteValidade.test.tsx`:** fica a versão da `main` (fato 4).
+- **R2.3 Item 0** (`P1`/`P2`, `LEGADO_BR`, G1–G5 em `.dependency-cruiser.cjs`, `ADR-ARCH-BOUNDARIES.md` §1.3,
+  `atomicUntil.boundary.test.ts`, `dtoShapeSnapshot.test.ts`): fica a versão do #1584. Da integração entram só os trechos da
+  F3: a regra `L6` com `paises/[^/]+/legalParameters/`, a `LP1` e a §1.4.
+- **R2.4 Documentos do plano** (este BRIEF, a nota do nó, a decisão D-2026-11-26 e o ADR-PAIS-NA-BORDA): fica a versão da
+  `main`. O fold que a integração fez no nó (`1125638a9`) é descartado.
+- **R2.5 Gerados** (`openapi.json`, `__dto-shapes__.json`, `LegalParameterDto.gen.ts`): são recriados pelo gerador e não se
+  juntam à mão.
+- **R2.6 Se o #1569 já estiver na `main`:** entram as três resoluções do fato 6 e a resposta do fork `0d42` para a pasta
+  `paises/br/legalParameters/` (§R6).
+
+**A explicação exigida por "passou, divida ou explique"** vai no corpo do PR:
+1. **Por que não dividir:** é a decisão do dono (F-F3-12 b, 13/12). O código já foi revisado no #1428 e no #1433. Cortá-lo
+   em 7 PRs faria revisar de novo o mesmo código, em fatias.
+2. **Como a revisão fica pequena:** o script do item 23 imprime `git diff 201d52831 HEAD --stat` sem os arquivos das
+   resoluções, e essa lista tem de sair vazia. O revisor lê só os hunks das resoluções R2.1–R2.6 e confere a porta do #1450.
+3. **Quem mergeia:** o robô recusa acima de 15/800 (#1580). O merge é do dono, e o `revisor-independente` (Opus) é
+   obrigatório: o PR é de classe fiscal e arquitetural.
+
+23. **Script de prova do pouso** (no corpo do PR-F3-P, com a saída colada): (i) a lista de arquivos de `git diff 201d52831
+    HEAD`, sem os arquivos das R2.1–R2.6, sai vazia; (ii) a lista das R2.1–R2.6, com o número de linhas de cada uma; (iii)
+    `npm run check:arch` com exit 0; (iv) `npx tsc --noEmit` limpo no `server` e no `my-app`; (v) os testes de
+    `legalParameters/`, `accounting/models/__tests__/` e `dp/models/__tests__/` com escopo, mais
+    `CompanyFiscalProfileService.receitasAnteriores.test.ts` e `obrigacoesPorRegime.test.ts` (os do #1450).
+
+**Onde cada sessão fecha (handoff).** O PR-F3-P numa sessão (`sessao-integracao`, porque transporta conteúdo já revisado e
+resolve conflito por regra pré-decidida). O PR-F3-2 e o PR-F3-3 em sessões próprias (`sessao-feature`).
+
+## R3. Contratos novos (esboço materializável)
+
+```ts
+// PR-F3-P não cria contrato: o registro, o catálogo e o 400 de tabela desconhecida são os da integração (#1428, #1433).
+// O oráculo formatParity.test.ts era do corte L1..L7 (F-F3-12 a, recusado) e não é criado.
+
+// PR-F3-2 — legalParameters/models/formatRegistry.ts (acréscimo ao contrato da integração)
+export interface LegalParameterFormatRegistry {
+  // … o que já existe (tables, has, formatError, requiredTables, endRequiredError)
+  /** Tabelas cujo `requires` inclui `table`. Ordem estável (ordem da composição). */
+  dependentsOf(table: string): readonly string[];
+}
+
+// PR-F3-2 — legalParameters/dtos/LegalParameterDto.ts (corpo do 409, para o front e o openapi)
+export const DependentLegalRowSchema = z.object({
+  id: z.string().min(1),
+  tabela: z.string().min(1),
+  chave: z.string().min(1),
+  discriminador: z.string().nullable(),
+  erro: z.string().min(1),            // a mensagem do checkAgainst, no envelope "<T>/<chave>: <erro>."
+}).strict();
+export const LegalParameterDependentsConflictSchema = z.object({
+  code: z.literal('PARAMETRO_LEGAL_COM_DEPENDENTE'),
+  message: z.string(),
+  dependentes: z.array(DependentLegalRowSchema).min(1).max(50),  // corta em 50; `total` diz quantos havia
+  total: z.number().int().min(1),
+}).strict();
+
+// PR-F3-2 — LegalParameterService
+//   revoke(actor, id)  e  publish(actor, id) quando a linha é de tabela com dependentes:
+//   dentro do runTransaction: (1) a escrita de status (markRevoked / markPublished + supersede) primeiro;
+//   (2) relê pelo tx as PUBLISHED das tabelas de dependentsOf(tabela) cuja vigência cruza a da linha;
+//   (3) para cada uma, formatError(dependente, ctx do conjunto já escrito); (4) havendo erro ⇒ throw
+//   LinhaLegalComDependenteError (409), e a tx desfaz a escrita do passo 1 e a auditoria.
+```
+
+## R4. Bordas (passo 4 da sequência)
+
+| Borda | Pouso (PR-F3-P) | PR-F3-2 (gate de dependência) |
+|---|---|---|
+| Dado antigo | Nenhuma linha muda: `LegalParameter.tabela` é `String`, sem migração (§2). O CLI `checkLegalParamsFormatoCli` roda sobre as linhas da semente da `main`, inclusive as do #1450 | Linha dependente já publicada antes do gate: não é recusada nem tocada; o gate só olha a escrita nova. O CLI continua acusando o que já estava fora |
+| Repetição | `propose` repetido segue o fluxo de hoje (rascunho novo) | `revoke` de linha já `REVOKED` dá o 409 `CONFLICT` de hoje antes do gate (`markRevoked` falha); o gate não roda duas vezes |
+| Concorrência | Igual a hoje | Admin A revoga `RAT_ALIQUOTA/GRAU_3` enquanto admin B publica `RAT_GRAU_ESTABELECIMENTO` em `GRAU_3`. **F-F3-13:** escrever o status primeiro e checar depois, na mesma tx. No SQLite a primeira escrita pega a trava de escrita, então a checagem enxerga o estado serializado (I; prova no item 18). Vence quem escreve primeiro, e o outro recebe 409 |
+| Uso errado | Tabela fora do registro ⇒ 400 `PARAMETRO_LEGAL_TABELA_DESCONHECIDA` (#1433); id inexistente ⇒ 404 de hoje | O mesmo do `revoke`/`publish` de hoje (404, 409 de status); dependentes ⇒ 409 `PARAMETRO_LEGAL_COM_DEPENDENTE` |
+| Quem pode | `PLATFORM_ADMIN` propõe, publica e revoga (`LegalParameterPolicy.ts:13`, sem mudança); `GET /tabelas` com a policy do `list` | Igual; o gate não tem bypass por papel |
+| Contagem | PR-F3-P acima do teto 15/800 por decisão do dono (F-F3-12 b), com a prova do item 23; PR-F3-2 e PR-F3-3 dentro do teto, gerados fora | Lista corta em 50 itens, e `total` traz o número real. Leituras por chamada: ≤ 1 + nº de tabelas dependentes |
+| Limite que recusa × só impresso | `check:arch` recusa (`L6`, `LP1`); os testes da integração recusam no jest; o script do item 23 recusa hunk fora das R2.1–R2.6 | O 409 recusa; o CLI segue só imprimindo e saindo com 1 |
+| Efeito ao lado | `aquecer` e cache (`legalParameterCache.ts`) iteram `registry.tables()` (#1433) | Recusa ⇒ sem `markRevoked`, sem evento `legal_parameter.revoked`, sem job de recálculo |
+| Formato gravado | Evento de auditoria e payload sem mudança | Nenhum campo novo no banco; o corpo do 409 segue o §R3 |
+
+## Critérios de aceite (DoR)
+
+1. **Dado** a `main` com o PR-F3-P mergeado, **quando** se roda `npm run check:arch` e o grep do item 11, **então** não há
+   violação nova e a plataforma só importa as 3 arestas da F2 nomeadas no `pathNot` da `LP1`. Com o plantio
+   `legalParameters/models/__sonda.ts → dp/models/vinculo`, sai exit 1 em `LP1` — *Verificação:* `check:arch` + plantio no
+   corpo do PR-F3-P.
+2. **Dado** uma linha de `OBRIGACAO_REGIME` com `entregas[]` (#1450) cujo `competenciaDe` é posterior ao `competenciaAte`,
+   **quando** é proposta depois do pouso, **então** o registro recusa com a mesma mensagem que o `formatoLinha.ts` dá hoje. E
+   a semente do #1450 (`legal_parameters_simples_receitas_anteriores_v1.sql`) passa no `checkLegalParamsFormatoCli` com
+   exit 0 — *Verificação:* um caso novo no teste de catálogo da contabilidade + o teste do CLI.
+3. **Dado** `RAT_GRAU_ESTABELECIMENTO` publicada com `valorInt = 3`, que requer `RAT_ALIQUOTA/GRAU_3` em vigor (registro de
+   brinquedo no unit; o da ponte quando existir), **quando** o admin revoga `RAT_ALIQUOTA/GRAU_3`, **então** recebe 409
+   `PARAMETRO_LEGAL_COM_DEPENDENTE` com a linha dependente na lista, a linha revogada continua `PUBLISHED` e nenhum evento de
+   auditoria é gravado — *Verificação:* `LegalParameterService.dependentes.test.ts` (unit, repositório falso que registra o
+   `tx`) e um caso em `controllers/__tests__/legalParameter.integration.test.ts` (`--runInBand`).
+4. **Dado** um rascunho de tabela fora do registro (`tabela: 'NAO_EXISTE'`), **quando** é proposto, **então** 400
+   `PARAMETRO_LEGAL_TABELA_DESCONHECIDA` sem linha criada — *Verificação:* `LegalParameterService.tabelaDesconhecida.test.ts`
+   (vem da integração).
+- [ ] No PR-F3-P, a lista de arquivos de `git diff 201d52831 HEAD`, sem os arquivos das resoluções R2.1–R2.6, sai vazia —
+  *Verificação:* saída do script do item 23 no corpo do PR, conferida pelo revisor.
+- [ ] **Não funcional:** PR-F3-2 e PR-F3-3 com ≤ 15 arquivos não gerados e ≤ 800 linhas; PR-F3-P com 0 linha divergente da
+  ponta `201d52831` fora das R2.1–R2.6 e no máximo 12 arquivos de resolução; e o gate do PR-F3-2 com ≤ 1 +
+  `dependentsOf(tabela).length` leituras ao repositório por chamada, medido pelo repositório falso do critério 3 —
+  *Verificação:* ficha do PR + script do item 23 + `*.test.ts`.
+
+## Fora de escopo
+
+- O painel do front que lê `GET /tabelas`: lacuna `L-20261124-043454-0e31`, FE-INCR próprio.
+- As 3 arestas da F2 (`dates` no DTO, `AuditService` e `AccountingScope` no serviço): fatia F2, lacuna `b556`.
+- A forma da regra legal escolhida pela data (o helper `porVigencia` e a adoção na `janelaRbt12`, `b25f`): é o
+  `LEGAL-REGRAS` no ramo (b) do F-ML-0 (decisão do dono, 13/12). A F3 trata de **formato de dado**, não de regra.
+- As tabelas da ponte (`RAT_*`, `FAP_*`, `TERCEIROS_FPAS`, `FPAS_EMPRESA`) e a do ciclo (`PRAZO_OBRIGACAO`): entram pelos PRs
+  deles (#1440 e ciclo PR-0), sobre a `main` com o pouso.
+- O `pacoteValidade.test.tsx` do front (fato 4) e qualquer renome de nome português existente (R6).
+- Fechar ou apagar a `integration/pais-na-borda-f3`: é do dono ou da rotina das 07:00, depois do PR-F3-P (§R6).
+
+## R5. Itens novos (continuação do checklist do §3)
+
+**PR-F3-2 — gate de dependência (`a381`, ramo (a) do F-F3-10 e do F-F3-13)**
+
+15. `dependentsOf(table)` no registro, derivado do `requires` na composição. **Teste:** com `B.requires = ['A']` e
+    `C.requires = ['A']`, `dependentsOf('A')` = `['B','C']` e `dependentsOf('B')` = `[]`.
+16. `revoke` com gate: na mesma tx, primeiro o `markRevoked`, depois a releitura pelo `tx` e o `formatError` de cada
+    dependente em vigor, contra o conjunto sem a linha revogada. Havendo erro, lança `LinhaLegalComDependenteError`
+    (`ConflictError`, código `PARAMETRO_LEGAL_COM_DEPENDENTE`, corpo do §R3), e a tx desfaz. **Teste:** o critério 3 do DoR;
+    mais um caso de tabela sem dependentes, em que o caminho de hoje fica igual (mesma contagem de chamadas ao repositório).
+17. `publish` com o mesmo gate quando a linha publicada substitui uma de tabela com dependentes (`supersedesId`) ou encurta a
+    vigência. **Teste:** `FAP_LIMITES/MAX_X10000` novo, menor que um `FAP_ESTABELECIMENTO` publicado e com vigência que cruza
+    ⇒ 409.
+18. **Concorrência (F-F3-13):** um teste de integração com duas `runTransaction` intercaladas por barreira (revogar A ×
+    publicar B dependente). Exatamente uma termina e a outra recebe 409. No fim não fica B publicada com A revogada.
+    `--runInBand`.
+    - Gates: o `__dto-shapes__.json` com o schema do 409; o openapi com a resposta 409 nas duas rotas, sem path novo; e a
+      `ERROR_CODES`/i18n se a casa exigir para código novo (conferir no PR).
+
+**PR-F3-3 — datas da `675c` em `MARCO_LEGAL` (ramo (a) do F-F3-11, ratificado em 13/12; prazo 26/02/2027, ADR §5 linha F3)**
+
+19. Remedir as 23 comparações literais da `675c` (grep da evidência dela) e classificar cada uma: marco de lei, marco de
+    leiaute (F-F3-14) ou decisão de produto. O que for decisão de produto **fica** (com comentário que cita a decisão) e sai da
+    `675c` por `set` com motivo.
+20. Cada marco de lei vira `MARCOS_LEGAIS` (+ chave, `accounting/models/marcoLegal.ts:15`), com uma linha de semente com
+    `fonte` = norma + artigo, pesquisada no acervo `ctresb/leis` (`legal.py`, VERIFICACAO-LEGAL.md). Começa por
+    `INICIO_TRANSICAO_ISS` e `ANO_RESULTADO_TRANSICAO_MAX` (fato 11). O consumidor passa a ler da fotografia. Sem linha em
+    vigor ⇒ `ParametroLegalAusenteError` (o padrão do `marcoLegal.ts:10`), nunca default em código.
+21. `IBSCBS_EXIGIDO_DESDE.simples` e `RTC_SIMPLES_DESDE` viram **uma** linha (mesma data, dois literais; fato 11), no ramo
+    (a) do F-F3-14.
+22. **Teste:** para cada marco migrado, um caso com a linha em vigor (comportamento igual ao de hoje) e um sem linha (400
+    `PARAMETRO_LEGAL_AUSENTE`); `grep` da constante devolve 0 em produção.
+
+## R6. Dependências de merge
+
+- `#1584` (montador PR-0) · **antes** do PR-F3-P · a R2.3 fica com a versão do #1584; pousar antes dele traria o item 0
+  pela integração e duplicaria `P1`/`P2` no `.dependency-cruiser.cjs` e na §1.3 do `ADR-ARCH-BOUNDARIES`.
+- `#1569` (module-boundaries) · antes ou depois, nunca no meio de um PR do pouso · o segundo a entrar resolve o
+  `.dependency-cruiser.cjs`, o `WithholdingService.ts` e o import do `AccountingScope` em `LegalParameterService.ts:4`.
+  Se o #1569 entrar primeiro, o PR-F3-P traz `accounting/paises/br/legalParameters/*.ts`, pasta fora da `LAYER_DIR` da regra
+  `M2` dele. Esse ponto é o fork `L-20261127-122629-0d42` (com o dono desde 26/11): a resposta decide se a pasta é isenta
+  por nome, entra na `LAYER_DIR` ou muda de nome, e a R2.6 segue a resposta (I).
+- `L-20261126-201339-28b7` (rascunho do item 0 no worktree do montador) · o sentido se inverteu: o item 0 agora vem pelo
+  #1584, e é o pouso da F3 que parte da `main` sem ele. A lacuna pode ser fechada quando o #1584 entrar (I).
+- `#1440` (ponte PR-P0) · **logo depois** do PR-F3-P · ele precisa de `dp/models/legalTables.ts` e do índice do DP. A base muda
+  de `claude/dp-ponte-p0` → integração para a `main`.
+- Ciclo PR-0 (`PRAZO_OBRIGACAO`) · **depois** do PR-F3-P · F-PBA-7 (a); a tabela entra no `index.ts` da contabilidade BR (§9, ramo a).
+- `PR-F3-2` · **antes** do PR-P1 da ponte (o primeiro `requires` real) · sem ele, a ponte nasce com a `a381` exposta.
+- `integration/pais-na-borda-f3` · **depois** do PR-F3-P · a branch fica sem conteúdo único; quem a apaga é o dono ou a rotina das 07:00.
+
+## R7. Forks novos — RATIFICADOS pelo dono em 13/12
+
+Ratificação: dono, questionário da sessão que coordena (`local_0a364302`), 13/12/2026, repassada a esta sessão. Registrada em
+[[D-2026-11-26-PAIS-NA-BORDA-F3-FORKS]] §"Forks da revisão de 13/12". A tabela abaixo guarda a recomendação desta sessão,
+para leitura; quem decide é a coluna "Decisão".
+
+| Fork | Decisão (13/12) |
+|---|---|
+| F-F3-10 | **(a)** recusa com 409 na tx |
+| F-F3-11 | **(a)** separa por natureza: a data fica na F3 (PR-F3-3), a forma vai ao `LEGAL-REGRAS` (b); emenda do ADR §5 |
+| F-F3-12 | **(b), contra a recomendação (a)**: pouso em 1 PR (PR-F3-P), fora do robô, merge do dono, revisor obrigatório, com a explicação do §R2 |
+| F-F3-13 | **(a)** escreve o status, relê pelo `tx` e checa, tudo na mesma tx |
+| F-F3-14 | **(a)** `IBSCBS_EXIGIDO_DESDE` e `RTC_SIMPLES_DESDE` vão para `MARCO_LEGAL` com `fonte` = a NT |
+
+
+| Fork | Evidência | Caminhos | Recomendação (grau) | Trava |
+|---|---|---|---|---|
+| **F-F3-10** O que fazer quando se revoga uma linha de que outra depende (`a381`) | fato 9; `revoke` sem checagem; a ponte cria 3 pares `requires` | **(a)** recusa: 409 `PARAMETRO_LEGAL_COM_DEPENDENTE` com a lista, na tx (§R3, itens 15–18). **(b)** aceita e avisa: 200 com `avisos[]`, e o CLI acusa depois. **(c)** o CLI basta, e a `a381` fecha como "não fazer" | **(a)** (I). É a regra da casa: gate autoritativo dentro da tx (server/CLAUDE.md, gate 5). Com (b) ou (c), uma linha de FAP fica publicada contra um limite revogado até alguém rodar o CLI, e a folha lê esse par. Custo: 1 PR pequeno, antes do PR-P1 da ponte | PR-F3-2 |
+| **F-F3-11** Onde fecham `675c` e `b25f` depois do F-ML-0 (b) | ADR §5 linha F3: *"vira linha com vigência ou regra pela decisão do F-ML-0"*; fatos 10 e 11; pedido de 13/12: *"a F3 trata de formato de dado"* | **(a)** dividir pela natureza: **data** é dado e fica na F3 (PR-F3-3, para `MARCO_LEGAL`, o padrão que o dono fixou em 24/11); **forma** é código e vai ao `LEGAL-REGRAS` (b) (helper `porVigencia` e a `janelaRbt12`, `b25f`); emenda datada do ADR §5, linha F3. **(b)** as duas saem da F3 para o `LEGAL-REGRAS` (b), e a F3 fecha só a `0d37` e a `a381`. **(c)** a F3 faz tudo, inclusive o helper | **(a)** (I). Cada lacuna fica com o dono da sua natureza, sem criar regime duplo. Nada disso trava o ciclo nem a ponte (prazo 26/02/2027). (b) deixa as 6 datas sem dono até o `LEGAL-REGRAS` ser reescrito para o ramo (b). (c) põe regra interpretável na fatia de formato | PR-F3-3; a emenda do ADR |
+| **F-F3-12** Pouso na `main`: se e como | o `executa` de 26/11 foi *"sem merge na `main`"* (D-2026-11-26, linha 24), então levar a F3 à `main` é decisão nova do dono; fatos 1, 4, 5 e 6; CLAUDE.md: um PR = uma entrega, ≤ 15 arquivos e 800 linhas, integração ≤ 5 dias; o robô de merge tem gate 15/800 (#1580) | **(a)** o dono autoriza o pouso, e ele vem em 7 PRs da `main` (L1..L7, §R2), copiando o código revisado da integração, depois do #1584. **(b)** um PR só, integração → `main`, sem o item 0 e "explicado" (82 arquivos), já que o código foi revisado no #1428/#1433. **(c)** refazer a F3 do zero sobre a `main` | **(a)** (V para as regras; I para os tamanhos). Cabe no teto, cada PR fica verde sozinho, e o oráculo de paridade (L3) prova a troca antes de ela acontecer. (b) bate no gate 15/800 do robô e mistura o conflito do #1450 com 80 arquivos mecânicos. (c) joga fora trabalho revisado. **Sem o sinal, nada anda:** o ciclo PR-0 e a ponte PR-P0 seguem travados pelo F-PBA-7 (a) | L1..L7; ciclo PR-0; ponte PR-P0 |
+| **F-F3-13** Ordem dentro da tx do gate de dependência | fato 9; SQLite com um escritor por vez; o padrão de hoje lê e depois escreve (`publish` `:268-306` na `main`) | **(a)** escrever o status primeiro, depois reler e checar, tudo na mesma tx; o erro desfaz. **(b)** ler e checar primeiro (como hoje), e aceitar a janela de *write skew*, que o CLI pega. **(c)** trava explícita (linha de controle por tabela) | **(a)** (I). Fecha a corrida entre revogar A e publicar B sem estrutura nova; o "efeito antes do gate" é desfeito pela própria tx, sem efeito fora dela (nenhum job sai antes do commit). Prova: item 18 | itens 16–18 |
+| **F-F3-14** Data de exigência de leiaute (NT) | fato 11: `IBSCBS_EXIGIDO_DESDE` e `RTC_SIMPLES_DESDE` são da NT 2025.002, não de lei; `MARCO_LEGAL` exige `fonte` = norma + artigo (`marcoLegal.ts:2-3`) | **(a)** vão para `MARCO_LEGAL` com `fonte` = NT e item, e a data repetida vira uma linha só. **(b)** ficam em código, como parte do leiaute (forma por vigência, `LEGAL-REGRAS` b) | **(a)** (I). A NT adia datas com frequência; trocar a data sem deploy é o ganho do dado. O leiaute (campos) continua código | item 21 |
+
+## R8. Pendente de validação externa e insumos ausentes (revisão)
+
+- **Validação externa (PR-F3-3):** a `fonte` de cada marco migrado, pelo acervo `ctresb/leis` (`legal.py`), com fonte oficial
+  só se houver texto mais novo: LC 214 art. 508 / LC 116 art. 8º-B (`INICIO_TRANSICAO_ISS`); a norma do art. 6º-A § 3º I
+  (`ANO_RESULTADO_TRANSICAO_MAX`, o arquivo não diz a lei); NT 2025.002 UB12-10 (F-F3-14). A F3 não as decide.
+- **Insumos ausentes:** as 23 comparações literais da `675c` (item 19 remede); a regra da casa para código de erro novo
+  (`ERROR_CODES`, i18n) no PR-F3-2; o `merge-tree` do pouso contra o #1569 **depois** do #1584 (feito contra a integração do
+  #1569, sem o #1584).
+
+## R9. Write-set da revisão
+
+| PR | Edita / cria |
+|---|---|
+| PR-F3-P | os 82 arquivos de `git diff 40b6ab8f4 origin/integration/pais-na-borda-f3 --name-only` (V), com as resoluções R2.1–R2.6; mais `server/src/features/accounting/models/obrigacoesPorRegime.ts` (porta do #1450) |
+| PR-F3-2 | `server/src/features/legalParameters/{models/formatRegistry.ts,services/LegalParameterService.ts,dtos/LegalParameterDto.ts,dtos/__tests__/__dto-shapes__.json}`; `server/src/features/legalParameters/services/__tests__/LegalParameterService.dependentes.test.ts` (novo); `server/src/controllers/__tests__/legalParameter.integration.test.ts`; `server/src/routes/docs/legal-parameters.paths.ts`; `server/public/openapi.json` |
+| PR-F3-3 | `server/src/features/accounting/models/{marcoLegal,issTransicao,profitDistribution,nfeMontagem}.ts`; `server/src/features/accounting/dtos/NfeIbsCbsDto.ts`; `server/prisma/data/legal_parameters_*.sql` e migração de dados; os testes dos consumidores (por medir, item 19) |
+
+O `legalParameterCache.ts` deixa o enum no PR-F3-P (§12 de 24/11). **Choke points (PAR-001):** `server/src/lib/factory.ts` (PR-F3-P), `server/.dependency-cruiser.cjs` (PR-F3-P),
+`server/src/routes/docs/legal-parameters.paths.ts` (PR-F3-P, PR-F3-2), `__dto-shapes__.json` dos parâmetros legais (PR-F3-P, PR-F3-2).
+`schema.prisma` não é tocado; o PR-F3-3 só insere linhas por migração de dados.
+
+---
+
+# Texto de 24/11 (histórico; a revisão acima prevalece onde diverge)
 
 ---
 
