@@ -86,3 +86,11 @@ divide em dois") dão a parte visual em `components/layout/` e o container com `
 - Não liga regra, não move arquivo, não cria branch de integração. O código espera "executa".
 - Não emenda o `ADR-MODULE-BOUNDARIES.md` neste PR: o texto Accepted ainda está no PR #1366. As emendas (itens 3 e 6)
   entram no PR que ligar as regras.
+
+## Emenda 14/12/2026 — pouso parcial da trava no server (consequência 1)
+
+Dono, no chat, em 14/12/2026, diante da revisão pós-merge do #1569 (FAIL por falta de emenda): **"Emendar a decisão"**.
+
+A consequência 1 fica emendada: o pouso parcial já feito pelo #1569 (squash `a099c95c0`, 14/12/2026 14:19Z), com a trava do server na `main` antes do fechamento da integração, passa a ser aceito. O restante do backend segue na integração conforme o BRIEF.
+
+Efeito no registro: a revisão pós-merge da ponta `95d1e52` (`.git/turno/revisao-2026-12-14.md`) apontou como A1 a falta desta emenda. Com ela, o A1 fica resolvido.
