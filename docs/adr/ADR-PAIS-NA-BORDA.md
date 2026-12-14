@@ -125,6 +125,9 @@ o do PR que o cria.
 
 ## 3. A guarda (emenda de `ADR-ARCH-BOUNDARIES`, §1.2 nova) — plano, não executado
 
+> **Executada em 12/12/2026** pelo item 0 do PR-0 do montador único, como `ADR-ARCH-BOUNDARIES` **§1.3** (a §1.2 virou a C1 em
+> 24/11). O texto abaixo é o plano de 24/11; a regra, o `LEGADO_BR` medido, o baseline (11 → 11) e as provas estão na §1.3.
+
 **Quem implementa:** o item 0 do primeiro PR de código, entre os cinco BRIEFs emendados, que receber `executa` (pela ordem
 do F-MU-13, o PR-0 do montador único). O `executa` desse BRIEF cobre o item 0 porque o item está no BRIEF emendado. A
 cobertura é a exceção de 13/10 do `check:arch` (ADR-ARCH-BOUNDARIES §4): gate estático que lê o código, como a `B7` e a

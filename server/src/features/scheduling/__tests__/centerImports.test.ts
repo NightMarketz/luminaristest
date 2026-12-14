@@ -3,8 +3,8 @@ import path from 'path';
 
 /**
  * BE-INCR-ESCALA-BASE item 9 — o centro da escala não importa `paises/` (ADR-PAIS-NA-BORDA R3) e `models/` não importa
- * Prisma nem serviço. A regra R3 ainda não está no `check:arch` desta base (o ADR a prevê); até lá, este teste a cobre
- * para `features/scheduling/**`.
+ * Prisma nem serviço. A regra R3 está no `check:arch` desde 12/12 (`P1-center-not-country`, ADR-ARCH-BOUNDARIES §1.3); este
+ * teste segue como detector independente para `features/scheduling/**`.
  */
 const ROOT = path.resolve(__dirname, '..');
 

@@ -29,7 +29,21 @@ const M2_OUTSIDE_LAYER = {
   path: `^src/features/${M2_FEATURES}/.+\\.ts$`,
   pathNot: [LAYER_DIR, '^src/features/dynamicTables/rules/', M2_DECLARED_STEP, TEST],
 };
-const FEATURE_LOGIC = '^src/features/[^/]+/(?!models/).+';
+// G1 (ADR-PAIS-NA-BORDA §3): `paises/<cc>/models/` também é folha de dado puro; sem isso `F1`/`X1` reprovariam `lib/` lendo
+// um modelo do país. Alternância no lookahead (grupo opcional com lookahead não serve: o motor recua e casa).
+const FEATURE_LOGIC = '^src/features/[^/]+/(?!models/|paises/[^/]+/models/).+';
+// ADR-PAIS-NA-BORDA §3 (item 0 do PR-0 do montador único): a borda do país.
+const PAIS = '^src/features/[^/]+/paises/';
+// ADR-PAIS-NA-BORDA §3.1, ramo (a) do F-PBA-5: legado brasileiro que ainda mora fora de `paises/br` e que os BRIEFs emendados
+// fazem consumir a borda. Cada entrada sai na fatia do ADR §5 que a mover (F5/F6). Nenhum arquivo do centro entra aqui.
+const LEGADO_BR =
+  '^src/features/accounting/(' +
+  'services/(SimplesApuracaoService|TaxSimulationService|TaxAssessmentService|PisCofinsAssessmentService|IbsCbsAssessmentService' +
+  '|TaxAssessmentPeriodosService|CompanyFiscalProfileService|FiscalDocumentEmissionService|FiscalDocumentLifecycleService' +
+  '|FiscalProfileService)\\.ts$' +
+  '|models/issCompetencia\\.ts$' +
+  '|adapters/dfe/' +
+  ')';
 const FISCAL_LIB =
   '^src/lib/(sped|ecf|ecfReal|nfe|nfeCost|nfeSignature|nfse|nfseEvento|nfseReadback|nfseSignature|mit|cnab|ofx|cnpj|cpf|referentialCatalog)\\.ts$';
 
@@ -172,6 +186,24 @@ module.exports = {
         'entra no known-violations; precisar de algo novo = emenda datada no ADR com a porta, não item na lista.',
       from: { path: LEDGER_CORE },
       to: { path: '^src/', pathNot: LEDGER_CORE_ALLOWED },
+    },
+    // ---- país na borda (ADR-PAIS-NA-BORDA R3, §3; emenda 2026-12-12 do ADR-ARCH-BOUNDARIES §1.3) ----
+    {
+      name: 'P1-center-not-country',
+      severity: 'error',
+      comment:
+        'ADR-PAIS-NA-BORDA R3: o centro (features/<d>/ fora de paises/) não importa paises/<cc>/. Precisa do país? Porta em ' +
+        'features/<d>/ports/ + adaptador em paises/<cc>/, ligados no lib/factory.ts. LEGADO_BR = legado brasileiro fora da ' +
+        'pasta, cada um com a fatia que o move (ADR §3.1). Import type conta. Nasce em 0: nunca entra no known-violations.',
+      from: { path: '^src/features/[^/]+/(?!paises/)', pathNot: `(${TEST}|${LEGADO_BR})` },
+      to: { path: PAIS },
+    },
+    {
+      name: 'P2-country-not-other-country',
+      severity: 'error',
+      comment: 'ADR-PAIS-NA-BORDA R3: paises/<cc>/ não importa paises/<outro>/, em qualquer domínio (o mesmo país em outro domínio pode). Nasce em 0.',
+      from: { path: '^src/features/[^/]+/paises/([^/]+)/', pathNot: TEST },
+      to: { path: PAIS, pathNot: '^src/features/[^/]+/paises/$1/' },
     },
     // ---- lib/ é infraestrutura ----
     {
