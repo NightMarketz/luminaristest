@@ -11,9 +11,9 @@ import { makeApp, pushTestSchema, resetDb, disconnectDb, authHeader } from '@tes
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
-import { CoreSystemPreset } from '@/features/dynamicTables/presets';
-import { composeModuleTables } from '@/features/dynamicTables/presets/modules/registry';
-import { resolveModuleSelection } from '@/features/dynamicTables/presets/modules/moduleSelection';
+import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
+import { composeModuleTables } from '@/features/dynamicTables/domain/presets/modules/registry';
+import { resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
 import { Role } from '@/features/users/models/User.model';
 import type { UserContext } from '@/lib/authUtils';
 

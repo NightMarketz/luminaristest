@@ -12,10 +12,10 @@ import {
   validShiftRows,
   type ExceptionRow,
   type ScheduleWithShifts,
-} from '../../../scheduling/models/rows';
-import { resolveTimeZone } from '../../../scheduling/models/timeZone';
-import { targetAvailabilityOf, type Interval, type ScheduleTarget } from '../../../scheduling/models/availability';
-import type { ScheduleInZone } from '../../../scheduling/models/scheduleOverlap';
+} from '../../../scheduling/public/agenda';
+import { resolveTimeZone } from '../../../scheduling/public/agenda';
+import { targetAvailabilityOf, type Interval, type ScheduleTarget } from '../../../scheduling/public/agenda';
+import type { ScheduleInZone } from '../../../scheduling/public/agenda';
 
 export const SCHEDULING_TABLES = {
   schedules: 'schedules',

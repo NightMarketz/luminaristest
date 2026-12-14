@@ -1,7 +1,7 @@
-import { localizePresetText } from '../presets/presetText';
-import { DEFAULT_INTERVIEW_LOCALE, type InterviewLocale } from '../../interview/models/interviewText';
-import { tablePresetSuites } from '../presets';
-import { presetModuleViews } from '../presets/modules/registry';
+import { tablePresetSuites } from '../domain/presets';
+import { presetModuleViews } from '../domain/presets/modules/registry';
+import { localizePresetText } from '../domain/presets/presetText';
+import { DEFAULT_INTERVIEW_LOCALE, type InterviewLocale } from '../../interview/public/interview.types';
 
 /**
  * Service class for handling business logic related to dashboard presets.

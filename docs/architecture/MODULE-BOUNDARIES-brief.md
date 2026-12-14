@@ -492,6 +492,94 @@ Tem de sair 0 com "27 known violations ignored" (ou o número do dia) antes de q
 
 Em seguida, a branch de integração do backend (F-MBE-1 b): `git fetch origin && git switch -c integration/module-boundaries-be origin/main && git push -u origin integration/module-boundaries-be`, e a pilha com `gh stack init --base integration/module-boundaries-be`.
 
+## 13. Emenda de 24/11/2026 — o que a execução mudou no fatiamento (§2) e na tabela §5.3
+
+O texto ratificado acima não foi reescrito. Esta seção registra onde a execução divergiu dele, por resposta do dono a
+lacuna de spec (respostas literais em `docs/plano/decisoes/D-2026-11-24-MODULE-BOUNDARIES-EXECUCAO-RESPOSTAS.md`).
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §2, PR-2 | só as regras do depcruise e as emendas nos ADRs | o PR-2 (#1380) também ligou o lint de `public/` (R6, do F-MBE-3 a) e alinhou a skill `job-generator` à `J1`. Classe: vermelho, revisor obrigatório (arquivo de skill que não é `.md`) |
+| §2, entre o PR-2 e o PR-3.x | não havia PR | **PR de `users/public`** (#1384): `users/public/user.types.ts` (tipo `IUser` e enum `Role`), regra `M4` (`public/*.types.ts` só importa `models/` e `dtos/` da própria feature; nasce em 0), 17 arquivos repontados, textos das skills. `M1` 385 → 366; baseline 448 → 429 (na medida de 24/11: 378 → 359 e 441 → 422). Classe: vermelho, revisor obrigatório |
+| §2, PR-2b | mover `JobWatermarkRepository.ts`; `J1` −1; verde | o PR-2b (#1385) também registra o repositório na `lib/factory.ts` e faz o `accountingSyncReconcile.job.ts` pedi-lo ao `getFactory()`: só mover trocava uma aresta `J1` por outra. `J1` 16 → 15; baseline 429 → 428. Classe: vermelho, revisor obrigatório |
+| §5.3, `accountingBinding`, linha `scope/` | `scope/` → `models/` no PR-3.x da feature | pago no #1384 (`BindingScope.ts` em `models/`); o PR-3.x do `accountingBinding` segue com `archetypes/`, `interpreter/`, `runtime/` e `fixtures/` |
+| §2, PR-7.x | `J1` 16 → 0 | parte de 15; do `accountingSyncReconcile.job.ts` restam 5 arestas (4 repositórios e `lib/prisma`) |
+
+### 13.1 PR-3.x de `dynamicTables` (24/11/2026)
+
+Respostas literais em `docs/plano/decisoes/D-2026-11-24-MODULE-BOUNDARIES-PR3-DYNAMICTABLES-RESPOSTAS.md`; medida,
+plantios e pontos declarados no `ADR-MODULE-BOUNDARIES.md` §11.6.
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §2, PR-3.x de `dynamicTables` | move as pastas da tabela §5.3 e acrescenta a feature à `M2`; classe verde | o renome muda a chave de 45 entradas do baseline (37 `M1`, 8 `X3`), e o PR paga as 45 em vez de regravá-las: portas em `dynamicTables/public/` (4 arquivos), vocabulário de módulos e `TableLock` em `models/`, tipos do preset em `domain/presets/presetTypes.ts` (arquivo-folha), `analytics/public/analyticsConfiguration.ts`. Baseline 428 → 383 (`M1` 366 → 329, `X3` 11 → 3; na medida de 24/11: 421 → 376 e 359 → 322). Classe: vermelho, revisor obrigatório (o diff tem `skill-audit/check-registries.mjs`) |
+| §5.3, `presets/` (50/173), "33 das arestas vêm de outras features" | 33 arestas de outras features passam a pedir `public/` | eram 34 entradas `M1` de outras features para as três pastas (33 para `presets/`, 1 para `validation/SchemaValidator`), todas pagas neste PR; mais 3 de `presets/` para `analytics/core/models/`, pagas por `analytics/public/` |
+| §5.5, `skill-audit/check-registries.mjs` | 8 ocorrências a repor | 6 caminhos a trocar, por patch que o dono aplica e a sessão commita: a pasta é negada para escrita de agente. Sem esse commit o `skill-audit run` reprova o PR |
+| §5.3, texto que o `tsc` não vê | skills, `GENERATION_CONTRACTS.md`, `scripts/`, `governance/`, `lint-layer-gate.md` | também as listas de caminho do `server/src/jobs/proveP2ZeroDiffCli.ts` (perímetro zero-diff do ADR-P2, traduzido 1:1) e um teste que lê `analytics/kpis` por caminho relativo ao arquivo movido (`analyticsFieldMappingCoupling.test.ts`); o PR-3.x da `analytics` tem de ajustar esse teste de novo |
+| §6, item 10 | "a `M2` com a feature em `M2_FEATURES` sai 0" prova que nenhum arquivo ficou fora de camada | a `M2` casa pelo `to` e não vê arquivo sem importador; o item foi conferido também por `find` (lacuna `L-20261124-222007-2aaa`) |
+
+### 13.2 Lacunas do PR-3.x de `dynamicTables` (25/11/2026)
+
+Respostas literais em `docs/plano/decisoes/D-2026-11-25-MODULE-BOUNDARIES-LACUNAS-PR3-RESPOSTAS.md`; plantios no
+`ADR-MODULE-BOUNDARIES.md` §11.7.
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §5.1, `M2` | uma regra, com o alvo no `to` e testes fora do `from` | três regras com o mesmo alvo (`M2`, `M2b`, `M2c`): arquivo fora de pasta de camada reprova com ou sem importador, e importador de teste conta. O item 10 do §6 passa a ser provado pelo gate, sem `find` |
+| §5.1, `D2` | barra repository, service, controller, route, Prisma e Express | barra também `lib/factory.ts` |
+| §5.3, `dynamicTables/utils/` | `RelationUtils.ts` e `TableUtils.ts` vão para `domain/` | os dois foram apagados (sem importador de produção nem de teste) |
+| §5.3, texto que o `tsc` não vê | cada PR-3.x repõe os caminhos | o `server/src/jobs/proveP2ZeroDiffCli.ts` saiu dessa lista: ficou congelado na árvore do #1387 (emenda de 25/11 no ADR-P2). Os PR-3.x de `accountingBinding` e `accounting` não mexem nele |
+
+### 13.3 PR-3.x de `analytics` e `sectorKits` (25/11/2026)
+
+Respostas literais em `docs/plano/decisoes/D-2026-11-25-MODULE-BOUNDARIES-PR3-ANALYTICS-SECTORKITS-RESPOSTAS.md`; medida,
+portas, plantios e pontos declarados no `ADR-MODULE-BOUNDARIES.md` §11.8.
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §2, PR-3.x | um PR por feature, que abre e mergeia no mesmo dia | as duas features num **PR de fase em draft** (#1422), um commit por item, pelo regime de `D-2026-11-25-BRANCH-LONGA-E-TURNOS` (§1.3: PR ainda não aberto pode ser juntado num PR de fase, na ordem do BRIEF) |
+| §5.3, `analytics/core/` | `core/` → `domain/…`; "`core/models/` já casa" | `core/` → `domain/core/`, e os 4 arquivos de `core/models/` → `analytics/models/` (raiz da feature, que a `M4` aceita) |
+| §5.3 e §9, `analytics/index.ts` | apagar ou `public/`; confirmar antes como os processadores se registram | apagado. Não tinha importador; o registro acontece pelos imports de `services/AnalyticsResolver.ts` em `domain/kpis` e `domain/dynamic` |
+| §5.3, `analytics/engine/` (2/2) | → `services/` | movidos `AnalyticsResolver.ts` e `FieldMapper.ts`, com os 3 testes |
+| §2, PR-3.x (efeito no baseline) | move as pastas e acrescenta a feature à `M2` | o renome mudava a chave de 29 entradas `M1` (15 de `analytics`, 14 de `sectorKits`), e o PR paga as 29 com 10 arquivos de porta em `public/` de seis features (`analytics`, `dynamicTables`, `crm`, `sectorKits`, `accountingBinding`, `accounting`). Baseline 376 → 347 (`M1` 322 → 293) |
+| §5.5, `skill-audit/check-registries.mjs` | caminhos a repor no mesmo PR | 2 linhas (`analytics/kpis`), por patch que o dono aplica; a pasta é negada para escrita de agente |
+| §5.3, texto que o `tsc` não vê | skills, `GENERATION_CONTRACTS.md`, `scripts/` | também três testes que leem caminho em texto (`analyticsFieldMappingCoupling`, `sectorKits/__tests__/registry.test.ts`, `ChartOfAccountsFixture.plano4niveis.test.ts`) e o glob de `scripts/classe-risco.mjs` para `sectorKits/domain/kits/_shared/**` |
+| fora do BRIEF | — | o teste-guarda `sectorKits/__tests__/importBoundary.test.ts` (decisão de 08/10) ganhou a porta `accounting/public/chartOfAccounts` na lista permitida, só com `codigoPosL8` |
+
+### 13.4 PR-3.x de `crm`, `fx`, `interview` e `accountingBinding` (25/11/2026)
+
+Respostas literais em `docs/plano/decisoes/D-2026-11-25-MODULE-BOUNDARIES-PR3-INTERVIEW-CRM-FX-BINDING-RESPOSTAS.md`;
+medida, plantios e pontos declarados no `ADR-MODULE-BOUNDARIES.md` §11.9. Commits no PR de fase #1422.
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §5.3, `interview` | `{Interview,Customization,FieldCustomization}Service/` → `services/<x>/` | as três pastas foram; `FieldCustomizationService/Types.ts` foi para `interview/models/FieldCustomizationTypes.ts`, porque `models/InterviewTypes.ts` o importa e a `L6` barra model → `services/`. 12 arestas `M1` para `dynamicTables` pagas por portas |
+| §5.3, `crm/constants.ts` | → `crm/domain/` | foi; antes, `CURRENCIES` e `DEFAULT_CURRENCY` saíram dele para `crm/models/currencies.ts` (a `fx` lê a lista por `crm/public/currencies.types.ts`) |
+| §5.3, `fx/clients/` | → `fx/adapters/`, depois do #1345 | foi; o #1345 foi fechado sem merge. A aresta para `accounting/models/dates` sai por `accounting/public/dates.ts` |
+| §5.3, `accountingBinding/runtime/` | → `services/` | não foi: a rota `accounting-binding.ts` reprovaria na `L1`. A recarga serializada virou método da `lib/factory.ts` e a função pura `serializeReload` foi para `domain/`; a pasta `runtime/` deixou de existir |
+| §5.3, `accountingBinding/{archetypes,interpreter,fixtures}/` | → `domain/`; antes, `computeCompiledFromHash` vira função pura | foi, com a função em `domain/compiledFromHash.ts`. 8 arestas `M1` para a `accounting` pagas por portas em `accounting/public/`, e a lista permitida do teste-guarda `importBoundary.test.ts` passou a citar as portas |
+| §2, baseline | — | 354 → 332 nesta rodada (o 354 é o 347 do §13.3 depois do rebase da pilha sobre a `main`) |
+
+### 13.5 PR-3.x da `accounting` (27/11/2026)
+
+Respostas literais em `docs/plano/decisoes/D-2026-11-27-MODULE-BOUNDARIES-PR3-ACCOUNTING-RESPOSTAS.md`; medida,
+portas, plantios e pontos declarados no `ADR-MODULE-BOUNDARIES.md` §11.10. PR de fase próprio, empilhado sobre o #1422.
+
+| Onde | O BRIEF dizia | O que valeu |
+|---|---|---|
+| §2, PR-3.x | commits da `accounting` na fase do renome | PR de fase próprio sobre o #1422, que saiu do draft em 26/11 e ia à revisão da noite ("PR novo sobre o #1422") |
+| §5.3, `scope/` (3/280) | tipo e where-builder → `models/`; `AccountingScopeResolver` → `services/` | foi; `resolveAccountingScopeInternal.ts`, que a linha não nomeava, foi para `models/` (função pura). 25 arestas `M1` de `dp`, `packages`, `sales`, `legalParameters`, `onboarding` e `teammates` pagas por três portas em `accounting/public/` |
+| §5.3, `sync/` (11/56) | serviço → `services/`; `AccountingSyncPort` → `ports/`; mappers → `domain/` | foi, com os mappers em `domain/mappers/`. `sync/bridges/` (7 arquivos, não nomeados) foi para `services/bridges/`: importam `lib/factory` e repositórios. 3 arestas `M1` de `sales` e `packages` pagas por portas |
+| §5.3, `dfe/` (15/54), `collection/` (2/5) | `*Port` → `ports/`; clientes/provedores → `adapters/` | foi: `adapters/dfe/` (com `sefaz/`, `psc/`, `local/`, seletores e `resolveEmissor`) e `adapters/collection/`; `splitCents.ts` (pura) foi para `domain/` |
+| §5.3, `audit/` (2/3) | → `domain/` | → `domain/audit/` |
+| §5.3, `fixtures/` | → `accounting/paises/br/domain/`; sem a porta do F-PBF1-7 no dia, "fica no baseline da `M2` como etapa declarada" | ficou onde está, **sem** entrada de baseline: o arquivo `fixtures/ChartOfAccountsFixture.ts` é isento por nome no `pathNot` da `M2` (`M2_DECLARED_STEP`), porque a regra nasce em 0 e nunca entra no known-violations ("Fica, isenção nomeada"). Lacuna `L-20261127-122628-dabb` |
+| §5.3, `paises/br/*.ts` soltos (4) | → `paises/br/adapters/` | foi, com o teste |
+| §5.1, `M2_FEATURES` | cresce a cada PR-3.x e termina como `[^/]+` | fechou em `[^/]+` |
+| §6, item 14 | a `I6` e a `LEDGER_CORE_ALLOWED` da `C1` apontam os caminhos novos | a `I6` cita `models/` **e** a porta `public/resolveAccountingScopeInternal.ts`; na `C1`, `scope/` virou `models/AccountingScope.ts` (só o arquivo que o núcleo importa) e `audit/` virou `domain/audit/` |
+| §3.3 item 4, §3.4 | a `accounting` entra depois de #1356, #1358, #1353 e #1345; a integração absorve a `main` antes | a `main` não andou desde a base da pilha (`40b6ab8f4`). Abertos nas pastas em 27/11: #1146, #1412, #1409, #1427, #1438, #1425 e #1428; rebaseiam depois do fechamento. O #1428 colide por regra, não por arquivo (lacuna `L-20261127-122629-0d42`, "Caixa e sigo") |
+| §6, item 12, e gates do diff | jest da feature; snapshot de DTO | o movimento de `AccountingSyncService` para `services/` acionou o gate `[AC-2.3-2]` do Contrato §2.3 (`atomicUntil.boundary.test.ts`), que o BRIEF não listava: o serviço ganhou o cabeçalho `atomicUntil` de commit único ("Cabeçalho neste PR") |
+| §2, baseline | — | 332 → 304 neste PR, só remoção (28 `M1`) |
+
 ## Gates de envio [OPS-001]
 
 1. **Objetivo:** §1 (medida nova), §2 (fatias com classe), §3 (janela), §4 (prova), §7 (forks).

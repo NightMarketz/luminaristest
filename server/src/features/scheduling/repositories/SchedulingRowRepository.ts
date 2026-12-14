@@ -3,17 +3,24 @@
  * leitura, nada de escrita: quem escreve a escala é o motor, pelo SchedulesPlugin). A validação das linhas é a mesma do
  * gate da agenda (`validScheduleRows` & cia., `models/rows.ts`).
  */
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
 import { validExceptionRows, validScheduleRows, validShiftRows, type ExceptionRow } from '../models/rows';
 import type { Interval, ScheduleTarget } from '../models/availability';
 import type { ScheduleInZone } from '../models/scheduleOverlap';
 import { resolveTimeZone } from '../models/timeZone';
 import type { ISchedulingRowRepository, SchedulingTableName } from './ISchedulingRowRepository';
 
-type Reader = Pick<
-  IDynamicTableRepository,
-  'findTableByInternalName' | 'findRowsByFieldValue' | 'findDataById' | 'existsByIdInTable' | 'findUnitRowState'
->;
+/**
+ * Porta local, estrutural: só o que esta leitura usa do repositório do DynamicTable. Declarada aqui para não importar
+ * `dynamicTables/repositories` de outra feature (MODULE-BOUNDARIES M1/M1a); o `DynamicTableRepository` a satisfaz.
+ */
+type Row = { id: string; data: unknown };
+type Reader = {
+  findTableByInternalName(userId: string, internalName: string): Promise<{ id: string } | null>;
+  findRowsByFieldValue(tableId: string, fieldName: string, value: string): Promise<Row[]>;
+  findDataById(dataId: string): Promise<Row | null>;
+  existsByIdInTable(dataId: string, tableId: string): Promise<boolean>;
+  findUnitRowState(ownerUserId: string, unitId: string): Promise<'live' | 'deleted' | null>;
+};
 
 const targetField = (t: ScheduleTarget) =>
   'employeeId' in t ? { field: 'employeeId', value: t.employeeId } : { field: 'resourceId', value: t.resourceId };

@@ -24,8 +24,8 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | L2 | controller não importa repository nem `lib/prisma` | 3 (interface `IAccountingBindingRepository`) |
 | L3 | service não importa controller/route/Express/`lib/prisma` | 3 (= as 3 supressões do ESLint: 1 SANCTIONED `DynamicTableService`, 2 DEBT) |
 | L4 | repository não importa service/controller/route/policy | 4 |
-| L5 | policy não importa repository/service/`lib/prisma` (nem interface) | 5 (todas type-only) |
-| L6 | `models/`, `dtos/` não importam camada executável | 4 |
+| L5 | policy não importa repository/service/`lib/prisma` (nem interface). Emenda 2026-11-24 (§8): nem arquivo executável de `features/<x>/public/` (o `*.types.ts` passa; o que ele pode importar é a `M4`) | 5 (todas type-only) |
+| L6 | `models/`, `dtos/` não importam camada executável. Emenda 2026-11-24 (§8): nem arquivo executável de `features/<x>/public/` (o `*.types.ts` passa) | 4 |
 | B1 | motor `features/dynamicTables/**` não importa `accounting`, `accountingBinding`, `legalParameters`, `fx`, `sectorKits` (`AC-2.1-B1`) | **0** |
 | B7 | motor `features/dynamicTables/**` não importa `features/(chat\|analytics\|integration)/services/` — "o motor nunca chama o consumidor" (Contrato §2.1). Emenda 2026-10-20, BE-INCR-DT-NO-CONSUMER-CALLS (dono, chat, 19/10: opção (b), F5 → β). Baseline antes/depois: 2 → **0** (as duas arestas `DynamicTableService → KnowledgeGraphService/KpiCacheService` removidas no mesmo PR; nunca entraram no arquivo de known violations). Prova de que morde: import plantado em `DynamicTableService.ts` → `B7` exit 1 | **0** |
 | C1 | núcleo do razão (`PostingService`, `PeriodService`, `AuditService`, `ExerciseClosingService`, `ReconciliationService` e os repositórios do razão) só importa uma **lista fechada** (§1.2): fiscal e localização (`paises/**`, `TaxAssessment*`, `ILalurRepository`, `lib/ofx\|cnab\|sped\|ecf…`) entram por porta de `ports/LedgerPorts.ts`. Emenda 2026-11-24 (§1.2) | **0** (5 → 0 no PR) |
@@ -34,7 +34,14 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | X2 | produção não importa teste | 0 |
 | X3 | sem ciclo de import (ciclo que passa por `lib/factory.ts` é isento) | 16 |
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
-| I6 | `src/controllers/` não importa `features/accounting/scope/resolveAccountingScopeInternal.ts` — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
+| I6 | `src/controllers/` não importa `features/accounting/models/resolveAccountingScopeInternal.ts` nem a porta `features/accounting/public/resolveAccountingScopeInternal.ts` (até 27/11/2026 o arquivo morava em `scope/`; §8.6) — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
+| M1a | feature não importa `repositories/` de outra feature, nem a interface, nem por `import type`. Emenda 2026-11-24 (§8) | 36 (em 24/11) |
+| M1 | feature só importa outra por `features/<x>/public/`. Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 366 após emenda §8.1 (#1384); 329 depois da §8.2 |
+| M3 | `features/<x>/public/` não importa nem reexporta `repositories/` (F-MBE-3 a). Emenda 2026-11-24 (§8) | **0** |
+| D2 | `domain/` é pura: não importa repository, service, controller, route, `lib/prisma` nem Express (F-MBE-4 a). Emenda 2026-11-24 (§8). Desde 25/11 (§8.3), nem `lib/factory.ts` | **0** |
+| J1 | `src/jobs/` não importa repository nem `lib/prisma`; fora da regra: `jobs/repositories/` e as CLIs `migratePlano4NiveisCli`, `rekeyLegacyUnitCli`, `seedAccountingFixtureCli`. Emenda 2026-11-24 (§8) | 16 (em 24/11) |
+| M4 | `features/<x>/public/<nome>.types.ts` só importa `models/` e `dtos/` da própria feature: carrega tipo, enum e constante, nada executável (dono, questionário, 24/11: "Tudo em user.types.ts"). Emenda 2026-11-24 (§8.1) | **0** |
+| M2 | peça de feature mora em pasta de camada (`services`, `repositories`, `policies`, `models`, `dtos`, `controllers`, `domain`, `ports`, `adapters`, `public`); sem exceção para `index.ts`; `dynamicTables/rules/` isenta por nome. Entrou por feature (F-MBE-2 c): `dynamicTables` desde 24/11 (§8.2), `analytics` e `sectorKits` desde 25/11 (§8.4), `interview`, `crm`, `fx` e `accountingBinding` desde 25/11 (§8.5); com a `accounting`, desde 27/11 (§8.6), **vale para toda feature** (`[^/]+`), com um arquivo em etapa declarada, isento por nome: `accounting/fixtures/ChartOfAccountsFixture.ts`. Desde 25/11 (§8.3) são três regras com o mesmo alvo — `M2` (arquivo importado, teste inclusive), `M2b` (arquivo que importa algo) e `M2c` (órfão) — e todo `.ts` de produção fora de pasta de camada reprova, com ou sem importador | **0** |
 
 **Imports `type`-only contam.** Interface de repository dentro de policy é exatamente o sinal de policy impura que L5 quer ver.
 
@@ -108,10 +115,10 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | U5 | nada importa de `server/` | 0 |
 | U6 | produção não importa teste | 0 |
 | U7 | sem ciclo de import | 4 |
+| U8 | `components/` não importa `lib/services/` (componente é só o visual; a lógica mora em `features/<x>/`). Emenda 2026-11-24 (§8) | 11 (em 24/11) |
+| U9 | feature só importa outra por `features/<x>/public/`. Emenda 2026-11-24 (§8) | 45 (em 24/11) |
 | U10 | em `pages/`, `features/` e `lib/` (fora de `lib/services`), só hook (`use<Nome>.ts(x)`) importa `lib/services/` por valor; `import type` é livre (emenda 2026-12-01). Também importam o carregador de servidor `features/<módulo>/ssr/<nome>.ssr.ts` (emenda 2026-12-02) e o provedor de contexto `lib/context/<Nome>Context.tsx`; `lib/` entrou no alcance na emenda 2026-12-02 do F-VH-9 | — (regra de 01/12: 164; com `lib/`, em 02/12: 165) |
 | U11 | o carregador de servidor só é importado por `pages/`, por outro carregador e por teste; `import type` é livre (emenda 2026-12-02) | — (regra de 02/12: 0) |
-
-`U8` e `U9` estão reservadas pelo `ADR-MODULE-BOUNDARIES` (`components/` sem serviço de domínio; feature via `index`).
 
 **Ponto cego declarado:** `fetch()` cru é global, não import — o dependency-cruiser **não** o vê. Em 13/10 havia 24 chamadas em `features/`/`components/` (fora `features/dev/`). Mecanizar isso é regra ESLint (`no-restricted-globals`), fatia própria.
 
@@ -312,3 +319,200 @@ mas **não** vê quem passou a importá-lo. O gate continua sendo `npm run check
 Concordância com o gate: com os plantios presentes, `npm run check:arch` deu exit 2 (my-app: U1 + U7) e exit 1
 (server: L2), as mesmas violações que o hook apontou. Tempo por chamada: 1,0–1,5 s. Plantios removidos
 (`git status` limpo).
+
+## 8. Emenda 2026-11-24 — fronteira entre features (regras do `ADR-MODULE-BOUNDARIES.md`)
+
+- **Decisão:** [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md) §10 (dono, questionário, 24/11/2026: F-MB-8 (a),
+  "tudo ligado já, com baseline") e os forks de execução F-MBE-3 (a) e F-MBE-4 (a)
+  ([`D-2026-11-24-MODULE-BOUNDARIES-BRIEF-FORKS`](../plano/decisoes/D-2026-11-24-MODULE-BOUNDARIES-BRIEF-FORKS.md)).
+  Executada pelo PR-2 do [`MODULE-BOUNDARIES-brief.md`](../architecture/MODULE-BOUNDARIES-brief.md).
+- **Onde vale:** as regras entram na branch `integration/module-boundaries-be`. A `main` só as recebe no PR de
+  fechamento da integração, que mede de novo e grava o baseline daquele dia.
+- **Regras novas no server:** `M1a-no-foreign-repository`, `M1-cross-feature-via-public`, `M3-public-no-repository`,
+  `D2-domain-is-pure`, `J1-job-is-entrypoint`. **No my-app:** `U8-components-no-domain-service`,
+  `U9-cross-feature-via-public`. Todas com severidade de erro; o texto de cada uma está nas tabelas do §1 e do §2.
+- **Regras alteradas:** `L5` e `L6` ganham no `to` a constante `PUBLIC_EXEC`
+  (`^src/features/[^/]+/public/(?!.*\.types\.ts$)`): policy, model e dto não importam arquivo executável de `public/`;
+  o `public/<nome>.types.ts` passa.
+- **Não entra aqui:** a `M2` (peça de feature em pasta de camada) liga por feature, no PR que move as pastas de cada
+  uma (F-MBE-2 c).
+- **Cobertura:** a exceção de 13/10 (§4): gate estático que lê o código; não é bancada, rodada nem revisor.
+- **Uso do `check:arch:baseline` (§3):** o comando rodou três vezes neste PR. Primeiro só para trocar o formato do
+  arquivo (o depcruise instalado grava `unresolvedTo` e `dependencyTypes` em toda entrada), com as mesmas violações
+  (2 dos ciclos `X3` passam a ser gravados a partir de outra aresta do mesmo ciclo); some o aviso
+  `stale known violations`. Depois para gravar as entradas das regras novas, que é o que o §5 pede de quem liga regra.
+  Nenhuma violação das regras antigas foi acrescentada. A terceira é a re-medição de 25/11, abaixo.
+- **Re-medição de 25/11 (commit `eed859c87`):** a pilha foi rebaseada sobre a `main` (`40b6ab8f4`). Sem a `M1` na
+  `main`, ela tinha criado 8 arestas entre `accounting` e `legalParameters` e pago 1
+  (`FiscalProfileDto` → `legalParameters/models/hoje`). O baseline do server foi de 441 para 448 (`M1` 378 → 385).
+  Absorver violação não é o uso que o §3 dá ao comando (só ao pagar dívida): foi decisão do dono no questionário de
+  25/11 da sessão de integração, "Absorver + lacuna". Pagar as 8 por portas em `public/` está na caixa
+  (`L-20261125-232827-551c`, que lista as 8).
+
+**Baseline antes/depois (arquivo `.dependency-cruiser-known-violations.json`):**
+
+| Pacote | Antes | Depois | O que entrou |
+|---|---|---|---|
+| server | 11 (`X3` 11) | 448 | `M1` 385 · `M1a` 36 · `J1` 16 (em 24/11: 441, `M1` 378). `M3`, `D2`, `L5` e `L6` medem 0 e não entram |
+| my-app | 23 (`U2` 1 · `U3` 18 · `U7` 4) | 79 | `U9` 45 · `U8` 11 |
+
+O "antes" do server é o da ponta da pilha: 27 na `main` de 24/11 (`d3f3a201c`), 20 depois do PR-0 (`L5` 4 → 0 e 3
+`X3` já pagas) e 11 depois do PR-1a e do PR-1b (`L4` 4 → 0, `L6` 4 → 0, `X3` −1). Contra a base, o baseline deste
+PR acrescenta 437 entradas das regras novas no server (448 − 11) e 56 no my-app, e não tira violação nenhuma. Por
+chave `from` → `to`, 2 entradas `X3` do server trocam de aresta dentro do mesmo ciclo.
+
+**Prova de que morde (condição que falha, 24/11):** um plantio por regra dá exit ≠ 0 citando a regra, e a contraprova
+dá exit 0. A saída literal dos 19 casos está no `ADR-MODULE-BOUNDARIES.md` §11.3. Plantios removidos (`git status`
+sem arquivo de sonda).
+
+**Pontos cegos declarados:**
+
+- A `M1` olha só `src/features/`. Controller, route, job e `lib/` importam qualquer pasta de feature; para eles valem
+  `L2`, `I6`, `X1` e `J1`.
+- `PUBLIC_EXEC` não distingue a feature de origem: uma policy que importa o `public/` executável da **própria** feature
+  também reprova (medido no plantio). Dentro da feature o import vai direto ao arquivo de camada.
+- `export *` e import por efeito colateral em `public/` não são vistos aqui: o dependency-cruiser enxerga a aresta,
+  não a forma do `export`. Quem barra é o lint do server, regra R6 de `server/eslint.config.mjs`
+  (`docs/architecture/lint-layer-gate.md` §R6; F-MBE-3 a; dono, questionário, 24/11: "No PR-2").
+- O baseline do my-app foi gerado no Windows, com o `node_modules` resolvido pela junção do depósito. O resultado que
+  vale é o do CI (Linux).
+
+### 8.1 Emenda 2026-11-24 — `M4` e `users/public/user.types.ts`
+
+- **Decisão:** dono, questionário, 24/11/2026: "Tudo em user.types.ts" (como a feature `users` expõe `IUser` e `Role`)
+  e "Mover BindingScope já" (o que fazer com a única aresta que a regra nova media). Detalhe, os 7 plantios e os pontos
+  declarados estão no [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md) §11.5.
+- **Regra nova:** `M4-public-types-only-models-dtos`, severidade de erro:
+  `from ^src/features/([^/]+)/public/.*\.types\.ts$` (fora testes) → `to` com
+  `pathNot ^src/features/$1/(models|dtos)/`. O `public/<nome>.types.ts` carrega tipo, enum e constante de `models/` e
+  `dtos/` da própria feature e não importa mais nada.
+- **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
+- **Cobertura:** a exceção de 13/10 (§4): gate estático que lê o código; não é bancada, rodada nem revisor.
+- **Baseline antes/depois:** server 448 → **429**, só remoção (`M1` 385 → 366: 17 arestas para
+  `users/models/User.model` e 2 para `accountingBinding/scope/BindingScope`, arquivo que foi para `models/`). A `M4`
+  nasce em 0 e não entra no arquivo. my-app sem mudança (79). Na medição de 24/11, antes da re-medição de 25/11, eram
+  441 → 422 e `M1` 378 → 359.
+- **Prova de que morde (condição que falha, 24/11):** `fx/public/__sondaM4.types.ts` reexportando
+  `../services/PtaxSyncService` ⇒ exit 1 com `error M4-public-types-only-models-dtos:
+  src/features/fx/public/__sondaM4.types.ts → src/features/fx/services/PtaxSyncService.ts`; reexportando
+  `../models/ptax` ⇒ exit 0 ("no dependency violations found", 422 conhecidas ignoradas). Sondas removidas.
+- **Ponto cego declarado:** a regra olha a aresta, não o símbolo. Função definida em `models/` passa pelo `*.types.ts`;
+  `models/` é folha pela `L6`.
+
+### 8.2 Emenda 2026-11-24 — `M2` ligada para `dynamicTables` (primeiro PR de renome)
+
+- **Decisão:** dono, chat, 24/11/2026: "Executa o BRIEF inteiro"; F-MBE-2 (c), a `M2` entra por feature. Questionário
+  de 24/11 sobre as 45 entradas do baseline que o renome deslocava: "Extrair para models/", "Quebrar os ciclos" e
+  "Porta em analytics/public". Detalhe, os 7 plantios e os pontos declarados estão no
+  [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md) §11.6.
+- **Regra nova:** `M2-feature-code-in-layer-folder`, severidade de erro: `from ^src/` (fora testes) → `to`
+  `^src/features/(dynamicTables)/.+\.ts$` com `pathNot` em
+  `/(services|repositories|policies|models|dtos|controllers|domain|ports|adapters|public)/`,
+  `^src/features/dynamicTables/rules/` e testes. A lista de features (`M2_FEATURES`) cresce a cada PR de renome e
+  termina como `[^/]+`.
+- **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
+- **Cobertura:** a exceção de 13/10 (§4): gate estático que lê o código; não é bancada, rodada nem revisor.
+- **Baseline antes/depois:** server 421 → **376**, só remoção (`M1` 359 → 322, `X3` 11 → 3; `M1a` 36 e `J1` 15 sem
+  mudança). A `M2` nasce em 0 para `dynamicTables` e não entra no arquivo. my-app sem mudança (79).
+- **Prova de que morde (condição que falha, 24/11):** `dynamicTables/__sondaM2.ts` importado por
+  `dynamicTables/services/__sondaM2Importer.ts` ⇒ exit 1 com `error M2-feature-code-in-layer-folder:
+  src/features/dynamicTables/services/__sondaM2Importer.ts → src/features/dynamicTables/__sondaM2.ts`; a mesma sonda em
+  `dynamicTables/domain/` ⇒ exit 0 ("no dependency violations found", 376 conhecidas ignoradas). Sondas removidas.
+- **Ponto cego declarado:** a regra casa pelo `to`. Arquivo fora de pasta de camada que ninguém importa não aparece
+  (lacuna `L-20261124-222007-2aaa`).
+
+### 8.3 Emenda 2026-11-25 — `M2` cobre arquivo sem importador; `D2` barra `lib/factory`
+
+- **Decisão:** dono, chat, 25/11/2026: "aborda as lacunas"; questionário de 25/11: "Fechar no check:arch" e "Apagar e
+  travar a D2". Detalhe, os 11 plantios e os pontos declarados estão no
+  [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md) §11.7.
+- **Regras:** a `M2` deixa de excluir testes do `from` e ganha duas irmãs com o mesmo alvo:
+  `M2b-feature-code-in-layer-folder-importing` (o alvo no `from`, `to` livre) e
+  `M2c-feature-code-in-layer-folder-orphan` (o alvo no `from` com `orphan: true`). A `D2` acrescenta
+  `^src/lib/factory\.ts$` ao `to`. Todas com severidade de erro.
+- **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
+- **Cobertura:** a exceção de 13/10 (§4): o mesmo gate estático, sem gate, rodada nem revisor novo.
+- **Baseline antes/depois:** server 376 → 376 (383 → 383 sobre a integração de 10/12). As regras novas medem 0 e não entram no arquivo; a `D2` segue em 0
+  depois de apagado o único arquivo de `domain/` que importava `lib/factory` (`dynamicTables/domain/RelationUtils.ts`,
+  sem importador). my-app sem mudança (79).
+- **Prova de que mordem (condição que falha, 25/11):** `dynamicTables/__sondaM2.ts` sem importador e sem import ⇒
+  exit 1 com `error M2c-feature-code-in-layer-folder-orphan: src/features/dynamicTables/__sondaM2.ts` (em 24/11 a mesma
+  sonda dava exit 0); a mesma sonda em `dynamicTables/domain/` ⇒ exit 0. `dynamicTables/domain/__sondaD2.ts` importando
+  `lib/factory` ⇒ exit 1 com `error D2-domain-is-pure: … → src/lib/factory.ts` (antes da mudança, exit 0); importando
+  `lib/logger` ⇒ exit 0. Sondas removidas.
+
+### 8.4 Emenda 2026-11-25 — `M2` ligada para `analytics` e `sectorKits`
+
+- **Decisão:** dono, chat, 24/11/2026: "Executa o BRIEF inteiro"; F-MBE-2 (c). Questionário de 25/11 sobre as 29 entradas
+  do baseline que o renome deslocava e sobre `analytics/core/models/`: "Pagar as 29" e "analytics/models/". Detalhe, as
+  portas criadas, os 7 plantios e os pontos declarados estão no [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md)
+  §11.8.
+- **Regra:** nenhuma nova. `M2_FEATURES` passa de `(dynamicTables)` a `(dynamicTables|analytics|sectorKits)`; as três
+  regras `M2` (§8.3) valem para as três features.
+- **Onde vale:** como o §8, na pilha do BRIEF (PR de fase #1422, em draft).
+- **Cobertura:** a exceção de 13/10 (§4): o mesmo gate estático, sem gate, rodada nem revisor novo.
+- **Baseline antes/depois:** server 376 → **347**, só remoção (`M1` 322 → 293; `M1a` 36, `J1` 15 e `X3` 3 sem mudança).
+  A `M2` e a `D2` medem 0 para as duas features e não entram no arquivo. my-app sem mudança (79).
+- **Prova de que morde (condição que falha, 25/11):** `analytics/__sondaM2.ts` importado por
+  `analytics/services/__sondaImp.ts` ⇒ exit 1 com `error M2-feature-code-in-layer-folder:
+  src/features/analytics/services/__sondaImp.ts → src/features/analytics/__sondaM2.ts`; a mesma sonda em
+  `analytics/domain/` ⇒ exit 0. `sectorKits/kits/__sondaM2.ts` (pasta antiga) importado por um service ⇒ exit 1; em
+  `sectorKits/domain/` ⇒ exit 0. Os 7 casos estão no §11.8. Sondas removidas.
+
+### 8.5 Emenda 2026-11-25 — `M2` ligada para `interview`, `crm`, `fx` e `accountingBinding`
+
+- **Decisão:** dono, chat, 25/11/2026: "Pode seguir aqui"; F-MBE-2 (c). Questionário de 25/11: "Pagar as 14",
+  "crm/models/", "Portas e lista ajustada" e "Factory dona da recarga". Detalhe, os 9 plantios e os pontos declarados
+  estão no [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md) §11.9.
+- **Regra:** nenhuma regra nova. `M2_FEATURES` passa a
+  `(dynamicTables|analytics|sectorKits|interview|crm|fx|accountingBinding)`; falta só a `accounting` para a lista virar
+  `[^/]+`.
+- **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
+- **Cobertura:** a exceção de 13/10 (§4): o mesmo gate estático.
+- **Baseline antes/depois:** server 354 → **332**, só remoção (`M1` 300 → 278). `M2`, `M2b` e `M2c` medem 0 para as
+  quatro features. O 354 é o 347 do §8.4 depois do rebase da pilha sobre a `main` (todo número de baseline dos §8 a
+  §8.4 sobe 7). my-app sem mudança.
+- **Prova de que morde (condição que falha, 25/11):** `fx/clients/__sondaM2.ts` (pasta antiga recriada, órfã) ⇒ exit 1
+  com `error M2c-feature-code-in-layer-folder-orphan: src/features/fx/clients/__sondaM2.ts`; a mesma sonda em
+  `fx/adapters/` ⇒ exit 0 ("no dependency violations found", 332 conhecidas ignoradas). Sondas removidas.
+- **Duas regras antigas seguraram o movimento:** a `L6` (o model de `interview` importava um arquivo que ia para
+  `services/`) e a `L1` (a rota do binding importava um arquivo que ia para `services/`). Nenhuma ganhou entrada de
+  baseline: os dois arquivos foram para o lugar que a regra aceita (§11.9).
+
+### 8.6 Emenda 2026-11-27 — `M2` fecha em `[^/]+` com a `accounting`; `I6` e `C1` seguem o renome
+
+- **Decisão:** dono, chat, 24/11/2026: "Executa o BRIEF inteiro"; F-MBE-2 (c). Questionário de 27/11: "PR novo sobre o
+  #1422", "Fica, isenção nomeada", "Destinos propostos" e "Caixa e sigo". Detalhe, as portas, os 14 plantios e os
+  pontos declarados estão no [`ADR-MODULE-BOUNDARIES.md`](ADR-MODULE-BOUNDARIES.md) §11.10.
+- **Regra:** nenhuma regra nova. Três mudanças de texto na config:
+  - `M2_FEATURES` passa a `[^/]+`: `M2`, `M2b` e `M2c` valem para toda feature. Um arquivo fica isento por nome, como
+    etapa declarada: `M2_DECLARED_STEP = '^src/features/accounting/fixtures/ChartOfAccountsFixture\.ts$'` (o plano de
+    contas padrão espera a porta do F-PBF1-7 do `PAIS-NA-BORDA` para ir a `paises/br/domain/`; lacuna
+    `L-20261127-122628-dabb`). Não é entrada de baseline.
+  - `I6`: o `to` passa de `accounting/scope/resolveAccountingScopeInternal.ts` para
+    `accounting/(models|public)/resolveAccountingScopeInternal.ts` (o arquivo movido e a porta que o reexporta).
+  - `C1` (`LEDGER_CORE_ALLOWED`, §1.2): `audit/` → `domain/audit/`; `scope/` → `models/AccountingScope.ts`, dentro do
+    grupo `models/(…)`. A entrada `scope/` cobria a pasta; a nova cobre só o arquivo que o núcleo importa. O texto do
+    §1.2 fica como foi ratificado; a lista vigente é a desta emenda.
+- **Onde vale:** como o §8, na branch `integration/module-boundaries-be`.
+- **Cobertura:** a exceção de 13/10 (§4): o mesmo gate estático.
+- **Baseline antes/depois:** server 332 → **304**, só remoção (`M1` 278 → 250). `M2`, `M2b`, `M2c`, `I6` e `C1` medem
+  0 e não entram no arquivo. my-app sem mudança.
+- **Prova de que mordem (condição que falha, 27/11):**
+  - `M2`: `accounting/sync/__sondaM2.ts` (pasta antiga recriada, órfã) ⇒ exit 1 com
+    `error M2c-feature-code-in-layer-folder-orphan: src/features/accounting/sync/__sondaM2.ts`; `chat/__sondaM2.ts`
+    (feature que nunca esteve na lista) ⇒ exit 1 com a mesma regra; `accounting/fixtures/__sondaM2.ts` ⇒ exit 1 (a
+    isenção é só do arquivo nomeado); a sonda em `accounting/domain/` ⇒ exit 0.
+  - `I6`: `controllers/__sondaI6.ts` importando `accounting/models/resolveAccountingScopeInternal` ⇒ exit 1 com
+    `error I6-controller-not-internal-scope: src/controllers/__sondaI6.ts → src/features/accounting/models/resolveAccountingScopeInternal.ts`;
+    importando a porta `accounting/public/resolveAccountingScopeInternal` ⇒ exit 1 com a mesma regra; importando só o
+    tipo `AccountingScope` ⇒ exit 0.
+  - `C1`: o plantio do §1.2 repetido (seis imports, um por família, com `paises/br/adapters/EcdChartStructureRule`) ⇒
+    **exit 6**, seis linhas `error C1-ledger-core-not-fiscal`; quatro imports do que o renome moveu e não está na lista
+    (`adapters/dfe/selectDfeEmissor`, `ports/DfeEmissorPort`, `services/bridges/saleItems`,
+    `models/resolveAccountingScopeInternal`) ⇒ **exit 4**; imports de `models/AccountingScope` e `domain/audit/` ⇒
+    exit 0 ("no dependency violations found", 304 conhecidas ignoradas). Plantios removidos, `git status` sem sobra.
+- **Nenhuma regra antiga segurou o movimento:** `L1`, `L4`, `L6` e `D2` seguem em 0 depois de cada commit de caminho
+  (medido com `npm run check:arch` logo depois de cada `git mv`).
+- **Encontro com a `P1`/`P2` do `PAIS-NA-BORDA` (#1428, ainda fora desta branch):** `paises/br/legalParameters/` não
+  está na `LAYER_DIR`, e a `LEGADO_BR` cita `accounting/dfe/`. Fork na caixa (`L-20261127-122629-0d42`).

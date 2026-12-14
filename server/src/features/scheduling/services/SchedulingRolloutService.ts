@@ -13,8 +13,8 @@
  */
 import type { UserContext } from '../../../lib/authUtils';
 import logger from '../../../lib/logger';
-import type { INoOverlapRule, ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
-import { appointmentsModule } from '../../dynamicTables/presets/modules/planning/AppointmentsModule';
+import type { INoOverlapRule, ITableSchema } from '../../dynamicTables/public/dynamicTable.types';
+import { appointmentsModule } from '../../dynamicTables/public/presets';
 
 /** O que este serviço usa do `PresetSyncService` (interface estreita, injetada pela factory). */
 export interface PresetRolloutPort {
