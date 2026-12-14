@@ -2,11 +2,29 @@ import OpenAI from 'openai';
 import { createHash } from 'crypto';
 import { logger } from '../logger';
 import { toProviderError } from '../llm/OpenAiLlmProvider';
+import { triggersFallback } from '../llm/LlmProvider';
+import {
+  buildEnumResponseFormat,
+  buildEnumSetResponseFormat,
+  parseEnumChoice,
+  parseEnumSetChoice,
+  TRUNCATED_REPLY_NOTICE,
+} from '../llm/structuredChoice';
+import { AnthropicService, ANTHROPIC_FALLBACK_MODEL } from '../anthropic/AnthropicService';
 import type { LlmUsage } from './llmUsage';
 
+// Os helpers de saída estruturada moraram aqui; seguem exportados daqui para quem já os importa.
+export {
+  buildEnumResponseFormat,
+  buildEnumSetResponseFormat,
+  parseEnumChoice,
+  parseEnumSetChoice,
+  TRUNCATED_REPLY_NOTICE,
+} from '../llm/structuredChoice';
+
 // Named constants for per-call output token ceilings (R11 cost guardrails)
-export const MAX_TOKENS_CHAT = 1024;        // RAG chat calls (gpt-4o-mini)
-export const MAX_TOKENS_AGENT = 2048;       // Agent / tool calls (gpt-4o)
+export const MAX_TOKENS_CHAT = 1024;        // RAG chat calls (gpt-6-luna)
+export const MAX_TOKENS_AGENT = 2048;       // Agent / tool calls (gpt-6-luna)
 
 // Global configuration for token limits and models
 const CONFIG = {
@@ -17,20 +35,21 @@ const CONFIG = {
   // Approximately 1 token = 4 characters in English
   MAX_CHARS_PER_CHUNK: 3000,
 
-  // Model selection. A OpenAI desativou a família gpt-3.5 (404 model_not_found em 2026-10-24): CHAT e DEFAULT
-  // passaram a 'gpt-4o-mini' (decisão do dono).
+  // Model selection. A OpenAI desativou a família gpt-3.5 (404 model_not_found em 2026-10-24). Desde 2026-12-11
+  // todos os papéis usam 'gpt-6-luna' (decisão do dono); a reserva fora da OpenAI é o Haiku da Anthropic
+  // (`AnthropicService`, `ANTHROPIC_FALLBACK_MODEL`), usada em erro transitório ou modelo inexistente (404).
   MODELS: {
     // Default model for structured data extraction
-    DEFAULT: 'gpt-4o-mini',
+    DEFAULT: 'gpt-6-luna',
 
-    // Second attempt when DEFAULT fails; also structured outputs (classifyIntoEnum*, completeWithJsonSchema)
-    FALLBACK: 'gpt-4o-mini',
+    // Structured outputs (classifyIntoEnum*, completeWithJsonSchema)
+    FALLBACK: 'gpt-6-luna',
 
     // Model for chat completions (RAG chat, interview, customization, tabular check)
-    CHAT: 'gpt-4o-mini',
+    CHAT: 'gpt-6-luna',
 
     // Model for tool usage (requires tool capabilities)
-    TOOLS: 'gpt-4o'
+    TOOLS: 'gpt-6-luna'
   },
 
   // Output token limit per API call
@@ -65,69 +84,6 @@ class RequestLock {
  * Best-effort repair of malformed JSON returned by an LLM (trailing commas, unquoted keys, smart
  * quotes). Returns the valid/repaired string, or null if it cannot be parsed. Pure — exported for tests.
  */
-/**
- * Classificação presa a um conjunto fechado (BE-INCR-KIT-SETOR-EMENDA-1 PR-K3, item 7c; L1 do dono, 13/10): structured
- * outputs `json_schema` strict, com `key` = uma das opções ou `null` — a API não pode devolver valor fora da lista.
- */
-export function buildEnumResponseFormat(options: readonly string[]) {
-  return {
-    type: 'json_schema' as const,
-    json_schema: {
-      name: 'classificacao',
-      strict: true,
-      schema: {
-        type: 'object',
-        properties: { key: { anyOf: [{ type: 'string', enum: [...options] }, { type: 'null' }] } },
-        required: ['key'],
-        additionalProperties: false,
-      },
-    },
-  };
-}
-
-/** Lê a escolha da resposta; JSON inválido, `null` ou valor fora de `options` ⇒ `null` (defesa além do schema). */
-export function parseEnumChoice(content: string | null | undefined, options: readonly string[]): string | null {
-  if (!content) return null;
-  try {
-    const key = (JSON.parse(content) as { key?: unknown }).key;
-    return typeof key === 'string' && options.includes(key) ? key : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Escolha MÚLTIPLA presa a um conjunto fechado — irmã do `buildEnumResponseFormat` (W5 item 9, c12 do I8): `keys` é
- * uma lista cujos itens só podem ser opções. Lista vazia = nenhuma escolha.
- */
-export function buildEnumSetResponseFormat(options: readonly string[]) {
-  return {
-    type: 'json_schema' as const,
-    json_schema: {
-      name: 'selecao' as const,
-      strict: true as const,
-      schema: {
-        type: 'object' as const,
-        properties: { keys: { type: 'array' as const, items: { type: 'string' as const, enum: [...options] } } },
-        required: ['keys'] as ['keys'],
-        additionalProperties: false as const,
-      },
-    },
-  };
-}
-
-/** Lê a escolha múltipla; JSON inválido ⇒ `[]`; item fora de `options` é descartado; duplicata conta uma vez. */
-export function parseEnumSetChoice(content: string | null | undefined, options: readonly string[]): string[] {
-  if (!content) return [];
-  try {
-    const keys = (JSON.parse(content) as { keys?: unknown }).keys;
-    if (!Array.isArray(keys)) return [];
-    return [...new Set(keys.filter((k): k is string => typeof k === 'string' && options.includes(k)))];
-  } catch {
-    return [];
-  }
-}
-
 export function tryFixMalformedJson(jsonString: string): string | null {
   try {
     JSON.parse(jsonString);
@@ -145,13 +101,6 @@ export function tryFixMalformedJson(jsonString: string): string | null {
     return null;
   }
 }
-
-/**
- * BRD F-56.2 (decisão do dono, BRD Q7 = a, 10/11): resposta cortada pelo limite de tokens (`finish_reason: 'length'`)
- * volta com o texto recebido e este aviso, em vez de passar por completa. Só nos métodos de texto livre; os de
- * `json_schema` já caem no ramo de parse quando o JSON vem cortado.
- */
-export const TRUNCATED_REPLY_NOTICE = '\n\n[Resposta cortada: o limite de tamanho da resposta foi atingido.]';
 
 type ChoiceLike = { finish_reason?: string | null; message?: { content?: string | null } | null } | undefined;
 
@@ -194,6 +143,42 @@ export class OpenAIService {
   }
 
   /**
+   * Vai para a reserva da Anthropic? Só com `ENABLE_FALLBACK`, `ANTHROPIC_API_KEY` presente e erro transitório
+   * (429, 5xx, cota, timeout) ou modelo inexistente (404). Erro de autenticação ou pedido inválido NÃO troca de provedor.
+   */
+  private static shouldFallBack(error: unknown): boolean {
+    if (!CONFIG.ENABLE_FALLBACK || !AnthropicService.isConfigured()) return false;
+    if (error instanceof OpenAI.APIError && error.status === 404) return true;
+    return triggersFallback(toProviderError(error));
+  }
+
+  /**
+   * Roda `primary` na OpenAI; se falhar com erro que justifica reserva, roda `fallback` no `AnthropicService`.
+   * Sem reserva, relança como antes: `toProviderError` quando `mapError`, o erro cru quando não (classify/json schema).
+   */
+  private static async withFallback<T>(
+    op: string,
+    primary: () => Promise<T>,
+    fallback: (anthropic: AnthropicService) => Promise<T>,
+    mapError: boolean,
+  ): Promise<T> {
+    try {
+      return await primary();
+    } catch (error) {
+      if (!OpenAIService.shouldFallBack(error)) throw mapError ? toProviderError(error) : error;
+      // Gate P5 (integração de saída): cada desvio vira uma linha contável — custo extra na Anthropic.
+      logger.event('warn', 'integration.failed', 'llm fallback to anthropic', {
+        integration: 'openai',
+        op,
+        kind: toProviderError(error).kind,
+        status: error instanceof OpenAI.APIError ? error.status : undefined,
+        fallbackModel: ANTHROPIC_FALLBACK_MODEL,
+      });
+      return fallback(AnthropicService.getInstance());
+    }
+  }
+
+  /**
    * `onUsage` (opcional) recebe o uso da chamada (I11). Chamadas coalescidas pelo RequestLock contam UMA vez:
    * só o `onUsage` de quem disparou a chamada é invocado; quem reaproveitou a promise em voo recebe 0 dela.
    */
@@ -207,24 +192,31 @@ export class OpenAIService {
 
     // Usar o mecanismo de lock para garantir apenas uma chamada concorrente
     return RequestLock.acquire(requestId, async function () {
-      try {
-        logger.debug('[OpenAIService] calling OpenAI', { requestId: requestId.substring(0, 8) });
+      return OpenAIService.withFallback(
+        'getChatCompletion',
+        async () => {
+          try {
+            logger.debug('[OpenAIService] calling OpenAI', { requestId: requestId.substring(0, 8) });
 
-        const instance = OpenAIService.getInstance();
-        const completion = await instance.openai.chat.completions.create({
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userMessage },
-          ],
-          model: CONFIG.MODELS.CHAT,
-          max_tokens: MAX_TOKENS_CHAT,
-        });
-        OpenAIService.reportUsage(completion, onUsage);
-        return withTruncationNotice(completion.choices[0]);
-      } catch (error) {
-        logger.error('Error getting chat completion from OpenAI', { error });
-        throw toProviderError(error);
-      }
+            const instance = OpenAIService.getInstance();
+            const completion = await instance.openai.chat.completions.create({
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: userMessage },
+              ],
+              model: CONFIG.MODELS.CHAT,
+              max_tokens: MAX_TOKENS_CHAT,
+            });
+            OpenAIService.reportUsage(completion, onUsage);
+            return withTruncationNotice(completion.choices[0]);
+          } catch (error) {
+            logger.error('Error getting chat completion from OpenAI', { error });
+            throw error;
+          }
+        },
+        (anthropic) => anthropic.getChatCompletion(userMessage, systemPrompt, onUsage),
+        true,
+      );
     });
   }
 
@@ -257,25 +249,32 @@ export class OpenAIService {
     model: string = CONFIG.MODELS.CHAT,
     onUsage?: (usage: LlmUsage) => void
   ): Promise<string | null> {
-    try {
-      const completion = await this.openai.chat.completions.create({
-        messages: messages,
-        model: model,
-        max_tokens: MAX_TOKENS_CHAT,
-      });
-      OpenAIService.reportUsage(completion, onUsage);
-      return withTruncationNotice(completion.choices[0]);
-    } catch (error) {
-      logger.error('Error getting chat completion from OpenAI with history', { error });
-      throw toProviderError(error);
-    }
+    return OpenAIService.withFallback(
+      'getChatCompletionWithHistory',
+      async () => {
+        try {
+          const completion = await this.openai.chat.completions.create({
+            messages: messages,
+            model: model,
+            max_tokens: MAX_TOKENS_CHAT,
+          });
+          OpenAIService.reportUsage(completion, onUsage);
+          return withTruncationNotice(completion.choices[0]);
+        } catch (error) {
+          logger.error('Error getting chat completion from OpenAI with history', { error });
+          throw error;
+        }
+      },
+      (anthropic) => anthropic.getChatCompletionWithHistory(messages, undefined, onUsage),
+      true,
+    );
   }
 
   public async getChatCompletionWithTools(
     userMessage: string,
     systemPrompt: string,
     tools: OpenAI.Chat.Completions.ChatCompletionTool[],
-    model: string = "gpt-4o"
+    model: string = CONFIG.MODELS.TOOLS
   ): Promise<OpenAI.Chat.Completions.ChatCompletionMessage | null> {
     return this.getChatCompletionWithToolsAndHistory(
       [
@@ -290,42 +289,56 @@ export class OpenAIService {
   public async getChatCompletionWithToolsAndHistory(
     messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
     tools: OpenAI.Chat.Completions.ChatCompletionTool[],
-    model: string = "gpt-4o",
+    model: string = CONFIG.MODELS.TOOLS,
     onUsage?: (usage: LlmUsage) => void
   ): Promise<OpenAI.Chat.Completions.ChatCompletionMessage | null> {
-    try {
-      const completion = await this.openai.chat.completions.create({
-        messages: messages,
-        model: model,
-        tools: tools,
-        tool_choice: "auto",
-        max_tokens: MAX_TOKENS_AGENT,
-      });
-      OpenAIService.reportUsage(completion, onUsage);
-      return withTruncatedMessageNotice(completion.choices[0]);
-    } catch (error) {
-      logger.error('Error getting chat completion from OpenAI with tools and history', { error });
-      throw toProviderError(error);
-    }
+    return OpenAIService.withFallback(
+      'getChatCompletionWithToolsAndHistory',
+      async () => {
+        try {
+          const completion = await this.openai.chat.completions.create({
+            messages: messages,
+            model: model,
+            tools: tools,
+            tool_choice: "auto",
+            max_tokens: MAX_TOKENS_AGENT,
+          });
+          OpenAIService.reportUsage(completion, onUsage);
+          return withTruncatedMessageNotice(completion.choices[0]);
+        } catch (error) {
+          logger.error('Error getting chat completion from OpenAI with tools and history', { error });
+          throw error;
+        }
+      },
+      (anthropic) => anthropic.getChatCompletionWithToolsAndHistory(messages, tools, undefined, onUsage),
+      true,
+    );
   }
 
   /**
    * Escolhe uma das `options` para o `input` (ou `null`), com a saída restrita pelo schema (BE-INCR-KIT-SETOR-EMENDA-1
-   * PR-K3, item 7c; L1 de 13/10). Modelo = `FALLBACK` (`gpt-4o-mini`), que suporta structured outputs.
+   * PR-K3, item 7c; L1 de 13/10). Modelo = `FALLBACK` (`gpt-6-luna`), com reserva no Haiku da Anthropic.
    * Erro da API sobe para o chamador (a sugestão fiscal o trata como "sem sugestão").
    */
   public async classifyIntoEnum(input: string, systemPrompt: string, options: readonly string[]): Promise<string | null> {
     if (options.length === 0) return null;
-    const completion = await this.openai.chat.completions.create({
-      model: CONFIG.MODELS.FALLBACK,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: input },
-      ],
-      response_format: buildEnumResponseFormat(options),
-      max_tokens: 50,
-    });
-    return parseEnumChoice(completion.choices[0]?.message?.content, options);
+    return OpenAIService.withFallback(
+      'classifyIntoEnum',
+      async () => {
+        const completion = await this.openai.chat.completions.create({
+          model: CONFIG.MODELS.FALLBACK,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: input },
+          ],
+          response_format: buildEnumResponseFormat(options),
+          max_tokens: 50,
+        });
+        return parseEnumChoice(completion.choices[0]?.message?.content, options);
+      },
+      (anthropic) => anthropic.classifyIntoEnum(input, systemPrompt, options),
+      false,
+    );
   }
 
   /**
@@ -334,16 +347,23 @@ export class OpenAIService {
    */
   public async classifyIntoEnumSet(input: string, systemPrompt: string, options: readonly string[]): Promise<string[]> {
     if (options.length === 0) return [];
-    const completion = await this.openai.chat.completions.create({
-      model: CONFIG.MODELS.FALLBACK,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: input },
-      ],
-      response_format: buildEnumSetResponseFormat(options),
-      max_tokens: 100,
-    });
-    return parseEnumSetChoice(completion.choices[0]?.message?.content, options);
+    return OpenAIService.withFallback(
+      'classifyIntoEnumSet',
+      async () => {
+        const completion = await this.openai.chat.completions.create({
+          model: CONFIG.MODELS.FALLBACK,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: input },
+          ],
+          response_format: buildEnumSetResponseFormat(options),
+          max_tokens: 100,
+        });
+        return parseEnumSetChoice(completion.choices[0]?.message?.content, options);
+      },
+      (anthropic) => anthropic.classifyIntoEnumSet(input, systemPrompt, options),
+      false,
+    );
   }
 
   /**
@@ -354,12 +374,19 @@ export class OpenAIService {
     messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
     responseFormat: OpenAI.ResponseFormatJSONSchema,
   ): Promise<string | null> {
-    const completion = await this.openai.chat.completions.create({
-      model: CONFIG.MODELS.FALLBACK,
-      messages,
-      response_format: responseFormat,
-      max_tokens: MAX_TOKENS_CHAT,
-    });
-    return completion.choices[0]?.message?.content ?? null;
+    return OpenAIService.withFallback(
+      'completeWithJsonSchema',
+      async () => {
+        const completion = await this.openai.chat.completions.create({
+          model: CONFIG.MODELS.FALLBACK,
+          messages,
+          response_format: responseFormat,
+          max_tokens: MAX_TOKENS_CHAT,
+        });
+        return completion.choices[0]?.message?.content ?? null;
+      },
+      (anthropic) => anthropic.completeWithJsonSchema(messages, responseFormat),
+      false,
+    );
   }
 }
