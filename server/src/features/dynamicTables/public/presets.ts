@@ -23,3 +23,4 @@ export {
 } from '../domain/presets/modules/moduleSelection';
 export { bridgeRequirementsOfTable, computeTableLocks, describeTableLock } from '../domain/presets/removability';
 export { appointmentsModule } from '../domain/presets/modules/planning/AppointmentsModule';
+export { localizePresetText } from '../domain/presets/presetText';
