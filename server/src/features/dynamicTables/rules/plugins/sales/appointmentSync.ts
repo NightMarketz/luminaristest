@@ -2,8 +2,8 @@ import type { RuleContext } from '../../RuleTypes';
 import { ValidationError } from '../../../../../lib/errors';
 import { resolveTable } from '../../shared/tableFinder';
 import { targetAvailability, unitTimeZone } from '../../shared/schedulingRows';
-import { freeSlots, isCovered, localDay, localMinuteToInstant, type Interval } from '../../../../scheduling/models/availability';
-import { addDays } from '../../../../scheduling/models/cycle';
+import { freeSlots, isCovered, localDay, localMinuteToInstant, type Interval } from '../../../../scheduling/public/agenda';
+import { addDays } from '../../../../scheduling/public/agenda';
 
 /** BE-INCR-ESCALA-BASE item 28 (F-ESC-16): motivo gravado no encaixe automático da venda. */
 export const AUTO_FROM_SALE = 'AUTO_FROM_SALE';

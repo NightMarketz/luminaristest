@@ -75,7 +75,7 @@ describe('classifyIntoEnum', () => {
     Object.assign(service as unknown as { openai: unknown }, { openai: { chat: { completions: { create } } } });
 
     await expect(service.classifyIntoEnum('Corte', 'classifique', OPCOES)).resolves.toBe('cabeleireiro');
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-4o-mini', response_format: buildEnumResponseFormat(OPCOES) }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-6-luna', response_format: buildEnumResponseFormat(OPCOES) }));
     await expect(service.classifyIntoEnum('Corte', 'classifique', [])).resolves.toBeNull();
     expect(create).toHaveBeenCalledTimes(1);
   });
@@ -123,7 +123,7 @@ describe('classifyIntoEnumSet', () => {
 
     await expect(service.classifyIntoEnumSet('B2B', 'escolha', OPCOES)).resolves.toEqual(['CRM-2A']);
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gpt-4o-mini', response_format: buildEnumSetResponseFormat(OPCOES) }),
+      expect.objectContaining({ model: 'gpt-6-luna', response_format: buildEnumSetResponseFormat(OPCOES) }),
     );
     await expect(service.classifyIntoEnumSet('B2B', 'escolha', [])).resolves.toEqual([]);
     expect(create).toHaveBeenCalledTimes(1);
@@ -195,7 +195,8 @@ describe('uso de tokens por chamada (I11 PR-3, onUsage)', () => {
 
 /**
  * Modelo enviado por chamada. A família gpt-3.5 foi desativada pela OpenAI (404 model_not_found em 2026-10-24) e
- * derrubava a Entrevista com IA no 1º turno; troca para gpt-4o-mini por decisão do dono. Trava o nome por método.
+ * derrubava a Entrevista com IA no 1º turno; troca para gpt-4o-mini por decisão do dono. Em 2026-12-11 o dono padronizou
+ * gpt-6-luna em todas as chamadas, com reserva no claude-haiku-5-5. Trava o nome por método.
  */
 describe('modelo enviado à API por chamada', () => {
   function withCreate(create: jest.Mock) {
@@ -211,10 +212,10 @@ describe('modelo enviado à API por chamada', () => {
   const modelOf = (create: jest.Mock, i = 0) => (create.mock.calls[i][0] as { model: string }).model;
 
   it.each([
-    ['getChatCompletion (chat RAG)', 'gpt-4o-mini', (s: OpenAIService) => s.getChatCompletion('q-modelo', 'sys')],
-    ['getChatCompletionWithHistory (entrevista/customização)', 'gpt-4o-mini', (s: OpenAIService) => s.getChatCompletionWithHistory([{ role: 'user', content: 'x' }])],
-    ['getChatCompletionWithToolsAndHistory (agente)', 'gpt-4o', (s: OpenAIService) => s.getChatCompletionWithToolsAndHistory([{ role: 'user', content: 'x' }], [])],
-    ['completeWithJsonSchema (W6)', 'gpt-4o-mini', (s: OpenAIService) => s.completeWithJsonSchema([{ role: 'user', content: 'x' }], { type: 'json_schema', json_schema: { name: 'n' } })],
+    ['getChatCompletion (chat RAG)', 'gpt-6-luna', (s: OpenAIService) => s.getChatCompletion('q-modelo', 'sys')],
+    ['getChatCompletionWithHistory (entrevista/customização)', 'gpt-6-luna', (s: OpenAIService) => s.getChatCompletionWithHistory([{ role: 'user', content: 'x' }])],
+    ['getChatCompletionWithToolsAndHistory (agente)', 'gpt-6-luna', (s: OpenAIService) => s.getChatCompletionWithToolsAndHistory([{ role: 'user', content: 'x' }], [])],
+    ['completeWithJsonSchema (W6)', 'gpt-6-luna', (s: OpenAIService) => s.completeWithJsonSchema([{ role: 'user', content: 'x' }], { type: 'json_schema', json_schema: { name: 'n' } })],
   ])('%s usa %s', async (_nome, esperado, call) => {
     const create = jest.fn().mockResolvedValue(ok('true'));
     await call(withCreate(create));

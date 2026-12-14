@@ -1,4 +1,4 @@
-import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
+import type { LinhaLegal } from '../../legalParameters/public/legalParameter.types';
 
 /**
  * Entrada etiquetada de uma apuração (centro; BE-INCR-EFICIENCIA-FISCAL-EMENDA-MONTADOR-UNICO §5.1, item 1 do PR-0).

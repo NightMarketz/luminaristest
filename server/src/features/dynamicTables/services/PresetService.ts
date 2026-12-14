@@ -1,5 +1,7 @@
-import { tablePresetSuites } from '../presets';
-import { presetModuleViews } from '../presets/modules/registry';
+import { tablePresetSuites } from '../domain/presets';
+import { presetModuleViews } from '../domain/presets/modules/registry';
+import { localizePresetText } from '../domain/presets/presetText';
+import { DEFAULT_INTERVIEW_LOCALE, type InterviewLocale } from '../../interview/public/interview.types';
 
 /**
  * Service class for handling business logic related to dashboard presets.
@@ -10,13 +12,12 @@ class PresetService {
    * Retrieves a summary list of all available presets, suitable for UI display.
    * @returns An array of preset summaries.
    */
-  public getAllPresetSummaries() {
+  public getAllPresetSummaries(locale: InterviewLocale = DEFAULT_INTERVIEW_LOCALE) {
     const allPresets = Object.values(tablePresetSuites)
       .flatMap(category => Object.values(category))
       .map(preset => ({
         key: preset.key,
-        name: preset.name,
-        description: preset.description,
+        ...localizePresetText(preset, locale),
         category: this.findCategoryForPreset(preset.key),
       }));
 

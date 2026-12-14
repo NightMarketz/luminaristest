@@ -7,7 +7,7 @@ import { LegalParameterRecalcJobRepository } from '../features/legalParameters/r
 import type { ILegalParameterRecalcJobRepository } from '../features/legalParameters/repositories/ILegalParameterRecalcJobRepository';
 import { PtaxRateRepository } from '../features/fx/repositories/PtaxRateRepository';
 import type { IPtaxRateRepository } from '../features/fx/repositories/IPtaxRateRepository';
-import { BcbPtaxClient } from '../features/fx/clients/BcbPtaxClient';
+import { BcbPtaxClient } from '../features/fx/adapters/BcbPtaxClient';
 import type { IPtaxClient } from '../features/fx/ports/IPtaxClient';
 import { PtaxSyncService } from '../features/fx/services/PtaxSyncService';
 import { TaxAssessmentRecalcService } from '../features/accounting/services/TaxAssessmentRecalcService';
@@ -67,7 +67,7 @@ import type { INfceCscRepository } from '../features/accounting/repositories/INf
 import { NfceContingenciaService } from '../features/accounting/services/NfceContingenciaService';
 import { NfceContingenciaRepository } from '../features/accounting/repositories/NfceContingenciaRepository';
 import type { INfceContingenciaRepository } from '../features/accounting/repositories/INfceContingenciaRepository';
-import { PscAssinador } from '../features/accounting/dfe/psc/PscAssinador';
+import { PscAssinador } from '../features/accounting/adapters/dfe/psc/PscAssinador';
 import { PscProviderPolicy } from '../features/accounting/policies/PscProviderPolicy';
 import { CollectionChargeRepository } from '../features/accounting/repositories/CollectionChargeRepository';
 import { TaxAssessmentRepository } from '../features/accounting/repositories/TaxAssessmentRepository';
@@ -106,12 +106,13 @@ import { FiscalDocumentRepository } from '../features/accounting/repositories/Fi
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
 import { LalurRepository } from '../features/accounting/repositories/LalurRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
-import { ecdChartStructureRule } from '../features/accounting/paises/br/EcdChartStructureRule';
-import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/LalurAccountDeletionGuard';
-import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/TaxProvisionClosingGuard';
+import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
+import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
+import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
-import { statementParserBr } from '../features/accounting/paises/br/StatementParserBr';
+import { statementParserBr } from '../features/accounting/paises/br/adapters/StatementParserBr';
 import { PackageBalanceRepository } from '../features/packages/repositories/PackageBalanceRepository';
+import { SchedulingRowRepository } from '../features/scheduling/repositories/SchedulingRowRepository';
 import { PackageAcceptanceRepository } from '../features/packages/repositories/PackageAcceptanceRepository';
 
 // Features - Policies
@@ -129,6 +130,7 @@ import { AccountingPolicy } from '../features/accounting/policies/AccountingPoli
 import { AccountingScopeResetPolicy } from '../features/accounting/policies/AccountingScopeResetPolicy';
 import { AccountingScopeResetService } from '../features/accounting/services/AccountingScopeResetService';
 import { PackageBalancePolicy } from '../features/packages/policies/PackageBalancePolicy';
+import { SchedulingPolicy } from '../features/scheduling/policies/SchedulingPolicy';
 import { PackageAcceptancePolicy } from '../features/packages/policies/PackageAcceptancePolicy';
 
 // Features - Services
@@ -186,15 +188,15 @@ import type { ProductRefPort, StockRowPort, StockRowWriterPort, UnitRowPort } fr
 import { CounterpartyService } from '../features/accounting/services/CounterpartyService';
 import { AccountingContactService } from '../features/accounting/services/AccountingContactService';
 import { AccountantAssignmentService } from '../features/accounting/services/AccountantAssignmentService';
-import { AccountingScopeResolver, type IAccountingScopeResolver } from '../features/accounting/scope/AccountingScopeResolver';
+import { AccountingScopeResolver, type IAccountingScopeResolver } from '../features/accounting/services/AccountingScopeResolver';
 import { AccountingPolicyVersionService } from '../features/accounting/services/AccountingPolicyVersionService';
 import { PaymentAccountService } from '../features/accounting/services/PaymentAccountService';
 import { FiscalCertificateService } from '../features/accounting/services/FiscalCertificateService';
 import { resolveUnitCnpjFromUnits, resolveUnitNameFromUnits } from '../features/accounting/services/unitCnpj';
 import { CollectionChargeService } from '../features/accounting/services/CollectionChargeService';
 import { ReleaseReportService } from '../features/accounting/services/ReleaseReportService';
-import { JobWatermarkRepository } from '../jobs/JobWatermarkRepository';
-import { MercadoPagoCollectionProvider } from '../features/accounting/collection/MercadoPagoCollectionProvider';
+import { JobWatermarkRepository } from '../jobs/repositories/JobWatermarkRepository';
+import { MercadoPagoCollectionProvider } from '../features/accounting/adapters/collection/MercadoPagoCollectionProvider';
 import { TaxAssessmentService } from '../features/accounting/services/TaxAssessmentService';
 import { PresumidoTetoService } from '../features/accounting/services/PresumidoTetoService';
 import { TaxAssessmentPeriodosService } from '../features/accounting/services/TaxAssessmentPeriodosService';
@@ -261,17 +263,19 @@ import { FiscalDocumentLifecycleService } from '../features/accounting/services/
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
 import { LalurService } from '../features/accounting/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
+import { AvailabilityService } from '../features/scheduling/services/AvailabilityService';
 import { PackageAcceptanceService } from '../features/packages/services/PackageAcceptanceService';
-import { AccountingSyncService } from '../features/accounting/sync/AccountingSyncService';
-import { CrmReceivableBridge } from '../features/accounting/sync/bridges/CrmReceivableBridge';
+import { AccountingSyncService } from '../features/accounting/services/AccountingSyncService';
+import { serializeReload } from '../features/accountingBinding/domain/serializeReload';
+import { CrmReceivableBridge } from '../features/accounting/services/bridges/CrmReceivableBridge';
 // BE-INCR-BINDING-PRESS (F-P1-3a, item 14 do BRIEF) — os 5 mappers-à-mão de salão saíram daqui:
 // o array de IAccountingEventMapper agora é CONSTRUÍDO a partir do binding compilado do salão +
 // o intérprete fixo (`buildSaleAccountingMappers`, abaixo). As classes de mapper continuam
-// existindo em `features/accounting/sync/mappers/*` (são a referência do golden test, Fases 0/1),
+// existindo em `features/accounting/domain/mappers/*` (são a referência do golden test, Fases 0/1),
 // só não são mais instanciadas em produção por este factory.
-import { archetypeCatalog } from '../features/accountingBinding/archetypes/catalog';
-import { SALE_BINDING_V2 } from '../features/accountingBinding/fixtures/saleBinding';
-import { InterpretedEventMapper } from '../features/accountingBinding/interpreter/InterpretedEventMapper';
+import { archetypeCatalog } from '../features/accountingBinding/domain/archetypes/catalog';
+import { SALE_BINDING_V2 } from '../features/accountingBinding/domain/fixtures/saleBinding';
+import { InterpretedEventMapper } from '../features/accountingBinding/domain/interpreter/InterpretedEventMapper';
 // A Prensa (BE-INCR-BINDING-PRESS, item 15 do BRIEF, Fase B) — fiação das 3 rotas
 // POST /accounting-binding/compile|validate, GET /accounting-binding.
 import { AccountingBindingPolicy } from '../features/accountingBinding/policies/AccountingBindingPolicy';
@@ -290,7 +294,7 @@ import type {
 import { Prisma } from 'generated/prisma';
 import { KitInstallService, type KitVersionsLookup } from '../features/sectorKits/services/KitInstallService';
 import { ServiceFiscalSuggestionService } from '../features/sectorKits/services/ServiceFiscalSuggestionService';
-import { declaredEventKeys } from '../features/sectorKits/registry';
+import { declaredEventKeys } from '../features/sectorKits/domain/registry';
 import { KitTraceService } from '../features/sectorKits/services/KitTraceService';
 import type {
   IKitAuditPort,
@@ -320,7 +324,7 @@ import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGua
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
 import { TaxSimulationService } from '../features/accounting/services/TaxSimulationService'; // EFICIENCIA-FISCAL PR-3
 import { TaxOptimizationReportService } from '../features/accounting/services/TaxOptimizationReportService'; // EFICIENCIA-FISCAL PR-4
-import { loadUnconditionalDiscountCents } from '../features/accounting/sync/bridges/saleItems'; // EFICIENCIA-FISCAL PR-4
+import { loadUnconditionalDiscountCents } from '../features/accounting/services/bridges/saleItems'; // EFICIENCIA-FISCAL PR-4
 import { ServicoFiscalAvaliacaoService } from '../features/accounting/services/ServicoFiscalAvaliacaoService';
 import { TaxOptimizationRepository } from '../features/accounting/repositories/TaxOptimizationRepository'; // EFICIENCIA-FISCAL PR-1
 import type { ITaxOptimizationRepository } from '../features/accounting/repositories/ITaxOptimizationRepository';
@@ -330,10 +334,10 @@ import { AttachmentService } from '../features/attachments/services/AttachmentSe
 import { SavedTableViewService } from '../features/savedViews/services/SavedTableViewService';
 import { LlmCredentialService } from '../features/teammates/services/LlmCredentialService';
 import { TeammateService } from '../features/teammates/services/TeammateService';
-import { StateManager } from '../features/interview/CustomizationService/StateManager';
-import { CustomizationService } from '../features/interview/CustomizationService/CustomizationService';
-import { InterviewService } from '../features/interview/InterviewService/InterviewService';
-import { FieldCustomizationService } from '../features/interview/FieldCustomizationService';
+import { StateManager } from '../features/interview/services/CustomizationService/StateManager';
+import { CustomizationService } from '../features/interview/services/CustomizationService/CustomizationService';
+import { InterviewService } from '../features/interview/services/InterviewService/InterviewService';
+import { FieldCustomizationService } from '../features/interview/services/FieldCustomizationService';
 import { SystemProvisioningService } from '../features/onboarding/services/SystemProvisioningService';
 import * as attachmentStorage from './attachmentStorage';
 import { kpiCacheService } from '../features/analytics/services/KpiCacheService';
@@ -375,9 +379,9 @@ import type { ISavedTableViewPolicy } from '../features/savedViews/policies/ISav
 import type { ILlmCredentialPolicy } from '../features/teammates/policies/ILlmCredentialPolicy';
 import type { ITeammatePolicy } from '../features/teammates/policies/ITeammatePolicy';
 import type { ISystemProvisioningPolicy } from '../features/onboarding/policies/ISystemProvisioningPolicy';
-import type { IAccountingEventMapper } from '../features/accounting/sync/mappers/IAccountingEventMapper';
+import type { IAccountingEventMapper } from '../features/accounting/domain/mappers/IAccountingEventMapper';
 import type { PostEntryInput } from '../features/accounting/dtos/PostingDto';
-import type { AccountingScope } from '../features/accounting/scope/AccountingScope';
+import type { AccountingScope } from '../features/accounting/models/AccountingScope';
 import type { IAccountingBindingRepository } from '../features/accountingBinding/repositories/IAccountingBindingRepository';
 import type { BindingScope } from '../features/accountingBinding/public/bindingScope.types';
 import { AccountingBindingV1Schema } from '../features/accountingBinding/dtos/AccountingBindingDto';
@@ -447,13 +451,15 @@ import type { IAccountingPolicy } from '../features/accounting/policies/IAccount
 import type { IAccountingScopeResetPolicy } from '../features/accounting/policies/IAccountingScopeResetPolicy';
 import type { IPackageBalanceRepository } from '../features/packages/repositories/IPackageBalanceRepository';
 import type { IPackageBalancePolicy } from '../features/packages/policies/IPackageBalancePolicy';
+import type { ISchedulingRowRepository } from '../features/scheduling/repositories/ISchedulingRowRepository';
+import type { ISchedulingPolicy } from '../features/scheduling/policies/ISchedulingPolicy';
 import type { IPackageAcceptanceRepository } from '../features/packages/repositories/IPackageAcceptanceRepository';
 import type { IPackageAcceptancePolicy } from '../features/packages/policies/IPackageAcceptancePolicy';
 
 /**
  * BE-INCR-BINDING-PRESS (F-P1-3a, item 14 do BRIEF) — constrói o array de `IAccountingEventMapper`
- * do salão a partir do binding compilado (`fixtures/saleBinding.ts`, Corpo C) + o catálogo de
- * arquétipos em código (`archetypes/catalog.ts`, Corpo A), via o intérprete fixo
+ * do salão a partir do binding compilado (`domain/fixtures/saleBinding.ts`, Corpo C) + o catálogo de
+ * arquétipos em código (`domain/archetypes/catalog.ts`, Corpo A), via o intérprete fixo
  * (`InterpretedEventMapper`, Corpo D) — em vez dos 5 mappers escritos à mão. Pré-condição deste
  * swap: `goldenPhase1.test.ts` verde (item 12 do BRIEF) — a saída byte-idêntica está provada ANTES
  * deste código existir, não depois. `AccountingSyncService` recebe exatamente o mesmo shape de
@@ -869,6 +875,7 @@ export class ApplicationFactory {
     dynamicTableVersion: IDynamicTableVersionRepository;
     actionProposal: IActionProposalRepository;
     knowledgeGraph: IKnowledgeGraphRepository;
+    jobWatermark: JobWatermarkRepository; // infra de job (`jobs/repositories/`); o job o pede aqui (regra J1)
     attachment: IAttachmentRepository;
     savedTableView: ISavedTableViewRepository;
     llmCredential: ILlmCredentialRepository; // BE-INCR-TEAMMATES PR-1 (item 7)
@@ -885,6 +892,7 @@ export class ApplicationFactory {
     reconciliation: IReconciliationRepository;
     dataExchange: IDataExchangeRepository;
     packageBalance: IPackageBalanceRepository;
+    schedulingRow: ISchedulingRowRepository;
     packageAcceptance: IPackageAcceptanceRepository; // FE-INCR-PACOTE-VALIDADE
     legalParameter: ILegalParameterRepository; // BE-INCR-LEGAL-PARAMS PR-1
     legalParameterRecalcJob: ILegalParameterRecalcJobRepository; // BE-INCR-LEGAL-PARAMS PR-4 (item 10)
@@ -967,6 +975,7 @@ export class ApplicationFactory {
     accounting: IAccountingPolicy;
     accountingScopeReset: IAccountingScopeResetPolicy; // BE-INCR-RESET-CONSISTENTE item 11 (I7)
     packageBalance: IPackageBalancePolicy;
+    scheduling: ISchedulingPolicy;
     packageAcceptance: IPackageAcceptancePolicy; // FE-INCR-PACOTE-VALIDADE
     legalParameter: ILegalParameterPolicy; // BE-INCR-LEGAL-PARAMS PR-1 (item 12: policy própria, escopo plataforma)
     dp: IDpPolicy; // BE-INCR-DP-F0-F1 PR-1 (item 14, D-7: policy própria do DP)
@@ -1089,6 +1098,7 @@ export class ApplicationFactory {
     accountingPolicyVersion: AccountingPolicyVersionService; // GOV-CONTADOR política versionada
     nfePreview: NfePreviewService;
     packageBalance: PackageBalanceService;
+    availability: AvailabilityService;
     packageAcceptance: PackageAcceptanceService; // FE-INCR-PACOTE-VALIDADE
     legalParameter: LegalParameterService; // BE-INCR-LEGAL-PARAMS PR-1
     presetSync: PresetSyncService;
@@ -1135,6 +1145,7 @@ export class ApplicationFactory {
       dynamicTableVersion: new DynamicTableVersionRepository(),
       actionProposal: new ActionProposalRepository(),
       knowledgeGraph: new KnowledgeGraphRepository(),
+      jobWatermark: new JobWatermarkRepository(),
       attachment: new AttachmentRepository(),
       savedTableView: new SavedTableViewRepository(),
       llmCredential: new LlmCredentialRepository(),
@@ -1151,6 +1162,7 @@ export class ApplicationFactory {
       reconciliation: new ReconciliationRepository(),
       dataExchange: new DataExchangeRepository(),
       packageBalance: new PackageBalanceRepository(),
+      schedulingRow: new SchedulingRowRepository(new DynamicTableRepository()), // BE-INCR-ESCALA-BASE item 31: só leitura
       packageAcceptance: new PackageAcceptanceRepository(),
       legalParameter: new LegalParameterRepository(),
       legalParameterRecalcJob: new LegalParameterRecalcJobRepository(),
@@ -1234,6 +1246,7 @@ export class ApplicationFactory {
       accounting: new AccountingPolicy(),
       accountingScopeReset: new AccountingScopeResetPolicy(),
       packageBalance: new PackageBalancePolicy(),
+      scheduling: new SchedulingPolicy(),
       packageAcceptance: new PackageAcceptancePolicy(),
       legalParameter: new LegalParameterPolicy(),
       dp: new DpPolicy(), // BE-INCR-DP-F0-F1 PR-1 (item 14)
@@ -1609,7 +1622,7 @@ export class ApplicationFactory {
         if (provider === 'MERCADO_PAGO') return mercadoPagoCollectionProvider;
         throw new Error(`Provedor de cobrança sem adaptador: ${provider}`);
       },
-      new JobWatermarkRepository(),
+      this.repositories.jobWatermark,
       (account) => collectionChargeService.markCredentialInvalid(account),
     );
     const fiscalProfileService = new FiscalProfileService(
@@ -2401,6 +2414,7 @@ export class ApplicationFactory {
       ),
       accountingReview: accountingReviewService,
       packageBalance: packageBalanceService,
+      availability: new AvailabilityService(this.repositories.schedulingRow, this.policies.scheduling), // BE-INCR-ESCALA-BASE PR-3
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
@@ -2722,6 +2736,22 @@ export class ApplicationFactory {
     this.services.accountingSync = new AccountingSyncService(this.services.posting, registrations, { declaredEventKeys: declaredEventKeys() });
   }
 
+  /** A cadeia serial da recarga: uma por factory (um processo — T11). */
+  private readonly reloadAccountingMappersChain = serializeReload(() => this.initializeAccountingSyncFromBindings());
+
+  /**
+   * Recarga dos mappers contábeis em runtime — UMA implementação para todos os pontos de entrada (rota do binding,
+   * `dashboardController` do onboarding e o CLI de instalação de kit; FE-INCR-BINDING-ACTIVATION EMENDA-1 item 0b,
+   * BE-INCR-ONBOARDING-ACTIVATION item 13). Relê todo binding `Active` e troca a referência de
+   * `services.accountingSync`; as chamadas entram numa cadeia de `Promise` (`serializeReload`), então duas ativações
+   * simultâneas recarregam em série e uma recarga rejeitada não quebra a cadeia.
+   * Mora aqui desde 25/11/2026 (ADR-MODULE-BOUNDARIES §11.9; dono, questionário: "Factory dona da recarga"): antes
+   * era `accountingBinding/runtime/mapperReload.ts`, que rota, controller e job importavam direto.
+   */
+  public reloadAccountingMappersSerialized(): Promise<void> {
+    return this.reloadAccountingMappersChain();
+  }
+
   // Service Getters
   public getChatService = (): IChatService => this.services.chat;
   public getChatInstanceService = (): ChatInstanceService => this.services.chatInstance;
@@ -2863,6 +2893,7 @@ export class ApplicationFactory {
   public getFiscalDocumentRepository = (): IFiscalDocumentRepository => this.repositories.fiscalDocument;
   public getLalurService = (): LalurService => this.services.lalur;
   public getPackageBalanceService = (): PackageBalanceService => this.services.packageBalance;
+  public getAvailabilityService = (): AvailabilityService => this.services.availability;
   public getPackageAcceptanceService = (): PackageAcceptanceService => this.services.packageAcceptance;
   public getLegalParameterService = (): LegalParameterService => this.services.legalParameter;
   public getTaxAssessmentRecalcService = (): TaxAssessmentRecalcService => this.services.taxAssessmentRecalc;
@@ -2894,6 +2925,8 @@ export class ApplicationFactory {
   public getUserEmbedder = (): UserEmbedder => this.embedder;
   public getDynamicTableRepository = (): IDynamicTableRepository => this.repositories.dynamicTable;
   public getKnowledgeGraphRepository = (): IKnowledgeGraphRepository => this.repositories.knowledgeGraph;
+  /** Marca d'água por job (`job_watermarks`). Job não importa `repositories/` (regra J1): pede o repositório aqui. */
+  public getJobWatermarkRepository = (): JobWatermarkRepository => this.repositories.jobWatermark;
 }
 
 export function getFactory(): ApplicationFactory {

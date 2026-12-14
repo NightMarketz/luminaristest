@@ -1,4 +1,4 @@
-import type { LinhaLegal } from '../../../../legalParameters/models/legalParameter';
+import type { LinhaLegal } from '../../../../legalParameters/public/legalParameter.types';
 import type { OutraParticipacao } from '../../../dtos/PartnerDto';
 import type { AlertaSimples } from '../../../dtos/SimplesDto';
 import type { RegimeSimulado } from '../../../dtos/TaxSimulationDto';

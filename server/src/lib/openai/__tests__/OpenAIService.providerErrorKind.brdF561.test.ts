@@ -33,6 +33,15 @@ function mockRes(): Response {
 }
 
 describe('BRD F-56.1 — falha do provedor no chat sai com a categoria', () => {
+  // Sem reserva na Anthropic: este teste trava o erro categorizado do provedor primário.
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  beforeAll(() => {
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+  afterAll(() => {
+    if (anthropicKey !== undefined) process.env.ANTHROPIC_API_KEY = anthropicKey;
+  });
+
   const rateLimit = new APIError(429, { code: 'rate_limit_exceeded', message: 'slow down' }, 'slow down', new Headers());
 
   it('BRD F-56.1 getChatCompletionWithToolsAndHistory: 429 ⇒ LlmProviderError RATE_LIMIT ⇒ HTTP sem 500 genérico', async () => {

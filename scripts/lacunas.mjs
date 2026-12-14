@@ -12,9 +12,12 @@
 // ~/.claude/tools/lacunas/lacunas.mjs, e a cópia serve a worktree antiga e a qualquer outro repositório git da máquina
 // (cada repositório tem a sua caixa, no próprio .git):
 //   node "$HOME/.claude/tools/lacunas/lacunas.mjs" add …     (mesmos comandos, mesma caixa)
-// Mudou o script? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`; enquanto a cópia global estiver atrás, todo
-// comando rodado daqui avisa no stderr. No sentido inverso (este script atrás da cópia global, isto é, worktree
+// Mudou o script (ou o harness/limits.json, quando existir)? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`;
+// enquanto a cópia global estiver atrás, todo comando rodado daqui avisa no stderr — e também quando ela está na mesma
+// VERSAO com conteúdo diferente (alguém mudou sem subir). No sentido inverso (este script atrás da cópia global, isto é, worktree
 // desatualizada), `tomar` e `set` são recusados (sai com 1, "RECUSADO cópia velha: …"); ler, `add` e `soltar` seguem.
+// O mesmo vale para script atrás do carimbo `<caixa>/_versao` (a maior VERSAO publicada em origin/main que já rodou
+// `tomar` ou `set` nesta caixa), que não depende da cópia global.
 // $LACUNAS_TOOLS_DIR troca a pasta da cópia (teste).
 //
 // Uso:
@@ -51,6 +54,9 @@
 //        a regra da geração vale só para lacuna despachável: a de expansão fica na caixa de expansão)
 //   node scripts/lacunas.mjs sincronizar [--simular]   (lê o GitHub com `gh`: PR mergeado que toca o arquivo → resolvida;
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
+//        mergeado numa branch longa (integration/*) só resolve quando o merge chega à main: antes, sai em "branch longa";
+//        PR com mais de 300 arquivos lê a lista pela API de arquivos (o `gh pr diff` responde 406);
+//        com-dono que já teve PR de correção (em-pr no histórico com o mesmo pr) resolve quando ele mergeia na main;
 //        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
 //        continua contando)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno] [--rotina <rotina>]   (1ª linha: estados, paradas, dias desde o
@@ -66,7 +72,8 @@
 // absoluto alheio) é recusado: a lacuna vai na caixa da checkout onde o arquivo vive, ou no texto, sem caminho inventado.
 //
 // Classes: defeito · debito · spec (o BRIEF pedia e não foi feito) · feature (frente nova, sem spec) ·
-//          fork (escolha de produto, lei, arquitetura ou irreversível) · gate (humano ou dado externo)
+//          fork (escolha de produto, lei, arquitetura ou irreversível) · gate (humano ou dado externo; `add` e
+//          `set --classe gate` exigem --destrava "<quem ou o quê destrava>"; tsc, lint, teste, CI quebrados são defeito/debito)
 // Estados: aberta → em-sessao → em-pr → resolvida | com-dono | descartada (descartada exige o motivo no destino)
 //
 // Matriz (obrigatória no add; D-2026-11-25-MATRIZ-DE-LACUNAS, que substitui o rótulo único da CRITERIO-DE-ENTRADA):
@@ -104,11 +111,11 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
-export const VERSAO = 16;
+export const VERSAO = 17;
 const EU = fileURLToPath(import.meta.url);
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
@@ -124,6 +131,19 @@ export const DIAS_PARADA = 3;
 export const LIMITES_DIAS = { aberta: DIAS_PARADA, 'em-sessao': 2, 'com-dono': 3, 'em-pr': 7 };
 // Estas classes nunca abrem sessão sozinhas: o destino é sempre o dono (tabela §2 da D-2026-11-11).
 export const CLASSES_DO_DONO = ['fork', 'gate'];
+// `gate` na caixa é só humano ou dado externo (tabela §2 da D-2026-11-11: PVA, NF-e real, RFB, contador, deploy,
+// sign-off). O CLAUDE.md global chamava de gate também o gate automático quebrado, e teste-guarda e check:arch iam ao
+// dono pelo `triar` (L-20261126-204449-dff4). Por isso a classe gate exige `--destrava`: quem ou o quê a destrava.
+const RE_GATE_AUTOMATICO = /^\s*(tsc|lint|eslint|jest|vitest|testes?|tests?|ci|check:arch|build|typecheck)\b/i;
+export function validarDestrava(destrava) {
+  const d = typeof destrava === 'string' ? destrava.trim() : '';
+  if (!d) {
+    throw new Error('classe gate exige --destrava "<pessoa, órgão ou dado externo que a destrava>" (D-2026-11-11 §2: PVA, NF-e real,'
+      + ' RFB, contador, deploy, sign-off). Gate automático quebrado (tsc, lint, teste, CI, check:arch) é defeito ou debito');
+  }
+  if (RE_GATE_AUTOMATICO.test(d)) throw new Error(`--destrava "${d}" é gate automático: tsc, lint, teste, CI e check:arch quebrados são defeito ou debito, não gate`);
+  return d;
+}
 // Matriz de 6 eixos (dono, 25/11 — D-2026-11-25-MATRIZ-DE-LACUNAS). A natureza é a `classe`; os outros cinco vêm aqui.
 const REGRA = 'D-2026-11-25-MATRIZ-DE-LACUNAS';
 export const DOMINIOS = ['fiscal', 'contabil', 'dados', 'operacao', 'produto', 'engenharia'];
@@ -257,6 +277,41 @@ function gravar(dir, l) {
       dormir(10);
     }
   }
+}
+
+// Trava do registro (L-20261202-162830-8d63): `set`, `classificar`, `soltar`, `tipar`, `reescrever` e o `tomar` leem,
+// mudam e regravam o <id>.json; dois processos na mesma lacuna ao mesmo tempo perdiam a escrita de um deles. Quem muda
+// o registro cria `<id>.trava` com `wx`; quem chega depois espera e tenta de novo. Trava mais velha que `velhaMs` é de
+// processo que morreu e sai. O nome não termina em `.json` nem em `.posse`: versão antiga do script não a enxerga (e
+// também não a respeita: a cópia velha é o assunto do carimbo da caixa). Reentrante no mesmo processo.
+const travasDoProcesso = new Set();
+export function comTrava(dir, id, fn, { esperaMs = 10_000, velhaMs = 30_000 } = {}) {
+  const arquivo = join(dir, `${id}.trava`);
+  if (travasDoProcesso.has(arquivo)) return fn();
+  const fim = Date.now() + esperaMs;
+  for (;;) {
+    try { writeFileSync(arquivo, `${process.pid} ${new Date().toISOString()}`, { flag: 'wx' }); break; } catch (e) {
+      if (e.code === 'ENOENT') return fn();   // pasta que não existe: o próprio fn falha com a mensagem de sempre
+      if (e.code !== 'EEXIST' && e.code !== 'EPERM') throw e;
+      let idade = 0;
+      try { idade = Date.now() - statSync(arquivo).mtimeMs; } catch { continue; }   // acabou de ser solta
+      if (idade > velhaMs) { rmSync(arquivo, { force: true }); continue; }
+      if (Date.now() > fim) throw new Error(`trava do registro ${id} ocupada há ${Math.round(idade / 1000)} s (${arquivo}); rode de novo`);
+      dormir(5 + Math.floor(Math.random() * 10));
+    }
+  }
+  travasDoProcesso.add(arquivo);
+  try { return fn(); } finally {
+    travasDoProcesso.delete(arquivo);
+    rmSync(arquivo, { force: true });
+  }
+}
+// A função que muda o registro, já com a trava. `iDir` = posição do parâmetro `dir` (padrão: a caixa do repositório).
+function travado(fn, iDir) {
+  return (...args) => {
+    if (args[iDir] === undefined) args[iDir] = pasta();
+    return comTrava(args[iDir], args[0], () => fn(...args));
+  };
 }
 
 // ── Posse (M1) ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -406,7 +461,7 @@ function devolver(l, p, rotulo, sufixo, dir, agora) {
 //   histórico, para a retomada contar como despacho);
 //   --correcao: a lacuna fica `em-pr` (correção sobre PR que já existe) e ganha dono.
 // Mesma sessão tomando de novo a posse viva que já é dela: devolve a posse, sem contar outro despacho.
-export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {}, dir = pasta(), agora = new Date()) {
+function tomarSemTrava(id, { ferramenta, rotina, sessao, correcao = false } = {}, dir = pasta(), agora = new Date()) {
   const modo = correcao ? 'correcao' : 'sessao';
   const minha = validarPosse({ ferramenta, rotina, sessao: typeof sessao === 'string' ? sessao.trim() : sessao,
     desde: agora.toISOString(), ate: new Date(+agora + PRAZO_POSSE_H * 3_600_000).toISOString(), modo });
@@ -471,10 +526,11 @@ export function tomar(id, { ferramenta, rotina, sessao, correcao = false } = {},
   }
   throw new Error(`tomar ${id}: a caixa não parou de mudar em 25 tentativas; rode de novo`);
 }
+export const tomar = travado(tomarSemTrava, 2);
 
 // Libera a posse (a sessão não abriu, ou terminou sem PR). Sem posse, não faz nada. Trava de `tomar` em andamento de
 // outro processo não é tocada.
-export function soltar(id, dir = pasta(), agora = new Date()) {
+function soltarSemTrava(id, dir = pasta(), agora = new Date()) {
   const l = ler(dir, id);
   const p = posseDe(l, dir, agora);
   if (p && l.estado === ESTADO_DO_MODO[p.modo] && (p.implicita || l.posse?.desde === p.desde)) {
@@ -486,6 +542,7 @@ export function soltar(id, dir = pasta(), agora = new Date()) {
   }
   return { l, solta: null };
 }
+export const soltar = travado(soltarSemTrava, 1);
 
 export function listar(dir = pasta(), { abertas = false } = {}) {
   let nomes = [];
@@ -536,6 +593,7 @@ export function adicionar(campos, dir = pasta(), agora = new Date()) {
   const faltam = ['local', 'classe', 'oQue', 'evidencia'].filter((k) => !campos[k] || !String(campos[k]).trim());
   if (faltam.length) throw new Error(`faltam campos: ${faltam.join(', ')} (lacuna sem evidência não entra)`);
   if (!CLASSES.includes(campos.classe)) throw new Error(`classe inválida: ${campos.classe} (use ${CLASSES.join(' · ')})`);
+  const destrava = campos.classe === 'gate' ? validarDestrava(campos.destrava) : null;
   const matriz = validarMatriz(eixosDe(campos), campos.classe);
   const raiz = campos.raiz ?? git(['rev-parse', '--show-toplevel']);
   validarLocal(campos.local, raiz);
@@ -554,6 +612,7 @@ export function adicionar(campos, dir = pasta(), agora = new Date()) {
     id, criada: agora.toISOString(), estado: 'aberta', geracao,
     local: campos.local, classe: campos.classe, ...matriz, oQue: campos.oQue, evidencia: campos.evidencia,
     comoProvar: campos.comoProvar ?? '', no: campos.no ?? '', pr: campos.pr ?? '', pai: campos.pai ?? '',
+    ...(destrava ? { destrava } : {}),
     rodada: campos.rodada && campos.rodada !== true ? String(campos.rodada) : '',
     origem: { branch: campos.branch ?? git(['rev-parse', '--abbrev-ref', 'HEAD']), cwd: campos.cwd ?? process.cwd() },
     ...(rastreado === false ? { arquivoForaDaCheckout: true } : {}),
@@ -641,25 +700,47 @@ export function prDaLacuna(l, prs) {
 // de ser reaberta à mão. Mergeado sem tocar fica como está e sai em `conferir`.
 // Também olha a `aberta` que já traz o campo `pr` (L-…-a82c): se o PR mergeou, a lacuna sai em `conferir` (não resolve
 // sozinha: o `pr` dela pode ser o PR onde o achado nasceu).
-export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), simular = false, agora = new Date() }) {
-  const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [], devolvidas: [] };
-  for (const l of listar(dir).filter((x) => x.estado === 'em-pr' || x.estado === 'em-sessao' || (x.estado === 'aberta' && x.pr))) {
+// `com-dono` que já teve PR de correção (L-20261202-162828-cc5b): a que foi ao dono pelo teto de tentativas leva o PR
+// aberto junto, e o merge dele a resolve. Conta só o PR que aparece no histórico num `em-pr` — o `pr` de nascença (o PR
+// onde o achado apareceu) não é a correção.
+const comDonoComPrProprio = (l) => l.estado === 'com-dono' && !!l.pr
+  && (l.historico ?? []).some((h) => h.estado === 'em-pr' && String(h.pr ?? '') === String(l.pr));
+
+// PR mergeado só conta quando chegou à branch principal (L-20261204-002313-1471: o #1515 mergeou em integration/harness e
+// três lacunas viraram resolvidas com o código fora da main). Chegou: base = `principal` (lista sem `baseRefName`, de gh ou
+// teste antigo, conta como principal), um commit de integração da main o cita (`integrados`), ou `chegouNaMain(n, p)` —
+// na CLI, o commit do merge já é ancestral de origin/<principal>. Mergeado fora da main sai em `foraDaMain`: `em-pr`
+// fica `em-pr` (o relógio de paradas avisa se a branch longa parar) e `em-sessao` sobe a `em-pr`.
+export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), principal = 'main', chegouNaMain = () => false, simular = false, agora = new Date() }) {
+  const r = { resolvidas: [], reabertas: [], promovidas: [], conferir: [], semPr: [], devolvidas: [], foraDaMain: [] };
+  for (const l of listar(dir).filter((x) => x.estado === 'em-pr' || x.estado === 'em-sessao' || (x.estado === 'aberta' && x.pr) || comDonoComPrProprio(x))) {
     const n = prDaLacuna(l, prs);
     if (!n) { if (l.estado !== 'aberta') r.semPr.push(l.id); continue; }
     const p = prs.get(n);
     if (!p) continue;
+    // com-dono (L-…-cc5b): só o merge na main a tira de lá; PR aberto, fechado ou numa branch longa não mexe nela
+    if (l.estado === 'com-dono' && !(p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || chegouNaMain(n, p)))) continue;
     const arq = arquivoDe(l.local);
     const porIntegracao = p.state === 'CLOSED' && integrados.has(n);
+    const naMain = p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || !!chegouNaMain(n, p));
     let mud = null;
-    if ((p.state === 'MERGED' || porIntegracao) && l.estado === 'aberta') {
+    if (p.state === 'MERGED' && !naMain) {
+      if (l.estado === 'aberta') continue;   // o `pr` da aberta costuma ser o de nascença: nada a conferir antes da main
+      r.foraDaMain.push({ id: l.id, pr: n, base: p.baseRefName });
+      if (l.estado === 'em-sessao') {
+        mud = { estado: 'em-pr', destino: `PR #${n} mergeado em ${p.baseRefName}, fora da main (sincronizar)` };
+        r.promovidas.push(l.id);
+      }
+    } else if ((naMain || porIntegracao) && l.estado === 'aberta') {
       // `pr` numa lacuna `aberta` costuma ser o PR onde o achado apareceu ("resto fora do PR"), não o que o corrige:
       // mergeou, então um humano confere o diff; resolver sozinho fecharia lacuna que o PR citou e não tocou.
       r.conferir.push({ id: l.id, pr: n, arquivo: arq });
-    } else if (p.state === 'MERGED' || porIntegracao) {
+    } else if (naMain || porIntegracao) {
       if (arquivosDoPr(n).includes(arq)) {
+        const viaRamo = p.baseRefName && p.baseRefName !== principal ? ` em ${p.baseRefName} e já na ${principal}` : '';
         mud = porIntegracao
           ? { estado: 'resolvida', destino: `PR #${n} integrado na main por commit de integração (sincronizar)` }
-          : { estado: 'resolvida', destino: `PR #${n} mergeado em ${String(p.mergedAt ?? '').slice(0, 10)} (sincronizar)` };
+          : { estado: 'resolvida', destino: `PR #${n} mergeado${viaRamo} em ${String(p.mergedAt ?? '').slice(0, 10)} (sincronizar)` };
         r.resolvidas.push(l.id);
       } else r.conferir.push({ id: l.id, pr: n, arquivo: arq });
     } else if (p.state === 'CLOSED' && l.estado !== 'aberta') {
@@ -681,8 +762,15 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), si
     const p = (l.estado === 'em-sessao' || l.estado === 'em-pr' || mapa.has(l.id)) ? posseDe(l, dir, agora, mapa) : null;
     if (p?.viva && p.n !== undefined) vivas.set(l.id, p.n);
     if (!p || p.viva || mexidas.has(l.id) || (l.estado !== 'em-sessao' && l.estado !== 'em-pr')) continue;
-    r.devolvidas.push({ id: l.id, modo: p.modo, quem: quemDaPosse(p), desde: p.desde });
-    if (!simular) devolver(l, p, 'posse vencida', ' (sincronizar)', dir, agora);
+    // relê dentro da trava: entre a listagem e aqui, outro processo pode ter tomado ou movido a lacuna
+    const feita = simular || comTrava(dir, l.id, () => {
+      const atual = ler(dir, l.id);
+      const p2 = posseDe(atual, dir, agora);
+      if (!p2 || p2.viva || (atual.estado !== 'em-sessao' && atual.estado !== 'em-pr')) return false;
+      devolver(atual, p2, 'posse vencida', ' (sincronizar)', dir, agora);
+      return true;
+    });
+    if (feita) r.devolvidas.push({ id: l.id, modo: p.modo, quem: quemDaPosse(p), desde: p.desde });
   }
   // Trava que sobrou sem ser a posse de ninguém (tomar que morreu no meio, cópia antiga que moveu a lacuna): sai depois
   // do prazo. Antes disso fica: pode ser de um `tomar` em andamento.
@@ -697,6 +785,18 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), si
     }
   }
   return r;
+}
+
+// Os caminhos que o PR toca. `gh pr diff --name-only` responde HTTP 406 quando o PR passa de 300 arquivos (o #1384
+// derrubava o `sincronizar` inteiro, L-20261210-122217-aa18): aí a lista vem da API de arquivos, paginada. Outro erro sobe.
+export function arquivosDoPrPorGh(n, gh) {
+  try {
+    return gh(['pr', 'diff', String(n), '--name-only']).split(/\r?\n/).filter(Boolean);
+  } catch (e) {
+    const msg = `${e?.message ?? ''}\n${e?.stderr ?? ''}`;
+    if (!/HTTP 406|maximum number of files/i.test(msg)) throw e;
+    return gh(['api', '--paginate', `repos/{owner}/{repo}/pulls/${n}/files`, '--jq', '.[].filename']).split(/\r?\n/).filter(Boolean);
+  }
 }
 
 // Números de PR citados nos títulos de commit que começam por "integração" (squash de um PR de integração).
@@ -818,7 +918,11 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
     // D-2026-12-01: só lacuna despachável é "repensada" pelo dono; expansão fica na caixa de expansão, sem encher a fila dele
     if (l.geracao > GERACAO_MAX && despachavel(l)) destino = 'geração > 2: repensar a abordagem (a cadeia não está convergindo)';
     else if (l.classe === 'fork') destino = 'fork: pergunta única do dia (AskUserQuestion com contexto)';
-    else if (l.classe === 'gate') destino = 'gate humano ou dado externo: "Parado em mim"';
+    else if (l.classe === 'gate') {
+      destino = l.destrava
+        ? `gate humano ou dado externo (${l.destrava}): "Parado em mim"`
+        : 'gate humano ou dado externo (sem --destrava: confira se não é gate automático): "Parado em mim"';
+    }
     if (!destino) continue;
     feitas.push({ id: l.id, classe: l.classe, destino });
     if (!simular) mudar(l.id, { estado: 'com-dono', destino }, dir, agora);
@@ -829,7 +933,7 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
 // `classe`: fork ou gate respondido pelo dono volta à fila com a classe que a resposta definiu (defeito, feature…).
 // `em-sessao` não se marca mais por aqui (M2): quem abre sessão usa `tomar`, que decide a corrida. O `set` só regrava
 // o destino de uma posse viva que é de quem chama (`sessao` = a sessão da posse). Sair do estado da posse a encerra.
-export function mudar(id, { estado, destino, pr, classe, sessao }, dir = pasta(), agora = new Date()) {
+function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, dir = pasta(), agora = new Date()) {
   if (!ESTADOS.includes(estado)) throw new Error(`estado inválido: ${estado} (use ${ESTADOS.join(' · ')})`);
   if (!destino || !String(destino).trim()) throw new Error('--destino é obrigatório (sessão, PR, pergunta ou motivo)');
   if (classe !== undefined && !CLASSES.includes(classe)) throw new Error(`classe inválida: ${classe} (use ${CLASSES.join(' · ')})`);
@@ -844,6 +948,9 @@ export function mudar(id, { estado, destino, pr, classe, sessao }, dir = pasta()
         + ' (para regravar o destino de uma posse sua: set … --sessao "<a mesma sessão>")');
     }
   }
+  // `--destrava` nunca é ignorado: vale (e é validado) quando a lacuna é ou vira gate; em outra classe é erro.
+  if (destrava !== undefined && (classe ?? l.classe) !== 'gate') throw new Error('--destrava só vale para classe gate (a lacuna não é nem vira gate)');
+  if (destrava !== undefined || (classe === 'gate' && (l.classe !== 'gate' || !l.destrava))) l.destrava = validarDestrava(destrava);
   if (classe !== undefined) l.classe = classe;
   if (pr !== undefined && pr !== true) {
     const n = String(pr).replace(/^#/, '').trim();
@@ -863,12 +970,13 @@ export function mudar(id, { estado, destino, pr, classe, sessao }, dir = pasta()
   if (largou) apagarTravas(dir, id);
   return l;
 }
+export const mudar = travado(mudarSemTrava, 2);
 
 // Matriz de lacuna já gravada (caixa legada, ou reclassificação): mescla os eixos dados sobre os que a lacuna tem e
 // valida o resultado inteiro. Não muda estado nem relógio das paradas, por isso vai a `classificacoes` e não ao
 // `historico`; cada entrada guarda o de → para só dos eixos que mudaram. O prazo da prioridade recomeça daqui.
 // Valor que não é da matriz (ex.: `gravidade: 'bug'` do rótulo único) é descartado na mescla: conta como sem matriz.
-export function classificar(id, campos, dir = pasta(), agora = new Date()) {
+function classificarSemTrava(id, campos, dir = pasta(), agora = new Date()) {
   const { motivo } = campos;
   if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que esta classificação)');
   const l = ler(dir, id);
@@ -893,6 +1001,7 @@ export function classificar(id, campos, dir = pasta(), agora = new Date()) {
   gravar(dir, l);
   return l;
 }
+export const classificar = travado(classificarSemTrava, 2);
 
 // §7 Admissão: o maestro despacha só a meta e fork/gate (que vão ao dono). O resto `aberta` de G1–G4 é backlog, fora
 // do despacho, ordenado por P; o dono o revê por semana e promove com `classificar --admitir --motivo`. G5 vai de carona.
@@ -1205,7 +1314,7 @@ export function validarAchado(c) {
   return a;
 }
 
-export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(['rev-parse', '--show-toplevel'])) {
+function tiparSemTrava(id, campos, dir = pasta(), agora = new Date(), raiz = git(['rev-parse', '--show-toplevel'])) {
   const { motivo } = campos;
   if (!motivo || motivo === true || !String(motivo).trim()) throw new Error('--motivo é obrigatório (por que este tipo)');
   const a = validarAchado(campos);
@@ -1234,6 +1343,7 @@ export function tipar(id, campos, dir = pasta(), agora = new Date(), raiz = git(
   gravar(dir, l);
   return l;
 }
+export const tipar = travado(tiparSemTrava, 2);
 
 // Regra 0 (D-2026-11-27, dono 28/11 no 47cb): um achado = uma alegação. Divide em `<id>.a`, `<id>.b`… com o mesmo
 // estado, eixos, histórico e relógio do original (dividir não reinicia prazo) e `pai` = o original, que fica
@@ -1263,7 +1373,7 @@ export function dividir(id, partes, { motivo } = {}, dir = pasta(), agora = new 
 // RF-10 parcial, adiantado na onda 2 (§1b): parte do achado já saiu na `main`. O achado é reescrito para o que sobra,
 // mesmo id; o texto antigo e a parte que saiu, com a medida, ficam no histórico (entrada sem transição: não mexe no
 // relógio da parada). O tipo se refaz depois com `tipar`, contra o que sobra.
-export function reescrever(id, { oQue, resolvido } = {}, dir = pasta(), agora = new Date()) {
+function reescreverSemTrava(id, { oQue, resolvido } = {}, dir = pasta(), agora = new Date()) {
   if (!oQue || oQue === true || !String(oQue).trim()) throw new Error('--o-que é obrigatório (o que sobra do achado)');
   if (!resolvido || resolvido === true || !String(resolvido).trim()) throw new Error('--resolvido é obrigatório (o que já saiu e a medida: commit, PR, arquivo:linha)');
   const l = ler(dir, id);
@@ -1274,6 +1384,7 @@ export function reescrever(id, { oQue, resolvido } = {}, dir = pasta(), agora = 
   gravar(dir, l);
   return l;
 }
+export const reescrever = travado(reescreverSemTrava, 2);
 
 export function rotuloAchado(l) {
   const a = l.achado;
@@ -1293,6 +1404,23 @@ function versaoDe(arquivo) {
   try { return Number(/^export const VERSAO = (\d+);/m.exec(readFileSync(arquivo, 'utf8'))?.[1] ?? 0); } catch { return 0; }
 }
 
+// O limits.json que acompanha o script (programa HARNESS, #1513/#1582): no repositório, harness/limits.json; na cópia
+// global, ao lado dela. Na main de hoje ele não existe e a impressão é só a do script.
+const limitesDe = (script) => (basename(dirname(script)) === 'scripts'
+  ? join(dirname(script), '..', 'harness', 'limits.json')
+  : join(dirname(script), 'limits.json'));
+
+// Impressão do que define as regras da caixa: o script (fim de linha normalizado, CRLF do Windows não conta) e o
+// limits.json ao lado, se houver. VERSAO igual e impressão diferente = alguém mudou um dos dois sem subir VERSAO, e a
+// cópia global aplica regra diferente da do repositório sobre a mesma caixa (L-20261203-170013-23fa).
+export function impressaoDe(script) {
+  const texto = (f) => { try { return readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
+  const h = createHash('sha256').update(texto(script) ?? '');
+  const lim = texto(limitesDe(script));
+  if (lim !== null) h.update(`\0limits.json\0${lim}`);
+  return h.digest('hex');
+}
+
 function mesmoArquivo(a, b) {
   try { return realpathSync(a).toLowerCase() === realpathSync(b).toLowerCase(); } catch { return false; }
 }
@@ -1304,6 +1432,7 @@ export function instalar(dir = pastaGlobal()) {
   if (la > VERSAO) throw new Error(`a cópia global é mais nova (v${la}) que este script (v${VERSAO}): instale de uma worktree atualizada`);
   mkdirSync(dir, { recursive: true });
   copyFileSync(EU, alvo);
+  if (existsSync(limitesDe(EU))) copyFileSync(limitesDe(EU), join(dir, 'limits.json'));
   return alvo;
 }
 
@@ -1312,6 +1441,9 @@ function avisoCopiaGlobal() {
   const la = versaoDe(alvo);
   if (la && la < VERSAO && !mesmoArquivo(alvo, EU)) {
     console.error(`aviso: a cópia global (${alvo}) está na v${la} e este script na v${VERSAO} — rode: node scripts/lacunas.mjs instalar`);
+  } else if (la && la === VERSAO && !mesmoArquivo(alvo, EU) && impressaoDe(alvo) !== impressaoDe(EU)) {
+    console.error(`aviso: a cópia global (${alvo}) e este script estão na mesma v${VERSAO} com conteúdo diferente (script ou`
+      + ' limits.json): alguém mudou sem subir VERSAO e as duas aplicam regras diferentes na mesma caixa — suba VERSAO e reinstale a cópia');
   }
 }
 
@@ -1326,6 +1458,43 @@ function recusarCopiaVelha(cmd) {
   if (la > VERSAO && !mesmoArquivo(alvo, EU)) {
     throw new Recusa(1, `RECUSADO cópia velha: este script está na v${VERSAO} e a cópia global (${alvo}) na v${la} — \`${cmd}\` só roda na versão mais nova: atualize a worktree ou use node "${alvo}" ${cmd} …`);
   }
+}
+
+// Carimbo da caixa (L-20261202-162829-1e2c): a recusa acima depende da cópia global, que só anda quando o dono roda
+// `instalar`. O carimbo `<caixa>/_versao` guarda a maior VERSAO publicada que já escreveu nela: `tomar` e `set` de
+// script atrás dele são recusados, com ou sem cópia global. Só carimba script cuja VERSAO já está em origin/main
+// (publicada): branch em desenvolvimento, à frente da main, não trava a caixa com versão que pode nunca mergear.
+// Versão anterior à 17 não lê o carimbo (não há como consertar a cópia que já existe); a partir dela, toda cópia lê.
+// $LACUNAS_VERSAO_PUBLICADA troca a versão publicada (teste).
+const CARIMBO = '_versao';
+export function carimboDaCaixa(dir = pasta()) {
+  try {
+    const n = Number(readFileSync(join(dir, CARIMBO), 'utf8').trim());
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  } catch { return 0; }
+}
+
+export function recusarCaixaMaisNova(dir, cmd) {
+  const c = carimboDaCaixa(dir);
+  if (c > VERSAO) {
+    throw new Recusa(1, `RECUSADO cópia velha: a caixa (${dir}) já foi escrita pela v${c} e este script está na v${VERSAO} — \`${cmd}\``
+      + ' só roda na versão mais nova: atualize a worktree ou rode o script de uma worktree atual');
+  }
+}
+
+export function versaoPublicada() {
+  if (process.env.LACUNAS_VERSAO_PUBLICADA) return Number(process.env.LACUNAS_VERSAO_PUBLICADA) || 0;
+  return Number(/^export const VERSAO = (\d+);/m.exec(git(['show', 'origin/main:scripts/lacunas.mjs']))?.[1] ?? 0);
+}
+
+// Grava VERSAO no carimbo se ela já foi publicada e é maior que o carimbo. Devolve se gravou.
+export function carimbar(dir, publicada = versaoPublicada()) {
+  if (VERSAO > publicada || carimboDaCaixa(dir) >= VERSAO) return false;
+  mkdirSync(dir, { recursive: true });
+  const tmp = join(dir, `${CARIMBO}.tmp-${process.pid}-${randomBytes(3).toString('hex')}`);
+  writeFileSync(tmp, String(VERSAO));
+  try { renameSync(tmp, join(dir, CARIMBO)); } catch { rmSync(tmp, { force: true }); return false; }
+  return true;
 }
 
 function flags(argv) {
@@ -1355,7 +1524,7 @@ function main() {
   const f = flags(resto);
   if (cmd === 'add') {
     const l = adicionar({ local: f.local, classe: f.classe, oQue: f.oQue, evidencia: f.evidencia,
-      comoProvar: f.comoProvar, no: f.no, pr: f.pr, pai: f.pai, rodada: f.rodada, ...eixosDe(f) });
+      comoProvar: f.comoProvar, no: f.no, pr: f.pr, pai: f.pai, rodada: f.rodada, destrava: f.destrava, ...eixosDe(f) });
     console.log(l.duplicada ? `já estava na caixa: ${l.id}` : `na caixa: ${l.id}` + (ehExpansao(l) ? ' · foi para a caixa de expansão (fora da meta: o maestro não despacha; o dono admite com classificar --admitir)' : ''));
     for (const a of l.avisos ?? []) console.error(`aviso: ${a}`);
   } else if (cmd === 'list') {
@@ -1405,7 +1574,9 @@ function main() {
     console.log(JSON.stringify(visao(ler(pasta(), f._[0])), null, 2));
   } else if (cmd === 'set') {
     recusarCopiaVelha(cmd);
-    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao })));
+    recusarCaixaMaisNova(pasta(), cmd);
+    carimbar(pasta());
+    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
     if (!f._[0]) {
       console.error(`uso: node scripts/lacunas.mjs ${cmd} <id>${cmd === 'tomar' ? ' --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]' : ''}`);
@@ -1413,6 +1584,8 @@ function main() {
     }
     if (cmd === 'tomar') {
       recusarCopiaVelha(cmd);
+      recusarCaixaMaisNova(pasta(), cmd);
+      carimbar(pasta());
       const { posse } = tomar(f._[0], { ferramenta: f.ferramenta, rotina: f.rotina, sessao: f.sessao, correcao: !!f.correcao });
       console.log(`posse: ${f._[0]} · ${quemDaPosse(posse)} até ${posse.ate}`);
     } else {
@@ -1454,11 +1627,18 @@ function main() {
     console.log(fs.length ? fs.map((x) => `${x.id} · ${x.classe} → com-dono · ${x.destino}`).join('\n') + (f.simular ? '\n(simulação: nada gravado)' : '') : '(nada a triar)');
   } else if (cmd === 'sincronizar') {
     const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    const lista = JSON.parse(gh(['pr', 'list', '--state', 'all', '--limit', '1000', '--json', 'number,state,mergedAt']));
+    const lista = JSON.parse(gh(['pr', 'list', '--state', 'all', '--limit', '1000', '--json', 'number,state,mergedAt,baseRefName,mergeCommit']));
     const prs = new Map(lista.map((p) => [String(p.number), p]));
+    let principal = 'main';
+    try { principal = gh(['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']).trim() || 'main'; } catch { /* fica main */ }
+    // merge numa branch longa conta quando o commit do merge já está na principal (merge de verdade, não squash)
+    const chegouNaMain = (_n, p) => {
+      if (!p.mergeCommit?.oid) return false;
+      try { execFileSync('git', ['merge-base', '--is-ancestor', p.mergeCommit.oid, `origin/${principal}`], { stdio: 'ignore' }); return true; } catch { return false; }
+    };
     const cache = new Map();
     const arquivosDoPr = (n) => {
-      if (!cache.has(n)) cache.set(n, gh(['pr', 'diff', n, '--name-only']).split(/\r?\n/).filter(Boolean));
+      if (!cache.has(n)) cache.set(n, arquivosDoPrPorGh(n, gh));
       return cache.get(n);
     };
     // Commits de integração da main citam os PRs de ramo no título ("integração: Onda 4 (#1345, #1349) (#1378)").
@@ -1467,13 +1647,14 @@ function main() {
       const subj = execFileSync('git', ['log', 'origin/main', '--since=60.days', '--format=%s'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
       integrados = integradosDosTitulos(subj.split(/\r?\n/));
     } catch { /* sem origin/main: só o estado do GitHub decide */ }
-    const r = sincronizar(pasta(), { prs, arquivosDoPr, integrados, simular: !!f.simular });
+    const r = sincronizar(pasta(), { prs, arquivosDoPr, integrados, principal, chegouNaMain, simular: !!f.simular });
     console.log(`resolvidas ${r.resolvidas.length} · reabertas ${r.reabertas.length} · em-sessao→em-pr ${r.promovidas.length}` +
       ` · sem número de PR ${r.semPr.length} · posse vencida ${r.devolvidas.length}${f.simular ? ' (simulação: nada gravado)' : ''}`);
     for (const d of r.devolvidas) {
       console.log(`posse vencida: ${d.id} · ${d.quem} desde ${d.desde} → ${d.modo === 'sessao' ? 'aberta' : 'em-pr sem a marca de correção'}`);
     }
     for (const c of r.conferir) console.log(`conferir: ${c.id} · PR #${c.pr} mergeado sem tocar ${c.arquivo}`);
+    for (const b of r.foraDaMain) console.log(`branch longa: ${b.id} · PR #${b.pr} mergeado em ${b.base}, fora da ${principal}: não resolve até chegar lá`);
     for (const id of r.semPr) console.log(`sem PR: ${id}`);
   } else if (cmd === 'pulso') {
     if (f.marcarDreno) marcarDreno(pasta());

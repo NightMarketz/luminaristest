@@ -39,6 +39,8 @@ jest.mock('../../lib/factory', () => ({
       ),
     }),
     getAccountingSyncService: () => ({ sync: mockSync }),
+    // A marca d'água vem da factory (regra J1: o job não importa `jobs/repositories/`).
+    getJobWatermarkRepository: () => ({ get: jest.fn(async () => null), set: jest.fn(async () => undefined) }),
     getPostingService: () => ({ reverseEntry: jest.fn() }),
     getPackageBalanceService: () => ({ reverseCreditFromSale: async () => 'no_credit' }),
     getInventoryService: () => ({ recordSaleCogs: jest.fn(), reconcileInventory: jest.fn(async () => ({})) }),
@@ -60,16 +62,13 @@ jest.mock('../../features/accounting/repositories/JournalEntryRepository', () =>
 jest.mock('../../features/packages/repositories/PackageBalanceRepository', () => ({
   PackageBalanceRepository: jest.fn().mockImplementation(() => ({ findMovement: jest.fn(async () => ({ id: 'mv' })) })),
 }));
-jest.mock('../JobWatermarkRepository', () => ({
-  JobWatermarkRepository: jest.fn().mockImplementation(() => ({ get: jest.fn(async () => null), set: jest.fn(async () => undefined) })),
-}));
 jest.mock('../../features/accounting/repositories/ReconcilePendingRepository', () => ({
   ReconcilePendingRepository: jest.fn().mockImplementation(() => ({
     upsertPending: (...a: unknown[]) => mockReportPending(a[1]),
     resolvePending: jest.fn(async () => undefined),
   })),
 }));
-jest.mock('../../features/accounting/sync/bridges/saleItems', () => ({
+jest.mock('../../features/accounting/services/bridges/saleItems', () => ({
   loadSalePackageInfo: jest.fn(async () => ({
     kind: mockSaleKind.value,
     packageIds: ['pkg-1'],
@@ -87,7 +86,7 @@ jest.mock('../../lib/logger', () => ({
 }));
 
 import { retryOneReconcilePendingItem, runAccountingSyncReconcile } from '../accountingSyncReconcile.job';
-import { resolveAccountingScopeInternal } from '../../features/accounting/scope/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../features/accounting/models/resolveAccountingScopeInternal';
 
 const SALE_DATA = { unitId: 'unit-1', totalAmount: 100, currency: 'BRL', status: 'Returned', returnedAt: '2026-11-10T12:00:00.000Z' };
 

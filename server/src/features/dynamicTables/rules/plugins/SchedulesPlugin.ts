@@ -15,12 +15,12 @@ import type { RulePlugin, RuleContext } from '../RuleTypes';
 import { ValidationError } from '../../../../lib/errors';
 import { tableMatches } from '../shared/tableFinder';
 import { loadShifts, loadTargetSchedules, SCHEDULING_TABLES, unitTimeZone } from '../shared/schedulingRows';
-import { scheduleExceptionSchema, scheduleSchema, scheduleShiftSchema } from '../../../scheduling/dtos/rows';
-import { normalizeExceptionData, normalizeScheduleData, normalizeShiftData, toScheduleRow, type ScheduleRow, type ShiftRow } from '../../../scheduling/models/rows';
-import { assertNoOverlappingShifts, type ScheduleInZone } from '../../../scheduling/models/scheduleOverlap';
-import { schedulingError } from '../../../scheduling/models/errors';
-import { isSupportedTimeZone } from '../../../scheduling/models/timeZone';
-import type { ScheduleTarget } from '../../../scheduling/models/availability';
+import { scheduleExceptionSchema, scheduleSchema, scheduleShiftSchema } from '../../../scheduling/public/agenda';
+import { normalizeExceptionData, normalizeScheduleData, normalizeShiftData, toScheduleRow, type ScheduleRow, type ShiftRow } from '../../../scheduling/public/agenda';
+import { assertNoOverlappingShifts, type ScheduleInZone } from '../../../scheduling/public/agenda';
+import { schedulingError } from '../../../scheduling/public/agenda';
+import { isSupportedTimeZone } from '../../../scheduling/public/agenda';
+import type { ScheduleTarget } from '../../../scheduling/public/agenda';
 
 const NEW_ROW_ID = '(new)';
 
