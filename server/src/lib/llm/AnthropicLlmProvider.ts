@@ -104,7 +104,8 @@ export function fromAnthropicResponse(res: AnthropicMessageResponse): LlmComplet
   };
 }
 
-function toProviderError(error: unknown): LlmProviderError {
+/** Exportado para o `AnthropicService` (reserva do `OpenAIService`) traduzir o erro do SDK do mesmo jeito. */
+export function toProviderError(error: unknown): LlmProviderError {
   if (error instanceof LlmProviderError) return error;
   if (error instanceof APIError) {
     // `billing_error` = crédito da conta acabou → QUOTA (dispara a reserva, item 9).
