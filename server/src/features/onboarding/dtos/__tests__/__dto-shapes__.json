@@ -1,0 +1,17 @@
+{
+  "ResetSystem.dto.ts": {
+    "ResetSystemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "confirm": {
+          "type": "string",
+          "const": "RESETAR"
+        }
+      },
+      "required": [
+        "confirm"
+      ]
+    }
+  }
+}
