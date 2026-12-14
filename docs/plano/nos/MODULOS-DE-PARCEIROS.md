@@ -59,3 +59,50 @@ internacional); o dev recebe percentual do adicional pago, líquido da taxa, dep
 - F-MP-14 (mesma VPS): módulo que esgota recurso afeta o Luminaris; o E4 só passa com os tetos do DoR medidos.
 - Gate humano: triagem de candidatura, revisão de submissão e de certificação e pagamento do repasse caem no lote do
   dono; por isso o programa abre em piloto fechado (E5a, item 54).
+
+## Adendo — análise de 14/12/2026 (não ratificada)
+
+Análise colada no chat em 14/12/2026, sem a fala do dono e sem cruzar com o código. **Não é decisão nem escopo** até o dono ratificar. Itens marcados como "leitura" ou "proposta" precisam de decisão antes de virar tarefa.
+
+**E7 em uma frase:** a conversa com a IA vira um instalador de ERP. O cliente descreve o negócio, a IA sugere módulos de um catálogo único, mostra o preço, pede o "sim" e instala sem tirar o sistema do ar. Depois disso, a IA continua guiando o uso.
+
+| # | Entrega | O que precisa estar pronto |
+|---|---|---|
+| 1 | Catálogo único | Uma lista só com os módulos do núcleo e os de parceiros, no mesmo formato de manifesto, que a IA consulta para sugerir |
+| 2 | Preço e consentimento na conversa | O preço aparece no chat (núcleo incluso, parceiro é adicional, F-MP-29). O "sim" fica registrado com a versão do preço e dos termos |
+| 3 | Instalação a quente | Instala com o sistema em uso. Os estados são visíveis (instalando, ativo, falhou) e uma falha desfaz o que foi feito sem quebrar o resto |
+| 4 | Telas por função | Acesso real por papel (F-MP-24), checado na rota (Policy) e na tela. Depende do nó de usuários do tenant |
+| 5 | Guia contínuo | A IA continua sugerindo próximos passos depois do setup, sem virar spam |
+| 6 | Somente leitura e limite contábil | Módulo removido fica só leitura, e os dados só saem pelo reset (F-MP-25). **Leitura não confirmada:** "limite contábil" como fronteira escrita do que um módulo pode fazer na contabilidade. Pode ser outra coisa, como um teto de valor. **Não verificado:** "módulo nenhum escreve direto na contabilidade; tudo passa pelo postEntry" |
+
+**Fatias de PR sugeridas** (até 15 arquivos e 800 linhas cada): manifesto e catálogo só leitura; estados do módulo instalado e somente leitura; consentimento e preço (backend); instalação a quente com desfazer; conversa de sugestão no frontend; telas por papel (depois do nó de usuários); guia contínuo.
+
+**Tarefas complementares propostas** (fora do escopo do nó até decisão do dono):
+- Usuários e papéis do tenant: dependência dura do item 4.
+- Esquema do manifesto: preço, papéis, domínios de rede (F-MP-16), texto para a IA (F-MP-27) e o que o módulo toca na contabilidade.
+- Aprovação do texto do parceiro por um admin antes de a IA ler (F-MP-27), também como proteção contra texto que tenta dar ordens à IA.
+- Presets com linhas violadoras: aplicado mesmo assim, com as linhas marcadas e tela de correção (F-MP-15).
+- Cobrança do adicional: começa em ACTIVE, com aviso às 72 h e crédito por queda (F-MP-26).
+- Somente leitura de ponta a ponta: bloqueio na API, nas regras e plugins das tabelas e na tela (F-MP-25).
+- Fluxo de reset: único caminho que apaga dados; precisa de confirmação forte e auditoria.
+- Saída do catálogo por queda: 2 quedas em 90 dias suspendem o parceiro e tiram os módulos das sugestões (F-MP-22).
+- Barreiras da IA: nunca instala sem "sim" registrado; nunca sugere módulo suspenso ou sem certificação.
+- Rede do contêiner: saída bloqueada por padrão (F-MP-16). Parte do DevOps.
+- Medição do funil: sugestão vista, aceita, instalada e instalações falhas.
+- Tenants existentes: como os módulos atuais entram no catálogo sem reinstalar.
+- Runbook de falha no meio da instalação: parte do Runbook Luminaris.
+
+**Diagrama da análise:**
+
+```mermaid
+flowchart LR
+  A[Cliente descreve o negócio] --> B[IA consulta o catálogo]
+  B --> C[Sugestão + preço]
+  C --> D{Consentimento?}
+  D -- sim --> E[Instalação a quente]
+  D -- não --> B
+  E --> F[Telas por papel]
+  F --> G[Guia contínuo]
+  E -. remoção .-> H[Somente leitura]
+  H -. reset .-> I[Dados apagados]
+```
