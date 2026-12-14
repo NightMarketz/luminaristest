@@ -205,7 +205,7 @@ export class OpenAIService {
                 { role: "user", content: userMessage },
               ],
               model: CONFIG.MODELS.CHAT,
-              max_tokens: MAX_TOKENS_CHAT,
+              max_completion_tokens: MAX_TOKENS_CHAT,
             });
             OpenAIService.reportUsage(completion, onUsage);
             return withTruncationNotice(completion.choices[0]);
@@ -256,7 +256,7 @@ export class OpenAIService {
           const completion = await this.openai.chat.completions.create({
             messages: messages,
             model: model,
-            max_tokens: MAX_TOKENS_CHAT,
+            max_completion_tokens: MAX_TOKENS_CHAT,
           });
           OpenAIService.reportUsage(completion, onUsage);
           return withTruncationNotice(completion.choices[0]);
@@ -301,7 +301,7 @@ export class OpenAIService {
             model: model,
             tools: tools,
             tool_choice: "auto",
-            max_tokens: MAX_TOKENS_AGENT,
+            max_completion_tokens: MAX_TOKENS_AGENT,
           });
           OpenAIService.reportUsage(completion, onUsage);
           return withTruncatedMessageNotice(completion.choices[0]);
@@ -332,7 +332,7 @@ export class OpenAIService {
             { role: 'user', content: input },
           ],
           response_format: buildEnumResponseFormat(options),
-          max_tokens: 50,
+          max_completion_tokens: 50,
         });
         return parseEnumChoice(completion.choices[0]?.message?.content, options);
       },
@@ -357,7 +357,7 @@ export class OpenAIService {
             { role: 'user', content: input },
           ],
           response_format: buildEnumSetResponseFormat(options),
-          max_tokens: 100,
+          max_completion_tokens: 100,
         });
         return parseEnumSetChoice(completion.choices[0]?.message?.content, options);
       },
@@ -381,7 +381,7 @@ export class OpenAIService {
           model: CONFIG.MODELS.FALLBACK,
           messages,
           response_format: responseFormat,
-          max_tokens: MAX_TOKENS_CHAT,
+          max_completion_tokens: MAX_TOKENS_CHAT,
         });
         return completion.choices[0]?.message?.content ?? null;
       },
