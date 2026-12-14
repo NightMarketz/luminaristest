@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Módulos de parceiros certificados — cobrança da assinatura (Asaas/Stripe), telas declarativas, API /v1 com token de módulo, runtime isolado com autoheal, kit de parceiro e repasse por fatura paga"
 estado: "planned"
-estado_detalhe: "12/12: PRE-ADR Accepted (F-MP-1..14 ratificados por questionário; F-MP-7 = só PJ e F-MP-14 = mesma VPS, ambos contra a recomendação) e BRIEF escrito (docs/accounting/BE-INCR-MODULOS-DE-PARCEIROS-brief.md, fases E0..E7 + E5a, 70 itens); forks F-MP-15..28 do BRIEF ratificados em 12/12 (F-MP-24 = acesso por papel e F-MP-28 = mantém 08/12, contra a recomendação); F-MP-29 = núcleo todo incluso. Nenhum fork pendente; E7.6 depende do nó de usuários do tenant (lacuna L-20261212-202114-f7b2); sem 'executa', sem código · 12/12: fase E5a (porta de entrada do programa: candidatura, triagem, certificação, kit revogável, piloto) acrescentada a pedido do dono ('Sim, acrescentar'), lacuna L-20261212-160238-065a · 12/12: fase E7 (construção guiada do ERP: catálogo único para a IA, preço, consentimento, instalação tolerante, telas por função, guia contínuo, limite contábil, caminho sem preset) acrescentada a pedido do dono, lacuna L-20261212-160824-e190"
+estado_detalhe: "12/12: PRE-ADR Accepted (F-MP-1..14 ratificados por questionário; F-MP-7 = só PJ e F-MP-14 = mesma VPS, ambos contra a recomendação) e BRIEF escrito (docs/accounting/modulos-de-parceiros/, fases E0..E7 + E5a, 70 itens); forks F-MP-15..28 do BRIEF ratificados em 12/12 (F-MP-24 = acesso por papel e F-MP-28 = mantém 08/12, contra a recomendação); F-MP-29 = núcleo todo incluso. Nenhum fork pendente; E7.6 depende do nó de usuários do tenant (lacuna L-20261212-202114-f7b2); sem 'executa', sem código · 12/12: fase E5a (porta de entrada do programa: candidatura, triagem, certificação, kit revogável, piloto) acrescentada a pedido do dono ('Sim, acrescentar'), lacuna L-20261212-160238-065a · 12/12: fase E7 (construção guiada do ERP: catálogo único para a IA, preço, consentimento, instalação tolerante, telas por função, guia contínuo, limite contábil) acrescentada a pedido do dono, lacuna L-20261212-160824-e190"
 depende_de: ["[[D-2026-12-12-MODULOS-DE-PARCEIROS]]", "[[BUILDER-VERTICAIS]]", "[[MODULE-BOUNDARIES]]?"]
 autorizacao: "dono, chat, 2026-12-12: decisões MP-1..12 e 'pode já desenhar' (PRE-ADR) · dono, questionário, 2026-12-12, na sessão de planejamento aberta pela sessão 'custom-systems-level': F-MP-1..14 ratificados e leitura do agente confirmada ('Confirmo as 5'); F-MP-9: '(a) Incremental E0..E6 (Recomendado)' — um nó, 'executa' por fase. Cobre o PRE-ADR, esta nota e o BRIEF (só docs); não é 'executa' de fase nenhuma"
 perfil_previsto: "opus-medio"
@@ -28,8 +28,8 @@ presets do P5 segue `deferred`.
   vida, dinheiro; forks F-MP-1..14 ratificados (§8)
 - [`D-2026-12-12-MODULOS-DE-PARCEIROS.md`](../decisoes/D-2026-12-12-MODULOS-DE-PARCEIROS.md) — decisões MP-1..12 do dono,
   leitura do agente confirmada e respostas literais do questionário (§4)
-- `BE-INCR-MODULOS-DE-PARCEIROS-brief.md`, dividido por fase em `docs/accounting/modulos-de-parceiros/` (#1592 a #1597) — 12/12: BRIEF por
-  fase E0..E6 com contratos, models, DoR, gates, tamanho e write-set
+- BRIEF dividido por fase em `docs/accounting/modulos-de-parceiros/` (#1592 a #1597; o arquivo único saiu com o #1583 fechado) — 12/12: BRIEF por
+  fase E0..E7 e E5a, com contratos, models, DoR, gates, tamanho e write-set
 - dossiê `repasse-dev-modulo-parceiro/relatorio.md`, fora do repo (cópia local) — base fiscal do F-MP-7
 
 ## O que é
