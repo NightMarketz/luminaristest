@@ -119,7 +119,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
     outro domínio pode).
   - `LEGADO_BR` (ADR §3.1, a tabela inteira menos o `formatoLinha`, que só entra no ramo (b) do F-PBA-7): em `features/accounting/`, os serviços
     `SimplesApuracao`, `TaxSimulation`, `TaxAssessment`, `PisCofinsAssessment`, `IbsCbsAssessment`, `TaxAssessmentPeriodos`, `CompanyFiscalProfile`,
-    `FiscalDocumentEmission`, `FiscalDocumentLifecycle`, `FiscalProfile`, o `models/issCompetencia.ts` e a pasta `dfe/`. Conferido em 12/12 contra os write-sets
+    `FiscalDocumentEmission`, `FiscalDocumentLifecycle`, `FiscalProfile`, o `models/issCompetencia.ts` e a pasta `adapters/dfe/` (era `dfe/` até a main mover para `adapters/`; as portas e `domain/splitCents` ficam fora, são centro). Conferido em 12/12 contra os write-sets
     dos BRIEFs emendados: nenhum deles importa `paises/` hoje; cada entrada sai na fatia F5/F6 do ADR §5 que a mover.
 - **Ajustes de gate que a pasta exige (ADR §3, G1–G5):** **G1** `FEATURE_LOGIC` = `^src/features/[^/]+/(?!models/|paises/[^/]+/models/).+` (o modelo do país é
   folha, como `models/`); **G2** `dtoShapeSnapshot.test.ts` também coleta `features/<d>/paises/<cc>/dtos/`, no JSON do domínio com a chave `paises/<cc>/<arquivo>`, e o

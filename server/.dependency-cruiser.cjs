@@ -42,7 +42,7 @@ const LEGADO_BR =
   '|TaxAssessmentPeriodosService|CompanyFiscalProfileService|FiscalDocumentEmissionService|FiscalDocumentLifecycleService' +
   '|FiscalProfileService)\\.ts$' +
   '|models/issCompetencia\\.ts$' +
-  '|dfe/' +
+  '|adapters/dfe/' +
   ')';
 const FISCAL_LIB =
   '^src/lib/(sped|ecf|ecfReal|nfe|nfeCost|nfeSignature|nfse|nfseEvento|nfseReadback|nfseSignature|mit|cnab|ofx|cnpj|cpf|referentialCatalog)\\.ts$';
