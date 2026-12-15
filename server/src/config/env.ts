@@ -108,6 +108,8 @@ export function buildEnvSchema(nodeEnv: string) {
       JWT_SECRET: z.string().min(1).optional(),
       JWT_EXPIRES_IN: z.string().optional(),
       OPENAI_API_KEY: z.string().optional(),
+      // Optional: Anthropic (claude-haiku-5-5) is the fallback when OpenAI fails with 429/5xx/404/timeout.
+      ANTHROPIC_API_KEY: z.string().optional(),
       VECTOR_DB_PATH: z.string().optional(),
       REDIS_URL: z.string().optional(),
     })
@@ -154,7 +156,9 @@ if (env.NODE_ENV === 'production') {
 logger.debug('[env] loaded', {
   from: loadedPath ?? '(default search)',
   nodeEnv: env.NODE_ENV,
-  present: (['DATABASE_URL', 'JWT_SECRET', 'OPENAI_API_KEY', 'VECTOR_DB_PATH', 'REDIS_URL'] as const).filter(
+  present: (
+    ['DATABASE_URL', 'JWT_SECRET', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'VECTOR_DB_PATH', 'REDIS_URL'] as const
+  ).filter(
     (k) => !!env[k],
   ),
 });

@@ -1,13 +1,13 @@
 import { NoActiveAccountingBindingsError } from '../../../lib/errors';
-import type { IAccountingEventMapper } from '../../accounting/sync/mappers/IAccountingEventMapper';
+import type { IAccountingEventMapper } from '../../accounting/public/accountingEventMapper';
 import { AccountingBindingV1Schema } from '../dtos/AccountingBindingDto';
-import { InterpretedEventMapper } from '../interpreter/InterpretedEventMapper';
+import { InterpretedEventMapper } from '../domain/interpreter/InterpretedEventMapper';
 import type { ArchetypeCatalog } from '../models/types';
 import type { IAccountingBindingRepository } from '../repositories/IAccountingBindingRepository';
 
 /**
  * Uma entrada de registro unit-scoped, forma equivalente a `ScopedAccountingMapperEntry`
- * (`features/accounting/sync/AccountingSyncService.ts`) — DUPLICADA de propósito, não importada:
+ * (`features/accounting/services/AccountingSyncService.ts`) — DUPLICADA de propósito, não importada:
  * o teste de fronteira `accountingBinding/__tests__/importBoundary.test.ts` (item 13 do BRIEF do
  * P1) só permite importar `IAccountingEventMapper`/`PostEntryInput`/`revenueSplit`/`MAX_CENTS` de
  * `features/accounting` — um tipo do módulo `sync` não está na lista. Mesmo precedente já

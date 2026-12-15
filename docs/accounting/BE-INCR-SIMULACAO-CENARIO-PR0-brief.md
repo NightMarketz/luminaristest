@@ -17,6 +17,20 @@ sete pontos em que ele não fecha com o motor ou com regra já ratificada (§5, 
 PENDENTE**). O mais caro é o **F-SIM-9**: o esboço põe contagem, dias e pontos-base dentro de `Valor.cents`. Este PR só
 recebe `executa` depois que os sete estiverem respondidos.
 
+> **Ratificação 13/12/2026:** F-SIM-9..15 respondidos pelo dono por questionário
+> ([[D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0]]). Seis seguem a recomendação: F-SIM-9 (b), F-SIM-10 (b), F-SIM-11 (b),
+> F-SIM-12 (a), F-SIM-13 (d), F-SIM-14 (a). O **F-SIM-15** foi contra a recomendação: o contrato espelha os **três modos**
+> do bloco "Meses do ano" da página (`IG`, `SZ`, `MM`), e não só o fator livre. O que mudou neste BRIEF por causa disso:
+> - **§4:** `seasonality` e a receita de `months[]` saem; entra `revenueProfile`, discriminado por `mode`
+>   (`EQUAL` = `IG`, `SEASONAL` = `SZ`, `MONTH_BY_MONTH` = `MM`).
+> - **Checklist:** item 12 dividido em 12a–12g (regras do bloco, testáveis); itens 2, 9, 14 e 15 ajustados.
+> - **Fato novo:** `MAX_CENTS` vale 2⁴³−1 desde 24/11 (`money.ts:29`), não mais 2³¹−1 (item 9).
+> - **Fato novo:** o G2 da guarda do snapshot (item 0) vem no PR #1584 (montador único, aberto). Se ele entrar antes,
+>   este PR não carrega o item 0 (§13, dependências de merge).
+> - **Seções novas:** `## Critérios de aceite (DoR)`, `## Fora de escopo` e `## Dependências de merge` (§11–§13).
+>
+> O risco do parágrafo acima está resolvido: os sete forks têm resposta. O PR-0 continua **sem `executa`**.
+
 
 > **Ratificação 24/11:** R1–R7 e F-PBA-1..7 ratificados, todos (a) ([[D-2026-11-24-ADR-PAIS-NA-BORDA-FORKS]]). Os forks F-PBA citados abaixo
 > já não travam nada; o PR-0 segue sem `executa`, com F-SIM-9..15 pendentes; o texto fica como registro do que dependia de cada um.
@@ -206,8 +220,8 @@ recomendação de cada fork, e muda se o dono escolher outro caminho.
      makeScenarioOutputSchema(extensaoBr)`, com os tipos (`z.infer`).
    - O molde dos enums exportados é o de `REGIMES_SIMULADOS` em `TaxSimulationDto.ts:57`.
    - **Teste:** chave desconhecida em qualquer nível reprova no Zod. Um caso por nível do schema composto: raiz,
-     `profile`, `profile.br`, `opening`, `opening.br`, `registry`, `typical`, `months[]`, `months[].br`, cada variante de
-     `events[]`. Outro teste: o centro não importa a borda (`check:arch`, `P1`, item 17).
+     `profile`, `profile.br`, `opening`, `opening.br`, `registry`, `typical`, `revenueProfile` (cada um dos 3 modos),
+     `months[]`, `months[].br`, cada variante de `events[]`. Outro teste: o centro não importa a borda (`check:arch`, `P1`, item 17).
 3. **`profile.br.apuracao` e `profile.br.issAliquotaBp`** (não estão no esboço; §2):
    - `apuracao` traz os 8 campos de `PerfilApuracaoPresumido` (`taxAssessmentCalc.ts:327-338`) + `lucroRealObrigatorio`,
      9 ao todo, todos obrigatórios;
@@ -251,9 +265,12 @@ recomendação de cada fork, e muda se o dono escolher outro caminho.
    - `range = [min, max]` ⇒ `min ≤ value ≤ max`;
    - `origin = ACTUAL` ⇒ `source` opcional (o documento importado chega no PR-6).
    - **Teste:** um caso por regra, aceitando e reprovando.
-9. **Dinheiro (F-SIM-11).** Centavos como string de inteiro, não negativo e até `MAX_CENTS` (`money.ts:20`), salvo o campo
-   que o domínio permite negativo (`opening.cash`). **Teste:** `"-1"` reprovado fora do caixa e aceito nele;
-   `MAX_CENTS + 1` reprovado; `"1.5"` e `"abc"` reprovados.
+9. **Dinheiro (F-SIM-11 b, ratificado 13/12).** Centavos como string de inteiro, não negativo e até `MAX_CENTS`, salvo o
+   campo que o domínio permite negativo (`opening.cash`, também limitado a `±MAX_CENTS`). O teto é o valor vigente da
+   constante, importado, nunca copiado: hoje 2⁴³−1 = `8796093022207` (`server/src/features/accounting/models/money.ts:29`,
+   F-W2B-2 b de 24/11; o texto de 21/11 citava `money.ts:20` e 2³¹−1, que não vale mais). **Teste:** `"-1"` reprovado fora
+   do caixa e aceito nele; `String(MAX_CENTS + 1)` reprovado em `ValueCents` e `"-" + String(MAX_CENTS + 1)` no caixa;
+   `"1.5"` e `"abc"` reprovados. O teste usa a constante importada, não o literal.
 10. **Datas e competências**, regras do centro:
     - toda data de `events[]` e `opening.taxesPayable[].dueDate` passa por `isValidDateOnly` (memória do projeto: regex não
       valida calendário, e `2027-02-30` rola para março);
@@ -271,8 +288,37 @@ recomendação de cada fork, e muda se o dono escolher outro caminho.
     - **Teste:** um caso órfão por referência, com o id na mensagem.
 12. **Soma fechada.** `typical.paymentMix` soma 10 000 bp (as chaves são as `FORMAS_PAGAMENTO` da extensão BR). Somar
     diferente reprova, em vez de o motor renormalizar em silêncio (memória do projeto "param aceito e ignorado é bug").
-    **Teste:** 9 999 bp e 10 001 bp reprovados. A regra da `seasonality` depende do F-SIM-15 e entra neste item quando ele
-    for respondido.
+    **Teste:** 9 999 bp e 10 001 bp reprovados.
+
+    **12a–12g. Receita ao longo do ano (`revenueProfile`, F-SIM-15 ratificado 13/12: os 3 modos da página).** Fonte de cada
+    regra: o bloco "Meses do ano" de `pesquisas-legais/parecer-salao-sp-4-pessoas/artefatos/simulador-tributario-salao.html`
+    (seletor na linha 412; `mesesX` nas linhas 2532–2536; texto de cada modo nas linhas 2545–2546), lido nesta sessão (V).
+    O contrato só dá forma; a conta dos 12 meses é do PR-1 (itens 1.4–1.9 do BRIEF do PR-1).
+
+    - **12a.** `revenueProfile` é obrigatório na raiz e é uma `discriminatedUnion('mode', …)` com três ramos, cada um
+      `.strict()`: `EQUAL` (página `IG`), `SEASONAL` (`SZ`) e `MONTH_BY_MONTH` (`MM`). **Teste:** `mode` fora dos três
+      reprova; ramo `EQUAL` com `factors` reprova (strict).
+    - **12b.** `SEASONAL.factors` tem exatamente 12 posições (índice 0 = janeiro). Cada posição é `null` ("vazio", que o PR-1
+      lê como 10 000 bp = 100%, página linha 2534) ou um `ValueFactorBpSchema`. **Teste:** 11 ou 13 posições reprovam;
+      12 `null` passam.
+    - **12c.** Cada fator vai de 0 a 50 000 bp, inteiro: 0 é **mês fechado** (aceito) e o teto é **5×** o mês típico, por
+      fator (decisão do dono; a página não tem teto). **Teste:** `0` e `50000` passam; `50001`, `-1` e `1.5` reprovam.
+    - **12d.** **Sem normalizar:** não há regra de soma nos fatores (página linha 2533, "F7-1: sem normalizar", e a nota da
+      linha 2558, "a conta não reparte a diferença pelos outros meses"). **Teste:** 12 fatores de 15 000 bp passam
+      (o ano vale 18× o mês típico); 12 fatores de 0 passam.
+    - **12e.** Fator não nulo leva a proveniência do valor como qualquer padrão: `origin`, `source` e `range`, com as regras
+      do item 8 (`DEFAULT` ⇒ fonte; `MARKET` ⇒ data e faixa; valor dentro da faixa). **Teste:** fator `DEFAULT` sem fonte
+      reprova; fator `MARKET` sem `referenceDate` reprova; fator 14 000 com faixa `[8 000, 12 000]` reprova.
+    - **12f.** `MONTH_BY_MONTH` tem `serviceRevenue` e `resaleRevenue`, cada um com 12 posições de `ValueCentsSchema | null`
+      (índice 0 = janeiro). `null` em `serviceRevenue` = "vale o mês típico"; `null` em `resaleRevenue` = "acompanha os
+      serviços do mês" (página linha 2535). O teto de cada mês é `MAX_CENTS` (item 9). **Teste:** 12 `null` nas duas listas
+      passam; `"-1"` reprova; lista com 11 posições reprova.
+    - **12g.** Como a receita de cada mês vive agora em `revenueProfile`, **`months[]` perde `serviceRevenue` e
+      `resaleRevenue`** (eram a camada 2 da receita no esboço de 21/11). `months[]` segue com compras, despesas e a extensão
+      (`br.receitaNaoUso`, `br.lalur`). Um só lugar para a receita do mês evita dois valores para o mesmo número. **Teste:**
+      `months[0].serviceRevenue` reprova (strict).
+    - A borda do `MONTH_BY_MONTH` com mês de serviço > 0 e mês típico sem serviço é o fork **F-SIM-18** (BRIEF do PR-1,
+      PENDENTE): o PR-0 não a trava no contrato até o dono responder.
 13. **Saída**, pelo `CenarioSaidaBrSchema`, montado pelo PRE-ADR §5.2:
     - `regime` no enum `REGIMES_CENARIO` da extensão, não `z.string()`;
     - `months` com `.length(12)`;
@@ -283,8 +329,10 @@ recomendação de cada fork, e muda se o dono escolher outro caminho.
     - `incomeStatement` e `balanceSheet` no centro. O vocabulário `DRE`/`BP` é do país (PRE-ADR §2).
     - **Teste:** parse de uma saída mínima válida; `months` com 11 reprovado.
 14. **Fixture mínima** `server/src/features/accounting/paises/br/dtos/__tests__/fixtures/cenarioSalaoMinimo.ts`. É um salão
-    com 1 sócio, 1 CLT, 1 parceiro, 2 serviços, 1 produto, sem `months` nem `events`, e todos os valores com `origin =
-    ESTIMATED`: nenhum número de mercado entra sem fonte (F-SIM-6). **Teste:** parse sem erro no `CenarioSimulacaoBrSchema`.
+    com 1 sócio, 1 CLT, 1 parceiro, 2 serviços, 1 produto, `revenueProfile.mode = EQUAL`, sem `months` nem `events`, e todos
+    os valores com `origin = ESTIMATED`: nenhum número de mercado entra sem fonte (F-SIM-6). Duas variantes exportadas ao
+    lado: `cenarioSalaoSazonal` (`SEASONAL`, dezembro a 14 000 bp, julho a 0, o resto `null`) e `cenarioSalaoMesAMes`
+    (`MONTH_BY_MONTH`, três meses informados e nove `null`). **Teste:** parse sem erro das três no `CenarioSimulacaoBrSchema`.
     A ficha da página congelada entra quando existir (§7).
 
 ### 3.3 Gates e fronteira do PR
@@ -292,8 +340,10 @@ recomendação de cada fork, e muda se o dono escolher outro caminho.
 15. **Snapshot de shape e tipos gerados**, já com o G2 da guarda (item 0):
     - `UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot` atualiza o
       `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`;
-    - a chave do centro é `accounting` (`ScenarioDto.ts`, só os primitivos exportados); a da borda é `accounting/paises/br`
-      (`CenarioBrDto.ts`, com os dois schemas compostos);
+    - **(13/12, pelo G2 do PR #1584, `dtoShapeSnapshot.test.ts`):** o centro entra como `ScenarioDto.ts` e a borda como
+      `paises/br/CenarioBrDto.ts`, as duas no **mesmo** JSON do domínio (`accounting`); a chave da borda leva o prefixo
+      `paises/<cc>/`, e o `.gen.ts` dela vai para `my-app/types/contracts/accounting/paises/br/`. O texto de 21/11 previa
+      uma chave de domínio `accounting/paises/br`; vale o que o G2 do #1584 faz;
     - o teste gera `my-app/types/contracts/accounting/ScenarioDto.gen.ts` e
       `my-app/types/contracts/accounting/paises/br/CenarioBrDto.gen.ts`, com os tipos `CenarioSimulacaoBr` e `CenarioSaidaBr`
       que a tela consome. Se o G2 nomear de outro jeito, vale o que ele gerar, dito no corpo do PR;
@@ -335,7 +385,7 @@ export const SOURCE_TYPES = ['MARKET', 'LAW', 'COLLECTIVE_AGREEMENT', 'KIT', 'DO
 export const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const realDate = z.string().refine(isValidDateOnly, 'real date YYYY-MM-DD');
 const nonNegCents = z.string().regex(/^\d+$/).refine((s) => BigInt(s) <= BigInt(MAX_CENTS), 'above MAX_CENTS'); // F-SIM-11 (b)
-const signedCentsIn = z.string().regex(/^-?\d+$/);                                                            // só opening.cash
+const signedCentsIn = z.string().regex(/^-?\d+$/).refine((s) => (s.startsWith('-') ? BigInt(s.slice(1)) : BigInt(s)) <= BigInt(MAX_CENTS), 'above ±MAX_CENTS'); // só opening.cash (item 9)
 
 export const SourceSchema = z.object({
   type: z.enum(SOURCE_TYPES),
@@ -404,9 +454,19 @@ export function makeScenarioInputSchema<E extends ScenarioCountryExtension>(ext:
     cardFeeBp: ValueBpSchema,
     [key]: br(ext.typical),
   }).strict();
-  const Month = z.object({                          // camada 2: só o que o usuário abriu
+  // F-SIM-15 (ratificado 13/12): os 3 modos do bloco "Meses do ano" da página. EQUAL = IG, SEASONAL = SZ, MONTH_BY_MONTH = MM
+  // (nomes em inglês pela F-PBA-1 a; sentido da página, linhas 2532–2546). Itens 12a–12g.
+  const twelve = <T extends z.ZodTypeAny>(v: T) => z.array(v.nullable()).length(12);   // índice 0 = janeiro; null = "vazio"
+  const RevenueProfile = z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('EQUAL') }).strict(),                                   // 12 × o mês típico
+    z.object({ mode: z.literal('SEASONAL'), factors: twelve(ValueFactorBpSchema) }).strict(), // null = 10 000 bp; 0 = fechado; teto 50 000; sem soma
+    z.object({ mode: z.literal('MONTH_BY_MONTH'),
+      serviceRevenue: twelve(ValueCentsSchema),                                        // null = o mês típico
+      resaleRevenue: twelve(ValueCentsSchema),                                         // null = acompanha os serviços do mês
+    }).strict(),
+  ]);
+  const Month = z.object({                          // camada 2: só o que o usuário abriu (a receita do mês vive em revenueProfile, item 12g)
     period,
-    serviceRevenue: ValueCentsSchema.optional(), resaleRevenue: ValueCentsSchema.optional(),
     purchases: z.object({ input: ValueCentsSchema, resale: ValueCentsSchema, consumables: ValueCentsSchema }).partial().strict().optional(),
     expenses: z.array(Expense).optional(),
     [key]: br(ext.month).optional(),
@@ -422,7 +482,7 @@ export function makeScenarioInputSchema<E extends ScenarioCountryExtension>(ext:
   return z.object({
     version: z.literal(1),
     profile: Profile, opening: Opening, registry: Registry, typical: Typical,
-    seasonality: z.array(ValueFactorBpSchema).length(12).nullable(),   // índice 0 = janeiro (F-SIM-15)
+    revenueProfile: RevenueProfile,                                      // F-SIM-15: substitui `seasonality` (itens 12a–12g)
     months: z.array(Month).max(12),
     events: z.array(Event),
   }).strict().superRefine(/* itens 4, 8, 10, 11, 12 — regras do centro, cada uma com teste próprio; usa ext.ownerBond */);
@@ -531,7 +591,11 @@ BRIEF do PR-1, e valida pelo `CenarioSimulacaoBrSchema`.
 
 ---
 
-## 5. FORKS NOVOS — RATIFICAÇÃO PENDENTE
+## 5. FORKS — RATIFICADOS em 13/12/2026
+
+**Ratificados pelo dono em 13/12/2026, por questionário** (`D-2026-12-13-SIMULACAO-CENARIO-FORKS-PR0`). F-SIM-9..14 na recomendação; F-SIM-15 contra a
+recomendação (os 3 modos da página). O texto de cada fork fica como foi apresentado; a linha **Ratificado** no fim de cada
+um diz o que vale. Forks novos deste nó estão nos BRIEFs PR-1..6 e FE (F-SIM-16 em diante).
 
 Nenhum reabre F-SIM-1..8. Todos são pontos em que o esboço do PRE-ADR §5 não fecha com o código lido ou com regra já
 ratificada, e o PR-0 congela a resposta no snapshot.
@@ -549,6 +613,9 @@ de padrão (`comissaoBp`, `taxaMensalBp`, `vidaUtilMeses`, `sazonalidadeBp`).
 
 **Recomendação: (b).** É a única em que o tipo diz a unidade, e o gate de snapshot passa a proteger isso.
 
+**Ratificado (13/12): (b)**, com os nomes em inglês do centro (`ValueCents`, `ValueCentsSigned`, `ValueBp`, `ValueQty`,
+`ValueDays`, por `valueOf(...)`), pela F-PBA-1 (a).
+
 ### F-SIM-10 — Forma da `fonte`
 F-SIM-6 pede "fonte citável, data e faixa"; o esboço tem `fonte: string | null` e não tem data.
 
@@ -560,10 +627,14 @@ F-SIM-6 pede "fonte citável, data e faixa"; o esboço tem `fonte: string | null
 
 **Recomendação: (b).** Cumpre F-SIM-6 sem esperar o catálogo; o PR-5 pode acrescentar um `padraoId` opcional depois.
 
+**Ratificado (13/12): (b).** No centro: `{ type, reference, referenceDate }`, `type ∈ SOURCE_TYPES`; `referenceDate`
+obrigatória com `MARKET` (item 8).
+
 ### F-SIM-11 — Sinal e teto do dinheiro de entrada
 O esboço aceita `-?\d+` em todo valor e não tem teto. A casa tem dois tetos diferentes:
 - o simulador irmão usa `centsIn` não negativo até `Number.MAX_SAFE_INTEGER` (`TaxSimulationDto.ts:11`);
-- `MAX_CENTS = 2_147_483_647` (R$ 21.474.836,47; `money.ts:20`) é o teto de política que o dono ratificou em 31/08 como guarda
+- `MAX_CENTS` é o teto de política (na redação de 21/11: `2_147_483_647`, `money.ts:20`; **fato novo de 13/12:** desde 24/11,
+  F-W2B-2 b, vale 2⁴³−1 = 8 796 093 022 207, `money.ts:29`; o contrato importa a constante e não repete o número) que que o dono ratificou em 31/08 como guarda
   contra erro de digitação, aplicado nos DTOs que lançam (memória do projeto "MAX_CENTS é política").
 
 | Caminho | O que é |
@@ -574,6 +645,8 @@ O esboço aceita `-?\d+` em todo valor e não tem teto. A casa tem dois tetos di
 | (c) número JS | perde precisão acima de 2^53 e foge da convenção de centavos em string |
 
 **Recomendação: (b).** Se o dono preferir uniformidade com o simulador irmão, (b') muda só o `refine`.
+
+**Ratificado (13/12): (b).** Valor ≥ 0 até `MAX_CENTS` importado; sinal só em `opening.cash` (±`MAX_CENTS`). Item 9.
 
 ### F-SIM-12 — Ano aceito pelo contrato
 F-SIM-4 b diz "2027, com 2026 como histórico". O oráculo de hoje (exemplos 2 e 8 do manual do PGDAS-D) é de 2026.
@@ -586,6 +659,8 @@ F-SIM-4 b diz "2027, com 2026 como histórico". O oráculo de hoje (exemplos 2 e
 
 **Recomendação: (a).** É a leitura literal do que foi ratificado; ampliar o ano é mudança aditiva (`z.union` de literais)
 quando a etapa própria do F-SIM-4 c chegar.
+
+**Ratificado (13/12): (a).** Só 2027.
 
 ### F-SIM-13 — País na borda no contrato
 O esboço do PRE-ADR põe `uf`, `municipioIbge` e `cnae` soltos no `perfil`. A F-SIM-5 b manda município, UF, convenção e
@@ -612,6 +687,8 @@ e o snapshot precisa do G2 da guarda (item 0) para enxergar a extensão.
 
 O checklist (§3) e o esboço (§4) estão escritos em (d).
 
+**Ratificado (13/12): (d).** Esqueleto no centro + extensão BR; o centro não importa a borda.
+
 ### F-SIM-14 — Campo do contrato sem motor
 O PR-0 congela o §5 inteiro, mas eventos de folha (PR-2), compras com crédito (PR-3), caixa (PR-4) e proveniência na saída
 (PR-5) só ganham motor depois. Campo aceito e ignorado é bug pela regra da casa (memória "param aceito e ignorado").
@@ -624,6 +701,9 @@ O PR-0 congela o §5 inteiro, mas eventos de folha (PR-2), compras com crédito 
 
 **Recomendação: (a).** Campos que nem o §5 tem (FAP, FPAS, convenção, ICMS por UF) entram nos PRs deles como opcionais, que é
 mudança aditiva na versão 1.
+
+**Ratificado (13/12): (a).** Contrato inteiro no PR-0; campo preenchido sem motor ⇒ 400 `CAMPO_SEM_MOTOR` com o caminho
+do campo, no serviço do PR-1. O que conta como "preenchido" é o fork F-SIM-21 (BRIEF do PR-1).
 
 ### F-SIM-15 — O que a sazonalidade quer dizer
 O esboço tem `sazonalidadeBp: int[12] | null` (no ramo d do F-SIM-13, `seasonality`), sem regra de soma e sem proveniência, embora a sazonalidade seja padrão de
@@ -638,6 +718,20 @@ lido nesta sessão.
 
 **Recomendação: (b).** É a leitura direta de "mês típico + sazonalidade" do F-SIM-3 c, não pede renormalização, e cada fator
 carrega a própria proveniência como qualquer padrão. Ler o bloco "Meses do ano" da página antes de ratificar (§7).
+
+**Ratificado (13/12): os 3 modos da página, contra a recomendação.** O bloco "Meses do ano" foi lido nesta rodada
+(`simulador-tributario-salao.html`: seletor `m_modo` :412, `escalaMes` :1119–1124, `mesesX` :2532–2536, notas :2545–2546,
+soma e média :2556–2558). O contrato troca `seasonality` por `revenueProfile` (§4, itens 12a–12g):
+
+| Página | Contrato | Regra (vira teste no PR-1, itens 1.4–1.9) |
+|---|---|---|
+| `IG` | `EQUAL` | ano = 12 × o mês típico |
+| `SZ` | `SEASONAL` | mês k = típico × fator k; fator vazio = 100 %; 0 = mês fechado; sem normalizar (a soma é a que der); teto 5× (50 000 bp) por fator; cada fator com origem, fonte e faixa |
+| `MM` | `MONTH_BY_MONTH` | valor de cada mês em centavos; serviço vazio = típico; revenda vazia acompanha os serviços do mês |
+
+Em `SEASONAL` e `MONTH_BY_MONTH`, revenda, comissão e insumo acompanham os serviços do mês (k = serviço do mês / serviço
+típico); salário fixo, despesas, depreciação e benefícios ficam iguais. A borda do `MONTH_BY_MONTH` com serviço típico zero
+é o F-SIM-18.
 
 ---
 
@@ -655,14 +749,17 @@ O PR-0 só dá forma a estes campos; o que eles valem é do motor, e o motor dep
 
 ## 7. Insumos ausentes
 
+> **13/12:** o bloco "Meses do ano" da página foi lido (ver F-SIM-15 ratificado); deixa de ser insumo ausente.
+
 - **Ficha da página congelada.** F-SIM-8 congela a página **depois** da rodada de texto em curso; a versão congelada ainda
   não existe. O item 14 usa uma fixture mínima; a ficha vira fixture de regressão no PR que a receber.
-- **Bloco "Meses do ano" da página** (`x.meses.sv/rv`): não lido; insumo do F-SIM-15.
+- ~~Bloco "Meses do ano" da página~~: lido em 13/12 (F-SIM-15 ratificado).
 - **Valores de mercado** (insumo por serviço, taxa de cartão, mix de pagamento, sazonalidade, comissão): nenhum pesquisado
   (PRE-ADR §7). O PR-0 não precisa deles; a fixture usa `ESTIMADO`.
 - **Valores no kit:** `catalogoServicosFiscais.ts` traz só códigos. Os padrões do kit (F-SIM-6 b) pedem uma versão nova do
   kit (`kit.v7.ts`; o v6 diz "nunca edite este arquivo"). É do PR-5.
-- **Corpo de `dp/models/folha/` e de `taxAssessmentCalcAnual.ts`:** não lidos. Ler antes do BRIEF do PR-1 e do PR-2 (PRE-ADR §7).
+- ~~Corpo de `dp/models/folha/` e de `taxAssessmentCalcAnual.ts`~~: lidos em 13/12 para os BRIEFs do PR-1 e do PR-2
+  (assinaturas citadas lá com `arquivo:linha`).
 
 ## 8. Achados fora de escopo (registrados na caixa)
 
@@ -690,7 +787,8 @@ Caminhos depois da emenda de 24/11, no ramo (d) do F-SIM-13. `BR` = `server/src/
   - `server/src/features/accounting/dtos/ScenarioDto.ts` e `server/src/features/accounting/dtos/__tests__/ScenarioDto.test.ts`;
   - `BR/dtos/CenarioBrDto.ts`, `BR/dtos/__tests__/CenarioBrDto.test.ts` e `BR/dtos/__tests__/fixtures/cenarioSalaoMinimo.ts`.
 - **Registros (PAR-001, derivados):**
-  - `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`, com as chaves `accounting` e `accounting/paises/br`;
+  - `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`, com as chaves `ScenarioDto.ts` e
+    `paises/br/CenarioBrDto.ts` no mesmo JSON do domínio (G2 do #1584; item 15);
   - `my-app/types/contracts/accounting/ScenarioDto.gen.ts` e `my-app/types/contracts/accounting/paises/br/CenarioBrDto.gen.ts`
     (nomes do G2).
   - Em 21/11, o PR aberto #1146 editava o mesmo `accounting/dtos/__tests__/__dto-shapes__.json`. Conferir com `node
@@ -733,6 +831,47 @@ Classificação pelas três perguntas do ADR §1:
 4. Valor dentro da própria faixa (item 8).
 5. Toda data é real e cai no ano simulado (item 10).
 6. Nenhuma referência órfã (item 11).
-7. Somas fechadas, sem renormalização (item 12).
+7. Somas fechadas, sem renormalização (item 12); `revenueProfile.SEASONAL` não tem regra de soma (12d).
 8. O PR não toca rota, serviço, factory, openapi, i18n nem auditoria (item 18).
 9. O centro (`ScenarioDto.ts`) não importa a extensão do país (`P1`, item 17).
+10. `revenueProfile` aceita só os 3 modos, cada ramo `.strict()`, com 12 posições exatas (12a–12f).
+11. O teto de dinheiro é a constante `MAX_CENTS` importada, nunca um literal (item 9).
+
+## 11. Critérios de aceite (DoR)
+
+Camada de verificação: unit (`npx jest <caminho> --selectProjects unit`) para os itens de contrato; snapshot de shape e
+`check:arch` para os gates (§3.3).
+
+- [ ] `CenarioSimulacaoBrSchema.safeParse` aceita as três fixtures (`cenarioSalaoMinimo` em `EQUAL`, `cenarioSalaoSazonal`
+      em `SEASONAL` com dezembro 14 000 bp e julho 0, `cenarioSalaoMesAMes` em `MONTH_BY_MONTH` com 3 meses informados) (itens 12a–12f, 14).
+- [ ] Uma chave desconhecida em qualquer nível do centro ou da extensão BR, inclusive em cada ramo de `revenueProfile`,
+      reprova o parse com `unrecognized_keys` (item 2).
+- [ ] `ValueCents` com `String(MAX_CENTS + 1)` reprova; `opening.cash` com `"-" + String(MAX_CENTS + 1)` reprova e com
+      `"-" + String(MAX_CENTS)` passa; o teste lê a constante importada de `money.ts` (item 9).
+- [ ] `revenueProfile.SEASONAL.factors` com 11 ou 13 posições reprova; fator 50 001 bp reprova; fator 0 passa;
+      12 × 15 000 bp passa (sem regra de soma) (itens 12b–12d).
+- [ ] **Dado** um fator `SEASONAL` com `origin = DEFAULT` e sem `source`, **quando** o parse roda, **então** reprova
+      com a mensagem do item 8; com `source.type = MARKET` sem `referenceDate`, também reprova.
+- [ ] `ScenarioDto.ts` não importa nada de `paises/` (`npm run check:arch` verde; item 17), e o snapshot tem as chaves
+      `ScenarioDto.ts` e `paises/br/CenarioBrDto.ts` (item 15).
+- [ ] O diff contra `origin/main` não toca rota, serviço, factory, openapi, i18n nem auditoria (item 18).
+
+**Não funcional:** o parse da fixture `cenarioSalaoMesAMes` (a maior) termina em menos de 20 ms no p95 de 100 execuções
+no runner do Jest local (o contrato roda a cada clique da tela no FE-INCR); o PR fica em até 15 arquivos e 800 linhas
+(estimativa: 7 arquivos, ~640 linhas, sem o item 0; com o item 0, 11 arquivos, ~760).
+
+## 12. Fora de escopo
+
+- Qualquer cálculo: derivação dos meses pelos 3 modos, Simples, Presumido e Real (PR-1); folha (PR-2); créditos (PR-3);
+  caixa e DRE (PR-4); proveniência na saída (PR-5); importação (PR-6).
+- Rota, controller, serviço, factory, openapi e o 400 `CAMPO_SEM_MOTOR` (PR-1a, item 1.10 do BRIEF do PR-1).
+- Tela (FE-INCR-SIMULACAO-CENARIO).
+- Valores de mercado e padrões do kit (PR-5b).
+- Gravar o cenário (F-SIM-2 a: não guarda por ora).
+- Anos diferentes de 2027 (F-SIM-12 a).
+
+## 13. Dependências de merge
+
+- `PR #1584 (montador único)` · antes · traz o G2 do `dtoShapeSnapshot.test.ts`; sem ele, a extensão `paises/br/` some do snapshot em silêncio. Se o #1584 não entrar antes, este PR carrega o item 0 e o #1584 rebaseia sobre ele.
+- `BE-INCR-SIMULACAO-CENARIO PR-1a` · logo depois · o PR-1a consome `CenarioSimulacaoBrSchema`; antes do PR-0 ele não compila.
+- `FE-INCR-SIMULACAO-CENARIO` · logo depois do PR-1a · a tela tipa pelo `CenarioBrDto.gen.ts` e chama a rota do PR-1a.

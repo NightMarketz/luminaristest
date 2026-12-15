@@ -438,6 +438,7 @@
   "onboardingSessionConflict": "Esta customização foi alterada em outra aba. Sua conversa continua aqui — envie a mensagem de novo.",
   "onboardingErrorCreateFailed": "Ocorreu uma falha ao criar seu dashboard.",
   "onboardingErrorUnexpected": "Ocorreu um erro inesperado.",
+  "onboardingErrorNetwork": "Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.",
   "onboardingCreateErrorModulePartial": "O módulo {{moduleKey}} existe inteiro ou não existe: remova todas as tabelas dele ou nenhuma ({{tables}}).",
   "onboardingCreateErrorFixedModulePartial": "O módulo {{moduleKey}} é fixo: as tabelas dele ({{tables}}) não podem sair separadamente.",
   "onboardingCreateErrorDependentModuleKept": "O módulo {{moduleKey}} não pode sair: {{dependents}} depende(m) dele.",
@@ -459,6 +460,7 @@
   "onboardingTotalControlLoadingDetails": "Carregando detalhes...",
   "onboardingTotalControlNext": "Próximo: Customizar Tabelas",
   "onboardingTotalControlSelectModel": "Selecione um modelo para continuar.",
+  "onboardingTotalControlSelected": "Selecionado",
   "onboardingTotalControlSelectTables": "Selecione as Tabelas",
   "onboardingTotalControlCustomizingFor": "Personalizando para o sistema de:",
   "onboardingTotalControlCustomizingHint": "Desmarque as tabelas que não deseja utilizar no seu fluxo de trabalho.",
@@ -585,6 +587,9 @@
   "cep_lookup_failed": "Falha ao consultar CEP",
 
   "deleteSystem": "Excluir Sistema",
+  "deleteSystemTitle": "Resetar o sistema?",
+  "deleteSystemTypeToConfirm": "Para confirmar, digite RESETAR:",
+  "deleteSystemConfirmLabel": "Resetar sistema",
   "deleting": "Excluindo",
   "confirmDeleteSystem": "Tem certeza que deseja excluir o sistema? Esta ação não pode ser desfeita.",
 

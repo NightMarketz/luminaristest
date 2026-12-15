@@ -15,9 +15,9 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/scope/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import { scopeToday } from '@/features/accounting/models/dates';
-import { maybeSyncSalePackageSold } from '@/features/accounting/sync/bridges/SalePackageSoldBridge';
+import { maybeSyncSalePackageSold } from '@/features/accounting/services/bridges/SalePackageSoldBridge';
 
 const app = makeApp();
 const CPF = '11144477735'; // DV válido
@@ -73,7 +73,7 @@ describe('PR-5 item 29 — Pacotes depois do 1º lançamento (guardas atuais)', 
   });
 
   it('apagar a tabela packages é recusado: reset do sistema → 409 com movimento e a tabela continua lá', async () => {
-    const res = await request(app).delete('/api/dashboard/system').set(authHeader(user));
+    const res = await request(app).delete('/api/dashboard/system').set(authHeader(user)).send({ confirm: 'RESETAR' });
     expect(res.status).toBe(409);
     expect(res.body.errorCode ?? res.body.code ?? JSON.stringify(res.body)).toMatch(/SYSTEM_RESET_BLOCKED_BY_ACCOUNTING/);
     expect(await prisma.dynamicTable.count({ where: { id: tables.packages } })).toBe(1);

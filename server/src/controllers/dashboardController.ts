@@ -24,18 +24,18 @@ import type { UserContext } from '@/lib/authUtils';
 
 import { ForbiddenError, OnboardingRolledBackError, OnboardingRollbackFailedError, ValidationError } from '@/lib/errors';
 import { InstallModuleSchema } from '@/features/dynamicTables/dtos/InstallModule.dto';
+import { ResetSystemSchema } from '@/features/onboarding/dtos/ResetSystem.dto';
 import { Role } from '@/features/users/models/User.model';
 import { ISchemaField } from '@/features/dynamicTables/models/DynamicTable.model';
-import { keyToPascalCase } from '@/features/dynamicTables/presets/PresetManager';
-import { SECTOR_BINDING_REGISTRY } from '@/features/accountingBinding/fixtures/sectorBindingRegistry';
-import { resolveBindingScope } from '@/features/accountingBinding/scope/BindingScope';
-import { reloadAccountingMappersSerialized } from '@/features/accountingBinding/runtime/mapperReload';
+import { keyToPascalCase } from '@/features/dynamicTables/domain/presets/PresetManager';
+import { SECTOR_BINDING_REGISTRY } from '@/features/accountingBinding/domain/fixtures/sectorBindingRegistry';
+import { resolveBindingScope } from '@/features/accountingBinding/models/BindingScope';
 import { OnboardingAccountingResultSchema } from '@/features/accountingBinding/dtos/ActivateDefaultBindingDto';
 import type { ActivateDefaultBindingResult, OnboardingAccountingResult } from '@/features/accountingBinding/dtos/ActivateDefaultBindingDto';
-import { composeModuleTables, expandModuleSelectors, moduleOfTable, suiteModuleOptions, type ModuleKey, type ModuleSelector } from '@/features/dynamicTables/presets/modules/registry';
-import { applyModuleRemovals, applySelectOverrides, assertAddedFieldsRespectModules, findMissingBridgeModule, resolveModuleSelection } from '@/features/dynamicTables/presets/modules/moduleSelection';
-import { findRemovalLock, throwRemovalRefusals, type RemovalRefusal } from '@/features/dynamicTables/presets/removability';
-import { CoreSystemPreset, PresetTableDefinition } from '@/features/dynamicTables/presets';
+import { composeModuleTables, expandModuleSelectors, moduleOfTable, suiteModuleOptions, type ModuleKey, type ModuleSelector } from '@/features/dynamicTables/domain/presets/modules/registry';
+import { applyModuleRemovals, applySelectOverrides, assertAddedFieldsRespectModules, findMissingBridgeModule, resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
+import { findRemovalLock, throwRemovalRefusals, type RemovalRefusal } from '@/features/dynamicTables/domain/presets/removability';
+import { CoreSystemPreset, PresetTableDefinition } from '@/features/dynamicTables/domain/presets';
 import { DYNAMIC_TABLE_CATEGORY_CONFIG, DynamicTableCategoryConfig } from '@/features/dynamicTables/models/TableCategories';
 import { presetService } from '@/features/dynamicTables/services/PresetService';
 import { CreateDynamicTableDto } from '@/features/dynamicTables/dtos/DynamicTable.dto';
@@ -152,7 +152,7 @@ async function activateAccountingOrReport(ctx: UserContext, unitId: string, sect
   }
   if (result.status === 'Active') {
     try {
-      await reloadAccountingMappersSerialized();
+      await getFactory().reloadAccountingMappersSerialized();
     } catch (error) {
       logger.error('Recarga dos mappers contábeis falhou depois da ativação do onboarding', {
         unitId,
@@ -427,7 +427,7 @@ export async function getDashboardPresets(req: Request, res: Response) {
     const ctx = getUserContextFromRequest(req);
     if (!ctx) return res.status(401).json({ success: false, error: 'Authentication required' });
 
-    const allPresets = presetService.getAllPresetSummaries();
+    const allPresets = presetService.getAllPresetSummaries(req.query.locale === 'en' ? 'en' : 'pt');
     return res.status(200).json({ success: true, data: allPresets });
   } catch (error) {
     return handleApiError(error, res);
@@ -512,10 +512,17 @@ export async function deleteUserSystem(req: Request, res: Response) {
     const ctx = getUserContextFromRequest(req);
     if (!ctx) return res.status(401).json({ success: false, error: 'Authentication required' });
 
+    // Confirmação digitada (14/12/2026): sem o texto exato, nada é apagado.
+    const confirmacao = ResetSystemSchema.safeParse(req.body);
+    if (!confirmacao.success) {
+      return res.status(400).json({ success: false, error: 'CONFIRMATION_REQUIRED', message: 'Digite RESETAR para confirmar o reset.' });
+    }
+
     // BE-INCR-RESET-CONSISTENTE (nó I7): policy + purga pelos donos canônicos + cache de KPI — no serviço.
     await getFactory().getSystemProvisioningService().resetUserSystem(ctx);
 
-    logger.info(`User system reset for user ${ctx.id}`);
+    // Registro do reset (log estruturado). Não é a trilha com cadeia de hash: essa só existe por unidade contábil.
+    logger.info('system.reset', { event: 'system.reset', actorUserId: ctx.id, at: new Date().toISOString() });
 
     return res.status(204).end();
   } catch (error) {

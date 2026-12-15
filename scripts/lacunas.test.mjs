@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  adicionar, arquivoDe, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
+  adicionar, arquivoDe, arquivosDoPrPorGh, classificar, comTrava, validarDestrava, impressaoDe, carimboDaCaixa, carimbar, grupos, instalar, listar, marcarDreno, mudar, paradas, porArquivo, prDaLacuna, pulso, sincronizar, lote, pastaTurno,
   idLivre, integradosDosTitulos, triar, validarLocal,
   despachosDe, marcaDaPosse, posseDe, quemDaPosse, Recusa, soltar, tomar, validarPosse,
   IDADE_LOTE_D, LIMITE_LOTE, PRAZO_POSSE_H, TETO_DESPACHOS, TETO_SESSOES_DIA, sessoesDe,
@@ -142,7 +142,7 @@ test('triar manda fork, gate e geração > 2 ao dono (§8b da MATRIZ); defeito f
   const dir = nova();
   const d = adicionar(base, dir);
   const f = adicionar({ ...base, local: 'f.ts:1', classe: 'fork', gravidade: undefined, impacto: 'G3' }, dir);
-  const g = adicionar({ ...base, local: 'g.ts:1', classe: 'gate', gravidade: undefined, impacto: 'G2' }, dir);
+  const g = adicionar({ ...base, local: 'g.ts:1', classe: 'gate', gravidade: undefined, impacto: 'G2', destrava: 'contador' }, dir);
   const p1 = adicionar({ ...base, local: 'p1.ts:1' }, dir);
   const p2 = adicionar({ ...base, local: 'p2.ts:1', pai: p1.id }, dir);
   const p3 = adicionar({ ...base, local: 'p3.ts:1', pai: p2.id }, dir);
@@ -446,7 +446,9 @@ test('M1: mudar grava por arquivo temporário + rename e não deixa resto na pas
 });
 
 // ── M2: tomar / soltar ──
-const envDe = (dir) => ({ ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: nova() });
+// Versão publicada fixa em 0: sem isso o CLI lê origin/main e, com a v17 já na main, `tomar` grava o carimbo
+// `_versao` na caixa — o teste passava no PR (main na v16) e quebrou depois do merge. Carimbo tem teste próprio (1e2c).
+const envDe = (dir) => ({ ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: nova(), LACUNAS_VERSAO_PUBLICADA: '0' });
 const cli = (dir, ...args) => spawnSync('node', [script, ...args], { env: envDe(dir), encoding: 'utf8' });
 const linhaT3 = (sessao, extra = {}) => ({ ferramenta: 't3', rotina: 'linha', sessao, ...extra });
 const recusa = (codigo, re) => (e) => e instanceof Recusa && e.codigo === codigo && re.test(e.message);
@@ -780,8 +782,8 @@ test('M4: só o tomar conta — soltar, devolução e set não mexem; a correç�
   assert.throws(() => tomar(l.id, linhaT3('sessão 4'), dir, horas(-30)), recusa(4, new RegExp(`^RECUSADO teto de tentativas \\(3\\): ${l.id} → com-dono$`)));
   assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).pr, registro(dir, l.id).tetoBase], ['com-dono', '30', 6]);
   assert.match(registro(dir, l.id).destino, /^teto de tentativas \(3\): 3 despachos a sessão/);
-  // sincronizar não percorre com-dono: nem PR mergeado mexe na lacuna que está com o dono
-  const s = sincronizar(dir, { prs: new Map([['30', { state: 'MERGED', mergedAt: '2026-12-01' }]]), arquivosDoPr: () => ['server/src/x.ts'], agora: horas(-15) });
+  // o PR #30 fechou sem merge: o sincronizar não tira a lacuna do dono (só o merge na main a resolve, L-…-cc5b)
+  const s = sincronizar(dir, { prs: new Map([['30', { state: 'CLOSED' }]]), arquivosDoPr: () => ['server/src/x.ts'], agora: horas(-15) });
   assert.deepEqual([s.resolvidas, s.devolvidas, registro(dir, l.id).estado], [[], [], 'com-dono']);
   // o dono devolve à fila: a base (6 despachos, 3 deles correções) vale 3 sessões; mais 3 sessões, e a 4ª para de novo
   mudar(l.id, { estado: 'aberta', destino: 'dono: replanejada, pode tentar de novo' }, dir, horas(-14));
@@ -994,4 +996,207 @@ test('M7 CLI: script atrás da cópia global recusa tomar e set (sai com 1, nada
   const copia = instalar(tools);
   const g = spawnSync('node', [copia, 'tomar', id, ...TOMAR], { env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools }, encoding: 'utf8' });
   assert.deepEqual([g.status, g.stderr], [0, '']);
+});
+
+// ── Grupo lacunas.mjs, dreno de 12/12 (BRIEF docs/operating-manual/LACUNAS-MJS-GRUPO-12-12-brief.md) ─────────────────
+
+test('aa18: gh pr diff com HTTP 406 (PR > 300 arquivos) cai na API de arquivos paginada; outro erro sobe', () => {
+  const chamadas = [];
+  const erro406 = Object.assign(new Error('Command failed: gh pr diff 1384 --name-only'),
+    { stderr: 'could not find pull request diff: HTTP 406: Sorry, the diff exceeded the maximum number of files (300).' });
+  const gh = (args) => {
+    chamadas.push(args.join(' '));
+    if (args[0] === 'pr') throw erro406;
+    return 'server/a.ts\nscripts/lacunas.mjs\n';
+  };
+  assert.deepEqual(arquivosDoPrPorGh('1384', gh), ['server/a.ts', 'scripts/lacunas.mjs']);
+  assert.deepEqual(chamadas, ['pr diff 1384 --name-only', 'api --paginate repos/{owner}/{repo}/pulls/1384/files --jq .[].filename']);
+  // PR pequeno: só o diff, sem a API
+  assert.deepEqual(arquivosDoPrPorGh('7', () => 'a.ts\r\nb.ts\r\n'), ['a.ts', 'b.ts']);
+  // erro que não é o 406 continua derrubando o comando (ruidoso)
+  const outro = () => { throw Object.assign(new Error('gh: HTTP 401: Bad credentials'), { stderr: 'HTTP 401' }); };
+  assert.throws(() => arquivosDoPrPorGh('8', outro), /401/);
+});
+
+test('1471: PR mergeado em integration/* não resolve até chegar à main; em-sessao sobe a em-pr; chegada pela ancestralidade ou pela citação resolve', () => {
+  const dir = nova();
+  const a = adicionar({ ...base, local: 'a.ts:1' }, dir);
+  const b = adicionar({ ...base, local: 'b.ts:1' }, dir);
+  const c = adicionar({ ...base, local: 'c.ts:1' }, dir);
+  mudar(a.id, { estado: 'em-pr', destino: 'PR #1515', pr: '1515' }, dir);
+  despachar(dir, b.id);
+  mudar(b.id, { estado: 'em-sessao', destino: 'regrava', pr: '1516', sessao: 's' }, dir);
+  mudar(c.id, { estado: 'em-pr', destino: 'PR #1517', pr: '1517' }, dir);
+  const nasc = adicionar({ ...base, local: 'n.ts:1', pr: '1515' }, dir);   // aberta com o pr de nascença: fica de fora
+  const ramo = (n) => ({ state: 'MERGED', mergedAt: '2026-12-03', baseRefName: 'integration/harness', mergeCommit: { oid: `sha${n}` } });
+  const prs = new Map([['1515', ramo(1515)], ['1516', ramo(1516)], ['1517', ramo(1517)]]);
+  const arquivosDoPr = () => ['a.ts', 'b.ts', 'c.ts'];
+  const r = sincronizar(dir, { prs, arquivosDoPr });
+  assert.deepEqual(r.resolvidas, []);
+  assert.deepEqual(r.foraDaMain.map((x) => [x.id, x.pr, x.base]).sort(), [[a.id, '1515', 'integration/harness'], [b.id, '1516', 'integration/harness'], [c.id, '1517', 'integration/harness']].sort());
+  assert.deepEqual([registro(dir, a.id).estado, registro(dir, b.id).estado, registro(dir, c.id).estado], ['em-pr', 'em-pr', 'em-pr']);
+  assert.match(registro(dir, b.id).destino, /^PR #1516 mergeado em integration\/harness, fora da main/);
+  // a integração chega: 1515 por ancestralidade do merge, 1517 pela citação no commit de integração; 1516 continua fora
+  const r2 = sincronizar(dir, { prs, arquivosDoPr, integrados: new Set(['1517']), chegouNaMain: (n) => n === '1515' });
+  assert.deepEqual(r2.resolvidas.sort(), [a.id, c.id].sort());
+  assert.match(registro(dir, a.id).destino, /^PR #1515 mergeado em integration\/harness e já na main em 2026-12-03/);
+  assert.deepEqual(r2.foraDaMain.map((x) => x.id), [b.id]);
+  assert.equal(registro(dir, nasc.id).estado, 'aberta');
+  assert.ok(r2.conferir.some((x) => x.id === nasc.id), 'chegou à main: a aberta vai a conferir, como antes');
+  // base = principal (ou lista sem baseRefName): resolve como antes
+  const r3 = sincronizar(dir, { prs: new Map([['1516', { state: 'MERGED', mergedAt: '2026-12-04', baseRefName: 'master' }]]), arquivosDoPr, principal: 'master' });
+  assert.deepEqual(r3.resolvidas, [b.id]);
+});
+
+test('cc5b: com-dono com PR de correção resolve quando o PR mergeia na main; com pr só de nascença, aberto, fechado ou em branch longa, nada muda', () => {
+  const dir = nova();
+  const a = adicionar({ ...base, local: 'a.ts:1' }, dir);
+  const b = adicionar({ ...base, local: 'b.ts:1', pr: '40' }, dir);   // pr de nascença
+  const c = adicionar({ ...base, local: 'c.ts:1' }, dir);
+  for (const [l, pr] of [[a, '30'], [c, '31']]) {
+    mudar(l.id, { estado: 'em-pr', destino: `PR #${pr}`, pr }, dir);
+    mudar(l.id, { estado: 'com-dono', destino: 'teto de tentativas (3): 3 despachos a sessão sem fechar a lacuna' }, dir);
+  }
+  mudar(b.id, { estado: 'com-dono', destino: 'fork: pergunta única do dia' }, dir);
+  const arquivosDoPr = () => ['a.ts', 'b.ts', 'c.ts'];
+  for (const st of [{ state: 'OPEN' }, { state: 'CLOSED' }, { state: 'MERGED', baseRefName: 'integration/x' }]) {
+    const r = sincronizar(dir, { prs: new Map([['30', st], ['31', st], ['40', st]]), arquivosDoPr });
+    assert.deepEqual([r.resolvidas, r.reabertas, r.conferir], [[], [], []], JSON.stringify(st));
+    assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['com-dono', 'com-dono', 'com-dono']);
+  }
+  const m = { state: 'MERGED', mergedAt: '2026-12-12', baseRefName: 'main' };
+  const r = sincronizar(dir, { prs: new Map([['30', m], ['31', m], ['40', m]]), arquivosDoPr: (n) => (n === '31' ? ['outro.ts'] : arquivosDoPr()) });
+  assert.deepEqual(r.resolvidas, [a.id]);
+  assert.deepEqual(r.conferir.map((x) => x.id), [c.id], 'mergeado sem tocar o arquivo: conferir');
+  assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['resolvida', 'com-dono', 'com-dono']);
+});
+
+test('8d63: mudar e classificar em dois processos na mesma lacuna não perdem escrita; trava velha não prende; a trava sai no fim', async () => {
+  const dir = nova();
+  const l = adicionar(base, dir);
+  const N = 15;
+  const lib = new URL('./lacunas.mjs', import.meta.url).href;
+  const corpo = (acao) => `import { mudar, classificar } from ${JSON.stringify(lib)};
+    const dir = ${JSON.stringify(dir)}, id = ${JSON.stringify(l.id)};
+    for (let i = 0; i < ${N}; i++) ${acao}`;
+  const rodar = (codigo) => new Promise((ok, falha) => {
+    const p = spawn(process.execPath, ['--input-type=module', '-e', codigo], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('exit', (c) => (c === 0 ? ok() : falha(new Error(`saiu com ${c}: ${err}`))));
+  });
+  await Promise.all([
+    rodar(corpo("mudar(id, { estado: 'aberta', destino: 'destino ' + i }, dir);")),
+    rodar(corpo("classificar(id, { motivo: 'motivo ' + i, exposicao: i % 2 ? 'E1' : 'E2' }, dir);")),
+  ]);
+  const r = registro(dir, l.id);
+  assert.equal(r.historico.length, 1 + N, 'toda entrada do mudar ficou');
+  assert.equal(r.classificacoes.length, N, 'toda classificação ficou');
+  assert.deepEqual(readdirSync(dir).filter((n) => n.endsWith('.trava')), [], 'nenhuma trava sobrou');
+  // trava de processo que morreu (mais velha que o limite) sai; trava viva de outro faz esperar e, no fim, falhar
+  const trava = join(dir, `${l.id}.trava`);
+  writeFileSync(trava, 'morto');
+  const velho = new Date(Date.now() - 60_000);
+  utimesSync(trava, velho, velho);
+  assert.equal(mudar(l.id, { estado: 'aberta', destino: 'depois da trava velha' }, dir).destino, 'depois da trava velha');
+  writeFileSync(trava, 'vivo');
+  assert.throws(() => comTrava(dir, l.id, () => 1, { esperaMs: 50 }), /trava do registro .* ocupada/);
+  assert.equal(comTrava(dir, l.id, () => comTrava(dir, l.id, () => 'reentrante'), { velhaMs: 0 }), 'reentrante');
+});
+
+test('dff4: classe gate exige --destrava humano ou externo; gate automático é recusado; triar leva o texto ao destino', () => {
+  const dir = nova();
+  const gate = { ...base, classe: 'gate', gravidade: undefined, impacto: 'G2' };
+  assert.throws(() => adicionar({ ...gate, local: 'g1.ts:1' }, dir), /classe gate exige --destrava/);
+  for (const auto of ['CI', 'teste core-boundary.test.ts', 'check:arch do #1380', 'vitest de data', 'tsc']) {
+    assert.throws(() => adicionar({ ...gate, local: 'g1.ts:1', destrava: auto }, dir), /gate automático/, auto);
+  }
+  assert.equal(listar(dir).length, 0, 'nada entrou');
+  const g = adicionar({ ...gate, local: 'g1.ts:1', destrava: 'contador: parecer do Anexo III' }, dir);
+  assert.equal(g.destrava, 'contador: parecer do Anexo III');
+  // set --classe gate pede o mesmo; fork respondido que vira gate leva o destrava
+  const f = adicionar({ ...base, local: 'f.ts:1', classe: 'fork', gravidade: undefined, impacto: 'G3' }, dir);
+  assert.throws(() => mudar(f.id, { estado: 'aberta', destino: 'dono: é gate', classe: 'gate' }, dir), /--destrava/);
+  assert.equal(mudar(f.id, { estado: 'aberta', destino: 'dono: é gate', classe: 'gate', destrava: 'SEFAZ homologação' }, dir).destrava, 'SEFAZ homologação');
+  const t = Object.fromEntries(triar(dir).map((x) => [x.id, x.destino]));
+  assert.match(t[g.id], /^gate humano ou dado externo \(contador: parecer do Anexo III\)/);
+  assert.match(t[f.id], /\(SEFAZ homologação\)/);
+  // gate legado (sem o campo) segue ao dono, com o aviso
+  const legado = adicionar({ ...gate, local: 'leg.ts:1', destrava: 'x' }, dir);
+  const reg = registro(dir, legado.id); delete reg.destrava;
+  writeFileSync(join(dir, `${legado.id}.json`), JSON.stringify(reg));
+  assert.match(triar(dir).find((x) => x.id === legado.id).destino, /sem --destrava: confira se não é gate automático/);
+  // A1: set de lacuna que JÁ é gate também valida e grava --destrava (o legado ganha o campo; "CI" é recusado)
+  assert.throws(() => mudar(legado.id, { estado: 'aberta', destino: 'dono: confere', classe: 'gate', destrava: 'CI' }, dir), /gate automático/);
+  assert.throws(() => mudar(legado.id, { estado: 'aberta', destino: 'dono: confere', classe: 'gate' }, dir), /--destrava/);
+  assert.equal(registro(dir, legado.id).destrava, undefined, 'recusa não grava');
+  assert.equal(mudar(legado.id, { estado: 'aberta', destino: 'dono: confere', classe: 'gate', destrava: 'contador' }, dir).destrava, 'contador');
+  assert.equal(registro(dir, legado.id).destrava, 'contador', 'gravado em disco');
+  assert.equal(mudar(legado.id, { estado: 'aberta', destino: 'dono: confere de novo', destrava: 'RFB: parecer' }, dir).destrava, 'RFB: parecer', 'sem --classe, em lacuna gate');
+  // --destrava em lacuna que não é gate é erro, não parâmetro ignorado
+  const naoGate = adicionar({ ...base, local: 'ng.ts:1' }, dir);
+  assert.throws(() => mudar(naoGate.id, { estado: 'aberta', destino: 'x', destrava: 'contador' }, dir), /--destrava só vale para classe gate/);
+  assert.equal(validarDestrava('  dono: assinatura do runbook B-4 '), 'dono: assinatura do runbook B-4');
+});
+
+test('23fa: cópia global na mesma VERSAO e com conteúdo diferente avisa (sem falhar); cópia igual não; o limits.json entra na impressão', () => {
+  const dir = nova();
+  const tools = nova();
+  const env = { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools };
+  const list = () => spawnSync('node', [script, 'list'], { env, encoding: 'utf8' });
+  instalar(tools);
+  assert.deepEqual([list().status, list().stderr], [0, ''], 'cópia igual: sem aviso');
+  writeFileSync(join(tools, 'lacunas.mjs'), `${readFileSync(script, 'utf8')}\n// teto mudado sem subir VERSAO\n`);
+  const r = list();
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, new RegExp(`mesma v${VERSAO} com conteúdo diferente`));
+  // CRLF × LF não é diferença
+  writeFileSync(join(tools, 'lacunas.mjs'), readFileSync(script, 'utf8').replace(/\r?\n/g, '\r\n'));
+  assert.equal(list().stderr, '');
+  // limits.json: no repositório, ../harness/limits.json; na cópia, ao lado
+  const repo = nova();
+  mkdirSync(join(repo, 'scripts')); mkdirSync(join(repo, 'harness'));
+  writeFileSync(join(repo, 'scripts', 'lacunas.mjs'), 'export const VERSAO = 1;\n');
+  const sem = impressaoDe(join(repo, 'scripts', 'lacunas.mjs'));
+  writeFileSync(join(repo, 'harness', 'limits.json'), '{"despachos_max":3}');
+  const com3 = impressaoDe(join(repo, 'scripts', 'lacunas.mjs'));
+  writeFileSync(join(repo, 'harness', 'limits.json'), '{"despachos_max":4}');
+  const com4 = impressaoDe(join(repo, 'scripts', 'lacunas.mjs'));
+  assert.equal(new Set([sem, com3, com4]).size, 3);
+  const copia = nova();
+  writeFileSync(join(copia, 'lacunas.mjs'), 'export const VERSAO = 1;\n');
+  writeFileSync(join(copia, 'limits.json'), '{"despachos_max":3}');
+  assert.equal(impressaoDe(join(copia, 'lacunas.mjs')), com3, 'cópia com o mesmo limits.json tem a mesma impressão');
+});
+
+test('1e2c: carimbo da caixa — script atrás dele não toma nem muda estado; só versão publicada carimba; ler e add seguem', () => {
+  const dir = nova();
+  const tools = nova();
+  const id = adicionar(base, dir).id;
+  const rodar = (publicada, ...args) => spawnSync('node', [script, ...args], { encoding: 'utf8',
+    env: { ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: tools, LACUNAS_VERSAO_PUBLICADA: String(publicada) } });
+  const TOMAR = ['--ferramenta', 'desktop', '--rotina', 'maestro', '--sessao', 's'];
+  // branch à frente da main: roda, mas não carimba
+  assert.equal(rodar(VERSAO - 1, 'set', id, '--estado', 'aberta', '--destino', 'nota').status, 0);
+  assert.equal(carimboDaCaixa(dir), 0);
+  // versão publicada: carimba
+  assert.equal(rodar(VERSAO, 'tomar', id, ...TOMAR).status, 0);
+  assert.equal(carimboDaCaixa(dir), VERSAO);
+  assert.equal(rodar(VERSAO, 'soltar', id).status, 0);
+  // caixa já escrita por uma versão mais nova: tomar e set recusam sem gravar; o resto segue
+  writeFileSync(join(dir, '_versao'), String(VERSAO + 1));
+  const antes = readFileSync(join(dir, `${id}.json`), 'utf8');
+  for (const args of [['tomar', id, ...TOMAR], ['set', id, '--estado', 'com-dono', '--destino', 'x']]) {
+    const r = rodar(VERSAO + 1, ...args);
+    assert.deepEqual([r.status, r.stdout], [1, ''], args[0]);
+    assert.match(r.stderr, new RegExp(`^RECUSADO cópia velha: a caixa .* já foi escrita pela v${VERSAO + 1} e este script está na v${VERSAO} — \`${args[0]}\``));
+  }
+  assert.equal(readFileSync(join(dir, `${id}.json`), 'utf8'), antes, 'a recusa não grava');
+  for (const args of [['list'], ['show', id], ['pulso'], [...ADD, '--local', 'c1e2c.ts:1']]) assert.equal(rodar(VERSAO + 1, ...args).status, 0, args[0]);
+  // o carimbo nunca desce
+  assert.equal(carimbar(dir, VERSAO), false);
+  assert.equal(carimboDaCaixa(dir), VERSAO + 1);
+  // carimbo ilegível conta como ausente
+  writeFileSync(join(dir, '_versao'), 'lixo');
+  assert.equal(carimboDaCaixa(dir), 0);
 });

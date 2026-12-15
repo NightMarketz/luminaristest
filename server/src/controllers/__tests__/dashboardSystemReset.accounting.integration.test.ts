@@ -35,7 +35,7 @@ import { AuditRepository } from '@/features/accounting/repositories/AuditReposit
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
 import { CounterpartyRepository } from '@/features/accounting/repositories/CounterpartyRepository';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
-import { resolveAccountingScopeInternal } from '@/features/accounting/scope/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 
 const app = makeApp();
 type Who = { id: string; username: string };
@@ -53,7 +53,7 @@ async function novoUsuario(): Promise<Who> {
 }
 const criar = (who: Who, suiteKey: string, fiscal: Record<string, unknown>) =>
   request(app).post('/api/dashboard/create').set(authHeader(who)).send({ suiteKey, unit: { name: 'Matriz' }, fiscal });
-const resetar = (who: Who) => request(app).delete('/api/dashboard/system').set(authHeader(who));
+const resetar = (who: Who) => request(app).delete('/api/dashboard/system').set(authHeader(who)).send({ confirm: 'RESETAR' });
 const lancamento = (userId: string, unitId: string) =>
   prisma.journalEntry.create({ data: { userId, unitId, date: new Date(), description: 'movimento' } });
 

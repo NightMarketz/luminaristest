@@ -230,11 +230,22 @@
  *         Documents are kept. Idempotent: an empty system also returns 204. Accounting configuration written by the
  *         onboarding (chart, period, binding, kit, fiscal profiles) is removed first, in one transaction, with an
  *         accounting.scope_reset event appended to the audit trail (never deleted). Any accounting movement in any
- *         unit refuses the reset with 409 and nothing is deleted.
+ *         unit refuses the reset with 409 and nothing is deleted. The body must be { "confirm": "RESETAR" } (typed
+ *         confirmation); otherwise 400 CONFIRMATION_REQUIRED and nothing is deleted.
  *       tags: [Dashboard]
  *       security: [{ bearerAuth: [] }]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [confirm]
+ *               properties:
+ *                 confirm: { type: string, enum: [RESETAR] }
  *       responses:
  *         '204': { description: System reset (or already empty) }
+ *         '400': { description: CONFIRMATION_REQUIRED — body without the exact confirmation text; nothing was deleted }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '409':

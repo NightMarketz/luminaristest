@@ -20,7 +20,7 @@ type Who = { id: string; username: string };
 
 const criar = (who: Who) =>
   request(app).post('/api/dashboard/create').set(authHeader(who)).send({ suiteKey: 'crmModule', unit: { name: 'Matriz' } });
-const resetar = (who: Who) => request(app).delete('/api/dashboard/system').set(authHeader(who));
+const resetar = (who: Who) => request(app).delete('/api/dashboard/system').set(authHeader(who)).send({ confirm: 'RESETAR' });
 
 async function novoUsuario(tag: string): Promise<Who> {
   const u = await prisma.user.create({
@@ -78,6 +78,23 @@ describe('DELETE /api/dashboard/system — reset consistente (I7 PR-1)', () => {
   it('item 7: sem token ⇒ 401', async () => {
     const r = await request(app).delete('/api/dashboard/system');
     expect(r.status).toBe(401);
+  });
+
+  it('sem confirmação digitada ⇒ 400 CONFIRMATION_REQUIRED e nada é apagado', async () => {
+    const alvo = await novoUsuario('semconf');
+    expect((await criar(alvo)).status).toBe(201);
+    const s = await semear(alvo);
+    const antes = await vivas(alvo.id);
+
+    const semCorpo = await request(app).delete('/api/dashboard/system').set(authHeader(alvo));
+    expect(semCorpo.status).toBe(400);
+    expect(semCorpo.body.error).toBe('CONFIRMATION_REQUIRED');
+
+    const textoErrado = await request(app).delete('/api/dashboard/system').set(authHeader(alvo)).send({ confirm: 'resetar' });
+    expect(textoErrado.status).toBe(400);
+
+    expect(await vivas(alvo.id)).toEqual(antes);
+    expect(existsSync(resolveReadPath(s.storageKey))).toBe(true);
   });
 
   it('itens 2 e 3: purga tudo menos Documentos, apaga o arquivo do anexo, invalida o cache — e não toca o 2º usuário', async () => {

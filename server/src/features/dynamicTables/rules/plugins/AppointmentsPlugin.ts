@@ -16,8 +16,8 @@ import type { RulePlugin, RuleContext } from '../RuleTypes';
 import { ValidationError } from '../../../../lib/errors';
 import { resolveTable, tableMatches } from '../shared/tableFinder';
 import { targetAvailability } from '../shared/schedulingRows';
-import { isCovered, type ScheduleTarget } from '../../../scheduling/models/availability';
-import { schedulingError } from '../../../scheduling/models/errors';
+import { isCovered, type ScheduleTarget } from '../../../scheduling/public/agenda';
+import { schedulingError } from '../../../scheduling/public/agenda';
 
 export const AppointmentsPlugin: RulePlugin = {
   name: 'AppointmentsPlugin',

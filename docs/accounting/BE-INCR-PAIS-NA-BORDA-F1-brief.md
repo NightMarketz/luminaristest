@@ -5,6 +5,302 @@
 > Escrito pela `sessao-planejamento` em 2026-11-24, contra `claude/adr-pais-na-borda-emendas` `fa2b8e35e` (PR #1338, aberto),
 > que tem `origin/main` `6a2fc5a6b` sem diferença nos arquivos de código lidos. **Prazo ratificado: 18/12/2026** (F-PBA-6 a).
 > Graus: **V** = lido nesta sessão no código ou no documento; **I** = inferido; **L** = localizado por grep, corpo não lido.
+>
+> **Revisão de 13/12/2026** (`sessao-planejamento`, contra `origin/main` `a7df85c30`), nas seções R0–R8 abaixo. Onde ela
+> diverge do texto de 24/11, vale a revisão. **Forks ratificados pelo dono em 13/12** (questionário da sessão que coordena,
+> repassado a esta sessão): F-PBF1-1, 2, 3, 4 e 8 (a). F-PBF1-5, 6, 7, 9 e 10 retirados por falta de objeto. **F-PBF1-11 (b)
+> e F-PBF1-12 (b), contra a recomendação.** O F-PBF1-3 (a) é também o sinal do dono para a emenda do `LEGADO_BR`. Os dois
+> forks que nasceram da ratificação foram ratificados no mesmo dia, ambos na recomendação: **F-PBF1-13 (a) e F-PBF1-14 (a)**
+> (§R5). **Nenhum fork da F1 fica aberto.** Ainda falta o `executa`, que é do dono.
+
+## TLDR da revisão (13/12)
+
+Metade da F1 já está na `main` por outro caminho. O #1356 (regra `C1`, 25/11) pôs as portas `AccountDeletionGuard` e
+`ChartStructureRule` em `ports/LedgerPorts.ts`, com os adaptadores BR em `paises/br/`, e tirou o e-Lalur e a ECD do
+`PostingService`; as lacunas `41b5` e `0a7b` estão resolvidas. O que falta vem agora em **8 PRs**, todos dentro de 15/800:
+- três PRs-A′: `monthBounds`; porta da conta da Parte B; regra da ECD no kit, que fecha a `a8c7` (F-PBF1-12 b);
+- cinco PRs-B, que movem o Lalur por camada (F-PBF1-11 b). A única reexportação temporária é a do `Lalur.model.ts`.
+
+**Risco principal:** os kits v3–v5 publicados criam `2.1.3`..`2.1.6` com 3 níveis (fato 9). Pelo F-PBF1-13 (a), a regra
+da ECD vale só para as versões do plano atual, e essas versões seguem criando como hoje. O A′3 precisa separar a época sem
+mexer nos dois testes de kit antigo. Prazos (F-PBF1-14 a): 18/12/2026 para A′1..A′3 e 15/01/2027 para B1..B4b.
+
+---
+
+## R0. Por que esta revisão
+
+O pedido de 13/12 partiu de "a F1 ainda não tem BRIEF". Ela tem desde 24/11 (#1341), e a tabela "Fatias" do nó estava
+desatualizada. Escolha de rotina, declarada: **revisar este BRIEF** em vez de escrever outro. O motivo é o fato consumado do
+#1356, que fez o PR-A de 24/11 com outro desenho. A segunda passada (13/12, mesma sessão) aplica a ratificação do dono e
+replaneja os PRs.
+
+## R1. Fatos medidos em 13/12
+
+1. **Portas e adaptadores do razão (#1356, V).**
+   - `ports/LedgerPorts.ts` exporta `ChartStructureRule` (`:20`), `AccountDeletionGuard` (`:29`), `ClosingGuard` (`:35`) e
+     `StatementParser` (`:41`).
+   - Os adaptadores estão em `accounting/paises/br/{EcdChartStructureRule,LalurAccountDeletionGuard,TaxProvisionClosingGuard,StatementParserBr}.ts`.
+   - O `PostingService` só importa as portas (`:25`) e as recebe no construtor (`:112`, `:114`). O `createAccount` chama
+     `chartStructureRule.assertNewAccount` antes da tx e de novo dentro dela (`:1023`, `:1031`). O
+     `accountDeletionGuard.assertAccountDeletable(scope, accountId, tx)` também roda **dentro da tx** (`:1108`).
+   - A regra `C1-ledger-core-not-fiscal` fecha o núcleo do razão com uma lista fechada (`.dependency-cruiser.cjs:149-150`).
+   - `L-20261115-013829-41b5` e `L-20261114-222632-0a7b` estão **resolvidas** pelo #1356 (caixa, V).
+2. **O que o #1356 decidiu no lugar dos forks de 24/11 (V).**
+   - **Um guarda só**, que lança o erro ele mesmo (F-PBF1-5).
+   - `ChartStructureRule` no lugar de `AccountCreationRule`.
+   - `NIVEL_MINIMO_ANALITICA_PATRIMONIAL` em `paises/br/EcdChartStructureRule.ts:9`; o job `migratePlano4NiveisCli.ts:44`
+     importa de lá (F-PBF1-7).
+   - A `C1` cumpre o papel da `P3` (F-PBF1-10).
+   - A janela fora da tx do F-PBF1-6 (`79a9`) foi resolvida pelo #1402.
+3. **Centro que ainda lê o e-Lalur (V).** `AccountingScopeSettingsService.ts:6,64,160` e `AccountingPolicyVersionService.ts:6,89,247`
+   importam `ILalurRepository` e chamam `findParteBById`. A `C1` não os cobre; a `P1` os pegará no dia do `git mv`.
+4. **`mesBounds` segue no `Lalur.model.ts:68`** (V). Ele é importado por 6 serviços (`TaxAssessmentService`,
+   `SimplesApuracaoService`, `TaxSimulationService`, `PisCofinsAssessmentService`, `IbsCbsAssessmentService`,
+   `ReceitaFiscalService`) e por `models/__tests__/taxAssessmentCalcAnual.test.ts`. Em 5 dos 6 serviços, essa é a única
+   linha que importa o `Lalur.model.ts`. O `TaxAssessmentService` também usa `isLalurMes`, `periodoBounds` e `LalurMes`.
+5. **Importadores por arquivo movido (V, `git grep` de 13/12, produção e teste).** `Lalur.model` 27, `ILalurRepository` 15,
+   `LalurService` 7, `lalurParteBBalances` 3, `IFixedAssetReader` 3, `LalurDto` 3, `ecf-l12-linhas.json` 3, `lalurBlocoF` 2,
+   `LalurRepository` 2, `FixedAssetParteBReader` 2. O `lalurBlocoF.ts` não importa nada. O corte por camada está no §R2.
+6. **A guarda `P1` ainda não está na `main`** (0 ocorrências de `P1-center-not-country`, V). Ela vem no #1584 (aberto,
+   `MERGEABLE`, CI `SUCCESS`). O `LEGADO_BR` do #1584 já tem `CompanyFiscalProfileService`, `TaxAssessmentService` e
+   `TaxAssessmentPeriodosService`. As **7 entradas** do F-PBF1-3 (a) são as que faltam depois do `monthBounds`:
+   `InterestOnEquityService`, `SpedEcfRealGenerationService`, `models/taxAssessment{Calc,CalcAnual,EcfLinhas,MemoExport}` e
+   `TaxAssessmentDto` (V, diff do #1584).
+7. **#1569 (module-boundaries, aberto).** Move `accounting/paises/br/*.ts` para `paises/br/adapters/` (rename R73–R95).
+   Nenhum arquivo do Lalur muda de lugar nele (V, `--name-status -M`).
+8. **`a8c7` confirmada (V).** `buildKitChartPort.createAccountIfAbsent` (`lib/factory.ts:584-603`) cria a conta com
+   `accountRepo.create`, depois de `findByCode` dar vazio, e não passa pela `ChartStructureRule`. A factory monta essa porta em
+   3 lugares (`:2574`, `:2620`, `:2639`) e liga o `ecdChartStructureRule` só ao `PostingService` (`:1343`).
+9. **Os kits publicados de antes do plano de 4 níveis ferem a regra da ECD (V).**
+   - Os kits v3, v4 e v5 (`aestheticClinic` e `beautySalon`) estendem o plano com `CONTAS_FISCAIS`
+     (`kits/_shared/conteudoFiscalCanonico.ts:13-21`):
+     - `2.1.3`..`2.1.6` são Liability analíticas de 3 níveis, que a `REGRA_VALIDA_NIVEL_CONTAS` recusa;
+     - `3.6.x` e `4.5.x` não tinham superior sintética (o comentário em `:71-73` diz isso).
+   - O v6 usa `CONTAS_FISCAIS_V2` (sintéticas primeiro, códigos de 4 níveis) e passa.
+   - Instalação nova pega a última versão (`KitInstallService.resolveKit`, `:100-106`). Uma retomada pega a versão já
+     registrada na unidade.
+   - `kitV3ConteudoFiscal.integration.test.ts:61-69` e `kitV5Emenda33.integration.test.ts:66-74` instalam v3 e v5 sobre o
+     `CANONICAL_ACCOUNTS_PRE_L8` e esperam as 8 contas criadas.
+   - No upgrade, cada conta roda num `attempt`, e um erro vira `outcome: 'failed'` com a mensagem
+     (`KitUpgradeService.ts:195-210`).
+   - O `SectorKitDto` já sabe a época de cada versão (`KITS_PUBLICADOS_PRE_L8`, `planoDaEpoca`, `:106-113`).
+
+## R2. Fases (cada PR sai da `main` e volta a ela)
+
+Contagens: **I**, a partir do `git grep` de 13/12 (fato 5). Cada PR mede de novo antes de abrir. Se um passar de 15 arquivos,
+ele usa uma reexportação temporária para a camada que estourou (F-PBF1-11 b), e a reexportação sai no PR seguinte. Gerados
+(`__dto-shapes__.json`, `.gen.ts`) não contam.
+
+| PR | Itens | Arquivos | Linhas (I) | O que a revisão prova | Depende de |
+|---|---|---|---|---|---|
+| **A′1** `monthBounds` no centro | R3.1 | 10: `models/{dates,Lalur.model}.ts`, os 6 serviços do fato 4, `models/__tests__/{dates,taxAssessmentCalcAnual}.test.ts` | ~80 | 3 casos de `monthBounds`; nenhum serviço importa `mesBounds` | nada |
+| **A′2** porta da conta da Parte B | R3.2–R3.4 | 8: `ports/TaxBookAccountLookup.ts` (novo), `paises/br/adapters/LalurParteBAccountLookup.ts` (novo) e o teste, `services/{AccountingScopeSettingsService,AccountingPolicyVersionService}.ts`, `services/__tests__/AccountingPolicyVersionService.test.ts`, `services/__tests__/AccountingScopeSettingsService.parteB.test.ts` (novo), `lib/factory.ts` | ~250 | os dois serviços sem `ILalurRepository`; mesma mensagem, na tx | nada |
+| **A′3** regra da ECD no kit (`a8c7`) | R3.5–R3.7 | ≤ 9 (F-PBF1-13 a): `lib/factory.ts`, `sectorKits/services/{kitInstallPorts,KitInstallService,KitUpgradeService}.ts`, `sectorKits/dtos/SectorKitDto.ts`, `sectorKits/__tests__/kitChartStructureRule.test.ts` (novo), `sectorKits/__tests__/KitInstallService.test.ts`, `sectorKits/__tests__/KitInstallService.integration.test.ts`; `kitV3ConteudoFiscal` e `kitV5Emenda33` ficam sem mudança | ~200 | caracterização dos kits × regra; conta inválida recusada; `exists` não roda a regra | A′2 (os dois mexem no `factory.ts`) |
+| **B1** camada `services` | R3.8 | 15: renomes de `LalurService`, `lalurParteBBalances`, `IFixedAssetReader`, `FixedAssetParteBReader` e 3 testes (7); imports em `InterestOnEquityService`, `SpedEcfRealGenerationService`, `lib/factory.ts`, `services/__tests__/SpedEcfRealGenerationService.test.ts`, `controllers/__tests__/mensagensIdInterno.lote5.integration.test.ts`, `models/__tests__/lalurCatalog.test.ts` (6); `.dependency-cruiser.cjs` (+2 entradas); `ADR-PAIS-NA-BORDA.md` (§3.1 com as 7 entradas datadas, §5 linha F1) | ~150 | diff mecânico (R3.12); `check:arch` verde com as 2 entradas | #1584; A′1; A′2 |
+| **B2** camada `dtos` e o `lalurBlocoF` | R3.9 | 7: renomes de `LalurDto` e `lalurBlocoF` com os testes (4); `LalurService`, `controllers/lalurController.ts`, `my-app/lib/services/lalur.service.ts` (3); gerados: chave no `__dto-shapes__.json` e `LalurDto.gen.ts` | ~60 | só o caminho muda na chave do snapshot | B1 |
+| **B3** camada `repositories` | R3.10 | 15: renomes de `ILalurRepository` e `LalurRepository` (2); imports em `CompanyFiscalProfileService`, `InterestOnEquityService`, `SpedEcfRealGenerationService`, `TaxAssessmentService`, `lib/factory.ts`, `__tests__/core-boundary.test.ts`, `SpedEcfRealGenerationService.test.ts`, `lib/__tests__/ecfReal.test.ts`, `ProvenanceAttachIdempotency.integration.test.ts`, `LalurAccountDeletionGuard`, `LalurParteBAccountLookup`, `LalurService`, `LalurService.parteB.test.ts` (13) | ~60 | diff mecânico; nenhuma entrada nova no `LEGADO_BR` | B2 |
+| **B4a** camada `models`, 1/2 | R3.11 | 15: `Lalur.model.ts` na borda + **reexportação** no caminho antigo (2); `ecf-l12-linhas.json` e `lalurCatalog.test.ts` (2); `scripts/ecf-tabelas-dinamicas-to-catalog.mjs` (1); `.dependency-cruiser.cjs` (a reexportação entra no `LEGADO_BR`) (1); os 6 importadores já na borda (`LalurDto`, `FixedAssetParteBReader`, `IFixedAssetReader`, `LalurService`, `lalurParteBBalances`, `LalurService.parteB.test.ts`); 3 testes do centro (`models/__tests__/taxAssessment{CalcAnual,EcfLinhas,Rastreio}.test.ts`) | ~80 | a reexportação é uma linha só (`export * from`); `check:arch` verde | B3 |
+| **B4b** camada `models`, 2/2 | R3.11, R3.13 | 14: os 12 importadores restantes do centro (`TaxAssessmentDto`, `models/taxAssessment{Calc,CalcAnual,EcfLinhas,MemoExport}`, `CompanyFiscalProfileService`, `InterestOnEquityService`, `SpedEcfRealGenerationService`, `TaxAssessmentPeriodosService`, `TaxAssessmentService`, `lalurController.integration.test.ts`, `ecfReal.test.ts`); a reexportação apagada; `.dependency-cruiser.cjs` (sai a reexportação, entram as 5 entradas restantes) | ~60 | prova da `P1` por plantio (R3.13); `grep` da reexportação = 0 | B4a |
+
+**Handoff:** uma sessão por PR-A′ (`sessao-feature`). Os 5 PRs-B são mecânicos e podem ficar numa sessão só, que fecha com
+handoff depois do B3.
+
+## R3. Itens revisados (substituem os itens 1–13 de 24/11; 14–24 seguem com os ajustes abaixo)
+
+**A′1 — `monthBounds` (F-PBF1-1 a)**
+1. `monthBounds(year, month)` em `models/dates.ts`, com o mesmo corpo do `mesBounds` (UTC, fim às `23:59:59.999Z`). Os 6
+   serviços e o `taxAssessmentCalcAnual.test.ts` importam de lá. O `Lalur.model.ts` usa o novo internamente, sem reexportar.
+   **Teste** em `dates.test.ts`: janeiro, fevereiro de 2028 (bissexto) e dezembro.
+
+**A′2 — porta da conta da Parte B (F-PBF1-4 a)**
+2. **Caracterização primeiro** (verde no código de hoje). No `AccountingScopeSettingsService`, `depreciationParteBAccountId`
+   inexistente dá `ValidationError` *"Conta da Parte B '…' não existe neste escopo."*, e o repositório recebe o `tx`. No
+   `AccountingPolicyVersionService`, o rótulo de `:247` fica como hoje. Os dois casos continuam passando depois do item 3.
+3. Porta `ports/TaxBookAccountLookup.ts` (contrato abaixo), só com tipos do centro. O adaptador
+   `paises/br/adapters/LalurParteBAccountLookup.ts` recebe `Pick<ILalurRepository, 'findParteBById'>` e devolve
+   `{ id, label: '<codCtaB> — <descricao>', deleted }`. Os dois serviços trocam `lalurRepo` pela porta.
+4. A factory passa `new LalurParteBAccountLookup(this.repositories.lalur)` aos dois serviços. Checagem: `grep -n
+   "ILalurRepository"` nos dois serviços devolve 0.
+
+**A′3 — regra da ECD no kit (F-PBF1-12 b; fecha a `a8c7`)**
+5. **Caracterização** em `sectorKits/__tests__/kitChartStructureRule.test.ts` (unit, sem banco). Para cada kit e versão do
+   `KIT_REGISTRY`, a `chartExtension` passa na ordem pelo `ecdChartStructureRule`, contra o plano da época (`planoDaEpoca`)
+   mais as contas já criadas na volta. O teste fixa a tabela do fato 9: v1 e v2 sem contas; v3, v4 e v5 com 8 contas
+   recusadas; v6 sem recusa. Ele roda **antes** da troca e fica verde no código de hoje (só descreve a regra).
+6. A porta do kit passa a aplicar a regra. `buildKitChartPort` recebe a `ChartStructureRule` (a mesma instância que a factory
+   dá ao `PostingService`, `:1343`) e, **depois** do `findByCode` que devolve `'exists'`, chama
+   `assertNewAccount(account, (code) => accountRepo.findByCode(scope, code))` antes do `create`. Conta que já existe não roda a
+   regra, então rodar a instalação de novo continua idempotente. **F-PBF1-13 (a):** versão marcada em
+   `KITS_PUBLICADOS_PRE_L8` cria como hoje, sem a regra. O `SectorKitDto` exporta o predicado da época (hoje interno,
+   `:106-113`), e o `KitInstallService` e o `KitUpgradeService` o passam à porta. `kitV3ConteudoFiscal` e `kitV5Emenda33`
+   ficam verdes sem mudar `expect`.
+7. **Testes:**
+   - unit da porta: conta `2.1.9` Liability analítica ⇒ `ValidationError` da ECD, sem `create`; `2.1.3.09` com `2.1.3`
+     sintética ⇒ `'created'`; conta existente ⇒ `'exists'`, sem chamar a regra;
+   - integração: instalar o v6 sobre o plano de 4 níveis, com a regra ligada, continua `INSTALLED` (caso novo em
+     `KitInstallService.integration.test.ts`). O `kitV6Plano4Niveis.test.ts`, que confere a regra sem instalar, fica verde;
+   - no upgrade, uma conta recusada vira `outcome: 'failed'` com a mensagem da ECD, e as outras seguem.
+
+**B1..B4b — movimento por camada (F-PBF1-2, 3, 8 e 11)**
+8. **B1 (`services`).** `git mv` para `paises/br/services/` (F-PBF1-2 a, os dois leitores do imobilizado vão junto) e os
+   testes para `paises/br/services/__tests__/`. O `LEGADO_BR` ganha `InterestOnEquityService` e `SpedEcfRealGenerationService`.
+   A emenda datada do ADR §3.1 lista as 7 entradas (F-PBF1-3 a) e diz em que PR cada uma entra.
+9. **B2 (`dtos` e `lalurBlocoF`).** `LalurDto` vai para `paises/br/dtos/`, e `lalurBlocoF`, para `paises/br/models/`. O
+   `lalurBlocoF` não importa nada, e seus dois importadores já estão na borda ou movem junto. Por isso ele sai daqui, e não
+   do B4, onde faltaria espaço. A chave do `LalurDto` no snapshot muda de caminho (item 18 de 24/11).
+10. **B3 (`repositories`).** `git mv` para `paises/br/repositories/`. Os importadores do centro já estão no `LEGADO_BR`
+    (#1584 e B1).
+11. **B4a/B4b (`models` e `fixtures`).**
+    - B4a: `Lalur.model.ts` vai para `paises/br/models/`, e `ecf-l12-linhas.json` para `paises/br/fixtures/` (F-PBF1-8 a,
+      com o `OUT_PATH` e o `FIXTURE` do script e o `lalurCatalog.test.ts`). No caminho antigo fica a **reexportação**
+      `export * from '../paises/br/models/Lalur.model';`, que entra no `LEGADO_BR` com o comentário "temporária: sai no B4b".
+    - B4b: atualiza os 12 importadores restantes, apaga a reexportação e troca, no `LEGADO_BR`, a entrada dela pelas 5
+      entradas restantes.
+12. **Prova de diff mecânico em cada PR-B.** Um script no corpo do PR lista, para cada arquivo, `R9x`/`R100` ou "só linhas de
+    import/caminho". Qualquer outro hunk invalida o PR.
+13. **Prova da `P1` por plantio, no B4b** (item 19 de 24/11). Sem as 5 entradas, `check:arch` sai com exit 1 e lista
+    exatamente esses 5 arquivos. Com elas, exit 0. Com o plantio `AccountingScopeSettingsService.ts →
+    paises/br/repositories/ILalurRepository`, exit 1.
+
+```ts
+// A′2 — ports/TaxBookAccountLookup.ts: o centro pergunta "esta conta do livro fiscal existe neste escopo?" sem saber qual livro
+import type { Prisma } from '../../../generated/prisma';
+import type { AccountingScope } from '../scope/AccountingScope';   // ou public/accountingScope.types depois do #1569
+
+export interface TaxBookAccountRef { id: string; label: string; deleted: boolean }
+export interface TaxBookAccountLookup {
+  /** null = não existe no escopo. `deleted` = existe, mas foi arquivada (o serviço trata como inexistente, como hoje). */
+  findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<TaxBookAccountRef | null>;
+}
+
+// A′3 — lib/factory.ts
+function buildKitChartPort(
+  accountRepo: IAccountRepository, postingService: PostingService, scope: AccountingScope,
+  chartStructureRule: ChartStructureRule,      // novo: a mesma instância do PostingService
+): KitChartPort;
+// createAccountIfAbsent(account, opts?: { planoDaEpoca: 'pre-l8' | 'atual' })  — F-PBF1-13 (a), ratificado em 13/12:
+//   'pre-l8' ⇒ cria como hoje (versão publicada é imutável); 'atual' ⇒ assertNewAccount antes do create.
+```
+
+Os DTOs HTTP não mudam. O PR-B só troca o **caminho** da chave do `LalurDto` no snapshot.
+
+## R4. Bordas
+
+| Borda | A′1 e A′2 | A′3 (kit) | B1..B4b |
+|---|---|---|---|
+| Dado antigo | `depreciationParteBAccountId` já gravado aponta para a mesma linha; nada migra | Unidade instalada antes não é revisitada. Uma retomada de instalação registrada em v3–v5 cria como hoje (F-PBF1-13 a) | Sem banco; muda o caminho de import |
+| Repetição | Salvar a mesma configuração duas vezes dá a mesma validação, sem efeito novo | Rodar a instalação de novo: conta existente devolve `'exists'` sem rodar a regra | — |
+| Concorrência | A validação continua **na tx** (`:160`), com o `tx` repassado à porta | `createAccountIfAbsent` não tem tx (V, `:587`). A superior apagada entre a regra e o `create` deixa uma folha órfã, a mesma janela do `findByCode` de hoje (I). Fica registrado, sem mudança | — |
+| Uso errado | id inexistente ou arquivado ⇒ a `ValidationError` de hoje (400) | Conta que fere a regra ⇒ `ValidationError` da ECD. Na instalação, o passo falha e pode ser retomado (I); no upgrade, `outcome: 'failed'` | Import esquecido ⇒ `tsc` vermelho; `jest.mock`/`path.join` ⇒ o `git grep` do item 15 de 24/11 |
+| Quem pode | Policies de hoje, sem mudança | Identidade do kit, sem mudança | — |
+| Contagem | — | — | Teto 15/800 por PR; a reexportação vive um PR só (B4a → B4b) |
+| Limite que recusa × impresso | — | A regra recusa | `check:arch` recusa (`P1`) |
+| Efeito ao lado | Nenhum evento novo | Instalação que falha no passo 2 não chega ao evento `kit.installed` | O snapshot de DTO e o `.gen.ts` do front mudam de chave (B2) |
+| Formato gravado | Nenhum | Nenhum | `my-app/types/contracts/accounting/paises/br/LalurDto.gen.ts` (caminho novo) |
+
+## Critérios de aceite (DoR)
+
+1. **Dado** um escopo sem a conta da Parte B `X`, **quando** a configuração do escopo é salva com
+   `depreciationParteBAccountId = X`, **então** responde 400 com *"Conta da Parte B 'X' não existe neste escopo."* e nada é
+   gravado, antes e depois do A′2 — *Verificação:* `AccountingScopeSettingsService.parteB.test.ts` (unit, repositório falso
+   que registra o `tx`).
+2. **Dado** um kit atual cuja extensão traz `2.1.9` (Liability, analítica, 3 níveis), **quando** a porta do kit tenta
+   criá-la, **então** recebe a `ValidationError` da `REGRA_VALIDA_NIVEL_CONTAS` e nenhuma conta é criada; e **dado** que a
+   conta já existe, **quando** a porta roda de novo, **então** devolve `'exists'` sem chamar a regra — *Verificação:* unit da
+   porta em `kitChartStructureRule.test.ts` (A′3).
+3. **Dado** o v6 publicado, **quando** é instalado numa unidade com o plano de 4 níveis, **então** termina `INSTALLED` com as
+   11 contas de `CONTAS_FISCAIS_V2` criadas — *Verificação:* caso novo em `KitInstallService.integration.test.ts`
+   (`--runInBand`), mais o `kitV6Plano4Niveis.test.ts` sem mudar `expect`.
+4. **Dado** o B4b sem as 5 entradas restantes do `LEGADO_BR`, **quando** se roda `npm run check:arch`, **então** sai exit 1
+   em `P1-center-not-country`, listando exatamente esses 5 arquivos. Com as entradas, exit 0. Com o plantio
+   `AccountingScopeSettingsService.ts → paises/br/repositories/ILalurRepository`, exit 1 — *Verificação:* saída colada no
+   corpo do B4b.
+- [ ] `monthBounds(2028, 2)` devolve de `2028-02-01T00:00:00.000Z` a `2028-02-29T23:59:59.999Z`, e dezembro vira o ano
+  certo — *Verificação:* `dates.test.ts`.
+- [ ] Depois do B4b, `git grep` da reexportação do `Lalur.model` no caminho antigo devolve 0 linhas, e o `LEGADO_BR` não
+  tem entrada marcada como temporária — *Verificação:* corpo do B4b.
+- [ ] **Não funcional:** cada um dos 8 PRs com ≤ 15 arquivos não gerados e ≤ 800 linhas; em cada PR-B, 100% dos hunks fora
+  de rename são linhas de import ou de caminho (0 exceções, script do R3.12); e no máximo 1 reexportação viva por vez —
+  *Verificação:* ficha do PR + saída do script.
+
+## Fora de escopo
+
+- `L-20261124-043444-71c6`: o `canonicalReferential` estrutural em `PostingService.ts:119`. É fork com o dono e fica com o
+  MODULE-BOUNDARIES ou uma fatia própria.
+- `L-20261124-043445-565b`: o plano de contas padrão em `ChartOfAccountsFixture`. Fica com o F-MBE-6 do MODULE-BOUNDARIES.
+- Reescrever os kits publicados v3–v5 (os arquivos dizem *"Publicado: nunca edite este arquivo"*) e migrar unidades com o
+  plano antigo: isso é do `migratePlano4NiveisCli`.
+- Mover os outros serviços BR (`TaxAssessment*`, `InterestOnEquity`, `SpedEcf…`) para `paises/br/`: é a F5. Eles só entram
+  no `LEGADO_BR`.
+- Renomear o Lalur para inglês (F-PBA-2 a: a borda usa o termo da lei).
+- Front além do caminho do `.gen.ts` e do import em `lalur.service.ts`.
+
+## R5. Forks
+
+**Ratificados pelo dono em 13/12** (questionário da sessão que coordena, `local_0a364302`, repassado a esta sessão):
+
+| Fork | Decisão (13/12) |
+|---|---|
+| F-PBF1-1 `monthBounds` | **(a)** no centro, em `models/dates.ts` |
+| F-PBF1-2 leitores do imobilizado | **(a)** movem para `paises/br/services/` |
+| F-PBF1-3 emenda do `LEGADO_BR` | **(a)** emenda datada com as 7 entradas do fato 6, que saem na F5. É também o sinal do dono para a emenda |
+| F-PBF1-4 terceira porta | **(a)** `TaxBookAccountLookup` + adaptador `LalurParteBAccountLookup` |
+| F-PBF1-8 `ecf-l12-linhas.json` | **(a)** vai para `paises/br/fixtures/`, junto com o `OUT_PATH` e o teste |
+| F-PBF1-5, 6, 7, 9 e 10 | **retirados** por falta de objeto (R1 fato 2) |
+| F-PBF1-11 PR-B acima do teto | **(b), contra a recomendação (a)**: dividir por camada, com reexportação temporária que entra no `LEGADO_BR` e sai no PR seguinte (§R2) |
+| F-PBF1-12 `a8c7` | **(b), contra a recomendação (a)**: a F1 aplica a regra da ECD no kit, num PR-A′ próprio (A′3), e fecha a `a8c7` |
+
+Escolhas de rotina feitas ao aplicar o F-PBF1-11 (b) (declaradas aqui, sem fork):
+- A reexportação só é usada onde a camada não cabe em 15 arquivos. Pela medida de 13/12, isso acontece só no `Lalur.model`
+  (B4a → B4b).
+- O `lalurBlocoF` vai no B2 porque não importa nada e seus importadores já estão na borda.
+- O PR-A′ foi dividido em três (A′1..A′3) porque, com o kit, passaria de 15 arquivos.
+
+**Forks que nasceram da ratificação — RATIFICADOS pelo dono em 13/12, ambos na recomendação** (questionário da sessão que
+coordena, mesmo dia): **F-PBF1-13 (a)** e **F-PBF1-14 (a)**. A tabela fica para leitura:
+
+| Fork | Evidência | Caminhos | Recomendação (grau) | Trava |
+|---|---|---|---|---|
+| **F-PBF1-13** — RATIFICADO (a). Kits publicados antes do plano de 4 níveis (v3–v5) diante da regra da ECD | fato 9: as 8 contas de `CONTAS_FISCAIS` ferem a regra; `kitV3ConteudoFiscal` e `kitV5Emenda33` instalam v3 e v5 e esperam as 8 contas; a retomada pega a versão registrada; os arquivos são *"Publicado: nunca edite"* | **(a)** a regra vale para as versões do plano atual. A versão que o `SectorKitDto` marca como anterior ao plano de 4 níveis (`KITS_PUBLICADOS_PRE_L8`) cria como hoje, porque versão publicada é imutável e a migração de plano antigo é do `migratePlano4NiveisCli`. Os dois testes ficam verdes sem mudar `expect`. **(b)** a regra vale para todas: v3–v5 passam a falhar no passo 2 da instalação (e no upgrade, por conta), e os dois testes trocam o `expect` para a recusa. **(c)** a regra vale para todas, mas a conta recusada é pulada com aviso | **(a)** (I). Instalação nova sempre pega o v6, que passa, então a `a8c7` fecha para todo plano de 4 níveis. Com (b), uma retomada antiga trava sem saída pelo kit. Com (c), o plano fica incompleto sem ninguém ver | A′3 |
+| **F-PBF1-14** — RATIFICADO (a). Prazo da F1 (18/12, F-PBA-6 a) | São 8 PRs, e os 5 PRs-B são seriais depois do #1584, que está aberto; hoje é 13/12 | **(a)** 18/12 vale para A′1..A′3, que não dependem de nada, e os PRs-B ganham prazo novo: **15/01/2027**. **(b)** manter 18/12 para tudo | **(a)** (I). Os PRs-A′ cabem em 5 dias. Os PRs-B dependem do merge do #1584 e de 5 merges em série | nenhuma |
+
+## R6. Pendente de validação externa e insumos ausentes
+
+- Validação externa: nenhuma. A regra da ECD aplicada ao kit é a do Manual da ECD já usada no `PostingService` (fato 1).
+- Insumos ausentes: o corpo do `AccountingPolicyVersionService.test.ts` e o DTO da configuração do escopo (L); se a falha no
+  passo 2 deixa a instalação retomável (I, ler `KitInstallService.ts:160-230` no A′3); o `merge-tree` dos PRs-B contra o
+  #1569 (eles ainda não existem).
+
+## R7. Dependências de merge
+
+- `#1584` (F0, `P1`) · **antes** do B1 · sem a `P1`, as entradas do `LEGADO_BR` não têm onde entrar e a prova do R3.13 não
+  existe.
+- `A′1` e `A′2` · **antes** do B1 · sem eles, o `git mv` deixa os 2 serviços de configuração e os 5 serviços do `mesBounds`
+  (centro) importando a borda, e a `P1` reprova.
+- `A′2 → A′3` · em série · os dois editam o `lib/factory.ts`.
+- `B1 → B2 → B3 → B4a → B4b` · em série · cada um edita arquivos que o anterior moveu (`LalurService` em B2 e B3; os
+  importadores na borda em B4a), e a reexportação do B4a só sai no B4b.
+- `#1569` (module-boundaries) · antes ou depois, nunca no meio de um PR · o A′2 cria o adaptador já em `paises/br/adapters/`.
+  O conflito esperado é no `lib/factory.ts` e no import do `AccountingScope`. Os PRs-B medem de novo depois dele.
+- Pouso da F3 (PR-F3-P, BRIEF F3 §R2) · independente · os write-sets só se cruzam em `lib/factory.ts` e
+  `.dependency-cruiser.cjs`; quem entrar depois rebaseia.
+
+## R8. Write-set da revisão
+
+| PR | Edita / cria |
+|---|---|
+| A′1 | `server/src/features/accounting/models/{dates,Lalur.model}.ts`; `server/src/features/accounting/services/{TaxAssessmentService,SimplesApuracaoService,TaxSimulationService,PisCofinsAssessmentService,IbsCbsAssessmentService,ReceitaFiscalService}.ts`; `server/src/features/accounting/models/__tests__/{dates,taxAssessmentCalcAnual}.test.ts` |
+| A′2 | `server/src/features/accounting/ports/TaxBookAccountLookup.ts`; `server/src/features/accounting/paises/br/adapters/{LalurParteBAccountLookup.ts,__tests__/LalurParteBAccountLookup.test.ts}`; `server/src/features/accounting/services/{AccountingScopeSettingsService,AccountingPolicyVersionService}.ts`; `server/src/features/accounting/services/__tests__/{AccountingPolicyVersionService,AccountingScopeSettingsService.parteB}.test.ts`; `server/src/lib/factory.ts` |
+| A′3 | `server/src/lib/factory.ts`; `server/src/features/sectorKits/services/{kitInstallPorts,KitInstallService,KitUpgradeService}.ts`; `server/src/features/sectorKits/dtos/SectorKitDto.ts`; `server/src/features/sectorKits/__tests__/{kitChartStructureRule,KitInstallService,KitInstallService.integration}.test.ts` |
+| B1..B4b | `server/src/features/accounting/paises/br/{services,dtos,models,repositories,fixtures}/**`; os arquivos do Lalur na origem (fato 5); os importadores listados no §R2; `server/.dependency-cruiser.cjs`; `docs/adr/ADR-PAIS-NA-BORDA.md`; `scripts/ecf-tabelas-dinamicas-to-catalog.mjs`; `my-app/lib/services/lalur.service.ts`; gerados: `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`, `my-app/types/contracts/accounting/paises/br/LalurDto.gen.ts` |
+
+**Choke points (PAR-001):** `server/src/lib/factory.ts` (A′2, A′3, B1, B3), `server/.dependency-cruiser.cjs` (B1, B4a,
+B4b), `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json` (B2).
+
+---
+
+
+# Texto de 24/11 (histórico; a revisão acima prevalece onde diverge)
 
 ## TLDR (2 linhas)
 

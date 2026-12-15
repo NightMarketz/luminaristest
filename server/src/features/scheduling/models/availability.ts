@@ -14,6 +14,11 @@ export interface Interval {
   end: number;
   /** Início real do turno (ou da `EXTRA`), gravado só quando a faixa foi cortada e `start` deixou de ser ele. */
   anchor?: number;
+  /**
+   * Sem turno (janela inteira, uma só faixa): fuso da unidade. O início dos horários livres conta da meia-noite local de
+   * cada dia e recomeça nela ao virar o dia; a duração pode atravessá-la (o fim da faixa é o fim da janela).
+   */
+  gridTimeZone?: string;
 }
 
 const MINUTE_MS = 60_000;
@@ -164,6 +169,21 @@ export function freeSlots(available: Interval[], busy: Interval[], durationMinut
   if (step <= 0 || dur <= 0) return [];
   const out: Interval[] = [];
   for (const a of mergeIntervals(available)) {
+    if (a.gridTimeZone) {
+      // Sem turno: cada dia local conta da própria meia-noite (a do seguinte vem do fuso, não de +1440 min); o início
+      // que passaria da meia-noite salta para a grade do dia seguinte, mas a duração só precisa caber na faixa inteira.
+      for (let day = localDay(a.start, a.gridTimeZone); ; day = addDays(day, 1)) {
+        const midnight = localMinuteToInstant(day, 0, a.gridTimeZone);
+        if (midnight >= a.end) break;
+        const next = localMinuteToInstant(addDays(day, 1), 0, a.gridTimeZone);
+        const first = Math.max(a.start, midnight);
+        for (let s = midnight + Math.ceil((first - midnight) / step) * step; s < next && s + dur <= a.end; s += step) {
+          const slot = { start: s, end: s + dur };
+          if (!busy.some((b) => overlaps(slot, b))) out.push(slot);
+        }
+      }
+      continue;
+    }
     const anchor = anchorOf(a);
     for (let s = anchor + Math.ceil((a.start - anchor) / step) * step; s + dur <= a.end; s += step) {
       const slot = { start: s, end: s + dur };
@@ -171,4 +191,27 @@ export function freeSlots(available: Interval[], busy: Interval[], durationMinut
     }
   }
   return out;
+}
+
+/**
+ * Item 24 (F-ESC-19) — os padrões do alvo que valem na unidade: os daquela unidade e os sem unidade (migração de
+ * funcionário sem unidade, item 22). Padrão só de outra unidade não vale aqui.
+ */
+export function schedulesForUnit<S extends { schedule: ScheduleRow }>(all: S[], unitId: string | null): S[] {
+  return all.filter((s) => !s.schedule.unitId || s.schedule.unitId === unitId);
+}
+
+/**
+ * Itens 24, 28 e 31 — a disponibilidade do alvo na unidade, dentro de `range`, no fuso da unidade (item 11). `null` = o
+ * alvo não tem padrão vivo (F-ESC-15 a: sem restrição). O gate da agenda e a leitura chamam esta mesma função.
+ */
+export function targetAvailabilityOf(i: {
+  schedules: ScheduleWithShifts[];
+  exceptions: ExceptionRow[];
+  unitId: string | null;
+  timeZone: string;
+  range: Interval;
+}): Interval[] | null {
+  if (i.schedules.length === 0) return null;
+  return resolveAvailability({ schedules: schedulesForUnit(i.schedules, i.unitId), exceptions: i.exceptions, timeZone: i.timeZone, range: i.range });
 }

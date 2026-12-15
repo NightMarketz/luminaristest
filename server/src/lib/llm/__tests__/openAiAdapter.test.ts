@@ -46,7 +46,7 @@ describe('OpenAiLlmProvider (item 5)', () => {
       tool_calls: [{ id: 't1', type: 'function', function: { name: 'listar_titulos', arguments: '{"status":"OPEN"}' } }],
     });
     expect(seen.body?.messages[3]).toEqual({ role: 'tool', tool_call_id: 't1', content: '[]' });
-    expect(seen.body?.max_tokens).toBe(256);
+    expect(seen.body?.max_completion_tokens).toBe(256);
   });
 
   it('usage ausente → 0/0 (mesma regra do OpenAIService)', async () => {

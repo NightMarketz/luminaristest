@@ -23,7 +23,7 @@ type OpenAiMessage =
   | { role: 'tool'; tool_call_id: string; content: string };
 export type OpenAiChatRequest = {
   model: string;
-  max_tokens: number;
+  max_completion_tokens: number;
   messages: OpenAiMessage[];
   tools?: Array<{ type: 'function'; function: { name: string; description: string; parameters: Record<string, unknown> } }>;
 };
@@ -82,7 +82,7 @@ export function toOpenAiRequest(input: LlmCompleteInput): OpenAiChatRequest {
   });
   return {
     model: input.model,
-    max_tokens: input.maxTokens,
+    max_completion_tokens: input.maxTokens,
     messages,
     ...(input.tools?.length
       ? { tools: input.tools.map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.parameters } })) }
