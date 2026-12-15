@@ -133,7 +133,7 @@ hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW
   `type-only` e ficam livres; import misto (`import { svc, type X }`) é aresta de valor. `components/` compartilhado
   fica com a `U8` do `ADR-MODULE-BOUNDARIES`.
 - **Limite da regra** (declarado no BRIEF, F-VH-1 b): a isenção do hook é pelo nome do arquivo. O Contrato §3 põe o
-  hook em `features/<x>/**` fora de pasta `components/`; um `use<Nome>.ts(x)` dentro de `components/` ou de `pages/`
+  hook em `features/<x>/**` fora de pasta `components/` e, desde o F-VH-10, o hook novo com serviço em pasta `hooks/`; um `use<Nome>.ts(x)` dentro de `components/` ou de `pages/`
   passa no gate. Em 01/12, 34 hooks importam serviço por valor e nenhum está nesses dois lugares. O `depcruise` vê
   arquivo, não símbolo: tela que importe função comum exportada de um `use*.ts` também passa.
 - **Baseline antes/depois** (`main` em `dc761644c`): 23 → **187**. `U10`: 0 → **164 arestas em 122 arquivos**. `U2` 1,
