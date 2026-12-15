@@ -446,7 +446,9 @@ test('M1: mudar grava por arquivo temporário + rename e não deixa resto na pas
 });
 
 // ── M2: tomar / soltar ──
-const envDe = (dir) => ({ ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: nova() });
+// Versão publicada fixa em 0: sem isso o CLI lê origin/main e, com a v17 já na main, `tomar` grava o carimbo
+// `_versao` na caixa — o teste passava no PR (main na v16) e quebrou depois do merge. Carimbo tem teste próprio (1e2c).
+const envDe = (dir) => ({ ...process.env, LUMINARIS_LACUNAS_DIR: dir, LACUNAS_TOOLS_DIR: nova(), LACUNAS_VERSAO_PUBLICADA: '0' });
 const cli = (dir, ...args) => spawnSync('node', [script, ...args], { env: envDe(dir), encoding: 'utf8' });
 const linhaT3 = (sessao, extra = {}) => ({ ferramenta: 't3', rotina: 'linha', sessao, ...extra });
 const recusa = (codigo, re) => (e) => e instanceof Recusa && e.codigo === codigo && re.test(e.message);
