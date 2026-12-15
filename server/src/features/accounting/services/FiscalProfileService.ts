@@ -47,7 +47,8 @@ export type FiscalProfileAccountField =
   | 'retencaoIssRecolherAccountId'
   | 'retencaoIrrfCompensarAccountId'
   | 'retencaoCsllCompensarAccountId'
-  | 'retencaoInssCompensarAccountId';
+  | 'retencaoInssCompensarAccountId'
+  | 'retencaoConciliarAccountId';
 
 /**
  * BE-INCR-DFE (BRIEF item 7) — campos cujo valor vem de resposta pendente do contador (D1f, itens 5a–5f
@@ -124,6 +125,7 @@ export interface FiscalProfileView extends CostRegime {
   retencaoIrrfCompensarAccountId: string | null;
   retencaoCsllCompensarAccountId: string | null;
   retencaoInssCompensarAccountId: string | null;
+  retencaoConciliarAccountId: string | null;
   partnerAccountRef: string | null;
   codMun: string | null;
   inscricaoMunicipal: string | null;
@@ -408,6 +410,7 @@ export class FiscalProfileService {
     if (input.retencaoIrrfCompensarAccountId) await this.assertAssetAccount(scope, input.retencaoIrrfCompensarAccountId, 'IRRF retido a compensar', tx);
     if (input.retencaoCsllCompensarAccountId) await this.assertAssetAccount(scope, input.retencaoCsllCompensarAccountId, 'CSLL retida a compensar', tx);
     if (input.retencaoInssCompensarAccountId) await this.assertAssetAccount(scope, input.retencaoInssCompensarAccountId, 'INSS retido a compensar', tx);
+    if (input.retencaoConciliarAccountId) await this.assertAssetAccount(scope, input.retencaoConciliarAccountId, 'retenções de IRRF, CSLL e INSS a conciliar', tx);
     // X13 PR-2 item 15 (F-OBP-1 a): a unidade segue o regime da EMPRESA no ano corrente (MEI/SIMPLES → SIMPLES).
     const regimeEmpresa = await this.regimeEmpresaHoje(scope, tx);
     if (regimeEmpresa && regimeUnidadeEsperado(regimeEmpresa) !== input.regimeTributario) {
@@ -512,6 +515,7 @@ export class FiscalProfileService {
         retencaoIrrfCompensarAccountId: row.retencaoIrrfCompensarAccountId ?? '',
         retencaoCsllCompensarAccountId: row.retencaoCsllCompensarAccountId ?? '',
         retencaoInssCompensarAccountId: row.retencaoInssCompensarAccountId ?? '',
+        retencaoConciliarAccountId: row.retencaoConciliarAccountId ?? '',
         // BE-INCR-DFE (item 9): enum/boolean/int como string — sem texto livre (IM/CNAE ficam fora do evento)
         codMun: row.codMun ?? '',
         dpsSerie: String(row.dpsSerie),
@@ -641,6 +645,7 @@ export class FiscalProfileService {
       retencaoIrrfCompensarAccountId: row.retencaoIrrfCompensarAccountId,
       retencaoCsllCompensarAccountId: row.retencaoCsllCompensarAccountId,
       retencaoInssCompensarAccountId: row.retencaoInssCompensarAccountId,
+      retencaoConciliarAccountId: row.retencaoConciliarAccountId,
       partnerAccountRef: row.partnerAccountRef,
       codMun: row.codMun,
       inscricaoMunicipal: row.inscricaoMunicipal,
