@@ -151,13 +151,25 @@ const motivosSimples = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
 
 const valorOuAusente = (cents: bigint | null): string => (cents === null ? 'não informado' : brl(cents));
 
-const detalheDoTeto = ({ tetoPresumido: t }: EntradaElegibilidade): string =>
-  `receita ${valorOuAusente(t.receitaUsadaCents)} acima do teto ${valorOuAusente(t.limiteCents)}`;
+/**
+ * A parte da elegibilidade que depende só do teto do Presumido. O perfil fiscal a lê sem montar a entrada inteira.
+ * O Lucro Real nunca é vedado; o teto excedido só explica por que ele é obrigatório.
+ */
+export const motivosDoTeto = (regime: 'PRESUMIDO' | 'REAL', { ano, tetoPresumido: t }: Pick<EntradaElegibilidade, 'ano' | 'tetoPresumido'>): MotivoElegibilidade[] => {
+  if (t.situacao === 'EXCEDIDO') {
+    const detalhe = `receita ${valorOuAusente(t.receitaUsadaCents)} acima do teto ${valorOuAusente(t.limiteCents)}`;
+    return regime === 'REAL'
+      ? [motivo('OBRIGACAO_REAL_RECEITA_ACIMA_DO_TETO', BASE_TETO, detalhe, 'ELIGIBLE', `${ano}-01-01`)]
+      : [motivo('TETO_PRESUMIDO_EXCEDIDO', BASE_TETO, detalhe, 'BARRED', `${ano}-01-01`)];
+  }
+  if (t.situacao === 'NAO_CONFERIDO' && regime === 'PRESUMIDO') {
+    return [motivo('TETO_PRESUMIDO_NAO_CONFERIDO', BASE_TETO, 'receita do ano anterior não conferida contra o teto', 'UNVERIFIED')];
+  }
+  return [];
+};
 
 const motivosPresumido = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
-  const saida: MotivoElegibilidade[] = [];
-  if (e.tetoPresumido.situacao === 'EXCEDIDO') saida.push(motivo('TETO_PRESUMIDO_EXCEDIDO', BASE_TETO, detalheDoTeto(e), 'BARRED', `${e.ano}-01-01`));
-  if (e.tetoPresumido.situacao === 'NAO_CONFERIDO') saida.push(motivo('TETO_PRESUMIDO_NAO_CONFERIDO', BASE_TETO, 'receita do ano anterior não conferida contra o teto', 'UNVERIFIED'));
+  const saida = motivosDoTeto('PRESUMIDO', e);
   if (e.lucroRealObrigatorioDeclarado === true) saida.push(motivo('OBRIGACAO_REAL_DECLARADA', 'Lei 9.718/1998 art. 14', 'a empresa declarou obrigação ao Lucro Real', 'BARRED'));
 
   const faltando: string[] = [];
@@ -173,17 +185,11 @@ const motivosPresumido = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   return saida;
 };
 
-/** O Lucro Real nunca é vedado; o teto excedido só explica por que ele é obrigatório. */
-const motivosReal = (e: EntradaElegibilidade): MotivoElegibilidade[] =>
-  e.tetoPresumido.situacao === 'EXCEDIDO'
-    ? [motivo('OBRIGACAO_REAL_RECEITA_ACIMA_DO_TETO', BASE_TETO, detalheDoTeto(e), 'ELIGIBLE', `${e.ano}-01-01`)]
-    : [];
-
 export const elegibilidadeRegimeAno: ElegibilidadeRegimeAno = (e) => {
   const linha = (regime: RegimeSimulado, reasons: MotivoElegibilidade[]) => ({ regime, state: aggregateEligibility(reasons), reasons });
   return {
     year: e.ano,
-    regimes: [linha('SIMPLES', motivosSimples(e)), linha('PRESUMIDO', motivosPresumido(e)), linha('REAL', motivosReal(e))],
+    regimes: [linha('SIMPLES', motivosSimples(e)), linha('PRESUMIDO', motivosPresumido(e)), linha('REAL', motivosDoTeto('REAL', e))],
     alerts: [],
   };
 };
