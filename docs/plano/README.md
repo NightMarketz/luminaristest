@@ -2,7 +2,7 @@
 
 Plano único do projeto em formato de notas (abre como vault no Obsidian; também é markdown comum no repo).
 Estado vivo e fila moram **aqui**, no frontmatter de cada nota. A **ordem de execução** (o que vem primeiro e
-por quê) está em [[FILA-ORDEM]] — ratificada em 14/10/2026 ([[D-2026-10-14-FILA-ORDEM-RATIFICADA]]).
+por quê) está em [[FILA-ORDEM]] — refeita em 15/12/2026 ([[D-2026-12-15-FILA-ORDEM-REVISAO]]).
 
 **Este é o único plano do projeto.** Não existe outro plano, roadmap, backlog nem lista de "próximos passos" no repo. O
 antigo `SDD-LUMINARIS.md` (snapshot de 23/09) e os planos dispersos foram **removidos em 2026-12-02**: a Parte I virou
@@ -14,7 +14,7 @@ Lista do que saiu e como recuperar cada arquivo do git: [[REMOVIDOS-2026-12-02]]
 
 Leia **só o que a tarefa pede**, nesta ordem, e pare assim que tiver a resposta:
 
-0. **[[FILA-ORDEM]]** — a ordem de execução proposta (prazos, gates em cadeia, código destravado). Só para "o que faço primeiro".
+0. **[[FILA-ORDEM]]** — a ordem de execução (prazos, gates em cadeia, código destravado). Só para "o que faço primeiro".
 1. **[[_INDEX]]** — régua calculada, "destravados agora" e a fila aberta por domínio (uma linha por nó).
    **Não é versionado** (nem o `_ANCORAS`): gere com `node scripts/plano-vault.mjs index` antes de ler (worktree novo não
    tem o arquivo), ou leia direto com `node scripts/plano-vault.mjs index --stdout`. Com
@@ -40,7 +40,7 @@ Citação antiga "master map §5.1" / "§M5.1" / "Bloco A" → [[_ANCORAS]] reso
 | `rejeitadas/` | decisões rejeitadas — reabrir exige ADR + sinal humano |
 | `diferidos/` | domínios diferidos, cada um com ADR/incremento próprio |
 | `destino/` | a visão (SDD Parte I), uma nota por seção; divergências SDD × repo em [[18-caminho]] §18.4 |
-| `FILA-ORDEM.md` | a **ordem** ratificada (A–G). Só ordem: o estado de cada linha vive nos nós |
+| `FILA-ORDEM.md` | a **ordem** de execução (A–E). Só ordem: o estado de cada linha vive nos nós |
 | `QUESTIONARIO-*`, `PERGUNTAS-DE-LEI-*`, `PROPOSTA-COMPLEMENTO-*`, [[DUVIDAS-INVENTARIO]] | **registros** (`tipo: "registro"`, banner no topo): perguntas feitas ao dono, a proposta do agente e as dúvidas do inventário, como foram feitas. **Não são plano**; as respostas vivem em `decisoes/` |
 | [[REMOVIDOS-2026-12-02]] | planos removidos e arquivos renomeados, com o comando para recuperar |
 | `artefatos/` | cópia versionada dos artefatos publicados (roadmap, painéis); o link publicado fica no PR que os gerou |
