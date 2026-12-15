@@ -10,6 +10,8 @@
 > é do dono nem do agente. **Nenhuma apuração do Simples com dado real de cliente usa o resultado destas duas regras antes
 > de a resposta do contador ser triada** (`TRIAGEM-RESPOSTA-CONTADOR-<data>.md`). Resposta do contador é dado do oráculo,
 > não sign-off ([CTD-002]): cada item vira teste ou decisão.
+>
+> **Trava aplicada no código (item 2).** O rateio do excesso do ISS na 6ª faixa (opção b) fica atrás da chave `rateioExcessoIssSextaFaixaB` de `apurar` em `simplesCalc.ts`, desligada por padrão: sem a chave, a apuração nesse ramo falha fechado (`SimplesRegraNaoRegulamentadaError`). A chave só é ligada quando a `TRIAGEM-RESPOSTA-CONTADOR-<data>.md` existir. O item 1 não tem chave (lacuna `L-20261212-133934-4dd7` na caixa).
 
 ## Triagem (o que vai e por quê)
 
