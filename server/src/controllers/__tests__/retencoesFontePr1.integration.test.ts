@@ -209,15 +209,29 @@ describe('RETENCOES-FONTE PR-1 — papéis das retenções no perfil fiscal (ite
       ['retencaoIrrfCompensarAccountId', ativo, passivo, 'IRRF retido a compensar'],
       ['retencaoCsllCompensarAccountId', ativo, passivo, 'CSLL retida a compensar'],
       ['retencaoInssCompensarAccountId', ativo, passivo, 'INSS retido a compensar'],
+      ['retencaoConciliarAccountId', ativo, passivo, 'retenções de IRRF, CSLL e INSS a conciliar'], // PR-3 (F-RET-14 a)
     ] as const;
     const ok = await putUnidade(Object.fromEntries(papeis.map(([campo, certa]) => [campo, certa.id])));
     expect(ok.status).toBe(200);
     expect(ok.body.data).toMatchObject(Object.fromEntries(papeis.map(([campo, certa]) => [campo, certa.id])));
-    expect(await ultimoEvento('fiscal_profile.updated')).toMatchObject({ retencaoCsrfRecolherAccountId: passivo.id, retencaoInssCompensarAccountId: ativo.id });
+    expect(await ultimoEvento('fiscal_profile.updated')).toMatchObject({ retencaoCsrfRecolherAccountId: passivo.id, retencaoInssCompensarAccountId: ativo.id, retencaoConciliarAccountId: ativo.id });
     for (const [campo, , errada, rotulo] of papeis) {
       const r = await putUnidade({ [campo]: errada.id });
       expect([campo, r.status]).toEqual([campo, 400]);
       expect(JSON.stringify(r.body)).toContain(rotulo);
     }
+  });
+
+  it('PR-3: conta de outro escopo no papel a conciliar → recusada sem gravar; PUT sem o campo preserva; null limpa', async () => {
+    const campo = async () => (await prisma.fiscalProfile.findFirstOrThrow({ where: { userId: dono.id, unitId: UNIT } })).retencaoConciliarAccountId;
+    const antes = await campo();
+    expect(antes).not.toBeNull();
+    const alheia = await prisma.account.create({ data: { userId: outro.id, unitId: UNIT_OUTRO, code: '1.1.99.01', name: 'Alheia', nature: 'Asset', acceptsEntries: true } });
+    expect((await putUnidade({ retencaoConciliarAccountId: alheia.id })).status).toBe(400);
+    expect(await campo()).toBe(antes);
+    expect((await putUnidade({})).status).toBe(200);
+    expect(await campo()).toBe(antes);
+    expect((await putUnidade({ retencaoConciliarAccountId: null })).status).toBe(200);
+    expect(await campo()).toBeNull();
   });
 });

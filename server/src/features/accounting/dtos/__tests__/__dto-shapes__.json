@@ -955,6 +955,17 @@
                     }
                   ]
                 },
+                "retencaoConciliarAccountId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "partnerAccountRef": {
                   "anyOf": [
                     {
@@ -7334,6 +7345,17 @@
             }
           ]
         },
+        "retencaoConciliarAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "partnerAccountRef": {
           "anyOf": [
             {
@@ -8127,6 +8149,17 @@
           ]
         },
         "retencaoInssCompensarAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retencaoConciliarAccountId": {
           "anyOf": [
             {
               "type": "string",
