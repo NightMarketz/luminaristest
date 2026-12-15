@@ -3,12 +3,12 @@ id: "GOV-FILA-DOCS"
 tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Fila de PR de documento: WIP por arquivo quente, TTL, pilha com base declarada e contador read-only"
-estado: "planned"
-estado_detalhe: "09/12: regras ratificadas (D-2026-12-09-FILA-DE-PR-DOCS). F1, F5 e F6 no PR #1561; F2 descartada; F3 (opção A) com o DevOps; F4 espera os scripts na main."
+estado: "inflight"
+estado_detalhe: "15/12 (revisão contra a `main`): F1, F5 e F6 em `main` (#1561); F3 parcial; F4 liberada, porque os scripts já estão na `main` · Antes — 09/12: regras ratificadas (D-2026-12-09-FILA-DE-PR-DOCS). F1, F5 e F6 no PR #1561; F2 descartada; F3 (opção A) com o DevOps; F4 espera os scripts na main."
 depende_de: []
 autorizacao: "dono, chat com o Engenheiro Luminaris, 2026-12-09: 'Pode Ratificar' (D-2026-12-09-FILA-DE-PR-DOCS)"
 ancora_sdd: "fora do SDD consolidado (governança de fila de PR)"
-atualizado: "2026-12-10"
+atualizado: "2026-12-15"
 perfil_previsto: "sonnet-medio"
 perfil_evidencia: "só doc + 1 script read-only com teste de função pura"
 write_set: ["docs/operating-manual/FILA-DE-PR-DOCS.md", "docs/plano/nos/GOV-FILA-DOCS.md", ".claude/skills/_OPERATING-GATES.md", "scripts/fila-docs.mjs", "scripts/fila-docs.test.mjs", "scripts/consolidar-docs.mjs", "scripts/consolidar-docs.test.mjs", "docs/plano/decisoes/D-2026-12-09-FILA-DE-PR-DOCS.md"]
@@ -17,7 +17,7 @@ prs: ["#1561"]
 ---
 # GOV-FILA-DOCS — Fila de PR de documento
 
-**Estado:** `planned` — F1, F5 e F6 no PR #1561; F2 descartada; F3 com o DevOps; F4 espera os scripts na `main`.
+**Estado:** `inflight` — 15/12 (revisão contra a `main`): F1, F5 e F6 em `main` (#1561); F3 parcial; F4 liberada, porque os scripts já estão na `main` · Antes — F1, F5 e F6 no PR #1561; F2 descartada; F3 com o DevOps; F4 espera os scripts na `main`.
 **Autorização:** [`D-2026-12-09-FILA-DE-PR-DOCS`](../decisoes/D-2026-12-09-FILA-DE-PR-DOCS.md) (ratificada pelo dono em 09/12).
 **Depende de:** nada.
 **Âncora no SDD consolidado:** fora do SDD consolidado.
