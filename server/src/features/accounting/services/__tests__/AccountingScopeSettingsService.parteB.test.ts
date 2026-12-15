@@ -1,10 +1,12 @@
 /**
  * BE-INCR-PAIS-NA-BORDA-F1 A′2 (R3.2–R3.4, F-PBF1-4 a): a validação de `depreciationParteBAccountId` no
- * `AccountingScopeSettingsService` pergunta pela porta `TaxBookAccountLookup` (o centro não sabe que o livro é o e-Lalur).
+ * `AccountingScopeSettingsService` pergunta pela porta `TaxBookAccountLookup` (o centro não sabe que o livro é o e-Lalur);
+ * o adaptador BR real fica sobre o repositório falso, então o `tx` é provado de ponta a ponta.
  * Caracteriza o que não pode mudar: a mensagem do 400, o `tx` repassado à consulta e nada gravado na recusa.
  */
 import type { Prisma } from 'generated/prisma';
 import { ValidationError } from '../../../../lib/errors';
+import { LalurParteBAccountLookup } from '../../paises/br/adapters/LalurParteBAccountLookup';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
 import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
 import type { IAccountantAssignmentRepository } from '../../repositories/IAccountantAssignmentRepository';
@@ -33,7 +35,7 @@ function build(parteB: { id: string; codCtaB: string; descricao: string; deleted
     create: jest.fn(async (data: object) => ({ id: 'pv-new', ...data })),
     setAppliedSnapshot: jest.fn(async (id: string) => ({ id })),
   } as unknown as IAccountingPolicyVersionRepository;
-  const svc = new AccountingScopeSettingsService(repo, accounts, lalur, new AccountingPolicy(), assign, pv);
+  const svc = new AccountingScopeSettingsService(repo, accounts, new LalurParteBAccountLookup(lalur), new AccountingPolicy(), assign, pv);
   return { svc, repo, findParteBById };
 }
 
