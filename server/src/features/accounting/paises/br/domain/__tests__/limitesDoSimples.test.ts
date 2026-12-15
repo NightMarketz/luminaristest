@@ -67,7 +67,7 @@ describe('limitesDoSimples', () => {
 
   it('projeção e interdependência vêm depois dos limites, na ordem do X14', () => {
     const outra = { cnpj: '11222333000181', participacaoBp: 5000, empresaNoSimples: false, administrador: false, receitaBrutaAnualCents: 400_000_000 };
-    const e = entrada({ receitaMensalPj: receita({ '2026-06': 2_000_000 }), socios: [{ nome: 'Sócio', tipoPessoa: 'PF', outrasParticipacoes: [outra] }] });
+    const e = entrada({ receitaMensalPj: receita({ '2026-06': 2_000_000 }), socios: [{ id: 'socio-1', nome: 'Sócio', tipoPessoa: 'PF', outrasParticipacoes: [outra] }] });
     expect(codigos(e, '2026-06')).toEqual(['LIMITE_ME_EXCEDIDO', 'PROJECAO_LIMITE_EPP', 'PROJECAO_SUBLIMITE_ICMS_ISS', 'INTERDEPENDENCIA_SOCIO']);
   });
 
