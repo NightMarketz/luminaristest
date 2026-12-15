@@ -4,20 +4,20 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Fechamento das lacunas de auditoria: DoR (Dado/Quando/Então ou checklist binário), job acceptance no CI, catálogo declarativo de alertas e auto-healing pós-M2"
 estado: "inflight"
-estado_detalhe: "07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]"
+estado_detalhe: "15/12 (revisão contra a `main`): Sprints 1 a 3 em `main` (#1538, #1539, #1540). Falta só a Sprint 4, depois do [[M2]] · Antes — 07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]"
 depende_de: ["[[OBS]]?", "[[M2]]?"]
 autorizacao: "dono, chat, 2026-12-07: aprovação do plano remediacao-auditoria-repo-plan.md (F-AUD-1 a, F-AUD-2 a, F-AUD-3 a — executar Sprints 1, 2 e 3 em PRs separados e registrar Sprint 4 dependente do M2); dono, chat, 2026-12-08: ratificação de F-DOR-1..8 — requisito não funcional no DoR e gate mecânico no CI (docs/operating-manual/DOR-GATE-MECANICO-brief.md)"
 ancora_sdd: "fora do SDD consolidado (auditoria de repositório 2026-12-07)"
-atualizado: "2026-12-08"
+atualizado: "2026-12-15"
 perfil_previsto: "opus-medio"
 perfil_evidencia: "3 PRs ortogonais: (1) template de DoR + skills + revisor + CLAUDE.md; (2) projeto Jest acceptance + job no ci.yml com COVERAGE_SHARDS=8 + test-scope-guard; (3) alertRules.json/ts + ALERTAS.md + alertRulesParity.test.ts"
 write_set: ["docs/operating-manual/DOR-TEMPLATE.md", "docs/plano/nos/GOV-AUDITORIA-LACUNAS.md", ".claude/skills/sessao-planejamento/SKILL.md", ".claude/skills/sessao-feature/SKILL.md", ".claude/agents/revisor-independente.md", "CLAUDE.md", "server/CLAUDE.md", "my-app/CLAUDE.md", "server/jest.config.js", "server/package.json", "scripts/test-scope-guard.cjs", "scripts/test-scope-guard.test.mjs", ".github/workflows/ci.yml", "docs/operating-manual/TESTES.md", "docs/operating-manual/MERGE-POR-RISCO-brief.md", "server/src/config/alertRules.json", "server/src/config/alertRules.ts", "server/src/config/__tests__/alertRulesParity.test.ts", "docs/observability/ALERTAS.md", "docs/adr/ADR-OBSERVABILIDADE.md", "docker-compose.yml", "scripts/dor-gate.mjs", "scripts/dor-gate.test.mjs", "scripts/classe-risco.mjs", "scripts/classe-risco.test.mjs"]
 registros: []
-prs: ["#1542"]
+prs: ["#1542", "#1538", "#1539", "#1540"]
 ---
 # GOV-AUDITORIA-LACUNAS — Fechamento das lacunas de auditoria do repositório
 
-**Estado:** `inflight` — 07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]  
+**Estado:** `inflight` — 15/12 (revisão contra a `main`): Sprints 1 a 3 em `main` (#1538, #1539, #1540). Falta só a Sprint 4, depois do [[M2]] · Antes — 07/12: plano de 4 sprints aprovado pelo dono (F-AUD-1..3 → a). Sprints 1 (DoR), 2 (job acceptance no CI) e 3 (catálogo declarativo de alertas com teste de paridade) em execução em PRs independentes; Sprint 4 (auto-healing via workflow_dispatch/webhook + rollback automático) bloqueado até o provisionamento concreto do [[M2]] e fechamento da Onda 0 do [[OBS]]  
 **Autorização:** dono, chat, 2026-12-07: aprovação do plano `remediacao-auditoria-repo-plan.md` (F-AUD-1 a, F-AUD-2 a, F-AUD-3 a); dono, chat, 2026-12-08: ratificação de F-DOR-1..8 — requisito não funcional no DoR e gate mecânico no CI (docs/operating-manual/DOR-GATE-MECANICO-brief.md)  
 **Depende de:** [[OBS]] (pontilhada, Onda 0 para Sprint 4) · [[M2]] (pontilhada, host VPS e pipeline de deploy para Sprint 4)  
 **Desbloqueia:** estágio Auto-healing (13–15) na régua de maturidade operacional do repositório  
