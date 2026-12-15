@@ -28,7 +28,7 @@ import { apurar, apurarSimei, janelaRbt12, type ApuracaoInput, type ApuracaoSime
 import { normalizeNcm } from '../models/pisCofinsMonofasicoNcm';
 import type { IProductFiscalProfileRepository } from '../repositories/IProductFiscalProfileRepository';
 import { espelhoPgdas, type EspelhoAtividade } from '../models/simplesEspelho';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -163,7 +163,7 @@ const meses = (de: string, ate: string): string[] => {
   for (let m = de; m <= ate; m = proximo(m, 1)) out.push(m);
   return out;
 };
-const fimDoMes = (comp: string): string => mesBounds(Number(comp.slice(0, 4)), Number(comp.slice(5, 7))).to.toISOString().slice(0, 10);
+const fimDoMes = (comp: string): string => monthBounds(Number(comp.slice(0, 4)), Number(comp.slice(5, 7))).to.toISOString().slice(0, 10);
 
 /** Receita mensal (centavos) que o cálculo usou, por competência — a impressão digital do gate dentro da tx. */
 type Receitas = Map<string, bigint>;
@@ -533,8 +533,8 @@ export class SimplesApuracaoService {
     // L-20261121-200757-976c (contenção): a receita soma só esta unidade, e a Res. CGSN 140 art. 16 § 2º manda somar
     // todos os estabelecimentos. Outra unidade da PJ com movimento nos meses lidos ⇒ 400 nomeado, como o IRPJ/CSLL.
     // A soma dos estabelecimentos é a estrutural (montador único EFICIENCIA-FISCAL, grupo CGSN 196 #1436).
-    const de = mesBounds(Number(todos[0].slice(0, 4)), Number(todos[0].slice(5, 7))).from;
-    const ate = mesBounds(ano, Number(competencia.slice(5, 7))).to;
+    const de = monthBounds(Number(todos[0].slice(0, 4)), Number(todos[0].slice(5, 7))).from;
+    const ate = monthBounds(ano, Number(competencia.slice(5, 7))).to;
     const outras = (await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, de, ate)).filter((u) => u !== scope.unitId);
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento entre ${todos[0]} e ${competencia}: o Simples soma todos os estabelecimentos (Res. CGSN 140 art. 16 § 2º) e a apuração consolidada ainda não existe.`, {

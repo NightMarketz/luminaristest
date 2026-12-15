@@ -4,7 +4,8 @@
  * em centavos. Um teste verde prova a aritmética contra a tabela, não contra a lei — o oráculo é X5 × PVA (P-B9).
  */
 import { ValidationError } from '../../../../lib/errors';
-import { mesBounds, periodoBounds, quarterBounds, type LalurMes } from '../Lalur.model';
+import { monthBounds } from '../dates';
+import { periodoBounds, quarterBounds, type LalurMes } from '../Lalur.model';
 import { MemoriaCalculoSchema } from '../taxAssessmentCalc';
 import {
   apurarAjusteAnual,
@@ -141,12 +142,12 @@ describe('item 3 — códigos de receita (ADR §3)', () => {
 });
 
 describe('item 4 — janelas de período', () => {
-  it('A03 = período em curso (01/01 → 31/03); mesBounds(3) = só março; T02 = quarterBounds; A00 = o ano', () => {
+  it('A03 = período em curso (01/01 → 31/03); monthBounds(3) = só março; T02 = quarterBounds; A00 = o ano', () => {
     expect(periodoBounds(2026, 'A03')).toEqual({ from: new Date('2026-01-01T00:00:00.000Z'), to: new Date('2026-03-31T23:59:59.999Z') });
-    expect(mesBounds(2026, 3)).toEqual({ from: new Date('2026-03-01T00:00:00.000Z'), to: new Date('2026-03-31T23:59:59.999Z') });
+    expect(monthBounds(2026, 3)).toEqual({ from: new Date('2026-03-01T00:00:00.000Z'), to: new Date('2026-03-31T23:59:59.999Z') });
     expect(periodoBounds(2026, 'T02')).toEqual(quarterBounds(2026, 'T02'));
     expect(periodoBounds(2026, 'A00')).toEqual({ from: new Date('2026-01-01T00:00:00.000Z'), to: new Date('2026-12-31T23:59:59.999Z') });
-    expect(mesBounds(2028, 2).to).toEqual(new Date('2028-02-29T23:59:59.999Z')); // bissexto
+    expect(monthBounds(2028, 2).to).toEqual(new Date('2028-02-29T23:59:59.999Z')); // bissexto
   });
 
   it('início de atividade no ano (F-TA-4 b) desloca o início do período em curso; de outro ano, não', () => {

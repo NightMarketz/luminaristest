@@ -87,7 +87,8 @@ import {
   type ReceitaMes,
   type ResultadoApuracaoAnual,
 } from '../models/taxAssessmentCalcAnual';
-import { isLalurMes, mesBounds, periodoBounds, type LalurMes } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
+import { isLalurMes, periodoBounds, type LalurMes } from '../models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
 import { consumoPisCofins, provisaoPendente, valorProvisao } from '../models/taxAssessmentProvisao';
@@ -745,7 +746,7 @@ export class TaxAssessmentService {
     const w = !anual
       ? quarterWindows(ano)[ordem(periodo)]
       : input.modoMensal === 'RECEITA_BRUTA'
-        ? mesBounds(ano, Number(periodo.slice(1)))
+        ? monthBounds(ano, Number(periodo.slice(1)))
         : periodoBounds(ano, periodo as 'A00' | LalurMes, perfil.inicioAtividadeEm);
     const outras = (await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, w.from, w.to)).filter((u) => u !== scope.unitId);
     if (outras.length > 0) {
@@ -874,7 +875,7 @@ export class TaxAssessmentService {
     // Item 9 (e decisão 1 do PR-3): só o IRPJ do prestador exclusivo lê a receita dos meses anteriores do ano.
     let contasDoMes: Record<string, MovimentoConta[]> = {};
     const receitaDoMes = async (k: number): Promise<ReceitaMes> => {
-      const b = mesBounds(ano, k);
+      const b = monthBounds(ano, k);
       const rec = await receitaBrutaPorAtividade({ accountRepo: this.accountRepo, postingRepo: this.postingRepo, fiscalProfileRepo: this.fiscalProfileRepo }, scope, b.from, b.to);
       if (k === m) contasDoMes = contasDaReceita(rec); // EMENDA RASTREIO (item 2): só o mês apurado tem linha RECEITA_*
       return { periodo: nomeMes(k), servicoCents: BigInt(rec.servicoCents), revendaCents: BigInt(rec.revendaCents), naoUsoCents: BigInt(rec.naoUsoCents) };
@@ -888,7 +889,7 @@ export class TaxAssessmentService {
     if (input.modoMensal === 'RECEITA_BRUTA') {
       const rec = await receitaDoMes(m);
       const anteriores = await receitasAnteriores();
-      const b = mesBounds(ano, m);
+      const b = monthBounds(ano, m);
       const receitaHospitalarCents = await this.receitaHospitalar(scope, perfil, b.from, b.to, avisos); // EFICIENCIA-FISCAL PR-5 item 26 (lacuna 2: estimativa também)
       const base = { tabela, ano, periodo: mes, receitaServicoCents: rec.servicoCents, receitaRevendaCents: rec.revendaCents, receitaNaoUsoCents: rec.naoUsoCents, receitaHospitalarCents, receitasMesesAnteriores: anteriores, perfil, deducoes };
       return {

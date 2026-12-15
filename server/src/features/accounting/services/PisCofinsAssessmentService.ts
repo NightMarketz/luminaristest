@@ -27,7 +27,7 @@ import { TAX_ASSESSMENT_CONFIRMED, TAX_ASSESSMENT_SUPERSEDED, toView, type TaxAs
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from '../models/pisCofinsParams';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { parametrosUsados, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
@@ -357,7 +357,7 @@ export class PisCofinsAssessmentService {
       );
     }
 
-    const w = mesBounds(ano, m);
+    const w = monthBounds(ano, m);
     const outras = (await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, w.from, w.to)).filter((u) => u !== scope.unitId);
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento em ${periodo}/${ano}: a apuração centralizada de várias unidades fica fora (ADR-INCR-PIS-COFINS D5; F-X7-7 a).`, {

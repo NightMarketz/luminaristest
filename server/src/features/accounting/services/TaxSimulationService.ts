@@ -13,7 +13,7 @@ import type {
 } from '../dtos/TaxSimulationDto';
 import { tabelaIbsCbsDe, tabelaProvisoriaCbsDe } from '../models/ibsCbsParams';
 import { issAliquotaMaxBp } from '../models/issLimite';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import { tabelaPisCofinsDe } from '../models/pisCofinsParams';
 import type { AtividadeInput, MesReceita, NaturezaSimples, TributoSimples } from '../models/simplesCalc';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
@@ -227,7 +227,7 @@ export class TaxSimulationService {
     let parceria = false;
     for (let k = 1; k <= 12; k += 1) {
       const competencia = `${ano}-${String(k).padStart(2, '0')}`;
-      const b = mesBounds(ano, k);
+      const b = monthBounds(ano, k);
       const rec = await receitaBrutaPorAtividade(deps, scope, b.from, b.to);
       const linhasPa = await this.receitaRepo.findByCompetencia(scope, competencia);
       const grupos = new Map<string, { natureza: NaturezaSimples; cTribNac: string | null; porMarca: Map<string, { excluir: TributoSimples[]; receita: bigint }> }>();
