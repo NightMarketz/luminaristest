@@ -108,6 +108,7 @@ import { LalurRepository } from '../features/accounting/repositories/LalurReposi
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
+import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
 import { statementParserBr } from '../features/accounting/paises/br/adapters/StatementParserBr';
@@ -1746,10 +1747,12 @@ export class ApplicationFactory {
     });
     // Extraído como const própria (não só inline no literal abaixo) porque FixedAssetService
     // (BE-INCR-FIXED-ASSETS, nó C8, PR-2) também a injeta (baixa lê disposalGain/LossAccountId).
+    // A′2 (PAIS-NA-BORDA F1, F-PBF1-4 a): o centro pergunta pela porta; a borda BR responde com a Parte B do e-Lalur.
+    const taxBookAccounts = new LalurParteBAccountLookup(this.repositories.lalur);
     const accountingScopeSettingsService = new AccountingScopeSettingsService(
       this.repositories.bankSettlement,
       this.repositories.account,
-      this.repositories.lalur,
+      taxBookAccounts,
       this.policies.accounting,
       this.repositories.accountantAssignment, // GOV-CONTADOR política versionada (item 13)
       this.repositories.accountingPolicyVersion,
@@ -1874,7 +1877,7 @@ export class ApplicationFactory {
         fiscalProfileService,
         accountingScopeSettingsService,
         this.repositories.account,
-        this.repositories.lalur,
+        taxBookAccounts,
       ),
       // BE-INCR-NFE-COST-REGIME (nó X6): perfil fiscal por escopo — o NfeImportService/NfePreviewService o LÊ
       // (requireCostRegime, F-X6-6 a) e nunca o escreve.

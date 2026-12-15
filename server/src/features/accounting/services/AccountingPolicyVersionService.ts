@@ -3,7 +3,7 @@ import { AccountantRequiredError, ForbiddenError, NotFoundError, PolicyNoAccount
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { ILalurRepository } from '../repositories/ILalurRepository';
+import type { TaxBookAccountLookup } from '../ports/TaxBookAccountLookup';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../repositories/IAccountingPolicyVersionRepository';
 import {
@@ -86,7 +86,7 @@ export class AccountingPolicyVersionService {
     private readonly fiscalProfileService: FiscalProfileService,
     private readonly scopeSettingsService: AccountingScopeSettingsService,
     private readonly accountRepo: IAccountRepository,
-    private readonly lalurRepo: ILalurRepository,
+    private readonly taxBookAccounts: TaxBookAccountLookup,
   ) {}
 
   /** Item 7: proposta do dono. */
@@ -244,8 +244,8 @@ export class AccountingPolicyVersionService {
       }
       const parteB = target === 'SCOPE_SETTINGS' ? src[PARTE_B_KEY] : undefined;
       if (typeof parteB === 'string' && !labels[parteB]) {
-        const b = await this.lalurRepo.findParteBById(scope, parteB);
-        if (b) labels[parteB] = `${b.codCtaB} — ${b.descricao}`;
+        const b = await this.taxBookAccounts.findById(scope, parteB);
+        if (b) labels[parteB] = b.label;
       }
     }
     return labels;
