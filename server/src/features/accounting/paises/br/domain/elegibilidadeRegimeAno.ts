@@ -1,0 +1,189 @@
+/**
+ * Elegibilidade de cada regime no ano (PR-1, item 5) — função pura, sem I/O. Quem monta a entrada é o leitor único.
+ *
+ * Três saídas por motivo: BARRED (vedação provada), UNVERIFIED (falta a declaração ou o dado) e ELIGIBLE (aviso com data:
+ * o regime vale neste ano e cai em `effectiveFrom`). O regime em que a empresa já está não fica UNVERIFIED por falta de
+ * declaração; vedação provada continua valendo. Parâmetro legal ausente lança: nunca se presume limite.
+ */
+import { linhaLegalVigente, ParametroLegalAusenteError } from '../../../../legalParameters/public/legalParameter';
+import type { RegimeSimulado } from '../../../dtos/TaxSimulationDto';
+import { brl } from '../../../models/presumidoTeto';
+import { aggregateEligibility, type EligibilityState } from '../../../models/regimeEligibility';
+import { alertasDeInterdependencia, incisosDaParticipacao } from '../../../models/taxOptimizationAlertas';
+import {
+  CODIGOS_OBRIGACAO_REAL,
+  CODIGOS_VEDACAO_SIMPLES,
+  type CodigoMotivoBr,
+  type CodigoVedacaoSimples,
+  type ElegibilidadeRegimeAno,
+  type EntradaElegibilidade,
+  type MotivoElegibilidade,
+} from '../models/regimeElegibilidade';
+
+const BASE_TETO = 'Lei 9.718/1998 art. 13 caput e art. 14 I';
+const BASE_EXCESSO = 'LC 123/2006 art. 3º §§ 9º e 9º-A';
+const BASE_INICIO = 'LC 123/2006 art. 3º §§ 2º, 10 e 12';
+
+const CODIGO_DO_INCISO = {
+  III: 'VEDACAO_SIMPLES_SOCIO_EMPRESARIO_OUTRA_ME_EPP',
+  IV: 'VEDACAO_SIMPLES_SOCIO_MAIS_DE_10PCT_OUTRA_EMPRESA',
+  V: 'VEDACAO_SIMPLES_SOCIO_ADMINISTRADOR_OUTRA_PJ',
+} as const satisfies Record<'III' | 'IV' | 'V', CodigoVedacaoSimples>;
+
+const motivo = (
+  code: CodigoMotivoBr,
+  legalBasis: string,
+  detail: string,
+  state: EligibilityState,
+  effectiveFrom: string | null = null,
+): MotivoElegibilidade => ({ code, legalBasis, detail, effectiveFrom, state });
+
+const doCatalogo = (codigo: CodigoVedacaoSimples, state: EligibilityState, complemento = ''): MotivoElegibilidade => {
+  const item = CODIGOS_VEDACAO_SIMPLES.find((i) => i.codigo === codigo)!;
+  return motivo(codigo, item.base, `${item.descricao}${complemento}`, state);
+};
+
+const NAO_DECLARADO = ': falta declarar';
+
+const mesDe = (ano: number, mes: number): string => `${ano}-${String(mes).padStart(2, '0')}`;
+
+/** Limite da EPP no ano; proporcional aos meses de atividade quando a empresa abriu nele (LC 123 art. 3º § 2º). */
+const eppDoAno = (e: EntradaElegibilidade, ano: number): bigint => {
+  const data = `${ano}-01-01`;
+  const valor = linhaLegalVigente(e.linhas, 'SIMPLES_LIMITE', 'EPP', data)?.valorInt;
+  if (valor === null || valor === undefined) throw new ParametroLegalAusenteError('SIMPLES_LIMITE', data, 'EPP');
+  const epp = BigInt(valor);
+  if (!e.inicioAtividade?.startsWith(`${ano}-`)) return epp;
+  return (epp * BigInt(13 - Number(e.inicioAtividade.slice(5, 7)))) / 12n;
+};
+
+/** Receita acumulada do ano, mês a mês, até a competência de corte (inclusive). */
+const acumulados = (e: EntradaElegibilidade, ano: number): Array<{ mes: number; total: bigint }> => {
+  let total = 0n;
+  const saida: Array<{ mes: number; total: bigint }> = [];
+  for (let mes = 1; mes <= 12 && mesDe(ano, mes) <= e.competenciaCorte; mes += 1) {
+    total += e.receitaMensalPj.get(mesDe(ano, mes)) ?? 0n;
+    saida.push({ mes, total });
+  }
+  return saida;
+};
+
+const somaAno = (e: EntradaElegibilidade, ano: number): bigint => acumulados(e, ano).at(-1)?.total ?? 0n;
+
+const acimaDe20 = (receita: bigint, limite: bigint): boolean => receita * 10n > limite * 12n;
+
+const motivosDeReceita = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
+  const { ano } = e;
+  const saida: MotivoElegibilidade[] = [];
+  const anterior = somaAno(e, ano - 1);
+  if (anterior > 0n) {
+    const limiteAnterior = eppDoAno(e, ano - 1);
+    if (anterior > limiteAnterior) {
+      saida.push(motivo('LIMITE_EPP_ANO_ANTERIOR', 'Res. CGSN 140/2018 art. 15 I; LC 123/2006 art. 3º II e § 2º', `receita de ${ano - 1} ${brl(anterior)} acima do limite ${brl(limiteAnterior)}`, 'BARRED', `${ano}-01-01`));
+    }
+  }
+
+  const epp = eppDoAno(e, ano);
+  const atual = somaAno(e, ano);
+  if (atual <= epp) return saida;
+  const detalhe = `receita acumulada de ${ano} ${brl(atual)} acima do limite ${brl(epp)}`;
+  const anoSeguinte = `${ano + 1}-01-01`;
+
+  if (e.inicioAtividade?.startsWith(`${ano}-`)) {
+    const retroage = acimaDe20(atual, epp);
+    saida.push(motivo('EXCESSO_INICIO_ATIVIDADE', BASE_INICIO, `${detalhe}, proporcional ao início de atividade`, retroage ? 'BARRED' : 'ELIGIBLE', retroage ? `${e.inicioAtividade}-01` : anoSeguinte));
+    return saida;
+  }
+
+  const estouro = acumulados(e, ano).find((a) => acimaDe20(a.total, epp));
+  if (!estouro) {
+    saida.push(motivo('EXCESSO_EPP_ATE_20', BASE_EXCESSO, `${detalhe} em até 20%`, 'ELIGIBLE', anoSeguinte));
+  } else if (estouro.mes === 12) {
+    // O mês seguinte ao excesso já é do outro ano: neste, o regime ainda vale até o fim.
+    saida.push(motivo('EXCESSO_EPP_ACIMA_20', BASE_EXCESSO, `${detalhe} em mais de 20%`, 'ELIGIBLE', anoSeguinte));
+  } else {
+    saida.push(motivo('EXCESSO_EPP_ACIMA_20', BASE_EXCESSO, `${detalhe} em mais de 20%`, 'BARRED', `${mesDe(ano, estouro.mes + 1)}-01`));
+  }
+  return saida;
+};
+
+const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
+  const socios = e.socios.filter((s) => s.vigente);
+  const saida: MotivoElegibilidade[] = [];
+  const nomes = (lista: typeof socios): string => `: ${lista.map((s) => s.nome).join(', ')}`;
+  const pjs = socios.filter((s) => s.tipoPessoa === 'PJ');
+  if (pjs.length > 0) saida.push(doCatalogo('VEDACAO_SIMPLES_PJ_NO_CAPITAL', 'BARRED', nomes(pjs)));
+  const noExterior = socios.filter((s) => !s.residenteBrasil);
+  if (noExterior.length > 0) saida.push(doCatalogo('VEDACAO_SIMPLES_SOCIO_NO_EXTERIOR', 'BARRED', nomes(noExterior)));
+
+  const anterior = somaAno(e, e.ano - 1);
+  const atual = somaAno(e, e.ano);
+  const receita = anterior > atual ? anterior : atual;
+  const porCodigo = new Map<CodigoVedacaoSimples, MotivoElegibilidade>();
+  for (const socio of socios) {
+    const alertas = alertasDeInterdependencia([socio], receita, eppDoAno(e, e.ano));
+    const vedado = alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
+    const alerta = vedado ?? alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA');
+    if (!alerta) continue;
+    for (const inciso of new Set((socio.outrasParticipacoes ?? []).flatMap((p) => incisosDaParticipacao(socio, p)))) {
+      const codigo = CODIGO_DO_INCISO[inciso];
+      // Um motivo por código: a vedação provada de um sócio prevalece sobre a dúvida de outro.
+      if (porCodigo.get(codigo)?.state === 'BARRED') continue;
+      porCodigo.set(codigo, doCatalogo(codigo, vedado ? 'BARRED' : 'UNVERIFIED', `: ${alerta.detalhe}`));
+    }
+  }
+  return [...saida, ...porCodigo.values()];
+};
+
+const motivosSimples = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
+  const jaOptante = e.regimeAtual === 'SIMPLES';
+  const saida = [...motivosDeReceita(e), ...motivosDeSocios(e)];
+  if (e.locacaoImovelProprio === true) saida.push(doCatalogo('VEDACAO_SIMPLES_LOCACAO_IMOVEL_PROPRIO', 'BARRED'));
+  else if (e.locacaoImovelProprio === null && !jaOptante) saida.push(doCatalogo('VEDACAO_SIMPLES_LOCACAO_IMOVEL_PROPRIO', 'UNVERIFIED', NAO_DECLARADO));
+  for (const item of CODIGOS_VEDACAO_SIMPLES) {
+    if (item.conferencia !== 'DECLARACAO') continue;
+    const resposta = e.declaracaoVedacoes?.[item.codigo];
+    if (resposta === 'SIM') saida.push(doCatalogo(item.codigo, 'BARRED'));
+    else if (resposta === undefined && !jaOptante) saida.push(doCatalogo(item.codigo, 'UNVERIFIED', NAO_DECLARADO));
+  }
+  return saida;
+};
+
+const valorOuAusente = (cents: bigint | null): string => (cents === null ? 'não informado' : brl(cents));
+
+const detalheDoTeto = ({ tetoPresumido: t }: EntradaElegibilidade): string =>
+  `receita ${valorOuAusente(t.receitaUsadaCents)} acima do teto ${valorOuAusente(t.limiteCents)}`;
+
+const motivosPresumido = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
+  const saida: MotivoElegibilidade[] = [];
+  if (e.tetoPresumido.situacao === 'EXCEDIDO') saida.push(motivo('TETO_PRESUMIDO_EXCEDIDO', BASE_TETO, detalheDoTeto(e), 'BARRED', `${e.ano}-01-01`));
+  if (e.tetoPresumido.situacao === 'NAO_CONFERIDO') saida.push(motivo('TETO_PRESUMIDO_NAO_CONFERIDO', BASE_TETO, 'receita do ano anterior não conferida contra o teto', 'UNVERIFIED'));
+  if (e.lucroRealObrigatorioDeclarado === true) saida.push(motivo('OBRIGACAO_REAL_DECLARADA', 'Lei 9.718/1998 art. 14', 'a empresa declarou obrigação ao Lucro Real', 'BARRED'));
+
+  const faltando: string[] = [];
+  for (const item of CODIGOS_OBRIGACAO_REAL) {
+    if (item.conferencia !== 'DECLARACAO') continue;
+    const resposta = e.declaracaoObrigacaoReal?.[item.codigo];
+    if (resposta === 'SIM') saida.push(motivo(item.codigo, item.base, item.descricao, 'BARRED'));
+    else if (resposta === undefined) faltando.push(item.inciso);
+  }
+  if (faltando.length > 0 && e.regimeAtual !== 'PRESUMIDO' && e.lucroRealObrigatorioDeclarado === null) {
+    saida.push(motivo('OBRIGACAO_REAL_NAO_DECLARADA', 'Lei 9.718/1998 art. 14', `falta declarar os incisos ${faltando.join(', ')}`, 'UNVERIFIED'));
+  }
+  return saida;
+};
+
+/** O Lucro Real nunca é vedado; o teto excedido só explica por que ele é obrigatório. */
+const motivosReal = (e: EntradaElegibilidade): MotivoElegibilidade[] =>
+  e.tetoPresumido.situacao === 'EXCEDIDO'
+    ? [motivo('OBRIGACAO_REAL_RECEITA_ACIMA_DO_TETO', BASE_TETO, detalheDoTeto(e), 'ELIGIBLE', `${e.ano}-01-01`)]
+    : [];
+
+export const elegibilidadeRegimeAno: ElegibilidadeRegimeAno = (e) => {
+  const linha = (regime: RegimeSimulado, reasons: MotivoElegibilidade[]) => ({ regime, state: aggregateEligibility(reasons), reasons });
+  return {
+    year: e.ano,
+    regimes: [linha('SIMPLES', motivosSimples(e)), linha('PRESUMIDO', motivosPresumido(e)), linha('REAL', motivosReal(e))],
+    alerts: [],
+  };
+};

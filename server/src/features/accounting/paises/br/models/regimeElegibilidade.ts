@@ -81,6 +81,9 @@ export const CODIGOS_OBRIGACAO_REAL = [
 ] as const satisfies ReadonlyArray<ItemCatalogo<string>>;
 export type CodigoObrigacaoReal = (typeof CODIGOS_OBRIGACAO_REAL)[number]['codigo'];
 
+/** Obrigação ao Real sem inciso apontado: a declaração geral do cadastro, ou a falta dela (Lei 9.718 art. 14). */
+export const CODIGOS_OBRIGACAO_GERAL = ['OBRIGACAO_REAL_DECLARADA', 'OBRIGACAO_REAL_NAO_DECLARADA'] as const;
+
 /** Códigos de receita (§2): o inciso I do art. 15 se desdobra nos efeitos do excesso da LC 123 art. 3º §§ 9º, 9º-A, 10 e 12. */
 export const CODIGOS_RECEITA = [
   'LIMITE_EPP_ANO_ANTERIOR',
@@ -90,7 +93,7 @@ export const CODIGOS_RECEITA = [
   'TETO_PRESUMIDO_EXCEDIDO',
   'TETO_PRESUMIDO_NAO_CONFERIDO',
 ] as const;
-export type CodigoMotivoBr = CodigoVedacaoSimples | CodigoObrigacaoReal | (typeof CODIGOS_RECEITA)[number];
+export type CodigoMotivoBr = CodigoVedacaoSimples | CodigoObrigacaoReal | (typeof CODIGOS_RECEITA)[number] | (typeof CODIGOS_OBRIGACAO_GERAL)[number];
 
 export type MotivoElegibilidade = EligibilityReason<CodigoMotivoBr>;
 export type ElegibilidadeAno = YearEligibility<RegimeSimulado, AlertaSimples, CodigoMotivoBr>;
@@ -109,6 +112,8 @@ export interface EntradaElegibilidade {
   /** `SIMPLES_LIMITE`, `TAX_ASSESSMENT`. */
   linhas: readonly LinhaLegal[];
   socios: ReadonlyArray<{
+    id: string;
+    nome: string;
     tipoPessoa: 'PF' | 'PJ';
     residenteBrasil: boolean;
     outrasParticipacoes: OutraParticipacao[] | null;
