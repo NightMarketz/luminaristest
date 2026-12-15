@@ -144,7 +144,7 @@ export interface EntradaEstimativa {
   ano: number;
   periodo: LalurMes;
   tributo: TributoApuracao;
-  /** Item 5 — `receitaBrutaPorAtividade` do MÊS (`mesBounds`), com o gate de exaustividade já rodado. */
+  /** Item 5 — `receitaBrutaPorAtividade` do MÊS (`monthBounds`), com o gate de exaustividade já rodado. */
   receitaServicoCents: bigint;
   receitaRevendaCents: bigint;
   /** BE-INCR-H1-REFERENCIAL-3-4 (F-HR-3 b) — conta 3.4 do mês, com sinal; ausente = 0. */

@@ -9,7 +9,7 @@
  * `jest.setSystemTime` é o oráculo: sem congelar o relógio, este teste passaria/falharia conforme a
  * hora em que a suíte roda — exatamente a razão pela qual o defeito sobreviveu.
  */
-import { calendarDayAsWritten, fiscalYearOf, isValidDateOnly, saleDayAsWritten, scopeDay, scopeToday } from '../dates';
+import { calendarDayAsWritten, fiscalYearOf, isValidDateOnly, monthBounds, saleDayAsWritten, scopeDay, scopeToday } from '../dates';
 import { ValidationError } from '../../../../lib/errors';
 
 const BRT = { timeZone: 'America/Sao_Paulo' };
@@ -156,5 +156,18 @@ describe('fiscalYearOf — ano fiscal de uma data de lançamento (lacuna 1fd7)',
   });
   it('Date gravada à meia-noite UTC (entry.date do Prisma) dá o mesmo ano da string', () => {
     expect(fiscalYearOf(new Date('2026-01-01'))).toBe(2026);
+  });
+});
+
+describe('monthBounds — janela UTC do mês sozinho (F-PBF1-1 a)', () => {
+  it('janeiro: de 01/01 00:00:00.000Z a 31/01 23:59:59.999Z', () => {
+    expect(monthBounds(2026, 1)).toEqual({ from: new Date('2026-01-01T00:00:00.000Z'), to: new Date('2026-01-31T23:59:59.999Z') });
+  });
+  it('fevereiro de 2028 (bissexto) termina em 29; o de 2027 em 28', () => {
+    expect(monthBounds(2028, 2)).toEqual({ from: new Date('2028-02-01T00:00:00.000Z'), to: new Date('2028-02-29T23:59:59.999Z') });
+    expect(monthBounds(2027, 2).to).toEqual(new Date('2027-02-28T23:59:59.999Z'));
+  });
+  it('dezembro fecha no ano certo (31/12 do mesmo ano, sem virar para o seguinte)', () => {
+    expect(monthBounds(2026, 12)).toEqual({ from: new Date('2026-12-01T00:00:00.000Z'), to: new Date('2026-12-31T23:59:59.999Z') });
   });
 });

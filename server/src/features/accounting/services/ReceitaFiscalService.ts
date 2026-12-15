@@ -2,7 +2,7 @@ import { ForbiddenError } from '../../../lib/errors';
 import { reaisToCents } from '../../../lib/saleLine';
 import { CLOSING_SOURCE_TYPE } from '../models/closing';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import { RESALE_REVENUE_ACCOUNT, SERVICE_REVENUE_ACCOUNT, splitRevenueCredit } from '../domain/mappers/revenueSplit';
 import type { SaleRevenueLine } from './bridges/saleItems';
 import type { AccountingScope } from '../models/AccountingScope';
@@ -230,7 +230,7 @@ export class ReceitaFiscalService {
     const contas = await Promise.all([SERVICE_REVENUE_ACCOUNT, RESALE_REVENUE_ACCOUNT, DEVOLUCOES_ACCOUNT].map((c) => this.accountRepo.findByCode(scope, c)));
     const ids = new Set(contas.filter((c) => c !== null).map((c) => c!.id));
     const [ano, mes] = competencia.split('-').map(Number);
-    const { from, to } = mesBounds(ano, mes);
+    const { from, to } = monthBounds(ano, mes);
     const totais = await this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, { from, to, excludeSourceTypes: [CLOSING_SOURCE_TYPE] });
     const razaoCents = totais.filter((t) => ids.has(t.accountId)).reduce((s, t) => s + t.creditCents - t.debitCents, 0);
     const ok = subrazaoCents === razaoCents;
