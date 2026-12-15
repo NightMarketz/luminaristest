@@ -1,5 +1,6 @@
 import type { LinhaLegal } from '../../../../legalParameters/public/legalParameter.types';
 import type { OutraParticipacao } from '../../../dtos/PartnerDto';
+import type { SocioComParticipacoes } from '../../../models/taxOptimizationAlertas';
 import type { AlertaSimples } from '../../../dtos/SimplesDto';
 import type { RegimeSimulado } from '../../../dtos/TaxSimulationDto';
 import type { TetoPresumidoResultado } from '../../../models/presumidoTeto';
@@ -136,8 +137,13 @@ export interface EntradaElegibilidade {
  */
 export type ElegibilidadeRegimeAno = (e: EntradaElegibilidade) => ElegibilidadeAno;
 
-/** Pura. Os alertas de limite que o X14 já emite, com os mesmos códigos e textos, e o booleano do sublimite. Corpo: PR-1. */
+/** O que os limites do Simples leem; uma `EntradaElegibilidade` completa também serve. */
+export type EntradaLimitesDoSimples = Pick<EntradaElegibilidade, 'linhas' | 'receitaMensalPj' | 'inicioAtividade'> & {
+  socios: readonly SocioComParticipacoes[];
+};
+
+/** Pura. Os alertas de limite que o X14 já emite, com os mesmos códigos e textos, e o booleano do sublimite. Corpo: `domain/limitesDoSimples.ts`. */
 export type LimitesDoSimples = (
-  e: EntradaElegibilidade,
+  e: EntradaLimitesDoSimples,
   competencia: string,
 ) => { alertas: AlertaSimples[]; sublimiteExcedido: boolean };
