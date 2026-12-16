@@ -153,6 +153,44 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
     }
   });
 
+  it('PAIS-NA-BORDA-F3 item 22 (FIM_RESULTADO_TRANSICAO_LUCROS): 2025 aceita, 2026 → 400 com a mensagem de antes; sem a linha → 400 PARAMETRO_LEGAL_AUSENTE, e o corrente segue', async () => {
+    const dono = await cenario();
+    const ato = await prisma.sourceDocument.create({ data: { userId: dono.id, unitId: dono.unitId, sourceType: 'ato.aprovacao.lucros', description: 'ata' } });
+    const transicao = { origemLucro: 'TRANSICAO', anoResultado: 2025, aprovadoEm: '2026-01-20', atoSourceDocumentId: ato.id };
+    const fora = await criar(dono, corpo(dono, dono.socio, { ...transicao, anoResultado: 2026 }));
+    expect([fora.status, JSON.stringify(fora.body)]).toEqual([400, expect.stringContaining('TRANSICAO exige anoResultado ≤ 2025')]);
+    const legal = getFactory().getLegalParameterService();
+    await prisma.legalParameter.update({ where: { id: 'lp-marco-lucros-fim-transicao' }, data: { status: 'REVOKED' } });
+    try {
+      await legal.aquecer();
+      const semLinha = await criar(dono, corpo(dono, dono.socio, transicao));
+      expect([semLinha.status, semLinha.body.code]).toEqual([400, 'PARAMETRO_LEGAL_AUSENTE']);
+      expect(await lancamentos(dono)).toHaveLength(0);
+      expect((await criar(dono, corpo(dono, dono.socio))).status).toBe(201);
+    } finally {
+      await prisma.legalParameter.update({ where: { id: 'lp-marco-lucros-fim-transicao' }, data: { status: 'PUBLISHED' } });
+      await legal.aquecer();
+    }
+    expect((await criar(dono, corpo(dono, dono.socio, transicao))).status).toBe(201);
+  });
+
+  it('PAIS-NA-BORDA-F3 item 22 (A1 da revisão): o teto do ano é número, não texto — 10000, 20250 e 202500 → 400 na prévia e no create, como na main; 999, 0 e -1 seguem aceitos', async () => {
+    const dono = await cenario();
+    const ato = await prisma.sourceDocument.create({ data: { userId: dono.id, unitId: dono.unitId, sourceType: 'ato.aprovacao.lucros', description: 'ata' } });
+    const transicao = { origemLucro: 'TRANSICAO', aprovadoEm: '2026-01-20', atoSourceDocumentId: ato.id };
+    for (const anoResultado of [10000, 20250, 202500]) {
+      const entrada = corpo(dono, dono.socio, { ...transicao, anoResultado });
+      const previa = await request(app).post(`${BASE}/preview`).set(authHeader(dono)).send(entrada);
+      for (const fora of [previa, await criar(dono, entrada)]) {
+        expect([anoResultado, fora.status, JSON.stringify(fora.body)]).toEqual([anoResultado, 400, expect.stringContaining('TRANSICAO exige anoResultado ≤ 2025')]);
+      }
+    }
+    expect(await lancamentos(dono)).toHaveLength(0);
+    for (const anoResultado of [999, 0, -1]) {
+      expect([anoResultado, (await criar(dono, corpo(dono, dono.socio, { ...transicao, anoResultado }))).status]).toEqual([anoResultado, 201]);
+    }
+  });
+
   it('item 13 (L5): sócio PJ residente ⇒ IRRF 0 em 60k, sem somar com ninguém', async () => {
     const dono = await cenario();
     const r = await criar(dono, corpo(dono, dono.socioPj, { brutoCents: 6_000_000 }));

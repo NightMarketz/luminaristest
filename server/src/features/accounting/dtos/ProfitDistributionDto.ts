@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isValidDateOnly } from '../models/dates';
 import { MAX_CENTS } from '../models/money';
-import { ANO_RESULTADO_TRANSICAO_MAX, ORIGENS_LUCRO, PROFIT_DISTRIBUTION_EVENTOS } from '../models/profitDistribution';
+import { ORIGENS_LUCRO, PROFIT_DISTRIBUTION_EVENTOS } from '../models/profitDistribution';
 
 /**
  * BE-INCR-IRRF-DISTRIBUICAO PR-2 (BRIEF itens 10–21, §4 `ProfitDistributionInputSchema`; F-IRD-4, F-IRD-5R, F-IRD-6,
@@ -9,6 +9,7 @@ import { ANO_RESULTADO_TRANSICAO_MAX, ORIGENS_LUCRO, PROFIT_DISTRIBUTION_EVENTOS
  * aplica ao caso é recusado (400), nunca aceito e ignorado: `contraAccountId` só fora de CREDITO (a conta do CREDITO vem
  * do perfil fiscal, item 11); os campos da transição só com `origemLucro = TRANSICAO` (item 14). O prazo da aprovação
  * (`aprovadoEm` ≤ a linha vigente de `TRANSICAO_APROVACAO_ATE`) é do serviço: depende do parâmetro legal.
+ * O teto de `anoResultado` também é do serviço (`MARCO_LEGAL/FIM_RESULTADO_TRANSICAO_LUCROS`, PAIS-NA-BORDA-F3 item 20).
  */
 const dateOnly = (field: string) => z.string().refine(isValidDateOnly, `${field} deve ser uma data real YYYY-MM-DD`);
 const centsPositive = z.number().int().min(1).max(MAX_CENTS);
@@ -42,11 +43,9 @@ export const ProfitDistributionInputSchema = z
     }
   })
   .superRefine((v, ctx) => {
-    // Item 14 (L4, F-IRD-6): a transição exige o ano do resultado (≤ 2025), a data da aprovação e o ato anexado.
+    // Item 14 (L4, F-IRD-6): a transição exige o ano do resultado, a data da aprovação e o ato anexado.
     if (v.origemLucro === 'TRANSICAO') {
-      if (v.anoResultado === undefined || v.anoResultado > ANO_RESULTADO_TRANSICAO_MAX) {
-        ctx.addIssue({ code: 'custom', path: ['anoResultado'], message: `TRANSICAO exige anoResultado ≤ ${ANO_RESULTADO_TRANSICAO_MAX}` });
-      }
+      if (v.anoResultado === undefined) ctx.addIssue({ code: 'custom', path: ['anoResultado'], message: 'TRANSICAO exige anoResultado' });
       if (v.aprovadoEm === undefined) ctx.addIssue({ code: 'custom', path: ['aprovadoEm'], message: 'TRANSICAO exige aprovadoEm' });
       if (v.atoSourceDocumentId === undefined) ctx.addIssue({ code: 'custom', path: ['atoSourceDocumentId'], message: 'TRANSICAO exige o ato de aprovação anexado' });
     } else {

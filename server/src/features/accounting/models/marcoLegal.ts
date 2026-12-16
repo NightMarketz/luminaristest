@@ -21,6 +21,10 @@ export const MARCOS_LEGAIS = [
   'FIM_REGIME_CAIXA_SIMPLES',
   // LC 214/2025 art. 343 (2026: só IBS estadual de 0,1%) e art. 344 (2027: estadual 0,05% + municipal 0,05%).
   'INICIO_IBS_MUNICIPAL',
+  // LC 116/2003 art. 8º-B caput, incluído pela LC 214/2025 art. 508 (fatos geradores de 01/01/2029 a 31/12/2032).
+  'INICIO_TRANSICAO_ISS',
+  // Lei 9.250/1995 art. 6º-A § 3º I, incluído pela Lei 15.270/2025 (resultados apurados até o ano-calendário de 2025): 1º dia fora.
+  'FIM_RESULTADO_TRANSICAO_LUCROS',
 ] as const;
 export type MarcoLegal = (typeof MARCOS_LEGAIS)[number];
 
@@ -54,10 +58,21 @@ export function inicioOpcaoIbsCbsDasCompetencia(linhas: readonly LinhaLegal[], d
  * Perfil/ano-calendário `ano` ANTES do marco = o ano inteiro termina antes dele (`ano-12-31 < marco`). Com marco em 1º de janeiro
  * é "ano < ano do marco"; com marco no meio do ano, o ano que contém o marco NÃO é "antes" (a regra já vale em parte dele).
  */
-export const anoTerminaAntesDoMarco = (ano: number, dataMarco: string): boolean => `${ano}-12-31` < dataMarco;
+export const anoTerminaAntesDoMarco = (ano: number, dataMarco: string): boolean => ano < anoDoMarco(dataMarco);
 
 /** Perfil/ano-calendário `ano` DEPOIS do marco = o ano inteiro começa nele ou depois (`ano-01-01 >= marco`). */
-export const anoComecaNoOuDepoisDoMarco = (ano: number, dataMarco: string): boolean => `${ano}-01-01` >= dataMarco;
+export const anoComecaNoOuDepoisDoMarco = (ano: number, dataMarco: string): boolean => {
+  const anoMarco = anoDoMarco(dataMarco);
+  return ano > anoMarco || (ano === anoMarco && dataMarco.slice(5) === '01-01');
+};
+
+/**
+ * O ano é comparado como NÚMERO: a comparação de texto (`"${ano}-12-31" < marco`) ordena 20250 antes de 2026 ('0' < '2' na 5ª
+ * posição) e 999 depois de 2026 ('9' > '2'), o que deixava passar o ano de 5+ dígitos que o teto `<= 2025` da main recusava.
+ */
+function anoDoMarco(dataMarco: string): number {
+  return Number(dataMarco.slice(0, 4));
+}
 
 /** Como a mensagem ao usuário fala do marco: só o ano quando é 1º de janeiro ("2027"), senão `DD/MM/AAAA`. */
 export function rotuloDoMarco(dataMarco: string): string {

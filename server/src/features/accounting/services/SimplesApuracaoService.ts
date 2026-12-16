@@ -21,7 +21,7 @@
 import type { Prisma, ReceitaFiscalLinha, SalaoParceriaContrato, SimplesApuracao } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
-import { inicioLc214Competencia } from '../models/marcoLegal';
+import { dataDoMarco, inicioLc214Competencia } from '../models/marcoLegal';
 import { ParametroLegalAusenteError, linhaLegalVigente, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 import type { AccountingLegalTable } from '../models/legalTables';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
@@ -50,7 +50,7 @@ import { alertasDeInterdependencia, alertasDeParceria, alertasDeProjecao, receit
 import type { IIssBeneficioMunicipalRepository } from '../repositories/IIssBeneficioMunicipalRepository';
 import { beneficioDaAtividade, excecaoPisoIss, type BeneficioCadastrado } from '../models/issBeneficio';
 import { issAliquotaMinBp } from '../models/issLimite';
-import { INICIO_TRANSICAO_ISS, issExtinto } from '../models/issTransicao';
+import { issExtinto } from '../models/issTransicao';
 import { toBeneficio } from './IssBeneficioMunicipalService';
 import { TABELA_ANEXO_XI, anexoXiVigente, cnaesForaDoAnexo, enquadramentoDasOcupacoes, transportadorNaTabelaB, ocupacoesExcluidas, type OcupacaoAnexoXi } from '../models/meiAnexoXi';
 import type { IssBeneficioTipo } from '../dtos/IssBeneficioMunicipalDto';
@@ -693,15 +693,17 @@ export class SimplesApuracaoService {
         e.beneficioIss = { tipo: b.tipo, reducaoBpPorFaixa: b.reducaoBpPorFaixa, pisoIssBp };
       }
     }
-    // Item 12: benefício que começou antes de 2029 e segue vigente em 01/01/2029 — aviso (não bloqueio) no PA 2029-01 com a
+    // Item 12: benefício que começou antes do marco INICIO_TRANSICAO_ISS e segue vigente nele — aviso (não bloqueio) no PA do marco com a
     // regra aplicada (P-ISS-2 → ramo § 3º do ADCT art. 128: o percentual do benefício fica mantido até 31/12/2032).
-    if (competencia === INICIO_TRANSICAO_ISS.slice(0, 7)) {
+    // O marco só é lido (e exigido) quando há benefício.
+    const inicioIss = beneficios.size > 0 ? dataDoMarco(linhas, 'INICIO_TRANSICAO_ISS', dataPa) : null;
+    if (inicioIss !== null && competencia === inicioIss.slice(0, 7)) {
       for (const b of new Set(beneficios.values())) {
-        if (b.vigenteDesde >= INICIO_TRANSICAO_ISS || (b.vigenteAte !== null && b.vigenteAte < INICIO_TRANSICAO_ISS)) continue;
+        if (b.vigenteDesde >= inicioIss || (b.vigenteAte !== null && b.vigenteAte < inicioIss)) continue;
         alertas.push({
           severity: 'WARNING',
           codigo: 'BENEFICIO_ISS_TRANSICAO_8B',
-          detalhe: `benefício municipal de ISS (${b.legislacao}) vigente desde ${b.vigenteDesde} cruza 01/01/2029: o percentual do benefício fica mantido até 31/12/2032 (ADCT art. 128 § 3º) e não cai de novo pelo fator da LC 116 art. 8º-B; a redução de 2029–2032 vem das alíquotas da tabela`,
+          detalhe: `benefício municipal de ISS (${b.legislacao}) vigente desde ${b.vigenteDesde} cruza ${inicioIss.split('-').reverse().join('/')}: o percentual do benefício fica mantido até 31/12/2032 (ADCT art. 128 § 3º) e não cai de novo pelo fator da LC 116 art. 8º-B; a redução de 2029–2032 vem das alíquotas da tabela`,
         });
       }
     }

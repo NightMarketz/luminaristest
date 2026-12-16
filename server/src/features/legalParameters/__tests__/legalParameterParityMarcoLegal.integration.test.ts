@@ -4,14 +4,17 @@
  * é o que o literal `INICIO_LC214 = '2027-01'` valia (a prova de que o literal pôde sair). Sem consumidor lendo o literal
  * de novo: o cálculo recusa sem a linha (fail-closed).
  */
+import fs from 'fs';
+import path from 'path';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
-import { LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAIS_SEMENTE, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3, legalParamsSeedRows } from '@test/helpers/legalParams';
 import { getFactory } from '@/lib/factory';
 import { createFormatRegistry } from '../models/formatRegistry';
 import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../../accounting/paises/br/legalParameters';
 import { DP_BR_LEGAL_PARAMETER_FORMATS } from '../../dp/paises/br/legalParameters';
 import { ParametroLegalAusenteError, type LinhaLegal } from '../models/legalParameter';
 import { dataDoMarco, inicioLc214Competencia } from '@/features/accounting/models/marcoLegal';
+import { fatorReducaoIssBp } from '@/features/accounting/models/issTransicao';
 
 // PAIS-NA-BORDA-F3 item 8: a mesma regra de antes, agora declarada pela borda (contabilidade BR + DP BR).
 const erroDeFormato = createFormatRegistry([...ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS, ...DP_BR_LEGAL_PARAMETER_FORMATS]).formatError;
@@ -30,10 +33,12 @@ describe('Onda 3.2 fatia 4 — paridade MARCO_LEGAL: semente × banco migrado', 
   afterAll(() => disconnectDb());
 
   it('o banco tem exatamente as linhas da semente (id, chave, valor, fonte, vigência, status)', () => {
-    const semente = legalParamsSeedRows([LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2]); // v1 (RBT12) + v2 (ressalva #1363: opção IBS/CBS no DAS, fim do caixa, IBS municipal)
+    const semente = legalParamsSeedRows([LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3]); // v1 (RBT12) + v2 (ressalva #1363: opção IBS/CBS no DAS, fim do caixa, IBS municipal)
     const pick = (l: LinhaLegal) => ({ id: l.id, tabela: l.tabela, chave: l.chave, discriminador: l.discriminador, valorTexto: l.valorTexto, fonte: l.fonte, vigenteDesde: l.vigenteDesde, vigenteAte: l.vigenteAte, status: l.status });
     expect(fot.map(pick).sort((a, b) => a.id.localeCompare(b.id))).toEqual(semente.map(pick).sort((a, b) => a.id.localeCompare(b.id)));
-    expect(fot.length).toBe(4);
+    expect(fot.length).toBe(6);
+    expect(dataDoMarco(fot, 'INICIO_TRANSICAO_ISS', '2026-06-01')).toBe('2029-01-01');
+    expect(dataDoMarco(fot, 'FIM_RESULTADO_TRANSICAO_LUCROS', '2026-06-01')).toBe('2026-01-01');
     expect(dataDoMarco(fot, 'INICIO_OPCAO_IBS_CBS_DAS', '2026-06-01')).toBe('2027-01-01');
     expect(dataDoMarco(fot, 'FIM_REGIME_CAIXA_SIMPLES', '2026-06-01')).toBe('2027-01-01');
     expect(dataDoMarco(fot, 'INICIO_IBS_MUNICIPAL', '2026-06-01')).toBe('2027-01-01');
@@ -54,5 +59,19 @@ describe('Onda 3.2 fatia 4 — paridade MARCO_LEGAL: semente × banco migrado', 
 
   it('sem linha em vigor o marco recusa (PARAMETRO_LEGAL_AUSENTE), não devolve o literal antigo', () => {
     expect(() => dataDoMarco([], 'INICIO_LC214_RBT12', '2027-03-01')).toThrow(ParametroLegalAusenteError);
+  });
+
+  it('PAIS-NA-BORDA-F3 item 19: a migração v3 carrega o texto da semente v3', () => {
+    const norm = (s: string) => s.replace(/\r\n/g, '\n');
+    const mig = fs.readFileSync(path.resolve(__dirname, '../../../../prisma/migrations/20261216120000_legal_parameters_marco_legal_v3/migration.sql'), 'utf8');
+    expect(norm(mig)).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3, 'utf8')).trimEnd());
+  });
+
+  it('PAIS-NA-BORDA-F3 item 22 (INICIO_TRANSICAO_ISS): o fator do ISS segue a linha — 0 até a véspera, 10% no marco; adiado o marco, 2029 volta a 0; sem linha recusa', () => {
+    const ehMarco = (l: LinhaLegal) => l.tabela === 'MARCO_LEGAL' && l.chave === 'INICIO_TRANSICAO_ISS';
+    expect([fatorReducaoIssBp(LEGAIS_SEMENTE, '2028-12-31'), fatorReducaoIssBp(LEGAIS_SEMENTE, '2029-01-01')]).toEqual([0, 1000]);
+    expect(fatorReducaoIssBp(LEGAIS_SEMENTE.map((l) => (ehMarco(l) ? { ...l, valorTexto: '2030-01-01' } : l)), '2029-06-01')).toBe(0);
+    const semMarco = LEGAIS_SEMENTE.filter((l) => !ehMarco(l));
+    for (const data of ['2028-12-31', '2029-01-01']) expect(() => fatorReducaoIssBp(semMarco, data)).toThrow(ParametroLegalAusenteError);
   });
 });

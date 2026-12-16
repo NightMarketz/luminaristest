@@ -18,6 +18,7 @@ import { ConflictError, ForbiddenError, NotFoundError, RetencaoExcedePagamentoEr
 import logger from '../../../lib/logger';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { exigirLinhaVigente, parametrosUsados, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { anoTerminaAntesDoMarco, dataDoMarco } from '../models/marcoLegal';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IProfitDistributionRepository, TotalPorConta } from '../repositories/IProfitDistributionRepository';
@@ -334,6 +335,12 @@ export class ProfitDistributionService {
 
     let transicao: Preparo['transicao'] = null;
     if (input.origemLucro === 'TRANSICAO') {
+      // Item 14 (L4) e PAIS-NA-BORDA-F3 item 20: o resultado é de ano que terminou antes do marco (Lei 9.250 art. 6º-A § 3º I).
+      // Fotografia à parte: o marco só barra a entrada, não é parâmetro do cálculo gravado na memória do evento.
+      const fimResultado = dataDoMarco(await this.legalParams.fotografia(['MARCO_LEGAL']), 'FIM_RESULTADO_TRANSICAO_LUCROS', input.dataEvento);
+      if (!anoTerminaAntesDoMarco(input.anoResultado as number, fimResultado)) {
+        throw new ValidationError(`TRANSICAO exige anoResultado ≤ ${Number(fimResultado.slice(0, 4)) - 1}`);
+      }
       // Item 14 (L4, L4a): aprovação até a linha vigente de TRANSICAO_APROVACAO_ATE (hoje 2026-01-31, liminar das ADIs
       // 7.912/7.914) e o ato anexado, do escopo.
       const linha = exigirLinhaVigente(linhas, 'IRRF_DISTRIBUICAO', 'TRANSICAO_APROVACAO_ATE', input.dataEvento);
