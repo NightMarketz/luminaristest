@@ -98,6 +98,42 @@ test('A2: worktree toda em junção continua silenciosa', () => {
   assert.equal(r.stdout, '');
 });
 
+// npm e npx falsos na frente do PATH: o teste prova a chave e as junções do worktree-deps sem instalar nada.
+function npmFalso() {
+  const bin = novoDir();
+  for (const nome of ['npm', 'npx']) {
+    if (process.platform === 'win32') fs.writeFileSync(path.join(bin, `${nome}.cmd`), '@exit /b 0\r\n');
+    else fs.writeFileSync(path.join(bin, nome), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  }
+  const chave = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  return { [chave]: `${bin}${path.delimiter}${process.env[chave]}` };
+}
+
+test('C-3: worktree nova ganha junção de harness/node_modules, e o manifesto do harness entra na chave do depósito', () => {
+  const raiz = novoDir();
+  copiar('scripts/worktree-deps.mjs', raiz);
+  for (const f of ['package.json', 'package-lock.json', 'server/package.json', 'my-app/package.json', 'harness/package.json', 'server/prisma/schema.prisma']) {
+    copiar(f, raiz);
+  }
+  const deposito = novoDir();
+  const env = { ...process.env, ...npmFalso(), LUMINARIS_DEPS_STORE: deposito };
+  const rodar = () => spawnSync(process.execPath, [path.join(raiz, 'scripts', 'worktree-deps.mjs')], { cwd: raiz, env, encoding: 'utf8' });
+  const link = path.join(raiz, 'harness', 'node_modules');
+  const entrada = () => path.dirname(path.dirname(fs.realpathSync(link)));
+
+  const r = rodar();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(fs.lstatSync(link).isSymbolicLink(), 'harness/node_modules é junção, não pasta própria');
+  const antes = entrada();
+  assert.equal(path.dirname(antes), deposito);
+  assert.ok(fs.existsSync(path.join(antes, 'harness', 'package.json')), 'o npm ci do depósito recebe o manifesto do harness');
+
+  fs.appendFileSync(path.join(raiz, 'harness', 'package.json'), '\n');
+  const r2 = rodar();
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  assert.notEqual(entrada(), antes, 'manifesto do harness mudou: entrada nova no depósito');
+});
+
 test('O1: worktrees-paradas conta node_modules real na raiz do workspace', () => {
   const raiz = novoDir();
   const principal = path.join(raiz, 'principal');

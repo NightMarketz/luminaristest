@@ -4,7 +4,8 @@
 // versão do lockfile da raiz instala UMA vez em `<depósito>/ws-<sha1>`, e a worktree ganha junções para lá.
 // Desde o PR-3 do MONOREPO-WORKSPACES (dono, chat, 2026-11-04: "Executa o PR-3") o repo é um workspace npm: um
 // `package-lock.json` só, na raiz. O `node_modules` da raiz tem o server e o que os dois apps compartilham; o
-// `my-app/node_modules` tem o que o my-app resolve em versão diferente. As duas pastas viram junção.
+// `my-app/node_modules` tem o que o my-app resolve em versão diferente (o mesmo vale para `harness/node_modules`).
+// Essas pastas viram junção.
 // O cliente Prisma não é compartilhado: sai em `server/generated/prisma` da própria worktree (`prisma generate`).
 //
 // Uso (na raiz da worktree):  node scripts/worktree-deps.mjs
@@ -24,12 +25,12 @@ const root = process.cwd();
 const store = process.env.LUMINARIS_DEPS_STORE || path.join(os.homedir(), '.luminaris-deps');
 // O que o `npm ci` do depósito precisa: o lockfile, os manifestos do workspace e o schema (o postinstall do server roda
 // `prisma generate`).
-const ARQUIVOS = ['package.json', 'package-lock.json', 'server/package.json', 'my-app/package.json', 'server/prisma/schema.prisma'];
+const ARQUIVOS = ['package.json', 'package-lock.json', 'server/package.json', 'my-app/package.json', 'harness/package.json', 'server/prisma/schema.prisma'];
 // Sem --legacy-peer-deps: com o lockfile da raiz o "Missing: openapi-types" do #949 não aparece (BRIEF §0.5, passo 1).
 const NPM_CI = 'npm ci --no-audit --no-fund';
 // Junções da worktree para o depósito. `server/node_modules` fica vazio (o server inteiro está na raiz), mas existe para
 // que um `node_modules` ausente continue significando "worktree sem dependências".
-const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules'];
+const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules', 'harness/node_modules'];
 
 // A chave junta o lockfile, os manifestos e o comando: o `allowScripts` (npm 11) mora no package.json da raiz, e a flag
 // muda o que entra no node_modules.
@@ -68,7 +69,7 @@ function withLock(dir, fn) {
 }
 
 if (!fs.existsSync(path.join(root, 'package-lock.json'))) throw new Error('package-lock.json não existe: rode na raiz da worktree');
-const entry = path.join(store, `ws-${chave(NPM_CI, ...ARQUIVOS.slice(0, 4).map((f) => path.join(root, f)))}`);
+const entry = path.join(store, `ws-${chave(NPM_CI, ...ARQUIVOS.slice(0, -1).map((f) => path.join(root, f)))}`);
 
 if (PASTAS.every((p) => isJunctionTo(path.join(root, p), path.join(entry, p)))) {
   console.log(`workspace: já aponta para ${entry}`);

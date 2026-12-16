@@ -54,17 +54,16 @@ Dono, 2026-12-15 20:36, chat: "Harness: confirmo o corte, executa o PR de docume
 - Cada peça vai à `main` em fatia pequena, com PR próprio, revisor e aprovação do dono. Não há mais PR
   único de fecho `integration/harness` → `main`.
 - Onde as fases C a E-2 dizem "PR na integração", o texto é histórico: registra como foram feitas.
-- Esta emenda não autoriza despachar nenhuma peça de código.
+- A emenda das 20:36 não autoriza despachar código. A Fase C foi autorizada depois, no mesmo dia: "Harness Fase C:
+  executa" (dono, chat).
 
-Perguntas abertas ao dono, sem decisão aqui:
+Respostas do dono às quatro perguntas (2026-12-15, ~21:40, chat; registro no §6 da decisão):
 
-1. A Fase F, itens 7 a 12, e a Fase I, item 7, do BRIEF entram no recorte ou ficam congelados? A
-   emenda de 10/12 não os cita.
-2. As fases prontas só na `integration/harness` (C, B, D, E-1, E-2 e CF-1) vão à `main` uma por fase
-   ou em fatias menores?
-3. O critério "Golden tasks" do K3 depende de H3 e C7, que estão congelados. O que entra no lugar, ou
-   o critério sai?
-4. O que fazer com o ramo `integration/harness` depois que a última fatia entrar na `main`?
+1. **Fase F, itens 7 a 12, e Fase I, item 7:** "Congelar todos". Ficam fora do programa.
+2. **Fases prontas só na `integration/harness` (C, B, D, E-1, E-2 e CF-1):** "Por fase, dividindo". Uma fase
+   por vez; a que passar de 15 arquivos ou 800 linhas vira mais de um PR.
+3. **Critério "Golden tasks" do K3:** "Tirar enquanto congelado". Nada entra no lugar.
+4. **Ramo `integration/harness`:** "Guardar e decidir no fim". Apagar só com novo OK do dono.
 
 ---
 
@@ -389,6 +388,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 ### Fase F — agentes e contexto (D6, F1, F2)
 
 > **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **mantidos** apenas item 1 (`revisor-independente` confinado em `**/__adversarial__/**`), item 3 (Output Envelope JSON enxuto) e item 5 (`harness/context/montar.ts`). **Congelado:** item 2 (os 6 subagentes novos).
+>
+> **Emenda 2026-12-15 (dono, "Congelar todos"):** itens 7 a 12 **congelados**.
 
 1. Emendar `.claude/agents/revisor-independente.md` para o escopo da D6:
    - entrada: BRIEF com invariantes, contratos e `git diff`;
@@ -530,6 +531,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 ### Fase I — rotinas, orçamento e concorrência (I1–I3, B2, B5)
 
 > **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **já cobertos em `Shared/frota/`:** itens 1, 4 e 5 (`I1`, `I4`, `I5` — não duplicar no repo). **Mantido:** item 3 (`I3` trava de concorrência no despacho). **Congelado:** item 2 (`I2` teto dinâmico `p90 × 1,5` com disjuntor).
+>
+> **Emenda 2026-12-15 (dono, "Congelar todos"):** item 7 **congelado**.
 
 1. Detectores em `harness/detect/`, só `node:` (F-HAR-1 = a). Um por rotina nova do I1:
    - fila do knip mudou (gardening);
@@ -779,8 +782,8 @@ Para `tipo: no`, o motor é o único dono. O `fold` do plano continua no PR do t
 O programa está pronto quando **todos** os itens abaixo têm prova registrada depois da última fatia, no
 item de sign-off do dono:
 
-1. **Golden tasks (H3 e C7 congelados em 10/12: fora do critério enquanto congelados; o que entra no lugar é
-   pergunta aberta ao dono):**
+1. **Golden tasks: fora do critério enquanto H3 e C7 estiverem congelados** (dono, 2026-12-15: "Tirar enquanto
+   congelado"). Nada entra no lugar. O texto original volta a valer se descongelar:
    - as 10 do H3;
    - uma por skill `sessao-*` e por papel (C7).
    - O baseline de pass@1 e de tokens fica gravado. A lista sai da fase H; este BRIEF não nomeia PRs.

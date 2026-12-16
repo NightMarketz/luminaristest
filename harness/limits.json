@@ -1,0 +1,10 @@
+{
+  "versao": 1,
+  "posse_h": 12,
+  "despachos_max": 3,
+  "sessoes_dia": 8,
+  "rodadas_revisao": 3,
+  "vagas_pesadas": 2,
+  "builders_paralelos": 3,
+  "orcamento": { "percentil": 90, "fator": 1.5, "janela_dias": 30 }
+}
