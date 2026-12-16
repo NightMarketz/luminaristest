@@ -28847,5 +28847,39 @@
       ],
       "additionalProperties": false
     }
+  },
+  "paises/br/BrProductFiscalProfileDto.ts": {
+    "UpsertBrProductFiscalProfileSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cAtivSN": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "90",
+                "01",
+                "02",
+                "03",
+                "04"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "unitId",
+        "cAtivSN"
+      ],
+      "additionalProperties": false
+    }
   }
 }

@@ -86,5 +86,45 @@
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
  *         '409': { $ref: '#/components/responses/UnitDeleted' }
+ *
+ *   /api/accounting/product-fiscal-profiles/{productRef}/br:
+ *     get:
+ *       summary: Read the Brazilian data of a product fiscal profile (EMISSAO-NATIVA EN-21)
+ *       description: cAtivSN is null when not informed. 404 when the product has no fiscal profile.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: productRef, required: true, schema: { type: string } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '200': { description: 'BrProductFiscalProfileView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *     put:
+ *       summary: Set the Simples Nacional activity code (cAtivSN, I17d, NT 2026.005) of a product
+ *       description: Null clears the code. Audited as br_product_fiscal_profile.updated (codes only).
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: productRef, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId, cAtivSN]
+ *               properties:
+ *                 unitId: { type: string }
+ *                 cAtivSN: { type: string, nullable: true, enum: ['01', '02', '03', '04', '90', null] }
+ *       responses:
+ *         '200': { description: 'BrProductFiscalProfileView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *         '409': { $ref: '#/components/responses/UnitDeleted' }
  */
 export {};
