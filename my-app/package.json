@@ -16,7 +16,7 @@
     "check:arch": "depcruise pages features components lib types --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err",
     "check:arch:baseline": "depcruise pages features components lib types --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "check:dead": "knip --no-exit-code",
-    "check:dup": "jscpd pages features components lib types --config .jscpd.json --exitCode 0"
+    "check:dup": "jscpd pages features components lib types --config .jscpd.json --exit-code 0"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
