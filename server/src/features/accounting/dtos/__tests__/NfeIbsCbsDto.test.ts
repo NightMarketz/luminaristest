@@ -375,10 +375,33 @@ describe('NT 2026.005 — campos do Simples (C21a, I17d, UB115a, W59h)', () => {
     rej(simples(das, 3, 2, '01', totSn), '1022');
     rej(simples({ CST: '000', cClassTrib: '000001' }, 1, 1), '1022');
   });
-  it('CRT 2 no DAS e CRT 3 com opção pendente levam os dois grupos ⇒ passa', () => {
-    const ambos: NfeIbsCbs = { ...regular, gTribSN: das.gTribSN };
-    ok(simples(ambos, 2, undefined, '01', totSn));
-    for (const tp of [2, 3, 4] as const) ok(simples(ambos, 3, tp, '01', totSn));
+  // §2.3 (p. 6), uma linha da tabela por caso: o que cada combinação de CRT e tpRegimeIBSCBS leva, e uma nota que a contraria.
+  const snCompleto: NfeIbsCbs = { ...regular, gTribSN: das.gTribSN }; // gIBSCBS + gIBSSN + gCBSSN
+  const snSoCbs: NfeIbsCbs = { ...regular, gTribSN: { gCBSSN: das.gTribSN!.gCBSSN } }; // gIBSCBS + só gCBSSN
+  const semSn: NfeIbsCbs = { CST: '000', cClassTrib: '000001' }; // nem gIBSCBS nem gTribSN
+  const totCbs = { vIBSSN: '0.00', vCBSSN: '2.00' };
+  type Linha = { nome: string; crt: 1 | 2 | 3; tp?: Tp; aceita: NfeIbsCbs; totAceita?: typeof totSn; recusas: Array<[NfeIbsCbs, typeof totSn | undefined, string]> };
+  const TABELA_2_3: Linha[] = [
+    { nome: 'CRT 1 com regime regular (tp 1)', crt: 1, tp: 1, aceita: regular, recusas: [[snCompleto, totSn, 'gTribSN não vai no regime regular']] },
+    { nome: 'CRT 2 com regime regular (tp 1)', crt: 2, tp: 1, aceita: regular, recusas: [[snCompleto, totSn, 'gTribSN não vai no regime regular']] },
+    {
+      nome: 'CRT 1 sem regime regular', crt: 1, aceita: das, totAceita: totSn,
+      recusas: [[snCompleto, totSn, 'gIBSCBS não vai no Simples sem regime regular'], [semSn, undefined, 'gTribSN não informado']],
+    },
+    {
+      nome: 'CRT 2 sem regime regular', crt: 2, aceita: snSoCbs, totAceita: totCbs,
+      recusas: [[snCompleto, totSn, 'gTribSN leva só gCBSSN'], [regular, undefined, 'gTribSN não informado']],
+    },
+    { nome: 'CRT 3 com opção pendente CRT 1 (tp 2)', crt: 3, tp: 2, aceita: snCompleto, totAceita: totSn, recusas: [[regular, undefined, 'gTribSN não informado']] },
+    {
+      nome: 'CRT 3 com opção pendente CRT 2 (tp 3)', crt: 3, tp: 3, aceita: snSoCbs, totAceita: totCbs,
+      recusas: [[snCompleto, totSn, 'gTribSN leva só gCBSSN'], [regular, undefined, 'gTribSN não informado']],
+    },
+    { nome: 'CRT 3 com opção pendente e regime regular (tp 4)', crt: 3, tp: 4, aceita: regular, recusas: [[snCompleto, totSn, 'gTribSN não vai no regime regular']] },
+  ];
+  it.each(TABELA_2_3)('§2.3: $nome ⇒ a combinação da tabela passa e as outras são recusadas', ({ crt, tp, aceita, totAceita, recusas }) => {
+    ok(simples(aceita, crt, tp, '01', totAceita));
+    for (const [g, tot, trecho] of recusas) expect(msgs(simples(g, crt, tp, '01', tot)).join(' | ')).toContain(trecho);
   });
   it.each<[1 | 2 | 3, Tp]>([[3, 1], [1, 2], [2, 3], [1, 4]])('CRT %i com tpRegimeIBSCBS %i ⇒ recusa', (crt, tp) => {
     expect(msgs(simples(regular, crt, tp)).join(' | ')).toContain(`tpRegimeIBSCBS ${tp} não se aplica ao CRT ${crt}`);

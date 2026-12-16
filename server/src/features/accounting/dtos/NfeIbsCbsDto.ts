@@ -256,9 +256,15 @@ function regrasSimplesNt2026005({ emit, det }: NotaParaRegrasIbsCbs, add: Add): 
     const atSn = ['det', i, 'imposto', 'IBSCBS', 'gTribSN'];
     if (d.prod.cAtivSN && !simples && tp === undefined) add(`cAtivSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, I17d`, atProd);
     if (!d.prod.cAtivSN && (tp !== undefined || g?.gTribSN)) add(`cAtivSN não informado ${nItem} — NT 2026.005, I17d`, atProd);
+    // Tabela do §2.3, coluna gTribSN: 'nao' (regime regular, tp 1 e 4), 'ibs+cbs' (gIBSSN e gCBSSN) ou 'cbs' (só gCBSSN).
+    const leva = tp === 1 || tp === 4 ? 'nao' : tp === 2 ? 'ibs+cbs' : tp === 3 ? 'cbs' : emit.CRT === 1 ? 'ibs+cbs' : emit.CRT === 2 ? 'cbs' : undefined;
+    const foraDoFornecimento = g?.gIBSCBSMono || g?.gTransfCred || g?.gAjusteCompet; // a tabela é do fornecimento; o monofásico é a exceção dela
+    if (g && leva && leva !== 'nao' && !g.gTribSN && !foraDoFornecimento) add(`gTribSN não informado ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (!simples && tp === undefined && g?.gTribSN) add(`gTribSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (g && emit.CRT === 1 && tp === undefined && g.gIBSCBS) add(`gIBSCBS não vai no Simples sem regime regular do IBS/CBS ${nItem} — NT 2026.005, §2.3`, ['det', i, 'imposto', 'IBSCBS', 'gIBSCBS']);
     if (!g?.gTribSN) return;
-    if (!simples && tp === undefined) add(`gTribSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, §2.3`, atSn);
-    if (tp === 1) add(`gTribSN não vai no regime regular do IBS/CBS ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (leva === 'nao') add(`gTribSN não vai no regime regular do IBS/CBS ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (leva === 'cbs' && g.gTribSN.gIBSSN) add(`gTribSN leva só gCBSSN nesta combinação de CRT e tpRegimeIBSCBS ${nItem} — NT 2026.005, §2.3`, [...atSn, 'gIBSSN']);
     if (g.gIBSCBSMono) add(`gTribSN não vai com tributação monofásica ${nItem} — NT 2026.005, §2.3`, atSn);
   });
 }
