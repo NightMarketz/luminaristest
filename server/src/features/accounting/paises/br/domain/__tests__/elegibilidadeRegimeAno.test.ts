@@ -197,6 +197,25 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
       expect(estados({ ...semResposta, participacaoBp: 5000 })).toEqual({ state: 'UNVERIFIED', [IV]: 'UNVERIFIED', [V]: 'UNVERIFIED' });
     });
 
+    it.each([0, 1, 1000, 1001, 10000].flatMap((bp) => [[bp, 'PF', false], [bp, 'PF', true], [bp, 'PJ', false], [bp, 'PJ', true]] as const))(
+      '%d bp, sócio %s, administrador %s: se a resposta muda o resultado, sem ela nunca é ELIGIBLE',
+      (participacaoBp, tipoPessoa, administrador) => {
+        // A PJ no capital já barra sozinha: compara os motivos, não só o estado do regime.
+        const de = (beneficiadaLc123?: boolean) => {
+          const r = regime(base({ socios: [socio({ tipoPessoa, outrasParticipacoes: [{ ...outra, participacaoBp, administrador, beneficiadaLc123 }] })] }), 'SIMPLES');
+          return { state: r.state, motivos: r.reasons.filter((x) => ([IV, V] as string[]).includes(x.code)).map((x) => `${x.code}:${x.state}`) };
+        };
+        const [sim, nao, sem] = [de(true), de(false), de()];
+        if (sim.state !== nao.state) expect(sem.state).not.toBe('ELIGIBLE');
+        if (sim.motivos.join() !== nao.motivos.join()) expect(sem.motivos).not.toEqual([]);
+      },
+    );
+
+    it('0% sem a resposta: UNVERIFIED; com ela, BARRED', () => {
+      expect(estados({ ...semResposta, participacaoBp: 0 })).toEqual({ state: 'UNVERIFIED', [IV]: 'UNVERIFIED' });
+      expect(estados({ participacaoBp: 0, beneficiadaLc123: true })).toEqual({ state: 'BARRED', [IV]: 'BARRED' });
+    });
+
     it('sem a resposta, mas a conta não passa do limite com ela: ELIGIBLE', () => {
       expect(estados({ ...semResposta, participacaoBp: 500, receitaBrutaAnualCents: 100_000_000 })).toEqual({ state: 'ELIGIBLE' });
     });

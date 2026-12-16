@@ -159,23 +159,25 @@ export type IncisoParticipacao = 'III' | 'IV' | 'V';
  */
 const beneficiadaLc123 = (p: OutraParticipacao): boolean | null => (p.empresaNoSimples ? true : (p.beneficiadaLc123 ?? null));
 
+/**
+ * O inciso que a participação aciona em cada resposta sobre a outra empresa. Critério único da certeza e da dúvida. O III vale em
+ * qualquer percentual, inclusive 0 bp: participação menor que 0,01% é arredondada para zero no cadastro.
+ */
+const incisosPelaQualidade = (socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao, beneficiada: boolean): IncisoParticipacao[] => {
+  if (beneficiada) return socio.tipoPessoa === 'PF' ? ['III'] : [];
+  return p.participacaoBp > 1000 ? ['IV'] : [];
+};
+
 /** Os incisos do § 4º que a participação aciona com certeza (a vedação ainda depende da receita bruta global). */
 export function incisosDaParticipacao(socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao): IncisoParticipacao[] {
-  const out: IncisoParticipacao[] = [];
   const beneficiada = beneficiadaLc123(p);
-  if (socio.tipoPessoa === 'PF' && beneficiada === true) out.push('III');
-  if (beneficiada === false && p.participacaoBp > 1000) out.push('IV');
-  if (p.administrador) out.push('V');
-  return out;
+  return [...(beneficiada === null ? [] : incisosPelaQualidade(socio, p, beneficiada)), ...(p.administrador ? ['V' as const] : [])];
 }
 
 /** Os incisos que a participação só aciona conforme a resposta que falta: a outra empresa é ou não beneficiada pela LC 123. */
 export function incisosEmDuvida(socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao): IncisoParticipacao[] {
   if (beneficiadaLc123(p) !== null) return [];
-  const out: IncisoParticipacao[] = [];
-  if (socio.tipoPessoa === 'PF' && p.participacaoBp > 0) out.push('III');
-  if (p.participacaoBp > 1000) out.push('IV');
-  return out;
+  return [...incisosPelaQualidade(socio, p, true), ...incisosPelaQualidade(socio, p, false)];
 }
 
 /**
