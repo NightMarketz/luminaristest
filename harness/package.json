@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --import tsx --test \"__tests__/*.test.ts\""
+    "test": "node --import tsx --test \"__tests__/*.test.ts\"",
+    "schemas:gerar": "tsx schemas/gerar-json.ts",
+    "schemas:check": "tsx schemas/gerar-json.ts --check"
   },
   "dependencies": {
     "tsx": "~4.21.0",
