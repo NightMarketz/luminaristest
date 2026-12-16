@@ -31,11 +31,11 @@ const TEST_KIT: SectorKitV1 = SectorKitV1Schema.parse({
   chartExtension: [
     { code: '4.8', name: 'Despesas Bancárias (kit teste)', nature: 'Expense', acceptsEntries: true },
     { code: '4.9', name: 'Despesa de IRPJ (kit teste)', nature: 'Expense', acceptsEntries: true },
-    { code: '2.1.9', name: 'IRPJ a Recolher (kit teste)', nature: 'Liability', acceptsEntries: true },
+    { code: '2.1.8.09', name: 'IRPJ a Recolher (kit teste)', nature: 'Liability', acceptsEntries: true },
   ],
   roleDefaults: {
     scopeSettings: { bankChargeExpenseAccountCode: '4.8', depreciationExpenseAccountCode: '4.8' },
-    fiscalProfile: { irpjDespesaAccountCode: '4.9', irpjRecolherAccountCode: '2.1.9' },
+    fiscalProfile: { irpjDespesaAccountCode: '4.9', irpjRecolherAccountCode: '2.1.8.09' },
   },
   serviceFiscalDefaults: [{ key: 'cabeleireiro', label: 'Cabeleireiro', cTribNac: '060101', sinonimos: ['corte'], fonte: 'LC 116 6.01' }], // PR-K3: catálogo de sugestões — não se instala
   referential: [
@@ -46,6 +46,9 @@ const TEST_KIT: SectorKitV1 = SectorKitV1Schema.parse({
     },
   ],
 });
+
+/** Analítica de passivo com 3 níveis: a ECD exige 4 (REGRA_VALIDA_NIVEL_CONTAS). */
+const CONTA_FORA_DA_ECD = { code: '2.1.9', name: 'Fora da ECD (kit teste)', nature: 'Liability' as const, acceptsEntries: true };
 
 let ownerId: string;
 const scope = (): BindingScope => ({ ownerUserId: ownerId, actorUserId: ownerId, unitId: UNIT });
@@ -107,7 +110,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
 
     expect(out).toMatchObject({ status: 'INSTALLED', kit: { kitKey: 'beautySalon', kitVersion: 99, status: 'INSTALLED' }, bindingVersion: 1 });
     // 1 + 2: canônico + extensão
-    for (const code of ['1.1.1.01', '4.8', '4.9', '2.1.9']) expect(await accountId(code)).not.toBeNull();
+    for (const code of ['1.1.1.01', '4.8', '4.9', '2.1.8.09']) expect(await accountId(code)).not.toBeNull();
     // 3: contas-padrão nos campos nulos (settings criada; perfil fiscal existente, d1f NÃO confirmado pelo kit)
     const f = await foto();
     expect(f.settings).toEqual({
@@ -115,7 +118,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
       depreciationExpenseAccountId: await accountId('4.8'),
       bankChargeIncomeAccountId: null,
     });
-    expect(f.perfilFiscal).toEqual({ irpjDespesaAccountId: await accountId('4.9'), irpjRecolherAccountId: await accountId('2.1.9'), d1fConfirmado: false });
+    expect(f.perfilFiscal).toEqual({ irpjDespesaAccountId: await accountId('4.9'), irpjRecolherAccountId: await accountId('2.1.8.09'), d1fConfirmado: false });
     // 4: período do mês aberto
     expect((await prisma.accountingPeriod.findFirst({ where: { ...where(), year: YEAR, month: MONTH } }))?.status).toBe('OPEN');
     // 5: binding Active
@@ -137,6 +140,11 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
   });
 
   it('passo 3 só preenche campo nulo: o que o tenant já escolheu fica', async () => {
+    // Superiores sintéticas: sem elas a regra da ECD recusa as contas do kit no passo 2 (I050.COD_CTA_SUP).
+    const sinteticas = [['2', 'Passivo'], ['2.1', 'Passivo Circulante'], ['2.1.8', 'Tributos a Recolher'], ['4', 'Despesas']] as const;
+    for (const [code, name] of sinteticas) {
+      await prisma.account.create({ data: { ...where(), code, name, nature: code === '4' ? 'Expense' : 'Liability', acceptsEntries: false } });
+    }
     await prisma.account.create({ data: { ...where(), code: '4.1', name: 'Despesas Operacionais', nature: 'Expense', acceptsEntries: true } });
     const escolhida = (await accountId('4.1'))!;
     await prisma.accountingScopeSettings.create({ data: { ...where(), bankChargeExpenseAccountId: escolhida, updatedById: ownerId } });
@@ -148,7 +156,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
     expect(f.settings?.bankChargeExpenseAccountId).toBe(escolhida); // preenchido pelo tenant: intocado
     expect(f.settings?.depreciationExpenseAccountId).toBe(await accountId('4.8')); // nulo: preenchido pelo kit
     expect(f.perfilFiscal?.irpjDespesaAccountId).toBe(escolhida);
-    expect(f.perfilFiscal?.irpjRecolherAccountId).toBe(await accountId('2.1.9'));
+    expect(f.perfilFiscal?.irpjRecolherAccountId).toBe(await accountId('2.1.8.09'));
   });
 
   it('passo 2 não restaura conta de extensão apagada pelo contador', async () => {
@@ -320,7 +328,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
 
   it('contador ativo e nenhum campo nulo a preencher: o passo 3 não vira parâmetro governado (achado do review)', async () => {
     await contasDoKitVivas();
-    const [c43, c44, c219] = [(await accountId('4.8'))!, (await accountId('4.9'))!, (await accountId('2.1.9'))!];
+    const [c43, c44, c219] = [(await accountId('4.8'))!, (await accountId('4.9'))!, (await accountId('2.1.8.09'))!];
     await prisma.accountingScopeSettings.create({
       data: { ...where(), bankChargeExpenseAccountId: c43, depreciationExpenseAccountId: c43, updatedById: ownerId },
     });
@@ -345,5 +353,46 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
     const antes = await foto();
     await expect(kitService().install(scope(), input({ kitKey: 'aestheticClinic' }))).rejects.toThrow(/um kit por unidade/);
     expect(await foto()).toEqual(antes);
+  });
+
+  // PAIS-NA-BORDA F1, A′3 (R3.7): a regra de estrutura da ECD vale na criação de conta pelo kit.
+  it('v6 publicado sobre o plano de 4 níveis, com a regra da ECD ligada ⇒ INSTALLED com a extensão inteira', async () => {
+    await seedFiscalProfile();
+    const v6 = ApplicationFactory.getInstance().getKitInstallService(scope(), () => [BEAUTY_SALON_KIT_V6]);
+    await expect(v6.install(scope(), input())).resolves.toMatchObject({ status: 'INSTALLED', kit: { kitVersion: 6 } });
+    expect(BEAUTY_SALON_KIT_V6.chartExtension.length).toBeGreaterThan(0);
+    for (const { code } of BEAUTY_SALON_KIT_V6.chartExtension) expect({ code, criada: (await accountId(code)) !== null }).toEqual({ code, criada: true });
+  });
+
+  it('conta fora da regra da ECD ⇒ a instalação falha no passo 2 e a conta não nasce', async () => {
+    await seedFiscalProfile();
+    const kit = SectorKitV1Schema.parse({ ...TEST_KIT, chartExtension: [...TEST_KIT.chartExtension, CONTA_FORA_DA_ECD] });
+    const service = ApplicationFactory.getInstance().getKitInstallService(scope(), () => [kit]);
+    await expect(service.install(scope(), input())).rejects.toMatchObject({ step: 2, message: expect.stringContaining('REGRA_VALIDA_NIVEL_CONTAS') });
+    expect(await accountId(CONTA_FORA_DA_ECD.code)).toBeNull();
+  });
+
+  it('upgrade: a conta recusada vira failed com a mensagem da ECD e as outras seguem', async () => {
+    await seedFiscalProfile();
+    await kitService().install(scope(), input());
+    const v100 = SectorKitV1Schema.parse({
+      ...TEST_KIT,
+      kitVersion: 100,
+      changelog: [...TEST_KIT.changelog, 'teste: uma conta fora da regra da ECD e uma válida depois dela'],
+      chartExtension: [...TEST_KIT.chartExtension, CONTA_FORA_DA_ECD, { code: '2.1.8.10', name: 'Válida (kit teste)', nature: 'Liability', acceptsEntries: true }],
+    });
+    const upgrade = (mode: 'DRY_RUN' | 'APPLY') =>
+      ApplicationFactory.getInstance().getKitUpgradeService(scope(), () => [TEST_KIT, v100]).upgrade(scope(), { mode, deployId: 'd1', actor: 'deploy-cli' });
+
+    await upgrade('DRY_RUN');
+    const out = await upgrade('APPLY');
+
+    expect(out.status).toBe('FAILED');
+    if (out.status === 'UP_TO_DATE') throw new Error('inesperado');
+    const porItem = (itemKey: string) => out.report.results.find((r) => r.itemKey === itemKey);
+    expect(porItem('account:2.1.9')).toMatchObject({ outcome: 'failed', error: expect.stringContaining('REGRA_VALIDA_NIVEL_CONTAS') });
+    expect(porItem('account:2.1.8.10')).toMatchObject({ outcome: 'applied' });
+    expect(await accountId('2.1.9')).toBeNull();
+    expect(await accountId('2.1.8.10')).not.toBeNull();
   });
 });

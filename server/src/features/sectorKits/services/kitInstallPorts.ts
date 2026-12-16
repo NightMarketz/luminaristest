@@ -15,13 +15,13 @@ export interface KitChartPort extends ActivationChartPort {
   /**
    * Passo 2: cria a conta se o código não existe. Código já vivo ⇒ `'exists'`. Código só como linha
    * soft-deleted ⇒ `'deleted'` e **não restaura** (a conta foi apagada pelo contador; ao contrário do F12).
+   * Conta nova passa antes pela regra de estrutura do razão (ECD) e lança `ValidationError` se for recusada; só
+   * `publicadoPreL8` (kit do plano de 3 níveis, F-PBF1-13 a) cria sem a regra.
    */
-  createAccountIfAbsent(account: {
-    code: string;
-    name: string;
-    nature: string;
-    acceptsEntries: boolean;
-  }): Promise<'created' | 'exists' | 'deleted'>;
+  createAccountIfAbsent(
+    account: { code: string; name: string; nature: string; acceptsEntries: boolean },
+    opts: { publicadoPreL8: boolean },
+  ): Promise<'created' | 'exists' | 'deleted'>;
   /** Id da conta VIVA com o código, ou `null` (inexistente ou apagada). */
   findLiveAccountId(code: string): Promise<string | null>;
 }
