@@ -174,13 +174,16 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
     expect((await criar(dono, corpo(dono, dono.socio, transicao))).status).toBe(201);
   });
 
-  it('PAIS-NA-BORDA-F3 item 22 (A1 da revisão): o teto do ano é número, não texto — 10000, 20250 e 202500 → 400 como na main; 999, 0 e -1 seguem aceitos', async () => {
+  it('PAIS-NA-BORDA-F3 item 22 (A1 da revisão): o teto do ano é número, não texto — 10000, 20250 e 202500 → 400 na prévia e no create, como na main; 999, 0 e -1 seguem aceitos', async () => {
     const dono = await cenario();
     const ato = await prisma.sourceDocument.create({ data: { userId: dono.id, unitId: dono.unitId, sourceType: 'ato.aprovacao.lucros', description: 'ata' } });
     const transicao = { origemLucro: 'TRANSICAO', aprovadoEm: '2026-01-20', atoSourceDocumentId: ato.id };
     for (const anoResultado of [10000, 20250, 202500]) {
-      const fora = await criar(dono, corpo(dono, dono.socio, { ...transicao, anoResultado }));
-      expect([anoResultado, fora.status, JSON.stringify(fora.body)]).toEqual([anoResultado, 400, expect.stringContaining('TRANSICAO exige anoResultado ≤ 2025')]);
+      const entrada = corpo(dono, dono.socio, { ...transicao, anoResultado });
+      const previa = await request(app).post(`${BASE}/preview`).set(authHeader(dono)).send(entrada);
+      for (const fora of [previa, await criar(dono, entrada)]) {
+        expect([anoResultado, fora.status, JSON.stringify(fora.body)]).toEqual([anoResultado, 400, expect.stringContaining('TRANSICAO exige anoResultado ≤ 2025')]);
+      }
     }
     expect(await lancamentos(dono)).toHaveLength(0);
     for (const anoResultado of [999, 0, -1]) {
