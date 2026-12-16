@@ -1022,6 +1022,8 @@ saíram por `git checkout --`. `git status` sem sobra em `server/` depois de cad
   `accounting/paises/br/legalParameters/*.ts`, pasta fora da `LAYER_DIR`, que a `M2` em `[^/]+` reprova quando as duas
   integrações se encontrarem; a `LEGADO_BR` da `P1` dele cita `accounting/dfe/`, que virou `accounting/adapters/dfe/`
   (e `ports/`). Quem chegar depois ajusta.
+  **Emenda 2026-12-15:** dono, "Virar camada oficial": `paises/<cc>/legalParameters/` é pasta de camada na `LAYER_DIR` (PR-F3-P,
+  `ADR-ARCH-BOUNDARIES` §1.4).
 - **`services/bridges/` importa `lib/factory.ts`** (as pontes chamam `getFactory()`). Nenhuma regra barra service →
   factory; a `D2` barraria em `domain/`, e por isso as pontes não foram para lá.
 - **Janela (BRIEF §3.4):** a `main` não andou desde a base da pilha (`40b6ab8f4`), então não houve o que absorver.

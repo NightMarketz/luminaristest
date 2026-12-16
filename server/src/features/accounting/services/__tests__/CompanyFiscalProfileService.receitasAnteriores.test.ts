@@ -13,7 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import { LEGAL_PARAMS_SEED_FILES, SIMPLES_SEED_FILES, SIMPLES_SEED_FILE_RECEITAS_ANTERIORES, legalParamsSeedRows } from '@test/helpers/legalParams';
-import { ObrigacaoRegimeJson } from '../../../legalParameters/models/formatoLinha';
+import { ObrigacaoRegimeJson } from '../../models/obrigacoesPorRegime';
 import { linhasEmVigor, type LinhaLegal } from '../../../legalParameters/models/legalParameter';
 import type { AccountingScope } from '../../models/AccountingScope';
 import { CompanyFiscalProfileService } from '../CompanyFiscalProfileService';
