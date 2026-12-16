@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
 import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
@@ -7,6 +6,7 @@ import type { Ambiente } from './ambiente.ts';
 import { lerGravado, prepararEstado } from './armazem.ts';
 import { acrescentar } from './auditoria.ts';
 import { ErroDoMotor, guarda, infra } from './erros.ts';
+import { arquivoDaWorktree } from './lugar.ts';
 import type { Conferencia } from './maquina.ts';
 
 /** O que uma transição grava (linha da trilha e estado) e a conferência do manifesto da tarefa. */
@@ -43,8 +43,9 @@ export function campoDoComando(linha: LinhaAuditoria | undefined, campo: string)
   return (lido as Record<string, unknown>)[campo];
 }
 
+/** `--manifesto` é conferido como o `--saida`: relativo à worktree, sem `..` nem link (`lugar.ts`). */
 export const arquivoDoManifesto = ({ amb, tarefa, opcoes }: Omit<EmCurso, 'evento'>): string =>
-  resolve(amb.repo, opcoes.manifesto ?? `evidence/${tarefa.task_id}/manifest.json`);
+  arquivoDaWorktree(amb.repo, opcoes.manifesto ?? `evidence/${tarefa.task_id}/manifest.json`, 'o manifesto');
 
 /** `EVIDENCE_READY → HUMAN_SIGNOFF`: o manifesto da tarefa existe e é desta tarefa. Quem o compila é a fase G. */
 export function conferirPacote(ctx: EmCurso): { pacote: Conferencia; hash?: string; manifesto?: Manifesto; caminho: string } {

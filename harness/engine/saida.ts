@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, type Stats } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Limites } from '../schemas/limites.ts';
 import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
@@ -8,6 +7,7 @@ import { OutputEnvelope } from '../schemas/output-envelope.ts';
 import { ultimaLinha } from './auditoria.ts';
 import type { Colhido, Contexto } from './contexto.ts';
 import { guarda, infra, uso } from './erros.ts';
+import { arquivoDaWorktree } from './lugar.ts';
 import { repetida, semEnvelope } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
 import { primeiraLinha } from './processo.ts';
@@ -27,28 +27,11 @@ export interface ContextoDaSaida extends Contexto {
 /** Relativo à worktree em que o comando roda (`amb.repo`), que é a da sessão. Sem `..`, sem caminho absoluto. */
 const LUGAR = /^(?:\.[\\/])?\.harness[\\/]saida[\\/]([1-9]\d*)\.json$/;
 
-function olhar(caminho: string): Stats {
-  try {
-    return lstatSync(caminho);
-  } catch (e) {
-    const { code, message } = e as NodeJS.ErrnoException;
-    if (code === 'ENOENT' || code === 'ENOTDIR') throw guarda(`Output Envelope não encontrado: falta ${caminho}`);
-    throw infra(`não li ${caminho}: ${message}`);
-  }
-}
-
-/** Confere o lugar antes de abrir: nem as pastas nem o arquivo podem ser link para fora da worktree. */
+/** Um lugar só por tentativa, conferido antes de abrir. */
 function lugarDoEnvelope(repo: string, pedido: string): { caminho: string; attempt: number } {
   const attempt = LUGAR.exec(pedido)?.[1];
   if (!attempt) throw guarda(`--saida só aceita .harness/saida/<tentativa>.json da worktree da sessão: ${pedido}`);
-  const caminho = join(repo, '.harness', 'saida', `${attempt}.json`);
-  for (const passo of [join(repo, '.harness'), join(repo, '.harness', 'saida'), caminho]) {
-    if (olhar(passo).isSymbolicLink()) throw guarda(`${passo} é um link; o Output Envelope não é lido por link`);
-  }
-  const info = olhar(caminho);
-  if (!info.isFile()) throw guarda(`${caminho} não é um arquivo`);
-  if (info.nlink > 1) throw guarda(`${caminho} é um link físico; o Output Envelope não é lido por link`);
-  return { caminho, attempt: Number(attempt) };
+  return { caminho: arquivoDaWorktree(repo, `.harness/saida/${attempt}.json`, 'o Output Envelope'), attempt: Number(attempt) };
 }
 
 function lerJson(caminho: string, bytes: Buffer): unknown {
@@ -73,7 +56,9 @@ function lerSaida({ amb, tarefa, opcoes }: Contexto): SaidaLida | undefined {
   try {
     bytes = readFileSync(caminho);
   } catch (e) {
-    throw infra(`não li ${caminho}: ${(e as Error).message}`);
+    const { code, message } = e as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ENOTDIR') throw guarda(`Output Envelope não encontrado: falta ${caminho}`);
+    throw infra(`não li ${caminho}: ${message}`);
   }
   const bruto = lerJson(caminho, bytes);
   const versao = (bruto as { versao?: unknown } | null)?.versao;
