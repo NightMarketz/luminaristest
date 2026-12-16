@@ -6,7 +6,8 @@
 > planejamento macro** (dono: 'Planeja como resolver tudo no macro em vez de vários remendos')", com "**uma**
 > `sessao-planejamento` do grupo, com o id de todas as lacunas no brief". Cobre este BRIEF e nada além dele.
 > **Execução: autorizada** (dono, chat, 26/11/2026: "Ratifico F-196-1 a 4 como recomendado, executa"). F-196-1..4
-> RATIFICADOS na opção (a) de cada um (§5). O F-196-5 (`L-20261124-122830-f73e`) **segue com o dono** e não entra na
+> RATIFICADOS na opção (a) de cada um (§5). **Emenda de 28/11/2026:** o F-196-1 passou à opção (b)
+> (`docs/plano/decisoes/D-2026-11-28-F-196-1-EMENDA-B.md`). O F-196-5 (`L-20261124-122830-f73e`) **segue com o dono** e não entra na
 > execução. Ordem: PR-1 (itens 1–5) e o item 6 primeiro; PR-2..PR-4 entram depois de #1425/#1326 (§9, colisões).
 > **Base:** `origin/main` `40b6ab8f4` (fetch em 26/11/2026). `origin/integration/eficiencia-fiscal-montador` não tem commit à
 > frente da `main`. Nenhum PR aberto toca `simplesCalc.ts` (`gh pr list --state open` em 26/11; os PRs que mexem no Simples
@@ -225,10 +226,14 @@ Gates que o diff aciona (ficam no checklist, não com o implementador):
 - os itens 2 e 5 são migração de dado (`legal_parameters_simples_v7.sql` + migration);
 - os itens 1–6 não acionam openapi.
 
-## 5. Forks (F-196-1..4 RATIFICADOS em 26/11/2026; F-196-5 com o dono)
+## 5. Forks (F-196-1..4 RATIFICADOS em 26/11/2026; F-196-1 emendado em 28/11/2026; F-196-5 com o dono)
 
 ### F-196-1: Pesos da redistribuição do excesso do ISS na 6ª faixa (09b7)
 **RATIFICADO (a)**, dono, chat, 26/11/2026: "Ratifico F-196-1 a 4 como recomendado, executa".
+
+**EMENDADO PARA (b)**, dono, chat, 28/11/2026, questionário (`docs/plano/decisoes/D-2026-11-28-F-196-1-EMENDA-B.md`): o
+excesso vai a federais e IBS pelo percentual efetivo de cada um. Assumido com lastro: sem uso com dado real antes da triagem
+da resposta do contador, ou do número do PGDAS-D de 2027. O texto abaixo é o da ratificação de 26/11 e fica como história.
 
 **Evidência.** A lei manda incluir o IBS ([LC214] art. 517; [R196] art. 21 III e as notas dos Anexos III/IV). Mas a
 repartição da 6ª faixa **não tem IBS** ("–" em [R196-AIII]/[R196-AIV]; semente `…-f6` sem chave IBS), e o IBS da 6ª sai pela
@@ -385,8 +390,9 @@ continua a do dono: linha própria (`INICIO_CGSN190`) × reaproveitar um marco �
 ## Critérios de aceite (DoR)
 
 1. **Dado** o Anexo III em 2027-01, RBT12 de R$ 4.500.000,00 e `sublimiteExcedido=false`, **quando** `apurar()` aplica o
-   teto do ISS na 6ª faixa, **então** o IBS fica em 0,0310% e o excesso vai aos federais (IRPJ +0,3859; CSLL +0,1654;
-   CBS +0,2121; CPP +0,3363 p.p.); um caso de 2026-12 dá o mesmo resultado de hoje (item 1; F-196-1 (a)) —
+   teto do ISS na 6ª faixa, **então** o excesso vai aos federais e ao IBS pelo percentual efetivo de cada um e o IBS passa
+   de 0,0310% a 0,0328% (Anexo IV: de 0,0430% a 0,0494%); um caso de 2026-12 dá o mesmo resultado de hoje (item 1;
+   F-196-1 (b), emenda de 28/11/2026; antes, na (a), o IBS ficava em 0,0310% e o excesso ia só aos federais) —
    *Verificação:* `*.test.ts`
 2. **Dado** a linha `ISS_LIMITE` terminando em 2032-12-31 e o Anexo III sem linha de teto, **quando** a competência é
    2032-12, **então** sai `ParametroLegalAusenteError`; em 2033-01 não há erro, e mover só a linha muda o resultado sem
