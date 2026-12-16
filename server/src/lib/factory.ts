@@ -584,6 +584,9 @@ function buildActivationPeriodPort(
   };
 }
 
+/** A instância que o razão usa (composição BR). Sai daqui para o `sectorKits`, cuja fronteira não importa `accounting/paises/**`. */
+export { ecdChartStructureRule };
+
 /**
  * BE-INCR-KIT-SETOR PR-2 — portas do `KitInstallService`, fechadas sobre o escopo (o `sectorKits` não importa
  * `features/accounting`). Cada uma reusa o serviço/repositório dono do dado; nenhuma escreve por fora dele.
