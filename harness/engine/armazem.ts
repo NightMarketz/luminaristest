@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ZodType } from 'zod';
+import { mascararDadosPessoais } from '../../server/src/lib/pii/mascara.ts';
 import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
 import { type ErroDoMotor, infra, uso } from './erros.ts';
@@ -121,8 +122,10 @@ export function prepararTexto(caminho: string, texto: string): Preparado {
 export const prepararGravacao = (caminho: string, conteudo: unknown): Preparado =>
   prepararTexto(caminho, `${JSON.stringify(conteudo, null, 2)}\n`);
 
+/** A `autorizacao` é citação do dono, o único texto livre do estado: vai sem dado pessoal (J3). */
 export const prepararEstado = (raiz: string, tarefa: EstadoTarefa): Preparado =>
-  prepararGravacao(arquivoDoEstado(raiz, tarefa.task_id), EstadoTarefa.parse(tarefa));
+  prepararGravacao(arquivoDoEstado(raiz, tarefa.task_id),
+    EstadoTarefa.parse({ ...tarefa, autorizacao: mascararDadosPessoais(tarefa.autorizacao) }));
 
 export function gravarEstado(raiz: string, tarefa: EstadoTarefa): void {
   prepararEstado(raiz, tarefa).publicar();

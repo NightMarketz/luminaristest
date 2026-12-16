@@ -1,3 +1,4 @@
+import { mascararDadosPessoais } from '../../server/src/lib/pii/mascara.ts';
 import type { Estado } from '../schemas/estado.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Ambiente } from './ambiente.ts';
@@ -44,9 +45,9 @@ export function sessoesNaCaixa(amb: Ambiente, opcoes: Opcoes): number {
   return Number(achado[1]);
 }
 
-/** O destino vai numa linha só e, pelo mesmo motivo do `nome`, nunca começa com `--`. */
+/** O destino vai sem dado pessoal (J3), numa linha só e, pelo mesmo motivo do `nome`, nunca começa com `--`. */
 const emUmaLinha = (texto: string): string => {
-  const limpo = texto.replace(/\s+/g, ' ').trim();
+  const limpo = mascararDadosPessoais(texto.replace(/\s+/g, ' ').trim());
   return limpo.startsWith('--') ? `· ${limpo}` : limpo;
 };
 

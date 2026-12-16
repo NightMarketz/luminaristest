@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { mascararDadosPessoais } from '../../server/src/lib/pii/mascara.ts';
 import { naVez, prepararTexto } from './armazem.ts';
 import { infra } from './erros.ts';
 
@@ -17,6 +18,8 @@ export interface ItemDaFila {
 
 const dois = (n: number): string => String(n).padStart(2, '0');
 const umaLinha = (texto: string): string => texto.replace(/\s+/g, ' ').trim();
+/** Texto livre vai sem dado pessoal (J3). O `alvo` não passa por aqui: é o id pelo qual o item é achado de novo. */
+const textoLivre = (texto: string): string => mascararDadosPessoais(umaLinha(texto));
 
 /** O título até ` · aberto por `. Comparado inteiro: `HARNESS` é prefixo de `HARNESS · B-3` e os dois são itens diferentes. */
 const tituloDe = (secao: string): string | undefined => /^## (.*) · aberto por /.exec(secao)?.[1];
@@ -72,9 +75,9 @@ export function anotarNaFila(turno: string, item: ItemDaFila, agora: Date): stri
     const texto = ler(arquivo) || `# Fila do dono · ${dia}\n\n`;
     const nl = texto.includes('\r\n') ? '\r\n' : '\n';
     const pergunta = [
-      `- Travou: ${umaLinha(item.travou)}`,
-      ...item.opcoes.map((o, i) => `- Opção ${i + 1}: ${umaLinha(o)}`),
-      `- Destrava: ${umaLinha(item.destrava)}`,
+      `- Travou: ${textoLivre(item.travou)}`,
+      ...item.opcoes.map((o, i) => `- Opção ${i + 1}: ${textoLivre(o)}`),
+      `- Destrava: ${textoLivre(item.destrava)}`,
       '',
     ].join(nl);
     const partes = texto.split(/^(?=## )/m);

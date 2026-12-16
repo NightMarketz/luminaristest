@@ -1,3 +1,4 @@
+import { mascararDadosPessoais } from '../../server/src/lib/pii/mascara.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
 import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
@@ -24,9 +25,14 @@ export type Marca = { sem_envelope?: true; e2e?: 'verde' | 'nao_aplicavel'; sha2
 /** `ator` dono = o motor não autentica ninguém: registra a frase citada e quem chamou (BRIEF §4.10). */
 const DO_DONO: readonly Evento[] = ['assinado', 'assinatura_recusada', 'dono_libera', 'dono_cancela'];
 
-/** O que a trilha guarda de cada chamada, além do evento: quem chamou e o que citou. */
+const semDadoPessoal = (texto: string | undefined): string | undefined => texto && mascararDadosPessoais(texto);
+
+/**
+ * O que a trilha guarda de cada chamada, além do evento: quem chamou e o que citou. A frase e o motivo são texto livre e
+ * vão mascarados (J3), antes do corte; os outros campos são identificadores que o motor relê, e vão como vieram.
+ */
 function comandoDe({ rotina, sessao, frase, motivo, release }: EmCurso['opcoes'], marca?: Marca): string | undefined {
-  const texto = canonico({ rotina, sessao, frase, motivo, release, ...marca });
+  const texto = canonico({ rotina, sessao, frase: semDadoPessoal(frase), motivo: semDadoPessoal(motivo), release, ...marca });
   if (texto === '{}') return undefined;
   if (texto.length > 500) throw guarda(`frase ou motivo longo demais para a trilha (${texto.length} de 500)`);
   return texto;
