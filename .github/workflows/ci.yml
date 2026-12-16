@@ -659,7 +659,8 @@ jobs:
   # run 46577902030: 4 achados, os 4 falsos positivos, suprimidos na linha com `// nosemgrep: <regra> -- motivo`).
   # Achado novo reprova o job e o agregador `server`: corrija, ou suprima na linha com o motivo (falso positivo)
   # — nunca por --exclude-rule aqui, que cega a regra no repo inteiro. Falha da FERRAMENTA (semgrep/registry
-  # fora, exit > 1) continua aviso alto, não vermelho: rede instável não trava o merge.
+  # fora, exit > 1) ou 0 arquivos analisados também reprova, depois de 3 tentativas: check verde tem de significar
+  # que a varredura rodou (L-20261208-210649-6102). Testado em scripts/sast-ci.test.mjs.
   # Ferramenta: Semgrep CE. Motor LGPL-2.1; regras do registry sob a Semgrep Rules License v1.0 (uso
   # interno, sem redistribuir) — vale para repo público ou privado, sem GitHub Advanced Security.
   # Alternativa: CodeQL (grátis só em repo público; privado exige GHAS).
@@ -676,19 +677,25 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          # pipx: o Python do runner é "externally managed" (PEP 668), `pip install` puro falha.
-          pipx run --spec semgrep==1.185.0 semgrep scan --metrics=off --disable-version-check \
-            --config p/typescript --config p/nodejs --config p/react --config p/secrets \
-            --exclude '**/__tests__/**' --exclude '**/*.test.*' --exclude '**/*.spec.*' \
-            --exclude '**/node_modules/**' --exclude '**/.next/**' --exclude 'server/public/**' \
-            --json --output semgrep.json server/src my-app scripts
-          rc=$?
-          # semgrep: 0 = sem achado, 1 = achado(s); o resto é falha da ferramenta.
-          if [ "$rc" -gt 1 ] || ! [ -s semgrep.json ]; then
-            echo "::warning title=SAST NÃO RODOU::semgrep saiu com $rc — nenhum arquivo foi analisado nesta run."
-            echo "### SAST: NÃO RODOU (semgrep exit $rc)" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          # semgrep: 0 = sem achado, 1 = achado(s); o resto é falha da ferramenta: tenta 3 vezes e reprova.
+          for tentativa in 1 2 3; do
+            rm -f semgrep.json
+            rc=0
+            # pipx: o Python do runner é "externally managed" (PEP 668), `pip install` puro falha.
+            timeout 240 pipx run --spec semgrep==1.185.0 semgrep scan --metrics=off --disable-version-check \
+              --config p/typescript --config p/nodejs --config p/react --config p/secrets \
+              --exclude '**/__tests__/**' --exclude '**/*.test.*' --exclude '**/*.spec.*' \
+              --exclude '**/node_modules/**' --exclude '**/.next/**' --exclude 'server/public/**' \
+              --json --output semgrep.json server/src my-app scripts || rc=$?
+            if [ "$rc" -le 1 ] && [ -s semgrep.json ]; then break; fi
+            if [ "$tentativa" -eq 3 ]; then
+              echo "::error title=SAST NÃO RODOU::semgrep saiu com $rc em 3 tentativas; nada foi analisado. Rode o job de novo quando a rede ou o registry voltar."
+              echo "### SAST: NÃO RODOU (semgrep exit $rc, 3 tentativas)" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "::notice title=SAST::tentativa $tentativa falhou (semgrep exit $rc); tentando de novo."
+            sleep $((tentativa * 30))
+          done
           node -e '
             const r = require("./semgrep.json");
             const res = r.results || [], scanned = (r.paths && r.paths.scanned || []).length;
@@ -703,7 +710,7 @@ jobs:
             for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) lines.push(`| ${k} | ${v} |`);
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
             console.log(`SAST: ${res.length} achado(s), ${scanned} arquivo(s) analisado(s), ${errs} erro(s).`);
-            if (scanned === 0) console.log("::warning title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões.");
+            if (scanned === 0) { console.log("::error title=SAST vazio::0 arquivos analisados — confira os caminhos e as exclusões."); process.exit(1); }
             if (res.length > 0) { console.log("::error title=SAST::achado novo — corrija ou suprima na linha com `// nosemgrep: <regra> -- motivo`."); process.exit(1); }
           '
 
