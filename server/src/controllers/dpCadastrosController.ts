@@ -14,6 +14,7 @@ import {
   CreateLotacaoSchema,
   CreateSindicatoSchema,
   DpListQuerySchema,
+  type DpListQuery,
   DpParametroIdParamSchema,
   UpdateCargoSchema,
   UpdateConvencaoParametroSchema,
@@ -56,7 +57,7 @@ function handler(fn: (req: Request, res: Response, resolve: (unitId: string, acc
 }
 
 interface Crud<C, U> {
-  list: (svc: DpCadastroService, scope: AccountingScope, limit: number) => Promise<unknown>;
+  list: (svc: DpCadastroService, scope: AccountingScope, query: DpListQuery) => Promise<unknown>;
   get: (svc: DpCadastroService, scope: AccountingScope, id: string) => Promise<unknown>;
   create: (svc: DpCadastroService, scope: AccountingScope, input: C) => Promise<unknown>;
   update: (svc: DpCadastroService, scope: AccountingScope, id: string, input: U) => Promise<unknown>;
@@ -70,8 +71,9 @@ function crud<C, U>(c: Crud<C, U>) {
     list: handler(async (req, res, resolve) => {
       const q = parse(DpListQuerySchema, req.query, res);
       if (!q.ok) return;
-      const { scope, svc } = await resolve(q.data.unitId, 'read');
-      return res.json({ success: true, data: await c.list(svc, scope, q.data.limit) });
+      const { unitId, ...query } = q.data;
+      const { scope, svc } = await resolve(unitId, 'read');
+      return res.json({ success: true, data: await c.list(svc, scope, query) });
     }),
     get: handler(async (req, res, resolve) => {
       const p = parse(DpIdParamSchema, req.params, res);
@@ -108,7 +110,7 @@ function crud<C, U>(c: Crud<C, U>) {
 }
 
 export const dpLotacoes = crud({
-  list: (s, sc, l) => s.listLotacoes(sc, l),
+  list: (s, sc, q) => s.listLotacoes(sc, q),
   get: (s, sc, id) => s.getLotacao(sc, id),
   create: (s, sc, i) => s.createLotacao(sc, i),
   update: (s, sc, id, i) => s.updateLotacao(sc, id, i),
@@ -118,7 +120,7 @@ export const dpLotacoes = crud({
 });
 
 export const dpCargos = crud({
-  list: (s, sc, l) => s.listCargos(sc, l),
+  list: (s, sc, q) => s.listCargos(sc, q),
   get: (s, sc, id) => s.getCargo(sc, id),
   create: (s, sc, i) => s.createCargo(sc, i),
   update: (s, sc, id, i) => s.updateCargo(sc, id, i),
@@ -128,7 +130,7 @@ export const dpCargos = crud({
 });
 
 export const dpJornadas = crud({
-  list: (s, sc, l) => s.listJornadas(sc, l),
+  list: (s, sc, q) => s.listJornadas(sc, q),
   get: (s, sc, id) => s.getJornada(sc, id),
   create: (s, sc, i) => s.createJornada(sc, i),
   update: (s, sc, id, i) => s.updateJornada(sc, id, i),
@@ -138,7 +140,7 @@ export const dpJornadas = crud({
 });
 
 export const dpSindicatos = crud({
-  list: (s, sc, l) => s.listSindicatos(sc, l),
+  list: (s, sc, q) => s.listSindicatos(sc, q),
   get: (s, sc, id) => s.getSindicato(sc, id),
   create: (s, sc, i) => s.createSindicato(sc, i),
   update: (s, sc, id, i) => s.updateSindicato(sc, id, i),
@@ -148,7 +150,7 @@ export const dpSindicatos = crud({
 });
 
 export const dpConvencoes = crud({
-  list: (s, sc, l) => s.listConvencoes(sc, l),
+  list: (s, sc, q) => s.listConvencoes(sc, q),
   get: (s, sc, id) => s.getConvencao(sc, id),
   create: (s, sc, i) => s.createConvencao(sc, i),
   update: (s, sc, id, i) => s.updateConvencao(sc, id, i),

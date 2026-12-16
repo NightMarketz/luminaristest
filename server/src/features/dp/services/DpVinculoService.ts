@@ -7,6 +7,17 @@ import type { AccountingScope } from '../../accounting/public/accountingScope.ty
 import type { AuditService } from '../../accounting/services/AuditService';
 import { linhaLegalVigente } from '../../legalParameters/models/legalParameter';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
+import type { z } from 'zod';
+import type { DpListQuery, DpVinculoListQuery } from '../dtos/DpCadastrosDto';
+import type {
+  DpPagina,
+  DpTrabalhadorItemSchema,
+  DpTrabalhadorViewSchema,
+  DpVersaoViewSchema,
+  DpVinculoDetalheViewSchema,
+  DpVinculoItemSchema,
+  DpVinculoViewSchema,
+} from '../dtos/DpRespostasDto';
 import type {
   CorrigirVersaoInput,
   CreateTrabalhadorInput,
@@ -33,6 +44,8 @@ import type { IDpPolicy } from '../policies/IDpPolicy';
 import type { EmployeeRowLookup } from '../ports/EmployeeRowLookup';
 import type { IDpCadastroRepository } from '../repositories/IDpCadastroRepository';
 import type { DpVersaoData, DpVinculoCompleto, IDpVinculoRepository } from '../repositories/IDpVinculoRepository';
+import { paginar } from './DpCadastroService';
+import { mascararCpf } from './DpDependenteService';
 
 type Tx = Prisma.TransactionClient;
 
@@ -48,20 +61,14 @@ type DpVinculoEvent = (typeof DP_VINCULO_EVENTS)[number];
 const CAMPOS_TRABALHADOR = ['cpf', 'nome', 'nascimento', 'pcd', 'employeeRef', 'partnerId'] as const;
 const CAMPOS_VERSAO = ['lotacaoId', 'cargoId', 'jornadaId', 'sindicatoId', 'salarioCents', 'unidadeSalario'] as const;
 
-export type DpTrabalhadorView = Omit<DpTrabalhador, 'userId' | 'deletedAt' | 'createdById' | 'createdAt' | 'updatedAt'> & {
-  createdAt: string;
-  updatedAt: string;
-  /** Item 38 (D-6): a linha de `employees` apontada pelo `employeeRef` foi apagada. */
-  pessoaOperacionalRemovida: boolean;
-};
-export type DpVinculoView = Omit<DpVinculo, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
-/** `salarioCents` sai como string (BigInt não serializa em JSON). */
-export type DpVersaoView = Omit<DpVinculoVersao, 'salarioCents' | 'createdAt' | 'updatedAt'> & {
-  salarioCents: string;
-  createdAt: string;
-  updatedAt: string;
-};
-export type DpVinculoDetalheView = DpVinculoView & { versoes: DpVersaoView[] };
+/** O detalhe, com o CPF inteiro (FE-INCR-DP PR-0 item 0.3: só em `GET /trabalhadores/:id`). */
+export type DpTrabalhadorView = z.infer<typeof DpTrabalhadorViewSchema>;
+/** A lista, a criação e a alteração: CPF mascarado. */
+export type DpTrabalhadorItem = z.infer<typeof DpTrabalhadorItemSchema>;
+export type DpVinculoView = z.infer<typeof DpVinculoViewSchema>;
+export type DpVinculoItem = z.infer<typeof DpVinculoItemSchema>;
+export type DpVersaoView = z.infer<typeof DpVersaoViewSchema>;
+export type DpVinculoDetalheView = z.infer<typeof DpVinculoDetalheViewSchema>;
 
 /** O que este serviço lê de fora do DP (reuso, D-9 e F5): o sócio, o regime do ano e a fotografia legal. */
 export interface DpVinculoDeps {
@@ -91,16 +98,20 @@ export class DpVinculoService {
   ) {}
 
   // ── Itens 37–38 — trabalhador ──────────────────────────────────────────────────────────────────────────────────────
-  async listTrabalhadores(scope: AccountingScope, limit: number): Promise<DpTrabalhadorView[]> {
+  async listTrabalhadores(scope: AccountingScope, query: DpListQuery): Promise<DpPagina<DpTrabalhadorItem>> {
     this.assertRead(scope);
-    const rows = await this.repo.listTrabalhadores(scope.ownerUserId, limit);
-    return Promise.all(rows.map((r) => this.viewTrabalhador(scope, r)));
+    const linhas = await this.repo.listTrabalhadores(scope.ownerUserId, query);
+    const refs = linhas.items.flatMap((r) => (r.employeeRef === null ? [] : [r.employeeRef]));
+    const vivas = await this.repo.employeeRefsVivos(scope.ownerUserId, refs);
+    return paginar(linhas, query, (r) => itemTrabalhador(r, r.employeeRef !== null && !vivas.has(r.employeeRef)));
   }
   async getTrabalhador(scope: AccountingScope, id: string): Promise<DpTrabalhadorView> {
     this.assertRead(scope);
-    return this.viewTrabalhador(scope, achado(await this.repo.findTrabalhador(scope.ownerUserId, id), 'Trabalhador'));
+    const r = achado(await this.repo.findTrabalhador(scope.ownerUserId, id), 'Trabalhador');
+    const { cpfMascarado: _m, ...item } = itemTrabalhador(r, await this.removida(scope, r));
+    return { ...item, cpf: r.cpf, origem: r.origem, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() };
   }
-  async createTrabalhador(scope: AccountingScope, input: CreateTrabalhadorInput): Promise<DpTrabalhadorView> {
+  async createTrabalhador(scope: AccountingScope, input: CreateTrabalhadorInput): Promise<DpTrabalhadorItem> {
     this.assertManage(scope);
     const row = await this.repo.runTransaction(async (tx) => {
       await this.assertCpfLivre(scope, input.cpf, null, tx);
@@ -122,9 +133,9 @@ export class DpVinculoService {
       await this.auditTrabalhador(tx, scope, 'dp.trabalhador.created', r);
       return r;
     });
-    return this.viewTrabalhador(scope, row);
+    return itemTrabalhador(row, await this.removida(scope, row));
   }
-  async updateTrabalhador(scope: AccountingScope, id: string, input: UpdateTrabalhadorInput): Promise<DpTrabalhadorView> {
+  async updateTrabalhador(scope: AccountingScope, id: string, input: UpdateTrabalhadorInput): Promise<DpTrabalhadorItem> {
     this.assertManage(scope);
     const chave = this.chaveAuditoria(); // 503 antes de qualquer escrita (falha fechada)
     const row = await this.repo.runTransaction(async (tx) => {
@@ -148,7 +159,7 @@ export class DpVinculoService {
       }
       return r;
     });
-    return this.viewTrabalhador(scope, row);
+    return itemTrabalhador(row, await this.removida(scope, row));
   }
   async deleteTrabalhador(scope: AccountingScope, id: string): Promise<void> {
     this.assertManage(scope);
@@ -163,9 +174,11 @@ export class DpVinculoService {
   }
 
   // ── Itens 39–44 — vínculo + 1ª versão ──────────────────────────────────────────────────────────────────────────────
-  async listVinculos(scope: AccountingScope, limit: number): Promise<DpVinculoView[]> {
+  async listVinculos(scope: AccountingScope, query: DpVinculoListQuery): Promise<DpPagina<DpVinculoItem>> {
     this.assertRead(scope);
-    return (await this.repo.listVinculos(scope.ownerUserId, limit)).map(view);
+    // Tier-0: trabalhador de outro dono (ou apagado) é 404, não lista vazia.
+    if (query.trabalhadorId !== undefined) achado(await this.repo.findTrabalhador(scope.ownerUserId, query.trabalhadorId), 'Trabalhador');
+    return paginar(await this.repo.listVinculos(scope.ownerUserId, query), query, ({ trabalhador, ...v }) => ({ ...view(v), trabalhadorNome: trabalhador.nome }));
   }
   async getVinculo(scope: AccountingScope, id: string): Promise<DpVinculoDetalheView> {
     this.assertRead(scope);
@@ -388,11 +401,9 @@ export class DpVinculoService {
     return { key: k.keys.get(k.activeVersion)!, version: k.activeVersion };
   }
 
-  private async viewTrabalhador(scope: AccountingScope, r: DpTrabalhador): Promise<DpTrabalhadorView> {
-    const { userId: _u, deletedAt: _d, createdById: _c, createdAt, updatedAt, ...resto } = r;
-    // Item 38 (D-6): verificação no read — a linha apagada vira marca, sem erro.
-    const removida = r.employeeRef !== null && !(await this.deps.employees.employeeRowExists(scope.ownerUserId, r.employeeRef));
-    return { ...resto, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(), pessoaOperacionalRemovida: removida };
+  /** Item 38 (D-6): verificação no read — a linha apagada vira marca, sem erro. */
+  private async removida(scope: AccountingScope, r: DpTrabalhador): Promise<boolean> {
+    return r.employeeRef !== null && !(await this.deps.employees.employeeRowExists(scope.ownerUserId, r.employeeRef));
   }
 
   private assertRead(scope: AccountingScope): void {
@@ -426,6 +437,11 @@ function pick<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Pa
 function achado<T>(row: T | null, oQue: string): T {
   if (!row) throw new NotFoundError(`${oQue} não encontrado(a).`);
   return row;
+}
+
+function itemTrabalhador(r: DpTrabalhador, pessoaOperacionalRemovida: boolean): DpTrabalhadorItem {
+  const { id, nome, cpf, nascimento, pcd, employeeRef, partnerId } = r;
+  return { id, nome, cpfMascarado: mascararCpf(cpf)!, nascimento, pcd, employeeRef, partnerId, pessoaOperacionalRemovida };
 }
 
 function view(r: DpVinculo): DpVinculoView {

@@ -86,7 +86,8 @@ describe('DpVinculoService (itens 37–49, D-5)', () => {
 
   it('item 37 — trabalhador: CRUD, CPF vivo único (409), apagar e recriar com o mesmo CPF, Tier-0', async () => {
     const t = await trab();
-    expect(t).toMatchObject({ cpf: CPF, nome: 'Ana', origem: 'DIGITADA', pessoaOperacionalRemovida: false });
+    expect(t).toMatchObject({ cpfMascarado: '***.***.247-25', nome: 'Ana', pessoaOperacionalRemovida: false });
+    expect(await svc.getTrabalhador(scopeDe(dono), t.id)).toMatchObject({ cpf: CPF, origem: 'DIGITADA' });
     expect(t).not.toHaveProperty('userId');
     expect(await erro(trab())).toEqual({ status: 409, code: 'DP_CPF_DUPLICADO' });
     await svc.createTrabalhador(scopeDe(outro), { ...u(outro), cpf: CPF, nome: 'Outra', nascimento: '1990-03-10', pcd: false });
@@ -104,7 +105,8 @@ describe('DpVinculoService (itens 37–49, D-5)', () => {
     expect(t.pessoaOperacionalRemovida).toBe(false);
     linhasEmployees.delete('emp-1');
     expect((await svc.getTrabalhador(scopeDe(dono), t.id)).pessoaOperacionalRemovida).toBe(true);
-    expect((await svc.listTrabalhadores(scopeDe(dono), 50))[0].pessoaOperacionalRemovida).toBe(true);
+    // A lista lê o motor em lote (sem a porta): 'emp-1' não é linha de `employees` no banco.
+    expect((await svc.listTrabalhadores(scopeDe(dono), { page: 1, limit: 50 })).items[0].pessoaOperacionalRemovida).toBe(true);
   });
 
   it('itens 39–40 — 104 ⇒ 400 DP_CATEGORIA_FORA_DO_NUCLEO apontando DP-CAT; 101 nasce com a 1ª versão em dataInicio na mesma tx', async () => {

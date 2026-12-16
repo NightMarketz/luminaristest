@@ -1,6 +1,16 @@
 import prisma from '../../../lib/prisma';
 import type { DpTrabalhador, DpVinculo, DpVinculoVersao, Prisma } from 'generated/prisma';
-import type { DpTrabalhadorData, DpVersaoData, DpVinculoCompleto, DpVinculoData, IDpVinculoRepository } from './IDpVinculoRepository';
+import type { DpListQuery, DpVinculoListQuery } from '../dtos/DpCadastrosDto';
+import { recorte } from './DpCadastroRepository';
+import type { DpLinhas } from './IDpCadastroRepository';
+import type {
+  DpTrabalhadorData,
+  DpVersaoData,
+  DpVinculoComNome,
+  DpVinculoCompleto,
+  DpVinculoData,
+  IDpVinculoRepository,
+} from './IDpVinculoRepository';
 
 type Tx = Prisma.TransactionClient;
 const vivo = { deletedAt: null };
@@ -13,8 +23,27 @@ export class DpVinculoRepository implements IDpVinculoRepository {
   }
 
   // ── trabalhador ──
-  public async listTrabalhadores(ownerUserId: string, limit: number): Promise<DpTrabalhador[]> {
-    return prisma.dpTrabalhador.findMany({ where: { userId: ownerUserId, ...vivo }, orderBy: [{ nome: 'asc' }, { id: 'asc' }], take: limit });
+  public async listTrabalhadores(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpTrabalhador>> {
+    const { q } = query;
+    const where: Prisma.DpTrabalhadorWhereInput = {
+      userId: ownerUserId,
+      ...vivo,
+      ...(q !== undefined && { OR: [{ nome: { contains: q } }, { vinculos: { some: { ...vivo, matricula: { contains: q } } } }] }),
+    };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpTrabalhador.findMany({ where, orderBy: [{ nome: 'asc' }, { id: 'asc' }], ...recorte(query) }),
+      prisma.dpTrabalhador.count({ where }),
+    ]);
+    return { items, total };
+  }
+  /** A mesma regra da porta `EmployeeRowLookup` (linha viva da tabela `employees` do dono), numa consulta por página. */
+  public async employeeRefsVivos(ownerUserId: string, refs: string[]): Promise<Set<string>> {
+    if (refs.length === 0) return new Set();
+    const rows = await prisma.dynamicTableData.findMany({
+      where: { id: { in: refs }, ...vivo, dynamicTable: { userId: ownerUserId, internalName: 'employees' } },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
   }
   public async findTrabalhador(ownerUserId: string, id: string, tx?: Tx): Promise<DpTrabalhador | null> {
     return this.db(tx).dpTrabalhador.findFirst({ where: { id, userId: ownerUserId, ...vivo } });
@@ -37,8 +66,24 @@ export class DpVinculoRepository implements IDpVinculoRepository {
   }
 
   // ── vínculo ──
-  public async listVinculos(ownerUserId: string, limit: number): Promise<DpVinculo[]> {
-    return prisma.dpVinculo.findMany({ where: { userId: ownerUserId, ...vivo }, orderBy: [{ matricula: 'asc' }, { id: 'asc' }], take: limit });
+  public async listVinculos(ownerUserId: string, query: DpVinculoListQuery): Promise<DpLinhas<DpVinculoComNome>> {
+    const { q, trabalhadorId } = query;
+    const where: Prisma.DpVinculoWhereInput = {
+      userId: ownerUserId,
+      ...vivo,
+      ...(trabalhadorId !== undefined && { trabalhadorId }),
+      ...(q !== undefined && { OR: [{ matricula: { contains: q } }, { trabalhador: { nome: { contains: q } } }] }),
+    };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpVinculo.findMany({
+        where,
+        orderBy: [{ matricula: 'asc' }, { id: 'asc' }],
+        ...recorte(query),
+        include: { trabalhador: { select: { nome: true } } },
+      }),
+      prisma.dpVinculo.count({ where }),
+    ]);
+    return { items, total };
   }
   public async findVinculo(ownerUserId: string, id: string, tx?: Tx): Promise<DpVinculo | null> {
     return this.db(tx).dpVinculo.findFirst({ where: { id, userId: ownerUserId, ...vivo } });

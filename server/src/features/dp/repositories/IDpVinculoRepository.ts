@@ -1,4 +1,6 @@
 import type { DpCargo, DpJornada, DpLotacao, DpSindicato, DpTrabalhador, DpVinculo, DpVinculoVersao, Prisma } from 'generated/prisma';
+import type { DpListQuery, DpVinculoListQuery } from '../dtos/DpCadastrosDto';
+import type { DpLinhas } from './IDpCadastroRepository';
 
 type Tx = Prisma.TransactionClient;
 
@@ -35,6 +37,8 @@ export type DpVersaoResolvida = DpVinculoVersao & {
   jornada: DpJornada | null;
   sindicato: DpSindicato | null;
 };
+/** FE-INCR-DP PR-0 item 0.2 — a linha da lista, com o nome do trabalhador. */
+export type DpVinculoComNome = DpVinculo & { trabalhador: { nome: string } };
 /** Item 47 — vínculo com todas as versões e os cadastros que cada uma referencia. */
 export type DpVinculoCompleto = DpVinculo & { versoes: DpVersaoResolvida[] };
 
@@ -44,7 +48,10 @@ export type DpVinculoCompleto = DpVinculo & { versoes: DpVersaoResolvida[] };
  * serviço resolve antes, e a correção é no lugar (F-DP-8 → b).
  */
 export interface IDpVinculoRepository {
-  listTrabalhadores(ownerUserId: string, limit: number): Promise<DpTrabalhador[]>;
+  /** Busca por nome ou por matrícula de vínculo vivo; nunca por CPF. */
+  listTrabalhadores(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpTrabalhador>>;
+  /** Item 38 (D-6) em lote: quais dos `employeeRef` ainda são linha viva de `employees` do dono. */
+  employeeRefsVivos(ownerUserId: string, refs: string[]): Promise<Set<string>>;
   findTrabalhador(ownerUserId: string, id: string, tx?: Tx): Promise<DpTrabalhador | null>;
   findTrabalhadorPorCpf(ownerUserId: string, cpf: string, tx: Tx): Promise<DpTrabalhador | null>;
   createTrabalhador(ownerUserId: string, createdById: string, data: DpTrabalhadorData, tx: Tx): Promise<DpTrabalhador>;
@@ -53,7 +60,7 @@ export interface IDpVinculoRepository {
   /** Item 48 — vínculos vivos do trabalhador. */
   countVinculosVivos(trabalhadorId: string, tx: Tx): Promise<number>;
 
-  listVinculos(ownerUserId: string, limit: number): Promise<DpVinculo[]>;
+  listVinculos(ownerUserId: string, query: DpVinculoListQuery): Promise<DpLinhas<DpVinculoComNome>>;
   findVinculo(ownerUserId: string, id: string, tx?: Tx): Promise<DpVinculo | null>;
   findVinculoCompleto(ownerUserId: string, id: string, tx?: Tx): Promise<DpVinculoCompleto | null>;
   findVinculoPorMatricula(ownerUserId: string, matricula: string, tx: Tx): Promise<DpVinculo | null>;

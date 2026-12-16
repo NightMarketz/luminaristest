@@ -1,10 +1,12 @@
 import prisma from '../../../lib/prisma';
 import type { DpCargo, DpConvencaoColetiva, DpConvencaoParametro, DpJornada, DpLotacao, DpSindicato, Prisma } from 'generated/prisma';
+import type { DpListQuery } from '../dtos/DpCadastrosDto';
 import type {
   DpCargoData,
   DpConvencaoData,
   DpConvencaoParametroData,
   DpJornadaData,
+  DpLinhas,
   DpLotacaoData,
   DpSindicatoData,
   IDpCadastroRepository,
@@ -14,6 +16,12 @@ type Tx = Prisma.TransactionClient;
 const vivo = { deletedAt: null };
 const morto = () => ({ deletedAt: new Date() });
 
+/** Busca por texto (item 0.1). No SQLite o LIKE ignora caixa só em ASCII: "joao" não acha "João". */
+const busca = <C extends string>(q: string | undefined, campos: C[]) =>
+  q === undefined ? {} : { OR: campos.map((c) => ({ [c]: { contains: q } })) };
+/** O recorte da página, igual em toda lista do DP. */
+export const recorte = ({ page, limit }: DpListQuery) => ({ skip: (page - 1) * limit, take: limit });
+
 /** Prisma-backed cadastros de estrutura do DP (BE-INCR-DP-F0-F1 PR-3, itens 28–33). Soft-delete. */
 export class DpCadastroRepository implements IDpCadastroRepository {
   private db(tx?: Tx) {
@@ -21,8 +29,13 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   }
 
   // ── lotação ──
-  public async listLotacoes(ownerUserId: string, limit: number): Promise<DpLotacao[]> {
-    return prisma.dpLotacao.findMany({ where: { userId: ownerUserId, ...vivo }, orderBy: { codigo: 'asc' }, take: limit });
+  public async listLotacoes(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpLotacao>> {
+    const where = { userId: ownerUserId, ...vivo, ...busca(query.q, ['codigo', 'descricao']) };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpLotacao.findMany({ where, orderBy: [{ codigo: 'asc' }, { id: 'asc' }], ...recorte(query) }),
+      prisma.dpLotacao.count({ where }),
+    ]);
+    return { items, total };
   }
   public async findLotacao(ownerUserId: string, id: string, tx?: Tx): Promise<DpLotacao | null> {
     return this.db(tx).dpLotacao.findFirst({ where: { id, userId: ownerUserId, ...vivo } });
@@ -41,8 +54,13 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   }
 
   // ── cargo ──
-  public async listCargos(ownerUserId: string, limit: number): Promise<DpCargo[]> {
-    return prisma.dpCargo.findMany({ where: { userId: ownerUserId, ...vivo }, orderBy: { nome: 'asc' }, take: limit });
+  public async listCargos(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpCargo>> {
+    const where = { userId: ownerUserId, ...vivo, ...busca(query.q, ['nome', 'cbo']) };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpCargo.findMany({ where, orderBy: [{ nome: 'asc' }, { id: 'asc' }], ...recorte(query) }),
+      prisma.dpCargo.count({ where }),
+    ]);
+    return { items, total };
   }
   public async findCargo(ownerUserId: string, id: string, tx?: Tx): Promise<DpCargo | null> {
     return this.db(tx).dpCargo.findFirst({ where: { id, userId: ownerUserId, ...vivo } });
@@ -58,8 +76,13 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   }
 
   // ── jornada ──
-  public async listJornadas(ownerUserId: string, limit: number): Promise<DpJornada[]> {
-    return prisma.dpJornada.findMany({ where: { userId: ownerUserId, ...vivo }, orderBy: { nome: 'asc' }, take: limit });
+  public async listJornadas(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpJornada>> {
+    const where = { userId: ownerUserId, ...vivo, ...busca(query.q, ['nome']) };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpJornada.findMany({ where, orderBy: [{ nome: 'asc' }, { id: 'asc' }], ...recorte(query) }),
+      prisma.dpJornada.count({ where }),
+    ]);
+    return { items, total };
   }
   public async findJornada(ownerUserId: string, id: string, tx?: Tx): Promise<DpJornada | null> {
     return this.db(tx).dpJornada.findFirst({ where: { id, userId: ownerUserId, ...vivo } });
@@ -78,8 +101,13 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   }
 
   // ── sindicato ──
-  public async listSindicatos(ownerUserId: string, limit: number): Promise<DpSindicato[]> {
-    return prisma.dpSindicato.findMany({ where: { userId: ownerUserId, ...vivo }, orderBy: { nome: 'asc' }, take: limit });
+  public async listSindicatos(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpSindicato>> {
+    const where = { userId: ownerUserId, ...vivo, ...busca(query.q, ['nome', 'cnpj']) };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpSindicato.findMany({ where, orderBy: [{ nome: 'asc' }, { id: 'asc' }], ...recorte(query) }),
+      prisma.dpSindicato.count({ where }),
+    ]);
+    return { items, total };
   }
   public async findSindicato(ownerUserId: string, id: string, tx?: Tx): Promise<DpSindicato | null> {
     return this.db(tx).dpSindicato.findFirst({ where: { id, userId: ownerUserId, ...vivo } });
@@ -98,12 +126,13 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   }
 
   // ── convenção ──
-  public async listConvencoes(ownerUserId: string, limit: number): Promise<DpConvencaoColetiva[]> {
-    return prisma.dpConvencaoColetiva.findMany({
-      where: { userId: ownerUserId, ...vivo },
-      orderBy: [{ vigenteDesde: 'desc' }, { id: 'asc' }],
-      take: limit,
-    });
+  public async listConvencoes(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpConvencaoColetiva>> {
+    const where = { userId: ownerUserId, ...vivo, ...busca(query.q, ['identificacao']) };
+    const [items, total] = await prisma.$transaction([
+      prisma.dpConvencaoColetiva.findMany({ where, orderBy: [{ vigenteDesde: 'desc' }, { id: 'asc' }], ...recorte(query) }),
+      prisma.dpConvencaoColetiva.count({ where }),
+    ]);
+    return { items, total };
   }
   public async findConvencao(ownerUserId: string, id: string, tx?: Tx): Promise<DpConvencaoColetiva | null> {
     return this.db(tx).dpConvencaoColetiva.findFirst({ where: { id, userId: ownerUserId, ...vivo } });
