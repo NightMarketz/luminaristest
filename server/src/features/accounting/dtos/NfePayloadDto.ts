@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CNPJ_REGEX, CPF_REGEX, classifyTaxId, isValidCnpj, nfeChaveCheckDigit } from '../../../lib/cnpj';
 import { NFCE_CFOP } from '../models/nfePrecondicoes';
-import { NfeIbsCbsSchema, NfeIbsCbsTotSchema, NfeIsSchema, NfeIsTotSchema } from './NfeIbsCbsDto';
+import { CAtivSn, NfeIbsCbsSchema, NfeIbsCbsTotSchema, NfeIsSchema, NfeIsTotSchema, TpRegimeIbsCbs } from './NfeIbsCbsDto';
 
 /**
  * BE-INCR-NFCE (nó X10a, item 12) — leiaute de SAÍDA da NF-e 55 / NFC-e 65, transcrito de
@@ -96,6 +96,7 @@ const Emit = z
     enderEmit: Ender, // C05
     IE: z.string().regex(/^\d{2,14}$/), // C17 — só algarismos
     CRT: z.union([z.literal(1), z.literal(2), z.literal(3)]), // C21
+    tpRegimeIBSCBS: TpRegimeIbsCbs.optional(), // C21a (NT 2026.005)
   })
   .strict();
 
@@ -130,6 +131,7 @@ const Prod = z
     vUnTrib: VUn, // I14a
     vDesc: Money.optional(), // I17
     indTot: z.union([z.literal(0), z.literal(1)]), // I17b
+    cAtivSN: CAtivSn.optional(), // I17d (NT 2026.005)
   })
   .strict();
 
