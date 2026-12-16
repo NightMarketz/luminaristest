@@ -60,10 +60,15 @@ export function parametroIbsCbsVigente(tabela: readonly ParametroIbsCbs[], tribu
 
 /**
  * IBS-CBS-2027 PR-5 (BRIEF item 22; dono 23/10) — regra de vencimento do saldo a recolher (linha `IBS_CBS/<tributo>/VENCIMENTO`,
- * `valorTexto`). CBS: Decreto 12.955/2026 art. 45 (último dia útil do mês seguinte), PUBLISHED. IBS: DRAFT sem valor até o
- * regulamento do CG-IBS (P-IBS-5) ⇒ `null`.
+ * `valorTexto`). 2027: transição do Ato Conjunto RFB/CGIBS 15/2026 (jan a out); de nov/2027 em diante a regra geral (Decreto
+ * 12.955/2026 art. 45 e Res. CGIBS 6/2026 art. 45: último dia útil do mês seguinte).
  */
-export const REGRAS_VENCIMENTO_IBS_CBS = ['ULTIMO_DIA_UTIL_MES_SEGUINTE'] as const;
+export const REGRAS_VENCIMENTO_IBS_CBS = [
+  'ULTIMO_DIA_UTIL_MES_SEGUINTE',
+  'ULTIMO_DIA_UTIL_ABRIL_2027', // Ato 15 art. 2º: IBS de jan a mar/2027
+  'ULTIMO_DIA_UTIL_SEGUNDO_MES_SEGUINTE', // Ato 15 art. 3º I
+  'DIA_15_SEGUNDO_MES_SEGUINTE', // Ato 15 art. 3º II
+] as const;
 export type RegraVencimentoIbsCbs = (typeof REGRAS_VENCIMENTO_IBS_CBS)[number];
 
 /** `regra: null` = linha publicada com regra que o código não sabe ler (achado 2 do #861; dono 23/10: `null` + aviso, não 500). */
