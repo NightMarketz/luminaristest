@@ -128,6 +128,40 @@ describe('FiscalProfilePanel', () => {
     expect(screen.getByText(/ainda não confirmados \(D1f\)/)).toHaveTextContent('issAliquotaBp');
   });
 
+  it('emissao.avisos: cada aviso sai como veio, fora da lista de faltantes', async () => {
+    const avisos = ['Simples Nacional: a NFS-e vai exigir o grupo IBS/CBS.', 'Segundo aviso.'];
+    vi.mocked(fiscalProfileService.getUnitProfile).mockResolvedValue(
+      view({ emissao: { completo: false, faltantes: ['codMun'], pendingExternalValidation: [], avisos } }),
+    );
+    await ready();
+    const itens = within(screen.getByRole('list', { name: 'Avisos' })).getAllByRole('listitem');
+    expect(itens.map((li) => li.textContent?.trim())).toEqual(avisos);
+    expect(within(screen.getByRole('list', { name: 'O que falta' })).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('só aviso, sem faltante: o perfil segue completo e salvar continua liberado, sem mandar o aviso de volta', async () => {
+    const comAviso = view({ emissao: { completo: true, faltantes: [], pendingExternalValidation: [], avisos: ['Aviso.'] } });
+    vi.mocked(fiscalProfileService.getUnitProfile).mockResolvedValue(comAviso);
+    vi.mocked(fiscalProfileService.putUnitProfile).mockResolvedValue(view());
+    await ready();
+    expect(screen.getByText('Perfil da unidade completo')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'O que falta' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salvar perfil' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    // a view devolvida pelo PUT não traz aviso: ele some
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Avisos' })).not.toBeInTheDocument());
+    expect(JSON.stringify(wire(fiscalProfileService.putUnitProfile))).not.toContain('Aviso.');
+  });
+
+  it.each([['lista vazia', []], ['campo ausente (servidor antigo)', undefined]])('emissao.avisos com %s: nada aparece e o formulário abre', async (_caso, avisos) => {
+    vi.mocked(fiscalProfileService.getUnitProfile).mockResolvedValue(
+      view({ emissao: { completo: true, faltantes: [], pendingExternalValidation: [], avisos } }),
+    );
+    await ready();
+    expect(screen.queryByRole('list', { name: 'Avisos' })).not.toBeInTheDocument();
+    expect(screen.getByText('Perfil da unidade completo')).toBeInTheDocument();
+  });
+
   it('o 409 do contador ativo (política versionada) aparece íntegro, sem esconder o formulário', async () => {
     vi.mocked(fiscalProfileService.putUnitProfile).mockRejectedValue({ status: 409, error: 'Há contador responsável ativo: proponha a mudança.' });
     await ready();

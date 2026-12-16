@@ -2390,6 +2390,7 @@
     "loading": "Carregando…",
     "missing": "Sem perfil fiscal: nenhuma venda emite NFS-e até você salvar este formulário.",
     "emissao": {
+      "avisos": "Avisos",
       "completo": "Perfil da unidade completo",
       "incompleto": "Perfil da unidade incompleto",
       "faltantes": "O que falta",
