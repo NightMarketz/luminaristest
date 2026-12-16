@@ -134,10 +134,12 @@ const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   const atual = somaAno(e, e.ano);
   const receita = anterior > atual ? anterior : atual;
   const porCodigo = new Map<CodigoVedacaoSimples, MotivoElegibilidade>();
+  // A lei não diz se as empresas de sócios diferentes se somam: se só juntas passam do limite, é dúvida, não vedação.
+  const juntos = alertasDeInterdependencia(socios, receita, eppDoAno(e, e.ano)).find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
   for (const socio of socios) {
     const alertas = alertasDeInterdependencia([socio], receita, eppDoAno(e, e.ano));
     const vedado = alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
-    const alerta = vedado ?? alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA');
+    const alerta = vedado ?? alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA') ?? juntos;
     if (!alerta) continue;
     for (const inciso of new Set((socio.outrasParticipacoes ?? []).flatMap((p) => incisosDaParticipacao(socio, p)))) {
       const codigo = CODIGO_DO_INCISO[inciso];

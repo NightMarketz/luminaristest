@@ -162,7 +162,7 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
   });
 
   it.each([
-    ['sócios diferentes não somam as empresas um do outro', ['s1', 's2'], 'ELIGIBLE'],
+    ['só as empresas de sócios diferentes, juntas, passam: não conferido', ['s1', 's2'], 'UNVERIFIED'],
     ['o mesmo sócio soma todas as empresas dele', ['s1', 's1'], 'BARRED'],
   ])('receita bruta global: %s', (_n, ids, estado) => {
     // 1,2 mi da empresa + 2,0 mi de cada outra: uma não passa de 4,8 mi; as duas passam.
