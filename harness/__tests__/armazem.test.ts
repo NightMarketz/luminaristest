@@ -164,3 +164,74 @@ test('a vez de retomar segue a mesma regra: de processo vivo não é roubada, de
   assert.equal(await comTrava(raiz, ['HARNESS'], () => 1), 1);
   assert.deepEqual(readdirSync(join(raiz, 'estado')), []);
 });
+
+/** Faz `funcao` falhar como no Windows quando outro programa tem o arquivo aberto, nas primeiras `vezes`. */
+function presa(funcao: 'readFileSync' | 'renameSync' | 'rmSync', alvo: RegExp, vezes: number, enquanto = (): void => {}): void {
+  const original = fs[funcao] as (...args: unknown[]) => unknown;
+  mock.method(fs, funcao, (...args: unknown[]) => {
+    if (alvo.test(String(args[0])) && vezes-- > 0) {
+      enquanto();
+      throw Object.assign(new Error('EPERM: preso'), { code: 'EPERM' });
+    }
+    return original(...args);
+  });
+  syncBuiltinESMExports();
+}
+const livrar = (): void => { mock.restoreAll(); syncBuiltinESMExports(); };
+
+for (const funcao of ['rmSync', 'readFileSync'] as const) {
+  test(`trava presa por instantes na hora de soltar (${funcao}): insiste e solta`, async () => {
+    const raiz = pastaNova();
+    assert.equal(await comTrava(raiz, ['NO-A'], () => { presa(funcao, /NO-A\.lock$/, 2); return 7; }).finally(livrar), 7);
+    assert.deepEqual(readdirSync(join(raiz, 'estado')), []);
+  });
+}
+
+test('a trava troca de dono enquanto a daqui insiste em soltar: a do outro fica', async () => {
+  const raiz = pastaNova();
+  const trava = arquivoDaTrava(raiz, 'HARNESS');
+  presa('rmSync', /HARNESS\.lock$/, 1, () => writeFileSync(trava, DE_OUTRO));
+  await comTrava(raiz, ['HARNESS'], () => 1).finally(livrar);
+  assert.equal(readFileSync(trava, 'utf8'), DE_OUTRO);
+});
+
+test('soltar confere PID e hora, e deixa a própria já vencida para quem a retomar', async () => {
+  const raiz = pastaNova();
+  const trava = arquivoDaTrava(raiz, 'HARNESS');
+  const trocar = (muda: object) => () => writeFileSync(trava, JSON.stringify({ ...JSON.parse(readFileSync(trava, 'utf8')), ...muda }));
+  const vencer = () => { const futuro = Date.now() + 7 * 3_600_000; mock.method(Date, 'now', () => futuro); };
+  for (const [nome, durante] of Object.entries({ pid: trocar({ pid: process.ppid }), hora: trocar({ desde: 1 }), vencida: vencer })) {
+    await comTrava(raiz, ['HARNESS'], durante).finally(livrar);
+    assert.equal(existsSync(trava), true, nome);
+    unlinkSync(trava);
+  }
+});
+
+test('trava que não solta: as outras saem, o erro é de infra e não esconde o do trabalho', async () => {
+  const raiz = pastaNova();
+  presa('rmSync', /NO-A\.lock$/, Infinity);
+  try {
+    await assert.rejects(comTrava(raiz, ['NO-A', 'NO-B'], () => 1), (e) => codigo(1)(e) && /não soltei a trava/.test(String(e)));
+    assert.deepEqual(readdirSync(join(raiz, 'estado')), ['NO-A.lock']);
+    await assert.rejects(comTrava(raiz, ['NO-C', 'NO-D'], () => {
+      presa('rmSync', /NO-C\.lock$/, Infinity);
+      throw new Error('caiu');
+    }), /caiu/);
+  } finally {
+    livrar();
+  }
+  assert.deepEqual(readdirSync(join(raiz, 'estado')), ['NO-A.lock', 'NO-C.lock']);
+});
+
+test('publicar que falha é erro de infra: fica o estado anterior, sem temporário', () => {
+  const raiz = pastaNova();
+  gravarEstado(raiz, tarefa);
+  presa('renameSync', /\.tmp$/, Infinity);
+  try {
+    assert.throws(() => gravarEstado(raiz, { ...tarefa, attempt: 3 }), codigo(1));
+  } finally {
+    livrar();
+  }
+  assert.deepEqual(listarEstados(raiz), [tarefa]);
+  assert.deepEqual(readdirSync(join(raiz, 'estado')), ['HARNESS.json']);
+});
