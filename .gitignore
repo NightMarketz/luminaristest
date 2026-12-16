@@ -38,3 +38,6 @@ docs/plano/_ANCORAS.md
 
 # Cache local do Turborepo (turbo.json, PR-3 do MONOREPO-WORKSPACES)
 .turbo/
+
+# Saída das sessões do motor do harness (BRIEF HARNESS §4.4, F-HAR-5): `.harness/saida/<attempt>.json`
+.harness/
