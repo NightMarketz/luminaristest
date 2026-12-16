@@ -21,7 +21,7 @@
 import type { Prisma, ReceitaFiscalLinha, SalaoParceriaContrato, SimplesApuracao } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
-import { dataDoMarco, inicioLc214Competencia } from '../models/marcoLegal';
+import { dataDoMarco, inicioLc214Competencia, rotuloDoMarco, vesperaDoMarco } from '../models/marcoLegal';
 import { ParametroLegalAusenteError, linhaLegalVigente, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 import type { AccountingLegalTable } from '../models/legalTables';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
@@ -46,7 +46,8 @@ import type { IPartnerRepository } from '../repositories/IPartnerRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { OutraParticipacao } from '../dtos/PartnerDto';
-import { alertasDeInterdependencia, alertasDeParceria, alertasDeProjecao, receitaProjetadaDoAno, type ContratoParceria, type SocioComParticipacoes } from '../models/taxOptimizationAlertas';
+import { alertasDeParceria, type ContratoParceria, type SocioComParticipacoes } from '../models/taxOptimizationAlertas';
+import { limitesDoSimples } from '../paises/br/domain/limitesDoSimples';
 import type { IIssBeneficioMunicipalRepository } from '../repositories/IIssBeneficioMunicipalRepository';
 import { beneficioDaAtividade, excecaoPisoIss, type BeneficioCadastrado } from '../models/issBeneficio';
 import { issAliquotaMinBp } from '../models/issLimite';
@@ -72,18 +73,7 @@ export const SIMPLES_DAS_DOCUMENTO_ANEXADO = 'tax.simples_das.documento_anexado'
 // Onda 3.2 fatia 4: + MARCO_LEGAL (o 1º PA da redação da LC 214 sobre o RBT12 é linha, não literal).
 const TABELAS: readonly AccountingLegalTable[] = ['SIMPLES_ANEXO_FAIXA', 'SIMPLES_ANEXO_REPARTICAO', 'SIMPLES_TETO_ISS', 'SIMPLES_ENQUADRAMENTO', 'SIMPLES_LIMITE', 'ISS_LIMITE', 'MARCO_LEGAL'];
 
-/**
- * Res. CGSN 140 art. 27 II, red. Res. CGSN 190/2026 (DOU 10/08/2026), efeitos em 01/01/2027 pelo art. 9º II da 190, na redação da
- * Res. CGSN 196/2026 (de 16/11/2026, vigência 24/11/2026: o inciso I deu efeito imediato só às alterações dos arts. 144-D e 144-E;
- * as demais, como esta, ficam no inciso II) — lido no Normas RFB (multivigente idAto 152832, sha256 38a118e8…) — BRIEF
- * `BE-INCR-SIMPLES-NACIONAL-brief.md` [D16]: 2% de ISS também no mês seguinte ao do início de atividade. Fica em código: a
- * fonte NÃO está no acervo `ctresb/leis` e a leitura é a do Normas RFB acima (não é o marco da LC 214).
- */
-const INICIO_CGSN190_MES_SEGUINTE = '2027-01';
-
 export type { AlertaSimples, CodigoAlertaSimples } from '../dtos/SimplesDto';
-/** Última competência em que a ME/EPP ainda pode usar documento municipal (NFS-e nacional obrigatória desde 01/11/2026). */
-const FIM_DOCUMENTO_MUNICIPAL = '2026-10';
 /** Item 20: alertas que impedem o registro do DAS. */
 const BLOQUEANTES: readonly CodigoAlertaSimples[] = ['TIEOUT_DIVERGENTE', 'RBT12_INCOMPLETO', 'ATIVIDADE_SEM_ANEXO'];
 
@@ -709,7 +699,9 @@ export class SimplesApuracaoService {
     }
 
     // Item 23 — limites (LC 123 art. 3º I/II, §§ 9º, 9º-A; art. 13-A; Res. CGSN 140 art. 12 §§ 1º–2º).
-    const sublimiteExcedido = this.limites(linhas, competencia, receitas, inicio, alertas, await this.sociosNoMes(scope, competencia, tx));
+    const limites = limitesDoSimples({ linhas, receitaMensalPj: receitas, inicioAtividade: inicio, socios: await this.sociosNoMes(scope, competencia, tx) }, competencia);
+    alertas.push(...limites.alertas);
+    const { sublimiteExcedido } = limites;
 
     let calculada: ApuracaoCalculada;
     const receitaPa = caixa ? caixa.baseCents : (receitas.get(competencia) ?? 0n);
@@ -765,7 +757,7 @@ export class SimplesApuracaoService {
     const servicosPa = linhasPa.filter((l) => !(l.parceriaContratoId && contratos.get(l.parceriaContratoId)?.naturezaCota === 'ALUGUEL_BEM_MOVEL'));
     // X14-CAIXA item 17 (F-CX-6 a): também no caixa a NFS-e é conferida com a receita AUFERIDA do PA (as linhas da
     // competência), como na competência.
-    await this.conferirNfse(scope, competencia, servicosPa, alertas, { me: true }, tx);
+    await this.conferirNfse(scope, competencia, servicosPa, alertas, { me: true, linhas }, tx);
 
     let baseCaixa: BaseCaixa | null = null;
     let impedimentoCaixa: ImpedimentoCaixa | null = null;
@@ -922,7 +914,7 @@ export class SimplesApuracaoService {
     folhaPaCents: number,
     alertas: AlertaSimples[],
   ): ImpedimentoCaixa | null {
-    if (sublimiteExcedido || !this.limites(linhas, proximo(competencia, 1), receitas, inicio, [])) return null;
+    if (sublimiteExcedido || !limitesDoSimples({ linhas, receitaMensalPj: receitas, inicioAtividade: inicio, socios: [] }, proximo(competencia, 1)).sublimiteExcedido) return null;
     const vendas = naoRecebidasAte(competencia, caixa.vendas, caixa.recebimentosDaVenda, caixa.perfil);
     const itens: ItemBaseCaixa[] = vendas.map((v) => ({ saleId: v.saleId, bucket: 'PARCELA_VENCIDA', valorCents: v.receitaCents, venda: v, meio: null }));
     const ls = comporItens(itens, caixa.linhasDasVendas).flatMap((c) => c.linhas);
@@ -958,59 +950,6 @@ export class SimplesApuracaoService {
       detalhe: `impedimento do art. 12 com efeitos a partir de ${proximo(competencia, 1)}: receita auferida e não recebida até ${competencia} R$ ${(bloco.receitaNaoRecebidaCents / 100).toFixed(2)} — ICMS R$ ${(bloco.icmsCents / 100).toFixed(2)} e ISS R$ ${(bloco.issCents / 100).toFixed(2)} fora do DAS: recolher direto ao ente, na forma por ele estabelecida (art. 20 IV)`,
     });
     return bloco;
-  }
-
-  /** Item 23. Devolve se o sublimite do ICMS/ISS (e IBS a partir de 2027) está excedido para o PA. */
-  private limites(
-    linhas: Awaited<ReturnType<LegalParameterService['fotografia']>>,
-    competencia: string,
-    receitas: Receitas,
-    inicio: string | null,
-    alertas: AlertaSimples[],
-    socios: readonly SocioComParticipacoes[] = [],
-  ): boolean {
-    const data = `${competencia}-01`;
-    // F-PR4-7 (dono 09/10): sem a linha, falha ruidoso — o zero calava o sublimite e o impedimento.
-    const limite = (chave: string) => {
-      const valor = linhaLegalVigente(linhas, 'SIMPLES_LIMITE', chave, data)?.valorInt;
-      if (valor === null || valor === undefined) throw new ParametroLegalAusenteError('SIMPLES_LIMITE', data, chave);
-      return BigInt(valor);
-    };
-    const ano = Number(competencia.slice(0, 4));
-    const soma = (de: string, ate: string) => meses(de, ate).reduce((s, m) => s + (receitas.get(m) ?? 0n), 0n);
-    const acumuladoAno = soma(`${ano}-01`, competencia);
-    const anoAnterior = soma(`${ano - 1}-01`, `${ano - 1}-12`);
-    const inicioNoAno = inicio !== null && inicio.startsWith(`${ano}-`);
-    // Ano de início: limites proporcionais aos meses de atividade (LC 123 art. 3º § 2º; Res. CGSN 140 art. 12 § 2º).
-    const fator = (l: bigint) => (inicioNoAno ? (l * BigInt(13 - Number(inicio!.slice(5, 7)))) / 12n : l);
-    const me = fator(limite('ME'));
-    const epp = fator(limite('EPP'));
-    const sub = fator(limite('SUBLIMITE'));
-    const fmt = (v: bigint) => `R$ ${(Number(v) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
-    if (me > 0n && acumuladoAno > me && acumuladoAno <= epp) alertas.push({ severity: 'WARNING', codigo: 'LIMITE_ME_EXCEDIDO', detalhe: `receita acumulada em ${ano} ${fmt(acumuladoAno)} acima de ${fmt(me)}: a empresa passa a EPP (LC 123 art. 3º I/II)` });
-    if (epp > 0n && acumuladoAno > epp) {
-      const efeito = acumuladoAno > (epp * 12n) / 10n ? 'exclusão a partir do mês seguinte ao excesso' : 'exclusão a partir de janeiro do ano seguinte';
-      alertas.push({ severity: 'WARNING', codigo: 'LIMITE_EPP_EXCEDIDO', detalhe: `receita acumulada em ${ano} ${fmt(acumuladoAno)} acima de ${fmt(epp)}: ${efeito} (LC 123 art. 3º §§ 9º e 9º-A)` });
-    }
-    // Res. CGSN 140 art. 12 § 1º: excesso > 20% impede a partir do mês seguinte; ≤ 20%, a partir do ano seguinte.
-    const acumuladoAteAnterior = competencia.endsWith('-01') ? 0n : soma(`${ano}-01`, proximo(competencia, -1));
-    const impedidoEsteAno = sub > 0n && acumuladoAteAnterior > (sub * 12n) / 10n;
-    const inicioNoAnterior = inicio !== null && inicio.startsWith(`${ano - 1}-`);
-    const subAnterior = inicioNoAnterior ? (limite('SUBLIMITE') * BigInt(13 - Number(inicio!.slice(5, 7)))) / 12n : limite('SUBLIMITE');
-    const impedidoPeloAnterior = sub > 0n && anoAnterior > subAnterior;
-    if (sub > 0n && acumuladoAno > sub) {
-      alertas.push({ severity: 'WARNING', codigo: 'SUBLIMITE_ICMS_ISS', detalhe: `receita acumulada em ${ano} ${fmt(acumuladoAno)} acima do sublimite ${fmt(sub)} (LC 123 art. 13-A; Res. CGSN 140 art. 12)` });
-    }
-    // EFICIENCIA-FISCAL PR-4 itens 21 e 20 (#4, #3): projeção do ano contra 80% dos limites e a receita bruta global do sócio.
-    const projetado = receitaProjetadaDoAno(acumuladoAno, competencia, inicio);
-    alertas.push(
-      ...alertasDeProjecao(acumuladoAno, projetado, [
-        { codigo: 'PROJECAO_LIMITE_EPP', limiteCents: epp },
-        { codigo: 'PROJECAO_SUBLIMITE_ICMS_ISS', limiteCents: sub },
-      ]),
-    );
-    alertas.push(...alertasDeInterdependencia(socios, projetado ?? acumuladoAno, epp));
-    return impedidoEsteAno || impedidoPeloAnterior;
   }
 
   // ---- PR-4: SIMEI (itens 25–26) ----
@@ -1216,10 +1155,9 @@ export class SimplesApuracaoService {
    * cota do profissional-parceiro). Só alerta, nunca bloqueia (LC 123 art. 26 § 10 e art. 25 §§ 6º–8º, red. 2027).
    * Severidade (D-2026-10-10-X14-ALERTA-INFORMATIVO, dono, chat, 2026-10-10), só quando há divergência — o ramo
    * INFO / REGIME_CAIXA saiu no X14-CAIXA PR-2 (F-CX-6 a): no caixa a conferência é com a receita auferida, como aqui:
-   * - ME/EPP com competência até 2026-10: INFO / DOCUMENTO_MUNICIPAL_TRANSIÇÃO (documento municipal ainda aceito,
-   *   Res. CGSN 140 art. 59 § 1º; item 3). Base do corte: a Res. CGSN 191/2026 altera os arts. 59 e 79 da Res. CGSN
-   *   140 e torna obrigatória a NFS-e nacional para ME/EPP a partir de 01/11/2026 — fonte do dono (chat, 10/10), não
-   *   conferida no texto da resolução;
+   * - ME/EPP com competência antes do marco `INICIO_NFSE_NACIONAL_SIMPLES`: INFO / DOCUMENTO_MUNICIPAL_TRANSIÇÃO (documento municipal ainda aceito,
+   *   Res. CGSN 140 art. 59 § 1º; item 3). Base do corte: Res. CGSN 191/2026 arts. 1º e 3º I, conferida no
+   *   Normas RFB em 16/12/2026 (a fonte está na linha do marco);
    * - demais casos (inclusive o MEI): WARNING.
    */
   private async conferirNfse(
@@ -1227,7 +1165,7 @@ export class SimplesApuracaoService {
     competencia: string,
     linhasPa: Awaited<ReturnType<IReceitaFiscalRepository['findByCompetencia']>>,
     alertas: AlertaSimples[],
-    contexto: { me: boolean },
+    contexto: { me: true; linhas: readonly LinhaLegal[] } | { me: false },
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
     // F-PR4-10 (a), dono 10/10: a locação de bem móvel já chega fora daqui — a linha de receita só é SERVICO | REVENDA, e
@@ -1237,8 +1175,9 @@ export class SimplesApuracaoService {
     if (nfse === servicos) return;
     const fmt = (v: bigint) => `R$ ${(Number(v) / 100).toFixed(2)}`;
     const detalhe = `NFS-e autorizadas em ${competencia} somam ${fmt(nfse)}; a receita de serviços do subrazão é ${fmt(servicos)}`;
-    if (contexto.me && competencia <= FIM_DOCUMENTO_MUNICIPAL) {
-      alertas.push({ codigo: 'NFSE_DIVERGE_RECEITA', severity: 'INFO', motivoInformativo: 'DOCUMENTO_MUNICIPAL_TRANSIÇÃO', detalhe: `${detalhe} (documento municipal ainda aceito até 31/10/2026)` });
+    const nacional = contexto.me ? dataDoMarco(contexto.linhas, 'INICIO_NFSE_NACIONAL_SIMPLES', `${competencia}-01`) : null;
+    if (nacional !== null && competencia < nacional.slice(0, 7)) {
+      alertas.push({ codigo: 'NFSE_DIVERGE_RECEITA', severity: 'INFO', motivoInformativo: 'DOCUMENTO_MUNICIPAL_TRANSIÇÃO', detalhe: `${detalhe} (documento municipal ainda aceito até ${rotuloDoMarco(vesperaDoMarco(nacional))})` });
     } else {
       alertas.push({ codigo: 'NFSE_DIVERGE_RECEITA', severity: 'WARNING', detalhe });
     }
@@ -1267,7 +1206,10 @@ export class SimplesApuracaoService {
     const perfil = await this.companyProfileRepo.findByYear(scope, Number(competencia.slice(0, 4)));
     const inicio = perfil?.regime === 'SIMPLES' ? perfil.inicioAtividadeEm?.slice(0, 7) : undefined;
     // Res. CGSN 140 art. 27 II: 2% no mês de início; a partir de 2027, também no mês seguinte (red. Res. CGSN 190/2026).
-    if (inicio && (inicio === competencia || (competencia >= INICIO_CGSN190_MES_SEGUINTE && proximo(inicio, 1) === competencia))) {
+    const mesSeguinte = !!inicio && proximo(inicio, 1) === competencia;
+    const doisPorCentoNoMesSeguinte =
+      mesSeguinte && competencia >= dataDoMarco(await this.legalParams.fotografia(['MARCO_LEGAL']), 'INICIO_CGSN190_MES_SEGUINTE', `${competencia}-01`).slice(0, 7);
+    if (inicio === competencia || doisPorCentoNoMesSeguinte) {
       return {
         competencia,
         mesReferencia: competencia,

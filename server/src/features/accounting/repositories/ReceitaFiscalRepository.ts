@@ -63,6 +63,11 @@ export class ReceitaFiscalRepository implements IReceitaFiscalRepository {
     return rows.map((r) => r.competencia);
   }
 
+  public async unitIdsComLinhas(ownerUserId: string, competencias: readonly string[], tx?: Prisma.TransactionClient): Promise<string[]> {
+    const g = await (tx ?? prisma).receitaFiscalLinha.groupBy({ by: ['unitId'], where: { userId: ownerUserId, competencia: { in: [...competencias] } } });
+    return g.map((r) => r.unitId).sort();
+  }
+
   public async somaPorCompetencia(scope: AccountingScope, competencias: readonly string[], tx?: Prisma.TransactionClient): Promise<Map<string, { receitaCents: bigint; cotaCents: bigint }>> {
     const g = await (tx ?? prisma).receitaFiscalLinha.groupBy({
       by: ['competencia'],

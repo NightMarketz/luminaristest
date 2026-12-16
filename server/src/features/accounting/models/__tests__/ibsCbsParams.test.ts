@@ -6,7 +6,7 @@
 import { ACCOUNTING_LEGAL_TABLES } from '../legalTables';
 import fs from 'fs';
 import path from 'path';
-import { LEGAL_PARAMS_SEED_FILE_IBS_CBS, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAL_PARAMS_SEED_FILE_IBS_CBS, LEGAL_PARAMS_SEED_FILE_IBS_CBS_V3, legalParamsSeedRows } from '@test/helpers/legalParams';
 import { CBS_REFERENCIA_NAO_PUBLICADA, parametroIbsCbsVigente, tabelaIbsCbsDe } from '../ibsCbsParams';
 import { SemLinhaVigenteError } from '../../../legalParameters/models/legalParameter';
 
@@ -58,6 +58,21 @@ describe('parametroIbsCbsVigente (item 2)', () => {
   it('publicada a linha da CBS 2027, a data devolve o valor da linha', () => {
     const publicada = linhas.map((l) => (l.id === 'ibscbs-cbs-2027' ? { ...l, status: 'PUBLISHED', valorInt: 880 } : l));
     expect(parametroIbsCbsVigente(tabelaIbsCbsDe(publicada), 'CBS', 'ALIQUOTA', '2027-01-15').aliquotaBp).toBe(880);
+  });
+
+  it('Res. SF 61/2026: com a v3, a CBS é 10,4% em todo 2027 e volta a faltar em 2028 (a resolução vale só para o exercício)', () => {
+    const v3 = tabelaIbsCbsDe([...linhas, ...legalParamsSeedRows(LEGAL_PARAMS_SEED_FILE_IBS_CBS_V3)]);
+    expect(parametroIbsCbsVigente(v3, 'CBS', 'ALIQUOTA', '2026-12-31').aliquotaBp).toBe(90);
+    expect(parametroIbsCbsVigente(v3, 'CBS', 'ALIQUOTA', '2027-01-01').aliquotaBp).toBe(1040); // 10,5% − 0,1 p.p. (art. 347)
+    expect(parametroIbsCbsVigente(v3, 'CBS', 'ALIQUOTA', '2027-12-31').aliquotaBp).toBe(1040);
+    expect(() => parametroIbsCbsVigente(v3, 'CBS', 'ALIQUOTA', '2028-01-01')).toThrow(CBS_REFERENCIA_NAO_PUBLICADA);
+  });
+
+  it('a migração da CBS 2027 carrega o texto de legal_parameters_ibs_cbs_v3.sql e só insere', () => {
+    const norm = (s: string) => s.replace(/\r\n/g, '\n');
+    const mig = norm(fs.readFileSync(path.resolve(__dirname, '../../../../../prisma/migrations/20261217120000_legal_parameters_cbs_2027/migration.sql'), 'utf8'));
+    expect(mig).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_IBS_CBS_V3, 'utf8')).trimEnd());
+    expect(mig.split('\n').filter((l) => l.trim() && !l.startsWith('--')).every((l) => l.startsWith('INSERT OR IGNORE INTO "legal_parameters" '))).toBe(true);
   });
 
   it('IBS municipal em 2026 não existe (art. 343: só estadual) ⇒ SemLinhaVigenteError sem a mensagem da CBS', () => {

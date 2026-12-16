@@ -51,4 +51,16 @@ describe('Toast — a11y', () => {
     });
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('o fechamento automático chama o onClose do render mais recente, não o do primeiro', async () => {
+    const primeiro = vi.fn();
+    const atual = vi.fn();
+    const { rerender } = render(<Toast id="s" type="success" message="Salvo" onClose={primeiro} />);
+    rerender(<Toast id="s" type="success" message="Salvo" onClose={atual} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(primeiro).not.toHaveBeenCalled();
+    expect(atual).toHaveBeenCalledTimes(1);
+  });
 });

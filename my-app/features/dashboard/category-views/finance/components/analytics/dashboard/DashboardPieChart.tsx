@@ -24,11 +24,9 @@ export default function DashboardPieChart({
     data,
 }: DashboardPieChartProps) {
     // Calculate cumulative percentages for conic-gradient
-    let cumulative = 0;
-    const segments = data.map(item => {
-        const start = cumulative;
-        cumulative += item.value;
-        return { ...item, start, end: cumulative };
+    const segments = data.map((item, index) => {
+        const start = data.slice(0, index).reduce((sum, prev) => sum + prev.value, 0);
+        return { ...item, start, end: start + item.value };
     });
 
     // Build conic-gradient string

@@ -1081,7 +1081,7 @@ export class FiscalDocumentEmissionService {
       if (crt === 3) faltantes.push(CRT3_ICMS_SEM_SPEC);
     }
 
-    // Item 19 ([RTC-SIMPLES]): a partir de 04/01/2027 o Simples leva o grupo IBSCBS, ainda não transcrito.
+    // Item 19 ([RTC-SIMPLES]): a partir de 01/03/2027 o Simples leva IBS/CBS, ainda não transcrito.
     const today = scopeToday(scope);
     if (crt === 1 && today >= RTC_SIMPLES_DESDE) faltantes.push(RTC_SIMPLES_NAO_TRANSCRITO);
 

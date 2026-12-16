@@ -61,6 +61,7 @@ const TABELAS_REGIME: readonly AccountingLegalTable[] = [
   'IBS_CBS_PROVISORIA',
   'ENCARGO_FOLHA',
   'ISS_LIMITE',
+  'MARCO_LEGAL', // sem ela o `apurar` recusava todo mês e o cenário do Simples saía sempre indisponível
 ];
 const TABELAS_REMUNERACAO: readonly AccountingLegalTable[] = ['IRRF_PF_MENSAL', 'IRRF_DISTRIBUICAO', 'ENCARGO_FOLHA', 'SALARIO_MINIMO', 'TAX_ASSESSMENT', 'CSLL_ALIQUOTA', 'CODIGO_RECEITA'];
 

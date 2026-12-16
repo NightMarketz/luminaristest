@@ -57,6 +57,7 @@
  *                       cnpj: { type: string }
  *                       participacaoBp: { type: integer, minimum: 0, maximum: 10000 }
  *                       empresaNoSimples: { type: boolean }
+ *                       beneficiadaLc123: { type: boolean, nullable: true, description: 'Company outside Simples is an ME/EPP benefited by LC 123; absent or null = not informed. false with empresaNoSimples=true is 400' }
  *                       administrador: { type: boolean }
  *                       receitaBrutaAnualCents: { type: integer, minimum: 0, nullable: true }
  *       responses:

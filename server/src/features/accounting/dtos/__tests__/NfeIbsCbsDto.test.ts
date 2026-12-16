@@ -87,9 +87,13 @@ describe('UB12-10 — grupo IBSCBS exigido (rej. 1115)', () => {
     rej(nota([undefined], { tpAmb: 2, dhEmi: '2026-07-15T10:00:00-03:00' }), '1115');
     ok(nota([undefined], { tpAmb: 1, dhEmi: '2026-07-15T10:00:00-03:00' }));
   });
-  it('Simples só a partir de 04/01/2027', () => {
+  // Ato Conjunto RFB/CGIBS 7/2026 (Ato 4 art. 1º § 1º II): NF-e/NFC-e do Simples desde 01/03/2027. 04/01 era a NT até a v1.52.
+  it('Simples só a partir de 01/03/2027: 04/01 e a véspera passam; a virada e o dia seguinte exigem', () => {
     ok(nota([undefined], { crt: 1 }));
-    rej(nota([undefined], { crt: 1, dhEmi: '2027-01-04T10:00:00-03:00' }), '1115');
+    ok(nota([undefined], { crt: 1, dhEmi: '2027-01-04T10:00:00-03:00' }));
+    ok(nota([undefined], { crt: 1, dhEmi: '2027-02-28T23:59:59-03:00' }));
+    rej(nota([undefined], { crt: 1, dhEmi: '2027-03-01T00:00:00-03:00' }), '1115');
+    rej(nota([undefined], { crt: 1, dhEmi: '2027-03-02T10:00:00-03:00' }), '1115');
   });
 });
 

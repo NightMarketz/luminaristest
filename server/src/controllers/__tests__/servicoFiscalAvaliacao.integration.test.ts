@@ -69,7 +69,7 @@ describe('EFICIENCIA-FISCAL PR-5 — avaliação dos serviços (itens 27, 30, 31
     expect(() => canonicalizeAuditPayload('tax.suggestion.proposed', JSON.parse(ev[0].payload))).not.toThrow();
   });
 
-  it('itens 30 e 32: 16 % com esteticista ⇒ WARN; estético com NBS de saúde ⇒ NBS_SAUDE_2027 (CBS 2027 DRAFT ⇒ economia 0 + aviso)', async () => {
+  it('itens 30 e 32: 16 % com esteticista ⇒ WARN; estético com NBS de saúde ⇒ NBS_SAUDE_2027 com a economia pela CBS de 10,4%', async () => {
     const dono = await novoDono(2026, { prestadoraExclusivaServicos: true, declaraNaoProfissaoRegulamentada: true });
     await perfilServico(dono, 'svc-botox', { finalidade: 'ESTETICA', cNBS: '123012200' });
     await receita(dono, '2026-02-10', 'svc-botox', 10_000_00);
@@ -81,8 +81,8 @@ describe('EFICIENCIA-FISCAL PR-5 — avaliação dos serviços (itens 27, 30, 31
         expect.objectContaining({ code: 'MEDICO_COM_SERVICO_ESTETICO', serviceRefs: ['svc-botox'] }),
       ]),
     );
-    expect(r.body.data.sugestoes).toEqual([expect.objectContaining({ practice: 'NBS_SAUDE_2027', serviceRef: 'svc-botox', estimatedSavingCents: '0' })]);
-    expect(r.body.data.avisos.join(' ')).toContain('LC 214 art. 349 I');
+    expect(r.body.data.sugestoes).toEqual([expect.objectContaining({ practice: 'NBS_SAUDE_2027', serviceRef: 'svc-botox', estimatedSavingCents: '63000' })]); // R$ 10.000 × (10,5% − 4,2%)
+    expect(r.body.data.avisos.join(' ')).not.toContain('LC 214 art. 349 I');
   });
 
   it('item 31: pacote VENDA no Simples ⇒ INFO; sem perfil do ano ⇒ 400', async () => {
