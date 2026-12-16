@@ -253,7 +253,8 @@ describe('PAIS-NA-BORDA-F3 itens 21 e 22 — fim do PIS/COFINS e ano-teste lidos
   it('marco mudado muda o resultado: PIS/COFINS encerrado um ano antes e ano-teste em 2027', () => {
     expect(retrato(com(2026, 'FIM_PIS_COFINS', '2026-01-01'))).toMatchObject({ pis: false });
     expect(retrato(com(2026, 'FIM_PIS_COFINS', '2028-01-01'))).toMatchObject({ pis: true });
-    const avisaCbs = (e: EntradaRegime) => simularRegimeAno(e).avisos.some((a) => a.startsWith('CBS de 2027'));
+    // Sonda do ramo "sem PIS/COFINS no ano": com a CBS de 2027 publicada (#1638) o aviso "CBS de 2027" não sai mais; o aviso do Simples (mesmo ramo) segue como sonda.
+    const avisaCbs = (e: EntradaRegime) => simularRegimeAno(e).avisos.some((a) => a.startsWith('CBS/IBS fora do Simples'));
     expect([avisaCbs(entradaRegime(2027)), avisaCbs(com(2027, 'FIM_PIS_COFINS', '2028-01-01'))]).toEqual([true, false]);
     expect(retrato(com(2027, 'ANO_TESTE_IBS_CBS', '2027-01-01')).anoTeste).toBe('2027');
     expect(retrato(com(2026, 'ANO_TESTE_IBS_CBS', '2027-01-01')).anoTeste).toBeNull();
