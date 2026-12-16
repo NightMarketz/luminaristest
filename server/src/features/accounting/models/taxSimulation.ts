@@ -5,7 +5,7 @@ import { parametroIbsCbsVigente, type ParametroIbsCbs } from './ibsCbsParams';
 import { apurarPisCofinsMensal, periodoDoMes } from './pisCofinsCalc';
 import type { ParametroPisCofins } from './pisCofinsParams';
 import { calcularMes } from './profitDistribution';
-import { inicioLc214Competencia } from './marcoLegal';
+import { anoEhODoMarco, anoTerminaAntesDoMarco, dataDoMarco, inicioLc214Competencia } from './marcoLegal';
 import { apurar, fatorR, rbt12, type ApuracaoCalculada, type ApuracaoInput, type AtividadeInput, type MesReceita } from './simplesCalc';
 import { PERIODOS_TRIMESTRAIS, aliquotaCsll, apurarPresumidoTrimestral, apurarRealTrimestral, fimDoTrimestre, type MemoriaAnterior, type PerfilApuracaoPresumido } from './taxAssessmentCalc';
 import { mulBp, parametroVigente, type TabelaApuracao } from './taxAssessmentParams';
@@ -217,18 +217,25 @@ const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 const MOTIVO_ISS_NAO_CONFERIDO = 'ISS_LIMITE/ALIQUOTA_MAX_BP sem linha vigente: o perfil fiscal não informa a alíquota de ISS do município e a tabela não traz o máximo — o ISS fora do Simples não foi conferido';
 
-/** O que não muda entre Presumido e Real: CPP sobre a folha, ISS e o tributo sobre o consumo (PIS/COFINS até 2026; CBS/IBS a partir de 2027). */
-function cargaComum(e: EntradaRegime, modalidade: 'CUMULATIVO' | 'NAO_CUMULATIVO', c: Componentes): void {
+/** PAIS-NA-BORDA-F3 item 21: os marcos da virada do consumo, lidos uma vez por simulação. */
+interface MarcosDoConsumo {
+  fimPisCofinsEm: string;
+  anoTesteIbsCbsEm: string;
+}
+
+/** O que não muda entre Presumido e Real: CPP sobre a folha, ISS e o tributo sobre o consumo (PIS/COFINS antes do marco `FIM_PIS_COFINS`; CBS/IBS a partir dele). */
+function cargaComum(e: EntradaRegime, marcos: MarcosDoConsumo, modalidade: 'CUMULATIVO' | 'NAO_CUMULATIVO', c: Componentes): void {
   const issBp = e.issAliquotaBp;
   if (issBp === null) throw new Error(MOTIVO_ISS_NAO_CONFERIDO);
   for (const m of e.meses) {
     const receita = m.servicoCents + m.naoUsoCents + m.revendaCents;
     if (m.folhaCents !== null) c.cpp += mulBp(m.folhaCents, e.encargos.patronalBp);
     c.iss += mulBp(m.servicoCents + m.naoUsoCents > 0n ? m.servicoCents + m.naoUsoCents : 0n, issBp);
-    if (e.ano < 2027) {
+    if (anoTerminaAntesDoMarco(e.ano, marcos.fimPisCofinsEm)) {
       const r = apurarPisCofinsMensal({
         tabela: e.tabelaPisCofins,
         ano: e.ano,
+        anoTesteIbsCbsEm: marcos.anoTesteIbsCbsEm,
         periodo: periodoDoMes(Number(m.competencia.slice(5))),
         modalidade,
         receitaServicoCents: m.servicoCents,
@@ -296,7 +303,7 @@ function cenarioSimples(e: EntradaRegime): CenarioRegime {
 const somaTrimestre = (e: EntradaRegime, q: number, campo: 'servicoCents' | 'revendaCents' | 'naoUsoCents'): bigint =>
   e.meses.filter((m) => Math.ceil(Number(m.competencia.slice(5)) / 3) === q).reduce((s, m) => s + m[campo], 0n);
 
-function cenarioPresumido(e: EntradaRegime): CenarioRegime {
+function cenarioPresumido(e: EntradaRegime, marcos: MarcosDoConsumo): CenarioRegime {
   const c = zero();
   try {
     const anteriores: Record<'IRPJ' | 'CSLL', MemoriaAnterior[]> = { IRPJ: [], CSLL: [] };
@@ -318,14 +325,14 @@ function cenarioPresumido(e: EntradaRegime): CenarioRegime {
         anteriores[tributo].push({ periodo, memoria: r.memoria });
       }
     });
-    cargaComum(e, 'CUMULATIVO', c);
+    cargaComum(e, marcos, 'CUMULATIVO', c);
   } catch (err) {
     return { regime: 'PRESUMIDO', disponivel: false, motivoIndisponivel: msg(err), cargaTotalCents: 0n, componentes: zero() };
   }
   return { regime: 'PRESUMIDO', disponivel: true, motivoIndisponivel: null, cargaTotalCents: soma(c), componentes: c };
 }
 
-function cenarioReal(e: EntradaRegime): CenarioRegime {
+function cenarioReal(e: EntradaRegime, marcos: MarcosDoConsumo): CenarioRegime {
   const c = zero();
   try {
     PERIODOS_TRIMESTRAIS.forEach((periodo, i) => {
@@ -345,7 +352,7 @@ function cenarioReal(e: EntradaRegime): CenarioRegime {
         c[tributo === 'IRPJ' ? 'irpj' : 'csll'] += r.aPagarCents;
       }
     });
-    cargaComum(e, 'NAO_CUMULATIVO', c);
+    cargaComum(e, marcos, 'NAO_CUMULATIVO', c);
   } catch (err) {
     return { regime: 'REAL', disponivel: false, motivoIndisponivel: msg(err), cargaTotalCents: 0n, componentes: zero() };
   }
@@ -356,11 +363,16 @@ function cenarioReal(e: EntradaRegime): CenarioRegime {
  * Item 16 (F-EF-7 a; decisão 3) — a carga do ano em cada regime sobre a MESMA receita. Simples = DAS mês a mês (`apurar`;
  * CPP à parte só no Anexo IV). Presumido = IRPJ/CSLL trimestrais (`apurarPresumidoTrimestral`) + PIS/COFINS cumulativo.
  * Real = IRPJ/CSLL sobre o resultado contábil do razão, sem LALUR (`apurarRealTrimestral`) + PIS/COFINS não cumulativo sem
- * créditos. Fora do Simples: CPP de 20% sobre a folha informada e ISS pela alíquota do perfil. A partir de 2027 (LC 214 arts.
+ * créditos. Fora do Simples: CPP de 20% sobre a folha informada e ISS pela alíquota do perfil. A partir do marco (LC 214 arts.
  * 343–347 e 542), CBS/IBS no lugar de PIS/COFINS. Cada aproximação vira aviso.
  */
 export function simularRegimeAno(e: EntradaRegime): SimulacaoAnoCalc {
-  const cenarios = [cenarioSimples(e), cenarioPresumido(e), cenarioReal(e)];
+  // Fora dos cenários: lá dentro a falta da linha viraria só "cenário indisponível"; aqui ela recusa a simulação (400).
+  const marcos: MarcosDoConsumo = {
+    fimPisCofinsEm: dataDoMarco(e.linhas, 'FIM_PIS_COFINS', `${e.ano}-01-01`),
+    anoTesteIbsCbsEm: dataDoMarco(e.linhas, 'ANO_TESTE_IBS_CBS', `${e.ano}-01-01`),
+  };
+  const cenarios = [cenarioSimples(e), cenarioPresumido(e, marcos), cenarioReal(e, marcos)];
   const disponiveis = cenarios.filter((c) => c.disponivel);
   const melhor = disponiveis.length === 0 ? null : disponiveis.reduce((a, b) => (b.cargaTotalCents < a.cargaTotalCents ? b : a)).regime;
   const avisos = [
@@ -370,8 +382,8 @@ export function simularRegimeAno(e: EntradaRegime): SimulacaoAnoCalc {
   if (e.meses.some((m) => m.revendaCents > 0n)) avisos.push('ICMS da revenda fora do Simples não entra (alíquota e crédito por UF e produto) — a comparação o omite');
   if (e.meses.some((m) => m.folhaCents === null)) avisos.push('meses sem folha informada no histórico do Simples: CPP de 20% fora do DAS calculada só nos meses com folha (Lei 8.212 art. 22 I e III)');
   avisos.push('CPP fora do Simples sem RAT/FAP e sem terceiros (Lei 8.212 art. 22 II; sistema S) — a carga do Presumido e do Real está subestimada');
-  if (e.ano === 2026) avisos.push('2026 é o ano-teste da CBS (0,9%) e do IBS (0,1%), dispensado de recolhimento para quem cumpre as obrigações acessórias (LC 214 art. 348 § 1º) — fora da carga');
-  if (e.ano >= 2027) {
+  if (anoEhODoMarco(e.ano, marcos.anoTesteIbsCbsEm)) avisos.push(`${e.ano} é o ano-teste da CBS (0,9%) e do IBS (0,1%), dispensado de recolhimento para quem cumpre as obrigações acessórias (LC 214 art. 348 § 1º) — fora da carga`);
+  if (!anoTerminaAntesDoMarco(e.ano, marcos.fimPisCofinsEm)) {
     const data = `${e.ano}-01-31`;
     try {
       parametroIbsCbsVigente(e.tabelaIbsCbs, 'CBS', 'ALIQUOTA', data);
