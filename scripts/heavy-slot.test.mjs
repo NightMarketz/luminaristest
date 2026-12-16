@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const { acquire, holders, HELD_ENV } = createRequire(import.meta.url)('./heavy-slot.cjs');
 
@@ -117,4 +118,39 @@ test('CLI run: segura a vaga durante o comando e devolve o exit code dele', () =
   );
   assert.equal(r.status, 7, `a trava existia durante o comando (stderr: ${r.stderr})`);
   assert.equal(fs.readdirSync(dir).length, 0, 'liberada ao terminar');
+});
+
+// C-9 (BRIEF HARNESS): o padrão de vagas vem de harness/limits.json. Cópia do script numa árvore temporária, com o
+// limits.json de cada caso ao lado (ou nenhum).
+function arvore(limites) {
+  const raiz = novoDir();
+  fs.mkdirSync(path.join(raiz, 'scripts'));
+  const script = path.join(raiz, 'scripts', 'heavy-slot.cjs');
+  fs.copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'heavy-slot.cjs'), script);
+  if (limites !== null) {
+    fs.mkdirSync(path.join(raiz, 'harness'));
+    fs.writeFileSync(path.join(raiz, 'harness', 'limits.json'), limites);
+  }
+  const env = { ...process.env, CI: '', LUMINARIS_HEAVY_SLOTS_DIR: novoDir(), LUMINARIS_HEAVY_MIN_FREE_GB: '0' };
+  delete env.LUMINARIS_HEAVY_SLOTS;
+  delete env[HELD_ENV];
+  return (args, extra = {}) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...env, ...extra } });
+}
+
+test('C-9: limits.json alterado muda o padrão de vagas, e LUMINARIS_HEAVY_SLOTS continua vencendo', () => {
+  const rodar = arvore('{"versao":1,"vagas_pesadas":5}');
+  assert.match(rodar(['status']).stdout, /^0\/5 vagas/);
+  assert.match(rodar(['status'], { LUMINARIS_HEAVY_SLOTS: '3' }).stdout, /^0\/3 vagas/);
+});
+
+test('C-9: limits.json ausente ou inválido falha fechado com 1, sem rodar o comando', () => {
+  for (const limites of [null, '{"versao":1}', '{"versao":2,"vagas_pesadas":2}', '{"versao":1,"vagas_pesadas":0}', 'não é json']) {
+    const rodar = arvore(limites);
+    for (const args of [['status'], ['run', '--', process.execPath, '-e', 'console.log("rodou")']]) {
+      const r = rodar(args);
+      assert.equal(r.status, 1, `${limites} ${args[0]}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, /limits\.json/);
+      assert.doesNotMatch(r.stdout, /rodou|vagas ocupadas/);
+    }
+  }
 });

@@ -12,7 +12,9 @@
 // ~/.claude/tools/lacunas/lacunas.mjs, e a cópia serve a worktree antiga e a qualquer outro repositório git da máquina
 // (cada repositório tem a sua caixa, no próprio .git):
 //   node "$HOME/.claude/tools/lacunas/lacunas.mjs" add …     (mesmos comandos, mesma caixa)
-// Mudou o script (ou o harness/limits.json, quando existir)? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`;
+// Os tetos da posse vêm de harness/limits.json; `instalar` leva o arquivo para o lado da cópia (limits.json). Sem ele, ou
+// com ele inválido, todo comando sai com 1: não há valor embutido (BRIEF HARNESS, fase C, item 9).
+// Mudou o script ou o harness/limits.json? Suba VERSAO e rode `node scripts/lacunas.mjs instalar`;
 // enquanto a cópia global estiver atrás, todo comando rodado daqui avisa no stderr — e também quando ela está na mesma
 // VERSAO com conteúdo diferente (alguém mudou sem subir). No sentido inverso (este script atrás da cópia global, isto é, worktree
 // desatualizada), `tomar` e `set` são recusados (sai com 1, "RECUSADO cópia velha: …"); ler, `add` e `soltar` seguem.
@@ -115,8 +117,37 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes } from 'node:crypto';
 
-export const VERSAO = 17;
+export const VERSAO = 18;
 const EU = fileURLToPath(import.meta.url);
+
+// O limits.json que acompanha o script: no repositório, harness/limits.json; na cópia global, ao lado dela.
+const limitesDe = (script) => (basename(dirname(script)) === 'scripts'
+  ? join(dirname(script), '..', 'harness', 'limits.json')
+  : join(dirname(script), 'limits.json'));
+
+function lerLimites() {
+  const arquivo = limitesDe(EU);
+  let dados;
+  try {
+    dados = JSON.parse(readFileSync(arquivo, 'utf8'));
+  } catch (e) {
+    throw new Error(`limites ausentes ou ilegíveis em ${arquivo}: ${e.message}`);
+  }
+  const ruins = ['posse_h', 'despachos_max', 'sessoes_dia'].filter((c) => !(Number.isInteger(dados?.[c]) && dados[c] > 0));
+  if (dados?.versao !== 1 || ruins.length) {
+    throw new Error(`limites inválidos em ${arquivo}: esperado versao 1 e inteiro positivo em ${ruins.join(', ') || 'versao'}`);
+  }
+  return dados;
+}
+let LIMITES;
+try {
+  LIMITES = lerLimites();
+} catch (e) {
+  // Rodado direto, só a mensagem, como os outros erros; importado, quem importa recebe o erro.
+  if (!process.argv[1] || !mesmoArquivo(process.argv[1], EU)) throw e;
+  console.error(e.message);
+  process.exit(1);
+}
 export const CLASSES = ['defeito', 'debito', 'spec', 'feature', 'fork', 'gate'];
 export const ESTADOS = ['aberta', 'em-sessao', 'em-pr', 'resolvida', 'com-dono', 'descartada'];
 export const FINAIS = ['resolvida', 'descartada'];
@@ -160,9 +191,9 @@ export const EIXOS = ['dominio', 'gravidade', 'impacto', 'exposicao', 'deteccao'
 // Regra de despacho da Linha (dono, 02/12 — D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE; mecânica M1..M7 do BRIEF
 // docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md). Decide se a rotina abre sessão, como o heavy-slot decide a
 // vaga: não julga código nem barra merge.
-export const TETO_DESPACHOS = 3;    // despachos a sessão por lacuna; o 4º `tomar` manda a com-dono
-export const PRAZO_POSSE_H = 12;    // horas até a posse vencer
-export const TETO_SESSOES_DIA = 8;  // sessões por dia de uma rotina (`pulso --rotina`)
+export const TETO_DESPACHOS = LIMITES.despachos_max;  // despachos a sessão por lacuna; o `tomar` seguinte manda a com-dono
+export const PRAZO_POSSE_H = LIMITES.posse_h;          // horas até a posse vencer
+export const TETO_SESSOES_DIA = LIMITES.sessoes_dia;   // sessões por dia de uma rotina (`pulso --rotina`)
 export const LIMITE_LOTE = 5;       // itens `aprovar-merge` abertos na fila do dono
 export const IDADE_LOTE_D = 2;      // dias do item mais velho; acima de um dos dois a rotina só drena
 export const FERRAMENTAS = ['desktop', 't3'];
@@ -1404,12 +1435,6 @@ function versaoDe(arquivo) {
   try { return Number(/^export const VERSAO = (\d+);/m.exec(readFileSync(arquivo, 'utf8'))?.[1] ?? 0); } catch { return 0; }
 }
 
-// O limits.json que acompanha o script (programa HARNESS, #1513/#1582): no repositório, harness/limits.json; na cópia
-// global, ao lado dela. Na main de hoje ele não existe e a impressão é só a do script.
-const limitesDe = (script) => (basename(dirname(script)) === 'scripts'
-  ? join(dirname(script), '..', 'harness', 'limits.json')
-  : join(dirname(script), 'limits.json'));
-
 // Impressão do que define as regras da caixa: o script (fim de linha normalizado, CRLF do Windows não conta) e o
 // limits.json ao lado, se houver. VERSAO igual e impressão diferente = alguém mudou um dos dois sem subir VERSAO, e a
 // cópia global aplica regra diferente da do repositório sobre a mesma caixa (L-20261203-170013-23fa).
@@ -1431,8 +1456,8 @@ export function instalar(dir = pastaGlobal()) {
   const la = versaoDe(alvo);
   if (la > VERSAO) throw new Error(`a cópia global é mais nova (v${la}) que este script (v${VERSAO}): instale de uma worktree atualizada`);
   mkdirSync(dir, { recursive: true });
+  copyFileSync(limitesDe(EU), join(dir, 'limits.json')); // antes do script: cópia nova nunca fica sem os limites
   copyFileSync(EU, alvo);
-  if (existsSync(limitesDe(EU))) copyFileSync(limitesDe(EU), join(dir, 'limits.json'));
   return alvo;
 }
 
