@@ -13,6 +13,13 @@ export class CompanyFiscalProfileRepository implements ICompanyFiscalProfileRepo
     return this.db(tx).companyFiscalProfile.findFirst({ where: { userId: scope.ownerUserId, anoCalendario: ano, deletedAt: null } });
   }
 
+  public async findLatestUpToYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null> {
+    return this.db(tx).companyFiscalProfile.findFirst({
+      where: { userId: scope.ownerUserId, anoCalendario: { lte: ano }, deletedAt: null },
+      orderBy: { anoCalendario: 'desc' },
+    });
+  }
+
   public async upsert(scope: AccountingScope, ano: number, data: CompanyFiscalProfileData, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile> {
     const userId = scope.ownerUserId;
     return this.db(tx).companyFiscalProfile.upsert({

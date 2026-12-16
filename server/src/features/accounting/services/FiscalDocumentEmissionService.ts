@@ -8,7 +8,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
-import type { FiscalProfileService } from './FiscalProfileService';
+import type { FiscalProfileService, FiscalProfileView } from './FiscalProfileService';
 import type { ServiceFiscalProfileService, ServiceFiscalProfileView } from './ServiceFiscalProfileService';
 import type { AuditService } from './AuditService';
 import { attemptRef } from '../repositories/FiscalDocumentRepository';
@@ -58,6 +58,8 @@ import { IND_OP_DEFAULT_SALAO } from '../models/indOp';
 import { RECEITA_NAO_USO_CODE, A_RECEBER_CODE } from '../fixtures/ChartOfAccountsFixture';
 import { expiryCompetence, parseExpiryMovementKey } from '../models/expiryKey';
 import { centsFromDb } from '../models/money';
+import { faltanteIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
+import { conferirRegimeHerdado } from '../models/regimeEmpresa';
 import { fatorReducaoIssBp, issAliquotaNaTransicaoBp } from '../models/issTransicao';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 import { findLc116, listaLc116De, type ListaLc116 } from '../models/lc116ListaNacional';
@@ -810,6 +812,7 @@ export class FiscalDocumentEmissionService {
       faltantes.push(...fiscalProfile.emissao.faltantes.map((f) => `perfil fiscal da unidade: falta '${f}'`));
     }
 
+    const dCompet = typeof saleData.date === 'string' ? saleData.date.slice(0, 10) : '';
     let anchorSourceType: 'sale.finalized' | 'sale.package.sold' = 'sale.finalized';
     if (saleInfo?.kind === 'Package') {
       if (fiscalProfile?.pacoteFatoGerador !== 'VENDA') {
@@ -817,7 +820,7 @@ export class FiscalDocumentEmissionService {
       } else {
         // BE-INCR-PACOTE-VALIDADE 13a (F-PV-9b a, confirmado na 2ª rodada de 02/10): o cTribNac do pacote vem
         // do perfil fiscal da unidade (`pacoteCTribNac`, do contador). Sem ele, a recusa continua — nomeada.
-        faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116));
+        faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, dCompet));
         pacoteVenda = true;
         anchorSourceType = 'sale.package.sold';
       }
@@ -828,6 +831,7 @@ export class FiscalDocumentEmissionService {
     if (!pacoteVenda && validSale && saleInfo?.kind !== 'Empty' && serviceLines.length === 0 && kind === 'NFSE') {
       faltantes.push('venda sem linhas de serviço (nenhum item Service) — NFS-e exige ao menos uma');
     }
+    const semIbsCbs = new Set<string>(); // um faltante por cTribNac, não por linha
     const profileByServiceRef = new Map<string, ServiceFiscalProfileView>();
     for (const line of serviceLines) {
       if (profileByServiceRef.has(line.serviceRef)) continue;
@@ -837,6 +841,8 @@ export class FiscalDocumentEmissionService {
         if (fiscalProfile?.ibsCbsInformar && !profile.cNBS) {
           faltantes.push(`serviço '${line.serviceRef}': falta cNBS (obrigatório com ibsCbsInformar, E0322)`);
         }
+        const faltaIbsCbs = fiscalProfile && this.faltaIbsCbsSimples(fiscalProfile, profile.cTribNac, dCompet);
+        if (faltaIbsCbs) semIbsCbs.add(faltaIbsCbs);
         if (!findLc116(profile.cTribNac, lc116)) {
           faltantes.push(`serviço '${line.serviceRef}': cTribNac '${profile.cTribNac}' não consta da lista nacional (LC 116)`);
         }
@@ -844,6 +850,8 @@ export class FiscalDocumentEmissionService {
         faltantes.push(`serviço '${line.serviceRef}' sem perfil fiscal (PUT /api/accounting/service-fiscal-profiles/${line.serviceRef})`);
       }
     }
+
+    faltantes.push(...semIbsCbs);
 
     // (v) tomador: customerId obrigatório com taxId válido por DV (F-DFE-7 b).
     let tomador: { cnpj?: string; cpf?: string; xNome: string } | null = null;
@@ -879,7 +887,6 @@ export class FiscalDocumentEmissionService {
     const liveDocs = validSale && !reenvio ? await this.repo.findLiveBySale(scope, saleId, kind) : [];
 
     // (vii) emissaoForaDoMes = BLOQUEAR e competência cruzou o mês.
-    const dCompet = typeof saleData.date === 'string' ? saleData.date.slice(0, 10) : '';
     const today = scopeToday(scope);
     const competenciaCruzouMes = Boolean(dCompet) && dCompet.slice(0, 7) !== today.slice(0, 7);
     if (fiscalProfile?.emissaoForaDoMes === 'BLOQUEAR' && competenciaCruzouMes) {
@@ -1062,7 +1069,7 @@ export class FiscalDocumentEmissionService {
       // emissor gratuito (Res. CGSN 140 art. 106 § 1º III); desde 01/01/2027 usa preferencialmente a NFF (art. 106-B,
       // red. Res. CGSN 190/2026). A NFS-e do MEI (opSimpNac=2) é a que o F-XP-4 → (b) liberou.
       if (fp.emissao.opSimpNac === 2) {
-        faltantes.push('perfil fiscal da unidade: regime MEI — NF-e/NFC-e fora do escopo (Res. CGSN 140 art. 106 § 1º III; art. 106-B NFF desde 2027)');
+        faltantes.push('perfil fiscal da unidade: regime MEI — NF-e/NFC-e fora do escopo (Res. CGSN 140 art. 106 § 1º III; art. 106-B NFF desde 2027)' + conferirRegimeHerdado('MEI', fp.emissao.regimeHerdado));
       }
       const campos: Array<[string, unknown]> = [
         ['codMun', fp.codMun], // C10/B12
@@ -1246,9 +1253,16 @@ export class FiscalDocumentEmissionService {
     };
   }
 
+  /** NFS-e do Simples sem o grupo IBS/CBS com competência a partir da data do Ato Conjunto 7/2026. */
+  private faltaIbsCbsSimples(fp: FiscalProfileView, cTribNac: string, dCompet: string): string | null {
+    return faltanteIbsCbsNfseSimples(fp, fp.emissao.regimeEmpresa, cTribNac, dCompet, fp.emissao.regimeHerdado);
+  }
+
   /** Faltantes dos códigos do pacote no perfil (13a): `pacoteCTribNac` sempre; `pacoteCNBS` com ibsCbsInformar (E0322). */
-  private pacoteCodigoFaltantes(fp: { pacoteCTribNac: string | null; pacoteCNBS: string | null; ibsCbsInformar: boolean }, lc116: ListaLc116): string[] {
+  private pacoteCodigoFaltantes(fp: FiscalProfileView, lc116: ListaLc116, dCompet: string): string[] {
     const faltantes: string[] = [];
+    const faltaIbsCbs = this.faltaIbsCbsSimples(fp, fp.pacoteCTribNac ?? '', dCompet);
+    if (faltaIbsCbs) faltantes.push(faltaIbsCbs);
     if (!fp.pacoteCTribNac) {
       faltantes.push("perfil fiscal da unidade: falta 'pacoteCTribNac' (cTribNac do pacote — do contador)");
     } else if (!findLc116(fp.pacoteCTribNac, lc116)) {
@@ -1283,6 +1297,7 @@ export class FiscalDocumentEmissionService {
   }> {
     const parsed = parseExpiryMovementKey(movementKey);
     if (!parsed) throw new Error(`assembleExpiry: chave de vencimento inválida '${movementKey}'.`);
+    const dCompet = expiryCompetence(parsed.expiresOn);
     const faltantes: string[] = [];
     const lc116 = await this.lc116(scope);
 
@@ -1293,7 +1308,7 @@ export class FiscalDocumentEmissionService {
       if (!fiscalProfile.emissao.completo) {
         faltantes.push(...fiscalProfile.emissao.faltantes.map((f) => `perfil fiscal da unidade: falta '${f}'`));
       }
-      faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116));
+      faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, dCompet));
     }
 
     const context = await getFactory().getPackageBalanceService().getExpiryContext(scope, movementKey);
@@ -1318,7 +1333,6 @@ export class FiscalDocumentEmissionService {
       );
     }
 
-    const dCompet = expiryCompetence(parsed.expiresOn);
     const today = scopeToday(scope);
     if (fiscalProfile?.emissaoForaDoMes === 'BLOQUEAR' && dCompet.slice(0, 7) !== today.slice(0, 7)) {
       faltantes.push(`competência ${dCompet} fora do mês corrente (${today.slice(0, 7)}) e emissaoForaDoMes=BLOQUEAR`);

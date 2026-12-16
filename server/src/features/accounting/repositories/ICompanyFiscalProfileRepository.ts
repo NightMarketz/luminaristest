@@ -59,6 +59,8 @@ export interface CompanyFiscalProfileData {
  */
 export interface ICompanyFiscalProfileRepository {
   findByYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null>;
+  /** Perfil vigente em `ano`: o do próprio ano ou, sem ele, o do ano anterior mais próximo (nada cria a linha na virada). */
+  findLatestUpToYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null>;
   upsert(scope: AccountingScope, ano: number, data: CompanyFiscalProfileData, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile>;
   softDelete(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<number>;
   /** PR-2 item 16 (F-XP-5 a): grava o recibo da ECF transmitida e trava o regime do ano. */
