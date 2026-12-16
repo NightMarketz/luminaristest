@@ -71,7 +71,7 @@ function baseFiscalProfileView(overrides: Partial<Record<string, unknown>> = {})
     pTotTribSNCent: null,
     emissaoForaDoMes: 'AVISAR',
     d1fConfirmado: true,
-    emissao: { completo: true, faltantes: [], pendingExternalValidation: [], opSimpNac: overrides.regimeTributario === 'SIMPLES' ? 3 : 1 },
+    emissao: { completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa: overrides.regimeTributario === 'SIMPLES' ? 'SIMPLES' : 'PRESUMIDO', opSimpNac: overrides.regimeTributario === 'SIMPLES' ? 3 : 1 },
     updatedAt: new Date().toISOString(),
     ...overrides,
   };
@@ -669,6 +669,22 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
     const r = await service.preview(SCOPE, SALE_ID, 'NFSE');
     expect(r.ok).toBe(!recusa);
     expect(r.faltantes.filter((f) => f.startsWith('nfse_simples_sem_ibs_cbs'))).toHaveLength(recusa ? 1 : 0);
+  });
+
+  // A1 (revisão rodada 1 do #1637): perfil da empresa do ano ausente (regime indeterminado) não é ME/EPP — sem recusa.
+  it('Simples sem IBS/CBS em 2027-01-02 com o regime da empresa indeterminado (sem perfil do ano): não recusa; ME/EPP conhecido recusa', async () => {
+    jest.setSystemTime(new Date('2027-01-02T15:00:00Z'));
+    const emissaoDe = (regimeEmpresa: string | null) => ({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa, opSimpNac: 3 });
+    const preview = async (regimeEmpresa: string | null) => {
+      const { service } = makeService({
+        fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, ibsCbsInformar: false, emissao: emissaoDe(regimeEmpresa) }),
+        serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+        ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
+      });
+      return (await service.preview(SCOPE, SALE_ID, 'NFSE')).faltantes.filter((f) => f.startsWith('nfse_simples_sem_ibs_cbs'));
+    };
+    expect(await preview(null)).toEqual([]);
+    expect(await preview('SIMPLES')).toHaveLength(1);
   });
 
   // IBS-CBS-2027 PR-1 (BRIEF item 3; F-IBS-10 a): cClassTrib do SERVIÇO no gIBSCBS, com fallback no do perfil.

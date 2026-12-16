@@ -1,3 +1,5 @@
+import type { RegimeEmpresa } from './regimeEmpresa';
+
 /**
  * Data em que a NFS-e do optante do Simples (ME/EPP) passa a exigir o grupo IBS/CBS.
  *
@@ -22,14 +24,18 @@ interface PerfilNfse {
   ibsCbsInformar: boolean;
 }
 
-/** Optante (não MEI) com o grupo desligado: é quem será recusado na data. */
-export function simplesSemIbsCbs(fp: PerfilNfse, isMei: boolean): boolean {
-  return fp.regimeTributario === 'SIMPLES' && !isMei && !fp.ibsCbsInformar;
+/**
+ * Optante ME/EPP com o grupo desligado: é quem será recusado na data. `regimeEmpresa` é o da EMPRESA no ano corrente; `null` =
+ * sem perfil da empresa naquele ano (ex.: virada de ano antes de o contador criar o novo) — o regime é indeterminado, pode ser
+ * MEI (fora da trava), então não avisa nem recusa: ausência de dado não é ME/EPP.
+ */
+export function simplesSemIbsCbs(fp: PerfilNfse, regimeEmpresa: RegimeEmpresa | null): boolean {
+  return fp.regimeTributario === 'SIMPLES' && !!regimeEmpresa && regimeEmpresa !== 'MEI' && !fp.ibsCbsInformar;
 }
 
 /** Faltante da emissão deste cTribNac em `hoje` (YYYY-MM-DD, fuso da unidade), ou null se a nota pode sair sem o grupo. */
-export function faltanteIbsCbsNfseSimples(fp: PerfilNfse, isMei: boolean, cTribNac: string, hoje: string): string | null {
-  if (!simplesSemIbsCbs(fp, isMei)) return null;
+export function faltanteIbsCbsNfseSimples(fp: PerfilNfse, regimeEmpresa: RegimeEmpresa | null, cTribNac: string, hoje: string): string | null {
+  if (!simplesSemIbsCbs(fp, regimeEmpresa)) return null;
   const desde = SUBITENS_DE_MARCO.has(cTribNac.slice(0, 4)) ? NFSE_SIMPLES_IBSCBS_DESDE_SUBITENS : NFSE_SIMPLES_IBSCBS_DESDE;
   if (hoje < desde) return null;
   return (

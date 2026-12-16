@@ -1254,7 +1254,7 @@ export class FiscalDocumentEmissionService {
 
   /** NFS-e do Simples sem o grupo IBS/CBS depois da data do Ato Conjunto 7/2026 (hoje = data da emissão no fuso da unidade). */
   private faltaIbsCbsSimples(fp: FiscalProfileView, cTribNac: string, scope: AccountingScope): string | null {
-    return faltanteIbsCbsNfseSimples(fp, fp.emissao.opSimpNac === 2, cTribNac, scopeToday(scope));
+    return faltanteIbsCbsNfseSimples(fp, fp.emissao.regimeEmpresa, cTribNac, scopeToday(scope));
   }
 
   /** Faltantes dos códigos do pacote no perfil (13a): `pacoteCTribNac` sempre; `pacoteCNBS` com ibsCbsInformar (E0322). */

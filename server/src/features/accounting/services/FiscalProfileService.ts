@@ -81,6 +81,8 @@ export interface FiscalProfileEmissaoStatus {
   pendingExternalValidation: string[];
   /** O que ainda não impede a emissão, mas vai impedir numa data conhecida. */
   avisos: string[];
+  /** Regime da EMPRESA no ano corrente; `null` = sem perfil da empresa naquele ano (indeterminado: pode ser MEI). */
+  regimeEmpresa: RegimeEmpresa | null;
   /** [140] Situação perante o Simples na DPS: 1 não optante · 2 MEI (regime da EMPRESA) · 3 ME/EPP. */
   opSimpNac: 1 | 2 | 3;
 }
@@ -212,7 +214,8 @@ export function fiscalProfileEmissaoStatus(
     completo: faltantes.length === 0,
     faltantes,
     pendingExternalValidation: row.d1fConfirmado ? [] : [...D1F_FIELDS],
-    avisos: simplesSemIbsCbs(row, isMei) ? [AVISO_NFSE_SIMPLES_IBSCBS] : [],
+    avisos: simplesSemIbsCbs(row, regimeEmpresa) ? [AVISO_NFSE_SIMPLES_IBSCBS] : [],
+    regimeEmpresa,
     opSimpNac: isMei ? 2 : row.regimeTributario === 'SIMPLES' ? 3 : 1,
   };
 }

@@ -84,7 +84,7 @@ describe('fiscalProfileEmissaoStatus (BRIEF item 7 — função pura)', () => {
   });
 
   it('SIMPLES exige pTotTribSNCent (RN E0712) e, com IBSCBS desligado, não pede CST/cClassTrib', () => {
-    const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }));
+    const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }), 'SIMPLES');
     expect(s.faltantes).toEqual(['pTotTribSNCent']);
     expect(s.avisos).toEqual([expect.stringContaining('01/01/2027')]);
   });
@@ -95,9 +95,16 @@ describe('fiscalProfileEmissaoStatus (BRIEF item 7 — função pura)', () => {
     expect(fiscalProfileEmissaoStatus(rowFrom({ ...simples, ibsCbsInformar: false }), 'MEI').avisos).toEqual([]);
   });
 
+  // A1 (revisão rodada 1 do #1637): regime da empresa indeterminado (sem perfil do ano) não é ME/EPP — sem aviso.
+  it('regime da empresa indeterminado (null) não gera o aviso de IBS/CBS; ME/EPP conhecido gera', () => {
+    const simples = rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false });
+    expect(fiscalProfileEmissaoStatus(simples, null).avisos).toEqual([]);
+    expect(fiscalProfileEmissaoStatus(simples, 'SIMPLES').avisos).toEqual([expect.stringContaining('01/01/2027')]);
+  });
+
   it('completo quando tudo que a DPS exige está lá; pendingExternalValidation esvazia com d1fConfirmado', () => {
     const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'REAL', codMun: '3550308', pTotTribFedCent: 1300, pTotTribEstCent: 0, pTotTribMunCent: 500, ibsCbsCst: '000', ibsCbsClassTrib: '000001', d1fConfirmado: true }));
-    expect(s).toEqual({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], opSimpNac: 1 });
+    expect(s).toEqual({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa: null, opSimpNac: 1 });
   });
 });
 
@@ -119,6 +126,23 @@ describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
     expect(v?.emissao.completo).toBe(false);
     expect(v?.emissao.faltantes).toContain('codMun');
     expect(v?.emissao.pendingExternalValidation).toHaveLength(14);
+  });
+
+  // A1 (revisão rodada 1 do #1637): MEI com perfil da empresa só em 2026; em 2027-01-02 o ano novo ainda não existe.
+  // A ausência do perfil do ano não é ME/EPP: sem aviso de IBS/CBS (a trava da emissão usa o mesmo dado).
+  it.each([
+    '2026-12-20T15:00:00Z',
+    '2027-01-02T15:00:00Z',
+  ])('GET de perfil SIMPLES sem IBS/CBS, empresa MEI só em 2026, relógio %s: sem aviso', async (agora) => {
+    jest.useFakeTimers({ now: new Date(agora), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+    try {
+      const { svc, companyRepo } = build({ existing: rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }) });
+      (companyRepo.findByYear as jest.Mock).mockImplementation(async (_s: unknown, ano: number) => (ano === 2026 ? { regime: 'MEI' } : null));
+      const v = await svc.get(scope);
+      expect(v?.emissao.avisos).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('audit fiscal_profile.updated leva os campos DFE como string, sem IM/CNAE (texto livre) — e a allowlist os mantém', async () => {

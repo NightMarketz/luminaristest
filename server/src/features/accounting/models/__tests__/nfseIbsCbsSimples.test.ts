@@ -15,14 +15,19 @@ describe('NFS-e do Simples sem IBS/CBS (Ato Conjunto RFB/CGIBS 4/2026 art. 1º �
     ['010301', '2027-03-01', true],
     ['160101', '2027-03-01', true],
   ])('cTribNac %s em %s → recusa = %s', (cTribNac, hoje, recusa) => {
-    const faltante = faltanteIbsCbsNfseSimples(simples, false, cTribNac, hoje);
+    const faltante = faltanteIbsCbsNfseSimples(simples, 'SIMPLES', cTribNac, hoje);
     if (recusa) expect(faltante).toMatch(/^nfse_simples_sem_ibs_cbs: desde 01\/0[13]\/2027/);
     else expect(faltante).toBeNull();
   });
 
   it('grupo ligado, MEI e regime normal ficam fora desta trava', () => {
-    expect(faltanteIbsCbsNfseSimples({ ...simples, ibsCbsInformar: true }, false, '060101', '2027-06-01')).toBeNull();
-    expect(faltanteIbsCbsNfseSimples(simples, true, '060101', '2027-06-01')).toBeNull();
-    expect(faltanteIbsCbsNfseSimples({ ...simples, regimeTributario: 'PRESUMIDO' }, false, '060101', '2027-06-01')).toBeNull();
+    expect(faltanteIbsCbsNfseSimples({ ...simples, ibsCbsInformar: true }, 'SIMPLES', '060101', '2027-06-01')).toBeNull();
+    expect(faltanteIbsCbsNfseSimples(simples, 'MEI', '060101', '2027-06-01')).toBeNull();
+    expect(faltanteIbsCbsNfseSimples({ ...simples, regimeTributario: 'PRESUMIDO' }, 'PRESUMIDO', '060101', '2027-06-01')).toBeNull();
+  });
+
+  // A1 (revisão rodada 1 do #1637): sem perfil da empresa no ano o regime é indeterminado — pode ser MEI; não recusa.
+  it('regime da empresa indeterminado (null) fica fora da trava', () => {
+    expect(faltanteIbsCbsNfseSimples(simples, null, '060101', '2027-06-01')).toBeNull();
   });
 });
