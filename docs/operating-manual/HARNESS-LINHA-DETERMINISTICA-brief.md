@@ -692,6 +692,7 @@ export const EstadoTarefa = z.object({
   pr: z.number().int().optional(), head_sha: z.string().optional(), release: z.string().optional(),
   saidas: z.array(z.object({ attempt: z.number().int(), sha256: z.string(), codigo_declarado: CodigoSaida })),
   atualizado_em: z.string().datetime(),
+  linha_pendente: LinhaAuditoria.optional(),   // gravada com o estado; sai quando a trilha a tem
 });
 export const LinhaAuditoria = z.object({
   versao: z.literal(1), ts: z.string().datetime(), ator: z.enum(['motor', 'hook', 'dono']),

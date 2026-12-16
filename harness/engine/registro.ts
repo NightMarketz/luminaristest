@@ -3,9 +3,9 @@ import type { Evento } from '../schemas/evento.ts';
 import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
 import { canonico, hashDoManifesto, Manifesto } from '../schemas/manifesto.ts';
 import type { Ambiente } from './ambiente.ts';
-import { lerGravado, prepararEstado } from './armazem.ts';
-import { acrescentar } from './auditoria.ts';
-import { ErroDoMotor, guarda, infra } from './erros.ts';
+import { gravarEstado, lerEstado, lerGravado } from './armazem.ts';
+import { acrescentar, completarTrilha } from './auditoria.ts';
+import { guarda, infra } from './erros.ts';
 import { arquivoDaWorktree } from './lugar.ts';
 import type { Conferencia } from './maquina.ts';
 
@@ -77,17 +77,36 @@ export function linhaDaTrilha(
   };
 }
 
-/**
- * Estado em temporário, linha na trilha, `rename`: sem linha não há estado novo. Chame dentro de `comTrava`. Se o `rename`
- * falhar, a linha fica (a trilha só acrescenta) e o estado é o anterior: repetir o comando grava os dois.
- */
-export function gravarComTrilha(raiz: string, tarefa: EstadoTarefa, linha: LinhaAuditoria): void {
-  const preparado = prepararEstado(raiz, tarefa);
+function porNaTrilha(raiz: string, linha: LinhaAuditoria): void {
   try {
     acrescentar(raiz, linha);
   } catch (e) {
-    preparado.descartar();
-    throw e instanceof ErroDoMotor ? e : infra(`não gravei a trilha: ${(e as Error).message}`);
+    throw infra(`o estado de ${linha.task_id} foi gravado e a linha da trilha não; repita o comando: ${(e as Error).message}`);
   }
-  preparado.publicar();
+}
+
+/**
+ * Termina a gravação que parou no meio e devolve o estado, já sem `linha_pendente`. A linha cortada de outra tarefa também
+ * é completada, para a trilha voltar a ser lida. Chame dentro de `comTrava`, antes de decidir pela trilha ou pelo estado.
+ */
+export function acertarTrilha(raiz: string, id: string): EstadoTarefa | undefined {
+  completarTrilha(raiz);
+  const gravado = lerEstado(raiz, id);
+  if (!gravado?.linha_pendente) return gravado;
+  const { linha_pendente, ...tarefa } = gravado;
+  porNaTrilha(raiz, linha_pendente);
+  gravarEstado(raiz, tarefa);
+  return tarefa;
+}
+
+/**
+ * O estado novo é gravado com a linha dentro dele, depois a linha vai à trilha e sai do estado. Chame dentro de `comTrava`.
+ * Se falhar antes do estado, nada aconteceu; depois dele, a linha está guardada e `acertarTrilha` a põe na trilha uma vez
+ * só. Assim não há linha de transição que não aconteceu, e nenhuma que aconteceu fica sem linha.
+ */
+export function gravarComTrilha(raiz: string, tarefa: EstadoTarefa, linha: LinhaAuditoria): void {
+  acertarTrilha(raiz, tarefa.task_id); // gravar por cima perderia a linha que ainda esperava
+  gravarEstado(raiz, { ...tarefa, linha_pendente: linha });
+  porNaTrilha(raiz, linha);
+  gravarEstado(raiz, { ...tarefa, linha_pendente: undefined });
 }
