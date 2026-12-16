@@ -50,4 +50,6 @@ export interface IReceitaFiscalRepository {
   findLinhasDasVendas(scope: AccountingScope, saleIds: readonly string[], tx?: Prisma.TransactionClient): Promise<ReceitaFiscalLinha[]>;
   /** Das competências pedidas, as que têm ao menos uma linha. */
   competenciasComLinhas(scope: AccountingScope, competencias: readonly string[]): Promise<string[]>;
+  /** Montador único, item 8 — as unidades do dono com ao menos uma linha nas competências pedidas. */
+  unitIdsComLinhas(ownerUserId: string, competencias: readonly string[], tx?: Prisma.TransactionClient): Promise<string[]>;
 }

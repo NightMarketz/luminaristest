@@ -31,6 +31,8 @@ export interface ParceriaData {
 export interface ISimplesEntradasRepository {
   upsertHistorico(scope: AccountingScope, competencia: string, data: HistoricoData, tx?: Prisma.TransactionClient): Promise<SimplesHistoricoMensal>;
   findHistorico(scope: AccountingScope, competencias: readonly string[], tx?: Prisma.TransactionClient): Promise<SimplesHistoricoMensal[]>;
+  /** Montador único, item 8 — as unidades do dono com histórico declarado nas competências pedidas. */
+  unitIdsComHistorico(ownerUserId: string, competencias: readonly string[], tx?: Prisma.TransactionClient): Promise<string[]>;
   upsertSegregacao(scope: AccountingScope, competencia: string, parcelas: Prisma.InputJsonValue, tx?: Prisma.TransactionClient): Promise<SimplesSegregacaoManual>;
   findSegregacao(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<SimplesSegregacaoManual | null>;
   /** O `SourceDocument` existe no mesmo escopo? (o extrato anexado ao histórico). */
