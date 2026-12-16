@@ -133,6 +133,7 @@ describe('KitInstallService.install', () => {
 
 /** Tipos dos dublês pela própria porta: a fronteira do sectorKits não deixa importar os da accounting. */
 type PortaArgs = Parameters<typeof buildKitChartPort>;
+const escopoDaPorta: PortaArgs[2] = { ...scope, ledgerCode: 'DEFAULT', baseCurrencyCode: 'BRL', timeZone: 'America/Sao_Paulo' };
 
 /**
  * PAIS-NA-BORDA F1, A′3 (R3.7): a porta do plano do kit cobra a regra de estrutura da ECD antes de criar conta nova.
@@ -145,7 +146,7 @@ describe('buildKitChartPort: regra da ECD na criação de conta', () => {
     const findByCode = jest.fn(async (_s: unknown, code: string) => (code in existentes ? { id: `id-${code}`, code, acceptsEntries: existentes[code] } : null));
     const create = jest.fn(async (data: unknown) => data);
     const regra = { assertNewAccount: jest.fn(ecdChartStructureRule.assertNewAccount.bind(ecdChartStructureRule)) };
-    const port = buildKitChartPort({ findByCode, create } as unknown as PortaArgs[0], {} as PortaArgs[1], scope, regra);
+    const port = buildKitChartPort({ findByCode, create } as unknown as PortaArgs[0], {} as PortaArgs[1], escopoDaPorta, regra);
     return { port, create, regra };
   }
   const conta = (code: string) => ({ code, name: 'Conta (teste)', nature: 'Liability' as const, acceptsEntries: true });
