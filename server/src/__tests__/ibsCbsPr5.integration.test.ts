@@ -56,22 +56,22 @@ describe('IBS-CBS-2027 PR-5 — resumo, export do contador e job de recálculo',
     await prisma.$disconnect();
   });
 
-  it('item 22: CBS — saldo a recolher = saldo − split; vencimento = último dia útil de fevereiro (Dec. 12.955 art. 45); memória', async () => {
+  it('item 22: CBS — saldo a recolher = saldo − split; vencimento e estimativa do Ato Conjunto 15/2026; memória', async () => {
     const dono = await novoDono();
     const a = await apuracao(dono);
     const r = await resumo(dono, a.id);
     expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ id: a.id, tributo: 'CBS', anoCalendario: 2027, mes: 1, saldoARecolherCents: '700', vencimento: '2027-02-26', avisos: [] });
+    expect(r.body.data).toMatchObject({ id: a.id, tributo: 'CBS', anoCalendario: 2027, mes: 1, saldoARecolherCents: '700', vencimento: '2027-03-31', avisos: [expect.stringMatching(/^ESTIMATIVA: .*26\/02\/2027/)] });
     expect(r.body.data.memoria.map((l: { codigo: string }) => l.codigo)).toEqual(['DEBITO_DOC_1', 'SPLIT_EXTINCAO_1', 'SALDO']);
   });
 
-  it('item 22: IBS sem linha publicada ⇒ vencimento null + aviso, 200 (não 400); unidade sem município ⇒ aviso', async () => {
+  it('item 22: IBS de janeiro vence no fim de abril de 2027 (Ato 15 art. 2º), sem estimativa; unidade sem município ⇒ aviso', async () => {
     const dono = await novoDono('PRESUMIDO', null);
     const ibs = await apuracao(dono, { tributo: 'IBS', regime: 'PRESUMIDO' });
     const r = await resumo(dono, ibs.id);
     expect(r.status).toBe(200);
-    expect(r.body.data.vencimento).toBeNull();
-    expect(r.body.data.avisos.join(' ')).toContain('VENCIMENTO_NAO_PUBLICADO');
+    expect(r.body.data.vencimento).toBe('2027-04-30');
+    expect(r.body.data.avisos.join(' ')).not.toContain('ESTIMATIVA');
     const cbs = await apuracao(dono, { regime: 'PRESUMIDO' });
     expect((await resumo(dono, cbs.id)).body.data.avisos.join(' ')).toContain('VENCIMENTO_SEM_MUNICIPIO');
   });

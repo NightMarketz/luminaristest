@@ -23,11 +23,11 @@ indPres: (0 | 1 | 2 | 3 | 4 | 5 | 9)
 indIntermed?: 0
 procEmi: 0
 verProc: string
+dhCont?: string
+xJust?: string
 cNF: string
 nNF: number
 cDV: number
-dhCont?: string
-xJust?: string
 }
 emit: {
 CNPJ: string
@@ -48,6 +48,7 @@ fone?: string
 }
 IE: string
 CRT: (1 | 2 | 3)
+tpRegimeIBSCBS?: (1 | 2 | 3 | 4)
 }
 dest?: {
 CNPJ?: string
@@ -93,6 +94,7 @@ qTrib: string
 vUnTrib: string
 vDesc?: string
 indTot: (0 | 1)
+cAtivSN?: ("90" | "01" | "02" | "03" | "04")
 }
 imposto: {
 ICMS: {
@@ -328,6 +330,16 @@ gAjusteCompet?: {
 competApur: string
 vIBS: string
 vCBS: string
+}
+gTribSN?: {
+gIBSSN?: {
+pIBSSN: string
+vIBSSN: string
+}
+gCBSSN: {
+pCBSSN: string
+vCBSSN: string
+}
 }
 gEstornoCred?: {
 vIBSEstCred: string
@@ -373,6 +385,7 @@ qTrib: string
 vUnTrib: string
 vDesc?: string
 indTot: (0 | 1)
+cAtivSN?: ("90" | "01" | "02" | "03" | "04")
 }
 imposto: {
 ICMS: {
@@ -608,6 +621,16 @@ gAjusteCompet?: {
 competApur: string
 vIBS: string
 vCBS: string
+}
+gTribSN?: {
+gIBSSN?: {
+pIBSSN: string
+vIBSSN: string
+}
+gCBSSN: {
+pCBSSN: string
+vCBSSN: string
+}
 }
 gEstornoCred?: {
 vIBSEstCred: string
@@ -694,6 +717,10 @@ vCBSMonoRet: string
 gEstornoCred?: {
 vIBSEstCred: string
 vCBSEstCred: string
+}
+gTribSN?: {
+vIBSSN: string
+vCBSSN: string
 }
 }
 vNFTot?: string
@@ -763,6 +790,7 @@ fone?: string
 }
 IE: string
 CRT: (1 | 2 | 3)
+tpRegimeIBSCBS?: (1 | 2 | 3 | 4)
 }
 dest?: {
 CNPJ?: string
@@ -808,6 +836,7 @@ qTrib: string
 vUnTrib: string
 vDesc?: string
 indTot: (0 | 1)
+cAtivSN?: ("90" | "01" | "02" | "03" | "04")
 }
 imposto: {
 ICMS: {
@@ -1043,6 +1072,16 @@ gAjusteCompet?: {
 competApur: string
 vIBS: string
 vCBS: string
+}
+gTribSN?: {
+gIBSSN?: {
+pIBSSN: string
+vIBSSN: string
+}
+gCBSSN: {
+pCBSSN: string
+vCBSSN: string
+}
 }
 gEstornoCred?: {
 vIBSEstCred: string
@@ -1088,6 +1127,7 @@ qTrib: string
 vUnTrib: string
 vDesc?: string
 indTot: (0 | 1)
+cAtivSN?: ("90" | "01" | "02" | "03" | "04")
 }
 imposto: {
 ICMS: {
@@ -1323,6 +1363,16 @@ gAjusteCompet?: {
 competApur: string
 vIBS: string
 vCBS: string
+}
+gTribSN?: {
+gIBSSN?: {
+pIBSSN: string
+vIBSSN: string
+}
+gCBSSN: {
+pCBSSN: string
+vCBSSN: string
+}
 }
 gEstornoCred?: {
 vIBSEstCred: string
@@ -1409,6 +1459,10 @@ vCBSMonoRet: string
 gEstornoCred?: {
 vIBSEstCred: string
 vCBSEstCred: string
+}
+gTribSN?: {
+vIBSSN: string
+vCBSSN: string
 }
 }
 vNFTot?: string

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { linkSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import fs, { linkSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { lerEstado } from '../engine/armazem.ts';
 import { lerTrilha, ultimaLinha } from '../engine/auditoria.ts';
 import { type Colhido, lerLimites, type Opcoes } from '../engine/contexto.ts';
 import { ErroDoMotor } from '../engine/erros.ts';
 import { avaliar, repetida } from '../engine/maquina.ts';
-import { gravarComTrilha, linhaDaTrilha } from '../engine/registro.ts';
+import { acertarTrilha, gravarComTrilha, linhaDaTrilha } from '../engine/registro.ts';
 import { ambiguidade, type ContextoDaSaida, e2eOk, entregue, limite, mortaJaContada, revisaoPass, saidaLida } from '../engine/saida.ts';
 import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
@@ -47,7 +48,9 @@ function cenario(muda: Partial<EstadoTarefa> = { estado: 'BUILDING', attempt: 1 
     return `.harness/saida/${attempt}.json`;
   };
   const envelope = (campos: Partial<OutputEnvelope> = {}) => gravar(dado(campos), campos.attempt ?? 1);
-  const contexto = (evento: Evento, opcoes: Opcoes): ContextoDaSaida => ({ amb, tarefa: estado(), evento, opcoes, limites: lerLimites() });
+  const contexto = (evento: Evento, opcoes: Opcoes): ContextoDaSaida => ({
+    amb, tarefa: acertarTrilha(amb.raiz, 'DEMO') as EstadoTarefa, evento, opcoes, limites: lerLimites(),
+  });
 
   /** Leva a tarefa a outro estado sem envelope, como fariam `ci_verde`, `dono_libera` e os outros eventos. */
   const andar = (evento: Evento, campos: Partial<EstadoTarefa>) => {
@@ -347,4 +350,37 @@ test('e2e_ok pede prova quando o diff tem runtime e grava nao_aplicavel quando n
   Object.assign(d.github, { arquivos: ['docs/a.md', 'harness/cli.ts'], renomeado: undefined });
   d.aplicar('e2e_ok');
   assert.match(d.trilha().at(-1)?.comando ?? '', /"e2e":"nao_aplicavel"/);
+});
+
+/** A gravação para em `funcao`, como num disco cheio. */
+function parando(funcao: 'renameSync' | 'appendFileSync', fazer: () => unknown): void {
+  mock.method(fs, funcao, () => { throw Object.assign(new Error('ENOSPC: disco cheio'), { code: 'ENOSPC' }); });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(fazer, (e) => e instanceof ErroDoMotor && e.codigo === 1);
+  } finally {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+}
+
+test('gravação que parou antes do estado não faz o envelope antigo passar por repetição', () => {
+  const c = cenario();
+  const antigo = c.envelope({ pr: 7 });
+  c.aplicar('saida_lida', antigo);
+  c.andar('ci_vermelho', { estado: 'BUILDING', attempt: 2 });
+  const novo = c.envelope({ attempt: 2, codigo_declarado: 'GATE_FAILED' });
+  parando('renameSync', () => c.aplicar('saida_lida', novo));
+  c.recusa(3, /já foi consumido/, 'saida_lida', antigo);
+  c.aplicar('saida_lida', novo);
+  assert.deepEqual([c.estado().estado, c.estado().attempt], ['BUILDING', 3]);
+});
+
+test('gravação que parou na trilha: repetir o envelope completa a linha e não gasta outra tentativa', () => {
+  const c = cenario();
+  const envelope = c.envelope({ codigo_declarado: 'GATE_FAILED' });
+  parando('appendFileSync', () => c.aplicar('saida_lida', envelope));
+  assert.equal(c.aplicar('saida_lida', envelope), 'repetido');
+  c.repete('saida_lida', envelope);
+  assert.deepEqual([c.estado().attempt, c.trilha().filter((l) => l.evento === 'saida_lida').length], [2, 1]);
 });

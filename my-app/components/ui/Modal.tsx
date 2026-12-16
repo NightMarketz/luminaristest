@@ -1,8 +1,9 @@
-import React, { useEffect, useId, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { useConfirmModal } from './feedback/useConfirmModal';
 import { useDialogFocus } from './useDialogFocus';
+import { useIsClient } from '../../lib/hooks/useIsClient';
 
 interface ModalProps {
   isOpen: boolean;
@@ -30,14 +31,10 @@ export function Modal({
 }: ModalProps) {
   const { t } = useTranslation(['common', 'database']);
   const modalRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const { confirmNode, confirm } = useConfirmModal();
   const confirmingRef = useRef(false);
   const titleId = useId();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleClose = useCallback(() => {
     // While the unsaved-changes confirmation is open, Escape/click-outside belong to it, not to this modal.

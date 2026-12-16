@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { montarEnvelope, SEM_ORCAMENTO } from '../engine/envelope.ts';
 import { ErroDoMotor } from '../engine/erros.ts';
@@ -61,8 +63,10 @@ test('tarefa sem nó com write_set é recusa', async () => {
   await m.recusa(3, /sem nó com write_set/, { task_id: ID, tipo: 'lacuna' });
 });
 
-test('papel sem model no frontmatter e git com falha são erros de infra', async () => {
+test('papel ausente ou sem model no frontmatter e git com falha são erros de infra', async () => {
   const m = preparado();
+  rmSync(join(m.amb.repo, PAPEL));
+  await m.recusa(1, /não li \.claude\/agents\/implementador\.md/);
   for (const frente of ['name: x', 'model:\ntools:']) {
     escrever(m.amb.repo, PAPEL, `---\n${frente}\n---\nmodel: outro\n`);
     await m.recusa(1, /não declara model/);

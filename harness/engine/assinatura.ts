@@ -5,12 +5,12 @@ import { hashDoManifestoDeRelease, ManifestoRelease } from '../schemas/manifesto
 import { type Assinatura, nomeDeRelease } from '../schemas/manifesto.ts';
 import type { Ambiente } from './ambiente.ts';
 import { comTrava, lerEstado, lerGravado } from './armazem.ts';
-import { lerTrilha, ultimaLinha } from './auditoria.ts';
+import { ultimaLinha } from './auditoria.ts';
 import type { Colhido, Contexto, Opcoes } from './contexto.ts';
 import { ErroDoMotor, guarda, uso } from './erros.ts';
 import { arquivoDaWorktree } from './lugar.ts';
 import { avaliar, type Conferencia } from './maquina.ts';
-import { campoDoComando, conferirPacote, gravarComTrilha, linhaDaTrilha } from './registro.ts';
+import { acertarTrilha, campoDoComando, conferirPacote, gravarComTrilha, linhaDaTrilha } from './registro.ts';
 
 /**
  * O sign-off (F-HAR-8 a, BRIEF §4.9): o dono assina o release, e o fast-track assina a própria tarefa. O motor só
@@ -23,10 +23,14 @@ function conferirAssinatura(assinatura: Assinatura | undefined, hash: string, de
   return { ok: true };
 }
 
-/** `assinado` sem `--release`: só a tarefa que passou pelo fast-track, em qualquer ciclo (L-20261203-214429-81b9). */
+/**
+ * `assinado` sem `--release`: só a tarefa que está no fast-track agora. Um `PLAN_APPROVED` depois dele (o dono liberou o
+ * disjuntor, ou a spec voltou) a põe no ciclo normal, e ela assina no release (dono, 2026-12-16, L-20261203-214429-81b9).
+ */
 export function assinado(ctx: Contexto): Colhido {
-  const urgente = lerTrilha(ctx.amb.raiz).some((l) => l.task_id === ctx.tarefa.task_id && l.para === 'FAST_TRACK_HOTFIX');
-  if (!urgente) {
+  const entrada = ultimaLinha(ctx.amb.raiz, ctx.tarefa.task_id, (l) =>
+    l.tipo === 'transicao' && (l.para === 'FAST_TRACK_HOTFIX' || l.para === 'PLAN_APPROVED'));
+  if (entrada?.para !== 'FAST_TRACK_HOTFIX') {
     return { fatos: { assinatura: { ok: false, motivo: 'o sign-off é do release (F-HAR-8): use --release <tag>' } } };
   }
   const { pacote, hash, manifesto, caminho } = conferirPacote(ctx);
@@ -89,8 +93,9 @@ export async function assinarRelease(amb: Ambiente, id: string, opcoes: Opcoes, 
   const ids = release.tarefas.map((t) => t.task_id);
   if (!ids.includes(id)) throw guarda(`${id} não está no release ${tag}`);
   return comTrava(amb.raiz, ids, () => {
+    for (const t of ids) acertarTrilha(amb.raiz, t);
     const pendentes = release.tarefas.flatMap((t) => assinarTarefa(amb, release, t, opcoes, limites) ?? []);
-    if (pendentes.length === 0) return `repetido: o release ${tag} já está assinado; nada gravado`;
+    if (pendentes.length === 0) return `repetido: o release ${tag} já está assinado; nenhuma transição nova`;
     for (const { nova, linha } of pendentes) gravarComTrilha(amb.raiz, nova, linha);
     return `release ${tag}: ${pendentes.map((p) => p.nova.task_id).join(', ')} -> DONE`;
   });

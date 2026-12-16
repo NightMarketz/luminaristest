@@ -2374,6 +2374,67 @@
     }
   },
   "fiscalProfile": {
+    "product": {
+      "title": "Perfis fiscais dos produtos",
+      "subtitle": "NCM, CFOP, tributação e código de atividade do Simples de cada produto. Vale para todas as unidades.",
+      "empty": "Nenhum produto cadastrado.",
+      "notInformed": "Não informado",
+      "noProfile": "sem perfil",
+      "edit": "Editar",
+      "configure": "Configurar",
+      "view": "Ver",
+      "modal": "Perfil fiscal do produto",
+      "readOnly": "Você pode ver o perfil fiscal dos produtos, mas não alterar.",
+      "col": {
+        "name": "Produto",
+        "actions": "Ações"
+      },
+      "error": {
+        "load": "Não foi possível carregar os produtos.",
+        "required": "Preencha os campos obrigatórios (marcados com *).",
+        "save": "O perfil fiscal do produto não foi salvo.",
+        "code": "O código de atividade não foi salvo.",
+        "partial": "O perfil fiscal foi salvo, mas o código de atividade não. Salve de novo para repetir só o código."
+      },
+      "field": {
+        "ncm": "NCM (8 dígitos) *",
+        "cest": "CEST (7 dígitos)",
+        "origem": "Origem da mercadoria *",
+        "cfopPadrao": "CFOP padrão (4 dígitos) *",
+        "csosn": "CSOSN (empresa do Simples)",
+        "cstIcms": "CST do ICMS (fora do Simples)",
+        "uCom": "Unidade de venda (ex.: UN) *",
+        "cEan": "Código de barras, ou SEM GTIN *",
+        "cstPis": "CST do PIS *",
+        "cstCofins": "CST da Cofins *",
+        "ibsCbsCst": "CST do IBS/CBS (3 dígitos)",
+        "ibsCbsClassTrib": "Classificação do IBS/CBS (6 dígitos)",
+        "xProd": "Nome do produto na nota (vazio = nome do cadastro)"
+      },
+      "origem": {
+        "0": "Nacional",
+        "1": "Estrangeira, importação direta",
+        "2": "Estrangeira, comprada no mercado interno",
+        "3": "Nacional, conteúdo importado acima de 40% até 70%",
+        "4": "Nacional, processo produtivo básico (PPB)",
+        "5": "Nacional, conteúdo importado até 40%",
+        "6": "Estrangeira, importação direta, sem similar nacional (CAMEX)",
+        "7": "Estrangeira, comprada no mercado interno, sem similar nacional (CAMEX)",
+        "8": "Nacional, conteúdo importado acima de 70%"
+      },
+      "cAtivSN": {
+        "label": "Código de atividade do Simples (opcional)",
+        "noProfile": "Salve primeiro o perfil fiscal do produto. Depois disso, o código pode ser escolhido aqui.",
+        "loadError": "Não foi possível ler o código atual.",
+        "retry": "Tentar de novo",
+        "created": "Perfil salvo. Agora você pode escolher o código, se precisar.",
+        "01": "Revenda, ou venda de mercadoria industrializada pela empresa (Anexo I)",
+        "02": "Demais bens materiais, sem incidência de ICMS (Anexo I)",
+        "03": "Venda de mercadoria com industrialização incentivada na Zona Franca de Manaus (Anexo II)",
+        "04": "Demais bens materiais com industrialização incentivada na Zona Franca de Manaus, sem incidência de ICMS (Anexo II)",
+        "90": "Operações não tributáveis"
+      }
+    },
     "error": {
       "load": "Não foi possível carregar o perfil fiscal.",
       "save": "Não foi possível salvar o perfil fiscal.",
@@ -2390,6 +2451,7 @@
     "loading": "Carregando…",
     "missing": "Sem perfil fiscal: nenhuma venda emite NFS-e até você salvar este formulário.",
     "emissao": {
+      "avisos": "Avisos",
       "completo": "Perfil da unidade completo",
       "incompleto": "Perfil da unidade incompleto",
       "faltantes": "O que falta",

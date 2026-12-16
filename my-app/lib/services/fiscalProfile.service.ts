@@ -23,6 +23,8 @@ export interface FiscalProfileEmissao {
   faltantes: string[];
   /** campos do contador (D1f) ainda não confirmados por PUT. */
   pendingExternalValidation: string[];
+  /** frases prontas do BE: não impedem a emissão hoje, mas vão impedir numa data conhecida. Servidor antigo não manda. */
+  avisos?: string[];
 }
 
 // espelha server/src/features/accounting/services/FiscalProfileService.ts:46-85 (+ CostRegime, lib/nfeCost.ts:28-34).

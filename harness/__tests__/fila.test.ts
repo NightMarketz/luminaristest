@@ -84,6 +84,27 @@ test('a resposta do dono fica onde ele a escreveu: no título, na linha da opç�
   }
 });
 
+test('pergunta já respondida pelo dono na própria linha não é reaberta; texto a mais sem a marca dele é outra pergunta', () => {
+  const aberto = `${CABECA}${titulo('09:05')}${CORPO}`;
+  for (const nl of ['\n', '\r\n']) {
+    for (const marca of ['  <- DONO: essa', ' ← dono: essa', ' **Dono**: essa', ' **DONO:** essa']) {
+      for (const linha of ['- Travou: duas leituras', '- Opção 2: parar', '- Destrava: dono escolhe']) {
+        const respondido = aberto.replace(linha, `${linha}${marca}`).replaceAll('\n', nl);
+        assert.equal(anotar(respondido), respondido, `${linha}${marca}`);
+      }
+    }
+  }
+  for (const mais of [' tudo', ' o dono: não', ' dono: hoje', '<- DONO: colado', ' -> depois']) {
+    const outro = aberto.replace('- Opção 2: parar', `- Opção 2: parar${mais}`);
+    assert.equal(anotar(outro), `${outro}${aviso('10:05')}${PERGUNTA}`, mais);
+  }
+  const semDestrava = anotar(CABECA, { destrava: '' });
+  assert.equal(anotar(semDestrava, { destrava: '' }), semDestrava);
+  const respondido = aberto.replace('2: parar', '2: parar <- DONO: essa');
+  assert.equal(anotar(respondido, { opcoes: ['seguir'] }).includes(aviso('10:05')), true); // a pergunta mudou
+  assert.equal(anotar(respondido, { fila: 'fila-produto-fiscal' }), `${respondido}${aviso('10:05')}${vale}${PERGUNTA}`);
+});
+
 test('fora do trecho novo o arquivo sai byte a byte igual: CRLF, marca de início, espaços e fim sem quebra', () => {
   const resolvido = '## RESOLVIDO 2026-12-16 · fork · HARNESS\r\n\r\n- Dono: "sim"\r\n\r\n\r\n';
   const antes = `\uFEFF# Fila do dono · 2026-12-16\r\n\r\nnota  \nsolta\r\n\r\n${resolvido}`;
@@ -95,6 +116,19 @@ test('fora do trecho novo o arquivo sai byte a byte igual: CRLF, marca de iníci
   for (const [fim, separa] of [['z  ', '\r\n\r\n'], ['z \r\n', '\r\n'], ['z\r\n\r\n\r\n', '']] as const) {
     const aberto = `${titulo('10:05')}${CORPO}\n`.replace('HARNESS', 'NO ## X').replaceAll('\n', '\r\n');
     assert.equal(anotar(`${antes}${fim}`, { alvo: 'NO\n## X' }), `${antes}${fim}${separa}${aberto}`);
+  }
+});
+
+test('arquivo vazio ganha o cabeçalho; sem nada novo, o arquivo nem é regravado', () => {
+  const aberto = `${CABECA}${titulo('10:05')}${CORPO}\n`;
+  assert.equal(anotar(''), aberto);
+  mock.method(fs, 'renameSync', () => assert.fail('regravou'));
+  syncBuiltinESMExports();
+  try {
+    assert.equal(anotar(aberto), aberto);
+  } finally {
+    mock.restoreAll();
+    syncBuiltinESMExports();
   }
 });
 

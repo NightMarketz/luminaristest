@@ -118,7 +118,6 @@ export function prepararTexto(caminho: string, texto: string): Preparado {
   return { publicar: () => tentar(() => insistir(() => renameSync(temporario, caminho))), descartar };
 }
 
-/** Entre preparar e publicar o `registro` acrescenta a linha da trilha. */
 export const prepararGravacao = (caminho: string, conteudo: unknown): Preparado =>
   prepararTexto(caminho, `${JSON.stringify(conteudo, null, 2)}\n`);
 
@@ -258,8 +257,8 @@ export async function comTrava<T>(raiz: string, ids: readonly string[], fn: () =
 }
 
 /**
- * Trava de um arquivo que várias tarefas escrevem (a fila do dono). Ao contrário da de tarefa, espera a vez: quem a
- * segura só lê e regrava um texto. Pode ser pega dentro de `comTrava`; nunca pegue outra trava dentro dela.
+ * Trava de um arquivo que várias tarefas escrevem (a fila do dono, a trilha). Ao contrário da de tarefa, espera a vez: quem a
+ * segura só lê e grava um texto. Pode ser pega dentro de `comTrava`; nunca pegue outra trava dentro dela.
  */
 export function naVez<T>(arquivo: string, fn: () => T, esperaMs = 10_000): T {
   const caminho = `${arquivo}.lock`;

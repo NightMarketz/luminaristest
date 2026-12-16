@@ -136,6 +136,7 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   const regime = form.regimeTributario;
   const simples = regime === 'SIMPLES';
   const faltanteLabel = (name: string) => (name in FALTANTE_LABEL ? t(`fiscalProfile.faltante.${name}`, FALTANTE_LABEL[name]) : name);
+  const avisos = view?.emissao.avisos ?? [];
   const ibsCbsInformar = form.ibsCbsInformar ?? (regime !== '' && !simples);
   const accountSelect = (key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId', label: string) => (
     <Block label={label}>
@@ -180,6 +181,15 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
               {view.emissao.faltantes.length > 0 && (
                 <ul aria-label={t('fiscalProfile.emissao.faltantes', 'O que falta')} className="list-inside list-disc text-xs text-amber-300">
                   {view.emissao.faltantes.map((f) => <li key={f}>{faltanteLabel(f)}</li>)}
+                </ul>
+              )}
+              {avisos.length > 0 && (
+                <ul aria-label={t('fiscalProfile.emissao.avisos', 'Avisos')} className="space-y-2">
+                  {avisos.map((aviso) => (
+                    <li key={aviso} className="flex items-start gap-2 rounded-xl border border-amber-900/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-300">
+                      <FiAlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> <span>{aviso}</span>
+                    </li>
+                  ))}
                 </ul>
               )}
               {view.emissao.pendingExternalValidation.length > 0 && (
