@@ -104,9 +104,10 @@
  *       summary: Amount due and due date of an IBS or CBS assessment (IBS-CBS-2027 PR-5, item 22)
  *       description: >-
  *         saldoARecolherCents = saldoCents − split extinto (SPLIT_EXTINCAO_n; Decreto 12.955 art. 44 § 3º), nunca negativo
- *         (≤ 0 ⇒ 0 com aviso SALDO_CREDOR ou SPLIT_EXCEDENTE). vencimento pela linha IBS_CBS/<tributo>/VENCIMENTO: CBS =
- *         último dia útil do mês seguinte (Decreto 12.955 art. 45; sábado, domingo e feriados do município da unidade);
- *         sem linha publicada (IBS, P-IBS-5) ⇒ null + aviso VENCIMENTO_NAO_PUBLICADO, não 400. Só leitura; a guia não é
+ *         (≤ 0 ⇒ 0 com aviso SALDO_CREDOR ou SPLIT_EXCEDENTE). vencimento pela linha IBS_CBS/<tributo>/VENCIMENTO: jan a
+ *         out/2027 pelo Ato Conjunto RFB/CGIBS 15/2026 (com aviso ESTIMATIVA quando há saldo estimado a recolher antes);
+ *         depois, último dia útil do mês seguinte (Decreto 12.955 e Res. CGIBS 6, art. 45; fim de semana, feriados do
+ *         município da unidade e dias sem expediente bancário). Sem linha publicada ⇒ null + aviso VENCIMENTO_NAO_PUBLICADO, não 400. Só leitura; a guia não é
  *         emitida (R5). 400 para SIMPLES/MEI.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]

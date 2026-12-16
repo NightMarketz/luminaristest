@@ -1,9 +1,9 @@
 import { createHash } from 'crypto';
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/accounting/models/dates';
-import type { TributoConsumo, VencimentoIbsCbs } from '../features/accounting/models/ibsCbsParams';
+import type { RegraVencimentoIbsCbs, TributoConsumo, VencimentoIbsCbs } from '../features/accounting/models/ibsCbsParams';
 import type { MemoriaLinha } from '../features/accounting/models/taxAssessmentCalc';
 import { fimDoMes } from '../features/accounting/models/taxAssessmentCalcAnual';
-import { isHoliday, weekdayOf, type Feriados } from '../features/packages/models/validity';
+import { naoEhDiaUtilFederal, type Feriados } from '../features/packages/models/validity';
 
 /**
  * IBS-CBS-2027 PR-5 (BRIEF `docs/accounting/BE-INCR-IBS-CBS-2027-brief.md` itens 22–23; ADR-INCR-IBS-CBS-2027 D6) — resumo do
@@ -14,12 +14,14 @@ import { isHoliday, weekdayOf, type Feriados } from '../features/packages/models
 
 /** Avisos do resumo (dono, 23/10). O texto vai depois do código: "CODIGO: mensagem". */
 export const AVISO_RESUMO_IBS_CBS = {
-  /** IBS: regulamento do CG-IBS não localizado (P-IBS-5) — linha `IBS_CBS/IBS/VENCIMENTO` em DRAFT. */
+  /** Sem linha `IBS_CBS/<tributo>/VENCIMENTO` publicada para a competência. */
   VENCIMENTO_NAO_PUBLICADO: 'VENCIMENTO_NAO_PUBLICADO',
   /** Linha `VENCIMENTO` publicada com regra que o código não lê (achado 2 do #861; dono 23/10: `null` + aviso, não 500). */
   VENCIMENTO_REGRA_DESCONHECIDA: 'VENCIMENTO_REGRA_DESCONHECIDA',
   /** A apuração foi substituída (SUPERSEDED): o saldo é da versão antiga (achado 3 do #861; dono 23/10: 200 + aviso). */
   APURACAO_SUBSTITUIDA: 'APURACAO_SUBSTITUIDA',
+  /** Ato Conjunto 15/2026 art. 4º: o período pede recolhimento do saldo estimado antes do vencimento. */
+  ESTIMATIVA: 'ESTIMATIVA',
   /** Unidade sem `codMun`: o último dia útil considera só os feriados nacionais. */
   VENCIMENTO_SEM_MUNICIPIO: 'VENCIMENTO_SEM_MUNICIPIO',
   /** saldo (débitos − créditos) < 0: nada a recolher, saldo credor do período. */
@@ -62,18 +64,62 @@ export interface ResumoIbsCbs {
   memoria: MemoriaLinha[];
 }
 
+const dataBr = (d: string): string => d.split('-').reverse().join('/');
+
 const SPLIT = /^SPLIT_EXTINCAO_\d+$/;
 
 /**
- * Decreto 12.955/2026 art. 45 (Planalto compilado, 23/10; dossiê verif-2026-10-23-ibs-cbs-vencimento [D02]): o último dia útil
- * do mês seguinte ao da competência. Não útil = sábado, domingo e feriado nacional, estadual ou municipal (parágrafo único;
- * tabelas `FERIADO_NACIONAL`/`FERIADO_LOCAL`, a mesma regra de `isHoliday` dos pacotes).
+ * Dia útil do art. 45 p.ú. (Decreto 12.955/2026, redação do Decreto 13.194/2026; Res. CGIBS 6/2026, redação da Res. 23/2026):
+ * fora fim de semana, feriado nacional, estadual ou municipal e dia sem expediente bancário (Carnaval, Sexta-feira da Paixão
+ * e Corpus Christi por `naoEhDiaUtilFederal`; o último dia útil do ano, sem atendimento ao público, Res. CMN 4.880/2020).
  */
+function diaUtilAte(dia: number, feriados: Feriados, codMun: string | null): number {
+  const recua = (n: number): number => {
+    let d = n;
+    while (naoEhDiaUtilFederal(d, feriados, codMun)) d -= 1;
+    return d;
+  };
+  const util = recua(dia);
+  const fimDoAno = recua(dayNumberFromDateOnly(`${dateOnlyFromDayNumber(util).slice(0, 4)}-12-31`));
+  return util === fimDoAno ? recua(util - 1) : util;
+}
+
+/** O mês `n` meses depois da competência, como [ano, mês]. */
+function mesDepois(ano: number, mes: number, n: number): [number, number] {
+  const total = ano * 12 + (mes - 1) + n;
+  return [Math.floor(total / 12), (total % 12) + 1];
+}
+
+function ultimoDiaUtilDoMes(ano: number, mes: number, feriados: Feriados, codMun: string | null): string {
+  return dateOnlyFromDayNumber(diaUtilAte(dayNumberFromDateOnly(fimDoMes(ano, mes)), feriados, codMun));
+}
+
+/** Regra geral do art. 45 caput: o último dia útil do mês seguinte ao da competência. */
 export function ultimoDiaUtilDoMesSeguinte(ano: number, mes: number, feriados: Feriados, codMun: string | null): string {
-  const [a, m] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
-  let dia = dayNumberFromDateOnly(fimDoMes(a, m));
-  while (weekdayOf(dia) === 0 || weekdayOf(dia) === 6 || isHoliday(dateOnlyFromDayNumber(dia), feriados, codMun)) dia -= 1;
-  return dateOnlyFromDayNumber(dia);
+  return ultimoDiaUtilDoMes(...mesDepois(ano, mes, 1), feriados, codMun);
+}
+
+/**
+ * Vencimento pela regra da linha. `estimativa` = até quando recolher o saldo estimado (Ato Conjunto 15/2026 art. 4º), só nas
+ * regras do art. 3º; `null` quando o período não tem estimativa.
+ */
+export function datasDeVencimento(
+  regra: RegraVencimentoIbsCbs, ano: number, mes: number, feriados: Feriados, codMun: string | null,
+): { vencimento: string; estimativa: string | null } {
+  const mesSeguinte = ultimoDiaUtilDoMesSeguinte(ano, mes, feriados, codMun);
+  const [a2, m2] = mesDepois(ano, mes, 2);
+  switch (regra) {
+    case 'ULTIMO_DIA_UTIL_MES_SEGUINTE':
+      return { vencimento: mesSeguinte, estimativa: null };
+    case 'ULTIMO_DIA_UTIL_ABRIL_2027':
+      return { vencimento: ultimoDiaUtilDoMes(2027, 4, feriados, codMun), estimativa: null };
+    case 'ULTIMO_DIA_UTIL_SEGUNDO_MES_SEGUINTE':
+      return { vencimento: ultimoDiaUtilDoMes(a2, m2, feriados, codMun), estimativa: mesSeguinte };
+    case 'DIA_15_SEGUNDO_MES_SEGUINTE': {
+      const dia15 = dayNumberFromDateOnly(`${a2}-${String(m2).padStart(2, '0')}-15`);
+      return { vencimento: dateOnlyFromDayNumber(diaUtilAte(dia15, feriados, codMun)), estimativa: mesSeguinte };
+    }
+  }
 }
 
 /**
@@ -96,11 +142,15 @@ export function resumoIbsCbs(e: EntradaResumoIbsCbs): ResumoIbsCbs {
   }
   let vencimento: string | null = null;
   if (!e.vencimento) {
-    avisos.push(`${AVISO_RESUMO_IBS_CBS.VENCIMENTO_NAO_PUBLICADO}: vencimento do ${a.tributo} ainda não publicado (regulamento do CG-IBS não localizado — P-IBS-5).`);
+    avisos.push(`${AVISO_RESUMO_IBS_CBS.VENCIMENTO_NAO_PUBLICADO}: vencimento do ${a.tributo} ainda não publicado para esta competência.`);
   } else if (e.vencimento.regra === null) {
     avisos.push(`${AVISO_RESUMO_IBS_CBS.VENCIMENTO_REGRA_DESCONHECIDA}: a linha ${e.vencimento.linhaId} (${a.tributo}/VENCIMENTO) tem regra desconhecida '${e.vencimento.valor}' — vencimento não calculado; corrija a linha no LEGAL-PARAMS.`);
   } else {
-    vencimento = ultimoDiaUtilDoMesSeguinte(a.anoCalendario, a.mes, e.feriados, e.codMun);
+    const datas = datasDeVencimento(e.vencimento.regra, a.anoCalendario, a.mes, e.feriados, e.codMun);
+    vencimento = datas.vencimento;
+    if (datas.estimativa !== null && liquido > 0n && !a.substituida) {
+      avisos.push(`${AVISO_RESUMO_IBS_CBS.ESTIMATIVA}: recolha o saldo estimado até ${dataBr(datas.estimativa)} e o restante até ${dataBr(datas.vencimento)}; quem paga o saldo inteiro até ${dataBr(datas.estimativa)} fica dispensado da estimativa (Ato Conjunto RFB/CGIBS 15/2026 arts. 3º e 4º). O saldo mostrado não desconta estimativa já paga.`);
+    }
     if (e.codMun === null) avisos.push(`${AVISO_RESUMO_IBS_CBS.VENCIMENTO_SEM_MUNICIPIO}: unidade sem município no perfil fiscal — o vencimento considera só os feriados nacionais.`);
   }
   if (a.avisoParametroLegal) avisos.push(`${AVISO_RESUMO_IBS_CBS.PARAMETRO_LEGAL}: ${a.avisoParametroLegal}`);
