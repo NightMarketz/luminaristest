@@ -79,26 +79,43 @@ export function useChatInstances({
     const [isRenamingInstance, setIsRenamingInstance] = useState<boolean>(false);
     const [renameInstanceError, setRenameInstanceError] = useState<string | null>(null);
 
+    // A busca em si: o estado só é atualizado quando a resposta chega (nunca de forma síncrona).
+    const loadInstances = useCallback((): Promise<void> => {
+        return ChatService.listInstances<ChatInstanceSummary>(chatType)
+            .then(
+                (list) => setAllChatInstances(list || []),
+                (error: unknown) => setLoadInstancesError(error instanceof Error ? error.message : 'Erro ao carregar chats.'),
+            )
+            .then(() => setIsLoadingInstances(false));
+    }, [chatType]);
+
+    // Chamada pelo código (nova conversa): marca "carregando" e limpa o erro antes de buscar.
     const fetchInstances = useCallback(async () => {
         setIsLoadingInstances(true);
         setLoadInstancesError(null);
-        try {
-            setAllChatInstances((await ChatService.listInstances<ChatInstanceSummary>(chatType)) || []);
-        } catch (error: unknown) {
-            setLoadInstancesError(error instanceof Error ? error.message : 'Erro ao carregar chats.');
-        }
-        setIsLoadingInstances(false);
-    }, [chatType]);
+        await loadInstances();
+    }, [loadInstances]);
+
+    // Nas buscas dos efeitos o "carregando" e o erro limpo são ajustados no render, quando a busca (chatType) ou a
+    // abertura do dropdown mudam; a primeira passada também marca, como o efeito de montagem fazia.
+    const [fetchKey, setFetchKey] = useState<{ open: boolean; load: typeof loadInstances } | null>(null);
+    if (fetchKey === null || fetchKey.load !== loadInstances || (isDropdownOpen && !fetchKey.open)) {
+        setFetchKey({ open: isDropdownOpen, load: loadInstances });
+        setIsLoadingInstances(true);
+        setLoadInstancesError(null);
+    } else if (fetchKey.open !== isDropdownOpen) {
+        setFetchKey({ open: isDropdownOpen, load: loadInstances });
+    }
 
     useEffect(() => {
         if (isDropdownOpen) {
-            fetchInstances();
+            loadInstances();
         }
-    }, [isDropdownOpen, fetchInstances]);
+    }, [isDropdownOpen, loadInstances]);
 
     useEffect(() => {
-        fetchInstances();
-    }, [fetchInstances]);
+        loadInstances();
+    }, [loadInstances]);
 
     // Save last active chat to cookie when it changes — the cookie belongs to the floating (GENERIC) chat.
     useEffect(() => {

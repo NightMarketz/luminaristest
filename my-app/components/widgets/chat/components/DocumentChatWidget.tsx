@@ -5,6 +5,7 @@ import { useChatInstance } from '../hooks/useChatInstance';
 import { useChatMessages } from '../hooks/useChatMessages';
 import { useChatInput } from '../hooks/useChatInput';
 import { useChatInstances } from '../../shared/hooks/useChatInstances';
+import { useProposalToConfirm } from '../../shared/hooks/useProposalToConfirm';
 
 // Importar subcomponentes
 import { ChatHeader } from './ChatHeader';
@@ -42,7 +43,6 @@ function DocumentChatWidget({
 
   const [unifiedError, setUnifiedError] = useState<string | null>(null);
   const [selectedDocuments, setSelectedDocuments] = useState<DocumentOption[]>([]);
-  const [proposalToConfirm, setProposalToConfirm] = useState<ChatProposal | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Refs para estabilizar callbacks
@@ -73,6 +73,9 @@ function DocumentChatWidget({
     onInstanceActivatedRef,
     onInstanceDeactivatedRef,
   });
+
+  // Resposta ACTION_PROPOSAL abre o modal de confirmação (mesmo fluxo do GenericChatWidget).
+  const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ChatProposal, (typeof messages)[number]>(messages);
 
   // Hook para gerenciar as instâncias de chat (dropdown)
   const {
@@ -116,20 +119,12 @@ function DocumentChatWidget({
     selectedDocumentIds: selectedDocuments.map(doc => doc.id),
   });
 
-  // Resposta ACTION_PROPOSAL abre o modal de confirmação (mesmo fluxo do GenericChatWidget).
-  useEffect(() => {
-    const lastMessage = messages[messages.length - 1];
-    if (lastMessage?.role === 'assistant' && lastMessage.type === 'ACTION_PROPOSAL' && lastMessage.proposal) {
-      setProposalToConfirm(lastMessage.proposal);
-    }
-  }, [messages]);
-
   const handleConfirmProposal = useCallback(async function confirmProposal() {
     if (!proposalToConfirm) return;
     const proposalId = proposalToConfirm.id;
     setProposalToConfirm(null);
     await handleSendMessage('', proposalId);
-  }, [proposalToConfirm, handleSendMessage]);
+  }, [proposalToConfirm, setProposalToConfirm, handleSendMessage]);
 
   // Hook para o campo de entrada de texto
   const {
@@ -145,11 +140,20 @@ function DocumentChatWidget({
 
 
 
-  // Efeito para unificar e limpar erros
+  // Unifica os erros: quando uma das fontes muda, o primeiro erro presente vira o exibido (ajuste no render, no lugar
+  // de um efeito com setState; a primeira passada também confere, como o efeito de montagem).
+  const errorSources = [errorInstance, sendMessageError, loadInstancesError, deleteInstanceError];
+  const [seenErrorSources, setSeenErrorSources] = useState<typeof errorSources | null>(null);
+  if (seenErrorSources === null || seenErrorSources.some((value, i) => value !== errorSources[i])) {
+    setSeenErrorSources(errorSources);
+    const error = errorInstance || sendMessageError || loadInstancesError || deleteInstanceError;
+    if (error) setUnifiedError(error);
+  }
+
+  // O erro some depois de 5 s (o timer reinicia quando alguma fonte muda, como antes).
   useEffect(() => {
     const error = errorInstance || sendMessageError || loadInstancesError || deleteInstanceError;
     if (error) {
-      setUnifiedError(error);
       const timer = setTimeout(() => setUnifiedError(null), 5000);
       return () => clearTimeout(timer);
     }
