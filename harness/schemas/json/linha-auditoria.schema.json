@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "versao": {
+      "type": "number",
+      "const": 1
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ator": {
+      "type": "string",
+      "enum": [
+        "motor",
+        "hook",
+        "dono"
+      ]
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "transicao",
+        "acao"
+      ]
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "de": {
+      "type": "string",
+      "enum": [
+        "INTAKE",
+        "SPEC_LOCKED",
+        "PLAN_APPROVED",
+        "BUILDING",
+        "STATIC_GATES",
+        "RED_TEAM",
+        "MERGE_QUEUE",
+        "E2E_LOCAL",
+        "EVIDENCE_READY",
+        "HUMAN_SIGNOFF",
+        "DONE",
+        "BLOCKED_AMBIGUITY",
+        "CIRCUIT_BREAKER_TRIPPED",
+        "FAST_TRACK_HOTFIX",
+        "CANCELLED"
+      ]
+    },
+    "para": {
+      "type": "string",
+      "enum": [
+        "INTAKE",
+        "SPEC_LOCKED",
+        "PLAN_APPROVED",
+        "BUILDING",
+        "STATIC_GATES",
+        "RED_TEAM",
+        "MERGE_QUEUE",
+        "E2E_LOCAL",
+        "EVIDENCE_READY",
+        "HUMAN_SIGNOFF",
+        "DONE",
+        "BLOCKED_AMBIGUITY",
+        "CIRCUIT_BREAKER_TRIPPED",
+        "FAST_TRACK_HOTFIX",
+        "CANCELLED"
+      ]
+    },
+    "evento": {
+      "type": "string",
+      "enum": [
+        "spec_entregue",
+        "incidente_critico",
+        "plano_aprovado",
+        "despacho",
+        "saida_lida",
+        "ci_verde",
+        "ci_vermelho",
+        "revisao_pass",
+        "revisao_reprova",
+        "merge_observado",
+        "e2e_ok",
+        "pacote_pronto",
+        "assinado",
+        "ambiguidade",
+        "limite",
+        "e2e_falhou",
+        "pr_fechado",
+        "assinatura_recusada",
+        "dono_libera",
+        "dono_cancela"
+      ]
+    },
+    "ferramenta": {
+      "type": "string"
+    },
+    "arquivos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "comando": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "exit": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "custo": {
+      "type": "object",
+      "properties": {
+        "tokens": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "tokens"
+      ]
+    }
+  },
+  "required": [
+    "versao",
+    "ts",
+    "ator",
+    "tipo"
+  ]
+}
