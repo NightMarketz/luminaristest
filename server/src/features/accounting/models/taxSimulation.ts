@@ -379,8 +379,8 @@ export function simularRegimeAno(e: EntradaRegime): SimulacaoAnoCalc {
       const provisoria = e.tabelaCbsProvisoria.some((l) => l.vigenteDesde <= data && (l.vigenteAte === null || data <= l.vigenteAte));
       avisos.push(
         provisoria
-          ? 'CBS de 2027: linha oficial DRAFT (alíquota de referência não publicada — LC 214 art. 349 I); usada a taxa PROVISÓRIA da plataforma'
-          : 'CBS de 2027: linha oficial DRAFT (alíquota de referência não publicada — LC 214 art. 349 I) e sem taxa provisória — CBS fora da carga do Presumido e do Real',
+          ? 'CBS: sem linha oficial publicada no ano (alíquota de referência não publicada — LC 214 art. 349 I); usada a taxa PROVISÓRIA da plataforma'
+          : 'CBS: sem linha oficial publicada no ano (alíquota de referência não publicada — LC 214 art. 349 I) e sem taxa provisória — CBS fora da carga do Presumido e do Real',
       );
     }
     avisos.push('CBS/IBS fora do Simples sobre a receita bruta, sem créditos das aquisições (LC 214 art. 47) — a carga está superestimada');

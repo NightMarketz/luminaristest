@@ -79,20 +79,19 @@ describe('item 32 — IBS_CBS_REDUCAO_NBS e a carga de 2027 do serviço', () => 
     expect(reducaoNbsVigente('123011100', '2026-12-31', linhas)).toBeNull();
   });
 
-  it('CBS de 2027 ainda DRAFT na semente ⇒ cargaBp null com aviso (a linha DRAFT gera aviso, nunca número)', () => {
-    const c = cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'TERAPEUTICA' }, '2027-01-01', fotografiaSemente());
+  it('sem linha publicada da CBS na data (2028) ⇒ cargaBp null com aviso, nunca número', () => {
+    const c = cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'TERAPEUTICA' }, '2028-01-01', fotografiaSemente());
     expect(c).toMatchObject({ cargaBp: null, nbsSaude: true, reducaoBp: 6000 });
     expect(c.avisos.join(' ')).toContain('LC 214 art. 349 I');
   });
 
-  it('com a CBS publicada: redução de 60 % só com NBS de saúde E finalidade ≠ ESTETICA (F-EF-8/11 a; I-17: null ⇒ ESTETICA)', () => {
-    const cbs: LinhaLegal = { id: 'cbs-2027-pub', tabela: 'IBS_CBS', chave: 'CBS', discriminador: 'ALIQUOTA', valorInt: 870, valorTexto: null, valorJson: null, fonte: 'teste', vigenteDesde: '2027-01-01', vigenteAte: null, status: 'PUBLISHED', supersedesId: null };
-    const linhas = [...fotografiaSemente(), cbs];
-    // cheia = 870 + 5 + 5 = 880 bp; com a redução: 880 × 40 % = 352 bp
-    expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'TERAPEUTICA' }, '2027-02-01', linhas)).toMatchObject({ cheiaBp: 880, cargaBp: 352, reducaoBp: 6000 });
-    expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'ESTETICA' }, '2027-02-01', linhas)).toMatchObject({ cargaBp: 880, reducaoBp: 0, nbsSaude: true });
-    expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: null }, '2027-02-01', linhas)).toMatchObject({ cargaBp: 880, reducaoBp: 0 });
-    expect(cargaIbsCbsDoServico({ cNBS: '126021000', finalidade: 'BELEZA' }, '2027-02-01', linhas)).toMatchObject({ cargaBp: 880, nbsSaude: false });
+  it('com a CBS de 2027 publicada (Res. SF 61/2026): redução de 60 % só com NBS de saúde E finalidade ≠ ESTETICA (F-EF-8/11 a; I-17: null ⇒ ESTETICA)', () => {
+    const linhas = fotografiaSemente();
+    // cheia = 1040 + 5 + 5 = 1050 bp; com a redução: 1050 × 40 % = 420 bp
+    expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'TERAPEUTICA' }, '2027-02-01', linhas)).toMatchObject({ cheiaBp: 1050, cargaBp: 420, reducaoBp: 6000 });
+    expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'ESTETICA' }, '2027-02-01', linhas)).toMatchObject({ cargaBp: 1050, reducaoBp: 0, nbsSaude: true });
+    expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: null }, '2027-02-01', linhas)).toMatchObject({ cargaBp: 1050, reducaoBp: 0 });
+    expect(cargaIbsCbsDoServico({ cNBS: '126021000', finalidade: 'BELEZA' }, '2027-02-01', linhas)).toMatchObject({ cargaBp: 1050, nbsSaude: false });
     expect(cargaIbsCbsDoServico({ cNBS: '123012100', finalidade: 'TERAPEUTICA' }, '2026-06-01', linhas).cargaBp).toBeNull();
   });
 });

@@ -85,8 +85,8 @@ describe('IBS-CBS-2027 PR-2 — apuração mensal de IBS/CBS', () => {
 
     const cbs = await preview(dono, { tributo: 'CBS' });
     expect(cbs.body.data).toMatchObject({ debitosCents: '8700', documentosSemGrupo: 1 });
-    // CBS 2027 sem linha publicada (DRAFT): a conferência é pulada com aviso, o débito sai do documento (F-IBS-11 a).
-    expect(cbs.body.data.memoria.map((l: Linha) => l.codigo)).toContain('CONFERENCIA_SEM_ALIQUOTA');
+    // CBS 2027 publicada (Res. SF 61/2026): a conferência não é mais pulada por falta de alíquota.
+    expect(cbs.body.data.memoria.map((l: Linha) => l.codigo)).not.toContain('CONFERENCIA_SEM_ALIQUOTA');
     expect(await prisma.consumptionTaxAssessment.count({ where: { userId: dono.id } })).toBe(0);
   });
 

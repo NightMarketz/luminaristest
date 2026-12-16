@@ -216,11 +216,18 @@ describe('item 16 — simulador de regime (F-EF-7 a; decisão 3)', () => {
     expect(sem.melhor).toBe('SIMPLES');
   });
 
-  it('2027 (decisão 4): sem PIS/COFINS; IBS 0,05% + 0,05% sobre a receita; CBS DRAFT ⇒ aviso e fora da carga', () => {
+  it('2027 (decisão 4): sem PIS/COFINS; IBS 0,05% + 0,05% e CBS 10,4% (Res. SF 61/2026) sobre a receita', () => {
     const p = simularRegimeAno(entradaRegime(2027));
     const pres = p.cenarios.find((x) => x.regime === 'PRESUMIDO')!;
-    expect([pres.componentes.pis, pres.componentes.cofins, pres.componentes.cbs, pres.componentes.ibs]).toEqual([0n, 0n, 0n, 60_000n]);
-    expect(p.avisos.join(' | ')).toMatch(/CBS de 2027: linha oficial DRAFT/);
+    expect([pres.componentes.pis, pres.componentes.cofins, pres.componentes.cbs, pres.componentes.ibs]).toEqual([0n, 0n, 6_240_000n, 60_000n]);
+    expect(p.avisos.join(' | ')).not.toMatch(/sem linha oficial publicada/);
+  });
+
+  it('CBS sem linha oficial no ano ⇒ aviso e fora da carga', () => {
+    const e = entradaRegime(2027);
+    const p = simularRegimeAno({ ...e, tabelaIbsCbs: e.tabelaIbsCbs.filter((l) => !(l.tributo === 'CBS' && l.vigenteDesde === '2027-01-01')) });
+    expect(p.cenarios.find((x) => x.regime === 'PRESUMIDO')!.componentes.cbs).toBe(0n);
+    expect(p.avisos.join(' | ')).toMatch(/CBS: sem linha oficial publicada no ano/);
   });
 });
 
