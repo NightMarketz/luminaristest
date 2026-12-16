@@ -190,8 +190,12 @@ export interface NotaParaRegrasIbsCbs {
   total: { ISTot?: { vIS: string }; IBSCBSTot?: NfeIbsCbsTot };
 }
 
-/** UB12-10, Obs. 1–3 (e BRIEF item 20): a partir de quando o grupo IBSCBS é exigido, por CRT e ambiente. */
-export const IBSCBS_EXIGIDO_DESDE = { crt3Homologacao: '2026-07-01', crt3Producao: '2026-08-03', simples: '2027-01-04' } as const;
+/**
+ * UB12-10 (e BRIEF item 20): a partir de quando o grupo IBSCBS é exigido, por CRT e ambiente. `simples` é a data da OBRIGAÇÃO
+ * (Ato Conjunto RFB/CGIBS 4/2026 art. 1º § 1º II, red. Ato 7/2026), não a da rejeição: a NT 2025.002 tirou a data 04/01/2027
+ * na v1.53 e, na v1.61 (09/12/2026), a 1115 não tem data de produção para nenhum CRT.
+ */
+export const IBSCBS_EXIGIDO_DESDE = { crt3Homologacao: '2026-07-01', crt3Producao: '2026-08-03', simples: '2027-03-01' } as const;
 
 /** UB56-10 Exceção 3 / UB66a-20 — municípios da ZFM e das ALC (pares do mesmo grupo = mesma área incentivada). */
 const AREAS_INCENTIVADAS: readonly (readonly string[])[] = [
@@ -240,7 +244,7 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
   const ano = Number(ide.dhEmi.slice(0, 4));
   const competEmissao = ide.dhEmi.slice(0, 7);
 
-  // UB12-10 (rej. 1115): grupo IBSCBS exigido — CRT 3 desde 01/07 (homologação) e 03/08/2026 (produção); Simples desde 04/01/2027.
+  // UB12-10 (rej. 1115): grupo IBSCBS exigido — CRT 3 desde 01/07 (homologação) e 03/08/2026 (produção); Simples desde 01/03/2027 (Ato Conjunto 7/2026).
   const exigeIbsCbs =
     emit.CRT === 3
       ? data >= (ide.tpAmb === 2 ? IBSCBS_EXIGIDO_DESDE.crt3Homologacao : IBSCBS_EXIGIDO_DESDE.crt3Producao)
