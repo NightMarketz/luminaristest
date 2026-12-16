@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ZodType } from 'zod';
 import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
@@ -109,11 +109,10 @@ export function gravarEstado(raiz: string, tarefa: EstadoTarefa): void {
   prepararEstado(raiz, tarefa).publicar();
 }
 
-// --- trava (o desenho do scripts/heavy-slot.cjs: `wx` + PID) ---
+// --- trava (o desenho do scripts/heavy-slot.cjs: criação exclusiva + PID) ---
 
 const IDADE_MAXIMA_MS = 6 * 60 * 60_000; // PID reaproveitado pelo Windows
-const ESCREVENDO_MS = 2000;
-const RETOMADA_MS = 30_000;
+const ILEGIVEL_MS = 2000;
 
 interface Dono { pid: number; desde: number }
 
@@ -126,64 +125,83 @@ function vivo(pid: number): boolean {
   }
 }
 
-function lerTrava(caminho: string): Dono | null {
+/** `undefined` = não há trava ou não deu para ler; `null` = há, e o conteúdo é ilegível. */
+function lerTrava(caminho: string): Dono | null | undefined {
   try {
     return JSON.parse(readFileSync(caminho, 'utf8')) as Dono;
-  } catch {
-    return null; // sumiu ou ainda está sendo escrita
+  } catch (e) {
+    return e instanceof SyntaxError ? null : undefined;
   }
 }
 
-const idadeMs = (caminho: string): number => Date.now() - (statSync(caminho, { throwIfNoEntry: false })?.mtimeMs ?? 0);
+const venceu = (dono: Dono): boolean => Date.now() - dono.desde > IDADE_MAXIMA_MS;
 
+/** Trava ausente ou que não deu para ler não é órfã: quem a tratasse assim apagaria a de quem chegou no meio. */
 function orfa(caminho: string): boolean {
   const dono = lerTrava(caminho);
-  if (dono === null) return idadeMs(caminho) >= ESCREVENDO_MS;
-  return !vivo(dono.pid) || Date.now() - dono.desde > IDADE_MAXIMA_MS;
+  if (dono === undefined) return false;
+  if (dono === null) return Date.now() - (statSync(caminho, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) >= ILEGIVEL_MS;
+  return !vivo(dono.pid) || venceu(dono);
 }
 
-function criar(caminho: string): boolean {
+/** A trava já nasce com o dono escrito (`link` de um temporário, que falha se ela existir): nunca é vista vazia. */
+function criar(caminho: string): Dono | undefined {
+  const dono: Dono = { pid: process.pid, desde: Date.now() };
+  const temporario = `${caminho}.${process.pid}.tmp`;
   try {
-    writeFileSync(caminho, JSON.stringify({ pid: process.pid, desde: Date.now() } satisfies Dono), { flag: 'wx' });
-    return true;
+    writeFileSync(temporario, JSON.stringify(dono));
+    linkSync(temporario, caminho);
+    return dono;
   } catch (e) {
-    if (codigoDe(e) === 'EEXIST') return false;
+    if (codigoDe(e) === 'EEXIST') return undefined;
     throw infra(`não criei a trava ${caminho}: ${(e as Error).message}`);
+  } finally {
+    rmSync(temporario, { force: true });
   }
 }
 
-/** Só quem cria `<trava>.retomada` apaga uma trava órfã; assim dois retomadores não apagam a trava um do outro. */
-function retomar(caminho: string): boolean {
-  const vez = `${caminho}.retomada`;
-  if (!criar(vez)) {
-    if (idadeMs(vez) > RETOMADA_MS) rmSync(vez, { force: true }); // quem retomava morreu no meio; a próxima execução pega
-    return false;
-  }
+/** Só apaga a própria trava. Vencida, ela pode estar sendo retomada agora: fica para quem a retomar. */
+function soltar(caminho: string, dono: Dono): void {
+  const atual = lerTrava(caminho);
+  if (atual?.pid === dono.pid && atual.desde === dono.desde && !venceu(dono)) rmSync(caminho, { force: true });
+}
+
+/**
+ * Trava órfã só é apagada por quem tem `<trava>.retomada`, e depois de conferir de novo: até lá ninguém mais a tira do
+ * lugar. A `.retomada` é uma trava igual às outras: a de um processo morto também é retomada, e a de um vivo nunca.
+ */
+function retomar(caminho: string): Dono | undefined {
+  const soltarVez = ocupar(`${caminho}.retomada`);
   try {
-    if (!orfa(caminho)) return false;
+    if (!soltarVez || !orfa(caminho)) return undefined;
     rmSync(caminho, { force: true });
     return criar(caminho);
   } finally {
-    rmSync(vez, { force: true });
+    soltarVez?.();
   }
+}
+
+/** Pega a trava e devolve como soltá-la; `undefined` = é de outro. */
+function ocupar(caminho: string): (() => void) | undefined {
+  const dono = criar(caminho) ?? (orfa(caminho) ? retomar(caminho) : undefined);
+  return dono && (() => soltar(caminho, dono));
 }
 
 function pegar(raiz: string, id: string): () => void {
   const caminho = arquivoDaTrava(raiz, id);
   mkdirSync(dirname(caminho), { recursive: true });
-  if (!criar(caminho) && !(orfa(caminho) && retomar(caminho))) {
-    throw infra(`tarefa ${id} está travada por outra execução (PID ${lerTrava(caminho)?.pid ?? '?'})`);
-  }
-  return () => rmSync(caminho, { force: true });
+  const solta = ocupar(caminho);
+  if (!solta) throw infra(`tarefa ${id} está travada por outra execução (PID ${lerTrava(caminho)?.pid ?? '?'})`);
+  return solta;
 }
 
 /** Roda `fn` com a trava de cada tarefa, pegas em ordem de id. Trava ocupada: erro de infra (saída 1), nada é gravado. */
 export async function comTrava<T>(raiz: string, ids: readonly string[], fn: () => T | Promise<T>): Promise<T> {
-  const soltar: (() => void)[] = [];
+  const travas: (() => void)[] = [];
   try {
-    for (const id of [...new Set(ids)].sort()) soltar.push(pegar(raiz, id));
+    for (const id of [...new Set(ids)].sort()) travas.push(pegar(raiz, id));
     return await fn();
   } finally {
-    for (const s of soltar) s();
+    for (const solta of travas) solta();
   }
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, readdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join, resolve } from 'node:path';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   arquivoDaTrava, arquivoDoEstado, comTrava, gravarEstado, lerEstado, listarEstados, prepararEstado, raizDoHarness,
@@ -17,6 +18,9 @@ const tarefa: EstadoTarefa = {
 };
 const harness = fileURLToPath(new URL('..', import.meta.url));
 const fixture = ['--import', 'tsx', join(harness, '__tests__', 'fixtures', 'segurar-trava.ts')];
+const DE_OUTRO = JSON.stringify({ pid: process.ppid, desde: Date.now() });
+const DE_MORTO = JSON.stringify({ pid: spawnSync(process.execPath, ['-e', '']).pid, desde: Date.now() });
+const HORA_ATRAS = new Date(Date.now() - 3_600_000);
 const codigo = (n: number) => (e: unknown) => e instanceof ErroDoMotor && e.codigo === n;
 
 test('o estado mora em <git-common-dir>/harness; a variável troca o lugar', () => {
@@ -50,10 +54,12 @@ test('task_id fora do padrão não vira caminho', () => {
   assert.throws(() => arquivoDoEstado(pastaNova(), '../fora'), codigo(2));
 });
 
-test('a trava é solta ao fim, inclusive quando o trabalho falha', async () => {
+test('a trava é solta ao fim, inclusive quando o trabalho falha; a de outro não é apagada', async () => {
   const raiz = pastaNova();
   await assert.rejects(comTrava(raiz, ['HARNESS'], () => { throw new Error('caiu'); }), /caiu/);
   assert.equal(existsSync(arquivoDaTrava(raiz, 'HARNESS')), false);
+  await comTrava(raiz, ['HARNESS'], () => writeFileSync(arquivoDaTrava(raiz, 'HARNESS'), DE_OUTRO));
+  assert.equal(readFileSync(arquivoDaTrava(raiz, 'HARNESS'), 'utf8'), DE_OUTRO);
 });
 
 test('várias tarefas: uma ocupada impede todas e nenhuma trava sobra', async () => {
@@ -67,11 +73,10 @@ test('várias tarefas: uma ocupada impede todas e nenhuma trava sobra', async ()
 
 for (const orfa of [false, true]) {
   test(`corrida de dois processos por uma trava ${orfa ? 'órfã' : 'livre'}: sempre um só ganhador (10 largadas)`, async () => {
-    const morto = spawnSync(process.execPath, ['-e', '']).pid;
     for (let vez = 0; vez < 10; vez++) {
       const raiz = pastaNova();
       gravarEstado(raiz, tarefa);
-      if (orfa) writeFileSync(arquivoDaTrava(raiz, 'HARNESS'), JSON.stringify({ pid: morto, desde: Date.now() }));
+      if (orfa) writeFileSync(arquivoDaTrava(raiz, 'HARNESS'), DE_MORTO);
       const largada = join(raiz, 'largada');
       const filhos = ['A', 'B'].map((nome) => spawn(process.execPath, [...fixture, raiz, 'HARNESS', nome, largada], { cwd: harness }));
       const disse = (texto: string) => Promise.all(filhos.map((f) => new Promise<string>((fim) => {
@@ -108,13 +113,54 @@ test('trava de processo vivo não é roubada, nem vazia recém-criada; vazia vel
   const trava = (conteudo: string) => escrever(raiz, 'estado/HARNESS.lock', conteudo);
   const viva = (horas: number) => trava(JSON.stringify({ pid: process.ppid, desde: Date.now() - horas * 3_600_000 }));
   const pegar = () => comTrava(raiz, ['HARNESS'], () => 1);
-  for (const ocupar of [() => viva(5.9), () => trava('')]) {
-    ocupar();
-    await assert.rejects(pegar(), codigo(1));
-  }
-  const antes = new Date(Date.now() - 60_000);
-  utimesSync(arquivoDaTrava(raiz, 'HARNESS'), antes, antes);
+  for (const ocupar of [() => viva(5.9), () => trava('')]) { ocupar(); await assert.rejects(pegar(), codigo(1)); }
+  utimesSync(arquivoDaTrava(raiz, 'HARNESS'), HORA_ATRAS, HORA_ATRAS);
   assert.equal(await pegar(), 1);
   viva(6.1);
   assert.equal(await pegar(), 1);
+});
+
+/** Roda `outro` uma vez, logo antes de a trava chamar `funcao` num caminho com esse fim: a ordem dos passos fica fixa. */
+function antesDe(funcao: 'readFileSync' | 'rmSync' | 'writeFileSync', alvo: RegExp, outro: () => void): void {
+  const original = fs[funcao] as (...args: unknown[]) => unknown;
+  let feito = false;
+  mock.method(fs, funcao, (...args: unknown[]) => {
+    if (!feito && alvo.test(String(args[0]))) { feito = true; outro(); }
+    return original(...args);
+  });
+  syncBuiltinESMExports();
+}
+
+/** `preparar` monta a disputa; a execução daqui tem de recusar e deixar `sobra` na trava. */
+async function recusa(preparar: (trava: string) => void, sobra: string | undefined): Promise<void> {
+  const raiz = pastaNova();
+  const trava = escrever(raiz, 'estado/HARNESS.lock', DE_OUTRO);
+  preparar(trava);
+  await assert.rejects(comTrava(raiz, ['HARNESS'], () => assert.fail('entrou junto com o dono')), codigo(1)).finally(() => {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  assert.equal(existsSync(trava) ? readFileSync(trava, 'utf8') : undefined, sobra);
+}
+
+test('dono vivo solta no meio da disputa e um terceiro entra: a trava do terceiro não é apagada', () => recusa((trava) => {
+  antesDe('readFileSync', /\.lock$/, () => unlinkSync(trava)); // o dono solta depois de a criação daqui falhar
+  antesDe('rmSync', /\.lock$/, () => writeFileSync(trava, DE_OUTRO, { flag: 'wx' })); // o terceiro entra antes de apagar
+}, undefined));
+
+test('outro retoma a trava órfã antes da vez daqui: a segunda conferência vê o dono novo e recusa', () => recusa((trava) => {
+  writeFileSync(trava, DE_MORTO);
+  antesDe('writeFileSync', /\.retomada/, () => writeFileSync(trava, DE_OUTRO));
+}, DE_OUTRO));
+
+test('a vez de retomar segue a mesma regra: de processo vivo não é roubada, de morto é retomada', async () => {
+  await recusa((trava) => {
+    writeFileSync(trava, DE_MORTO);
+    writeFileSync(`${trava}.retomada`, DE_OUTRO);
+    utimesSync(`${trava}.retomada`, HORA_ATRAS, HORA_ATRAS);
+  }, DE_MORTO);
+  const raiz = pastaNova();
+  for (const nome of ['', '.retomada']) escrever(raiz, `estado/HARNESS.lock${nome}`, DE_MORTO);
+  assert.equal(await comTrava(raiz, ['HARNESS'], () => 1), 1);
+  assert.deepEqual(readdirSync(join(raiz, 'estado')), []);
 });
