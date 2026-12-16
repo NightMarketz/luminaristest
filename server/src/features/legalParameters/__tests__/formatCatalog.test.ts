@@ -3,7 +3,7 @@
  * uma registração por tabela, com o dono do §5 (F-F3-2 a: as cinco compartilhadas são da contabilidade); e as seis tabelas
  * que caíam no fallback do serviço agora têm registração explícita, com o envelope único de mensagem (F-F3-7 a).
  */
-import { LEGAL_PARAMS_SEED_FILE, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAL_PARAMS_SEED_FILE, SIMPLES_SEED_FILE_RECEITAS_ANTERIORES, legalParamsSeedRows } from '@test/helpers/legalParams';
 import { LEGAL_PARAMETER_FORMATS } from '../../../lib/factory';
 import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../../accounting/paises/br/legalParameters';
 import { DP_BR_LEGAL_PARAMETER_FORMATS } from '../../dp/paises/br/legalParameters';
@@ -70,5 +70,23 @@ describe('fallback do PR-1 vira registração explícita (item 4)', () => {
     expect(registry.endRequiredError({ tabela: 'ISS_LIMITE', chave: 'ALIQUOTA_MIN_BP', vigenteAte: null })).toBeNull();
     const comFim = LEGAL_PARAMETER_FORMATS.filter((r) => r.endRequired).map((r) => r.table).sort();
     expect(comFim).toEqual(['ISS_LIMITE', 'PIS_COFINS']);
+  });
+});
+
+describe('entregas[] da OBRIGACAO_REGIME (critério de aceite 2; #1450)', () => {
+  // A linha real da semente do #1450; cada caso muda só a primeira entrega.
+  const [semente] = legalParamsSeedRows(SIMPLES_SEED_FILE_RECEITAS_ANTERIORES);
+  const comCompetencias = (competenciaDe: string, competenciaAte: string): LinhaParaFormato => {
+    const json = JSON.parse(semente.valorJson ?? '') as { entregas: Record<string, string>[] };
+    const [primeira, ...demais] = json.entregas;
+    return { tabela: semente.tabela, chave: semente.chave, discriminador: semente.discriminador, valorJson: { ...json, entregas: [{ ...primeira, competenciaDe, competenciaAte }, ...demais] } };
+  };
+
+  it('competenciaDe posterior a competenciaAte é recusada com a mensagem do formatoLinha; anterior ou igual passa', () => {
+    expect(registry.formatError(comCompetencias('2025-12', '2026-11'))).toBeNull();
+    expect(registry.formatError(comCompetencias('2026-11', '2026-11'))).toBeNull();
+    expect(registry.formatError(comCompetencias('2026-12', '2026-11'))).toBe(
+      'OBRIGACAO_REGIME/RECEITAS_ANTERIORES_OPCAO: valorJson = { statusBase, condicoes[], perguntaBase?, inativa, entregas? }.',
+    );
   });
 });
