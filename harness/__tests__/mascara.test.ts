@@ -22,7 +22,7 @@ const CRU = 'Ana 529.982.247-25, 11222333000181, ana@exemplo.com, (11) 98765-432
 const LIMPO = 'Ana [CPF], [CNPJ], [e-mail], [telefone]';
 const DADO = /529\.982|11222333|ana@exemplo|98765-4321/;
 /** O que o motor, a caixa ou uma pessoa relê depois: nada disto pode mudar. */
-const IDS = 'PR #1653, L-20261124-193622-4901, 920c2e385, 1ca526c6622dc46fbbfbf12875bcbc6178e571bd, release-20261216-1530, '
+const IDS = 'PR #1653, L-20261124-193622-4901, 920c2e385, L-20261121-220641-5322, 1ca526c6622dc46fbbfbf12875bcbc6178e571bd, release-20261216-1530, '
   + `2026-12-16T15:00:00.000Z, 16/12/2026, B-3b, ${'1234567890'.repeat(6)}abcd`;
 
 /** Todo arquivo de `pasta`, num texto só. */
@@ -40,6 +40,15 @@ test('trilha: frase e motivo saem mascarados, e os ids citados neles ficam', () 
   assert.equal(campoDoComando(linha, 'frase'), `${LIMPO}; ${IDS}`);
   assert.equal(campoDoComando(linha, 'motivo'), LIMPO);
   assert.doesNotMatch(noDisco(raiz), DADO);
+});
+
+test('trilha: documento colado em "nº", CPF com barra e dados unidos por ponto não ficam no arquivo', () => {
+  const raiz = pastaNova();
+  const frase = `CPF nº529.982.247-25, CNPJ nº11.222.333/0001-81, tel nº11987654321, 529.982.247/25, 11987654321.11912345678; ${IDS}`;
+  gravarComTrilha(raiz, tarefa({ estado: 'CANCELLED' }), doDono({ frase }));
+  assert.equal(campoDoComando(lerTrilha(raiz)[0], 'frase'),
+    `CPF nº[CPF], CNPJ nº[CNPJ], tel nº[telefone], [CPF], [telefone].[telefone]; ${IDS}`);
+  assert.doesNotMatch(noDisco(raiz), /529\.982|11\.222|11987654321|11912345678/);
 });
 
 test('trilha: a linha que espera dentro do estado também está mascarada, e entra na trilha uma vez só', () => {

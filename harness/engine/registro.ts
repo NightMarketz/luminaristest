@@ -29,7 +29,7 @@ const semDadoPessoal = (texto: string | undefined): string | undefined => texto 
 
 /**
  * O que a trilha guarda de cada chamada, além do evento: quem chamou e o que citou. A frase e o motivo são texto livre e
- * vão mascarados (J3), antes do corte; os outros campos são identificadores que o motor relê, e vão como vieram.
+ * vão mascarados (J3), antes de medir o limite; os outros campos são identificadores que o motor relê, e vão como vieram.
  */
 function comandoDe({ rotina, sessao, frase, motivo, release }: EmCurso['opcoes'], marca?: Marca): string | undefined {
   const texto = canonico({ rotina, sessao, frase: semDadoPessoal(frase), motivo: semDadoPessoal(motivo), release, ...marca });
