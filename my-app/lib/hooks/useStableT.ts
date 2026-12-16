@@ -1,5 +1,5 @@
-import { useRef } from 'react';
 import { useTranslation } from 'next-i18next';
+import { useLatestRef } from './useLatestRef';
 
 /**
  * `useTranslation(ns)` + um handle ESTÁVEL do mesmo `t`.
@@ -44,10 +44,9 @@ import { useTranslation } from 'next-i18next';
  */
 export function useStableT(ns: string | string[]) {
   const { t } = useTranslation(ns);
-  // Atribuição no corpo do render (não num efeito) de propósito: o callback tem de
-  // enxergar o `t` DESTE render — um efeito atualizaria tarde demais. É a leitura
-  // que muda, nunca a identidade do ref.
-  const tRef = useRef(t);
-  tRef.current = t;
+  // Gravado em layout effect (`useLatestRef`): todo callback chamado de evento, `await` ou `useEffect`
+  // enxerga o `t` DESTE render, porque layout effect roda antes de qualquer effect passivo. Quem lê durante
+  // o render, ou num layout effect de filho, deve usar o `t` direto. Hoje ninguém lê de outro jeito.
+  const tRef = useLatestRef(t);
   return { t, tRef };
 }
