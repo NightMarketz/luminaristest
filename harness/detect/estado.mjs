@@ -17,7 +17,7 @@ import { basename, dirname, join } from 'node:path';
 export const VERSAO_LIDA = 1;
 export const CAMPOS_DO_ESTADO = [
   'versao', 'task_id', 'tipo', 'estado', 'spec_id', 'spec_hash', 'autorizacao', 'attempt', 'rodada_revisao', 'pr',
-  'head_sha', 'release', 'saidas', 'atualizado_em',
+  'head_sha', 'release', 'saidas', 'atualizado_em', 'linha_pendente',
 ];
 
 const CITADAS = 5;

@@ -9,7 +9,7 @@ import { assinado, assinarRelease } from '../engine/assinatura.ts';
 import { type Contexto, lerLimites, type Opcoes } from '../engine/contexto.ts';
 import { ErroDoMotor } from '../engine/erros.ts';
 import { avaliar } from '../engine/maquina.ts';
-import { gravarComTrilha, linhaDaTrilha } from '../engine/registro.ts';
+import { acertarTrilha, gravarComTrilha, linhaDaTrilha } from '../engine/registro.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { hashDoManifestoDeRelease } from '../schemas/manifesto-release.ts';
 import { canonico, hashDoManifesto } from '../schemas/manifesto.ts';
@@ -57,7 +57,7 @@ function cenario(ids: readonly string[] = [NO, IRMA]) {
   const assinar = (id = NO, opcoes: Opcoes = {}) => assinarRelease(amb, id, { release: TAG, ...opcoes }, limites);
   /** Sem `--release`, na ordem em que a `transicao` (B-3b) vai chamar. */
   const assinarSo = (opcoes: Opcoes = {}): void => {
-    const ctx: Contexto = { amb, tarefa: estado() as EstadoTarefa, evento: 'assinado', opcoes };
+    const ctx: Contexto = { amb, tarefa: acertarTrilha(amb.raiz, NO) as EstadoTarefa, evento: 'assinado', opcoes };
     const { fatos, marca } = assinado(ctx);
     const v = avaliar(ctx.tarefa, 'assinado', { ...fatos, limites });
     if (!v.ok) throw new ErroDoMotor(v.saida, v.motivo);
@@ -80,12 +80,22 @@ function cenario(ids: readonly string[] = [NO, IRMA]) {
   return { amb, estado, semear, manifesto, publicar, assinar, assinarSo, gravado, recusa, assinadas };
 }
 
-/** O `rename` do estado desta tarefa falha, como se o processo parasse ali. */
-function renameFalha(id: string): void {
+const discoCheio = () => Object.assign(new Error('ENOSPC: disco cheio'), { code: 'ENOSPC' });
+/** O `rename` do estado desta tarefa falha na `vez`-ésima vez: 1 = gravar a transição, 2 = tirar a linha já escrita. */
+function renameFalha(id: string, vez = 1): void {
   const original = fs.renameSync;
+  let chamadas = 0;
   mock.method(fs, 'renameSync', (de: string, para: string) => {
-    if (para.endsWith(`${id}.json`)) throw Object.assign(new Error('ENOSPC: disco cheio'), { code: 'ENOSPC' });
+    if (para.endsWith(`${id}.json`) && ++chamadas === vez) throw discoCheio();
     original(de, para);
+  });
+  syncBuiltinESMExports();
+}
+function trilhaFalha(id: string): void {
+  const original = fs.appendFileSync;
+  mock.method(fs, 'appendFileSync', (arquivo: string, texto: Buffer) => {
+    if (texto.includes(`"${id}"`)) throw discoCheio();
+    original(arquivo, texto);
   });
   syncBuiltinESMExports();
 }
@@ -101,7 +111,7 @@ test('o release leva todas as tarefas a DONE, com uma linha de trilha cada; repe
   ]);
 
   const antes = c.gravado();
-  for (const id of [NO, IRMA]) assert.match(await c.assinar(id), /^repetido: .*nada gravado$/);
+  for (const id of [NO, IRMA]) assert.match(await c.assinar(id), /^repetido: .*nenhuma transição nova$/);
   assert.deepEqual(c.gravado(), antes);
 });
 
@@ -168,20 +178,45 @@ test('tarefa do release travada por outra execução: saída 1, nada gravado', a
   assert.equal(fs.existsSync(arquivoDaTrava(c.amb.raiz, NO)), false);
 });
 
-test('parou no meio: repetir termina só as que faltam, e a linha que ficou sem estado se repete (dc0d)', async () => {
+test('parou no meio, em qualquer ponto: repetir termina as que faltam, com uma linha por tarefa', async () => {
   const ids = ['NO-A', 'NO-B', 'NO-C'];
-  const c = cenario(ids);
-  renameFalha('NO-B');
-  await assert.rejects(c.assinar('NO-A'), (e) => e instanceof ErroDoMotor && e.codigo === 1).finally(livrar);
-  assert.deepEqual(ids.map((id) => c.estado(id)?.estado), ['DONE', 'HUMAN_SIGNOFF', 'HUMAN_SIGNOFF']);
-  assert.deepEqual(c.assinadas().map((l) => l.task_id), ['NO-A', 'NO-B']);
-  const primeira = readFileSync(arquivoDoEstado(c.amb.raiz, 'NO-A'), 'utf8');
+  for (const [nome, quebrar, gravadas] of [
+    ['estado de B', () => renameFalha('NO-B'), 1],
+    ['trilha de B', () => trilhaFalha('NO-B'), 2],
+    ['limpeza de B', () => renameFalha('NO-B', 2), 2],
+    ['trilha de C', () => trilhaFalha('NO-C'), 3],
+  ] as const) {
+    const c = cenario(ids);
+    quebrar();
+    await assert.rejects(c.assinar('NO-A'), (e) => e instanceof ErroDoMotor && e.codigo === 1, nome).finally(livrar);
+    assert.deepEqual(ids.map((id) => c.estado(id)?.estado), ids.map((_, i) => (i < gravadas ? 'DONE' : 'HUMAN_SIGNOFF')), nome);
+    const primeira = readFileSync(arquivoDoEstado(c.amb.raiz, 'NO-A'), 'utf8');
 
-  assert.equal(await c.assinar('NO-A'), `release ${TAG}: NO-B, NO-C -> DONE`);
-  assert.deepEqual(ids.map((id) => c.estado(id)?.estado), ['DONE', 'DONE', 'DONE']);
-  assert.equal(readFileSync(arquivoDoEstado(c.amb.raiz, 'NO-A'), 'utf8'), primeira);
-  assert.deepEqual(c.assinadas().map((l) => l.task_id), ['NO-A', 'NO-B', 'NO-B', 'NO-C']);
-  assert.match(await c.assinar('NO-C'), /^repetido/);
+    const faltam = ids.slice(gravadas).join(', ');
+    assert.match(await c.assinar('NO-A'), faltam ? new RegExp(`: ${faltam} -> DONE$`) : /^repetido: .*nenhuma transição nova$/, nome);
+    assert.deepEqual(ids.map((id) => [c.estado(id)?.estado, c.estado(id)?.linha_pendente]), ids.map(() => ['DONE', undefined]), nome);
+    assert.equal(readFileSync(arquivoDoEstado(c.amb.raiz, 'NO-A'), 'utf8'), primeira, nome);
+    assert.deepEqual(c.assinadas().map((l) => l.task_id), ids, nome);
+    const fim = c.gravado();
+    assert.match(await c.assinar('NO-C'), /^repetido/);
+    assert.deepEqual(c.gravado(), fim, nome);
+  }
+});
+
+test('incidente que não chegou a ser gravado não deixa a tarefa assinar fora do release', async () => {
+  const c = cenario([NO]);
+  c.manifesto(NO, { assinatura: assinaturaDe(hashDoManifesto(manifestoDe(NO))) });
+  const hotfix = () => c.semear(NO, { estado: 'FAST_TRACK_HOTFIX' });
+  renameFalha(NO);
+  try { assert.throws(hotfix, ErroDoMotor); } finally { livrar(); }
+  await c.recusa(3, /o sign-off é do release/, () => c.assinarSo());
+
+  // o que chegou ao estado aconteceu: mesmo sem a linha na trilha, a tarefa continua sendo hotfix
+  trilhaFalha(NO);
+  try { assert.throws(hotfix, ErroDoMotor); } finally { livrar(); }
+  c.semear(NO);
+  c.assinarSo();
+  assert.equal(c.estado()?.estado, 'DONE');
 });
 
 test('release remontado com a mesma tag depois de parar no meio não mistura dois conteúdos', async () => {
@@ -228,12 +263,13 @@ test('sem --release só o fast-track assina, e pela assinatura do próprio manif
   assert.equal(c.assinadas().at(-1)?.comando, canonico({ sha256_assinado: hash }));
 });
 
-test('tarefa liberada do disjuntor continua hotfix, como na fonte (81b9, o dono decide)', () => {
+test('hotfix liberado do disjuntor volta ao ciclo normal: não assina sozinho, assina no release (81b9)', async () => {
   const c = cenario([NO]);
-  for (const estado of ['FAST_TRACK_HOTFIX', 'CIRCUIT_BREAKER_TRIPPED', 'PLAN_APPROVED', 'HUMAN_SIGNOFF'] as const) c.semear(NO, { estado });
   c.manifesto(NO, { assinatura: assinaturaDe(hashDoManifesto(manifestoDe(NO))) });
-  c.assinarSo();
-  assert.equal(c.estado()?.estado, 'DONE');
+  for (const estado of ['FAST_TRACK_HOTFIX', 'CIRCUIT_BREAKER_TRIPPED', 'PLAN_APPROVED', 'HUMAN_SIGNOFF'] as const) c.semear(NO, { estado });
+  await c.recusa(3, /o sign-off é do release/, () => c.assinarSo());
+  await c.assinar();
+  assert.deepEqual([c.estado()?.estado, c.estado()?.release], ['DONE', TAG]);
 });
 
 test('--manifesto: relativo à worktree, sem .., absoluto nem link, na tarefa e no release', async () => {

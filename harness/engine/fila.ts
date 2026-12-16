@@ -31,12 +31,24 @@ function ler(arquivo: string): string | undefined {
   }
 }
 
+/** Resposta do dono no fim da linha: ` <- DONO: essa`, ` **Dono**: não`. Sem a seta ou o negrito, pode ser outra pergunta. */
+const RESPOSTA = /^\s+(?:(?:<-+|←)\s*\**|\*\*)dono\**\s*:/i;
+
+/** O trecho começa por esta pergunta, com ou sem resposta do dono no fim das linhas. */
+function comecaPor(trecho: string, pergunta: string, nl: string): boolean {
+  const linhas = trecho.split(nl);
+  return pergunta.slice(0, -nl.length).split(nl).every((escrita, i) => {
+    const atual = linhas[i] ?? '';
+    return atual === escrita || (atual.startsWith(escrita) && RESPOSTA.test(atual.slice(escrita.length)));
+  });
+}
+
 /** A seção com a atualização no fim, ou igual se a pergunta mais recente dela já é esta. */
 function atualizar(secao: string, pergunta: string, item: ItemDaFila, quando: string, nl: string): string {
   // A fila só sobe: de processo para produto-fiscal. O contrário liberaria a delegação que o item proíbe.
   const sobe = item.fila === 'fila-produto-fiscal' && !/^- Fila: `?fila-produto-fiscal\b/m.test(secao);
   const ultima = secao.lastIndexOf(`${nl}- Travou: `) + nl.length;
-  if (!sobe && `${secao}${nl}`.startsWith(pergunta, ultima)) return secao;
+  if (!sobe && comecaPor(secao.slice(ultima), pergunta, nl)) return secao;
   const texto = secao.trimEnd();
   const aviso = `- **Atualização ${quando} (harness)**: vale sobre a pergunta acima.`;
   const fila = sobe ? `- Fila: \`${item.fila}\` (vale sobre a de cima)${nl}` : '';

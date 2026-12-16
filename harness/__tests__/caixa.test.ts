@@ -79,6 +79,10 @@ test('paradas vão ao dono e o cancelamento descarta, com o destino numa linha q
   assert.deepEqual(m.espelhar('dono_cancela', 'CANCELLED', undefined, { frase: '--desisto' }), [set('descartada', '· --desisto')]);
 });
 
+test('cancelamento sem frase leva o motivo à caixa', () => {
+  assert.deepEqual(lacuna().espelhar('dono_cancela', 'CANCELLED'), [set('descartada', 'o motivo')]);
+});
+
 test('evento fora da tabela não chama a caixa; tarefa de nó nunca chama', () => {
   assert.deepEqual(lacuna().espelhar('ci_verde', 'MERGE_QUEUE'), []);
   assert.deepEqual(lacuna().espelhar('assinado', 'DONE'), []);
