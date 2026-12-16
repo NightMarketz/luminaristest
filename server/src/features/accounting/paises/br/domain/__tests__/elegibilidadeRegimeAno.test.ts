@@ -17,6 +17,10 @@ const receita = (ano: number, de: number, ate: number, mensal: number) =>
 const tudoNao = <T extends { codigo: string }>(itens: readonly T[]) =>
   Object.fromEntries(itens.map((i) => [i.codigo, 'NAO'])) as Record<T['codigo'], 'NAO'>;
 
+const socio = (over: Partial<EntradaElegibilidade['socios'][number]> = {}): EntradaElegibilidade['socios'][number] => ({
+  id: 's1', nome: 'Sócio', tipoPessoa: 'PF', residenteBrasil: true, outrasParticipacoes: [], vigente: true, ...over,
+});
+
 const base = (over: Partial<EntradaElegibilidade> = {}): EntradaElegibilidade => ({
   ano: 2026,
   regimeAtual: 'REAL',
@@ -24,7 +28,7 @@ const base = (over: Partial<EntradaElegibilidade> = {}): EntradaElegibilidade =>
   receitaMensalPj: new Map(receita(2026, 1, 12, 100_000)),
   competenciaCorte: '2026-12',
   linhas: LINHAS,
-  socios: [],
+  socios: [socio()],
   locacaoImovelProprio: false,
   tetoPresumido: { situacao: 'DENTRO', receitaUsadaCents: 0n, limiteCents: 0n, mesesConsiderados: 12, fonte: 'RAZAO', avisos: [] } as unknown as EntradaElegibilidade['tetoPresumido'],
   lucroRealObrigatorioDeclarado: null,
@@ -34,9 +38,6 @@ const base = (over: Partial<EntradaElegibilidade> = {}): EntradaElegibilidade =>
 });
 const teto = (situacao: EntradaElegibilidade['tetoPresumido']['situacao']) => ({ ...base().tetoPresumido, situacao });
 const regime = (e: EntradaElegibilidade, r: 'SIMPLES' | 'PRESUMIDO' | 'REAL') => elegibilidadeRegimeAno(e).regimes.find((x) => x.regime === r)!;
-const socio = (over: Partial<EntradaElegibilidade['socios'][number]> = {}): EntradaElegibilidade['socios'][number] => ({
-  id: 's1', nome: 'Sócio', tipoPessoa: 'PF', residenteBrasil: true, outrasParticipacoes: [], vigente: true, ...over,
-});
 const outra = { cnpj: '11222333000181', participacaoBp: 5000, empresaNoSimples: false, administrador: false, receitaBrutaAnualCents: 400_000_000 };
 
 describe('aggregateEligibility', () => {
@@ -107,7 +108,6 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
   it.each([
     ['PJ no capital', { tipoPessoa: 'PJ' as const }, 'VEDACAO_SIMPLES_PJ_NO_CAPITAL'],
     ['sócio no exterior', { residenteBrasil: false }, 'VEDACAO_SIMPLES_SOCIO_NO_EXTERIOR'],
-    ['participação acima de 10% em empresa fora do Simples', { outrasParticipacoes: [outra] }, 'VEDACAO_SIMPLES_SOCIO_MAIS_DE_10PCT_OUTRA_EMPRESA'],
     ['sócio de outra ME/EPP', { outrasParticipacoes: [{ ...outra, empresaNoSimples: true }] }, 'VEDACAO_SIMPLES_SOCIO_EMPRESARIO_OUTRA_ME_EPP'],
     ['administrador de outra PJ', { outrasParticipacoes: [{ ...outra, participacaoBp: 0, administrador: true }] }, 'VEDACAO_SIMPLES_SOCIO_ADMINISTRADOR_OUTRA_PJ'],
   ])('%s: BARRED', (_n, over, code) => {
@@ -117,7 +117,7 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
   });
 
   it('sócio que já saiu não veda', () => {
-    expect(regime(base({ socios: [socio({ tipoPessoa: 'PJ', vigente: false })] }), 'SIMPLES').state).toBe('ELIGIBLE');
+    expect(regime(base({ socios: [socio(), socio({ id: 's2', tipoPessoa: 'PJ', vigente: false })] }), 'SIMPLES').state).toBe('ELIGIBLE');
   });
 
   it('receita da outra empresa não informada não afirma vedação: UNVERIFIED', () => {
@@ -138,10 +138,82 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
     expect(regime(base({ declaracaoVedacoes: null }), 'SIMPLES').state).toBe('UNVERIFIED');
   });
 
+  describe('inciso V: o cadastro não prova que a outra empresa está fora das exceções do § 1º', () => {
+    const V = 'VEDACAO_SIMPLES_SOCIO_MAIS_DE_10PCT_OUTRA_EMPRESA';
+    const socios = [socio({ outrasParticipacoes: [outra] })];
+    it.each(['REAL', 'SIMPLES'])('só o cadastro, no %s: UNVERIFIED, com a exceção no detalhe', (regimeAtual) => {
+      const r = regime(base({ regimeAtual, socios, declaracaoVedacoes: { ...tudoNao(CODIGOS_VEDACAO_SIMPLES) } }), 'SIMPLES');
+      expect(r).toMatchObject({ state: 'UNVERIFIED', reasons: [{ code: V }] });
+      expect(r.reasons[0].detail).toContain('art. 15 § 1º');
+    });
+    it('declarado SIM: BARRED', () => {
+      const r = regime(base({ socios, declaracaoVedacoes: { ...tudoNao(CODIGOS_VEDACAO_SIMPLES), [V]: 'SIM' } }), 'SIMPLES');
+      expect(r).toMatchObject({ state: 'BARRED', reasons: [{ code: V }] });
+    });
+  });
+
+  it.each([
+    ['nenhum sócio', []],
+    ['só sócio que já saiu', [socio({ vigente: false })]],
+    ['sócio sem resposta sobre outras empresas', [socio({ outrasParticipacoes: null })]],
+  ])('%s: falta de dado é UNVERIFIED, salvo para quem já está no Simples', (_n, socios) => {
+    expect(regime(base({ socios }), 'SIMPLES')).toMatchObject({ state: 'UNVERIFIED', reasons: [{ code: 'QUADRO_SOCIETARIO_NAO_INFORMADO' }] });
+    expect(regime(base({ socios, regimeAtual: 'SIMPLES' }), 'SIMPLES').state).toBe('ELIGIBLE');
+  });
+
+  it.each([
+    ['sócios diferentes não somam as empresas um do outro', ['s1', 's2'], 'ELIGIBLE'],
+    ['o mesmo sócio soma todas as empresas dele', ['s1', 's1'], 'BARRED'],
+  ])('receita bruta global: %s', (_n, ids, estado) => {
+    // 1,2 mi da empresa + 2,0 mi de cada outra: uma não passa de 4,8 mi; as duas passam.
+    const de = (cnpj: string) => ({ ...outra, cnpj, empresaNoSimples: true, receitaBrutaAnualCents: 200_000_000 });
+    const outras = [de('11222333000181'), de('11444777000161')];
+    const socios = ids[0] === ids[1] ? [socio({ outrasParticipacoes: outras })] : ids.map((id, i) => socio({ id, outrasParticipacoes: [outras[i]] }));
+    expect(regime(base({ socios }), 'SIMPLES').state).toBe(estado);
+  });
+
   it('F-MU-16: no Simples, declaração ausente conta como conferida; a vedação derivável não', () => {
     const e = base({ regimeAtual: 'SIMPLES', declaracaoVedacoes: null, locacaoImovelProprio: null });
     expect(regime(e, 'SIMPLES').state).toBe('ELIGIBLE');
     expect(regime({ ...e, socios: [socio({ tipoPessoa: 'PJ' })] }, 'SIMPLES').state).toBe('BARRED');
+  });
+});
+
+describe('elegibilidadeRegimeAno: vigência das vedações ao Simples (LC 214/2025 e Res. CGSN 183/2025)', () => {
+  const noAno = (ano: number, over: Partial<EntradaElegibilidade>) => regime(base({ ano, receitaMensalPj: new Map(), competenciaCorte: `${ano}-12`, ...over }), 'SIMPLES');
+  const XXVII = 'VEDACAO_SIMPLES_FILIAL_NO_EXTERIOR';
+
+  it.each([[2024, 'ELIGIBLE'], [2025, 'UNVERIFIED'], [2026, 'BARRED']])('filial no exterior em %i: %s', (ano, estado) => {
+    const r = noAno(ano, { declaracaoVedacoes: { ...tudoNao(CODIGOS_VEDACAO_SIMPLES), [XXVII]: 'SIM' } });
+    expect(r.state).toBe(estado);
+    if (ano === 2025) expect(r.reasons[0].detail).toContain('13/10');
+  });
+
+  it('filial no exterior não declarada: até 2024 nem é perguntada', () => {
+    const codigos = (ano: number) => noAno(ano, { declaracaoVedacoes: null }).reasons.map((x) => x.code);
+    expect(codigos(2024)).not.toContain(XXVII);
+    expect(codigos(2025)).toContain(XXVII);
+  });
+
+  it.each([[2024, 'UNVERIFIED', 'tributados pelo ISS'], [2025, 'UNVERIFIED', '13/10'], [2026, 'BARRED', 'Locação de imóveis próprios']])(
+    'locação de imóvel próprio em %i: %s', (ano, estado, trecho) => {
+      const r = noAno(ano, { locacaoImovelProprio: true });
+      expect(r.state).toBe(estado);
+      expect(r.reasons[0].detail).toContain(trecho);
+    });
+
+  it('o detalhe usa a redação do ano', () => {
+    const detalhe = (ano: number) => noAno(ano, { socios: [socio({ residenteBrasil: false })] }).reasons[0].detail;
+    expect(detalhe(2024)).toBe('Sócio domiciliado no exterior: Sócio');
+    expect(detalhe(2025)).toBe('Titular ou sócio domiciliado no exterior: Sócio');
+  });
+
+  it('vedação por atividade não declarada mostra a exceção; declarada SIM, não', () => {
+    const codigo = 'VEDACAO_SIMPLES_CESSAO_DE_MAO_DE_OBRA';
+    const falta = noAno(2026, { declaracaoVedacoes: null }).reasons.find((x) => x.code === codigo)!;
+    expect(falta.detail).toContain('art. 15 § 2º');
+    expect(falta.detail).toContain('art. 15 § 3º II');
+    expect(noAno(2026, { declaracaoVedacoes: { ...tudoNao(CODIGOS_VEDACAO_SIMPLES), [codigo]: 'SIM' } }).reasons[0].detail).toBe('Cessão ou locação de mão de obra');
   });
 });
 

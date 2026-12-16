@@ -17,6 +17,7 @@ import {
   type CodigoVedacaoSimples,
   type ElegibilidadeRegimeAno,
   type EntradaElegibilidade,
+  type ItemCatalogo,
   type MotivoElegibilidade,
 } from '../models/regimeElegibilidade';
 
@@ -38,12 +39,25 @@ const motivo = (
   effectiveFrom: string | null = null,
 ): MotivoElegibilidade => ({ code, legalBasis, detail, effectiveFrom, state });
 
-const doCatalogo = (codigo: CodigoVedacaoSimples, state: EligibilityState, complemento = ''): MotivoElegibilidade => {
-  const item = CODIGOS_VEDACAO_SIMPLES.find((i) => i.codigo === codigo)!;
-  return motivo(codigo, item.base, `${item.descricao}${complemento}`, state);
+/** Ano em que a LC 214/2025 e a Res. CGSN 183/2025 mudaram o art. 15 em datas diferentes. */
+const ANO_DA_MUDANCA = 2025;
+
+const itemDe = (codigo: CodigoVedacaoSimples): ItemCatalogo<CodigoVedacaoSimples> => CODIGOS_VEDACAO_SIMPLES.find((i) => i.codigo === codigo)!;
+
+/** O motivo na redação do ano. Sem certeza, o detalhe traz a exceção legal, para quem confere saber o que perguntar. */
+const doCatalogo = (ano: number, codigo: CodigoVedacaoSimples, state: EligibilityState, complemento = ''): MotivoElegibilidade => {
+  const item = itemDe(codigo);
+  const descricao = (ano < ANO_DA_MUDANCA ? item.redacaoAte2024 : null) ?? item.descricao;
+  const excecao = state === 'UNVERIFIED' && item.excecao ? `; ${item.excecao}` : '';
+  return motivo(codigo, item.base, `${descricao}${complemento}${excecao}`, state);
 };
 
 const NAO_DECLARADO = ': falta declarar';
+
+const divergencia = (ano: number, codigo: CodigoVedacaoSimples): string => {
+  const texto = ano === ANO_DA_MUDANCA ? itemDe(codigo).divergencia2025 : undefined;
+  return texto ? `: ${texto}` : '';
+};
 
 const mesDe = (ano: number, mes: number): string => `${ano}-${String(mes).padStart(2, '0')}`;
 
@@ -112,9 +126,9 @@ const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   const saida: MotivoElegibilidade[] = [];
   const nomes = (lista: typeof socios): string => `: ${lista.map((s) => s.nome).join(', ')}`;
   const pjs = socios.filter((s) => s.tipoPessoa === 'PJ');
-  if (pjs.length > 0) saida.push(doCatalogo('VEDACAO_SIMPLES_PJ_NO_CAPITAL', 'BARRED', nomes(pjs)));
+  if (pjs.length > 0) saida.push(doCatalogo(e.ano, 'VEDACAO_SIMPLES_PJ_NO_CAPITAL', 'BARRED', nomes(pjs)));
   const noExterior = socios.filter((s) => !s.residenteBrasil);
-  if (noExterior.length > 0) saida.push(doCatalogo('VEDACAO_SIMPLES_SOCIO_NO_EXTERIOR', 'BARRED', nomes(noExterior)));
+  if (noExterior.length > 0) saida.push(doCatalogo(e.ano, 'VEDACAO_SIMPLES_SOCIO_NO_EXTERIOR', 'BARRED', nomes(noExterior)));
 
   const anterior = somaAno(e, e.ano - 1);
   const atual = somaAno(e, e.ano);
@@ -129,8 +143,17 @@ const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
       const codigo = CODIGO_DO_INCISO[inciso];
       // Um motivo por código: a vedação provada de um sócio prevalece sobre a dúvida de outro.
       if (porCodigo.get(codigo)?.state === 'BARRED') continue;
-      porCodigo.set(codigo, doCatalogo(codigo, vedado ? 'BARRED' : 'UNVERIFIED', `: ${alerta.detalhe}`));
+      porCodigo.set(codigo, doCatalogo(e.ano, codigo, vedado && !itemDe(codigo).excecao ? 'BARRED' : 'UNVERIFIED', `: ${alerta.detalhe}`));
     }
+  }
+  // O cadastro não diz se a outra empresa é das exceções do § 1º: o inciso V só fica provado pela declaração.
+  const inciso5 = CODIGO_DO_INCISO.IV;
+  if (e.declaracaoVedacoes?.[inciso5] === 'SIM') porCodigo.set(inciso5, doCatalogo(e.ano, inciso5, 'BARRED'));
+
+  const semResposta = socios.filter((s) => s.outrasParticipacoes === null);
+  if (e.regimeAtual !== 'SIMPLES' && (socios.length === 0 || semResposta.length > 0)) {
+    const falta = socios.length === 0 ? 'nenhum titular ou sócio informado' : `falta informar se há participação ou administração em outras empresas${nomes(semResposta)}`;
+    saida.push(motivo('QUADRO_SOCIETARIO_NAO_INFORMADO', 'LC 123/2006 art. 3º § 4º; Res. CGSN 140/2018 art. 15 II, IV a VI e XIII', falta, 'UNVERIFIED'));
   }
   return [...saida, ...porCodigo.values()];
 };
@@ -138,13 +161,18 @@ const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
 const motivosSimples = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   const jaOptante = e.regimeAtual === 'SIMPLES';
   const saida = [...motivosDeReceita(e), ...motivosDeSocios(e)];
-  if (e.locacaoImovelProprio === true) saida.push(doCatalogo('VEDACAO_SIMPLES_LOCACAO_IMOVEL_PROPRIO', 'BARRED'));
-  else if (e.locacaoImovelProprio === null && !jaOptante) saida.push(doCatalogo('VEDACAO_SIMPLES_LOCACAO_IMOVEL_PROPRIO', 'UNVERIFIED', NAO_DECLARADO));
-  for (const item of CODIGOS_VEDACAO_SIMPLES) {
-    if (item.conferencia !== 'DECLARACAO') continue;
-    const resposta = e.declaracaoVedacoes?.[item.codigo];
-    if (resposta === 'SIM') saida.push(doCatalogo(item.codigo, 'BARRED'));
-    else if (resposta === undefined && !jaOptante) saida.push(doCatalogo(item.codigo, 'UNVERIFIED', NAO_DECLARADO));
+  const locacao = 'VEDACAO_SIMPLES_LOCACAO_IMOVEL_PROPRIO';
+  if (e.locacaoImovelProprio === true) {
+    // Até a mudança, a locação tributada pelo ISS ficava fora da vedação, e o cadastro não separa as duas.
+    saida.push(e.ano > ANO_DA_MUDANCA ? doCatalogo(e.ano, locacao, 'BARRED') : doCatalogo(e.ano, locacao, 'UNVERIFIED', divergencia(e.ano, locacao)));
+  } else if (e.locacaoImovelProprio === null && !jaOptante) saida.push(doCatalogo(e.ano, locacao, 'UNVERIFIED', NAO_DECLARADO));
+  for (const { codigo, conferencia } of CODIGOS_VEDACAO_SIMPLES) {
+    if (conferencia !== 'DECLARACAO') continue;
+    if (e.ano < ANO_DA_MUDANCA && itemDe(codigo).redacaoAte2024 === null) continue;
+    const resposta = e.declaracaoVedacoes?.[codigo];
+    const duvida = divergencia(e.ano, codigo);
+    if (resposta === 'SIM') saida.push(doCatalogo(e.ano, codigo, duvida ? 'UNVERIFIED' : 'BARRED', duvida));
+    else if (resposta === undefined && !jaOptante) saida.push(doCatalogo(e.ano, codigo, 'UNVERIFIED', NAO_DECLARADO));
   }
   return saida;
 };

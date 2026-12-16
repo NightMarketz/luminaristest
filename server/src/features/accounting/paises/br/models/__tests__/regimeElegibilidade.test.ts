@@ -1,4 +1,4 @@
-import { CODIGOS_OBRIGACAO_REAL, CODIGOS_RECEITA, CODIGOS_VEDACAO_SIMPLES } from '../regimeElegibilidade';
+import { CODIGOS_OBRIGACAO_REAL, CODIGOS_RECEITA, CODIGOS_VEDACAO_SIMPLES, type ItemCatalogo } from '../regimeElegibilidade';
 
 /**
  * BE-INCR-EFICIENCIA-FISCAL-EMENDA-MONTADOR-UNICO item 2: um código por inciso da Res. CGSN 140 art. 15 (I–XXVII) e da
@@ -51,5 +51,13 @@ describe('regimeElegibilidade (BR) — catálogo de vedações e obrigações (i
     expect(porConferencia('RECEITA')).toEqual(['I']);
     expect(porConferencia('CADASTRO')).toEqual(['II', 'IV', 'V', 'VI', 'XIII', 'XXIII']);
     expect(CODIGOS_OBRIGACAO_REAL.filter((c) => c.conferencia !== 'DECLARACAO').map((c) => c.inciso)).toEqual(['I']);
+  });
+
+  it('vigência e exceções: só os incisos que a LC 214/2025 mudou e os que os §§ 1º a 3º ressalvam', () => {
+    const itens: ReadonlyArray<ItemCatalogo<string>> = CODIGOS_VEDACAO_SIMPLES;
+    const com = (k: 'redacaoAte2024' | 'divergencia2025' | 'excecao') => itens.filter((c) => c[k] !== undefined).map((c) => c.inciso);
+    expect(com('redacaoAte2024')).toEqual(['VI', 'XIII', 'XXIII', 'XXVII']);
+    expect(com('divergencia2025')).toEqual(['XXIII', 'XXVII']);
+    expect(com('excecao')).toEqual(['V', 'VIII', 'XII', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII']);
   });
 });
