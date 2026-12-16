@@ -147,7 +147,7 @@ export interface EntradaElegibilidade {
   locacaoImovelProprio: boolean | null;
   /** De `PresumidoTetoService.avaliar`. */
   tetoPresumido: TetoPresumidoResultado;
-  /** Só existe no REAL. */
+  /** Só existe no REAL e só escolhe o código do DARF (obrigada × optante): `false` não dispensa `declaracaoObrigacaoReal`. */
   lucroRealObrigatorioDeclarado: boolean | null;
   /** F-MU-8 a, do satélite `BrCompanyFiscalProfile` (PR-1b); `null` = não declarado. */
   declaracaoVedacoes: Partial<Record<CodigoVedacaoSimples, DeclaracaoSimNao>> | null;

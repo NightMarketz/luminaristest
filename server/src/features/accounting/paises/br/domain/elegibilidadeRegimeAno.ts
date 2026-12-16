@@ -121,6 +121,15 @@ const motivosDeReceita = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   return saida;
 };
 
+/**
+ * O sócio só com as participações que entram na receita global sem dúvida. Fica de fora a que aciona apenas inciso com
+ * exceção do § 1º (mais de 10%): o cadastro não diz se a outra empresa é das exceções, então a receita dela não prova nada.
+ */
+const soComReceitaCerta = (socio: EntradaElegibilidade['socios'][number]): EntradaElegibilidade['socios'][number] => ({
+  ...socio,
+  outrasParticipacoes: (socio.outrasParticipacoes ?? []).filter((p) => incisosDaParticipacao(socio, p).some((i) => !itemDe(CODIGO_DO_INCISO[i]).excecao)),
+});
+
 const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   const socios = e.socios.filter((s) => s.vigente);
   const saida: MotivoElegibilidade[] = [];
@@ -135,17 +144,20 @@ const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   const receita = anterior > atual ? anterior : atual;
   const porCodigo = new Map<CodigoVedacaoSimples, MotivoElegibilidade>();
   // A lei não diz se as empresas de sócios diferentes se somam: se só juntas passam do limite, é dúvida, não vedação.
-  const juntos = alertasDeInterdependencia(socios, receita, eppDoAno(e, e.ano)).find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
+  const acimaDoLimite = (lista: typeof socios) => alertasDeInterdependencia(lista, receita, eppDoAno(e, e.ano)).find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
+  const juntos = acimaDoLimite(socios);
   for (const socio of socios) {
-    const alertas = alertasDeInterdependencia([socio], receita, eppDoAno(e, e.ano));
-    const vedado = alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
-    const alerta = vedado ?? alertas.find((a) => a.codigo === 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA') ?? juntos;
-    if (!alerta) continue;
+    const provado = acimaDoLimite([soComReceitaCerta(socio)]);
+    // Com a receita em dúvida, ou sem receita informada, passar do limite é só possível: não conferido, nunca liberado.
+    const semReceita = alertasDeInterdependencia([socio], receita, eppDoAno(e, e.ano)).find((a) => a.codigo === 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA');
+    const duvida = acimaDoLimite([socio]) ?? semReceita ?? juntos;
+    if (!duvida) continue;
     for (const inciso of new Set((socio.outrasParticipacoes ?? []).flatMap((p) => incisosDaParticipacao(socio, p)))) {
       const codigo = CODIGO_DO_INCISO[inciso];
       // Um motivo por código: a vedação provada de um sócio prevalece sobre a dúvida de outro.
       if (porCodigo.get(codigo)?.state === 'BARRED') continue;
-      porCodigo.set(codigo, doCatalogo(e.ano, codigo, vedado && !itemDe(codigo).excecao ? 'BARRED' : 'UNVERIFIED', `: ${alerta.detalhe}`));
+      const barra = itemDe(codigo).excecao ? undefined : provado;
+      porCodigo.set(codigo, doCatalogo(e.ano, codigo, barra ? 'BARRED' : 'UNVERIFIED', `: ${(barra ?? duvida).detalhe}`));
     }
   }
   // O cadastro não diz se a outra empresa é das exceções do § 1º: o inciso V só fica provado pela declaração.
@@ -209,7 +221,8 @@ const motivosPresumido = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
     if (resposta === 'SIM') saida.push(motivo(item.codigo, item.base, item.descricao, 'BARRED'));
     else if (resposta === undefined) faltando.push(item.inciso);
   }
-  if (faltando.length > 0 && e.regimeAtual !== 'PRESUMIDO' && e.lucroRealObrigatorioDeclarado === null) {
+  // `lucroRealObrigatorioDeclarado` só escolhe o código do DARF: `false` não responde os incisos (F-MU-8 a).
+  if (faltando.length > 0 && e.regimeAtual !== 'PRESUMIDO' && e.lucroRealObrigatorioDeclarado !== true) {
     saida.push(motivo('OBRIGACAO_REAL_NAO_DECLARADA', 'Lei 9.718/1998 art. 14', `falta declarar os incisos ${faltando.join(', ')}`, 'UNVERIFIED'));
   }
   return saida;

@@ -172,6 +172,47 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
     expect(regime(base({ socios }), 'SIMPLES').state).toBe(estado);
   });
 
+  describe('receita de participação que pode ser exceção do § 1º não prova outro inciso, mas também não some', () => {
+    const III = 'VEDACAO_SIMPLES_SOCIO_EMPRESARIO_OUTRA_ME_EPP';
+    const V = 'VEDACAO_SIMPLES_SOCIO_MAIS_DE_10PCT_OUTRA_EMPRESA';
+    const VI = 'VEDACAO_SIMPLES_SOCIO_ADMINISTRADOR_OUTRA_PJ';
+    const duvidosa = (reais: number) => ({ ...outra, receitaBrutaAnualCents: reais * 100 });
+    const optante = (reais: number | null) => ({ ...outra, cnpj: '11444777000161', empresaNoSimples: true, receitaBrutaAnualCents: reais === null ? null : reais * 100 });
+    const administrada = (reais: number) => ({ ...outra, cnpj: '11444777000161', participacaoBp: 0, administrador: true, receitaBrutaAnualCents: reais * 100 });
+    const estados = (...socios: EntradaElegibilidade['socios'][number][]) => {
+      const r = regime(base({ socios }), 'SIMPLES');
+      return { state: r.state, ...Object.fromEntries(r.reasons.map((x) => [x.code, x.state])) };
+    };
+
+    // A empresa fatura 1,2 mi; o limite é 4,8 mi.
+    it('administrador: só passa do limite com a duvidosa, UNVERIFIED', () => {
+      expect(estados(socio({ outrasParticipacoes: [duvidosa(4_500_000), administrada(100_000)] }))).toEqual({ state: 'UNVERIFIED', [V]: 'UNVERIFIED', [VI]: 'UNVERIFIED' });
+    });
+
+    it('inciso III: só passa do limite com a duvidosa, UNVERIFIED; sem ela, ELIGIBLE', () => {
+      expect(estados(socio({ outrasParticipacoes: [optante(100_000), duvidosa(9_000_000)] }))).toEqual({ state: 'UNVERIFIED', [III]: 'UNVERIFIED', [V]: 'UNVERIFIED' });
+      expect(estados(socio({ outrasParticipacoes: [optante(100_000)] }))).toEqual({ state: 'ELIGIBLE' });
+    });
+
+    it.each([
+      ['administrador', administrada(4_000_000), VI],
+      ['inciso III', optante(4_000_000), III],
+    ])('%s: sem a duvidosa já passa do limite, BARRED', (_n, certa, codigo) => {
+      expect(estados(socio({ outrasParticipacoes: [certa, duvidosa(100_000)] }))).toEqual({ state: 'BARRED', [codigo]: 'BARRED', [V]: 'UNVERIFIED' });
+    });
+
+    it('mais de 10% e administrador na mesma empresa: o inciso VI não tem exceção, BARRED', () => {
+      expect(estados(socio({ outrasParticipacoes: [{ ...duvidosa(4_000_000), administrador: true }] }))).toEqual({ state: 'BARRED', [V]: 'UNVERIFIED', [VI]: 'BARRED' });
+    });
+
+    it('a barra provada de um sócio vence a dúvida de outro, em qualquer ordem', () => {
+      const provado = socio({ id: 's1', outrasParticipacoes: [optante(4_000_000)] });
+      const emDuvida = socio({ id: 's2', outrasParticipacoes: [{ ...optante(null), cnpj: '11222333000181' }] });
+      expect(estados(provado, emDuvida)).toEqual({ state: 'BARRED', [III]: 'BARRED' });
+      expect(estados(emDuvida, provado)).toEqual({ state: 'BARRED', [III]: 'BARRED' });
+    });
+  });
+
   it('F-MU-16: no Simples, declaração ausente conta como conferida; a vedação derivável não', () => {
     const e = base({ regimeAtual: 'SIMPLES', declaracaoVedacoes: null, locacaoImovelProprio: null });
     expect(regime(e, 'SIMPLES').state).toBe('ELIGIBLE');
@@ -237,6 +278,22 @@ describe('elegibilidadeRegimeAno: Presumido e Real', () => {
       const e = base({ declaracaoObrigacaoReal: { ...tudoNao(CODIGOS_OBRIGACAO_REAL), [o.codigo]: 'SIM' } });
       expect(regime(e, 'PRESUMIDO')).toMatchObject({ state: 'BARRED', reasons: [{ code: o.codigo }] });
     }
+  });
+
+  // O campo do perfil só escolhe o código do DARF: `false` não responde os incisos (o V obriga quem pagou estimativa no ano).
+  it.each([null, false])('lucroRealObrigatorioDeclarado = %s não dispensa a declaração por inciso', (lucroRealObrigatorioDeclarado) => {
+    const umFaltando = { ...tudoNao(CODIGOS_OBRIGACAO_REAL), OBRIGACAO_REAL_ESTIMATIVA_MENSAL_PAGA: undefined };
+    for (const declaracaoObrigacaoReal of [null, umFaltando]) {
+      const e = base({ lucroRealObrigatorioDeclarado, declaracaoObrigacaoReal });
+      expect(regime(e, 'PRESUMIDO')).toMatchObject({ state: 'UNVERIFIED', reasons: [{ code: 'OBRIGACAO_REAL_NAO_DECLARADA' }] });
+      expect(regime({ ...e, regimeAtual: 'PRESUMIDO' }, 'PRESUMIDO').state).toBe('ELIGIBLE');
+    }
+    expect(regime(base({ lucroRealObrigatorioDeclarado }), 'PRESUMIDO').state).toBe('ELIGIBLE');
+  });
+
+  it('lucroRealObrigatorioDeclarado = true: BARRED mesmo sem a declaração por inciso', () => {
+    const r = regime(base({ lucroRealObrigatorioDeclarado: true, declaracaoObrigacaoReal: null }), 'PRESUMIDO');
+    expect(r).toMatchObject({ state: 'BARRED', reasons: [{ code: 'OBRIGACAO_REAL_DECLARADA' }] });
   });
 
   it('art. 14 II a VII sem declaração: UNVERIFIED, salvo para quem já está no Presumido', () => {
