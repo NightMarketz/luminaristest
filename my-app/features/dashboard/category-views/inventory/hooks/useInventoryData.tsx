@@ -64,18 +64,21 @@ export function useInventoryData(tables: IDynamicTable[]) {
 
     // --- Mutations (Gold Standard pattern — HTTP only in data hook) ---
 
+    const productUnitsTableId = productUnitsTable?.id;
+    const movementsTableId = movementsTable?.id;
+
     const saveInlinePrice = useCallback(async (invRecordId: string, newPrice: number): Promise<void> => {
-        if (!productUnitsTable?.id) throw new Error('Inventory table not found');
-        await DynamicTableService.updateRecord(productUnitsTable.id, invRecordId, { data: { salePrice: newPrice } });
+        if (!productUnitsTableId) throw new Error('Inventory table not found');
+        await DynamicTableService.updateRecord(productUnitsTableId, invRecordId, { data: { salePrice: newPrice } });
         refetchInventory();
-    }, [productUnitsTable?.id, refetchInventory]);
+    }, [productUnitsTableId, refetchInventory]);
 
     const createMovement = useCallback(async (body: Record<string, unknown>): Promise<void> => {
-        if (!movementsTable?.id) throw new Error('Movements table not found');
-        await DynamicTableService.createRecord(movementsTable.id, { data: body });
+        if (!movementsTableId) throw new Error('Movements table not found');
+        await DynamicTableService.createRecord(movementsTableId, { data: body });
         // Refetch both: stock affected by movements + movements list itself
         await Promise.all([refetchInventory(), refetchMovements()]);
-    }, [movementsTable?.id, refetchInventory, refetchMovements]);
+    }, [movementsTableId, refetchInventory, refetchMovements]);
 
     return {
         // Tables

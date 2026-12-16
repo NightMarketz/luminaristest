@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 
@@ -48,7 +48,7 @@ let latest: ReportDraft;
 /** Faz o papel do pai: campos = fonte + joins; trocar a tabela do join / remover aplicam direto (sem o Modal). */
 function Harness({ initial }: { initial?: Partial<ReportDraft> }) {
   const [draft, setDraft] = useState<ReportDraft>({ ...emptyDraft(), source: 'leadProposals', ...initial });
-  latest = draft;
+  useEffect(() => { latest = draft; });
   const apply = (d: ReportDraft) => {
     latest = d;
     setDraft(d);
@@ -189,7 +189,7 @@ describe('CrmReportEditor', () => {
     const hidden = FIELDS.map((f) => (f.name === 'currency' ? { ...f, hidden: true } : f));
     function HiddenHarness() {
       const [draft, setDraft] = useState<ReportDraft>({ ...emptyDraft(), source: 'leadProposals', measures: [{ type: 'sum', field: 'amount', alias: '' }] });
-      latest = draft;
+      useEffect(() => { latest = draft; });
       return (
         <CrmReportEditor
           draft={draft}

@@ -82,7 +82,7 @@ export const MEMORIA_ANTECIPACAO = {
 
 /** Aviso do texto do dono (22/10) quando a prévia usa a taxa provisória da CBS. */
 export const CBS_RATE_PENDING_SENATE_RES = 'CBS_RATE_PENDING_SENATE_RES';
-export const CBS_RATE_PENDING_MESSAGE = 'Alíquota definitiva da CBS para 2027 pendente de Resolução do Senado Federal. Cálculo efetuado com a taxa de referência provisória.';
+export const CBS_RATE_PENDING_MESSAGE = 'Alíquota definitiva da CBS para esta competência pendente de Resolução do Senado Federal. Cálculo efetuado com a taxa de referência provisória.';
 
 export const IBS_CBS_ANTECIPACAO_SEM_ALIQUOTA = 'IBS_CBS_ANTECIPACAO_SEM_ALIQUOTA';
 const FONTE_ANTECIPACAO = 'LC 214/2025 art. 10 § 4º; Decreto 12.955/2026 art. 11 § 5º (F-IBS-5 a)';

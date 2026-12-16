@@ -40,6 +40,7 @@ export const ALERTA_LABEL: Record<AlertaSimples['codigo'], string> = {
   PARCERIA_CHECKLIST_INCOMPLETO: 'Cláusula da parceria não declarada',
   INTERDEPENDENCIA_SOCIO: 'Sócio com participação que veda o Simples',
   INTERDEPENDENCIA_RECEITA_NAO_INFORMADA: 'Receita da outra empresa do sócio não informada',
+  INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA: 'Falta dizer se a outra empresa do sócio é ME ou EPP',
   PROJECAO_LIMITE_EPP: 'Projeção do ano perto do limite da EPP',
   PROJECAO_SUBLIMITE_ICMS_ISS: 'Projeção do ano perto do sublimite do ICMS/ISS',
   BENEFICIO_ISS_TRANSICAO_8B: 'Benefício municipal de ISS cruza a transição de 2029',

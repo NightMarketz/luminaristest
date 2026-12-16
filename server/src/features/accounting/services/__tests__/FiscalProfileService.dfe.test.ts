@@ -60,6 +60,7 @@ function build(opts: { existing?: FiscalProfile | null; canManage?: boolean; reg
   // X13 PR-2: perfil da EMPRESA no ano corrente (itens 15/17) — `null` = sem perfil da empresa.
   const companyRepo = {
     findByYear: jest.fn(async () => (opts.regimeEmpresa ? { regime: opts.regimeEmpresa } : null)),
+    findLatestUpToYear: jest.fn(async (_s: unknown, ano: number) => (opts.regimeEmpresa ? { regime: opts.regimeEmpresa, anoCalendario: ano } : null)),
   } as unknown as ICompanyFiscalProfileRepository;
   // GOV-CONTADOR política versionada: sem contador ativo (F-GOV-4 a) — o PUT aplica e grava a versão APPLIED.
   const assignmentRepo = { findActive: jest.fn(async () => null) } as unknown as IAccountantAssignmentRepository;
@@ -84,15 +85,43 @@ describe('fiscalProfileEmissaoStatus (BRIEF item 7 — função pura)', () => {
   });
 
   it('SIMPLES exige pTotTribSNCent (RN E0712) e, com IBSCBS desligado, não pede CST/cClassTrib', () => {
-    const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }));
+    const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }), 'SIMPLES');
     expect(s.faltantes).toEqual(['pTotTribSNCent']);
+    expect(s.avisos).toEqual([expect.stringContaining('01/01/2027')]);
+  });
+
+  it('aviso de IBS/CBS some com o grupo ligado e não aparece para MEI', () => {
+    const simples = { regimeTributario: 'SIMPLES' as const, codMun: '3550308' };
+    expect(fiscalProfileEmissaoStatus(rowFrom({ ...simples, ibsCbsInformar: true })).avisos).toEqual([]);
+    expect(fiscalProfileEmissaoStatus(rowFrom({ ...simples, ibsCbsInformar: false }), 'MEI').avisos).toEqual([]);
+  });
+
+  it('empresa que nunca teve perfil (null): o aviso pede o cadastro, sem presumir ME/EPP; ME/EPP conhecido recebe o dos códigos', () => {
+    const simples = rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false });
+    expect(fiscalProfileEmissaoStatus(simples, null).avisos).toEqual([expect.stringContaining('Cadastre o perfil fiscal da empresa')]);
+    expect(fiscalProfileEmissaoStatus(simples, 'SIMPLES').avisos).toEqual([expect.stringContaining('Peça ao contador')]);
   });
 
   it('completo quando tudo que a DPS exige está lá; pendingExternalValidation esvazia com d1fConfirmado', () => {
     const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'REAL', codMun: '3550308', pTotTribFedCent: 1300, pTotTribEstCent: 0, pTotTribMunCent: 500, ibsCbsCst: '000', ibsCbsClassTrib: '000001', d1fConfirmado: true }));
-    expect(s).toEqual({ completo: true, faltantes: [], pendingExternalValidation: [], opSimpNac: 1 });
+    expect(s).toEqual({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa: null, regimeHerdado: null, opSimpNac: 1 });
   });
 });
+
+/** `emissao` do GET com o relógio em `agora` e os perfis da empresa por ano; a unidade é SIMPLES sem IBS/CBS por padrão. */
+async function emissaoEm(agora: string, perfis: Record<number, string>, unidade: Partial<FiscalProfileData> = {}) {
+  jest.useFakeTimers({ now: new Date(agora), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+  try {
+    const { svc, companyRepo } = build({ existing: rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false, ...unidade }) });
+    (companyRepo.findLatestUpToYear as jest.Mock).mockImplementation(async (_s: unknown, ano: number) => {
+      const ultimo = Math.max(...Object.keys(perfis).map(Number).filter((a) => a <= ano));
+      return perfis[ultimo] ? { regime: perfis[ultimo], anoCalendario: ultimo } : null;
+    });
+    return (await svc.get(scope))?.emissao;
+  } finally {
+    jest.useRealTimers();
+  }
+}
 
 describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
   it('PUT sem ibsCbsInformar: default true fora do SIMPLES e false no SIMPLES (leiaute [336]: Simples só 2027); marca d1fConfirmado', async () => {
@@ -112,6 +141,54 @@ describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
     expect(v?.emissao.completo).toBe(false);
     expect(v?.emissao.faltantes).toContain('codMun');
     expect(v?.emissao.pendingExternalValidation).toHaveLength(14);
+  });
+
+  // Revisão rodada 2 do #1637 (A4): nada cria o perfil da empresa de 2027; na virada vale o de 2026, se não contradiz a unidade.
+  it.each([
+    ['SIMPLES', 'SIMPLES', '2026-12-20T15:00:00Z', 'SIMPLES', 3, ['Peça ao contador']],
+    ['SIMPLES', 'SIMPLES', '2027-01-02T15:00:00Z', 'SIMPLES', 3, ['(Simples Nacional ME/EPP) veio do perfil de 2026', 'Peça ao contador']],
+    ['MEI', 'SIMPLES', '2026-12-20T15:00:00Z', 'MEI', 2, []],
+    ['MEI', 'SIMPLES', '2027-01-02T15:00:00Z', 'MEI', 2, ['(MEI) veio do perfil de 2026']],
+    ['PRESUMIDO', 'PRESUMIDO', '2027-01-02T15:00:00Z', 'PRESUMIDO', 1, ['(Lucro Presumido) veio do perfil de 2026']],
+    ['PRESUMIDO', 'SIMPLES', '2027-01-02T15:00:00Z', null, 3, ['Cadastre o perfil fiscal da empresa']],
+    ['MEI', 'PRESUMIDO', '2027-01-02T15:00:00Z', null, 1, []],
+  ])('empresa %s só com perfil de 2026, unidade %s, relógio %s → regime %s, opSimpNac %s', async (empresa, unidade, agora, regime, opSimpNac, avisos) => {
+    const emissao = await emissaoEm(agora, { [2026]: empresa }, { regimeTributario: unidade });
+    expect(emissao).toMatchObject({ regimeEmpresa: regime, opSimpNac });
+    expect(emissao?.avisos).toEqual(avisos.map((a) => expect.stringContaining(a)));
+  });
+
+  // L-20261216-150923-c602: MEI e ME/EPP têm a mesma unidade (SIMPLES), e a troca de um para o outro na virada não aparece.
+  describe('regime herdado do ano anterior (L-20261216-150923-c602)', () => {
+    const CONFIRA = 'cadastre o perfil da empresa de 2027 em vez de mexer aqui';
+    const comoMeEpp = { pTotTribSNCent: 600, regApTribSN: 1, issAliquotaBp: 200, issRetidoTomadorPj: true, regEspTrib: 3, ibsCbsInformar: true };
+
+    it('MEI 2026 que virou ME/EPP em 2027: toda exigência do MEI manda conferir o cadastro antes de limpar', async () => {
+      const em2027 = await emissaoEm('2027-01-02T15:00:00Z', { 2026: 'MEI' }, comoMeEpp);
+      expect(em2027?.regimeHerdado).toEqual({ anoPerfil: 2026, anoEmissao: 2027 });
+      expect(em2027?.faltantes).toHaveLength(6);
+      for (const f of em2027?.faltantes ?? []) expect(f).toContain(CONFIRA);
+      const em2026 = await emissaoEm('2026-12-20T15:00:00Z', { 2026: 'MEI' }, comoMeEpp);
+      expect(em2026?.regimeHerdado).toBeNull();
+      expect(em2026?.faltantes).toContain('pTotTribSNCent — MEI não informa pTotTribSN (E0710): limpe no perfil');
+    });
+
+    it('ME/EPP 2026 que virou MEI em 2027: a falta do pTotTribSN manda conferir o cadastro', async () => {
+      expect((await emissaoEm('2027-01-02T15:00:00Z', { 2026: 'SIMPLES' }))?.faltantes).toEqual([expect.stringMatching(new RegExp(`^pTotTribSNCent — .*${CONFIRA}$`))]);
+      expect((await emissaoEm('2026-12-20T15:00:00Z', { 2026: 'SIMPLES' }))?.faltantes).toEqual(['pTotTribSNCent']);
+    });
+
+    it.each([['SIMPLES', 3], ['MEI', 2]])('com o perfil de 2027 cadastrado (%s) o aviso some e vale o regime novo', async (novo, opSimpNac) => {
+      const e = await emissaoEm('2027-01-02T15:00:00Z', { 2026: novo === 'MEI' ? 'SIMPLES' : 'MEI', 2027: novo });
+      expect(e).toMatchObject({ regimeEmpresa: novo, regimeHerdado: null, opSimpNac });
+      expect(e?.avisos.join()).not.toContain('veio do perfil');
+    });
+  });
+
+  it.each(['PRESUMIDO', 'REAL'])('empresa %s no ano com a unidade ainda SIMPLES: avisa para atualizar a unidade, sem pedir os códigos do Simples', async (empresa) => {
+    for (const [agora, ano] of [['2026-12-20T15:00:00Z', 2026], ['2027-01-02T15:00:00Z', 2027]] as const) {
+      expect((await emissaoEm(agora, { [ano]: empresa }))?.avisos).toEqual([expect.stringContaining('Atualize o regime no perfil fiscal da unidade')]);
+    }
   });
 
   it('audit fiscal_profile.updated leva os campos DFE como string, sem IM/CNAE (texto livre) — e a allowlist os mantém', async () => {

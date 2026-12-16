@@ -150,26 +150,54 @@ export interface SocioComParticipacoes {
   outrasParticipacoes: readonly OutraParticipacao[] | null;
 }
 
-/** Os incisos do § 4º que a participação aciona (a vedação ainda depende da receita bruta global). */
-export function incisosDaParticipacao(socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao): Array<'III' | 'IV' | 'V'> {
-  const out: Array<'III' | 'IV' | 'V'> = [];
-  if (socio.tipoPessoa === 'PF' && p.empresaNoSimples) out.push('III');
-  if (!p.empresaNoSimples && p.participacaoBp > 1000) out.push('IV');
-  if (p.administrador) out.push('V');
-  return out;
+export type IncisoParticipacao = 'III' | 'IV' | 'V';
+
+/**
+ * A outra empresa é beneficiada pela LC 123, optante ou não pelo Simples? Separa o inciso III (beneficiada) do IV (não
+ * beneficiada). Fonte: Perguntas e Respostas do Simples Nacional (CGSN, 09/10/2026), 2.14 e 2.15; Res. CGSN 140 art. 15 IV e V.
+ * Optante é sempre beneficiada; fora do Simples sem resposta no cadastro ⇒ `null`.
+ */
+const beneficiadaLc123 = (p: OutraParticipacao): boolean | null => (p.empresaNoSimples ? true : (p.beneficiadaLc123 ?? null));
+
+/**
+ * O inciso que a participação aciona em cada resposta sobre a outra empresa. Critério único da certeza e da dúvida. O III vale em
+ * qualquer percentual, inclusive 0 bp: participação menor que 0,01% é arredondada para zero no cadastro.
+ */
+const incisosPelaQualidade = (socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao, beneficiada: boolean): IncisoParticipacao[] => {
+  if (beneficiada) return socio.tipoPessoa === 'PF' ? ['III'] : [];
+  return p.participacaoBp > 1000 ? ['IV'] : [];
+};
+
+/** Os incisos do § 4º que a participação aciona com certeza (a vedação ainda depende da receita bruta global). */
+export function incisosDaParticipacao(socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao): IncisoParticipacao[] {
+  const beneficiada = beneficiadaLc123(p);
+  return [...(beneficiada === null ? [] : incisosPelaQualidade(socio, p, beneficiada)), ...(p.administrador ? ['V' as const] : [])];
+}
+
+/** Os incisos que a participação só aciona conforme a resposta que falta: a outra empresa é ou não beneficiada pela LC 123. */
+export function incisosEmDuvida(socio: Pick<SocioComParticipacoes, 'tipoPessoa'>, p: OutraParticipacao): IncisoParticipacao[] {
+  if (beneficiadaLc123(p) !== null) return [];
+  return [...incisosPelaQualidade(socio, p, true), ...incisosPelaQualidade(socio, p, false)];
 }
 
 /**
  * Item 20 — receita bruta global = receita do ano da empresa (projetada, a mesma do item 21) + a receita informada de cada outra
  * empresa que aciona um inciso (por CNPJ, uma vez). Acima do limite ⇒ `INTERDEPENDENCIA_SOCIO` (WARNING). Participação que
  * aciona inciso sem receita informada ⇒ `INTERDEPENDENCIA_RECEITA_NAO_INFORMADA` (INFO): a vedação não é afirmada sem o dado.
+ * Sem saber se a outra empresa é beneficiada pela LC 123: sócio PF com mais de 10% aciona o III ou o IV, e a conta segue igual;
+ * se só uma das respostas aciona inciso ⇒ `INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA` (INFO), quando a resposta pode mudar o resultado.
  */
 export function alertasDeInterdependencia(socios: readonly SocioComParticipacoes[], receitaEmpresaAnoCents: bigint, limiteCents: bigint): AlertaSimples[] {
   const acionadas = new Map<string, { receita: bigint | null; incisos: Set<string>; socios: Set<string> }>();
+  const emDuvida = new Map<string, bigint | null>();
   for (const s of socios) {
     for (const p of s.outrasParticipacoes ?? []) {
-      const incisos = incisosDaParticipacao(s, p);
-      if (incisos.length === 0) continue;
+      const duvida = incisosEmDuvida(s, p);
+      const incisos: string[] = [...incisosDaParticipacao(s, p), ...(duvida.length === 2 ? ['III ou IV'] : [])];
+      if (incisos.length === 0) {
+        if (duvida.length > 0) emDuvida.set(p.cnpj, p.receitaBrutaAnualCents === null || p.receitaBrutaAnualCents === undefined ? (emDuvida.get(p.cnpj) ?? null) : BigInt(p.receitaBrutaAnualCents));
+        continue;
+      }
       const a = acionadas.get(p.cnpj) ?? { receita: null, incisos: new Set<string>(), socios: new Set<string>() };
       if (p.receitaBrutaAnualCents !== null && p.receitaBrutaAnualCents !== undefined) a.receita = BigInt(p.receitaBrutaAnualCents);
       incisos.forEach((i) => a.incisos.add(i));
@@ -177,7 +205,8 @@ export function alertasDeInterdependencia(socios: readonly SocioComParticipacoes
       acionadas.set(p.cnpj, a);
     }
   }
-  if (acionadas.size === 0) return [];
+  for (const cnpj of acionadas.keys()) emDuvida.delete(cnpj);
+  if (acionadas.size === 0 && emDuvida.size === 0) return [];
   const out: AlertaSimples[] = [];
   const semReceita = [...acionadas.entries()].filter(([, a]) => a.receita === null).map(([cnpj]) => cnpj).sort();
   if (semReceita.length > 0) {
@@ -196,6 +225,16 @@ export function alertasDeInterdependencia(socios: readonly SocioComParticipacoes
       codigo: 'INTERDEPENDENCIA_SOCIO',
       detalhe: `receita bruta global de ${reais(global)} (empresa + participações informadas de ${nomes.join(', ')}) acima de ${reais(limiteCents)}: vedação ao Simples pela LC 123 art. 3º § 4º ${incisos.join(', ')}`,
     });
+  } else if (limiteCents > 0n && emDuvida.size > 0) {
+    const possivel = [...emDuvida.values()].reduce<bigint>((t, r) => t + (r ?? 0n), global);
+    const faltaReceita = [...emDuvida.values()].some((r) => r === null);
+    if (possivel > limiteCents || faltaReceita) {
+      out.push({
+        severity: 'INFO',
+        codigo: 'INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA',
+        detalhe: `informe se ${[...emDuvida.keys()].sort().join(', ')} é beneficiada pela LC 123 (ME ou EPP, mesmo fora do Simples)${faltaReceita ? ' e a receita bruta anual' : ''}: da resposta depende a LC 123 art. 3º § 4º III ou IV, que veda o Simples se a receita bruta global passar ${reais(limiteCents)}`,
+      });
+    }
   }
   return out;
 }

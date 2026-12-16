@@ -35,20 +35,20 @@ const apuracao = (over: Partial<ApuracaoParaResumo> = {}): ApuracaoParaResumo =>
 
 describe('achado 2 — linha VENCIMENTO publicada com regra desconhecida ⇒ vencimento null + aviso (dono 23/10), não erro', () => {
   it('só valorInt (sem valorTexto) na linha publicada: o resumo sai com null e o aviso VENCIMENTO_REGRA_DESCONHECIDA', () => {
-    const errada = todas.map((l) => (l.id === 'ibscbs-cbs-vencimento-2027' ? { ...l, valorInt: 20, valorTexto: null } : l));
+    const errada = todas.map((l) => (l.id === 'ibscbs-cbs-vencimento-2027-ato15-jan-mai' ? { ...l, valorInt: 20, valorTexto: null } : l));
     let r: ReturnType<typeof resumoIbsCbs> | undefined;
     expect(() => {
       r = resumoIbsCbs({ apuracao: apuracao(), vencimento: vencimentoIbsCbsDe(errada, 'CBS', '2027-01'), feriados: todas, codMun: '3550308' });
     }).not.toThrow();
     expect(r?.vencimento).toBeNull();
     expect(r?.avisos.map((a) => a.split(':')[0])).toEqual(['VENCIMENTO_REGRA_DESCONHECIDA']);
-    expect(r?.avisos[0]).toContain('ibscbs-cbs-vencimento-2027');
+    expect(r?.avisos[0]).toContain('ibscbs-cbs-vencimento-2027-ato15-jan-mai');
   });
 });
 
 describe('achado 3 — resumo de apuração SUPERSEDED avisa que a versão foi substituída (dono 23/10: 200 + aviso)', () => {
   it('apuração substituída ⇒ aviso APURACAO_SUBSTITUIDA; a viva não o recebe', () => {
-    const venc = vencimentoIbsCbsDe(todas, 'CBS', '2027-01');
+    const venc = vencimentoIbsCbsDe(todas, 'CBS', '2027-11');
     const velha = resumoIbsCbs({ apuracao: apuracao({ substituida: true }), vencimento: venc, feriados: todas, codMun: '3550308' });
     expect(velha.avisos.map((a) => a.split(':')[0])).toEqual(['APURACAO_SUBSTITUIDA']);
     const viva = resumoIbsCbs({ apuracao: apuracao(), vencimento: venc, feriados: todas, codMun: '3550308' });

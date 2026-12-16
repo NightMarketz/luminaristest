@@ -28,6 +28,7 @@ import { TABELA_ANEXO_XI, chavesInexistentes } from '../models/meiAnexoXi';
 import { anoComecaNoOuDepoisDoMarco, anoTerminaAntesDoMarco, dataDoMarco, inicioOpcaoIbsCbsDasCompetencia, rotuloDoMarco } from '../models/marcoLegal';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 import type { PresumidoTetoService } from './PresumidoTetoService';
+import { motivosDoTeto } from '../paises/br/domain/elegibilidadeRegimeAno';
 
 export const COMPANY_FISCAL_PROFILE_UPDATED = 'company_fiscal_profile.updated';
 export const COMPANY_FISCAL_PROFILE_DELETED = 'company_fiscal_profile.deleted';
@@ -424,12 +425,14 @@ export class CompanyFiscalProfileService {
    * `lucroRealObrigatorio = false` e receita de Y−1 acima do teto ⇒ aviso do código de receita (0220 de obrigada, não 3373).
    * O inverso (`true` com receita dentro) é válido — a obrigação pode vir dos outros incisos do art. 14 — e não avisa.
    * MEI/SIMPLES nunca leem o teto (invariante 8).
+   * MONTADOR-UNICO item 7 (F-PBA-5): quem decide se o REAL é obrigatório pela receita é a elegibilidade (`motivosDoTeto`),
+   * não uma comparação daqui. Os avisos do PRESUMIDO seguem os do teto: divergência e meses faltantes não são motivo de regime.
    */
   private async avisosDoTeto(scope: AccountingScope, ano: number, view: CompanyFiscalProfileView): Promise<string[]> {
     if (view.regime === 'PRESUMIDO') return (await this.presumidoTeto.avaliar(scope, ano)).avisos;
     if (view.regime === 'REAL' && view.lucroRealObrigatorio === false) {
-      const r = await this.presumidoTeto.avaliar(scope, ano);
-      if (r.situacao === 'EXCEDIDO') {
+      const motivos = motivosDoTeto('REAL', { ano, tetoPresumido: await this.presumidoTeto.avaliar(scope, ano) });
+      if (motivos.some((m) => m.code === 'OBRIGACAO_REAL_RECEITA_ACIMA_DO_TETO')) {
         return [
           `lucroRealObrigatorio = false, mas a receita total de ${ano - 1} passou do teto do Presumido — a empresa é obrigada ao Lucro Real (Lei 9.718/1998 art. 14 I) e o código de receita do DARF é o 0220, não o 3373.`,
         ];

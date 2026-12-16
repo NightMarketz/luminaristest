@@ -38,3 +38,8 @@ export interface YearEligibility<TRegime extends string, TAlert, TCode extends s
  * O `state` de cada `RegimeEligibility` sai desta função. Implementação: item 5 (PR-1).
  */
 export type AggregateEligibility = (reasons: ReadonlyArray<Pick<EligibilityReason, 'state'>>) => EligibilityState;
+
+export const aggregateEligibility: AggregateEligibility = (reasons) => {
+  if (reasons.some((r) => r.state === 'BARRED')) return 'BARRED';
+  return reasons.some((r) => r.state === 'UNVERIFIED') ? 'UNVERIFIED' : 'ELIGIBLE';
+};
