@@ -15,7 +15,11 @@ const PUBLIC_EXEC = '^src/features/[^/]+/public/(?!.*\\.types\\.ts$)';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale
 // para toda feature, inclusive as que ainda vão nascer.
-const LAYER_DIR = '/(services|repositories|policies|models|dtos|controllers|domain|ports|adapters|public)/';
+// Emenda 15/12/2026 (dono, fork L-20261127-122629-0d42: "Virar camada oficial"): `legalParameters/`, o registro de formato
+// que cada domínio e país declara, é camada. Vale só dentro de `paises/<cc>/`: o nome solto casaria também a raiz da feature
+// `features/legalParameters/` e a tiraria inteira da M2.
+const LAYER_DIR =
+  '/(services|repositories|policies|models|dtos|controllers|domain|ports|adapters|public|paises/[^/]+/legalParameters)/';
 const M2_FEATURES = '[^/]+';
 // ETAPA DECLARADA (dono, questionário, 27/11/2026: "Fica, isenção nomeada"; lacuna L-20261127-122628-dabb):
 // `accounting/fixtures/` (plano de contas padrão) é dado do Brasil e vai para `accounting/paises/br/domain/`
@@ -116,8 +120,10 @@ module.exports = {
     {
       name: 'L6-model-dto-are-leaves',
       severity: 'error',
-      comment: 'models/ e dtos/ são folhas de tipo/contrato: não importam camada executável.',
-      from: { path: '/(models|dtos)/', pathNot: TEST },
+      comment:
+        'models/ e dtos/ são folhas de tipo/contrato: não importam camada executável. PAIS-NA-BORDA-F3 item 12 (F-F3-3 a, ' +
+        '26/11): o registro de formato da borda (paises/<cc>/legalParameters/) também é folha — declara regra pura, nunca lê dado.',
+      from: { path: '(/(models|dtos)/|/paises/[^/]+/legalParameters/)', pathNot: TEST },
       to: { path: `(/repositories/|/services/|/controllers/|^src/routes/|${PRISMA}|${PUBLIC_EXEC})` },
     },
     // ---- §2.1 DynamicTable × Prisma first-class ----
@@ -204,6 +210,21 @@ module.exports = {
       comment: 'ADR-PAIS-NA-BORDA R3: paises/<cc>/ não importa paises/<outro>/, em qualquer domínio (o mesmo país em outro domínio pode). Nasce em 0.',
       from: { path: '^src/features/[^/]+/paises/([^/]+)/', pathNot: TEST },
       to: { path: PAIS, pathNot: '^src/features/[^/]+/paises/$1/' },
+    },
+    // ---- ADR-PAIS-NA-BORDA fatia F3: a plataforma de parâmetros legais não conhece domínio — emenda 2026-11-26 (ADR-ARCH-BOUNDARIES §1.4) ----
+    {
+      name: 'LP1-legal-params-platform-not-domain',
+      severity: 'error',
+      comment:
+        'F-F3-3 (a), lacuna 0d37: features/legalParameters/ (fora de teste) não importa outra feature. O formato e o nome de cada ' +
+        'tabela vêm do registro que a borda de cada domínio e país declara (lib/factory.ts compõe). O pathNot é o resíduo da fatia ' +
+        'F2 (lacuna b556): as 3 arestas para a contabilidade (dates, AuditService, AccountingScope), escopo que só encolhe — a F2 o ' +
+        'esvazia; entrada nova = emenda datada do ADR. Import type conta. Nasce em 0: nunca entra no known-violations.',
+      from: { path: '^src/features/legalParameters/', pathNot: TEST },
+      to: {
+        path: '^src/features/(?!legalParameters/)',
+        pathNot: '^src/features/accounting/(models/dates|services/AuditService|public/accountingScope\\.types)\\.ts$',
+      },
     },
     // ---- lib/ é infraestrutura ----
     {

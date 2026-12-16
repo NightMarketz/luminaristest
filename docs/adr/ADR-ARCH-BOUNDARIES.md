@@ -31,6 +31,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | C1 | núcleo do razão (`PostingService`, `PeriodService`, `AuditService`, `ExerciseClosingService`, `ReconciliationService` e os repositórios do razão) só importa uma **lista fechada** (§1.2): fiscal e localização (`paises/**`, `TaxAssessment*`, `ILalurRepository`, `lib/ofx\|cnab\|sped\|ecf…`) entram por porta de `ports/LedgerPorts.ts`. Emenda 2026-11-24 (§1.2) | **0** (5 → 0 no PR) |
 | P1 | o centro (`features/<d>/` fora de `paises/`) não importa `features/*/paises/**`, salvo o escopo nomeado `LEGADO_BR` (ADR-PAIS-NA-BORDA §3.1). Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
 | P2 | `features/*/paises/<cc>/` não importa `features/*/paises/<outro>/`. Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
+| LP1 | a plataforma `features/legalParameters/**` (fora de teste) não importa outra feature; resíduo nomeado da F2 no `pathNot` (3 arquivos da contabilidade, só encolhe). Emenda 2026-11-26 (§1.4) | **0** (em 26/11) |
 | F1 | libs fiscais puras (`lib/{sped,ecf,ecfReal,nfe*,nfse*,mit,cnab,ofx,cnpj,cpf,referentialCatalog}.ts`) só leem `features/*/models/` e `features/*/paises/<cc>/models/` (G1, §1.3) — nada de service/repository/Prisma/HTTP | 0 |
 | X1 | `lib/` (exceto `factory.ts`) não importa lógica de feature (models permitidos, inclusive `paises/<cc>/models/`, §1.3) | 0 |
 | X2 | produção não importa teste | 0 |
@@ -43,7 +44,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | D2 | `domain/` é pura: não importa repository, service, controller, route, `lib/prisma` nem Express (F-MBE-4 a). Emenda 2026-11-24 (§8). Desde 25/11 (§8.3), nem `lib/factory.ts` | **0** |
 | J1 | `src/jobs/` não importa repository nem `lib/prisma`; fora da regra: `jobs/repositories/` e as CLIs `migratePlano4NiveisCli`, `rekeyLegacyUnitCli`, `seedAccountingFixtureCli`. Emenda 2026-11-24 (§8) | 16 (em 24/11) |
 | M4 | `features/<x>/public/<nome>.types.ts` só importa `models/` e `dtos/` da própria feature: carrega tipo, enum e constante, nada executável (dono, questionário, 24/11: "Tudo em user.types.ts"). Emenda 2026-11-24 (§8.1) | **0** |
-| M2 | peça de feature mora em pasta de camada (`services`, `repositories`, `policies`, `models`, `dtos`, `controllers`, `domain`, `ports`, `adapters`, `public`); sem exceção para `index.ts`; `dynamicTables/rules/` isenta por nome. Entrou por feature (F-MBE-2 c): `dynamicTables` desde 24/11 (§8.2), `analytics` e `sectorKits` desde 25/11 (§8.4), `interview`, `crm`, `fx` e `accountingBinding` desde 25/11 (§8.5); com a `accounting`, desde 27/11 (§8.6), **vale para toda feature** (`[^/]+`), com um arquivo em etapa declarada, isento por nome: `accounting/fixtures/ChartOfAccountsFixture.ts`. Desde 25/11 (§8.3) são três regras com o mesmo alvo — `M2` (arquivo importado, teste inclusive), `M2b` (arquivo que importa algo) e `M2c` (órfão) — e todo `.ts` de produção fora de pasta de camada reprova, com ou sem importador | **0** |
+| M2 | peça de feature mora em pasta de camada (`services`, `repositories`, `policies`, `models`, `dtos`, `controllers`, `domain`, `ports`, `adapters`, `public` e, desde 15/12, `paises/<cc>/legalParameters`, §1.4); sem exceção para `index.ts`; `dynamicTables/rules/` isenta por nome. Entrou por feature (F-MBE-2 c): `dynamicTables` desde 24/11 (§8.2), `analytics` e `sectorKits` desde 25/11 (§8.4), `interview`, `crm`, `fx` e `accountingBinding` desde 25/11 (§8.5); com a `accounting`, desde 27/11 (§8.6), **vale para toda feature** (`[^/]+`), com um arquivo em etapa declarada, isento por nome: `accounting/fixtures/ChartOfAccountsFixture.ts`. Desde 25/11 (§8.3) são três regras com o mesmo alvo — `M2` (arquivo importado, teste inclusive), `M2b` (arquivo que importa algo) e `M2c` (órfão) — e todo `.ts` de produção fora de pasta de camada reprova, com ou sem importador | **0** |
 
 **Imports `type`-only contam.** Interface de repository dentro de policy é exatamente o sinal de policy impura que L5 quer ver.
 
@@ -137,6 +138,34 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 - **Pontos cegos declarados:** a regra lê import, não texto (nome brasileiro no centro, como `Componentes` ou `LinhaLegal`, não é pego); código do país fora de `features/`
   (`src/lib/{sped,ecf,nfe…}`) não é borda nem centro para a P1 e segue pelas regras F1/X1; `LEGADO_BR` é exceção por caminho, e o que um arquivo dele importa de `paises/`
   não é limitado.
+
+### 1.4 Emenda 2026-11-26 — a plataforma de parâmetros legais não conhece domínio (fatia F3 do ADR-PAIS-NA-BORDA)
+
+- **Decisão:** F-F3-3 (a), dono, 26/11 ([`D-2026-11-26-PAIS-NA-BORDA-F3-FORKS`](../plano/decisoes/D-2026-11-26-PAIS-NA-BORDA-F3-FORKS.md)):
+  *"(a) LP1 + L6 no check:arch"*. Cobertura: exceção de 13/10 (§4), gate estático.
+- **L6 estendida (PR-F3-0, item 12):** o `from` passa a casar também `/paises/[^/]+/legalParameters/`. O registro de formato que cada domínio e país
+  declara é folha como `models/`: regra pura, sem repositório, serviço, controller, rota nem Prisma. Sem isso a pasta nova (que não é subpasta de camada)
+  poderia ler dado sem reprovar. Baseline 11 → 11. **Prova por plantio (26/11):** `accounting/paises/br/legalParameters/__sonda.ts` com
+  `import type { IAccountRepository }` ⇒ `error L6-model-dto-are-leaves: …/__sonda.ts → …/repositories/IAccountRepository.ts`, `x 1 dependency violations`;
+  sem o plantio, "no dependency violations found".
+- **LP1 nova (PR-F3-1, item 14):** `LP1-legal-params-platform-not-domain`, de `^src/features/legalParameters/` (fora de teste) para
+  `^src/features/(?!legalParameters/)`. É o `comoProvar` da lacuna `0d37`: desde o item 11 (o `formatoLinha.ts` saiu) e o item 13 (o enum de nomes saiu),
+  a plataforma só lê o formato e o nome das tabelas pelo registro que o `lib/factory.ts` compõe. **Resíduo nomeado, só encolhe:** o `to.pathNot` libera
+  `^src/features/accounting/(models/dates|services/AuditService|scope/AccountingScope)\.ts$`, as 3 arestas da fatia F2 (lacuna `b556`:
+  `LegalParameterDto.ts → dates`, `LegalParameterService.ts → AuditService` e `→ AccountingScope`). A F2 esvazia o `pathNot`; entrada nova = emenda datada
+  deste ADR. Nasce em 0 e nunca entra no known-violations; baseline 11 → 11.
+- **Ponto cego declarado da LP1:** o `pathNot` é por arquivo de destino, não por aresta. Qualquer arquivo da plataforma pode importar esses 3 arquivos sem
+  reprovar, não só os dois que os importam hoje. O dependency-cruiser não exprime exceção por par (origem, destino) numa regra só; a revisão de PR cobre
+  a 4ª aresta até a F2 fechar o `pathNot`.
+- **Prova por plantio da LP1 (26/11):** `legalParameters/models/__sonda.ts` com `import { CATEGORIAS_NUCLEO } from '../../dp/models/vinculo'` ⇒
+  `error LP1-legal-params-platform-not-domain: src/features/legalParameters/models/__sonda.ts → src/features/dp/models/vinculo.ts`,
+  `x 1 dependency violations`, exit 1. Sem o plantio: "no dependency violations found", exit 0. A mesma sonda importando `accounting/models/dates`
+  sai com exit 0 (o ponto cego acima, medido).
+- **Emenda 2026-12-15 (pouso da F3 na `main`, PR-F3-P, R2.6):** o `MODULE-BOUNDARIES` (#1569) moveu o `AccountingScope` para
+  `accounting/public/accountingScope.types.ts`. O `pathNot` da LP1 é hoje
+  `^src/features/accounting/(models/dates|services/AuditService|public/accountingScope\.types)\.ts$`: as mesmas 3 arestas, com o caminho novo.
+- **Emenda 2026-12-15 (`M2`, fork `L-20261127-122629-0d42`, dono: "Virar camada oficial"):** `paises/<cc>/legalParameters/` entra na `LAYER_DIR`. O nome
+  vale só dentro de `paises/<cc>/`: solto, casaria a raiz `features/legalParameters/` e tiraria a feature inteira da `M2`.
 
 ## 2. Fronteiras aprovadas — my-app (`my-app/.dependency-cruiser.cjs`)
 
@@ -550,3 +579,5 @@ sem arquivo de sonda).
   (medido com `npm run check:arch` logo depois de cada `git mv`).
 - **Encontro com a `P1`/`P2` do `PAIS-NA-BORDA` (#1428, ainda fora desta branch):** `paises/br/legalParameters/` não
   está na `LAYER_DIR`, e a `LEGADO_BR` cita `accounting/dfe/`. Fork na caixa (`L-20261127-122629-0d42`).
+  **Emenda 2026-12-15:** o dono respondeu "Virar camada oficial"; a pasta entrou na `LAYER_DIR` no PR-F3-P (§1.4), e a
+  `LEGADO_BR` já cita `adapters/dfe/` desde o #1584 (as portas em `ports/` são centro e ficam fora dela).

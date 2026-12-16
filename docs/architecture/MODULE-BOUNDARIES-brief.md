@@ -203,6 +203,7 @@ O gate lê ambiente (o `node_modules` resolve por junção do depósito): a prov
 
 ```js
 // server/.dependency-cruiser.cjs — TEST e PRISMA como já estão no arquivo
+// Emenda 15/12/2026 (dono, 0d42, "Virar camada oficial"): a lista em vigor inclui também `paises/[^/]+/legalParameters`.
 const LAYER_DIR = '/(services|repositories|policies|models|dtos|controllers|domain|ports|adapters|public)/';
 const M2_FEATURES = '(dynamicTables)'; // cresce a cada PR-3.x; termina em [^/]+ (F-MBE-2 c)
 
