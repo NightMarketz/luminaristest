@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, renderHook, waitFor, act } from '@testing-library/react';
 
@@ -39,7 +39,8 @@ describe('W7 item 1 — saudação uma vez só, inclusive em StrictMode', () => 
 
 let hook: ReturnType<typeof useAiInterview>;
 function Probe() {
-  hook = useAiInterview();
+  const h = useAiInterview();
+  useEffect(() => { hook = h; });
   return null;
 }
 

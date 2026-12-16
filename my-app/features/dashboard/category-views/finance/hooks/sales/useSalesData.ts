@@ -106,23 +106,24 @@ export function useSalesData(tables: IDynamicTable[]) {
 
     // 8. Mutation: updateSale
     const [updating, setUpdating] = useState<string | null>(null);
+    const salesTableId = salesTable?.id;
 
     const updateSale = useCallback(async (
         saleId: string,
         payload: Record<string, unknown>,
         successMessage?: string
     ): Promise<void> => {
-        if (!salesTable?.id) return;
+        if (!salesTableId) return;
         try {
             setUpdating(saleId);
-            await FinanceService.updateSale(salesTable.id, saleId, payload, successMessage);
+            await FinanceService.updateSale(salesTableId, saleId, payload, successMessage);
             await Promise.all([refetch(), refetchItems()]);
         } catch {
             // Erro notificado pelo apiClient
         } finally {
             setUpdating(null);
         }
-    }, [salesTable?.id, refetch, refetchItems]);
+    }, [salesTableId, refetch, refetchItems]);
 
     // 9. Mutations dedicadas do ciclo da venda (LAC-A): pay/cancel/return vão às rotas
     // /api/sales/* — NUNCA ao PUT genérico, que bate no immutableAfter da venda Finalized e
@@ -131,17 +132,17 @@ export function useSalesData(tables: IDynamicTable[]) {
         saleId: string,
         action: (tableId: string) => Promise<unknown>,
     ): Promise<void> => {
-        if (!salesTable?.id) return;
+        if (!salesTableId) return;
         try {
             setUpdating(saleId);
-            await action(salesTable.id);
+            await action(salesTableId);
             await Promise.all([refetch(), refetchItems()]);
         } catch {
             // Erro notificado pelo apiClient
         } finally {
             setUpdating(null);
         }
-    }, [salesTable?.id, refetch, refetchItems]);
+    }, [salesTableId, refetch, refetchItems]);
 
     const paySale = useCallback((
         saleId: string,

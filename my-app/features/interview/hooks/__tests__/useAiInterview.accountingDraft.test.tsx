@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 
@@ -17,8 +17,9 @@ const jsonResponse = (body: unknown) => ({ ok: true, status: 201, json: async ()
 
 let hook: ReturnType<typeof useAiInterview>;
 function Probe() {
-  hook = useAiInterview();
-  return <span data-testid="creating">{String(hook.isCreating)}</span>;
+  const h = useAiInterview();
+  useEffect(() => { hook = h; });
+  return <span data-testid="creating">{String(h.isCreating)}</span>;
 }
 
 async function criarComResposta(createBody: unknown) {

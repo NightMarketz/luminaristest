@@ -46,8 +46,8 @@ function UserListPage({ }: UserListPageProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const limit = 6;
 
-  // MODIFIED: fetchUsersCallback for useCallback
-  async function fetchUsersCallback(pageToFetch: number) {
+  // MODIFIED: fetchUsers memoized with an inline function (React Compiler needs it inline)
+  const fetchUsers = useCallback(async (pageToFetch: number) => {
     setLoading(true);
     setError(null);
     try {
@@ -62,8 +62,7 @@ function UserListPage({ }: UserListPageProps) {
     } finally {
       setLoading(false);
     }
-  }
-  const fetchUsers = useCallback(fetchUsersCallback, [limit, t]);
+  }, [limit, t]);
 
   // MODIFIED: useEffect callback extracted
   function userListEffect() {
