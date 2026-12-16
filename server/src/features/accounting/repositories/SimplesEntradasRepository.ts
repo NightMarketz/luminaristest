@@ -21,6 +21,11 @@ export class SimplesEntradasRepository implements ISimplesEntradasRepository {
     });
   }
 
+  public async unitIdsComHistorico(ownerUserId: string, competencias: readonly string[], tx?: Prisma.TransactionClient): Promise<string[]> {
+    const g = await (tx ?? prisma).simplesHistoricoMensal.groupBy({ by: ['unitId'], where: { userId: ownerUserId, competencia: { in: [...competencias] } } });
+    return g.map((r) => r.unitId).sort();
+  }
+
   public async upsertSegregacao(scope: AccountingScope, competencia: string, parcelas: Prisma.InputJsonValue, tx?: Prisma.TransactionClient): Promise<SimplesSegregacaoManual> {
     const w = accountingScopeWhere(scope);
     return (tx ?? prisma).simplesSegregacaoManual.upsert({
