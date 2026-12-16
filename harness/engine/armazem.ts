@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import type { ZodType } from 'zod';
 import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
-import { infra, uso } from './erros.ts';
+import { type ErroDoMotor, infra, uso } from './erros.ts';
 
 /**
  * Onde o motor grava (ADR §2.5): `<git-common-dir>/harness/`, fora do git e igual para todas as worktrees.
@@ -76,12 +76,11 @@ export function listarEstados(raiz: string): EstadoTarefa[] {
 
 const pausa = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** No Windows o `rename` por cima de um arquivo aberto por um leitor falha por instantes. */
-function renomear(de: string, para: string): void {
+/** No Windows, renomear por cima de um arquivo aberto por outro programa, lê-lo ou apagá-lo falha por instantes. */
+function insistir<T>(fn: () => T): T {
   for (let vez = 1; ; vez++) {
     try {
-      renameSync(de, para);
-      return;
+      return fn();
     } catch (e) {
       if (vez >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(codigoDe(e) ?? '')) throw e;
       pausa(50);
@@ -89,18 +88,39 @@ function renomear(de: string, para: string): void {
   }
 }
 
+const apagar = (caminho: string): void => insistir(() => rmSync(caminho, { force: true }));
+
 export interface Preparado { publicar(): void; descartar(): void }
 
-/** Escreve em temporário; `publicar` faz o `rename`. Entre os dois o `cli` acrescenta a linha da trilha. */
-export function prepararGravacao(caminho: string, conteudo: unknown): Preparado {
+/**
+ * Escreve em temporário; `publicar` faz o `rename`: quem lê vê o arquivo antigo ou o novo, nunca a metade. Se escrever ou
+ * renomear falha, o antigo fica e o temporário sai.
+ */
+export function prepararTexto(caminho: string, texto: string): Preparado {
   const temporario = `${caminho}.${process.pid}.tmp`;
-  mkdirSync(dirname(caminho), { recursive: true });
-  writeFileSync(temporario, `${JSON.stringify(conteudo, null, 2)}\n`);
-  return {
-    publicar: () => renomear(temporario, caminho),
-    descartar: () => rmSync(temporario, { force: true }),
+  const descartar = (): void => {
+    try {
+      apagar(temporario);
+    } catch { /* o temporário que sobra não é lido por ninguém; não pode esconder o erro de quem chamou */ }
   };
+  const tentar = (passo: () => void): void => {
+    try {
+      passo();
+    } catch (e) {
+      descartar();
+      throw infra(`não gravei ${caminho}: ${(e as Error).message}`);
+    }
+  };
+  tentar(() => {
+    mkdirSync(dirname(caminho), { recursive: true });
+    writeFileSync(temporario, texto);
+  });
+  return { publicar: () => tentar(() => insistir(() => renameSync(temporario, caminho))), descartar };
 }
+
+/** Entre preparar e publicar o `registro` acrescenta a linha da trilha. */
+export const prepararGravacao = (caminho: string, conteudo: unknown): Preparado =>
+  prepararTexto(caminho, `${JSON.stringify(conteudo, null, 2)}\n`);
 
 export const prepararEstado = (raiz: string, tarefa: EstadoTarefa): Preparado =>
   prepararGravacao(arquivoDoEstado(raiz, tarefa.task_id), EstadoTarefa.parse(tarefa));
@@ -125,12 +145,23 @@ function vivo(pid: number): boolean {
   }
 }
 
-/** `undefined` = não há trava ou não deu para ler; `null` = há, e o conteúdo é ilegível. */
-function lerTrava(caminho: string): Dono | null | undefined {
+/** `undefined` = não há trava; `null` = há, e o conteúdo é ilegível. */
+function abrirTrava(caminho: string): Dono | null | undefined {
   try {
     return JSON.parse(readFileSync(caminho, 'utf8')) as Dono;
   } catch (e) {
-    return e instanceof SyntaxError ? null : undefined;
+    if (e instanceof SyntaxError) return null;
+    if (codigoDe(e) === 'ENOENT') return undefined;
+    throw e;
+  }
+}
+
+/** Como `abrirTrava`, e a que não deu para ler também é `undefined`. */
+function lerTrava(caminho: string): Dono | null | undefined {
+  try {
+    return abrirTrava(caminho);
+  } catch {
+    return undefined;
   }
 }
 
@@ -162,8 +193,21 @@ function criar(caminho: string): Dono | undefined {
 
 /** Só apaga a própria trava. Vencida, ela pode estar sendo retomada agora: fica para quem a retomar. */
 function soltar(caminho: string, dono: Dono): void {
-  const atual = lerTrava(caminho);
-  if (atual?.pid === dono.pid && atual.desde === dono.desde && !venceu(dono)) rmSync(caminho, { force: true });
+  const atual = insistir(() => abrirTrava(caminho));
+  if (atual?.pid === dono.pid && atual.desde === dono.desde && !venceu(dono)) apagar(caminho);
+}
+
+/** Solta todas, mesmo que uma falhe, e devolve a primeira falha. A que sobrar é órfã quando este processo acabar. */
+function soltarTodas(travas: readonly (() => void)[]): ErroDoMotor | undefined {
+  let falha: ErroDoMotor | undefined;
+  for (const solta of travas) {
+    try {
+      solta();
+    } catch (e) {
+      falha ??= infra(`o trabalho terminou, mas não soltei a trava: ${(e as Error).message}`);
+    }
+  }
+  return falha;
 }
 
 /**
@@ -174,10 +218,10 @@ function retomar(caminho: string): Dono | undefined {
   const soltarVez = ocupar(`${caminho}.retomada`);
   try {
     if (!soltarVez || !orfa(caminho)) return undefined;
-    rmSync(caminho, { force: true });
+    apagar(caminho);
     return criar(caminho);
   } finally {
-    soltarVez?.();
+    if (soltarVez) soltarTodas([soltarVez]); // se falhar, a trava que acabou de ser criada continua valendo
   }
 }
 
@@ -198,10 +242,41 @@ function pegar(raiz: string, id: string): () => void {
 /** Roda `fn` com a trava de cada tarefa, pegas em ordem de id. Trava ocupada: erro de infra (saída 1), nada é gravado. */
 export async function comTrava<T>(raiz: string, ids: readonly string[], fn: () => T | Promise<T>): Promise<T> {
   const travas: (() => void)[] = [];
+  let valor: T;
   try {
     for (const id of [...new Set(ids)].sort()) travas.push(pegar(raiz, id));
-    return await fn();
-  } finally {
-    for (const solta of travas) solta();
+    valor = await fn();
+  } catch (e) {
+    soltarTodas(travas); // quem chamou precisa do erro do trabalho, não do da trava
+    throw e;
   }
+  const falha = soltarTodas(travas);
+  if (falha) throw falha;
+  return valor;
+}
+
+/**
+ * Trava de um arquivo que várias tarefas escrevem (a fila do dono). Ao contrário da de tarefa, espera a vez: quem a
+ * segura só lê e regrava um texto. Pode ser pega dentro de `comTrava`; nunca pegue outra trava dentro dela.
+ */
+export function naVez<T>(arquivo: string, fn: () => T, esperaMs = 10_000): T {
+  const caminho = `${arquivo}.lock`;
+  mkdirSync(dirname(caminho), { recursive: true });
+  const fim = Date.now() + esperaMs;
+  let solta = ocupar(caminho);
+  while (!solta) {
+    if (Date.now() >= fim) throw infra(`${arquivo} está ocupado há ${esperaMs} ms (PID ${lerTrava(caminho)?.pid ?? '?'})`);
+    pausa(10);
+    solta = ocupar(caminho);
+  }
+  let valor: T;
+  try {
+    valor = fn();
+  } catch (e) {
+    soltarTodas([solta]);
+    throw e;
+  }
+  const falha = soltarTodas([solta]);
+  if (falha) throw falha;
+  return valor;
 }
