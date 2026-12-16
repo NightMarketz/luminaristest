@@ -1,6 +1,6 @@
 {
-  "DpModuleDto.ts": {
-    "AtivarModuloSchema": {
+  "DpAfastamentoFeriasDto.ts": {
+    "CreateAfastamentoSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
@@ -8,39 +8,60 @@
           "type": "string",
           "minLength": 1
         },
-        "moduleKey": {
-          "type": "string",
-          "enum": [
-            "DP-PONTO",
-            "DP-PAG",
-            "DP-BEN",
-            "DP-ADM",
-            "DP-APP",
-            "DP-DES",
-            "DP-GED",
-            "DP-CAT",
-            "DP-BI"
-          ]
-        },
-        "competenciaInicio": {
-          "type": "string",
-          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
-        },
         "motivo": {
           "type": "string",
-          "minLength": 3,
+          "pattern": "^\\d{2}$"
+        },
+        "inicio": {
+          "type": "string"
+        },
+        "fim": {
+          "type": "string"
+        },
+        "observacao": {
+          "type": "string",
+          "minLength": 1,
           "maxLength": 500
         }
       },
       "required": [
         "unitId",
-        "moduleKey",
-        "competenciaInicio",
-        "motivo"
+        "motivo",
+        "inicio"
       ],
       "additionalProperties": false
     },
-    "DpIdParamSchema": {
+    "CreateFeriasImplantacaoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aquisitivoInicio": {
+          "type": "string"
+        },
+        "diasGozados": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "fonte": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "unitId",
+        "aquisitivoInicio",
+        "diasGozados",
+        "fonte"
+      ],
+      "additionalProperties": false
+    },
+    "DpAfastamentoIdParamSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
@@ -48,20 +69,90 @@
           "type": "string",
           "format": "cuid",
           "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "afastamentoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
         }
       },
       "required": [
-        "id"
+        "id",
+        "afastamentoId"
       ],
       "additionalProperties": false
     },
-    "DpScopeQuerySchema": {
+    "DpFeriasImplantacaoIdParamSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "implantacaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "id",
+        "implantacaoId"
+      ],
+      "additionalProperties": false
+    },
+    "DpFeriasQuerySchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
         "unitId": {
           "type": "string",
           "minLength": 1
+        },
+        "dataRef": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unitId",
+        "dataRef"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateAfastamentoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motivo": {
+          "type": "string",
+          "pattern": "^\\d{2}$"
+        },
+        "inicio": {
+          "type": "string"
+        },
+        "fim": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observacao": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -69,7 +160,7 @@
       ],
       "additionalProperties": false
     },
-    "EncerrarModuloSchema": {
+    "UpdateFeriasImplantacaoSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
@@ -77,20 +168,19 @@
           "type": "string",
           "minLength": 1
         },
-        "competenciaFim": {
-          "type": "string",
-          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        "diasGozados": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
         },
-        "motivo": {
+        "fonte": {
           "type": "string",
-          "minLength": 3,
-          "maxLength": 500
+          "minLength": 1,
+          "maxLength": 200
         }
       },
       "required": [
-        "unitId",
-        "competenciaFim",
-        "motivo"
+        "unitId"
       ],
       "additionalProperties": false
     }
@@ -340,6 +430,17 @@
           "type": "string",
           "minLength": 1
         },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "page": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
         "limit": {
           "default": 50,
           "type": "integer",
@@ -370,6 +471,42 @@
       "required": [
         "id",
         "parametroId"
+      ],
+      "additionalProperties": false
+    },
+    "DpVinculoListQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "page": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "trabalhadorId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "unitId"
       ],
       "additionalProperties": false
     },
@@ -564,559 +701,6 @@
           "type": "string"
         },
         "nome": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "unitId"
-      ],
-      "additionalProperties": false
-    }
-  },
-  "DpVinculoDto.ts": {
-    "CorrigirVersaoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "lotacaoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "cargoId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "jornadaId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sindicatoId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "salarioCents": {},
-        "unidadeSalario": {
-          "type": "string",
-          "enum": [
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "7"
-          ]
-        }
-      },
-      "required": [
-        "unitId"
-      ],
-      "additionalProperties": false
-    },
-    "CreateTrabalhadorSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "cpf": {
-          "type": "string",
-          "pattern": "^\\d{11}$"
-        },
-        "nome": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "nascimento": {
-          "type": "string"
-        },
-        "pcd": {
-          "default": false,
-          "type": "boolean"
-        },
-        "employeeRef": {
-          "type": "string",
-          "minLength": 1
-        },
-        "partnerId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "unitId",
-        "cpf",
-        "nome",
-        "nascimento"
-      ],
-      "additionalProperties": false
-    },
-    "CreateVersaoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "vigenteDesde": {
-          "type": "string"
-        },
-        "lotacaoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "cargoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "jornadaId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "sindicatoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "salarioCents": {},
-        "unidadeSalario": {
-          "type": "string",
-          "enum": [
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "7"
-          ]
-        }
-      },
-      "required": [
-        "unitId",
-        "vigenteDesde",
-        "lotacaoId",
-        "salarioCents",
-        "unidadeSalario"
-      ],
-      "additionalProperties": false
-    },
-    "CreateVinculoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "trabalhadorId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "matricula": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "categoria": {
-          "type": "string",
-          "pattern": "^\\d{3}$"
-        },
-        "dataInicio": {
-          "type": "string"
-        },
-        "dataTermino": {
-          "type": "string"
-        },
-        "versao": {
-          "type": "object",
-          "properties": {
-            "lotacaoId": {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            "cargoId": {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            "jornadaId": {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            "sindicatoId": {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            "salarioCents": {},
-            "unidadeSalario": {
-              "type": "string",
-              "enum": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6",
-                "7"
-              ]
-            }
-          },
-          "required": [
-            "lotacaoId",
-            "salarioCents",
-            "unidadeSalario"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "unitId",
-        "trabalhadorId",
-        "matricula",
-        "categoria",
-        "dataInicio",
-        "versao"
-      ],
-      "additionalProperties": false
-    },
-    "DpVersaoIdParamSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "versaoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "id",
-        "versaoId"
-      ],
-      "additionalProperties": false
-    },
-    "UpdateTrabalhadorSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "cpf": {
-          "type": "string",
-          "pattern": "^\\d{11}$"
-        },
-        "nome": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "nascimento": {
-          "type": "string"
-        },
-        "pcd": {
-          "type": "boolean"
-        },
-        "employeeRef": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "partnerId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "unitId"
-      ],
-      "additionalProperties": false
-    },
-    "VersaoVinculoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "lotacaoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "cargoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "jornadaId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "sindicatoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "salarioCents": {},
-        "unidadeSalario": {
-          "type": "string",
-          "enum": [
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "7"
-          ]
-        }
-      },
-      "required": [
-        "lotacaoId",
-        "salarioCents",
-        "unidadeSalario"
-      ],
-      "additionalProperties": false
-    }
-  },
-  "DpAfastamentoFeriasDto.ts": {
-    "CreateAfastamentoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "motivo": {
-          "type": "string",
-          "pattern": "^\\d{2}$"
-        },
-        "inicio": {
-          "type": "string"
-        },
-        "fim": {
-          "type": "string"
-        },
-        "observacao": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 500
-        }
-      },
-      "required": [
-        "unitId",
-        "motivo",
-        "inicio"
-      ],
-      "additionalProperties": false
-    },
-    "CreateFeriasImplantacaoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "aquisitivoInicio": {
-          "type": "string"
-        },
-        "diasGozados": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 30
-        },
-        "fonte": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "unitId",
-        "aquisitivoInicio",
-        "diasGozados",
-        "fonte"
-      ],
-      "additionalProperties": false
-    },
-    "DpAfastamentoIdParamSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "afastamentoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "id",
-        "afastamentoId"
-      ],
-      "additionalProperties": false
-    },
-    "DpFeriasImplantacaoIdParamSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "implantacaoId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "id",
-        "implantacaoId"
-      ],
-      "additionalProperties": false
-    },
-    "DpFeriasQuerySchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "dataRef": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "unitId",
-        "dataRef"
-      ],
-      "additionalProperties": false
-    },
-    "UpdateAfastamentoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "motivo": {
-          "type": "string",
-          "pattern": "^\\d{2}$"
-        },
-        "inicio": {
-          "type": "string"
-        },
-        "fim": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "observacao": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 500
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "unitId"
-      ],
-      "additionalProperties": false
-    },
-    "UpdateFeriasImplantacaoSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "diasGozados": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 30
-        },
-        "fonte": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200
@@ -1496,6 +1080,2379 @@
       },
       "required": [
         "unitId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "DpModuleDto.ts": {
+    "AtivarModuloSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moduleKey": {
+          "type": "string",
+          "enum": [
+            "DP-PONTO",
+            "DP-PAG",
+            "DP-BEN",
+            "DP-ADM",
+            "DP-APP",
+            "DP-DES",
+            "DP-GED",
+            "DP-CAT",
+            "DP-BI"
+          ]
+        },
+        "competenciaInicio": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId",
+        "moduleKey",
+        "competenciaInicio",
+        "motivo"
+      ],
+      "additionalProperties": false
+    },
+    "DpIdParamSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "DpScopeQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "EncerrarModuloSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "competenciaFim": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId",
+        "competenciaFim",
+        "motivo"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "DpRespostasDto.ts": {
+    "DpAfastamentoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vinculoId": {
+          "type": "string"
+        },
+        "motivo": {
+          "type": "string"
+        },
+        "inicio": {
+          "type": "string"
+        },
+        "fim": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observacao": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "vinculoId",
+        "motivo",
+        "inicio",
+        "fim",
+        "observacao",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpCargoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "cbo": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "cbo",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpCargosPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "cbo": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nome",
+              "cbo",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpConvencaoParametroViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "convencaoId": {
+          "type": "string"
+        },
+        "chave": {
+          "type": "string"
+        },
+        "discriminador": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valorInt": {
+          "type": "string",
+          "pattern": "^-?\\d+$"
+        },
+        "clausula": {
+          "type": "string"
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "convencaoId",
+        "chave",
+        "discriminador",
+        "valorInt",
+        "clausula",
+        "vigenteDesde",
+        "vigenteAte",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpConvencaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sindicatoId": {
+          "type": "string"
+        },
+        "identificacao": {
+          "type": "string"
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fonte": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sindicatoId",
+        "identificacao",
+        "vigenteDesde",
+        "vigenteAte",
+        "fonte",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpConvencoesPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "sindicatoId": {
+                "type": "string"
+              },
+              "identificacao": {
+                "type": "string"
+              },
+              "vigenteDesde": {
+                "type": "string"
+              },
+              "vigenteAte": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fonte": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "sindicatoId",
+              "identificacao",
+              "vigenteDesde",
+              "vigenteAte",
+              "fonte",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpDependenteViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "trabalhadorId": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "cpfMascarado": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nascimento": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "deduzIrrf": {
+          "type": "boolean"
+        },
+        "salarioFamilia": {
+          "type": "boolean"
+        },
+        "invalido": {
+          "type": "boolean"
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "trabalhadorId",
+        "nome",
+        "cpfMascarado",
+        "nascimento",
+        "tipo",
+        "deduzIrrf",
+        "salarioFamilia",
+        "invalido",
+        "vigenteDesde",
+        "vigenteAte",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpFeriasImplantacaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vinculoId": {
+          "type": "string"
+        },
+        "aquisitivoInicio": {
+          "type": "string"
+        },
+        "diasGozados": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "fonte": {
+          "type": "string"
+        },
+        "informadoPorId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "vinculoId",
+        "aquisitivoInicio",
+        "diasGozados",
+        "fonte",
+        "informadoPorId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpFeriasViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "vinculoId": {
+          "type": "string"
+        },
+        "natureza": {
+          "type": "string",
+          "enum": [
+            "EMPREGO",
+            "TSVE"
+          ]
+        },
+        "dataRef": {
+          "type": "string"
+        },
+        "periodos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "aquisitivoInicio": {
+                "type": "string"
+              },
+              "aquisitivoFim": {
+                "type": "string"
+              },
+              "concessivoFim": {
+                "type": "string"
+              },
+              "diasGozadosImplantados": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "aquisitivoInicio",
+              "aquisitivoFim",
+              "concessivoFim",
+              "diasGozadosImplantados"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "vinculoId",
+        "natureza",
+        "dataRef",
+        "periodos"
+      ],
+      "additionalProperties": false
+    },
+    "DpJornadaComAvisosSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "minutosSemanais": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "tipoJornada": {
+          "type": "string"
+        },
+        "diasTrabalho": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "SEG",
+              "TER",
+              "QUA",
+              "QUI",
+              "SEX",
+              "SAB",
+              "DOM"
+            ]
+          }
+        },
+        "minutosPorDia": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "descricao": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "avisos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "codigo": {
+                "type": "string",
+                "enum": [
+                  "JORNADA_ACIMA_DO_LIMITE",
+                  "REPOUSO_ABAIXO_DO_MINIMO"
+                ]
+              },
+              "mensagem": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "codigo",
+              "mensagem"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "minutosSemanais",
+        "tipoJornada",
+        "diasTrabalho",
+        "minutosPorDia",
+        "descricao",
+        "createdAt",
+        "updatedAt",
+        "avisos"
+      ],
+      "additionalProperties": false
+    },
+    "DpJornadaViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "minutosSemanais": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "tipoJornada": {
+          "type": "string"
+        },
+        "diasTrabalho": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "SEG",
+              "TER",
+              "QUA",
+              "QUI",
+              "SEX",
+              "SAB",
+              "DOM"
+            ]
+          }
+        },
+        "minutosPorDia": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "descricao": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "minutosSemanais",
+        "tipoJornada",
+        "diasTrabalho",
+        "minutosPorDia",
+        "descricao",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpJornadasPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "minutosSemanais": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "tipoJornada": {
+                "type": "string"
+              },
+              "diasTrabalho": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "SEG",
+                    "TER",
+                    "QUA",
+                    "QUI",
+                    "SEX",
+                    "SAB",
+                    "DOM"
+                  ]
+                }
+              },
+              "minutosPorDia": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "descricao": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nome",
+              "minutosSemanais",
+              "tipoJornada",
+              "diasTrabalho",
+              "minutosPorDia",
+              "descricao",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpLancamentoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vinculoId": {
+          "type": "string"
+        },
+        "competencia": {
+          "type": "string"
+        },
+        "rubrica": {
+          "type": "string"
+        },
+        "quantidadeMin": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valorCents": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?\\d+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origem": {
+          "type": "string"
+        },
+        "moduloKey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observacao": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "informadoPorId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "vinculoId",
+        "competencia",
+        "rubrica",
+        "quantidadeMin",
+        "valorCents",
+        "origem",
+        "moduloKey",
+        "observacao",
+        "informadoPorId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpLotacaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "unitId": {
+          "type": "string"
+        },
+        "codigo": {
+          "type": "string"
+        },
+        "descricao": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "unitId",
+        "codigo",
+        "descricao",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpLotacoesPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "unitId": {
+                "type": "string"
+              },
+              "codigo": {
+                "type": "string"
+              },
+              "descricao": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "unitId",
+              "codigo",
+              "descricao",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpModuleViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": [
+            "DP-PONTO",
+            "DP-PAG",
+            "DP-BEN",
+            "DP-ADM",
+            "DP-APP",
+            "DP-DES",
+            "DP-GED",
+            "DP-CAT",
+            "DP-BI"
+          ]
+        },
+        "name": {
+          "type": "object",
+          "properties": {
+            "pt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "pt",
+            "en"
+          ],
+          "additionalProperties": false
+        },
+        "aiDescription": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "DP-PONTO",
+              "DP-PAG",
+              "DP-BEN",
+              "DP-ADM",
+              "DP-APP",
+              "DP-DES",
+              "DP-GED",
+              "DP-CAT",
+              "DP-BI"
+            ]
+          }
+        },
+        "requiresOneOf": {
+          "type": "array",
+          "items": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "DP-PONTO",
+                "DP-PAG",
+                "DP-BEN",
+                "DP-ADM",
+                "DP-APP",
+                "DP-DES",
+                "DP-GED",
+                "DP-CAT",
+                "DP-BI"
+              ]
+            }
+          }
+        },
+        "featureDir": {
+          "type": "string",
+          "pattern": "^dp[A-Z][A-Za-z0-9]*$"
+        },
+        "provides": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "JORNADA_APURADA"
+            ]
+          }
+        },
+        "disponivel": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "aiDescription",
+        "dependsOn",
+        "requiresOneOf",
+        "featureDir",
+        "provides",
+        "disponivel"
+      ],
+      "additionalProperties": false
+    },
+    "DpModuloAtivacaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "moduleKey": {
+          "type": "string"
+        },
+        "competenciaInicio": {
+          "type": "string"
+        },
+        "competenciaFim": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "motivo": {
+          "type": "string"
+        },
+        "motivoFim": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "moduleKey",
+        "competenciaInicio",
+        "competenciaFim",
+        "motivo",
+        "motivoFim",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpOutraRemuneracaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vinculoId": {
+          "type": "string"
+        },
+        "competencia": {
+          "type": "string"
+        },
+        "remuneracaoCents": {
+          "type": "string",
+          "pattern": "^-?\\d+$"
+        },
+        "contribuicaoCents": {
+          "type": "string",
+          "pattern": "^-?\\d+$"
+        },
+        "ordem": {
+          "type": "string"
+        },
+        "categoriaOutraFonte": {
+          "type": "string"
+        },
+        "cnpjOutroEmpregador": {
+          "type": "string"
+        },
+        "documento": {
+          "type": "string"
+        },
+        "informadoPorId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "vinculoId",
+        "competencia",
+        "remuneracaoCents",
+        "contribuicaoCents",
+        "ordem",
+        "categoriaOutraFonte",
+        "cnpjOutroEmpregador",
+        "documento",
+        "informadoPorId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpRubricasViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "conferidoPeloContador": {
+          "type": "boolean"
+        },
+        "rubricas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "codigo": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,29}$"
+              },
+              "nome": {
+                "type": "object",
+                "properties": {
+                  "pt": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "en": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "pt",
+                  "en"
+                ],
+                "additionalProperties": false
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "PROVENTO",
+                  "DESCONTO",
+                  "INFORMATIVA"
+                ]
+              },
+              "natureza": {
+                "type": "string",
+                "pattern": "^\\d{1,4}$"
+              },
+              "incidencia": {
+                "type": "object",
+                "properties": {
+                  "cp": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}$"
+                  },
+                  "irrf": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}$"
+                  },
+                  "fgts": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}$"
+                  }
+                },
+                "required": [
+                  "cp",
+                  "irrf",
+                  "fgts"
+                ],
+                "additionalProperties": false
+              },
+              "categorias": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "101",
+                    "103",
+                    "723",
+                    "901"
+                  ]
+                }
+              },
+              "calculo": {
+                "type": "string",
+                "enum": [
+                  "CONTRATUAL",
+                  "LEGAL",
+                  "INFORMADO",
+                  "DERIVADO"
+                ]
+              }
+            },
+            "required": [
+              "codigo",
+              "nome",
+              "tipo",
+              "natureza",
+              "incidencia",
+              "categorias",
+              "calculo"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "conferidoPeloContador",
+        "rubricas"
+      ],
+      "additionalProperties": false
+    },
+    "DpSindicatoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "cnpj": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "cnpj",
+        "nome",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpSindicatosPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "cnpj": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "cnpj",
+              "nome",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpTrabalhadorItemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "cpfMascarado": {
+          "type": "string"
+        },
+        "nascimento": {
+          "type": "string"
+        },
+        "pcd": {
+          "type": "boolean"
+        },
+        "employeeRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "partnerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pessoaOperacionalRemovida": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "cpfMascarado",
+        "nascimento",
+        "pcd",
+        "employeeRef",
+        "partnerId",
+        "pessoaOperacionalRemovida"
+      ],
+      "additionalProperties": false
+    },
+    "DpTrabalhadorViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "nascimento": {
+          "type": "string"
+        },
+        "pcd": {
+          "type": "boolean"
+        },
+        "employeeRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "partnerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pessoaOperacionalRemovida": {
+          "type": "boolean"
+        },
+        "cpf": {
+          "type": "string"
+        },
+        "origem": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "nascimento",
+        "pcd",
+        "employeeRef",
+        "partnerId",
+        "pessoaOperacionalRemovida",
+        "cpf",
+        "origem",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpTrabalhadoresPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "cpfMascarado": {
+                "type": "string"
+              },
+              "nascimento": {
+                "type": "string"
+              },
+              "pcd": {
+                "type": "boolean"
+              },
+              "employeeRef": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "partnerId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pessoaOperacionalRemovida": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "nome",
+              "cpfMascarado",
+              "nascimento",
+              "pcd",
+              "employeeRef",
+              "partnerId",
+              "pessoaOperacionalRemovida"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpVersaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vinculoId": {
+          "type": "string"
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lotacaoId": {
+          "type": "string"
+        },
+        "cargoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "jornadaId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sindicatoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "salarioCents": {
+          "type": "string",
+          "pattern": "^-?\\d+$"
+        },
+        "unidadeSalario": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "vinculoId",
+        "vigenteDesde",
+        "vigenteAte",
+        "lotacaoId",
+        "cargoId",
+        "jornadaId",
+        "sindicatoId",
+        "salarioCents",
+        "unidadeSalario",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpVinculoDetalheViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "trabalhadorId": {
+          "type": "string"
+        },
+        "unitId": {
+          "type": "string"
+        },
+        "matricula": {
+          "type": "string"
+        },
+        "categoria": {
+          "type": "string"
+        },
+        "dataInicio": {
+          "type": "string"
+        },
+        "dataTermino": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origem": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "versoes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "vinculoId": {
+                "type": "string"
+              },
+              "vigenteDesde": {
+                "type": "string"
+              },
+              "vigenteAte": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lotacaoId": {
+                "type": "string"
+              },
+              "cargoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "jornadaId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sindicatoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "salarioCents": {
+                "type": "string",
+                "pattern": "^-?\\d+$"
+              },
+              "unidadeSalario": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "vinculoId",
+              "vigenteDesde",
+              "vigenteAte",
+              "lotacaoId",
+              "cargoId",
+              "jornadaId",
+              "sindicatoId",
+              "salarioCents",
+              "unidadeSalario",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "trabalhadorId",
+        "unitId",
+        "matricula",
+        "categoria",
+        "dataInicio",
+        "dataTermino",
+        "origem",
+        "createdAt",
+        "updatedAt",
+        "versoes"
+      ],
+      "additionalProperties": false
+    },
+    "DpVinculoItemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "trabalhadorId": {
+          "type": "string"
+        },
+        "unitId": {
+          "type": "string"
+        },
+        "matricula": {
+          "type": "string"
+        },
+        "categoria": {
+          "type": "string"
+        },
+        "dataInicio": {
+          "type": "string"
+        },
+        "dataTermino": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origem": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "trabalhadorNome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "trabalhadorId",
+        "unitId",
+        "matricula",
+        "categoria",
+        "dataInicio",
+        "dataTermino",
+        "origem",
+        "createdAt",
+        "updatedAt",
+        "trabalhadorNome"
+      ],
+      "additionalProperties": false
+    },
+    "DpVinculoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "trabalhadorId": {
+          "type": "string"
+        },
+        "unitId": {
+          "type": "string"
+        },
+        "matricula": {
+          "type": "string"
+        },
+        "categoria": {
+          "type": "string"
+        },
+        "dataInicio": {
+          "type": "string"
+        },
+        "dataTermino": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origem": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "trabalhadorId",
+        "unitId",
+        "matricula",
+        "categoria",
+        "dataInicio",
+        "dataTermino",
+        "origem",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpVinculosPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "trabalhadorId": {
+                "type": "string"
+              },
+              "unitId": {
+                "type": "string"
+              },
+              "matricula": {
+                "type": "string"
+              },
+              "categoria": {
+                "type": "string"
+              },
+              "dataInicio": {
+                "type": "string"
+              },
+              "dataTermino": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "origem": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "trabalhadorNome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "trabalhadorId",
+              "unitId",
+              "matricula",
+              "categoria",
+              "dataInicio",
+              "dataTermino",
+              "origem",
+              "createdAt",
+              "updatedAt",
+              "trabalhadorNome"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "DpVinculoDto.ts": {
+    "CorrigirVersaoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lotacaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "cargoId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jornadaId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sindicatoId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "salarioCents": {},
+        "unidadeSalario": {
+          "type": "string",
+          "enum": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "CreateTrabalhadorSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cpf": {
+          "type": "string",
+          "pattern": "^\\d{11}$"
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nascimento": {
+          "type": "string"
+        },
+        "pcd": {
+          "default": false,
+          "type": "boolean"
+        },
+        "employeeRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "partnerId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "unitId",
+        "cpf",
+        "nome",
+        "nascimento"
+      ],
+      "additionalProperties": false
+    },
+    "CreateVersaoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "lotacaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "cargoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "jornadaId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "sindicatoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "salarioCents": {},
+        "unidadeSalario": {
+          "type": "string",
+          "enum": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        }
+      },
+      "required": [
+        "unitId",
+        "vigenteDesde",
+        "lotacaoId",
+        "salarioCents",
+        "unidadeSalario"
+      ],
+      "additionalProperties": false
+    },
+    "CreateVinculoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trabalhadorId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "matricula": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "categoria": {
+          "type": "string",
+          "pattern": "^\\d{3}$"
+        },
+        "dataInicio": {
+          "type": "string"
+        },
+        "dataTermino": {
+          "type": "string"
+        },
+        "versao": {
+          "type": "object",
+          "properties": {
+            "lotacaoId": {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            "cargoId": {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            "jornadaId": {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            "sindicatoId": {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            "salarioCents": {},
+            "unidadeSalario": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ]
+            }
+          },
+          "required": [
+            "lotacaoId",
+            "salarioCents",
+            "unidadeSalario"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "unitId",
+        "trabalhadorId",
+        "matricula",
+        "categoria",
+        "dataInicio",
+        "versao"
+      ],
+      "additionalProperties": false
+    },
+    "DpVersaoIdParamSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "versaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "id",
+        "versaoId"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateTrabalhadorSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cpf": {
+          "type": "string",
+          "pattern": "^\\d{11}$"
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nascimento": {
+          "type": "string"
+        },
+        "pcd": {
+          "type": "boolean"
+        },
+        "employeeRef": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "partnerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "VersaoVinculoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "lotacaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "cargoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "jornadaId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "sindicatoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "salarioCents": {},
+        "unidadeSalario": {
+          "type": "string",
+          "enum": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        }
+      },
+      "required": [
+        "lotacaoId",
+        "salarioCents",
+        "unidadeSalario"
       ],
       "additionalProperties": false
     }

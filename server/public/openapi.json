@@ -14135,6 +14135,25 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
@@ -14146,7 +14165,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpLotacaoView[]"
+            "description": "Page: { items: DpLotacaoView[], total, page, limit }"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -14394,6 +14413,25 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
@@ -14405,7 +14443,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpCargoView[]"
+            "description": "Page: { items: DpCargoView[], total, page, limit }"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -14645,6 +14683,25 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
@@ -14656,7 +14713,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpJornadaView[]"
+            "description": "Page: { items: DpJornadaView[], total, page, limit }"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -14986,6 +15043,25 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
@@ -14997,7 +15073,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpSindicatoView[]"
+            "description": "Page: { items: DpSindicatoView[], total, page, limit }"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -15243,6 +15319,25 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
@@ -15254,7 +15349,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpConvencaoView[]"
+            "description": "Page: { items: DpConvencaoView[], total, page, limit }"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -15791,6 +15886,25 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -15803,7 +15917,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpTrabalhadorView[] (pessoaOperacionalRemovida = employeeRef row deleted)"
+            "description": "Page: { items: DpTrabalhadorItem[], total, page, limit } — cpfMascarado only (pessoaOperacionalRemovida = employeeRef row deleted)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -15874,7 +15988,7 @@
         },
         "responses": {
           "201": {
-            "description": "DpTrabalhadorView"
+            "description": "DpTrabalhadorItem (cpfMascarado only)"
           },
           "400": {
             "description": "Validation error | DP_EMPLOYEE_REF_INVALIDO"
@@ -15922,7 +16036,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpTrabalhadorView"
+            "description": "DpTrabalhadorView (the only response with the full CPF)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -16000,7 +16114,7 @@
         },
         "responses": {
           "200": {
-            "description": "DpTrabalhadorView"
+            "description": "DpTrabalhadorItem (cpfMascarado only)"
           },
           "400": {
             "description": "Validation error | DP_EMPLOYEE_REF_INVALIDO"
@@ -16085,6 +16199,33 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "Name, registration number or code; never CPF"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "trabalhadorId",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Worker of the same owner; otherwise 404"
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -16097,7 +16238,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DpVinculoView[]"
+            "description": "Page: { items: DpVinculoItem[] (with trabalhadorNome), total, page, limit }"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"

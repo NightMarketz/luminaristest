@@ -2,6 +2,7 @@ import type { DpCargo, DpConvencaoColetiva, DpConvencaoParametro, DpJornada, DpL
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import type { AuditService } from '../../accounting/services/AuditService';
+import type { z } from 'zod';
 import type {
   CreateCargoInput,
   CreateConvencaoInput,
@@ -9,6 +10,7 @@ import type {
   CreateJornadaInput,
   CreateLotacaoInput,
   CreateSindicatoInput,
+  DpListQuery,
   UpdateCargoInput,
   UpdateConvencaoInput,
   UpdateConvencaoParametroInput,
@@ -16,6 +18,16 @@ import type {
   UpdateLotacaoInput,
   UpdateSindicatoInput,
 } from '../dtos/DpCadastrosDto';
+import type {
+  DpCargoViewSchema,
+  DpConvencaoParametroViewSchema,
+  DpConvencaoViewSchema,
+  DpJornadaComAvisosSchema,
+  DpJornadaViewSchema,
+  DpLotacaoViewSchema,
+  DpPagina,
+  DpSindicatoViewSchema,
+} from '../dtos/DpRespostasDto';
 import { vigenciaContida } from '../models/cadastros';
 import { dpConflictError, dpValidationError } from '../models/erros';
 import {
@@ -33,7 +45,7 @@ import { scopeToday } from '../../accounting/models/dates';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { sobrepoe, type Vigencia } from '../models/vigencia';
 import type { IDpPolicy } from '../policies/IDpPolicy';
-import type { IDpCadastroRepository } from '../repositories/IDpCadastroRepository';
+import type { DpLinhas, IDpCadastroRepository } from '../repositories/IDpCadastroRepository';
 
 type Tx = Prisma.TransactionClient;
 type Acao = 'created' | 'updated' | 'deleted';
@@ -49,24 +61,13 @@ export const DP_CADASTRO_EVENTS = [
 ] as const;
 type DpCadastroEvent = (typeof DP_CADASTRO_EVENTS)[number];
 
-export type DpLotacaoView = Omit<DpLotacao, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
-export type DpCargoView = Omit<DpCargo, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
-/** BE-INCR-DP-F2 item 68: `diasTrabalho` sai como lista, como entra no DTO. */
-export type DpJornadaView = Omit<DpJornada, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt' | 'diasTrabalho'> & {
-  diasTrabalho: DiaSemana[];
-  createdAt: string;
-  updatedAt: string;
-};
-/** Item 71: criar e editar devolvem os avisos da jornada contra a lei vigente hoje. */
-export type DpJornadaComAvisos = DpJornadaView & { avisos: AvisoJornada[] };
-export type DpSindicatoView = Omit<DpSindicato, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
-export type DpConvencaoView = Omit<DpConvencaoColetiva, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
-/** `valorInt` sai como string (BigInt não serializa em JSON). */
-export type DpConvencaoParametroView = Omit<DpConvencaoParametro, 'valorInt' | 'deletedAt' | 'createdAt' | 'updatedAt'> & {
-  valorInt: string;
-  createdAt: string;
-  updatedAt: string;
-};
+export type DpLotacaoView = z.infer<typeof DpLotacaoViewSchema>;
+export type DpCargoView = z.infer<typeof DpCargoViewSchema>;
+export type DpJornadaView = z.infer<typeof DpJornadaViewSchema>;
+export type DpJornadaComAvisos = z.infer<typeof DpJornadaComAvisosSchema>;
+export type DpSindicatoView = z.infer<typeof DpSindicatoViewSchema>;
+export type DpConvencaoView = z.infer<typeof DpConvencaoViewSchema>;
+export type DpConvencaoParametroView = z.infer<typeof DpConvencaoParametroViewSchema>;
 
 /**
  * BE-INCR-DP-F0-F1 itens 28–33 e 36 (PR-3) — cadastros de estrutura do DP (lotação, cargo, jornada, sindicato,
@@ -87,9 +88,9 @@ export class DpCadastroService {
   ) {}
 
   // ── Item 28 — lotação ──────────────────────────────────────────────────────────────────────────────────────────────
-  async listLotacoes(scope: AccountingScope, limit: number): Promise<DpLotacaoView[]> {
+  async listLotacoes(scope: AccountingScope, query: DpListQuery): Promise<DpPagina<DpLotacaoView>> {
     this.assertRead(scope);
-    return (await this.repo.listLotacoes(scope.ownerUserId, limit)).map(view);
+    return paginar(await this.repo.listLotacoes(scope.ownerUserId, query), query, view);
   }
   async getLotacao(scope: AccountingScope, id: string): Promise<DpLotacaoView> {
     this.assertRead(scope);
@@ -124,9 +125,9 @@ export class DpCadastroService {
   }
 
   // ── Item 29 — cargo ────────────────────────────────────────────────────────────────────────────────────────────────
-  async listCargos(scope: AccountingScope, limit: number): Promise<DpCargoView[]> {
+  async listCargos(scope: AccountingScope, query: DpListQuery): Promise<DpPagina<DpCargoView>> {
     this.assertRead(scope);
-    return (await this.repo.listCargos(scope.ownerUserId, limit)).map(view);
+    return paginar(await this.repo.listCargos(scope.ownerUserId, query), query, view);
   }
   async getCargo(scope: AccountingScope, id: string): Promise<DpCargoView> {
     this.assertRead(scope);
@@ -158,9 +159,9 @@ export class DpCadastroService {
   }
 
   // ── Item 30 — jornada ──────────────────────────────────────────────────────────────────────────────────────────────
-  async listJornadas(scope: AccountingScope, limit: number): Promise<DpJornadaView[]> {
+  async listJornadas(scope: AccountingScope, query: DpListQuery): Promise<DpPagina<DpJornadaView>> {
     this.assertRead(scope);
-    return (await this.repo.listJornadas(scope.ownerUserId, limit)).map(viewJornada);
+    return paginar(await this.repo.listJornadas(scope.ownerUserId, query), query, viewJornada);
   }
   async getJornada(scope: AccountingScope, id: string): Promise<DpJornadaView> {
     this.assertRead(scope);
@@ -241,9 +242,9 @@ export class DpCadastroService {
   }
 
   // ── Item 31 — sindicato ────────────────────────────────────────────────────────────────────────────────────────────
-  async listSindicatos(scope: AccountingScope, limit: number): Promise<DpSindicatoView[]> {
+  async listSindicatos(scope: AccountingScope, query: DpListQuery): Promise<DpPagina<DpSindicatoView>> {
     this.assertRead(scope);
-    return (await this.repo.listSindicatos(scope.ownerUserId, limit)).map(view);
+    return paginar(await this.repo.listSindicatos(scope.ownerUserId, query), query, view);
   }
   async getSindicato(scope: AccountingScope, id: string): Promise<DpSindicatoView> {
     this.assertRead(scope);
@@ -277,9 +278,9 @@ export class DpCadastroService {
   }
 
   // ── Item 32 — convenção coletiva ───────────────────────────────────────────────────────────────────────────────────
-  async listConvencoes(scope: AccountingScope, limit: number): Promise<DpConvencaoView[]> {
+  async listConvencoes(scope: AccountingScope, query: DpListQuery): Promise<DpPagina<DpConvencaoView>> {
     this.assertRead(scope);
-    return (await this.repo.listConvencoes(scope.ownerUserId, limit)).map(view);
+    return paginar(await this.repo.listConvencoes(scope.ownerUserId, query), query, view);
   }
   async getConvencao(scope: AccountingScope, id: string): Promise<DpConvencaoView> {
     this.assertRead(scope);
@@ -488,6 +489,11 @@ export class DpCadastroService {
 function viewJornada(r: DpJornada): DpJornadaView {
   const { diasTrabalho, ...resto } = r;
   return { ...view(resto), diasTrabalho: lerDias(diasTrabalho) };
+}
+
+/** O envelope da lista (FE-INCR-DP PR-0 item 0.1). */
+export function paginar<R, V>({ items, total }: DpLinhas<R>, { page, limit }: DpListQuery, ver: (r: R) => V): DpPagina<V> {
+  return { items: items.map(ver), total, page, limit };
 }
 
 function achado<T>(row: T | null, oQue: string): T {

@@ -16,9 +16,23 @@ const naoVazio = (o: Record<string, unknown>) => Object.keys(o).some((k) => k !=
 const vigenciaOk = (v: { vigenteDesde?: string; vigenteAte?: string | null }) =>
   !v.vigenteDesde || !v.vigenteAte || v.vigenteAte >= v.vigenteDesde;
 
-/** `limit` com teto (item 35). */
-export const DpListQuerySchema = z.object({ unitId, limit: z.coerce.number().int().min(1).max(200).default(50) }).strict();
-export type DpListQuery = z.infer<typeof DpListQuerySchema>;
+/**
+ * Lista paginada do DP (FE-INCR-DP PR-0 item 0.1); `limit` com teto (item 35). `q` = nome, matrícula ou código, nunca CPF.
+ * O teto de `page` existe para página absurda dar 400 aqui, e não estouro de inteiro no banco.
+ */
+export const DpListQuerySchema = z
+  .object({
+    unitId,
+    q: z.string().trim().min(1).max(120).optional(),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict();
+/** Item 0.2 — a lista de vínculos filtra por trabalhador. */
+export const DpVinculoListQuerySchema = DpListQuerySchema.extend({ trabalhadorId: z.string().cuid().optional() });
+/** O que a lista usa da query; o `unitId` já virou escopo no controller. */
+export type DpListQuery = Omit<z.infer<typeof DpListQuerySchema>, 'unitId'>;
+export type DpVinculoListQuery = Omit<z.infer<typeof DpVinculoListQuerySchema>, 'unitId'>;
 
 export const DpParametroIdParamSchema = z.object({ id: z.string().cuid(), parametroId: z.string().cuid() }).strict();
 

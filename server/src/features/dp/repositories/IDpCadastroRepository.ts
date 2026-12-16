@@ -1,4 +1,5 @@
 import type { DpCargo, DpConvencaoColetiva, DpConvencaoParametro, DpJornada, DpLotacao, DpSindicato, Prisma } from 'generated/prisma';
+import type { DpListQuery } from '../dtos/DpCadastrosDto';
 
 type Tx = Prisma.TransactionClient;
 
@@ -17,25 +18,28 @@ export interface DpConvencaoParametroData {
   vigenteAte: string | null;
 }
 
+/** As linhas da página e o total da busca inteira, lidos na mesma transação. */
+export interface DpLinhas<T> { items: T[]; total: number }
+
 /**
  * Cadastros de estrutura do DP (itens 28–33). Tudo por instância (`userId` = dono); linha viva = `deletedAt: null`;
  * apagar é soft-delete. O parâmetro não tem `userId`: a posse vem da convenção, que o serviço resolve antes.
  */
 export interface IDpCadastroRepository {
-  listLotacoes(ownerUserId: string, limit: number): Promise<DpLotacao[]>;
+  listLotacoes(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpLotacao>>;
   findLotacao(ownerUserId: string, id: string, tx?: Tx): Promise<DpLotacao | null>;
   findLotacaoPorCodigo(ownerUserId: string, codigo: string, tx: Tx): Promise<DpLotacao | null>;
   createLotacao(ownerUserId: string, data: DpLotacaoData, tx: Tx): Promise<DpLotacao>;
   updateLotacao(id: string, data: Partial<DpLotacaoData>, tx: Tx): Promise<DpLotacao>;
   deleteLotacao(id: string, tx: Tx): Promise<DpLotacao>;
 
-  listCargos(ownerUserId: string, limit: number): Promise<DpCargo[]>;
+  listCargos(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpCargo>>;
   findCargo(ownerUserId: string, id: string, tx?: Tx): Promise<DpCargo | null>;
   createCargo(ownerUserId: string, data: DpCargoData, tx: Tx): Promise<DpCargo>;
   updateCargo(id: string, data: Partial<DpCargoData>, tx: Tx): Promise<DpCargo>;
   deleteCargo(id: string, tx: Tx): Promise<DpCargo>;
 
-  listJornadas(ownerUserId: string, limit: number): Promise<DpJornada[]>;
+  listJornadas(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpJornada>>;
   findJornada(ownerUserId: string, id: string, tx?: Tx): Promise<DpJornada | null>;
   createJornada(ownerUserId: string, data: DpJornadaData, tx: Tx): Promise<DpJornada>;
   updateJornada(id: string, data: Partial<DpJornadaData>, tx: Tx): Promise<DpJornada>;
@@ -43,14 +47,14 @@ export interface IDpCadastroRepository {
   /** Item 30 (D-5) — alguma versão de vínculo (vivo ou apagado: a versão não se apaga) referencia a jornada (trava `minutosSemanais`/`tipoJornada`). */
   jornadaEmUso(jornadaId: string, tx: Tx): Promise<boolean>;
 
-  listSindicatos(ownerUserId: string, limit: number): Promise<DpSindicato[]>;
+  listSindicatos(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpSindicato>>;
   findSindicato(ownerUserId: string, id: string, tx?: Tx): Promise<DpSindicato | null>;
   findSindicatoPorCnpj(ownerUserId: string, cnpj: string, tx: Tx): Promise<DpSindicato | null>;
   createSindicato(ownerUserId: string, data: DpSindicatoData, tx: Tx): Promise<DpSindicato>;
   updateSindicato(id: string, data: Partial<DpSindicatoData>, tx: Tx): Promise<DpSindicato>;
   deleteSindicato(id: string, tx: Tx): Promise<DpSindicato>;
 
-  listConvencoes(ownerUserId: string, limit: number): Promise<DpConvencaoColetiva[]>;
+  listConvencoes(ownerUserId: string, query: DpListQuery): Promise<DpLinhas<DpConvencaoColetiva>>;
   findConvencao(ownerUserId: string, id: string, tx?: Tx): Promise<DpConvencaoColetiva | null>;
   createConvencao(ownerUserId: string, data: DpConvencaoData, tx: Tx): Promise<DpConvencaoColetiva>;
   updateConvencao(id: string, data: Partial<Omit<DpConvencaoData, 'sindicatoId'>>, tx: Tx): Promise<DpConvencaoColetiva>;

@@ -88,9 +88,11 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpLotacaoView[]' }
+ *         '200': { description: 'Page: { items: DpLotacaoView[], total, page, limit }' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -170,9 +172,11 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpCargoView[]' }
+ *         '200': { description: 'Page: { items: DpCargoView[], total, page, limit }' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -250,9 +254,11 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpJornadaView[]' }
+ *         '200': { description: 'Page: { items: DpJornadaView[], total, page, limit }' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -339,9 +345,11 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpSindicatoView[]' }
+ *         '200': { description: 'Page: { items: DpSindicatoView[], total, page, limit }' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -421,9 +429,11 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpConvencaoView[]' }
+ *         '200': { description: 'Page: { items: DpConvencaoView[], total, page, limit }' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -590,9 +600,11 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpTrabalhadorView[] (pessoaOperacionalRemovida = employeeRef row deleted)' }
+ *         '200': { description: 'Page: { items: DpTrabalhadorItem[], total, page, limit } — cpfMascarado only (pessoaOperacionalRemovida = employeeRef row deleted)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -616,7 +628,7 @@
  *                 employeeRef: { type: string, description: 'row of the Core employees table of the owner' }
  *                 partnerId: { type: string, description: 'partner (socio) - required for category 723' }
  *       responses:
- *         '201': { description: 'DpTrabalhadorView' }
+ *         '201': { description: 'DpTrabalhadorItem (cpfMascarado only)' }
  *         '400': { description: 'Validation error | DP_EMPLOYEE_REF_INVALIDO' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { description: 'Unit or partner not found' }
@@ -630,7 +642,7 @@
  *         - { in: path, name: id, required: true, schema: { type: string } }
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
  *       responses:
- *         '200': { description: 'DpTrabalhadorView' }
+ *         '200': { description: 'DpTrabalhadorView (the only response with the full CPF)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { description: 'Worker or unit not found (other owner => 404)' }
@@ -656,7 +668,7 @@
  *                 employeeRef: { type: string, nullable: true }
  *                 partnerId: { type: string, nullable: true }
  *       responses:
- *         '200': { description: 'DpTrabalhadorView' }
+ *         '200': { description: 'DpTrabalhadorItem (cpfMascarado only)' }
  *         '400': { description: 'Validation error | DP_EMPLOYEE_REF_INVALIDO' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { description: 'Worker, partner or unit not found' }
@@ -681,9 +693,12 @@
  *       security: [{ bearerAuth: [] }]
  *       parameters:
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Name, registration number or code; never CPF' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+ *         - { in: query, name: trabalhadorId, schema: { type: string }, description: 'Worker of the same owner; otherwise 404' }
  *         - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
  *       responses:
- *         '200': { description: 'DpVinculoView[]' }
+ *         '200': { description: 'Page: { items: DpVinculoItem[] (with trabalhadorNome), total, page, limit }' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }

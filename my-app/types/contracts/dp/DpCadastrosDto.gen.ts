@@ -47,11 +47,20 @@ nome: string
 }
 export interface DpListQueryInput {
 unitId: string
+q?: string
+page?: number
 limit?: number
 }
 export interface DpParametroIdParamInput {
 id: string
 parametroId: string
+}
+export interface DpVinculoListQueryInput {
+unitId: string
+q?: string
+page?: number
+limit?: number
+trabalhadorId?: string
 }
 export interface UpdateCargoInput {
 unitId: string

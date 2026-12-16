@@ -55,7 +55,7 @@ describe('DpCadastroService (itens 28–33, 36)', () => {
     await svc.deleteLotacao(scopeDe(dono), l.id);
     expect(await erro(svc.getLotacao(scopeDe(dono), l.id))).toEqual({ status: 404, code: 'NOT_FOUND' });
     await svc.createLotacao(scopeDe(dono), { ...u(dono), codigo: 'LOJA-1', descricao: 'Recriada' });
-    expect((await svc.listLotacoes(scopeDe(dono), 50)).map((x) => x.descricao)).toEqual(['Recriada', 'Loja 2']);
+    expect((await svc.listLotacoes(scopeDe(dono), { page: 1, limit: 50 })).items.map((x) => x.descricao)).toEqual(['Recriada', 'Loja 2']);
     expect(await prisma.dpLotacao.count({ where: { userId: dono } })).toBe(3); // soft-delete
   });
 
@@ -68,7 +68,7 @@ describe('DpCadastroService (itens 28–33, 36)', () => {
     expect(await erro(svc.deleteSindicato(scopeDe(dono), s.id))).toEqual({ status: 404, code: 'NOT_FOUND' });
     const conv = svc.createConvencao(scopeDe(dono), { ...u(dono), sindicatoId: s.id, identificacao: 'CCT', vigenteDesde: '2026-01-01', fonte: 'registro MTE' });
     expect(await erro(conv)).toEqual({ status: 404, code: 'NOT_FOUND' });
-    expect(await svc.listCargos(scopeDe(dono), 50)).toEqual([]);
+    expect(await svc.listCargos(scopeDe(dono), { page: 1, limit: 50 })).toEqual({ items: [], total: 0, page: 1, limit: 50 });
   });
 
   it('itens 29–31 — cargo e jornada: update parcial preserva o resto; sindicato: CNPJ vivo único e recriável', async () => {

@@ -60,7 +60,15 @@ describe('/api/dp cadastros de estrutura (item 35)', () => {
     const dup = await request(app).post('/api/dp/lotacoes').set(auth).send({ unitId: UNIT, codigo: 'A', descricao: 'dup' });
     expect([dup.status, dup.body.code]).toEqual([409, 'DP_CODIGO_DUPLICADO']);
     const l = await request(app).get('/api/dp/lotacoes').set(auth).query({ unitId: UNIT, limit: 2 });
-    expect(l.body.data.map((x: { codigo: string }) => x.codigo)).toEqual(['A', 'B']);
+    expect(l.body.data.items.map((x: { codigo: string }) => x.codigo)).toEqual(['A', 'B']);
+    expect(l.body.data).toMatchObject({ total: 3, page: 1, limit: 2 });
+    const p2 = await request(app).get('/api/dp/lotacoes').set(auth).query({ unitId: UNIT, limit: 2, page: 2 });
+    expect([p2.body.data.items.map((x: { codigo: string }) => x.codigo), p2.body.data.total]).toEqual([['C'], 3]);
+    const busca = await request(app).get('/api/dp/lotacoes').set(auth).query({ unitId: UNIT, q: ' lotação b ' }); // trim e caixa ASCII
+    expect([busca.body.data.items.map((x: { codigo: string }) => x.codigo), busca.body.data.total]).toEqual([['B'], 1]);
+    for (const ruim of [{ q: '  ' }, { q: 'x'.repeat(121) }, { page: 0 }, { page: 1e9 }, { limit: 0 }, { extra: 1 }]) {
+      expect((await request(app).get('/api/dp/lotacoes').set(auth).query({ unitId: UNIT, ...ruim })).status).toBe(400);
+    }
     expect((await request(app).get('/api/dp/lotacoes').set(auth).query({ unitId: UNIT, limit: 201 })).status).toBe(400);
   });
 
