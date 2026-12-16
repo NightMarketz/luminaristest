@@ -1,3 +1,4 @@
+import { z } from 'zod';
 /**
  * BE-INCR-FISCAL-OBLIGATION-PROFILE (nó X13, BRIEF itens 3–4, §4.2; PRE-ADR F-OBP-3/4 → a; F-XP-7 → a).
  *
@@ -195,3 +196,35 @@ export function resolverObrigacoes(perfil: PerfilParaObrigacoes, matriz: readonl
     return linha.perguntaBase && base.status === 'CONDICIONAL' && !base.perguntaPendente ? { ...base, perguntaPendente: linha.perguntaBase } : base;
   }
 }
+
+/** Achado 4 do #861 — o `valorJson` da `OBRIGACAO_REGIME`. BE-INCR-PAIS-NA-BORDA-F3 item 5: veio do `legalParameters/models/formatoLinha.ts` (o schema mora com quem o lê; a borda o registra). */
+const statusObrigacao = z.enum(STATUS_OBRIGACAO);
+const textoObrigacao = z.string().trim().min(1);
+export const ObrigacaoRegimeJson = z
+  .object({
+    statusBase: statusObrigacao,
+    condicoes: z.array(
+      z
+        .object({
+          // L-7694: + ingressoComReceitasAnteriores (condição derivada — obrigacoesPorRegime.CondicoesDerivadas).
+          chave: z.enum(['aporteInvestidorAnjo', 'livroCaixaSemEscrituracao', 'distribuicaoAcimaBase', 'ingressoComReceitasAnteriores']),
+          quandoTrue: statusObrigacao,
+          pergunta: textoObrigacao,
+          fonte: textoObrigacao,
+        })
+        .strict(),
+    ),
+    perguntaBase: textoObrigacao.optional(),
+    inativa: z.object({ status: statusObrigacao, fonte: textoObrigacao, pergunta: textoObrigacao.optional(), segueCondicoes: z.literal(true).optional() }).strict(),
+    // L-7694: prazos da obrigação de calendário — competências YYYY-MM (de ≤ até) e prazo YYYY-MM-DD.
+    entregas: z
+      .array(
+        z
+          .object({ competenciaDe: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), competenciaAte: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fonte: textoObrigacao })
+          .strict()
+          .refine((e) => e.competenciaDe <= e.competenciaAte, 'competenciaDe ≤ competenciaAte'),
+      )
+      .min(1)
+      .optional(),
+  })
+  .strict();

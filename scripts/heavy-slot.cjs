@@ -3,7 +3,8 @@
 // of memory" e o app caiu 3 vezes. Jest de integração, `next build` e o runner Puppeteer dos runbooks pegam uma vaga
 // antes de rodar; sem vaga, esperam e mostram quem está ocupando. Regra R3 de D-2026-11-04-RECURSOS-LOCAIS.
 //
-// Vagas: $LUMINARIS_HEAVY_SLOTS (padrão 2). Travas: um arquivo por vaga em os.tmpdir()/luminaris-heavy-slots (ou
+// Vagas: $LUMINARIS_HEAVY_SLOTS; sem ela, `vagas_pesadas` de harness/limits.json. Arquivo ausente ou inválido: sai com 1,
+// sem valor embutido (BRIEF HARNESS C-9). Travas: um arquivo por vaga em os.tmpdir()/luminaris-heavy-slots (ou
 // $LUMINARIS_HEAVY_SLOTS_DIR), criado com `wx` (atômico) e com o PID do dono. Trava de processo morto, ou mais velha
 // que 6 h (PID reaproveitado pelo Windows), é órfã e é tomada. No CI (`CI` setado) não faz nada.
 //
@@ -18,12 +19,28 @@ const path = require('node:path');
 const MAX_AGE_MS = 6 * 60 * 60_000;
 // Quem já está dentro de uma vaga (ex.: `run -- npm run build`, cujo build pede vaga de novo) não pede outra.
 const HELD_ENV = 'LUMINARIS_HEAVY_SLOT_HELD';
+const ARQUIVO_LIMITES = path.join(__dirname, '..', 'harness', 'limits.json');
+
+class LimitesInvalidos extends Error {}
+
+function vagasPadrao() {
+  let dados;
+  try {
+    dados = JSON.parse(fs.readFileSync(ARQUIVO_LIMITES, 'utf8'));
+  } catch (e) {
+    throw new LimitesInvalidos(`[heavy-slot] limites ausentes ou ilegíveis em ${ARQUIVO_LIMITES}: ${e.message}`);
+  }
+  if (dados?.versao !== 1 || !(Number.isInteger(dados.vagas_pesadas) && dados.vagas_pesadas > 0)) {
+    throw new LimitesInvalidos(`[heavy-slot] limites inválidos em ${ARQUIVO_LIMITES}: esperado versao 1 e vagas_pesadas inteiro positivo`);
+  }
+  return dados.vagas_pesadas;
+}
 
 function config(env = process.env) {
   const n = Number.parseInt(env.LUMINARIS_HEAVY_SLOTS ?? '', 10);
   const g = Number.parseFloat(env.LUMINARIS_HEAVY_MIN_FREE_GB ?? '');
   return {
-    slots: Number.isInteger(n) && n > 0 ? n : 2,
+    slots: Number.isInteger(n) && n > 0 ? n : vagasPadrao(),
     dir: env.LUMINARIS_HEAVY_SLOTS_DIR || path.join(os.tmpdir(), 'luminaris-heavy-slots'),
     // Piso de memória virtual livre para entrar (0 desliga). Dono, chat, 07/11: "smepre que roda sabotagem no meu pc ele
     // trava". O log do Windows (Resource-Exhaustion-Detector, id 2004) marcou memória virtual insuficiente 20+ vezes de
@@ -189,9 +206,15 @@ module.exports = { acquire, holders, config, run, HELD_ENV };
 if (require.main === module) {
   const [sub, ...rest] = process.argv.slice(2);
   if (sub === 'run') {
-    run(rest).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(2); });
+    run(rest).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(e instanceof LimitesInvalidos ? 1 : 2); });
   } else if (sub === 'status') {
-    const cfg = config();
+    let cfg;
+    try {
+      cfg = config();
+    } catch (e) {
+      console.error(e.message);
+      process.exit(1);
+    }
     const hs = holders(cfg);
     console.log(`${hs.length}/${cfg.slots} vagas ocupadas (${cfg.dir})`);
     for (const h of hs) console.log(describe(h));

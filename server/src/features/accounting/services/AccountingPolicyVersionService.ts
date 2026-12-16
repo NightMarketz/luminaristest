@@ -3,7 +3,7 @@ import { AccountantRequiredError, ForbiddenError, NotFoundError, PolicyNoAccount
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { ILalurRepository } from '../repositories/ILalurRepository';
+import type { TaxBookAccountLookup } from '../ports/TaxBookAccountLookup';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../repositories/IAccountingPolicyVersionRepository';
 import {
@@ -37,7 +37,7 @@ const ACCOUNT_KEYS: Record<PolicyTarget, readonly string[]> = {
     'dividendosPagarAccountId', 'jcpPagarAccountId', 'irrfRecolherAccountId', 'jcpDespesaAccountId', // IRRF-DISTRIBUICAO item 7
     'ibsRecolherAccountId', 'cbsRecolherAccountId', // IBS-CBS-2027 PR-2 item 12
     'ibsRecuperarAccountId', 'cbsRecuperarAccountId', // IBS-CBS-2027 PR-3 item 14
-    'retencaoIrrfRecolherAccountId', 'retencaoCsrfRecolherAccountId', 'retencaoInssRecolherAccountId', 'retencaoIssRecolherAccountId', 'retencaoIrrfCompensarAccountId', 'retencaoCsllCompensarAccountId', 'retencaoInssCompensarAccountId', // RETENCOES-FONTE PR-1 item 8
+    'retencaoIrrfRecolherAccountId', 'retencaoCsrfRecolherAccountId', 'retencaoInssRecolherAccountId', 'retencaoIssRecolherAccountId', 'retencaoIrrfCompensarAccountId', 'retencaoCsllCompensarAccountId', 'retencaoInssCompensarAccountId', 'retencaoConciliarAccountId', // RETENCOES-FONTE PR-1 item 8
   ],
   SCOPE_SETTINGS: [
     'bankChargeExpenseAccountId', 'bankChargeIncomeAccountId', 'depreciationExpenseAccountId',
@@ -86,7 +86,7 @@ export class AccountingPolicyVersionService {
     private readonly fiscalProfileService: FiscalProfileService,
     private readonly scopeSettingsService: AccountingScopeSettingsService,
     private readonly accountRepo: IAccountRepository,
-    private readonly lalurRepo: ILalurRepository,
+    private readonly taxBookAccounts: TaxBookAccountLookup,
   ) {}
 
   /** Item 7: proposta do dono. */
@@ -244,8 +244,8 @@ export class AccountingPolicyVersionService {
       }
       const parteB = target === 'SCOPE_SETTINGS' ? src[PARTE_B_KEY] : undefined;
       if (typeof parteB === 'string' && !labels[parteB]) {
-        const b = await this.lalurRepo.findParteBById(scope, parteB);
-        if (b) labels[parteB] = `${b.codCtaB} — ${b.descricao}`;
+        const b = await this.taxBookAccounts.findById(scope, parteB);
+        if (b) labels[parteB] = b.label;
       }
     }
     return labels;

@@ -122,3 +122,12 @@ export function toUtcDayNumber(d: Date): number {
 export function fiscalYearOf(day: string | Date): number {
   return (typeof day === 'string' ? new Date(day) : day).getUTCFullYear();
 }
+
+/**
+ * Janela do mês `month` (1..12) sozinho, em UTC: do dia 1 às 00:00:00.000Z ao último dia às 23:59:59.999Z (o mesmo `to` do
+ * `quarterBounds`). É do centro (F-PBF1-1 a, ratificado 13/12/2026): o razão e os serviços de apuração de qualquer país a
+ * usam, então ela não mora no `Lalur.model` (borda BR). Antes era `mesBounds`, com o mesmo corpo.
+ */
+export function monthBounds(year: number, month: number): { from: Date; to: Date } {
+  return { from: new Date(Date.UTC(year, month - 1, 1)), to: new Date(Date.UTC(year, month, 0, 23, 59, 59, 999)) };
+}

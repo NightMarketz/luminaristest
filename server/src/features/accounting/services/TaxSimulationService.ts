@@ -1,6 +1,7 @@
 import type { CompanyFiscalProfile } from 'generated/prisma';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import { SemLinhaVigenteError, linhaLegalVigente, type LegalParameterTabela, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { SemLinhaVigenteError, linhaLegalVigente, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import type { AccountingLegalTable } from '../models/legalTables';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type {
   FatorRSimulacao,
@@ -13,7 +14,7 @@ import type {
 } from '../dtos/TaxSimulationDto';
 import { tabelaIbsCbsDe, tabelaProvisoriaCbsDe } from '../models/ibsCbsParams';
 import { issAliquotaMaxBp } from '../models/issLimite';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import { tabelaPisCofinsDe } from '../models/pisCofinsParams';
 import type { AtividadeInput, MesReceita, NaturezaSimples, TributoSimples } from '../models/simplesCalc';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
@@ -46,7 +47,7 @@ import type { SimplesApuracaoService } from './SimplesApuracaoService';
 import { quarterWindows } from './SpedEcfGenerationService';
 import type { TaxOptimizationService } from './TaxOptimizationService';
 
-const TABELAS_REGIME: readonly LegalParameterTabela[] = [
+const TABELAS_REGIME: readonly AccountingLegalTable[] = [
   'SIMPLES_ANEXO_FAIXA',
   'SIMPLES_ANEXO_REPARTICAO',
   'SIMPLES_TETO_ISS',
@@ -60,8 +61,9 @@ const TABELAS_REGIME: readonly LegalParameterTabela[] = [
   'IBS_CBS_PROVISORIA',
   'ENCARGO_FOLHA',
   'ISS_LIMITE',
+  'MARCO_LEGAL', // sem ela o `apurar` recusava todo mês e o cenário do Simples saía sempre indisponível
 ];
-const TABELAS_REMUNERACAO: readonly LegalParameterTabela[] = ['IRRF_PF_MENSAL', 'IRRF_DISTRIBUICAO', 'ENCARGO_FOLHA', 'SALARIO_MINIMO', 'TAX_ASSESSMENT', 'CSLL_ALIQUOTA', 'CODIGO_RECEITA'];
+const TABELAS_REMUNERACAO: readonly AccountingLegalTable[] = ['IRRF_PF_MENSAL', 'IRRF_DISTRIBUICAO', 'ENCARGO_FOLHA', 'SALARIO_MINIMO', 'TAX_ASSESSMENT', 'CSLL_ALIQUOTA', 'CODIGO_RECEITA'];
 
 /** Item 18 — base legal de cada prática simulada, copiada do BRIEF/ADR (nunca texto livre). */
 const LEGAL_BASIS: Record<'FATOR_R_FOLHA' | 'TROCA_DE_REGIME' | 'REMUNERACAO_SOCIO', ReadonlyArray<{ norma: string; artigo: string }>> = {
@@ -227,7 +229,7 @@ export class TaxSimulationService {
     let parceria = false;
     for (let k = 1; k <= 12; k += 1) {
       const competencia = `${ano}-${String(k).padStart(2, '0')}`;
-      const b = mesBounds(ano, k);
+      const b = monthBounds(ano, k);
       const rec = await receitaBrutaPorAtividade(deps, scope, b.from, b.to);
       const linhasPa = await this.receitaRepo.findByCompetencia(scope, competencia);
       const grupos = new Map<string, { natureza: NaturezaSimples; cTribNac: string | null; porMarca: Map<string, { excluir: TributoSimples[]; receita: bigint }> }>();

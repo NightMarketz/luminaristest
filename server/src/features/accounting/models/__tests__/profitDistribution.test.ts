@@ -5,6 +5,7 @@
  */
 import { legalParamsSeedRows } from '@test/helpers/legalParams';
 import { ProfitDistributionInputSchema } from '../../dtos/ProfitDistributionDto';
+import { anoComecaNoOuDepoisDoMarco, anoTerminaAntesDoMarco } from '../marcoLegal';
 import {
   brutoMinimo,
   calcularMes,
@@ -114,10 +115,10 @@ describe('contrato Zod — ProfitDistributionInputSchema (itens 10, 11, 14)', ()
     expect(ok({ ...semContra, evento: 'EMPREGO' })).toBe(false);
   });
 
-  it('item 14: TRANSICAO exige ano ≤ 2025, aprovação e ato; CORRENTE recusa esses campos', () => {
+  it('item 14: TRANSICAO exige ano (o teto é do serviço, MARCO_LEGAL), aprovação e ato; CORRENTE recusa esses campos', () => {
     const t = { ...base, origemLucro: 'TRANSICAO', anoResultado: 2025, aprovadoEm: '2026-01-20', atoSourceDocumentId: 'doc' };
     expect(ok(t)).toBe(true);
-    expect(ok({ ...t, anoResultado: 2026 })).toBe(false);
+    expect(ok({ ...t, anoResultado: undefined })).toBe(false);
     expect(ok({ ...t, atoSourceDocumentId: undefined })).toBe(false);
     expect(ok({ ...base, anoResultado: 2025 })).toBe(false);
   });
@@ -125,5 +126,32 @@ describe('contrato Zod — ProfitDistributionInputSchema (itens 10, 11, 14)', ()
   it('bruto positivo e data real', () => {
     expect(ok({ ...base, brutoCents: 0 })).toBe(false);
     expect(ok({ ...base, dataEvento: '2026-02-30' })).toBe(false);
+  });
+});
+
+describe('anoTerminaAntesDoMarco / anoComecaNoOuDepoisDoMarco — o ano é comparado como número, não como texto (A1 da revisão do PR #1631)', () => {
+  it('ano de 5 ou 6 dígitos nunca termina antes de um marco de 4 dígitos (a comparação de texto dizia que 20250 ordena antes de 2026)', () => {
+    for (const ano of [10000, 20250, 202500]) {
+      expect([ano, anoTerminaAntesDoMarco(ano, '2026-01-01')]).toEqual([ano, false]);
+      expect([ano, anoComecaNoOuDepoisDoMarco(ano, '2026-01-01')]).toEqual([ano, true]);
+    }
+  });
+
+  it('ano de 3 dígitos, zero e negativo terminam antes (como o `<= 2025` da main); 2025 termina antes de 2026-01-01, 2026 e 9999 não', () => {
+    for (const ano of [999, 0, -1, 2025]) expect([ano, anoTerminaAntesDoMarco(ano, '2026-01-01')]).toEqual([ano, true]);
+    expect(anoTerminaAntesDoMarco(2026, '2026-01-01')).toBe(false);
+    expect(anoTerminaAntesDoMarco(9999, '2026-01-01')).toBe(false);
+  });
+
+  it('marco no meio do ano: o ano que o contém não termina antes nem começa depois; o seguinte começa depois', () => {
+    expect(anoTerminaAntesDoMarco(2026, '2026-07-01')).toBe(false);
+    expect(anoComecaNoOuDepoisDoMarco(2026, '2026-07-01')).toBe(false);
+    expect(anoComecaNoOuDepoisDoMarco(2027, '2026-07-01')).toBe(true);
+    expect(anoTerminaAntesDoMarco(2025, '2026-07-01')).toBe(true);
+  });
+
+  it('marco em 1º de janeiro: o próprio ano começa nele; o anterior não', () => {
+    expect(anoComecaNoOuDepoisDoMarco(2027, '2027-01-01')).toBe(true);
+    expect(anoComecaNoOuDepoisDoMarco(2026, '2027-01-01')).toBe(false);
   });
 });

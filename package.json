@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "server",
-    "my-app"
+    "my-app",
+    "harness"
   ],
   "packageManager": "npm@11.19.0",
   "engines": {
@@ -23,6 +24,6 @@
     "unrs-resolver@1.13.0": true,
     "sharp@0.34.4": true,
     "puppeteer@25.18.1": true,
-    "better-sqlite3@12.11.1": true
+    "better-sqlite3@13.2.0": false
   }
 }

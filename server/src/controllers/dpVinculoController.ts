@@ -6,7 +6,7 @@ import { getUserContextFromRequest } from '../lib/authUtils';
 import type { AccountingScope } from '../features/accounting/models/AccountingScope';
 import type { DpVinculoService } from '../features/dp/services/DpVinculoService';
 import { DpIdParamSchema, DpScopeQuerySchema } from '../features/dp/dtos/DpModuleDto';
-import { DpListQuerySchema } from '../features/dp/dtos/DpCadastrosDto';
+import { DpListQuerySchema, DpVinculoListQuerySchema } from '../features/dp/dtos/DpCadastrosDto';
 import {
   CorrigirVersaoSchema,
   CreateTrabalhadorSchema,
@@ -52,8 +52,9 @@ export const dpTrabalhadores = {
   list: handler(async (req, res, resolve) => {
     const q = parse(DpListQuerySchema, req.query, res);
     if (!q.ok) return;
-    const { scope, svc } = await resolve(q.data.unitId, 'read');
-    return res.json({ success: true, data: await svc.listTrabalhadores(scope, q.data.limit) });
+    const { unitId, ...query } = q.data;
+    const { scope, svc } = await resolve(unitId, 'read');
+    return res.json({ success: true, data: await svc.listTrabalhadores(scope, query) });
   }),
   get: handler(async (req, res, resolve) => {
     const p = parse(DpIdParamSchema, req.params, res);
@@ -90,10 +91,11 @@ export const dpTrabalhadores = {
 
 export const dpVinculos = {
   list: handler(async (req, res, resolve) => {
-    const q = parse(DpListQuerySchema, req.query, res);
+    const q = parse(DpVinculoListQuerySchema, req.query, res);
     if (!q.ok) return;
-    const { scope, svc } = await resolve(q.data.unitId, 'read');
-    return res.json({ success: true, data: await svc.listVinculos(scope, q.data.limit) });
+    const { unitId, ...query } = q.data;
+    const { scope, svc } = await resolve(unitId, 'read');
+    return res.json({ success: true, data: await svc.listVinculos(scope, query) });
   }),
   get: handler(async (req, res, resolve) => {
     const p = parse(DpIdParamSchema, req.params, res);

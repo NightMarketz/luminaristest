@@ -28,7 +28,7 @@ import type { BindingScope } from '../../accountingBinding/public/bindingScope.t
 import type { ActivationPeriodPort } from '../../accountingBinding/services/BindingActivationService';
 import { BindingSectorConflictError } from '../../accountingBinding/models/bindingSectorConflict';
 import type { BindingCompileService, CompileBindingResult } from '../../accountingBinding/services/BindingCompileService';
-import type { SectorKitV1 } from '../dtos/SectorKitDto';
+import { isKitPublicadoPreL8, type SectorKitV1 } from '../dtos/SectorKitDto';
 import { InstallKitInputSchema, KitInstallStepsSchema, type InstallKitInput, type KitInstallSteps, type KitRef } from '../dtos/KitInstallationDto';
 import {
   KIT_FISCAL_PROFILE_REQUIRED,
@@ -253,7 +253,8 @@ export class KitInstallService {
 
   /** Passo 2 — extensão do plano: cria o que falta, nunca restaura conta apagada. */
   private async stepChartExtension(kit: SectorKitV1): Promise<StepResult> {
-    for (const account of kit.chartExtension) await this.chart.createAccountIfAbsent(account);
+    const opts = { publicadoPreL8: isKitPublicadoPreL8(kit) };
+    for (const account of kit.chartExtension) await this.chart.createAccountIfAbsent(account, opts);
     return {};
   }
 

@@ -3,7 +3,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IBankSettlementRepository } from '../repositories/IBankSettlementRepository';
-import type { ILalurRepository } from '../repositories/ILalurRepository';
+import type { TaxBookAccountLookup } from '../ports/TaxBookAccountLookup';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../repositories/IAccountingPolicyVersionRepository';
 import { applyDirectInTx, assertNoActiveAccountant } from './policyVersionApply';
@@ -61,7 +61,7 @@ export class AccountingScopeSettingsService {
   constructor(
     private readonly repo: IBankSettlementRepository,
     private readonly accountRepo: IAccountRepository,
-    private readonly lalurRepo: ILalurRepository,
+    private readonly taxBookAccounts: TaxBookAccountLookup,
     private readonly policy: IAccountingPolicy,
     // GOV-CONTADOR política versionada (item 13): gate do PUT com contador ativo + versão APPLIED.
     private readonly assignmentRepo: IAccountantAssignmentRepository,
@@ -157,8 +157,8 @@ export class AccountingScopeSettingsService {
     }
     if (input.depreciationParteBAccountId !== undefined) {
       if (input.depreciationParteBAccountId !== null) {
-        const parteB = await this.lalurRepo.findParteBById(scope, input.depreciationParteBAccountId, tx);
-        if (!parteB || parteB.deletedAt) {
+        const parteB = await this.taxBookAccounts.findById(scope, input.depreciationParteBAccountId, tx);
+        if (!parteB || parteB.deleted) {
           throw new ValidationError(`Conta da Parte B '${input.depreciationParteBAccountId}' não existe neste escopo.`);
         }
       }

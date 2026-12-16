@@ -10,6 +10,11 @@ import { makeApp, pushTestSchema, resetDb, disconnectDb, authHeader } from '@tes
 import { getFactory } from '@/lib/factory';
 import { Role } from '@/features/users/models/User.model';
 import { PLATFORM_AUDIT_SCOPE } from '@/features/legalParameters/services/LegalParameterService';
+import { LegalParameterService } from '@/features/legalParameters/services/LegalParameterService';
+import { LegalParameterRepository } from '@/features/legalParameters/repositories/LegalParameterRepository';
+import { LegalParameterRecalcJobRepository } from '@/features/legalParameters/repositories/LegalParameterRecalcJobRepository';
+import { LegalParameterDependentsConflictSchema } from '@/features/legalParameters/dtos/LegalParameterDto';
+import { createFormatRegistry } from '@/features/legalParameters/models/formatRegistry';
 import { tabelaApuracaoDe, parametroVigente } from '@/features/accounting/models/taxAssessmentParams';
 
 const app = makeApp();
@@ -68,7 +73,25 @@ describe('BE-INCR-LEGAL-PARAMS PR-1 — /api/legal-parameters', () => {
     expect(row).toMatchObject({ status: 'DRAFT', proposedById: PADMIN.id, publishedAt: null });
   });
 
-  it('itens 2–3 + DTO — fonte vazia, tabela fora do enum, data fora do calendário, dois valores, tabela não migrada ⇒ 400', async () => {
+  it('PAIS-NA-BORDA-F3 item 13 — tabela fora do registro ⇒ 400 PARAMETRO_LEGAL_TABELA_DESCONHECIDA no propose, no list e no vigente', async () => {
+    const r = await request(app).post(BASE).set(authHeader(PADMIN)).send(proposta({ tabela: 'NAO_EXISTE' }));
+    expect([r.status, r.body.code]).toEqual([400, 'PARAMETRO_LEGAL_TABELA_DESCONHECIDA']);
+    const l = await request(app).get(`${BASE}?tabela=NAO_EXISTE`).set(authHeader(USER));
+    expect([l.status, l.body.code]).toEqual([400, 'PARAMETRO_LEGAL_TABELA_DESCONHECIDA']);
+    const v = await request(app).get(`${BASE}/vigente?tabela=NAO_EXISTE&chave=X&data=2027-01-01`).set(authHeader(USER));
+    expect([v.status, v.body.code]).toEqual([400, 'PARAMETRO_LEGAL_TABELA_DESCONHECIDA']);
+  });
+
+  it('PAIS-NA-BORDA-F3 item 13 — GET /tabelas: o catálogo do registro, 50 itens com pais br; qualquer autenticado lê', async () => {
+    expect((await request(app).get(`${BASE}/tabelas`)).status).toBe(401);
+    const r = await request(app).get(`${BASE}/tabelas`).set(authHeader(USER));
+    expect(r.status).toBe(200);
+    expect(r.body.data).toHaveLength(50);
+    expect((r.body.data as { pais: string }[]).every((t) => t.pais === 'br')).toBe(true);
+    expect(r.body.data).toContainEqual({ tabela: 'INSS_EMPREGADO', dominio: 'dp', pais: 'br', tipoValor: 'json' });
+  });
+
+  it('itens 2–3 + DTO — fonte vazia, tabela fora do registro, data fora do calendário, dois valores ⇒ 400', async () => {
     const casos: Record<string, unknown>[] = [
       { fonte: '   ' },
       { tabela: 'INVENTADA' },
@@ -143,5 +166,92 @@ describe('BE-INCR-LEGAL-PARAMS PR-1 — /api/legal-parameters', () => {
     expect(JSON.parse(ev[0].payload)).toMatchObject({ legalParameterId: id, tabela: 'TAX_ASSESSMENT', chave: 'IRPJ_ALIQ', valorInt: '1700' });
     const verify = await getFactory().getAuditService().verifyAuditChain(PLATFORM_AUDIT_SCOPE);
     expect(verify).toMatchObject({ ok: true, checkedEvents: 3 });
+  });
+});
+
+/** PR-F3-2 (a381) — banco real e registro de brinquedo: nenhuma tabela real usa `requires` ainda (chegam com a ponte). */
+describe('BE-INCR-PAIS-NA-BORDA-F3 PR-F3-2 — 409 PARAMETRO_LEGAL_COM_DEPENDENTE', () => {
+  const formatos = createFormatRegistry([
+    { table: 'RAT_ALIQUOTA', domain: 'toy', country: 'br', value: 'int', check: () => null },
+    {
+      table: 'RAT_GRAU_ESTABELECIMENTO', domain: 'toy', country: 'br', value: 'int', check: () => null, requires: ['RAT_ALIQUOTA'],
+      checkAgainst: (l, ctx) => (ctx.rowsInForce('RAT_ALIQUOTA').some((r) => r.chave === `GRAU_${l.valorInt}`) ? null : `sem RAT_ALIQUOTA/GRAU_${l.valorInt}`),
+    },
+  ]);
+  const servico = (repo = new LegalParameterRepository()) =>
+    new LegalParameterService(repo, { canRead: () => true, canManage: (a) => a.role === 'PLATFORM_ADMIN' }, getFactory().getAuditService(), new LegalParameterRecalcJobRepository(), formatos);
+  const ATOR = { userId: PADMIN.id, role: 'PLATFORM_ADMIN' };
+  const aliquota = { tabela: 'RAT_ALIQUOTA', chave: 'GRAU_3', valorInt: 300 };
+  const grau = { tabela: 'RAT_GRAU_ESTABELECIMENTO', chave: 'ESTAB', valorInt: 3 };
+  const status = async (id: string) => (await prisma.legalParameter.findUniqueOrThrow({ where: { id } })).status;
+  const post = (rota: string) => request(app).post(`${BASE}/${rota}`).set(authHeader(PADMIN));
+
+  beforeAll(() => pushTestSchema());
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await resetDb();
+  });
+  afterAll(() => disconnectDb());
+
+  it('critério 3 — revogar RAT_ALIQUOTA/GRAU_3 com dependente publicada ⇒ 409 com a lista; nada muda no banco', async () => {
+    jest.spyOn(getFactory(), 'getLegalParameterService').mockReturnValue(servico());
+    const a = await propor(aliquota);
+    expect((await post(`${a}/publish`)).status).toBe(200);
+    const b = await propor(grau);
+    expect((await post(`${b}/publish`)).status).toBe(200);
+    const r = await post(`${a}/revoke`);
+    expect(r.status).toBe(409);
+    expect(LegalParameterDependentsConflictSchema.parse(r.body)).toMatchObject({ total: 1, dependentes: [{ id: b, tabela: 'RAT_GRAU_ESTABELECIMENTO', chave: 'ESTAB', discriminador: null }] });
+    expect(await status(a)).toBe('PUBLISHED');
+    expect((await prisma.auditEvent.findMany({ where: { targetId: a }, orderBy: { seq: 'asc' } })).map((e) => e.eventType)).toEqual(['legal_parameter.proposed', 'legal_parameter.published']);
+    expect(await prisma.legalParameterRecalcJob.count({ where: { legalParameterId: a, evento: 'REVOKED' } })).toBe(0);
+    // Revogada a dependente, a requerida sai.
+    expect((await post(`${b}/revoke`)).status).toBe(200);
+    expect((await post(`${a}/revoke`)).status).toBe(200);
+  });
+
+  /** Para na escrita (dentro da tx, status gravado e sem commit) até a outra operação ter pedido a própria tx. */
+  class RepoComBarreira extends LegalParameterRepository {
+    private escrita!: () => void;
+    private liberar!: () => void;
+    readonly escreveu = new Promise<void>((ok) => { this.escrita = ok; });
+    private readonly liberada = new Promise<void>((ok) => { this.liberar = ok; });
+    readonly eventos: string[] = [];
+    private async parar<T>(quem: string, r: T): Promise<T> {
+      this.eventos.push(`${quem} escreveu`);
+      this.escrita();
+      await this.liberada;
+      return r;
+    }
+    override async markRevoked(...a: Parameters<LegalParameterRepository['markRevoked']>) { return this.parar('revoke', await super.markRevoked(...a)); }
+    override async markPublished(...a: Parameters<LegalParameterRepository['markPublished']>) { return this.parar('publish', await super.markPublished(...a)); }
+    private abertas = 0;
+    override runTransaction: LegalParameterRepository['runTransaction'] = (fn) => {
+      this.eventos.push('pediu tx');
+      const p = super.runTransaction(fn);
+      if (++this.abertas === 2) setTimeout(this.liberar, 100); // a 2ª já está na fila da trava do banco
+      return p;
+    };
+  }
+
+  it.each(['revoke', 'publish'] as const)('item 18 — revogar A × publicar B ao mesmo tempo, %s escreve primeiro: uma termina, a outra recebe 409', async (primeira) => {
+    const semBarreira = servico();
+    const propoe = (d: typeof aliquota) => semBarreira.propose(ATOR, { ...d, fonte: 'Lei de teste', vigenteDesde: '2027-01-01', motivo: 'm' });
+    const a = (await propoe(aliquota)).id;
+    await semBarreira.publish(ATOR, a);
+    const b = (await propoe(grau)).id;
+
+    const repo = new RepoComBarreira();
+    const svc = servico(repo);
+    const op = { revoke: () => svc.revoke(ATOR, a), publish: () => svc.publish(ATOR, b) };
+    const p1 = op[primeira]();
+    await repo.escreveu;
+    const p2 = op[primeira === 'revoke' ? 'publish' : 'revoke']();
+    const [r1, r2] = await Promise.allSettled([p1, p2]);
+
+    expect(repo.eventos.slice(0, 3)).toEqual(['pediu tx', `${primeira} escreveu`, 'pediu tx']); // intercaladas de fato
+    expect(r1.status).toBe('fulfilled');
+    expect(r2).toMatchObject({ status: 'rejected', reason: { statusCode: 409, errorCode: primeira === 'revoke' ? 'CONFLICT' : 'PARAMETRO_LEGAL_COM_DEPENDENTE' } });
+    expect([await status(a), await status(b)]).toEqual(primeira === 'revoke' ? ['REVOKED', 'DRAFT'] : ['PUBLISHED', 'PUBLISHED']);
   });
 });

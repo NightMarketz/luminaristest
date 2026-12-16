@@ -21,14 +21,15 @@
 import type { Prisma, ReceitaFiscalLinha, SalaoParceriaContrato, SimplesApuracao } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
-import { inicioLc214Competencia } from '../models/marcoLegal';
-import { ParametroLegalAusenteError, linhaLegalVigente, type LegalParameterTabela, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { dataDoMarco, inicioLc214Competencia, rotuloDoMarco, vesperaDoMarco } from '../models/marcoLegal';
+import { ParametroLegalAusenteError, linhaLegalVigente, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import type { AccountingLegalTable } from '../models/legalTables';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { apurar, apurarSimei, janelaRbt12, type ApuracaoInput, type ApuracaoSimei, type ApuracaoCalculada, type AtividadeInput, type MesReceita, type NaturezaSimples, type TributoSimples } from '../models/simplesCalc';
 import { normalizeNcm } from '../models/pisCofinsMonofasicoNcm';
 import type { IProductFiscalProfileRepository } from '../repositories/IProductFiscalProfileRepository';
 import { espelhoPgdas, type EspelhoAtividade } from '../models/simplesEspelho';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -50,7 +51,7 @@ import { limitesDoSimples } from '../paises/br/domain/limitesDoSimples';
 import type { IIssBeneficioMunicipalRepository } from '../repositories/IIssBeneficioMunicipalRepository';
 import { beneficioDaAtividade, excecaoPisoIss, type BeneficioCadastrado } from '../models/issBeneficio';
 import { issAliquotaMinBp } from '../models/issLimite';
-import { INICIO_TRANSICAO_ISS, issExtinto } from '../models/issTransicao';
+import { issExtinto } from '../models/issTransicao';
 import { toBeneficio } from './IssBeneficioMunicipalService';
 import { TABELA_ANEXO_XI, anexoXiVigente, cnaesForaDoAnexo, enquadramentoDasOcupacoes, transportadorNaTabelaB, ocupacoesExcluidas, type OcupacaoAnexoXi } from '../models/meiAnexoXi';
 import type { IssBeneficioTipo } from '../dtos/IssBeneficioMunicipalDto';
@@ -70,20 +71,9 @@ export const SIMPLES_DAS_SUBSTITUIDO = 'tax.simples_das.substituido';
 export const SIMPLES_DAS_DOCUMENTO_ANEXADO = 'tax.simples_das.documento_anexado';
 
 // Onda 3.2 fatia 4: + MARCO_LEGAL (o 1º PA da redação da LC 214 sobre o RBT12 é linha, não literal).
-const TABELAS: readonly LegalParameterTabela[] = ['SIMPLES_ANEXO_FAIXA', 'SIMPLES_ANEXO_REPARTICAO', 'SIMPLES_TETO_ISS', 'SIMPLES_ENQUADRAMENTO', 'SIMPLES_LIMITE', 'ISS_LIMITE', 'MARCO_LEGAL'];
-
-/**
- * Res. CGSN 140 art. 27 II, red. Res. CGSN 190/2026 (DOU 10/08/2026), efeitos em 01/01/2027 pelo art. 9º II da 190, na redação da
- * Res. CGSN 196/2026 (de 16/11/2026, vigência 24/11/2026: o inciso I deu efeito imediato só às alterações dos arts. 144-D e 144-E;
- * as demais, como esta, ficam no inciso II) — lido no Normas RFB (multivigente idAto 152832, sha256 38a118e8…) — BRIEF
- * `BE-INCR-SIMPLES-NACIONAL-brief.md` [D16]: 2% de ISS também no mês seguinte ao do início de atividade. Fica em código: a
- * fonte NÃO está no acervo `ctresb/leis` e a leitura é a do Normas RFB acima (não é o marco da LC 214).
- */
-const INICIO_CGSN190_MES_SEGUINTE = '2027-01';
+const TABELAS: readonly AccountingLegalTable[] = ['SIMPLES_ANEXO_FAIXA', 'SIMPLES_ANEXO_REPARTICAO', 'SIMPLES_TETO_ISS', 'SIMPLES_ENQUADRAMENTO', 'SIMPLES_LIMITE', 'ISS_LIMITE', 'MARCO_LEGAL'];
 
 export type { AlertaSimples, CodigoAlertaSimples } from '../dtos/SimplesDto';
-/** Última competência em que a ME/EPP ainda pode usar documento municipal (NFS-e nacional obrigatória desde 01/11/2026). */
-const FIM_DOCUMENTO_MUNICIPAL = '2026-10';
 /** Item 20: alertas que impedem o registro do DAS. */
 const BLOQUEANTES: readonly CodigoAlertaSimples[] = ['TIEOUT_DIVERGENTE', 'RBT12_INCOMPLETO', 'ATIVIDADE_SEM_ANEXO'];
 
@@ -164,7 +154,7 @@ const meses = (de: string, ate: string): string[] => {
   for (let m = de; m <= ate; m = proximo(m, 1)) out.push(m);
   return out;
 };
-const fimDoMes = (comp: string): string => mesBounds(Number(comp.slice(0, 4)), Number(comp.slice(5, 7))).to.toISOString().slice(0, 10);
+const fimDoMes = (comp: string): string => monthBounds(Number(comp.slice(0, 4)), Number(comp.slice(5, 7))).to.toISOString().slice(0, 10);
 
 /** Receita mensal (centavos) que o cálculo usou, por competência — a impressão digital do gate dentro da tx. */
 type Receitas = Map<string, bigint>;
@@ -534,8 +524,8 @@ export class SimplesApuracaoService {
     // L-20261121-200757-976c (contenção): a receita soma só esta unidade, e a Res. CGSN 140 art. 16 § 2º manda somar
     // todos os estabelecimentos. Outra unidade da PJ com movimento nos meses lidos ⇒ 400 nomeado, como o IRPJ/CSLL.
     // A soma dos estabelecimentos é a estrutural (montador único EFICIENCIA-FISCAL, grupo CGSN 196 #1436).
-    const de = mesBounds(Number(todos[0].slice(0, 4)), Number(todos[0].slice(5, 7))).from;
-    const ate = mesBounds(ano, Number(competencia.slice(5, 7))).to;
+    const de = monthBounds(Number(todos[0].slice(0, 4)), Number(todos[0].slice(5, 7))).from;
+    const ate = monthBounds(ano, Number(competencia.slice(5, 7))).to;
     const outras = (await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, de, ate)).filter((u) => u !== scope.unitId);
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento entre ${todos[0]} e ${competencia}: o Simples soma todos os estabelecimentos (Res. CGSN 140 art. 16 § 2º) e a apuração consolidada ainda não existe.`, {
@@ -693,15 +683,17 @@ export class SimplesApuracaoService {
         e.beneficioIss = { tipo: b.tipo, reducaoBpPorFaixa: b.reducaoBpPorFaixa, pisoIssBp };
       }
     }
-    // Item 12: benefício que começou antes de 2029 e segue vigente em 01/01/2029 — aviso (não bloqueio) no PA 2029-01 com a
+    // Item 12: benefício que começou antes do marco INICIO_TRANSICAO_ISS e segue vigente nele — aviso (não bloqueio) no PA do marco com a
     // regra aplicada (P-ISS-2 → ramo § 3º do ADCT art. 128: o percentual do benefício fica mantido até 31/12/2032).
-    if (competencia === INICIO_TRANSICAO_ISS.slice(0, 7)) {
+    // O marco só é lido (e exigido) quando há benefício.
+    const inicioIss = beneficios.size > 0 ? dataDoMarco(linhas, 'INICIO_TRANSICAO_ISS', dataPa) : null;
+    if (inicioIss !== null && competencia === inicioIss.slice(0, 7)) {
       for (const b of new Set(beneficios.values())) {
-        if (b.vigenteDesde >= INICIO_TRANSICAO_ISS || (b.vigenteAte !== null && b.vigenteAte < INICIO_TRANSICAO_ISS)) continue;
+        if (b.vigenteDesde >= inicioIss || (b.vigenteAte !== null && b.vigenteAte < inicioIss)) continue;
         alertas.push({
           severity: 'WARNING',
           codigo: 'BENEFICIO_ISS_TRANSICAO_8B',
-          detalhe: `benefício municipal de ISS (${b.legislacao}) vigente desde ${b.vigenteDesde} cruza 01/01/2029: o percentual do benefício fica mantido até 31/12/2032 (ADCT art. 128 § 3º) e não cai de novo pelo fator da LC 116 art. 8º-B; a redução de 2029–2032 vem das alíquotas da tabela`,
+          detalhe: `benefício municipal de ISS (${b.legislacao}) vigente desde ${b.vigenteDesde} cruza ${inicioIss.split('-').reverse().join('/')}: o percentual do benefício fica mantido até 31/12/2032 (ADCT art. 128 § 3º) e não cai de novo pelo fator da LC 116 art. 8º-B; a redução de 2029–2032 vem das alíquotas da tabela`,
         });
       }
     }
@@ -765,7 +757,7 @@ export class SimplesApuracaoService {
     const servicosPa = linhasPa.filter((l) => !(l.parceriaContratoId && contratos.get(l.parceriaContratoId)?.naturezaCota === 'ALUGUEL_BEM_MOVEL'));
     // X14-CAIXA item 17 (F-CX-6 a): também no caixa a NFS-e é conferida com a receita AUFERIDA do PA (as linhas da
     // competência), como na competência.
-    await this.conferirNfse(scope, competencia, servicosPa, alertas, { me: true }, tx);
+    await this.conferirNfse(scope, competencia, servicosPa, alertas, { me: true, linhas }, tx);
 
     let baseCaixa: BaseCaixa | null = null;
     let impedimentoCaixa: ImpedimentoCaixa | null = null;
@@ -1163,10 +1155,9 @@ export class SimplesApuracaoService {
    * cota do profissional-parceiro). Só alerta, nunca bloqueia (LC 123 art. 26 § 10 e art. 25 §§ 6º–8º, red. 2027).
    * Severidade (D-2026-10-10-X14-ALERTA-INFORMATIVO, dono, chat, 2026-10-10), só quando há divergência — o ramo
    * INFO / REGIME_CAIXA saiu no X14-CAIXA PR-2 (F-CX-6 a): no caixa a conferência é com a receita auferida, como aqui:
-   * - ME/EPP com competência até 2026-10: INFO / DOCUMENTO_MUNICIPAL_TRANSIÇÃO (documento municipal ainda aceito,
-   *   Res. CGSN 140 art. 59 § 1º; item 3). Base do corte: a Res. CGSN 191/2026 altera os arts. 59 e 79 da Res. CGSN
-   *   140 e torna obrigatória a NFS-e nacional para ME/EPP a partir de 01/11/2026 — fonte do dono (chat, 10/10), não
-   *   conferida no texto da resolução;
+   * - ME/EPP com competência antes do marco `INICIO_NFSE_NACIONAL_SIMPLES`: INFO / DOCUMENTO_MUNICIPAL_TRANSIÇÃO (documento municipal ainda aceito,
+   *   Res. CGSN 140 art. 59 § 1º; item 3). Base do corte: Res. CGSN 191/2026 arts. 1º e 3º I, conferida no
+   *   Normas RFB em 16/12/2026 (a fonte está na linha do marco);
    * - demais casos (inclusive o MEI): WARNING.
    */
   private async conferirNfse(
@@ -1174,7 +1165,7 @@ export class SimplesApuracaoService {
     competencia: string,
     linhasPa: Awaited<ReturnType<IReceitaFiscalRepository['findByCompetencia']>>,
     alertas: AlertaSimples[],
-    contexto: { me: boolean },
+    contexto: { me: true; linhas: readonly LinhaLegal[] } | { me: false },
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
     // F-PR4-10 (a), dono 10/10: a locação de bem móvel já chega fora daqui — a linha de receita só é SERVICO | REVENDA, e
@@ -1184,8 +1175,9 @@ export class SimplesApuracaoService {
     if (nfse === servicos) return;
     const fmt = (v: bigint) => `R$ ${(Number(v) / 100).toFixed(2)}`;
     const detalhe = `NFS-e autorizadas em ${competencia} somam ${fmt(nfse)}; a receita de serviços do subrazão é ${fmt(servicos)}`;
-    if (contexto.me && competencia <= FIM_DOCUMENTO_MUNICIPAL) {
-      alertas.push({ codigo: 'NFSE_DIVERGE_RECEITA', severity: 'INFO', motivoInformativo: 'DOCUMENTO_MUNICIPAL_TRANSIÇÃO', detalhe: `${detalhe} (documento municipal ainda aceito até 31/10/2026)` });
+    const nacional = contexto.me ? dataDoMarco(contexto.linhas, 'INICIO_NFSE_NACIONAL_SIMPLES', `${competencia}-01`) : null;
+    if (nacional !== null && competencia < nacional.slice(0, 7)) {
+      alertas.push({ codigo: 'NFSE_DIVERGE_RECEITA', severity: 'INFO', motivoInformativo: 'DOCUMENTO_MUNICIPAL_TRANSIÇÃO', detalhe: `${detalhe} (documento municipal ainda aceito até ${rotuloDoMarco(vesperaDoMarco(nacional))})` });
     } else {
       alertas.push({ codigo: 'NFSE_DIVERGE_RECEITA', severity: 'WARNING', detalhe });
     }
@@ -1214,7 +1206,10 @@ export class SimplesApuracaoService {
     const perfil = await this.companyProfileRepo.findByYear(scope, Number(competencia.slice(0, 4)));
     const inicio = perfil?.regime === 'SIMPLES' ? perfil.inicioAtividadeEm?.slice(0, 7) : undefined;
     // Res. CGSN 140 art. 27 II: 2% no mês de início; a partir de 2027, também no mês seguinte (red. Res. CGSN 190/2026).
-    if (inicio && (inicio === competencia || (competencia >= INICIO_CGSN190_MES_SEGUINTE && proximo(inicio, 1) === competencia))) {
+    const mesSeguinte = !!inicio && proximo(inicio, 1) === competencia;
+    const doisPorCentoNoMesSeguinte =
+      mesSeguinte && competencia >= dataDoMarco(await this.legalParams.fotografia(['MARCO_LEGAL']), 'INICIO_CGSN190_MES_SEGUINTE', `${competencia}-01`).slice(0, 7);
+    if (inicio === competencia || doisPorCentoNoMesSeguinte) {
       return {
         competencia,
         mesReferencia: competencia,

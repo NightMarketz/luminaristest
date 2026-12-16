@@ -1,7 +1,46 @@
 // GERADO por server/src/features/accounting/dtos/__tests__/dtoShapeSnapshot.test.ts — NÃO EDITE.
 // Mudou um DTO? UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot e comite o diff.
+export interface DependentLegalRowInput {
+id: string
+tabela: string
+chave: string
+discriminador: (string | null)
+erro: string
+}
+export interface LegalParameterDependentsConflictInput {
+code: "PARAMETRO_LEGAL_COM_DEPENDENTE"
+message: string
+/**
+ * @minItems 1
+ * @maxItems 50
+ */
+dependentes: [{
+id: string
+tabela: string
+chave: string
+discriminador: (string | null)
+erro: string
+}, ...({
+id: string
+tabela: string
+chave: string
+discriminador: (string | null)
+erro: string
+})[]]
+total: number
+}
+export interface ListLegalParametersQueryInput {
+tabela?: string
+status?: ("DRAFT" | "PUBLISHED" | "REVOKED")
+}
+export interface ListRecalcJobsQueryInput {
+status?: ("PENDING" | "DONE")
+legalParameterId?: string
+page?: number
+pageSize?: number
+}
 export interface ProposeLegalParameterInput {
-tabela: ("TAX_ASSESSMENT" | "CSLL_ALIQUOTA" | "CODIGO_RECEITA" | "PIS_COFINS" | "PIS_COFINS_MONOFASICO_NCM" | "CST_PIS_COFINS" | "CFOP_IMOBILIZADO" | "NFE_CSTAT_AUTORIZADA" | "OBRIGACAO_REGIME" | "LC116_SERVICO" | "ISS_LIMITE" | "DEPRECIACAO_ANEXO_III" | "LEIAUTE_SPED" | "FERIADO_NACIONAL" | "SIMPLES_ANEXO_FAIXA" | "SIMPLES_ANEXO_REPARTICAO" | "SIMPLES_TETO_ISS" | "SIMPLES_ENQUADRAMENTO" | "SIMPLES_LIMITE" | "SIMEI_VALOR" | "SALARIO_MINIMO" | "MEI_ANEXO_XI" | "FERIADO_LOCAL" | "IRRF_DISTRIBUICAO" | "TJLP" | "IBS_CBS" | "IBS_CBS_USO_CONSUMO" | "IBS_CBS_PROVISORIA" | "RETENCAO" | "RETENCAO_CODIGO" | "NATUREZA_RENDIMENTO" | "IRRF_PF_MENSAL" | "ISS_TRANSICAO" | "NFCE_LIMITE" | "INUT_NAO_SE_APLICA" | "ICMS_ST_NCM_UF" | "ENCARGO_FOLHA" | "IBS_CBS_REDUCAO_NBS" | "CST_IBS_CBS" | "CCLASSTRIB_IBS_CBS" | "CCREDPRES_IBS_CBS" | "INSS_EMPREGADO" | "ESOCIAL_CATEGORIA" | "ESOCIAL_NATUREZA_RUBRICA" | "ESOCIAL_INCIDENCIA_RUBRICA" | "ESOCIAL_MOTIVO_AFASTAMENTO" | "FOLHA_REGRA" | "DP_CATEGORIA_ENCARGO" | "ESOCIAL_TIPO_DEPENDENTE" | "MARCO_LEGAL")
+tabela: string
 chave: string
 discriminador?: string
 valorInt?: number
@@ -15,18 +54,8 @@ vigenteAte?: string
 supersedesId?: string
 motivo: string
 }
-export interface ListLegalParametersQueryInput {
-tabela?: ("TAX_ASSESSMENT" | "CSLL_ALIQUOTA" | "CODIGO_RECEITA" | "PIS_COFINS" | "PIS_COFINS_MONOFASICO_NCM" | "CST_PIS_COFINS" | "CFOP_IMOBILIZADO" | "NFE_CSTAT_AUTORIZADA" | "OBRIGACAO_REGIME" | "LC116_SERVICO" | "ISS_LIMITE" | "DEPRECIACAO_ANEXO_III" | "LEIAUTE_SPED" | "FERIADO_NACIONAL" | "SIMPLES_ANEXO_FAIXA" | "SIMPLES_ANEXO_REPARTICAO" | "SIMPLES_TETO_ISS" | "SIMPLES_ENQUADRAMENTO" | "SIMPLES_LIMITE" | "SIMEI_VALOR" | "SALARIO_MINIMO" | "MEI_ANEXO_XI" | "FERIADO_LOCAL" | "IRRF_DISTRIBUICAO" | "TJLP" | "IBS_CBS" | "IBS_CBS_USO_CONSUMO" | "IBS_CBS_PROVISORIA" | "RETENCAO" | "RETENCAO_CODIGO" | "NATUREZA_RENDIMENTO" | "IRRF_PF_MENSAL" | "ISS_TRANSICAO" | "NFCE_LIMITE" | "INUT_NAO_SE_APLICA" | "ICMS_ST_NCM_UF" | "ENCARGO_FOLHA" | "IBS_CBS_REDUCAO_NBS" | "CST_IBS_CBS" | "CCLASSTRIB_IBS_CBS" | "CCREDPRES_IBS_CBS" | "INSS_EMPREGADO" | "ESOCIAL_CATEGORIA" | "ESOCIAL_NATUREZA_RUBRICA" | "ESOCIAL_INCIDENCIA_RUBRICA" | "ESOCIAL_MOTIVO_AFASTAMENTO" | "FOLHA_REGRA" | "DP_CATEGORIA_ENCARGO" | "ESOCIAL_TIPO_DEPENDENTE" | "MARCO_LEGAL")
-status?: ("DRAFT" | "PUBLISHED" | "REVOKED")
-}
-export interface ListRecalcJobsQueryInput {
-status?: ("PENDING" | "DONE")
-legalParameterId?: string
-page?: number
-pageSize?: number
-}
 export interface VigenteLegalParameterQueryInput {
-tabela: ("TAX_ASSESSMENT" | "CSLL_ALIQUOTA" | "CODIGO_RECEITA" | "PIS_COFINS" | "PIS_COFINS_MONOFASICO_NCM" | "CST_PIS_COFINS" | "CFOP_IMOBILIZADO" | "NFE_CSTAT_AUTORIZADA" | "OBRIGACAO_REGIME" | "LC116_SERVICO" | "ISS_LIMITE" | "DEPRECIACAO_ANEXO_III" | "LEIAUTE_SPED" | "FERIADO_NACIONAL" | "SIMPLES_ANEXO_FAIXA" | "SIMPLES_ANEXO_REPARTICAO" | "SIMPLES_TETO_ISS" | "SIMPLES_ENQUADRAMENTO" | "SIMPLES_LIMITE" | "SIMEI_VALOR" | "SALARIO_MINIMO" | "MEI_ANEXO_XI" | "FERIADO_LOCAL" | "IRRF_DISTRIBUICAO" | "TJLP" | "IBS_CBS" | "IBS_CBS_USO_CONSUMO" | "IBS_CBS_PROVISORIA" | "RETENCAO" | "RETENCAO_CODIGO" | "NATUREZA_RENDIMENTO" | "IRRF_PF_MENSAL" | "ISS_TRANSICAO" | "NFCE_LIMITE" | "INUT_NAO_SE_APLICA" | "ICMS_ST_NCM_UF" | "ENCARGO_FOLHA" | "IBS_CBS_REDUCAO_NBS" | "CST_IBS_CBS" | "CCLASSTRIB_IBS_CBS" | "CCREDPRES_IBS_CBS" | "INSS_EMPREGADO" | "ESOCIAL_CATEGORIA" | "ESOCIAL_NATUREZA_RUBRICA" | "ESOCIAL_INCIDENCIA_RUBRICA" | "ESOCIAL_MOTIVO_AFASTAMENTO" | "FOLHA_REGRA" | "DP_CATEGORIA_ENCARGO" | "ESOCIAL_TIPO_DEPENDENTE" | "MARCO_LEGAL")
+tabela: string
 chave: string
 data: string
 discriminador?: string

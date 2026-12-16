@@ -91,6 +91,7 @@ const FiscalProfileFields = z
     retencaoIrrfCompensarAccountId: z.string().min(1).nullable().optional(),
     retencaoCsllCompensarAccountId: z.string().min(1).nullable().optional(),
     retencaoInssCompensarAccountId: z.string().min(1).nullable().optional(),
+    retencaoConciliarAccountId: z.string().min(1).nullable().optional(),
     partnerAccountRef: z.string().min(1).max(120).nullable().optional(),
     // BE-INCR-DFE — emitente (ADR-DFE D5)
     codMun: ibge7.nullable().optional(),

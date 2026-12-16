@@ -5,6 +5,9 @@ import { LegalParameterService } from '../features/legalParameters/services/Lega
 import type { ILegalParameterRepository } from '../features/legalParameters/repositories/ILegalParameterRepository';
 import { LegalParameterRecalcJobRepository } from '../features/legalParameters/repositories/LegalParameterRecalcJobRepository';
 import type { ILegalParameterRecalcJobRepository } from '../features/legalParameters/repositories/ILegalParameterRecalcJobRepository';
+import { createFormatRegistry, type LegalParameterFormatRegistration } from '../features/legalParameters/models/formatRegistry';
+import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../features/accounting/paises/br/legalParameters';
+import { DP_BR_LEGAL_PARAMETER_FORMATS } from '../features/dp/paises/br/legalParameters';
 import { PtaxRateRepository } from '../features/fx/repositories/PtaxRateRepository';
 import type { IPtaxRateRepository } from '../features/fx/repositories/IPtaxRateRepository';
 import { BcbPtaxClient } from '../features/fx/adapters/BcbPtaxClient';
@@ -106,8 +109,11 @@ import { FiscalDocumentRepository } from '../features/accounting/repositories/Fi
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
 import { LalurRepository } from '../features/accounting/repositories/LalurRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
+import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
+import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
+import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
 import { statementParserBr } from '../features/accounting/paises/br/adapters/StatementParserBr';
@@ -583,15 +589,30 @@ function buildActivationPeriodPort(
   };
 }
 
+/** A instância que o razão usa (composição BR). Sai daqui para o `sectorKits`, cuja fronteira não importa `accounting/paises/**`. */
+export { ecdChartStructureRule };
+
 /**
  * BE-INCR-KIT-SETOR PR-2 — portas do `KitInstallService`, fechadas sobre o escopo (o `sectorKits` não importa
  * `features/accounting`). Cada uma reusa o serviço/repositório dono do dado; nenhuma escreve por fora dele.
  */
-function buildKitChartPort(accountRepo: IAccountRepository, postingService: PostingService, scope: AccountingScope): KitChartPort {
+export function buildKitChartPort(
+  accountRepo: IAccountRepository,
+  postingService: PostingService,
+  scope: AccountingScope,
+  chartStructureRule: ChartStructureRule,
+): KitChartPort {
   return {
     ...buildActivationChartPort(accountRepo, postingService, scope),
-    async createAccountIfAbsent(account) {
+    async createAccountIfAbsent(account, { publicadoPreL8 }) {
       if (await accountRepo.findByCode(scope, account.code)) return 'exists';
+      // A mesma regra do `PostingService.createAccount`. Kit publicado antes da L8 nasce com o plano da época (F-PBF1-13 a).
+      if (!publicadoPreL8) {
+        await chartStructureRule.assertNewAccount(
+          { code: account.code, nature: account.nature as AccountNature, acceptsEntries: account.acceptsEntries },
+          (code) => accountRepo.findByCode(scope, code),
+        );
+      }
       try {
         await accountRepo.create({
           userId: scope.ownerUserId,
@@ -859,6 +880,17 @@ function buildAccountingBindingAuditPort(
     },
   };
 }
+
+/**
+ * BE-INCR-PAIS-NA-BORDA-F3 item 6 — a ÚNICA composição dos formatos de `LegalParameter`: a borda de cada domínio e país
+ * declara as suas tabelas, e esta lista fixa as entrega ao serviço (composição no código, ADR-DOMAIN-MOTOR-rejected §3).
+ * Tabela nova de país entra no `index.ts` da borda dela; esta lista só muda quando nasce um domínio ou um país.
+ * Os testes transversais (cobertura do catálogo, CLI) importam esta mesma constante.
+ */
+export const LEGAL_PARAMETER_FORMATS: readonly LegalParameterFormatRegistration[] = [
+  ...ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS,
+  ...DP_BR_LEGAL_PARAMETER_FORMATS,
+];
 
 export class ApplicationFactory {
   private static instance: ApplicationFactory;
@@ -1327,6 +1359,7 @@ export class ApplicationFactory {
       this.policies.legalParameter,
       auditService,
       this.repositories.legalParameterRecalcJob, // PR-4 (item 10): publicar/revogar enfileira o recálculo na mesma tx
+      createFormatRegistry(LEGAL_PARAMETER_FORMATS), // PAIS-NA-BORDA-F3 item 6: formatos declarados pela borda
     );
 
     const packageBalanceService = new PackageBalanceService(
@@ -1746,10 +1779,12 @@ export class ApplicationFactory {
     });
     // Extraído como const própria (não só inline no literal abaixo) porque FixedAssetService
     // (BE-INCR-FIXED-ASSETS, nó C8, PR-2) também a injeta (baixa lê disposalGain/LossAccountId).
+    // A′2 (PAIS-NA-BORDA F1, F-PBF1-4 a): o centro pergunta pela porta; a borda BR responde com a Parte B do e-Lalur.
+    const taxBookAccounts = new LalurParteBAccountLookup(this.repositories.lalur);
     const accountingScopeSettingsService = new AccountingScopeSettingsService(
       this.repositories.bankSettlement,
       this.repositories.account,
-      this.repositories.lalur,
+      taxBookAccounts,
       this.policies.accounting,
       this.repositories.accountantAssignment, // GOV-CONTADOR política versionada (item 13)
       this.repositories.accountingPolicyVersion,
@@ -1874,7 +1909,7 @@ export class ApplicationFactory {
         fiscalProfileService,
         accountingScopeSettingsService,
         this.repositories.account,
-        this.repositories.lalur,
+        taxBookAccounts,
       ),
       // BE-INCR-NFE-COST-REGIME (nó X6): perfil fiscal por escopo — o NfeImportService/NfePreviewService o LÊ
       // (requireCostRegime, F-X6-6 a) e nunca o escreve.
@@ -2585,7 +2620,7 @@ export class ApplicationFactory {
       new KitInstallationRepository(),
       new AccountingBindingRepository(),
       this.getAccountingBindingCompileService(scope),
-      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope),
+      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope, ecdChartStructureRule),
       buildActivationPeriodPort(this.repositories.accountingPeriod, this.services.period, accountingScope),
       buildKitRoleDefaultsPort(this.repositories.fiscalProfile, this.services.accountingScopeSettings, this.services.fiscalProfile, accountingScope),
       buildKitReferentialPort(
@@ -2631,7 +2666,7 @@ export class ApplicationFactory {
       new RoleAccountOverrideRepository(),
       new AccountingBindingRepository(),
       this.getAccountingBindingCompileService(scope),
-      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope),
+      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope, ecdChartStructureRule),
       buildKitRoleDefaultsPort(this.repositories.fiscalProfile, this.services.accountingScopeSettings, this.services.fiscalProfile, accountingScope),
       buildKitReferentialPort(this.repositories.referentialAccount, this.repositories.referentialMapping, this.services.referentialMapping, accountingScope),
       this.buildKitTenantState(accountingScope),
@@ -2650,7 +2685,7 @@ export class ApplicationFactory {
       new KitInstallationRepository(),
       this.getRoleAccountOverrideService(scope, kitVersions),
       this.getAccountingBindingCompileService(scope),
-      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope),
+      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope, ecdChartStructureRule),
       this.buildKitUpgradeWrite(accountingScope),
       buildKitAuditPort(this.repositories.audit, this.repositories.posting, this.policies.accounting, this.repositories.counterparty),
       kitVersions,

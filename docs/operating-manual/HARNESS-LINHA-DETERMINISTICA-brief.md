@@ -23,6 +23,50 @@
 
 ---
 
+## Emenda 2026-12-10 — Recorte enxuto de F–I (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`)
+
+Por decisão do dono em 2026-12-10 ([`D-2026-12-10-HARNESS-RECORTE-ENXUTO`](../plano/decisoes/D-2026-12-10-HARNESS-RECORTE-ENXUTO.md)),
+o programa abaixo foi enxugado sem reescrever o histórico das seções seguintes:
+
+- **Já prontos (não reconstruir):** `P0` (na `main`); `C`, `B`, `D`, `E-1`, `E-2` e `CF-1` (prontos só na
+  `integration/harness`, a levar à `main` em fatias); `H4` e `H5` (na `main`, `#1537`/`#1553`);
+  `/health` com `release` do `H6` (`server/src/app.ts`); `I1`, `I4` e `I5` (detectores 0-token e ponte OpenBot/T3 já
+  ativos em `Shared/frota/`).
+- **Escopo ativo restante até `K3`:**
+  - **`E-3` (essencial):** cadeia de suprimento, migração e contrato API/FE (cortar perfumaria a11y/i18n/tokens).
+  - **`J3` na `main` + `release` no `logger.ts` (`H6`)** e **5 peças em fatias direto na `main`**, uma por PR:
+    1. `H2` (`harness/sanitize/` usando `J3`);
+    2. `F2` (`harness/context/montar.ts`);
+    3. `I3` (trava mecânica de concorrência no despacho);
+    4. `G1` + `G3` enxuto (`harness/evidence/compilar.ts` 0-token + aviso `EVIDENCE_READY` na fila do dono);
+    5. `F1` parcial (trava de escrita do `revisor-independente` em `**/__adversarial__/**` + Output Envelope JSON).
+- **Congelados / fora deste programa:** 6 subagentes novos do `F1`, `H3` + `C7` (golden tasks + Bancada RS), `I2` (teto
+  dinâmico `p90 × 1,5`), `G4` (`spec_hash` em trailer de PR), `G6` (trilha `PostToolUse`), `G2` (tag GPG) e `H1`
+  (fast-track de incidente).
+- **Desacoplamento:** `HARNESS-LGPD` (`J1`, `J2`, `J4`) segue como trabalho de produto/compliance em `integration/lgpd`
+  assim que `J3` entrar na `main`, sem aguardar o fecho do harness.
+
+## Emenda 2026-12-15 — Fatias direto na `main`
+
+Dono, 2026-12-15 20:36, chat: "Harness: confirmo o corte, executa o PR de documentos, fatias direto na main." Registro: `D-2026-12-10-HARNESS-RECORTE-ENXUTO` §6.
+
+- O recorte de 10/12 está confirmado.
+- Cada peça vai à `main` em fatia pequena, com PR próprio, revisor e aprovação do dono. Não há mais PR
+  único de fecho `integration/harness` → `main`.
+- Onde as fases C a E-2 dizem "PR na integração", o texto é histórico: registra como foram feitas.
+- A emenda das 20:36 não autoriza despachar código. A Fase C foi autorizada depois, no mesmo dia: "Harness Fase C:
+  executa" (dono, chat).
+
+Respostas do dono às quatro perguntas (2026-12-15, ~21:40, chat; registro no §6 da decisão):
+
+1. **Fase F, itens 7 a 12, e Fase I, item 7:** "Congelar todos". Ficam fora do programa.
+2. **Fases prontas só na `integration/harness` (C, B, D, E-1, E-2 e CF-1):** "Por fase, dividindo". Uma fase
+   por vez; a que passar de 15 arquivos ou 800 linhas vira mais de um PR.
+3. **Critério "Golden tasks" do K3:** "Tirar enquanto congelado". Nada entra no lugar.
+4. **Ramo `integration/harness`:** "Guardar e decidir no fim". Apagar só com novo OK do dono.
+
+---
+
 ## 0. Rastreio: item da decisão → onde este programa o usa
 
 Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela que citam esse item.
@@ -30,7 +74,7 @@ Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela qu
 | Item | Onde entra |
 |---|---|
 | A1 moratória revogada | Libera os gates novos da fase E e a Bancada RS (C7). Pré-condição, não fase |
-| A2 branch longa, um PR por fase | §2; F-HAR-3 (fatia da E); F-HAR-4 (branch da J) |
+| A2 branch longa, um PR por fase (substituída em 15/12 por fatias na `main`) | §2; F-HAR-3 (fatia da E); F-HAR-4 (branch da J) |
 | A3 blocos extras | E-2: injeção de falha com VCR. E-3: a11y, i18n e tokens. H5. J. Exclusões em §11 |
 | A4 hooks colados pelo dono | E-1 itens 1–3; §8 (ação do dono) |
 | A5 quem implementa | §2, coluna "quem" |
@@ -88,28 +132,29 @@ Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela qu
 
 ## 2. Fases, ordem e quem faz (K1, A2, A5)
 
-Cada fase é um PR para a `integration/harness` (A2), feito pelo `implementador` (Sonnet). O `revisor-independente`
-(Opus) revisa cada PR de fase, porque `harness/**` passa a vermelho (F3), em até 3 rodadas.
+Cada peça é uma fatia com PR próprio para a `main` (emenda de 15/12, no lugar da A2), feita pelo `implementador`
+(Sonnet). O `revisor-independente` (Opus) revisa cada PR, porque `harness/**` passa a vermelho (F3), em até 3
+rodadas, e o dono aprova cada um.
 
 | Fase | Alvo | Conteúdo | Depende de | Vai ao lote do dono pela `LOTE_DURO`? |
 |---|---|---|---|---|
 | **P0** (se F-HAR-2 = a) | `main` | Ampliação do `classe-risco` (F3) | #1504 | Sim: toca a `LOTE_DURO` |
-| **C** | `integration/harness` | Workspace, schemas, limites, fronteira, CI | P0 na `main` | Sim: `harness/limits.json` |
-| **B** | idem | Motor, estados, CLI, trilha e detector | C; lacuna `L-20261203-061619-e661` corrigida (§12) | Sim: `harness/engine/merge-queue*` |
-| **D** | idem | Caminhos, segredo, shell, `.env` sintético, container | B | Sim: `harness/paths.json` e `harness/hooks/**` |
-| **E-1 / E-2 / E-3** (F-HAR-3 = a) | idem | Gates de 0 token | D | E-1 sim; E-2 e E-3 só se tocarem a lista dura |
-| **F** | idem | Agentes e contexto JIT | E-1 | Não (`.claude/**` já é vermelho) |
-| **G** | idem | Evidência, manifesto e trilha por ação | B, F | Sim, se o hook do G6 ficar em `harness/hooks/**` |
-| **H** | idem | Day 2 | G; J3 na `main` e a `main` mergeada na integração (F-HAR-9) | Não, salvo hook |
-| **I** | idem | Detectores das rotinas e orçamento | B, H (golden) | Não |
+| **C** | feita na `integration/harness`; vai à `main` em fatias | Workspace, schemas, limites, fronteira, CI | P0 na `main` | Sim: `harness/limits.json` |
+| **B** | feita na `integration/harness`; vai à `main` em fatias | Motor, estados, CLI, trilha e detector | C; lacuna `L-20261203-061619-e661` corrigida (§12) | Sim: `harness/engine/merge-queue*` |
+| **D** | feita na `integration/harness`; vai à `main` em fatias | Caminhos, segredo, shell, `.env` sintético, container | B | Sim: `harness/paths.json` e `harness/hooks/**` |
+| **E-1 / E-2 / E-3** (F-HAR-3 = a) | E-1/E-2 feitas na `integration/harness`, vão à `main` em fatias; E-3: `main` | Gates de 0 token | D | E-1 sim; E-2 e E-3 só se tocarem a lista dura |
+| **F** | `main`, fatia própria | Agentes e contexto JIT | E-1 | Não (`.claude/**` já é vermelho) |
+| **G** | `main`, fatia própria | Evidência, manifesto e trilha por ação | B, F | Sim, se o hook do G6 ficar em `harness/hooks/**` |
+| **H** | `main`, fatia própria | Day 2 | G; J3 na `main` (F-HAR-9) | Não, salvo hook |
+| **I** | `main`, fatia própria | Detectores das rotinas e orçamento | B | Não |
 | **J3** (ajuste de 03/12) | `main`, PR próprio | Máscara de PII (`server/src/lib/pii/`), logger e `auditFreeTextMask` | pode começar depois da E-2 (K1); mergeado **antes da H** | Pelo `classe-risco pr` (não toca `server/prisma/**`) |
 | **J** (F-HAR-4 = a) | `integration/lgpd` | LGPD: J1, J2 e J4 | começa depois da E-2 | Sim: `server/prisma/**` |
-| **Fecho** | `main` | `integration/harness` → `main` | P0 a I, J3 e o K3. **Não** espera a `integration/lgpd` nem o J2 | Sim |
+| **Fecho** | `main` | Prova do K3 (§6), sem PR único | Última fatia do recorte na `main` e J3. **Não** espera a `integration/lgpd` nem o J2 | Sim |
 
 Regra comum a todas as fases:
 - A sessão de implementação fecha com handoff ao fim de cada fase: PR aberto, CI verde e o retorno.
-- Fase seguinte só começa com a anterior mergeada na integração.
-- Antes de cada merge na integração entra a tag `pre-harness-AAAAMMDD` (K4).
+- Uma fatia só começa com as fatias de que depende já na `main`.
+- Antes do merge de cada fatia na `main` entra a tag `pre-harness-AAAAMMDD` (K4).
 
 ## 3. Checklist por fase
 
@@ -153,7 +198,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
      sincronia" (C1, E3) já para os schemas.
 7. Testes de contrato em `harness/__tests__/schemas.test.ts`: um caso válido e um inválido por borda do §4.
 8. `harness/limits.json`, validado por `limites.ts`, com os valores de hoje: posse 12 h, 3 despachos, 8 sessões por
-   dia, 3 rodadas, 2 vagas pesadas, 3 builders, e a fórmula do I2 (§4.6).
+   dia, 2 rodadas, 2 vagas pesadas, 3 builders, e a fórmula do I2 (§4.6).
 9. Os scripts passam a ler o `limits.json`:
    - `scripts/lacunas.mjs`: `TETO_DESPACHOS`, `PRAZO_POSSE_H`, `TETO_SESSOES_DIA` (linhas 120–122);
    - `scripts/heavy-slot.cjs`: padrão de vagas. A variável `LUMINARIS_HEAVY_SLOTS` continua vencendo.
@@ -312,6 +357,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 
 ### Fase E-3 — cadeia de suprimento, migração, API e FE (E3, I1)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** manter só o essencial (cadeia de suprimento, migração e contrato API/FE); cortar checagens de a11y, i18n e tokens enquanto não houver dor real.
+
 1. SCA high com allowlist de advisory com prazo; licenças; allowlist de dependências (E3, "Sim").
 2. gitleaks no CI por action (E3, ajuste 6). Binário local: **Dono:** instalar (§8).
 3. SAST como aviso até a triagem do 1º resultado e depois bloqueia, como a `D-2026-12-01-ADOCAO-REVISAO` (#1458).
@@ -336,9 +383,13 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    branch atualizada mais o CI no `merge_group`.
 10. Mutação: rotina semanal, não trava PR. Escore abaixo do baseline do módulo abre lacuna P1 (E3, ajuste 5). Reusa os
     `server/scripts/mutation-*.mjs`.
-11. **Handoff:** PR na integração.
+11. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 
 ### Fase F — agentes e contexto (D6, F1, F2)
+
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **mantidos** apenas item 1 (`revisor-independente` confinado em `**/__adversarial__/**`), item 3 (Output Envelope JSON enxuto) e item 5 (`harness/context/montar.ts`). **Congelado:** item 2 (os 6 subagentes novos).
+>
+> **Emenda 2026-12-15 (dono, "Congelar todos"):** itens 7 a 12 **congelados**.
 
 1. Emendar `.claude/agents/revisor-independente.md` para o escopo da D6:
    - entrada: BRIEF com invariantes, contratos e `git diff`;
@@ -361,7 +412,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - chama `cbm_compact.py` e os `*_ptc.py` por CLI **quando existirem na máquina**;
    - sem eles, monta a lista de arquivos e os trechos por faixa.
    - Prova: teste sem as ferramentas no PATH.
-6. **Handoff:** PR na integração.
+6. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 
 Os itens 7 a 12 completam a rotina de construção (dono, chat, 08/12: "Pode alterar o plano e adicionar tbm o
 portless"). Entram no mesmo PR, antes do handoff do item 6.
@@ -414,6 +465,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 
 ### Fase G — evidência, sign-off e trilha (G1–G6, F-HAR-8)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **mantidos** apenas `G1`/`G3` enxutos (itens 1, 3, 4 e 5: compilador 0-token com SHA-256 + `legal.py` + fila do dono). **Congelados:** item 2 (expurgo 30d), item 6 (`G2` GPG), item 7 (`G6` trilha `PostToolUse`) e item 8 (`G4` gate de `spec_hash` em PR).
+
 1. `harness/evidence/compilar.ts`, script de 0 token (F1):
    - grava `evidence/<task_id>/manifest.json` (§4.9) com SHA-256 de cada arquivo;
    - os arquivos vão para a pasta da frota, por variável de ambiente (`LUMINARIS_EVIDENCE_DIR`), **sem caminho
@@ -434,13 +487,15 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - Conferir isso nesta fase.
 8. Gate de metadados do PR (G4, linha do E3): título e trailers levam `task_id`, `spec_id` e `spec_hash`. **Escolha
    de rotina:** entra na G, e não na E, porque o formato é desta fase.
-9. **Handoff:** PR na integração.
+9. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 
 ### Fase H — Day 2 (H1–H6, C7)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **já entregues na `main`:** itens 6 (`H4`), 7 (`H5`) e `/health` do item 8 (`H6`). **Mantidos:** item 1 (`H2` `harness/sanitize/` usando `J3`) e campo `release` no `logger.ts` (fecho do `H6`). **Congelados:** item 2 (`H1` fast-track) e itens 3–5 (`H3` + `C7` golden tasks / Bancada RS).
+
 1. Sanitizador (H2): `harness/sanitize/` com CLI.
    - Aplica a máscara do J3 em `server/src/lib/pii/` (F-HAR-9 a), pela exceção nomeada no teste de fronteira.
-   - **Espera o PR do J3 na `main`** e a `main` mergeada na `integration/harness`. Não espera a `integration/lgpd`.
+   - **Espera o PR do J3 na `main`**. Não espera a `integration/lgpd`.
    - O motor o roda de novo no início de toda entrada de incidente.
 2. Fast-track (H1):
    - o evento `incidente_critico` aceita só entrada que passou pelo sanitizador e cuja classe esteja na lista do H1;
@@ -471,9 +526,13 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 8. Telemetria mínima (H6):
    - `server/src/lib/logger.ts` grava `release` (tag ou SHA) em toda linha;
    - `/health` (`server/src/app.ts:81`) devolve a versão.
-9. **Handoff:** PR na integração.
+9. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 
 ### Fase I — rotinas, orçamento e concorrência (I1–I3, B2, B5)
+
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** **já cobertos em `Shared/frota/`:** itens 1, 4 e 5 (`I1`, `I4`, `I5` — não duplicar no repo). **Mantido:** item 3 (`I3` trava de concorrência no despacho). **Congelado:** item 2 (`I2` teto dinâmico `p90 × 1,5` com disjuntor).
+>
+> **Emenda 2026-12-15 (dono, "Congelar todos"):** item 7 **congelado**.
 
 1. Detectores em `harness/detect/`, só `node:` (F-HAR-1 = a). Um por rotina nova do I1:
    - fila do knip mudou (gardening);
@@ -495,7 +554,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - Criar a rotina no T3 é do Configurador T3 ou do dono (K2, B3; fora do repositório).
 5. OpenBot → T3 por `t3 thread start|send` (B4), e T3 → OpenBot pelo detector de estado (B5). Só documentar o
    contrato em `harness/rotinas/README.md`, porque as rotinas do OpenBot moram fora do repositório.
-6. **Handoff:** PR na integração.
+6. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 7. Apps no ar (dono, chat, 08/12; entra no mesmo PR, antes do handoff do item 6). Complementa o item 3:
    - o builder encerra o app que subiu antes de entregar, só os próprios processos, nunca por porta ou nome de outra
      worktree;
@@ -504,6 +563,8 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 
 ### Fase J — LGPD (J1–J4; F-HAR-4 a, com o ajuste do J3 de 03/12)
 
+> **Emenda 2026-12-10 (`D-2026-12-10-HARNESS-RECORTE-ENXUTO`):** `J3` segue em PR próprio na `main` (pré-requisito do `H2`); `J1`, `J2` e `J4` ficam desacoplados das fases F–I e correm como trabalho de produto/compliance em `integration/lgpd` assim que `J3` entrar na `main`.
+
 1. **J3 primeiro, num PR próprio direto na `main`**, antes da fase H, porque o H2 espera por ele:
    - **Por que fora da `integration/lgpd`** (dono, 03/12): a H e o K3 não esperam o fecho da `integration/lgpd` nem o
      J2, que depende de resposta jurídica.
@@ -511,7 +572,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - A máscara entra no logger e no `auditFreeTextMask`, com uma função de saída única para telemetria e analytics.
    - Lugar: `server/src/lib/pii/mascara.ts`, função pura, sem dependência e sem I/O (F-HAR-9 a).
    - Não é pilha: o PR sai da `main` e não depende da `integration/lgpd` nem da `integration/harness`.
-   - Depois do merge, a `main` é mergeada na `integration/harness` antes do PR da H.
+   - Depois do merge, a fatia do H2 sai da `main` já com a máscara.
 2. J1 (na `integration/lgpd`, como o J2 e o J4):
    - `/// @pii` ou `/// @not-pii` em `server/prisma/schema.prisma`;
    - lint no CI que falha quando um campo com nome de dado pessoal não tem nenhuma das duas;
@@ -531,11 +592,11 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 5. **Handoff:** por PR de J. O J3 fecha sozinho na `main`. O J1, o J2 e o J4 fecham com a `integration/lgpd` pela
    tabela da maestro, separados do K3.
 
-### Fecho — `integration/harness` → `main` (K3, K4)
+### Fecho, sem PR único (K3, K4)
 
-1. Os critérios do §6, todos com prova.
-2. Tag `pre-harness-AAAAMMDD` antes do merge (K4).
-3. O PR de fecho vai ao lote do dono (lista dura) com o pacote de evidência do próprio programa.
+1. Os critérios do §6, todos com prova, depois da última fatia na `main`.
+2. Tag `pre-harness-AAAAMMDD` antes do merge de cada fatia (K4).
+3. O pacote de evidência do próprio programa vai ao dono como item de sign-off na fila (G5).
 
 ## 4. Contratos esboçados
 
@@ -645,7 +706,7 @@ export const LinhaAuditoria = z.object({
 ### 4.6 `Limites` (C6, I2)
 
 ```json
-{ "versao": 1, "posse_h": 12, "despachos_max": 3, "sessoes_dia": 8, "rodadas_revisao": 3,
+{ "versao": 1, "posse_h": 12, "despachos_max": 3, "sessoes_dia": 8, "rodadas_revisao": 2,
   "vagas_pesadas": 2, "builders_paralelos": 3,
   "orcamento": { "percentil": 90, "fator": 1.5, "janela_dias": 30 } }
 ```
@@ -718,23 +779,25 @@ Para `tipo: no`, o motor é o único dono. O `fold` do plano continua no PR do t
 
 ## 6. Definição de pronto (K3)
 
-O programa está pronto quando **todos** os itens abaixo têm prova anexada ao PR de fecho:
+O programa está pronto quando **todos** os itens abaixo têm prova registrada depois da última fatia, no
+item de sign-off do dono:
 
-1. **Golden tasks:**
+1. **Golden tasks: fora do critério enquanto H3 e C7 estiverem congelados** (dono, 2026-12-15: "Tirar enquanto
+   congelado"). Nada entra no lugar. O texto original volta a valer se descongelar:
    - as 10 do H3;
    - uma por skill `sessao-*` e por papel (C7).
    - O baseline de pass@1 e de tokens fica gravado. A lista sai da fase H; este BRIEF não nomeia PRs.
-2. **Um ciclo completo** `INTAKE → … → DONE` numa tarefa de teste real e pequena, rodado pelo motor. A trilha G6 tem
-   todas as transições, e o manifesto é assinado.
-3. **Ensaio de reversão (K4)** feito uma vez, como descrito no §7. O resultado vai no PR.
-4. **CI verde** em todo PR de fase e no PR de fecho da `integration/harness`.
+2. **Um ciclo completo** `INTAKE → … → DONE` numa tarefa de teste real e pequena, rodado pelo motor. A trilha de transições da fase B
+   está completa e o manifesto tem SHA-256 (G2 e a trilha por ação do G6 estão congelados).
+3. **Ensaio de reversão (K4)** feito uma vez, como descrito no §7. O resultado vai no item de sign-off.
+4. **CI verde** em todo PR de fatia.
 5. **Sign-off do dono** no fecho (G5, item na fila).
-6. Os forks F-HAR-1..10 ratificados e citados no PR.
+6. Os forks F-HAR-1..10 ratificados e citados no item de sign-off.
 7. **Depois do K3, fora dele:** a maestro LLM sai (B9 a), com a emenda do `maestro.md` em PR próprio.
 
 ## 7. Reversão (K4)
 
-- Antes de cada merge na integração e antes do fecho:
+- Antes do merge de cada fatia na `main`:
   - tag `pre-harness-AAAAMMDD`;
   - cópia datada de `t3.json`, `.claude/agents/` e `.claude/settings.json`.
 - **Ensaio:** numa worktree descartável, voltar a `main` à tag, conferir que `lacunas.mjs` e `heavy-slot.cjs` rodam
@@ -752,7 +815,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | E-1 | Colar o bloco `hooks` e o `deny` de `harness/hooks/**` no `.claude/settings.json` | A4, E1 |
 | E-3 | Instalar o gitleaks e os binários locais; ligar a fila de merge, se o plano tiver | E3 |
 | F (fora do repositório) | Trocar as ações de subir back e front para o endereço da pasta (pelo Configurador T3) | Fase F, item 10 |
-| G | Criar a chave de assinatura | G2 |
+| G (congelado em 10/12) | Criar a chave de assinatura | G2 |
 | I | `t3 service install`; autorizar o modo de cada rotina nova | B3, B2 |
 | já | Remover as worktrees removíveis, ou autorizar o Configurador | I1 (`L-20261203-044904-e83b`) |
 
@@ -788,9 +851,9 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | #1504 (moratória) | antes da P0 | Sem a A1, os gates novos da E colidem com a regra ⛔ |
 | #1507 (esta decisão) | antes de tudo | Sem a decisão aprovada, nenhuma fase tem autorização |
 | `L-20261203-005804-141e` (`scripts/classe-risco.mjs`) | junto da P0 | Mesmo arquivo: dois PRs em paralelo conflitam |
-| `L-20261203-061619-e661` (`scripts/lacunas.mjs`, `tomar()` sob corrida) | antes da B; de preferência antes da C | O F-HAR-6 (a) faz o motor confiar na posse da caixa: com dois ganhadores na mesma lacuna, o motor despacha duas vezes. O teste "M2 corrida" (`scripts/lacunas.test.mjs`) já falhou no CI do #1508 (2 ganhadores em 8). A C também toca `scripts/lacunas.mjs`: a correção entra na `main` antes, e a `main` é mergeada na integração. |
+| `L-20261203-061619-e661` (`scripts/lacunas.mjs`, `tomar()` sob corrida) | antes da B; de preferência antes da C | O F-HAR-6 (a) faz o motor confiar na posse da caixa: com dois ganhadores na mesma lacuna, o motor despacha duas vezes. O teste "M2 corrida" (`scripts/lacunas.test.mjs`) já falhou no CI do #1508 (2 ganhadores em 8). A C também toca `scripts/lacunas.mjs`: a correção entra na `main` antes. |
 | #1458 (`REVIEW.md`, SAST) | antes da E-3 e da F | O SAST e a D6 citam um texto que não está na `main` |
-| PR do J3 (máscara, direto na `main`) | antes da H | O H2 usa a máscara do J3 (F-HAR-9 a). Ajuste do dono de 03/12: o J3 é um PR próprio na `main`, fora da `integration/lgpd`. Depois do merge, a `main` é mergeada na `integration/harness` antes do PR da H. A H e o K3 não esperam o fecho da `integration/lgpd` nem o J2. |
+| PR do J3 (máscara, direto na `main`) | antes da H | O H2 usa a máscara do J3 (F-HAR-9 a). Ajuste do dono de 03/12: o J3 é um PR próprio na `main`, fora da `integration/lgpd`. A H e o K3 não esperam o fecho da `integration/lgpd` nem o J2. |
 
 ## 13. Write-set e registros por fase
 
@@ -811,7 +874,7 @@ O programa está pronto quando **todos** os itens abaixo têm prova anexada ao P
 | J (`integration/lgpd`) | `server/prisma/schema.prisma`, `server/src/lib/logger.ts` (`REDACTED_KEYS`, J1), `server/src/middleware/**` (timeout), `server/src/app.ts` | `.github/workflows/ci.yml` |
 
 - `server/src/lib/logger.ts` está no J3, na H e no J1; `server/src/app.ts`, na H e na J.
-  - O J3 entra primeiro na `main`, e as duas integrações o recebem pela `main`.
+  - O J3 entra primeiro na `main`, e a fatia da H e a `integration/lgpd` o recebem pela `main`.
   - Entre a H e a `integration/lgpd`, quem mergear depois rebaseia.
   - O `paralelo.mjs` não as põe na mesma onda.
 - O `zinc-guard` é um job do CI. O caminho do script foi conferido só pelo nome do job [?], e a fase E-3 confere.

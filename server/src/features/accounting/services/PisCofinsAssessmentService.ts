@@ -26,8 +26,9 @@ import { receitaBrutaPorAtividade } from './receitaBrutaPorAtividade';
 import { TAX_ASSESSMENT_CONFIRMED, TAX_ASSESSMENT_SUPERSEDED, toView, type TaxAssessmentPreviewLinha, type TaxAssessmentService, type TaxAssessmentView } from './TaxAssessmentService';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
+import { dataDoMarco } from '../models/marcoLegal';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from '../models/pisCofinsParams';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { parametrosUsados, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
@@ -357,7 +358,7 @@ export class PisCofinsAssessmentService {
       );
     }
 
-    const w = mesBounds(ano, m);
+    const w = monthBounds(ano, m);
     const outras = (await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, w.from, w.to)).filter((u) => u !== scope.unitId);
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento em ${periodo}/${ano}: a apuração centralizada de várias unidades fica fora (ADR-INCR-PIS-COFINS D5; F-X7-7 a).`, {
@@ -381,9 +382,12 @@ export class PisCofinsAssessmentService {
       }
       origem = { tipo: 'NENHUM' };
     }
+    // Lido à parte: o marco só liga a premissa na memória e não entra na proveniência da apuração (`parametros`).
+    const anoTesteIbsCbsEm = dataDoMarco(await this.legalParams.fotografia(['MARCO_LEGAL']), 'ANO_TESTE_IBS_CBS', janela.de);
     const resultado = apurarPisCofinsMensal({
       tabela,
       ano,
+      anoTesteIbsCbsEm,
       periodo,
       modalidade,
       receitaServicoCents: BigInt(rec.servicoCents),

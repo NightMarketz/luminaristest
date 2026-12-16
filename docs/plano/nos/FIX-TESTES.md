@@ -4,14 +4,14 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Correções de teste pela régua de 04/11: boot pós-rekey, textos da venda de pacote, pipeline do CRM pela pilha real, rotas contábeis sem integração, mensagens com id interno"
 estado: "inflight"
-estado_detalhe: "06/11 (fold da pilha #1107–#1117; só vale em main se a pilha for mergeada): itens 1 (#1080), 2 (#1078 via #1106), 3 (#1077 via #1099) e 4 (#1089) em main; item 5: lotes 1–3 (#1092, #1094, #1097), 4 (#1109) e 5 (#1117) em main; lotes 6 (apuração, 7 sites) e 7 (8 sites) esperam rótulo do dono · 04/11: executa dos 5 BRIEFs e forks ratificados na recomendação (questionário); 5 BRIEFs escritos no PR #1075 (sem merge); Q1–Q5 do PR decididas por questionário ([[D-2026-11-04-APRENDIZADOS-TESTES]])."
+estado_detalhe: "15/12 (revisão contra a `main`): sem mudança: faltam só os lotes 6 (7 pontos) e 7 (8 pontos) do item 5, que esperam o dono escolher os rótulos · Antes — 06/11 (fold da pilha #1107–#1117; só vale em main se a pilha for mergeada): itens 1 (#1080), 2 (#1078 via #1106), 3 (#1077 via #1099) e 4 (#1089) em main; item 5: lotes 1–3 (#1092, #1094, #1097), 4 (#1109) e 5 (#1117) em main; lotes 6 (apuração, 7 sites) e 7 (8 sites) esperam rótulo do dono · 04/11: executa dos 5 BRIEFs e forks ratificados na recomendação (questionário); 5 BRIEFs escritos no PR #1075 (sem merge); Q1–Q5 do PR decididas por questionário ([[D-2026-11-04-APRENDIZADOS-TESTES]])."
 autorizacao: "**EXECUTA** (dono, chat, 2026-11-04, questionário): \"Executa, forks na recomendação (Recomendado)\" — executa dos 5 BRIEFs inteiros (todos os lotes), forks ratificados na recomendação, sem merge; o lote 1 do item 5 espera a correção do IMO-1 (mesmo arquivo) · antes: dono, chat, 2026-11-04: \"Já vai atualizando todas os aprendizados nos locais onde são briefs, e onde já estiver implementado, você também já cria briefs de correção de acordo com o aprendizado.\" — só os BRIEFs (sessao-planejamento); sem código, sem 'executa' · dono, chat, 2026-11-04, questionário do #1075: Q5 \"Nó FIX-TESTES (Recomendado)\""
-atualizado: "2026-11-06"
+atualizado: "2026-12-15"
 prs: ["#1075", "#1080", "#1089", "#1092", "#1094", "#1097", "#1077", "#1078", "#1099", "#1106", "#1109", "#1117"]
 ---
 # FIX-TESTES — correções de teste pela régua de 04/11
 
-**Estado:** `inflight` (06/11; andamento por item na seção abaixo da tabela). **EXECUTA** dos 5 BRIEFs inteiros (dono,
+**Estado:** `inflight` — 15/12 (revisão contra a `main`): sem mudança: faltam só os lotes 6 (7 pontos) e 7 (8 pontos) do item 5, que esperam o dono escolher os rótulos (06/11; andamento por item na seção abaixo da tabela). **EXECUTA** dos 5 BRIEFs inteiros (dono,
 chat, 04/11, questionário: *"Executa, forks na recomendação (Recomendado)"*), sem merge, com os forks ratificados na recomendação. O lote 1 do item 5 (imobilizado)
 espera a correção do IMO-1 entrar, porque toca o mesmo serviço e o mesmo teste.
 **Autorização:** dono, chat, 04/11, para escrever os BRIEFs (campo `autorizacao`). Q5 do questionário do #1075 para

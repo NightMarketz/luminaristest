@@ -26,7 +26,7 @@ import type { KitInstallation, KitUpgradeRun } from 'generated/prisma';
 import type { IAccountingBindingRepository } from '../../accountingBinding/repositories/IAccountingBindingRepository';
 import type { BindingScope } from '../../accountingBinding/public/bindingScope.types';
 import type { BindingCompileService } from '../../accountingBinding/services/BindingCompileService';
-import type { SectorKitV1 } from '../dtos/SectorKitDto';
+import { isKitPublicadoPreL8, type SectorKitV1 } from '../dtos/SectorKitDto';
 import {
   KitUpgradeReportSchema,
   UpgradeUnitInputSchema,
@@ -205,9 +205,10 @@ export class KitUpgradeService {
     };
 
     // (a) contas primeiro: os outros aditivos podem usar a conta nova
+    const contaOpts = { publicadoPreL8: isKitPublicadoPreL8(target) };
     for (const item of diff.additive.filter((i) => i.kind === 'account')) {
       const v = item.value as AccountItemValue;
-      await attempt([item.itemKey], async () => ((await this.chart.createAccountIfAbsent(v)) === 'created' ? 'applied' : 'skipped'));
+      await attempt([item.itemKey], async () => ((await this.chart.createAccountIfAbsent(v, contaOpts)) === 'created' ? 'applied' : 'skipped'));
     }
     // (b) changed_account (E-12.2), antes do binding: é conta, não lançamento
     for (const item of diff.forward.filter((i) => i.kind === 'changed_account')) {

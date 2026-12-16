@@ -10,6 +10,7 @@
 import { legalParamsSemente } from '@test/helpers/legalParams';
 import type { Prisma } from 'generated/prisma';
 import { AccountantRequiredError, PolicyApprovalRequiredError, PolicyNoAccountantError } from '../../../../lib/errors';
+import { LalurParteBAccountLookup } from '../../paises/br/adapters/LalurParteBAccountLookup';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
 import type { ActiveAccountant } from '../../models/AccountantAssignment.model';
 import type { AccountingScope } from '../../models/AccountingScope';
@@ -60,7 +61,7 @@ function policyVersionRepo(over: Partial<Record<keyof IAccountingPolicyVersionRe
 
 const audit = { append: jest.fn(async () => undefined) } as unknown as AuditService;
 const accounts = { findById: jest.fn(async () => null) } as unknown as IAccountRepository;
-const lalur = { findParteBById: jest.fn(async () => null) } as unknown as ILalurRepository;
+const lalur = new LalurParteBAccountLookup({ findParteBById: jest.fn(async () => null) });
 
 function fiscalService(assign: IAccountantAssignmentRepository, pv: IAccountingPolicyVersionRepository) {
   const repo = { upsert: jest.fn(), runTransaction: runTx } as unknown as IFiscalProfileRepository & { upsert: jest.Mock };
@@ -168,5 +169,35 @@ describe('contrato do payload FISCAL_PROFILE — o superRefine do PUT sobrevive'
   ])('%s → 400 também na proposta', (_l, payload) => {
     expect(UpsertFiscalProfileSchema.safeParse({ unitId: 'u', ...payload }).success).toBe(false);
     expect(ProposePolicyVersionSchema.safeParse({ unitId: 'u', target: 'FISCAL_PROFILE', payload }).success).toBe(false);
+  });
+});
+
+describe('A′2 — rótulo da conta da Parte B no detalhe da versão (SCOPE_SETTINGS)', () => {
+  function build(parteB: { id: string; codCtaB: string; descricao: string; deletedAt: Date | null } | null) {
+    const findParteBById = jest.fn(async () => parteB);
+    const pv = policyVersionRepo({
+      findById: jest.fn(async () => ({
+        id: 'pv-1', unitId: 'unit-1', target: 'SCOPE_SETTINGS', version: 1, status: 'PROPOSED',
+        payload: { depreciationParteBAccountId: 'pb-1' }, createdAt: new Date(), decidedAt: null,
+      })) as never,
+    });
+    const settings = { get: jest.fn(async () => ({ depreciationParteBAccountId: null })) } as unknown as AccountingScopeSettingsService;
+    const fiscal = { get: jest.fn() } as unknown as FiscalProfileService;
+    const svc = new AccountingPolicyVersionService(pv, assignmentRepo(null, null), policy, audit, fiscal, settings, accounts, new LalurParteBAccountLookup({ findParteBById } as unknown as ILalurRepository));
+    return { svc, findParteBById };
+  }
+
+  it('mostra "<codCtaB> — <descricao>", sem tx', async () => {
+    const { svc, findParteBById } = build({ id: 'pb-1', codCtaB: '1.01', descricao: 'Depreciação acelerada', deletedAt: null });
+    const view = await svc.get(owner, 'pv-1');
+    expect(view.accountLabels).toEqual({ 'pb-1': '1.01 — Depreciação acelerada' });
+    expect(findParteBById).toHaveBeenCalledWith(owner, 'pb-1', undefined);
+  });
+
+  it('conta arquivada ainda tem rótulo (o detalhe é histórico); inexistente fica sem rótulo', async () => {
+    const arquivada = await build({ id: 'pb-1', codCtaB: '1.01', descricao: 'Antiga', deletedAt: new Date() }).svc.get(owner, 'pv-1');
+    expect(arquivada.accountLabels).toEqual({ 'pb-1': '1.01 — Antiga' });
+    const inexistente = await build(null).svc.get(owner, 'pv-1');
+    expect(inexistente.accountLabels).toEqual({});
   });
 });

@@ -60,7 +60,7 @@ import { apurarIbsCbsMes, type IbsCbsDocumento, type ResultadoIbsCbs } from '../
 import { antesDoInicioDaApuracaoIbsCbs, tabelaIbsCbsDe, tabelaProvisoriaCbsDe, vencimentoIbsCbsDe, type TributoConsumo } from '../models/ibsCbsParams';
 import { resumoIbsCbs } from '../../../lib/ibsCbsApuracao';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
-import { mesBounds } from '../models/Lalur.model';
+import { monthBounds } from '../models/dates';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { MemoriaLinha } from '../models/taxAssessmentCalc';
 
@@ -404,7 +404,7 @@ export class IbsCbsAssessmentService {
       cClassTrib: null,
     }));
     // Item 7 (dono 21/10): venda liquidada no mês (`sale.settled` não estornado) sem documento autorizado vivo em NENHUM mês.
-    const liquidadas = await this.journalEntryRepo.findSourceIdsInWindow(scope, 'sale.settled', LEDGER_STATUSES, mesBounds(ano, mes));
+    const liquidadas = await this.journalEntryRepo.findSourceIdsInWindow(scope, 'sale.settled', LEDGER_STATUSES, monthBounds(ano, mes));
     const comDocumento = new Set(await this.fiscalDocumentRepo.saleIdsWithAuthorizedDocument(scope, liquidadas));
     const vendasSemDocumento = liquidadas.filter((s) => !comDocumento.has(s));
 
