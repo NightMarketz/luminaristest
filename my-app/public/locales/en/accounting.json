@@ -2374,6 +2374,67 @@
     }
   },
   "fiscalProfile": {
+    "product": {
+      "title": "Product tax profiles",
+      "subtitle": "NCM, CFOP, taxation and Simples activity code for each product. Applies to all units.",
+      "empty": "No products registered.",
+      "notInformed": "Not informed",
+      "noProfile": "no profile",
+      "edit": "Edit",
+      "configure": "Set up",
+      "view": "View",
+      "modal": "Product tax profile",
+      "readOnly": "You can view product tax profiles, but not change them.",
+      "col": {
+        "name": "Product",
+        "actions": "Actions"
+      },
+      "error": {
+        "load": "Could not load the products.",
+        "required": "Fill in the required fields (marked with *).",
+        "save": "The product tax profile was not saved.",
+        "code": "The activity code was not saved.",
+        "partial": "The tax profile was saved, but the activity code was not. Save again to retry only the code."
+      },
+      "field": {
+        "ncm": "NCM (8 digits) *",
+        "cest": "CEST (7 digits)",
+        "origem": "Goods origin *",
+        "cfopPadrao": "Default CFOP (4 digits) *",
+        "csosn": "CSOSN (Simples company)",
+        "cstIcms": "ICMS CST (outside Simples)",
+        "uCom": "Sales unit (e.g. UN) *",
+        "cEan": "Barcode, or SEM GTIN *",
+        "cstPis": "PIS CST *",
+        "cstCofins": "Cofins CST *",
+        "ibsCbsCst": "IBS/CBS CST (3 digits)",
+        "ibsCbsClassTrib": "IBS/CBS classification (6 digits)",
+        "xProd": "Product name on the invoice (empty = registered name)"
+      },
+      "origem": {
+        "0": "Domestic",
+        "1": "Foreign, direct import",
+        "2": "Foreign, bought in the domestic market",
+        "3": "Domestic, imported content above 40% up to 70%",
+        "4": "Domestic, basic production process (PPB)",
+        "5": "Domestic, imported content up to 40%",
+        "6": "Foreign, direct import, no domestic equivalent (CAMEX)",
+        "7": "Foreign, bought in the domestic market, no domestic equivalent (CAMEX)",
+        "8": "Domestic, imported content above 70%"
+      },
+      "cAtivSN": {
+        "label": "Simples activity code (optional)",
+        "noProfile": "Save the product tax profile first. After that, the code can be chosen here.",
+        "loadError": "Could not read the current code.",
+        "retry": "Try again",
+        "created": "Profile saved. You can now choose the code, if needed.",
+        "01": "Resale, or sale of goods manufactured by the company (Annex I)",
+        "02": "Other tangible goods, not subject to ICMS (Annex I)",
+        "03": "Sale of goods with incentivized manufacturing in the Manaus Free Trade Zone (Annex II)",
+        "04": "Other tangible goods with incentivized manufacturing in the Manaus Free Trade Zone, not subject to ICMS (Annex II)",
+        "90": "Non-taxable operations"
+      }
+    },
     "cancel": "Cancel",
     "dpsSerieNote": "In manual mode the portal numbers the DPS (Emissor Web guide, G3) — the series only applies to another partner.",
     "emissao": {
