@@ -54,14 +54,16 @@ describe('DocumentChatWidget — modal da proposta', () => {
   it('última mensagem ACTION_PROPOSAL abre o modal; "Confirmar e Aplicar" confirma pelo id', async () => {
     vi.resetModules();
     const handleSendMessage = vi.fn().mockResolvedValue(undefined);
+    // `messages` estável entre renders, como o estado do hook real (o widget compara a lista por identidade).
+    const messages = [
+      { role: 'user', content: 'cria a cliente Joana' },
+      { role: 'assistant', content: 'confirme no modal', type: 'ACTION_PROPOSAL', proposal: PROPOSAL },
+    ];
     vi.doMock('../hooks/useChatInstance', () => ({
       useChatInstance: () => ({
         chatInstanceId: 'ci_1', chatTitle: 'Conversa', setMessages: vi.fn(), isInstanceLoading: false, errorInstance: null,
         isDuplicateInstance: false, initializeChat: vi.fn(), resetChat: vi.fn(),
-        messages: [
-          { role: 'user', content: 'cria a cliente Joana' },
-          { role: 'assistant', content: 'confirme no modal', type: 'ACTION_PROPOSAL', proposal: PROPOSAL },
-        ],
+        messages,
       }),
     }));
     vi.doMock('../../shared/hooks/useChatInstances', () => ({

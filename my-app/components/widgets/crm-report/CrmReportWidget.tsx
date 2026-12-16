@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
 import { HiOutlineCog, HiOutlinePresentationChartBar, HiX } from 'react-icons/hi';
 import { CrmReportsService, loadCrmReportTemplates, type CrmReportRow } from '@/lib/services/crmReports.service';
 import type { ISchemaField } from '@/features/dashboard/components/shared/dynamic-tables.client';
 import { useReportSources } from '@/features/crm/hooks/useReportSources';
+import { useLatestRef } from '@/lib/hooks/useLatestRef';
 import { CrmReportResult, buildRunSnapshot, type ReportRunSnapshot } from '@/features/crm/components/reports/CrmReportResult';
 import {
   browserTimeZone,
@@ -41,8 +42,7 @@ const headerBtn =
 export default function CrmReportWidget({ onClose, initialConfig, onConfigChange }: CrmReportWidgetProps) {
   const { t } = useTranslation('crm');
   // `t` muda de identidade a cada render em alguns ambientes — fora das dependências dos efeitos (memória do projeto)
-  const tRef = useRef(t);
-  tRef.current = t;
+  const tRef = useLatestRef(t);
   const { fieldsOf } = useReportSources();
 
   const [config, setConfig] = useState<CrmReportWidgetConfig | null>(() => parseCrmReportWidgetConfig(initialConfig));
@@ -59,12 +59,21 @@ export default function CrmReportWidget({ onClose, initialConfig, onConfigChange
   /** Nova tentativa da lista que falhou (2ª passada do review do PR-D). */
   const [listAttempt, setListAttempt] = useState(0);
 
-  // Configuração: a lista dos relatórios salvos
+  // Configuração: a lista dos relatórios salvos. O reset ("sem lista, sem erro") acontece no render, quando a
+  // configuração abre ou a lista é pedida de novo; o efeito só busca (a primeira passada também reseta, como o
+  // efeito de montagem).
+  const [listKey, setListKey] = useState<number | null | undefined>(undefined);
+  const nextListKey = configuring ? listAttempt : null;
+  if (listKey !== nextListKey) {
+    setListKey(nextListKey);
+    if (nextListKey !== null) {
+      setReports(null);
+      setListError(null);
+    }
+  }
   useEffect(() => {
     if (!configuring) return;
     let alive = true;
-    setReports(null);
-    setListError(null);
     CrmReportsService.list()
       .then((res) => {
         if (alive) setReports(Array.isArray(res?.data) ? res.data : []);
@@ -80,13 +89,19 @@ export default function CrmReportWidget({ onClose, initialConfig, onConfigChange
 
   // Exibição: o relatório (rótulos, moeda por medida) + o run salvo. Só a troca de relatório roda de novo — abrir e
   // cancelar a configuração mantém o resultado na tela (2ª passada do review do PR-D).
-  useEffect(() => {
-    if (!config) return;
-    let alive = true;
+  // O reset da exibição ("carregando", sem erro, sem resultado) acontece no render, quando o relatório (ou o
+  // `fieldsOf`) muda; a primeira passada também reseta, como o efeito de montagem.
+  const [viewKey, setViewKey] = useState<{ config: CrmReportWidgetConfig; fieldsOf: typeof fieldsOf } | null>(null);
+  if (config && (viewKey === null || viewKey.config !== config || viewKey.fieldsOf !== fieldsOf)) {
+    setViewKey({ config, fieldsOf });
     setLoading(true);
     setViewError(null);
     setSnapshot(null);
     setSchemaMissing(false);
+  }
+  useEffect(() => {
+    if (!config) return;
+    let alive = true;
     (async () => {
       try {
         // em série: relatório apagado para no GET (um 404 só, não dois — review do PR-D, achado 4)
@@ -124,7 +139,7 @@ export default function CrmReportWidget({ onClose, initialConfig, onConfigChange
     return () => {
       alive = false;
     };
-  }, [config, fieldsOf]);
+  }, [config, fieldsOf, tRef]);
 
   const choose = (reportId: string) => {
     const next: CrmReportWidgetConfig = { reportId };
