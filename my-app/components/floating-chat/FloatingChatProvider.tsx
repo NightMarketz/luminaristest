@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 
 interface FloatingChatPosition {
     x: number;
@@ -39,17 +39,12 @@ interface FloatingChatProviderProps {
  */
 export function FloatingChatProvider({ children }: FloatingChatProviderProps) {
     const [isOpen, setIsOpen] = useState(false);
-    const [position, setPosition] = useState<FloatingChatPosition>({ x: 100, y: 100 });
-
-    // Calcula posição inicial no client side
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            setPosition({
-                x: window.innerWidth - 400,
-                y: window.innerHeight - 550
-            });
-        }
-    }, []);
+    // Posição inicial calculada no client side (no servidor não há `window`; a posição só é lida com o chat aberto).
+    const [position, setPosition] = useState<FloatingChatPosition>(() =>
+        typeof window === 'undefined'
+            ? { x: 100, y: 100 }
+            : { x: window.innerWidth - 400, y: window.innerHeight - 550 }
+    );
 
     const toggle = useCallback(() => setIsOpen(prev => !prev), []);
     const open = useCallback(() => setIsOpen(true), []);

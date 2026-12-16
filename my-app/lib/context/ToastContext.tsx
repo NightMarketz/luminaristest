@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Toast, ToastType } from '../../components/ui/feedback/Toast';
+import { useIsClient } from '../hooks/useIsClient';
 
 interface ToastMessage {
     id: string;
@@ -18,7 +19,7 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 export function ToastProvider({ children }: { children: ReactNode }) {
     const [toasts, setToasts] = useState<ToastMessage[]>([]);
     // SSR guard — createPortal precisa de document.body (não existe no servidor)
-    const [mounted, setMounted] = useState(false);
+    const mounted = useIsClient();
 
     // Dedupe: um toast igual (tipo + título + texto) já visível não ganha cópia — N requisições paralelas que falham
     // pelo mesmo motivo (ex.: os 12 GETs da grade do Simples) mostram um aviso só. Decisão do dono, 2026-10-15
@@ -34,10 +35,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     const removeToast = useCallback((id: string) => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, []);
-
-    useEffect(() => {
-        setMounted(true);
     }, []);
 
     // Escuta eventos globais de notificação (disparados por apiClient, services, etc.)

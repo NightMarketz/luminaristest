@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { describe, it, expect } from 'vitest';
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -38,8 +38,9 @@ describe('useAccountingT — a classe do `t` instável', () => {
     function Probe({ n }: { n: number }) {
       const { t, tRef } = useAccountingT();
       refs.push(tRef);
-      currents.push(tRef.current);
       raw.push(t);
+      // `tRef` é gravado no commit (layout effect), não no corpo do render: a leitura vale a partir do effect.
+      useEffect(() => { currents.push(tRef.current); });
       return <span>{n}</span>;
     }
     const { rerender } = render(<Probe n={1} />);
