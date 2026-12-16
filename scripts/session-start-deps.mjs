@@ -5,7 +5,7 @@
 //
 // O stdout de um hook SessionStart entra no contexto da sessão: com tudo pronto, não imprime nada; quando instala,
 // imprime uma linha só, e a saída do npm vai para um log em os.tmpdir(). Falha não bloqueia a sessão (exit 0 com aviso).
-// Pasta própria (não junção) num dos três `node_modules` imprime um AVISO a cada sessão: o worktree-deps a preserva e
+// Pasta própria (não junção) num dos `node_modules` imprime um AVISO a cada sessão: o worktree-deps a preserva e
 // avisa só no log, e ela vence a junção na resolução do Node (o server leria pacotes do layout de antes).
 import { execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,8 +19,12 @@ try {
   process.exit(0); // fora de um checkout git: nada a fazer
 }
 
-// Workspace npm (PR-3 do MONOREPO-WORKSPACES): o worktree-deps liga as três pastas de uma vez, a partir do lockfile da raiz.
-const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules'];
+// Workspace npm (PR-3 do MONOREPO-WORKSPACES): o worktree-deps liga as pastas de uma vez, a partir do lockfile da raiz.
+// `harness/node_modules` entra quando a branch tem o harness (fase C, L-20261216-030357-b2df): é a mesma lista do
+// worktree-deps, que a liga junto.
+const existe = (rel) => fs.lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
+const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules',
+  ...(existe('harness/package.json') ? ['harness/node_modules'] : [])];
 function avisaPastaPropria() {
   const proprias = PASTAS.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isSymbolicLink() === false);
   if (proprias.length) {

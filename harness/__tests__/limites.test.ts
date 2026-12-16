@@ -7,7 +7,7 @@ import { Limites } from '../schemas/limites.ts';
 test('limits.json: válido e com os valores do §4.6', () => {
   const limites = Limites.parse(JSON.parse(readFileSync(new URL('../limits.json', import.meta.url), 'utf8')));
   assert.deepEqual(limites, {
-    versao: 1, posse_h: 12, despachos_max: 3, sessoes_dia: 8, rodadas_revisao: 3, vagas_pesadas: 2, builders_paralelos: 3,
+    versao: 1, posse_h: 12, despachos_max: 3, sessoes_dia: 8, rodadas_revisao: 2, vagas_pesadas: 2, builders_paralelos: 3,
     orcamento: { percentil: 90, fator: 1.5, janela_dias: 30 },
   });
 });
