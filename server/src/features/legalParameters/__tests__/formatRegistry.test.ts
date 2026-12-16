@@ -155,3 +155,12 @@ describe('fim obrigatório (F-F3-6 a)', () => {
     expect(r.endRequiredError({ tabela: 'G', chave: 'FIM', vigenteAte: null })).toBeNull();
   });
 });
+
+describe('F3-2 item 15 — dependentsOf', () => {
+  it('é o inverso do requires, na ordem da composição; quem ninguém requer (ou não existe) dá vazio', () => {
+    const r = createFormatRegistry([reg({ table: 'B', requires: ['A'] }), reg({ table: 'A' }), reg({ table: 'C', requires: ['A'] })]);
+    expect(r.dependentsOf('A')).toEqual(['B', 'C']);
+    expect(r.dependentsOf('B')).toEqual([]);
+    expect(r.dependentsOf('NAO_EXISTE')).toEqual([]);
+  });
+});

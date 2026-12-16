@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import { ZodError, ZodIssue } from 'zod';
-import { AppError, ModuleNotInstalledError, ReportTooLargeError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
+import { AppError, LinhaLegalComDependenteError, ModuleNotInstalledError, ReportTooLargeError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
 import { logger } from './logger';
 import { LlmProviderError, type LlmProviderErrorKind } from './llm/LlmProvider';
 
@@ -32,7 +32,7 @@ interface StandardApiErrorResponse {
  */
 export function handleApiError(error: unknown, res: Response): void {
   let statusCode: number;
-  let responseBody: StandardApiErrorResponse;
+  let responseBody: StandardApiErrorResponse & Partial<Pick<LinhaLegalComDependenteError, 'dependentes' | 'total'>>;
 
   // Duck-typed Prisma error code, mapped here so it is not coupled to the ORM type.
   const prismaCode = (error as { code?: string })?.code;
@@ -61,6 +61,8 @@ export function handleApiError(error: unknown, res: Response): void {
     if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError) && error.details) {
       responseBody.details = error.details;
     }
+    // PAIS-NA-BORDA-F3 §R3: o corpo deste 409 tem a lista no primeiro nível, não em `details`.
+    if (error instanceof LinhaLegalComDependenteError) responseBody = { ...responseBody, dependentes: error.dependentes, total: error.total };
   } else if (error instanceof LlmProviderError) {
     const mapped = LLM_ERROR_HTTP[error.kind];
     statusCode = mapped.status;
