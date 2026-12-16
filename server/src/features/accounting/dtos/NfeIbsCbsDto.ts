@@ -31,6 +31,15 @@ const Cst = z.string().regex(/^\d{3}$/);
 const CClassTrib = z.string().regex(/^\d{6}$/);
 const AnoMes = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/); // C 7 (AAAA-MM)
 
+/**
+ * C21a (NT 2026.005 v1.01, §2.1) — regime de apuração do IBS/CBS do emitente: 1 = Simples (CRT 1/2) com regime regular; 2/3/4 = CRT 3
+ * com opção pelo Simples pendente (2 = CRT 1 no DAS, 3 = CRT 2 no DAS, 4 = com regime regular). Nos demais casos a tag não vai.
+ */
+export const TpRegimeIbsCbs = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+/** I17d (NT 2026.005, §2.2) — código de atividade do Simples: 01/02 = Anexo I, 03/04 = Anexo II (ZFM), 90 = não tributável. */
+export const CAtivSn = z.enum(['01', '02', '03', '04', '90']);
+export type CAtivSn = z.infer<typeof CAtivSn>;
+
 /** UB01–UB11 — Imposto Seletivo (as regras do grupo são todas "Implementação Futura"; só a forma é validada). */
 export const NfeIsSchema = z
   .object({
@@ -141,6 +150,13 @@ export const NfeIbsCbsSchema = z
     gIBSCBSMono: GIbsCbsMono.optional(), // UB84 │ escolha da sequência UB14k
     gTransfCred: z.object({ vIBS: Money, vCBS: Money }).strict().optional(), // UB106 │
     gAjusteCompet: z.object({ competApur: AnoMes, vIBS: Money, vCBS: Money }).strict().optional(), // UB112 ┘
+    gTribSN: z
+      .object({
+        gIBSSN: z.object({ pIBSSN: Pct, vIBSSN: Money }).strict().optional(), // UB115b
+        gCBSSN: z.object({ pCBSSN: Pct, vCBSSN: Money }).strict(), // UB115e
+      })
+      .strict()
+      .optional(), // UB115a (NT 2026.005)
     gEstornoCred: z.object({ vIBSEstCred: Money, vCBSEstCred: Money }).strict().optional(), // UB116
     gCredPresOper: z
       .object({ vBCCredPres: Money, cCredPres: z.string().regex(/^\d{2}$/), gIBSCredPres: GCredPres.optional(), gCBSCredPres: GCredPres.optional() })
@@ -177,6 +193,7 @@ export const NfeIbsCbsTotSchema = z
       .strict()
       .optional(), // W57
     gEstornoCred: z.object({ vIBSEstCred: Money, vCBSEstCred: Money }).strict().optional(), // W59e
+    gTribSN: z.object({ vIBSSN: Money, vCBSSN: Money }).strict().optional(), // W59h (NT 2026.005)
   })
   .strict(); // W34
 export type NfeIbsCbsTot = z.infer<typeof NfeIbsCbsTotSchema>;
@@ -184,9 +201,9 @@ export type NfeIbsCbsTot = z.infer<typeof NfeIbsCbsTotSchema>;
 /** O que `regrasIbsCbs` lê da nota — só o que as regras do UB/W03 consultam. */
 export interface NotaParaRegrasIbsCbs {
   ide: { mod: 55 | 65; dhEmi: string; tpAmb: 1 | 2; finNFe: number };
-  emit: { CRT: 1 | 2 | 3; enderEmit: { cMun: string } };
+  emit: { CRT: 1 | 2 | 3; tpRegimeIBSCBS?: 1 | 2 | 3 | 4; enderEmit: { cMun: string } };
   dest?: { enderDest?: { cMun: string } };
-  det: Array<{ prod: { NCM: string; vProd: string }; imposto: { IS?: z.infer<typeof NfeIsSchema>; IBSCBS?: NfeIbsCbs } }>;
+  det: Array<{ prod: { NCM: string; vProd: string; cAtivSN?: CAtivSn }; imposto: { IS?: z.infer<typeof NfeIsSchema>; IBSCBS?: NfeIbsCbs } }>;
   total: { ISTot?: { vIS: string }; IBSCBSTot?: NfeIbsCbsTot };
 }
 
@@ -223,6 +240,30 @@ const aliqEfet10k = (p: string, pRed: string): number => Math.round(Number(p) * 
 type Add = (message: string, path: (string | number)[]) => void;
 
 /**
+ * NT 2026.005 v1.01 — coerência dos campos do Simples com o CRT (§§2.1 a 2.3). A NT não dá código de rejeição a estas; a recusa é
+ * nossa, com o item da NT. A exigência de `cAtivSN` só vale com `tpRegimeIBSCBS` ou `gTribSN` na nota: sem eles, nada muda.
+ */
+function regrasSimplesNt2026005({ emit, det }: NotaParaRegrasIbsCbs, add: Add): void {
+  const tp = emit.tpRegimeIBSCBS;
+  const simples = emit.CRT !== 3;
+  if (tp !== undefined && (tp === 1) !== simples) {
+    add(`tpRegimeIBSCBS ${tp} não se aplica ao CRT ${emit.CRT} (1 = CRT 1 ou 2; 2, 3 e 4 = CRT 3) — NT 2026.005, C21a`, ['emit', 'tpRegimeIBSCBS']);
+  }
+  det.forEach((d, i) => {
+    const nItem = `[nItem: ${i + 1}]`;
+    const g = d.imposto.IBSCBS;
+    const atProd = ['det', i, 'prod', 'cAtivSN'];
+    const atSn = ['det', i, 'imposto', 'IBSCBS', 'gTribSN'];
+    if (d.prod.cAtivSN && !simples && tp === undefined) add(`cAtivSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, I17d`, atProd);
+    if (!d.prod.cAtivSN && (tp !== undefined || g?.gTribSN)) add(`cAtivSN não informado ${nItem} — NT 2026.005, I17d`, atProd);
+    if (!g?.gTribSN) return;
+    if (!simples && tp === undefined) add(`gTribSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (tp === 1) add(`gTribSN não vai no regime regular do IBS/CBS ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (g.gIBSCBSMono) add(`gTribSN não vai com tributação monofásica ${nItem} — NT 2026.005, §2.3`, atSn);
+  });
+}
+
+/**
  * As rejeições do UB/W03 no formato do 400 agregado da montagem (`infNFe.det.0.imposto.IBSCBS.cClassTrib: rej. 1023 …`), o mesmo
  * texto que o `safeParse` do schema completo dava antes de a regra sair do refine. `tabelas` pode faltar só se a nota não tem item
  * com IBSCBS.
@@ -239,6 +280,9 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
   const data = ide.dhEmi.slice(0, 10);
   const ano = Number(ide.dhEmi.slice(0, 4));
   const competEmissao = ide.dhEmi.slice(0, 7);
+  // Exceções da NT 2025.002 v1.61 para o Simples que recolhe no DAS (tpRegimeIBSCBS não informado).
+  const semRegimeRegular = emit.tpRegimeIBSCBS === undefined;
+  regrasSimplesNt2026005(nota, add);
 
   // UB12-10 (rej. 1115): grupo IBSCBS exigido — CRT 3 desde 01/07 (homologação) e 03/08/2026 (produção); Simples desde 04/01/2027.
   const exigeIbsCbs =
@@ -275,7 +319,8 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
     const pres = (v: unknown) => v !== undefined;
     // Indicadores de CST: gIBSCBS, monofásico, transferência de crédito, diferimento, redução, ajuste, ZFM (UB13-20..45, UB112, UB131).
     if (cst.ind_gIBSCBS === 0 && g.gIBSCBS) add(`rej. 1021: grupo gIBSCBS informado indevidamente ${nItem} — UB13-20`, at('gIBSCBS'));
-    if (cst.ind_gIBSCBS === 1 && !g.gIBSCBS) add(`rej. 1022: grupo gIBSCBS não informado ${nItem} — UB13-30`, at('gIBSCBS'));
+    // UB13-30, Exceção 2: não vale para CRT 1 sem tpRegimeIBSCBS.
+    if (cst.ind_gIBSCBS === 1 && !g.gIBSCBS && !(emit.CRT === 1 && semRegimeRegular)) add(`rej. 1022: grupo gIBSCBS não informado ${nItem} — UB13-30`, at('gIBSCBS'));
     if (cst.ind_gIBSCBSMono === 0 && g.gIBSCBSMono) add(`rej. 1151: grupo gIBSCBSMono informado indevidamente ${nItem} — UB13-39`, at('gIBSCBSMono'));
     if (cst.ind_gTransfCred === 0 && g.gTransfCred) add(`rej. 1131: grupo de transferência de crédito informado indevidamente ${nItem} — UB13-44`, at('gTransfCred'));
     if (cst.ind_gTransfCred === 1 && !g.gTransfCred) add(`rej. 1132: grupo de transferência de crédito não informado ${nItem} — UB13-45`, at('gTransfCred'));
@@ -539,6 +584,14 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
     confere(mo?.vCBSMonoReten, (g) => cbsMono(g, 'gMonoReten', 'vCBSMonoReten'), '1121', 'W59b-10', 'vCBSMonoReten', ['gMono', 'vCBSMonoReten']);
     confere(mo?.vIBSMonoRet, (g) => ibsMono(g, 'gMonoRet', 'vIBSMonoRet'), '1122', 'W59c-10', 'vIBSMonoRet', ['gMono', 'vIBSMonoRet']);
     confere(mo?.vCBSMonoRet, (g) => cbsMono(g, 'gMonoRet', 'vCBSMonoRet'), '1123', 'W59d-10', 'vCBSMonoRet', ['gMono', 'vCBSMonoRet']);
+  }
+  // W59h (NT 2026.005): totais do Simples.
+  const itensSn = det.some((d) => d.imposto.IBSCBS?.gTribSN);
+  if (itensSn && !t.gTribSN) add('rej. 1275: total de IBS e CBS do Simples não informado — W59h-10', ['total', 'IBSCBSTot', 'gTribSN']);
+  if (!itensSn && t.gTribSN) add('rej. 1276: total de IBS e CBS do Simples informado indevidamente — W59h-20', ['total', 'IBSCBSTot', 'gTribSN']);
+  if (itensSn && t.gTribSN) {
+    confere(t.gTribSN.vIBSSN, (g) => g.gTribSN?.gIBSSN?.vIBSSN, '1277', 'W59i-10', 'vIBSSN', ['gTribSN', 'vIBSSN']);
+    confere(t.gTribSN.vCBSSN, (g) => g.gTribSN?.gCBSSN.vCBSSN, '1284', 'W59j-10', 'vCBSSN', ['gTribSN', 'vCBSSN']);
   }
   const est = t.gEstornoCred;
   confere(est?.vIBSEstCred, (g) => g.gEstornoCred?.vIBSEstCred, '1176', 'W59f-10', 'vIBSEstCred', ['gEstornoCred', 'vIBSEstCred']);

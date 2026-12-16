@@ -7,6 +7,9 @@ import {
   type NfePayload,
   type NfePayloadSemNumeracao,
 } from '../dtos/NfePayloadDto';
+import type { CAtivSn } from '../dtos/NfeIbsCbsDto';
+import type { CClassTribIbsCbs, CstIbsCbs } from './ibsCbsTabelas';
+import { baseIbsCbsCents, montarIbsCbsItem, totaisIbsCbs, type AliquotasIbsCbs } from './nfeIbsCbsMontagem';
 import type { Crt } from './nfePrecondicoes';
 
 /**
@@ -178,6 +181,8 @@ export interface ItemParaMontagem {
   qty: number;
   vProdCents: number; // já rateado do crédito 3.3 (item 14)
   perfil: { ncm: string; cest: string | null; origem: number; cfopPadrao: string; csosn: string | null; uCom: string; cEan: string; cstPis: string; cstCofins: string };
+  /** Só com `regimeRegular`: CST e cClassTrib já resolvidos (`ibsCbsDoProduto`) e o código de atividade do Simples. */
+  ibsCbs?: { cst: CstIbsCbs; cClassTrib: CClassTribIbsCbs; cAtivSN: CAtivSn };
 }
 
 export interface MontagemNfeInput {
@@ -201,6 +206,11 @@ export interface MontagemNfeInput {
   dest: DestNfe | null;
   itens: ItemParaMontagem[];
   tPag: string;
+  /**
+   * Simples com opção pelo regime regular do IBS/CBS (LC 214/2025 art. 41 § 3º; NT 2026.005 §2.3, CRT 1 com `tpRegimeIBSCBS` = 1): a nota
+   * destaca IBS e CBS pela alíquota cheia e não leva `gTribSN`. Ausente ⇒ a nota de sempre, sem grupo IBSCBS.
+   */
+  regimeRegular?: { aliquotas: AliquotasIbsCbs };
 }
 
 /**
@@ -212,6 +222,7 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
   if (input.crt !== 1) throw new Error('nfe_crt_nao_suportado: a montagem do PR-3 é só do CRT 1 (Simples).');
   const { cUF, UF } = ufDoCodMun(input.codMun);
   const nfce = input.mod === 65;
+  const regular = input.regimeRegular;
   const det = input.itens.map((it, i) => {
     const qCom = qtdTexto(it.qty);
     const vUnCom = vUnTexto(it.vProdCents, it.qty);
@@ -220,6 +231,13 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
     if ('faltante' in pis || 'faltante' in cofins || !it.perfil.csosn) {
       throw new Error(`nfe_pre_condicao_violada: item ${it.productRef} chegou à montagem com faltante (bug do chamador).`);
     }
+    if (Boolean(regular) !== Boolean(it.ibsCbs)) {
+      throw new Error(`nfe_pre_condicao_violada: item ${it.productRef} e nota divergem sobre o regime regular do IBS/CBS (bug do chamador).`);
+    }
+    // UB16-10: no Simples os campos vICMS, vPIS e vCOFINS da nota são zero, então a base é o vProd (a fórmula da NT lê os campos da nota).
+    const ibsCbs = regular && it.ibsCbs
+      ? montarIbsCbsItem(it.ibsCbs, baseIbsCbsCents({ vProdCents: it.vProdCents, vDescCents: 0, vPisCents: 0, vCofinsCents: 0, vIcmsCents: 0 }), regular.aliquotas)
+      : undefined;
     return {
       nItem: i + 1,
       prod: {
@@ -238,11 +256,13 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
         qTrib: qCom,
         vUnTrib: vUnCom,
         indTot: 1 as const,
+        ...(it.ibsCbs ? { cAtivSN: it.ibsCbs.cAtivSN } : {}),
       },
       imposto: {
         ICMS: icmsSimples(it.perfil.csosn, it.perfil.origem),
         PIS: pis.grupo,
         COFINS: cofins.grupo,
+        ...(ibsCbs ? { IBSCBS: ibsCbs } : {}),
       },
     };
   });
@@ -285,6 +305,7 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
         },
         IE: e.ie,
         CRT: input.crt,
+        ...(regular ? { tpRegimeIBSCBS: 1 as const } : {}),
       },
       ...(input.dest ? { dest: input.dest } : {}),
       det: det as NfePayloadSemNumeracao['infNFe']['det'],
@@ -294,6 +315,7 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
           vFrete: zero, vSeg: zero, vDesc: zero, vII: zero, vIPI: zero, vIPIDevol: zero, vPIS: zero, vCOFINS: zero,
           vOutro: zero, vNF: moneyDeCents(vProd),
         },
+        ...(regular ? { IBSCBSTot: totaisIbsCbs(det.flatMap((d) => (d.imposto.IBSCBS ? [d.imposto.IBSCBS] : []))) } : {}),
       },
       transp: { modFrete: 9 },
       pag: { detPag: [{ tPag: input.tPag, vPag: moneyDeCents(vProd) }] },

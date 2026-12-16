@@ -353,6 +353,54 @@ describe('W03 — totais (W31-10/20, W34-10/20, W35..W56a)', () => {
   });
 });
 
+describe('NT 2026.005 — campos do Simples (C21a, I17d, UB115a, W59h)', () => {
+  type Tp = 1 | 2 | 3 | 4;
+  const regular: NfeIbsCbs = { CST: '000', cClassTrib: '000001', gIBSCBS: g000() };
+  const das: NfeIbsCbs = { CST: '000', cClassTrib: '000001', gTribSN: { gIBSSN: { pIBSSN: '0.0200', vIBSSN: '0.02' }, gCBSSN: { pCBSSN: '1.0000', vCBSSN: '1.00' } } };
+  const simples = (g: NfeIbsCbs, crt: 1 | 2 | 3, tp?: Tp, cAtivSN: '01' | undefined = '01', gTribSN?: { vIBSSN: string; vCBSSN: string }): NotaParaRegrasIbsCbs => {
+    const n = nota([g, g], { total: { IBSCBSTot: { ...totDe([g, g]), ...(gTribSN ? { gTribSN } : {}) } } });
+    return { ...n, emit: { ...n.emit, CRT: crt, ...(tp ? { tpRegimeIBSCBS: tp } : {}) }, det: n.det.map((d) => ({ ...d, prod: { ...d.prod, cAtivSN } })) };
+  };
+  const totSn = { vIBSSN: '0.04', vCBSSN: '2.00' };
+
+  it('regime regular (CRT 1 e 2, tpRegimeIBSCBS = 1) com gIBSCBS e sem gTribSN ⇒ passa', () => {
+    ok(simples(regular, 1, 1));
+    ok(simples(regular, 2, 1));
+  });
+  it('Simples no DAS (CRT 1, sem tpRegimeIBSCBS) com gTribSN e sem gIBSCBS ⇒ passa (UB13-30, Exceção 2)', () => {
+    ok(simples(das, 1, undefined, '01', totSn));
+  });
+  it('a Exceção 2 não alcança o CRT 2, o CRT 3 nem o regime regular ⇒ 1022', () => {
+    rej(simples(das, 2, undefined, '01', totSn), '1022');
+    rej(simples(das, 3, 2, '01', totSn), '1022');
+    rej(simples({ CST: '000', cClassTrib: '000001' }, 1, 1), '1022');
+  });
+  it('CRT 2 no DAS e CRT 3 com opção pendente levam os dois grupos ⇒ passa', () => {
+    const ambos: NfeIbsCbs = { ...regular, gTribSN: das.gTribSN };
+    ok(simples(ambos, 2, undefined, '01', totSn));
+    for (const tp of [2, 3, 4] as const) ok(simples(ambos, 3, tp, '01', totSn));
+  });
+  it.each<[1 | 2 | 3, Tp]>([[3, 1], [1, 2], [2, 3], [1, 4]])('CRT %i com tpRegimeIBSCBS %i ⇒ recusa', (crt, tp) => {
+    expect(msgs(simples(regular, crt, tp)).join(' | ')).toContain(`tpRegimeIBSCBS ${tp} não se aplica ao CRT ${crt}`);
+  });
+  it('cAtivSN: falta no Simples com o grupo novo ⇒ recusa; sobra no regime normal ⇒ recusa', () => {
+    const semAtiv = simples(regular, 1, 1);
+    expect(msgs({ ...semAtiv, det: semAtiv.det.map((d) => ({ ...d, prod: { ...d.prod, cAtivSN: undefined } })) }).join(' | ')).toContain('cAtivSN não informado [nItem: 2]');
+    expect(msgs(simples(regular, 3)).join(' | ')).toContain('cAtivSN só para o Simples');
+  });
+  it('gTribSN no regime regular, no regime normal ou com monofásico ⇒ recusa', () => {
+    expect(msgs(simples(das, 1, 1, '01', totSn)).join(' | ')).toContain('gTribSN não vai no regime regular');
+    expect(msgs(simples(das, 3, undefined, '01', totSn)).join(' | ')).toContain('gTribSN só para o Simples');
+    const mono: NfeIbsCbs = { CST: '620', cClassTrib: '620001', gTribSN: das.gTribSN, gIBSCBSMono: { vTotIBSMonoItem: '0.00', vTotCBSMonoItem: '0.00' } };
+    expect(msgs(simples(mono, 1, undefined, '01', totSn)).join(' | ')).toContain('gTribSN não vai com tributação monofásica');
+  });
+  it('totais: item sem total ⇒ 1275; total sem item ⇒ 1276; somas ⇒ 1277 e 1284', () => {
+    rej(simples(das, 1), '1275');
+    rej(simples(regular, 1, 1, '01', totSn), '1276');
+    rej(simples(das, 1, undefined, '01', { vIBSSN: '0.05', vCBSSN: '2.01' }), '1277', '1284');
+  });
+});
+
 describe('forma — IS (UB01–UB11) e o grupo total (W34)', () => {
   it('IS: a sequência UB04 vem inteira ou não vem', () => {
     expect(NfeIsSchema.safeParse({ CSTIS: '000', cClassTribIS: '000001', vBCIS: '1.00' }).success).toBe(false);
