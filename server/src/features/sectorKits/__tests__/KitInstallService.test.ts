@@ -1,4 +1,5 @@
-import { ForbiddenError } from '../../../lib/errors';
+import { ForbiddenError, ValidationError } from '../../../lib/errors';
+import { buildKitChartPort, ecdChartStructureRule } from '../../../lib/factory';
 import type { BindingScope } from '../../accountingBinding/public/bindingScope.types';
 import { SectorKitV1Schema } from '../dtos/SectorKitDto';
 import { BEAUTY_SALON_KIT_V1 } from '../domain/kits/beautySalon/kit.v1';
@@ -127,5 +128,55 @@ describe('KitInstallService.install', () => {
     expect((await build({ hasFiscalProfile: false }).service.preconditions(KIT)).map((i) => i.code)).toEqual(['KIT_FISCAL_PROFILE_REQUIRED']);
     expect(await build({ hasFiscalProfile: true }).service.preconditions(KIT)).toEqual([]);
     expect(await build({ hasFiscalProfile: false }).service.preconditions(BEAUTY_SALON_KIT_V1)).toEqual([]);
+  });
+});
+
+/** Tipos dos dublês pela própria porta: a fronteira do sectorKits não deixa importar os da accounting. */
+type PortaArgs = Parameters<typeof buildKitChartPort>;
+
+/**
+ * PAIS-NA-BORDA F1, A′3 (R3.7): a porta do plano do kit cobra a regra de estrutura da ECD antes de criar conta nova.
+ * Regra real (a da factory) e repositório dublê: o que se prova é a composição, sem banco.
+ */
+describe('buildKitChartPort: regra da ECD na criação de conta', () => {
+  const existentes = { '2': false, '2.1': false, '2.1.3': false, '2.1.3.01': true } as Record<string, boolean>;
+
+  function montar() {
+    const findByCode = jest.fn(async (_s: unknown, code: string) => (code in existentes ? { id: `id-${code}`, code, acceptsEntries: existentes[code] } : null));
+    const create = jest.fn(async (data: unknown) => data);
+    const regra = { assertNewAccount: jest.fn(ecdChartStructureRule.assertNewAccount.bind(ecdChartStructureRule)) };
+    const port = buildKitChartPort({ findByCode, create } as unknown as PortaArgs[0], {} as PortaArgs[1], scope, regra);
+    return { port, create, regra };
+  }
+  const conta = (code: string) => ({ code, name: 'Conta (teste)', nature: 'Liability' as const, acceptsEntries: true });
+  const PUBLICADO_POS_L8 = { publicadoPreL8: false };
+
+  it('2.1.9 analítica (3 níveis) ⇒ ValidationError da ECD, sem create', async () => {
+    const { port, create } = montar();
+    const erro = await port.createAccountIfAbsent(conta('2.1.9'), PUBLICADO_POS_L8).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ValidationError);
+    expect((erro as Error).message).toMatch(/REGRA_VALIDA_NIVEL_CONTAS/);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('2.1.3.09 com a 2.1.3 sintética ⇒ created', async () => {
+    const { port, create, regra } = montar();
+    await expect(port.createAccountIfAbsent(conta('2.1.3.09'), PUBLICADO_POS_L8)).resolves.toBe('created');
+    expect(regra.assertNewAccount).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', unitId: 'unit-1', code: '2.1.3.09', acceptsEntries: true }));
+  });
+
+  it('conta existente ⇒ exists, sem chamar a regra', async () => {
+    const { port, create, regra } = montar();
+    await expect(port.createAccountIfAbsent(conta('2.1.3.01'), PUBLICADO_POS_L8)).resolves.toBe('exists');
+    expect(regra.assertNewAccount).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('kit publicado antes da L8 ⇒ cria a 2.1.9 sem chamar a regra', async () => {
+    const { port, create, regra } = montar();
+    await expect(port.createAccountIfAbsent(conta('2.1.9'), { publicadoPreL8: true })).resolves.toBe('created');
+    expect(regra.assertNewAccount).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });
