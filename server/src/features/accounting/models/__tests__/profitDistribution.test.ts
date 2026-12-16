@@ -114,10 +114,10 @@ describe('contrato Zod — ProfitDistributionInputSchema (itens 10, 11, 14)', ()
     expect(ok({ ...semContra, evento: 'EMPREGO' })).toBe(false);
   });
 
-  it('item 14: TRANSICAO exige ano ≤ 2025, aprovação e ato; CORRENTE recusa esses campos', () => {
+  it('item 14: TRANSICAO exige ano (o teto é do serviço, MARCO_LEGAL), aprovação e ato; CORRENTE recusa esses campos', () => {
     const t = { ...base, origemLucro: 'TRANSICAO', anoResultado: 2025, aprovadoEm: '2026-01-20', atoSourceDocumentId: 'doc' };
     expect(ok(t)).toBe(true);
-    expect(ok({ ...t, anoResultado: 2026 })).toBe(false);
+    expect(ok({ ...t, anoResultado: undefined })).toBe(false);
     expect(ok({ ...t, atoSourceDocumentId: undefined })).toBe(false);
     expect(ok({ ...base, anoResultado: 2025 })).toBe(false);
   });

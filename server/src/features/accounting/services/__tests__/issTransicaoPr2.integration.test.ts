@@ -65,6 +65,28 @@ describe('ISS-TRANSICAO-IBS PR-2 — apuração do Simples com benefício que cr
     expect(alerta(dez.body, 'BENEFICIO_ISS_TRANSICAO_8B')).toBeUndefined();
     expect(alerta(jan.body, 'BENEFICIO_ISS_TRANSICAO_8B')).toMatchObject({ severity: 'WARNING' });
     expect(alerta(jan.body, 'BENEFICIO_ISS_TRANSICAO_8B')?.detalhe).toContain('ADCT art. 128 § 3º');
+    expect(alerta(jan.body, 'BENEFICIO_ISS_TRANSICAO_8B')?.detalhe).toContain('cruza 01/01/2029:');
+  });
+
+  it('PAIS-NA-BORDA-F3 item 22 (INICIO_TRANSICAO_ISS): sem a linha do marco, PA com benefício → 400 PARAMETRO_LEGAL_AUSENTE; sem benefício o PA não pede o marco', async () => {
+    const com = await cenario('isspr2semmarco');
+    const sem = await cenario('isspr2sembenef');
+    for (const c of [com, sem]) {
+      await historico(c, [2027, 1], 24);
+      await venda(c, '2029-01');
+    }
+    expect((await beneficio(com)).status).toBe(201);
+    const legal = f().getLegalParameterService();
+    await prisma.legalParameter.update({ where: { id: 'lp-marco-iss-transicao-inicio' }, data: { status: 'REVOKED' } });
+    try {
+      await legal.aquecer();
+      const r = await calcular(com, '2029-01');
+      expect([r.status, r.body.code]).toEqual([400, 'PARAMETRO_LEGAL_AUSENTE']);
+      expect((await calcular(sem, '2029-01')).status).toBe(200);
+    } finally {
+      await prisma.legalParameter.update({ where: { id: 'lp-marco-iss-transicao-inicio' }, data: { status: 'PUBLISHED' } });
+      await legal.aquecer();
+    }
   });
 
   it('item 12: benefício que começa em 2029 não gera o aviso', async () => {

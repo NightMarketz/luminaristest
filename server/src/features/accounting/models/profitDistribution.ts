@@ -18,8 +18,6 @@ export const STATUS_QUE_SOMAM: readonly ProfitDistributionStatus[] = ['PENDING_P
 
 /** Item 21 (L8) — DARF do IRRF sobre lucros e dividendos (P&R RFB itens 11 e 23 [D08]). */
 export const CODIGO_RECEITA_DIVIDENDOS = '1841';
-/** Item 14 (L4) — o resultado do lucro da transição é de 2025 ou antes (art. 6º-A § 3º I). */
-export const ANO_RESULTADO_TRANSICAO_MAX = 2025;
 
 export interface EventoDoMes {
   id: string;

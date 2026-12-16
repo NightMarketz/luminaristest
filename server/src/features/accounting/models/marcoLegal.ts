@@ -21,6 +21,10 @@ export const MARCOS_LEGAIS = [
   'FIM_REGIME_CAIXA_SIMPLES',
   // LC 214/2025 art. 343 (2026: só IBS estadual de 0,1%) e art. 344 (2027: estadual 0,05% + municipal 0,05%).
   'INICIO_IBS_MUNICIPAL',
+  // LC 116/2003 art. 8º-B caput, incluído pela LC 214/2025 art. 508 (fatos geradores de 01/01/2029 a 31/12/2032).
+  'INICIO_TRANSICAO_ISS',
+  // Lei 9.250/1995 art. 6º-A § 3º I, incluído pela Lei 15.270/2025 (resultados apurados até o ano-calendário de 2025): 1º dia fora.
+  'FIM_RESULTADO_TRANSICAO_LUCROS',
 ] as const;
 export type MarcoLegal = (typeof MARCOS_LEGAIS)[number];
 

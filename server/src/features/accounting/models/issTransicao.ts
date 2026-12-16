@@ -1,4 +1,5 @@
 import { ValidationError } from '../../../lib/errors';
+import { dataDoMarco } from './marcoLegal';
 import { diaSeguinteAoFimDeVigencia, linhaLegalVigente, SemLinhaVigenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 
 /**
@@ -7,14 +8,11 @@ import { diaSeguinteAoFimDeVigencia, linhaLegalVigente, SemLinhaVigenteError, ty
  * Fontes (Planalto compilado em 24/10, dossiê `pesquisas-legais/iss-transicao-ibs-pr1` [D03]): LC 116 art. 8º-B I–IV,
  * incluído pela LC 214 art. 508 (10/20/30/40% de 2029 a 2032 sobre a alíquota municipal de 31/12/2028); LC 116 revogada a
  * partir de 01/01/2033 (LC 214 art. 543 IV; art. 544 V). Quem aplica o fator é o PR-2 (F-ISS-1), não este arquivo.
- */
-export const INICIO_TRANSICAO_ISS = '2029-01-01';
-
-/**
+ *
  * Onda 3.2 (#4; dono, chat, 24/11/2026) — o fim do ISS NÃO é literal: é o dia seguinte ao maior `vigenteAte` de
  * `ISS_LIMITE/ALIQUOTA_MAX_BP` (LC 214 art. 543 IV: 2032-12-31 ⇒ 2033-01-01). Virar o ano é publicar linha.
  * Fail-closed (ressalva do #1357, dono 24/11): sem linha ⇒ `ParametroLegalAusenteError`; linha em vigor sem `vigenteAte` ⇒ `FimDeVigenciaNaoPublicadoError` (a linha que marca o fim exige o fim; nunca `null`).
- * O INÍCIO da transição (#3) segue literal: o dono (chat, 24/11/2026) escolheu esperar o marco `MARCO_LEGAL` (fatia 4),
+ * O INÍCIO da transição (#3) é a linha `MARCO_LEGAL/INICIO_TRANSICAO_ISS` (PAIS-NA-BORDA-F3 item 20; dono, chat, 24/11/2026),
  * porque derivá-lo do menor `vigenteDesde` de `ISS_TRANSICAO` enfraquece o invariante "2029 sem linha ⇒ erro, nunca 0".
  */
 export function fimIss(linhas: readonly LinhaLegal[], dataConsultada: string): string {
@@ -49,11 +47,11 @@ export function exigirIssNaoExtinto(linhas: readonly LinhaLegal[], hoje: string)
 
 /**
  * 0 antes do início da transição; a linha vigente na transição; sem linha publicada nesse intervalo ⇒ `SemLinhaVigenteError`,
- * nunca 0. `linhas` carrega `ISS_TRANSICAO` e `ISS_LIMITE` (o fim vem da linha; o início, do literal até o `MARCO_LEGAL`).
+ * nunca 0. `linhas` carrega `ISS_TRANSICAO`, `ISS_LIMITE` (o fim) e `MARCO_LEGAL` (o início; sem a linha ⇒ `ParametroLegalAusenteError`).
  */
 export function fatorReducaoIssBp(linhas: readonly LinhaLegal[], data: string): number {
   if (issExtinto(linhas, data)) throw new IssExtintoError(data);
-  if (data < INICIO_TRANSICAO_ISS) return 0;
+  if (data < dataDoMarco(linhas, 'INICIO_TRANSICAO_ISS', data)) return 0;
   const l = linhaLegalVigente(linhas, 'ISS_TRANSICAO', 'FATOR_REDUCAO_BP', data);
   if (l?.valorInt == null) throw new SemLinhaVigenteError('ISS_TRANSICAO', data, 'FATOR_REDUCAO_BP');
   return l.valorInt;

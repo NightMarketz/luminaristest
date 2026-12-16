@@ -963,7 +963,7 @@ export class FiscalDocumentEmissionService {
     const shares = splitCents(ledgerCents, weights);
 
     const fp = fiscalProfile!;
-    const linhasIssTransicao = await this.legalParams.fotografia(['ISS_TRANSICAO', 'ISS_LIMITE']);
+    const linhasIssTransicao = await this.legalParams.fotografia(['ISS_TRANSICAO', 'ISS_LIMITE', 'MARCO_LEGAL']);
     const groups = orderedGroups.map((g, i) => {
       const vDescIncondCents = pacoteVenda ? 0 : descontoDoGrupo(g);
       const vServCents = shares[i] + vDescIncondCents;
@@ -1359,7 +1359,7 @@ export class FiscalDocumentEmissionService {
 
     const fp = fiscalProfile!;
     const profile = this.pacoteServiceProfile(fp);
-    const linhasIssTransicao = await this.legalParams.fotografia(['ISS_TRANSICAO', 'ISS_LIMITE']);
+    const linhasIssTransicao = await this.legalParams.fotografia(['ISS_TRANSICAO', 'ISS_LIMITE', 'MARCO_LEGAL']);
     const payload = this.buildPayload({
       fp,
       cnpjEmitente: unitCnpj,
