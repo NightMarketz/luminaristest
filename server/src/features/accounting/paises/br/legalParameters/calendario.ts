@@ -1,5 +1,5 @@
-import type { LegalParameterFormatRegistration } from '../../../../legalParameters/models/formatRegistry';
-import { semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
+import { semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { isValidDateOnly } from '../../../models/dates';
 
 /**

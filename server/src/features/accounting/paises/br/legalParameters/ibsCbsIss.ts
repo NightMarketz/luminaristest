@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { LegalParameterFormatRegistration } from '../../../../legalParameters/models/formatRegistry';
-import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
+import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { REGRAS_VENCIMENTO_IBS_CBS } from '../../../models/ibsCbsParams';
 import { CClassTribIbsCbsJson, CCredPresIbsCbsJson, CstIbsCbsJson } from '../../../models/ibsCbsTabelas';
 

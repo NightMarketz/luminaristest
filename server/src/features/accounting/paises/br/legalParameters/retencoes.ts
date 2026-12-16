@@ -1,5 +1,5 @@
-import type { LegalParameterFormatRegistration, LinhaParaFormato } from '../../../../legalParameters/models/formatRegistry';
-import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration, LinhaParaFormato } from '../../../../legalParameters/public/formatRegistry.types';
+import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { CHAVE_CODIGO_INSS, CHAVES_IRRF_PF_INT, CHAVES_IRRF_PF_JSON, CodigoRetencaoJson, DISCRIMINADORES_CODIGO, DISCRIMINADORES_INSS, DISCRIMINADORES_MINIMO, FaixaIrrfPfJson, NaturezaRendimentoJson, NATUREZAS_IRRF_ALIQUOTA, ReducaoArt3AJson, TRIBUTOS_CSRF } from '../../../models/retencaoParams';
 
 /**

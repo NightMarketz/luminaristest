@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { LegalParameterFormatRegistration } from '../../../../legalParameters/models/formatRegistry';
-import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
+import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { DEPRECIACAO_ANEXO_III_FONTES, DepreciacaoAnexoJson } from '../../../models/FixedAsset.model';
 import { isValidDateOnly } from '../../../models/dates';
 import { MARCOS_LEGAIS } from '../../../models/marcoLegal';

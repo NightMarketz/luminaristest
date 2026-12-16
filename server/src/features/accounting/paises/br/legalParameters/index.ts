@@ -1,4 +1,4 @@
-import type { LegalParameterFormatRegistration } from '../../../../legalParameters/models/formatRegistry';
+import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
 import { TRIBUTOS_FORMATS } from './tributos';
 import { SIMPLES_FORMATS } from './simples';
 import { IBS_CBS_ISS_FORMATS } from './ibsCbsIss';

@@ -1,5 +1,5 @@
-import type { LegalParameterFormatRegistration, LinhaParaFormato } from '../../../../legalParameters/models/formatRegistry';
-import { jsonOk, semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration, LinhaParaFormato } from '../../../../legalParameters/public/formatRegistry.types';
+import { jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { IcmsStNcmJsonSchema } from '../../../models/segregacaoNcm';
 
 /**

@@ -1,5 +1,5 @@
-import type { LegalParameterFormatRegistration, LinhaParaFormato } from '../../../../legalParameters/models/formatRegistry';
-import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration, LinhaParaFormato } from '../../../../legalParameters/public/formatRegistry.types';
+import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { MeiAnexoXiJson } from '../../../models/meiAnexoXi';
 import { EnquadramentoJsonSchema, FaixaJsonSchema, ReparticaoJsonSchema, TetoIssJsonSchema } from '../../../models/simplesCalc';
 

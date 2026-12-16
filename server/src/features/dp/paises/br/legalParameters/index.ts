@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { LegalParameterFormatRegistration } from '../../../../legalParameters/models/formatRegistry';
-import { jsonOk, semDisc, so } from '../../../../legalParameters/models/formatHelpers';
+import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
+import { jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { InssEmpregadoFaixaJson } from '../../../models/parametrosFolha';
 import { DpCategoriaEncargoJson, FOLHA_REGRA_CHAVES_INT, FOLHA_REGRA_CHAVES_TEXTO, type FolhaRegraChaveInt, type FolhaRegraChaveTexto } from '../../../models/regrasFolha';
 
