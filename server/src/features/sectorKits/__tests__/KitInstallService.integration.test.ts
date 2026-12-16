@@ -31,11 +31,11 @@ const TEST_KIT: SectorKitV1 = SectorKitV1Schema.parse({
   chartExtension: [
     { code: '4.8', name: 'Despesas Bancárias (kit teste)', nature: 'Expense', acceptsEntries: true },
     { code: '4.9', name: 'Despesa de IRPJ (kit teste)', nature: 'Expense', acceptsEntries: true },
-    { code: '2.1.9', name: 'IRPJ a Recolher (kit teste)', nature: 'Liability', acceptsEntries: true },
+    { code: '2.1.8.09', name: 'IRPJ a Recolher (kit teste)', nature: 'Liability', acceptsEntries: true },
   ],
   roleDefaults: {
     scopeSettings: { bankChargeExpenseAccountCode: '4.8', depreciationExpenseAccountCode: '4.8' },
-    fiscalProfile: { irpjDespesaAccountCode: '4.9', irpjRecolherAccountCode: '2.1.9' },
+    fiscalProfile: { irpjDespesaAccountCode: '4.9', irpjRecolherAccountCode: '2.1.8.09' },
   },
   serviceFiscalDefaults: [{ key: 'cabeleireiro', label: 'Cabeleireiro', cTribNac: '060101', sinonimos: ['corte'], fonte: 'LC 116 6.01' }], // PR-K3: catálogo de sugestões — não se instala
   referential: [
@@ -107,7 +107,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
 
     expect(out).toMatchObject({ status: 'INSTALLED', kit: { kitKey: 'beautySalon', kitVersion: 99, status: 'INSTALLED' }, bindingVersion: 1 });
     // 1 + 2: canônico + extensão
-    for (const code of ['1.1.1.01', '4.8', '4.9', '2.1.9']) expect(await accountId(code)).not.toBeNull();
+    for (const code of ['1.1.1.01', '4.8', '4.9', '2.1.8.09']) expect(await accountId(code)).not.toBeNull();
     // 3: contas-padrão nos campos nulos (settings criada; perfil fiscal existente, d1f NÃO confirmado pelo kit)
     const f = await foto();
     expect(f.settings).toEqual({
@@ -115,7 +115,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
       depreciationExpenseAccountId: await accountId('4.8'),
       bankChargeIncomeAccountId: null,
     });
-    expect(f.perfilFiscal).toEqual({ irpjDespesaAccountId: await accountId('4.9'), irpjRecolherAccountId: await accountId('2.1.9'), d1fConfirmado: false });
+    expect(f.perfilFiscal).toEqual({ irpjDespesaAccountId: await accountId('4.9'), irpjRecolherAccountId: await accountId('2.1.8.09'), d1fConfirmado: false });
     // 4: período do mês aberto
     expect((await prisma.accountingPeriod.findFirst({ where: { ...where(), year: YEAR, month: MONTH } }))?.status).toBe('OPEN');
     // 5: binding Active
@@ -148,7 +148,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
     expect(f.settings?.bankChargeExpenseAccountId).toBe(escolhida); // preenchido pelo tenant: intocado
     expect(f.settings?.depreciationExpenseAccountId).toBe(await accountId('4.8')); // nulo: preenchido pelo kit
     expect(f.perfilFiscal?.irpjDespesaAccountId).toBe(escolhida);
-    expect(f.perfilFiscal?.irpjRecolherAccountId).toBe(await accountId('2.1.9'));
+    expect(f.perfilFiscal?.irpjRecolherAccountId).toBe(await accountId('2.1.8.09'));
   });
 
   it('passo 2 não restaura conta de extensão apagada pelo contador', async () => {
@@ -320,7 +320,7 @@ describe('KitInstallService (integração, kit com conteúdo)', () => {
 
   it('contador ativo e nenhum campo nulo a preencher: o passo 3 não vira parâmetro governado (achado do review)', async () => {
     await contasDoKitVivas();
-    const [c43, c44, c219] = [(await accountId('4.8'))!, (await accountId('4.9'))!, (await accountId('2.1.9'))!];
+    const [c43, c44, c219] = [(await accountId('4.8'))!, (await accountId('4.9'))!, (await accountId('2.1.8.09'))!];
     await prisma.accountingScopeSettings.create({
       data: { ...where(), bankChargeExpenseAccountId: c43, depreciationExpenseAccountId: c43, updatedById: ownerId },
     });

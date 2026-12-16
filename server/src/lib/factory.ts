@@ -106,6 +106,8 @@ import { FiscalDocumentRepository } from '../features/accounting/repositories/Fi
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
 import { LalurRepository } from '../features/accounting/repositories/LalurRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
+import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
+import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
@@ -591,11 +593,23 @@ export { ecdChartStructureRule };
  * BE-INCR-KIT-SETOR PR-2 — portas do `KitInstallService`, fechadas sobre o escopo (o `sectorKits` não importa
  * `features/accounting`). Cada uma reusa o serviço/repositório dono do dado; nenhuma escreve por fora dele.
  */
-function buildKitChartPort(accountRepo: IAccountRepository, postingService: PostingService, scope: AccountingScope): KitChartPort {
+export function buildKitChartPort(
+  accountRepo: IAccountRepository,
+  postingService: PostingService,
+  scope: AccountingScope,
+  chartStructureRule: ChartStructureRule,
+): KitChartPort {
   return {
     ...buildActivationChartPort(accountRepo, postingService, scope),
-    async createAccountIfAbsent(account) {
+    async createAccountIfAbsent(account, { publicadoPreL8 }) {
       if (await accountRepo.findByCode(scope, account.code)) return 'exists';
+      // A mesma regra do `PostingService.createAccount`. Kit publicado antes da L8 nasce com o plano da época (F-PBF1-13 a).
+      if (!publicadoPreL8) {
+        await chartStructureRule.assertNewAccount(
+          { code: account.code, nature: account.nature as AccountNature, acceptsEntries: account.acceptsEntries },
+          (code) => accountRepo.findByCode(scope, code),
+        );
+      }
       try {
         await accountRepo.create({
           userId: scope.ownerUserId,
@@ -2591,7 +2605,7 @@ export class ApplicationFactory {
       new KitInstallationRepository(),
       new AccountingBindingRepository(),
       this.getAccountingBindingCompileService(scope),
-      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope),
+      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope, ecdChartStructureRule),
       buildActivationPeriodPort(this.repositories.accountingPeriod, this.services.period, accountingScope),
       buildKitRoleDefaultsPort(this.repositories.fiscalProfile, this.services.accountingScopeSettings, this.services.fiscalProfile, accountingScope),
       buildKitReferentialPort(
@@ -2637,7 +2651,7 @@ export class ApplicationFactory {
       new RoleAccountOverrideRepository(),
       new AccountingBindingRepository(),
       this.getAccountingBindingCompileService(scope),
-      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope),
+      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope, ecdChartStructureRule),
       buildKitRoleDefaultsPort(this.repositories.fiscalProfile, this.services.accountingScopeSettings, this.services.fiscalProfile, accountingScope),
       buildKitReferentialPort(this.repositories.referentialAccount, this.repositories.referentialMapping, this.services.referentialMapping, accountingScope),
       this.buildKitTenantState(accountingScope),
@@ -2656,7 +2670,7 @@ export class ApplicationFactory {
       new KitInstallationRepository(),
       this.getRoleAccountOverrideService(scope, kitVersions),
       this.getAccountingBindingCompileService(scope),
-      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope),
+      buildKitChartPort(this.repositories.account, this.services.posting, accountingScope, ecdChartStructureRule),
       this.buildKitUpgradeWrite(accountingScope),
       buildKitAuditPort(this.repositories.audit, this.repositories.posting, this.policies.accounting, this.repositories.counterparty),
       kitVersions,

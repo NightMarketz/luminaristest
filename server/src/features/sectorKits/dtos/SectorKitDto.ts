@@ -108,8 +108,13 @@ const KITS_PUBLICADOS_PRE_L8: Readonly<Record<string, readonly number[]>> = {
   aestheticClinic: [1, 2, 3, 4, 5],
 };
 
+/** Versão publicada antes da L8: o plano dela é de 3 níveis e a conta nova não passa pela regra da ECD (F-PBF1-13 a). */
+export function isKitPublicadoPreL8(kit: { kitKey: string; kitVersion: number }): boolean {
+  return KITS_PUBLICADOS_PRE_L8[kit.kitKey]?.includes(kit.kitVersion) ?? false;
+}
+
 function planoDaEpoca(kit: SectorKitBase) {
-  return KITS_PUBLICADOS_PRE_L8[kit.kitKey]?.includes(kit.kitVersion) ? CANONICAL_ACCOUNTS_PRE_L8 : CANONICAL_ACCOUNTS;
+  return isKitPublicadoPreL8(kit) ? CANONICAL_ACCOUNTS_PRE_L8 : CANONICAL_ACCOUNTS;
 }
 
 /** Refinamentos do item 2 do BRIEF. */
