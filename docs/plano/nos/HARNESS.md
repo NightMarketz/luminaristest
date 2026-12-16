@@ -4,9 +4,9 @@ tipo: "no"
 dominio: "processo"
 titulo: "Linha de produção determinística: motor harness/ (P0..E-3 essencial + fatias enxutas F-I e J3)"
 estado: "inflight"
-estado_detalhe: "15/12 (revisão contra a `main`): P0 em `main` (#1512, #1516). As fases C, B, D, E-1, E-2 e CF-1 estão prontas só na `integration/harness`; o dono fechou o PR único (#1582) em 13/12 para refazer em recortes (L-20261215-154207-856e) · 15/12: o dono confirmou o corte e as fatias direto na `main` (D-2026-12-10-HARNESS-RECORTE-ENXUTO §6); falta E-3 essencial, 5 peças e K3 · Antes — executa do programa inteiro (dono, 03/12); começa pela P0; a lacuna L-20261203-061619-e661 é corrigida antes da fase B"
+estado_detalhe: "15/12 (revisão contra a `main`): P0 em `main` (#1512, #1516). As fases C, B, D, E-1, E-2 e CF-1 estão prontas só na `integration/harness`; o dono fechou o PR único (#1582) em 13/12 para refazer em recortes (L-20261215-154207-856e) · 15/12: o dono confirmou o corte e as fatias direto na `main` (D-2026-12-10-HARNESS-RECORTE-ENXUTO §6) e autorizou a Fase C, em curso; falta E-3 essencial, 5 peças e K3 · Antes — executa do programa inteiro (dono, 03/12); começa pela P0; a lacuna L-20261203-061619-e661 é corrigida antes da fase B"
 depende_de: ["[[D-2026-12-02-LINHA-DETERMINISTICA]]", "[[D-2026-12-10-HARNESS-RECORTE-ENXUTO]]"]
-autorizacao: "dono, 2026-12-03, questionário (AskUserQuestion) no chat do Configurador T3: alcance do \"executa\" = \"Programa inteiro\" (opção: \"Um \\\"executa\\\" cobre todas as fases do plano; as ações que são só suas continuam parando o avanço.\"), valendo quando os PRs entrarem; coordenação = \"Maestro + eu vigio\"; #1504, #1507 e #1508 = \"Aprovo os três\". Forks F-HAR-1..10 (a) com o ajuste do J3: PRE-ADR-HARNESS §6.1. Emenda do dono, 2026-12-10, chat OpenBot (dr eggbot v2): recorte enxuto D-2026-12-10-HARNESS-RECORTE-ENXUTO (mantém E-3 essencial + 5 peças de F-I + J3 + K3; congela os 7 blocos de baixo retorno; desacopla HARNESS-LGPD). Emenda do dono, 2026-12-15 20:36, chat: \"Harness: confirmo o corte, executa o PR de documentos, fatias direto na main.\""
+autorizacao: "dono, 2026-12-03, questionário (AskUserQuestion) no chat do Configurador T3: alcance do \"executa\" = \"Programa inteiro\" (opção: \"Um \\\"executa\\\" cobre todas as fases do plano; as ações que são só suas continuam parando o avanço.\"), valendo quando os PRs entrarem; coordenação = \"Maestro + eu vigio\"; #1504, #1507 e #1508 = \"Aprovo os três\". Forks F-HAR-1..10 (a) com o ajuste do J3: PRE-ADR-HARNESS §6.1. Emenda do dono, 2026-12-10, chat OpenBot (dr eggbot v2): recorte enxuto D-2026-12-10-HARNESS-RECORTE-ENXUTO (mantém E-3 essencial + 5 peças de F-I + J3 + K3; congela os 7 blocos de baixo retorno; desacopla HARNESS-LGPD). Emenda do dono, 2026-12-15 20:36, chat: \"Harness: confirmo o corte, executa o PR de documentos, fatias direto na main.\" Fase C: dono, 2026-12-15, chat: \"Harness Fase C: executa\" (só a Fase C, sem aprovar merge)."
 ancora_sdd: "—"
 atualizado: "2026-12-15"
 prs: ["#1512", "#1516", "#1582"]
@@ -17,7 +17,7 @@ registros: ["package.json", "package-lock.json", "turbo.json", ".github/workflow
 ---
 # HARNESS — Linha de produção determinística: motor harness/ (P0..E-3 essencial + fatias enxutas F-I e J3)
 
-**Estado:** `inflight` — 15/12 (revisão contra a `main`): P0 em `main` (#1512, #1516). As fases C, B, D, E-1, E-2 e CF-1 estão prontas só na `integration/harness`; o dono fechou o PR único (#1582) em 13/12 para refazer em recortes (L-20261215-154207-856e) · 15/12: o dono confirmou o corte e as fatias direto na `main` (D-2026-12-10-HARNESS-RECORTE-ENXUTO §6); falta E-3 essencial, 5 peças e K3 · Antes — executa do programa inteiro (dono, 03/12); começa pela P0; a lacuna L-20261203-061619-e661 é corrigida antes da fase B  
+**Estado:** `inflight` — 15/12 (revisão contra a `main`): P0 em `main` (#1512, #1516). As fases C, B, D, E-1, E-2 e CF-1 estão prontas só na `integration/harness`; o dono fechou o PR único (#1582) em 13/12 para refazer em recortes (L-20261215-154207-856e) · 15/12: o dono confirmou o corte e as fatias direto na `main` (D-2026-12-10-HARNESS-RECORTE-ENXUTO §6) e autorizou a Fase C, em curso; falta E-3 essencial, 5 peças e K3 · Antes — executa do programa inteiro (dono, 03/12); começa pela P0; a lacuna L-20261203-061619-e661 é corrigida antes da fase B  
 **Autorização:** frontmatter.
 **Desbloqueia:** —
 
@@ -29,7 +29,8 @@ registros: ["package.json", "package-lock.json", "turbo.json", ".github/workflow
 ## Ordem (emendada em 2026-12-10 e 2026-12-15)
 
 1. **Concluídos:** P0, H4, H5 e o `/health` do H6, na `main`; I1, I4 e I5 em `Shared/frota/`.
-   Prontos só na `integration/harness`, a levar à `main` em fatias: C → B → D → E-1 → E-2 → CF-1.
+   Prontos só na `integration/harness`, a levar à `main` uma fase por vez, dividindo a que passar
+   de 15 arquivos ou 800 linhas: C → B → D → E-1 → E-2 → CF-1. A Fase C está em curso (C-1: fundação).
 2. **Em fechamento:** E-3 essencial (cadeia de suprimento, migração, contrato API/FE; sem a11y, i18n e tokens).
 3. **J3** (`server/src/lib/pii/mascara.ts`) e o campo `release` em `server/src/lib/logger.ts` (H6).
 4. **Fatias direto na `main`**, cada uma com PR próprio, revisor e aprovação do dono:
@@ -47,5 +48,7 @@ As ações só do dono (BRIEF §8) continuam parando o item que as espera.
 
 - Os 7 blocos congelados (`F1` 6 subagentes novos, `H3`+`C7` golden tasks/Bancada RS, `I2` p90×1,5, `G4`/`G6`/`G2`, `H1`
   fast-track) ficam fora deste nó ([[D-2026-12-10-HARNESS-RECORTE-ENXUTO]]).
+- Também congelados (dono, 15/12): Fase F, itens 7 a 12, e Fase I, item 7. "Golden tasks" sai do K3 enquanto congelado.
+- O ramo `integration/harness` fica guardado até a última fatia; apagar só com novo OK do dono.
 - O `J3` segue neste nó porque o `H2` depende dele; `J1`, `J2` e `J4` ficam em [[HARNESS-LGPD]], agora desacoplado das
   fases F-I.

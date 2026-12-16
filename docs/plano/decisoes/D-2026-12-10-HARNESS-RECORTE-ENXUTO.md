@@ -64,6 +64,7 @@ Não entram na `main` nem na `integration/harness`, nem podem ser despachados pe
 - **`G4`, `G6` e `G2`:** gate de `task_id`/`spec_id`/`spec_hash` no trailer de todo PR, trilha ferramenta-a-ferramenta em
   `PostToolUse` e tag GPG assinada (manifesto SHA-256 basta).
 - **`H1`:** fast-track formal de `incidente_critico` (adiado até operação com clientes em produção).
+- **Fase F, itens 7 a 12, e Fase I, item 7, do BRIEF** (dono, 2026-12-15: "Congelar todos"; §6).
 
 ## 5. Desacoplamento de `HARNESS-LGPD` e regra pós-fecho
 
@@ -80,14 +81,14 @@ Dono, 2026-12-15 20:36, chat: "Harness: confirmo o corte, executa o PR de docume
 - **(b) Entrega em fatias.** As peças vão à `main` em fatias pequenas, cada uma com PR próprio, revisor e
   aprovação do dono. Isso substitui o PR único de fecho `integration/harness` → `main` (#1582, fechado
   pelo dono em 13/12).
-- **Limite.** Esta emenda só muda documentos. Não autoriza despachar nenhuma peça de código do harness.
+- **Limite.** A emenda das 20:36 só muda documentos. Não autoriza despachar nenhuma peça de código do harness.
 
-**Perguntas abertas ao dono.** O texto não as resolve e nada aqui as decide:
+Respostas do dono às quatro perguntas (2026-12-15, ~21:40, chat):
 
-1. A Fase F, itens 7 a 12, e a Fase I, item 7, do BRIEF entram no recorte ou ficam congelados? A
-   emenda de 10/12 não os cita.
-2. As fases prontas só na `integration/harness` (C, B, D, E-1, E-2 e CF-1) vão à `main` uma por fase
-   ou em fatias menores?
-3. O critério "Golden tasks" do K3 depende de H3 e C7, que estão congelados. O que entra no lugar, ou
-   o critério sai?
-4. O que fazer com o ramo `integration/harness` depois que a última fatia entrar na `main`?
+1. **Fase F, itens 7 a 12, e Fase I, item 7:** "Congelar todos". Ficam fora do programa.
+2. **Fases prontas só na `integration/harness` (C, B, D, E-1, E-2 e CF-1):** "Por fase, dividindo". Uma fase
+   por vez; a que passar de 15 arquivos ou 800 linhas vira mais de um PR.
+3. **Critério "Golden tasks" do K3:** "Tirar enquanto congelado". Nada entra no lugar.
+4. **Ramo `integration/harness`:** "Guardar e decidir no fim". Apagar só com novo OK do dono.
+
+**Fase C autorizada.** Dono, 2026-12-15, chat: "Harness Fase C: executa". Vale só para a Fase C e não aprova merge.
