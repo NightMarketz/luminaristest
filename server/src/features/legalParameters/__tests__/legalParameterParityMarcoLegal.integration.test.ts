@@ -7,7 +7,8 @@
 import fs from 'fs';
 import path from 'path';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
-import { LEGAIS_SEMENTE, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAIS_SEMENTE, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V4, legalParamsSeedRows } from '@test/helpers/legalParams';
+import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { createFormatRegistry } from '../models/formatRegistry';
 import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../../accounting/paises/br/legalParameters';
@@ -33,12 +34,17 @@ describe('Onda 3.2 fatia 4 — paridade MARCO_LEGAL: semente × banco migrado', 
   afterAll(() => disconnectDb());
 
   it('o banco tem exatamente as linhas da semente (id, chave, valor, fonte, vigência, status)', () => {
-    const semente = legalParamsSeedRows([LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3]); // v1 (RBT12) + v2 (ressalva #1363: opção IBS/CBS no DAS, fim do caixa, IBS municipal)
+    const semente = legalParamsSeedRows([LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V2, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3, LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V4]); // v1 (RBT12) + v2 (ressalva #1363: opção IBS/CBS no DAS, fim do caixa, IBS municipal)
     const pick = (l: LinhaLegal) => ({ id: l.id, tabela: l.tabela, chave: l.chave, discriminador: l.discriminador, valorTexto: l.valorTexto, fonte: l.fonte, vigenteDesde: l.vigenteDesde, vigenteAte: l.vigenteAte, status: l.status });
     expect(fot.map(pick).sort((a, b) => a.id.localeCompare(b.id))).toEqual(semente.map(pick).sort((a, b) => a.id.localeCompare(b.id)));
-    expect(fot.length).toBe(6);
+    expect(fot.length).toBe(11);
     expect(dataDoMarco(fot, 'INICIO_TRANSICAO_ISS', '2026-06-01')).toBe('2029-01-01');
     expect(dataDoMarco(fot, 'FIM_RESULTADO_TRANSICAO_LUCROS', '2026-06-01')).toBe('2026-01-01');
+    expect(dataDoMarco(fot, 'FIM_PIS_COFINS', '2026-06-01')).toBe('2027-01-01');
+    expect(dataDoMarco(fot, 'ANO_TESTE_IBS_CBS', '2026-06-01')).toBe('2026-01-01');
+    expect(dataDoMarco(fot, 'FIM_DEFIS', '2026-06-01')).toBe('2027-01-01');
+    expect(dataDoMarco(fot, 'INICIO_NFSE_NACIONAL_SIMPLES', '2026-06-01')).toBe('2026-11-01');
+    expect(dataDoMarco(fot, 'INICIO_CGSN190_MES_SEGUINTE', '2026-06-01')).toBe('2027-01-01');
     expect(dataDoMarco(fot, 'INICIO_OPCAO_IBS_CBS_DAS', '2026-06-01')).toBe('2027-01-01');
     expect(dataDoMarco(fot, 'FIM_REGIME_CAIXA_SIMPLES', '2026-06-01')).toBe('2027-01-01');
     expect(dataDoMarco(fot, 'INICIO_IBS_MUNICIPAL', '2026-06-01')).toBe('2027-01-01');
@@ -65,6 +71,19 @@ describe('Onda 3.2 fatia 4 — paridade MARCO_LEGAL: semente × banco migrado', 
     const norm = (s: string) => s.replace(/\r\n/g, '\n');
     const mig = fs.readFileSync(path.resolve(__dirname, '../../../../prisma/migrations/20261216120000_legal_parameters_marco_legal_v3/migration.sql'), 'utf8');
     expect(norm(mig)).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V3, 'utf8')).trimEnd());
+  });
+
+  it('PAIS-NA-BORDA-F3 item 19: a migração v4 carrega o texto da semente v4, só insere e, rodada de novo com as linhas presentes, não muda nada', async () => {
+    const norm = (s: string) => s.replace(/\r\n/g, '\n');
+    const mig = norm(fs.readFileSync(path.resolve(__dirname, '../../../../prisma/migrations/20261216130000_legal_parameters_marco_legal_v4/migration.sql'), 'utf8'));
+    expect(mig).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_MARCO_LEGAL_V4, 'utf8')).trimEnd());
+    const comandos = mig.split('\n').filter((l) => l !== '' && !l.startsWith('--'));
+    expect(comandos).toHaveLength(5);
+    expect(comandos.every((l) => l.startsWith('INSERT OR IGNORE INTO "legal_parameters"'))).toBe(true);
+    const ler = () => prisma.legalParameter.findMany({ where: { tabela: 'MARCO_LEGAL' }, orderBy: { id: 'asc' } });
+    const antes = await ler();
+    for (let i = 0; i < 2; i++) for (const sql of comandos) expect(await prisma.$executeRawUnsafe(sql)).toBe(0);
+    expect(await ler()).toEqual(antes);
   });
 
   it('PAIS-NA-BORDA-F3 item 22 (INICIO_TRANSICAO_ISS): o fator do ISS segue a linha — 0 até a véspera, 10% no marco; adiado o marco, 2029 volta a 0; sem linha recusa', () => {

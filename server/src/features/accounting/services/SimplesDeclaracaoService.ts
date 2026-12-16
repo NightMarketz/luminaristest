@@ -15,6 +15,7 @@ import type { ISimplesDeclaracaoRepository } from '../repositories/ISimplesDecla
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { AccountingReportService } from './AccountingReportService';
+import { anoDoMarco, anoTerminaAntesDoMarco, dataDoMarco, rotuloDoMarco } from '../models/marcoLegal';
 import { limiteIsencaoDefis } from '../models/simplesDefis';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
 import {
@@ -28,9 +29,6 @@ import {
   type SimplesDefisUpsert,
   type SimplesDefisView,
 } from '../dtos/SimplesDto';
-
-/** Res. CGSN 140 art. 72 § 1º — a DEFIS do ano é a partir de 2027 mensal (red. LC 214 do art. 25); BRIEF §5. */
-const ULTIMO_ANO_DEFIS = 2026;
 
 const mesesDoAno = (ano: number): string[] => Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`);
 const fimDoDia = (iso: string): Date => new Date(`${iso}T23:59:59.999Z`);
@@ -145,8 +143,10 @@ export class SimplesDeclaracaoService {
   }
 
   private async exigirDefis(scope: AccountingScope, ano: number): Promise<string[]> {
-    if (ano > ULTIMO_ANO_DEFIS) {
-      throw new ValidationError(`A DEFIS espelho cobre até o ano-calendário ${ULTIMO_ANO_DEFIS}; a partir de 2027 a declaração muda (LC 123 art. 25, red. LC 214) e aguarda regulamentação.`);
+    // Res. CGSN 190/2026 art. 8º XXI: a DEFIS (Res. CGSN 140 art. 72) acaba no marco; o ano que o contém já não a tem.
+    const fim = dataDoMarco(await this.legalParams.fotografia(['MARCO_LEGAL']), 'FIM_DEFIS', `${ano}-01-01`);
+    if (!anoTerminaAntesDoMarco(ano, fim)) {
+      throw new ValidationError(`A DEFIS espelho cobre até o ano-calendário ${anoDoMarco(fim) - 1}; a partir de ${rotuloDoMarco(fim)} a declaração muda (LC 123 art. 25, red. LC 214) e aguarda regulamentação.`);
     }
     await this.exigirRegime(scope, ano, 'SIMPLES', 'A DEFIS é da ME/EPP optante pelo Simples Nacional (Res. CGSN 140 art. 72).');
     const meses = await this.apuracaoRepo.competenciasConfirmadasDoAno(scope, ano);

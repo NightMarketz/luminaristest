@@ -4,6 +4,7 @@
  * (art. 150) menos créditos. Um teste verde prova a aritmética contra a tabela, não contra a lei (oráculo = contador, P-5).
  */
 import { apurarPisCofinsMensal, modalidadeDoRegime, type EntradaPisCofins } from '../pisCofinsCalc';
+import { anoEhODoMarco } from '../marcoLegal';
 import type { CreditoPisCofinsNota } from '../pisCofinsParams';
 import { tabelaPisCofinsSemente } from '@test/helpers/legalParams';
 
@@ -13,7 +14,7 @@ const nota = (pisCents: number, cofinsCents: number, derivado = false): CreditoP
 });
 const tabela = tabelaPisCofinsSemente(); // BE-INCR-LEGAL-PARAMS PR-1: a fotografia da semente da migração
 const entrada = (e: Partial<EntradaPisCofins>): EntradaPisCofins => ({
-  tabela, ano: 2026, periodo: 'M03', modalidade: 'CUMULATIVO', receitaServicoCents: 10_000_000n, receitaRevendaCents: 0n,
+  tabela, ano: 2026, anoTesteIbsCbsEm: '2026-01-01', periodo: 'M03', modalidade: 'CUMULATIVO', receitaServicoCents: 10_000_000n, receitaRevendaCents: 0n,
   ajustesBase: [], outrosCreditos: [], retencoes: [], creditosNfe: [], saldoAnterior: { tipo: 'NENHUM' }, ...e,
 });
 
@@ -131,6 +132,15 @@ describe('apurarPisCofinsMensal — premissa da dispensa de CBS/IBS em 2026', ()
       }
     }
     expect(valor(apurarPisCofinsMensal(entrada({ ano: 2025 })).PIS.memoria, 'PREMISSA_CBS_IBS_2026')).toBeUndefined();
+  });
+
+  it('PAIS-NA-BORDA-F3 item 22: a premissa segue o marco recebido, não o ano 2026 do código; a descrição nomeia o ano', () => {
+    const premissa = (ano: number, anoTesteIbsCbsEm: string) => apurarPisCofinsMensal(entrada({ ano, anoTesteIbsCbsEm })).PIS.memoria.find((m) => m.codigo === 'PREMISSA_CBS_IBS_2026');
+    expect(premissa(2026, '2026-01-01')?.descricao).toBe('Premissa: dispensa do recolhimento da CBS (0,9%) e do IBS (0,1%) de 2026, que exige cumprir as obrigações acessórias; sem compensação de CBS/IBS nesta apuração');
+    expect(premissa(2026, '2027-01-01')).toBeUndefined();
+    expect(premissa(2025, '2025-01-01')?.descricao).toContain('de 2025,');
+    // Só o próprio ano casa, comparado como número: curto, véspera, virada, seguinte e com 5 dígitos.
+    expect([202, 999, 2025, 2026, 2027, 20260].filter((ano) => anoEhODoMarco(ano, '2026-01-01'))).toEqual([2026]);
   });
 });
 

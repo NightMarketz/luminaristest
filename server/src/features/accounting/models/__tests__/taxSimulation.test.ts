@@ -133,7 +133,7 @@ describe('item 15 — simulador do fator r (LC 123 art. 18 §§ 5º-J/5º-M; Res
 // ---- item 16 ----
 
 // As tabelas do Simples moram nos arquivos da semente do X14 (SIMPLES_SEED_FILES), fora da fotografia geral.
-const LINHAS_REGIME = [...SIMPLES, ...fotografiaSemente(['IBS_CBS', 'IBS_CBS_PROVISORIA', 'ENCARGO_FOLHA'])];
+const LINHAS_REGIME = [...SIMPLES, ...fotografiaSemente(['IBS_CBS', 'IBS_CBS_PROVISORIA', 'ENCARGO_FOLHA', 'MARCO_LEGAL'])];
 const mesesDe = (ano: number): MesRegimeEntrada[] =>
   Array.from({ length: 12 }, (_, i) => ({
     competencia: `${ano}-${String(i + 1).padStart(2, '0')}`,
@@ -228,6 +228,39 @@ describe('item 16 — simulador de regime (F-EF-7 a; decisão 3)', () => {
     const p = simularRegimeAno({ ...e, tabelaIbsCbs: e.tabelaIbsCbs.filter((l) => !(l.tributo === 'CBS' && l.vigenteDesde === '2027-01-01')) });
     expect(p.cenarios.find((x) => x.regime === 'PRESUMIDO')!.componentes.cbs).toBe(0n);
     expect(p.avisos.join(' | ')).toMatch(/CBS: sem linha oficial publicada no ano/);
+  });
+});
+
+describe('PAIS-NA-BORDA-F3 itens 21 e 22 — fim do PIS/COFINS e ano-teste lidos do marco', () => {
+  const com = (ano: number, chave: string, valorTexto: string | null): EntradaRegime => ({
+    ...entradaRegime(ano),
+    linhas: LINHAS_REGIME.flatMap((l) => (l.tabela !== 'MARCO_LEGAL' || l.chave !== chave ? [l] : valorTexto === null ? [] : [{ ...l, valorTexto }])),
+  });
+  const retrato = (e: EntradaRegime) => {
+    const s = simularRegimeAno(e);
+    const { pis, ibs } = s.cenarios.find((x) => x.regime === 'PRESUMIDO')!.componentes;
+    return { pis: pis > 0n, ibs: ibs > 0n, anoTeste: s.avisos.find((a) => a.includes('é o ano-teste'))?.slice(0, 4) ?? null };
+  };
+
+  it('véspera e virada: 2025 só PIS; 2026 PIS com o aviso do ano-teste; 2027 IBS, sem PIS e sem o aviso', () => {
+    expect([2025, 2026, 2027].map((a) => retrato(entradaRegime(a)))).toEqual([
+      { pis: true, ibs: false, anoTeste: null },
+      { pis: true, ibs: false, anoTeste: '2026' },
+      { pis: false, ibs: true, anoTeste: null },
+    ]);
+  });
+
+  it('marco mudado muda o resultado: PIS/COFINS encerrado um ano antes e ano-teste em 2027', () => {
+    expect(retrato(com(2026, 'FIM_PIS_COFINS', '2026-01-01'))).toMatchObject({ pis: false });
+    expect(retrato(com(2026, 'FIM_PIS_COFINS', '2028-01-01'))).toMatchObject({ pis: true });
+    const avisaCbs = (e: EntradaRegime) => simularRegimeAno(e).avisos.some((a) => a.startsWith('CBS de 2027'));
+    expect([avisaCbs(entradaRegime(2027)), avisaCbs(com(2027, 'FIM_PIS_COFINS', '2028-01-01'))]).toEqual([true, false]);
+    expect(retrato(com(2027, 'ANO_TESTE_IBS_CBS', '2027-01-01')).anoTeste).toBe('2027');
+    expect(retrato(com(2026, 'ANO_TESTE_IBS_CBS', '2027-01-01')).anoTeste).toBeNull();
+  });
+
+  it.each(['FIM_PIS_COFINS', 'ANO_TESTE_IBS_CBS'])('sem a linha %s a simulação recusa (não vira "cenário indisponível")', (chave) => {
+    for (const ano of [2025, 2026, 2027]) expect(() => simularRegimeAno(com(ano, chave, null))).toThrow(expect.objectContaining({ errorCode: 'PARAMETRO_LEGAL_AUSENTE' }));
   });
 });
 

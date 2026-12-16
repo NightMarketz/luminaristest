@@ -1,3 +1,4 @@
+import { anoEhODoMarco } from './marcoLegal';
 import { ValidationError } from '../../../lib/errors';
 import { baseServicoCents, linha, linhaNaoUso, maxZero, type MemoriaLinha } from './taxAssessmentCalc';
 import { mulBp } from './taxAssessmentParams';
@@ -70,6 +71,8 @@ export interface EntradaPisCofins {
   /** BE-INCR-LEGAL-PARAMS (F-LP-4 a): fotografia das linhas `PIS_COFINS` em vigor, montada pelo serviço. */
   tabela: readonly ParametroPisCofins[];
   ano: number;
+  /** PAIS-NA-BORDA-F3 item 21: data do marco `ANO_TESTE_IBS_CBS` (a premissa da dispensa só entra no ano dele). */
+  anoTesteIbsCbsEm: string;
   periodo: PeriodoPisCofins;
   modalidade: ModalidadePisCofins;
   /** Item 7 — `receitaBrutaPorAtividade` do mês (o gate de exaustividade do X7 já rodou, menos as contas de dedução de PIS/COFINS do perfil — F-PCB-1R a). */
@@ -314,11 +317,11 @@ export function apurarPisCofinsMensal(e: EntradaPisCofins): Record<TributoPisCof
     memoria.push(linha('A_PAGAR', 'Valor a pagar', aPagar, `código de receita ${p.codigoReceita}; ${p.fonte}`));
     if (excedente > 0n) memoria.push(linha('RETENCAO_EXCEDENTE', 'Retenções acima do devido depois do crédito — compensação fora do sistema', excedente, F_EXCEDENTE));
     if (naoCumulativo) memoria.push(linha('SALDO_CREDOR', 'Crédito acima do débito — transportado ao mês seguinte', saldoCredor, F_SALDO));
-    if (e.ano === 2026) {
+    if (anoEhODoMarco(e.ano, e.anoTesteIbsCbsEm)) {
       memoria.push(
         linha(
           PREMISSA_CBS_IBS_2026,
-          'Premissa: dispensa do recolhimento da CBS (0,9%) e do IBS (0,1%) de 2026, que exige cumprir as obrigações acessórias; sem compensação de CBS/IBS nesta apuração',
+          `Premissa: dispensa do recolhimento da CBS (0,9%) e do IBS (0,1%) de ${e.ano}, que exige cumprir as obrigações acessórias; sem compensação de CBS/IBS nesta apuração`,
           0n,
           F_PREMISSA_CBS_IBS_2026,
         ),
