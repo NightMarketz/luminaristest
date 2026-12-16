@@ -193,8 +193,10 @@ function criar(caminho: string): Dono | undefined {
 
 /** Só apaga a própria trava. Vencida, ela pode estar sendo retomada agora: fica para quem a retomar. */
 function soltar(caminho: string, dono: Dono): void {
-  const atual = insistir(() => abrirTrava(caminho));
-  if (atual?.pid === dono.pid && atual.desde === dono.desde && !venceu(dono)) apagar(caminho);
+  insistir(() => {
+    const atual = abrirTrava(caminho); // a cada tentativa: entre uma e outra a trava pode ter trocado de dono
+    if (atual?.pid === dono.pid && atual.desde === dono.desde && !venceu(dono)) rmSync(caminho, { force: true });
+  });
 }
 
 /** Solta todas, mesmo que uma falhe, e devolve a primeira falha. A que sobrar é órfã quando este processo acabar. */

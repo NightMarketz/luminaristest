@@ -18,50 +18,64 @@ export interface ItemDaFila {
 const dois = (n: number): string => String(n).padStart(2, '0');
 const umaLinha = (texto: string): string => texto.replace(/\s+/g, ' ').trim();
 
-/** As linhas que o motor escreve num item. O resto da seção é de outro (a resposta do dono, uma nota) e fica. */
-const DO_MOTOR = /^- (Fila|Travou|Opção \d+|Destrava): /;
-const deOutros = (secao: string): string[] =>
-  secao.split('\n').slice(1).filter((linha) => linha.trim() && !DO_MOTOR.test(linha));
+/** O título até ` · aberto por `. Comparado inteiro: `HARNESS` é prefixo de `HARNESS · B-3` e os dois são itens diferentes. */
+const tituloDe = (secao: string): string | undefined => /^## (.*) · aberto por /.exec(secao)?.[1];
 
+/** Nada do arquivo é normalizado. O que não é UTF-8 seria trocado ao regravar, então é recusado. */
 function ler(arquivo: string): string | undefined {
   try {
-    return readFileSync(arquivo, 'utf8').replace(/\r\n/g, '\n');
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(arquivo));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw infra(`não li a fila do dono: ${(e as Error).message}`);
   }
 }
 
+/** A seção com a atualização no fim, ou igual se a pergunta mais recente dela já é esta. */
+function atualizar(secao: string, pergunta: string, item: ItemDaFila, quando: string, nl: string): string {
+  // A fila só sobe: de processo para produto-fiscal. O contrário liberaria a delegação que o item proíbe.
+  const sobe = item.fila === 'fila-produto-fiscal' && !/^- Fila: `?fila-produto-fiscal\b/m.test(secao);
+  const ultima = secao.lastIndexOf(`${nl}- Travou: `) + nl.length;
+  if (!sobe && `${secao}${nl}`.startsWith(pergunta, ultima)) return secao;
+  const texto = secao.trimEnd();
+  const aviso = `- **Atualização ${quando} (harness)**: vale sobre a pergunta acima.`;
+  const fila = sobe ? `- Fila: \`${item.fila}\` (vale sobre a de cima)${nl}` : '';
+  return `${texto}${nl}${aviso}${nl}${fila}${pergunta}${secao.slice(texto.length).replace(/^\r?\n/, '')}`;
+}
+
 /**
- * Acrescenta ou atualiza o item no arquivo do dia. O arquivo é um só para todas as tarefas: ler, montar e gravar é feito
- * na vez (`naVez`). Quem edita o arquivo à mão, sem a trava, não é protegido por ela.
+ * Acrescenta o item ao arquivo do dia; se ele já está lá, acrescenta uma atualização no fim dele. O motor nunca reescreve
+ * nem apaga o que já está no arquivo, nem o que ele mesmo escreveu: a resposta do dono pode estar em qualquer linha, e
+ * trocar as opções mudaria o sentido dela.
+ *
+ * O arquivo é um só para todas as tarefas: ler, montar e gravar é feito na vez (`naVez`). Quem edita o arquivo à mão, sem
+ * a trava, não é protegido por ela.
  */
 export function anotarNaFila(turno: string, item: ItemDaFila, agora: Date): string {
   const dia = `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`;
+  const hora = `${dois(agora.getHours())}:${dois(agora.getMinutes())}`;
   const arquivo = join(turno, `dono-${dia}.md`);
-  const chave = `## ${item.tipo} · ${umaLinha(item.alvo)} · `;
-  const secao = (outros: readonly string[]): string => [
-    `${chave}aberto por harness em ${dois(agora.getHours())}:${dois(agora.getMinutes())} · grau verificado`,
-    '',
-    `- Fila: \`${item.fila}\``,
-    `- Travou: ${umaLinha(item.travou)}`,
-    ...item.opcoes.map((o, i) => `- Opção ${i + 1}: ${umaLinha(o)}`),
-    `- Destrava: ${umaLinha(item.destrava)}`,
-    ...outros,
-    '',
-    '',
-  ].join('\n');
+  const titulo = `${item.tipo} · ${umaLinha(item.alvo)}`;
   return naVez(arquivo, () => {
-    const partes = (ler(arquivo) ?? `# Fila do dono · ${dia}\n\n`).split(/^(?=## )/m);
-    const i = partes.findIndex((p) => p.startsWith(chave));
-    const antiga = partes[i];
-    if (antiga !== undefined) partes[i] = secao(deOutros(antiga));
+    const texto = ler(arquivo) || `# Fila do dono · ${dia}\n\n`;
+    const nl = texto.includes('\r\n') ? '\r\n' : '\n';
+    const pergunta = [
+      `- Travou: ${umaLinha(item.travou)}`,
+      ...item.opcoes.map((o, i) => `- Opção ${i + 1}: ${umaLinha(o)}`),
+      `- Destrava: ${umaLinha(item.destrava)}`,
+      '',
+    ].join(nl);
+    const partes = texto.split(/^(?=## )/m);
+    const i = partes.findIndex((p) => tituloDe(p) === titulo);
+    const achada = partes[i];
+    if (achada !== undefined) partes[i] = atualizar(achada, pergunta, item, `${dia.slice(8)}/${dia.slice(5, 7)} ${hora}`, nl);
     else {
-      const fim = partes.length - 1;
-      partes[fim] = `${partes[fim]?.trimEnd()}\n\n`.trimStart();
-      partes.push(secao([]));
+      const separa = /\n\r?\n$/.test(texto) ? '' : texto.endsWith('\n') ? nl : nl + nl;
+      const cabeca = `## ${titulo} · aberto por harness em ${hora} · grau verificado`;
+      partes.push(`${separa}${cabeca}${nl}${nl}- Fila: \`${item.fila}\`${nl}${pergunta}${nl}`);
     }
-    prepararTexto(arquivo, partes.join('')).publicar();
+    const novo = partes.join('');
+    if (novo !== texto) prepararTexto(arquivo, novo).publicar();
     return arquivo;
   });
 }
