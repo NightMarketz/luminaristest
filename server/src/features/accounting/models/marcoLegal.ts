@@ -58,10 +58,21 @@ export function inicioOpcaoIbsCbsDasCompetencia(linhas: readonly LinhaLegal[], d
  * Perfil/ano-calendário `ano` ANTES do marco = o ano inteiro termina antes dele (`ano-12-31 < marco`). Com marco em 1º de janeiro
  * é "ano < ano do marco"; com marco no meio do ano, o ano que contém o marco NÃO é "antes" (a regra já vale em parte dele).
  */
-export const anoTerminaAntesDoMarco = (ano: number, dataMarco: string): boolean => `${ano}-12-31` < dataMarco;
+export const anoTerminaAntesDoMarco = (ano: number, dataMarco: string): boolean => ano < anoDoMarco(dataMarco);
 
 /** Perfil/ano-calendário `ano` DEPOIS do marco = o ano inteiro começa nele ou depois (`ano-01-01 >= marco`). */
-export const anoComecaNoOuDepoisDoMarco = (ano: number, dataMarco: string): boolean => `${ano}-01-01` >= dataMarco;
+export const anoComecaNoOuDepoisDoMarco = (ano: number, dataMarco: string): boolean => {
+  const anoMarco = anoDoMarco(dataMarco);
+  return ano > anoMarco || (ano === anoMarco && dataMarco.slice(5) === '01-01');
+};
+
+/**
+ * O ano é comparado como NÚMERO: a comparação de texto (`"${ano}-12-31" < marco`) ordena 20250 antes de 2026 ('0' < '2' na 5ª
+ * posição) e 999 depois de 2026 ('9' > '2'), o que deixava passar o ano de 5+ dígitos que o teto `<= 2025` da main recusava.
+ */
+function anoDoMarco(dataMarco: string): number {
+  return Number(dataMarco.slice(0, 4));
+}
 
 /** Como a mensagem ao usuário fala do marco: só o ano quando é 1º de janeiro ("2027"), senão `DD/MM/AAAA`. */
 export function rotuloDoMarco(dataMarco: string): string {
