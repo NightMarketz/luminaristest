@@ -6,10 +6,11 @@
  * declaração; vedação provada continua valendo. Parâmetro legal ausente lança: nunca se presume limite.
  */
 import { linhaLegalVigente, ParametroLegalAusenteError } from '../../../../legalParameters/public/legalParameter';
+import type { CodigoAlertaSimples } from '../../../dtos/SimplesDto';
 import type { RegimeSimulado } from '../../../dtos/TaxSimulationDto';
 import { brl } from '../../../models/presumidoTeto';
 import { aggregateEligibility, type EligibilityState } from '../../../models/regimeEligibility';
-import { alertasDeInterdependencia, incisosDaParticipacao } from '../../../models/taxOptimizationAlertas';
+import { alertasDeInterdependencia, incisosDaParticipacao, incisosEmDuvida } from '../../../models/taxOptimizationAlertas';
 import {
   CODIGOS_OBRIGACAO_REAL,
   CODIGOS_VEDACAO_SIMPLES,
@@ -124,6 +125,7 @@ const motivosDeReceita = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
 /**
  * O sócio só com as participações que entram na receita global sem dúvida. Fica de fora a que aciona apenas inciso com
  * exceção do § 1º (mais de 10%): o cadastro não diz se a outra empresa é das exceções, então a receita dela não prova nada.
+ * Sai também a que só aciona inciso conforme a resposta que falta (a outra empresa é ou não beneficiada pela LC 123).
  */
 const soComReceitaCerta = (socio: EntradaElegibilidade['socios'][number]): EntradaElegibilidade['socios'][number] => ({
   ...socio,
@@ -144,19 +146,21 @@ const motivosDeSocios = (e: EntradaElegibilidade): MotivoElegibilidade[] => {
   const receita = anterior > atual ? anterior : atual;
   const porCodigo = new Map<CodigoVedacaoSimples, MotivoElegibilidade>();
   // A lei não diz se as empresas de sócios diferentes se somam: se só juntas passam do limite, é dúvida, não vedação.
-  const acimaDoLimite = (lista: typeof socios) => alertasDeInterdependencia(lista, receita, eppDoAno(e, e.ano)).find((a) => a.codigo === 'INTERDEPENDENCIA_SOCIO');
-  const juntos = acimaDoLimite(socios);
+  const alerta = (lista: typeof socios, codigo: CodigoAlertaSimples) => alertasDeInterdependencia(lista, receita, eppDoAno(e, e.ano)).find((a) => a.codigo === codigo);
+  const acimaDoLimite = (lista: typeof socios) => alerta(lista, 'INTERDEPENDENCIA_SOCIO');
+  const juntos = acimaDoLimite(socios) ?? alerta(socios, 'INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA');
   for (const socio of socios) {
     const provado = acimaDoLimite([soComReceitaCerta(socio)]);
-    // Com a receita em dúvida, ou sem receita informada, passar do limite é só possível: não conferido, nunca liberado.
-    const semReceita = alertasDeInterdependencia([socio], receita, eppDoAno(e, e.ano)).find((a) => a.codigo === 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA');
-    const duvida = acimaDoLimite([socio]) ?? semReceita ?? juntos;
+    // Com a receita em dúvida, sem receita informada ou sem saber se a outra empresa é beneficiada pela LC 123, passar do limite é só possível: não conferido, nunca liberado.
+    const duvida = acimaDoLimite([socio]) ?? alerta([socio], 'INTERDEPENDENCIA_RECEITA_NAO_INFORMADA') ?? juntos;
     if (!duvida) continue;
-    for (const inciso of new Set((socio.outrasParticipacoes ?? []).flatMap((p) => incisosDaParticipacao(socio, p)))) {
+    const participacoes = socio.outrasParticipacoes ?? [];
+    const certos = new Set(participacoes.flatMap((p) => incisosDaParticipacao(socio, p)));
+    for (const inciso of new Set([...certos, ...participacoes.flatMap((p) => incisosEmDuvida(socio, p))])) {
       const codigo = CODIGO_DO_INCISO[inciso];
       // Um motivo por código: a vedação provada de um sócio prevalece sobre a dúvida de outro.
       if (porCodigo.get(codigo)?.state === 'BARRED') continue;
-      const barra = itemDe(codigo).excecao ? undefined : provado;
+      const barra = itemDe(codigo).excecao || !certos.has(inciso) ? undefined : provado;
       porCodigo.set(codigo, doCatalogo(e.ano, codigo, barra ? 'BARRED' : 'UNVERIFIED', `: ${(barra ?? duvida).detalhe}`));
     }
   }

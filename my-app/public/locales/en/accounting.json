@@ -3184,6 +3184,7 @@
       "PARCERIA_CHECKLIST_INCOMPLETO": "Partnership clause not declared",
       "INTERDEPENDENCIA_SOCIO": "Partner's stake that bars Simples",
       "INTERDEPENDENCIA_RECEITA_NAO_INFORMADA": "Revenue of the partner's other company not informed",
+      "INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA": "Whether the partner's other company is an ME or EPP is not informed",
       "PROJECAO_LIMITE_EPP": "Year projection near the EPP limit",
       "PROJECAO_SUBLIMITE_ICMS_ISS": "Year projection near the ICMS/ISS sublimit"
     },

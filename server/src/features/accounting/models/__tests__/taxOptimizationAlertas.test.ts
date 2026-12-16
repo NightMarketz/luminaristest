@@ -150,11 +150,53 @@ describe('item 20 — interdependência (LC 123 art. 3º § 4º III, IV e V; dec
     expect(CreatePartnerSchema.safeParse({ ...socio, outrasParticipacoes: null }).success).toBe(true);
   });
 
-  it('incisos: III só PF em empresa do Simples; IV > 10% em empresa fora; V administrador', () => {
+  it('L-20261216-140944-71c5: PF com 5% de ME/EPP fora do Simples aciona o III; a receita global acima do limite avisa', () => {
+    const naoOptante = part({ empresaNoSimples: false, beneficiadaLc123: true, receitaBrutaAnualCents: 400_000_000 });
+    expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, naoOptante)).toEqual(['III']);
+    expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, { ...naoOptante, participacaoBp: 5000 })).toEqual(['III']);
+    expect(incisosDaParticipacao({ tipoPessoa: 'PJ' }, naoOptante)).toEqual([]);
+    const as = alertasDeInterdependencia([{ id: 's1', nome: 'Ana', tipoPessoa: 'PF', outrasParticipacoes: [naoOptante] }], 100_000_000n, 480_000_000n);
+    expect(as.map((a) => a.codigo)).toEqual(['INTERDEPENDENCIA_SOCIO']);
+    expect(as[0].detalhe).toMatch(/§ 4º III$/);
+  });
+
+  describe('sem dizer se a empresa fora do Simples é beneficiada pela LC 123', () => {
+    const avisos = (o: Parameters<typeof part>[0], receita = 100_000_000n, tipoPessoa = 'PF') =>
+      alertasDeInterdependencia([{ id: 's1', nome: 'Ana', tipoPessoa, outrasParticipacoes: [part({ empresaNoSimples: false, ...o })] }], receita, 480_000_000n);
+
+    it('até 10%: pede o dado (INFO) quando a resposta pode mudar o resultado; não afirma vedação', () => {
+      const as = avisos({ receitaBrutaAnualCents: 400_000_000 });
+      expect(as.map((a) => [a.codigo, a.severity])).toEqual([['INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA', 'INFO']]);
+      expect(as[0].detalhe).toContain(CNPJ_B);
+      expect(as[0].detalhe).not.toContain('receita bruta anual');
+      expect(avisos({})[0].detalhe).toContain('e a receita bruta anual');
+      expect(avisos({ receitaBrutaAnualCents: 380_000_000 })).toEqual([]);
+      expect(avisos({ beneficiadaLc123: null, receitaBrutaAnualCents: 400_000_000 })).toEqual(as);
+    });
+
+    it('não é sócia (0%) ou respondida como não beneficiada com até 10%: nada', () => {
+      expect(avisos({ participacaoBp: 0, receitaBrutaAnualCents: 400_000_000 })).toEqual([]);
+      expect(avisos({ beneficiadaLc123: false, receitaBrutaAnualCents: 400_000_000 })).toEqual([]);
+    });
+
+    it('PF com mais de 10%: aciona um dos dois incisos em qualquer resposta, e o aviso segue', () => {
+      const as = avisos({ participacaoBp: 1001, receitaBrutaAnualCents: 400_000_000 });
+      expect(as.map((a) => a.codigo)).toEqual(['INTERDEPENDENCIA_SOCIO']);
+      expect(as[0].detalhe).toContain('§ 4º III ou IV');
+    });
+
+    it('o DTO aceita a resposta ausente ou null e recusa optante não beneficiada', () => {
+      expect(OutraParticipacaoSchema.safeParse(part({ empresaNoSimples: false, beneficiadaLc123: null })).success).toBe(true);
+      expect(OutraParticipacaoSchema.safeParse(part({ beneficiadaLc123: true })).success).toBe(true);
+      expect(OutraParticipacaoSchema.safeParse(part({ beneficiadaLc123: false })).success).toBe(false);
+    });
+  });
+
+  it('incisos: III só PF em empresa do Simples; IV > 10% em empresa não beneficiada; V administrador', () => {
     expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, part())).toEqual(['III']);
     expect(incisosDaParticipacao({ tipoPessoa: 'PJ' }, part())).toEqual([]);
-    expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, part({ empresaNoSimples: false, participacaoBp: 1000 }))).toEqual([]);
-    expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, part({ empresaNoSimples: false, participacaoBp: 1001, administrador: true }))).toEqual(['IV', 'V']);
+    expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, part({ empresaNoSimples: false, beneficiadaLc123: false, participacaoBp: 1000 }))).toEqual([]);
+    expect(incisosDaParticipacao({ tipoPessoa: 'PF' }, part({ empresaNoSimples: false, beneficiadaLc123: false, participacaoBp: 1001, administrador: true }))).toEqual(['IV', 'V']);
   });
 
   it('receita global acima de R$ 4,8 mi ⇒ INTERDEPENDENCIA_SOCIO (WARNING) com os incisos; abaixo ⇒ nada', () => {
