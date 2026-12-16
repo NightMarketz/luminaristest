@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { espelharNaCaixa, noDaTarefa, sessoesNaCaixa, tomar } from '../engine/caixa.ts';
+import type { Colhido, Contexto, Opcoes } from '../engine/contexto.ts';
+import { ErroDoMotor } from '../engine/erros.ts';
+import { executor, type Resultado } from '../engine/processo.ts';
+import type { Estado } from '../schemas/estado.ts';
+import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
+import type { Evento } from '../schemas/evento.ts';
+import { ambienteFalso, ok, tarefa } from './ambiente-falso.ts';
+import { pastaNova } from './pastas.ts';
+
+const ID = 'L-20261203-000000-0001';
+const SESSAO: Opcoes = { rotina: 'linha', sessao: 's1' };
+const PR = { numero: 7, estado: 'OPEN' } as const;
+
+const recusa = (codigo: number, texto: RegExp) => (e: unknown) =>
+  e instanceof ErroDoMotor && e.codigo === codigo && texto.test(e.message);
+
+/** Uma lacuna ligada a uma caixa que anota as chamadas e devolve `resposta`. */
+function lacuna(muda: Partial<EstadoTarefa> = {}, resposta: Resultado = ok()) {
+  const chamadas: string[][] = [];
+  const amb = ambienteFalso({ caixa: (args) => { chamadas.push([...args]); return resposta; } });
+  const t = tarefa({ task_id: ID, tipo: 'lacuna', ...muda });
+  const ctx = (evento: Evento, opcoes: Opcoes = {}): Contexto => ({ amb, tarefa: t, evento, opcoes });
+  const espelhar = (evento: Evento, para: Estado, colhido: Colhido = { fatos: {} }, opcoes: Opcoes = {}): string[][] => {
+    chamadas.length = 0;
+    espelharNaCaixa(ctx(evento, opcoes), para, colhido, 'o motivo');
+    return [...chamadas];
+  };
+  return { amb, t, chamadas, ctx, espelhar };
+}
+
+const set = (estado: string, destino: string, ...resto: string[]): string[] =>
+  ['set', ID, '--estado', estado, '--destino', destino, ...resto];
+
+test('a recusa da caixa sai com o código dela; código desconhecido é erro de infra', () => {
+  for (const [status, codigo] of [[1, 1], [2, 2], [3, 3], [4, 4], [9, 1]] as const) {
+    const m = lacuna({}, { status, stdout: '', stderr: 'RECUSADO posse viva\nsegunda linha\n' });
+    assert.throws(() => m.espelhar('despacho', 'BUILDING', undefined, SESSAO), recusa(codigo, /^caixa tomar: RECUSADO posse viva$/));
+  }
+  const muda = lacuna({}, { status: 9, stdout: '', stderr: '' });
+  assert.throws(() => tomar(muda.ctx('despacho', SESSAO)), recusa(1, /^caixa tomar: saiu com 9$/));
+});
+
+test('despacho toma a posse; com PR já publicado, em modo correção', () => {
+  const base = ['tomar', ID, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's1'];
+  assert.deepEqual(lacuna().espelhar('despacho', 'BUILDING', undefined, SESSAO), [base]);
+  assert.deepEqual(lacuna({ pr: 7 }).espelhar('despacho', 'BUILDING', undefined, SESSAO), [[...base, '--correcao']]);
+});
+
+test('rotina e sessão ausentes, em branco ou começando com -- saem 2 antes de chamar a caixa', () => {
+  const m = lacuna();
+  for (const ruim of [undefined, ' ', '--correcao']) {
+    assert.throws(() => tomar(m.ctx('despacho', { ...SESSAO, rotina: ruim })), recusa(2, /--rotina/));
+    assert.throws(() => tomar(m.ctx('despacho', { ...SESSAO, sessao: ruim })), recusa(2, /--sessao/));
+    assert.throws(() => sessoesNaCaixa(m.amb, { rotina: ruim }), recusa(2, /--rotina/));
+  }
+  assert.deepEqual(m.chamadas, []);
+});
+
+test('saída lida: PR aberto marca em-pr, correção também solta a posse, sem PR aberto só solta', () => {
+  const emPr = set('em-pr', 'PR #7', '--pr', '7');
+  assert.deepEqual(lacuna().espelhar('saida_lida', 'STATIC_GATES', { fatos: { pr: PR } }), [emPr]);
+  assert.deepEqual(lacuna({ pr: 7 }).espelhar('saida_lida', 'STATIC_GATES', { fatos: { pr: PR } }), [emPr, ['soltar', ID]]);
+  for (const pr of [undefined, { ...PR, estado: 'CLOSED' as const }]) {
+    assert.deepEqual(lacuna().espelhar('saida_lida', 'BUILDING', { fatos: { pr } }), [['soltar', ID]]);
+  }
+});
+
+test('paradas vão ao dono e o cancelamento descarta, com o destino numa linha que a caixa não lê como opção', () => {
+  const m = lacuna();
+  assert.deepEqual(m.espelhar('limite', 'CIRCUIT_BREAKER_TRIPPED'), [set('com-dono', 'o motivo')]);
+  assert.deepEqual(m.espelhar('ambiguidade', 'BLOCKED_AMBIGUITY', { fatos: {}, pergunta: 'qual das\nduas?' }),
+    [set('com-dono', 'fork: qual das duas?')]);
+  assert.deepEqual(m.espelhar('ambiguidade', 'BLOCKED_AMBIGUITY'), [set('com-dono', 'fork: o motivo')]);
+  assert.deepEqual(m.espelhar('dono_cancela', 'CANCELLED', undefined, { frase: '--desisto' }), [set('descartada', '· --desisto')]);
+});
+
+test('evento fora da tabela não chama a caixa; tarefa de nó nunca chama', () => {
+  assert.deepEqual(lacuna().espelhar('ci_verde', 'MERGE_QUEUE'), []);
+  assert.deepEqual(lacuna().espelhar('assinado', 'DONE'), []);
+  const no = lacuna({ task_id: 'DEMO', tipo: 'no' });
+  assert.deepEqual(no.espelhar('despacho', 'BUILDING', undefined, SESSAO), []);
+  assert.deepEqual(no.espelhar('limite', 'CIRCUIT_BREAKER_TRIPPED'), []);
+  tomar(no.ctx('despacho', SESSAO));
+  assert.equal(noDaTarefa(no.amb, no.t), 'DEMO');
+  assert.deepEqual(no.chamadas, []);
+});
+
+test('o nó da lacuna é o campo `no` da caixa; vazio ou ausente é undefined; resposta sem JSON é erro de infra', () => {
+  const lido = (stdout: string) => { const m = lacuna({}, ok(stdout)); return noDaTarefa(m.amb, m.t); };
+  assert.equal(lido('{"no":" HARNESS "}'), 'HARNESS');
+  assert.equal(lido('{"no":""}'), undefined);
+  assert.equal(lido('{}'), undefined);
+  for (const ruim of ['nada', 'null']) assert.throws(() => lido(ruim), recusa(1, /não devolveu JSON/));
+});
+
+test('sessões do dia saem da linha do pulso; sem a linha é erro de infra', () => {
+  const contadas = (stdout: string) => sessoesNaCaixa(lacuna({}, ok(stdout)).amb, SESSAO);
+  assert.equal(contadas('LOTE 0/5 · ABERTO\nSESSOES HOJE 12/8\n'), 12);
+  assert.throws(() => contadas('LOTE 0/5\n'), recusa(1, /SESSOES HOJE/));
+});
+
+/** Contra a caixa de verdade (BRIEF §4.10 [?]), em pastas temporárias. */
+function caixaReal() {
+  const pasta = pastaNova();
+  const env = {
+    ...process.env,
+    LUMINARIS_LACUNAS_DIR: join(pasta, 'lacunas'),
+    LUMINARIS_TURNO_DIR: join(pasta, 'turno'),
+    LACUNAS_TOOLS_DIR: join(pasta, 'tools'),
+  };
+  const caixa = executor(process.execPath, [fileURLToPath(new URL('../../scripts/lacunas.mjs', import.meta.url))], pasta, env);
+  const add = caixa(['add', '--local', 'a.ts:1', '--classe', 'defeito', '--o-que', 'de mentira', '--evidencia', 'e',
+    '--dominio', 'engenharia', '--gravidade', 'G4', '--exposicao', 'E4', '--deteccao', 'ruidoso', '--certeza', 'assumido', '--no', 'DEMO']);
+  assert.equal(add.status, 0, add.stderr);
+  const id = /L-\d{8}-\d{6}-[0-9a-f]{4}/.exec(add.stdout)?.[0] as string;
+  const amb = ambienteFalso({ caixa });
+  const ctx = (evento: Evento, opcoes: Opcoes = {}, muda: Partial<EstadoTarefa> = {}): Contexto =>
+    ({ amb, evento, opcoes, tarefa: tarefa({ task_id: id, tipo: 'lacuna', ...muda }) });
+  return {
+    amb, ctx,
+    despachar: (sessao: string, muda: Partial<EstadoTarefa> = {}) => tomar(ctx('despacho', { rotina: 'linha', sessao }, muda)),
+    lida: () => JSON.parse(caixa(['show', id]).stdout) as { despachos: number; estado: string; posse?: { modo: string }; pr?: string },
+  };
+}
+
+test('caixa real: repetir o tomar da mesma sessão é aceito e não conta outro despacho; outra sessão é recusada', () => {
+  const m = caixaReal();
+  m.despachar('s1');
+  m.despachar('s1');
+  assert.deepEqual([m.lida().despachos, m.lida().estado], [1, 'em-sessao']);
+  assert.throws(() => m.despachar('s2'), recusa(3, /posse viva/));
+  assert.equal(noDaTarefa(m.amb, m.ctx('despacho').tarefa), 'DEMO');
+  assert.equal(sessoesNaCaixa(m.amb, { rotina: 'linha' }), 1);
+});
+
+test('caixa real: PR, correção e fim da correção deixam a lacuna em-pr e sem posse; repetir é seguro', () => {
+  const m = caixaReal();
+  const saiu = (muda: Partial<EstadoTarefa> = {}) =>
+    espelharNaCaixa(m.ctx('saida_lida', {}, muda), 'STATIC_GATES', { fatos: { pr: PR } }, '');
+  m.despachar('s1');
+  saiu();
+  saiu();
+  assert.deepEqual([m.lida().estado, m.lida().pr, m.lida().posse], ['em-pr', '7', undefined]);
+  m.despachar('s2', { pr: 7 });
+  assert.equal(m.lida().posse?.modo, 'correcao');
+  saiu({ pr: 7 });
+  saiu({ pr: 7 });
+  assert.deepEqual([m.lida().estado, m.lida().posse], ['em-pr', undefined]);
+});
+
+test('caixa real: o quarto despacho sai 4 e a lacuna vai ao dono', () => {
+  const m = caixaReal();
+  for (const sessao of ['s1', 's2', 's3']) {
+    m.despachar(sessao);
+    espelharNaCaixa(m.ctx('saida_lida'), 'BUILDING', { fatos: {} }, '');
+    assert.equal(m.lida().estado, 'aberta');
+  }
+  assert.throws(() => m.despachar('s4'), recusa(4, /teto de tentativas/));
+  assert.equal(m.lida().estado, 'com-dono');
+});

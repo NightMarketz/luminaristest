@@ -34,7 +34,9 @@ export function Toast({ id, type, message, title, duration = DEFAULT_DURATION[ty
     }, []);
 
     const onCloseRef = useRef(onClose);
-    onCloseRef.current = onClose;
+    useLayoutEffect(() => {
+        onCloseRef.current = onClose;
+    });
 
     const handleClose = useCallback(() => {
         const now = performance.now();

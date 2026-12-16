@@ -164,7 +164,7 @@ describe('IBS-CBS-2027 PR-3 — crédito de IBS/CBS (itens 14, 16) e antecipaç�
     expect(cbs.body.data.memoria.find((l: { codigo: string }) => l.codigo === 'CREDITO_NAO_APROPRIADO_1')?.valorCents).toBe('440');
   });
 
-  it('itens 17–18 (repositório real): pacote pago no mês ⇒ ANTECIPACAO_ART10 no débito, razão intocado; CBS DRAFT ⇒ 400 nomeado; consumo em M+1 ⇒ ACERTO_ART10', async () => {
+  it('itens 17–18 (repositório real): pacote pago no mês ⇒ ANTECIPACAO_ART10 no débito, razão intocado; CBS de 2027 a 10,4%; consumo em M+1 ⇒ ACERTO_ART10', async () => {
     const dono = await cenario();
     const scope = resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
     const posting = getFactory().getPostingService();
@@ -191,8 +191,8 @@ describe('IBS-CBS-2027 PR-3 — crédito de IBS/CBS (itens 14, 16) e antecipaç�
     expect(codigos).toEqual(expect.arrayContaining(['ANTECIPACAO_ART10_1', 'ANTECIPACAO_SEM_REDUCAO']));
 
     const cbs = await preview(3, 'CBS');
-    expect(cbs.status).toBe(400);
-    expect(cbs.body.code).toBe('IBS_CBS_ANTECIPACAO_SEM_ALIQUOTA');
+    expect(cbs.status).toBe(200);
+    expect(cbs.body.data.debitosCents).toBe('10400'); // 1.000,00 × 1040 bp (Res. SF 61/2026)
 
     const abril = await preview(4, 'IBS');
     expect(abril.status).toBe(200);
@@ -234,13 +234,15 @@ describe('IBS-CBS-2027 PR-3 — crédito de IBS/CBS (itens 14, 16) e antecipaç�
     expect(abril.debitosCents).toBe('0');
   });
 
-  // Dono 22/10: CBS 2027 DRAFT ⇒ a prévia calcula com a taxa PROVISÓRIA (200 + aviso); a confirmação segue bloqueada (400).
-  it('CBS DRAFT: com taxa provisória publicada, prévia 200 CALCULATED_PROVISIONAL; confirmação 400 nomeado', async () => {
+  // Dono 22/10: ano sem CBS publicada ⇒ a prévia calcula com a taxa PROVISÓRIA (200 + aviso); a confirmação segue bloqueada (400).
+  it('CBS sem linha oficial: com taxa provisória publicada, prévia 200 CALCULATED_PROVISIONAL; confirmação 400 nomeado', async () => {
     const dono = await cenario();
     const scope = resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
     const posting = getFactory().getPostingService();
     await posting.postEntry(scope, { unitId: dono.unitId, date: '2027-03-10', description: 'pacote', sourceType: 'sale.package.sold', sourceId: 'pac-prov', lines: [{ accountCode: '1.1.2.01', debitCents: 100_000, creditCents: 0 }, { accountCode: '2.1.1.01', debitCents: 0, creditCents: 100_000 }] });
     await posting.postEntry(scope, { unitId: dono.unitId, date: '2027-03-12', description: 'liquidação', sourceType: 'sale.settled', sourceId: 'pac-prov', lines: [{ accountCode: '1.1.1.01', debitCents: 100_000, creditCents: 0 }, { accountCode: '1.1.2.01', debitCents: 0, creditCents: 100_000 }] });
+    const OFICIAL = { where: { id: 'ibscbs-cbs-2027-res-sf-61' } };
+    await prisma.legalParameter.update({ ...OFICIAL, data: { status: 'REVOKED' } }); // reproduz o ano ainda sem resolução do Senado
     const prov = await prisma.legalParameter.create({
       data: { tabela: 'IBS_CBS_PROVISORIA', chave: 'CBS', discriminador: 'ALIQUOTA', valorInt: 880, fonte: 'teste — taxa provisória sem fonte oficial', vigenteDesde: '2027-01-01', status: 'PUBLISHED', motivo: 'teste', proposedById: dono.id },
     });
@@ -259,6 +261,7 @@ describe('IBS-CBS-2027 PR-3 — crédito de IBS/CBS (itens 14, 16) e antecipaç�
       expect(await prisma.consumptionTaxAssessment.count({ where: { userId: dono.id } })).toBe(0);
     } finally {
       await prisma.legalParameter.delete({ where: { id: prov.id } });
+      await prisma.legalParameter.update({ ...OFICIAL, data: { status: 'PUBLISHED' } });
       await legal.aquecer();
     }
   });

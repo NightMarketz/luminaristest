@@ -94,6 +94,7 @@ export async function resetDb(): Promise<void> {
   await prisma.nfceContingenciaOrfa.deleteMany(); // X10a PR-9 — sem FK
   await prisma.nfceContingencia.deleteMany(); // X10a PR-9 — sem FK
   await prisma.serviceFiscalProfile.deleteMany();
+  await prisma.brProductFiscalProfile.deleteMany(); // EN-21 — filho do perfil do produto
   await prisma.productFiscalProfile.deleteMany(); // BE-INCR-NFCE item 10
   await prisma.issBeneficioMunicipal.deleteMany(); // SIMPLES-PISO-ANEXO-XI bloco 1
   // EFICIENCIA-FISCAL PR-1: folhas sem FK.

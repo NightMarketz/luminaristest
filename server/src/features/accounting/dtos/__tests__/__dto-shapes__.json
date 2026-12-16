@@ -11862,6 +11862,12 @@
                   "empresaNoSimples": {
                     "type": "boolean"
                   },
+                  "beneficiadaLc123": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "administrador": {
                     "type": "boolean"
                   },
@@ -12006,6 +12012,12 @@
                   "empresaNoSimples": {
                     "type": "boolean"
                   },
+                  "beneficiadaLc123": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "administrador": {
                     "type": "boolean"
                   },
@@ -12062,6 +12074,12 @@
         },
         "empresaNoSimples": {
           "type": "boolean"
+        },
+        "beneficiadaLc123": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "administrador": {
           "type": "boolean"
@@ -16222,6 +16240,7 @@
             "PARCERIA_CHECKLIST_INCOMPLETO",
             "INTERDEPENDENCIA_SOCIO",
             "INTERDEPENDENCIA_RECEITA_NAO_INFORMADA",
+            "INTERDEPENDENCIA_QUALIDADE_NAO_INFORMADA",
             "PROJECAO_LIMITE_EPP",
             "PROJECAO_SUBLIMITE_ICMS_ISS",
             "BENEFICIO_ISS_TRANSICAO_8B"
@@ -28844,6 +28863,40 @@
         "skipped",
         "failed",
         "avisos"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "paises/br/BrProductFiscalProfileDto.ts": {
+    "UpsertBrProductFiscalProfileSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cAtivSN": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "90",
+                "01",
+                "02",
+                "03",
+                "04"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "unitId",
+        "cAtivSN"
       ],
       "additionalProperties": false
     }

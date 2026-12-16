@@ -116,6 +116,9 @@ import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adap
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
+import { BrProductFiscalProfileRepository } from '../features/accounting/paises/br/repositories/BrProductFiscalProfileRepository';
+import type { IBrProductFiscalProfileRepository } from '../features/accounting/paises/br/repositories/IBrProductFiscalProfileRepository';
+import { BrProductFiscalProfileService } from '../features/accounting/paises/br/services/BrProductFiscalProfileService';
 import { statementParserBr } from '../features/accounting/paises/br/adapters/StatementParserBr';
 import { PackageBalanceRepository } from '../features/packages/repositories/PackageBalanceRepository';
 import { SchedulingRowRepository } from '../features/scheduling/repositories/SchedulingRowRepository';
@@ -943,6 +946,7 @@ export class ApplicationFactory {
     fiscalProfile: IFiscalProfileRepository;
     serviceFiscalProfile: IServiceFiscalProfileRepository;
     productFiscalProfile: IProductFiscalProfileRepository; // BE-INCR-NFCE item 10
+    brProductFiscalProfile: IBrProductFiscalProfileRepository; // EMISSAO-NATIVA EN-21
     issBeneficioMunicipal: IIssBeneficioMunicipalRepository; // SIMPLES-PISO-ANEXO-XI bloco 1
     taxOptimization: ITaxOptimizationRepository; // EFICIENCIA-FISCAL PR-1
     productDestinationDefault: IProductDestinationDefaultRepository; // ITEM-DESTINATION PR-2
@@ -1072,6 +1076,7 @@ export class ApplicationFactory {
     fiscalProfile: FiscalProfileService;
     serviceFiscalProfile: ServiceFiscalProfileService;
     productFiscalProfile: ProductFiscalProfileService; // BE-INCR-NFCE item 10
+    brProductFiscalProfile: BrProductFiscalProfileService; // EMISSAO-NATIVA EN-21
     issBeneficioMunicipal: IssBeneficioMunicipalService; // SIMPLES-PISO-ANEXO-XI bloco 1
     taxOptimization: TaxOptimizationService; // EFICIENCIA-FISCAL PR-1
     /** EFICIENCIA-FISCAL PR-3 — montado no getter: depende de simplesApuracao e interestOnEquity, criados no mesmo literal. */
@@ -1213,6 +1218,7 @@ export class ApplicationFactory {
       fiscalProfile: new FiscalProfileRepository(),
       serviceFiscalProfile: new ServiceFiscalProfileRepository(),
       productFiscalProfile: new ProductFiscalProfileRepository(),
+      brProductFiscalProfile: new BrProductFiscalProfileRepository(),
       issBeneficioMunicipal: new IssBeneficioMunicipalRepository(),
       taxOptimization: new TaxOptimizationRepository(), // EFICIENCIA-FISCAL PR-1
       productDestinationDefault: new ProductDestinationDefaultRepository(),
@@ -1916,6 +1922,7 @@ export class ApplicationFactory {
       fiscalProfile: fiscalProfileService,
       serviceFiscalProfile: serviceFiscalProfileService,
       productFiscalProfile: productFiscalProfileService,
+      brProductFiscalProfile: new BrProductFiscalProfileService(this.repositories.brProductFiscalProfile, this.policies.accounting, auditService),
       issBeneficioMunicipal: new IssBeneficioMunicipalService(this.repositories.issBeneficioMunicipal, this.policies.accounting, auditService),
       taxOptimization: taxOptimizationService, // EFICIENCIA-FISCAL PR-1
       // EFICIENCIA-FISCAL PR-4 (itens 22–23): relatório de economia. A medida vem da apuração do Simples, montada mais abaixo
@@ -2879,6 +2886,7 @@ export class ApplicationFactory {
   public getFiscalProfileService = (): FiscalProfileService => this.services.fiscalProfile;
   public getServiceFiscalProfileService = (): ServiceFiscalProfileService => this.services.serviceFiscalProfile;
   public getProductFiscalProfileService = (): ProductFiscalProfileService => this.services.productFiscalProfile;
+  public getBrProductFiscalProfileService = (): BrProductFiscalProfileService => this.services.brProductFiscalProfile;
   public getIssBeneficioMunicipalService = (): IssBeneficioMunicipalService => this.services.issBeneficioMunicipal;
   public getTaxOptimizationService = (): TaxOptimizationService => this.services.taxOptimization;
   public getTaxSimulationService = (): TaxSimulationService =>

@@ -198,6 +198,7 @@ import {
   listProductFiscalProfiles,
   upsertProductFiscalProfile,
 } from '../controllers/productFiscalProfileController';
+import { getBrProductFiscalProfile, upsertBrProductFiscalProfile } from '../controllers/brProductFiscalProfileController';
 import {
   createIssBeneficioMunicipal,
   deleteIssBeneficioMunicipal,
@@ -470,6 +471,9 @@ router.get('/product-fiscal-profiles', listProductFiscalProfiles);
 router.get('/product-fiscal-profiles/:productRef', getProductFiscalProfile);
 router.put('/product-fiscal-profiles/:productRef', upsertProductFiscalProfile);
 router.delete('/product-fiscal-profiles/:productRef', deleteProductFiscalProfile);
+// EMISSAO-NATIVA EN-21 (F-PBA-4 a): dados brasileiros do perfil do produto, no satélite
+router.get('/product-fiscal-profiles/:productRef/br', getBrProductFiscalProfile);
+router.put('/product-fiscal-profiles/:productRef/br', upsertBrProductFiscalProfile);
 // SIMPLES-PISO-ANEXO-XI bloco 1 (BRIEF item 1): benefício municipal de ISS (Res. CGSN 140 arts. 31-32)
 router.get('/iss-beneficios-municipais', listIssBeneficiosMunicipais);
 router.post('/iss-beneficios-municipais', createIssBeneficioMunicipal);

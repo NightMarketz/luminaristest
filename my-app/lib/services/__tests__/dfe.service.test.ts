@@ -92,7 +92,8 @@ describe('dfeService', () => {
     const xml = new File(['<NFSe/>'], 'nota.xml', { type: 'text/xml' });
     const pdf = new File(['%PDF'], 'danfse.pdf', { type: 'application/pdf' });
     await dfeService.retornoManual('d1', 'u1', xml, pdf);
-    let { url, init } = lastCall();
+    const { url, init: firstInit } = lastCall();
+    let init = firstInit;
     expect(url).toMatch(/\/nfe\/dfe\/documents\/d1\/retorno-manual$/);
     expect(init.method).toBe('POST');
     let form = init.body as FormData;

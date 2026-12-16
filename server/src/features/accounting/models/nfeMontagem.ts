@@ -1,6 +1,7 @@
 import { randomInt } from 'crypto';
 import { classifyTaxId, nfeChaveCheckDigit } from '../../../lib/cnpj';
 import { linhaLegalVigente, SemLinhaVigenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { IBSCBS_EXIGIDO_DESDE } from '../dtos/NfeIbsCbsDto';
 import {
   CNF_PROIBIDOS,
   XPROD_HOMOLOGACAO_NFCE,
@@ -52,12 +53,13 @@ export function tPagDoMetodo(paymentMethod: unknown): { tPag: string } | { falta
 }
 
 /**
- * Item 19 (`[RTC-SIMPLES]`, NT 2025.002 v1.52 RV UB12-10): CRT 1/2/4 só leva o grupo IBSCBS a partir de 04/01/2027, e as
- * orientações estão em "NT futura" ainda não transcrita ⇒ a partir dessa data o documento do Simples é recusado.
+ * Item 19 (`[RTC-SIMPLES]`): a NF-e/NFC-e do Simples deve IBS/CBS a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS 4/2026 art. 1º
+ * § 1º II, red. Ato 7/2026), e o leiaute do CRT 1 (NT 2026.005) ainda não foi transcrito ⇒ a partir dessa data o documento do
+ * Simples é recusado. Uma data só, a de `IBSCBS_EXIGIDO_DESDE`.
  */
-export const RTC_SIMPLES_DESDE = '2027-01-04';
+export const RTC_SIMPLES_DESDE = IBSCBS_EXIGIDO_DESDE.simples;
 export const RTC_SIMPLES_NAO_TRANSCRITO =
-  'rtc_simples_nao_transcrito: a partir de 04/01/2027 a NF-e/NFC-e do Simples leva o grupo IBSCBS (NT 2025.002 RV UB12-10), cujas orientações para o CRT 1 estão em NT futura ainda não transcrita';
+  'rtc_simples_nao_transcrito: a partir de 01/03/2027 a NF-e/NFC-e do Simples leva IBS/CBS (Ato Conjunto RFB/CGIBS 7/2026), e o leiaute do CRT 1 (NT 2026.005) ainda não foi transcrito';
 
 /** Limites da NFC-e (item 17 pela A9): Aj. SINIEF 19/16 cl. 4ª VII "a" e § 4º; a linha da UF (§ 5º) vence a nacional. */
 export interface LimitesNfce {

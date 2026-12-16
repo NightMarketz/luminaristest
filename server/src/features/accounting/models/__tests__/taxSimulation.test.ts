@@ -216,11 +216,18 @@ describe('item 16 — simulador de regime (F-EF-7 a; decisão 3)', () => {
     expect(sem.melhor).toBe('SIMPLES');
   });
 
-  it('2027 (decisão 4): sem PIS/COFINS; IBS 0,05% + 0,05% sobre a receita; CBS DRAFT ⇒ aviso e fora da carga', () => {
+  it('2027 (decisão 4): sem PIS/COFINS; IBS 0,05% + 0,05% e CBS 10,4% (Res. SF 61/2026) sobre a receita', () => {
     const p = simularRegimeAno(entradaRegime(2027));
     const pres = p.cenarios.find((x) => x.regime === 'PRESUMIDO')!;
-    expect([pres.componentes.pis, pres.componentes.cofins, pres.componentes.cbs, pres.componentes.ibs]).toEqual([0n, 0n, 0n, 60_000n]);
-    expect(p.avisos.join(' | ')).toMatch(/CBS de 2027: linha oficial DRAFT/);
+    expect([pres.componentes.pis, pres.componentes.cofins, pres.componentes.cbs, pres.componentes.ibs]).toEqual([0n, 0n, 6_240_000n, 60_000n]);
+    expect(p.avisos.join(' | ')).not.toMatch(/sem linha oficial publicada/);
+  });
+
+  it('CBS sem linha oficial no ano ⇒ aviso e fora da carga', () => {
+    const e = entradaRegime(2027);
+    const p = simularRegimeAno({ ...e, tabelaIbsCbs: e.tabelaIbsCbs.filter((l) => !(l.tributo === 'CBS' && l.vigenteDesde === '2027-01-01')) });
+    expect(p.cenarios.find((x) => x.regime === 'PRESUMIDO')!.componentes.cbs).toBe(0n);
+    expect(p.avisos.join(' | ')).toMatch(/CBS: sem linha oficial publicada no ano/);
   });
 });
 
@@ -246,7 +253,8 @@ describe('PAIS-NA-BORDA-F3 itens 21 e 22 — fim do PIS/COFINS e ano-teste lidos
   it('marco mudado muda o resultado: PIS/COFINS encerrado um ano antes e ano-teste em 2027', () => {
     expect(retrato(com(2026, 'FIM_PIS_COFINS', '2026-01-01'))).toMatchObject({ pis: false });
     expect(retrato(com(2026, 'FIM_PIS_COFINS', '2028-01-01'))).toMatchObject({ pis: true });
-    const avisaCbs = (e: EntradaRegime) => simularRegimeAno(e).avisos.some((a) => a.startsWith('CBS de 2027'));
+    // Sonda do ramo "sem PIS/COFINS no ano": com a CBS de 2027 publicada (#1638) o aviso "CBS de 2027" não sai mais; o aviso do Simples (mesmo ramo) segue como sonda.
+    const avisaCbs = (e: EntradaRegime) => simularRegimeAno(e).avisos.some((a) => a.startsWith('CBS/IBS fora do Simples'));
     expect([avisaCbs(entradaRegime(2027)), avisaCbs(com(2027, 'FIM_PIS_COFINS', '2028-01-01'))]).toEqual([true, false]);
     expect(retrato(com(2027, 'ANO_TESTE_IBS_CBS', '2027-01-01')).anoTeste).toBe('2027');
     expect(retrato(com(2026, 'ANO_TESTE_IBS_CBS', '2027-01-01')).anoTeste).toBeNull();

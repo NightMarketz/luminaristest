@@ -28,16 +28,23 @@ export const ListPartnersQuerySchema = z
  * EFICIENCIA-FISCAL PR-4 item 20 (D-2026-10-28-EFICIENCIA-FISCAL-PR4-EXECUCAO #3) — participação do sócio em OUTRA empresa,
  * informada no cadastro. Alimenta só o aviso de interdependência (LC 123 art. 3º § 4º III, IV e V). `receitaBrutaAnualCents`
  * opcional: sem ela o aviso pede o dado (a vedação depende da receita bruta global). Sem PII além do CNPJ da outra empresa.
+ * `beneficiadaLc123` (L-20261216-140944-71c5): a empresa fora do Simples é ME ou EPP beneficiada pela LC 123? Separa o inciso III
+ * do IV; ausente ou null = não informado, e o resultado fica não conferido. Optante é sempre beneficiada: `false` é contradição.
  */
 export const OutraParticipacaoSchema = z
   .object({
     cnpj: z.string().regex(CNPJ_REGEX, 'CNPJ = 14 posições sem máscara').refine(isValidCnpj, 'CNPJ com dígito verificador inválido'),
     participacaoBp: z.number().int().min(0).max(10000),
     empresaNoSimples: z.boolean(),
+    beneficiadaLc123: z.boolean().nullable().optional(),
     administrador: z.boolean(),
     receitaBrutaAnualCents: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => !(p.empresaNoSimples && p.beneficiadaLc123 === false), {
+    path: ['beneficiadaLc123'],
+    message: 'empresa optante pelo Simples é sempre beneficiada pela LC 123',
+  });
 export type OutraParticipacao = z.infer<typeof OutraParticipacaoSchema>;
 
 export const CreatePartnerSchema = z
