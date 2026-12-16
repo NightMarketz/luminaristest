@@ -72,7 +72,7 @@
  *                 pTotTribSNCent: { type: integer, nullable: true, description: 'só SIMPLES' }
  *                 emissaoForaDoMes: { type: string, enum: [AVISAR, BLOQUEAR], default: AVISAR, description: '5f' }
  *       responses:
- *         '200': { description: 'FiscalProfileView (inclui emissao.completo/faltantes/pendingExternalValidation — BE-INCR-DFE item 7)' }
+ *         '200': { description: 'FiscalProfileView (inclui emissao.completo/faltantes/pendingExternalValidation/avisos — BE-INCR-DFE item 7)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }

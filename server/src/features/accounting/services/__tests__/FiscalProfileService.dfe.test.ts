@@ -86,11 +86,18 @@ describe('fiscalProfileEmissaoStatus (BRIEF item 7 — função pura)', () => {
   it('SIMPLES exige pTotTribSNCent (RN E0712) e, com IBSCBS desligado, não pede CST/cClassTrib', () => {
     const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }));
     expect(s.faltantes).toEqual(['pTotTribSNCent']);
+    expect(s.avisos).toEqual([expect.stringContaining('01/01/2027')]);
+  });
+
+  it('aviso de IBS/CBS some com o grupo ligado e não aparece para MEI', () => {
+    const simples = { regimeTributario: 'SIMPLES' as const, codMun: '3550308' };
+    expect(fiscalProfileEmissaoStatus(rowFrom({ ...simples, ibsCbsInformar: true })).avisos).toEqual([]);
+    expect(fiscalProfileEmissaoStatus(rowFrom({ ...simples, ibsCbsInformar: false }), 'MEI').avisos).toEqual([]);
   });
 
   it('completo quando tudo que a DPS exige está lá; pendingExternalValidation esvazia com d1fConfirmado', () => {
     const s = fiscalProfileEmissaoStatus(rowFrom({ regimeTributario: 'REAL', codMun: '3550308', pTotTribFedCent: 1300, pTotTribEstCent: 0, pTotTribMunCent: 500, ibsCbsCst: '000', ibsCbsClassTrib: '000001', d1fConfirmado: true }));
-    expect(s).toEqual({ completo: true, faltantes: [], pendingExternalValidation: [], opSimpNac: 1 });
+    expect(s).toEqual({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], opSimpNac: 1 });
   });
 });
 

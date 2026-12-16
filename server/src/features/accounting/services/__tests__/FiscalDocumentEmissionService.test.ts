@@ -450,6 +450,19 @@ describe('FiscalDocumentEmissionService — pacote VENDA (item 21; destravado pe
     expect((result.payloads as DpsPayload[])).toHaveLength(1);
     expect((result.payloads as DpsPayload[])[0].infDPS.serv.cServ.cTribNac).toBe('060101');
     expect((result.payloads as DpsPayload[])[0].infDPS.valores.vServPrest.vServ).toBe('200.00');
+
+    // Simples sem o grupo IBS/CBS: o pacote segue a mesma data da venda comum (Ato Conjunto RFB/CGIBS 7/2026).
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(new Date('2027-01-01T15:00:00Z'));
+    try {
+      const simples = makeService({
+        fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, pacoteFatoGerador: 'VENDA', pacoteCTribNac: '060101', pacoteCNBS: null }),
+        anchorSourceType: 'sale.package.sold',
+      });
+      const recusada = await simples.service.preview(SCOPE, SALE_ID, 'NFSE');
+      expect(recusada.faltantes).toEqual([expect.stringMatching(/^nfse_simples_sem_ibs_cbs/)]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
@@ -567,6 +580,14 @@ describe('FiscalDocumentEmissionService.emitPackageExpiry (BE-INCR-PACOTE-VALIDA
 });
 
 describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
+  // Relógio antes de 01/01/2027: depois disso a NFS-e do Simples sem IBS/CBS é recusada (models/nfseIbsCbsSimples.ts).
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(new Date('2026-12-10T15:00:00Z'));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     process.env = { ...process.env, DFE_PARTNER: 'null', DFE_PARTNER_ENV: 'homologacao', NODE_ENV: 'test' };
@@ -632,6 +653,22 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
     const result = await service.preview(SCOPE, SALE_ID, 'NFCE');
     expect(result.ok).toBe(false);
     expect(result.faltantes.join(' ')).toMatch(/regime MEI — NF-e\/NFC-e fora do escopo/);
+  });
+
+  // Ato Conjunto RFB/CGIBS 4/2026 art. 1º § 1º I, red. Ato 7/2026: a virada é a meia-noite de São Paulo, pela data de emissão.
+  it.each([
+    ['2027-01-01T02:59:00Z', false], // 31/12 23:59 em São Paulo
+    ['2027-01-01T03:00:00Z', true],
+  ])('Simples sem IBS/CBS em %s — recusa = %s', async (agora, recusa) => {
+    jest.setSystemTime(new Date(agora));
+    const { service } = makeService({
+      fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, ibsCbsInformar: false }),
+      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+      ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
+    });
+    const r = await service.preview(SCOPE, SALE_ID, 'NFSE');
+    expect(r.ok).toBe(!recusa);
+    expect(r.faltantes.filter((f) => f.startsWith('nfse_simples_sem_ibs_cbs'))).toHaveLength(recusa ? 1 : 0);
   });
 
   // IBS-CBS-2027 PR-1 (BRIEF item 3; F-IBS-10 a): cClassTrib do SERVIÇO no gIBSCBS, com fallback no do perfil.
@@ -994,6 +1031,14 @@ describe('FiscalDocumentEmissionService — GAP-MAP L-PR2 (verificação de brow
  * (`preview`), que relê o `pAliq` do payload montado (A6, na camada do serviço).
  */
 describe('FiscalDocumentEmissionService — pAliq na transição ISS → IBS (ISS-TRANSICAO-IBS PR-2 itens 8–9)', () => {
+  // Relógio antes de 01/01/2027: depois disso a NFS-e do Simples sem IBS/CBS é recusada (models/nfseIbsCbsSimples.ts).
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(new Date('2026-12-10T15:00:00Z'));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   function vendaEm(date: string, linha: Record<string, unknown> = { serviceId: 'srv-A', type: 'Service', description: 'Corte', quantity: 1, unitPrice: 100 }) {
     jest.clearAllMocks();
     process.env = { ...process.env, DFE_PARTNER: 'null', DFE_PARTNER_ENV: 'homologacao', NODE_ENV: 'test' };

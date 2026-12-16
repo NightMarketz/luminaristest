@@ -8,7 +8,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
-import type { FiscalProfileService } from './FiscalProfileService';
+import type { FiscalProfileService, FiscalProfileView } from './FiscalProfileService';
 import type { ServiceFiscalProfileService, ServiceFiscalProfileView } from './ServiceFiscalProfileService';
 import type { AuditService } from './AuditService';
 import { attemptRef } from '../repositories/FiscalDocumentRepository';
@@ -58,6 +58,7 @@ import { IND_OP_DEFAULT_SALAO } from '../models/indOp';
 import { RECEITA_NAO_USO_CODE, A_RECEBER_CODE } from '../fixtures/ChartOfAccountsFixture';
 import { expiryCompetence, parseExpiryMovementKey } from '../models/expiryKey';
 import { centsFromDb } from '../models/money';
+import { faltanteIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
 import { fatorReducaoIssBp, issAliquotaNaTransicaoBp } from '../models/issTransicao';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 import { findLc116, listaLc116De, type ListaLc116 } from '../models/lc116ListaNacional';
@@ -817,7 +818,7 @@ export class FiscalDocumentEmissionService {
       } else {
         // BE-INCR-PACOTE-VALIDADE 13a (F-PV-9b a, confirmado na 2ª rodada de 02/10): o cTribNac do pacote vem
         // do perfil fiscal da unidade (`pacoteCTribNac`, do contador). Sem ele, a recusa continua — nomeada.
-        faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116));
+        faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, scope));
         pacoteVenda = true;
         anchorSourceType = 'sale.package.sold';
       }
@@ -828,6 +829,7 @@ export class FiscalDocumentEmissionService {
     if (!pacoteVenda && validSale && saleInfo?.kind !== 'Empty' && serviceLines.length === 0 && kind === 'NFSE') {
       faltantes.push('venda sem linhas de serviço (nenhum item Service) — NFS-e exige ao menos uma');
     }
+    const semIbsCbs = new Set<string>(); // um faltante por cTribNac, não por linha
     const profileByServiceRef = new Map<string, ServiceFiscalProfileView>();
     for (const line of serviceLines) {
       if (profileByServiceRef.has(line.serviceRef)) continue;
@@ -837,6 +839,8 @@ export class FiscalDocumentEmissionService {
         if (fiscalProfile?.ibsCbsInformar && !profile.cNBS) {
           faltantes.push(`serviço '${line.serviceRef}': falta cNBS (obrigatório com ibsCbsInformar, E0322)`);
         }
+        const faltaIbsCbs = fiscalProfile && this.faltaIbsCbsSimples(fiscalProfile, profile.cTribNac, scope);
+        if (faltaIbsCbs) semIbsCbs.add(faltaIbsCbs);
         if (!findLc116(profile.cTribNac, lc116)) {
           faltantes.push(`serviço '${line.serviceRef}': cTribNac '${profile.cTribNac}' não consta da lista nacional (LC 116)`);
         }
@@ -844,6 +848,8 @@ export class FiscalDocumentEmissionService {
         faltantes.push(`serviço '${line.serviceRef}' sem perfil fiscal (PUT /api/accounting/service-fiscal-profiles/${line.serviceRef})`);
       }
     }
+
+    faltantes.push(...semIbsCbs);
 
     // (v) tomador: customerId obrigatório com taxId válido por DV (F-DFE-7 b).
     let tomador: { cnpj?: string; cpf?: string; xNome: string } | null = null;
@@ -1246,9 +1252,16 @@ export class FiscalDocumentEmissionService {
     };
   }
 
+  /** NFS-e do Simples sem o grupo IBS/CBS depois da data do Ato Conjunto 7/2026 (hoje = data da emissão no fuso da unidade). */
+  private faltaIbsCbsSimples(fp: FiscalProfileView, cTribNac: string, scope: AccountingScope): string | null {
+    return faltanteIbsCbsNfseSimples(fp, fp.emissao.opSimpNac === 2, cTribNac, scopeToday(scope));
+  }
+
   /** Faltantes dos códigos do pacote no perfil (13a): `pacoteCTribNac` sempre; `pacoteCNBS` com ibsCbsInformar (E0322). */
-  private pacoteCodigoFaltantes(fp: { pacoteCTribNac: string | null; pacoteCNBS: string | null; ibsCbsInformar: boolean }, lc116: ListaLc116): string[] {
+  private pacoteCodigoFaltantes(fp: FiscalProfileView, lc116: ListaLc116, scope: AccountingScope): string[] {
     const faltantes: string[] = [];
+    const faltaIbsCbs = this.faltaIbsCbsSimples(fp, fp.pacoteCTribNac ?? '', scope);
+    if (faltaIbsCbs) faltantes.push(faltaIbsCbs);
     if (!fp.pacoteCTribNac) {
       faltantes.push("perfil fiscal da unidade: falta 'pacoteCTribNac' (cTribNac do pacote — do contador)");
     } else if (!findLc116(fp.pacoteCTribNac, lc116)) {
@@ -1293,7 +1306,7 @@ export class FiscalDocumentEmissionService {
       if (!fiscalProfile.emissao.completo) {
         faltantes.push(...fiscalProfile.emissao.faltantes.map((f) => `perfil fiscal da unidade: falta '${f}'`));
       }
-      faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116));
+      faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, scope));
     }
 
     const context = await getFactory().getPackageBalanceService().getExpiryContext(scope, movementKey);

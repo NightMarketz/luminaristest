@@ -12,6 +12,7 @@ import { scopeToday } from '../models/dates';
 import { issAliquotaMaxBp } from '../models/issLimite';
 import { isLc116Codigo, listaLc116De } from '../models/lc116ListaNacional';
 import { exigirIssNaoExtinto } from '../models/issTransicao';
+import { AVISO_NFSE_SIMPLES_IBSCBS, simplesSemIbsCbs } from '../models/nfseIbsCbsSimples';
 import { hojeDateOnly } from '../../legalParameters/models/hoje';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { AuditService } from './AuditService';
@@ -78,6 +79,8 @@ export interface FiscalProfileEmissaoStatus {
   completo: boolean;
   faltantes: string[];
   pendingExternalValidation: string[];
+  /** O que ainda não impede a emissão, mas vai impedir numa data conhecida. */
+  avisos: string[];
   /** [140] Situação perante o Simples na DPS: 1 não optante · 2 MEI (regime da EMPRESA) · 3 ME/EPP. */
   opSimpNac: 1 | 2 | 3;
 }
@@ -209,6 +212,7 @@ export function fiscalProfileEmissaoStatus(
     completo: faltantes.length === 0,
     faltantes,
     pendingExternalValidation: row.d1fConfirmado ? [] : [...D1F_FIELDS],
+    avisos: simplesSemIbsCbs(row, isMei) ? [AVISO_NFSE_SIMPLES_IBSCBS] : [],
     opSimpNac: isMei ? 2 : row.regimeTributario === 'SIMPLES' ? 3 : 1,
   };
 }
