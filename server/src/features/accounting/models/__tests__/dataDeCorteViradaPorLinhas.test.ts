@@ -70,11 +70,10 @@ describe('#7 IBS_CBS_REDUCAO_NBS_DESDE — o início da redução é o menor vig
   const servico = { cNBS: '123012100', finalidade: 'TERAPEUTICA' };
 
   it('semente real: 2026-12-31 avisa "só a partir de 2027-01-01"; 2027-01-01 aplica a redução (controle verde)', () => {
-    const l = [...seed, cbs('2027-01-01')];
-    const antes = cargaIbsCbsDoServico(servico, '2026-12-31', l);
+    const antes = cargaIbsCbsDoServico(servico, '2026-12-31', seed);
     expect(antes.cargaBp).toBeNull();
     expect(antes.avisos.join(' ')).toContain('só a partir de 2027-01-01');
-    expect(cargaIbsCbsDoServico(servico, '2027-01-01', l)).toMatchObject({ nbsSaude: true, reducaoBp: 6000, cargaBp: 352 });
+    expect(cargaIbsCbsDoServico(servico, '2027-01-01', seed)).toMatchObject({ nbsSaude: true, reducaoBp: 6000, cargaBp: 420 });
   });
 
   it('linhas da redução publicadas para 2028-01-01: 2027-06-01 avisa "só a partir de 2028-01-01"; 2028-01-01 aplica a redução', () => {
