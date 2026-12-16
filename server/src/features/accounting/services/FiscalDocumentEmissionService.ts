@@ -59,6 +59,7 @@ import { RECEITA_NAO_USO_CODE, A_RECEBER_CODE } from '../fixtures/ChartOfAccount
 import { expiryCompetence, parseExpiryMovementKey } from '../models/expiryKey';
 import { centsFromDb } from '../models/money';
 import { faltanteIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
+import { conferirRegimeHerdado } from '../models/regimeEmpresa';
 import { fatorReducaoIssBp, issAliquotaNaTransicaoBp } from '../models/issTransicao';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 import { findLc116, listaLc116De, type ListaLc116 } from '../models/lc116ListaNacional';
@@ -1068,7 +1069,7 @@ export class FiscalDocumentEmissionService {
       // emissor gratuito (Res. CGSN 140 art. 106 § 1º III); desde 01/01/2027 usa preferencialmente a NFF (art. 106-B,
       // red. Res. CGSN 190/2026). A NFS-e do MEI (opSimpNac=2) é a que o F-XP-4 → (b) liberou.
       if (fp.emissao.opSimpNac === 2) {
-        faltantes.push('perfil fiscal da unidade: regime MEI — NF-e/NFC-e fora do escopo (Res. CGSN 140 art. 106 § 1º III; art. 106-B NFF desde 2027)');
+        faltantes.push('perfil fiscal da unidade: regime MEI — NF-e/NFC-e fora do escopo (Res. CGSN 140 art. 106 § 1º III; art. 106-B NFF desde 2027)' + conferirRegimeHerdado('MEI', fp.emissao.regimeHerdado));
       }
       const campos: Array<[string, unknown]> = [
         ['codMun', fp.codMun], // C10/B12
@@ -1254,7 +1255,7 @@ export class FiscalDocumentEmissionService {
 
   /** NFS-e do Simples sem o grupo IBS/CBS com competência a partir da data do Ato Conjunto 7/2026. */
   private faltaIbsCbsSimples(fp: FiscalProfileView, cTribNac: string, dCompet: string): string | null {
-    return faltanteIbsCbsNfseSimples(fp, fp.emissao.regimeEmpresa, cTribNac, dCompet);
+    return faltanteIbsCbsNfseSimples(fp, fp.emissao.regimeEmpresa, cTribNac, dCompet, fp.emissao.regimeHerdado);
   }
 
   /** Faltantes dos códigos do pacote no perfil (13a): `pacoteCTribNac` sempre; `pacoteCNBS` com ibsCbsInformar (E0322). */

@@ -1,4 +1,4 @@
-import { AVISO_NFSE_SIMPLES_IBSCBS, AVISO_NFSE_SIMPLES_REGIME_INDEFINIDO, avisosIbsCbsNfseSimples, faltanteIbsCbsNfseSimples } from '../nfseIbsCbsSimples';
+import { AVISO_NFSE_SIMPLES_IBSCBS, AVISO_NFSE_SIMPLES_REGIME_INDEFINIDO, AVISO_NFSE_UNIDADE_AINDA_SIMPLES, avisosIbsCbsNfseSimples, faltanteIbsCbsNfseSimples } from '../nfseIbsCbsSimples';
 
 const simples = { regimeTributario: 'SIMPLES', ibsCbsInformar: false };
 
@@ -29,6 +29,19 @@ describe('NFS-e do Simples sem IBS/CBS (Ato Conjunto RFB/CGIBS 4/2026 art. 1º �
   // A1 (revisão rodada 1 do #1637): sem perfil da empresa no ano o regime é indeterminado — pode ser MEI; não recusa.
   it('regime da empresa indeterminado (null) fica fora da trava', () => {
     expect(faltanteIbsCbsNfseSimples(simples, null, '060101', '2027-06-01')).toBeNull();
+  });
+
+  it.each(['PRESUMIDO', 'REAL'] as const)('empresa já %s com a unidade ainda SIMPLES: sem a recusa do Simples, com aviso da unidade', (empresa) => {
+    for (const dCompet of ['2026-12-31', '2027-06-01']) expect(faltanteIbsCbsNfseSimples(simples, empresa, '060101', dCompet)).toBeNull();
+    expect(avisosIbsCbsNfseSimples(simples, empresa)).toEqual([AVISO_NFSE_UNIDADE_AINDA_SIMPLES]);
+    expect(avisosIbsCbsNfseSimples({ ...simples, regimeTributario: empresa }, empresa)).toEqual([]);
+  });
+
+  it('recusa com regime herdado manda conferir o cadastro (pode ter virado MEI); com perfil do ano, não', () => {
+    const herdado = { anoPerfil: 2026, anoEmissao: 2027 };
+    expect(faltanteIbsCbsNfseSimples(simples, 'SIMPLES', '060101', '2027-01-02', herdado)).toContain('cadastre o perfil da empresa de 2027');
+    expect(faltanteIbsCbsNfseSimples(simples, 'SIMPLES', '060101', '2027-01-02')).not.toContain('cadastre o perfil da empresa');
+    expect(faltanteIbsCbsNfseSimples(simples, 'SIMPLES', '060101', '2026-12-31', herdado)).toBeNull();
   });
 
   it('avisos: ME/EPP → códigos do contador; nunca teve perfil da empresa → pede o cadastro; MEI, grupo ligado e regime normal → nada', () => {

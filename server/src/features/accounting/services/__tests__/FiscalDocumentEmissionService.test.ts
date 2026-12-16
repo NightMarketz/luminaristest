@@ -668,15 +668,16 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
     expect(payload.infDPS.IBSCBS).toBeUndefined();
   });
 
-  it('MEI: NF-e/NFC-e seguem bloqueadas com o motivo (Res. CGSN 140 art. 106 § 1º III / art. 106-B)', async () => {
+  it.each([[null], [{ anoPerfil: 2026, anoEmissao: 2027 }]])('MEI: NF-e/NFC-e seguem bloqueadas com o motivo (Res. CGSN 140 art. 106 § 1º III / art. 106-B); regime herdado %j', async (regimeHerdado) => {
     const { service } = makeService({
-      fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', emissao: { completo: true, faltantes: [], pendingExternalValidation: [], opSimpNac: 2 } }),
+      fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', emissao: { completo: true, faltantes: [], pendingExternalValidation: [], regimeHerdado, opSimpNac: 2 } }),
       serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
       ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
     });
     const result = await service.preview(SCOPE, SALE_ID, 'NFCE');
     expect(result.ok).toBe(false);
     expect(result.faltantes.join(' ')).toMatch(/regime MEI — NF-e\/NFC-e fora do escopo/);
+    expect(result.faltantes.join(' ').includes('cadastre o perfil da empresa de 2027')).toBe(!!regimeHerdado);
   });
 
   // Ato Conjunto RFB/CGIBS 4/2026 art. 1º § 1º I, red. Ato 7/2026: conta o fato gerador, isto é, a competência da venda, não o dia da emissão.
@@ -705,19 +706,20 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
   });
 
   // A1 (revisão rodada 1 do #1637): empresa sem perfil nenhum (regime indeterminado) não é ME/EPP — sem recusa, só aviso no perfil.
-  it('Simples sem IBS/CBS em 2027-01-02 com o regime da empresa indeterminado (nunca teve perfil): não recusa; ME/EPP conhecido recusa', async () => {
+  it('Simples sem IBS/CBS em 2027-01-02: só a ME/EPP recusa; empresa sem perfil, MEI e PRESUMIDO/REAL com a unidade ainda SIMPLES não', async () => {
     jest.setSystemTime(new Date('2027-01-02T15:00:00Z'));
-    const emissaoDe = (regimeEmpresa: string | null) => ({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa, opSimpNac: 3 });
-    const preview = async (regimeEmpresa: string | null) => {
+    const emissaoDe = (regimeEmpresa: string | null, regimeHerdado: unknown) => ({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa, regimeHerdado, opSimpNac: 3 });
+    const preview = async (regimeEmpresa: string | null, regimeHerdado: unknown = null) => {
       const { service } = makeService({
-        fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, ibsCbsInformar: false, emissao: emissaoDe(regimeEmpresa) }),
+        fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, ibsCbsInformar: false, emissao: emissaoDe(regimeEmpresa, regimeHerdado) }),
         serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
         ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
       });
       return (await service.preview(SCOPE, SALE_ID, 'NFSE')).faltantes.filter((f) => f.startsWith('nfse_simples_sem_ibs_cbs'));
     };
-    expect(await preview(null)).toEqual([]);
-    expect(await preview('SIMPLES')).toHaveLength(1);
+    for (const fora of [null, 'MEI', 'PRESUMIDO', 'REAL']) expect(await preview(fora)).toEqual([]);
+    expect(await preview('SIMPLES')).toEqual([expect.not.stringContaining('veio do perfil')]);
+    expect(await preview('SIMPLES', { anoPerfil: 2026, anoEmissao: 2027 })).toEqual([expect.stringContaining('veio do perfil de 2026')]);
   });
 
   // IBS-CBS-2027 PR-1 (BRIEF item 3; F-IBS-10 a): cClassTrib do SERVIÇO no gIBSCBS, com fallback no do perfil.

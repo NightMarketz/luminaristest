@@ -6,8 +6,8 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
-import { regimeUnidadeEsperado } from '../models/regimeEmpresa';
-import type { RegimeEmpresa } from '../models/regimeEmpresa';
+import { avisoRegimeHerdado, conferirRegimeHerdado, regimeUnidadeEsperado } from '../models/regimeEmpresa';
+import type { RegimeEmpresa, RegimeHerdado } from '../models/regimeEmpresa';
 import { scopeToday } from '../models/dates';
 import { issAliquotaMaxBp } from '../models/issLimite';
 import { isLc116Codigo, listaLc116De } from '../models/lc116ListaNacional';
@@ -83,6 +83,8 @@ export interface FiscalProfileEmissaoStatus {
   avisos: string[];
   /** Regime vigente da EMPRESA (perfil do ano ou o anterior mais próximo); `null` = nenhum aplicável (indeterminado: pode ser MEI). */
   regimeEmpresa: RegimeEmpresa | null;
+  /** Preenchido quando `regimeEmpresa` veio de perfil de ano anterior; `null` com perfil do ano ou sem regime. */
+  regimeHerdado: RegimeHerdado | null;
   /** [140] Situação perante o Simples na DPS: 1 não optante · 2 MEI (regime da EMPRESA) · 3 ME/EPP. */
   opSimpNac: 1 | 2 | 3;
 }
@@ -174,6 +176,13 @@ export interface FiscalProfileView extends CostRegime {
   updatedAt: string;
 }
 
+/** Regime da empresa usado na emissão e, se não é do ano, de onde veio. */
+interface RegimeVigente {
+  regime: RegimeEmpresa | null;
+  herdado: RegimeHerdado | null;
+}
+const SEM_REGIME: RegimeVigente = { regime: null, herdado: null };
+
 /**
  * Função pura (BRIEF item 7): o que falta no perfil da UNIDADE para emitir NFS-e. Cada linha cita o leiaute
  * (Anexo I v1.01) / RN que a exige. Perfil de serviço e tomador são checados na emissão (item 14), não aqui.
@@ -181,9 +190,11 @@ export interface FiscalProfileView extends CostRegime {
 export function fiscalProfileEmissaoStatus(
   row: Pick<FiscalProfile, 'regimeTributario' | 'codMun' | 'ibsCbsInformar' | 'ibsCbsCst' | 'ibsCbsClassTrib' | 'pTotTribFedCent' | 'pTotTribEstCent' | 'pTotTribMunCent' | 'pTotTribSNCent' | 'd1fConfirmado' | 'regEspTrib' | 'issRetidoTomadorPj' | 'regApTribSN' | 'issAliquotaBp'>,
   regimeEmpresa: RegimeEmpresa | null = null,
+  regimeHerdado: RegimeHerdado | null = null,
 ): FiscalProfileEmissaoStatus {
   const faltantes: string[] = [];
   const isMei = regimeEmpresa === 'MEI';
+  const conferir = regimeEmpresa ? conferirRegimeHerdado(regimeEmpresa, regimeHerdado) : '';
   if (!row.codMun) faltantes.push('codMun'); // cLocEmi [112] 1-1
   if (isMei) {
     // F-XP-4 → (b) (dono, chat, 29/10/2026, D-2026-10-29-EMISSAO-SIMPLES-E-FINANCEIRO): a DPS do MEI sai com
@@ -192,14 +203,14 @@ export function fiscalProfileEmissaoStatus(
     // regApTribSN; E0600 sem alíquota; IBS/CBS não é destacado pelo MEI (Res. CGSN 140 art. 106 § 1º V, red. Res. CGSN
     // 190/2026). pTotTribSN é proibido (E0710): o totTrib sai como indTotTrib = 0 (Decreto 8.264/2014 art. 8º — a
     // informação é facultativa para o MEI).
-    if (row.regEspTrib !== 0) faltantes.push('regEspTrib — MEI exige regime especial "Nenhum" (0) (E0174)');
-    if (row.issRetidoTomadorPj) faltantes.push('issRetidoTomadorPj — MEI não tem retenção de ISS (E0583): desmarque no perfil');
-    if (row.ibsCbsInformar) faltantes.push('ibsCbsInformar — MEI não destaca IBS/CBS (Res. CGSN 140 art. 106 § 1º V)');
-    if (row.regApTribSN != null) faltantes.push('regApTribSN — MEI não informa o regime de apuração do SN (E0162): limpe no perfil');
-    if (row.issAliquotaBp != null) faltantes.push('issAliquotaBp — MEI não informa alíquota de ISS (E0600): limpe no perfil');
-    if (row.pTotTribSNCent != null) faltantes.push('pTotTribSNCent — MEI não informa pTotTribSN (E0710): limpe no perfil');
+    if (row.regEspTrib !== 0) faltantes.push('regEspTrib — MEI exige regime especial "Nenhum" (0) (E0174)' + conferir);
+    if (row.issRetidoTomadorPj) faltantes.push('issRetidoTomadorPj — MEI não tem retenção de ISS (E0583): desmarque no perfil' + conferir);
+    if (row.ibsCbsInformar) faltantes.push('ibsCbsInformar — MEI não destaca IBS/CBS (Res. CGSN 140 art. 106 § 1º V)' + conferir);
+    if (row.regApTribSN != null) faltantes.push('regApTribSN — MEI não informa o regime de apuração do SN (E0162): limpe no perfil' + conferir);
+    if (row.issAliquotaBp != null) faltantes.push('issAliquotaBp — MEI não informa alíquota de ISS (E0600): limpe no perfil' + conferir);
+    if (row.pTotTribSNCent != null) faltantes.push('pTotTribSNCent — MEI não informa pTotTribSN (E0710): limpe no perfil' + conferir);
   } else if (row.regimeTributario === 'SIMPLES') {
-    if (row.pTotTribSNCent == null) faltantes.push('pTotTribSNCent'); // totTrib [325] 1-1; ME/EPP => pTotTribSN (RN E0712)
+    if (row.pTotTribSNCent == null) faltantes.push('pTotTribSNCent' + conferir); // totTrib [325] 1-1; ME/EPP => pTotTribSN (RN E0712)
   } else {
     // totTrib [325] 1-1 e indTotTrib PROIBIDO para não-optante (RN E0713) => pTotTrib{Fed,Est,Mun}
     if (row.pTotTribFedCent == null) faltantes.push('pTotTribFedCent');
@@ -214,8 +225,9 @@ export function fiscalProfileEmissaoStatus(
     completo: faltantes.length === 0,
     faltantes,
     pendingExternalValidation: row.d1fConfirmado ? [] : [...D1F_FIELDS],
-    avisos: avisosIbsCbsNfseSimples(row, regimeEmpresa),
+    avisos: [...(regimeEmpresa && regimeHerdado ? [avisoRegimeHerdado(regimeEmpresa, regimeHerdado)] : []), ...avisosIbsCbsNfseSimples(row, regimeEmpresa)],
     regimeEmpresa,
+    regimeHerdado,
     opSimpNac: isMei ? 2 : row.regimeTributario === 'SIMPLES' ? 3 : 1,
   };
 }
@@ -254,14 +266,16 @@ export class FiscalProfileService {
   /**
    * Regime da empresa para a EMISSÃO: o do perfil mais recente até o ano corrente. Nada cria a linha do ano novo, e em 01/01 a
    * ausência dela apagaria o aviso e a trava de IBS/CBS da ME/EPP e faria o MEI sair com opSimpNac = 3. O regime herdado que
-   * contradiz o da unidade (empresa que mudou de regime na virada) não vale: `null`. A consistência do PUT segue pelo ano exato.
+   * contradiz o da unidade (empresa que mudou de regime na virada) não vale: `null`. Entre MEI e ME/EPP a unidade é SIMPLES nos dois e a
+   * mudança não se vê: `herdado` leva o aviso para conferir o cadastro. A consistência do PUT segue pelo ano exato.
    */
-  private async regimeEmpresaVigente(scope: AccountingScope, regimeUnidade: string, tx?: Prisma.TransactionClient): Promise<RegimeEmpresa | null> {
+  private async regimeEmpresaVigente(scope: AccountingScope, regimeUnidade: string, tx?: Prisma.TransactionClient): Promise<RegimeVigente> {
     const ano = Number(scopeToday(scope).slice(0, 4));
     const row = await this.companyRepo.findLatestUpToYear(scope, ano, tx);
-    if (!row) return null;
+    if (!row) return SEM_REGIME;
     const regime = row.regime as RegimeEmpresa;
-    return row.anoCalendario === ano || regimeUnidadeEsperado(regime) === regimeUnidade ? regime : null;
+    if (row.anoCalendario === ano) return { regime, herdado: null };
+    return regimeUnidadeEsperado(regime) === regimeUnidade ? { regime, herdado: { anoPerfil: row.anoCalendario, anoEmissao: ano } } : SEM_REGIME;
   }
 
   async get(scope: AccountingScope): Promise<FiscalProfileView | null> {
@@ -364,7 +378,7 @@ export class FiscalProfileService {
       if (fields.length === 0) return [];
       // gate do contador DEPOIS de saber que há o que gravar: kit sem campo nulo não vira parâmetro governado
       await assertNoActiveAccountant(this.assignmentRepo, scope, tx);
-      const { unitId: _unitId, d1fConfirmado, emissao: _emissao, updatedAt: _updatedAt, ...current } = this.toView(row, null);
+      const { unitId: _unitId, d1fConfirmado, emissao: _emissao, updatedAt: _updatedAt, ...current } = this.toView(row, SEM_REGIME);
       const payload = FiscalProfilePolicyPayloadSchema.parse({ ...current, ...patch });
       await applyDirectInTx(this.policyVersionRepo, scope, 'FISCAL_PROFILE', payload, tx, (policyVersionId) =>
         this.applyInTx(scope, payload, tx, policyVersionId, { d1fConfirmado }),
@@ -620,7 +634,7 @@ export class FiscalProfileService {
     }
   }
 
-  private toView(row: FiscalProfile, regimeEmpresa: RegimeEmpresa | null): FiscalProfileView {
+  private toView(row: FiscalProfile, vigente: RegimeVigente): FiscalProfileView {
     return {
       unitId: row.unitId,
       regimeTributario: row.regimeTributario,
@@ -701,7 +715,7 @@ export class FiscalProfileService {
       nfeCancelPrazoHoras: row.nfeCancelPrazoHoras,
       nfceCancelPrazoMinutos: row.nfceCancelPrazoMinutos,
       d1fConfirmado: row.d1fConfirmado,
-      emissao: fiscalProfileEmissaoStatus(row, regimeEmpresa),
+      emissao: fiscalProfileEmissaoStatus(row, vigente.regime, vigente.herdado),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
