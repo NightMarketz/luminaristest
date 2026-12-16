@@ -25,6 +25,16 @@ export const MARCOS_LEGAIS = [
   'INICIO_TRANSICAO_ISS',
   // Lei 9.250/1995 art. 6º-A § 3º I, incluído pela Lei 15.270/2025 (resultados apurados até o ano-calendário de 2025): 1º dia fora.
   'FIM_RESULTADO_TRANSICAO_LUCROS',
+  // LC 214/2025 art. 542 ("revogados a partir de 1º de janeiro de 2027"), efeitos pelo art. 544 III: 1º dia sem PIS/Cofins.
+  'FIM_PIS_COFINS',
+  // LC 214/2025 arts. 343, 346 e 348 § 1º (fatos geradores de 01/01 a 31/12/2026): o ano DESTA data é o ano-teste da CBS e do IBS.
+  'ANO_TESTE_IBS_CBS',
+  // Res. CGSN 190/2026 art. 8º XXI (revoga o art. 72 da Res. CGSN 140), efeitos pelo art. 9º II (red. Res. CGSN 196/2026): 1º ano sem DEFIS.
+  'FIM_DEFIS',
+  // Res. CGSN 140 art. 59 § 1º, red. Res. CGSN 191/2026 art. 1º, efeitos pelo art. 3º I (NFS-e nacional obrigatória à ME/EPP).
+  'INICIO_NFSE_NACIONAL_SIMPLES',
+  // Res. CGSN 140 art. 27 II, red. Res. CGSN 190/2026, efeitos pelo art. 9º II (red. Res. CGSN 196/2026): ISS de 2% também no mês seguinte.
+  'INICIO_CGSN190_MES_SEGUINTE',
 ] as const;
 export type MarcoLegal = (typeof MARCOS_LEGAIS)[number];
 
@@ -66,11 +76,19 @@ export const anoComecaNoOuDepoisDoMarco = (ano: number, dataMarco: string): bool
   return ano > anoMarco || (ano === anoMarco && dataMarco.slice(5) === '01-01');
 };
 
+/** Perfil/ano-calendário `ano` É o ano do marco (o ano-teste da CBS/IBS). */
+export const anoEhODoMarco = (ano: number, dataMarco: string): boolean => ano === anoDoMarco(dataMarco);
+
+/** A véspera do marco (`YYYY-MM-DD`): o último dia da regra anterior. */
+export function vesperaDoMarco(dataMarco: string): string {
+  return new Date(Date.parse(`${dataMarco}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
 /**
  * O ano é comparado como NÚMERO: a comparação de texto (`"${ano}-12-31" < marco`) ordena 20250 antes de 2026 ('0' < '2' na 5ª
  * posição) e 999 depois de 2026 ('9' > '2'), o que deixava passar o ano de 5+ dígitos que o teto `<= 2025` da main recusava.
  */
-function anoDoMarco(dataMarco: string): number {
+export function anoDoMarco(dataMarco: string): number {
   return Number(dataMarco.slice(0, 4));
 }
 
