@@ -571,6 +571,30 @@ describe('FiscalDocumentEmissionService.emitPackageExpiry (BE-INCR-PACOTE-VALIDA
     expect(repo.createSent).not.toHaveBeenCalled();
   });
 
+  // A competência do vencido é expiresOn + 1: é ela, e não o dia em que o job roda, que liga a exigência de IBS/CBS.
+  it.each([
+    ['expiry:bal-1:2026-12-30', '2026-12-31'],
+    ['expiry:bal-1:2026-12-31', null],
+  ])('Simples sem IBS/CBS, saldo %s processado em 05/01/2027 → competência emitida %s', async (key, dCompet) => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(new Date('2027-01-05T15:00:00Z'));
+    try {
+      const { service, repo } = makeService({
+        fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, pacoteFatoGerador: 'CONSUMO', pacoteCTribNac: '060101', pacoteCNBS: null }),
+        ledgerPostings: anchorPostings,
+        anchorSourceType: 'sale.package.expired',
+      });
+      if (dCompet) {
+        expect(await service.emitPackageExpiry(SCOPE, key)).toBe('emitted');
+        expect((repo.createSent as jest.Mock).mock.calls[0][1]).toMatchObject({ dCompet });
+      } else {
+        await expect(service.emitPackageExpiry(SCOPE, key)).rejects.toThrow(/nfse_simples_sem_ibs_cbs/);
+        expect(repo.createSent).not.toHaveBeenCalled();
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('L2 (dono 03/10): o reenvio de nota de vencido remonta pelo vencimento, não pela venda de origem', async () => {
     const { service } = makeService({ fiscalProfile: consumo(), ledgerPostings: anchorPostings, anchorSourceType: 'sale.package.expired' });
     const r = await service.reassembleGroupForReenvio(SCOPE, 'sale-origem', 'NFSE', '060101', 'homologacao', KEY);
@@ -655,12 +679,18 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
     expect(result.faltantes.join(' ')).toMatch(/regime MEI — NF-e\/NFC-e fora do escopo/);
   });
 
-  // Ato Conjunto RFB/CGIBS 4/2026 art. 1º § 1º I, red. Ato 7/2026: a virada é a meia-noite de São Paulo, pela data de emissão.
+  // Ato Conjunto RFB/CGIBS 4/2026 art. 1º § 1º I, red. Ato 7/2026: conta o fato gerador, isto é, a competência da venda, não o dia da emissão.
   it.each([
-    ['2027-01-01T02:59:00Z', false], // 31/12 23:59 em São Paulo
-    ['2027-01-01T03:00:00Z', true],
-  ])('Simples sem IBS/CBS em %s — recusa = %s', async (agora, recusa) => {
+    ['2026-12-31', '2026-12-31T15:00:00Z', false],
+    ['2026-12-31', '2027-01-05T15:00:00Z', false], // serviço de dezembro com nota em janeiro
+    ['2027-01-01', '2027-01-05T15:00:00Z', true],
+  ])('Simples sem IBS/CBS: venda de %s emitida em %s — recusa = %s (prévia e reenvio)', async (date, agora, recusa) => {
     jest.setSystemTime(new Date(agora));
+    const base = findDataById.getMockImplementation()!;
+    findDataById.mockImplementation(async (id: string) => {
+      const row = await base(id);
+      return id === SALE_ID ? { ...row, data: { ...row.data, date } } : row;
+    });
     const { service } = makeService({
       fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', pTotTribSNCent: 600, ibsCbsInformar: false }),
       serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
@@ -669,10 +699,13 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
     const r = await service.preview(SCOPE, SALE_ID, 'NFSE');
     expect(r.ok).toBe(!recusa);
     expect(r.faltantes.filter((f) => f.startsWith('nfse_simples_sem_ibs_cbs'))).toHaveLength(recusa ? 1 : 0);
+    const reenvio = service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID);
+    if (recusa) await expect(reenvio).rejects.toMatchObject({ details: { faltantes: [expect.stringMatching(/^nfse_simples_sem_ibs_cbs/)] } });
+    else expect((await reenvio).payload.infDPS.dCompet).toBe('2026-12-31');
   });
 
-  // A1 (revisão rodada 1 do #1637): perfil da empresa do ano ausente (regime indeterminado) não é ME/EPP — sem recusa.
-  it('Simples sem IBS/CBS em 2027-01-02 com o regime da empresa indeterminado (sem perfil do ano): não recusa; ME/EPP conhecido recusa', async () => {
+  // A1 (revisão rodada 1 do #1637): empresa sem perfil nenhum (regime indeterminado) não é ME/EPP — sem recusa, só aviso no perfil.
+  it('Simples sem IBS/CBS em 2027-01-02 com o regime da empresa indeterminado (nunca teve perfil): não recusa; ME/EPP conhecido recusa', async () => {
     jest.setSystemTime(new Date('2027-01-02T15:00:00Z'));
     const emissaoDe = (regimeEmpresa: string | null) => ({ completo: true, faltantes: [], pendingExternalValidation: [], avisos: [], regimeEmpresa, opSimpNac: 3 });
     const preview = async (regimeEmpresa: string | null) => {
@@ -1074,11 +1107,13 @@ describe('FiscalDocumentEmissionService — pAliq na transição ISS → IBS (IS
     });
     findRowsByFieldValue.mockResolvedValue([{ data: linha }]);
   }
+  // Competência de 2027 em diante: a NFS-e do Simples sem IBS/CBS é recusada, então estes perfis informam o grupo.
+  const COM_IBSCBS = { ibsCbsInformar: true, ibsCbsCst: '000', ibsCbsClassTrib: '000001' };
   async function pAliqEm(date: string, perfil: Record<string, unknown>, opts: { pacote?: boolean } = {}): Promise<string | undefined> {
     vendaEm(date, opts.pacote ? { packageId: 'pkg-1', type: 'Package', quantity: 1, unitPrice: 200 } : undefined);
     const { service } = makeService({
       fiscalProfile: baseFiscalProfileView({ pTotTribSNCent: 400, ...perfil }),
-      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: '126021000', cIndOp: '030101', cLocPrestacao: null } },
       ledgerPostings: opts.pacote ? [{ accountId: 'acc-1.1.2.01', debitCents: 20000n, creditCents: 0n }] : [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
       ...(opts.pacote ? { anchorSourceType: 'sale.package.sold' } : {}),
     });
@@ -1111,16 +1146,16 @@ describe('FiscalDocumentEmissionService — pAliq na transição ISS → IBS (IS
   it('item 8 (dono, 06/11: "Aplica o fator"): Simples com ISS fora do DAS (regApTribSN 2/3) — pAliq é a alíquota municipal e leva o fator', async () => {
     // O ramo regApTribSN 1 com retenção (E0621/E0628: % do Anexo, sem fator) é recusado antes da montagem (F-DFE-14) e
     // não chega à prévia; ele fica na condição `isSimples && regApTribSN === 1` do código.
-    expect(await pAliqEm('2028-12-31', { regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300 })).toBe('3.00');
-    expect(await pAliqEm('2029-01-15', { regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300 })).toBe('2.70');
-    expect(await pAliqEm('2032-12-31', { regimeTributario: 'SIMPLES', regApTribSN: 3, issAliquotaBp: 300 })).toBe('1.80');
+    expect(await pAliqEm('2028-12-31', { regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300, ...COM_IBSCBS })).toBe('3.00');
+    expect(await pAliqEm('2029-01-15', { regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300, ...COM_IBSCBS })).toBe('2.70');
+    expect(await pAliqEm('2032-12-31', { regimeTributario: 'SIMPLES', regApTribSN: 3, issAliquotaBp: 300, ...COM_IBSCBS })).toBe('1.80');
   });
 
   it('item 8 / A3: Simples com ISS fora do DAS em 2033 ⇒ prévia bloqueada com o IssExtintoError nomeado (achado 2 da revisão)', async () => {
     vendaEm('2033-01-10');
     const { service } = makeService({
-      fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300 }),
-      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+      fiscalProfile: baseFiscalProfileView({ regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300, ...COM_IBSCBS }),
+      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: '126021000', cIndOp: '030101', cLocPrestacao: null } },
       ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
     });
     const r = await service.preview(SCOPE, SALE_ID, 'NFSE');

@@ -12,7 +12,7 @@ import { scopeToday } from '../models/dates';
 import { issAliquotaMaxBp } from '../models/issLimite';
 import { isLc116Codigo, listaLc116De } from '../models/lc116ListaNacional';
 import { exigirIssNaoExtinto } from '../models/issTransicao';
-import { AVISO_NFSE_SIMPLES_IBSCBS, simplesSemIbsCbs } from '../models/nfseIbsCbsSimples';
+import { avisosIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
 import { hojeDateOnly } from '../../legalParameters/models/hoje';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { AuditService } from './AuditService';
@@ -81,7 +81,7 @@ export interface FiscalProfileEmissaoStatus {
   pendingExternalValidation: string[];
   /** O que ainda não impede a emissão, mas vai impedir numa data conhecida. */
   avisos: string[];
-  /** Regime da EMPRESA no ano corrente; `null` = sem perfil da empresa naquele ano (indeterminado: pode ser MEI). */
+  /** Regime vigente da EMPRESA (perfil do ano ou o anterior mais próximo); `null` = nenhum aplicável (indeterminado: pode ser MEI). */
   regimeEmpresa: RegimeEmpresa | null;
   /** [140] Situação perante o Simples na DPS: 1 não optante · 2 MEI (regime da EMPRESA) · 3 ME/EPP. */
   opSimpNac: 1 | 2 | 3;
@@ -214,7 +214,7 @@ export function fiscalProfileEmissaoStatus(
     completo: faltantes.length === 0,
     faltantes,
     pendingExternalValidation: row.d1fConfirmado ? [] : [...D1F_FIELDS],
-    avisos: simplesSemIbsCbs(row, regimeEmpresa) ? [AVISO_NFSE_SIMPLES_IBSCBS] : [],
+    avisos: avisosIbsCbsNfseSimples(row, regimeEmpresa),
     regimeEmpresa,
     opSimpNac: isMei ? 2 : row.regimeTributario === 'SIMPLES' ? 3 : 1,
   };
@@ -251,10 +251,23 @@ export class FiscalProfileService {
     return (row?.regime as RegimeEmpresa | undefined) ?? null;
   }
 
+  /**
+   * Regime da empresa para a EMISSÃO: o do perfil mais recente até o ano corrente. Nada cria a linha do ano novo, e em 01/01 a
+   * ausência dela apagaria o aviso e a trava de IBS/CBS da ME/EPP e faria o MEI sair com opSimpNac = 3. O regime herdado que
+   * contradiz o da unidade (empresa que mudou de regime na virada) não vale: `null`. A consistência do PUT segue pelo ano exato.
+   */
+  private async regimeEmpresaVigente(scope: AccountingScope, regimeUnidade: string, tx?: Prisma.TransactionClient): Promise<RegimeEmpresa | null> {
+    const ano = Number(scopeToday(scope).slice(0, 4));
+    const row = await this.companyRepo.findLatestUpToYear(scope, ano, tx);
+    if (!row) return null;
+    const regime = row.regime as RegimeEmpresa;
+    return row.anoCalendario === ano || regimeUnidadeEsperado(regime) === regimeUnidade ? regime : null;
+  }
+
   async get(scope: AccountingScope): Promise<FiscalProfileView | null> {
     if (!this.policy.canReadFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para ler o perfil fiscal.');
     const row = await this.repo.findByScope(scope);
-    return row ? this.toView(row, await this.regimeEmpresaHoje(scope)) : null;
+    return row ? this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario)) : null;
   }
 
   /** F-X6-6 (a): sem perfil o import/preview NÃO inventa default — 400 nomeado. */
@@ -271,7 +284,7 @@ export class FiscalProfileService {
         'fiscal_profile_regime_incoerente: o perfil fiscal da unidade está em PRESUMIDO com pisCofinsRegime=NAO_CUMULATIVO — o Presumido é cumulativo (IN RFB 2.121/2022 art. 122) e não credita PIS/COFINS na compra. Corrija com PUT /api/accounting/fiscal-profile (pisCofinsRegime=CUMULATIVO).',
       );
     }
-    return this.toView(row, await this.regimeEmpresaHoje(scope));
+    return this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario));
   }
 
   async upsert(scope: AccountingScope, input: UpsertFiscalProfileInput): Promise<FiscalProfileView> {
@@ -362,13 +375,13 @@ export class FiscalProfileService {
 
   /**
    * Asserções do perfil (contas do escopo + regime da empresa), só leitura. A proposta usa sem `tx` (item 7.3, erro
-   * rápido para o dono); `applyInTx` reusa dentro da tx. Devolve o regime da empresa no ano corrente.
+   * rápido para o dono); `applyInTx` reusa dentro da tx.
    */
   async validate(
     scope: AccountingScope,
     input: FiscalProfilePolicyPayload,
     tx?: Prisma.TransactionClient,
-  ): Promise<RegimeEmpresa | null> {
+  ): Promise<void> {
     await this.assertParametrosLegais(input);
     if (input.icmsRecuperavelAccountId) await this.assertAssetAccount(scope, input.icmsRecuperavelAccountId, 'ICMS a recuperar', tx);
     if (input.pisCofinsRecuperavelAccountId) await this.assertAssetAccount(scope, input.pisCofinsRecuperavelAccountId, 'PIS/COFINS a recuperar', tx);
@@ -425,7 +438,6 @@ export class FiscalProfileService {
         `regime_divergente_da_empresa: a empresa está em ${regimeEmpresa} no ano corrente — a unidade deve ser ${regimeUnidadeEsperado(regimeEmpresa)}, não ${input.regimeTributario}.`,
       );
     }
-    return regimeEmpresa;
   }
 
   /**
@@ -465,7 +477,7 @@ export class FiscalProfileService {
     /** BE-INCR-KIT-SETOR PR-2: o kit preenche contas sem o operador ver os defaults D1f, então não os confirma. */
     opts: { d1fConfirmado?: boolean } = {},
   ): Promise<FiscalProfileView> {
-    const regimeEmpresa = await this.validate(scope, input, tx);
+    await this.validate(scope, input, tx);
     const { ibsCbsInformar, ...rest } = input;
     const data = {
       ...rest,
@@ -548,7 +560,7 @@ export class FiscalProfileService {
         policyVersionId, // GOV-CONTADOR (item 14): a versão que aplicou esta escrita
       },
     });
-    return this.toView(row, regimeEmpresa);
+    return this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario, tx));
   }
 
   private async assertAssetAccount(scope: AccountingScope, id: string, label: string, tx?: Prisma.TransactionClient): Promise<void> {

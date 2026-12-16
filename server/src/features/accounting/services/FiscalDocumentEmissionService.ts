@@ -811,6 +811,7 @@ export class FiscalDocumentEmissionService {
       faltantes.push(...fiscalProfile.emissao.faltantes.map((f) => `perfil fiscal da unidade: falta '${f}'`));
     }
 
+    const dCompet = typeof saleData.date === 'string' ? saleData.date.slice(0, 10) : '';
     let anchorSourceType: 'sale.finalized' | 'sale.package.sold' = 'sale.finalized';
     if (saleInfo?.kind === 'Package') {
       if (fiscalProfile?.pacoteFatoGerador !== 'VENDA') {
@@ -818,7 +819,7 @@ export class FiscalDocumentEmissionService {
       } else {
         // BE-INCR-PACOTE-VALIDADE 13a (F-PV-9b a, confirmado na 2ª rodada de 02/10): o cTribNac do pacote vem
         // do perfil fiscal da unidade (`pacoteCTribNac`, do contador). Sem ele, a recusa continua — nomeada.
-        faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, scope));
+        faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, dCompet));
         pacoteVenda = true;
         anchorSourceType = 'sale.package.sold';
       }
@@ -839,7 +840,7 @@ export class FiscalDocumentEmissionService {
         if (fiscalProfile?.ibsCbsInformar && !profile.cNBS) {
           faltantes.push(`serviço '${line.serviceRef}': falta cNBS (obrigatório com ibsCbsInformar, E0322)`);
         }
-        const faltaIbsCbs = fiscalProfile && this.faltaIbsCbsSimples(fiscalProfile, profile.cTribNac, scope);
+        const faltaIbsCbs = fiscalProfile && this.faltaIbsCbsSimples(fiscalProfile, profile.cTribNac, dCompet);
         if (faltaIbsCbs) semIbsCbs.add(faltaIbsCbs);
         if (!findLc116(profile.cTribNac, lc116)) {
           faltantes.push(`serviço '${line.serviceRef}': cTribNac '${profile.cTribNac}' não consta da lista nacional (LC 116)`);
@@ -885,7 +886,6 @@ export class FiscalDocumentEmissionService {
     const liveDocs = validSale && !reenvio ? await this.repo.findLiveBySale(scope, saleId, kind) : [];
 
     // (vii) emissaoForaDoMes = BLOQUEAR e competência cruzou o mês.
-    const dCompet = typeof saleData.date === 'string' ? saleData.date.slice(0, 10) : '';
     const today = scopeToday(scope);
     const competenciaCruzouMes = Boolean(dCompet) && dCompet.slice(0, 7) !== today.slice(0, 7);
     if (fiscalProfile?.emissaoForaDoMes === 'BLOQUEAR' && competenciaCruzouMes) {
@@ -1252,15 +1252,15 @@ export class FiscalDocumentEmissionService {
     };
   }
 
-  /** NFS-e do Simples sem o grupo IBS/CBS depois da data do Ato Conjunto 7/2026 (hoje = data da emissão no fuso da unidade). */
-  private faltaIbsCbsSimples(fp: FiscalProfileView, cTribNac: string, scope: AccountingScope): string | null {
-    return faltanteIbsCbsNfseSimples(fp, fp.emissao.regimeEmpresa, cTribNac, scopeToday(scope));
+  /** NFS-e do Simples sem o grupo IBS/CBS com competência a partir da data do Ato Conjunto 7/2026. */
+  private faltaIbsCbsSimples(fp: FiscalProfileView, cTribNac: string, dCompet: string): string | null {
+    return faltanteIbsCbsNfseSimples(fp, fp.emissao.regimeEmpresa, cTribNac, dCompet);
   }
 
   /** Faltantes dos códigos do pacote no perfil (13a): `pacoteCTribNac` sempre; `pacoteCNBS` com ibsCbsInformar (E0322). */
-  private pacoteCodigoFaltantes(fp: FiscalProfileView, lc116: ListaLc116, scope: AccountingScope): string[] {
+  private pacoteCodigoFaltantes(fp: FiscalProfileView, lc116: ListaLc116, dCompet: string): string[] {
     const faltantes: string[] = [];
-    const faltaIbsCbs = this.faltaIbsCbsSimples(fp, fp.pacoteCTribNac ?? '', scope);
+    const faltaIbsCbs = this.faltaIbsCbsSimples(fp, fp.pacoteCTribNac ?? '', dCompet);
     if (faltaIbsCbs) faltantes.push(faltaIbsCbs);
     if (!fp.pacoteCTribNac) {
       faltantes.push("perfil fiscal da unidade: falta 'pacoteCTribNac' (cTribNac do pacote — do contador)");
@@ -1296,6 +1296,7 @@ export class FiscalDocumentEmissionService {
   }> {
     const parsed = parseExpiryMovementKey(movementKey);
     if (!parsed) throw new Error(`assembleExpiry: chave de vencimento inválida '${movementKey}'.`);
+    const dCompet = expiryCompetence(parsed.expiresOn);
     const faltantes: string[] = [];
     const lc116 = await this.lc116(scope);
 
@@ -1306,7 +1307,7 @@ export class FiscalDocumentEmissionService {
       if (!fiscalProfile.emissao.completo) {
         faltantes.push(...fiscalProfile.emissao.faltantes.map((f) => `perfil fiscal da unidade: falta '${f}'`));
       }
-      faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, scope));
+      faltantes.push(...this.pacoteCodigoFaltantes(fiscalProfile, lc116, dCompet));
     }
 
     const context = await getFactory().getPackageBalanceService().getExpiryContext(scope, movementKey);
@@ -1331,7 +1332,6 @@ export class FiscalDocumentEmissionService {
       );
     }
 
-    const dCompet = expiryCompetence(parsed.expiresOn);
     const today = scopeToday(scope);
     if (fiscalProfile?.emissaoForaDoMes === 'BLOQUEAR' && dCompet.slice(0, 7) !== today.slice(0, 7)) {
       faltantes.push(`competência ${dCompet} fora do mês corrente (${today.slice(0, 7)}) e emissaoForaDoMes=BLOQUEAR`);

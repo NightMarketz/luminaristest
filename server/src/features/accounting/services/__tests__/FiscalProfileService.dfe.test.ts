@@ -60,6 +60,7 @@ function build(opts: { existing?: FiscalProfile | null; canManage?: boolean; reg
   // X13 PR-2: perfil da EMPRESA no ano corrente (itens 15/17) — `null` = sem perfil da empresa.
   const companyRepo = {
     findByYear: jest.fn(async () => (opts.regimeEmpresa ? { regime: opts.regimeEmpresa } : null)),
+    findLatestUpToYear: jest.fn(async (_s: unknown, ano: number) => (opts.regimeEmpresa ? { regime: opts.regimeEmpresa, anoCalendario: ano } : null)),
   } as unknown as ICompanyFiscalProfileRepository;
   // GOV-CONTADOR política versionada: sem contador ativo (F-GOV-4 a) — o PUT aplica e grava a versão APPLIED.
   const assignmentRepo = { findActive: jest.fn(async () => null) } as unknown as IAccountantAssignmentRepository;
@@ -95,11 +96,10 @@ describe('fiscalProfileEmissaoStatus (BRIEF item 7 — função pura)', () => {
     expect(fiscalProfileEmissaoStatus(rowFrom({ ...simples, ibsCbsInformar: false }), 'MEI').avisos).toEqual([]);
   });
 
-  // A1 (revisão rodada 1 do #1637): regime da empresa indeterminado (sem perfil do ano) não é ME/EPP — sem aviso.
-  it('regime da empresa indeterminado (null) não gera o aviso de IBS/CBS; ME/EPP conhecido gera', () => {
+  it('empresa que nunca teve perfil (null): o aviso pede o cadastro, sem presumir ME/EPP; ME/EPP conhecido recebe o dos códigos', () => {
     const simples = rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false });
-    expect(fiscalProfileEmissaoStatus(simples, null).avisos).toEqual([]);
-    expect(fiscalProfileEmissaoStatus(simples, 'SIMPLES').avisos).toEqual([expect.stringContaining('01/01/2027')]);
+    expect(fiscalProfileEmissaoStatus(simples, null).avisos).toEqual([expect.stringContaining('Cadastre o perfil fiscal da empresa')]);
+    expect(fiscalProfileEmissaoStatus(simples, 'SIMPLES').avisos).toEqual([expect.stringContaining('Peça ao contador')]);
   });
 
   it('completo quando tudo que a DPS exige está lá; pendingExternalValidation esvazia com d1fConfirmado', () => {
@@ -128,18 +128,22 @@ describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
     expect(v?.emissao.pendingExternalValidation).toHaveLength(14);
   });
 
-  // A1 (revisão rodada 1 do #1637): MEI com perfil da empresa só em 2026; em 2027-01-02 o ano novo ainda não existe.
-  // A ausência do perfil do ano não é ME/EPP: sem aviso de IBS/CBS (a trava da emissão usa o mesmo dado).
+  // Revisão rodada 2 do #1637 (A4): nada cria o perfil da empresa de 2027; na virada vale o de 2026, se não contradiz a unidade.
   it.each([
-    '2026-12-20T15:00:00Z',
-    '2027-01-02T15:00:00Z',
-  ])('GET de perfil SIMPLES sem IBS/CBS, empresa MEI só em 2026, relógio %s: sem aviso', async (agora) => {
+    ['SIMPLES', 'SIMPLES', '2026-12-20T15:00:00Z', 'SIMPLES', 3, 'Peça ao contador'],
+    ['SIMPLES', 'SIMPLES', '2027-01-02T15:00:00Z', 'SIMPLES', 3, 'Peça ao contador'],
+    ['MEI', 'SIMPLES', '2026-12-20T15:00:00Z', 'MEI', 2, null],
+    ['MEI', 'SIMPLES', '2027-01-02T15:00:00Z', 'MEI', 2, null],
+    ['PRESUMIDO', 'SIMPLES', '2027-01-02T15:00:00Z', null, 3, 'Cadastre o perfil fiscal da empresa'],
+    ['MEI', 'PRESUMIDO', '2027-01-02T15:00:00Z', null, 1, null],
+  ])('empresa %s só com perfil de 2026, unidade %s, relógio %s → regime %s, opSimpNac %s', async (empresa, unidade, agora, regime, opSimpNac, aviso) => {
     jest.useFakeTimers({ now: new Date(agora), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
     try {
-      const { svc, companyRepo } = build({ existing: rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false }) });
-      (companyRepo.findByYear as jest.Mock).mockImplementation(async (_s: unknown, ano: number) => (ano === 2026 ? { regime: 'MEI' } : null));
+      const { svc, companyRepo } = build({ existing: rowFrom({ regimeTributario: unidade, codMun: '3550308', ibsCbsInformar: false }) });
+      (companyRepo.findLatestUpToYear as jest.Mock).mockImplementation(async (_s: unknown, ano: number) => (ano >= 2026 ? { regime: empresa, anoCalendario: 2026 } : null));
       const v = await svc.get(scope);
-      expect(v?.emissao.avisos).toEqual([]);
+      expect(v?.emissao).toMatchObject({ regimeEmpresa: regime, opSimpNac });
+      expect(v?.emissao.avisos).toEqual(aviso ? [expect.stringContaining(aviso)] : []);
     } finally {
       jest.useRealTimers();
     }

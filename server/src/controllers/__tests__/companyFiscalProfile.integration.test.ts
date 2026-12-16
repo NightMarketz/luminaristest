@@ -4,6 +4,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
+import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
 const app = makeApp();
@@ -196,5 +197,23 @@ describe('X13 PR-1 — perfil fiscal da empresa, signatários e obrigações', (
       expect((await put(ano, { regime, inativa: true })).status).toBe(200);
       expect(await dctfweb(ano)).toMatchObject({ status: 'CONDICIONAL', faltantes: [] });
     }
+  });
+
+  it('findLatestUpToYear: perfil mais recente até o ano; ignora ano futuro, linha apagada e outro dono', async () => {
+    const tenant = await prisma.user.create({ data: { name: 'x13c', username: 'x13-ultimo', email: 'x13c@test.local', password: 'x', role: 'USER' } });
+    const repo = new CompanyFiscalProfileRepository(prisma);
+    const ultimo = async (ano: number) =>
+      (await repo.findLatestUpToYear({ ownerUserId: tenant.id, actorUserId: tenant.id, unitId: UNIT }, ano))?.anoCalendario ?? null;
+    expect(await ultimo(2027)).toBeNull(); // há perfis do `dono` até 2027; nenhum é deste usuário
+    await prisma.companyFiscalProfile.createMany({
+      data: [
+        { userId: tenant.id, anoCalendario: 2025, regime: 'MEI' },
+        { userId: tenant.id, anoCalendario: 2026, regime: 'SIMPLES', deletedAt: new Date('2026-06-01T00:00:00Z') },
+        { userId: tenant.id, anoCalendario: 2028, regime: 'REAL' },
+      ],
+    });
+    expect(await ultimo(2024)).toBeNull();
+    expect(await ultimo(2027)).toBe(2025);
+    expect(await ultimo(2028)).toBe(2028);
   });
 });
