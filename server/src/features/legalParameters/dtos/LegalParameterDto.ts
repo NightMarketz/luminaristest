@@ -84,6 +84,31 @@ export const VigenteLegalParameterQuerySchema = z
   .strict();
 export type VigenteLegalParameterQuery = z.infer<typeof VigenteLegalParameterQuerySchema>;
 
+/** F3-2 (§R3) — quantas linhas o 409 lista; `total` diz quantas havia. */
+export const MAX_DEPENDENTES_LISTADOS = 50;
+
+/** F3-2 (§R3) — linha publicada que a escrita recusada deixaria fora do formato. */
+export const DependentLegalRowSchema = z
+  .object({
+    id: z.string().min(1),
+    tabela: z.string().min(1),
+    chave: z.string().min(1),
+    discriminador: z.string().nullable(),
+    erro: z.string().min(1), // a mensagem do checkAgainst, no envelope "<T>/<chave>: <erro>."
+  })
+  .strict();
+export type DependentLegalRow = z.infer<typeof DependentLegalRowSchema>;
+
+/** F3-2 (§R3) — corpo do 409 de `publish` e `revoke` quando outra linha depende da alterada. */
+export const LegalParameterDependentsConflictSchema = z
+  .object({
+    code: z.literal('PARAMETRO_LEGAL_COM_DEPENDENTE'),
+    message: z.string(),
+    dependentes: z.array(DependentLegalRowSchema).min(1).max(MAX_DEPENDENTES_LISTADOS),
+    total: z.number().int().min(1),
+  })
+  .strict();
+
 /**
  * GET /api/legal-parameters/tabelas (F-F3-1 a) — o catálogo, lido do registro de formato. `tipoValor` segue o formulário
  * do front (`int | texto | json`); `misto` = a tabela escolhe o valor por chave ou discriminador (F-F3-9).

@@ -73,6 +73,8 @@ export interface LegalParameterFormatRegistry {
   has(table: string): boolean;
   /** As tabelas que a checagem entre tabelas de `table` lê (vazio quando não há). */
   requiredTables(table: string): readonly string[];
+  /** F3-2 item 15 — o inverso: as tabelas cujo `requires` inclui `table`, na ordem da composição. */
+  dependentsOf(table: string): readonly string[];
   /** `null` = no formato. Sem `deps` (ou sem `vigenteDesde`), a checagem entre tabelas não roda. */
   formatError(l: LinhaParaFormato, deps?: CrossTableRows): string | null;
   /** F-F3-6 (a) — `null` quando a linha não precisa de fim ou o traz. */
@@ -143,10 +145,13 @@ export function createFormatRegistry(registrations: readonly LegalParameterForma
     value: typeof r.value === 'function' ? 'mixed' : r.value,
   }));
 
+  const dependentes = new Map(registrations.map((r) => [r.table, registrations.filter((d) => d.requires?.includes(r.table)).map((d) => d.table)]));
+
   return {
     tables: () => tabelas,
     has: (t) => porTabela.has(t),
     requiredTables: (t) => porTabela.get(t)?.requires ?? [],
+    dependentsOf: (t) => dependentes.get(t) ?? [],
     formatError(l, deps) {
       const r = porTabela.get(l.tabela);
       if (!r) return `${l.tabela}: tabela sem formato registrado.`;

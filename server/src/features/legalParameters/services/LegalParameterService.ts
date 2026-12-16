@@ -1,11 +1,13 @@
 import type { LegalParameter } from 'generated/prisma';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, LinhaLegalComDependenteError, NotFoundError, ValidationError } from '../../../lib/errors';
 import type { AuditService } from '../../accounting/services/AuditService';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import type { ILegalParameterRepository } from '../repositories/ILegalParameterRepository';
 import type { ILegalParameterRecalcJobRepository } from '../repositories/ILegalParameterRecalcJobRepository';
 import type { ILegalParameterPolicy, LegalParameterActor } from '../policies/ILegalParameterPolicy';
+import { MAX_DEPENDENTES_LISTADOS } from '../dtos/LegalParameterDto';
 import type {
+  DependentLegalRow,
   LegalParameterTableView,
   LegalParameterView,
   ListRecalcJobsQuery,
@@ -30,6 +32,8 @@ export const PLATFORM_AUDIT_SCOPE: AccountingScope = {
   baseCurrencyCode: 'BRL',
   timeZone: 'America/Sao_Paulo',
 };
+
+type Tx = Parameters<ILegalParameterRepository['markRevoked']>[3];
 
 /** As linhas lidas das tabelas requeridas, como o registro as pede (BE-INCR-PAIS-NA-BORDA-F3 item 7). */
 function linhasDe(rows: readonly LegalParameter[]): CrossTableRows {
@@ -65,6 +69,9 @@ const TIPO_VALOR: Record<LegalParameterTableInfo['value'], LegalParameterTableVi
 
 const mesmaLinhaLogica = (a: Pick<LegalParameter, 'tabela' | 'chave' | 'discriminador'>, b: Pick<LegalParameter, 'tabela' | 'chave' | 'discriminador'>) =>
   a.tabela === b.tabela && a.chave === b.chave && a.discriminador === b.discriminador;
+
+const vigenciasCruzam = (a: Pick<LegalParameter, 'vigenteDesde' | 'vigenteAte'>, b: Pick<LegalParameter, 'vigenteDesde' | 'vigenteAte'>) =>
+  (a.vigenteAte === null || b.vigenteDesde <= a.vigenteAte) && (b.vigenteAte === null || a.vigenteDesde <= b.vigenteAte);
 
 function parseValorJson(r: LegalParameter): unknown {
   if (r.valorJson === null) return null;
@@ -128,7 +135,7 @@ export class LegalParameterService {
   ) {}
 
   /** Linha fora do formato (inclusive a checagem entre tabelas, com as linhas de `deps`) ⇒ 400. */
-  private exigirFormato(l: LinhaParaFormato, deps: CrossTableRows): void {
+  private exigirFormato(l: LinhaParaFormato, deps?: CrossTableRows): void {
     const erro = this.formats.formatError(l, deps);
     if (erro) throw new ValidationError(erro);
   }
@@ -139,10 +146,71 @@ export class LegalParameterService {
     if (erro) throw new ValidationError(erro);
   }
 
-  /** As tabelas que a checagem entre tabelas de `tabela` lê, pelo `tx` quando dado (gate dentro da tx). */
-  private async dependencias(tabela: string, tx?: Parameters<ILegalParameterRepository['findPublished']>[1]): Promise<CrossTableRows> {
+  /** As tabelas que a checagem entre tabelas de `tabela` lê (o `propose`, fora da tx). */
+  private async dependencias(tabela: string): Promise<CrossTableRows> {
     const requeridas = this.formats.requiredTables(tabela);
-    return linhasDe(requeridas.length === 0 ? [] : await this.repo.findPublished(requeridas, tx));
+    return linhasDe(requeridas.length === 0 ? [] : await this.repo.findPublished(requeridas));
+  }
+
+  /**
+   * F3-2 itens 16–18 (F-F3-10 a, F-F3-13 a) — as linhas publicadas que a checagem entre tabelas precisa, relidas pelo `tx`
+   * DEPOIS da escrita do status e numa leitura só. Tabela sem `requires` e sem dependentes não lê nada.
+   */
+  private async relerAposEscrita(tabela: string, tx: Tx): Promise<LegalParameter[]> {
+    const requeridas = this.formats.requiredTables(tabela);
+    const dependentes = this.formats.dependentsOf(tabela);
+    if (requeridas.length === 0 && dependentes.length === 0) return [];
+    return this.repo.findPublished([...new Set([tabela, ...requeridas, ...dependentes, ...dependentes.flatMap((t) => this.formats.requiredTables(t))])], tx);
+  }
+
+  /**
+   * F3-2 — recusa a escrita que deixaria fora do formato uma linha em vigor de tabela dependente: 409 com a lista, e a tx
+   * desfaz o status. Só a escrita nova responde: a dependente que já falhava no conjunto de ANTES não conta (§R4). A
+   * vigência olhada é a da linha e a da que ela substitui (substituta mais curta descobre o trecho que a anterior cobria).
+   */
+  private exigirSemDependenteQuebrado(linha: LegalParameter, antes: readonly LegalParameter[], depois: readonly LegalParameter[]): void {
+    const tabelas = this.formats.dependentsOf(linha.tabela);
+    if (tabelas.length === 0) return;
+    const alteradas = [linha, ...depois.filter((r) => r.id === linha.supersedesId)];
+    const [depsAntes, depsDepois] = [linhasDe(antes), linhasDe(depois)];
+    const quebradas: DependentLegalRow[] = [];
+    for (const d of tabelas.flatMap((t) => linhasEmVigor(depsDepois.rowsOf(t) as LegalParameter[]))) {
+      if (d.id === linha.id || !alteradas.some((a) => vigenciasCruzam(a, d))) continue;
+      const erro = this.erroNovo(d, depsAntes, depsDepois);
+      if (erro) quebradas.push({ id: d.id, tabela: d.tabela, chave: d.chave, discriminador: d.discriminador, erro });
+    }
+    if (quebradas.length === 0) return;
+    throw new LinhaLegalComDependenteError(
+      `${linha.tabela}/${linha.chave}: ${quebradas.length} linha(s) publicada(s) dependem desta e ficariam fora do formato.`,
+      quebradas.slice(0, MAX_DEPENDENTES_LISTADOS),
+      quebradas.length,
+    );
+  }
+
+  /** O erro da dependente que só existe depois da escrita; `null` se está no formato ou se já estava fora antes. */
+  private erroNovo(d: LegalParameter, antes: CrossTableRows, depois: CrossTableRows): string | null {
+    try {
+      const l = paraFormato(d);
+      const erro = this.formats.formatError(l, depois);
+      return erro && this.formats.formatError(l, antes) === null ? erro : null;
+    } catch (e) {
+      if (e instanceof LinhaLegalIlegivelError) return null; // JSON já corrompido antes desta escrita: quem acusa é o CLI
+      throw e;
+    }
+  }
+
+  /**
+   * F3-2 item 18 — a checagem entre tabelas da linha publicada, no conjunto já escrito. Falhou porque uma tabela requerida
+   * mudou DEPOIS da proposta (outro admin revogou ou substituiu) ⇒ 409; sem mudança, o rascunho já era inválido ⇒ 400.
+   */
+  private async exigirDependencias(linha: LegalParameter, depois: readonly LegalParameter[], tx: Tx): Promise<void> {
+    const erro = this.formats.formatError(paraFormato(linha), linhasDe(depois));
+    if (!erro) return;
+    for (const t of this.formats.requiredTables(linha.tabela)) {
+      const mudou = (await this.repo.findMany({ tabela: t }, tx)).some((r) => [r.publishedAt, r.revokedAt].some((em) => em !== null && em >= linha.createdAt));
+      if (mudou) throw new ConflictError(`${erro} ${t} mudou depois da proposta.`);
+    }
+    throw new ValidationError(erro);
   }
 
   /** Item 13 (F-F3-1 a) — tabela fora do registro ⇒ 400 `PARAMETRO_LEGAL_TABELA_DESCONHECIDA` (substitui o `TABELAS_MIGRADAS`). */
@@ -312,9 +380,9 @@ export class LegalParameterService {
       if (linha.status !== 'DRAFT') throw new ConflictError(`Parâmetro legal ${id} não é rascunho (${linha.status}).`);
       // Dono 23/10 ("(a) 400 no publish"): a regra de formato do propose vale também aqui — o rascunho sem valor da migração
       // (ex.: CBS 2027) não entra em vigor.
-      // Item 7 (F3): a checagem entre tabelas lê as dependências pelo MESMO tx (gate autoritativo dentro da tx).
+      // A checagem entre tabelas (item 7 da F3) vem depois do `markPublished`, pelo MESMO tx (F-F3-13 a).
       const l = paraFormato(linha);
-      this.exigirFormato(l, await this.dependencias(linha.tabela, tx));
+      this.exigirFormato(l);
       this.exigirFim(l);
       if (linha.supersedesId) {
         const alvo = await this.repo.findById(linha.supersedesId, tx);
@@ -327,6 +395,9 @@ export class LegalParameterService {
       }
       const at = new Date();
       if (!(await this.repo.markPublished(id, actor.userId, at, tx))) throw new ConflictError(`Parâmetro legal ${id} mudou de status durante a publicação.`);
+      const depois = await this.relerAposEscrita(linha.tabela, tx);
+      await this.exigirDependencias(linha, depois, tx);
+      this.exigirSemDependenteQuebrado(linha, depois.filter((r) => r.id !== id), depois);
       await this.auditService.append(tx, PLATFORM_AUDIT_SCOPE, {
         actorUserId: actor.userId,
         eventType: 'legal_parameter.published',
@@ -351,6 +422,8 @@ export class LegalParameterService {
       if (!linha) throw new NotFoundError(`Parâmetro legal ${id} não existe.`);
       const at = new Date();
       if (!(await this.repo.markRevoked(id, actor.userId, at, tx))) throw new ConflictError(`Parâmetro legal ${id} não está publicado (${linha.status}).`);
+      const depois = await this.relerAposEscrita(linha.tabela, tx);
+      this.exigirSemDependenteQuebrado(linha, [...depois, linha], depois);
       await this.auditService.append(tx, PLATFORM_AUDIT_SCOPE, {
         actorUserId: actor.userId,
         eventType: 'legal_parameter.revoked',

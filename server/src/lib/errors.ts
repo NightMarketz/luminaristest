@@ -200,6 +200,21 @@ export class RetencaoExcedePagamentoError extends AppError {
   }
 }
 
+/**
+ * BE-INCR-PAIS-NA-BORDA-F3 §R3 (F-F3-10 a) — a escrita (revogar, ou publicar uma substituta) deixaria fora do formato
+ * linhas publicadas de outras tabelas: 409 `PARAMETRO_LEGAL_COM_DEPENDENTE`. O corpo é `LegalParameterDependentsConflictSchema`.
+ */
+export class LinhaLegalComDependenteError extends ConflictError {
+  constructor(
+    message: string,
+    public readonly dependentes: readonly { id: string; tabela: string; chave: string; discriminador: string | null; erro: string }[],
+    public readonly total: number,
+  ) {
+    super(message, 'PARAMETRO_LEGAL_COM_DEPENDENTE');
+    Object.setPrototypeOf(this, LinhaLegalComDependenteError.prototype);
+  }
+}
+
 export class AccountingPeriodNotOpenError extends AppError {
   constructor(year: number, month: number) {
     super(

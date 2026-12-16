@@ -114,7 +114,30 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
- *         '409': { description: 'não é rascunho, substituída já não publicada, ou empate de vigenteDesde' }
+ *         '409':
+ *           description: 'CONFLICT: não é rascunho, substituída já não publicada, empate de vigenteDesde, ou tabela requerida mudou depois da proposta. PARAMETRO_LEGAL_COM_DEPENDENTE: linhas publicadas de outras tabelas dependem desta (até 50 na lista; total traz o número real) e nada é gravado.'
+ *           content:
+ *             application/json:
+ *               schema:
+ *                 type: object
+ *                 required: [code, message]
+ *                 properties:
+ *                   code: { type: string, enum: [CONFLICT, PARAMETRO_LEGAL_COM_DEPENDENTE] }
+ *                   message: { type: string }
+ *                   dependentes:
+ *                     type: array
+ *                     minItems: 1
+ *                     maxItems: 50
+ *                     items:
+ *                       type: object
+ *                       required: [id, tabela, chave, discriminador, erro]
+ *                       properties:
+ *                         id: { type: string }
+ *                         tabela: { type: string }
+ *                         chave: { type: string }
+ *                         discriminador: { type: string, nullable: true }
+ *                         erro: { type: string }
+ *                   total: { type: integer, minimum: 1 }
  *
  *   /api/legal-parameters/{id}/revoke:
  *     post:
@@ -128,6 +151,29 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
- *         '409': { description: 'não está publicada' }
+ *         '409':
+ *           description: 'CONFLICT: não está publicada. PARAMETRO_LEGAL_COM_DEPENDENTE: linhas publicadas de outras tabelas dependem desta (até 50 na lista; total traz o número real) e nada é gravado.'
+ *           content:
+ *             application/json:
+ *               schema:
+ *                 type: object
+ *                 required: [code, message]
+ *                 properties:
+ *                   code: { type: string, enum: [CONFLICT, PARAMETRO_LEGAL_COM_DEPENDENTE] }
+ *                   message: { type: string }
+ *                   dependentes:
+ *                     type: array
+ *                     minItems: 1
+ *                     maxItems: 50
+ *                     items:
+ *                       type: object
+ *                       required: [id, tabela, chave, discriminador, erro]
+ *                       properties:
+ *                         id: { type: string }
+ *                         tabela: { type: string }
+ *                         chave: { type: string }
+ *                         discriminador: { type: string, nullable: true }
+ *                         erro: { type: string }
+ *                   total: { type: integer, minimum: 1 }
  */
 export {};
