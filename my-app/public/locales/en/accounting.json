@@ -2377,6 +2377,7 @@
     "cancel": "Cancel",
     "dpsSerieNote": "In manual mode the portal numbers the DPS (Emissor Web guide, G3) — the series only applies to another partner.",
     "emissao": {
+      "avisos": "Notices",
       "completo": "Unit profile complete",
       "faltantes": "What is missing",
       "incompleto": "Unit profile incomplete",
