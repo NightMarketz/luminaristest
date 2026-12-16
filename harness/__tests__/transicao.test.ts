@@ -7,6 +7,7 @@ import { pastaDaTrilha } from '../engine/auditoria.ts';
 import type { Opcoes } from '../engine/contexto.ts';
 import { lerSpec } from '../engine/no.ts';
 import { campoDoComando, linhaDaTrilha } from '../engine/registro.ts';
+import { transicionar } from '../engine/transicao.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
 import { SPEC, tarefa } from './ambiente-falso.ts';
@@ -107,8 +108,9 @@ test('sessão morta: gasta a tentativa quando a posse vence, e repetir não gast
   assert.equal(m.estado().attempt, 2);
 });
 
-test('linha `acao` cortada no meio: o comando seguinte a completa, sem perder nem repetir', async () => {
+test('linha `acao` cortada no meio: o comando de outra tarefa a completa, sem perder nem repetir', async () => {
   const m = mundo();
+  m.semear({ task_id: 'OUTRA', estado: 'PLAN_APPROVED' });
   m.semear({ estado: 'PLAN_APPROVED' });
   await m.passa('BUILDING', 'despacho', DESPACHO);
   await m.vai('despacho', { ...DESPACHO, sessao: 's2' });
@@ -117,8 +119,10 @@ test('linha `acao` cortada no meio: o comando seguinte a completa, sem perder ne
   assert.equal(acao?.tipo, 'acao');
   writeFileSync(doMes(m), inteira.slice(0, -40));
   gravarEstado(m.amb.raiz, { ...m.estado(), linha_pendente: acao });
-  await m.vai('despacho', { ...DESPACHO, sessao: 's2' });
-  assert.equal(readFileSync(doMes(m), 'utf8'), inteira);
+  await transicionar(m.amb, 'OUTRA', 'dono_cancela', LIBERA);
+  assert.ok(readFileSync(doMes(m), 'utf8').startsWith(inteira));
+  assert.match(await m.vai('despacho', { ...DESPACHO, sessao: 's2' }), /^repetido/);
+  assert.equal(m.trilha().filter((l) => l.tipo === 'acao' && l.evento === 'despacho').length, 1);
 });
 
 test('teto do dia: soma a caixa com os despachos de nó de hoje, desta rotina, inclusive o que ainda espera a trilha', async () => {
@@ -206,6 +210,18 @@ test('envelope trocado depois de consumido é recusado, e não vira repetição'
     await m.repete(evento);
     await m.recusa(3, /mudou depois de consumido/, evento, m.envelope({ ...tudo, resumo: 'outro' }));
   }
+});
+
+test('limite já aplicado sem envelope: citar um de ciclo anterior, um nunca consumido ou um que não existe sai 3 (a513)', async () => {
+  const m = mundo();
+  m.semear({ estado: 'BUILDING', attempt: 1, rodada_revisao: 2 });
+  const antigo = { codigo_declarado: 'NEEDS_HUMAN' } as const;
+  await m.passa('CIRCUIT_BREAKER_TRIPPED', 'limite', m.envelope(antigo));
+  await m.passa('PLAN_APPROVED', 'dono_libera', LIBERA);
+  await m.passa('CIRCUIT_BREAKER_TRIPPED', 'limite', { motivo: 'de novo' });
+  await m.recusa(3, /já foi consumido por limite/, 'limite', m.envelope(antigo));
+  await m.recusa(3, /já foi aplicado sem este Output Envelope/, 'limite', m.envelope({ ...antigo, resumo: 'novo' }));
+  await m.recusa(3, /Output Envelope não encontrado/, 'limite', { saida: '.harness/saida/9.json' });
 });
 
 test('e2e com um gate verde e outro vermelho é vermelho; e2e_falhou para com o motivo citado', async () => {

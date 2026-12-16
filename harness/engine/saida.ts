@@ -188,6 +188,7 @@ export function limite(ctx: ContextoDaSaida): Colhido {
   return {
     fatos: { codigo: saida?.envelope.codigo_declarado, motivo: ctx.opcoes.motivo },
     muda: copiada(ctx, saida),
+    marca: saida ? undefined : { sem_envelope: true },
   };
 }
 
