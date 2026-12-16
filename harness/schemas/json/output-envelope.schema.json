@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "versao": {
+      "type": "number",
+      "const": 1
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "codigo_declarado": {
+      "type": "string",
+      "enum": [
+        "SUCCESS",
+        "BLOCKED_AMBIGUITY",
+        "SCOPE_EXCEEDED",
+        "GATE_FAILED",
+        "LOOP_DETECTED",
+        "BUDGET_EXCEEDED",
+        "NEEDS_HUMAN",
+        "INFRA_ERROR",
+        "NOT_REPRODUCED"
+      ]
+    },
+    "branch": {
+      "type": "string"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "arquivos_tocados": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gates_locais": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "exit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "nome",
+          "exit"
+        ]
+      }
+    },
+    "bloqueio": {
+      "type": "object",
+      "properties": {
+        "pergunta": {
+          "type": "string"
+        },
+        "opcoes": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "pergunta",
+        "opcoes"
+      ]
+    },
+    "lacunas_registradas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "resumo": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "versao",
+    "task_id",
+    "attempt",
+    "codigo_declarado",
+    "branch",
+    "arquivos_tocados",
+    "gates_locais",
+    "lacunas_registradas",
+    "resumo"
+  ]
+}

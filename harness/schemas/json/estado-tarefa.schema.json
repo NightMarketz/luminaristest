@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "versao": {
+      "type": "number",
+      "const": 1
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "lacuna",
+        "no"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "INTAKE",
+        "SPEC_LOCKED",
+        "PLAN_APPROVED",
+        "BUILDING",
+        "STATIC_GATES",
+        "RED_TEAM",
+        "MERGE_QUEUE",
+        "E2E_LOCAL",
+        "EVIDENCE_READY",
+        "HUMAN_SIGNOFF",
+        "DONE",
+        "BLOCKED_AMBIGUITY",
+        "CIRCUIT_BREAKER_TRIPPED",
+        "FAST_TRACK_HOTFIX",
+        "CANCELLED"
+      ]
+    },
+    "spec_id": {
+      "type": "string"
+    },
+    "spec_hash": {
+      "type": "string"
+    },
+    "autorizacao": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "rodada_revisao": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "head_sha": {
+      "type": "string"
+    },
+    "release": {
+      "type": "string"
+    },
+    "saidas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "codigo_declarado": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "BLOCKED_AMBIGUITY",
+              "SCOPE_EXCEEDED",
+              "GATE_FAILED",
+              "LOOP_DETECTED",
+              "BUDGET_EXCEEDED",
+              "NEEDS_HUMAN",
+              "INFRA_ERROR",
+              "NOT_REPRODUCED"
+            ]
+          }
+        },
+        "required": [
+          "attempt",
+          "sha256",
+          "codigo_declarado"
+        ]
+      }
+    },
+    "atualizado_em": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "versao",
+    "task_id",
+    "tipo",
+    "estado",
+    "spec_id",
+    "autorizacao",
+    "attempt",
+    "rodada_revisao",
+    "saidas",
+    "atualizado_em"
+  ]
+}

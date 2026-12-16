@@ -3,9 +3,13 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { CodigoSaida } from './codigo-saida.ts';
 import { Estado } from './estado.ts';
+import { EstadoTarefa } from './estado-tarefa.ts';
 import { Evento } from './evento.ts';
 import { InputEnvelope } from './input-envelope.ts';
 import { Limites } from './limites.ts';
+import { LinhaAuditoria } from './linha-auditoria.ts';
+import { Manifesto } from './manifesto.ts';
+import { OutputEnvelope } from './output-envelope.ts';
 
 /** Nome do esquema = nome do arquivo `.ts` e do `json/<nome>.schema.json`. */
 export const ESQUEMAS: Readonly<Record<string, z.ZodType>> = {
@@ -13,12 +17,16 @@ export const ESQUEMAS: Readonly<Record<string, z.ZodType>> = {
   estado: Estado,
   evento: Evento,
   'input-envelope': InputEnvelope,
+  'output-envelope': OutputEnvelope,
+  'estado-tarefa': EstadoTarefa,
+  'linha-auditoria': LinhaAuditoria,
   limites: Limites,
+  manifesto: Manifesto,
 };
 
 /**
- * JSON Schema de cada contrato, por nome de arquivo. `io: 'input'` descreve o que o Zod aceita ler. O JSON é cópia
- * para leitura por outras ferramentas: quem valida é o Zod.
+ * JSON Schema de cada contrato, por nome de arquivo. `io: 'input'` descreve o que o Zod aceita ler. O `refine` do
+ * OutputEnvelope (`BLOCKED_AMBIGUITY` exige `bloqueio`) não tem forma em JSON Schema: quem valida é o Zod.
  */
 export function gerar(): Map<string, string> {
   return new Map(Object.entries(ESQUEMAS).map(([nome, esquema]) => [

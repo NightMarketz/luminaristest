@@ -5,9 +5,13 @@ import assert from 'node:assert/strict';
 import type { z } from 'zod';
 import { CodigoSaida } from '../schemas/codigo-saida.ts';
 import { Estado } from '../schemas/estado.ts';
+import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { Evento } from '../schemas/evento.ts';
 import { InputEnvelope } from '../schemas/input-envelope.ts';
 import { Limites } from '../schemas/limites.ts';
+import { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
+import { Manifesto } from '../schemas/manifesto.ts';
+import { OutputEnvelope } from '../schemas/output-envelope.ts';
 
 type Remendo = Record<string, unknown>;
 type Borda = [nome: string, passa: Remendo, recusa: Remendo];
@@ -25,6 +29,7 @@ function contrato(nome: string, esquema: z.ZodType, exemplo: Remendo, bordas: Bo
 
 const sha1 = 'a'.repeat(40);
 const sha256 = 'b'.repeat(64);
+const quando = '2026-12-03T12:00:00.000Z';
 
 for (const [nome, esquema, passa, recusa] of [
   ['CodigoSaida', CodigoSaida, 'NOT_REPRODUCED', 'PASS'],
@@ -54,6 +59,43 @@ contrato('InputEnvelope', InputEnvelope, {
   ['faixa de contexto é par', { contexto: [{ caminho: 'a', faixas: [[1, 2]] }] }, { contexto: [{ caminho: 'a', faixas: [[1]] }] }],
 ]);
 
+const saida = {
+  versao: 1, task_id: 'HARNESS', attempt: 1, codigo_declarado: 'SUCCESS', branch: 'feat/x', arquivos_tocados: [],
+  gates_locais: [{ nome: 'tsc', exit: 0 }], lacunas_registradas: [], resumo: 'ok',
+};
+const bloqueio = { pergunta: 'qual?', opcoes: ['a', 'b'] };
+
+contrato('OutputEnvelope', OutputEnvelope, saida, [
+  ['BLOCKED_AMBIGUITY exige bloqueio', { codigo_declarado: 'BLOCKED_AMBIGUITY', bloqueio }, { codigo_declarado: 'BLOCKED_AMBIGUITY' }],
+  ['bloqueio tem 2 opções ou mais', { bloqueio }, { bloqueio: { pergunta: 'qual?', opcoes: ['a'] } }],
+  ['código declarado da lista', { codigo_declarado: 'GATE_FAILED' }, { codigo_declarado: 'FAIL' }],
+  ['head_sha, se vier, é sha1', { head_sha: sha1 }, { head_sha: 'HEAD' }],
+  ['resumo até 2000', { resumo: 'x'.repeat(2000) }, { resumo: 'x'.repeat(2001) }],
+  ['attempt começa em 1', { attempt: 1 }, { attempt: 0 }],
+]);
+
+contrato('EstadoTarefa', EstadoTarefa, {
+  versao: 1, task_id: 'HARNESS', tipo: 'no', estado: 'INTAKE', spec_id: 'docs/x-brief.md', autorizacao: 'dono: executa',
+  attempt: 0, rodada_revisao: 0, saidas: [], atualizado_em: quando,
+}, [
+  ['attempt começa em 0', { attempt: 0 }, { attempt: -1 }],
+  ['rodada_revisao começa em 0', { rodada_revisao: 0 }, { rodada_revisao: -1 }],
+  ['tipo é lacuna ou nó', { tipo: 'lacuna' }, { tipo: 'pr' }],
+  ['estado da lista', { estado: 'CANCELLED' }, { estado: 'PRONTO' }],
+  ['autorizacao citada', { autorizacao: 'x' }, { autorizacao: '' }],
+  ['saída lida guarda o código declarado', { saidas: [{ attempt: 1, sha256, codigo_declarado: 'SUCCESS' }] }, { saidas: [{ attempt: 1, sha256 }] }],
+  ['atualizado_em é instante ISO', { atualizado_em: quando }, { atualizado_em: '03/12/2026' }],
+]);
+
+contrato('LinhaAuditoria', LinhaAuditoria, { versao: 1, ts: quando, ator: 'motor', tipo: 'transicao' }, [
+  ['ator da lista', { ator: 'dono' }, { ator: 'agente' }],
+  ['tipo da lista', { tipo: 'acao' }, { tipo: 'nota' }],
+  ['comando até 500', { comando: 'x'.repeat(500) }, { comando: 'x'.repeat(501) }],
+  ['de/para são estados', { de: 'INTAKE', para: 'SPEC_LOCKED', evento: 'spec_entregue' }, { de: 'INICIO' }],
+  ['evento da lista', { evento: 'despacho' }, { evento: 'deploy' }],
+  ['ts é instante ISO', { ts: quando }, { ts: 'ontem' }],
+]);
+
 const limites = {
   versao: 1, posse_h: 12, despachos_max: 3, sessoes_dia: 8, rodadas_revisao: 2, vagas_pesadas: 2, builders_paralelos: 3,
   orcamento: { percentil: 90, fator: 1.5, janela_dias: 30 },
@@ -67,4 +109,22 @@ contrato('Limites', Limites, limites, [
   ['percentil de 1 a 100', orcamento({ percentil: 100 }), orcamento({ percentil: 101 })],
   ['fator positivo', orcamento({ fator: 0.5 }), orcamento({ fator: 0 })],
   ['janela em dias inteiros', orcamento({ janela_dias: 1 }), orcamento({ janela_dias: 1.5 })],
+]);
+
+const arquivo = { caminho: 'e2e/trace.zip', sha256, bytes: 0 };
+const assinatura = { quem: 'dono', quando, sha256_manifesto: sha256, frase: 'assino' };
+
+contrato('Manifesto', Manifesto, {
+  versao: 1, task_id: 'HARNESS', spec_id: 'docs/x-brief.md', spec_hash: sha256, pr: 1, merge_sha: sha1,
+  release: 'release-20261203-1200', arquivos: [arquivo], gerado_em: quando,
+}, [
+  ['assinatura só depois de assinado, e do dono', { assinatura }, { assinatura: { ...assinatura, quem: 'motor' } }],
+  ['assinatura cita a frase', { assinatura: undefined }, { assinatura: { ...assinatura, frase: '' } }],
+  ['release no formato', { release: 'release-20261231-2359' }, { release: 'v1' }],
+  ['merge_sha é sha1', { merge_sha: '0'.repeat(40) }, { merge_sha: sha256 }],
+  ['caminho relativo à pasta de evidência', { arquivos: [{ ...arquivo, caminho: 'a..b/c' }] }, { arquivos: [{ ...arquivo, caminho: '../fora' }] }],
+  ['caminho sem raiz', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, caminho: '/etc/x' }] }],
+  ['caminho sem letra de unidade', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, caminho: 'C:/x' }] }],
+  ['hash de arquivo é sha256', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, sha256: sha1 }] }],
+  ['bytes não negativo', { arquivos: [arquivo] }, { arquivos: [{ ...arquivo, bytes: -1 }] }],
 ]);
