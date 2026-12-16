@@ -14,6 +14,10 @@
 > **Risco principal:** a homologação vai rodar antes do parecer sobre a guarda (F-NE-2 b), com a chave real do cliente no
 > servidor durante o teste; e não existe tela de emissão de NFC-e planejada: sem ela o cliente não usa.
 
+> **Correção de 16/12/2026:** onde este BRIEF diz **04/01/2027**, leia **01/03/2027** (NF-e/NFC-e do Simples): Ato Conjunto
+> RFB/CGIBS 4/2026, art. 1º § 1º II, na redação do Ato 7/2026. A NT 2025.002 tirou a data 04/01/2027 na v1.53; na v1.61
+> (09/12/2026) a rejeição 1115 não tem data de produção.
+
 ## 0. O que só o dono pode começar agora (itens demorados)
 
 | # | O que iniciar | Trava | Origem |
