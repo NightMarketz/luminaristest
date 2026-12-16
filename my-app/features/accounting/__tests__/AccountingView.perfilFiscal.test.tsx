@@ -37,6 +37,9 @@ vi.mock('../components/dfe/AssinadorLocalSection', () => ({
 vi.mock('../components/ServiceFiscalProfilesPanel', () => ({
   ServiceFiscalProfilesPanel: (p: { unitId: string }) => <div data-testid="service-profiles" data-unit={p.unitId} />,
 }));
+vi.mock('../components/ProductFiscalProfilesPanel', () => ({
+  ProductFiscalProfilesPanel: (p: { unitId: string }) => <div data-testid="product-profiles" data-unit={p.unitId} />,
+}));
 
 describe('AccountingView — aba Perfil fiscal', () => {
   beforeEach(() => {
@@ -61,6 +64,9 @@ describe('AccountingView — aba Perfil fiscal', () => {
     expect(unit).toHaveAttribute('data-unit', 'u1');
     expect(services).toHaveAttribute('data-unit', 'u1');
     expect(unit.compareDocumentPosition(services) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const products = screen.getByTestId('product-profiles');
+    expect(products).toHaveAttribute('data-unit', 'u1');
+    expect(services.nextElementSibling).toBe(products);
     const assinador = screen.getByTestId('assinador-local');
     expect(assinador).toHaveAttribute('data-unit', 'u1');
     expect(unit.compareDocumentPosition(assinador) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
