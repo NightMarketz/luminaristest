@@ -198,7 +198,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
      sincronia" (C1, E3) já para os schemas.
 7. Testes de contrato em `harness/__tests__/schemas.test.ts`: um caso válido e um inválido por borda do §4.
 8. `harness/limits.json`, validado por `limites.ts`, com os valores de hoje: posse 12 h, 3 despachos, 8 sessões por
-   dia, 3 rodadas, 2 vagas pesadas, 3 builders, e a fórmula do I2 (§4.6).
+   dia, 2 rodadas, 2 vagas pesadas, 3 builders, e a fórmula do I2 (§4.6).
 9. Os scripts passam a ler o `limits.json`:
    - `scripts/lacunas.mjs`: `TETO_DESPACHOS`, `PRAZO_POSSE_H`, `TETO_SESSOES_DIA` (linhas 120–122);
    - `scripts/heavy-slot.cjs`: padrão de vagas. A variável `LUMINARIS_HEAVY_SLOTS` continua vencendo.
@@ -706,7 +706,7 @@ export const LinhaAuditoria = z.object({
 ### 4.6 `Limites` (C6, I2)
 
 ```json
-{ "versao": 1, "posse_h": 12, "despachos_max": 3, "sessoes_dia": 8, "rodadas_revisao": 3,
+{ "versao": 1, "posse_h": 12, "despachos_max": 3, "sessoes_dia": 8, "rodadas_revisao": 2,
   "vagas_pesadas": 2, "builders_paralelos": 3,
   "orcamento": { "percentil": 90, "fator": 1.5, "janela_dias": 30 } }
 ```
