@@ -4,6 +4,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
+import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
@@ -201,9 +202,9 @@ describe('X13 PR-1 — perfil fiscal da empresa, signatários e obrigações', (
 
   it('findLatestUpToYear: perfil mais recente até o ano; ignora ano futuro, linha apagada e outro dono', async () => {
     const tenant = await prisma.user.create({ data: { name: 'x13c', username: 'x13-ultimo', email: 'x13c@test.local', password: 'x', role: 'USER' } });
-    const repo = new CompanyFiscalProfileRepository(prisma);
+    const repo = new CompanyFiscalProfileRepository();
     const ultimo = async (ano: number) =>
-      (await repo.findLatestUpToYear({ ownerUserId: tenant.id, actorUserId: tenant.id, unitId: UNIT }, ano))?.anoCalendario ?? null;
+      (await repo.findLatestUpToYear(resolveAccountingScopeInternal({ userId: tenant.id }, UNIT), ano))?.anoCalendario ?? null;
     expect(await ultimo(2027)).toBeNull(); // há perfis do `dono` até 2027; nenhum é deste usuário
     await prisma.companyFiscalProfile.createMany({
       data: [
