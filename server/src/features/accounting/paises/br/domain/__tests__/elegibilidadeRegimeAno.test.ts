@@ -38,7 +38,7 @@ const base = (over: Partial<EntradaElegibilidade> = {}): EntradaElegibilidade =>
 });
 const teto = (situacao: EntradaElegibilidade['tetoPresumido']['situacao']) => ({ ...base().tetoPresumido, situacao });
 const regime = (e: EntradaElegibilidade, r: 'SIMPLES' | 'PRESUMIDO' | 'REAL') => elegibilidadeRegimeAno(e).regimes.find((x) => x.regime === r)!;
-const outra = { cnpj: '11222333000181', participacaoBp: 5000, empresaNoSimples: false, administrador: false, receitaBrutaAnualCents: 400_000_000 };
+const outra = { cnpj: '11222333000181', participacaoBp: 5000, empresaNoSimples: false, beneficiadaLc123: false, administrador: false, receitaBrutaAnualCents: 400_000_000 };
 
 describe('aggregateEligibility', () => {
   it('BARRED vence UNVERIFIED, que vence ELIGIBLE; lista vazia é ELIGIBLE', () => {
@@ -108,7 +108,7 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
   it.each([
     ['PJ no capital', { tipoPessoa: 'PJ' as const }, 'VEDACAO_SIMPLES_PJ_NO_CAPITAL'],
     ['sócio no exterior', { residenteBrasil: false }, 'VEDACAO_SIMPLES_SOCIO_NO_EXTERIOR'],
-    ['sócio de outra ME/EPP', { outrasParticipacoes: [{ ...outra, empresaNoSimples: true }] }, 'VEDACAO_SIMPLES_SOCIO_EMPRESARIO_OUTRA_ME_EPP'],
+    ['sócio de outra ME/EPP', { outrasParticipacoes: [{ ...outra, empresaNoSimples: true, beneficiadaLc123: true }] }, 'VEDACAO_SIMPLES_SOCIO_EMPRESARIO_OUTRA_ME_EPP'],
     ['administrador de outra PJ', { outrasParticipacoes: [{ ...outra, participacaoBp: 0, administrador: true }] }, 'VEDACAO_SIMPLES_SOCIO_ADMINISTRADOR_OUTRA_PJ'],
   ])('%s: BARRED', (_n, over, code) => {
     const r = regime(base({ socios: [socio(over)] }), 'SIMPLES');
@@ -166,10 +166,73 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
     ['o mesmo sócio soma todas as empresas dele', ['s1', 's1'], 'BARRED'],
   ])('receita bruta global: %s', (_n, ids, estado) => {
     // 1,2 mi da empresa + 2,0 mi de cada outra: uma não passa de 4,8 mi; as duas passam.
-    const de = (cnpj: string) => ({ ...outra, cnpj, empresaNoSimples: true, receitaBrutaAnualCents: 200_000_000 });
+    const de = (cnpj: string) => ({ ...outra, cnpj, empresaNoSimples: true, beneficiadaLc123: true, receitaBrutaAnualCents: 200_000_000 });
     const outras = [de('11222333000181'), de('11444777000161')];
     const socios = ids[0] === ids[1] ? [socio({ outrasParticipacoes: outras })] : ids.map((id, i) => socio({ id, outrasParticipacoes: [outras[i]] }));
     expect(regime(base({ socios }), 'SIMPLES').state).toBe(estado);
+  });
+
+  describe('empresa do sócio fora do Simples: a LC 123 fala em beneficiada, optante ou não (inciso IV do art. 15)', () => {
+    const IV = 'VEDACAO_SIMPLES_SOCIO_EMPRESARIO_OUTRA_ME_EPP';
+    const V = 'VEDACAO_SIMPLES_SOCIO_MAIS_DE_10PCT_OUTRA_EMPRESA';
+    const VI = 'VEDACAO_SIMPLES_SOCIO_ADMINISTRADOR_OUTRA_PJ';
+    const estados = (...participacoes: Array<Partial<typeof outra> & { beneficiadaLc123?: boolean }>) => {
+      const socios = [socio({ outrasParticipacoes: participacoes.map((p) => ({ ...outra, ...p })) })];
+      const r = regime(base({ socios }), 'SIMPLES');
+      return { state: r.state, ...Object.fromEntries(r.reasons.map((x) => [x.code, x.state])) };
+    };
+    const semResposta = { beneficiadaLc123: undefined };
+
+    it('ME/EPP não optante, com qualquer percentual: BARRED pelo inciso IV, e só por ele', () => {
+      expect(estados({ participacaoBp: 500, beneficiadaLc123: true })).toEqual({ state: 'BARRED', [IV]: 'BARRED' });
+      expect(estados({ participacaoBp: 5000, beneficiadaLc123: true })).toEqual({ state: 'BARRED', [IV]: 'BARRED' });
+    });
+
+    it('não beneficiada com até 10%: ELIGIBLE', () => {
+      expect(estados({ participacaoBp: 1000, beneficiadaLc123: false })).toEqual({ state: 'ELIGIBLE' });
+    });
+
+    it('cadastro sem a resposta: UNVERIFIED, nunca BARRED nem ELIGIBLE', () => {
+      expect(estados({ ...semResposta, participacaoBp: 500 })).toEqual({ state: 'UNVERIFIED', [IV]: 'UNVERIFIED' });
+      expect(estados({ ...semResposta, participacaoBp: 5000 })).toEqual({ state: 'UNVERIFIED', [IV]: 'UNVERIFIED', [V]: 'UNVERIFIED' });
+    });
+
+    it.each([0, 1, 1000, 1001, 10000].flatMap((bp) => [[bp, 'PF', false], [bp, 'PF', true], [bp, 'PJ', false], [bp, 'PJ', true]] as const))(
+      '%d bp, sócio %s, administrador %s: se a resposta muda o resultado, sem ela nunca é ELIGIBLE',
+      (participacaoBp, tipoPessoa, administrador) => {
+        // A PJ no capital já barra sozinha: compara os motivos, não só o estado do regime.
+        const de = (beneficiadaLc123?: boolean) => {
+          const r = regime(base({ socios: [socio({ tipoPessoa, outrasParticipacoes: [{ ...outra, participacaoBp, administrador, beneficiadaLc123 }] })] }), 'SIMPLES');
+          return { state: r.state, motivos: r.reasons.filter((x) => ([IV, V] as string[]).includes(x.code)).map((x) => `${x.code}:${x.state}`) };
+        };
+        const [sim, nao, sem] = [de(true), de(false), de()];
+        if (sim.state !== nao.state) expect(sem.state).not.toBe('ELIGIBLE');
+        if (sim.motivos.join() !== nao.motivos.join()) expect(sem.motivos).not.toEqual([]);
+      },
+    );
+
+    it('0% sem a resposta: UNVERIFIED; com ela, BARRED', () => {
+      expect(estados({ ...semResposta, participacaoBp: 0 })).toEqual({ state: 'UNVERIFIED', [IV]: 'UNVERIFIED' });
+      expect(estados({ participacaoBp: 0, beneficiadaLc123: true })).toEqual({ state: 'BARRED', [IV]: 'BARRED' });
+    });
+
+    it('sem a resposta, mas a conta não passa do limite com ela: ELIGIBLE', () => {
+      expect(estados({ ...semResposta, participacaoBp: 500, receitaBrutaAnualCents: 100_000_000 })).toEqual({ state: 'ELIGIBLE' });
+    });
+
+    it('sem a resposta, a vedação provada por administrador não prova o inciso IV', () => {
+      expect(estados({ ...semResposta, participacaoBp: 500, administrador: true })).toEqual({ state: 'BARRED', [IV]: 'UNVERIFIED', [VI]: 'BARRED' });
+    });
+
+    it('a receita da empresa sem resposta não prova a vedação de outra participação', () => {
+      const optante = { cnpj: '11444777000161', empresaNoSimples: true, beneficiadaLc123: true, receitaBrutaAnualCents: 10_000_000 };
+      expect(estados(optante, { ...semResposta, participacaoBp: 500 })).toEqual({ state: 'UNVERIFIED', [IV]: 'UNVERIFIED' });
+    });
+
+    it('dois sócios, cada um com empresa sem resposta: só juntas passam do limite, UNVERIFIED', () => {
+      const de = (id: string, cnpj: string) => socio({ id, outrasParticipacoes: [{ ...outra, ...semResposta, cnpj, participacaoBp: 500, receitaBrutaAnualCents: 200_000_000 }] });
+      expect(regime(base({ socios: [de('s1', '11222333000181'), de('s2', '11444777000161')] }), 'SIMPLES').state).toBe('UNVERIFIED');
+    });
   });
 
   describe('receita de participação que pode ser exceção do § 1º não prova outro inciso, mas também não some', () => {
@@ -177,7 +240,7 @@ describe('elegibilidadeRegimeAno: Simples por cadastro e declaração', () => {
     const V = 'VEDACAO_SIMPLES_SOCIO_MAIS_DE_10PCT_OUTRA_EMPRESA';
     const VI = 'VEDACAO_SIMPLES_SOCIO_ADMINISTRADOR_OUTRA_PJ';
     const duvidosa = (reais: number) => ({ ...outra, receitaBrutaAnualCents: reais * 100 });
-    const optante = (reais: number | null) => ({ ...outra, cnpj: '11444777000161', empresaNoSimples: true, receitaBrutaAnualCents: reais === null ? null : reais * 100 });
+    const optante = (reais: number | null) => ({ ...outra, cnpj: '11444777000161', empresaNoSimples: true, beneficiadaLc123: true, receitaBrutaAnualCents: reais === null ? null : reais * 100 });
     const administrada = (reais: number) => ({ ...outra, cnpj: '11444777000161', participacaoBp: 0, administrador: true, receitaBrutaAnualCents: reais * 100 });
     const estados = (...socios: EntradaElegibilidade['socios'][number][]) => {
       const r = regime(base({ socios }), 'SIMPLES');

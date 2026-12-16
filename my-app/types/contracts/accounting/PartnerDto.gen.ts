@@ -12,6 +12,7 @@ outrasParticipacoes?: ({
 cnpj: string
 participacaoBp: number
 empresaNoSimples: boolean
+beneficiadaLc123?: (boolean | null)
 administrador: boolean
 receitaBrutaAnualCents?: (number | null)
 }[] | null)
@@ -39,6 +40,7 @@ outrasParticipacoes?: ({
 cnpj: string
 participacaoBp: number
 empresaNoSimples: boolean
+beneficiadaLc123?: (boolean | null)
 administrador: boolean
 receitaBrutaAnualCents?: (number | null)
 }[] | null)
@@ -47,6 +49,7 @@ export interface OutraParticipacaoInput {
 cnpj: string
 participacaoBp: number
 empresaNoSimples: boolean
+beneficiadaLc123?: (boolean | null)
 administrador: boolean
 receitaBrutaAnualCents?: (number | null)
 }
