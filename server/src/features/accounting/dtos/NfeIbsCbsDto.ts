@@ -240,32 +240,62 @@ const aliqEfet10k = (p: string, pRed: string): number => Math.round(Number(p) * 
 type Add = (message: string, path: (string | number)[]) => void;
 
 /**
- * NT 2026.005 v1.01 — coerência dos campos do Simples com o CRT (§§2.1 a 2.3). A NT não dá código de rejeição a estas; a recusa é
- * nossa, com o item da NT. A exigência de `cAtivSN` só vale com `tpRegimeIBSCBS` ou `gTribSN` na nota: sem eles, nada muda.
+ * NT 2026.005 v1.01, §2.3 (p. 6) — a tabela "Como Preencher", uma linha por linha da NT. `tp` ausente = "Não informar" tpRegimeIBSCBS.
+ * `gIBSCBS: 'cbs-zerada'` = informar com a alíquota da CBS zerada. Informar `gIBSCBS` só "caso seja exigido pelo CST": isso é a
+ * UB13-30 (rej. 1022). CRT 3 sem tpRegimeIBSCBS não está na tabela: não leva cAtivSN nem gTribSN.
  */
-function regrasSimplesNt2026005({ emit, det }: NotaParaRegrasIbsCbs, add: Add): void {
+const TABELA_2_3: ReadonlyArray<{ crt: 1 | 2 | 3; tp?: 1 | 2 | 3 | 4; gIBSCBS: 'sim' | 'cbs-zerada' | 'nao'; gTribSN: 'ibs+cbs' | 'cbs' | 'nao' }> = [
+  { crt: 1, tp: 1, gIBSCBS: 'sim', gTribSN: 'nao' },
+  { crt: 2, tp: 1, gIBSCBS: 'sim', gTribSN: 'nao' },
+  { crt: 1, gIBSCBS: 'nao', gTribSN: 'ibs+cbs' },
+  { crt: 2, gIBSCBS: 'cbs-zerada', gTribSN: 'cbs' },
+  { crt: 3, tp: 2, gIBSCBS: 'sim', gTribSN: 'ibs+cbs' },
+  { crt: 3, tp: 3, gIBSCBS: 'sim', gTribSN: 'cbs' },
+  { crt: 3, tp: 4, gIBSCBS: 'sim', gTribSN: 'nao' },
+];
+
+/**
+ * NT 2026.005 v1.01 — campos do Simples (§§2.1 a 2.4). A NT não dá código de rejeição a estas; a recusa é nossa, com o item da NT.
+ * O `cAtivSN` (§2.2) é do EMITENTE e vale para todo item, inclusive monofásico; só é cobrado com IBSCBS no item ou tpRegimeIBSCBS
+ * na nota, para não recusar a nota do Simples sem o grupo, válida até a UB12-10 exigi-lo. Na devolução (finNFe = 4) o IBSCBS é
+ * espelho da nota de fornecimento (§2.4, p. 7), logo segue o regime do fornecedor e a tabela não se aplica.
+ */
+function regrasSimplesNt2026005({ ide, emit, det }: NotaParaRegrasIbsCbs, add: Add): void {
   const tp = emit.tpRegimeIBSCBS;
-  const simples = emit.CRT !== 3;
-  if (tp !== undefined && (tp === 1) !== simples) {
+  const linha = TABELA_2_3.find((l) => l.crt === emit.CRT && l.tp === tp);
+  if (tp !== undefined && !linha) {
     add(`tpRegimeIBSCBS ${tp} não se aplica ao CRT ${emit.CRT} (1 = CRT 1 ou 2; 2, 3 e 4 = CRT 3) — NT 2026.005, C21a`, ['emit', 'tpRegimeIBSCBS']);
+    return;
   }
   det.forEach((d, i) => {
     const nItem = `[nItem: ${i + 1}]`;
     const g = d.imposto.IBSCBS;
+    const recusa = (texto: string, ...path: string[]) => add(`${texto} ${nItem} — NT 2026.005, §2.3`, ['det', i, 'imposto', 'IBSCBS', ...path]);
     const atProd = ['det', i, 'prod', 'cAtivSN'];
-    const atSn = ['det', i, 'imposto', 'IBSCBS', 'gTribSN'];
-    if (d.prod.cAtivSN && !simples && tp === undefined) add(`cAtivSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, I17d`, atProd);
-    if (!d.prod.cAtivSN && (tp !== undefined || g?.gTribSN)) add(`cAtivSN não informado ${nItem} — NT 2026.005, I17d`, atProd);
-    // Tabela do §2.3, coluna gTribSN: 'nao' (regime regular, tp 1 e 4), 'ibs+cbs' (gIBSSN e gCBSSN) ou 'cbs' (só gCBSSN).
-    const leva = tp === 1 || tp === 4 ? 'nao' : tp === 2 ? 'ibs+cbs' : tp === 3 ? 'cbs' : emit.CRT === 1 ? 'ibs+cbs' : emit.CRT === 2 ? 'cbs' : undefined;
-    const foraDoFornecimento = g?.gIBSCBSMono || g?.gTransfCred || g?.gAjusteCompet; // a tabela é do fornecimento; o monofásico é a exceção dela
-    if (g && leva && leva !== 'nao' && !g.gTribSN && !foraDoFornecimento) add(`gTribSN não informado ${nItem} — NT 2026.005, §2.3`, atSn);
-    if (!simples && tp === undefined && g?.gTribSN) add(`gTribSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, §2.3`, atSn);
-    if (g && emit.CRT === 1 && tp === undefined && g.gIBSCBS) add(`gIBSCBS não vai no Simples sem regime regular do IBS/CBS ${nItem} — NT 2026.005, §2.3`, ['det', i, 'imposto', 'IBSCBS', 'gIBSCBS']);
-    if (!g?.gTribSN) return;
-    if (leva === 'nao') add(`gTribSN não vai no regime regular do IBS/CBS ${nItem} — NT 2026.005, §2.3`, atSn);
-    if (leva === 'cbs' && g.gTribSN.gIBSSN) add(`gTribSN leva só gCBSSN nesta combinação de CRT e tpRegimeIBSCBS ${nItem} — NT 2026.005, §2.3`, [...atSn, 'gIBSSN']);
-    if (g.gIBSCBSMono) add(`gTribSN não vai com tributação monofásica ${nItem} — NT 2026.005, §2.3`, atSn);
+    if (!linha && d.prod.cAtivSN) add(`cAtivSN só para o Simples ou opção pendente ${nItem} — NT 2026.005, I17d`, atProd);
+    if (linha && !d.prod.cAtivSN && (g || tp !== undefined)) add(`cAtivSN não informado ${nItem} — NT 2026.005, I17d`, atProd);
+    if (!g || ide.finNFe === 4) return;
+    const sn = g.gTribSN;
+    if (!linha) {
+      if (sn) recusa('gTribSN só para o Simples ou opção pendente', 'gTribSN');
+      return;
+    }
+    // Exceção do §2.3 (pp. 5 e 7): o CST 620 leva gIBSCBSMono e não leva gTribSN.
+    if (g.CST === '620' || g.gIBSCBSMono) {
+      if (!g.gIBSCBSMono) recusa('gIBSCBSMono não informado no CST 620', 'gIBSCBSMono');
+      if (sn) recusa('gTribSN não vai com tributação monofásica', 'gTribSN');
+      return;
+    }
+    if (linha.gIBSCBS === 'nao' && g.gIBSCBS) recusa('gIBSCBS não vai no Simples sem regime regular do IBS/CBS', 'gIBSCBS');
+    if (linha.gIBSCBS === 'cbs-zerada' && g.gIBSCBS && Number(g.gIBSCBS.gCBS.pCBS) !== 0) {
+      recusa('pCBS deve ser zero no CRT 2 sem regime regular do IBS/CBS (a CBS vai em gCBSSN)', 'gIBSCBS', 'gCBS', 'pCBS');
+    }
+    if (linha.gTribSN === 'nao') {
+      if (sn) recusa('gTribSN não vai no regime regular do IBS/CBS', 'gTribSN');
+    } else if (!sn) {
+      if (!g.gTransfCred && !g.gAjusteCompet) recusa('gTribSN não informado', 'gTribSN'); // não são fornecimento
+    } else if (linha.gTribSN === 'cbs' && sn.gIBSSN) recusa('gTribSN leva só gCBSSN nesta combinação de CRT e tpRegimeIBSCBS', 'gTribSN', 'gIBSSN');
+    else if (linha.gTribSN === 'ibs+cbs' && !sn.gIBSSN) recusa('gIBSSN não informado: gTribSN leva gIBSSN e gCBSSN nesta combinação de CRT e tpRegimeIBSCBS', 'gTribSN', 'gIBSSN');
   });
 }
 
@@ -325,8 +355,8 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
     const pres = (v: unknown) => v !== undefined;
     // Indicadores de CST: gIBSCBS, monofásico, transferência de crédito, diferimento, redução, ajuste, ZFM (UB13-20..45, UB112, UB131).
     if (cst.ind_gIBSCBS === 0 && g.gIBSCBS) add(`rej. 1021: grupo gIBSCBS informado indevidamente ${nItem} — UB13-20`, at('gIBSCBS'));
-    // UB13-30, Exceção 2: não vale para CRT 1 sem tpRegimeIBSCBS.
-    if (cst.ind_gIBSCBS === 1 && !g.gIBSCBS && !(emit.CRT === 1 && semRegimeRegular)) add(`rej. 1022: grupo gIBSCBS não informado ${nItem} — UB13-30`, at('gIBSCBS'));
+    // UB13-30: não vale na devolução (Exceção 1) nem para CRT 1 sem tpRegimeIBSCBS (Exceção 2).
+    if (cst.ind_gIBSCBS === 1 && !g.gIBSCBS && ide.finNFe !== 4 && !(emit.CRT === 1 && semRegimeRegular)) add(`rej. 1022: grupo gIBSCBS não informado ${nItem} — UB13-30`, at('gIBSCBS'));
     if (cst.ind_gIBSCBSMono === 0 && g.gIBSCBSMono) add(`rej. 1151: grupo gIBSCBSMono informado indevidamente ${nItem} — UB13-39`, at('gIBSCBSMono'));
     if (cst.ind_gTransfCred === 0 && g.gTransfCred) add(`rej. 1131: grupo de transferência de crédito informado indevidamente ${nItem} — UB13-44`, at('gTransfCred'));
     if (cst.ind_gTransfCred === 1 && !g.gTransfCred) add(`rej. 1132: grupo de transferência de crédito não informado ${nItem} — UB13-45`, at('gTransfCred'));
@@ -392,10 +422,12 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
       }
       const pCbs = p10k(b.gCBS.pCBS);
       const zeroZfm = !ncmForaDaAliquotaZeroZfm(d.prod.NCM) && mesmaAreaIncentivada(emit.enderEmit.cMun, nota.dest?.enderDest?.cMun);
-      if (ano <= 2026) {
+      // UB56-10 e UB56-20, Exceção 4: não valem para CRT 2 sem tpRegimeIBSCBS; a CBS zerada dele é do §2.3 da NT 2026.005.
+      const confereCbs = !(emit.CRT === 2 && semRegimeRegular);
+      if (confereCbs && ano <= 2026) {
         const ok = tribRegular ? pCbs === 0 : pCbs === 9_000 || (pCbs === 0 && zeroZfm);
         if (!ok) add(`rej. 1037: alíquota da CBS inválida (0,9% em 2026; zero só na tributação regular ou na ZFM/ALC) ${nItem} — UB56-10`, at('gIBSCBS', 'gCBS', 'pCBS'));
-      } else if ((tribRegular || alc) && pCbs !== 0) {
+      } else if (confereCbs && (tribRegular || alc) && pCbs !== 0) {
         add(`rej. 1037: alíquota da CBS deve ser zero com tributação regular ou gALCZFMCBS ${nItem} — UB56-20`, at('gIBSCBS', 'gCBS', 'pCBS'));
       }
 
