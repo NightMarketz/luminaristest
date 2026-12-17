@@ -23,7 +23,7 @@ atualizado: "2026-11-07"
 nenhuma origem gera proposta de exclusão e o chat também a recusa (`Unsupported proposal action`). O despachante do PR-7
 repete essa recusa (400). Se um PR futuro gerar `DELETE`, o despachante ganha o caminho junto.
 
-**Achado fora de escopo (para o dono):** o caminho antigo do chat (`ChatService` com `confirmedProposalId` →
-`LuminarisAgentService.executeProposal`) executa qualquer proposta do dono pelo id, inclusive a de teammate, sem olhar
-`status` nem `expiresAt`, e apaga a linha. Hoje só o FE do chat chama esse caminho com ids que ele mesmo recebeu; fechar
-isso (recusar proposta com `teammateId`, ou mandar o chat pela caixa) muda o nó vizinho `chat` e fica para decisão.
+**Caminho do chat, decidido pelo dono em 16/12/2026 (cartão, "Consertar no #1658"):** ao guardar a linha como
+`EXECUTED`/`REJECTED`/`EXPIRED`, a caixa tornou possível reexecutar pelo chat (`confirmedProposalId` →
+`LuminarisAgentService.executeProposal`) uma proposta já decidida. O chat passa a executar só proposta `PENDING` e no
+prazo, reservada na mesma tx que grava o dado; a linha confirmada por ele fica `EXECUTED` em vez de ser apagada.
