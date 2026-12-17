@@ -1,6 +1,6 @@
 import prisma from '../../../lib/prisma';
 import { ActionProposal, Prisma } from 'generated/prisma';
-import { ActionProposalCreateInput, IActionProposalRepository } from './IActionProposalRepository';
+import { ActionProposalCreateInput, ActionProposalStatus, IActionProposalRepository } from './IActionProposalRepository';
 
 export class ActionProposalRepository implements IActionProposalRepository {
     async create(data: ActionProposalCreateInput): Promise<ActionProposal> {
@@ -57,4 +57,9 @@ export class ActionProposalRepository implements IActionProposalRepository {
     async deleteByUserId(userId: string): Promise<void> {
         await prisma.actionProposal.deleteMany({ where: { userId } });
     }
+
+    async listByStatus(userId: string, status: ActionProposalStatus): Promise<ActionProposal[]> {
+        return prisma.actionProposal.findMany({ where: { userId, status }, orderBy: { createdAt: 'desc' } });
+    }
+
 }
