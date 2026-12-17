@@ -54,3 +54,26 @@ export function reaisToCentsHalfUp(n: number): bigint {
 export function roundReaisToCents(n: number): number {
   return MODO_REAIS_PARA_CENTAVOS === 'FLOAT_LEGADO' ? reaisToCentsLegado(n) : Number(reaisToCentsHalfUp(n));
 }
+
+/** |n| finito como inteiro + casas decimais, lido do texto mais curto do double (0,333 → 333 e 3 casas; 1e21 → 0 casas). */
+function decompor(n: number): { coeficiente: bigint; casas: number } {
+  const [mantissa, expoente = '0'] = String(Math.abs(n)).split('e');
+  const [inteira, fracao = ''] = mantissa.split('.');
+  const casas = fracao.length - Number(expoente);
+  const digitos = BigInt(inteira + fracao);
+  return casas >= 0 ? { coeficiente: digitos, casas } : { coeficiente: digitos * 10n ** BigInt(-casas), casas: 0 };
+}
+
+/**
+ * `quantidade × preço` em centavos, com a conta feita em DECIMAL (BigInt) e arredondada UMA vez, meio-para-cima sobre a
+ * magnitude (CENTAVOS-EXATOS PR-4; F-CE-2 b, F-CE-3 a): 2,5 × 33,33 = 83,325 → 8333. Multiplicar em float antes de arredondar
+ * perderia o meio exato (1,005 × 3 sai 3,0149999999999997 em float; aqui 3,015 → 302). Não finito lança `RangeError`.
+ */
+export function multiplyToCentsHalfUp(quantidade: number, precoReais: number): bigint {
+  if (!Number.isFinite(quantidade) || !Number.isFinite(precoReais)) throw new RangeError('multiplyToCentsHalfUp: valor não finito');
+  const q = decompor(quantidade);
+  const p = decompor(precoReais);
+  const divisor = 10n ** BigInt(q.casas + p.casas);
+  const centavos = (q.coeficiente * p.coeficiente * 200n + divisor) / (2n * divisor);
+  return quantidade < 0 !== precoReais < 0 ? -centavos : centavos;
+}

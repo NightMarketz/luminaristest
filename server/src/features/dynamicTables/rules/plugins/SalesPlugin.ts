@@ -15,6 +15,7 @@
  */
 import type { RulePlugin } from '../RuleTypes';
 import { ValidationError } from '../../../../lib/errors';
+import { saleTotalsCents } from '../../../../lib/saleLine';
 import { tableMatches } from '../shared/tableFinder';
 import { SALE_KEYS } from './sales/shared';
 import {
@@ -57,6 +58,12 @@ const isSaleItemsTable = (ctx: RuleContext) =>
 /** True when the current table is the Sale header table (intra-plugin branch). */
 const isSaleHeaderTable = (ctx: RuleContext) =>
   tableMatches(ctx.table, { internalNames: [SCHEMA_KEYS.SALES], names: ['Sales', 'sales', 'Vendas'] });
+
+/**
+ * Venda que já estava num destes status mantém o total gravado: é o valor que foi ao razão. Recalcular mudaria 1 centavo
+ * em venda antiga com fração de centavo, sem ajuste contábil (CENTAVOS-EXATOS PR-4; dono, 2026-12-17).
+ */
+const TOTAL_CONGELADO: ReadonlySet<string> = new Set(['Finalized', 'Cancelled', 'Returned']);
 
 export const SalesPlugin: RulePlugin = {
   name: 'SalesPlugin',
@@ -146,15 +153,9 @@ export const SalesPlugin: RulePlugin = {
       }
       // Validate discount <= subtotal
       const currentData = ctx.after ?? ctx.before ?? {};
-      const discount = Number(currentData?.discountAmount ?? 0) || 0;
-      let subtotal = 0;
-      for (const it of items) {
-        // Toda linha conta a quantidade (VP-1 pacote; VP-1b serviço, D-2026-11-04-VENDA-QUANTIDADE-SERVICO-E-PV-A).
-        const qty = Number(it.data?.quantity || 1);
-        const price = Number(it.data?.unitPrice || 0);
-        subtotal += qty * price;
-      }
-      if (discount > subtotal) {
+      // Toda linha conta a quantidade (VP-1 pacote; VP-1b serviço, D-2026-11-04-VENDA-QUANTIDADE-SERVICO-E-PV-A).
+      const { subtotalCents, discountCents } = saleTotalsCents(items.map((it) => it.data), currentData?.discountAmount);
+      if (discountCents > subtotalCents) {
         throw new ValidationError('Desconto não pode ser maior que o subtotal.');
       }
       // EFICIENCIA-FISCAL PR-1 item 2: desconto itemizado, tipo do desconto e preço = catálogo (I-1, I-4).
@@ -331,19 +332,16 @@ export const SalesPlugin: RulePlugin = {
     const prevStatus = String(ctx.before?.status || 'Draft');
     const nextStatus = String(ctx.after?.status || prevStatus);
 
-    // Sempre recompute totais após update (status ou pagamento), baseado nos itens atuais
+    // Recalcula os totais dos itens atuais, menos quando a venda já tinha saído do rascunho (ver TOTAL_CONGELADO)
     const { items, saleUnitId } = await loadSaleItems(ctx);
-    let subtotal = 0;
-    for (const it of items) {
-      // Toda linha conta a quantidade (VP-1 pacote; VP-1b serviço, D-2026-11-04-VENDA-QUANTIDADE-SERVICO-E-PV-A).
-      const qty = Number(it.data?.quantity || 1);
-      const price = Number(it.data?.unitPrice || 0);
-      subtotal += qty * price;
-    }
     // Merge values without clobbering unrelated data
     const currentData = ctx.after ?? ctx.before ?? {};
-    const discount = Number(currentData?.discountAmount ?? 0) || 0;
-    const merged: Record<string, unknown> = { ...currentData, subtotal, totalAmount: Math.max(0, subtotal - discount) };
+    // Centavos inteiros, arredondados por linha e somados (CENTAVOS-EXATOS PR-4, F-CE-3 a); grava reais com 2 casas.
+    const { subtotalCents, totalCents } = saleTotalsCents(items.map((it) => it.data), currentData?.discountAmount);
+    const totais = TOTAL_CONGELADO.has(prevStatus)
+      ? { subtotal: ctx.before?.subtotal, totalAmount: ctx.before?.totalAmount }
+      : { subtotal: subtotalCents / 100, totalAmount: totalCents / 100 };
+    const merged: Record<string, unknown> = { ...currentData, ...totais };
 
     // Atualiza métricas agregadas do cliente e flags de receita nova/recorrente na venda
     await applyCustomerRevenueSideEffects(ctx, ctx.before ?? {}, merged, prevStatus, nextStatus);
