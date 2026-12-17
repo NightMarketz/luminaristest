@@ -70,9 +70,10 @@ const estado: Rodar = (args, amb) => amb.saida(JSON.stringify(tarefaDe(amb, args
 /** O BRIEF não troca depois de aberto: caminho que outra worktree não acharia é recusado aqui, e não em `spec_entregue`. */
 function specPedida(amb: Ambiente, lidos: Lidos): { spec: string; comando: string } {
   const spec = exigida(lidos, 'spec').replace(/\\/g, '/').replace(/^\.\//, '');
-  arquivoDaWorktree(amb.repo, spec, 'o BRIEF');
   const comando = canonico({ acao: 'abrir', spec });
+  // Antes de tocar o disco: no Linux, nome de mais de 255 bytes já falha na leitura, e a recusa sairia como infra.
   if (comando.length > 500) throw guarda(`caminho do BRIEF longo demais para a trilha (${comando.length} de 500)`);
+  arquivoDaWorktree(amb.repo, spec, 'o BRIEF');
   return { spec, comando };
 }
 
