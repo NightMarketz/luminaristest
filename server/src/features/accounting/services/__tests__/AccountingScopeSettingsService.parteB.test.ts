@@ -13,7 +13,7 @@ import type { IAccountantAssignmentRepository } from '../../repositories/IAccoun
 import type { IAccountingPolicyVersionRepository } from '../../repositories/IAccountingPolicyVersionRepository';
 import type { IAccountRepository } from '../../repositories/IAccountRepository';
 import type { IBankSettlementRepository } from '../../repositories/IBankSettlementRepository';
-import type { ILalurRepository } from '../../repositories/ILalurRepository';
+import type { ILalurRepository } from '../../paises/br/repositories/ILalurRepository';
 import { AccountingScopeSettingsService } from '../AccountingScopeSettingsService';
 
 const owner = resolveAccountingScopeInternal({ userId: 'dono' }, 'unit-1');

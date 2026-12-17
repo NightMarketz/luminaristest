@@ -17,7 +17,7 @@ import { logger } from '../../../../lib/logger';
 import { PAYLOAD_ALLOWLIST } from '../../domain/audit/auditCanonical';
 import type { SpedEcfRealRequestDto } from '../../dtos/SpedEcfRealDto';
 import type { AccountingDataExchangeJob, LalurParteBAccount } from 'generated/prisma';
-import type { LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../../repositories/ILalurRepository';
+import type { LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../../paises/br/repositories/ILalurRepository';
 import { LalurService, type LalurParteBBalancesDiagnostic } from '../../paises/br/services/LalurService';
 
 const savedBuffers: Buffer[] = [];

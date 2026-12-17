@@ -17,9 +17,9 @@
 
 Metade da F1 já está na `main` por outro caminho. O #1356 (regra `C1`, 25/11) pôs as portas `AccountDeletionGuard` e
 `ChartStructureRule` em `ports/LedgerPorts.ts`, com os adaptadores BR em `paises/br/`, e tirou o e-Lalur e a ECD do
-`PostingService`; as lacunas `41b5` e `0a7b` estão resolvidas. O que falta vem agora em **8 PRs**, todos dentro de 15/800:
+`PostingService`; as lacunas `41b5` e `0a7b` estão resolvidas. O que falta vem agora em **9 PRs**, todos dentro de 15/800:
 - três PRs-A′: `monthBounds`; porta da conta da Parte B; regra da ECD no kit, que fecha a `a8c7` (F-PBF1-12 b);
-- cinco PRs-B, que movem o Lalur por camada (F-PBF1-11 b). A única reexportação temporária é a do `Lalur.model.ts`.
+- seis PRs-B (B1, B2, B3, B3b, B4a, B4b), que movem o Lalur por camada (F-PBF1-11 b). Há duas reexportações temporárias, nunca vivas ao mesmo tempo: a do `ILalurRepository.ts` (B3 → B3b) e a do `Lalur.model.ts` (B4a → B4b).
 
 **Risco principal:** os kits v3–v5 publicados criam `2.1.3`..`2.1.6` com 3 níveis (fato 9). Pelo F-PBF1-13 (a), a regra
 da ECD vale só para as versões do plano atual, e essas versões seguem criando como hoje. O A′3 precisa separar a época sem
@@ -98,11 +98,12 @@ ele usa uma reexportação temporária para a camada que estourou (F-PBF1-11 b),
 | **A′3** regra da ECD no kit (`a8c7`) | R3.5–R3.7 | ≤ 9 (F-PBF1-13 a): `lib/factory.ts`, `sectorKits/services/{kitInstallPorts,KitInstallService,KitUpgradeService}.ts`, `sectorKits/dtos/SectorKitDto.ts`, `sectorKits/__tests__/kitChartStructureRule.test.ts` (novo), `sectorKits/__tests__/KitInstallService.test.ts`, `sectorKits/__tests__/KitInstallService.integration.test.ts`; `kitV3ConteudoFiscal` e `kitV5Emenda33` ficam sem mudança | ~200 | caracterização dos kits × regra; conta inválida recusada; `exists` não roda a regra | A′2 (os dois mexem no `factory.ts`) |
 | **B1** camada `services` | R3.8 | 15: renomes de `LalurService`, `lalurParteBBalances`, `IFixedAssetReader`, `FixedAssetParteBReader` e 3 testes (7); imports em `InterestOnEquityService`, `SpedEcfRealGenerationService`, `lib/factory.ts`, `services/__tests__/SpedEcfRealGenerationService.test.ts`, `controllers/__tests__/mensagensIdInterno.lote5.integration.test.ts`, `models/__tests__/lalurCatalog.test.ts` (6); `.dependency-cruiser.cjs` (+2 entradas); `ADR-PAIS-NA-BORDA.md` (§3.1 com as 7 entradas datadas, §5 linha F1) | ~150 | diff mecânico (R3.12); `check:arch` verde com as 2 entradas | #1584; A′1; A′2 |
 | **B2** camada `dtos` e o `lalurBlocoF` | R3.9 | 7: renomes de `LalurDto` e `lalurBlocoF` com os testes (4); `LalurService`, `controllers/lalurController.ts`, `my-app/lib/services/lalur.service.ts` (3); gerados: chave no `__dto-shapes__.json` e `LalurDto.gen.ts` | ~60 | só o caminho muda na chave do snapshot | B1 |
-| **B3** camada `repositories` | R3.10 | 15: renomes de `ILalurRepository` e `LalurRepository` (2); imports em `CompanyFiscalProfileService`, `InterestOnEquityService`, `SpedEcfRealGenerationService`, `TaxAssessmentService`, `lib/factory.ts`, `__tests__/core-boundary.test.ts`, `SpedEcfRealGenerationService.test.ts`, `lib/__tests__/ecfReal.test.ts`, `ProvenanceAttachIdempotency.integration.test.ts`, `LalurAccountDeletionGuard`, `LalurParteBAccountLookup`, `LalurService`, `LalurService.parteB.test.ts` (13) | ~60 | diff mecânico; nenhuma entrada nova no `LEGADO_BR` | B2 |
+| **B3** camada `repositories` | R3.10 | 14 (medido em 17/12: eram 16, porque `AccountingPolicyVersionService.test.ts` e `AccountingScopeSettingsService.parteB.test.ts`, do A′2, também importam o `ILalurRepository`): renomes de `ILalurRepository` e `LalurRepository` (2); reexportação do `ILalurRepository` no caminho antigo (1) + 1 entrada no `LEGADO_BR` (1); imports em `CompanyFiscalProfileService`, `InterestOnEquityService`, `SpedEcfRealGenerationService`, `TaxAssessmentService`, `lib/factory.ts`, `ProvenanceAttachIdempotency.integration.test.ts`, `LalurAccountDeletionGuard`, `LalurParteBAccountLookup`, `LalurService`, `LalurService.parteB.test.ts` (10). `core-boundary.test.ts` não muda: seus caminhos são texto de teste, não import | ~60 | diff mecânico; a única entrada nova no `LEGADO_BR` é a da reexportação | B2 |
+| **B3b** camada `repositories`, 2/2 | R3.10 | 7: apaga a reexportação de `repositories/ILalurRepository.ts` e sua entrada no `LEGADO_BR` (2); imports em `AccountingPolicyVersionService.test.ts`, `AccountingScopeSettingsService.parteB.test.ts`, `SpedEcfRealGenerationService.test.ts`, `lib/__tests__/ecfReal.test.ts` (4); este BRIEF (1) | ~20 | nenhum import do caminho antigo (restam só 3 textos de teste no `core-boundary.test.ts`); `check:arch` verde sem a entrada; diff mecânico | B3 |
 | **B4a** camada `models`, 1/2 | R3.11 | 15: `Lalur.model.ts` na borda + **reexportação** no caminho antigo (2); `ecf-l12-linhas.json` e `lalurCatalog.test.ts` (2); `scripts/ecf-tabelas-dinamicas-to-catalog.mjs` (1); `.dependency-cruiser.cjs` (a reexportação entra no `LEGADO_BR`) (1); os 6 importadores já na borda (`LalurDto`, `FixedAssetParteBReader`, `IFixedAssetReader`, `LalurService`, `lalurParteBBalances`, `LalurService.parteB.test.ts`); 3 testes do centro (`models/__tests__/taxAssessment{CalcAnual,EcfLinhas,Rastreio}.test.ts`) | ~80 | a reexportação é uma linha só (`export * from`); `check:arch` verde | B3 |
 | **B4b** camada `models`, 2/2 | R3.11, R3.13 | 14: os 12 importadores restantes do centro (`TaxAssessmentDto`, `models/taxAssessment{Calc,CalcAnual,EcfLinhas,MemoExport}`, `CompanyFiscalProfileService`, `InterestOnEquityService`, `SpedEcfRealGenerationService`, `TaxAssessmentPeriodosService`, `TaxAssessmentService`, `lalurController.integration.test.ts`, `ecfReal.test.ts`); a reexportação apagada; `.dependency-cruiser.cjs` (sai a reexportação, entram as 5 entradas restantes) | ~60 | prova da `P1` por plantio (R3.13); `grep` da reexportação = 0 | B4a |
 
-**Handoff:** uma sessão por PR-A′ (`sessao-feature`). Os 5 PRs-B são mecânicos e podem ficar numa sessão só, que fecha com
+**Handoff:** uma sessão por PR-A′ (`sessao-feature`). Os 6 PRs-B são mecânicos e podem ficar numa sessão só, que fecha com
 handoff depois do B3.
 
 ## R3. Itens revisados (substituem os itens 1–13 de 24/11; 14–24 seguem com os ajustes abaixo)
@@ -148,8 +149,9 @@ handoff depois do B3.
 9. **B2 (`dtos` e `lalurBlocoF`).** `LalurDto` vai para `paises/br/dtos/`, e `lalurBlocoF`, para `paises/br/models/`. O
    `lalurBlocoF` não importa nada, e seus dois importadores já estão na borda ou movem junto. Por isso ele sai daqui, e não
    do B4, onde faltaria espaço. A chave do `LalurDto` no snapshot muda de caminho (item 18 de 24/11).
-10. **B3 (`repositories`).** `git mv` para `paises/br/repositories/`. Os importadores do centro já estão no `LEGADO_BR`
-    (#1584 e B1).
+10. **B3/B3b (`repositories`).** `git mv` para `paises/br/repositories/`. Os importadores do centro já estão no `LEGADO_BR`
+    (#1584 e B1). A B3 deixa uma reexportação do `ILalurRepository`, porque a camada media 16 arquivos (dois testes do A′2 não estavam
+    na medida de 13/12) e a B3b a apaga com a entrada do `LEGADO_BR`.
 11. **B4a/B4b (`models` e `fixtures`).**
     - B4a: `Lalur.model.ts` vai para `paises/br/models/`, e `ecf-l12-linhas.json` para `paises/br/fixtures/` (F-PBF1-8 a,
       com o `OUT_PATH` e o `FIXTURE` do script e o `lalurCatalog.test.ts`). No caminho antigo fica a **reexportação**
@@ -251,8 +253,8 @@ Os DTOs HTTP não mudam. O PR-B só troca o **caminho** da chave do `LalurDto` n
 | F-PBF1-12 `a8c7` | **(b), contra a recomendação (a)**: a F1 aplica a regra da ECD no kit, num PR-A′ próprio (A′3), e fecha a `a8c7` |
 
 Escolhas de rotina feitas ao aplicar o F-PBF1-11 (b) (declaradas aqui, sem fork):
-- A reexportação só é usada onde a camada não cabe em 15 arquivos. Pela medida de 13/12, isso acontece só no `Lalur.model`
-  (B4a → B4b).
+- A reexportação só é usada onde a camada não cabe em 15 arquivos. Pela medida de 13/12, isso acontecia só no `Lalur.model`
+  (B4a → B4b); a medida de 17/12 acrescentou o `ILalurRepository` (B3 → B3b). Nunca há duas vivas ao mesmo tempo.
 - O `lalurBlocoF` vai no B2 porque não importa nada e seus importadores já estão na borda.
 - O PR-A′ foi dividido em três (A′1..A′3) porque, com o kit, passaria de 15 arquivos.
 
@@ -278,8 +280,8 @@ coordena, mesmo dia): **F-PBF1-13 (a)** e **F-PBF1-14 (a)**. A tabela fica para 
 - `A′1` e `A′2` · **antes** do B1 · sem eles, o `git mv` deixa os 2 serviços de configuração e os 5 serviços do `mesBounds`
   (centro) importando a borda, e a `P1` reprova.
 - `A′2 → A′3` · em série · os dois editam o `lib/factory.ts`.
-- `B1 → B2 → B3 → B4a → B4b` · em série · cada um edita arquivos que o anterior moveu (`LalurService` em B2 e B3; os
-  importadores na borda em B4a), e a reexportação do B4a só sai no B4b.
+- `B1 → B2 → B3 → B3b → B4a → B4b` · em série · cada um edita arquivos que o anterior moveu (`LalurService` em B2 e B3; os
+  importadores na borda em B4a), a reexportação da B3 só sai na B3b e a do B4a só sai no B4b.
 - `#1569` (module-boundaries) · antes ou depois, nunca no meio de um PR · o A′2 cria o adaptador já em `paises/br/adapters/`.
   O conflito esperado é no `lib/factory.ts` e no import do `AccountingScope`. Os PRs-B medem de novo depois dele.
 - Pouso da F3 (PR-F3-P, BRIEF F3 §R2) · independente · os write-sets só se cruzam em `lib/factory.ts` e
@@ -294,7 +296,7 @@ coordena, mesmo dia): **F-PBF1-13 (a)** e **F-PBF1-14 (a)**. A tabela fica para 
 | A′3 | `server/src/lib/factory.ts`; `server/src/features/sectorKits/services/{kitInstallPorts,KitInstallService,KitUpgradeService}.ts`; `server/src/features/sectorKits/dtos/SectorKitDto.ts`; `server/src/features/sectorKits/__tests__/{kitChartStructureRule,KitInstallService,KitInstallService.integration}.test.ts` |
 | B1..B4b | `server/src/features/accounting/paises/br/{services,dtos,models,repositories,fixtures}/**`; os arquivos do Lalur na origem (fato 5); os importadores listados no §R2; `server/.dependency-cruiser.cjs`; `docs/adr/ADR-PAIS-NA-BORDA.md`; `scripts/ecf-tabelas-dinamicas-to-catalog.mjs`; `my-app/lib/services/lalur.service.ts`; gerados: `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`, `my-app/types/contracts/accounting/paises/br/LalurDto.gen.ts` |
 
-**Choke points (PAR-001):** `server/src/lib/factory.ts` (A′2, A′3, B1, B3), `server/.dependency-cruiser.cjs` (B1, B4a,
+**Choke points (PAR-001):** `server/src/lib/factory.ts` (A′2, A′3, B1, B3), `server/.dependency-cruiser.cjs` (B1, B3, B3b, B4a,
 B4b), `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json` (B2).
 
 ---
