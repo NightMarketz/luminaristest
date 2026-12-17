@@ -70,7 +70,7 @@ function setup(rows: ActionProposal[], clock: () => Date = () => AGORA) {
   const effects = { afterDataWrite: jest.fn() };
   const teammates = { listLive: jest.fn(async () => [{ id: 'tm1', name: 'Conciliador' }]) };
   const svc = new ProposalInboxService(repo, teammates as never, [new TableRowProposalDispatcher(tables, effects)], clock);
-  return { svc, store, tables, effects };
+  return { svc, store, tables, effects, repo };
 }
 
 const doChat = row({ id: 'chat1' });
@@ -172,6 +172,14 @@ describe('item 32 — confirmar despacha pelo kind; rejeitar; vencida → 409', 
     await expect(svc.confirm(dono, 'chat1')).rejects.toMatchObject({ statusCode: 409, errorCode: PROPOSTA_NAO_PENDENTE });
     await expect(svc.reject(dono, 'chat1')).rejects.toMatchObject({ statusCode: 409, errorCode: PROPOSTA_NAO_PENDENTE });
     expect(tables.createTableData).toHaveBeenCalledTimes(1);
+  });
+
+  it('perdeu a troca de status para outro clique → 409 e o despachante não roda (L-20261217-002430-d664)', async () => {
+    const { svc, tables, repo } = setup([doChat]);
+    (repo.transition as jest.Mock).mockResolvedValue(false);
+    await expect(svc.confirm(dono, 'chat1')).rejects.toMatchObject({ statusCode: 409, errorCode: PROPOSTA_NAO_PENDENTE });
+    await expect(svc.reject(dono, 'chat1')).rejects.toMatchObject({ statusCode: 409, errorCode: PROPOSTA_NAO_PENDENTE });
+    expect(tables.createTableData).not.toHaveBeenCalled();
   });
 
   it('proposta de outro dono → 404, sem tocar no status', async () => {
