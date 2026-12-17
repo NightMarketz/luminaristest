@@ -14,14 +14,6 @@ const eslintConfig = [
       "@typescript-eslint/no-empty-object-type": "warn",
       "@typescript-eslint/no-empty-interface": "warn",
       "react-hooks/exhaustive-deps": "warn",
-      // Regras novas do eslint-plugin-react-hooks 7 (vêm no eslint-config-next 16, PR #1627): acusam código
-      // existente (em `eslint .`: set-state-in-effect 161, refs 13, purity 2, immutability 1).
-      // Desligadas só no lint de dev para o bump não exigir reescrita de código de aplicação; o lint:gate
-      // (eslint.gate.config.mjs) não muda. Registradas na caixa de lacunas.
-      "react-hooks/set-state-in-effect": "off",
-      "react-hooks/refs": "off",
-      "react-hooks/purity": "off",
-      "react-hooks/immutability": "off",
     },
   },
 ];
