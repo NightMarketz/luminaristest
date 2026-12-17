@@ -527,4 +527,13 @@ describe('AccountsReceivablePanel — imposto retido pelo cliente (RETENCOES-FON
     confirmar();
     expect(await screen.findByText(/no Perfil fiscal antes de registrar/)).toBeInTheDocument();
   });
+
+  it('a nota do lançamento só diz banco pelo saldo integral enquanto não há imposto retido (L-20261217-202518-271f)', async () => {
+    await abrir();
+    expect(screen.getByText(/D Banco \/ C Clientes pelo saldo integral/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    expect(screen.getByText(/D Banco pelo valor líquido e D Retenções a conciliar pelo imposto retido/)).toBeInTheDocument();
+    expect(screen.queryByText(/D Banco \/ C Clientes pelo saldo integral/)).not.toBeInTheDocument();
+  });
 });
