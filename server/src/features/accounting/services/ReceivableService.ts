@@ -17,12 +17,17 @@
  *              teste: SubledgerReversalAtomicity.integration.test.ts › "razão estornado + recibo ACTIVE → reconcileReceivables conclui o estorno (recibo CANCELLED, título reaberto, 1 auditoria, sem 2º estorno)"
  *              teste: SubledgerReversalAtomicity.integration.test.ts › "o estorno já está no razão e o período dele FECHOU → repetir cancelReceipt conclui (a idempotência do reverseEntry vem ANTES do gate de período)"
  *              teste: SubledgerReversalAtomicity.integration.test.ts › "reconhecimento estornado + título OPEN → reconcileReceivables conclui o cancelamento (CANCELLED, deletedAt, chave de negócio liberada)"
+ *   RETENCOES-FONTE PR-3 (item 24): a retenção sofrida é baixa SEM caixa (kind WITHHOLDING, sourceType='ar.receipt') que nasce na tx do
+ *              recibo do caixa, com a TaxWithholding SUFFERED. Ordem no razão: recibo do caixa, depois as baixas; o título só sai de
+ *              RECEIVING com todas lançadas. No estorno a ordem é a mesma: o estorno do caixa é o marco e o reconcile completa o resto.
+ *              teste: retencoesFontePr3.integration.test.ts › "item 24: crash entre o recibo e as retenções fica RECEIVING e o reconcile completa uma vez só"
+ *              teste: retencoesFontePr3.integration.test.ts › "item 24: crash no meio do estorno, o reconcile estorna as retenções que faltaram e reabre o título"
  *   fora da tx — nada
  */
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
-import type { Account, Receivable, ReceivableReceipt } from 'generated/prisma';
+import type { Account, Receivable, ReceivableReceipt, TaxWithholding } from 'generated/prisma';
 import { CLIENTES_A_RECEBER_CODE } from '../fixtures/ChartOfAccountsFixture';
 import { centsFromDb } from '../models/money';
 import {
@@ -43,7 +48,7 @@ import type {
   ListReceivablesQueryInput,
   RegisterReceiptInput,
 } from '../dtos/ReceivableDto';
-import type { IReceivableRepository, ReceivableWithReceipts } from '../repositories/IReceivableRepository';
+import type { CreateReceiptData, IReceivableRepository, ReceivableWithReceipts } from '../repositories/IReceivableRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { ICollectionChargeRepository } from '../repositories/ICollectionChargeRepository';
@@ -57,6 +62,8 @@ import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
+import { WITHHOLDING_KIND } from '../models/Payable.model';
+import type { SufferedWithholdingService } from './SufferedWithholdingService';
 import { resolveOrCreateCounterpartyId } from './counterpartyResolution';
 
 /**
@@ -124,6 +131,13 @@ export class ReceivableService {
     // reconcile e alerta na 1ª captura. Ausente = comportamento anterior (só log). `cancelReceivable` NÃO ganha `CANCELLING` (F-AR-1 a).
     private readonly pendingRecorder?: ReconcilePendingRecorder,
   ) {}
+
+  private suffered?: SufferedWithholdingService;
+
+  /** RETENCOES-FONTE PR-3 (item 24). Setter como no PayableService: o serviço nasce depois das dependências. */
+  setSufferedWithholding(service: SufferedWithholdingService): void {
+    this.suffered = service;
+  }
 
   // ---------------------------------------------------------------------------
   // Reads
@@ -281,9 +295,12 @@ export class ReceivableService {
     const amountCents = centsFromDb(receivable.amountCents);
     const receivedBefore = centsFromDb(receivable.receivedCents);
     const remaining = amountCents - receivedBefore;
-    if (dto.amountCents > remaining) {
+    // Item 24: `withholdings` é o que o cliente reteve, POR FORA de `amountCents` (o caixa); a soma dos dois abate o saldo.
+    const retencoes = dto.withholdings ?? [];
+    const totalCents = dto.amountCents + retencoes.reduce((s, r) => s + r.amountCents, 0);
+    if (totalCents > remaining) {
       throw new ValidationError(
-        `Valor do recebimento (${dto.amountCents} centavos) excede o saldo em aberto (${remaining} centavos).`,
+        `Valor do recebimento (${totalCents} centavos${retencoes.length > 0 ? ', com as retenções' : ''}) excede o saldo em aberto (${remaining} centavos).`,
       );
     }
 
@@ -294,9 +311,10 @@ export class ReceivableService {
     }
     const debitAccountId = dto.method === PROVIDER_BALANCE_METHOD || split ? options.debitAccountId ?? null : null;
     const debitCode = await this.resolveReceiptDebitCode(scope, dto.method, debitAccountId);
+    const plano = retencoes.length > 0 ? await this.exigirSuffered().planejar(scope, receivable, dto, retencoes) : null;
 
     // ATOMIC SUM-CAS (D4 + ADR §3) — OPEN|PARTIALLY_RECEIVED → RECEIVING, receivedCents += amount.
-    const claimed = await this.receivableRepo.claimForReceipt(scope, receivableId, amountCents, dto.amountCents);
+    const claimed = await this.receivableRepo.claimForReceipt(scope, receivableId, amountCents, totalCents);
     if (claimed === 0) {
       throw new ValidationError(
         'A conta já está em recebimento, não está mais aberta ou o saldo não comporta este recebimento.',
@@ -307,7 +325,7 @@ export class ReceivableService {
     let receipt: ReceivableReceipt | undefined;
     try {
       // Mint the receipt row (ACTIVE) — its id is the receipt idempotency key (D3).
-      receipt = await this.receivableRepo.createReceipt({
+      const data: CreateReceiptData = {
         userId,
         unitId,
         receivableId,
@@ -318,13 +336,21 @@ export class ReceivableService {
         status: 'ACTIVE',
         debitAccountId,
         ...(split ? { kind: SPLIT_IBS_CBS_KIND } : {}),
-      });
+      };
+      receipt = plano
+        ? await this.receivableRepo.runTransaction(async (tx) => {
+            const criado = await this.receivableRepo.createReceipt(data, tx);
+            await this.exigirSuffered().gravar(scope, plano, receivable, criado, tx);
+            return criado;
+          })
+        : await this.receivableRepo.createReceipt(data);
 
       const entry = await this.posting.postEntry(
         scope,
         this.buildReceiptInput(scope, receivable, receipt, debitCode, dto),
       );
       posted = true;
+      const retidas = plano ? await this.postSufferedWithholdings(scope, receivable, receipt.id) : null;
 
       // Finalize (tx) — link the entry, mark RECEIVED via the atomic RECEIVING→RECEIVED CAS, emit the
       // domain audit ONLY when THIS call performed the transition. The ledger is already committed; if
@@ -333,10 +359,11 @@ export class ReceivableService {
       // Balance after this receipt READ from the row inside the tx (review #307 F3) — mirror of AP.
       await this.receivableRepo.runTransaction(async (tx) => {
         await this.receivableRepo.updateReceipt(scope, receipt!.id, { entryId: entry.id }, tx);
+        if (retidas) await this.linkSufferedEntries(scope, retidas.lancamentos, tx);
         const flipped = await this.receivableRepo.finalizeIfReceiving(scope, receivableId, amountCents, tx);
         if (flipped === 1) {
           const row = await this.receivableRepo.findById(scope, receivableId, tx);
-          const receivedCentsAfter = row ? centsFromDb(row.receivedCents) : receivedBefore + dto.amountCents;
+          const receivedCentsAfter = row ? centsFromDb(row.receivedCents) : receivedBefore + totalCents;
           await this.auditService.append(tx, scope, {
             actorUserId: scope.actorUserId,
             eventType: 'receivable.settlement_registered',
@@ -359,7 +386,7 @@ export class ReceivableService {
       // Only safe to revert BEFORE the ledger commit. After a successful post, the money is booked —
       // leave it RECEIVING for reconcile to finalize (never revert over a real posting).
       if (!posted) {
-        await this.revertClaim(scope, receivableId, receipt, dto.amountCents);
+        await this.revertClaim(scope, receivableId, receipt, totalCents);
       }
       throw error;
     }
@@ -480,9 +507,21 @@ export class ReceivableService {
       throw new NotFoundError(`Recebimento '${receiptId}' não foi encontrado.`);
     }
     if (receipt.status === 'CANCELLED') return receipt; // idempotent
+    if (receipt.kind === WITHHOLDING_KIND) {
+      throw new ValidationError('RETENCAO_ESTORNO_PELA_ORIGEM: estorne o recebimento que trouxe a retenção; ela sai junto.', null, 'RETENCAO_ESTORNO_PELA_ORIGEM');
+    }
+    const settlement = await this.posting.findEntryBySource(scope, AR_RECEIPT_SOURCE_TYPE, receiptId);
+    const retidas = await this.sufferedEntries(scope, receiptId);
+    // Baixa sem lançamento = registro em trânsito: estornar agora deixaria a retenção ser lançada DEPOIS do estorno.
+    if (retidas.length > 0 && (!settlement || retidas.some((r) => !r.entry))) {
+      throw new ConflictError(
+        'RECEBIMENTO_EM_ANDAMENTO: as retenções deste recebimento ainda não foram todas lançadas; rode a reconciliação de contas a receber e tente de novo.',
+        'RECEBIMENTO_EM_ANDAMENTO',
+      );
+    }
 
     // Review #307 F1 — authoritative check screened BEFORE the reversal (mirror of AP cancelPayment).
-    const cents = centsFromDb(receipt.amountCents);
+    const cents = centsFromDb(receipt.amountCents) + retidas.reduce((s, r) => s + centsFromDb(r.linha.amountCents), 0);
     const current = await this.receivableRepo.findById(scope, receivableId);
     if (!current) throw new NotFoundError(`Conta a receber '${receivableId}' não foi encontrada.`);
     if (centsFromDb(current.receivedCents) < cents) {
@@ -491,7 +530,6 @@ export class ReceivableService {
       );
     }
 
-    const settlement = await this.posting.findEntryBySource(scope, AR_RECEIPT_SOURCE_TYPE, receiptId);
     let reversalEntryId: string | null = null;
     if (settlement) {
       const { reversal } = await this.posting.reverseEntry(scope, {
@@ -502,6 +540,7 @@ export class ReceivableService {
         automaticWriter: true,
       });
       reversalEntryId = reversal.id;
+      await this.reverseSufferedEntries(scope, retidas, dto.reversalDate, dto.reason || `Cancelamento do recebimento ${receiptId} da conta a receber ${receivableId}`);
     }
 
     // Reversal in PostingService's own tx (commit 1); balance + status in ONE tx (commit 2, shared with the reconcile re-drive).
@@ -522,7 +561,6 @@ export class ReceivableService {
   ): Promise<{ receipt: ReceivableReceipt; completed: boolean }> {
     const receiptId = receipt.id;
     const receivableId = receipt.receivableId;
-    const cents = centsFromDb(receipt.amountCents);
     return this.receivableRepo.runTransaction(async (tx) => {
       // Authoritative idempotency gate INSIDE the tx (review #307 F8) — mirror of AP cancelPayment.
       const flipped = await this.receivableRepo.cancelReceiptIfActive(scope, receiptId, tx);
@@ -533,6 +571,7 @@ export class ReceivableService {
         return { receipt: already, completed: false };
       }
       const cancelled = { ...receipt, status: 'CANCELLED' };
+      const cents = centsFromDb(receipt.amountCents) + ((await this.suffered?.reverterNaTx(scope, receiptId, tx)) ?? 0);
       const released = await this.receivableRepo.releaseSettlement(scope, receivableId, cents, tx);
       if (released === 0) {
         throw new ValidationError(
@@ -653,11 +692,13 @@ export class ReceivableService {
     // 2. Every active receipt must carry its receipt entry AND its receivable must be finalized.
     const receipts = await this.receivableRepo.findAllActiveReceipts(scope);
     for (const receipt of receipts) {
+      if (receipt.kind === WITHHOLDING_KIND) continue; // item 24: anda junto com o recibo do caixa que a trouxe
       try {
         let settlement = await this.posting.findEntryBySource(scope, AR_RECEIPT_SOURCE_TYPE, receipt.id);
         // DIREÇÃO REVERSA (Onda 2.1): o razão já estornou o recebimento (commit 1 de um cancelReceipt) e o recibo segue ACTIVE ⇒ conclui o
         // estorno no subrazão. NUNCA cai no finalize abaixo: finalizar como recebido um lançamento Reversed reabriria a divergência.
         if (settlement && isReversedEntry(settlement)) {
+          await this.completeSufferedReversal(scope, receipt.id, settlement.id);
           const done = await this.completeReceiptCancellation(scope, receipt, settlement.reversedById, RECONCILE_REVERSAL_REASON);
           if (done.completed) reversalsCompleted += 1;
           continue;
@@ -672,6 +713,8 @@ export class ReceivableService {
           );
           receiptsPosted += 1;
         }
+        const retidas = await this.postSufferedWithholdings(scope, null, receipt.id);
+        receiptsPosted += retidas.postadas;
         // Finalize atomically — link the entry, mark RECEIVED, and re-emit the AR-domain audit event
         // that the crashed normal-path finalize tx never wrote. The ledger 'entry.posted' audit already
         // exists (postEntry's own tx), so the hash-chain is intact; this restores the
@@ -680,12 +723,13 @@ export class ReceivableService {
         // reconcile passes never double-emit (once RECEIVED, needsFinalize is false).
         const receivable = await this.receivableRepo.findById(scope, receipt.receivableId);
         const settlementEntryId = settlement.id;
-        const needsEntryLink = receipt.entryId !== settlementEntryId;
+        const needsEntryLink = receipt.entryId !== settlementEntryId || retidas.lancamentos.some((r) => r.linha.entryId !== r.entryId);
         const maybeFinalize = receivable?.status === 'RECEIVING'; // preliminary read — the CAS below is authoritative
         if (needsEntryLink || maybeFinalize) {
           await this.receivableRepo.runTransaction(async (tx) => {
             if (needsEntryLink) {
               await this.receivableRepo.updateReceipt(scope, receipt.id, { entryId: settlementEntryId }, tx);
+              await this.linkSufferedEntries(scope, retidas.lancamentos, tx);
             }
             // Atomic RECEIVING→RECEIVED|PARTIALLY_RECEIVED by balance: emit + count ONLY when THIS
             // pass performed the transition. Under RECEIVING `receivedCents` already holds this receipt.
@@ -754,6 +798,7 @@ export class ReceivableService {
     if (!receipt || receipt.status !== 'ACTIVE') return { outcome: 'completed' };
     const settlement = await this.posting.findEntryBySource(scope, AR_RECEIPT_SOURCE_TYPE, receiptId);
     if (!settlement || !isReversedEntry(settlement)) return { outcome: 'completed' };
+    await this.completeSufferedReversal(scope, receiptId, settlement.id);
     await this.completeReceiptCancellation(scope, receipt, settlement.reversedById, RECONCILE_REVERSAL_REASON);
     return { outcome: 'completed' };
   }
@@ -761,6 +806,77 @@ export class ReceivableService {
   // ---------------------------------------------------------------------------
   // Private helpers
   // ---------------------------------------------------------------------------
+
+  private exigirSuffered(): SufferedWithholdingService {
+    if (!this.suffered) throw new ValidationError('Retenção no recebimento indisponível.');
+    return this.suffered;
+  }
+
+  /** As retenções ativas deste recibo de caixa, cada uma com o lançamento da sua baixa (null = ainda falta). */
+  private async sufferedEntries(scope: AccountingScope, receiptId: string) {
+    const out: { linha: TaxWithholding; entry: Awaited<ReturnType<PostingService['findEntryBySource']>> }[] = [];
+    for (const linha of (await this.suffered?.doRecibo(scope, receiptId)) ?? []) {
+      out.push({ linha, entry: await this.posting.findEntryBySource(scope, AR_RECEIPT_SOURCE_TYPE, linha.settlementId!) });
+    }
+    return out;
+  }
+
+  /** Lança as baixas de retenção que faltam, só depois do recibo do caixa. Idempotente: serve ao registro e ao reconcile. */
+  private async postSufferedWithholdings(scope: AccountingScope, titulo: Receivable | null, receiptId: string) {
+    const lancamentos: { linha: TaxWithholding; entryId: string }[] = [];
+    let postadas = 0;
+    for (const { linha, entry } of await this.sufferedEntries(scope, receiptId)) {
+      let entryId = entry?.id;
+      if (!entryId) {
+        const receivable = titulo ?? (await this.receivableRepo.findById(scope, linha.titleId));
+        const baixa = await this.receivableRepo.findReceiptById(scope, linha.settlementId!);
+        if (!receivable || !baixa) throw new NotFoundError(`Baixa da retenção '${linha.id}' não foi encontrada.`);
+        const debitCode = await this.resolveReceiptDebitCode(scope, baixa.method, baixa.debitAccountId);
+        entryId = (await this.posting.postEntry(scope, this.buildReceiptInputFromRow(scope, receivable, baixa, debitCode))).id;
+        postadas += 1;
+      }
+      lancamentos.push({ linha, entryId });
+    }
+    return { lancamentos, postadas };
+  }
+
+  private async linkSufferedEntries(
+    scope: AccountingScope,
+    lancamentos: readonly { linha: TaxWithholding; entryId: string }[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    for (const { linha, entryId } of lancamentos) {
+      await this.receivableRepo.updateReceipt(scope, linha.settlementId!, { entryId }, tx);
+      await this.exigirSuffered().ligarLancamento(scope, linha.id, entryId, tx);
+    }
+  }
+
+  private async reverseSufferedEntries(
+    scope: AccountingScope,
+    retidas: Awaited<ReturnType<ReceivableService['sufferedEntries']>>,
+    reversalDate: string,
+    reason: string,
+  ): Promise<void> {
+    for (const { entry } of retidas) {
+      if (entry) await this.posting.reverseEntry(scope, { unitId: scope.unitId, lancamentoId: entry.id, reversalPostingDate: reversalDate, reason, automaticWriter: true });
+    }
+  }
+
+  /** Re-drive: o recibo do caixa já foi estornado; estorna, na MESMA data, as retenções dele que faltaram. */
+  private async completeSufferedReversal(scope: AccountingScope, receiptId: string, settlementId: string): Promise<void> {
+    const faltam = (await this.sufferedEntries(scope, receiptId)).filter((r) => r.entry && !isReversedEntry(r.entry));
+    if (faltam.length === 0) return;
+    const reason = `Reconciliação: estorno das retenções do recebimento ${receiptId}`;
+    // `reverseEntry` é idempotente: devolve o estorno que já existe, sem usar a data passada aqui.
+    const { reversal } = await this.posting.reverseEntry(scope, {
+      unitId: scope.unitId,
+      lancamentoId: settlementId,
+      reversalPostingDate: this.toDateOnly(new Date()),
+      reason,
+      automaticWriter: true,
+    });
+    await this.reverseSufferedEntries(scope, faltam, this.toDateOnly(reversal.date), reason);
+  }
 
   /**
    * Resolve the CUSTOMER identity this receivable links to — NEVER null (SEC-A1-5 / F-NN1(a)). A
@@ -904,11 +1020,13 @@ export class ReceivableService {
     receipt: ReceivableReceipt,
     debitCode: string,
   ): PostEntryInput {
+    const retida = receipt.kind === WITHHOLDING_KIND; // item 24: o razão diz que a baixa não foi dinheiro
+    const doc = receivable.documentNumber ? ` (Fatura ${receivable.documentNumber})` : '';
     return {
       unitId: scope.unitId,
       date: this.toDateOnly(receipt.receivedAt),
-      description: this.receiptDescription(receivable),
-      auditDescription: this.receiptAuditDescription(receivable),
+      description: retida ? `Retenção sofrida no recebimento — ${receivable.customerName}${doc}` : this.receiptDescription(receivable),
+      auditDescription: retida ? `Retenção sofrida no recebimento — Fatura ${receivable.documentNumber ?? 's/nº'}` : this.receiptAuditDescription(receivable),
       sourceType: AR_RECEIPT_SOURCE_TYPE,
       automaticWriter: true,
       sourceId: receipt.id,
@@ -955,6 +1073,7 @@ export class ReceivableService {
       await this.receivableRepo.runTransaction(async (tx) => {
         if (receipt) {
           await this.receivableRepo.updateReceipt(scope, receipt.id, { status: 'CANCELLED' }, tx);
+          await this.suffered?.reverterNaTx(scope, receipt.id, tx);
         }
         // Status from the row RE-READ after the decrement (review #307 F2) — mirror of AP.
         // INV F-11.2: devolução e status por CAS sobre RECEIVING — o título que saiu de RECEIVING não é tocado.

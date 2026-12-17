@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { executar } from '../cli.ts';
 import { lerEstado } from '../engine/armazem.ts';
 import { lerTrilha } from '../engine/auditoria.ts';
 import type { Opcoes } from '../engine/contexto.ts';
@@ -90,5 +91,11 @@ export function mundo(id: string = NO) {
     assert.match(await vai(evento, opcoes), /^repetido/);
     assert.deepEqual(gravado(), antes);
   };
-  return { amb, gh, classe, caixa, relogio, estado, trilha, fila, semear, envelope, vai, passa, recusa, repete };
+  /** O mesmo mundo pela CLI: o código de saída e o que foi impresso. */
+  const rodar = async (...argv: string[]): Promise<{ codigo: number; saida: string; erro: string }> => {
+    const [saida, erro]: [string[], string[]] = [[], []];
+    const codigo = await executar(argv, { ...amb, saida: (l) => void saida.push(l), erro: (l) => void erro.push(l) });
+    return { codigo, saida: saida.join('\n'), erro: erro.join('\n') };
+  };
+  return { amb, gh, classe, caixa, relogio, estado, trilha, fila, gravado, semear, envelope, vai, passa, recusa, repete, rodar };
 }

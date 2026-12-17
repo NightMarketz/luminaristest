@@ -57,10 +57,10 @@ describe('SalePackageSoldMapper', () => {
     expect(() => mapper.map(event({ amount }))).toThrow(ValidationError);
   });
 
-  it('PIN CENTAVOS-EXATOS PR-0: 1,005 reais vira 100 centavos hoje (o float de 1,005 fica abaixo do meio); a virada do PR-3 troca para 101 de propósito', () => {
+  it('PIN CENTAVOS-EXATOS PR-3: 1,005 reais vira 101 centavos (meio-para-cima decimal); até a virada o float dava 100', () => {
     const input = mapper.map(event({ amount: 1.005 }));
-    expect(input.lines.find((l) => l.debitCents > 0)!.debitCents).toBe(100);
-    expect(input.lines.find((l) => l.creditCents > 0)!.creditCents).toBe(100);
+    expect(input.lines.find((l) => l.debitCents > 0)!.debitCents).toBe(101);
+    expect(input.lines.find((l) => l.creditCents > 0)!.creditCents).toBe(101);
   });
 
   it('never forwards a float to the posting input (cents are integers)', () => {

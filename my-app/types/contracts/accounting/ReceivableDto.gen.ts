@@ -13,11 +13,24 @@ amountCents: number
 revenueAccountId: string
 attachmentId?: string
 }
+export interface SufferedWithholdingInput {
+tributo: ("IRRF" | "CSLL" | "COFINS" | "PIS" | "INSS")
+amountCents: number
+documento: string
+}
 export interface RegisterReceiptInput {
 unitId: string
 method: ("Cash" | "Pix" | "TED" | "Boleto" | "ProviderBalance")
 receivedAt: string
 amountCents: number
+/**
+ * @maxItems 5
+ */
+withholdings?: {
+tributo: ("IRRF" | "CSLL" | "COFINS" | "PIS" | "INSS")
+amountCents: number
+documento: string
+}[]
 }
 export interface CancelReceivableInput {
 unitId: string

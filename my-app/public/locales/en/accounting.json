@@ -254,7 +254,8 @@
       "method": {
         "Cash": "Cash",
         "ProviderBalance": "Provider balance",
-        "SplitPayment": "Split payment (IBS/CBS)"
+        "SplitPayment": "Split payment (IBS/CBS)",
+        "NONE": "Withholding (no cash in)"
       },
       "reasonLabel": "Reason",
       "receiveTitle": "Register receipt",

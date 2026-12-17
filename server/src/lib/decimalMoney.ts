@@ -1,5 +1,5 @@
 /**
- * Conversão PURA reais → centavos, numa fonte só (BE-INCR-CENTAVOS-EXATOS, PR-1; forks F-CE-1..9 ratificados em
+ * Conversão PURA reais → centavos, numa fonte só (BE-INCR-CENTAVOS-EXATOS; forks F-CE-1..9 ratificados em
  * `docs/plano/decisoes/D-2026-11-24-CENTAVOS-EXATOS-FORKS.md`; lacuna L-20261124-062159-5b0a).
  *
  * Sem import: o motor (`SalesPlugin`), o razão, o subrazão e o binding alcançam este módulo sem passar pelo núcleo contábil
@@ -7,18 +7,19 @@
  * seu contrato de erro e do teto `MAX_CENTS`; aqui só mora o arredondamento.
  *
  * Dois corpos coexistem de propósito, e UMA constante escolhe qual vale (F-CE-5 a: corte único, sem flag de ambiente):
- *   - `FLOAT_LEGADO` — `Math.round(reais * 100)`, o que razão e subrazão fazem hoje (1,005 → 100);
+ *   - `FLOAT_LEGADO` — `Math.round(reais * 100)`, o que razão e subrazão faziam até a virada (1,005 → 100);
  *   - `MEIO_PARA_CIMA_DECIMAL` — meio-para-cima sobre a magnitude do texto mais curto do double (1,005 → 101; F-CE-1 b, F-CE-6 a).
- * No PR-1 a constante é `FLOAT_LEGADO`: nenhum valor muda. A virada é a troca dessa linha, no PR-3, junto com
- * `splitRevenueCredit` e os pins dos testes — nunca antes (razão e subrazão têm de arredondar igual; o `tieOut` depende disso).
+ * Desde o PR-3 (a virada) vale `MEIO_PARA_CIMA_DECIMAL`: só muda o sub-centavo, nunca um valor de 2 casas. Razão e subrazão
+ * viram juntos porque passam por aqui (têm de arredondar igual; o `tieOut` depende disso). Lançamento já gravado não é
+ * migrado (F-CE-4 a). O corpo legado fica exportado só para os testes medirem a diferença.
  */
 
 export type ModoReaisParaCentavos = 'FLOAT_LEGADO' | 'MEIO_PARA_CIMA_DECIMAL';
 
-/** O corte único. PR-3 troca para `MEIO_PARA_CIMA_DECIMAL`; o teste do PR-1 fixa o valor atual para a troca ser consciente. */
-export const MODO_REAIS_PARA_CENTAVOS: ModoReaisParaCentavos = 'FLOAT_LEGADO';
+/** O corte único, virado no PR-3. Um teste fixa o valor para qualquer nova troca ser consciente. */
+export const MODO_REAIS_PARA_CENTAVOS: ModoReaisParaCentavos = 'MEIO_PARA_CIMA_DECIMAL';
 
-/** Corpo legado, verbatim dos conversores de hoje. `n` finito é pré-condição do chamador. */
+/** Corpo legado, verbatim dos conversores de antes da virada. `n` finito é pré-condição do chamador. */
 export function reaisToCentsLegado(n: number): number {
   return Math.round(n * 100);
 }

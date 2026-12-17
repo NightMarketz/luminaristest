@@ -66,7 +66,27 @@ export const CreateReceivableSchema = z
  *         method:      { type: string, enum: [Cash, Pix, TED, Boleto, ProviderBalance], description: "ProviderBalance (F5 PR-3, P3-9) só na confirmação do F7 — recibo avulso ⇒ 400 provider_balance_requires_payment_account" }
  *         receivedAt:  { type: string, description: "Data-only YYYY-MM-DD — data EFETIVA do crédito bancário (D9), não a data do clique" }
  *         amountCents: { type: integer, minimum: 1, maximum: 8796093022207, description: "Valor DESTE recebimento: qualquer parte do saldo em aberto (amountCents − receivedCents), nunca acima dele (BE-INCR-PARTIAL-SETTLEMENT). A checagem contra o saldo vive no serviço (sum-CAS atômico). Teto de POLÍTICA (não de persistência): acima disso a API responde 400." }
+ *         withholdings:
+ *           type: array
+ *           maxItems: 5
+ *           description: "Retenções na fonte que o cliente fez neste pagamento, somadas POR FORA de amountCents (o que entrou no caixa); a soma dos dois abate o saldo. ISS não entra aqui: a dedução é na emissão da NFS-e."
+ *           items: { $ref: '#/components/schemas/SufferedWithholdingInput' }
+ *     SufferedWithholdingInput:
+ *       type: object
+ *       required: [tributo, amountCents, documento]
+ *       properties:
+ *         tributo:     { type: string, enum: [IRRF, CSLL, COFINS, PIS, INSS], description: "Um por recebimento. CSLL, PIS e COFINS só com retenção vigente na data do recebimento" }
+ *         amountCents: { type: integer, minimum: 1, maximum: 8796093022207, description: "Valor retido pelo cliente, em centavos" }
+ *         documento:   { type: string, minLength: 1, maxLength: 60, description: "Número do comprovante de retenção ou da nota fiscal" }
  */
+export const SufferedWithholdingSchema = z
+  .object({
+    tributo: z.enum(['IRRF', 'CSLL', 'COFINS', 'PIS', 'INSS']),
+    amountCents: cents,
+    documento: z.string().trim().min(1).max(60),
+  })
+  .strict();
+
 // "≤ saldo remanescente" vive no serviço (`registerReceipt`) + sum-CAS do repositório — ver PayableDto.
 export const RegisterReceiptSchema = z
   .object({
@@ -74,6 +94,7 @@ export const RegisterReceiptSchema = z
     method: z.enum(RECEIPT_METHODS),
     receivedAt: dateOnly('receivedAt'),
     amountCents: cents,
+    withholdings: z.array(SufferedWithholdingSchema).max(5).optional(),
   })
   .strict();
 
@@ -158,6 +179,7 @@ export const ReceivableScopeQuerySchema = z.object({
 
 export type CreateReceivableInput = z.infer<typeof CreateReceivableSchema>;
 export type RegisterReceiptInput = z.infer<typeof RegisterReceiptSchema>;
+export type SufferedWithholdingInput = z.infer<typeof SufferedWithholdingSchema>;
 export type CancelReceivableInput = z.infer<typeof CancelReceivableSchema>;
 export type CancelReceiptInput = z.infer<typeof CancelReceiptSchema>;
 export type ListReceivablesQueryInput = z.infer<typeof ListReceivablesQuerySchema>;
