@@ -14,17 +14,17 @@
 import { getFactory } from '../../../../lib/factory';
 import logger from '../../../../lib/logger';
 import { classifyTaxId } from '../../../../lib/cnpj';
-import { classifySaleItem as classifyItem, toNum } from '../../../../lib/saleLine';
+import { classifySaleItem as classifyItem, saleLineCents, toNum } from '../../../../lib/saleLine';
 import { roundReaisToCents } from '../../../../lib/decimalMoney';
 
 export type SaleItemsKind = 'Product' | 'Service' | 'Package' | 'Mixed' | 'Empty';
 
 /**
- * Raw per-nature line subtotals in reais (Σ quantity×unitPrice), for the revenue split
+ * Per-nature line subtotals in reais (Σ of quantity×unitPrice, each line rounded to cents), for the revenue split
  * (ADR-INCR-REVENUE-SPLIT). Bucketed by the SAME classification the `kind` uses (relation-id
  * first), so an item's amount lands in whichever bucket the classifier already picked. Package
- * lines contribute to neither (their revenue is prepaid/deferred — out of scope). Kept RAW
- * (reais, float); the mapper is the single money boundary that converts to cents and splits.
+ * lines contribute to neither (their revenue is prepaid/deferred — out of scope). Summed in integer
+ * cents and exposed in reais with 2 decimals (CENTAVOS-EXATOS PR-4); the mapper converts back and splits.
  */
 export interface RevenueByNature {
   serviceReais: number;
@@ -58,12 +58,13 @@ export interface SalePackageInfo {
  * discountCents/100) — a mesma fonte para o razão (`revenueByNature` → `splitRevenueCredit`), a subrazão
  * (`ratearReceita`) e a DPS; CONDITIONAL ou venda legada ⇒ peso bruto (I-4; LC 87 art. 13 § 1º II "a"; LC 214 art. 12 § 3º).
  * Com o critério proporcional o resultado é o de antes, salvo arredondamento (o desconto já seguia o peso bruto).
+ * Em centavos inteiros: a linha arredonda uma vez e quem soma, soma centavos (CENTAVOS-EXATOS PR-4, F-CE-3 a).
  * Nunca negativo (review do #913): sem a coluna `quantity` (preset só-serviços) o bruto é 0 e o desconto não pode
  * virar peso negativo no `splitRevenueCredit`.
  */
-function lineValueReais(d: Record<string, unknown>, incondicional: boolean): number {
-  const bruto = toNum(d.quantity) * toNum(d.unitPrice);
-  return incondicional ? Math.max(0, bruto - toNum(d.discountCents) / 100) : bruto;
+function lineValueCents(d: Record<string, unknown>, incondicional: boolean): number {
+  const bruto = saleLineCents(toNum(d.quantity), toNum(d.unitPrice));
+  return incondicional ? Math.max(0, bruto - Math.round(toNum(d.discountCents))) : bruto;
 }
 
 /**
@@ -91,22 +92,22 @@ export async function loadSalePackageInfo(userId: string, saleId: string): Promi
   const kinds = new Set<string>();
   const packageIds = new Set<string>();
   const productLines: ProductLine[] = [];
-  let serviceReais = 0;
-  let productReais = 0;
+  let serviceCents = 0;
+  let productCents = 0;
   const incondicional = await isUnconditionalSale(userId, saleId, rows);
   for (const r of rows) {
     const d = (r.data ?? {}) as Record<string, unknown>;
-    const lineReais = lineValueReais(d, incondicional);
+    const lineCents = lineValueCents(d, incondicional);
     const k = classifyItem(d);
     if (k === 'Product') {
       kinds.add('Product');
-      productReais += lineReais;
+      productCents += lineCents;
       // COGS baixa needs a product reference: only a line with a productId can be valued in the
       // subledger. A Product-typed line without one contributes to revenue but not to CMV.
       if (d.productId) productLines.push({ productRef: String(d.productId), qty: toNum(d.quantity) });
     } else if (k === 'Service') {
       kinds.add('Service');
-      serviceReais += lineReais;
+      serviceCents += lineCents;
     } else if (k === 'Package') {
       kinds.add('Package');
       if (d.packageId) packageIds.add(String(d.packageId));
@@ -120,7 +121,7 @@ export async function loadSalePackageInfo(userId: string, saleId: string): Promi
     const only = [...kinds][0];
     if (only === 'Product' || only === 'Service' || only === 'Package') kind = only;
   }
-  return { kind, packageIds: [...packageIds], revenueByNature: { serviceReais, productReais }, productLines };
+  return { kind, packageIds: [...packageIds], revenueByNature: { serviceReais: serviceCents / 100, productReais: productCents / 100 }, productLines };
 }
 
 /** True only when every item is a Package item (the prepaid-origin routing condition). */
@@ -194,7 +195,7 @@ export interface SaleProductLine {
   itemRef: string;
   productRef: string;
   quantity: number;
-  /** Σ quantity×unitPrice in reais — the weight of the 3.3 rateio (item 14), same classifier as `revenueByNature`. */
+  /** quantity×unitPrice in reais, rounded to cents — the weight of the 3.3 rateio (item 14), same classifier as `revenueByNature`. */
   lineReais: number;
 }
 
@@ -212,7 +213,7 @@ export async function loadSaleProductLines(userId: string, saleId: string): Prom
   for (const r of rows) {
     const d = (r.data ?? {}) as Record<string, unknown>;
     if (classifyItem(d) !== 'Product' || !d.productId) continue;
-    out.push({ itemRef: r.id, productRef: String(d.productId), quantity: toNum(d.quantity), lineReais: toNum(d.quantity) * toNum(d.unitPrice) });
+    out.push({ itemRef: r.id, productRef: String(d.productId), quantity: toNum(d.quantity), lineReais: lineValueCents(d, false) / 100 });
   }
   return out.sort((a, b) => (a.itemRef < b.itemRef ? -1 : a.itemRef > b.itemRef ? 1 : 0));
 }
@@ -266,7 +267,7 @@ export async function loadSaleRevenueLines(userId: string, saleId: string): Prom
       serviceRef: d.serviceId ? String(d.serviceId) : null,
       productRef: d.productId ? String(d.productId) : null,
       employeeRef: d.responsibleEmployeeId ? String(d.responsibleEmployeeId) : null,
-      lineReais: lineValueReais(d, incondicional),
+      lineReais: lineValueCents(d, incondicional) / 100,
     });
   }
   return out.sort((a, b) => (a.itemRef < b.itemRef ? -1 : a.itemRef > b.itemRef ? 1 : 0));
