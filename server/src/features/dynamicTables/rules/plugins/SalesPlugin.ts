@@ -59,6 +59,12 @@ const isSaleItemsTable = (ctx: RuleContext) =>
 const isSaleHeaderTable = (ctx: RuleContext) =>
   tableMatches(ctx.table, { internalNames: [SCHEMA_KEYS.SALES], names: ['Sales', 'sales', 'Vendas'] });
 
+/**
+ * Venda que já estava num destes status mantém o total gravado: é o valor que foi ao razão. Recalcular mudaria 1 centavo
+ * em venda antiga com fração de centavo, sem ajuste contábil (CENTAVOS-EXATOS PR-4; dono, 2026-12-17).
+ */
+const TOTAL_CONGELADO: ReadonlySet<string> = new Set(['Finalized', 'Cancelled', 'Returned']);
+
 export const SalesPlugin: RulePlugin = {
   name: 'SalesPlugin',
   supports(ctx) {
@@ -326,13 +332,16 @@ export const SalesPlugin: RulePlugin = {
     const prevStatus = String(ctx.before?.status || 'Draft');
     const nextStatus = String(ctx.after?.status || prevStatus);
 
-    // Sempre recompute totais após update (status ou pagamento), baseado nos itens atuais
+    // Recalcula os totais dos itens atuais, menos quando a venda já tinha saído do rascunho (ver TOTAL_CONGELADO)
     const { items, saleUnitId } = await loadSaleItems(ctx);
     // Merge values without clobbering unrelated data
     const currentData = ctx.after ?? ctx.before ?? {};
     // Centavos inteiros, arredondados por linha e somados (CENTAVOS-EXATOS PR-4, F-CE-3 a); grava reais com 2 casas.
     const { subtotalCents, totalCents } = saleTotalsCents(items.map((it) => it.data), currentData?.discountAmount);
-    const merged: Record<string, unknown> = { ...currentData, subtotal: subtotalCents / 100, totalAmount: totalCents / 100 };
+    const totais = TOTAL_CONGELADO.has(prevStatus)
+      ? { subtotal: ctx.before?.subtotal, totalAmount: ctx.before?.totalAmount }
+      : { subtotal: subtotalCents / 100, totalAmount: totalCents / 100 };
+    const merged: Record<string, unknown> = { ...currentData, ...totais };
 
     // Atualiza métricas agregadas do cliente e flags de receita nova/recorrente na venda
     await applyCustomerRevenueSideEffects(ctx, ctx.before ?? {}, merged, prevStatus, nextStatus);

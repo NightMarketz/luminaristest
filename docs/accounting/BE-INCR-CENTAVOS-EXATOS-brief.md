@@ -133,6 +133,10 @@ Só como **etapa** de E (PR-0/PR-1 entregam R sem a virada), nunca como destino.
 14. `totalAmount` e `lineReais` calculados em centavos; `0.333 × 10 + 2.5 × 33.33` passa a dar 8666 (por linha) — valor e ordem
     conforme o F-CE-3. Teste no `SalesPlugin` e em `saleItems`. O aceite de pacote (`PackageAcceptanceService`) repete a conta do
     plugin antes do PUT Finalized e usa a mesma função (`saleTotalsCents`, em `lib/saleLine.ts`).
+    **Venda antiga (decidido pelo dono, chat, 17/12/2026: "1 a 3 e 5 como recomendado"):** venda que já estava `Finalized`,
+    `Cancelled` ou `Returned` mantém o total gravado; o `SalesPlugin.afterUpdate` não o recalcula. Sem isso, 2,5 × 33,33 +
+    1,25 × 2,66 lançada em 8665 passava a 86,66 ao pagar ou devolver e, quando a ponte falhava, o reconcile lançava 8666 e
+    deixava A Receber em -1. Coerente com o F-CE-4 (a). Teste: `vendaAntigaCentavos.integration.test.ts`.
 
 **PR-5 — grupo C (condicional)**
 15. `escala`/`aliqEfet10k` de `NfeIbsCbsDto` usam o parser exato de texto; caso com `pRedAliq` fracionário de 4 casas em que o
