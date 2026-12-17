@@ -1,7 +1,7 @@
 import { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
 import { UserContext } from '../../../lib/authUtils';
 import logger from '../../../lib/logger';
-import { NotFoundError, ForbiddenError, ValidationError } from '../../../lib/errors';
+import { ConflictError, NotFoundError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import { IActionProposalRepository } from '../repositories/IActionProposalRepository';
 import { IDynamicTablePolicy } from '../../dynamicTables/policies/IDynamicTablePolicy';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
@@ -278,40 +278,48 @@ export class LuminarisAgentService {
 
     /**
      * Executes a previously proposed action after user confirmation.
+     * Só PENDING e no prazo, como a caixa única (dono, 16/12/2026). A reserva é a 1ª instrução da tx que grava o dado:
+     * chat e caixa juntos executam no máximo uma vez; falha ou queda no meio desfaz as duas. A linha fica EXECUTED.
      */
     async executeProposal(user: UserContext, proposalId: string): Promise<any> {
         const proposal = await this.proposalRepository.findById(proposalId);
         if (!proposal) throw new NotFoundError('Proposal not found or expired.');
         if (proposal.userId !== user.userId) throw new ForbiddenError('Unauthorized proposal execution.');
 
+        const due = !!proposal.expiresAt && proposal.expiresAt.getTime() < Date.now();
+        if (proposal.status === 'EXPIRED' || (due && await this.proposalRepository.transition(proposalId, 'PENDING', 'EXPIRED'))) {
+            throw new ConflictError('A proposta expirou.', 'PROPOSTA_EXPIRADA');
+        }
+
         logger.info('Executing confirmed proposal', { proposalId, action: proposal.action });
 
         let result: unknown;
-        try {
+        const reserveAndWrite = async (tx: Prisma.TransactionClient) => {
+            if (!(await this.proposalRepository.transition(proposalId, 'PENDING', 'EXECUTED', tx))) {
+                throw new ConflictError('A proposta já foi decidida.', 'PROPOSTA_NAO_PENDENTE');
+            }
             if (proposal.action === 'CREATE') {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prisma InputJsonValue: JSON fields require any cast at persistence boundary
-                result = await this.dynamicTableService.createTableData(user, proposal.tableId, { data: proposal.data as any });
+                result = await this.dynamicTableService.createTableData(user, proposal.tableId, { data: proposal.data as any }, { tx });
             } else if (proposal.action === 'UPDATE') {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prisma InputJsonValue: JSON fields require any cast at persistence boundary
                 const { id, ...data } = proposal.data as any;
-                result = await this.dynamicTableService.updateTableData(user, id, { data });
+                result = await this.dynamicTableService.updateTableData(user, id, { data }, { tx });
             } else {
                 throw new ValidationError(`Unsupported proposal action: ${proposal.action}`);
             }
+        };
+        try {
+            await this.proposalRepository.runTransaction(reserveAndWrite);
         } catch (error: unknown) {
             logger.error(`Failed to execute proposal ${proposalId}`, { error });
             throw error;
         }
         this.writeEffects.afterDataWrite(user.userId);
 
-        // The data write succeeded (and is itself transactional). Cleaning up the proposal is
+        // The data write succeeded (and is itself transactional). Cleaning up old proposals is
         // best-effort: a failure here must not turn a successful operation into an error — stale
         // proposals are reaped by deleteOldProposals.
-        try {
-            await this.proposalRepository.delete(proposalId);
-        } catch (cleanupError) {
-            logger.warn('Failed to delete consumed proposal', { proposalId, error: cleanupError });
-        }
         try {
             await this.proposalRepository.deleteOldProposals(24);
         } catch (reapError) {
