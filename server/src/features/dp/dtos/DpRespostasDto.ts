@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { DIAS_SEMANA } from '../models/escala';
+import { PATERNIDADE_AVISO_CODIGOS } from '../models/folha/licencaPaternidade';
 import { dpModuleDefSchema } from '../models/moduleRegistry';
 import { rubricaDefSchema } from '../models/rubricas/catalogo';
 
@@ -137,7 +138,20 @@ export const DpDependenteViewSchema = z
   })
   .strict();
 export const DpAfastamentoViewSchema = z
-  .object({ id, vinculoId: id, motivo: z.string(), inicio: data, fim: data.nullable(), observacao: z.string().nullable(), ...carimbos })
+  .object({
+    id,
+    vinculoId: id,
+    motivo: z.string(),
+    inicio: data,
+    fim: data.nullable(),
+    observacao: z.string().nullable(),
+    dataFato: data.nullable(),
+    responsavelSobrevivente: z.boolean().nullable(),
+    // Derivados (BE-INCR-DP-PATERNIDADE item 14): fora da licença-paternidade, `null` e lista vazia.
+    estabilidadeAte: data.nullable(),
+    avisos: z.array(z.object({ codigo: z.enum(PATERNIDADE_AVISO_CODIGOS), detalhe: z.string() }).strict()),
+    ...carimbos,
+  })
   .strict();
 export const DpFeriasImplantacaoViewSchema = z
   .object({ id, vinculoId: id, aquisitivoInicio: data, diasGozados: z.number().int(), fonte: z.string(), informadoPorId: id, ...carimbos })

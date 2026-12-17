@@ -856,7 +856,11 @@
  *       description: >-
  *         motivo must be in force in eSocial Table 18 at inicio; inicio >= contract start; no overlap with another live
  *         leave of the same contract (409 DP_AFASTAMENTO_SOBREPOSTO). No CID or other clinical data. Audited as
- *         dp.afastamento.created without the motivo.
+ *         dp.afastamento.created without motivo, dataFato and responsavelSobrevivente. Paternity leave (motivos 46 to 52)
+ *         requires dataFato (400 DP_PATERNIDADE_DATA_FATO_OBRIGATORIA); motivo 48 also requires responsavelSobrevivente (400
+ *         DP_PATERNIDADE_SOBREVIVENTE_OBRIGATORIO). For 46, 48 of adoption or custody and 50, inicio and fim must match the
+ *         legal days in force at dataFato (400 DP_PATERNIDADE_DURACAO_INVALIDA) and an omitted fim is filled in. 47, 49, 51,
+ *         52 and the surviving guardian are accepted with a warning in avisos.
  *       tags: [DP]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -874,8 +878,10 @@
  *                 inicio: { type: string, format: date }
  *                 fim: { type: string, format: date, description: 'inclusive; omitted = open' }
  *                 observacao: { type: string, maxLength: 500 }
+ *                 dataFato: { type: string, format: date, description: 'birth, adoption or custody date; motivos 46 to 52 only' }
+ *                 responsavelSobrevivente: { type: boolean, description: 'motivo 48 only; true = surviving guardian, false = adoption or custody' }
  *       responses:
- *         '201': { description: 'DpAfastamentoView' }
+ *         '201': { description: 'DpAfastamentoView, with estabilidadeAte (end of job protection, null when unknown) and avisos[] (codigo, detalhe)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { description: 'Contract or unit not found' }
@@ -901,6 +907,8 @@
  *                 inicio: { type: string, format: date }
  *                 fim: { type: string, format: date, nullable: true }
  *                 observacao: { type: string, maxLength: 500, nullable: true }
+ *                 dataFato: { type: string, format: date, nullable: true }
+ *                 responsavelSobrevivente: { type: boolean, nullable: true }
  *       responses:
  *         '200': { description: 'DpAfastamentoView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
