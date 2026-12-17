@@ -1,0 +1,159 @@
+{
+  "fase": "en",
+  "passos": {
+    "painelEsquerdoEN": {
+      "toggleAntes": "Hide features panel",
+      "residuoPT": [],
+      "candidatos": [
+        "LeadPipelines",
+        "LeadStages",
+        "Leads",
+        "LeadActivities",
+        "LeadProposals",
+        "Campaigns",
+        "Customers",
+        "Suppliers",
+        "Sales",
+        "SaleItems",
+        "Services",
+        "Products",
+        "Packages",
+        "Commissions",
+        "ProductUnits"
+      ],
+      "tabela": "LeadPipelines",
+      "painelDireitoAbriu": true
+    },
+    "passo7": {
+      "novoCampo": "New field",
+      "opcoesTipo": [
+        "Text",
+        "Number",
+        "Yes/No",
+        "Date",
+        "Date and time",
+        "Email",
+        "Phone"
+      ],
+      "cancelar": "Cancel",
+      "visivelAlterado": null,
+      "salvar": null,
+      "mensagemSalvo": false
+    },
+    "passo8": {
+      "modoIA": "Conversational AI",
+      "boasVindas": true,
+      "negrito": [
+        "LeadPipelines",
+        "create the system now",
+        "customize",
+        "Add",
+        "Remove",
+        "Finish"
+      ],
+      "nomeEmNegrito": true,
+      "placeholder": true,
+      "botaoVoltar": true,
+      "finishConversation": false,
+      "campo": true,
+      "erroNoIdioma": false,
+      "customizeFields": [
+        "POST /api/dashboard/ai/CustomizeFields -> 200  req: {\"kind\":\"message\",\"sessionId\":\"92db7490-face-43ea-a635-ff308e2e5077\",\"tableKey\":\"leadPipelines\",\"message\":\"I want to record the date of birth too.\",\"locale\":\"en\"}\n   res: {\"sessionId\":\"92db7490-face-43ea-a635-ff308e2e5077\",\"tableKey\":\"leadPipelines\",\"table\":{\"key\":\"leadPipelines\",\"name\":\"LeadPipelines\",\"description\":\"Table of Lea"
+      ],
+      "status404": false
+    },
+    "medicaoEN": {
+      "classeDark": true,
+      "fundosMaisFrequentes": [
+        [
+          "rgb(64, 64, 64)",
+          30
+        ],
+        [
+          "rgb(59, 130, 246)",
+          18
+        ],
+        [
+          "rgb(38, 38, 38)",
+          8
+        ],
+        [
+          "rgb(37, 99, 235)",
+          5
+        ],
+        [
+          "rgb(23, 23, 23)",
+          2
+        ],
+        [
+          "rgb(30, 58, 138)",
+          2
+        ],
+        [
+          "rgb(15, 15, 15)",
+          1
+        ],
+        [
+          "rgba(23, 23, 23, 0.7)",
+          1
+        ],
+        [
+          "rgba(55, 65, 81, 0.5)",
+          1
+        ],
+        [
+          "rgba(129, 140, 248, 0.1)",
+          1
+        ],
+        [
+          "rgb(10, 10, 10)",
+          1
+        ],
+        [
+          "rgba(38, 38, 38, 0.5)",
+          1
+        ],
+        [
+          "rgb(96, 165, 250)",
+          1
+        ]
+      ],
+      "fundosAzulados": [
+        [
+          "rgb(59, 130, 246)",
+          18
+        ],
+        [
+          "rgb(37, 99, 235)",
+          5
+        ],
+        [
+          "rgb(30, 58, 138)",
+          2
+        ],
+        [
+          "rgba(55, 65, 81, 0.5)",
+          1
+        ],
+        [
+          "rgba(129, 140, 248, 0.1)",
+          1
+        ],
+        [
+          "rgb(96, 165, 250)",
+          1
+        ]
+      ],
+      "raiosRounded2xl": {
+        "16px": 14
+      }
+    }
+  },
+  "divergencias": [
+    "passo 7 (EN): ação ou mensagem \"Changes saved successfully!\" ausente",
+    "passo 8 (EN): bolha de erro em inglês ausente",
+    "passo 8 (EN): linha 404 em CustomizeFields ausente",
+    "passo 8 (EN): texto \"Finish conversation\" não aparece (tela mostra \"Back to manual mode\")"
+  ],
+  "entrevista": "ok"
+}

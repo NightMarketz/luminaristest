@@ -1,0 +1,7 @@
+Texto
+Número
+Sim/Não
+Data
+Data e Hora
+E-mail
+Telefone
