@@ -75,7 +75,7 @@ function DocumentChatWidget({
   });
 
   // Resposta ACTION_PROPOSAL abre o modal de confirmação (mesmo fluxo do GenericChatWidget).
-  const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ChatProposal, (typeof messages)[number]>(messages);
+  const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ChatProposal, (typeof messages)[number]>(messages, isInstanceLoading ? null : chatInstanceId);
 
   // Hook para gerenciar as instâncias de chat (dropdown)
   const {
@@ -143,21 +143,24 @@ function DocumentChatWidget({
   // Unifica os erros: quando uma das fontes muda, o primeiro erro presente vira o exibido (ajuste no render, no lugar
   // de um efeito com setState; a primeira passada também confere, como o efeito de montagem).
   const errorSources = [errorInstance, sendMessageError, loadInstancesError, deleteInstanceError];
+  const [errorShownCount, setErrorShownCount] = useState(0);
   const [seenErrorSources, setSeenErrorSources] = useState<typeof errorSources | null>(null);
   if (seenErrorSources === null || seenErrorSources.some((value, i) => value !== errorSources[i])) {
     setSeenErrorSources(errorSources);
     const error = errorInstance || sendMessageError || loadInstancesError || deleteInstanceError;
-    if (error) setUnifiedError(error);
+    if (error) {
+      setUnifiedError(error);
+      setErrorShownCount((count) => count + 1);
+    }
   }
 
-  // O erro some depois de 5 s (o timer reinicia quando alguma fonte muda, como antes).
+  // O erro some 5 s depois de aparecer (a contagem reinicia o timer a cada erro novo). O timer não depende das
+  // fontes: se a fonte limpar antes dos 5 s (reenvio, reabrir a lista), o aviso ainda assim some.
   useEffect(() => {
-    const error = errorInstance || sendMessageError || loadInstancesError || deleteInstanceError;
-    if (error) {
-      const timer = setTimeout(() => setUnifiedError(null), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [errorInstance, sendMessageError, loadInstancesError, deleteInstanceError]);
+    if (!unifiedError) return;
+    const timer = setTimeout(() => setUnifiedError(null), 5000);
+    return () => clearTimeout(timer);
+  }, [unifiedError, errorShownCount]);
 
   // Efeito de cleanup para desativar a instância ao desmontar
   useEffect(function cleanupOnUnmount() {
