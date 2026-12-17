@@ -90,17 +90,17 @@ test('o dono respondeu: a lacuna com-dono volta a em-pr com PR aberto e a aberta
     lacuna({ estado: 'CIRCUIT_BREAKER_TRIPPED' }, resposta).espelhar('dono_libera', 'PLAN_APPROVED', { fatos: { pr } }, LIBERA);
   assert.deepEqual(libera(PR), [show, set('em-pr', 'PR #7, reaberta pelo dono: pode seguir', '--pr', '7')]);
   for (const pr of [undefined, { ...PR, estado: 'CLOSED' as const }]) {
-    assert.deepEqual(libera(pr), [show, set('aberta', 'reaberta pelo dono: pode seguir')]);
+    assert.deepEqual(libera(pr), [show, set('aberta', 'reaberta pelo dono: pode seguir', '--sem-pr')]);
   }
   assert.deepEqual(libera({ ...PR, estado: 'MERGED' }),
-    [show, set('aberta', 'reaberta pelo dono, correção nova depois do PR #7 mergeado: pode seguir')]);
+    [show, set('aberta', 'reaberta pelo dono, correção nova depois do PR #7 mergeado: pode seguir', '--sem-pr')]);
   for (const estado of ['aberta', 'em-sessao', 'em-pr', 'resolvida']) {
     for (const pr of [PR, { ...PR, estado: 'MERGED' as const }]) {
       assert.deepEqual(libera(pr, ok(JSON.stringify({ estado }))), [show]);
     }
   }
   const spec = (estado: Estado) => lacuna({ estado }, comDono).espelhar('spec_entregue', 'SPEC_LOCKED');
-  assert.deepEqual(spec('BLOCKED_AMBIGUITY'), [show, set('aberta', 'reaberta pelo dono: BRIEF novo depois da ambiguidade')]);
+  assert.deepEqual(spec('BLOCKED_AMBIGUITY'), [show, set('aberta', 'reaberta pelo dono: BRIEF novo depois da ambiguidade', '--sem-pr')]);
   assert.deepEqual(spec('INTAKE'), []);
 });
 
@@ -156,6 +156,11 @@ function caixaReal() {
   return {
     amb, ctx, nova,
     despachar: (sessao: string, muda: Partial<EstadoTarefa> = {}) => tomar(ctx('despacho', { rotina: 'linha', sessao }, muda)),
+    /** O `sincronizar` de verdade, com o PR 7 no estado dado e tocando o arquivo da lacuna. */
+    sincronizar: async (state?: string, mergedAt?: string) => {
+      const { sincronizar } = await import(new URL('../../scripts/lacunas.mjs', import.meta.url).href);
+      sincronizar(env.LUMINARIS_LACUNAS_DIR, { prs: new Map(state ? [['7', { state, mergedAt }]] : []), arquivosDoPr: () => ['a.ts'] });
+    },
     lida: () => JSON.parse(caixa(['show', id]).stdout) as { despachos: number; estado: string; posse?: { modo: string }; pr?: string },
   };
 }
@@ -215,7 +220,7 @@ test('caixa real: o quarto despacho sai 4 e a lacuna vai ao dono', () => {
   assert.equal(m.lida().estado, 'com-dono');
 });
 
-test('caixa real: depois da resposta do dono o próximo despacho toma a posse, como correção só se o PR segue aberto', async () => {
+test('caixa real: a resposta do dono e o despacho seguinte valem com o sincronizar no meio; correção só se o PR segue aberto', async () => {
   const casos = [['CIRCUIT_BREAKER_TRIPPED', 'dono_libera'], ['BLOCKED_AMBIGUITY', 'spec_entregue']] as const;
   for (const [parada, evento] of casos) {
     for (const state of [undefined, 'OPEN', 'CLOSED', 'MERGED'] as const) {
@@ -227,8 +232,10 @@ test('caixa real: depois da resposta do dono o próximo despacho toma a posse, c
       const pr = state && 7;
       m.despachar('s1');
       if (pr) espelharNaCaixa(m.ctx('saida_lida'), 'STATIC_GATES', { fatos: { pr: PR } }, '');
+      const mergedAt = state === 'MERGED' ? new Date().toISOString() : undefined;
       espelharNaCaixa(m.ctx('limite', {}, { pr }), parada, { fatos: {} }, 'parou');
-      assert.equal(m.lida().estado, 'com-dono');
+      await m.sincronizar(state, mergedAt);
+      assert.equal(m.lida().estado, 'com-dono', `${evento} ${state}: o sincronizar antes da resposta`);
 
       const id = m.ctx('despacho').tarefa.task_id;
       const parar = () => gravarEstado(amb.raiz, tarefa({ task_id: id, tipo: 'lacuna', estado: parada, pr, spec_hash: 'c'.repeat(64) }));
@@ -241,7 +248,9 @@ test('caixa real: depois da resposta do dono o próximo despacho toma a posse, c
       assert.equal(depois?.pr, aberto ? 7 : undefined);
 
       m.despachar('s2', { pr: depois?.pr });
-      assert.equal(m.lida().posse?.modo, aberto ? 'correcao' : 'sessao');
+      await m.sincronizar(state, mergedAt);
+      assert.deepEqual([m.lida().estado, m.lida().posse?.modo], aberto ? ['em-pr', 'correcao'] : ['em-sessao', 'sessao'],
+        `${evento} ${state}: o sincronizar antes do PR novo`);
       parar(); // a gravação do motor não ficou: repetir não tira a posse de quem já entrou
       await responde();
       assert.equal(m.lida().posse?.modo, aberto ? 'correcao' : 'sessao');

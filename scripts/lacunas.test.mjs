@@ -1064,11 +1064,37 @@ test('cc5b: com-dono com PR de correção resolve quando o PR mergeia na main; c
     assert.deepEqual([r.resolvidas, r.reabertas, r.conferir], [[], [], []], JSON.stringify(st));
     assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['com-dono', 'com-dono', 'com-dono']);
   }
-  const m = { state: 'MERGED', mergedAt: '2026-12-12', baseRefName: 'main' };
+  const m = { state: 'MERGED', mergedAt: new Date(Date.now() + 1000).toISOString(), baseRefName: 'main' };   // depois da ida ao dono
   const r = sincronizar(dir, { prs: new Map([['30', m], ['31', m], ['40', m]]), arquivosDoPr: (n) => (n === '31' ? ['outro.ts'] : arquivosDoPr()) });
   assert.deepEqual(r.resolvidas, [a.id]);
   assert.deepEqual(r.conferir.map((x) => x.id), [c.id], 'mergeado sem tocar o arquivo: conferir');
   assert.deepEqual([a, b, c].map((l) => registro(dir, l.id).estado), ['resolvida', 'com-dono', 'com-dono']);
+});
+
+test('8fb0: com-dono que foi ao dono depois do merge espera a resposta; a que já esperava resolve, mesmo com o destino regravado', () => {
+  const dir = nova();
+  const as = (h) => new Date(`2026-12-17T${h}:00.000Z`);
+  const m = { state: 'MERGED', mergedAt: '2026-12-17T12:00:00Z', baseRefName: 'main' };
+  const [antes, depois] = ['a.ts:1', 'b.ts:1'].map((local) => adicionar({ ...base, local }, dir));
+  for (const l of [antes, depois]) mudar(l.id, { estado: 'em-pr', destino: 'PR #30', pr: '30' }, dir, as('10:00'));
+  mudar(antes.id, { estado: 'com-dono', destino: 'teto' }, dir, as('11:00'));
+  mudar(antes.id, { estado: 'com-dono', destino: 'teto, com contexto' }, dir, as('13:00'));
+  mudar(depois.id, { estado: 'com-dono', destino: 'E2E vermelho' }, dir, as('13:00'));
+  const r = sincronizar(dir, { prs: new Map([['30', m]]), arquivosDoPr: () => ['a.ts', 'b.ts'], agora: as('14:00') });
+  assert.deepEqual([r.resolvidas, r.conferir], [[antes.id], []]);
+  assert.equal(registro(dir, depois.id).estado, 'com-dono');
+});
+
+test('8fb0: set aberta --sem-pr tira o PR antigo do registro e o guarda no histórico; fora de aberta, ou com --pr, é erro', () => {
+  const dir = nova();
+  const l = adicionar(base, dir);
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #30', pr: '30' }, dir);
+  assert.throws(() => mudar(l.id, { estado: 'em-pr', destino: 'x', semPr: true }, dir), /--sem-pr só vale/);
+  assert.throws(() => mudar(l.id, { estado: 'aberta', destino: 'x', pr: '31', semPr: true }, dir), /--sem-pr só vale/);
+  assert.equal(registro(dir, l.id).pr, '30');
+  mudar(l.id, { estado: 'aberta', destino: 'correção nova', semPr: true }, dir);
+  const lida = registro(dir, l.id);
+  assert.deepEqual([lida.estado, lida.pr, lida.historico.at(-2).pr, lida.historico.at(-1).pr], ['aberta', '', '30', undefined]);
 });
 
 test('8d63: mudar e classificar em dois processos na mesma lacuna não perdem escrita; trava velha não prende; a trava sai no fim', async () => {

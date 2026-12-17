@@ -72,7 +72,7 @@ const emUmaLinha = (texto: string): string => {
 };
 
 function marcar(amb: Ambiente, id: string, estado: 'aberta' | 'em-pr' | 'com-dono' | 'descartada', destino: string, pr?: number): void {
-  chamar(amb, ['set', id, '--estado', estado, '--destino', emUmaLinha(destino), ...(pr === undefined ? [] : ['--pr', String(pr)])]);
+  chamar(amb, ['set', id, '--estado', estado, '--destino', emUmaLinha(destino), ...(pr === undefined ? [] : ['--pr', String(pr)]), ...(estado === 'aberta' ? ['--sem-pr'] : [])]);
 }
 
 /** Tarefa com PR já publicado só volta a ter posse em modo correção. */
@@ -87,6 +87,7 @@ export function tomar({ amb, tarefa, opcoes }: Contexto): void {
 /**
  * O dono respondeu (dono, 2026-12-16): a lacuna que esperava por ele volta como correção do PR aberto ou, sem PR, à fila.
  * Com o PR já mergeado volta à fila como correção nova, e o número dele fica no destino (dono, 2026-12-17).
+ * À fila ela volta sem o PR antigo: com ele, o `sincronizar` a fecharia ou devolveria no meio da sessão nova.
  * Fora de `com-dono`, alguém já mexeu nela, e fica como está.
  */
 function reabrir({ amb, tarefa, opcoes }: Contexto, { fatos: { pr } }: Colhido): void {
