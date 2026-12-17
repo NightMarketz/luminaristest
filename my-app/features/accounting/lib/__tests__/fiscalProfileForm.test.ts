@@ -19,6 +19,7 @@ const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   unitId: 'u1', regimeTributario: 'SIMPLES', icmsContribuinte: false, pisCofinsRegime: 'SIMPLES',
   pisCofinsCreditExcludesIcms: false, pisCofinsCreditIncludesIpi: false, pisCofinsCreditFromSimplesSupplier: true, pisCofinsCreditMonofasicoInsumo: false,
   icmsRecuperavelAccountId: 'acc-icms', pisCofinsRecuperavelAccountId: null,
+  pisCofinsRetencaoConciliarAccountId: 'acc-ret-pc', retencaoConciliarAccountId: 'acc-ret',
   insumoExpenseAccountId: 'acc-insumo', irpjDespesaAccountId: 'acc-irpj-d', csllDespesaAccountId: null,
   irpjRecolherAccountId: 'acc-irpj-r', csllRecolherAccountId: null,
   partnerAccountRef: 'conta-123', codMun: '3550308', inscricaoMunicipal: '1234567', cnae: '9602501',
@@ -59,6 +60,7 @@ describe('toUpsertFiscalProfile (item 5)', () => {
       pisCofinsCreditExcludesIcms: false, pisCofinsCreditFromSimplesSupplier: true, pisCofinsCreditIncludesIpi: false, pisCofinsCreditMonofasicoInsumo: false, // c516: desligada volta desligada (sem o campo, o default do DTO religaria)
       issAliquotaBp: 200, pTotTribSNCent: 1550, regApTribSN: 2, regEspTrib: 3, issRetidoTomadorPj: true,
       icmsRecuperavelAccountId: 'acc-icms', pisCofinsRecuperavelAccountId: null,
+      pisCofinsRetencaoConciliarAccountId: 'acc-ret-pc', retencaoConciliarAccountId: 'acc-ret',
       // carregados sem controle na tela (lacuna L2): o PUT total os zeraria se não voltassem
       insumoExpenseAccountId: 'acc-insumo', irpjDespesaAccountId: 'acc-irpj-d', irpjRecolherAccountId: 'acc-irpj-r',
       csllDespesaAccountId: null, csllRecolherAccountId: null, pacoteCTribNac: '060101', pacoteCNBS: '123456789',
@@ -76,8 +78,9 @@ describe('toUpsertFiscalProfile (item 5)', () => {
       'insumoExpenseAccountId', 'irpjDespesaAccountId', 'irpjRecolherAccountId', 'issAliquotaBp', 'issRetidoTomadorPj',
       'nfceSerie', 'nfeSerie', 'pTotTribEstCent', 'pTotTribFedCent', 'pTotTribMunCent', 'pTotTribSNCent', 'pacoteCNBS', 'pacoteCTribNac',
       'pacoteFatoGerador', 'partnerAccountRef', 'pisCofinsCreditExcludesIcms', 'pisCofinsCreditFromSimplesSupplier',
-      'pisCofinsCreditIncludesIpi', 'pisCofinsCreditMonofasicoInsumo', 'pisCofinsRecuperavelAccountId', 'pisCofinsRegime', 'regApTribSN', 'regEspTrib',
-      'regimeTributario', 'unitId',
+      'pisCofinsCreditIncludesIpi', 'pisCofinsCreditMonofasicoInsumo', 'pisCofinsRecuperavelAccountId', 'pisCofinsRegime',
+      'pisCofinsRetencaoConciliarAccountId', 'regApTribSN', 'regEspTrib',
+      'regimeTributario', 'retencaoConciliarAccountId', 'unitId',
     ]);
   });
 
