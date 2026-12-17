@@ -100,19 +100,25 @@ const comFrase: Coletor = ({ opcoes }) => ({ fatos: { frase: opcoes.frase } });
 const semFatos: Coletor = () => ({ fatos: {} });
 
 /**
- * Na liberação, o PR fechado sem merge sai da tarefa, para a tentativa nova poder publicar outro. PR aberto fica: o que
- * vem depois é correção sobre ele.
+ * Quando o dono responde, o PR fechado sem merge sai da tarefa, para a tentativa nova poder publicar outro. PR aberto
+ * fica: o que vem depois é correção sobre ele.
  */
+const prNaVolta = (ctx: Contexto): Colhido => {
+  const pr = prDe(ctx);
+  return { fatos: { pr }, muda: pr?.estado === 'CLOSED' ? { pr: undefined, head_sha: undefined } : undefined };
+};
+
 const donoLibera: Coletor = (ctx) => {
-  const fechado = prDe(ctx)?.estado === 'CLOSED';
-  return { fatos: { frase: ctx.opcoes.frase }, muda: fechado ? { pr: undefined, head_sha: undefined } : undefined };
+  const { fatos, muda } = prNaVolta(ctx);
+  return { fatos: { ...fatos, frase: ctx.opcoes.frase }, muda };
 };
 
 /** Quem não está aqui não mede nada: a guarda que precisa do fato recusa. */
 const COLETORES: Partial<Record<Evento, Coletor>> = {
   spec_entregue: (ctx) => {
     const spec = specDe(ctx);
-    return { fatos: { spec }, muda: { spec_hash: spec?.hash } };
+    const { fatos, muda } = prNaVolta(ctx); // só a tarefa que volta de uma ambiguidade já pode ter PR
+    return { fatos: { ...fatos, spec }, muda: { ...muda, spec_hash: spec?.hash } };
   },
   // O fato do incidente vem do sanitizador (fase H); até lá a guarda recusa.
   incidente_critico: (ctx) => {
