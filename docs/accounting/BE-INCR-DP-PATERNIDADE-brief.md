@@ -7,8 +7,8 @@
 > **Passo 1 (a autorização cobre o item?):** cobre. O item é o G1 de `D-2026-11-14-DP-ESCOPO-LACUNAS-2` (F3 + F4) e a
 > linha A5 da `FILA-ORDEM.md` ("A F3 da folha não tem BRIEF").
 > **Base lida:** `origin/main` `8e4a18afc`; `origin/integration/dp-f2-motor` `14adb6296` (motor do F2, fora da `main`).
-> **Forks:** F-PAT-1, 2, 3, 4, 6, 7 e 9 decididos em 16/12 (§4). **F-PAT-5, 8 e 10 abertos**, com o contador; são do PR-3.
-> **F-PAT-11 e 12 abertos**, com o dono; são do PR-2.
+> **Forks:** F-PAT-1, 2, 3, 4, 6, 7 e 9 decididos em 16/12 e F-PAT-11 e 12 em 17/12/2026 (§4). **F-PAT-5, 8 e 10 abertos**,
+> com o contador; são do PR-3.
 > **Emenda de 17/12/2026** (lacuna `L-20261217-201259-c417`): responsável sobrevivente separado de adoção e guarda no motivo 48.
 > **Escopo:** parâmetro legal, cadastro do afastamento e cálculo do holerite. Fora: S-2230 e S-1200 (F4), reembolso e
 > patronal (F5 e regulamento), rescisão e férias (resto da F3).
@@ -193,6 +193,7 @@ sai da `main` e volta para ela, sem empilhar. Ordem de merge: 1a, 1b, 1c.
 
 8. `DpAfastamento.dataFato` (data, opcional no banco): nascimento, adoção ou guarda. Obrigatória para os motivos 46 a 52;
    recusada nos demais. Para o responsável sobrevivente, continua sendo o nascimento, a adoção ou a guarda, e **não** o óbito.
+   `DpAfastamento.responsavelSobrevivente` (sim ou não, opcional no banco): obrigatório no 48, recusado nos demais (F-PAT-11).
 9. O motivo já diz o tipo do trecho, então não há campo de deficiência nem de Empresa Cidadã por pessoa. A licença é a
    sequência de afastamentos com a mesma `dataFato`: 46 ou 48 (principal), 50 (acréscimo), 49 (internação), 47 (prorrogação).
 10. Principal de nascimento (46), adoção ou guarda (48) com início ≠ `dataFato` ⇒ 400 (R5).
@@ -201,13 +202,17 @@ sai da `main` e volta para ela, sem empilhar. Ordem de merge: 1a, 1b, 1c.
     - **Responsável sobrevivente (48):** os itens 10 e 11 **não** se aplicam. Período inteiro ou restante, com início no
       óbito ou depois, nunca dá 400 por início ou duração (R22). `fim` vazio fica vazio. A resposta leva o aviso
       "duração não conferida". Sobrevivente que assume a licença-**maternidade** não é 48: é o motivo 20 [T].
-    - Como o cadastro distingue os dois casos do 48 está **aberto** no F-PAT-11. Sem isso, o código do PR-2 não começa.
+    - O campo `responsavelSobrevivente` distingue os dois casos do 48 (F-PAT-11 (a)).
+    - Acréscimo (50) de um principal sem duração conferida (sobrevivente, 51 ou 52): aceito, com o mesmo aviso. Sem principal
+      de mesma `dataFato` ⇒ 400. Se o principal mudar depois, o 50 que deixou de encostar nele passa a sair com o aviso.
 12. Motivo 47 (Empresa Cidadã) fica **fora** (F-PAT-4 (c)): não é calculado nem conferido. O PR-2 descreve o que o cadastro
     faz com ele.
 13. Motivos 49, 51 e 52: aceitos sem conferir duração, com aviso "duração não conferida" (F-PAT-9).
 14. A leitura do afastamento devolve `estabilidadeAte`, contada do último dia da sequência (F-PAT-6). Definir
-    `dataTermino` dentro dela gera aviso (F-PAT-7). Motivos 51 e 52 e o sobrevivente: ver F-PAT-12, **aberto**.
-15. Auditoria segue sem `motivo` e sem `dataFato`: o motivo 50 revela deficiência. Mensagem de erro não leva nome.
+    `dataTermino` dentro dela gera aviso (F-PAT-7). Motivos 51 e 52: sem data, com aviso; sobrevivente: 1 mês (F-PAT-12 (a)).
+    Hoje `dataTermino` só entra na criação do vínculo, antes de existir afastamento; por isso o aviso sai na resposta do
+    afastamento, e `DpVinculoService` não muda. Fim em aberto ou fato sem parâmetro vigente ⇒ sem data, com aviso.
+15. Auditoria segue sem `motivo`, `dataFato` e `responsavelSobrevivente`: o motivo 50 revela deficiência. Mensagem de erro não leva nome.
 
 ### PR-3 — cálculo
 
@@ -247,27 +252,30 @@ export function estabilidadeAte(fimDaLicenca: string, meses: number): string; //
 ```
 
 ```prisma
-// PR-2 — DpAfastamento (uma coluna, sem tabela nova)
+// PR-2 — DpAfastamento (duas colunas, sem tabela nova)
 dataFato String? // YYYY-MM-DD; nascimento, adoção ou guarda; só nos motivos 46 a 52
+responsavelSobrevivente Boolean? // só no motivo 48
 ```
 
-HTTP: nenhuma rota nova. Os corpos de criar e editar afastamento ganham `dataFato?`; a resposta ganha `dataFato`,
-`estabilidadeAte` e `avisos`. `reason` novos: `DP_PATERNIDADE_DURACAO_INVALIDA` e `DP_PATERNIDADE_DATA_FATO_OBRIGATORIA`.
+HTTP: nenhuma rota nova. Os corpos de criar e editar afastamento ganham `dataFato?` e `responsavelSobrevivente?`; a resposta
+ganha os dois, `estabilidadeAte` e `avisos` (código e detalhe). `reason` novos: `DP_PATERNIDADE_DURACAO_INVALIDA`,
+`DP_PATERNIDADE_DATA_FATO_OBRIGATORIA` e `DP_PATERNIDADE_SOBREVIVENTE_OBRIGATORIO`.
 
 ### 3.2 write_set
 
 | PR | Arquivos |
 |---|---|
 | PR-1c | `pesquisas-legais/dp-paternidade-2027/`; `server/src/features/dp/models/regrasFolha.ts`; `server/prisma/data/legal_parameters_dp_paternidade_v1.sql` (novo); `server/prisma/migrations/<data>_legal_parameters_dp_paternidade/migration.sql` (novo); `server/test/helpers/templateDb.ts` (o teste `templateDbSeeds` exige a carga nova na lista); `server/src/features/dp/models/__tests__/regrasPaternidade.test.ts` (novo); `server/src/features/dp/README.md` |
-| PR-2 | `server/prisma/schema.prisma`; migração da coluna; `models/folha/licencaPaternidade.ts` (novo) e teste; `dtos/DpAfastamentoFeriasDto.ts`; `dtos/DpRespostasDto.ts`; `repositories/DpAfastamentoFeriasRepository.ts` e a interface; `services/DpAfastamentoFeriasService.ts`; `services/DpVinculoService.ts` (aviso); `models/erros.ts`; testes do serviço |
+| PR-2 | `server/prisma/schema.prisma`; migração das duas colunas; `models/folha/licencaPaternidade.ts` (novo) e teste; `dtos/DpAfastamentoFeriasDto.ts`; `dtos/DpRespostasDto.ts`; `repositories/IDpAfastamentoFeriasRepository.ts`; `services/DpAfastamentoFeriasService.ts`; `models/erros.ts`; testes do serviço; `server/src/routes/docs/dp.paths.ts`; `README.md`; contratos gerados |
 | PR-3 | `models/rubricas/catalogo.ts`; `models/rubricas/published.json`; `models/folha/rubricaCalculo.ts`; `models/folha/fatiar.ts`; `models/folha/motor.ts`; `models/folha/licencaPaternidade.ts`; snapshot; goldens e testes |
 | PR-4 | Seed do DP e testes de integração |
 
 ### 3.3 Migração
 
-- **PR-1:** só dados. **PR-2:** uma coluna anulável, sem preencher registros antigos.
+- **PR-1:** só dados. **PR-2:** duas colunas anuláveis (`dataFato` e `responsavelSobrevivente`), sem preencher registros antigos.
 - A fila de migração é serial na frota: o executor **pede a vez ao Maestro** antes de numerar. A última na `main`
   lida é `20261218120000_br_product_fiscal_profiles`; a nova precisa de data maior.
+  Vez do PR-2 dada em 17/12/2026: `20261221120000_dp_afastamento_paternidade`.
 - Se o item `datedRule` do `LEGAL-REGRAS` (VG-11) entrar antes, nada muda: 10 → 15 → 20 é número por vigência, não regra de
   forma nova.
 
@@ -287,7 +295,8 @@ HTTP: nenhuma rota nova. Os corpos de criar e editar afastamento ganham `dataFat
 | R22 | Motivo 48 de **sobrevivente**, fato em 2027-02-10 e óbito em 2027-02-14: 14/02 a 23/02 (inteiro) e 14/02 a 19/02 (restante) ⇒ aceitos, com aviso | 2 |
 | R8 | Licença até 2027-02-19 ⇒ `estabilidadeAte` 2027-03-19; caso de fim de mês (31/01) | 2 |
 | R18 | Motivo 47 não passa pela conferência de duração nem recebe dias da carga (F-PAT-4 (c)) | 2 |
-| Item 15 | O evento de auditoria não contém motivo nem `dataFato` | 2 |
+| F-PAT-12 | 51 e 52 ⇒ `estabilidadeAte` vazio, com aviso; sobrevivente ⇒ 1 mês após o fim | 2 |
+| Item 15 | O evento de auditoria não contém motivo, `dataFato` nem `responsavelSobrevivente` | 2 |
 | Dono | Afastamento de outro dono ⇒ 404 e nada gravado | 2 |
 | R10 | Salário R$ 3.000,00, fato em 10/02/2027 ⇒ paternidade R$ 1.000,00 + salário R$ 2.000,00 | 3 |
 | R15 | Mesmo caso: o INSS do segurado é igual ao do mês sem licença | 3 |
@@ -339,7 +348,7 @@ forem autorizados. Não há chamada externa nesta entrega, então não há caso 
 - Licença-maternidade assumida pelo responsável sobrevivente (motivos 18 e 20): não é licença-paternidade.
 - S-2230 e S-1200 (F4); reembolso e parte patronal (F5 e regulamento).
 
-## 4. Forks — decididos 1, 2, 3, 4, 6, 7 e 9; abertos 5, 8, 10, 11 e 12
+## 4. Forks — decididos 1, 2, 3, 4, 6, 7, 9, 11 e 12; abertos 5, 8 e 10
 
 Cédula: [[D-2026-12-16-DP-PATERNIDADE]]. O texto de cada fork fica como foi apresentado ao dono.
 
@@ -434,7 +443,7 @@ Na base de 30 dias, uma licença de 22 a 31/01 vale 9 dias comerciais, mas são 
 
 ### F-PAT-11 — Como distinguir o responsável sobrevivente dentro do motivo 48
 
-**Aberto: dono, antes do código do PR-2.** A Tabela 18 usa o mesmo 48 para adoção, guarda e sobrevivente, mas a lei dá regras
+**Decidido em 17/12/2026 pelo dono: (a), *"Campo sim/não (Recomendado)"*.** A Tabela 18 usa o mesmo 48 para adoção, guarda e sobrevivente, mas a lei dá regras
 diferentes de início, duração e pagador (R5, R11, R22).
 
 - **(a)** Campo novo no afastamento, `responsavelSobrevivente` (sim ou não), obrigatório no 48 e recusado nos demais.
@@ -446,7 +455,7 @@ diferentes de início, duração e pagador (R5, R11, R22).
 
 ### F-PAT-12 — Estabilidade nos motivos 51 e 52 e no responsável sobrevivente
 
-**Aberto: dono, antes do código do PR-2.** O item 14 soma 1 mês em todos os casos. Nos motivos 51 e 52 a lei manda usar a
+**Decidido em 17/12/2026 pelo dono: (a), *"51/52 só com aviso (Recomendado)"*.** O item 14 soma 1 mês em todos os casos. Nos motivos 51 e 52 a lei manda usar a
 estabilidade da maternidade (R21), e contar só 1 mês mostraria um prazo errado. Para o sobrevivente, o art. 4º fala em
 "licença-paternidade" sem citar esse caso.
 
