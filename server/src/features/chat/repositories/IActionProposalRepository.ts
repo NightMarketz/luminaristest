@@ -19,6 +19,8 @@ export interface IActionProposalRepository {
     findOwned(userId: string, id: string, tx?: Prisma.TransactionClient): Promise<ActionProposal | null>;
     /** Troca o status só se ainda for `from` (corrida entre dois cliques): `false` = alguém chegou antes. */
     transition(id: string, from: ActionProposalStatus, to: ActionProposalStatus, tx?: Prisma.TransactionClient): Promise<boolean>;
+    /** Item 33: `PENDING` com prazo passado → `EXPIRED`, de todos os donos; devolve quantas mudaram. Sem prazo nunca vence. */
+    expireDue(now: Date): Promise<number>;
     runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
     /** Apaga TODAS as propostas do usuário (reset do sistema / compensação do onboarding). */
     deleteByUserId(userId: string): Promise<void>;
