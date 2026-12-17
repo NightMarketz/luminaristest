@@ -16888,7 +16888,7 @@
       },
       "post": {
         "summary": "Register a leave of the contract",
-        "description": "motivo must be in force in eSocial Table 18 at inicio; inicio >= contract start; no overlap with another live leave of the same contract (409 DP_AFASTAMENTO_SOBREPOSTO). No CID or other clinical data. Audited as dp.afastamento.created without the motivo.",
+        "description": "motivo must be in force in eSocial Table 18 at inicio; inicio >= contract start; no overlap with another live leave of the same contract (409 DP_AFASTAMENTO_SOBREPOSTO). No CID or other clinical data. Audited as dp.afastamento.created without motivo, dataFato and responsavelSobrevivente. Paternity leave (motivos 46 to 52) requires dataFato (400 DP_PATERNIDADE_DATA_FATO_OBRIGATORIA); motivo 48 also requires responsavelSobrevivente (400 DP_PATERNIDADE_SOBREVIVENTE_OBRIGATORIO). For 46, 48 of adoption or custody and 50, inicio and fim must match the legal days in force at dataFato (400 DP_PATERNIDADE_DURACAO_INVALIDA) and an omitted fim is filled in. 47, 49, 51, 52 and the surviving guardian are accepted with a warning in avisos.",
         "tags": [
           "DP"
         ],
@@ -16939,6 +16939,15 @@
                   "observacao": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "dataFato": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "birth, adoption or custody date; motivos 46 to 52 only"
+                  },
+                  "responsavelSobrevivente": {
+                    "type": "boolean",
+                    "description": "motivo 48 only; true = surviving guardian, false = adoption or custody"
                   }
                 }
               }
@@ -16947,7 +16956,7 @@
         },
         "responses": {
           "201": {
-            "description": "DpAfastamentoView"
+            "description": "DpAfastamentoView, with estabilidadeAte (end of job protection, null when unknown) and avisos[] (codigo, detalhe)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -17022,6 +17031,15 @@
                   "observacao": {
                     "type": "string",
                     "maxLength": 500,
+                    "nullable": true
+                  },
+                  "dataFato": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "responsavelSobrevivente": {
+                    "type": "boolean",
                     "nullable": true
                   }
                 }
@@ -33264,7 +33282,7 @@
     "/api/accounting/ibs-cbs-assessments/{id}/resumo": {
       "get": {
         "summary": "Amount due and due date of an IBS or CBS assessment (IBS-CBS-2027 PR-5, item 22)",
-        "description": "saldoARecolherCents = saldoCents − split extinto (SPLIT_EXTINCAO_n; Decreto 12.955 art. 44 § 3º), nunca negativo (≤ 0 ⇒ 0 com aviso SALDO_CREDOR ou SPLIT_EXCEDENTE). vencimento pela linha IBS_CBS/<tributo>/VENCIMENTO: CBS = último dia útil do mês seguinte (Decreto 12.955 art. 45; sábado, domingo e feriados do município da unidade); sem linha publicada (IBS, P-IBS-5) ⇒ null + aviso VENCIMENTO_NAO_PUBLICADO, não 400. Só leitura; a guia não é emitida (R5). 400 para SIMPLES/MEI.",
+        "description": "saldoARecolherCents = saldoCents − split extinto (SPLIT_EXTINCAO_n; Decreto 12.955 art. 44 § 3º), nunca negativo (≤ 0 ⇒ 0 com aviso SALDO_CREDOR ou SPLIT_EXCEDENTE). vencimento pela linha IBS_CBS/<tributo>/VENCIMENTO: jan a out/2027 pelo Ato Conjunto RFB/CGIBS 15/2026 (com aviso ESTIMATIVA quando há saldo estimado a recolher antes); depois, último dia útil do mês seguinte (Decreto 12.955 e Res. CGIBS 6, art. 45; fim de semana, feriados do município da unidade e dias sem expediente bancário). Sem linha publicada ⇒ null + aviso VENCIMENTO_NAO_PUBLICADO, não 400. Só leitura; a guia não é emitida (R5). 400 para SIMPLES/MEI.",
         "tags": [
           "Accounting"
         ],
@@ -34238,7 +34256,7 @@
         },
         "responses": {
           "200": {
-            "description": "FiscalProfileView (inclui emissao.completo/faltantes/pendingExternalValidation — BE-INCR-DFE item 7)"
+            "description": "FiscalProfileView (inclui emissao.completo/faltantes/pendingExternalValidation/avisos — BE-INCR-DFE item 7)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"

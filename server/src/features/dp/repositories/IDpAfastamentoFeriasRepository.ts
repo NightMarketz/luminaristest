@@ -7,6 +7,8 @@ export interface DpAfastamentoData {
   inicio: string;
   fim: string | null;
   observacao: string | null;
+  dataFato: string | null;
+  responsavelSobrevivente: boolean | null;
 }
 export interface DpFeriasImplantacaoData {
   aquisitivoInicio: string;

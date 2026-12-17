@@ -209,4 +209,97 @@ describe('DpAfastamentoFeriasService (itens 56–62)', () => {
     const cru = await prisma.auditEvent.findFirst({ where: { targetId: 'cru' } });
     expect(String(cru?.payload)).not.toMatch(/motivo|observacao|Vazou|"03"/);
   });
+
+  describe('licença-paternidade (BE-INCR-DP-PATERNIDADE PR-2)', () => {
+    const FATO = '2027-02-10';
+    const pat = (motivo: string, inicio: string, fim: string | undefined, extra: Record<string, unknown> = {}) => afast({ motivo, inicio, fim, dataFato: FATO, ...extra });
+    const AVISO = { codigo: 'DURACAO_NAO_CONFERIDA', detalhe: 'duração não conferida' };
+    const DURACAO = { status: 400, code: 'DP_PATERNIDADE_DURACAO_INVALIDA' };
+    const gravados = () => prisma.dpAfastamento.count();
+
+    it('critério 5 — 46: fim vazio grava 19/02; 18 ou 20/02 ⇒ 400 com os dias e a fonte, sem nome; nada gravado', async () => {
+      for (const fim of ['2027-02-18', '2027-02-20']) {
+        const e = (await pat('46', FATO, fim).catch((x: unknown) => x)) as AppError & { details: unknown };
+        expect([e.statusCode, e.errorCode]).toEqual([400, DURACAO.code]);
+        expect(e.details).toMatchObject({ diasEsperados: 10, inicioEsperado: FATO, fimEsperado: '2027-02-19', fonte: 'Lei 15.371/2026 art. 11 I' });
+        expect(e.message).not.toMatch(/Ana/);
+      }
+      expect(await gravados()).toBe(0);
+      const a = await pat('46', FATO, undefined);
+      expect(a).toMatchObject({ fim: '2027-02-19', dataFato: FATO, responsavelSobrevivente: null, estabilidadeAte: '2027-03-19', avisos: [] });
+      expect((await prisma.dpAfastamento.findUnique({ where: { id: a.id } }))?.fim).toBe('2027-02-19');
+    });
+
+    it('critério 6 e F-PAT-11 — campo que falta ou que sobra ⇒ 400; nada gravado', async () => {
+      expect(await erro(pat('46', FATO, undefined, { dataFato: undefined }))).toEqual({ status: 400, code: 'DP_PATERNIDADE_DATA_FATO_OBRIGATORIA' });
+      expect((await erro(afast({ dataFato: '2026-03-01' }))).status).toBe(400);
+      expect(await erro(pat('48', FATO, undefined))).toEqual({ status: 400, code: 'DP_PATERNIDADE_SOBREVIVENTE_OBRIGATORIO' });
+      expect((await erro(pat('46', FATO, undefined, { responsavelSobrevivente: false }))).status).toBe(400);
+      expect(await gravados()).toBe(0);
+    });
+
+    it('critério 9 — 48: adoção fora da dataFato ⇒ 400; sobrevivente com período inteiro ou restante ⇒ aceito com aviso', async () => {
+      expect(await erro(pat('48', '2027-02-14', '2027-02-23', { responsavelSobrevivente: false }))).toEqual(DURACAO);
+      expect(await gravados()).toBe(0);
+      const inteiro = await pat('48', '2027-02-14', '2027-02-23', { responsavelSobrevivente: true });
+      expect(inteiro).toMatchObject({ fim: '2027-02-23', estabilidadeAte: '2027-03-23', avisos: [AVISO] });
+      const restante = await svc.updateAfastamento(scopeDe(dono), vinculoId, inteiro.id, { ...u(dono), fim: '2027-02-19' });
+      expect(restante).toMatchObject({ fim: '2027-02-19', estabilidadeAte: '2027-03-19', avisos: [AVISO] });
+      // Trocar para adoção sem corrigir as datas volta à conferência.
+      expect(await erro(svc.updateAfastamento(scopeDe(dono), vinculoId, inteiro.id, { ...u(dono), responsavelSobrevivente: false }))).toEqual(DURACAO);
+    });
+
+    it('F-PAT-4 e F-PAT-12 — 47 sem fim fica sem fim; 51 sem estabilidade, com os dois avisos', async () => {
+      const p47 = await pat('47', '2027-02-20', undefined);
+      expect(p47).toMatchObject({ fim: null, estabilidadeAte: null, avisos: [AVISO, { codigo: 'ESTABILIDADE_SEM_DATA' }] });
+      await svc.deleteAfastamento(scopeDe(dono), vinculoId, p47.id);
+      expect(await pat('51', FATO, '2027-06-09')).toMatchObject({ estabilidadeAte: null, avisos: [AVISO, { codigo: 'ESTABILIDADE_DA_MATERNIDADE' }] });
+    });
+
+    it('F-PAT-6 e PATCH — a sequência muda a estabilidade de todos; fim null recalcula; o fim preenchido respeita a sobreposição', async () => {
+      const p = await pat('46', FATO, undefined);
+      await pat('50', '2027-02-20', undefined);
+      expect((await svc.listAfastamentos(scopeDe(dono), vinculoId)).map((x) => [x.motivo, x.fim, x.estabilidadeAte])).toEqual([
+        ['46', '2027-02-19', '2027-03-23'],
+        ['50', '2027-02-23', '2027-03-23'],
+      ]);
+      expect((await svc.updateAfastamento(scopeDe(dono), vinculoId, p.id, { ...u(dono), fim: null })).fim).toBe('2027-02-19');
+      // Trocar o motivo exige tirar a dataFato: campo antigo não sobra em silêncio.
+      expect((await erro(svc.updateAfastamento(scopeDe(dono), vinculoId, p.id, { ...u(dono), motivo: '01' }))).status).toBe(400);
+      expect(await svc.updateAfastamento(scopeDe(dono), vinculoId, p.id, { ...u(dono), motivo: '01', dataFato: null })).toMatchObject({ dataFato: null, estabilidadeAte: null, avisos: [] });
+      expect(await erro(pat('46', '2027-02-15', undefined, { dataFato: '2027-02-15' }))).toEqual({ status: 409, code: 'DP_AFASTAMENTO_SOBREPOSTO' });
+    });
+
+    it('critério 7 (F-PAT-7) — término do vínculo dentro da estabilidade avisa, sem impedir', async () => {
+      await prisma.dpVinculo.update({ where: { id: vinculoId }, data: { dataTermino: '2027-03-01' } });
+      expect((await pat('46', FATO, undefined)).avisos.map((x) => x.codigo)).toEqual(['TERMINO_NA_ESTABILIDADE']);
+    });
+
+    it('critério 8 — outro dono ⇒ 404 ao criar, ler e editar; nada gravado nem alterado', async () => {
+      const p = await pat('46', FATO, undefined);
+      const s = scopeDe(outro);
+      expect((await erro(svc.listAfastamentos(s, vinculoId))).status).toBe(404);
+      expect((await erro(svc.createAfastamento(s, vinculoId, { ...u(outro), motivo: '46', inicio: '2027-05-01', dataFato: '2027-05-01' }))).status).toBe(404);
+      expect((await erro(svc.updateAfastamento(s, vinculoId, p.id, { ...u(outro), dataFato: '2027-02-11' }))).status).toBe(404);
+      expect((await prisma.dpAfastamento.findMany()).map((x) => [x.id, x.dataFato])).toEqual([[p.id, FATO]]);
+    });
+
+    it('item 15 — auditoria sem motivo, dataFato nem responsavelSobrevivente, também no append cru', async () => {
+      const p = await pat('48', '2027-02-14', '2027-02-23', { responsavelSobrevivente: true });
+      await svc.updateAfastamento(scopeDe(dono), vinculoId, p.id, { ...u(dono), fim: '2027-02-19' });
+      await svc.deleteAfastamento(scopeDe(dono), vinculoId, p.id);
+      await prisma.$transaction((tx) =>
+        getFactory().getAuditService().append(tx, scopeDe(dono), {
+          actorUserId: dono,
+          eventType: 'dp.afastamento.created',
+          targetType: 'dp_afastamento',
+          targetId: p.id,
+          payload: { afastamentoId: p.id, vinculoId, inicio: '2027-02-14', fim: null, motivo: '48', dataFato: FATO, responsavelSobrevivente: 'true' },
+        }),
+      );
+      const eventos = await prisma.auditEvent.findMany({ where: { targetId: p.id } });
+      expect(eventos).toHaveLength(4);
+      for (const e of eventos) expect(String(e.payload)).not.toMatch(/motivo|dataFato|obrevivente|2027-02-10|"48"/);
+    });
+  });
 });

@@ -39,6 +39,10 @@ Afastamento e férias (PR-6), sem `userId` (a posse vem do vínculo, como a vers
 - `DpAfastamento` (`dp_afastamentos`): `motivo` vigente na `ESOCIAL_MOTIVO_AFASTAMENTO` (Tabela 18) no `inicio`, `inicio`
   ≥ admissão, `fim` inclusivo ou em aberto, `observacao`; sem sobreposição no mesmo vínculo (409
   `DP_AFASTAMENTO_SOBREPOSTO`). Sem CID nem dado clínico; o `motivo` não entra na auditoria.
+- Licença-paternidade (motivos 46 a 52, BE-INCR-DP-PATERNIDADE): `dataFato` obrigatória; `responsavelSobrevivente` obrigatório
+  no 48. Em 46, 48 de adoção ou guarda e 50, as datas seguem os dias vigentes na `dataFato`
+  (`models/folha/licencaPaternidade.ts`) e o `fim` vazio é preenchido; 47, 49, 51, 52 e o sobrevivente entram com aviso. A
+  resposta traz `estabilidadeAte` e `avisos`. Nada disso vai para a auditoria.
 - `DpFeriasImplantacao` (`dp_ferias_implantacoes`): dias já gozados (0..30) de um período aquisitivo, com `fonte` e
   `informadoPorId`; o aquisitivo tem de casar com um período (400 `DP_FERIAS_PERIODO_INEXISTENTE`) e é vivo único por
   vínculo.
