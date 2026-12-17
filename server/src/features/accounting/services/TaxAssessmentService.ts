@@ -45,7 +45,7 @@ import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFi
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
-import type { ILalurRepository } from '../repositories/ILalurRepository';
+import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
 import type { IAccountingPeriodRepository } from '../repositories/IAccountingPeriodRepository';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';

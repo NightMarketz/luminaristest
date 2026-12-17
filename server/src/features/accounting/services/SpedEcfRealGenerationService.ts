@@ -13,7 +13,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { AuditService } from './AuditService';
-import type { ILalurRepository, LalurEntryWithRelations, LalurMovementWithRelations } from '../repositories/ILalurRepository';
+import type { ILalurRepository, LalurEntryWithRelations, LalurMovementWithRelations } from '../paises/br/repositories/ILalurRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import { toJobResponse, type DataExchangeJobResponse } from './dataExchangeMappers';
