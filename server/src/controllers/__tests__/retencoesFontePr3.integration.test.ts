@@ -241,6 +241,36 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await saldos()).toEqual(depois);
   });
 
+  it('item 27: o resumo do mês soma as sofridas por tributo com os comprovantes; estornada, outro mês e outro dono ficam fora', async () => {
+    const resumo = async (competencia: string, u = dono) => {
+      const r = await request(app).get('/api/accounting/withholdings/summary').set(authHeader(u)).query({ unitId: UNIT, competencia });
+      return { status: r.status, sofridas: r.body.data?.sofridas };
+    };
+    const nf = await criarTitulo(100_000, '2026-11-02');
+    expect((await receber(nf, 98_500, '2026-11-10', [ret('IRRF', 1_500)])).status).toBe(201);
+    const b = await criarTitulo(100_000, '2026-11-02');
+    expect((await receber(b, 49_250, '2026-11-20', [ret('IRRF', 750)])).status).toBe(201);
+    const c = await criarTitulo(100_000, '2026-11-02');
+    expect((await receber(c, 99_000, '2026-11-21', [ret('CSLL', 1_000)])).status).toBe(201);
+    const docs = await resumo('2026-11');
+    const numero = async (id: string) => (await prisma.receivable.findUniqueOrThrow({ where: { id } })).documentNumber;
+    const linha = async (id: string, recebimento: string, amountCents: string) =>
+      ({ documento: 'COMP-1', cliente: 'Cliente SA', titulo: await numero(id), receivableId: id, recebimento, amountCents });
+    expect(docs).toEqual({
+      status: 200,
+      sofridas: [
+        { tributo: 'CSLL', totalCents: '1000', linhas: 1, documentos: [await linha(c, '2026-11-21', '1000')] },
+        { tributo: 'IRRF', totalCents: '2250', linhas: 2, documentos: [await linha(nf, '2026-11-10', '1500'), await linha(b, '2026-11-20', '750')] },
+      ],
+    });
+
+    const [caixa] = await recibos(c);
+    expect((await estornar(c, caixa.id, '2026-11-25')).status).toBe(200);
+    expect((await resumo('2026-11')).sofridas.map((s: { tributo: string }) => s.tributo)).toEqual(['IRRF']);
+    expect((await resumo('2026-10')).sofridas).toEqual([]);
+    expect((await resumo('2026-11', outro)).status).toBe(404);
+  });
+
   it('item 24: crash no meio do estorno, o reconcile estorna as retenções que faltaram e reabre o título', async () => {
     const id = await criarTitulo(100_000, '2026-12-01');
     const antes = await saldos();

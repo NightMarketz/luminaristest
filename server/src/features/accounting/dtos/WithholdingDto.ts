@@ -3,8 +3,8 @@ import { TRIBUTOS_RETENCAO } from '../models/retencaoParams';
 
 /**
  * BE-INCR-RETENCOES-FONTE PR-2 (BRIEF item 23, §5.4; F-RET-18 a) — leitura das retenções FEITAS: o contrato que a EFD-REINF
- * lê (por pagamento: R-4020, R-4010, R-2010) e o resumo por código (DARF/GPS/ISS). Só leitura; só `MADE` `ACTIVE` (as
- * sofridas são do PR-3). BigInt sai como string (padrão do repo). `taxId` aparece SÓ na rota de linhas (PII).
+ * lê (por pagamento: R-4020, R-4010, R-2010) e o resumo por código (DARF/GPS/ISS). Só leitura; só `ACTIVE`. As SOFRIDAS
+ * (PR-3, item 27) aparecem só no resumo: total por tributo e os comprovantes que o provam. BigInt sai como string (padrão do repo). `taxId` aparece SÓ na rota de linhas (PII).
  */
 const competencia = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'competencia = YYYY-MM');
 
@@ -72,7 +72,28 @@ export const WithholdingSummarySchema = z
         })
         .strict(),
     ),
-    sofridas: z.array(z.object({ tributo: z.string(), totalCents: z.string(), linhas: z.number().int() }).strict()), // PR-3
+    // Item 27: o que os clientes retiveram no mês do RECEBIMENTO; `titulo` = nº do título recebido.
+    sofridas: z.array(
+      z
+        .object({
+          tributo: z.string(),
+          totalCents: z.string(),
+          linhas: z.number().int(),
+          documentos: z.array(
+            z
+              .object({
+                documento: z.string().nullable(),
+                cliente: z.string(),
+                titulo: z.string().nullable(),
+                receivableId: z.string(),
+                recebimento: z.string(), // YYYY-MM-DD
+                amountCents: z.string(),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+    ),
     avisos: z.array(z.string()),
   })
   .strict();

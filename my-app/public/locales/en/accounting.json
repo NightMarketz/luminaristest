@@ -276,6 +276,21 @@
       "undoNote": "The receipt will be reversed and the invoice will return to “Open”."
     },
     "viewCharges": "View receivable charges",
+    "withheldSummary": {
+      "open": "Withheld taxes",
+      "title": "Taxes withheld by customers",
+      "subtitle": "The month the money was received is what counts.",
+      "month": "Month received",
+      "loading": "Loading…",
+      "empty": "No tax withheld in this month.",
+      "error": "Failed to load the withheld taxes.",
+      "count": "Documents: {{total}}",
+      "received": "Received on",
+      "customer": "Customer",
+      "invoice": "Invoice",
+      "document": "Document",
+      "amount": "Withheld"
+    },
     "withholding": {
       "title": "Taxes withheld by the customer",
       "tributo": "Withheld tax",

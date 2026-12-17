@@ -4,7 +4,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
 import type { WithholdingLineForReinf } from '../dtos/WithholdingDto';
 import { toWithholdingLineForReinf, type TaxWithholdingComOrigem } from '../models/withholdingView';
-import type { CreateTaxWithholdingData, ITaxWithholdingRepository } from './ITaxWithholdingRepository';
+import type { CreateTaxWithholdingData, ITaxWithholdingRepository, TaxWithholdingSofrida } from './ITaxWithholdingRepository';
 
 /** Prisma-backed `tax_withholdings` (RETENCOES-FONTE PR-2, item 13) + a porta de leitura da Reinf (§5.4). */
 export class TaxWithholdingRepository implements ITaxWithholdingRepository {
@@ -61,6 +61,22 @@ export class TaxWithholdingRepository implements ITaxWithholdingRepository {
 
   public async findMadeWithOrigin(scope: AccountingScope, competencia: string): Promise<TaxWithholdingComOrigem[]> {
     return this.madeWithOrigin(accountingScopeWhere(scope), competencia);
+  }
+
+  public async findSufferedByCompetencia(scope: AccountingScope, competencia: string): Promise<TaxWithholdingSofrida[]> {
+    const tenancy = accountingScopeWhere(scope);
+    const rows = await prisma.taxWithholding.findMany({
+      where: { ...tenancy, competencia, direction: 'SUFFERED', status: 'ACTIVE' },
+      orderBy: [{ dataFatoGerador: 'asc' }, { createdAt: 'asc' }],
+    });
+    if (rows.length === 0) return [];
+    const [clientes, titulos] = await Promise.all([
+      prisma.counterparty.findMany({ where: { ...tenancy, id: { in: [...new Set(rows.map((r) => r.counterpartyId))] } }, select: { id: true, name: true } }),
+      prisma.receivable.findMany({ where: { ...tenancy, id: { in: [...new Set(rows.map((r) => r.titleId))] } }, select: { id: true, documentNumber: true } }),
+    ]);
+    const nome = new Map(clientes.map((c) => [c.id, c.name]));
+    const numero = new Map(titulos.map((t) => [t.id, t.documentNumber]));
+    return rows.map((r) => ({ ...r, cliente: nome.get(r.counterpartyId) ?? '', titulo: numero.get(r.titleId) ?? null }));
   }
 
   /** `tenancy` = `{ userId, unitId }` (a unidade) ou `{ userId }` (a PJ inteira, porta da Reinf). */

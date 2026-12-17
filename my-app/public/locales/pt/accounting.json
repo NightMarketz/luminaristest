@@ -276,6 +276,21 @@
       "undoNote": "O recebimento será estornado e a conta voltará para “Em aberto”."
     },
     "viewCharges": "Ver cobranças do título",
+    "withheldSummary": {
+      "open": "Impostos retidos",
+      "title": "Impostos retidos pelos clientes",
+      "subtitle": "Vale o mês em que o dinheiro foi recebido.",
+      "month": "Mês do recebimento",
+      "loading": "Carregando…",
+      "empty": "Nenhum imposto retido neste mês.",
+      "error": "Erro ao carregar os impostos retidos.",
+      "count": "Comprovantes: {{total}}",
+      "received": "Recebido em",
+      "customer": "Cliente",
+      "invoice": "Título",
+      "document": "Comprovante",
+      "amount": "Retido"
+    },
     "withholding": {
       "title": "Impostos retidos pelo cliente",
       "tributo": "Imposto retido",

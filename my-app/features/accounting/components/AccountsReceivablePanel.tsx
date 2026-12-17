@@ -22,6 +22,7 @@ import { CreateReceivableModal } from './CreateReceivableModal';
 import { ChargeReceivableModal, type ChargeTarget } from './ChargeReceivableModal';
 import { ReceivableChargesDrawer } from './ReceivableChargesDrawer';
 import { SufferedWithholdingFields } from './SufferedWithholdingFields';
+import { SufferedWithholdingSummary } from './SufferedWithholdingSummary';
 import { SubledgerFilterBar, type SubledgerFilterValue } from './SubledgerFilterBar';
 import { StandardPagination } from '../../dashboard/shared/components/StandardPagination';
 import { formatCents } from '../lib/formatCents';
@@ -299,6 +300,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
 
   // create modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isWithheldOpen, setIsWithheldOpen] = useState(false);
   const [revenueAccounts, setRevenueAccounts] = useState<Account[]>([]);
   const [counterparties, setCounterparties] = useState<Counterparty[]>([]);
 
@@ -546,15 +548,27 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
       {/* Header row: title + new button */}
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-neutral-200">{t('contasAReceber.heading', 'Contas a Receber')}</h2>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 active:bg-emerald-700"
-        >
-          <FiPlusCircle size={16} />
-          {t('contasAReceber.newReceivable', 'Nova Conta')}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={isWithheldOpen}
+            onClick={() => setIsWithheldOpen((o) => !o)}
+            className="inline-flex items-center gap-2 rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition-colors hover:bg-neutral-800"
+          >
+            <FiList size={16} />
+            {t('contasAReceber.withheldSummary.open', 'Impostos retidos')}
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 active:bg-emerald-700"
+          >
+            <FiPlusCircle size={16} />
+            {t('contasAReceber.newReceivable', 'Nova Conta')}
+          </button>
+        </div>
       </div>
+      {isWithheldOpen && <SufferedWithholdingSummary unitId={unitId} />}
 
       {/* Filters (BE-INCR-SUBLEDGER-FILTERS / C4) */}
       <SubledgerFilterBar
