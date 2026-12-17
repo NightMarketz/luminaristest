@@ -68,6 +68,18 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
   const [pageLoading, setPageLoading] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
 
+  // Id inválido (query já pronta e sem id em texto): erro na tela, sem carga. Ajuste no render, uma vez por entrada nesse estado.
+  const isInvalidId = !userId && userIdFromQuery !== undefined;
+  const [invalidIdSeen, setInvalidIdSeen] = useState(false);
+  if (isInvalidId !== invalidIdSeen) {
+    setInvalidIdSeen(isInvalidId);
+    if (isInvalidId) {
+      setPageError(t("userEditInvalidId"));
+      setPageLoading(false);
+      setCanEdit(false);
+    }
+  }
+
   const fetchUserData = useCallback(async () => {
     if (!userId || !actor) {
       if (!authLoading && !actor) {
@@ -118,17 +130,8 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
 
   // Efeito para carregar os dados do usuário quando o componente montar ou o userId mudar
   useEffect(() => {
-    // Se não tivermos um userId, verifique se estamos esperando pelo router.query
-    if (!userId) {
-      if (userIdFromQuery === undefined) {
-        return; // Ainda esperando pelo router.query
-      }
-      // Se não houver userId e não estivermos mais esperando, é um erro
-      setPageError(t("userEditInvalidId"));
-      setPageLoading(false);
-      setCanEdit(false);
-      return;
-    }
+    // Sem userId: ainda esperando o router.query, ou id inválido (esse caso é tratado no render, acima).
+    if (!userId) return;
 
     // Se chegamos até aqui, temos um userId válido
     const loadUserData = async () => {
@@ -140,7 +143,7 @@ function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
     };
 
     loadUserData();
-  }, [userId, userIdFromQuery]);
+  }, [userId]);
 
   function handleFormChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value } = e.target;
