@@ -215,7 +215,11 @@
     "error": {
       "load": "Erro ao carregar as contas a receber.",
       "action": "Não foi possível concluir a operação.",
-      "liveCharge": "Cancele a cobrança do título antes."
+      "liveCharge": "Cancele a cobrança do título antes.",
+      "withholdingExceeds": "O imposto retido precisa ser menor que o saldo da conta.",
+      "withholdingIncomplete": "Informe o valor e o número do comprovante de cada imposto retido.",
+      "withholdingAccount": "Escolha as contas de retenções a conciliar no Perfil fiscal antes de registrar o imposto retido.",
+      "withholdingNotInForce": "Um dos impostos informados não tem retenção em vigor na data do recebimento. Confira a data e o comprovante."
     },
     "createModal": {
       "title": "Nova Conta a Receber",
@@ -271,7 +275,16 @@
       "undoing": "Desfazendo…",
       "undoNote": "O recebimento será estornado e a conta voltará para “Em aberto”."
     },
-    "viewCharges": "Ver cobranças do título"
+    "viewCharges": "Ver cobranças do título",
+    "withholding": {
+      "title": "Impostos retidos pelo cliente",
+      "tributo": "Imposto retido",
+      "amount": "Valor retido (R$)",
+      "document": "Nº do comprovante",
+      "add": "O cliente reteve imposto",
+      "remove": "Remover {{tributo}}",
+      "summary": "Retido: {{total}} · Entra no banco: {{cash}}. Vale a regra da data do recebimento."
+    }
   },
   "aging": {
     "title": "Aging (Pagar/Receber)",
@@ -2375,6 +2388,7 @@
     }
   },
   "fiscalProfile": {
+    "withheldHint": "Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.",
     "product": {
       "title": "Perfis fiscais dos produtos",
       "subtitle": "NCM, CFOP, tributação e código de atividade do Simples de cada produto. Vale para todas as unidades.",
@@ -2465,7 +2479,8 @@
       "totTrib": "Tributos aproximados (%)",
       "ibsCbs": "IBS/CBS",
       "emissao": "Emissão",
-      "cost": "Custo de compra (NF-e)"
+      "cost": "Custo de compra (NF-e)",
+      "withheld": "Impostos retidos pelos clientes"
     },
     "field": {
       "regimeTributario": "Regime tributário",
@@ -2494,7 +2509,9 @@
       "creditFromSimplesSupplier": "Crédito sobre compra de fornecedor do Simples",
       "creditMonofasicoInsumo": "Crédito de PIS/COFINS do produto monofásico usado como insumo do serviço (IN RFB 2.121 art. 178)",
       "icmsRecuperavelAccountId": "Conta de ICMS a recuperar",
-      "pisCofinsRecuperavelAccountId": "Conta de PIS/COFINS a recuperar"
+      "pisCofinsRecuperavelAccountId": "Conta de PIS/COFINS a recuperar",
+      "pisCofinsRetencaoConciliarAccountId": "Retenções de PIS/COFINS a conciliar",
+      "retencaoConciliarAccountId": "Retenções de IRRF, CSLL e INSS a conciliar"
     },
     "select": "— selecione —",
     "regime": {
