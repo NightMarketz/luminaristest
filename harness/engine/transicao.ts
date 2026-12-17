@@ -56,6 +56,9 @@ const doDia = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDa
  * linhas de `despacho` da trilha e pelas que uma gravação interrompida deixou no estado de outra tarefa. Essas são só
  * lidas: pô-las na trilha regravaria o estado de uma tarefa cuja trava não é nossa. Os estados vêm antes da trilha, para
  * a linha que passa de um para a outra no meio da leitura não sumir da conta.
+ *
+ * A conta não é exata com despachos simultâneos: a trava é de cada tarefa, e duas tarefas podem contar antes de qualquer
+ * uma gravar. As duas passam, e o dia fecha com sessões além do teto.
  */
 function sessoesHoje({ amb, opcoes }: Contexto): number {
   const hoje = doDia(amb.agora());
@@ -187,8 +190,8 @@ const jaEsta = (t: EstadoTarefa): string => `repetido: ${t.task_id} já está em
  * `despacho` com a tarefa já em `BUILDING` retoma a mesma tentativa (BRIEF §4.10: repetir tem de ser seguro). Mesma
  * rotina e sessão do despacho que abriu a tentativa: nada novo no motor, mas a lacuna repete o `tomar`, porque a posse
  * pode ter sido solta; a recusa da caixa é a saída do `despacho`. Sessão nova, ou primeira sessão de uma tentativa
- * aberta por outro evento (saída, CI vermelho, reprovação): passa pela caixa, conta no teto do dia e vira linha
- * `acao`, sem gastar tentativa.
+ * aberta por outro evento (saída, CI vermelho, reprovação): passa pela caixa, conta no teto do dia (com a folga de
+ * `sessoesHoje`) e vira linha `acao`, sem gastar tentativa.
  */
 function retomarDespacho(ctx: Contexto): string {
   const { amb, tarefa, opcoes, limites } = ctx;
