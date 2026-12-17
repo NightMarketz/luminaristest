@@ -6,6 +6,8 @@ motivo: string
 inicio: string
 fim?: string
 observacao?: string
+dataFato?: string
+responsavelSobrevivente?: boolean
 }
 export interface CreateFeriasImplantacaoInput {
 unitId: string
@@ -31,6 +33,8 @@ motivo?: string
 inicio?: string
 fim?: (string | null)
 observacao?: (string | null)
+dataFato?: (string | null)
+responsavelSobrevivente?: (boolean | null)
 }
 export interface UpdateFeriasImplantacaoInput {
 unitId: string

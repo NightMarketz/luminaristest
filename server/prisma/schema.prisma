@@ -4219,6 +4219,9 @@ model DpAfastamento {
   inicio     String // YYYY-MM-DD; ≥ dataInicio do vínculo
   fim        String? // YYYY-MM-DD inclusive; null = em aberto
   observacao String?
+  // BE-INCR-DP-PATERNIDADE PR-2 — os dois ficam fora da auditoria, como o motivo.
+  dataFato   String? // YYYY-MM-DD; nascimento, adoção ou guarda; só nos motivos 46 a 52
+  responsavelSobrevivente Boolean? // só no motivo 48 (F-PAT-11): true = assume a licença do falecido; false = adoção ou guarda
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
