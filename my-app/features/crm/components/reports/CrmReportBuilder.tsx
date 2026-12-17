@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../../components/ui/Modal';
 import { useConfirmModal } from '../../../../components/ui/feedback/useConfirmModal';
 import { useAuth } from '../../../../lib/context/AuthContext';
+import { useLatestRef } from '../../../../lib/hooks/useLatestRef';
 import {
   CrmReportsService,
   loadCrmReportTemplates,
@@ -120,15 +121,16 @@ export function CrmReportBuilder() {
   );
   // o schema da tabela do join chega depois de um await: a mudança se aplica ao rascunho ATUAL, não ao do clique
   // (review do PR-B, achado 1)
-  const latest = useRef({ draft, rightRaw, sourceFields });
-  latest.current = { draft, rightRaw, sourceFields };
+  const latest = useLatestRef({ draft, rightRaw, sourceFields });
 
   // Rascunho "sujo" = difere do que foi carregado/salvo por último. A linha de base é recapturada quando entra no
   // editor ou quando o relatório salvo muda (abrir, salvar, salvar como); o rascunho vem do latest, no mesmo commit.
   const [baseline, setBaseline] = useState('');
-  useEffect(() => {
-    setBaseline(JSON.stringify(latest.current.draft));
-  }, [mode, saved]);
+  const [seenBase, setSeenBase] = useState<{ mode: typeof mode; saved: typeof saved } | null>(null);
+  if (seenBase === null || seenBase.mode !== mode || seenBase.saved !== saved) {
+    setSeenBase({ mode, saved });
+    setBaseline(JSON.stringify(draft));
+  }
   const dirty = mode === 'editor' && JSON.stringify(draft) !== baseline;
   const { confirm: confirmLeave, confirmNode: leaveNode } = useConfirmModal();
   const [deleting, setDeleting] = useState(false);
@@ -137,21 +139,31 @@ export function CrmReportBuilder() {
   const canSave = !saving && reason === null && draft.name.trim() !== '' && (saved ? patch !== null : true);
   const otherUser = Boolean(saved && user?.id && saved.userId !== user.id);
 
-  const loadList = useCallback(async () => {
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const fetchList = useCallback(
+    (): Promise<void> =>
+      Promise.resolve(CrmReportsService.list())
+        .then((res) => {
+          setReports(Array.isArray(res?.data) ? res.data : []);
+        })
+        .catch((e: unknown) => {
+          setNotice(reportError(e));
+        })
+        .finally(() => {
+          setListLoading(false);
+        }),
+    [],
+  );
+
+  // Recarga pedida pela tela: mostra "carregando" antes de buscar (a primeira carga já nasce carregando).
+  const loadList = useCallback((): Promise<void> => {
     setListLoading(true);
-    try {
-      const res = await CrmReportsService.list();
-      setReports(Array.isArray(res?.data) ? res.data : []);
-    } catch (e) {
-      setNotice(reportError(e));
-    } finally {
-      setListLoading(false);
-    }
-  }, []);
+    return fetchList();
+  }, [fetchList]);
 
   useEffect(() => {
-    void loadList();
-  }, [loadList]);
+    void fetchList();
+  }, [fetchList]);
 
   const snapshotOf = useCallback(
     (output: CrmRunOutput, d: ReportDraft, flds: ISchemaField[]): ReportRunSnapshot => buildRunSnapshot(output, d, flds, t),

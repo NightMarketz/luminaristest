@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'next-i18next';
 import type { ISchemaField } from '../../../dashboard/components/shared/dynamic-tables.client';
@@ -679,7 +679,11 @@ function MultiValueInput({
   const { t } = useTranslation('crm');
   const joined = Array.isArray(value) ? value.map(String).join(', ') : '';
   const [text, setText] = useState(joined);
-  useEffect(() => setText(joined), [joined]);
+  const [seenJoined, setSeenJoined] = useState(joined);
+  if (seenJoined !== joined) {
+    setSeenJoined(joined);
+    setText(joined);
+  }
   return (
     <input
       aria-label={label}

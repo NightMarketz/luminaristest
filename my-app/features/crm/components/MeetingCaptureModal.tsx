@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useId } from 'react';
+import React, { useState, useId } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
+import { useMinuteClock } from '../../../lib/hooks/useMinuteClock';
 
 interface MeetingCaptureModalProps {
   isOpen: boolean;
@@ -22,16 +23,20 @@ export function MeetingCaptureModal({ isOpen, stageName, onCancel, onConfirm }: 
   const [when, setWhen] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Reset the form each time the modal (re)opens.
-  useEffect(() => {
+  // Reset the form each time the modal (re)opens (ajuste no render, não em efeito).
+  const [seenOpen, setSeenOpen] = useState(false);
+  if (seenOpen !== isOpen) {
+    setSeenOpen(isOpen);
     if (isOpen) {
       setWhen('');
       setSubmitting(false);
     }
-  }, [isOpen]);
+  }
 
+  // "Agora" atualizado a cada minuto (decisão do dono): o render não chama Date.now().
+  const nowMs = useMinuteClock();
   const whenMs = new Date(when).getTime();
-  const isValid = when.trim() !== '' && Number.isFinite(whenMs) && whenMs > Date.now();
+  const isValid = when.trim() !== '' && Number.isFinite(whenMs) && whenMs > nowMs;
 
   const handleConfirm = async () => {
     if (!isValid || submitting) return;

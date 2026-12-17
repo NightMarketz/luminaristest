@@ -66,7 +66,9 @@ export function LeadConvertModal({ isOpen, onClose, leadId, leadName, onConverte
 
   // Reset the form each time the modal (re)opens — prefill the account name with
   // the lead name as a sensible default.
-  useEffect(() => {
+  const [seenForm, setSeenForm] = useState<{ isOpen: boolean; leadName: string | undefined }>({ isOpen: false, leadName: undefined });
+  if (seenForm.isOpen !== isOpen || seenForm.leadName !== leadName) {
+    setSeenForm({ isOpen, leadName });
     if (isOpen) {
       setAccountName(leadName ?? '');
       setSegment('');
@@ -79,7 +81,7 @@ export function LeadConvertModal({ isOpen, onClose, leadId, leadName, onConverte
       setSubmitting(false);
       setError(null);
     }
-  }, [isOpen, leadName]);
+  }
 
   const isValid = accountName.trim() !== '';
 

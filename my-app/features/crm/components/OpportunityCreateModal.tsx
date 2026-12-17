@@ -92,7 +92,13 @@ export function OpportunityCreateModal({
 
   // Reset the form each time the modal (re)opens — prefill name with the lead name
   // and default the account link when the lead is already converted.
-  useEffect(() => {
+  const [seenForm, setSeenForm] = useState<{ isOpen: boolean; leadName: string | undefined; defaultAccountId: string | undefined }>({
+    isOpen: false,
+    leadName: undefined,
+    defaultAccountId: undefined,
+  });
+  if (seenForm.isOpen !== isOpen || seenForm.leadName !== leadName || seenForm.defaultAccountId !== defaultAccountId) {
+    setSeenForm({ isOpen, leadName, defaultAccountId });
     if (isOpen) {
       setName(leadName ?? '');
       setPipelineId('');
@@ -102,7 +108,7 @@ export function OpportunityCreateModal({
       setSubmitting(false);
       setError(null);
     }
-  }, [isOpen, leadName, defaultAccountId]);
+  }
 
   // BRD F-74.1: BR money input ("1.234,56") via the canonical parser; the DTO takes reais.
   const amountValue = parseBrl(amount) / 100;

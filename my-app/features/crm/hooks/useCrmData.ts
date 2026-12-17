@@ -91,51 +91,67 @@ export function useCrmData(): CrmData {
 
   const begin = useLatestRequest();
 
-  const reload = useCallback(async () => {
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const load = useCallback((): Promise<void> => {
     const isCurrent = begin();
-    setLoading(true);
-    setError(null);
-    try {
-      const tablesRes = await DynamicTableService.getTables();
-      if (!isCurrent()) return;
-      const tables: DynTable[] = (tablesRes?.data ?? []) as DynTable[];
+    return Promise.resolve(DynamicTableService.getTables())
+      .then((tablesRes) => {
+        if (!isCurrent()) return;
+        const tables: DynTable[] = (tablesRes?.data ?? []) as DynTable[];
 
-      const leadsTable = resolveTable(tables, 'leads');
-      const stagesTable = resolveTable(tables, 'leadStages');
-      const pipelinesTable = resolveTable(tables, 'leadPipelines');
-      // crmOpportunities is installed at runtime (install-table) — it may be absent.
-      const opportunitiesTable = resolveTable(tables, 'crmOpportunities');
-      setLeadsTableId(leadsTable?.id ?? null);
-      setOpportunitiesTableId(opportunitiesTable?.id ?? null);
+        const leadsTable = resolveTable(tables, 'leads');
+        const stagesTable = resolveTable(tables, 'leadStages');
+        const pipelinesTable = resolveTable(tables, 'leadPipelines');
+        // crmOpportunities is installed at runtime (install-table) — it may be absent.
+        const opportunitiesTable = resolveTable(tables, 'crmOpportunities');
+        setLeadsTableId(leadsTable?.id ?? null);
+        setOpportunitiesTableId(opportunitiesTable?.id ?? null);
 
-      const pull = async (table: DynTable | null): Promise<CrmRecord[]> => {
-        if (!table?.id) return [];
-        return (await fetchAllRows(table.id)) as CrmRecord[];
-      };
+        const pull = (table: DynTable | null): Promise<CrmRecord[]> => {
+          if (!table?.id) return Promise.resolve([]);
+          return Promise.resolve(fetchAllRows(table.id)) as Promise<CrmRecord[]>;
+        };
 
-      const [leadRows, stageRows, pipelineRows, opportunityRows] = await Promise.all([
-        pull(leadsTable),
-        pull(stagesTable),
-        pull(pipelinesTable),
-        pull(opportunitiesTable),
-      ]);
-
-      if (!isCurrent()) return;
-      setLeads(leadRows);
-      setStages(stageRows);
-      setPipelines(pipelineRows);
-      setOpportunities(opportunityRows);
-    } catch (e) {
-      if (!isCurrent()) return;
-      setError(e instanceof Error ? e.message : 'Falha ao carregar dados do CRM');
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+        return Promise.all([
+          pull(leadsTable),
+          pull(stagesTable),
+          pull(pipelinesTable),
+          pull(opportunitiesTable),
+        ]).then(([leadRows, stageRows, pipelineRows, opportunityRows]) => {
+          if (!isCurrent()) return;
+          setLeads(leadRows);
+          setStages(stageRows);
+          setPipelines(pipelineRows);
+          setOpportunities(opportunityRows);
+        });
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setError(e instanceof Error ? e.message : 'Falha ao carregar dados do CRM');
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [begin]);
 
+  // Recarga pedida de fora: mostra "carregando" e limpa o erro antes de buscar.
+  const reload = useCallback((): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    return load();
+  }, [load]);
+
+  // Outra carga (novo recorte): volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
+  const [seenLoader, setSeenLoader] = useState({ load });
+  if (seenLoader.load !== load) {
+    setSeenLoader({ load });
+    setLoading(true);
+    setError(null);
+  }
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void load();
+  }, [load]);
 
   // Single-pass aggregation over all leads — memoize so unrelated context/render
   // churn doesn't recompute it (contract §3).

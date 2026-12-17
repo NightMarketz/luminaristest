@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useId } from 'react';
+import React, { useState, useId } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
 import { DEFAULT_CURRENCY } from '../lib/constants';
@@ -29,15 +29,17 @@ export function ProposalCaptureModal({ isOpen, stageName, onCancel, onConfirm, r
   const [winProbability, setWinProbability] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Reset the form each time the modal (re)opens.
-  useEffect(() => {
+  // Reset the form each time the modal (re)opens (ajuste no render, não em efeito).
+  const [seenOpen, setSeenOpen] = useState(false);
+  if (seenOpen !== isOpen) {
+    setSeenOpen(isOpen);
     if (isOpen) {
       setAmount('');
       setCurrency(DEFAULT_CURRENCY as Currency);
       setWinProbability('');
       setSubmitting(false);
     }
-  }, [isOpen]);
+  }
 
   const amountValue = Number(amount);
   const probValue = Number(winProbability);

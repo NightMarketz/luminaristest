@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { useMinuteClock } from '../../../lib/hooks/useMinuteClock';
 import { CrmLoadError } from './CrmLoadError';
 import { useTranslation } from 'next-i18next';
 import FullCalendar from '@fullcalendar/react';
@@ -30,6 +31,8 @@ export function MeetingsCalendar() {
   const { error: leadsError, reload: reloadLeads, rows: leads } = useCrmTable('leads');
   const loadError = actsError ?? leadsError;
 
+  // "Agora" atualizado a cada minuto (decisão do dono): o render não chama Date.now().
+  const nowMs = useMinuteClock();
   const events = useMemo<CalendarEvent[]>(() => {
     const nameById = new Map(leads.map((l) => [l.id, String(l.data?.leadName ?? t('detail.unnamed_lead', 'Unnamed lead'))]));
 
@@ -55,12 +58,12 @@ export function MeetingsCalendar() {
         return { id: a.id, leadId, title, start: startIso, end: endIso };
       })
       .filter((ev) => {
-        const isFuture = new Date(ev.start).getTime() >= Date.now();
+        const isFuture = new Date(ev.start).getTime() >= nowMs;
         const isCancelled = cancelled.has(`${ev.leadId}|${ev.start}`);
         return isFuture && !isCancelled;
       })
       .map(({ id, leadId, title, start, end }) => ({ id, leadId, title, start, end }));
-  }, [activities, leads, t]);
+  }, [activities, leads, t, nowMs]);
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
