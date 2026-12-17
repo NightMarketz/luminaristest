@@ -65,7 +65,7 @@ function GenericChatWidget({
     });
 
     // Detectar novas propostas nas mensagens para abrir o modal
-    const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ProposalState, (typeof messages)[number]>(messages);
+    const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ProposalState, (typeof messages)[number]>(messages, isInstanceLoading ? null : chatInstanceId);
 
     // Hook para gerenciar lista de conversas (dropdown)
     const {

@@ -62,4 +62,31 @@ describe('DocumentChatWidget: erro unificado', () => {
     act(() => void vi.advanceTimersByTime(5001));
     expect(screen.queryByText('falha ao enviar')).not.toBeInTheDocument();
   });
+
+  it('fonte que limpa antes dos 5 s não deixa o aviso preso (reenvio ou reabrir a lista)', () => {
+    const { rerender } = render(widget());
+    state.sendMessageError = 'falha ao enviar';
+    rerender(widget());
+    expect(document.querySelector('.bg-red-100')).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(1000));
+    state.sendMessageError = null;
+    rerender(widget());
+    act(() => void vi.advanceTimersByTime(60000));
+    expect(document.querySelector('.bg-red-100')).toBeNull();
+    expect(screen.queryByText('falha ao enviar')).not.toBeInTheDocument();
+  });
+
+  it('erro novo depois de o anterior sumir aparece de novo e some em 5 s', () => {
+    const { rerender } = render(widget());
+    state.sendMessageError = 'primeiro';
+    rerender(widget());
+    state.sendMessageError = null;
+    rerender(widget());
+    act(() => void vi.advanceTimersByTime(60000));
+    state.sendMessageError = 'segundo';
+    rerender(widget());
+    expect(screen.getAllByText('segundo').length).toBeGreaterThan(0);
+    act(() => void vi.advanceTimersByTime(5001));
+    expect(screen.queryByText('segundo')).not.toBeInTheDocument();
+  });
 });
