@@ -112,8 +112,10 @@ export const SalesPlugin: RulePlugin = {
       statusChanging = prevStatus !== nextStatus;
     }
 
-    // Block status changes when paid, except to keep or become Finalized
-    if (statusChanging && (prevPayment === 'Paid' || nextPayment === 'Paid') && nextStatus !== 'Finalized') {
+    // Block status changes when paid, except to keep or become Finalized, and the return of a paid Finalized sale:
+    // the value stays as customer credit in 1.1.2 until the refund (dono, 17/12/2026; D2-Q5/D2-Q5a). Cancel stays blocked.
+    const paidReturn = prevStatus === 'Finalized' && prevPayment === 'Paid' && nextStatus === 'Returned';
+    if (statusChanging && (prevPayment === 'Paid' || nextPayment === 'Paid') && nextStatus !== 'Finalized' && !paidReturn) {
       throw new ValidationError('Venda paga não permite alteração de status (exceto finalizar).');
     }
 
