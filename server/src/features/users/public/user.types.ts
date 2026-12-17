@@ -6,3 +6,5 @@
  */
 export type { IUser } from '../models/User.model';
 export { Role } from '../models/User.model';
+/** Regra de usuário e senha do cadastro, para o aceite de convite (tenantAccess) repetir a mesma, sem copiar. */
+export { CreateUserSchema } from '../dtos/UserDto';
