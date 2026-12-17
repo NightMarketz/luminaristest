@@ -107,7 +107,7 @@ import { FixedAssetClassRepository } from '../features/accounting/repositories/F
 import { FixedAssetRepository } from '../features/accounting/repositories/FixedAssetRepository';
 import { FiscalDocumentRepository } from '../features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
-import { LalurRepository } from '../features/accounting/repositories/LalurRepository';
+import { LalurRepository } from '../features/accounting/paises/br/repositories/LalurRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
@@ -457,7 +457,7 @@ import type { IFixedAssetClassRepository } from '../features/accounting/reposito
 import type { IFixedAssetRepository } from '../features/accounting/repositories/IFixedAssetRepository';
 import type { IFiscalDocumentRepository } from '../features/accounting/repositories/IFiscalDocumentRepository';
 import type { IFiscalNumberVoidRepository } from '../features/accounting/repositories/IFiscalNumberVoidRepository';
-import type { ILalurRepository } from '../features/accounting/repositories/ILalurRepository';
+import type { ILalurRepository } from '../features/accounting/paises/br/repositories/ILalurRepository';
 import type { IAccountingPolicy } from '../features/accounting/policies/IAccountingPolicy';
 import type { IAccountingScopeResetPolicy } from '../features/accounting/policies/IAccountingScopeResetPolicy';
 import type { IPackageBalanceRepository } from '../features/packages/repositories/IPackageBalanceRepository';

@@ -48,6 +48,8 @@ const LEGADO_BR =
   // F1, B1 (ADR-PAIS-NA-BORDA §3.1, emenda de 17/12/2026): importam o `LalurService`, que foi para a borda. Saem na F5.
   '|InterestOnEquityService|SpedEcfRealGenerationService)\\.ts$' +
   '|models/issCompetencia\\.ts$' +
+  // F1, B3 (BRIEF PAIS-NA-BORDA F1 §R2, F-PBF1-11 b): reexportação temporária do `ILalurRepository`. Sai na B3b.
+  '|repositories/ILalurRepository\\.ts$' +
   '|adapters/dfe/' +
   ')';
 const FISCAL_LIB =
