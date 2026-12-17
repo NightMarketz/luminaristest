@@ -86,11 +86,13 @@ export function tomar({ amb, tarefa, opcoes }: Contexto): void {
 
 /**
  * O dono respondeu (dono, 2026-12-16): a lacuna que esperava por ele volta como correção do PR aberto ou, sem PR, à fila.
- * Fora de `com-dono`, alguém já mexeu nela, e fica como está. Com o PR já mergeado também: a resposta não cobre esse caso.
+ * Com o PR já mergeado volta à fila como correção nova, e o número dele fica no destino (dono, 2026-12-17).
+ * Fora de `com-dono`, alguém já mexeu nela, e fica como está.
  */
 function reabrir({ amb, tarefa, opcoes }: Contexto, { fatos: { pr } }: Colhido): void {
-  if (pr?.estado === 'MERGED' || registro(amb, tarefa.task_id).estado !== 'com-dono') return;
-  const porque = `reaberta pelo dono: ${opcoes.frase ?? 'BRIEF novo depois da ambiguidade'}`;
+  if (registro(amb, tarefa.task_id).estado !== 'com-dono') return;
+  const novo = pr?.estado === 'MERGED' ? `, correção nova depois do PR #${pr.numero} mergeado` : '';
+  const porque = `reaberta pelo dono${novo}: ${opcoes.frase ?? 'BRIEF novo depois da ambiguidade'}`;
   if (pr?.estado === 'OPEN') marcar(amb, tarefa.task_id, 'em-pr', `PR #${pr.numero}, ${porque}`, pr.numero);
   else marcar(amb, tarefa.task_id, 'aberta', porque);
 }

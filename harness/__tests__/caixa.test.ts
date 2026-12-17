@@ -92,9 +92,12 @@ test('o dono respondeu: a lacuna com-dono volta a em-pr com PR aberto e a aberta
   for (const pr of [undefined, { ...PR, estado: 'CLOSED' as const }]) {
     assert.deepEqual(libera(pr), [show, set('aberta', 'reaberta pelo dono: pode seguir')]);
   }
-  assert.deepEqual(libera({ ...PR, estado: 'MERGED' }), []); // a decisão do dono não cobre PR já mergeado
+  assert.deepEqual(libera({ ...PR, estado: 'MERGED' }),
+    [show, set('aberta', 'reaberta pelo dono, correção nova depois do PR #7 mergeado: pode seguir')]);
   for (const estado of ['aberta', 'em-sessao', 'em-pr', 'resolvida']) {
-    assert.deepEqual(libera(PR, ok(JSON.stringify({ estado }))), [show]);
+    for (const pr of [PR, { ...PR, estado: 'MERGED' as const }]) {
+      assert.deepEqual(libera(pr, ok(JSON.stringify({ estado }))), [show]);
+    }
   }
   const spec = (estado: Estado) => lacuna({ estado }, comDono).espelhar('spec_entregue', 'SPEC_LOCKED');
   assert.deepEqual(spec('BLOCKED_AMBIGUITY'), [show, set('aberta', 'reaberta pelo dono: BRIEF novo depois da ambiguidade')]);
@@ -215,7 +218,7 @@ test('caixa real: o quarto despacho sai 4 e a lacuna vai ao dono', () => {
 test('caixa real: depois da resposta do dono o próximo despacho toma a posse, como correção só se o PR segue aberto', async () => {
   const casos = [['CIRCUIT_BREAKER_TRIPPED', 'dono_libera'], ['BLOCKED_AMBIGUITY', 'spec_entregue']] as const;
   for (const [parada, evento] of casos) {
-    for (const state of [undefined, 'OPEN', 'CLOSED'] as const) {
+    for (const state of [undefined, 'OPEN', 'CLOSED', 'MERGED'] as const) {
       const m = caixaReal();
       const spec = join(m.amb.repo, SPEC);
       mkdirSync(dirname(spec), { recursive: true });
@@ -242,6 +245,10 @@ test('caixa real: depois da resposta do dono o próximo despacho toma a posse, c
       parar(); // a gravação do motor não ficou: repetir não tira a posse de quem já entrou
       await responde();
       assert.equal(m.lida().posse?.modo, aberto ? 'correcao' : 'sessao');
+
+      if (aberto) continue; // sem PR aberto, a tentativa nova publica outro
+      espelharNaCaixa(m.ctx('saida_lida'), 'STATIC_GATES', { fatos: { pr: { ...PR, numero: 8 } } }, '');
+      assert.deepEqual([m.lida().estado, m.lida().pr, m.lida().posse], ['em-pr', '8', undefined]);
     }
   }
 });

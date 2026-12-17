@@ -100,12 +100,12 @@ const comFrase: Coletor = ({ opcoes }) => ({ fatos: { frase: opcoes.frase } });
 const semFatos: Coletor = () => ({ fatos: {} });
 
 /**
- * Quando o dono responde, o PR fechado sem merge sai da tarefa, para a tentativa nova poder publicar outro. PR aberto
- * fica: o que vem depois é correção sobre ele.
+ * Quando o dono responde, o PR fechado ou já mergeado sai da tarefa, para a tentativa nova poder publicar outro (o
+ * mergeado: dono, 2026-12-17). PR aberto fica: o que vem depois é correção sobre ele.
  */
 const prNaVolta = (ctx: Contexto): Colhido => {
   const pr = prDe(ctx);
-  return { fatos: { pr }, muda: pr?.estado === 'CLOSED' ? { pr: undefined, head_sha: undefined } : undefined };
+  return { fatos: { pr }, muda: pr && pr.estado !== 'OPEN' ? { pr: undefined, head_sha: undefined } : undefined };
 };
 
 const donoLibera: Coletor = (ctx) => {
