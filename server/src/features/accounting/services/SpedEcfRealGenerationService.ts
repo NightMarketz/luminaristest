@@ -24,8 +24,8 @@ import { natureToCodNat } from './SpedGenerationService';
 import { LALUR_MESES, findParteBPadrao, isLalurMes, isPrejuizoIndicador, periodoBounds, periodosParteB, type LalurLivro, type LalurMes } from '../models/Lalur.model';
 import { mesesEmAtividade } from '../models/taxAssessmentCalcAnual';
 import { formaEfetiva } from './CompanyFiscalProfileService';
-import { LalurService, describeAjuste } from './LalurService';
-import { toMagnitude } from './lalurParteBBalances';
+import { LalurService, describeAjuste } from '../paises/br/services/LalurService';
+import { toMagnitude } from '../paises/br/services/lalurParteBBalances';
 import { montarY600, type Y600PartnerReader } from './y600FromPartners';
 import {
   buildEcfRealFile,

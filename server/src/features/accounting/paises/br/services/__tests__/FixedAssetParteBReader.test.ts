@@ -5,8 +5,8 @@
  */
 import type { FixedAsset, FixedAssetClass } from 'generated/prisma';
 import { FixedAssetParteBReader, parteBWindow } from '../FixedAssetParteBReader';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import { ValidationError } from '../../../../lib/errors';
+import { resolveAccountingScopeInternal } from '../../../../models/resolveAccountingScopeInternal';
+import { ValidationError } from '../../../../../../lib/errors';
 
 const scope = resolveAccountingScopeInternal({ userId: 'owner-1' }, 'unit-1');
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);

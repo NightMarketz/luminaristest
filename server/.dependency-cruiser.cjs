@@ -44,7 +44,9 @@ const LEGADO_BR =
   '^src/features/accounting/(' +
   'services/(SimplesApuracaoService|TaxSimulationService|TaxAssessmentService|PisCofinsAssessmentService|IbsCbsAssessmentService' +
   '|TaxAssessmentPeriodosService|CompanyFiscalProfileService|FiscalDocumentEmissionService|FiscalDocumentLifecycleService' +
-  '|FiscalProfileService)\\.ts$' +
+  '|FiscalProfileService' +
+  // F1, B1 (ADR-PAIS-NA-BORDA §3.1, emenda de 17/12/2026): importam o `LalurService`, que foi para a borda. Saem na F5.
+  '|InterestOnEquityService|SpedEcfRealGenerationService)\\.ts$' +
   '|models/issCompetencia\\.ts$' +
   '|adapters/dfe/' +
   ')';
