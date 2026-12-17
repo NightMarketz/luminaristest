@@ -8,6 +8,8 @@
 > linha A5 da `FILA-ORDEM.md` ("A F3 da folha não tem BRIEF").
 > **Base lida:** `origin/main` `8e4a18afc`; `origin/integration/dp-f2-motor` `14adb6296` (motor do F2, fora da `main`).
 > **Forks:** F-PAT-1, 2, 3, 4, 6, 7 e 9 decididos em 16/12 (§4). **F-PAT-5, 8 e 10 abertos**, com o contador; são do PR-3.
+> **F-PAT-11 e 12 abertos**, com o dono; são do PR-2.
+> **Emenda de 17/12/2026** (lacuna `L-20261217-201259-c417`): responsável sobrevivente separado de adoção e guarda no motivo 48.
 > **Escopo:** parâmetro legal, cadastro do afastamento e cálculo do holerite. Fora: S-2230 e S-1200 (F4), reembolso e
 > patronal (F5 e regulamento), rescisão e férias (resto da F3).
 > **Fontes:** §1.1. O que não foi possível confirmar está no §5.
@@ -53,8 +55,9 @@ No ramo do motor (`origin/integration/dp-f2-motor`, **fora** da `main`):
   trava com pendência visível (fato 16).
 - **Na empresa:** a obrigação corre fora do sistema. São 10 dias, pagamento integral, rubrica separada e estabilidade.
 - **Saída manual provisória:** existe e não precisa de código.
-  1. Cadastrar o afastamento com motivo 46 (nascimento) ou 48 (adoção, guarda ou pai sobrevivente), com início na data do fato e fim
-     no 10º dia. O sistema **não** avisa se a duração estiver errada.
+  1. Cadastrar o afastamento com motivo 46 (nascimento) ou 48 (adoção ou guarda), com início na data do fato e fim no 10º
+     dia. O sistema **não** avisa se a duração estiver errada. O **responsável sobrevivente** também usa o 48, mas não segue
+     essas datas: goza o período todo ou o restante, o mais favorável (R22), e recebe direto da Previdência (R11).
   2. O contador calcula e paga o holerite **fora do Luminaris**, com o salário-paternidade em rubrica própria.
   3. Anotar à mão o fim da estabilidade e guardar a certidão ou o termo de guarda para o reembolso.
 - **O que não fazer:** lançar como salário comum ou como motivo 03. O primeiro mistura o principal na base patronal; o
@@ -96,7 +99,7 @@ a recusar conexões. `dp-obrigacoes-r2a.txt` não foi usado como fonte.
 | R8 | **Estabilidade:** do início do gozo até 1 mês após o término | [L] art. 4º: *"É vedada a dispensa arbitrária ou sem justa causa do empregado no período entre o início do gozo da licença-paternidade até o prazo de 1 (um) mês após o término da licença."* |
 | R9 | **Indenização em dobro** se a rescisão, depois do aviso e antes do gozo, frustrar a licença | [L] art. 4º, parágrafo único: *"será indenizado em dobro o período indicado no caput deste artigo"* |
 | R10 | **Valor:** remuneração integral, proporcional à duração. No salário variável, média dos 6 últimos meses | [L] art. 8º (Lei 8.213, 73-D): *"renda mensal igual à sua remuneração integral, proporcional à duração do benefício"*; art. 6º (CLT 393): *"calculado de acordo com a média dos 6 (seis) últimos meses de trabalho"* |
-| R11 | **Quem paga:** a empresa, com reembolso | [L] art. 8º (8.213, 73-D § 1º): *"Cabe à empresa pagar o salário-paternidade devido ao respectivo empregado, efetivando-se o reembolso, em prazo razoável, observado o disposto no art. 248 da Constituição Federal, nos termos de regulamento."* ME e EPP também (§ 2º) |
+| R11 | **Quem paga:** a empresa, com reembolso | [L] art. 8º (8.213, 73-D § 1º): *"Cabe à empresa pagar o salário-paternidade devido ao respectivo empregado, efetivando-se o reembolso, em prazo razoável, observado o disposto no art. 248 da Constituição Federal, nos termos de regulamento."* ME e EPP também (§ 2º). **Exceção, responsável sobrevivente:** Lei 8.213, art. 71-B § 2º, na redação de [L]: *"O benefício será pago diretamente pela Previdência Social durante o período entre a data do óbito e o último dia do término do benefício originário"* |
 | R12 | **Teto:** a lei não aplica o teto do INSS ao valor. O limite é o do art. 37, XI, da CF | [L] 73-D; [CF] art. 248: *"observarão os limites fixados no art. 37, XI"* |
 | R13 | **Empregado de MEI** e trabalhador avulso recebem direto da Previdência | [L] 73-D § 3º |
 | R14 | **Sócio e contribuinte individual** recebem direto da Previdência: fora da folha | [L] 73-E |
@@ -107,7 +110,7 @@ a recusar conexões. `dp-obrigacoes-r2a.txt` não foi usado como fonte.
 | R19 | **Criança ou adolescente com deficiência:** mais 1/3 do período desta lei | [L] art. 12: *"o período de licença estabelecido nesta Lei será acrescido de 1/3 (um terço)"* |
 | R20 | **Internação** da mãe ou do bebê ligada ao parto: prorroga, e o prazo volta a correr na alta que ocorrer por último | [L] art. 6º (CLT 392 § 8º); 8.213, 73-G |
 | R21 | **Equiparação à maternidade** (duração e estabilidade): mãe ausente no registro, ou adoção só pelo pai | [L] art. 6º (CLT 392-D); motivos 51 e 52 [T] |
-| R22 | **Falecimento** da mãe ou do pai: quem assume goza o período todo ou o restante, o mais favorável | [L] art. 6º (CLT 392-B) |
+| R22 | **Falecimento** da mãe ou do pai: quem assume goza o período todo ou o restante, o mais favorável. Não se aplica se a criança falecer ou for abandonada. Não fica preso à contagem da data do fato (R5) | [L] art. 6º (CLT 392-B): *"por todo o período da licença-maternidade ou da licença-paternidade ou pelo tempo restante a que teria direito a mãe ou o pai falecido, o que for mais favorável"*; CLT 473 § 1º: *"ressalvado o disposto […] no art. 392-B"* |
 | R23 | **Adoção conjunta:** uma licença-maternidade e uma paternidade | [L] art. 6º (CLT 392-A § 5º) |
 | R24 | **Férias** logo após a licença, se pedidas com 30 dias de antecedência. A licença não é falta para as férias | [L] art. 6º (CLT 134 §§ 4º–5º; 131, II) |
 | R25 | **Suspensão** por violência doméstica ou abandono material, *"nos termos de regulamento"* | [L] art. 2º §§ 3º–5º; 8.213, 73-H |
@@ -189,17 +192,21 @@ sai da `main` e volta para ela, sem empilhar. Ordem de merge: 1a, 1b, 1c.
 ### PR-2 — cadastro
 
 8. `DpAfastamento.dataFato` (data, opcional no banco): nascimento, adoção ou guarda. Obrigatória para os motivos 46 a 52;
-   recusada nos demais.
+   recusada nos demais. Para o responsável sobrevivente, continua sendo o nascimento, a adoção ou a guarda, e **não** o óbito.
 9. O motivo já diz o tipo do trecho, então não há campo de deficiência nem de Empresa Cidadã por pessoa. A licença é a
    sequência de afastamentos com a mesma `dataFato`: 46 ou 48 (principal), 50 (acréscimo), 49 (internação), 47 (prorrogação).
-10. Principal com início ≠ `dataFato` ⇒ 400. A exceção é o motivo 48 de falecimento, que entra pelo período restante (R22).
-11. Principal com `fim` diferente de `dataFato + dias − 1` ⇒ 400, com os dias esperados e a fonte. `fim` vazio ⇒ o
+10. Principal de nascimento (46), adoção ou guarda (48) com início ≠ `dataFato` ⇒ 400 (R5).
+11. O mesmo principal com `fim` diferente de `dataFato + dias − 1` ⇒ 400, com os dias esperados e a fonte. `fim` vazio ⇒ o
     sistema preenche. Motivo 50 idem, com os dias do acréscimo, encostado no principal.
+    - **Responsável sobrevivente (48):** os itens 10 e 11 **não** se aplicam. Período inteiro ou restante, com início no
+      óbito ou depois, nunca dá 400 por início ou duração (R22). `fim` vazio fica vazio. A resposta leva o aviso
+      "duração não conferida". Sobrevivente que assume a licença-**maternidade** não é 48: é o motivo 20 [T].
+    - Como o cadastro distingue os dois casos do 48 está **aberto** no F-PAT-11. Sem isso, o código do PR-2 não começa.
 12. Motivo 47 (Empresa Cidadã) fica **fora** (F-PAT-4 (c)): não é calculado nem conferido. O PR-2 descreve o que o cadastro
     faz com ele.
 13. Motivos 49, 51 e 52: aceitos sem conferir duração, com aviso "duração não conferida" (F-PAT-9).
 14. A leitura do afastamento devolve `estabilidadeAte`, contada do último dia da sequência (F-PAT-6). Definir
-    `dataTermino` dentro dela gera aviso (F-PAT-7).
+    `dataTermino` dentro dela gera aviso (F-PAT-7). Motivos 51 e 52 e o sobrevivente: ver F-PAT-12, **aberto**.
 15. Auditoria segue sem `motivo` e sem `dataFato`: o motivo 50 revela deficiência. Mensagem de erro não leva nome.
 
 ### PR-3 — cálculo
@@ -207,7 +214,8 @@ sai da `main` e volta para ela, sem empilhar. Ordem de merge: 1a, 1b, 1c.
 16. Rubrica `SALARIO_PATERNIDADE`: natureza 4052, CP 23, categorias 101 e 103, cálculo `CONTRATUAL`.
 17. Rubrica `PRORROGACAO_PATERNIDADE_EMPRESA_CIDADA`, separada (R17). **Natureza e incidência pendentes**: não há código
     específico na Tabela 03 lida. Sem isso definido, motivo 47 continua em pendência bloqueante.
-18. `fatiar` ganha quem paga por motivo: 03 segue como hoje; 46, 48 e 50 ⇒ empresa, todos os dias.
+18. `fatiar` ganha quem paga por motivo: 03 segue como hoje; 46, 48 de adoção ou guarda e 50 ⇒ empresa, todos os
+    dias. 48 de responsável sobrevivente ⇒ Previdência, sem linha da empresa (R11).
 19. O motor escolhe a rubrica pelo motivo, não mais fixo em `AFASTAMENTO_EMPRESA_15D`.
 20. A base do INSS **do segurado** passa a somar CP `11` e `23`. A base patronal do F5 **não** pode reaproveitar essa soma.
 21. Valor: 10 dias = 10/30 do salário, e salário + paternidade nunca passa do salário mensal (F-PAT-8).
@@ -275,6 +283,8 @@ HTTP: nenhuma rota nova. Os corpos de criar e editar afastamento ganham `dataFat
 | Item 6 | A migração contém a carga e só insere; contagem e hash fixados | 1 |
 | R2, R5 | Fato em 2027-02-10 ⇒ 10/02 a 19/02. Fim em 18/02 ou 20/02 ⇒ 400 | 2 |
 | R5 | Fato em 2027-12-28 ⇒ dias conforme o F-PAT-1, atravessando o ano | 2 |
+| R5 | Motivo 48 de **adoção** com início fora da `dataFato` ⇒ 400 e nada gravado | 2 |
+| R22 | Motivo 48 de **sobrevivente**, fato em 2027-02-10 e óbito em 2027-02-14: 14/02 a 23/02 (inteiro) e 14/02 a 19/02 (restante) ⇒ aceitos, com aviso | 2 |
 | R8 | Licença até 2027-02-19 ⇒ `estabilidadeAte` 2027-03-19; caso de fim de mês (31/01) | 2 |
 | R18 | Motivo 47 não passa pela conferência de duração nem recebe dias da carga (F-PAT-4 (c)) | 2 |
 | Item 15 | O evento de auditoria não contém motivo nem `dataFato` | 2 |
@@ -310,6 +320,10 @@ forem autorizados. Não há chamada externa nesta entrega, então não há caso 
    `unit` e `integration` (PR-2).
 8. **Dado** um afastamento de outro dono, **quando** é lido ou editado, **então** responde 404 e nada é gravado —
    *Verificação:* `integration` (PR-2).
+9. **Dado** um motivo 48 de responsável sobrevivente, com fato em 2027-02-10 e óbito em 2027-02-14, **quando** vem com
+   14/02 a 23/02 ou com 14/02 a 19/02, **então** é gravado com o aviso "duração não conferida", sem 400; **dado** um motivo
+   48 de adoção com início fora da `dataFato`, **então** responde 400 e nada é gravado (R5, R22, itens 10 e 11) —
+   *Verificação:* `integration` (PR-2).
 
 - [ ] **Não funcional:** 0 ocorrências de `motivo` e de `dataFato` no evento de auditoria do afastamento, e 0 nomes em
   mensagem de erro (item 15) — *Verificação:* `integration` (PR-2).
@@ -322,9 +336,10 @@ forem autorizados. Não há chamada externa nesta entrega, então não há caso 
 - Os 20 dias de 2029, que dependem da meta fiscal (R3, F-PAT-3).
 - Bloqueio da dispensa sem justa causa: fica para a rescisão da F3 (F-PAT-7).
 - F-PAT-5, F-PAT-8 e F-PAT-10: abertos, com o contador.
+- Licença-maternidade assumida pelo responsável sobrevivente (motivos 18 e 20): não é licença-paternidade.
 - S-2230 e S-1200 (F4); reembolso e parte patronal (F5 e regulamento).
 
-## 4. Forks — decididos 1, 2, 3, 4, 6, 7 e 9; abertos 5, 8 e 10
+## 4. Forks — decididos 1, 2, 3, 4, 6, 7 e 9; abertos 5, 8, 10, 11 e 12
 
 Cédula: [[D-2026-12-16-DP-PATERNIDADE]]. O texto de cada fork fica como foi apresentado ao dono.
 
@@ -417,6 +432,30 @@ Na base de 30 dias, uma licença de 22 a 31/01 vale 9 dias comerciais, mas são 
 - **Recomendação: (a) para o principal; (b) para a prorrogação e o 13º.** Esperar deixaria o holerite travado por prazo
   indefinido. Se o MOS mudar o código, sobe nova versão da rubrica. O envio ao eSocial continua fora até a F4.
 
+### F-PAT-11 — Como distinguir o responsável sobrevivente dentro do motivo 48
+
+**Aberto: dono, antes do código do PR-2.** A Tabela 18 usa o mesmo 48 para adoção, guarda e sobrevivente, mas a lei dá regras
+diferentes de início, duração e pagador (R5, R11, R22).
+
+- **(a)** Campo novo no afastamento, `responsavelSobrevivente` (sim ou não), obrigatório no 48 e recusado nos demais.
+  *Custo:* mais uma coluna anulável na mesma migração da `dataFato`, e um dado pessoal a mais, fora da auditoria.
+- **(b)** Sem campo: todo 48 entra só com aviso. *Custo:* zero, mas a adoção com data errada passa, e o PR-3 não sabe
+  quem paga.
+- **(c)** Deduzir pelo início diferente da `dataFato`. *Custo:* zero, mas adoção digitada errada vira sobrevivente em silêncio.
+- **Recomendação: (a).** É a única que aceita o sobrevivente sem afrouxar a adoção, e o PR-3 precisa do mesmo dado.
+
+### F-PAT-12 — Estabilidade nos motivos 51 e 52 e no responsável sobrevivente
+
+**Aberto: dono, antes do código do PR-2.** O item 14 soma 1 mês em todos os casos. Nos motivos 51 e 52 a lei manda usar a
+estabilidade da maternidade (R21), e contar só 1 mês mostraria um prazo errado. Para o sobrevivente, o art. 4º fala em
+"licença-paternidade" sem citar esse caso.
+
+- **(a)** 51 e 52: `estabilidadeAte` vazio, com aviso "estabilidade segue a da maternidade". Sobrevivente: 1 mês após o fim
+  da licença, como no art. 4º.
+- **(b)** Os três vazios, com aviso. **(c)** Calcular já a estabilidade da maternidade nos motivos 51 e 52.
+- **Recomendação: (a).** Não mostra prazo menor que o da lei e protege o sobrevivente. (c) traz a maternidade para dentro
+  deste BRIEF, o que o F-PAT-9 já afastou. *Custo de (a) e (b):* igual.
+
 ## 5. Pendente de validação externa (não confirmado)
 
 - **Regulamento do reembolso:** não localizado (§1.3). Prazo, documentos e forma do pedido desconhecidos.
@@ -427,6 +466,8 @@ Na base de 30 dias, uma licença de 22 a 31/01 vale 9 dias comerciais, mas são 
 - **Código de FGTS e de IRRF da rubrica**, e natureza da prorrogação da Empresa Cidadã (contador).
 - **13º do período de licença** (natureza 4053, CP 24): fica com o 13º da F3.
 - **Lei 11.770 compilada:** não abriu. Usei a alteração feita pela própria Lei 15.371 e o RIR art. 648.
+- **Sobrevivente com período inteiro a partir do óbito:** a CLT 392-B dá o gozo inteiro, mas a Lei 8.213, art. 71-B § 2º, fala em
+  pagamento até o fim do benefício originário. Quem paga os dias que passarem desse fim é dúvida do PR-3 (contador).
 - **Dia 1 da licença** quando o empregado trabalhou no dia do nascimento: a lei conta da data do fato; não há orientação
   oficial lida sobre esse dia.
 - **Nascimentos de 23/12/2026 ao fim de janeiro de 2027:** o dono respondeu "Não" em 16/12. Se surgir um, vale o F-PAT-1 (c).
