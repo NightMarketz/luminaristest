@@ -232,7 +232,7 @@ describe('ProposalExpiryScheduler no banco real (item 33)', () => {
   it('expirar x confirmar ao mesmo tempo: só um vence, e só há linha se foi o confirmar', async () => {
     for (let i = 0; i < 10; i++) {
       const { dono, tabela, doTeammate } = await cenario();
-      const confirmar = async () => (await request(app).post(`/api/proposals/${doTeammate.id}/confirm`).set(authHeader(dono))).status;
+      const confirmar = async () => (await request(app).post(`/api/proposals/${doTeammate.id}/confirm`).set(authHeader({ id: dono.id, username: dono.username }))).status;
       const expirar = () => new ActionProposalRepository().expireDue(DEPOIS_DO_PRAZO);
       const [http, expiradas] = await Promise.all([confirmar(), expirar()]);
       const visto = [http, expiradas, await statusDe(doTeammate.id), await linhas(tabela.id)];
@@ -248,7 +248,7 @@ describe('ProposalExpiryScheduler no banco real (item 33)', () => {
       expect(await this.expireDue(DEPOIS_DO_PRAZO)).toBe(1);
       return real.call(this, fn) as never;
     });
-    const res = await request(app).post('/api/chat').set(authHeader(dono)).send({ confirmedProposalId: doTeammate.id });
+    const res = await request(app).post('/api/chat').set(authHeader({ id: dono.id, username: dono.username })).send({ confirmedProposalId: doTeammate.id });
     expect(res.body.data.answer).toContain('já foi decidida');
     expect([await statusDe(doTeammate.id), await linhas(tabela.id)]).toEqual(['EXPIRED', 0]);
   });
