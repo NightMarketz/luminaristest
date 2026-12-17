@@ -7,6 +7,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, resetDb, disconnectDb, seedUser, seedDynamicTable, authHeader } from '@test/helpers';
 import { ActionProposalRepository } from '@/features/chat/repositories/ActionProposalRepository';
+import { ProposalExpiryScheduler } from '@/jobs/ProposalExpiryScheduler';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
 
 const app = makeApp();
@@ -183,10 +184,72 @@ describe('POST /api/chat com confirmedProposalId (dono, 16/12/2026): só PENDING
     expect(await linhas(tabela.id)).toBe(1);
   });
 
+  it('UPDATE: falha depois de gravar desfaz dado e reserva; tentar de novo grava (L-20261217-012056-2cde)', async () => {
+    const { dono, tabela, doChat } = await cenario();
+    const linha = await prisma.dynamicTableData.create({ data: { dynamicTableId: tabela.id, data: { title: 'antes' } } });
+    await prisma.actionProposal.update({ where: { id: doChat.id }, data: { action: 'UPDATE', data: { id: linha.id, title: 'depois' } } });
+    const titulo = async () => ((await prisma.dynamicTableData.findUniqueOrThrow({ where: { id: linha.id } })).data as { title: string }).title;
+    const real = DynamicTableService.prototype.updateTableData;
+    let gravou = false;
+    jest.spyOn(DynamicTableService.prototype, 'updateTableData').mockImplementationOnce(async function (this: DynamicTableService, ...a) {
+      await real.apply(this, a);
+      gravou = true;
+      throw new Error('queda no meio');
+    });
+    expect(await peloChat(dono, doChat.id)).toContain('queda no meio');
+    expect([gravou, await titulo(), await statusDe(doChat.id)]).toEqual([true, 'antes', 'PENDING']);
+    expect(await peloChat(dono, doChat.id)).toContain('Pronto!');
+    expect([await titulo(), await statusDe(doChat.id)]).toEqual(['depois', 'EXECUTED']);
+  });
+
   it('transition no repositório real só troca a partir do status pedido (L-20261217-002430-d664)', async () => {
     const { doChat } = await cenario();
     const repo = new ActionProposalRepository();
     expect([await repo.transition(doChat.id, 'PENDING', 'REJECTED'), await repo.transition(doChat.id, 'PENDING', 'EXECUTED')]).toEqual([true, false]);
     expect(await statusDe(doChat.id)).toBe('REJECTED');
+  });
+});
+
+describe('ProposalExpiryScheduler no banco real (item 33)', () => {
+  const statusDe = async (id: string) => (await prisma.actionProposal.findUniqueOrThrow({ where: { id } })).status;
+  const linhas = (dynamicTableId: string) => prisma.dynamicTableData.count({ where: { dynamicTableId } });
+  const DEPOIS_DO_PRAZO = new Date('2099-01-01T00:00:00.001Z');
+
+  it('a passada real marca a vencida de qualquer dono; no prazo, sem prazo e já decidida ficam como estão', async () => {
+    const { tabela, doChat, doTeammate, alheia } = await cenario();
+    await prisma.actionProposal.update({ where: { id: alheia.id }, data: { expiresAt: CRIADA } });
+    const decidida = (status: string) => prisma.actionProposal.create({
+      data: { userId: alheia.userId, tableId: tabela.id, tableName: 'Clientes', tableLabel: 'Clientes', action: 'CREATE', data: {}, status, expiresAt: CRIADA },
+    });
+    const [executada, rejeitada] = [await decidida('EXECUTED'), await decidida('REJECTED')];
+    const job = new ProposalExpiryScheduler();
+    expect(await job.runOnce()).toEqual({ expired: 1 });
+    expect(await Promise.all([alheia, doTeammate, doChat, executada, rejeitada].map((p) => statusDe(p.id))))
+      .toEqual(['EXPIRED', 'PENDING', 'PENDING', 'EXECUTED', 'REJECTED']);
+    expect(await job.runOnce()).toEqual({ expired: 0 });
+  });
+
+  it('expirar x confirmar ao mesmo tempo: só um vence, e só há linha se foi o confirmar', async () => {
+    for (let i = 0; i < 10; i++) {
+      const { dono, tabela, doTeammate } = await cenario();
+      const confirmar = async () => (await request(app).post(`/api/proposals/${doTeammate.id}/confirm`).set(authHeader({ id: dono.id, username: dono.username }))).status;
+      const expirar = () => new ActionProposalRepository().expireDue(DEPOIS_DO_PRAZO);
+      const [http, expiradas] = await Promise.all([confirmar(), expirar()]);
+      const visto = [http, expiradas, await statusDe(doTeammate.id), await linhas(tabela.id)];
+      expect([[200, 0, 'EXECUTED', 1], [409, 1, 'EXPIRED', 0]]).toContainEqual(visto);
+      await resetDb();
+    }
+  });
+
+  it('o job vence depois que o chat leu a proposta e antes da reserva: o chat recusa e nada é gravado', async () => {
+    const { dono, tabela, doTeammate } = await cenario();
+    const real = ActionProposalRepository.prototype.runTransaction;
+    jest.spyOn(ActionProposalRepository.prototype, 'runTransaction').mockImplementationOnce(async function (this: ActionProposalRepository, fn) {
+      expect(await this.expireDue(DEPOIS_DO_PRAZO)).toBe(1);
+      return real.call(this, fn) as never;
+    });
+    const res = await request(app).post('/api/chat').set(authHeader({ id: dono.id, username: dono.username })).send({ confirmedProposalId: doTeammate.id });
+    expect(res.body.data.answer).toContain('já foi decidida');
+    expect([await statusDe(doTeammate.id), await linhas(tabela.id)]).toEqual(['EXPIRED', 0]);
   });
 });

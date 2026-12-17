@@ -72,6 +72,8 @@ export const ALERT_SOURCES = [
   'data_exchange_stale_sweep',
   // CANCELLING PR-0 (0.9): pendência de cancelamento/estorno que não se resolve sozinha (BLOCKED determinístico) — o job de re-drive (PR-2) usa a mesma origem.
   'subledger_redrive',
+  // BE-INCR-TEAMMATES PR-7 item 33: a passada que marca as propostas vencidas.
+  'proposal_expiry',
 ] as const;
 
 export const ALERT_EVENTS = [

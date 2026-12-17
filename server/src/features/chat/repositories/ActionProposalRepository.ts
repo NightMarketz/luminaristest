@@ -72,6 +72,14 @@ export class ActionProposalRepository implements IActionProposalRepository {
         return count === 1;
     }
 
+    async expireDue(now: Date): Promise<number> {
+        const { count } = await prisma.actionProposal.updateMany({
+            where: { status: 'PENDING', expiresAt: { lt: now } },
+            data: { status: 'EXPIRED' },
+        });
+        return count;
+    }
+
     async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
         return prisma.$transaction(fn);
     }
