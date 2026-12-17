@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { MAX_CENTS } from '../models/money';
-import { isValidDateOnly } from '../models/dates';
-import { queryBoolean } from './queryPrimitives';
-import { CNPJ_REGEX, isValidCnpj } from '../../../lib/cnpj';
+import { MAX_CENTS } from '../../../models/money';
+import { isValidDateOnly } from '../../../models/dates';
+import { queryBoolean } from '../../../dtos/queryPrimitives';
+import { CNPJ_REGEX, isValidCnpj } from '../../../../../lib/cnpj';
 import {
   LALUR_IND_LAN_ANT,
   LALUR_IND_PROC,
@@ -14,7 +14,7 @@ import {
   LALUR_TRIBUTOS,
   isParteALivro,
   isPrejuizoIndicador,
-} from '../models/Lalur.model';
+} from '../../../models/Lalur.model';
 
 /**
  * LalurDto — e-Lalur / e-Lacs request schemas (BE-INCR-SPED-ECF-FASE3B item 11, Fork 4→(b);
