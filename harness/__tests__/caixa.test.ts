@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { espelharNaCaixa, noDaTarefa, sessoesNaCaixa, tomar } from '../engine/caixa.ts';
+import { gravarEstado, lerEstado } from '../engine/armazem.ts';
+import { espelharNaCaixa, noDaTarefa, posseDaSessao, sessoesNaCaixa, tomar } from '../engine/caixa.ts';
 import type { Colhido, Contexto, Opcoes } from '../engine/contexto.ts';
 import { ErroDoMotor } from '../engine/erros.ts';
 import { executor, type Resultado } from '../engine/processo.ts';
+import { transicionar } from '../engine/transicao.ts';
 import type { Estado } from '../schemas/estado.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
@@ -118,15 +120,18 @@ function caixaReal() {
     LACUNAS_TOOLS_DIR: join(pasta, 'tools'),
   };
   const caixa = executor(process.execPath, [fileURLToPath(new URL('../../scripts/lacunas.mjs', import.meta.url))], pasta, env);
-  const add = caixa(['add', '--local', 'a.ts:1', '--classe', 'defeito', '--o-que', 'de mentira', '--evidencia', 'e',
-    '--dominio', 'engenharia', '--gravidade', 'G4', '--exposicao', 'E4', '--deteccao', 'ruidoso', '--certeza', 'assumido', '--no', 'DEMO']);
-  assert.equal(add.status, 0, add.stderr);
-  const id = /L-\d{8}-\d{6}-[0-9a-f]{4}/.exec(add.stdout)?.[0] as string;
-  const amb = ambienteFalso({ caixa });
+  const nova = (n = 1): string => {
+    const add = caixa(['add', '--local', `a.ts:${n}`, '--classe', 'defeito', '--o-que', `de mentira ${n}`, '--evidencia', 'e',
+      '--dominio', 'engenharia', '--gravidade', 'G4', '--exposicao', 'E4', '--deteccao', 'ruidoso', '--certeza', 'assumido', '--no', 'DEMO']);
+    assert.equal(add.status, 0, add.stderr);
+    return /L-\d{8}-\d{6}-[0-9a-f]{4}/.exec(add.stdout)?.[0] as string;
+  };
+  const id = nova();
+  const amb = ambienteFalso({ caixa, agora: () => new Date() });
   const ctx = (evento: Evento, opcoes: Opcoes = {}, muda: Partial<EstadoTarefa> = {}): Contexto =>
     ({ amb, evento, opcoes, tarefa: tarefa({ task_id: id, tipo: 'lacuna', ...muda }) });
   return {
-    amb, ctx,
+    amb, ctx, nova,
     despachar: (sessao: string, muda: Partial<EstadoTarefa> = {}) => tomar(ctx('despacho', { rotina: 'linha', sessao }, muda)),
     lida: () => JSON.parse(caixa(['show', id]).stdout) as { despachos: number; estado: string; posse?: { modo: string }; pr?: string },
   };
@@ -140,6 +145,25 @@ test('caixa real: repetir o tomar da mesma sessão é aceito e não conta outro 
   assert.throws(() => m.despachar('s2'), recusa(3, /posse viva/));
   assert.equal(noDaTarefa(m.amb, m.ctx('despacho').tarefa), 'DEMO');
   assert.equal(sessoesNaCaixa(m.amb, { rotina: 'linha' }), 1);
+  // a posse que a caixa de verdade imprime é a que o motor reconhece, só para a sessão dona e no mesmo modo
+  const de = (sessao: string, muda = {}) => posseDaSessao(m.ctx('despacho', { rotina: 'linha', sessao }, muda));
+  assert.ok(de(' s1 ') instanceof Date);
+  assert.deepEqual([de('s2'), de('s1', { pr: 7 })], [undefined, undefined]);
+});
+
+test('caixa real: a oitava sessão, cuja gravação falhou depois do tomar, repete e entra; a nona é barrada', async () => {
+  const m = caixaReal();
+  for (let n = 2; n <= 8; n++) m.despachar(`s${n}`, { task_id: m.nova(n) });
+  const [oitava, nona] = [m.ctx('despacho').tarefa.task_id, m.nova(9)];
+  for (const task_id of [oitava, nona]) gravarEstado(m.amb.raiz, tarefa({ task_id, tipo: 'lacuna' }));
+  const vai = (id: string, sessao: string) => transicionar(m.amb, id, 'despacho', { rotina: 'linha', sessao });
+  m.despachar('s1'); // a caixa contou, e o motor parou antes de gravar
+  assert.equal(sessoesNaCaixa(m.amb, { rotina: 'linha' }), 8);
+  await assert.rejects(vai(oitava, 'outra'), recusa(4, /teto de 8 sessões/));
+  await vai(oitava, 's1');
+  assert.equal(lerEstado(m.amb.raiz, oitava)?.estado, 'BUILDING');
+  assert.equal(sessoesNaCaixa(m.amb, { rotina: 'linha' }), 8);
+  await assert.rejects(vai(nona, 's9'), recusa(4, /teto de 8 sessões/));
 });
 
 test('caixa real: PR, correção e fim da correção deixam a lacuna em-pr e sem posse; repetir é seguro', () => {

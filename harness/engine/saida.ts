@@ -220,16 +220,25 @@ function temRuntime({ amb }: Contexto, pr: number): boolean {
   });
 }
 
-/** E2E verde = envelope `SUCCESS` com o gate local `e2e` em 0; sem superfície de runtime vale `nao_aplicavel`. */
+/**
+ * E2E verde = envelope `SUCCESS` de `testador-e2e`, com o gate local `e2e` em 0 e o SHA da última versão do PR; sem
+ * superfície de runtime vale `nao_aplicavel`, sem envelope. O papel é declarado: barra engano, não fraude. O SHA é a
+ * cabeça do PR que `merge_observado` leu, e não o commit do merge: pode diferir do que entrou na `main` (BRIEF §4.4).
+ */
 export function e2eOk(ctx: ContextoDaSaida): Colhido {
   const saida = daTentativa(ctx.tarefa, ctx.saida);
   const { pr } = ctx.tarefa;
   if (pr === undefined) return { fatos: {} };
+  const papel = saida?.envelope.papel;
+  if (papel && papel !== 'testador-e2e') throw guarda(`e2e_ok só aceita o Output Envelope de testador-e2e; este declara ${papel}`);
   numeroCitado(ctx, saida);
-  const { codigo_declarado: codigo, gates_locais: gates = [] } = saida?.envelope ?? {};
+  const { codigo_declarado: codigo, gates_locais: gates = [], head_sha: sha } = saida?.envelope ?? {};
   const provas = gates.filter((g) => g.nome === 'e2e');
   if (provas.some((g) => g.exit !== 0)) throw guarda('o envelope declara E2E vermelho: o evento é e2e_falhou');
   if (codigo && codigo !== 'SUCCESS') throw guarda(`e2e_ok só aceita Output Envelope SUCCESS; este declara ${codigo}`);
+  if (saida && (!sha || sha !== ctx.tarefa.head_sha)) {
+    throw guarda(`o E2E não é da última versão do PR: o envelope traz ${sha ?? 'nenhum head_sha'}, a tarefa tem ${ctx.tarefa.head_sha ?? 'nenhum'}`);
+  }
   const e2e = provas.length > 0 ? 'verde' as const : temRuntime(ctx, pr) ? undefined : 'nao_aplicavel' as const;
   return { fatos: { e2e }, muda: copiada(ctx, saida), marca: e2e && { e2e } };
 }

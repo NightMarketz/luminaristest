@@ -25,16 +25,22 @@ function nome(opcoes: Opcoes, opcao: Opcao): string {
   return valor;
 }
 
+interface Registro { no?: unknown; posse?: Record<'ferramenta' | 'rotina' | 'sessao' | 'modo' | 'desde' | 'ate', unknown> }
+
+function registro(amb: Ambiente, id: string): Registro {
+  const texto = chamar(amb, ['show', id]);
+  let lido: unknown;
+  try {
+    lido = JSON.parse(texto);
+  } catch { /* cai na recusa abaixo */ }
+  if (typeof lido !== 'object' || lido === null) throw infra(`caixa show ${id} não devolveu JSON`);
+  return lido;
+}
+
 /** O nó do plano de uma tarefa. Para lacuna, o campo `no` do registro dela na caixa. */
 export function noDaTarefa(amb: Ambiente, tarefa: EstadoTarefa): string | undefined {
   if (tarefa.tipo === 'no') return tarefa.task_id;
-  const texto = chamar(amb, ['show', tarefa.task_id]);
-  let no: unknown;
-  try {
-    no = (JSON.parse(texto) as { no?: unknown }).no;
-  } catch {
-    throw infra(`caixa show ${tarefa.task_id} não devolveu JSON`);
-  }
+  const { no } = registro(amb, tarefa.task_id);
   return typeof no === 'string' && no.trim() ? no.trim() : undefined;
 }
 
@@ -43,6 +49,20 @@ export function sessoesNaCaixa(amb: Ambiente, opcoes: Opcoes): number {
   const achado = /^SESSOES HOJE (\d+)\//m.exec(chamar(amb, ['pulso', '--rotina', nome(opcoes, 'rotina')]));
   if (!achado) throw infra('caixa pulso não imprimiu a linha SESSOES HOJE');
   return Number(achado[1]);
+}
+
+const modoDaPosse = (tarefa: EstadoTarefa) => (tarefa.pr === undefined ? 'sessao' : 'correcao');
+
+/**
+ * Desde quando a lacuna está na posse viva desta mesma sessão. É o `tomar` que deu certo e cuja gravação no motor
+ * falhou: repeti-lo não conta outro despacho na caixa. Os campos comparados são os do `mesmoDono` dela.
+ */
+export function posseDaSessao({ amb, tarefa, opcoes }: Contexto): Date | undefined {
+  if (tarefa.tipo !== 'lacuna') return undefined;
+  const { posse } = registro(amb, tarefa.task_id);
+  const minha = posse?.ferramenta === 't3' && posse.rotina === nome(opcoes, 'rotina') && posse.sessao === nome(opcoes, 'sessao')
+    && posse.modo === modoDaPosse(tarefa);
+  return minha && Date.parse(String(posse.ate)) > amb.agora().getTime() ? new Date(String(posse.desde)) : undefined;
 }
 
 /** O destino vai sem dado pessoal (J3), numa linha só e, pelo mesmo motivo do `nome`, nunca começa com `--`. */
@@ -60,7 +80,7 @@ export function tomar({ amb, tarefa, opcoes }: Contexto): void {
   if (tarefa.tipo !== 'lacuna') return;
   chamar(amb, [
     'tomar', tarefa.task_id, '--ferramenta', 't3', '--rotina', nome(opcoes, 'rotina'), '--sessao', nome(opcoes, 'sessao'),
-    ...(tarefa.pr === undefined ? [] : ['--correcao']),
+    ...(modoDaPosse(tarefa) === 'correcao' ? ['--correcao'] : []),
   ]);
 }
 
