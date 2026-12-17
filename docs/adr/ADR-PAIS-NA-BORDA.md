@@ -205,6 +205,19 @@ mover. **Nenhum arquivo do centro entra aqui:** o centro sempre usa porta.
 A lista exata (regex) é a do item 0, conferida contra os write-sets dos BRIEFs emendados no dia do PR. Cada BRIEF emendado
 diz quais destas entradas ele usa.
 
+**Emenda de 17/12/2026 (fatia F1; F-PBF1-3 a, ratificado pelo dono em 13/12/2026).** O `git mv` do Lalur para `paises/br`
+faz 7 arquivos brasileiros, ainda fora da pasta, importarem a borda. Cada um entra no `LEGADO_BR` no PR indicado e sai na F5:
+
+| Arquivo | Por que é BR | Entra no PR | Sai na fatia |
+|---|---|---|---|
+| `features/accounting/services/InterestOnEquityService.ts` | JCP (Lei 9.249/1995 art. 9º; ajuste da Parte A no e-Lalur) | B1 | F5 |
+| `features/accounting/services/SpedEcfRealGenerationService.ts` | geração da ECF (blocos M/N) | B1 | F5 |
+| `features/accounting/models/taxAssessmentCalc.ts` | cálculo do IRPJ/CSLL | B4b | F5 |
+| `features/accounting/models/taxAssessmentCalcAnual.ts` | idem, forma anual | B4b | F5 |
+| `features/accounting/models/taxAssessmentEcfLinhas.ts` | linhas da ECF por passo | B4b | F5 |
+| `features/accounting/models/taxAssessmentMemoExport.ts` | memória do IRPJ/CSLL | B4b | F5 |
+| `features/accounting/dtos/TaxAssessmentDto.ts` | contrato do IRPJ/CSLL | B4b | F5 |
+
 ## 4. O que a regra muda nos cinco BRIEFs (resumo; o detalhe está em cada BRIEF, editado no lugar)
 
 | BRIEF | Centro novo (inglês) | Borda nova (`paises/br`) | Satélite 1:1 |
@@ -224,7 +237,7 @@ abaixo foram **ratificados** (F-PBA-6 a, 24/11).
 | # | Fatia | Escopo | Lacunas que fecha | Prazo proposto |
 |---|---|---|---|---|
 | F0 | Guarda | §3 inteiro (P1, P2, G1–G5, plantio, emenda do ADR-ARCH-BOUNDARIES) | `0a7b` (em parte: a guarda passa a existir; o razão só fica coberto na F1) | junto do 1º PR de código emendado |
-| **F1** | **Razão × fiscal BR em `features/accounting`** (F-PB-8 a) | (1) portas `AccountDeletionGuard` e `AccountCreationRule` em `features/accounting/ports/`; (2) `git mv` de `Lalur.model.ts`, `lalurBlocoF.ts`, `ILalurRepository.ts`, `LalurRepository.ts`, `LalurService.ts`, `lalurParteBBalances.ts`, `LalurDto.ts` para `features/accounting/paises/br/**`, com os nomes de hoje (F-PBA-2 a); (3) adaptadores BR `LalurAccountDeletionGuard` e `EcdAccountLevelRule` (a regra do I050, hoje em `PostingService.ts:960-985`); (4) `PostingService` perde o `lalurRepo` (`:23`, `:94`, `:1064-1068`) e o `assertNivelDoPlano`; (5) os outros importadores de `ILalurRepository` (9, lidos em 24/11) usam porta, se forem centro, ou entram no escopo da R7 pela emenda datada, se forem BR. **Prova (o `comoProvar` da `41b5`):** com o passo 2 feito e o 4 desfeito, `check:arch` dá exit 1 em `PostingService.ts → paises/br/repositories/ILalurRepository.ts`; com o 4 feito, exit 0 | `41b5`, `0a7b` | 18/12/2026 |
+| **F1** | **Razão × fiscal BR em `features/accounting`** (F-PB-8 a) | (1) portas `AccountDeletionGuard` e `AccountCreationRule` em `features/accounting/ports/`; (2) `git mv` de `Lalur.model.ts`, `lalurBlocoF.ts`, `ILalurRepository.ts`, `LalurRepository.ts`, `LalurService.ts`, `lalurParteBBalances.ts`, `LalurDto.ts` para `features/accounting/paises/br/**`, com os nomes de hoje (F-PBA-2 a); (3) adaptadores BR `LalurAccountDeletionGuard` e `EcdAccountLevelRule` (a regra do I050, hoje em `PostingService.ts:960-985`); (4) `PostingService` perde o `lalurRepo` (`:23`, `:94`, `:1064-1068`) e o `assertNivelDoPlano`; (5) os outros importadores de `ILalurRepository` (9, lidos em 24/11) usam porta, se forem centro, ou entram no escopo da R7 pela emenda datada, se forem BR. **Prova (o `comoProvar` da `41b5`):** com o passo 2 feito e o 4 desfeito, `check:arch` dá exit 1 em `PostingService.ts → paises/br/repositories/ILalurRepository.ts`; com o 4 feito, exit 0. **Em PRs (BRIEF revisado em 13/12/2026):** A′1..A′3 invertem as dependências; B1..B4b movem o Lalur por camada (B1 `services`, B2 `dtos`, B3 `repositories`, B4a e B4b `models`) | `41b5`, `0a7b` | 18/12/2026 (A′1..A′3); 15/01/2027 (B1..B4b) |
 | F2 | Primitivas de plataforma e auditoria | `dates`, `money`, `AccountingScope`, `AuditService` sobem para camada compartilhada fora de `features/accounting` (cédula D-2026-11-21, `b556`; o lugar e o nome são do BRIEF da fatia, em inglês); allowlist por domínio com composição central (`1cb6`), a parte BR registrada de `paises/br`; os slots de moeda e fuso lidos do `AccountingScope` em vez do literal (`d704`; ler do slot não reabre T9) | `b556`, `1cb6`, `d704` | 29/01/2027 |
 | F3 | Plataforma de parâmetros legais não conhece domínio | `formatoLinha.ts` deixa de importar 7 modelos da contabilidade e de definir os formatos do DP: cada domínio, e dentro dele cada país, registra os formatos das suas tabelas (`0d37`). A vigência escrita em código (`675c`, `b25f`) vira linha com vigência ou regra pela decisão do F-ML-0 do `LEGAL-REGRAS` (pendente) | `0d37`; `675c` e `b25f` depois do F-ML-0 | **antes** do PR-0 do ciclo e do PR-P0 da ponte, se o F-PBA-7 for (a); senão 26/02/2027 |
 | F4 | Motor DynamicTable sem identificador de país | os formatos `cpf`/`cnpj` do campo saem do enum fixo (`DynamicTable.model.ts:29`, `DynamicTable.dto.ts:34`) para um registro de formatos de documento, que o Brasil preenche de `features/dynamicTables/paises/br/` ligado na factory (`B1` continua: o motor não importa a contabilidade) | `5722` | 26/02/2027 |
