@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { acrescentar, lerTrilha } from '../engine/auditoria.ts';
 import { gravarEstado, lerEstado } from '../engine/armazem.ts';
 import { espelharNaCaixa, noDaTarefa, posseDaSessao, sessoesNaCaixa, tomar } from '../engine/caixa.ts';
 import type { Colhido, Contexto, Opcoes } from '../engine/contexto.ts';
@@ -27,14 +28,23 @@ function lacuna(muda: Partial<EstadoTarefa> = {}, resposta: Resultado = ok()) {
   const chamadas: string[][] = [];
   const amb = ambienteFalso({ caixa: (args) => { chamadas.push([...args]); return resposta; } });
   const t = tarefa({ task_id: ID, tipo: 'lacuna', ...muda });
+  /** Quem abriu a sessão: a última linha de `despacho` da trilha. Sem ela o motor não solta nada. */
+  const abrir = (rotina: string, sessao: string): void => acrescentar(amb.raiz, {
+    versao: 1, ts: '2026-12-03T14:00:00.000Z', ator: 'motor', tipo: 'transicao', task_id: ID, de: 'PLAN_APPROVED', para: 'BUILDING',
+    evento: 'despacho', comando: JSON.stringify({ rotina, sessao }),
+  });
+  abrir('linha', 's1');
   const ctx = (evento: Evento, opcoes: Opcoes = {}): Contexto => ({ amb, tarefa: t, evento, opcoes });
   const espelhar = (evento: Evento, para: Estado, colhido: Colhido = { fatos: {} }, opcoes: Opcoes = {}): string[][] => {
     chamadas.length = 0;
     espelharNaCaixa(ctx(evento, opcoes), para, colhido, 'o motivo');
     return [...chamadas];
   };
-  return { amb, t, chamadas, ctx, espelhar };
+  return { amb, t, chamadas, ctx, espelhar, abrir };
 }
+
+/** A identidade que o motor passa ao `soltar`: só a posse desta sessão, nunca a de outra. */
+const DE_S1 = ['--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's1'];
 
 const set = (estado: string, destino: string, ...resto: string[]): string[] =>
   ['set', ID, '--estado', estado, '--destino', destino, ...resto];
@@ -67,10 +77,24 @@ test('rotina e sessão ausentes, em branco ou começando com -- saem 2 antes de 
 test('saída lida: PR aberto marca em-pr, correção também solta a posse, sem PR aberto só solta', () => {
   const emPr = set('em-pr', 'PR #7', '--pr', '7');
   assert.deepEqual(lacuna().espelhar('saida_lida', 'STATIC_GATES', { fatos: { pr: PR } }), [emPr]);
-  assert.deepEqual(lacuna({ pr: 7 }).espelhar('saida_lida', 'STATIC_GATES', { fatos: { pr: PR } }), [emPr, ['soltar', ID]]);
+  assert.deepEqual(lacuna({ pr: 7 }).espelhar('saida_lida', 'STATIC_GATES', { fatos: { pr: PR } }), [emPr, ['soltar', ID, ...DE_S1]]);
   for (const pr of [undefined, { ...PR, estado: 'CLOSED' as const }]) {
-    assert.deepEqual(lacuna().espelhar('saida_lida', 'BUILDING', { fatos: { pr } }), [['soltar', ID]]);
+    assert.deepEqual(lacuna().espelhar('saida_lida', 'BUILDING', { fatos: { pr } }), [['soltar', ID, ...DE_S1]]);
   }
+  // quem abriu a sessão é a última linha de despacho da trilha
+  const outra = lacuna();
+  outra.abrir('outra', 's9');
+  assert.deepEqual(outra.espelhar('saida_lida', 'BUILDING', { fatos: {} }),
+    [['soltar', ID, '--ferramenta', 't3', '--rotina', 'outra', '--sessao', 's9']]);
+});
+
+test('sem linha de despacho na trilha o motor não solta a posse de ninguém (127f)', () => {
+  const m = lacuna();
+  const vazia = { ...m, amb: { ...m.amb, raiz: join(m.amb.raiz, 'outra-trilha') } };
+  const chamadas: string[][] = [];
+  vazia.amb.caixa = (args) => { chamadas.push([...args]); return ok(); };
+  espelharNaCaixa({ amb: vazia.amb, tarefa: m.t, evento: 'saida_lida', opcoes: {} }, 'BUILDING', { fatos: {} }, '');
+  assert.deepEqual(chamadas, []);
 });
 
 test('paradas vão ao dono e o cancelamento descarta, com o destino numa linha que a caixa não lê como opção', () => {
@@ -150,12 +174,23 @@ function caixaReal() {
     return /L-\d{8}-\d{6}-[0-9a-f]{4}/.exec(add.stdout)?.[0] as string;
   };
   const id = nova();
+  let relogio = 0;
   const amb = ambienteFalso({ caixa, agora: () => new Date() });
   const ctx = (evento: Evento, opcoes: Opcoes = {}, muda: Partial<EstadoTarefa> = {}): Contexto =>
     ({ amb, evento, opcoes, tarefa: tarefa({ task_id: id, tipo: 'lacuna', ...muda }) });
   return {
     amb, ctx, nova,
-    despachar: (sessao: string, muda: Partial<EstadoTarefa> = {}) => tomar(ctx('despacho', { rotina: 'linha', sessao }, muda)),
+    /** Como o motor: toma a posse e, tomada, deixa na trilha quem abriu a sessão. */
+    despachar: (sessao: string, muda: Partial<EstadoTarefa> = {}) => {
+      const c = ctx('despacho', { rotina: 'linha', sessao }, muda);
+      tomar(c);
+      acrescentar(amb.raiz, {
+        versao: 1, ts: new Date(Date.UTC(2026, 11, 3, 12, 0, relogio++)).toISOString(), ator: 'motor', tipo: 'transicao',
+        task_id: c.tarefa.task_id, de: 'PLAN_APPROVED', para: 'BUILDING', evento: 'despacho',
+        comando: JSON.stringify({ rotina: 'linha', sessao }),
+      });
+    },
+    caixa,
     /** O `sincronizar` de verdade, com o PR 7 no estado dado e tocando o arquivo da lacuna. */
     sincronizar: async (state?: string, mergedAt?: string) => {
       const { sincronizar } = await import(new URL('../../scripts/lacunas.mjs', import.meta.url).href);
@@ -260,4 +295,81 @@ test('caixa real: a resposta do dono e o despacho seguinte valem com o sincroniz
       assert.deepEqual([m.lida().estado, m.lida().pr, m.lida().posse], ['em-pr', '8', undefined]);
     }
   }
+});
+
+const naFila = (turno: string): string => readdirSync(turno).map((n) => readFileSync(join(turno, n), 'utf8')).join('\n');
+
+/** A caixa e o motor, com a tarefa gravada: `vai` é o `transicionar` de verdade. */
+function comMotor() {
+  const m = caixaReal();
+  const id = m.ctx('despacho').tarefa.task_id;
+  const grava = (muda: Partial<EstadoTarefa> = {}) => gravarEstado(m.amb.raiz, tarefa({ task_id: id, tipo: 'lacuna', ...muda }));
+  const vai = (evento: Evento, opcoes: Opcoes = {}) => transicionar(m.amb, id, evento, opcoes);
+  const sessoes = (n: number) => { // n sessões já feitas e soltas, só na caixa
+    for (let i = 1; i <= n; i++) { m.despachar(`a${i}`); m.caixa(['soltar', id]); }
+  };
+  return { ...m, id, grava, vai, sessoes, estado: () => lerEstado(m.amb.raiz, id) };
+}
+
+test('uma parada, um ok: o 4º despacho põe a lacuna com o dono e para o motor juntos; um ok zera as duas contagens', async () => {
+  const m = comMotor();
+  m.grava();
+  m.sessoes(3); // a caixa já contou 3 e o motor ainda não gastou tentativa (reprova + re-despacho)
+  assert.equal(m.lida().despachos, 3);
+  await assert.rejects(m.vai('despacho', { rotina: 'linha', sessao: 's4' }), recusa(4, /teto de tentativas \(3\)/));
+  assert.equal(m.lida().estado, 'com-dono');
+  assert.deepEqual([m.estado()?.estado, m.estado()?.attempt], ['CIRCUIT_BREAKER_TRIPPED', 0]);
+  const ultima = lerTrilha(m.amb.raiz).at(-1);
+  assert.deepEqual([ultima?.evento, ultima?.tipo, ultima?.para], ['despacho', 'transicao', 'CIRCUIT_BREAKER_TRIPPED']);
+  assert.match(ultima?.comando ?? '', /teto de tentativas/);
+  assert.match(naFila(m.amb.turno), new RegExp(m.id));
+  // repetir não abre sessão: o motor parou, e a chamada não vira "repetido"
+  await assert.rejects(m.vai('despacho', { rotina: 'linha', sessao: 's4' }), recusa(3, /não vale em CIRCUIT_BREAKER_TRIPPED/));
+  // um ok, duas contagens zeradas
+  await m.vai('dono_libera', { frase: 'pode seguir', sessao: 's0' });
+  assert.deepEqual([m.estado()?.estado, m.estado()?.attempt, m.lida().estado], ['PLAN_APPROVED', 0, 'aberta']);
+  await m.vai('despacho', { rotina: 'linha', sessao: 's4' });
+  assert.deepEqual([m.estado()?.estado, m.lida().estado], ['BUILDING', 'em-sessao']);
+  assert.equal(m.lida().despachos, 4);
+});
+
+test('uma parada, um ok: a sessão nova que a caixa recusa com a tarefa em BUILDING também para o motor', async () => {
+  const m = comMotor();
+  m.grava();
+  await m.vai('despacho', { rotina: 'linha', sessao: 's1' });
+  m.caixa(['soltar', m.id]);
+  m.sessoes(2); // com a de cima, 3 sessões na caixa
+  assert.equal(m.lida().despachos, 3);
+  await assert.rejects(m.vai('despacho', { rotina: 'linha', sessao: 's4' }), recusa(4, /teto de tentativas/));
+  assert.deepEqual([m.estado()?.estado, m.lida().estado], ['CIRCUIT_BREAKER_TRIPPED', 'com-dono']);
+  await m.vai('dono_libera', { frase: 'pode seguir', sessao: 's0' });
+  await m.vai('despacho', { rotina: 'linha', sessao: 's4' });
+  assert.deepEqual([m.estado()?.estado, m.lida().estado], ['BUILDING', 'em-sessao']);
+});
+
+test('f02f: parada do motor (limite) depois de 3 sessões: o ok do dono recomeça a conta da caixa, e a 4ª sessão entra', async () => {
+  const m = comMotor();
+  m.sessoes(3);
+  m.grava({ estado: 'CIRCUIT_BREAKER_TRIPPED', attempt: 3 });
+  espelharNaCaixa(m.ctx('limite'), 'CIRCUIT_BREAKER_TRIPPED', { fatos: {} }, 'tentativa 3 de 3');
+  assert.equal(m.lida().estado, 'com-dono');
+  await m.vai('dono_libera', { frase: 'pode seguir', sessao: 's0' });
+  assert.deepEqual([m.estado()?.estado, m.estado()?.attempt, m.lida().estado], ['PLAN_APPROVED', 0, 'aberta']);
+  await m.vai('despacho', { rotina: 'linha', sessao: 's4' }); // antes: saía 4 de novo e a lacuna voltava ao dono
+  assert.deepEqual([m.estado()?.estado, m.lida().estado], ['BUILDING', 'em-sessao']);
+});
+
+test('127f: o fim de uma sessão só solta a posse dela, nunca a de outra rotina', () => {
+  const m = comMotor();
+  m.despachar('s1');
+  m.caixa(['soltar', m.id]); // s1 já tinha soltado
+  const toma = m.caixa(['tomar', m.id, '--ferramenta', 't3', '--rotina', 'outra', '--sessao', 'x']);
+  assert.equal(toma.status, 0, toma.stderr);
+  espelharNaCaixa(m.ctx('saida_lida'), 'BUILDING', { fatos: {} }, '');
+  assert.deepEqual([m.lida().estado, m.lida().posse?.modo], ['em-sessao', 'sessao']);
+  // sem PR o fim da sessão da própria rotina solta a dela
+  const mesma = comMotor();
+  mesma.despachar('s1');
+  espelharNaCaixa(mesma.ctx('saida_lida'), 'BUILDING', { fatos: {} }, '');
+  assert.deepEqual([mesma.lida().estado, mesma.lida().posse], ['aberta', undefined]);
 });

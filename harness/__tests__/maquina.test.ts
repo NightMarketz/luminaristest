@@ -27,6 +27,7 @@ const aceitas: Record<IdLinha, Aceita> = {
   incidente: ['INTAKE', 'incidente_critico', { incidente: { sanitizado: true, classe: 'vazamento_pii' } }, 'FAST_TRACK_HOTFIX'],
   plano: ['SPEC_LOCKED', 'plano_aprovado', { spec: { hash }, forkPendente: false, writeSet: ['harness/**'] }, 'PLAN_APPROVED'],
   despacho: ['PLAN_APPROVED', 'despacho', { sessoesHoje: 0 }, 'BUILDING'],
+  'teto-caixa': ['PLAN_APPROVED', 'despacho', { sessoesHoje: 0, tetoDaCaixa: true }, 'CIRCUIT_BREAKER_TRIPPED'],
   'saida-pr': ['BUILDING', 'saida_lida', { codigo: 'SUCCESS', pr: pr('OPEN') }, 'STATIC_GATES'],
   'saida-refaz': ['BUILDING', 'saida_lida', { codigo: 'GATE_FAILED' }, 'BUILDING'],
   'ci-revisao': ['STATIC_GATES', 'ci_verde', { ci: 'verde', revisorObrigatorio: true }, 'RED_TEAM'],
@@ -176,6 +177,25 @@ test('contadores: o que cada transição gasta', () => {
   assert.deepEqual(conta('STATIC_GATES', 'ci_vermelho', {}), [2, 1]);
   assert.deepEqual(conta('RED_TEAM', 'revisao_reprova', {}), [1, 2]);
   assert.deepEqual(conta('CIRCUIT_BREAKER_TRIPPED', 'dono_libera', { frase: 'x' }), [0, 1]);
+});
+
+test('teto da caixa: o despacho recusado pela caixa para o motor sem gastar tentativa', () => {
+  for (const de of ['PLAN_APPROVED', 'FAST_TRACK_HOTFIX', 'BUILDING'] as const) {
+    const r = avaliar(tarefa(de), 'despacho', fatos({ sessoesHoje: 0, tetoDaCaixa: true }));
+    assert.ok(r.ok, r.ok ? '' : r.motivo);
+    assert.equal(r.linha.id, 'teto-caixa');
+    assert.equal(r.para, 'CIRCUIT_BREAKER_TRIPPED');
+    assert.equal(r.attempt, 1, `${de}: a parada não gasta tentativa`);
+  }
+  // sem o fato, o despacho segue pela linha comum
+  const comum = avaliar(tarefa('PLAN_APPROVED'), 'despacho', fatos({ sessoesHoje: 0, tetoDaCaixa: false }));
+  assert.ok(comum.ok);
+  assert.equal(comum.linha.id, 'despacho');
+});
+
+test('repetida: o despacho nunca é repetição (a parada pelo teto não vira "repetido")', () => {
+  assert.equal(repetida(tarefa('CIRCUIT_BREAKER_TRIPPED'), 'despacho', { evento: 'despacho', para: 'CIRCUIT_BREAKER_TRIPPED' }), false);
+  assert.equal(repetida(tarefa('BUILDING'), 'despacho', { evento: 'despacho', para: 'BUILDING' }), false);
 });
 
 test('repetida: mesmo evento já no destino', () => {

@@ -793,6 +793,61 @@ test('M4: só o tomar conta — soltar, devolução e set não mexem; a correç�
   assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 9]);
 });
 
+test('127f: soltar com identidade só solta a posse da própria sessão; a de outra fica, com saída 0 e a razão dita', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-48));
+  const tomada = cli(dir, 'tomar', l.id, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's1');
+  assert.equal(tomada.status, 0, tomada.stderr);
+  const de = (rotina, sessao, ferramenta = 't3') => ['--ferramenta', ferramenta, '--rotina', rotina, '--sessao', sessao];
+  // outra sessão, outra rotina, outra ferramenta: nenhuma solta; sessão com espaços nas pontas é a mesma
+  for (const quem of [de('linha', 's2'), de('outra', 's1'), de('linha', 's1', 'desktop')]) {
+    const r = cli(dir, 'soltar', l.id, ...quem);
+    assert.deepEqual([r.status, /^não solta: .* · a posse é de /.test(r.stdout)], [0, true], r.stdout + r.stderr);
+    assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).posse?.sessao], ['em-sessao', 's1']);
+  }
+  // identidade parcial é erro de uso, e nada muda
+  const parcial = cli(dir, 'soltar', l.id, '--rotina', 'linha');
+  assert.notEqual(parcial.status, 0);
+  assert.equal(registro(dir, l.id).estado, 'em-sessao');
+  // a própria sessão solta
+  const propria = cli(dir, 'soltar', l.id, ...de('linha', ' s1 '));
+  assert.deepEqual([propria.status, propria.stdout.startsWith('solta: ')], [0, true], propria.stdout + propria.stderr);
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).posse], ['aberta', undefined]);
+  // sem posse: segue dizendo, com ou sem identidade
+  assert.match(cli(dir, 'soltar', l.id, ...de('linha', 's1')).stdout, /^sem posse: /);
+  assert.match(cli(dir, 'soltar', l.id).stdout, /^sem posse: /);
+  // sem identidade solta qualquer posse: o uso do dono ou do maestro, a mão
+  assert.equal(cli(dir, 'tomar', l.id, ...de('outra', 'x')).status, 0);
+  assert.match(cli(dir, 'soltar', l.id).stdout, /^solta: /);
+});
+
+test('f02f: o ok do dono recomeça a conta de 3 também quando a ida ao dono não foi pelo teto', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-72));
+  gastar(dir, l.id, TETO_DESPACHOS, horas(-60));
+  // a parada veio do motor (limite, fork, triagem): a lacuna foi a com-dono sem passar pelo teto da caixa
+  mudar(l.id, { estado: 'com-dono', destino: 'tentativa 3 de 3 no motor' }, dir, horas(-50));
+  assert.equal(registro(dir, l.id).tetoBase, undefined);
+  // o ok do dono: a conta recomeça, e a 4ª sessão (a primeira depois do ok) cabe
+  mudar(l.id, { estado: 'aberta', destino: 'dono: pode refazer' }, dir, horas(-49));
+  assert.deepEqual([registro(dir, l.id).despachos, registro(dir, l.id).tetoBase], [3, 3]);
+  gastar(dir, l.id, TETO_DESPACHOS, horas(-40));
+  assert.equal(registro(dir, l.id).despachos, 6);
+  assert.throws(() => tomar(l.id, linhaT3('sessão 7'), dir, T0), recusa(4, /teto de tentativas/));
+  // o ok que reabre como em-pr também recomeça
+  mudar(l.id, { estado: 'em-pr', destino: 'dono: segue no PR', pr: '40' }, dir, horas(-5));
+  assert.equal(registro(dir, l.id).tetoBase, 6);
+  // um com-dono que vai e volta sem ter passado de 3 não perde o que já gastou antes da última ida
+  const dir2 = nova();
+  const k = adicionar(base, dir2, horas(-72));
+  gastar(dir2, k.id, 2, horas(-60));
+  mudar(k.id, { estado: 'com-dono', destino: 'fork: pergunta' }, dir2, horas(-50));
+  mudar(k.id, { estado: 'aberta', destino: 'dono: respondido' }, dir2, horas(-49));
+  gastar(dir2, k.id, TETO_DESPACHOS, horas(-40));
+  assert.equal(registro(dir2, k.id).despachos, 5);
+  assert.throws(() => tomar(k.id, linhaT3('sessão 4'), dir2, T0), recusa(4, /teto de tentativas/));
+});
+
 test('M4: correção sobre lacuna que já gastou as 3 sessões não vai ao dono — o teto da correção é o do PR', () => {
   const dir = nova();
   const l = adicionar(base, dir, horas(-72));

@@ -2,9 +2,11 @@ import { mascararDadosPessoais } from '../../server/src/lib/pii/mascara.ts';
 import type { Estado } from '../schemas/estado.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Ambiente } from './ambiente.ts';
+import { ultimaLinha } from './auditoria.ts';
 import type { Colhido, Contexto, Opcao, Opcoes } from './contexto.ts';
 import { type CodigoDeErro, ErroDoMotor, infra, uso } from './erros.ts';
 import { primeiraLinha } from './processo.ts';
+import { campoDoComando } from './registro.ts';
 
 /**
  * A ponte com a caixa de lacunas (BRIEF §5, F-HAR-6 = a): o ciclo, a posse e o teto de despachos da lacuna são da
@@ -75,6 +77,18 @@ function marcar(amb: Ambiente, id: string, estado: 'aberta' | 'em-pr' | 'com-don
   chamar(amb, ['set', id, '--estado', estado, '--destino', emUmaLinha(destino), ...(pr === undefined ? [] : ['--pr', String(pr)]), ...(estado === 'aberta' ? ['--sem-pr'] : [])]);
 }
 
+/**
+ * Encerra a posse desta sessão, e só a dela (L-20261216-154215-127f): a posse vence em 12 h e outra rotina pode ter tomado
+ * a lacuna. Quem abriu a sessão é a última linha de `despacho` da trilha; sem ela o motor não sabe de quem é a posse e
+ * não solta nenhuma, que vence sozinha.
+ */
+function soltar({ amb, tarefa }: Contexto): void {
+  const abriu = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.evento === 'despacho');
+  const [rotina, sessao] = [campoDoComando(abriu, 'rotina'), campoDoComando(abriu, 'sessao')];
+  if (typeof rotina !== 'string' || typeof sessao !== 'string') return;
+  chamar(amb, ['soltar', tarefa.task_id, '--ferramenta', 't3', '--rotina', rotina, '--sessao', sessao]);
+}
+
 /** Tarefa com PR já publicado só volta a ter posse em modo correção. */
 export function tomar({ amb, tarefa, opcoes }: Contexto): void {
   if (tarefa.tipo !== 'lacuna') return;
@@ -110,8 +124,8 @@ export function espelharNaCaixa(ctx: Contexto, para: Estado, colhido: Colhido, m
   if (para === 'BLOCKED_AMBIGUITY') return marcar(amb, id, 'com-dono', `fork: ${colhido.pergunta ?? motivo}`);
   if (evento !== 'saida_lida') return;
   const { pr } = colhido.fatos;
-  if (pr?.estado !== 'OPEN') return void chamar(amb, ['soltar', id]); // sessão encerrada sem PR aberto
+  if (pr?.estado !== 'OPEN') return soltar(ctx); // sessão encerrada sem PR aberto
   marcar(amb, id, 'em-pr', `PR #${pr.numero}`, pr.numero);
   // Numa correção a lacuna já era `em-pr`, e a posse não cai com o `set`.
-  if (tarefa.pr !== undefined) chamar(amb, ['soltar', id]);
+  if (tarefa.pr !== undefined) soltar(ctx);
 }
