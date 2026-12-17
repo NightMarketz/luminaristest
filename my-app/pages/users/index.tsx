@@ -47,28 +47,42 @@ function UserListPage({ }: UserListPageProps) {
   const limit = 6;
 
   // MODIFIED: fetchUsers memoized with an inline function (React Compiler needs it inline)
-  const fetchUsers = useCallback(async (pageToFetch: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await UserService.getUsers(pageToFetch, limit);
-      setUsers(data.data);
-      setPagination(data.pagination as PaginationInfo);
-      setCurrentPage(data.pagination?.page || 1);
-    } catch (err) {
-      setError(resolveErrorMessage(err, t));
-      setUsers([]);
-      setPagination(null);
-    } finally {
-      setLoading(false);
-    }
+  // Carga em si, em cadeia de promise: só grava estado na resposta (o efeito a chama).
+  const loadUsers = useCallback((pageToFetch: number): Promise<void> => {
+    return UserService.getUsers(pageToFetch, limit)
+      .then((data) => {
+        setUsers(data.data);
+        setPagination(data.pagination as PaginationInfo);
+        setCurrentPage(data.pagination?.page || 1);
+      })
+      .catch((err: unknown) => {
+        setError(resolveErrorMessage(err, t));
+        setUsers([]);
+        setPagination(null);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, [limit, t]);
 
-  // MODIFIED: useEffect callback extracted
-  function userListEffect() {
-    fetchUsers(currentPage);
+  // Recarga pedida por evento (tentar de novo, excluir): volta a "carregando" e limpa o erro antes.
+  const fetchUsers = useCallback((pageToFetch: number) => {
+    setLoading(true);
+    setError(null);
+    return loadUsers(pageToFetch);
+  }, [loadUsers]);
+
+  // Toda mudança de página ou de carregador (idioma) vira "carregando" no render, como o efeito fazia antes.
+  const [lastRequest, setLastRequest] = useState({ page: currentPage, load: loadUsers });
+  if (lastRequest.page !== currentPage || lastRequest.load !== loadUsers) {
+    setLastRequest({ page: currentPage, load: loadUsers });
+    setLoading(true);
+    setError(null);
   }
-  useEffect(userListEffect, [fetchUsers, currentPage]);
+
+  useEffect(function userListEffect() {
+    void loadUsers(currentPage);
+  }, [loadUsers, currentPage]);
 
   // MODIFIED: handleEditUser refactored
   function handleEditUser(userId: string) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next';
@@ -36,10 +36,9 @@ function ActivitiesInner() {
 
   const totalPages = Math.ceil(sorted.length / ITEMS_PER_PAGE);
 
-  // Guard: reset to page 1 if the data shrinks below the current window.
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(1);
-  }, [currentPage, totalPages]);
+  // Guard: reset to page 1 if the data shrinks below the current window (ajuste no render, sem efeito).
+  // `currentPage !== 1`: com 0 páginas e na página 1 não há o que ajustar (setState igual no render reentra sem fim).
+  if (currentPage > totalPages && currentPage !== 1) setCurrentPage(1);
 
   const paginatedSorted = useMemo(
     () => sorted.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE),
