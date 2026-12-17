@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext';
 
 interface CurrencyFieldProps {
@@ -30,9 +30,6 @@ function CurrencyField({ name, value, onChange, className, required, readOnly, d
   const activeLocale = currencyInfo.locale;
   const activeSymbol = currencyInfo.symbol;
 
-  // Local display state — formatted with the active locale
-  const [displayValue, setDisplayValue] = useState('');
-
   // Formats number → locale-specific string (e.g. 1234.56 → "1.234,56" pt-BR / "1,234.56" en-US)
   const formatValue = useCallback((val: number | string): string => {
     const num = typeof val === 'number' ? val : parseFloat(String(val).replace(',', '.'));
@@ -43,14 +40,18 @@ function CurrencyField({ name, value, onChange, className, required, readOnly, d
     }).format(num);
   }, [activeLocale]);
 
-  // Sync display state when external value or locale changes
-  useEffect(() => {
-    if (value !== undefined && value !== null && value !== '') {
-      setDisplayValue(formatValue(value as number | string));
-    } else {
-      setDisplayValue('');
-    }
-  }, [value, activeLocale, formatValue]);
+  const displayFor = (val: unknown): string =>
+    val !== undefined && val !== null && val !== '' ? formatValue(val as number | string) : '';
+
+  // Local display state — formatted with the active locale
+  const [displayValue, setDisplayValue] = useState(() => displayFor(value));
+
+  // Sync display state when external value or locale changes (ajuste de estado no render)
+  const [seen, setSeen] = useState({ value, formatValue });
+  if (seen.value !== value || seen.formatValue !== formatValue) {
+    setSeen({ value, formatValue });
+    setDisplayValue(displayFor(value));
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target.value.replace(/\D/g, '');

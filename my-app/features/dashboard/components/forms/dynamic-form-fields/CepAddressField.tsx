@@ -24,10 +24,14 @@ export default function CepAddressField({ name, value, onChange, applyPatch, cla
     return `${digits.slice(0,5)}-${digits.slice(5)}`;
   }
 
+  // CEP incompleto: o erro da consulta anterior some na hora (ajuste de estado no render; só dispara com erro ativo).
+  const cepDigitsNow = String(value || '').replace(/\D/g, '');
+  if (cepDigitsNow.length !== 8 && error !== null) setError(null);
+
   // Auto-lookup on CEP complete (8 digits). Debounce basic by ignoring same value.
   React.useEffect(() => {
     const cepDigits = String(value || '').replace(/\D/g, '');
-    if (cepDigits.length !== 8) { setError(null); return; }
+    if (cepDigits.length !== 8) return;
     if (lastFetchedRef.current === cepDigits) return;
     let cancelled = false;
     (async () => {
