@@ -34,7 +34,7 @@ export const CHARGEABLE_RECEIVABLE_STATUSES: readonly ReceivableStatus[] = ['OPE
 /** Método aceito na escrita — deriva do contrato gerado (inclui `ProviderBalance`; SOT F-02.1). */
 export type ReceiptMethod = RegisterReceiptInput['method'];
 /** Método gravado no recibo: os da escrita + `'SplitPayment'` do split do IBS/CBS (`SPLIT_IBS_CBS_METHOD`, `BankSettlement.model.ts`). */
-export type ReceiptRecordMethod = ReceiptMethod | 'SplitPayment';
+export type ReceiptRecordMethod = ReceiptMethod | 'SplitPayment' | 'NONE'; // NONE: retenção sofrida, sem caixa
 export type ReceiptStatus = 'ACTIVE' | 'CANCELLED';
 
 export const RECEIPT_METHODS: readonly ReceiptMethod[] = ['Cash', 'Pix', 'TED', 'Boleto'];

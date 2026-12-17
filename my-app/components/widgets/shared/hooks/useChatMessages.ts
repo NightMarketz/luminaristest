@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useLatestRef } from '@/lib/hooks/useLatestRef';
 import { Message, BackendMessage } from './useChatInstance';
 import { ChatService } from '@/lib/services/chat.service';
 
@@ -49,8 +50,15 @@ export function useChatMessages({
     inputRef,
     selectedDocumentIds = [], // Default vazio para GenericChat
 }: UseChatMessagesProps): UseChatMessagesReturn {
-    const [isSendingMessage, setIsSendingMessage] = useState(false);
-    const [sendMessageError, setSendMessageError] = useState<string | null>(null);
+    // Envio e erro pertencem à conversa que enviou: trocar de conversa não mostra o envio/erro de outra.
+    const [sendingIds, setSendingIds] = useState<string[]>([]);
+    const [sendError, setSendError] = useState<{ chatId: string; message: string } | null>(null);
+    const currentChatIdRef = useLatestRef(chatInstanceId);
+    const isLoadingRef = useLatestRef(isInstanceLoading);
+    // A tela mostra a conversa `sentChatId` agora? Durante a troca (carregando) ainda não.
+    const isStillShowing = useCallback((sentChatId: string) => currentChatIdRef.current === sentChatId && !isLoadingRef.current, [currentChatIdRef, isLoadingRef]);
+    const isSendingMessage = chatInstanceId !== null && sendingIds.includes(chatInstanceId);
+    const sendMessageError = sendError !== null && sendError.chatId === chatInstanceId ? sendError.message : null;
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const scrollToBottom = useCallback(() => {
@@ -62,7 +70,7 @@ export function useChatMessages({
     }, [messages, scrollToBottom]);
 
     const clearSendMessageError = useCallback(() => {
-        setSendMessageError(null);
+        setSendError(null);
     }, []);
 
     const handleSendMessage = useCallback(async function handleSendMessage(inputValue: string, confirmedProposalId?: string) {
@@ -74,9 +82,8 @@ export function useChatMessages({
         if (chatInstanceId.startsWith('new-chat-')) {
             console.error('Attempted to send message with a temporary new chat ID:', chatInstanceId);
             const tempIdError = 'Ainda configurando o novo chat. Por favor, aguarde um momento e tente novamente.';
-            setSendMessageError(tempIdError);
+            setSendError({ chatId: chatInstanceId, message: tempIdError });
             setMessages(prevMessages => [...prevMessages, { role: 'assistant', content: `Erro: ${tempIdError}` }]);
-            setIsSendingMessage(false);
             inputRef.current?.focus();
             return;
         }
@@ -88,8 +95,8 @@ export function useChatMessages({
         };
 
         setMessages(prevMessages => [...prevMessages, newUserMessage]);
-        setIsSendingMessage(true);
-        setSendMessageError(null);
+        setSendingIds(prev => [...prev, chatInstanceId]);
+        setSendError(prev => (prev?.chatId === chatInstanceId ? null : prev));
 
         try {
             // Send to the chat API. The server persists both the user message and the assistant reply.
@@ -111,20 +118,33 @@ export function useChatMessages({
                 type: payload.type,
                 proposal: payload.proposal,
             };
-            setMessages(prevMessages => [...prevMessages, assistantMessage]);
+            // Resposta tardia: se a tela já mostra outra conversa, descarta (o servidor guardou a resposta; ao voltar ela vem do histórico).
+            if (isStillShowing(chatInstanceId)) {
+                setMessages(prevMessages => {
+                    const last = prevMessages[prevMessages.length - 1];
+                    // Ida e volta A→B→A: o histórico recarregado pode já trazer esta resposta.
+                    if (last?.role === 'assistant' && last.content === assistantMessage.content) return prevMessages;
+                    return [...prevMessages, assistantMessage];
+                });
+            }
         } catch (error: unknown) {
             const errorMessageContent = `Erro: ${error instanceof Error ? error.message : error || 'Não foi possível enviar a mensagem.'}`;
             const networkErrorMessage: Message = {
                 role: 'assistant',
                 content: errorMessageContent,
             };
-            setMessages(prevMessages => [...prevMessages, networkErrorMessage]);
-            setSendMessageError(error instanceof Error ? error.message : errorMessageContent);
+            if (isStillShowing(chatInstanceId)) {
+                setMessages(prevMessages => [...prevMessages, networkErrorMessage]);
+            }
+            setSendError({ chatId: chatInstanceId, message: error instanceof Error ? error.message : errorMessageContent });
         } finally {
-            setIsSendingMessage(false);
+            setSendingIds(prev => {
+                const at = prev.indexOf(chatInstanceId);
+                return at === -1 ? prev : [...prev.slice(0, at), ...prev.slice(at + 1)];
+            });
             inputRef.current?.focus();
         }
-    }, [chatInstanceId, isInstanceLoading, setMessages, inputRef, selectedDocumentIds]);
+    }, [chatInstanceId, isInstanceLoading, setMessages, inputRef, selectedDocumentIds, isStillShowing]);
 
     return {
         handleSendMessage,

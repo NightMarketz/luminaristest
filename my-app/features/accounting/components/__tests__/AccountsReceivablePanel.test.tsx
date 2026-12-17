@@ -443,4 +443,19 @@ describe('SOT F-02.2 — histórico de recebimentos mostra rótulo, não o méto
     expect(screen.getByText('Saldo no provedor')).toBeInTheDocument();
     expect(screen.getByText('Split payment (IBS/CBS)')).toBeInTheDocument();
   });
+
+  it('RETENCOES-FONTE item 24: a retenção sofrida aparece com rótulo e o desfazer mira o recebimento, nunca a baixa da retenção', async () => {
+    const base = receivedReceivable.receipts[0];
+    const retida = { ...base, id: 'rec-ret', method: 'NONE' as const, kind: 'WITHHOLDING' as const };
+    vi.mocked(accountsReceivableService.listReceivables).mockResolvedValue({
+      receivables: [{ ...receivedReceivable, receipts: [retida, base] }, { ...receivedReceivable, id: 'so-retida', customerName: 'Cliente Z', receipts: [retida] }],
+      total: 2,
+    });
+
+    render(<AccountsReceivablePanel unitId="u1" />);
+    await waitFor(() => expect(screen.getByText('Cliente Y')).toBeInTheDocument());
+    expect(screen.getAllByRole('button', { name: /Desfazer recebimento/ })).toHaveLength(1);
+    fireEvent.click(screen.getByText('Cliente Y'));
+    expect(screen.getByText('Retenção (sem entrada de caixa)')).toBeInTheDocument();
+  });
 });

@@ -60,44 +60,54 @@ export function useChatInstance({
   const [chatInstanceId, setChatInstanceId] = useState<string | null>(null);
   const [chatTitle, setChatTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [isInstanceLoading, setIsInstanceLoading] = useState<boolean>(false);
+  const [isInstanceLoading, setIsInstanceLoading] = useState<boolean>(currentWidgetInstanceId !== null);
   const [errorInstance, setErrorInstance] = useState<string | null>(null);
   const [isDuplicateInstance, setIsDuplicateInstance] = useState<boolean>(false);
+  const [seenWidgetId, setSeenWidgetId] = useState<string | null>(currentWidgetInstanceId);
 
   // Refs para rastrear o estado interno da última tentativa de inicialização deste hook para um widget específico.
   // Isso ajuda a `initializeChat` a saber se deve desativar uma instância anterior que *este hook* carregou.
   const internalPreviousChatIdRef = useRef<string | null>(null);
   const internalWasPreviouslyDuplicateRef = useRef<boolean>(false);
+  // Número do último pedido de conversa: só ele pode gravar estado; a resposta atrasada de um pedido anterior é descartada.
+  const requestSeqRef = useRef(0);
+
+  // Troca de conversa pela prop: zera o estado no próprio render (padrão "ajustar o estado quando a entrada muda").
+  if (seenWidgetId !== currentWidgetInstanceId) {
+    setSeenWidgetId(currentWidgetInstanceId);
+    if (currentWidgetInstanceId) {
+      setIsInstanceLoading(true);
+      setIsDuplicateInstance(false);
+      setMessages([]);
+      setErrorInstance(null);
+      setChatTitle(null);
+    }
+  }
 
   /**
-   * Inicializa uma instância de chat para o widgetId fornecido.
-   * Busca uma instância existente ou cria uma nova, carrega suas mensagens,
+   * Busca uma instância existente ou cria uma nova para o widgetId, carrega suas mensagens,
    * e lida com a lógica de ativação/desativação para evitar duplicatas.
+   * Não grava estado antes do primeiro `await` (o efeito a chama) e só grava se este ainda for o último pedido.
    */
-  const initializeChat = useCallback(async function initializeChat(widgetIdToInitialize: string) {
+  const loadChat = useCallback(async function loadChat(widgetIdToInitialize: string) {
+    const seq = ++requestSeqRef.current;
+    const isCurrent = () => seq === requestSeqRef.current;
     const previousChatIdForThisWidget = internalPreviousChatIdRef.current;
     const wasDuplicateForThisWidget = internalWasPreviouslyDuplicateRef.current;
-
-    // console.debug(`useChatInstance (${widgetIdToInitialize}): Initializing. Prev ID for this widget: ${previousChatIdForThisWidget}, Was duplicate: ${wasDuplicateForThisWidget}`);
-
-    setIsInstanceLoading(true);
-    setIsDuplicateInstance(false);
-    setMessages([]);
-    setErrorInstance(null);
-    setChatTitle(null);
-
-    // Desativa a instância anterior gerenciada por ESTE hook para ESTE widget, se não era duplicata.
-    if (previousChatIdForThisWidget && !wasDuplicateForThisWidget) {
-      // console.debug(`useChatInstance (${widgetIdToInitialize}): Deactivating previous instance ${previousChatIdForThisWidget}.`);
-      onInstanceDeactivatedRef.current?.(previousChatIdForThisWidget);
-    }
 
     let newChatInstanceId: string | null = null;
 
     try {
+      // Desativa a instância anterior gerenciada por ESTE hook para ESTE widget, se não era duplicata.
+      if (previousChatIdForThisWidget && !wasDuplicateForThisWidget) {
+        // console.debug(`useChatInstance (${widgetIdToInitialize}): Deactivating previous instance ${previousChatIdForThisWidget}.`);
+        onInstanceDeactivatedRef.current?.(previousChatIdForThisWidget);
+      }
+
       // Idempotent init: get-or-create returns the existing instance for this widget or creates one.
       // Rejects with the server `message`, or `Failed to get/create chat instance (status N)`.
       const instance = await ChatService.getOrCreateInstance<ChatInstance>({ widgetInstanceId: widgetIdToInitialize, type: 'DOCUMENT' });
+      if (!isCurrent()) return; // Resposta atrasada de uma conversa que já não é a pedida: descarta.
       newChatInstanceId = instance.id;
       // console.debug(`useChatInstance (${widgetIdToInitialize}): Obtained instance ID ${newChatInstanceId}.`);
 
@@ -133,6 +143,7 @@ export function useChatInstance({
 
         try {
           const backendMessages = await ChatService.listMessages<BackendMessage>(newChatInstanceId);
+          if (!isCurrent()) return;
 
           if (backendMessages.length === 0) {
             setMessages([]);
@@ -152,6 +163,7 @@ export function useChatInstance({
             setMessages(formattedMessages);
           }
         } catch (error) {
+          if (!isCurrent()) return;
           if (error instanceof ChatApiError && error.status !== undefined) {
             // Resposta não-OK: message do servidor ou `Falha ao carregar mensagens (status N)`.
             console.error(`Erro ao carregar mensagens para ${newChatInstanceId}:`, error.message);
@@ -175,28 +187,43 @@ export function useChatInstance({
         }
       }
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       // console.error(`useChatInstance (${widgetIdToInitialize}): Error during chat initialization:`, err);
       setErrorInstance(err instanceof Error ? err.message : 'Falha ao inicializar o chat.');
       setMessages([{ role: 'assistant', content: `Erro: ${err instanceof Error ? err.message : 'Falha ao inicializar o chat.'}` }]);
       if (newChatInstanceId) internalPreviousChatIdRef.current = newChatInstanceId;
       internalWasPreviouslyDuplicateRef.current = false;
     } finally {
-      setIsInstanceLoading(false);
+      if (isCurrent()) setIsInstanceLoading(false);
     }
   }, [activeChatInstanceIdsRef, onInstanceActivatedRef, onInstanceDeactivatedRef]);
+
+  /**
+   * Inicializa uma instância de chat para o widgetId fornecido (troca de conversa por callback).
+   * Zera o estado e pede a conversa; um pedido novo vence o anterior ainda em voo.
+   */
+  const initializeChat = useCallback(function initializeChat(widgetIdToInitialize: string): Promise<void> {
+    setIsInstanceLoading(true);
+    setIsDuplicateInstance(false);
+    setMessages([]);
+    setErrorInstance(null);
+    setChatTitle(null);
+    return loadChat(widgetIdToInitialize);
+  }, [loadChat]);
 
   // Inicializa a instância de chat quando o widgetInstanceId muda ou quando o hook é montado pela primeira vez.
   useEffect(function initializeChatOnWidgetIdChange() {
     // Somente inicializar se tivermos um widgetInstanceId válido
     if (currentWidgetInstanceId) {
-      initializeChat(currentWidgetInstanceId).catch(function handleInitError(error) {
-        setErrorInstance(`Erro ao inicializar o chat: ${error?.message || 'Falha desconhecida'}`);
-      });
+      // loadChat trata os próprios erros (catch interno) e nunca rejeita.
+      // Começa no próximo microtask: o estado já nasce "carregando" pela troca de prop (reset na renderização).
+      void Promise.resolve().then(function startLoad() { return loadChat(currentWidgetInstanceId); });
     }
-  }, [currentWidgetInstanceId, initializeChat]);
+  }, [currentWidgetInstanceId, loadChat]);
 
   /** Função para limpar o estado do chat. */
   const resetChat = useCallback(() => {
+    requestSeqRef.current += 1; // Descarta a resposta de qualquer pedido ainda em voo.
     setChatInstanceId(null);
     setChatTitle(null);
     setMessages([]);
