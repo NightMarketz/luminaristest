@@ -1,0 +1,39 @@
+POST /api/auth/login -> 200
+GET /api/auth/me -> 200
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"pt","curre
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"pt","curre
+GET /api/dashboard-layout -> 200
+   res: {"success":true,"data":[{"id":"cmxqgwo5m0000ci4kk9rtg5by","userId":"cmxqgqziy0000cicsauyrrw96","name":"Dashboard","isActive":true,"type":"GRID","config":{"colum
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"pt","curre
+PATCH /api/users/me/preferences -> 200  req: {"locale":"en"}
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","locale":"en","currency":"BRL"}}
+GET /api/auth/me -> 200
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"en","curre
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"en","curre
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"en","curre
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxqgqziy0000cicsauyrrw96","name":"W7 RR U3","username":"w7rr-u3","email":"w7rr-u3@example.com","role":"USER","locale":"en","curre
+GET /api/dynamic-tables -> 200
+   res: {"success":true,"data":[]}
+GET /api/dashboard/presets?locale=en -> 200
+   res: {"success":true,"data":[{"key":"beautySalon","name":"Advanced Beauty Salon ERP","description":"Complete management solution for salons with scheduling, inventor
+POST /api/dashboard/ai/ChatInterview -> 200  req: {"messages":[],"stage":"GREETING","locale":"en"}
+   res: {"response":"Hi! To get started, please tell me about your business or project so I can understand how best to help you set up the system.","nextStage":"DISCOVE
+POST /api/dashboard/ai/ChatInterview -> 200  req: {"messages":[{"sender":"ai","text":"Hi! To get started, please tell me about your business or project so I can understand how best to help you set up the system."},{"sender":"user","text":"I run a beauty salon called Espaco Bela Vida in Sao Paulo, with 4 people on the team."}],"stage":"DISCOVERING_B
+   res: {"response":"What services does Espaço Bela Vida offer, and who are your typical clients?","nextStage":"DISCOVERING_BUSINESS"}
+POST /api/dashboard/ai/ChatInterview -> 200  req: {"messages":[{"sender":"ai","text":"Hi! To get started, please tell me about your business or project so I can understand how best to help you set up the system."},{"sender":"user","text":"I run a beauty salon called Espaco Bela Vida in Sao Paulo, with 4 people on the team."},{"sender":"ai","text":"
+   res: {"response":"Got it. So, in short, your business is: Espaço Bela Vida is a beauty salon in São Paulo with a four-person team that sells services and products an
+POST /api/dashboard/ai/ChatInterview -> 200  req: {"messages":[{"sender":"ai","text":"Hi! To get started, please tell me about your business or project so I can understand how best to help you set up the system."},{"sender":"user","text":"I run a beauty salon called Espaco Bela Vida in Sao Paulo, with 4 people on the team."},{"sender":"ai","text":"
+   res: {"response":"I found a salon management system that could be a great fit for your business! \nYou can manage clients, services and pricing, schedule appointmen
+GET /api/dashboard/presets?locale=en -> 304
+   res: {"success":true,"data":[{"key":"beautySalon","name":"Advanced Beauty Salon ERP","description":"Complete management solution for salons with scheduling, inventor
+POST /api/dashboard/ai/ChatInterview -> 200  req: {"messages":[{"sender":"ai","text":"Hi! To get started, please tell me about your business or project so I can understand how best to help you set up the system."},{"sender":"user","text":"I run a beauty salon called Espaco Bela Vida in Sao Paulo, with 4 people on the team."},{"sender":"ai","text":"
+   res: {"response":"# Customizing the \"Advanced Beauty Salon ERP\" System\n\nPlease check the customization panel on the left to see all the current features of your 
+POST /api/dashboard/ai/CustomizeFields -> 200  req: {"kind":"manual","sessionId":"64df1cc8-fde1-49a3-ade2-da97b7ab98af","tableKey":"leadPipelines","changes":[{"action":"setHidden","name":"isDefault","hidden":true}]}
+   res: {"sessionId":"64df1cc8-fde1-49a3-ade2-da97b7ab98af","tableKey":"leadPipelines","table":{"key":"leadPipelines","name":"LeadPipelines","description":"Table of Lea
+POST /api/dashboard/ai/CustomizeFields -> 200  req: {"kind":"message","sessionId":"64df1cc8-fde1-49a3-ade2-da97b7ab98af","tableKey":"leadPipelines","message":"I want to record the date of birth too.","locale":"en"}
+   res: {"sessionId":"64df1cc8-fde1-49a3-ade2-da97b7ab98af","tableKey":"leadPipelines","table":{"key":"leadPipelines","name":"LeadPipelines","description":"Table of Lea
