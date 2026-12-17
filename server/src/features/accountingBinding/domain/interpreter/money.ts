@@ -10,7 +10,7 @@ import { MAX_CENTS } from '../../../accounting/public/money.types';
  *
  * `centsFromReais` — Variante 1, verbatim de `SaleFinalizedMapper.ts:31-47` (idêntica, comentário
  * a comentário, em `SaleSettledMapper.ts:51-67`, `SaleReturnedMapper.ts:31-47` e
- * `SalePackageSoldMapper.ts:27-43`): `typeof===number && Number.isFinite` → `Math.round(v*100)` →
+ * `SalePackageSoldMapper.ts:27-43`): `typeof===number && Number.isFinite` → `roundReaisToCents(v)` →
  * `Number.isSafeInteger` → `>0`, mais o teto `MAX_CENTS` desde o SOT F-11.1 (os mappers de origem seguem sem ele).
  *
  * `assertCentsInRange` — Variante 2, verbatim de `SaleCogsMapper.ts:36-51`: `Number.isSafeInteger`
@@ -35,7 +35,7 @@ export function centsFromReais(value: unknown, context: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new ValidationError(`Valor inválido para ${context}: não é um número finito.`);
   }
-  const cents = roundReaisToCents(value); // arredondamento do `lib/decimalMoney` (hoje Math.round(value*100); CENTAVOS-EXATOS)
+  const cents = roundReaisToCents(value); // arredondamento do `lib/decimalMoney` (meio-para-cima decimal; CENTAVOS-EXATOS)
   if (!Number.isSafeInteger(cents)) {
     throw new ValidationError(`Valor fora da faixa segura de centavos (${context}).`);
   }
