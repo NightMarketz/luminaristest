@@ -302,8 +302,8 @@ test('dado pessoal no motivo sai mascarado da fila, da trilha e da caixa, colado
   }
 });
 
-test('dono_libera: solta o PR fechado, guarda o aberto, e com o gh fora do ar não decide; a tentativa volta a zero', async () => {
-  for (const [estado, pr] of [['CLOSED', undefined], ['OPEN', 7], ['MERGED', 7]] as const) {
+test('dono_libera: solta o PR fechado ou mergeado, guarda o aberto, e com o gh fora do ar não decide; a tentativa volta a zero', async () => {
+  for (const [estado, pr] of [['CLOSED', undefined], ['OPEN', 7], ['MERGED', undefined]] as const) {
     const m = mundo();
     m.semear({ estado: 'CIRCUIT_BREAKER_TRIPPED', attempt: 3, pr: 7, head_sha: CABECA });
     m.gh.falha = true;

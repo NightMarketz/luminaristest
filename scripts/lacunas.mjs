@@ -38,6 +38,7 @@
 //   node scripts/lacunas.mjs set <id> --estado <estado> --destino "<sessão / PR / pergunta / motivo>" [--pr <n>]
 //        (mesmo estado e sem --classe: só regrava o destino; não zera o relógio de --paradas nem conta como despacho)
 //        (--estado em-pr exige --pr, ou um pr já gravado na lacuna) [--classe <classe>]
+//        (--estado aberta --sem-pr: correção nova; o PR antigo sai do campo `pr` e fica só no histórico)
 //        (fork respondido: `set <id> --estado aberta --classe <a que a resposta definiu> --destino "dono, <data>: <resposta>"`)
 //        (--estado em-sessao não marca mais a lacuna: é recusado sem posse própria. Quem abre sessão usa `tomar`; com a
 //        posse, `set <id> --estado em-sessao --destino "…" --sessao "<a mesma sessão>"` só regrava o destino)
@@ -58,7 +59,8 @@
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
 //        mergeado numa branch longa (integration/*) só resolve quando o merge chega à main: antes, sai em "branch longa";
 //        PR com mais de 300 arquivos lê a lista pela API de arquivos (o `gh pr diff` responde 406);
-//        com-dono que já teve PR de correção (em-pr no histórico com o mesmo pr) resolve quando ele mergeia na main;
+//        com-dono que já teve PR de correção (em-pr no histórico com o mesmo pr) resolve quando ele mergeia na main,
+//        salvo se ela foi ao dono depois do merge: aí espera a resposta dele;
 //        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
 //        continua contando)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno] [--rotina <rotina>]   (1ª linha: estados, paradas, dias desde o
@@ -117,7 +119,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes } from 'node:crypto';
 
-export const VERSAO = 18;
+export const VERSAO = 19;
 const EU = fileURLToPath(import.meta.url);
 
 // O limits.json que acompanha o script: no repositório, harness/limits.json; na cópia global, ao lado dela.
@@ -734,8 +736,12 @@ export function prDaLacuna(l, prs) {
 // `com-dono` que já teve PR de correção (L-20261202-162828-cc5b): a que foi ao dono pelo teto de tentativas leva o PR
 // aberto junto, e o merge dele a resolve. Conta só o PR que aparece no histórico num `em-pr` — o `pr` de nascença (o PR
 // onde o achado apareceu) não é a correção.
+// A que foi ao dono depois do merge (L-20261216-154216-8fb0: E2E vermelho, assinatura recusada) não entra: o PR que está
+// na main é o que não bastou, e quem decide é o dono. Regravar o destino não conta como nova ida ao dono.
 const comDonoComPrProprio = (l) => l.estado === 'com-dono' && !!l.pr
   && (l.historico ?? []).some((h) => h.estado === 'em-pr' && String(h.pr ?? '') === String(l.pr));
+const foiAoDonoDepoisDoMerge = (l, p) =>
+  Date.parse(l.historico.findLast((h) => h.estado === 'com-dono' && !h.semTransicao)?.em) > Date.parse(p.mergedAt);
 
 // PR mergeado só conta quando chegou à branch principal (L-20261204-002313-1471: o #1515 mergeou em integration/harness e
 // três lacunas viraram resolvidas com o código fora da main). Chegou: base = `principal` (lista sem `baseRefName`, de gh ou
@@ -751,6 +757,7 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), pr
     if (!p) continue;
     // com-dono (L-…-cc5b): só o merge na main a tira de lá; PR aberto, fechado ou numa branch longa não mexe nela
     if (l.estado === 'com-dono' && !(p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || chegouNaMain(n, p)))) continue;
+    if (l.estado === 'com-dono' && foiAoDonoDepoisDoMerge(l, p)) continue;
     const arq = arquivoDe(l.local);
     const porIntegracao = p.state === 'CLOSED' && integrados.has(n);
     const naMain = p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || !!chegouNaMain(n, p));
@@ -964,10 +971,11 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
 // `classe`: fork ou gate respondido pelo dono volta à fila com a classe que a resposta definiu (defeito, feature…).
 // `em-sessao` não se marca mais por aqui (M2): quem abre sessão usa `tomar`, que decide a corrida. O `set` só regrava
 // o destino de uma posse viva que é de quem chama (`sessao` = a sessão da posse). Sair do estado da posse a encerra.
-function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, dir = pasta(), agora = new Date()) {
+function mudarSemTrava(id, { estado, destino, pr, semPr, classe, sessao, destrava }, dir = pasta(), agora = new Date()) {
   if (!ESTADOS.includes(estado)) throw new Error(`estado inválido: ${estado} (use ${ESTADOS.join(' · ')})`);
   if (!destino || !String(destino).trim()) throw new Error('--destino é obrigatório (sessão, PR, pergunta ou motivo)');
   if (classe !== undefined && !CLASSES.includes(classe)) throw new Error(`classe inválida: ${classe} (use ${CLASSES.join(' · ')})`);
+  if (semPr && (estado !== 'aberta' || pr !== undefined)) throw new Error('--sem-pr só vale com --estado aberta e sem --pr');
   const l = ler(dir, id);
   if (estado === 'em-sessao') {
     const p = posseDe(l, dir, agora);
@@ -988,6 +996,7 @@ function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, di
     if (!/^\d+$/.test(n)) throw new Error(`--pr inválido: ${pr} (número do PR)`);
     l.pr = n;
   }
+  if (semPr) l.pr = '';
   if (estado === 'em-pr' && !l.pr) throw new Error('em-pr exige --pr <n>: sem o número a lacuna não se liga ao PR');
   // Mesmo estado e mesma classe: só regrava o destino (d68b). A entrada fica no histórico, mas não conta como transição.
   const semTransicao = estado === l.estado && classe === undefined;
@@ -1601,7 +1610,7 @@ function main() {
     recusarCopiaVelha(cmd);
     recusarCaixaMaisNova(pasta(), cmd);
     carimbar(pasta());
-    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
+    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, semPr: f.semPr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
     if (!f._[0]) {
       console.error(`uso: node scripts/lacunas.mjs ${cmd} <id>${cmd === 'tomar' ? ' --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]' : ''}`);

@@ -783,6 +783,7 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
 | `saida_lida` com PR aberto | `set <id> --estado em-pr --destino "PR #<n>" --pr <n>` |
 | `limite` (→ `CIRCUIT_BREAKER_TRIPPED`) e `NEEDS_HUMAN` | `set <id> --estado com-dono --destino "<motivo>"` |
 | `ambiguidade` (→ `BLOCKED_AMBIGUITY`) | `set <id> --estado com-dono --destino "fork: <pergunta>"` |
+| `dono_libera`, e `spec_entregue` depois de `BLOCKED_AMBIGUITY` | Só se a lacuna está `com-dono` (dono, 2026-12-16). Com PR aberto: `set <id> --estado em-pr --destino "PR #<n>, reaberta pelo dono: <frase>" --pr <n>`, e o próximo `tomar` é correção. Sem PR, ou com ele fechado sem merge: `set <id> --estado aberta --destino "reaberta pelo dono: <frase>" --sem-pr`. Com o PR já mergeado (dono, 2026-12-17): correção nova, `set <id> --estado aberta --destino "reaberta pelo dono, correção nova depois do PR #<n> mergeado: <frase>" --sem-pr`. Fechado ou mergeado, o PR sai da tarefa e da lacuna, e a tentativa nova publica outro. O `sincronizar` não resolve a `com-dono` que foi ao dono depois do merge: ela espera a resposta |
 | sessão terminou sem PR | `soltar <id>` |
 | `assinado` (→ `DONE`) | nenhuma: o `sincronizar` já marca `resolvida` pelo merge |
 | `dono_cancela` | `set <id> --estado descartada --destino "<frase>"` |

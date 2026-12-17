@@ -25,7 +25,7 @@ function nome(opcoes: Opcoes, opcao: Opcao): string {
   return valor;
 }
 
-interface Registro { no?: unknown; posse?: Record<'ferramenta' | 'rotina' | 'sessao' | 'modo' | 'desde' | 'ate', unknown> }
+interface Registro { no?: unknown; estado?: unknown; posse?: Record<'ferramenta' | 'rotina' | 'sessao' | 'modo' | 'desde' | 'ate', unknown> }
 
 function registro(amb: Ambiente, id: string): Registro {
   const texto = chamar(amb, ['show', id]);
@@ -71,8 +71,8 @@ const emUmaLinha = (texto: string): string => {
   return limpo.startsWith('--') ? `· ${limpo}` : limpo;
 };
 
-function marcar(amb: Ambiente, id: string, estado: 'em-pr' | 'com-dono' | 'descartada', destino: string, pr?: number): void {
-  chamar(amb, ['set', id, '--estado', estado, '--destino', emUmaLinha(destino), ...(pr === undefined ? [] : ['--pr', String(pr)])]);
+function marcar(amb: Ambiente, id: string, estado: 'aberta' | 'em-pr' | 'com-dono' | 'descartada', destino: string, pr?: number): void {
+  chamar(amb, ['set', id, '--estado', estado, '--destino', emUmaLinha(destino), ...(pr === undefined ? [] : ['--pr', String(pr)]), ...(estado === 'aberta' ? ['--sem-pr'] : [])]);
 }
 
 /** Tarefa com PR já publicado só volta a ter posse em modo correção. */
@@ -84,12 +84,27 @@ export function tomar({ amb, tarefa, opcoes }: Contexto): void {
   ]);
 }
 
+/**
+ * O dono respondeu (dono, 2026-12-16): a lacuna que esperava por ele volta como correção do PR aberto ou, sem PR, à fila.
+ * Com o PR já mergeado volta à fila como correção nova, e o número dele fica no destino (dono, 2026-12-17).
+ * À fila ela volta sem o PR antigo: com ele, o `sincronizar` a fecharia ou devolveria no meio da sessão nova.
+ * Fora de `com-dono`, alguém já mexeu nela, e fica como está.
+ */
+function reabrir({ amb, tarefa, opcoes }: Contexto, { fatos: { pr } }: Colhido): void {
+  if (registro(amb, tarefa.task_id).estado !== 'com-dono') return;
+  const novo = pr?.estado === 'MERGED' ? `, correção nova depois do PR #${pr.numero} mergeado` : '';
+  const porque = `reaberta pelo dono${novo}: ${opcoes.frase ?? 'BRIEF novo depois da ambiguidade'}`;
+  if (pr?.estado === 'OPEN') marcar(amb, tarefa.task_id, 'em-pr', `PR #${pr.numero}, ${porque}`, pr.numero);
+  else marcar(amb, tarefa.task_id, 'aberta', porque);
+}
+
 /** A tabela do §5: o que uma transição de lacuna faz na caixa. Evento fora da tabela não chama nada. */
 export function espelharNaCaixa(ctx: Contexto, para: Estado, colhido: Colhido, motivo: string): void {
   const { amb, tarefa, evento, opcoes } = ctx;
   if (tarefa.tipo !== 'lacuna') return;
   const id = tarefa.task_id;
   if (evento === 'despacho') return tomar(ctx);
+  if (evento === 'dono_libera' || (evento === 'spec_entregue' && tarefa.estado === 'BLOCKED_AMBIGUITY')) return reabrir(ctx, colhido);
   if (para === 'CANCELLED') return marcar(amb, id, 'descartada', opcoes.frase ?? motivo);
   if (para === 'CIRCUIT_BREAKER_TRIPPED') return marcar(amb, id, 'com-dono', motivo);
   if (para === 'BLOCKED_AMBIGUITY') return marcar(amb, id, 'com-dono', `fork: ${colhido.pergunta ?? motivo}`);
