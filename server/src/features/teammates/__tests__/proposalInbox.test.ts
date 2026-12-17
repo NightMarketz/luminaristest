@@ -51,6 +51,11 @@ function setup(rows: ActionProposal[], clock: () => Date = () => AGORA) {
       r.status = to;
       return true;
     }),
+    expireDue: jest.fn(async (now: Date) => {
+      const due = [...store.values()].filter((r) => r.status === 'PENDING' && r.expiresAt !== null && r.expiresAt < now);
+      for (const r of due) r.status = 'EXPIRED';
+      return due.length;
+    }),
     // tx de mentira com rollback: o que o callback mudou volta se ele lançar.
     runTransaction: jest.fn(async <T,>(fn: (tx: never) => Promise<T>) => {
       const snapshot = new Map([...store].map(([k, v]) => [k, { ...v }]));
@@ -187,5 +192,30 @@ describe('item 32 — confirmar despacha pelo kind; rejeitar; vencida → 409', 
     await expect(svc.confirm(outro, 'chat1')).rejects.toMatchObject({ statusCode: 404 });
     await expect(svc.reject(outro, 'chat1')).rejects.toMatchObject({ statusCode: 404 });
     expect(store.get('chat1')!.status).toBe('PENDING');
+  });
+});
+
+describe('item 33 — expireDue usa o relógio do serviço', () => {
+  it.each([
+    ['no instante exato do prazo', '2026-11-10T12:00:00.000Z', 0, 'PENDING'],
+    ['1 ms depois', '2026-11-10T12:00:00.001Z', 1, 'EXPIRED'],
+  ])('%s', async (_n, agora, n, status) => {
+    const { svc, store } = setup([doTeammate, doChat], () => new Date(agora));
+    expect(await svc.expireDue()).toBe(n);
+    expect([store.get('tm-p1')!.status, store.get('chat1')!.status]).toEqual([status, 'PENDING']);
+  });
+
+  it('o job vence entre a leitura e a troca de status do confirmar → 409, EXPIRED e nada executa', async () => {
+    const { svc, store, tables, repo } = setup([doTeammate]);
+    const lida = { ...store.get('tm-p1')! };
+    (repo.findOwned as jest.Mock).mockImplementationOnce(async () => {
+      await repo.expireDue(new Date('2026-11-10T12:00:00.001Z'));
+      return lida;
+    });
+    // O rollback de mentira desfaria também a escrita do job, que no banco é de outra conexão: aqui a tx só repassa.
+    (repo.runTransaction as jest.Mock).mockImplementationOnce((fn: (tx: never) => Promise<unknown>) => fn({ tx: true } as never));
+    await expect(svc.confirm(dono, 'tm-p1')).rejects.toMatchObject({ statusCode: 409, errorCode: PROPOSTA_NAO_PENDENTE });
+    expect(store.get('tm-p1')!.status).toBe('EXPIRED');
+    expect(tables.updateTableData).not.toHaveBeenCalled();
   });
 });

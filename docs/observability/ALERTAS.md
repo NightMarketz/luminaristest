@@ -52,6 +52,7 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-015` | `purge_deleted_records` | `job_failed` | `job.failed` (`error`) | `high` | Falha isolada em um `step` da purga LGPD de registros soft-deleted/expirados. | Identificar o `step` no payload, corrigir bloqueio de storage/banco e aguardar o próximo ciclo. | `false` |
 | `ALT-016` | `data_exchange_stale_sweep` | `job_failed` | `job.failed` (`error`) | `high` | Exceção na varredura periódica de jobs de exportação presos em `PROCESSING`. | Inspecionar `job.failed` da varredura e saúde do SQLite. | `false` |
 | `ALT-017` | `subledger_redrive` | `blocked_permanent` | Persistido em `reconcile_pendings` (`alertedAt`) | `high` | Pendência determinística permanente em cancelamento/estorno de subrazão (1 alerta por captura). | Consultar pendência por `sourceType`/`sourceId`/`reasonCode`, resolver bloqueio contábil e reconciliar. | `false` |
+| `ALT-018` | `proposal_expiry` | `job_failed` | `job.failed` (`error`) | `warning` | Exceção na passada que marca `EXPIRED` as propostas `PENDING` com prazo vencido. | Inspecionar `job.failed` da passada e saúde do SQLite. Proposta vencida não executa mesmo com o job parado (confirmar responde 409). | `false` |
 
 ---
 

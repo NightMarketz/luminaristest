@@ -15,6 +15,7 @@ export interface IProposalStore {
   listByStatus(userId: string, status: ProposalStatus): Promise<ActionProposal[]>;
   findOwned(userId: string, id: string, tx?: Prisma.TransactionClient): Promise<ActionProposal | null>;
   transition(id: string, from: ProposalStatus, to: ProposalStatus, tx?: Prisma.TransactionClient): Promise<boolean>;
+  expireDue(now: Date): Promise<number>;
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
 
@@ -152,6 +153,14 @@ export class ProposalInboxService {
     });
     if (expired) throw new ConflictError('A proposta expirou.', PROPOSTA_EXPIRADA);
     return { id, status: 'REJECTED' };
+  }
+
+  /**
+   * Item 33, passo do `ProposalExpiryScheduler` (job do sistema, todos os donos). Uma instrução só, condicional a
+   * `PENDING`: contra um confirmar ao mesmo tempo, quem troca o status primeiro vence e o outro não faz nada.
+   */
+  async expireDue(): Promise<number> {
+    return this.proposals.expireDue(this.clock());
   }
 
   private async pending(user: UserContext, id: string, tx: Prisma.TransactionClient): Promise<ActionProposal> {
