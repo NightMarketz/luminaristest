@@ -147,6 +147,8 @@ export function useChatInstance({
             .catch((err: unknown) => {
                 if (!isCurrent()) return;
                 log('❌ Erro ao inicializar:', err);
+                // Sem a conversa pedida não há conversa ativa: manter a anterior mandaria o texto para ela.
+                setChatInstanceId(null);
                 setErrorInstance(err instanceof Error ? err.message : 'Falha ao inicializar o chat.');
             })
             .finally(() => {
