@@ -4,7 +4,7 @@ import type { Ambiente } from './ambiente.ts';
 import { comTrava, listarEstados } from './armazem.ts';
 import { assinado, assinarRelease } from './assinatura.ts';
 import { lerTrilha, ultimaLinha } from './auditoria.ts';
-import { espelharNaCaixa, noDaTarefa, sessoesNaCaixa, tomar } from './caixa.ts';
+import { espelharNaCaixa, noDaTarefa, posseDaSessao, sessoesNaCaixa, tomar } from './caixa.ts';
 import { type Colhido, lerLimites, OPCOES, type Opcao, type Opcoes } from './contexto.ts';
 import { ErroDoMotor, guarda, infra, uso } from './erros.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
@@ -57,16 +57,21 @@ const doDia = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDa
  * lidas: pô-las na trilha regravaria o estado de uma tarefa cuja trava não é nossa. Os estados vêm antes da trilha, para
  * a linha que passa de um para a outra no meio da leitura não sumir da conta.
  *
+ * A própria sessão não conta contra o teto: se a caixa já mostra a lacuna na posse dela, tomada hoje, o `pulso` já a
+ * contou, e repetir o despacho cuja gravação falhou não abre outra (dono, chat, 2026-12-16).
+ *
  * A conta não é exata com despachos simultâneos: a trava é de cada tarefa, e duas tarefas podem contar antes de qualquer
  * uma gravar. As duas passam, e o dia fecha com sessões além do teto.
  */
-function sessoesHoje({ amb, opcoes }: Contexto): number {
+function sessoesHoje(ctx: Contexto): number {
+  const { amb, opcoes } = ctx;
   const hoje = doDia(amb.agora());
   const linhas = [...listarEstados(amb.raiz).flatMap((t) => t.linha_pendente ?? []), ...lerTrilha(amb.raiz)];
   const unicas = [...new Map(linhas.map((l) => [JSON.stringify(l), l])).values()];
   const deNo = unicas.filter((l) => l.evento === 'despacho' && !l.task_id?.startsWith('L-')
     && doDia(new Date(l.ts)) === hoje && campoDoComando(l, 'rotina') === opcoes.rotina).length;
-  return sessoesNaCaixa(amb, opcoes) + deNo;
+  const desde = posseDaSessao(ctx);
+  return sessoesNaCaixa(amb, opcoes) + deNo - (desde && doDia(desde) === hoje ? 1 : 0);
 }
 
 function ciDoPr({ amb, tarefa }: Contexto): 'verde' | 'nao_verde' {
@@ -127,7 +132,11 @@ const COLETORES: Partial<Record<Evento, Coletor>> = {
     // O escopo do diff ainda não é conferido aqui: é da fase D.
     return { fatos: { pr, ci: ciDoPr(ctx), revisorObrigatorio: revisorObrigatorio(ctx) }, muda: { head_sha: pr.head } };
   },
-  merge_observado: (ctx) => ({ fatos: { pr: prDe(ctx) } }),
+  // Sem comparar com o `head_sha` de antes: o merge já aconteceu. É a esta cabeça que o E2E se prende.
+  merge_observado: (ctx) => {
+    const pr = prDe(ctx);
+    return { fatos: { pr }, muda: pr && { head_sha: pr.head } };
+  },
   pr_fechado: (ctx) => ({ fatos: { pr: prDe(ctx), motivo: ctx.opcoes.motivo } }),
   e2e_falhou: ({ opcoes }) => ({ fatos: { motivo: opcoes.motivo } }),
   saida_lida: saidaLida,

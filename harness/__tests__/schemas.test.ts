@@ -70,7 +70,7 @@ contrato('OutputEnvelope', OutputEnvelope, saida, [
   ['BLOCKED_AMBIGUITY exige bloqueio', { codigo_declarado: 'BLOCKED_AMBIGUITY', bloqueio }, { codigo_declarado: 'BLOCKED_AMBIGUITY' }],
   ['bloqueio tem 2 opções ou mais', { bloqueio }, { bloqueio: { pergunta: 'qual?', opcoes: ['a'] } }],
   ['código declarado da lista', { codigo_declarado: 'GATE_FAILED' }, { codigo_declarado: 'FAIL' }],
-  ['papel é um role do InputEnvelope', { papel: 'revisor-independente' }, { papel: 'revisor' }],
+  ['papel é um role do InputEnvelope', { papel: 'testador-e2e' }, { papel: 'revisor' }],
   ['papel é obrigatório', { papel: 'implementador' }, { papel: undefined }],
   ['head_sha, se vier, é sha1', { head_sha: sha1 }, { head_sha: 'HEAD' }],
   ['resumo até 2000', { resumo: 'x'.repeat(2000) }, { resumo: 'x'.repeat(2001) }],

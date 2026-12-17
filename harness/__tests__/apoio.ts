@@ -18,6 +18,8 @@ import { escrever } from './pastas.ts';
 export const NO = 'DEMO';
 export const LACUNA = 'L-20261203-120000-abcd';
 export const CABECA = 'a'.repeat(40);
+/** Os campos do Output Envelope que provam o E2E da cabeça do PR. */
+export const E2E = { papel: 'testador-e2e', head_sha: CABECA, gates_locais: [{ nome: 'e2e', exit: 0 }] } satisfies Partial<OutputEnvelope>;
 export const DESPACHO = { rotina: 'maestro', sessao: 's1' };
 export const LIBERA = { frase: 'segue', sessao: 'dono' };
 
@@ -26,7 +28,7 @@ export function mundo(id: string = NO) {
     chamadas: [] as string[][], estado: 'OPEN', checks: ['pass', 'skipping'], arquivos: ['app/demo.ts'], falha: false,
   };
   const classe = { revisor: false as unknown, status: 0 };
-  const caixa = { chamadas: [] as string[], sessoesHoje: 0, recusa: undefined as undefined | { comando: string; status: number } };
+  const caixa = { chamadas: [] as string[], sessoesHoje: 0, posse: undefined as unknown, recusa: undefined as undefined | { comando: string; status: number } };
   const relogio = { agora: new Date('2026-12-03T15:00:00.000Z') };
   const amb = ambienteFalso({
     agora: () => relogio.agora,
@@ -43,7 +45,7 @@ export function mundo(id: string = NO) {
     caixa: (args) => {
       caixa.chamadas.push(args.join(' '));
       if (caixa.recusa?.comando === args[0]) return { status: caixa.recusa?.status ?? 1, stdout: '', stderr: 'RECUSA a caixa disse não' };
-      if (args[0] === 'show') return ok(JSON.stringify({ id: args[1], no: NO }));
+      if (args[0] === 'show') return ok(JSON.stringify({ id: args[1], no: NO, posse: caixa.posse }));
       return ok(args[0] === 'pulso' ? `SESSOES HOJE ${caixa.sessoesHoje}/8\n` : '');
     },
   });

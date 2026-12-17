@@ -15,9 +15,9 @@ import { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
 import type { OutputEnvelope } from '../schemas/output-envelope.ts';
 import { ambienteFalso, ok, tarefa } from './ambiente-falso.ts';
+import { CABECA, E2E } from './apoio.ts';
 import { escrever } from './pastas.ts';
 
-const CABECA = 'a'.repeat(40);
 const COLETORES: Partial<Record<Evento, (ctx: ContextoDaSaida) => Colhido>> = {
   saida_lida: saidaLida, ambiguidade, limite, revisao_pass: revisaoPass, e2e_ok: e2eOk,
 };
@@ -222,7 +222,7 @@ test('conteúdo trocado depois de consumido é percebido pelo sha256, em todo ev
     ['limite', { estado: 'BUILDING', attempt: 1 }, { codigo_declarado: 'NEEDS_HUMAN' }],
     ['ambiguidade', { estado: 'BUILDING', attempt: 1 }, { codigo_declarado: 'BLOCKED_AMBIGUITY', bloqueio }],
     ['revisao_pass', { estado: 'RED_TEAM', attempt: 1, pr: 7 }, { papel: 'revisor-independente', head_sha: CABECA }],
-    ['e2e_ok', { estado: 'E2E_LOCAL', attempt: 1, pr: 7 }, { gates_locais: [{ nome: 'e2e', exit: 0 }] }],
+    ['e2e_ok', { estado: 'E2E_LOCAL', attempt: 1, pr: 7, head_sha: CABECA }, E2E],
   ];
   for (const [evento, muda, campos] of casos) {
     const c = cenario(muda);
@@ -332,17 +332,22 @@ test('revisao_pass só vale com PASS do revisor no SHA de cabeça do PR', () => 
 });
 
 test('e2e_ok pede prova quando o diff tem runtime e grava nao_aplicavel quando não tem', () => {
-  const verde = { gates_locais: [{ nome: 'e2e', exit: 0 }] };
-  const c = cenario({ estado: 'E2E_LOCAL', attempt: 1, pr: 7 });
+  const c = cenario({ estado: 'E2E_LOCAL', attempt: 1, pr: 7, head_sha: CABECA });
   c.recusa(3, /superfície de runtime/, 'e2e_ok');
-  c.recusa(3, /e2e_falhou/, 'e2e_ok', c.envelope({ gates_locais: [{ nome: 'e2e', exit: 1 }] }));
-  c.recusa(3, /PRs diferentes/, 'e2e_ok', c.envelope({ ...verde, pr: 8 }));
-  c.aplicar('e2e_ok', c.envelope(verde));
+  c.recusa(3, /e2e_falhou/, 'e2e_ok', c.envelope({ ...E2E, gates_locais: [{ nome: 'e2e', exit: 1 }] }));
+  c.recusa(3, /PRs diferentes/, 'e2e_ok', c.envelope({ ...E2E, pr: 8 }));
+  for (const papel of ['implementador', 'revisor-independente'] as const) {
+    c.recusa(3, new RegExp(`só aceita o Output Envelope de testador-e2e; este declara ${papel}`), 'e2e_ok', c.envelope({ ...E2E, papel }));
+  }
+  c.recusa(3, /última versão do PR: o envelope traz b{40}, a tarefa tem a{40}/, 'e2e_ok', c.envelope({ ...E2E, head_sha: 'b'.repeat(40) }));
+  c.recusa(3, /última versão do PR: o envelope traz nenhum head_sha/, 'e2e_ok', c.envelope({ ...E2E, head_sha: undefined }));
+  c.aplicar('e2e_ok', c.envelope(E2E));
   assert.match(c.trilha().at(-1)?.comando ?? '', /"e2e":"verde"/);
 
   const d = cenario({ estado: 'E2E_LOCAL', attempt: 1, pr: 7 });
   d.github.arquivos = ['docs/a.md', 'harness/cli.ts'];
-  d.recusa(3, /só aceita Output Envelope SUCCESS; este declara GATE_FAILED/, 'e2e_ok', d.envelope({ codigo_declarado: 'GATE_FAILED' }));
+  d.recusa(3, /só aceita Output Envelope SUCCESS; este declara GATE_FAILED/, 'e2e_ok', d.envelope({ ...E2E, codigo_declarado: 'GATE_FAILED' }));
+  d.recusa(3, /a tarefa tem nenhum/, 'e2e_ok', d.envelope({ ...E2E, head_sha: undefined }));
   d.github.arquivos = [];
   d.recusa(3, /superfície de runtime/, 'e2e_ok'); // diff que não se lê conta como runtime
   Object.assign(d.github, { arquivos: ['server/src/app.ts'], renomeado: 'docs/app.ts' });

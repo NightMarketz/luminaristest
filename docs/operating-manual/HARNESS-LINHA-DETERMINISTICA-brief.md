@@ -650,7 +650,8 @@ export const InputEnvelope = z.object({
   spec_id: z.string(),                         // caminho do BRIEF
   spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
   role: z.enum(['planejador', 'implementador', 'revisor-independente', 'classificador', 'gardening',
-    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor']),
+    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor',
+    'testador-e2e']),
   model: z.string(),
   attempt: z.number().int().min(1),
   max_attempts: z.number().int().min(1),       // = limits.despachos_max
@@ -665,6 +666,16 @@ export const InputEnvelope = z.object({
 ```
 
 ### 4.4 `OutputEnvelope` (C3, F-HAR-5)
+
+Prova do `e2e_ok` (dono, chat, 2026-12-16):
+
+- **"Papel próprio".** O envelope do E2E declara `papel: testador-e2e`; o de outro papel, inclusive o do implementador,
+  é recusado com saída 3. O papel é declarado por quem escreve o envelope: barra engano, não fraude.
+- **"A última versão do PR".** O `head_sha` do envelope é obrigatório e igual à cabeça do PR (`headRefOid`) que o
+  `merge_observado` já lê e grava na tarefa; o `e2e_ok` não lê o GitHub para isso.
+  - Limite: não é o commit do merge. O que foi testado pode diferir do que entrou na `main`, por exemplo quando a base
+    andou depois do último push do PR.
+- Diff sem superfície de runtime segue valendo `nao_aplicavel`, sem envelope.
 
 ```ts
 export const OutputEnvelope = z.object({
