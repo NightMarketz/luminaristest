@@ -58,6 +58,8 @@ export interface BankSettlementItemView {
   /** Em PENDING, só o aviso G7 (cobrança em estado terminal no scan) escreve aqui. */
   reason: string | null;
   failedStep: 'SETTLE' | 'CHARGE' | 'FEE' | 'MATCH' | null;
+  /** RETENCOES-FONTE item 26: imposto que o cliente reteve, informado no confirm; null = baixa sem retenção. */
+  withholdings: NonNullable<ConfirmBankSettlementInput['withholdings']> | null;
   confirmedAt: string | null;
 }
 

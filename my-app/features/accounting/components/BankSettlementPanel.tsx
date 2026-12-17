@@ -17,6 +17,8 @@ import { useAccountingT } from '../lib/useAccountingT';
 import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { Field, inputClass } from './SpedGenerationPanel';
+import { buildWithholdings, type WithholdingRow } from '../lib/sufferedWithholding';
+import { SufferedWithholdingFields } from './SufferedWithholdingFields';
 import { ProviderFeeAccountSection } from './ProviderFeeAccountSection';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
@@ -321,18 +323,27 @@ function ActionModal({
   const { t } = useAccountingT();
   const [method, setMethod] = useState<BankSettlementMethod>(methods.includes('Pix') ? 'Pix' : methods[0]);
   const [reason, setReason] = useState('');
+  const [rows, setRows] = useState<WithholdingRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { item, type } = action;
   const isReject = type === 'reject';
   const check = feeCheck(item);
-  const valid = isReject ? reason.trim().length >= 1 && reason.trim().length <= 500 : true;
+  // RETENCOES-FONTE item 26: linha (+ tarifa) menor que o saldo do cliente; a falta pode ser imposto retido.
+  const openCents = item.title?.openCents ?? 0;
+  const grossCents = Math.abs(item.line.amountCents) + item.feeCents;
+  const canWithhold = type === 'confirm' && item.titleType === 'RECEIVABLE' && openCents > grossCents;
+  const withheld = buildWithholdings(rows, openCents);
+  const [firstTax, ...otherTaxes] = withheld.withholdings;
+  const missingCents = withheld.cashCents - grossCents;
+  const withheldOk = rows.length === 0 || (!withheld.error && missingCents === 0);
+  const valid = isReject ? reason.trim().length >= 1 && reason.trim().length <= 500 : withheldOk;
 
   async function submit() {
     setBusy(true);
     setError(null);
     try {
-      if (type === 'confirm') await bankSettlementService.confirm(item.id, { unitId, method });
+      if (type === 'confirm') await bankSettlementService.confirm(item.id, { unitId, method, ...(firstTax ? { withholdings: [firstTax, ...otherTaxes] } : {}) });
       else if (type === 'retry') await bankSettlementService.retry(item.id, { unitId, method });
       else await bankSettlementService.reject(item.id, { unitId, reason: reason.trim() });
       onDone(!isReject);
@@ -388,6 +399,25 @@ function ActionModal({
             </select>
             <span className="text-neutral-500">{t('bankSettlement.methodHint', 'O método tem de resolver para a conta deste extrato.')}</span>
           </Field>
+        )}
+        {canWithhold && (
+          <div className="space-y-2">
+            <p className="text-xs text-neutral-400">
+              {t('bankSettlement.withholding.hint', 'Entrou {{missing}} a menos que o saldo da conta. Se o cliente reteve imposto, informe aqui; sem isso, a baixa é parcial.', {
+                missing: formatCents(openCents - grossCents),
+              })}
+            </p>
+            <SufferedWithholdingFields rows={rows} onChange={setRows} totalCents={withheld.totalCents} cashCents={withheld.cashCents} />
+            {!withheldOk && (
+              <p className="text-xs text-amber-300" data-testid="withholding-check">
+                {withheld.error === 'withholdingIncomplete'
+                  ? t('contasAReceber.error.withholdingIncomplete', 'Informe o valor e o número do comprovante de cada imposto retido.')
+                  : t('bankSettlement.withholding.mismatch', 'A soma dos impostos precisa ser {{missing}}, a diferença entre a conta e o banco.', {
+                      missing: formatCents(openCents - grossCents),
+                    })}
+              </p>
+            )}
+          </div>
         )}
         {error && (
           <div role="alert" className="space-y-1 rounded-xl border border-red-900/50 bg-red-950/30 px-3 py-2 text-xs text-red-300">

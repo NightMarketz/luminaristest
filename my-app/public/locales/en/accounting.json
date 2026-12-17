@@ -2094,6 +2094,10 @@
         "load": "Error loading the fee account.",
         "save": "Could not save the fee account."
       }
+    },
+    "withholding": {
+      "hint": "The bank received {{missing}} less than the open balance. If the customer withheld tax, enter it here; otherwise the settlement is partial.",
+      "mismatch": "The withheld taxes must add up to {{missing}}, the difference between the invoice and the bank."
     }
   },
   "fixedAssets": {

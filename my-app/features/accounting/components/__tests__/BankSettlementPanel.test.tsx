@@ -31,7 +31,7 @@ const item = (status: BankSettlementStatus, o: Partial<BankSettlementItemView> =
   id: `b-${status}`, origin: 'STATEMENT_LINE', status, titleType: 'PAYABLE', titleId: 't1', proposedCents: 10000, chargeCents: 0, feeCents: 0,
   line: { id: 'l1', date: '2025-03-10', amountCents: -10000, description: 'PIX FORNECEDOR', externalRef: null },
   title: { openCents: 10000, dueDate: '2025-03-10', counterpartyName: 'Fornecedor A', status: 'OPEN' },
-  settlementId: null, chargeEntryId: null, feeEntryId: null, reason: null, failedStep: null, confirmedAt: null, ...o,
+  settlementId: null, chargeEntryId: null, feeEntryId: null, reason: null, failedStep: null, confirmedAt: null, withholdings: null, ...o,
 });
 /** Item do extrato `mp_release`: líquido 9700, retido 300, título aberto 10000 (BRIEF #616 item 2). */
 const feeItem = (status: BankSettlementStatus = 'PENDING', o: Partial<BankSettlementItemView> = {}) => item(status, {
@@ -244,6 +244,39 @@ describe('BankSettlementPanel', () => {
     const section = await screen.findByTestId('provider-fee-account-section');
     expect(await within(section).findByText('falha de rede')).toBeTruthy();
     expect(within(section).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  });
+
+  it('item 26: a falta do cliente vira imposto retido; só confirma quando a soma fecha', async () => {
+    const curto = item('PENDING', { titleType: 'RECEIVABLE', proposedCents: 9850, line: { id: 'l3', date: '2026-12-15', amountCents: 9850, description: 'PIX CLIENTE', externalRef: null } });
+    vi.mocked(bankSettlementService.list).mockResolvedValue({ items: [curto], total: 1, page: 1, limit: 20 });
+    vi.mocked(bankSettlementService.confirm).mockResolvedValue(curto);
+    render(<BankSettlementPanel unitId="u1" glAccountId="g1" />);
+    const dlg = await confirmIn('b-PENDING');
+    const ok = within(dlg).getByRole('button', { name: 'Confirmar' });
+    expect(ok).not.toBeDisabled(); // sem retenção segue a baixa parcial de sempre
+    fireEvent.click(within(dlg).getByRole('button', { name: /O cliente reteve imposto/ }));
+    expect(within(dlg).getByTestId('withholding-check')).toHaveTextContent('Informe o valor');
+    fireEvent.change(within(dlg).getByLabelText('Nº do comprovante'), { target: { value: 'COMP-1' } });
+    fireEvent.change(within(dlg).getByLabelText('Valor retido (R$)'), { target: { value: '1,00' } });
+    expect(within(dlg).getByTestId('withholding-check')).toHaveTextContent('A soma dos impostos precisa ser');
+    expect(ok).toBeDisabled();
+    fireEvent.change(within(dlg).getByLabelText('Valor retido (R$)'), { target: { value: '1,50' } });
+    expect(ok).not.toBeDisabled();
+    fireEvent.click(ok);
+    await waitFor(() => expect(bankSettlementService.confirm).toHaveBeenCalledWith('b-PENDING', {
+      unitId: 'u1', method: 'Pix', withholdings: [{ tributo: 'IRRF', amountCents: 150, documento: 'COMP-1' }],
+    }));
+  });
+
+  it('item 26: sem falta, ou em título a pagar, a tela não oferece retenção', async () => {
+    const cheio = item('PENDING', { id: 'cheio', titleType: 'RECEIVABLE', line: { id: 'l4', date: '2026-12-15', amountCents: 10000, description: 'PIX', externalRef: null } });
+    const pagar = item('PENDING', { id: 'pagar', line: { id: 'l5', date: '2026-12-15', amountCents: -9850, description: 'PIX', externalRef: null } });
+    vi.mocked(bankSettlementService.list).mockResolvedValue({ items: [cheio, pagar], total: 2, page: 1, limit: 20 });
+    for (const id of ['cheio', 'pagar']) {
+      render(<BankSettlementPanel unitId="u1" glAccountId="g1" />);
+      expect(within(await confirmIn(id)).queryByRole('button', { name: /O cliente reteve imposto/ })).toBeNull();
+      cleanup();
+    }
   });
 
   it('403 na lista: só o aviso', async () => {

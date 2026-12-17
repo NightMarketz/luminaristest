@@ -2094,6 +2094,10 @@
         "load": "Erro ao carregar a conta da tarifa.",
         "save": "Não foi possível salvar a conta da tarifa."
       }
+    },
+    "withholding": {
+      "hint": "Entrou {{missing}} a menos que o saldo da conta. Se o cliente reteve imposto, informe aqui; sem isso, a baixa é parcial.",
+      "mismatch": "A soma dos impostos precisa ser {{missing}}, a diferença entre a conta e o banco."
     }
   },
   "fixedAssets": {
