@@ -16,7 +16,7 @@ import {
   UpdateLalurEntrySchema,
   UpdateLalurParteBAccountSchema,
   UpdateLalurParteBMovementSchema,
-} from '../features/accounting/dtos/LalurDto';
+} from '../features/accounting/paises/br/dtos/LalurDto';
 
 /**
  * e-Lalur / e-Lacs HTTP edge (BE-INCR-SPED-ECF-FASE3B item 11, Fork 4→b). Thin controllers: auth →

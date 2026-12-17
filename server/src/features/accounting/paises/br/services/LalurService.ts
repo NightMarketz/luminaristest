@@ -37,7 +37,7 @@ import {
   type LalurQuarter,
   type LalurTributo,
 } from '../../../models/Lalur.model';
-import { refineLalurLine, refineLalurMovement } from '../../../dtos/LalurDto';
+import { refineLalurLine, refineLalurMovement } from '../dtos/LalurDto';
 import type {
   ArchiveLalurInput,
   CreateLalurEntryInput,
@@ -52,7 +52,7 @@ import type {
   UpdateLalurEntryInput,
   UpdateLalurParteBAccountInput,
   UpdateLalurParteBMovementInput,
-} from '../../../dtos/LalurDto';
+} from '../dtos/LalurDto';
 import type { ILalurRepository, LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../../../repositories/ILalurRepository';
 import type { IAccountRepository } from '../../../repositories/IAccountRepository';
 import type { ICompanyFiscalProfileRepository } from '../../../repositories/ICompanyFiscalProfileRepository';
@@ -75,7 +75,7 @@ import {
   type QuarterBalance,
 } from './lalurParteBBalances';
 import { z } from 'zod';
-import { BLOCO_F_CODIGOS, BLOCO_F_CONTAS, blocoFMoves, type BlocoFCodigo, type BlocoFConta } from '../../../models/lalurBlocoF';
+import { BLOCO_F_CODIGOS, BLOCO_F_CONTAS, blocoFMoves, type BlocoFCodigo, type BlocoFConta } from '../models/lalurBlocoF';
 import type { FixedAssetParteBRow, IFixedAssetReader } from './IFixedAssetReader';
 
 /** O que o serviço lê do razão para derivar o PF/BC (D-P3.3) — só `incomeStatement`. */

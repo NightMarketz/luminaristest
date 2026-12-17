@@ -9953,7 +9953,7 @@
       "additionalProperties": false
     }
   },
-  "LalurDto.ts": {
+  "paises/br/LalurDto.ts": {
     "LalurProcessoSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
