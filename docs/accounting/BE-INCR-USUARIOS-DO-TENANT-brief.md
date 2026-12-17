@@ -7,6 +7,18 @@
   escrito sobre as ratificações (§9). Respostas literais em
   [`D-2026-12-12-USUARIOS-DO-TENANT`](../plano/decisoes/D-2026-12-12-USUARIOS-DO-TENANT.md).
 - **Data:** 2026-12-12 · **Código medido em:** `main` `a7df85c30` · **Sessão:** `sessao-planejamento`, papel `planejador`
+- **Medido de novo em:** `main` `ffedd30aa` (17/12/2026), só leitura. Nenhum fork nem desenho muda:
+  - migração da UT-1.1 com data depois de `20261221120000` (a do #1677, que vem antes);
+  - regras de fronteira do #1569 (`.dependency-cruiser.cjs`: entre features só por `public/`; `public/*.types.ts` só com
+    tipos, enums e constantes; `public/` sem repositório; policy, model e DTO sem importar porta executável de `public/`).
+    O desenho de `tenantAccess/public/` e a chamada da função pura de acesso pela `DynamicTablePolicy` (UT-4.1) se
+    resolvem na fatia;
+  - `routes/index.ts` tem 45 famílias (eram 43; novas `/proposals` e `/scheduling`): o inventário da UT-1.2 as classifica;
+  - caminhos novos: `accounting/scope/**` virou `accounting/models/AccountingScope.ts`,
+    `accounting/models/resolveAccountingScopeInternal.ts`, `accounting/public/accountingScope.ts`,
+    `accounting/public/accountingScope.types.ts`, `accounting/public/resolveAccountingScopeInternal.ts` e
+    `accounting/services/AccountingScopeResolver.ts`; `accounting/audit/auditCanonical.ts` virou
+    `accounting/domain/audit/auditCanonical.ts`. O `write_set` do nó já usa os novos; o texto abaixo cita os antigos.
 - **Estado:** forks ratificados (12/12/2026); sem código. **`executa` de UT-1 a UT-5 e da PR-PERM-NFCE
   dado pelo dono em 17/12/2026**, sem merge nem deploy
   ([`D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA`](../plano/decisoes/D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA.md)). A UT-1.1 espera a vez da migração
@@ -22,7 +34,8 @@
   autorização cobre este BRIEF, o PRE-ADR e a nota (só docs). Forks ratificados em 12/12/2026.
 - **Executa:** dono, chat, 17/12/2026 (~17:46), relatado pelo Maestro: "1 a 3 e 5 como recomendado; 4: o pacote inteiro de usuários e
   permissões". O item 4 perguntava o alcance do `executa`: vale UT-1 a UT-5 e a PR-PERM-NFCE (§5). Não autoriza merge nem
-  deploy.
+  deploy. O `FE-INCR-NFCE-brief.md` (emenda fora da `main`, §14) registra um ok de 16/12/2026 para o mesmo alcance:
+  "autorizo criar login de funcionario". Os dois ficam citados.
 - **Insumos:** PRE-ADR acima (fatos U1..U18); `PRE-ADR-ACCOUNTANT-GOVERNANCE.md` (precedente `AccountantAssignment`);
   `ADR-INCR-APPROVAL-maker-checker.md` (SoD dinâmica); BRIEF de MODULOS-DE-PARCEIROS (`docs/accounting/modulos-de-parceiros/e7.md`, #1597: item 63;
   `00-base.md`, #1592: §F-MP-24; o #1583 original foi fechado sem merge em 13/12);

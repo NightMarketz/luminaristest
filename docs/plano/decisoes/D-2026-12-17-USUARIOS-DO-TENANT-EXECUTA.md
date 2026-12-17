@@ -22,6 +22,9 @@ Completa a [[D-2026-12-12-USUARIOS-DO-TENANT]], que ratificou os forks F-UT-1..1
 
 O item 4 perguntava o alcance do `executa` deste nó. Os itens 1 a 3 e 5 são de outros assuntos e não entram nesta nota.
 
+A emenda do `FE-INCR-NFCE-brief.md` (fora da `main`, §14) registra um ok de 16/12/2026 para UT-1 a UT-5 e a PR-PERM-NFCE:
+"autorizo criar login de funcionario". Esta nota registra a frase de 17/12 e cita a de 16/12, sem escolher entre as duas.
+
 ## Alcance
 
 | Coberto | Não coberto |
