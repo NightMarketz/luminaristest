@@ -7,7 +7,7 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint pages components lib",
     "lint:gate": "eslint . --config eslint.gate.config.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
