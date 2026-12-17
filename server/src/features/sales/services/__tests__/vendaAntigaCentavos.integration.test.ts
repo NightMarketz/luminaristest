@@ -27,6 +27,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { runAccountingSyncReconcile } from '@/jobs/accountingSyncReconcile.job';
+import type { UserContext } from '@/types/UserContext';
 import { ApplicationFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 
@@ -52,14 +53,15 @@ async function vendaFinalizada(): Promise<string> {
   return id;
 }
 const total = async (id: string) => ((await prisma.dynamicTableData.findUniqueOrThrow({ where: { id } })).data as Record<string, unknown>).totalAmount;
-const pagar = (id: string) => ApplicationFactory.getInstance().getRegisterPaymentService().registerPayment({ userId: user.id }, { tableId: tables.sales, saleId: id, paymentMethod: 'Pix' } as never);
-const devolver = (id: string) => ApplicationFactory.getInstance().getSalesCancellationService().return_({ userId: user.id }, { tableId: tables.sales, saleId: id, reason: 'teste' } as never);
-const cancelar = (id: string) => ApplicationFactory.getInstance().getSalesCancellationService().cancel({ userId: user.id }, { tableId: tables.sales, saleId: id, reason: 'teste' } as never);
+const ctx = () => ({ userId: user.id, id: user.id, username: user.username }) as UserContext;
+const pagar = (id: string) => ApplicationFactory.getInstance().getRegisterPaymentService().registerPayment(ctx(), { tableId: tables.sales, saleId: id, paymentMethod: 'Pix' });
+const devolver = (id: string) => ApplicationFactory.getInstance().getSalesCancellationService().return_(ctx(), { tableId: tables.sales, saleId: id, reason: 'teste' });
+const cancelar = (id: string) => ApplicationFactory.getInstance().getSalesCancellationService().cancel(ctx(), { tableId: tables.sales, saleId: id, reason: 'teste' });
 
 async function razao(id: string) {
   const es = await prisma.journalEntry.findMany({ where: { userId: user.id }, include: { postings: { include: { account: true } } }, orderBy: { createdAt: 'asc' } });
   const ids = new Set(es.filter((e) => e.sourceId === id).map((e) => e.id));
-  const meus = es.filter((e) => e.sourceId === id || (e.reversalOfId && ids.has(e.reversalOfId)) || (!!e.sourceId && ids.has(e.sourceId)));
+  const meus = es.filter((e) => e.sourceId === id || (!!e.sourceId && ids.has(e.sourceId)));
   const aReceber = meus.flatMap((e) => e.postings).filter((p) => p.account.code === '1.1.2.01').reduce((t, p) => t + Number(p.debitCents) - Number(p.creditCents), 0);
   return { lancamentos: meus.map((e) => [e.sourceType, e.postings.reduce((t, p) => t + Number(p.debitCents), 0)]), aReceber };
 }
