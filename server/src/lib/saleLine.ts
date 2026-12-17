@@ -8,7 +8,7 @@
  * - Quantidade da linha para as guardas: `quantity` (1 se a coluna não existe — preset só-serviços). As pontes contábeis
  *   seguem `quantity × unitPrice` cru (contrato do X14/REVENUE-SPLIT), e o subtotal do SalesPlugin também, desde o VP-1b
  *   (D-2026-11-04-VENDA-QUANTIDADE-SERVICO-E-PV-A; antes contava serviço como 1, divergência do review do #913).
- * - Fronteira reais → centavos: o arredondamento é do `lib/decimalMoney` (hoje `Math.round(reais × 100)`; CENTAVOS-EXATOS); ausente ⇒ 0, lixo/NaN/Infinity e acima de `MAX_CENTS` ⇒
+ * - Fronteira reais → centavos: o arredondamento é do `lib/decimalMoney` (meio-para-cima decimal; CENTAVOS-EXATOS); ausente ⇒ 0, lixo/NaN/Infinity e acima de `MAX_CENTS` ⇒
  *   `ValidationError` (SOT F-11.1, Q-07 = a, dono, questionário 2026-11-10).
  */
 

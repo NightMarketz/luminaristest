@@ -2,7 +2,8 @@
  * Onda 2.3 (auditoria fiscal/contábil de 24/11/2026) — float residual em reais → centavos, SEM MOCK: venda de
  * quantidade × preço que quebra em float, pelas pontes reais (finalização, liquidação, cancelamento), repositórios reais e
  * SQLite. A prova é a PARIDADE: o subrazão fiscal (`ReceitaFiscalLinha`) fecha com o razão (`tieOut`), o recebimento
- * grava o mesmo valor que o razão lançou, e o estorno fecha de novo.
+ * grava o mesmo valor que o razão lançou, e o estorno fecha de novo. Desde o CENTAVOS-EXATOS PR-3, o sub-centavo (1,005;
+ * 0,285) entra meio-para-cima nos dois lados e o ciclo de vida da venda não deixa centavo solto.
  */
 import prisma from '@/lib/prisma';
 import request from 'supertest';
@@ -14,6 +15,7 @@ import { maybeSyncSaleFinalized } from '@/features/accounting/services/bridges/S
 import { maybeSyncSaleSettled } from '@/features/accounting/services/bridges/SaleSettlementBridge';
 import { maybeReverseSale } from '@/features/accounting/services/bridges/SaleReversalBridge';
 import { scopeToday } from '@/features/accounting/models/dates';
+import { A_RECEBER_CODE } from '@/features/accounting/fixtures/ChartOfAccountsFixture';
 
 const app = makeApp();
 let user: { id: string; username: string };
@@ -51,6 +53,24 @@ async function cancelar(saleId: string) {
   const data = { ...(atual.data as Record<string, unknown>), status: 'Cancelled' };
   await prisma.dynamicTableData.update({ where: { id: saleId }, data: { data: data as never } });
   await maybeReverseSale({ userId: user.id }, tables.sales, { id: saleId, data });
+}
+/** Devolução pela ponte real, depois da liquidação: a mesma linha da venda vira `Returned`. */
+async function devolver(saleId: string, diaDevolucao: string) {
+  const atual = await prisma.dynamicTableData.findUniqueOrThrow({ where: { id: saleId } });
+  const data = { ...(atual.data as Record<string, unknown>), status: 'Returned', returnedAt: `${diaDevolucao}T15:00:00.000Z` };
+  await prisma.dynamicTableData.update({ where: { id: saleId }, data: { data: data as never } });
+  await maybeReverseSale({ userId: user.id }, tables.sales, { id: saleId, data });
+}
+/** Débito − crédito por conta, só dos lançamentos desta venda (um por `sourceType`). */
+async function saldos(saleId: string, sourceTypes: string[]) {
+  const r: Record<string, number> = {};
+  for (const st of sourceTypes) {
+    const e = await f().getPostingService().findEntryBySource(scope(), st, saleId);
+    expect([st, e === null]).toEqual([st, false]);
+    const legs = await prisma.posting.findMany({ where: { entryId: e!.id }, include: { account: true } });
+    for (const l of legs) r[l.account.code] = (r[l.account.code] ?? 0) + Number(l.debitCents) - Number(l.creditCents);
+  }
+  return r;
 }
 const linhas = async (saleId: string, tipo = 'VENDA') =>
   (await prisma.receitaFiscalLinha.findMany({ where: { saleId, tipo }, orderBy: { itemRef: 'asc' } })).map((l) => Number(l.receitaCents));
@@ -121,10 +141,53 @@ describe('subrazão × razão com quantidade × preço que quebra em float', () 
   });
 });
 
+describe('CENTAVOS-EXATOS PR-3 — venda sub-centavo: paridade e ciclo de vida', () => {
+  it.each([
+    [1.005, 101],
+    [0.285, 29],
+  ])('total %p: o razão (3.1) e o subrazão gravam %p centavos e o tie-out fecha', async (total, esperado) => {
+    const v = await venda('2026-11-14', total, [{ quantity: 1, unitPrice: total }]);
+    expect(await saldos(v.id, ['sale.finalized'])).toEqual({ [A_RECEBER_CODE]: esperado, '3.1': -esperado });
+    expect(await linhas(v.id)).toEqual([esperado]);
+    expect((await tieOut('2026-11')).ok).toBe(true);
+  });
+
+  it.each([
+    [1.005, 101],
+    [0.285, 29],
+  ])('total %p: vendida → devolvida sem pagamento fecha o A Receber em zero e 3.1 − 3.2 em zero (%p centavos)', async (total, esperado) => {
+    const v = await venda('2026-11-16', total, [{ quantity: 1, unitPrice: total }]);
+    await devolver(v.id, '2026-11-18');
+    expect(await saldos(v.id, ['sale.finalized', 'sale.returned'])).toEqual({ [A_RECEBER_CODE]: 0, '3.1': -esperado, '3.2': esperado });
+    expect(await linhas(v.id, 'DEVOLUCAO')).toEqual([-esperado]);
+    expect((await tieOut('2026-11')).ok).toBe(true);
+  });
+
+  // Venda PAGA e devolvida: o A Receber zera na liquidação e fica credor pelo valor a reembolsar depois da devolução
+  // (D2-Q5: D 3.2 / C 1.1.2; a saída de caixa do reembolso não é modelada). A prova é que o credor é EXATAMENTE o recebido.
+  it.each([
+    [1.005, 101],
+    [0.285, 29],
+  ])('total %p: vendida → liquidada zera o A Receber; devolvida deixa a reembolsar exatamente o recebido (%p centavos), 3.1 − 3.2 em zero', async (total, esperado) => {
+    const v = await venda('2026-11-16', total, [{ quantity: 1, unitPrice: total }]);
+    await pagar(v, 'Pix', '2026-11-17');
+    const pago = await saldos(v.id, ['sale.finalized', 'sale.settled']);
+    expect(pago[A_RECEBER_CODE]).toBe(0);
+    await devolver(v.id, '2026-11-18');
+    const { [A_RECEBER_CODE]: aReceber, '3.1': receita, '3.2': devolucao, ...caixa } = await saldos(v.id, ['sale.finalized', 'sale.settled', 'sale.returned']);
+    expect([receita, devolucao]).toEqual([-esperado, esperado]);
+    expect(Object.values(caixa)).toEqual([esperado]);
+    expect(aReceber).toBe(-esperado);
+    expect(await linhas(v.id, 'DEVOLUCAO')).toEqual([-esperado]);
+    expect((await tieOut('2026-11')).ok).toBe(true);
+  });
+});
+
 describe('recebimento da venda com total em float', () => {
   it.each([
     [0.1 + 0.2, 30n],
-    [1.005, 100n],
+    [1.005, 101n],
+    [0.285, 29n],
     [86.66, 8666n],
   ])('total %p ⇒ recebimento de %p centavos, o mesmo que o razão lançou na liquidação', async (total, esperado) => {
     const v = await venda('2026-11-12', total, [{ quantity: 1, unitPrice: total }]);
