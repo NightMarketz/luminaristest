@@ -761,7 +761,9 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
           {/* Contextual note */}
           {isReceive && (
             <p className="text-neutral-400">
-              {t('contasAReceber.actionModal.receiveNote', 'Será lançado D Banco / C Clientes pelo saldo integral. Recebimento parcial não é suportado.')}
+              {received.totalCents > 0
+                ? t('contasAReceber.actionModal.receiveNoteWithheld', 'Será lançado D Banco pelo valor líquido e D Retenções a conciliar pelo imposto retido / C Clientes pelo saldo integral. Recebimento parcial não é suportado.')
+                : t('contasAReceber.actionModal.receiveNote', 'Será lançado D Banco / C Clientes pelo saldo integral. Recebimento parcial não é suportado.')}
             </p>
           )}
           {action?.type === 'cancelReceivable' && (

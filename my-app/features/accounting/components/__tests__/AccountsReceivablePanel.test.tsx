@@ -527,4 +527,40 @@ describe('AccountsReceivablePanel — imposto retido pelo cliente (RETENCOES-FON
     confirmar();
     expect(await screen.findByText(/no Perfil fiscal antes de registrar/)).toBeInTheDocument();
   });
+
+  it('a nota do lançamento só diz banco pelo saldo integral enquanto não há imposto retido (L-20261217-202518-271f)', async () => {
+    await abrir();
+    expect(screen.getByText(/D Banco \/ C Clientes pelo saldo integral/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    expect(screen.getByText(/D Banco pelo valor líquido e D Retenções a conciliar pelo imposto retido/)).toBeInTheDocument();
+    expect(screen.queryByText(/D Banco \/ C Clientes pelo saldo integral/)).not.toBeInTheDocument();
+  });
+
+  it('recusa por retenção fora de vigência pede para conferir a data, sem mostrar o código (L-20261217-202519-d7a3)', async () => {
+    vi.mocked(accountsReceivableService.registerReceipt).mockRejectedValue({ error: 'RETENCAO_SEM_PARAMETRO_VIGENTE: x', code: 'RETENCAO_SEM_PARAMETRO_VIGENTE', status: 400 });
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    fireEvent.change(screen.getByLabelText('Nº do comprovante'), { target: { value: 'NF-1' } });
+    confirmar();
+    expect(await screen.findByText(/não tem retenção em vigor na data do recebimento/)).toBeInTheDocument();
+    expect(screen.queryByText(/RETENCAO_SEM_PARAMETRO_VIGENTE/)).not.toBeInTheDocument();
+  });
+
+  it('trocar de título limpa o imposto retido digitado no anterior (L-20261217-202519-d7a3)', async () => {
+    const outro: ReceivableWithReceipts = { ...openReceivable, id: 'ar3', customerName: 'Cliente Z', documentNumber: 'NF-3' };
+    vi.mocked(accountsReceivableService.listReceivables).mockResolvedValue({ receivables: [openReceivable, outro], total: 2 });
+    render(<AccountsReceivablePanel unitId="u1" />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Receber' }))[0]);
+    fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Receber' })[1]);
+    expect(screen.queryByLabelText('Valor retido (R$)')).not.toBeInTheDocument();
+    confirmar();
+    await waitFor(() => expect(accountsReceivableService.registerReceipt).toHaveBeenCalled());
+    expect(vi.mocked(accountsReceivableService.registerReceipt).mock.calls[0][0]).toBe('ar3');
+    expect(corpo().amountCents).toBe(150000);
+    expect(corpo()).not.toHaveProperty('withholdings');
+  });
 });
