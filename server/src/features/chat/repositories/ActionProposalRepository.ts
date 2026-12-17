@@ -50,6 +50,7 @@ export class ActionProposalRepository implements IActionProposalRepository {
             where: {
                 createdAt: { lt: cutoff },
                 status: 'PENDING',
+                expiresAt: null, // L-PR7-3: a proposta com prazo próprio segue o ciclo da caixa única
             },
         });
     }
@@ -62,4 +63,16 @@ export class ActionProposalRepository implements IActionProposalRepository {
         return prisma.actionProposal.findMany({ where: { userId, status }, orderBy: { createdAt: 'desc' } });
     }
 
+    async findOwned(userId: string, id: string, tx?: Prisma.TransactionClient): Promise<ActionProposal | null> {
+        return (tx ?? prisma).actionProposal.findFirst({ where: { id, userId } });
+    }
+
+    async transition(id: string, from: ActionProposalStatus, to: ActionProposalStatus, tx?: Prisma.TransactionClient): Promise<boolean> {
+        const { count } = await (tx ?? prisma).actionProposal.updateMany({ where: { id, status: from }, data: { status: to } });
+        return count === 1;
+    }
+
+    async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+        return prisma.$transaction(fn);
+    }
 }

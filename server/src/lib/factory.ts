@@ -343,7 +343,7 @@ import { AttachmentService } from '../features/attachments/services/AttachmentSe
 import { SavedTableViewService } from '../features/savedViews/services/SavedTableViewService';
 import { LlmCredentialService } from '../features/teammates/services/LlmCredentialService';
 import { TeammateService } from '../features/teammates/services/TeammateService';
-import { ProposalInboxService } from '../features/teammates/services/ProposalInboxService';
+import { ProposalInboxService, TableRowProposalDispatcher } from '../features/teammates/services/ProposalInboxService';
 import { StateManager } from '../features/interview/services/CustomizationService/StateManager';
 import { CustomizationService } from '../features/interview/services/CustomizationService/CustomizationService';
 import { InterviewService } from '../features/interview/services/InterviewService/InterviewService';
@@ -2476,7 +2476,11 @@ export class ApplicationFactory {
       ),
       llmCredential: new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService), // PR-2 item 13: trilha
       teammate: new TeammateService(this.repositories.teammate, this.repositories.mcpServer, this.policies.teammate, auditService),
-      proposalInbox: new ProposalInboxService(this.repositories.actionProposal, this.repositories.teammate),
+      // PR-7 item 32: um despachante por kind; SETTLEMENT_MATCH (PR-8), MCP_TOOL_CALL (PR-10) e LIMITE_ATINGIDO (PR-4)
+      // registram os deles (L-PR7-1/2).
+      proposalInbox: new ProposalInboxService(this.repositories.actionProposal, this.repositories.teammate, [
+        new TableRowProposalDispatcher(dynamicTableService, dynamicTableWriteEffects),
+      ]),
       // W4 item 3: StateManager sobre o repositório (injetado, nunca `new` dentro do serviço).
       interview: new InterviewService(customizationService, chatOpenAIService),
       customization: customizationService,
