@@ -138,7 +138,10 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   const faltanteLabel = (name: string) => (name in FALTANTE_LABEL ? t(`fiscalProfile.faltante.${name}`, FALTANTE_LABEL[name]) : name);
   const avisos = view?.emissao.avisos ?? [];
   const ibsCbsInformar = form.ibsCbsInformar ?? (regime !== '' && !simples);
-  const accountSelect = (key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId', label: string) => (
+  const accountSelect = (
+    key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId' | 'pisCofinsRetencaoConciliarAccountId' | 'retencaoConciliarAccountId',
+    label: string,
+  ) => (
     <Block label={label}>
       <FixedAssetAccountSelect
         accounts={withStale(accounts, form[key])}
@@ -387,6 +390,17 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {accountSelect('icmsRecuperavelAccountId', t('fiscalProfile.field.icmsRecuperavelAccountId', 'Conta de ICMS a recuperar'))}
                 {accountSelect('pisCofinsRecuperavelAccountId', t('fiscalProfile.field.pisCofinsRecuperavelAccountId', 'Conta de PIS/COFINS a recuperar'))}
+              </div>
+            </fieldset>
+
+            <fieldset className={fieldset}>
+              <legend className={legend}>{t('fiscalProfile.group.withheld', 'Impostos retidos pelos clientes')}</legend>
+              <p className="text-xs text-neutral-500">
+                {t('fiscalProfile.withheldHint', 'Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.')}
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {accountSelect('pisCofinsRetencaoConciliarAccountId', t('fiscalProfile.field.pisCofinsRetencaoConciliarAccountId', 'Retenções de PIS/COFINS a conciliar'))}
+                {accountSelect('retencaoConciliarAccountId', t('fiscalProfile.field.retencaoConciliarAccountId', 'Retenções de IRRF, CSLL e INSS a conciliar'))}
               </div>
             </fieldset>
           </div>

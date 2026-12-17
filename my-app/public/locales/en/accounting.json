@@ -215,7 +215,11 @@
     "error": {
       "load": "Failed to load accounts receivable.",
       "action": "Could not complete the operation.",
-      "liveCharge": "Cancel the receivable charge first."
+      "liveCharge": "Cancel the receivable charge first.",
+      "withholdingExceeds": "The withheld tax must be lower than the open balance.",
+      "withholdingIncomplete": "Enter the amount and the certificate number for each withheld tax.",
+      "withholdingAccount": "Choose the withholdings to reconcile accounts in the Fiscal profile before recording withheld tax.",
+      "withholdingNotInForce": "One of the taxes has no withholding in force on the receipt date. Check the date and the certificate."
     },
     "createModal": {
       "title": "New Invoice",
@@ -271,7 +275,16 @@
       "undoing": "Undoing…",
       "undoNote": "The receipt will be reversed and the invoice will return to “Open”."
     },
-    "viewCharges": "View receivable charges"
+    "viewCharges": "View receivable charges",
+    "withholding": {
+      "title": "Taxes withheld by the customer",
+      "tributo": "Withheld tax",
+      "amount": "Withheld amount (R$)",
+      "document": "Certificate no.",
+      "add": "The customer withheld tax",
+      "remove": "Remove {{tributo}}",
+      "summary": "Withheld: {{total}} · Goes to the bank: {{cash}}. The rule in force on the receipt date applies."
+    }
   },
   "aging": {
     "title": "Aging (Payable/Receivable)",
@@ -2375,6 +2388,7 @@
     }
   },
   "fiscalProfile": {
+    "withheldHint": "Holds the tax the customer deducted when paying until you check the certificate. Without these accounts, a receipt with withholding is refused.",
     "product": {
       "title": "Product tax profiles",
       "subtitle": "NCM, CFOP, taxation and Simples activity code for each product. Applies to all units.",
@@ -2490,6 +2504,8 @@
       "pacoteFatoGerador": "Package taxable event",
       "partnerAccountRef": "Account at the issuing partner",
       "pisCofinsRecuperavelAccountId": "Recoverable PIS/COFINS account",
+      "pisCofinsRetencaoConciliarAccountId": "PIS/COFINS withholdings to reconcile",
+      "retencaoConciliarAccountId": "IRRF, CSLL and INSS withholdings to reconcile",
       "pisCofinsRegime": "PIS/COFINS regime",
       "regApTribSN": "Simples tax-assessment regime",
       "regEspTrib": "Special tax regime (0–9)",
@@ -2501,6 +2517,7 @@
     },
     "group": {
       "cost": "Purchase cost (NF-e)",
+      "withheld": "Taxes withheld by customers",
       "emissao": "Issuing",
       "emitente": "NFS-e issuer",
       "ibsCbs": "IBS/CBS",

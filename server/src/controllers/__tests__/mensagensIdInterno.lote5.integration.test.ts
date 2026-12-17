@@ -16,7 +16,7 @@ import prisma from '@/lib/prisma';
 import { Prisma } from 'generated/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { DataExchangeRepository } from '@/features/accounting/repositories/DataExchangeRepository';
-import { LalurService } from '@/features/accounting/services/LalurService';
+import { LalurService } from '@/features/accounting/paises/br/services/LalurService';
 import { SpedEcfRealGenerationService } from '@/features/accounting/services/SpedEcfRealGenerationService';
 
 const app = makeApp();

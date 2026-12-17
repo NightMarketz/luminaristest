@@ -53,6 +53,9 @@ export interface FiscalProfileForm {
   pisCofinsCreditMonofasicoInsumo: boolean;
   icmsRecuperavelAccountId: string;
   pisCofinsRecuperavelAccountId: string;
+  /** RETENCOES-FONTE item 24 (F-RET-14 a): transitórias do que o cliente reteve, por grupo de tributo. */
+  pisCofinsRetencaoConciliarAccountId: string;
+  retencaoConciliarAccountId: string;
   codMun: string;
   inscricaoMunicipal: string;
   cnae: string;
@@ -97,6 +100,7 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
       regimeTributario: '', icmsContribuinte: false, pisCofinsRegime: '',
       pisCofinsCreditExcludesIcms: true, pisCofinsCreditFromSimplesSupplier: false, pisCofinsCreditMonofasicoInsumo: true, // defaults do DTO
       icmsRecuperavelAccountId: '', pisCofinsRecuperavelAccountId: '',
+      pisCofinsRetencaoConciliarAccountId: '', retencaoConciliarAccountId: '',
       codMun: '', inscricaoMunicipal: '', cnae: '', regEspTrib: '0', regApTribSN: '', dpsSerie: '1',
       issAliquota: '', issRetidoTomadorPj: false,
       pTotTribSN: '', pTotTribFed: '', pTotTribEst: '', pTotTribMun: '',
@@ -118,6 +122,8 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
     pisCofinsCreditMonofasicoInsumo: v.pisCofinsCreditMonofasicoInsumo,
     icmsRecuperavelAccountId: text(v.icmsRecuperavelAccountId),
     pisCofinsRecuperavelAccountId: text(v.pisCofinsRecuperavelAccountId),
+    pisCofinsRetencaoConciliarAccountId: text(v.pisCofinsRetencaoConciliarAccountId),
+    retencaoConciliarAccountId: text(v.retencaoConciliarAccountId),
     codMun: text(v.codMun),
     inscricaoMunicipal: text(v.inscricaoMunicipal),
     cnae: text(v.cnae),
@@ -191,6 +197,8 @@ export function toUpsertFiscalProfile(unitId: string, f: FiscalProfileForm): Fis
     pisCofinsCreditMonofasicoInsumo: f.pisCofinsCreditMonofasicoInsumo,
     icmsRecuperavelAccountId: nullable(f.icmsRecuperavelAccountId),
     pisCofinsRecuperavelAccountId: nullable(f.pisCofinsRecuperavelAccountId),
+    pisCofinsRetencaoConciliarAccountId: nullable(f.pisCofinsRetencaoConciliarAccountId),
+    retencaoConciliarAccountId: nullable(f.retencaoConciliarAccountId),
     insumoExpenseAccountId: f.carried.insumoExpenseAccountId,
     irpjDespesaAccountId: f.carried.irpjDespesaAccountId,
     csllDespesaAccountId: f.carried.csllDespesaAccountId,

@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { ECF_L12_CATALOG, ECF_L12_CODIGOS_DUPLICADOS, findLinha, findParteBPadrao, linhasDoLivro, vigenteNoAno } from '../Lalur.model';
-import { LalurService } from '../../services/LalurService';
+import { LalurService } from '../../paises/br/services/LalurService';
 import { ValidationError } from '../../../../lib/errors';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../..');

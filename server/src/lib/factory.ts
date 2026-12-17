@@ -267,11 +267,11 @@ import { DepreciationRateService } from '../features/accounting/services/Depreci
 import { FixedAssetClassService } from '../features/accounting/services/FixedAssetClassService';
 import { FixedAssetService } from '../features/accounting/services/FixedAssetService';
 import { DepreciationService } from '../features/accounting/services/DepreciationService';
-import { FixedAssetParteBReader } from '../features/accounting/services/FixedAssetParteBReader';
+import { FixedAssetParteBReader } from '../features/accounting/paises/br/services/FixedAssetParteBReader';
 import { FiscalDocumentEmissionService } from '../features/accounting/services/FiscalDocumentEmissionService';
 import { FiscalDocumentLifecycleService } from '../features/accounting/services/FiscalDocumentLifecycleService';
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
-import { LalurService } from '../features/accounting/services/LalurService';
+import { LalurService } from '../features/accounting/paises/br/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
 import { AvailabilityService } from '../features/scheduling/services/AvailabilityService';
 import { PackageAcceptanceService } from '../features/packages/services/PackageAcceptanceService';

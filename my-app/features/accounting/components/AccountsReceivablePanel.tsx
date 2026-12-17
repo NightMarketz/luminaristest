@@ -21,11 +21,13 @@ import { Modal } from '../../../components/ui/Modal';
 import { CreateReceivableModal } from './CreateReceivableModal';
 import { ChargeReceivableModal, type ChargeTarget } from './ChargeReceivableModal';
 import { ReceivableChargesDrawer } from './ReceivableChargesDrawer';
+import { SufferedWithholdingFields } from './SufferedWithholdingFields';
 import { SubledgerFilterBar, type SubledgerFilterValue } from './SubledgerFilterBar';
 import { StandardPagination } from '../../dashboard/shared/components/StandardPagination';
 import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
+import { buildWithholdings, type WithholdingRow } from '../lib/sufferedWithholding';
 import { useAccountingT } from '../lib/useAccountingT';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
@@ -304,6 +306,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
   const [action, setAction] = useState<ActionState>(null);
   const [actionDate, setActionDate] = useState<string>(scopeToday);
   const [method, setMethod] = useState<ReceiptMethod>('Pix');
+  const [withheld, setWithheld] = useState<WithholdingRow[]>([]);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -432,6 +435,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
   function openAction(next: ActionState) {
     setActionDate(scopeToday());
     setMethod('Pix');
+    setWithheld([]);
     setReason('');
     setActionError(null);
     setActionPeriodError(false);
@@ -447,21 +451,33 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
     setActionLiveCharge(false);
   }
 
+  // Vazio ⇒ caixa = saldo inteiro, como antes.
+  const received = buildWithholdings(withheld, action?.type === 'receive' ? action.receivable.remainingCents : 0);
+
   // ── run the selected action ──────────────────────────────────────────────────
   async function runAction() {
     if (!action) return;
+    if (action.type === 'receive' && received.error) {
+      setActionPeriodError(false);
+      setActionError(
+        received.error === 'withholdingExceeds'
+          ? t('contasAReceber.error.withholdingExceeds', 'O imposto retido precisa ser menor que o saldo da conta.')
+          : t('contasAReceber.error.withholdingIncomplete', 'Informe o valor e o número do comprovante de cada imposto retido.'),
+      );
+      return;
+    }
     setBusy(true);
     setActionError(null);
     setActionPeriodError(false);
     setActionLiveCharge(false);
     try {
       if (action.type === 'receive') {
-        const remaining = action.receivable.remainingCents;
         await accountsReceivableService.registerReceipt(action.receivable.id, {
           unitId,
           method,
           receivedAt: actionDate,
-          amountCents: remaining,
+          amountCents: received.cashCents,
+          ...(received.withholdings.length > 0 ? { withholdings: received.withholdings } : {}),
         });
       } else if (action.type === 'cancelReceivable') {
         await accountsReceivableService.cancelReceivable(action.receivable.id, {
@@ -485,6 +501,10 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
       if (code === 'receivable_has_live_charge') {
         setActionLiveCharge(true);
         setActionError(t('contasAReceber.error.liveCharge', 'Cancele a cobrança do título antes.'));
+      } else if (code === 'CONTA_RETENCAO_NAO_CONFIGURADA') {
+        setActionError(t('contasAReceber.error.withholdingAccount', 'Escolha as contas de retenções a conciliar no Perfil fiscal antes de registrar o imposto retido.'));
+      } else if (code === 'RETENCAO_SEM_PARAMETRO_VIGENTE') {
+        setActionError(t('contasAReceber.error.withholdingNotInForce', 'Um dos impostos informados não tem retenção em vigor na data do recebimento. Confira a data e o comprovante.'));
       } else {
         setActionError(message);
       }
@@ -705,6 +725,10 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
                 ))}
               </select>
             </div>
+          )}
+
+          {isReceive && (
+            <SufferedWithholdingFields rows={withheld} onChange={setWithheld} totalCents={received.totalCents} cashCents={received.cashCents} />
           )}
 
           {/* Date */}

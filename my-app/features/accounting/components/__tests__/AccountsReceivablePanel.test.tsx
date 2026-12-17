@@ -459,3 +459,72 @@ describe('SOT F-02.2 — histórico de recebimentos mostra rótulo, não o méto
     expect(screen.getByText('Retenção (sem entrada de caixa)')).toBeInTheDocument();
   });
 });
+
+describe('AccountsReceivablePanel — imposto retido pelo cliente (RETENCOES-FONTE item 24)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cleanup();
+    vi.mocked(counterpartiesService.listCounterparties).mockResolvedValue(customerOptions);
+    vi.mocked(paymentAccountsService.list).mockResolvedValue([activeAccount]);
+    vi.mocked(accountsReceivableService.listReceivables).mockResolvedValue({ receivables: [openReceivable], total: 1 });
+  });
+
+  async function abrir() {
+    render(<AccountsReceivablePanel unitId="u1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Receber' }));
+  }
+  const confirmar = () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar recebimento' }));
+  const corpo = () => vi.mocked(accountsReceivableService.registerReceipt).mock.calls[0][1];
+
+  it('sem retenção, o corpo continua o de antes: saldo inteiro e nenhum campo de retenção', async () => {
+    await abrir();
+    confirmar();
+    await waitFor(() => expect(accountsReceivableService.registerReceipt).toHaveBeenCalled());
+    expect(corpo().amountCents).toBe(150000);
+    expect(corpo()).not.toHaveProperty('withholdings');
+  });
+
+  it('com duas retenções, o caixa sai líquido e a soma fecha o saldo; tributo usado some da outra linha', async () => {
+    await abrir();
+    const add = () => fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    add();
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    fireEvent.change(screen.getByLabelText('Nº do comprovante'), { target: { value: ' NF-1 ' } });
+    add();
+    const [, segundo] = screen.getAllByLabelText('Imposto retido');
+    expect(Array.from((segundo as HTMLSelectElement).options).map((o) => o.value)).toEqual(['CSLL', 'COFINS', 'PIS', 'INSS']);
+    fireEvent.change(screen.getAllByLabelText('Valor retido (R$)')[1], { target: { value: '15,00' } });
+    confirmar();
+    await waitFor(() => expect(accountsReceivableService.registerReceipt).toHaveBeenCalled());
+    expect(corpo()).toMatchObject({
+      amountCents: 146250,
+      withholdings: [
+        { tributo: 'IRRF', amountCents: 2250, documento: 'NF-1' },
+        { tributo: 'CSLL', amountCents: 1500, documento: 'NF-1' },
+      ],
+    });
+  });
+
+  it('linha sem comprovante ou retenção do tamanho do saldo não chega ao servidor', async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    confirmar();
+    expect(screen.getByText(/número do comprovante de cada imposto/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Nº do comprovante'), { target: { value: 'NF-1' } });
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '1.500,00' } });
+    confirmar();
+    expect(screen.getByText(/menor que o saldo da conta/)).toBeInTheDocument();
+    expect(accountsReceivableService.registerReceipt).not.toHaveBeenCalled();
+  });
+
+  it('recusa do servidor por conta não escolhida manda ao Perfil fiscal, em linguagem de tela', async () => {
+    vi.mocked(accountsReceivableService.registerReceipt).mockRejectedValue({ error: 'CONTA_RETENCAO_NAO_CONFIGURADA: x', code: 'CONTA_RETENCAO_NAO_CONFIGURADA', status: 400 });
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(screen.getByLabelText('Valor retido (R$)'), { target: { value: '22,50' } });
+    fireEvent.change(screen.getByLabelText('Nº do comprovante'), { target: { value: 'NF-1' } });
+    confirmar();
+    expect(await screen.findByText(/no Perfil fiscal antes de registrar/)).toBeInTheDocument();
+  });
+});

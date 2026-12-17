@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../../../../lib/errors';
 import { Prisma } from 'generated/prisma';
 import type { LalurEntry, LalurParteBAccount, LalurParteBMovement } from 'generated/prisma';
 import {
@@ -36,8 +36,8 @@ import {
   type LalurPeriodo,
   type LalurQuarter,
   type LalurTributo,
-} from '../models/Lalur.model';
-import { refineLalurLine, refineLalurMovement } from '../dtos/LalurDto';
+} from '../../../models/Lalur.model';
+import { refineLalurLine, refineLalurMovement } from '../../../dtos/LalurDto';
 import type {
   ArchiveLalurInput,
   CreateLalurEntryInput,
@@ -52,18 +52,18 @@ import type {
   UpdateLalurEntryInput,
   UpdateLalurParteBAccountInput,
   UpdateLalurParteBMovementInput,
-} from '../dtos/LalurDto';
-import type { ILalurRepository, LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../repositories/ILalurRepository';
-import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
-import { formaEfetiva } from './CompanyFiscalProfileService';
-import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingReportService } from './AccountingReportService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
-import { natureToCodNat } from './SpedGenerationService';
-import { quarterWindows } from './SpedEcfGenerationService';
+} from '../../../dtos/LalurDto';
+import type { ILalurRepository, LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../../../repositories/ILalurRepository';
+import type { IAccountRepository } from '../../../repositories/IAccountRepository';
+import type { ICompanyFiscalProfileRepository } from '../../../repositories/ICompanyFiscalProfileRepository';
+import { formaEfetiva } from '../../../services/CompanyFiscalProfileService';
+import type { IAccountingPolicy } from '../../../policies/IAccountingPolicy';
+import type { AuditService } from '../../../services/AuditService';
+import type { AccountingReportService } from '../../../services/AccountingReportService';
+import type { AccountingScope } from '../../../models/AccountingScope';
+import { accountingScopeWhere } from '../../../models/AccountingScope';
+import { natureToCodNat } from '../../../services/SpedGenerationService';
+import { quarterWindows } from '../../../services/SpedEcfGenerationService';
 import {
   balancesSha256,
   chainYear,
@@ -75,7 +75,7 @@ import {
   type QuarterBalance,
 } from './lalurParteBBalances';
 import { z } from 'zod';
-import { BLOCO_F_CODIGOS, BLOCO_F_CONTAS, blocoFMoves, type BlocoFCodigo, type BlocoFConta } from '../models/lalurBlocoF';
+import { BLOCO_F_CODIGOS, BLOCO_F_CONTAS, blocoFMoves, type BlocoFCodigo, type BlocoFConta } from '../../../models/lalurBlocoF';
 import type { FixedAssetParteBRow, IFixedAssetReader } from './IFixedAssetReader';
 
 /** O que o serviço lê do razão para derivar o PF/BC (D-P3.3) — só `incomeStatement`. */
