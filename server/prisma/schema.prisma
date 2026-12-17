@@ -2302,8 +2302,25 @@ model ProductFiscalProfile {
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
+  br BrProductFiscalProfile?
+
   @@unique([userId, productRef])
   @@map("product_fiscal_profiles")
+}
+
+// EMISSAO-NATIVA EN-21 (F-NE-3 a; ADR-PAIS-NA-BORDA R4): satélite brasileiro 1:1 do perfil fiscal do produto. Dono e
+// exclusão são os do registro do centro (sem userId nem deletedAt aqui); a linha some com ele.
+model BrProductFiscalProfile {
+  id                     String               @id @default(cuid())
+  productFiscalProfileId String               @unique
+  productFiscalProfile   ProductFiscalProfile @relation(fields: [productFiscalProfileId], references: [id], onDelete: Cascade)
+  cAtivSN                String? // I17d (NT 2026.005): 01, 02, 03, 04, 90; null => não informado
+  createdById            String?
+  updatedById            String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@map("br_product_fiscal_profiles")
 }
 
 // SIMPLES-PISO-ANEXO-XI bloco 1 (BRIEF item 1, F-PI-1 a): benefício municipal de ISS para ME/EPP do Simples (Res. CGSN

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { HiOutlineChartPie, HiX, HiOutlineCog } from 'react-icons/hi';
 import { useTranslation } from 'next-i18next';
 
@@ -67,11 +67,10 @@ export default function AnalyticsWidget({ id, onClose, initialConfig, onConfigCh
     }, [t, chartPreset, isKpiGrid, targetKpi, needsKpiSelection]);
 
     // Force configure mode if user selected a KPI Grid preset but hasn't selected the internal KPI yet
-    useEffect(() => {
-        if (needsKpiSelection && !isConfiguring) {
-            setIsConfiguring(true);
-        }
-    }, [needsKpiSelection, isConfiguring]);
+    // Ajuste no render (e não num efeito): a tela já sai no modo de configuração, sem um quadro a menos.
+    if (needsKpiSelection && !isConfiguring) {
+        setIsConfiguring(true);
+    }
 
     return (
         <div className="bg-white dark:bg-neutral-900 rounded-lg shadow-sm flex flex-col h-full w-full overflow-hidden border border-gray-200 dark:border-gray-800">

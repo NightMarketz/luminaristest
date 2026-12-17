@@ -181,7 +181,7 @@ function semLinha(evento: Evento, f: Fatos): string {
   return `código ${f.codigo} pede o evento ${pede}`;
 }
 
-/** A marca da linha da trilha em que a sessão morta foi contada: essa transição não consumiu Output Envelope. */
+/** A marca da linha da sessão morta contada e do `limite` sem `--saida`: a transição não consumiu Output Envelope. */
 export const semEnvelope = (linha: { comando?: string } | undefined): boolean =>
   linha?.comando?.includes('"sem_envelope":true') ?? false;
 
@@ -190,7 +190,7 @@ export const semEnvelope = (linha: { comando?: string } | undefined): boolean =>
  * é este evento e a tarefa continua no estado que ela deixou. Sem envelope consumido: havendo linha para (estado,
  * evento), é evento novo. Output Envelope que já está em `saidas` (BRIEF §4.10, pelo sha256) é repetição só se for o que
  * essa última transição consumiu: foi este evento que o consumiu, ele é o último de `saidas` e a linha da transição não é
- * a da sessão morta; nos outros casos `entregue` recusa. No destino de `limite`, `ambiguidade`, `revisao_pass` e
+ * marcada `sem_envelope`; nos outros casos `entregue` recusa. No destino de `limite`, `ambiguidade`, `revisao_pass` e
  * `e2e_ok`, sem linha no estado que deixam, o motor pergunta aqui sem ler o envelope.
  */
 export function repetida(

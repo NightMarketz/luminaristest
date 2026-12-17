@@ -271,10 +271,20 @@ describe('BE-INCR-NFCE PR-3 — emissão da NFC-e do Simples (NullEmissor)', () 
     expect((await service.preview(SCOPE, SALE_ID, 'NFCE')).faltantes.join(' ')).toContain('Package Balance');
   });
 
-  it('item 19 — a partir de 04/01/2027 o Simples é recusado com rtc_simples_nao_transcrito', async () => {
-    jest.setSystemTime(new Date('2027-01-04T15:00:00Z'));
-    const { service } = montar();
-    expect((await service.preview(SCOPE, SALE_ID, 'NFCE')).faltantes.join(' ')).toContain('rtc_simples_nao_transcrito');
+  it.each(['NFCE', 'NFE'] as const)('item 19 — %s: em 04/01 e na véspera de 01/03/2027 o Simples ainda sai sem a recusa da RTC', async (kind) => {
+    for (const agora of ['2027-01-04T15:00:00Z', '2027-03-01T02:59:00Z']) { // 02:59Z = 28/02 23:59 em São Paulo
+      jest.setSystemTime(new Date(agora));
+      const { service } = montar();
+      expect((await service.preview(SCOPE, SALE_ID, kind)).faltantes.join(' ')).not.toContain('rtc_simples');
+    }
+  });
+
+  it.each(['NFCE', 'NFE'] as const)('item 19 — %s: a partir de 01/03/2027 o Simples é recusado com rtc_simples_nao_transcrito', async (kind) => {
+    for (const agora of ['2027-03-01T03:00:00Z', '2027-03-02T15:00:00Z']) {
+      jest.setSystemTime(new Date(agora));
+      const { service } = montar();
+      expect((await service.preview(SCOPE, SALE_ID, kind)).faltantes.join(' ')).toContain('rtc_simples_nao_transcrito');
+    }
   });
 
   it('item 19 — em 2026 o Simples sai sem o grupo IBSCBS', async () => {

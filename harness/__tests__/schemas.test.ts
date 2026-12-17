@@ -75,6 +75,9 @@ contrato('OutputEnvelope', OutputEnvelope, saida, [
   ['head_sha, se vier, é sha1', { head_sha: sha1 }, { head_sha: 'HEAD' }],
   ['resumo até 2000', { resumo: 'x'.repeat(2000) }, { resumo: 'x'.repeat(2001) }],
   ['attempt começa em 1', { attempt: 1 }, { attempt: 0 }],
+  ['campo a mais', {}, { aprovado: true }],
+  ['campo a mais num gate', { gates_locais: [{ nome: 'e2e', exit: 0 }] }, { gates_locais: [{ nome: 'e2e', exit: 0, aviso: 'x' }] }],
+  ['campo a mais no bloqueio', { bloqueio }, { bloqueio: { ...bloqueio, recomendada: 'a' } }],
 ]);
 
 contrato('EstadoTarefa', EstadoTarefa, {

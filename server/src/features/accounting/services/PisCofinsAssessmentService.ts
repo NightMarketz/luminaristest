@@ -26,6 +26,7 @@ import { receitaBrutaPorAtividade } from './receitaBrutaPorAtividade';
 import { TAX_ASSESSMENT_CONFIRMED, TAX_ASSESSMENT_SUPERSEDED, toView, type TaxAssessmentPreviewLinha, type TaxAssessmentService, type TaxAssessmentView } from './TaxAssessmentService';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
+import { dataDoMarco } from '../models/marcoLegal';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
 import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from '../models/pisCofinsParams';
@@ -381,9 +382,12 @@ export class PisCofinsAssessmentService {
       }
       origem = { tipo: 'NENHUM' };
     }
+    // Lido à parte: o marco só liga a premissa na memória e não entra na proveniência da apuração (`parametros`).
+    const anoTesteIbsCbsEm = dataDoMarco(await this.legalParams.fotografia(['MARCO_LEGAL']), 'ANO_TESTE_IBS_CBS', janela.de);
     const resultado = apurarPisCofinsMensal({
       tabela,
       ano,
+      anoTesteIbsCbsEm,
       periodo,
       modalidade,
       receitaServicoCents: BigInt(rec.servicoCents),

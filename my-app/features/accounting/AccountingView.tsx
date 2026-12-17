@@ -37,6 +37,7 @@ import { TaxAssessmentPanel } from './components/TaxAssessmentPanel';
 import { MeiEnquadramentoSection } from './components/MeiEnquadramentoSection';
 import { PresumidoServicosSection } from './components/PresumidoServicosSection';
 import { ServiceFiscalProfilesPanel } from './components/ServiceFiscalProfilesPanel';
+import { ProductFiscalProfilesPanel } from './components/ProductFiscalProfilesPanel';
 import { JournalEntryModal, type AccountOption } from './components/JournalEntryModal';
 import { accountingService } from '../../lib/services/accounting.service';
 import { dimensionsService, type DimensionCatalogEntry } from '../../lib/services/dimensions.service';
@@ -636,6 +637,7 @@ export function AccountingView() {
           <MeiEnquadramentoSection unitId={unitId} anoInicial={meiAno} />
           <PresumidoServicosSection unitId={unitId} />
           <ServiceFiscalProfilesPanel unitId={unitId} />
+          <ProductFiscalProfilesPanel unitId={unitId} />
         </div>
       )}
 

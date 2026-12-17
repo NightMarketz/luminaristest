@@ -1,5 +1,7 @@
 // GERADO por server/src/features/accounting/dtos/__tests__/dtoShapeSnapshot.test.ts — NÃO EDITE.
 // Mudou um DTO? UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot e comite o diff.
+export type TpRegimeIbsCbsInput = (1 | 2 | 3 | 4)
+export type CAtivSnInput = ("90" | "01" | "02" | "03" | "04")
 export interface NfeIbsCbsInput {
 CST: string
 cClassTrib: string
@@ -172,6 +174,16 @@ competApur: string
 vIBS: string
 vCBS: string
 }
+gTribSN?: {
+gIBSSN?: {
+pIBSSN: string
+vIBSSN: string
+}
+gCBSSN: {
+pCBSSN: string
+vCBSSN: string
+}
+}
 gEstornoCred?: {
 vIBSEstCred: string
 vCBSEstCred: string
@@ -231,6 +243,10 @@ vCBSMonoRet: string
 gEstornoCred?: {
 vIBSEstCred: string
 vCBSEstCred: string
+}
+gTribSN?: {
+vIBSSN: string
+vCBSSN: string
 }
 }
 export interface NfeIsInput {

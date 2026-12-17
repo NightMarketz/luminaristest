@@ -1,5 +1,8 @@
 import { isValidNfeChave } from '../../../../lib/cnpj';
-import { CNF_PROIBIDOS } from '../../dtos/NfePayloadDto';
+import { CNF_PROIBIDOS, NfePayloadSchema } from '../../dtos/NfePayloadDto';
+import { issuesIbsCbs } from '../../dtos/NfeIbsCbsDto';
+import { tabelasIbsCbsDe } from '../ibsCbsTabelas';
+import { ibsCbsDoProduto } from '../nfeIbsCbsMontagem';
 import {
   clienteDaVenda,
   destNfce,
@@ -16,7 +19,7 @@ import {
   type LimitesNfce,
 } from '../nfeMontagem';
 import { inputNfce, nfceNumerada } from './nfeMontagem.fixture';
-import { LEGAL_PARAMS_SEED_FILE_NFCE_LIMITE, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAL_PARAMS_SEED_FILE_IBS_CBS_TABELAS, LEGAL_PARAMS_SEED_FILE_NFCE_LIMITE, legalParamsSeedRows } from '@test/helpers/legalParams';
 import type { LinhaLegal } from '../../../legalParameters/models/legalParameter';
 
 /** BE-INCR-NFCE (nó X10a, itens 14–19 e 21) — a montagem pura da NF-e/NFC-e do Simples. */
@@ -107,6 +110,49 @@ describe('item 14 — valores (preço líquido, F-NFCE-11 a)', () => {
     expect(qtdTexto(1.5)).toBe('1.5');
     expect(vUnTexto(1001, 3)).toBe('3.3366666667');
     expect(vUnTexto(5999, 2)).toBe('29.9950000000');
+  });
+});
+
+describe('NT 2026.005 — Simples com regime regular do IBS/CBS (CRT 1, tpRegimeIBSCBS = 1)', () => {
+  const dhEmi = '2027-03-01T10:00:00-03:00';
+  const tabelas = tabelasIbsCbsDe(legalParamsSeedRows(LEGAL_PARAMS_SEED_FILE_IBS_CBS_TABELAS), dhEmi.slice(0, 10));
+  // Alíquotas de 2027 digitadas no teste (LC 214 arts. 344 e 347; CBS sintética): a montagem recebe as vigentes prontas.
+  const regimeRegular = { aliquotas: { pIBSUF: '0.0500', pIBSMun: '0.0500', pCBS: '10.0000' } };
+  const base = inputNfce().itens[0];
+  const item = (cst: string, cClassTrib: string, over: Partial<typeof base> = {}) => {
+    const r = ibsCbsDoProduto(base.productRef, { ibsCbsCst: cst, ibsCbsClassTrib: cClassTrib }, 65, dhEmi.slice(0, 10), tabelas);
+    if ('faltantes' in r) throw new Error(r.faltantes.join(' | '));
+    return { ...base, ...over, ibsCbs: { ...r, cAtivSN: '01' as const } };
+  };
+
+  it('leva tpRegimeIBSCBS, cAtivSN, o grupo do item e o total, e passa no schema e nas regras da NT', () => {
+    const nota = nfceNumerada({ dhEmi, regimeRegular, itens: [item('000', '000001'), item('200', '200030', { productRef: 'prod-2', vProdCents: 10_000 })] });
+    const { emit, det, total } = nota.infNFe;
+    expect(emit).toMatchObject({ CRT: 1, tpRegimeIBSCBS: 1 });
+    expect(det.map((d) => d.prod.cAtivSN)).toEqual(['01', '01']);
+    // 59,99 × 10% = 5,999 ⇒ 6,00; 59,99 × 0,05% = 0,029995 ⇒ 0,03. Redução de 60%: 100,00 × 4% = 4,00; 0,02% ⇒ 0,02.
+    expect(det[0].imposto.IBSCBS?.gIBSCBS).toMatchObject({ vBC: '59.99', vIBS: '0.06', gCBS: { pCBS: '10.0000', vCBS: '6.00' } });
+    expect(det[1].imposto.IBSCBS?.gIBSCBS).toMatchObject({ vBC: '100.00', vIBS: '0.04', gCBS: { gRed: { pRedAliq: '60.0000', pAliqEfet: '4.0000' }, vCBS: '4.00' } });
+    expect(total.IBSCBSTot).toMatchObject({ vBCIBSCBS: '159.99', gIBS: { vIBS: '0.10' }, gCBS: { vCBS: '10.00' } });
+    expect(det.some((d) => d.imposto.IBSCBS?.gTribSN)).toBe(false);
+    expect(NfePayloadSchema.safeParse(nota).error?.issues ?? []).toEqual([]);
+    expect(issuesIbsCbs(nota.infNFe, tabelas)).toEqual([]);
+  });
+
+  it('CST sem tributação (imunidade): só CST e cClassTrib, total zerado', () => {
+    const { det, total } = montarNfe(inputNfce({ dhEmi, regimeRegular, itens: [item('410', '410001')] })).infNFe;
+    expect(det[0].imposto.IBSCBS).toEqual({ CST: '410', cClassTrib: '410001' });
+    expect(total.IBSCBSTot?.vBCIBSCBS).toBe('0.00');
+  });
+
+  it('sem a opção, nenhum campo novo aparece na nota', () => {
+    const texto = JSON.stringify(montarNfe(inputNfce({ dhEmi })));
+    for (const campo of ['tpRegimeIBSCBS', 'cAtivSN', 'IBSCBS', 'IBSCBSTot']) expect(texto).not.toContain(campo);
+  });
+
+  it('nota e item divergem sobre a opção ⇒ erro, nunca nota pela metade', () => {
+    expect(() => montarNfe(inputNfce({ dhEmi, regimeRegular }))).toThrow('nfe_pre_condicao_violada');
+    expect(() => montarNfe(inputNfce({ dhEmi, itens: [item('000', '000001')] }))).toThrow('nfe_pre_condicao_violada');
   });
 });
 

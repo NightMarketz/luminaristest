@@ -16,7 +16,7 @@
     "check:arch": "depcruise pages features components lib types --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err",
     "check:arch:baseline": "depcruise pages features components lib types --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "check:dead": "knip --no-exit-code",
-    "check:dup": "jscpd pages features components lib types --config .jscpd.json --exitCode 0"
+    "check:dup": "jscpd pages features components lib types --config .jscpd.json --exit-code 0"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -61,7 +61,7 @@
     "dependency-cruiser": "18.9.1",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
-    "jscpd": "4.3.0",
+    "jscpd": "5.4.3",
     "jsdom": "^30.1.3",
     "knip": "6.44.1",
     "postcss": "^8.5.35",

@@ -2366,6 +2366,47 @@
             "minimum": 1,
             "maximum": 8796093022207,
             "description": "Valor DESTE recebimento: qualquer parte do saldo em aberto (amountCents − receivedCents), nunca acima dele (BE-INCR-PARTIAL-SETTLEMENT). A checagem contra o saldo vive no serviço (sum-CAS atômico). Teto de POLÍTICA (não de persistência): acima disso a API responde 400."
+          },
+          "withholdings": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Retenções na fonte que o cliente fez neste pagamento, somadas POR FORA de amountCents (o que entrou no caixa); a soma dos dois abate o saldo. ISS não entra aqui: a dedução é na emissão da NFS-e.",
+            "items": {
+              "$ref": "#/components/schemas/SufferedWithholdingInput"
+            }
+          }
+        }
+      },
+      "SufferedWithholdingInput": {
+        "type": "object",
+        "required": [
+          "tributo",
+          "amountCents",
+          "documento"
+        ],
+        "properties": {
+          "tributo": {
+            "type": "string",
+            "enum": [
+              "IRRF",
+              "CSLL",
+              "COFINS",
+              "PIS",
+              "INSS"
+            ],
+            "description": "Um por recebimento. CSLL, PIS e COFINS só com retenção vigente na data do recebimento"
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8796093022207,
+            "description": "Valor retido pelo cliente, em centavos"
+          },
+          "documento": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Número do comprovante de retenção ou da nota fiscal"
           }
         }
       },
@@ -30675,6 +30716,128 @@
         }
       }
     },
+    "/api/accounting/product-fiscal-profiles/{productRef}/br": {
+      "get": {
+        "summary": "Read the Brazilian data of a product fiscal profile (EMISSAO-NATIVA EN-21)",
+        "description": "cAtivSN is null when not informed. 404 when the product has no fiscal profile.",
+        "tags": [
+          "Accounting"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productRef",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BrProductFiscalProfileView"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/UnitNotFound"
+          }
+        }
+      },
+      "put": {
+        "summary": "Set the Simples Nacional activity code (cAtivSN, I17d, NT 2026.005) of a product",
+        "description": "Null clears the code. Audited as br_product_fiscal_profile.updated (codes only).",
+        "tags": [
+          "Accounting"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productRef",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "unitId",
+                  "cAtivSN"
+                ],
+                "properties": {
+                  "unitId": {
+                    "type": "string"
+                  },
+                  "cAtivSN": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "01",
+                      "02",
+                      "03",
+                      "04",
+                      "90",
+                      null
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "BrProductFiscalProfileView"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/UnitNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/UnitDeleted"
+          }
+        }
+      }
+    },
     "/api/accounting/product-destinations": {
       "get": {
         "summary": "List the per-product default item destination of a unit (ITEM-DESTINATION PR-2, F-ID-2 a)",
@@ -31363,6 +31526,11 @@
                         },
                         "empresaNoSimples": {
                           "type": "boolean"
+                        },
+                        "beneficiadaLc123": {
+                          "type": "boolean",
+                          "nullable": true,
+                          "description": "Company outside Simples is an ME/EPP benefited by LC 123; absent or null = not informed. false with empresaNoSimples=true is 400"
                         },
                         "administrador": {
                           "type": "boolean"

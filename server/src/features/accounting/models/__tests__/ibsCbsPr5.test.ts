@@ -7,11 +7,11 @@
 import fs from 'fs';
 import path from 'path';
 import type { ConsumptionTaxAssessment } from 'generated/prisma';
-import { LEGAL_PARAMS_SEED_FILE_IBS_CBS_V2, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAL_PARAMS_SEED_FILE_IBS_CBS_V2, LEGAL_PARAMS_SEED_FILE_IBS_CBS_VENCIMENTOS, legalParamsSeedRows } from '@test/helpers/legalParams';
 import { matrizObrigacoesDe, resolverObrigacoes } from '../obrigacoesPorRegime';
 import { ObrigacaoRegimeJson } from '../obrigacoesPorRegime';
 import { tabelaIbsCbsDe, vencimentoIbsCbsDe } from '../ibsCbsParams';
-import { AVISO_RESUMO_IBS_CBS, montarEnvioApuracaoIbsCbs, resumoIbsCbs, ultimoDiaUtilDoMesSeguinte, type ApuracaoParaResumo } from '../../../../lib/ibsCbsApuracao';
+import { AVISO_RESUMO_IBS_CBS, datasDeVencimento, montarEnvioApuracaoIbsCbs, resumoIbsCbs, ultimoDiaUtilDoMesSeguinte, type ApuracaoParaResumo } from '../../../../lib/ibsCbsApuracao';
 import { IbsCbsResumoSchema } from '../../dtos/IbsCbsAssessmentDto';
 import { familiasDaLinha } from '../../services/TaxAssessmentRecalcService';
 import { IBS_CBS_MEMO_COLUMNS, linhaMetaIbsCbs, linhasDaApuracaoIbsCbs, selecionarApuracoesIbsCbs } from '../ibsCbsMemoExport';
@@ -58,17 +58,18 @@ describe('item 21 — matriz OBRIGACAO_REGIME ganha IBS_CBS_APURACAO', () => {
 });
 
 describe('item 22 — vencimento e resumo', () => {
-  it('as linhas VENCIMENTO não entram na tabela de alíquotas; CBS publicada (art. 45), IBS DRAFT ⇒ null', () => {
+  it('as linhas VENCIMENTO não entram na tabela de alíquotas; 2027 pelo Ato Conjunto 15/2026 e, de novembro em diante, pelo art. 45', () => {
     expect(() => tabelaIbsCbsDe(todas)).not.toThrow();
     expect(tabelaIbsCbsDe(todas).some((p) => (p.chave as string) === 'VENCIMENTO')).toBe(false);
-    expect(vencimentoIbsCbsDe(todas, 'CBS', '2027-01')).toMatchObject({ regra: 'ULTIMO_DIA_UTIL_MES_SEGUINTE', fonte: expect.stringContaining('Decreto 12.955/2026 art. 45') });
-    expect(vencimentoIbsCbsDe(todas, 'IBS', '2027-01')).toBeNull();
+    expect(vencimentoIbsCbsDe(todas, 'CBS', '2027-11')).toMatchObject({ regra: 'ULTIMO_DIA_UTIL_MES_SEGUINTE', fonte: expect.stringContaining('Decreto 12.955/2026 art. 45') });
+    expect(vencimentoIbsCbsDe(todas, 'IBS', '2028-05')).toMatchObject({ regra: 'ULTIMO_DIA_UTIL_MES_SEGUINTE', fonte: expect.stringContaining('Res. CGIBS 6/2026 art. 45') });
+    expect(vencimentoIbsCbsDe(todas, 'IBS', '2026-12')).toBeNull();
     expect(vencimentoIbsCbsDe(todas, 'CBS', '2026-12')).toBeNull();
   });
 
   it('regra desconhecida na linha publicada ⇒ regra null com o id da linha (não um vencimento inventado; achado 2 do #861)', () => {
-    const errada = todas.map((l) => (l.id === 'ibscbs-cbs-vencimento-2027' ? { ...l, valorTexto: 'DIA_20' } : l));
-    expect(vencimentoIbsCbsDe(errada, 'CBS', '2027-01')).toEqual({ regra: null, linhaId: 'ibscbs-cbs-vencimento-2027', valor: 'DIA_20' });
+    const errada = todas.map((l) => (l.id === 'ibscbs-cbs-vencimento-2027-ato15-jan-mai' ? { ...l, valorTexto: 'DIA_20' } : l));
+    expect(vencimentoIbsCbsDe(errada, 'CBS', '2027-01')).toEqual({ regra: null, linhaId: 'ibscbs-cbs-vencimento-2027-ato15-jan-mai', valor: 'DIA_20' });
   });
 
   it('último dia útil do mês seguinte: pula sábado, domingo e feriado do município; dezembro vira janeiro', () => {
@@ -80,13 +81,53 @@ describe('item 22 — vencimento e resumo', () => {
     expect(ultimoDiaUtilDoMesSeguinte(2027, 10, [...todas, local], null)).toBe('2027-11-30'); // sem município: só o nacional
   });
 
+  it('a migração dos vencimentos carrega o texto da semente', () => {
+    const norm = (s: string) => s.replace(/\r\n/g, '\n');
+    const mig = norm(fs.readFileSync(path.resolve(__dirname, '../../../../../prisma/migrations/20261217130000_legal_parameters_ibs_cbs_vencimentos/migration.sql'), 'utf8'));
+    expect(mig).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_IBS_CBS_VENCIMENTOS, 'utf8')).trimEnd());
+  });
+
+  // Ato Conjunto RFB/CGIBS 15/2026 arts. 2º a 4º e 6º; [tributo, mês, vencimento, estimativa].
+  it.each([
+    ['CBS', 1, '2027-03-31', '2027-02-26'],
+    ['CBS', 5, '2027-07-30', '2027-06-30'], // 31/07 é sábado
+    ['CBS', 6, '2027-08-13', '2027-07-30'], // 15/08 é domingo ⇒ antecipa
+    ['CBS', 10, '2027-12-15', '2027-11-30'],
+    ['CBS', 11, '2027-12-30', null], // 31/12 é o último dia útil do ano: sem expediente bancário
+    ['CBS', 12, '2028-01-31', null],
+    ['IBS', 1, '2027-04-30', null],
+    ['IBS', 3, '2027-04-30', null],
+    ['IBS', 4, '2027-06-30', '2027-05-31'],
+    ['IBS', 5, '2027-07-30', '2027-06-30'],
+    ['IBS', 6, '2027-08-13', '2027-07-30'],
+    ['IBS', 9, '2027-11-12', '2027-10-29'], // 15/11 é feriado numa segunda
+    ['IBS', 11, '2027-12-30', null],
+  ] as const)('%s de %i/2027 vence em %s (estimativa: %s)', (tributo, mes, vencimento, estimativa) => {
+    const v = vencimentoIbsCbsDe(todas, tributo, `2027-${String(mes).padStart(2, '0')}`);
+    if (!v || v.regra === null) throw new Error('sem regra');
+    expect(datasDeVencimento(v.regra, 2027, mes, todas, null)).toEqual({ vencimento, estimativa });
+  });
+
+  it('dia sem expediente bancário não é útil: Carnaval de 2028 (28 e 29/02) antecipa para 25/02', () => {
+    expect(ultimoDiaUtilDoMesSeguinte(2028, 1, todas, null)).toBe('2028-02-25');
+  });
+
+  it('aviso ESTIMATIVA: só com saldo a recolher e só em período do art. 3º do Ato 15', () => {
+    const jan = resumoIbsCbs({ apuracao: apuracao(), vencimento: vencimentoIbsCbsDe(todas, 'CBS', '2027-01'), feriados: todas, codMun: '3550308' });
+    expect(jan.vencimento).toBe('2027-03-31');
+    expect(jan.avisos).toHaveLength(1);
+    expect(jan.avisos[0]).toMatch(/^ESTIMATIVA: .*26\/02\/2027.*31\/03\/2027/);
+    const credor = resumoIbsCbs({ apuracao: apuracao({ saldoCents: -1n }), vencimento: vencimentoIbsCbsDe(todas, 'CBS', '2027-01'), feriados: todas, codMun: '3550308' });
+    expect(credor.avisos.join(' ')).not.toContain('ESTIMATIVA');
+  });
+
   const apuracao = (over: Partial<ApuracaoParaResumo> = {}): ApuracaoParaResumo => ({
     id: 'cta-1', tributo: 'CBS', anoCalendario: 2027, mes: 1, saldoCents: 1000n, avisoParametroLegal: null, substituida: false,
     memoria: [{ codigo: 'SALDO', descricao: 'saldo', valorCents: '1000', fonte: 'LC 214/2025 art. 45' }],
     ...over,
   });
   const split = (n: number, v: string) => ({ codigo: `SPLIT_EXTINCAO_${n}`, descricao: 'split', valorCents: v, fonte: 'Dec. 12.955 art. 44 § 3º' });
-  const venc = vencimentoIbsCbsDe(todas, 'CBS', '2027-01');
+  const venc = vencimentoIbsCbsDe(todas, 'CBS', '2027-11'); // regra geral, sem estimativa
 
   it('saldo a recolher = saldo − split extinto (art. 44 § 3º); vencimento calculado', () => {
     const r = resumoIbsCbs({ apuracao: apuracao({ memoria: [split(1, '200'), split(2, '100')] }), vencimento: venc, feriados: todas, codMun: '3550308' });
@@ -104,7 +145,7 @@ describe('item 22 — vencimento e resumo', () => {
   });
 
   it('IBS sem linha publicada ⇒ vencimento null + aviso (não 400); sem município e aviso de parâmetro legal aparecem', () => {
-    const ibs = resumoIbsCbs({ apuracao: apuracao({ tributo: 'IBS' }), vencimento: vencimentoIbsCbsDe(todas, 'IBS', '2027-01'), feriados: todas, codMun: '3550308' });
+    const ibs = resumoIbsCbs({ apuracao: apuracao({ tributo: 'IBS' }), vencimento: null, feriados: todas, codMun: '3550308' });
     expect(ibs.vencimento).toBeNull();
     expect(ibs.avisos.map((a) => a.split(':')[0])).toEqual([AVISO_RESUMO_IBS_CBS.VENCIMENTO_NAO_PUBLICADO]);
     const r = resumoIbsCbs({ apuracao: apuracao({ avisoParametroLegal: 'Parâmetro legal mudou — reconfirme' }), vencimento: venc, feriados: todas, codMun: null });
@@ -124,7 +165,7 @@ describe('item 23 — porta EnvioApuracaoIbsCbs (adaptador nenhum, R5)', () => {
   it('o envio é montado do resumo, com período AAAA-MM e sha256 determinístico do corpo', () => {
     const r = resumoIbsCbs({ apuracao: { id: 'cta-9', tributo: 'CBS', anoCalendario: 2027, mes: 3, saldoCents: 4200n, avisoParametroLegal: null, substituida: false, memoria: [] }, vencimento: vencimentoIbsCbsDe(todas, 'CBS', '2027-03'), feriados: todas, codMun: null });
     const e = montarEnvioApuracaoIbsCbs(r);
-    expect(e).toMatchObject({ apuracaoId: 'cta-9', tributo: 'CBS', periodo: '2027-03', saldoARecolherCents: '4200', vencimento: '2027-04-30' });
+    expect(e).toMatchObject({ apuracaoId: 'cta-9', tributo: 'CBS', periodo: '2027-03', saldoARecolherCents: '4200', vencimento: '2027-05-31' });
     expect(e.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(montarEnvioApuracaoIbsCbs(r).sha256).toBe(e.sha256);
     expect(montarEnvioApuracaoIbsCbs({ ...r, saldoARecolherCents: 4201n }).sha256).not.toBe(e.sha256);

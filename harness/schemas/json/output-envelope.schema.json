@@ -78,7 +78,8 @@
         "required": [
           "nome",
           "exit"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     "bloqueio": {
@@ -98,7 +99,8 @@
       "required": [
         "pergunta",
         "opcoes"
-      ]
+      ],
+      "additionalProperties": false
     },
     "lacunas_registradas": {
       "type": "array",
@@ -122,5 +124,6 @@
     "gates_locais",
     "lacunas_registradas",
     "resumo"
-  ]
+  ],
+  "additionalProperties": false
 }

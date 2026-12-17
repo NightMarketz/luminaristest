@@ -4,6 +4,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'next-i18next';
 import { GenericChatWidgetProps } from '../types/generic-chat.types';
 import { useChatInstance, useChatMessages, useChatInstances, type Message } from '../../shared/hooks';
+import { useProposalToConfirm } from '../../shared/hooks/useProposalToConfirm';
 import { getCookie, setCookie, deleteCookie } from 'cookies-next';
 import { CommandConfirmationModal } from './CommandConfirmationModal';
 
@@ -37,7 +38,6 @@ function GenericChatWidget({
     const { t } = useTranslation('common');
     const [inputValue, setInputValue] = useState('');
     const [renameValue, setRenameValue] = useState('');
-    const [proposalToConfirm, setProposalToConfirm] = useState<ProposalState | null>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
     // LAZY INITIALIZATION: lê o cookie ANTES de criar o estado
@@ -63,6 +63,9 @@ function GenericChatWidget({
         chatType: 'GENERIC',
         currentWidgetInstanceId: activeWidgetId,
     });
+
+    // Detectar novas propostas nas mensagens para abrir o modal
+    const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ProposalState, (typeof messages)[number]>(messages, isInstanceLoading ? null : chatInstanceId);
 
     // Hook para gerenciar lista de conversas (dropdown)
     const {
@@ -102,15 +105,6 @@ function GenericChatWidget({
             setCookie(LAST_CHAT_COOKIE, activeWidgetId, { maxAge: 60 * 60 * 24 * 30 });
         }
     }, [chatInstanceId, activeWidgetId]);
-
-    // Detectar novas propostas nas mensagens para abrir o modal
-    useEffect(() => {
-        const lastMessage = messages[messages.length - 1];
-        if (lastMessage?.role === 'assistant' && lastMessage.type === 'ACTION_PROPOSAL' && lastMessage.proposal) {
-            log('🎯 Proposta detectada, abrindo modal:', lastMessage.proposal.id);
-            setProposalToConfirm(lastMessage.proposal);
-        }
-    }, [messages]);
 
     // Hook de mensagens - envia para backend e GPT
     const {
@@ -168,7 +162,7 @@ function GenericChatWidget({
         log('✅ Confirmando proposta:', proposalId);
         // Enviamos um comando especial ou apenas o ID da proposta para o backend
         await handleSendMessage('', proposalId);
-    }, [proposalToConfirm, handleSendMessage]);
+    }, [proposalToConfirm, setProposalToConfirm, handleSendMessage]);
 
     const isLoading = isInstanceLoading || isSendingMessage;
     const error = errorInstance || sendMessageError;

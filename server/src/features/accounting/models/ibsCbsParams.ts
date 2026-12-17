@@ -2,8 +2,8 @@
  * IBS-CBS-2027 PR-1 (BRIEF `docs/accounting/BE-INCR-IBS-CBS-2027-brief.md` itens 1–2; ADR-INCR-IBS-CBS-2027 D2) — alíquotas
  * de IBS/CBS como DADO versionado, no molde de `pisCofinsParams.ts`. As linhas moram em `legal_parameters` (tabela
  * `IBS_CBS`; chave = tributo, discriminador = ALIQUOTA | ALIQUOTA_UF | ALIQUOTA_MUN, `valorInt` = bp): 2026 CBS 0,9%
- * (LC 214 art. 346) e IBS estadual 0,1% (art. 343); 2027–2028 IBS 0,05% + 0,05% (art. 344); CBS 2027–2028 = referência
- * − 0,1 p.p. (art. 347), linha DRAFT sem valor até a resolução do Senado (art. 349 I). Sem linha PUBLISHED vigente ⇒
+ * (LC 214 art. 346) e IBS estadual 0,1% (art. 343); 2027–2028 IBS 0,05% + 0,05% (art. 344); CBS 2027 = 10,4%
+ * (referência de 10,5% da Res. SF 61/2026 − 0,1 p.p. do art. 347); 2028 espera nova resolução do Senado (art. 349 I). Sem linha PUBLISHED vigente ⇒
  * `SemLinhaVigenteError` (400) com mensagem nomeada.
  */
 import { ParametroLegalAusenteError, SemLinhaVigenteError, linhaLegalVigente, linhasEmVigor, type LinhaLegal } from '../../legalParameters/models/legalParameter';
@@ -20,8 +20,8 @@ export interface ParametroIbsCbs {
   vigenteAte: string | null; // YYYY-MM-DD inclusive; null = sem fim publicado
 }
 
-/** Mensagem do 400 quando a CBS de 2027+ ainda não tem linha publicada (a referência é resolução do Senado). */
-export const CBS_REFERENCIA_NAO_PUBLICADA = 'alíquota de referência da CBS de 2027 ainda não publicada (LC 214 art. 349 I)';
+/** Mensagem do 400 quando a data não tem linha publicada da CBS (a referência é resolução do Senado, ano a ano; 2028 em diante ainda sem). */
+export const CBS_REFERENCIA_NAO_PUBLICADA = 'alíquota de referência da CBS ainda não publicada para esta data (LC 214 art. 349 I)';
 
 /** Fotografia das linhas `IBS_CBS` em vigor (só PUBLISHED, sem as substituídas — L-7); a linha DRAFT da CBS 2027 fica fora. */
 export function tabelaIbsCbsDe(linhas: readonly LinhaLegal[]): readonly ParametroIbsCbs[] {
@@ -60,10 +60,15 @@ export function parametroIbsCbsVigente(tabela: readonly ParametroIbsCbs[], tribu
 
 /**
  * IBS-CBS-2027 PR-5 (BRIEF item 22; dono 23/10) — regra de vencimento do saldo a recolher (linha `IBS_CBS/<tributo>/VENCIMENTO`,
- * `valorTexto`). CBS: Decreto 12.955/2026 art. 45 (último dia útil do mês seguinte), PUBLISHED. IBS: DRAFT sem valor até o
- * regulamento do CG-IBS (P-IBS-5) ⇒ `null`.
+ * `valorTexto`). 2027: transição do Ato Conjunto RFB/CGIBS 15/2026 (jan a out); de nov/2027 em diante a regra geral (Decreto
+ * 12.955/2026 art. 45 e Res. CGIBS 6/2026 art. 45: último dia útil do mês seguinte).
  */
-export const REGRAS_VENCIMENTO_IBS_CBS = ['ULTIMO_DIA_UTIL_MES_SEGUINTE'] as const;
+export const REGRAS_VENCIMENTO_IBS_CBS = [
+  'ULTIMO_DIA_UTIL_MES_SEGUINTE',
+  'ULTIMO_DIA_UTIL_ABRIL_2027', // Ato 15 art. 2º: IBS de jan a mar/2027
+  'ULTIMO_DIA_UTIL_SEGUNDO_MES_SEGUINTE', // Ato 15 art. 3º I
+  'DIA_15_SEGUNDO_MES_SEGUINTE', // Ato 15 art. 3º II
+] as const;
 export type RegraVencimentoIbsCbs = (typeof REGRAS_VENCIMENTO_IBS_CBS)[number];
 
 /** `regra: null` = linha publicada com regra que o código não sabe ler (achado 2 do #861; dono 23/10: `null` + aviso, não 500). */

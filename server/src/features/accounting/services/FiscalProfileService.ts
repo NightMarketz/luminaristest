@@ -6,12 +6,13 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
-import { regimeUnidadeEsperado } from '../models/regimeEmpresa';
-import type { RegimeEmpresa } from '../models/regimeEmpresa';
+import { avisoRegimeHerdado, conferirRegimeHerdado, regimeUnidadeEsperado } from '../models/regimeEmpresa';
+import type { RegimeEmpresa, RegimeHerdado } from '../models/regimeEmpresa';
 import { scopeToday } from '../models/dates';
 import { issAliquotaMaxBp } from '../models/issLimite';
 import { isLc116Codigo, listaLc116De } from '../models/lc116ListaNacional';
 import { exigirIssNaoExtinto } from '../models/issTransicao';
+import { avisosIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
 import { hojeDateOnly } from '../../legalParameters/models/hoje';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { AuditService } from './AuditService';
@@ -78,6 +79,12 @@ export interface FiscalProfileEmissaoStatus {
   completo: boolean;
   faltantes: string[];
   pendingExternalValidation: string[];
+  /** O que ainda não impede a emissão, mas vai impedir numa data conhecida. */
+  avisos: string[];
+  /** Regime vigente da EMPRESA (perfil do ano ou o anterior mais próximo); `null` = nenhum aplicável (indeterminado: pode ser MEI). */
+  regimeEmpresa: RegimeEmpresa | null;
+  /** Preenchido quando `regimeEmpresa` veio de perfil de ano anterior; `null` com perfil do ano ou sem regime. */
+  regimeHerdado: RegimeHerdado | null;
   /** [140] Situação perante o Simples na DPS: 1 não optante · 2 MEI (regime da EMPRESA) · 3 ME/EPP. */
   opSimpNac: 1 | 2 | 3;
 }
@@ -169,6 +176,13 @@ export interface FiscalProfileView extends CostRegime {
   updatedAt: string;
 }
 
+/** Regime da empresa usado na emissão e, se não é do ano, de onde veio. */
+interface RegimeVigente {
+  regime: RegimeEmpresa | null;
+  herdado: RegimeHerdado | null;
+}
+const SEM_REGIME: RegimeVigente = { regime: null, herdado: null };
+
 /**
  * Função pura (BRIEF item 7): o que falta no perfil da UNIDADE para emitir NFS-e. Cada linha cita o leiaute
  * (Anexo I v1.01) / RN que a exige. Perfil de serviço e tomador são checados na emissão (item 14), não aqui.
@@ -176,9 +190,11 @@ export interface FiscalProfileView extends CostRegime {
 export function fiscalProfileEmissaoStatus(
   row: Pick<FiscalProfile, 'regimeTributario' | 'codMun' | 'ibsCbsInformar' | 'ibsCbsCst' | 'ibsCbsClassTrib' | 'pTotTribFedCent' | 'pTotTribEstCent' | 'pTotTribMunCent' | 'pTotTribSNCent' | 'd1fConfirmado' | 'regEspTrib' | 'issRetidoTomadorPj' | 'regApTribSN' | 'issAliquotaBp'>,
   regimeEmpresa: RegimeEmpresa | null = null,
+  regimeHerdado: RegimeHerdado | null = null,
 ): FiscalProfileEmissaoStatus {
   const faltantes: string[] = [];
   const isMei = regimeEmpresa === 'MEI';
+  const conferir = regimeEmpresa ? conferirRegimeHerdado(regimeEmpresa, regimeHerdado) : '';
   if (!row.codMun) faltantes.push('codMun'); // cLocEmi [112] 1-1
   if (isMei) {
     // F-XP-4 → (b) (dono, chat, 29/10/2026, D-2026-10-29-EMISSAO-SIMPLES-E-FINANCEIRO): a DPS do MEI sai com
@@ -187,14 +203,14 @@ export function fiscalProfileEmissaoStatus(
     // regApTribSN; E0600 sem alíquota; IBS/CBS não é destacado pelo MEI (Res. CGSN 140 art. 106 § 1º V, red. Res. CGSN
     // 190/2026). pTotTribSN é proibido (E0710): o totTrib sai como indTotTrib = 0 (Decreto 8.264/2014 art. 8º — a
     // informação é facultativa para o MEI).
-    if (row.regEspTrib !== 0) faltantes.push('regEspTrib — MEI exige regime especial "Nenhum" (0) (E0174)');
-    if (row.issRetidoTomadorPj) faltantes.push('issRetidoTomadorPj — MEI não tem retenção de ISS (E0583): desmarque no perfil');
-    if (row.ibsCbsInformar) faltantes.push('ibsCbsInformar — MEI não destaca IBS/CBS (Res. CGSN 140 art. 106 § 1º V)');
-    if (row.regApTribSN != null) faltantes.push('regApTribSN — MEI não informa o regime de apuração do SN (E0162): limpe no perfil');
-    if (row.issAliquotaBp != null) faltantes.push('issAliquotaBp — MEI não informa alíquota de ISS (E0600): limpe no perfil');
-    if (row.pTotTribSNCent != null) faltantes.push('pTotTribSNCent — MEI não informa pTotTribSN (E0710): limpe no perfil');
+    if (row.regEspTrib !== 0) faltantes.push('regEspTrib — MEI exige regime especial "Nenhum" (0) (E0174)' + conferir);
+    if (row.issRetidoTomadorPj) faltantes.push('issRetidoTomadorPj — MEI não tem retenção de ISS (E0583): desmarque no perfil' + conferir);
+    if (row.ibsCbsInformar) faltantes.push('ibsCbsInformar — MEI não destaca IBS/CBS (Res. CGSN 140 art. 106 § 1º V)' + conferir);
+    if (row.regApTribSN != null) faltantes.push('regApTribSN — MEI não informa o regime de apuração do SN (E0162): limpe no perfil' + conferir);
+    if (row.issAliquotaBp != null) faltantes.push('issAliquotaBp — MEI não informa alíquota de ISS (E0600): limpe no perfil' + conferir);
+    if (row.pTotTribSNCent != null) faltantes.push('pTotTribSNCent — MEI não informa pTotTribSN (E0710): limpe no perfil' + conferir);
   } else if (row.regimeTributario === 'SIMPLES') {
-    if (row.pTotTribSNCent == null) faltantes.push('pTotTribSNCent'); // totTrib [325] 1-1; ME/EPP => pTotTribSN (RN E0712)
+    if (row.pTotTribSNCent == null) faltantes.push('pTotTribSNCent' + conferir); // totTrib [325] 1-1; ME/EPP => pTotTribSN (RN E0712)
   } else {
     // totTrib [325] 1-1 e indTotTrib PROIBIDO para não-optante (RN E0713) => pTotTrib{Fed,Est,Mun}
     if (row.pTotTribFedCent == null) faltantes.push('pTotTribFedCent');
@@ -209,6 +225,9 @@ export function fiscalProfileEmissaoStatus(
     completo: faltantes.length === 0,
     faltantes,
     pendingExternalValidation: row.d1fConfirmado ? [] : [...D1F_FIELDS],
+    avisos: [...(regimeEmpresa && regimeHerdado ? [avisoRegimeHerdado(regimeEmpresa, regimeHerdado)] : []), ...avisosIbsCbsNfseSimples(row, regimeEmpresa)],
+    regimeEmpresa,
+    regimeHerdado,
     opSimpNac: isMei ? 2 : row.regimeTributario === 'SIMPLES' ? 3 : 1,
   };
 }
@@ -244,10 +263,25 @@ export class FiscalProfileService {
     return (row?.regime as RegimeEmpresa | undefined) ?? null;
   }
 
+  /**
+   * Regime da empresa para a EMISSÃO: o do perfil mais recente até o ano corrente. Nada cria a linha do ano novo, e em 01/01 a
+   * ausência dela apagaria o aviso e a trava de IBS/CBS da ME/EPP e faria o MEI sair com opSimpNac = 3. O regime herdado que
+   * contradiz o da unidade (empresa que mudou de regime na virada) não vale: `null`. Entre MEI e ME/EPP a unidade é SIMPLES nos dois e a
+   * mudança não se vê: `herdado` leva o aviso para conferir o cadastro. A consistência do PUT segue pelo ano exato.
+   */
+  private async regimeEmpresaVigente(scope: AccountingScope, regimeUnidade: string, tx?: Prisma.TransactionClient): Promise<RegimeVigente> {
+    const ano = Number(scopeToday(scope).slice(0, 4));
+    const row = await this.companyRepo.findLatestUpToYear(scope, ano, tx);
+    if (!row) return SEM_REGIME;
+    const regime = row.regime as RegimeEmpresa;
+    if (row.anoCalendario === ano) return { regime, herdado: null };
+    return regimeUnidadeEsperado(regime) === regimeUnidade ? { regime, herdado: { anoPerfil: row.anoCalendario, anoEmissao: ano } } : SEM_REGIME;
+  }
+
   async get(scope: AccountingScope): Promise<FiscalProfileView | null> {
     if (!this.policy.canReadFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para ler o perfil fiscal.');
     const row = await this.repo.findByScope(scope);
-    return row ? this.toView(row, await this.regimeEmpresaHoje(scope)) : null;
+    return row ? this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario)) : null;
   }
 
   /** F-X6-6 (a): sem perfil o import/preview NÃO inventa default — 400 nomeado. */
@@ -264,7 +298,7 @@ export class FiscalProfileService {
         'fiscal_profile_regime_incoerente: o perfil fiscal da unidade está em PRESUMIDO com pisCofinsRegime=NAO_CUMULATIVO — o Presumido é cumulativo (IN RFB 2.121/2022 art. 122) e não credita PIS/COFINS na compra. Corrija com PUT /api/accounting/fiscal-profile (pisCofinsRegime=CUMULATIVO).',
       );
     }
-    return this.toView(row, await this.regimeEmpresaHoje(scope));
+    return this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario));
   }
 
   async upsert(scope: AccountingScope, input: UpsertFiscalProfileInput): Promise<FiscalProfileView> {
@@ -344,7 +378,7 @@ export class FiscalProfileService {
       if (fields.length === 0) return [];
       // gate do contador DEPOIS de saber que há o que gravar: kit sem campo nulo não vira parâmetro governado
       await assertNoActiveAccountant(this.assignmentRepo, scope, tx);
-      const { unitId: _unitId, d1fConfirmado, emissao: _emissao, updatedAt: _updatedAt, ...current } = this.toView(row, null);
+      const { unitId: _unitId, d1fConfirmado, emissao: _emissao, updatedAt: _updatedAt, ...current } = this.toView(row, SEM_REGIME);
       const payload = FiscalProfilePolicyPayloadSchema.parse({ ...current, ...patch });
       await applyDirectInTx(this.policyVersionRepo, scope, 'FISCAL_PROFILE', payload, tx, (policyVersionId) =>
         this.applyInTx(scope, payload, tx, policyVersionId, { d1fConfirmado }),
@@ -355,13 +389,13 @@ export class FiscalProfileService {
 
   /**
    * Asserções do perfil (contas do escopo + regime da empresa), só leitura. A proposta usa sem `tx` (item 7.3, erro
-   * rápido para o dono); `applyInTx` reusa dentro da tx. Devolve o regime da empresa no ano corrente.
+   * rápido para o dono); `applyInTx` reusa dentro da tx.
    */
   async validate(
     scope: AccountingScope,
     input: FiscalProfilePolicyPayload,
     tx?: Prisma.TransactionClient,
-  ): Promise<RegimeEmpresa | null> {
+  ): Promise<void> {
     await this.assertParametrosLegais(input);
     if (input.icmsRecuperavelAccountId) await this.assertAssetAccount(scope, input.icmsRecuperavelAccountId, 'ICMS a recuperar', tx);
     if (input.pisCofinsRecuperavelAccountId) await this.assertAssetAccount(scope, input.pisCofinsRecuperavelAccountId, 'PIS/COFINS a recuperar', tx);
@@ -418,7 +452,6 @@ export class FiscalProfileService {
         `regime_divergente_da_empresa: a empresa está em ${regimeEmpresa} no ano corrente — a unidade deve ser ${regimeUnidadeEsperado(regimeEmpresa)}, não ${input.regimeTributario}.`,
       );
     }
-    return regimeEmpresa;
   }
 
   /**
@@ -458,7 +491,7 @@ export class FiscalProfileService {
     /** BE-INCR-KIT-SETOR PR-2: o kit preenche contas sem o operador ver os defaults D1f, então não os confirma. */
     opts: { d1fConfirmado?: boolean } = {},
   ): Promise<FiscalProfileView> {
-    const regimeEmpresa = await this.validate(scope, input, tx);
+    await this.validate(scope, input, tx);
     const { ibsCbsInformar, ...rest } = input;
     const data = {
       ...rest,
@@ -541,7 +574,7 @@ export class FiscalProfileService {
         policyVersionId, // GOV-CONTADOR (item 14): a versão que aplicou esta escrita
       },
     });
-    return this.toView(row, regimeEmpresa);
+    return this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario, tx));
   }
 
   private async assertAssetAccount(scope: AccountingScope, id: string, label: string, tx?: Prisma.TransactionClient): Promise<void> {
@@ -601,7 +634,7 @@ export class FiscalProfileService {
     }
   }
 
-  private toView(row: FiscalProfile, regimeEmpresa: RegimeEmpresa | null): FiscalProfileView {
+  private toView(row: FiscalProfile, vigente: RegimeVigente): FiscalProfileView {
     return {
       unitId: row.unitId,
       regimeTributario: row.regimeTributario,
@@ -682,7 +715,7 @@ export class FiscalProfileService {
       nfeCancelPrazoHoras: row.nfeCancelPrazoHoras,
       nfceCancelPrazoMinutos: row.nfceCancelPrazoMinutos,
       d1fConfirmado: row.d1fConfirmado,
-      emissao: fiscalProfileEmissaoStatus(row, regimeEmpresa),
+      emissao: fiscalProfileEmissaoStatus(row, vigente.regime, vigente.herdado),
       updatedAt: row.updatedAt.toISOString(),
     };
   }

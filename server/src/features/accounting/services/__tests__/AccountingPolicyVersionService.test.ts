@@ -65,7 +65,7 @@ const lalur = new LalurParteBAccountLookup({ findParteBById: jest.fn(async () =>
 
 function fiscalService(assign: IAccountantAssignmentRepository, pv: IAccountingPolicyVersionRepository) {
   const repo = { upsert: jest.fn(), runTransaction: runTx } as unknown as IFiscalProfileRepository & { upsert: jest.Mock };
-  const company = { findByYear: jest.fn(async () => null) } as unknown as ICompanyFiscalProfileRepository;
+  const company = { findByYear: jest.fn(async () => null), findLatestUpToYear: jest.fn(async () => null) } as unknown as ICompanyFiscalProfileRepository;
   return { svc: new FiscalProfileService(repo, accounts, policy, audit, company, assign, pv, legalParamsSemente), repo };
 }
 

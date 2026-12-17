@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { acrescentar, lerTrilha, pastaDaTrilha, ultimaLinha } from '../engine/auditoria.ts';
+import { after, mock, test } from 'node:test';
+import { acrescentar, completarTrilha, lerTrilha, pastaDaTrilha, ultimaLinha } from '../engine/auditoria.ts';
 import { ErroDoMotor } from '../engine/erros.ts';
 import type { LinhaAuditoria } from '../schemas/linha-auditoria.ts';
 
@@ -56,4 +57,37 @@ test('linha fora do contrato não entra; linha ilegível é erro de infra', () =
   acrescentar(raiz, linha('2026-12-03T12:00:00.000Z'));
   appendFileSync(join(pastaDaTrilha(raiz), '2026-12.jsonl'), '{"versao":1\n');
   assert.throws(() => lerTrilha(raiz), (e) => e instanceof ErroDoMotor && e.codigo === 1 && /linha 2/.test(e.message));
+});
+
+test('fim cortado que nenhum estado tem inteiro é corrupção: nada entra depois dele e a leitura continua recusando', () => {
+  const raiz = raizNova();
+  const arquivo = join(pastaDaTrilha(raiz), '2026-12.jsonl');
+  acrescentar(raiz, linha('2026-12-03T12:00:00.000Z'));
+  const corte = readFileSync(arquivo, 'utf8').slice(0, 30);
+  writeFileSync(arquivo, corte);
+  for (const tentar of [() => acrescentar(raiz, linha('2026-12-04T12:00:00.000Z')), () => completarTrilha(raiz)]) {
+    assert.throws(tentar, (e) => e instanceof ErroDoMotor && e.codigo === 1 && /linha cortada/.test(e.message));
+  }
+  assert.equal(readFileSync(arquivo, 'utf8'), corte);
+  assert.throws(() => lerTrilha(raiz), ErroDoMotor);
+});
+
+test('ler o fim e acrescentar é uma vez só: a trilha fica travada até a linha entrar', () => {
+  const raiz = raizNova();
+  const original = fs.appendFileSync;
+  const visto: boolean[] = [];
+  mock.method(fs, 'appendFileSync', (...args: Parameters<typeof original>) => {
+    visto.push(existsSync(join(pastaDaTrilha(raiz), 'trilha.lock')));
+    return original(...args);
+  });
+  syncBuiltinESMExports();
+  try { acrescentar(raiz, linha('2026-12-03T12:00:00.000Z')); } finally { mock.restoreAll(); syncBuiltinESMExports(); }
+  assert.deepEqual(visto, [true]);
+});
+
+test('a mesma linha não entra duas vezes; a que só começa ou termina igual entra', () => {
+  const raiz = raizNova();
+  for (const id of ['A', 'A', 'A-2', 'A-2', 'A']) acrescentar(raiz, linha('2026-12-03T12:00:00.000Z', { task_id: id }));
+  assert.deepEqual(lerTrilha(raiz).map((l) => l.task_id), ['A', 'A-2']);
+  assert.deepEqual(readdirSync(pastaDaTrilha(raiz)), ['2026-12.jsonl']); // a trava saiu
 });

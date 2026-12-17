@@ -1,12 +1,16 @@
 import { randomInt } from 'crypto';
 import { classifyTaxId, nfeChaveCheckDigit } from '../../../lib/cnpj';
 import { linhaLegalVigente, SemLinhaVigenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { IBSCBS_EXIGIDO_DESDE } from '../dtos/NfeIbsCbsDto';
 import {
   CNF_PROIBIDOS,
   XPROD_HOMOLOGACAO_NFCE,
   type NfePayload,
   type NfePayloadSemNumeracao,
 } from '../dtos/NfePayloadDto';
+import type { CAtivSn } from '../dtos/NfeIbsCbsDto';
+import type { CClassTribIbsCbs, CstIbsCbs } from './ibsCbsTabelas';
+import { baseIbsCbsCents, montarIbsCbsItem, totaisIbsCbs, type AliquotasIbsCbs } from './nfeIbsCbsMontagem';
 import type { Crt } from './nfePrecondicoes';
 
 /**
@@ -52,12 +56,13 @@ export function tPagDoMetodo(paymentMethod: unknown): { tPag: string } | { falta
 }
 
 /**
- * Item 19 (`[RTC-SIMPLES]`, NT 2025.002 v1.52 RV UB12-10): CRT 1/2/4 só leva o grupo IBSCBS a partir de 04/01/2027, e as
- * orientações estão em "NT futura" ainda não transcrita ⇒ a partir dessa data o documento do Simples é recusado.
+ * Item 19 (`[RTC-SIMPLES]`): a NF-e/NFC-e do Simples deve IBS/CBS a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS 4/2026 art. 1º
+ * § 1º II, red. Ato 7/2026), e o leiaute do CRT 1 (NT 2026.005) ainda não foi transcrito ⇒ a partir dessa data o documento do
+ * Simples é recusado. Uma data só, a de `IBSCBS_EXIGIDO_DESDE`.
  */
-export const RTC_SIMPLES_DESDE = '2027-01-04';
+export const RTC_SIMPLES_DESDE = IBSCBS_EXIGIDO_DESDE.simples;
 export const RTC_SIMPLES_NAO_TRANSCRITO =
-  'rtc_simples_nao_transcrito: a partir de 04/01/2027 a NF-e/NFC-e do Simples leva o grupo IBSCBS (NT 2025.002 RV UB12-10), cujas orientações para o CRT 1 estão em NT futura ainda não transcrita';
+  'rtc_simples_nao_transcrito: a partir de 01/03/2027 a NF-e/NFC-e do Simples leva IBS/CBS (Ato Conjunto RFB/CGIBS 7/2026), e o leiaute do CRT 1 (NT 2026.005) ainda não foi transcrito';
 
 /** Limites da NFC-e (item 17 pela A9): Aj. SINIEF 19/16 cl. 4ª VII "a" e § 4º; a linha da UF (§ 5º) vence a nacional. */
 export interface LimitesNfce {
@@ -178,6 +183,8 @@ export interface ItemParaMontagem {
   qty: number;
   vProdCents: number; // já rateado do crédito 3.3 (item 14)
   perfil: { ncm: string; cest: string | null; origem: number; cfopPadrao: string; csosn: string | null; uCom: string; cEan: string; cstPis: string; cstCofins: string };
+  /** Só com `regimeRegular`: CST e cClassTrib já resolvidos (`ibsCbsDoProduto`) e o código de atividade do Simples. */
+  ibsCbs?: { cst: CstIbsCbs; cClassTrib: CClassTribIbsCbs; cAtivSN: CAtivSn };
 }
 
 export interface MontagemNfeInput {
@@ -201,6 +208,11 @@ export interface MontagemNfeInput {
   dest: DestNfe | null;
   itens: ItemParaMontagem[];
   tPag: string;
+  /**
+   * Simples com opção pelo regime regular do IBS/CBS (LC 214/2025 art. 41 § 3º; NT 2026.005 §2.3, CRT 1 com `tpRegimeIBSCBS` = 1): a nota
+   * destaca IBS e CBS pela alíquota cheia e não leva `gTribSN`. Ausente ⇒ a nota de sempre, sem grupo IBSCBS.
+   */
+  regimeRegular?: { aliquotas: AliquotasIbsCbs };
 }
 
 /**
@@ -212,6 +224,7 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
   if (input.crt !== 1) throw new Error('nfe_crt_nao_suportado: a montagem do PR-3 é só do CRT 1 (Simples).');
   const { cUF, UF } = ufDoCodMun(input.codMun);
   const nfce = input.mod === 65;
+  const regular = input.regimeRegular;
   const det = input.itens.map((it, i) => {
     const qCom = qtdTexto(it.qty);
     const vUnCom = vUnTexto(it.vProdCents, it.qty);
@@ -220,6 +233,13 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
     if ('faltante' in pis || 'faltante' in cofins || !it.perfil.csosn) {
       throw new Error(`nfe_pre_condicao_violada: item ${it.productRef} chegou à montagem com faltante (bug do chamador).`);
     }
+    if (Boolean(regular) !== Boolean(it.ibsCbs)) {
+      throw new Error(`nfe_pre_condicao_violada: item ${it.productRef} e nota divergem sobre o regime regular do IBS/CBS (bug do chamador).`);
+    }
+    // UB16-10: no Simples os campos vICMS, vPIS e vCOFINS da nota são zero, então a base é o vProd (a fórmula da NT lê os campos da nota).
+    const ibsCbs = regular && it.ibsCbs
+      ? montarIbsCbsItem(it.ibsCbs, baseIbsCbsCents({ vProdCents: it.vProdCents, vDescCents: 0, vPisCents: 0, vCofinsCents: 0, vIcmsCents: 0 }), regular.aliquotas)
+      : undefined;
     return {
       nItem: i + 1,
       prod: {
@@ -238,11 +258,13 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
         qTrib: qCom,
         vUnTrib: vUnCom,
         indTot: 1 as const,
+        ...(it.ibsCbs ? { cAtivSN: it.ibsCbs.cAtivSN } : {}),
       },
       imposto: {
         ICMS: icmsSimples(it.perfil.csosn, it.perfil.origem),
         PIS: pis.grupo,
         COFINS: cofins.grupo,
+        ...(ibsCbs ? { IBSCBS: ibsCbs } : {}),
       },
     };
   });
@@ -285,6 +307,7 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
         },
         IE: e.ie,
         CRT: input.crt,
+        ...(regular ? { tpRegimeIBSCBS: 1 as const } : {}),
       },
       ...(input.dest ? { dest: input.dest } : {}),
       det: det as NfePayloadSemNumeracao['infNFe']['det'],
@@ -294,6 +317,7 @@ export function montarNfe(input: MontagemNfeInput): NfePayloadSemNumeracao {
           vFrete: zero, vSeg: zero, vDesc: zero, vII: zero, vIPI: zero, vIPIDevol: zero, vPIS: zero, vCOFINS: zero,
           vOutro: zero, vNF: moneyDeCents(vProd),
         },
+        ...(regular ? { IBSCBSTot: totaisIbsCbs(det.flatMap((d) => (d.imposto.IBSCBS ? [d.imposto.IBSCBS] : []))) } : {}),
       },
       transp: { modFrete: 9 },
       pag: { detPag: [{ tPag: input.tPag, vPag: moneyDeCents(vProd) }] },
