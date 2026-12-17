@@ -65,7 +65,7 @@ export const BANK_CHARGE_KINDS_BY_SIDE: Record<BankSettlementTitleType, readonly
   RECEIVABLE: ['JUROS_MORA', 'MULTA_MORA'],
 };
 /** Domínio de `bank_settlement_items.shortfallTreatment` (E12, PR-3). IBS-CBS-2027 PR-4: `SPLIT_IBS_CBS` (EMENDA PR-4, dono 22/10). */
-export const SHORTFALL_TREATMENTS = ['PARTIAL', 'DISCOUNT', 'SPLIT_IBS_CBS'] as const;
+export const SHORTFALL_TREATMENTS = ['PARTIAL', 'DISCOUNT', 'SPLIT_IBS_CBS', 'WITHHOLDING'] as const;
 /** Domínio de `payable_payments.kind` / `receivable_receipts.kind` (E13, PR-3); a coluna nasce no PR-1 (E5). */
 // RETENCOES-FONTE PR-2 (item 14; C4): `WITHHOLDING` = baixa sem caixa da retenção feita (F-RET-10 a).
 export const SETTLEMENT_KINDS = ['PAYMENT', 'DISCOUNT', 'SPLIT_IBS_CBS', 'WITHHOLDING'] as const;
@@ -93,6 +93,18 @@ export function competenciaPadraoDoSplit(lineDate: string): string {
 export function diferencaDoSplit(grossCents: number, openCents: number, split: { ibsCents: number; cbsCents: number }): number {
   return openCents - grossCents - split.ibsCents - split.cbsCents;
 }
+
+// ── RETENCOES-FONTE PR-3 (item 26): a falta da linha é imposto retido pelo cliente ──
+/** `bank_settlement_items.shortfallTreatment` da retenção sofrida. */
+export const WITHHOLDING_TREATMENT = 'WITHHOLDING' as const;
+export const WITHHOLDING_NOT_ALLOWED_PAYABLE = 'withholding_not_allowed_payable';
+export const WITHHOLDING_MISMATCH = 'withholding_mismatch';
+
+/** Item 26 (pura): linha (+ tarifa) + Σ retido = saldo. Devolve a falta que sobra (≠ 0 ⇒ `withholding_mismatch`). */
+export function diferencaDaRetencao(grossCents: number, openCents: number, partes: readonly { amountCents: number }[]): number {
+  return openCents - grossCents - partes.reduce((s, p) => s + p.amountCents, 0);
+}
+
 /** Tarifa bancária: classe própria, fora de `BANK_CHARGE_KINDS` (E27); valor em `item.feeCents`. */
 export const BANK_FEE_KIND = 'TARIFA_BANCARIA' as const;
 

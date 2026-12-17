@@ -2441,6 +2441,42 @@
             "cbsCents"
           ],
           "additionalProperties": false
+        },
+        "withholdings": {
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tributo": {
+                "type": "string",
+                "enum": [
+                  "IRRF",
+                  "CSLL",
+                  "COFINS",
+                  "PIS",
+                  "INSS"
+                ]
+              },
+              "amountCents": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 8796093022207
+              },
+              "documento": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "required": [
+              "tributo",
+              "amountCents",
+              "documento"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

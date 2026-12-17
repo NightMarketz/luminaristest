@@ -43,7 +43,7 @@ export class BankSettlementRepository implements IBankSettlementRepository {
   public async findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<BankSettlementItemWithLine | null> {
     return this.db(tx).bankSettlementItem.findFirst({
       where: { id, ...accountingScopeWhere(scope), deletedAt: null },
-      include: { statementLine: true },
+      include: { statementLine: true, withholdingParts: { orderBy: { tributo: 'asc' } } },
     });
   }
 
@@ -67,7 +67,7 @@ export class BankSettlementRepository implements IBankSettlementRepository {
     const [items, total] = await Promise.all([
       prisma.bankSettlementItem.findMany({
         where,
-        include: { statementLine: true },
+        include: { statementLine: true, withholdingParts: { orderBy: { tributo: 'asc' } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (params.page - 1) * params.limit,
         take: params.limit,
@@ -100,6 +100,16 @@ export class BankSettlementRepository implements IBankSettlementRepository {
     const row = await this.db(tx).bankSettlementItem.findFirst({ where: { id, ...accountingScopeWhere(scope), deletedAt: null } });
     if (!row) throw new Error(`bank_settlement_items ${id} desapareceu durante o update`);
     return row;
+  }
+
+  public async createWithholdingParts(
+    itemId: string,
+    partes: readonly { tributo: string; amountCents: number; documento: string }[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.bankSettlementWithholdingPart.createMany({
+      data: partes.map((p) => ({ itemId, tributo: p.tributo, cents: BigInt(p.amountCents), documento: p.documento })),
+    });
   }
 
   public async compareAndSetStatus(

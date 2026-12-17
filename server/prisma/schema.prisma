@@ -2574,6 +2574,7 @@ model BankSettlementItem {
   splitIbsReceiptId    String? // receivable_receipts.id (kind SPLIT_IBS_CBS) — etapa SPLIT, idempotente pelo id gravado
   splitCbsReceiptId    String?
   chargeParts          BankSettlementChargePart[]
+  withholdingParts     BankSettlementWithholdingPart[]
   confirmedById   String?
   confirmedAt     DateTime?
   createdAt       DateTime          @default(now())
@@ -2597,6 +2598,20 @@ model BankSettlementChargePart {
 
   @@unique([itemId, kind])
   @@map("bank_settlement_charge_parts")
+}
+
+// RETENCOES-FONTE PR-3, item 26: a falta da linha é imposto que o cliente reteve (shortfallTreatment = 'WITHHOLDING').
+// Value-object do item, gravado no 1º confirm e relido pelo retry; a TaxWithholding nasce no recebimento (item 24).
+model BankSettlementWithholdingPart {
+  id        String             @id @default(cuid())
+  itemId    String
+  item      BankSettlementItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  tributo   String // IRRF | CSLL | COFINS | PIS | INSS
+  cents     BigInt
+  documento String // comprovante ou nota
+
+  @@unique([itemId, tributo])
+  @@map("bank_settlement_withholding_parts")
 }
 
 // Configuração por escopo (decisão do dono 2026-09-15, questionário na sessão do F7): 1 linha por

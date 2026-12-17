@@ -1,4 +1,4 @@
-import type { AccountingScopeSettings, BankSettlementItem, BankStatementLine, Prisma } from 'generated/prisma';
+import type { AccountingScopeSettings, BankSettlementItem, BankSettlementWithholdingPart, BankStatementLine, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { BankSettlementStatus, BankSettlementStep, BankSettlementTitleType, CandidateTitle } from '../models/BankSettlement.model';
 
@@ -45,7 +45,7 @@ export interface IbsCbsSplitExtinto {
   amountCents: bigint;
 }
 
-export type BankSettlementItemWithLine = BankSettlementItem & { statementLine: BankStatementLine };
+export type BankSettlementItemWithLine = BankSettlementItem & { statementLine: BankStatementLine; withholdingParts: BankSettlementWithholdingPart[] };
 
 /**
  * BE-INCR-BANK-SETTLEMENT (nó F7) — único lugar com `prisma.bankSettlementItem.*` e
@@ -64,6 +64,8 @@ export interface IBankSettlementRepository {
   /** Itens PENDING das linhas de um extrato — o scan os re-avalia (stale, item 10). */
   findPendingByStatement(scope: AccountingScope, statementId: string, tx?: Prisma.TransactionClient): Promise<BankSettlementItem[]>;
   update(scope: AccountingScope, id: string, patch: BankSettlementItemPatch, tx?: Prisma.TransactionClient): Promise<BankSettlementItem>;
+  /** RETENCOES-FONTE item 26: retenções informadas no 1º confirm (na mesma tx do `shortfallTreatment`). */
+  createWithholdingParts(itemId: string, partes: readonly { tributo: string; amountCents: number; documento: string }[], tx: Prisma.TransactionClient): Promise<void>;
   /**
    * CAS de estado (item 15, concorrência): `status = from → to` numa única `updateMany` scoped.
    * Devolve 1 = venceu; 0 = outro chamador venceu ou o item não está em `from`.

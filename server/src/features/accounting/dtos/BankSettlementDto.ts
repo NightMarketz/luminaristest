@@ -3,6 +3,7 @@ import { PAYMENT_METHODS } from '../models/Payable.model';
 import { BANK_SETTLEMENT_STATUSES } from '../models/BankSettlement.model';
 import { PROVIDER_BALANCE_METHOD } from '../models/Receivable.model';
 import { MAX_CENTS } from '../models/money';
+import { SufferedWithholdingSchema } from './ReceivableDto';
 
 /**
  * F5 PR-3 (P3-9, F-PP-7 a): o F7 aceita também `ProviderBalance` — a conta vem da PaymentAccount do extrato, não do
@@ -48,12 +49,17 @@ export const BankSettlementSplitSchema = z
   .refine((s) => s.ibsCents + s.cbsCents > 0, { message: 'split sem valor: informe ibsCents e/ou cbsCents maiores que zero' });
 export type BankSettlementSplitInput = z.infer<typeof BankSettlementSplitSchema>;
 
-/** POST /api/bank-settlements/:id/confirm */
+/**
+ * POST /api/bank-settlements/:id/confirm
+ * `withholdings` (RETENCOES-FONTE item 26): imposto que o cliente reteve. Só recebível, sem `split` junto, e
+ * `|linha| + tarifa + Σ retido = saldo`: tudo checado no pré-cheque do serviço (400 nomeado, sem efeito).
+ */
 export const ConfirmBankSettlementSchema = z
   .object({
     unitId: z.string().min(1),
     method: z.enum(BANK_SETTLEMENT_METHODS),
     split: BankSettlementSplitSchema.optional(),
+    withholdings: z.array(SufferedWithholdingSchema).min(1).max(5).optional(),
   })
   .strict();
 export type ConfirmBankSettlementInput = z.infer<typeof ConfirmBankSettlementSchema>;

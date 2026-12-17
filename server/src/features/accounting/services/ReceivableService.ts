@@ -47,6 +47,7 @@ import type {
   CreateReceivableInput,
   ListReceivablesQueryInput,
   RegisterReceiptInput,
+  SufferedWithholdingInput,
 } from '../dtos/ReceivableDto';
 import type { CreateReceiptData, IReceivableRepository, ReceivableWithReceipts } from '../repositories/IReceivableRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -806,6 +807,18 @@ export class ReceivableService {
   // ---------------------------------------------------------------------------
   // Private helpers
   // ---------------------------------------------------------------------------
+
+  /** Item 26: o pré-cheque da baixa bancária pergunta ANTES do efeito se o recebimento aceitaria estas retenções (400 nomeado). */
+  async conferirRetencoesSofridas(
+    scope: AccountingScope,
+    receivableId: string,
+    recebimento: { amountCents: number; receivedAt: string },
+    retencoes: readonly SufferedWithholdingInput[],
+  ): Promise<void> {
+    const receivable = await this.receivableRepo.findById(scope, receivableId);
+    if (!receivable) throw new NotFoundError('Conta a receber não encontrada.');
+    await this.exigirSuffered().planejar(scope, receivable, recebimento, retencoes);
+  }
 
   private exigirSuffered(): SufferedWithholdingService {
     if (!this.suffered) throw new ValidationError('Retenção no recebimento indisponível.');
