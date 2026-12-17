@@ -1,0 +1,213 @@
+diff --git a/docs/operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md b/docs/operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md
+index 96195c5a2..7f6536ebe 100644
+--- a/docs/operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md
++++ b/docs/operating-manual/HARNESS-LINHA-DETERMINISTICA-brief.md
+@@ -692,6 +692,7 @@ export const EstadoTarefa = z.object({
+   pr: z.number().int().optional(), head_sha: z.string().optional(), release: z.string().optional(),
+   saidas: z.array(z.object({ attempt: z.number().int(), sha256: z.string(), codigo_declarado: CodigoSaida })),
+   atualizado_em: z.string().datetime(),
++  linha_pendente: LinhaAuditoria.optional(),   // gravada com o estado; sai quando a trilha a tem
+ });
+ export const LinhaAuditoria = z.object({
+   versao: z.literal(1), ts: z.string().datetime(), ator: z.enum(['motor', 'hook', 'dono']),
+@@ -767,10 +768,11 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
+ 
+ | Evento do motor | Chamada à caixa (só para `tipo: lacuna`) |
+ |---|---|
+-| `despacho` (→ `BUILDING`) | `tomar <id> --ferramenta t3 --rotina <r> --sessao "<s>"` |
++| `despacho` (→ `BUILDING`) | `tomar <id> --ferramenta t3 --rotina <r> --sessao "<s>"`, com `--correcao` se a lacuna está `em-pr` |
+ | `saida_lida` com PR aberto | `set <id> --estado em-pr --destino "PR #<n>" --pr <n>` |
+ | `limite` (→ `CIRCUIT_BREAKER_TRIPPED`) e `NEEDS_HUMAN` | `set <id> --estado com-dono --destino "<motivo>"` |
+ | `ambiguidade` (→ `BLOCKED_AMBIGUITY`) | `set <id> --estado com-dono --destino "fork: <pergunta>"` |
++| `dono_libera`, e `spec_entregue` depois de `BLOCKED_AMBIGUITY` | se está `com-dono`: `set <id> --estado aberta --destino "reaberta pelo dono: <frase ou motivo>"`. O ok vale também para a primeira recusa do teto da caixa (dono, 2026-12-16) |
+ | sessão terminou sem PR | `soltar <id>` |
+ | `assinado` (→ `DONE`) | nenhuma: o `sincronizar` já marca `resolvida` pelo merge |
+ | `dono_cancela` | `set <id> --estado descartada --destino "<frase>"` |
+diff --git a/harness/__tests__/caixa.test.ts b/harness/__tests__/caixa.test.ts
+index 6d390aa82..7780d0052 100644
+--- a/harness/__tests__/caixa.test.ts
++++ b/harness/__tests__/caixa.test.ts
+@@ -19,10 +19,14 @@ const PR = { numero: 7, estado: 'OPEN' } as const;
+ const recusa = (codigo: number, texto: RegExp) => (e: unknown) =>
+   e instanceof ErroDoMotor && e.codigo === codigo && texto.test(e.message);
+ 
+-/** Uma lacuna ligada a uma caixa que anota as chamadas e devolve `resposta`. */
+-function lacuna(muda: Partial<EstadoTarefa> = {}, resposta: Resultado = ok()) {
++/** Uma lacuna ligada a uma caixa que anota as chamadas e devolve `resposta`; o `show` de um tomar devolve `estado`. */
++function lacuna(muda: Partial<EstadoTarefa> = {}, resposta: Resultado = ok(), estado = 'aberta') {
+   const chamadas: string[][] = [];
+-  const amb = ambienteFalso({ caixa: (args) => { chamadas.push([...args]); return resposta; } });
++  const amb = ambienteFalso({ caixa: (args) => {
++    if (args[0] === 'show' && !resposta.stdout) return ok(JSON.stringify({ estado }));
++    chamadas.push([...args]);
++    return resposta;
++  } });
+   const t = tarefa({ task_id: ID, tipo: 'lacuna', ...muda });
+   const ctx = (evento: Evento, opcoes: Opcoes = {}): Contexto => ({ amb, tarefa: t, evento, opcoes });
+   const espelhar = (evento: Evento, para: Estado, colhido: Colhido = { fatos: {} }, opcoes: Opcoes = {}): string[][] => {
+@@ -45,10 +49,10 @@ test('a recusa da caixa sai com o código dela; código desconhecido é erro de
+   assert.throws(() => tomar(muda.ctx('despacho', SESSAO)), recusa(1, /^caixa tomar: saiu com 9$/));
+ });
+ 
+-test('despacho toma a posse; com PR já publicado, em modo correção', () => {
++test('despacho toma a posse; lacuna em-pr, em modo correção', () => {
+   const base = ['tomar', ID, '--ferramenta', 't3', '--rotina', 'linha', '--sessao', 's1'];
+   assert.deepEqual(lacuna().espelhar('despacho', 'BUILDING', undefined, SESSAO), [base]);
+-  assert.deepEqual(lacuna({ pr: 7 }).espelhar('despacho', 'BUILDING', undefined, SESSAO), [[...base, '--correcao']]);
++  assert.deepEqual(lacuna({ pr: 7 }, ok(), 'em-pr').espelhar('despacho', 'BUILDING', undefined, SESSAO), [[...base, '--correcao']]);
+ });
+ 
+ test('rotina e sessão ausentes, em branco ou começando com -- saem 2 antes de chamar a caixa', () => {
+@@ -79,6 +83,10 @@ test('paradas vão ao dono e o cancelamento descarta, com o destino numa linha q
+   assert.deepEqual(m.espelhar('dono_cancela', 'CANCELLED', undefined, { frase: '--desisto' }), [set('descartada', '· --desisto')]);
+ });
+ 
++test('cancelamento sem frase leva o motivo à caixa', () => {
++  assert.deepEqual(lacuna().espelhar('dono_cancela', 'CANCELLED'), [set('descartada', 'o motivo')]);
++});
++
+ test('evento fora da tabela não chama a caixa; tarefa de nó nunca chama', () => {
+   assert.deepEqual(lacuna().espelhar('ci_verde', 'MERGE_QUEUE'), []);
+   assert.deepEqual(lacuna().espelhar('assinado', 'DONE'), []);
+@@ -124,7 +132,10 @@ function caixaReal() {
+   return {
+     amb, ctx,
+     despachar: (sessao: string, muda: Partial<EstadoTarefa> = {}) => tomar(ctx('despacho', { rotina: 'linha', sessao }, muda)),
+-    lida: () => JSON.parse(caixa(['show', id]).stdout) as { despachos: number; estado: string; posse?: { modo: string }; pr?: string },
++    parar: (estado: 'CIRCUIT_BREAKER_TRIPPED' | 'BLOCKED_AMBIGUITY') =>
++      espelharNaCaixa(ctx(estado === 'BLOCKED_AMBIGUITY' ? 'ambiguidade' : 'limite'), estado, { fatos: {} }, 'parou'),
++    liberar: () => espelharNaCaixa(ctx('dono_libera', { frase: 'pode seguir' }, { estado: 'CIRCUIT_BREAKER_TRIPPED' }), 'PLAN_APPROVED', { fatos: {} }, ''),
++    lida: () => JSON.parse(caixa(['show', id]).stdout) as { despachos: number; estado: string; destino: string; posse?: { modo: string }; pr?: string },
+   };
+ }
+ 
+@@ -163,3 +174,45 @@ test('caixa real: o quarto despacho sai 4 e a lacuna vai ao dono', () => {
+   assert.throws(() => m.despachar('s4'), recusa(4, /teto de tentativas/));
+   assert.equal(m.lida().estado, 'com-dono');
+ });
++
++test('caixa real: o ok do dono e a spec de volta reabrem a lacuna, e o próximo despacho a toma (8fb0)', () => {
++  const spec = (m: ReturnType<typeof caixaReal>, estado: Estado) =>
++    espelharNaCaixa(m.ctx('spec_entregue', {}, { estado }), 'SPEC_LOCKED', { fatos: {} }, 'BRIEF novo');
++  const casos = [
++    ['CIRCUIT_BREAKER_TRIPPED', 'pode seguir', (m: ReturnType<typeof caixaReal>) => m.liberar()],
++    ['BLOCKED_AMBIGUITY', 'BRIEF novo', (m: ReturnType<typeof caixaReal>) => spec(m, 'BLOCKED_AMBIGUITY')],
++  ] as const;
++  for (const [parada, porque, voltar] of casos) {
++    for (const comPr of [false, true]) {
++      const m = caixaReal();
++      m.despachar('s1');
++      if (comPr) espelharNaCaixa(m.ctx('saida_lida'), 'STATIC_GATES', { fatos: { pr: PR } }, '');
++      m.parar(parada);
++      spec(m, 'INTAKE');
++      espelharNaCaixa(m.ctx('plano_aprovado'), 'PLAN_APPROVED', { fatos: {} }, '');
++      assert.equal(m.lida().estado, 'com-dono'); // só os dois eventos reabrem
++      voltar(m);
++      voltar(m);
++      assert.deepEqual([m.lida().estado, m.lida().destino], ['aberta', `reaberta pelo dono: ${porque}`]);
++      m.despachar('s2', comPr ? { pr: 7 } : {});
++      voltar(m); // quem já tem a posse não a perde
++      assert.equal(m.lida().posse?.modo, 'sessao');
++    }
++  }
++});
++
++test('caixa real: o ok do dono recomeça a conta de 3 despachos uma vez; sem outro ok, o teto volta a valer', () => {
++  const m = caixaReal();
++  const tres = (n: number) => {
++    for (const i of [1, 2, 3]) {
++      m.despachar(`s${n}-${i}`);
++      espelharNaCaixa(m.ctx('saida_lida'), 'BUILDING', { fatos: {} }, '');
++    }
++  };
++  tres(1);
++  m.parar('CIRCUIT_BREAKER_TRIPPED');
++  m.liberar();
++  tres(2);
++  assert.throws(() => m.despachar('s3'), recusa(4, /teto de tentativas/));
++  assert.equal(m.lida().estado, 'com-dono');
++});
+diff --git a/harness/engine/caixa.ts b/harness/engine/caixa.ts
+index 51f40d644..5fbbfb178 100644
+--- a/harness/engine/caixa.ts
++++ b/harness/engine/caixa.ts
+@@ -24,16 +24,20 @@ function nome(opcoes: Opcoes, opcao: Opcao): string {
+   return valor;
+ }
+ 
++/** O registro da lacuna na caixa. */
++function ler(amb: Ambiente, id: string): { no?: unknown; estado?: unknown; destino?: unknown } {
++  const texto = chamar(amb, ['show', id]);
++  try {
++    const lido: unknown = JSON.parse(texto);
++    if (lido && typeof lido === 'object') return lido;
++  } catch { /* cai no erro abaixo */ }
++  throw infra(`caixa show ${id} não devolveu JSON`);
++}
++
+ /** O nó do plano de uma tarefa. Para lacuna, o campo `no` do registro dela na caixa. */
+ export function noDaTarefa(amb: Ambiente, tarefa: EstadoTarefa): string | undefined {
+   if (tarefa.tipo === 'no') return tarefa.task_id;
+-  const texto = chamar(amb, ['show', tarefa.task_id]);
+-  let no: unknown;
+-  try {
+-    no = (JSON.parse(texto) as { no?: unknown }).no;
+-  } catch {
+-    throw infra(`caixa show ${tarefa.task_id} não devolveu JSON`);
+-  }
++  const { no } = ler(amb, tarefa.task_id);
+   return typeof no === 'string' && no.trim() ? no.trim() : undefined;
+ }
+ 
+@@ -50,17 +54,35 @@ const emUmaLinha = (texto: string): string => {
+   return limpo.startsWith('--') ? `· ${limpo}` : limpo;
+ };
+ 
+-function marcar(amb: Ambiente, id: string, estado: 'em-pr' | 'com-dono' | 'descartada', destino: string, pr?: number): void {
++function marcar(amb: Ambiente, id: string, estado: 'aberta' | 'em-pr' | 'com-dono' | 'descartada', destino: string, pr?: number): void {
+   chamar(amb, ['set', id, '--estado', estado, '--destino', emUmaLinha(destino), ...(pr === undefined ? [] : ['--pr', String(pr)])]);
+ }
+ 
+-/** Tarefa com PR já publicado só volta a ter posse em modo correção. */
++const PELO_DONO = 'reaberta pelo dono:';
++
++/**
++ * Lacuna `em-pr` só volta a ter posse em modo correção. A caixa tem a própria conta de 3 sessões e só a recomeça depois
++ * de recusar a quarta: se o dono reabriu a lacuna e ninguém a tomou desde então, o ok dele vale para essa recusa, uma vez.
++ */
+ export function tomar({ amb, tarefa, opcoes }: Contexto): void {
+   if (tarefa.tipo !== 'lacuna') return;
+-  chamar(amb, [
+-    'tomar', tarefa.task_id, '--ferramenta', 't3', '--rotina', nome(opcoes, 'rotina'), '--sessao', nome(opcoes, 'sessao'),
+-    ...(tarefa.pr === undefined ? [] : ['--correcao']),
+-  ]);
++  const id = tarefa.task_id;
++  const pedido = ['tomar', id, '--ferramenta', 't3', '--rotina', nome(opcoes, 'rotina'), '--sessao', nome(opcoes, 'sessao')];
++  const { estado, destino } = ler(amb, id);
++  if (estado === 'em-pr') pedido.push('--correcao');
++  try {
++    chamar(amb, pedido);
++  } catch (e) {
++    const reaberta = estado === 'aberta' && typeof destino === 'string' && destino.startsWith(PELO_DONO);
++    if (!(reaberta && e instanceof ErroDoMotor && e.codigo === 4)) throw e;
++    marcar(amb, id, 'aberta', destino);
++    chamar(amb, pedido);
++  }
++}
++
++/** O dono respondeu: a lacuna que esperava por ele volta à fila. Em outro estado alguém já mexeu nela, e fica como está. */
++function reabrir(amb: Ambiente, id: string, porque: string): void {
++  if (ler(amb, id).estado === 'com-dono') marcar(amb, id, 'aberta', `${PELO_DONO} ${porque}`);
+ }
+ 
+ /** A tabela do §5: o que uma transição de lacuna faz na caixa. Evento fora da tabela não chama nada. */
+@@ -69,6 +91,9 @@ export function espelharNaCaixa(ctx: Contexto, para: Estado, colhido: Colhido, m
+   if (tarefa.tipo !== 'lacuna') return;
+   const id = tarefa.task_id;
+   if (evento === 'despacho') return tomar(ctx);
++  if (evento === 'dono_libera' || (evento === 'spec_entregue' && tarefa.estado === 'BLOCKED_AMBIGUITY')) {
++    return reabrir(amb, id, opcoes.frase ?? motivo);
++  }
+   if (para === 'CANCELLED') return marcar(amb, id, 'descartada', opcoes.frase ?? motivo);
+   if (para === 'CIRCUIT_BREAKER_TRIPPED') return marcar(amb, id, 'com-dono', motivo);
+   if (para === 'BLOCKED_AMBIGUITY') return marcar(amb, id, 'com-dono', `fork: ${colhido.pergunta ?? motivo}`);
