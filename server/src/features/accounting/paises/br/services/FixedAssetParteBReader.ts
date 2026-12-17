@@ -1,12 +1,12 @@
 import type { FixedAsset, FixedAssetClass, Prisma } from 'generated/prisma';
-import { ValidationError } from '../../../lib/errors';
-import { amortizationTerms, quotaCumulativa, quotaCumulativaLinear } from '../models/FixedAsset.model';
-import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import type { LalurPeriodo } from '../models/Lalur.model';
-import type { IFixedAssetRepository } from '../repositories/IFixedAssetRepository';
-import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
-import type { AccountingScope } from '../models/AccountingScope';
-import { DEPRECIATION_SOURCE_TYPE } from './DepreciationService';
+import { ValidationError } from '../../../../../lib/errors';
+import { amortizationTerms, quotaCumulativa, quotaCumulativaLinear } from '../../../models/FixedAsset.model';
+import { LEDGER_STATUSES } from '../../../models/ledgerStatus';
+import type { LalurPeriodo } from '../../../models/Lalur.model';
+import type { IFixedAssetRepository } from '../../../repositories/IFixedAssetRepository';
+import type { IJournalEntryRepository } from '../../../repositories/IJournalEntryRepository';
+import type { AccountingScope } from '../../../models/AccountingScope';
+import { DEPRECIATION_SOURCE_TYPE } from '../../../services/DepreciationService';
 import type { FixedAssetParteBRow, IFixedAssetReader } from './IFixedAssetReader';
 
 /** Meses de `from` até `to`, inclusive — a MESMA fórmula de `DepreciationService`/`FixedAssetService` (item 12). */

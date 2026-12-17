@@ -89,3 +89,10 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
   tomador"; o recebimento só baixa esse valor. Isso **muda o item 25 do BRIEF** (que lançava no recebimento) no PR-3/PR-4.
 - **P-RET-9:** confirmada pelo manual da Reinf (item 11) e pelo FAQ 1.17: autônomo que já vai ao eSocial não vai ao R-4010.
 - Nada vai ao contador. Estado e autorização **não mudam**.
+
+## Fold 16/12 — data da retenção sofrida
+
+- **Dono, chat, 16/12/2026:** "Data de recebimento é o que vale". A retenção sofrida segue a data em que o dinheiro entra,
+  não a data em que o cliente reteve: crédito em janeiro de 2027 não aceita PIS nem COFINS retidos, mesmo com retenção feita
+  em dezembro de 2026. É a regra do item 24 (PR-3, `SufferedWithholdingService`).
+- Estado e autorização **não mudam**.
