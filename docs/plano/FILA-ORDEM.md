@@ -92,8 +92,9 @@ espera o [[M2]].
 ## D. Planejado, esperando `executa` ou decisão
 
 - **Forks ratificados, falta o `executa`:** [[W3]] (tem defeito ativo), [[W8]], [[X10a]] (emissão nativa com o A1 no
-  servidor), [[ICMS-EFD]], [[MAQUINA-DE-ESTADOS]], [[LEGAL-REGRAS]], [[SIMULACAO-CENARIO]], [[USUARIOS-DO-TENANT]],
+  servidor), [[ICMS-EFD]], [[MAQUINA-DE-ESTADOS]], [[LEGAL-REGRAS]], [[SIMULACAO-CENARIO]],
   [[MODULOS-DE-PARCEIROS]], [[BOTADMIN-SYNC]], [[INTEGRA-CONTADOR]].
+- **`executa` dado, esperando a vez da migração:** [[USUARIOS-DO-TENANT]] ([[D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA]]).
 - **Sem BRIEF:** [[VINCULO-AGENTE-EXTERNO]] (falta autorizar o PRE-ADR), [[BUILDER-VERTICAIS]] P5 (horizonte).
 - **Bloqueado por outro nó ou gate:** [[HARNESS-LGPD]] (depois do [[HARNESS]]), [[X10i]] (parecer do A1 e [[M2]]),
   [[CSLL-RESSEGURADORES]] (leiaute novo da ECF), [[P-IA]] e a fase CNAB do [[F5]] ([[D6]]), [[E9]] ([[D2]]).

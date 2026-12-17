@@ -9,6 +9,9 @@ atualizado: "2026-12-13"
 ---
 # D-2026-12-12-USUARIOS-DO-TENANT
 
+> **Completada em 17/12/2026** por [D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA](D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA.md): o `executa` de UT-1 a UT-5 e da PR-PERM-NFCE foi dado. O texto
+> abaixo fica como estava em 13/12, inclusive onde diz que nenhum `executa` foi dado.
+
 **Estado:** `decided`. O §1 é a decisão que abriu o nó e o §2 é a ratificação dos forks do
 [PRE-ADR-USUARIOS-DO-TENANT](../../adr/PRE-ADR-USUARIOS-DO-TENANT.md). As duas aconteceram no mesmo dia e no mesmo
 questionário. Nó: [[USUARIOS-DO-TENANT]]. BRIEF: `docs/accounting/BE-INCR-USUARIOS-DO-TENANT-brief.md`.
