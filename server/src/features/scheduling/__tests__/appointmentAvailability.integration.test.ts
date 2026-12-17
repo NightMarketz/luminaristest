@@ -185,7 +185,7 @@ describe('item 28 — os caminhos de escrita passam pelo gate', () => {
   it('agente do chat: a proposta confirmada passa pelo mesmo serviço', async () => {
     const s = await seed();
     await mondaySchedule({ employeeId: s.employeeId }, s.unitId);
-    const proposals = { findById: async () => ({ id: 'p1', userId: A, action: 'CREATE', tableId: await tableId(A, 'appointments'), data: appt(s, at(TUE, '10:00'), at(TUE, '11:00')) }), delete: async () => undefined, deleteOldProposals: async () => undefined };
+    const proposals = { findById: async () => ({ id: 'p1', userId: A, action: 'CREATE', tableId: await tableId(A, 'appointments'), data: appt(s, at(TUE, '10:00'), at(TUE, '11:00')) }), delete: async () => undefined, deleteOldProposals: async () => undefined, transition: async () => true, runTransaction: (fn: never) => prisma.$transaction(fn) };
     const agent = new LuminarisAgentService(service, proposals as never, policy, { afterDataWrite: () => undefined } as never, {} as never);
     expect(await codeOf(agent.executeProposal(ctxOf(A), 'p1'))).toBe('OUTSIDE_AVAILABILITY');
   });

@@ -65,7 +65,7 @@ function GenericChatWidget({
     });
 
     // Detectar novas propostas nas mensagens para abrir o modal
-    const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ProposalState, (typeof messages)[number]>(messages);
+    const [proposalToConfirm, setProposalToConfirm] = useProposalToConfirm<ProposalState, (typeof messages)[number]>(messages, isInstanceLoading ? null : chatInstanceId);
 
     // Hook para gerenciar lista de conversas (dropdown)
     const {
@@ -129,16 +129,18 @@ function GenericChatWidget({
 
     const handleSelectInstance = useCallback((widgetInstanceId: string) => {
         log('👆 Selecionando:', widgetInstanceId);
-        setActiveWidgetId(widgetInstanceId);
+        // Mesmo id já escolhido (a abertura dele falhou): o estado não muda, então o pedido é refeito aqui.
+        if (widgetInstanceId === activeWidgetId) void initializeChat(widgetInstanceId);
+        else setActiveWidgetId(widgetInstanceId);
         toggleDropdown();
-    }, [toggleDropdown]);
+    }, [activeWidgetId, initializeChat, toggleDropdown]);
 
     const handleSend = useCallback(async () => {
-        if (!inputValue.trim() || isSendingMessage || isInstanceLoading) return;
+        if (!chatInstanceId || !inputValue.trim() || isSendingMessage || isInstanceLoading) return;
         const message = inputValue;
         setInputValue('');
         await handleSendMessage(message);
-    }, [inputValue, isSendingMessage, isInstanceLoading, handleSendMessage]);
+    }, [chatInstanceId, inputValue, isSendingMessage, isInstanceLoading, handleSendMessage]);
 
     const handleKeyPress = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -338,7 +340,7 @@ function GenericChatWidget({
                         className="flex-1 resize-none rounded custom-scrollbar border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-neutral-800/80 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-black dark:focus:ring-white disabled:opacity-50"
                         style={{ minHeight: '38px', maxHeight: '120px' }}
                     />
-                    <button type="button" aria-label={t('chat.send_button', 'Enviar')} onClick={handleSend} disabled={isLoading || !inputValue.trim()} className="flex-shrink-0 p-2 rounded bg-black dark:bg-white text-white dark:text-black hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                    <button type="button" aria-label={t('chat.send_button', 'Enviar')} onClick={handleSend} disabled={isLoading || !chatInstanceId || !inputValue.trim()} className="flex-shrink-0 p-2 rounded bg-black dark:bg-white text-white dark:text-black hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed transition">
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
                     </button>
                 </div>

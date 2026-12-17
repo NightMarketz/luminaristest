@@ -1,0 +1,8 @@
+{
+  "fase": "en",
+  "passos": {},
+  "divergencias": [
+    "erro do driver: Invalid regular expression: /(Customize|Customizar|Confirm|Confirmar|Create|Criar|Send|Enviar|Manual|Conversational|Conversacional|New field|Novo campo|Save|Salvar|Show|Hide|Mostrar|Ocultar/i: Unterminated group\nnew RegExp (<anonymous>)"
+  ],
+  "entrevista": "ok"
+}

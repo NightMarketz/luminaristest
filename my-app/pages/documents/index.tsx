@@ -44,31 +44,40 @@ function DocumentListPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchDocuments = useCallback(async (silent = false) => {
+  // Carga em si, em cadeia de promise: só grava estado na resposta. O efeito de montar a chama; o estado já nasce carregando.
+  const loadDocuments = useCallback((silent = false): Promise<void> => {
+    return DocumentService.getDocuments()
+      .then((response) => {
+        const result = response as { data?: { documents?: unknown[] } | unknown[] };
+        // Backend returns { success, data: { documents: [...], totalCount } }.
+        // Fall back to a bare array in case the endpoint shape changes.
+        const payload = result?.data;
+        const list = Array.isArray(payload)
+          ? payload
+          : (payload?.documents ?? []);
+        setDocuments(list as typeof documents);
+      })
+      .catch((e: unknown) => {
+        // Reconsulta silenciosa que falha não derruba a lista já mostrada.
+        if (!silent) setError(resolveErrorMessage(e, tRef.current));
+      })
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
+  }, [tRef]);
+
+  // Reconsulta pedida pela tela (botões e timer): fora do modo silencioso, volta a "carregando" e limpa o erro antes.
+  const fetchDocuments = useCallback((silent = false) => {
     if (!silent) {
       setLoading(true);
       setError(null);
     }
-    try {
-      const result = await DocumentService.getDocuments() as { data?: { documents?: unknown[] } | unknown[] };
-      // Backend returns { success, data: { documents: [...], totalCount } }.
-      // Fall back to a bare array in case the endpoint shape changes.
-      const payload = result?.data;
-      const list = Array.isArray(payload)
-        ? payload
-        : (payload?.documents ?? []);
-      setDocuments(list as typeof documents);
-    } catch (e) {
-      // Reconsulta silenciosa que falha não derruba a lista já mostrada.
-      if (!silent) setError(resolveErrorMessage(e, tRef.current));
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [tRef]);
+    return loadDocuments(silent);
+  }, [loadDocuments]);
 
   useEffect(() => {
-    fetchDocuments();
-  }, [fetchDocuments]);
+    void loadDocuments();
+  }, [loadDocuments]);
 
   // Documento em PENDING/PROCESSING muda no servidor sem evento: reconsulta a cada 5 s enquanto houver um.
   const hasPending = documents.some((d) => d.status === 'PENDING' || d.status === 'PROCESSING');

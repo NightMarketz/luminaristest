@@ -9,7 +9,8 @@ export const InputEnvelope = z.object({
   spec_id: z.string(), // caminho do BRIEF
   spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
   role: z.enum(['planejador', 'implementador', 'revisor-independente', 'classificador', 'gardening',
-    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor']),
+    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor',
+    'testador-e2e']),
   model: z.string(),
   attempt: z.number().int().min(1),
   max_attempts: z.number().int().min(1), // = limits.despachos_max

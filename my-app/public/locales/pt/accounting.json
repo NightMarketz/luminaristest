@@ -266,6 +266,7 @@
       "receiveConfirm": "Confirmar recebimento",
       "receiving": "Registrando…",
       "receiveNote": "Será lançado D Banco / C Clientes pelo saldo integral. Recebimento parcial não é suportado.",
+      "receiveNoteWithheld": "Será lançado D Banco pelo valor líquido e D Retenções a conciliar pelo imposto retido / C Clientes pelo saldo integral. Recebimento parcial não é suportado.",
       "cancelTitle": "Cancelar conta a receber",
       "cancelConfirm": "Confirmar cancelamento",
       "cancelling": "Cancelando…",

@@ -1,0 +1,10 @@
+[A-U1] REQ OPTIONS /api/dashboard/create  body: 
+[A-U1] REQ POST /api/dashboard/create  body: {"suiteKey":"beautySalon","unit":{"name":"beautySalon"},"fiscal":{"regime":"SIMPLES","grandePorte":false},"modules":["CRM-0","CRM-1","CRM-CAMP","PES-0","PES-FORN","VEN-0","VEN-SERV","VEN-PROD","VEN-PAC","VEN-COM","EST-0","AGE-0","FIN-0","FIN-REC","FIN-BASE","GES-0","GES-META"]}
+[A-U1] FALHOU (sem resposta) net::ERR_CONNECTION_REFUSED
+[A-U1] FALHOU (sem resposta) net::ERR_CONNECTION_REFUSED
+[A-U1] REQ OPTIONS /api/dashboard/create  body: 
+[A-U1] REQ POST /api/dashboard/create  body: {"suiteKey":"beautySalon","unit":{"name":"beautySalon"},"fiscal":{"regime":"SIMPLES","grandePorte":false},"modules":["CRM-0","CRM-1","CRM-CAMP","PES-0","PES-FORN","VEN-0","VEN-SERV","VEN-PROD","VEN-PAC","VEN-COM","EST-0","AGE-0","FIN-0","FIN-REC","FIN-BASE","GES-0","GES-META"]}
+[A-U2] REQ OPTIONS /api/dashboard/create  body: 
+[A-U2] REQ POST /api/dashboard/create  body: {"suiteKey":"beautySalon","unit":{"name":"beautySalon"},"fiscal":{"regime":"SIMPLES","grandePorte":false},"modules":["CRM-0","CRM-1","CRM-CAMP","PES-0","PES-FORN","VEN-0","VEN-SERV","VEN-PROD","VEN-PAC","VEN-COM","EST-0","AGE-0","FIN-0","FIN-REC","FIN-BASE","GES-0","GES-META"]}
+[B-U2] REQ OPTIONS /api/dashboard/create  body: 
+[B-U2] REQ POST /api/dashboard/create  body: {"suiteKey":"beautySalon","unit":{"name":"beautySalon"},"fiscal":{"regime":"SIMPLES","grandePorte":false},"modules":["CRM-0","CRM-1","CRM-CAMP","PES-0","PES-FORN","VEN-0","VEN-SERV","VEN-PROD","VEN-PAC","VEN-COM","EST-0","AGE-0","FIN-0","FIN-REC","FIN-BASE","GES-0","GES-META"]}

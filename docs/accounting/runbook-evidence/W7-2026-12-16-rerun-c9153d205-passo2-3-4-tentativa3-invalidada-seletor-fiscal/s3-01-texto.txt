@@ -1,0 +1,47 @@
+Pular para o conteúdo principal
+Luminaris
+🇧🇷
+PT
+w7rr-u1
+W
+Configurar seu Sistema
+
+Selecione o melhor modo para começar a organizar sua operação e gerenciar seus KPIs.
+
+Modo Rápido
+Controle Total
+Entrevista com IA
+Entrevista com IA
+
+Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema.
+
+Tenho um salão de beleza chamado Espaço Bela Vida, em São Paulo, com 4 pessoas na equipe.
+
+Quais serviços o Espaço Bela Vida oferece aos clientes?
+
+Vendo serviços e produtos, e atendo com agendamento.
+
+Entendi. Então, em resumo, seu negócio é: O Espaço Bela Vida é um salão de beleza em São Paulo, com uma equipe de quatro pessoas, que oferece serviços e produtos e atende com agendamento. Isso está correto?
+
+Sim, está correto.
+
+Encontrei um sistema de Salão de Beleza que combina com o seu negócio! ✨
+Com ele, você poderá organizar clientes, serviços, preços e duração, além de agendamentos vinculados a clientes e funcionários.
+Também poderá controlar produtos, registrar vendas de serviços e produtos, e acompanhar a agenda e as comissões da equipe.
+Você prefere criar o sistema agora ou customizar primeiro?
+
+Ótimo! Seu sistema será criado diretamente com as configurações padrão.
+
+Antes de criar o sistema: como a sua empresa é tributada? Se não souber, o seu contador informa depois.
+
+Regime tributário
+MEI (Microempreendedor Individual)
+Simples Nacional
+Lucro Presumido
+Lucro Real
+Não sei — o contador informa
+Grande porte? (ativo acima de R$ 240 mi ou receita acima de R$ 300 mi no ano anterior)
+Sim
+Não
+Não sei
+Criar sistema

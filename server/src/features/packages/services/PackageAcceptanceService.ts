@@ -24,6 +24,7 @@ import { PACKAGE_VALIDITY_NOTICE_VERSION, buildValidityNotice, type ValidityNoti
 import type { IPackageAcceptancePolicy } from '../policies/IPackageAcceptancePolicy';
 import type { IPackageAcceptanceRepository } from '../repositories/IPackageAcceptanceRepository';
 import { roundReaisToCents } from '../../../lib/decimalMoney';
+import { saleTotalsCents } from '../../../lib/saleLine';
 
 /** Metadata + bytes for streaming the generated receipt (same shape as ReceiptService's artifact). */
 export interface PackageSaleReceiptArtifact {
@@ -220,12 +221,7 @@ export class PackageAcceptanceService {
   private async derivedSaleTotal(scope: AccountingScope, saleId: string, header: Record<string, unknown>): Promise<number> {
     const itemsTable = await this.dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'saleItems');
     const rows = itemsTable ? await this.dynamicTableRepo.findRowsByFieldValue(itemsTable.id, 'saleId', saleId) : [];
-    let subtotal = 0;
-    for (const r of rows) {
-      const d = (r.data ?? {}) as Record<string, unknown>;
-      subtotal += Number(d.quantity || 1) * Number(d.unitPrice || 0);
-    }
-    return Math.max(0, subtotal - (Number(header.discountAmount ?? 0) || 0));
+    return saleTotalsCents(rows.map((r) => r.data as Record<string, unknown> | null), header.discountAmount).totalCents / 100;
   }
 
   private async assertPackageInCatalog(scope: AccountingScope, packageId: string): Promise<void> {

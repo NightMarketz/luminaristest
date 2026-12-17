@@ -16,7 +16,7 @@
  * rateio fica com o fiscal-check (BRIEF §7 item 6).
  */
 import { ValidationError } from '../../../../../lib/errors';
-import { reaisToCents as toCents, saleLineQuantity as quantityOf, toNum as num } from '../../../../../lib/saleLine';
+import { reaisToCents as toCents, saleLineCents, saleLineQuantity as quantityOf, toNum as num } from '../../../../../lib/saleLine';
 
 export interface SaleItemForDiscount {
   id?: string;
@@ -40,8 +40,8 @@ export function assertSaleDiscountItemization(header: Record<string, unknown>, i
   }
 
   datas.forEach((d, i) => {
-    const catalogCents = toCents(hasValue(d.catalogUnitPrice) ? d.catalogUnitPrice : d.unitPrice);
-    const max = Math.round(quantityOf(d) * catalogCents);
+    const catalogo = hasValue(d.catalogUnitPrice) ? d.catalogUnitPrice : d.unitPrice;
+    const max = saleLineCents(quantityOf(d), hasValue(catalogo) ? Number(catalogo) : 0);
     if (itemCents[i] < 0 || itemCents[i] > max) {
       throw new ValidationError(
         `DESCONTO_ITEM_FORA_DA_FAIXA: o desconto do item (${itemCents[i]} centavos) deve ficar entre 0 e quantidade × preço de catálogo (${max}).`,

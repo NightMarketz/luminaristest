@@ -1,16 +1,18 @@
 import { centsFromReais } from '../../features/accountingBinding/domain/interpreter/money';
 import { ValidationError } from '../errors';
+import { reaisToCentsLegado } from '../decimalMoney';
 import { reaisToCents } from '../saleLine';
 
 /**
- * CENTAVOS-EXATOS PR-0 (BRIEF `docs/accounting/BE-INCR-CENTAVOS-EXATOS-brief.md` §3 itens 1 e 2; forks F-CE-1..9 em
- * `D-2026-11-24-CENTAVOS-EXATOS-FORKS`; lacuna L-20261124-062159-5b0a). NÃO muda comportamento: este arquivo
+ * CENTAVOS-EXATOS PR-0, virado no PR-3 (BRIEF `docs/accounting/BE-INCR-CENTAVOS-EXATOS-brief.md` §3 itens 1 e 2; forks F-CE-1..9 em
+ * `D-2026-11-24-CENTAVOS-EXATOS-FORKS`; lacuna L-20261124-062159-5b0a). Este arquivo
  *  1. escreve um oráculo independente (texto decimal → BigInt, meio-para-cima sobre a magnitude) e confere a si mesmo;
- *  2. fixa o que os conversores de reais → centavos fazem HOJE (`Math.round(x*100)`, em float);
- *  3. fixa o CONJUNTO EXATO de entradas em que legado e oráculo divergem, para o PR-3 (a virada) alterá-lo de propósito.
+ *  2. fixa que os conversores de reais → centavos dão, desde a virada, o mesmo que o oráculo;
+ *  3. fixa o CONJUNTO EXATO de entradas em que o legado (`Math.round(x*100)`, em float) e o oráculo divergem: é tudo o que a
+ *     virada mudou.
  *
  * "Decimal exato" aqui = o decimal que o usuário vê (`String(x)`, o texto mais curto que reproduz o double), não o valor
- * binário do double (que é o que o float de hoje já usa). Premissa assumida do F-CE-1 (b).
+ * binário do double (que é o que o float legado usa). Premissa assumida do F-CE-1 (b).
  */
 
 /** Oráculo: texto mais curto do double → centavos, meio-para-cima sobre a magnitude. Independente dos conversores. */
@@ -65,32 +67,33 @@ describe('CENTAVOS-EXATOS PR-0 — o oráculo confere a si mesmo', () => {
   });
 });
 
-describe('CENTAVOS-EXATOS PR-0 — caracterização do legado (o que os conversores fazem hoje)', () => {
-  it.each(TABELA)('reaisToCents(%s) = legado', (_nome, x, _oraculo, legado) => {
-    expect(reaisToCents(x)).toBe(legado);
+describe('CENTAVOS-EXATOS PR-3 — os conversores vivos seguem o oráculo', () => {
+  it.each(TABELA)('reaisToCents(%s) = oráculo (o legado segue medido ao lado)', (_nome, x, oraculo, legado) => {
+    expect(reaisToCents(x)).toBe(oraculo);
+    expect(reaisToCentsLegado(x)).toBe(legado);
   });
 
-  it.each(TABELA.filter(([, x]) => Math.round(x * 100) > 0))('centsFromReais(%s) = legado (só positivos: a borda recusa ≤ 0)', (_nome, x, _oraculo, legado) => {
-    expect(centsFromReais(x, 'ctx')).toBe(legado);
+  it.each(TABELA.filter(([, x]) => Math.round(x * 100) > 0))('centsFromReais(%s) = oráculo (só positivos: a borda recusa ≤ 0)', (_nome, x, oraculo) => {
+    expect(centsFromReais(x, 'ctx')).toBe(oraculo);
   });
 
-  it('a borda A2 recusa o que dá 0 centavo (1e-7) e o negativo; A1 (sem a guarda de > 0) devolve o legado', () => {
+  it('a borda A2 recusa o que dá 0 centavo (1e-7) e o negativo; A1 (sem a guarda de > 0) afasta o meio de zero', () => {
     expect(() => centsFromReais(1e-7, 'ctx')).toThrow(ValidationError);
     expect(() => centsFromReais(-1.005, 'ctx')).toThrow(ValidationError);
-    expect(reaisToCents(-1.005)).toBe(-100); // Math.round: o meio de um negativo vai para +∞ (o F-CE-6 muda isto no PR-3)
+    expect(reaisToCents(-1.005)).toBe(-101); // F-CE-6 a: simétrico; Math.round (o legado) dava -100
   });
 
-  it('o legado dos varridos abaixo é o do conversor vivo A1, não só a fórmula: reaisToCents(x) == Math.round(x*100) na faixa', () => {
+  it('o conversor vivo A1 == oráculo em toda a faixa x,xx5 (0,005 … 99,995)', () => {
     for (let k = 5; k < 100_000; k += 10) {
       const x = Number((k / 1000).toFixed(3));
-      expect(reaisToCents(x)).toBe(Math.round(x * 100));
+      expect(BigInt(reaisToCents(x))).toBe(oraculoCentavos(x));
     }
   });
 });
 
-describe('CENTAVOS-EXATOS PR-0 — o conjunto exato de divergências legado × oráculo (o PR-3 muda isto de propósito)', () => {
+describe('CENTAVOS-EXATOS — o conjunto exato de divergências legado × oráculo (tudo o que a virada mudou)', () => {
   it('na tabela, divergem exatamente 1.005, 0.285 e 8.665', () => {
-    const divergentes = TABELA.filter(([, x]) => BigInt(reaisToCents(x)) !== oraculoCentavos(x)).map(([nome]) => nome);
+    const divergentes = TABELA.filter(([, x]) => BigInt(reaisToCentsLegado(x)) !== oraculoCentavos(x)).map(([nome]) => nome);
     expect(divergentes).toEqual(['1.005', '0.285', '8.665']);
   });
 
@@ -100,17 +103,17 @@ describe('CENTAVOS-EXATOS PR-0 — o conjunto exato de divergências legado × o
     for (let k = 5; k < 100_000; k += 10) {
       const x = Number((k / 1000).toFixed(3));
       total += 1;
-      if (BigInt(reaisToCents(x)) !== oraculoCentavos(x)) divergem += 1;
+      if (BigInt(reaisToCentsLegado(x)) !== oraculoCentavos(x)) divergem += 1;
     }
     expect(total).toBe(10_000);
     expect(divergem).toBe(572);
   });
 
-  it('a virada NÃO muda venda ordinária: para todo valor de 2 casas (R$ 0,01 … 2.000,00) legado == oráculo', () => {
+  it('a virada NÃO muda venda ordinária: para todo valor de 2 casas (R$ 0,01 … 2.000,00) conversor vivo == legado == oráculo', () => {
     const diferentes: number[] = [];
     for (let k = 1; k <= 200_000; k += 1) {
       const x = k / 100;
-      if (BigInt(reaisToCents(x)) !== oraculoCentavos(x)) diferentes.push(k);
+      if (BigInt(reaisToCents(x)) !== oraculoCentavos(x) || reaisToCents(x) !== reaisToCentsLegado(x)) diferentes.push(k);
     }
     expect(diferentes).toEqual([]);
   });

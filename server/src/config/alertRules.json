@@ -235,6 +235,18 @@
       "trigger": "Pendência determinística permanente (alert='permanent') ao cancelar/estornar subrazão, emitida uma única vez por captura (alertedAt).",
       "expectedAction": "Consultar pendências abertas da unidade por sourceType/sourceId/reasonCode, desbloquear a condição contábil (ex.: período fechado) e reconciliar.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-018",
+      "source": "proposal_expiry",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/ProposalExpiryScheduler.ts"],
+      "trigger": "Exceção na passada que marca EXPIRED as propostas PENDING com expiresAt vencido.",
+      "expectedAction": "Inspecionar logs job.failed de proposal_expiry e disponibilidade do banco SQLite. Proposta vencida não executa mesmo com o job parado: confirmar responde 409.",
+      "autoHealEligible": false
     }
   ]
 }

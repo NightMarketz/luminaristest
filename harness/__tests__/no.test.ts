@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { ErroDoMotor } from '../engine/erros.ts';
 import { lerSpec, temForkPendente, writeSetDoNo, writeSetEfetivo } from '../engine/no.ts';
 import { escrever, pastaNova } from './pastas.ts';
@@ -31,6 +32,24 @@ test('write_set do nó: lista, nó ausente e lista ilegível', async () => {
   assert.equal(await writeSetDoNo(repo, 'OUTRO'), undefined);
   no(repo, '"harness"');
   await assert.rejects(writeSetDoNo(repo, 'DEMO'), codigo(1));
+});
+
+test('nota sem frontmatter não é nó e é ignorada; frontmatter quebrado recusa (e5c2, 0725)', async () => {
+  const repo = pastaNova();
+  no(repo, '["harness/**"]');
+  escrever(repo, 'docs/plano/README.md', '# O plano\n\nid: "SOLTO"\n');
+  assert.deepEqual(await writeSetDoNo(repo, 'DEMO'), ['harness/**']);
+  assert.equal(await writeSetDoNo(repo, 'SOLTO'), undefined);
+  for (const quebrado of ['---\nid: "X"\n', '---\nid: X\n---\n', '---\nsem dois-pontos\n---\n']) {
+    escrever(repo, 'docs/plano/nos/X.md', quebrado);
+    await assert.rejects(writeSetDoNo(repo, 'DEMO'), codigo(1), quebrado);
+  }
+});
+
+test('write_set contra o docs/plano deste repositório (0725)', async () => {
+  const repo = fileURLToPath(new URL('../..', import.meta.url));
+  assert.ok((await writeSetEfetivo(repo, 'HARNESS', undefined))?.includes('harness/**'));
+  assert.equal(await writeSetDoNo(repo, 'NAO-EXISTE'), undefined);
 });
 
 test('o BRIEF estreita o write_set do nó e nunca alarga', async () => {

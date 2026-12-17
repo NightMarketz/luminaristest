@@ -266,6 +266,7 @@
       "receiveConfirm": "Confirm receipt",
       "receiving": "Saving…",
       "receiveNote": "Will post D Bank / C Customers for the full balance. Partial receipt is not supported.",
+      "receiveNoteWithheld": "Will post D Bank for the net amount and D Withholdings to reconcile for the withheld tax / C Customers for the full balance. Partial receipt is not supported.",
       "cancelTitle": "Cancel receivable",
       "cancelConfirm": "Confirm cancellation",
       "cancelling": "Cancelling…",

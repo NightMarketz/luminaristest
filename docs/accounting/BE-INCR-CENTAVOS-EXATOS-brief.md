@@ -131,7 +131,12 @@ Só como **etapa** de E (PR-0/PR-1 entregam R sem a virada), nunca como destino.
 
 **PR-4 — origem (condicional)**
 14. `totalAmount` e `lineReais` calculados em centavos; `0.333 × 10 + 2.5 × 33.33` passa a dar 8666 (por linha) — valor e ordem
-    conforme o F-CE-3. Teste no `SalesPlugin` e em `saleItems`.
+    conforme o F-CE-3. Teste no `SalesPlugin` e em `saleItems`. O aceite de pacote (`PackageAcceptanceService`) repete a conta do
+    plugin antes do PUT Finalized e usa a mesma função (`saleTotalsCents`, em `lib/saleLine.ts`).
+    **Venda antiga (decidido pelo dono, chat, 17/12/2026: "1 a 3 e 5 como recomendado"):** venda que já estava `Finalized`,
+    `Cancelled` ou `Returned` mantém o total gravado; o `SalesPlugin.afterUpdate` não o recalcula. Sem isso, 2,5 × 33,33 +
+    1,25 × 2,66 lançada em 8665 passava a 86,66 ao pagar ou devolver e, quando a ponte falhava, o reconcile lançava 8666 e
+    deixava A Receber em -1. Coerente com o F-CE-4 (a). Teste: `vendaAntigaCentavos.integration.test.ts`.
 
 **PR-5 — grupo C (condicional)**
 15. `escala`/`aliqEfet10k` de `NfeIbsCbsDto` usam o parser exato de texto; caso com `pRedAliq` fracionário de 4 casas em que o
@@ -185,6 +190,14 @@ export function splitRevenueCredit(totalCents: number, r?: { serviceReais: numbe
   na NF-e (MOC) / NFS-e nacional (NT 2025.002) / Res. CGSN 140?"*.
 - F-CE-3: como o documento fiscal forma `vProd` por item e `vNF` (por item e soma × soma e arredonda): conferir no manual da
   NF-e e no manual da API NFS-e v1.2 do corpus `fontes-oficiais` antes de ratificar.
+  **NF-e conferida em 17/12/2026, antes do PR-4: confirma a opção (a), por linha.** Fonte: MOC 7.0, Anexo I (Leiaute e Regras de
+  Validação), portal `nfe.fazenda.gov.br`, texto em `pesquisas-legais/nfe-danfe-pr1/docs/D02_MOC70-AnexoI-Leiaute.txt`.
+  - Regra I11-10 (p. 93, Rej. 629): "vProd (id:I11) difere de vUnCom (id:I10a) * qCom (id:I10) (*4)". Nota (*4) (p. 117): "O valor
+    resultante da multiplicação deve ser arredondado para um valor numérico com duas casas decimais. Considerar uma tolerância
+    de R$ 0,01 para mais ou para menos na validação."
+  - Regra W07-10 (Rej. 564): "Total dos Produtos e Serviços (id:W07) difere do somatório do valor dos itens (id:I11)". A
+    NT 2025.002 v1.61 (p. 88) mantém essa regra; a NT 2026.008 v1.02 repete a ordem para o valor líquido (I11c-20 e W01a-20).
+  - O manual não diz o que fazer no meio centavo exato: o meio-para-cima segue só no F-CE-1 (b). A NFS-e não foi conferida.
 
 **Insumo ausente (pausado, sem varrer):** como a devolução (3.2) aparece no subrazão (o `tieOut` subtrai 3.2 no razão; o lado do
 subrazão não foi lido); o desenho completo do `reconcileReceitaFiscal*` (lido só o ponto de conversão); `P1-DOSSIER-interprete.md`

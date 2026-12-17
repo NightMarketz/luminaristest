@@ -116,6 +116,7 @@ código guarda só a **forma** da regra; o número, a vigência e a fonte chegam
 | Limite semanal de jornada, mínimo de dias de repouso (EC 141/2026 por vigência) | `FOLHA_REGRA` | `regrasFolha`; aviso no cadastro da jornada | 44 h → 42 h → 40 h; 1 → 2 dias |
 | Divisor do salário-hora (escolha entre as formas em código) | `FOLHA_REGRA` (`valorTexto`) | `regrasFolha` | Regulamentação da EC 141 (F-DPF-1) |
 | Idades e prazos do vínculo, meses de férias | `FOLHA_REGRA` | `regrasIdadeDaCategoria`, `mesesFerias` | Lei que muda a idade do aprendiz |
+| Licença-paternidade: dias, acréscimo por deficiência, Empresa Cidadã e meses de estabilidade (Lei 15.371/2026, pela data do fato) | `FOLHA_REGRA` | `regrasPaternidade` (sem consumidor até o PR-2) | 10 dias em 2027, 15 em 2028; 2029 pede linha nova |
 | O que cada categoria recolhe (INSS de empregado, de CI ou nenhum; qual FGTS) | `DP_CATEGORIA_ENCARGO` | `encargoDaCategoria` | Categoria nova do núcleo |
 | Modo de arredondamento (INSS e demais pontos) | `FOLHA_REGRA` (`valorTexto`) | `regrasFolha` | Contador ou eSocial muda a forma (F-DPF-3) |
 | Escala: dias de trabalho da semana, minutos por dia | `DpJornada.diasTrabalho`/`minutosPorDia` | `escalaDaJornada`, `diasDoMes` | 6×1 → 5×2: jornada nova |

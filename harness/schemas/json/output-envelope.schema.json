@@ -26,7 +26,8 @@
         "integration-adapter",
         "incident-triage",
         "merge-resolver",
-        "dependency-auditor"
+        "dependency-auditor",
+        "testador-e2e"
       ]
     },
     "codigo_declarado": {

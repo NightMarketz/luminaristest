@@ -22,7 +22,7 @@ import type { InterestOnEquityWithAlocacoes } from '../repositories/IInterestOnE
 import type { ILalurRepository } from '../repositories/ILalurRepository';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
-import { deletedLalurCodigo } from './LalurService';
+import { deletedLalurCodigo } from '../paises/br/services/LalurService';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { exigirLinhaVigente, parametrosUsados, type LinhaLegal, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
 import type { AccountingScope } from '../models/AccountingScope';

@@ -95,7 +95,8 @@ export interface Preparado { publicar(): void; descartar(): void }
 
 /**
  * Escreve em temporário; `publicar` faz o `rename`: quem lê vê o arquivo antigo ou o novo, nunca a metade. Se escrever ou
- * renomear falha, o antigo fica e o temporário sai.
+ * renomear falha, o antigo fica e o temporário sai. O `flush` (fsync) vem antes do `rename`: sem ele, uma queda de energia
+ * podia deixar o nome novo apontando para um arquivo vazio. A pasta não é sincronizada: o Windows não deixa.
  */
 export function prepararTexto(caminho: string, texto: string): Preparado {
   const temporario = `${caminho}.${process.pid}.tmp`;
@@ -114,7 +115,7 @@ export function prepararTexto(caminho: string, texto: string): Preparado {
   };
   tentar(() => {
     mkdirSync(dirname(caminho), { recursive: true });
-    writeFileSync(temporario, texto);
+    writeFileSync(temporario, texto, { flush: true });
   });
   return { publicar: () => tentar(() => insistir(() => renameSync(temporario, caminho))), descartar };
 }

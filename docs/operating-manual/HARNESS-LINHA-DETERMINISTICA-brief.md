@@ -650,7 +650,8 @@ export const InputEnvelope = z.object({
   spec_id: z.string(),                         // caminho do BRIEF
   spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
   role: z.enum(['planejador', 'implementador', 'revisor-independente', 'classificador', 'gardening',
-    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor']),
+    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor',
+    'testador-e2e']),
   model: z.string(),
   attempt: z.number().int().min(1),
   max_attempts: z.number().int().min(1),       // = limits.despachos_max
@@ -665,6 +666,16 @@ export const InputEnvelope = z.object({
 ```
 
 ### 4.4 `OutputEnvelope` (C3, F-HAR-5)
+
+Prova do `e2e_ok` (dono, chat, 2026-12-16):
+
+- **"Papel próprio".** O envelope do E2E declara `papel: testador-e2e`; o de outro papel, inclusive o do implementador,
+  é recusado com saída 3. O papel é declarado por quem escreve o envelope: barra engano, não fraude.
+- **"A última versão do PR".** O `head_sha` do envelope é obrigatório e igual à cabeça do PR (`headRefOid`) que o
+  `merge_observado` já lê e grava na tarefa; o `e2e_ok` não lê o GitHub para isso.
+  - Limite: não é o commit do merge. O que foi testado pode diferir do que entrou na `main`, por exemplo quando a base
+    andou depois do último push do PR.
+- Diff sem superfície de runtime segue valendo `nao_aplicavel`, sem envelope.
 
 ```ts
 export const OutputEnvelope = z.object({
@@ -772,6 +783,7 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
 | `saida_lida` com PR aberto | `set <id> --estado em-pr --destino "PR #<n>" --pr <n>` |
 | `limite` (→ `CIRCUIT_BREAKER_TRIPPED`) e `NEEDS_HUMAN` | `set <id> --estado com-dono --destino "<motivo>"` |
 | `ambiguidade` (→ `BLOCKED_AMBIGUITY`) | `set <id> --estado com-dono --destino "fork: <pergunta>"` |
+| `dono_libera`, e `spec_entregue` depois de `BLOCKED_AMBIGUITY` | Só se a lacuna está `com-dono` (dono, 2026-12-16). Com PR aberto: `set <id> --estado em-pr --destino "PR #<n>, reaberta pelo dono: <frase>" --pr <n>`, e o próximo `tomar` é correção. Sem PR, ou com ele fechado sem merge: `set <id> --estado aberta --destino "reaberta pelo dono: <frase>" --sem-pr`. Com o PR já mergeado (dono, 2026-12-17): correção nova, `set <id> --estado aberta --destino "reaberta pelo dono, correção nova depois do PR #<n> mergeado: <frase>" --sem-pr`. Fechado ou mergeado, o PR sai da tarefa e da lacuna, e a tentativa nova publica outro. O `sincronizar` não resolve a `com-dono` que foi ao dono depois do merge: ela espera a resposta |
 | sessão terminou sem PR | `soltar <id>` |
 | `assinado` (→ `DONE`) | nenhuma: o `sincronizar` já marca `resolvida` pelo merge |
 | `dono_cancela` | `set <id> --estado descartada --destino "<frase>"` |
