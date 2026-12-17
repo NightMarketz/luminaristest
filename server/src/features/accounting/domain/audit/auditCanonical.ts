@@ -270,6 +270,9 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // o taxId nem o nome do beneficiário.
   'ap.withholding.recorded': ['withholdingId', 'payableId', 'tributo', 'event', 'amountCents', 'competencia', 'codigoReceita', 'dispensa', 'taxPayableId'],
   'ap.withholding.reversed': ['withholdingId', 'payableId', 'tributo', 'amountCents', 'taxPayableId'],
+  // RETENCOES-FONTE PR-3 (item 24): retenção sofrida no recebimento; nunca o taxId do cliente.
+  'ar.withholding.recorded': ['withholdingId', 'receivableId', 'receiptId', 'tributo', 'amountCents', 'competencia'],
+  'ar.withholding.reversed': ['withholdingId', 'receivableId', 'receiptId', 'tributo', 'amountCents'],
   'tax_payable.upserted': ['taxPayableId', 'codigoReceita', 'competencia', 'amountCents'],
   // BE-INCR-IRRF-DISTRIBUICAO PR-2 (item 33): distribuição — ids e valores; nome e CPF/CNPJ do sócio ficam FORA, e o
   // motivo do cancelamento (texto livre) também.

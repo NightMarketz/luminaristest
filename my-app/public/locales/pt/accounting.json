@@ -254,7 +254,8 @@
       "method": {
         "Cash": "Dinheiro",
         "ProviderBalance": "Saldo no provedor",
-        "SplitPayment": "Split payment (IBS/CBS)"
+        "SplitPayment": "Split payment (IBS/CBS)",
+        "NONE": "Retenção (sem entrada de caixa)"
       },
       "reasonLabel": "Motivo",
       "receiveTitle": "Registrar recebimento",
