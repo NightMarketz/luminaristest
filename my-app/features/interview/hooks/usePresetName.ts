@@ -11,12 +11,12 @@ let presetsLocale: 'pt' | 'en' | null = null;
  * não a chave. Enquanto a lista não chega, ou se a chave não estiver nela, cai na própria chave.
  */
 export function usePresetName(presetKey: string | null): string | null {
-  const [name, setName] = useState<string | null>(null);
+  // O nome vale só para a chave e o idioma em que chegou; mudou um dos dois, volta a cair na chave (como o reset antigo).
+  const [found, setFound] = useState<{ key: string; locale: string; name: string | null } | null>(null);
   const { i18n } = useTranslation('common');
   const locale = i18n?.language?.startsWith('en') ? 'en' : 'pt';
 
   useEffect(() => {
-    setName(null);
     if (!presetKey) return;
     let alive = true;
     if (presetsLocale !== locale) { presetsPromise = null; presetsLocale = locale; } // trocou o idioma: busca de novo
@@ -25,10 +25,11 @@ export function usePresetName(presetKey: string | null): string | null {
       throw err;
     });
     presetsPromise
-      .then((presets) => { if (alive) setName(presets.find((p) => p.key === presetKey)?.name ?? null); })
+      .then((presets) => { if (alive) setFound({ key: presetKey, locale, name: presets.find((p) => p.key === presetKey)?.name ?? null }); })
       .catch(() => { /* sem a lista, o modal mostra a chave — o mesmo de antes deste hook */ });
     return () => { alive = false; };
   }, [presetKey, locale]);
 
+  const name = found && found.key === presetKey && found.locale === locale ? found.name : null;
   return name ?? presetKey;
 }
