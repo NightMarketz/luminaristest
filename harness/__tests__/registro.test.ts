@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs, { readdirSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { mock, test } from 'node:test';
 import { gravarEstado, lerEstado } from '../engine/armazem.ts';
-import { acrescentar, lerTrilha } from '../engine/auditoria.ts';
+import { acrescentar, completarTrilha, lerTrilha } from '../engine/auditoria.ts';
 import { ErroDoMotor } from '../engine/erros.ts';
 import {
   acertarTrilha, arquivoDoManifesto, campoDoComando, conferirPacote, type EmCurso, gravarComTrilha, linhaDaTrilha,
@@ -113,6 +113,50 @@ test('falha em cada ponto da gravação: sem linha fantasma, sem linha faltando,
     acrescentar(raiz, { ...irma, task_id: 'DEPOIS' });
     assert.deepEqual(lerTrilha(raiz).map((l) => [l.task_id, l.comando]), ['OUTRA', 'HARNESS', 'DEPOIS'].map((id) => [id, linha.comando]), nome);
   }
+});
+
+/** O que chegou ao disco, em ordem: `fsync` de um arquivo e `rename` por cima dele, pelo nome final. */
+function anotarDisco(): string[] {
+  const feito: string[] = [];
+  const abertos = new Map<number, string>();
+  const nome = (arquivo: unknown): string => basename(String(arquivo)).replace(/\.\d+\.tmp$/, '');
+  const { openSync, fsyncSync, renameSync } = fs;
+  mock.method(fs, 'openSync', (...args: Parameters<typeof openSync>) => {
+    const fd = openSync(...args);
+    abertos.set(fd, nome(args[0]));
+    return fd;
+  });
+  mock.method(fs, 'fsyncSync', (fd: number) => { fsyncSync(fd); feito.push(`fsync ${abertos.get(fd)}`); });
+  mock.method(fs, 'renameSync', (de: string, para: string) => { renameSync(de, para); feito.push(`rename ${nome(para)}`); });
+  syncBuiltinESMExports();
+  return feito;
+}
+
+test('queda de energia: o estado vai ao disco antes do rename, e a linha da trilha antes de sair do estado', () => {
+  const raiz = pastaNova();
+  const ctx = base();
+  const nova = { ...ctx.tarefa, estado: 'HUMAN_SIGNOFF' as const };
+  const linha = linhaDaTrilha(ctx, 'transicao', nova.estado);
+  const ESTADO = ['fsync HARNESS.json', 'rename HARNESS.json'];
+  const TRILHA = 'fsync 2026-12.jsonl';
+  const noDisco = (fn: () => void): string[] => {
+    const feito = anotarDisco();
+    try { fn(); } finally { livrar(); }
+    return feito;
+  };
+  assert.deepEqual(noDisco(() => gravarComTrilha(raiz, nova, linha)), [...ESTADO, TRILHA, ...ESTADO]);
+
+  // a linha já foi escrita e quem a escreveu morreu antes do fsync: retomar confirma no disco, sem escrever outra
+  gravarEstado(raiz, { ...nova, linha_pendente: linha });
+  assert.deepEqual(noDisco(() => acertarTrilha(raiz, 'HARNESS')), [TRILHA, ...ESTADO]);
+  assert.equal(lerTrilha(raiz).length, 1);
+
+  // a linha cortada: o resto dela também
+  const trilha = join(raiz, 'audit', '2026-12.jsonl');
+  fs.truncateSync(trilha, fs.statSync(trilha).size - 5);
+  gravarEstado(raiz, { ...nova, linha_pendente: linha });
+  assert.deepEqual(noDisco(() => completarTrilha(raiz)), [TRILHA]);
+  assert.equal(lerTrilha(raiz).length, 1);
 });
 
 test('a transição seguinte não apaga a linha que ainda esperava', () => {

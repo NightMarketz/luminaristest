@@ -212,6 +212,15 @@ test('envelope trocado depois de consumido é recusado, e não vira repetição'
   }
 });
 
+test('falha declarada: o mesmo envelope repetido não gasta outra tentativa', async () => {
+  const m = mundo();
+  m.semear({ estado: 'BUILDING', attempt: 1 });
+  const falha = m.envelope({ codigo_declarado: 'GATE_FAILED' });
+  await m.passa('BUILDING', 'saida_lida', falha);
+  await m.repete('saida_lida', falha);
+  assert.equal(m.estado().attempt, 2);
+});
+
 test('limite já aplicado sem envelope: citar um de ciclo anterior, um nunca consumido ou um que não existe sai 3 (a513)', async () => {
   const m = mundo();
   m.semear({ estado: 'BUILDING', attempt: 1, rodada_revisao: 2 });

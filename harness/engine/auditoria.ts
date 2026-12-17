@@ -45,7 +45,7 @@ function completar(raiz: string, arquivo: string): void {
     .flatMap(({ linha_pendente: l }) => (l && arquivoDe(raiz, l) === arquivo ? [emBytes(l)] : []))
     .find((l) => l.subarray(0, pedaco.length).equals(pedaco) && !temLinha(conteudo, l));
   if (!inteira) throw infra(`${arquivo} termina numa linha cortada que nenhum estado tem inteira`);
-  appendFileSync(arquivo, inteira.subarray(pedaco.length));
+  appendFileSync(arquivo, inteira.subarray(pedaco.length), { flush: true });
 }
 
 /** A trilha é de todas as tarefas, e a trava de cada uma não a protege. */
@@ -57,14 +57,19 @@ export function completarTrilha(raiz: string): void {
   if (cortados().length > 0) naVezDaTrilha(raiz, () => cortados().forEach((a) => completar(raiz, a)));
 }
 
-/** A linha que já está lá, idêntica até o milissegundo, é a mesma gravação sendo repetida: não entra outra vez. */
+/**
+ * A linha que já está lá, idêntica até o milissegundo, é a mesma gravação sendo repetida: não entra outra vez. Só volta
+ * com a linha no disco (`flush`, o fsync), porque quem chama tira em seguida a cópia dela do estado. Vale também para a
+ * que já estava lá: quem a escreveu pode ter morrido antes do fsync.
+ */
 export function acrescentar(raiz: string, linha: LinhaAuditoria): void {
   const valida = LinhaAuditoria.parse(linha);
   const arquivo = arquivoDe(raiz, valida);
   naVezDaTrilha(raiz, () => {
     if (existsSync(arquivo)) completar(raiz, arquivo);
     else apagarVelhos(raiz, new Date(valida.ts));
-    if (!existsSync(arquivo) || !temLinha(readFileSync(arquivo), emBytes(valida))) appendFileSync(arquivo, emBytes(valida));
+    const jaEsta = existsSync(arquivo) && temLinha(readFileSync(arquivo), emBytes(valida));
+    appendFileSync(arquivo, jaEsta ? '' : emBytes(valida), { flush: true });
   });
 }
 
