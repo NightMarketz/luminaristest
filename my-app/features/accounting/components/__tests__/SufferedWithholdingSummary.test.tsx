@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 (globalThis as unknown as { React: typeof React }).React = React;
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { SufferedWithholdingSummary } from '../SufferedWithholdingSummary';
+import { SufferedWithholdingSummary } from '../AccountsReceivablePanel';
 import { withholdingsService } from '../../../../lib/services/withholdings.service';
 
 vi.mock('../../../../lib/services/withholdings.service', () => ({ withholdingsService: { summary: vi.fn() } }));
