@@ -14805,6 +14805,38 @@
       ],
       "additionalProperties": false
     },
+    "SufferedWithholdingSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "tributo": {
+          "type": "string",
+          "enum": [
+            "IRRF",
+            "CSLL",
+            "COFINS",
+            "PIS",
+            "INSS"
+          ]
+        },
+        "amountCents": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8796093022207
+        },
+        "documento": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "tributo",
+        "amountCents",
+        "documento"
+      ],
+      "additionalProperties": false
+    },
     "RegisterReceiptSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -14830,6 +14862,41 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 8796093022207
+        },
+        "withholdings": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tributo": {
+                "type": "string",
+                "enum": [
+                  "IRRF",
+                  "CSLL",
+                  "COFINS",
+                  "PIS",
+                  "INSS"
+                ]
+              },
+              "amountCents": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 8796093022207
+              },
+              "documento": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "required": [
+              "tributo",
+              "amountCents",
+              "documento"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

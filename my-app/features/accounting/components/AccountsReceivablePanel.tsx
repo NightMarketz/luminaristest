@@ -73,6 +73,7 @@ const RECEIPT_METHOD_LABEL: Partial<Record<ReceiptRecordMethod, string>> = {
   Cash: 'Dinheiro',
   ProviderBalance: 'Saldo no provedor',
   SplitPayment: 'Split payment (IBS/CBS)',
+  NONE: 'Retenção (sem entrada de caixa)',
 };
 
 function ReceiptsDrawer({ receivable }: { receivable: ReceivableWithReceipts }) {
@@ -135,7 +136,8 @@ function ReceivableRow({ receivable, onReceive, onCancel, onUndoReceipt, chargeS
   const { t } = useTranslation('accounting');
   const [expanded, setExpanded] = useState(false);
   const hasReceipts = receivable.receipts.length > 0;
-  const activeReceipt = receivable.receipts.find((r) => r.status === 'ACTIVE') ?? null;
+  // A retenção sai junto com o recebimento que a trouxe; sozinha o BE recusa (RETENCAO_ESTORNO_PELA_ORIGEM).
+  const activeReceipt = receivable.receipts.find((r) => r.status === 'ACTIVE' && r.kind !== 'WITHHOLDING') ?? null;
 
   const btnBase =
     'inline-flex items-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium transition-colors';

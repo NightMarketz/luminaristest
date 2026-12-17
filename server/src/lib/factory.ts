@@ -260,6 +260,7 @@ import { DpPolicy } from '../features/dp/policies/DpPolicy';
 import { DpPortResolver, type DpPortImplementations } from '../features/dp/ports/DpPortResolver';
 import { WithholdingProfileService } from '../features/accounting/services/WithholdingProfileService';
 import { WithholdingService } from '../features/accounting/services/WithholdingService';
+import { SufferedWithholdingService } from '../features/accounting/services/SufferedWithholdingService';
 import { ProfitDistributionService } from '../features/accounting/services/ProfitDistributionService';
 import { InterestOnEquityService } from '../features/accounting/services/InterestOnEquityService';
 import { DepreciationRateService } from '../features/accounting/services/DepreciationRateService';
@@ -1847,6 +1848,17 @@ export class ApplicationFactory {
       auditService,
     );
     payableService.setWithholding(withholdingService, this.repositories.taxWithholding);
+    receivableService.setSufferedWithholding(
+      new SufferedWithholdingService(
+        this.repositories.taxWithholding,
+        this.repositories.receivable,
+        this.repositories.withholdingProfile,
+        this.repositories.fiscalProfile,
+        this.repositories.account,
+        legalParameterService,
+        auditService,
+      ),
+    );
     depreciationService.setFixedAssetDraftRedriver(payableService);
     // BE-INCR-DP-F0-F1 PR-1 (itens 17–18): o mapa de implementações dos submódulos opcionais nasce vazio no F0. Este
     // arquivo é o ÚNICO ponto que importa `features/dp<Nome>/` (regra D1 do check:arch; X1).
