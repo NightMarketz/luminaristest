@@ -29,21 +29,14 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
   const [showCreatedMessage, setShowCreatedMessage] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
-  // `?created=true` mostra o aviso uma vez (ajuste no render) e o efeito tira o parâmetro da URL sem mexer em `router.query`.
-  const createdParam = router.query.created === 'true';
-  const [createdParamSeen, setCreatedParamSeen] = useState(false);
-  if (createdParam !== createdParamSeen) {
-    setCreatedParamSeen(createdParam);
-    if (createdParam) setShowCreatedMessage(true);
-  }
-
   useEffect(() => {
-    if (createdParam) {
+    if (router.query.created === 'true') {
+      setShowCreatedMessage(true);
       const { pathname, query } = router;
-      const restQuery = Object.fromEntries(Object.entries(query).filter(([key]) => key !== 'created'));
-      router.replace({ pathname, query: restQuery }, undefined, { shallow: true });
+      delete query.created;
+      router.replace({ pathname, query }, undefined, { shallow: true });
     }
-  }, [router, createdParam]);
+  }, [router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
