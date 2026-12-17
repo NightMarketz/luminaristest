@@ -5,6 +5,7 @@ import type { DynamicTableService } from '../../dynamicTables/services/DynamicTa
 import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import { maybeReverseSale } from '../../accounting/public/saleReversalBridge';
+import { assertPaidSaleReturnable } from '../../accounting/public/saleReturnGuard';
 import type { CancelSaleInput, ReturnSaleInput } from '../dtos/SalesCancellationDto';
 
 /**
@@ -72,6 +73,10 @@ export class SalesCancellationService {
         `Apenas uma venda Finalizada pode ser ${target === 'Cancelled' ? 'cancelada' : 'devolvida'} (estado atual: ${String(data.status)}).`,
       );
     }
+
+    // #1680: a paid sale can be returned, except with a package, with package balance, or before the money arrives.
+    // Cancel of a paid sale stays blocked by SalesPlugin.
+    if (target === 'Returned') await assertPaidSaleReturnable(user, input.saleId, data);
 
     // Build the audit patch (JSON columns — no migration). reason/actor + the matching timestamp.
     const nowIso = new Date().toISOString();

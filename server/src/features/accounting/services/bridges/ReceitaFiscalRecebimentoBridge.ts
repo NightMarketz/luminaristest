@@ -128,15 +128,19 @@ export async function maybeRecordRecebimento(scope: AccountingScope, sale: Receb
 }
 
 /**
- * Item 4 — backfill sob demanda (antes da apuração CAIXA): TODAS as vendas Finalized+Paid e Cancelled da unidade, sem
- * a janela de watermark do job — cobre as vendas pagas antes deste PR, com o dia original do razão.
+ * Item 4 — backfill sob demanda (antes da apuração CAIXA): TODAS as vendas Finalized+Paid, Returned+Paid (#1680, M1:
+ * a venda paga agora pode ser devolvida) e Cancelled da unidade, sem a janela de watermark do job — cobre as vendas pagas
+ * antes deste PR, com o dia original do razão.
  */
 export async function backfillRecebimentos(scope: AccountingScope): Promise<RecebimentoReconcileSummary> {
   const repo = getFactory().getDynamicTableRepository();
   const salesTable = await repo.findTableByInternalName(scope.ownerUserId, 'sales');
   if (!salesTable) return { total: 0, synced: 0, idempotentHits: 0, failed: 0 };
   const rows = [
-    ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Finalized')).filter((r) => (r.data as Record<string, unknown>).paymentStatus === 'Paid'),
+    ...[
+      ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Finalized')),
+      ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Returned')),
+    ].filter((r) => (r.data as Record<string, unknown>).paymentStatus === 'Paid'),
     ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Cancelled')),
   ].filter((r) => (r.data as Record<string, unknown>).unitId === scope.unitId);
   const sales: RecebimentoSale[] = [];

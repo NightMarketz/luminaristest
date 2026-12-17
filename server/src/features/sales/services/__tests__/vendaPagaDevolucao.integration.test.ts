@@ -2,6 +2,8 @@
  * Devolução de venda PAGA (dono, chat, 17/12/2026: "Permitir devolver"; lacuna L-20261217-201606-cfda). Venda Finalized
  * e Paid pode ir a Returned; o valor fica credor em 1.1.2.01 (crédito do cliente) até o reembolso, como no D2-Q5/D2-Q5a.
  * Cancelar venda paga segue recusado. O reembolso em si e a devolução de pacote ficam fora.
+ * Laudo r1 do #1680: venda com pacote (A1), consumo com saldo de pacote (P2) e cartão ainda não recebido no Simples pelo
+ * caixa (A2) seguem barrados com mensagem clara; o reconcile e o backfill cobrem a venda Returned+Paid (M1).
  *
  * Tudo pelas rotas do navegador: PUT da venda, POST /api/sales/pay, /return e /cancel.
  * Roda um arquivo por vez: `npx jest <este caminho> --selectProjects integration --runInBand`.
@@ -12,30 +14,38 @@ import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { runAccountingSyncReconcile } from '@/jobs/accountingSyncReconcile.job';
 import { ApplicationFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { AccountingSyncService } from '@/features/accounting/services/AccountingSyncService';
+import { ReceitaFiscalRecebimentoService } from '@/features/accounting/services/ReceitaFiscalRecebimentoService';
+import { backfillRecebimentos } from '@/features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
+import { MSG_DEVOLUCAO_NAO_RECEBIDA, MSG_DEVOLUCAO_PACOTE, MSG_DEVOLUCAO_SALDO_PACOTE } from '@/features/accounting/services/bridges/SaleReturnGuard';
 
 const app = makeApp();
 let user: { id: string; username: string };
 let unitId: string;
 let customerId: string;
 let serviceId: string;
-let tables: Record<'sales' | 'saleItems' | 'services' | 'customers' | 'units', string>;
+let packageId: string;
+let tables: Record<'sales' | 'saleItems' | 'services' | 'customers' | 'units' | 'packages', string>;
 
 const row = (t: keyof typeof tables, data: Record<string, unknown>) => prisma.dynamicTableData.create({ data: { dynamicTableId: tables[t], data: data as never } });
-const rota = (op: 'pay' | 'return' | 'cancel', saleId: string) =>
+const rota = (op: 'pay' | 'return' | 'cancel', saleId: string, pay: Record<string, unknown> = { paymentMethod: 'Pix' }) =>
   request(app)
     .post(`/api/sales/${op}`)
     .set(authHeader(user))
-    .send({ tableId: tables.sales, saleId, ...(op === 'pay' ? { paymentMethod: 'Pix' } : { reason: 'teste' }) });
+    .send({ tableId: tables.sales, saleId, ...(op === 'pay' ? pay : { reason: 'teste' }) });
 
-async function vendaPaga(): Promise<string> {
+/** Venda de 15,00 (serviço, ou pacote com `pacote`) finalizada e paga pelas rotas; `meio` padrão Pix. */
+async function vendaPaga(o: { pacote?: boolean; pay?: Record<string, unknown>; antesDePagar?: () => void } = {}): Promise<string> {
   const post = (t: keyof typeof tables, data: Record<string, unknown>) => request(app).post(`/api/dynamic-tables/${tables[t]}/data`).set(authHeader(user)).send({ data });
   const sale = await post('sales', { status: 'Draft', unitId, customerId, date: new Date().toISOString().slice(0, 10), paymentStatus: 'Pending' });
   expect(sale.status).toBe(201);
   const id: string = sale.body.data.id;
-  expect((await post('saleItems', { tableId: tables.sales, saleId: id, type: 'Service', serviceId, quantity: 1, unitPrice: 15 })).status).toBe(201);
+  const item = o.pacote ? { type: 'Package', packageId } : { type: 'Service', serviceId };
+  expect((await post('saleItems', { tableId: tables.sales, saleId: id, ...item, quantity: 1, unitPrice: 15 })).status).toBe(201);
   const fin = await request(app).put(`/api/dynamic-tables/${tables.sales}/data/${id}`).set(authHeader(user)).send({ data: { status: 'Finalized' } });
   expect(fin.status).toBe(200);
-  const pay = await rota('pay', id);
+  o.antesDePagar?.();
+  const pay = await rota('pay', id, o.pay);
   expect({ status: pay.status, body: pay.status === 200 ? 'ok' : pay.body }).toEqual({ status: 200, body: 'ok' });
   return id;
 }
@@ -60,7 +70,10 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     user = { id: u.id, username: u.username };
     expect((await request(app).post('/api/dashboard/create').set(authHeader(user)).send({ suiteKey: 'beautySalon', unit: { name: 'Matriz' } })).status).toBe(201);
     const byName = async (n: string) => (await prisma.dynamicTable.findFirstOrThrow({ where: { userId: user.id, internalName: n } })).id;
-    tables = { sales: await byName('sales'), saleItems: await byName('saleItems'), services: await byName('services'), customers: await byName('customers'), units: await byName('units') };
+    tables = {
+      sales: await byName('sales'), saleItems: await byName('saleItems'), services: await byName('services'),
+      customers: await byName('customers'), units: await byName('units'), packages: await byName('packages'),
+    };
     unitId = (await row('units', { name: 'Filial', cnpj: '11222333000181' })).id;
     await ApplicationFactory.getInstance().getPostingService().ensureChartOfAccounts(resolveAccountingScopeInternal({ userId: user.id }, unitId));
     const hoje = new Date();
@@ -70,6 +83,7 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     }
     customerId = (await row('customers', { name: 'Ana', email: 'ana@test.local' })).id;
     serviceId = (await row('services', { name: 'Escova', price: 15 })).id;
+    packageId = (await row('packages', { name: '1 escova', price: 15 })).id;
   }, 120000);
   afterAll(async () => { await prisma.$disconnect(); });
 
@@ -109,4 +123,74 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     expect(await venda(id)).toEqual({ status: 'Finalized', paymentStatus: 'Paid', totalAmount: 15 });
     expect(await razao(id)).toEqual(antes);
   }, 60000);
+  // ── Laudo r1 do #1680 ──────────────────────────────────────────────────────────────────────────────────────────────
+  const recusa = async (id: string, mensagem: string) => {
+    const antes = await razao(id);
+    const res = await rota('return', id);
+    expect({ status: res.status, message: res.body?.message }).toEqual({ status: 400, message: mensagem });
+    expect((await venda(id)).status).toBe('Finalized');
+    expect(await razao(id)).toEqual(antes);
+  };
+
+  it('A1: venda só de pacote paga por Pix não pode ser devolvida (o cliente ficaria com pacote e crédito)', async () => {
+    await recusa(await vendaPaga({ pacote: true }), MSG_DEVOLUCAO_PACOTE);
+  }, 60000);
+
+  it('P2: consumo pago com saldo de pacote não pode ser devolvido (o saldo não volta)', async () => {
+    await vendaPaga({ pacote: true }); // compra o saldo
+    await recusa(await vendaPaga({ pay: { paymentMethod: 'Package Balance', packageId } }), MSG_DEVOLUCAO_SALDO_PACOTE);
+  }, 60000);
+
+  it('M1: recebimento que falhou antes da devolução volta pelo reconcile e pelo backfill (Returned+Paid)', async () => {
+    const spy = jest.spyOn(ReceitaFiscalRecebimentoService.prototype, 'registrar').mockRejectedValueOnce(new Error('disco cheio'));
+    const id = await vendaPaga();
+    spy.mockRestore();
+    const recebimentos = () => prisma.receitaFiscalRecebimento.findMany({ where: { saleId: id } });
+    expect(await recebimentos()).toHaveLength(0);
+    expect((await rota('return', id)).status).toBe(200);
+    await runAccountingSyncReconcile();
+    expect(await recebimentos()).toMatchObject([{ status: 'ACTIVE', valorCents: 1500n, meio: 'Pix' }]);
+    await prisma.receitaFiscalRecebimento.deleteMany({ where: { saleId: id } });
+    await backfillRecebimentos(resolveAccountingScopeInternal({ userId: user.id }, unitId));
+    expect(await recebimentos()).toMatchObject([{ status: 'ACTIVE', valorCents: 1500n }]);
+  }, 60000);
+
+  it('M1: liquidação que falhou antes da devolução volta pelo reconcile (sale.settled da venda Returned+Paid)', async () => {
+    let spy: jest.SpyInstance | undefined;
+    const id = await vendaPaga({ antesDePagar: () => { spy = jest.spyOn(AccountingSyncService.prototype, 'sync').mockRejectedValueOnce(new Error('banco fora')); } });
+    spy?.mockRestore();
+    expect((await razao(id)).lancamentos).toEqual([['sale.finalized', 'Posted', 1500]]);
+    expect((await rota('return', id)).status).toBe(200);
+    await runAccountingSyncReconcile();
+    const r = await razao(id);
+    expect(r.lancamentos.map((l) => l[0]).sort()).toEqual(['sale.finalized', 'sale.returned', 'sale.settled']);
+    expect(r.aReceber).toBe(-1500);
+  }, 60000);
+
+  describe('A2: Simples pelo caixa, cartão ainda não recebido', () => {
+    beforeAll(async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-17T15:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance'] });
+      const perfil = await request(app)
+        .put('/api/accounting/company-fiscal-profile/2026')
+        .set(authHeader(user))
+        .send({ unitId, regime: 'SIMPLES', simplesRegimeApuracao: 'CAIXA', simplesCaixaPrazoCartaoDebitoDias: 1, simplesCaixaPrazoCartaoCreditoDias: 30 });
+      expect(perfil.status).toBe(200);
+    });
+    afterAll(() => jest.useRealTimers());
+
+    it('crédito D+30 devolvido antes de receber: 400, sem receita sem dedução no PA seguinte', async () => {
+      const id = await vendaPaga({ pay: { paymentMethod: 'Credit Card' } });
+      expect(await prisma.receitaFiscalRecebimento.findMany({ where: { saleId: id } })).toMatchObject([{ dia: '2027-01-16', status: 'ACTIVE' }]);
+      await recusa(id, MSG_DEVOLUCAO_NAO_RECEBIDA);
+      // sem a linha (ponte falhou), o dia previsto pelo perfil barra do mesmo jeito
+      await prisma.receitaFiscalRecebimento.deleteMany({ where: { saleId: id } });
+      await recusa(id, MSG_DEVOLUCAO_NAO_RECEBIDA);
+    }, 60000);
+
+    it('Pix no caixa (recebido no dia) segue devolvível: 200', async () => {
+      const id = await vendaPaga();
+      expect((await rota('return', id)).status).toBe(200);
+      expect((await venda(id)).status).toBe('Returned');
+    }, 60000);
+  });
 });
