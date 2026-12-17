@@ -287,6 +287,43 @@ HTTP: nenhuma rota nova. Os corpos de criar e editar afastamento ganham `dataFat
 | F-PAT-5 | Horista ou comissionista com motivo 46 ⇒ pendência, sem linhas | 3 |
 | Regressão | Golden do motivo 03 fica idêntico | 3 |
 
+## Critérios de aceite (DoR)
+
+Cobrem só o que tem `executa`: PR-1 e PR-2. Saem do §3 e do §3.4, sem regra nova. PR-3 e PR-4 ganham os seus quando
+forem autorizados. Não há chamada externa nesta entrega, então não há caso de falha externa.
+
+1. **Dado** a carga do PR-1 aplicada, **quando** `regrasPaternidade` é lida com fato em 2027-01-01 e em 2028-01-01,
+   **então** devolve 10 e 15 dias, com o id e a fonte da linha (R1, R2) — *Verificação:* `unit` (PR-1).
+2. **Dado** a mesma carga, **quando** o fato é 2026-12-31 ou 2029-01-01, **então** o leitor falha com
+   `PARAMETRO_LEGAL_AUSENTE`, sem usar a vigência vizinha (R1, R3) — *Verificação:* `unit` (PR-1).
+3. **Dado** a folha de 2026-03-15, **quando** `regrasFolha` é lida com e sem a carga nova, **então** o resultado é idêntico
+   (item 5) — *Verificação:* `unit` (PR-1).
+4. **Dado** a migração do PR-1, **quando** o teste lê o arquivo, **então** ela contém o texto da carga e só tem
+   `INSERT OR IGNORE` com id fixo, o que a deixa repetível (item 6) — *Verificação:* `unit` (PR-1).
+5. **Dado** um afastamento de motivo 46 com fato em 2027-02-10, **quando** o fim vem vazio, **então** o sistema grava
+   2027-02-19; **quando** vem 18/02 ou 20/02, **então** responde 400 com os dias esperados e a fonte, e nada é gravado
+   (R2, R5, item 11) — *Verificação:* `integration` (PR-2).
+6. **Dado** um afastamento de motivo 46 a 52 sem `dataFato`, ou de outro motivo com `dataFato`, **quando** é enviado,
+   **então** responde 400 e nada é gravado (item 8) — *Verificação:* `integration` (PR-2).
+7. **Dado** uma licença que termina em 2027-02-19, **quando** o afastamento é lido, **então** `estabilidadeAte` é
+   2027-03-19, e definir `dataTermino` dentro dela gera aviso, sem impedir (R8, F-PAT-6, F-PAT-7) — *Verificação:*
+   `unit` e `integration` (PR-2).
+8. **Dado** um afastamento de outro dono, **quando** é lido ou editado, **então** responde 404 e nada é gravado —
+   *Verificação:* `integration` (PR-2).
+
+- [ ] **Não funcional:** 0 ocorrências de `motivo` e de `dataFato` no evento de auditoria do afastamento, e 0 nomes em
+  mensagem de erro (item 15) — *Verificação:* `integration` (PR-2).
+
+## Fora de escopo
+
+- Cálculo do holerite e prova pela API (PR-3 e PR-4): descritos no §3, sem `executa`.
+- Empresa Cidadã e motivo 47 como licença calculável ou conferida (F-PAT-4 (c)). O PR-1 só carrega o dado.
+- Férias logo após a licença, adiadas pelo dono em 16/12.
+- Os 20 dias de 2029, que dependem da meta fiscal (R3, F-PAT-3).
+- Bloqueio da dispensa sem justa causa: fica para a rescisão da F3 (F-PAT-7).
+- F-PAT-5, F-PAT-8 e F-PAT-10: abertos, com o contador.
+- S-2230 e S-1200 (F4); reembolso e parte patronal (F5 e regulamento).
+
 ## 4. Forks — decididos 1, 2, 3, 4, 6, 7 e 9; abertos 5, 8 e 10
 
 Cédula: [[D-2026-12-16-DP-PATERNIDADE]]. O texto de cada fork fica como foi apresentado ao dono.
