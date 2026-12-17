@@ -1,0 +1,52 @@
+{
+  "fase": "en",
+  "passos": {
+    "painelEsquerdoEN": {
+      "toggleAntes": "Hide features panel",
+      "residuoPT": [],
+      "candidatos": [
+        "LeadPipelines",
+        "LeadStages",
+        "Leads",
+        "LeadActivities",
+        "LeadProposals",
+        "Campaigns",
+        "Customers",
+        "Suppliers",
+        "Sales",
+        "SaleItems",
+        "Services",
+        "Products",
+        "Packages",
+        "Commissions",
+        "ProductUnits"
+      ],
+      "tabela": "LeadPipelines",
+      "painelDireitoAbriu": true
+    },
+    "passo7": {
+      "novoCampo": "New field",
+      "opcoesTipo": [
+        "Text",
+        "Number",
+        "Yes/No",
+        "Date",
+        "Date and time",
+        "Email",
+        "Phone"
+      ],
+      "cancelar": "Cancel",
+      "visivelAlterado": {
+        "antes": true,
+        "achado": true
+      },
+      "visivelDepois": false,
+      "salvar": "Save changes",
+      "mensagemSalvo": true
+    }
+  },
+  "divergencias": [
+    "passo 7 (EN): 7 opções de tipo; roteiro pede 8"
+  ],
+  "entrevista": "ok"
+}

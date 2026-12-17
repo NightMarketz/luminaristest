@@ -1,0 +1,59 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "D01_INPDFViewer",
+      "url": "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?jornal=515&pagina=1&data=01/04/2026&captchafield=firstAccess",
+      "url_final": "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?jornal=515&pagina=1&data=01/04/2026&captchafield=firstAccess",
+      "orgao": "Diário Oficial da União",
+      "baixado_em": "2026-12-16T22:09:10-03:00",
+      "sha256": "a1f9b277835aad5e9ee58ee4cbf05d9bab92413b6ef53339d3f6d3b6cac9559f",
+      "arquivo": "docs/D01_INPDFViewer.pdf",
+      "texto": "docs/D01_INPDFViewer.txt",
+      "bytes": 380107,
+      "sha256_texto": "b5a79a123e74b6c7e459ae57f5efb71ae134de08039d1a19c5208c5c4c6fa24e",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "importado_de_arquivo": true
+    },
+    {
+      "id": "D02",
+      "titulo": "D02_INPDFViewer",
+      "url": "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?jornal=515&pagina=2&data=01/04/2026&captchafield=firstAccess",
+      "url_final": "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?jornal=515&pagina=2&data=01/04/2026&captchafield=firstAccess",
+      "orgao": "Diário Oficial da União",
+      "baixado_em": "2026-12-16T22:09:11-03:00",
+      "sha256": "ddd9f6ba18587f3610a7599303a9e829e185e7fc5f7cd9121721e1a4fcde7665",
+      "arquivo": "docs/D02_INPDFViewer.pdf",
+      "texto": "docs/D02_INPDFViewer.txt",
+      "bytes": 263390,
+      "sha256_texto": "8647ff1eaa2d8e92bd3ceace554b24898c1f82b64961524f97b8171d7436043a",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "importado_de_arquivo": true
+    },
+    {
+      "id": "D03",
+      "titulo": "D03_INPDFViewer",
+      "url": "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?jornal=515&pagina=3&data=01/04/2026&captchafield=firstAccess",
+      "url_final": "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?jornal=515&pagina=3&data=01/04/2026&captchafield=firstAccess",
+      "orgao": "Diário Oficial da União",
+      "baixado_em": "2026-12-16T22:09:12-03:00",
+      "sha256": "ce5cacc0f77dcd9d454a3d3a35b52be607f8ffae26d4943fc66955ecd4c10b79",
+      "arquivo": "docs/D03_INPDFViewer.pdf",
+      "texto": "docs/D03_INPDFViewer.txt",
+      "bytes": 223741,
+      "sha256_texto": "f15be863d371435ab3eb8d76a218dad7a30e6e8eda22d6af687f1451c5c5a186",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "importado_de_arquivo": true
+    }
+  ],
+  "buscas": [],
+  "slug": "dp-paternidade-2027-dou",
+  "pergunta": "O texto da Lei 15.371/2026 publicado no DOU de 01/04/2026 é o mesmo do Planalto?",
+  "criado": "2026-12-16T22:09:09-03:00"
+}

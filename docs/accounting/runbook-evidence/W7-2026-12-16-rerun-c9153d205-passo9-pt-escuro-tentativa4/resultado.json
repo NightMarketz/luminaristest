@@ -1,0 +1,176 @@
+{
+  "fase": "pt-escuro",
+  "passos": {
+    "painelEsquerdoPT": {
+      "toggleAntes": "Ocultar painel de funcionalidades",
+      "residuoPT": [
+        "Selecione",
+        "Entrevista",
+        "Tabela",
+        "Campos",
+        "Sim",
+        "Adicionar",
+        "Vendas",
+        "Serviços",
+        "Produtos",
+        "Estoque",
+        "Agenda",
+        "Enviar"
+      ],
+      "candidatos": [
+        "LeadPipelines",
+        "LeadStages",
+        "Leads",
+        "LeadActivities",
+        "LeadProposals",
+        "Campaigns",
+        "Customers",
+        "Suppliers",
+        "Sales",
+        "SaleItems",
+        "Services",
+        "Products",
+        "Packages",
+        "Commissions",
+        "ProductUnits"
+      ],
+      "tabela": "LeadPipelines",
+      "painelDireitoAbriu": true
+    },
+    "passo7PT": {
+      "novoCampo": "Novo Campo",
+      "opcoesTipo": [
+        "Texto",
+        "Número",
+        "Sim/Não",
+        "Data",
+        "Data e Hora",
+        "E-mail",
+        "Telefone"
+      ],
+      "cancelar": "Cancelar",
+      "visivelAlterado": {
+        "antes": true,
+        "achado": true
+      },
+      "visivelDepois": false,
+      "salvar": "Salvar Alterações",
+      "mensagemSalvo": true
+    },
+    "passo8PT": {
+      "modoIA": "IA Humanizada",
+      "boasVindas": true,
+      "negrito": [
+        "LeadPipelines",
+        "criar o sistema agora",
+        "customizar",
+        "Adicionar",
+        "Remover",
+        "Finalizar"
+      ],
+      "nomeEmNegrito": true,
+      "placeholder": true,
+      "botaoVoltar": true,
+      "finishConversation": false,
+      "campo": true,
+      "erroNoIdioma": false,
+      "customizeFields": [
+        "POST /api/dashboard/ai/CustomizeFields -> 200  req: {\"kind\":\"manual\",\"sessionId\":\"16d1b7ff-c21b-44fa-9b52-61154c995f70\",\"tableKey\":\"leadPipelines\",\"changes\":[{\"action\":\"setHidden\",\"name\":\"isDefault\",\"hidden\":true}]}\n   res: {\"sessionId\":\"16d1b7ff-c21b-44fa-9b52-61154c995f70\",\"tableKey\":\"leadPipelines\",\"table\":{\"key\":\"leadPipelines\",\"name\":\"LeadPipelines\",\"description\":\"Tabela de Le",
+        "POST /api/dashboard/ai/CustomizeFields -> 200  req: {\"kind\":\"message\",\"sessionId\":\"16d1b7ff-c21b-44fa-9b52-61154c995f70\",\"tableKey\":\"leadPipelines\",\"message\":\"Quero registrar também a data de nascimento.\",\"locale\":\"pt\"}\n   res: {\"sessionId\":\"16d1b7ff-c21b-44fa-9b52-61154c995f70\",\"tableKey\":\"leadPipelines\",\"table\":{\"key\":\"leadPipelines\",\"name\":\"LeadPipelines\",\"description\":\"Tabela de Le"
+      ],
+      "status404": false
+    },
+    "medicaoPT": {
+      "classeDark": true,
+      "fundosMaisFrequentes": [
+        [
+          "rgb(64, 64, 64)",
+          30
+        ],
+        [
+          "rgb(59, 130, 246)",
+          18
+        ],
+        [
+          "rgb(38, 38, 38)",
+          8
+        ],
+        [
+          "rgb(37, 99, 235)",
+          5
+        ],
+        [
+          "rgb(23, 23, 23)",
+          2
+        ],
+        [
+          "rgb(30, 58, 138)",
+          2
+        ],
+        [
+          "rgb(15, 15, 15)",
+          1
+        ],
+        [
+          "rgba(23, 23, 23, 0.7)",
+          1
+        ],
+        [
+          "rgba(55, 65, 81, 0.5)",
+          1
+        ],
+        [
+          "rgba(129, 140, 248, 0.1)",
+          1
+        ],
+        [
+          "rgb(10, 10, 10)",
+          1
+        ],
+        [
+          "rgba(38, 38, 38, 0.5)",
+          1
+        ],
+        [
+          "rgb(96, 165, 250)",
+          1
+        ]
+      ],
+      "fundosAzulados": [
+        [
+          "rgb(59, 130, 246)",
+          18
+        ],
+        [
+          "rgb(37, 99, 235)",
+          5
+        ],
+        [
+          "rgb(30, 58, 138)",
+          2
+        ],
+        [
+          "rgba(55, 65, 81, 0.5)",
+          1
+        ],
+        [
+          "rgba(129, 140, 248, 0.1)",
+          1
+        ],
+        [
+          "rgb(96, 165, 250)",
+          1
+        ]
+      ],
+      "raiosRounded2xl": {
+        "16px": 14
+      }
+    }
+  },
+  "divergencias": [
+    "passo 9 (PT): fundos com tom azulado: [[\"rgb(59, 130, 246)\",18],[\"rgb(37, 99, 235)\",5],[\"rgb(30, 58, 138)\",2],[\"rgba(55, 65, 81, 0.5)\",1],[\"rgba(129, 140, 248, 0.1)\",1],[\"rgb(96, 165, 250)\",1]]"
+  ],
+  "modoEscuroAntes": true,
+  "modoEscuroDepois": true,
+  "entrevista": "ok"
+}

@@ -1,0 +1,7 @@
+Text
+Number
+Yes/No
+Date
+Date and time
+Email
+Phone
