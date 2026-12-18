@@ -54,18 +54,20 @@ export function CrmTableScreen({ internalName, titleKey, descriptionKey }: CrmTa
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await DynamicTableService.getTables();
-      const list = Array.isArray(res?.data) ? (res.data as unknown as IDynamicTable[]) : [];
-      setTables(list);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to load tables');
-    } finally {
-      setIsLoading(false);
-    }
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  // `isLoading` já nasce true e `error` nasce null, e a carga roda uma vez só.
+  const load = useCallback((): Promise<void> => {
+    return Promise.resolve(DynamicTableService.getTables())
+      .then((res) => {
+        const list = Array.isArray(res?.data) ? (res.data as unknown as IDynamicTable[]) : [];
+        setTables(list);
+      })
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : 'Failed to load tables');
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
   }, []);
 
   useEffect(() => {
