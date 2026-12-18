@@ -23,11 +23,9 @@ Quem roda em qual modelo. A fonte é o campo `model:` de cada arquivo em `.claud
 |---|---|---|
 | `planejador` | Fable | `.claude/agents/planejador.md` |
 | `implementador` | Sonnet | `.claude/agents/implementador.md` |
-| `revisor-independente` | Opus (exceção: o filho do plano B do revisor da noite pode ser Sonnet fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`) | `.claude/agents/revisor-independente.md` |
+| `revisor-independente` | Opus (exceção: o filho do plano B do revisor da noite pode ser Sonnet fora da frente fiscal) | `.claude/agents/revisor-independente.md` |
 | `classificador` e qualquer subagente de busca, leitura ou coleta | Haiku | `.claude/agents/classificador.md` |
 
-- **A regra de 23/09 deixou de valer.** `D-2026-09-23-SONNET-PARA-OPUS-LOW` mandava todo papel de Sonnet para
-  Opus 5.5 com esforço `low`. Desde 29/11 o `implementador` roda em Sonnet (emenda na própria cédula).
 - **O teste do Sonnet 5.5 na faixa 1 acabou sem resultado.** A opção de 10/11 punha o teste nos itens da faixa 1 sem
   PR. Sonnet virou o padrão por decisão do dono em 29/11, não pelo resultado do teste, e nenhum resultado foi
   registrado (fork F-MR-7 do `METODO-REGUA-DE-MERGE-brief.md`, sem objeto desde então).

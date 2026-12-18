@@ -1,17 +1,16 @@
 # Correção de PR — rotina que conserta o que está parado
 
 > Roda por agendamento do T3 de hora em hora (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
-> Regra: `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md` (§4.2 e §4.6) e `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` (§1).
+> Regra inteira neste arquivo; o passo de cada PR está na tabela de `.claude/skills/_OPERATING-GATES.md` (OPS-005 item 8).
 >
 > **Claude Ship** (acompanhar um PR ao vivo, num chat seu): 1) ponha a etiqueta `claude-ship` no PR; 2) abra o
 > Claude Code em modo auto, com a branch do PR em checkout; 3) digite `/steward <número>`. Ao parar (`/ship stop`),
-> tire a etiqueta. Enquanto ela estiver lá, esta rotina não toca no PR. Regra:
-> `docs/plano/decisoes/D-2026-12-10-CLAUDE-SHIP-E-CORRECAO.md`.
+> tire a etiqueta. Enquanto ela estiver lá, esta rotina não toca no PR.
 
 ---
 
 ```
-Correção de PR (dono, chat com o Configurador T3, 2026-12-03: "Corrigir sozinho" — "Uma sessão de correção por vez, até 3 tentativas por PR; para antes se o mesmo erro se repetir e aí pergunta a você. Gasta tokens."): roda a correção pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO e pela D-2026-12-11-FILA-E-FICHA-DE-PR §1 ("Conflito não bloqueia").
+Correção de PR (dono, chat com o Configurador T3, 2026-12-03: "Corrigir sozinho" — "Uma sessão de correção por vez, até 3 tentativas por PR; para antes se o mesmo erro se repetir e aí pergunta a você. Gasta tokens."): roda a correção conforme este prompt; conflito não bloqueia: PR em conflito é corrigido como qualquer outro.
 
 Você é a rotina de correção. Despacha o agente `implementador`, um por vez, e escreve a passagem. Você não escreve
 código, não revisa e não mergeia.
@@ -33,7 +32,7 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    REPETIU quando a assinatura nova tem ao menos um item igual ao de uma `assinatura-antes` do mesmo PR; para achado de
    revisão, quando a reprodução continua falhando ou a rodada seguinte o marca "não resolvido". Tentativa sem push = repetiu.
 
-3. Ajuste de camada (D-2026-12-03 §4.6; não é tentativa nem sessão). PR fora de draft cuja base acabou de entrar e já aponta
+3. Ajuste de camada (mecânico: não é tentativa nem sessão). PR fora de draft cuja base acabou de entrar e já aponta
    para o destino, e sem a etiqueta `claude-ship`: merge do destino na branch dele, em worktree própria, e push comum. Deu conflito, ou o push não é
    possível: `git merge --abort` e item na fila do dono. Sem force-push, sem rebase.
 
@@ -41,7 +40,7 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    em `failure` é FAIL da revisão, não check vermelho. Ficam fora: draft; PR com a
    etiqueta `claude-ship` (o Claude Ship cuida dele; dois processos não empurram na mesma branch); Dependabot
    com check vermelho (só liste); PR sobre o qual o dono escreveu na fila para esperar ou não mexer; PR com item aberto
-   "correção parada"; camada cuja base ainda não está resolvida (§3.1 da nota); check ainda rodando.
+   "correção parada"; camada cuja base ainda não está resolvida (a base já entrou, ou tem PASS na ponta, ou não exige revisor); check ainda rodando.
    Ordem: P0 antes (pela lacuna do PR), depois a base antes da camada, depois o PR mais antigo.
 
 5. Pare e pergunte, sem despachar, quando: já há 3 blocos `iniciada` do PR desde a última resposta do dono a um item
@@ -59,7 +58,7 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
    PR com lacuna ligada: `node scripts/lacunas.mjs tomar <id> --ferramenta t3 --rotina linha --sessao "correcao-pr #<n> t<k>" --correcao`
    em UMA lacuna (a de maior prioridade). Saiu com 3: outra sessão a tem, pule o PR. Saiu com 4: passo 5. Lacuna que não
    está `em-pr`: trate como `lacuna: nenhuma`. A tentativa conta só no teto de 3 do PR, não no teto de 3 despachos da
-   lacuna (dono, 04/12, pergunta 7 da nota: "Só o teto do PR"; o `tomar --correcao` da v11 não manda a lacuna ao dono).
+   lacuna (dono, 04/12: "Só o teto do PR"; o `tomar --correcao` da v11 não manda a lacuna ao dono).
 
 7. Despacho, UM POR VEZ. Antes, acrescente o bloco:
    ## #<n> · tentativa <k> · <SHA antes> · iniciada <HH:MM> · <fail|ci|conflito> · lacuna: <id|nenhuma>
@@ -80,7 +79,7 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
      `conflito-sem-regra` na fila com os dois lados.
      Empurrado com conflito resolvido à mão, troque a etiqueta:
      `gh label create conflito-resolvido --force --color 0e8a16` e depois
-     `gh pr edit <n> --add-label conflito-resolvido --remove-label conflito`. Ela leva o PR ao revisor, mesmo verde.
+     `gh pr edit <n> --add-label conflito-resolvido --remove-label conflito`. Ela leva o PR ao revisor, mesmo verde, porque o robô e a "Merge do verde" só o mergeiam com PASS (o Maestro não a exige fora dos temas de dinheiro, login, acesso e lei, dono 18/12/2026).
      Sem resolução à mão (merge limpo da base, ou conserto de check por commit comum em PR que o robô tirou da fila):
      depois do push, só `gh pr edit <n> --remove-label conflito`. Nunca deixe a etiqueta em PR que você já consertou: o
      robô recusa o PR enquanto ela existir. PR limpo, verde e com a etiqueta não é candidato: confira e troque-a.

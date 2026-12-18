@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "governanca"
 titulo: "Papéis que eram Sonnet passam a Opus 5.5 com esforço low"
 estado: "decided"
+estado_detalhe: "Revogada; regra vigente em docs/operating-manual/MODEL-TUNING.md (seção Divisão de papéis)"
 autorizacao: "dono, 2026-09-23 (\"todas as sessões que deveriam ser sonnet vão ser opus 5.5 no baixo\")"
 atualizado: "2026-12-02"
 ---
 # D-2026-09-23-SONNET-PARA-OPUS-LOW — Papéis que eram Sonnet passam a Opus 5.5 com esforço low
+
+> Revogada; regra vigente em docs/operating-manual/MODEL-TUNING.md (seção Divisão de papéis)
 
 **Estado:** `decided`  
 **Autorização:** dono, 2026-09-23  

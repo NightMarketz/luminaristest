@@ -4,7 +4,7 @@
 
 ## Ficha
 
-<!-- Obrigatória e escrita ANTES do código, com o PR em draft (D-2026-12-11-FILA-E-FICHA-DE-PR §2). Havendo BRIEF, sai dele.
+<!-- Obrigatória e escrita ANTES do código, com o PR em draft (dono, 11/12/2026). Havendo BRIEF, sai dele.
      Mudou o plano, atualize. O robô de merge recusa PR com campo vazio. Comentário não conta como preenchido. -->
 
 | Campo | Valor |

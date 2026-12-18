@@ -136,12 +136,11 @@ suposição no código). Nada além da spec.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
-**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). Antes do primeiro comportamento, abra o PR em draft com commit vazio e a
+**Ficha do PR** (dono, 11/12/2026). Antes do primeiro comportamento, abra o PR em draft com commit vazio e a
 seção `## Ficha` preenchida a partir do BRIEF. O robô de
 merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
-**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
-`docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
+**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
 - O que é da sua tarefa você resolve antes de fechar: caso que a spec pede, teste que o seu diff exige, erro que o seu
   código introduziu. Isso não é "fora de escopo".
@@ -153,9 +152,9 @@ continua; muda o destino do achado:
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
   o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
-  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
+  (`list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
-  que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
+  que vai ao lado como `· G5: <m>` (eixos e escala: `.claude/skills/_OPERATING-GATES.md`, OPS-007 item 2).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 
@@ -169,7 +168,7 @@ nunca DynamicTable; nunca injete serviço Prisma em `DynamicTableService`/`RuleC
 Integração cross-módulo sobe a controller/rota.
 
 **Reuse antes de recriar.** Localize o canônico pelo codebase-memory (`cbm_compact.py`); Grep quando ele não
-achar ou para texto literal (`D-2026-12-18-LEITURA-BARATA`). **Confirme lendo o arquivo** (CBM-001). Bespoke só com divergência sancionada pelo
+achar ou para texto literal. **Confirme lendo o arquivo** (CBM-001). Bespoke só com divergência sancionada pelo
 critério de reuso, justificada no relatório.
 
 **Comandos de gate no passo 4:**

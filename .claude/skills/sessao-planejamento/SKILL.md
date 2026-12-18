@@ -136,8 +136,7 @@ Decisão é do dono, fora desta sessão.
    **dependências de merge** (mesmo vazias).
    - **Fases:** quais itens se testam juntos e em que PR, e o que a
      revisão deve conseguir provar em cada uma
-     (`.claude/agents/planejador.md`, `D-2026-12-11-FILA-E-FICHA-DE-PR`
-     §2). Cada fase diz onde a sessão que a implementa fecha com handoff
+     (`.claude/agents/planejador.md`). Cada fase diz onde a sessão que a implementa fecha com handoff
      (`CLAUDE.md` §Higiene de contexto).
    - **Dependências de merge:** uma linha por dependência,
      `<arquivo ou PR> · antes | junto | logo depois · o que quebra se a
@@ -148,12 +147,11 @@ Decisão é do dono, fora desta sessão.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
-**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). O BRIEF entrega, por PR, a ficha pronta para colar (os 8 campos de
+**Ficha do PR** (dono, 11/12/2026). O BRIEF entrega, por PR, a ficha pronta para colar (os 8 campos de
 `.github/pull_request_template.md`), e o PR só de docs do próprio BRIEF também leva a dele. O robô de
 merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
-**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
-`docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
+**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
 - O que é da sua tarefa você resolve antes de fechar: caso que a spec pede, teste que o seu diff exige, erro que o seu
   código introduziu. Isso não é "fora de escopo".
@@ -165,9 +163,9 @@ continua; muda o destino do achado:
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
   o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
-  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
+  (`list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
-  que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
+  que vai ao lado como `· G5: <m>` (eixos e escala: `.claude/skills/_OPERATING-GATES.md`, OPS-007 item 2).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 

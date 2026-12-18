@@ -13,9 +13,8 @@ metadata:
 # Consulta ao Odoo (e ao ERPNext) — perguntar a quem já decidiu
 
 O dono não quer planejar regra de negócio que um ERP maduro já resolveu. Quando a dúvida é desse tipo, você
-descobre como o Odoo Community faz (e, se ele não responder, como o ERPNext faz), adota e declara. A autorização é a
-[D-2026-12-03-ODOO-REFERENCIA-DE-REGRA](../../../docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md).
-De lá vem **a regra**; o desenho continua sendo o do Luminaris.
+descobre como o Odoo Community faz (e, se ele não responder, como o ERPNext faz), adota e declara. A autorização é do dono
+(03/12/2026). Do ERP vem **a regra**; o desenho continua sendo o do Luminaris.
 
 ## 1. A dúvida é de consulta?
 

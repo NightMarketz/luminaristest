@@ -13,7 +13,7 @@ node scripts/deploy/deploy.mjs \
   --release-lock release-lock.json \
   --dry-run
 
-# Deploy real na VPS (após aprovação do dono)
+# Deploy real na VPS (Engenheiro DevOps, nas condições do CLAUDE.md: backup recente, restauração testada, migrations antes do código e ensaio do build)
 node scripts/deploy/deploy.mjs \
   --instance deploy/instances/<slug>/instance.json \
   --release-lock release-lock.json \

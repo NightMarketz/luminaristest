@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Todo PR sai de cada rodada com um próximo passo e um responsável: revisão em duas janelas, correção sozinha até 3 tentativas e merge logo depois da revisão"
 estado: "decided"
+estado_detalhe: "Revogada em parte: §3.1 linhas 7 e 8 e §4.5 (pergunta do lote); a tabela vigente está em .claude/skills/_OPERATING-GATES.md (OPS-005 item 8)"
 autorizacao: "dono, chat com o Configurador T3, 2026-12-03: \"Temos que ter uma regra melhor para as revisões e para a rotina de Merges\"; correção = 'Corrigir sozinho'; revisão = '02:00 e meio-dia'; aplicação = 'PR de regra no T3' (frases literais no §1)"
 atualizado: "2026-12-05"
 ---
 # D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO
+
+> Revogada em parte: §3.1 linhas 7 e 8 e §4.5 (pergunta do lote); a tabela vigente está em .claude/skills/_OPERATING-GATES.md (OPS-005 item 8)
 
 > **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §1 e §5: conflito sem regra deixa de sempre parar (a sessão resolve pelas fichas e o revisor confere, até 2 tentativas); revisão e correção rodam de hora em hora.
 

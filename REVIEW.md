@@ -1,6 +1,6 @@
 # REVIEW.md — o que conta como achado
 
-Lido pelo agente `revisor-independente` no passo 1 (D-2026-12-01-ADOCAO-REVISAO). Ordem, máquina, rodadas e formato
+Lido pelo agente `revisor-independente` no passo 1. Ordem, máquina, rodadas e formato
 de saída ficam no agente; aqui fica o conteúdo da revisão.
 
 ## Contagem
@@ -25,7 +25,7 @@ mudança bate com o DTO/modelo do diff; snapshot mudado sem mudança de contrato
 Estilo, "poderia ter", sugestão de arquitetura e gap sem consequência de runtime não são achado. Revisor mandado
 achar gap acha gap: reporte só o que afeta **corretude** ou o **requisito declarado** na spec.
 
-## Evidência, origem e classe (D-2026-11-06-REVISAO-CONVERGENCIA)
+## Evidência, origem e classe
 
 - **Evidência lida.** Achado e "atendido" citam `arquivo:linha` que você abriu; nome de função não vale (senão,
   "não verificado"). Caso: A3 do #1013 concluiu "tabela vazia" sem ler a migração que a semeia.

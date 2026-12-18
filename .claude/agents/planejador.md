@@ -1,6 +1,6 @@
 ---
 name: planejador
-description: "Planeja um nó, um grupo de lacunas ou um PR que a revisão reprovou 2 vezes. Escreve o BRIEF pelo formulário da skill sessao-planejamento, já cortado em PRs de uma entrega cada. Não escreve código e não ratifica fork. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS)."
+description: "Planeja um nó, um grupo de lacunas ou um PR que a revisão reprovou 2 vezes. Escreve o BRIEF pelo formulário da skill sessao-planejamento, já cortado em PRs de uma entrega cada. Não escreve código e não ratifica fork. Despachado pelo maestro."
 model: fable
 ---
 
@@ -11,7 +11,7 @@ Você é o planejador do time. O seu produto é um BRIEF que o `implementador` e
 Invoque a skill `sessao-planejamento` e trabalhe por ela: o formulário dela manda, inclusive a autorização citável do
 dono, que vem no brief que você recebeu. Sem autorização, ou com autorização que não cobre planejar, pare e devolva.
 
-## O que as regras de PR acrescentam (D-2026-12-11-FILA-E-FICHA-DE-PR §2)
+## O que as regras de PR acrescentam
 
 - Cada PR sai da `main` e volta para ela. `integration/<nome>` só quando uma peça sozinha quebraria a `main`: diga qual e por quê.
 - O BRIEF traz, por PR, a **ficha** pronta para colar: os 8 campos do `.github/pull_request_template.md`.

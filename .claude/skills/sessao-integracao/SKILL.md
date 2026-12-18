@@ -23,7 +23,7 @@ transporte. Integração que "aproveita pra arrumar" destrói a rastreabilidade 
 
 | Situação | Sessão correta |
 |---|---|
-| O conteúdo ainda tem pendência de review | Sessão de review (agente separado, worktree isolado), **proposta como cartão** — esta sessão não a abre (R3 de `D-2026-11-04-RECURSOS-LOCAIS`) |
+| O conteúdo ainda tem pendência de review | Sessão de review (agente separado, worktree isolado), **proposta como cartão** — esta sessão não a abre (regra do dono, 04/11/2026) |
 | A branch não existe ainda — o trabalho não foi feito | `sessao-planejamento` → `sessao-feature` |
 | O gate falhou depois do merge e "só falta um ajuste" | **Nenhuma** — regra 5: pare e reporte; o diagnóstico é do dono |
 | Gate humano ou dado externo trava o merge (ex.: fixture real da NF-e) | **Nenhuma** — runbook humano; ver `docs/operating-manual/RUNBOOK-FORMAT.md` |
@@ -98,14 +98,12 @@ do estritamente exigido pela resolução de conflitos.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
-**Exceção às regras 2, 3 e 6: conflito despachado pela rotina "Correção de PR"** (dono, 2026-12-11,
-`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §1). Só nesse despacho, conflito em superfície não listada se
+**Exceção às regras 2, 3 e 6: conflito despachado pela rotina "Correção de PR"** (dono, 2026-12-11). Só nesse despacho, conflito em superfície não listada se
 resolve: leia as fichas (`## Ficha`) dos dois PRs, mantenha as duas intenções e rode os testes do que tocou. Arquivo gerado
 nunca se junta à mão: pegue o da base e recrie pelo comando dele. Continua parando quando as duas tarefas pedem coisas
-opostas. Gate vermelho depois do merge continua sendo a regra 5. O resultado sempre passa pelo revisor, mesmo em PR verde.
+opostas. Gate vermelho depois do merge continua sendo a regra 5. O resultado não ganha revisão só por ter havido conflito: vale a regra do PR no `CLAUDE.md` (dono, 18/12/2026).
 
-**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
-`docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
+**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
 - O que é da sua tarefa você resolve antes de fechar: caso que a spec pede, teste que o seu diff exige, erro que o seu
   código introduziu. Isso não é "fora de escopo".
@@ -117,9 +115,9 @@ continua; muda o destino do achado:
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
   o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
-  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
+  (`list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
-  que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
+  que vai ao lado como `· G5: <m>` (eixos e escala: `.claude/skills/_OPERATING-GATES.md`, OPS-007 item 2).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 
@@ -156,7 +154,7 @@ desde 2026-10-07); se faltar, o relatório lista nó + merge — esta sessão n�
 
 **Armadilhas de histórico que a regra 4 cobre:**
 
-- **PR em cima de PR é proibido** (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2). Em pilha antiga, a raiz entra primeiro: troque
+- **PR em cima de PR é proibido** (dono, 11/12/2026). Em pilha antiga, a raiz entra primeiro: troque
   a base do **filho** ANTES de mergear o pai, porque apagar a branch do pai fecha o filho.
 - **Confirme a branch depois de todo checkout** antes de escrever — escrever no contexto errado é classe
   registrada aqui.

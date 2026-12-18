@@ -55,9 +55,8 @@ Formato de cada traço: **gatilho** (quando dispara) → **política** (o que fa
   emparelhado com o "todo bug vira patch de gate" do `PLAYBOOK.md §6` ele forma um laço que se
   alimenta. Medido: 5 rodadas de auditoria, 31 itens triados, **17 deles sobre o próprio
   instrumento**, e 0 linha de código de aplicação alterada. **A regra fica; o limite é: aplique T3
-  UMA vez por artefato e declare o gap.** Diagnóstico em `ORACLE-DEFICIT.md` §2.1. (A cláusula
-  "não converta o gap em rodada nova enquanto houver um oráculo externo por exercer" caiu com a
-  moratória em 02/12/2026 — `D-2026-12-02-MORATORIA-REVOGADA`; gap que vira aparato entra como nó do plano.)
+  UMA vez por artefato e declare o gap.** Diagnóstico em `ORACLE-DEFICIT.md` §2.1. (Gap que vira
+  aparato entra como nó do plano.)
 
 ## T4. Critério antes de conteúdo
 
@@ -84,7 +83,7 @@ Formato de cada traço: **gatilho** (quando dispara) → **política** (o que fa
   ver o que mudou.
 - **Fronteira (dono, 2026-11-21):** T6 trata de **revisar** um artefato já quase certo. Não decide
   entre remendo e correção na causa raiz: essa escolha segue
-  `docs/plano/decisoes/D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md` (a estrutural é a padrão).
+  a regra do dono de 2026-11-21: a solução estrutural é a padrão.
   "Patch" aqui é a forma da entrega, não o tamanho da solução.
 
 ## T7. Memorável ≠ executável
