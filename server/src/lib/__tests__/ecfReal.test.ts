@@ -34,7 +34,7 @@ import {
 import { serializeEcf, build0010, buildY600, type Y600Row } from '../ecf';
 import { ECF_L12_CATALOG, linhasDoLivro, vigenteNoAno } from '../../features/accounting/models/Lalur.model';
 import { SpedEcfRealGenerationService } from '../../features/accounting/services/SpedEcfRealGenerationService';
-import type { LalurEntryWithRelations } from '../../features/accounting/repositories/ILalurRepository';
+import type { LalurEntryWithRelations } from '../../features/accounting/paises/br/repositories/ILalurRepository';
 
 const periods: EcfRealFileInput['periods'] = [
   { perApur: 'T01', dtIni: '2025-01-01', dtFin: '2025-03-31' },
