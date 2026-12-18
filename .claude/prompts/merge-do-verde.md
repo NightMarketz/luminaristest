@@ -26,7 +26,7 @@ PASSOS
    - MERGEAR (verde): classe verde, sem tema (veja `gh pr diff <n> --name-only` e o título; na dúvida, é tema; com tema, só com PASS na ponta), sem a etiqueta `conflito-resolvido` (com ela, só com PASS na ponta), base `main` ou `integration/*` (PR verde sobre `integration/*` entra na integração pela mesma regra do verde, sem esperar o fecho na `main` — caso #1475; com camada em cima, segue o passo 4).
    - MERGEAR (tabela, vermelho sem lote): linha `lote: não (entra com revisor PASS)`, base `main`, PASS na ponta.
    - MERGEAR (tabela, fase): PR de fase com base `integration/<slug>` que a tabela manda mergear na integração, com PASS na ponta.
-   - MERGEAR (tabela, fecho): PR `integration/<slug>` → `main` só nas condições da própria linha (todo PR de fase com PASS e diff do fecho `lote: não`). Se não conseguir provar o PASS de todos os PRs de fase, é do Maestro.
+   - MERGEAR (tabela, fecho): PR `integration/<slug>` → `main` só nas condições da própria linha (todo PR de fase com PASS, diff do fecho `lote: não` e, se o fecho tem tema, PASS na ponta do fecho). Se não conseguir provar o PASS de todos os PRs de fase, é do Maestro.
    - DO MAESTRO: `lote: sim`; vermelho só texto; sem bloco, FAIL ou 2 rodadas sem PASS, também em verde com tema (diga qual: "aguarda a próxima revisão", "FAIL: precisa de correção", "dividir ou fechar"); fecho fora das condições; Dependabot (mesmo verde; sem Ficha, o Maestro o leva ao dono). Nunca mergeie e não crie pergunta ao dono: o Maestro decide pelo `CLAUDE.md`.
    - EM OBRA: draft.
    - ESPERA A BASE: a base é a branch de outro PR aberto. Não mergeie nem pergunte ao dono; escreva "espera a base #m".

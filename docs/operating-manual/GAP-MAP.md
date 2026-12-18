@@ -304,7 +304,7 @@ enquanto o PR está aberto, `[CORRIGIDO dd/mm, #n]` depois do merge. Instrumento
 Resíduos que os PRs da faixa 1 deixaram fora de escopo. **Autorização:** dono, questionário da orquestração do dia 2, 2026-11-10,
 "Quais follow-ups viram linha nova da faixa 1?": "INV F-26.1 delete In, INV F-42.1 controle, BRD F-73.2 35 catch". Cada uma só
 começa depois do merge do PR-pai, com sessão cortada de `origin/main`. Não estão na lista da `D-2026-11-10-FAIXA1-MERGE-LIVRE`:
-PR vermelho delas vai ao lote do dono.
+o PR vermelho delas segue a regra de merge do `CLAUDE.md` (Maestro, com PASS quando `revisor: obrigatório` ou tema).
 
 | Lacuna | Nível | D | Instrumento | Status | Comando que prova |
 |---|---|---|---|---|---|

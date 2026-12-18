@@ -2,7 +2,7 @@
 
 > Cole o bloco abaixo num chat **seu** (aberto por você, não por outra sessão), uma vez por dia, ou deixe o agendamento
 > do T3 das 08:00 rodá-lo (o texto do agendamento cita a sua frase).
-> A 1ª linha é a sua autorização citável para o dia (ORCH-006). Um `executa` na nota do nó cobre o BRIEF inteiro (`CLAUDE.md`, "Antes de começar"). No T3, a rotina "Merge do verde" também executa o verde e as linhas de merge do passo 2, com limites próprios (tabela "Quem mergeia" do `CLAUDE-RAIZ-DETALHE.md`); quem for mergear relê o estado do PR na hora. Com o robô de merge ativo, nenhuma das duas mergeia (passo 2, EXECUTOR).
+> A 1ª linha é a sua autorização citável para o dia (ORCH-006). Um `executa` na nota do nó cobre o BRIEF inteiro (`CLAUDE.md`, "Antes de começar"). No T3, a rotina "Merge do verde" também executa o verde e as linhas de merge do passo 2, com limites próprios (tabela "Quem mergeia" do `CLAUDE-RAIZ-DETALHE.md`); quem for mergear relê o estado do PR na hora. Com o robô de merge ativo, a rotina "Merge do verde" não mergeia; o Maestro mergeia o que o robô recusa, pelas condições do `CLAUDE.md` (passo 2, EXECUTOR).
 > Turnos: dia = este prompt (08:00); revisão = `revisor-noturno.md` (de hora em hora); passagem em `<git-common-dir>/turno/`. Limites de despacho da Linha de defeitos (3 por lacuna, 8 sessões por dia, posse de 12 h, só drena com a fila cheia): OPS-005 e OPS-007 de `_OPERATING-GATES.md`.
 
 
