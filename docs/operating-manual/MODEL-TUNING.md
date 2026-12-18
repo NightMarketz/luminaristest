@@ -1,4 +1,4 @@
-# Tuning por modelo — Opus 5.5 (ativo), Opus 4.8 e Fable 5 (referência)
+# Tuning por modelo — Opus 5.5 (revisor), Fable (planejador) e Opus 4.8 (histórico)
 
 > Complemento **modelo-específico** das três camadas portáveis (gates / guia / traços — que são
 > agnósticas de modelo). Fonte: documentação oficial Anthropic (migration guide → "Migrating to
@@ -35,7 +35,7 @@ Quem roda em qual modelo. A fonte é o campo `model:` de cada arquivo em `.claud
   que roda em Opus. Os itens "Fable 5" foram conferidos na documentação em 26/09 para o Fable 5 e **não foram
   reconferidos para o 5.2**. Sonnet e Haiku não têm seção aqui: nada foi conferido na documentação para eles.
 
-## Opus 5.5 — o que vale neste repo (modelo ativo)
+## Opus 5.5 — o que vale neste repo (papel `revisor-independente`)
 
 **1. Contrato ≠ empurrão.** Contratos deste repo (STOP DynamicTable×Prisma, cadeia de camadas,
 gates binários OPS-001..004, review independente por agente separado, sessões com autorização
@@ -61,11 +61,11 @@ pedem *artefato* no texto, não re-trabalho) nem com gate mecânico (`tsc`, `ski
 > diga numa frase e siga com o pedido como feito. Termine a tarefa inteira; se algo não puder ser
 > concluído, faça o resto e diga claramente o que falta e por quê.
 
-Isto subsume a antiga "autonomia em micro-decisões" do 4.8 (mesma regra em `luminaris-implementer`).
+Isto subsume a antiga "autonomia em micro-decisões" do 4.8.
 
 **5. Guarda de recall em review — continua valendo.** "Só reporte high-severity" / "seja
 conservador" é seguido literalmente e derruba recall. Reporte-tudo com confiança+severidade,
-filtre downstream. `luminaris-reviewer` limpo do padrão (grep 2026-09-26) — manter limpo é regra.
+filtre downstream. Vale para o `revisor-independente`.
 
 **6. Nunca pedir reprodução do raciocínio interno** no texto da resposta ("mostre seu raciocínio",
 seção obrigatória de raciocínio) — no Opus 5.5 pode ser recusado como `reasoning_extraction`
@@ -87,7 +87,7 @@ Gatilhos explícitos por capacidade ("quando a tarefa se espalha por itens indep
 a subagentes"; "cheque a memória antes de tarefas longas"), autonomia em micro-decisões e guarda
 de recall. **Não reaplicar o empurrão de delegação em Opus 5.x.**
 
-## Fable 5 — referência (se este repo voltar a rodar nele)
+## Fable 5 — papel `planejador` (conferido para o 5, não para o 5.2)
 
 Snippets oficiais completos em "Prompting Claude Fable 5" (docs.claude.com). Os que importam aqui:
 

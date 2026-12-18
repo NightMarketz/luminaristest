@@ -156,8 +156,8 @@ desde 2026-10-07); se faltar, o relatório lista nó + merge — esta sessão n�
 
 **Armadilhas de histórico que a regra 4 cobre:**
 
-- **Fila de PRs empilhadas:** rebaseie o **filho** ANTES de mergear o pai. Squash-merge com
-  `--delete-branch` fecha o filho em vez de retargetá-lo.
+- **PR em cima de PR é proibido** (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2). Em pilha antiga, a raiz entra primeiro: troque
+  a base do **filho** ANTES de mergear o pai, porque apagar a branch do pai fecha o filho.
 - **Confirme a branch depois de todo checkout** antes de escrever — escrever no contexto errado é classe
   registrada aqui.
 - **CI sob instabilidade:** o `ci.yml` tem `cancel-in-progress`. Dispare **um** rerun e não toque; rerun

@@ -29,8 +29,8 @@ Qualquer "não" bloqueia o envio e devolve ao trabalho.
 5. **Duas primeiras linhas.** Sozinhas, elas entregam a verdade **e** o risco principal? (Resposta →
    raciocínio → risco, nesta ordem; o risco é o gosto final, nunca enterrado no meio.)
 
-**Enforcement:** o `luminaris-reviewer` trata OPS-001 como item de checklist em todo review de
-incremento — relatório sem os artefatos dos gates 3 e 4 nomeados é FAIL de forma, antes de mérito.
+**Enforcement:** disciplina de quem escreve. O check de forma estava na skill `luminaris-reviewer` (pipeline congelado);
+o `revisor-independente` não lê o relatório do executor, então não o cobra.
 
 ---
 
@@ -207,7 +207,7 @@ contra dados reais** — o padrão exato de `sintetico-nao-cobre-formato-de-dado
 **crítico e READY** (#118) ficou parado atrás de nada. **Memória descreve; só gate segura.**
 
 **Por que não é uma skill.** Skill só dispara quando invocada — e o modo de falha real foi *ninguém invocar
-nada*: o agente construía direto a cada "segue". Além disso a `luminaris-orchestrator` é **estruturalmente
+nada*: o agente construía direto a cada "segue". Além disso a `luminaris-orchestrator` (arquivada em 29/11) é **estruturalmente
 incapaz** de pegar isto: todo o vocabulário de saída dela é "quais skills geradoras rodar" (Phase 4 emite uma
 tabela de passos); ela não tem representação de fila, gate ou merge. Seu único freio (ORCH-006) é colisão com
 `docs/plano/trilhos/`/`rejeitadas/` (ex-master map §1/§4) — não saturação da fila. Por isso a regra vive aqui: camada **sempre-ativa**, sem invocação.
@@ -337,7 +337,7 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
      (cópia global) e worktree atualizada. Daí em diante, script que ficou atrás da cópia global é recusado em
      `tomar` e `set` (`RECUSADO cópia velha`).
    - Spec: itens M1..M7 de `docs/operating-manual/LINHA-CUSTO-TRAVA-LOTE-brief.md`.
-9. **Uma trilha, um dono.** Enquanto uma branch de trilha (ex.: `integration/harness`) estiver sob os turnos da
+9. **Uma trilha, um dono.** Enquanto uma branch de trilha (`integration/<nome>`) estiver sob os turnos da
    maestro, sessão manual não abre nem edita PR dessa trilha. Para assumir à mão: o dono declara a pausa dos turnos,
    e a sessão devolve com o handoff fechado (o que foi empurrado, o que falta, próximo passo).
    Sessão manual 4 h sem push em PR que segura a fila: o turno seguinte assume **a partir do que está no remoto**,
@@ -352,7 +352,7 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
 
 | Regra | O que enforça hoje | Gap conhecido |
 |---|---|---|
-| OPS-001 | checklist do `luminaris-reviewer` + este doc sempre referenciado no CLAUDE.md | não é hook automático — depende do reviewer independente |
+| OPS-001 | disciplina do agente + este doc sempre referenciado no CLAUDE.md | não é hook automático, e o `revisor-independente` não lê o relatório do executor |
 | OPS-002 | disciplina do agente + revisor checa "pergunta aberta explícita" em relatórios | sinais são auto-reportados |
 | OPS-003 | CBM-001 já enforça a metade estrutural; revisor rejeita claim comportamental sem fonte. Sub-regra *instrumento que erra em silêncio*: auto-probe barato (o `-v` removeu alguma linha?) executável na hora | prosa livre não é lintável; e o auto-probe é **auto-reportado** — ninguém vê o comando que o agente rodou, só a conclusão. O revisor independente pega isto **apenas** se o relatório colar o comando junto do resultado |
 | OPS-004 | item 5 vira artefato obrigatório do relatório (FAIL de forma se ausente) | passos 1–4 são processo, não gate |

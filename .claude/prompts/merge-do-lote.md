@@ -9,7 +9,7 @@ MODO: REAL
 Lote do dono — Luminaris. Pedido do dono (chat com o Configurador T3, 2026-12-02): "Já pode construir as rotinas de merge". Em 2026-12-03 o dono aprovou a regra de pilhas (cartão "Aprovar a regra nova de revisão e merge (PR #1517)?": "Aprovar merge e rotinas"). Esta rotina drena o lote: mergeia só o PR que o dono JÁ aprovou por escrito na fila dele.
 
 REGRAS (leia na sua worktree, que parte da main; não invente régua):
-- `CLAUDE.md` (merge só pela maestro; vermelho vai ao lote) e `.claude/prompts/maestro.md` passos 1 e 2.
+- `CLAUDE.md` (só mergeia quem está na tabela "Quem mergeia"; `lote: sim` só com o número confirmado pelo dono) e `.claude/prompts/maestro.md` passos 1 e 2.
 - `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`, seção 3 (lote: limite 5, só drena) e §3-A (emenda do item 7). Sua autoridade é o CANAL 1 da §3-A, e só ele: a resposta que o dono escreveu na fila, nomeando o PR por número. O canal 3 (vermelho sem lote pela tabela do maestro) NÃO é desta rotina.
 - `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`, §4.6 (PR com camada em cima). Confira que ela está na sua worktree; se não estiver, não mergeie PR com camada e relate.
 - A régua (fases 1 e 2, #1486 e #1500) está na main: a linha do `classe-risco.mjs` agora traz `lote:`. Ela não amplia o que esta rotina pode mergear.
@@ -25,7 +25,7 @@ PASSOS
    - o dono nomeou o PR por número na resposta (canal 1);
    - MERGEABLE, fora de draft, base `main` ou `integration/*` (decisão do dono em 04/12, pergunta 6: o canal 1 aceita base `integration/*`);
    - se a classe tem `revisor: obrigatório`, o `$T/revisao-*.md` tem PASS para essa mesma ponta. Sem bloco ou FAIL → devolve;
-   - o CI é da base atual: veja `gh api repos/{owner}/{repo}/issues/<n>/timeline --paginate --jq '.[] | select(.event=="base_ref_changed" or .event=="automatic_base_change_succeeded") | .created_at'`. Se a base foi trocada e algum check da ponta começou antes da troca mais nova (`gh pr checks <n> --json name,startedAt`), ou você não conseguir comparar: NÃO mergeie; relate "camada aguarda ajuste e CI novo · Correção de PR (09:00 e 16:30)". Isso não é devolução ao dono.
+   - o CI é da base atual: veja `gh api repos/{owner}/{repo}/issues/<n>/timeline --paginate --jq '.[] | select(.event=="base_ref_changed" or .event=="automatic_base_change_succeeded") | .created_at'`. Se a base foi trocada e algum check da ponta começou antes da troca mais nova (`gh pr checks <n> --json name,startedAt`), ou você não conseguir comparar: NÃO mergeie; relate "camada aguarda ajuste e CI novo · Correção de PR (de hora em hora)". Isso não é devolução ao dono.
 3. Ordem: a que o texto da fila indicar (por exemplo "depois do #1409"); sem indicação, a base antes da camada, do P0 ao P3 e do número menor ao maior. PR devolvido: além do relatório, acrescente no fim do bloco dele na fila `$T/dono-*.md` uma linha `Devolvido pela rotina do lote em <data>: <motivo>`, sem alterar nem apagar a resposta do dono (§3-A: a rotina escreve o motivo na fila).
 4. Modo REAL: até 5 por execução. Um por vez. Antes de cada um, veja se há camada em cima: `gh pr list --state open --base <headRefName do PR> --json number,headRefName`.
    - SEM camada: `gh pr merge <n> --squash --match-head-commit <ponta lida>`. Sem `--delete-branch`: a fila de merge recusa a opção e o repositório já apaga a branch depois do merge.
