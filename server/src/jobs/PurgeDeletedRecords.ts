@@ -103,6 +103,8 @@ export const PURGE_CLASS: Record<string, PurgeClass> = {
   McpServer: 'contabil-fiscal',
   Teammate: 'contabil-fiscal',
   TeammateRoutine: 'contabil-fiscal',
+  // USUARIOS-DO-TENANT UT-1.1: papel apagado fica retido; a trilha (AuditEvent) o cita por id. Mesma regra do "na dúvida".
+  TenantRole: 'contabil-fiscal',
 };
 
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
