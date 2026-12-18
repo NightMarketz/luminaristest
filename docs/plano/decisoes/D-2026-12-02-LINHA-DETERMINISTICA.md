@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Linha de produção determinística (OpenBot + T3 Code): os 59 itens pendentes do levantamento do Configurador T3, de A1 a K5"
 estado: "decided"
+estado_detalhe: "Revogada em parte: onde cita 3 rodadas de revisão (C6, D6) e o lote do dono ou a LINHA-CUSTO §3 e §3-A como canal de merge (A1 item 3, lista dura da E, H); hoje são 2 rodadas (harness/limits.json) e o Maestro mergeia (CLAUDE.md, PR, merge e deploy). O desenho da linha determinística segue valendo."
 autorizacao: "dono, chat, 2026-12-02: \"tome as decisões\", sobre o documento colado \"Decisões pendentes — implantar a linha de produção determinística (OpenBot + T3 Code)\" (Configurador T3, 02/12). Antes, no mesmo chat: \"Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora\". As escolhas abaixo são do agente, por delegação; o dono as confirma ou corrige ao aprovar o PR no lote. Em 03/12 o dono colou as correções do Configurador T3 (B2, B4, D2, D4, I1, K2) com a ordem \"Antes do commit e do PR, aplique estas correções\". No mesmo dia colou 5 ajustes (I2, B2/I1, D1/D4, golden tasks, B5) com \"Depois de aplicar e passar a checagem do vault, faça o commit e abra o PR para o meu lote, respeitando a ordem depois do #1504\". Ainda em 03/12 colou a correção do Configurador T3 conferida no banco do T3 0.1.12, só leitura (B2, F1, I1), com \"Faça o commit na branch do #1507\". Por último, em 03/12, colou as respostas do Configurador T3 (só leitura) às perguntas de B2 e I1 e sobre o revisor noturno, com \"Atualize o registro e a caixa na branch do #1507\". Em seguida colou, sem instrução própria, o relatório do Configurador sobre o teste de remoção de worktree com junção e as 8 removíveis; esta sessão o aplicou no registro e na caixa como as respostas anteriores. Depois colou, também sem instrução própria, a conferência do Configurador feita depois da remoção (8 worktrees e 21 das 22 pastas removidas, rotina de teste deixada para depois); esta sessão conferiu na máquina, só leitura, o gate, as pastas e o depósito, e aplicou."
 atualizado: "2026-12-03"
 ---
 # D-2026-12-02-LINHA-DETERMINISTICA
+
+> Revogada em parte: onde cita 3 rodadas de revisão (C6, D6) e o lote do dono ou a LINHA-CUSTO §3 e §3-A como canal de merge (A1 item 3, lista dura da E, H); hoje são 2 rodadas (harness/limits.json) e o Maestro mergeia (CLAUDE.md, PR, merge e deploy). O desenho da linha determinística segue valendo.
 
 **Estado:** `decided` por delegação ("tome as decisões"). **Todos os itens são escolha do agente**; o dono confirma ou
 corrige ao aprovar o PR no lote (pasta `docs/plano/decisoes/` é vermelha no `classe-risco`). O que só o dono pode

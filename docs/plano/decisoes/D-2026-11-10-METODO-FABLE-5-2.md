@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Revisão do método com Fable 5.2 planejando e Opus 5.5 implementando: vermelho de código com revisor PASS entra sem o lote (fora a lista dura), pausa só em fork real, teste e fix num PR só, cbm deixa de ser obrigatório, retornos/PROVA aposentados, geradoras congeladas, Sonnet 5.5 em teste na faixa 1"
 estado: "decided"
+estado_detalhe: "Revogada em parte: a resposta 1 (vermelho lote: sim fica no lote do dono, até 3 rodadas), a resposta 4 (modelos) e o fecho de integração no lote; hoje o Maestro mergeia (CLAUDE.md, PR, merge e deploy; .claude/prompts/maestro.md, passo 2), com até 2 rodadas e modelos em CLAUDE.md. As respostas 2 e 3 (rotina x fork, geradoras congeladas) seguem em CLAUDE.md."
 autorizacao: "dono, chat, 2026-11-10: \"Vamos fazer um questionamento se todas as etapas e nossos metodos de trabalho são realmente necessários agora com Fable 5.2 planejando, Opus 5.5 e Sonnet 5.5 implementando\"; depois \"Sim, questionário\". Respostas por AskUserQuestion: \"Estender com lista dura (Recomendado)\" · \"Pausa só em fork real\", \"Teste e fix num PR só\", \"cbm deixa de ser obrigatório\" · \"Aposentar retornos e PROVA\", \"Congelar as geradoras\", \"Docs mecânicos viram verde\" · \"Opus revisa, Sonnet em teste (Recomendado)\""
 atualizado: "2026-12-02"
 ---
 # D-2026-11-10-METODO-FABLE-5-2
+
+> Revogada em parte: a resposta 1 (vermelho lote: sim fica no lote do dono, até 3 rodadas), a resposta 4 (modelos) e o fecho de integração no lote; hoje o Maestro mergeia (CLAUDE.md, PR, merge e deploy; .claude/prompts/maestro.md, passo 2), com até 2 rodadas e modelos em CLAUDE.md. As respostas 2 e 3 (rotina x fork, geradoras congeladas) seguem em CLAUDE.md.
 
 > **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §4: ADR, contratos de API, `factory.ts`, `DynamicTableService.ts` e `scripts/lacunas*` saem do lote do dono e entram com PASS.
 
