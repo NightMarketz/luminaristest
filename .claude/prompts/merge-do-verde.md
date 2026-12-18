@@ -17,7 +17,7 @@ REGRAS (leia na sua worktree, que parte da main; não invente régua):
 
 ESTADO: revisão e "Correção de PR" rodam de hora em hora; você roda 2×/dia (08:30 e 16:30). Onde a tabela do OPS-005 item 8 nomeia o responsável, escreva quem vale hoje: para FAIL, check vermelho, conflito ou ajuste de camada, "Correção de PR (de hora em hora)"; para revisão, "revisor noturno (de hora em hora)".
 
-EXECUTOR: antes do passo 1, leia `gh secret list` e `gh variable list`. Com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô `scripts/merge-listener.mjs`: pule o passo 4 inteiro, escreva "robô" no resultado dos MERGEAR e faça o resto (perguntas do lote e relatório). Faltou algum dos três: o passo 4 vale como está. Comando falhou: não mergeie nada e relate.
+EXECUTOR: antes do passo 1, leia `gh secret list` e `gh variable list`. Com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô `scripts/merge-listener.mjs`, só com o OK do dono na ponta; esta rotina não mergeia nada, nem o que ele recusa por `ok-dono` ou `tamanho` (esse é do Maestro): pule o passo 4 inteiro, escreva "robô (OK do dono na ponta)" ou "Maestro" no resultado dos MERGEAR e faça o resto (perguntas do lote e relatório). Faltou algum dos três: o passo 4 vale como está. Comando falhou: não mergeie nada e relate.
 
 PASSOS
 1. `git fetch origin`. `T="$(git rev-parse --git-common-dir)/turno"`. `gh pr list --state open --limit 200 --json number,title,isDraft,mergeable,headRefName,baseRefName,author,headRefOid`. Para cada PR: `gh pr checks <n>` e `node scripts/classe-risco.mjs pr <n>`. Leia os `$T/revisao-*.md` (ache o bloco mais novo de cada PR) e TODOS os `$T/dono-*.md`.

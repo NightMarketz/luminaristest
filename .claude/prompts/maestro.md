@@ -24,10 +24,13 @@ CICLO
 2. PRs abertos. Para cada um: `node scripts/classe-risco.mjs pr <n>` e `gh pr checks <n>`.
    - **EXECUTOR do merge.** Leia `gh secret list` e `gh variable list`. Com o segredo
      `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o
-     robô (`scripts/merge-listener.mjs`): você só classifica e despacha. Onde as linhas abaixo dizem "merge", leia "deixe
-     para o robô" e diga no resumo o que falta ao PR (ficha, `espera #n`, status `revisao`, etiqueta `conflito`). O que o
-     robô recusa (`lote: sim`, etiqueta `conflito-resolvido` sem status `revisao` verde) é seu, nas condições do raiz
-     (dono, 18/12/2026). PR com tema o robô não distingue (lacuna L-20261218-205850-6cdc): não o deixe para ele, leve-o à revisão e mergeie você, com PASS. Faltou algum dos três → vale o texto abaixo como está.
+     robô (`scripts/merge-listener.mjs`) está ativo, mas só leva o PR que já tem o OK do dono (comentário com "OK" e a
+     ponta atual) e passa nas travas dele (ficha, até 15 arquivos e 800 linhas sem lockfiles, classe). Esse PR você
+     deixa para ele. Todo o resto que ele recusa, inclusive por `ok-dono` e `tamanho` (e `lote: sim`, etiqueta
+     `conflito-resolvido` sem status `revisao` verde), é seu, pelas condições do raiz (dono, 18/12/2026): sem tema, CI
+     verde e Ficha; com tema, PASS na ponta. PR com tema nunca é deixado para ele (não lê tema: lacuna
+     L-20261218-205850-6cdc). Releia o estado do PR (aberto, ponta, checks) logo antes de mergear, para não disputar com
+     o robô. Faltou algum dos três → o robô está parado: vale o texto abaixo como está.
      Comando falhou → não mergeie nada e relate.
    - **Ficha:** PR fora de draft sem a seção `## Ficha` completa (8 campos) não entra. Quem a escreve é a sessão do PR.
    - **Ok permanente de merge (dono, 18/12/2026; texto no `CLAUDE.md`, "Quem mergeia"):** sem número por PR, inclusive
@@ -171,7 +174,7 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
 - Em obra: PR em draft de branch longa (número · integração · dias em obra · CI do último push).
 - Nós que andaram de estado e o que ficou para amanhã.
 
-NUNCA: mergear com o robô ativo o que ele aceita (o que ele recusa é seu, pelas condições do raiz); mergear vermelho que a tabela do passo 2 não manda mergear; mergear #1146, #1581, #1582 ou #1440 sem o meu número; mudar a lista VERMELHO do classe-risco.mjs; preencher desfecho ou assinatura de runbook
+NUNCA: mergear com o robô ativo o que ele aceita (PR sem tema, com OK do dono na ponta e dentro das travas dele; o que ele recusa é seu, pelas condições do raiz); mergear vermelho que a tabela do passo 2 não manda mergear; mergear #1146, #1581, #1582 ou #1440 sem o meu número; mudar a lista VERMELHO do classe-risco.mjs; preencher desfecho ou assinatura de runbook
 de gate (H1/H2/M2/X1/X2); fazer deploy (é do Engenheiro DevOps, pelas condições do raiz); ratificar fork sozinho; reabrir bancada de auditoria; deixar lacuna da caixa
 sem destino.
 ```

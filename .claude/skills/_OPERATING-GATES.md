@@ -197,7 +197,7 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
    | 5 | A base não é `main`, `integration/*` nem branch de PR aberto | PR órfão, listado | dono |
    | 6 | `revisor: obrigatório`, ou tema (dinheiro, login, acesso ou lei; na dúvida, é tema) mesmo verde ou só texto, sem veredito PASS no SHA de cabeça, ou veredito BLOCKED | revisão na próxima janela (conflito resolvido depois do PASS: só a resolução) | revisor noturno |
    | 7 | Um dos quatro PRs que esperam número do dono (#1146, #1581, #1582, #1440) | pergunta na fila; respondida, merge | "Merge do verde" cria a pergunta; dono responde; "Merge do lote do dono" mergeia |
-   | 8 | Verde sem tema, ou aprovado (PASS na ponta) e a regra do `CLAUDE.md` manda mergear | merge | "Merge do verde" ou Maestro, nos limites de cada um |
+   | 8 | Verde sem tema, ou aprovado (PASS na ponta) e a regra do `CLAUDE.md` manda mergear | merge | "Merge do verde" ou Maestro, nos limites de cada um; com o robô ativo, o robô (só com OK do dono na ponta) ou o Maestro, nunca a "Merge do verde" |
 
    **Base resolvida:** para revisar uma camada, a base já entrou, ou tem PASS na ponta atual, ou não exige revisor;
    para mergear ou perguntar, a base já entrou e a camada aponta para o destino. O relatório da "Merge do verde" lista
