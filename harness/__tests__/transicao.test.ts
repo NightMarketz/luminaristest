@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { comTrava, gravarEstado, lerEstado } from '../engine/armazem.ts';
 import { pastaDaTrilha } from '../engine/auditoria.ts';
 import type { Opcoes } from '../engine/contexto.ts';
+import { ErroDoMotor } from '../engine/erros.ts';
 import { lerSpec } from '../engine/no.ts';
 import { campoDoComando, linhaDaTrilha } from '../engine/registro.ts';
 import { transicionar } from '../engine/transicao.ts';
@@ -190,10 +191,21 @@ test('a cabeça que o E2E tem de citar é a que merge_observado leu, e não a de
 test('a caixa recusou: sai com o código dela e nada é gravado; gh ou classe de risco fora do ar é infra', async () => {
   const m = mundo(LACUNA);
   m.semear({ estado: 'PLAN_APPROVED' });
-  for (const status of [3, 4, 9]) {
+  for (const status of [3, 9]) {
     m.caixa.recusa = { comando: 'tomar', status };
     await m.recusa(status === 9 ? 1 : status, /caixa tomar: RECUSA a caixa disse não/, 'despacho', DESPACHO);
   }
+  // o teto de 3 sessões (saída 4) é a exceção: a caixa já pôs a lacuna com o dono, e o motor para junto, com a recusa na trilha
+  m.caixa.recusa = { comando: 'tomar', status: 4 };
+  const trilhaAntes = m.trilha().length;
+  await assert.rejects(m.vai('despacho', DESPACHO), (e) => e instanceof ErroDoMotor && e.codigo === 4 && /RECUSA a caixa/.test(e.message));
+  assert.deepEqual([m.estado().estado, m.estado().attempt], ['CIRCUIT_BREAKER_TRIPPED', 0]);
+  assert.equal(m.trilha().length, trilhaAntes + 1);
+  assert.match(m.trilha().at(-1)?.comando ?? '', /RECUSA a caixa/);
+  assert.match(m.fila(), /teto de 3 sessões da lacuna/);
+  assert.ok(!m.caixa.chamadas.some((c) => c.startsWith('set ')), 'a caixa já pôs a lacuna com o dono: o motor não a muda de novo');
+  m.caixa.recusa = undefined;
+  m.semear({ estado: 'PLAN_APPROVED' });
   m.semear({ estado: 'RED_TEAM', rodada_revisao: 1, pr: 7 });
   m.caixa.recusa = { comando: 'set', status: 3 };
   await m.recusa(3, /caixa set/, 'revisao_reprova');

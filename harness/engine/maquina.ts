@@ -28,6 +28,8 @@ export interface Fatos {
   writeSet?: readonly string[];
   incidente?: { sanitizado: boolean; classe: string };
   sessoesHoje?: number;
+  /** A caixa recusou a sessão nova pelo teto de 3 sessões da lacuna (saída 4 do `tomar`): ela já pôs a lacuna com o dono. */
+  tetoDaCaixa?: boolean;
   orcamentoEstourado?: boolean;
   /** Código declarado no Output Envelope já validado. */
   codigo?: CodigoSaida;
@@ -119,7 +121,10 @@ export const TRANSICOES = [
   { id: 'spec', de: ['INTAKE'], para: 'SPEC_LOCKED', evento: 'spec_entregue', guardas: [g.autorizacaoCitada, g.briefExiste] },
   { id: 'incidente', de: ['INTAKE'], para: 'FAST_TRACK_HOTFIX', evento: 'incidente_critico', guardas: [g.incidenteSanitizado, g.classeDoH1] },
   { id: 'plano', de: ['SPEC_LOCKED'], para: 'PLAN_APPROVED', evento: 'plano_aprovado', guardas: [g.hashIgual, g.semForkPendente, g.temWriteSet] },
-  { id: 'despacho', de: ['PLAN_APPROVED', 'FAST_TRACK_HOTFIX'], para: 'BUILDING', evento: 'despacho', guardas: [g.cabeTentativa, g.cabeSessaoNoDia, g.dentroDoOrcamento], contador: 'gasta_tentativa' },
+  // Uma parada, um ok (dono, 2026-12-17): o teto de 3 sessões é da caixa, e quando ela recusa o motor para junto, na mesma
+  // chamada; o `dono_libera` zera as duas contagens. A linha vem antes de `despacho` para valer quando o fato existe.
+  { id: 'teto-caixa', de: ['PLAN_APPROVED', 'FAST_TRACK_HOTFIX', 'BUILDING'], para: 'CIRCUIT_BREAKER_TRIPPED', evento: 'despacho', quando: (f) => f.tetoDaCaixa === true, guardas: [], rotulo: 'teto de 3 sessões da lacuna' },
+  { id: 'despacho', de: ['PLAN_APPROVED', 'FAST_TRACK_HOTFIX'], para: 'BUILDING', evento: 'despacho', quando: (f) => f.tetoDaCaixa !== true, guardas: [g.cabeTentativa, g.cabeSessaoNoDia, g.dentroDoOrcamento], contador: 'gasta_tentativa' },
   { id: 'saida-pr', de: ['BUILDING'], para: 'STATIC_GATES', evento: 'saida_lida', ...declarou('SUCCESS'), guardas: [g.prAberto] },
   { id: 'saida-refaz', de: ['BUILDING'], para: 'BUILDING', evento: 'saida_lida', ...declarou('SCOPE_EXCEEDED', 'GATE_FAILED', 'NOT_REPRODUCED'), guardas: [g.cabeTentativa], contador: 'gasta_tentativa' },
   { id: 'ci-revisao', de: ['STATIC_GATES'], para: 'RED_TEAM', evento: 'ci_verde', quando: (f) => f.revisorObrigatorio === true, guardas: [g.ciVerde] },
@@ -199,6 +204,9 @@ export function repetida(
   ultima: { evento?: Evento; para?: Estado; comando?: string } | undefined,
   sha256Saida?: string,
 ): boolean {
+  // `despacho` repetido em `BUILDING` retoma a tentativa (`retomarDespacho`). Nos outros estados nunca é repetição: o que a
+  // parada pelo teto da caixa deixou em CIRCUIT_BREAKER_TRIPPED não pode devolver 0 e mandar abrir a sessão.
+  if (evento === 'despacho') return false;
   const consumido = tarefa.saidas.find((s) => s.sha256 === sha256Saida);
   if (consumido) {
     if (consumido.evento !== evento || consumido !== tarefa.saidas.at(-1) || semEnvelope(ultima)) return false;
