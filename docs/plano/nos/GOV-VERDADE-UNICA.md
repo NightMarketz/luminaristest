@@ -1,0 +1,40 @@
+---
+id: "GOV-VERDADE-UNICA"
+tipo: "plataforma"
+dominio: "plataforma"
+titulo: "Verdade única: cada regra de processo escrita por inteiro, uma vez, no arquivo onde é lida; nota de decisão vira histórico"
+estado: "inflight"
+estado_detalhe: "18/12: PR #1699 em revisão (3 commits: regra de hoje no lugar, história fora das regras vivas, notas revogadas marcadas)"
+depende_de: []
+autorizacao: "dono, chat com o Maestro Luminaris, 2026-12-18: 'Executa' (sobre: 'enxugar todas essas notas de revogação e ter a verdade única, deixamos essas nota como histórico, mas apenas mencionada em algum lugar propício, não carregada a todo instante'). Base da regra de merge e deploy: 'Vamos dar o ok pro merge e deploy com revisão em dinheiro login e lei'."
+ancora_sdd: "fora do SDD consolidado (governança de processo)"
+atualizado: "2026-12-18"
+perfil_previsto: "sonnet-medio"
+perfil_evidencia: "só texto: regras vivas e metadado de notas de decisão; nenhum script, teste ou workflow"
+write_set: ["CLAUDE.md", "REVIEW.md", ".claude/prompts/**", ".claude/skills/_OPERATING-GATES.md", ".claude/skills/_PARALLELIZATION-CONTRACT.md", ".claude/skills/sessao-*/SKILL.md", ".claude/agents/*.md", "docs/operating-manual/**", "docs/plano/decisoes/**", "docs/plano/nos/GOV-VERDADE-UNICA.md", ".github/pull_request_template.md"]
+registros: []
+prs: ["#1699"]
+---
+# GOV-VERDADE-UNICA — verdade única das regras de processo
+
+**Estado:** `inflight` — 18/12: PR #1699 em revisão (3 commits: regra de hoje no lugar, história fora das regras vivas, notas revogadas marcadas)  
+**Autorização:** dono, chat com o Maestro Luminaris, 18/12/2026: "Executa".  
+**Depende de:** nada.  
+**Âncora no SDD consolidado:** fora do SDD consolidado.
+
+## Contexto
+
+Regra de processo estava espalhada em notas `D-…` com revogações empilhadas. Quem queria saber o que vale abria
+documento revogado. Regra nova no `CLAUDE.md`: regra de processo muda no lugar; nota de decisão só para produto e lei.
+
+## Fases
+
+- **A — regra de hoje no lugar.** Merge com ok permanente do Maestro (revisor independente em dinheiro, login, acesso ou
+  lei), deploy pelo Engenheiro DevOps, aprovação por número só para #1146, #1581, #1582 e #1440.
+- **B — tirar a história.** Citações de nota `D-…` saem dos arquivos de regra viva; a regra é escrita por inteiro onde é lida.
+- **C — marcar as mortas.** Nota de processo revogada ganha `estado_detalhe` e uma linha no topo apontando o arquivo vigente.
+  Nada é movido, renomeado nem apagado.
+
+## Fora de escopo
+
+- Notas de produto e lei, scripts, testes, workflows, `.claude/settings.json`, `skill-audit`, briefs antigos e T3.

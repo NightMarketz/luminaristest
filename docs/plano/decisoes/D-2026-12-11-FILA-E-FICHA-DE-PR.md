@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Ficha em todo PR, um executor de merge, conflito resolvido por sessão e teto de PRs abertos"
 estado: "decided"
+estado_detalhe: "Revogada em parte: §1 item 4 (conflito resolvido sempre à revisão), §3 e §4 (quem aprova e merge); regra vigente em CLAUDE.md (seção PR, merge e deploy)"
 autorizacao: "dono, chat de 2026-12-11: 'Sim, prepare o PR', em resposta à proposta 'Luminaris: novas regras de PR' com cinco correções; o ok final é a aprovação do PR pelo número"
 atualizado: "2026-12-11"
 ---
 # D-2026-12-11-FILA-E-FICHA-DE-PR
+
+> Revogada em parte: §1 item 4 (conflito resolvido sempre à revisão), §3 e §4 (quem aprova e merge); regra vigente em CLAUDE.md (seção PR, merge e deploy)
 
 **Estado:** `decided` no que a proposta do dono e as cinco correções dizem. **(escolha do agente)** marca o que elas não
 diziam; o dono confirma ou corrige ao aprovar o PR. Vale a partir do merge deste arquivo, com a transição do §7.

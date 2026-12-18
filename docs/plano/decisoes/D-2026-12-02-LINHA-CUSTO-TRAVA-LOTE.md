@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Linha de defeitos: teto de tentativas e de sessões, posse por lacuna com prazo de 12 h e limite da fila do lote"
 estado: "decided"
+estado_detalhe: "Revogada em parte: §3 e §3-A (lote do dono, limite 5) e o teto de 10 por dia do §3-B; regra vigente em CLAUDE.md (seção PR, merge e deploy)"
 autorizacao: "dono, chat, 2026-12-02: \"Vamos focar aqui em disparar uma sessão pra terminar de preparar o ambiente e outra para as correções\" e \"Sim, dispara\" (cobre planejar e escrever as regras; não cobre código nem merge). No questionário da sessão de planejamento, no mesmo dia: custo e parada, \"3 tentativas + 8 sessões/dia (Recomendado)\"; mesma lacuna em duas sessões, \"Posse por lacuna, 12 h (Recomendado)\"; lote do dono, \"Limite 5, só drena (Recomendado)\"; Desktop × T3, \"Rotinas no T3\"."
 atualizado: "2026-12-09"
 ---
 # D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE
+
+> Revogada em parte: §3 e §3-A (lote do dono, limite 5) e o teto de 10 por dia do §3-B; regra vigente em CLAUDE.md (seção PR, merge e deploy)
 
 > **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §3: com o robô de merge ativo, a §3-B deixa de mergear, e o teto diário dele passa de 10 para 20. A §3-A continua.
 

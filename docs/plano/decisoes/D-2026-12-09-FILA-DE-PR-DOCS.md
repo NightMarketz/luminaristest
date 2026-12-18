@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Fila de PR de documento: WIP 1 por arquivo quente e destino, TTL 48 h, VERSAO max+1 e consolidação em lote"
 estado: "decided"
+estado_detalhe: "Revogada em parte: regra 3 (pilha com base declarada); regra vigente em docs/operating-manual/FILA-DE-PR-DOCS.md"
 autorizacao: "dono, chat com o Engenheiro Luminaris, 2026-12-09: '1.a 2. não precisa cortar 3. Pode Ratificar'"
 atualizado: "2026-12-09"
 ---
 # D-2026-12-09-FILA-DE-PR-DOCS
+
+> Revogada em parte: regra 3 (pilha com base declarada); regra vigente em docs/operating-manual/FILA-DE-PR-DOCS.md
 
 > **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §2 e §6: a regra 3 (pilha com base declarada) cai; draft com 7 dias sem commit pode ser fechado pelo robô.
 
