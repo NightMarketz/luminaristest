@@ -2,7 +2,7 @@
 
 > Texto movido **sem alteração de regra** do `CLAUDE.md` raiz para reduzir o contexto sempre-ativo
 > (item 3 de `CERIMONIA-POR-RISCO-brief.md`, F-3.2 ratificado: raiz ≤ 120 linhas). O raiz mantém uma
-> linha de índice para cada seção abaixo. Em conflito, as duas versões dizem o mesmo; se divergirem, vale esta.
+> linha de índice para cada seção abaixo. Em conflito, as duas versões dizem o mesmo; se divergirem, vale o raiz (2026-12-18).
 
 ## Codebase-memory — consulta antes de escrever código
 
@@ -115,7 +115,7 @@ Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões (pre
 > O `CLAUDE.md` raiz foi reduzido ao índice que o dono escreveu em 29/11 (lacuna `L-20261201-235241-0d00`; opção do
 > dono em 02/12: "PR com regras restauradas (Recomendado)"). Abaixo está o raiz como estava na `main` em 02/12, linha
 > por linha; só os títulos desceram um nível. O resumo de 29/11 (seção acima) e o índice do raiz apontam para cá:
-> **em divergência entre eles e este texto, vale este texto.**
+> **em divergência, vale o raiz atual (2026-12-18); este texto fica como detalhe e história.**
 
 Monorepo: `server/` (Express + Prisma, **camadas estritas**) e `my-app/` (Next.js Pages Router).
 As regras pesadas vivem nos docs abaixo — este arquivo é só a orientação sempre-ativa que aponta pra eles:
@@ -298,6 +298,7 @@ não vai seguir":
 - Contexto passou de ~180k tokens, ou fechou um nó/PR → feche a etapa, escreva o handoff (feito · pendente · próximo comando exato · arquivos) e peça sessão nova. Não emende outra tarefa nem espere a compactação.
 - Pausa > 60 min com contexto > 150k → retome em sessão nova a partir do handoff.
 - Arquivo grande já lido e não editado → não releia; cite o trecho que está no contexto.
+- Cliente: CLI puro / `sdk-ts` abre com ~30k–39k de prefixo; `t3-code`, ~80,9k; `claude-desktop`, ~89,9k–110,3k. Use os primeiros quando não precisar de `Artifact`/`Visualize`/Chrome.
 - **Leitura barata (dono, 2026-12-18, `docs/plano/decisoes/D-2026-12-18-LEITURA-BARATA.md`):**
   - Cada PR, revisado ou implementado, em contexto novo. Na revisão, a sessão principal guarda só o veredito.
   - PR se lê pelas funções mudadas: `node C:/Users/smurf/OpenBot/Shared/frota/revisao/ler-mudancas.mjs <worktree>`, ou
@@ -321,10 +322,24 @@ Texto integral: `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md`. **Prev
 integração" e "Pilhas e tamanho"), que só valem para `integration/*` aberta antes do merge dessa decisão.
 
 ### Merge por classe de risco (dono, 2026-10-28)
-Quem mergeia o quê: tabela "Quem mergeia" do `CLAUDE.md`. O que fazer com cada PR vermelho: tabela do passo 2 do
-`.claude/prompts/maestro.md`. Nada disso se repete aqui. Origens, em `docs/plano/decisoes/`: `D-2026-10-28-FLUXO-AUTONOMO.md`,
+Quem mergeia o quê: tabela "Quem mergeia", abaixo (veio do `CLAUDE.md` em 2026-12-18, sem mudança). O que fazer com cada PR vermelho: tabela do passo 2 do
+`.claude/prompts/maestro.md`. Origens, em `docs/plano/decisoes/`: `D-2026-10-28-FLUXO-AUTONOMO.md`,
 `D-2026-11-10-METODO-FABLE-5-2.md`, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md` (§3-A, §3-B e emenda de 09/12, do listener),
 `D-2026-12-11-FILA-E-FICHA-DE-PR.md` (§3, executor único, e §4, classes).
+
+**Quem mergeia.** A classe sai de `node scripts/classe-risco.mjs pr <n>`. Sempre: CI todo verde, sem conflito, fora de draft. Fora desta tabela, ninguém.
+
+| Quem | Pode mergear |
+|---|---|
+| Maestro (`maestro.md`, passo 2) | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Vermelho `lote: sim` só com o número confirmado pelo dono |
+| Rotina T3 "Merge do verde" (§3-B) | O mesmo da maestro, menos o `lote: sim`; nunca Dependabot; até 5 por rodada |
+| Rotina T3 "Merge do lote do dono" (§3-A) | Só o PR que o dono citou por número na fila, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
+| `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia |
+| Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, só com PASS |
+| Qualquer outra sessão ou subagente | Nunca, nem verde |
+
+**Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô; a maestro e a "Merge do verde" param de mergear, e `lote: sim` segue com o dono (`D-2026-12-11-FILA-E-FICHA-DE-PR` §3 e §7).
+Vermelho `lote: sim` ou sem linha na tabela do `maestro.md` → lote diário do dono. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
 
 ### Branch de integração e GAP-MAP por feature (dono, 2026-11-10 — `docs/plano/decisoes/D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE.md`)
 - **Feature/tema com 2+ PRs** (mesmo nó, mesma faixa, arquivos em comum) usa `integration/<slug>`: os PRs formam uma **pilha
