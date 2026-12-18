@@ -363,8 +363,16 @@ autorizada.
   O painel da venda paga volta a mostrar Devolver. Ficam fora: o reembolso em si (esta A4) e a devolução de pacote
   (F-E1D-3/4/5). Prova: `server/src/features/sales/services/__tests__/vendaPagaDevolucao.integration.test.ts`.
   Seguem barradas com mensagem clara (`accounting/services/bridges/SaleReturnGuard`, laudo r1 do #1680): venda paga com
-  pacote vendido, consumo pago com saldo de pacote (o saldo não volta) e venda cujo recebimento ainda não chegou
-  (cartão D+N no Simples pelo caixa; onde deduzir é escolha fiscal pendente com o dono).
+  pacote vendido e consumo pago com saldo de pacote (o saldo não volta).
+  **Devolução antes do recebimento (dono, chat, 17/12/2026: "Anular o recebimento (Recomendado)"; achado A2 do laudo
+  r1 do #1680).** No Simples pelo caixa, a venda paga no cartão (D+N) e devolvida antes do crédito da adquirente tem o
+  recebimento anulado: o `ReceitaFiscalRecebimento` vai de `ACTIVE` a `ANNULLED`, com `diaEstorno` = dia da devolução.
+  O dinheiro não entrou, então não vira receita de caixa nem DAS em mês nenhum (sem dedução no mês da devolução e sem
+  recebido no mês do crédito). O recebimento já liquidado (dia do recebimento ≤ dia da devolução) segue o item 14 do
+  BRIEF do caixa: deduz no mês da devolução. Feito pela ponte da devolução (commit 2, não fatal) e refeito pelo reconcile;
+  a linha anulada fica gravada, então o reconcile não a regrava. Base de leitura: Res. CGSN 140 art. 16 § 1º (receita
+  recebida), art. 17 p.ú. e art. 18 § 1º. **Ressalva:** confirmar com o contador antes de usar em apuração real.
+  Prova: o mesmo teste de integração, bloco "A2".
 - **A5 — produto devolvido avariado** (perda em vez de retorno ao estoque): F-E1D-2 (c).
 - **A6 — citação da linha E-1:** "LC 214 art. 10 §3" deve apontar para o § 4º/§ 5º (dossiê §1 item 2).
 

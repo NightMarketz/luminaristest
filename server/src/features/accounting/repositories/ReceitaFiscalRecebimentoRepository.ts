@@ -27,9 +27,17 @@ export class ReceitaFiscalRecebimentoRepository implements IReceitaFiscalRecebim
     return r.count;
   }
 
+  public async markAnnulled(scope: AccountingScope, saleId: string, diaDevolucao: string): Promise<number> {
+    const r = await prisma.receitaFiscalRecebimento.updateMany({
+      where: { ...accountingScopeWhere(scope), saleId, status: 'ACTIVE', origem: 'SALE_SETTLED', dia: { gt: diaDevolucao } },
+      data: { status: 'ANNULLED', diaEstorno: diaDevolucao },
+    });
+    return r.count;
+  }
+
   public async findByCompetenciaCaixa(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<ReceitaFiscalRecebimento[]> {
     return (tx ?? prisma).receitaFiscalRecebimento.findMany({
-      where: { ...accountingScopeWhere(scope), competenciaCaixa: competencia },
+      where: { ...accountingScopeWhere(scope), competenciaCaixa: competencia, status: { in: ['ACTIVE', 'REVERTED'] } },
       orderBy: [{ dia: 'asc' }, { saleId: 'asc' }],
     });
   }

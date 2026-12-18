@@ -28,7 +28,8 @@ export interface RecebimentoDaVenda {
  * (a linha do recebimento). Nunca "mesma tx": uma falha entre os dois deixa a liquidação no razão sem recebimento, e a
  * passada `reconcileReceitaFiscalRecebimentos` (job de reconcile e backfill sob demanda) regrava — idempotente pela
  * @@unique (PJ, unidade, venda, origem). O estorno segue o mesmo par: commit 1 = reversal do `sale.settled`; commit 2 =
- * `estornar`.
+ * `estornar`. A anulação também (#1680, A2): commit 1 = `sale.returned`; commit 2 = `anularNaoLiquidado`; o reconcile
+ * anula depois se a ponte falhou (teste: vendaPagaDevolucao.integration.test.ts › "ponte da anulação falhou").
  */
 export class ReceitaFiscalRecebimentoService {
   constructor(
@@ -63,26 +64,22 @@ export class ReceitaFiscalRecebimentoService {
     return this.repo.markReverted(scope, saleId, diaEstorno);
   }
 
+  /**
+   * #1680 (A2; decisão do dono 17/12/2026, "Anular o recebimento") — devolução de venda paga ANTES do crédito da
+   * adquirente (cartão D+N): o dinheiro não entrou, então o recebimento é anulado e não vira receita de caixa nem DAS em
+   * mês nenhum. Recebimento já liquidado (dia ≤ devolução) segue o caminho do item 14 (dedução no mês da devolução).
+   * Idempotente: só ACTIVE muda; a linha anulada continua ocupando a @@unique, então o reconcile não a regrava.
+   */
+  async anularNaoLiquidado(scope: AccountingScope, saleId: string, diaDevolucao: string): Promise<number> {
+    return this.repo.markAnnulled(scope, saleId, diaDevolucao);
+  }
+
   async registrado(scope: AccountingScope, saleId: string): Promise<boolean> {
     return (await this.repo.findBySale(scope, saleId)).length > 0;
   }
 
   async ativo(scope: AccountingScope, saleId: string): Promise<boolean> {
     return (await this.repo.findBySale(scope, saleId)).some((l) => l.status === 'ACTIVE');
-  }
-
-  /**
-   * #1680 (achado A2): o recebimento da venda ainda não chegou em `hoje`? Linha ACTIVE com dia depois de hoje (cartão
-   * D+N no caixa) ⇒ true. Sem linha gravada (ponte falhou), prevê o dia pelo meio e pelo perfil, como `registrar`.
-   * Recebimento já estornado ⇒ false. Serve à guarda da devolução de venda paga: o BRIEF do caixa não diz onde deduzir
-   * a devolução feita antes do crédito da adquirente, então ela fica barrada até o dono decidir.
-   */
-  async pendenteEm(scope: AccountingScope, saleId: string, meio: string, diaPagamento: string, hoje: string): Promise<boolean> {
-    const linhas = await this.repo.findBySale(scope, saleId);
-    const ativas = linhas.filter((l) => l.status === 'ACTIVE');
-    if (ativas.length > 0) return ativas.some((l) => l.dia > hoje);
-    if (linhas.length > 0 || meio === MEIO_PACOTE) return false;
-    return (await this.diaDoRecebimento(scope, meio, diaPagamento)) > hoje;
   }
 
   /**
