@@ -1,13 +1,6 @@
-import type { TenantAccess } from '../domain/access';
+import type { MemberAccessRecord } from '../domain/memberAccess';
 
-/** O vínculo de um usuário como funcionário de um tenant, já com o acesso calculado. */
-export interface MemberAccessRecord {
-  membershipId: string;
-  tenantUserId: string;
-  status: 'ACTIVE' | 'REVOKED';
-  /** Só `ACTIVE` carrega papéis; `REVOKED` volta sem capacidade nem tabela, para nunca conceder. */
-  access: TenantAccess;
-}
+export type { MemberAccessRecord };
 
 /**
  * Leitura do acesso por papel (BRIEF §4.UT-1). Só este repositório lê `TenantMembership` (I-efeito ao lado);

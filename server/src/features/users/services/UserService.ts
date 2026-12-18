@@ -1,4 +1,4 @@
-import type { IUserRepository } from '../repositories/IUserRepository';
+import type { IUserRepository, AuthState } from '../repositories/IUserRepository';
 import type { IUserPolicy } from '../policies/IUserPolicy';
 import type { IChunkVectorRepository } from '../../documents/repositories/IChunkVectorRepository';
 import { CreateUserDto, UpdateUserDto } from '../dtos/UserDto';
@@ -326,7 +326,7 @@ export class UserService {
   }
 
   /** Token version + the user's real createdAt/updatedAt, read once per request by the auth middleware (§3.4 #20). */
-  public async getAuthState(userId: string): Promise<{ tokenVersion: number; createdAt: Date; updatedAt: Date } | null> {
+  public async getAuthState(userId: string): Promise<AuthState | null> {
     return this.userRepository.getAuthState(userId);
   }
 

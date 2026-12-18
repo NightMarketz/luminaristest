@@ -5,3 +5,6 @@
 export type { ScreenGrantSource } from '../ports/ScreenGrantSource';
 export { NullScreenGrantSource } from '../ports/ScreenGrantSource';
 export type { ScreenGrant } from '../domain/access';
+// UT-1.2b: o `authMiddleware` (camada de aplicação) calcula o acesso do funcionário a partir do vínculo lido pelo `getAuthState`.
+export { accessFromMembership } from '../domain/memberAccess';
+export type { MemberAccessRecord, MembershipSnapshot } from '../domain/memberAccess';

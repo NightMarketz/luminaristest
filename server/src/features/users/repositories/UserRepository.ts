@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { Prisma } from 'generated/prisma';
 import { Role } from '../models/User.model';
-import { IUserRepository } from './IUserRepository';
+import { IUserRepository, type AuthState } from './IUserRepository';
 
 /**
  * Repository implementation for User data access operations.
@@ -223,8 +223,35 @@ export class UserRepository implements IUserRepository {
   }
 
   /** Token version + timestamps in one read, for the auth middleware (§3.4 #20). */
-  public async getAuthState(id: string): Promise<{ tokenVersion: number; createdAt: Date; updatedAt: Date } | null> {
-    return prisma.user.findUnique({ where: { id }, select: { tokenVersion: true, createdAt: true, updatedAt: true } });
+  public async getAuthState(id: string): Promise<AuthState | null> {
+    // USUARIOS-DO-TENANT UT-1.2 (item 5): a membership e os papéis vêm na mesma chamada (sem segunda ida do middleware).
+    return prisma.user.findUnique({
+      where: { id },
+      select: {
+        tokenVersion: true,
+        createdAt: true,
+        updatedAt: true,
+        tenantMembership: {
+          select: {
+            id: true,
+            tenantUserId: true,
+            status: true,
+            unitIds: true,
+            roles: {
+              select: {
+                role: {
+                  select: { key: true, tenantUserId: true, capabilities: true, tableGrants: true, deletedAt: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    }).then((row) => {
+      if (!row) return null;
+      const { tenantMembership, ...state } = row;
+      return { ...state, membership: tenantMembership };
+    });
   }
 
   /** Bumps the token version, invalidating every JWT issued before (§3.4 #3). */
