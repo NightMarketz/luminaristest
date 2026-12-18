@@ -251,7 +251,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - Envelope de outra `attempt` ou de outro `task_id`: recusa com saída 3.
 8. Ponte com a caixa (F-HAR-6 = a): a tabela do §5, chamando `node scripts/lacunas.mjs …` por `execFile`.
    - Ordem: chama a caixa primeiro e grava o estado depois. Se a caixa recusar, o motor sai com o código dela e não
-     grava.
+     grava, salvo o 4 (teto): esse grava antes de sair a parada, o estado, a trilha e a fila (§5, linha `teto-caixa`).
    - Prova: teste com uma caixa falsa que recusa o `tomar`.
 9. Emenda do `maestro.md` (B9 b):
    - o passo que hoje decide estado passa a chamar `npx tsx harness/cli.ts transicao …`;

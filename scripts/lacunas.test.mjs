@@ -848,6 +848,28 @@ test('f02f: o ok do dono recomeça a conta de 3 também quando a ida ao dono nã
   assert.throws(() => tomar(k.id, linhaT3('sessão 4'), dir2, T0), recusa(4, /teto de tentativas/));
 });
 
+test('f02f/M2: ida ao dono fora do teto, depois de uma ida pelo teto e de correções, e devolução: a base é a da última ida', () => {
+  const dir = nova();
+  const l = adicionar(base, dir, horas(-200));
+  // 1ª ida: pelo teto (3 sessões, a 4ª para). O dono devolve.
+  gastar(dir, l.id, TETO_DESPACHOS, horas(-190));
+  assert.throws(() => tomar(l.id, linhaT3('sessão 4'), dir, horas(-180)), recusa(4, /teto de tentativas/));
+  mudar(l.id, { estado: 'aberta', destino: 'dono: pode tentar de novo' }, dir, horas(-170));
+  // uma sessão, o PR, duas rodadas de correção (contam no teto do PR, não no da lacuna)
+  tomar(l.id, linhaT3('sessão 5'), dir, horas(-160));
+  mudar(l.id, { estado: 'em-pr', destino: 'PR #50 aberto', pr: '50' }, dir, horas(-159));
+  for (const [k, h] of [[1, -150], [2, -140]]) { tomar(l.id, linhaT3(`rodada ${k}`, { correcao: true }), dir, horas(h)); soltar(l.id, dir, horas(h + 1)); }
+  assert.deepEqual([registro(dir, l.id).despachos, sessoesDe(registro(dir, l.id))], [6, 4]);
+  // 2ª ida: fora do teto (fork do motor). O dono devolve: a conta recomeça aqui, com as correções já descontadas
+  mudar(l.id, { estado: 'com-dono', destino: 'fork: pergunta ao dono' }, dir, horas(-130));
+  mudar(l.id, { estado: 'aberta', destino: 'dono: respondido' }, dir, horas(-120));
+  assert.equal(registro(dir, l.id).tetoBase, 6);
+  gastar(dir, l.id, TETO_DESPACHOS, horas(-110));
+  assert.equal(registro(dir, l.id).despachos, 9);
+  assert.throws(() => tomar(l.id, linhaT3('sessão 9'), dir, T0), recusa(4, /teto de tentativas/));
+  assert.deepEqual([registro(dir, l.id).estado, registro(dir, l.id).tetoBase], ['com-dono', 9]);
+});
+
 test('M4: correção sobre lacuna que já gastou as 3 sessões não vai ao dono — o teto da correção é o do PR', () => {
   const dir = nova();
   const l = adicionar(base, dir, horas(-72));
