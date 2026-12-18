@@ -1,0 +1,41 @@
+[navegador] C:\Users\smurf\AppData\Local\ms-playwright\chromium_headless_shell-1255\chrome-headless-shell-win64\chrome-headless-shell.exe
+
+== login {"user":"w7-u1-rb","wait":3000,"pass":"<redigida>"}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[net] POST /api/auth/login -> 200  req: {"identifier":"w7-u1-rb","password":"<redigida>"}
+   res: {"success":true,"data":{"user":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"},"token":"<redigido>"}}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[net] GET /api/auth/me -> 200
+   res: {"success":true,"data":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"}}
+[net] GET /api/dashboard-layout -> 200
+   res: {"success":true,"data":[]}
+[net] GET /api/dashboard-layout -> 304
+   res: {"success":true,"data":[]}
+[net] POST /api/dashboard-layout -> 201  req: {"name":"Dashboard","type":"GRID","config":{"positions":[],"columns":12,"widgets":[]}}
+   res: {"success":true,"data":{"id":"cmxh04nvh001hciwseuv82m4z","userId":"cmxh01ltn0000ciws1oh5o4oy","name":"Dashboard","isActive":true,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-10T03:32:49.758Z","updatedAt":"2026-12-10T03:32:49.758Z"}}
+[net] POST /api/dashboard-layout -> 201  req: {"name":"Dashboard","type":"GRID","config":{"positions":[],"columns":12,"widgets":[]}}
+   res: {"success":true,"data":{"id":"cmxh04nvk001iciwsgeaueyvs","userId":"cmxh01ltn0000ciws1oh5o4oy","name":"Dashboard","isActive":true,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-10T03:32:49.761Z","updatedAt":"2026-12-10T03:32:49.761Z"}}
+url após login: http://127.0.0.1:3150/
+
+== goto {"url":"/dashboard/setup","wait":2000}
+[net] GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"}}
+[net] GET /api/dynamic-tables -> 200
+   res: {"success":true,"data":[]}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[net] GET /api/dashboard/presets -> 200
+   res: {"success":true,"data":[{"key":"beautySalon","name":"Advanced Beauty Salon ERP","description":"Complete management solution for salons with scheduling, inventory, sales, financials, and marketing.","category":"services"},{"key":"aestheticClinic","name":"ERP para Clínica de Estética","description":"Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials.","category"
+
+== tabsList {}
+[abas] []
+
+== controls {}
+[controls] /dashboard/setup
+BTN: Luminaris | 🇺🇸 EN | Toggle theme | w7-u1-rb W | Quick Mode | Total Control | AI Interview | Advanced Beauty Salon ERP Complete management solution for salons with scheduling, inventory, sales, financials, and marketing. | ERP para Clínica de Estética Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials. | Módulo CRM CRM completo: funil de leads, propostas, atividades, contas e contatos. | Create Dashboard | Fale com nosso suporte técnico | Abrir chat
+INP: input[id=quick-unit-name,type=text,placeholder=e.g. Downtown Main Store]
+
+== shot {"name":"00-diagnostico-setup"}
+[print] docs/accounting/runbook-evidence/W7-2026-12-10-tentativa4-diagnostico/00-diagnostico-setup.png
+
+[fim] ok

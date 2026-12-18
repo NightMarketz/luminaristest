@@ -1,0 +1,18 @@
+POST /auth/login -> 200  req: {"identifier":"w7-u1-rb","password":"<redigida>"}
+   res: {"success":true,"data":{"user":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"},"token":"<redigido>"}}
+GET /auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"}}
+GET /dashboard-layout -> 304
+   res: {"success":true,"data":[{"id":"cmxh04nvh001hciwseuv82m4z","userId":"cmxh01ltn0000ciws1oh5o4oy","name":"Dashboard","isActive":false,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-10T03:32:49.758Z","updatedAt":"2026-12-10T03:32:49.774Z"},{"id":"cmxh04nvk001iciwsgeaueyvs","userId":"cmxh01ltn0000ciws1oh5o4oy","name":"Dashboard","isActive":true,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-10T03:32:49.761Z","updatedAt":"
+GET /dashboard-layout -> 304
+   res: {"success":true,"data":[{"id":"cmxh04nvh001hciwseuv82m4z","userId":"cmxh01ltn0000ciws1oh5o4oy","name":"Dashboard","isActive":false,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-10T03:32:49.758Z","updatedAt":"2026-12-10T03:32:49.774Z"},{"id":"cmxh04nvk001iciwsgeaueyvs","userId":"cmxh01ltn0000ciws1oh5o4oy","name":"Dashboard","isActive":true,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-10T03:32:49.761Z","updatedAt":"
+GET /auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"}}
+GET /dynamic-tables -> 304
+   res: {"success":true,"data":[]}
+GET /dashboard/presets -> 304
+   res: {"success":true,"data":[{"key":"beautySalon","name":"Advanced Beauty Salon ERP","description":"Complete management solution for salons with scheduling, inventory, sales, financials, and marketing.","category":"services"},{"key":"aestheticClinic","name":"ERP para Clínica de Estética","description":"Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials.","category"
+POST /dashboard/ai/ChatInterview -> 200  req: {"messages":[],"stage":"GREETING"}
+   res: {"response":"Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema.","nextStage":"DISCOVERING_BUSINESS"}
+POST /dashboard/ai/ChatInterview -> 200  req: {"messages":[{"sender":"ai","text":"Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema."},{"sender":"user","text":"Tenho um salão de beleza em Curitiba, com serviços de cabeleireiro, manicure e estética. Sou uma empresa Ltda com um sócio."}],"stage":"DISCOVERING_BUSINESS"}
+   res: {"response":"Desculpe, estou com problemas para processar sua solicitação no momento. Vamos tentar novamente.","nextStage":"DISCOVERING_BUSINESS"}

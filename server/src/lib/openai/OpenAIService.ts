@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { logger } from '../logger';
 
 // Named constants for per-call output token ceilings (R11 cost guardrails)
-export const MAX_TOKENS_CHAT = 1024;        // RAG chat calls (gpt-3.5-turbo)
+export const MAX_TOKENS_CHAT = 1024;        // RAG chat calls (gpt-6-luna)
 export const MAX_TOKENS_AGENT = 2048;       // Agent / tool calls (gpt-4o)
 export const MAX_TOKENS_EXTRACTION = 4096;  // Structured-data extraction calls
 
@@ -24,7 +24,7 @@ const CONFIG = {
     FALLBACK: 'gpt-4o-mini',
 
     // Model for chat completions (good balance of quality and cost)
-    CHAT: 'gpt-3.5-turbo',
+    CHAT: 'gpt-6-luna',
 
     // Model for tool usage (requires tool capabilities)
     TOOLS: 'gpt-4o'
@@ -241,7 +241,7 @@ export class OpenAIService {
 
   /**
    * Escolhe uma das `options` para o `input` (ou `null`), com a saída restrita pelo schema (BE-INCR-KIT-SETOR-EMENDA-1
-   * PR-K3, item 7c; L1 de 13/10). Modelo = `FALLBACK` (`gpt-4o-mini`): o `CHAT` (3.5) não suporta structured outputs.
+   * PR-K3, item 7c; L1 de 13/10). Modelo = `FALLBACK` (`gpt-4o-mini`): o `CHAT` antigo (gpt-3.5) não suportava structured outputs.
    * Erro da API sobe para o chamador (a sugestão fiscal o trata como "sem sugestão").
    */
   public async classifyIntoEnum(input: string, systemPrompt: string, options: readonly string[]): Promise<string | null> {

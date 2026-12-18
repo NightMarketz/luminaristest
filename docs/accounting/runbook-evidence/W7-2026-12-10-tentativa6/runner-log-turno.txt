@@ -1,0 +1,90 @@
+[navegador] C:\Users\smurf\AppData\Local\ms-playwright\chromium_headless_shell-1255\chrome-headless-shell-win64\chrome-headless-shell.exe
+
+== logout {}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+== login {}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[net] POST /auth/login -> 200  req: {"identifier":"w7-u1-rb","password":"<redigida>"}
+   res: {"success":true,"data":{"user":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"},"token":"<redigido>"}}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+url após login: http://127.0.0.1:3150/
+
+== goto {"url":"/dashboard/setup","wait":4000}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+== click {"sel":"button, a","text":"AI Interview","wait":3000}
+[net] POST /dashboard/ai/ChatInterview -> 200  req: {"messages":[],"stage":"GREETING"}
+   res: {"response":"Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema.","nextStage":"DISCOVERING_BUSINESS"}
+
+== sleep {"ms":3000}
+
+== text {"name":"turno-01-saudacao","max":2500}
+[texto body]
+Luminaris
+🇺🇸
+EN
+w7-u1-rb
+W
+Set Up Your System
+
+Select the best mode to start organizing your operation and managing your KPIs.
+
+Quick Mode
+Total Control
+AI Interview
+Entrevista com IA
+
+Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema.
+
+Enviar
+
+Precisando de ajuda? Fale com nosso suporte técnico
+[/texto]
+
+== controls {}
+[controls] /dashboard/setup
+BTN: Luminaris | 🇺🇸 EN | Toggle theme | w7-u1-rb W | Quick Mode | Total Control | AI Interview | Enviar | Fale com nosso suporte técnico | Abrir chat
+INP: input[type=text,placeholder=Digite sua resposta...]
+
+== type {"sel":"input[placeholder=\"Digite sua resposta...\"]","text":"Tenho um salão de beleza em Curitiba, com serviços de cabeleireiro, manicure e estética. Sou uma empresa Ltda com um sócio."}
+
+== click {"sel":"button","text":"Enviar","exact":true,"wait":1000}
+
+== sleep {"ms":9000}
+[net] POST /dashboard/ai/ChatInterview -> 200  req: {"messages":[{"sender":"ai","text":"Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema."},{"sender":"user","text":"Tenho um salão de beleza em Curitiba, com serviços de cabeleireiro, manicure e estética. Sou uma empresa Ltda com um sócio."}],"stage":"DISCOVERING_BUSINESS"}
+   res: {"response":"Desculpe, estou com problemas para processar sua solicitação no momento. Vamos tentar novamente.","nextStage":"DISCOVERING_BUSINESS"}
+
+== text {"name":"turno-02-resposta-modelo","max":2500}
+[texto body]
+Luminaris
+🇺🇸
+EN
+w7-u1-rb
+W
+Set Up Your System
+
+Select the best mode to start organizing your operation and managing your KPIs.
+
+Quick Mode
+Total Control
+AI Interview
+Entrevista com IA
+
+Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema.
+
+Tenho um salão de beleza em Curitiba, com serviços de cabeleireiro, manicure e estética. Sou uma empresa Ltda com um sócio.
+
+Desculpe, estou com problemas para processar sua solicitação no momento. Vamos tentar novamente.
+
+Enviar
+
+Precisando de ajuda? Fale com nosso suporte técnico
+[/texto]
+
+== shot {"name":"turno-02-resposta-modelo-tela"}
+[print] docs/accounting/runbook-evidence/W7-2026-12-10-tentativa6/turno-02-resposta-modelo-tela.png
+
+[fim] ok

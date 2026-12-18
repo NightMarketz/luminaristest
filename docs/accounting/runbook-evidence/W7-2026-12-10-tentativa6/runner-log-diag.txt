@@ -1,0 +1,65 @@
+[navegador] C:\Users\smurf\AppData\Local\ms-playwright\chromium_headless_shell-1255\chrome-headless-shell-win64\chrome-headless-shell.exe
+
+== logout {}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+== login {}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[net] POST /auth/login -> 200  req: {"identifier":"w7-u1-rb","password":"<redigida>"}
+   res: {"success":true,"data":{"user":{"id":"cmxh01ltn0000ciws1oh5o4oy","name":"W7 Teste U1","username":"w7-u1-rb","email":"w7-u1-rb@example.test","role":"USER","locale":"en","currency":"BRL","createdAt":"2026-12-10T03:30:27.132Z","updatedAt":"2026-12-10T03:30:27.132Z"},"token":"<redigido>"}}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+url após login: http://127.0.0.1:3150/
+
+== goto {"url":"/dashboard/setup","wait":4000}
+[console.error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+== controls {}
+[controls] /dashboard/setup
+BTN: Luminaris | 🇺🇸 EN | Toggle theme | w7-u1-rb W | Quick Mode | Total Control | AI Interview | Advanced Beauty Salon ERP Complete management solution for salons with scheduling, inventory, sales, financials, and marketing. | ERP para Clínica de Estética Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials. | Módulo CRM CRM completo: funil de leads, propostas, atividades, contas e contatos. | Create Dashboard | Fale com nosso suporte técnico | Abrir chat
+INP: input[id=quick-unit-name,type=text,placeholder=e.g. Downtown Main Store]
+
+== tabsList {}
+[abas] []
+
+== text {"name":"diag-01-setup","max":2500}
+[texto body]
+Luminaris
+🇺🇸
+EN
+w7-u1-rb
+W
+Set Up Your System
+
+Select the best mode to start organizing your operation and managing your KPIs.
+
+Quick Mode
+Total Control
+AI Interview
+SERVICES
+Advanced Beauty Salon ERP
+
+Complete management solution for salons with scheduling, inventory, sales, financials, and marketing.
+
+ERP para Clínica de Estética
+
+Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials.
+
+SALES
+Módulo CRM
+
+CRM completo: funil de leads, propostas, atividades, contas e contatos.
+
+Unit name
+Create Dashboard
+
+Select a model to enable creation.
+
+Precisando de ajuda? Fale com nosso suporte técnico
+[/texto]
+
+== shot {"name":"diag-01-setup-tela"}
+[print] docs/accounting/runbook-evidence/W7-2026-12-10-tentativa6/diag-01-setup-tela.png
+
+[fim] ok
