@@ -58,7 +58,7 @@ async function seedMember(status: 'ACTIVE' | 'REVOKED' = 'ACTIVE', withRole = tr
 describe('dono (I3): nada muda', () => {
   it('tenantUserId igual ao userId, sem acesso de funcionário, e passa pelo gate em rota de dono', async () => {
     const dono = await seedUser({ username: 'solo' });
-    const res = await request(probe).get('/api/dynamic-tables').set(authHeader(dono));
+    const res = await request(probe).get('/api/dynamic-tables').set(authHeader({ id: dono.id, username: dono.username }));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ userId: dono.id, tenantUserId: dono.id, actorKind: 'OWNER', hasAccess: false });
   });
@@ -66,7 +66,7 @@ describe('dono (I3): nada muda', () => {
   it('as famílias "só dono" não respondem MEMBER_ROUTE_NOT_ENABLED ao dono (app completo)', async () => {
     const dono = await seedUser({ username: 'solo' });
     for (const entry of MEMBER_GATE_TABLE.filter((e) => e.kind === 'só dono')) {
-      const res = await request(app).get(`/api/${entry.family}`).set(authHeader(dono));
+      const res = await request(app).get(`/api/${entry.family}`).set(authHeader({ id: dono.id, username: dono.username }));
       expect(res.body?.code).not.toBe('MEMBER_ROUTE_NOT_ENABLED');
       expect(res.status).not.toBe(401);
     }
@@ -83,14 +83,14 @@ describe('app completo: o gate e o auth.ts não podem sumir sem este teste cair'
       ['post', '/api/accounting/tax-assessments'],
       ['get', '/api/teammates'],
     ] as const) {
-      const res = await request(app)[method](path).set(authHeader(ana));
+      const res = await request(app)[method](path).set(authHeader({ id: ana.id, username: ana.username }));
       expect([method, path, res.status, res.body.code]).toEqual([method, path, 403, 'MEMBER_ROUTE_NOT_ENABLED']);
     }
   });
 
   it('funcionário em rota aberta do app real não leva 403 do gate (GET /api/auth/me)', async () => {
     const { ana } = await seedMember();
-    const res = await request(app).get('/api/auth/me').set(authHeader(ana));
+    const res = await request(app).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username }));
     expect(res.status).toBe(200);
   });
 
@@ -99,18 +99,18 @@ describe('app completo: o gate e o auth.ts não podem sumir sem este teste cair'
   // UT-2.1 e troca este 400 pelo perfil; o teste muda junto com ela.
   it('GET/PUT /api/users/me do funcionário: passam pelo gate, mas não são rota de perfil (caem em /:id)', async () => {
     const { ana } = await seedMember();
-    const put = await request(app).put('/api/users/me').set(authHeader(ana)).send({});
+    const put = await request(app).put('/api/users/me').set(authHeader({ id: ana.id, username: ana.username })).send({});
     expect(put.status).toBe(400);
     expect(put.body.code).not.toBe('MEMBER_ROUTE_NOT_ENABLED');
     // `PUT /api/users/<o próprio id>` o `auth.ts` libera (é o dono do id), mas o gate a fecha ao funcionário: decisão do
     // dono (18/12/2026) é a rota `/me` nova, não uma exceção de id no gate.
-    const proprio = await request(app).put(`/api/users/${ana.id}`).set(authHeader(ana)).send({});
+    const proprio = await request(app).put(`/api/users/${ana.id}`).set(authHeader({ id: ana.id, username: ana.username })).send({});
     expect(proprio.status).toBe(403);
     expect(proprio.body.code).toBe('MEMBER_ROUTE_NOT_ENABLED');
-    const outro = await request(app).put('/api/users/qualquer-id').set(authHeader(ana)).send({});
+    const outro = await request(app).put('/api/users/qualquer-id').set(authHeader({ id: ana.id, username: ana.username })).send({});
     expect(outro.status).toBe(403);
     expect(outro.body.code).toBe('FORBIDDEN'); // do `auth.ts` (só edita o próprio cadastro)
-    const prefs = await request(app).patch('/api/users/me/preferences').set(authHeader(ana)).send({});
+    const prefs = await request(app).patch('/api/users/me/preferences').set(authHeader({ id: ana.id, username: ana.username })).send({});
     expect(prefs.body.code).not.toBe('MEMBER_ROUTE_NOT_ENABLED');
   });
 
@@ -133,21 +133,21 @@ describe('app completo: o gate e o auth.ts não podem sumir sem este teste cair'
 describe('funcionário ativo (I4, I5)', () => {
   it('contexto: tenantUserId do dono, userId da pessoa, acesso presente', async () => {
     const { dono, ana } = await seedMember();
-    const res = await request(probe).get('/api/auth/me').set(authHeader(ana));
+    const res = await request(probe).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username }));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ userId: ana.id, tenantUserId: dono.id, actorKind: 'MEMBER', hasAccess: true });
   });
 
   it('rota aberta responde 200 (auth/me e tenant/me; a rota /api/tenant/me nasce na UT-2.2, aqui é sonda)', async () => {
     const { ana } = await seedMember();
-    expect((await request(probe).get('/api/auth/me').set(authHeader(ana))).status).toBe(200);
-    expect((await request(probe).get('/api/tenant/me').set(authHeader(ana))).status).toBe(200);
+    expect((await request(probe).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username }))).status).toBe(200);
+    expect((await request(probe).get('/api/tenant/me').set(authHeader({ id: ana.id, username: ana.username }))).status).toBe(200);
   });
 
   it('sem papel ainda assim fica fora das famílias de dono: 403 MEMBER_ROUTE_NOT_ENABLED', async () => {
     const { ana } = await seedMember('ACTIVE', false);
     for (const path of ['/api/dynamic-tables', '/api/accounting']) {
-      const res = await request(app).get(path).set(authHeader(ana));
+      const res = await request(app).get(path).set(authHeader({ id: ana.id, username: ana.username }));
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('MEMBER_ROUTE_NOT_ENABLED');
     }
@@ -155,7 +155,7 @@ describe('funcionário ativo (I4, I5)', () => {
 
   it('x-tenant-user-id forjado pelo cliente é ignorado (vale o do servidor)', async () => {
     const { dono, ana } = await seedMember();
-    const res = await request(probe).get('/api/auth/me').set(authHeader(ana)).set('x-tenant-user-id', 'outro-tenant');
+    const res = await request(probe).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username })).set('x-tenant-user-id', 'outro-tenant');
     expect(res.body.tenantUserId).toBe(dono.id);
   });
 });
@@ -163,7 +163,7 @@ describe('funcionário ativo (I4, I5)', () => {
 describe('vínculo desligado', () => {
   it('REVOKED responde 401 com o mesmo corpo do token inválido', async () => {
     const { ana } = await seedMember('REVOKED');
-    const revoked = await request(probe).get('/api/auth/me').set(authHeader(ana));
+    const revoked = await request(probe).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username }));
     const invalid = await request(probe).get('/api/auth/me').set('Authorization', 'Bearer lixo');
     expect(revoked.status).toBe(401);
     expect(revoked.body).toEqual(invalid.body);
@@ -171,8 +171,8 @@ describe('vínculo desligado', () => {
 
   it('desligar vale na requisição seguinte (sem cache)', async () => {
     const { ana } = await seedMember();
-    expect((await request(probe).get('/api/auth/me').set(authHeader(ana))).status).toBe(200);
+    expect((await request(probe).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username }))).status).toBe(200);
     await prisma.tenantMembership.updateMany({ where: { memberUserId: ana.id }, data: { status: 'REVOKED' } });
-    expect((await request(probe).get('/api/auth/me').set(authHeader(ana))).status).toBe(401);
+    expect((await request(probe).get('/api/auth/me').set(authHeader({ id: ana.id, username: ana.username }))).status).toBe(401);
   });
 });

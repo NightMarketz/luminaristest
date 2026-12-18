@@ -64,18 +64,18 @@ describe('auth com funcionário: custo', () => {
   it('1 chamada ao Prisma por requisição', async () => {
     const ana = await seedHeavyMember();
     mockOps.length = 0;
-    const res = await request(app).get('/api/__ping').set(authHeader(ana));
+    const res = await request(app).get('/api/__ping').set(authHeader({ id: ana.id, username: ana.username }));
     expect(res.status).toBe(200);
     expect(mockOps).toEqual(['User.findUnique']);
   });
 
   it('p95 do overhead de auth ≤ 5 ms (500 requisições, 5 papéis, 200 grants)', async () => {
     const ana = await seedHeavyMember();
-    const headers = authHeader(ana);
+    const headers = authHeader({ id: ana.id, username: ana.username });
     // O custo que a UT-1.2 acrescenta é o do funcionário sobre o do dono (mesma leitura de `getAuthState`, JWT e
     // supertest iguais nos dois). Os dois lados são medidos em pares, intercalados, para a carga da máquina valer igual.
     const solo = await seedUser({ username: 'solo' });
-    const ownerHeaders = authHeader(solo);
+    const ownerHeaders = authHeader({ id: solo.id, username: solo.username });
     const owner: number[] = [];
     const member: number[] = [];
     for (let i = 0; i < 50; i++) {
