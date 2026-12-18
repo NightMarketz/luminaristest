@@ -14,7 +14,7 @@ import {
   LALUR_TRIBUTOS,
   isParteALivro,
   isPrejuizoIndicador,
-} from '../../../models/Lalur.model';
+} from '../models/Lalur.model';
 
 /**
  * LalurDto — e-Lalur / e-Lacs request schemas (BE-INCR-SPED-ECF-FASE3B item 11, Fork 4→(b);

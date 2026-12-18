@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { LalurPeriodo } from '../../../models/Lalur.model';
+import type { LalurPeriodo } from '../models/Lalur.model';
 import type { AccountingScope } from '../../../models/AccountingScope';
 
 /**

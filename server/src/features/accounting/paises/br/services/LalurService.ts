@@ -36,7 +36,7 @@ import {
   type LalurPeriodo,
   type LalurQuarter,
   type LalurTributo,
-} from '../../../models/Lalur.model';
+} from '../models/Lalur.model';
 import { refineLalurLine, refineLalurMovement } from '../dtos/LalurDto';
 import type {
   ArchiveLalurInput,

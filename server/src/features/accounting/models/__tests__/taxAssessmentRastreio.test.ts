@@ -20,7 +20,7 @@ import {
   type PerfilApuracaoAnual,
   type ResultadoApuracaoAnual,
 } from '../taxAssessmentCalcAnual';
-import type { LalurMes } from '../Lalur.model';
+import type { LalurMes } from '../../paises/br/models/Lalur.model';
 import {
   DESCRICAO_COM_OPERACAO,
   RastreioApuracaoSchema,

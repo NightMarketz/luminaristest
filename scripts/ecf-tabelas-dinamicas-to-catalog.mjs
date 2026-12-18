@@ -16,7 +16,7 @@
 //   node scripts/ecf-tabelas-dinamicas-to-catalog.mjs            # escreve o fixture
 //   node scripts/ecf-tabelas-dinamicas-to-catalog.mjs --stdout   # imprime (o teste compara com o commitado)
 // Lê docs/accounting/fontes-oficiais/RFB-Tabelas-Dinamicas-ECF-Leiaute-12.xlsx (gitignored — corpus local,
-// MANIFEST.md carrega o sha256) e escreve server/src/features/accounting/fixtures/ecf-l12-linhas.json.
+// MANIFEST.md carrega o sha256) e escreve server/src/features/accounting/paises/br/fixtures/ecf-l12-linhas.json.
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -26,7 +26,7 @@ const require = createRequire(path.join(process.cwd(), 'server', 'package.json')
 const ExcelJS = require('exceljs');
 
 export const XLSX_PATH = path.join(process.cwd(), 'docs', 'accounting', 'fontes-oficiais', 'RFB-Tabelas-Dinamicas-ECF-Leiaute-12.xlsx');
-export const OUT_PATH = path.join(process.cwd(), 'server', 'src', 'features', 'accounting', 'fixtures', 'ecf-l12-linhas.json');
+export const OUT_PATH = path.join(process.cwd(), 'server', 'src', 'features', 'accounting', 'paises', 'br', 'fixtures', 'ecf-l12-linhas.json');
 
 const ABAS_LINHAS = ['M300A', 'M350A', 'N500', 'N620', 'N630A', 'N660', 'N670'];
 
