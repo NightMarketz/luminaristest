@@ -3,6 +3,7 @@ import { verifyToken, getAuthToken } from '@/lib/jwt';
 import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/requestContext';
+import { isApiPath, matchesSegmentPrefix, normalizeForMatch, routedMethod } from './requestRouting';
 
 /**
  * Identity headers this middleware injects for downstream handlers (getUserContext,
@@ -20,6 +21,8 @@ const INBOUND_IDENTITY_HEADERS = [
   'x-user-name',
   'x-user-created-at',
   'x-user-updated-at',
+  // USUARIOS-DO-TENANT UT-1.2 (I5): o dono dos dados. Só o servidor o escreve (a UT-1.2c é quem passa a escrevê-lo).
+  'x-tenant-user-id',
 ] as const;
 
 /**
@@ -65,35 +68,6 @@ const adminOnlyApiPaths: { path: string; method: string }[] = [
   { path: '/api/users', method: 'DELETE' },
 ];
 
-/** Whole-segment prefix match: '/api/users' matches '/api/users/1' but never '/api/usersx'. */
-function matchesSegmentPrefix(pathname: string, prefix: string): boolean {
-  return pathname === prefix || pathname.startsWith(prefix + '/');
-}
-
-/**
- * Normalizes a request path for routing decisions the same way Express matches it:
- * query string dropped, case folded, trailing slashes removed.
- */
-function normalizeForMatch(rawPath: string): string {
-  const trimmed = rawPath.replace(/\/+$/, '');
-  return (trimmed === '' ? '/' : trimmed).toLowerCase();
-}
-
-function isApiPath(pathname: string): boolean {
-  return matchesSegmentPrefix(pathname, '/api');
-}
-
-/**
- * The method the router will actually dispatch on. Express serves HEAD from a GET handler
- * (verified: HEAD on a GET-only route returns 200; no other verb is derived), so every rule
- * keyed by method must fold it — a rule that reads the raw method sees `HEAD !== 'GET'` and
- * silently stops applying. Mirroring the router is the rule, and each function that matches a
- * method must use this: divergence from the router is what RISK-SEC-AUTH-001 was made of.
- */
-function routedMethod(method: string): string {
-  return method === 'HEAD' ? 'GET' : method;
-}
-
 function isPublic(pathname: string, method: string): boolean {
   const effectiveMethod = routedMethod(method);
   return publicApiRoutes.some(
@@ -120,6 +94,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   for (const header of INBOUND_IDENTITY_HEADERS) {
     delete req.headers[header];
   }
+  delete req.tenantAccess; // nunca herda acesso de funcionário posto fora deste middleware
 
   const method = req.method;
   // Routing decisions use the folded path; the raw path is kept for the self-update
