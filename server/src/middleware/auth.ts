@@ -3,6 +3,7 @@ import { verifyToken, getAuthToken } from '@/lib/jwt';
 import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/requestContext';
+import { accessFromMembership } from '@/features/tenantAccess/public';
 import { isApiPath, matchesSegmentPrefix, normalizeForMatch, routedMethod } from './requestRouting';
 
 /**
@@ -21,7 +22,7 @@ const INBOUND_IDENTITY_HEADERS = [
   'x-user-name',
   'x-user-created-at',
   'x-user-updated-at',
-  // USUARIOS-DO-TENANT UT-1.2 (I5): o dono dos dados. Só o servidor o escreve (a UT-1.2c é quem passa a escrevê-lo).
+  // USUARIOS-DO-TENANT UT-1.2 (I5): o dono dos dados. Só este middleware o escreve.
   'x-tenant-user-id',
 ] as const;
 
@@ -124,8 +125,28 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       return;
     }
 
+    // USUARIOS-DO-TENANT UT-1.2 (item 5) — funcionário: o acesso vem na mesma leitura do `tokenVersion`, sem cache, então
+    // papel trocado e desligamento valem na próxima requisição. Vínculo `REVOKED` responde igual ao token inválido.
+    const member = authState?.membership
+      ? accessFromMembership(authState.membership, {
+          onUnknownCapability: (capability, roleKey) =>
+            logger.warn('tenant.access.unknown_capability', {
+              capability,
+              roleKey,
+              tenantUserId: authState.membership?.tenantUserId,
+            }),
+        })
+      : null;
+    if (member && member.status !== 'ACTIVE') {
+      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+      return;
+    }
+
     // Inject user context headers for downstream handlers
     req.headers['x-user-id'] = String(payload.id || payload.userId || '');
+    // I5: `x-user-id` é a pessoa (autoria); `x-tenant-user-id` é o dono dos dados (posse). Dono: os dois são iguais.
+    req.headers['x-tenant-user-id'] = member ? member.tenantUserId : req.headers['x-user-id'];
+    req.tenantAccess = member?.access;
     // Nó OBS, item 3: every later log line carries the user id. Only the id — never email or name.
     const ctx = requestContext.get();
     if (ctx) ctx.userId = req.headers['x-user-id'];

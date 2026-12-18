@@ -50,6 +50,9 @@ export class TurnContextRepository implements ITurnContextRepository {
       userRole: role,
       userEmail: u.email,
       userName: u.name ?? undefined,
+      tenantUserId: u.id, // contexto de dono: sem vínculo de funcionário (UT-1.2)
+      actorKind: 'OWNER',
+      access: null,
     };
   }
 

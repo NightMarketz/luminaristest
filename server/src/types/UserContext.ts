@@ -1,6 +1,7 @@
 // Canonical UserContext shared across services, policies, and controllers.
 // This is the single source of truth — authUtils.ts re-exports from here.
 import { Role } from '../features/users/models/User.model';
+import type { TenantAccess } from '../features/tenantAccess/public';
 
 /**
  * Authenticated user context attached to a request after auth.
@@ -22,6 +23,12 @@ export interface UserContext {
   userEmail: string;
   /** Alias for name */
   userName?: string;
+  /** Dono dos dados (posse): `x-tenant-user-id`, posto só pelo servidor. Igual a `userId` para o dono (UT-1.2, I5). */
+  tenantUserId: string;
+  /** `MEMBER` = funcionário do tenant com vínculo ativo; `OWNER` = o próprio dono do tenant. */
+  actorKind: 'OWNER' | 'MEMBER';
+  /** Acesso por papel do funcionário; `null` = dono, vê tudo (I3). */
+  access: TenantAccess | null;
   /** From x-user-timezone header (injected by the API client) */
   timeZone?: string;
 }

@@ -42,6 +42,9 @@ function ownerContext(user: { id: string; username: string; email: string; creat
     userRole: Role.ADMIN,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
+    tenantUserId: user.id, // script de dono (UT-1.2)
+    actorKind: 'OWNER',
+    access: null,
   };
 }
 
