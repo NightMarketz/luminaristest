@@ -5,6 +5,12 @@ jest.mock('../../../accounting/services/bridges/SaleReversalBridge', () => ({
   __esModule: true,
   maybeReverseSale: (...a: unknown[]) => maybeReverseSale(...a),
 }));
+// #1680: the paid-return guard reads items/ledger; here it is a seam (its behaviour has its own integration suite).
+const assertPaidSaleReturnable = jest.fn(async (..._a: unknown[]) => undefined);
+jest.mock('../../../accounting/services/bridges/SaleReturnGuard', () => ({
+  __esModule: true,
+  assertPaidSaleReturnable: (...a: unknown[]) => assertPaidSaleReturnable(...a),
+}));
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -85,6 +91,21 @@ describe('SalesCancellationService', () => {
   });
 
   describe('guards', () => {
+    it('#1680: return asks the paid-return guard BEFORE the write; a refusal leaves no write and no bridge', async () => {
+      const { svc, dynamicTableService } = buildService();
+      assertPaidSaleReturnable.mockRejectedValueOnce(new ValidationError('barrada'));
+      await expect(svc.return_(user, baseInput)).rejects.toBeInstanceOf(ValidationError);
+      expect(assertPaidSaleReturnable).toHaveBeenCalledWith(user, 'sale-1', expect.objectContaining({ status: 'Finalized' }));
+      expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
+      expect(maybeReverseSale).not.toHaveBeenCalled();
+    });
+
+    it('#1680: cancel does not use the paid-return guard (paid cancel stays blocked by SalesPlugin)', async () => {
+      const { svc } = buildService();
+      await svc.cancel(user, baseInput);
+      expect(assertPaidSaleReturnable).not.toHaveBeenCalled();
+    });
+
     it('rejects a non-Finalized sale (ValidationError) — no write, no bridge', async () => {
       const { svc, dynamicTableService } = buildService({
         repo: { findDataById: jest.fn(async () => finalizedSaleRow({ status: 'Draft' })) },

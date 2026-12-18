@@ -356,6 +356,15 @@ autorizada.
   só-pacote, e a mista lança o `totalAmount` inteiro como receita, sem passivo e sem crédito. Grau I.
 - **A3 — devolução parcial por item:** o DTO devolve a venda inteira (F12).
 - **A4 — saída de caixa do reembolso** na devolução não é modelada: o 1.1.2 fica credor (D2-Q5). Afeta Q6 (a).
+  **Devolução de venda paga liberada (dono, chat, 17/12/2026: "Permitir devolver (Recomendado)"; lacuna
+  L-20261217-201606-cfda).** Venda `Finalized` + `Paid` pode ir a `Returned` (`SalesPlugin.beforeUpdate`); o
+  `SaleReturnedMapper` lança D 3.2 / C 1.1.2 e o 1.1.2.01 fica credor pelo valor da venda, como crédito do cliente,
+  até o reembolso (D2-Q5, D2-Q5a). Cancelar venda paga segue recusado (D-2026-11-04-H2-21-2-VENDA-PAGA-SEM-CANCELAR).
+  O painel da venda paga volta a mostrar Devolver. Ficam fora: o reembolso em si (esta A4) e a devolução de pacote
+  (F-E1D-3/4/5). Prova: `server/src/features/sales/services/__tests__/vendaPagaDevolucao.integration.test.ts`.
+  Seguem barradas com mensagem clara (`accounting/services/bridges/SaleReturnGuard`, laudo r1 do #1680): venda paga com
+  pacote vendido, consumo pago com saldo de pacote (o saldo não volta) e venda cujo recebimento ainda não chegou
+  (cartão D+N no Simples pelo caixa; onde deduzir é escolha fiscal pendente com o dono).
 - **A5 — produto devolvido avariado** (perda em vez de retorno ao estoque): F-E1D-2 (c).
 - **A6 — citação da linha E-1:** "LC 214 art. 10 §3" deve apontar para o § 4º/§ 5º (dossiê §1 item 2).
 

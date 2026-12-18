@@ -2033,6 +2033,9 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
     // is invisible to a Finalized-only pass, so its return would stay pending forever. The revenue pass
     // also covers those; idempotent (hasExistingEntry), and it runs BEFORE the returns pass.
     const revenueCandidates = withReturnedSalesPendingRevenue(classifiedFinalized, await classifySales('Returned'));
+    // #1680 (M1): a PAID sale can now be Returned. If its settlement (or recebimento) bridge failed before the return,
+    // a Finalized-only pass would never re-drive it; the paid candidates are the same Finalized + Returned set.
+    const paidCandidates = revenueCandidates.filter(({ row }) => row.data.paymentStatus === 'Paid');
 
     const crm = await reconcileCrmReceivables({
       listWonOpportunities: async () => {
@@ -2131,8 +2134,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
 
     const settlements = await reconcileSaleSettlements({
       listSettledSales: async () =>
-        classifiedFinalized
-          .filter(({ row }) => row.data.paymentStatus === 'Paid')
+        paidCandidates
           .map(({ ownerUserId, row, isAllPackage }) => ({
             ownerUserId,
             saleId: row.id,
@@ -2238,9 +2240,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
     // X14-CAIXA PR-1 (itens 3–5): recebimento de toda venda liquidada (e o estorno dela) — base do DAS no caixa.
     const receitaFiscalRecebimentos = await reconcileReceitaFiscalRecebimentos({
       listSales: async () => {
-        const out = classifiedFinalized
-          .filter(({ row }) => row.data.paymentStatus === 'Paid')
-          .map(({ ownerUserId, row, isAllPackage }) => recebimentoSaleFromRow(ownerUserId, row, isAllPackage));
+        const out = paidCandidates.map(({ ownerUserId, row, isAllPackage }) => recebimentoSaleFromRow(ownerUserId, row, isAllPackage));
         for (const { ownerUserId, row } of await listSalesByStatus('Cancelled')) {
           out.push(recebimentoSaleFromRow(ownerUserId, row, (await loadSalePackageInfo(ownerUserId, row.id)).kind === 'Package'));
         }

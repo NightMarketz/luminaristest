@@ -125,7 +125,7 @@ export default function SaleDetailPanel({
                             {t('common:finalize', 'Finalizar')}
                         </button>
                     )}
-                    {/* Venda paga: o SalesPlugin recusa Cancelar/Devolver (D-2026-11-04-H2-21-2-VENDA-PAGA-SEM-CANCELAR). */}
+                    {/* Venda paga: o SalesPlugin recusa Cancelar (D-2026-11-04-H2-21-2-VENDA-PAGA-SEM-CANCELAR); Devolver é aceito, e o valor fica como crédito do cliente (dono, 17/12/2026). */}
                     {!isCancelled && !isReturned && !isPaid && (
                         <button
                             disabled={isUpdating === sale.id}
@@ -135,7 +135,7 @@ export default function SaleDetailPanel({
                             {t('common:cancel', 'Cancelar')}
                         </button>
                     )}
-                    {isFinalized && !isReturned && !isPaid && (
+                    {isFinalized && !isReturned && (
                         <button
                             disabled={isUpdating === sale.id}
                             onClick={() => onRequestReturn(sale)}
