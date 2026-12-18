@@ -214,6 +214,22 @@ describe('authMiddleware', () => {
       expect(req.headers!['x-user-role']).toBe('USER');
     });
 
+    it('UT-1.2: x-tenant-user-id forjado é apagado, com token válido, sem token e em rota pública', async () => {
+      const token = signToken({ id: 'real-user', username: 'alice', role: 'USER' });
+      const withToken = makeReq('/api/chat', 'GET', `Bearer ${token}`, { 'x-tenant-user-id': 'victim-tenant' });
+      await run(withToken);
+      expect(withToken.headers!['x-tenant-user-id']).toBeUndefined(); // só o servidor o escreve (UT-1.2c)
+
+      const tokenless = makeReq('/api/accounting/post', 'POST', undefined, { 'x-tenant-user-id': 'victim-tenant' });
+      const { ctx } = await run(tokenless);
+      expect(ctx.statusCode).toBe(401);
+      expect(tokenless.headers!['x-tenant-user-id']).toBeUndefined();
+
+      const pub = makeReq('/api/auth/login', 'POST', undefined, { 'x-tenant-user-id': 'victim-tenant' });
+      await run(pub);
+      expect(pub.headers!['x-tenant-user-id']).toBeUndefined();
+    });
+
     it('does NOT strip x-user-timezone — it is client-supplied and carries no authority', async () => {
       const token = signToken({ id: 'user-123', username: 'alice', role: 'USER' });
       const req = makeReq('/api/analytics', 'GET', `Bearer ${token}`, {
