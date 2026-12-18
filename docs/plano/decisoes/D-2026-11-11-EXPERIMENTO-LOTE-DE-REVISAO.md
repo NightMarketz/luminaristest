@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Medir o acerto do revisor por tamanho de lote antes de afrouxar a revisão por PR"
 estado: "decided"
+estado_detalhe: "Revogada em parte: a adoção de lotes de até 4 PRs (conclusão, item 4); hoje é um revisor por PR (.claude/agents/revisor-independente.md, .claude/prompts/revisor-noturno.md), com até 2 rodadas. A medição e o item 5 (divergência entre comentário e código, não adotado) ficam como registro."
 autorizacao: "dono, chat, 2026-11-11: \"pode medir antes de afrouxar, com certeza. E para decidir o tamanho do lote, pelo resultado que a gente tiver\"; adoção: \"Sim, lotes de 4\" (2026-11-11, depois do resultado das duas rodadas)"
 atualizado: "2026-11-11"
 ---
 # D-2026-11-11-EXPERIMENTO-LOTE-DE-REVISAO
+
+> Revogada em parte: a adoção de lotes de até 4 PRs (conclusão, item 4); hoje é um revisor por PR (.claude/agents/revisor-independente.md, .claude/prompts/revisor-noturno.md), com até 2 rodadas. A medição e o item 5 (divergência entre comentário e código, não adotado) ficam como registro.
 
 **Estado:** `decided` para **medir**. O tamanho do lote fica em aberto até o resultado (critério abaixo, fixado antes de rodar).
 Enquanto não houver resultado, vale a regra atual: revisor por PR nos vermelhos de código.

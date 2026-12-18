@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Revisão do PR vermelho (06/11): revisor obrigatório só no vermelho de código, evidência lida, origem e classe por achado, pré-existente em trilho próprio, teto de 3 rodadas só no diff novo, destino de cada achado no lote"
 estado: "decided"
+estado_detalhe: "Revogada em parte: o teto de 3 rodadas da resposta 4; hoje são 2 (.claude/prompts/revisor-noturno.md, passo 2). A cobertura da resposta 2 ganhou o tema (dinheiro, login, acesso ou lei), mesmo verde ou só texto: .claude/skills/_OPERATING-GATES.md, OPS-005 item 8."
 autorizacao: "dono, chat, 2026-11-06, dois questionários. 1º: \"Ajustar o que existe (Recomendado)\" · \"Bloqueia igual\" · \"Teto de 3, só o diff novo (Recomendado)\" · \"Coluna no lote (Recomendado)\". 2º, depois da pesquisa com os dados do repo: \"Trilho próprio, como no #1079 (Recomendado)\" (substitui o \"Bloqueia igual\") · \"Só no vermelho de código (Recomendado)\""
 atualizado: "2026-11-06"
 ---
 # D-2026-11-06-REVISAO-CONVERGENCIA
+
+> Revogada em parte: o teto de 3 rodadas da resposta 4; hoje são 2 (.claude/prompts/revisor-noturno.md, passo 2). A cobertura da resposta 2 ganhou o tema (dinheiro, login, acesso ou lei), mesmo verde ou só texto: .claude/skills/_OPERATING-GATES.md, OPS-005 item 8.
 
 > **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §5: o máximo passa de 3 para 2 rodadas; depois, dividir ou fechar.
 

@@ -31,7 +31,10 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
    na ponta atual ou não exige revisor; senão anote "espera a base #m" e revise a base antes.
 
 2. O que já foi revisado. Para cada PR da fila, ache o bloco mais novo dele em `$T/revisao-*.md`:
-   - mesmo SHA de cabeça, ou SHA novo que só fez merge da `main` (ou, em camada, da base) sem mudar arquivo do PR → já revisado, pule. Se o SHA de cabeça não tem o status `revisao`, grave nele o do
+   - bloco BLOCKED (o ambiente impediu a revisão: não é revisão, não gasta rodada das 2 e não grava status): conte os blocos BLOCKED desse
+     SHA de cabeça. Um → revise de novo na janela seguinte, no mesmo SHA e com o mesmo `<k>`. Dois → não tente de novo: anote
+     "BLOCKED 2x: resolver o ambiente (Maestro)" na passagem. SHA novo zera a contagem;
+   - bloco PASS ou FAIL no mesmo SHA de cabeça, ou SHA novo que só fez merge da `main` (ou, em camada, da base) sem mudar arquivo do PR → já revisado, pule. Se o SHA de cabeça não tem o status `revisao`, grave nele o do
      bloco (passo 5) antes de pular. Só vale para atualização pura: todo commit novo é merge da base e
      `git show --remerge-diff --name-only <merge>` sai vazio em cada um;
    - SHA novo depois de PASS em que os commits novos são merges e algum teve conflito resolvido à mão

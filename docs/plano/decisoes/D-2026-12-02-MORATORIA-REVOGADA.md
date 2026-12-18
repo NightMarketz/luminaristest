@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "governanca"
 titulo: "Revogada a moratória de aparato de auditoria novo (Bloco A com oráculo externo aberto >14d)"
 estado: "decided"
+estado_detalhe: "Revogada em parte: a escolha de despacho do revisor-independente só em PR vermelho de código, até 3 rodadas; hoje são 2 rodadas e também PR com tema (.claude/prompts/revisor-noturno.md; .claude/skills/_OPERATING-GATES.md, OPS-005 item 8). O resto segue: a moratória caiu e o limite anti-laço do T3 está em REASONING-TRAITS.md."
 autorizacao: "dono, chat, 2026-12-02: \"Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora\""
 atualizado: "2026-12-02"
 ---
 # D-2026-12-02-MORATORIA-REVOGADA — Revogada a moratória de aparato de auditoria novo
+
+> Revogada em parte: a escolha de despacho do revisor-independente só em PR vermelho de código, até 3 rodadas; hoje são 2 rodadas e também PR com tema (.claude/prompts/revisor-noturno.md; .claude/skills/_OPERATING-GATES.md, OPS-005 item 8). O resto segue: a moratória caiu e o limite anti-laço do T3 está em REASONING-TRAITS.md.
 
 **Estado:** `decided`  
 **Autorização:** dono, chat, 2026-12-02: "Já derruba pra mim a moratória de aparato novo, pq vamos mudar TUDO agora"  
