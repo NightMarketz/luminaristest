@@ -248,6 +248,7 @@ function tenantContext(user: User): UserContext {
     id: user.id, userId: user.id, name: user.name ?? '', username: user.username, email: user.email,
     role: Role.USER, userRole: Role.USER, userEmail: user.email, userName: user.name ?? '',
     createdAt: user.createdAt, updatedAt: user.updatedAt, timeZone: 'America/Sao_Paulo',
+    tenantUserId: user.id, actorKind: 'OWNER', access: null, // job de dono (UT-1.2)
   };
 }
 

@@ -18,9 +18,13 @@ import jwt from 'jsonwebtoken';
 const { authMiddleware } = require('../auth') as typeof import('../auth');
 
 // §3.4 #3 — the middleware reads User.tokenVersion; null = user not in the DB, version check skipped.
+let mockAuthState: unknown = null;
 jest.mock('@/lib/factory', () => ({
-  getFactory: () => ({ getUserService: () => ({ getAuthState: async () => null }) }),
+  getFactory: () => ({ getUserService: () => ({ getAuthState: async () => mockAuthState }) }),
 }));
+afterEach(() => {
+  mockAuthState = null;
+});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -218,7 +222,7 @@ describe('authMiddleware', () => {
       const token = signToken({ id: 'real-user', username: 'alice', role: 'USER' });
       const withToken = makeReq('/api/chat', 'GET', `Bearer ${token}`, { 'x-tenant-user-id': 'victim-tenant' });
       await run(withToken);
-      expect(withToken.headers!['x-tenant-user-id']).toBeUndefined(); // só o servidor o escreve (UT-1.2c)
+      expect(withToken.headers!['x-tenant-user-id']).toBe('real-user'); // o do servidor (dono = o próprio id), nunca o forjado
 
       const tokenless = makeReq('/api/accounting/post', 'POST', undefined, { 'x-tenant-user-id': 'victim-tenant' });
       const { ctx } = await run(tokenless);
@@ -228,6 +232,64 @@ describe('authMiddleware', () => {
       const pub = makeReq('/api/auth/login', 'POST', undefined, { 'x-tenant-user-id': 'victim-tenant' });
       await run(pub);
       expect(pub.headers!['x-tenant-user-id']).toBeUndefined();
+    });
+
+    describe('UT-1.2: vínculo de funcionário (item 5)', () => {
+      const membership = (status: string) => ({
+        id: 'm1',
+        tenantUserId: 'dono-1',
+        status,
+        unitIds: null,
+        roles: [
+          {
+            role: {
+              key: 'caixa',
+              tenantUserId: 'dono-1',
+              capabilities: ['sales.operate'],
+              tableGrants: [],
+              deletedAt: null,
+            },
+          },
+        ],
+      });
+      const state = (status: string) => ({
+        tokenVersion: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        membership: membership(status),
+      });
+
+      it('ACTIVE: x-tenant-user-id é o dono, x-user-id é a pessoa, e req.tenantAccess é posto', async () => {
+        mockAuthState = state('ACTIVE');
+        const token = signToken({ id: 'ana', username: 'ana', role: 'USER' });
+        const req = makeReq('/api/auth/me', 'GET', `Bearer ${token}`, { 'x-tenant-user-id': 'forjado' });
+        const { next } = await run(req);
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(req.headers!['x-user-id']).toBe('ana');
+        expect(req.headers!['x-tenant-user-id']).toBe('dono-1');
+        expect(req.tenantAccess).toBeDefined();
+      });
+
+      it('REVOKED: 401 com o mesmo corpo do token inválido, sem next()', async () => {
+        mockAuthState = state('REVOKED');
+        const token = signToken({ id: 'ana', username: 'ana', role: 'USER' });
+        const { ctx, next } = await run(makeReq('/api/auth/me', 'GET', `Bearer ${token}`));
+        const invalid = await run(makeReq('/api/auth/me', 'GET', 'Bearer lixo'));
+
+        expect(next).not.toHaveBeenCalled();
+        expect(ctx.statusCode).toBe(401);
+        expect(ctx.body).toEqual(invalid.ctx.body);
+      });
+
+      it('dono: sem vínculo, sem req.tenantAccess', async () => {
+        mockAuthState = { ...state('ACTIVE'), membership: null };
+        const token = signToken({ id: 'dono-1', username: 'dono', role: 'USER' });
+        const req = makeReq('/api/chat', 'GET', `Bearer ${token}`);
+        await run(req);
+        expect(req.headers!['x-tenant-user-id']).toBe('dono-1');
+        expect(req.tenantAccess).toBeUndefined();
+      });
     });
 
     it('does NOT strip x-user-timezone — it is client-supplied and carries no authority', async () => {
