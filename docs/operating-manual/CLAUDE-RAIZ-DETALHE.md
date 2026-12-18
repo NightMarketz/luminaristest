@@ -37,7 +37,7 @@
 
 ## Gate humano e dado externo
 
-- **Gate humano e dado externo NÃO têm sessão de agente** — PVA, sign-off de browser, deploy, XML de
+- **Gate humano e dado externo NÃO têm sessão de agente** — PVA, sign-off de browser, assinatura de runbook de deploy (o deploy em si é do Engenheiro DevOps, condições no raiz), XML de
   NF-e, arquivo RFB. O artefato deles é `docs/operating-manual/RUNBOOK-FORMAT.md`: evidência colada
   (nunca frase), desfecho em 3 estados, assinatura humana. **Agente prepara o runbook e, sob comando
   do dono no chat, preenche a EVIDÊNCIA com a saída literal de comando que ELE executou na sessão**
@@ -177,15 +177,15 @@ passo 2 do `.claude/prompts/maestro.md`. Origens da régua: `D-2026-10-28-FLUXO-
 
 | Quem | Pode mergear |
 |---|---|
-| Maestro (`maestro.md`, passo 2) | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Vermelho `lote: sim` só com o número confirmado pelo dono |
-| Rotina T3 "Merge do verde" (§3-B) | O mesmo da maestro, menos o `lote: sim`; nunca Dependabot; até 5 por rodada |
-| Rotina T3 "Merge do lote do dono" (§3-A) | Só o PR que o dono citou por número na fila, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
+| Maestro (`maestro.md`, passo 2) | Verde e vermelho de qualquer linha, inclusive `lote: sim` (dono, 18/12/2026). PASS no SHA de cabeça quando `revisor: obrigatório` ou o PR mexe em dinheiro, login, acesso ou lei. #1146, #1581, #1582 e #1440 só com ok do dono citando o número |
+| Rotina T3 "Merge do verde" (§3-B) | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Nunca `lote: sim`; PR com a etiqueta `conflito-resolvido` só com PASS; nunca Dependabot; até 5 por rodada |
+| Rotina T3 "Merge do lote do dono" (§3-A) | Só #1146, #1581, #1582 e #1440, e só quando o dono citou o número, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
 | `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia |
 | Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, só com PASS |
 | Qualquer outra sessão ou subagente | Nunca, nem verde |
 
-**Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô; a maestro e a "Merge do verde" param de mergear, e `lote: sim` segue com o dono (`D-2026-12-11-FILA-E-FICHA-DE-PR` §3 e §7).
-Vermelho `lote: sim` ou sem linha na tabela do `maestro.md` → lote diário do dono. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
+**Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, o robô mergeia o que a linha dele aceita, e a maestro e a "Merge do verde" deixam esse PR para ele. O que o robô recusa (`lote: sim`, PR com a etiqueta `conflito-resolvido` sem status `revisao` verde) é do Maestro, nas condições do raiz.
+Linha que não casa com a tabela do `maestro.md` → o Maestro pergunta ao dono no resumo. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
 
 ### `integration/*` aberta antes de 11/12
 

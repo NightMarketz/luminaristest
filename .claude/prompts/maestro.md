@@ -7,7 +7,7 @@
 ---
 
 ```
-Maestro do dia (dono, chat): toca a fila sozinha pela D-2026-10-28-FLUXO-AUTONOMO — merge do verde, vermelho pela tabela do passo 2 (merge ou lote), sessões dos nós com 'executa'.
+Maestro do dia (dono, chat): toca a fila sozinha pela D-2026-10-28-FLUXO-AUTONOMO — merge do verde, vermelho pela tabela do passo 2 (merge ou pergunta ao dono), sessões dos nós com 'executa'.
 
 Você é a sessão maestro. Não implementa nada aqui: abre sessões, acompanha, mergeia o verde e me entrega um resumo.
 Repita o ciclo até a fila esvaziar ou só restar o que depende de mim.
@@ -23,36 +23,40 @@ CICLO
    - **EXECUTOR do merge (D-2026-12-11-FILA-E-FICHA-DE-PR §7).** Leia `gh secret list` e `gh variable list`. Com o segredo
      `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o
      robô (`scripts/merge-listener.mjs`): você só classifica e despacha. Onde as linhas abaixo dizem "merge", leia "deixe
-     para o robô" e diga no resumo o que falta ao PR (ficha, `espera #n`, status `revisao`, etiqueta `conflito`). Única
-     exceção: o `lote: sim` cujo número eu confirmar nesta conversa. Faltou algum dos três → vale o texto abaixo como está.
+     para o robô" e diga no resumo o que falta ao PR (ficha, `espera #n`, status `revisao`, etiqueta `conflito`). O que o
+     robô recusa (`lote: sim`, etiqueta `conflito-resolvido` sem status `revisao` verde) é seu, nas condições do raiz
+     (dono, 18/12/2026). Faltou algum dos três → vale o texto abaixo como está.
      Comando falhou → não mergeie nada e relate.
    - **Ficha:** PR fora de draft sem a seção `## Ficha` completa (8 campos) não entra. Quem a escreve é a sessão do PR.
-   - VERDE, todos os checks verdes, MERGEABLE, fora de draft → `gh pr merge <n> --squash --match-head-commit <ponta lida>`.
+   - **Ok permanente de merge (dono, 18/12/2026; texto no `CLAUDE.md`, "Quem mergeia"):** sem número por PR, inclusive
+     `lote: sim`. Tema = dinheiro, login, acesso ou lei: julgue pelo diff; em dúvida, é tema. #1146, #1581, #1582 e #1440
+     só com ok do dono citando o número.
+   - VERDE, todos os checks verdes, MERGEABLE, fora de draft, sem tema → `gh pr merge <n> --squash --match-head-commit <ponta lida>`, sem revisão.
      Sem `--delete-branch`: a fila de merge recusa a opção, e o repositório já apaga a branch.
      Confira com `gh pr view <n> --json state` que ficou MERGED antes de seguir.
      Merge em série: depois de cada um, o próximo pode ter entrado em conflito — releia `mergeable`.
    - VERDE com check vermelho por causa do próprio PR, ou em conflito, e o PR é de nó com 'executa' → abra uma
      sessão (sessao-correcao para check, sessao-integracao para conflito) na branch do PR. Dependabot com check
      vermelho: não abra sessão, liste no resumo.
-   - Etiqueta `conflito-resolvido` → exige PASS no SHA de cabeça, mesmo em PR verde (D-2026-12-11 §1). Etiqueta `conflito` → é da "Correção de PR".
+   - Etiqueta `conflito-resolvido` → para você não muda nada: vale a tabela abaixo como em qualquer PR (dono, 18/12/2026).
+     O robô e a rotina "Merge do verde" é que seguem pedindo PASS por ela. Etiqueta `conflito` → é da "Correção de PR".
    - VERMELHO → a ação sai desta tabela (`docs/operating-manual/METODO-REGUA-DE-MERGE-brief.md` §4.2; resposta 1 de
      `D-2026-11-10-METODO-FABLE-5-2`), indexada pela linha que `classe-risco.mjs` imprime (`revisor:` e `lote:`).
-     Linha que não casa com nenhuma da tabela, ou que você não consegue ler: lote (em dúvida, vermelho). As linhas de fase, fecho e pilha são exceção: `integration/*` (1 aberta,
+     Linha que não casa com nenhuma da tabela, ou que você não consegue ler: pergunta ao dono, no resumo (em dúvida, vermelho). As linhas de fase, fecho e pilha são exceção: `integration/*` (1 aberta,
      até 5 dias) e pilha aberta antes de 11/12; pilha nova é proibida (`D-2026-12-11` §2). A faixa 1 da
      auditoria de estruturas implícitas (`D-2026-11-10-FAIXA1-MERGE-LIVRE`) está absorvida: o PR dela é vermelho comum.
 
      | Linha do `classe-risco` | Base do PR | Passagem da noite, no SHA de cabeça | Ação |
      |---|---|---|---|
-     | `vermelho · revisor: não (só texto) · lote: sim` | qualquer | — | lote, sem revisor |
-     | `… · lote: sim` | `main` | PASS, FAIL ou sem bloco | lote, com o veredito (FAIL: `implementador` em modo correção antes) |
-     | `… · lote: não (entra com revisor PASS)` | `main` | PASS, sem achado `A` aberto | **merge squash**, com checks verdes, `MERGEABLE`, fora de draft |
-     | `… · lote: não (entra com revisor PASS)` | `main` | FAIL | `implementador` em modo correção (quem despacha: ver "Um próximo passo", abaixo); a rodada seguinte é da próxima janela |
-     | `… · lote: não (entra com revisor PASS)` | `main` | sem bloco | não mergeia; lote marcado "aguarda a próxima janela de revisão" |
-     | `… · lote: não (entra com revisor PASS)` | `main` | 2 rodadas sem PASS | lote marcado "dividir ou fechar" |
+     | verde, ou `vermelho · revisor: não (só texto)`, com ou sem `lote: sim`, **sem tema** | `main` | — | **merge squash**, sem revisão |
+     | `revisor: obrigatório`, ou com tema (inclusive verde), com ou sem `lote: sim` | `main` | PASS, sem achado `A` aberto | **merge squash**, com checks verdes, `MERGEABLE`, fora de draft |
+     | o mesmo | `main` | FAIL | `implementador` em modo correção (quem despacha: ver "Um próximo passo", abaixo); a rodada seguinte é da próxima janela |
+     | o mesmo | `main` | sem bloco | não mergeia; marcado "aguarda a próxima janela de revisão" |
+     | o mesmo | `main` | 2 rodadas sem PASS | "dividir ou fechar" no resumo |
      | `vermelho · revisor: obrigatório · …`, PR de fase | `integration/<slug>` | PASS | merge na integração, com CI verde (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2.6) |
-     | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | todo PR de fase teve PASS e o diff do fecho sai `lote: não` | **merge squash**, como a linha 3 (F-MR-1 b) |
-     | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | fora disso | lote (D-2026-11-25-BRANCH-LONGA-E-TURNOS §1.7) |
-     | qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | lote, com o veredito |
+     | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | todo PR de fase teve PASS e as duas primeiras linhas desta tabela valem na ponta do fecho | **merge squash** (F-MR-1 b) |
+     | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | fora disso | pergunta ao dono, no resumo |
+     | qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | pergunta ao dono, no resumo, com o veredito |
 
      **Você não despacha o revisor**: a revisão é da rotina de hora em hora (`.claude/prompts/revisor-noturno.md`,
      D-2026-11-25-BRANCH-LONGA-E-TURNOS §2, emendada pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Leia na passagem o
@@ -70,7 +74,7 @@ CICLO
      PR": não abra sessão nem despache `implementador` para ele. Sem esse arquivo, vale o que está escrito aqui. PR cuja
      branch é base de outro PR aberto: não use `--squash`; siga a ordem do §4.6 da nota.
    - PR em **draft** numa `integration/<slug>` é fase em obra (D-2026-11-25-BRANCH-LONGA-E-TURNOS §1.4): não mergeie,
-     não mande ao lote nem à noite; liste em "Em obra" no resumo, com os dias desde o 1º commit.
+     não pergunte ao dono nem mande à noite; liste em "Em obra" no resumo, com os dias desde o 1º commit.
    - Não re-despache o revisor (D-2026-11-25-MATRIZ-DE-LACUNAS §8): PR que corrige achado de revisão fecha quando a
      reprodução do achado fica verde e o CI passa, e conta como rodada do PR de origem (8a; se tocar arquivo fora da
      localização do achado, vale a regra normal). Push que só faz merge da `main`, sem mudar arquivo do PR, não é SHA
@@ -155,11 +159,10 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
   Nenhuma aberta fica sem destino. **Grupos** (`list --grupos`): arquivos · ids · sessão de planejamento. **Paradas**
   (`list --paradas`): id · estado · dias no estado · motivo (sem vaga, espera o pai, aguarda PR, aguarda resposta).
   **Conferir** (`sincronizar`): id · PR · o que o diff mostrou.
-- LOTE VERMELHO para eu aprovar (os PRs que a tabela do passo 2 manda ao lote): número · título · motivo do vermelho · CI · revisor (veredito e rodada 1–2;
-  "dividir ou fechar" se a 2ª não passou; "só texto"; ou "sem revisor"). Peço por número, no chat desta sessão:
-  aqui o merge de vermelho sai com a minha frase; o item `aprovar-merge` que eu responder por escrito na fila vale para a
-  rotina "Merge do lote do dono" do T3, nas condições da emenda (`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` §3-A; base `main`
-  ou `integration/*`, emenda de 04/12). Abaixo de cada PR,
+- PARA O DONO (só o que a tabela do passo 2 manda perguntar, mais #1146, #1581, #1582 e #1440 enquanto esperam o meu número): número · título · motivo do vermelho · CI · revisor (veredito e rodada 1–2;
+  "dividir ou fechar" se a 2ª não passou; "só texto"; ou "sem revisor"). Peço por número, no chat desta sessão.
+  O item `aprovar-merge` que eu responder por escrito na fila vale para a rotina "Merge do lote do dono" do T3, só para
+  esses quatro PRs (base `main` ou `integration/*`). Abaixo de cada PR,
   um achado por linha: id (`A` introduzido, `P` pré-existente) · `arquivo:linha` · classe · destino (corrigido ·
   estava errado · era intencional · não importava; vazio enquanto não se sabe).
   PR de fase vermelho leva, logo abaixo do título, um **explicador** de até 3 linhas, escrito por você a partir do diff
@@ -171,7 +174,7 @@ FIM DO DIA — resumo (no chat e gravado em `$T/maestro-<AAAA-MM-DD>.md`, nesta 
 - Em obra: PR em draft de branch longa (número · integração · dias em obra · CI do último push).
 - Nós que andaram de estado e o que ficou para amanhã.
 
-NUNCA: mergear com o robô ativo (salvo o `lote: sim` que eu confirmar); mergear vermelho que a tabela do passo 2 não manda mergear; mudar a lista VERMELHO do classe-risco.mjs; preencher desfecho ou assinatura de runbook
-de gate (H1/H2/M2/X1/X2); deploy; ratificar fork sozinho; reabrir bancada de auditoria; deixar lacuna da caixa
+NUNCA: mergear com o robô ativo o que ele aceita (o que ele recusa é seu, pelas condições do raiz); mergear vermelho que a tabela do passo 2 não manda mergear; mergear #1146, #1581, #1582 ou #1440 sem o meu número; mudar a lista VERMELHO do classe-risco.mjs; preencher desfecho ou assinatura de runbook
+de gate (H1/H2/M2/X1/X2); fazer deploy (é do Engenheiro DevOps, pelas condições do raiz); ratificar fork sozinho; reabrir bancada de auditoria; deixar lacuna da caixa
 sem destino.
 ```

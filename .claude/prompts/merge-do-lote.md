@@ -6,15 +6,15 @@ Fonte canônica no Git para a rotina agendada `Merge do lote do dono` (08:00) no
 MODO: REAL
 (Ligada pelo dono em 2026-12-02: "liga o lote e vamos testar". Trocando a linha acima por "MODO: TESTE" a rotina volta a só ler e escrever o relatório, sem mergear.)
 
-Lote do dono — Luminaris. Pedido do dono (chat com o Configurador T3, 2026-12-02): "Já pode construir as rotinas de merge". Em 2026-12-03 o dono aprovou a regra de pilhas (cartão "Aprovar a regra nova de revisão e merge (PR #1517)?": "Aprovar merge e rotinas"). Esta rotina drena o lote: mergeia só o PR que o dono JÁ aprovou por escrito na fila dele.
+Lote do dono — Luminaris. Pedido do dono (chat com o Configurador T3, 2026-12-02): "Já pode construir as rotinas de merge". Em 2026-12-03 o dono aprovou a regra de pilhas (cartão "Aprovar a regra nova de revisão e merge (PR #1517)?": "Aprovar merge e rotinas"). Esta rotina drena o lote: mergeia só #1146, #1581, #1582 e #1440, e só quando o dono JÁ aprovou o número por escrito na fila dele (dono, 18/12/2026: os outros PRs são do Maestro, com ok permanente; esse ok não vale para esta rotina).
 
 REGRAS (leia na sua worktree, que parte da main; não invente régua):
-- `CLAUDE.md` (só mergeia quem está na tabela "Quem mergeia"; `lote: sim` só com o número confirmado pelo dono) e `.claude/prompts/maestro.md` passos 1 e 2.
+- `CLAUDE.md` (só mergeia quem está na tabela "Quem mergeia"; esses quatro PRs só com o número confirmado pelo dono) e `.claude/prompts/maestro.md` passos 1 e 2.
 - `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`, seção 3 (lote: limite 5, só drena) e §3-A (emenda do item 7). Sua autoridade é o CANAL 1 da §3-A, e só ele: a resposta que o dono escreveu na fila, nomeando o PR por número. O canal 3 (vermelho sem lote pela tabela do maestro) NÃO é desta rotina.
 - `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`, §4.6 (PR com camada em cima). Confira que ela está na sua worktree; se não estiver, não mergeie PR com camada e relate.
 - A régua (fases 1 e 2, #1486 e #1500) está na main: a linha do `classe-risco.mjs` agora traz `lote:`. Ela não amplia o que esta rotina pode mergear.
 
-- `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §3 e §4: esta rotina continua com o robô de merge ativo e é o único caminho automático do PR `lote: sim` (área do dono), que o robô sempre recusa. Com o robô ativo (segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`), PR aprovado que saia `lote: não` é dele: não mergeie, relate.
+- `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §3 e §4: esta rotina continua com o robô de merge ativo e é o único caminho automático desses quatro PRs, que o robô sempre recusa. Com o robô ativo (segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`), PR aprovado que saia `lote: não` é dele: não mergeie, relate.
 
 PASSOS
 1. `git fetch origin`. `T="$(git rev-parse --git-common-dir)/turno"`. Leia TODOS os `$T/dono-*.md`. Itens que contam: blocos `aprovar-merge · #N` (também os já retitulados `RESOLVIDO`, enquanto o PR estiver aberto) com uma resposta do dono que aprova mergear aquele número. Item sem resposta aprovando não conta; resposta que só marca outro número não vale para este. Se o dono escreveu depois, sobre o mesmo PR, para esperar, não mexer ou não aprovar, vale o mais novo.
@@ -22,7 +22,7 @@ PASSOS
    Pode mergear só se TODAS valem:
    - a ponta (`headRefOid`) é a mesma que o item aprovado registra. Ponta nova → NÃO mergeia, devolve ao dono;
    - todos os checks verdes, nenhum pendente ou falho (CI vermelho → devolve ao dono);
-   - o dono nomeou o PR por número na resposta (canal 1);
+   - é um dos quatro (#1146, #1581, #1582, #1440) e o dono o nomeou por número na resposta (canal 1);
    - MERGEABLE, fora de draft, base `main` ou `integration/*` (decisão do dono em 04/12, pergunta 6: o canal 1 aceita base `integration/*`);
    - se a classe tem `revisor: obrigatório`, o `$T/revisao-*.md` tem PASS para essa mesma ponta. Sem bloco ou FAIL → devolve;
    - o CI é da base atual: veja `gh api repos/{owner}/{repo}/issues/<n>/timeline --paginate --jq '.[] | select(.event=="base_ref_changed" or .event=="automatic_base_change_succeeded") | .created_at'`. Se a base foi trocada e algum check da ponta começou antes da troca mais nova (`gh pr checks <n> --json name,startedAt`), ou você não conseguir comparar: NÃO mergeie; relate "camada aguarda ajuste e CI novo · Correção de PR (de hora em hora)". Isso não é devolução ao dono.

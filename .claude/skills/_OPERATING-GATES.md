@@ -173,7 +173,7 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
 6. Escreva o **estado da fila** no relatório final (artefato — pareia com o gate 5 de OPS-001).
 7. **Rotina que despacha (Maestro, Linha de defeitos): a fila do lote tem número** (dono, 02/12/2026,
    `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`). A fila do lote são os itens `aprovar-merge` abertos
-   na fila do dono (`<git-common-dir>/turno/dono-*.md`). Com **mais de 5** itens, **ou** com o mais velho parado há
+   na fila do dono (`<git-common-dir>/turno/dono-*.md`). Desde 18/12/2026 (dono) só os PRs #1146, #1581, #1582 e #1440 esperam o número dele; os demais PRs o Maestro mergeia pelo `CLAUDE.md`, e o teto de 5 não dispara mais por PR comum (o prazo de 2 dias continua valendo). Com **mais de 5** itens, **ou** com o mais velho parado há
    **mais de 2 dias**, a rotina entra em modo **só drena**: corrige PR com FAIL ou check vermelho (item 5) e **não abre
    sessão para lacuna `aberta`**. Nesse modo, o relatório da rotina abre com
    `FILA DO LOTE: <n>/5 · mais velho há <d> dias`, logo abaixo da linha `LACUNAS NA CAIXA` (OPS-007 item 4).

@@ -80,7 +80,7 @@ só acrescentando linhas; a 1ª linha é o resumo e é reescrita no fim. Cada ex
      `conflito-sem-regra` na fila com os dois lados.
      Empurrado com conflito resolvido à mão, troque a etiqueta:
      `gh label create conflito-resolvido --force --color 0e8a16` e depois
-     `gh pr edit <n> --add-label conflito-resolvido --remove-label conflito`. Ela leva o PR ao revisor, mesmo verde.
+     `gh pr edit <n> --add-label conflito-resolvido --remove-label conflito`. Ela leva o PR ao revisor, mesmo verde, porque o robô e a "Merge do verde" só o mergeiam com PASS (o Maestro não a exige fora dos temas de dinheiro, login, acesso e lei, dono 18/12/2026).
      Sem resolução à mão (merge limpo da base, ou conserto de check por commit comum em PR que o robô tirou da fila):
      depois do push, só `gh pr edit <n> --remove-label conflito`. Nunca deixe a etiqueta em PR que você já consertou: o
      robô recusa o PR enquanto ela existir. PR limpo, verde e com a etiqueta não é candidato: confira e troque-a.

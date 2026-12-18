@@ -102,7 +102,7 @@ do estritamente exigido pela resolução de conflitos.
 `docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §1). Só nesse despacho, conflito em superfície não listada se
 resolve: leia as fichas (`## Ficha`) dos dois PRs, mantenha as duas intenções e rode os testes do que tocou. Arquivo gerado
 nunca se junta à mão: pegue o da base e recrie pelo comando dele. Continua parando quando as duas tarefas pedem coisas
-opostas. Gate vermelho depois do merge continua sendo a regra 5. O resultado sempre passa pelo revisor, mesmo em PR verde.
+opostas. Gate vermelho depois do merge continua sendo a regra 5. O resultado não ganha revisão só por ter havido conflito: vale a regra do PR no `CLAUDE.md` (dono, 18/12/2026).
 
 **Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
 `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
