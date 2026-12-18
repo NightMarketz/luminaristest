@@ -3,6 +3,9 @@
  *
  * App mínimo e real do Express (supertest): um middleware de teste põe `req.tenantAccess` no lugar do `authMiddleware`
  * (quem escreve é ele, na UT-1.2c), e o gate decide sobre a mesma normalização de caminho e de método do `auth.ts`.
+ *
+ * O handler final aqui é um curinga (`app.all`): "alcança o handler" prova só que o GATE deixou passar, não que a rota
+ * exista. Rota real e o que ela responde ficam em `tenantMemberGate.integration.test.ts` (app completo).
  */
 import express from 'express';
 import request from 'supertest';
@@ -40,7 +43,7 @@ describe('tenantMemberGate', () => {
       ['GET', '/api/dynamic-tables'],
       ['GET', '/api/accounting/entries'],
       ['POST', '/api/accounting/tax-assessments'],
-      ['GET', '/api/users'], // listar usuários não é o perfil da própria pessoa
+      ['GET', '/api/users'], // listar usuários não é a abertura `/api/users/me`
       ['DELETE', '/api/users/abc'],
       ['GET', '/api/teammates'],
       ['GET', '/api/familia-que-nao-existe'], // família fora da tabela nasce fechada
@@ -69,7 +72,7 @@ describe('tenantMemberGate', () => {
     });
   });
 
-  describe('funcionário em rota aberta', () => {
+  describe('funcionário em rota aberta (o gate deixa passar; a existência da rota não é testada aqui)', () => {
     it.each([
       ['GET', '/api/auth/me'],
       ['POST', '/api/auth/logout'],
@@ -77,7 +80,7 @@ describe('tenantMemberGate', () => {
       ['PUT', '/api/users/me'],
       ['PATCH', '/api/users/me/preferences'],
       ['GET', '/api/tenant/me'],
-    ])('%s %s → alcança o handler', async (method, path) => {
+    ])('%s %s → passa pelo gate', async (method, path) => {
       const res = await asMember(request(app)[method.toLowerCase() as 'get'](path));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ reached: true });
