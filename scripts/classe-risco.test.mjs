@@ -62,6 +62,22 @@ test('scripts/lacunas* é vermelho com revisor: despacho e posse da caixa (dono,
   assert.equal(classificar({ arquivos: ['docs/plano/gates/H1.md'] }).revisor, false);
 });
 
+test('plugin de regra do DynamicTable é vermelho com revisor: a venda muda o que a ponte posta no razão (L-20261217-223428-6b29)', () => {
+  // os cinco arquivos do #1680 e o teste do plugin: o PR saiu verde sem estas linhas
+  for (const f of ['server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts',
+    'server/src/features/dynamicTables/rules/plugins/sales/discountGuard.ts',
+    'server/src/features/dynamicTables/rules/plugins/sales/shared.ts',
+    'server/src/features/dynamicTables/rules/plugins/sales/__tests__/saleStatusGuard.test.ts',
+    'server/src/features/dynamicTables/rules/plugins/__tests__/GoalsPlugin.test.ts']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.match(r.motivos[0], /plugin de regra do DynamicTable/, f);
+  }
+  // vizinho do motor que não é plugin segue como estava
+  assert.equal(classificar({ arquivos: ['server/src/features/dynamicTables/rules/RuleTypes.ts'] }).classe, 'verde');
+});
+
 test('vizinho não fiscal continua verde: controller, rota, lib e serviço FE de CRM', () => {
   const r = classificar({ arquivos: ['server/src/controllers/crmController.ts', 'server/src/routes/crm.ts',
     'server/src/lib/logger.ts', 'my-app/lib/services/crm.service.ts', 'server/src/routes/docs/accounting.sped.paths.ts'] });
