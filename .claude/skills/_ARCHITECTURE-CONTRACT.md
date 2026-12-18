@@ -2,7 +2,7 @@
 
 > **Fonte única das regras cross-cutting.** Toda skill de geração/orquestração deste conjunto referencia este arquivo. Ele encoda o que vale para **qualquer** código gerado, independentemente da camada. Cada skill adiciona, por cima, o checklist específico da sua camada — nunca repete estas regras (evita drift, como o `zinc` que divergiu do `neutral`).
 >
-> **Como usar (implementador/skill):** antes de gerar qualquer arquivo, leia este contrato e o bloco da(s) camada(s) que vai tocar. Ao final, todo item aplicável aqui é um gate — se algo deste contrato não foi cumprido, o trabalho não está pronto. O `luminaris-reviewer` valida contra exatamente estas regras.
+> **Como usar (implementador/skill):** antes de gerar qualquer arquivo, leia este contrato e o bloco da(s) camada(s) que vai tocar. Ao final, todo item aplicável aqui é um gate — se algo deste contrato não foi cumprido, o trabalho não está pronto. O `revisor-independente` valida contra estas regras.
 >
 > Documentos irmãos: `docs/claude-skills/GENERATION_CONTRACTS.md` (scaffolding de arquivos por camada — nomes/paths) e `.claude/skills/frontend-design-system/SKILL.md` (linguagem visual detalhada). Este contrato é o **bar de qualidade**; aqueles são o **como/onde**.
 

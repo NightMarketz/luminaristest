@@ -57,10 +57,10 @@ O formato abaixo tem três propriedades que um prompt não teria, e cada uma res
 | ID | Gate | Rastreio a atualizar |
 |---|---|---|
 | **H1** | Sign-off no PVA — ECD → Apuração → ECF (nessa ordem: a ECD de-risca a família) | `docs/plano/gates/H1.md` (Bloco A, item 3; ex-master map §5.1) |
-| **H2** | Browser sign-off final — carimbo humano, upload de extrato **por clique** (OFX/CNAB), recibos PDF | §5.1 Bloco A, item 4 (+ §5.2 se achar bug) |
-| **M2** | 1º deploy real + Chromium smoke-launch-gate | §5.1 Bloco A, item 5 |
-| **X1** | NF-e 4.00 real anonimizada como fixture | §3 e fila item 11 — destrava o merge P1 |
-| **X2** | Import do arquivo oficial RFB "PJ em Geral" | §5.1 Bloco A, item 6 |
+| **H2** | Browser sign-off final — carimbo humano, upload de extrato **por clique** (OFX/CNAB), recibos PDF | `docs/plano/gates/H2.md` (bug achado vai à caixa de lacunas) |
+| **M2** | 1º deploy real + Chromium smoke-launch-gate | `docs/plano/gates/M2.md` |
+| **X1** | NF-e 4.00 real anonimizada como fixture | `docs/plano/gates/E9.md` |
+| **X2** | Import do arquivo oficial RFB "PJ em Geral" | `docs/plano/gates/X2.md` |
 
 ---
 
@@ -104,7 +104,7 @@ nº de recibo) — nunca uma frase descrevendo que deu certo.
 
 ## Notas de operação neste repo
 
-**Onde os runbooks preenchidos vivem:** `docs/accounting/` — ao lado dos `SMOKE-MIGRATION-GATE-*.md`,
+**Onde os runbooks preenchidos vivem:** os operacionais em `docs/runbooks/`; os de gate em `docs/accounting/`, ao lado dos `SMOKE-MIGRATION-GATE-*.md`,
 que são o precedente do gênero (13 relatórios de execução com evidência colada, antes de virarem script).
 
 **O que conta como evidência, por gate:**

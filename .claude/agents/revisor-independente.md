@@ -64,10 +64,10 @@ Código fiscal ou contábil nunca entra na `main` "com ressalva para não usar e
 Decisão com grau `assumido`, sem a frase do dono em `docs/plano/decisoes/` ou em `dono-*.md`, dá **FAIL**
 com o motivo "decisão sem registro".
 
-## Lote, fatia e passada integrada (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2)
+## Fatia e passada integrada (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2)
 
-- **Lote:** até 4 PRs pequenos da mesma área; um veredito e um bloco por PR.
-- **Fatia:** `fatia: <sha-a>..<sha-b>` (até 4 commits de item); revise e dê veredito só dela; quem soma as fatias é o turno da noite.
+- **Um PR por revisor:** sem lote de PRs (`D-2026-12-18-LEITURA-BARATA`).
+- **Fatia:** `fatia: <sha-a>..<sha-b>` (até 4 commits de item); revise e dê veredito só dela; quem soma as fatias é a rotina de revisão.
 - **Passada integrada:** o PR inteiro depois das fatias; só o que cruza fatias (contrato entre camadas, migração,
   atomicidade, o que o BRIEF pede no conjunto). Não repita achado de fatia.
 

@@ -40,7 +40,7 @@ citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
   Re-fetch `origin/main` antes de citar — a fila muda, e já houve near-miss de planejar sobre `main` stale.
 - **Insumos:** a seção "Docs" da nota (ADR, BRIEFs irmãos em `docs/accounting/`) e o código que o item toca.
 - **Nós vizinhos:** `depende_de` e "Desbloqueia" da nota dão os vizinhos de plano; para os de código, use o
-  codebase-memory para localizar (`search_graph`, `trace_path`) e **confirme lendo o arquivo** — CBM-001:
+  codebase-memory para localizar (`cbm_compact.py busca|impacto|afetados`) e **confirme lendo o arquivo** — CBM-001:
   nenhuma conclusão comportamental se sustenta só no grafo.
 - **Ambiguidade já registrada:** se o nó aparece em `docs/plano/DUVIDAS-INVENTARIO.md` ou numa divergência
   §18.4 de `docs/plano/destino/18-caminho.md`, o ponto é do dono → entra no BRIEF como fork PENDENTE,
@@ -87,16 +87,17 @@ Decisão é do dono, fora desta sessão.
    edita spec existente de outro item. Saída é um documento novo, nada
    mais. Única exceção: completar a seção `Critérios de aceite (DoR)` no BRIEF do próprio item
    (tabela de roteamento acima).
-2. Moratória: planejar item já autorizado é permitido; abrir rodada de
-   descoberta não. Se o planejamento revelar que falta informação que
+2. Escopo de descoberta: planejar item já autorizado é permitido; abrir
+   rodada de descoberta não. Se o planejamento revelar que falta informação que
    exigiria varrer o repo além dos insumos listados, registre como
    "Insumo ausente" no BRIEF e pause esse trecho — não saia varrendo.
 3. Regra de domínio: comportamento que dependa de regra contábil,
    fiscal ou legal só entra no checklist com artefato de origem citado.
    Sem artefato, entra na seção "Pendente de validação externa" do
    BRIEF — nunca no checklist como se fosse decidido.
-4. Qualquer decisão não coberta por este documento deve ser registrada
-   e a execução pausada nesse ponto. Em planejamento, a forma correta
+4. Fork de produto, lei, arquitetura ou irreversível não coberto por este
+   documento deve ser registrado e a execução pausada nesse ponto; escolha
+   de rotina você faz e declara em "Escolhas tomadas". Em planejamento, a forma correta
    de pausar é registrar o fork com recomendação — não escolher.
 5. Não dimensione além do item autorizado: se durante o planejamento
    aparecer frente adjacente que "valeria a pena", registre em "Achados
@@ -135,7 +136,7 @@ Decisão é do dono, fora desta sessão.
    **dependências de merge** (mesmo vazias).
    - **Fases:** quais itens se testam juntos e em que PR, e o que a
      revisão deve conseguir provar em cada uma
-     (`.claude/agents/planejador.md`, `D-2026-11-25-BRANCH-LONGA-E-TURNOS`
+     (`.claude/agents/planejador.md`, `D-2026-12-11-FILA-E-FICHA-DE-PR`
      §2). Cada fase diz onde a sessão que a implementa fecha com handoff
      (`CLAUDE.md` §Higiene de contexto).
    - **Dependências de merge:** uma linha por dependência,

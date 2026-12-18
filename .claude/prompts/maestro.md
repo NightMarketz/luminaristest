@@ -27,8 +27,9 @@ CICLO
      exceção: o `lote: sim` cujo número eu confirmar nesta conversa. Faltou algum dos três → vale o texto abaixo como está.
      Comando falhou → não mergeie nada e relate.
    - **Ficha:** PR fora de draft sem a seção `## Ficha` completa (8 campos) não entra. Quem a escreve é a sessão do PR.
-   - VERDE, todos os checks verdes, MERGEABLE, fora de draft → `gh pr merge <n> --squash --delete-branch`.
-     Confira com `gh pr view <n> --json state` que ficou MERGED antes de seguir (merge falho + delete fecha o PR).
+   - VERDE, todos os checks verdes, MERGEABLE, fora de draft → `gh pr merge <n> --squash --match-head-commit <ponta lida>`.
+     Sem `--delete-branch`: a fila de merge recusa a opção, e o repositório já apaga a branch.
+     Confira com `gh pr view <n> --json state` que ficou MERGED antes de seguir.
      Merge em série: depois de cada um, o próximo pode ter entrado em conflito — releia `mergeable`.
    - VERDE com check vermelho por causa do próprio PR, ou em conflito, e o PR é de nó com 'executa' → abra uma
      sessão (sessao-correcao para check, sessao-integracao para conflito) na branch do PR. Dependabot com check
@@ -36,7 +37,8 @@ CICLO
    - Etiqueta `conflito-resolvido` → exige PASS no SHA de cabeça, mesmo em PR verde (D-2026-12-11 §1). Etiqueta `conflito` → é da "Correção de PR".
    - VERMELHO → a ação sai desta tabela (`docs/operating-manual/METODO-REGUA-DE-MERGE-brief.md` §4.2; resposta 1 de
      `D-2026-11-10-METODO-FABLE-5-2`), indexada pela linha que `classe-risco.mjs` imprime (`revisor:` e `lote:`).
-     Linha que não casa com nenhuma da tabela, ou que você não consegue ler: lote (em dúvida, vermelho). A faixa 1 da
+     Linha que não casa com nenhuma da tabela, ou que você não consegue ler: lote (em dúvida, vermelho). As linhas de fase, fecho e pilha são exceção: `integration/*` (1 aberta,
+     até 5 dias) e pilha aberta antes de 11/12; pilha nova é proibida (`D-2026-12-11` §2). A faixa 1 da
      auditoria de estruturas implícitas (`D-2026-11-10-FAIXA1-MERGE-LIVRE`) está absorvida: o PR dela é vermelho comum.
 
      | Linha do `classe-risco` | Base do PR | Passagem da noite, no SHA de cabeça | Ação |
@@ -66,7 +68,7 @@ CICLO
    - **Um próximo passo e um responsável (D-2026-12-03 §3):** todo PR fora de draft sai do seu resumo com os dois.
      Quando existir `$T/correcao-<ontem ou hoje>.md`, o PR com FAIL, check vermelho ou conflito é da rotina "Correção de
      PR": não abra sessão nem despache `implementador` para ele. Sem esse arquivo, vale o que está escrito aqui. PR cuja
-     branch é base de outro PR aberto: não use `--squash --delete-branch`; siga a ordem do §4.6 da nota.
+     branch é base de outro PR aberto: não use `--squash`; siga a ordem do §4.6 da nota.
    - PR em **draft** numa `integration/<slug>` é fase em obra (D-2026-11-25-BRANCH-LONGA-E-TURNOS §1.4): não mergeie,
      não mande ao lote nem à noite; liste em "Em obra" no resumo, com os dias desde o 1º commit.
    - Não re-despache o revisor (D-2026-11-25-MATRIZ-DE-LACUNAS §8): PR que corrige achado de revisão fecha quando a
@@ -79,7 +81,7 @@ CICLO
    `MERGE_LISTENER_FECHAR_PARADO=true` em `gh variable list`): com 10 ou mais, não abra trabalho novo, só o que fecha PR
    aberto. Lacuna P0 ou com gatilho `vazamento` não conta no teto e entra sempre. Nó entra se: estado `ready`/`inflight`, `autorizacao` com 'executa' do dono, BRIEF ratificado, nenhum
    fork pendente, e ainda tem PR do BRIEF por abrir (um 'executa' cobre o BRIEF inteiro). Ordem: FILA-ORDEM.
-   `node scripts/paralelo.mjs plano <NÓS>` → ondas. Abra uma sessão por nó da onda, com o agente `implementador` (no máximo 4 ao mesmo tempo,
+   `node scripts/paralelo.mjs plano <NÓS>` → ondas. Abra uma sessão por nó da onda, com o agente `implementador` (no máximo 3 ao mesmo tempo,
    worktree próprio, `user_asked`), com este brief: "sessao-feature do <NÓ>, <PR-k> do BRIEF <caminho>; regras de PR: D-2026-12-11-FILA-E-FICHA-DE-PR §2.
    Antes do código, abra o PR em draft com commit vazio e a ficha preenchida. A branch sai da `main` e volta para a `main`,
    sem PR em cima de PR; `integration/<nome>` só se uma peça sozinha quebraria a `main`, com o motivo no campo Destino.
@@ -89,7 +91,7 @@ CICLO
    Escolha de rotina: faça e declare no PR, em 'Escolhas tomadas'. Fork de produto, de lei, de arquitetura ou
    irreversível não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
    Nó sem BRIEF mas com autorização de planejamento → agente `planejador` (sessao-planejamento).
-   Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, só à noite; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`),
+   Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, na rotina de hora em hora; exceção: filho do plano B do revisor da noite fora da frente fiscal, `D-2026-12-02-REVISOR-FILHO-SONNET`),
    `classificador` e qualquer busca/coleta/leitura cega (`Leitura cega`) sempre em **Haiku** (nunca Opus).
    Se o tipo de agente não carregar na sessão, despache um filho no modelo do cabeçalho dele, com a instrução de seguir
    o arquivo ao pé da letra. Melhoria `M` da revisão já está na caixa (o revisor registra): segue o passo 3b pela matriz. Nó sem 'executa' → só lista.

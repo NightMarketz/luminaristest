@@ -207,8 +207,8 @@ consequência mecânica da mudança, e o CI cobra:
 Se a spec não listar o gate que a mudança aciona, isso é **lacuna de spec** (regra 2) — não improvise
 nem ignore.
 
-**Review independente não é opcional:** PASS emitido pela mesma sequência que implementou é rejeitado;
-delegue a agente isolado.
+**Quem implementou não emite o PASS.** A revisão é da rotina de revisão, quando `node scripts/classe-risco.mjs pr <n>`
+diz `revisor: obrigatório`; esta sessão não a despacha.
 
 **Fold do vault no próprio PR.** A única edição permitida em `docs/plano/` é o fold do nó desta feature:
 `node scripts/plano-vault.mjs fold <NÓ> --pr <n> [--estado <e>]` antes do push (`docs/plano/README.md`

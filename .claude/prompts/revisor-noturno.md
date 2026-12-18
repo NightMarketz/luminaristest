@@ -62,8 +62,7 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
      item (`git log --oneline <base>..<head>`), uma fatia por despacho. Depois das fatias, uma PASSADA INTEGRADA sobre o
      diff inteiro, pedindo só o que cruza fatias: contrato entre camadas, migração, atomicidade e o que o BRIEF pede
      no conjunto. Veredito do PR = FAIL se qualquer fatia ou a passada der FAIL.
-   - PRs pequenos do regime antigo: lotes de até 4 PRs da mesma área (mesma integração, mesmo nó ou mesma pilha), um
-     revisor por lote, veredito por PR (D-2026-11-11-EXPERIMENTO-LOTE-DE-REVISAO §4). PR que passou não volta no lote seguinte.
+   - Um revisor novo por PR, sem lote de PRs: contexto novo a cada um (D-2026-12-18-LEITURA-BARATA).
    - Rodada 2: só o diff novo e as linhas dos achados anteriores (formulário do agente).
    Achado `P` (pré-existente) o revisor põe na caixa com os 6 eixos; confira o id no relatório dele.
 

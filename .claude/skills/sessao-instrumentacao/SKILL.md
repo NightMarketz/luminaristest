@@ -196,7 +196,7 @@ completa é a do CI.
 Integração sempre com `--runInBand`: sem ele, as suítes colidem no mesmo SQLite. Antes de reportar regressão, **isole a suíte**.
 
 **Worktree novo não tem ambiente.** Se a sessão roda em worktree isolado (default do projeto), o passo 1
-falha por motivo espúrio sem: `npm ci` (o `node_modules` não é herdado e o client Prisma junctionado do
+falha por motivo espúrio sem: `node scripts/worktree-deps.mjs`, nunca `npm ci` (o `node_modules` não é herdado e o client Prisma junctionado do
 main é stale) e um `.env` com `OPENAI_API_KEY=ci-dummy-openai-key` (integração devolve 500 sem ele).
 
 **Ruído pré-existente conhecido:** há flake de saída do jest catalogado como ambiente, não diff. É

@@ -1,6 +1,6 @@
 ---
 name: implementador
-description: "Implementa uma fase de BRIEF ratificado na branch longa, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS) ou pela rotina Correção de PR (D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Substitui o agente executor, aposentado em 10/11."
+description: "Implementa uma entrega de BRIEF ratificado, em PR que sai da main e volta para ela, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS) ou pela rotina Correção de PR (D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Substitui o agente executor, aposentado em 10/11."
 model: sonnet
 ---
 

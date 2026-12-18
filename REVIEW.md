@@ -10,7 +10,7 @@ de saída ficam no agente; aqui fica o conteúdo da revisão.
 ## O CI já pega — não reporte
 
 `tsc`, lint (inclui `no-console` e `catch` silencioso no server), `check:arch` (L1–L6, B1/B7, C1, F1, X1–X3, D1, I6;
-U1–U7 no my-app), zinc-guard, `skill-audit run` (inclui o wiring de REV-006: rota, KPI, preset, i18n en↔pt) e as
+U1–U11 no my-app), zinc-guard, `skill-audit run` (inclui o wiring de REV-006: rota, KPI, preset, i18n en↔pt) e as
 suítes (snapshot de DTO, path-count do openapi). Reporte só o resultado do check no SHA. Reporte o que eles não veem:
 lógica, atomicidade, requisito da spec, segurança.
 

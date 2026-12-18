@@ -192,7 +192,7 @@ Regressao-de: #1234
 `Lacuna: <id>` leva o id da caixa (ou da linha do GAP-MAP); um por lacuna. `Regressao-de: #<PR>` só entra quando você
 CONFERIU que o defeito foi introduzido por aquele PR (`git log -S` ou `git blame` na linha, e o PR do commit que a
 trouxe); sobreposição de arquivo não conta. Sem a ligação conferida, omita: nunca estime. Nenhum hook, check de CI ou
-revisor recusa commit ou PR por falta de trailer (regra ⛔ do `CLAUDE.md`): é medida do painel, não barreira.
+revisor recusa commit ou PR por falta de trailer (gate novo entra como nó do plano, `D-2026-12-02-MORATORIA-REVOGADA`): é medida do painel, não barreira.
 
 **Modelo e subida** (dono, 2026-12-02 — ver "Ratificações do próprio template"). Correção com teste-guarda roda em
 Sonnet 5.5. Sobe para Opus 5.5 uma vez, e só por falha objetiva: (1) o teste-guarda continua vermelho com o fix
