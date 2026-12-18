@@ -2,8 +2,9 @@
  * Devolução de venda PAGA (dono, chat, 17/12/2026: "Permitir devolver"; lacuna L-20261217-201606-cfda). Venda Finalized
  * e Paid pode ir a Returned; o valor fica credor em 1.1.2.01 (crédito do cliente) até o reembolso, como no D2-Q5/D2-Q5a.
  * Cancelar venda paga segue recusado. O reembolso em si e a devolução de pacote ficam fora.
- * Laudo r1 do #1680: venda com pacote (A1), consumo com saldo de pacote (P2) e cartão ainda não recebido no Simples pelo
- * caixa (A2) seguem barrados com mensagem clara; o reconcile e o backfill cobrem a venda Returned+Paid (M1).
+ * Laudo r1 do #1680: venda com pacote (A1) e consumo com saldo de pacote (P2) seguem barrados com mensagem clara; o
+ * reconcile e o backfill cobrem a venda Returned+Paid (M1). A2 (dono, 17/12/2026, "Anular o recebimento"): cartão
+ * devolvido antes do crédito da adquirente tem o recebimento anulado e fica fora da base do Simples pelo caixa.
  *
  * Tudo pelas rotas do navegador: PUT da venda, POST /api/sales/pay, /return e /cancel.
  * Roda um arquivo por vez: `npx jest <este caminho> --selectProjects integration --runInBand`.
@@ -17,7 +18,7 @@ import { resolveAccountingScopeInternal } from '@/features/accounting/models/res
 import { AccountingSyncService } from '@/features/accounting/services/AccountingSyncService';
 import { ReceitaFiscalRecebimentoService } from '@/features/accounting/services/ReceitaFiscalRecebimentoService';
 import { backfillRecebimentos } from '@/features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
-import { MSG_DEVOLUCAO_NAO_RECEBIDA, MSG_DEVOLUCAO_PACOTE, MSG_DEVOLUCAO_SALDO_PACOTE } from '@/features/accounting/services/bridges/SaleReturnGuard';
+import { MSG_DEVOLUCAO_PACOTE, MSG_DEVOLUCAO_SALDO_PACOTE } from '@/features/accounting/services/bridges/SaleReturnGuard';
 
 const app = makeApp();
 let user: { id: string; username: string };
@@ -83,6 +84,8 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     }
     customerId = (await row('customers', { name: 'Ana', email: 'ana@test.local' })).id;
     serviceId = (await row('services', { name: 'Escova', price: 15 })).id;
+    // A2 calcula a apuração do Simples: o serviço precisa de cTribNac (anexo), senão a atividade fica sem anexo.
+    await prisma.serviceFiscalProfile.create({ data: { userId: user.id, unitId, serviceRef: serviceId, cTribNac: '060101' } });
     packageId = (await row('packages', { name: '1 escova', price: 15 })).id;
   }, 120000);
   afterAll(async () => { await prisma.$disconnect(); });
@@ -167,9 +170,20 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     expect(r.aReceber).toBe(-1500);
   }, 60000);
 
-  describe('A2: Simples pelo caixa, cartão ainda não recebido', () => {
+  describe('A2: Simples pelo caixa, devolução antes do crédito da adquirente anula o recebimento', () => {
+    const scope = () => resolveAccountingScopeInternal({ userId: user.id }, unitId);
+    const recebimentos = (id: string) => prisma.receitaFiscalRecebimento.findMany({ where: { saleId: id } });
+    /** Recebido líquido do PA na base caixa (`baseCaixa.recebidoPaCents` do calcular). */
+    const base = async (ym: string): Promise<number> => {
+      const r = await request(app).post(`/api/accounting/simples/apuracoes/${ym}/calcular`).set(authHeader(user)).send({ unitId });
+      expect({ status: r.status, body: r.status === 200 ? 'ok' : r.body }).toEqual({ status: 200, body: 'ok' });
+      return r.body.data.baseCaixa.recebidoPaCents;
+    };
+    const bases = async () => ({ nov: await base('2026-11'), dez: await base('2026-12') });
+
     beforeAll(async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-17T15:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance'] });
+      // nov/2026: o D+30 cai em dez, ainda no ano do perfil CAIXA (o caixa vale até 31/12/2026)
+      jest.useFakeTimers({ now: new Date('2026-11-17T15:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance'] });
       const perfil = await request(app)
         .put('/api/accounting/company-fiscal-profile/2026')
         .set(authHeader(user))
@@ -178,19 +192,50 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     });
     afterAll(() => jest.useRealTimers());
 
-    it('crédito D+30 devolvido antes de receber: 400, sem receita sem dedução no PA seguinte', async () => {
+    it('crédito D+30 devolvido antes de liquidar: 200, recebimento ANNULLED e fora da base em nov e em dez', async () => {
       const id = await vendaPaga({ pay: { paymentMethod: 'Credit Card' } });
-      expect(await prisma.receitaFiscalRecebimento.findMany({ where: { saleId: id } })).toMatchObject([{ dia: '2027-01-16', status: 'ACTIVE' }]);
-      await recusa(id, MSG_DEVOLUCAO_NAO_RECEBIDA);
-      // sem a linha (ponte falhou), o dia previsto pelo perfil barra do mesmo jeito
-      await prisma.receitaFiscalRecebimento.deleteMany({ where: { saleId: id } });
-      await recusa(id, MSG_DEVOLUCAO_NAO_RECEBIDA);
+      expect(await recebimentos(id)).toMatchObject([{ dia: '2026-12-17', status: 'ACTIVE' }]);
+      const antes = await bases();
+
+      const ret = await rota('return', id);
+      expect({ status: ret.status, body: ret.status === 200 ? 'ok' : ret.body }).toEqual({ status: 200, body: 'ok' });
+      expect(await recebimentos(id)).toMatchObject([{ dia: '2026-12-17', status: 'ANNULLED', diaEstorno: '2026-11-17' }]);
+      // nov: nada recebido, nada a deduzir; dez: os 1.500 que entrariam no dia 17 saem
+      expect(await bases()).toEqual({ nov: antes.nov, dez: antes.dez - 1500 });
     }, 60000);
 
-    it('Pix no caixa (recebido no dia) segue devolvível: 200', async () => {
-      const id = await vendaPaga();
+    it('devolver de novo não anula de novo, e o reconcile e o backfill não ressuscitam o recebimento', async () => {
+      const id = await vendaPaga({ pay: { paymentMethod: 'Credit Card' } });
       expect((await rota('return', id)).status).toBe(200);
-      expect((await venda(id)).status).toBe('Returned');
+      const anulado = await recebimentos(id);
+      const depois = await bases();
+
+      expect((await rota('return', id)).status).toBe(400);
+      expect(await ApplicationFactory.getInstance().getReceitaFiscalRecebimentoService().anularNaoLiquidado(scope(), id, '2026-11-17')).toBe(0);
+      await runAccountingSyncReconcile();
+      await backfillRecebimentos(scope());
+
+      expect(await recebimentos(id)).toEqual(anulado);
+      expect(anulado).toMatchObject([{ status: 'ANNULLED' }]);
+      expect(await bases()).toEqual(depois);
+    }, 60000);
+
+    it('ponte da anulação falhou: o reconcile anula depois, sem regravar a linha', async () => {
+      const spy = jest.spyOn(ReceitaFiscalRecebimentoService.prototype, 'anularNaoLiquidado').mockRejectedValueOnce(new Error('banco fora'));
+      const id = await vendaPaga({ pay: { paymentMethod: 'Credit Card' } });
+      expect((await rota('return', id)).status).toBe(200);
+      spy.mockRestore();
+      expect(await recebimentos(id)).toMatchObject([{ status: 'ACTIVE' }]);
+      await runAccountingSyncReconcile();
+      expect(await recebimentos(id)).toMatchObject([{ status: 'ANNULLED', diaEstorno: '2026-11-17' }]);
+    }, 60000);
+
+    it('Pix já recebido no dia segue o caminho atual: linha ACTIVE e dedução no mês da devolução', async () => {
+      const id = await vendaPaga();
+      const antes = await bases();
+      expect((await rota('return', id)).status).toBe(200);
+      expect(await recebimentos(id)).toMatchObject([{ dia: '2026-11-17', status: 'ACTIVE', diaEstorno: null }]);
+      expect(await bases()).toEqual({ nov: antes.nov - 1500, dez: antes.dez });
     }, 60000);
   });
 });
