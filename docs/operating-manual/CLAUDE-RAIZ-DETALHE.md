@@ -1,7 +1,7 @@
 # CLAUDE.md raiz — detalhe
 
 > Detalhe das regras resumidas no `CLAUDE.md` raiz. **Em divergência, vale o raiz.** Uma seção por assunto, só a regra
-> vigente. A história fica no git e em `docs/plano/decisoes/`, que é recibo, não regra.
+> vigente. A história das regras de processo fica no git e nas notas de processo de `docs/plano/decisoes/`, que são histórico, não regra; nota de produto e lei continua valendo.
 
 ## Sessões, autorização e caixa de lacunas
 

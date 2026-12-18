@@ -1,7 +1,7 @@
 # Luminaris — Orientação do Agente
 
 Monorepo: `server/` (Express + Prisma, **camadas estritas**; regras em `server/CLAUDE.md`) e `my-app/` (Next.js Pages Router; regras em `my-app/CLAUDE.md`).
-Este raiz traz a regra vigente, escrita por inteiro e uma vez (teto 10 KB); `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md` traz o detalhe. **Em divergência, vale este raiz.** Histórico em `docs/plano/decisoes/` é recibo, não regra: não o leia para saber o que vale. Arquivo citado sem caminho vive em `docs/operating-manual/`; prompt em `.claude/prompts/`, ADR em `docs/adr/`, arquivo `_*.md` em `.claude/skills/`. `legal.py`, `vault-search.mjs`, `cbm_compact.py` e os `*_ptc.py` são ferramentas da máquina, fora do repositório.
+Este raiz traz a regra vigente, escrita por inteiro e uma vez (teto 10 KB); `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md` traz o detalhe. **Em divergência, vale este raiz.** Em `docs/plano/decisoes/`, nota de processo é histórico, não regra (o que vale está aqui e nos roteiros); nota de produto e lei segue valendo e se lê a partir do nó em que se trabalha. Arquivo citado sem caminho vive em `docs/operating-manual/`; prompt em `.claude/prompts/`, ADR em `docs/adr/`, arquivo `_*.md` em `.claude/skills/`. `legal.py`, `vault-search.mjs`, `cbm_compact.py` e os `*_ptc.py` são ferramentas da máquina, fora do repositório.
 
 ## Onde está cada coisa
 - **Plano:** gere `docs/plano/_INDEX.md` (`node scripts/plano-vault.mjs index`; não versionado) → nota do nó → trilho/rejeitada linkada (`docs/plano/README.md`). É o único plano: **não crie plano, roadmap nem lista fora de `docs/plano/`**; trabalho novo = nó em `docs/plano/nos/`. Citação "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.

@@ -2,7 +2,7 @@
 id: "GOV-VERDADE-UNICA"
 tipo: "plataforma"
 dominio: "plataforma"
-titulo: "Verdade única: cada regra de processo escrita por inteiro, uma vez, no arquivo onde é lida; nota de decisão vira histórico"
+titulo: "Verdade única: cada regra de processo escrita por inteiro, uma vez, no arquivo onde é lida; nota de decisão de processo vira histórico"
 estado: "inflight"
 estado_detalhe: "18/12: PR #1699 em revisão (3 commits: regra de hoje no lugar, história fora das regras vivas, notas revogadas marcadas)"
 depende_de: []
@@ -24,7 +24,7 @@ prs: ["#1699"]
 
 ## Contexto
 
-Regra de processo estava espalhada em notas `D-…` com revogações empilhadas. Quem queria saber o que vale abria
+Regra de processo estava espalhada em notas `D-…` com revogações empilhadas. Quem queria saber o que vale de processo abria
 documento revogado. Regra nova no `CLAUDE.md`: regra de processo muda no lugar; nota de decisão só para produto e lei.
 
 ## Fases
