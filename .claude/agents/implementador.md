@@ -29,7 +29,7 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 - O revisor lista as outras ocorrências da mesma classe nos arquivos do diff. Corrija todas, não só a linha citada.
 - Não toque em arquivo fora da localização do achado. O que aparecer fora dela vai à caixa.
 - Se você concluir que o achado está errado, não mude o código para agradar o revisor: escreva
-  `estava errado: <arquivo:linha lido e o comando que mostra>` no relatório. O maestro leva isso ao lote do dono.
+  `estava errado: <arquivo:linha lido e o comando que mostra>` no relatório. O maestro leva isso ao dono.
 - Check vermelho: `sessao-correcao` sobre o teste ou passo que falha. Conflito: `sessao-integracao`, por
   regra pré-decidida ou, sem ela, mantendo as duas intenções pelas fichas dos dois PRs; gerado se recria, não se junta à
   mão; tarefas que pedem coisas opostas param. Despachado pela rotina "Correção de PR", empurre e devolva sem esperar o CI.

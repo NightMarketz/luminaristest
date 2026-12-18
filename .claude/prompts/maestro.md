@@ -27,12 +27,12 @@ CICLO
      robô (`scripts/merge-listener.mjs`): você só classifica e despacha. Onde as linhas abaixo dizem "merge", leia "deixe
      para o robô" e diga no resumo o que falta ao PR (ficha, `espera #n`, status `revisao`, etiqueta `conflito`). O que o
      robô recusa (`lote: sim`, etiqueta `conflito-resolvido` sem status `revisao` verde) é seu, nas condições do raiz
-     (dono, 18/12/2026). Faltou algum dos três → vale o texto abaixo como está.
+     (dono, 18/12/2026). PR com tema o robô não distingue (lacuna L-20261218-205850-6cdc): não o deixe para ele, leve-o à revisão e mergeie você, com PASS. Faltou algum dos três → vale o texto abaixo como está.
      Comando falhou → não mergeie nada e relate.
    - **Ficha:** PR fora de draft sem a seção `## Ficha` completa (8 campos) não entra. Quem a escreve é a sessão do PR.
    - **Ok permanente de merge (dono, 18/12/2026; texto no `CLAUDE.md`, "Quem mergeia"):** sem número por PR, inclusive
      `lote: sim`. Tema = dinheiro, login, acesso ou lei: julgue pelo diff; em dúvida, é tema. #1146, #1581, #1582 e #1440
-     só com ok do dono citando o número.
+     só com ok do dono citando o número. Dependabot não tem Ficha: não entra por este ok, vai ao dono no resumo.
    - VERDE, todos os checks verdes, MERGEABLE, fora de draft, sem tema → `gh pr merge <n> --squash --match-head-commit <ponta lida>`, sem revisão.
      Sem `--delete-branch`: a fila de merge recusa a opção, e o repositório já apaga a branch.
      Confira com `gh pr view <n> --json state` que ficou MERGED antes de seguir.

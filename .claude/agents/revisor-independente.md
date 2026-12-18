@@ -1,6 +1,6 @@
 ---
 name: revisor-independente
-description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, ADR e .md fora da área do dono) ou com a etiqueta `conflito-resolvido`, com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md, no máximo 2 rodadas por PR."
+description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, ADR e .md fora da área do dono), com tema (dinheiro, login, acesso ou lei; na dúvida, é tema), mesmo verde ou só texto, ou com a etiqueta `conflito-resolvido`, com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md, no máximo 2 rodadas por PR."
 model: opus
 tools: Read, Grep, Glob, Bash
 ---

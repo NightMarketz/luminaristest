@@ -24,7 +24,7 @@ PASSOS
    - todos os checks verdes, nenhum pendente ou falho (CI vermelho → devolve ao dono);
    - é um dos quatro (#1146, #1581, #1582, #1440) e o dono o nomeou por número na resposta (canal 1);
    - MERGEABLE, fora de draft, base `main` ou `integration/*` (decisão do dono em 04/12: a resposta do dono aceita base `integration/*`);
-   - se a classe tem `revisor: obrigatório`, o `$T/revisao-*.md` tem PASS para essa mesma ponta. Sem bloco ou FAIL → devolve;
+   - se a classe tem `revisor: obrigatório` ou o PR tem tema (dinheiro, login, acesso ou lei; na dúvida, é tema), o `$T/revisao-*.md` tem PASS para essa mesma ponta. Sem bloco ou FAIL → devolve;
    - o CI é da base atual: veja `gh api repos/{owner}/{repo}/issues/<n>/timeline --paginate --jq '.[] | select(.event=="base_ref_changed" or .event=="automatic_base_change_succeeded") | .created_at'`. Se a base foi trocada e algum check da ponta começou antes da troca mais nova (`gh pr checks <n> --json name,startedAt`), ou você não conseguir comparar: NÃO mergeie; relate "camada aguarda ajuste e CI novo · Correção de PR (de hora em hora)". Isso não é devolução ao dono.
 3. Ordem: a que o texto da fila indicar (por exemplo "depois do #1409"); sem indicação, a base antes da camada, do P0 ao P3 e do número menor ao maior. PR devolvido: além do relatório, acrescente no fim do bloco dele na fila `$T/dono-*.md` uma linha `Devolvido pela rotina do lote em <data>: <motivo>`, sem alterar nem apagar a resposta do dono (a rotina escreve o motivo na fila).
 4. Modo REAL: até 5 por execução. Um por vez. Antes de cada um, veja se há camada em cima: `gh pr list --state open --base <headRefName do PR> --json number,headRefName`.

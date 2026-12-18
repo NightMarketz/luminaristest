@@ -24,7 +24,7 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
 
 1. Estado. `git fetch origin`; `gh pr list --state open --json number,title,isDraft,mergeable,headRefName,baseRefName,headRefOid`.
    Para cada PR fora de draft: `node scripts/classe-risco.mjs pr <n>` e `gh pr checks <n>`.
-   Entra na janela: (`revisor: obrigatório`, que inclui ADR e outros `.md` fora da área do dono, **ou** etiqueta
+   Entra na janela: (`revisor: obrigatório`, que inclui ADR e outros `.md` fora da área do dono, **ou** tema (dinheiro, login, acesso ou lei; na dúvida, é tema; julgue por `gh pr diff <n> --name-only`), mesmo em PR verde ou só texto, **ou** etiqueta
    `conflito-resolvido`, mesmo em PR verde: o robô e a "Merge do verde" só mergeiam esse PR com PASS; o Maestro não a exige fora dos temas de dinheiro, login, acesso e lei, dono 18/12/2026) + todos os checks verdes + sem conflito + base resolvida. O status `revisao` não conta como check. Check ainda rodando →
    espere esse PR para o fim da fila; vermelho ou em conflito → não revise, anote "CI vermelho" ou "em conflito" na
    passagem (é da rotina "Correção de PR"). BASE RESOLVIDA, quando a base é a branch de outro PR aberto: essa base tem PASS
