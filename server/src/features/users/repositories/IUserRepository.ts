@@ -2,6 +2,28 @@ import { Prisma } from 'generated/prisma';
 import { Role } from '../models/User.model';
 
 /**
+ * Vínculo de funcionário lido junto do estado de autenticação (UT-1.2, item 5): forma estrutural, sem importar a feature
+ * `tenantAccess`. Quem calcula o acesso é a pura `accessFromMembership` (chamada pelo `auth.ts`).
+ */
+export interface AuthStateMembership {
+  id: string;
+  tenantUserId: string;
+  status: string;
+  unitIds: unknown;
+  roles: {
+    role: { key: string; tenantUserId: string; capabilities: unknown; tableGrants: unknown; deletedAt: Date | null };
+  }[];
+}
+
+/** Estado lido por requisição pelo `authMiddleware`: versão do token, datas reais e, se houver, o vínculo de funcionário. */
+export interface AuthState {
+  tokenVersion: number;
+  createdAt: Date;
+  updatedAt: Date;
+  membership: AuthStateMembership | null;
+}
+
+/**
  * Interface defining the contract for User data access operations.
  * All methods should handle data access and transformation consistently.
  */
@@ -136,7 +158,7 @@ export interface IUserRepository {
   getTokenVersion(id: string): Promise<number | null>;
 
   /** Token version plus the row's timestamps, for the auth middleware (§3.4 #20); null when the user does not exist. */
-  getAuthState(id: string): Promise<{ tokenVersion: number; createdAt: Date; updatedAt: Date } | null>;
+  getAuthState(id: string): Promise<AuthState | null>;
 
   /** Bumps the token version, invalidating every previously issued JWT. */
   incrementTokenVersion(id: string): Promise<void>;
