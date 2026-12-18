@@ -7,6 +7,13 @@ motivo: string
 inicio: string
 fim: (string | null)
 observacao: (string | null)
+dataFato: (string | null)
+responsavelSobrevivente: (boolean | null)
+estabilidadeAte: (string | null)
+avisos: {
+codigo: ("DURACAO_NAO_CONFERIDA" | "ESTABILIDADE_DA_MATERNIDADE" | "ESTABILIDADE_SEM_DATA" | "TERMINO_NA_ESTABILIDADE")
+detalhe: string
+}[]
 createdAt: string
 updatedAt: string
 }

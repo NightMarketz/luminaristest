@@ -83,6 +83,20 @@ export class ReceitaFiscalRecebimentoService {
   }
 
   /**
+   * #1680 (achado A2): o recebimento da venda ainda não chegou em `hoje`? Linha ACTIVE com dia depois de hoje (cartão
+   * D+N no caixa) ⇒ true. Sem linha gravada (ponte falhou), prevê o dia pelo meio e pelo perfil, como `registrar`.
+   * Recebimento já estornado ⇒ false. Serve à guarda da devolução de venda paga: o BRIEF do caixa não diz onde deduzir
+   * a devolução feita antes do crédito da adquirente, então ela fica barrada até o dono decidir.
+   */
+  async pendenteEm(scope: AccountingScope, saleId: string, meio: string, diaPagamento: string, hoje: string): Promise<boolean> {
+    const linhas = await this.repo.findBySale(scope, saleId);
+    const ativas = linhas.filter((l) => l.status === 'ACTIVE');
+    if (ativas.length > 0) return ativas.some((l) => l.dia > hoje);
+    if (linhas.length > 0 || meio === MEIO_PACOTE) return false;
+    return (await this.diaDoRecebimento(scope, meio, diaPagamento)) > hoje;
+  }
+
+  /**
    * Item 7a (F-CX-2 c + F-CX-2.1 a) — no cartão, o recebimento é `paidAt + N`, com o N do perfil do ano do pagamento.
    * Sem prazo no perfil (perfil por competência ou ausente), N = 0: a receita desse ano é tributada pela competência.
    */

@@ -1,6 +1,6 @@
 import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../../models/AccountingScope';
-import type { ILalurRepository } from '../../../repositories/ILalurRepository';
+import type { ILalurRepository } from '../repositories/ILalurRepository';
 import type { TaxBookAccountLookup, TaxBookAccountRef } from '../../../ports/TaxBookAccountLookup';
 
 /**

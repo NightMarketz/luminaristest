@@ -53,7 +53,7 @@ import type {
   UpdateLalurParteBAccountInput,
   UpdateLalurParteBMovementInput,
 } from '../dtos/LalurDto';
-import type { ILalurRepository, LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../../../repositories/ILalurRepository';
+import type { ILalurRepository, LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../repositories/ILalurRepository';
 import type { IAccountRepository } from '../../../repositories/IAccountRepository';
 import type { ICompanyFiscalProfileRepository } from '../../../repositories/ICompanyFiscalProfileRepository';
 import { formaEfetiva } from '../../../services/CompanyFiscalProfileService';

@@ -19,19 +19,29 @@ const afastamento = {
   inicio: DateOnlySchema,
   fim: DateOnlySchema.nullable(),
   observacao: z.string().trim().min(1).max(500).nullable(),
+  // BE-INCR-DP-PATERNIDADE itens 8 e 11: em que motivo cada um é exigido ou recusado é gate do serviço (o PATCH é parcial).
+  dataFato: DateOnlySchema.nullable(),
+  responsavelSobrevivente: z.boolean().nullable(),
 };
 const fimDepoisDoInicio = (v: { inicio?: string; fim?: string | null }) => !v.inicio || !v.fim || v.fim >= v.inicio;
 
 export const CreateAfastamentoSchema = z
-  .object({ unitId, ...afastamento, fim: DateOnlySchema.optional(), observacao: afastamento.observacao.unwrap().optional() })
+  .object({
+    unitId,
+    ...afastamento,
+    fim: DateOnlySchema.optional(),
+    observacao: afastamento.observacao.unwrap().optional(),
+    dataFato: DateOnlySchema.optional(),
+    responsavelSobrevivente: z.boolean().optional(),
+  })
   .strict()
   .refine(fimDepoisDoInicio, 'fim < inicio');
 export type CreateAfastamentoInput = z.infer<typeof CreateAfastamentoSchema>;
 
-/** `fim: null` reabre o afastamento; `observacao: null` apaga a observação. */
+/** `fim: null` reabre o afastamento (na licença-paternidade conferida, recalcula o fim); `null` nos demais apaga o campo. */
 export const UpdateAfastamentoSchema = z
   .object({ unitId, ...afastamento })
-  .partial({ motivo: true, inicio: true, fim: true, observacao: true })
+  .partial({ motivo: true, inicio: true, fim: true, observacao: true, dataFato: true, responsavelSobrevivente: true })
   .strict()
   .refine(naoVazio, 'nada a alterar')
   .refine(fimDepoisDoInicio, 'fim < inicio');

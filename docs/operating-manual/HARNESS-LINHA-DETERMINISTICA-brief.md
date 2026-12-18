@@ -770,7 +770,7 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
 | **Concorrência** | Trava `wx` por tarefa. Duas rotinas na mesma tarefa: a segunda sai 1 sem gravar. A trava de processo morto é retomada |
 | **Uso errado** | Saída 2, com uma linha de uso |
 | **Quem pode** | `dono_libera` e `dono_cancela` exigem `--frase` não vazia, gravada na trilha com `ator: dono`. **O motor não autentica o dono:** registra a frase e quem chamou. Quem chama é a sessão que leu a resposta na fila |
-| **Contagem** | `attempt` sobe no `despacho`. `rodada_revisao` sobe no `revisao_reprova`. Sessão que morreu sem envelope consome a tentativa quando a posse vence (12 h) |
+| **Contagem** | `attempt` sobe no `despacho`. `rodada_revisao` sobe no `revisao_reprova`. Sessão que morreu sem envelope consome a tentativa quando a posse vence (12 h). **Uma parada, um ok (dono, 2026-12-17):** a lacuna tem duas contagens com o mesmo teto de 3, `attempt` no motor e as sessões na caixa, e cada uma pode estourar sozinha (a reprova com re-despacho gasta sessão sem gastar `attempt`). No limite de qualquer uma, a lacuna vai à caixa do dono e o motor para, juntos e na mesma chamada, com o motivo na trilha. Um `dono_libera` zera as duas |
 | **Recusa × limite impresso** | Todo teto **recusa** (saída 4). Nenhum só imprime aviso |
 | **Efeito colateral** | A chamada à caixa vem antes da gravação do estado. Se a caixa aceitou e a gravação falhou, repetir o evento é seguro desde que o `tomar` repetido pela mesma sessão não seja recusado [?]: conferir na fase B e, se for recusado, tratar "já é meu" como sucesso |
 | **Formato gravado** | JSON com `versao`. A trilha é JSONL que só acrescenta |
@@ -779,11 +779,12 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
 
 | Evento do motor | Chamada à caixa (só para `tipo: lacuna`) |
 |---|---|
-| `despacho` (→ `BUILDING`) | `tomar <id> --ferramenta t3 --rotina <r> --sessao "<s>"` |
+| `despacho` (→ `BUILDING`) | `tomar <id> --ferramenta t3 --rotina <r> --sessao "<s>"`. Se o `tomar` sai 4 (4ª sessão), a caixa já pôs a lacuna em `com-dono`, e o motor vai a `CIRCUIT_BREAKER_TRIPPED` na mesma chamada (linha `teto-caixa`: não gasta `attempt`), grava a recusa dela no `comando` da trilha e anota a fila do dono. A chamada sai 4 do mesmo jeito, e um `despacho` repetido sai 3, nunca "repetido". O `dono_libera` leva a `PLAN_APPROVED` com `attempt` 0 |
 | `saida_lida` com PR aberto | `set <id> --estado em-pr --destino "PR #<n>" --pr <n>` |
 | `limite` (→ `CIRCUIT_BREAKER_TRIPPED`) e `NEEDS_HUMAN` | `set <id> --estado com-dono --destino "<motivo>"` |
 | `ambiguidade` (→ `BLOCKED_AMBIGUITY`) | `set <id> --estado com-dono --destino "fork: <pergunta>"` |
-| sessão terminou sem PR | `soltar <id>` |
+| `dono_libera`, e `spec_entregue` depois de `BLOCKED_AMBIGUITY` | Só se a lacuna está `com-dono` (dono, 2026-12-16). Com PR aberto: `set <id> --estado em-pr --destino "PR #<n>, reaberta pelo dono: <frase>" --pr <n>`, e o próximo `tomar` é correção. Sem PR, ou com ele fechado sem merge: `set <id> --estado aberta --destino "reaberta pelo dono: <frase>" --sem-pr`. A caixa trata essa saída de `com-dono` (para `aberta` ou `em-pr`) como o ok do dono, qualquer que tenha sido a parada, e recomeça a conta de 3 sessões (`tetoBase` = despachos até ali); antes só recomeçava se a parada fosse o teto dela. Com o PR já mergeado (dono, 2026-12-17): correção nova, `set <id> --estado aberta --destino "reaberta pelo dono, correção nova depois do PR #<n> mergeado: <frase>" --sem-pr`. Fechado ou mergeado, o PR sai da tarefa e da lacuna, e a tentativa nova publica outro. O `sincronizar` não resolve a `com-dono` que foi ao dono depois do merge: ela espera a resposta |
+| sessão terminou sem PR | `soltar <id> --ferramenta t3 --rotina <r> --sessao "<s>"`: só solta a posse dessa sessão, e a de outra rotina fica (sai 0, "não solta"). A identidade é a da última linha de `despacho` da trilha; sem ela o motor não solta nada, e a posse vence sozinha em 12 h. O `soltar <id>` sem identidade segue soltando qualquer posse, para o dono ou o maestro, a mão |
 | `assinado` (→ `DONE`) | nenhuma: o `sincronizar` já marca `resolvida` pelo merge |
 | `dono_cancela` | `set <id> --estado descartada --destino "<frase>"` |
 

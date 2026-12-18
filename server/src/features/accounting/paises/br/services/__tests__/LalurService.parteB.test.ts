@@ -19,7 +19,7 @@ import type {
   LalurClosingWithBalances,
   LalurEntryWithRelations,
   LalurMovementWithRelations,
-} from '../../../../repositories/ILalurRepository';
+} from '../../repositories/ILalurRepository';
 import type { FixedAssetParteBRow } from '../IFixedAssetReader';
 
 const scope = resolveAccountingScopeInternal({ userId: 'owner-1' }, 'unit-1');

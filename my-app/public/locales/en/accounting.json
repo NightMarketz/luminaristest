@@ -266,6 +266,7 @@
       "receiveConfirm": "Confirm receipt",
       "receiving": "Saving…",
       "receiveNote": "Will post D Bank / C Customers for the full balance. Partial receipt is not supported.",
+      "receiveNoteWithheld": "Will post D Bank for the net amount and D Withholdings to reconcile for the withheld tax / C Customers for the full balance. Partial receipt is not supported.",
       "cancelTitle": "Cancel receivable",
       "cancelConfirm": "Confirm cancellation",
       "cancelling": "Cancelling…",
@@ -276,6 +277,21 @@
       "undoNote": "The receipt will be reversed and the invoice will return to “Open”."
     },
     "viewCharges": "View receivable charges",
+    "withheldSummary": {
+      "open": "Withheld taxes",
+      "title": "Taxes withheld by customers",
+      "subtitle": "The month the money was received is what counts.",
+      "month": "Month received",
+      "loading": "Loading…",
+      "empty": "No tax withheld in this month.",
+      "error": "Failed to load the withheld taxes.",
+      "count": "Documents: {{total}}",
+      "received": "Received on",
+      "customer": "Customer",
+      "invoice": "Invoice",
+      "document": "Document",
+      "amount": "Withheld"
+    },
     "withholding": {
       "title": "Taxes withheld by the customer",
       "tributo": "Withheld tax",

@@ -19,7 +19,7 @@ import type { Prisma } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { InterestOnEquityWithAlocacoes } from '../repositories/IInterestOnEquityRepository';
-import type { ILalurRepository } from '../repositories/ILalurRepository';
+import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
 import { deletedLalurCodigo } from '../paises/br/services/LalurService';

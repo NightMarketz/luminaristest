@@ -21,7 +21,7 @@ import type { IFiscalProfileRepository } from '../../repositories/IFiscalProfile
 import type { ICompanyFiscalProfileRepository } from '../../repositories/ICompanyFiscalProfileRepository';
 import type { IBankSettlementRepository } from '../../repositories/IBankSettlementRepository';
 import type { IAccountRepository } from '../../repositories/IAccountRepository';
-import type { ILalurRepository } from '../../repositories/ILalurRepository';
+import type { ILalurRepository } from '../../paises/br/repositories/ILalurRepository';
 import type { AuditService } from '../AuditService';
 import { FiscalProfileService } from '../FiscalProfileService';
 import { AccountingScopeSettingsService } from '../AccountingScopeSettingsService';

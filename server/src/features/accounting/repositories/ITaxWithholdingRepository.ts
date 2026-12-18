@@ -44,6 +44,8 @@ export interface ITaxWithholdingReadPort {
   findMadeForReinfDaPj(ownerUserId: string, competencia: string): Promise<WithholdingLineForReinf[]>;
 }
 
+export type TaxWithholdingSofrida = TaxWithholding & { cliente: string; titulo: string | null };
+
 /**
  * Item 13 — único lugar com `prisma.taxWithholding.*`. Tenancy em dois níveis. A linha é imutável salvo `status`
  * (ACTIVE → REVERSED), `entryId` e o re-apontamento do título no acúmulo do DARF < R$ 10 (item 20).
@@ -64,6 +66,8 @@ export interface ITaxWithholdingRepository extends ITaxWithholdingReadPort {
   somaDaCompetencia(scope: AccountingScope, codigoReceita: string, competencia: string, tx: Prisma.TransactionClient, taxPayableId?: string): Promise<bigint>;
   /** As linhas MADE ACTIVE da competência com a contraparte, o título e o perfil vigente (para o mapeador). */
   findMadeWithOrigin(scope: AccountingScope, competencia: string): Promise<TaxWithholdingComOrigem[]>;
+  /** Item 27: as linhas SUFFERED ACTIVE da competência com o nome do cliente e o número do título recebido. */
+  findSufferedByCompetencia(scope: AccountingScope, competencia: string): Promise<TaxWithholdingSofrida[]>;
   /** As linhas MADE ACTIVE que apontam para os títulos (resumo por código). */
   findMadeByTaxPayables(scope: AccountingScope, taxPayableIds: readonly string[]): Promise<TaxWithholding[]>;
   runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;

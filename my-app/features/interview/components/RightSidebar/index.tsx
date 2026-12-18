@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Checkbox } from '@/components/ui';
 import { InterviewApiError, InterviewService } from '@/lib/services/interview.service';
@@ -52,8 +52,12 @@ function RightSidebar({ selectedTable, isVisible, sessionId, onUpdateTable, onSe
     required: false
   });
 
+  // Ajuste de estado durante o render (padrão do React): cada bloco compara com o valor visto antes e só então
+  // atualiza, no mesmo instante que o efeito antigo (sem render extra e sem mutar nada fora do estado).
   // Limpar o formulário de novo campo quando mudar de tabela
-  useEffect(() => {
+  const [seenTable, setSeenTable] = useState(selectedTable);
+  if (seenTable !== selectedTable) {
+    setSeenTable(selectedTable);
     setShowNewFieldForm(false);
     setNewField({
       name: '',
@@ -61,23 +65,26 @@ function RightSidebar({ selectedTable, isVisible, sessionId, onUpdateTable, onSe
       type: 'string',
       required: false
     });
-  }, [selectedTable]);
+  }
 
   // Atualizamos o estado local quando o selectedTable mudar
-  useEffect(() => {
+  // W6 (revisão do #785): só ao trocar de TABELA ou de visibilidade. A sincronização do modo IA atualiza a mesma
+  // tabela no hook e não pode apagar a edição manual ainda não salva da cópia local.
+  const [seenSync, setSeenSync] = useState({ key: selectedTable?.key, isVisible });
+  if (seenSync.key !== selectedTable?.key || seenSync.isVisible !== isVisible) {
+    setSeenSync({ key: selectedTable?.key, isVisible });
     setTableData(selectedTable);
-
-    // W6 (revisão do #785): só ao trocar de TABELA ou de visibilidade. A sincronização do modo IA atualiza a mesma
-    // tabela no hook e não pode apagar a edição manual ainda não salva da cópia local.
-  }, [selectedTable?.key, isVisible]);
+  }
 
   // Limpa mensagem de salvamento, erro e ciência ao mudar de TABELA — não quando o hook devolve a mesma tabela
   // gravada (W6 emenda: o Salvar sobe a tabela do servidor, e isso apagaria o "salvo" na hora).
-  useEffect(() => {
+  const [seenKey, setSeenKey] = useState(selectedTable?.key);
+  if (seenKey !== selectedTable?.key) {
+    setSeenKey(selectedTable?.key);
     setSaveMessage("");
     setSaveError(null);
     setAcknowledged(false);
-  }, [selectedTable?.key]);
+  }
 
   // Toggle de visibilidade de um campo
   const handleToggleFieldVisibility = (index: number) => {

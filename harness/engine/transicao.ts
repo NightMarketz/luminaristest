@@ -100,19 +100,25 @@ const comFrase: Coletor = ({ opcoes }) => ({ fatos: { frase: opcoes.frase } });
 const semFatos: Coletor = () => ({ fatos: {} });
 
 /**
- * Na liberação, o PR fechado sem merge sai da tarefa, para a tentativa nova poder publicar outro. PR aberto fica: o que
- * vem depois é correção sobre ele.
+ * Quando o dono responde, o PR fechado ou já mergeado sai da tarefa, para a tentativa nova poder publicar outro (o
+ * mergeado: dono, 2026-12-17). PR aberto fica: o que vem depois é correção sobre ele.
  */
+const prNaVolta = (ctx: Contexto): Colhido => {
+  const pr = prDe(ctx);
+  return { fatos: { pr }, muda: pr && pr.estado !== 'OPEN' ? { pr: undefined, head_sha: undefined } : undefined };
+};
+
 const donoLibera: Coletor = (ctx) => {
-  const fechado = prDe(ctx)?.estado === 'CLOSED';
-  return { fatos: { frase: ctx.opcoes.frase }, muda: fechado ? { pr: undefined, head_sha: undefined } : undefined };
+  const { fatos, muda } = prNaVolta(ctx);
+  return { fatos: { ...fatos, frase: ctx.opcoes.frase }, muda };
 };
 
 /** Quem não está aqui não mede nada: a guarda que precisa do fato recusa. */
 const COLETORES: Partial<Record<Evento, Coletor>> = {
   spec_entregue: (ctx) => {
     const spec = specDe(ctx);
-    return { fatos: { spec }, muda: { spec_hash: spec?.hash } };
+    const { fatos, muda } = prNaVolta(ctx); // só a tarefa que volta de uma ambiguidade já pode ter PR
+    return { fatos: { ...fatos, spec }, muda: { ...muda, spec_hash: spec?.hash } };
   },
   // O fato do incidente vem do sanitizador (fase H); até lá a guarda recusa.
   incidente_critico: (ctx) => {
@@ -196,6 +202,31 @@ function itemDeParada(ctx: Contexto, aceito: Aceito, codigo?: string): ItemDaFil
 const jaEsta = (t: EstadoTarefa): string => `repetido: ${t.task_id} já está em ${t.estado}; nada gravado`;
 
 /**
+ * Uma parada, um ok (dono, 2026-12-17). O teto de 3 sessões da lacuna é da caixa: quando o `tomar` sai 4, ela já pôs a lacuna
+ * com o dono, e o motor para junto, na mesma chamada, com a recusa dela na trilha e um item na fila. O `dono_libera` zera as
+ * duas contagens. A chamada sai 4 como antes, e ninguém abre sessão.
+ */
+function tomarOuParar(ctx: Contexto, chamada: () => void): void {
+  try {
+    chamada();
+  } catch (e) {
+    if (!(e instanceof ErroDoMotor) || e.codigo !== 4) throw e;
+    const { amb, tarefa, opcoes, limites } = ctx;
+    const veredito = avaliar(tarefa, 'despacho', { limites, tetoDaCaixa: true });
+    if (!veredito.ok) throw new ErroDoMotor(veredito.saida, veredito.motivo);
+    const parada = { ...ctx, opcoes: { ...opcoes, motivo: e.message } };
+    const nova = EstadoTarefa.parse({
+      ...tarefa, estado: veredito.para, attempt: veredito.attempt, rodada_revisao: veredito.rodada_revisao,
+      atualizado_em: amb.agora().toISOString(),
+    });
+    const item = itemDeParada(parada, veredito);
+    if (item) anotarNaFila(amb.turno, item, amb.agora());
+    gravarComTrilha(amb.raiz, nova, linhaDaTrilha(parada, 'transicao', veredito.para));
+    throw e;
+  }
+}
+
+/**
  * `despacho` com a tarefa já em `BUILDING` retoma a mesma tentativa (BRIEF §4.10: repetir tem de ser seguro). Mesma
  * rotina e sessão do despacho que abriu a tentativa: nada novo no motor, mas a lacuna repete o `tomar`, porque a posse
  * pode ter sido solta; a recusa da caixa é a saída do `despacho`. Sessão nova, ou primeira sessão de uma tentativa
@@ -206,7 +237,7 @@ function retomarDespacho(ctx: Contexto): string {
   const { amb, tarefa, opcoes, limites } = ctx;
   const abriu = ultimaLinha(amb.raiz, tarefa.task_id, (l) => l.evento === 'despacho' || (l.tipo === 'transicao' && l.para === 'BUILDING'));
   if (abriu?.evento === 'despacho' && campoDoComando(abriu, 'rotina') === opcoes.rotina && campoDoComando(abriu, 'sessao') === opcoes.sessao) {
-    tomar(ctx);
+    tomarOuParar(ctx, () => tomar(ctx));
     return jaEsta(tarefa);
   }
   if (sessoesHoje(ctx) >= limites.sessoes_dia) {
@@ -214,7 +245,7 @@ function retomarDespacho(ctx: Contexto): string {
   }
   const nova = { ...tarefa, atualizado_em: amb.agora().toISOString() };
   const linha = linhaDaTrilha(ctx, 'acao', tarefa.estado);
-  tomar(ctx);
+  tomarOuParar(ctx, () => tomar(ctx));
   gravarComTrilha(amb.raiz, nova, linha);
   return `${tarefa.task_id}: tentativa ${tarefa.attempt} retomada por outra sessão`;
 }
@@ -252,7 +283,9 @@ async function aplicar(ctx: Contexto): Promise<string> {
   const linha = linhaDaTrilha(ctx, 'transicao', veredito.para, colhido.marca);
   const item = colhido.fila ?? itemDeParada(ctx, veredito, colhido.fatos.codigo);
   // A caixa e a fila vêm antes do estado: se ela recusar, nada é gravado; se a gravação falhar, repetir é seguro.
-  espelharNaCaixa(ctx, veredito.para, colhido, porqueParou(ctx, veredito, colhido.fatos.codigo));
+  const espelhar = () => espelharNaCaixa(ctx, veredito.para, colhido, porqueParou(ctx, veredito, colhido.fatos.codigo));
+  if (evento === 'despacho') tomarOuParar(ctx, espelhar);
+  else espelhar();
   if (item) anotarNaFila(amb.turno, item, amb.agora());
   gravarComTrilha(amb.raiz, nova, linha);
   return `${tarefa.task_id}: ${tarefa.estado} -> ${veredito.para} (tentativa ${veredito.attempt}, rodada ${veredito.rodada_revisao})`;

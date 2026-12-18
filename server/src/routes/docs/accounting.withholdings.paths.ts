@@ -130,7 +130,8 @@
  *       description: >-
  *         One entry per tax title (DARF/GPS/ISS). A title below R$ 10 is added to the next month's title of the same code and
  *         becomes DEFERRED (Lei 9.430 art. 68 § 1º) — competenciasSomadas lists the months in it. Lines without a published
- *         revenue code have no title and come with the CODIGO_RECEITA_DRAFT warning.
+ *         revenue code have no title and come with the CODIGO_RECEITA_DRAFT warning. sofridas = what customers withheld from
+ *         receipts dated in the month, one entry per tax, with each supporting document.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:

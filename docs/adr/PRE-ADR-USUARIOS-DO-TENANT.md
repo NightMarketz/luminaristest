@@ -3,12 +3,12 @@
 - **Data:** 2026-12-12
 - **Status:** **Proposed — forks ratificados** (dono, questionário na sessão de MODULOS-DE-PARCEIROS, 12/12/2026; §4).
   Respostas literais: [`D-2026-12-12-USUARIOS-DO-TENANT`](../plano/decisoes/D-2026-12-12-USUARIOS-DO-TENANT.md).
-  F-UT-6 ratificado fora das opções listadas e F-UT-7 contra a recomendação (§4). Sem código. **O "executa" da UT-1
-  ainda não foi dado**: cada fase pede o seu.
+  F-UT-6 ratificado fora das opções listadas e F-UT-7 contra a recomendação (§4). Sem código. **"executa" de UT-1 a UT-5 e da PR-PERM-NFCE
+  em 17/12/2026**: [`D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA`](../plano/decisoes/D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA.md).
 - **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583, fechado sem merge em 13/12 e dividido em #1591..#1597: o F-MP-24 vive em `docs/accounting/modulos-de-parceiros/00-base.md` (#1592), o E7.6 em `docs/accounting/modulos-de-parceiros/e7.md` (#1597) e a decisão em `D-2026-12-12-MODULOS-DE-PARCEIROS` (#1591)): "tela por função" é controle de acesso, e o E7.6 só abre depois de um nó de usuários de funcionário e
   papéis do tenant. Lacuna de origem `L-20261212-202114-f7b2` (feature, admitida na meta em 12/12 com esse motivo).
   Planejamento despachado pela sessão de planejamento de MODULOS-DE-PARCEIROS. Cobre este PRE-ADR, a nota do nó e o
-  BRIEF (só docs). **Não é "executa".**
+  BRIEF (só docs). O "executa" veio depois: [`D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA`](../plano/decisoes/D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA.md).
 - **Respeita:** `.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§2.1, `ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`,
   `ADR-ARCH-BOUNDARIES.md` (`check:arch`, regra I6), `ADR-MODULE-BOUNDARIES.md` (feature nova com `public/`),
   `ADR-INCR-APPROVAL-maker-checker.md` (SoD dinâmica), `PRE-ADR-ACCOUNTANT-GOVERNANCE.md` (o contador continua no

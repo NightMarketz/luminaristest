@@ -34,6 +34,10 @@ export const DP_ERROR_REASONS = [
   'DP_ESCALA_IRREGULAR',
   // BE-INCR-DP-F2 PR-1 (itens 17 e 78): lançamento ou outra remuneração inválidos; `details.campo` nomeia o campo.
   'DP_LANCAMENTO_INVALIDO',
+  // BE-INCR-DP-PATERNIDADE PR-2 (itens 8, 10 e 11): `details` da duração leva os dias, as datas esperadas e a fonte.
+  'DP_PATERNIDADE_DATA_FATO_OBRIGATORIA',
+  'DP_PATERNIDADE_SOBREVIVENTE_OBRIGATORIO',
+  'DP_PATERNIDADE_DURACAO_INVALIDA',
 ] as const;
 export type DpErrorReason = (typeof DP_ERROR_REASONS)[number];
 

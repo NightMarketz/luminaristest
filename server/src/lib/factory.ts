@@ -32,6 +32,9 @@ import { SavedTableViewRepository } from '../features/savedViews/repositories/Sa
 import { LlmCredentialRepository } from '../features/teammates/repositories/LlmCredentialRepository';
 import { TeammateRepository } from '../features/teammates/repositories/TeammateRepository';
 import { McpServerRepository } from '../features/teammates/repositories/McpServerRepository';
+import { TenantAccessRepository } from '../features/tenantAccess/repositories/TenantAccessRepository';
+import type { ITenantAccessRepository } from '../features/tenantAccess/repositories/ITenantAccessRepository';
+import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenantAccess/public';
 import { InterviewSessionRepository } from '../features/interview/repositories/InterviewSessionRepository';
 import { AccountRepository } from '../features/accounting/repositories/AccountRepository';
 import { JournalEntryRepository } from '../features/accounting/repositories/JournalEntryRepository';
@@ -107,7 +110,7 @@ import { FixedAssetClassRepository } from '../features/accounting/repositories/F
 import { FixedAssetRepository } from '../features/accounting/repositories/FixedAssetRepository';
 import { FiscalDocumentRepository } from '../features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
-import { LalurRepository } from '../features/accounting/repositories/LalurRepository';
+import { LalurRepository } from '../features/accounting/paises/br/repositories/LalurRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
@@ -457,7 +460,7 @@ import type { IFixedAssetClassRepository } from '../features/accounting/reposito
 import type { IFixedAssetRepository } from '../features/accounting/repositories/IFixedAssetRepository';
 import type { IFiscalDocumentRepository } from '../features/accounting/repositories/IFiscalDocumentRepository';
 import type { IFiscalNumberVoidRepository } from '../features/accounting/repositories/IFiscalNumberVoidRepository';
-import type { ILalurRepository } from '../features/accounting/repositories/ILalurRepository';
+import type { ILalurRepository } from '../features/accounting/paises/br/repositories/ILalurRepository';
 import type { IAccountingPolicy } from '../features/accounting/policies/IAccountingPolicy';
 import type { IAccountingScopeResetPolicy } from '../features/accounting/policies/IAccountingScopeResetPolicy';
 import type { IPackageBalanceRepository } from '../features/packages/repositories/IPackageBalanceRepository';
@@ -918,6 +921,7 @@ export class ApplicationFactory {
     llmCredential: ILlmCredentialRepository; // BE-INCR-TEAMMATES PR-1 (item 7)
     teammate: ITeammateRepository; // BE-INCR-TEAMMATES PR-2 (item 10)
     mcpServer: IMcpServerRepository; // BE-INCR-TEAMMATES PR-2 (item 12, só leitura)
+    tenantAccess: ITenantAccessRepository; // USUARIOS-DO-TENANT UT-1.1b (leitura do acesso por papel)
     interviewSession: IInterviewSessionRepository; // W4 (BE-INCR-INTERVIEW-SESSION)
     account: IAccountRepository;
     journalEntry: IJournalEntryRepository;
@@ -1162,6 +1166,9 @@ export class ApplicationFactory {
   /** Porta do BCB (BE-INCR-CRM-REPORT-BUILDER PR-1, item 22) — cliente HTTP externo, não repositório. */
   private readonly ptaxClient: IPtaxClient;
 
+  /** Gerador de sugestão de concessão por tela (USUARIOS-DO-TENANT UT-1.1b): nulo até o E7.6 de MODULOS-DE-PARCEIROS plugar o real. */
+  private readonly screenGrantSource: ScreenGrantSource;
+
   private readonly embedder: UserEmbedder;
 
   private constructor() {
@@ -1171,6 +1178,7 @@ export class ApplicationFactory {
     this.embedder = new UserEmbedder(new InstanceEmbeddingKeyResolver(), { openai: new OpenAIEmbeddingProvider() });
 
     this.ptaxClient = new BcbPtaxClient();
+    this.screenGrantSource = new NullScreenGrantSource();
 
     // Repositories
     this.repositories = {
@@ -1191,6 +1199,7 @@ export class ApplicationFactory {
       llmCredential: new LlmCredentialRepository(),
       teammate: new TeammateRepository(),
       mcpServer: new McpServerRepository(),
+      tenantAccess: new TenantAccessRepository(),
       interviewSession: new InterviewSessionRepository(),
       account: new AccountRepository(),
       journalEntry: new JournalEntryRepository(),
@@ -2962,6 +2971,8 @@ export class ApplicationFactory {
   // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 11, emenda 29/09): módulo neutro features/fx
   public getPtaxRateRepository = (): IPtaxRateRepository => this.repositories.ptaxRate;
   public getPtaxClient = (): IPtaxClient => this.ptaxClient;
+  public getTenantAccessRepository = (): ITenantAccessRepository => this.repositories.tenantAccess; // USUARIOS-DO-TENANT UT-1.1b
+  public getScreenGrantSource = (): ScreenGrantSource => this.screenGrantSource;
   public getPtaxSyncService = (): PtaxSyncService => this.services.ptaxSync;
   public getCrmReportService = (): CrmReportService => this.services.crmReport; // PR-2 (item 11)
   public getPresetSyncService = (): PresetSyncService => this.services.presetSync;
