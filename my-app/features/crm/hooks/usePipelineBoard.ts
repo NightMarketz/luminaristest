@@ -113,10 +113,13 @@ export function usePipelineBoard(config: PipelineBoardConfig): PipelineBoardStat
   const [pendingMeeting, setPendingMeeting] = useState<PendingTransition | null>(null);
   const [schema, setSchema] = useState<ITableSchema | null>(null);
 
-  // Optimistic mirror of the server records (pattern of useKanbanLogic.localTasks).
-  useEffect(() => {
+  // Optimistic mirror of the server records (pattern of useKanbanLogic.localTasks). Espelho feito na
+  // renderização quando `records` muda; `null` no início força a cópia já na montagem, como o efeito antigo.
+  const [seenRecords, setSeenRecords] = useState<CrmRecord[] | null>(null);
+  if (seenRecords !== records) {
+    setSeenRecords(records);
     setLocalRecords(records);
-  }, [records]);
+  }
 
   // Resolve the records' table schema (owner-filter detection + create form).
   useEffect(() => {

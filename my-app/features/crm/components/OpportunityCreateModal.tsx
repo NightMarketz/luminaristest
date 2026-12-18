@@ -91,8 +91,20 @@ export function OpportunityCreateModal({
   }, [isOpen, reloadKey]);
 
   // Reset the form each time the modal (re)opens — prefill name with the lead name
-  // and default the account link when the lead is already converted.
-  useEffect(() => {
+  // and default the account link when the lead is already converted. Feito na renderização
+  // (padrão "ajustar estado durante a renderização"); `seenForm` começa em "fechado" para o
+  // reset rodar já na montagem com o modal aberto, como o efeito antigo.
+  const [seenForm, setSeenForm] = useState<{ isOpen: boolean; leadName?: string; defaultAccountId?: string }>({
+    isOpen: false,
+    leadName: undefined,
+    defaultAccountId: undefined,
+  });
+  if (
+    seenForm.isOpen !== isOpen ||
+    seenForm.leadName !== leadName ||
+    seenForm.defaultAccountId !== defaultAccountId
+  ) {
+    setSeenForm({ isOpen, leadName, defaultAccountId });
     if (isOpen) {
       setName(leadName ?? '');
       setPipelineId('');
@@ -102,7 +114,7 @@ export function OpportunityCreateModal({
       setSubmitting(false);
       setError(null);
     }
-  }, [isOpen, leadName, defaultAccountId]);
+  }
 
   // BRD F-74.1: BR money input ("1.234,56") via the canonical parser; the DTO takes reais.
   const amountValue = parseBrl(amount) / 100;

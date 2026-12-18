@@ -65,8 +65,15 @@ export function LeadConvertModal({ isOpen, onClose, leadId, leadName, onConverte
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- `t` instável (memória t-identity); só reabrir refaz a busca
 
   // Reset the form each time the modal (re)opens — prefill the account name with
-  // the lead name as a sensible default.
-  useEffect(() => {
+  // the lead name as a sensible default. Feito na renderização (padrão "ajustar estado
+  // durante a renderização"): `seenForm` começa em "fechado" para o reset rodar já na
+  // montagem com o modal aberto, como o efeito antigo.
+  const [seenForm, setSeenForm] = useState<{ isOpen: boolean; leadName?: string }>({
+    isOpen: false,
+    leadName: undefined,
+  });
+  if (seenForm.isOpen !== isOpen || seenForm.leadName !== leadName) {
+    setSeenForm({ isOpen, leadName });
     if (isOpen) {
       setAccountName(leadName ?? '');
       setSegment('');
@@ -79,7 +86,7 @@ export function LeadConvertModal({ isOpen, onClose, leadId, leadName, onConverte
       setSubmitting(false);
       setError(null);
     }
-  }, [isOpen, leadName]);
+  }
 
   const isValid = accountName.trim() !== '';
 
