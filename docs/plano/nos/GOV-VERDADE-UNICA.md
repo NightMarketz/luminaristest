@@ -13,7 +13,7 @@ perfil_previsto: "sonnet-medio"
 perfil_evidencia: "só texto: regras vivas e metadado de notas de decisão; nenhum script, teste ou workflow"
 write_set: ["CLAUDE.md", "REVIEW.md", ".claude/prompts/**", ".claude/skills/_OPERATING-GATES.md", ".claude/skills/_PARALLELIZATION-CONTRACT.md", ".claude/skills/sessao-*/SKILL.md", ".claude/skills/consulta-odoo/SKILL.md", ".claude/skills/luminaris-gate-copilot/SKILL.md", ".claude/agents/*.md", "scripts/deploy/README.md", "docs/operating-manual/**", "docs/plano/decisoes/**", "docs/plano/nos/GOV-VERDADE-UNICA.md", ".github/pull_request_template.md"]
 registros: []
-prs: ["#1699"]
+prs: ["#1699", "#1700"]
 ---
 # GOV-VERDADE-UNICA — verdade única das regras de processo
 
