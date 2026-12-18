@@ -48,30 +48,37 @@ function RelationSelector({
     return options.filter(opt => opt.label.toLowerCase().includes(term));
   }, [options, search]);
 
-  const loadRelatedData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const relatedData = await fetchRelatedTableData(targetTable);
-      if (!relatedData) {
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const loadRelatedData = useCallback((): Promise<void> => {
+    return fetchRelatedTableData(targetTable)
+      .then((relatedData) => {
+        if (!relatedData) {
+          setError(tRef.current('common:errorLoading', 'Failed to load data.'));
+          return;
+        }
+        setOptions((filterRecord ? relatedData.filter(filterRecord) : relatedData).map(record => ({
+          value: record.id,
+          label: formatRelatedDisplayValue(record)
+        })));
+      })
+      .catch(() => {
         setError(tRef.current('common:errorLoading', 'Failed to load data.'));
+      })
+      .finally(() => {
         setIsLoading(false);
-        return;
-      }
-      setOptions((filterRecord ? relatedData.filter(filterRecord) : relatedData).map(record => ({
-        value: record.id,
-        label: formatRelatedDisplayValue(record)
-      })));
-    } catch (err) {
-      setError(tRef.current('common:errorLoading', 'Failed to load data.'));
-    } finally {
-      setIsLoading(false);
-    }
+      });
   }, [targetTable, tRef, filterRecord]);
 
+  // Nova carga (alvo ou filtro mudou): volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
+  const [seenLoad, setSeenLoad] = useState({ targetTable, filterRecord });
+  if (seenLoad.targetTable !== targetTable || seenLoad.filterRecord !== filterRecord) {
+    setSeenLoad({ targetTable, filterRecord });
+    setIsLoading(true);
+    setError(null);
+  }
+
   useEffect(() => {
-    loadRelatedData();
+    void loadRelatedData();
   }, [loadRelatedData]);
 
   // Update position when opening

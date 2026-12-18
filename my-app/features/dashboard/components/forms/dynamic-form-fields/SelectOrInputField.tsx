@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import InputField from './InputField';
 import SelectField from './SelectField';
@@ -27,11 +27,14 @@ export default function SelectOrInputField({ name, value, onChange, className, r
     return Boolean(value) && !has;
   });
 
-  useEffect(() => {
-    // Sync mode if external value changes to a non-option
+  // Sync mode if external value changes to a non-option. Só quando `value` ou `options` mudam (ajuste de estado no
+  // render), para o usuário ainda poder voltar ao modo lista com um valor fora das opções.
+  const [seen, setSeen] = useState({ value, options });
+  if (seen.value !== value || seen.options !== options) {
+    setSeen({ value, options });
     const has = normalized.some(o => o.value === value);
     if (value && !has) setSimpleMode(true);
-  }, [value, options]);
+  }
 
   return (
     <div>

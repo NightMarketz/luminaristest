@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DynamicTableService } from '../../lib/services/dynamic-table.service';
 import { IconType } from 'react-icons';
 import {
@@ -58,6 +58,14 @@ const DEFAULT_CATEGORIES: SidebarCategory[] = [
   { key: 'administrative', displayName: 'Administrativo', i18nKey: 'categories.administrative', icon: 'admin', count: 0 },
 ];
 
+const subscribeNever = () => () => {};
+
+function readInitialCollapsed(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.matchMedia?.('(max-width: 767px)').matches) return true;
+  return localStorage.getItem('sidebar_collapsed') === 'true';
+}
+
 /**
  * Uma barra lateral dinâmica para o dashboard que exibe as categorias de tabelas
  * e permite ao usuário filtrar as tabelas visíveis.
@@ -79,30 +87,32 @@ export function DashboardSidebar({
   const [resetOpen, setResetOpen] = useState(false);
   const [resetText, setResetText] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [isCollapsed, setIsCollapsed] = useState(false);
-
-  // Em tela estreita (w-64 = 256 px de 375) a barra nasce recolhida.
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches) setIsCollapsed(true);
-  }, []);
+  // Estado inicial lido uma vez no navegador: tela estreita (w-64 = 256 px de 375) ou preferência salva => recolhida.
+  // `useSyncExternalStore` devolve `false` na hidratação e o valor real depois, sem setState em efeito. Depois do
+  // primeiro clique no botão, vale a escolha do usuário.
+  const initialCollapsedRef = useRef<boolean | null>(null);
+  const initialCollapsed = useSyncExternalStore(
+    subscribeNever,
+    () => {
+      initialCollapsedRef.current ??= readInitialCollapsed();
+      return initialCollapsedRef.current;
+    },
+    () => false,
+  );
+  const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
+  const isCollapsed = userCollapsed ?? initialCollapsed;
 
   // Fallback for props if they are not provided (already using t in parent usually, but safer here)
   const displaySeedingText = seedingText || t('sidebar.seeding', 'Populando...');
   const displaySeedBtnText = seedDataText || t('sidebar.seed_data', 'Popular dados');
 
-  // Load collapse state from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('sidebar_collapsed');
-    if (saved === 'true') setIsCollapsed(true);
-  }, []);
-
   const toggleCollapse = useCallback(() => {
-    setIsCollapsed(prev => {
-      const newState = !prev;
+    setUserCollapsed(prev => {
+      const newState = !(prev ?? initialCollapsed);
       localStorage.setItem('sidebar_collapsed', String(newState));
       return newState;
     });
-  }, []);
+  }, [initialCollapsed]);
 
   useEffect(() => {
     async function fetchSidebarData() {
