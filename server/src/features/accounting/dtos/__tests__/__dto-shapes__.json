@@ -21358,12 +21358,54 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "documentos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "documento": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cliente": {
+                      "type": "string"
+                    },
+                    "titulo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "receivableId": {
+                      "type": "string"
+                    },
+                    "recebimento": {
+                      "type": "string"
+                    },
+                    "amountCents": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "documento",
+                    "cliente",
+                    "titulo",
+                    "receivableId",
+                    "recebimento",
+                    "amountCents"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
               "tributo",
               "totalCents",
-              "linhas"
+              "linhas",
+              "documentos"
             ],
             "additionalProperties": false
           }

@@ -595,7 +595,7 @@ export class WithholdingService {
     return (await this.taxRepo.findMadeWithOrigin(scope, competencia)).map(toWithholdingLineView);
   }
 
-  /** Item 23 — feitas por código (título de imposto), com vencimento, status e as competências somadas (art. 68 § 1º). */
+  /** Item 23 — feitas por código (título de imposto), com vencimento, status e as competências somadas (art. 68 § 1º); item 27 — sofridas. */
   async resumo(scope: AccountingScope, competencia: string): Promise<WithholdingSummary> {
     this.assertRead(scope);
     const linhas = await this.taxRepo.findMadeWithOrigin(scope, competencia);
@@ -627,7 +627,27 @@ export class WithholdingService {
       feitas.push({ codigoReceita: ls[0].codigoReceita, tributos: [...new Set(ls.map((x) => x.tributo))], totalCents: ls.reduce((s, x) => s + x.amountCents, 0n).toString(), vencimento: null, status: 'OPEN', competenciasSomadas: [competencia], taxPayableId: null, linhas: ls.length });
       avisos.push(`CODIGO_RECEITA_DRAFT: ${ls.length} retenção(ões) de ${ls[0].tributo} sem código de receita publicado — sem título de imposto.`);
     }
-    return { competencia, feitas, sofridas: [], avisos };
+    return { competencia, feitas, sofridas: await this.sofridas(scope, competencia), avisos };
+  }
+
+  /** Item 27 — o que os clientes retiveram na competência (mês do recebimento), por tributo, com cada comprovante. */
+  private async sofridas(scope: AccountingScope, competencia: string): Promise<WithholdingSummary['sofridas']> {
+    const porTributo = new Map<string, WithholdingSummary['sofridas'][number]>();
+    for (const l of await this.taxRepo.findSufferedByCompetencia(scope, competencia)) {
+      const s = porTributo.get(l.tributo) ?? { tributo: l.tributo, totalCents: '0', linhas: 0, documentos: [] };
+      s.totalCents = (BigInt(s.totalCents) + l.amountCents).toString();
+      s.linhas += 1;
+      s.documentos.push({
+        documento: l.documentoNumero,
+        cliente: l.cliente,
+        titulo: l.titulo,
+        receivableId: l.titleId,
+        recebimento: l.dataFatoGerador,
+        amountCents: l.amountCents.toString(),
+      });
+      porTributo.set(l.tributo, s);
+    }
+    return [...porTributo.values()].sort((a, b) => a.tributo.localeCompare(b.tributo));
   }
 
   private assertRead(scope: AccountingScope): void {
