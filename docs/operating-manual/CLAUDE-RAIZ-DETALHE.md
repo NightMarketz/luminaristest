@@ -6,9 +6,9 @@
 
 ## Codebase-memory — consulta antes de escrever código
 
-**O codebase-memory é ferramenta disponível, não passo obrigatório** (dono, 2026-11-10,
-`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`): conferir se o canônico já existe também se faz por Grep e
-leitura. Quando usado, ele é o degrau "reuse antes de recriar"
+**Para achar código, comece pelo codebase-memory** (dono, 2026-12-18, `docs/plano/decisoes/D-2026-12-18-LEITURA-BARATA.md`, que troca
+só este ponto da `D-2026-11-10-METODO-FABLE-5-2`): `cbm_compact.py busca|ler|outline|impacto|afetados`. Grep e leitura
+entram quando ele não achar, para texto literal e sempre para confirmar. Sem a ferramenta na máquina, siga por Grep. Ele é o degrau "reuse antes de recriar"
 (Contrato §0) e a Etapa 1 do critério de reuso feitos por evidência, não por chute:
 
 | Pergunta | Ferramenta cbm |
@@ -30,7 +30,8 @@ leitura. Quando usado, ele é o degrau "reuse antes de recriar"
 > `cbm-indegree-underreports-frontend`, composição JSX não é aresta `CALLS`). `manage_adr`/`delete_project` ficam
 > fora do uso do agente; ADR/incidente são editados direto no vault de governança.
 
-Projeto indexado como `C-Users-smurf-Downloads-Luminaris`.
+Projeto indexado como `C-Users-smurf-worktrees-luminaris-main-indice`, padrão do `cbm_compact.py`: uma worktree que segue a
+`origin/main` e é reindexada a cada 30 min. O índice não vê a sua branch: o que você mudou se lê na sua worktree.
 
 ## Minimalismo × padrão de camada
 
@@ -249,9 +250,9 @@ Regra completa + anti-padrões proibidos em `.claude/skills/_ARCHITECTURE-CONTRA
 
 ### Antes de escrever código — reflexo obrigatório
 
-**1. Confira se o canônico já existe antes de criar** — por Grep e leitura; para pergunta estrutural (quem chama,
-o que quebra), o codebase-memory (`search_graph`, `semantic_query`, `trace_path`, `detect_changes`) é ferramenta
-disponível, não passo obrigatório (dono, 2026-11-10). **[CBM-001]: o cbm localiza, não prova** — toda conclusão sobre o que o código *faz* se
+**1. Confira se o canônico já existe antes de criar** — para achar código (onde está, quem chama,
+o que quebra), comece pelo codebase-memory (`cbm_compact.py`; `search_graph`, `semantic_query`, `trace_path`, `detect_changes`);
+Grep quando ele não achar ou para texto literal (dono, 2026-12-18, `D-2026-12-18-LEITURA-BARATA`). **[CBM-001]: o cbm localiza, não prova** — toda conclusão sobre o que o código *faz* se
 confirma lendo o arquivo/teste. Tabela e regra integral em `docs/operating-manual/CLAUDE-RAIZ-DETALHE.md`.
 
 **2. Reuse o canônico** listado no §0 (GenericTable, Modal, StandardPagination, AnalyticsDashboard,
@@ -297,6 +298,13 @@ não vai seguir":
 - Contexto passou de ~180k tokens, ou fechou um nó/PR → feche a etapa, escreva o handoff (feito · pendente · próximo comando exato · arquivos) e peça sessão nova. Não emende outra tarefa nem espere a compactação.
 - Pausa > 60 min com contexto > 150k → retome em sessão nova a partir do handoff.
 - Arquivo grande já lido e não editado → não releia; cite o trecho que está no contexto.
+- **Leitura barata (dono, 2026-12-18, `docs/plano/decisoes/D-2026-12-18-LEITURA-BARATA.md`):**
+  - Cada PR, revisado ou implementado, em contexto novo. Na revisão, a sessão principal guarda só o veredito.
+  - PR se lê pelas funções mudadas: `node C:/Users/smurf/OpenBot/Shared/frota/revisao/ler-mudancas.mjs <worktree>`, ou
+    `git diff -W <merge-base> HEAD -- <arquivo>` sem a ferramenta. O resto do arquivo, só quando a prova pedir.
+  - Subagente em Haiku só acha (onde está, quem chama). Não julga, não dá veredito, não decide.
+  - Nenhum comando devolve mais de ~8 mil caracteres sem filtro (`head`, `grep`, `--jq`, caminho no `git diff`).
+  - Economia não dispensa prova: leia tudo o que o veredito ou a mudança exigir.
 
 ### Recursos da máquina (dono, 2026-11-04 — `docs/plano/decisoes/D-2026-11-04-RECURSOS-LOCAIS.md`)
 - **Worktree nova:** `node scripts/worktree-deps.mjs` (depósito compartilhado por lockfile), não `npm ci`. Remover worktree
