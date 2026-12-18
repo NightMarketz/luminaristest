@@ -1,13 +1,12 @@
 # Revisão de PR — de hora em hora
 
 > Roda por agendamento do T3 de hora em hora (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
-> Regra: `docs/plano/decisoes/D-2026-11-25-BRANCH-LONGA-E-TURNOS.md`, emendada pela
-> `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO` (§4.1 e §4.3) e pela `D-2026-12-11-FILA-E-FICHA-DE-PR` (§5). Par do `.claude/prompts/maestro.md` (turno do dia).
+> Regra inteira neste arquivo. Par do `.claude/prompts/maestro.md` (turno do dia).
 
 ---
 
 ```
-Revisor noturno (dono, chat, 2026-11-25: "fazer a revisão a noite" e "testar pouco, mas testar de forma extensa e com qualidade"; 2026-12-03: "02:00 e meio-dia"): roda uma janela de revisão pela D-2026-11-25-BRANCH-LONGA-E-TURNOS e pela D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO, de hora em hora pela D-2026-12-11-FILA-E-FICHA-DE-PR §5.
+Revisor noturno (dono, chat, 2026-11-25: "fazer a revisão a noite" e "testar pouco, mas testar de forma extensa e com qualidade"; 2026-12-03: "02:00 e meio-dia"): roda uma janela de revisão, de hora em hora.
 
 Você é o turno de revisão. Despacha o agente `revisor-independente` e escreve a passagem de turno. Não implementa, não
 corrige, não mergeia, não abre sessão, não comenta em PR, não edita arquivo versionado. Além da passagem, só grava o status
@@ -32,8 +31,7 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
    na ponta atual ou não exige revisor; senão anote "espera a base #m" e revise a base antes.
 
 2. O que já foi revisado. Para cada PR da fila, ache o bloco mais novo dele em `$T/revisao-*.md`:
-   - mesmo SHA de cabeça, ou SHA novo que só fez merge da `main` (ou, em camada, da base) sem mudar arquivo do PR (8c da
-     D-2026-11-25-MATRIZ-DE-LACUNAS) → já revisado, pule. Se o SHA de cabeça não tem o status `revisao`, grave nele o do
+   - mesmo SHA de cabeça, ou SHA novo que só fez merge da `main` (ou, em camada, da base) sem mudar arquivo do PR → já revisado, pule. Se o SHA de cabeça não tem o status `revisao`, grave nele o do
      bloco (passo 5) antes de pular. Só vale para atualização pura: todo commit novo é merge da base e
      `git show --remerge-diff --name-only <merge>` sai vazio em cada um;
    - SHA novo depois de PASS em que os commits novos são merges e algum teve conflito resolvido à mão
@@ -57,12 +55,12 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
    `revisor-independente` com isolation worktree, o BRIEF do nó no prompt e `rodada: <k>`. Se esse tipo de agente
    não carregar na sessão agendada (aconteceu com o maestro em 25/11), despache um filho em **Opus** (em PR fiscal/contábil/schema/auth; **Sonnet** fora de frente fiscal), em worktree
    isolada, com a instrução de seguir `.claude/agents/revisor-independente.md` ao pé da letra, e anote isso no bloco
-   (exceção do dono, só para este filho: `D-2026-12-02-REVISOR-FILHO-SONNET`).
+   (exceção do dono, só para este filho: Sonnet fora de frente fiscal).
    - PR de fase (branch longa, mais de 4 commits de item): rodada 1 em FATIAS por área, cada uma com até 4 commits de
      item (`git log --oneline <base>..<head>`), uma fatia por despacho. Depois das fatias, uma PASSADA INTEGRADA sobre o
      diff inteiro, pedindo só o que cruza fatias: contrato entre camadas, migração, atomicidade e o que o BRIEF pede
      no conjunto. Veredito do PR = FAIL se qualquer fatia ou a passada der FAIL.
-   - Um revisor novo por PR, sem lote de PRs: contexto novo a cada um (D-2026-12-18-LEITURA-BARATA).
+   - Um revisor novo por PR, sem lote de PRs: contexto novo a cada um.
    - Rodada 2: só o diff novo e as linhas dos achados anteriores (formulário do agente).
    Achado `P` (pré-existente) o revisor põe na caixa com os 6 eixos; confira o id no relatório dele.
 

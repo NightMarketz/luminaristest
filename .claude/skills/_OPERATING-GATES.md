@@ -171,8 +171,7 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
 5. **Exceção sempre permitida:** trabalho que **drena** a fila (rodar um gate, resolver conflito, consertar
    um PR aberto, mergear). Isso é higiene, não frente nova.
 6. Escreva o **estado da fila** no relatório final (artefato — pareia com o gate 5 de OPS-001).
-7. **Rotina que despacha (Maestro, Linha de defeitos): a fila do lote tem número** (dono, 02/12/2026,
-   `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`). A fila do lote são os itens `aprovar-merge` abertos
+7. **Rotina que despacha (Maestro, Linha de defeitos): a fila do lote tem número** (dono, 02/12/2026). A fila do lote são os itens `aprovar-merge` abertos
    na fila do dono (`<git-common-dir>/turno/dono-*.md`). Desde 18/12/2026 (dono) só os PRs #1146, #1581, #1582 e #1440 esperam o número dele; os demais PRs o Maestro mergeia pelo `CLAUDE.md`, e o teto de 5 não dispara mais por PR comum (o prazo de 2 dias continua valendo). Com **mais de 5** itens, **ou** com o mais velho parado há
    **mais de 2 dias**, a rotina entra em modo **só drena**: corrige PR com FAIL ou check vermelho (item 5) e **não abre
    sessão para lacuna `aberta`**. Nesse modo, o relatório da rotina abre com
@@ -185,18 +184,32 @@ Procedimento executável, **antes de abrir qualquer frente nova de código**:
    só drena. Ele conta o que está escrito na fila do dono (cada alvo uma vez, pelo item mais velho; item com
    `RESOLVIDO` sai) e **não consulta o GitHub**: item de PR já mergeado continua contando até alguém marcá-lo
    `RESOLVIDO`. O script imprime, não recusa: o `tomar` não olha o lote.
-8. **Todo PR sai de cada rodada com um próximo passo e um responsável** (dono, 03/12/2026,
-   `docs/plano/decisoes/D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO.md`). Vale para PR aberto e fora de draft: revisão,
-   correção, merge, pergunta ao dono ou espera nomeada. A tabela e a precedência estão na nota (§3) e não se copiam aqui.
+8. **Todo PR sai de cada rodada com um próximo passo e um responsável** (dono, 03/12/2026). Vale para PR aberto e
+   fora de draft: revisão, correção, merge, pergunta ao dono ou espera nomeada. **Vale a primeira linha que casar:**
+
+   | # | Situação do PR | Próximo passo | Responsável |
+   |---|---|---|---|
+   | 0 | O dono escreveu na fila o que fazer (esperar, não mexer, não aprovo) e ainda vale | o que ele escreveu | dono |
+   | 1 | Conflito, check vermelho ou FAIL no SHA de cabeça | correção (Dependabot com check vermelho só é listado; correção parada pergunta ao dono) | "Correção de PR" (listado ou parado: dono) |
+   | 2 | Check rodando | esperar o CI | ninguém |
+   | 3 | Item aberto na fila do dono sobre o PR | a resposta dele | dono |
+   | 4 | A base é a branch de outro PR aberto `#m` e `#m` não entrou | esperar a base `#m` | responsável de `#m` |
+   | 5 | A base não é `main`, `integration/*` nem branch de PR aberto | PR órfão, listado | dono |
+   | 6 | `revisor: obrigatório` sem veredito no SHA de cabeça, ou veredito BLOCKED | revisão na próxima janela (conflito resolvido depois do PASS: só a resolução) | revisor noturno |
+   | 7 | Um dos quatro PRs que esperam número do dono (#1146, #1581, #1582, #1440) | pergunta na fila; respondida, merge | "Merge do verde" cria a pergunta; dono responde; "Merge do lote do dono" mergeia |
+   | 8 | Verde, ou aprovado e a regra do `CLAUDE.md` manda mergear | merge | "Merge do verde" ou Maestro, nos limites de cada um |
+
+   **Base resolvida:** para revisar uma camada, a base já entrou, ou tem PASS na ponta atual, ou não exige revisor;
+   para mergear ou perguntar, a base já entrou e a camada aponta para o destino. O relatório da "Merge do verde" lista
+   todo PR aberto fora de draft como `#n · <passo> · <responsável>`.
    A correção é dreno (item 5) e continua no modo só drena do item 7. Parado há mais de 2 dias entra na lista "consertar
-   ou fechar"; nada é fechado sem o dono, salvo draft com 7 dias sem commit, que o robô fecha mantendo a branch
-   (`D-2026-12-11-FILA-E-FICHA-DE-PR` §6). É regra de rotina: não julga código nem barra merge.
-9. **Arquivo quente aceita 1 PR por vez** por ramo de destino (dono, 09/12/2026,
-   `docs/plano/decisoes/D-2026-12-09-FILA-DE-PR-DOCS.md`). Antes de
+   ou fechar"; nada é fechado sem o dono, salvo draft com 7 dias sem commit, que o robô fecha mantendo a branch.
+   É regra de rotina: não julga código nem barra merge.
+9. **Arquivo quente aceita 1 PR por vez** por ramo de destino (dono, 09/12/2026). Antes de
    abrir PR que toca arquivo quente (`CLAUDE.md`, `GAP-MAP.md`, `maestro.md`, este doc, `VERSAO` de `lacunas.mjs`…),
    rode `node scripts/fila-docs.mjs` (`--base <ramo>` se o destino não for a `main`) e cite a linha:
    `OCUPADO` ou `CHEIO` = não abre fora de draft. TTL 48 h ou 20 commits atrás,
-   pilha proibida desde 11/12 (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2), doc separado de código, `VERSAO` em conflito = max+1. Texto integral e lista em
+   pilha proibida, doc separado de código, `VERSAO` em conflito = max+1. Texto integral e lista em
    `docs/operating-manual/FILA-DE-PR-DOCS.md` (não se copia aqui).
 
 **Evidência própria (n=1, sessão 2026-07-15).** O debate de personas do início da sessão já diagnosticou
@@ -244,7 +257,6 @@ o nível completo seguia com dois PRs. O resto do nível completo fica como est�
 
 Dono, chat, 2026-11-11: o modelo "sempre deixa lacunas, sempre deixa débitos, alguma coisa que ele não tocou", e isso
 "vai acontecer em todos os lugares". Vale para **toda** skill, agente, subagente e sessão deste repo, de qualquer tipo.
-Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
 
 1. **O que é da sua tarefa, você termina.** Caso que o pedido ou a spec cobre, teste que o seu diff exige, erro que o
    seu código introduziu, arquivo que você gerou pela metade, TODO que você escreveu: nada disso é "fora de escopo" nem
@@ -253,13 +265,12 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    continua valendo): `node scripts/lacunas.mjs add --local <arquivo:linha> --classe <defeito|debito|spec|feature|fork|gate>
    --dominio <fiscal|contabil|dados|operacao|produto|engenharia> --gravidade <G1..G5> --exposicao <E1..E4>
    --deteccao <silencioso|ruidoso> --certeza <verificado|inferido|assumido> [--gatilho regressao,norma,vazamento,persistido]
-   --o-que "…" --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]`. **Matriz (dono, 25/11,
-   `D-2026-11-25-MATRIZ-DE-LACUNAS`):** os eixos são obrigatórios; `--gravidade` (dano de ter) vale para `defeito` e
+   --o-que "…" --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]`. **Matriz (dono, 25/11):** os eixos são obrigatórios; `--gravidade` (dano de ter) vale para `defeito` e
    `debito`, `--impacto` (custo de não ter, mesma escala) para spec, feature, fork e gate; com G5 (nit/estilo) basta o
    domínio. A prioridade P0–P3 é derivada, nunca digitada. Meta do dreno: P0 e P1 de qualquer domínio, mais P2 do domínio
    `fiscal`; prazo P0 1 dia, P1 7, P2 30. `classificar <id> --motivo "…" [eixos]` reclassifica. G5 entra na caixa fora
-   da contagem e vai também no texto do PR (`D-2026-11-25-CRITERIO-DE-ENTRADA-DA-CAIXA`, no que a matriz não muda).
-   **Filha fora da meta vai à caixa de expansão** (D-2026-12-01, emenda do §8b da matriz): sessão aberta para lacuna
+   da contagem e vai também no texto do PR.
+   **Filha fora da meta vai à caixa de expansão** (dono, 01/12/2026): sessão aberta para lacuna
    registra toda filha (`--pai`); o `add --pai` não recusa mais a de fora da meta (nem a G5, que segue fora da contagem):
    ela é registrada, o `add` diz que foi para a caixa de expansão e o maestro não a despacha.
    **Worktree sem `scripts/lacunas.mjs`** (cortada antes de 11/11; "Cannot find module"): o mesmo script, com a mesma
@@ -278,7 +289,7 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    cadeia longa (geração > 2, "repensar a abordagem") vão ao dono (`lacunas.mjs triar` faz isso sem julgamento, no
    começo do ciclo). Só a meta, fork e gate são despachados; o resto de G1–G4 é a **caixa de expansão**
    (`list --expansao`; `list --backlog` é a parte `aberta` dela; o `pulso` mostra `expansão <n>` à parte e `paradas` não a
-   conta), que o dono revê por semana e promove com `classificar <id> --admitir --motivo "…"` (matriz §7; D-2026-12-01);
+   conta), que o dono revê por semana e promove com `classificar <id> --admitir --motivo "…"`;
    o `triar` só manda ao dono a geração > 2 despachável. Duas ou
    mais lacunas com arquivo em comum, ou da mesma rodada, são um **grupo** (`list --grupos`): vão a **um** planejamento
    que resolve o conjunto pela causa comum, não a um remendo por lacuna; o BRIEF do grupo sem fork executa sem ratificação
@@ -289,10 +300,9 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    qualidade o `add` só avisa, para não perder o registro). Ao abrir o PR, `set <id> --estado em-pr --pr <n>` (sem
    `--pr` o script recusa); no merge, `lacunas.mjs sincronizar` resolve o que o PR tocou. Parada é tempo no estado atual
    (`aberta` 3 d, `em-sessao` 2 d, `com-dono` 3 d, `em-pr` 7 d): `list --paradas` lista e o resumo do dia dá o motivo.
-7. **Teto de tentativas e de sessões** (dono, 02/12/2026, `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE`). Uma lacuna recebe no
+7. **Teto de tentativas e de sessões** (dono, 02/12/2026). Uma lacuna recebe no
    máximo **3 despachos a sessão**. A correção sobre PR que já existe (`tomar --correcao`) **não entra nesse teto**: ela
-   conta só no teto de 3 tentativas do PR, da rotina "Correção de PR" (dono, 04/12/2026, pergunta 7 da
-   `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO`; o `tomar --correcao` nunca manda a lacuna a `com-dono` pelo teto, da
+   conta só no teto de 3 tentativas do PR, da rotina "Correção de PR" (dono, 04/12/2026; o `tomar --correcao` nunca manda a lacuna a `com-dono` pelo teto, da
    v11 do script em diante). **Quem conta é o script:** cada `tomar` do item 8
    (com ou sem `--correcao`) soma 1 no campo `despachos`, que `show <id>` e `list --json` imprimem; o teto compara os
    despachos a sessão, que são esse total menos as marcas de correção do `historico`; em registro antigo,
@@ -307,11 +317,10 @@ Regra completa: `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`.
    execuções): `pulso --rotina linha` imprime `SESSOES HOJE <n>/8`, os `tomar` de hoje da rotina nas duas ferramentas.
    O script imprime, não recusa: no teto, é a execução que não despacha, escreve `TETO DO DIA: 8/8` no relatório e
    mantém um item por dia na fila do dono. Gasto em dinheiro é **medido, não teto**: nada o lê na hora do despacho.
-   **A correção de PR conta nas 8** (03/12/2026, `D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO` §4.2): a rotina
+   **A correção de PR conta nas 8** (03/12/2026): a rotina
    "Correção de PR" toma a lacuna do PR com `--rotina linha --correcao`; tentativa sem lacuna soma pelo bloco em
-   `turno/correcao-<hoje>.md`. O teto da correção é só o de 3 tentativas do PR (pergunta 7 da D-2026-12-03, respondida
-   em 04/12 contra a recomendação de parar no primeiro dos dois tetos).
-8. **Uma lacuna, uma sessão: posse com prazo de 12 h** (mesma decisão). Vale por lacuna, para qualquer ferramenta e
+   `turno/correcao-<hoje>.md`. O teto da correção é só o de 3 tentativas do PR (dono, 04/12/2026).
+8. **Uma lacuna, uma sessão: posse com prazo de 12 h** (dono, 02/12/2026). Vale por lacuna, para qualquer ferramenta e
    qualquer rotina (Desktop, T3, Maestro, Linha, sessão do dono).
    - **Tomar antes de abrir:** `node scripts/lacunas.mjs tomar <id> --ferramenta <desktop|t3> --rotina <rotina>
      --sessao "<sessão>"`. Saiu com **0** (`posse: <id> · <ferramenta>/<rotina>: <sessão> até <ISO>`): a lacuna foi a

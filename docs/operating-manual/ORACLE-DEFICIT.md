@@ -22,7 +22,7 @@
 > `docs/plano/gates/`; ex-`ACCOUNTING-MASTER-MAP.md`, removido) com **oráculo externo** aberto há mais de 14 dias, **não se monta
 > aparato de auditoria novo** — nem gate, nem rodada, nem mais um revisor. Hoje são **4 de 4** abertos.
 >
-> **⚠️ REVOGADA em 2026-12-02 (dono, `D-2026-12-02-MORATORIA-REVOGADA`).** A medida abaixo continua como registro do
+> **⚠️ REVOGADA em 2026-12-02 (dono).** A medida abaixo continua como registro do
 > risco (auditoria sobre o próprio instrumento); a proibição não vale mais.
 >
 > **O custo desta decisão, declarado e não arredondado:** o §4/F1(d) avaliou e **rejeitou** esta opção,

@@ -1,8 +1,7 @@
 # CLAUDE.md raiz — detalhe
 
-> Detalhe das regras resumidas no `CLAUDE.md` raiz. **Em divergência, vale o raiz.** Uma seção por assunto; versão antiga
-> de regra não fica aqui, fica no git e na decisão (`docs/plano/decisoes/`). Consolidado em 2026-12-18: até então o arquivo
-> guardava também o raiz de 02/12 por extenso, com regra já vencida.
+> Detalhe das regras resumidas no `CLAUDE.md` raiz. **Em divergência, vale o raiz.** Uma seção por assunto, só a regra
+> vigente. A história fica no git e em `docs/plano/decisoes/`, que é recibo, não regra.
 
 ## Sessões, autorização e caixa de lacunas
 
@@ -13,24 +12,22 @@
   do nó — vazio não roteia, e o texto limita o escopo: "só ADR"/"sem 'executa'" não autoriza código),
   recusa o que não é dela, e trata campo com placeholder como decisão não coberta.
   **Desde 28/10 o `executa` vale para o BRIEF inteiro** (todos os PR-0..PR-n, BRIEF ratificado e sem fork
-  pendente; fork novo para o nó e vira pergunta) — `docs/plano/decisoes/D-2026-10-28-FLUXO-AUTONOMO.md`.
+  pendente; fork novo para o nó e vira pergunta).
   **O uso é pela natureza do trabalho, não pela frase-gatilho:** tarefa autorizada que É planejar /
   implementar spec / instrumentar lacuna / corrigir lacuna / integrar branch **roda pela sessão**
   (invoque a skill e trabalhe pelo formulário) — executar esses tipos de mão livre é violação de
   escopo, não atalho. A autorização citável continua obrigatória; a sessão não a substitui.
 - **Lacuna achada fora do escopo não fica no relatório** (dono, 2026-11-11): o que é da tarefa a sessão resolve; o resto
   vai à caixa `node scripts/lacunas.mjs add` (nunca por `SendMessage`; worktree antiga sem o arquivo usa a cópia
-  `node "$HOME/.claude/tools/lacunas/lacunas.mjs"`, mesma caixa), e o maestro abre a sessão que resolve —
-  `docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`. **Matriz** (dono, 25/11): todo `add` leva
+  `node "$HOME/.claude/tools/lacunas/lacunas.mjs"`, mesma caixa), e o maestro abre a sessão que resolve. **Matriz** (dono, 25/11): todo `add` leva
   `--dominio`, `--gravidade`/`--impacto <G1..G5>`, `--exposicao`, `--deteccao` e `--certeza`; a prioridade P0–P3 é derivada; a meta do
-  dreno é P0 + P1 + P2 fiscal; G5 (nit/estilo) fica fora da contagem — `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`
-  (resto do critério em `D-2026-11-25-CRITERIO-DE-ENTRADA-DA-CAIXA.md`). **Registrou alguma? Rode `lacunas.mjs pulso`:** se
+  dreno é P0 + P1 + P2 fiscal; G5 (nit/estilo) fica fora da contagem. **Registrou alguma? Rode `lacunas.mjs pulso`:** se
   imprimir `DRENO` (nenhum maestro despachou há 1 dia), proponha um cartão "Drenar a caixa de lacunas" e rode
   `pulso --marcar-dreno` (dono, 21/11). Rodada de revisão pedida pelo dono registra com `--rodada <nome>`.
   **Achado fora da meta (dono, 01/12):** `add --pai` não recusa mais a filha fora da meta — ela entra na **caixa de
   expansão** (visão derivada, `list --expansao`; o maestro não a despacha, o `triar` não a manda ao dono, `paradas` não a
-  conta) — `docs/plano/decisoes/D-2026-12-01-CAIXA-DE-EXPANSAO.md`.
-- **Custo e trava da Linha de defeitos (dono, 2026-12-02 — `docs/plano/decisoes/D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`):**
+  conta).
+- **Custo e trava da Linha de defeitos (dono, 2026-12-02):**
   no máximo 3 despachos por lacuna (o 4º pedido vira `com-dono`), 8 sessões por dia abertas pela Linha e posse de lacuna
   por 12 h; com mais de 5 itens `aprovar-merge` abertos, ou com o mais velho há mais de 2 dias, a rotina que despacha só
   drena. Mecânica em OPS-007 (itens 7 e 8) e OPS-005 (item 7) de `.claude/skills/_OPERATING-GATES.md`.
@@ -54,8 +51,7 @@
 
 ### Codebase-memory
 
-**Para achar código, comece pelo codebase-memory** (dono, 2026-12-18, `docs/plano/decisoes/D-2026-12-18-LEITURA-BARATA.md`, que troca
-só este ponto da `D-2026-11-10-METODO-FABLE-5-2`): `cbm_compact.py busca|ler|outline|impacto|afetados`. Grep e leitura
+**Para achar código, comece pelo codebase-memory** (dono, 2026-12-18): `cbm_compact.py busca|ler|outline|impacto|afetados`. Grep e leitura
 entram quando ele não achar, para texto literal e sempre para confirmar. Sem a ferramenta na máquina, siga por Grep. Ele é o degrau "reuse antes de recriar"
 (Contrato §0) e a Etapa 1 do critério de reuso feitos por evidência, não por chute:
 
@@ -94,7 +90,7 @@ instinto fundamentado. Mas com uma fronteira clara:
   deliberado leva um comentário `atalho:` que nomeia o teto e o upgrade.
 - Minimalismo é sobre a **forma** do código (sem abstração especulativa), nunca sobre **onde** a correção entra: corrigir
   na causa raiz, no dono certo do dado, é a solução, não excesso. Escolha entre remendo e estrutural segue
-  `D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL` (`CLAUDE.md` §Como propor solução).
+  "Como propor solução", abaixo.
 - Em dúvida entre enxugar e seguir o padrão da camada → **o contrato prevalece**.
 
 Bespoke só com divergência de **shape ou posse** sancionada por `_REUSE-CRITERION.md`, justificada no relatório.
@@ -104,13 +100,13 @@ Bespoke só com divergência de **shape ou posse** sancionada por `_REUSE-CRITER
 A tabela e os PAREs estão no raiz. Conta como núcleo de lei: razão, períodos, apuração, SPED e documento fiscal. Decisão do dono
 de 14/10: `docs/adr/ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`; anti-padrões em `_ARCHITECTURE-CONTRACT.md` §2.1.
 
-## Como propor solução (`D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL`)
+## Como propor solução
 
 Vale para fork, corpo de PR, relatório, pergunta de fim de turno e botões — e prevalece sobre "não narre opções que
 não vai seguir":
 1. **Gere sempre a opção estrutural** (causa raiz no lugar que o Contrato/ADR/camada dona designa). Grande ou arriscada →
    gere a **versão incremental dela** (opt-in, migração por etapa, PR-0 de contrato) antes de pensar em remendo;
-   "remendo × tudo de uma vez" é dilema falso (caso: #1250 × `D-2026-11-13-REGRA-GLOBAL-INPUT`).
+   "remendo × tudo de uma vez" é dilema falso.
 2. **A recomendação padrão é a estrutural.** O remendo só como alternativa, nomeando o que deixa aberto; recomendado só
    como etapa declarada dela (contenção com item na caixa), nunca como destino.
 3. **Raio, tamanho de PR, classe vermelha e cerimônia são insumo de plano** (fatiar), não argumento para a opção menor.
@@ -148,7 +144,7 @@ da condição como evidência.
 - Pausa > 60 min com contexto > 150k → retome em sessão nova a partir do handoff.
 - Arquivo grande já lido e não editado → não releia; cite o trecho que está no contexto.
 - Cliente: CLI puro / `sdk-ts` abre com ~30k–39k de prefixo; `t3-code`, ~80,9k; `claude-desktop`, ~89,9k–110,3k. Use os primeiros quando não precisar de `Artifact`/`Visualize`/Chrome.
-- **Leitura barata (dono, 2026-12-18, `docs/plano/decisoes/D-2026-12-18-LEITURA-BARATA.md`):**
+- **Leitura barata (dono, 2026-12-18):**
   - Cada PR, revisado ou implementado, em contexto novo. Na revisão, a sessão principal guarda só o veredito.
   - PR se lê pelas funções mudadas: `node C:/Users/smurf/OpenBot/Shared/frota/revisao/ler-mudancas.mjs <worktree>`, ou
     `git diff -W <merge-base> HEAD -- <arquivo>` sem a ferramenta. O resto do arquivo, só quando a prova pedir.
@@ -156,7 +152,7 @@ da condição como evidência.
   - Nenhum comando devolve mais de ~8 mil caracteres sem filtro (`head`, `grep`, `--jq`, caminho no `git diff`).
   - Economia não dispensa prova: leia tudo o que o veredito ou a mudança exigir.
 
-## Recursos da máquina (`D-2026-11-04-RECURSOS-LOCAIS`)
+## Recursos da máquina
 
 - **Worktree nova:** `node scripts/worktree-deps.mjs` (depósito compartilhado por lockfile), não `npm ci`. Remover worktree
   com `git worktree remove`, nunca `rm -rf`.
@@ -167,53 +163,46 @@ da condição como evidência.
 - **Cache de prompt (1 h):** pausa longa no meio da tarefa → handoff e feche. Brief aponta arquivos, não cola conteúdo;
   saída de comando com `tail`/`grep`.
 
-## PR e merge (`D-2026-12-11-FILA-E-FICHA-DE-PR`)
+## PR e merge
 
-Ficha, conflito, tamanho e limites: no raiz e na decisão, que é o texto integral. O que fazer com cada PR vermelho: tabela do
-passo 2 do `.claude/prompts/maestro.md`. Origens da régua: `D-2026-10-28-FLUXO-AUTONOMO`, `D-2026-11-10-METODO-FABLE-5-2` e
-`D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE` (§3-A, §3-B e emenda de 09/12).
+Ficha, conflito, tamanho e limites: no raiz. O que fazer com cada PR vermelho: tabela do passo 2 do `.claude/prompts/maestro.md`.
 
 **Quem mergeia.** A classe sai de `node scripts/classe-risco.mjs pr <n>`. Sempre: CI todo verde, sem conflito, fora de draft. Fora desta tabela, ninguém.
 
 | Quem | Pode mergear |
 |---|---|
 | Maestro (`maestro.md`, passo 2) | Verde e vermelho de qualquer linha, inclusive `lote: sim` (dono, 18/12/2026). PASS no SHA de cabeça quando `revisor: obrigatório` ou o PR mexe em dinheiro, login, acesso ou lei. #1146, #1581, #1582 e #1440 só com ok do dono citando o número |
-| Rotina T3 "Merge do verde" (§3-B) | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Nunca `lote: sim`; PR com a etiqueta `conflito-resolvido` só com PASS; nunca Dependabot; até 5 por rodada |
-| Rotina T3 "Merge do lote do dono" (§3-A) | Só #1146, #1581, #1582 e #1440, e só quando o dono citou o número, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
+| Rotina T3 "Merge do verde" | Verde. Vermelho `lote: não` com PASS no SHA de cabeça. Nunca `lote: sim`; PR com a etiqueta `conflito-resolvido` só com PASS; nunca Dependabot; até 5 por rodada |
+| Rotina T3 "Merge do lote do dono" | Só #1146, #1581, #1582 e #1440, e só quando o dono citou o número, no mesmo SHA; com `revisor: obrigatório`, PASS nesse SHA; até 5 por rodada |
 | `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia |
 | Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, só com PASS |
 | Qualquer outra sessão ou subagente | Nunca, nem verde |
 
 **Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, o robô mergeia o que a linha dele aceita, e a maestro e a "Merge do verde" deixam esse PR para ele. O que o robô recusa (`lote: sim`, PR com a etiqueta `conflito-resolvido` sem status `revisao` verde) é do Maestro, nas condições do raiz.
-Linha que não casa com a tabela do `maestro.md` → o Maestro pergunta ao dono no resumo. §3-A e §3-B: `D-2026-12-02-LINHA-CUSTO-TRAVA-LOTE.md`.
+Linha que não casa com a tabela do `maestro.md` → o Maestro pergunta ao dono no resumo.
 
 ### `integration/*` aberta antes de 11/12
 
-Só ela termina pela regra antiga (`D-2026-12-11` §8): PRs de fase mergeados dentro da integração com CI verde (vermelho de código,
+Só ela termina assim: PRs de fase mergeados dentro da integração com CI verde (vermelho de código,
 com PASS) e um único PR dela para a `main` no fecho. Ao mergear o pai por squash, rebaseie o filho com `git rebase --onto` e troque
 a base do PR antes do CI. Integração nova segue o raiz: exceção, uma aberta, sem pilha.
 
 ### `GAP-MAP`
 
 `GAP-MAP.md` vira índice gerado, com um fragmento por achado em `docs/gap-map/<ID>.md`. Depois da migração, não o edite para
-registrar lacuna; até lá vale a regra antiga (`D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE`).
+registrar lacuna; até lá, edite-o como hoje.
 
-## Bancada desligada e gates que continuam
+## Sem bancada de auditoria; gates que continuam
 
-Removidos em 2026-08-09: `scripts/bancada-gate.mjs`, `scripts/review-ledger-check.mjs`, todo o `docs/audit/`
-(34 arquivos) e os dois passos do `ci.yml`. Recuperáveis em `b617d8f1`. A medida: 5 rodadas, 31 itens
-triados, **17 sobre o próprio instrumento**, **0 linha de código de aplicação alterada** — contra 28 linhas
-de uma única sessão de navegador contra o `dev.db` real. O gargalo é PVA / NF-e real / contador / implantar,
-e nenhum deles se resolve com mais processo.
+`scripts/bancada-gate.mjs`, `scripts/review-ledger-check.mjs`, `docs/audit/` e os dois passos do `ci.yml` não existem (recuperáveis em `b617d8f1`). O gargalo é PVA / NF-e real / contador / implantar, e nenhum deles se resolve com mais processo.
 
 - Citação a `docs/audit/**` em teste, ADR ou doc é histórica: `git show b617d8f1:<caminho>`.
-- A moratória de aparato novo foi revogada (`D-2026-12-02-MORATORIA-REVOGADA`): gate, hook ou revisor novo entra como nó do plano.
+- Gate, hook ou revisor novo entra como nó do plano.
   O limite anti-laço do T3 continua.
-- Seguem valendo, cada um pela própria decisão: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console`, `catch` silencioso e alerta
+- Seguem valendo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console`, `catch` silencioso e alerta
   por scheduler (`ADR-OBSERVABILIDADE.md`, F-OBS-8/13/14); `revisor-independente` quando `classe-risco.mjs` diz `revisor: obrigatório`,
   em até 2 rodadas, a 2ª só no diff novo; contagem da `U10` no baseline do `my-app` (`scripts/baseline-so-encolhe.mjs`, F-VH-4);
-  varredura da `LOTE_DURO` em `scripts/classe-risco.test.mjs` (F-MR-4), em que a `LOTE_CONFERIDO` só encolhe; e as quatro peças da
-  `D-2026-12-01-ADOCAO-REVISAO` (`REVIEW.md`, SAST, hook pre-push opcional em `scripts/git-hooks/`, contador em `session-cost.mjs`).
+  varredura da `LOTE_DURO` em `scripts/classe-risco.test.mjs` (F-MR-4), em que a `LOTE_CONFERIDO` só encolhe; e as quatro peças da adoção da revisão (`REVIEW.md`, SAST, hook pre-push opcional em `scripts/git-hooks/`, contador em `session-cost.mjs`).
 
 ## Política de raciocínio T1–T8
 

@@ -1,6 +1,6 @@
 ---
 name: implementador
-description: "Implementa uma entrega de BRIEF ratificado, em PR que sai da main e volta para ela, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS) ou pela rotina Correção de PR (D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Substitui o agente executor, aposentado em 10/11."
+description: "Implementa uma entrega de BRIEF ratificado, em PR que sai da main e volta para ela, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro ou pela rotina Correção de PR. Substitui o agente executor, aposentado em 10/11."
 model: sonnet
 ---
 
@@ -11,7 +11,7 @@ sem ela, ou se ela não cobre código, pare e devolva.
 
 Invoque a skill `sessao-feature` e trabalhe por ela, comportamento a comportamento, com os contratos em Zod antes da lógica.
 
-- **Antes do código** (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2): branch a partir da `main`, commit vazio, PR em **draft** com a seção `## Ficha` do
+- **Antes do código** (dono, 11/12/2026): branch a partir da `main`, commit vazio, PR em **draft** com a seção `## Ficha` do
   modelo de PR preenchida a partir do BRIEF. Mudou o plano, atualize a ficha. `integration/<nome>` só se o BRIEF disser por
   que uma peça sozinha quebraria a `main`. PR em cima de PR, nunca.
 - Até 15 arquivos e 800 linhas, sem contar gerados; acima, divida ou explique no campo Tamanho.

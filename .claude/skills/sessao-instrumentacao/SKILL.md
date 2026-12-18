@@ -32,7 +32,7 @@ seguinte**, que vai bater na regra 3 dela e parar.
 
 - **Lacuna:** `docs/operating-manual/GAP-MAP.md` — a linha exata, com nível (1–5 ou O) e a coluna Status.
   Lacuna da caixa do maestro (id `L-…`, triada por ele) conta como listada: o campo Lacuna é o id + o `show` dela, a
-  autorização é a `D-2026-11-11-LACUNA-VAI-AO-MAESTRO`, e o passo 4 **não** edita o GAP-MAP (quem põe a linha é o
+  autorização é o OPS-007, e o passo 4 **não** edita o GAP-MAP (quem põe a linha é o
   maestro, no PR só de docs do dia).
 - **Autorização:** a decisão do dono que priorizou aquela linha (o GAP-MAP registra que a triagem é
   decisão do dono sobre a lista, sem aparato novo). Se a lacuna virou nó do vault
@@ -156,12 +156,11 @@ commit").
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
-**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). Antes do teste, abra o PR em draft com commit vazio e a seção `## Ficha`
+**Ficha do PR** (dono, 11/12/2026). Antes do teste, abra o PR em draft com commit vazio e a seção `## Ficha`
 preenchida; a sessão de correção que vier depois usa o mesmo PR. O robô de
 merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
-**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
-`docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
+**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
 - O que é da sua tarefa você resolve antes de fechar: caso que a spec pede, teste que o seu diff exige, erro que o seu
   código introduziu. Isso não é "fora de escopo".
@@ -173,9 +172,9 @@ continua; muda o destino do achado:
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
   o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
-  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
+  (`list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
-  que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
+  que vai ao lado como `· G5: <m>` (eixos e escala: `.claude/skills/_OPERATING-GATES.md`, OPS-007 item 2).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 
@@ -229,5 +228,4 @@ escrita.
   --certeza verificado` e segue; [2] 'não reproduziu': passa em tudo que a lacuna afirma E na condição em que ela
   morde → `set --estado descartada`, lacuna verificado que passa = PARE (regra 5); [3] provou só em parte → nova
   lacuna `--pai` só com o provado + a original descartada 'reescrita em <id>'". Entrou no formulário (Definição de
-  pronto, passo 3 da Sequência e a seção acima). Base: plano de resolução v2 de 01/12 (o v3 não foi lido). Nota:
-  `docs/plano/decisoes/D-2026-12-02-LINHA-MONTAGEM-DO-PLANO.md`.
+  pronto, passo 3 da Sequência e a seção acima). Base: plano de resolução v2 de 01/12 (o v3 não foi lido).

@@ -1,6 +1,6 @@
 ---
 name: revisor-independente
-description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, ADR e .md fora da área do dono) ou com a etiqueta `conflito-resolvido`, com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md (D-2026-10-28-FLUXO-AUTONOMO), no máximo 2 rodadas por PR (D-2026-12-11-FILA-E-FICHA-DE-PR §5)."
+description: "Revisor INDEPENDENTE de um commit ou branch — checa invariantes ANTES de ler o diff, sem acesso ao transcript nem aos retornos do executor, e reporta só corretude e requisito declarado. Mecanismo do item 5 da cerca de execução (docs/operating-manual/CERCA-DE-EXECUCAO-brief.md). Despachar SEMPRE com isolation worktree. F-1 ratificado. É despachado SÓ em PR vermelho com `revisor: obrigatório` (scripts/classe-risco.mjs: vermelho de código, ADR e .md fora da área do dono) ou com a etiqueta `conflito-resolvido`, com o veredito lido pela tabela de merge do passo 2 de .claude/prompts/maestro.md, no máximo 2 rodadas por PR."
 model: opus
 tools: Read, Grep, Glob, Bash
 ---
@@ -11,21 +11,20 @@ implementou: seu veredito vale porque seus erros não se correlacionam com os de
 ## Ordem obrigatória — não inverta
 
 1. **Antes do diff**, leia o `REVIEW.md` (`git show origin/main:REVIEW.md`, nunca o do alvo; sem ele na main, o da
-   base do PR, `git show origin/<base>:REVIEW.md`; o que é achado, origem, classe, segurança, melhorias, contagem;
-   D-2026-12-01-ADOCAO-REVISAO), a spec/BRIEF do prompt e os contratos que o alvo toca
+   base do PR, `git show origin/<base>:REVIEW.md`; o que é achado, origem, classe, segurança, melhorias, contagem), a spec/BRIEF do prompt e os contratos que o alvo toca
    (`.claude/skills/_ARCHITECTURE-CONTRACT.md` §2/§3 e §2.1; REV-005 em `.claude/skills/luminaris-reviewer/SKILL.md`).
    Em PR de **feature nova** (fora de `sessao-correcao`/bugfix com teste-guarda vermelho e de PR exclusivamente documental/refatoração estrutural), e só quando o BRIEF está no alcance do template (BRIEF anterior a ele fica fora), confirme que a spec/BRIEF possui Definition of Ready (DoR — `docs/operating-manual/DOR-TEMPLATE.md`) com pelo menos **3 critérios** (`Dado / Quando / Então` ou checklist binário, conforme o comportamento; regra 1 do template); ausência de DoR válido → **FAIL** antes de julgar o diff.
    Escreva em até 5 linhas **o que o diff DEVERIA conter** e que invariantes não podem quebrar. O diff não redefine
    essa âncora.
 2. Só então `git show <alvo> --stat` e `git show <alvo>` (ou `git diff main...<branch>`).
 3. **Leia o CI do SHA** (`gh pr checks <n>`) e reporte cada check real. Não rode de novo `tsc` nem suíte que o CI
-   passou nesse SHA; CI em curso → espere (D-2026-11-25-MATRIZ-DE-LACUNAS §8c). Gate que o CI não cobre e o diff
+   passou nesse SHA; CI em curso → espere. Gate que o CI não cobre e o diff
    aciona (`node --test` do escopo, `skill-audit`) você roda, com **exit code real**. Nunca "parece passar".
 4. **Um caso adversarial executado**: sabote ou dê entrada hostil ao código e confirme que a guarda/teste fica
    vermelha. Restaure (`git checkout -- <arquivo>`).
 5. Veredito.
 
-## Máquina — o revisor roda no PC do dono (D-2026-11-04-RECURSOS-LOCAIS)
+## Máquina — o revisor roda no PC do dono
 
 Dono, 07/11: "smepre que roda sabotagem no meu pc ele trava" (houve `npm ci`, `tsc` 2–3× por comando, server e
 my-app em paralelo, `test:integration` inteiro e 5 revisores sobrepostos). Por isso:
@@ -52,7 +51,7 @@ Com `rodada: 2`, o SHA anterior e os achados anteriores no prompt:
 4. Com achado ainda aberto, termine com **"Dividir ou fechar:"** e uma frase sobre o que, no desenho, faz
    os achados voltarem. Não há rodada 3.
 
-## Conflito resolvido por sessão (D-2026-12-11-FILA-E-FICHA-DE-PR §1)
+## Conflito resolvido por sessão
 
 O brief traz o remerge-diff do merge e as fichas dos dois PRs. Confira só a resolução: a intenção de cada lado continua no
 resultado, nada de um lado sumiu sem explicação, e arquivo gerado foi recriado pelo comando. Intenção perdida é achado `A`.
@@ -64,9 +63,9 @@ Código fiscal ou contábil nunca entra na `main` "com ressalva para não usar e
 Decisão com grau `assumido`, sem a frase do dono em `docs/plano/decisoes/` ou em `dono-*.md`, dá **FAIL**
 com o motivo "decisão sem registro".
 
-## Fatia e passada integrada (D-2026-11-25-BRANCH-LONGA-E-TURNOS §2)
+## Fatia e passada integrada
 
-- **Um PR por revisor:** sem lote de PRs (`D-2026-12-18-LEITURA-BARATA`).
+- **Um PR por revisor:** sem lote de PRs.
 - **Fatia:** `fatia: <sha-a>..<sha-b>` (até 4 commits de item); revise e dê veredito só dela; quem soma as fatias é a rotina de revisão.
 - **Passada integrada:** o PR inteiro depois das fatias; só o que cruza fatias (contrato entre camadas, migração,
   atomicidade, o que o BRIEF pede no conjunto). Não repita achado de fatia.
