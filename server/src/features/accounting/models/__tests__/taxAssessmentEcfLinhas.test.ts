@@ -5,7 +5,7 @@
  * tabela; (4) um cenário que o seed não alcança — receita acima do limite da LC 224 e adicional do IRPJ > 0 — contra o
  * mesmo oráculo das fórmulas da tabela dinâmica.
  */
-import { ECF_L12_CATALOG, type EcfAbaLinhas } from '../Lalur.model';
+import { ECF_L12_CATALOG, type EcfAbaLinhas } from '../../paises/br/models/Lalur.model';
 import { apurarPresumidoTrimestral, linha, somarDeducoes, type DeducaoInformada, type MemoriaLinha, type ModoApuracao, type PerfilApuracaoPresumido, type ResultadoApuracao } from '../taxAssessmentCalc';
 import { linhaEcfDoPasso, linhaEcfDoResumo, linhasEcfDaTabela, type ApuracaoRef } from '../taxAssessmentEcfLinhas';
 import { tabelaApuracaoSemente } from '@test/helpers/legalParams';

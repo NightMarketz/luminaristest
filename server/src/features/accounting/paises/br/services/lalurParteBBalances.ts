@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { LalurPeriodo } from '../../../models/Lalur.model';
-import { LALUR_QUARTERS, isPrejuizoIndicador } from '../../../models/Lalur.model';
+import type { LalurPeriodo } from '../models/Lalur.model';
+import { LALUR_QUARTERS, isPrejuizoIndicador } from '../models/Lalur.model';
 
 /**
  * Aritmética PURA do controle de saldos da Parte B (M500, Manual do Leiaute 12 p.271) — BRIEF 3C item 7,

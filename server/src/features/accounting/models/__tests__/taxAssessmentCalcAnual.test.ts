@@ -5,7 +5,7 @@
  */
 import { ValidationError } from '../../../../lib/errors';
 import { monthBounds } from '../dates';
-import { periodoBounds, quarterBounds, type LalurMes } from '../Lalur.model';
+import { periodoBounds, quarterBounds, type LalurMes } from '../../paises/br/models/Lalur.model';
 import { MemoriaCalculoSchema } from '../taxAssessmentCalc';
 import {
   apurarAjusteAnual,
