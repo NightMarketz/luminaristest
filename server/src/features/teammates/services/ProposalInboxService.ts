@@ -1,8 +1,8 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { ActionProposal, Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
 import { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
+import { PROPOSTA_REGISTRO_ALTERADO, assertRowUnchangedSinceProposal } from '../../dynamicTables/public/proposalData';
 import type { ITeammateRepository } from '../repositories/ITeammateRepository';
 import { ProposalPayloadSchema, type ProposalKind, type ProposalPayload, type ProposalRead } from '../dtos/TeammatesDto';
 
@@ -24,7 +24,7 @@ export interface IProposalStore {
 export const PROPOSTA_NAO_PENDENTE = 'PROPOSTA_NAO_PENDENTE';
 export const PROPOSTA_EXPIRADA = 'PROPOSTA_EXPIRADA';
 /** 409 de quem confirma um UPDATE cujo campo mudou no registro depois da proposta (valor de referência `payload.before`). */
-export const PROPOSTA_REGISTRO_ALTERADO = 'PROPOSTA_REGISTRO_ALTERADO';
+export { PROPOSTA_REGISTRO_ALTERADO };
 /** L-PR7-1 (D-2026-11-07-TM-PR7-LACUNAS): kind sem serviço dono registrado ainda (PR-4, PR-8, PR-10 registram os deles). */
 export const KIND_SEM_DESPACHANTE = 'KIND_SEM_DESPACHANTE';
 
@@ -57,7 +57,7 @@ export interface ITableRowWriter {
  * `UPDATE` com `before` (proposta de teammate): se algum campo que a proposta altera tem hoje valor diferente do que
  * tinha quando ela nasceu, não grava e responde 409 `PROPOSTA_REGISTRO_ALTERADO` (a proposta volta a `PENDING` com o
  * rollback; o dono rejeita e pede nova conferência). Mudança em outro campo não bloqueia. A linha é lida pela `tx` da
- * escrita. Sem `before` (chat, ou proposta anterior a esta guarda) não há com o que comparar: confirma como antes.
+ * escrita, pela mesma guarda do chat (`assertRowUnchangedSinceProposal`). Sem `before` (chat sem referência, ou proposta anterior a esta guarda) não há com o que comparar: confirma como antes.
  */
 export class TableRowProposalDispatcher implements IProposalDispatcher<'TABLE_ROW'> {
   readonly kind = 'TABLE_ROW' as const;
@@ -74,24 +74,12 @@ export class TableRowProposalDispatcher implements IProposalDispatcher<'TABLE_RO
     } else if (payload.action === 'UPDATE') {
       const { id, ...data } = payload.data;
       if (typeof id !== 'string' || id === '') throw new ValidationError('Proposta de atualização sem o id do registro.');
-      if (payload.before) await this.assertUnchanged(user, id, payload.before, tx);
+      if (payload.before) await assertRowUnchangedSinceProposal(this.tables, user, id, payload.before, tx);
       result = await this.tables.updateTableData(user, id, { data }, { tx });
     } else {
       throw new ValidationError(`Unsupported proposal action: ${payload.action}`);
     }
     return { result, afterCommit: () => this.writeEffects.afterDataWrite(user.userId) };
-  }
-
-  private async assertUnchanged(user: UserContext, id: string, before: Record<string, unknown>, tx: Prisma.TransactionClient): Promise<void> {
-    const current = await this.tables.getRowDataInTx(user, id, tx);
-    if (!current) return; // linha apagada: quem decide é o serviço dono (404), não um 409 inventado aqui
-    const changed = Object.keys(before).some((field) => !isDeepStrictEqual(current[field] ?? null, before[field] ?? null));
-    if (changed) {
-      throw new ConflictError(
-        'O registro mudou depois que a proposta foi criada. Rejeite esta proposta e peça uma nova conferência ao teammate.',
-        PROPOSTA_REGISTRO_ALTERADO,
-      );
-    }
   }
 }
 

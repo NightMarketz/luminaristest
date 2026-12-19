@@ -758,9 +758,8 @@ export class DynamicTableService {
 
   /**
    * Dados da linha lidos pela tx do chamador, com a mesma checagem de acesso do `updateTableData`. A guarda de proposta
-   * velha (TEAMMATES) lê aqui e escreve em seguida na MESMA tx. Isso NÃO fecha a corrida: a leitura é um `findFirst` sem
-   * trava de linha e a tx não declara isolamento, então outra tx ainda pode gravar entre a conferência e o update. Resta
-   * uma janela curta (milissegundos), declarada no PR; trava de linha ou isolamento ficam como decisão à parte.
+   * velha (TEAMMATES) lê aqui e escreve em seguida na MESMA tx. O que se sabe: a tx não declara isolamento nem trava de
+   * linha; a corrida entre a leitura e a escrita não foi reproduzida em SQLite; se o banco mudar, não há garantia.
    */
   public async getRowDataInTx(user: UserContext, dataId: string, tx: Prisma.TransactionClient): Promise<Record<string, unknown> | null> {
     await this.findTableForData(user, dataId);

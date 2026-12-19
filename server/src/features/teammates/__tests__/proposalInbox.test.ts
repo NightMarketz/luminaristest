@@ -285,4 +285,16 @@ describe('correção 3 — proposta velha: o registro mudou desde que a proposta
     tables.updateTableData.mockRejectedValueOnce(new Error('Data entry not found.'));
     await expect(svc.confirm(dono, 'tm-p2')).rejects.toThrow('Data entry not found.');
   });
+
+  it('compara o valor de referência por VALOR: lista nova com o mesmo conteúdo não bloqueia, conteúdo diferente bloqueia', async () => {
+    const igual = setup([comReferencia({ tags: ['a', 'b'] })]);
+    igual.tables.getRowDataInTx.mockResolvedValueOnce({ tags: ['a', 'b'] }); // outra instância, mesmo conteúdo
+    await igual.svc.confirm(dono, 'tm-p2');
+    expect(igual.tables.updateTableData).toHaveBeenCalledTimes(1);
+
+    const diferente = setup([comReferencia({ tags: ['a', 'b'] })]);
+    diferente.tables.getRowDataInTx.mockResolvedValueOnce({ tags: ['a', 'c'] });
+    await expect(diferente.svc.confirm(dono, 'tm-p2')).rejects.toMatchObject({ errorCode: CODIGO });
+    expect(diferente.tables.updateTableData).not.toHaveBeenCalled();
+  });
 });

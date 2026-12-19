@@ -12,7 +12,7 @@ import type { DocumentSearchService } from '../../documents/services/DocumentSea
 import { SearchDocumentsToolArgsSchema } from '../../documents/dtos/DocumentDto';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import type { RagTurn } from './ragTurn';
-import { proposalDataIssue } from '../../dynamicTables/public/proposalData';
+import { assertRowUnchangedSinceProposal, proposalBeforeOf, proposalDataIssue } from '../../dynamicTables/public/proposalData';
 
 /**
  * BRD F-57.3: a proposta é conferida contra o schema da tabela ao ser criada (completa no CREATE, parcial no
@@ -272,6 +272,7 @@ export class LuminarisAgentService {
      * Executes a previously proposed action after user confirmation.
      * Só PENDING e no prazo, como a caixa única (dono, 16/12/2026). A reserva é a 1ª instrução da tx que grava o dado:
      * chat e caixa juntos executam no máximo uma vez; falha ou queda no meio desfaz as duas. A linha fica EXECUTED.
+     * UPDATE de teammate (com `payload.before`) confere o registro dentro da tx, como a caixa: mudou → 409, segue PENDING.
      */
     async executeProposal(user: UserContext, proposalId: string): Promise<any> {
         const proposal = await this.proposalRepository.findById(proposalId);
@@ -296,6 +297,9 @@ export class LuminarisAgentService {
             } else if (proposal.action === 'UPDATE') {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prisma InputJsonValue: JSON fields require any cast at persistence boundary
                 const { id, ...data } = proposal.data as any;
+                // Proposta de teammate carrega `payload.before`; a mesma guarda da caixa (409 se o registro mudou). Proposta do chat não tem.
+                const before = proposalBeforeOf(proposal.payload);
+                if (before) await assertRowUnchangedSinceProposal(this.dynamicTableService, user, id, before, tx);
                 result = await this.dynamicTableService.updateTableData(user, id, { data }, { tx });
             } else {
                 throw new ValidationError(`Unsupported proposal action: ${proposal.action}`);

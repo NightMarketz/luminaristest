@@ -6,6 +6,7 @@ import { LlmProviderError, type LlmMessage, type LlmProviderId, type LlmToolCall
 import type { LlmUsage } from '../../../lib/openai/llmUsage';
 import { toTurnUsage } from '../../../lib/openai/llmUsage';
 import { NotFoundError } from '../../../lib/errors';
+import logger from '../../../lib/logger';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import { proposalDataIssue } from '../../dynamicTables/public/proposalData';
 import { agentToolError, type AgentToolError } from '../../chat/models/AgentTool.model';
@@ -73,6 +74,9 @@ type ToolClassOf = (name: string) => ActionClass | undefined;
 
 type ProposalInput = Parameters<Pick<IActionProposalRepository, 'create'>['create']>[0];
 type ProposalDraft = { call: LlmToolCall; input: ProposalInput };
+
+/** Rótulo, no `warning`, de ferramenta que o modelo chamou e não existe no registro (o nome é texto do modelo). */
+export const TOOL_FORA_DO_REGISTRO = 'ferramenta_desconhecida';
 
 /** Prefixo do `warning` quando a resposta que encerrou o turno pediu mais do que foi gravado ou executado. */
 export const PARTIAL_RESPONSE_WARNING = 'Itens da mesma resposta que não foram gravados nem executados: ';
@@ -181,7 +185,8 @@ export class TeammateRunner {
           } else {
             const refused = agentToolError('SEM_PERMISSAO', `O teammate "${teammate.name}" não tem permissão para usar a ferramenta "${call.name}".`);
             messages.push(toolMessage(call, refused));
-            notDone.push(`${call.name} (${refused.error})`);
+            // Nome inventado pelo modelo não entra no `warning` (vai para tela/registro): fora do registro vira rótulo fixo.
+            notDone.push(`${isRegistered(call.name) ? call.name : TOOL_FORA_DO_REGISTRO} (${refused.error})`);
           }
         }
         if (drafts.length === 0) continue; // nada a gravar: os retornos ao modelo seguem para a próxima volta
@@ -193,6 +198,14 @@ export class TeammateRunner {
             proposalIds.push((await this.proposals.create(draft.input)).id);
           } catch (error) {
             firstFailure ??= error;
+            // Sem valores de registro: só turno, teammate, ferramenta e a classe/código do erro.
+            logger.warn('Teammate: falha ao gravar uma proposta da resposta', {
+              turnId: turn.id,
+              teammateId: teammate.id,
+              tool: draft.call.name,
+              errorName: error instanceof Error ? error.name : typeof error,
+              errorCode: error instanceof Error && 'code' in error ? String((error as { code: unknown }).code) : undefined,
+            });
             notDone.push(`${draft.call.name} (FALHA_AO_GRAVAR)`);
           }
         }
