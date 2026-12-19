@@ -187,7 +187,7 @@ export interface ResultadoLc224 {
 }
 
 /**
- * Parcela da receita bruta do trimestre sobre a qual incide o acréscimo de 10% nos percentuais de presunção. Comum a
+ * Parcela da receita bruta do trimestre sobre a qual incide o acréscimo (10%; 20% pela LC 239/2026) nos percentuais de presunção. Comum a
  * IRPJ e CSLL (o limite conta igual para os dois — P-2); o acréscimo de cada tributo sai da tabela (item 4).
  *
  *  - limite do trimestre = R$ 1.250.000,00 (§ 2º) + a sobra NÃO USADA do trimestre anterior (§ 4º), lida da memória
@@ -376,9 +376,32 @@ export function aliquotaCsll(t: TabelaApuracao, ind: string | null, dataFim: str
 const PRESUNCAO = { IRPJ: 'PRESUNCAO_IRPJ', CSLL: 'PRESUNCAO_CSLL' } as const;
 const ACRESCIMO = { IRPJ: 'LC224_ACRESCIMO_IRPJ', CSLL: 'LC224_ACRESCIMO_CSLL' } as const;
 
+/** 400 da recusa abaixo. */
+export const LC224_TAXA_MUDA_NO_TRIMESTRE = 'LC224_TAXA_MUDA_NO_TRIMESTRE';
+
+/**
+ * LC 239/2026 (dono, 19/12/2026): quando a taxa do acréscimo muda DENTRO do trimestre e há parcela excedente, recusa. É o caso
+ * da CSLL no T01/2027: 10% até 28/02 e 20% desde 01/03 (art. 15 I), sem regra de repartição na lei. Ponto de lei aberto: nenhuma
+ * leitura (10% em tudo, rateio, 20% em tudo) é escolhida aqui. O corte vem das linhas da tabela, sem data em código.
+ * Chave sem linha no início do trimestre não é mudança de taxa (o marco de início é de `parcelaExcedenteLc224`).
+ */
+function assertTaxaUnicaNoTrimestre(t: TabelaApuracao, tributo: TributoApuracao, ano: number, periodo: PeriodoTrimestral, excedenteCents: bigint, suspenso: boolean): void {
+  if (suspenso || excedenteCents <= 0n) return;
+  const antes = linhaVigente(t, ACRESCIMO[tributo], `${ano}-${String(indice(periodo) * 3 - 2).padStart(2, '0')}-01`);
+  const depois = linhaVigente(t, ACRESCIMO[tributo], fimDoTrimestre(ano, periodo));
+  if (!antes || !depois || antes.valor === depois.valor) return;
+  const data = depois.vigenteDesde.split('-').reverse().join('/');
+  throw new ValidationError(
+    `${tributo} do ${periodo}/${ano} não calculada: o acréscimo da presunção passa de ${antes.valor / 100}% para ${depois.valor / 100}% em ${data}, no meio do trimestre, e a lei não diz como dividir. ` +
+      `A receita passou do limite do trimestre, então o valor depende dessa regra, e o sistema não escolhe uma por conta própria. Confirme com o contador (${depois.fonte}).`,
+    null,
+    LC224_TAXA_MUDA_NO_TRIMESTRE,
+  );
+}
+
 /**
  * Base e devido do Presumido de UM trimestre (usada no trimestre apurado e no recálculo do § 5º): base por atividade =
- * receita × percentual + parcela excedente da atividade × percentual × acréscimo (§ 3º: percentual acrescido em 10%
+ * receita × percentual + parcela excedente da atividade × percentual × acréscimo (§ 3º: percentual acrescido em 10%, ou 20% desde a LC 239/2026,
  * só sobre a parcela excedente; leitura multiplicativa = P-1); parcela excedente repartida pela receita de cada
  * atividade no trimestre (§§ 1º II e 6º).
  */
@@ -598,6 +621,13 @@ export function apurarPresumidoTrimestral(e: EntradaPresumido): ResultadoApuraca
     memoria.push(
       linha('LC224_SUSPENSO', `Acréscimo da LC 224 suspenso por liminar (processo ${e.perfil.lc224LiminarReferencia ?? '—'}); limite e sobra continuam contados`, 0n, 'F-TA-5 (a) — chave do perfil fiscal da empresa'),
     );
+  }
+  assertTaxaUnicaNoTrimestre(e.tabela, e.tributo, e.ano, e.periodo, lc.excedenteCents, suspenso);
+  // T04 (§ 5º): o acerto parte do excedente dos trimestres anteriores; se um deles caiu na recusa acima, o T04 também recusa.
+  if (lc.t04) {
+    for (const a of e.anteriores) {
+      if (temLinha(a.memoria, 'LC224_EXCEDENTE')) assertTaxaUnicaNoTrimestre(e.tabela, e.tributo, e.ano, a.periodo, valorLinha(a.memoria, 'LC224_EXCEDENTE', a.periodo), temLinha(a.memoria, 'LC224_SUSPENSO'));
+    }
   }
   const meses = mesesDoTrimestreEmAtividade(e.ano, e.periodo, e.perfil);
   const calc = basePresumido(e.tabela, e.tributo, dataFim, servico, e.receitaRevendaCents, lc.excedenteCents, suspenso, aliqCsll, meses, r16.reduzida16, hosp);
