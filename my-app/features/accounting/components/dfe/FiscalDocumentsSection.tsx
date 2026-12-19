@@ -10,6 +10,7 @@ import { useAccountingT } from '../../lib/useAccountingT';
 import { AMBIENTE_LABEL, PENDENCIA_LABEL, STATUS_LABEL } from './dfeLabels';
 import { CancelamentoManualModal } from './CancelamentoManualModal';
 import { FichaModal } from './FichaModal';
+import { PollErro } from './PollErro';
 import { RejeicaoManualModal } from './RejeicaoManualModal';
 import { ReleituraView } from './ReleituraView';
 import { RetornoManualForm } from './RetornoManualForm';
@@ -228,7 +229,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
                   {t('dfe.poll.stopped', 'A consulta automática desta nota ao parceiro parou')} ({dataLocal(doc.poll.gaveUpAt)}).{' '}
                   {t('dfe.poll.stoppedHint', 'Para o sistema consultar o parceiro de novo, use “Re-armar consulta”.')}
                 </p>
-                {doc.poll.lastError && <p className="font-mono text-[11px]">{doc.poll.lastError}</p>}
+                {doc.poll.lastError && <PollErro erro={doc.poll.lastError} />}
                 <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void rearmarPolling(doc)}>
                   <FiRefreshCw size={11} /> {t('dfe.poll.rearm', 'Re-armar consulta')}
                 </button>

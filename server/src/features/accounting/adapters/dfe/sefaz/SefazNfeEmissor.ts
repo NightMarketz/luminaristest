@@ -157,7 +157,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       const nossa = () => this.consultar(chave, ctx ? { ...ctx, payload } : { ambiente: this.opts.ambiente, payload });
       return cStat === DUPLICIDADE_OUTRA_CHAVE ? this.guardandoOMotivo(nossa, chave, { code: cStat, message: xMotivo }) : nossa();
     }
-    // O número está preso a uma denegada antiga: terminal e ocupado (nem reenvio nem inutilização); a venda aceita nota nova, com outro número.
+    // O número está preso a uma denegada antiga: terminal e ocupado (nem reenvio nem inutilização). A venda segue bloqueada para nota nova (L-20261124-061534-db50).
     if (cStat === NUMERO_JA_DENEGADO) return { status: 'DENIED', partnerRef: chave, errors: [{ code: cStat, message: xMotivo }] };
     // Irregularidade fiscal em envio novo é rejeição como as outras (Ajustes SINIEF 10/23 e 43/23; NT 2024.001), nunca DENIED.
     return { status: 'REJECTED', partnerRef: chave, errors: [{ code: cStat || 'sefaz_sem_cstat', message: xMotivo }] };

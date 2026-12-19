@@ -95,8 +95,8 @@ espera o [[M2]].
   servidor), [[ICMS-EFD]], [[MAQUINA-DE-ESTADOS]], [[LEGAL-REGRAS]], [[SIMULACAO-CENARIO]],
   [[MODULOS-DE-PARCEIROS]], [[BOTADMIN-SYNC]], [[INTEGRA-CONTADOR]].
 - **`executa` dado, esperando a vez da migração:** [[USUARIOS-DO-TENANT]] ([[D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA]]).
-- **BRIEF escrito, faltam os forks e o `executa`:** [[PES-4]] — convenção aplicável e REPIS (`BE-INCR-DP-CONVENCAO`, 19/12;
-  F-CCT-1 a 7). A parte do motor espera o item 2 do B1. Não muda a ordem de B.
+- **BRIEF escrito e forks decididos, falta o `executa`:** [[PES-4]] — convenção aplicável e REPIS (`BE-INCR-DP-CONVENCAO`, 19/12;
+  F-CCT-1 a 7 decididos, [[D-2026-12-19-DP-CONVENCAO]]). A parte do motor espera o item 2 do B1. Não muda a ordem de B.
 - **Sem BRIEF:** [[VINCULO-AGENTE-EXTERNO]] (falta autorizar o PRE-ADR), [[BUILDER-VERTICAIS]] P5 (horizonte).
 - **Bloqueado por outro nó ou gate:** [[HARNESS-LGPD]] (depois do [[HARNESS]]), [[X10i]] (parecer do A1 e [[M2]]),
   [[CSLL-RESSEGURADORES]] (leiaute novo da ECF), [[P-IA]] e a fase CNAB do [[F5]] ([[D6]]), [[E9]] ([[D2]]).
