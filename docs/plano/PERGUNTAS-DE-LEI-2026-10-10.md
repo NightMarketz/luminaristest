@@ -152,6 +152,7 @@ titulo: "Perguntas de lei: documento único (10/10/2026)"
 - **[NOVO] L-COB-1**: a cobrança emitida pelo MP cumpre o art. 42-A do CDC (identificação do fornecedor)? Precisa do boleto real da sonda do M2.
 - **[NOVO] L-COB-2 · baixa parcial**: juros, multa e desconto no título vencido (CDC 52 §1º, CC 406). Junto com lei e contador. Fonte: `ADR-INCR-PARTIAL-SETTLEMENT:379`.
 - **LGPD do contador**: base legal, minimização e retenção de 5 anos dos dados do contador (§4 do ADR-CONTADOR-DELIVERY). Fonte: `CONTADOR-DELIVERY-brief:414`.
+- **[NOVO, 19/12] L-EMAIL-1/2/3**: e-mail pela caixa do cliente: Microsoft 365 sem cláusula da ANPD no contrato lido; cópia da caixa do funcionário ao CRM; e-mail de paciente. Texto em `pesquisas-legais/lgpd-email-oauth/relatorio.md` §5.
 - **P2-LGPD**: dado de saúde na ficha da clínica: campos, base legal, retenção. Fonte: `BE-INCR-P2-VERTICAL-CLINICA-brief:354`.
 - **AUDIT insumo 1 · CRC-VALIDACAO F-V4 · NFE-PREVIEW achado 3**: requisito formal da LGPD para o mascaramento de texto livre; base para enviar o CPF do contador ao CFC (não há RoPA); `dest.cpf` na resposta.
 - **§7-c · valor da aprovação interna**: valor da assinatura e da aprovação internas (MP 2.200-2 art. 10 §2º) e da declaração de contrato (Res. CFC 1.590). Fonte: `BE-INCR-ACCOUNTANT-GOVERNANCE-brief:477`, `FE-INCR-ACCOUNTING-POLICY-VERSION-brief:311`.
