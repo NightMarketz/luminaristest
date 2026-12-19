@@ -60,7 +60,7 @@ describe('PollErro: por que a consulta da nota parou', () => {
     const interno = await mostrar(lng, 'dfe_erro_novo:999 — texto do servidor');
     expect(interno.frase).toContain(generico);
     expect(interno.frase).toContain('999');
-    expect(interno.detalhe).toBe('texto do servidor');
+    expect(interno.detalhe).toBe('erro_novo — texto do servidor');
     expect(interno.tudo).not.toContain('dfe_');
   });
 
@@ -89,6 +89,25 @@ describe('PollErro: por que a consulta da nota parou', () => {
   ] as const)('%s: duplicidade sem assinatura pede para reconectar, fora do detalhe', async (lng, frase) => {
     const r = await mostrar(lng, 'dfe_duplicidade_sem_assinatura: a nota de uma tentativa anterior desta venda está autorizada na SEFAZ; reconecte a assinatura.');
     expect(r.frase).toBe(frase);
+    expect(r.tudo).not.toContain('dfe_');
+  });
+
+  it.each([
+    ['pt', pt.dfe.poll.erro.desconhecido],
+    ['en', en.dfe.poll.erro.desconhecido],
+  ] as const)('%s: falha de assinatura mantém o nome do erro e a exceção no detalhe', async (lng, generico) => {
+    for (const excecao of ['TypeError', 'TimeoutError']) {
+      const r = await mostrar(lng, `dfe_assinatura_psc_indisponivel: ${excecao}`);
+      expect(r.frase).toBe(generico);
+      expect(r.detalhe).toBe(`assinatura_psc_indisponivel: ${excecao}`);
+      expect(r.tudo).not.toContain('dfe_');
+      cleanup();
+    }
+  });
+
+  it.each(['pt', 'en'] as const)('%s: mensagem que é só o código não deixa o detalhe vazio', async (lng) => {
+    const r = await mostrar(lng, 'dfe_ambiente_divergente');
+    expect(r.detalhe).toBe('ambiente_divergente');
     expect(r.tudo).not.toContain('dfe_');
   });
 

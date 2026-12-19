@@ -28,7 +28,8 @@ interface ErroLido {
 
 /**
  * Lê `poll.lastError` (`<código interno>:<cStat> — <texto>`). O código interno não vai para a tela: o texto completo fica na
- * API e no log. Na consulta recusada e na denegada o detalhe é só o motivo da SEFAZ; no resto, a mensagem inteira sem o código `dfe_`.
+ * API e no log. Na consulta recusada e na denegada o detalhe é só o motivo da SEFAZ; no resto, a mensagem inteira, com o nome do erro (sem o
+ * prefixo `dfe_`), porque em falha de assinatura é só ele que diz a causa (`assinatura_psc_indisponivel: TypeError`).
  */
 function lerErro(erro: string): ErroLido {
   const [, nome, codigo] = /^(dfe_[a-z_]+)(?::(\d+))?/.exec(erro) ?? [];
@@ -38,7 +39,7 @@ function lerErro(erro: string): ErroLido {
     conhecido,
     codigo: codigo ?? null,
     chaveInformada: /^dfe_duplicidade_outra_chave\b.*?outra chave de acesso \(([0-9A-Z]{44})\)/.exec(erro)?.[1] ?? null,
-    detalhe: motivo ?? erro.replace(/\bdfe_[a-z_]+(?::\d+)?\s*[:—]?\s*/g, ''),
+    detalhe: motivo ?? erro.replace(/\bdfe_([a-z_]+)(?::\d+)?/g, '$1'),
   };
 }
 
