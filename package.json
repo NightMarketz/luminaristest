@@ -14,7 +14,8 @@
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
-    "turbo": "2.8.21"
+    "turbo": "2.8.21",
+    "zod-validation-error": "^4.0.2"
   },
   "allowScripts": {
     "prisma@6.16.2": true,
