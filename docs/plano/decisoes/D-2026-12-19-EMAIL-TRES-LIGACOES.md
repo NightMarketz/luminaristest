@@ -2,9 +2,9 @@
 id: "D-2026-12-19-EMAIL-TRES-LIGACOES"
 tipo: "decisao"
 dominio: "plataforma"
-titulo: "E-mail no Luminaris terá três ligações: provedor de envio (tipo Resend), OAuth direto com Google e Microsoft, e MCP para os assistentes"
+titulo: "E-mail no Luminaris é por OAuth com Google, Microsoft e outros; MCP para os assistentes; provedor de envio (tipo Resend) sem decisão"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\", sobre as três ligações recomendadas pelo Maestro na mesma conversa. Só documentação: não cobre PRE-ADR, BRIEF nem código"
+autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\", sobre as três ligações recomendadas pelo Maestro na mesma conversa. Depois, no mesmo dia: 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'. Só documentação: não cobre PRE-ADR, BRIEF nem código"
 atualizado: "2026-12-19"
 ---
 # D-2026-12-19-EMAIL-TRES-LIGACOES
@@ -17,18 +17,26 @@ atualizado: "2026-12-19"
 
 > "Deixar documentado que vai ter esses 3"
 
+Depois, no mesmo dia:
+
+> "Para email é oauth, seja com google,outlook etc
+> Resend eu não sei"
+
+A segunda resposta vale sobre a primeira: o OAuth passa a ser o caminho do e-mail, e o provedor de envio volta a ficar
+sem decisão.
+
 ## O que ficou decidido
 
-O Luminaris terá as três ligações, cada uma para um uso. Uma não substitui a outra.
+O e-mail do Luminaris sai pela caixa do próprio cliente, ligada por OAuth.
 
 | # | Ligação | Para quê | Quando |
 |---|---|---|---|
-| 1 | Provedor de envio (Resend ou similar) | O que o sistema envia: proposta, cobrança, convite, troca de senha, avisos | primeira |
-| 2 | OAuth direto com Google e Microsoft, sem MCP | Trazer a conversa do Gmail ou Outlook ao histórico do lead | depois, se os clientes pedirem |
+| 1 | Provedor de envio (Resend ou similar) | A definir | **sem decisão** |
+| 2 | OAuth direto com Google, Microsoft e outros, sem MCP | O e-mail do Luminaris | primeira |
 | 3 | MCP com OAuth | Assistente de IA lê a caixa e rascunha resposta; não envia sozinho | com os [[TEAMMATES]] |
 
 WhatsApp e marcação de clientes não entram aqui: são do BotAdmin ([[D-2026-12-03-BOTADMIN-AGENDA]]).
 
 ## O que não ficou decidido
 
-O provedor da ligação 1, de quem é a conta nele e os demais pontos em aberto listados em [[EMAIL-CONECTORES]].
+Se a ligação 1 existirá, quais serviços entram além de Google e Microsoft, se o OAuth também lê a caixa, e os demais pontos em aberto listados em [[EMAIL-CONECTORES]].
