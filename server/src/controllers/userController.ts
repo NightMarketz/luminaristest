@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { handleApiError } from '../lib/apiUtils';
 import { getFactory } from '@/lib/factory';
 import { getUserContextFromRequest } from '@/lib/authUtils';
+import { generateToken, getAuthToken, verifyToken } from '@/lib/jwt';
 import { CreateUserSchema, UpdateUserSchema, ListUsersQuerySchema, UpdatePreferencesSchema } from '@/features/users/dtos/UserDto';
 
 const UserIdSchema = z.object({ id: z.string().cuid({ message: 'Invalid user ID format' }) });
@@ -71,6 +72,18 @@ export const updateUser = async (req: Request, res: Response) => {
     const service = getFactory().getUserService();
     // Use parse.data directly - any undefined fields are omitted
     const updated = await service.updateUser(idParsed.data.id, parse.data, actor);
+
+    // Changing one's own password ends every session of the account, this device's included. This device gets a new one
+    // from the same mechanism as login, with the SAME deadline as the session it replaces, so the person stays signed in.
+    if (parse.data.password && actor?.userId === idParsed.data.id) {
+      const current = getAuthToken(req);
+      const expiresAt = current ? verifyToken(current).exp : undefined;
+      if (expiresAt !== undefined) {
+        const tokenVersion = (await service.getTokenVersion(updated.id)) ?? 0;
+        const token = generateToken({ id: updated.id, username: updated.username, role: updated.role, tokenVersion }, { expiresAt });
+        return res.json({ success: true, data: updated, session: { token, expiresAt: new Date(expiresAt * 1000).toISOString() } });
+      }
+    }
 
     return res.json({ success: true, data: updated });
   } catch (error) {

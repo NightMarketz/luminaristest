@@ -256,6 +256,14 @@ export class UserService {
       throw new ValidationError('No valid update fields provided');
     }
 
+    // A new password or a role that really changes ends every open session of the account. The version goes up in the
+    // SAME write as the password/role, so there is never a new password with an old session still valid (or the reverse)
+    // if something fails in between. Sending the same role, or changing only name/username/email, leaves sessions alone.
+    const roleChanged = data.role !== undefined && data.role !== existingUser.role;
+    if (data.password || roleChanged) {
+      updateData.tokenVersion = { increment: 1 };
+    }
+
     const updatedUser = await this.userRepository.updateUser(id, updateData);
     return {
       id: updatedUser.id,

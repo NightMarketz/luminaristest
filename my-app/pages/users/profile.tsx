@@ -9,6 +9,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
 import { getCookie } from 'cookies-next';
+import { storeRenewedSession } from '../../lib/api/renewedSession';
 import {
   IoPersonOutline,
   IoMailOutline,
@@ -171,7 +172,9 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
 
     try {
       // Use centralized UserService
-      const updatedUser = await UserService.updateProfile(actor.id, payload);
+      const { user: updatedUser, session } = await UserService.updateOwnProfile(actor.id, payload);
+      // Trocar a própria senha derruba as sessões da conta; a sessão nova mantém esta pessoa logada neste aparelho.
+      if (session) storeRenewedSession(session);
 
       setSuccess(t('profileUpdatedSuccess', 'Profile updated successfully!'));
 
