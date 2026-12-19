@@ -42,7 +42,7 @@ import type { FiscalDocumentEmissionService, FiscalDocumentView } from './Fiscal
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import { resolveEmissorFor } from '../adapters/dfe/resolveEmissor';
 import { deveAlertarAdiamento } from '../models/dfePollAdiamento';
-import { ambienteFromTpAmb, assertTpAmb, DfeTransporteError, DfeTransporteIndisponivelError, tpAmbFor } from '../ports/DfeEmissorPort';
+import { ambienteFromTpAmb, assertTpAmb, DENEGADA_ANTIGA_CODES, DfeTransporteError, DfeTransporteIndisponivelError, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CancelInput, CancelResult, DfeAmbiente, DfeCallContext, DfeEmissorPort, EmissaoResult, EventoNfse } from '../ports/DfeEmissorPort';
 import { AssinaturaRemotaError, isSessaoPscVencida } from '../ports/AssinadorRemotoPort';
 import { bloqueioSessaoPsc } from './DfeAssinaturaResolver';
@@ -133,24 +133,37 @@ function isNaoConsta(result: EmissaoResult): boolean {
  */
 const CONSULTA_INVALIDA_CODES = new Set(['252', '226', '236', '526', '562', '561', '613']);
 
-/** A consulta foi recusada por si (chave/ambiente/idade): repetir não cura. Permanente para o job; 422 na consulta manual. */
+/** A consulta não deu veredito e repetir não cura (recusada por si: chave/ambiente/idade). Permanente para o job; 422 na consulta manual. */
 export class DfeConsultaInvalidaError extends AppError {
   constructor(
     readonly cStat: string,
     readonly xMotivo: string,
+    mensagem?: string,
   ) {
     // Diz só o que a SEFAZ disse (cStat + xMotivo), sem afirmar o motivo nem orientar o operador (BRIEF §6.2/§6.3: o texto de cada
     // código está no Anexo I do MOC, não transcrito).
-    super(`dfe_consulta_invalida:${cStat} — a SEFAZ recusou a consulta (cStat ${cStat}: ${xMotivo || 'sem xMotivo'})`, 422, 'DFE_CONSULTA_INVALIDA');
+    super(mensagem ?? `dfe_consulta_invalida:${cStat} — a SEFAZ recusou a consulta (cStat ${cStat}: ${xMotivo || 'sem xMotivo'})`, 422, 'DFE_CONSULTA_INVALIDA');
     this.name = 'DfeConsultaInvalidaError';
     Object.setPrototypeOf(this, DfeConsultaInvalidaError.prototype);
   }
 }
 
-function consultaInvalidaDe(result: EmissaoResult): { cStat: string; xMotivo: string } | null {
+/**
+ * O erro da consulta que para o job, ou `null`. Denegação em `PROCESSING` é a que veio sem protocolo (com ele a porta devolve
+ * `DENIED`): a SEFAZ respondeu, só não provou, e a mensagem diz isso em vez de "recusou a consulta".
+ */
+function consultaInvalidaDe(result: EmissaoResult): DfeConsultaInvalidaError | null {
   if (result.status !== 'PROCESSING') return null;
-  const e = result.errors.find((x) => CONSULTA_INVALIDA_CODES.has(x.code));
-  return e ? { cStat: e.code, xMotivo: e.message } : null;
+  const recusada = result.errors.find((x) => CONSULTA_INVALIDA_CODES.has(x.code));
+  if (recusada) return new DfeConsultaInvalidaError(recusada.code, recusada.message);
+  const denegada = result.errors.find((x) => DENEGADA_ANTIGA_CODES.has(x.code));
+  if (!denegada) return null;
+  return new DfeConsultaInvalidaError(
+    denegada.code,
+    denegada.message,
+    `dfe_denegada_sem_protocolo:${denegada.code} — a SEFAZ respondeu que a nota está denegada, mas não enviou o protocolo que comprova isso ` +
+      `(cStat ${denegada.code}: ${denegada.message || 'sem xMotivo'}). O número continua reservado.`,
+  );
 }
 
 export interface NaoConstaContagem {
@@ -452,7 +465,7 @@ export class FiscalDocumentLifecycleService {
     const ctx = full ? await this.ctxDe(scope, full, port, false) : undefined;
     const result = ctx ? await port.consultar(ref, ctx) : await port.consultar(ref);
     const invalida = consultaInvalidaDe(result);
-    if (invalida) throw new DfeConsultaInvalidaError(invalida.cStat, invalida.xMotivo);
+    if (invalida) throw invalida;
     if (!isNaoConsta(result)) {
       await this.applyResult(scope, doc, result);
       return;
@@ -586,9 +599,9 @@ export class FiscalDocumentLifecycleService {
           continue;
         }
         if (error instanceof DfeConsultaInvalidaError) {
-          // F-DEN-2 a: a SEFAZ recusou a CONSULTA (chave/ambiente/idade), não a nota — repetir não cura. Ramo próprio ANTES do
+          // F-DEN-2 a: a SEFAZ recusou a CONSULTA (chave/ambiente/idade), não a nota, ou respondeu denegação sem protocolo — repetir não cura. Ramo próprio ANTES do
           // `dfe_`-skip (que contaria como `skipped` e esconderia o alerta); `isPermanentPollError` desiste na 1ª ocorrência.
-          logger.error('dfe_poll_pending: a SEFAZ recusou a consulta (cStat da própria consulta) — o job para; ação humana', {
+          logger.error('dfe_poll_pending: a consulta não dá veredito e repetir não cura — o job para; ação humana', {
             documentId: doc.id,
             cStat: error.cStat,
             error: message,

@@ -233,6 +233,41 @@ describe('DENIED substituível + consulta que termina (PR-0)', () => {
       expect(chamadasDe(d.id)).toBe(2);
     });
 
+    it.each(['110', '301', '302'])(
+      'denegação sem protocolo (%s): o job para na 1ª consulta com o motivo; re-armar consulta de novo; com o protocolo vira DENIED e solta a venda',
+      async (cStat) => {
+        const d = await nota();
+        consultaDevolve(d.id, (ref) => ({ status: 'PROCESSING', partnerRef: ref, errors: [{ code: cStat, message: 'Uso Denegado' }] }));
+        expect(await tick()).toMatchObject({ gaveUp: 1, gaveUpIds: [d.id], failed: 1, skipped: 0 });
+        let r = await row(d.id);
+        expect(r).toMatchObject({ status: 'PROCESSING', numero: d.numero, saleKey: d.saleId });
+        expect(r.pollGaveUpAt).not.toBeNull();
+        expect(r.pollLastError).toContain(`dfe_denegada_sem_protocolo:${cStat}`);
+        expect(r.pollLastError).toContain('Uso Denegado');
+        expect(r.pollLastError).not.toContain('recusou');
+        await tick();
+        expect(chamadasDe(d.id)).toBe(1);
+
+        // Pela tela ("consultar"): 422 com o mesmo motivo, e a nota segue parada e visível.
+        await expect(service.consultarUm(scope, d.id)).rejects.toMatchObject({ statusCode: 422, cStat, message: expect.stringContaining('dfe_denegada_sem_protocolo') });
+        expect((await row(d.id)).pollGaveUpAt).not.toBeNull();
+        expect(chamadasDe(d.id)).toBe(2);
+
+        await service.rearmarPoll(scope, d.id);
+        expect((await row(d.id)).pollGaveUpAt).toBeNull();
+        await tick();
+        expect(chamadasDe(d.id)).toBe(3);
+        expect((await row(d.id)).pollGaveUpAt).not.toBeNull();
+
+        await service.rearmarPoll(scope, d.id);
+        consultaDevolve(d.id, (ref) => ({ status: 'DENIED', partnerRef: ref, errors: [{ code: cStat, message: 'Uso Denegado' }] }));
+        await tick();
+        r = await row(d.id);
+        expect(r).toMatchObject({ status: 'DENIED', numero: d.numero, saleKey: `denied:${d.id}:${d.saleId}` });
+        expect((await nota('SENT', d.saleId)).saleKey).toBe(d.saleId);
+      },
+    );
+
     it('217 CONTINUA pelo naoRecebida (1ª consulta conta, não desiste, não é consulta inválida)', async () => {
       const d = await nota();
       consultaDevolve(d.id, (ref) => ({ status: 'PROCESSING', partnerRef: ref, errors: [{ code: '217', message: 'não consta' }] }));

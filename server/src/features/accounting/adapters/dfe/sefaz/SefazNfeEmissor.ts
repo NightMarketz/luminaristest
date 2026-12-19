@@ -5,7 +5,7 @@ import { NFE_NS, escapeXml, partesDaChave, serializeNfe, CUF_POR_SIGLA } from '.
 import { assinarEnveloped, digestValueDe } from '../../../../../lib/dfeXmlSign';
 import { assertChaveAcesso, locateInfNFe, readNfeTree, str } from '../../../../../lib/nfe';
 import { NfePayloadSchema, type NfePayload } from '../../../dtos/NfePayloadDto';
-import { tpAmbFor } from '../../../ports/DfeEmissorPort';
+import { DENEGADA_ANTIGA_CODES, tpAmbFor } from '../../../ports/DfeEmissorPort';
 import type {
   CancelInput,
   CancelResult,
@@ -79,12 +79,6 @@ const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_
 
 const AUTORIZADO = new Set(['100', '150']); // [WS-CSTAT] 100 autorizado; 150 autorizado fora de prazo
 const DUPLICIDADE = new Set(['204', '539']); // [WS-CSTAT] duplicidade de NF-e
-/**
- * Uso denegado (110; 301 emitente; 302 destinatário): só existe em nota ANTIGA, por isso só o `consultar` usa. A denegação acabou —
- * NFC-e desde 04/09/2023 (Ajuste SINIEF 10/23), NF-e pelo Ajuste SINIEF 43/23 (NT 2024.001 v1.20) — e a irregularidade fiscal virou
- * rejeição (781, 302, 303, 307). A rejeitada não fica arquivada na SEFAZ: se a consulta ACHA a nota com um destes, é denegada antiga.
- */
-const DENEGADA_ANTIGA = new Set(['110', '301', '302']);
 /**
  * MOC 7.0 Anexo I, regra 2B08-40 (p. 135): "NF-e já cadastrada e está Denegada". A SEFAZ procura por modelo, UF, CNPJ, série e NÚMERO, não
  * pela chave: o número é de uma denegada antiga. Consultar não serve — o reenvio sorteia cNF novo, e a chave que temos não é a denegada.
@@ -213,10 +207,10 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     }
     // Denegada ANTIGA (MOC 7.0 VG §5.1.6, Tab. 5-4): tem protocolo, "Gravar" e CONSOME o número — terminal, mas não é REJECTED (a rejeitada
     // é descartada e libera o reenvio com o mesmo número). ER08: a nota localizada com 110 vem COM o protocolo de denegação (`protNFe`).
-    // Sem ele não há prova de que a nota existe: PROCESSING, que não solta o número, e o abandono da consulta aparece na tela. Com ele, o
-    // código vale no topo ou no `infProt`, que pode trazer o motivo específico (ex.: topo 110, protocolo 303).
+    // Sem ele não há prova de que a nota existe: PROCESSING com o código, que não solta o número; o serviço para a consulta
+    // e avisa na tela. Com ele, o código vale no topo ou no `infProt`, que pode trazer o motivo específico (ex.: topo 110, protocolo 303).
     const cStatProt = str(prot.cStat);
-    const denegacao = cStatProt ? [cStat, cStatProt].find((c) => DENEGADA_ANTIGA.has(c)) : undefined;
+    const denegacao = cStatProt ? [cStat, cStatProt].find((c) => DENEGADA_ANTIGA_CODES.has(c)) : undefined;
     if (denegacao) return { status: 'DENIED', partnerRef, errors: [{ code: denegacao, message: str(prot.xMotivo) || str(r.xMotivo) }] };
     return { status: 'PROCESSING', partnerRef, errors: [{ code: cStat || 'sefaz_sem_cstat', message: str(r.xMotivo) }] };
   }
