@@ -15,7 +15,7 @@ import request from 'supertest';
 import { randomBytes } from 'node:crypto';
 import { Role } from '@/features/users/models/User.model';
 import prisma from '@/lib/prisma';
-import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader, seedUnit, seedUser } from '@test/helpers';
 
 const app = makeApp();
 type U = { id: string; username: string; role?: Role };
@@ -323,9 +323,11 @@ describe('DELETE /api/accounting/psc-providers/:id', () => {
     return (res.body.data as Array<{ id: string }>).map((p) => p.id);
   };
 
-  beforeAll(() => {
+  beforeAll(async () => {
     process.env.DFE_PSC_KEYS = `1:${randomBytes(32).toString('base64')}`;
     process.env.DFE_PSC_KEY_ACTIVE = '1';
+    // A sessão exige a linha do usuário por trás do token.
+    await seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role });
   });
   afterAll(() => {
     delete process.env.DFE_PSC_KEYS;
