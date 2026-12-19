@@ -30,6 +30,8 @@ describe('539 — leitura da outra chave (MOC 7.0 Anexo I, 2B08-10, p. 134)', ()
       expect(tentativaDaChave(A, [tentativa(1, payload(A, over)), corrente], 2)).toBeNull();
     }
     expect(tentativaDaChave(A, [tentativa(1, '{'), corrente], 2)).toBeNull();
+    const outroNumero = comDv('3526121122233300018165001000000002112345678');
+    expect(tentativaDaChave(outroNumero, [tentativa(1, payload(outroNumero)), corrente], 2)).toBeNull(); // gravada por nós, mas de outro número
     expect(tentativaDaChave(A, [tentativa(1, payload(A, { vNF: undefined })), tentativa(2, payload(B, { vNF: undefined }))], 2)).toBeNull();
   });
 
