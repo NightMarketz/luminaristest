@@ -1,6 +1,6 @@
 # Correção de PR — rotina que conserta o que está parado
 
-> Roda por agendamento do T3 de hora em hora (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
+> Fonte canônica da rotina. A rotina no T3 está desligada (conferido em 18/12/2026); este prompt roda quando o dono ou o agente responsável o inicia (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
 > Regra inteira neste arquivo; o passo de cada PR está na tabela de `.claude/skills/_OPERATING-GATES.md` (OPS-005 item 8).
 >
 > **Claude Ship** (acompanhar um PR ao vivo, num chat seu): 1) ponha a etiqueta `claude-ship` no PR; 2) abra o

@@ -1,6 +1,6 @@
 # Prompt da rotina — Merge do verde
 
-Fonte canônica no Git para as rotinas agendadas `Merge do verde` (08:30) e `Merge do verde 16:30` no T3 Code.
+Fonte canônica no Git para as rotinas `Merge do verde` e `Merge do verde 16:30` do T3 Code. As duas rotinas no T3 estão desligadas (conferido em 18/12/2026); este prompt roda quando o dono ou o agente responsável o inicia.
 
 ```text
 MODO: REAL
@@ -15,7 +15,7 @@ REGRAS (leia na sua worktree, que parte da main; não invente régua):
 - Você NÃO usa o canal 1 (resposta do dono na fila) para mergear: isso é da rotina "Merge do lote do dono".
 - Esta rotina roda DEPOIS da rotina "Lote do dono". No modo REAL, se `$T/lote-<hoje>.md` não existir, relate e pare: não corra com ela. No modo TESTE, siga mesmo sem ele e diga que faltou.
 
-ESTADO: revisão e "Correção de PR" rodam de hora em hora; você roda 2×/dia (08:30 e 16:30). Onde a tabela do OPS-005 item 8 nomeia o responsável, escreva quem vale hoje: para FAIL, check vermelho, conflito ou ajuste de camada, "Correção de PR (de hora em hora)"; para revisão, "revisor noturno (de hora em hora)".
+ESTADO: as rotinas do T3 (você, a revisão e "Correção de PR") estão desligadas (conferido em 18/12/2026) e rodam quando o dono ou o agente responsável as inicia. Onde a tabela do OPS-005 item 8 nomeia o responsável, escreva quem vale hoje: para FAIL, check vermelho, conflito ou ajuste de camada, "Correção de PR"; para revisão, "revisor noturno".
 
 EXECUTOR: antes do passo 1, leia `gh secret list` e `gh variable list`. Com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, quem mergeia é o robô `scripts/merge-listener.mjs`, só com o OK do dono na ponta; esta rotina não mergeia nada, nem o que ele recusa por `ok-dono` ou `tamanho` (esse é do Maestro): pule o passo 4 inteiro, escreva "robô (OK do dono na ponta)" ou "Maestro" no resultado dos MERGEAR e faça o resto (perguntas do lote e relatório). Faltou algum dos três: o passo 4 vale como está. Comando falhou: não mergeie nada e relate.
 

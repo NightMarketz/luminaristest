@@ -1,6 +1,6 @@
 # Revisão de PR — de hora em hora
 
-> Roda por agendamento do T3 de hora em hora (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
+> Fonte canônica da rotina. A rotina no T3 está desligada (conferido em 18/12/2026); este prompt roda quando o dono ou o agente responsável o inicia (ou colado pelo dono num chat dele). A 1ª linha é a autorização citável.
 > Regra inteira neste arquivo. Par do `.claude/prompts/maestro.md` (turno do dia).
 
 ---
