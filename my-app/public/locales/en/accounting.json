@@ -2796,7 +2796,10 @@
     },
     "reenviar": {
       "error": "Could not resend.",
-      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt."
+      "desligado": "Issuing this type of invoice is turned off on the server, so it cannot be resent.",
+      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt.",
+      "hintNfe": "Fix the reason above before resending. The invoice is rebuilt with the current sale and registration data.",
+      "outroAmbiente": "This invoice belongs to a different environment (test or production) than the one configured today, so it cannot be resent."
     },
     "rejeicao": {
       "add": "Add error",

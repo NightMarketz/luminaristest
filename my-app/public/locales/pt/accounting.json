@@ -2796,7 +2796,10 @@
     },
     "reenviar": {
       "error": "Não foi possível reenviar.",
-      "hint": "Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada."
+      "desligado": "A emissão deste tipo de nota está desligada no servidor; por isso não dá para reenviar.",
+      "hint": "Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada.",
+      "hintNfe": "Corrija o motivo acima antes de reenviar. A nota é montada de novo com os dados atuais da venda e do cadastro.",
+      "outroAmbiente": "Esta nota é de outro ambiente (teste ou produção) que não o configurado hoje; por isso não dá para reenviar."
     },
     "rejeicao": {
       "add": "Adicionar erro",
