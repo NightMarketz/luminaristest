@@ -26,7 +26,7 @@ export function proposalBeforeOf(payload: unknown): Record<string, unknown> | un
 
 /**
  * O `before` que a proposta de UPDATE grava: o que cada campo de `changes` tem agora em `currentData` (campo ausente
- * vira `null`). O único construtor do formato, usado por teammate e chat; quem lê é `proposalBeforeOf`.
+ * vira `null`). O Ãºnico construtor do formato, usado por teammate e chat; quem lÃª Ã© `proposalBeforeOf`.
  */
 export function proposalBeforeFrom(currentData: unknown, changes: Record<string, unknown>): Record<string, unknown> {
   const current = (typeof currentData === 'object' && currentData !== null ? currentData : {}) as Record<string, unknown>;
