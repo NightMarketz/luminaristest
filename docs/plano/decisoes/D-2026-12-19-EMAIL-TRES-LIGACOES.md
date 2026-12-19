@@ -4,7 +4,7 @@ tipo: "decisao"
 dominio: "plataforma"
 titulo: "E-mail no Luminaris é por OAuth com Google, Microsoft e outros; MCP para os assistentes; provedor de envio (tipo Resend) sem decisão"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\", sobre as três ligações recomendadas pelo Maestro na mesma conversa. Depois, no mesmo dia: 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'. Só documentação: não cobre PRE-ADR, BRIEF nem código"
+autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\", sobre as três ligações recomendadas pelo Maestro na mesma conversa. Depois, no mesmo dia: 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'; e, sobre o aplicativo de OAuth, 'um por cliente'. Só documentação: não cobre PRE-ADR, BRIEF nem código"
 atualizado: "2026-12-19"
 ---
 # D-2026-12-19-EMAIL-TRES-LIGACOES
@@ -25,9 +25,15 @@ Depois, no mesmo dia:
 A segunda resposta vale sobre a primeira: o OAuth passa a ser o caminho do e-mail, e o provedor de envio volta a ficar
 sem decisão.
 
+Perguntado se haverá um aplicativo de OAuth para todos ou um por cliente, quais serviços entram, e sobre a LGPD:
+
+> "um por cliente
+> Não sei, me sugira vc
+> pesquisa lgpd"
+
 ## O que ficou decidido
 
-O e-mail do Luminaris sai pela caixa do próprio cliente, ligada por OAuth.
+O e-mail do Luminaris sai pela caixa do próprio cliente, ligada por OAuth. Cada cliente tem o seu aplicativo de OAuth.
 
 | # | Ligação | Para quê | Quando |
 |---|---|---|---|
