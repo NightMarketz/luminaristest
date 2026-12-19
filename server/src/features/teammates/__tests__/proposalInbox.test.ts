@@ -3,7 +3,7 @@
  * injetado). Cenário: dono "caixa-dono" com o teammate "Conciliador"; uma proposta do chat (sem payload, sem prazo) e
  * propostas do teammate (com payload e `expiresAt`). Decisões: D-2026-11-07-TM-PR7-LACUNAS (L-PR7-1..4).
  */
-import type { ActionProposal } from 'generated/prisma';
+import type { ActionProposal, Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
 import type { ProposalRead } from '../dtos/TeammatesDto';
 import { Role } from '../../users/models/User.model';
@@ -71,6 +71,7 @@ function setup(rows: ActionProposal[], clock: () => Date = () => AGORA) {
   const tables: jest.Mocked<ITableRowWriter> = {
     createTableData: jest.fn(async (..._a: unknown[]) => ({ id: 'linha1' })) as never,
     updateTableData: jest.fn(async (..._a: unknown[]) => ({ id: 'linha2' })) as never,
+    getRowDataInTx: jest.fn(async (..._a: unknown[]) => ({ nome: 'Ana' })) as never,
   };
   const effects = { afterDataWrite: jest.fn() };
   const teammates = { listLive: jest.fn(async () => [{ id: 'tm1', name: 'Conciliador' }]) };
@@ -217,5 +218,71 @@ describe('item 33 — expireDue usa o relógio do serviço', () => {
     await expect(svc.confirm(dono, 'tm-p1')).rejects.toMatchObject({ statusCode: 409, errorCode: PROPOSTA_NAO_PENDENTE });
     expect(store.get('tm-p1')!.status).toBe('EXPIRED');
     expect(tables.updateTableData).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Correção 3 (19/12/2026, dono: "executa os dois"): confirmar um UPDATE não grava por cima de um registro que mudou
+ * depois da proposta. A referência é `payload.before` (valor dos campos que a proposta altera, no instante em que
+ * nasceu); a checagem lê a linha pela MESMA tx da escrita.
+ */
+describe('correção 3 — proposta velha: o registro mudou desde que a proposta nasceu', () => {
+  const CODIGO = 'PROPOSTA_REGISTRO_ALTERADO';
+  const comReferencia = (before?: Record<string, unknown>) => row({
+    id: 'tm-p2', teammateId: 'tm1', expiresAt: DEPOIS, action: 'UPDATE',
+    payload: { kind: 'TABLE_ROW', action: 'UPDATE', tableId: 'tb1', data: { id: 'linha2', nome: 'Bia' }, ...(before ? { before } : {}) } as Prisma.JsonObject,
+  });
+
+  it('o campo que a proposta altera mudou: 409 com código próprio, nada gravado, a proposta segue PENDING', async () => {
+    const { svc, store, tables, effects } = setup([comReferencia({ nome: 'Ana' })]);
+    tables.getRowDataInTx.mockResolvedValueOnce({ nome: 'Caio', idade: 30 });
+    await expect(svc.confirm(dono, 'tm-p2')).rejects.toMatchObject({ statusCode: 409, errorCode: CODIGO, message: expect.stringContaining('nova conferência') });
+    expect(tables.updateTableData).not.toHaveBeenCalled();
+    expect(effects.afterDataWrite).not.toHaveBeenCalled();
+    expect(store.get('tm-p2')!.status).toBe('PENDING');
+  });
+
+  it('só OUTRO campo mudou: não bloqueia, grava', async () => {
+    const { svc, tables } = setup([comReferencia({ nome: 'Ana' })]);
+    tables.getRowDataInTx.mockResolvedValueOnce({ nome: 'Ana', idade: 99 });
+    await svc.confirm(dono, 'tm-p2');
+    expect(tables.updateTableData).toHaveBeenCalledWith(dono, 'linha2', { data: { nome: 'Bia' } }, { tx: { tx: true } });
+  });
+
+  it('a leitura e a escrita usam a mesma tx', async () => {
+    const { svc, tables } = setup([comReferencia({ nome: 'Ana' })]);
+    tables.getRowDataInTx.mockResolvedValueOnce({ nome: 'Ana' });
+    await svc.confirm(dono, 'tm-p2');
+    const txLeitura = tables.getRowDataInTx.mock.calls[0][2];
+    const txEscrita = (tables.updateTableData.mock.calls[0][3] as { tx: unknown }).tx;
+    expect(txLeitura).toBe(txEscrita);
+  });
+
+  it('campo que não existia na referência (null) e agora tem valor: bloqueia; segue sem valor: grava', async () => {
+    const velha = row({
+      id: 'tm-p3', teammateId: 'tm1', expiresAt: DEPOIS, action: 'UPDATE',
+      payload: { kind: 'TABLE_ROW', action: 'UPDATE', tableId: 'tb1', data: { id: 'linha2', tel: '99' }, before: { tel: null } },
+    });
+    const a = setup([velha]);
+    a.tables.getRowDataInTx.mockResolvedValueOnce({ nome: 'Ana', tel: '11' });
+    await expect(a.svc.confirm(dono, 'tm-p3')).rejects.toMatchObject({ errorCode: CODIGO });
+    const b = setup([velha]);
+    b.tables.getRowDataInTx.mockResolvedValueOnce({ nome: 'Ana' });
+    await b.svc.confirm(dono, 'tm-p3');
+    expect(b.tables.updateTableData).toHaveBeenCalledTimes(1);
+  });
+
+  it('proposta antiga, sem valor de referência (chat ou teammate anterior a esta correção): confirma como antes, sem ler a linha', async () => {
+    const { svc, tables } = setup([doTeammate]);
+    await svc.confirm(dono, 'tm-p1');
+    expect(tables.getRowDataInTx).not.toHaveBeenCalled();
+    expect(tables.updateTableData).toHaveBeenCalledTimes(1);
+  });
+
+  it('o registro foi apagado: a checagem deixa a decisão ao serviço dono (404 dele), sem 409 inventado', async () => {
+    const { svc, tables } = setup([comReferencia({ nome: 'Ana' })]);
+    tables.getRowDataInTx.mockResolvedValueOnce(null);
+    tables.updateTableData.mockRejectedValueOnce(new Error('Data entry not found.'));
+    await expect(svc.confirm(dono, 'tm-p2')).rejects.toThrow('Data entry not found.');
   });
 });

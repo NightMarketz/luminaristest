@@ -12,24 +12,16 @@ import type { DocumentSearchService } from '../../documents/services/DocumentSea
 import { SearchDocumentsToolArgsSchema } from '../../documents/dtos/DocumentDto';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import type { RagTurn } from './ragTurn';
-import { SchemaValidator } from '../../dynamicTables/public/schemaValidator';
-import type { ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
-
-const proposalValidator = new SchemaValidator();
+import { proposalDataIssue } from '../../dynamicTables/public/proposalData';
 
 /**
  * BRD F-57.3: a proposta é conferida contra o schema da tabela ao ser criada (completa no CREATE, parcial no
  * UPDATE), com o mesmo validador da confirmação. Inválida → recusa ao modelo, nenhuma proposta gravada.
+ * A conferência é a mesma do `TeammateRunner` (`proposalDataIssue`).
  */
 function proposalDataError(data: Record<string, unknown>, schema: unknown, isPartial: boolean, tableName: string) {
-    try {
-        proposalValidator.validateDataAgainstSchema(data, schema as ITableSchema, isPartial);
-        return null;
-    } catch (error) {
-        if (!(error instanceof ValidationError)) throw error;
-        const fields = error.details ? Object.keys(error.details) : [];
-        return agentToolError('DADOS_INVALIDOS', `Os dados não valem para a tabela "${tableName}"${fields.length ? `: confira ${fields.join(', ')}` : ''}.`);
-    }
+    const issue = proposalDataIssue(data, schema, isPartial, tableName);
+    return issue ? agentToolError('DADOS_INVALIDOS', issue) : null;
 }
 
 /** Linhas devolvidas por query_table_data ao modelo (o `total` diz quantas casam no banco). */

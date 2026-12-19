@@ -760,6 +760,16 @@ export class DynamicTableService {
    * `options.restoredFromVersion` (BE-INCR-DT-VERSION-LEDGER item 14): só o restore passa — a versão que esta
    * escrita grava vira `RESTORE` apontando para a versão de origem. Plugins seguem gravando `RULE`.
    */
+  /**
+   * Dados da linha lidos pela tx do chamador, com a mesma checagem de acesso do `updateTableData`. A guarda de proposta
+   * velha (TEAMMATES) lê aqui e escreve em seguida na MESMA tx: nenhuma escrita entra entre a conferência e o update.
+   */
+  public async getRowDataInTx(user: UserContext, dataId: string, tx: Prisma.TransactionClient): Promise<Record<string, unknown> | null> {
+    await this.findTableForData(user, dataId);
+    const row = await this.repoFor(tx).findDataById(dataId);
+    return row ? (row.data as Record<string, unknown>) : null;
+  }
+
   async updateTableData(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: { isSystem?: boolean; tx?: Prisma.TransactionClient; restoredFromVersion?: number }) {
     const table = await this.findTableForData(user, dataId);
     if (!this.policy.canManageData(user, table)) {

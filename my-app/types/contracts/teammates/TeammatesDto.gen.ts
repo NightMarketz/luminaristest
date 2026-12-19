@@ -33,6 +33,9 @@ tableId: string
 data: {
 [k: string]: unknown
 }
+before?: {
+[k: string]: unknown
+}
 } | {
 kind: "SETTLEMENT_MATCH"
 statementLineId: string
@@ -62,6 +65,9 @@ kind: "TABLE_ROW"
 action: ("CREATE" | "UPDATE" | "DELETE")
 tableId: string
 data: {
+[k: string]: unknown
+}
+before?: {
 [k: string]: unknown
 }
 } | {
