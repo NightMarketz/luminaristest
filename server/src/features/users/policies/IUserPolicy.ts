@@ -31,22 +31,26 @@ export interface IUserPolicy {
    * Checks if the actor can update a target user.
    * @param actor - The user attempting the action, or null for unauthenticated requests
    * @param targetUserId - ID of the user being updated
+   * @param targetRole - role of the target as stored in the database (never the caller's claim)
    * @returns true if the actor has permission to update the target user
    */
-  canUpdate(actor: UserContext | null, targetUserId: string): boolean;
+  canUpdate(actor: UserContext | null, targetUserId: string, targetRole: string): boolean;
 
   /**
    * Checks if the actor can change a user's role.
    * @param actor - The user attempting the action, or null for unauthenticated requests
-   * @returns true if the actor has permission to change user roles
+   * @param targetRole - current role of the target as stored in the database
+   * @param newRole - role being assigned
+   * @returns true if the actor has permission to change this role to that one
    */
-  canChangeRole(actor: UserContext | null): boolean;
+  canChangeRole(actor: UserContext | null, targetRole: string, newRole: string): boolean;
 
   /**
    * Checks if the actor can delete a target user.
    * @param actor - The user attempting the action, or null for unauthenticated requests
    * @param targetUserId - ID of the user being deleted
+   * @param targetRole - role of the target as stored in the database (never the caller's claim)
    * @returns true if the actor has permission to delete the target user
    */
-  canDelete(actor: UserContext | null, targetUserId: string): boolean;
+  canDelete(actor: UserContext | null, targetUserId: string, targetRole: string): boolean;
 } 
