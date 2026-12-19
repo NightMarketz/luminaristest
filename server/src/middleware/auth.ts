@@ -117,10 +117,12 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     const payload = verifyToken(token);
 
     // §3.4 #3 — a token issued before the last logout carries an older version. A user that no
-    // longer exists is left to the downstream handlers (unchanged behavior).
+    // longer exists has no valid session either: every token this API issues (login, register) belongs to
+    // an existing user row, so `null` answers like any other invalid token (same 401 body, no oracle).
+    // A failed read throws into the catch below and also ends in 401 — never in a pass-through.
     // §3.4 #20 — the same read carries the user's real createdAt/updatedAt (no second query).
     const authState = await getFactory().getUserService().getAuthState(String(payload.id || payload.userId || ''));
-    if (authState !== null && (payload.tokenVersion ?? 0) !== authState.tokenVersion) {
+    if (authState === null || (payload.tokenVersion ?? 0) !== authState.tokenVersion) {
       res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
       return;
     }

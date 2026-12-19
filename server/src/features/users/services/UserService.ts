@@ -182,14 +182,19 @@ export class UserService {
     if (!actor) {
       throw new UnauthorizedError('Authentication required to update user');
     }
-    if (!this.userPolicy.canUpdate(actor, id)) {
-      throw new ForbiddenError('You are not authorized to update this user');
-    }
 
     // Input is validated at the boundary (controller via DTO); the service trusts the typed input.
+    // The policy decides with the TARGET's role as stored in the database. A target that does not exist is judged
+    // as an ordinary account, so a caller who could never touch it still gets 403 before learning it is missing.
     const existingUser = await this.userRepository.getUserById(id);
     if (!existingUser) {
+      if (!this.userPolicy.canUpdate(actor, id, Role.USER)) {
+        throw new ForbiddenError('You are not authorized to update this user');
+      }
       throw new NotFoundError('User not found');
+    }
+    if (!this.userPolicy.canUpdate(actor, id, existingUser.role)) {
+      throw new ForbiddenError('You are not authorized to update this user');
     }
 
     // §3.4 #6 — changing one's own password or email requires the current password.
@@ -215,7 +220,7 @@ export class UserService {
 
     // Handle role update
     if (data.role !== undefined) {
-      if (this.userPolicy.canChangeRole(actor)) {
+      if (this.userPolicy.canChangeRole(actor, existingUser.role, data.role)) {
         // Prevent locking out the system by demoting the last remaining admin.
         // (Mirrors the deleteUser last-admin guard.)
         if (
@@ -285,13 +290,17 @@ export class UserService {
     if (!actor) {
       throw new UnauthorizedError('Authentication required to delete user');
     }
-    if (!this.userPolicy.canDelete(actor, id)) {
-      throw new ForbiddenError('You are not authorized to delete this user');
-    }
 
+    // Same order as updateUser: the policy gets the target's stored role; a missing target is judged as an ordinary account.
     const user = await this.userRepository.getUserById(id);
     if (!user) {
+      if (!this.userPolicy.canDelete(actor, id, Role.USER)) {
+        throw new ForbiddenError('You are not authorized to delete this user');
+      }
       throw new NotFoundError('User not found');
+    }
+    if (!this.userPolicy.canDelete(actor, id, user.role)) {
+      throw new ForbiddenError('You are not authorized to delete this user');
     }
 
     // Prevent locking out the system by deleting the last remaining admin.

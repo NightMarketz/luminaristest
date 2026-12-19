@@ -17,13 +17,24 @@ import jwt from 'jsonwebtoken';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { authMiddleware } = require('../auth') as typeof import('../auth');
 
-// §3.4 #3 — the middleware reads User.tokenVersion; null = user not in the DB, version check skipped.
-let mockAuthState: unknown = null;
+// §3.4 #3 — the middleware reads User.tokenVersion; null = user not in the DB, which is a 401 (a token
+// without a user row is never valid). Default: an existing user at token version 0.
+const existingUserState = () => ({ tokenVersion: 0, createdAt: new Date(), updatedAt: new Date(), membership: null });
+let mockAuthState: unknown = existingUserState();
+let mockAuthStateError: Error | null = null;
 jest.mock('@/lib/factory', () => ({
-  getFactory: () => ({ getUserService: () => ({ getAuthState: async () => mockAuthState }) }),
+  getFactory: () => ({
+    getUserService: () => ({
+      getAuthState: async () => {
+        if (mockAuthStateError) throw mockAuthStateError;
+        return mockAuthState;
+      },
+    }),
+  }),
 }));
 afterEach(() => {
-  mockAuthState = null;
+  mockAuthState = existingUserState();
+  mockAuthStateError = null;
 });
 
 // ---------------------------------------------------------------------------
@@ -85,6 +96,50 @@ describe('authMiddleware', () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(next).toHaveBeenCalledWith();
       expect(req.headers!['x-user-id']).toBe('user-123');
+      expect(ctx.statusCode).toBeUndefined();
+    });
+  });
+
+  describe('session without a user row (account deleted, DB failure)', () => {
+    it('returns 401 when the user no longer exists, even with a valid signature and an ADMIN role claim', async () => {
+      mockAuthState = null;
+      const token = signToken({ id: 'ghost', username: 'ghost', role: 'ADMIN' });
+      const req = makeReq('/api/chat', 'GET', `Bearer ${token}`);
+
+      const { ctx, next } = await run(req);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(ctx.statusCode).toBe(401);
+      expect(ctx.body).toMatchObject({ code: 'UNAUTHORIZED' });
+      expect(req.headers!['x-user-id']).toBeUndefined();
+      expect(req.headers!['x-user-role']).toBeUndefined();
+    });
+
+    it('answers the same body as any other invalid token (no oracle for "user was deleted")', async () => {
+      mockAuthState = null;
+      const token = signToken({ id: 'ghost', username: 'ghost', role: 'USER' });
+      const ghost = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+      const invalid = await run(makeReq('/api/chat', 'GET', 'Bearer lixo'));
+
+      expect(ghost.ctx.statusCode).toBe(401);
+      expect(ghost.ctx.body).toEqual(invalid.ctx.body);
+    });
+
+    it('fails closed (401, no next) when reading the user state throws', async () => {
+      mockAuthStateError = new Error('db down');
+      const token = signToken({ id: 'user-1', username: 'alice', role: 'ADMIN' });
+      const { ctx, next } = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+
+      expect(next).not.toHaveBeenCalled();
+      expect(ctx.statusCode).toBe(401);
+    });
+
+    it('still lets an existing user through (version match)', async () => {
+      mockAuthState = existingUserState();
+      const token = signToken({ id: 'user-1', username: 'alice', role: 'USER' });
+      const { ctx, next } = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+
+      expect(next).toHaveBeenCalledTimes(1);
       expect(ctx.statusCode).toBeUndefined();
     });
   });

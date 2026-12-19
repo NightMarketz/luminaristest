@@ -10,7 +10,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { Role } from '@/features/users/models/User.model';
-import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader, seedUser } from '@test/helpers';
 
 const app = makeApp();
 const FONTE_TESTE = 'teste-guarda-simples-formato';
@@ -28,9 +28,12 @@ const SEMENTE = [
 describe('tabelas do Simples × regra de formato', () => {
   beforeAll(async () => {
     pushTestSchema();
+    // A sessão exige a linha do usuário por trás do token.
+    await seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role });
   }, 120000);
 
   afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: PADMIN.id } });
     await prisma.legalParameter.deleteMany({ where: { fonte: FONTE_TESTE } });
     await getFactory().getLegalParameterService().aquecer();
     await prisma.$disconnect();
