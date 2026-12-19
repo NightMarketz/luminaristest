@@ -49,7 +49,7 @@ BYOK, sem contratar PSC (D5 de 30/10); vigência só por data de efeito, com o s
 | F1 — cadastros e tabelas legais | idem, PR-2..PR-6 | em execução (03/11): PR-2 #1016, PR-3 #1026; PR-4..PR-6 a fazer |
 | SST (núcleo, F-DP-13) | `BE-INCR-DP-SST` | sem BRIEF (encaixe no §7 do BRIEF de F0+F1) |
 | F2 — motor mensal | [`BE-INCR-DP-F2-brief.md`](../../accounting/BE-INCR-DP-F2-brief.md) PR-0R, PR-0..PR-6 | BRIEF escrito (05/11, revisto 06/11); forks F-DPF-1..13 decididos (06/11); sem `executa` |
-| Convenção aplicável e REPIS (clínica de estética) | [`BE-INCR-DP-CONVENCAO-brief.md`](../../accounting/BE-INCR-DP-CONVENCAO-brief.md) PR-1..PR-5 | BRIEF escrito (19/12); F-CCT-1..6 abertos; sem `executa` |
+| Convenção aplicável e REPIS (clínica de estética) | [`BE-INCR-DP-CONVENCAO-brief.md`](../../accounting/BE-INCR-DP-CONVENCAO-brief.md) PR-1..PR-5 | BRIEF escrito (19/12); F-CCT-1..7 abertos; sem `executa` |
 | F3 — folhas especiais | — | sem BRIEF |
 | F4 — eSocial (pipeline agnóstico, `Null`/`Manual` primeiro, F-DP-3) | — | sem BRIEF |
 | F5a — emenda: fechar/reabrir, ponte contábil, CPP com RAT/FAP/terceiros, provisões, folha → Simples (lacuna `5cb9`) | [`BE-INCR-DP-PONTE-RAZAO-brief.md`](../../accounting/BE-INCR-DP-PONTE-RAZAO-brief.md) PR-P0..PR-P5 | BRIEF escrito (21/11); forks F-PNT-1..7 decididos (21/11); sem `executa` |
@@ -81,7 +81,7 @@ Cruzamento do plano com a lei e com ERPs de referência. Entram nos BRIEFs que a
 ## Docs
 
 - [`BE-INCR-DP-CONVENCAO-brief.md`](../../accounting/BE-INCR-DP-CONVENCAO-brief.md) — 19/12: convenção por estabelecimento e REPIS com
-  vigência; plano autorizado pelo dono ("2. Sim", 19/12, relatado pelo Maestro). Motor depois do F2 na `main`; F-CCT-1..6 **abertos**
+  vigência; plano autorizado pelo dono ("2. Sim", 19/12, relatado pelo Maestro). Motor depois do F2 na `main`; F-CCT-1..7 **abertos**
 - [`BE-INCR-DP-PONTE-RAZAO-brief.md`](../../accounting/BE-INCR-DP-PONTE-RAZAO-brief.md) — 21/11: emenda do PES-4 (lacuna
   `L-20261121-181950-5cb9`), 40 itens em PR-P0..PR-P5, forks F-PNT-1..7 decididos ([[D-2026-11-21-DP-PONTE-RAZAO]]); relê os F-FOL de 22/10 (F-FOL-1 e
   F-FOL-9 superados); dossiê `pesquisas-legais/emenda-pes4-ponte-folha/`. Empilha depois do PR-6 do F2
