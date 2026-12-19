@@ -31,9 +31,18 @@ Perguntado se haverá um aplicativo de OAuth para todos ou um por cliente, quais
 > Não sei, me sugira vc
 > pesquisa lgpd"
 
+Sobre a recomendação de deixar as contas gratuitas de fora, e depois no questionário do mesmo dia:
+
+> "Pq deixar fora sendo que Gmail e Outlook são essenciais?"
+>
+> "Sim, as quatro (Recomendado)"
+
 ## O que ficou decidido
 
 O e-mail do Luminaris sai pela caixa do próprio cliente, ligada por OAuth. Cada cliente tem o seu aplicativo de OAuth.
+
+A primeira versão só envia e cobre quatro contas: Gmail da empresa primeiro; Gmail gratuito, Outlook da empresa e Outlook
+gratuito são liberados conforme a resposta do advogado a L-EMAIL-1.
 
 | # | Ligação | Para quê | Quando |
 |---|---|---|---|
@@ -45,4 +54,4 @@ WhatsApp e marcação de clientes não entram aqui: são do BotAdmin ([[D-2026-1
 
 ## O que não ficou decidido
 
-Se a ligação 1 existirá, quais serviços entram além de Google e Microsoft, se o OAuth também lê a caixa, e os demais pontos em aberto listados em [[EMAIL-CONECTORES]].
+Se a ligação 1 existirá, quais serviços entram além de Google e Microsoft, se uma versão seguinte lê a caixa, e os demais pontos em aberto listados em [[EMAIL-CONECTORES]].
