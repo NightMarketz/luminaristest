@@ -232,3 +232,43 @@ describe('modelo enviado à API por chamada', () => {
     expect(create.mock.calls.map(c => (c[0] as { model: string }).model).filter(m => m.startsWith('gpt-3.5'))).toEqual([]);
   });
 });
+
+/**
+ * `reasoning_effort` no agente (L-20261219-145940-9c81): o gpt-6-luna recusa com 400 todo pedido com `tools` sem
+ * `reasoning_effort: 'none'`; gpt-4o, gpt-4o-mini e gpt-4.1 recusam o campo. Olha o corpo enviado ao SDK (sem rede).
+ */
+describe('getChatCompletionWithToolsAndHistory: reasoning_effort', () => {
+  const FERRAMENTA = { type: 'function', function: { name: 'listar', description: 'Lista', parameters: { type: 'object', properties: {} } } } as const;
+
+  function withCreate(create: jest.Mock) {
+    const anterior = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = anterior ?? 'teste';
+    const service = new OpenAIService();
+    process.env.OPENAI_API_KEY = anterior;
+    Object.assign(service as unknown as { openai: unknown }, { openai: { chat: { completions: { create } } } });
+    Object.assign(OpenAIService as unknown as { instance: unknown }, { instance: service });
+    return service;
+  }
+  const corpo = async (model: string | undefined, tools: unknown[]) => {
+    const create = jest.fn().mockResolvedValue({ model: 'x', choices: [{ message: { content: 'ok' } }] });
+    await withCreate(create).getChatCompletionWithToolsAndHistory([{ role: 'user', content: 'x' }], tools as never, model);
+    return create.mock.calls[0][0] as Record<string, unknown>;
+  };
+
+  it('gpt-6-luna (modelo padrão) com ferramentas leva reasoning_effort: none', async () => {
+    expect((await corpo(undefined, [FERRAMENTA])).reasoning_effort).toBe('none');
+    expect((await corpo('gpt-6-luna', [FERRAMENTA])).reasoning_effort).toBe('none');
+  });
+
+  it('gpt-6-luna com lista de ferramentas vazia não leva o campo', async () => {
+    expect('reasoning_effort' in (await corpo('gpt-6-luna', []))).toBe(false);
+  });
+
+  it.each(['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'modelo-que-nao-conhecemos'])('%s com ferramentas não leva o campo', async (model) => {
+    expect('reasoning_effort' in (await corpo(model, [FERRAMENTA]))).toBe(false);
+  });
+
+  it('o resto do corpo não muda (tool_choice auto, teto de tokens do agente)', async () => {
+    expect(await corpo('gpt-6-luna', [FERRAMENTA])).toMatchObject({ tool_choice: 'auto', max_completion_tokens: 2048, model: 'gpt-6-luna' });
+  });
+});
