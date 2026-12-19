@@ -42,11 +42,11 @@
   - `RUBRICAS_CONFERIDAS_PELO_CONTADOR = false`, com o comentário "o enquadramento abaixo ainda não foi conferido pelo contador"
     [OBS ✔] `SD/models/rubricas/catalogo.ts:39-40`;
   - "a validação do contador segue aberta. Nada do F2 vale como folha sem o golden conferido" e a lista do que vai ao contador
-    (os 11 goldens com `conferidoPor`, as 19 rubricas, o divisor do F-DPF-1, o sábado no repouso, truncar o INSS por faixa, fatiar
+    (os 11 goldens com `conferidoPor`, as 19 rubricas, o divisor do salário-hora, o sábado no repouso, truncar o INSS por faixa, fatiar
     12/2026, o complemento até o mínimo) [OBS] `docs/accounting/BE-INCR-DP-F2-brief.md:38`, `:725-750`; "ficam `conferidoPor: null`
     até o contador" [OBS] `:376`;
-  - a linha de parâmetro `dp-regra-divisor-2026` traz na própria `fonte`: "validação do contador pendente (BRIEF §5)" [OBS ✔]
-    `server/prisma/data/legal_parameters_dp_regras_v1.sql:16`;
+  - a linha de parâmetro `dp-regra-divisor-2026-v2` traz na própria `fonte`: "sem conferência assinada por contador" (atualizado
+    em 19/12/2026) `server/prisma/data/legal_parameters_dp_regras_v2.sql:1`;
   - nó do plano `PES-4`: `estado: "planned"` [OBS] `docs/plano/nos/PES-4.md:6`; nenhum gate em `docs/plano/gates/` trata de folha,
     DP ou eSocial [OBS] busca da coleta;
   - a pasta de goldens que o BRIEF prevê (`F/__goldens__/`) não existe; `conferidoPor` não aparece em `SD/` [OBS ✔] busca.
@@ -207,10 +207,10 @@ lidos pela sessão principal onde há ✔.
 
 - **Linhas de `FOLHA_REGRA` com corte de vigência** [OBS ✔] `legal_parameters_dp_regras_v1.sql:10-16`:
   `JORNADA_LIMITE_SEMANAL_MIN` = 2640 até 2026-12-15, 2520 de 2026-12-16 a 2027-12-15, 2400 de 2027-12-16 em diante;
-  `REPOUSO_DIAS_MIN` = 1 até 2026-12-15, 2 de 2026-12-16 em diante; `SALARIO_HORA_DIVISOR` = `SEMANA_SEIS_DIAS` até 2026-12-15,
-  `DIAS_DE_TRABALHO_DA_ESCALA` de 2026-12-16 em diante. A fonte citada nas linhas novas é a "EC 141/2026".
-- **Linhas cuja `fonte` não é norma** [OBS ✔]: `dp-regra-divisor-2026` ("Decisão do dono, F-DPF-1 (D-2026-11-06-DP-BRIEF-F2): divisor
-  pela escala a partir da EC 141/2026; validação do contador pendente (BRIEF §5)", `:16`) e `dp-regra-arredondamento-2026`
+  `REPOUSO_DIAS_MIN` = 1 até 2026-12-15, 2 de 2026-12-16 em diante; `SALARIO_HORA_DIVISOR` = `SEMANA_SEIS_DIAS` antes e depois de
+  2026-12-16 (atualizado em 19/12/2026: `dp_regras_v2.sql:1` substitui a linha da v1, D-2026-12-19-DP-DIVISOR-SEIS-DIAS). A fonte citada nas linhas novas de jornada e repouso é a "EC 141/2026".
+- **Linhas cuja `fonte` não é norma** [OBS ✔]: `dp-regra-divisor-2026-v2` (decisão do dono, D-2026-12-19-DP-DIVISOR-SEIS-DIAS,
+  "sem conferência assinada por contador", `dp_regras_v2.sql:1`) e `dp-regra-arredondamento-2026`
   ("Decisão registrada no BRIEF BE-INCR-DP-F2 item 65 (não é lei): meio para cima ao centavo nos demais pontos declarados", `:18`).
   As duas têm `fonteUrl` e `fonteSha256` nulos; as outras 27 têm os dois.
 - **Sem linha em nenhum arquivo:** cota e limite do salário-família (só existe `SALARIO_FAMILIA_IDADE_MAX`, `:19`) e percentual do
@@ -246,7 +246,7 @@ linha é de quem chamar. "Arredonda" = `arredondarCentavos` no modo da linha `AR
 
 | k | O que o código faz | Condições e exceções | Fonte citada | Evidência |
 |---|---|---|---|---|
-| 1 | divisor em horas pela forma da linha `SALARIO_HORA_DIVISOR`: `SEMANA_SEIS_DIAS` = minutos semanais ÷ 6 × base de dias ÷ 60; `DIAS_DE_TRABALHO_DA_ESCALA` = minutos por dia × base de dias ÷ 60 | o `6` é literal: "é o nome da forma, não um número de regra" (`:16-17`); base de dias = linha `MENSALISTA_BASE_DIAS` | "CLT art. 64 [D02]; F-DPF-1" `:20` | [OBS ✔] `F/salario.ts:15-28` |
+| 1 | divisor em horas pela forma da linha `SALARIO_HORA_DIVISOR`: `SEMANA_SEIS_DIAS` = minutos semanais ÷ 6 × base de dias ÷ 60; `DIAS_DE_TRABALHO_DA_ESCALA` = minutos por dia × base de dias ÷ 60 | o `6` é literal: "é o nome da forma, não um número de regra" (`:16-17`); base de dias = linha `MENSALISTA_BASE_DIAS` | "CLT art. 64 [D02]; D-2026-12-19-DP-DIVISOR-SEIS-DIAS" `:20` | [OBS ✔] `F/salario.ts:15-28` |
 | 2 | salário-hora = salário mensal ÷ divisor, **sem arredondar** (a prova mostra ao centavo só para leitura; a conta seguinte usa a fração) | divisor ≤ 0 ⇒ erro "escala sem minutos" | "CLT art. 64" `:48` | [OBS ✔] `F/salario.ts:34-55` |
 
 - **Entradas:** salário mensal (da versão do vínculo, `DpVinculoVersao.salarioCents`, schema:4153 [OBS]); escala da jornada
@@ -680,7 +680,7 @@ O risco já desconta o fato de o cálculo estar desligado: achado sobre calculad
 | ID | Tipo | Descrição | Evidência | Dimensão: sintoma | Classe | D | I | R | E | Score | Ação recomendada | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | F-101.1 | regra sem vigência | a data que escolhe a linha de `FOLHA_REGRA` é decidida em cada consumidor e não está escrita em lugar único: admissão (idade e prazo; férias, para sempre), início da vigência do dependente, **hoje** (avisos da jornada), data de pagamento (IRRF, só em comentário); para o agregado da folha não há data nenhuma | [OBS ✔] tabela 0.2; `F/encargos.ts:122-123`; soma-se a F-01.3 do `INVENTARIO-REG.md` | DX/AX: quem escrever o motor não tem onde ler "qual data vale para cada regra" | Representação | D1: comentário ou tabela em `RF` | 2 | 2 | 1 | 4.00 | JSDoc em `regrasFolha.ts` com a data de referência de cada leitura, como está hoje | aberto |
-| F-103.1 | regra sem fonte | duas linhas publicadas de `FOLHA_REGRA` têm como `fonte` uma decisão interna, sem URL nem hash: o divisor do salário-hora a partir de 2026-12-16 ("validação do contador pendente") e o modo geral de arredondamento ("não é lei") | [OBS ✔] `legal_parameters_dp_regras_v1.sql:16`, `:18` | AX: a linha está `PUBLISHED` como as outras; só o texto da `fonte` diz que não é norma | Produto | D1: nenhuma mudança de código | 2 | 2 | 1 | 4.00 | nenhuma no código; as duas já estão no pacote do contador (BRIEF §5); Q-01 | aberto |
+| F-103.1 | regra sem fonte | duas linhas publicadas de `FOLHA_REGRA` têm como `fonte` uma decisão interna, sem URL nem hash: o divisor do salário-hora a partir de 2026-12-16 ("sem conferência assinada por contador") e o modo geral de arredondamento ("não é lei") | [OBS ✔] `legal_parameters_dp_regras_v2.sql:1`, `legal_parameters_dp_regras_v1.sql:18` | AX: a linha está `PUBLISHED` como as outras; só o texto da `fonte` diz que não é norma | Produto | D1: nenhuma mudança de código | 2 | 2 | 1 | 4.00 | nenhuma no código; as duas já estão no pacote do contador (BRIEF §5); Q-01 | aberto |
 | F-126.1 | regra sem validador | **ligado:** admissão em 29/02 tem aniversário de férias em 01/03 nos anos não bissextos; o código registra que é "leitura adotada no BRIEF; o contador confirma no golden" | [OBS ✔] `SD/models/ferias.ts:9-10`, `:37-41` | UX: os períodos que a consulta devolve e que a implantação aceita seguem leitura não confirmada | Produto | D1 | 2 | 2 | 1 | 4.00 | nenhuma no código; Q-03 | aberto |
 | F-128.1 | regra sem validador | **ligado:** a lista de tipos de dependente que podem receber salário-família (03, 06, 10, 11) é literal e o código a declara "leitura do executor, registrada no PR" | [OBS ✔] `SD/models/dependente.ts:22-28`; `Sv/DpDependenteService.ts:119` | UX: a marca `salarioFamilia` é aceita ou recusada por leitura não confirmada | Produto | D1 | 2 | 2 | 1 | 4.00 | nenhuma no código; Q-05 | aberto |
 | F-104.1 | regra sem cenário de referência | calculadoras da folha (REG-104 a REG-119): nenhum caso com esperado de origem externa; os goldens do dossiê são "do agente", com `conferidoPor: null`, e a pasta de goldens não existe | [OBS ✔] `F/__tests__/encargos.test.ts:17-19`; busca por `conferidoPor` e `golden` em `SD/`; [OBS] `BE-INCR-DP-F2-brief.md:376`, `:725-750` | AX: não há como dizer se um valor de folha está certo sem o contador | Produto | D1 | 3 | 3 | 3 | 3.00 | nenhuma no código: depende da resposta do contador ao pacote do BRIEF §5 | aberto |
