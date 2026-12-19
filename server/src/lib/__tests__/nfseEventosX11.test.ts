@@ -14,6 +14,8 @@ const CH_ORIGINAL = '3550308221122233300018100000000000' + '4126091234567890';
 /** CNPJ alfanumérico fictício (exemplo da IN RFB 2.119, Anexo XV); a posição 21 da chave é a letra "E". */
 const CH_ALFA = '35503082212ABC34501DE35000000000004226091234567890';
 /** Letra nas posições 7, 8 e 9, minúscula, 49 e 51 posições. */
+/** Layout 1.02: código aleatório (46 a 49) com letra, com CNPJ alfanumérico e com CNPJ numérico. */
+const CH_V102 = ['35503082212ABC34501DE350000000000000261200001A1B27', '355030822112223330001810000000000000261200001A1B27'];
 const CH_RUINS = [
   ...[7, 8, 9].map((p) => CH_ALFA.slice(0, p - 1) + 'A' + CH_ALFA.slice(p)),
   CH_ALFA.toLowerCase(),
@@ -50,7 +52,7 @@ describe('item 10 — ParsedNfse.dps.subst', () => {
   it('chSubstda com CNPJ alfanumérico → lida; fora do formato → nfse_invalida', () => {
     const ler = (ch: string) =>
       parseNfseAutorizada(signNfseForTest(comSubst(RAW, `<subst><chSubstda>${ch}</chSubstda><cMotivo>01</cMotivo></subst>`)));
-    expect(ler(CH_ALFA).dps.subst).toEqual({ chSubstda: CH_ALFA, cMotivo: '01' });
+    for (const ch of [CH_ALFA, ...CH_V102]) expect(ler(ch).dps.subst).toEqual({ chSubstda: ch, cMotivo: '01' });
     for (const ch of CH_RUINS) expect(() => ler(ch)).toThrow(/chSubstda .* fora do formato/);
   });
 
@@ -64,7 +66,7 @@ describe('infNFSe/@Id com CNPJ alfanumérico', () => {
   const ler = (ch: string) => parseNfseAutorizada(signNfseForTest(RAW.replace(/Id="NFS\d{50}"/, `Id="NFS${ch}"`)));
 
   it('a chave sai inteira, com as letras', () => {
-    expect(ler(CH_ALFA).chaveAcesso).toBe(CH_ALFA);
+    for (const ch of [CH_ALFA, ...CH_V102]) expect(ler(ch).chaveAcesso).toBe(ch);
   });
 
   it('fora do formato → nfse_invalida', () => {
@@ -90,7 +92,7 @@ describe('chNFSe do evento com CNPJ alfanumérico', () => {
     ['parseEventoCancelamento', parseEventoCancelamento],
     ['parseEventoNfseManual', parseEventoNfseManual],
   ] as const)('%s: chave lida com as letras; fora do formato → recusa', (_nome, ler) => {
-    expect(ler(evento(CH_ALFA)).chNFSe).toBe(CH_ALFA);
+    for (const ch of [CH_ALFA, ...CH_V102]) expect(ler(evento(ch)).chNFSe).toBe(ch);
     for (const ch of CH_RUINS) expect(() => ler(evento(ch))).toThrow(/chNFSe .* fora do formato/);
   });
 });

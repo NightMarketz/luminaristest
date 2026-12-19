@@ -103,7 +103,7 @@ describe('nfeChaveCheckDigit / isValidNfeChave (comportamento 4)', () => {
 });
 
 describe('NFSE_CHAVE_REGEX — chave da NFS-e nacional (TSChaveNFSe, 50 posições)', () => {
-  // município(7) + ambiente(1) + tipo de inscrição(1) + inscrição(14) + número(13) + AnoMês(4) + código(9) + DV(1)
+  // município(7) + ambiente(1) + tipo de inscrição(1) + inscrição(14) + número(13) + AnoMês(4) + série(5) + código(4) + DV(1)
   const chave = (tipo: string, inscricao: string) => `35503082${tipo}${inscricao}000000000004226091234567890`;
   const ALFA = chave('2', '12ABC34501DE35');
   const trocar = (posicao: number, ch: string) => ALFA.slice(0, posicao - 1) + ch + ALFA.slice(posicao);
@@ -120,9 +120,25 @@ describe('NFSE_CHAVE_REGEX — chave da NFS-e nacional (TSChaveNFSe, 50 posiçõ
     for (let p = 10; p <= 21; p++) expect(NFSE_CHAVE_REGEX.test(trocar(p, 'Z'))).toBe(true);
   });
 
-  it('letra fora da base do CNPJ → recusada (1 a 9, os 2 dígitos verificadores e de 24 a 50)', () => {
+  it('letra fora da base do CNPJ e do código aleatório → recusada (1 a 9, 22 a 45 e 50)', () => {
     for (let p = 1; p <= 50; p++) {
-      if (p < 10 || p > 21) expect([p, NFSE_CHAVE_REGEX.test(trocar(p, 'A'))]).toEqual([p, false]);
+      const podeLetra = (p >= 10 && p <= 21) || (p >= 46 && p <= 49);
+      expect([p, NFSE_CHAVE_REGEX.test(trocar(p, 'A'))]).toEqual([p, podeLetra]);
+    }
+  });
+
+  it('código aleatório alfanumérico (46 a 49, XSD 1.02): aceito com CNPJ de letra, CNPJ numérico e CPF', () => {
+    const v102 = (tipo: string, inscricao: string, codigo: string) => `35503082${tipo}${inscricao}0000000000000261200001${codigo}7`;
+    for (const [tipo, inscricao] of [['2', '12ABC34501DE35'], ['2', '11222333000181'], ['1', '00052998224725']]) {
+      for (const codigo of ['A1B2', 'ZZZZ', 'A000', '0A00', '00A0', '000A', '1234']) {
+        expect(v102(tipo, inscricao, codigo)).toHaveLength(50);
+        expect([inscricao, codigo, NFSE_CHAVE_REGEX.test(v102(tipo, inscricao, codigo))]).toEqual([inscricao, codigo, true]);
+      }
+      for (const codigo of ['a1B2', 'A1b2', 'A1-2', 'A1B', 'A1B2C']) expect(NFSE_CHAVE_REGEX.test(v102(tipo, inscricao, codigo))).toBe(false);
+      // os vizinhos do código (45 = fim da série, 50 = DV) seguem só com dígito
+      const ok = v102(tipo, inscricao, 'A1B2');
+      expect(NFSE_CHAVE_REGEX.test(ok.slice(0, 44) + 'A' + ok.slice(45))).toBe(false);
+      expect(NFSE_CHAVE_REGEX.test(ok.slice(0, 49) + 'A')).toBe(false);
     }
   });
 

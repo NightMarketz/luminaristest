@@ -24,6 +24,7 @@ describe('EventoNfseSchema', () => {
     const ok = (chSubstituta: string) =>
       EventoNfseSchema.safeParse({ tipo: 'e105102', dhProc: '2026-11-02T09:15:00-03:00', chSubstituta, cMotivo: '01' }).success;
     expect(ok(alfa)).toBe(true);
+    expect(ok('355030822112223330001810000000000000261200001A1B27')).toBe(true); // layout 1.02: código com letra, CNPJ numérico
     expect(ok(alfa.slice(0, 8) + 'A' + alfa.slice(9))).toBe(false);
     expect(ok(alfa.toLowerCase())).toBe(false);
   });
