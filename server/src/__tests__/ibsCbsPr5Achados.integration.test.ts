@@ -8,7 +8,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { Role } from '@/features/users/models/User.model';
-import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader, seedUnit, seedUser } from '@test/helpers';
 
 const app = makeApp();
 const BASE = '/api/accounting/ibs-cbs-assessments';
@@ -54,9 +54,12 @@ const propor = (extra: Record<string, unknown>) =>
 describe('achados da revisão do #861 (IBS-CBS-2027 PR-5)', () => {
   beforeAll(async () => {
     pushTestSchema();
+    // A sessão exige a linha do usuário por trás do token.
+    await seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role });
   }, 120000);
 
   afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: PADMIN.id } });
     await prisma.legalParameter.deleteMany({ where: { fonte: FONTE_TESTE } });
     await getFactory().getLegalParameterService().aquecer();
     await prisma.$disconnect();

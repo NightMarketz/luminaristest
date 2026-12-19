@@ -4839,7 +4839,7 @@
       "properties": {
         "chSubstda": {
           "type": "string",
-          "pattern": "^\\d{50}$"
+          "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
         },
         "cMotivo": {
           "type": "string",
@@ -4877,7 +4877,7 @@
           "properties": {
             "id": {
               "type": "string",
-              "pattern": "^DPS\\d{42}$"
+              "pattern": "^DPS(?:[0-9]{42}|[0-9]{7}2[A-Z0-9]{12}[0-9]{22})$"
             },
             "tpAmb": {
               "anyOf": [
@@ -4928,7 +4928,7 @@
               "properties": {
                 "chSubstda": {
                   "type": "string",
-                  "pattern": "^\\d{50}$"
+                  "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
                 },
                 "cMotivo": {
                   "type": "string",
@@ -5420,7 +5420,7 @@
               "properties": {
                 "chSubstda": {
                   "type": "string",
-                  "pattern": "^\\d{50}$"
+                  "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
                 },
                 "cMotivo": {
                   "type": "string",
@@ -29168,7 +29168,7 @@
             },
             "chSubstituta": {
               "type": "string",
-              "pattern": "^\\d{50}$"
+              "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
             },
             "cMotivo": {
               "type": "string",

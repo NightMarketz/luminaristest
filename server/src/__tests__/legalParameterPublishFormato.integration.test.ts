@@ -11,7 +11,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { Role } from '@/features/users/models/User.model';
-import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader, seedUnit, seedUser } from '@test/helpers';
 
 const app = makeApp();
 const RASCUNHO_CBS_2027 = 'ibscbs-cbs-2027';
@@ -29,9 +29,12 @@ async function novoDono() {
 describe('publicar rascunho de parâmetro legal × formato da linha', () => {
   beforeAll(async () => {
     pushTestSchema();
+    // A sessão exige a linha do usuário por trás do token (sem ela a publicação nem chegava à regra).
+    await seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role });
   }, 120000);
 
   afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: PADMIN.id } });
     // Devolve a linha da migração ao estado de rascunho (o teste a publica enquanto a lacuna existe).
     await prisma.legalParameterRecalcJob.deleteMany({ where: { legalParameterId: RASCUNHO_CBS_2027 } });
     await prisma.legalParameter.update({ where: { id: RASCUNHO_CBS_2027 }, data: { status: 'DRAFT', publishedById: null, publishedAt: null } });
@@ -48,7 +51,8 @@ describe('publicar rascunho de parâmetro legal × formato da linha', () => {
       request(app).post('/api/accounting/ibs-cbs-assessments/preview').set(authHeader(dono)).send({ unitId: dono.unitId, anoCalendario: 2027, mes: 1, tributo: 'IBS' });
     expect((await previa()).status).toBe(200); // controle: antes da publicação a prévia funciona
 
-    await request(app).post(`/api/legal-parameters/${RASCUNHO_CBS_2027}/publish`).set(authHeader(PADMIN));
+    const publicou = await request(app).post(`/api/legal-parameters/${RASCUNHO_CBS_2027}/publish`).set(authHeader(PADMIN));
+    expect(publicou.status).not.toBe(401); // a sessão vale: o pedido chegou à regra de publicação
 
     const depois = await previa();
     expect([depois.status, depois.body.error?.message ?? depois.body.message ?? null]).toEqual([200, null]);

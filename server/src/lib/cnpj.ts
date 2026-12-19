@@ -31,6 +31,22 @@ export const CPF_REGEX = /^[0-9]{11}$/;
 export const CPF_OR_CNPJ_REGEX = /^[0-9]{11}$|^[A-Z0-9]{12}[0-9]{2}$/;
 /** Chave de acesso NF-e 4.00 pós NT 2026.004. */
 export const NFE_CHAVE_REGEX = /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/;
+/**
+ * Chave da NFS-e nacional (`TSChaveNFSe`, 50 posições): município(7) + ambiente(1) + tipo de inscrição(1) +
+ * inscrição(14, posições 10–23) + número(13) + AnoMês(4) + série da DPS(5) + código aleatório(4, posições 46–49) + DV(1).
+ *
+ * Letra só em dois lugares: na base do CNPJ (10–21), quando o tipo de inscrição (posição 9) é 2, e no código aleatório,
+ * com qualquer inscrição. Os 2 DVs do CNPJ seguem numéricos, como em `CNPJ_REGEX`, embora o XSD aceite letra ali.
+ *
+ * Fonte: XSD v1.02 de produção (pacote de 08/12/2026), `[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`. O v1.01, que
+ * roda em paralelo, só tem dígitos na produção; nele as posições 41–49 são um código numérico de 9.
+ */
+export const NFSE_CHAVE_REGEX = /^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$/;
+/**
+ * Id da DPS (`TSIdDPS`): "DPS" + município(7) + tipo de inscrição(1) + inscrição(14) + série(5) + número(15). Mesma
+ * política da chave: todo numérico, ou com letra só na base do CNPJ quando o tipo de inscrição é 2.
+ */
+export const NFSE_DPS_ID_REGEX = /^DPS(?:[0-9]{42}|[0-9]{7}2[A-Z0-9]{12}[0-9]{22})$/;
 
 /**
  * Remove SÓ os caracteres de máscara ('.', '/', '-' e espaços) e põe em maiúsculas.

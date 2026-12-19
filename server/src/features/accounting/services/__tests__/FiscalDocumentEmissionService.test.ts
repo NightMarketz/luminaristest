@@ -201,6 +201,30 @@ describe('FiscalDocumentEmissionService — tie-out (item 16, fixture MISTA)', (
     expect(accountRepo.findByCode).toHaveBeenCalledWith(SCOPE, SERVICE_REVENUE_ACCOUNT);
   });
 
+  it.each([
+    ['numérico', '11222333000181', '11222333000181'],
+    ['alfanumérico', '12ABC34501DE35', '12ABC34501DE35'],
+    ['alfanumérico com máscara', '12.ABC.345/01DE-35', '12ABC34501DE35'],
+  ])('emit com CNPJ %s: a DPS numerada passa pelo schema e é gravada com o CNPJ no Id', async (_caso, cadastrado, cnpj) => {
+    const lerLinha = findDataById.getMockImplementation()!;
+    findDataById.mockImplementation(async (id: string) => (id === 'unit-1' ? { id, data: { cnpj: cadastrado } } : lerLinha(id)));
+    findRowsByFieldValue.mockResolvedValue([
+      { data: { serviceId: 'srv-A', type: 'Service', description: 'Corte', quantity: 1, unitPrice: 375.44 } },
+    ]);
+    const { service, repo } = makeService({
+      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+      ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 37544n }],
+    });
+    repo.nextNumber.mockResolvedValue(15n);
+
+    await service.emit(SCOPE, SALE_ID, 'NFSE');
+
+    expect(repo.createSent).toHaveBeenCalledTimes(1);
+    const gravado = JSON.parse((repo.createSent.mock.calls[0][1] as { payloadJson: string }).payloadJson) as DpsPayload;
+    expect(gravado.infDPS.id).toBe(`DPS35503082${cnpj}00001000000000000015`);
+    expect(gravado.infDPS.prest.CNPJ).toBe(cnpj);
+  });
+
   // NOTA (revisão independente do PR-2): havia aqui um teste chamado "MUTATION TARGET" que mockava
   // `accountRepo.findByCode` diretamente — não exercitava `SERVICE_REVENUE_ACCOUNT` do código de
   // produção, então uma mutação real na constante o deixaria passando (falso positivo de proteção).

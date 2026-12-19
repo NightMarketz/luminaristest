@@ -19,7 +19,7 @@ import { PscProviderRepository } from '@/features/accounting/repositories/PscPro
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
 import { resolveUnitCnpjFromUnits } from '@/features/accounting/services/unitCnpj';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader, seedUser } from '@test/helpers';
 import { makeTestCert } from '@test/helpers/nfeSignature';
 
 const app = makeApp();
@@ -88,6 +88,8 @@ describe('X10a PR-7 — credencial do PSC por unidade', () => {
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v0/`;
 
+    // A sessão exige a linha do usuário por trás do token.
+    await seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role });
     dono = await prisma.user.create({ data: { name: 'psc', username: 'psc-dono', email: 'psc@test.local', password: 'x', role: 'USER' } });
     outro = await prisma.user.create({ data: { name: 'psc2', username: 'psc-outro', email: 'psc2@test.local', password: 'x', role: 'USER' } });
     const units = await prisma.dynamicTable.create({

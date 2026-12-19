@@ -1,0 +1,7 @@
+-- BE-INCR-DP-F2 item 65 (nó PES-4; executa: dono, chat, 2026-12-19, "executa o divisor"). Só dado, sem DDL: o divisor do
+-- salário-hora desde 16/12/2026 passa de DIAS_DE_TRABALHO_DA_ESCALA (240/252) para SEMANA_SEIS_DIAS (200/210).
+-- Append-only (L-6, L-7): a linha nova substitui 'dp-regra-divisor-2026' por supersedesId; a antiga fica na base.
+-- Mesma vigência da linha substituída: não existe tabela de folha calculada, logo nenhuma folha fechada muda.
+-- O INSERT é o texto de prisma/data/legal_parameters_dp_regras_v2.sql (teste-guarda de igualdade).
+-- Se abortar: INSERT OR IGNORE com id fixo; reaplicar é seguro.
+INSERT OR IGNORE INTO "legal_parameters" ("id","tabela","chave","discriminador","valorInt","valorTexto","valorJson","fonte","fonteUrl","fonteSha256","vigenteDesde","vigenteAte","status","supersedesId","motivo","proposedById","publishedById","publishedAt","createdAt") VALUES ('dp-regra-divisor-2026-v2', 'FOLHA_REGRA', 'SALARIO_HORA_DIVISOR', NULL, NULL, 'SEMANA_SEIS_DIAS', NULL, 'Decisão do dono (D-2026-12-19-DP-DIVISOR-SEIS-DIAS): divisor pela semana de seis dias (40 h = 200; 42 h = 210), forma da Súmula TST 431; sem conferência assinada por contador', NULL, NULL, '2026-12-16', NULL, 'PUBLISHED', 'dp-regra-divisor-2026', 'BE-INCR-DP-F2 item 65 (nó PES-4); substitui a F-DPF-1 só no divisor; executa: dono, chat, 2026-12-19 "executa o divisor"', 'migracao:DP-DIVISOR-SEIS-DIAS', 'migracao:DP-DIVISOR-SEIS-DIAS', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

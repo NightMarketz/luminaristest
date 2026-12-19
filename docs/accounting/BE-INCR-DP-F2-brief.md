@@ -19,7 +19,8 @@
 > [`PRE-ADR-PESSOAL-FOLHA-ESOCIAL-REINF.md`](PRE-ADR-PESSOAL-FOLHA-ESOCIAL-REINF.md) F-PES-7/8/9/13; a régua
 > [`APRENDIZADOS-TESTES-2026-11-04.md`](../operating-manual/APRENDIZADOS-TESTES-2026-11-04.md) (A1–A8); o código do F0+F1
 > em `origin/main` `fe5a2d76` (re-fetch 05/11).
-> **Forks:** F-DPF-1..13 decididos pelo dono em 06/11 (três contra a recomendação: 1, 7, 8), cédula
+> **Forks:** F-DPF-1..13 decididos pelo dono em 06/11 (três contra a recomendação: 1, 7, 8; a 1 foi substituída em 19/12 por
+> [`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`](../plano/decisoes/D-2026-12-19-DP-DIVISOR-SEIS-DIAS.md)), cédula
 > [`D-2026-11-06-DP-BRIEF-F2`](../plano/decisoes/D-2026-11-06-DP-BRIEF-F2.md).
 > **Escopo:** backend. O FE é nó vizinho (holerite e tela da folha, a abrir).
 > **Dossiê legal:** [`pesquisas-legais/brief-pes4-f2/relatorio.md`](../../pesquisas-legais/brief-pes4-f2/relatorio.md).
@@ -35,7 +36,7 @@ hora noturna, dias pagos pela empresa, base do mensalista, limites de jornada, d
 `LegalParameter` com vigência ou campo da jornada. Mudança de lei ou de escala que só troca número vira dado, sem deploy.
 **Risco principal:** a **EC 141/2026** (DOU 16/10/2026) muda a jornada máxima para 42 h em
 16/12/2026 e para 40 h em 16/12/2027, e dá **2 dias de repouso semanal remunerado** a partir de 16/12/2026. O divisor do
-salário-hora e o DSR depois dela não têm regra lida; o dono decidiu o divisor pela escala (F-DPF-1, 06/11), e a validação do contador segue aberta. Nada do F2 vale como folha sem o golden conferido pelo
+salário-hora e o DSR depois dela não têm regra lida; o dono decidiu o divisor pela semana de seis dias (200/210, [`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`](../plano/decisoes/D-2026-12-19-DP-DIVISOR-SEIS-DIAS.md)), e a validação do contador segue aberta. Nada do F2 vale como folha sem o golden conferido pelo
 contador.
 
 ---
@@ -80,7 +81,7 @@ afastamento são da empresa"); o número, a vigência e a fonte chegam de fora.
 | Adicionais (HE comum, HE em repouso, noturno), hora noturna, janela noturna | `FOLHA_REGRA` (item 65) | CCT ou lei que sobe o adicional legal |
 | Dias pagos pela empresa no afastamento, base de dias do mensalista, início da semana do DSR | `FOLHA_REGRA` | Lei que muda os 15 dias |
 | Limite semanal de jornada, mínimo de dias de repouso por semana | `FOLHA_REGRA` com vigência | EC 141: 44 h → 42 h → 40 h; 1 → 2 dias de repouso |
-| Regra do divisor do salário-hora (escolha entre as formas que existem no código) | `FOLHA_REGRA` (`valorTexto`) | Regulamentação da EC 141 (F-DPF-1) |
+| Regra do divisor do salário-hora (escolha entre as formas que existem no código) | `FOLHA_REGRA` (`valorTexto`) | Regulamentação da EC 141 (D-2026-12-19-DP-DIVISOR-SEIS-DIAS) |
 | Idades e prazos (empregado, aprendiz, salário-família), meses de férias | `FOLHA_REGRA` (PR-0R, inclusive o que hoje está no F1) | Lei que muda a idade do aprendiz |
 | O que cada categoria recolhe (INSS de empregado ou de contribuinte individual ou nenhum; qual FGTS) | `DP_CATEGORIA_ENCARGO` (item 66) | Categoria nova do núcleo |
 | Modo de arredondamento | `FOLHA_REGRA` (`valorTexto`) | Contador ou eSocial muda a forma (F-DPF-3) |
@@ -138,8 +139,8 @@ com a fonte, e não literal no código.
     - `JORNADA_LIMITE_SEMANAL_MIN`: 2640 até 2026-12-15 (CF art. 7º XIII, redação anterior [F1-D12]); 2520 de
       2026-12-16 a 2027-12-15; 2400 desde 2027-12-16 (EC 141 art. 6º I e II [D12], publicada no DOU de 16/10/2026);
     - `REPOUSO_DIAS_MIN`: 1 até 2026-12-15; 2 desde 2026-12-16 (EC 141 art. 1º, inciso XV, e art. 10 I [D12]);
-    - `SALARIO_HORA_DIVISOR` (`valorTexto`): `SEMANA_SEIS_DIAS` até 2026-12-15 (CLT art. 64 [D02]; Súm. 431 [D16]);
-      `DIAS_DE_TRABALHO_DA_ESCALA` desde 2026-12-16 (F-DPF-1, dono, 06/11; fonte = a cédula `D-2026-11-06-DP-BRIEF-F2`,
+    - `SALARIO_HORA_DIVISOR` (`valorTexto`): `SEMANA_SEIS_DIAS` antes e depois de 16/12/2026 (CLT art. 64 [D02]; Súm. 431
+      [D16]); desde 2026-12-16 a fonte é a cédula `D-2026-12-19-DP-DIVISOR-SEIS-DIAS` (dono, 19/12),
       com a validação do contador pendente em §5);
     - `ARREDONDAMENTO_INSS` (`valorTexto`) `TRUNCAR_POR_FAIXA` (F-DPF-3 revisto, dono, 06/11; fonte: MOS do S-5001
       item 2.13, dossiê `pesquisas-legais/brief-pes4-f2-contador/relatorio.md` §3) e `ARREDONDAMENTO` (`valorTexto`) `MEIO_PARA_CIMA_CENTAVO` nos demais pontos
@@ -199,7 +200,7 @@ com a fonte, e não literal no código.
 3. **`salarioHora(salarioMensalCents, escala, regraDivisor, baseDias)`** — `escala` é a da jornada (item 68) e
    `regraDivisor` é a linha `SALARIO_HORA_DIVISOR` vigente (item 65), que escolhe uma das formas em código:
    `SEMANA_SEIS_DIAS` (minutos semanais ÷ 6 × `baseDias`) ou `DIAS_DE_TRABALHO_DA_ESCALA` (minutos por dia × `baseDias`).
-   Sem linha vigente na competência ⇒ `PARAMETRO_LEGAL_AUSENTE` (F-DPF-1). Teste: 44 h em 6 dias dá 220 nas duas formas;
+   Sem linha vigente na competência ⇒ `PARAMETRO_LEGAL_AUSENTE`. Teste: 44 h em 6 dias dá 220 nas duas formas;
    40 h em 5 dias dá 200 numa e 240 na outra. CLT art. 64 [D02].
 4. **`proporcionalMensalista(salarioCents, baseDias, diasDevidos)`** — `baseDias` = `FOLHA_REGRA`/`MENSALISTA_BASE_DIAS`
    (valor inicial 30; Lei 605 art. 7º § 2º [D01]; Dec. 10.854 art. 157 § 2º [D10]); a contagem de `diasDevidos` na
@@ -377,7 +378,7 @@ com a fonte, e não literal no código.
 47. **Competências de 2026-12 em diante:** os goldens do F2 ficam em 2026-03/2026-04 (antes da EC 141), mais um golden
     de **troca de regra**: o mesmo vínculo em 2026-03 com a fotografia de regras real e com uma fotografia de teste em
     que `HE_ADICIONAL_BP` = 6000 e `JORNADA_LIMITE_SEMANAL_MIN` = 2400; o motor muda o resultado sem mudar código. O
-    golden de 2026-12 (42 h, escala 5×2, divisor pela escala) entra no catálogo desde já (F-DPF-1 ratificado), também
+    golden de 2026-12 (42 h, escala 5×2, divisor 210) entra no catálogo desde já (D-2026-12-19-DP-DIVISOR-SEIS-DIAS), também
     com `conferidoPor: null`.
 
 ### PR-5 — folha, execução e resultado persistidos
@@ -559,13 +560,15 @@ reset; testes com escopo (`npx jest --runTestsByPath …`, integração `--runIn
 ## 4. Forks deste BRIEF — ✅ DECIDIDOS 2026-11-06
 
 Questionário do dono em 06/11 (cédula [`D-2026-11-06-DP-BRIEF-F2`](../plano/decisoes/D-2026-11-06-DP-BRIEF-F2.md)). Dez
-pela recomendação; **três contra**: F-DPF-1 (divisor pela escala), F-DPF-7 (salário-família calcula e avisa) e F-DPF-8
+pela recomendação; **três contra**: F-DPF-1 (divisor; substituída em 19/12), F-DPF-7 (salário-família calcula e avisa) e F-DPF-8
 (outro emprego já no F2). O texto de cada fork abaixo fica como estava na pergunta; a linha ✅ diz o que vale, e os itens
 do checklist já foram ajustados.
 
 ### F-DPF-1 — Divisor do salário-hora depois da EC 141/2026 (revisto em 06/11: a decisão vira o valor de uma linha)
 
-> ✅ Ratificado contra a recomendação (dono, 06/11): *"Divide pela escala"*. A linha `SALARIO_HORA_DIVISOR` = `DIAS_DE_TRABALHO_DA_ESCALA` desde 2026-12-16 (fonte: esta decisão; a pergunta ao contador fica em §5 como validação, não como bloqueio).
+> ✅ Vale a opção **(a)**, `SEMANA_SEIS_DIAS`, desde 2026-12-16: 40 h → 200; 42 h → 210 (dono, 19/12, *"executa o divisor"*,
+> [`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`](../plano/decisoes/D-2026-12-19-DP-DIVISOR-SEIS-DIAS.md)). Substitui a escolha de 06/11 pela opção (b). A pergunta ao
+> contador fica em §5 como validação, não como bloqueio.
 
 A EC 141 [D12] fixa 42 h a partir de 16/12/2026 e 40 h a partir de 16/12/2027 (art. 6º I e II), 2 dias de repouso
 semanal remunerado desde 16/12/2026 (art. 1º XV; art. 10 I) e veda redução salarial nominal ou proporcional (art. 2º).
@@ -733,11 +736,11 @@ A Lei 7.713 art. 7º § 1º [D06] soma os pagamentos da mesma fonte no mês. A I
 - **Contador (um pacote só, depois da triagem; memória `pacote-contador-triar-antes`):** (1) os 11 goldens do dossiê
   §10 (`conferidoPor`; o G9, dois vínculos na mesma empresa, retém IRRF no segundo vínculo, então o adaptador do IRRF
   recebe o INSS acumulado do mês); (2) as 19 rubricas (6 do F1 + 13 do F2) para o S-1010, com os 5 enquadramentos
-  ambíguos do dossiê §9; (3) a validação do F-DPF-1 (o dono decidiu o divisor pela escala; se o contador discordar,
+  ambíguos do dossiê §9; (3) a validação do divisor (o dono decidiu 200/210, D-2026-12-19-DP-DIVISOR-SEIS-DIAS; se o contador discordar,
   vira linha nova); (4) o sábado no DSR de escala 5×2 **antes** de 16/12/2026 (F-DPF-2); (5) a confirmação de truncar
   o INSS por faixa (F-DPF-3); (6) como fatiar a competência 12/2026 (1–15 e 16–31); (7) o complemento até o mínimo do
   comissionista compara com ou sem o DSR.
-- **Advogado, se o contador não fechar o F-DPF-1:** "A EC 141/2026 muda o divisor do salário-hora do mensalista (CLT
+- **Advogado, se o contador não fechar o divisor:** "A EC 141/2026 muda o divisor do salário-hora do mensalista (CLT
   art. 64) com 42 h e 2 dias de repouso a partir de 16/12/2026?"
 - **Cota e limite do salário-família de 2026** (Portaria Interministerial MPS/MF 13/2026): pela página do INSS, até
   R$ 1.980,38 de remuneração, cota de R$ 67,54 (dossiê §7). O DOU segue bloqueado; entra por PR de dado com a fonte
@@ -798,8 +801,8 @@ A Lei 7.713 art. 7º § 1º [D06] soma os pagamentos da mesma fonte no mês. A I
   folha está certa. Mitigação: conta escrita no golden, `conferidoPor: null` visível, e nenhuma folha vira lançamento
   ou eSocial antes do F5.
 - **EC 141/2026 recente** (16/10/2026), sem regulamentação lida e com uma lei complementar possível para ME/EPP. A
-  resposta do BRIEF era bloquear a competência ≥ 2026-12; o dono preferiu calcular com o divisor pela escala (F-DPF-1). O risco aceito é
-  a hora extra de quem trabalha 5 dias sair 20% abaixo, se o contador ler a outra forma; a troca é uma linha de dado. O go-live é em 2027 (memória
+  resposta do BRIEF era bloquear a competência ≥ 2026-12; o dono preferiu calcular, hoje com o divisor da semana de seis dias (D-2026-12-19-DP-DIVISOR-SEIS-DIAS). O risco aceito é
+  a hora extra de quem trabalha 5 dias sair 20% acima, se o contador ler a outra forma; a troca é uma linha de dado. O go-live é em 2027 (memória
   `go-live-em-2027`): toda folha real já cai depois da EC.
 - **Regra de parâmetro mal aplicada:** um literal de regra que escape para dentro de uma calculadora volta a exigir PR
   de código numa mudança de lei. Mitigação sem gate novo: `RegrasFolha` como único caminho (item 67) e o golden de troca
