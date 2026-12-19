@@ -757,12 +757,10 @@ export class DynamicTableService {
   }
 
   /**
-   * `options.restoredFromVersion` (BE-INCR-DT-VERSION-LEDGER item 14): só o restore passa — a versão que esta
-   * escrita grava vira `RESTORE` apontando para a versão de origem. Plugins seguem gravando `RULE`.
-   */
-  /**
    * Dados da linha lidos pela tx do chamador, com a mesma checagem de acesso do `updateTableData`. A guarda de proposta
-   * velha (TEAMMATES) lê aqui e escreve em seguida na MESMA tx: nenhuma escrita entra entre a conferência e o update.
+   * velha (TEAMMATES) lê aqui e escreve em seguida na MESMA tx. Isso NÃO fecha a corrida: a leitura é um `findFirst` sem
+   * trava de linha e a tx não declara isolamento, então outra tx ainda pode gravar entre a conferência e o update. Resta
+   * uma janela curta (milissegundos), declarada no PR; trava de linha ou isolamento ficam como decisão à parte.
    */
   public async getRowDataInTx(user: UserContext, dataId: string, tx: Prisma.TransactionClient): Promise<Record<string, unknown> | null> {
     await this.findTableForData(user, dataId);
@@ -770,6 +768,10 @@ export class DynamicTableService {
     return row ? (row.data as Record<string, unknown>) : null;
   }
 
+  /**
+   * `options.restoredFromVersion` (BE-INCR-DT-VERSION-LEDGER item 14): só o restore passa — a versão que esta
+   * escrita grava vira `RESTORE` apontando para a versão de origem. Plugins seguem gravando `RULE`.
+   */
   async updateTableData(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: { isSystem?: boolean; tx?: Prisma.TransactionClient; restoredFromVersion?: number }) {
     const table = await this.findTableForData(user, dataId);
     if (!this.policy.canManageData(user, table)) {
