@@ -11,6 +11,7 @@ import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { Role } from '../models/User.model';
 import { grantPlatformAdmin } from '@/jobs/grantPlatformAdminCli';
+import { UserRepository } from '@/features/users/repositories/UserRepository';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, makeApp } from '@test/helpers';
 
 const app = makeApp();
@@ -250,5 +251,145 @@ describe('outros caminhos', () => {
     expect(await statusDe(tokenVizinha)).toBe(200);
 
     expect(await statusDe(await entrar('hana', hana.senha))).toBe(200);
+  });
+});
+
+/**
+ * Outra escrita na mesma conta ENTRE a gravação da senha e a emissão da sessão nova (logout, redefinição por
+ * administrador, rebaixamento): a sessão nova não pode nascer válida por ter lido a versão depois. Cada caso força a
+ * escrita concorrente no ponto exato e confere que nenhum token entregue à pessoa funciona.
+ */
+describe('escrita concorrente na mesma conta durante a troca da própria senha', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  /** Executa `antes`/`depois` em volta da gravação real do repositório. */
+  function emVoltaDaGravacao(opcoes: { antes?: () => Promise<void>; depois?: () => Promise<void> }) {
+    const original = UserRepository.prototype.updateUser;
+    return jest.spyOn(UserRepository.prototype, 'updateUser').mockImplementation(async function (this: UserRepository, ...args) {
+      await opcoes.antes?.();
+      const resultado = await original.apply(this, args);
+      await opcoes.depois?.();
+      return resultado;
+    });
+  }
+
+  const sobeVersao = (id: string, extra: Record<string, unknown> = {}) =>
+    prisma.user.update({ where: { id }, data: { tokenVersion: { increment: 1 }, ...extra } });
+
+  async function trocaESessoesValidas(id: string, token: string, senha: string): Promise<string[]> {
+    const res = await atualiza(token, id, { password: novaSenha(), currentPassword: senha });
+    expect(res.status).toBe(200);
+    const entregues = [res.body.session?.token].filter(Boolean) as string[];
+    const validos: string[] = [];
+    for (const t of entregues) if ((await statusDe(t)) === 200) validos.push(t);
+    return validos;
+  }
+
+  it('logout gravado logo depois da escrita: a sessão nova não vale', async () => {
+    const gil = await contaComSenha('gil');
+    const token = await entrar('gil', gil.senha);
+    emVoltaDaGravacao({ depois: async () => void (await sobeVersao(gil.id)) });
+    expect(await trocaESessoesValidas(gil.id, token, gil.senha)).toEqual([]);
+  });
+
+  it('administrador redefine a senha da conta logo depois da escrita: a sessão nova não vale', async () => {
+    const hana = await contaComSenha('hana');
+    const token = await entrar('hana', hana.senha);
+    emVoltaDaGravacao({
+      depois: async () => void (await sobeVersao(hana.id, { password: await bcrypt.hash(novaSenha(), 4) })),
+    });
+    expect(await trocaESessoesValidas(hana.id, token, hana.senha)).toEqual([]);
+  });
+
+  it('papel rebaixado logo depois da escrita: a sessão nova não vale', async () => {
+    const ivo = await contaComSenha('ivo', Role.ADMIN);
+    await contaComSenha('outro-admin', Role.ADMIN);
+    const token = await entrar('ivo', ivo.senha);
+    emVoltaDaGravacao({ depois: async () => void (await sobeVersao(ivo.id, { role: Role.USER })) });
+    expect(await trocaESessoesValidas(ivo.id, token, ivo.senha)).toEqual([]);
+  });
+
+  it('logout gravado ANTES da escrita, com o pedido já autenticado: a troca vale, mas não sai sessão nova', async () => {
+    const jana = await contaComSenha('jana');
+    const token = await entrar('jana', jana.senha);
+    const nova = novaSenha();
+    emVoltaDaGravacao({ antes: async () => void (await sobeVersao(jana.id)) });
+
+    const res = await atualiza(token, jana.id, { password: nova, currentPassword: jana.senha });
+
+    expect(res.status).toBe(200);
+    expect(res.body.session).toBeUndefined();
+    expect(await statusDe(token)).toBe(401);
+    jest.restoreAllMocks();
+    expect((await request(app).post('/api/auth/login').send({ identifier: 'jana', password: nova })).status).toBe(200);
+  });
+
+  it('sem concorrência o caso normal segue entregando a sessão nova, com o mesmo prazo', async () => {
+    const kleo = await contaComSenha('kleo');
+    const token = await entrar('kleo', kleo.senha);
+    const res = await atualiza(token, kleo.id, { password: novaSenha(), currentPassword: kleo.senha });
+    expect(await statusDe(res.body.session.token)).toBe(200);
+    expect(exp(res.body.session.token)).toBe(exp(token));
+  });
+});
+
+describe('login com a senha trocada no meio', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('senha trocada entre a conferência da senha e a emissão do token: o token do login não vale', async () => {
+    const lia = await contaComSenha('lia');
+    const original = UserRepository.prototype.getUserByUsername;
+    jest.spyOn(UserRepository.prototype, 'getUserByUsername').mockImplementation(async function (this: UserRepository, ...args) {
+      const lido = await original.apply(this, args); // a senha antiga foi lida aqui
+      if (lido) {
+        await prisma.user.update({
+          where: { id: lido.id },
+          data: { password: await bcrypt.hash(novaSenha(), 4), tokenVersion: { increment: 1 } },
+        });
+      }
+      return lido;
+    });
+
+    const res = await request(app).post('/api/auth/login').send({ identifier: 'lia', password: lia.senha });
+
+    if (res.status === 200) expect(await statusDe(res.body.data.token)).toBe(401);
+  });
+});
+
+describe('o que a API devolve', () => {
+  it('a versão do token nunca aparece nas respostas (login, troca de senha, preferências)', async () => {
+    const mel = await contaComSenha('mel');
+    const login = await request(app).post('/api/auth/login').send({ identifier: 'mel', password: mel.senha });
+    expect(login.status).toBe(200);
+    const troca = await atualiza(login.body.data.token, mel.id, { password: novaSenha(), currentPassword: mel.senha });
+    expect(troca.status).toBe(200);
+    const prefs = await request(app)
+      .patch('/api/users/me/preferences')
+      .set(bearer(troca.body.session.token))
+      .send({ currency: 'USD' });
+    expect(prefs.status).toBe(200);
+    for (const corpo of [login.body, troca.body, prefs.body]) {
+      expect(JSON.stringify(corpo)).not.toContain('tokenVersion');
+    }
+  });
+
+  it('sessão nova só sai quando há troca de senha: nome, e-mail ou idioma não entregam sessão e não mexem na versão', async () => {
+    const noa = await contaComSenha('noa');
+    const token = await entrar('noa', noa.senha);
+    const antes = await versaoNoBanco(noa.id);
+
+    const nome = await atualiza(token, noa.id, { name: 'Noa Nova' });
+    const email = await atualiza(token, noa.id, { email: 'noa-nova@exemplo.test', currentPassword: noa.senha });
+
+    expect(nome.status).toBe(200);
+    expect(email.status).toBe(200);
+    expect(nome.body.session).toBeUndefined();
+    expect(email.body.session).toBeUndefined();
+    expect(await versaoNoBanco(noa.id)).toBe(antes);
+    expect(await statusDe(token)).toBe(200);
   });
 });

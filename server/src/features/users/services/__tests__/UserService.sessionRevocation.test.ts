@@ -17,7 +17,7 @@ function setup(role: Role = Role.USER) {
     getUserByUsername: jest.fn(),
     countByRole: jest.fn().mockResolvedValue(2),
     updateUser: jest.fn().mockImplementation(async (id: string) => ({
-      id, name: 'n', username: 'alvo', email: 'alvo@test.co', role, locale: 'pt', currency: 'BRL', createdAt: new Date(), updatedAt: new Date(),
+      id, name: 'n', username: 'alvo', email: 'alvo@test.co', role, locale: 'pt', currency: 'BRL', createdAt: new Date(), updatedAt: new Date(), tokenVersion: 7,
     })),
   } as unknown as jest.Mocked<IUserRepository>;
   const service = new UserService(repo, new UserPolicy(), {} as IChunkVectorRepository);
@@ -58,5 +58,34 @@ describe('UserService.updateUser — sessões abertas', () => {
     const outro = { id: 'x', userId: 'x', username: 'x', role: Role.USER, userRole: Role.USER, email: 'x@test.co', userEmail: 'x@test.co', name: 'x' } as unknown as UserContext;
     await expect(service.updateUser(ALVO, { password: 'Aa1-nova-senha' }, outro)).rejects.toThrow();
     expect(repo.updateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('versão do token nas escritas e no login', () => {
+  it('updateUserForSession devolve a versão que a própria escrita produziu; updateUser e as preferências não a expõem', async () => {
+    const { repo, service, admin } = setup();
+    const r = await service.updateUserForSession(ALVO, { password: 'Aa1-nova-senha' }, admin);
+    expect(r.tokenVersion).toBe(7);
+    expect(r.user).not.toHaveProperty('tokenVersion');
+    expect(await service.updateUser(ALVO, { name: 'Outro' }, admin)).not.toHaveProperty('tokenVersion');
+    expect(await service.updatePreferences(ALVO, { currency: 'USD' })).not.toHaveProperty('tokenVersion');
+    expect(repo.updateUser).toHaveBeenCalledTimes(3);
+  });
+
+  it('authenticateForSession traz a versão da mesma leitura que conferiu a senha, e nem o perfil devolvido a expõe', async () => {
+    const { repo, service } = setup();
+    // hash de uma senha gerada aqui, sem valor fixo no repositório
+    const bcrypt = await import('bcryptjs');
+    const senha = `Aa1${Math.random().toString(36).slice(2, 10)}`;
+    (repo.getUserByUsername as jest.Mock).mockResolvedValue({
+      id: ALVO, name: 'n', username: 'alvo', email: 'alvo@test.co', password: await bcrypt.hash(senha, 4), role: Role.USER,
+      locale: 'pt', currency: 'BRL', createdAt: new Date(), updatedAt: new Date(), tokenVersion: 5,
+    });
+    const r = await service.authenticateForSession('alvo', senha);
+    expect(r.tokenVersion).toBe(5);
+    expect(r.user).not.toHaveProperty('tokenVersion');
+    expect(r.user).not.toHaveProperty('password');
+    expect(await service.authenticate('alvo', senha)).not.toHaveProperty('tokenVersion');
+    expect(repo.getUserByUsername).toHaveBeenCalledTimes(2); // sem consulta extra da versão
   });
 });

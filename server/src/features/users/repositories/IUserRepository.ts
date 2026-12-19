@@ -89,6 +89,8 @@ export interface IUserRepository {
     currency: string;
     createdAt: Date;
     updatedAt: Date;
+    /** Token version in the same read as the password. Never put it in an API response. */
+    tokenVersion?: number;
   } | null>;
 
   /**
@@ -107,6 +109,8 @@ export interface IUserRepository {
     currency: string;
     createdAt: Date;
     updatedAt: Date;
+    /** Token version in the same read as the password. Never put it in an API response. */
+    tokenVersion?: number;
   } | null>;
 
   /**
@@ -125,6 +129,8 @@ export interface IUserRepository {
     currency: string;
     createdAt: Date;
     updatedAt: Date;
+    /** Token version produced by this very write. Never put it in an API response. */
+    tokenVersion?: number;
   }>;
 
   /**

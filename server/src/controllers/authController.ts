@@ -40,8 +40,8 @@ export const login = async (req: Request, res: Response) => {
     const loginId = (identifier ?? username ?? email) as string;
 
     const service = getFactory().getUserService();
-    const user = await service.authenticate(loginId, password);
-    const tokenVersion = (await service.getTokenVersion(user.id)) ?? 0;
+    // The version comes from the SAME read that checked the password and brought the role (see authenticateForSession).
+    const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
 
     return res.json({ success: true, data: { user, token } });
