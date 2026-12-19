@@ -74,7 +74,7 @@ CICLO
    - **Um próximo passo e um responsável:** todo PR fora de draft sai do seu resumo com os dois.
      Quando existir `$T/correcao-<ontem ou hoje>.md`, o PR com FAIL, check vermelho ou conflito é da rotina "Correção de
      PR": não abra sessão nem despache `implementador` para ele. Sem esse arquivo, vale o que está escrito aqui. PR cuja
-     branch é base de outro PR aberto: não use `--squash`: troque a base de cada camada para o destino (`gh pr edit <camada> --base <destino>`) e mergeie a base com merge commit (`gh pr merge <n> --merge --match-head-commit <ponta lida>`); se falhar, devolva a base antiga às camadas. O merge do destino na camada é da "Correção de PR". Ajuste que não sai por merge: pergunta ao dono, uma camada por vez, de baixo para cima.
+     branch é base de outro PR aberto: não mergeie e não troque a base de ninguém; relate ao Maestro (`#n · camada em cima (#m)`). A raiz entra primeiro, como em `CLAUDE.md` ("Um PR = uma entrega"): ajuste que não sai por merge é pergunta ao dono, uma camada por vez, de baixo para cima.
    - PR em **draft** numa `integration/<slug>` é fase em obra: não mergeie,
      não pergunte ao dono nem mande à noite; liste em "Em obra" no resumo, com os dias desde o 1º commit.
    - Não re-despache o revisor para um SHA que ele já revisou: PR que corrige achado de revisão fecha quando a
