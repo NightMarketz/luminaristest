@@ -19,6 +19,15 @@ describe('EventoNfseSchema', () => {
     expect(EventoNfseSchema.safeParse({ tipo: 'e105102', dhProc: '2026-11-02T09:15:00-03:00', chSubstituta: CH, cMotivo: 1 }).success).toBe(false);
   });
 
+  it('chSubstituta com CNPJ alfanumérico → válida; letra na posição 9 ou minúscula → inválida', () => {
+    const alfa = '35503082212ABC34501DE35000000000004226091234567890';
+    const ok = (chSubstituta: string) =>
+      EventoNfseSchema.safeParse({ tipo: 'e105102', dhProc: '2026-11-02T09:15:00-03:00', chSubstituta, cMotivo: '01' }).success;
+    expect(ok(alfa)).toBe(true);
+    expect(ok(alfa.slice(0, 8) + 'A' + alfa.slice(9))).toBe(false);
+    expect(ok(alfa.toLowerCase())).toBe(false);
+  });
+
   it('tipo fora da lista, dhProc sem fuso e chave extra → inválido (vira "evento desconhecido" no job)', () => {
     expect(EventoNfseSchema.safeParse({ tipo: 'e110111', dhProc: '2026-11-02T09:15:00-03:00' }).success).toBe(false);
     expect(EventoNfseSchema.safeParse({ tipo: 'e101101', dhProc: '2026-11-02T09:15:00' }).success).toBe(false);

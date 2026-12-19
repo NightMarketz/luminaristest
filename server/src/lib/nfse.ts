@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { ValidationError } from './errors';
+import { NFSE_CHAVE_REGEX } from './cnpj';
 import { moneyToCents } from './nfe';
 import { verifyNfseSignature } from './nfseSignature';
 import { isValidDateOnly } from '../features/accounting/models/dates';
@@ -15,7 +16,7 @@ import { isValidDateOnly } from '../features/accounting/models/dates';
  */
 
 export interface ParsedNfse {
-  /** `infNFSe/@Id` sem o literal "NFS" — TSChaveNFSe `[0-9]{50}` (transcrição §2). */
+  /** `infNFSe/@Id` sem o literal "NFS" — TSChaveNFSe, `NFSE_CHAVE_REGEX` (transcrição §2). */
   chaveAcesso: string;
   nNFSe: string; // [8]
   ambGer: '1' | '2'; // [15] 2 = Sefin Nacional
@@ -123,7 +124,7 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   if (!inf) fail('grupo <infNFSe> não encontrado.');
 
   const id = txt(inf!['@_Id']);
-  if (!/^NFS\d{50}$/.test(id)) fail(`infNFSe/@Id "${id}" fora do formato NFS + 50 dígitos.`);
+  if (!id.startsWith('NFS') || !NFSE_CHAVE_REGEX.test(id.slice(3))) fail(`infNFSe/@Id "${id}" fora do formato NFS + chave de 50 posições.`);
 
   const ambGer = req(inf, 'ambGer', 'infNFSe');
   if (ambGer !== '1' && ambGer !== '2') fail(`infNFSe/ambGer "${ambGer}" inválido.`);
@@ -156,9 +157,9 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   const substNode = obj(dpsInf!.subst);
   let subst: ParsedNfse['dps']['subst'];
   if (substNode) {
-    // [114] TSChaveNFSe 50 dígitos · [115] XSD TSCodJustSubst (01|02|03|04|05|99 — o XSD vence a planilha) · [116] 0-1
+    // [114] TSChaveNFSe 50 posições · [115] XSD TSCodJustSubst (01|02|03|04|05|99 — o XSD vence a planilha) · [116] 0-1
     const chSubstda = req(substNode, 'chSubstda', `${P}/subst`);
-    if (!/^\d{50}$/.test(chSubstda)) fail(`${P}/subst/chSubstda "${chSubstda}" fora do formato de 50 dígitos.`);
+    if (!NFSE_CHAVE_REGEX.test(chSubstda)) fail(`${P}/subst/chSubstda "${chSubstda}" fora do formato da chave de 50 posições.`);
     const cMotivo = req(substNode, 'cMotivo', `${P}/subst`);
     if (!['01', '02', '03', '04', '05', '99'].includes(cMotivo)) fail(`${P}/subst/cMotivo "${cMotivo}" fora do TSCodJustSubst.`);
     const xMotivo = txt(substNode.xMotivo);

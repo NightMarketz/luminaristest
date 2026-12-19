@@ -31,6 +31,15 @@ export const CPF_REGEX = /^[0-9]{11}$/;
 export const CPF_OR_CNPJ_REGEX = /^[0-9]{11}$|^[A-Z0-9]{12}[0-9]{2}$/;
 /** Chave de acesso NF-e 4.00 pós NT 2026.004. */
 export const NFE_CHAVE_REGEX = /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/;
+/**
+ * Chave da NFS-e nacional (`TSChaveNFSe`, 50 posições): município(7) + ambiente(1) + tipo de inscrição(1) +
+ * inscrição(14, posições 10–23) + número(13) + AnoMês(4) + código(9) + DV(1). Toda numérica, ou com letra só na base
+ * do CNPJ (10–21) quando o tipo de inscrição (posição 9) é 2. Os 2 DVs do CNPJ seguem numéricos, como em `CNPJ_REGEX`.
+ *
+ * O XSD 1.01 de produção restrita (20/10/2026) se contradiz: o padrão de `TSChaveNFSe` põe as letras em 7–20 (posições
+ * da NF-e), e a regra de formação, `TSIdNFSe`, `TSIdPedRegEvt` e `TSIdEvento` põem em 10–23. Vale a regra de formação.
+ */
+export const NFSE_CHAVE_REGEX = /^(?:[0-9]{50}|[0-9]{8}2[A-Z0-9]{12}[0-9]{29})$/;
 
 /**
  * Remove SÓ os caracteres de máscara ('.', '/', '-' e espaços) e põe em maiúsculas.

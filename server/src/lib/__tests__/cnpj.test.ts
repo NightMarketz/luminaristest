@@ -9,6 +9,7 @@ import {
   CPF_OR_CNPJ_REGEX,
   CPF_REGEX,
   NFE_CHAVE_REGEX,
+  NFSE_CHAVE_REGEX,
   cnpjCheckDigits,
   isValidCnpj,
   isValidNfeChave,
@@ -97,5 +98,42 @@ describe('nfeChaveCheckDigit / isValidNfeChave (comportamento 4)', () => {
 
   it('lança Error (programação) se não receber 43 posições', () => {
     expect(() => nfeChaveCheckDigit('123')).toThrow(Error);
+  });
+});
+
+describe('NFSE_CHAVE_REGEX — chave da NFS-e nacional (TSChaveNFSe, 50 posições)', () => {
+  // município(7) + ambiente(1) + tipo de inscrição(1) + inscrição(14) + número(13) + AnoMês(4) + código(9) + DV(1)
+  const chave = (tipo: string, inscricao: string) => `35503082${tipo}${inscricao}000000000004226091234567890`;
+  const ALFA = chave('2', '12ABC34501DE35');
+  const trocar = (posicao: number, ch: string) => ALFA.slice(0, posicao - 1) + ch + ALFA.slice(posicao);
+
+  it('numérica: continua aceita, com qualquer dígito no tipo de inscrição (posição 9)', () => {
+    for (let d = 0; d <= 9; d++) expect(NFSE_CHAVE_REGEX.test(chave(String(d), '11222333000181'))).toBe(true);
+    expect(NFSE_CHAVE_REGEX.test('9'.repeat(50))).toBe(true);
+  });
+
+  it('com CNPJ alfanumérico: letra em qualquer uma das 12 posições da base (10 a 21)', () => {
+    expect(ALFA).toHaveLength(50);
+    expect(ALFA[20]).toBe('E'); // posição 21: o padrão TSChaveNFSe do XSD para na 20, a regra de formação não
+    expect(NFSE_CHAVE_REGEX.test(ALFA)).toBe(true);
+    for (let p = 10; p <= 21; p++) expect(NFSE_CHAVE_REGEX.test(trocar(p, 'Z'))).toBe(true);
+  });
+
+  it('letra fora da base do CNPJ → recusada (1 a 9, os 2 dígitos verificadores e de 24 a 50)', () => {
+    for (let p = 1; p <= 50; p++) {
+      if (p < 10 || p > 21) expect([p, NFSE_CHAVE_REGEX.test(trocar(p, 'A'))]).toEqual([p, false]);
+    }
+  });
+
+  it('letra com tipo de inscrição que não é CNPJ (2) → recusada', () => {
+    for (const tipo of ['0', '1', '3', '9']) expect(NFSE_CHAVE_REGEX.test(chave(tipo, '12ABC34501DE35'))).toBe(false);
+  });
+
+  it('minúscula, máscara, tamanho errado e texto em volta → recusados', () => {
+    const numerica = chave('2', '11222333000181');
+    for (const c of [
+      ALFA.toLowerCase(), trocar(12, 'a'), trocar(12, '.'), trocar(12, 'Ç'),
+      ALFA.slice(0, -1), `${ALFA}0`, numerica.slice(0, -1), `${numerica}0`, `NFS${ALFA}`, ` ${ALFA}`, `${ALFA}\n`, '',
+    ]) expect(NFSE_CHAVE_REGEX.test(c)).toBe(false);
   });
 });

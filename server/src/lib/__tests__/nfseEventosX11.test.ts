@@ -11,6 +11,16 @@ import { signNfseEventoForTest, signNfseForTest } from '@test/helpers/nfeSignatu
 const RAW = readFileSync(join(__dirname, 'fixtures', 'nfse', 'nfse-autorizada-web.SYNTHETIC.xml'), 'utf8');
 const CH_ORIGINAL = '3550308221122233300018100000000000' + '4126091234567890';
 
+/** CNPJ alfanumérico fictício (exemplo da IN RFB 2.119, Anexo XV); a posição 21 da chave é a letra "E". */
+const CH_ALFA = '35503082212ABC34501DE35000000000004226091234567890';
+/** Letra nas posições 7, 8 e 9, minúscula, 49 e 51 posições. */
+const CH_RUINS = [
+  ...[7, 8, 9].map((p) => CH_ALFA.slice(0, p - 1) + 'A' + CH_ALFA.slice(p)),
+  CH_ALFA.toLowerCase(),
+  CH_ALFA.slice(0, -1),
+  `${CH_ALFA}0`,
+];
+
 function comSubst(raw: string, subst: string): string {
   return raw.replace('<cLocEmi>3550308</cLocEmi>', `<cLocEmi>3550308</cLocEmi>${subst}`);
 }
@@ -37,9 +47,49 @@ describe('item 10 — ParsedNfse.dps.subst', () => {
     expect(parseNfseAutorizada(signNfseForTest(xml)).dps.subst).toEqual({ chSubstda: CH_ORIGINAL, cMotivo: '01' });
   });
 
+  it('chSubstda com CNPJ alfanumérico → lida; fora do formato → nfse_invalida', () => {
+    const ler = (ch: string) =>
+      parseNfseAutorizada(signNfseForTest(comSubst(RAW, `<subst><chSubstda>${ch}</chSubstda><cMotivo>01</cMotivo></subst>`)));
+    expect(ler(CH_ALFA).dps.subst).toEqual({ chSubstda: CH_ALFA, cMotivo: '01' });
+    for (const ch of CH_RUINS) expect(() => ler(ch)).toThrow(/chSubstda .* fora do formato/);
+  });
+
   it('cMotivo fora do TSCodJustSubst → nfse_invalida', () => {
     const xml = comSubst(RAW, `<subst><chSubstda>${CH_ORIGINAL}</chSubstda><cMotivo>1</cMotivo></subst>`);
     expect(() => parseNfseAutorizada(signNfseForTest(xml))).toThrow(/TSCodJustSubst/);
+  });
+});
+
+describe('infNFSe/@Id com CNPJ alfanumérico', () => {
+  const ler = (ch: string) => parseNfseAutorizada(signNfseForTest(RAW.replace(/Id="NFS\d{50}"/, `Id="NFS${ch}"`)));
+
+  it('a chave sai inteira, com as letras', () => {
+    expect(ler(CH_ALFA).chaveAcesso).toBe(CH_ALFA);
+  });
+
+  it('fora do formato → nfse_invalida', () => {
+    for (const ch of CH_RUINS) expect(() => ler(ch)).toThrow(/infNFSe\/@Id .* fora do formato/);
+  });
+});
+
+describe('chNFSe do evento com CNPJ alfanumérico', () => {
+  const evento = (ch: string) =>
+    signNfseEventoForTest(
+      '<?xml version="1.0" encoding="UTF-8"?><evento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">' +
+        `<infEvento Id="EVT${ch}101101001"><verAplic>SefinNac</verAplic><ambGer>2</ambGer><nSeqEvento>001</nSeqEvento>` +
+        '<dhProc>2026-09-16T10:00:00-03:00</dhProc><nDFSe>88</nDFSe><pedRegEvento versao="1.01">' +
+        `<infPedReg Id="PRE${ch}101101"><tpAmb>1</tpAmb><verAplic>SefinNac</verAplic>` +
+        `<dhEvento>2026-09-16T09:59:00-03:00</dhEvento><CNPJAutor>12ABC34501DE35</CNPJAutor><chNFSe>${ch}</chNFSe>` +
+        '<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo><xMotivo>erro na emissao da nota</xMotivo></e101101>' +
+        '</infPedReg></pedRegEvento></infEvento></evento>',
+    );
+
+  it.each([
+    ['parseEventoCancelamento', parseEventoCancelamento],
+    ['parseEventoNfseManual', parseEventoNfseManual],
+  ] as const)('%s: chave lida com as letras; fora do formato → recusa', (_nome, ler) => {
+    expect(ler(evento(CH_ALFA)).chNFSe).toBe(CH_ALFA);
+    for (const ch of CH_RUINS) expect(() => ler(evento(ch))).toThrow(/chNFSe .* fora do formato/);
   });
 });
 

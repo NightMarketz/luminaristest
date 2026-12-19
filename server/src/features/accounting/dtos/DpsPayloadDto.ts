@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CNPJ_REGEX, CPF_REGEX } from '../../../lib/cnpj';
+import { CNPJ_REGEX, CPF_REGEX, NFSE_CHAVE_REGEX } from '../../../lib/cnpj';
 
 /**
  * BE-INCR-DFE (nó X10b, BRIEF item 19 + §3) — transcrição do leiaute da DPS (NFS-e nacional, Anexo I
@@ -33,7 +33,7 @@ export function refineSubstMotivo(s: { cMotivo: string; xMotivo?: string }, ctx:
 /** Grupo `infDPS/subst` (Anexo I [113]–[116]; XSD `TCSubstituicao`). */
 export const DpsSubstSchema = z
   .object({
-    chSubstda: z.string().regex(/^\d{50}$/), // [114] TSChaveNFSe
+    chSubstda: z.string().regex(NFSE_CHAVE_REGEX), // [114] TSChaveNFSe
     cMotivo: z.enum(SUBST_MOTIVOS), // [115] TSCodJustSubst
     xMotivo: z.string().min(15).max(255).optional(), // [116]
   })
