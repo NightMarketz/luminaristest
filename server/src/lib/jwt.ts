@@ -10,7 +10,9 @@ if (_rawSecret.length < 32) {
   throw new Error('[FATAL] JWT_SECRET must be at least 32 characters');
 }
 const JWT_SECRET: Secret = _rawSecret;
-const JWT_EXPIRES_IN = ((process.env.JWT_EXPIRES_IN as string | undefined) || '7d') as SignOptions['expiresIn'];
+/** Sessão sem "lembrar-me": 24 h, o mesmo prazo do cookie da tela. A variável de ambiente, se definida, manda. */
+const DEFAULT_SESSION_EXPIRES_IN = '24h';
+const JWT_EXPIRES_IN = ((process.env.JWT_EXPIRES_IN as string | undefined) || DEFAULT_SESSION_EXPIRES_IN) as SignOptions['expiresIn'];
 /** "Lembrar-me" no login (§3.4 #16, dono 2026-10-22): 30 dias; o cookie do FE usa o mesmo prazo. */
 const JWT_REMEMBER_EXPIRES_IN: SignOptions['expiresIn'] = '30d';
 

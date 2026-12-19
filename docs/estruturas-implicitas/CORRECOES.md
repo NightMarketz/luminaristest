@@ -336,7 +336,7 @@ Desfecho: `aberto` · `aprovado <data>` · `GAP-MAP #<PR>` · `instrumentado #<P
 | AUT F-04.2 | `ADMIN` troca senha e papel de `PLATFORM_ADMIN` | D3 | 3.00 | [OBS ✔] [INF] | tema F (não delegado) | 3 | corrigido #1720 (aberto; dono, chat com o Maestro, 19/12/2026: correção imediata, com revisão independente): a policy passa a olhar o papel do alvo. Falta a revisão e o merge |
 | AUT F-52.1 | `ADMIN` lê e altera dado de qualquer cliente em 6 módulos e em nenhum dos outros | D3 | 3.00 | [OBS ✔] | tema F (não delegado) | 3 | aberto |
 | AUT F-04.1 | criação de usuário por admin cai na rota pública e o papel é ignorado | D3 | 3.00 | [OBS ✔] | tema F (não delegado); ⛔ | 3 | aberto |
-| AUT F-01.3 | cookie de 24 h e JWT de 7 dias | D3 | 2.00 | [OBS ✔] | tema F (não delegado); ⛔ | 3 | aberto |
+| AUT F-01.3 | cookie de 24 h e JWT de 7 dias | D3 | 2.00 | [OBS ✔] | tema F (não delegado); ⛔ | 3 | corrigido (PR aberto; dono, chat com o Maestro, 19/12/2026: "executa a F-01.3"): a sessão sem "lembrar-me" passa a durar 24 h também no servidor, igual à tela; "lembrar-me" segue em 30 dias e sessões já emitidas valem até o prazo delas. Falta a revisão e o merge |
 | AUT F-45.1 | prefixo público do assinador cobre rotas que ainda não existem | D3 | 2.00 | [OBS ✔] [INF] | tema F (não delegado); ⛔ | 3 | aberto |
 | AUT F-51.1 | binding e kit aceitam `unitId` sem validar | D3 | 2.00 | [OBS ✔] | tema F (não delegado) | 3 | aberto |
 | AUT F-02.1 | documentação da API pública | D3 | 2.00 | [OBS ✔] | tema F (não delegado); ⛔ | 3 | aberto |
