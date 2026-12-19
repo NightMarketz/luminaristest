@@ -2,6 +2,8 @@
 
 > **Retrato de 28/11/2026.** Este brief é o levantamento daquela data; executar qualquer parte exige autorização própria do dono.
 
+DoR: dispensado — documental — PR só de texto que leva o retrato à main; os critérios de aceite e o fora de escopo entram no planejamento antes de qualquer execução.
+
 > Escrito pela sessão de planejamento em 28/11/2026. Este documento é só o BRIEF: nenhum código foi escrito. Os forks abaixo
 > estão todos com **RATIFICAÇÃO PENDENTE**, e o BRIEF só segue para a `sessao-feature` depois que o dono decidir os forks e der
 > o `executa`.
