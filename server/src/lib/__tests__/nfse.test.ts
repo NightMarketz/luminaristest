@@ -142,3 +142,89 @@ describe('compareNfseWithDps + toReleituraJson — itens 3 e 5', () => {
     expect(json).not.toContain('12345678909');
   });
 });
+
+/**
+ * NT 009 (item 2.16) — CST e cClassTrib saíram de `IBSCBS/valores/trib/gIBSCBS` e foram para `IBSCBS/valores/trib`;
+ * `gIBSCBS` virou irmão opcional. XMLs fictícios montados pelos XSDs oficiais (`TCRTCInfoTributosIBSCBS` no leiaute
+ * antigo, `TCRTCInfoTribIBSCBS` no novo) — NÃO são notas reais do portal.
+ */
+describe('IBS/CBS nos dois leiautes (NT 009)', () => {
+  const FIM_VALORES_DPS = /(<\/valores>)(\s*<\/infDPS>)/;
+  const direto = (cst: string, cClassTrib: string) => `<CST>${cst}</CST><cClassTrib>${cClassTrib}</cClassTrib>`;
+  const REGULAR = '<gTribRegular><CSTReg>000</CSTReg><cClassTribReg>000001</cClassTribReg></gTribRegular>';
+
+  /** Antigo: `finNFSe` dentro de `IBSCBS`. */
+  const antigo = (trib: string) =>
+    RAW.replace(
+      FIM_VALORES_DPS,
+      `$1<IBSCBS><finNFSe>0</finNFSe><cIndOp>030101</cIndOp><indDest>0</indDest><valores><trib>${trib}</trib></valores></IBSCBS>$2`,
+    );
+  /** Novo: `finNFSe` sobe para `infDPS`, antes de `cLocEmi`; `cNBS` passa para antes de `xDescServ`. */
+  const novo = (trib: string) =>
+    RAW.replace('<cLocEmi>', '<finNFSe>0</finNFSe><cLocEmi>')
+      .replace(/(<xDescServ>.*<\/xDescServ>)\s*(<cNBS>.*<\/cNBS>)/, '$2$1')
+      .replace(
+        FIM_VALORES_DPS,
+        `$1<IBSCBS><cIndOp>030101</cIndOp><indDest>0</indDest><valores><trib>${trib}</trib></valores></IBSCBS>$2`,
+      );
+
+  const comparar = (xml: string, cst = '000', cClassTrib = '000001') => {
+    const e = enviada();
+    e.infDPS.IBSCBS = { valores: { trib: { gIBSCBS: { CST: cst, cClassTrib } } } };
+    return compareNfseWithDps(e, parseNfseAutorizada(signNfseForTest(xml)));
+  };
+
+  const leiautes: Array<[string, (cst: string, cClassTrib: string) => string]> = [
+    ['antigo (dentro de gIBSCBS)', (c, k) => antigo(`<gIBSCBS>${direto(c, k)}</gIBSCBS>`)],
+    ['novo, com gIBSCBS irmão', (c, k) => novo(`${direto(c, k)}<gIBSCBS>${REGULAR}</gIBSCBS>`)],
+    ['novo, sem gIBSCBS', (c, k) => novo(direto(c, k))],
+  ];
+
+  describe.each(leiautes)('%s', (_nome, xml) => {
+    it('igual ao enviado → nenhuma divergência', () => {
+      expect(comparar(xml('000', '000001'))).toEqual([]);
+    });
+
+    it('CST realmente diferente → só a divergência do CST', () => {
+      expect(comparar(xml('200', '000001'))).toEqual([
+        { campo: 'IBSCBS.CST', grupo: 'conteudo', tipo: 'diferente', enviado: '000', autorizado: '200' },
+      ]);
+    });
+
+    it('cClassTrib realmente diferente → só a divergência do cClassTrib', () => {
+      expect(comparar(xml('000', '000002'))).toEqual([
+        { campo: 'IBSCBS.cClassTrib', grupo: 'conteudo', tipo: 'diferente', enviado: '000001', autorizado: '000002' },
+      ]);
+    });
+  });
+
+  // Nenhum dos dois XSDs aceita os campos nos dois lugares: é defesa contra nota fora do esquema.
+  it('os dois lugares preenchidos e IGUAIS → nenhuma divergência', () => {
+    expect(comparar(novo(`${direto('000', '000001')}<gIBSCBS>${direto('000', '000001')}</gIBSCBS>`))).toEqual([]);
+  });
+
+  it.each([
+    ['o novo bate com o enviado', '000', '200'],
+    ['o antigo bate com o enviado', '200', '000'],
+  ])('os dois lugares DIFERENTES (%s) → divergência com os dois valores, sem escolher um', (_n, noTrib, noGrupo) => {
+    expect(comparar(novo(`${direto(noTrib, '000001')}<gIBSCBS>${direto(noGrupo, '000001')}</gIBSCBS>`))).toEqual([
+      { campo: 'IBSCBS.CST', grupo: 'conteudo', tipo: 'diferente', enviado: '000', autorizado: `trib=${noTrib} | gIBSCBS=${noGrupo}` },
+    ]);
+  });
+
+  it('cClassTrib diferente entre os dois lugares → divergência com os dois valores', () => {
+    expect(comparar(novo(`${direto('000', '000001')}<gIBSCBS>${direto('000', '000002')}</gIBSCBS>`))).toEqual([
+      { campo: 'IBSCBS.cClassTrib', grupo: 'conteudo', tipo: 'diferente', enviado: '000001', autorizado: 'trib=000001 | gIBSCBS=000002' },
+    ]);
+  });
+
+  it('nota sem IBSCBS: sem leitura; enviado → "ausente" nos dois campos; não enviado → nada', () => {
+    const nota = parseNfseAutorizada(SIGNED);
+    expect(nota.dps).not.toHaveProperty('ibsCbs');
+    expect(compareNfseWithDps(enviada(), nota)).toEqual([]);
+    expect(comparar(RAW)).toEqual([
+      { campo: 'IBSCBS.CST', grupo: 'conteudo', tipo: 'ausente', enviado: '000', autorizado: null },
+      { campo: 'IBSCBS.cClassTrib', grupo: 'conteudo', tipo: 'ausente', enviado: '000001', autorizado: null },
+    ]);
+  });
+});
