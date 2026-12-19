@@ -12,7 +12,7 @@ import type { DocumentSearchService } from '../../documents/services/DocumentSea
 import { SearchDocumentsToolArgsSchema } from '../../documents/dtos/DocumentDto';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import type { RagTurn } from './ragTurn';
-import { assertRowUnchangedSinceProposal, proposalBeforeOf, proposalDataIssue } from '../../dynamicTables/public/proposalData';
+import { assertRowUnchangedSinceProposal, proposalBeforeFrom, proposalBeforeOf, proposalDataIssue } from '../../dynamicTables/public/proposalData';
 
 /**
  * BRD F-57.3: a proposta é conferida contra o schema da tabela ao ser criada (completa no CREATE, parcial no
@@ -237,6 +237,10 @@ export class LuminarisAgentService {
                 }
                 const updateError = proposalDataError(updateData, table.schema, true, table.name);
                 if (updateError) return updateError;
+                const rowData = { ...updateData, id: recordId };
+                // `payload.before` (valor atual de cada campo alterado, mesmo formato do teammate): a guarda de proposta velha
+                // (`proposalRowGuard`) cobre a confirmação pelo chat e pela caixa. Sem `expiresAt`: a proposta do chat
+                // segue o ciclo de 24 h (L-PR7-3).
                 const proposal = await this.proposalRepository.create({
                     userId: user.userId,
                     action: 'UPDATE',
@@ -244,7 +248,14 @@ export class LuminarisAgentService {
                     tableName: table.name,
                     tableLabel: table.name,
                     status: 'PENDING',
-                    data: { ...updateData, id: recordId } as unknown as Prisma.JsonValue
+                    data: rowData as unknown as Prisma.JsonValue,
+                    payload: {
+                        kind: 'TABLE_ROW',
+                        action: 'UPDATE',
+                        tableId: table.id,
+                        data: rowData,
+                        before: proposalBeforeFrom(record.data, updateData),
+                    } as unknown as Prisma.JsonValue,
                 });
                 return { status: 'PROPOSED', proposalId: proposal.id };
             }
@@ -297,7 +308,7 @@ export class LuminarisAgentService {
             } else if (proposal.action === 'UPDATE') {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prisma InputJsonValue: JSON fields require any cast at persistence boundary
                 const { id, ...data } = proposal.data as any;
-                // Proposta de teammate carrega `payload.before`; a mesma guarda da caixa (409 se o registro mudou). Proposta do chat não tem.
+                // A proposta de UPDATE (do teammate ou do chat) carrega `payload.before`; a mesma guarda da caixa (409 se o registro mudou). Sem `before` (gravada antes desta guarda) confirma como antes.
                 const before = proposalBeforeOf(proposal.payload);
                 if (before) await assertRowUnchangedSinceProposal(this.dynamicTableService, user, id, before, tx);
                 result = await this.dynamicTableService.updateTableData(user, id, { data }, { tx });

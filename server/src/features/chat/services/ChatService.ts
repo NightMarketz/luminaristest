@@ -14,7 +14,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { sanitizeUserInput, wrapSystemPrompt } from '@/lib/PromptSanitizer';
 import { wrapUntrustedData } from '@/lib/untrustedData';
 import { RagTurn } from './ragTurn';
-import { agentToolError } from '../models/AgentTool.model';
+import { agentToolError, toolResultForModel } from '../models/AgentTool.model';
 
 // System prompts are intentionally written in Portuguese: the assistant's persona is
 // a Portuguese-speaking ERP/CRM agent. Technical values (IDs, enums) stay language-neutral.
@@ -268,7 +268,7 @@ Pergunta Reformulada:
             messages.push({
               role: 'tool',
               tool_call_id: toolCall.id,
-              content: JSON.stringify(result)
+              content: JSON.stringify(toolResultForModel(toolCall.function.name, result))
             } as { role: 'tool'; tool_call_id: string; content: string });
           }
           // Tool results appended: the next iteration lets the model call another tool or answer.
