@@ -347,6 +347,16 @@ describe('SOT F-18.1 — FiscalDocumentsSection conhece os 9 status do servidor'
     expect(en.dfe.poll.stoppedHint).toContain(en.dfe.poll.rearm);
   });
 
+  it('o motivo da parada aparece em texto claro, com o código da SEFAZ e sem o código interno', async () => {
+    const lastError = 'dfe_denegada_sem_protocolo:110 — a SEFAZ respondeu (cStat 110: Uso Denegado). O número continua reservado.';
+    renderSection([parado({ poll: { attempts: 1, gaveUpAt: GAVE_UP, lastError, deferredSince: null, alertedAt: null } })]);
+    await screen.findByTestId('fiscal-doc-d1');
+    const aviso = within(card()).getByTestId('fiscal-doc-poll-parado');
+    expect(aviso).toHaveTextContent('esta nota está denegada');
+    expect(aviso).toHaveTextContent('Código da SEFAZ: 110.');
+    expect(card().textContent).not.toContain('dfe_');
+  });
+
   it('cf36/3cf5: falha do re-arme mostra a mensagem do servidor e o aviso fica', async () => {
     vi.mocked(dfeService.rearmarPolling).mockRejectedValue({ status: 403, error: 'Você não tem permissão para re-armar a consulta de documento fiscal.' });
     vi.mocked(dfeService.get).mockResolvedValue(parado());
