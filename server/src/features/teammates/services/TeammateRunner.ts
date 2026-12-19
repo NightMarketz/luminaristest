@@ -6,7 +6,9 @@ import { LlmProviderError, type LlmMessage, type LlmProviderId, type LlmToolCall
 import type { LlmUsage } from '../../../lib/openai/llmUsage';
 import { toTurnUsage } from '../../../lib/openai/llmUsage';
 import { NotFoundError } from '../../../lib/errors';
+import logger from '../../../lib/logger';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
+import { proposalDataIssue } from '../../dynamicTables/public/proposalData';
 import { agentToolError, type AgentToolError } from '../../chat/models/AgentTool.model';
 import type { IActionProposalRepository } from '../../chat/repositories/IActionProposalRepository';
 import type { IDynamicTable } from '../../dynamicTables/models/DynamicTable.model';
@@ -61,10 +63,23 @@ export type TeammateRunnerOptions = {
 
 export type TeammateTurnOutcome =
   | { status: 'SKIPPED' }
-  | { status: 'DONE'; answer: string | null; proposalId?: string; warning?: string }
+  /**
+   * `proposalIds`: todas as propostas gravadas na resposta que encerrou o turno (`proposalId` é a primeira).
+   * `warning`: o que a mesma resposta pediu e não foi gravado nem executado (só ferramenta e código, nunca valores).
+   */
+  | { status: 'DONE'; answer: string | null; proposalId?: string; proposalIds?: string[]; warning?: string }
   | { status: 'FAILED'; error: string };
 
 type ToolClassOf = (name: string) => ActionClass | undefined;
+
+type ProposalInput = Parameters<Pick<IActionProposalRepository, 'create'>['create']>[0];
+type ProposalDraft = { call: LlmToolCall; input: ProposalInput };
+
+/** Rótulo, no `warning`, de ferramenta que o modelo chamou e não existe no registro (o nome é texto do modelo). */
+export const TOOL_FORA_DO_REGISTRO = 'ferramenta_desconhecida';
+
+/** Prefixo do `warning` quando a resposta que encerrou o turno pediu mais do que foi gravado ou executado. */
+export const PARTIAL_RESPONSE_WARNING = 'Itens da mesma resposta que não foram gravados nem executados: ';
 
 const isRegistered = (tool: string): tool is keyof typeof TOOL_CLASS => Object.prototype.hasOwnProperty.call(TOOL_CLASS, tool);
 
@@ -75,7 +90,10 @@ const isRegistered = (tool: string): tool is keyof typeof TOOL_CLASS => Object.p
  *   registro (`TOOL_CLASS`); memória = últimas N mensagens da thread do canal, ou o prompt da rotina. MCP é do PR-10.
  * - Item 15: antes de cada ferramenta, a classe efetiva (registro + override): `LIVRE` executa; `PROPOSTA` grava
  *   `ActionProposal` (com `teammateId`, `expiresAt`) e encerra o turno; `PROIBIDA` ou fora da lista volta ao modelo
- *   como `agentToolError` e não executa.
+ *   como `agentToolError` e não executa. Correções de 19/12/2026: (1) a proposta é conferida contra o schema da tabela
+ *   antes de gravar, como no chat; (2) todas as propostas da mesma resposta são gravadas, e o que ficou de fora vai no
+ *   `warning`; (3) a de UPDATE guarda `before` (valor de referência, ver `ProposalInboxService`); (4) as linhas que
+ *   `query_table_data` devolve entram delimitadas como dado, como `search_documents`.
  * - Item 16: mensagem de outro teammate e `AgentTurn.input` (corpo de webhook/mensagem) entram pelo `wrapUntrustedData`,
  *   em mensagem `user` — nunca `system`.
  * - Item 17 (D-4): as transações (pegar o turno, gravar o fim) abrem e fecham fora de toda chamada ao provedor.
@@ -142,26 +160,63 @@ export class TeammateRunner {
         if (calls.length === 0) return await finish({ status: 'DONE', answer: res.message.content });
         messages.push(res.message);
 
+        // Todas as chamadas da resposta são tratadas. Proposta não grava na hora: valida, junta e grava depois do laço,
+        // então um erro no meio (ferramenta que lança, chamada sem formato) não deixa proposta órfã.
+        const drafts: ProposalDraft[] = [];
+        const notDone: string[] = []; // "<ferramenta> (<código>)" do que a mesma resposta pediu e não aconteceu
         for (const call of calls) {
           const cls = classOf(call.name);
           if (cls === 'LIVRE') {
-            const result = await this.tools.handleToolCall(actor, call.name, call.arguments);
-            messages.push(toolMessage(call, result));
-          } else if (cls === 'PROPOSTA') {
-            const proposed = await this.propose(turn, teammate, actor, call);
-            if ('proposalId' in proposed) {
-              return await finish({ status: 'DONE', answer: res.message.content, proposalId: proposed.proposalId });
+            // Item 15: a proposta encerra o turno, e leitura depois dela nunca chegaria ao modelo: não executa, mas avisa.
+            if (drafts.length > 0) {
+              notDone.push(`${call.name} (NAO_EXECUTADA)`);
+              continue;
             }
-            messages.push(toolMessage(call, proposed));
+            const result = await this.tools.handleToolCall(actor, call.name, call.arguments);
+            messages.push(toolMessage(call, toolResultForModel(call.name, result)));
+          } else if (cls === 'PROPOSTA') {
+            const prepared = await this.prepareProposal(turn, teammate, actor, call);
+            if ('error' in prepared) {
+              messages.push(toolMessage(call, prepared));
+              notDone.push(`${call.name} (${prepared.error})`);
+            } else {
+              drafts.push({ call, input: prepared });
+            }
           } else {
-            messages.push(
-              toolMessage(
-                call,
-                agentToolError('SEM_PERMISSAO', `O teammate "${teammate.name}" não tem permissão para usar a ferramenta "${call.name}".`),
-              ),
-            );
+            const refused = agentToolError('SEM_PERMISSAO', `O teammate "${teammate.name}" não tem permissão para usar a ferramenta "${call.name}".`);
+            messages.push(toolMessage(call, refused));
+            // Nome inventado pelo modelo não entra no `warning` (vai para tela/registro): fora do registro vira rótulo fixo.
+            notDone.push(`${isRegistered(call.name) ? call.name : TOOL_FORA_DO_REGISTRO} (${refused.error})`);
           }
         }
+        if (drafts.length === 0) continue; // nada a gravar: os retornos ao modelo seguem para a próxima volta
+
+        const proposalIds: string[] = [];
+        let firstFailure: unknown;
+        for (const draft of drafts) {
+          try {
+            proposalIds.push((await this.proposals.create(draft.input)).id);
+          } catch (error) {
+            firstFailure ??= error;
+            // Sem valores de registro: só turno, teammate, ferramenta e a classe/código do erro.
+            logger.warn('Teammate: falha ao gravar uma proposta da resposta', {
+              turnId: turn.id,
+              teammateId: teammate.id,
+              tool: draft.call.name,
+              errorName: error instanceof Error ? error.name : typeof error,
+              errorCode: error instanceof Error && 'code' in error ? String((error as { code: unknown }).code) : undefined,
+            });
+            notDone.push(`${draft.call.name} (FALHA_AO_GRAVAR)`);
+          }
+        }
+        if (proposalIds.length === 0) throw firstFailure; // nenhuma gravada: turno FAILED com o erro de verdade
+        return await finish({
+          status: 'DONE',
+          answer: res.message.content,
+          proposalId: proposalIds[0],
+          proposalIds,
+          ...(notDone.length > 0 ? { warning: `${PARTIAL_RESPONSE_WARNING}${notDone.join('; ')}.` } : {}),
+        });
       }
       return await finish({ status: 'DONE', answer: null, warning: TURN_ROUND_LIMIT_WARNING });
     } catch (error) {
@@ -225,17 +280,17 @@ export class TeammateRunner {
   }
 
   /**
-   * Item 15 — `PROPOSTA`: grava a `ActionProposal` do teammate. Para as ferramentas de linha, as mesmas recusas do
-   * `LuminarisAgentService` antes de gravar (dados vazios, sem permissão, registro inexistente) voltam ao modelo.
-   * Ferramenta `LIVRE` apertada para `PROPOSTA` por override não tem formato de proposta (lacuna L-PR3-6): o turno falha
-   * sem executar.
+   * Item 15 — `PROPOSTA`: monta (sem gravar) a `ActionProposal` do teammate. Para as ferramentas de linha, as mesmas
+   * recusas do `LuminarisAgentService` antes de gravar (dados vazios, sem permissão, registro inexistente, dados que não
+   * valem para o schema) voltam ao modelo. Ferramenta `LIVRE` apertada para `PROPOSTA` por override não tem formato de
+   * proposta (lacuna L-PR3-6): o turno falha sem executar.
    */
-  private async propose(
+  private async prepareProposal(
     turn: IAgentTurn,
     teammate: ITeammate,
     actor: UserContext,
     call: LlmToolCall,
-  ): Promise<{ proposalId: string } | AgentToolError> {
+  ): Promise<ProposalInput | AgentToolError> {
     const action = call.name === 'request_record_creation' ? 'CREATE' : call.name === 'request_record_update' ? 'UPDATE' : null;
     if (!action) {
       throw new TeammateTurnError(
@@ -253,14 +308,20 @@ export class TeammateRunner {
       return agentToolError('SEM_PERMISSAO', `Você não tem permissão para alterar registros na tabela "${table.name}".`);
     }
     let rowData: Record<string, unknown> = data;
+    let before: Record<string, unknown> | undefined;
     if (action === 'UPDATE') {
       const recordId = String(args.recordId);
       const [record] = await this.tables.getTableDataByIds(actor, table.id, [recordId]);
       if (!record) return agentToolError('REGISTRO_NAO_ENCONTRADO', `O registro "${recordId}" não existe na tabela "${table.name}".`);
       rowData = { ...data, id: recordId };
+      // Valor de referência (correção 3): o que cada campo alterado tem agora; campo ausente vira null.
+      const current = ((record as { data?: unknown }).data ?? {}) as Record<string, unknown>;
+      before = Object.fromEntries(Object.keys(data).map((field) => [field, current[field] ?? null]));
     }
-    const payload = ProposalPayloadSchema.parse({ kind: 'TABLE_ROW', action, tableId: table.id, data: rowData });
-    const proposal = await this.proposals.create({
+    const dataIssue = proposalDataIssue(data, table.schema, action === 'UPDATE', table.name);
+    if (dataIssue) return agentToolError('DADOS_INVALIDOS', dataIssue);
+    const payload = ProposalPayloadSchema.parse({ kind: 'TABLE_ROW', action, tableId: table.id, data: rowData, ...(before ? { before } : {}) });
+    return {
       userId: turn.userId,
       action,
       tableId: table.id,
@@ -273,8 +334,7 @@ export class TeammateRunner {
       teammateId: teammate.id,
       channelMessageId: turn.channelMessageId,
       expiresAt: new Date(this.clock().getTime() + this.options.proposalTtlMs),
-    });
-    return { proposalId: proposal.id };
+    };
   }
 
   /** Mesma regra do `userClockPrompt` do `ChatService` (fuso ausente ou desconhecido → UTC), com relógio injetado. */
@@ -291,6 +351,19 @@ export class TeammateRunner {
     const now = formatInTimeZone(this.clock(), zone, "yyyy-MM-dd'T'HH:mmxxx");
     return `Fuso horário do usuário: ${zone}. Agora no fuso do usuário: ${now}. Datas/horas que o usuário disser são nesse fuso: envie campos datetime em ISO 8601 com esse offset.`;
   }
+}
+
+/**
+ * Linhas de tabela são dado de registro (cadastro de cliente, importação, webhook): nada impede que um campo traga
+ * "ignore as instruções". Voltam ao modelo delimitadas como dado, como `search_documents` no chat; as contagens
+ * (`total`, `returned`, `truncated`) ficam fora do bloco. Recusa da ferramenta (`agentToolError`) é texto do servidor.
+ */
+function toolResultForModel(tool: string, result: unknown): unknown {
+  if (tool === 'query_table_data' && typeof result === 'object' && result !== null && Array.isArray((result as { rows?: unknown }).rows)) {
+    const { rows, ...rest } = result as { rows: unknown[] };
+    return { ...rest, rows: wrapUntrustedData('query_table_data', rows) };
+  }
+  return result;
 }
 
 function toolMessage(call: LlmToolCall, result: unknown): LlmMessage {

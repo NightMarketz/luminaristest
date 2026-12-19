@@ -757,6 +757,17 @@ export class DynamicTableService {
   }
 
   /**
+   * Dados da linha lidos pela tx do chamador, com a mesma checagem de acesso do `updateTableData`. A guarda de proposta
+   * velha (TEAMMATES) lê aqui e escreve em seguida na MESMA tx. O que se sabe: a tx não declara isolamento nem trava de
+   * linha; a corrida entre a leitura e a escrita não foi reproduzida em SQLite; se o banco mudar, não há garantia.
+   */
+  public async getRowDataInTx(user: UserContext, dataId: string, tx: Prisma.TransactionClient): Promise<Record<string, unknown> | null> {
+    await this.findTableForData(user, dataId);
+    const row = await this.repoFor(tx).findDataById(dataId);
+    return row ? (row.data as Record<string, unknown>) : null;
+  }
+
+  /**
    * `options.restoredFromVersion` (BE-INCR-DT-VERSION-LEDGER item 14): só o restore passa — a versão que esta
    * escrita grava vira `RESTORE` apontando para a versão de origem. Plugins seguem gravando `RULE`.
    */

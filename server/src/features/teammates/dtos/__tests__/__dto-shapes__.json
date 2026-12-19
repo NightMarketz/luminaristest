@@ -176,6 +176,13 @@
                 "type": "string"
               },
               "additionalProperties": {}
+            },
+            "before": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
             }
           },
           "required": [
@@ -331,6 +338,13 @@
                   "type": "string"
                 },
                 "data": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "before": {
                   "type": "object",
                   "propertyNames": {
                     "type": "string"

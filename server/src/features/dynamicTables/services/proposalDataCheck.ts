@@ -1,0 +1,22 @@
+import { ValidationError } from '../../../lib/errors';
+import type { ITableSchema } from '../models/DynamicTable.model';
+import { SchemaValidator } from './SchemaValidator';
+
+const validator = new SchemaValidator();
+
+/**
+ * BRD F-57.3: a proposta de linha é conferida contra o schema da tabela ao ser criada (completa no CREATE, parcial no
+ * UPDATE), com o mesmo validador da confirmação. Devolve a frase de recusa para o modelo, ou `null` se os dados valem.
+ * Só nomes de campo na frase, nunca valores (o dado de registro pode ser PII). Fonte única do chat
+ * (`LuminarisAgentService`) e do `TeammateRunner`: as duas portas de proposta recusam igual.
+ */
+export function proposalDataIssue(data: Record<string, unknown>, schema: unknown, isPartial: boolean, tableName: string): string | null {
+  try {
+    validator.validateDataAgainstSchema(data, schema as ITableSchema, isPartial);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error;
+    const fields = error.details ? Object.keys(error.details) : [];
+    return `Os dados não valem para a tabela "${tableName}"${fields.length ? `: confira ${fields.join(', ')}` : ''}.`;
+  }
+}

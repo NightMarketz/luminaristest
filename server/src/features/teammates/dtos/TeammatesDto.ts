@@ -105,6 +105,12 @@ export const ProposalPayloadSchema = z.discriminatedUnion('kind', [
       action: z.enum(['CREATE', 'UPDATE', 'DELETE']),
       tableId: z.string(),
       data: z.record(z.string(), z.unknown()),
+      /**
+       * Só no `UPDATE` do teammate: o valor que cada campo de `data` tinha quando a proposta nasceu (ausente → `null`).
+       * Confirmar compara com a linha atual dentro da tx e recusa (409) se um desses campos mudou. Proposta sem `before`
+       * (chat, ou de antes desta correção) confirma como antes: não há referência para comparar.
+       */
+      before: z.record(z.string(), z.unknown()).optional(),
     })
     .strict(),
   z
