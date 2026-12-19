@@ -4,11 +4,12 @@
  */
 import type OpenAI from 'openai';
 import { LlmProviderError, type LlmMessage, type LlmToolCall } from '../../../lib/llm/LlmProvider';
+import { ValidationError } from '../../../lib/errors';
 import type { UserContext } from '../../../lib/authUtils';
 import logger from '../../../lib/logger';
 import { Role } from '../../users/models/User.model';
 import type { IDynamicTable } from '../../dynamicTables/models/DynamicTable.model';
-import type { AgentTurnFinish, IAgentTurn, ITurnChannelMessage } from '../models/AgentTurn.model';
+import { TeammateTurnError, type AgentTurnFinish, type IAgentTurn, type ITurnChannelMessage } from '../models/AgentTurn.model';
 import type { ITeammate } from '../models/Teammate.model';
 import type { IAgentTurnRepository } from '../repositories/IAgentTurnRepository';
 import { TeammateRunner, type ITeammateLlm } from '../services/TeammateRunner';
@@ -245,7 +246,7 @@ describe('BRD F-60.2 — categoria do erro do provedor no turno FAILED', () => {
     const s = setup({ replies: () => ({ content: 'ok' }) });
     (s.llm.complete as jest.Mock).mockRejectedValueOnce(new LlmProviderError('RATE_LIMIT', 'Anthropic: 429', 'anthropic'));
     const out = await s.runner.runTurn('t1');
-    expect(out).toMatchObject({ status: 'FAILED', error: 'RATE_LIMIT: Anthropic: 429' });
+    expect(out).toMatchObject({ status: 'FAILED', error: 'RATE_LIMIT: LlmProviderError (anthropic, etapa provedor)' });
   });
 });
 
@@ -362,14 +363,14 @@ describe('correção 2 — propostas da mesma resposta não somem (item 15: a pr
     const s = setup({ teammate: PODE_PROPOR, replies: () => ({ toolCalls: [criar({ nome: 'Ana' }, 'a'), criar({ nome: 'Bia' }, 'b')] }) });
     (s.proposals.create as jest.Mock).mockRejectedValue(new Error('banco caiu'));
     const out = await s.runner.runTurn('t1');
-    expect(out).toMatchObject({ status: 'FAILED', error: 'banco caiu' });
+    expect(out).toMatchObject({ status: 'FAILED', error: 'Error (etapa gravar proposta)' });
   });
 
   it('LIVRE que lança antes da proposta: o turno falha e nenhuma proposta foi gravada', async () => {
     const s = setup({ teammate: PODE_PROPOR, replies: () => ({ toolCalls: [call('query_table_data', { tableId: 'tb1' }), criar({ nome: 'Ana' })] }) });
     (s.tools.handleToolCall as jest.Mock).mockRejectedValueOnce(new Error('leitura falhou'));
     const out = await s.runner.runTurn('t1');
-    expect(out).toMatchObject({ status: 'FAILED', error: 'leitura falhou' });
+    expect(out).toMatchObject({ status: 'FAILED', error: 'Error (etapa ferramenta query_table_data)' });
     expect(s.proposals.create).not.toHaveBeenCalled();
   });
 
@@ -439,5 +440,76 @@ describe('correção 4 — linhas de tabela chegam ao modelo como dado não conf
     (s.tools.handleToolCall as jest.Mock).mockResolvedValue({ error: 'FILTRO_INVALIDO', message: 'Filtro inválido.' });
     await s.runner.runTurn('t1');
     expect(toolMessages(s.sent[1])).toEqual([{ error: 'FILTRO_INVALIDO', message: 'Filtro inválido.' }]);
+  });
+});
+
+/**
+ * Correção 5 (19/12/2026, L-20261219-060504-9b40): `AgentTurn.error` gravava `error.message` cru. A mensagem de uma
+ * dependência (banco, validação, tabela) pode trazer valor de registro (nome, CPF, e-mail), e a do provedor pode trazer
+ * trecho do pedido ou da chave. Agora grava só o código, a classe do erro e a etapa do turno; nunca o texto livre.
+ * Valores abaixo são inventados.
+ */
+describe('correção 5 — AgentTurn.error sem texto livre', () => {
+  const VALOR = 'Bia Exemplo 000.000.000-00';
+
+  async function falha(fazer: (s: ReturnType<typeof setup>) => void, replies?: Parameters<typeof setup>[0]['replies']) {
+    const s = setup({ teammate: PODE_PROPOR, replies: replies ?? (() => ({ toolCalls: [call('query_table_data', { tableId: 'tb1' })] })) });
+    fazer(s);
+    const out = await s.runner.runTurn('t1');
+    return { out, gravado: s.finished[0], s };
+  }
+
+  it('dependência que lança com valor de registro na mensagem: o valor não vai para o turno gravado nem para o retorno', async () => {
+    const { out, gravado } = await falha((s) =>
+      (s.tools.handleToolCall as jest.Mock).mockRejectedValueOnce(new Error(`Unique constraint failed: nome=${VALOR}`)));
+    expect(out).toMatchObject({ status: 'FAILED' });
+    expect(gravado.status).toBe('FAILED');
+    for (const texto of [gravado.error ?? '', (out as { error: string }).error]) {
+      expect(texto).not.toContain('Bia');
+      expect(texto).not.toContain('000.000');
+      expect(texto).not.toContain('Unique constraint');
+    }
+    expect(gravado.error).toBe('Error (etapa ferramenta query_table_data)');
+  });
+
+  it('erro de domínio: fica o código e a classe, sem a frase', async () => {
+    const { gravado } = await falha((s) =>
+      (s.tools.handleToolCall as jest.Mock).mockRejectedValueOnce(new ValidationError(`Valor inválido para cpf: ${VALOR}`)));
+    expect(gravado.error).toBe('VALIDATION_ERROR: ValidationError (etapa ferramenta query_table_data)');
+  });
+
+  it('erro de banco com `code`: fica o código', async () => {
+    const { gravado } = await falha((s) =>
+      (s.tools.handleToolCall as jest.Mock).mockRejectedValueOnce(Object.assign(new Error(`falha em ${VALOR}`), { code: 'P2002' })));
+    expect(gravado.error).toBe('P2002: Error (etapa ferramenta query_table_data)');
+  });
+
+  it('`code` que não parece código (texto livre) é descartado', async () => {
+    const { gravado } = await falha((s) =>
+      (s.tools.handleToolCall as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('x'), { code: `valor ${VALOR}` })));
+    expect(gravado.error).toBe('Error (etapa ferramenta query_table_data)');
+  });
+
+  it('erro do provedor: categoria e provedor ficam; a mensagem do fornecedor (pode citar pedido ou chave) não', async () => {
+    const s = setup({ replies: () => ({ content: 'ok' }) });
+    (s.llm.complete as jest.Mock).mockRejectedValueOnce(
+      new LlmProviderError('AUTH', `OpenAI: Incorrect API key provided: sk-FAKE-0000. Pedido: ${VALOR}`, 'openai'));
+    const out = await s.runner.runTurn('t1');
+    expect(out).toMatchObject({ status: 'FAILED', error: 'AUTH: LlmProviderError (openai, etapa provedor)' });
+    expect(s.finished[0].error).not.toContain('sk-');
+    expect(s.finished[0].error).not.toContain('Bia');
+  });
+
+  it('falha própria do turno: o código segue', async () => {
+    const s = setup({ replies: () => ({ content: 'ok' }) });
+    (s.context.findActor as jest.Mock).mockResolvedValueOnce(null);
+    const out = await s.runner.runTurn('t1');
+    expect(out).toMatchObject({ status: 'FAILED', error: 'TURNO_SEM_USUARIO: TeammateTurnError (etapa preparo)' });
+    expect(new TeammateTurnError('TURNO_SEM_USUARIO', 'x').code).toBe('TURNO_SEM_USUARIO');
+  });
+
+  it('o que não é Error (string solta com valor): grava só o tipo', async () => {
+    const { gravado } = await falha((s) => (s.tools.handleToolCall as jest.Mock).mockRejectedValueOnce(`falhou com ${VALOR}`));
+    expect(gravado.error).toBe('string (etapa ferramenta query_table_data)');
   });
 });

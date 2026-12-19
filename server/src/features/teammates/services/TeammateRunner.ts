@@ -5,7 +5,7 @@ import type { UserContext } from '../../../lib/authUtils';
 import { LlmProviderError, type LlmMessage, type LlmProviderId, type LlmToolCall, type LlmToolDef } from '../../../lib/llm/LlmProvider';
 import type { LlmUsage } from '../../../lib/openai/llmUsage';
 import { toTurnUsage } from '../../../lib/openai/llmUsage';
-import { NotFoundError } from '../../../lib/errors';
+import { AppError, NotFoundError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import { proposalBeforeFrom, proposalDataIssue } from '../../dynamicTables/public/proposalData';
@@ -138,6 +138,8 @@ export class TeammateRunner {
       });
     };
 
+    // Etapa em curso, para o diagnóstico do `FAILED` (`describeFailure`): só rótulos fixos e nome de ferramenta do registro.
+    let step = 'preparo';
     try {
       const teammate = await this.teammates.findLiveById(turn.userId, turn.teammateId);
       if (!teammate) throw new TeammateTurnError('TURNO_SEM_TEAMMATE', 'Teammate do turno não encontrado.');
@@ -148,6 +150,7 @@ export class TeammateRunner {
       const { defs, classOf } = await this.buildTools(teammate);
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        step = 'provedor';
         const res = await this.llm.complete(turn.userId, teammate, {
           messages,
           ...(defs.length > 0 ? { tools: defs } : {}),
@@ -172,9 +175,11 @@ export class TeammateRunner {
               notDone.push(`${call.name} (NAO_EXECUTADA)`);
               continue;
             }
+            step = `ferramenta ${call.name}`; // só chega aqui nome do registro (`classOf` recusa o resto)
             const result = await this.tools.handleToolCall(actor, call.name, call.arguments);
             messages.push(toolMessage(call, toolResultForModel(call.name, result)));
           } else if (cls === 'PROPOSTA') {
+            step = `proposta ${call.name}`;
             const prepared = await this.prepareProposal(turn, teammate, actor, call);
             if ('error' in prepared) {
               messages.push(toolMessage(call, prepared));
@@ -191,6 +196,7 @@ export class TeammateRunner {
         }
         if (drafts.length === 0) continue; // nada a gravar: os retornos ao modelo seguem para a próxima volta
 
+        step = 'gravar proposta';
         const proposalIds: string[] = [];
         let firstFailure: unknown;
         for (const draft of drafts) {
@@ -199,12 +205,13 @@ export class TeammateRunner {
           } catch (error) {
             firstFailure ??= error;
             // Sem valores de registro: só turno, teammate, ferramenta e a classe/código do erro.
+            const { name, code } = failureIdentity(error);
             logger.warn('Teammate: falha ao gravar uma proposta da resposta', {
               turnId: turn.id,
               teammateId: teammate.id,
               tool: draft.call.name,
-              errorName: error instanceof Error ? error.name : typeof error,
-              errorCode: error instanceof Error && 'code' in error ? String((error as { code: unknown }).code) : undefined,
+              errorName: name,
+              errorCode: code,
             });
             notDone.push(`${draft.call.name} (FALHA_AO_GRAVAR)`);
           }
@@ -220,12 +227,9 @@ export class TeammateRunner {
       }
       return await finish({ status: 'DONE', answer: null, warning: TURN_ROUND_LIMIT_WARNING });
     } catch (error) {
-      // BRD F-60.2: o erro do provedor tem `kind`, não `code`.
-      const code =
-        error instanceof LlmProviderError ? `${error.kind}: `
-        : error instanceof Error && 'code' in error ? `${(error as { code: unknown }).code}: `
-        : '';
-      return finish({ status: 'FAILED', error: `${code}${error instanceof Error ? error.message : String(error)}` });
+      // `error.message` não vai para `AgentTurn.error`: a mensagem de uma dependência pode trazer valor de registro (nome,
+      // CPF, e-mail) e a do provedor, trecho do pedido ou da chave. Grava código, classe e etapa (`describeFailure`).
+      return finish({ status: 'FAILED', error: describeFailure(error, step) });
     }
   }
 
@@ -350,6 +354,29 @@ export class TeammateRunner {
     const now = formatInTimeZone(this.clock(), zone, "yyyy-MM-dd'T'HH:mmxxx");
     return `Fuso horário do usuário: ${zone}. Agora no fuso do usuário: ${now}. Datas/horas que o usuário disser são nesse fuso: envie campos datetime em ISO 8601 com esse offset.`;
   }
+}
+
+/** Só identificadores: código e classe do erro nunca carregam valor de registro; texto livre fica de fora. */
+const SAFE_IDENTIFIER = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/** Classe e código do erro, sem a mensagem. BRD F-60.2: o erro do provedor tem `kind`, não `code`. */
+function failureIdentity(error: unknown): { name: string; code: string | undefined } {
+  const rawCode =
+    error instanceof LlmProviderError ? error.kind
+    : error instanceof TeammateTurnError ? error.code
+    : error instanceof AppError ? error.errorCode
+    : error instanceof Error && 'code' in error ? (error as { code: unknown }).code
+    : undefined;
+  const code = typeof rawCode === 'string' && SAFE_IDENTIFIER.test(rawCode) ? rawCode : undefined;
+  const rawName = error instanceof Error ? (error.constructor?.name || error.name) : typeof error;
+  return { name: SAFE_IDENTIFIER.test(rawName) ? rawName : 'Error', code };
+}
+
+/** Texto de `AgentTurn.error`: `[CÓDIGO: ]Classe (etapa X)`; o do provedor leva também o provedor. Nunca `error.message`. */
+function describeFailure(error: unknown, step: string): string {
+  const { name, code } = failureIdentity(error);
+  const provider = error instanceof LlmProviderError && error.provider ? `${error.provider}, ` : '';
+  return `${code ? `${code}: ` : ''}${name} (${provider}etapa ${step})`;
 }
 
 function toolMessage(call: LlmToolCall, result: unknown): LlmMessage {
