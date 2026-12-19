@@ -38,6 +38,26 @@ não traz "denegada". O texto mostrado ao operador é neutro (dono, 24/11); só 
 > Nota Técnica / MOC com a tabela de cStat da NF-e. Hoje só o 110 consta da transcrição do MOC no repo; 301/302 aparecem em
 > `inutilizacao.ts:23` e `IFiscalDocumentRepository.ts:14` **sem fonte conferida**.
 
+## Fontes oficiais levantadas pelo agente (19/12/2026; não fecham o gate)
+
+**Pergunta 1 (o número fica consumido?): os textos sustentam que sim, para a nota denegada sob a regra antiga.**
+
+- NF-e, [Ajuste SINIEF 07/05](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ_007_05), cláusula sétima, § 4º (revogado):
+  "No caso do § 3º, não será possível sanar a irregularidade e solicitar nova Autorização de Uso da NF-e que contenha a mesma numeração."
+- NFC-e, [Ajuste SINIEF 19/16](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16), cláusula oitava, § 4º: mesmo texto, para a NFC-e.
+- Inutilização depois da contingência, redação antiga dos dois ajustes: pedir a da numeração das notas "que não foram autorizadas nem
+  denegadas". A denegada ficava fora do pedido. Redação atual: "que não foram autorizadas".
+
+**Pergunta 2 (301 e 302 eram uso denegado?): sim.** Nota Técnica 2024.001 v1.20 (agosto/2024), [Portal da NF-e](https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=kIiniiSkpKc%3D),
+SHA-256 `fc5e648cac11ed84e1107f273893776af2b9cfa748a0a5332748100e82e05b86`:
+
+- 301 era "Uso Denegado: Irregularidade fiscal do emitente" (regra 1C17-40, excluída).
+- 302, 303 e 307 passaram de "Uso Denegado" a "Rejeição" (regras 5E17-40, 5E17-60 e 1C17-50).
+- A irregularidade do emitente agora é 781, "Rejeição: Emissor não habilitado para emissão da NF-e/NFC-e" (regra 1C17-38, modelos 55 e 65).
+
+**A denegação não existe mais em nota nova.** NFC-e: Ajuste SINIEF 10/23, efeitos desde 04/09/2023. NF-e: [Ajuste SINIEF 43/23](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2023/ajuste-sinief-43-23),
+efeitos desde 01/08/2024; a Nota Técnica entrou em produção em 16/09/2024. A pergunta 1 só importa para notas antigas.
+
 ## Como fechar (só o dono)
 
 1. Conferir no MOC oficial (texto, não resumo) ou perguntar ao contador, citando a seção.

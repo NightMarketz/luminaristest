@@ -504,17 +504,23 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
     }
   });
 
-  it('revisão D: a de contingência que volta rejeitada segue no alerta de prazo (o prazo legal continua correndo)', async () => {
+  // 781/301: irregularidade fiscal do emitente, que a SEFAZ denegava e hoje rejeita (Ajuste SINIEF 10/23; NT 2024.001) — o alerta não pode calar.
+  it.each(['704', '781', '301'])('revisão D: a de contingência que volta rejeitada (cStat %s) segue no alerta de prazo até ser autorizada', async (cStat) => {
     sefaz.controle.foraDoAr = true;
     const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
     sefaz.controle.foraDoAr = false;
-    sefaz.controle.cStatAutorizacao = '704';
+    sefaz.controle.cStatAutorizacao = cStat;
     await contingencia.tick(PASSADO());
     expect((await emission.getById(SCOPE, view.id)).status).toBe('REJECTED');
     jest.setSystemTime(new Date('2026-10-30T23:00:00Z')); // sex 20:00 (Brasília) — 3h59m59s antes do fim
     expect(await contingencia.tick(PASSADO())).toMatchObject({ transmitidas: 0, pertoDoPrazo: 1 });
     jest.setSystemTime(new Date('2026-10-31T03:30:00Z'));
     expect(await contingencia.tick(PASSADO())).toMatchObject({ vencidas: 1 });
+    sefaz.controle.cStatAutorizacao = null; // situação regularizada: o reenvio é autorizado e só então o alerta some
+    await lifecycle.reenviar(SCOPE, view.id);
+    await contingencia.tick(PASSADO());
+    expect((await emission.getById(SCOPE, view.id)).status).toBe('AUTHORIZED');
+    expect(await contingencia.tick(PASSADO())).toMatchObject({ vencidas: 0, pertoDoPrazo: 0, alertas: [] });
   });
 
   it('revisão B (F-AMB-2 a): documento de outro ambiente que o da emissão configurada não é transmitido pelo tick', async () => {
