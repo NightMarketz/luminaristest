@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { NFSE_CHAVE_REGEX } from './cnpj';
 import { ValidationError } from './errors';
 import { verifyNfseEventoSignature } from './nfseSignature';
 
@@ -9,7 +10,7 @@ import { verifyNfseEventoSignature } from './nfseSignature';
  * (`docs/accounting/fontes-oficiais/TRANSCRICAO-NFSe-infNFSe-E0010-evento-v1.01-2026-09-27.md` §7).
  */
 export interface EventoCancelamento {
-  chNFSe: string; // TSChaveNFSe [0-9]{50}
+  chNFSe: string; // TSChaveNFSe (NFSE_CHAVE_REGEX)
   cMotivo: 1 | 2 | 9; // 1 erro na emissão | 2 serviço não prestado | 9 outros
   xMotivo: string; // 15–255
   dhProc: string;
@@ -61,7 +62,7 @@ export function parseEventoCancelamento(input: string | Buffer): EventoCancelame
   if (!e101101) fail('o evento não é um cancelamento (e101101 ausente).');
 
   const chNFSe = txt(infPedReg!.chNFSe);
-  if (!/^\d{50}$/.test(chNFSe)) fail(`chNFSe "${chNFSe}" fora do formato de 50 dígitos.`);
+  if (!NFSE_CHAVE_REGEX.test(chNFSe)) fail(`chNFSe "${chNFSe}" fora do formato da chave de 50 posições.`);
   const cMotivo = txt(e101101!.cMotivo);
   if (!['1', '2', '9'].includes(cMotivo)) fail(`cMotivo "${cMotivo}" fora de 1|2|9.`);
   const xMotivo = txt(e101101!.xMotivo);
@@ -106,7 +107,7 @@ export function parseEventoNfseManual(input: string | Buffer): EventoNfseManual 
   const grupo = obj(infPedReg[tipo])!;
 
   const chNFSe = txt(infPedReg.chNFSe);
-  if (!/^\d{50}$/.test(chNFSe)) fail(`chNFSe "${chNFSe}" fora do formato de 50 dígitos.`);
+  if (!NFSE_CHAVE_REGEX.test(chNFSe)) fail(`chNFSe "${chNFSe}" fora do formato da chave de 50 posições.`);
   const cMotivo = txt(grupo.cMotivo);
   const permitidos: readonly string[] = MOTIVOS_DO_EVENTO[tipo];
   if (!permitidos.includes(cMotivo)) fail(`cMotivo "${cMotivo}" do ${tipo} fora de ${permitidos.join('|')}.`);

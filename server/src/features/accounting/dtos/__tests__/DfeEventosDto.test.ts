@@ -37,6 +37,14 @@ describe('item 9 — grupo infDPS/subst (Anexo I [113]–[116]; XSD TSCodJustSub
     expect(DpsSubstSchema.safeParse({ chSubstda: '123', cMotivo: '01' }).success).toBe(false);
   });
 
+  it('chSubstda com CNPJ alfanumérico → passa; com tipo de inscrição CPF (1) → falha', () => {
+    const alfa = '35503082212ABC34501DE35000000000004226091234567890';
+    expect(DpsSubstSchema.safeParse({ chSubstda: alfa, cMotivo: '01' }).success).toBe(true);
+    const v102 = '355030822112223330001810000000000000261200001A1B27'; // layout 1.02: código com letra, CNPJ numérico
+    expect(DpsSubstSchema.safeParse({ chSubstda: v102, cMotivo: '01' }).success).toBe(true);
+    expect(DpsSubstSchema.safeParse({ chSubstda: alfa.slice(0, 8) + '1' + alfa.slice(9), cMotivo: '01' }).success).toBe(false);
+  });
+
   it('toManualDps mantém o subst na ficha (modo manual)', () => {
     const payload = {
       versao: '1.01' as const,
