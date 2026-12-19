@@ -40,6 +40,11 @@ export const NFE_CHAVE_REGEX = /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/;
  * da NF-e), e a regra de formação, `TSIdNFSe`, `TSIdPedRegEvt` e `TSIdEvento` põem em 10–23. Vale a regra de formação.
  */
 export const NFSE_CHAVE_REGEX = /^(?:[0-9]{50}|[0-9]{8}2[A-Z0-9]{12}[0-9]{29})$/;
+/**
+ * Id da DPS (`TSIdDPS`): "DPS" + município(7) + tipo de inscrição(1) + inscrição(14) + série(5) + número(15). Mesma
+ * política da chave: todo numérico, ou com letra só na base do CNPJ quando o tipo de inscrição é 2.
+ */
+export const NFSE_DPS_ID_REGEX = /^DPS(?:[0-9]{42}|[0-9]{7}2[A-Z0-9]{12}[0-9]{22})$/;
 
 /**
  * Remove SÓ os caracteres de máscara ('.', '/', '-' e espaços) e põe em maiúsculas.

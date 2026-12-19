@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CNPJ_REGEX, CPF_REGEX, NFSE_CHAVE_REGEX } from '../../../lib/cnpj';
+import { CNPJ_REGEX, CPF_REGEX, NFSE_CHAVE_REGEX, NFSE_DPS_ID_REGEX } from '../../../lib/cnpj';
 
 /**
  * BE-INCR-DFE (nó X10b, BRIEF item 19 + §3) — transcrição do leiaute da DPS (NFS-e nacional, Anexo I
@@ -45,7 +45,7 @@ export const DpsPayloadSchema = z
     versao: z.literal('1.01'),
     infDPS: z
       .object({
-        id: z.string().regex(/^DPS\d{42}$/), // [102] "DPS"+cMun7+tpInsc1+insc14+serie5+nDPS15
+        id: z.string().regex(NFSE_DPS_ID_REGEX), // [102] "DPS"+cMun7+tpInsc1+insc14+serie5+nDPS15
         tpAmb: z.union([z.literal(1), z.literal(2)]), // [103]
         dhEmi: z.string().datetime({ offset: true }), // [104]
         verAplic: z.string().min(1).max(20), // [105]

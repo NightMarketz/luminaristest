@@ -10,6 +10,7 @@ import {
   CPF_REGEX,
   NFE_CHAVE_REGEX,
   NFSE_CHAVE_REGEX,
+  NFSE_DPS_ID_REGEX,
   cnpjCheckDigits,
   isValidCnpj,
   isValidNfeChave,
@@ -135,5 +136,35 @@ describe('NFSE_CHAVE_REGEX — chave da NFS-e nacional (TSChaveNFSe, 50 posiçõ
       ALFA.toLowerCase(), trocar(12, 'a'), trocar(12, '.'), trocar(12, 'Ç'),
       ALFA.slice(0, -1), `${ALFA}0`, numerica.slice(0, -1), `${numerica}0`, `NFS${ALFA}`, ` ${ALFA}`, `${ALFA}\n`, '',
     ]) expect(NFSE_CHAVE_REGEX.test(c)).toBe(false);
+  });
+});
+
+describe('NFSE_DPS_ID_REGEX — Id da DPS (TSIdDPS, "DPS" + 42 posições)', () => {
+  // município(7) + tipo de inscrição(1) + inscrição(14) + série(5) + número(15)
+  const id = (tipo: string, inscricao: string) => `DPS3550308${tipo}${inscricao}00001000000000000015`;
+  const ALFA = id('2', '12ABC34501DE35');
+  /** `posicao` conta depois do prefixo "DPS". */
+  const trocar = (posicao: number, ch: string) => ALFA.slice(0, posicao + 2) + ch + ALFA.slice(posicao + 3);
+
+  it('numérico: continua aceito, com qualquer dígito no tipo de inscrição (posição 8)', () => {
+    for (let d = 0; d <= 9; d++) expect(NFSE_DPS_ID_REGEX.test(id(String(d), '11222333000181'))).toBe(true);
+  });
+
+  it('letra só na base do CNPJ (posições 9 a 20); município, tipo, DVs, série e número recusam', () => {
+    expect(ALFA).toHaveLength(45);
+    expect(NFSE_DPS_ID_REGEX.test(ALFA)).toBe(true);
+    for (let p = 1; p <= 42; p++) expect([p, NFSE_DPS_ID_REGEX.test(trocar(p, 'A'))]).toEqual([p, p >= 9 && p <= 20]);
+  });
+
+  it('letra com tipo de inscrição que não é CNPJ (2) → recusado', () => {
+    for (const tipo of ['0', '1', '3', '9']) expect(NFSE_DPS_ID_REGEX.test(id(tipo, '12ABC34501DE35'))).toBe(false);
+  });
+
+  it('minúscula, tamanho errado, sem prefixo e texto em volta → recusados', () => {
+    const numerico = id('2', '11222333000181');
+    for (const v of [
+      trocar(11, 'a'), ALFA.toLowerCase(), ALFA.slice(0, -1), `${ALFA}0`, numerico.slice(0, -1), `${numerico}0`,
+      ALFA.slice(3), `NFS${ALFA.slice(3)}`, ` ${ALFA}`, `${ALFA}\n`, '',
+    ]) expect(NFSE_DPS_ID_REGEX.test(v)).toBe(false);
   });
 });
