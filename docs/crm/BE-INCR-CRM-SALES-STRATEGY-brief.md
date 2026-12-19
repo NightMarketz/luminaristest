@@ -2,6 +2,8 @@
 
 > **Retrato de 24/10/2026.** Este brief é o levantamento daquela data; executar qualquer parte exige autorização própria do dono.
 
+DoR: dispensado — documental — PR só de texto que leva o retrato à main; os critérios de aceite e o fora de escopo entram no planejamento antes de qualquer execução.
+
 > Produzido em sessão de planejamento, 2026-10-24, sob a autorização do dono no chat:
 > **"Autorizo: sessao-planejamento para o BRIEF de estratégia de vendas selecionável no CRM (só BRIEF, sem
 > código)."** — dada logo depois da pergunta original *"Pensando em arquitetura do crm se vc for pesquisar
