@@ -8,8 +8,8 @@ import { toTurnUsage } from '../../../lib/openai/llmUsage';
 import { NotFoundError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
-import { proposalDataIssue } from '../../dynamicTables/public/proposalData';
-import { agentToolError, type AgentToolError } from '../../chat/models/AgentTool.model';
+import { proposalBeforeFrom, proposalDataIssue } from '../../dynamicTables/public/proposalData';
+import { agentToolError, toolResultForModel, type AgentToolError } from '../../chat/models/AgentTool.model';
 import type { IActionProposalRepository } from '../../chat/repositories/IActionProposalRepository';
 import type { IDynamicTable } from '../../dynamicTables/models/DynamicTable.model';
 import { ProposalPayloadSchema } from '../dtos/TeammatesDto';
@@ -314,9 +314,8 @@ export class TeammateRunner {
       const [record] = await this.tables.getTableDataByIds(actor, table.id, [recordId]);
       if (!record) return agentToolError('REGISTRO_NAO_ENCONTRADO', `O registro "${recordId}" não existe na tabela "${table.name}".`);
       rowData = { ...data, id: recordId };
-      // Valor de referência (correção 3): o que cada campo alterado tem agora; campo ausente vira null.
-      const current = ((record as { data?: unknown }).data ?? {}) as Record<string, unknown>;
-      before = Object.fromEntries(Object.keys(data).map((field) => [field, current[field] ?? null]));
+      // Valor de referência (correção 3): o que cada campo alterado tem agora; campo ausente vira null. Mesmo construtor do chat.
+      before = proposalBeforeFrom((record as { data?: unknown }).data, data);
     }
     const dataIssue = proposalDataIssue(data, table.schema, action === 'UPDATE', table.name);
     if (dataIssue) return agentToolError('DADOS_INVALIDOS', dataIssue);
@@ -351,19 +350,6 @@ export class TeammateRunner {
     const now = formatInTimeZone(this.clock(), zone, "yyyy-MM-dd'T'HH:mmxxx");
     return `Fuso horário do usuário: ${zone}. Agora no fuso do usuário: ${now}. Datas/horas que o usuário disser são nesse fuso: envie campos datetime em ISO 8601 com esse offset.`;
   }
-}
-
-/**
- * Linhas de tabela são dado de registro (cadastro de cliente, importação, webhook): nada impede que um campo traga
- * "ignore as instruções". Voltam ao modelo delimitadas como dado, como `search_documents` no chat; as contagens
- * (`total`, `returned`, `truncated`) ficam fora do bloco. Recusa da ferramenta (`agentToolError`) é texto do servidor.
- */
-function toolResultForModel(tool: string, result: unknown): unknown {
-  if (tool === 'query_table_data' && typeof result === 'object' && result !== null && Array.isArray((result as { rows?: unknown }).rows)) {
-    const { rows, ...rest } = result as { rows: unknown[] };
-    return { ...rest, rows: wrapUntrustedData('query_table_data', rows) };
-  }
-  return result;
 }
 
 function toolMessage(call: LlmToolCall, result: unknown): LlmMessage {

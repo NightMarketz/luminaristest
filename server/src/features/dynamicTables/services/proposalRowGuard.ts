@@ -25,6 +25,15 @@ export function proposalBeforeOf(payload: unknown): Record<string, unknown> | un
 }
 
 /**
+ * O `before` que a proposta de UPDATE grava: o que cada campo de `changes` tem agora em `currentData` (campo ausente
+ * vira `null`). O �nico construtor do formato, usado por teammate e chat; quem l� � `proposalBeforeOf`.
+ */
+export function proposalBeforeFrom(currentData: unknown, changes: Record<string, unknown>): Record<string, unknown> {
+  const current = (typeof currentData === 'object' && currentData !== null ? currentData : {}) as Record<string, unknown>;
+  return Object.fromEntries(Object.keys(changes).map((field) => [field, current[field] ?? null]));
+}
+
+/**
  * Guarda de proposta velha, a MESMA para a caixa e para o chat. Chamar dentro da tx que grava, logo antes do update:
  * se algum campo da referência tem hoje valor diferente (comparação por valor, não por referência; ausente = null),
  * lança 409 `PROPOSTA_REGISTRO_ALTERADO` e nada é gravado (a tx desfaz e a proposta segue PENDING). Mudança em campo
