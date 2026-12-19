@@ -143,6 +143,27 @@ describe('FiscalDocumentsSection', () => {
       expect(await screen.findByText('reenvio_bloqueado: pedido de inutilização')).toBeInTheDocument();
     });
 
+    it('durante o reenvio o botão fica desabilitado: o segundo clique não envia de novo', async () => {
+      status({});
+      let concluir!: (d: FiscalDocumentView) => void;
+      vi.mocked(dfeService.reenviar).mockReturnValue(new Promise((r) => { concluir = r; }));
+      renderSection([rejeitada()]);
+      const botao = await screen.findByRole('button', { name: /Reenviar/ });
+      fireEvent.click(botao);
+      expect(botao).toBeDisabled();
+      fireEvent.click(botao);
+      expect(dfeService.reenviar).toHaveBeenCalledTimes(1);
+      concluir(rejeitada({ currentAttemptNo: 2 }));
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: /Reenviar/ })).toBeEnabled());
+    });
+
+    it('outro ambiente só bloqueia quando o parceiro configurado é o da nota', async () => {
+      status({ partner: 'outro', ambiente: 'producao' });
+      renderSection([rejeitada()]);
+      expect(await screen.findByRole('button', { name: /Reenviar/ })).toBeEnabled();
+      expect(screen.queryByText(/é de outro ambiente/)).not.toBeInTheDocument();
+    });
+
     it('denegada antiga não oferece reenvio', async () => {
       status({});
       renderSection([rejeitada({ status: 'DENIED' })]);
