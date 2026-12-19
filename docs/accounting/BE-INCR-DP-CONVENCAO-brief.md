@@ -5,7 +5,9 @@
 > estética entrava no plano, com o cadastro guardando qual convenção vale e se há REPIS. Cobre **só o plano**.
 > **Sem `executa`:** a pausa segue. Nada de schema, migração, serviço ou tela.
 > **Base lida:** `origin/main` `015096b08`; `origin/integration/dp-f2-motor` `14adb6296` (motor, fora da `main`).
-> **Forks:** F-CCT-1 a F-CCT-7 **abertos** (§4). Nenhum foi ratificado.
+> **Forks:** F-CCT-1 a F-CCT-7 **decididos** pelo dono em 19/12/2026 (chat, relatado pelo Maestro): *"1. aceito todas"*, na
+> opção recomendada de cada um (§4; nota [[D-2026-12-19-DP-CONVENCAO]]). **O aceite não é `executa`:** nenhum código está
+> liberado. As perguntas Q1 a Q14 (§5) seguem abertas com o contador.
 > **Emenda de 19/12/2026:** lido o aditivo do salão (SP009373/2026). Mudou §1.2, §2, critérios 12 a 15, §5 e §6.
 > **Correção de 19/12/2026 (revisão, rodada 1):** certificado só de piso na clínica, hora extra no PR-2, mudança no meio do
 > mês (F-CCT-7), folha desatualizada, piso estadual e outros casos de pagamento errado sem aviso (§2.4).
@@ -134,7 +136,7 @@ No salão, os pisos de 220 horas desde 01/06/2026 já superam o valor; o menor �
 
 ## 2. Desenho proposto
 
-### 2.1 Onde ficam (supõe F-CCT-1 (a) e F-CCT-2 (a))
+### 2.1 Onde ficam (F-CCT-1 (a) e F-CCT-2 (a), decididas)
 
 1. **Convenção:** `DpConvencaoColetiva` ganha `sindicatoPatronalId`, que aponta para o `DpSindicato` existente, e
    `dataBaseMes`, `temTabelaDeJornada` e `exigeTermoRt`. Os dois últimos são sim/não de resposta obrigatória, sem valor
@@ -275,7 +277,7 @@ Segue o padrão de pendência bloqueante do F2 (item 44): o vínculo não calcul
 | PR | Conteúdo | Espera |
 |---|---|---|
 | PR-1 | Schema aditivo, convenção por estabelecimento, certificado com tipo, termo e desenquadramento, regime, piso estadual e travas | `executa` e vez da migração |
-| PR-2 | Snapshot e motor pela convenção apontada, por trecho do mês; **piso, REPIS e hora extra**; pendências, avisos e folha desatualizada do §2.3 | PR-1, F-CCT-7 e motor do F2 na `main` (FILA B1, item 2) |
+| PR-2 | Snapshot e motor pela convenção apontada, por trecho do mês; **piso, REPIS e hora extra**; pendências, avisos e folha desatualizada do §2.3 | PR-1 e motor do F2 na `main` (FILA B1, item 2) |
 | PR-3 | Adicional por tempo | PR-2 e respostas Q4 e Q5 |
 | PR-4 | Aviso de reajuste e vale-compra | PR-2 e respostas Q3, Q6 e Q11 |
 | PR-5 | Telas, por emenda ao `FE-INCR-DP` | PR-1 e telas 1.2 e 1.4 |
@@ -285,7 +287,7 @@ Segue o padrão de pendência bloqueante do F2 (item 44): o vínculo não calcul
 
 ## Critérios de aceite (DoR)
 
-Todos supõem a opção recomendada nos forks. Não há chamada externa, então não há caso de falha externa.
+Todos seguem a opção decidida nos forks. Não há chamada externa, então não há caso de falha externa.
 
 1. **Dado** salão e clínica com o mesmo sindicato e vigência na mesma data, **quando** a folha de um empregado da clínica é
    calculada, **então** só usa valores da clínica, em qualquer ordem de cadastro — *Verificação:* `unit` e `integration` (PR-2).
@@ -362,7 +364,11 @@ Nenhum destes itens é calculado; os que geram pagamento aparecem no aviso `CCT_
 - Férias, 13º e rescisão: seguem nos BRIEFs próprios e têm de usar esta mesma escolha de convenção e regime antes de calcular.
 - Diferenças de desenquadramento anteriores ao uso do sistema (C4).
 
-## 4. Decisões do dono (abertas)
+## 4. Decisões do dono (decididas em 19/12/2026)
+
+O dono respondeu *"1. aceito todas"* (chat, 19/12/2026) à tabela com as sete decisões e a recomendação de cada uma. Vale a opção
+marcada como recomendada: F-CCT-1 (a), F-CCT-2 (a), F-CCT-3 (b), F-CCT-4 (a), F-CCT-5 (a), F-CCT-6 (a) e F-CCT-7 (a). As outras
+ficam como registro. **Isto não é `executa`.** Nota: [[D-2026-12-19-DP-CONVENCAO]].
 
 ### F-CCT-1 — Onde se escolhe a convenção?
 
@@ -422,7 +428,7 @@ O que custa adiar cada parte, na opção (a):
 |---|---|
 | **Convenção** (já escrito) | C1 a C13 e S1 a S11 (com C2-A e S6-A), com a cláusula ao lado |
 | **Regra já decidida no projeto** | Maior entre lei e convenção na hora extra; piso proporcional à jornada (F-DPF-6) |
-| **Escolha de produto** | F-CCT-1 a F-CCT-7 e os nomes de tabela, chave e pendência |
+| **Escolha de produto** | F-CCT-1 a F-CCT-7 (decididas, §4) e os nomes de tabela, chave e pendência |
 | **Só contador, advogado ou sindicato** | Q1 a Q14 |
 
 - **Q1.** Qual convenção vale para a empresa mista e como provar a atividade preponderante?
