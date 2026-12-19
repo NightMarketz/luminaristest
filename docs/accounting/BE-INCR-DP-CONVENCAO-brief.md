@@ -6,6 +6,7 @@
 > **Sem `executa`:** a pausa segue. Nada de schema, migração, serviço ou tela.
 > **Base lida:** `origin/main` `015096b08`; `origin/integration/dp-f2-motor` `14adb6296` (motor, fora da `main`).
 > **Forks:** F-CCT-1 a F-CCT-6 **abertos** (§4). Nenhum foi ratificado.
+> **Emenda de 19/12/2026:** lido o aditivo do salão (SP009373/2026). Mudou §1.2, §2, critérios 12 a 15, §5 e §6.
 > **Parte de:** `BE-INCR-DP-F0-F1` (itens 32 e 33), `BE-INCR-DP-F2` (itens 44 e 50, F-DPF-6) e `FE-INCR-DP`. Não os reabre.
 
 ## TLDR
@@ -68,8 +69,9 @@ Pisos de 2026, em reais por mês. Com REPIS: admitidos desde 01/01/2026 (cl. 4ª
 
 Os pisos de 2027 ainda não existem. O documento não os estima.
 
-### 1.2 Salão — SP006651/2026 (MR008673/2026), conferida no Mediador em 19/12/2026
+### 1.2 Salão — SP006651/2026 (MR008673/2026) e aditivo SP009373/2026 (MR060354/2026)
 
+Convenção principal conferida no Mediador; aditivo, na cópia do Mediador guardada no repositório (§7). Os dois em 19/12/2026.
 Mesmo sindicato de empregados (CNPJ 62.638.937/0001-44), outro patronal.
 
 | Regra | Texto | Cláusula |
@@ -77,11 +79,26 @@ Mesmo sindicato de empregados (CNPJ 62.638.937/0001-44), outro patronal.
 | S1 | Vale de 01/06/2025 a 31/05/2027; data-base 1º de junho | 1ª |
 | S2 | Hora extra a 100%; com REPIS, pode ser **60%** | 16ª |
 | S3 | Adicional de 1,5% ao ano, até 15%; com REPIS, pode ser 1% ao ano, até 15%. Respeita biênio e triênio adquiridos | 17ª |
-| S4 | Vale-compra de R$ 248,50 (REPIS: R$ 164,00), com outras funções excluídas | 20ª |
-| S5 | Esteticista: R$ 2.253,97 (REPIS: R$ 1.791,87), só até 31/05/2026 | pisos |
+| S4 | Pisos e vale-compra de 2025/2026 (esteticista R$ 2.253,97; REPIS R$ 1.791,87; vale R$ 248,50; REPIS R$ 164,00). Pisos só até 31/05/2026 | 4ª, 5ª e 20ª |
+| S5 | Aditivo: vale de 01/06/2026 a 31/05/2027 e mantém as cláusulas que não menciona, como S2 e S3 | ad. 1ª e 11ª |
+| S6 | Adesão ao REPIS 2026/2027 encerrou em **30/09/2026**; o texto não traz exceção para empresa nova | ad. 3ª, §2º |
+| S7 | Empresa fora de MEI, ME e EPP pode ter certidão de **equivalência salarial**: "única e exclusivamente" o piso REPIS, sem os demais benefícios, até 31/05/2027 e no mesmo prazo de adesão | ad. 4ª, §1º |
+| S8 | Piso sem REPIS vale "independente da sua data de admissão"; salário mínimo federal ou estadual prevalece se maior | ad. 5ª, §§1º e 2º |
+| S9 | Reajuste em 01/06/2026 para quem ganha acima do piso: 6% sem REPIS e 4,80% com; 1/12 por mês para admitidos após 01/06/2025; compensa aumentos dados desde 01/06/2026 | ad. 6ª |
+| S10 | Pisos próprios para 180 e 120 horas e para horista | ad. 7ª |
+| S11 | Vale-compra de R$ 250,00, até o dia 15, sem natureza salarial. Não alcança cabeleireiro, depilador, maquilador, esteticista e gerente; manicure recebe. Não traz valor próprio para REPIS | ad. 8ª |
 
-**Não conferido:** o aditivo SP009373/2026. Ele aparece vinculado no Mediador, mas o texto não foi localizado. Os valores de
-R$ 2.380 e R$ 1.900 citados no pedido **não estão** na convenção principal e não devem ser cadastrados antes dessa leitura.
+Pisos de 01/06/2026 a 31/05/2027, em reais (ad. 4ª, 5ª e 7ª). "REPIS" inclui a equivalência salarial (S7) na coluna de 220 horas;
+se ela alcança as outras colunas é a Q10.
+
+| Função | Regime | 220 h | 180 h (36 h/semana) | 120 h (24 h/semana) | Hora do horista |
+|---|---|---|---|---|---|
+| Demais empregados | Sem REPIS | 2.185,00 | 1.787,73 | 1.191,82 | 11,67 |
+| Demais empregados | REPIS | 1.875,00 | 1.534,09 | 1.022,73 | 10,00 |
+| Cabeleireiro, manicure, depilador, maquilador, esteticista | Sem REPIS | 2.380,00 | 1.947,27 | 1.298,18 | 12,71 |
+| Cabeleireiro, manicure, depilador, maquilador, esteticista | REPIS | 1.900,00 | 1.554,55 | 1.036,36 | 10,15 |
+| Gerente | Sem REPIS | 2.805,00 | 2.295,00 | 1.530,00 | 14,98 |
+| Gerente | REPIS | 2.227,20 | 1.822,25 | 1.214,84 | 12,15 |
 
 ## 2. Desenho proposto
 
@@ -93,20 +110,32 @@ R$ 2.380 e R$ 1.900 citados no pedido **não estão** na convenção principal e
    `vigenteDesde`, `vigenteAte`, `fonte`). Uma viva por unidade e data, com trava na transação. Aponta a convenção, não o
    sindicato: quando ela vence, é preciso apontar a próxima.
 3. **Certificado REPIS:** tabela nova `DpRepisCertificado` (`userId`, `unitId`, `convencaoId`, `identificacao`,
-   `vigenteDesde`, `vigenteAte` **obrigatório**, `fonte`). Um sim/não não serve, porque o certificado vence. Só pessoa
-   cadastra; o sistema não deduz REPIS do porte.
+   `tipo`, `vigenteDesde`, `vigenteAte` **obrigatório**, `fonte`). Um sim/não não serve, porque o certificado vence e há dois
+   tipos: `PLENO` (piso e demais regras) e `SO_PISO` (equivalência salarial, S7). Só pessoa cadastra; o sistema não deduz
+   REPIS do porte. As regras reduzidas são opção da empresa ("poderão"): no `PLENO`, o PR-3 pede essa escolha.
 4. **Parâmetro:** `DpConvencaoParametro` ganha `regime` (`GERAL` ou `REPIS`) e `admitidoDesde`/`admitidoAte`, opcionais. A
-   trava de sobreposição passa a considerar os três. Linhas antigas viram `GERAL`.
+   trava de sobreposição passa a considerar os três. Linhas antigas viram `GERAL`. Sem data de admissão, a linha vale para
+   todos: é o caso do salão (S8). Na clínica, o corte existe (cl. 4ª e 5ª).
 5. **Vínculo:** chega à convenção pela lotação e pela unidade. O `sindicatoId` fica e passa a ser conferido: se diferir do
    sindicato da convenção, o vínculo recebe pendência.
 6. **Mesmo CNPJ:** unidades com o mesmo CNPJ não podem apontar convenções diferentes na mesma data (C13). Unidade sem
    CNPJ recebe recusa com o dado que falta. O PR-1 usa a leitura de CNPJ da unidade que o fiscal já tem.
+7. **Aditivo:** entra como parâmetros da convenção principal, com o registro do aditivo em `instrumento`, campo novo e
+   opcional do parâmetro. Não vira outra convenção: perderia as cláusulas mantidas (S5).
+
+Regime usado em cada regra:
+
+| Certificado vigente | Piso | Hora extra, adicional por tempo, reajuste e vale-compra |
+|---|---|---|
+| Nenhum | `GERAL` | `GERAL` |
+| `SO_PISO` | `REPIS` | `GERAL` |
+| `PLENO` | `REPIS` | `REPIS`, se a empresa adotar a regra reduzida |
 
 ```mermaid
 flowchart LR
   V[Vínculo] --> L[Lotação] --> U[Estabelecimento]
   U --> C[Convenção vigente]
-  U --> R[REPIS vigente?]
+  U --> R[REPIS vigente e tipo]
   C --> P[Parâmetro: cargo, regime, admissão, data]
   R --> P
   P -->|achou um| F[Folha]
@@ -119,14 +148,27 @@ flowchart LR
 |---|---|---|---|
 | `PISO_SALARIAL_CENTS` (existe) | centavos, por cargo e regime | Complemento até o piso, proporcional à jornada (F-DPF-6) | PR-2 |
 | `ADICIONAL_HE_BP` (prevista no F2) | pontos-base, por regime | Hora extra usa o maior entre lei e convenção | PR-3 |
-| `TEMPO_SERVICO_BP`, `TEMPO_SERVICO_MESES`, `TEMPO_SERVICO_MAX` | percentual, meses por período e teto de períodos | Rubrica nova de adicional. Clínica: 5%, 24 ou 36 meses, 3. Salão: 1,5%, 12 meses, 10 | PR-3 |
-| `REAJUSTE_BP` | pontos-base, por data | Só aviso de salário abaixo do reajustado; não altera o contrato | PR-4 |
+| `TEMPO_SERVICO_BP`, `TEMPO_SERVICO_MESES`, `TEMPO_SERVICO_MAX` | percentual, meses por período e teto de períodos | Rubrica nova de adicional. Clínica: 5%, 24 ou 36 meses, 3. Salão: 1,5%, 12 meses, 10; REPIS pleno: 1%, 12 meses, 15 | PR-3 |
+| `REAJUSTE_BP` | pontos-base, por data e regime | Só aviso de salário abaixo do reajustado; não altera o contrato | PR-4 |
 | `VALE_COMPRA_CENTS` | centavos, por cargo e regime; zero = não se aplica | Valor informativo, fora das bases | PR-4 |
 
 - O mesmo cargo recebe uma linha por convenção. O sistema não usa "demais empregados" por conta própria: quem cadastra
   escolhe a função da convenção para cada cargo.
 - O percentual do adiantamento continua em `DpParametrosFolha` (F2, item 50): a convenção da clínica só fixa o dia.
 - Paternidade não ganha chave: a cl. 64ª remete à lei, já tratada em `BE-INCR-DP-PATERNIDADE`.
+
+**Jornada menor: o motor não chega sempre à tabela do salão.** Conferido pela fórmula de `pisoProporcional` (F-DPF-6), com
+arredondamento de meio para cima, nos 12 valores de 180 e 120 horas:
+
+| Situação | Resultado |
+|---|---|
+| Limite semanal de 44 horas (até 15/12/2026), jornada marcada como tempo parcial | Os 12 valores batem ao centavo |
+| Limite de 42 horas (desde 16/12/2026, EC 141) | Nenhum bate; o motor dá mais. Esteticista REPIS, 36 h: 1.628,57 contra 1.554,55 |
+| 36 horas semanais sem a marca de tempo parcial | O motor exige o piso inteiro: 1.900,00 contra 1.554,55 |
+| Horista | O piso por hora não sai de piso ÷ 220: 1.900 ÷ 220 = 8,64, e a tabela diz 10,15 |
+
+A marca não resolve as 36 horas: o tempo parcial da CLT vai até 30 horas semanais (art. 58-A). O F-DPF-6 **não é reaberto
+aqui**. Até a resposta da Q9, o PR-2 não usa a tabela reduzida em jornada menor de salão: dá pendência `PISO_JORNADA_A_CONFIRMAR`.
 
 ### 2.3 Quando falta parâmetro vigente
 
@@ -137,6 +179,7 @@ Segue o padrão de pendência bloqueante do F2 (item 44): o vínculo não calcul
 | Estabelecimento sem convenção na competência | `CONVENCAO_NAO_INFORMADA` | unidade e competência |
 | Convenção vencida | `CONVENCAO_VENCIDA` | registro e fim da vigência |
 | Sem piso para cargo, regime, admissão e data | `PARAMETRO_CCT_AUSENTE` | cláusula, cargo, regime, data e fim do último piso |
+| Jornada menor ou horista em convenção com tabela própria | `PISO_JORNADA_A_CONFIRMAR` | cláusula, cargo e horas semanais |
 | Sindicato do vínculo difere do da convenção | `SINDICATO_DIVERGENTE` | os dois sindicatos |
 
 - **Janeiro de 2027 na clínica:** a convenção vale, os pisos não. Resultado: `PARAMETRO_CCT_AUSENTE`, nunca o piso de 2026
@@ -184,6 +227,15 @@ Todos supõem a opção recomendada nos forks. Não há chamada externa, então 
     abaixo da lei nunca vence — *Verificação:* `unit` (PR-3).
 11. **Dado** admissões em 2018-12-31 e 2019-01-01, **quando** o adicional da clínica é calculado na véspera e no dia de
     cada período, **então** aplica biênio e triênio, com teto de 3, sobre o piso — *Verificação:* `unit` (PR-3).
+12. **Dado** um certificado `SO_PISO` vigente no salão, **quando** a folha de 2026-07 tem hora extra e adicional por tempo,
+    **então** o piso é o `REPIS` (190000 centavos), a hora extra usa 100% e o adicional usa 1,5% ao ano; com `PLENO` e regra
+    reduzida adotada, usa 60% e 1% — *Verificação:* `unit` (PR-2 no piso, PR-3 no resto).
+13. **Dado** uma esteticista de salão sem REPIS, admitida em 2019-03-01 ou em 2026-07-01, **quando** a folha de 2026-08 é
+    calculada com piso sem `admitidoDesde`, **então** o piso é 238000 centavos nos dois casos — *Verificação:* `unit` (PR-2).
+14. **Dado** um certificado sem `tipo`, **quando** é enviado, **então** responde 400 e nada é gravado — *Verificação:*
+    `integration` (PR-1).
+15. **Dado** uma jornada de 36 horas no salão, **quando** a folha é calculada antes da resposta da Q9, **então** o vínculo
+    recebe `PISO_JORNADA_A_CONFIRMAR`, sem linhas — *Verificação:* `unit` (PR-2).
 
 - [ ] **Não funcional:** 0 nomes, CPFs ou salários em log, auditoria ou mensagem de erro destas rotas — *Verificação:*
   `integration` (PR-1 e PR-2).
@@ -236,26 +288,30 @@ Todos supõem a opção recomendada nos forks. Não há chamada externa, então 
 
 | Tipo | Itens |
 |---|---|
-| **Convenção** (já escrito) | C1 a C13 e S1 a S5, com a cláusula ao lado |
+| **Convenção** (já escrito) | C1 a C13 e S1 a S11, com a cláusula ao lado |
 | **Regra já decidida no projeto** | Maior entre lei e convenção na hora extra; piso proporcional à jornada (F-DPF-6) |
 | **Escolha de produto** | F-CCT-1 a F-CCT-6 e os nomes de tabela, chave e pendência |
-| **Só contador, advogado ou sindicato** | Q1 a Q8 |
+| **Só contador, advogado ou sindicato** | Q1 a Q10 |
 
 - **Q1.** Qual convenção vale para a empresa mista e como provar a atividade preponderante?
 - **Q2.** Sem REPIS, qual piso vale para quem foi admitido antes de 01/04/2026? A cl. 5ª fala só dos admitidos depois.
 - **Q3.** Os 3% de abril incidem sobre o salário já corrigido (8,15%) ou somam 8%? A cl. 6ª, §3º, diz "totalizando 8%".
-- **Q4.** O adicional por tempo do salão incide sobre piso ou salário? O texto lido não diz. Como ele integra hora extra,
-  13º, férias e FGTS em cada convenção?
+- **Q4.** O adicional por tempo do salão incide sobre piso, salário fixo ou remuneração com comissão? A cl. 17ª não diz. A
+  natureza salarial e os reflexos já estão no dossiê `pesquisas-legais/salao-cct-adicional-tempo-servico/`.
 - **Q5.** Como tratar biênio e triênio já adquiridos e a mudança de uma convenção para outra?
-- **Q6.** Desde quando se paga o vale-compra da clínica? A cl. 18ª cita 1º de janeiro e início em 10/07/2026.
+- **Q6.** Desde quando se paga o vale-compra da clínica? A cl. 18ª cita 1º de janeiro e início em 10/07/2026. E, no salão,
+  os R$ 164,00 do REPIS continuam? O aditivo fixa R$ 250,00 e remete às "condições e valores" da convenção.
 - **Q7.** Que função da convenção corresponde a cada cargo e CBO da empresa?
 - **Q8.** Onde lei e convenção divergem, qual prevalece (CLT, art. 611-A; L-PES-7)?
+- **Q9.** Com o limite semanal de 42 horas, os pisos de 180 e 120 horas do salão continuam valendo como estão? E a jornada de
+  36 horas, que não é tempo parcial, pode receber o piso reduzido?
+- **Q10.** A equivalência salarial alcança também a tabela de jornadas? A cl. 4ª, §1º, fala do piso "previsto nesta cláusula".
 
 Nada foi enviado a sindicato, contador ou terceiros.
 
 ## 6. O que não foi conferido
 
-1. Texto do aditivo do salão, SP009373/2026, e os pisos de R$ 2.380 e R$ 1.900.
+1. O motor não foi executado na comparação de jornadas: a conta refez a fórmula do código com os parâmetros dele.
 2. Pisos de 2027 da clínica: não existem na fonte lida.
 3. Salário mínimo estadual de São Paulo: valor e alcance não foram pesquisados.
 4. Se há aditivo posterior da clínica: conferir de novo no Mediador antes de cadastrar.
@@ -264,4 +320,6 @@ Nada foi enviado a sindicato, contador ou terceiros.
 
 - Ministério do Trabalho, Sistema Mediador: `MR011267/2026` (SP003636/2026) e `MR008673/2026` (SP006651/2026), lidos no
   original em 19/12/2026.
+- Aditivo `MR060354/2026` (SP009373/2026, registrado em 30/09/2026): cópia do Mediador em
+  `pesquisas-legais/parecer-salao-sp-4-pessoas/docs/D58_ResumoVisualizar.txt`, lida em 19/12/2026.
 - Código nas bases do cabeçalho. Nenhuma regra veio de resumo de terceiro.
