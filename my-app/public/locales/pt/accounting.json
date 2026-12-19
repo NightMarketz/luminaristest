@@ -2790,11 +2790,14 @@
       "deferred": "Assinador local indisponível: a consulta desta nota está adiada desde",
       "deferredHint": "Ligue o assinador; a consulta volta sozinha.",
       "erro": {
+        "chaveInformada": "Chave informada pela SEFAZ",
         "codigo": "Código da SEFAZ",
         "consultaRecusada": "A SEFAZ recusou a consulta desta nota.",
         "denegadaSemProtocolo": "A SEFAZ respondeu que esta nota está denegada, mas não enviou o protocolo que comprova isso. O número continua reservado.",
         "desconhecido": "A última consulta desta nota falhou. Se precisar de ajuda, envie o detalhe técnico ao suporte.",
-        "detalhe": "Detalhe técnico"
+        "detalhe": "Detalhe técnico",
+        "outraChave": "A SEFAZ já tem este número em uma nota com outra chave de acesso. Esta nota não foi autorizada, e o número segue reservado. Antes de emitir de novo, confira a chave no portal da SEFAZ e fale com o contador.",
+        "semAssinatura": "A nota de uma tentativa anterior desta venda está autorizada na SEFAZ. Reconecte a assinatura para o sistema concluir."
       },
       "rearm": "Re-armar consulta",
       "rearmError": "Não foi possível re-armar a consulta.",

@@ -48,3 +48,13 @@ describe('539 — leitura da outra chave (MOC 7.0 Anexo I, 2B08-10, p. 134)', ()
     for (const parte of [':539', A, 'não há registro', 'o número segue reservado', 'fale com o contador antes de emitir de novo']) expect(texto).toContain(parte);
   });
 });
+
+describe('mensagemOutraChave', () => {
+  it('mantém o formato que a tela lê (PollErro.tsx): código interno, 539 e a chave entre parênteses', () => {
+    const chave = '35250712345678000195550010000000011000000012';
+    expect(mensagemOutraChave(`Rejeicao: Duplicidade [chNFe: ${chave}]`, 'motivo')).toMatch(
+      new RegExp(`^dfe_duplicidade_outra_chave:539 — .*outra chave de acesso \\(${chave}\\), e motivo\\.`),
+    );
+    expect(mensagemOutraChave('Rejeicao: Duplicidade', 'motivo')).toContain('outra chave de acesso, e motivo.');
+  });
+});
