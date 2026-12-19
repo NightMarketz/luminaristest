@@ -185,7 +185,7 @@ describe('SefazNfeEmissor', () => {
 
   // L-20261124-054021-cbc8 — MOC 7.0 VG §5.1.6 (Tab. 5-4): denegada recebe protocolo e CONSOME o número; por isso não é REJECTED
   // (a rejeitada libera o reenvio com o mesmo número) nem PROCESSING (o polling a repetiria para sempre).
-  it.each(['110', '301', '302'])('E-8: uso denegado (cStat %s) ⇒ DENIED terminal com o código — nunca PROCESSING nem REJECTED', async (cStat) => {
+  it.each(['110', '301', '302'])('E-8: consulta de nota ANTIGA com uso denegado (cStat %s) ⇒ DENIED terminal com o código — nunca PROCESSING nem REJECTED', async (cStat) => {
     const p = nova();
     sefaz.controle.cStatConsulta = cStat;
     expect(await emissor.consultar(p.infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'DENIED', errors: [{ code: cStat }] });
@@ -248,10 +248,19 @@ describe('SefazNfeEmissor', () => {
     }
   });
 
-  it('E-5: denegada já na resposta síncrona do lote (prot 110) ⇒ DENIED, não REJECTED', async () => {
+  // Ajustes SINIEF 10/23 (NFC-e) e 43/23 (NF-e); NT 2024.001 v1.20: a denegação virou rejeição. 110 e 301 saíram das regras de
+  // autorização; se uma UF ainda os devolver num envio novo, também é rejeição.
+  it.each(['781', '302', '303', '307', '301', '110'])('E-5: irregularidade fiscal em envio novo (cStat %s) ⇒ REJECTED com o código e a mensagem da SEFAZ, nunca DENIED', async (cStat) => {
     const p = nova();
-    sefaz.controle.cStatAutorizacao = '110';
-    expect(await emitir(p)).toMatchObject({ status: 'DENIED', partnerRef: p.infNFe.Id.slice(3), errors: [{ code: '110' }] });
+    sefaz.controle.cStatAutorizacao = cStat;
+    expect(await emitir(p)).toEqual({ status: 'REJECTED', partnerRef: p.infNFe.Id.slice(3), errors: [{ code: cStat, message: expect.stringContaining(cStat) }] });
+  });
+
+  it('E-5: duplicidade (204) com nota antiga denegada na base ⇒ a consulta acha 110 e o resultado é DENIED', async () => {
+    const p = nova();
+    sefaz.controle.cStatAutorizacao = '204';
+    sefaz.controle.cStatConsulta = '110';
+    expect(await emitir(p)).toMatchObject({ status: 'DENIED', errors: [{ code: '110' }] });
   });
 
   it('E-7: cancelamento 110111 assinado; 135 ⇒ CANCELLED; 501 ⇒ OUT_OF_WINDOW', async () => {

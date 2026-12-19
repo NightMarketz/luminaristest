@@ -23,7 +23,8 @@ export const INUT_MAX_NUMEROS = 10_000n;
  * DENIED (uso denegado, cStat 110/301/302) ocupa — ASSUMIDO, não confirmado: a premissa é que a denegada recebe protocolo e CONSOME o número,
  *   ao contrário da rejeitada. O MOC (transcrição em docs/accounting/fontes-oficiais) sustenta só protocolo + gravação da denegada; "consome o número"
  *   e os cStat 301/302 estão NÃO CONFERIDOS (só o 110 consta da transcrição). Fonte do que consta: MOC 7.0 VG §5.1.6, Tab. 5-4; o acervo ctresb/leis não traz "denegada".
- *   Decisão do dono 25/11/2026: manter a lógica e confirmar no gate `D-DFE-DENIED-MOC` (docs/plano/gates).
+ *   Decisão do dono 25/11/2026: manter a lógica e confirmar no gate `D-DFE-DENIED-MOC` (docs/plano/gates), que já traz a evidência oficial
+ *   (19/12/2026) à espera da assinatura. Vale só para nota antiga: em envio novo a irregularidade fiscal é REJECTED e não ocupa.
  * CANCEL_ANALYSIS (X11 PR-3) ocupa: é nota autorizada à espera da análise fiscal do cancelamento (só existe na NFS-e).
  */
 export const STATUS_QUE_OCUPAM_NUMERO: readonly FiscalDocumentStatus[] = ['SENT', 'PROCESSING', 'AUTHORIZED', 'AUTHORIZED_DIVERGENT', 'CANCELLED', 'PENDING_SIGNATURE', 'CONTINGENCY', 'CANCEL_ANALYSIS', 'DENIED'];
