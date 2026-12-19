@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
 import { logger } from '../../../../../lib/logger';
+import { DUPLICIDADE_OUTRA_CHAVE } from '../../../models/dfeDuplicidade';
 import { NFE_NS, escapeXml, partesDaChave, serializeNfe, CUF_POR_SIGLA } from '../../../../../lib/nfeXml';
 import { assinarEnveloped, digestValueDe } from '../../../../../lib/dfeXmlSign';
 import { assertChaveAcesso, locateInfNFe, readNfeTree, str } from '../../../../../lib/nfe';
@@ -152,11 +153,31 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     }
     const { ret, prot, cStat, xMotivo } = envio;
     if (AUTORIZADO.has(cStat)) return this.autorizado(chave, payload, assinado, extrairProtNFe(ret), prot);
-    if (DUPLICIDADE.has(cStat)) return this.consultar(chave, ctx ? { ...ctx, payload } : { ambiente: this.opts.ambiente, payload });
+    if (DUPLICIDADE.has(cStat)) {
+      const nossa = () => this.consultar(chave, ctx ? { ...ctx, payload } : { ambiente: this.opts.ambiente, payload });
+      return cStat === DUPLICIDADE_OUTRA_CHAVE ? this.guardandoOMotivo(nossa, chave, { code: cStat, message: xMotivo }) : nossa();
+    }
     // O número está preso a uma denegada antiga: terminal e ocupado (nem reenvio nem inutilização); a venda aceita nota nova, com outro número.
     if (cStat === NUMERO_JA_DENEGADO) return { status: 'DENIED', partnerRef: chave, errors: [{ code: cStat, message: xMotivo }] };
     // Irregularidade fiscal em envio novo é rejeição como as outras (Ajustes SINIEF 10/23 e 43/23; NT 2024.001), nunca DENIED.
     return { status: 'REJECTED', partnerRef: chave, errors: [{ code: cStat || 'sefaz_sem_cstat', message: xMotivo }] };
+  }
+
+  /**
+   * 539: a SEFAZ tem o número com OUTRA chave, que só vem no `xMotivo`. A consulta pela nossa chave não a acha (562/217) e o motivo
+   * não pode se perder nela: vai na frente do que a consulta disser. Falha na consulta também não é falha do envio (a SEFAZ já
+   * respondeu): lançar aqui mandaria a NFC-e à contingência com outro número. Quem decide sobre a outra chave é o serviço.
+   */
+  private async guardandoOMotivo(consultar: () => Promise<EmissaoResult>, partnerRef: string, motivo: { code: string; message: string }): Promise<EmissaoResult> {
+    try {
+      const r = await consultar();
+      return r.status === 'PROCESSING' ? { ...r, errors: [motivo, ...r.errors] } : r;
+    } catch (error) {
+      logger.warn('dfe_sefaz_duplicidade: a consulta depois da 539 falhou — a nota segue em processamento com o motivo do envio', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return { status: 'PROCESSING', partnerRef, errors: [motivo] };
+    }
   }
 
   /** X10a PR-8: webservice de autorização e (na NFC-e) URL do QR Code da UF/ambiente — o que falta vira faltante nomeado. */

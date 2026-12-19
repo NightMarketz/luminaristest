@@ -367,9 +367,11 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
 
     it('chave de tentativa anterior da mesma venda ⇒ AUTHORIZED com a chave dela, e o XML e o protocolo são os dela', async () => {
       const { id, primeira } = await reenvioCom539();
+      const consultar = jest.spyOn(emissor, 'consultar');
       expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
       expect(repo.docs.get(id)).toMatchObject({ partnerRef: primeira, chaveOuCodigo: primeira, numero: 1n });
-      const xml = (repo.createPendingAttachment.mock.calls.at(-1)![1] as { xmlBytes: Buffer }).xmlBytes.toString('utf8');
+      const xml = ((await consultar.mock.results[0].value) as EmissaoResult).xml!.toString('utf8');
+      consultar.mockRestore();
       expect(xml).toContain(`Id="NFe${primeira}"`);
       expect(xml).toContain(`<chNFe>${primeira}</chNFe>`);
       expect(JSON.parse(repo.attempts.get(id)![1].resultJson!)).toMatchObject({ chaveAdotada: { attemptNo: 1, chave: primeira } });
@@ -434,6 +436,15 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
       await expect(lifecycle.consultarUm(SCOPE, id)).rejects.toThrow('dfe_duplicidade_sem_assinatura');
       expect(repo.docs.get(id)!.status).toBe('PROCESSING');
       sessao = viva;
+      expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
+    });
+
+    it('serviço paralisado (108) na consulta da tentativa anterior ⇒ o job não desiste na 1ª; quando volta, conclui', async () => {
+      const { id } = await reenvioCom539();
+      sefaz.controle.cStatConsulta = '108';
+      await expect(lifecycle.consultarUm(SCOPE, id)).rejects.toThrow('dfe_duplicidade_sem_resposta');
+      expect((await lifecycle.pollPendingOnce(new Date())).gaveUp ?? 0).toBe(0);
+      sefaz.controle.cStatConsulta = null;
       expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
     });
 
