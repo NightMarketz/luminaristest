@@ -21,6 +21,8 @@ O servidor não envia e-mail (`verificado`: grep por `nodemailer|sendgrid|smtp|r
 serviço, 19/12). A lacuna `L-20261212-150532-4a9e` registra a falta. Convite de funcionário sairá por link
 ([[USUARIOS-DO-TENANT]], F-UT-9).
 
+Os avisos que a própria Luminaris manda a assinantes e parceiros ficam em [[COBRANCA-CANAL]].
+
 ## Ligação 1 — provedor de envio (sem decisão)
 
 O dono não decidiu se ela existirá. Recomendação do Maestro: começar sem ela. Reabrir se a caixa do cliente não der conta
