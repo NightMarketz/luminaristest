@@ -1,9 +1,9 @@
 # Sessão maestro — prompt do dia
 
-> Cole o bloco abaixo num chat **seu** (aberto por você, não por outra sessão), uma vez por dia, ou deixe o agendamento
-> do T3 das 08:00 rodá-lo (o texto do agendamento cita a sua frase).
-> A 1ª linha é a sua autorização citável para o dia (ORCH-006). Um `executa` na nota do nó cobre o BRIEF inteiro (`CLAUDE.md`, "Antes de começar"). No T3, a rotina "Merge do verde" também executa o verde e as linhas de merge do passo 2, com limites próprios (tabela "Quem mergeia" do `CLAUDE-RAIZ-DETALHE.md`); quem for mergear relê o estado do PR na hora. Com o robô de merge ativo, a rotina "Merge do verde" não mergeia; o Maestro mergeia o que o robô recusa, pelas condições do `CLAUDE.md` (passo 2, EXECUTOR).
-> Turnos: dia = este prompt (08:00); revisão = `revisor-noturno.md` (de hora em hora); passagem em `<git-common-dir>/turno/`. Limites de despacho da Linha de defeitos (3 por lacuna, 8 sessões por dia, posse de 12 h, só drena com a fila cheia): OPS-005 e OPS-007 de `_OPERATING-GATES.md`.
+> Cole o bloco abaixo num chat **seu** (aberto por você, não por outra sessão), uma vez por dia. A rotina "Maestro harness" do T3 está desligada (conferido em 18/12/2026):
+> este prompt é a fonte canônica dela e roda quando o dono ou o agente responsável o inicia.
+> A 1ª linha é a sua autorização citável para o dia (ORCH-006). Um `executa` na nota do nó cobre o BRIEF inteiro (`CLAUDE.md`, "Antes de começar"). A rotina "Merge do verde" (no T3, desligada; mesma regra), quando iniciada, também executa o verde e as linhas de merge do passo 2, com limites próprios (tabela "Quem mergeia" do `CLAUDE-RAIZ-DETALHE.md`); quem for mergear relê o estado do PR na hora. Com o robô de merge ativo, a rotina "Merge do verde" não mergeia; o Maestro mergeia o que o robô recusa, pelas condições do `CLAUDE.md` (passo 2, EXECUTOR).
+> Turnos: dia = este prompt; revisão = `revisor-noturno.md` (uma janela por execução); passagem em `<git-common-dir>/turno/`. Limites de despacho da Linha de defeitos (3 por lacuna, 8 sessões por dia, posse de 12 h, só drena com a fila cheia): OPS-005 e OPS-007 de `_OPERATING-GATES.md`.
 
 
 ---
@@ -61,7 +61,7 @@ CICLO
      | qualquer vermelho, PR de fecho | `integration/<slug>` → `main` | fora disso | pergunta ao dono, no resumo |
      | qualquer vermelho | branch de outro PR (pilha fora de integração) | PASS, FAIL ou sem bloco | pergunta ao dono, no resumo, com o veredito |
 
-     **Você não despacha o revisor**: a revisão é da rotina de hora em hora (`.claude/prompts/revisor-noturno.md`). Leia na passagem o
+     **Você não despacha o revisor**: a revisão é da rotina de revisão (`.claude/prompts/revisor-noturno.md`, desligada no T3; roda quando o dono ou o agente responsável a inicia). Leia na passagem o
      bloco do SHA de cabeça. "PASS no SHA de cabeça": push
      depois do bloco é SHA novo e tira o PASS; só o merge da `main` sem mudar arquivo do PR não conta (último item desta lista). Os
      achados `A` do FAIL vão no brief do `implementador`. 2 rodadas sem PASS.
@@ -98,7 +98,7 @@ CICLO
    Escolha de rotina: faça e declare no PR, em 'Escolhas tomadas'. Fork de produto, de lei, de arquitetura ou
    irreversível não coberto pelo BRIEF: pare o nó e me reporte o fork com contexto (evidência lida, opções, recomendada)."
    Nó sem BRIEF mas com autorização de planejamento → agente `planejador` (sessao-planejamento).
-   Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, na rotina de hora em hora; exceção: filho do plano B do revisor da noite fora da frente fiscal, em Sonnet),
+   Papéis em `.claude/agents/`: `planejador` (Fable), `implementador` (Sonnet), `revisor-independente` (Opus, na rotina de revisão; exceção: filho do plano B do revisor da noite fora da frente fiscal, em Sonnet),
    `classificador` e qualquer busca/coleta/leitura cega (`Leitura cega`) sempre em **Haiku** (nunca Opus).
    Se o tipo de agente não carregar na sessão, despache um filho no modelo do cabeçalho dele, com a instrução de seguir
    o arquivo ao pé da letra. Melhoria `M` da revisão já está na caixa (o revisor registra): segue o passo 3b pela matriz. Nó sem 'executa' → só lista.

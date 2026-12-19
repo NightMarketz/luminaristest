@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Prompts canônicos no Git para rotinas do T3, PR verde sobre integration/* e grade enxuta de 07/12"
 estado: "decided"
+estado_detalhe: "Revogada em parte: a §2 (grade de horários das rotinas do T3). As 11 rotinas estão desligadas no T3, conferido em 18/12/2026; a tabela fica como registro de 07/12. A §1 vale com duas correções: PR verde com tema só entra com PASS na ponta (`.claude/prompts/merge-do-verde.md:26`; `CLAUDE.md:55`), e quem mergeia o que o robô de merge recusa é o Maestro (`CLAUDE.md`, \"PR, merge e deploy\"); a camada empilhada do 2º ponto fica contra `CLAUDE.md:53` (PR em cima de PR é proibido, também dentro de `integration/*`). Segue valendo: o resto da §1 e a §3 (prompts canônicos no Git)."
 autorizacao: "dono, chat com o Configurador T3, 2026-12-07: 'Instalar serviço e reformar tudo (Recomendado)' e 'pode seguir com 2 e 3'"
 atualizado: "2026-12-07"
 ---
 # D-2026-12-07-PROMPTS-FINOS-E-VERDE-INTEGRACAO
+
+> Revogada em parte: a §2 (grade de horários das rotinas do T3). As 11 rotinas estão desligadas no T3, conferido em 18/12/2026; a tabela fica como registro de 07/12. A §1 vale com duas correções: PR verde com tema só entra com PASS na ponta (`.claude/prompts/merge-do-verde.md:26`; `CLAUDE.md:55`), e quem mergeia o que o robô de merge recusa é o Maestro (`CLAUDE.md`, "PR, merge e deploy"); a camada empilhada do 2º ponto fica contra `CLAUDE.md:53` (PR em cima de PR é proibido, também dentro de `integration/*`). Segue valendo: o resto da §1 e a §3 (prompts canônicos no Git).
 
 **Estado:** `decided`. Registra formalmente no repositório a reforma operacional aplicada no T3 Code em 07/12/2026 e cria as fontes canônicas no Git para eliminar a deriva entre regras novas e prompts longos colados no banco local do T3.
 

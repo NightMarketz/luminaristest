@@ -1,6 +1,6 @@
 # Prompt da rotina — Merge do lote do dono
 
-Fonte canônica no Git para a rotina agendada `Merge do lote do dono` (08:00) no T3 Code.
+Fonte canônica no Git para a rotina `Merge do lote do dono` do T3 Code. A rotina no T3 está desligada (conferido em 18/12/2026); este prompt roda quando o dono ou o agente responsável o inicia.
 
 ```text
 MODO: REAL
