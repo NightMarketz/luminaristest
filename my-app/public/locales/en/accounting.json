@@ -2790,11 +2790,14 @@
       "deferred": "Local signer unavailable: the status check for this invoice has been postponed since",
       "deferredHint": "Turn the signer on; the check resumes by itself.",
       "erro": {
+        "chaveInformada": "Access key reported by SEFAZ",
         "codigo": "SEFAZ code",
         "consultaRecusada": "SEFAZ (the tax authority) refused the status check of this invoice.",
         "denegadaSemProtocolo": "SEFAZ (the tax authority) replied that this invoice was denied, but did not send the protocol that proves it. The number remains reserved.",
         "desconhecido": "The last status check of this invoice failed. If you need help, send the technical detail to support.",
-        "detalhe": "Technical detail"
+        "detalhe": "Technical detail",
+        "outraChave": "SEFAZ (the tax authority) already has this number on an invoice with a different access key. This invoice was not authorized, and the number remains reserved. Before issuing again, check the key on the SEFAZ portal and talk to your accountant.",
+        "semAssinatura": "The invoice from an earlier attempt of this sale is authorized at SEFAZ (the tax authority). Reconnect the signature so the system can finish."
       },
       "rearm": "Re-arm check",
       "rearmError": "Could not re-arm the check.",

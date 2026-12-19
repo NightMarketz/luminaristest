@@ -15,6 +15,12 @@ const DENEGADA =
   '(cStat 110: Uso Denegado (emitente)). O número continua reservado.';
 const RECUSADA = 'dfe_consulta_invalida:562 — a SEFAZ recusou a consulta (cStat 562: Rejeicao: Codigo Numerico difere)';
 
+const CHAVE = '35261211222333000181650010000000021645656088';
+/** 539: com a chave legível, e sem ela. O `porque` pode trazer outro cStat entre parênteses. */
+const OUTRA_CHAVE = (chave: string | null) =>
+  `dfe_duplicidade_outra_chave:539 — a SEFAZ já tem este número com outra chave de acesso${chave ? ` (${chave})` : ''}, e a consulta dela não confirmou (cStat 217: nao consta). ` +
+  'Esta nota não foi autorizada, o número segue reservado e o sistema não emite outra sozinho. Resposta da SEFAZ: Rejeicao: Duplicidade';
+
 async function mostrar(lng: 'pt' | 'en', erro: string) {
   const i18n = createInstance();
   await i18n.init({ lng, resources: { pt: { accounting: pt }, en: { accounting: en } }, interpolation: { escapeValue: false } });
@@ -23,6 +29,7 @@ async function mostrar(lng: 'pt' | 'en', erro: string) {
   return {
     tudo: caixa.textContent ?? '',
     frase: caixa.querySelector(':scope > p')?.textContent ?? '',
+    chave: screen.queryByTestId('fiscal-doc-poll-chave'),
     detalhe: caixa.querySelector('details > p')?.textContent ?? null,
   };
 }
@@ -55,6 +62,34 @@ describe('PollErro: por que a consulta da nota parou', () => {
     expect(interno.frase).toContain('999');
     expect(interno.detalhe).toBe('erro_novo — texto do servidor');
     expect(interno.tudo).not.toContain('dfe_');
+  });
+
+  it.each([
+    ['pt', 'Esta nota não foi autorizada, e o número segue reservado. Antes de emitir de novo, confira a chave no portal da SEFAZ e fale com o contador. Código da SEFAZ: 539.', 'Chave informada pela SEFAZ: '],
+    ['en', 'This invoice was not authorized, and the number remains reserved. Before issuing again, check the key on the SEFAZ portal and talk to your accountant. SEFAZ code: 539.', 'Access key reported by SEFAZ: '],
+  ] as const)('%s: 539 diz o que fazer e mostra a chave fora do detalhe, com quebra de linha', async (lng, fim, rotulo) => {
+    const com = await mostrar(lng, OUTRA_CHAVE(CHAVE));
+    expect(com.frase).toContain(fim);
+    expect(com.chave?.textContent).toBe(rotulo + CHAVE);
+    expect(com.chave?.closest('details')).toBeNull();
+    expect(com.chave?.querySelector('span')).toHaveClass('break-all');
+    expect(com.detalhe).toContain('não confirmou (cStat 217: nao consta)');
+    expect(com.detalhe).toContain('Resposta da SEFAZ: Rejeicao: Duplicidade');
+    expect(com.tudo).not.toContain('dfe_');
+    cleanup();
+    const sem = await mostrar(lng, OUTRA_CHAVE(null));
+    expect(sem.frase).toBe(com.frase);
+    expect(sem.chave).toBeNull();
+    expect(sem.tudo).not.toContain('dfe_');
+  });
+
+  it.each([
+    ['pt', pt.dfe.poll.erro.semAssinatura],
+    ['en', en.dfe.poll.erro.semAssinatura],
+  ] as const)('%s: duplicidade sem assinatura pede para reconectar, fora do detalhe', async (lng, frase) => {
+    const r = await mostrar(lng, 'dfe_duplicidade_sem_assinatura: a nota de uma tentativa anterior desta venda está autorizada na SEFAZ; reconecte a assinatura.');
+    expect(r.frase).toBe(frase);
+    expect(r.tudo).not.toContain('dfe_');
   });
 
   it.each([

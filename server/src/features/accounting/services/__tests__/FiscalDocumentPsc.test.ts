@@ -16,6 +16,7 @@ jest.mock('../../adapters/dfe/resolveEmissor', () => ({ __esModule: true, resolv
 
 import { generateKeyPairSync } from 'node:crypto';
 import { FakeSefaz, makeTlsPki } from '../../../../../test/helpers/fakeSefaz';
+import { nfeChaveCheckDigit } from '../../../../lib/cnpj';
 import { makeTestCert } from '../../../../../test/helpers/nfeSignature';
 import { legalParamsSemente } from '@test/helpers/legalParams';
 import { FakePscServer } from '../../adapters/dfe/psc/FakePscServer';
@@ -151,7 +152,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
     process.env = { ...OLD_ENV, NODE_ENV: 'test' };
     agora = new Date('2026-10-29T15:00:00Z');
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(agora);
-    Object.assign(sefaz.controle, { cStatAutorizacao: null, perderRespostaAutorizacao: false, cStatEvento: null, cStatInutilizacao: null, atrasoMs: 0, recusarQrV3: false });
+    Object.assign(sefaz.controle, { cStatAutorizacao: null, xMotivoAutorizacao: null, cStatConsulta: null, cStatConsultaDesconhecida: '217', foraDoAr: false, perderRespostaAutorizacao: false, cStatEvento: null, cStatInutilizacao: null, atrasoMs: 0, recusarQrV3: false });
     Object.assign(psc.controle, { statusAssinatura: null, atrasoAssinaturaMs: 0 });
     findTableByInternalName.mockImplementation(async (_u: string, name: string) => TABLES[name] ?? null);
     existsByIdInTable.mockResolvedValue(true);
@@ -325,6 +326,151 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
     expect(ctx.assinatura?.credencial.titularCnpj).toBe(CNPJ);
     expect(JSON.stringify(ctx.payload)).toBe(repo.attempts.get(view.id)![0].payloadJson);
     consultar.mockRestore();
+  });
+
+  describe('539: a SEFAZ já tem o número com OUTRA chave (MOC 7.0 Anexo I, 2B08-10, p. 134)', () => {
+    const chaveDe = (id: string, n: number) => (JSON.parse(repo.attempts.get(id)![n - 1].payloadJson) as { infNFe: { Id: string } }).infNFe.Id.slice(3);
+    /** Troca um trecho da chave e recalcula o dígito: válida, mas de outra nota. */
+    const outraChave = (chave: string, ini: number, trecho: string) => {
+      const c = chave.slice(0, ini) + trecho + chave.slice(ini + trecho.length, 43);
+      return c + String(nfeChaveCheckDigit(c));
+    };
+    const recusar539 = (chave: string | null, cStat = '539') =>
+      Object.assign(sefaz.controle, {
+        cStatAutorizacao: cStat,
+        xMotivoAutorizacao: `Rejeicao: Duplicidade de NF-e com diferenca na Chave de Acesso${chave === null ? '' : ` [chNFe:${chave}]`}`,
+        cStatConsultaDesconhecida: '562',
+      });
+    /** A 1ª tentativa foi autorizada lá e a resposta se perdeu; aqui virou REJECTED e o reenvio (mesmo número, chave nova) leva 539. */
+    const reenvioCom539 = async (chaveNaMensagem: (primeira: string) => string | null = (c) => c) => {
+      sefaz.controle.perderRespostaAutorizacao = true;
+      const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+      sefaz.controle.perderRespostaAutorizacao = false;
+      repo.docs.get(view.id)!.status = 'REJECTED';
+      const primeira = chaveDe(view.id, 1);
+      recusar539(chaveNaMensagem(primeira));
+      const depois = await lifecycle.reenviar(SCOPE, view.id);
+      expect(chaveDe(view.id, 2)).not.toBe(primeira);
+      expect(depois).toMatchObject({ status: 'PROCESSING', numero: '1' });
+      return { id: view.id, primeira };
+    };
+    const semAdotar = async (id: string) => {
+      const enviosAntes = servicosSefaz(0).filter((s) => s === 'NFeAutorizacao4').length;
+      const erro = await lifecycle.consultarUm(SCOPE, id).then(() => null, (e: Error) => e);
+      expect(erro?.message).toContain('dfe_duplicidade_outra_chave:539');
+      expect(repo.docs.get(id)).toMatchObject({ status: 'PROCESSING', numero: 1n, partnerRef: null, chaveOuCodigo: null });
+      expect(eventos()).not.toContain('dfe.authorized');
+      expect(servicosSefaz(0).filter((s) => s === 'NFeAutorizacao4')).toHaveLength(enviosAntes);
+      await expect(lifecycle.reenviar(SCOPE, id)).rejects.toThrow('reenvio_bloqueado');
+      return erro!.message;
+    };
+
+    it('chave de tentativa anterior da mesma venda ⇒ AUTHORIZED com a chave dela, e o XML e o protocolo são os dela', async () => {
+      const { id, primeira } = await reenvioCom539();
+      const consultar = jest.spyOn(emissor, 'consultar');
+      expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
+      expect(repo.docs.get(id)).toMatchObject({ partnerRef: primeira, chaveOuCodigo: primeira, numero: 1n });
+      const xml = ((await consultar.mock.results[0].value) as EmissaoResult).xml!.toString('utf8');
+      consultar.mockRestore();
+      expect(xml).toContain(`Id="NFe${primeira}"`);
+      expect(xml).toContain(`<chNFe>${primeira}</chNFe>`);
+      expect(JSON.parse(repo.attempts.get(id)![1].resultJson!)).toMatchObject({ chaveAdotada: { attemptNo: 1, chave: primeira } });
+    });
+
+    it('chave de outra nota (mesmo número, código diferente) ⇒ não adota; o job para na 1ª vez e o motivo traz 539 e a chave', async () => {
+      let alheia = '';
+      const { id } = await reenvioCom539((c) => (alheia = outraChave(c, 35, '99999999')));
+      sefaz.autorizadas.set(alheia, { digVal: '', nProt: '135000000000777' }); // autorizada lá, e ainda assim não é nossa
+      const consultas = servicosSefaz(0).length;
+      expect(await semAdotar(id)).toContain(alheia);
+      expect(servicosSefaz(0)).toHaveLength(consultas); // não consulta a nota alheia
+      const gravar = jest.spyOn(repo, 'updatePollState' as never);
+      expect(await lifecycle.pollPendingOnce(new Date())).toMatchObject({ failed: 1, gaveUp: 1, updated: 0 });
+      expect(JSON.stringify(gravar.mock.calls)).toContain(alheia);
+      gravar.mockRestore();
+    });
+
+    it.each([
+      ['sem chave na mensagem', () => null],
+      ['chave curta', (c: string) => c.slice(0, 43)],
+      ['dígito verificador errado', (c: string) => c.slice(0, 43) + String((Number(c[43]) + 1) % 10)],
+      ['outro CNPJ', (c: string) => outraChave(c, 6, '99888777000100')],
+      ['outro modelo', (c: string) => outraChave(c, 20, '55')],
+      ['outra série', (c: string) => outraChave(c, 22, '009')],
+      ['outro número', (c: string) => outraChave(c, 25, '000000002')],
+    ] as Array<[string, (c: string) => string | null]>)('%s ⇒ não adota e diz o motivo', async (_nome, chave) => {
+      const { id } = await reenvioCom539(chave);
+      await semAdotar(id);
+    });
+
+    it('tentativa anterior com outro valor ⇒ não adota', async () => {
+      const { id } = await reenvioCom539();
+      const a = repo.attempts.get(id)![0];
+      const p = JSON.parse(a.payloadJson) as { infNFe: { total: { ICMSTot: { vNF: string } } } };
+      p.infNFe.total.ICMSTot.vNF = '61.00';
+      a.payloadJson = JSON.stringify(p);
+      await semAdotar(id);
+    });
+
+    it('o protocolo não confere com o XML remontado ⇒ não adota', async () => {
+      const { id, primeira } = await reenvioCom539();
+      sefaz.autorizadas.set(primeira, { digVal: 'AAAAAAAAAAAAAAAAAAAAAAAAAAA=', nProt: '135000000000777' });
+      await semAdotar(id);
+    });
+
+    it('a chave adotável não consta na SEFAZ (217) ⇒ nunca vira REJECTED nem solta o número', async () => {
+      const { id, primeira } = await reenvioCom539();
+      sefaz.autorizadas.delete(primeira);
+      sefaz.controle.cStatConsultaDesconhecida = '217';
+      for (let i = 0; i <= NAO_CONSTA_MAX_CONSULTAS; i++) {
+        agora = new Date(agora.getTime() + NAO_CONSTA_ESPACO_MS);
+        jest.setSystemTime(agora);
+        await semAdotar(id);
+      }
+    });
+
+    it('sem a assinatura para remontar o XML ⇒ não autoriza só pelo protocolo; com ela de volta, conclui', async () => {
+      const { id } = await reenvioCom539();
+      const viva = sessao;
+      sessao = { ok: false, motivo: 'credencial_ausente' } as never;
+      await expect(lifecycle.consultarUm(SCOPE, id)).rejects.toThrow('dfe_duplicidade_sem_assinatura');
+      expect(repo.docs.get(id)!.status).toBe('PROCESSING');
+      sessao = viva;
+      expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
+    });
+
+    it('serviço paralisado (108) na consulta da tentativa anterior ⇒ o job não desiste na 1ª; quando volta, conclui', async () => {
+      const { id } = await reenvioCom539();
+      sefaz.controle.cStatConsulta = '108';
+      await expect(lifecycle.consultarUm(SCOPE, id)).rejects.toThrow('dfe_duplicidade_sem_resposta');
+      expect((await lifecycle.pollPendingOnce(new Date())).gaveUp ?? 0).toBe(0);
+      sefaz.controle.cStatConsulta = null;
+      expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
+    });
+
+    it('queda de rede na segunda consulta ⇒ segue PROCESSING com o 539 guardado e conclui quando a rede volta', async () => {
+      const { id } = await reenvioCom539();
+      sefaz.controle.foraDoAr = true;
+      await expect(lifecycle.consultarUm(SCOPE, id)).rejects.toThrow();
+      expect(repo.docs.get(id)!.status).toBe('PROCESSING');
+      expect(repo.attempts.get(id)![1].resultJson).toContain('"539"');
+      sefaz.controle.foraDoAr = false;
+      expect((await lifecycle.consultarUm(SCOPE, id)).status).toBe('AUTHORIZED');
+    });
+
+    it('a nota da tentativa anterior foi cancelada na SEFAZ ⇒ CANCELLED com a chave dela', async () => {
+      const { id, primeira } = await reenvioCom539();
+      sefaz.controle.cStatConsulta = '101';
+      await lifecycle.consultarUm(SCOPE, id);
+      expect(repo.docs.get(id)).toMatchObject({ status: 'CANCELLED', chaveOuCodigo: primeira });
+    });
+
+    it('204 não muda: consulta a nossa chave e a consulta recusada segue como erro da consulta', async () => {
+      recusar539(null, '204');
+      const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+      expect(view.status).toBe('PROCESSING');
+      await expect(lifecycle.consultarUm(SCOPE, view.id)).rejects.toThrow('dfe_consulta_invalida:562');
+    });
   });
 
   it('cancelar (E-7): assina o 110111 pelo PSC ⇒ CANCELLED; sem credencial ⇒ 400 "sessão do PSC" e nada vai à SEFAZ', async () => {

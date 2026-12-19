@@ -75,10 +75,14 @@ const NS = 'http://www.portalfiscal.inf.br/nfe';
 export interface FakeSefazControle {
   /** cStat forçado na autorização (ex.: '539', '225', '704'); null = autoriza (100). */
   cStatAutorizacao: string | null;
+  /** `xMotivo` que acompanha o `cStatAutorizacao` forçado (ex.: o `[chNFe:…]` da 539); null = texto genérico. */
+  xMotivoAutorizacao: string | null;
   /** Processa e autoriza, mas derruba a conexão sem responder (resposta perdida, E-8). */
   perderRespostaAutorizacao: boolean;
   /** cStat forçado na consulta de protocolo (ex.: '110' denegada, '301'/'302', '108'); null = o estado real da nota. */
   cStatConsulta: string | null;
+  /** cStat da consulta de chave que não está na base: '217' (não consta) ou '562' (o número existe com outro código numérico). */
+  cStatConsultaDesconhecida: string;
   /** cStat do `infProt` na consulta forçada: undefined = o do topo quando é denegação; null = resposta sem `protNFe`. */
   cStatProtConsulta: string | null | undefined;
   /** Com `cStatConsulta` 101/151 e a nota autorizada na base: a consulta devolve também o `protNFe` da autorização original (cStat 100). */
@@ -102,6 +106,8 @@ export class FakeSefaz {
   public readonly autorizadas = new Map<string, { digVal: string; nProt: string }>();
   public readonly controle: FakeSefazControle = {
     cStatAutorizacao: null,
+    xMotivoAutorizacao: null,
+    cStatConsultaDesconhecida: '217',
     perderRespostaAutorizacao: false,
     cStatConsulta: null,
     cStatProtConsulta: undefined,
@@ -215,7 +221,7 @@ export class FakeSefaz {
       }
       const forcado = this.controle.cStatAutorizacao;
       if (forcado) {
-        return `<retEnviNFe xmlns="${NS}" versao="4.00"><cStat>104</cStat><xMotivo>Lote processado</xMotivo>${this.protNFe(chave, forcado, `Rejeicao forcada ${forcado}`)}</retEnviNFe>`;
+        return `<retEnviNFe xmlns="${NS}" versao="4.00"><cStat>104</cStat><xMotivo>Lote processado</xMotivo>${this.protNFe(chave, forcado, this.controle.xMotivoAutorizacao ?? `Rejeicao forcada ${forcado}`)}</retEnviNFe>`;
       }
       const digVal = digestValueDe(nfe);
       const nProt = String(++this.nProtSeq);
@@ -239,7 +245,7 @@ export class FakeSefaz {
         const prot = doProt ? this.protNFe(chave, doProt, 'Uso Denegado', '<nProt>135260000000001</nProt>') : '';
         return `<retConsSitNFe xmlns="${NS}" versao="4.00"><cStat>${forcadoConsulta}</cStat><xMotivo>${xMotivo}</xMotivo>${prot}</retConsSitNFe>`;
       }
-      if (!a) return `<retConsSitNFe xmlns="${NS}" versao="4.00"><cStat>217</cStat><xMotivo>Rejeicao: NF-e nao consta na base de dados da SEFAZ</xMotivo></retConsSitNFe>`;
+      if (!a) return `<retConsSitNFe xmlns="${NS}" versao="4.00"><cStat>${this.controle.cStatConsultaDesconhecida}</cStat><xMotivo>Rejeicao: ${this.controle.cStatConsultaDesconhecida === '217' ? 'NF-e nao consta na base de dados da SEFAZ' : 'chave difere da NF-e cadastrada'}</xMotivo></retConsSitNFe>`;
       return `<retConsSitNFe xmlns="${NS}" versao="4.00"><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo>${this.protNFe(chave, '100', 'Autorizado o uso da NF-e', `<nProt>${a.nProt}</nProt><digVal>${a.digVal}</digVal>`)}</retConsSitNFe>`;
     }
     if (servico === 'NFeRecepcaoEvento4') {
