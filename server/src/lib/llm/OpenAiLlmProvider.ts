@@ -1,6 +1,7 @@
 import OpenAI, { APIError } from 'openai';
 import type { LlmCompleteInput, LlmCompleteResult, LlmProvider, LlmToolCall } from './LlmProvider';
 import { LlmProviderError, kindFromHttpStatus, resolveLlmCallTimeoutMs, toArgsRecord, withDeadline } from './LlmProvider';
+import { reasoningEffortFor } from './openAiReasoningEffort';
 
 /** Resposta do Chat Completions no que o adaptador lê (o SDK devolve isso; a fixture grava isso). */
 export type OpenAiChatResponse = {
@@ -26,6 +27,8 @@ export type OpenAiChatRequest = {
   max_completion_tokens: number;
   messages: OpenAiMessage[];
   tools?: Array<{ type: 'function'; function: { name: string; description: string; parameters: Record<string, unknown> } }>;
+  /** Só 'none', e só com ferramentas em modelo que exige (ver `reasoningEffortFor`); o SDK `openai` já tipa o valor. */
+  reasoning_effort?: 'none';
 };
 /** Fatia do cliente que o adaptador usa — o teste injeta um falso. */
 export interface OpenAiClientLike {
@@ -87,6 +90,7 @@ export function toOpenAiRequest(input: LlmCompleteInput): OpenAiChatRequest {
     ...(input.tools?.length
       ? { tools: input.tools.map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.parameters } })) }
       : {}),
+    ...reasoningEffortFor(input.model, input.tools),
   };
 }
 
