@@ -79,6 +79,8 @@ export interface FakeSefazControle {
   perderRespostaAutorizacao: boolean;
   /** cStat forçado na consulta de protocolo (ex.: '110' denegada, '301'/'302', '108'); null = o estado real da nota. */
   cStatConsulta: string | null;
+  /** cStat do `infProt` na consulta forçada: undefined = o do topo quando é denegação; null = resposta sem `protNFe`. */
+  cStatProtConsulta: string | null | undefined;
   /** Com `cStatConsulta` 101/151 e a nota autorizada na base: a consulta devolve também o `protNFe` da autorização original (cStat 100). */
   protOriginalNaCancelada: boolean;
   /** cStat forçado no evento de cancelamento (ex.: '501'). */
@@ -102,6 +104,7 @@ export class FakeSefaz {
     cStatAutorizacao: null,
     perderRespostaAutorizacao: false,
     cStatConsulta: null,
+    cStatProtConsulta: undefined,
     protOriginalNaCancelada: false,
     cStatEvento: null,
     cStatInutilizacao: null,
@@ -231,7 +234,9 @@ export class FakeSefaz {
       }
       if (forcadoConsulta) {
         const xMotivo = forcadoConsulta === '110' || forcadoConsulta === '301' || forcadoConsulta === '302' ? 'Uso Denegado' : 'Rejeicao forcada pelo teste';
-        const prot = ['110', '301', '302'].includes(forcadoConsulta) ? this.protNFe(chave, forcadoConsulta, xMotivo, '<nProt>135260000000001</nProt>') : '';
+        const { cStatProtConsulta } = this.controle;
+        const doProt = cStatProtConsulta === undefined && ['110', '301', '302'].includes(forcadoConsulta) ? forcadoConsulta : cStatProtConsulta;
+        const prot = doProt ? this.protNFe(chave, doProt, 'Uso Denegado', '<nProt>135260000000001</nProt>') : '';
         return `<retConsSitNFe xmlns="${NS}" versao="4.00"><cStat>${forcadoConsulta}</cStat><xMotivo>${xMotivo}</xMotivo>${prot}</retConsSitNFe>`;
       }
       if (!a) return `<retConsSitNFe xmlns="${NS}" versao="4.00"><cStat>217</cStat><xMotivo>Rejeicao: NF-e nao consta na base de dados da SEFAZ</xMotivo></retConsSitNFe>`;

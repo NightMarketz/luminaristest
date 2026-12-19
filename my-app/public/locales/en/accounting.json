@@ -2789,6 +2789,13 @@
     "poll": {
       "deferred": "Local signer unavailable: the status check for this invoice has been postponed since",
       "deferredHint": "Turn the signer on; the check resumes by itself.",
+      "erro": {
+        "codigo": "SEFAZ code",
+        "consultaRecusada": "SEFAZ (the tax authority) refused the status check of this invoice.",
+        "denegadaSemProtocolo": "SEFAZ (the tax authority) replied that this invoice was denied, but did not send the protocol that proves it. The number remains reserved.",
+        "desconhecido": "The last status check of this invoice failed. If you need help, send the technical detail to support.",
+        "detalhe": "Technical detail"
+      },
       "rearm": "Re-arm check",
       "rearmError": "Could not re-arm the check.",
       "stopped": "The automatic status check of this invoice with the partner has stopped",
@@ -2796,7 +2803,10 @@
     },
     "reenviar": {
       "error": "Could not resend.",
-      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt."
+      "desligado": "Issuing this type of invoice is turned off on the server, so it cannot be resent.",
+      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt.",
+      "hintNfe": "Fix the reason above before resending. The invoice is rebuilt with the current sale and registration data.",
+      "outroAmbiente": "This invoice belongs to a different environment (test or production) than the one configured today, so it cannot be resent."
     },
     "rejeicao": {
       "add": "Add error",
