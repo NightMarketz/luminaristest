@@ -69,6 +69,8 @@ describe('infNFSe/@Id com CNPJ alfanumérico', () => {
 
   it('fora do formato → nfse_invalida', () => {
     for (const ch of CH_RUINS) expect(() => ler(ch)).toThrow(/infNFSe\/@Id .* fora do formato/);
+    const semNfs = RAW.replace(/Id="NFS\d{50}"/, `Id="DPS${CH_ALFA}"`);
+    expect(() => parseNfseAutorizada(signNfseForTest(semNfs))).toThrow(/infNFSe\/@Id .* fora do formato/);
   });
 });
 
