@@ -4,7 +4,8 @@
  * rota na API, e o enum `Role` do domínio (que o DTO de usuário valida) NÃO tem esse valor — um `ADMIN` não promove
  * ninguém pela tela.
  *
- * Idempotente: usuário já `PLATFORM_ADMIN` ⇒ no-op (sai 0). O papel entra no JWT do próximo login.
+ * Idempotente: usuário já `PLATFORM_ADMIN` ⇒ no-op (sai 0). O papel entra no JWT do próximo login; as sessões abertas da
+ * conta caem na mesma escrita (a versão do token sobe junto com o papel).
  *
  * Run:
  *   npm run grant:platform-admin -- --email <email>
@@ -38,7 +39,7 @@ export async function grantPlatformAdmin(argv: string[], users: Pick<IUserReposi
     return 0;
   }
   // O enum do Prisma tem o valor; o do domínio não (de propósito, ver o cabeçalho).
-  await users.updateUser(user.id, { role: PLATFORM_ADMIN });
+  await users.updateUser(user.id, { role: PLATFORM_ADMIN, tokenVersion: { increment: 1 } });
   console.log(`${email}: ${String(user.role)} → ${PLATFORM_ADMIN} (vale a partir do próximo login).`);
   return 0;
 }

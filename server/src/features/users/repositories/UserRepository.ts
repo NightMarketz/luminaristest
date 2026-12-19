@@ -116,6 +116,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // read with the password, so a token never carries a version newer than the password it checked
       }
     });
 
@@ -146,6 +147,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // read with the password, so a token never carries a version newer than the password it checked
       }
     });
 
@@ -177,6 +179,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // the version this very write produced (see UserService.updateUserForSession)
       },
     });
 

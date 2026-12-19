@@ -99,6 +99,19 @@ export class UserService {
    * @throws {UnauthorizedError} If the identifier is unknown or the password does not match.
    */
   public async authenticate(identifier: string, password: string): Promise<SafeUserProfile> {
+    return (await this.authenticateForSession(identifier, password)).user;
+  }
+
+  /**
+   * Same check as `authenticate`, plus the token version read in the SAME query that brought the password and the role.
+   * A session issued from it can never be newer than the password it checked: if the password changes afterwards, the
+   * version in the token is already stale. Reading the version in a later query let a login with the old password cross
+   * a password change.
+   */
+  public async authenticateForSession(
+    identifier: string,
+    password: string,
+  ): Promise<{ user: SafeUserProfile; tokenVersion: number }> {
     const user =
       (await this.userRepository.getUserByUsername(identifier)) ??
       (await this.userRepository.getUserByEmail(identifier));
@@ -108,15 +121,18 @@ export class UserService {
     }
 
     return {
-      id: user.id,
-      name: user.name ?? '',
-      username: user.username,
-      email: user.email,
-      role: user.role as Role,
-      locale: user.locale,
-      currency: user.currency,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
+      user: {
+        id: user.id,
+        name: user.name ?? '',
+        username: user.username,
+        email: user.email,
+        role: user.role as Role,
+        locale: user.locale,
+        currency: user.currency,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+      tokenVersion: user.tokenVersion ?? 0,
     };
   }
 
@@ -179,6 +195,20 @@ export class UserService {
    * @throws {ValidationError} If data is invalid
    */
   public async updateUser(id: string, data: UpdateUserDto, actor: UserContext | null): Promise<SafeUserProfile> {
+    return (await this.updateUserForSession(id, data, actor)).user;
+  }
+
+  /**
+   * `updateUser` plus the token version produced by that very write (same row, same statement). The caller that hands
+   * out a new session must use THIS version, never a later read: another write in between (logout, an administrator's
+   * reset) would otherwise make the new session look current. `tokenVersion` is undefined only for a repository that
+   * does not report it; the caller then issues no session.
+   */
+  public async updateUserForSession(
+    id: string,
+    data: UpdateUserDto,
+    actor: UserContext | null,
+  ): Promise<{ user: SafeUserProfile; tokenVersion: number | undefined }> {
     if (!actor) {
       throw new UnauthorizedError('Authentication required to update user');
     }
@@ -256,17 +286,28 @@ export class UserService {
       throw new ValidationError('No valid update fields provided');
     }
 
+    // A new password or a role that really changes ends every open session of the account. The version goes up in the
+    // SAME write as the password/role, so there is never a new password with an old session still valid (or the reverse)
+    // if something fails in between. Sending the same role, or changing only name/username/email, leaves sessions alone.
+    const roleChanged = data.role !== undefined && data.role !== existingUser.role;
+    if (data.password || roleChanged) {
+      updateData.tokenVersion = { increment: 1 };
+    }
+
     const updatedUser = await this.userRepository.updateUser(id, updateData);
     return {
-      id: updatedUser.id,
-      name: updatedUser.name ?? '',
-      username: updatedUser.username,
-      email: updatedUser.email,
-      role: updatedUser.role,
-      locale: updatedUser.locale,
-      currency: updatedUser.currency,
-      createdAt: updatedUser.createdAt,
-      updatedAt: updatedUser.updatedAt,
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name ?? '',
+        username: updatedUser.username,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        locale: updatedUser.locale,
+        currency: updatedUser.currency,
+        createdAt: updatedUser.createdAt,
+        updatedAt: updatedUser.updatedAt,
+      },
+      tokenVersion: updatedUser.tokenVersion,
     };
   }
 
@@ -275,7 +316,8 @@ export class UserService {
    * Scoped to self by the caller; no role check required.
    */
   public async updatePreferences(userId: string, prefs: { locale?: string; currency?: string }) {
-    return this.userRepository.updateUser(userId, prefs);
+    const { tokenVersion: _tokenVersion, ...profile } = await this.userRepository.updateUser(userId, prefs);
+    return profile; // the token version stays inside the service
   }
 
   /**

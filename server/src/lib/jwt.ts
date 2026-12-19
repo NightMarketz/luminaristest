@@ -23,9 +23,19 @@ interface JWTPayload {
   name?: string;
   /** User.tokenVersion at issue time; absent = 0 (tokens issued before §3.4 #3). */
   tokenVersion?: number;
+  /** Expiry (epoch seconds), set by `jsonwebtoken` on verification. */
+  exp?: number;
 }
 
-export function generateToken(payload: JWTPayload, opts: { rememberMe?: boolean } = {}): string {
+/**
+ * Signs a session token. `expiresAt` (epoch seconds) fixes the deadline to an existing session's — used when a session is
+ * re-issued (own password change) so the new token lives exactly as long as the one it replaces, neither longer nor shorter.
+ * Without it the deadline is the usual one for the login (`rememberMe` → 30d, otherwise JWT_EXPIRES_IN).
+ */
+export function generateToken(payload: JWTPayload, opts: { rememberMe?: boolean; expiresAt?: number } = {}): string {
+  if (opts.expiresAt !== undefined) {
+    return jwt.sign({ ...payload, exp: opts.expiresAt } as object, JWT_SECRET, { algorithm: 'HS256' });
+  }
   const options: SignOptions = { expiresIn: opts.rememberMe ? JWT_REMEMBER_EXPIRES_IN : JWT_EXPIRES_IN, algorithm: 'HS256' };
   return jwt.sign(payload as object, JWT_SECRET, options);
 }
