@@ -39,7 +39,11 @@ export interface ParsedNfse {
     vDescCondCents?: string; // [253]
     tpRetISSQN: '1' | '2'; // [311]
     pAliqBp?: number; // [312]
-    ibsCbs?: { cst: string; cClassTrib: string }; // [406]/[407]
+    /**
+     * [406]/[407] — lidos nos dois leiautes (ver `lerIbsCbs`). Com os dois lugares preenchidos e diferentes, o valor é
+     * `trib=… | gIBSCBS=…`: nunca iguala um código, então a releitura acusa a divergência e mostra os dois.
+     */
+    ibsCbs?: { cst: string; cClassTrib: string };
     /** BE-INCR-DFE-EVENTOS (nó X11, item 10) — grupo `infDPS/subst` (Anexo I [113]–[116]): a nota substituiu outra. */
     subst?: { chSubstda: string; cMotivo: string; xMotivo?: string };
   };
@@ -81,6 +85,23 @@ const bpOpt = (node: Node | undefined, field: string, path: string): number | un
   const s = txt(node?.[field]);
   return s ? moneyToCents(s, `${path}/${field}`) : undefined;
 };
+
+/**
+ * CST e cClassTrib da DPS. NT 009 (item 2.16; XSD `TCRTCInfoTribIBSCBS`): ficam direto em `IBSCBS/valores/trib`, com
+ * `gIBSCBS` irmão e opcional. Leiaute anterior (XSD `TCRTCInfoTributosSitClas`): dentro de `gIBSCBS`.
+ */
+function lerIbsCbs(ibsCbs: Node | undefined): ParsedNfse['dps']['ibsCbs'] {
+  const trib = obj(obj(ibsCbs?.valores)?.trib);
+  const grupo = obj(trib?.gIBSCBS);
+  const ler = (campo: 'CST' | 'cClassTrib'): string => {
+    const novo = txt(trib?.[campo]);
+    const antigo = txt(grupo?.[campo]);
+    return novo && antigo && novo !== antigo ? `trib=${novo} | gIBSCBS=${antigo}` : novo || antigo;
+  };
+  const cst = ler('CST');
+  const cClassTrib = ler('cClassTrib');
+  return grupo || cst || cClassTrib ? { cst, cClassTrib } : undefined;
+}
 
 export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   const xml = (typeof input === 'string' ? input : input.toString('utf8')).trim();
@@ -131,7 +152,7 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   const vals = obj(dpsInf!.valores);
   const desc = obj(vals?.vDescCondIncond);
   const tribMun = obj(obj(vals?.trib)?.tribMun);
-  const gIBSCBS = obj(obj(obj(obj(dpsInf!.IBSCBS)?.valores)?.trib)?.gIBSCBS);
+  const ibsCbs = lerIbsCbs(obj(dpsInf!.IBSCBS));
   const substNode = obj(dpsInf!.subst);
   let subst: ParsedNfse['dps']['subst'];
   if (substNode) {
@@ -180,7 +201,7 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
       vDescCondCents: centsOpt(desc, 'vDescCond', `${P}/valores/vDescCondIncond`),
       tpRetISSQN: tpRet as '1' | '2',
       pAliqBp: bpOpt(tribMun, 'pAliq', `${P}/valores/trib/tribMun`),
-      ...(gIBSCBS ? { ibsCbs: { cst: txt(gIBSCBS.CST), cClassTrib: txt(gIBSCBS.cClassTrib) } } : {}),
+      ...(ibsCbs ? { ibsCbs } : {}),
       ...(subst ? { subst } : {}),
     },
   };
