@@ -45,7 +45,7 @@ export const FOLHA_REGRA_CHAVES_INT = {
 } as const;
 export const FOLHA_REGRA_CHAVES_TEXTO = {
   SEMANA_DSR_INICIO: DIAS_SEMANA,
-  // Item 3 / F-DPF-1: as duas formas do divisor do salário-hora que existem em código.
+  // Item 3: as duas formas do divisor do salário-hora que existem em código.
   SALARIO_HORA_DIVISOR: ['SEMANA_SEIS_DIAS', 'DIAS_DE_TRABALHO_DA_ESCALA'],
   // F-DPF-3 (revisto 06/11): truncar em cada faixa, como o MOS do S-5001 item 2.13, ou a soma exata arredondada no total.
   ARREDONDAMENTO_INSS: ['TRUNCAR_POR_FAIXA', 'MEIO_PARA_CIMA_NO_TOTAL'],
