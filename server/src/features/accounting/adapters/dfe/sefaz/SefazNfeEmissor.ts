@@ -85,6 +85,11 @@ const DUPLICIDADE = new Set(['204', '539']); // [WS-CSTAT] duplicidade de NF-e
  * rejeição (781, 302, 303, 307). A rejeitada não fica arquivada na SEFAZ: se a consulta ACHA a nota com um destes, é denegada antiga.
  */
 const DENEGADA_ANTIGA = new Set(['110', '301', '302']);
+/**
+ * MOC 7.0 Anexo I, regra 2B08-40 (p. 135): "NF-e já cadastrada e está Denegada". A SEFAZ procura por modelo, UF, CNPJ, série e NÚMERO, não
+ * pela chave: o número é de uma denegada antiga. Consultar não serve — o reenvio sorteia cNF novo, e a chave que temos não é a denegada.
+ */
+const NUMERO_JA_DENEGADO = '205';
 const CONSULTA_CANCELADA = new Set(['101', '151']); // [WS-CSTAT] ER09 retCancNFe: 101 cancelamento homologado; 151 cancelamento fora de prazo — testado ANTES do ramo AUTORIZADO
 const NAO_CONSTA = '217'; // [WS-CSTAT] NF-e não consta na base de dados da SEFAZ
 const QR_V3_RECUSADO = '407'; // RV ZX02-220 (D02 p. 11): "QR Code versão 3 e UF não aceita esta versão"
@@ -154,7 +159,9 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     const { ret, prot, cStat, xMotivo } = envio;
     if (AUTORIZADO.has(cStat)) return this.autorizado(chave, payload, assinado, extrairProtNFe(ret), prot);
     if (DUPLICIDADE.has(cStat)) return this.consultar(chave, ctx ? { ...ctx, payload } : { ambiente: this.opts.ambiente, payload });
-    // Irregularidade fiscal em envio novo é rejeição como as outras (Ajustes SINIEF 10/23 e 43/23; NT 2024.001): nenhum envio volta DENIED.
+    // O número está preso a uma denegada antiga: terminal e ocupado (nem reenvio nem inutilização); a venda aceita nota nova, com outro número.
+    if (cStat === NUMERO_JA_DENEGADO) return { status: 'DENIED', partnerRef: chave, errors: [{ code: cStat, message: xMotivo }] };
+    // Irregularidade fiscal em envio novo é rejeição como as outras (Ajustes SINIEF 10/23 e 43/23; NT 2024.001), nunca DENIED.
     return { status: 'REJECTED', partnerRef: chave, errors: [{ code: cStat || 'sefaz_sem_cstat', message: xMotivo }] };
   }
 
@@ -205,8 +212,11 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       return this.autorizado(partnerRef, payload, assinado, extrairProtNFe(ret), prot);
     }
     // Denegada ANTIGA (MOC 7.0 VG §5.1.6, Tab. 5-4): tem protocolo, "Gravar" e CONSOME o número — terminal, mas não é REJECTED (a rejeitada
-    // é descartada e libera o reenvio com o mesmo número). O cStat vem no retorno da consulta ou no `infProt` (ER08).
-    const denegacao = [cStat, str(prot.cStat)].find((c) => DENEGADA_ANTIGA.has(c));
+    // é descartada e libera o reenvio com o mesmo número). ER08: a nota localizada com 110 vem COM o protocolo de denegação (`protNFe`).
+    // Sem ele não há prova de que a nota existe: PROCESSING, que não solta o número, e o abandono da consulta aparece na tela. Com ele, o
+    // código vale no topo ou no `infProt`, que pode trazer o motivo específico (ex.: topo 110, protocolo 303).
+    const cStatProt = str(prot.cStat);
+    const denegacao = cStatProt ? [cStat, cStatProt].find((c) => DENEGADA_ANTIGA.has(c)) : undefined;
     if (denegacao) return { status: 'DENIED', partnerRef, errors: [{ code: denegacao, message: str(prot.xMotivo) || str(r.xMotivo) }] };
     return { status: 'PROCESSING', partnerRef, errors: [{ code: cStat || 'sefaz_sem_cstat', message: str(r.xMotivo) }] };
   }
