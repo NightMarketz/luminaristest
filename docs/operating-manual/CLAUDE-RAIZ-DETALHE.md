@@ -201,7 +201,7 @@ registrar lacuna; até lá, edite-o como hoje.
   O limite anti-laço do T3 continua.
 - Seguem valendo: `check:arch` (`ADR-ARCH-BOUNDARIES.md` §4); `no-console`, `catch` silencioso e alerta
   por scheduler (`ADR-OBSERVABILIDADE.md`, F-OBS-8/13/14); `revisor-independente` quando `classe-risco.mjs` diz `revisor: obrigatório`,
-  em até 2 rodadas, a 2ª só no diff novo; contagem da `U10` no baseline do `my-app` (`scripts/baseline-so-encolhe.mjs`, F-VH-4);
+  em até 2 rodadas, a 2ª só no diff novo; contagem de cada regra nos baselines do `my-app` e do `server` (`scripts/baseline-so-encolhe.mjs`, F-VH-4; 20/12/2026);
   varredura da `LOTE_DURO` em `scripts/classe-risco.test.mjs` (F-MR-4), em que a `LOTE_CONFERIDO` só encolhe; e as quatro peças da adoção da revisão (`REVIEW.md`, SAST, hook pre-push opcional em `scripts/git-hooks/`, contador em `session-cost.mjs`).
 
 ## Política de raciocínio T1–T8

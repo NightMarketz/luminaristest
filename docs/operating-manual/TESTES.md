@@ -32,6 +32,12 @@ o quê** (§1) e **mudei X, rodo o quê** (§2). O porquê de cada escolha, com 
 5. **Runbook não prova regra.** Passo de runbook que a máquina consegue provar vira teste (régua EXT/DEC · OPS · AUTO
    do inventário). O runbook cita o teste e fica só com o oráculo; a saída do oráculo (XML real, protocolo) vira
    fixture versionada.
+6. **Três perguntas antes de criar um teste:** (a) que erro concreto ele pega? (b) ele quebraria com uma
+   refatoração correta, que não muda o comportamento? (c) outro teste já pega isso? Sem resposta para (a), não crie.
+   "Sim" em (b) ou em (c): faça o teste olhar o comportamento que o dono vê, ou não o crie.
+7. **Comando verde que não rodou nenhum teste não prova nada.** Antes de citar um verde como prova, confira que o
+   comando rodou testes (`Tests: N passed` com N maior que zero) e que o arquivo que você mudou está entre eles.
+   Filtro que não casa com nada, `No tests found` e suíte inteira pulada também saem verdes.
 
 ## 2. Mudei X, rodo o quê
 

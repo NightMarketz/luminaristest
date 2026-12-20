@@ -57,6 +57,7 @@ Em dúvida → DynamicTable + ponte `postEntry` (`ADR-PERSISTENCE-BOUNDARY`). "P
 - **Segue com o dono:** fork, lei, arquitetura, produto, apagar dados e pausa de builders.
 - **Conflito não bloqueia:** vai à "Correção de PR", que mantém as duas intenções pelas fichas. Gerado se recria, não se junta à mão. Revisão: até 2 rodadas.
 - **Regra de processo muda no lugar** (neste arquivo ou no roteiro que a lê); **nota de decisão só para produto e lei** (dono, 18/12/2026).
+- **Tirar uma regra antes de pôr outra** (dono, 20/12/2026, "sim para as três"): antes de acrescentar regra de processo, teste desligar uma antiga, a que mais custa e menos pega; se nada piora, ela sai no mesmo PR. Não autoriza desligar sozinho gate de dinheiro, login, acesso ou lei, nem decisão do dono.
 
 ## Antes de enviar [OPS-001..002] e [T1–T8]
 - **[OPS-001] 5 perguntas, com artefato no texto:** (1) responde ao objetivo sob a letra? (2) todo claim traz grau (`verificado`/`inferido`/`assumido`)? (3) citou o caso adversarial tentado? (4) citou checagem que teria falhado? (5) as 2 primeiras linhas entregam verdade + risco?

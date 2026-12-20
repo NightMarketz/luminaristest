@@ -82,6 +82,25 @@ está pronto quando os forks estão LISTADOS, não quando estão decididos.
 Fork de produto passa antes pela skill `consulta-odoo`, que pode devolvê-lo já respondido por decisão do dono.
 Decisão é do dono, fora desta sessão.
 
+### Resumo para o dono (abre todo BRIEF novo)
+BRIEF **novo** abre com um resumo de uma tela, escrito para o dono, antes de qualquer seção técnica. O BRIEF técnico
+segue inteiro embaixo, sem cortes. BRIEF que já existe não muda. É só texto: nenhum gate o confere
+(`scripts/dor-gate.mjs` não muda). Este é o único lugar onde o formato está escrito; `.claude/agents/planejador.md` e o
+[DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md) apontam para cá.
+
+```
+RESUMO PARA O DONO
+O QUE MUDA:     uma frase, sem termo técnico
+POR QUÊ:        até 4 motivos
+VALE PARA:      o que entra e o que fica de fora
+COMO FICA:      desenho do fluxo, antes e depois
+CUSTO E RISCO:  quantos PRs, quantas revisões, o que pode dar errado
+VOCÊ DECIDE:    cada pergunta com a recomendação
+```
+
+Termo técnico que não dá para evitar leva uma explicação de poucas palavras. "VOCÊ DECIDE" repete, em uma linha cada, os
+forks listados no BRIEF com a recomendação de cada um; não ratifica nenhum. Sem fork, a linha diz `nenhuma decisão`.
+
 ### Regras de escopo — invioláveis
 1. Esta sessão NÃO escreve código de aplicação, NÃO cria branch, NÃO
    edita spec existente de outro item. Saída é um documento novo, nada
@@ -130,7 +149,7 @@ Decisão é do dono, fora desta sessão.
    - formato gravado: nome de arquivo e campos que outra rotina lê.
 
    Borda sem resposta entra como fork PENDENTE. Não fica em branco.
-5. BRIEF final com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` ou checklist binário, seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
+5. BRIEF final, aberto pelo **Resumo para o dono** (seção acima), com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` ou checklist binário, seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
    bordas**, **fases**, forks pendentes de ratificação, pendências de
    validação externa, insumos ausentes, achados fora de escopo,
    **dependências de merge** (mesmo vazias).
