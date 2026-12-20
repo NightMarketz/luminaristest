@@ -33,6 +33,8 @@ Para conferir, compare o commit que criou cada arquivo: `git log origin/main --d
 
 ## Template copiável (incluir no BRIEF / spec da tarefa)
 
+BRIEF novo abre com o resumo para o dono, antes de `## Contexto`: o formato está em [`sessao-planejamento`](../../.claude/skills/sessao-planejamento/SKILL.md), "Resumo para o dono". O resumo não é conferido pelo `dor-gate.mjs` e não conta como critério de aceite.
+
 ```markdown
 ## Contexto
 [1–2 frases descrevendo o problema ou incremento e o link para o nó em `docs/plano/nos/<ID>.md`]
