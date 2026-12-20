@@ -13,8 +13,9 @@
 //
 // A dispensa olha o NOME DEFINIDO na config (`name: '<regra>'`, lido sem os comentários), nunca um pedaço de texto.
 // Config que não rende nenhuma regra é ilegível: falha, para a dispensa não valer por engano. Regra renomeada ou
-// dividida: o nome novo só ganha a dispensa até a soma das entradas que as regras retiradas tinham na base; mais do
-// que isso falha. Sem chave de dispensa, sem exceção por PR: emenda que alarga o alcance de uma regra e faz a
+// dividida: o nome novo só ganha a dispensa até a soma das entradas que as regras retiradas da config tinham na base
+// (regra retirada com 0 entradas dá teto 0); mais do que isso falha. Efeito aceito: PR que retira uma regra e cria
+// outra, sem relação, já com mais entradas do que a retirada tinha também reprova (a trava não sabe se é renome). Sem chave de dispensa, sem exceção por PR: emenda que alarga o alcance de uma regra e faz a
 // contagem subir de propósito tira, no mesmo PR, o que a faz subir (como o F-VH-11 fez com a U10).
 //
 // O que NÃO pega (declarado no ADR): trocar uma aresta por outra com a contagem igual, e mover arquivo
@@ -186,12 +187,12 @@ export function decidirAlvo({ nome, configBase, baselineBase, configAtual, basel
     if (base === null) {
       falhas.push(`baseline da base ilegível (${erroBase}); sem a base não confiro as regras retiradas da config (${retiradas.join(', ')}).`);
     } else {
-      const retiradasComEntradas = retiradas.filter((r) => contagem(base, r) > 0);
-      const entradasRetiradas = retiradasComEntradas.reduce((soma, r) => soma + contagem(base, r), 0);
-      if (retiradasComEntradas.length > 0 && entradasNovas > entradasRetiradas) {
+      // O teto vale também quando as regras retiradas tinham 0 entradas: teto 0, e regra zerada renomeada não abre folga.
+      const entradasRetiradas = retiradas.reduce((soma, r) => soma + contagem(base, r), 0);
+      if (entradasNovas > entradasRetiradas) {
         falhas.push(
-          `regra retirada da config (${retiradasComEntradas.map((r) => `${r}: ${contagem(base, r)}`).join(', ')}) e regra nova com ` +
-            `${entradasNovas} entradas: o nome novo só ganha a dispensa até ${entradasRetiradas}, o que a regra retirada tinha na base. ` +
+          `regra retirada da config (${retiradas.map((r) => `${r}: ${contagem(base, r)}`).join(', ')}) e regra nova com ` +
+            `${entradasNovas} entradas: o nome novo só ganha a dispensa até ${entradasRetiradas}, a soma do que as regras retiradas tinham na base. ` +
             `Renomear ou dividir regra não é motivo para o baseline crescer.`,
         );
       }

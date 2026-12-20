@@ -146,6 +146,37 @@ test('regra renomeada: o nome novo não ganha dispensa para mais do que a antiga
   assert.match(cresceu.linhas.join('\n'), /Renomear ou dividir regra não é motivo para o baseline crescer/);
 });
 
+test('regra zerada e renomeada: teto 0, entrada nova sob o nome novo falha (e sem entrada nova passa)', () => {
+  // L2 tinha 0 entradas na base; a config renomeia para L2b. Uma entrada sob o nome novo não tem de onde sair.
+  const l2 = (nome, from) => aresta(nome, from, 'features/x/repository.ts');
+  const base = lista(u2('lib/a.ts'));
+  const renomeada = (atual) =>
+    decidir({
+      configBase: config('U2-lib-not-ui', 'L2-controller-not-repository'),
+      configAtual: config('U2-lib-not-ui', 'L2b-controller-not-repository'),
+      baselineBase: base,
+      baselineAtual: atual,
+    });
+  const plantada = renomeada(lista(u2('lib/a.ts'), l2('L2b-controller-not-repository', 'src/controllers/Plantado.ts')));
+  assert.equal(plantada.ok, false);
+  const texto = plantada.linhas.join('\n');
+  assert.match(texto, /regra retirada da config \(L2-controller-not-repository: 0\) e regra nova com 1 entradas/);
+  assert.match(texto, /só ganha a dispensa até 0/);
+  // Renomear a regra zerada sem entrada nova continua passando.
+  assert.equal(renomeada(base).ok, true);
+});
+
+test('retira uma regra sem relação e cria outra com mais entradas do que a retirada tinha: reprova (efeito declarado)', () => {
+  const r = decidir({
+    configBase: config('U2-lib-not-ui', 'U10-view-via-hook'),
+    configAtual: config('U2-lib-not-ui', 'U20-regra-nova'),
+    baselineBase: lista(u2('lib/a.ts'), u10('pages/a.tsx')),
+    baselineAtual: lista(u2('lib/a.ts'), aresta('U20-regra-nova', 'pages/x.tsx'), aresta('U20-regra-nova', 'pages/y.tsx')),
+  });
+  assert.equal(r.ok, false);
+  assert.match(r.linhas.join('\n'), /U10-view-via-hook: 1\) e regra nova com 2 entradas/);
+});
+
 test('base ilegível falha, não pula', () => {
   const cfg = config('U10-view-via-hook');
   const atual = lista(u10('pages/a.tsx'));
