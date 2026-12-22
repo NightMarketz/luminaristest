@@ -6,7 +6,7 @@
 > o dado de que dependem.
 > **Risco:** o sistema passa a mandar razão, balanço e lista de vencidos para fora, sozinho. Os três pontos que mais
 > pesam: o mesmo relatório chegar duas vezes; o arquivo ir para quem já perdeu o acesso; e o envio parar sem ninguém
-> ver. Um achado muda o desenho do alerta: o indicador do `analytics` não tem chave estável nem unidade (F-AA-2).
+> ver. O alerta lê qualquer indicador do cadastro de indicadores, pela porta do BRIEF vizinho (F-AA-2, respondido).
 
 ```
 RESUMO PARA O DONO
@@ -24,8 +24,9 @@ CUSTO E RISCO:  9 PRs, todos com revisão independente. 4 tabelas novas. Nenhuma
 JÁ DECIDIDO:    F-EN-4 (a) quem recebe; F-EN-5 (a) sem fila externa; até 20 assinaturas e 20 alertas por conta;
                 servidor parado envia só a ocorrência mais recente.
                 Envio que falha 3 vezes seguidas: avisa e segue tentando, como o Odoo (F-AA-1).
-VOCÊ DECIDE:    F-AA-2: de onde vem o número do alerta? Recomendo começar por 3 números da contabilidade
-                (vencidos a receber, vencidos a pagar, menor saldo projetado), exatos em centavos.
+                Funcionário pode ser destinatário, com aviso na tela. O alerta lê o cadastro de indicadores,
+                os de fábrica e os que você montar (F-AA-2).
+VOCÊ DECIDE:    nada neste BRIEF.
 ```
 
 ## Contexto
@@ -37,6 +38,7 @@ Este BRIEF **usa, não redefine**, três vizinhos:
 |---|---|---|
 | `V-n`, `V-PR-n` | [`BE-INCR-RECUPERAR-SENHA`](BE-INCR-RECUPERAR-SENHA-brief.md) | a porta `EmailDeliveryService.enqueue(scope, pedido, tx?)`, `EmailMessage`, modelos de mensagem |
 | `EC-n`, `EC-PR-n` | [`BE-INCR-EMAIL-CONECTORES`](BE-INCR-EMAIL-CONECTORES-brief.md) | a caixa do cliente (`TENANT`), anexo, tetos, fila de 72 h, bloqueio de endereço |
+| `IC-n`, `IC-PR-n` | `BE-INCR-INDICADORES-CUSTOM-brief.md` (branch `dev/brief-indicadores`, ainda fora da `main`) | o cadastro de indicadores, a porta `IndicatorSource`, as unidades de medida, a porta `IndicatorUsagePort` |
 | `X-n`, `X-PR-n` | `BE-INCR-EXPORT-RELATORIOS-brief.md` (branch `dev/brief-export-relatorios`, ainda fora da `main`) | os 8 relatórios, geração fora do pedido, fila de 1 + 4, `failureCode` |
 
 Graus: **V** = li nesta sessão · **I** = inferido do que li · **A** = assumido, não lido. Itens daqui: `AA-n`.
@@ -146,7 +148,16 @@ ligações varridas:** não varri. A parte (3) foi refeita pela sessão principa
 22. **Textos da tela em `common.json`**, sem namespace novo, como o vizinho.
 23. **Limite contado na mesma instrução que grava** (20 ativas): `INSERT … SELECT … WHERE (SELECT COUNT(*) …) < 20`.
     Vale ao criar e ao ligar.
-24. **Contratos do alerta nascem no PR do alerta** (AA-PR-6), não no PR-0: dependem do F-AA-2.
+24. **Contratos do alerta nascem no PR do alerta** (AA-PR-6), não no PR-0: importam a porta do vizinho (`IC-5`).
+25. **O alerta guarda a unidade de medida do indicador** no momento em que é criado. O limite fica na escala dela
+    (`IC`, escolha 7: dinheiro em centavos, percentual em centésimos de ponto, quantidade em milésimos). Se a leitura
+    voltar com outra unidade, o alerta **não compara**: vai direto a "precisa de atenção", com motivo `unit_changed`.
+    Comparar 1234 (12,34%) com um limite em centavos daria alerta falso.
+26. **Sem dado não dispara.** Leitura com `empty: true` marca o dia como avaliado, não muda `lastState` e não conta
+    como falha. Num alerta "abaixo de", um zero de tabela vazia dispararia à toa.
+27. **O painel de indicadores como relatório agendado entra pelo `IC-PR-8`**, não aqui: o tipo
+    `EXPORT_INDICATOR_PANEL` só existe depois dele, e ele depende do AA-PR-3. Lá entram a linha `AS_OF` na tabela de
+    modos, o parâmetro `indicatorKeys` e a coluna. Até lá o tipo responde `400` (critério 41).
 
 ## Checklist numerado (um commit por item, id no título)
 
@@ -250,21 +261,25 @@ ligações varridas:** não varri. A parte (3) foi refeita pela sessão principa
 - **AA-28. Textos** em `common.json`, pt e en: um por motivo e por resultado das listas fechadas, mais um genérico
   para código desconhecido.
 
-### AA-PR-6 — alerta: dado, avaliação e disparo (depende de F-AA-2)
+### AA-PR-6 — alerta: dado, avaliação e disparo (depois do `IC-PR-1`)
 
-- **AA-29. `DataAlertDto.ts`** e a porta `IndicatorSource`: `list(scope)` e `read(scope, chave, dia)` →
-  `{ valueMinor: bigint, unit }` ou `{ unavailable: motivo }`. Snapshot de DTO.
-- **AA-30. Adaptador(es) da fonte**, conforme o F-AA-2. Com (c): `RECEIVABLE_OVERDUE_TOTAL`, `PAYABLE_OVERDUE_TOTAL` e
-  `CASH_FORECAST_MIN_30D`, lidos dos serviços de vencidos e de caixa projetado (H12), em centavos.
+- **AA-29. `DataAlertDto.ts`**, com snapshot. A porta `IndicatorSource` é a do vizinho (`IC-5`, `getIndicatorSource()`
+  da fábrica, `IC-12`): este PR importa, não declara outra. O alerta aceita **qualquer** chave que `list(scope)`
+  devolve, de fábrica (`fab.*`) ou do dono. Chave fora da lista: `400 alert_indicator_not_found`.
+- **AA-30. Uso do indicador:** `DataAlertUsage` implementa o `IndicatorUsagePort` do vizinho (`IC-16`): devolve os
+  alertas não apagados que usam a chave, lendo na transação recebida. O registro na fábrica entra aqui se o `IC-PR-2`
+  já estiver na `main`; senão, no AA-PR-7, que passa a exigi-lo.
 - **AA-31. Models `DataAlert` (soft-delete) e `AlertEvent` (`@@unique([alertId, firedKey])`)**, migration,
-  repositórios, `DataAlertService` (CRUD com as regras de AA-9: permissão, unidade, destinatários, limite de 20).
+  repositórios, `DataAlertService` (CRUD com as regras de AA-9: permissão, unidade, destinatários, limite de 20). Ao criar e ao
+  trocar de indicador, grava a `unit` lida de `list(scope)`; `thresholdMinor` é inteiro na escala dela.
 - **AA-32. `evaluateDue(agora)`:** alertas ligados com `lastEvaluatedKey` menor que hoje, depois das 06:00 locais e de
-  `nextEvalAfter`. Lê o valor **fora** da transação. Depois, numa transação: `UPDATE DataAlert SET lastEvaluatedKey =
+  `nextEvalAfter`. Lê o valor **fora** da transação. Unidade diferente da gravada: escolha 25, sem comparar. `empty:
+  true`: grava só `lastEvaluatedKey` e `lastEvalNote = empty` (escolha 26). Com valor, numa transação: `UPDATE DataAlert SET lastEvaluatedKey =
   hoje, lastState, lastValueMinor, evalFailures = 0 WHERE id = ? AND (lastEvaluatedKey IS NULL OR lastEvaluatedKey <
   hoje)`; mudou e cruzou para fora → insere `AlertEvent` (`kpi:<alerta>:<hoje>`) e enfileira um e-mail por destinatário
   elegível (`DATA_ALERT`, chave `kpi:<alerta>:<hoje>:<tipo>:<id>`). Sem caixa viva: o evento é gravado com
   `mailResult` e nada é enfileirado.
-- **AA-33. Falha de leitura:** não muda `lastState` nem `lastEvaluatedKey`; soma `evalFailures` e marca `nextEvalAfter
+- **AA-33. Falha de leitura (`unavailable`, qualquer motivo do vizinho):** grava o motivo em `lastEvalNote`; não muda `lastState` nem `lastEvaluatedKey`; soma `evalFailures` e marca `nextEvalAfter
   = agora + 30 min`. Na 3ª seguida: `attentionSince` e um alerta da equipe, pelo molde de AA-18.
 - **AA-34. Modelo de mensagem `data_alert`** (pt e en) e o passo `evaluateDue` no fim do ciclo de AA-19.
 
@@ -275,7 +290,7 @@ ligações varridas:** não varri. A parte (3) foi refeita pela sessão principa
 
 ### AA-PR-8 — tela de alertas
 
-- **AA-36. Aba "Alertas"** em `/settings/alerts`: lista (indicador, sentido, limite, valor de hoje, estado, "precisa
+- **AA-36. Aba "Alertas"** em `/settings/alerts`: lista (indicador, sentido, limite **com a unidade**, valor de hoje, estado, "precisa
   de atenção"), formulário (o valor atual aparece ao escolher o indicador) e histórico de disparos, que funciona sem
   caixa ligada. Os mesmos quatro estados de AA-25. Textos em pt e en.
 
@@ -296,7 +311,7 @@ ligações varridas:** não varri. A parte (3) foi refeita pela sessão principa
    pedido com `asOf = 2027-02-28` — *Verificação:* `unit` (`resolvePeriod`).
 5. **Dado** uma assinatura de diário com `MES_ATUAL_ATE_ONTEM`, **quando** roda no dia 1º, **então** a ocorrência
    nasce `SKIPPED empty_window`, sem job e sem e-mail — *Verificação:* `unit` + `integration`.
-6. **Dado** um alerta "vencidos a receber acima de R$ 1.000,00" com valor de ontem R$ 900,00, **quando** a avaliação
+6. **Dado** um alerta sobre `fab.receber_vencido`, "acima de R$ 1.000,00", com valor de ontem R$ 900,00, **quando** a avaliação
    de hoje lê R$ 1.200,00, **então** há um `AlertEvent`, uma mensagem `DATA_ALERT` por destinatário e `lastState` é
    `OUTSIDE`; **quando** amanhã lê R$ 1.500,00, **então** nada novo é gravado nem enviado — *Verificação:*
    `integration` (`dataAlert.integration.test.ts`).
@@ -385,6 +400,24 @@ ligações varridas:** não varri. A parte (3) foi refeita pela sessão principa
     as duas terminam, **então** há um `AlertEvent` e uma mensagem por destinatário — *Verificação:* `integration`.
 35. **Tipo ainda não entregue.** **Dado** `type: 'FISCAL_DEADLINE'` ou `'BUDGET_OVERRUN'`, **quando** o pedido chega,
     **então** a resposta é `400` — *Verificação:* `unit` (DTO).
+36. **Indicador criado pelo dono.** **Dado** um indicador do dono em `PERCENT` e um alerta "abaixo de 30,00%"
+    (`thresholdMinor = 3000`), **quando** a leitura de hoje devolve `2500n`, **então** há um `AlertEvent` com valor
+    2500 e limite 3000, e o e-mail e a tela mostram "25,00%" — *Verificação:* `integration` + `vitest`.
+37. **Indicador apagado com alerta ligado.** **Dado** um alerta não apagado sobre a chave K, **quando** o vizinho
+    pergunta `usages(dono, K, tx)`, **então** recebe `[{ kind: 'alert', name }]` (o que faz o `DELETE` dele responder
+    `409 INDICATOR_IN_USE`); com o alerta apagado, recebe lista vazia — *Verificação:* `integration`.
+38. **Indicador que sumiu assim mesmo.** **Dado** a leitura devolvendo `unavailable: 'indicator_not_found'`,
+    **quando** a avaliação roda 3 vezes, **então** nenhum `AlertEvent` nasce, o alerta tem `attentionSince` e a tela
+    mostra "o indicador não existe mais" — *Verificação:* `integration`.
+39. **Indicador que mudou de unidade.** **Dado** um alerta criado com `unit = MONEY`, **quando** a leitura devolve
+    `unit: 'PERCENT'`, **então** nada é comparado, nenhum `AlertEvent` nasce, `lastState` não muda e o alerta vai a
+    "precisa de atenção" com `unit_changed` na primeira leitura; salvar o alerta de novo grava a unidade nova e rearma —
+    *Verificação:* `integration`.
+40. **Indicador sem dado.** **Dado** um alerta "abaixo de R$ 500,00" em `INSIDE`, **quando** a leitura devolve
+    `{ valueMinor: 0n, empty: true }`, **então** nenhum `AlertEvent` nasce, `lastState` segue `INSIDE`, `evalFailures`
+    não muda, o dia fica avaliado e a tela mostra "sem dado hoje" — *Verificação:* `integration`.
+41. **Painel de indicadores antes do `IC-PR-8`.** **Dado** `reportKind: 'EXPORT_INDICATOR_PANEL'`, **quando** o
+    pedido de assinatura chega, **então** a resposta é `400` — *Verificação:* `unit` (DTO).
 
 **Tela**
 
@@ -494,16 +527,17 @@ model SubscriptionRun { // AA-5; sem soft-delete
   @@unique([subscriptionId, occurrenceKey])
   @@index([status, createdAt])
 }
-// AA-31 (forma com F-AA-2 (c); com (a), `unitId` sai e `indicatorKey` vira `chartKey` + `pointName`)
+// AA-31. `indicatorKey` é a chave do cadastro do vizinho (`fab.receber_vencido`, `fab.pagar_vencido`,
+// `fab.menor_saldo_previsto_30d` ou a de um indicador do dono). `unit` é a lida ao salvar (escolha 25).
 model DataAlert {
   id String @id @default(cuid())
   userId String; unitId String; name String
   type String            // KPI_THRESHOLD
-  indicatorKey String; comparator String  // ABOVE | BELOW
-  thresholdMinor BigInt
+  indicatorKey String; unit String; comparator String  // ABOVE | BELOW
+  thresholdMinor BigInt  // na escala da unidade: centavos, centésimos de ponto percentual, milésimos, inteiro
   recipients String; enabled Boolean @default(true)
   lastState String?      // INSIDE | OUTSIDE
-  lastEvaluatedKey String?; lastValueMinor BigInt?
+  lastEvaluatedKey String?; lastValueMinor BigInt?; lastEvalNote String?  // empty | unit_changed | motivo do vizinho
   evalFailures Int @default(0); nextEvalAfter DateTime?; attentionSince DateTime?; attentionAlertedAt DateTime?
   version Int @default(0); createdById String
   createdAt DateTime @default(now()); updatedAt DateTime @updatedAt; deletedAt DateTime?
@@ -524,7 +558,7 @@ export const REPORT_PERIOD_MODE = {
   EXPORT_GENERAL_LEDGER: 'WINDOW', EXPORT_DAILY_JOURNAL: 'WINDOW',
   EXPORT_TRIAL_BALANCE: 'AS_OF', EXPORT_BALANCE_SHEET: 'AS_OF', EXPORT_INCOME_STATEMENT: 'AS_OF',
   EXPORT_CASH_FLOW: 'AS_OF', EXPORT_AGING: 'AS_OF', EXPORT_CASH_FORECAST: 'AS_OF',
-} as const;
+} as const; // o `IC-PR-8` acrescenta EXPORT_INDICATOR_PANEL: 'AS_OF' e o parâmetro `indicatorKeys` (escolha 27)
 export const WINDOW_RULES = ['MES_ANTERIOR', 'MES_ATUAL_ATE_ONTEM', 'ULTIMOS_7_DIAS', 'ANO_ATE_ONTEM'] as const;
 export const AS_OF_RULES = ['FIM_DO_MES_ANTERIOR', 'ONTEM', 'DIA_DO_ENVIO'] as const;
 export const RUN_STATUSES = ['PENDING', 'GENERATING', 'GENERATED', 'ENQUEUED',
@@ -567,14 +601,14 @@ export const ReportSubscriptionUpdate = ReportSubscriptionInput.extend({ version
 | `POST /subscriptions/:id/enable` · `/disable` | liga, desliga | `409 SUBSCRIPTION_LIMIT_REACHED` |
 | `GET /subscriptions/:id/runs?limit=30` | histórico | `404` |
 | `GET /recipients?unitId=` | quem pode receber: dono, funcionários ativos com a unidade, contatos da unidade | — |
-| `GET /rules?unitId=` … (mesmo desenho, AA-35) · `GET /rules/:id/events` · `GET /indicators?unitId=` | alertas | `409 ALERT_LIMIT_REACHED`, `400 alert_type_not_available` |
+| `GET /rules?unitId=` … (mesmo desenho, AA-35) · `GET /rules/:id/events` · `GET /indicators?unitId=` | alertas | `409 ALERT_LIMIT_REACHED`, `400 alert_type_not_available`, `400 alert_indicator_not_found` |
 
 ## Testes-guarda que falhariam hoje
 
 Todos: não há tabela, serviço nem rota. Em `server/src/features/alerts/__tests__/`: `resolvePeriod.test.ts` (4, 5),
 `occurrence.test.ts` (22), `reportSubscription.integration.test.ts` (27 a 29), `subscriptionRun.integration.test.ts`
 (1 a 3, 8 a 13, 23 a 25, 31), `subscriptionDelivery.integration.test.ts` (14 a 18, 20, 21, 26),
-`dataAlert.integration.test.ts` (6, 7, 32 a 34), `alertsRoutes.acceptance.test.ts` (30). Em `my-app/__tests__/settings/`:
+`dataAlert.integration.test.ts` (6, 7, 32 a 34, 36 a 40), `alertsRoutes.acceptance.test.ts` (30). Em `my-app/__tests__/settings/`:
 `alertsAssinaturas.test.tsx` e `alertsRegras.test.tsx`.
 
 ## Fases
@@ -587,7 +621,7 @@ Todos: não há tabela, serviço nem rota. Em `server/src/features/alerts/__test
 | AA-PR-3 | AA-14 a AA-19 | entregar e fechar só se provam com a porta e com o agendador | critérios 1, 3, 8, 13 a 18, 20, 21, 26 e o não funcional (a) e (b); `npx jest src/features/alerts/__tests__/subscriptionDelivery.integration.test.ts src/jobs/__tests__/reportSubscriptionScheduler.test.ts --runInBand`; invariantes: estado e mensagens na mesma transação; nenhum envio com caixa `BROKEN`; destinatário resolvido na hora; todo estado não final tem prazo que o fecha; os critérios do vizinho seguem verdes | fecha ao abrir o PR |
 | AA-PR-4 | AA-20 a AA-23 | rota, gate, OpenAPI e trilha entram juntos ou o inventário reprova | critério 30; `npx jest src/features/alerts/__tests__/alertsRoutes.acceptance.test.ts src/middleware/__tests__/tenantMemberGate.inventory.test.ts --runInBand`; invariantes: nenhuma rota aberta ao funcionário; id alheio: `404`; nenhum `401` de negócio; nenhum e-mail na trilha | fecha ao abrir o PR |
 | AA-PR-5 | AA-24 a AA-28 | a tela consome o AA-PR-4 | os itens de tela e o não funcional (c); `npx vitest run __tests__/settings/alertsAssinaturas.test.tsx`, build de produção (`withAuth`) e o script de 375 px; paridade pt/en | fecha ao abrir o PR |
-| AA-PR-6 | AA-29 a AA-34 | avaliar e disparar são um efeito só | critérios 6, 7, 32 a 35; `npx jest src/features/alerts/__tests__/dataAlert.integration.test.ts --runInBand`; invariantes: a leitura fica fora da transação; evento e mensagens dentro; valor e limite em `BigInt`; nenhuma conta com ponto flutuante | fecha ao abrir o PR |
+| AA-PR-6 | AA-29 a AA-34 | avaliar e disparar são um efeito só | critérios 6, 7, 32 a 40 (a tela do 36 e do 38 a 40 fica no AA-PR-8); nenhuma chave de indicador escrita no código do alerta; unidade diferente nunca é comparada; `empty` nunca dispara; `npx jest src/features/alerts/__tests__/dataAlert.integration.test.ts --runInBand`; invariantes: a leitura fica fora da transação; evento e mensagens dentro; valor e limite em `BigInt`; nenhuma conta com ponto flutuante | fecha ao abrir o PR |
 | AA-PR-7 | AA-35 | rotas do alerta | critério 30 para `/rules`; mesmo comando do AA-PR-4 | fecha ao abrir o PR |
 | AA-PR-8 | AA-36 | tela do alerta | itens de tela na aba "Alertas"; `npx vitest run __tests__/settings/alertsRegras.test.tsx` e build de produção | fecha ao abrir o PR |
 
@@ -608,8 +642,8 @@ quem recebe; AA-PR-1 e AA-PR-6 trazem migration).
 | AA-PR-3 | `dev/alertas-entrega` | conferir `EmailDeliveryService` e repositório (`V-PR-1`, `EC-PR-3`), `server.ts`, `alertWebhook.ts`, `logEvents.ts`, `factory.ts` | AA-PR-2; `EC-PR-3` na `main` | 15 arquivos, ~790 linhas | o agendador roda; sem rota, não há o que enviar | `git revert`; ocorrências abertas ficam paradas, sem envio |
 | AA-PR-4 | `dev/alertas-rotas` | conferir `routes/index.ts`, `tenantMemberGate.ts`, `docs.paths.ts`, `auditCanonical.ts` | AA-PR-3; `EC-PR-6` na `main` | 10 arquivos, ~600 linhas (OpenAPI gerado não conta) | as rotas existem, sem tela | desligar as assinaturas pela API e `git revert` |
 | AA-PR-5 | `dev/alertas-tela-assinaturas` | conferir `Navbar.tsx`, `common.json` (`EC-PR-7`, `EC-PR-8`) | AA-PR-4; `EC-PR-7` na `main` (menu) | 12 arquivos, ~780 linhas | o dono agenda relatórios | `git revert`; as assinaturas seguem rodando; desligar passa a ser pela API |
-| AA-PR-6 | `dev/alertas-indicador` | conferir `schema.prisma`, `factory.ts`, `ReportSubscriptionScheduler.ts` | AA-PR-3; resposta a F-AA-2 | 14 arquivos, ~780 linhas | nada muda (sem rota) | `git revert`; tabelas ficam vazias |
-| AA-PR-7 | `dev/alertas-rotas-regras` | conferir `routes/alerts.ts`, `docs/alerts.paths.ts`, `auditCanonical.ts` | AA-PR-6 | 7 arquivos, ~450 linhas | as rotas existem, sem tela | desligar os alertas pela API e `git revert` |
+| AA-PR-6 | `dev/alertas-indicador` | conferir `schema.prisma`, `factory.ts`, `ReportSubscriptionScheduler.ts` | AA-PR-3; `IC-PR-1` na `main` | 14 arquivos, ~780 linhas | nada muda (sem rota) | `git revert`; tabelas ficam vazias |
+| AA-PR-7 | `dev/alertas-rotas-regras` | conferir `routes/alerts.ts`, `docs/alerts.paths.ts`, `auditCanonical.ts` | AA-PR-6; `IC-PR-2` na `main` se o registro do AA-30 ficou para cá | 7 arquivos, ~450 linhas | as rotas existem, sem tela | desligar os alertas pela API e `git revert` |
 | AA-PR-8 | `dev/alertas-tela-regras` | conferir `common.json`, a página do AA-PR-5 | AA-PR-7; AA-PR-5 | 8 arquivos, ~600 linhas | o dono cria alertas | `git revert`; os alertas seguem avaliando |
 
 ## Forks
@@ -617,17 +651,18 @@ quem recebe; AA-PR-1 e AA-PR-6 trazem migration).
 | Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
 | **F-AA-1** | O envio de uma assinatura falhou 3 vezes seguidas. O que o sistema faz? | **(a)** Continua tentando a cada ocorrência, mostra "precisa de atenção" na tela e avisa a equipe uma vez. Custo: o dono que não abre o sistema não fica sabendo; o servidor segue gerando arquivo que não sai. **(b)** Faz o mesmo e **desliga** a assinatura. Custo: depois de consertar a caixa, o dono precisa religar cada uma; se esquecer, o contador para de receber sem aviso. **(c)** Faz (a) e manda um e-mail ao dono pela caixa da Luminaris. Custo: gasta 1 das 40 mensagens do dia da instância; é a mesma pergunta do F-EC-1, ainda sem resposta; se a causa for a caixa do salão, já haveria o aviso de lá | **(a)**: é o menor comportamento, não desfaz configuração do dono e não depende do F-EC-1 | consulta aos ERPs acima (nenhum dos dois trata; o ERPNext tenta para sempre); `BE-INCR-EMAIL-CONECTORES-brief.md`, F-EC-1 | **RESPONDIDO — D-2026-12-03-ODOO: (a)**. O Odoo trata o caso no código: falhou o envio do resumo periódico, ele registra e deixa a data como estava, e o próximo ciclo tenta de novo; nunca desliga |
-| **F-AA-2** | De onde vem o número do alerta de indicador? | **(a)** Do `analytics`, como o PRE-ADR diz. Custo: o ponto não tem chave nem unidade (H10): o alerta fica amarrado a um texto de tela ("Receita Bruta") e quebra se o texto mudar; o valor é ponto flutuante de tabela dinâmica; cada avaliação lê a tabela inteira (H11); não há unidade. **(b)** Do `analytics`, depois de dar chave e unidade a cada ponto. Custo: mexe em todos os processadores de indicador antes do primeiro alerta; é outra entrega (`L-20261222-175107-d613`). **(c)** De três números da contabilidade que já existem por unidade e em centavos: vencidos a receber, vencidos a pagar e menor saldo projetado em 30 dias (H12). Custo: só três indicadores no começo; receita, margem e os demais ficam para depois de (b) | **(c)** agora e (b) depois: número exato, por unidade, e é o que o dono de salão mais pergunta. Muda uma linha do PRE-ADR §5.3 ("indicador do `analytics`"), por isso é seu | H10, H11, H12; PRE-ADR §5.3 | **PENDENTE** |
+| **F-AA-2** | De onde vem o número do alerta de indicador? | **(a)** Do `analytics`, como o PRE-ADR diz. Custo: o ponto não tem chave nem unidade (H10): o alerta fica amarrado a um texto de tela ("Receita Bruta") e quebra se o texto mudar; o valor é ponto flutuante de tabela dinâmica; cada avaliação lê a tabela inteira (H11); não há unidade. **(b)** Do `analytics`, depois de dar chave e unidade a cada ponto. Custo: mexe em todos os processadores de indicador antes do primeiro alerta; é outra entrega (`L-20261222-175107-d613`). **(c)** De três números da contabilidade que já existem por unidade e em centavos: vencidos a receber, vencidos a pagar e menor saldo projetado em 30 dias (H12). Custo: só três indicadores no começo; receita, margem e os demais ficam para depois de (b) | **(c)** agora e (b) depois: número exato, por unidade, e é o que o dono de salão mais pergunta. Muda uma linha do PRE-ADR §5.3 ("indicador do `analytics`"), por isso é seu | H10, H11, H12; PRE-ADR §5.3 | **RESPONDIDO (dono, chat, 22/12/2026, 12º questionário):** "indicadores devem ser 100% custom, com preset de indicadores padrões para cada negócio". Nenhuma das três opções como escritas: o número vem de um cadastro de indicadores, com BRIEF próprio (`BE-INCR-INDICADORES-CUSTOM`). O alerta lê qualquer indicador dele |
 
-Sem resposta ao F-AA-2, os AA-PR-6, 7 e 8 **não
-começam**; os AA-PR-0 a 5 não dependem dele.
+Nenhum fork pendente. Os AA-PR-6, 7 e 8 esperam o `IC-PR-1`; os AA-PR-0 a 5 não dependem dele.
+
+**Confirmado pelo dono depois da 1ª versão (22/12, 12º questionário, 2º bloco):** funcionário pode ser destinatário de
+relatório contábil: "Sim, com aviso (Recomendado)" ("Só o dono agenda. Ao marcar o funcionário, a tela avisa que essa
+pessoa não vê a contabilidade no sistema e vai receber o arquivo."). É o AA-26.
 
 ### Leituras desta sessão, a confirmar
 
 - "Contador cadastrado" (fala do dono) = `AccountingContact` da unidade (H3). O contador com login (H4) recebe pelo
   contato a que a atribuição dele aponta.
-- Funcionário pode receber relatório contábil por e-mail mesmo sem alcançar a contabilidade na tela (H13). É o que
-  "quem tem login na conta" diz; a tela avisa ao marcar (AA-26).
 - A primeira avaliação de um alerta já fora do limite dispara (escolha 20). O PRE-ADR só fala em "cruzar".
 - `MES_ATUAL_ATE_ONTEM` no dia 1º não envia (critério 5).
 
@@ -652,13 +687,13 @@ ratificado. Nenhuma regra fiscal ou contábil entra no checklist; nada aqui escr
 - Nome do erro que `DataExchangeExportService.export` lança na fila cheia: o `X-PR-2` ainda não existe. O AA-11 captura
   pelo erro ou pelo `errorCode` próprio; se o vizinho lançar erro genérico, pare e devolva.
 - Se a porta já tem leitura por ids e cancelamento: o `V-PR-1` ainda não existe (AA-14 decide na hora).
-- Campos de total dos serviços de vencidos e de caixa projetado (`totalCents`, `projectedBalanceCents`): lidos só no
-  contrato do vizinho (grau **I**). O AA-30 confere no serviço.
+- Se um indicador do dono pode mudar de unidade ao ser editado: o BRIEF vizinho só fixa a unidade da chave publicada
+  no kit (`IC`, linha do IC-PR-4). Por isso a escolha 25 não depende da resposta.
 - Tempo real de uma geração de PDF: do `X-PR-5`. O número (a) do não funcional assume o teto de 60 s do vizinho.
 
 ## Achados fora de escopo
 
-- `L-20261222-175107-d613` — o ponto de indicador do `analytics` não tem chave estável nem unidade (H10). Opção (b) do F-AA-2.
+- `L-20261222-175107-d613` — o ponto de indicador do `analytics` não tem chave estável nem unidade (H10). Quem fecha é o `IC-PR-1` do BRIEF de indicadores.
 - `L-20261121-184212-4fdb` (já aberta) — nenhum job agenda o ciclo fiscal nem o aviso de vencimento. É o incremento 9.
 - `L-20261222-173217-7d26` (aberta pela revisão do #1754) — **fechada por este BRIEF**: escolhas 8 e 9, critérios 8 a 10.
 
@@ -670,7 +705,8 @@ ratificado. Nenhuma regra fiscal ou contábil entra no checklist; nada aqui escr
 - Funcionário ou contador criando assinatura; abrir `/api/alerts` ao funcionário.
 - Alerta dentro do sistema (sino, notificação na tela) e WhatsApp (é do BotAdmin).
 - Apagar `SubscriptionRun` e `AlertEvent` antigos (espera o prazo de guarda).
-- Dar chave e unidade aos pontos do `analytics`.
+- Cadastro, fontes, conjunto por negócio e tela de indicadores: BRIEF `BE-INCR-INDICADORES-CUSTOM`.
+- O painel de indicadores como relatório agendado: `IC-PR-8`.
 
 ## Dependências de merge
 
@@ -684,7 +720,11 @@ ratificado. Nenhuma regra fiscal ou contábil entra no checklist; nada aqui escr
 - `V-PR-1` e `EC-PR-3` · antes · do AA-PR-3: `enqueue` com `tx`, anexo e remetente `TENANT`.
 - `EC-PR-6` · antes · do AA-PR-4: sem rota de e-mail não existe caixa ligada, e toda ocorrência fecharia "não enviada".
 - `EC-PR-7` · antes · do AA-PR-5: menu e textos comuns.
-- AA-PR-0 → 1 → 2 → 3 → 4 → 5 · nessa ordem. AA-PR-6 · depois · do AA-PR-3 e da resposta ao F-AA-2. AA-PR-7 → AA-PR-8.
+- AA-PR-0 → 1 → 2 → 3 → 4 → 5 · nessa ordem. AA-PR-6 · depois · do AA-PR-3. AA-PR-7 → AA-PR-8.
+- `IC-PR-1` · antes · do AA-PR-6: sem a porta viva o alerta não tem o que ler.
+- `IC-PR-2` · antes · do registro do AA-30 (no AA-PR-6 ou no AA-PR-7): sem o registro, apagar indicador em uso não é
+  barrado; a leitura cai em `indicator_not_found` e o alerta vai a "precisa de atenção" (critério 38).
+- AA-PR-3 · antes · do `IC-PR-8`: ele edita `ReportSubscriptionDto.ts` e a tabela de modos (escolha 27).
 - F-EX-1 do vizinho (apagar arquivo em 30 dias) · sem ordem: 30 dias é muito mais que as 96 h de uma ocorrência.
 
 ## Write-set
@@ -740,4 +780,4 @@ ratificado. Nenhuma regra fiscal ou contábil entra no checklist; nada aqui escr
 
 > executa o BRIEF `docs/accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md`, AA-PR-0 a AA-PR-5, na ordem das dependências
 > de merge, depois dos PRs de exportação e de e-mail que ele cita estarem na `main`;
-> AA-PR-6 a AA-PR-8 só depois da resposta ao F-AA-2; revisão independente em todos.
+> AA-PR-6 a AA-PR-8 só depois do `IC-PR-1` do BRIEF de indicadores na `main`; revisão independente em todos.
