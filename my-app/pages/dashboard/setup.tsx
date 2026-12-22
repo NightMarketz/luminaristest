@@ -13,6 +13,8 @@ import { FiLayout } from 'react-icons/fi';
 function SetupDashboardPage() {
   const { t } = useTranslation('common');
   const [mode, setMode] = useState<'quick' | 'totalControl' | 'aiInterview'>('quick');
+  // A entrevista só nasce quando a aba é aberta; depois fica montada (escondida) para a conversa não sumir.
+  const [aiOpened, setAiOpened] = useState(false);
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const [checking, setChecking] = useState(true);
@@ -94,7 +96,10 @@ function SetupDashboardPage() {
                     ].map((tab) => (
                       <button
                         key={tab.id}
-                        onClick={() => setMode(tab.id as 'quick' | 'totalControl' | 'aiInterview')}
+                        onClick={() => {
+                          setMode(tab.id as 'quick' | 'totalControl' | 'aiInterview');
+                          if (tab.id === 'aiInterview') setAiOpened(true);
+                        }}
                         className={`flex-1 py-3 px-4 rounded-xl font-bold transition-all duration-200 ${mode === tab.id
                           ? 'bg-white dark:bg-neutral-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-neutral-200 dark:ring-neutral-700'
                           : 'text-neutral-500 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
@@ -109,8 +114,8 @@ function SetupDashboardPage() {
                 <div className="p-8 sm:p-12">
                   {mode === 'quick' && <QuickSetup />}
                   {mode === 'totalControl' && <TotalControlSetup />}
-                  {mode === 'aiInterview' && (
-                    <div className="relative w-full">
+                  {aiOpened && (
+                    <div className="relative w-full" hidden={mode !== 'aiInterview'}>
                       <AiInterviewSetup />
                     </div>
                   )}

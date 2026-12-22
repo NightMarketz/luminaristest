@@ -48,6 +48,11 @@ describe('useProposalToConfirm', () => {
         expect(result.current[0]).toBeNull();
     });
 
+    it('mensagem do assistente com proposal mas type TEXT não abre proposta', () => {
+        const { result } = setup([{ role: 'assistant', type: 'TEXT', proposal: { id: 'x' } }]);
+        expect(result.current[0]).toBeNull();
+    });
+
     it('depois de fechar (set null), re-render com a mesma lista não reabre; lista nova com proposta reabre', () => {
         const msgs = [proposal('a')];
         const { result, rerender } = setup(msgs);

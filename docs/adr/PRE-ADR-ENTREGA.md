@@ -32,7 +32,7 @@
    `TENANT` (a caixa do cliente, por OAuth, decisão de 19/12) e `PLATFORM` (a Luminaris falando com o usuário dela).
 2. **Senha e segundo fator saem por `PLATFORM`**, nunca pela caixa do cliente. `PLATFORM` é uma caixa paga da
    Luminaris no Google Workspace, pelo mesmo OAuth (F-EN-1 a). Uma caixa só para todas as instâncias: teto no §3.9.
-3. **Reserva de quem perdeu a senha e não recebe e-mail:** o funcionário pede ao dono, pela tela de edição de usuário (§3.6). O dono
+3. **Reserva de quem perdeu a senha e não recebe e-mail:** o funcionário pede ao dono, que gera um link de senha nova (§3.6). O dono
    da conta usa a mesma liberação pela equipe que ele já aprovou para o segundo fator (F-EN-2).
 4. **Exportação:** falta diário, fluxo de caixa, vencidos e caixa projetado, e falta PDF em todos. Entra no
    `DataExchange` que já existe, sem modelo novo. Arquivo grande é gerado fora do pedido HTTP.
@@ -154,12 +154,16 @@ A caixa do remetente `PLATFORM` é uma conta paga da Luminaris no Google Workspa
 | Tabela | Campos principais | Estados |
 |---|---|---|
 | `EmailConnection` | escopo da conta (`userId` do dono), provedor (`GMAIL`\|`OUTLOOK`), tipo (`EMPRESA`\|`GRATUITA`), endereço, identificador do aplicativo, segredo do aplicativo e chave de renovação **cifrados** (`secretBox`, chaveiro próprio `MAIL_CRED`), `lastOkAt`, `brokenAt`, `brokenReason` | `CONNECTED` → `BROKEN` → `CONNECTED` (religar) · qualquer → `DISCONNECTED` |
-| `EmailMessage` | escopo, `sender`, `purpose`, `idempotencyKey`, destinatários, `templateKey`, `locale`, corpo pronto (só enquanto não terminou), `attempts`, `nextAttemptAt`, `providerMessageId`, `failureType`, `contactRef`, quem pediu | `QUEUED` → `SENDING` → `SENT` \| `FAILED` \| `UNCERTAIN`; `QUEUED` → `CANCELLED` |
+| `EmailMessage` | escopo, `sender`, `purpose`, `idempotencyKey`, destinatários, `templateKey`, `locale`, corpo pronto (só enquanto não terminou), `attempts`, `nextAttemptAt`, `providerMessageId`, `failureType`, `contactRef`, quem pediu | `QUEUED` → `SENDING` → `SENT` \| `FAILED` \| `UNCERTAIN`; `QUEUED` → `CANCELLED`; `UNCERTAIN` → `QUEUED` \| `SENT`, só por escolha da pessoa e só `TENANT` |
 
 - `@@unique([userId, idempotencyKey])` em `EmailMessage`. Sem soft-delete nessa tabela.
 - **Desligar a caixa apaga a chave** (dossiê §4.2, `relatorio.md:61`). A linha fica, sem segredo, para a trilha.
 - **Registro sem o corpo** (dossiê §4.1, `relatorio.md:60`). O corpo pronto é apagado quando a mensagem chega a
-  `SENT`, `FAILED`, `UNCERTAIN` ou `CANCELLED`. Fica: quem pediu, quando, para quem, finalidade e resultado.
+  `SENT`, `FAILED` ou `CANCELLED`. Fica: quem pediu, quando, para quem, finalidade e resultado. Em `UNCERTAIN`, a
+  mensagem `TENANT` guarda o corpo por **até 7 dias**, porque a tela oferece "enviar de novo" (§3.4); a `PLATFORM`
+  não tem essa tela e apaga na hora.
+- **O link de senha nunca é gravado.** `PASSWORD_RESET` não passa pela fila: o texto é montado na memória, enviado uma
+  vez e descartado. O banco guarda só o resumo do segredo (§3.6, item 3). Um corpo na fila guardaria o segredo aberto.
 - `PLATFORM` não tem linha em `EmailConnection`: a credencial fica na env da instância (E19), como as outras chaves.
 - Multiunidade: **uma caixa por conta** na primeira versão. O nome da unidade vai no assunto. (Escolha 4.)
 
@@ -174,9 +178,11 @@ Google e Microsoft não oferecem chave de idempotência no envio (**A**). A gara
 3. **Na dúvida, não reenvia.** Se o provedor recusou com resposta clara, a linha volta a `QUEUED` com espera crescente
    (1 min, 5 min, 30 min, 2 h; no máximo 4 tentativas; depois `FAILED`). Se o processo caiu ou o tempo esgotou
    **depois** de o pedido sair, não sabemos se chegou: a linha `SENDING` com mais de 10 minutos vira `UNCERTAIN`, aparece
-   na tela de envios com o botão "enviar de novo" e **não** é reenviada sozinha.
+   na tela de envios com dois botões, "enviar de novo" (volta a `QUEUED`) e "chegou" (vai a `SENT`), e **não** é
+   reenviada sozinha. Passados 7 dias sem escolha, o corpo é apagado e os botões somem.
 
-Exceção declarada: `PASSWORD_RESET` em `UNCERTAIN` não ganha botão. A pessoa pede outro link, e o novo anula o antigo.
+Exceção declarada: `PASSWORD_RESET` tem uma tentativa só e não ganha botão. A pessoa pede outro link, e o novo anula o
+antigo.
 
 O ERP de referência faz diferente: o Odoo guarda a mensagem na fila com estados `outgoing`, `sent`, `exception` e
 `cancel` e um tipo de falha, e o cron reprocessa as `outgoing` (`addons/mail/models/mail_mail.py:79-100,231-252`,
@@ -213,14 +219,16 @@ Regra de produto consultada no Odoo 20.0 (`addons/auth_signup`, commit `6f8e8e4`
 | Validade do link | 4 horas por padrão (`res_partner.py:186-188`) | **1 hora** (escolha 1: mais curto; quem perdeu o prazo pede outro) |
 | Uso único | o link morre quando a pessoa entra: a data do último login faz parte do que é assinado (`res_partner.py:182-192`) | o link morre no uso, no login seguinte e quando outro link é pedido |
 | Servidor de e-mail fora | erro "Could not contact the mail server" a quem pediu (`res_users.py:161-163`) | a tela responde igual em todos os casos (não revela se a conta existe); a falha vai ao alerta da equipe |
-| Reserva | o administrador gera o link para **outro** usuário, nunca para si (`res_users.py:165-176`) | o dono redefine a senha do funcionário (a tela de edição de usuário já aceita senha nova, `my-app/pages/users/edit/[id].tsx:182-188`, V; se ela alcança o funcionário do tenant é **I**, o BRIEF confere); o dono da conta: F-EN-2 |
+| Reserva | o administrador gera o link para **outro** usuário, nunca para si (`res_users.py:165-176`) | o dono gera um link para o funcionário e nunca digita nem vê a senha dele. Hoje ele não consegue nem trocar a senha pela tela: só a própria pessoa ou o papel `ADMIN` altera um usuário (`UserPolicy.ts:54-58`, V). O desenho fica para o BRIEF do nó `RECUPERAR-SENHA`, ainda não mergeado, e espera a tela de funcionários (UT-2.2); o dono da conta: F-EN-2 |
 
 Comportamentos:
 
 1. `POST /api/auth/password-reset/request { loginId }` responde **200 com o mesmo corpo** para conta que existe, que
    não existe e para e-mail fora do ar. Não revela nada.
-2. Limite: 3 pedidos por conta e 10 por endereço de rede, por hora. **Conta antes de conferir**, de forma atômica.
-   Acima do limite a resposta continua 200, sem envio.
+2. Limite: por conta, 3 pedidos por hora e **10 em 24 horas**; por endereço de rede, 10 por hora. **Conta antes de
+   conferir**, de forma atômica. Acima do limite a resposta continua 200, sem envio. Custo aceito: quem souber o login
+   de alguém pode gastar os 10 e deixar a pessoa sem link novo até o dia seguinte; os 10 chegam à caixa dela, valem 1
+   hora cada, e a saída é a liberação da equipe (§3.6.1).
 3. O segredo do link tem 32 bytes aleatórios. O banco guarda só o resumo (hash), a validade e o uso.
 4. `POST /api/auth/password-reset/confirm { token, newPassword }` troca a senha por `UPDATE` condicional
    (`usedAt IS NULL` e dentro da validade), sobe o `tokenVersion` (E15: todas as sessões caem) e **não** abre sessão.
@@ -239,9 +247,9 @@ Bordas:
 | Repetição | Segundo pedido anula o primeiro link. Segundo `confirm` com o mesmo link: 400 |
 | Concorrência | Dois `confirm` ao mesmo tempo: o `UPDATE` condicional deixa um vencer; o outro recebe 400 |
 | Uso errado | `loginId` vazio: 400 de validação; `token` ausente: 400 |
-| Quem pode | Rota pública, com os dois limites |
+| Quem pode | Rota pública, com os três limites |
 | Contagem | Conta por hora cheia; recomeça na hora seguinte; o contador dura 24 h |
-| Limite que recusa | Os dois limites recusam o envio em silêncio; nada só impresso |
+| Limite que recusa | Os três limites recusam o envio em silêncio; nada só impresso |
 | Efeito ao lado | Uma linha em `EmailMessage`; um evento de auditoria sem o e-mail em claro |
 | `PLATFORM` sem credencial na env | O pedido responde 200; grava `FAILED` com `platform_mail_not_configured`; dispara o alerta da equipe (E18) |
 
@@ -268,11 +276,11 @@ recuperação. É mais um dado pessoal guardado."). O que o BRIEF herda:
 
 | Ponto | Regra |
 |---|---|
-| Onde mora | Tabela própria da conta, `UserRecoveryContact` (telefone, número anterior, data da troca). Não é coluna do `User`, para não vazar nas respostas que devolvem o usuário, nem da linha do segundo fator, que some ao desligar. Nasce no primeiro dos dois nós que for implementado; hoje é o BRIEF do segundo fator (PR #1746) |
+| Onde mora | Tabela própria da conta, `UserRecoveryContact`, com um histórico ao lado: uma linha por número trocado, com a data. Não é coluna do `User`, para não vazar nas respostas que devolvem o usuário, nem da linha do segundo fator, que some ao desligar. Nasce no primeiro dos dois nós que for implementado; hoje é o BRIEF do segundo fator (PR #1746) |
 | Quem informa | A conta dona de dados. O funcionário não: quem o libera é o dono |
 | Conta nova | Campo do cadastro |
 | Conta que já existe | Uma tela logo depois do login, até informar. *Leitura da sessão:* é obrigatório, porque "Opcional" era outra opção e não foi escolhida |
-| Trocar | Com segundo fator ligado, pede o código. Sem ele, pede a senha atual e avisa no e-mail cadastrado. Nos dois casos o número anterior também é avisado por 30 dias |
+| Trocar | Com segundo fator ligado, pede o código. Sem ele, pede a senha atual e avisa no e-mail cadastrado. Nos dois casos **todo** número trocado nos últimos 30 dias é avisado, não só o último: duas trocas seguidas não podem apagar o número verdadeiro |
 | Uso | Só avisar o titular de um pedido de recuperação. Não serve para login, SMS nem contato comercial. A tela mostra os 4 últimos dígitos; fica fora da trilha e do log |
 | Apagar | Quando a conta é apagada. Desligar o segundo fator não apaga: a finalidade continua |
 
@@ -291,7 +299,8 @@ Fecha `L-20261222-150118-8c84`. O comando `second-factor:reset abrir` (BRIEF do 
 porta com `purpose: 'SECOND_FACTOR_RESET_NOTICE'` e `idempotencyKey = 2fa-reset:<id do pedido>:aberto`. O que muda:
 
 - A declaração manual `--avisei-email` deixa de existir quando o envio volta `SENT`.
-- Se o envio falhar, o comando **não abre** o pedido. As 24 horas só contam com o aviso enviado.
+- Se o envio falhar, o operador avisa por outra caixa e só então declara `--avisei-email`; sem isso o comando **não
+  abre** o pedido. As 24 horas só contam com o aviso enviado. A reserva não pode depender da caixa que caiu (§3.8).
 - O aviso ao telefone de recuperação (§3.6.1) continua à mão: WhatsApp é do BotAdmin.
 
 Depende de o BRIEF do segundo fator estar implementado. É uma fatia pequena, depois dele.
@@ -315,11 +324,13 @@ A página do Google não diz se o teto de 2 000 conta envio pela API. Tratamos c
 todas as instâncias enviam, e uma instância não enxerga o consumo das outras (E19).
 
 - Cada instância tem um teto próprio de `PLATFORM`: **40 mensagens em 24 h**, por env. Com 50 instâncias, a soma no
-  pior caso é 2 000. O uso esperado é muito menor: os limites do §3.6 dão no máximo 3 pedidos por conta por hora.
+  pior caso é 2 000. **Destas 40, o link de senha usa no máximo 30**; os avisos de segurança podem usar as 40. Uma
+  conta sozinha gasta no máximo 10 (§3.6, item 2), então pedidos repetidos para uma pessoa não calam a instância.
 - Bateu no teto da instância: a mensagem vira `FAILED` com `platform_quota_instance`, o alerta da equipe dispara
   (E18) e a tela de "esqueci a senha" continua respondendo igual. Não fica em fila: o link vale 1 hora.
 - O Google recusou por limite (teto geral): `FAILED` com `platform_quota_provider` e alerta da equipe. **Nenhuma
-  instância envia senha nem aviso por até 24 h.** Quem precisar entra pela liberação da equipe (§3.6.1).
+  instância envia senha nem aviso por até 24 h.** Quem precisar entra pela liberação da equipe (§3.6.1), que não
+  depende desta caixa: o aviso sai à mão, por outra, e o operador declara.
 - Passou de 50 clientes, ou houve um alerta de teto: segunda caixa ou o serviço de retransmissão do Google, que tem
   limites próprios (não lidos). É decisão de operação, com dado de volume.
 - Conta em teste (500 por dia) não serve: a conta tem de ser paga antes do primeiro cliente.
@@ -381,18 +392,19 @@ Hoje tudo roda dentro do pedido (E4) e a planilha é montada inteira na memória
 | Regra | Número | Grau |
 |---|---|---|
 | `POST /data-exchange/exports` responde com o job em `PROCESSING` e a geração segue fora do pedido, no mesmo processo. A tela consulta `GET /jobs/:id`, que já existe | resposta do POST: p95 ≤ 500 ms | proposta |
-| Uma geração de PDF por vez; as outras esperam | 1 página do Chromium por vez | proposta |
+| Uma geração de PDF por vez; as outras esperam, até um teto. Fila cheia: `409`, tente de novo | 1 página do Chromium por vez; até 4 na espera | proposta |
 | Tempo máximo por PDF; estourou, o job vira `FAILED` com motivo | 60 s | proposta, a medir |
 | Teto de linhas no PDF; acima, `400 export_too_large_for_pdf` sugerindo planilha | 5 000 linhas (cerca de 100 folhas) | **A**, a medir no Chromium |
 | Teto de linhas em planilha e CSV | 200 000 linhas | **A**, a medir |
 | Enquanto um arquivo de 100 mil linhas é gerado, a lista continua no alvo | p95 de lista ≤ 500 ms (§14) | alvo; a medição é do BRIEF |
-| Job preso em `PROCESSING` | vira `FAILED` pela varredura que já existe (E12) | V |
+| Job preso em `PROCESSING` | vira `FAILED` pela varredura que já existe (E12), que derruba quem passou de 10 min sem mudar (`DataExchange.model.ts:114`). Com 4 na espera e 60 s cada, a espera não chega a 5 min; e o relógio do job recomeça quando a geração dele começa | V a varredura; proposta o resto |
 
 A mudança de "pronto na resposta" para "pronto depois" atinge as telas que já exportam (`ImportExportPanel.tsx`,
 `DeliveryPanel.tsx`). O BRIEF confere se elas já esperam o job. É **insumo ausente** (§10).
 
 Referência: o ERPNext gera relatório pesado em segundo plano ("Prepared Report"), com tempo máximo por relatório e
-limpeza em 30 dias (`frappe/core/doctype/prepared_report/prepared_report.py:57-85`, version-16, commit `1e59ebb`). Lá
+limpeza em 14 dias por padrão, ajustável (`frappe/hooks.py:606` e `core/doctype/log_settings/log_settings.py:85-95`; os
+30 dias de `prepared_report.py:57-58` são só o padrão da função, version-16, commit `1e59ebb`). Lá
 a fila é externa (Redis); aqui é o processo único (T11).
 
 ### 4.4 O que não entra
@@ -434,7 +446,10 @@ Se cair entre os passos: a varredura acha a ocorrência sem e-mail `SENT` e reto
 idempotente pela chave. Servidor parado por dias: envia **só a ocorrência mais recente** e registra as outras como
 puladas. Sem rajada.
 
-- **Anexo:** até 5 MB vai anexado. Acima disso, o e-mail leva o resumo e um link que exige login. (Escolha 8.)
+- **Anexo:** até 5 MB vai anexado. Acima disso, o e-mail leva só o resumo. O **dono** recebe também o link da tela, que
+  exige login. O contador pode não ter login, e o funcionário não entra na família contábil
+  (`tenantMemberGate.ts:62-66`): para eles o e-mail diz que o arquivo passou do tamanho, sem link que não abre, e a tela
+  da assinatura mostra "não entregue: arquivo grande", com alerta ao dono, que entrega por outro caminho. (Escolha 8.)
 - **Sem caixa ligada:** a ocorrência é gravada como não enviada, com o motivo, e a tela da assinatura mostra.
 - **Quem pode criar:** o dono, na primeira versão (E13). **Para quem pode enviar:** só quem tem login na conta e o
   contador cadastrado (**F-EN-4 a**, ratificado). Endereço fora dessa lista: `400 recipient_not_allowed`.
@@ -480,13 +495,14 @@ puladas. Sem rajada.
 6. Teto de 500 mensagens `TENANT` por conta em 24 h, para não derrubar a caixa do cliente por engano de régua.
    Fica abaixo dos limites lidos (§3.8).
 7. Frequências, "enviar só se houver dado" e teto de 20 assinaturas: regra do ERPNext, adotada.
-8. Anexo até 5 MB; acima, link com login.
+8. Anexo até 5 MB; acima, só o resumo, com link para o dono e aviso de "não entregue" para os outros.
 9. Servidor parado: envia só a ocorrência mais recente de cada assinatura.
 10. Exportação fica só para o dono (E13). Abrir para funcionário pede decisão própria.
 11. Alerta de orçamento espera o nó `ORCAMENTO`; alerta de prazo fiscal espera os prazos como dado.
 12. PDF é "relatório gerencial". Não é livro oficial.
-13. Corpo do e-mail é apagado do registro quando o envio termina (dossiê §4.1).
-14. Teto de `PLATFORM` por instância: 40 mensagens em 24 h (§3.8).
+13. Corpo do e-mail é apagado do registro quando o envio termina (dossiê §4.1); em dúvida, fica até 7 dias. O link de
+    senha nunca é gravado.
+14. Teto de `PLATFORM` por instância: 40 mensagens em 24 h, 30 para link de senha (§3.8); 10 links por conta em 24 h.
 15. Recusa do provedor por limite não derruba a caixa: volta à fila com nova tentativa em 1 hora.
 16. A liberação da senha pela equipe entrega um link de uso único; a equipe nunca define nem conhece a senha.
 17. Telefone do contador e do signatário da ECD não recebem aviso de segurança do dono.

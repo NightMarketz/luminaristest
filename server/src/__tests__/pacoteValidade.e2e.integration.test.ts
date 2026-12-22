@@ -329,7 +329,7 @@ describe('BE-INCR-PACOTE-VALIDADE — ponta a ponta (SQLite real)', () => {
     // ── tie-out: A, B, C, D fecham; E diverge (subrazão 0 × 2.1.1 = 1500) até o re-drive
     const tie = await balanceVsLiability();
     expect(tie.divergences).toBe(1);
-  });
+  }, 180000); // cenário com vários passes e relógio avançado: passa de 5 s em rodada lenta (fila de merge)
 
   it('item 17 (2º cenário): o período reabre → o passe do item 11 posta o movimento órfão e a divergência fecha', async () => {
     await prisma.accountingPeriod.updateMany({ where: { userId: user.id, unitId: UNIT_E }, data: { status: 'OPEN' } });

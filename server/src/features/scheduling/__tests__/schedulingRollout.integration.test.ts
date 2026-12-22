@@ -143,28 +143,46 @@ describe('rollout da escala numa instância de antes dela', () => {
     expect(await rows('schedules')).toHaveLength(2);
   });
 
-  it('turno que falha não deixa padrão marcado para trás, nem quando apagar também falha; a rodada seguinte migra todos', async () => {
+  it('turno que falha desfaz o padrão já criado (uma transação só); a rodada seguinte migra todos', async () => {
     await seedLegacyInstance();
     const now = new Date('2026-11-27T12:00:00Z');
     const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
     const create = DynamicTableService.prototype.createTableData;
-    // O processo que morre no meio não chega a compensar: o `deleteTableData` que falha simula isso.
+    // A migração grava padrão e turnos dentro de `runInTransaction` (scripts/scheduling-rollout.ts): o turno recusado
+    // faz o banco desfazer o padrão. Não há compensação com `deleteTableData`; a asserção de `schedules` vazio prova isso.
     const createSpy = jest.spyOn(DynamicTableService.prototype, 'createTableData').mockImplementation(async function (this: DynamicTableService, ...args) {
       if (args[1] === (await tableOf('scheduleShifts')).id) throw new Error('turno recusado');
       return create.apply(this, args);
     });
-    const deleteSpy = jest.spyOn(DynamicTableService.prototype, 'deleteTableData').mockRejectedValue(new Error('processo morto'));
     try {
       await expect(runSchedulingRollout(now, effects)).rejects.toThrow();
     } finally {
       createSpy.mockRestore();
-      deleteSpy.mockRestore();
     }
     expect(await rows('schedules')).toEqual([]);
 
     const [again] = await runSchedulingRollout(now, effects);
     expect(again.migration).toEqual({ migrated: 2, alreadyMigrated: 0, withoutWorkDays: 1, shifts: 2 });
     expect(await rows('scheduleShifts')).toHaveLength(2);
+  });
+
+  it('L-20261127-014552-faaa: noOverlap instalado sem onlyWhen passa a tê-lo na rodada seguinte', async () => {
+    await seedLegacyInstance();
+    const now = new Date('2026-11-27T12:00:00Z');
+    const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
+    await runSchedulingRollout(now, effects);
+    const table = await tableOf('appointments');
+    const current = table.schema as unknown as ITableSchema;
+    const noOverlap = (current.noOverlap ?? []).map(({ onlyWhen, ...rule }) => (void onlyWhen, rule));
+    await service.updateTableSchemaAsSystem(table.id, { schema: { ...current, noOverlap } } as never, 'none');
+
+    const [again] = await runSchedulingRollout(now, effects);
+    expect(again.patched).toEqual(['appointments']);
+    const patched = (await tableOf('appointments')).schema as unknown as ITableSchema;
+    expect(patched.noOverlap?.map((r) => r.onlyWhen)).toEqual([
+      { field: 'status', in: ['Scheduled'] },
+      { field: 'status', in: ['Scheduled'] },
+    ]);
   });
 
   it('par que já se sobrepunha continua editável; remarcar para horário ocupado é recusado', async () => {
