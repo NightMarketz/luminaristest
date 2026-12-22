@@ -171,9 +171,12 @@ sistema não vende "tipos de plano"; dá as peças, e o salão combina quantas q
 |---|---|---|
 | `VISITS` — visitas contadas | 4 cortes por mês; ou 4 visitas de "corte ou barba" | serviço ou grupo de serviços, quantidade, ciclos de acúmulo |
 | `UNLIMITED` — serviço ilimitado | escova à vontade | serviço ou grupo, valor de referência |
-| `CREDIT` — crédito em reais | R$ 30 em produtos por mês | valor, onde vale |
+| `CREDIT` — crédito em reais | R$ 30 em serviços por mês | valor, em quais serviços vale |
 | `DISCOUNT` — desconto | 10% nos outros serviços | percentual, onde vale |
 | `FEE` — mensalidade sem contagem | prioridade na agenda | valor de referência |
+
+**`CREDIT` só paga serviço** (dono, chat, 22/12/2026, sobre o saldo de pacote pagar produto: "Só serviço"). O crédito do
+plano é saldo de pacote e segue a mesma regra. Benefício em produto sai pela peça `DISCOUNT`.
 
 Um plano pode ter só uma peça (mensalidade simples) ou várias. O ciclo é semanal, quinzenal ou mensal (§7).
 
