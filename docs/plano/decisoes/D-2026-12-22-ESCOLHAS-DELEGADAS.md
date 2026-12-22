@@ -51,6 +51,7 @@ advogado. Essas seguem com o comportamento seguro que o BRIEF descreve até a re
 | Contingência do emissor | F-CE-2 → (b): o aviso de prazo sai pela caixa da Luminaris, com no máximo 10 das 40 mensagens por dia. (F-CE-1 não é escolha: a lei responde, Aj. SINIEF 07/05, cl. 11ª-A: número novo, e a original cancelada ou inutilizada) |
 | Rateio por dimensões | F-RD-1 → (a): o rateio do mês é só de despesa, como o ADR escreve; receita se rateia na partida. F-RD-2 → (a): só mês terminado |
 | Relatórios contábeis | F-RBC-1 → (a): a mesma conta pode estar em duas linhas do demonstrativo gerencial, e a tela lista as repetidas |
+| Rateio no título | F-RT-1 → (a): eixo obrigatório recusa só onde uma pessoa informa o centro (lançamento manual, aprovação, título pela tela), e a marca antiga segue valendo para todos; F-RT-2 → (a): título já reconhecido não troca de centro, cancela e recria ou reclassifica por lançamento manual |
 | Venda parcelada | Venda a prazo é recusada em ano de perfil `CAIXA` (só 2026, e o go-live é em 2027) |
 
 As escolhas que nascerem nos BRIEFs ainda em escrita entram nesta tabela, no mesmo PR.
