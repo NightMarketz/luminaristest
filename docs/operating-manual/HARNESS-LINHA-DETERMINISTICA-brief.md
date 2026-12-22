@@ -283,7 +283,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - Edit/Write fora de `allowed_paths`, ou em caminho de segredo: sai 2 com o motivo;
    - Bash/PowerShell com comando barrado (D3): sai 2.
    - O `allowed_paths` vem do Input Envelope da sessão (`.harness/entrada.json`). **Escolha de rotina:** a própria sessão
-     grava o arquivo com `envelope <task_id> --gravar` (§4.3), e o hook o lê.
+     grava o arquivo com `envelope <task_id> --gravar` (§4.3), e o hook o lê. A opção `--gravar` existe hoje só na integração e no harness; na `main` o comando sai 2 até a fase D entrar.
    - Prova: tabela de casos (comando → esperado) com **todo** comando barrado do D3 e um permitido por papel.
 3. Gate de escopo em `harness/gates/escopo.mjs` (D1, item 3):
    - compara `git diff --name-only <base_sha>...HEAD` com `allowed_paths` e `forbidden_paths`;
