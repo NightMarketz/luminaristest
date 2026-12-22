@@ -5,7 +5,7 @@ dominio: "contabil"
 titulo: "Fechamento assistido: conciliação de contas, DLPA/DMPL, notas explicativas e checklist que trava o fechamento definitivo do período (PRE-ADR-FECHAMENTO-ASSISTIDO)"
 estado: "planned"
 estado_detalhe: "22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados na opção recomendada, depois de reconferidos em `32984b0c4` ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código e nenhum BRIEF ainda. Falta o BRIEF `BE-INCR-FECHAMENTO-ASSISTIDO` e, depois, o `executa`"
-depende_de: ["[[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]", "[[CONT-02]]", "[[CONT-06]]", "[[C7]]", "[[C8]]", "[[C11]]", "[[FIN-11]]", "[[X7]]", "[[PAIS-NA-BORDA]]", "[[CICLO-FISCAL]]?", "[[PROVISOES-AGENDADAS]]?"]
+depende_de: ["[[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]", "[[CONT-02]]", "[[CONT-06]]", "[[C7]]", "[[C8]]", "[[C11]]", "[[FIN-11]]", "[[X7]]", "[[X14]]", "[[IBS-CBS-2027]]", "[[PAIS-NA-BORDA]]", "[[CICLO-FISCAL]]?", "[[PROVISOES-AGENDADAS]]?"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. Dono, chat, 2026-12-22, questionário: 'Aceitar as recomendações, com reconferência (Recomendado)' (ratifica F-FA-0..13) e 'Plano agora, código depois (Recomendado)' (PRs só de documento; o código sai em ondas, cada uma com um executa do dono). Fonte: D-2026-12-22-LIDER-DE-MERCADO (PR #1731). Cobre o PRE-ADR, esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
@@ -17,7 +17,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
 
 **Estado:** `planned` — 22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código e nenhum BRIEF ainda.  
 **Autorização:** dono, chat, 2026-12-22: "Aceitar as recomendações, com reconferência (Recomendado)" e "Plano agora, código depois (Recomendado)" (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). **Não há `executa`.**  
-**Depende de:** [[CONT-02]] (períodos e o gate do fechamento), [[CONT-06]] (aprovações pendentes), [[C7]] (pendências da ponte), [[C8]] (depreciação do mês), [[C11]] (revisão anual assinada), [[FIN-11]] (tie-out), [[X7]] (apuração confirmada), [[PAIS-NA-BORDA]] (onde mora o que é Brasil); pontilhadas: [[CICLO-FISCAL]] (situação da apuração por período) e [[PROVISOES-AGENDADAS]] (liga o check "provisões lançadas")  
+**Depende de:** [[CONT-02]] (períodos e o gate do fechamento), [[CONT-06]] (aprovações pendentes), [[C7]] (pendências da ponte), [[C8]] (depreciação do mês), [[C11]] (revisão anual assinada), [[FIN-11]] (tie-out), [[X7]], [[X14]] e [[IBS-CBS-2027]] (apuração confirmada: IRPJ/CSLL e PIS/Cofins, Simples, IBS/CBS), [[PAIS-NA-BORDA]] (onde mora o que é Brasil); pontilhadas: [[CICLO-FISCAL]] (situação da apuração por período) e [[PROVISOES-AGENDADAS]] (liga o check "provisões lançadas")  
 **Desbloqueia:** `FE-INCR-FECHAMENTO-ASSISTIDO` (tela, sem nota ainda); a linha "fechamento" da régua de 32 (`docs/mercado/REGUA-32-2026-12.md`, #1731)  
 **Âncora no SDD consolidado:** —
 
@@ -56,12 +56,13 @@ Os dois olham o mesmo período, mas não têm o mesmo checklist. A regra é: **o
 | Lista | Calendário de obrigações, com vencimento pela lei | Checklist de fechamento, sem data de lei |
 | Apuração de tributo | Calcula a prévia, confirma pela política do tenant, gera o arquivo | Só **lê** se a apuração do período está confirmada. Não calcula, não confirma, não agenda |
 | Prazo e aviso | É dele | Não tem prazo nem aviso |
-| ECD | O prazo de entrega no calendário | O conteúdo novo do arquivo: J210, J215 e J800 |
+| ECD | O prazo de entrega no calendário **e** o rascunho anual da ECD e da ECF, gerado depois do encerramento do exercício (BRIEF dele, item 21) | O conteúdo novo do arquivo: J210, J215 e J800. Não gera nem agenda o arquivo |
 | Tabela que grava | A ocorrência da obrigação | Conciliação, nota, rodada do checklist |
 | Job | Diário, dele | Nenhum. O checklist roda quando alguém pede |
-| Fechamento do período | Lê a situação do período para decidir se confirma sozinho | É o dono do gate do `HARD_CLOSED` |
+| Fechamento do período | Não espera o fechamento: confirma pelo **dia de corte**, com o período aberto ou fechado. A situação do período só decide se o lançamento da provisão do tributo entra na hora ou fica pendente (BRIEF dele, item 17 e F-CF-6 → a) | É o dono do gate do `HARD_CLOSED` |
 
-Enquanto o `CICLO-FISCAL` não existir, o check de apuração lê direto a situação das apurações do [[X7]]. Quando existir,
+Enquanto o `CICLO-FISCAL` não existir, o check de apuração lê direto a situação das apurações do [[X7]]
+(IRPJ/CSLL, PIS/Cofins), do [[X14]] (Simples) e do [[IBS-CBS-2027]] (IBS/CBS), conforme o regime. Quando existir,
 o check continua lendo; nenhum item passa de um nó para o outro.
 
 ## Docs

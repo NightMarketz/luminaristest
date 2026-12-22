@@ -15,7 +15,7 @@ prs: []
 
 **Estado:** `planned` — 22/12: ADR-PROVISAO-AGENDADA Accepted (F-FA-2 → a; [[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código e nenhum BRIEF ainda.  
 **Autorização:** dono, chat, 2026-12-22: "Aceitar as recomendações, com reconferência (Recomendado)" e "Plano agora, código depois (Recomendado)" (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). **Não há `executa`.**  
-**Depende de:** [[CONT-06]] (rascunho e aprovação maker-checker), [[C8]] (molde de job e de idempotência por competência), [[T5]] (reversão por estorno)  
+**Depende de:** [[CONT-06]] (rascunho e aprovação maker-checker), [[C8]] (molde da idempotência por competência; a depreciação não é agendada, e o molde do job é o `LegalParamsRecalcScheduler` de `server/src/jobs/`), [[T5]] (reversão por estorno)  
 **Desbloqueia:** o check "provisões lançadas" do [[FECHAMENTO-ASSISTIDO]], que nasce `NOT_APPLICABLE`  
 **Âncora no SDD consolidado:** —
 
@@ -24,7 +24,8 @@ prs: []
 - **Lançamento-modelo** escrito por pessoa, validado como lançamento, com versão.
 - **Agenda:** periodicidade, início e fim. Sem condição e sem fórmula.
 - **Job** que, na competência marcada, copia o modelo para um **rascunho**. Uma cópia por agenda e competência.
-- **Revisão por pessoa:** o rascunho segue o caminho de aprovação que já existe. O sistema não posta.
+- **Revisão por pessoa:** o rascunho segue o caminho de aprovação que já existe. Com segregação ligada são duas
+  pessoas (uma envia, outra aprova); com operador único, uma. O sistema não posta.
 - **Fora:** qualquer regra que decida conta, valor ou condição; postagem automática; cálculo de férias e 13º (é do DP);
   a tela.
 

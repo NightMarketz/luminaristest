@@ -21,7 +21,7 @@
 
 O sistema pode guardar um lançamento-modelo escrito por uma pessoa e, na data marcada, **copiá-lo para um rascunho**.
 Ele não escolhe conta, não calcula valor, não testa condição e **não posta**: o rascunho só vira lançamento quando uma
-pessoa o revisa e o manda pelo caminho de aprovação que já existe.
+pessoa o revisa e o manda pelo caminho de aprovação que já existe (duas pessoas, quando a segregação está ligada).
 
 ## 1. O que foi rejeitado, com as palavras da rejeição
 
@@ -43,7 +43,7 @@ Uma **provisão agendada** tem duas partes:
 - uma **agenda**: de quanto em quanto tempo, a partir de quando e até quando.
 
 Na competência marcada, um job **copia o modelo para um lançamento em rascunho**. Uma pessoa abre o rascunho, confere,
-muda o que precisar e o envia. O rascunho não entra em saldo, balancete nem ECD.
+muda o que precisar e o envia. Quem aprova segue a regra de segregação de hoje (§7, ponto 1). O rascunho não entra em saldo, balancete nem ECD.
 
 ## 3. Por que não é o motor rejeitado
 
@@ -67,24 +67,26 @@ muda o que precisar e o envia. O rascunho não entra em saldo, balancete nem ECD
   para aprovação e nunca aprova. Não existe opção "postar automaticamente", nem por tenant, nem por modelo.
 - **L4 — O modelo é um lançamento válido.** Gravar o modelo exige partidas que fecham (débito = crédito) e contas
   analíticas ativas do mesmo escopo. Modelo inválido responde 400 na gravação. O rascunho passa de novo pelas
-  validações da aprovação, que não mudam. O que acontece com conta desativada depois de gravado o modelo é ponto do
-  BRIEF (§7).
+  validações da aprovação, que não mudam. O que acontece com conta desativada depois de gravado o modelo é o ponto 3 da §7.
 - **L5 — Versão e origem gravadas.** O rascunho guarda o id do modelo, a versão e a competência. Editar o modelo não
   muda rascunho nem lançamento já criado.
 - **L6 — Uma cópia por agenda e competência.** Repetir o job não duplica. A chave segue o padrão da depreciação
-  (`${assetId}:${yearMonth}`, `services/DepreciationService.ts:5,33`, verificado).
+  (`${assetId}:${yearMonth}`, `services/DepreciationService.ts:5,33`, verificado). A depreciação é precedente só
+  da chave: ela não é agendada (§5).
 - **L7 — Fora do motor e fora do caminho quente.** Prisma first-class. Nada em `DynamicTableService`, `RuleContext` ou
-  `RulePlugin`. Nenhuma mudança em `PostingService`. O job segue o molde dos agendadores de `server/src/jobs/`
-  (por exemplo `LegalParamsRecalcScheduler.ts:30`).
+  `RulePlugin`. Nenhuma mudança em `PostingService`. O molde do job é um agendador que já existe em `server/src/jobs/`:
+  `LegalParamsRecalcScheduler.ts:30` (verificado que existe; o BRIEF lê como ele agenda e trava).
 - **L8 — Reversão também passa por pessoa.** A reversão da provisão no mês seguinte é estorno
-  ([`T5`](../plano/trilhos/T5.md)) feito por pessoa, ou outro rascunho que a pessoa aprova. O sistema não estorna sozinho.
+  ([`T5`](../plano/trilhos/T5.md)) feito por pessoa, ou outro rascunho que passa pela mesma aprovação (§7, ponto 1). O sistema não estorna sozinho.
 - **L9 — Centro, não país.** Agenda e lançamento-modelo são conceito universal e ficam no centro
   (`ADR-PAIS-NA-BORDA`). Nenhuma regra de lei entra aqui. Cálculo de férias e 13º é do DP, não deste nó.
 
 ## 5. O precedente da depreciação serve só em parte
 
-O PRE-ADR cita o job de depreciação como precedente. Ele vale para **duas** coisas: job agendado e idempotência por
-chave. Ele **não** vale para postar: a depreciação posta direto (`services/DepreciationService.ts:5`, verificado) porque
+O PRE-ADR cita o "job de depreciação" como precedente. Ele vale para **uma** coisa: a idempotência por chave. Ele
+**não** vale para o agendamento: a depreciação não é job. O `runMonth` só roda quando alguém chama a rota
+(`server/src/controllers/fixedAssetController.ts:136` é o único chamador, verificado). O molde de agendamento é o de L7.
+Ele também **não** vale para postar: a depreciação posta direto (`services/DepreciationService.ts:5`, verificado) porque
 o valor sai de um cálculo que a lei desenha e que está em código, com teste. Isso é a "ponte explícita por origem" que
 venceu a rejeição. Na provisão agendada não há cálculo em código. Por isso a saída é rascunho.
 
@@ -96,18 +98,26 @@ do dono.
 
 ## 7. O que este ADR deixa para o BRIEF do nó
 
-Não são forks abertos aqui. São pontos que a `sessao-planejamento` do nó precisa responder lendo o código, e que viram
+Não são forks abertos aqui. São cinco pontos que a `sessao-planejamento` do nó precisa responder lendo o código, e que viram
 fork lá só se tiverem mais de um caminho razoável:
 
-1. **Quem consta como criador do rascunho.** A aprovação recusa quem criou ou enviou o próprio lançamento
-   (`services/EntryApprovalService.ts:228-232`, verificado). Se o criador for o sistema, uma pessoa só revisa e aprova.
-   O BRIEF diz se isso basta ou se o tenant com um operador precisa de outra regra.
+1. **Quem consta como criador do rascunho, e quantas pessoas ele exige.** São dois casos, pelo código de hoje
+   (verificado):
+   - **Segregação ligada** (quem opera não é o dono do escopo: `policies/AccountingPolicy.ts:287-289`): quem criou ou
+     enviou o lançamento não o aprova (`services/EntryApprovalService.ts:231-238`). Mesmo com o sistema como criador,
+     quem **envia** o rascunho não pode aprová-lo. São **duas pessoas**: uma revisa e envia, outra aprova.
+   - **Segregação desligada** (operador único, que é o dono do escopo): a mesma pessoa revisa, envia e aprova.
+
+   Nos dois casos vale L3: há pelo menos uma pessoa entre o rascunho e o razão. O BRIEF diz quem consta como criador e
+   não muda a regra de segregação.
 2. **Período da competência não aberto** (`FUTURE`, `SOFT_CLOSED`, `HARD_CLOSED`): a cópia nasce, espera ou é pulada com
    registro.
-3. **Rascunho esquecido.** O check "provisões lançadas" do checklist do
+3. **Conta do modelo desativada depois de gravado o modelo.** O BRIEF diz se a cópia nasce e a aprovação recusa, ou
+   se a cópia é pulada com registro. Em qualquer caminho, **o sistema nunca troca a conta** (L2).
+4. **Rascunho esquecido.** O check "provisões lançadas" do checklist do
    [`FECHAMENTO-ASSISTIDO`](../plano/nos/FECHAMENTO-ASSISTIDO.md) deixa de ser `NOT_APPLICABLE` e passa a reprovar
    quando há rascunho de provisão parado no período.
-4. **Como o Odoo e o ERPNext tratam lançamento recorrente.** Não lido nesta sessão (skill `consulta-odoo` no BRIEF).
+5. **Como o Odoo e o ERPNext tratam lançamento recorrente.** Não lido nesta sessão (skill `consulta-odoo` no BRIEF).
 
 ## Consequências
 
@@ -120,7 +130,8 @@ fork lá só se tiverem mais de um caminho razoável:
 - **Deriva.** O risco é alguém pedir "só um percentual" ou "só postar quando o valor não mudou". Os dois furam L2 e L3.
   A defesa é o teste de cada limite e a frase da §6.
 - **Caso adversarial:** "o rascunho criado pelo sistema já não é um lançamento gerado por template?" É gerado, mas não
-  entra no razão: rascunho não tem número, não entra em saldo e some se for rejeitado. A rejeição fala de lançamento no
+  entra no razão: rascunho não tem número e não entra em saldo. Rejeitado na aprovação, ele **não some**: volta a rascunho, para ser
+  corrigido e reenviado (`services/EntryApprovalService.ts:329-350`, verificado). A rejeição fala de lançamento no
   ledger. Grau: **inferido** do fluxo `createDraft` → `submitForApproval` → `approveEntry`
   (`services/EntryApprovalService.ts:80,166,215`); o BRIEF prova com teste que o saldo não muda antes da aprovação.
 - **Não verificado:** se `createDraft` aceita competência em período não aberto; o comportamento do Odoo e do ERPNext.

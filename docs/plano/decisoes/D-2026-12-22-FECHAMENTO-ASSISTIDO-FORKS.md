@@ -29,7 +29,7 @@ sustentam. Nenhum voltou ao dono. Os ajustes abaixo são de fato (caminho, cita�
 | F-FA-1 | `RB-CONTABIL` neste PRE-ADR? | (a) não: PRE-ADR próprio | Nenhum |
 | F-FA-2 | Provisões recorrentes × [[R-motor-regras]] | (a) ADR que põe a cópia agendada, revisada por pessoa, fora da rejeição | ADR: [ADR-PROVISAO-AGENDADA](../../adr/ADR-PROVISAO-AGENDADA.md). Nó: [[PROVISOES-AGENDADAS]]. O sistema não decide conta, valor nem condição; nada é postado sem pessoa |
 | F-FA-3 | Trava da conta conferida | (a) conferência que perde a validade; sem trava nova | Nenhum. `postEntry` não muda |
-| F-FA-4 | Conferir com diferença | (a) zero, ou com justificativa em texto, auditada | Nenhum. Pergunta 5 ao contador segue aberta |
+| F-FA-4 | Conferir com diferença | (a) zero, ou com justificativa em texto, auditada | Nenhum. A pergunta 5 ao contador segue aberta; resposta "só zero" devolve o fork ao dono |
 | F-FA-5 | Fontes de composição na v1 | (a) AR, AP, imobilizado e extrato; o resto, manual | Nenhum. Pergunta 3 ao contador segue aberta |
 | F-FA-6 | Classificar os fatos do patrimônio líquido | (c) regra por origem e contrapartida, com override por partida | País na borda: tipos de fato, regra e override no centro; tradução para o J215 em `paises/br/` |
 | F-FA-7 | Porte e escolha DLPA × DMPL | (a) derivar o porte da receita, com override do contador | País na borda: a regra (NBC TG 1001/1002, ITG 1000, Lei 6.404) mora em `paises/br/`; o centro pergunta a uma porta |
@@ -47,7 +47,9 @@ Os caminhos partem de `server/src/features/accounting/`. `paises/br/` é
 
 - **PVA do [[H1]]** (PRE-ADR §8): J210/J215 gerados, J800 "1:N" × "facultativo", "999" × "099". O flag do F-FA-8 fica
   desligado até lá.
-- **Contador** (PRE-ADR §9): cinco perguntas. Calibram texto e seed, não mudam a opção de nenhum fork.
+- **Contador** (PRE-ADR §9): cinco perguntas. Quatro calibram texto e seed. A **pergunta 5** ("diferença justificada,
+  ou só diferença zero?") é a escolha entre (a) e (b) do F-FA-4: se a resposta for "só zero", o F-FA-4 volta ao dono.
+  Até lá vale (a), ratificada.
 - **Situação "em vigor" das NBC no SRE do CFC** (PRE-ADR §8, item 4): não reconferida em 22/12.
 
 ## O que esta nota não é

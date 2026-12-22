@@ -273,7 +273,7 @@ Os caminhos acima partem de `server/src/features/accounting/`. As linhas `arquiv
 - Fonte: `PostingService.ts:125,142`; página "Conciliar Lançamentos" da Alterdata.
 
 ### F-FA-4 — Conferir com diferença
-- **RATIFICADO (dono, 22/12/2026): (a).** Sem ajuste. A pergunta 5 da §9 ao contador segue aberta e só calibra o texto mínimo da justificativa.
+- **RATIFICADO (dono, 22/12/2026): (a).** Sem ajuste. A pergunta 5 da §9 ao contador segue aberta, e ela não é só calibragem: é a escolha entre (a) e (b). Se o contador responder "só com diferença zero", o F-FA-4 **volta ao dono**. Até lá vale (a).
 - (a) **Só com diferença zero, ou com justificativa em texto (≥ 10 caracteres), auditada.** *Recomendado:* é o
   "pendente exige observação" da Alterdata. Diferença justificada aparece como `WARN` no checklist, não como `PASS`.
 - (b) Só com diferença zero.
