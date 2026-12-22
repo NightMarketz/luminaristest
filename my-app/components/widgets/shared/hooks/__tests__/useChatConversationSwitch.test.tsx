@@ -10,13 +10,16 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 interface Deferred<T> {
     promise: Promise<T>;
     resolve: (value: T) => void;
+    reject: (reason: unknown) => void;
 }
 function deferred<T>(): Deferred<T> {
     let resolve!: (value: T) => void;
-    const promise = new Promise<T>((r) => {
-        resolve = r;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
     });
-    return { promise, resolve };
+    return { promise, resolve, reject };
 }
 
 const h = vi.hoisted(() => ({
@@ -245,5 +248,36 @@ describe('chat geral: proposta de A que chega depois de A→B→A', () => {
         screen.rerender({ id: 'wA' });
         await releaseGet('wA', 'cA');
         await expectModalOnA(result);
+    });
+});
+
+describe('chat geral: falha atrasada de B depois de A→B→A', () => {
+    it('B falha depois que a tela voltou para A: sem erro na tela, A continua ativa e o envio vai para A', async () => {
+        h.history = { cA: [], cB: [] };
+        const { result, rerender } = renderHook(({ id }) => useScreen(id), { initialProps: { id: 'wA' } });
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cA'));
+
+        rerender({ id: 'wB' });
+        await waitFor(() => expect(h.gets.get('wB')).toHaveLength(1));
+        const bRequest = h.gets.get('wB')![0] as Deferred<Instance>;
+
+        rerender({ id: 'wA' });
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cA'));
+
+        await act(async () => {
+            bRequest.reject(new Error('falha tardia de B'));
+        });
+
+        expect(result.current.inst.errorInstance).toBeNull();
+        expect(result.current.inst.chatInstanceId).toBe('cA');
+        expect(result.current.inst.isInstanceLoading).toBe(false);
+
+        act(() => {
+            void result.current.msgs.handleSendMessage('oi de A');
+        });
+        await waitFor(() => expect(h.sendMessage).toHaveBeenCalledTimes(1));
+        expect(h.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({ chatInstanceId: 'cA' }));
     });
 });
