@@ -85,7 +85,7 @@ A consulta completa está no PRE-ADR §4 e §5 (R-GE-1 a R-GE-4). Reabri só o E
 ### Corte do nó
 
 Este BRIEF fica em R1, R2, R4, R5 e R7. R3 (centro ou regra na linha do título) e R6 (aplicabilidade por eixo) vão para o
-segundo BRIEF (`BE-INCR-RATEIO-TITULO-AMARRACAO`), em contexto novo: com os dois, este passaria de 800 linhas e de 13 PRs.
+segundo BRIEF ([`BE-INCR-RATEIO-TITULO-APLICABILIDADE`](BE-INCR-RATEIO-TITULO-APLICABILIDADE-brief.md)), em contexto novo: com os dois, este passaria de 800 linhas e de 13 PRs.
 Ele não depende de fork daqui e reusa a prévia (RD-16). O que ele precisa ler:
 
 - R3, entrada: `dtos/PayableDto.ts:241` (`CreatePayableSchema`; `:97` é o rateio do cabeçalho da nota, outra coisa) e
