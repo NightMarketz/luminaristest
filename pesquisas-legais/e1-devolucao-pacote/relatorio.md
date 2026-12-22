@@ -69,7 +69,7 @@ conferida quando há evidência de texto mais novo. Documentos salvos com hash p
 - Regulamento do ISS de São Paulo, lido em 22/12/2026 ([D06] Dec. municipal 53.151/2012, portal da Prefeitura, fora do
   acervo): art. 17, a base é o preço "sem nenhuma dedução", salvo desconto ou abatimento sem condição; art. 94 e § 1º,
   a NFS-e é cancelável pelo emitente antes do pagamento do imposto e, depois, por processo administrativo ou pelo
-  sistema, nas condições da Secretaria. Nenhum dos dois diz se devolver o dinheiro de serviço prestado autoriza
+  sistema, nas condições da Secretaria; § 2º, não cancela nem substitui NFS-e "recebidas e aceitas pelo responsável tributário". Nenhum dos dois diz se devolver o dinheiro de serviço prestado autoriza
   cancelar. As instruções da Secretaria que regulam o art. 94 e a Lei 13.701/2003: não lidas.
 - Regulamento do IBS: não lido.
 <!-- /ANALISE -->

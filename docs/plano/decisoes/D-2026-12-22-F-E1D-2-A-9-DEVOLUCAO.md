@@ -31,17 +31,23 @@ conserta o que ficou pela metade."
 | F-E1D-8 | (a) O reprocessamento refaz todos os passos da devolução |
 | F-E1D-9 | (a) O reprocessamento repara o estoque das vendas já canceladas |
 
-## Dois pontos que a reconferência no código de 22/12 achou
+## Três pontos que a reconferência no código de 22/12 achou
 
 1. **Venda de pacote paga e devolvida.** A nota de 28/11 dizia "e o `sale.settled`, se houver". Depois disso o dono
    liberou a devolução de venda paga com o valor como crédito em `1.1.2.01` (17/12, #1680) e respondeu no F-VR-9
-   (22/12): "Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje." O BRIEF segue a decisão mais nova:
-   na devolução, a liquidação **não** é estornada. A opção (a) do F-E1D-1 não muda.
+   (22/12): "Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje." A decisão de 17/12 **excluiu o
+   pacote** (`SaleReturnGuard.ts:5-8`), então o dono não decidiu este caso com estas palavras. **Leitura da sessão, a
+   confirmar pelo dono:** a frase do F-VR-9 vale também para o pacote pago, e na devolução a liquidação **não** é
+   estornada. A frase de `executa` do BRIEF (§16) traz a confirmação. A opção (a) do F-E1D-1 não muda.
 2. **Consumo pago com saldo de pacote e devolvido.** O F-E1D-7 ("segue como hoje") não cobre esse caso: hoje ele é
    barrado pela guarda (`SaleReturnGuard.ts:30`). Virou o fork **F-E1D-10, PENDENTE** (BRIEF §8;
    L-20261222-123805-be45). A guarda segue barrando até o dono responder.
 
+3. **Pacote não pago e usado em parte.** Aplicar o F-E1D-3 deixaria o cliente devendo o que usou numa venda
+   encerrada, e só venda `Finalized` recebe pagamento (`RegisterPaymentService.ts:62-67`). Virou o fork **F-E1D-11,
+   PENDENTE** (BRIEF §8). Até a resposta, esse caso fica como hoje; o F-E1D-3 roda só em venda paga.
+
 ## O que esta decisão não faz
 
 Não autoriza código: falta o `executa` (frase pronta no BRIEF §16). Não decide reembolso nem crédito para outra venda:
-isso é o F-VR-9, no nó `ESTORNO-PAGAMENTO` (#1735). Não ratifica o F-E1D-10.
+isso é o F-VR-9, no nó `ESTORNO-PAGAMENTO` (#1735). Não ratifica o F-E1D-10 nem o F-E1D-11, e não decide o ponto 1.
