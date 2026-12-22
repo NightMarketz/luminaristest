@@ -377,7 +377,7 @@ deles. Se não estiverem, o implementador de lá pode já nascer com D2 e D3; a 
 - [ ] **Não funcional:** `GET /api/email/connection` faz no máximo 4 leituras de banco, e o ciclo comum do agendador
   com fila vazia segue no teto de 3 do vizinho (a varredura roda só no 10º ciclo, com no máximo 8 instruções) —
   *Verificação:* dublê do repositório em `emailConnection.acceptance.test.ts` e `emailDeliveryScheduler.test.ts`.
-- [ ] **Não funcional:** nenhuma linha de log, evento, alerta ou resposta contém `clientSecret`, chave de renovação,
+- [ ] **Não funcional:** 0 ocorrências, em log, evento, alerta ou resposta, de `clientSecret`, chave de renovação,
   acesso, `code` ou `state` — *Verificação:* `emailSegredoForaDoLog.test.ts` (procura os valores do dublê na saída).
 
 **Fora de escopo declarado:** seção "Fora de escopo", abaixo.
