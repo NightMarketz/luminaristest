@@ -48,7 +48,7 @@ Caminhos a partir de `server/src/`, salvo quando o caminho vem inteiro. `DT/` = 
 | B7 | O total da venda só é recalculado quando o **cabeçalho** é atualizado; mudar item não mexe no cabeçalho. Na criação, o total que vem de fora é zerado | `SalesPlugin.ts:218-222, 339-353` | V |
 | B8 | Item de produto em rascunho **reserva** estoque ao ser criado, e a reserva segue o item | `SalesPlugin.ts:285-310, 333`; `DT/rules/plugins/sales/stockSync.ts:28-35` | V |
 | B9 | Ao finalizar: confere itens, desconto, cliente, agendamento e estoque; baixa estoque e reserva; gera comissão | `SalesPlugin.ts:152-199, 360-367` | V |
-| B10 | A venda não mistura produto, serviço e pacote | `saleItems.ts:141-170` | V |
+| B10 | A venda não mistura produto, serviço e pacote. **Muda antes deste BRIEF:** `BE-INCR-VENDA-MISTA` libera produto com serviço; o pacote continua em venda própria | `saleItems.ts:141-170` | V |
 | B11 | Status da venda: `Draft`, `Finalized`, `Cancelled`, `Returned`. Não há orçamento, validade nem número | `DT/domain/presets/fields/select/SelectPresets.ts:32-38`; `DT/domain/presets/modules/finance/SalesModule.ts:28-177` | V |
 | B12 | Criar e atualizar linha aceitam transação de fora (`options.tx`); **apagar não aceita** | `DT/services/DynamicTableService.ts:577, 774, 933` | V |
 | B13 | A linha de tabela dinâmica não tem coluna de versão para atualização condicional | `server/prisma/schema.prisma:342-354` | V |
@@ -162,7 +162,7 @@ Todo comando que muda o rascunho recebe `expectedRevision` e segue a mesma ordem
   preço, desconto, total), subtotal, desconto, total, os pagamentos (meio, valor, troco) ou "pagamento pendente", e o
   crédito gerado. CPF, telefone e e-mail do cliente **não** saem.
 - Em destaque: **"NÃO É DOCUMENTO FISCAL"** (Ajuste SINIEF 19/16, cl. 10ª, § 4º). Se a venda tem nota autorizada, sai a
-  chave de acesso; se está `Returned`, sai "VENDA DEVOLVIDA".
+  chave de acesso; venda com produto e serviço pode ter duas notas, e saem as duas chaves, cada uma com o seu tipo; se está `Returned`, sai "VENDA DEVOLVIDA".
 - O número nasce no primeiro pedido e não muda. O PDF é gerado a cada pedido e não é guardado.
 - O comprovante **não supre a nota** (Lei 8.846/1994, arts. 1º e 2º; Lei 8.137/1990, art. 1º, V). Ele não muda a
   conferência de venda sem nota (F-PC-5 a).
@@ -180,7 +180,7 @@ subconjunto.
 
 | Passo | O que faz | Pode recusar? |
 |---|---|---|
-| 1. Leituras | venda `Finalized`, só de produto, com cliente cadastrado; a guarda da devolução aceitaria (leitura); itens novos válidos; período de hoje aberto | **sim**. Nada gravado |
+| 1. Leituras | venda `Finalized`, só de produto (a que tem serviço junto recusa até a devolução por item), com cliente cadastrado; a guarda da devolução aceitaria (leitura); itens novos válidos; período de hoje aberto | **sim**. Nada gravado |
 | 2. Uma transação | grava `SaleExchange` `STARTED` (única por venda de origem) e cria o rascunho novo, com `exchangeOfSaleId` | **sim**: estoque, inativo, vencido, teto. Falhou, desfaz tudo |
 | 3. Devolução | `SalesCancellationService.return_` da venda de origem | **sim**: a guarda é a checagem que vale. Recusou → descarta o rascunho novo (solta a reserva), `FAILED`, repassa o 400 |
 | 4. Crédito | se a venda de origem estava paga: `from-return` do `PAGAMENTO-MISTO` (§2.6 de lá) pelo valor pago | não recusa para sempre: espera o `sale.returned` lançado; fica `RETURNED` |
@@ -375,7 +375,7 @@ linha pela chave `(…, saleId)` e devolve o mesmo número.
 | Dado antigo | rascunho sem trava: a trava nasce com revisão 0; item sem `catalogUnitPrice`: o preço gravado vale como catálogo (B5, legado); desconto só no cabeçalho: é mostrado como "no total" e o primeiro comando de desconto o divide | igual | venda sem `SalePayment` (caminho antigo): o crédito segue a regra do `PAGAMENTO-MISTO` §2.4 | venda antiga ganha número no primeiro pedido |
 | Repetição | revisão já usada → 409 `DRAFT_CHANGED`; a tela recarrega | 200 `alreadyFinalized` | mesma chave → mesma troca | mesmo número |
 | Concorrência | um vence na trava; o outro 409 (critério 5) | um vence (critério 13) | chave única por venda de origem (critério 27) | chave única do número (critério 23) |
-| Uso errado | id inexistente → 404; venda de outra conta → 404; quantidade 0 → 400; produto e serviço na mesma venda → 400 do plugin (B10) | rascunho vazio → 400 do plugin | venda `Draft` → 400; serviço → 400 | venda `Draft` → 400 |
+| Uso errado | id inexistente → 404; venda de outra conta → 404; quantidade 0 → 400; pacote junto de produto ou serviço → 400 do plugin (B10) | rascunho vazio → 400 do plugin | venda `Draft` → 400; serviço → 400 | venda `Draft` → 400 |
 | Quem pode | dono da conta com `canManageData` em `sales`; funcionário 403 pelo gate (B21) | igual | igual | igual |
 | Contagem e limite | 200 itens por rascunho (**recusa**); 8 clientes na busca (só impresso) | — | 1 troca viva por venda (**recusa**) | — |
 | Efeito ao lado | reserva de estoque pelo plugin; 1 evento de auditoria por comando de desconto | estoque, comissão, métricas do cliente (plugin); lançamento (ponte) | devolução, crédito, rascunho novo | linha em `SaleDocumentNumber` |
@@ -567,7 +567,7 @@ O alvo de 1 s é **leitura da sessão**: o destino §14 só traz o de lista (500
 - Pagamento, troco, vários meios, crédito do cliente e sinal: [[PAGAMENTO-MISTO]]. Reembolso em dinheiro: `ESTORNO-PAGAMENTO`.
 - Devolução por item (`L-20261222-123806-6f79`) e produto devolvido avariado (`L-20261222-123806-62c1`). A primeira tem
   BRIEF próprio autorizado (F-VB-1).
-- Produto e serviço na mesma venda (`L-20261222-182412-9948`): o dono mandou planejar em BRIEF próprio (22/12). Venda e rascunho de pacote.
+- Produto e serviço na mesma venda (`L-20261222-182412-9948`): é do `BE-INCR-VENDA-MISTA`, que entra **antes** deste. Venda e rascunho de pacote.
 - Teto de desconto por papel e abrir `sales` ao funcionário: [[USUARIOS-DO-TENANT]] (`L-20261222-182411-5984`).
 - Nota de entrada na troca com NFC-e emitida (`L-20261222-182411-4ee4`). Emissão, cancelamento e impressão de nota.
 - Mandar comprovante ou orçamento por e-mail ou WhatsApp (`L-20261222-182412-4c62`).
@@ -728,7 +728,7 @@ produto sem defeito comprado na loja: a troca por gosto é política do salão, 
 |---|---|
 | `L-20261222-182411-5984` | teto de desconto por papel, quando `sales` abrir ao funcionário |
 | `L-20261222-182411-4ee4` | devolução e troca de produto com NFC-e não geram documento de entrada |
-| `L-20261222-182412-9948` | venda não mistura produto e serviço: no salão, corte e xampu viram duas vendas |
+| `L-20261222-182412-9948` | venda não mistura produto e serviço: no salão, corte e xampu viram duas vendas. Coberta pelo `BE-INCR-VENDA-MISTA` |
 | `L-20261222-182412-4c62` | mandar comprovante e orçamento por e-mail ou WhatsApp |
 | `L-20261222-182703-4acb` | `deleteTableData` não aceita transação de fora |
 
@@ -748,6 +748,7 @@ com o lote da onda 1.
   tela seria a única barreira.
 - `PAGAMENTO-MISTO` PR-6 · antes do PR-5 · "finalizar e receber" abre a tela de pagamento de lá.
 - `PAGAMENTO-MISTO` PR-2 e PR-3 · antes do PR-4 · a troca usa o crédito do cliente e a trava da devolução.
+- `VENDA-MISTA` PR-2 · antes do PR-5 · sem ele o balcão de salão nasce recusando corte com xampu.
 - E1 produto PR-1 (#1737) · antes do PR-4 · sem ele o produto trocado não volta ao estoque contábil nem o custo sai.
 - `COMISSAO-FUNCIONARIO` · logo depois do PR-1 · ela lê `discountCents`, que passa a existir de fato.
 
