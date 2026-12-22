@@ -1,4 +1,11 @@
 {
+    "widget": {
+        "configure_suffix": "Configuration",
+        "choose_indicator": "Choose the exact indicator to show in the widget:",
+        "loading_indicators": "Loading indicators...",
+        "loading_presets": "Loading available metrics...",
+        "back_to_categories": "Back to categories"
+    },
     "kpi": {
         "desc": {
             "Receita Bruta": "Total revenue from all sales before any deductions. Source: Sales table, totalAmount field.",

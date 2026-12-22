@@ -66,7 +66,7 @@ export default function InternalPlanningView({ tables, isWidgetMode = false }: P
     eventCounts,
     events,
     relationLookups
-  } = usePlanningData(tables, activeTableId);
+  } = usePlanningData(tables, activeTableId, t('planningUntitled', '(Sem título)'));
 
   // Stable reference — prevents handleTabChange in logic hook from getting new ref on every render
   const handleTabIdChange = useCallback((id: string) => setActiveTableId(id), []);

@@ -13,6 +13,125 @@
       "month": "Mês",
       "quarter": "Trimestre",
       "year": "Ano"
+    },
+    "period": {
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "daily": "Diário",
+      "weekly": "Semanal",
+      "monthly": "Mensal",
+      "last_30_days": "Últ. 30 Dias",
+      "last_month": "Mês Passado",
+      "ytd": "Anual (YTD)",
+      "previous_year": "Ano anterior",
+      "current": "Período atual",
+      "previous": "Período anterior",
+      "vs_last_week": "semana passada",
+      "vs_yesterday": "ontem",
+      "vs_previous_30_days": "30d anteriores",
+      "vs_last_year": "ano passado",
+      "vs_last_month": "mês passado"
+    },
+    "kpi_info": {
+      "current_value": "Valor Atual",
+      "previous_period": "Período anterior:",
+      "period_info": "Informações do Período",
+      "current_period": "Período Atual",
+      "comparing_with": "Comparando com",
+      "snapshot_absolute": "Snapshot (Absoluto)",
+      "no_base_period": "(Métrica sem período base)",
+      "type": "Tipo",
+      "snapshot_stock": "Snapshot (Estoque)",
+      "display": "Exibição",
+      "about_indicator": "Sobre este Indicador",
+      "display_type": {
+        "bar": "Gráfico de Colunas",
+        "line": "Gráfico de Linhas",
+        "area": "Gráfico de Área",
+        "donut": "Gráfico Donut",
+        "pie": "Gráfico de Pizza",
+        "gauge": "Velocímetro",
+        "card": "Card Numérico",
+        "alert": "Alerta"
+      },
+      "analysis_kind": {
+        "evolution": "Evolução Temporal",
+        "comparison": "Comparação",
+        "composition": "Composição",
+        "snapshot": "Snapshot (Estoque)"
+      }
+    },
+    "master_detail": {
+      "no_data": "Sem dados suficientes.",
+      "none_found": "Nenhum encontrado",
+      "select_kpi": "Selecione um KPI",
+      "click_indicator": "Clique em um indicador à esquerda.",
+      "view_raw_records": "Visualizar Registros Brutos",
+      "icon": {
+        "gauge": "Velocímetro",
+        "alert": "Alerta",
+        "chart": "Gráfico",
+        "card": "Card"
+      }
+    },
+    "sections": {
+      "revenueKpis": "Receitas & Vendas",
+      "costKpis": "Custos & Despesas",
+      "productCostKpis": "Custos de Produtos",
+      "profitKpis": "Lucratividade Global",
+      "profitByDimension": "Lucratividade por Margem/Dimensão",
+      "cashflowKpis": "Análise de Fluxo de Caixa",
+      "salesProfitByProductOverTime": "Análise de Vendas no Tempo",
+      "temporalAggregation": "Agregações Temporais",
+      "statusDistribution": "Distribuição por Status",
+      "formulaCalculation": "Cálculos de Fórmulas",
+      "aggregatePipeline": "Pipelines Agregados Customizados",
+      "default": "Outros Indicadores"
+    },
+    "drill_down": {
+      "title": "Registros Brutos (Drill-Down)",
+      "composition": "Composição do KPI",
+      "found": "{{count}} encontrados",
+      "close_panel": "Fechar painel",
+      "loading": "Carregando dados da tabela...",
+      "communication_error": "Erro de Comunicação",
+      "schema_error": "O Schema da tabela não pôde ser carregado.",
+      "page_of": "Página {{page}} de {{total}}",
+      "previous_page": "Página Anterior",
+      "next_page": "Próxima Página"
+    },
+    "period_options": {
+      "today": "Hoje",
+      "this_week": "Esta Semana",
+      "this_month": "Este Mês",
+      "last_30_days": "Últ. 30 Dias",
+      "last_month": "Mês Passado",
+      "this_year": "Este Ano (YTD)"
+    },
+    "empty_category": {
+      "no_indicators": "Nenhum indicador disponível nesta categoria.",
+      "change_category": "Altere a categoria ou use a descoberta inteligente."
+    },
+    "no_data": {
+      "default": "Nenhum dado foi retornado para esta análise com os critérios atuais.",
+      "pipeline_filtered": "Nenhum registro encontrado que atenda aos filtros desta análise.",
+      "status_zero": "Não há registros com valores positivos para esta combinação de status e valores.",
+      "temporal_zero": "Nenhum valor foi encontrado dentro do período e critérios configurados.",
+      "formula_zero": "A fórmula foi aplicada, mas o resultado agregado ficou zerado para todos os registros.",
+      "kpi_insufficient": "Não há dados suficientes para calcular os KPIs. Verifique se existem registros válidos na tabela.",
+      "dimension_no_revenue": "Não há receita no período atual para calcular lucro/custo por dimensão.",
+      "detail_filter": "• {{field}} {{op}} {{value}}",
+      "detail_status_field": "• Campo de status analisado: \"{{field}}\"",
+      "detail_excluded": "• Status excluídos: {{list}}",
+      "detail_value_field": "• Campo de valor: \"{{field}}\"",
+      "detail_date_field": "• Campo de data: \"{{field}}\"",
+      "detail_formula": "• Fórmula: {{formula}}",
+      "detail_mapped": "• Variáveis mapeadas: {{vars}}",
+      "detail_group_period": "• Agrupamento: período",
+      "detail_group_status": "• Agrupamento: status",
+      "detail_dimension": "• Dimensão: {{dimension}}",
+      "origin": "Origem:",
+      "action_hint": "Crie registros que atendam a esses critérios para visualizar o gráfico."
     }
   },
   "tabs": {

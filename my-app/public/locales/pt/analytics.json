@@ -1,4 +1,11 @@
 {
+    "widget": {
+        "configure_suffix": "Configuração",
+        "choose_indicator": "Escolha o indicador exato para exibir no widget:",
+        "loading_indicators": "Buscando indicadores...",
+        "loading_presets": "Carregando métricas disponíveis...",
+        "back_to_categories": "Voltar para Categorias"
+    },
     "kpi": {
         "desc": {
             "Receita Bruta": "Receita total de todas as vendas antes de qualquer dedução. Fonte: tabela Vendas, campo totalAmount.",

@@ -118,7 +118,7 @@ export default function QuickSetup() {
           <section key={category}>
             <div className="flex items-center gap-3 mb-6">
               <div className="h-8 w-1 bg-blue-600 rounded-full"></div>
-              <h3 className="text-xl font-bold text-neutral-800 dark:text-neutral-200 uppercase tracking-wider">{category}</h3>
+              <h3 className="text-xl font-bold text-neutral-800 dark:text-neutral-200 uppercase tracking-wider">{t(`onboardingCategory.${category}`, { defaultValue: category })}</h3>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {categoryPresets.map((preset) => (

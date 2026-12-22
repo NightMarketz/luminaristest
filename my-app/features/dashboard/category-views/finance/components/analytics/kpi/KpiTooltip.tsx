@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useTranslation } from 'next-i18next';
 
 export interface KpiTooltipProps {
     kpiName: string;
@@ -79,14 +80,80 @@ const KPI_DESCRIPTIONS: Record<string, string> = {
     'Índice de Solvência': 'Ativos / passivos totais. Saúde financeira de longo prazo.',
 };
 
+// Mesmas chaves (nome do KPI vindo dos dados) com o texto em inglês.
+const KPI_DESCRIPTIONS_EN: Record<string, string> = {
+    'Receita Bruta': 'Total revenue from all sales before any deduction.',
+    'Receita Líquida': 'Revenue after discounts and taxes.',
+    'Crescimento da Receita (%)': 'Percentage change in revenue compared to the previous period.',
+    'Receita Total Anual': 'Revenue accumulated over the configured time window.',
+    'Receita Operacional': 'Revenue from the business main operations.',
+    'Receita Não Operacional': 'Revenue from non-essential activities.',
+    'Receita Média Mensal': 'Average monthly revenue over the time window.',
+    'Receita Média por Dia Útil': 'Average revenue per business day in the current period.',
+    'Receita por Hora Operacional': 'Revenue divided by operating hours (8h per business day).',
+    'Receita por Cliente': 'Average revenue per unique customer in the period.',
+    'Receita Máxima por Cliente': 'Highest total revenue from a single customer.',
+    'Receita por Categoria': 'Average revenue per product/service category.',
+    'Dependência de Receita de Fonte Única (%)': 'Percentage of revenue from the largest source. High values indicate risk.',
+    'Receita Nova (%)': 'Percentage of revenue from new customers.',
+    'Receita Recorrente (%)': 'Percentage of revenue from loyal customers.',
+    'Receita Sazonal (Índice)': 'Period revenue vs. average. Values above 100 = above average.',
+    'Receita Incremental por Campanha': 'Extra revenue attributed to marketing campaigns.',
+    'Custo Fixo Total': 'Total fixed costs (rent, salaries) in the period.',
+    'Custo Fixo Médio Mensal': 'Average monthly fixed costs.',
+    'Participação dos Custos Fixos (%)': 'Fixed costs as a percentage of total costs.',
+    'Custo Variável Total': 'Total costs that change with production/sales.',
+    'Custo Variável Médio por Atendimento': 'Average variable cost per service.',
+    'Participação dos Custos Variáveis (%)': 'Variable costs as a percentage of total.',
+    'Despesas Operacionais Totais': 'Sum of administrative and variable expenses.',
+    'Despesas Administrativas (%)': 'Administrative costs as a percentage of total.',
+    'Despesas de Manutenção': 'Total expenses for maintenance and repairs.',
+    'Despesas Não Recorrentes': 'One-time expenses that should not repeat.',
+    'Impostos Totais Pagos': 'Total taxes paid in the period.',
+    'Custo Total': 'Sum of all costs and expenses.',
+    'Custo por Dia Útil': 'Average cost per business day in the current month.',
+    'Custo Não Planejado (%)': 'Unplanned expenses as a percentage of total.',
+    'Lucro Bruto': 'Revenue minus variable costs. Shows production efficiency.',
+    'Lucro Operacional': 'Gross profit minus fixed costs.',
+    'Lucro Líquido': 'Final profit after all expenses and taxes.',
+    'Lucro por Cliente': 'Net profit divided by the number of customers.',
+    'Lucro por Funcionário': 'Net profit divided by the number of employees.',
+    'Lucro por Hora Trabalhada': 'Net profit divided by total hours worked.',
+    'Margem Bruta (%)': 'Gross profit as a percentage of revenue.',
+    'Margem Operacional (%)': 'Operating profit as a percentage of revenue.',
+    'Margem Líquida (%)': 'Net profit as a percentage of revenue.',
+    'Margem de Contribuição (%)': 'Revenue minus variable costs, as a percentage.',
+    'Rentabilidade Geral (%)': 'Return on equity.',
+    'Crescimento do Lucro (%)': 'Percentage change in profit vs. the previous period.',
+    'Produtividade do Lucro': 'Net profit per hour worked.',
+    'Eficiência do Lucro (Lucro/Custo)': 'Profit divided by costs. >1 = profitable.',
+    'Índice de Qualidade do Lucro': 'Recurring profit as a percentage of total.',
+    'Resultado Financeiro Final': 'Financial result after all adjustments.',
+    'Lucro Ajustado': 'Net profit minus non-recurring items.',
+    'Lucro Acumulado': 'Profit accumulated over time.',
+    'Fluxo de Caixa Operacional': 'Cash from operations (received - paid).',
+    'Fluxo de Caixa Livre': 'Operating cash flow minus investments.',
+    'Saldo de Caixa': 'Current cash balance.',
+    'Contas a Receber Total': 'Total receivables pending from customers.',
+    'Contas a Receber Vencidas': 'Overdue receivables. Requires collection action.',
+    'Prazo Médio de Recebimento (dias)': 'Average days to receive payment.',
+    'Contas a Pagar Total': 'Total payables to suppliers.',
+    'Contas a Pagar Vencidas': 'Payables past their due date.',
+    'Prazo Médio de Pagamento (dias)': 'Average days to pay suppliers.',
+    'Índice de Liquidez Corrente': 'Current assets / current liabilities. >1 = can pay debts.',
+    'Índice de Solvência': 'Total assets / total liabilities. Long-term financial health.',
+};
+
 /**
  * KpiTooltip - Shows KPI description on click
  * Appears below the KPI card and closes when mouse leaves
  */
 export default function KpiTooltip({ kpiName, isVisible }: KpiTooltipProps) {
+    const { i18n } = useTranslation('finance_view');
     if (!isVisible) return null;
 
-    const description = KPI_DESCRIPTIONS[kpiName];
+    const table = (i18n?.language || 'pt-BR').startsWith('en') ? KPI_DESCRIPTIONS_EN : KPI_DESCRIPTIONS;
+    const description = table[kpiName];
 
     // If no description found, don't render
     if (!description) {

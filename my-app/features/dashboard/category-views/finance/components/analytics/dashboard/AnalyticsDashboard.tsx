@@ -32,7 +32,7 @@ interface AnalyticsDashboardProps {
 /**
  * Format value for display
  */
-function formatValue(value: number, currency?: string): string {
+function formatValue(value: number, currency?: string, locale: string = 'pt-BR'): string {
     const absValue = Math.abs(value);
 
     if (absValue >= 1000000) {
@@ -45,20 +45,20 @@ function formatValue(value: number, currency?: string): string {
     }
 
     if (currency === 'BRL') {
-        return new Intl.NumberFormat('pt-BR', {
+        return new Intl.NumberFormat(locale, {
             style: 'currency',
             currency: 'BRL',
             minimumFractionDigits: 0,
             maximumFractionDigits: 0
         }).format(value);
     }
-    return new Intl.NumberFormat('pt-BR').format(value);
+    return new Intl.NumberFormat(locale).format(value);
 }
 
 /**
  * Extract card data from a KPI
  */
-function getCardData(kpi: ChartPreset, chartData: ChartData): KpiCardData {
+function getCardData(kpi: ChartPreset, chartData: ChartData, locale: string = 'pt-BR'): KpiCardData {
     const data = chartData?.data || [];
     const currency = kpi.options?.currency as string | undefined;
     if (data.length === 0) {
@@ -78,12 +78,12 @@ function getCardData(kpi: ChartPreset, chartData: ChartData): KpiCardData {
 
     return {
         title: kpi.title,
-        value: formatValue(current, currency),
+        value: formatValue(current, currency, locale),
         change: `${sign}${normalizedChange}%`,
         trend: changePercent > 0 ? 'up' as const : changePercent < 0 ? 'down' as const : 'flat' as const,
         details: data.slice(-3).map(d => ({
             label: d.name || d.label || '',
-            value: formatValue(d.value, currency),
+            value: formatValue(d.value, currency, locale),
         })),
         isCurrency: currency === 'BRL',
         sparklineData: lastPoint?.fullRecords?.records?.map((r: { data?: { value?: number } }) => r.data?.value ?? 0),
@@ -95,7 +95,8 @@ function getCardData(kpi: ChartPreset, chartData: ChartData): KpiCardData {
  * AnalyticsDashboard - Dynamic dashboard showing all KPIs grouped by category
  */
 export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashboardProps) {
-    const { t } = useTranslation(['common', 'finance_view', 'analytics']);
+    const { t, i18n } = useTranslation(['common', 'finance_view', 'analytics']);
+    const locale = i18n?.language || 'pt-BR';
     const { presetGroups, chartData, loading, errors, discoverKPIs, datePreset, setDatePreset } = useAnalyticsData({
         presetKey,
     });
@@ -158,12 +159,12 @@ export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashb
                             onChange={(e) => setDatePreset(e.target.value as DatePreset)}
                             className="px-4 py-2 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm transition-all"
                         >
-                            <option value="today">Hoje</option>
-                            <option value="thisWeek">Esta Semana</option>
-                            <option value="thisMonth">Este Mês</option>
-                            <option value="last30Days">Últ. 30 Dias</option>
-                            <option value="lastMonth">Mês Passado</option>
-                            <option value="thisYear">Este Ano (YTD)</option>
+                            <option value="today">{t('finance_view:analytics.period_options.today', 'Hoje')}</option>
+                            <option value="thisWeek">{t('finance_view:analytics.period_options.this_week', 'Esta Semana')}</option>
+                            <option value="thisMonth">{t('finance_view:analytics.period_options.this_month', 'Este Mês')}</option>
+                            <option value="last30Days">{t('finance_view:analytics.period_options.last_30_days', 'Últ. 30 Dias')}</option>
+                            <option value="lastMonth">{t('finance_view:analytics.period_options.last_month', 'Mês Passado')}</option>
+                            <option value="thisYear">{t('finance_view:analytics.period_options.this_year', 'Este Ano (YTD)')}</option>
                         </select>
                     </div>
                 </div>
@@ -232,8 +233,8 @@ export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashb
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                     </div>
-                    <p className="text-gray-500 dark:text-gray-400 font-medium">Nenhum indicador disponível nesta categoria.</p>
-                    <p className="text-xs text-gray-400 mt-1">Altere a categoria ou use a descoberta inteligente.</p>
+                    <p className="text-gray-500 dark:text-gray-400 font-medium">{t('finance_view:analytics.empty_category.no_indicators', 'Nenhum indicador disponível nesta categoria.')}</p>
+                    <p className="text-xs text-gray-400 mt-1">{t('finance_view:analytics.empty_category.change_category', 'Altere a categoria ou use a descoberta inteligente.')}</p>
                 </div>
             )}
 
@@ -279,7 +280,7 @@ export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashb
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                                 {cardKpis.map(kpi => {
                                     const data = chartData[kpi.key];
-                                    const cardProps = data ? getCardData(kpi, data) : null;
+                                    const cardProps = data ? getCardData(kpi, data, locale) : null;
                                     const displayTitle = t(`analytics:kpi.titles.${kpi.title}`, kpi.title);
                                     if (cardProps) cardProps.title = displayTitle || cardProps.title;
 

@@ -62,7 +62,7 @@ export default function AnalyticsWidget({ id, onClose, initialConfig, onConfigCh
         if (!chartPreset) return t('dashboard.widgets.kpi.newMetric', 'Nova Métrica') as string;
         const defaultTitle = t(`analytics:kpi.titles.${chartPreset.title}`, chartPreset.title) as string;
         if (isKpiGrid && targetKpi) return targetKpi.name;
-        if (isKpiGrid && needsKpiSelection) return `${defaultTitle} - Configuração`;
+        if (isKpiGrid && needsKpiSelection) return `${defaultTitle} - ${t('analytics:widget.configure_suffix', 'Configuração')}`;
         return defaultTitle;
     }, [t, chartPreset, isKpiGrid, targetKpi, needsKpiSelection]);
 
@@ -123,11 +123,11 @@ export default function AnalyticsWidget({ id, onClose, initialConfig, onConfigCh
                             // STEP 2: KPI SELECTION
                             <>
                                 <label className="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
-                                    Escolha o indicador exato para exibir no widget:
+                                    {t('analytics:widget.choose_indicator', 'Escolha o indicador exato para exibir no widget:')}
                                 </label>
                                 {loadingData ? (
                                     <div className="flex-grow flex items-center justify-center">
-                                        <p className="text-gray-500 animate-pulse text-sm">Buscando indicadores...</p>
+                                        <p className="text-gray-500 animate-pulse text-sm">{t('analytics:widget.loading_indicators', 'Buscando indicadores...')}</p>
                                     </div>
                                 ) : (
                                     <div className="flex-grow overflow-y-auto custom-scrollbar mt-2 pr-2 pb-4">
@@ -159,7 +159,7 @@ export default function AnalyticsWidget({ id, onClose, initialConfig, onConfigCh
                                                 className="text-xs text-blue-500 hover:underline flex items-center gap-1"
                                                 onClick={() => setConfig({ ...config, chartKey: null, kpiName: null })}
                                             >
-                                                &larr; Voltar para Categorias
+                                                &larr; {t('analytics:widget.back_to_categories', 'Voltar para Categorias')}
                                             </button>
                                         </div>
                                     </div>
@@ -173,7 +173,7 @@ export default function AnalyticsWidget({ id, onClose, initialConfig, onConfigCh
                                 </label>
                                 {loadingPresets ? (
                                     <div className="flex-grow flex items-center justify-center">
-                                        <p className="text-gray-500 animate-pulse text-sm">Carregando métricas disponíveis...</p>
+                                        <p className="text-gray-500 animate-pulse text-sm">{t('analytics:widget.loading_presets', 'Carregando métricas disponíveis...')}</p>
                                     </div>
                                 ) : (
                                     <div className="flex-grow overflow-y-auto custom-scrollbar mt-2 pr-2 pb-4">

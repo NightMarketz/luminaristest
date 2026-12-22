@@ -22,12 +22,13 @@ function TrendIndicator({ trend }: { trend: 'up' | 'down' | 'flat' | null }) {
 }
 
 export default function GoldKpiWidgetView({ kpi, chartPreset }: GoldKpiWidgetViewProps) {
-    const { t } = useTranslation(['analytics']);
+    const { t, i18n } = useTranslation(['analytics']);
+    const locale = i18n?.language || 'pt-BR';
     const format = (chartPreset.options?.metricFormats?.[kpi.name] || 'number') as MetricFormat;
     const displayMode = (chartPreset.options?.metricDisplay?.[kpi.name] || 'card') as MetricDisplayMode;
     const currency = chartPreset.options?.currency;
 
-    const displayValue = formatKpiValue(kpi.value, format, currency);
+    const displayValue = formatKpiValue(kpi.value, format, currency, undefined, locale);
     const { trend, colorClass } = getKpiVisualMeta(kpi.name, kpi.value, format, displayMode);
 
     // Calc delta percent

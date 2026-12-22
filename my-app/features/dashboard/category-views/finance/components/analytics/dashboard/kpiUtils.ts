@@ -67,9 +67,21 @@ export function getTrend(current: number, previous?: number, higherIsBetter = tr
 // =============================================================================
 
 /**
+ * Tradutor de rótulos de período. Recebe a chave e o texto padrão (pt-BR).
+ * Sem tradutor, devolve o texto padrão, então chamadas antigas continuam iguais.
+ */
+export type PeriodTranslator = (key: string, defaultValue: string) => string;
+
+const defaultPeriodT: PeriodTranslator = (_key, defaultValue) => defaultValue;
+
+/**
  * Get human-readable period info based on datePreset
  */
-export function getReadablePeriodInfo(datePreset: string, locale = 'pt-BR'): { current: string; previous: string; label: string } {
+export function getReadablePeriodInfo(
+    datePreset: string,
+    locale = 'pt-BR',
+    t: PeriodTranslator = defaultPeriodT,
+): { current: string; previous: string; label: string } {
     const now = new Date();
     const fmt = (d: Date) => d.toLocaleDateString(locale, { day: '2-digit', month: 'short' });
     const fmtMonth = (d: Date) => d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
@@ -77,49 +89,77 @@ export function getReadablePeriodInfo(datePreset: string, locale = 'pt-BR'): { c
     switch (datePreset) {
         case 'today': {
             const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
-            return { current: `Hoje (${fmt(now)})`, previous: `Ontem (${fmt(yesterday)})`, label: 'Diário' };
+            return {
+                current: `${t('analytics.period.today', 'Hoje')} (${fmt(now)})`,
+                previous: `${t('analytics.period.yesterday', 'Ontem')} (${fmt(yesterday)})`,
+                label: t('analytics.period.daily', 'Diário'),
+            };
         }
         case 'thisWeek': {
             const weekStart = new Date(now); weekStart.setDate(now.getDate() - now.getDay());
             const prevWeekStart = new Date(weekStart); prevWeekStart.setDate(weekStart.getDate() - 7);
             const prevWeekEnd = new Date(weekStart); prevWeekEnd.setDate(weekStart.getDate() - 1);
-            return { current: `${fmt(weekStart)} – ${fmt(now)}`, previous: `${fmt(prevWeekStart)} – ${fmt(prevWeekEnd)}`, label: 'Semanal' };
+            return {
+                current: `${fmt(weekStart)} – ${fmt(now)}`,
+                previous: `${fmt(prevWeekStart)} – ${fmt(prevWeekEnd)}`,
+                label: t('analytics.period.weekly', 'Semanal'),
+            };
         }
         case 'thisMonth': {
             const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
             const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
             const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-            return { current: `${fmt(monthStart)} – ${fmt(now)}`, previous: `${fmt(prevMonthStart)} – ${fmt(prevMonthEnd)}`, label: 'Mensal' };
+            return {
+                current: `${fmt(monthStart)} – ${fmt(now)}`,
+                previous: `${fmt(prevMonthStart)} – ${fmt(prevMonthEnd)}`,
+                label: t('analytics.period.monthly', 'Mensal'),
+            };
         }
         case 'last30Days': {
             const start30 = new Date(now); start30.setDate(now.getDate() - 30);
             const prev60 = new Date(now); prev60.setDate(now.getDate() - 60);
             const prev31 = new Date(now); prev31.setDate(now.getDate() - 31);
-            return { current: `${fmt(start30)} – ${fmt(now)}`, previous: `${fmt(prev60)} – ${fmt(prev31)}`, label: 'Últ. 30 Dias' };
+            return {
+                current: `${fmt(start30)} – ${fmt(now)}`,
+                previous: `${fmt(prev60)} – ${fmt(prev31)}`,
+                label: t('analytics.period.last_30_days', 'Últ. 30 Dias'),
+            };
         }
         case 'lastMonth': {
             const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
             const prevPrevStart = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-            return { current: fmtMonth(lastMonthStart), previous: fmtMonth(prevPrevStart), label: 'Mês Passado' };
+            return {
+                current: fmtMonth(lastMonthStart),
+                previous: fmtMonth(prevPrevStart),
+                label: t('analytics.period.last_month', 'Mês Passado'),
+            };
         }
         case 'thisYear': {
             const yearStart = new Date(now.getFullYear(), 0, 1);
-            return { current: `${fmt(yearStart)} – ${fmt(now)}`, previous: `Ano anterior (${now.getFullYear() - 1})`, label: 'Anual (YTD)' };
+            return {
+                current: `${fmt(yearStart)} – ${fmt(now)}`,
+                previous: `${t('analytics.period.previous_year', 'Ano anterior')} (${now.getFullYear() - 1})`,
+                label: t('analytics.period.ytd', 'Anual (YTD)'),
+            };
         }
         default:
-            return { current: 'Período atual', previous: 'Período anterior', label: datePreset };
+            return {
+                current: t('analytics.period.current', 'Período atual'),
+                previous: t('analytics.period.previous', 'Período anterior'),
+                label: datePreset,
+            };
     }
 }
 
 /**
  * Get a label for the previous period based on the datePreset
  */
-export function getPreviousPeriodLabel(datePreset: string): string {
+export function getPreviousPeriodLabel(datePreset: string, t: PeriodTranslator = defaultPeriodT): string {
     switch (datePreset) {
-        case 'thisWeek': return 'semana passada';
-        case 'today': return 'ontem';
-        case 'last30Days': return '30d anteriores';
-        case 'thisYear': return 'ano passado';
-        default: return 'mês passado';
+        case 'thisWeek': return t('analytics.period.vs_last_week', 'semana passada');
+        case 'today': return t('analytics.period.vs_yesterday', 'ontem');
+        case 'last30Days': return t('analytics.period.vs_previous_30_days', '30d anteriores');
+        case 'thisYear': return t('analytics.period.vs_last_year', 'ano passado');
+        default: return t('analytics.period.vs_last_month', 'mês passado');
     }
 }

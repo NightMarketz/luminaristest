@@ -13,6 +13,125 @@
       "month": "Month",
       "quarter": "Quarter",
       "year": "Year"
+    },
+    "period": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "last_30_days": "Last 30 days",
+      "last_month": "Last month",
+      "ytd": "Year to date (YTD)",
+      "previous_year": "Previous year",
+      "current": "Current period",
+      "previous": "Previous period",
+      "vs_last_week": "last week",
+      "vs_yesterday": "yesterday",
+      "vs_previous_30_days": "previous 30 days",
+      "vs_last_year": "last year",
+      "vs_last_month": "last month"
+    },
+    "kpi_info": {
+      "current_value": "Current value",
+      "previous_period": "Previous period:",
+      "period_info": "Period information",
+      "current_period": "Current period",
+      "comparing_with": "Comparing with",
+      "snapshot_absolute": "Snapshot (absolute)",
+      "no_base_period": "(Metric without a base period)",
+      "type": "Type",
+      "snapshot_stock": "Snapshot (stock)",
+      "display": "Display",
+      "about_indicator": "About this indicator",
+      "display_type": {
+        "bar": "Column chart",
+        "line": "Line chart",
+        "area": "Area chart",
+        "donut": "Donut chart",
+        "pie": "Pie chart",
+        "gauge": "Gauge",
+        "card": "Number card",
+        "alert": "Alert"
+      },
+      "analysis_kind": {
+        "evolution": "Evolution over time",
+        "comparison": "Comparison",
+        "composition": "Composition",
+        "snapshot": "Snapshot (stock)"
+      }
+    },
+    "master_detail": {
+      "no_data": "Not enough data.",
+      "none_found": "None found",
+      "select_kpi": "Select a KPI",
+      "click_indicator": "Click an indicator on the left.",
+      "view_raw_records": "View raw records",
+      "icon": {
+        "gauge": "Gauge",
+        "alert": "Alert",
+        "chart": "Chart",
+        "card": "Card"
+      }
+    },
+    "sections": {
+      "revenueKpis": "Revenue & Sales",
+      "costKpis": "Costs & Expenses",
+      "productCostKpis": "Product Costs",
+      "profitKpis": "Global Profitability",
+      "profitByDimension": "Profitability by Margin/Dimension",
+      "cashflowKpis": "Cash Flow Analysis",
+      "salesProfitByProductOverTime": "Sales Over Time Analysis",
+      "temporalAggregation": "Time Aggregations",
+      "statusDistribution": "Status Distribution",
+      "formulaCalculation": "Formula Calculations",
+      "aggregatePipeline": "Custom Aggregated Pipelines",
+      "default": "Other Indicators"
+    },
+    "drill_down": {
+      "title": "Raw Records (Drill-Down)",
+      "composition": "KPI breakdown",
+      "found": "{{count}} found",
+      "close_panel": "Close panel",
+      "loading": "Loading table data...",
+      "communication_error": "Communication error",
+      "schema_error": "The table schema could not be loaded.",
+      "page_of": "Page {{page}} of {{total}}",
+      "previous_page": "Previous page",
+      "next_page": "Next page"
+    },
+    "period_options": {
+      "today": "Today",
+      "this_week": "This Week",
+      "this_month": "This Month",
+      "last_30_days": "Last 30 Days",
+      "last_month": "Last Month",
+      "this_year": "This Year (YTD)"
+    },
+    "empty_category": {
+      "no_indicators": "No indicators available in this category.",
+      "change_category": "Change the category or use smart discovery."
+    },
+    "no_data": {
+      "default": "No data was returned for this analysis with the current criteria.",
+      "pipeline_filtered": "No records found that match this analysis's filters.",
+      "status_zero": "There are no records with positive values for this combination of status and values.",
+      "temporal_zero": "No values were found within the configured period and criteria.",
+      "formula_zero": "The formula was applied, but the aggregated result is zero for all records.",
+      "kpi_insufficient": "There is not enough data to calculate the KPIs. Check that valid records exist in the table.",
+      "dimension_no_revenue": "There is no revenue in the current period to calculate profit/cost by dimension.",
+      "detail_filter": "• {{field}} {{op}} {{value}}",
+      "detail_status_field": "• Status field analyzed: \"{{field}}\"",
+      "detail_excluded": "• Excluded statuses: {{list}}",
+      "detail_value_field": "• Value field: \"{{field}}\"",
+      "detail_date_field": "• Date field: \"{{field}}\"",
+      "detail_formula": "• Formula: {{formula}}",
+      "detail_mapped": "• Mapped variables: {{vars}}",
+      "detail_group_period": "• Grouping: period",
+      "detail_group_status": "• Grouping: status",
+      "detail_dimension": "• Dimension: {{dimension}}",
+      "origin": "Source:",
+      "action_hint": "Create records that match these criteria to display the chart."
     }
   },
   "tabs": {
