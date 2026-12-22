@@ -13,6 +13,7 @@ import { useConfirmModal } from '@/components/ui/feedback/useConfirmModal';
 import { useTranslation } from 'next-i18next';
 import { useFilterPersistence } from '../../shared/hooks/useFilterPersistence';
 import { saleLinesSubtotal } from '../utils/packageSale';
+import { sumSaleTotals } from '../hooks/analytics/useSalesAnalytics';
 
 
 interface SalesViewProps {
@@ -73,6 +74,9 @@ export function SalesView({
         paginatedSales,
         itemsPerPage,
     } = useSalesLogic(salesList, salesTable?.schema);
+
+    // O "Total Pago" acompanha o que está filtrado (todas as páginas), não o histórico inteiro.
+    const filteredPaidTotal = useMemo(() => sumSaleTotals(filteredSales).paidTotal, [filteredSales]);
 
     // 3. Filter Persistence — FinanceView pode sobrescrever via isFilterOpenOverride
     const { isOpen: localFilterOpen } = useFilterPersistence('finance-sales', false);
@@ -154,7 +158,7 @@ export function SalesView({
                     setPeriodFilter={setPeriodFilter}
                     periodLabels={periodLabels}
                     totalRecords={filteredSales.length}
-                    totalAmount={analytics.paidTotal}
+                    totalAmount={filteredPaidTotal}
                 />
             )}
 
