@@ -479,7 +479,7 @@ export const SetClosingCheckSchema = z.object({
 
 | Id | Pergunta | Opções | Recomendação | Fonte |
 |---|---|---|---|---|
-| **F-FA-14** | A revisão anual assinada (C11) deve **impedir** o fechamento definitivo de dezembro? | (a) **Só avisa.** Custo: dezembro pode ser fechado sem a revisão; o aviso fica na rodada e na trilha. (b) **Impede.** Custo: se a revisão só puder ser aberta depois de gerar a ECD e a ECF, e essas só saírem com o ano fechado, dezembro só fecha com "fechar mesmo assim" todo ano. (c) Não entra no checklist. Custo: o contador perde o lembrete | **(a)** | A revisão é aberta sobre os jobs de ECD/ECF (`dtos/AccountingReviewDto.ts:25`; `schema.prisma` `@@unique([ecdJobId, ecfJobId])`). Se a geração exige ano fechado **não foi verificado** (insumo ausente 1). PRE-ADR §3 lista o item, sem dizer se recusa |
+| **F-FA-14** | A revisão anual assinada (C11) deve **impedir** o fechamento definitivo de dezembro? | (a) **Só avisa.** Custo: dezembro pode ser fechado sem a revisão; o aviso fica na rodada e na trilha. (b) **Impede.** Custo: a revisão é aberta sobre a ECD e a ECF, que saem com dezembro ainda aberto (a geração não olha o status do período). Dezembro ficaria aberto a lançamento até o contador assinar, ou fecharia com "fechar mesmo assim". (c) Não entra no checklist. Custo: o contador perde o lembrete | **(a)** | A revisão é aberta sobre os jobs de ECD/ECF (`dtos/AccountingReviewDto.ts:25`; `schema.prisma` `@@unique([ecdJobId, ecfJobId])`). A geração não exige mês fechado (`SpedGenerationService.ts:86`, "no period gate"; os registros de encerramento dependem do lançamento de encerramento, `:491-496`). PRE-ADR §3 lista o item, sem dizer se recusa |
 
 Enquanto F-FA-14 não é respondido, o item entra como **aviso**: é o estado de hoje (nada recusa). Trocar para (b) é
 uma linha no registro. A skill `consulta-odoo` não se aplica: a pergunta é de rito contábil brasileiro (revisão do
@@ -523,7 +523,7 @@ profissional sobre ECD/ECF), que a skill declara fora do alcance dela.
 
 **Insumos ausentes**
 
-1. Se a geração da ECD/ECF exige o exercício fechado. Decide o custo real da opção (b) do F-FA-14. Não lido.
+1. ~~Se a geração da ECD/ECF exige o exercício fechado.~~ Resolvido por leitura: não exige (ver F-FA-14).
 2. Se `findActiveDepreciable(scope, fim do mês)` devolve um bem que estava ativo naquele mês e foi baixado depois. A
    leitura do comentário (`IFixedAssetRepository.ts:84-87`) sugere que não. Grau: inferido. Efeito: o check pode deixar
    de cobrar a quota de um bem já baixado; a baixa já lança a quota pendente (`DepreciationService.ts:187`).
