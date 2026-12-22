@@ -9,7 +9,8 @@ import {
 } from '../../../lib/services/partners.service';
 import { percentToBp } from '../../../lib/services/fixedAssets.service';
 import { Modal } from '../../../components/ui/Modal';
-import { CNPJ_REGEX, CPF_REGEX, stripCnpjMask } from '../../../lib/cnpj';
+import { stripCnpjMask } from '../../../lib/cnpj';
+import { CNPJ_REGEX, CPF_REGEX } from '../../../types/contracts/lib/cnpj.gen';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { formatBp } from '../lib/simplesGrid';
