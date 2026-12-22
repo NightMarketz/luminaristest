@@ -5,7 +5,7 @@ dominio: "plataforma"
 titulo: "Indicadores personalizáveis: um cadastro só (no cadastro neutro de relatórios), catálogo fechado de fontes, conjunto pronto por kit de setor, lido pelo cartão do painel, pelo alerta e pelo relatório agendado"
 estado: "planned"
 estado_detalhe: "22/12: nó aberto com o BRIEF `BE-INCR-INDICADORES-CUSTOM` (9 PRs, 46 critérios). Sem `executa`, sem código. Forks respondidos em 22/12: F-IC-1 (a), escolha da coordenação (o B1 do cadastro neutro sai por este nó, no IC-PR-2); F-IC-2 (a), dono: indicador combina módulos, com travas de unidade, período e permissão. IC-PR-0 e IC-PR-1 soltam o alerta"
-depende_de: ["[[RB-CONTABIL]]", "[[KIT-SETOR]]", "[[D-2026-12-22-GERENCIAL-FORKS]]"]
+depende_de: ["[[KIT-SETOR]]", "[[D-2026-12-22-GERENCIAL-FORKS]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, 12º questionário (1º bloco), F-AA-2: \"indicadores devem ser 100% custom, com preset de indicadores padrões para cada negócio\"; mais \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731). F-IC-2, dono, chat, 2026-12-22: \"Pode misturar\". Cobre esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
@@ -19,7 +19,8 @@ perfil_evidencia: "BRIEF: IC-PR-0 a 5 e 8 leem dado contábil, trazem migration 
 
 **Estado:** `planned` — 22/12: BRIEF escrito (9 PRs, 46 critérios). Sem `executa`, sem código. Forks respondidos.  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
-**Depende de:** [[RB-CONTABIL]] (cadastro neutro, F-GE-3 (a)), [[KIT-SETOR]] (conjunto por setor).  
+**Depende de:** [[KIT-SETOR]] (conjunto por setor). O cadastro neutro (F-GE-3 (a)) nasce aqui, no IC-PR-2; o [[RB-CONTABIL]] vem
+depois e o consome (F-IC-1).  
 **Desbloqueia:** o alerta de indicador do nó `ALERTAS-ASSINATURAS` (branch `dev/brief-alertas`, AA-PR-6 a 8).  
 **PRs:** —
 
