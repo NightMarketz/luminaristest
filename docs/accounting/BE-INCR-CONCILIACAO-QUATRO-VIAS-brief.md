@@ -4,6 +4,7 @@
 > base do imposto. Há três cruzamentos soltos (`TieOutDiagnosticService.ts:143`, `ReceitaFiscalService.ts:227`,
 > `NfeSaleReconciliationService.ts:93`; verificado). **Risco:** a ponte pode explicar demais e esconder erro, ou explicar
 > de menos e virar ruído. Três leituras da via 4 são inferidas e viram teste antes de ligar o check (item QV-13).
+> São 7 PRs e 29 itens.
 
 - **Nó:** [`CONCILIACAO-QUATRO-VIAS`](../plano/nos/CONCILIACAO-QUATRO-VIAS.md) · **Desenho:**
   [`PRE-ADR-PROVA-CONTINGENCIA`](../adr/PRE-ADR-PROVA-CONTINGENCIA.md) (Accepted 22/12/2026), §1.3, §2, §5, §6.1, §7 a §10.
@@ -23,13 +24,13 @@ POR QUÊ:        1) hoje cada número é conferido sozinho e ninguém junta os q
                 3) o fechamento do mês já reserva um item para esta conferência;
                 4) Odoo e ERPNext não conferem nota nem base de imposto: é diferencial da régua (linha 26).
 VALE PARA:      entra a conferência por unidade e mês, as diferenças esperadas com explicação, as pendências com texto,
-                a justificativa escrita, o item do fechamento e a tela.
+                a justificativa escrita, a chave de quais notas a unidade emite aqui, o item do fechamento e a tela.
                 Fica de fora: somar unidades, conferir maquininha e extrato, corrigir lançamento ou nota.
 COMO FICA:      antes:  Períodos → Fechar definitivo.
                 depois: Períodos → Conferir quatro vias → quatro totais, o que explica a diferença e o que falta
                         resolver → resolver ou justificar → o item "Quatro vias" do fechamento fica verde ou amarelo.
 RISCO:          a conferência só lê. Não lança, não cancela nota, não muda imposto.
-DECISÃO SUA:    nenhuma agora. Um ponto novo (F-QV-1) vai à coordenadora com recomendação.
+DECISÃO SUA:    nenhuma. O ponto novo (F-QV-1) foi decidido pela sessão, por delegação sua (§6).
 ```
 
 ## 0. Contexto fixo
@@ -38,7 +39,6 @@ DECISÃO SUA:    nenhuma agora. Um ponto novo (F-QV-1) vai à coordenadora com r
 |---|---|
 | Item a planejar | Nó `CONCILIACAO-QUATRO-VIAS`, etapas Q-0 a Q-3 do PRE-ADR §6.1 |
 | Autorização | Dono, chat, 22/12/2026: *"Plano agora, código depois (Recomendado)"* e *"Passar o Odoo na régua inteira"* (`D-2026-12-22-LIDER-DE-MERCADO`). Forks: F-PC-5 (a) *"Só se emite pelo Luminaris (Recomendado)"* e F-PC-6 (a), item 5 de *"Aceitar as 7 (Recomendado)"*: *"Cada conferência do mês fica gravada com data, para servir de prova"*. Cobre documento. **Não cobre código** |
-| Cobre o item? | Sim. A divergência de nome (régua × nó) já foi registrada e adotada no PRE-ADR (`:13-14`) |
 | Insumos | PRE-ADR; o código do §1; `BE-INCR-FECHAMENTO-ASSISTIDO-brief.md` em `origin/dev/brief-fechamento` (registro de checks) |
 | Vizinhos | consome: razão, `FiscalDocument`, subrazão de receita, apuração. É consumido por: check `FOUR_WAY_RECONCILED` do fechamento |
 
@@ -83,15 +83,6 @@ DECISÃO SUA:    nenhuma agora. Um ponto novo (F-QV-1) vai à coordenadora com r
 Uma **rodada** é um retrato de (dono, unidade, mês). Ela lê, calcula, grava duas tabelas e audita. **Não escreve no
 razão, na nota nem na apuração.** O cálculo é uma função pura sobre três leituras e uma porta de país.
 
-```
-leituras (centro)                         porta de país (BR na borda)
- fatos do razão no mês  ─┐                 base da apuração do mês ─┐
- documentos do mês      ─┼─► computeFourWay(entrada) ◄──────────────┤
- subrazão de receita    ─┘        │                emissão esperada ┘
-                                  ▼
-                 quatro totais · ponte · pendências  ──►  FourWayReconciliationRun + FourWayDivergence
-```
-
 ### 2.1 As quatro vias (por unidade e mês; centavos inteiros; tolerância zero)
 
 | Via | Soma | Leitura |
@@ -106,7 +97,6 @@ lançamento de abertura. Motivo: fatos 6 e 7. Efeito: a venda parcelada (título
 via 1, e o código `PARCELADA` deixa de ser necessário.
 
 ### 2.2 Registro de origens (`FOUR_WAY_SOURCE_ROLE`)
-
 `Record<SaleSourceType | OutrasOrigensConhecidas, FourWaySourceRole>`, exaustivo (molde: `POS_FEEDER_SOURCE_TYPE_MAP`).
 
 | Papel | Origens hoje | Efeito |
@@ -118,13 +108,13 @@ via 1, e o código `PARCELADA` deixa de ser necessário.
 | `EXPIRED_PREPAID` | `sale.package.expired` | ponte `PACOTE_VENCIDO` |
 | `TAX_RECLASS` | `ibs_cbs_assessment` | ponte `IBS_CBS_POR_FORA` |
 | `OUTSIDE` | `sale.settled`, `sale.cogs`, `ar.receipt`, `closing` e as demais origens que não tocam receita | fora das vias |
+| `OUTSIDE` (vizinhos, entram no PR de cada um) | `treasury.transfer`, `cash.session.difference`, `netting` (`origin/dev/brief-tesouraria`, `4c26c7d22`); `acquirer.fee`, `acquirer.payout` (`origin/dev/brief-conc-adquirente`, `70258c176`) | fora das vias. Nomes conferidos por busca nos dois BRIEFs |
 | (estorno) | `reversal` | herda o papel do original, com sinal trocado, **na data do estorno** |
 
 Origem fora do registro (kit, fato 7) ou `manual` que toque conta de receita vira pendência `LANCAMENTO_SEM_ORIGEM`.
 Origem fora do registro que não toque receita é ignorada. Fato novo na união `SaleSourceType` sem linha aqui não compila.
 
 ### 2.3 Ponte e pendências
-
 Convenção: para o par A×B, `B = A + Σ linhas(A×B)`. Toda linha é **explicada** ou **pendência**. O que sobra é a
 pendência `DIFERENCA_SEM_EXPLICACAO`. Identidade testada: a soma fecha nos três pares (1×2, 2×3, 2×4).
 
@@ -170,7 +160,6 @@ PRE-ADR escolha 6), `PARCELADA` (§2.1) e `RETENCAO_NA_FONTE` (a retenção é b
 `ACC/services/ReceivableService.ts:20`; com a via 1 pelo lançamento de abertura não gera diferença; inferido).
 
 ### 2.4 Porta de país (`ACC/ports/FourWayCountryPort.ts`; BR em `ACC/paises/br/services/BrFourWayCountry.ts`)
-
 O centro não importa `paises/br` nem `adapters/dfe`. A fábrica injeta.
 
 | Regime do perfil do ano | `taxBase(scope, competencia)` devolve | Grau |
@@ -183,12 +172,17 @@ O centro não importa `paises/br` nem `adapters/dfe`. A fábrica injeta.
 | apuração lida de outra unidade | `OTHER_UNIT`, com a unidade lida | fato 19 |
 | nenhuma confirmada | `NO_ASSESSMENT` | — |
 
-`emissionExpected(scope, kind)` → `{ expected: boolean, reason }`. Regra base (F-QV-1, §6): instância com adaptador
-real (`sefaz`) em `producao` para o tipo **e** a unidade já tem pelo menos um documento de produção daquele tipo, em
-qualquer status e mês. `manual`, `null`, desligado ou homologação: não espera (PRE-ADR `:314-317`).
+`emissionExpected(scope, kind)` → `{ expected, source: 'EXPLICIT' | 'DEFAULT', instanceEnabled }` (F-QV-1 (b), §6):
+
+- `instanceEnabled` = a instância tem adaptador real (`sefaz`) em `producao` para o tipo. `manual`, `null`, desligado ou
+  homologação: falso (PRE-ADR `:314-317`).
+- Com linha em `FiscalEmissionExpectation` para (unidade, tipo): `expected` = o valor gravado, `source = 'EXPLICIT'`.
+- Sem linha: padrão pela evidência. `expected` = a unidade já tem pelo menos um documento de produção daquele tipo, em
+  qualquer status e mês. `source = 'DEFAULT'`.
+- Em qualquer caso, `instanceEnabled = false` força `expected = false`. A chave não liga a emissão: só diz à
+  conferência o que esperar.
 
 ### 2.5 Resultado
-
 `outcome` é **derivado na leitura**, nunca gravado como estado:
 `FAIL` = há pendência sem justificativa · `WARN` = nenhuma aberta e (há justificada, ou algum tipo de nota não foi
 conferido) · `PASS` = o resto. Via 4 `NOT_APPLICABLE` não rebaixa. Mês sem venda: `PASS` com zeros.
@@ -214,7 +208,6 @@ de pacote importa, e só em `VENDA`: aí V3 = 1.210 e entra `PACOTE_NOTA_NA_VEND
 Um item = um commit, com o id no título.
 
 ### PR-0 — Contrato (sem comportamento)
-
 - **QV-1.** Migração só com `CREATE TABLE`: `FourWayReconciliationRun` e `FourWayDivergence` (§5.1).
 - **QV-2.** `ACC/models/accountingResetClassification.ts`: as duas tabelas em `ACCOUNTING_RESET_BLOCKING`, a filha
   antes da mãe (fato 25). O teste-guarda existente passa.
@@ -222,9 +215,10 @@ Um item = um commit, com o id no título.
   pendência, cada um com par, sinal e chave de texto. Dois `Record` exaustivos. `FOUR_WAY_REGISTRY_VERSION = 1`.
 - **QV-4.** `ACC/dtos/FourWayReconciliationDto.ts` (§5.2), todos `.strict()`; snapshot de shape
   (`ACC/dtos/__tests__/__dto-shapes__.json`): inserir só o novo, sem reordenar.
+- **QV-S1.** Tabela `FiscalEmissionExpectation` (§5.1) na mesma migração, classificada `BLOCKING` no reset, e o
+  repositório `FiscalEmissionExpectationRepository` (+ interface): `findByUnit`, `upsert` (devolve o valor anterior).
 
 ### PR-1 — Leitura pura das vias 1, 2 e 3
-
 - **QV-5.** Leitura nova `IJournalEntryRepository.findLedgerFactsInWindow(scope, { from, to }, tx?)`: lançamentos em
   `LEDGER_STATUSES` com data na janela, sem `closing`, cada um com `sourceType`, `sourceId`, `reversedById`, pernas com
   natureza da conta e, quando `reversal`, a origem e a venda do original. Consultas em número fixo: não cresce com a
@@ -238,26 +232,28 @@ Um item = um commit, com o id no título.
   competência, monta a entrada (QV-5, `findForIbsCbs`, `ReceitaFiscalService.tieOut`, porta de contas de receita) e
   chama `computeFourWay`. Via 4 fica `NOT_COMPUTED` neste PR. Sem rota. Fábrica no mesmo commit.
 
-### PR-2 — Via 4, emissão esperada e amarre por data
-
+### PR-2 — Via 4 e emissão esperada
 - **QV-9.** Porta `ACC/ports/FourWayCountryPort.ts` e `BrFourWayCountry.ts` (§2.4): `taxBase` e `emissionExpected`.
   Leituras novas, só de leitura: `ISimplesApuracaoRepository` (a confirmada da unidade e do mês),
   `ITaxAssessmentRepository` (a linha de PIS `CONFIRMED` do período) e `IFiscalDocumentRepository.existsProductionByKind`.
+- **QV-S2.** `emissionExpected` lê a linha do QV-S1 e cai no padrão se não houver (§2.4). Um caso por combinação:
+  sem linha com e sem documento, linha `true`, linha `false`, instância desligada.
 - **QV-10.** `computeFourWay` ganha o par 2×4: `REGIME_CAIXA`, `COTA_PARCEIRO`, `BASE_DIFERENTE`, `SEM_APURACAO`,
   `BASE_OUTRA_UNIDADE`. Um caso por código.
-- **QV-11.** `TieOutDiagnosticService.tieOut(scope, { asOf? })`: com `asOf`, o check `pos_receivable` usa o razão até a
-  data; os outros três continuam na posição de hoje e respondem `asOfSupported: false`. Estorno de lançamento de origem
-  de venda passa a contar como origem de venda. Fecha `L-20261222-140514-317d`; fecha `L-20261222-150454-a1d2` só para a
-  conta do balcão. Sem `asOf` e sem estorno, o resultado de hoje não muda (teste de regressão).
-- **QV-12.** O retrato grava o resíduo do balcão no fim do mês (`posResidualCents`), lido do QV-11. Resíduo ≠ 0 não é
-  pendência: aparece na tela como aviso com link para o amarre.
 - **QV-13.** Três testes de integração que **decidem** as leituras inferidas, com dado real do Prisma: (a) Simples por
   competência com devolução: Σ atividades = via 2; (b) PIS/Cofins com devolução: as duas linhas somadas = via 2;
   (c) contrato de parceria em vigor: base = via 2 − cota. Teste vermelho corrige a tabela do §2.4 no mesmo PR e, se a
   regra mudar de sentido, para e sobe à coordenadora.
 
-### PR-3 — Rodar, justificar, rotas, trilha, check do fechamento
-
+### PR-3 — Amarre do balcão por data
+- **QV-11.** Leitura nova no `IPostingRepository` (totais por conta contando o estorno pela origem do original) e
+  `TieOutDiagnosticService.tieOut(scope, { asOf? })`: com `asOf`, o check `pos_receivable` usa o razão até a
+  data; os outros três continuam na posição de hoje e respondem `asOfSupported: false`. Estorno de lançamento de origem
+  de venda passa a contar como origem de venda. Fecha `L-20261222-140514-317d`; fecha `L-20261222-150454-a1d2` só para a
+  conta do balcão. Sem `asOf` e sem estorno, o resultado de hoje não muda (teste de regressão).
+- **QV-12.** O retrato grava o resíduo do balcão no fim do mês (`posResidualCents`), lido do QV-11. Resíduo ≠ 0 não é
+  pendência: aparece na tela como aviso com link para o amarre.
+### PR-4 — Rodar, justificar, trilha, check do fechamento (sem rota)
 - **QV-14.** `FourWayReconciliationRepository` (+ interface): `createRun` (rodada e pendências na mesma transação,
   número = maior + 1 dentro dela), `findLatest`, `findRunById`, `listRuns`, `justifyDivergence` (CAS: só grava com
   `justifiedAt` nulo).
@@ -267,36 +263,39 @@ Um item = um commit, com o id no título.
 - **QV-16.** `latest(scope, competencia)`: última rodada, `outcome` derivado (§2.5) e `stale` (§5.3).
 - **QV-17.** `justify(scope, divergenceId, text)`: na mesma transação confere que a pendência é da **última** rodada do
   mês e que está aberta, e grava. Rodada superada: 409 `FOUR_WAY_RUN_SUPERSEDED`. Já justificada: 409
-  `FOUR_WAY_ALREADY_JUSTIFIED`. Audita `four_way.divergence_justified`.
-- **QV-18.** Rotas (§5.4): Route → Controller novo `fourWayReconciliationController.ts` → Service. Todas aceitam
-  `ownerUserId` e resolvem o escopo por `resolveGovernance` (`read` nos `GET`, `write` nos `POST`). Nenhuma é pública:
-  não entram em `publicApiRoutes` (`server/src/middleware/auth.ts:43`). Não abrem a funcionário: não tocam
-  `tenantMemberGate.ts`.
-- **QV-19.** Registros: `server/src/routes/accounting.ts`, `routes/docs/accounting.four-way.paths.ts` +
-  `routes/docs.paths.ts`, `server/public/openapi.json` regenerado (guard `server/src/__tests__/openapi-paths.test.ts`),
-  `auditCanonical.ts` com os dois eventos (só ids, competência, número, contagens; o texto da justificativa entra como o
-  `reason` do período, `auditCanonical.ts:41-43`), snapshot de DTO dos schemas de rota.
+  `FOUR_WAY_ALREADY_JUSTIFIED`. Audita `four_way.divergence_justified`. Os dois eventos entram na allowlist do
+  `auditCanonical.ts` no commit que os emite (só ids, competência, número e contagens; o texto da justificativa entra
+  como o `reason` do período, `auditCanonical.ts:41-43`).
 - **QV-20.** `ACC/models/closingChecks.ts`: `FOUR_WAY_RECONCILED` deixa `PIECE_NOT_BUILT` e passa a ler `latest`
   (§5.5). O teste do item FA-5 do fechamento perde um id.
-- **QV-21.** Teste de aceitação HTTP + banco: rodar, ler, justificar, rodar de novo; razão idêntico antes e depois.
 
-### PR-4 — Tela
+### PR-5 — Rotas
+- **QV-18.** As cinco rotas da conferência (§5.4): Route → Controller novo `fourWayReconciliationController.ts` →
+  Service. Todas aceitam `ownerUserId` e resolvem o escopo por `resolveGovernance` (`read` nos `GET`, `write` nos
+  `POST`). Nenhuma é pública: não entram em `publicApiRoutes` (`server/src/middleware/auth.ts:43`). Não abrem a
+  funcionário: `tenantMemberGate.ts` não é tocado.
+- **QV-S3.** `FiscalEmissionExpectationService` e as duas rotas da chave (§5.4), no mesmo controller, com a mesma
+  regra de `ownerUserId` + `resolveGovernance`. `PUT` com o valor que já vale: 200, nenhuma escrita, nenhum evento.
+  Mudança: grava e audita `fiscal_emission_expectation.changed` (unidade, tipo, de, para), na allowlist no mesmo commit.
+- **QV-19.** Registros: `server/src/routes/accounting.ts`, `routes/docs/accounting.four-way.paths.ts` +
+  `routes/docs.paths.ts`, `server/public/openapi.json` regenerado, fábrica. Os schemas já estão no snapshot (QV-4). O piso
+  de `openapi-paths.test.ts` está congelado (`:11`): **não sobe**. Quem prova que a rota está na spec é
+  `server/src/__tests__/route-spec-wiring.test.ts`.
+- **QV-21.** Teste de aceitação HTTP + banco: rodar, ler, justificar, rodar de novo, ligar e desligar a chave; razão
+  idêntico antes e depois.
 
+### PR-6 — Tela
 - **QV-22.** `my-app/lib/services/accounting.service.ts`: `getFourWay`, `runFourWay`, `listFourWayRuns`,
-  `getFourWayRun`, `justifyFourWayDivergence`; todos levam `ownerUserId` no modo contador; tipos espelham os DTOs.
+  `getFourWayRun`, `justifyFourWayDivergence`, `getEmissionExpectation`, `setEmissionExpectation`; todos levam `ownerUserId` no modo contador; tipos espelham os DTOs.
 - **QV-23.** `FourWayReconciliationPanel` dentro da aba `periodos` (fato 24), com o conteúdo do §5.6.
 - **QV-24.** `PeriodsPanel`: botão "Conferir quatro vias" em cada mês criado. `ClosingChecklistPanel`: o "Resolver" do
   item `FOUR_WAY_RECONCILED` abre o painel.
 - **QV-25.** Quatro estados, 375 px, só teclado, e as chaves `fourWay.*` em
   `my-app/public/locales/pt/accounting.json` e `en/accounting.json` no mesmo commit (um texto por código do §2.3).
 
-### Condicionais a F-QV-1 (b) — só entram se a coordenadora escolher a chave explícita
-
-- **QV-S1.** (PR-0) tabela `FiscalEmissionExpectation` (dono, unidade, tipo, `expected`, quem, quando); classificação
-  de reset `SETUP`. **QV-S2.** (PR-2) `emissionExpected` lê a linha e cai na regra base se não houver.
-  **QV-S3.** (PR-3) `GET` e `PUT /api/accounting/four-way-reconciliation/emission-expectation`; grava o dono ou o
-  contador; com contador ativo, **o dono grava e recebe 200** (não é `AccountingScopeSettings`); audita.
-  **QV-S4.** (PR-4) três chaves no painel.
+- **QV-S4.** No painel, bloco "Notas que esta unidade emite pelo Luminaris": uma chave por tipo (NFS-e, NFC-e, NF-e),
+  com "padrão" quando ninguém escolheu e desabilitada, com o motivo, quando a instância não emite o tipo. Mudar a chave
+  mostra "Confira de novo para valer".
 
 ## 4. Destino do dado que já existe e como reverter
 
@@ -311,76 +310,65 @@ Um item = um commit, com o id no título.
 ## 5. Contratos (esboço) e bordas
 
 ### 5.1 Tabelas (Prisma first-class; Registro de Fronteira no PRE-ADR §2.2)
+As três levam `id` (cuid), `userId` (relação `User`, `onDelete: Cascade`, como as demais) e `unitId`.
 
 ```prisma
 model FourWayReconciliationRun {        // retrato: sem update, sem deletedAt
-  id                String   @id @default(cuid())
-  userId            String                         // + relação User, onDelete: Cascade, como as demais
-  unitId            String
-  competencia       String                         // AAAA-MM
-  number            Int                            // 1, 2, 3… por (dono, unidade, mês)
-  via1Cents         BigInt
-  via2Cents         BigInt
-  via3Cents         BigInt?                        // null = nenhum tipo conferido
-  via4Cents         BigInt?
-  via3Status        String                         // COMPARED | PARTIAL | NOT_APPLICABLE
-  via4Status        String                         // CONFIRMED | NO_ASSESSMENT | NOT_APPLICABLE | OTHER_UNIT
-  regime            String?
-  bridge            Json                           // FourWayBridgeLine[] (explicadas)
-  posResidualCents  BigInt
-  openCount         Int                            // pendências abertas no nascimento
-  inputsFingerprint String                         // §5.3
-  registryVersion   Int
-  ranById           String
-  ranAt             DateTime @default(now())
-  divergences       FourWayDivergence[]
-  @@unique([userId, unitId, competencia, number])
-  @@map("four_way_reconciliation_runs")
+  competencia String                    // AAAA-MM
+  number      Int                       // 1, 2, 3… por (dono, unidade, mês)
+  via1Cents BigInt   via2Cents BigInt   via3Cents BigInt?   via4Cents BigInt?   // null = via não conferida
+  via3Status String                     // COMPARED | PARTIAL | NOT_APPLICABLE
+  via4Status String                     // CONFIRMED | NO_ASSESSMENT | NOT_APPLICABLE | OTHER_UNIT
+  regime String?
+  bridge Json                           // FourWayBridgeLine[] (explicadas)
+  emissionExpected Json                 // { NFSE, NFE, NFCE }: o que valia na rodada (expected e source)
+  posResidualCents BigInt
+  openCount Int                         // pendências abertas no nascimento
+  inputsFingerprint String              // §5.3
+  registryVersion Int
+  ranById String   ranAt DateTime @default(now())
+  @@unique([userId, unitId, competencia, number])   @@map("four_way_reconciliation_runs")
 }
-
 model FourWayDivergence {               // nasce com a rodada; só os 3 campos de justificativa mudam, uma vez
-  id             String    @id @default(cuid())
-  runId          String                            // FK, onDelete: Cascade
-  userId         String
-  unitId         String
-  keyType        String                            // SALE | FISCAL_DOCUMENT | JOURNAL_ENTRY | PERIOD
-  keyId          String
-  reason         String                            // código de pendência do §2.3
-  pair           String                            // 1x2 | 2x3 | 2x4
-  amountCents    BigInt
-  otherCents     BigInt?                           // o "R$ Y" de VALOR_DIFERENTE e BASE_DIFERENTE
-  justification  String?
-  justifiedById  String?
-  justifiedAt    DateTime?
-  carriedFromId  String?
-  @@unique([runId, keyType, keyId, reason])
-  @@index([userId, unitId, runId])
-  @@map("four_way_divergences")
+  runId String                          // FK, onDelete: Cascade
+  keyType String                        // SALE | FISCAL_DOCUMENT | JOURNAL_ENTRY | PERIOD
+  keyId String
+  reason String                         // código de pendência do §2.3
+  pair String                           // 1x2 | 2x3 | 2x4
+  amountCents BigInt   otherCents BigInt?           // o "R$ Y" de VALOR_DIFERENTE e BASE_DIFERENTE
+  justification String?   justifiedById String?   justifiedAt DateTime?   carriedFromId String?
+  @@unique([runId, keyType, keyId, reason])   @@index([userId, unitId, runId])   @@map("four_way_divergences")
+}
+model FiscalEmissionExpectation {       // escolha do dono ou do contador; uma linha por (unidade, tipo); sem deletedAt
+  kind String                           // NFSE | NFE | NFCE
+  expected Boolean
+  setById String   updatedAt DateTime @updatedAt
+  @@unique([userId, unitId, kind])   @@map("fiscal_emission_expectations")
 }
 ```
 
-`PurgeDeletedRecords.ts` **não** é tocado: nenhuma das duas tem `deletedAt` (fato 26). Dado pessoal: nenhum; as chaves
+`PurgeDeletedRecords.ts` **não** é tocado: nenhuma das três tem `deletedAt` (fato 26). Dado pessoal: nenhum; as chaves
 são ids.
 
-### 5.2 DTOs (`FourWayReconciliationDto.ts`)
+### 5.2 DTOs (`FourWayReconciliationDto.ts`; todos `.strict()`)
 
 ```ts
 const Competencia = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const Cents = z.string().regex(/^-?\d+$/);               // BigInt como string, convenção INCR-4
-export const FourWayQuerySchema = z.object({
-  unitId: z.string().min(1), competencia: Competencia, ownerUserId: z.string().min(1).optional(),
-}).strict();
-export const RunFourWaySchema = FourWayQuerySchema;       // corpo do POST
-export const JustifyDivergenceSchema = z.object({
-  unitId: z.string().min(1), ownerUserId: z.string().min(1).optional(),
-  text: z.string().trim().min(10).max(1000),
+const Pair = z.enum(['1x2', '2x3', '2x4']);  const Kind = z.enum(['NFSE', 'NFE', 'NFCE']);
+const Owner = { unitId: z.string().min(1), ownerUserId: z.string().min(1).optional() };
+export const FourWayQuerySchema = z.object({ ...Owner, competencia: Competencia }).strict();   // também o corpo do POST …/run
+export const JustifyDivergenceSchema = z.object({ ...Owner, text: z.string().trim().min(10).max(1000) }).strict();
+export const SetEmissionExpectationSchema = z.object({ ...Owner, expected: z.boolean() }).strict();   // `:kind` = Kind
+export const EmissionExpectationViewSchema = z.object({
+  kind: Kind, expected: z.boolean(), source: z.enum(['EXPLICIT', 'DEFAULT']), instanceEnabled: z.boolean(), canSet: z.boolean(),
 }).strict();
 export const FourWayBridgeLineSchema = z.object({
-  code: FourWayBridgeCode, pair: z.enum(['1x2', '2x3', '2x4']), amountCents: Cents, count: z.number().int().min(0),
+  code: FourWayBridgeCode, pair: Pair, amountCents: Cents, count: z.number().int().min(0),
 }).strict();
 export const FourWayDivergenceViewSchema = z.object({
-  id: z.string(), keyType: FourWayKeyType, keyId: z.string(), reason: FourWayDivergenceCode,
-  pair: z.enum(['1x2', '2x3', '2x4']), amountCents: Cents, otherCents: Cents.nullable(),
+  id: z.string(), keyType: FourWayKeyType, keyId: z.string(), reason: FourWayDivergenceCode, pair: Pair,
+  amountCents: Cents, otherCents: Cents.nullable(),
   justification: z.string().nullable(), justifiedAt: z.string().nullable(), carried: z.boolean(),
 }).strict();
 export const FourWayRunViewSchema = z.object({
@@ -389,22 +377,21 @@ export const FourWayRunViewSchema = z.object({
   via3Status: z.enum(['COMPARED', 'PARTIAL', 'NOT_APPLICABLE']),
   via4Status: z.enum(['CONFIRMED', 'NO_ASSESSMENT', 'NOT_APPLICABLE', 'OTHER_UNIT']),
   regime: z.string().nullable(), bridge: z.array(FourWayBridgeLineSchema), posResidualCents: Cents,
+  emissionExpected: z.array(EmissionExpectationViewSchema.omit({ canSet: true, instanceEnabled: true })),
   outcome: z.enum(['PASS', 'WARN', 'FAIL']), openCount: z.number().int(), justifiedCount: z.number().int(),
-  divergences: z.array(FourWayDivergenceViewSchema),       // página de 50; `?page=`
-  divergencesTotal: z.number().int(),
+  divergences: z.array(FourWayDivergenceViewSchema), divergencesTotal: z.number().int(),   // página de 50; `?page=`
 }).strict();
 export const FourWayLatestViewSchema = z.object({
   run: FourWayRunViewSchema.nullable(),                    // null = mês nunca conferido
-  stale: z.boolean(), staleReason: z.enum(['LEDGER', 'DOCUMENTS', 'ASSESSMENT', 'REGISTRY']).nullable(),
+  stale: z.boolean(), staleReason: z.enum(['LEDGER', 'DOCUMENTS', 'ASSESSMENT', 'EXPECTATION', 'REGISTRY']).nullable(),
   canRun: z.boolean(), canJustify: z.boolean(),
 }).strict();
 ```
 
 ### 5.3 "Atual" e "desatualizada"
-
 `inputsFingerprint` = sha256 de: contagem e somas de débito e crédito do razão no mês (`periodFingerprint`, leitura que
 o FA-3 do fechamento cria); contagem e Σ `vServCents` dos documentos de produção do mês por status; id da apuração
-confirmada (ou vazio); `registryVersion`. `latest` recalcula e compara. Diferente = `stale: true`, com o primeiro motivo
+confirmada (ou vazio); o `expected` efetivo de cada tipo; `registryVersion`. `latest` recalcula e compara. Diferente = `stale: true`, com o primeiro motivo
 que mudou. Cobre o caso em que só a nota muda (cancelamento em outro mês não mexe no razão do mês da venda).
 
 ### 5.4 Rotas (todas sob `/api/accounting`, autenticadas, família "só dono")
@@ -416,6 +403,8 @@ que mudou. Cobre o caso em que só a nota muda (cancelamento em outro mês não 
 | `GET /four-way-reconciliation/runs/:id?unitId[&ownerUserId][&page]` | `read` | idem | `FourWayRunView` (o retrato como nasceu, mais as justificativas) |
 | `POST /four-way-reconciliation/run` | `write` | `canClosePeriod` | 201, `FourWayLatestView` |
 | `POST /four-way-reconciliation/divergences/:id/justify` | `write` | `canClosePeriod` | 200, a pendência |
+| `GET /fiscal-emission-expectation?unitId[&ownerUserId]` | `read` | `canReadTaxAssessment` | três `EmissionExpectationView` |
+| `PUT /fiscal-emission-expectation/:kind` | `write` | `canClosePeriod` | 200, a `EmissionExpectationView` do tipo |
 
 Sem método novo de policy: as duas existentes já dizem "quem lê apuração" e "quem fecha período" (PRE-ADR §2.5).
 
@@ -433,7 +422,6 @@ O check só lê; não dispara rodada (uma transação a menos para cair no meio)
 (c), já ratificado: `FAIL` recusa o definitivo, com "fechar mesmo assim" do contador; no provisório só avisa.
 
 ### 5.6 Tela (`FourWayReconciliationPanel`)
-
 - [ ] Abre pelo botão do mês; o foco vai para o título e, ao fechar, volta ao botão.
 - [ ] Cabeçalho: mês, "Conferência nº N, <data e hora>, por <nome>", selo "Atual" ou "Desatualizada" com o motivo.
 - [ ] Quatro cartões com os totais. Via não conferida mostra "Não conferida" e o motivo, nunca "R$ 0,00".
@@ -463,8 +451,13 @@ O check só lê; não dispara rodada (uma transação a menos para cair no meio)
 
 - **Multiunidade:** uma rodada por unidade. A unidade A não lê nem grava nada da B. Apuração lida de outra unidade:
   `BASE_OUTRA_UNIDADE`.
+- **Chave de emissão (`PUT`):** grava o dono ou o contador ativo com `ownerUserId`. Com contador ativo, **o dono grava
+  e recebe 200**: a chave é tabela própria, não `AccountingScopeSettings`, e não vira proposta. `expected: true` com
+  `instanceEnabled = false`: 400 `EMISSION_NOT_AVAILABLE`. Tipo fora do enum: 400. Unidade que não é do dono: 404
+  `UNIT_NOT_FOUND` (`ACC/services/AccountingScopeResolver.ts:59`). Dois `PUT` ao mesmo tempo: o `@@unique` deixa uma
+  linha; vale o último. A rodada antiga não muda: é retrato; `latest` passa a `stale` com `EXPECTATION`.
 - **Configuração:** este BRIEF não grava nada em `AccountingScopeSettings`.
-- **Contador ativo, efeito declarado:** cinco handlers aceitam `ownerUserId`. Nenhum escreve no razão.
+- **Contador ativo, efeito declarado:** sete handlers aceitam `ownerUserId`. Nenhum escreve no razão.
 
 ## Critérios de aceite (DoR)
 
@@ -538,13 +531,40 @@ O check só lê; não dispara rodada (uma transação a menos para cair no meio)
     igual ao de antes do QV-11; **dado** uma venda cancelada, **então** `pos_receivable` deixa de divergir —
     *Verificação:* `TieOutDiagnosticService.test.ts`
 
+**Chave de emissão (F-QV-1 (b))**
+
+28. **Dado** uma unidade sem linha gravada, **quando** lê a chave, **então** cada tipo vem com `source: 'DEFAULT'`, e
+    `expected` é verdadeiro só nos tipos que já têm documento de produção na unidade — *Verificação:* aceitação
+29. **Dado** NFSE no padrão desligado, **quando** quem fecha período faz `PUT …/NFSE` com `expected: true`, **então**
+    200, `source: 'EXPLICIT'`, e NFE e NFCE não mudam; **quando** faz `expected: false`, **então** volta a não
+    esperar — *Verificação:* aceitação
+30. **Dado** uma rodada nº 1 gravada com NFSE não esperada, **quando** a chave liga e roda de novo, **então** a nº 2
+    tem `VENDA_SEM_NOTA` para o serviço sem nota, a nº 1 lida por id é idêntica ao que era, e entre as duas `latest`
+    respondeu `stale` com `EXPECTATION` — *Verificação:* integração
+31. **Dado** um funcionário, **quando** chama `GET` ou `PUT` da chave, **então** 403 `MEMBER_ROUTE_NOT_ENABLED` e
+    nada gravado — *Verificação:* aceitação
+32. **Dado** contador ativo na unidade, **quando** o **dono** faz o `PUT`, **então** 200 e a linha é gravada (não 409,
+    não proposta); **quando** o contador faz com `ownerUserId`, **então** 200; com `ownerUserId` de quem ele não
+    atende, 403 `ACCOUNTANT_NOT_ASSIGNED` — *Verificação:* aceitação
+33. **Dado** um `PUT` que muda o valor, **quando** termina, **então** a trilha tem um
+    `fiscal_emission_expectation.changed` com unidade, tipo, valor anterior e novo — *Verificação:* integração
+34. **Dado** `unitId` de outro dono, **quando** chama `GET` ou `PUT`, **então** 404 `UNIT_NOT_FOUND` e nenhuma linha
+    criada — *Verificação:* aceitação
+35. **Dado** a chave já em `true`, **quando** o mesmo `PUT` chega de novo, **então** 200, uma linha só e **nenhum**
+    segundo evento de trilha — *Verificação:* integração
+36. **Dado** instância sem adaptador real em produção para NFCE, **quando** `PUT …/NFCE` com `expected: true`,
+    **então** 400 `EMISSION_NOT_AVAILABLE`; e uma linha `true` gravada antes de o adaptador sair conta como não
+    esperada na rodada — *Verificação:* unit + aceitação
+
 **Tela**
 
 - [ ] Vazio: "Este mês ainda não foi conferido" e o botão de conferir — *Verificação:* `vitest`
 - [ ] Carregando: indicador com `aria-busy`; erro: mensagem e "Tentar de novo", que refaz a chamada — *Verificação:* `vitest`
 - [ ] Sem permissão (403): mensagem própria, sem botão de ação — *Verificação:* `vitest`
 - [ ] Via não conferida mostra "Não conferida", nunca "R$ 0,00" — *Verificação:* `vitest`
-- [ ] No modo contador, as cinco chamadas levam `ownerUserId` — *Verificação:* `vitest`
+- [ ] No modo contador, as sete chamadas levam `ownerUserId` — *Verificação:* `vitest`
+- [ ] Chave de tipo que a instância não emite aparece desabilitada, com o motivo; mudar uma chave mostra "Confira de
+      novo para valer" — *Verificação:* `vitest`
 - [ ] A 375 px não há rolagem horizontal; tudo se alcança com Tab, Shift+Tab, Enter e Esc, com foco visível —
       *Verificação:* `vitest` (largura) + `runbook-tela`
 - [ ] Toda chave `fourWay.*` existe em pt e en; cada código do §2.3 tem texto nas duas — *Verificação:* teste de paridade i18n
@@ -552,7 +572,7 @@ O check só lê; não dispara rodada (uma transação a menos para cair no meio)
 - [ ] **Não funcional:** `POST …/run` de um mês com 5.000 vendas, num tenant com 50 mil lançamentos, tem p95 ≤ 5 s no
       servidor; `GET /four-way-reconciliation` tem p95 ≤ 500 ms (destino §14, linhas 16-17, medido como nas linhas
       29-30). O número de consultas de `preview` é o mesmo com 10 e com 200 vendas — *Verificação:* integração
-      (contagem de consultas) + medição no build de produção antes de ligar o QV-20
+      (contagem de consultas) + medição no build de produção antes de mergear o PR-4
 
 ## Fora de escopo
 
@@ -568,19 +588,24 @@ O check só lê; não dispara rodada (uma transação a menos para cair no meio)
 
 ## 6. Forks e escolhas
 
-### Fork novo — `PENDENTE` (para a coordenadora; não é fala do dono)
+### F-QV-1 — decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim")
+Não é fala do dono sobre o ponto. Pergunta: o F-PC-5 (a) diz "se a loja liga a emissão daquele tipo"; a seleção do
+emissor é da instância (fato 12) e não há chave por unidade (fato 13). O que conta como "a loja liga"?
 
-| Fork | Pergunta | Opções e custo real | Recomendação | Fonte |
-|---|---|---|---|---|
-| **F-QV-1** | O F-PC-5 (a) diz "se a loja liga a emissão daquele tipo". A seleção do emissor é da instância (fato 12) e não há chave por unidade (fato 13). O que conta como "a loja liga"? | **(a)** evidência: instância com adaptador real em produção e a unidade já tem documento de produção do tipo. Custo: zero tabela; loja que emitiu uma vez e parou vê toda venda como pendência e só tem a justificativa. **(b)** chave explícita por unidade e tipo, com o padrão de (a) quando não houver escolha. Custo: 1 tabela, 2 rotas, 3 chaves na tela (QV-S1 a S4, cerca de 200 linhas). **(c)** perfil fiscal com dados de emissão completos. Custo: zero tabela; os campos são da NFS-e, então NFC-e e NF-e ficam sem critério | **(b)**. É o que o Odoo faz: formato eletrônico ligado por diário, com padrão por formato e edição pelo usuário. O BRIEF já roda com (a) como regra base; (b) soma os itens QV-S | Odoo `20.0` em `b90af5a`: `addons/account_edi/models/account_journal.py:13-18, 75-77`; `account_edi_format.py:79-96`; `account_move.py:240`. ERPNext não consultado: o Odoo respondeu |
+| Opção | Custo real | Situação |
+|---|---|---|
+| (a) evidência: a unidade já tem documento de produção do tipo | zero tabela; loja que emitiu uma vez e parou vê toda venda como pendência e só tem a justificativa | vira o **padrão** de (b) |
+| **(b)** chave explícita por unidade e tipo, com o padrão de (a) quando ninguém escolheu | 1 tabela, 2 rotas, 3 chaves na tela (QV-S1 a S4) | **decidida** |
+| (c) perfil fiscal com dados de emissão completos | zero tabela; os campos são da NFS-e, e NFC-e e NF-e ficam sem critério | descartada |
 
-Consulta pela skill `consulta-odoo`, feita pela própria sessão. Só a parte de produto (como se liga). Se toda venda
-exige nota é lei, e não foi perguntado. **Não olhei:** telas, módulos de localização (`l10n_*`), Enterprise.
-**No Luminaris:** "diário" traduz para (unidade, tipo de nota); a chave não liga nem desliga a emissão, só diz à
-conferência o que esperar.
+Fonte de (b): Odoo `20.0` em `b90af5a`, `addons/account_edi/models/account_journal.py:13-18`: `edi_format_ids` é por
+diário, calculado, gravado e editável (`readonly=False, store=True`), com padrão por formato
+(`_is_enabled_by_default_on_journal`, `:76`); a fatura só gera documento para os formatos do diário
+(`account_move.py:240`). Lido pela sessão (skill `consulta-odoo`) e conferido pela coordenadora. ERPNext não
+consultado: o Odoo respondeu. **Não olhei:** telas, `l10n_*`, Enterprise. **No Luminaris:** "diário" traduz para
+(unidade, tipo de nota). Se toda venda exige nota é lei, e não foi perguntado.
 
 ### Escolhas tomadas (rotina; leitura da sessão)
-
 1. **Via 1 pelo lançamento de abertura**, não pela conta (§2.1). Muda a letra do PRE-ADR §2.1; mantém o sentido.
 2. **Sai `PARCELADA` e `RETENCAO_NA_FONTE`; entram `TITULO_SEM_RECEITA`, `SEM_EMISSAO_PELO_LUMINARIS`,
    `PACOTE_NOTA_EM_DOBRO`, `BASE_OUTRA_UNIDADE`; `COTA_PARCEIRO` entra já, só no par 2×4** (fato 21).
@@ -589,174 +614,185 @@ conferência o que esperar.
 5. **Via 4 por regime:** Simples lê o DAS; Presumido e Real leem o PIS; MEI não se aplica.
 6. **`outcome` derivado**; a única escrita depois do nascimento é a justificativa, uma vez.
 7. **Sem método novo de policy.** Reuso de `canReadTaxAssessment` e `canClosePeriod`.
-8. **Reset:** as duas tabelas são `BLOCKING`.
+8. **Reset:** as três tabelas são `BLOCKING` (o onboarding não escreve nenhuma; regra do arquivo de classificação).
+   Reclassificar a chave como `SETUP` é decisão do dono; não foi pedida.
 9. **O check não dispara rodada**; sem rodada ou desatualizada é `FAIL`.
 10. **Justificar só na última rodada.**
 11. **Painel na aba `periodos`**, para o contador alcançar.
 12. **Tolerância zero, chave = venda, nota pelo `dCompet`:** herdadas do PRE-ADR (escolhas 1, 2 e 9).
+13. **A chave só tem ligado e desligado.** Não há "voltar ao padrão": quem escolheu, escolheu.
+14. **`expected: true` sem adaptador real na instância é recusado** (400), e linha antiga nessa situação não conta.
 
 ## 7. Pendente de validação externa
 
 1. **Fim do regime de caixa do Simples.** O comentário do código diz "vigente até 31/12/2026"
-   (`schema.prisma:3571-3573`). Não reli a norma nesta sessão. `REGIME_CAIXA` entra porque há apuração gravada nesse
-   regime; se a regra acabou, o código só serve a meses de 2026. Não muda o desenho.
-2. **Fato gerador da nota do pacote** e **devolução de serviço × ISS:** já estão com o contador (PRE-ADR §7, itens 2 e
-   3). A conciliação trata os dois valores de `pacoteFatoGerador`; a ponte `DEVOLUCAO` de serviço segue a resposta.
+   (`schema.prisma:3571-3573`). Não reli a norma. `REGIME_CAIXA` entra porque há apuração gravada nesse regime; se a
+   regra acabou, o código só serve a meses de 2026. Não muda o desenho.
+2. **Fato gerador da nota do pacote** e **devolução de serviço × ISS:** já com o contador (PRE-ADR §7, itens 2 e 3).
 
 ## 8. Insumos ausentes e achados fora de escopo
 
 - **Insumo ausente:** mês real de homologação para medir ruído (PRE-ADR §9: mais de 5 % das vendas em pendência manda
-  rever os códigos antes de ligar o QV-20).
-- **Resolvidos do PRE-ADR §8:** o campo do regime de caixa (fato 16); a base com pacote (subrazão, gravado no
-  `sale.finalized`; inferido, decide o QV-13); nota no uso em `VENDA` (fato 15).
-- **Lacunas registradas nesta sessão:** `L-20261222-193744-29f1` (NF-e × venda ancora em lançamento estornado),
-  `L-20261222-193744-25ab` (tie-out da receita ignora o vínculo de contas; a via 2 herda até corrigir),
-  `L-20261222-193745-a31c` (nota em dobro no uso de pacote em `VENDA`), `L-20261222-193745-eb1d` (write-set do
-  fechamento sem a classificação do reset).
-- **Lacunas já na caixa que este BRIEF toca:** fecha `317d`; fecha parte da `a1d2`; **não** fecha a `4ece`; a `3f70`
-  aparece como `COTA_PARCEIRO`.
+  rever os códigos antes de mergear o PR-4).
+- **Resolvidos do PRE-ADR §8:** o campo do regime de caixa (fato 16); a base com pacote (inferido; decide o QV-13);
+  nota no uso em `VENDA` (fato 15).
+- **Lacunas registradas:** `L-20261222-193744-29f1` (NF-e × venda ancora em lançamento estornado),
+  `L-20261222-193744-25ab` (tie-out da receita ignora o vínculo; a via 2 herda), `L-20261222-193745-a31c` (nota em
+  dobro no uso de pacote em `VENDA`), `L-20261222-193745-eb1d` (write-set do fechamento sem a classificação do reset).
+- **Já na caixa:** fecha `317d`; fecha parte da `a1d2`; **não** fecha a `4ece`; a `3f70` aparece como `COTA_PARCEIRO`.
 
 ## 9. Testes-guarda (falham antes da mudança)
 
-- Critério 7: hoje não há leitura que distinga lançamento estornado; o teste nasce vermelho.
-- Critério 27, segunda parte: reproduz a `317d` (vermelho hoje).
-- Critério 26: o teste de chaves do registro.
-- Critério 25: contagem do razão antes e depois.
+Critério 7 (não há leitura que distinga lançamento estornado), critério 27, segunda parte (reproduz a `317d`),
+critério 26 (chaves do registro) e critério 25 (contagem do razão antes e depois).
 
 ## 10. Fases e PRs
 
-| PR | Itens | Testa junto | Arquivos (est.) | Linhas (est.) | Handoff |
+| PR | Itens | Testa junto | Arquivos | Linhas (est.) | Depende de |
 |---|---|---|---|---|---|
-| PR-0 | QV-1 a 4 | contrato compila; guardas de reset e de snapshot verdes | 7 | 350 | ao abrir o PR |
-| PR-1 | QV-5 a 8 | exemplo do §2.6 e identidade da soma | 9 | 780 | depois do QV-7 |
-| PR-2 | QV-9 a 13 | via 4, emissão esperada, amarre por data | 13 | 750 | depois do QV-11 |
-| PR-3 | QV-14 a 21 | rodar, justificar, rotas, check | 15 | 790 | depois do QV-18 |
-| PR-4 | QV-22 a 25 | tela | 9 | 600 | ao abrir o PR |
+| PR-0 | QV-1 a 4, QV-S1 | contrato compila; guardas de reset e de snapshot verdes | 9 | 450 | — |
+| PR-1 | QV-5 a 8 | exemplo do §2.6 e identidade da soma | 8 | 780 | PR-0 |
+| PR-2 | QV-9, S2, 10, 13 | via 4 e emissão esperada | 14 | 760 | PR-1 |
+| PR-3 | QV-11, 12 | amarre do balcão por data | 7 | 350 | PR-1 |
+| PR-4 | QV-14 a 17, 20 | rodar, justificar, check | 8 | 700 | PR-2, PR-3, fechamento PR-1 |
+| PR-5 | QV-18, S3, 19, 21 | as sete rotas | 10 | 650 | PR-4 |
+| PR-6 | QV-22 a 25, S4 | tela | 8 | 700 | PR-5, fechamento PR-4 |
 
-Sem `integration/`: cada PR sozinho deixa a `main` inteira (PR-0 a PR-2 são código sem chamador de produção, com
-teste). Se F-QV-1 for (b), os itens QV-S entram nos PRs indicados; o PR-3 passa de 15 arquivos e vira dois (rotas da
-chave num PR próprio). Cada PR é implementado em contexto novo.
+O PR-3 do primeiro corte passava de 15 arquivos com a chave: virou PR-4 (serviço) e PR-5 (rotas). O amarre saiu do
+PR-2 pelo mesmo motivo (16 arquivos por nome). Sem `integration/`: cada PR sozinho deixa a `main` inteira (PR-0 a
+PR-4 são código sem chamador de produção, com teste). Cada PR em contexto novo; handoff ao abrir o PR.
 
 ### O que a revisão da noite deve conseguir provar
-
 - **PR-0:** `npx tsc --noEmit`; `npx jest src/features/accounting/models/__tests__/accountingResetClassification.test.ts --selectProjects unit`.
   Invariante: nenhuma tabela existente muda (a migração só tem `CREATE TABLE` e índices).
 - **PR-1:** `npx jest src/features/accounting/models/__tests__/fourWayReconciliation.test.ts --selectProjects unit`
   dá 154000 / 54000 / 51000 e a pendência de 8000. Invariantes: `computeFourWay` não importa repositório; nenhuma
   leitura por `findBySource` decide "venda existe"; a soma fecha.
-- **PR-2:** os três testes do QV-13 verdes; `TieOutDiagnosticService.test.ts` com a regressão. Invariante: o centro não
-  importa `paises/br` nem `adapters/dfe` (`npm run check:arch`).
-- **PR-3:** `npx jest src/__tests__/fourWayReconciliation.acceptance.test.ts`. Invariantes: nenhuma escrita em
-  `JournalEntry`, `Posting` ou `FiscalDocument`; checagem "última rodada" e escrita na mesma transação; 403 e nunca 401;
-  os cinco handlers passam por `resolveGovernance`.
-- **PR-4:** `npx vitest run features/accounting/components/__tests__/FourWayReconciliationPanel.test.tsx`; build de
+- **PR-2:** os três testes do QV-13 e os cinco casos do QV-S2 verdes. Invariante: o centro não importa `paises/br` nem
+  `adapters/dfe` (`npm run check:arch`).
+- **PR-3:** `TieOutDiagnosticService.test.ts`: sem `asOf` e sem estorno, relatório igual ao de antes; venda cancelada
+  deixa de divergir.
+- **PR-4:** teste de integração do serviço com `--runInBand`: critérios 13 a 18. Invariantes: nenhuma escrita em
+  `JournalEntry`, `Posting` ou `FiscalDocument`; "última rodada" e escrita na mesma transação.
+- **PR-5:** `npx jest src/__tests__/fourWayReconciliation.acceptance.test.ts` e `route-spec-wiring.test.ts`.
+  Invariantes: 403 e nunca 401; os sete handlers passam por `resolveGovernance`; o piso do OpenAPI não mudou.
+- **PR-6:** `npx vitest run features/accounting/components/__tests__/FourWayReconciliationPanel.test.tsx`; build de
   produção. Invariante: paridade pt/en.
 
 ### Fichas
+Em todas: **Destino** `main` · **Se der errado** `git revert` do PR (o efeito está na última frase de cada uma).
 
-**PR-0** · Branch: `dev/four-way-contrato` · Destino: `main` · Sobreposição: `schema.prisma` e
-`accountingResetClassification.ts` com o PR-1 do fechamento (linhas diferentes; quem entrar depois refaz a migração) ·
-Dependências: nenhuma · Tamanho: 7 arquivos, ~350 linhas · Aprovação: `revisor-independente` (tabela nova em
-contabilidade) · Depois de pronto: PR-1 · Se der errado: `git revert`; tabelas órfãs.
-
-**PR-1** · Branch: `dev/four-way-leitura` · Destino: `main` · Sobreposição: `IJournalEntryRepository.ts` e
-`JournalEntryRepository.ts` com o PR-1 do fechamento (método novo de cada lado) · Dependências: PR-0 · Tamanho: 9
-arquivos, ~780 linhas · Aprovação: `revisor-independente` (dinheiro) · Depois de pronto: PR-2 · Se der errado: `git
-revert`; sem dado.
-
-**PR-2** · Branch: `dev/four-way-base` · Destino: `main` · Sobreposição: `TieOutDiagnosticService.ts` (ninguém mais
-edita nesta rodada; conferir antes de abrir) · Dependências: PR-1 · Tamanho: 13 arquivos, ~750 linhas · Aprovação:
-`revisor-independente` (lei: base de imposto) · Depois de pronto: PR-3 · Se der errado: `git revert`; o amarre volta à
-posição de hoje e a `317d` reabre.
-
-**PR-3** · Branch: `dev/four-way-rodada` · Destino: `main` · Sobreposição: `closingChecks.ts`, `factory.ts`,
-`routes/accounting.ts`, `auditCanonical.ts`, `openapi.json` (gerado: recria, não junta à mão) · Dependências: PR-2 e
-o PR-1 do `BE-INCR-FECHAMENTO-ASSISTIDO` (registro de checks e `periodFingerprint`) · Tamanho: 15 arquivos, ~790 linhas ·
-Aprovação: `revisor-independente` (acesso e dinheiro) · Depois de pronto: PR-4; medir o não funcional · Se der errado:
-`git revert`; o check volta a `PIECE_NOT_BUILT`.
-
-**PR-4** · Branch: `dev/four-way-tela` · Destino: `main` · Sobreposição: `PeriodsPanel.tsx`,
-`ClosingChecklistPanel.tsx`, `accounting.service.ts` e os dois `accounting.json` com o PR-4 do fechamento ·
-Dependências: PR-3 e o PR-4 do fechamento · Tamanho: 9 arquivos, ~600 linhas · Aprovação: verde do CI; revisor se a
-classe de risco pedir · Depois de pronto: nó concluído · Se der errado: `git revert`; as rotas ficam sem tela.
+- **PR-0** · Branch `dev/four-way-contrato` · Sobreposição: `schema.prisma` e `accountingResetClassification.ts` com o
+  PR-1 do fechamento (quem entrar depois refaz a migração) · Dependências: nenhuma · Tamanho: 9 arquivos, ~450 linhas ·
+  Aprovação: `revisor-independente` (tabela contábil) · Depois de pronto: PR-1 · Revertido: três tabelas órfãs.
+- **PR-1** · Branch `dev/four-way-leitura` · Sobreposição: `IJournalEntryRepository.ts` e `JournalEntryRepository.ts` com
+  o PR-1 do fechamento (um método de cada lado) · Dependências: PR-0 · Tamanho: 8 arquivos, ~780 linhas · Aprovação:
+  `revisor-independente` (dinheiro) · Depois de pronto: PR-2 e PR-3 · Revertido: sem dado.
+- **PR-2** · Branch `dev/four-way-base` · Sobreposição: `factory.ts`; `IFiscalDocumentRepository.ts` (conferir os PRs de
+  nota abertos) · Dependências: PR-1 · Tamanho: 14 arquivos, ~760 linhas · Aprovação: `revisor-independente` (lei:
+  base de imposto) · Depois de pronto: PR-4 · Revertido: sem dado.
+- **PR-3** · Branch `dev/four-way-amarre` · Sobreposição: `IPostingRepository.ts` e `PostingRepository.ts` com o PR-1
+  do fechamento · Dependências: PR-1 · Tamanho: 7 arquivos, ~350 linhas · Aprovação: `revisor-independente`
+  (dinheiro) · Depois de pronto: PR-4 · Revertido: o amarre volta à posição de hoje e a `317d` reabre.
+- **PR-4** · Branch `dev/four-way-rodada` · Sobreposição: `closingChecks.ts`, `auditCanonical.ts`, `factory.ts` ·
+  Dependências: PR-2, PR-3 e o PR-1 do `BE-INCR-FECHAMENTO-ASSISTIDO` · Tamanho: 8 arquivos, ~700 linhas · Aprovação:
+  `revisor-independente` (dinheiro) · Depois de pronto: medir o não funcional; PR-5 · Revertido: o check volta a
+  `PIECE_NOT_BUILT`; rodadas gravadas ficam.
+- **PR-5** · Branch `dev/four-way-rotas` · Sobreposição: `routes/accounting.ts`, `docs.paths.ts`, `auditCanonical.ts`,
+  `factory.ts`, `openapi.json` (gerado: recria, não junta à mão) · Dependências: PR-4 · Tamanho: 10 arquivos, ~650
+  linhas · Aprovação: `revisor-independente` (acesso) · Depois de pronto: PR-6 · Revertido: rotas somem; linhas da
+  chave ficam e continuam valendo na rodada do serviço.
+- **PR-6** · Branch `dev/four-way-tela` · Sobreposição: `PeriodsPanel.tsx`, `ClosingChecklistPanel.tsx`,
+  `accounting.service.ts` e os dois `accounting.json` com o PR-4 do fechamento · Dependências: PR-5 e o PR-4 do
+  fechamento · Tamanho: 8 arquivos, ~700 linhas · Aprovação: verde do CI; revisor se a classe de risco pedir · Depois
+  de pronto: nó concluído · Revertido: as rotas ficam sem tela.
 
 ## 11. Dependências de merge
 
-- `docs/adr/PRE-ADR-PROVA-CONTINGENCIA.md` (branch `dev/pre-adr-prova`) · antes deste BRIEF · o BRIEF cita um desenho
-  que não está na `main`.
-- `BE-INCR-FECHAMENTO-ASSISTIDO` PR-1 · antes do PR-3 · sem `closingChecks.ts` e `periodFingerprint` o QV-16 e o
+- `docs/adr/PRE-ADR-PROVA-CONTINGENCIA.md` (`dev/pre-adr-prova`) · antes deste BRIEF · o BRIEF cita desenho fora da `main`.
+- `BE-INCR-FECHAMENTO-ASSISTIDO` PR-1 · antes do PR-4 · sem `closingChecks.ts` e `periodFingerprint` o QV-16 e o
   QV-20 não têm onde ligar.
-- `BE-INCR-FECHAMENTO-ASSISTIDO` PR-4 · antes do PR-4 · o botão no `ClosingChecklistPanel` não existe.
-- PR de cada fato novo (pagamento por linha, estorno de pagamento, gorjeta, contrato recorrente, tesouraria,
-  adquirente) · junto com a linha dele no `FOUR_WAY_SOURCE_ROLE` · origem sem linha que toque receita vira pendência
-  falsa.
+- `BE-INCR-FECHAMENTO-ASSISTIDO` PR-4 · antes do PR-6 · o botão no `ClosingChecklistPanel` não existe.
+- PR-2 e PR-3 · antes do PR-4, em qualquer ordem entre si · a rodada grava a via 4 e o resíduo do balcão.
+- PR de cada fato novo dos vizinhos (§12) · junto com a linha dele no `FOUR_WAY_SOURCE_ROLE` · origem sem linha que
+  toque receita vira pendência falsa.
 
 ## 12. O que cada vizinho precisa mudar (não editei nenhum)
 
 | Vizinho | Mudança |
 |---|---|
-| `dev/brief-fechamento` | (1) pôr `accountingResetClassification.ts` no write-set do PR-1 (fato 25; lacuna `eb1d`); (2) a linha de `FOUR_WAY_RECONCILED` (`:228`) diz "sem nó": agora há nó e este BRIEF; (3) manter a assinatura de `periodFingerprint` (FA-3), que o §5.3 reusa; (4) o "Resolver" precisa abrir um painel dentro da aba `periodos` |
-| `dev/brief-pagamento-misto` | `sale.payment` entra no registro como `OUTSIDE` |
-| `dev/brief-estorno-pagamento` | `sale.refund` e `payment.dispute.*` entram como `OUTSIDE` |
-| `dev/brief-conc-adquirente`, `dev/brief-tesouraria` | as origens novas (repasse, taxa, `treasury.transfer`) entram como `OUTSIDE` |
-| `dev/brief-venda-mista` | nada no registro (a venda mista usa `sale.finalized`). A conferência que ele cria por `findBySource` (`:290`) deve exigir `reversedById` nulo |
-| `dev/pre-adr-receita` | `contract.cycle.billed` entra como `OPENS_SALE`. `sale.tip` (D banco / C `2.1.1.03`) não toca a receber nem receita: entra como `OUTSIDE`, e o código `GORJETA` do PRE-ADR da prova deixa de ser preciso, salvo se a gorjeta for à nota |
+| `dev/brief-fechamento` | (1) `accountingResetClassification.ts` no write-set do PR-1 (fato 25; lacuna `eb1d`); (2) a linha de `FOUR_WAY_RECONCILED` (`:228`) diz "sem nó": agora há; (3) manter a assinatura de `periodFingerprint` (FA-3); (4) o "Resolver" precisa abrir painel dentro da aba `periodos` |
+| `dev/brief-pagamento-misto`, `dev/brief-estorno-pagamento` | `sale.payment`, `sale.refund` e `payment.dispute.*` entram no registro como `OUTSIDE` |
+| `dev/brief-tesouraria` (`4c26c7d22`) | `treasury.transfer`, `cash.session.difference` e `netting` entram como `OUTSIDE`. A guarda de estorno por fora dele trabalha por prefixo; o registro daqui é por nome exato, então cada nome novo precisa da sua linha |
+| `dev/brief-conc-adquirente` (`70258c176`) | `acquirer.fee` e `acquirer.payout` entram como `OUTSIDE` |
+| `dev/brief-venda-mista` | nada no registro. A conferência por `findBySource` (`:290`) deve exigir `reversedById` nulo |
+| `dev/pre-adr-receita` | `contract.cycle.billed` = `OPENS_SALE`. `sale.tip` (D banco / C `2.1.1.03`) = `OUTSIDE`; o código `GORJETA` deixa de ser preciso, salvo se a gorjeta for à nota |
 | `dev/brief-venda-parcelada` (#1743) | a origem do título parcelado entra como `OUTSIDE`; `PARCELADA` não existe mais |
 | `PRE-ADR-PROVA-CONTINGENCIA` | §2.5 diz que o `tenantMemberGate` "já lista" `/api/accounting`: lista como "só dono" (fato 22) |
 
-## 13. Write-set
+## 13. Write-set (contado por nome)
 
-**PR-0:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`,
-`ACC/models/fourWayReconciliation.ts`, `ACC/models/accountingResetClassification.ts`,
-`ACC/dtos/FourWayReconciliationDto.ts`, `ACC/dtos/__tests__/__dto-shapes__.json`,
-`ACC/models/__tests__/fourWayReconciliation.registry.test.ts`.
+**PR-0 (9):** `server/prisma/schema.prisma`, `server/prisma/migrations/**` (1 migração),
+`ACC/models/accountingResetClassification.ts`, `ACC/models/fourWayReconciliation.ts`,
+`ACC/models/__tests__/fourWayReconciliation.registry.test.ts`, `ACC/dtos/FourWayReconciliationDto.ts`,
+`ACC/dtos/__tests__/__dto-shapes__.json`, `ACC/repositories/IFiscalEmissionExpectationRepository.ts`,
+`ACC/repositories/FiscalEmissionExpectationRepository.ts`.
 
-**PR-1:** `ACC/models/fourWayReconciliation.ts` (+ `__tests__/fourWayReconciliation.test.ts`),
-`ACC/repositories/IJournalEntryRepository.ts`, `ACC/repositories/JournalEntryRepository.ts` (+ teste de integração),
-`ACC/services/FourWayReconciliationService.ts` (+ `__tests__/FourWayReconciliationService.integration.test.ts`),
+**PR-1 (8):** `ACC/models/fourWayReconciliation.ts`, `ACC/models/__tests__/fourWayReconciliation.test.ts`,
+`ACC/repositories/IJournalEntryRepository.ts`, `ACC/repositories/JournalEntryRepository.ts`,
+`ACC/repositories/__tests__/JournalEntryRepository.ledgerFacts.integration.test.ts`,
+`ACC/services/FourWayReconciliationService.ts`,
+`ACC/services/__tests__/FourWayReconciliationService.integration.test.ts`, `server/src/lib/factory.ts`.
+
+**PR-2 (14):** `ACC/ports/FourWayCountryPort.ts`, `ACC/paises/br/services/BrFourWayCountry.ts`,
+`ACC/paises/br/services/__tests__/BrFourWayCountry.test.ts`, o repositório da apuração do Simples (interface e
+implementação), o do `TaxAssessment` (interface e implementação), `ACC/repositories/IFiscalDocumentRepository.ts`,
+`ACC/repositories/FiscalDocumentRepository.ts`, `ACC/models/fourWayReconciliation.ts`, o teste do modelo,
+`ACC/services/FourWayReconciliationService.ts`, o teste de integração dele, `server/src/lib/factory.ts`. Os nomes dos
+quatro arquivos de apuração são conferidos no primeiro commit; leitura que já existir tira o arquivo da conta.
+
+**PR-3 (7):** `ACC/services/TieOutDiagnosticService.ts`, `ACC/services/__tests__/TieOutDiagnosticService.test.ts`,
+`ACC/repositories/IPostingRepository.ts`, `ACC/repositories/PostingRepository.ts`,
+`ACC/models/fourWayReconciliation.ts`, `ACC/services/FourWayReconciliationService.ts`, o teste de integração dele.
+
+**PR-4 (8):** `ACC/repositories/IFourWayReconciliationRepository.ts`,
+`ACC/repositories/FourWayReconciliationRepository.ts`, `ACC/services/FourWayReconciliationService.ts`, o teste de
+integração dele, `ACC/domain/audit/auditCanonical.ts`, `ACC/models/closingChecks.ts`, o teste do FA-5,
 `server/src/lib/factory.ts`.
 
-**PR-2:** `ACC/ports/FourWayCountryPort.ts`, `ACC/paises/br/services/BrFourWayCountry.ts` (+ teste),
-`ACC/repositories/ISimplesApuracaoRepository.ts` e a implementação, `ACC/repositories/ITaxAssessmentRepository.ts` e a
-implementação, `ACC/repositories/IFiscalDocumentRepository.ts`, `ACC/repositories/FiscalDocumentRepository.ts`,
-`ACC/models/fourWayReconciliation.ts`, `ACC/services/FourWayReconciliationService.ts`,
-`ACC/services/TieOutDiagnosticService.ts` (+ `__tests__/TieOutDiagnosticService.test.ts`), `server/src/lib/factory.ts`.
-Os nomes dos dois repositórios de apuração são conferidos no primeiro commit; se a leitura já existir, o arquivo sai.
-
-**PR-3:** `ACC/repositories/IFourWayReconciliationRepository.ts`, `ACC/repositories/FourWayReconciliationRepository.ts`,
-`ACC/services/FourWayReconciliationService.ts`, `server/src/controllers/fourWayReconciliationController.ts`,
-`server/src/routes/accounting.ts`, `server/src/routes/docs/accounting.four-way.paths.ts`,
-`server/src/routes/docs.paths.ts`, `server/public/openapi.json`, `server/src/__tests__/openapi-paths.test.ts`,
-`ACC/domain/audit/auditCanonical.ts`, `ACC/models/closingChecks.ts` (+ o teste do FA-5),
-`ACC/dtos/__tests__/__dto-shapes__.json`, `server/src/lib/factory.ts`,
+**PR-5 (10):** `server/src/controllers/fourWayReconciliationController.ts`,
+`ACC/services/FiscalEmissionExpectationService.ts`,
+`ACC/services/__tests__/FiscalEmissionExpectationService.integration.test.ts`, `server/src/routes/accounting.ts`,
+`server/src/routes/docs/accounting.four-way.paths.ts`, `server/src/routes/docs.paths.ts`,
+`server/public/openapi.json`, `ACC/domain/audit/auditCanonical.ts`, `server/src/lib/factory.ts`,
 `server/src/__tests__/fourWayReconciliation.acceptance.test.ts`.
 
-**PR-4:** `my-app/lib/services/accounting.service.ts`,
+**PR-6 (8):** `my-app/lib/services/accounting.service.ts`,
 `my-app/features/accounting/components/FourWayReconciliationPanel.tsx` (+ teste),
 `my-app/features/accounting/components/PeriodsPanel.tsx` (+ teste),
 `my-app/features/accounting/components/ClosingChecklistPanel.tsx`, `my-app/public/locales/pt/accounting.json`,
 `my-app/public/locales/en/accounting.json`.
+
+**O que as rotas novas tocam:** OpenAPI (`docs/accounting.four-way.paths.ts`, `docs.paths.ts`, `openapi.json`; o piso
+de `openapi-paths.test.ts` **não** sobe) · `auditCanonical.ts` (três eventos) · `factory.ts` · guarda de reset (PR-0,
+três tabelas) · snapshot de DTO (PR-0). **Não tocam:** `tenantMemberGate.ts` e `auth.ts` (família "só dono", nenhuma
+rota pública), `server/src/jobs/PurgeDeletedRecords.ts` (sem `deletedAt`), `ACC/policies/*` (sem método novo),
+`ACC/services/ReceitaFiscalService.ts` (reuso), `AccountingScopeSettings`.
 
 **Registros (pontos de estrangulamento):** `server/prisma/schema.prisma`, `server/prisma/migrations/**`,
 `server/src/lib/factory.ts`, `server/src/routes/accounting.ts`, `server/src/routes/docs.paths.ts`,
 `server/public/openapi.json`, `ACC/domain/audit/auditCanonical.ts`, `ACC/dtos/__tests__/__dto-shapes__.json`,
 `ACC/models/accountingResetClassification.ts`, `ACC/models/closingChecks.ts`.
 
-**Não tocados, de propósito:** `server/src/jobs/PurgeDeletedRecords.ts` (sem `deletedAt`),
-`server/src/middleware/tenantMemberGate.ts` e `auth.ts` (não abre nem publica rota),
-`ACC/policies/*` (sem método novo), `ACC/services/ReceitaFiscalService.ts` (reuso sem mudança).
-
 ## 14. Frase de `executa`
 
-> executa o BE-INCR-CONCILIACAO-QUATRO-VIAS, PR-0 a PR-4, com o F-QV-1 na opção ( ), depois do PRE-ADR-PROVA-CONTINGENCIA
-> na main e do PR-1 do BE-INCR-FECHAMENTO-ASSISTIDO mergeado antes do PR-3.
+> executa o BE-INCR-CONCILIACAO-QUATRO-VIAS, PR-0 a PR-6, depois do PRE-ADR-PROVA-CONTINGENCIA na main; o PR-4 espera
+> o PR-1 do BE-INCR-FECHAMENTO-ASSISTIDO e o PR-6 espera o PR-4 dele.
 
 ## 15. As cinco perguntas (OPS-001)
 
-1. **Responde ao objetivo?** Sim: o retrato, a ponte, a pendência, o check e a tela, com o corte em cinco PRs.
-2. **Grau em cada afirmação?** Sim, no §1 e no §2.4. Inferidos: fatos 15, 17, 18 e 21, e três linhas da via 4.
-3. **Caso adversarial tentado:** venda cancelada em outro mês e nota cancelada sem estorno. O primeiro desenho dava
-   pendência falsa em janeiro; virou o critério 5.
-4. **Checagem que teria falhado:** o PRE-ADR dava `/api/accounting` como aberta a funcionário e a emissão como "por
-   unidade". A leitura do `tenantMemberGate.ts` e do `selectDfeEmissor.ts` desmentiu as duas (fatos 12 e 22).
-5. **Verdade e risco nas duas primeiras linhas:** sim.
+1. **Objetivo:** retrato, ponte, pendência, chave de emissão, check e tela, em sete PRs. 2. **Grau:** no §1 e no §2.4;
+inferidos os fatos 15, 17, 18 e 21 e três linhas da via 4. 3. **Caso adversarial:** venda cancelada em outro mês com
+nota cancelada dava pendência falsa em janeiro; virou o critério 5. 4. **Checagem que teria falhado:** o PRE-ADR dava
+`/api/accounting` como aberta a funcionário e a emissão como "por unidade"; `tenantMemberGate.ts` e
+`selectDfeEmissor.ts` desmentiram (fatos 12 e 22). 5. **Verdade e risco nas duas primeiras linhas:** sim.
