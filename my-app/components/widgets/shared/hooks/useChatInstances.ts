@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { ChatService } from '@/lib/services/chat.service';
+import { useLatestRef } from '@/lib/hooks/useLatestRef';
 
 export interface ChatInstanceSummary {
     id: string;
@@ -68,6 +69,9 @@ export function useChatInstances({
     const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
     const [isLoadingInstances, setIsLoadingInstances] = useState<boolean>(false);
     const [loadInstancesError, setLoadInstancesError] = useState<string | null>(null);
+
+    // Lido depois do `await` da exclusão: a conversa aberta pode ter mudado desde o clique.
+    const currentIdRef = useLatestRef(currentWidgetInstanceId);
 
     // Delete state
     const [instanceIdPendingDelete, setInstanceIdPendingDelete] = useState<string | null>(null);
@@ -185,14 +189,14 @@ export function useChatInstances({
 
             await fetchInstances();
 
-            if (instanceId === currentWidgetInstanceId && onActiveInstanceDeleted) {
+            if (instanceId === currentIdRef.current && onActiveInstanceDeleted) {
                 onActiveInstanceDeleted();
             }
         } catch (error: unknown) {
             setDeleteInstanceError(error instanceof Error ? error.message : 'Error deleting chat instance.');
         }
         setIsDeletingInstance(false);
-    }, [fetchInstances, currentWidgetInstanceId, onActiveInstanceDeleted]);
+    }, [fetchInstances, currentIdRef, onActiveInstanceDeleted]);
 
     // RENAME functions
     const startRename = useCallback((instanceId: string) => {

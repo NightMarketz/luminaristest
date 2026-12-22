@@ -24,6 +24,8 @@ interface UseChatInstanceProps {
 interface UseChatInstanceReturn {
   /** ID da instância de chat atualmente carregada. Null se nenhuma estiver carregada ou durante o carregamento inicial. */
   chatInstanceId: string | null;
+  /** ID da conversa aberta de fato: null enquanto a conversa pedida não chegou (`chatInstanceId` ainda é o da anterior). */
+  openChatInstanceId: string | null;
   /** Título da instância de chat atual. */
   chatTitle: string | null;
   /** Função para definir o título da instância de chat (usado para atualizações otimistas ou externas). */
@@ -70,6 +72,7 @@ export function useChatInstance({
   // Isso ajuda a `initializeChat` a saber se deve desativar uma instância anterior que *este hook* carregou.
   const internalPreviousChatIdRef = useRef<string | null>(null);
   const internalWasPreviouslyDuplicateRef = useRef<boolean>(false);
+  const [isAwaitingInstance, setIsAwaitingInstance] = useState<boolean>(false);
   // Só o último pedido de conversa grava estado; resposta de pedido anterior, ou depois de desmontar, é descartada.
   const beginRequest = useLatestRequest();
 
@@ -78,6 +81,7 @@ export function useChatInstance({
     setSeenWidgetId(currentWidgetInstanceId);
     if (currentWidgetInstanceId) {
       setIsInstanceLoading(true);
+      setIsAwaitingInstance(true);
       setIsDuplicateInstance(false);
       setMessages([]);
       setErrorInstance(null);
@@ -128,6 +132,7 @@ export function useChatInstance({
         setErrorInstance('Este chat já está aberto em outro widget.');
         setIsDuplicateInstance(true);
         setChatInstanceId(newChatInstanceId);
+        setIsAwaitingInstance(false);
         internalPreviousChatIdRef.current = newChatInstanceId;
         internalWasPreviouslyDuplicateRef.current = true;
       } else if (newChatInstanceId) { // Procede se newChatInstanceId não for nulo e não for duplicata
@@ -136,6 +141,7 @@ export function useChatInstance({
         internalWasPreviouslyDuplicateRef.current = false;
         internalPreviousChatIdRef.current = newChatInstanceId;
         setChatInstanceId(newChatInstanceId);
+        setIsAwaitingInstance(false);
         setChatTitle(instance.title);
 
         // Notifica o componente pai que este hook ativou esta instância de chat.
@@ -204,6 +210,7 @@ export function useChatInstance({
    */
   const initializeChat = useCallback(function initializeChat(widgetIdToInitialize: string): Promise<void> {
     setIsInstanceLoading(true);
+    setIsAwaitingInstance(true);
     setIsDuplicateInstance(false);
     setMessages([]);
     setErrorInstance(null);
@@ -227,6 +234,7 @@ export function useChatInstance({
   /** Função para limpar o estado do chat. */
   const resetChat = useCallback(() => {
     beginRequest(); // Descarta a resposta de qualquer pedido ainda em voo.
+    setIsAwaitingInstance(false);
     setChatInstanceId(null);
     setChatTitle(null);
     setMessages([]);
@@ -238,6 +246,7 @@ export function useChatInstance({
 
   return {
     chatInstanceId,
+    openChatInstanceId: isAwaitingInstance ? null : chatInstanceId,
     chatTitle,
     setChatTitle,
     messages,
