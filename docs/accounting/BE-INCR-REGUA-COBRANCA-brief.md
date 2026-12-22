@@ -568,7 +568,7 @@ Nenhum fork novo. Os herdados estão ratificados:
 | F-VR-14 | baixa por perda | na régua (segundo BRIEF); aqui nasce a prova | dono, 22/12 | RATIFICADO |
 | "Uma mensagem por cliente" | agrupar títulos | sim | consulta acima | RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext |
 
-### Leituras desta sessão, a confirmar
+### Leituras desta sessão, adotadas por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 - **O nó só fecha com os dois canais** (RC-PR-6). O e-mail não espera o WhatsApp: RC-PR-0 a 5 entregam sozinhos.
 - **"Pediu para parar" tira o envio automático, não a cobrança.** O dono não disse isso; é leitura da LGPD art. 18
