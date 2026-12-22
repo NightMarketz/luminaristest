@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Devolução e cancelamento de venda: estoque e custo do produto; depois, pacote usado em parte (o que sobrou do E-1 do GAP-MAP)"
 estado: "planned"
-estado_detalhe: "22/12: forks F-E1D-1 a 9 ratificados. Parte de produto: BRIEF completo, 2 PRs, falta o `executa`. Parte de pacote: BRIEF em PR próprio depois que o dono responder F-E1D-10 e F-E1D-11 e confirmar a leitura sobre a liquidação na devolução paga"
+estado_detalhe: "22/12: forks F-E1D-1 a 9 ratificados. Parte de produto: BRIEF completo, 2 PRs, falta o `executa`. Parte de pacote: BRIEF em PR próprio depois que o F-E1D-11 for decidido (o dono respondeu \"Aqui depende da lei do consumidor\"; pesquisa legal em andamento) e o dono confirmar a leitura sobre a liquidação na devolução paga. F-E1D-10 ratificado em 22/12: o saldo volta ao pacote"
 depende_de: ["[[D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE]]", "[[D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e, no 2º questionário, F-E1D-2 a 9: \"Aceitar as 8 (Recomendado)\". Cobre só documento: esta nota, a decisão e os BRIEFs. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ registros: []
 ---
 # E1-DEVOLUCAO — devolver ou cancelar uma venda sem deixar número errado
 
-**Estado:** `planned` — 22/12: forks F-E1D-1 a 9 ratificados. Parte de produto: BRIEF completo, 2 PRs, falta o `executa`. Parte de pacote: BRIEF em PR próprio depois que o dono responder F-E1D-10 e F-E1D-11 e confirmar a leitura sobre a liquidação na devolução paga  
+**Estado:** `planned` — 22/12: forks F-E1D-1 a 9 ratificados. Parte de produto: BRIEF completo, 2 PRs, falta o `executa`. Parte de pacote: BRIEF em PR próprio depois que o F-E1D-11 for decidido (o dono respondeu "Aqui depende da lei do consumidor"; pesquisa legal em andamento) e o dono confirmar a leitura sobre a liquidação na devolução paga. F-E1D-10 ratificado em 22/12: o saldo volta ao pacote  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota, a decisão e os BRIEFs. **Não há `executa`.**  
 **Depende de:** [[D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE]]; [[D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO]]  
 **Desbloqueia:** o nó `ESTORNO-PAGAMENTO` usa o crédito que a devolução deixa em `1.1.2.01`  
@@ -29,7 +29,7 @@ de pacote não usado e o custo no cancelamento. Vizinhos: [[PACOTE-VALIDADE]] (g
 
 ## Docs
 
-- [`docs/accounting/BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md`](../../accounting/BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md) — **BRIEF do produto** (F-E1D-2, 8 e 9): fatos com `arquivo:linha` de 22/12, simulação com números, checklist de 7 itens, aceite, reparo das vendas antigas, 2 PRs com ficha e `write_set`, frase de `executa`
+- [`docs/accounting/BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md`](../../accounting/BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md) — **BRIEF do produto** (F-E1D-2, 8 e 9): fatos com `arquivo:linha` de 22/12, simulação com números, checklist de 8 itens, aceite, reparo das vendas antigas, 2 PRs com ficha e `write_set`, frase de `executa`
 - [`docs/accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md`](../../accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md) — o questionário de 22/10 com os 9 forks (hoje ratificados) e o registro das decisões de 17/12 (§B8). Não é o BRIEF que se executa
 - BRIEF do pacote: ainda não está no repositório. Sai em PR próprio
 - [`docs/accounting/PEDIDO-CONTADOR-2026-12-22-DEVOLUCAO-SERVICO-ISS.md`](../../accounting/PEDIDO-CONTADOR-2026-12-22-DEVOLUCAO-SERVICO-ISS.md) — a pergunta do ISS
@@ -41,7 +41,7 @@ Hoje a devolução de produto deixa o custo no resultado e o estoque contábil e
 redução de receita que nunca existiu e o cliente fica com o saldo. Pacote usado em parte não tem saída.
 
 O nó anda em duas partes. **Produto primeiro:** estoque e custo voltam na devolução e no cancelamento, e uma
-varredura única repara as vendas antigas. **Pacote depois:** depende de três respostas do dono (abaixo). Enquanto o
+varredura única repara as vendas antigas. **Pacote depois:** falta decidir o F-E1D-11 e confirmar a leitura sobre a liquidação (abaixo). Enquanto o
 pacote não entra, venda paga com pacote segue barrada na devolução, como hoje.
 
 ## Forks
@@ -51,8 +51,8 @@ pacote não entra, venda paga com pacote segue barrada na devolução, como hoje
 | F-E1D-1 | ratificado em 28/11 — [[D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE]] |
 | F-E1D-2 a 9 | ratificados em 22/12 — [[D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO]] |
 | Liquidação na devolução de pacote pago | **a confirmar pelo dono** (leitura da sessão: não estorna; o valor fica em `1.1.2.01`) |
-| F-E1D-10 | **PENDENTE**: devolver consumo pago com saldo de pacote devolve o saldo? (L-20261222-123805-be45) |
-| F-E1D-11 | **PENDENTE**: pacote não pago e usado em parte, cancelado ou devolvido: como receber o que foi usado? (L-20261222-133152-a06d) |
+| F-E1D-10 | **ratificado em 22/12**: (a) o saldo volta ao pacote — [[D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO]] (L-20261222-123805-be45) |
+| F-E1D-11 | **PENDENTE**: pacote não pago e usado em parte, cancelado ou devolvido: como receber o que foi usado? O dono respondeu em 22/12: "Aqui depende da lei do consumidor". Pesquisa legal em andamento (L-20261222-133152-a06d) |
 
 ## Fronteira
 

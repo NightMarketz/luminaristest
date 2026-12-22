@@ -33,7 +33,7 @@ razão; ficaram de fora o subrazão de estoque (`InventoryItem`) e toda a devolu
 | F-E1D-8 | O reprocessamento refaz a devolução | **(a)** sim. Aqui, só os passos de produto | 22/12/2026: "O reprocessamento conserta o que ficou pela metade." |
 | F-E1D-9 | Estoque das vendas já canceladas | **(a)** o reprocessamento repara | 22/12/2026: a mesma frase |
 
-Os outros forks (F-E1D-1, 3, 4, 5, 6 e 7) e os dois novos (F-E1D-10 e 11) são do BRIEF do pacote. Nenhum item
+Os outros forks (F-E1D-1, 3, 4, 5, 6 e 7) e os dois novos (F-E1D-10, ratificado em 22/12, e F-E1D-11, pendente) são do BRIEF do pacote. Nenhum item
 daqui depende deles.
 
 ## 2. Fatos, conferidos na `main` em 22/12/2026 (`6b81af5d7`)
@@ -55,6 +55,10 @@ Raiz dos caminhos: `server/src/`. Grau: **V** = lido no arquivo nesta sessão; *
 | P11 | Venda paga pode ser devolvida; a liquidação não é estornada e o valor fica credor em `1.1.2.01`. Cancelar venda paga é recusado | `features/dynamicTables/rules/plugins/SalesPlugin.ts:119-120,130`; `SaleReversalBridge.ts:168-174` | V |
 | P12 | Venda paga com item de pacote, ou paga com saldo de pacote, é barrada na devolução | `bridges/SaleReturnGuard.ts:28-33` | V |
 | P13 | Tela: o modal de devolução tem um texto só ("registra a contra-receita") | `my-app/features/dashboard/category-views/finance/components/sales/SaleActionModals.tsx:228-290`; `my-app/public/locales/pt/finance_view.json:148-151` | V |
+| P15 | Mês `HARD_CLOSED` nunca reabre; só o `SOFT_CLOSED` volta a `OPEN` | `features/accounting/services/PeriodService.ts:158-173` | V |
+| P16 | Regra da casa para fato de mês fechado: o estorno é lançamento novo, **datado em período aberto** (trilho T5). O cancelamento da venda já faz assim: estorna com a data de hoje | `docs/adr/ADR-INCR-AP-accounts-payable.md:134-136`; `docs/plano/trilhos/T5.md`; `SaleReversalBridge.ts:89,105,116` (`scopeToday`) | V |
+| P17 | O "reprocessar pendências" de `sale.cogs` lança o custo sem olhar o status da venda; a baixa repetida reaproveita o movimento já gravado | `accountingSyncReconcile.job.ts:2615-2636`; `InventoryService.ts:241-250` | V |
+| P18 | Os outros dois caminhos que lançam `sale.cogs` só agem em venda `Finalized` | ponte: `bridges/SaleSalesAccountingBridge.ts:49` (gate) e `:171`; passada: `accountingSyncReconcile.job.ts:2158-2163` (`classifiedFinalized`) | V |
 | P14 | A família `/api/sales` é "só dono" no portão de funcionário. Este BRIEF não cria rota | `middleware/tenantMemberGate.ts:94` | V |
 
 ## 3. O que muda, com números
@@ -81,8 +85,11 @@ A receita líquida da venda devolvida é 150 − 150 = 0, como hoje. S2 e S3: o 
 | S7 | Cancelar e devolver a mesma venda ao mesmo tempo | Estoque: 1 movimento, porque a chave é a mesma nos dois ramos. `sale.cogs`: 1 estorno. **Fora daqui:** o razão recebe o estorno da receita **e** o 3.2 (lacuna `L-20261222-123138-a5c1`, já na caixa) |
 | S8 | Queda depois do estoque e antes do estorno do `sale.cogs` | A venda acabou de mudar: entra na janela da próxima passada. O reprocessamento chama o estoque de novo (sem efeito) e estorna o `sale.cogs` |
 | S9 | Queda depois de mudar o status e antes de qualquer efeito | O mesmo: a próxima passada faz os dois passos |
-| S10 | Mês do lançamento fechado | A guarda de período roda **antes** de tocar o estoque: nada muda e fica a pendência `ACCOUNTING_PERIOD_NOT_OPEN`. Reaberto o mês, quem conclui é o "reprocessar pendências" (P9) |
-| S11 | O mês fecha entre a guarda e o estorno do `sale.cogs` | O estoque já voltou e o razão recusa: fica a mesma pendência, e subrazão e razão divergem em C até alguém reprocessar. É o desenho de 2 commits da baixa (`recordSaleCogs`): subrazão primeiro, razão depois, reprocessamento fecha |
+| S10 | O dia da devolução cai em mês que não está `OPEN` (venda antiga, ou pendência refeita depois) | O estoque e o estorno do `sale.cogs` são datados **hoje**, no fuso da unidade, e o histórico do estorno leva o dia original da devolução (regra P16). Nada fica esperando reabertura: mês `HARD_CLOSED` nunca reabre (P15) |
+| S10b | O mês de **hoje** não está `OPEN` | A guarda roda antes de tocar o estoque: nada muda e fica a pendência `ACCOUNTING_PERIOD_NOT_OPEN`. Ela não é eterna: na próxima vez que o "reprocessar pendências" rodar em dia de mês aberto, conclui com a data desse dia |
+| S10c | Venda cancelada com o `sale.cogs` **já estornado** e sem estoque devolvido | Só falta o estoque. Não há lançamento novo no razão, então **não há guarda de período**: o estoque volta, datado no dia daquele estorno, mesmo com o mês fechado |
+| S12 | A baixa de estoque gravou, o `sale.cogs` falhou e ficou pendente; a venda foi devolvida ou cancelada; alguém roda o "reprocessar pendências" | O retry de `sale.cogs` **não lança** em venda fora de `Finalized` e fecha a pendência (item 8). O estoque já voltou pelo item 1 ou 2; sem `sale.cogs` não há o que estornar. Custo no resultado: 0 |
+| S11 | O mês de hoje fecha entre a guarda e o estorno do `sale.cogs` | O estoque já voltou e o razão recusa: fica a mesma pendência, e subrazão e razão divergem em C até alguém reprocessar. É o desenho de 2 commits da baixa (`recordSaleCogs`): subrazão primeiro, razão depois, reprocessamento fecha |
 
 A intenção fica gravada antes dos efeitos: é o próprio status `Cancelled`/`Returned` da venda. Nenhum passo novo pode
 recusar a operação do usuário: a transição de status não muda neste BRIEF.
@@ -91,12 +98,15 @@ recusar a operação do usuário: a transição de status não muda neste BRIEF.
 
 **PR-1 — servidor: estoque e custo**
 1. Cancelamento devolve o `InventoryItem`. No ramo `Cancelled` do `SaleReversalBridge`, antes do estorno do
-   `sale.cogs`: confere se o período da data do lançamento está aberto (fechado → não toca o estoque, deixa a
-   pendência `ACCOUNTING_PERIOD_NOT_OPEN` e sai); chama `reverseStockForSale(scope, { saleId, reversalEventId:
+   `sale.cogs`: se existe `sale.cogs` ainda `Posted`, confere se o período da data do lançamento (hoje) está aberto
+   (fechado → não toca o estoque, deixa a pendência `ACCOUNTING_PERIOD_NOT_OPEN` e sai). Se o `sale.cogs` já está
+   estornado, **não há guarda**: só falta o estoque (S10c). Chama `reverseStockForSale(scope, { saleId, reversalEventId:
    'sale.reversed:<saleId>', reversalDate })`; estorna o `sale.cogs` como hoje. Cabeçalho `atomicUntil` no JSDoc
    (Contrato §2.3). Testes T2 e T7.
-2. Devolução de produto. No ramo `Returned`: a mesma guarda de período; `reverseStockForSale` com a **mesma** chave
-   `sale.reversed:<saleId>`; depois `reverseEntry` do `sale.cogs` com `reversalPostingDate` = `returnDay`. Venda sem
+2. Devolução de produto. No ramo `Returned`: escolhe a **data do lançamento** — `returnDay` se o mês dele está
+   `OPEN`; senão, hoje no fuso da unidade (regra P16), com o dia original da devolução no histórico do estorno.
+   Depois, a mesma guarda de período sobre essa data; `reverseStockForSale` com a **mesma** chave
+   `sale.reversed:<saleId>`; e `reverseEntry` do `sale.cogs` com `reversalPostingDate` = a data escolhida. Venda sem
    `sale.cogs` (só serviço) não faz nada disso. O 3.2 e o tratamento da venda paga não mudam. Testes T1, T3 e T6.
 3. `reconcileSaleCancellations` ganha a dependência `reverseStock` e a chama antes de olhar o `sale.cogs`, com a
    guarda de período. `retryOneReconcilePendingItem` (ramo `sale.cancelled`) recebe a mesma dependência. Teste T4.
@@ -109,24 +119,30 @@ recusar a operação do usuário: a transição de status não muda neste BRIEF.
      `accounting-sync-reconcile:e1-reparo-produto` não for a data-sentinela `9999-12-31`. A chave é **só deste
      reparo**; outro reparo usa outra chave.
    - **O que faz:** lista as vendas `Cancelled` e `Returned` de todos os tenants, **sem** a marca do reprocessamento,
-     em ordem de `updatedAt`, a partir do cursor (o `watermarkAt` dessa chave; ausente = início), **até 200 vendas por
-     passada**. Passa cada uma pelas funções dos itens 3 e 4. Se as 200 têm o mesmo `updatedAt`, processa todas as
-     daquele instante.
-   - **Cursor:** depois da página, grava o maior `updatedAt` processado. **Não grava** se alguma venda da página
+     com `updatedAt` **estritamente maior** que o cursor (o `watermarkAt` dessa chave; ausente = todas), em ordem de
+     `updatedAt` e, no empate, de `id`, **até 200 vendas**. Depois **completa o instante**: busca todas as outras
+     vendas com `updatedAt` **igual** ao da última da página e as trata na mesma passada, mesmo passando de 200.
+     Assim a página seguinte (`>` cursor) nunca relê nem pula venda, com qualquer número de vendas no mesmo instante.
+     Passa cada uma pelas funções dos itens 3 e 4.
+   - **Cursor:** depois da página, grava o `updatedAt` da última venda tratada (o instante já completo). **Não grava** se alguma venda da página
      falhou e a linha de pendência dela também não gravou (`pendingWriteFailed`, P10): a página é refeita na passada
      seguinte. Venda que falhou e ficou com pendência gravada não segura o cursor.
-   - **Como sabe que terminou:** a página veio com menos de 200 vendas e o cursor pôde ser gravado → grava a
+   - **Como sabe que terminou:** a busca `>` cursor veio com menos de 200 vendas e o cursor pôde ser gravado → grava a
      sentinela e loga `e1-reparo-produto: terminou` com os totais (vendas, reparadas, pendentes).
    - Sem migração: `JobWatermark` já existe. A listagem em página e em ordem é opção nova de
      `findRowsByFieldValueSince` (repositório da DynamicTable, só leitura; nada em `DynamicTableService`).
-   - Teste T8.
+   - Teste T8. Ele confere a chave **literal** `accounting-sync-reconcile:e1-reparo-produto` e que a linha da marca
+     comum do reprocessamento fica **intacta** (mesmo `watermarkAt` antes e depois da varredura).
+8. O "reprocessar pendências" de `sale.cogs` (`retryOneReconcilePendingItem`, ramo `sale.cogs`, P17) passa a olhar o
+   status: venda fora de `Finalized` **não** chama `recordSaleCogs` nem lança, e a pendência é dada por resolvida.
+   Os outros dois caminhos que lançam `sale.cogs` já só agem em `Finalized` (P18) e não mudam. Teste T9.
 
 **PR-2 — tela: o texto do modal (depois do PR-1)**
-6. `SaleReasonModal`, devolução: o texto passa a dizer o que acontece. "A devolução registra o valor como devolução
+6. (PR-2) `SaleReasonModal`, devolução: o texto passa a dizer o que acontece. "A devolução registra o valor como devolução
    de venda. Se a venda tem produtos, eles voltam ao estoque pelo custo da venda. Se a venda já foi paga, o valor
    fica como crédito do cliente até o reembolso." Cancelamento: "O cancelamento desfaz a venda. Se ela tem produtos,
    eles voltam ao estoque pelo custo da venda." Chaves em `finance_view.json`, em `pt` e `en`. Teste V1.
-7. O modal não ganha chamada nova: o texto é fixo e os estados de carregando, erro e sem permissão da confirmação
+7. (PR-2) O modal não ganha chamada nova: o texto é fixo e os estados de carregando, erro e sem permissão da confirmação
    são os que já existem. Teste V2 (o envio, o erro do servidor mostrado e o fechar por Esc continuam funcionando).
 
 **Gates que o diff aciona:** `npx tsc --noEmit` em `server/` e em `my-app/`; `npm run check:arch` (a ponte chama
@@ -138,8 +154,8 @@ auditoria novo (`inventory.reversed` já existe); nenhum DTO, rota ou openapi mu
 ```ts
 // features/accounting/services/InventoryService.ts — já existe (D8); passa a ter chamador
 reverseStockForSale(scope, { saleId, reversalEventId: `sale.reversed:${saleId}`, reversalDate: Date })
-//   reversalDate: Cancelled → dia do estorno do sale.cogs (se já existe) ou hoje no fuso da unidade;
-//                 Returned  → returnDay (o dia do 3.2)
+//   reversalDate: Cancelled → dia do estorno do sale.cogs (se já existe; sem guarda de período) ou hoje;
+//                 Returned  → returnDay se o mês dele está OPEN; senão hoje (P16), com o dia original no histórico
 
 // jobs/accountingSyncReconcile.job.ts
 interface SaleCancellationReconcileDeps { /* + */
@@ -176,7 +192,10 @@ const E1_REPARO_FIM = new Date('9999-12-31T00:00:00.000Z');                   //
 4. **Dado** uma venda só de serviço, **quando** o operador a devolve ou cancela, **então** nenhum movimento de estoque nasce e o razão fica como hoje (S5) — *Verificação:* `integration` (T6).
 5. **Dado** uma devolução em que a ponte falhou depois do movimento de estoque e antes do estorno do `sale.cogs` (falha externa), **quando** o reprocessamento roda duas vezes, **então** depois da 1ª passada vale o critério 1 e a 2ª não cria movimento nem lançamento (S8) — *Verificação:* `integration` (T5).
 6. **Dado** uma venda de produto, **quando** `cancel` e `return` chegam ao mesmo tempo, **então** existe 1 movimento de estoque `REVERSAL` da venda, não 2 (S7) — *Verificação:* `integration` (T7).
-7. **Dado** o mês do lançamento fechado, **quando** a ponte ou o reprocessamento trata uma devolução de produto, **então** estoque e razão não mudam e existe a pendência `ACCOUNTING_PERIOD_NOT_OPEN`; reaberto o mês, o "reprocessar pendências" conclui (S10) — *Verificação:* `integration` (T4).
+7. **Dado** uma venda de produto devolvida num dia cujo mês está `HARD_CLOSED`, e o mês de hoje `OPEN`, **quando** a varredura a trata, **então** o estoque volta e o `sale.cogs` é estornado com a data de **hoje**, o histórico do estorno traz o dia original da devolução e não nasce pendência (S10) — *Verificação:* `integration` (T4).
+13. **Dado** o mês de hoje fora de `OPEN`, **quando** a ponte trata uma devolução de produto, **então** estoque e razão não mudam e existe a pendência `ACCOUNTING_PERIOD_NOT_OPEN`; **quando** o "reprocessar pendências" roda depois, em dia de mês `OPEN`, **então** conclui com a data desse dia (S10b) — *Verificação:* `integration` (T4).
+14. **Dado** uma venda cancelada com o `sale.cogs` já estornado, sem movimento `REVERSAL`, e o mês daquele estorno `HARD_CLOSED`, **quando** a varredura a trata, **então** o `InventoryItem` volta, datado no dia do estorno, e não nasce pendência (S10c) — *Verificação:* `integration` (T8).
+15. **Dado** uma venda de produto com a baixa de estoque gravada, o `sale.cogs` pendente, e depois devolvida (ou cancelada), **quando** o "reprocessar pendências" trata a linha `sale.cogs`, **então** nenhum `sale.cogs` é lançado, a pendência fica resolvida, o `InventoryItem` está de volta e `4.2` = 0 (S12) — *Verificação:* `integration` (T9).
 8. **Dado** uma venda de produto cancelada antes deste BRIEF (sem movimento `REVERSAL`) e a marca do reprocessamento **gravada depois dela**, **quando** o job roda, **então** a varredura devolve o `InventoryItem`, grava a sentinela ao terminar e a passada seguinte não lista nada por ela — *Verificação:* `integration` (T8).
 9. **Dado** uma página da varredura em que uma venda falha e a linha de pendência dela também não grava, **quando** a passada termina, **então** o cursor não avança e a passada seguinte refaz a mesma página — *Verificação:* `unit` (T8, bloco do cursor).
 10. **Dado** uma lista vazia de vendas canceladas e devolvidas, **quando** o job roda, **então** a varredura grava a sentinela na 1ª passada e não escreve mais nada — *Verificação:* `unit` (T8).
@@ -192,7 +211,7 @@ const E1_REPARO_FIM = new Date('9999-12-31T00:00:00.000Z');                   //
 
 ## Fora de escopo
 
-- **Tudo de pacote:** devolução de pacote, pacote usado em parte, pacote todo usado, o evento `sale.package.refund`, a guarda `SaleReturnGuard`, a prévia da devolução e o IBS/CBS do pacote. É o BRIEF do pacote, em PR próprio, depois que o dono responder F-E1D-10 e F-E1D-11.
+- **Tudo de pacote:** devolução de pacote, pacote usado em parte, pacote todo usado, o evento `sale.package.refund`, a guarda `SaleReturnGuard`, a prévia da devolução e o IBS/CBS do pacote. É o BRIEF do pacote, em PR próprio, depois que o F-E1D-11 for decidido (o F-E1D-10 foi ratificado em 22/12: o saldo volta ao pacote).
 - Reembolso em dinheiro e crédito para outra venda (F-VR-9): nó `ESTORNO-PAGAMENTO`.
 - Devolução parcial por item (`L-20261222-123806-6f79`) e produto devolvido avariado (`L-20261222-123806-62c1`).
 - `stockSync.ts` e o estoque físico da DynamicTable (`L-20261217-213454-b00c`); a trava de itens de venda encerrada (`L-20261217-213453-5933`, `L-20261217-213453-0e91`); cancelar rascunho (`L-20261222-123136-7c91`).
@@ -219,9 +238,10 @@ Sem migração. Quem repara é a varredura do item 5.
 
 | Situação gravada | O que a varredura faz |
 |---|---|
-| `Cancelled`, produto, `sale.cogs` já estornado, sem movimento `REVERSAL` | devolve o `InventoryItem`, datado no dia do estorno |
-| `Returned`, produto, `sale.cogs` `Posted` | devolve o `InventoryItem` e estorna o `sale.cogs`, datados no dia da devolução |
-| Dia do lançamento em mês fechado | nada muda; pendência `ACCOUNTING_PERIOD_NOT_OPEN`; a varredura segue. Quem conclui depois é o "reprocessar pendências" |
+| `Cancelled`, produto, `sale.cogs` já estornado, sem movimento `REVERSAL` | devolve o `InventoryItem`, datado no dia do estorno, **sem guarda de período** (S10c) |
+| `Returned`, produto, `sale.cogs` `Posted`, mês da devolução `OPEN` | devolve o `InventoryItem` e estorna o `sale.cogs`, datados no dia da devolução |
+| `Returned`, dia da devolução em mês que não está `OPEN` | os dois passos saem com a data de hoje e o dia original no histórico (P16, S10) |
+| Mês de hoje fora de `OPEN` | nada muda; pendência `ACCOUNTING_PERIOD_NOT_OPEN`; a varredura segue. O "reprocessar pendências" conclui em dia de mês aberto (S10b) |
 | Venda sem produto | nada |
 
 **Como reverter:** `git revert` do squash. O revert não desfaz os movimentos `REVERSAL` e os estornos de `sale.cogs`
@@ -233,6 +253,11 @@ já gravados; eles estão certos sem o código novo e ficam. Para achá-los: `re
 
 - **E1.** Uma chave de estoque por venda (`sale.reversed:<saleId>`), igual nos dois ramos, para cancelar e devolver
   ao mesmo tempo não dobrarem.
+- **E6.** Data em mês fechado: sigo a regra que já existe (P16: estorno datado em período aberto, T5; o
+  cancelamento já usa hoje). Não é fork. O F-E1D-2 dizia "no dia da devolução"; isso continua valendo quando o mês
+  está aberto. O 3.2 de venda antiga em mês fechado **não** muda aqui: continua como a passada de hoje o trata.
+- **E7.** O retry de `sale.cogs` passa a respeitar o status (item 8), porque sem isso o reparo devolveria o estoque
+  e o custo seria lançado depois.
 - **E2.** A guarda de período vem antes do estoque. A corrida que sobra (S11) fica com o desenho de 2 commits que a
   baixa já usa; não ponho a checagem de período dentro da transação do `InventoryService`, que é de outro incremento.
 - **E3.** Reparo por varredura dentro do job, com cursor e sentinela, e não por script manual: não depende de alguém
@@ -245,14 +270,14 @@ já gravados; eles estão certos sem o código novo e ficam. Para achá-los: `re
 
 | PR | Comportamento | Comando | Invariantes |
 |---|---|---|---|
-| PR-1 | Critérios 1 a 12 | `cd server && npx jest src/__tests__/saleReturn.reversalGaps.integration.test.ts src/__tests__/saleCancellation.reversalGaps.integration.test.ts --selectProjects integration --runInBand` e `npx jest src/jobs --selectProjects unit` | Guarda de período antes do estoque; estoque antes do razão; custo original, nunca o médio atual; 1 movimento de estoque por venda; 3.2, `sale.settled`, `SaleReturnGuard` e o ramo do pacote intocados; a varredura tem chave própria, não avança com `pendingWriteFailed` e para sozinha; `stockSync.ts` e `DynamicTableService.ts` intocados |
+| PR-1 | Critérios 1 a 15 | `cd server && npx jest src/__tests__/saleReturn.reversalGaps.integration.test.ts src/__tests__/saleCancellation.reversalGaps.integration.test.ts --selectProjects integration --runInBand` e `npx jest src/jobs --selectProjects unit` | Guarda de período antes do estoque; estoque antes do razão; custo original, nunca o médio atual; 1 movimento de estoque por venda; 3.2, `sale.settled`, `SaleReturnGuard` e o ramo do pacote intocados; data em período aberto quando o mês do fato fechou; nenhum `sale.cogs` lançado em venda fora de `Finalized`; a varredura tem chave própria, não toca a marca comum, não avança com `pendingWriteFailed`, não relê página e para sozinha; `stockSync.ts` e `DynamicTableService.ts` intocados |
 | PR-2 | Critérios de tela | `cd my-app && npx vitest run features/dashboard/category-views/finance/components/sales` e build de produção | Textos em pt e en; nenhuma chamada nova |
 
 Cada PR é uma sessão nova do implementador e fecha com handoff ao abrir o PR. Revisor independente obrigatório no
 PR-1 (dinheiro).
 
 **Testes-guarda** (nascem vermelhos, no molde do `saleCancellation.reversalGaps.integration.test.ts`: SQLite real,
-preset `beautySalon`, rota real, pré-condição asserida antes da ação): T1 a T8 conforme os critérios. T8 grava a
+preset `beautySalon`, rota real, pré-condição asserida antes da ação): T1 a T9 conforme os critérios. T8 grava a
 marca do reprocessamento **depois** da venda antiga; sem a varredura ele falha.
 
 ## 10. Corte em PRs: ficha e `write_set`
@@ -265,7 +290,7 @@ marca do reprocessamento **depois** da venda antiga; sem a varredura ele falha.
 | Destino | `main` |
 | Sobreposição | conferir PRs abertos em `SaleReversalBridge.ts` e `accountingSyncReconcile.job.ts` |
 | Dependências | nenhuma |
-| Tamanho | 9 arquivos, cerca de 650 linhas |
+| Tamanho | 9 arquivos, cerca de 720 linhas |
 | Aprovação | revisor (dinheiro) |
 | Depois de pronto | Produto devolvido ou cancelado volta ao estoque contábil pelo custo original. A varredura repara as vendas antigas, 200 por passada: conferir no log a linha `e1-reparo-produto: terminou` e as pendências `ACCOUNTING_PERIOD_NOT_OPEN` que sobrarem |
 | Se der errado | `git revert` do squash; movimentos `REVERSAL` e estornos já gravados ficam (§7) |
@@ -310,6 +335,7 @@ marca do reprocessamento **depois** da venda antiga; sem a varredura ele falha.
 
 - Nenhuma conta do §3 foi executada. O tie-out quebrado depois do #849 (P3) é dedução; T2 prova ou refuta.
 - A assinatura completa de `findRowsByFieldValueSince` e o custo da opção de página: não lidos além da interface.
+- Se `reverseStockForSale` tem alguma checagem de período própria (S10c supõe que não): não li o método até o fim.
 - Como `reverseEntry` responde a período fechado (código do erro): assumido igual ao da passada de hoje
   (`classifyBlockedSyncError`, `accountingSyncReconcile.job.ts:692`).
 - Odoo e ERPNext para o F-E1D-2: grau assumido (não lidos). O fork já está ratificado.

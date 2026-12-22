@@ -8,8 +8,8 @@
 > **Este arquivo é o questionário de 22/10 e o registro do §B8; não é mais o BRIEF que se executa.** Os caminhos de
 > arquivo do §B1 são os de outubro. A parte de **produto** (F-E1D-2, 8 e 9: estoque e custo) tem BRIEF novo e completo
 > em [`BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md`](BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md). A parte de **pacote**
-> (F-E1D-1, 3, 4, 5, 6 e 7) ganha BRIEF próprio, em outro PR, depois que o dono responder os forks novos F-E1D-10 e
-> F-E1D-11 (nó [`E1-DEVOLUCAO`](../plano/nos/E1-DEVOLUCAO.md)). Até lá, nada de pacote muda no código.
+> (F-E1D-1, 3, 4, 5, 6 e 7) ganha BRIEF próprio, em outro PR, depois que o fork novo F-E1D-11 for decidido
+> (o F-E1D-10 foi ratificado em 22/12: o saldo volta ao pacote; nó [`E1-DEVOLUCAO`](../plano/nos/E1-DEVOLUCAO.md)). Até lá, nada de pacote muda no código.
 
 ## 0. Cabeçalho
 

@@ -2,12 +2,12 @@
 id: "D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO"
 tipo: "decisao"
 dominio: "contabil"
-titulo: "F-E1D-2 a 9: devolução de produto estorna custo e estoque; pacote usado em parte devolve só o resíduo (FIFO); pacote todo usado é recusado (dono, 22/12)"
+titulo: "F-E1D-2 a 9 e F-E1D-10: devolução de produto estorna custo e estoque; pacote usado em parte devolve só o resíduo (FIFO); pacote todo usado é recusado (dono, 22/12)"
 estado: "decided"
 autorizacao: "dono, chat, 2026-12-22, 2º questionário (AskUserQuestion) da rodada D-2026-12-22-LIDER-DE-MERCADO (#1736), pergunta 'F-E1D-2 a 9': 'Aceitar as 8 (Recomendado)'. Ratifica os 8 forks na opção recomendada. Não é 'executa' do BRIEF."
 atualizado: "2026-12-22"
 ---
-# D-2026-12-22 — F-E1D-2 a 9: devolução de produto, de pacote e de serviço
+# D-2026-12-22 — F-E1D-2 a 9 e F-E1D-10: devolução de produto, de pacote e de serviço
 
 **Forks:** questionário em [`docs/accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md`](../../accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md) (Q2 a Q9).
 **BRIEF que executa a parte de produto (F-E1D-2, 8 e 9):** [`BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md`](../../accounting/BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md).
@@ -42,14 +42,25 @@ Nenhum deles toca a parte de produto. Os três ficam para o BRIEF do pacote, que
    1.1.2.01, como hoje." **Leitura da sessão, a confirmar pelo dono:** a frase do F-VR-9 vale também para o pacote
    pago, e a liquidação não é estornada. O dono não decidiu este caso com estas palavras.
 2. **Consumo pago com saldo de pacote e devolvido.** O F-E1D-7 ("segue como hoje") não cobre: hoje esse caso é barrado
-   (`SaleReturnGuard.ts:30`). Fork **F-E1D-10, PENDENTE** (L-20261222-123805-be45): o saldo volta ao pacote, ou segue
-   barrado?
+   (`SaleReturnGuard.ts:30`). Virou o fork F-E1D-10 (L-20261222-123805-be45), **ratificado no mesmo dia** (seção
+   abaixo).
 3. **Pacote não pago e usado em parte.** Aplicar o F-E1D-3 deixaria o cliente devendo o que usou numa venda encerrada,
    e só venda `Finalized` recebe pagamento (`RegisterPaymentService.ts:62-67`). Fork **F-E1D-11, PENDENTE**
-   (L-20261222-133152-a06d).
+   (L-20261222-133152-a06d). Perguntado ao dono em 22/12, ele respondeu: "Aqui depende da lei do consumidor". O fork
+   **segue PENDENTE**, com pesquisa legal em andamento.
+
+## F-E1D-10 — ratificado (dono, chat, 22/12/2026)
+
+**Pergunta:** cliente pagou um serviço usando o saldo do pacote e depois o serviço foi devolvido. A sessão volta para
+o pacote dele?
+**Resposta (literal):** "Volta ao pacote (Recomendado)". Texto da opção: "O cliente recupera a sessão e usa depois.
+Não há dinheiro a devolver, porque ele já pagou na compra do pacote."
+**O que vira:** opção (a) do F-E1D-10. Na devolução do consumo pago com saldo, o saldo volta ao pacote e nada fica em
+`1.1.2.01`. O desenho dos lançamentos entra no BRIEF do pacote, que ainda não está no repositório. Até lá a guarda
+segue barrando esse caso. Não é `executa`.
 
 ## O que esta decisão não faz
 
 Não autoriza código: falta o `executa` (frase pronta no BRIEF do produto, §13). Não decide reembolso nem crédito para
-outra venda: isso é o F-VR-9, no nó `ESTORNO-PAGAMENTO`. Não ratifica o F-E1D-10 nem o F-E1D-11, e não decide o
+outra venda: isso é o F-VR-9, no nó `ESTORNO-PAGAMENTO`. Não ratifica o F-E1D-11 e não decide o
 ponto 1. Nada de pacote muda no código até o BRIEF do pacote ter PR e `executa` próprios.
