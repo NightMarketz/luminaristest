@@ -361,7 +361,7 @@ Já está implementado! `SalesTable.tsx:152` e `SaleDetailPanel.tsx:115-129` che
 - **Sibling spokes:** [EXPENSES.md](./EXPENSES.md) · [SHARED.md](./SHARED.md)
 - **Skill:** [`category-view-standard`](../../../../../.claude/skills/category-view-standard) — note que Sales se desvia intencionalmente do padrão (master-detail)
 - **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — `FinanceService.createSaleWithItems` é exemplo canônico
-- **Shared types:** `../types/sales.types.ts`, `../types/common.types.ts`
+- **Shared types:** `types/sales.types.ts`, `types/common.types.ts`
 - **Shared hooks:** `useTableRelationLookups`, `useFinanceData`, `useFilterPersistence`
 - **Shared components:** `RelationSelector`, `useConfirmModal`, `StandardPagination`, `FilterBar`, `FilterGroup`
 
