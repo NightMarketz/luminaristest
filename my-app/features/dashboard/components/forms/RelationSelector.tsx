@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useStableT } from '../../../../lib/hooks/useStableT';
+import { useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
 import { fetchRelatedTableData, formatRelatedDisplayValue } from '../shared/relation-utils.client';
 import type { IDynamicTableData } from '../shared/dynamic-tables.client';
 
@@ -49,9 +50,13 @@ function RelationSelector({
   }, [options, search]);
 
   // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  // Só a carga mais nova grava estado: resposta atrasada da tabela anterior daria opções da tabela errada.
+  const beginLoad = useLatestRequest();
   const loadRelatedData = useCallback((): Promise<void> => {
+    const isCurrent = beginLoad();
     return fetchRelatedTableData(targetTable)
       .then((relatedData) => {
+        if (!isCurrent()) return;
         if (!relatedData) {
           setError(tRef.current('common:errorLoading', 'Failed to load data.'));
           return;
@@ -62,12 +67,14 @@ function RelationSelector({
         })));
       })
       .catch(() => {
+        if (!isCurrent()) return;
         setError(tRef.current('common:errorLoading', 'Failed to load data.'));
       })
       .finally(() => {
+        if (!isCurrent()) return;
         setIsLoading(false);
       });
-  }, [targetTable, tRef, filterRecord]);
+  }, [targetTable, tRef, filterRecord, beginLoad]);
 
   // Nova carga (alvo ou filtro mudou): volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
   const [seenLoad, setSeenLoad] = useState({ targetTable, filterRecord });
