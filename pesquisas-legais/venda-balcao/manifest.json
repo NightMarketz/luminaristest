@@ -1,0 +1,102 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 8.078 de 11/09/1990",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "url_final": "https://github.com/ctresb/leis/blob/b7ec7b79cc380cc70b633c8b6c303c25c5b1825c/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "b7ec7b79cc380cc70b633c8b6c303c25c5b1825c",
+      "alertas": [],
+      "baixado_em": "2026-12-22T15:22:11-03:00",
+      "sha256": "fc47a9f4f9647c0bc86ab9399165653c70c0042d5b749b0558c6691a002b7d69",
+      "arquivo": "docs/D01_lei-8078-1990-09-11.md",
+      "texto": "docs/D01_lei-8078-1990-09-11.txt",
+      "bytes": 87892,
+      "sha256_texto": "c6273761bb288a786c0dad69c73ea365fbd354e4bb5811996b801ca65f06309c",
+      "captura": {
+        "anterior": {
+          "slug": "venda-recebivel",
+          "id": "D01",
+          "baixado_em": "2026-10-22T22:14:16-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 8.137 de 27/12/1990",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1990/lei-8137-1990-12-27.md",
+      "url_final": "https://github.com/ctresb/leis/blob/4014f7c4c6ca10c8b2509f14950fdb95d554a963/federal/leis-ordinarias/1990/lei-8137-1990-12-27.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-12-27;8137",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "4014f7c4c6ca10c8b2509f14950fdb95d554a963",
+      "alertas": [],
+      "baixado_em": "2026-12-22T15:22:12-03:00",
+      "sha256": "a2136e863aa9dcd17f462b2cba079b2d7cd4a283e9759a9ca53905cc7e7994f5",
+      "arquivo": "docs/D02_lei-8137-1990-12-27.md",
+      "texto": "docs/D02_lei-8137-1990-12-27.txt",
+      "bytes": 13617,
+      "sha256_texto": "db521e6c935225874ac49f7dd5ded2bb9661e121966aa14b37791d84442a3fd5",
+      "captura": {
+        "anterior": {
+          "slug": "brief-eficiencia-fiscal",
+          "id": "D02",
+          "baixado_em": "2026-10-22T13:20:36-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei nº 8.846 de 21/01/1994",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1994/lei-8846-1994-01-21.md",
+      "url_final": "https://github.com/ctresb/leis/blob/54f8d9456106f1cfcce59cc4dd9efc4c4d60ac06/federal/leis-ordinarias/1994/lei-8846-1994-01-21.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1994-01-21;8846",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "54f8d9456106f1cfcce59cc4dd9efc4c4d60ac06",
+      "alertas": [],
+      "baixado_em": "2026-12-22T15:22:18-03:00",
+      "sha256": "fe9265f90651e11e094ddc313e90192aac3ab0a2a23f6b432558e71e57af4386",
+      "arquivo": "docs/D03_lei-8846-1994-01-21.md",
+      "texto": "docs/D03_lei-8846-1994-01-21.txt",
+      "bytes": 8654,
+      "sha256_texto": "da9365dc245b2091cd79888d6465a086491a3902af955e12691a0e6562637d80",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "RICMS - Artigo 452 a 454 A\r\n\t\t\t\t\t\t\r\nCapítulo VI - DA DEVOLUÇÃO E DO RETORNO DE MERCADORIA",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/art452.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/art452.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T15:22:45-03:00",
+      "sha256": "4653e7bbab7116da4e389681d5dcfff0a24c72fd5ee06ef63952670c54674c07",
+      "arquivo": "docs/D04_art452-aspx.html",
+      "texto": "docs/D04_art452-aspx.txt",
+      "bytes": 166530,
+      "sha256_texto": "01dfc67872b36a7c939f925881310316b13b976943e10accf5b7ead5ab24230a",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "venda-balcao",
+  "pergunta": "Venda de balcao: o que a lei exige do comprovante quando a nota nao sai na hora, validade do orcamento, e direito de troca",
+  "criado": "2026-12-22T15:21:52-03:00"
+}
