@@ -26,7 +26,7 @@ perfil_evidencia: "BRIEF escrito em 22/12. Model novo (`SaleTip`), conta nova de
 
 ## Docs
 
-- **BRIEF:** [`BE-INCR-GORJETA-brief.md`](../../accounting/BE-INCR-GORJETA-brief.md) — servidor e tela, 20 critérios, 9 PRs
+- **BRIEF:** [`BE-INCR-GORJETA-brief.md`](../../accounting/BE-INCR-GORJETA-brief.md) — servidor e tela, 21 critérios, 9 PRs
 - [[D-2026-12-22-RECEITA-RECORRENTE-FORKS]] — a cédula, com as falas
 - [`PRE-ADR-RECEITA-RECORRENTE`](../../adr/PRE-ADR-RECEITA-RECORRENTE.md) — §4 (lei), §5 (desenho), §10 (contador)
 - Lei: [`pesquisas-legais/gorjeta/relatorio.md`](../../../pesquisas-legais/gorjeta/relatorio.md) (folha, desconto,
