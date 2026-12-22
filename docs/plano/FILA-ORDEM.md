@@ -136,9 +136,10 @@ folha.
 | Restauração que aprova backup sem contagens (o backup de banco vazio já falha desde o #1553) | `c08b` |
 | Tela contábil com dado da unidade anterior | `5c56`, `4597`, `c592`, `39f3` |
 | Lista que corta em 200 sem avisar | `0561`, `acad`, `bec8` |
+| Campo apagado na edição volta calado, em toda tabela | `c693` |
 
 Frase para autorizar o lote: *"executa o lote da onda 1 da FILA-ORDEM (b00c, 5933, 0e91, a5c1, 8d5b, d3aa, 0ade, 448f,
-7c91, 84e1, b4cf, 17fd, 4747, 77aa, 72d3, c4d3, c08b, 5c56, 4597, c592, 39f3, 0561, acad, bec8), sem merge"*.
+7c91, 84e1, b4cf, 17fd, 4747, 77aa, 72d3, c4d3, c08b, 5c56, 4597, c592, 39f3, 0561, acad, bec8, c693), sem merge"*.
 
 - As três primeiras linhas mexem nos mesmos arquivos (`stockSync.ts`, `saleItems.ts`, `DynamicTableService.ts`): um PR por
   vez, nesta ordem, e antes da devolução de pacote. `a5c1` e `8d5b` tocam o motor da DynamicTable: revisão independente.

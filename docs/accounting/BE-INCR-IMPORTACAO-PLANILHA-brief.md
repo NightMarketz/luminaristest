@@ -1,7 +1,7 @@
 # BE-INCR-IMPORTACAO-PLANILHA — clientes, produtos e serviços por planilha (BRIEF)
 
 > **Verdade:** o primeiro cliente digita a base inteira; a importação que existe só serve à contabilidade e não lê o CSV que o Excel brasileiro salva (separador `;`).
-> **Risco:** o cadastro de cliente exige e-mail e salão tem muito cliente sem e-mail: nesta fatia a linha sem e-mail sai como inválida, com o motivo, até o dono decidir o F-IP-5; "desfazer" não tem regra em nenhum dos dois ERPs consultados; a guarda do arquivo com CPF é ponto de lei. Os três estão como fork `PENDENTE`.
+> **Risco:** o e-mail do cliente deixa de ser obrigatório em todo o sistema, não só na planilha, e as tabelas já instaladas pedem ajuste próprio (IP-21); "desfazer" não tem regra em nenhum dos dois ERPs consultados. O dono respondeu os três forks em 22/12 ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]); nenhum fica pendente.
 
 > Sessão `sessao-planejamento`, 22/12/2026; corrigido nas rodadas 1 e 2 da revisão (§16). Na rodada 2 o PR foi
 > dividido: este BRIEF ficou só com a planilha de clientes, produtos e serviços. Servidor e tela no mesmo BRIEF
@@ -13,9 +13,10 @@
 1. O cliente baixa um modelo, preenche no Excel e envia. Vale CSV e XLSX.
 2. Antes de gravar, vê a prévia: quantas linhas criam, quantas atualizam, quantas têm erro e qual erro.
 3. Enviar o mesmo arquivo de novo não duplica.
-4. Duas coisas **não entram agora** e viram fatia seguinte (§13): cliente sem e-mail e estoque por planilha. Até lá,
-   linha de cliente sem e-mail aparece na prévia como inválida, com o motivo.
-5. Você decide 3 pontos (§6): cliente sem e-mail, o desfazer e a guarda do arquivo.
+4. Cliente sem e-mail entra: o e-mail passa a ser opcional no cadastro, na tela e na planilha. Preenchido, não repete.
+5. Dá para desfazer uma importação, sem prazo. O que já foi usado ou editado fica, e a tela diz por quê.
+6. O arquivo é apagado ao confirmar, ou em 7 dias. Os dados pessoais da prévia saem em 30 dias.
+7. Estoque por planilha **não entra agora** (§13): espera o estoque com valor.
 
 ## 0. Contexto fixo
 
@@ -94,8 +95,8 @@ Reusa sem mudar: tabela de job, estados (`VALIDATED`, `COMMITTING`, `COMMITTED`,
 
 ## 3. Checklist de comportamentos
 
-Cada item vira um commit com o id no título (`IP-1`…). Os ids **IP-16** (estoque por planilha) e **IP-21** (cliente
-sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias seguintes (§13).
+Cada item vira um commit com o id no título (`IP-1`…). O id **IP-16** (estoque por planilha) saiu deste BRIEF e não
+foi reaproveitado: é a fatia seguinte (§13).
 
 **Leitor de planilha (vale também para a importação contábil)**
 
@@ -126,8 +127,8 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
   uma linha por registro, cada uma `VALID` ou `INVALID`, com a ação prevista (`CREATE`, `UPDATE`, `SKIP`) e os erros.
 - **IP-9** — Validação por tipo (tabela do §4): obrigatório, tamanho, CPF/CNPJ com dígito verificador, e-mail, UF,
   número não negativo, chave repetida dentro do arquivo, unidade que não existe. Linha de cliente **sem e-mail** é
-  `INVALID`, campo `email`, com a mensagem "o cadastro de clientes exige e-mail; preencha o e-mail desta linha para
-  importar" (o cadastro exige: `TextPresets.ts:36-42`). Muda só se o F-IP-5 for (a), na fatia seguinte.
+  `VALID` (IP-21). A regra lê o `required` da tabela **instalada**, recebido por parâmetro: se naquela conta o e-mail
+  ainda for obrigatório, a linha é `INVALID`, campo `email`, com "o cadastro de clientes desta conta exige e-mail".
 - **IP-10** — Identificar "o mesmo" (§4) e modo do envio: `CREATE_AND_UPDATE` (padrão) ou `CREATE_ONLY` (existente vira
   `SKIP`). Célula vazia **não apaga** valor que já existe. Linha sem chave sempre cria; se já existe item com o mesmo
   nome, a prévia **avisa** e não bloqueia.
@@ -153,16 +154,34 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 - **IP-15** — Arquivo de erros: `GET …/jobs/:jobId/errors?format=csv|xlsx` devolve as linhas `INVALID` e `FAILED` com
   número da linha, campo e mensagem, mais as colunas originais. É do serviço novo; o `EXPORT_IMPORT_ERRORS` contábil
   continua como está.
-- **IP-17** — Desfazer (depende do F-IP-2): `POST …/jobs/:jobId/undo`. Linha **criada** é desativada (soft-delete) se
+- **IP-17** — Desfazer, sem prazo (F-IP-2 (a)): `POST …/jobs/:jobId/undo`. Linha **criada** é desativada (soft-delete) se
   nada a usa. Linha **atualizada** só volta à versão anterior se a versão atual ainda é a que a importação gravou
   (`writtenVersion`); se alguém editou depois, fica como está e sai listada como "editada depois". O que não pôde
   voltar sai listado, com o motivo.
-- **IP-18** — Guarda do arquivo (depende do F-IP-3): o arquivo bruto é apagado ao fim da confirmação e, sem
-  confirmação, 7 dias depois do envio. As linhas de prévia perdem os dados pessoais (`rawJson`, `normalizedJson`)
-  30 dias depois; ficam contagem, hash, `targetId`, `externalCode` e versões.
+- **IP-18** — Guarda do arquivo (F-IP-3 (a)): o arquivo bruto é apagado ao fim da confirmação e, sem confirmação,
+  7 dias depois do envio. As **linhas** da prévia ficam: até 30 dias do envio ainda dá para confirmar por elas. Com 30
+  dias elas perdem os dados pessoais (`rawJson`, `normalizedJson`), confirmadas ou não; ficam contagem, hash,
+  `targetId`, `externalCode` e versões, que é tudo de que o `undo` precisa. Depois disso, `commit` de linha ainda não
+  gravada responde 409 `PREVIEW_EXPIRED` ("envie o arquivo de novo"), e o arquivo de erros traz só linha, campo e motivo.
 - **IP-19** — Auditoria: `cadastro_import.uploaded`, `.committed`, `.undone` na allowlist do `auditCanonical.ts`, no
   mesmo commit. Payload só com tipo, contagens e hash: **nenhum** nome, CPF, e-mail ou telefone.
 - **IP-20** — OpenAPI e snapshot de shape dos DTOs.
+- **IP-21** — Cliente sem e-mail (F-IP-5 (a)):
+  - **Tabela nova:** em `CustomerModule.ts:36`, `email` vira `{ ...email, required: false }`. `unique` fica. A clínica
+    herda por referência (`AestheticClinicCustomerModule.ts:36`). `TextPresets.email` **não muda**: funcionário e
+    fornecedor seguem com e-mail obrigatório.
+  - **Tabela já instalada:** ajuste próprio, porque a sincronização de presets nunca muda `required`
+    (`PresetSyncService.ts:39-40`, `:220`). Molde: `SchedulingRolloutService.ts:87-100` e `scripts/scheduling-rollout.ts`.
+    Para cada conta com a tabela `customers`: se o campo `email` existe e é obrigatório, passa a opcional, e **só isso**
+    muda (`updateTableSchemaAsSystem(…, 'none')`: afrouxar não invalida linha). Sem o campo, pula. Repetir não grava nada.
+  - **Dois clientes sem e-mail não colidem:** a unicidade pula valor ausente e nulo (`GovernanceEngine.ts:180-187`).
+    Pela API, `''` segue recusado como e-mail inválido (`SchemaValidator.ts:74`); ausente ou `null` passa.
+  - **Tela:** asterisco e trava somem sozinhos, porque leem o `required` da tabela (`DynamicForm.tsx:222`,
+    `PeopleWizardModal.tsx:147`, `:290`). Um conserto: o assistente envia `''` quando a pessoa digita o e-mail e apaga, e a
+    API recusa. Ele passa a não enviar campo em branco.
+  - **Quem usa o e-mail:** a cobrança pede o e-mail do pagador na hora e continua pedindo
+    (`ChargeReceivableModal.tsx:278`, `CollectionChargeDto.ts:35`). A emissão de nota não lê o e-mail do cliente
+    (`FiscalDocumentEmissionService.ts`, busca por `email` sem resultado).
 
 **Tela**
 
@@ -173,7 +192,7 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 - **IP-24** — Confirmação com barra de progresso por lote; se a rede cair, "continuar" retoma do ponto.
 - **IP-25** — Aviso antes de enviar clientes: "A planilha tem dados pessoais. Envie só o que você usa para atender."
 - **IP-26** — Estados: vazio, carregando, erro com "tentar de novo", sem permissão. 375 px. Só teclado. `pt` e `en`.
-- **IP-27** — Desfazer na tela (só se o F-IP-2 for (a) ou (b)): botão "Desfazer esta importação" no passo de resultado,
+- **IP-27** — Desfazer na tela: botão "Desfazer esta importação" no passo de resultado,
   com confirmação. Depois, a tela lista o que voltou e o que ficou (`KEPT`), com o motivo de cada linha.
 
 ## Critérios de aceite (DoR)
@@ -188,15 +207,18 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 8. **Dado** 300 serviços **sem chave** (sem `codigo`) e um `commit` interrompido logo depois de gravar o registro da linha 150 (falha injetada antes de fechar a transação da linha), **quando** a tela chama `commit` de novo até o fim, **então** existem exatamente 300 serviços — *Verificação:* `*.integration.test.ts`
 9. **Dado** um cliente já cadastrado com telefone e uma linha do arquivo com o mesmo CPF e telefone vazio, **quando** confirmado em `CREATE_AND_UPDATE`, **então** o telefone do cadastro não muda — *Verificação:* `*.integration.test.ts`
 10. **Dado** um arquivo de serviços com uma linha sem `categoria` e outra sem `duracao_min`, **quando** enviado, **então** as duas são `INVALID` com o campo que falta; **e dado** um arquivo de produtos sem a coluna `uso`, **então** os produtos nascem com `usageType = Sale` — *Verificação:* `*.integration.test.ts`
-11. **Dado** um arquivo de clientes com 3 linhas, uma delas sem e-mail, **quando** enviado, **então** a prévia traz 2 `VALID` e 1 `INVALID`, campo `email`, com a mensagem "o cadastro de clientes exige e-mail; preencha o e-mail desta linha para importar"; **e quando** confirmado, **então** existem 2 clientes novos e nenhum sem e-mail — *Verificação:* `*.integration.test.ts`
+11. **Dado** um arquivo de clientes com 3 linhas, duas delas sem e-mail, **quando** enviado e confirmado, **então** a prévia traz 3 `VALID` e existem 3 clientes novos, dois sem e-mail; **e dado** uma conta em que a tabela de clientes ainda exige e-mail, **então** as duas linhas são `INVALID`, campo `email`, com "o cadastro de clientes desta conta exige e-mail", e nada é gravado por elas — *Verificação:* `*.integration.test.ts`
 12. **Dado** um cliente gravado pela tela com o CNPJ alfanumérico `12.ABC.345/01DE-35` e uma planilha de 2 linhas, a primeira com `12abc34501de35` (o mesmo CNPJ, sem máscara e em minúsculas) e a segunda com `12.AAA.345/01FA-35` (outro CNPJ válido, com **os mesmos dígitos** e letras diferentes), **quando** enviada, **então** a prévia mostra `UPDATE` do cliente que já existe na primeira e `CREATE` na segunda; **e quando** confirmado, **então** existem 2 clientes, o novo gravado como `12.AAA.345/01FA-35`, e o primeiro continua `12.ABC.345/01DE-35`; **e dado** uma linha com `12.ABC.345/01DE-36` (dígito verificador errado), **então** ela é `INVALID` no campo `cpf_cnpj` — *Verificação:* `*.test.ts` (unit, regras) e `*.integration.test.ts`
-13. **Dado** uma importação que atualizou o telefone de um cliente, e o operador editou esse cliente depois, **quando** o job é desfeito, **então** o cliente fica como o operador deixou e a linha sai como `KEPT`, motivo "editada depois"; **e dado** outro cliente atualizado e não editado, **então** ele volta à versão anterior — *Verificação:* `*.integration.test.ts` (vale se o F-IP-2 for (a) ou (b))
+13. **Dado** uma importação que atualizou o telefone de um cliente, e o operador editou esse cliente depois, **quando** o job é desfeito, **então** o cliente fica como o operador deixou e a linha sai como `KEPT`, motivo "editada depois"; **e dado** outro cliente atualizado e não editado, **então** ele volta à versão anterior — *Verificação:* `*.integration.test.ts`
 14. **Dado** um arquivo com 5.001 linhas de dados, **quando** enviado, **então** 400 `IMPORT_TOO_MANY_ROWS`, sem job e sem arquivo guardado — *Verificação:* `*.integration.test.ts`
 15. **Dado** um arquivo só com o cabeçalho, ou sem a coluna obrigatória `nome`, **quando** enviado, **então** 400 com a coluna que falta, sem job — *Verificação:* `*.test.ts` (unit)
 16. **Dado** um usuário sem permissão de gravar na tabela de clientes, **quando** envia `IMPORT_CUSTOMERS`, **então** 403 e nenhum job; **e dado** um job de outra empresa, **quando** consultado, **então** 404 — *Verificação:* `*.integration.test.ts`
 17. **Dado** a coluna `unidade` com um nome que não existe, **quando** enviado, **então** a linha é `INVALID` com "unidade não encontrada"; **e dado** `unidade` vazia, **então** o registro nasce na unidade da sessão — *Verificação:* `*.integration.test.ts`
 18. **Dado** a gravação de uma linha recusada pela tabela (campo único já usado por outro registro), **quando** o lote roda, **então** só aquela linha fica `FAILED` com a mensagem da tabela e o lote segue — *Verificação:* `*.integration.test.ts`
-19. **Dado** um arquivo confirmado, **quando** a confirmação termina, **então** o arquivo bruto não está mais no armazenamento; **e dado** um job `VALIDATED` com 8 dias, **quando** a limpeza roda, **então** o arquivo e as linhas somem (vale se o F-IP-3 for (a)) — *Verificação:* `*.integration.test.ts`
+19. **Dado** um arquivo confirmado, **quando** a confirmação termina, **então** o arquivo bruto não está mais no armazenamento; **e dado** um job `VALIDATED` com 8 dias, **quando** a limpeza roda, **então** o arquivo some, as linhas ficam e o `commit` ainda grava; **e dado** um job com 31 dias, **quando** a limpeza roda, **então** `rawJson` e `normalizedJson` de todas as linhas ficam vazios, o `commit` do que faltava responde 409 `PREVIEW_EXPIRED` e o `undo` do que foi gravado continua funcionando — *Verificação:* `*.integration.test.ts`
+20. **Dado** a tabela de clientes com e-mail opcional, **quando** a API recebe dois clientes sem e-mail e um terceiro com o e-mail de um cliente que já existe, **então** os dois primeiros são gravados e o terceiro é recusado por e-mail repetido; **e quando** recebe `email: ""`, **então** responde 400 — *Verificação:* `*.integration.test.ts`
+21. **Dado** uma tabela de clientes instalada antes desta mudança, com um campo criado pelo dono, **quando** o ajuste roda duas vezes, **então** só o `required` do `email` muda na primeira, nada é gravado na segunda, o campo do dono continua e as tabelas de funcionários e fornecedores não mudam — *Verificação:* `*.integration.test.ts`
+22. **Dado** o assistente de novo cliente com o e-mail digitado e depois apagado, **quando** a pessoa salva, **então** o envio não leva a chave `email` e o cliente é criado — *Verificação:* `vitest`
 
 - [ ] O arquivo de erros baixado abre no Excel brasileiro com acentos e colunas separadas, e nenhuma célula de texto começa com `=`, `+`, `-` ou `@` sem apóstrofo — *Verificação:* `*.test.ts` (unit)
 - [ ] A importação contábil que já existe continua passando nos testes dela depois do IP-1 a IP-4, e passa a aceitar CSV com `;` — *Verificação:* `*.integration.test.ts`
@@ -204,7 +226,7 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 - [ ] `GET /data-exchange/jobs` não devolve job de cadastro — *Verificação:* `*.integration.test.ts`
 - [ ] Funcionário (membro do tenant) recebe 403 `MEMBER_ROUTE_NOT_ENABLED` em toda rota de `/api/cadastro-imports`, e o teste de inventário do gate passa com a família nova — *Verificação:* `tenantMemberGate.inventory.test.ts` e `*.integration.test.ts`
 - [ ] O assistente mostra os quatro estados, funciona a 375 px sem rolagem horizontal e só com teclado — *Verificação:* `vitest` e `runbook-tela`
-- [ ] Com o F-IP-2 em (a) ou (b), o passo de resultado tem "Desfazer esta importação", pede confirmação e mostra as linhas `KEPT` com o motivo — *Verificação:* `vitest`
+- [ ] O passo de resultado tem "Desfazer esta importação", pede confirmação e mostra as linhas `KEPT` com o motivo — *Verificação:* `vitest`
 - [ ] Toda chave de texto nova existe em `pt` e `en` — *Verificação:* `vitest` (paridade i18n)
 - [ ] **Não funcional:** enviar e validar 5.000 linhas de clientes termina em ≤ 15 s, e cada lote de 500 linhas confirma em ≤ 30 s, medido em teste de integração no CI — *Verificação:* `*.integration.test.ts`
 
@@ -217,7 +239,8 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 - Mudar `DynamicTableService` ou criar gravação em massa no motor.
 - Fotos, anexos e campos personalizados que o cliente criou na tabela.
 - **Estoque por planilha** (quantidade e custo): fatia seguinte (§13). Depende do estoque com valor, que saiu do #1738.
-- **Cliente sem e-mail**: fatia seguinte (§13). Depende do F-IP-5. Aqui a linha sem e-mail é inválida, com o motivo.
+- **Tirar o e-mail de um cliente que já tem um:** a edição não apaga campo nenhum, em nenhuma tabela (lacuna
+  `L-20261222-150616-c693`, no lote de defeitos da onda 1).
 - Abrir a importação ao funcionário (membro do tenant): a família de rotas nasce `só dono`.
 - Reescrever CPF, CNPJ ou telefone já gravados para um formato único.
 - Nome como chave de produto ou de serviço.
@@ -226,7 +249,7 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 
 | Tipo | Colunas (`*` obrigatória na planilha) | "O mesmo" é, nesta ordem |
 |---|---|---|
-| Clientes | `codigo`, `nome`*, `cpf_cnpj`, `email`*, `telefone`, `inscricao_estadual`, `cep`, `rua`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, `unidade` | `codigo` → `cpf_cnpj` → `email`. Sem nenhum dos três: sempre cria |
+| Clientes | `codigo`, `nome`*, `cpf_cnpj`, `email`, `telefone`, `inscricao_estadual`, `cep`, `rua`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, `unidade` | `codigo` → `cpf_cnpj` → `email`. Sem nenhum dos três: sempre cria |
 | Produtos | `codigo`, `nome`*, `marca`, `sku`, `categoria`, `uso`, `preco_venda`, `unidade` | `codigo` → `sku`. Sem nenhum dos dois: sempre cria |
 | Serviços | `codigo`, `nome`*, `categoria`*, `preco`*, `duracao_min`*, `ativo` | `codigo`. Sem ele: sempre cria |
 
@@ -235,7 +258,7 @@ sem e-mail) saíram deste BRIEF e não foram reaproveitados: são as fatias segu
 | Tabela | Campo obrigatório | Onde | Na planilha |
 |---|---|---|---|
 | Clientes | `name` | `TextPresets.ts:13` | coluna `nome`, obrigatória |
-| Clientes | `email` | `TextPresets.ts:36` | coluna `email`, obrigatória: linha sem e-mail é `INVALID` com o motivo (IP-9). O F-IP-5 decide se deixa de ser, na fatia seguinte |
+| Clientes | `email` | `TextPresets.ts:36` | deixa de ser obrigatório no PR-2b (IP-21); coluna `email`, opcional |
 | Produtos | `name` | `TextPresets.ts:13` | coluna `nome`, obrigatória |
 | Produtos | `usageType` | `SelectPresets.ts:69-76` | coluna `uso` (`venda`, `interno`, `ambos`); vazia ou ausente vale o padrão declarado **`venda`** |
 | Serviços | `name` | `TextPresets.ts:13` | coluna `nome`, obrigatória |
@@ -300,7 +323,7 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
 | `GET /jobs/:jobId`, `GET /jobs/:jobId/rows?status=` | resumo e linhas |
 | `GET /jobs/:jobId/errors` | arquivo de erros |
 | `POST /jobs/:jobId/commit` | grava o próximo lote |
-| `POST /jobs/:jobId/undo` | desfaz (F-IP-2) |
+| `POST /jobs/:jobId/undo` | desfaz, sem prazo |
 
 | Borda | Resposta |
 |---|---|
@@ -308,7 +331,7 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
 | Repetição | Mesmo arquivo: 409, ou chave por linha se forçado. `commit` repetido: só grava o que falta. `undo` repetido: devolve o resultado do primeiro |
 | Queda no meio | Registro e marca da linha fecham na mesma transação: ou os dois, ou nenhum. O `commit` seguinte retoma da primeira linha ainda `VALID` |
 | Concorrência | Dois `commit` do mesmo job ao mesmo tempo: a troca para `COMMITTING` é condicional, o segundo recebe 409 `JOB_BUSY`. Job preso em `COMMITTING` há mais de 5 minutos pode ser retomado. Dois jobs diferentes com a mesma chave: a unicidade da tabela é varredura; o segundo pode duplicar. Risco declarado, não fechado aqui |
-| Uso errado | Sem arquivo, tipo desconhecido, extensão que não é CSV nem XLSX: 400. Job que não existe ou de outra empresa: 404. `commit` em job `FAILED` ou `UNDONE`: 409 `INVALID_STATE` |
+| Uso errado | Sem arquivo, tipo desconhecido, extensão que não é CSV nem XLSX: 400. Job que não existe ou de outra empresa: 404. `commit` em job `FAILED` ou `UNDONE`: 409 `INVALID_STATE`. `commit` depois de 30 dias: 409 `PREVIEW_EXPIRED` |
 | Quem pode | Quem pode gravar na tabela do tipo. Ler job: quem o criou ou quem pode gravar na tabela. Funcionário (membro do tenant): 403 `MEMBER_ROUTE_NOT_ENABLED` em toda a família, que entra no gate como `só dono` (IP-7) |
 | Contagem | 5.000 linhas de dados por arquivo; 10 MB; 500 linhas por chamada de `commit`. A conta é por arquivo e não acumula |
 | Limite que recusa × só impresso | Os três recusam. Os tempos do critério não funcional são alvo de teste |
@@ -317,7 +340,10 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
 
 ## 6. Forks e escolhas
 
-### Forks do dono — todos `PENDENTE`
+### Forks do dono — respondidos em 22/12 ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]])
+
+As três respostas são a opção **(a)**: "Desfazer sempre e apagar cedo (Recomendado)" para F-IP-2 e F-IP-3; "Sim, opcional
+(Recomendado)" para F-IP-5. A tabela abaixo é a pergunta como foi feita.
 
 | Fork | Pergunta | Opções | Recomendada | Fonte |
 |---|---|---|---|---|
@@ -334,8 +360,6 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
   passar de 30 s no CI, o teto desce antes do merge e o PR diz o número novo e a medição.
 - **CPF/CNPJ e telefone:** comparar CPF/CNPJ sem máscara e em maiúsculas, sem apagar letra (regra de `stripCnpjMask`),
   e telefone por dígitos; gravar no formato da tela; não reescrever o que existe. Validador reusado: `classifyTaxId`.
-- **Cliente sem e-mail, enquanto o F-IP-5 não sai:** linha `INVALID` com mensagem que diz o porquê (IP-9). Não é
-  escolha de produto: é o que o cadastro já exige hoje (`TextPresets.ts:36-42`).
 - **Funcionário:** a família `cadastro-imports` nasce `só dono` no gate, como `dynamic-tables`. Abrir é outra decisão.
 - **Campos obrigatórios:** `categoria` e `duracao_min` do serviço são obrigatórias na planilha, como na tela; `uso` do
   produto tem padrão `venda`.
@@ -351,7 +375,7 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
   (2) com identificador que casa, atualiza (`inferido`: é o `load` do ORM, que não abri). (4) há um "teste de
   importação" que roda tudo e desfaz a transação antes de gravar de verdade, e a importação pode ir em lotes por
   limite de linhas. (5) não adotada: há comportamento nosso (F-IP-5).
-- **Sem resposta:** (3) desfazer → F-IP-2, ao dono.
+- **Sem resposta:** (3) desfazer → foi ao dono (F-IP-2), respondido em 22/12.
 - **Contexto (não é regra):** o Odoo adivinha separador e codificação do CSV. O ERPNext tem três modos (só inserir, só
   atualizar, inserir ou atualizar) e um "desfazer pular linha", que não é desfazer a importação. No Odoo o contato só
   exige nome; e-mail e telefone são campos livres.
@@ -387,8 +411,6 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
   comentário (`spreadsheet.ts:118`).
 - **Insumo ausente:** não abri como a tabela dinâmica numera versões nem como `restoredFromVersion`
   (`DynamicTableService.ts:774`) restaura. O IP-17 depende disso; o implementador confirma no `BE-INCR-DT-VERSION-LEDGER`.
-- **Insumo ausente (para a fatia seguinte):** não abri a varredura de unicidade para saber se ela ignora campo vazio.
-  O cliente sem e-mail (§13) depende disso: dois clientes sem e-mail não podem colidir.
 - **Insumo ausente:** não medi o custo de 5.000 gravações com varredura de unicidade. Daí a medição no PR-2.
 - **Validador de CPF/CNPJ (resolvido na rodada 2):** `classifyTaxId`, `stripCnpjMask` e `isValidCnpj` em
   `server/src/lib/cnpj.ts`, e `isValidCpf` em `server/src/lib/cpf.ts` (`verificado`, lidos). São bibliotecas puras, sem
@@ -407,6 +429,8 @@ type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: nu
 - Cadastros digitados antes continuam como estão, com a máscara que tiverem. A primeira planilha casa com eles por
   CPF/CNPJ (sem máscara, letras mantidas), e-mail ou `sku`.
 - Jobs contábeis antigos não mudam. O leitor de CSV fica mais tolerante (aceita `;`); arquivo com vírgula segue igual.
+- **Cliente sem e-mail:** quem já existe não muda. Reverter o PR-2b volta a exigir e-mail só em tabela **nova**; nas
+  instaladas o opcional fica, e ninguém perde cadastro.
 - **Reverter o código:** `git revert` do squash. Registros já importados **ficam**: desfazem-se pelo `undo` antes do
   revert, ou à mão. As colunas novas da linha do job ficam órfãs (migration aditiva; o revert do código basta).
 
@@ -425,11 +449,12 @@ Nenhuma peça quebra a `main` sozinha. Não precisa de `integration/*`.
 |---|---|---|---|
 | **PR-1** leitor | IP-1 a IP-4 | CSV brasileiro, célula com tipo, e a importação contábil intacta | handoff após a regressão contábil |
 | **PR-2a** regras por tipo | IP-9, IP-10, IP-11 (funções puras: validar, achar a chave, comparar e formatar) | cada regra do §4, sem banco | handoff após os testes de unidade |
+| **PR-2b** cliente sem e-mail | IP-21 | preset, ajuste das tabelas instaladas e assistente de cadastro | handoff após o critério 22 |
 | **PR-2** cadastro | IP-5 a IP-8, IP-12 a IP-15, IP-19, IP-20 (a migration IP-6 é o primeiro commit) | do modelo ao `commit` em lotes, para clientes, produtos e serviços | handoff após o critério 18 |
 | **PR-3** desfazer e guarda | IP-17, IP-18 | `undo` e limpeza | handoff após o critério 19 |
 | **PR-5** tela | IP-22 a IP-27 | o assistente contra a API | fecha o nó |
 
-Os nomes **PR-2b** e **PR-4** não são usados: eram das duas fatias que saíram (§13).
+O nome **PR-4** não é usado: era do estoque por planilha (§13).
 
 ### O que a revisão da noite deve conseguir provar
 
@@ -437,7 +462,8 @@ Os nomes **PR-2b** e **PR-4** não são usados: eram das duas fatias que saíram
 |---|---|---|---|
 | PR-1 | a leitura dos critérios 1, 4 e 5 e os dois primeiros itens de checklist | `cd server && npx jest src/lib/__tests__/spreadsheet src/features/accounting/services/__tests__/DataExchange --selectProjects unit integration --runInBand` | arquivo com vírgula e UTF-8 lê igual a antes; célula numérica nunca passa pelo conversor de texto; dinheiro nunca passa por `float × 100`; data não recua um dia; teto de células mantido |
 | PR-2a | as regras dos critérios 3, 6, 10, 11, 12 e 15, em unidade | `cd server && npx jest src/features/integration/services/cadastroImport --selectProjects unit` | CPF/CNPJ só aceito com dígito verificador; **nenhuma letra de CNPJ é apagada** (nada de `\D` em CPF/CNPJ); dois CNPJs válidos diferentes nunca comparam iguais; comparação sem máscara nos dois lados; zero à esquerda só é completado em valor só de dígitos; nome nunca é chave; nenhuma função toca banco |
-| PR-2 | critérios 1 a 4, 6 a 12 e 14 a 18, e o item de checklist do funcionário | `cd server && npx jest src/features/integration/services/__tests__/CadastroImport --selectProjects integration --runInBand` e `npm run check:arch` | registro e marca da linha na mesma transação; `DynamicTableService.ts` sem diff; nenhuma gravação com `isSystem`; nenhum dado pessoal em auditoria nem em log; job de outra empresa responde 404; `GET /data-exchange/jobs` não muda de conteúdo; migration só acrescenta coluna; a família `cadastro-imports` está no gate como `só dono`; `CustomerModule.ts` e os presets sem diff (cliente sem e-mail continua inválido) |
+| PR-2b | critérios 20 a 22 | `cd server && npx jest src/features/integration/__tests__/customersEmailOptional --selectProjects integration --runInBand`, `npx jest src/features/dynamicTables/domain/presets --selectProjects unit` e `cd my-app && npx vitest run features/dashboard/category-views/people` | `TextPresets.ts` e `DynamicTableService.ts` sem diff; `unique` do e-mail mantido; só `customers` muda; o ajuste não toca outro campo do esquema |
+| PR-2 | critérios 1 a 4, 6 a 12 e 14 a 18, e o item de checklist do funcionário | `cd server && npx jest src/features/integration/services/__tests__/CadastroImport --selectProjects integration --runInBand` e `npm run check:arch` | registro e marca da linha na mesma transação; `DynamicTableService.ts` sem diff; nenhuma gravação com `isSystem`; nenhum dado pessoal em auditoria nem em log; job de outra empresa responde 404; `GET /data-exchange/jobs` não muda de conteúdo; migration só acrescenta coluna; a família `cadastro-imports` está no gate como `só dono`; presets sem diff |
 | PR-3 | critérios 13 e 19 | o mesmo do PR-2 | `undo` não apaga registro em uso nem edição posterior; nunca apaga de verdade (soft-delete); limpeza não toca job contábil |
 | PR-5 | checklist de tela | `cd my-app && npx vitest run features/dashboard/components/import` e `npx tsc --noEmit` | paridade `pt`/`en`; quatro estados; a tela nunca mostra CPF em mensagem de erro global (só na linha) |
 
@@ -469,6 +495,19 @@ Os nomes **PR-2b** e **PR-4** não são usados: eram das duas fatias que saíram
 | Depois de pronto | Nada muda para quem usa: código sem chamador até o PR-2 |
 | Se der errado | `git revert`; sem dado gravado |
 
+**PR-2b**
+
+| Campo | Valor |
+|---|---|
+| Branch | `dev/planilha-cliente-sem-email` |
+| Destino | `main` |
+| Sobreposição | PRs que editem `CustomerModule.ts` ou `PeopleWizardModal.tsx` |
+| Dependências | nenhuma; pode entrar antes do PR-1 |
+| Tamanho | cerca de 7 arquivos, 300 linhas |
+| Aprovação | revisor: cadastro de pessoa e ajuste em tabela de todas as contas |
+| Depois de pronto | Rodar o ajuste em cópia do banco e depois no banco. Cliente pode ser salvo sem e-mail |
+| Se der errado | `git revert`; clientes sem e-mail ficam |
+
 **PR-2**
 
 | Campo | Valor |
@@ -476,7 +515,7 @@ Os nomes **PR-2b** e **PR-4** não são usados: eram das duas fatias que saíram
 | Branch | `dev/planilha-cadastro` |
 | Destino | `main` |
 | Sobreposição | PRs que editem `schema.prisma`, `lib/factory.ts`, `docs.paths.ts`, `auditCanonical.ts`, `tenantMemberGate.ts` ou o registro de rotas |
-| Dependências | espera o PR-2a. Sem fork: linha de cliente sem e-mail fica `INVALID`, com o motivo (IP-9) |
+| Dependências | espera o PR-2a e o PR-2b |
 | Tamanho | cerca de 14 arquivos, 750 linhas |
 | Aprovação | revisor: dado pessoal, acesso e migration |
 | Depois de pronto | Importação de clientes, produtos e serviços funciona pela API. Rodar a migration antes do código |
@@ -489,7 +528,7 @@ Os nomes **PR-2b** e **PR-4** não são usados: eram das duas fatias que saíram
 | Branch | `dev/planilha-desfazer-guarda` |
 | Destino | `main` |
 | Sobreposição | nenhuma além do PR-2 |
-| Dependências | espera o PR-2; F-IP-2 e F-IP-3 ratificados |
+| Dependências | espera o PR-2 |
 | Tamanho | cerca de 8 arquivos, 450 linhas |
 | Aprovação | revisor: apaga dado e trata lei |
 | Depois de pronto | O arquivo com dado pessoal deixa de ficar guardado; existe desfazer |
@@ -512,17 +551,17 @@ Os nomes **PR-2b** e **PR-4** não são usados: eram das duas fatias que saíram
 
 - PR-1 · antes · do PR-2a: as regras leem a célula com tipo.
 - PR-2a · antes · do PR-2: o serviço chama as regras.
+- PR-2b · antes · do PR-2: o critério 11 grava cliente sem e-mail.
 - Migration IP-6 · antes · do código do PR-2: o serviço grava as colunas novas.
 - PR-2 · antes · dos PRs 3 e 5: eles usam o job de cadastro.
-- PR-3 · antes · do PR-5: a tela chama o `undo` (IP-27). Se o F-IP-2 for (c), o IP-27 não existe e o PR-5 espera só o PR-2.
+- PR-3 · antes · do PR-5: a tela chama o `undo` (IP-27).
 - Nenhuma dependência de outro BRIEF ou de PR aberto.
 
-## 13. Fatias seguintes (fora deste BRIEF)
+## 13. Fatia seguinte (fora deste BRIEF)
 
-Saíram na rodada 2 da revisão, que mandou dividir o PR. Nenhuma tem item, critério, ficha ou `executa` aqui. Cada uma
-pede planejamento próprio.
+Saiu na rodada 2 da revisão, que mandou dividir o PR. Não tem item, critério, ficha nem `executa` aqui.
 
-**1. Estoque por planilha** (era o IP-16, o PR-4 e o critério 12 antigo).
+**Estoque por planilha** (era o IP-16, o PR-4 e o critério 12 antigo).
 - **Motivo:** a planilha de estoque grava quantidade **com custo**, e isso só existe no estoque com valor
   (`BE-INCR-ESTOQUE-COM-VALOR`), que saiu do #1738 e volta em PR próprio, com ADR ainda por ratificar. Sem ele, a
   planilha não tem o que chamar.
@@ -530,23 +569,14 @@ pede planejamento próprio.
 - **O que a revisão já achou (rodada 1, A2):** entrada por planilha em produto que já tem físico dobraria o estoque.
   Quem planejar parte daí: produto com físico é erro de linha.
 
-**2. Cliente sem e-mail** (era o IP-21, o PR-2b e o critério 11 antigo).
-- **Motivo:** depende do fork F-IP-5, que é do dono e está `PENDENTE`.
-- **Até lá:** linha de cliente sem e-mail é `INVALID`, com a mensagem do IP-9 (critério 11).
-- **O que a revisão já achou (rodada 2):** o texto anterior dizia que as tabelas de clientes já instaladas receberiam
-  `email` opcional "pela sincronização de presets". **Não recebem.** A sincronização nunca muda `required` de campo que
-  já existe (`PresetSyncService.ts:39-40`, `:176`) e aborta se mudaria (`:220`); o revisor executou e contou zero
-  gravações. `verificado` nesta sessão por leitura. A fatia pede **ajuste próprio** do esquema das tabelas instaladas, no
-  molde de `SchedulingRolloutService.ts:87-100` (`updateTableSchemaAsSystem(…, 'none')`, linha 95), mais a mudança no
-  preset para as tabelas novas.
-- **A conferir por quem planejar:** se a varredura de unicidade ignora campo vazio (§8), a tela de clientes e as outras
-  tabelas que usam o campo `email`.
-
 ## 14. Write-set
 
 - **PR-1:** `server/src/lib/spreadsheet.ts`, `server/src/lib/__tests__/spreadsheet*.test.ts`,
   `server/src/features/accounting/services/__tests__/DataExchangeImport*.test.ts`.
 - **PR-2a:** `server/src/features/integration/services/cadastroImport/**` (validadores, chaves, comparação e formato; novo).
+- **PR-2b:** `server/src/features/dynamicTables/domain/presets/modules/people/CustomerModule.ts` e o teste de presets,
+  `server/src/features/integration/services/CustomersEmailRolloutService.ts` (novo), `server/src/scripts/customers-email-rollout.ts`
+  (novo), `my-app/features/dashboard/category-views/people/components/PeopleWizardModal.tsx` e os testes.
 - **PR-2:** `server/prisma/schema.prisma`, `server/prisma/migrations/*_data_exchange_row_cadastro/**`,
   `server/src/features/integration/services/CadastroImportService.ts` (novo),
   `server/src/features/integration/services/cadastroImport/**` (modelo e arquivo de erros),
@@ -562,19 +592,14 @@ pede planejamento próprio.
 - **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, o registro de rotas,
   `server/src/docs/docs.paths.ts`, `auditCanonical.ts`.
 - **Lido, sem diff:** `server/src/lib/cnpj.ts` e `server/src/lib/cpf.ts` (o PR-2a importa). Nenhum PR deste BRIEF toca
-  `CustomerModule.ts`, presets ou estoque.
+  `TextPresets.ts` ou estoque.
 - Lugar do serviço (`features/integration/`): `assumido`. Se o `npm run check:arch` recusar integração lendo o
   repositório de jobs contábil, o serviço vai para `features/accounting/services/` com porta de escrita em tabela
   dinâmica, como o `StockRowWriterPort` (`PhysicalStockSync.ts:16-19`). Escolha de rotina: declarar no PR.
 
 ## 15. Frase de `executa`
 
-> Ratifico F-IP-2 (a) e F-IP-3 (a). Executa o BE-INCR-IMPORTACAO-PLANILHA: PR-1, PR-2a, PR-2, PR-3 e PR-5.
-
-Para começar já, sem fork: "Executa o PR-1, o PR-2a e o PR-2 do BE-INCR-IMPORTACAO-PLANILHA."
-
-O F-IP-5 não entra na frase: nenhum PR deste BRIEF depende dele. A resposta do dono ao F-IP-5 abre (ou fecha) a fatia
-"cliente sem e-mail" (§13), que pede planejamento próprio.
+> Executa o BE-INCR-IMPORTACAO-PLANILHA: PR-1, PR-2a, PR-2b, PR-2, PR-3 e PR-5.
 
 ## 16. Correções da revisão (rodadas 1 e 2)
 
@@ -603,3 +628,10 @@ Só o que é da planilha. Os achados do estoque com valor (A1 a A8 e os da rodad
 | Cliente sem e-mail (achado da rodada 2; id não veio no roteiro desta sessão) | O texto prometia mudar as tabelas instaladas "pela sincronização de presets"; ela não muda `required` (`PresetSyncService.ts:39-40`, `:220`). O item saiu (era o IP-21, PR-2b) e virou fatia seguinte, com o achado registrado e o molde certo (§13). Aqui a linha sem e-mail é `INVALID` com o motivo (IP-9, critério 11) |
 | Estoque por planilha | Saiu (era o IP-16, PR-4, critério 12 antigo): depende do estoque com valor. Fatia seguinte (§13) |
 | Releitura desta sessão | O PR-5 esperava o PR-3, mas nenhum item de tela chamava o `undo`: entrou o IP-27. Faltava dizer se a rota nova abre ao funcionário: não abre; a família entra no gate como `só dono` (IP-7, §5, checklist, write-set do PR-2). Validador de CPF/CNPJ deixou de ser insumo ausente (§8) |
+
+**Respostas do dono e sobra da rodada 2** (22/12, depois do #1738)
+
+| Ponto | O que mudou |
+|---|---|
+| F-IP-2, F-IP-3, F-IP-5 | Respondidos na opção (a). O IP-21 e o PR-2b voltam, com o ajuste próprio das tabelas instaladas |
+| Contradição do critério 19 com o IP-18 | O critério apagava as linhas em 7 dias; o item, só o dado pessoal em 30. Vale o item: 7 dias para o arquivo, 30 para o dado pessoal. Entrou o que acontece com o `commit` depois disso |
