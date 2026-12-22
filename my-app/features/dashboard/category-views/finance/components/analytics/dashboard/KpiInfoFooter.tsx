@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useTranslation } from 'next-i18next';
 import { getReadablePeriodInfo } from './kpiUtils';
 
 // =============================================================================
@@ -59,7 +60,9 @@ export default function KpiInfoFooter({
     analysisKind,
     description,
 }: KpiInfoFooterProps) {
-    const periodInfo = getReadablePeriodInfo(datePreset);
+    const { t, i18n } = useTranslation('finance_view');
+    const locale = i18n?.language || 'pt-BR';
+    const periodInfo = getReadablePeriodInfo(datePreset, locale, (k, d) => t(k, d));
     const kpiDisplayType = format === 'percent' ? 'gauge' : (chartType || 'bar');
     const isStock = !isTemporal || analysisKind === 'snapshot';
 

@@ -128,7 +128,8 @@ function flattenKpis(presetGroups: AnalyticsPresetGroup[], chartData: Record<str
 }
 
 export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboardProps) {
-    const { t } = useTranslation(['finance_view']);
+    const { t, i18n } = useTranslation(['finance_view']);
+    const locale = i18n?.language || 'pt-BR';
     const formatCurrencyFn = useFormatCurrency();
     const { presetGroups, chartData, loading, errors, refetchChart, datePreset, setDatePreset } = useAnalyticsData({ presetKey });
 
@@ -264,7 +265,7 @@ export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboa
                                                     <DisplayModeIcon mode={kpi.displayMode} chartType={kpi.chartType} format={kpi.format} />
                                                     <span className={`flex-1 text-xs truncate ${isSelected ? 'font-semibold text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'}`}>{kpi.name}</span>
                                                     <div className="flex flex-col items-end min-w-[60px]">
-                                                        <span className={`text-xs font-mono ${isSelected ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-500 dark:text-gray-400'}`}>{formatKpiDisplayValue(kpi.value, kpi.format, kpi.currency, formatCurrencyFn)}</span>
+                                                        <span className={`text-xs font-mono ${isSelected ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-500 dark:text-gray-400'}`}>{formatKpiDisplayValue(kpi.value, kpi.format, kpi.currency, formatCurrencyFn, locale)}</span>
                                                         {trend && <span className={`text-[10px] font-medium tracking-tight ${trend.isGood ? 'text-emerald-500' : 'text-rose-500'}`}>{trend.formatted}</span>}
                                                     </div>
                                                 </button>

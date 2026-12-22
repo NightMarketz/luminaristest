@@ -13,6 +13,24 @@
       "month": "Month",
       "quarter": "Quarter",
       "year": "Year"
+    },
+    "period": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "last_30_days": "Last 30 days",
+      "last_month": "Last month",
+      "ytd": "Year to date (YTD)",
+      "previous_year": "Previous year",
+      "current": "Current period",
+      "previous": "Previous period",
+      "vs_last_week": "last week",
+      "vs_yesterday": "yesterday",
+      "vs_previous_30_days": "previous 30 days",
+      "vs_last_year": "last year",
+      "vs_last_month": "last month"
     }
   },
   "tabs": {

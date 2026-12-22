@@ -11,6 +11,7 @@ import {
   formatKpiValue,
   isExpandableKpi,
 } from '@/features/dashboard/category-views/finance/utils/kpiHelpers';
+import { useTranslation } from 'next-i18next';
 import { useFormatCurrency } from '@/lib/context/CurrencyContext';
 
 import KpiTooltip from './KpiTooltip';
@@ -112,6 +113,8 @@ function TrendIndicator({ trend }: TrendIndicatorProps) {
  * KpiGridLayout - Renders KPIs in a responsive grid with filtering
  */
 export default function KpiGridLayout({ chart, data, useCurrency, highlightMetric }: KpiGridLayoutProps) {
+  const { i18n } = useTranslation('finance_view');
+  const locale = i18n?.language || 'pt-BR';
   const formatCurrency = useFormatCurrency();
   const [activeFilter, setActiveFilter] = useState('all');
   const [expandedKpi, setExpandedKpi] = useState<string | null>(null);
@@ -203,7 +206,7 @@ export default function KpiGridLayout({ chart, data, useCurrency, highlightMetri
           const isExpanded = expandedKpi === kpi.name;
           const expandable = isExpandableKpi(kpi.name, displayMode, metricHybrid);
 
-          const displayValue = formatKpiValue(kpi.value, format, useCurrency, formatCurrency);
+          const displayValue = formatKpiValue(kpi.value, format, useCurrency, formatCurrency, locale);
 
           const { trend, colorClass, cardClass } = getKpiVisualMeta(
             kpi.name,

@@ -13,6 +13,24 @@
       "month": "Mês",
       "quarter": "Trimestre",
       "year": "Ano"
+    },
+    "period": {
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "daily": "Diário",
+      "weekly": "Semanal",
+      "monthly": "Mensal",
+      "last_30_days": "Últ. 30 Dias",
+      "last_month": "Mês Passado",
+      "ytd": "Anual (YTD)",
+      "previous_year": "Ano anterior",
+      "current": "Período atual",
+      "previous": "Período anterior",
+      "vs_last_week": "semana passada",
+      "vs_yesterday": "ontem",
+      "vs_previous_30_days": "30d anteriores",
+      "vs_last_year": "ano passado",
+      "vs_last_month": "mês passado"
     }
   },
   "tabs": {
