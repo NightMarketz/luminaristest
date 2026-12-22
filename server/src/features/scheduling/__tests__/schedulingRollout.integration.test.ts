@@ -143,22 +143,21 @@ describe('rollout da escala numa instância de antes dela', () => {
     expect(await rows('schedules')).toHaveLength(2);
   });
 
-  it('turno que falha não deixa padrão marcado para trás, nem quando apagar também falha; a rodada seguinte migra todos', async () => {
+  it('turno que falha desfaz o padrão já criado (uma transação só); a rodada seguinte migra todos', async () => {
     await seedLegacyInstance();
     const now = new Date('2026-11-27T12:00:00Z');
     const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
     const create = DynamicTableService.prototype.createTableData;
-    // O processo que morre no meio não chega a compensar: o `deleteTableData` que falha simula isso.
+    // A migração grava padrão e turnos dentro de `runInTransaction` (scripts/scheduling-rollout.ts): o turno recusado
+    // faz o banco desfazer o padrão. Não há compensação com `deleteTableData`; a asserção de `schedules` vazio prova isso.
     const createSpy = jest.spyOn(DynamicTableService.prototype, 'createTableData').mockImplementation(async function (this: DynamicTableService, ...args) {
       if (args[1] === (await tableOf('scheduleShifts')).id) throw new Error('turno recusado');
       return create.apply(this, args);
     });
-    const deleteSpy = jest.spyOn(DynamicTableService.prototype, 'deleteTableData').mockRejectedValue(new Error('processo morto'));
     try {
       await expect(runSchedulingRollout(now, effects)).rejects.toThrow();
     } finally {
       createSpy.mockRestore();
-      deleteSpy.mockRestore();
     }
     expect(await rows('schedules')).toEqual([]);
 

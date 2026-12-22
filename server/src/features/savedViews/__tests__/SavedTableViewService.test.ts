@@ -10,21 +10,34 @@ import type { ISavedTableViewRepository } from '../repositories/ISavedTableViewR
 import type { ISavedTableView } from '../models/SavedTableView.model';
 import { IUser, Role } from '../../users/models/User.model';
 import { NotFoundError } from '../../../lib/errors';
+import type { UserContext } from '../../../lib/authUtils';
+import { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
+import { DynamicTablePolicy } from '../../dynamicTables/policies/DynamicTablePolicy';
 
 const referenceDate = new Date('2026-06-17T00:00:00.000Z');
 
-const owner: IUser = {
-  id: 'user_owner', name: 'Owner', username: 'owner', email: 'owner@x.com',
-  role: Role.USER, createdAt: referenceDate, updatedAt: referenceDate,
-};
-const intruder: IUser = {
-  id: 'user_other', name: 'Other', username: 'other', email: 'other@x.com',
-  role: Role.USER, createdAt: referenceDate, updatedAt: referenceDate,
-};
-const admin: IUser = {
-  id: 'user_admin', name: 'Admin', username: 'admin', email: 'admin@x.com',
-  role: Role.ADMIN, createdAt: referenceDate, updatedAt: referenceDate,
-};
+const makeActor = (id: string, username: string, role: Role = Role.USER): IUser & UserContext => ({
+  id, userId: id, name: username, username, email: `${username}@x.com`, userEmail: `${username}@x.com`,
+  role, userRole: role, createdAt: referenceDate, updatedAt: referenceDate,
+});
+const owner = makeActor('user_owner', 'owner');
+const intruder = makeActor('user_other', 'other');
+const admin = makeActor('user_admin', 'admin', Role.ADMIN);
+
+// Tabelas do cenário: a leitura usa o getTableById e a policy reais de dynamicTables.
+const tables = [
+  { id: 'table_1', userId: owner.userId, name: 'clients' },
+  { id: 'table_other', userId: intruder.userId, name: 'leads' },
+];
+const tableReader = {
+  repository: {
+    findTableById: async (id: string) => tables.find((t) => t.id === id) ?? null,
+    findTableByName: async (userId: string, name: string) =>
+      tables.find((t) => t.userId === userId && t.name === name) ?? null,
+  },
+  policy: new DynamicTablePolicy(),
+  getTableById: DynamicTableService.prototype.getTableById,
+} as unknown as DynamicTableService;
 
 const makeView = (over: Partial<ISavedTableView> = {}): ISavedTableView => ({
   id: 'view_1',
@@ -47,7 +60,7 @@ function buildService(overrides: Partial<jest.Mocked<ISavedTableViewRepository>>
     softDeleteByUserId: jest.fn(),
     ...overrides,
   };
-  const service = new SavedTableViewService(repo, new SavedTableViewPolicy());
+  const service = new SavedTableViewService(repo, new SavedTableViewPolicy(), tableReader);
   return { service, repo };
 }
 
@@ -135,5 +148,43 @@ describe('SavedTableViewService', () => {
     repo.findById.mockResolvedValue(null);
 
     await expect(service.update(owner, 'view_x', { name: 'X' })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  const newView = (tableId: string) => ({ tableId, name: 'My View', config: {} });
+
+  it.each([
+    ['of another user', 'table_other'],
+    ['that does not exist', 'table_missing'],
+    ['referenced by name instead of id', 'clients'],
+  ])('create rejects a table %s with NotFoundError and writes nothing', async (_case, tableId) => {
+    const { service, repo } = buildService();
+
+    await expect(service.create(owner, newView(tableId))).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('create accepts any existing table for ADMIN, as the table read rule does', async () => {
+    const { service, repo } = buildService();
+
+    await service.create(admin, newView('table_1'));
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ userId: admin.id, tableId: 'table_1' }));
+  });
+
+  it.each(['table_other', 'table_missing'])('update rejects moving the view to %s', async (tableId) => {
+    const { service, repo } = buildService();
+    repo.findById.mockResolvedValue(makeView());
+
+    await expect(service.update(owner, 'view_1', { tableId })).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('update keeps working for an old view when the table is not being changed', async () => {
+    const { service, repo } = buildService();
+    repo.findById.mockResolvedValue(makeView({ tableId: 'table_missing' }));
+
+    await service.update(owner, 'view_1', { tableId: 'table_missing', name: 'Renamed' });
+
+    expect(repo.update).toHaveBeenCalledWith('view_1', { tableId: 'table_missing', name: 'Renamed' });
   });
 });
