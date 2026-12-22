@@ -1,7 +1,7 @@
 # BE-INCR-PAGAMENTO-MISTO — vários meios, parcial, troco, crédito do cliente e sinal (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF está completo, com **um fork pendente** (F-PM-1, arquitetura: de onde o lançamento do pagamento
-> tira as contas). Cinco dúvidas de produto foram respondidas pelo Odoo. Reter o sinal fica fora do checklist até o
+> **Verdade:** o BRIEF está completo, sem fork pendente. O F-PM-1 (de onde o lançamento do pagamento tira as contas) foi
+> ratificado em 22/12: contas fixas no serviço. Cinco dúvidas de produto foram respondidas pelo Odoo. Reter o sinal fica fora do checklist até o
 > contador responder a P-VR-4.
 > **Risco:** falta o `executa`. E a venda paga por linha fica `Paid` sem `sale.settled`: sem a guarda do PM-1.5, o
 > reprocessamento de hoje lança a liquidação de novo pelo total. Por isso o PR-1 não se reverte sozinho (§7).
@@ -15,7 +15,7 @@ Graus: **V** = li o arquivo nesta sessão (`57df2ce1c`) · **I** = inferido · *
   troco. Valor a maior vira crédito do cliente, se o operador escolher. O cliente paga sinal antes do serviço, e o
   sinal paga a venda depois. Na devolução, o operador deixa o valor como crédito, em parte ou inteiro.
 - **O que não muda:** venda antiga, saldo de pacote, cartão parcelado, o lançamento da devolução.
-- **O que o dono decide:** F-PM-1 (§8). Recomendo a opção (a).
+- **O que o dono já decidiu:** F-PM-1 (§8), opção (a): contas fixas, nenhuma unidade reconfigurada.
 - **O que vai ao contador, sem travar o resto:** conta e imposto do sinal retido (P-VR-4), o código do crédito do
   cliente na nota (P-PM-1) e a natureza da conta `2.1.1.02` (P-VR-8).
 - **Tamanho:** 8 PRs (contrato; registrar; crédito e sinal; cancelar e devolver; leitores; nota; duas telas).
@@ -106,7 +106,7 @@ igual à da venda a prazo): não há o que estornar.
 Um lançamento por linha, datado em `receivedAt`: **D conta do meio (valor aplicado + excedente) / C `1.1.2.01` (valor
 aplicado) / C `2.1.1.02` (excedente, se houver)**. Meio → conta: dinheiro `1.1.1.02`, Pix `1.1.1.01`, cartão de débito
 e de crédito `1.1.2.02`, crédito do cliente `2.1.1.02`. O troco não entra no razão (F-VR-7): `tenderedCents` e
-`changeCents` ficam na linha, para a conferência de caixa do `TESOURARIA`. De onde vêm os códigos: F-PM-1.
+`changeCents` ficam na linha, para a conferência de caixa do `TESOURARIA`. Os códigos são fixos no serviço (F-PM-1 a).
 
 ### 2.4 Venda antiga e os dois caminhos
 
@@ -379,7 +379,7 @@ Cada item vira um commit com o id no título.
 - **PM-1.1** `SalePaymentRepository` (trava de soma, lote, linhas, com `tx`) e `SalePaymentPolicy`.
 - **PM-1.2** `SalePaymentService.register` com os quatro passos da §2.2, para dinheiro, Pix e cartão, com troco e
   parcial. Excedente e `Customer Credit` respondem 400 até o PR-2.
-- **PM-1.3** Lançamento da §2.3, pelo caminho que o F-PM-1 decidir.
+- **PM-1.3** Lançamento da §2.3, com as contas fixas no `SalePaymentService` (F-PM-1 a).
 - **PM-1.4** Espelho da §2.5 (porta do VP-1.5).
 - **PM-1.5** **Um caminho por venda:** o caminho antigo cria a trava `LEGACY`; `maybeSyncSaleSettled` e o filtro do
   reprocessamento (`accountingSyncReconcile.job.ts:2038`) pulam venda `PAYMENTS`; conflito vira pendência
@@ -564,7 +564,7 @@ PM-1.5, o reprocessamento liquida a venda de novo (Q11). Para voltar atrás, rev
 | Branch | `dev/pm-0-contrato` | `dev/pm-1-registrar` | `dev/pm-2-credito-sinal` | `dev/pm-3-cancelar-devolver` |
 | Destino | `main` | `main` | `main` | `main` |
 | Sobreposição | VP PR-0 (`schema.prisma`, presets); `dev/pre-adr-receita` (`2.1.1.03`) | VP PR-1 (`SaleSettlementBridge`, reconcile, `RegisterPaymentService`) | E1 (#1737) e `dev/brief-devolucao-pacote` (devolução) | VP PR-2 e E1 (`SalesCancellationService`, `SaleReversalBridge`, `SaleReturnGuard`) |
-| Dependências | VP PR-0 mergeado (VP-0.3: `Partial`) | PR-0; VP PR-1 (VP-1.4 `isInstallmentSale`, VP-1.5 espelho); F-PM-1 respondido | PR-1 | PR-2; VP PR-2 |
+| Dependências | VP PR-0 mergeado (VP-0.3: `Partial`) | PR-0; VP PR-1 (VP-1.4 `isInstallmentSale`, VP-1.5 espelho) | PR-1 | PR-2; VP PR-2 |
 | Tamanho | cerca de 12 arquivos, 500 linhas | 15 arquivos, cerca de 800 linhas | cerca de 14 arquivos, 750 linhas | cerca de 10 arquivos, 550 linhas |
 | Aprovação | revisor (migração em dinheiro) | revisor | revisor | revisor |
 | Depois de pronto | rodar a migração; `sync-preset` de `sales`; nada visível | `/sales/pay` passa a gravar linha; tela igual | sinal e crédito pela API | cancelar e devolver fecham a trava |
@@ -583,9 +583,11 @@ PM-1.5, o reprocessamento liquida a venda de novo (Q11). Para voltar atrás, rev
 
 ## 8. Forks
 
-### 8.1 Pendente
+### 8.1 Ratificado em 22/12
 
-**F-PM-1 — de onde o lançamento do pagamento tira as contas (arquitetura) — RATIFICAÇÃO PENDENTE**
+**F-PM-1 — de onde o lançamento do pagamento tira as contas (arquitetura) — RATIFICADO: (a)**
+
+Fala do dono, em pergunta que juntava três recomendações: "Aceitar as 3 (Recomendado)" (`D-2026-12-22-RESPOSTAS-DOS-BRIEFS`).
 
 Evidência: em produção, as contas do `sale.settled` são dado do binding de cada unidade (R5). O binding publicado é
 congelado; mudar pede versão nova e ativação por unidade. O contas a receber lança por código fixo, fora do binding
@@ -673,7 +675,6 @@ lançamento da devolução não muda: confirmado (§2.8).
 - VP PR-4 · antes do PR-6 · mesma tela.
 - E1, #1737 e `dev/brief-devolucao-pacote` · antes ou depois do PR-3, nunca junto · mesmo `SaleReversalBridge` e
   `SaleReturnGuard`. **A conta `2.1.1.02` nasce no PR-0 daqui**; o E1 para em `1.1.2.01` e não a cria.
-- F-PM-1 · antes do PR-1 · o PM-1.3 depende da resposta.
 - `GORJETA-TAXA-SERVICO`, `CONC-ADQUIRENTE`, `TESOURARIA`, [[ESTORNO-PAGAMENTO]] · depois do PR-3 · leem
   `SalePayment` e a trava.
 

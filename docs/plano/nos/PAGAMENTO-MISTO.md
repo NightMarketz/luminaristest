@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Pagamento misto, parcial e com troco; crédito do cliente e sinal ligado à venda — um lançamento por pagamento"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (branch `dev/brief-pagamento-misto`, sem PR: teto de 10 cheio). F-VR-5..11 e 19 ratificados; F-PM-1 (de onde o lançamento do pagamento tira as contas) pendente do dono. Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (branch `dev/brief-pagamento-misto`, sem PR: teto de 10 cheio). F-VR-5..11 e 19 ratificados; F-PM-1 (a) ratificado em 22/12: contas fixas no serviço. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-VENDA-RECEBIVEL-FORKS]]", "[[VENDA-PARCELADA]]", "[[BOTADMIN-SYNC]]?"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Aceitar as recomendações, com reconferência (Recomendado)\" e \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, que lista 'PAGAMENTO-MISTO (com sinal)'). Ratifica F-VR-5..8, 10, 11 e 19; F-VR-9 respondido no mesmo dia, por questionário: \"Reembolso ou crédito (Recomendado)\". Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF escrito em 22/12. Previsão opus-medio: model novo (`Sa
 ---
 # PAGAMENTO-MISTO — vários meios, parcial, troco, crédito do cliente e sinal
 
-**Estado:** `planned` — 22/12: BRIEF escrito (branch `dev/brief-pagamento-misto`, sem PR: teto de 10 cheio). F-VR-5..11 e 19 ratificados; F-PM-1 (de onde o lançamento do pagamento tira as contas) pendente do dono. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito (branch `dev/brief-pagamento-misto`, sem PR: teto de 10 cheio). F-VR-5..11 e 19 ratificados; F-PM-1 (a) ratificado em 22/12: contas fixas no serviço. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-VENDA-RECEBIVEL-FORKS]]; [[VENDA-PARCELADA]] (o pagamento de venda a prazo vira recibo de parcela); [[BOTADMIN-SYNC]] (pontilhada: o sinal de agendamento aponta para a linha sincronizada)  
 **Desbloqueia:** [[ESTORNO-PAGAMENTO]] (precisa do pagamento individual)  
@@ -29,7 +29,7 @@ perfil_evidencia: "BRIEF escrito em 22/12. Previsão opus-medio: model novo (`Sa
 - [[D-2026-12-22-VENDA-RECEBIVEL-FORKS]] — a cédula, com a resposta literal do F-VR-9
 - [`PRE-ADR-VENDA-RECEBIVEL`](../../adr/PRE-ADR-VENDA-RECEBIVEL.md) — §4 (pagamento e crédito), §5 (sinal), §10 e §10.1
 - [[D-2026-12-03-BOTADMIN-AGENDA]] — a agenda é do BotAdmin, com cópia no Luminaris
-- BRIEF: [`BE-INCR-PAGAMENTO-MISTO-brief.md`](../../accounting/BE-INCR-PAGAMENTO-MISTO-brief.md) — 8 PRs (PM-0 a PM-7); fork F-PM-1 pendente; a conta `2.1.1.02` nasce no PR-0 dele
+- BRIEF: [`BE-INCR-PAGAMENTO-MISTO-brief.md`](../../accounting/BE-INCR-PAGAMENTO-MISTO-brief.md) — 8 PRs (PM-0 a PM-7); F-PM-1 (a) ratificado; a conta `2.1.1.02` nasce no PR-0 dele
 
 ## O que é
 
