@@ -576,7 +576,9 @@ Saiu na rodada 2 da revisão, que mandou dividir o PR. Não tem item, critério,
 - **PR-2a:** `server/src/features/integration/services/cadastroImport/**` (validadores, chaves, comparação e formato; novo).
 - **PR-2b:** `server/src/features/dynamicTables/domain/presets/modules/people/CustomerModule.ts` e o teste de presets,
   `server/src/features/integration/services/CustomersEmailRolloutService.ts` (novo), `server/src/scripts/customers-email-rollout.ts`
-  (novo), `my-app/features/dashboard/category-views/people/components/PeopleWizardModal.tsx` e os testes.
+  (novo), `my-app/features/dashboard/category-views/people/components/PeopleWizardModal.tsx` e os testes. O serviço novo
+  entra na lista de isentos de `dynamicTableWritersCallEffects.test.ts:18-24`, como o da escala: quem chama o efeito
+  pós-escrita (`afterStructureWrite`) é o script. Sem isso o teste de varredura reprova.
 - **PR-2:** `server/prisma/schema.prisma`, `server/prisma/migrations/*_data_exchange_row_cadastro/**`,
   `server/src/features/integration/services/CadastroImportService.ts` (novo),
   `server/src/features/integration/services/cadastroImport/**` (modelo e arquivo de erros),
