@@ -56,7 +56,7 @@ Graus: **V** = li nesta sessão · **I** = inferido do que li · **A** = assumid
 | BRIEF | Cobre | Por que o corte é aqui |
 |---|---|---|
 | **este** | política, passos, ocorrência diária, e-mail, tarefa manual, histórico por título, situação do cliente, WhatsApp pelo BotAdmin | não lança nada no razão; só depende de porta de envio |
-| `BE-INCR-REGUA-MORA-PERDA` (a escrever) | multa e juros calculados e lançados no recibo (F-VR-13), 2ª via emitida pelo passo, baixa por perda `ar.writeoff` em `4.8` com o gate do Lucro Real (F-VR-14) | precisa da taxa legal do CC art. 406 no `LEGAL-PARAMS` (H12), de P-VR-1 e P-VR-2, e da conta `4.8`, que nasce no PR-0 do estorno. A 2ª via vai junto porque boleto vencido reemitido leva a mora no valor |
+| [`BE-INCR-REGUA-MORA-PERDA`](BE-INCR-REGUA-MORA-PERDA-brief.md) | multa e juros calculados e lançados no recibo (F-VR-13), 2ª via emitida pelo passo, baixa por perda `ar.writeoff` em `4.8` com o gate do Lucro Real (F-VR-14) | precisa da taxa legal do CC art. 406 no `LEGAL-PARAMS` (H12), de P-VR-1 e P-VR-2, e da conta `4.8`, que nasce no PR-0 do estorno. A 2ª via vai junto porque boleto vencido reemitido leva a mora no valor |
 
 Lacuna do segundo BRIEF: ver "Achados fora de escopo".
 
