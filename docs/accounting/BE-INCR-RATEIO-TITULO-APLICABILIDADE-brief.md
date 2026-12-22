@@ -5,9 +5,9 @@
 > Por isso uma conta marcada "exige dimensão" **recusa todo título** lançado nela (`PostingService.ts:362-371`; lido, não
 > rodei). Este BRIEF
 > fecha R3 e R6 do PRE-ADR-GERENCIAL em 8 PRs (RD-PR-9 a RD-PR-16), servidor e tela, e encerra o plano do nó.
-> **Risco:** três pontos. (1) **F-RT-1 está PENDENTE** e sustenta o desenho do R6: o texto supõe a opção (a), em que
-> "obrigatório" só recusa onde uma pessoa informa o centro. Na opção (b), uma regra em `2.1.2` impede pagar título antigo.
-> (2) O centro de um título não muda depois do reconhecimento (F-RT-2, PENDENTE). (3) R3 depende de três PRs que ainda não
+> **Risco:** três pontos. (1) O R6 segue o **F-RT-1 (a)**:
+> "obrigatório" só recusa onde uma pessoa informa o centro; lançamento de máquina nasce sem centro e só o relatório mostra. Na opção (b), uma regra em `2.1.2` impede pagar título antigo.
+> (2) O centro de um título não muda depois do reconhecimento (F-RT-2 a). (3) R3 depende de três PRs que ainda não
 > estão na `main`: OR-PR-0 do orçamento, RD-PR-1 e RD-PR-3 do primeiro BRIEF.
 
 ```
@@ -22,7 +22,7 @@ COMO FICA:      antes: título sem centro; conta que exige dimensão não aceita
 NÃO FAZ:        não põe centro em pagamento, recebimento, retenção, venda, contrato nem repasse. Não muda título
                 antigo. Não troca o centro de título já lançado. Não lança nada sozinho.
 CUSTO E RISCO:  8 PRs, 6 com revisão independente. 2 migrations só aditivas.
-DECISÃO SUA:    duas, pela coordenadora: F-RT-1 (onde o "obrigatório" recusa) e F-RT-2 (trocar centro depois).
+DECISÃO SUA:    nenhuma aberta. F-RT-1 (a) e F-RT-2 (a), por delegação do dono; ele pode trocar no `executa`.
 ```
 
 ## Contexto
@@ -173,7 +173,7 @@ dimensão** (mesma função, mesmos pontos-base: pernas idênticas). Mês fechad
 passada conta `blocked` e o título espera a reabertura. Achado em vigor pela chave: não lança, mesmo com o mês fechado.
 A intenção (as linhas) é gravada antes do efeito; o passo que pode recusar (transação 1) vem antes do que não tem volta.
 
-**O portão da aplicabilidade (R6), supondo F-RT-1 (a).** A função pura `assertLegApplicability(pernas, regras)` recusa,
+**O portão da aplicabilidade (R6), pelo F-RT-1 (a).** A função pura `assertLegApplicability(pernas, regras)` recusa,
 com 400: `dimension_required` (falta etiqueta de um eixo `REQUIRED` para a conta) e `dimension_unavailable` (a perna traz
 etiqueta de um eixo `UNAVAILABLE` para a conta). Ela é chamada em **três portas**, sempre dentro da transação da escrita:
 
@@ -233,13 +233,11 @@ Só começa com OR-PR-0 (orçamento), RD-PR-1 e RD-PR-3 na `main`.
 
 ### RD-PR-13 — contrato da aplicabilidade
 
-Só começa com F-RT-1 decidido.
-
 - **RD-56.** `models/DimensionApplicability.model.ts`: modos, teto e códigos de erro.
 - **RD-57.** `SetApplicabilitySchema`, `RemoveApplicabilitySchema` e a resposta em `dtos/DimensionDto.ts`; teste e snapshot.
 - **RD-58.** `domain/dimensions/resolveApplicability.ts`: regras, código da conta e eixo → modo (escolha 13). Teste.
 - **RD-59.** `assertLegApplicability` em `dimensionTagging.ts`, pura, ainda sem quem chame. Teste.
-- **RD-60.** Emenda ao `ADR-INCR-DIM-COMPLETENESS-mandatory-axis.md`: o que o F-RT-1 decidir, com a tabela das portas.
+- **RD-60.** Emenda ao `ADR-INCR-DIM-COMPLETENESS-mandatory-axis.md`: o F-RT-1 (a), com a tabela das portas.
 
 ### RD-PR-14 — aplicabilidade: dado, serviço e rotas
 
@@ -465,21 +463,25 @@ Comum a todas: **Destino** `main` · **Se der errado** `git revert` do squash (v
 | RD-PR-10 | `dev/rateio-pr10-pagar` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `openapi.json`, `PayableService.ts` (tesouraria, repasse, alçada) | espera RD-PR-9 | 14 arquivos, ~800 linhas | revisor | API aceita centro e regra no a pagar; migration antes do código; anotar o p95 |
 | RD-PR-11 | `dev/rateio-pr11-receber` | `ReceivableService.ts` (venda parcelada, contratos, tesouraria), `factory.ts`, `openapi.json` | espera RD-PR-10 | 10 arquivos, ~550 linhas | revisor | API aceita centro e regra no a receber |
 | RD-PR-12 | `dev/rateio-pr12-tela-titulo` | os dois modais e os dois painéis; locales | espera RD-PR-10 e 11 | 12 arquivos, ~750 linhas | verde | campo de centro nos dois modais |
-| RD-PR-13 | `dev/rateio-pr13-contrato-aplicabilidade` | snapshot de DTO; `dimensionTagging.ts` | espera F-RT-1 decidido | 9 arquivos, ~450 linhas | revisor | nada muda para quem usa |
+| RD-PR-13 | `dev/rateio-pr13-contrato-aplicabilidade` | snapshot de DTO; `dimensionTagging.ts` | espera RD-PR-9 (mesmo snapshot) | 9 arquivos, ~450 linhas | revisor | nada muda para quem usa |
 | RD-PR-14 | `dev/rateio-pr14-aplicabilidade` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `routes/dimensions.ts`, `openapi.json` (RD-PR-1, 3 e 5) | espera RD-PR-13 | 14 arquivos, ~700 linhas | revisor | API das regras no ar; ainda sem efeito no lançamento; migration antes do código |
 | RD-PR-15 | `dev/rateio-pr15-portao` | `PostingService.ts`, `EntryApprovalService.ts`, os dois serviços de título | espera RD-PR-11 e 14 | 12 arquivos, ~700 linhas | revisor | regra obrigatória e indisponível passam a recusar nas três portas |
 | RD-PR-16 | `dev/rateio-pr16-tela-aplicabilidade` | `DimensionsPanel.tsx`, `JournalEntryModal.tsx` (RD-PR-3), locales | espera RD-PR-12 e 15 | 9 arquivos, ~650 linhas | verde | seção "Aplicabilidade" no painel de dimensões |
 
 ## Forks
 
-### PENDENTES (para a coordenadora; nenhum foi gravado como decidido)
+### Decididos por delegação
+
+F-RT-1 → **(a)** e F-RT-2 → **(a)**, decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim").
+O SEC-B1-1 do ADR fica como está para o booleano `requiresDimension`, que segue valendo em todo escritor; o portão novo só
+acrescenta recusas, nas três portas em que uma pessoa escolhe o centro. A emenda (RD-60) diz isso.
 
 | # | Pergunta | Opções e custo | Recomendada | Pesquisa |
 |---|---|---|---|---|
 | **F-RT-1** (arquitetura) | Onde o "obrigatório" e o "indisponível" por eixo recusam? | **(a)** Em três portas onde uma pessoa informa o centro: lançamento manual, aprovação de rascunho e título criado pela tela. Custo: título e lançamento de máquina (venda, contrato, NF-e, CRM, folha) nascem sem centro mesmo em conta obrigatória, e só o relatório ("sem dimensão") mostra; emenda o SEC-B1-1 do ADR. **(b)** Em todo escritor original, como o booleano (T11). Custo: regra em `3.1` recusa toda venda e todo título de ponte; regra em `2.1.2` impede pagar título antigo; a retomada de título antigo falha para sempre (T14); exige centro padrão em cada ponte (5 escritores, T10, mais folha e depreciação) e uma isenção nova para a retomada; cerca de 3 PRs a mais e mudança em BRIEFs de vizinhos | **(a)** | Odoo, verificado: só confere o que a pessoa confirma na tela. Conflita com o nosso booleano, por isso é fork |
 | **F-RT-2** (produto) | Dá para trocar o centro de um título já reconhecido? | **(a)** Não. Corrige-se cancelando e recriando o título, ou com lançamento manual de reclassificação (botão "Ratear", RD-18). Custo: título pago exige desfazer o pagamento antes de cancelar. **(b)** O título ganha "reclassificar": lança D conta no centro novo / C conta no centro antigo. Custo: `sourceType` novo com `seq` na chave (a chave do reconhecimento fica ocupada, T6), entrada na guarda `SUBLEDGER_OWNED_ENTRY`, tratamento de mês fechado; cerca de 2 PRs. **(c)** Trocar a etiqueta na perna já lançada. Custo: só serve quando o número de pernas não muda (centro único por centro único); muda relatório de mês fechado sem lançamento; contraria "lançado não se edita" | **(a)** agora; (b) fica possível depois, é aditiva | Odoo, verificado: troca no lugar, porque lá a distribuição fica fora do razão (`account_move_line.py:1823-1840`). Aqui a etiqueta é perna do razão |
 
-Se F-RT-1 sair em (b): RD-66 passa a chamar o portão sem o campo interno, RD-68 vale para toda chamada, os critérios
+Se o dono trocar o F-RT-1 para (b): RD-66 passa a chamar o portão sem o campo interno, RD-68 vale para toda chamada, os critérios
 19 a 22 mudam de resultado e o BRIEF volta ao planejamento antes do RD-PR-13. RD-PR-9 a 12 não dependem do fork.
 
 ### Respondidos antes deste BRIEF
@@ -529,8 +531,8 @@ ECD gerada não leva centro de custo (PRE-ADR G15, não reaberto). **Não pesqui
 
 - OR-PR-0 do orçamento (`splitByLargestRemainder`) · antes do RD-PR-9 · sem ele não há função de divisão.
 - RD-PR-1 e RD-PR-3 (primeiro BRIEF) · antes do RD-PR-9 · `resolveForTitle` usa os modelos de regra e as recusas da prévia.
-- F-RT-1 decidido · antes do RD-PR-13 · a emenda do ADR e o RD-PR-15 dependem da opção.
 - RD-PR-10 · antes do RD-PR-11 · a migration das duas tabelas de título sai no 10.
+- RD-PR-9 · antes do RD-PR-13 · os dois mexem no mesmo snapshot de DTO.
 - RD-PR-14 · antes do RD-PR-15 · o portão lê a tabela que o 14 cria.
 - PRs de `PayableService.ts` e `ReceivableService.ts` dos vizinhos (tesouraria, repasse, venda parcelada, contratos) ·
   junto ou logo depois · quem entrar depois refaz a base; conflito de texto nos construtores de reconhecimento.

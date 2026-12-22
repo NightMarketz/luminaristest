@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Rateio por dimensão: tabela de percentuais com vigência, divisão na partida, rateio do mês calculado em rascunho (ADR-RATEIO-CALCULADO) e aplicabilidade por eixo"
 estado: "planned"
-estado_detalhe: "22/12: os dois BRIEFs do nó estão escritos. `BE-INCR-RATEIO-DIMENSOES` (RD-PR-0 a 8, 34 critérios): R1, R2, R4, R5 e R7. `BE-INCR-RATEIO-TITULO-APLICABILIDADE` (RD-PR-9 a 16, 32 critérios): R3 (centro e regra no título a pagar e a receber, só em perna de resultado, gravados no título para a retomada) e R6 (aplicabilidade por eixo e prefixo de conta). Sem `executa`, sem código. F-RD-1 e F-RD-2 decididos pela sessão, por delegação do dono: (a) nos dois. **PENDENTES, para a coordenadora:** F-RT-1 (onde o obrigatório por eixo recusa; recomendada (a), só onde uma pessoa informa o centro) e F-RT-2 (trocar o centro de título já reconhecido; recomendada (a), não troca). O RD-PR-13 em diante espera o F-RT-1"
+estado_detalhe: "22/12: os dois BRIEFs do nó estão escritos. `BE-INCR-RATEIO-DIMENSOES` (RD-PR-0 a 8, 34 critérios): R1, R2, R4, R5 e R7. `BE-INCR-RATEIO-TITULO-APLICABILIDADE` (RD-PR-9 a 16, 32 critérios): R3 (centro e regra no título a pagar e a receber, só em perna de resultado, gravados no título para a retomada) e R6 (aplicabilidade por eixo e prefixo de conta). Sem `executa`, sem código. F-RD-1 e F-RD-2 decididos pela sessão, por delegação do dono: (a) nos dois. F-RT-1 e F-RT-2 também (a): o obrigatório por eixo recusa só onde uma pessoa informa o centro; título já reconhecido não troca de centro"
 depende_de: ["[[D-2026-12-22-GERENCIAL-FORKS]]", "[[CONT-06]]", "[[CONT-07]]", "[[T5]]", "[[ORCAMENTO]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731); forks F-GE-1..3 decididos no mesmo dia (D-2026-12-22-GERENCIAL-FORKS). Cobre o PRE-ADR, esta nota e os dois BRIEFs. Não cobre código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEFs: RD-PR-0, 1, 3, 4, 5, 7, 9, 10, 11, 13, 14 e 15 mexem 
 ---
 # RATEIO-DIMENSOES — dividir por centro de custo
 
-**Estado:** `planned` — 22/12: os dois BRIEFs escritos (17 PRs: RD-PR-0 a 16; 34 + 32 critérios). Sem `executa`, sem código. F-RD-1 e F-RD-2 → (a), por delegação do dono. F-RT-1 e F-RT-2 **PENDENTES**.  
+**Estado:** `planned` — 22/12: os dois BRIEFs escritos (17 PRs: RD-PR-0 a 16; 34 + 32 critérios). Sem `executa`, sem código. F-RD-1 e F-RD-2 → (a), por delegação do dono. F-RT-1 e F-RT-2 → (a), por delegação do dono.  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e os dois BRIEFs. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-GERENCIAL-FORKS]], [[CONT-06]], [[CONT-07]], [[T5]], [[ORCAMENTO]]  
 **PRs:** —  
@@ -69,7 +69,7 @@ botão · R5 agenda e check do fechamento · R6 aplicabilidade por eixo · R7 ve
 | RD-PR-10 | centro e regra no título a pagar, com retomada | RD-PR-9 |
 | RD-PR-11 | centro e regra no título a receber | RD-PR-10 |
 | RD-PR-12 | tela do título (campo de centro nos dois modais) | RD-PR-10 e 11 |
-| RD-PR-13 | contrato da aplicabilidade e emenda do ADR da dimensão obrigatória | F-RT-1 decidido |
+| RD-PR-13 | contrato da aplicabilidade e emenda do ADR da dimensão obrigatória | RD-PR-9 |
 | RD-PR-14 | aplicabilidade: dado, serviço, rotas | RD-PR-13 |
 | RD-PR-15 | o portão nas três portas (lançamento manual, aprovação, título pela tela) | RD-PR-11 e 14 |
 | RD-PR-16 | tela da aplicabilidade | RD-PR-12 e 15 |
@@ -81,9 +81,9 @@ botão · R5 agenda e check do fechamento · R6 aplicabilidade por eixo · R7 ve
 | F-RD-1 | o rateio do mês rateia receita e saldo credor? | (a) só despesa, como o ADR escreve |
 | F-RD-2 | o botão aceita mês ainda em curso? | (a) não, só mês terminado |
 
-## Forks pendentes (segundo BRIEF; para a coordenadora)
+## Forks do segundo BRIEF (decididos pela sessão, por delegação do dono, 22/12/2026)
 
-| Fork | Pergunta | Recomendada |
+| Fork | Pergunta | Decisão |
 |---|---|---|
 | F-RT-1 | onde o "obrigatório" e o "indisponível" por eixo recusam? | (a) só onde uma pessoa informa o centro: lançamento manual, aprovação e título pela tela (Odoo) |
 | F-RT-2 | dá para trocar o centro de um título já reconhecido? | (a) não; cancela e recria, ou reclassifica por lançamento manual |

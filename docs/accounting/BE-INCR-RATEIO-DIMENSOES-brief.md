@@ -214,7 +214,8 @@ com `PROVISIONS_POSTED`.
 
 ### RD-PR-1 — regra e versão: dado, serviço e rotas
 
-- **RD-6.** Migration só com `CREATE TABLE` (os quatro modelos de regra) e o `schema.prisma`.
+- **RD-6.** Migration só com `CREATE TABLE` (os quatro modelos de regra), o `schema.prisma` e a classe `BLOCKING` deles em
+  `accountingResetClassification.ts` (o teste-guarda reprova modelo com `unitId` fora da lista).
 - **RD-7.** `AllocationRuleRepository` e interface. Toda leitura filtra `userId` e `unitId`; toda escrita aceita `tx`.
 - **RD-8.** `AllocationRuleService`: criar, listar, ler, arquivar. Eixo `ACTIVE` do escopo; origem folha e `ACTIVE` do
   mesmo eixo, ou nula; teto de regras contado na transação. Eventos `allocation.rule_created` e
@@ -249,7 +250,7 @@ com `PROVISIONS_POSTED`.
 
 Só começa com OR-PR-3 do orçamento e os PR-2 e PR-4 das provisões na `main`.
 
-- **RD-20.** Migration só com `CREATE TABLE allocation_runs` e o `schema.prisma`.
+- **RD-20.** Migration só com `CREATE TABLE allocation_runs`, o `schema.prisma` e a classe `BLOCKING` em `accountingResetClassification.ts`.
 - **RD-21.** `AllocationRunRepository` e interface (`findLatest`, `create`, `updateSkipped`, `markDiscarded`, todos com `tx`).
 - **RD-22.** `AllocationRunService.run` (passos do "Desenho"). Depende só de `IPostingRepository`, dos repositórios do
   rateio e da porta `IScheduledDraftWriter`. Um teste de tipo prova que `postEntry`, `submitForApproval` e
@@ -484,10 +485,10 @@ Comum a todas: **Destino** `main` · **Se der errado** `git revert` do squash (n
 | PR | Branch | Sobreposição | Dependências | Tamanho | Aprovação | Depois de pronto |
 |---|---|---|---|---|---|---|
 | RD-PR-0 | `dev/rateio-pr0-contrato` | snapshot de DTO (todo PR de contrato do dia) | PRE-ADR-GERENCIAL e ADR-RATEIO-CALCULADO na `main`; espera o OR-PR-0 do orçamento | 9 arquivos, ~480 linhas | revisor | nada muda para quem usa |
-| RD-PR-1 | `dev/rateio-pr1-regra` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts`, `openapi.json` | espera RD-PR-0 | 14 arquivos, ~780 linhas | revisor | API de regras no ar, sem tela; migration antes do código |
+| RD-PR-1 | `dev/rateio-pr1-regra` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts`, `openapi.json` | espera RD-PR-0 | 15 arquivos, ~780 linhas | revisor | API de regras no ar, sem tela; migration antes do código |
 | RD-PR-2 | `dev/rateio-pr2-tela-regras` | `AccountingView.tsx`, `accounting.json` pt e en (OR-PR-4, PR-6 das provisões) | espera RD-PR-1 | 9 arquivos, ~750 linhas | verde | aba "Rateio" aparece para o dono |
 | RD-PR-3 | `dev/rateio-pr3-partida` | `JournalEntryModal.tsx`, `openapi.json`, locales | espera RD-PR-1 e RD-PR-2 | 13 arquivos, ~650 linhas | revisor | botão "Ratear" no lançamento manual |
-| RD-PR-4 | `dev/rateio-pr4-mes` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `EntryApprovalService.ts` (PR-4 das provisões) | espera RD-PR-1, OR-PR-3, PR-2 e PR-4 das provisões | 13 arquivos, ~800 linhas | revisor | nada muda; anotar o p95 no PR |
+| RD-PR-4 | `dev/rateio-pr4-mes` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `EntryApprovalService.ts` (PR-4 das provisões) | espera RD-PR-1, OR-PR-3, PR-2 e PR-4 das provisões | 14 arquivos, ~800 linhas | revisor | nada muda; anotar o p95 no PR |
 | RD-PR-5 | `dev/rateio-pr5-rotas-mes` | `routes/dimensions.ts`, `openapi.json` | espera RD-PR-4 | 5 arquivos, ~450 linhas | revisor | API do rateio do mês no ar |
 | RD-PR-6 | `dev/rateio-pr6-tela-mes` | locales | espera RD-PR-2 e RD-PR-5 | 8 arquivos, ~700 linhas | verde | "Rateio do mês" na tela |
 | RD-PR-7 | `dev/rateio-pr7-agenda` | `server.ts`, `.env.example` | espera RD-PR-5 | 5 arquivos, ~300 linhas | revisor | rascunho do mês anterior aparece sozinho |
@@ -581,16 +582,16 @@ conferidos com `ls` nesta sessão (marcados ✓). Gerados (`*.gen.ts`, JSON do s
 | PR | Arquivos | Conta |
 |---|---|---|
 | RD-PR-0 | `…/models/Allocation.model.ts`; `…/dtos/AllocationDto.ts`; `…/dtos/__tests__/AllocationDto.test.ts`; `…/dtos/__tests__/dtoShapeSnapshot.test.ts` ✓; `…/domain/allocation/quantitiesToBasisPoints.ts`; `…/domain/allocation/buildAllocationLegs.ts`; `…/domain/allocation/__tests__/` (3 testes: propriedade do RD-3, quantidades, pernas) | 1+1+1+1+2+3 = **9** |
-| RD-PR-1 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_rules/migration.sql`; `…/repositories/IAllocationRuleRepository.ts`; `…/repositories/AllocationRuleRepository.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/PurgeDeletedRecords.ts` ✓; `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationRules.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓ | 2+2+2+3+2+3 = **14** |
+| RD-PR-1 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_rules/migration.sql`; `…/repositories/IAllocationRuleRepository.ts`; `…/repositories/AllocationRuleRepository.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/PurgeDeletedRecords.ts` ✓; `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationRules.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓; `…/models/accountingResetClassification.ts` ✓ | 2+2+2+3+2+3+1 = **15** |
 | RD-PR-2 | `my-app/lib/services/allocations.service.ts`; `my-app/features/accounting/components/allocation/AllocationPanel.tsx`; `…/AllocationRulesPanel.tsx`; `…/AllocationRuleFormModal.tsx`; `…/allocation/__tests__/` (2 testes); `my-app/features/accounting/AccountingView.tsx` ✓; `my-app/public/locales/pt/accounting.json` ✓; `…/en/accounting.json` ✓ | 1+3+2+1+2 = **9** |
 | RD-PR-3 | `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.preview.test.ts`; `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationPreview.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓; `my-app/lib/services/allocations.service.ts`; `my-app/features/accounting/components/JournalEntryModal.tsx` ✓; `…/components/allocation/SplitLineByRule.tsx`; `…/components/__tests__/JournalEntryModal.allocation.test.tsx`; locales pt e en ✓ | 2+2+3+1+3+2 = **13** |
-| RD-PR-4 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_runs/migration.sql`; `…/repositories/IAllocationRunRepository.ts`; `…/repositories/AllocationRunRepository.ts`; `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.test.ts`; `…/services/__tests__/AllocationRunService.integration.test.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `…/services/EntryApprovalService.ts` ✓ (ou o arquivo de modelo onde o PA-17 puser a lista); `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/measureAllocationRunCli.ts` | 2+2+3+2+1+2+1 = **13** |
+| RD-PR-4 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_runs/migration.sql`; `…/repositories/IAllocationRunRepository.ts`; `…/repositories/AllocationRunRepository.ts`; `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.test.ts`; `…/services/__tests__/AllocationRunService.integration.test.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `…/services/EntryApprovalService.ts` ✓ (ou o arquivo de modelo onde o PA-17 puser a lista); `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/measureAllocationRunCli.ts`; `…/models/accountingResetClassification.ts` ✓ | 2+2+3+2+1+2+1+1 = **14** |
 | RD-PR-5 | `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationRuns.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓ | **5** |
 | RD-PR-6 | `my-app/lib/services/allocations.service.ts`; `…/allocation/AllocationPanel.tsx`; `…/allocation/AllocationMonthPanel.tsx`; `…/allocation/AllocationRunDetail.tsx`; `…/allocation/__tests__/` (2 testes); locales pt e en ✓ | 1+3+2+2 = **8** |
 | RD-PR-7 | `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.runDue.integration.test.ts`; `server/src/jobs/AllocationMonthlyScheduler.ts`; `server/src/server.ts` ✓; `server/.env.example` ✓ | **5** |
 | RD-PR-8 | `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.closing.integration.test.ts`; `…/models/closingChecks.ts` (vizinho); o teste do checklist (vizinho); `server/src/lib/factory.ts` ✓; locales pt e en ✓ | 2+2+1+2 = **7** |
 
-O RD-PR-1 fica em 14 de 15 arquivos e perto das 800 linhas. Se passar de um dos dois, o RD-9 (versões) sai para um PR
+O RD-PR-1 fica em 15 de 15 arquivos e perto das 800 linhas. Se passar de um dos dois, o RD-9 (versões) sai para um PR
 próprio, entre o RD-PR-1 e o RD-PR-2; não há outro corte que se teste sozinho. `splitByLargestRemainder.ts` não está em
 nenhuma linha: é arquivo do OR-PR-0.
 
