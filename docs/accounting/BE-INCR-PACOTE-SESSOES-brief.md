@@ -164,8 +164,9 @@ Cada caso reusa o método que já mexe no dinheiro e acrescenta o lote **na mesm
 Por que R vem do lote: depois de um estorno de uso de um lote antigo já esgotado, a conta FIFO sobre o saldo daria o
 valor devolvido ao lote mais novo. O lote sabe de onde o uso saiu.
 
-**Leitura da sessão, a confirmar pelo dono na frase de `executa`:** as respostas do pacote em reais valem iguais para
-o pacote por sessões. São elas: sessão devolvida volta ao pacote (F-E1D-10); pacote vencido, o operador decide caso a
+**As respostas do pacote em reais valem iguais para o pacote por sessões.** O dono pediu, em 22/12/2026 (chat), para
+tratar este ponto: "Aborda tbm", citando que "validade, devolução e nota continuam com uma regra só". A frase de
+`executa` repete a confirmação. São elas: sessão devolvida volta ao pacote (F-E1D-10); pacote vencido, o operador decide caso a
 caso (F-E1D-12); o valor usado é a soma do que foi baixado (F-E1D-11); uso devolvido de pacote já vencido volta com
 prazo novo (F-E1D-13).
 
@@ -367,7 +368,7 @@ interface ConsumeForSaleCommand {
 - **PS-1.7** Rota `GET /api/package-balances/session-quote` (Route → Controller → Service), e o bloco `sessions` em
   `GET /api/package-balances`. Doc em `routes/docs/`, snapshot de shape e a contagem do `openapi-paths.test.ts`.
 
-**PR-2 — vencimento, estorno do uso e devolução (depois do PR-1; os itens PS-2.3 a 2.6 esperam o E1 na `main`)**
+**PR-2 — vencimento, estorno do uso e devolução (depois do PR-1; os itens PS-2.3 a 2.6 e o 2.9 esperam o E1 na `main`)**
 - **PS-2.1** `expireDue` fecha os lotes abertos do saldo na mesma transação (§2.5).
 - **PS-2.2** `PackageBalanceService.extendValidity` (§5), com teste de "só para frente".
 - **PS-2.3** `returnConsumption` (E1): usos da venda viram `REVERSED` e o lote de cada um recebe sessão e centavos.
@@ -380,6 +381,9 @@ interface ConsumeForSaleCommand {
   `Σ (amountCents − consumedCents)` dos lotes `OPEN` = `balanceCents`.
 - **PS-2.8** Teste da antecipação de IBS e CBS com o caminho A do §4: a soma dos acertos usa 33,33, 33,33, 33,33 e
   33,34. Sem código novo esperado; se o teste falhar, o conserto entra neste item.
+- **PS-2.9** Teste gêmeo da **regra única**: a mesma sequência (uma compra; uso; uso devolvido; vencimento; saldo vencido
+  devolvido; devolução do pacote), com os mesmos valores, roda num pacote em reais e num por sessões. O resultado tem de
+  ser igual (critério 25). Serve de trava: quem mudar validade, devolução ou nota de um tipo só quebra o teste.
 
 **PR-3 — tela do catálogo e do saldo (depois do PR-1)**
 - **PS-3.1** Formulário do pacote: tipo, número de sessões e escolha dos serviços (lista com busca). Tipo travado na
@@ -475,6 +479,10 @@ Pacote de exemplo: "3 escovas", R$ 100,00, cobre o serviço Escova. Cliente com 
     resposta é 404 — *Verificação:* `*.integration.test.ts`
 24. **Dado** um funcionário, **quando** chama a cotação, **então** o portão responde 403 `MEMBER_ROUTE_NOT_ENABLED` (`tenantMemberGate.ts:131`) — *Verificação:*
     `*.integration.test.ts`
+25. **Dado** um pacote em reais e um por sessões, do mesmo preço e com uma compra cada, **quando** os dois passam pela
+    sequência do PS-2.9 com os mesmos valores, **então** saem iguais: contas, débitos, créditos e centavos de cada
+    lançamento, data de validade, valor devolvido, acertos de IBS e CBS e valor da nota de cada uso; a única diferença é
+    a contagem de sessões — *Verificação:* `*.integration.test.ts` (PR-2)
 
 - [ ] Catálogo sem nenhum pacote: a lista mostra o estado vazio com o botão de criar — *Verificação:* `vitest`
 - [ ] Saldos: carregando; erro com "tentar de novo"; sem permissão sem dado — *Verificação:* `vitest`
@@ -505,7 +513,7 @@ Pacote de exemplo: "3 escovas", R$ 100,00, cobre o serviço Escova. Cliente com 
 |---|---|---|---|---|
 | **PR-0** | PS-0.1 a 0.6 | a divisão fecha: `npx jest src/features/packages/models --selectProjects unit`; catálogo aceita e trava o tipo: integração do catálogo com `--runInBand` | nenhuma tabela existente muda de coluna; pacote antigo lê como `Credit` | sessão curta; fecha aqui |
 | **PR-1** | PS-1.1 a 1.7 | critérios 2, 3, 9 a 11, 13 a 19 e 21 a 24: `npx jest src/features/packages src/features/sales --selectProjects integration --runInBand` | checagem e escrita do uso na mesma transação; `Paid` nunca sem débito em saldo com lote; pagamento do pacote em reais sem diff de lançamento; `Σ lotes = saldo` | **handoff no fim do PS-1.4**; PS-1.5 a 1.7 em sessão nova |
-| **PR-2** | PS-2.1 a 2.8 | critérios 4 a 8, 12 e 20; caminhos A a F do §4 com `2.1.1.01` = 0 | R lido do lote; lote nunca com `consumedCents > amountCents` nem `sessionsUsed > sessionsTotal`; vencimento e devolução do pacote em reais sem diff | handoff depois do PS-2.2 se o E1 não estiver na `main` |
+| **PR-2** | PS-2.1 a 2.9 | critérios 4 a 8, 12, 20 e 25; caminhos A a F do §4 com `2.1.1.01` = 0 | R lido do lote; lote nunca com `consumedCents > amountCents` nem `sessionsUsed > sessionsTotal`; vencimento e devolução do pacote em reais sem diff | handoff depois do PS-2.2 se o E1 não estiver na `main` |
 | **PR-3** | PS-3.1 a 3.4 | checklist de tela do catálogo e do saldo: `npx vitest run <pasta>` | pacote em reais aparece como hoje | sessão curta |
 | **PR-4** | PS-4.1 a 4.5 | checklist do uso e 375 px | venda sem item de sessão não muda | sessão curta |
 
@@ -587,7 +595,7 @@ Nenhuma trava o checklist. Cada uma tem a leitura adotada e o que muda.
 
 1. **Régua por cima do saldo em reais**, e não um segundo razão de sessões. Vencimento, devolução, antecipação e
    amarre seguem lendo centavos (§2.1).
-2. **Sem meio de pagamento novo.** O PRE-ADR §3.3, item 3, pedia o meio "sessão" com D `2.1.1.01` / C `1.1.2.01` pelo
+2. **Sem meio de pagamento novo.** O PRE-ADR §3.3, item 3 (corrigido em 22/12), pedia o meio "sessão" com D `2.1.1.01` / C `1.1.2.01` pelo
    valor da sessão. O lançamento é esse mesmo; o meio gravado continua `Package Balance`, porque nove leitores
    dependem do texto (M10) e um meio novo pede recompilar o binding de cada unidade.
 3. **A venda de consumo vale o valor da sessão**, com `unitPrice` = `catalogUnitPrice`, sem desconto (M11). A nota

@@ -41,7 +41,8 @@ sessões, e o pacote em reais continua existindo.
 
 1. **Saldo em sessões**, em Prisma, por cliente e por serviço **ou grupo de serviços**, com validade.
 2. **Valor da sessão gravado em centavos** no crédito de origem: preço ÷ quantidade, com o resíduo na última.
-3. **Consumo por venda**: meio de pagamento "sessão", com `D 2.1.1.01 / C 1.1.2.01` pelo valor da sessão.
+3. **Consumo por venda**, com `D 2.1.1.01 / C 1.1.2.01` pelo valor da sessão, gravado como `Package Balance` (sem meio de
+   pagamento novo: a sessão é contagem sobre o saldo em reais).
 4. **Vencimento** com receita de não uso, e validade que outro módulo possa estender (o acúmulo do plano).
 5. **Crédito de origem com chave própria de quem chama**: hoje o crédito nasce só de venda toda de pacote, com um
    pacote (`SalePackageSoldBridge.ts:4, 13-15`). O ciclo do contrato credita com a chave `(ciclo, peça)`.
@@ -57,8 +58,9 @@ Os itens 1 a 5 são o mínimo para o [[CONTRATOS-RECORRENTES]] ter a peça de vi
 - O passivo fica em `2.1.1.01`, a conta do pacote (pergunta P-PS-1 ao contador, sem travar).
 - O uso continua gravado como saldo de pacote; não nasce meio de pagamento novo.
 - A comissão segue o preço do item, que é o valor da sessão. Base por tabela ou valor fixo: `L-20261222-182117-2696`.
-- Sessão vencida que o cliente pede de volta: vale a resposta do pacote em reais ("O operador decide"). É leitura da
-  sessão, a confirmar na frase de `executa`.
+- Sessão vencida que o cliente pede de volta: vale a resposta do pacote em reais ("O operador decide").
+- Validade, devolução e nota têm uma regra só para os dois tipos (dono, chat, 22/12: "Aborda tbm"). O teste gêmeo do
+  PS-2.9 (critério 25) trava isso.
 - Pacote em reais que já existe não muda e não se converte.
 
 ## Fora deste nó
