@@ -5,7 +5,8 @@
 > dentro de cada passo e as seções C e D são proposta do agente. A versão anterior:
 > `git show 0fb95c716:docs/plano/FILA-ORDEM.md`.
 > **Revista em 22/12/2026** contra a `main` `32984b0c4`: saiu o que já foi mergeado e entraram as ondas da seção E
-> ([[D-2026-12-22-LIDER-DE-MERCADO]]). A ordem dos passos B1 a B4 não mudou.
+> ([[D-2026-12-22-LIDER-DE-MERCADO]]). A ordem dos passos B1 a B4 não mudou. No mesmo dia, a seção E recebeu o segundo
+> questionário e a busca de defeitos em produto e vendas que o dono pediu.
 > Mudança de estado de nó é feita no frontmatter (`plano-vault.mjs fold`). Este arquivo só responde **o que vem primeiro**.
 
 ## Regras da ordem
@@ -107,13 +108,14 @@ espera o [[M2]].
 
 O dono autorizou em 22/12 o **planejamento** de 20 BRIEFs ([[D-2026-12-22-LIDER-DE-MERCADO]]). O código sai em quatro
 ondas, cada uma com o seu `executa`. A nota de cada onda está em
-[`REGUA-32-2026-12`](../mercado/REGUA-32-2026-12.md) §4: 14 hoje, 27 depois da onda 3; o Odoo tem 25,5.
+[`REGUA-32-2026-12`](../mercado/REGUA-32-2026-12.md) §4: 13,5 hoje, 26,5 depois da onda 3; o Odoo tem 25,5. **A onda 3 só
+passa o Odoo com a transmissão da nota ligada ([[X10a]], fora das ondas, sem `executa`)**; sem ela, empata.
 
 | Onda | Ordem dentro da onda | Situação |
 |---|---|---|
-| 1. Confiança | Lote de defeitos abaixo; cookie seguro ([[FIX-AUTH-CONTA]] #19) | Lote pronto para `executa`; cookie espera o BRIEF |
-| 2. Venda e recebível | `VENDA-PARCELADA` → `PAGAMENTO-MISTO` (com sinal) → `ESTORNO-PAGAMENTO` → [[EMAIL-CONECTORES]] → `TESOURARIA` → `REGUA-COBRANCA` → `CONTRATOS-RECORRENTES` → `GORJETA-TAXA-SERVICO` | PRE-ADR ou BRIEF em escrita |
-| 3. Diferencial | `CONC-ADQUIRENTE` → `CONCILIACAO-QUATRO-VIAS` → `CONTINGENCIA-EMISSOR` | PRE-ADR em escrita |
+| 1. Confiança | Lote de defeitos abaixo; cookie seguro ([[FIX-AUTH-CONTA]] #19); segundo fator no login; estoque com valor (carga inicial, contagem, perda) → importação por planilha; comissão pelo percentual do funcionário | Lote pronto para `executa`; os outros cinco esperam o BRIEF |
+| 2. Venda e recebível | Devolução de produto e pacote (`BE-INCR-E1-DEVOLUCAO-PACOTE`) → `VENDA-PARCELADA` → `PAGAMENTO-MISTO` (com sinal) → `ESTORNO-PAGAMENTO` → [[EMAIL-CONECTORES]] → `TESOURARIA` → `REGUA-COBRANCA` → `CONTRATOS-RECORRENTES` → `GORJETA-TAXA-SERVICO` | PRE-ADR ou BRIEF em escrita |
+| 3. Diferencial | `CONC-ADQUIRENTE` → `CONCILIACAO-QUATRO-VIAS` → `CONTINGENCIA-EMISSOR` (esta depois do [[X10a]]) | PRE-ADR em escrita |
 | 4. Gestão | `FECHAMENTO-ASSISTIDO` → `PROVISOES-AGENDADAS` → `RATEIO-DIMENSOES` → `ORCAMENTO` → `RB-CONTABIL` → `ALCADA-PAGAMENTO` → `EXPORT-RELATORIOS` → `ALERTAS-ASSINATURAS` | PRE-ADR em escrita |
 
 **Posição em relação aos passos B (proposta do agente):** a onda 1 corre em paralelo com B2 e B3, porque conserta número
@@ -125,17 +127,29 @@ folha.
 | Defeito | Lacunas |
 |---|---|
 | Cancelar ou devolver venda baixa a reserva de estoque duas vezes; item de venda fechada ainda é editável | `b00c`, `5933`, `0e91` |
+| Duas finalizações ou duas movimentações ao mesmo tempo erram o estoque; mexer em movimentação pela API corrompe o saldo | `a5c1`, `8d5b`, `d3aa` |
+| Unidade nova só ganha estoque para 50 produtos; venda confere o saldo de outra unidade | `0ade`, `448f` |
+| Rascunho de venda não se cancela e segura o estoque; erro ao finalizar deixa rascunho e duplica a venda | `7c91`, `84e1` |
+| "Total Pago" ignora o filtro; indicadores contam venda devolvida como receita | `8beb`, `b4cf` |
 | LALUR e base de IRPJ/CSLL calculam com conta sem mapeamento em vez de recusar | `17fd`, `4747` |
 | Título preso entre o lançamento e a baixa; cancelamento de JCP pela metade | `77aa`, `72d3`, `c4d3` |
 | Restauração que aprova backup sem contagens (o backup de banco vazio já falha desde o #1553) | `c08b` |
-| Tela contábil com dado da unidade anterior | `5c56`; `4597`, `c592` e `39f3` esperam o dono |
-| Lista que corta em 200 sem avisar | `0561`, `acad` |
+| Tela contábil com dado da unidade anterior | `5c56`, `4597`, `c592`, `39f3` |
+| Lista que corta em 200 sem avisar | `0561`, `acad`, `bec8` |
 
-Frase para autorizar o lote: *"executa o lote da onda 1 da FILA-ORDEM (b00c, 5933, 0e91, 17fd, 4747, 77aa, 72d3, c4d3,
-c08b, 5c56, 0561, acad), sem merge"*.
+Frase para autorizar o lote: *"executa o lote da onda 1 da FILA-ORDEM (b00c, 5933, 0e91, a5c1, 8d5b, d3aa, 0ade, 448f,
+7c91, 84e1, 8beb, b4cf, 17fd, 4747, 77aa, 72d3, c4d3, c08b, 5c56, 4597, c592, 39f3, 0561, acad, bec8), sem merge"*.
+
+- As três primeiras linhas mexem nos mesmos arquivos (`stockSync.ts`, `saleItems.ts`, `DynamicTableService.ts`): um PR por
+  vez, nesta ordem, e antes da devolução de pacote. `a5c1` e `8d5b` tocam o motor da DynamicTable: revisão independente.
+- **Estoque com valor é o item mais urgente dos BRIEFs** (`404d`, `31a3`). Sem ele, o 1º cliente com mercadoria na
+  prateleira vende sem lançar custo, e a pendência não tem como ser resolvida. A planilha vem depois, porque precisa dele
+  para carregar estoque com custo.
+- **Comissão** (`8b6d`): o percentual do cadastro não é usado por nenhum código. A base do cálculo é decisão do dono.
+- **Faltas de função achadas em produto e vendas** (`8430`, cadastro de produto; `b254`, venda de balcão): proposta do
+  agente é um BRIEF para cada, no começo da onda 2. O dono confirma a posição junto com os forks dos PRE-ADRs.
 
 Fora das ondas, das propostas de 20 e 22/10
 ([`PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20`](PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md)): `IA-ANALYTICS`,
-`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. A importação de cadastros por planilha está
-na caixa (`L-20261222-114014-1bf5`), recomendada para a onda 1 e sem decisão do dono. Os nomes sem link ainda não são nó: cada um
+`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. Os nomes sem link ainda não são nó: cada um
 vira nó quando o PRE-ADR dele for ratificado.

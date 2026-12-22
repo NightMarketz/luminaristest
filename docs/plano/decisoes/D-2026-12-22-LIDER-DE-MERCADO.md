@@ -57,6 +57,26 @@ Cada fork é reconferido no código de hoje antes de o PRE-ADR virar Accepted. T
 de fato (nome, conta, arquivo), que se grava junto; ou cai, e volta ao dono sozinho, com a pergunta escrita. O PR de cada
 PRE-ADR traz a tabela com o desfecho de cada um.
 
+## Segundo questionário (22/12, literais)
+
+A reconferência devolveu dois forks; as outras duas perguntas são o BRIEF de devolução e o conteúdo da onda 1.
+
+| Pergunta | Resposta |
+|---|---|
+| Crédito da venda paga e devolvida (F-VR-9) | "Reembolso ou crédito (Recomendado)": "O operador escolhe na devolução. Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje. Se o cliente preferir ficar com crédito, o valor vai para 2.1.1.02 e paga outra venda. Sem validade." |
+| Canal da régua de cobrança (F-VR-12) | "E-Mail e Whatsapp" (texto do dono) |
+| BRIEF da devolução de pacote (F-E1D-2 a 9) | "Aceitar as 8 (Recomendado)": "Produto: estorna custo e estoque. Pacote usado em parte: devolve só o que não foi usado, consumindo primeiro a compra mais antiga. Pacote todo usado: recusa com aviso. Serviço já prestado: segue como hoje, com pergunta ao contador sobre o ISS. O reprocessamento conserta o que ficou pela metade." |
+| O que mais entra na onda 1 | "Telas da unidade anterior", "Importação por planilha", "Segundo fator no login" e, por escrito, "Buscar defeitos e features importantes nos módulos de produto e vendas" |
+
+O que elas autorizam, ainda só em documento:
+
+- **F-VR-9 e F-VR-12** vão para o `PRE-ADR-VENDA-RECEBIVEL`. O WhatsApp da régua sai pelo BotAdmin
+  ([[D-2026-12-03-BOTADMIN-AGENDA]]); nada nativo.
+- **F-E1D-2 a 9** ficam ratificados na opção recomendada de `BE-INCR-E1-DEVOLUCAO-PACOTE`. O F-E1D-1 já estava, desde
+  28/11 ([[D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE]]). Não é `executa`.
+- **Onda 1:** as lacunas `4597`, `c592` e `39f3` entram no lote. A importação por planilha e o segundo fator ganham BRIEF.
+- **Produto e vendas:** a busca é de leitura. Defeito provado vai à caixa e ao lote; falta de função vira proposta de BRIEF.
+
 ## O que não fica autorizado
 
 - Código, `executa` de qualquer BRIEF, deploy.
@@ -64,5 +84,5 @@ PRE-ADR traz a tabela com o desfecho de cada um.
 - `IA-ANALYTICS` (espera o [[H1]]), `TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`: não somam ponto na régua de 32.
 - Agenda online e WhatsApp: são do BotAdmin ([[D-2026-12-03-BOTADMIN-AGENDA]]).
 
-A importação de clientes e produtos por planilha foi recomendada para a onda 1 no plano. O dono aprovou o plano sem responder
-a esse ponto, então ela fica na caixa de lacunas, sem BRIEF.
+A importação de clientes e produtos por planilha ficou sem resposta na aprovação do plano. O segundo questionário a pôs na
+onda 1.
