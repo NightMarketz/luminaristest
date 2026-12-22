@@ -7,7 +7,7 @@
 > **Risco:** o número do cartão vira gatilho de e-mail (alerta) e sai em arquivo. Os três pontos que mais pesam: um
 > indicador mostrar dado que quem pede não pode ler; "sem dado" aparecer como zero e disparar alerta; e a atualização
 > do kit trocar um indicador que o dono mudou. Os dois forks foram respondidos em 22/12: F-IC-1 (a), escolha da
-> coordenação; F-IC-2 (a), dono ("Pode misturar"). Indicador que mistura módulos tem quatro travas (escolhas 21 a 25).
+> coordenação; F-IC-2 (a), dono ("Pode misturar"). Indicador que mistura módulos tem três travas (escolhas 21 a 24).
 
 ```
 RESUMO PARA O DONO
@@ -22,7 +22,7 @@ COMO FICA:      antes: número de painel vinha de quatro lugares, sem identifica
 CUSTO E RISCO:  9 PRs, 7 com revisão independente. 1 migration (colunas novas numa tabela que já existe).
                 Tabela sua com mais de 20 mil linhas não vira indicador nesta entrega (fica "grande demais").
 JÁ DECIDIDO:    um indicador pode dividir números de dois módulos ("Pode misturar", 22/12). Exemplo de fábrica:
-                ticket médio = receita já descontada a devolução ÷ vendas finalizadas, da mesma loja e do mesmo mês.
+                ticket médio = receita das vendas, já descontada a devolução ÷ número de vendas, da mesma loja e do mês.
 ```
 
 ## Contexto
@@ -422,16 +422,16 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 42. **Dado** um mês sem venda válida, ou com uma venda e duas devoluções de vendas de meses anteriores, **quando** se
     lê o ticket, **então** vem `{ unavailable: 'division_by_zero' }` (contagem zero ou negativa), nunca valor negativo
     dividido — *Verificação:* `integration`.
-44. **Dado** duas vendas, de R$ 300,00 e R$ 100,00, e um lançamento `sale.returned` de R$ 100,00 para a primeira
+43. **Dado** duas vendas, de R$ 300,00 e R$ 100,00, e um lançamento `sale.returned` de R$ 100,00 para a primeira
     (devolução parcial, simulada no teste), **quando** se lê o ticket, **então** o valor é `15000n` (300 ÷ 2): o valor
     abate e a venda segue na contagem — *Verificação:* `integration`.
-45. **Dado** uma venda só de pacote devolvida (existe `sale.returned` e não existe `sale.finalized` dela) e duas
+44. **Dado** uma venda só de pacote devolvida (existe `sale.returned` e não existe `sale.finalized` dela) e duas
     vendas de R$ 150,00, **quando** se lê o ticket, **então** o valor é `15000n`: a devolução sem venda válida fica
     fora do valor e da contagem — *Verificação:* `integration`.
-46. **Dado** uma venda com um serviço de R$ 100,00 e um produto de R$ 50,00 (um `sale.finalized` com crédito em `3.1`
+45. **Dado** uma venda com um serviço de R$ 100,00 e um produto de R$ 50,00 (um `sale.finalized` com crédito em `3.1`
     e em `3.3`), **quando** se lê o ticket, **então** a contagem é 1 e o valor é `15000n` — *Verificação:*
     `integration`.
-43. **Dado** o editor com um termo do razão e um da tabela de vendas, **quando** o dono chega ao passo do período,
+46. **Dado** o editor com um termo do razão e um da tabela de vendas, **quando** o dono chega ao passo do período,
     **então** vê "conta pela data do lançamento" e "conta pelo campo Sale Date", e o cartão salvo mostra a nota "datas
     de bases diferentes" — *Verificação:* `component`.
 
@@ -602,12 +602,12 @@ nosso conjunto cobre os 4 de contas e troca os de pedido de venda, que não temo
 | PR | Itens | Testa-se junto porque | A revisão deve provar | Handoff |
 |---|---|---|---|---|
 | IC-PR-0 | IC-1 a IC-5, IC-37 | é contrato e conta de calendário | critérios 5, 6, 16, 25, 37 (DTO), 38; `npx jest src/features/reports/__tests__ --selectProjects unit`; invariantes: nenhum `Date` na conta de dia; nenhum `number` em valor; nenhum model, rota ou serviço | fecha ao abrir o PR |
-| IC-PR-1 | IC-6 a IC-12, IC-41 | fonte, conjunto e porta só se provam lendo o razão e os títulos | critérios 1 a 4, 13, 15, 17, 28, 31, 33, 34, 37, 39 a 42, 44 a 46 e não funcional (a); `npx jest src/features/reports/__tests__/indicatorReader.integration.test.ts --runInBand`; invariantes: toda fonte filtra por conta **e** unidade; permissão conferida de **todos** os termos conferida antes de qualquer leitura; nenhum serviço contábil editado; sem migration | fecha ao abrir o PR |
+| IC-PR-1 | IC-6 a IC-12, IC-41 | fonte, conjunto e porta só se provam lendo o razão e os títulos | critérios 1 a 4, 13, 15, 17, 28, 31, 33, 34, 37, 39 a 45 e não funcional (a); `npx jest src/features/reports/__tests__/indicatorReader.integration.test.ts --runInBand`; invariantes: toda fonte filtra por conta **e** unidade; permissão conferida de **todos** os termos conferida antes de qualquer leitura; nenhum serviço contábil editado; sem migration | fecha ao abrir o PR |
 | IC-PR-2 | IC-13 a IC-17 | coluna, serviço e uso mudam o mesmo cadastro | critérios 9 (parte do dono), 10, 20 a 24, 27, 30; `npx jest src/features/reports src/features/crm --runInBand`; invariantes: migration só acrescenta; teste do CRM sem edição; uso e escrita na mesma transação; limite na instrução do `INSERT` | fecha ao abrir o PR |
 | IC-PR-3 | IC-18 a IC-21, IC-38 | as fontes de tabela usam o mesmo leitor em lotes e a mesma regra de unidade | critérios 7, 18, 19, 29, 35, 36 e não funcional (b); invariantes: `DynamicTableService.ts` sem diff; nenhum serviço Prisma injetado no motor; nunca soma parcial; tabela com `unitId` nunca lida sem o filtro da unidade | fecha ao abrir o PR |
 | IC-PR-4 | IC-22 a IC-25 | o bloco do kit só se prova com a versão publicada e a unidade | critérios 8, 9; `npx jest src/features/sectorKits src/features/reports --runInBand`; invariantes: `kit.v1` a `v6` sem diff; atualização do kit não escreve em `crm_report_definitions` | fecha ao abrir o PR |
 | IC-PR-5 | IC-26 a IC-28 | rota, gate e trilha são a mesma superfície | critérios 23, 26 e não funcional (c) e (d); invariantes: erro de negócio nunca 401; trilha sem valor; OpenAPI +10 | fecha ao abrir o PR |
-| IC-PR-6 | IC-29 a IC-31 | lista e editor são um fluxo | critérios 19 (tela), 22 (tela), 32, 43; `npx vitest run features/indicators`; build de produção | fecha ao abrir o PR |
+| IC-PR-6 | IC-29 a IC-31 | lista e editor são um fluxo | critérios 19 (tela), 22 (tela), 32, 46; `npx vitest run features/indicators`; build de produção | fecha ao abrir o PR |
 | IC-PR-7 | IC-32 a IC-34 | cartão e seletor mudam a mesma grade | critérios 11, 12, 31 (tela); invariante: cartão `kpi` antigo segue renderizando | fecha ao abrir o PR |
 | IC-PR-8 | IC-35, IC-36 | tipo e modo de período são o mesmo contrato do duto | critério 14; invariante: `DELIVERABLE_EXPORT_KINDS` não muda | fecha ao abrir o PR |
 
@@ -638,8 +638,8 @@ Nenhum PR pede `integration/*`: toda peça é aditiva e a rota só nasce no IC-P
 | **F-IC-2** (arquitetura) | Um indicador pode combinar medidas de módulos diferentes? | **(a)** Pode, no domínio `indicators`, com a permissão de cada fonte conferida na execução | dono, chat, 22/12, à pergunta "Um indicador pode dividir números de dois módulos, como receita ÷ número de vendas?": "Pode misturar". Emenda no PRE-ADR §3.3 |
 
 As opções não escolhidas: F-IC-1 (b) esperar o `RB-CONTABIL` e (c) tabela própria; F-IC-2 (b) termos de uma fonte só.
-As travas de unidade, período, permissão e tabela de preset (escolhas 21 a 25) são desenho desta sessão para a
-resposta do dono dar número certo; ele disse "Pode misturar", não as travas.
+As travas de unidade, período e permissão (escolhas 21 a 24) e a medida de vendas do razão (escolha 25) são desenho
+desta sessão e da coordenação para a resposta do dono dar número certo; ele disse "Pode misturar", não as travas.
 
 ### Pontos respondidos sem fork
 
