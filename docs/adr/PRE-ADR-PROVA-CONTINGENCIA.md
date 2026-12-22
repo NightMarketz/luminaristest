@@ -1,16 +1,18 @@
 # PRE-ADR-PROVA-CONTINGENCIA — Conciliação em quatro vias e queda do autorizador
 
 - **Data:** 2026-12-22
-- **Status:** **Proposed.** Nenhum fork aqui está ratificado. Não é `executa`: nenhum código está autorizado.
-- **Nós propostos (ainda sem nota):** `CONCILIACAO-QUATRO-VIAS` e `CONTINGENCIA-EMISSOR`
-  (`docs/plano/PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md:320-321`). A nota de cada um só nasce depois da resposta do
-  dono (`docs/plano/README.md` §Fold). Este documento não cria nó nem BRIEF.
+- **Status:** **Accepted 2026-12-22.** Dono, chat, 22/12/2026, 10º questionário: F-PC-1 a F-PC-6 na opção (a), com as
+  falas no §5 e na cédula [`D-2026-12-22-PROVA-CONTINGENCIA-FORKS`](../plano/decisoes/D-2026-12-22-PROVA-CONTINGENCIA-FORKS.md).
+  **Não é `executa`:** nenhum código está autorizado.
+- **Nós:** [`CONCILIACAO-QUATRO-VIAS`](../plano/nos/CONCILIACAO-QUATRO-VIAS.md) e
+  [`CONTINGENCIA-EMISSOR`](../plano/nos/CONTINGENCIA-EMISSOR.md), nascidos com a ratificação (`docs/plano/README.md`
+  §Fold). Origem: `docs/plano/PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md:320-321`. Ainda sem BRIEF.
 - **Autorização:** dono, chat, 22/12/2026, questionário: *"Plano agora, código depois (Recomendado)"* e *"Passar o Odoo
   na régua inteira"* (`D-2026-12-22-LIDER-DE-MERCADO`, na `main`). Cobre PR só de documento para as linhas 26 e 29 da
   régua (`docs/mercado/REGUA-32-2026-12.md:70` e `:78`). Não cobre código.
 - **Divergência registrada (passo 1 da `sessao-planejamento`):** a autorização fala da régua, não destes dois nomes. Os
   dois nós são as linhas 26 e 29 dela (`PROPOSTA…:303`). Leitura da sessão, a confirmar: está coberto.
-- **Autor:** `sessao-planejamento` (agente). Os forks são do dono.
+- **Autor:** `sessao-planejamento` (agente). Os forks foram decididos pelo dono.
 - **Base:** `origin/main` = `338685969`.
 - **Dossiê legal:** [`pesquisas-legais/contingencia-emissor-nfe-nfse/relatorio.md`](../../pesquisas-legais/contingencia-emissor-nfe-nfse/relatorio.md)
   (fontes oficiais baixadas em 22/12/2026; as cópias das normas ficam fora do versionamento).
@@ -20,8 +22,8 @@
 Paulo. A conciliação em quatro vias não existe: há três cruzamentos soltos, e este documento desenha um retrato por mês
 que estende o que já há, sem lançar nada no razão.
 
-**Risco principal.** Para a NFS-e nacional, **não achei norma que fixe o recibo e o prazo** da contingência (§3.2). O
-desenho usa um limite interno, que não é lei. Na conciliação, o risco é a tela virar ruído: por isso toda diferença
+**Risco principal.** Para a NFS-e nacional, **não achei norma que fixe o recibo e o prazo** da contingência. O dono
+aceitou um dia útil como limite interno (F-PC-3); não é lei, e a pergunta ao contador está no §7. Na conciliação, o risco é a tela virar ruído: por isso toda diferença
 esperada tem código e conta de ponte (§2.3), e só a que sobra vira pendência.
 
 ---
@@ -69,7 +71,8 @@ quatro peças (§3). A régua continua certa ao dizer que a linha 29 só pontua 
 | Uma NF-e × uma venda, total contra total, a pedido do operador | `ACC/services/NfeSaleReconciliationService.ts:29` | verificado |
 | O documento fiscal guarda a venda (`saleId`), o lançamento âncora e os valores | `server/prisma/schema.prisma:2380` | verificado |
 | A linha de receita fiscal guarda venda, competência, tipo e a cota do profissional | `server/prisma/schema.prisma:3539` | verificado |
-| O título a receber **não** guarda a venda; a venda de balcão não gera título, vai direto à conta `1.1.2.01` ou `1.1.2.02` | `server/prisma/schema.prisma` (`model Receivable`); `TieOutDiagnosticService.ts:24-52` | verificado (campo); inferido (fluxo, pelo comentário) |
+| O título a receber **não** guarda a venda. A venda de balcão não gera título: debita `1.1.2.01` na venda, e o recebimento move o valor para caixa, banco, `1.1.2.02` (cartão) ou `2.1.1.01` (saldo de pacote) | `server/prisma/schema.prisma` (`model Receivable`); `ACC/domain/mappers/SaleFinalizedMapper.ts:11-24`; `SaleSettledMapper.ts:38-44` | verificado |
+| O pacote emite nota no uso por padrão; o perfil fiscal pode mandar emitir na venda (`pacoteFatoGerador`) | `server/prisma/schema.prisma:1886`; `ACC/services/FiscalDocumentEmissionService.ts:816-819` | verificado |
 | Nenhum serviço junta os quatro lados | busca por `FourWay`, `quatro`, `4 vias` em `server/src`: zero | verificado (duas buscas) |
 | O fechamento assistido já reserva o check `FOUR_WAY_RECONCILED`, que responde "peça não construída" | `origin/dev/brief-fechamento:docs/accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md:127` e `:214` | verificado (é plano, não código) |
 
@@ -83,9 +86,9 @@ Por pessoa jurídica, unidade e mês de competência:
 
 | Via | O que soma | De onde lê hoje |
 |---|---|---|
-| 1. A receber | o que as vendas do mês geraram para receber | lançamentos das vendas nas contas `1.1.2.01` e `1.1.2.02`, mais títulos emitidos no mês (`1.1.2.03`) |
+| 1. A receber | o que as vendas do mês lançaram a receber: venda e pacote, menos devolução. O recebimento não entra | débitos em `1.1.2.01` com origem `sale.finalized` e `sale.package.sold`, menos créditos com origem `sale.returned`; mais títulos emitidos no mês (`1.1.2.03`) |
 | 2. Razão | receita do mês: crédito − débito de `3.1`, `3.3` e `3.2`, sem o encerramento | `ReceitaFiscalService.tieOut` (reuso) |
-| 3. Notas | notas autorizadas em produção no mês, menos as canceladas | `FiscalDocument` |
+| 3. Notas | notas autorizadas em produção com competência no mês, menos as canceladas | `FiscalDocument` (`dCompet`, `status`, `ambiente`) |
 | 4. Base | receita que a apuração do mês usou | apuração confirmada do regime (Simples, PIS/Cofins, IBS/CBS) |
 
 No plano de contas antigo, as contas são `1.1.2` e `1.1.5` (`ACC/fixtures/ChartOfAccountsFixture.ts:158-161`).
@@ -94,9 +97,22 @@ sem par e vira pendência.
 
 ### 2.2 Fronteira e dado
 
-**Prisma first-class**, pela tabela do `CLAUDE.md` raiz: é prova de fechamento, igual para todos, e precisa ser
-imutável. Não é tabela que o usuário desenha. A skill `module-boundary-selector` não foi rodada; a classificação segue o
-PRE-ADR do fechamento assistido (`PRE-ADR-FECHAMENTO-ASSISTIDO.md:145`), que já decidiu o mesmo para a peça vizinha.
+**Registro de Fronteira** (skill `module-boundary-selector`, rodada em 22/12 para as duas tabelas):
+
+- **Reuso (etapa 0):** não há canônico vivo. `ReconcilePendingItem` (`server/prisma/schema.prisma:2774`) guarda falha de
+  ponte, com outro alfabeto e outra chave; `ClosingChecklistRun` ainda é plano. Verificado.
+- **Camada: Prisma first-class.** Decidem: pergunta 1 (o retrato é definitivo ao nascer; não se corrige depois),
+  pergunta 3 (a numeração da rodada e a chave da pendência precisam de `@@unique` real) e dois tripwires (dinheiro em
+  centavos `BigInt`; rodada e pendências gravadas na mesma transação). Verificado contra o Contrato §2.1.
+- **Tipo no motor:** não se aplica.
+- **Contratos implícitos de nome:** lê a tabela `sales` do motor só por `saleId`, como a emissão já faz
+  (`FiscalDocumentEmissionService.ts:789-792`). Inferido.
+- **Alfândega:** não se aplica. A peça não posta no razão nem em subrazão.
+- **Riscos anotados:** a via 1 depende de a venda continuar lançando em `1.1.2.01`; a `VENDA-PARCELADA` muda isso
+  (código `PARCELADA`).
+- **Forks do dono:** F-PC-6, decidido em (a).
+
+Nas peças da contingência não há tabela nova: os eventos saem do documento fiscal, que já é Prisma.
 
 - `FourWayReconciliationRun`: um retrato por (dono, unidade, competência, rodada). Guarda os quatro totais, a ponte
   (§2.3), a contagem de pendências, o ator e a data. **Imutável**: rodar de novo cria outra linha.
@@ -112,47 +128,68 @@ via 2 chama o `ReceitaFiscalService.tieOut`. A lista de tipos de origem que toca
 
 ### 2.3 Diferenças esperadas (a ponte)
 
-Cada diferença esperada tem um código num registro exaustivo em código (mesmo padrão do mapa acima). Fato novo que mexa
-em receita, nota ou título só compila depois de dizer em qual código cai.
+Cada diferença esperada tem um código num registro exaustivo em código (mesmo padrão do `POS_FEEDER_SOURCE_TYPE_MAP`).
+Cada código tem **uma regra que o reconhece no dado**. Diferença que nenhuma regra reconhece **não é explicada**: vira
+pendência, com o texto da segunda tabela. Fato novo que mexa em receita, nota ou título só compila depois de dizer em
+qual código cai.
 
-| Código | Entre quais vias | Por que é legítima | Como a tela explica | Estado |
+**Explicadas (não contam como pendência)**
+
+| Código | Vias | Regra que reconhece no dado | O que aparece ao usuário | Estado |
 |---|---|---|---|---|
-| `PACOTE_SALDO` | 1 × 2 | o pacote vendido é dívida com o cliente (`2.1.1.01`) até o uso | variação do saldo de `2.1.1.01` no mês | código hoje |
-| `DEVOLUCAO` | 2 × 3 | a devolução reduz a receita (`3.2`); a nota original segue autorizada | linhas de receita fiscal do tipo `DEVOLUCAO` | código hoje |
-| `NOTA_CANCELADA_COM_ESTORNO` | 2 × 3 | nota cancelada e venda estornada: os dois lados zeram | par nota cancelada + estorno | código hoje |
-| `REGIME_CAIXA` | 2 × 4 | no Simples pelo caixa, a base é o recebido, não o vendido | recebido de meses anteriores − a receber do mês (`ReceitaFiscalRecebimento`) | código hoje |
-| `CORTE_DE_MES` | 2 × 3 | venda no fim do mês, nota autorizada no mês seguinte | par venda + nota, com as duas datas | código hoje |
-| `CONTINGENCIA_NO_PRAZO` | 2 × 3 | nota emitida em contingência, ainda dentro do prazo de transmissão | prazo do documento (§1.1) | código hoje |
-| `IBS_CBS_POR_FORA` | 2 × 3 | o total da nota soma IBS e CBS; a receita não | `vIbsCents` + `vCbsCents` do documento | campo existe; cálculo de 2027 em [[IBS-CBS-2027]] |
-| `RETENCAO_NA_FONTE` | 1 × 3 | o título nasce líquido da retenção; a nota é bruta | retenção sofrida do título | parcial (`docs/mercado/REGUA-32-2026-12.md:77`) |
-| `HOMOLOGACAO` | 3 | nota de teste não conta | ambiente do documento | código hoje |
-| `COTA_PARCEIRO` | 2 × 3 e 1 × 2 | a cota do parceiro sai da receita já na venda e vira dívida de repasse; a nota mostra o total | `cotaProfissionalCents` da linha de receita fiscal | **só plano** (`origin/dev/pre-adr-dinheiro:docs/plano/nos/REPASSE-PARCEIRO.md`) |
-| `GORJETA` | 1 × 2 | a gorjeta fica fora do total da venda, em conta de passivo | saldo da conta de gorjetas a repassar | **só plano** (`origin/dev/pre-adr-receita:docs/adr/PRE-ADR-RECEITA-RECORRENTE.md`) |
-| `PARCELADA` | 1 | a venda parcelada vira N títulos; a soma dos títulos é a venda | títulos da venda | **só plano** (PR #1743, `origin/dev/brief-venda-parcelada`) |
-| `DEVOLUCAO_PRODUTO` e `DEVOLUCAO_PACOTE` | 1 × 2 × 3 | reembolso pendente fica em `1.1.2.01`; crédito do cliente vai a `2.1.1.02` | fatos da devolução | **só plano** (PR #1737, `origin/dev/e1-devolucao-forks` e `origin/dev/brief-devolucao-pacote`) |
+| `PACOTE_VENDIDO` | 1 × 2 | lançamento com origem `sale.package.sold` no mês: debita a receber e credita `2.1.1.01`, não receita (`SalePackageSoldMapper.ts:10-11`) | "Pacotes vendidos no mês: R$ X. Viram receita quando o cliente usa." | código hoje |
+| `PACOTE_NOTA_NA_VENDA` | 2 × 3 | perfil fiscal com `pacoteFatoGerador = 'VENDA'` e documento ancorado em `sale.package.sold` (`FiscalDocumentEmissionService.ts:816-819`); no mês do uso, venda paga com saldo de pacote sem nota própria | "Nota do pacote emitida na venda: R$ X. A receita entra conforme o uso." | código hoje; uso sem nota é **inferido** |
+| `PACOTE_VENCIDO` | 2 × 3 | lançamento com origem `sale.package.expired` (credita `3.4`, fora da soma da via 2) e a nota do saldo vencido (`FiscalDocumentEmissionService.ts:360`) | "Saldo de pacote vencido: R$ X, com nota própria." | código hoje |
+| `DEVOLUCAO` | 2 × 3 | lançamento com origem `sale.returned` da mesma venda (debita `3.2`, `SaleReturnedMapper.ts:10-11`) e nota original ainda autorizada | "Devoluções do mês: R$ X. A nota original continua válida." | código hoje |
+| `CANCELADA_NOS_DOIS_LADOS` | — | lançamento da venda estornado **e** documento `CANCELLED`: os dois lados somam zero; só entra na contagem | "N vendas canceladas com a nota cancelada." | código hoje |
+| `REGIME_CAIXA` | 2 × 4 | apuração do mês no regime de caixa: base = Σ `ReceitaFiscalRecebimento` da `competenciaCaixa`; a ponte é recebido de vendas de outros meses − vendido e não recebido | "Base pelo recebido: + R$ X de meses anteriores, − R$ Y ainda a receber." | tabela existe; o campo que diz o regime o BRIEF confere |
+| `NOTA_EM_ANDAMENTO` | 2 × 3 | documento da venda em `SENT`, `PROCESSING`, `PENDING_SIGNATURE`, ou `CONTINGENCY` com prazo não vencido (`nfceContingencia.ts:24`) | "N notas ainda em envio: R$ X." Com link para cada uma | código hoje |
+| `IBS_CBS_POR_FORA` | 2 × 3 | `vIbsCents + vCbsCents` do documento, quando o total da nota os soma | "IBS e CBS destacados nas notas: R$ X." | campo existe; cálculo de 2027 em [[IBS-CBS-2027]] |
+| `RETENCAO_NA_FONTE` | 1 × 3 | retenção sofrida gravada no título (`ACC/dtos/ReceivableDto.ts:97`) | "Retido pelo cliente: R$ X." | parcial; **inferido** |
+| `COTA_PARCEIRO` | 2 × 3 | `cotaProfissionalCents` da linha de receita fiscal da venda | "Cota dos profissionais-parceiros: R$ X. Está na nota, não na receita do salão." | **só plano** (`origin/dev/pre-adr-dinheiro:docs/plano/nos/REPASSE-PARCEIRO.md`) |
+| `GORJETA` | 1 × 2 | crédito do mês na conta de gorjetas a repassar | "Gorjetas a repassar: R$ X." | **só plano** (`origin/dev/pre-adr-receita:docs/adr/PRE-ADR-RECEITA-RECORRENTE.md`) |
+| `PARCELADA` | 1 | títulos com a venda de origem; a soma dos títulos é o valor da venda | sem linha própria: a via 1 passa a somar títulos | **só plano** (PR #1743, `origin/dev/brief-venda-parcelada`) |
+| `DEVOLUCAO_COM_CREDITO` | 1 × 2 | devolução que vira crédito do cliente em `2.1.1.02` | "Devoluções que viraram crédito do cliente: R$ X." | **só plano** (PR #1737, `origin/dev/e1-devolucao-forks` e `origin/dev/brief-devolucao-pacote`) |
 
-Os cinco códigos "só plano" **não entram no primeiro corte**. Cada um entra no PR que criar o fato. Antes disso, o fato
-não existe e não há o que explicar.
+Fora da conta, sem código de ponte: documento em **homologação** (a via 3 só lê produção) e venda sem valor.
 
-**Pendências (o que não é legítimo):** `NOTA_REJEITADA_COM_RECEITA` · `NOTA_CANCELADA_SEM_ESTORNO` ·
-`VENDA_SEM_NOTA` (F-PC-5) · `NOTA_SEM_VENDA` · `CONTINGENCIA_VENCIDA` · `LANCAMENTO_SEM_ORIGEM` (receita lançada à mão) ·
-`BASE_DIFERENTE` (apuração confirmada com base que a ponte não explica) · `SEM_APURACAO` (via 4 ausente).
+Os quatro códigos "só plano" **não entram no primeiro corte**. Cada um entra no PR que criar o fato.
+
+**Pendências (cada uma com o texto que a tela mostra)**
+
+| Código | Regra | Texto |
+|---|---|---|
+| `NOTA_REJEITADA_COM_RECEITA` | documento `REJECTED` ou `DENIED`, sem substituta autorizada, e receita lançada | "A venda de R$ X está na receita, mas a nota foi recusada. Corrija e reenvie a nota." |
+| `NOTA_CANCELADA_SEM_ESTORNO` | documento `CANCELLED` e lançamento da venda não estornado | "A nota foi cancelada, mas a venda de R$ X continua na receita. Cancele a venda ou emita outra nota." |
+| `VENDA_SEM_NOTA` | venda com receita, sem documento, em unidade com emissão ligada para o tipo (F-PC-5) | "Venda de R$ X sem nota. Emita a nota." |
+| `NOTA_SEM_VENDA` | documento autorizado cuja venda não tem lançamento | "Nota de R$ X sem venda lançada na contabilidade." |
+| `CONTINGENCIA_VENCIDA` | documento `CONTINGENCY` com o prazo vencido | "Nota emitida em contingência e não transmitida no prazo." |
+| `VALOR_DIFERENTE` | venda com nota autorizada e total diferente, que nenhuma regra acima explica | "A nota tem R$ X e a venda tem R$ Y." |
+| `LANCAMENTO_SEM_ORIGEM` | crédito ou débito em conta de receita sem origem de venda (lançamento manual) | "Lançamento manual de R$ X em conta de receita, sem venda." |
+| `BASE_DIFERENTE` | base da apuração ≠ via 2 depois da ponte | "A apuração usou R$ X; a contabilidade, com os ajustes, dá R$ Y." |
+| `SEM_APURACAO` | mês sem apuração confirmada | "A apuração do mês ainda não foi confirmada." |
+| `DIFERENCA_SEM_EXPLICACAO` | resto entre duas vias que nenhuma regra reconheceu | "Sobram R$ X entre A e B sem explicação. Veja as vendas do período." |
 
 ### 2.4 Exemplo com números (fatos de hoje)
 
-Quatro vendas no mês, Simples por competência.
+Quatro vendas no mês, Simples por competência, pacote com nota no uso (padrão do perfil,
+`server/prisma/schema.prisma:1886`). Lançamentos lidos nos mappers (`ACC/domain/mappers/`): **verificado**.
 
-| Venda | Lançamento (D / C) | Via 1 | Via 2 | Via 3 | Via 4 |
+| Venda | Lançamentos (D / C) | Via 1 | Via 2 | Via 3 | Via 4 |
 |---|---|---|---|---|---|
-| A — serviço de R$ 100 no cartão, nota autorizada | D `1.1.2.02` 100 / C `3.1` 100 | 100 | 100 | 100 | 100 |
-| C — produto de R$ 50, devolvido no mês | D `1.1.2.01` 50 / C `3.3` 50; depois D `3.2` 50 / C `1.1.2.01` 50 | 0 | 0 | 50 | 0 |
-| D — pacote de R$ 1.000, usados R$ 300 | D `1.1.2.02` 1.000 / C `2.1.1.01` 1.000; depois D `2.1.1.01` 300 / C `3.1` 300 | 1.000 | 300 | 300 | 300 |
-| E — serviço de R$ 80, nota **rejeitada** | D `1.1.2.01` 80 / C `3.1` 80 | 80 | 80 | 0 | 80 |
-| **Total** | | **1.180** | **480** | **450** | **480** |
+| A — serviço de R$ 100 no cartão, nota autorizada | venda: D `1.1.2.01` 100 / C `3.1` 100 · recebimento: D `1.1.2.02` 100 / C `1.1.2.01` 100 | 100 | 100 | 100 | 100 |
+| C — produto de R$ 50, devolvido no mês | venda: D `1.1.2.01` 50 / C `3.3` 50 · devolução: D `3.2` 50 / C `1.1.2.01` 50 | 0 | 0 | 50 | 0 |
+| D — pacote de R$ 1.000 no Pix, usados R$ 300 | pacote: D `1.1.2.01` 1.000 / C `2.1.1.01` 1.000 · recebimento: D `1.1.1.01` 1.000 / C `1.1.2.01` 1.000 · uso: D `1.1.2.01` 300 / C `3.1` 300 · baixa com saldo: D `2.1.1.01` 300 / C `1.1.2.01` 300 | 1.300 | 300 | 300 | 300 |
+| E — serviço de R$ 80, nota **rejeitada** | venda: D `1.1.2.01` 80 / C `3.1` 80 | 80 | 80 | 0 | 80 |
+| **Total** | | **1.480** | **480** | **450** | **480** |
 
-Ponte: 1.180 − 700 (`PACOTE_SALDO`) = 480. 480 + 50 (`DEVOLUCAO`) − 80 (pendência: `NOTA_REJEITADA_COM_RECEITA`) = 450.
-480 = 480. Resultado: **uma pendência de R$ 80**, o resto explicado. Os lançamentos do quadro são inferidos dos
-comentários dos mappers; a nota do pacote no uso (e não na venda) é **assumida** e precisa ser conferida no BRIEF.
+A via 1 soma o que as vendas lançaram a receber (venda e pacote), menos devolução; o recebimento não entra.
+Ponte: 1.480 − 1.000 (`PACOTE_VENDIDO`) = 480. 480 + 50 (`DEVOLUCAO`) − 80 (pendência `NOTA_REJEITADA_COM_RECEITA`) =
+450. 480 = 480. Resultado: **uma pendência de R$ 80**; o resto está explicado. No cartão, o débito do recebimento é
+`1.1.2.02`, não o banco (`SaleSettledMapper.ts:41`).
+
+Com `pacoteFatoGerador = 'VENDA'`, a via 3 seria 1.150 (nota de 1.000 na venda, nenhuma no uso) e a ponte ganharia
+`PACOTE_NOTA_NA_VENDA` de + 700.
 
 ### 2.5 Estados, permissão, bordas
 
@@ -204,20 +241,20 @@ O Aj. 43/26 confirma a decisão de 13/10 de deixar o EPEC da NFC-e fora
 ### 3.2 As quatro peças
 
 **Peça 1 — aviso a quem vende.** Hoje só a equipe da instância recebe o aviso. O salão, que responde pela multa, não
-fica sabendo. A peça leva os três eventos que já existem (perto do prazo, vencida, órfã que falhou) para a tela e,
-conforme o F-PC-4, para o e-mail. Sem tabela nova: os eventos saem do resumo do job (`ContingenciaTickSummary`). O "já
+fica sabendo. A peça leva os três eventos que já existem (perto do prazo, vencida, órfã que falhou) para a tela e
+para o e-mail do dono da conta e de quem emite (F-PC-4 (a)). Sem tabela nova: os eventos saem do resumo do job (`ContingenciaTickSummary`). O "já
 avisei" precisa durar até o documento ser autorizado; fica gravado no documento, como o job já faz para os alertas de
 consulta (`DfePollScheduler.ts:34`).
 
-**Peça 2 — NF-e 55.** Opção recomendada no F-PC-2: só SVC. O envio que falha por comunicação tenta o ambiente de
+**Peça 2 — NF-e 55.** Só SVC (F-PC-2 (a)). O envio que falha por comunicação tenta o ambiente de
 contingência da SEFAZ virtual, com o mesmo XML e o tipo de emissão trocado. Autorizou, acabou: não há nota impressa
 antes da autorização nem prazo para cumprir. Se a SVC também estiver fora, a nota espera em `SENT`, como hoje. É
 permitido porque a contingência da NF-e é faculdade. Dado: nenhuma tabela; um campo de endereço por UF no arquivo de
 endereços que já existe (`ACC/adapters/dfe/sefaz/sefazEndpoints.data.json`).
 
-**Peça 3 — NFS-e nacional.** Só faz sentido depois do envio por API ([[X10i]]). Desenho: a declaração fica numa fila
+**Peça 3 — NFS-e nacional.** Só faz sentido depois do envio por API ([[X10i]]). Limite de aviso: um dia útil (F-PC-3 (a)). Desenho: a declaração fica numa fila
 com a mesma máquina de estados do documento fiscal; o cliente recebe um recibo de prestação de serviço, marcado "não é
-documento fiscal"; o job transmite quando o serviço volta. O prazo de alerta é o do F-PC-3. O número não se reusa
+documento fiscal"; o job transmite quando o serviço volta. O prazo fica em parâmetro legal, para trocar sem código (§7). O número não se reusa
 (Decreto 12.955/2026, art. 124 § 3º).
 
 **Peça 4 — RPS de São Paulo.** O adaptador planejado já envia RPS em lote ([[NFSE-PAULISTANA]]). O que falta lá é o
@@ -232,8 +269,11 @@ como código deste.
   Igual a hoje (`NfceContingenciaService.ts:94` e `:105`).
 - **Repetição:** o reenvio usa a chave do documento. O job reconsulta antes de reenviar (`dfeEnvio.ts:84`).
 - **Limite de tentativas:** não há teto para falha de comunicação: o job tenta a cada ciclo
-  (`NfceContingenciaService.ts:195`). O reenvio da nota rejeitada segue a decisão 10 de 29/10, que não reli. O Odoo faz
-  o mesmo na falha de rede e não reenvia sozinho o erro de conteúdo (§4).
+  (`NfceContingenciaService.ts:195`). O Odoo faz o mesmo e não reenvia sozinho o erro de conteúdo (§4).
+- **Nota de contingência rejeitada:** a decisão 10 de 29/10 trata só de **como** o reenvio é montado: mesmo número e
+  série, `cNF` novo, a chave muda (`docs/plano/decisoes/D-2026-10-29-X10A-PR7-9-FORKS.md:47`; verificado). Ela não diz
+  quem dispara. O prazo continua correndo para a rejeitada (`NfceContingenciaService.ts:205-211`), e por isso ela entra
+  no aviso da peça 1 e na pendência `NOTA_REJEITADA_COM_RECEITA`.
 - **Aviso repetido:** um aviso por documento e por evento. A marca é gravada antes do envio do e-mail; se o envio
   falhar, o job tenta de novo no próximo ciclo.
 - **Multiunidade:** o estado de contingência já é por unidade e ambiente.
@@ -257,18 +297,24 @@ Linhas conferidas por um subagente de leitura; não reli os arquivos.
 
 ---
 
-## 5. Forks
+## 5. Forks — todos decididos
 
-Só produto sem resposta, lei ambígua, arquitetura ou irreversível. Todos **PENDENTES**.
+Dono, chat, 22/12/2026, 10º questionário. Cédula:
+[`D-2026-12-22-PROVA-CONTINGENCIA-FORKS`](../plano/decisoes/D-2026-12-22-PROVA-CONTINGENCIA-FORKS.md).
 
-| Fork | Pergunta | Opções e efeito | Recomendada | Fonte |
+| Fork | Pergunta | Opções | Decisão do dono | Fonte |
 |---|---|---|---|---|
-| **F-PC-1** | O nó `CONTINGENCIA-EMISSOR` continua existindo, já que a NFC-e está coberta? | (a) continua, menor: as quatro peças do §3.2; a linha 29 da régua aponta para ele. (b) cai: cada peça vira emenda de [[X10a]], [[X10i]] e [[NFSE-PAULISTANA]]; nenhum nó novo, mas a linha 29 fica sem dono único. | **(a)** | §1.2 |
-| **F-PC-2** | Na NF-e 55, o que fazer quando a SEFAZ cai? | (a) só SVC: sem prazo a cumprir; se a SVC também cair, a nota espera. (b) SVC e EPEC: emite sempre, mas cria prazo de 168 horas, DANFE em duas vias e risco de nota "inábil". (c) nada: a nota espera; custo zero, e o salão fica sem nota enquanto durar a queda. | **(a)** | Aj. SINIEF 07/05 cl. 11ª |
-| **F-PC-3** | Na NFS-e nacional, sem prazo achado na norma, que limite interno o sistema usa para avisar? | (a) um dia útil, igual à NFC-e: o mais apertado; avisa cedo demais se a norma for mais larga. (b) cinco dias úteis: folga maior; se a norma for mais curta, o aviso chega tarde. (c) não desenhar a peça 3 até achar a norma: nenhum risco de prazo errado, e a NFS-e fica sem contingência. | **(a)**, com a pergunta ao contador do dossiê §4 | Decreto 12.955/2026, arts. 136 a 138 |
-| **F-PC-4** | Quem recebe o aviso de prazo de contingência, e por onde? | (a) tela e e-mail ao dono da conta e a quem emite: chega mesmo com o sistema fechado; depende do envio de e-mail. (b) só tela, como o Odoo: nada a construir além da tela; quem não abrir o sistema perde o prazo. (c) tela, e-mail e WhatsApp pelo BotAdmin: o mais visível; depende de outro produto. | **(a)** | §4; [[EMAIL-CONECTORES]] |
-| **F-PC-5** | Venda sem nota é sempre pendência? | (a) só quando a unidade tem emissão ligada para aquele tipo; sem emissão, a via 3 responde "não se aplica" e a conciliação fecha em três vias, com aviso. (b) sempre: a unidade que emite no portal vê todas as vendas como pendência até importar as notas. (c) nunca: a via 3 é só informativa; perde-se a prova que a linha 26 promete. | **(a)** | `selectDfeEmissor.ts:43` |
-| **F-PC-6** | O resultado da conciliação é gravado ou calculado a cada leitura? | (a) gravado, como retrato imutável: o fechamento tem prova datada; duas tabelas novas. (b) calculado na hora: sem tabela; a justificativa não tem onde ficar e o mês fechado pode mudar de resultado depois. | **(a)** | `PRE-ADR-FECHAMENTO-ASSISTIDO.md:201-214` |
+| **F-PC-1** | O nó `CONTINGENCIA-EMISSOR` continua existindo, já que a NFC-e está coberta? | (a) continua, menor · (b) cai e vira emendas de [[X10a]], [[X10i]] e [[NFSE-PAULISTANA]] | **(a)** — "Aceitar as 7 (Recomendado)", item 1: "a contingência de notas segue como item próprio, só com o que falta, porque a nota do consumidor já está coberta" | §1.2 |
+| **F-PC-2** | Na NF-e 55, o que fazer quando a SEFAZ cai? | (a) só SVC · (b) SVC e EPEC, com prazo de 168 horas · (c) nada | **(a)** — item 2: "Se a SEFAZ cair, a NF-e usa o servidor reserva dela, que autoriza na hora; se o reserva também cair, a nota espera" | Aj. SINIEF 07/05 cl. 11ª |
+| **F-PC-3** | Na NFS-e nacional, sem prazo achado na norma, que limite interno o sistema usa para avisar? | (a) um dia útil · (b) cinco dias úteis · (c) não desenhar até achar a norma | **(a)** — item 3: "Na nota de serviço nacional não achei prazo oficial para regularizar; o sistema avisa em um dia útil e eu pergunto ao contador". O prazo segue em validação externa (§7) | Decreto 12.955/2026, arts. 136 a 138 |
+| **F-PC-4** | Quem recebe o aviso de prazo de contingência, e por onde? | (a) tela e e-mail ao dono da conta e a quem emite · (b) só tela · (c) também WhatsApp | **(a)** — item 4: "O aviso de prazo aparece na tela e vai por e-mail ao dono e a quem emite" | §4; [[EMAIL-CONECTORES]] |
+| **F-PC-5** | Venda sem nota é sempre pendência? | (a) só com emissão ligada · (b) sempre · (c) nunca | **(a)** — "Só se emite pelo Luminaris (Recomendado)": "Se a loja liga a emissão daquele tipo de nota, venda sem nota é pendência. Se não liga, a conferência fecha com três pontas e avisa que as notas não foram conferidas." | `selectDfeEmissor.ts:43` |
+| **F-PC-6** | O resultado da conciliação é gravado ou calculado a cada leitura? | (a) gravado, retrato imutável · (b) calculado na hora | **(a)** — item 5: "Cada conferência do mês fica gravada com data, para servir de prova" | `PRE-ADR-FECHAMENTO-ASSISTIDO.md:201-214` |
+
+**O que o F-PC-5 (a) pede do BRIEF:** "emissão ligada" é por unidade e por tipo de nota. A regra lê a mesma seleção que
+a emissão usa (`selectDfeEmissor`); adaptador manual ou desligado conta como "não liga". Nesse caso a via 3 responde
+"não se aplica", o resultado máximo é `WARN` e o texto é "As notas não foram conferidas: esta unidade não emite pelo
+Luminaris."
 
 ### Escolhas tomadas (rotina, declaradas)
 
@@ -280,6 +326,8 @@ Só produto sem resposta, lei ambígua, arquitetura ou irreversível. Todos **PE
 6. **Códigos "só plano" entram com o PR do fato**, não antes.
 7. **Peça 4 vira emenda do BRIEF da Nota Paulistana**, não código deste nó.
 8. **Sem lançamento no razão** em nenhum dos dois nós.
+9. **A via 3 conta a nota pelo mês de competência do documento** (`dCompet`), não pela data da autorização. Assim a nota
+   autorizada no dia 1º para uma venda do dia 31 não vira diferença.
 
 ---
 
@@ -291,13 +339,13 @@ Solução completa, em etapas. Cada PR sai da `main` e volta para ela.
 
 | Etapa | Entrega | Depende de | PRs (estimativa) |
 |---|---|---|---|
-| Q-0 | Contrato: DTOs Zod, registro de códigos, migração só com `CREATE TABLE` | resposta do F-PC-6 | 1 |
+| Q-0 | Contrato: DTOs Zod, registro de códigos, migração só com `CREATE TABLE` | — | 1 |
 | Q-1 | Leitura pura das quatro vias e da ponte; corte por período no tie-out existente | Q-0 | 1 a 2 |
 | Q-2 | Rodar, justificar, rotas, auditoria; o check do fechamento passa a ler a rodada | Q-1; `BE-INCR-FECHAMENTO-ASSISTIDO` FA-2 mergeado | 1 |
 | Q-3 | Tela: quatro totais, ponte, pendências com link para o fato; vazio, carregando, erro, sem permissão; 375 px; pt e en | Q-2 | 1 |
 | Q-4+ | Um código de ponte por fato novo (`COTA_PARCEIRO`, `GORJETA`, `PARCELADA`, devoluções) | o PR de cada fato | dentro do PR do fato |
 
-**O que a revisão deve conseguir provar (Q-1 e Q-2):** o exemplo do §2.4 dá 1.180 / 480 / 450 / 480 e uma pendência de
+**O que a revisão deve conseguir provar (Q-1 e Q-2):** o exemplo do §2.4 dá 1.480 / 480 / 450 / 480 e uma pendência de
 R$ 80; rodar duas vezes cria duas rodadas e nenhum lançamento; o razão antes e depois da rodada é idêntico. Invariantes:
 nenhuma escrita em `JournalEntry` ou `Posting`; o registro de códigos é exaustivo (fato novo sem código não compila).
 
@@ -305,9 +353,9 @@ nenhuma escrita em `JournalEntry` ou `Posting`; o registro de códigos é exaust
 
 | Etapa | Entrega | Depende de | PRs (estimativa) |
 |---|---|---|---|
-| C-1 | Aviso de prazo na tela e por e-mail (peça 1) | F-PC-4; envio de e-mail; transmissão ligada ([[X10a]]) | 1 a 2 |
-| C-2 | NF-e 55 pela SVC (peça 2) | F-PC-2; NF-e 55 transmitindo ([[X10a]]) | 1 |
-| C-3 | NFS-e nacional: fila, recibo, alerta (peça 3) | F-PC-3; envio por API ([[X10i]]) | 2 |
+| C-1 | Aviso de prazo na tela e por e-mail (peça 1) | envio de e-mail ([[EMAIL-CONECTORES]]); transmissão ligada ([[X10a]]) | 1 a 2 |
+| C-2 | NF-e 55 pela SVC (peça 2) | NF-e 55 transmitindo ([[X10a]]) | 1 |
+| C-3 | NFS-e nacional: fila, recibo, alerta (peça 3) | envio por API ([[X10i]]); resposta do contador (§7) não bloqueia | 2 |
 | C-4 | Emenda ao BRIEF da Nota Paulistana: relógio do RPS (peça 4) | [[NFSE-PAULISTANA]] | 1, só documento |
 
 **O que a revisão deve conseguir provar (C-1):** documento em contingência a 3 h do prazo gera um aviso, e o segundo
@@ -320,7 +368,7 @@ espera o [[X10a]].
 ### 6.3 Fica fora
 
 - Venda com o servidor do Luminaris fora (`BE-INCR-NFCE-OFFLINE-CAIXA`).
-- EPEC e formulário de segurança da NF-e, salvo resposta (b) no F-PC-2.
+- EPEC e formulário de segurança da NF-e (F-PC-2 (a)).
 - Conciliação somada de várias unidades.
 - Conciliação de adquirente (`CONC-ADQUIRENTE`, linha 15 da régua) e de extrato (já existe).
 - Contingência de municípios fora de São Paulo que não usam o ambiente nacional.
@@ -330,16 +378,29 @@ espera o [[X10a]].
 
 ## 7. Pendente de validação externa
 
-1. **Contador ou Receita:** qual documento técnico define o recibo e o prazo da contingência da NFS-e nacional
-   (Decreto 12.955/2026, art. 136, parágrafo único, e art. 137).
-2. **Contador:** quando sai a nota de um pacote (na venda ou no uso). O exemplo do §2.4 assume "no uso".
+1. **Prazo da NFS-e nacional em contingência.** Pergunta exata ao contador: *"Qual documento técnico da NFS-e nacional
+   define o recibo do art. 136, parágrafo único, do Decreto 12.955/2026 e o prazo para transmitir a DPS depois da
+   contingência? Na falta de prazo nacional, vale o do município?"* Até a resposta, vale o F-PC-3 (a): aviso em um dia
+   útil. O que muda conforme a resposta:
+
+   | Resposta | O que muda |
+   |---|---|
+   | Há prazo nacional de N dias | o parâmetro legal passa a N, com fonte e vigência; o aviso de "perto do prazo" e a pendência `CONTINGENCIA_VENCIDA` passam a usar N. Sem mudança de código |
+   | Vale o prazo do município | o parâmetro ganha a chave do município; São Paulo já tem o seu (10 dias, peça 4). Muda o desenho da etapa C-3: um prazo por município |
+   | Não há prazo, só "após a cessação" (art. 138) | o dia útil continua como limite interno e o texto do aviso diz "prazo interno", não "prazo legal" |
+   | Há leiaute de recibo | a etapa C-3 imprime por ele; sem leiaute, o recibo é texto livre com "não é documento fiscal" |
+
+2. **Fato gerador da nota do pacote.** O campo `pacoteFatoGerador` nasceu "pendente contador"
+   (`server/prisma/schema.prisma:1886`). A conciliação trata os dois valores (§2.3); não depende da resposta.
 3. **Devolução de serviço e ISS:** já há pedido ao contador no PR #1737; a ponte `DEVOLUCAO` de serviço depende dele.
 
 ## 8. Insumos ausentes
 
-- MOC 7.0 Anexo III (contingência da NF-e) e NT 2014.001 v1.41 (EPEC): não lidos. Só importam se o F-PC-2 for (b).
+- MOC 7.0 Anexo III (contingência da NF-e) e NT 2014.001 v1.41 (EPEC): não lidos. O F-PC-2 (a) os dispensa.
 - Endereços da SVC por UF: não conferidos no portal da NF-e. A etapa C-2 confere antes de gravar.
-- Os mappers de venda não foram lidos linha a linha; os lançamentos do §2.4 vêm dos comentários do tie-out.
+- Em `pacoteFatoGerador = 'VENDA'`, não conferi se a venda de uso paga com saldo deixa de emitir nota. O BRIEF confere.
+- O campo que diz se a apuração do Simples é por caixa não foi localizado; a tabela de recebimentos existe.
+- A base que a apuração usa quando há pacote (via 4) não foi lida no `SimplesApuracaoService`.
 
 ## 9. Riscos e como cada um seria percebido
 
@@ -364,7 +425,7 @@ espera o [[X10a]].
 
 ## 11. Gates de envio [OPS-001]
 
-1. **Responde ao objetivo?** Sim: diz o que já está coberto, desenha o que falta e lista seis forks.
+1. **Responde ao objetivo?** Sim: diz o que já está coberto, desenha o que falta e registra os seis forks decididos.
 2. **Grau em cada afirmação?** Sim, nas tabelas do §1; o que é plano está marcado "só plano".
 3. **Caso adversarial tentado:** procurei SVC, EPEC e conciliação de quatro lados com dois termos cada, para não
    repetir o "não existe" de outubro. A contingência da NFC-e, dada como ausente na proposta, existe.
