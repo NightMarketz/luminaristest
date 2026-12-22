@@ -290,7 +290,7 @@ Linhas conferidas por um subagente de leitura; não reli os arquivos.
 |---|---|---|---|
 | Envio falha por rede | a fatura segue confirmada; o documento eletrônico fica "a enviar", com o erro gravado | Odoo `addons/account_edi/models/account_edi_document.py:27-34` | igual: o documento fica `SENT` |
 | Quem reenvia | um job agendado, sem teto de tentativas; erro de conteúdo não reenvia sozinho; há botão de tentar de novo | Odoo `account_edi_document.py:237-252`; `addons/account_edi/models/account_move.py:363-374` | igual |
-| Como o usuário sabe | faixa de aviso na fatura. Sem e-mail e sem atividade | Odoo `addons/account_edi/views/account_move_views.xml:19-24` | tela = **RESPONDIDO — D-2026-12-03-ODOO**; e-mail é o F-PC-4, porque lá não há prazo legal com multa |
+| Como o usuário sabe | faixa de aviso na fatura. Sem e-mail e sem atividade | Odoo `addons/account_edi/views/account_move_views.xml:104-142` (na lista de faturas, só cor e colunas: `:19-24`) | tela = **RESPONDIDO — D-2026-12-03-ODOO**; e-mail é o F-PC-4, porque lá não há prazo legal com multa |
 | Conferência subrazão × razão | Odoo não tem. ERPNext compara o razão com o livro de pagamentos, só a receber e a pagar | ERPNext `erpnext/accounts/report/general_and_payment_ledger_comparison/` | temos o equivalente (`TieOutDiagnosticService`) |
 | Diferença trava o fechamento? | ERPNext só registra a divergência; não avisa nem trava | ERPNext `erpnext/accounts/utils.py:2820-2843` | vale o nosso F-FA-11, já ratificado |
 | Notas e base do imposto na conferência | nenhum dos dois | busca negativa nos dois | é o diferencial da linha 26 |
