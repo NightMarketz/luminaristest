@@ -200,7 +200,8 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
     - **Cancelada:** o `sale.finalized` fica `Reversed` e sai do valor e da contagem do mês de origem; o estorno tem
       outro `sourceType` e não entra. O ticket trata a venda cancelada como se não tivesse existido.
     - **Pacote:** a venda do pacote (`sale.package.sold`) fica fora sozinha, do valor e da contagem. O serviço
-      prestado depois é uma venda de serviço e entra pelo `sale.finalized` dela (`inferido`).
+      prestado depois é uma venda de serviço, paga com o saldo, e entra pelo `sale.finalized` dela
+      (`RegisterPaymentService.ts:62-73`; `SaleSettlementBridge.ts:91-96`).
     - **Contagem zero ou negativa** (mês com mais devolução que venda): `unavailable: 'division_by_zero'`.
     - **Venda com produto e serviço** (BRIEF `BE-INCR-VENDA-MISTA`, `dev/brief-venda-mista`): segue um `sale.finalized`
       por venda; conta uma vez.
