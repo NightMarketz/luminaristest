@@ -171,10 +171,10 @@ adquirente desconta junto, como o aluguel da maquininha: conta de resultado esco
 | 3. Depois do commit | `postEntry`. Repasse de líquido 0, resto 0 e sem ajuste não lança (só compensa linhas) | não recusa para sempre |
 | 4. Fecho | `PENDING → POSTED` (condicional), linhas `SETTLING → SETTLED`; tenta casar a linha do extrato bancário (falha não desfaz nada: a conciliação de hoje casa depois, C4) | não |
 
-- **Queda entre o 2 e o 4:** o passe `reconcileAcquirerPayouts` relança todo `PENDING`; o lançamento é único por origem.
-- **Mês fecha entre o 1 e o 3:** o repasse fica `PENDING`, vai à bandeja com alerta (C11) e a tela mostra "aguardando
-  lançamento". Ninguém muda a data sozinho: o contador reabre o mês, ou o dono cancela o repasse (sem lançamento, o
-  cancelamento só solta as linhas).
+- **Queda entre o 2 e o 4:** o passe `reconcileAcquirerPayouts` procura o lançamento (`findEntryBySource`) antes de lançar
+  e de novo se o período recusar, porque o `postEntry` confere o mês antes de procurar (PRE-ADR §3.3). Achou: fecha o
+  repasse, mesmo com o mês fechado. **Mês fechou e não há lançamento:** fica `PENDING`, na bandeja com alerta (C11); o
+  contador reabre, ou o dono cancela. Cancelar `PENDING` faz a mesma procura: só sem lançamento solta as linhas direto.
 - **Dois repasses com a mesma linha ao mesmo tempo:** os dois passam no passo 1; só um passa no 2(b).
 - **Cancelar repasse:** passo 1 recusa se o lançamento está conciliado (409 `PAYOUT_RECONCILED`, C5). Transação:
   `POSTED → CANCELLING`. Depois do commit: `reverseEntry` com data de hoje. Fecho: linhas voltam a `OPEN`, a taxa que
@@ -446,7 +446,7 @@ Cada item vira um commit com o id no título.
 #### PR-4 — repasse e antecipação (servidor)
 - **CA-4.1** `AcquirerPayoutService.create` (§2.4), com a conta do `resto` numa função pura testada pelas variantes da §3.
 - **CA-4.2** Lançamento `acquirer.payout`, fecho e a tentativa de casar a linha do extrato bancário.
-- **CA-4.3** Cancelar repasse (`CANCELLING`, estorno, linhas de volta a `OPEN`).
+- **CA-4.3** Cancelar repasse (`CANCELLING`, estorno, linhas a `OPEN`); a guarda `SUBLEDGER_OWNED_ENTRY` ganha `acquirer.`.
 - **CA-4.4** Passe `reconcileAcquirerPayouts` (`PENDING` e `CANCELLING`), pendências na bandeja e o despacho de
   `acquirer.payout` e `acquirer.payout.cancel` na retomada (C11). Rotas, OpenAPI e os eventos
   `acquirer_payout.created`, `.posted` e `.cancelled` na allowlist.
@@ -545,7 +545,8 @@ importação e o fluxo projetado não mostra cartão, C9).
     recebe 409 `RECEIVABLE_NOT_OPEN`; existe um lançamento — *Verificação:* `*.integration.test.ts`
 17. **Dado** um repasse gravado e a falha do lançamento (injetada depois da transação), **quando**
     `reconcileAcquirerPayouts` roda duas vezes, **então** existe um lançamento, o repasse está `POSTED` e as linhas,
-    `SETTLED` — *Verificação:* `*.integration.test.ts`
+    `SETTLED`; **dado** o lançamento feito, a queda antes do fecho e o mês fechado, **então** o passe fecha igual, e
+    cancelar o repasse estorna o lançamento em vez de só soltar as linhas — *Verificação:* `*.integration.test.ts`
 18. **Dado** o mesmo `idempotencyKey`, **quando** o repasse é enviado duas vezes, **então** a 2ª resposta devolve o
     mesmo repasse e existe um lançamento — *Verificação:* `*.integration.test.ts`
 19. **Dado** um repasse `POSTED` cujo lançamento está conciliado, **quando** se cancela, **então** 409
@@ -651,7 +652,7 @@ importação e o fluxo projetado não mostra cartão, C9).
 - Agenda para pagamento anterior ao início: fica em "saldo inicial". Barrar a devolução de venda em cartão (C18).
 - Lançar sozinho ajuste avulso do extrato (aluguel, tarifa). Data esperada em dia útil e calendário de feriados.
 - Código referencial (SPED) da conta `4.3.5`: pendência de mapeamento do contador (P-CA-2).
-- Mudar `PostingService`, `ReconciliationService` ou `DynamicTableService`.
+- Mudar `PostingService` (salvo a guarda do CA-4.3), `ReconciliationService` ou `DynamicTableService`.
 
 ## 7. Fases, e o que a revisão deve conseguir provar
 
@@ -769,7 +770,7 @@ código antigo) e, nova, `L-20261222-175614-82df` (`pendenteEm` sem chamador e c
 | PR-1 | `ACC/repositories/CardAcquirer*.ts`, `ACC/services/CardAcquirerService.ts`, `ACC/services/CardAccountsResolver.ts`, `server/src/lib/cardFees.ts`, `ACC/policies/AccountingPolicy.ts`, `server/src/controllers/cardAcquirersController.ts`, `server/src/routes/cardAcquirers.ts`, `server/src/routes/docs/card-acquirers.paths.ts`, testes |
 | PR-2 | `ACC/repositories/CardReceivable*.ts`, `ACC/services/CardReceivableService.ts`, `ACC/services/bridges/SaleCardReceivableBridge.ts`, `ACC/public/CardReceivablePort.ts`, `server/src/features/sales/services/SalePaymentService.ts`, controller, rota, job, testes |
 | PR-3 | `ACC/services/CardReceivableService.ts`, `ACC/services/ReceivableService.ts`, controller, rota, testes |
-| PR-4 | `ACC/repositories/AcquirerPayout*.ts`, `ACC/services/AcquirerPayoutService.ts`, `server/src/lib/acquirerPayoutMath.ts`, controller, rota, job, testes |
+| PR-4 | `ACC/repositories/AcquirerPayout*.ts`, `ACC/services/AcquirerPayoutService.ts`, `ACC/services/PostingService.ts` (guarda), `server/src/lib/acquirerPayoutMath.ts`, controller, rota, job, testes |
 | PR-5 | `my-app/lib/services/cardAcquirers.service.ts`, `my-app/features/accounting/components/CardAcquirer*.tsx`, `CardReceivable*.tsx`, `CardsPanel.tsx`, `my-app/features/accounting/AccountingView.tsx`, o modal de pagamento do misto, `my-app/public/locales/{pt,en}/accounting.json`, testes |
 | PR-6 | `my-app/features/accounting/components/AcquirerPayout*.tsx`, `CardsPanel.tsx`, locais, testes |
 | PR-7 | `server/src/lib/acquirerStatement.ts`, `ACC/repositories/AcquirerStatement*.ts`, `ACC/services/AcquirerStatementService.ts`, controller, rota, `ACC/__tests__/fixtures/acquirer/**`, testes |
