@@ -12,7 +12,7 @@ import {
 
 /**
  * Package-validity acceptance (FE-INCR-PACOTE-VALIDADE, F-JUR-4). No update/delete route exists on purpose: the row is
- * proof, not a record to maintain. Docs (`@openapi`) live in routes/docs.paths.ts, like the sibling package-balances.
+ * proof, not a record to maintain. Docs (`@openapi`) live in routes/docs/package-acceptances.paths.ts, like the sibling package-balances.
  */
 
 export const getValidityNotice = async (req: Request, res: Response) => {

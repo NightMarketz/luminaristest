@@ -158,7 +158,7 @@ export const JobGovernanceQuerySchema = JobScopeQuerySchema.extend({
 /**
  * Query de `GET /jobs/:jobId/rows` — o escopo MAIS o filtro `status`.
  *
- * `status` já era publicado no contrato (docs.paths.ts, enum de 4 valores) e consumido pelo
+ * `status` já era publicado no contrato (routes/docs/accounting.data-exchange.paths.ts, enum de 4 valores) e consumido pelo
  * serviço, mas era lido direto de `req.query` DEPOIS do parse, fora do DTO: chegava como
  * string crua, sem validação de enum. Declarado aqui, ele volta para dentro da fronteira.
  */
