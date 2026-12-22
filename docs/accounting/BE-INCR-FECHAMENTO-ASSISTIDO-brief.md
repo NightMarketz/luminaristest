@@ -81,9 +81,14 @@ Caminhos a partir de `server/src/features/accounting/`, salvo quando o caminho c
 | 22 | Tela: `PeriodsPanel` chama `softClosePeriod` e `hardClosePeriod` com motivo opcional e mostra o erro genérico da transição | `my-app/features/accounting/components/PeriodsPanel.tsx:98-104,209,241-268` | verificado |
 | 23 | Abas existentes que servem de destino: `balancete`, `periodos`, `lancamentos`, `aprovacoes`, `conciliacao`, `imobilizado`, `apuracao`, `pendencias`, `perfil-fiscal` | `my-app/features/accounting/AccountingView.tsx:60-79` e seguintes | verificado |
 | 24 | Trilha: `period.hard_closed` aceita `year, month, fromStatus, toStatus, reason` | `domain/audit/auditCanonical.ts:40-43` | verificado |
-| 25 | Chamam o fechamento definitivo: o controller, o CLI de fixture e 6 arquivos de teste | `server/src/controllers/accountingController.ts:673-687`; `server/src/jobs/seedAccountingFixtureCli.ts`; busca por `hardClosePeriod` em `server/src` | verificado |
+| 25 | Chamam o fechamento definitivo: o controller, o CLI de fixture e **2** arquivos de teste (`controllers/__tests__/accountingController.periods.integration.test.ts` e `services/__tests__/PeriodService.test.ts`) | busca por `hardClosePeriod` em `server/src` = 6 arquivos no total, contando a rota e o próprio serviço (refeita em `020eacb16`) | verificado |
 | 26 | Não existe nó de rateio nem de conciliação de quatro vias em `docs/plano/nos/` | `ls docs/plano/nos` com os termos `rateio`, `quatro`, `vias` | verificado (duas buscas) |
 | 27 | Não existe `ClosingChecklist` em `server/src` | PRE-ADR §5.0; busca por `ClosingChecklist` e `closing-checklist` | verificado |
+| 28 | Todo `setStatus` grava uma transição, inclusive a do próprio fechamento | `repositories/AccountingPeriodRepository.ts:53-93` | verificado |
+| 29 | O estorno só libera a chave de origem do lançamento `closing`. Depreciação estornada segue com a chave ocupada, e rodar o mês de novo conta o bem como `skipped`, sem avisar | `services/PostingService.ts:638,698-699,780`; `services/DepreciationService.ts:229-240` | verificado |
+| 30 | `closeExercise` recusa ano sem saldo em conta de resultado. O saldo é lido por conta, de 1/1 a 31/12, sem os lançamentos `closing` | `services/ExerciseClosingService.ts:78-85,106-107` | verificado |
+| 31 | O contador ativo só alcança o livro do dono por `resolveGovernance` com `ownerUserId`. `reopenPeriod` usa os dois; `hardClosePeriod` usa `resolve`, que devolve o escopo do próprio usuário | `server/src/controllers/accountingController.ts:681,714`; `dtos/PostingDto.ts:337-344`; `services/AccountantAssignmentService.ts:72-83` | verificado |
+| 32 | No modo cliente (contador no livro do dono) a tela esconde "Fechar definitivo" e só abre as abas de `DELEGATED_TABS` | `my-app/features/accounting/components/PeriodsPanel.tsx:205,217`; `AccountingView.tsx:114,192` | verificado |
 
 **Fato do PRE-ADR que ficou velho** (não muda esta fatia; muda a da DLPA): o PRE-ADR §2.2 diz que não há lançamento
 automático de distribuição de lucros (`PRE-ADR-FECHAMENTO-ASSISTIDO.md:110`). Hoje há: `profit.distribution`
@@ -124,6 +129,8 @@ Cada item numerado é **um commit**, com o id `FA-<n>` no título.
 - **FA-4.** Checks do centro, um teste "ok" e um "pendente" por check (tabela da §4): `TRIAL_BALANCE_BALANCED`,
   `RECONCILE_PENDING_ZERO`, `APPROVALS_PENDING_ZERO`, `BANK_LINES_UNMATCHED_ZERO`, `TIE_OUT_OK`, `DEPRECIATION_POSTED`,
   `AUDIT_CHAIN_OK`, `EXERCISE_CLOSING_POSTED`, `PROFESSIONAL_REVIEW_SIGNED`.
+  `DEPRECIATION_POSTED` lê um método novo, só de leitura, `DepreciationService.quotasDoMes(scope, 'AAAA-MM')` → por bem:
+  `POSTED`, `MISSING`, `REVERSED` ou `NO_QUOTA`, com a mesma conta de quota do `postQuotaStep` (uma função só).
 - **FA-5.** Checks reservados, que respondem sempre "não se aplica" com motivo `PIECE_NOT_BUILT`:
   `ACCOUNTS_RECONCILED`, `PROVISIONS_POSTED`, `COST_ALLOCATION_POSTED`, `FOUR_WAY_RECONCILED`,
   `EQUITY_STATEMENT_TIES_OUT`, `NOTES_APPROVED`, `MANAGEMENT_LETTER_ATTACHED`. Um teste só prova que todos respondem assim.
@@ -145,6 +152,8 @@ Cada item numerado é **um commit**, com o id `FA-<n>` no título.
   repositório de IBS/CBS), pelas regras da §4. Um teste por desfecho de cada um.
 - **FA-11.** `GET /api/accounting/periods/:id/closing-checklist` e `POST /api/accounting/periods/:id/closing-checklist/run`
   (Route → Controller novo `accountingClosingController.ts` → Service; DTO `.strict()`).
+  As quatro rotas do PR-2 aceitam `ownerUserId` e resolvem o escopo por `resolveGovernance` (`read` no `GET`, `write` no
+  resto), como o `reopenPeriod` (fato 31). Sem isso o contador ativo não alcança o livro do dono.
 - **FA-12.** `GET /api/accounting/closing-checks` (catálogo com ligado/desligado) e
   `PUT /api/accounting/closing-checks/:checkId` (liga/desliga com motivo; só quem pode passar por cima; audita
   `closing_check.setting_changed`). Check com `canDisable: false` responde 400.
@@ -155,12 +164,14 @@ Cada item numerado é **um commit**, com o id `FA-<n>` no título.
 ### PR-3 — A trava
 
 - **FA-14.** O fechamento definitivo ganha schema próprio, `HardClosePeriodSchema` = `ClosePeriodSchema`
-  (`dtos/PostingDto.ts:318-323`, hoje dividido com o parcial) + `overrideChecklist` opcional (§5.2). O parcial segue no
-  `ClosePeriodSchema`, sem mudar de entrada.
+  (`dtos/PostingDto.ts:318-323`, hoje dividido com o parcial) + `overrideChecklist` e `ownerUserId` opcionais (§5.2). O
+  controller do fechamento definitivo troca `resolve` por `resolveGovernance`. O parcial segue no `ClosePeriodSchema`,
+  sem mudar de entrada e só com o dono.
 - **FA-15.** `hardClosePeriod`: roda o checklist (`trigger = HARD_CLOSE`). Verde → fecha. Não verde e sem
   `overrideChecklist` → 409 `CHECKLIST_NOT_GREEN`, com a rodada no corpo, e o período fica como estava.
-- **FA-16.** Dentro da transação, antes do `setStatus`: relê a impressão do razão do mês e compara com a da rodada.
-  Diferente → 409 `CHECKLIST_STALE`, sem fechar. O `setStatus` segue com o CAS de status que já tem
+- **FA-16.** Dentro da transação, antes do `setStatus`: relê a impressão do razão do mês e reconta as aprovações
+  pendentes do mês e as pendências da ponte (check desligado não é recontado). Qualquer diferença para a rodada → 409
+  `CHECKLIST_STALE`, sem fechar. O `setStatus` segue com o CAS de status que já tem
   (`repositories/IAccountingPeriodRepository.ts:40-49`).
 - **FA-17.** "Fechar mesmo assim": exige `canOverrideClosingChecklist` fora e dentro da transação (molde
   `PeriodService.ts:164,182-183`), motivo de 10 a 1000 caracteres e `acknowledgedFailures` cobrindo **todas** as
@@ -171,18 +182,21 @@ Cada item numerado é **um commit**, com o id `FA-<n>` no título.
 - **FA-19.** `softClosePeriod`: fecha como hoje e, **depois** da transação, roda o checklist (`trigger = SOFT_CLOSE`).
   A resposta HTTP ganha `checklist` ao lado de `data`. Se a rodada falhar, o fechamento parcial continua feito e
   `checklist` vem `null`.
-- **FA-20.** Chamadores que já existem: os 6 arquivos de teste e o `seedAccountingFixtureCli.ts` passam a fechar com
+- **FA-20.** Chamadores que já existem: os 2 arquivos de teste do fato 25 e o `seedAccountingFixtureCli.ts` passam a fechar com
   rodada verde ou com `overrideChecklist` (o dono sem contador pode). Nenhum teste é apagado.
 
 ### PR-4 — Tela
 
 - **FA-21.** `accounting.service.ts`: `getClosingChecklist`, `runClosingChecklist`, `listClosingChecks`,
-  `setClosingCheck`; `hardClosePeriod` aceita `overrideChecklist`; tipos espelham os DTOs.
+  `setClosingCheck`; `hardClosePeriod` aceita `overrideChecklist`; todos levam `ownerUserId` no modo cliente; tipos
+  espelham os DTOs.
 - **FA-22.** `ClosingChecklistPanel`: a lista do mês em quatro grupos (pendente, aviso, ok, não se aplica), com
   contagem, texto, link "Resolver" e a marca "mudou desde a última conferência" (§5.4).
 - **FA-23.** `PeriodsPanel`: botão "Conferir mês" em cada mês criado; "Fechar definitivo" trata 409
   `CHECKLIST_NOT_GREEN`, `CHECKLIST_CHANGED` e `CHECKLIST_STALE` abrindo o painel; formulário de "fechar mesmo assim" só
-  quando a API diz `canOverride: true`.
+  quando a API diz `canOverride: true`. No modo cliente aparecem "Conferir mês" e "Fechar definitivo", hoje escondidos
+  (fato 32); "Fechar parcial" e "Encerrar exercício" continuam só do dono. "Resolver" para aba fora de
+  `DELEGATED_TABS` vira texto ("peça ao dono"), sem link.
 - **FA-24.** Quatro estados (vazio, carregando, erro com "Tentar de novo", sem permissão), 375 px, só teclado, e as
   chaves `closingChecklist.*` em `my-app/public/locales/pt/accounting.json` e `en/accounting.json` no mesmo commit
   (um rótulo e um texto de ajuda por id de check, nas duas línguas).
@@ -202,7 +216,7 @@ depreciação já calcula (`services/DepreciationService.ts:78,141`).
 | `APPROVALS_PENDING_ZERO` | leitura nova `countByStatusInWindow(scope, ['PendingApproval'], mês)`; a fila de hoje não filtra data (fato 10) | zero | **Recusa** se > 0 | nunca | `aprovacoes` |
 | `BANK_LINES_UNMATCHED_ZERO` | contas com extrato: `IReconciliationRepository.findStatements` `:56`; por conta, `findUnmatchedLinesByAccount(scope, conta, { to: fim do mês })` `:263` | zero linhas sem par até o fim do mês | **Recusa** se > 0; contagem = linhas | sem extrato importado no escopo (`NO_DATA`) | `conciliacao` |
 | `TIE_OUT_OK` | `TieOutDiagnosticService.tieOut(scope)` `:143`, posição de hoje (fato 12) | `status = 'OK'` | `DIVERGENT` e **nenhum** lançamento do razão com data depois do fim do mês → **recusa**. `DIVERGENT` com lançamento posterior → **avisa** (não dá para dizer de qual mês é). O texto diz quais conferências divergem | nunca | sem link na v1 (o texto traz a conta-controle) |
-| `DEPRECIATION_POSTED` | bens: `IFixedAssetRepository.findActiveDepreciable(scope, fim do mês)` `:88`; por bem, `IJournalEntryRepository.findBySource(scope, 'fixed_asset.depreciation', '<bem>:<AAAA-MM>')` `:89` | todo bem tem o lançamento do mês | **Recusa** se falta algum; contagem = bens sem lançamento | nenhum bem depreciável no mês (`NO_DATA`) | `imobilizado` |
+| `DEPRECIATION_POSTED` | bens: `IFixedAssetRepository.findActiveDepreciable(scope, fim do mês)` `:88`; por bem, `quotasDoMes` (FA-4) | todo bem com quota no mês tem o lançamento, **sem estorno** (`reversedById` nulo) | **Recusa** se falta algum (`DEPRECIATION_MISSING`) ou se algum foi estornado (`DEPRECIATION_REVERSED`); contagem = soma dos dois. Hoje o estornado não se relança (fato 29, lacuna `L-20261222-192326-f16e`): o texto diz isso e manda ao "fechar mesmo assim" | nenhum bem com quota a lançar no mês (`NO_DATA`) | `imobilizado` |
 | `TAX_SIMPLES_CONFIRMED` (Brasil) | `TaxAssessmentPeriodosService.listar(scope, { anoCalendario })` `:73`, família `SIMPLES`, competência do mês | `CONFIRMED` | **Recusa** se `SEM_APURACAO` ou `SO_SUPERSEDED` | família não apurável (`REGIME`); `FORA_DA_ATIVIDADE` (`OUT_OF_ACTIVITY`) | `apuracao` |
 | `TAX_PIS_COFINS_CONFIRMED` (Brasil, [[X8]]) | mesma chamada, família `X8`, período do mês, tributos `PIS` e `COFINS` | os dois `CONFIRMED` | **Recusa** se algum `SEM_APURACAO` ou `SO_SUPERSEDED` | não apurável (`REGIME`); `REVOGADO` ou `FORA_DA_ATIVIDADE` | `apuracao` |
 | `TAX_IRPJ_CSLL_CONFIRMED` (Brasil, [[X7]]) | mesma chamada, família `X7`. Forma `TRIMESTRAL`: período `T0n` só no mês que fecha o trimestre (3, 6, 9, 12). Forma `ANUAL`: `A<mês>` todo mês e, em dezembro, também `A00` | `IRPJ` e `CSLL` `CONFIRMED` em todo período que vence no mês | **Recusa** se algum `SEM_APURACAO` ou `SO_SUPERSEDED` | não apurável (`REGIME`); trimestral em mês que não fecha trimestre (`NOT_THIS_MONTH`); `FORA_DA_ATIVIDADE` | `apuracao` |
@@ -221,7 +235,7 @@ fiscal"), com link `perfil-fiscal`. Não dá para dizer que não se aplica sem s
 
 | Id | Fonte do dado | Ok | Pendente | Não se aplica | Resolver em |
 |---|---|---|---|---|---|
-| `EXERCISE_CLOSING_POSTED` | `findBySource(scope, 'closing', '<ano>')` (`ExerciseClosingService.ts:127`) | existe e não foi estornado (`reversedById` nulo) | **Recusa** se não existe ou foi estornado | ano sem nenhum lançamento no razão (`NO_DATA`) | `periodos` (botão "Encerrar exercício", `PeriodsPanel.tsx:159`) |
+| `EXERCISE_CLOSING_POSTED` | `findBySource(scope, 'closing', '<ano>')` (`ExerciseClosingService.ts:127`; estornado, a chave é liberada e a busca não acha) e o saldo por conta de resultado, de 1/1 a 31/12, lido duas vezes: sem e com os lançamentos `closing` | o encerramento existe, `reversedById` é nulo e, **contando ele**, toda conta de resultado tem saldo zero | **Recusa**: há saldo a encerrar e não há encerramento válido (`CLOSING_MISSING`), ou sobrou saldo porque algo foi lançado depois dele (`RESULT_AFTER_CLOSING`: estornar o encerramento e encerrar de novo) | **sem** contar o encerramento, nenhuma conta de resultado tem saldo no ano, que é quando o `closeExercise` também recusa (fato 30) (`NO_DATA`) | `periodos` (botão "Encerrar exercício", `PeriodsPanel.tsx:159`) |
 | `PROFESSIONAL_REVIEW_SIGNED` | `AccountingReviewService.listReviews(scope, { year, status: 'SIGNED_OFF' })` `:189` | há revisão assinada do ano | **Avisa** se não há (F-FA-14 (a)) | nunca | sem link na v1 |
 | `EQUITY_STATEMENT_TIES_OUT` | — (fatia DLPA/DMPL) | — | — | sempre, `PIECE_NOT_BUILT` | — |
 | `NOTES_APPROVED` | — (fatia notas) | — | — | sempre, `PIECE_NOT_BUILT` | — |
@@ -334,7 +348,9 @@ export const ClosingChecklistLatestViewSchema = z.object({
   canRun: z.boolean(), canOverride: z.boolean(),
 }).strict();
 
-export const RunClosingChecklistSchema = z.object({ unitId: z.string().min(1) }).strict();
+// ownerUserId: o dono que o contador atende (GOV-CONTADOR), igual ao ReopenPeriodSchema (PostingDto.ts:342); ausente = o próprio usuário
+export const ClosingScopeQuerySchema = z.object({ unitId: z.string().min(1), ownerUserId: z.string().min(1).optional() }).strict(); // os dois GET
+export const RunClosingChecklistSchema = ClosingScopeQuerySchema;
 
 export const HardCloseOverrideSchema = z.object({
   justification: z.string().trim().min(10).max(1000),
@@ -343,11 +359,13 @@ export const HardCloseOverrideSchema = z.object({
 export const HardClosePeriodSchema = z.object({
   unitId: z.string().min(1),                      // igual ao ClosePeriodSchema (PostingDto.ts:320)
   reason: z.string().optional(),
+  ownerUserId: z.string().min(1).optional(),
   overrideChecklist: HardCloseOverrideSchema.optional(),
 }).strict();
 
 export const SetClosingCheckSchema = z.object({
   unitId: z.string().min(1),
+  ownerUserId: z.string().min(1).optional(),
   enabled: z.boolean(),                            // z.boolean no corpo JSON; nunca coerce (classe "false vira true")
   reason: z.string().trim().min(10).max(500),
 }).strict();
@@ -359,7 +377,9 @@ export const SetClosingCheckSchema = z.object({
 
 - **Atual** (só informa a tela; a trava não depende disto, porque roda na hora):
   `LEDGER_CHANGED` = a impressão do razão do mês agora difere da gravada. `PERIOD_REOPENED` = há
-  `AccountingPeriodTransition` do período com `occurredAt` depois do `ranAt` (`schema.prisma:621-637`).
+  `AccountingPeriodTransition` do período com `toStatus = 'OPEN'` e `occurredAt` depois do `ranAt`
+  (`schema.prisma:621-637`). O próprio fechamento também grava transição, sempre depois da rodada (fato 28): contar
+  qualquer uma marcaria todo mês recém-fechado como reaberto.
   `CHECKS_CHANGED` = o conjunto de ids ligados agora difere de `enabledCheckIds`.
 - **Reabertura:** reabrir um mês em fechamento parcial não apaga rodada nenhuma. A última passa a `PERIOD_REOPENED`.
   O "fechar mesmo assim" não sobrevive à reabertura: ele só existe dentro de um fechamento definitivo, que é terminal.
@@ -391,12 +411,15 @@ export const SetClosingCheckSchema = z.object({
 | Repetição | Duas chamadas = duas rodadas. É retrato, não efeito | Segunda chamada acha `HARD_CLOSED` e responde 400, como hoje | Mesmo valor duas vezes: 200, uma linha, dois eventos de trilha |
 | Concorrência | Duas rodadas ao mesmo tempo: as duas gravam; a última por `ranAt` vale | Dois fechamentos: o CAS de status do `setStatus` deixa passar um; o outro responde 409 `PERIOD_STATUS_CHANGED` (se hoje o repositório lança outro erro, o `PeriodService` converte). Lançamento que entra entre a rodada e a transação: FA-16 recusa | Última gravação vale |
 | Uso errado | Período inexistente: 400 (mensagem de hoje, `PeriodService.ts:136-138`). Período `FUTURE`: 400 `PERIOD_NOT_STARTED`. `HARD_CLOSED`: permitido rodar, só leitura | `overrideChecklist` com rodada verde: ignorado e **não** gravado. Motivo curto: 400. `acknowledgedFailures` incompleto: 409 `CHECKLIST_CHANGED` | Id fora do enum: 400. `canDisable: false`: 400 `CHECK_NOT_DISABLEABLE` |
-| Quem pode | `canRunClosingChecklist` (escrita no escopo). `GET`: `canRead` | `canClosePeriod`; com override, `canOverrideClosingChecklist`. Recusa = **403** (`FORBIDDEN` ou `ACCOUNTANT_REQUIRED`), nunca 401 | `canOverrideClosingChecklist` |
+| Quem pode | O dono, ou o contador ativo com `ownerUserId`. `canRunClosingChecklist` (escrita no escopo). `GET`: `canRead`. `ownerUserId` de quem ele não atende: 403 `ACCOUNTANT_NOT_ASSIGNED` | Os mesmos dois. `canClosePeriod`; com override, `canOverrideClosingChecklist`. Recusa = **403** (`FORBIDDEN` ou `ACCOUNTANT_REQUIRED`), nunca 401 | `canOverrideClosingChecklist` |
 | Contagem e limite | Sem limite de rodadas. Nada conta tentativa | Sem contador de tentativas | — |
 | Recusa × só impresso | `FAIL`/`ERROR` só aparecem; rodar nunca recusa | `FAIL`/`ERROR` recusam; `WARN` só aparece | — |
 | Efeito ao lado | Grava 1 `ClosingChecklistRun` e 1 evento `closing_checklist.ran` | Grava a rodada (antes), depois, em uma transação: status, transição, override (se houver) e `period.hard_closed` | Grava a linha e `closing_check.setting_changed` |
 | Formato gravado | `results` no formato de `ClosingCheckResultSchema`; a tela e as fatias seguintes leem esse formato | Trilha com os 4 campos novos do FA-18 | `checkId` = valor do enum |
 
+- **Contador ativo, efeito declarado:** os handlers que aceitam `ownerUserId` ganham cinco: os quatro do PR-2 e o
+  fechamento definitivo. Nenhum escreve no razão, como pede o F-GOV-7 (a+); o molde é o que a versão de política fez
+  (`BE-INCR-ACCOUNTING-POLICY-VERSION-brief.md`, "Efeito declarado").
 - **Funcionário:** as rotas novas ficam em `/api/accounting/**`, família "só dono" do `tenantMemberGate`. **Não abrem**
   para funcionário. Este BRIEF não toca `tenantMemberGate.ts`.
 - **Multiunidade:** tudo é por escopo (dono + unidade). Os checks de IRPJ/CSLL, PIS/Cofins e IBS/CBS leem a apuração da
@@ -418,9 +441,10 @@ export const SetClosingCheckSchema = z.object({
 4. **Dado** uma rodada verde, **quando** chama o fechamento definitivo, **então** o período vira `HARD_CLOSED` e a
    trilha traz `checklistRunId` e `checklistGreen = true` — *Verificação:* acceptance
 5. **Dado** um escopo com contador ativo e rodada com `FAIL`, **quando** o dono (que não é o contador) manda
-   `overrideChecklist`, **então** responde 403 `ACCOUNTANT_REQUIRED` e nada é gravado; **quando** o contador ativo manda
-   o mesmo corpo com todas as pendências em `acknowledgedFailures`, **então** fecha e grava um `ClosingChecklistOverride`
-   — *Verificação:* acceptance
+   `overrideChecklist`, **então** responde 403 `ACCOUNTANT_REQUIRED` e nada é gravado; **quando** o contador ativo,
+   logado na conta dele, manda pela mesma rota HTTP o mesmo corpo mais `ownerUserId`, com todas as pendências em
+   `acknowledgedFailures`, **então** fecha o mês do dono e grava um `ClosingChecklistOverride` com `actorUserId` do
+   contador e `assignmentId` — *Verificação:* acceptance
 6. **Dado** um override que cita só uma de duas pendências, **quando** chama o fechamento definitivo, **então** 409
    `CHECKLIST_CHANGED` com a rodada no corpo e o período não fecha — *Verificação:* integration
 7. **Dado** uma rodada verde feita pelo fechamento, **quando** um lançamento entra no mês antes da transação (simulado
@@ -440,6 +464,21 @@ export const SetClosingCheckSchema = z.object({
     de período inexistente e nenhuma rodada é gravada — *Verificação:* acceptance (isolamento)
 14. **Dado** a mesma rodada pedida duas vezes seguidas, **quando** lê o histórico, **então** há duas rodadas e o
     período não mudou de status — *Verificação:* integration
+15. **Dado** um mês que acabou de fechar em definitivo com rodada verde, **quando** se lê `GET …/closing-checklist`,
+    **então** `current = true` e `staleReasons` vem vazio — *Verificação:* integration
+16. **Dado** a depreciação do mês lançada e depois estornada, **quando** roda o checklist, **então**
+    `DEPRECIATION_POSTED` vem `FAIL` com `count = 1` e `detailCode = 'DEPRECIATION_REVERSED'`; **dado** um bem com custo
+    igual ao valor residual (sem quota), **então** ele não conta como pendente — *Verificação:* integration
+17. **Dado** dezembro de um ano só com integralização de capital, **quando** roda o checklist, **então**
+    `EXERCISE_CLOSING_POSTED` vem `NOT_APPLICABLE` com `NO_DATA` — *Verificação:* integration
+18. **Dado** o exercício encerrado e uma despesa de R$ 100,00 lançada em dezembro depois dele, **quando** roda o
+    checklist, **então** `EXERCISE_CLOSING_POSTED` vem `FAIL` com `RESULT_AFTER_CLOSING`; **quando** o encerramento é
+    estornado e refeito, **então** vem `PASS` — *Verificação:* integration
+19. **Dado** o contador ativo do dono A, **quando** chama as quatro rotas do PR-2 com `ownerUserId` de A, **então**
+    recebe 200 com os dados de A; com o de um dono que não atende, 403 `ACCOUNTANT_NOT_ASSIGNED`; e, encerrada a
+    atribuição, 403 também para A — *Verificação:* acceptance
+20. **Dado** uma aprovação que entra no mês entre a rodada e a transação, **quando** o fechamento definitivo segue,
+    **então** 409 `CHECKLIST_STALE` e o período não fecha — *Verificação:* integration
 
 - [ ] Os 7 ids reservados respondem `NOT_APPLICABLE` com `PIECE_NOT_BUILT` — *Verificação:* unit
 - [ ] Falta um id no registro e o `tsc --noEmit` do servidor falha — *Verificação:* `npx tsc --noEmit` (o teste do FA-2
@@ -489,7 +528,9 @@ profissional sobre ECD/ECF), que a skill declara fora do alcance dela.
 
 1. **O fechamento definitivo roda o checklist na hora**, em vez de exigir uma rodada anterior. Cumpre "última rodada
    verde e atual" (F-FA-11) sem depender de comparar estados que não estão no razão (pendência da ponte, aprovação,
-   apuração substituída). A releitura dentro da transação cobre o intervalo entre a rodada e o fechamento.
+   apuração substituída). A releitura dentro da transação cobre, no intervalo entre a rodada e o fechamento, o razão, as
+   aprovações e as pendências da ponte. Não cobre linha de extrato importada nem apuração substituída nesse mesmo
+   intervalo: o risco é aceito, porque a janela é a de uma chamada só e nenhuma das duas muda o razão.
 2. **O que recusa e o que avisa.** Regra: recusa o que só se conserta lançando no mês, porque depois do fechamento
    definitivo não se lança mais (fato 7). Avisa o que não dá para atribuir ao mês ou não depende de lançamento. A
    coluna "Pendente" da §4 aplica a regra. **A confirmar com o contador** (pergunta 4 do PRE-ADR §9). Mudar um item é
@@ -511,6 +552,8 @@ profissional sobre ECD/ECF), que a skill declara fora do alcance dela.
 13. **Perfil fiscal ausente vira aviso**, não recusa nem "não se aplica".
 14. **Ids `COST_ALLOCATION_POSTED` e `FOUR_WAY_RECONCILED` nascem reservados** a pedido do roteiro desta sessão, mesmo
     sem nó (fato 26).
+15. **O contador ativo também fecha mês verde**, não só com pendência. Ele já reabre e, pelo F-FA-10, já passa por
+    cima; recusar só o caso sem pendência não protegeria nada. O dono segue fechando mês verde como hoje.
 
 ## 7. Pendente de validação externa
 
@@ -537,6 +580,8 @@ profissional sobre ECD/ECF), que a skill declara fora do alcance dela.
 - `L-20261222-150452-c12b`: as quatro peças do nó sem BRIEF (§13) e o fato velho do PRE-ADR (`:110`).
 - `L-20261222-150453-ba9f`: pendência da ponte sem competência (fato 9).
 - `L-20261222-150454-a1d2`: tie-out sem data (fato 12).
+- `L-20261222-192326-f16e`: depreciação estornada não se relança (fato 29). Recomendado corrigir antes do PR-3: sem isso,
+  a única saída do mês é o "fechar mesmo assim".
 
 ## 9. Dado que já existe e como reverter
 
@@ -559,9 +604,9 @@ profissional sobre ECD/ECF), que a skill declara fora do alcance dela.
 
 | PR | Itens | Testa junto | Arquivos (previsão) | Handoff |
 |---|---|---|---|---|
-| PR-1 núcleo | FA-1 a FA-8 | Rodada gravada e lida pelo serviço, sem HTTP | 14 | Fecha com os testes de integração do serviço verdes; a sessão do PR-2 começa em contexto novo |
+| PR-1 núcleo | FA-1 a FA-8 | Rodada gravada e lida pelo serviço, sem HTTP | 15 | Fecha com os testes de integração do serviço verdes; a sessão do PR-2 começa em contexto novo |
 | PR-2 rotas e Brasil | FA-9 a FA-13 | As 4 rotas, os checks de tributo e a medição de tempo | 13 | Fecha com o teste de aceitação verde e a medição no corpo do PR |
-| PR-3 trava | FA-14 a FA-20 | Fechamento definitivo e parcial pelo HTTP, com e sem override | 14 | Fecha com os 6 testes antigos ajustados e verdes |
+| PR-3 trava | FA-14 a FA-20 | Fechamento definitivo e parcial pelo HTTP, com e sem override, pelo dono e pelo contador | 10 | Fecha com os 2 testes antigos ajustados e verdes |
 | PR-4 tela | FA-21 a FA-24 | Painel, fluxo de 409 e i18n | 9 | Fecha com vitest verde e o build de produção |
 
 Ordem: 1 → 2 → 3 → 4. Cada PR sai da `main` e volta para ela. **Não precisa de `integration/`:** o PR-1 e o PR-2 só
@@ -587,7 +632,7 @@ o PR-3 e o PR-4, o "fechar mesmo assim" só existe pela API. Não há cliente em
 | Destino | `main` |
 | Sobreposição | `server/prisma/schema.prisma`, `server/src/lib/factory.ts` e `auditCanonical.ts` são pontos de registro: conferir os PRs abertos no dia (`gh pr list`) |
 | Dependências | nenhuma |
-| Tamanho | 14 arquivos, cerca de 750 linhas (migração e snapshot gerados não contam) |
+| Tamanho | 15 arquivos, cerca de 780 linhas (migração e snapshot gerados não contam) |
 | Aprovação | revisor (contábil: mexe na trilha) |
 | Depois de pronto | Nada muda para quem usa. Rodar a migração antes do código |
 | Se der errado | `git revert`; as tabelas novas ficam vazias. `DROP TABLE` das três, se quiser limpar |
@@ -613,7 +658,7 @@ o PR-3 e o PR-4, o "fechar mesmo assim" só existe pela API. Não há cliente em
 | Destino | `main` |
 | Sobreposição | `PeriodService.ts`, `accountingController.ts`, `errors.ts`, `auditCanonical.ts`: conferir no dia |
 | Dependências | espera o PR-2 mergeado |
-| Tamanho | 14 arquivos (6 são testes antigos ajustados), cerca de 600 linhas |
+| Tamanho | 10 arquivos (2 são testes antigos ajustados), cerca de 500 linhas |
 | Aprovação | revisor (contábil e acesso: quem fecha com pendência) |
 | Depois de pronto | "Fechar definitivo" passa a recusar com pendência. Avisar o contador do "fechar mesmo assim" |
 | Se der errado | `git revert`: o fechamento volta ao de hoje. Mês já fechado segue fechado |
@@ -657,6 +702,7 @@ o PR-3 e o PR-4, o "fechar mesmo assim" só existe pela API. Não há cliente em
 `server/src/features/accounting/repositories/IPostingRepository.ts`, `…/PostingRepository.ts`,
 `…/IJournalEntryRepository.ts`, `…/JournalEntryRepository.ts`,
 `server/src/features/accounting/services/ClosingChecklist*.ts`,
+`server/src/features/accounting/services/DepreciationService.ts` (só o método de leitura do FA-4),
 `server/src/features/accounting/dtos/ClosingChecklistDto.ts`,
 `server/src/features/accounting/policies/AccountingPolicy.ts`, `…/IAccountingPolicy.ts`,
 `server/src/features/accounting/services/__tests__/ClosingChecklist*.test.ts`.
@@ -668,11 +714,11 @@ o PR-3 e o PR-4, o "fechar mesmo assim" só existe pela API. Não há cliente em
 
 **PR-3:** `server/src/features/accounting/services/PeriodService.ts`, `server/src/features/accounting/dtos/PostingDto.ts` (`ClosePeriodSchema`, `:318`),
 `server/src/controllers/accountingController.ts`, `server/src/lib/errors.ts`,
-`server/src/jobs/seedAccountingFixtureCli.ts`, os 6 testes do fato 25 e
+`server/src/jobs/seedAccountingFixtureCli.ts`, os 2 testes do fato 25 e
 `server/src/features/accounting/services/__tests__/PeriodService.test.ts`.
 
 **PR-4:** `my-app/features/accounting/components/ClosingChecklistPanel.tsx` (+ teste),
-`my-app/features/accounting/components/PeriodsPanel.tsx` (+ teste), `my-app/features/accounting/AccountingView.tsx`,
+`my-app/features/accounting/components/PeriodsPanel.tsx` (+ teste), `…/__tests__/GovernancePanels.test.tsx`, `my-app/features/accounting/AccountingView.tsx`,
 `my-app/lib/services/accounting.service.ts`, `my-app/public/locales/pt/accounting.json`, `…/en/accounting.json`.
 
 **Registros (pontos de estrangulamento):** `server/src/lib/factory.ts`, `server/src/routes/accounting.ts`,
