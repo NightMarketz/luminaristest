@@ -130,6 +130,9 @@ export function buildIndex(notes) {
   return { '_INDEX.md': out.join('\n') + '\n', '_ANCORAS.md': anc.join('\n') + '\n' };
 }
 
+// A lista é a de docs/plano/README.md (Frontmatter); vale para o check e para o fold.
+const ESTADOS = [...OPEN, 'done', 'decided', 'rejected', 'deferred'];
+
 export function check(vault = VAULT) {
   let notes;
   try { notes = loadVault(vault); } catch (e) { return [`frontmatter: ${e.message}`]; }
@@ -143,6 +146,7 @@ export function check(vault = VAULT) {
       if (seen.has(n.fm.id)) errs.push(`${rel}: id duplicado "${n.fm.id}" (também em ${seen.get(n.fm.id)})`);
       seen.set(n.fm.id, rel);
       for (const k of ['tipo', 'titulo', 'estado']) if (!n.fm[k]) errs.push(`${rel}: frontmatter sem "${k}"`);
+      if (n.fm.estado && !ESTADOS.includes(n.fm.estado)) errs.push(`${rel}: estado "${n.fm.estado}" inválido — use ${ESTADOS.join('|')}`);
       for (const d of (n.fm.depende_de ?? []).map(stripLink)) if (!ids.has(d)) errs.push(`${rel}: depende_de "${d}" não é nó do vault`);
     }
     let fence = false;
@@ -161,7 +165,6 @@ export function check(vault = VAULT) {
   return errs;
 }
 
-const ESTADOS = [...OPEN, 'done', 'decided'];
 
 // Fold no próprio PR (OPS-005 / F-2.1): o frontmatter é a fonte; as linhas **Estado:**/**PRs:** do corpo
 // são reescritas a partir dele. Não regenera o índice: _INDEX/_ANCORAS não são versionados — cada um gera
