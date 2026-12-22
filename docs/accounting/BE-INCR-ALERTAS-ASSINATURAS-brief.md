@@ -23,8 +23,8 @@ CUSTO E RISCO:  9 PRs, todos com revisão independente. 4 tabelas novas. Nenhuma
                 O que pode dar errado: mês ainda aberto sai com aviso de "números podem mudar", não fica preso.
 JÁ DECIDIDO:    F-EN-4 (a) quem recebe; F-EN-5 (a) sem fila externa; até 20 assinaturas e 20 alertas por conta;
                 servidor parado envia só a ocorrência mais recente.
-VOCÊ DECIDE:    F-AA-1: o envio falhou 3 vezes seguidas; só avisa, ou pausa a assinatura? Recomendo só avisar.
-                F-AA-2: de onde vem o número do alerta? Recomendo começar por 3 números da contabilidade
+                Envio que falha 3 vezes seguidas: avisa e segue tentando, como o Odoo (F-AA-1).
+VOCÊ DECIDE:    F-AA-2: de onde vem o número do alerta? Recomendo começar por 3 números da contabilidade
                 (vencidos a receber, vencidos a pagar, menor saldo projetado), exatos em centavos.
 ```
 
@@ -80,11 +80,12 @@ Graus: **V** = li nesta sessão · **I** = inferido do que li · **A** = assumid
 
 **Dúvida:** (1) relatório de mês ainda aberto: envia ou segura? (2) destinatário que perdeu acesso segue recebendo?
 (3) envio que falha várias vezes: desliga ou avisa? (4) como o alerta por limite volta a disparar?
-**Fonte:** (1) e (2): decisão e comportamento nossos (§1 da skill), o ERP entra só como contexto. (3): nenhum dos dois.
+**Fonte:** (1) e (2): decisão e comportamento nossos (§1 da skill), o ERP entra só como contexto. (3): Odoo.
 (4): já decidido no PRE-ADR §5.3.
 **Regra adotada:** (1) envia, porque a nossa exportação já entrega mês aberto (H8); o aviso no e-mail é acréscimo desta
 sessão. (2) para de receber: segue de F-EN-4 (a).
-**Sem resposta:** (3) → fork F-AA-1.
+(3) continua tentando a cada ciclo e não desliga; o selo na tela e o aviso à equipe são acréscimo desta sessão.
+**Sem resposta:** nenhuma.
 **Contexto (não é regra):** o ERPNext manda o relatório com o filtro de data do dia, sem olhar fecho; se o envio
 falha, grava o erro e tenta de novo no ciclo seguinte, para sempre (`process_auto_email_report`). O Odoo manda o resumo
 a cada usuário da lista e **reduz a frequência** quando ninguém da lista entra no sistema (`_check_daily_logs`).
@@ -92,7 +93,9 @@ a cada usuário da lista e **reduz a frequência** quando ninguém da lista entr
 **Onde vi:** `odoo/odoo@6dcca8d` (20.0), `addons/digest/models/digest.py:30,153-170,262-263,540-560`;
 `frappe/frappe@1e59ebb` (version-16), `email/doctype/auto_email_report/auto_email_report.py:98-107,271-298,342-359`.
 **Busca negativa:** só os dois arquivos acima, por `active|state|except|log_error|enabled`. **Configurações e
-ligações varridas:** não varri. Por isso a parte (3) não sai como "o ERP não responde"; sai como fork ao dono.
+ligações varridas:** não varri. A parte (3) foi refeita pela sessão principal em
+`odoo/odoo@6f8e8e4`: `digest.py:262-268` (`except MailDeliveryException`) e `:153-170` (a data só avança depois do envio);
+`varrer` em `addons/digest/`: 23 arquivos, 97 ocorrências, nenhuma desliga por falha.
 **Não olhei:** `mail_mail.py` (fila do Odoo), `notification.py` além dos nomes de método.
 **No Luminaris:** "usuário do sistema" do Odoo é, aqui, dono ou funcionário com `TenantMembership` ativo (H2).
 
@@ -217,7 +220,7 @@ ligações varridas:** não varri. Por isso a parte (3) não sai como "o ERP nã
   `DELIVERED` e `PARTIAL` zeram e limpam `attentionSince`; `SKIPPED` não mexe. Depois,
   `UPDATE … SET attentionSince = agora WHERE consecutiveFailures >= 3 AND attentionSince IS NULL`. O alerta da equipe
   (fonte `report_subscription`, evento `three_failures`) sai no ciclo, para toda linha com `attentionSince` e sem
-  `attentionAlertedAt`, que é gravado depois do envio. Com F-AA-1 (b), o mesmo `UPDATE` desliga.
+  `attentionAlertedAt`, que é gravado depois do envio.
 - **AA-19. `ReportSubscriptionScheduler`** (molde H1), ciclo de 60 s, ligado em `server.ts`. Ordem do ciclo:
   AA-10 → AA-12 → AA-13 → AA-16 → AA-17 → AA-11. Eventos de log `subscription.run.*` em `logEvents.ts`, sem endereço.
 
@@ -602,7 +605,7 @@ quem recebe; AA-PR-1 e AA-PR-6 trazem migration).
 | AA-PR-0 | `dev/alertas-contrato` | nenhuma (pasta nova) | `X-PR-4` na `main` (nomes dos tipos) | 7 arquivos, ~450 linhas | nada muda para quem usa | `git revert`; nada importa os arquivos |
 | AA-PR-1 | `dev/alertas-cadastro` | conferir `schema.prisma`, `factory.ts` | AA-PR-0 | 13 arquivos, ~750 linhas | nada muda (sem rota) | `git revert`; tabelas ficam vazias |
 | AA-PR-2 | `dev/alertas-geracao` | conferir `DataExchangeExportService` (`X-PR-2`, `X-PR-3`) | AA-PR-1; `X-PR-2` e `X-PR-3` na `main` | 8 arquivos, ~700 linhas | nada muda (agendador desligado) | `git revert` |
-| AA-PR-3 | `dev/alertas-entrega` | conferir `EmailDeliveryService` e repositório (`V-PR-1`, `EC-PR-3`), `server.ts`, `alertWebhook.ts`, `logEvents.ts`, `factory.ts` | AA-PR-2; `EC-PR-3` na `main`; resposta a F-AA-1 só se for (b) | 15 arquivos, ~790 linhas | o agendador roda; sem rota, não há o que enviar | `git revert`; ocorrências abertas ficam paradas, sem envio |
+| AA-PR-3 | `dev/alertas-entrega` | conferir `EmailDeliveryService` e repositório (`V-PR-1`, `EC-PR-3`), `server.ts`, `alertWebhook.ts`, `logEvents.ts`, `factory.ts` | AA-PR-2; `EC-PR-3` na `main` | 15 arquivos, ~790 linhas | o agendador roda; sem rota, não há o que enviar | `git revert`; ocorrências abertas ficam paradas, sem envio |
 | AA-PR-4 | `dev/alertas-rotas` | conferir `routes/index.ts`, `tenantMemberGate.ts`, `docs.paths.ts`, `auditCanonical.ts` | AA-PR-3; `EC-PR-6` na `main` | 10 arquivos, ~600 linhas (OpenAPI gerado não conta) | as rotas existem, sem tela | desligar as assinaturas pela API e `git revert` |
 | AA-PR-5 | `dev/alertas-tela-assinaturas` | conferir `Navbar.tsx`, `common.json` (`EC-PR-7`, `EC-PR-8`) | AA-PR-4; `EC-PR-7` na `main` (menu) | 12 arquivos, ~780 linhas | o dono agenda relatórios | `git revert`; as assinaturas seguem rodando; desligar passa a ser pela API |
 | AA-PR-6 | `dev/alertas-indicador` | conferir `schema.prisma`, `factory.ts`, `ReportSubscriptionScheduler.ts` | AA-PR-3; resposta a F-AA-2 | 14 arquivos, ~780 linhas | nada muda (sem rota) | `git revert`; tabelas ficam vazias |
@@ -613,10 +616,10 @@ quem recebe; AA-PR-1 e AA-PR-6 trazem migration).
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-AA-1** | O envio de uma assinatura falhou 3 vezes seguidas. O que o sistema faz? | **(a)** Continua tentando a cada ocorrência, mostra "precisa de atenção" na tela e avisa a equipe uma vez. Custo: o dono que não abre o sistema não fica sabendo; o servidor segue gerando arquivo que não sai. **(b)** Faz o mesmo e **desliga** a assinatura. Custo: depois de consertar a caixa, o dono precisa religar cada uma; se esquecer, o contador para de receber sem aviso. **(c)** Faz (a) e manda um e-mail ao dono pela caixa da Luminaris. Custo: gasta 1 das 40 mensagens do dia da instância; é a mesma pergunta do F-EC-1, ainda sem resposta; se a causa for a caixa do salão, já haveria o aviso de lá | **(a)**: é o menor comportamento, não desfaz configuração do dono e não depende do F-EC-1 | consulta aos ERPs acima (nenhum dos dois trata; o ERPNext tenta para sempre); `BE-INCR-EMAIL-CONECTORES-brief.md`, F-EC-1 | **PENDENTE** |
+| **F-AA-1** | O envio de uma assinatura falhou 3 vezes seguidas. O que o sistema faz? | **(a)** Continua tentando a cada ocorrência, mostra "precisa de atenção" na tela e avisa a equipe uma vez. Custo: o dono que não abre o sistema não fica sabendo; o servidor segue gerando arquivo que não sai. **(b)** Faz o mesmo e **desliga** a assinatura. Custo: depois de consertar a caixa, o dono precisa religar cada uma; se esquecer, o contador para de receber sem aviso. **(c)** Faz (a) e manda um e-mail ao dono pela caixa da Luminaris. Custo: gasta 1 das 40 mensagens do dia da instância; é a mesma pergunta do F-EC-1, ainda sem resposta; se a causa for a caixa do salão, já haveria o aviso de lá | **(a)**: é o menor comportamento, não desfaz configuração do dono e não depende do F-EC-1 | consulta aos ERPs acima (nenhum dos dois trata; o ERPNext tenta para sempre); `BE-INCR-EMAIL-CONECTORES-brief.md`, F-EC-1 | **RESPONDIDO — D-2026-12-03-ODOO: (a)**. O Odoo trata o caso no código: falhou o envio do resumo periódico, ele registra e deixa a data como estava, e o próximo ciclo tenta de novo; nunca desliga |
 | **F-AA-2** | De onde vem o número do alerta de indicador? | **(a)** Do `analytics`, como o PRE-ADR diz. Custo: o ponto não tem chave nem unidade (H10): o alerta fica amarrado a um texto de tela ("Receita Bruta") e quebra se o texto mudar; o valor é ponto flutuante de tabela dinâmica; cada avaliação lê a tabela inteira (H11); não há unidade. **(b)** Do `analytics`, depois de dar chave e unidade a cada ponto. Custo: mexe em todos os processadores de indicador antes do primeiro alerta; é outra entrega (`L-20261222-175107-d613`). **(c)** De três números da contabilidade que já existem por unidade e em centavos: vencidos a receber, vencidos a pagar e menor saldo projetado em 30 dias (H12). Custo: só três indicadores no começo; receita, margem e os demais ficam para depois de (b) | **(c)** agora e (b) depois: número exato, por unidade, e é o que o dono de salão mais pergunta. Muda uma linha do PRE-ADR §5.3 ("indicador do `analytics`"), por isso é seu | H10, H11, H12; PRE-ADR §5.3 | **PENDENTE** |
 
-Sem resposta ao F-AA-1, vale a (a): o AA-18 sai como escrito. Sem resposta ao F-AA-2, os AA-PR-6, 7 e 8 **não
+Sem resposta ao F-AA-2, os AA-PR-6, 7 e 8 **não
 começam**; os AA-PR-0 a 5 não dependem dele.
 
 ### Leituras desta sessão, a confirmar
@@ -736,5 +739,5 @@ ratificado. Nenhuma regra fiscal ou contábil entra no checklist; nada aqui escr
 ## Frase de `executa`
 
 > executa o BRIEF `docs/accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md`, AA-PR-0 a AA-PR-5, na ordem das dependências
-> de merge, depois dos PRs de exportação e de e-mail que ele cita estarem na `main`; AA-18 com o F-AA-1 na opção (a);
+> de merge, depois dos PRs de exportação e de e-mail que ele cita estarem na `main`;
 > AA-PR-6 a AA-PR-8 só depois da resposta ao F-AA-2; revisão independente em todos.

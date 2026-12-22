@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "plataforma"
 titulo: "Relatório agendado por e-mail e alertas de indicador, de prazo fiscal e de orçamento, por tarefa interna"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (docs/accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md) para os incrementos 7 e 8, assinatura de relatório e alerta de indicador: 9 PRs, 36 itens, 35 critérios. Forks F-AA-1 e F-AA-2 PENDENTES; o F-AA-2 segura os 3 PRs do alerta. Prazo fiscal e orçamento ficam para BRIEF próprio. Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (docs/accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md) para os incrementos 7 e 8, assinatura de relatório e alerta de indicador: 9 PRs, 36 itens, 35 critérios. F-AA-1 respondido pelo Odoo (continua tentando e avisa); F-AA-2 PENDENTE segura os 3 PRs do alerta. Prazo fiscal e orçamento ficam para BRIEF próprio. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]", "[[EMAIL-CONECTORES]]", "[[EXPORT-RELATORIOS]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Entrega | PRE-ADR novo\") e as respostas aos forks F-EN-1..5 nos 8º e 9º questionários (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF com 9 PRs de até 15 arquivos; revisor independente obr
 ---
 # ALERTAS-ASSINATURAS — relatório agendado e alertas
 
-**Estado:** `planned` — 22/12: BRIEF escrito para os incrementos 7 e 8; forks F-AA-1 e F-AA-2 pendentes. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito para os incrementos 7 e 8; F-AA-2 pendente. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]; a caixa do cliente de [[EMAIL-CONECTORES]]; os arquivos de [[EXPORT-RELATORIOS]]  
 **Desbloqueia:** —  
@@ -48,7 +48,7 @@ perfil_evidencia: "BRIEF com 9 PRs de até 15 arquivos; revisor independente obr
 
 | Fork | Pergunta | Recomendação |
 |---|---|---|
-| F-AA-1 | O envio de uma assinatura falhou 3 vezes seguidas: só avisa ou pausa? | (a) só avisa: selo na tela e um alerta à equipe |
+| F-AA-1 | O envio de uma assinatura falhou 3 vezes seguidas: só avisa ou pausa? | **Respondido pelo Odoo:** (a) continua tentando; selo na tela e um alerta à equipe |
 | F-AA-2 | De onde vem o número do alerta de indicador? | (c) três números da contabilidade, em centavos; o `analytics` entra depois de ganhar chave e unidade (`L-20261222-175107-d613`) |
 
 ## Em aberto, fora do BRIEF
