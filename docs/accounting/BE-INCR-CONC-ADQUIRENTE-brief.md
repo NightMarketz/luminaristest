@@ -499,7 +499,7 @@ importação e o fluxo projetado não mostra cartão, C9).
 
 ## Critérios de aceite (DoR)
 
-**Maquininha e agenda:**
+#### Maquininha e agenda
 1. **Dado** o dono e uma conta de banco ativa, **quando** cria a maquininha "A" com a tabela da §3, **então** ela é
    listada; **e quando** envia duas faixas para a mesma bandeira, modalidade e parcela, **então** 400
    `fee_table_overlap` e nada é gravado — *Verificação:* `*.acceptance.test.ts`
@@ -525,7 +525,7 @@ importação e o fluxo projetado não mostra cartão, C9).
    **então** 400 `OPENING_EXCEEDS_UNEXPLAINED` — *Verificação:* `*.integration.test.ts`
 10. **Dado** a agenda já ligada, **quando** se liga de novo, **então** 400 `agenda_already_started` e a data não muda —
     *Verificação:* `*.acceptance.test.ts`
-**Repasse, antecipação e amarre:**
+#### Repasse, antecipação e amarre
 11. **Dado** a parcela 1 do critério 2 com taxa confirmada de 3,49, **quando** o operador registra o repasse de
     R$ 96,51, **então** o lançamento é D banco 96,51 / C conta do cartão 96,51, a linha fica `SETTLED` e o `tie-out`
     segue com "sem agenda" = 0 — *Verificação:* `*.integration.test.ts`
@@ -555,7 +555,7 @@ importação e o fluxo projetado não mostra cartão, C9).
     linha muda de estado — *Verificação:* `*.integration.test.ts`
 21. **Dado** a sequência inteira da §3 (linhas 1 a 10), **quando** executada, **então** depois de **cada** passo o saldo
     da conta do cartão é igual à coluna "Agenda", e no fim é exatamente 0 — *Verificação:* `*.integration.test.ts`
-**Pagamento cancelado e venda marcada errado:**
+#### Pagamento cancelado e venda marcada errado
 22. **Dado** uma venda em dinheiro registrada como débito (R$ 80,00), **quando** passam 5 dias da data esperada sem
     repasse, **então** a linha aparece em `overdue=true` com o valor; **e quando** a linha de pagamento é cancelada,
     **então** a linha da agenda vai a `CANCELLED` na mesma transação e o saldo da conta do cartão volta ao de antes —
@@ -570,7 +570,7 @@ importação e o fluxo projetado não mostra cartão, C9).
     estornado, a conta do cartão não muda e existe a pendência `CARD_SALE_REVERSAL_BLOCKED`; **dado** a linha `OPEN` e
     sem taxa, **então** ela vai a `CANCELLED`, o estorno acontece e conta e agenda seguem iguais —
     *Verificação:* `*.integration.test.ts`
-**Extrato da adquirente:**
+#### Extrato da adquirente
 25. **Dado** um arquivo real com uma coluna de número de cartão mascarado, não mapeada, **quando** importado, **então**
     nenhuma coluna de nenhuma tabela contém aquele valor — *Verificação:* `*.integration.test.ts`
 26. **Dado** um extrato já importado, **quando** o mesmo arquivo é enviado de novo, **então** 200 com `created: false`,
@@ -602,7 +602,7 @@ importação e o fluxo projetado não mostra cartão, C9).
 41. **Dado** as 3 parcelas do critério 2 com taxa confirmada e nenhuma repassada (conta em 289,53), **quando** se
     cancela a linha de pagamento, **então** 409 `PAYMENT_HAS_CARD_FEE` e a conta não muda; **quando** se desfaz a taxa
     das 3 e se cancela, **então** as linhas vão a `CANCELLED` e a conta, a 0,00 — *Verificação:* `*.integration.test.ts`
-**Contestação e fluxo de caixa:**
+#### Contestação e fluxo de caixa
 35. **Dado** a contestação da linha 6 da §3 lançada com crédito na conta do cartão, **quando**
     `reconcileCardLedgerMirror` roda duas vezes, **então** existe **uma** linha `ADJUSTMENT` de −200,00 e o `tie-out`
     segue com "sem agenda" = 0 — *Verificação:* `*.integration.test.ts`
@@ -621,7 +621,7 @@ importação e o fluxo projetado não mostra cartão, C9).
     **então** nasce o ajuste de −200,00 e o "sem agenda" não muda; **quando** o operador lança saldo inicial de 200,00
     e baixa as duas com líquido 0, **então** não há lançamento e as duas ficam `SETTLED` —
     *Verificação:* `*.integration.test.ts`
-**Permissão, multiunidade e tela:**
+#### Permissão, multiunidade e tela
 38. **Dado** um funcionário com sessão válida, **quando** chama qualquer rota de `/api/card-acquirers` antes do PR-11,
     **então** 403 `MEMBER_ROUTE_NOT_ENABLED` (nunca 401) — *Verificação:* `*.acceptance.test.ts`
 39. **Dado** duas unidades do mesmo dono, **quando** um repasse da unidade A recebe uma linha da unidade B, **então**
