@@ -50,6 +50,9 @@ dinheiro chega ao banco. A taxa cobrada é comparada com a contratada.
 
 1. Amarre, depois de cada passo: saldo da conta do cartão = Σ (bruto − taxa lançada) das parcelas abertas + Σ ajustes
    abertos (contestação, reembolso e os estornos deles, com sinal) + "sem agenda" (o que veio antes da agenda).
+   **Cancelamento:** o estorno do pagamento credita a conta pelo bruto (`SaleReversalBridge.ts:97-104`). Antes da taxa e
+   do repasse, as parcelas vão a `CANCELLED`; com taxa confirmada ou com repasse, o cancelamento é recusado antes do
+   estorno (PRE-ADR §4, tabela do cancelamento).
 2. A taxa não pode ser lançada duas vezes (pelo extrato da adquirente e pela baixa bancária).
 3. Saldo antigo de `1.1.2.02`, anterior à agenda: tela de saldo inicial.
 4. **Não se guarda número de cartão.** Só NSU, código de autorização e bandeira.

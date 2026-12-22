@@ -7,7 +7,9 @@
 > pagamento; se a conta escolhida não entrar nesse mesmo cálculo, uma queda entre os passos lança no banco errado (TS-2.1).
 
 Sessão de planejamento. Não traz código e não é `executa`.
-Graus: **V** = li o arquivo nesta sessão (base `08f904c9b`, ponta de `dev/pre-adr-dinheiro`) · **I** = inferido, ou lido só
+Revisto em 22/12 contra o PRE-ADR em `c58f468c7` (depois da revisão do #1753) e a `main` em `98529498b`; os arquivos de
+código citados não mudaram desde `08f904c9b`.
+Graus: **V** = li o arquivo nesta sessão · **I** = inferido, ou lido só
 no PRE-ADR · **A** = assumido. `ACC/` = `server/src/features/accounting/` · `schema` = `server/prisma/schema.prisma`.
 
 ## Resumo para o dono
@@ -54,11 +56,13 @@ no PRE-ADR · **A** = assumido. `ACC/` = `server/src/features/accounting/` · `s
 | M12 | Há pré-checagem pública do período: `assertPeriodOpenFor(scope, date)`. O gate que vale fica dentro da transação do `postEntry` | V | `ACC/services/PostingService.ts:131-147` |
 | M13 | Baixa de título pode gerar CSRF (retenção no pagamento) na mesma transação do pagamento | V | `ACC/services/PayableService.ts:781-802, 820-835` |
 | M14 | `Counterparty` tem `type` (`SUPPLIER` ou `CUSTOMER`) e `taxId` opcional, só dígitos, fora da chave única | V | `schema:1542, 1546` |
-| M15 | Conta de configuração por unidade já existe (`providerFeeExpenseAccountId` e outras) em `AccountingScopeSettings`, com DTO e serviço | V | `schema:2607-2633`; `ACC/dtos/AccountingScopeSettingsDto.ts` |
+| M15 | Conta de configuração por unidade já existe (`providerFeeExpenseAccountId` e outras) em `AccountingScopeSettings`, com DTO e serviço. É parâmetro governado: com contador ativo, gravar ali responde 409 e vira proposta dele | V | `schema:2607-2633`; `ACC/services/AccountingScopeSettingsService.ts:78-90, 118-134` |
 | M16 | `SETTLEMENT_KINDS` = `PAYMENT`, `DISCOUNT`, `SPLIT_IBS_CBS`, `WITHHOLDING` | V | `ACC/models/BankSettlement.model.ts:71` |
 | M17 | Uma linha aberta por chave se garante por coluna-slot anulável com `@@unique` | V | `schema:3210, 3222-3223` |
 | M19 | O cálculo de retenção já existe e decide sozinho: `planejar` lê o perfil vigente do fornecedor (`WithholdingProfile`: natureza, `irrf`, `csrf`, `inss`, `issRetido`), o regime de quem paga (Simples não retém CSRF) e o do beneficiário, e devolve as linhas com valor. Sem perfil, na baixa, devolve vazio. `gravar` exige um título a pagar: grava `payableId` e a baixa `WITHHOLDING` nele | V | `ACC/services/WithholdingService.ts:114-178, 224-234, 259-316`; `schema:2044-2064` |
 | M20 | Cancelar título com baixa ativa já é recusado, fora e dentro da transação ("Desfaça o pagamento…"). `findActivePayments` e `findActiveReceipt` filtram só `status = 'ACTIVE'`, sem `kind`: as baixas novas `ADVANCE` e `NETTING` entram | V | `ACC/services/PayableService.ts:962-1010`; `ACC/services/ReceivableService.ts:404-430`; `ACC/repositories/PayableRepository.ts:431-433`; `ACC/repositories/ReceivableRepository.ts:229-237` |
+| M21 | Extrato e conta de cobrança aceitam **qualquer** folha que receba lançamento, dentro ou fora de `1.1.1`, do Ativo ou não | V | `ACC/services/ReconciliationService.ts:114-121`; `ACC/services/PaymentAccountService.ts:86-89` |
+| M22 | Cancelar a venda estorna o `sale.settled` em espelho: credita a conta do meio (o caixa `1.1.1.02` na venda em dinheiro, `1.1.2.02` no cartão). A bandeja já tem o motivo `ACCOUNTING_PERIOD_NOT_OPEN` | V | `ACC/services/bridges/SaleReversalBridge.ts:97-104`; `ACC/dtos/ReconcilePendingDto.ts:18` |
 | M18 | Códigos `1.1.1.03+`, `1.1.2.05` e `4.9` estão livres no plano padrão, nos kits e nos documentos das 11 branches de BRIEF e PRE-ADR abertas (busca em 22/12). Testes de kit usam `4.8` e `4.9` como conta fictícia, sem efeito em produção | V | `ACC/fixtures/ChartOfAccountsFixture.ts:28-131`; `server/src/features/sectorKits/__tests__/` |
 
 **Correções ao PRE-ADR, lidas aqui.**
@@ -81,6 +85,12 @@ Uma conta = uma folha do plano sob `1.1.1`. A entidade não guarda saldo: o sald
 - **Adotar:** a folha tem de estar sob `1.1.1`, aceitar lançamento, ser `Asset` e não ter conta. Senão 400.
 - **Arquivar:** só com saldo zero e sem sessão de caixa aberta. Conta arquivada não recebe pagamento, transferência nem
   sessão; o histórico fica. Não há apagar. Desarquivar existe.
+- **Folha antiga que não serve (M21).** Extrato ou conta de cobrança em folha fora de `1.1.1`, que não é do Ativo ou que
+  não aceita lançamento: a rotina **não cria** conta. A linha fica com `bankAccountId` nulo e segue funcionando pelo
+  `glAccountId`. A listagem devolve essas origens em `unlinkedSources`, com o motivo no mesmo vocabulário do
+  `reviewNote`: `LEAF_OUTSIDE_CASH`, `LEAF_NOT_ASSET` ou `LEAF_NOT_POSTABLE`. A lista é calculada na leitura, sem
+  gravar nada. Quem resolve é o dono, com o contador: move o saldo para uma folha sob `1.1.1` por lançamento próprio e
+  adota a folha nova. A rotina nunca reclassifica nem lança.
 - **Contas padrão:** "Banco" em `1.1.1.01` (`BANK`) e "Caixa" em `1.1.1.02` (`CASH`), criadas pela rotina de
   preenchimento e, em unidade nova, pelo botão "Criar contas padrão" (`ensure-defaults`), que chama a mesma função.
 
@@ -124,9 +134,25 @@ Um lançamento só, com as duas pernas (PRE-ADR §3.3). `sourceType = treasury.t
 **Ordem e queda.** (1) Confere contas, valor e o período da data (`assertPeriodOpenFor`): o que pode recusar vem antes.
 (2) Grava a linha `PENDING` com a `clientKey`. (3) `postEntry`, que abre transação própria e é idempotente pela chave.
 (4) Marca `POSTED` com o `entryId`. **Caiu depois do 2:** linha `PENDING` sem lançamento. **Caiu depois do 3:** lançamento
-sem `POSTED`. Nos dois casos a retomada (M10, `sourceType` `treasury.transfer`) chama `postEntry` de novo, recebe o mesmo
-lançamento e marca `POSTED`. `postEntry` recusou no 3 (período fechou no meio): a linha vira `CANCELLED` sem lançamento e
-a chamada responde 400.
+sem `POSTED`. A retomada (M10, `sourceType` `treasury.transfer`) **procura o lançamento antes de lançar**
+(`findEntryBySource`), como a baixa de título já faz (`ACC/services/PayableService.ts:1553-1570`): achou em vigor, marca
+`POSTED`; achou estornado, `CANCELLED` com o `entryId` e alerta; não achou, chama `postEntry`.
+
+**Mês que fechou no meio.** A recusa por período fechado não prova que falta o lançamento: o `postEntry` confere o
+período (`PostingService.ts:386`) antes de procurar o que já foi lançado (`:398`). Na recusa, procura **mais uma vez**:
+achou, conclui mesmo com o mês fechado, sem alerta. Só sem lançamento a linha vai a `CANCELLED`, com `failureCode =
+'period_closed'`: na tela, 400; na retomada, alerta na bandeja (`reconcile_pending_items`, motivo
+`ACCOUNTING_PERIOD_NOT_OPEN`) com contas, valor e data, que fecha quando o dono o marca como visto. **Ninguém muda a data
+sozinho.** Todas as intenções seguem essa ordem: procurar, lançar, procurar de novo na recusa, só então desfazer.
+
+| Intenção presa, sem lançamento e com o mês fechado | O que a retomada faz | Quem refaz |
+|---|---|---|
+| Transferência, sangria ou suprimento `PENDING` | `CANCELLED` + alerta | operador, com data aberta |
+| Adiantamento `PAYING` | `CANCELLED` + alerta; nada saiu do banco nos livros | operador |
+| Devolução de adiantamento `REFUNDING` | volta ao estado anterior (`OPEN` ou `PARTIALLY_APPLIED`) + alerta | operador |
+| Compensação `PENDING` | numa transação: cancela as baixas `NETTING`, devolve os saldos dos títulos, `CANCELLED` + alerta | operador |
+| Sessão `CLOSING` ou diferença de abertura (a data é hoje) | fica como está, com pendência; não há o que desfazer, a contagem já foi feita | contador reabre o mês; a retomada conclui |
+| Qualquer `CANCELLING` (estorno recusado) | fica `CANCELLING`, com pendência, como o `payable.cancel` de hoje | contador reabre, ou o operador pede o cancelamento com outra data de estorno |
 
 **Cancelar:** confere antes se a perna já foi conciliada com extrato (409 `transfer_reconciled`) e o período da data do
 estorno; grava `CANCELLING` com data e motivo; `reverseEntry`; marca `CANCELLED`. Retomada pelo mesmo despacho.
@@ -164,8 +190,8 @@ e `openingDiffEntryId` nulo; a retomada (`cash.session`) lança pela chave `<ses
 repete 3 e 4 com os números gravados. Venda em dinheiro lançada depois do passo 2 não entra na diferença desta sessão:
 aparece na abertura da próxima. Diferença zero: passos 2 e 4 numa transação só, sem lançamento.
 
-**Limite de diferença** (Odoo, PRE-ADR §6.1): `cashDifferenceLimitCents` por unidade, nulo de fábrica. Acima dele só fecha
-quem passa em `canOverrideCashDifference` (hoje, o dono). Enquanto as rotas forem só do dono (M9), o limite não barra
+**Limite de diferença** (Odoo, PRE-ADR §6.1): `differenceLimitCents` na `BankAccount` do tipo `CASH`, nulo de fábrica. É
+controle do dono, por isso não fica na configuração governada (M15). Acima dele só fecha quem passa em `canOverrideCashDifference` (hoje, o dono). Enquanto as rotas forem só do dono (M9), o limite não barra
 ninguém; passa a barrar no PR-9.
 
 **Aviso de razão atrasado.** A prévia do fechamento devolve quantas pendências abertas de `sale.settled` e
@@ -186,23 +212,33 @@ Exemplo: adianta R$ 400,00 por Pix; a nota chega de R$ 1.000,00; aplica e paga o
 
 - **Pagar o adiantamento:** confere fornecedor (`SUPPLIER`), a retenção (abaixo), conta, meio, conta de adiantamento e
   período; grava
-  `PAYING` com `clientKey`; `postEntry`; `OPEN`. Queda: retomada `ap.advance`, igual à transferência.
+  `PAYING` com `clientKey`; `postEntry`; `OPEN`. Queda e mês fechado: iguais aos da transferência (§2.3). **Clique
+  duplo:** a mesma `clientKey` devolve o mesmo adiantamento, sem segundo lançamento.
 - **Aplicar:** mesmo fornecedor do título. Numa transação: CAS no adiantamento (`appliedCents += x` só se o saldo
   comporta), `claimForPayment` no título (o CAS de soma que já existe) e a linha de pagamento `kind = ADVANCE`,
-  `method = 'NONE'`, `supplierAdvanceId`. Depois o lançamento e a finalização, pelo caminho de dois commits do
+  `method = 'NONE'`, `supplierAdvanceId` e `originKey = 'advance:<id>:<clientKey>'` (única por unidade: o clique duplo
+  devolve a mesma baixa, mesmo com saldo para duas). Depois o lançamento e a finalização, pelo caminho de dois commits do
   `registerPayment`. **Queda entre os commits:** quem retoma é o `reconcilePayables`, pelo resolvedor (§2.2).
 - **Desfazer a aplicação:** `cancelPayment` aceita `ADVANCE`; a transação que conclui o cancelamento devolve o valor ao
   `appliedCents`.
 - **Devolução:** só do saldo inteiro, uma vez. `REFUNDING` gravado antes, `postEntry` com `ap.advance.refund` / id,
   `REFUNDED`.
 - **Cancelar** (digitou errado): só sem aplicação e sem devolução. `CANCELLING`, `reverseEntry`, `CANCELLED`.
+- **Para a alçada (`ALCADA-PAGAMENTO`, F-DN-5 (b), ratificado):** o adiantamento é saída para fora da empresa e passa
+  pela alçada quando ela existir. Este nó entrega o que ela lê: a `clientKey` (o alvo do pedido, antes de o adiantamento
+  existir) e a soma, dentro de transação, do saldo em aberto de adiantamentos do fornecedor. O valor comparado com o
+  limite é o do adiantamento mais essa soma. Aplicar, compensar, receber devolução, sangrar e transferir ficam fora da
+  alçada.
 - **Amarre:** Σ (valor − aplicado − devolvido) dos adiantamentos vivos = saldo da conta de adiantamento.
 
-**Retenção na fonte no adiantamento.** A retenção nasce no próprio adiantamento de serviço: a IN SRF 459/2004, art. 1º
-§ 7º II, manda reter "sobre qualquer forma de pagamento, inclusive os pagamentos antecipados", e o RIR/2018, arts. 714,
-716 e 718, alcança o que é pago ou creditado
-([dossiê](../../pesquisas-legais/retencao-adiantamento-compensacao/relatorio.md) §1 e §2). Pagar o adiantamento cheio e
-acertar na aplicação deixaria o imposto atrasado.
+**Retenção na fonte no adiantamento.** A retenção nasce no próprio adiantamento de serviço. **Fato de 01/01/2027 em
+diante** (o caso do primeiro cliente): IN RFB 2.356/2026, art. 10, "sobre qualquer forma de pagamento, inclusive os
+pagamentos antecipados em decorrência da prestação de serviços para entrega futura"; ela entra em vigor em 01/01/2027
+(art. 147) e revoga a IN SRF 459/2004 (art. 146 IV "g"). **Fato até 31/12/2026:** IN SRF 459/2004, art. 1º § 7º II, com
+a mesma regra. O RIR/2018, arts. 714, 716 e 718, alcança o que é pago ou creditado
+([dossiê](../../pesquisas-legais/retencao-adiantamento-compensacao/relatorio.md) §1 a §3). Pagar o adiantamento cheio e
+acertar na aplicação deixaria o imposto atrasado. A regra do sistema não muda na virada: quem decide é o cálculo, pela
+data do adiantamento.
 
 - **O que a v1 faz: recusa na hora de adiantar.** O adiantamento declara do que se trata: `purpose = GOODS | SERVICE`.
   Com `SERVICE`, o serviço chama o `planejar` que já existe (M19) para os dois eventos (`RECOGNITION` e `SETTLEMENT`), com
@@ -219,18 +255,19 @@ acertar na aplicação deixaria o imposto atrasado.
 - **Segunda trava, na aplicação:** título cuja baixa geraria CSRF (M13) não recebe adiantamento aplicado: 400
   `advance_withholding_unsupported`. Fecha o caminho "declarou mercadoria e aplicou em nota de serviço".
 
-**Opção estrutural, não incluída: reter no próprio adiantamento.** Exemplo, pagador no Presumido, serviço de
-R$ 1.000,00 com CSRF de 4,65%: D `1.1.2.05` 1.000,00 / C banco 953,50 / C tributos a recolher 46,50, e nasce o título de
-imposto. Tamanho medido no código: `gravar` só grava retenção presa a um título a pagar (M19), então faltam (1) retenção
+**Opção estrutural, não incluída: reter no próprio adiantamento.** Exemplo só com a contribuição, pagador no Presumido,
+serviço de R$ 1.000,00. Em 2027 (só CSLL, a 1%: IN RFB 2.356/2026, art. 6º; grau V): D `1.1.2.05` 1.000,00 / C banco 990,00 /
+C CSLL a recolher 10,00. Em 2026 (CSRF de 4,65%): C banco 953,50 / C tributos a recolher 46,50. Nos dois nasce o título
+de imposto. Tamanho medido no código: `gravar` só grava retenção presa a um título a pagar (M19), então faltam (1) retenção
 e título de imposto com origem no adiantamento, com migração; (2) abater o que já foi retido quando a nota chega, no
 reconhecimento (IRRF) e na baixa (CSRF), para não reter duas vezes; (3) a EFD-Reinf do pagamento antecipado. São cerca de
 3 PRs em código fiscal, com revisor. Não cabe em um PR a mais; está na caixa como `L-20261222-165252-1bfd`. A recusa é
 contenção declarada até lá.
 
 **Contas `1.1.2.05` e `4.9`.** Não entram no plano padrão (evita o choque do E25 do PRE-ADR e a exigência de código
-referencial). Cada uma é um campo de `AccountingScopeSettings`. Na primeira vez que faz falta: se o campo está vazio e
-o código está livre, cria a conta por `createAccount` e grava o campo; se o código existe com a mesma natureza e o mesmo
-nome normalizado, adota; se existe diferente, 400 `…_account_not_configured` e o dono escolhe na tela de configuração.
+referencial). Cada uma é um campo de `AccountingScopeSettings`; campo preenchido manda. Com o campo vazio: se
+o código está livre, cria a conta por `createAccount`; se o código existe com a mesma natureza e o mesmo nome
+normalizado, usa essa. **Nunca grava o campo**: com contador ativo, gravar daria 409 (M15). Se existe diferente, 400 `…_account_not_configured` e o dono escolhe na tela de configuração.
 `createAccount` exige `canManage` (M6): funcionário nunca cria; recebe o 400.
 
 ### 2.6 Compensação a pagar × a receber
@@ -248,8 +285,9 @@ Exemplo: o salão deve R$ 500,00 ao parceiro (título vencido) e o parceiro deve
 **Ordem e queda.** O PRE-ADR da venda tinha `ACTIVE | CANCELLED`. Este BRIEF acrescenta `PENDING` e `CANCELLING`.
 
 1. Confere antes: vínculo vivo; cada título do par certo, vencido (`dueDate` < hoje da unidade), aberto ou parcial; título
-   de imposto retido fora; título a pagar cuja baixa geraria CSRF fora (400 `netting_withholding_unsupported`: a leitura
-   mais segura da IN SRF 459/2004, art. 1º § 7º II, "qualquer forma de pagamento", alcança a compensação; P-TS-1);
+   de imposto retido fora; título a pagar cuja baixa geraria retenção fora (400 `netting_withholding_unsupported`: a
+   leitura mais segura de "qualquer forma de pagamento" alcança a compensação: IN RFB 2.356/2026, art. 10, de 2027 em
+   diante; IN SRF 459/2004, art. 1º § 7º II, até 31/12/2026; P-TS-1);
    período da data.
 2. Numa transação: cria a compensação `PENDING` com `clientKey` e valor; faz o CAS de soma em cada título (mais antigo
    primeiro; o último pode ficar parcial); cria as baixas `kind = NETTING`, `method = 'NONE'`, com `nettingId`. Qualquer
@@ -291,7 +329,9 @@ Cada item vira um commit com o id no título.
   `treasury_transfers`, `cash_sessions`, `supplier_advances`, `counterparty_links`, `nettings`; colunas anuláveis
   `bankAccountId` em `BankStatement`, `PaymentAccount`, `PayablePayment` e `ReceivableReceipt`; `supplierAdvanceId` e
   `nettingId` em `PayablePayment`; `nettingId` em `ReceivableReceipt`; `supplierAdvanceAccountId`,
-  `cashDifferenceAccountId` e `cashDifferenceLimitCents` em `AccountingScopeSettings`. Nenhuma coluna obrigatória em
+  `cashDifferenceAccountId` em `AccountingScopeSettings`; `originKey` anulável em
+  `PayablePayment`, com `@@unique([userId, unitId, originKey])` (espelha a `ReceivableReceipt.originKey` da venda
+  parcelada). Nenhuma coluna obrigatória em
   tabela existente. Rodar duas vezes dá o mesmo banco.
 - **TS-0.2** `ACC/models/Treasury.model.ts`: tipos de conta, estados, tipos de transferência, a tabela meio × tipo de
   conta e os códigos de erro. `SETTLEMENT_KINDS` ganha `ADVANCE` e `NETTING`, **no fim, sem reordenar**.
@@ -302,11 +342,13 @@ Cada item vira um commit com o id no título.
 - **TS-1.1** Repositório e `BankAccountService`: criar (dois passos, §2.1), adotar, editar rótulo e dados bancários,
   arquivar, desarquivar. `glAccountId` e `kind` são imutáveis.
 - **TS-1.2** Listar com saldo: uma chamada de `balancesAsOf`; `balanceCents` como texto; `defaultsMissing` quando falta
-  "Banco" ou "Caixa"; lista das folhas sob `1.1.1` sem conta.
+  "Banco" ou "Caixa"; lista das folhas sob `1.1.1` sem conta; `unlinkedSources` com o motivo (§2.1).
 - **TS-1.3** Função `ensureBankAccounts(scope)` e o CLI `server/src/jobs/backfillBankAccountsCli.ts` (`--dry-run`, por
   unidade ou todas): cria "Banco" e "Caixa" quando as folhas existem; uma conta por `glAccountId` achado em
   `BankStatement` (`BANK`) e em `PaymentAccount` (`PROVIDER`); grava `bankAccountId` nessas linhas; folha usada pelos dois
-  nasce `BANK` com `reviewNote = 'SHARED_LEAF'`. Não escreve lançamento nem `bankAccountId` em pagamento antigo.
+  nasce `BANK` com `reviewNote = 'SHARED_LEAF'`. Folha fora de `1.1.1`, que não é do Ativo ou que não aceita lançamento:
+  **não cria conta** e não grava `bankAccountId` (§2.1); o relatório do CLI lista a origem e o motivo. Não escreve
+  lançamento nem `bankAccountId` em pagamento antigo.
 - **TS-1.4** Controller, rotas `/api/treasury/accounts*`, factory, OpenAPI (guarda de contagem de caminhos), entrada
   `dono('treasury')` no gate, métodos novos da policy (§2.7) e os eventos `treasury.account.created`, `.updated`,
   `.archived` e `.unarchived` na allowlist do `auditCanonical.ts`.
@@ -321,7 +363,8 @@ Cada item vira um commit com o id no título.
 - **TS-2.3** Receber título: o mesmo. `ProviderBalance`, split e cartão recusam `bankAccountId` (400
   `bank_account_not_applicable`).
 - **TS-2.4** Importar extrato aceita `bankAccountId` no lugar de `glAccountId`; com os dois, têm de apontar a mesma folha
-  (400 `statement_account_mismatch`). Importar por `glAccountId` de folha que tem conta grava o `bankAccountId` sozinho.
+  (400 `statement_account_mismatch`). Importar por `glAccountId` de folha que tem conta grava o `bankAccountId` sozinho;
+  de folha que não serve (M21), aceita como hoje e devolve o aviso `LEAF_OUTSIDE_CASH` (ou o motivo que couber).
 - **TS-2.5** Baixa em lote: extrato com `bankAccountId` passa a conta ao pagamento ou ao recibo, e a pré-checagem de
   `BankSettlementService.ts:683-688` vira meio × tipo. Extrato sem conta: comportamento de hoje.
 - **TS-2.6** Leitura: pagamento e recibo devolvem `bankAccountId` e `bankAccountLabel` (nulos = conta padrão do meio).
@@ -331,17 +374,21 @@ Cada item vira um commit com o id no título.
 - **TS-3.1** `TreasuryTransferService.create` na ordem da §2.3, com `clientKey`.
 - **TS-3.2** `cancel`, com as duas pré-checagens e o `CANCELLING`.
 - **TS-3.3** Retomada: casos `treasury.transfer` e `treasury.transfer.cancel` no despacho de
-  `accountingSyncReconcile.job.ts` (M10); linha `PENDING` ou `CANCELLING` com mais de 5 minutos vira pendência.
+  `accountingSyncReconcile.job.ts` (M10); linha `PENDING` ou `CANCELLING` com mais de 5 minutos vira pendência. Mês
+  fechado: a ordem e a tabela da §2.3, que valem também nas retomadas dos PR-5, PR-6 e PR-7.
 - **TS-3.4** Rotas `/api/treasury/transfers*`, listagem por conta e período, eventos `treasury.transfer.posted` e
   `.cancelled`.
 - **TS-3.5** Checagem antes de liberar `PROVIDER`: ler como o saque do provedor ao banco é lançado hoje pelo extrato
   `mp_release`. Se nada lança, o implementador libera `PROVIDER → BANK` neste item; se já lança, a recusa fica e o PR
   diz onde. Sem ler, fica a recusa (400 `transfer_provider_unsupported`).
+- **TS-3.6** Estorno por fora: a guarda `SUBLEDGER_OWNED_ENTRY` do `reverseEntry` (hoje só `ar.` e `ap.`) passa a cobrir
+  `treasury.`, `cash.session.` e `netting`; os serviços daqui estornam com `automaticWriter` (`L-20261222-194418-3e4b`).
 
 **PR-4 — tela: contas, saldo, transferência e conta nos modais**
 
 - **TS-4.1** `my-app/lib/services/treasury.service.ts` e a aba Tesouraria com a parte Contas: lista com saldo e link
-  para o razão da folha, criar, adotar, editar, arquivar, "Criar contas padrão", selo "conferir" (`reviewNote`).
+  para o razão da folha, criar, adotar, editar, arquivar, "Criar contas padrão", selo "conferir" (`reviewNote`) e o
+  bloco "Extratos e contas de cobrança fora do caixa" (`unlinkedSources`), com o motivo e o que fazer.
 - **TS-4.2** Modal de transferência e lista de transferências, com cancelar.
 - **TS-4.3** Campo "Conta" nos modais de pagar e de receber título e na importação de extrato.
 - **TS-4.4** Quatro estados em cada parte (vazio, carregando, erro com "tentar de novo", sem permissão), 375 px, só
@@ -349,7 +396,7 @@ Cada item vira um commit com o id no título.
 
 **PR-5 — caixa (servidor)**
 
-- **TS-5.1** Resolver ou criar a conta de diferença (§2.5, última parte) e os três campos novos no DTO e no serviço de
+- **TS-5.1** Resolver ou criar a conta de diferença (§2.5, última parte) e os dois campos novos no DTO e no serviço de
   `AccountingScopeSettings`. Teste que prende `4.9` na seção `expenses` da DRE (M7).
 - **TS-5.2** `CashSessionService.open` (§2.4).
 - **TS-5.3** Prévia do fechamento: esperado, pendências de venda, limite.
@@ -364,10 +411,11 @@ Cada item vira um commit com o id no título.
 - **TS-6.1** Resolver ou criar a conta de adiantamento; `SupplierAdvanceService.create`, com `purpose` e a recusa
   `advance_withholding_required` pelo `planejar` (§2.5), **antes** de gravar a intenção. O serviço recebe o
   `WithholdingService` por injeção, como o `PayableService`; sem ele configurado, `SERVICE` é recusado (falha fechada).
-- **TS-6.2** `apply`, com os dois CAS na mesma transação e a recusa por CSRF; o resolvedor passa a responder `ADVANCE`.
+- **TS-6.2** `apply`, com os dois CAS na mesma transação, a `originKey` e a recusa por CSRF; o resolvedor passa a responder `ADVANCE`.
 - **TS-6.3** `cancelPayment` de baixa `ADVANCE` devolve o `appliedCents` na transação que conclui.
 - **TS-6.4** `refund` e `cancel`.
-- **TS-6.5** Amarre (subrazão × razão) na resposta da listagem; retomadas `ap.advance`, `ap.advance.refund` e
+- **TS-6.5** Amarre (subrazão × razão) na resposta da listagem; `sumOpenBySupplier(scope, counterpartyId, tx)` no
+  repositório, para a alçada; retomadas `ap.advance`, `ap.advance.refund` e
   `ap.advance.cancel`; rotas; eventos `supplier_advance.paid`, `.applied`, `.refunded` e `.cancelled`.
 - **TS-6.6** Varredura: todo lugar que soma `PayablePayment` ou `ReceivableReceipt` como dinheiro sem filtrar `kind`.
   O implementador roda a busca, cola o resultado no PR e corrige o que somar `ADVANCE` ou `NETTING` como saída de caixa.
@@ -411,8 +459,11 @@ const clientKey = z.string().min(8).max(64);             // gerada pela tela; ú
 CreateBankAccountDto = z.object({ unitId, kind: z.enum(['BANK', 'CASH', 'PROVIDER']), label: z.string().trim().min(1).max(80),
   bankCode: z.string().max(10).optional(), branch: z.string().max(20).optional(), number: z.string().max(30).optional(),
   adoptGlAccountId: z.string().optional() }).strict();   // sem adoptGlAccountId: cria a folha
-UpdateBankAccountDto = z.object({ unitId, label, bankCode, branch, number, reviewNote: z.null().optional() }).strict(); // campos opcionais
-BankAccountView = { id, kind, label, bankCode, branch, number, glAccountId, glAccountCode, status, reviewNote, balanceCents: string };
+UpdateBankAccountDto = z.object({ unitId, label, bankCode, branch, number, reviewNote: z.null().optional(),
+  differenceLimitCents: z.number().int().min(0).max(MAX_CENTS).nullable() }).strict(); // campos opcionais; o limite só em CASH, senão 400
+BankAccountView = { id, kind, label, bankCode, branch, number, glAccountId, glAccountCode, status, reviewNote, differenceLimitCents: number | null, balanceCents: string };
+UnlinkedSource = { source: 'BANK_STATEMENT' | 'PAYMENT_ACCOUNT', glAccountId, glAccountCode, count: number,
+  reviewNote: 'LEAF_OUTSIDE_CASH' | 'LEAF_NOT_ASSET' | 'LEAF_NOT_POSTABLE' };   // calculado na leitura
 
 // pagar e receber título: os DTOs que existem ganham
 bankAccountId: z.string().optional()
@@ -431,7 +482,7 @@ ClosingPreview = { expectedCents: string, pendingSalePostings: number, differenc
 CreateSupplierAdvanceDto = z.object({ unitId, counterpartyId: z.string(), purpose: z.enum(['GOODS', 'SERVICE']), // obrigatório, sem padrão
   amountCents: cents, paidAt: day,
   method: z.enum(['Cash', 'Pix', 'TED', 'Boleto']), bankAccountId: z.string().optional(), clientKey }).strict();
-ApplySupplierAdvanceDto  = z.object({ unitId, payableId: z.string(), amountCents: cents, date: day }).strict();
+ApplySupplierAdvanceDto  = z.object({ unitId, payableId: z.string(), amountCents: cents, date: day, clientKey }).strict();
 RefundSupplierAdvanceDto = z.object({ unitId, date: day, method, bankAccountId: z.string().optional() }).strict();
 
 CreateCounterpartyLinkDto = z.object({ unitId, customerId: z.string(), supplierId: z.string() }).strict();
@@ -443,21 +494,21 @@ Tabelas novas, todas com `userId`, `unitId`, `createdById`, `createdAt`, `update
 
 ```prisma
 BankAccount      { kind; label; bankCode?; branch?; number?; glAccountId /* Restrict, imutável */; status /* ACTIVE|ARCHIVED */;
-                   reviewNote?; @@unique([userId, unitId, glAccountId]) }
+                   reviewNote?; differenceLimitCents BigInt?; @@unique([userId, unitId, glAccountId]) }
 TreasuryTransfer { kind; fromAccountId; toAccountId; amountCents BigInt; date; memo?; cashSessionId?; clientKey;
-                   status /* PENDING|POSTED|CANCELLING|CANCELLED */; entryId?; cancelReversalDate?; cancelReason?;
+                   status /* PENDING|POSTED|CANCELLING|CANCELLED */; entryId?; cancelReversalDate?; cancelReason?; failureCode?;
                    @@unique([userId, unitId, clientKey]) }
 CashSession      { cashAccountId; status /* OPEN|CLOSING|CLOSED */; openSlot? /* 'OPEN' até fechar */;
                    openedById; openedAt; openingCountedCents; openingExpectedCents; openingDiffEntryId?;
                    closedById?; closedAt?; closingCountedCents?; closingExpectedCents?; closingDiffEntryId?; notes?;
                    @@unique([userId, unitId, cashAccountId, openSlot]) }
 SupplierAdvance  { counterpartyId; purpose /* GOODS|SERVICE */; amountCents; appliedCents @default(0); refundedCents @default(0); paidAt; method;
-                   bankAccountId?; clientKey; entryId?; refundEntryId?; cancelReversalDate?; cancelReason?;
+                   bankAccountId?; clientKey; entryId?; refundEntryId?; cancelReversalDate?; cancelReason?; failureCode?;
                    status /* PAYING|OPEN|PARTIALLY_APPLIED|APPLIED|REFUNDING|REFUNDED|CANCELLING|CANCELLED */;
                    @@unique([userId, unitId, clientKey]) }
 CounterpartyLink { customerId; supplierId; deletedAt?;   // 1↔1 entre vínculos vivos: slot anulável, como em M17
                    customerSlot?; supplierSlot?; @@unique([userId, unitId, customerSlot]) @@unique([userId, unitId, supplierSlot]) }
-Netting          { linkId; date; amountCents; clientKey; entryId?; cancelReversalDate?; cancelReason?;
+Netting          { linkId; date; amountCents; clientKey; entryId?; cancelReversalDate?; cancelReason?; failureCode?;
                    status /* PENDING|ACTIVE|CANCELLING|CANCELLED */; @@unique([userId, unitId, clientKey]) }
 ```
 
@@ -466,7 +517,7 @@ Netting          { linkId; date; amountCents; clientKey; entryId?; cancelReversa
 | Borda | Resposta |
 |---|---|
 | Dado antigo | Pagamento, recibo e extrato com `bankAccountId` nulo são lidos como hoje: folha pelo meio (ou `glAccountId`, no extrato). Nenhuma leitura exige a coluna. Baixa antiga tem `kind = PAYMENT` por padrão |
-| Repetição | Mesma `clientKey` (transferência, adiantamento, compensação): devolve a linha que já existe, 200, sem segundo lançamento. Abrir caixa já aberto: 409. Fechar sessão `CLOSED`: devolve a sessão. Arquivar arquivada, `ensure-defaults` e a rotina de preenchimento: sem efeito na 2ª vez. Cancelar o que já está `CANCELLED`: devolve a linha |
+| Repetição | Mesma `clientKey` (transferência, adiantamento, aplicação de adiantamento, compensação): devolve a linha que já existe, 200, sem segundo lançamento. Abrir caixa já aberto: 409. Fechar sessão `CLOSED`: devolve a sessão. Arquivar arquivada, `ensure-defaults` e a rotina de preenchimento: sem efeito na 2ª vez. Cancelar o que já está `CANCELLED`: devolve a linha |
 | Concorrência | Abrir caixa: o `@@unique` do slot decide; o segundo leva 409. Fechar: CAS `OPEN → CLOSING`. Aplicar adiantamento e compensar: CAS de soma no adiantamento e em cada título, na mesma transação; quem perde leva 409 e nada fica gravado. Criar conta: P2002 no código tenta o próximo, até 3 vezes. Resto de execução anterior (`PENDING`, `PAYING`, `CLOSING`, `CANCELLING`, `REFUNDING`): a chamada repetida conclui em vez de recomeçar |
 | Uso errado | Corpo fora do schema, contas iguais, valor zero, meio que não combina, conta arquivada, título não vencido na compensação, fornecedor diferente, saldo insuficiente no adiantamento: 400 com código nomeado. Id que não existe ou de outra unidade: 404. Estado que não aceita a ação: 409 |
 | Quem pode | Até o PR-9: só o dono (gate, M9), e a policy da §2.7 dentro do serviço. Depois: leitura e transferência com `finance.treasury`; caixa com `finance.cashier`; cadastro, configuração, vínculo e passar do limite, só o dono |
@@ -537,7 +588,8 @@ Transferência e caixa:
 18. **Dado** uma sessão `CLOSING` sem lançamento de diferença (falha injetada), **quando** a retomada roda duas vezes,
     **então** há um lançamento de diferença e a sessão está `CLOSED` — *Verificação:* `*.integration.test.ts`
 19. **Dado** `4.9` criada pelo usuário com outro nome, **quando** um fechamento com diferença é pedido, **então** 400
-    `cash_difference_account_not_configured` e a sessão segue `OPEN` — *Verificação:* `*.integration.test.ts`
+    `cash_difference_account_not_configured` e a sessão segue `OPEN`; **dado** contador ativo e `4.9` livre, a conta nasce, a
+    diferença é lançada e o dono grava o limite com 200 — *Verificação:* `*.integration.test.ts`
 20. **Dado** sangria sem sessão aberta do caixa, **quando** é pedida, **então** 400 `cash_session_required` —
     *Verificação:* `*.integration.test.ts`
 
@@ -579,6 +631,24 @@ Retenção na fonte:
 34. **Dado** um título com baixa `ADVANCE` ou `NETTING` viva, **quando** se cancela o título, **então** a recusa de hoje
     ("Desfaça o pagamento…") vale e nada muda — *Verificação:* `*.integration.test.ts`
 
+35. **Dado** um adiantamento `GOODS` de R$ 400,00 já pago com a `clientKey` K, **quando** o mesmo pedido chega de novo
+    com K, **então** volta o mesmo adiantamento, 200, e o razão tem um lançamento `ap.advance` só; **quando** a mesma
+    aplicação de R$ 100,00 chega duas vezes com a mesma chave, **então** `appliedCents` = 100,00 e há uma baixa só —
+    *Verificação:* `*.integration.test.ts`
+36. **Dado** um extrato antigo na folha `1.1.2.01` (fora de `1.1.1`), **quando** a rotina de preenchimento roda,
+    **então** nenhuma conta nasce para ela, o extrato segue com `bankAccountId` nulo e a listagem traz a origem em
+    `unlinkedSources` com `LEAF_OUTSIDE_CASH` — *Verificação:* `*.integration.test.ts`
+37. **Dado** uma transferência `PENDING` sem lançamento cuja data caiu em mês fechado depois, **quando** a retomada
+    roda, **então** ela fica `CANCELLED` com `failureCode = 'period_closed'`, sem lançamento, e a bandeja tem um alerta
+    com contas, valor e data; **dado** uma compensação `PENDING` no mesmo caso, **então** os títulos voltam ao saldo de
+    antes e não sobra baixa `NETTING` ativa — *Verificação:* `*.integration.test.ts`
+38. **Dado** uma transferência de R$ 1.000,00 já lançada cuja execução caiu antes do `POSTED` (falha injetada) e cujo mês
+    fechou em seguida, **quando** a retomada roda, **então** a linha fica `POSTED` com o `entryId`, o razão tem um
+    lançamento só e não há alerta; **dado** um adiantamento de R$ 400,00 no mesmo caso, **então** fica `OPEN` e o saldo
+    de `1.1.2.05` é igual à soma dos adiantamentos abertos — *Verificação:* `*.integration.test.ts`
+39. **Dado** uma transferência `POSTED`, **quando** o lançamento dela é estornado pela rota do razão, **então** 409
+    `SUBLEDGER_OWNED_ENTRY` e nada muda (cancela-se a transferência) — *Verificação:* `*.integration.test.ts`
+
 Permissão e tela:
 
 29. **Dado** um funcionário com sessão válida, **quando** chama qualquer rota de `/api/treasury` antes do PR-9, **então**
@@ -602,12 +672,13 @@ Permissão e tela:
 
 - Conta do meio **na venda** e banco por pagamento de venda (`PAGAMENTO-MISTO`); crédito do cliente e sinal.
 - Cartão, adquirente e baixa de `1.1.2.02` (`CONC-ADQUIRENTE`). Repasse ao parceiro (`REPASSE-PARCEIRO`).
-- Alçada de pagamento, inclusive sobre o adiantamento (`ALCADA-PAGAMENTO`).
+- Alçada de pagamento (`ALCADA-PAGAMENTO`). O adiantamento passa por ela (F-DN-5 (b)), mas o pedido e a aprovação são de lá; daqui saem só a `clientKey` e a soma por fornecedor (§2.5).
 - Transferência entre unidades (400 `transfer_cross_unit_unsupported`); conta de valor em trânsito; moeda estrangeira.
 - Reter imposto no próprio adiantamento de serviço (`L-20261222-165252-1bfd`); a v1 recusa esse adiantamento.
 - Devolução parcial de adiantamento; aplicar adiantamento sozinho; compensação automática; compensação de título a vencer.
 - Descontar falta de caixa do salário; validação de dados bancários; boleto e CNAB (`F5`); extrato automático.
-- Remover as colunas `glAccountId` antigas. Mudar `PostingService`, `DynamicTableService` ou a tela de venda.
+- Remover as colunas `glAccountId` antigas. Mudar `DynamicTableService`, a tela de venda, ou o
+  `PostingService` além da guarda do TS-3.6.
 - Código referencial (SPED) das contas `1.1.2.05` e `4.9`: fica na pendência de mapeamento do contador (P-TS-2).
 
 ## 6. Fases, e o que a revisão deve conseguir provar
@@ -618,13 +689,13 @@ Comando de integração: `npx jest <caminho> --selectProjects integration --runI
 | PR | Itens | Prova | Invariantes | Handoff |
 |---|---|---|---|---|
 | **PR-0** | TS-0.1 a 0.3 | migração aplicada duas vezes num banco com pagamento, recibo e extrato antigos; snapshot de DTO; `tsc` | nenhuma linha antiga muda; `SETTLEMENT_KINDS` só cresce no fim | fecha com a migração verde |
-| **PR-1** | TS-1.1 a 1.4 | critérios 1, 2, 3, 9, 10 e 29; teste de inventário do gate; medição do p95 | rotina não escreve lançamento; balancete igual; uma conta por folha; folha sempre sob `1.1.1` | fecha antes de tocar em pagamento |
+| **PR-1** | TS-1.1 a 1.4 | critérios 1, 2, 3, 9, 10, 29 e 36; teste de inventário do gate; medição do p95 | rotina não escreve lançamento; balancete igual; uma conta por folha; nenhuma conta com folha fora de `1.1.1` | fecha antes de tocar em pagamento |
 | **PR-2** | TS-2.1 a 2.6 | critérios 4 a 8; `grep` sem chamada direta aos dois `resolve*MethodAccount` nos serviços | pagamento sem conta lança igual a hoje (diff zero de lançamento); a folha do registro e a da retomada são a mesma | sessão própria: mexe em três serviços grandes |
-| **PR-3** | TS-3.1 a 3.5 | critérios 11 a 14 | um lançamento por transferência; nada gravado quando o período recusa; Σ das contas não muda com a transferência | fecha o servidor de T1 a T3 |
+| **PR-3** | TS-3.1 a 3.6 | critérios 11 a 14, 37 e 38 (transferência) e 39 | um lançamento por transferência; nada gravado quando o período recusa; Σ das contas não muda com a transferência | fecha o servidor de T1 a T3 |
 | **PR-4** | TS-4.1 a 4.4 | `npx vitest run my-app/features/accounting`; build; checklist de tela | paridade pt/en; `AccountsPayablePanel` sem regressão nos testes que existem | fecha a 1ª entrega visível |
 | **PR-5** | TS-5.1 a 5.6 | critérios 15 a 20 | venda em dinheiro não lê sessão; uma sessão aberta por caixa; uma diferença por abertura e por fechamento | fecha antes do adiantamento |
-| **PR-6** | TS-6.1 a 6.6 | critérios 21 a 24 e 30 a 32; resultado da varredura do TS-6.6 colado | Σ adiantamentos vivos = saldo da conta; `appliedCents + refundedCents ≤ amountCents`; Σ a pagar aberto = saldo `2.1.2.01`; nenhum adiantamento `SERVICE` existe para fornecedor com retenção calculada maior que zero | sessão própria |
-| **PR-7** | TS-7.1 a 7.5 | critérios 25 a 28, 33 e 34 | um lançamento por compensação; nenhum `ap.payment` ou `ar.receipt` para baixa `NETTING`; Σ a receber aberto = saldo `1.1.2.03` | fecha o servidor |
+| **PR-6** | TS-6.1 a 6.6 | critérios 21 a 24, 30 a 32 e 35; resultado da varredura do TS-6.6 colado | Σ adiantamentos vivos = saldo da conta; `appliedCents + refundedCents ≤ amountCents`; Σ a pagar aberto = saldo `2.1.2.01`; nenhum adiantamento `SERVICE` existe para fornecedor com retenção calculada maior que zero | sessão própria |
+| **PR-7** | TS-7.1 a 7.5 | critérios 25 a 28, 33, 34 e 37 (compensação) | um lançamento por compensação; nenhum `ap.payment` ou `ar.receipt` para baixa `NETTING`; Σ a receber aberto = saldo `1.1.2.03` | fecha o servidor |
 | **PR-8** | TS-8.1 a 8.4 | `vitest`; build; checklist de tela | a tela nunca aplica adiantamento nem compensa sem clique | fecha o nó, salvo o PR-9 |
 | **PR-9** | TS-9.1 e 9.2 | funcionário com `finance.cashier` abre e fecha caixa e leva 403 no cadastro de conta | dono segue passando; família nova continua fechada por padrão | curto; só depois do `UT-3` |
 
@@ -639,7 +710,7 @@ obrigatório (dinheiro e acesso). PR-4 e PR-8 mexem em tela de dinheiro: revisor
 | PR-0 | `dev/ts-0-contrato` | `main` | PR-0 da venda parcelada (`schema.prisma`, `BankSettlement.model.ts`, snapshot de DTO); quem mexer em `schema.prisma` | PRE-ADR-DINHEIRO e este BRIEF na `main` | cerca de 10 arquivos, 500 linhas | revisor (migração em dinheiro) | rodar a migração; nada visível | `git revert`; tabelas e colunas ficam vazias |
 | PR-1 | `dev/ts-1-contas` | `main` | `factory.ts`, `docs.paths.ts`, `tenantMemberGate.ts`, `auditCanonical.ts` | PR-0 | 15 arquivos, cerca de 780 linhas | revisor | rodar `backfillBankAccountsCli` com `--dry-run`, conferir e rodar de verdade; ainda sem tela | `git revert`; contas criadas ficam sem uso e sem efeito em saldo |
 | PR-2 | `dev/ts-2-conta-no-pagamento` | `main` | PR-1 da venda parcelada (`ReceivableService.ts`); lote que tocar `PayableService.ts` | PR-1 | cerca de 13 arquivos, 650 linhas | revisor | pagar e receber aceitam conta pela API; extrato de outro banco baixa título | `git revert`; lançamentos feitos em outra folha ficam certos no razão, e a leitura volta a mostrar o meio |
-| PR-3 | `dev/ts-3-transferencia` | `main` | `accountingSyncReconcile.job.ts` | PR-1 | cerca de 12 arquivos, 600 linhas | revisor | transferência pela API | `git revert`; lançamentos feitos ficam |
+| PR-3 | `dev/ts-3-transferencia` | `main` | `accountingSyncReconcile.job.ts`, `PostingService.ts` | PR-1 | cerca de 13 arquivos, 620 linhas | revisor | transferência pela API | `git revert`; lançamentos feitos ficam |
 | PR-4 | `dev/ts-4-tela-contas` | `main` | `AccountingView.tsx`, `AccountsPayablePanel.tsx`, `accounting.json` | PR-2 e PR-3 | cerca de 14 arquivos, 780 linhas | revisor | o dono vê o saldo por conta, cria conta, transfere e escolhe a conta ao pagar | `git revert` |
 | PR-5 | `dev/ts-5-caixa` | `main` | `accountingSyncReconcile.job.ts`, `AccountingScopeSettingsDto.ts` | PR-3 | cerca de 13 arquivos, 750 linhas | revisor | caixa pela API | `git revert`; sessões e diferenças lançadas ficam |
 | PR-6 | `dev/ts-6-adiantamento` | `main` | `PayableService.ts` | PR-2 e PR-5 (campos de configuração) | cerca de 14 arquivos, 780 linhas | revisor | adiantamento pela API | `git revert`; adiantamentos pagos seguem no razão; os abertos se baixam por lançamento manual |
@@ -649,14 +720,10 @@ obrigatório (dinheiro e acesso). PR-4 e PR-8 mexem em tela de dinheiro: revisor
 
 ## 7. Dado que já existe e como reverter
 
-- **Primeiro dia da unidade instalada:** depois da migração, nada muda. Depois da rotina (PR-1), existem "Banco",
-  "Caixa" e uma conta por extrato ou conta de cobrança antiga, cada uma com o saldo que a folha já tinha. Folha que
-  recebeu lançamento manual mostra esse saldo; a tela liga cada saldo ao razão da folha.
-- **Pagamento e recibo antigos:** ficam com `bankAccountId` nulo para sempre. A rotina não os preenche: não há como
-  saber de que banco saíram.
+- **Primeiro dia da unidade instalada:** depois da migração, nada muda. Depois da rotina (PR-1), existem "Banco", "Caixa" e uma conta por extrato ou conta de cobrança antiga, cada uma com o saldo que a folha já tinha. Folha que recebeu lançamento manual mostra esse saldo; a tela liga cada saldo ao razão da folha.
+- **Pagamento e recibo antigos:** ficam com `bankAccountId` nulo para sempre. A rotina não os preenche: não há como saber de que banco saíram.
 - **Extrato antigo:** ganha `bankAccountId` pela rotina; `glAccountId` fica como cópia.
-- **Reverter:** o código antigo ignora tabelas e colunas novas. Lançamento feito em folha nova é lançamento válido e
-  fica. Nenhum dado é apagado em nenhum PR.
+- **Reverter:** o código antigo ignora tabelas e colunas novas. Lançamento feito em folha nova é lançamento válido e fica. Nenhum dado é apagado em nenhum PR.
 
 ## 8. Forks
 
@@ -665,25 +732,15 @@ adiantamento foi respondida pela lei (§2.5); a da compensação está na §9, c
 
 ## 9. Pendente de validação externa
 
-- **Adiantamento: respondido pela lei, não vai ao contador.** A retenção nasce no adiantamento de serviço (IN SRF
-  459/2004, art. 1º § 7º II; RIR/2018, arts. 714, 716 e 718;
-  [dossiê](../../pesquisas-legais/retencao-adiantamento-compensacao/relatorio.md)). A v1 recusa (§2.5).
-- **P-TS-1 (ao contador; única pergunta).** "Na compensação de um título a pagar de serviço sujeito a CSRF com um título
-  a receber da mesma empresa, você retém a CSRF sobre o valor compensado, com base no art. 1º § 7º II da IN SRF
-  459/2004?" (dossiê §4). **Leitura mais segura, adotada:** sim, "qualquer forma de pagamento" alcança a compensação
-  (grau inferido: a norma não usa a palavra). Até a resposta, o sistema recusa compensar esse título. **O que muda:**
-  "sim" → a compensação desse título espera a feature de retenção; "não" → a recusa sai. O dossiê não procurou Solução de
-  Consulta sobre o ponto, nem leu INSS e ISS retidos em adiantamento.
-- **P-TS-2.** Código referencial (SPED) de "Adiantamentos a Fornecedores" e de "Diferenças de Caixa". Não verifiquei se
-  conta sem código referencial barra a geração da ECD; se barrar, o contador mapeia na tela que já existe.
-- **P-VR-3** (herdado): se a compensação conta como recebimento no Simples pelo regime de caixa. Segundo o PRE-ADR da
-  venda, o regime acaba em 01/01/2027; não reli a resolução.
+- **Adiantamento: respondido pela lei, não vai ao contador.** A retenção nasce no adiantamento de serviço (IN RFB 2.356/2026, art. 10, de 01/01/2027 em diante; IN SRF 459/2004, art. 1º § 7º II, até 31/12/2026; RIR/2018, arts. 714, 716 e 718; [dossiê](../../pesquisas-legais/retencao-adiantamento-compensacao/relatorio.md)). A v1 recusa (§2.5).
+- **P-TS-1 (ao contador; única pergunta).** "Na compensação de um título a pagar de serviço sujeito a CSRF com um título a receber da mesma empresa, você retém sobre o valor compensado, com base no art. 10 da IN RFB 2.356/2026 (até 31/12/2026, art. 1º § 7º II da IN SRF 459/2004)?" (dossiê §4). **Leitura mais segura, adotada:** sim, "qualquer forma de pagamento" alcança a compensação (grau inferido: a norma não usa a palavra). Até a resposta, o sistema recusa compensar esse título. **O que muda:** "sim" → a compensação desse título espera a feature de retenção; "não" → a recusa sai. O dossiê não procurou Solução de Consulta sobre o ponto, nem leu INSS e ISS retidos em adiantamento.
+- **P-TS-2.** Código referencial (SPED) de "Adiantamentos a Fornecedores" e de "Diferenças de Caixa". Não verifiquei se conta sem código referencial barra a geração da ECD; se barrar, o contador mapeia na tela que já existe.
+- **P-VR-3** (herdado): se a compensação conta como recebimento no Simples pelo regime de caixa. Segundo o PRE-ADR da venda, o regime acaba em 01/01/2027; não reli a resolução.
 
 ## 10. Insumos ausentes
 
 - Como o saque do provedor ao banco é lançado hoje (TS-3.5).
-- Se algum relatório soma baixa como dinheiro sem filtrar `kind` (TS-6.6).
-- O formato final de `UT-3` (como a policy lê a capacidade): por isso o PR-9 espera.
+- Se algum relatório soma baixa como dinheiro sem filtrar `kind` (TS-6.6). O formato final de `UT-3`: o PR-9 espera.
 
 ## 11. Escolhas tomadas (rotina; leitura da sessão, não fala do dono)
 
@@ -692,69 +749,43 @@ adiantamento foi respondida pela lei (§2.5); a da compensação está na §9, c
 3. Estado `CLOSING` na sessão e `PENDING`/`CANCELLING` na compensação: intenção gravada antes do efeito.
 4. `1.1.2.05` e `4.9` fora do plano padrão, resolvidas por configuração da unidade. Sem regra nova de DRE (M7).
 5. Resolvedor único da folha da baixa, e correção da baixa em lote (M4) no mesmo PR.
-6. Conta `PROVIDER` fora da transferência até a checagem do TS-3.5.
-7. Sangria pode ir a qualquer conta `BANK` ou `CASH` da unidade (cofre).
-8. Devolução de adiantamento só do saldo inteiro; aplicação nunca automática.
-9. Rotas só do dono até o `UT-3`; as duas capacidades entram no catálogo só no PR-9.
-10. Configuração nova (contas e limite) reusa a rota e o DTO de `AccountingScopeSettings`, sem rota própria.
-11. O aviso do fechamento conta pendências de venda da unidade, sem separar o meio.
-12. Compensação limitada a 50 títulos por lado, um lançamento só.
-13. Adiantamento por serviço com retenção: recusa decidida pelo cálculo que já existe (`planejar`), não pelas marcas do
-    perfil; vale para qualquer tributo com valor, INSS e ISS por cautela. `purpose` é obrigatório, sem padrão.
+6. Conta `PROVIDER` fora da transferência até a checagem do TS-3.5. Sangria pode ir a qualquer conta `BANK` ou `CASH`.
+7. Devolução de adiantamento só do saldo inteiro; aplicação nunca automática.
+8. Rotas só do dono até o `UT-3`; as duas capacidades entram no catálogo só no PR-9.
+9. As duas contas reusam a rota e o DTO de `AccountingScopeSettings`; o limite vai na edição da conta do caixa.
+10. O aviso do fechamento conta pendências de venda da unidade, sem separar o meio. Compensação: até 50 títulos por lado.
+11. Adiantamento por serviço com retenção: recusa decidida pelo cálculo que já existe (`planejar`), não pelas marcas do perfil; vale para qualquer tributo com valor, INSS e ISS por cautela. `purpose` é obrigatório, sem padrão.
+12. Folha antiga fora de `1.1.1`: lista "conferir" calculada na leitura (`unlinkedSources`), sem tabela nem conta.
+13. `failureCode` nas três tabelas com intenção, e `PayablePayment.originKey` contra o clique duplo na aplicação.
 
 ## 12. Achados fora de escopo
 
-- `L-20261222-165252-1bfd` (feature, fiscal): reter IRRF e CSRF no próprio adiantamento a fornecedor por serviço. Cerca
-  de 3 PRs (§2.5, "Opção estrutural").
-
-Os do PRE-ADR já estão na caixa (`L-20261222-151253-3f70`, `L-20261222-151254-b8ca`).
+- `L-20261222-165252-1bfd` (feature, fiscal): reter IRRF e CSRF no próprio adiantamento a fornecedor por serviço. Cerca de 3 PRs (§2.5, "Opção estrutural"). Os do PRE-ADR já estão na caixa (`3f70`, `b8ca`).
 
 ## 13. Dependências de merge
 
 - `docs/adr/PRE-ADR-DINHEIRO.md` e este BRIEF · antes · o PR-0 não tem ficha de origem na `main`.
-- PR-0 da venda parcelada (`dev/vp-0-contrato`) · qualquer ordem, o segundo refaz a base · os dois acrescentam a
-  `SETTLEMENT_KINDS`, a `schema.prisma` e ao snapshot; conflito de texto, sem conflito de regra.
-- PR-1 da venda parcelada (`RECEIPT_METHOD_ACCOUNTS` com cartão) · antes ou depois do PR-2 · se entrar depois, o PR-2
-  já recusa `bankAccountId` em meio fora da tabela; se entrar antes, o resolvedor lê o mapa com cartão.
+- PR-0 da venda parcelada (`dev/vp-0-contrato`) · qualquer ordem, o segundo refaz a base · os dois acrescentam a `SETTLEMENT_KINDS`, a `schema.prisma` e ao snapshot; conflito de texto, sem conflito de regra.
+- PR-1 da venda parcelada (`RECEIPT_METHOD_ACCOUNTS` com cartão) · antes ou depois do PR-2 · se entrar depois, o PR-2 já recusa `bankAccountId` em meio fora da tabela; se entrar antes, o resolvedor lê o mapa com cartão.
 - PR-0 → PR-1 → PR-2 → PR-3 · antes · cada um usa tabela, conta ou resolvedor do anterior.
 - PR-5 · antes do PR-6 · o PR-6 reusa os campos de configuração e o resolvedor de conta por configuração.
 - PR-6 · antes do PR-7 · o PR-7 estende as recusas de `cancelPayment` que o PR-6 abre.
 - `UT-3` · antes do PR-9 · sem ele a capacidade não é lida por ninguém (M9).
-- `CONC-ADQUIRENTE`, `ALCADA-PAGAMENTO`, `REPASSE-PARCEIRO` · logo depois · leem `BankAccount`, `SupplierAdvance` e
-  `Netting`.
+- `CONC-ADQUIRENTE`, `ALCADA-PAGAMENTO`, `REPASSE-PARCEIRO` · logo depois · leem `BankAccount`, `SupplierAdvance` e `Netting`.
 
 ## 14. Write-set
 
-- **PR-0:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `ACC/models/Treasury.model.ts`,
-  `ACC/models/BankSettlement.model.ts`, `ACC/dtos/Treasury*.ts`, snapshot de DTO, testes.
-- **PR-1:** `ACC/repositories/BankAccount*.ts`, `ACC/services/BankAccountService.ts`, `ACC/policies/AccountingPolicy.ts`,
-  `server/src/controllers/treasuryController.ts`, `server/src/routes/treasury.ts`, `server/src/routes/docs/treasury.paths.ts`,
-  `server/src/jobs/backfillBankAccountsCli.ts`, testes.
-- **PR-2:** `ACC/services/SettlementAccountResolver.ts`, `ACC/services/PayableService.ts`,
-  `ACC/services/ReceivableService.ts`, `ACC/services/BankSettlementService.ts`, `ACC/services/ReconciliationService.ts`,
-  `ACC/models/Payable.model.ts`, `ACC/models/Receivable.model.ts`, DTOs de pagamento, recibo e importação, repositórios
-  de título, testes.
-- **PR-3:** `ACC/repositories/TreasuryTransfer*.ts`, `ACC/services/TreasuryTransferService.ts`, controller, rota,
-  `server/src/jobs/accountingSyncReconcile.job.ts`, testes.
-- **PR-4:** `my-app/lib/services/treasury.service.ts`, `my-app/features/accounting/components/Treasury*.tsx`,
-  `my-app/features/accounting/AccountingView.tsx`, `AccountsPayablePanel.tsx`, `AccountsReceivablePanel.tsx`,
-  `ReconciliationPanel.tsx`, `my-app/public/locales/{pt,en}/accounting.json`, testes.
-- **PR-5:** `ACC/repositories/CashSession*.ts`, `ACC/services/CashSessionService.ts`,
-  `ACC/services/TreasuryAccountsResolver.ts`, `ACC/dtos/AccountingScopeSettingsDto.ts`,
-  `ACC/services/AccountingScopeSettingsService.ts`, `TreasuryTransferService.ts`, controller, rota, job, testes.
-- **PR-6:** `ACC/repositories/SupplierAdvance*.ts`, `ACC/services/SupplierAdvanceService.ts`, `PayableService.ts`,
-  `SettlementAccountResolver.ts`, controller, rota, job, testes.
-- **PR-7:** `ACC/repositories/CounterpartyLink*.ts`, `ACC/repositories/Netting*.ts`,
-  `ACC/services/CounterpartyLinkService.ts`, `ACC/services/NettingService.ts`, `PayableService.ts`,
-  `ReceivableService.ts`, controller, rota, job, testes.
-- **PR-8:** `my-app/features/accounting/components/CashSession*.tsx`, `SupplierAdvance*.tsx`, `Netting*.tsx`,
-  `TreasuryPanel.tsx`, `AccountsPayablePanel.tsx`, locais pt e en, testes.
-- **PR-9:** `server/src/features/tenantAccess/domain/capabilities.ts`, `server/src/middleware/tenantMemberGate.ts`,
-  `ACC/policies/AccountingPolicy.ts`, testes.
-- **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, `server/src/routes/index.ts`,
-  `server/src/routes/docs.paths.ts`, `server/src/middleware/tenantMemberGate.ts`,
-  `ACC/domain/audit/auditCanonical.ts`, `server/src/features/tenantAccess/domain/capabilities.ts`,
-  `server/src/jobs/accountingSyncReconcile.job.ts`.
+- **PR-0:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `ACC/models/Treasury.model.ts`, `ACC/models/BankSettlement.model.ts`, `ACC/dtos/Treasury*.ts`, snapshot de DTO, testes.
+- **PR-1:** `ACC/repositories/BankAccount*.ts`, `ACC/services/BankAccountService.ts`, `ACC/policies/AccountingPolicy.ts`, `server/src/controllers/treasuryController.ts`, `server/src/routes/treasury.ts`, `server/src/routes/docs/treasury.paths.ts`, `server/src/jobs/backfillBankAccountsCli.ts`, testes.
+- **PR-2:** `ACC/services/SettlementAccountResolver.ts`, `ACC/services/PayableService.ts`, `ACC/services/ReceivableService.ts`, `ACC/services/BankSettlementService.ts`, `ACC/services/ReconciliationService.ts`, `ACC/models/Payable.model.ts`, `ACC/models/Receivable.model.ts`, DTOs de pagamento, recibo e importação, repositórios de título, testes.
+- **PR-3:** `ACC/repositories/TreasuryTransfer*.ts`, `ACC/services/TreasuryTransferService.ts`, controller, rota, `server/src/jobs/accountingSyncReconcile.job.ts`, `ACC/services/PostingService.ts` (só a guarda do TS-3.6), testes.
+- **PR-4:** `my-app/lib/services/treasury.service.ts`, `my-app/features/accounting/components/Treasury*.tsx`, `my-app/features/accounting/AccountingView.tsx`, `AccountsPayablePanel.tsx`, `AccountsReceivablePanel.tsx`, `ReconciliationPanel.tsx`, `my-app/public/locales/{pt,en}/accounting.json`, testes.
+- **PR-5:** `ACC/repositories/CashSession*.ts`, `ACC/services/CashSessionService.ts`, `ACC/services/TreasuryAccountsResolver.ts`, `ACC/dtos/AccountingScopeSettingsDto.ts`, `ACC/services/AccountingScopeSettingsService.ts`, `TreasuryTransferService.ts`, controller, rota, job, testes.
+- **PR-6:** `ACC/repositories/SupplierAdvance*.ts`, `ACC/services/SupplierAdvanceService.ts`, `PayableService.ts`, `SettlementAccountResolver.ts`, controller, rota, job, testes.
+- **PR-7:** `ACC/repositories/CounterpartyLink*.ts`, `ACC/repositories/Netting*.ts`, `ACC/services/CounterpartyLinkService.ts`, `ACC/services/NettingService.ts`, `PayableService.ts`, `ReceivableService.ts`, controller, rota, job, testes.
+- **PR-8:** `my-app/features/accounting/components/CashSession*.tsx`, `SupplierAdvance*.tsx`, `Netting*.tsx`, `TreasuryPanel.tsx`, `AccountsPayablePanel.tsx`, locais pt e en, testes.
+- **PR-9:** `server/src/features/tenantAccess/domain/capabilities.ts`, `server/src/middleware/tenantMemberGate.ts`, `ACC/policies/AccountingPolicy.ts`, testes.
+- **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, `server/src/routes/index.ts`, `server/src/routes/docs.paths.ts`, `server/src/middleware/tenantMemberGate.ts`, `ACC/domain/audit/auditCanonical.ts`, `server/src/features/tenantAccess/domain/capabilities.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`.
 
 ## 15. Frase de `executa`
 
@@ -762,12 +793,8 @@ Os do PRE-ADR já estão na caixa (`L-20261222-151253-3f70`, `L-20261222-151254-
 
 ## 16. OPS-001
 
-1. **Objetivo sob a letra:** o dono quer saber quanto tem em cada conta. O saldo vem do razão, por folha; não há segundo
-   número para divergir.
+1. **Objetivo sob a letra:** o dono quer saber quanto tem em cada conta. O saldo vem do razão, por folha; não há segundo número para divergir.
 2. **Graus:** cada fato da §1 traz o grau e o lugar. O que não li está nas §9 e §10.
-3. **Caso adversarial tentado:** "pagar com conta escolhida e cair antes do lançamento". Lido o reconcile
-   (`PayableService.ts:1559`): ele reporia o lançamento em `1.1.1.01`. Virou o TS-2.1 e o critério 5.
-4. **Checagem que teria falhado:** a afirmação do PRE-ADR "`4.9` precisa de regra de DRE" caiu ao ler
-   `StatementMappingFixture.ts:48`; e "extrato de cada banco enxerga só os pagamentos daquele banco" não bastava, porque
-   a baixa em lote recusava o segundo banco (M4).
+3. **Caso adversarial tentado:** "pagar com conta escolhida e cair antes do lançamento". Lido o reconcile (`PayableService.ts:1559`): ele reporia o lançamento em `1.1.1.01`. Virou o TS-2.1 e o critério 5.
+4. **Checagem que teria falhado:** a afirmação do PRE-ADR "`4.9` precisa de regra de DRE" caiu ao ler `StatementMappingFixture.ts:48`; e "extrato de cada banco enxerga só os pagamentos daquele banco" não bastava, porque a baixa em lote recusava o segundo banco (M4).
 5. **Duas primeiras linhas:** verdade e risco estão no topo.
