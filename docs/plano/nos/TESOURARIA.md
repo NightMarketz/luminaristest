@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Tesouraria: conta bancária e de caixa como entidade (uma por conta folha, saldo lido do razão), conta no pagamento, transferência, caixa físico, adiantamento a fornecedor e compensação a pagar × a receber"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito ([`BE-INCR-TESOURARIA`](../../accounting/BE-INCR-TESOURARIA-brief.md)): 10 PRs (PR-0 a PR-9), 29 critérios em Dado/Quando/Então e 7 de checklist, nenhum fork novo. Sem `executa`, sem código. O PR-9 (abrir ao funcionário) espera o UT-3 do USUARIOS-DO-TENANT"
+estado_detalhe: "22/12: BRIEF escrito ([`BE-INCR-TESOURARIA`](../../accounting/BE-INCR-TESOURARIA-brief.md)): 10 PRs (PR-0 a PR-9), 34 critérios em Dado/Quando/Então e 7 de checklist, nenhum fork novo. Adiantamento por serviço a fornecedor com retenção é recusado na v1 (IN SRF 459/2004 art. 1º § 7º II); reter no adiantamento está na caixa (L-20261222-165252-1bfd). Sem `executa`, sem código. O PR-9 (abrir ao funcionário) espera o UT-3 do USUARIOS-DO-TENANT"
 depende_de: ["[[D-2026-12-22-DINHEIRO-FORKS]]", "[[D-2026-12-22-VENDA-RECEBIVEL-FORKS]]", "[[FIN-05]]", "[[F7]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. Dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Dinheiro\"); forks ratificados no mesmo dia: F-DN-1 (a); F-VR-15 (a) e F-VR-19 (a) já vinham ratificados (D-2026-12-22-DINHEIRO-FORKS). Cobre só documento: esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"

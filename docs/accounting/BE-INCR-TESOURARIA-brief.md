@@ -20,7 +20,10 @@ no PRE-ADR · **A** = assumido. `ACC/` = `server/src/features/accounting/` · `s
   aparece como "conta padrão do meio".
 - **O que não muda:** a venda. Vender em dinheiro não exige caixa aberto (sua resposta de 22/12, F-DN-1).
 - **O que fica só com o dono por enquanto:** tudo. Funcionário só entra depois que o item de usuários (`UT-3`) chegar.
-- **O que vai ao contador, sem travar:** retenção de imposto quando há adiantamento ou compensação (P-TS-1).
+- **Imposto retido:** a lei manda reter já no adiantamento de serviço. Nesta entrega o sistema **recusa** adiantar por
+  serviço a fornecedor que sofre retenção e diz o que fazer (lançar a nota e pagar por ela). Adiantar por mercadoria
+  segue livre. Reter no próprio adiantamento ficou para depois (`L-20261222-165252-1bfd`, cerca de 3 PRs).
+- **O que vai ao contador, sem travar:** se a compensação de título de serviço também retém (P-TS-1).
 - **Tamanho:** 10 PRs. O último (abrir ao funcionário) espera o `UT-3`.
 
 ## 0. Cabeçalho
@@ -54,6 +57,8 @@ no PRE-ADR · **A** = assumido. `ACC/` = `server/src/features/accounting/` · `s
 | M15 | Conta de configuração por unidade já existe (`providerFeeExpenseAccountId` e outras) em `AccountingScopeSettings`, com DTO e serviço | V | `schema:2607-2633`; `ACC/dtos/AccountingScopeSettingsDto.ts` |
 | M16 | `SETTLEMENT_KINDS` = `PAYMENT`, `DISCOUNT`, `SPLIT_IBS_CBS`, `WITHHOLDING` | V | `ACC/models/BankSettlement.model.ts:71` |
 | M17 | Uma linha aberta por chave se garante por coluna-slot anulável com `@@unique` | V | `schema:3210, 3222-3223` |
+| M19 | O cálculo de retenção já existe e decide sozinho: `planejar` lê o perfil vigente do fornecedor (`WithholdingProfile`: natureza, `irrf`, `csrf`, `inss`, `issRetido`), o regime de quem paga (Simples não retém CSRF) e o do beneficiário, e devolve as linhas com valor. Sem perfil, na baixa, devolve vazio. `gravar` exige um título a pagar: grava `payableId` e a baixa `WITHHOLDING` nele | V | `ACC/services/WithholdingService.ts:114-178, 224-234, 259-316`; `schema:2044-2064` |
+| M20 | Cancelar título com baixa ativa já é recusado, fora e dentro da transação ("Desfaça o pagamento…"). `findActivePayments` e `findActiveReceipt` filtram só `status = 'ACTIVE'`, sem `kind`: as baixas novas `ADVANCE` e `NETTING` entram | V | `ACC/services/PayableService.ts:962-1010`; `ACC/services/ReceivableService.ts:404-430`; `ACC/repositories/PayableRepository.ts:431-433`; `ACC/repositories/ReceivableRepository.ts:229-237` |
 | M18 | Códigos `1.1.1.03+`, `1.1.2.05` e `4.9` estão livres no plano padrão, nos kits e nos documentos das 11 branches de BRIEF e PRE-ADR abertas (busca em 22/12). Testes de kit usam `4.8` e `4.9` como conta fictícia, sem efeito em produção | V | `ACC/fixtures/ChartOfAccountsFixture.ts:28-131`; `server/src/features/sectorKits/__tests__/` |
 
 **Correções ao PRE-ADR, lidas aqui.**
@@ -179,7 +184,8 @@ Exemplo: adianta R$ 400,00 por Pix; a nota chega de R$ 1.000,00; aplica e paga o
 | Resto pago | `2.1.2.01` 600,00 | banco 600,00 | `ap.payment` / pagamento |
 | Fornecedor devolve o saldo (caso à parte, adiantamento não aplicado) | banco 400,00 | `1.1.2.05` 400,00 | `ap.advance.refund` / id |
 
-- **Pagar o adiantamento:** confere fornecedor (`SUPPLIER`), conta, meio, conta de adiantamento e período; grava
+- **Pagar o adiantamento:** confere fornecedor (`SUPPLIER`), a retenção (abaixo), conta, meio, conta de adiantamento e
+  período; grava
   `PAYING` com `clientKey`; `postEntry`; `OPEN`. Queda: retomada `ap.advance`, igual à transferência.
 - **Aplicar:** mesmo fornecedor do título. Numa transação: CAS no adiantamento (`appliedCents += x` só se o saldo
   comporta), `claimForPayment` no título (o CAS de soma que já existe) e a linha de pagamento `kind = ADVANCE`,
@@ -191,8 +197,35 @@ Exemplo: adianta R$ 400,00 por Pix; a nota chega de R$ 1.000,00; aplica e paga o
   `REFUNDED`.
 - **Cancelar** (digitou errado): só sem aplicação e sem devolução. `CANCELLING`, `reverseEntry`, `CANCELLED`.
 - **Amarre:** Σ (valor − aplicado − devolvido) dos adiantamentos vivos = saldo da conta de adiantamento.
-- **Retenção (P-TS-1):** título cuja baixa geraria CSRF (M13) não recebe adiantamento aplicado na v1: 400
-  `advance_withholding_unsupported`. É contenção declarada, não regra de lei.
+
+**Retenção na fonte no adiantamento.** A retenção nasce no próprio adiantamento de serviço: a IN SRF 459/2004, art. 1º
+§ 7º II, manda reter "sobre qualquer forma de pagamento, inclusive os pagamentos antecipados", e o RIR/2018, arts. 714,
+716 e 718, alcança o que é pago ou creditado
+([dossiê](../../pesquisas-legais/retencao-adiantamento-compensacao/relatorio.md) §1 e §2). Pagar o adiantamento cheio e
+acertar na aplicação deixaria o imposto atrasado.
+
+- **O que a v1 faz: recusa na hora de adiantar.** O adiantamento declara do que se trata: `purpose = GOODS | SERVICE`.
+  Com `SERVICE`, o serviço chama o `planejar` que já existe (M19) para os dois eventos (`RECOGNITION` e `SETTLEMENT`), com
+  o valor e a data do adiantamento. Qualquer linha com valor maior que zero → 400 `advance_withholding_required`, com a
+  mensagem "Este fornecedor sofre retenção na fonte. Lance a conta a pagar com a nota e pague por ela." Nada é gravado.
+- **Por que pelo cálculo, e não só pelo perfil:** o cálculo já sabe quando não há retenção: quem paga é do Simples (não
+  retém CSRF, mas retém IRRF), beneficiário optante com declaração, valor na dispensa, e a regra de 2027. Olhar só as
+  marcas do perfil recusaria esses casos sem motivo. A recusa vale para qualquer tributo da linha (IRRF, CSLL, COFINS,
+  PIS, INSS e ISS); INSS e ISS não estão no dossiê e entram por cautela (leitura da sessão).
+- **Com `GOODS`** não há checagem: a Lei 10.833, art. 30, só lista serviços. A pessoa declara; a tela mostra o aviso
+  "adiantamento por mercadoria não retém imposto; para serviço, escolha serviço".
+- **Fornecedor sem perfil de retenção:** passa, como passa hoje o pagamento de um título dele. O cadastro do perfil é a
+  fonte única de "quem sofre retenção".
+- **Segunda trava, na aplicação:** título cuja baixa geraria CSRF (M13) não recebe adiantamento aplicado: 400
+  `advance_withholding_unsupported`. Fecha o caminho "declarou mercadoria e aplicou em nota de serviço".
+
+**Opção estrutural, não incluída: reter no próprio adiantamento.** Exemplo, pagador no Presumido, serviço de
+R$ 1.000,00 com CSRF de 4,65%: D `1.1.2.05` 1.000,00 / C banco 953,50 / C tributos a recolher 46,50, e nasce o título de
+imposto. Tamanho medido no código: `gravar` só grava retenção presa a um título a pagar (M19), então faltam (1) retenção
+e título de imposto com origem no adiantamento, com migração; (2) abater o que já foi retido quando a nota chega, no
+reconhecimento (IRRF) e na baixa (CSRF), para não reter duas vezes; (3) a EFD-Reinf do pagamento antecipado. São cerca de
+3 PRs em código fiscal, com revisor. Não cabe em um PR a mais; está na caixa como `L-20261222-165252-1bfd`. A recusa é
+contenção declarada até lá.
 
 **Contas `1.1.2.05` e `4.9`.** Não entram no plano padrão (evita o choque do E25 do PRE-ADR e a exigência de código
 referencial). Cada uma é um campo de `AccountingScopeSettings`. Na primeira vez que faz falta: se o campo está vazio e
@@ -215,7 +248,9 @@ Exemplo: o salão deve R$ 500,00 ao parceiro (título vencido) e o parceiro deve
 **Ordem e queda.** O PRE-ADR da venda tinha `ACTIVE | CANCELLED`. Este BRIEF acrescenta `PENDING` e `CANCELLING`.
 
 1. Confere antes: vínculo vivo; cada título do par certo, vencido (`dueDate` < hoje da unidade), aberto ou parcial; título
-   de imposto retido fora; título cuja baixa geraria CSRF fora (P-TS-1); período da data.
+   de imposto retido fora; título a pagar cuja baixa geraria CSRF fora (400 `netting_withholding_unsupported`: a leitura
+   mais segura da IN SRF 459/2004, art. 1º § 7º II, "qualquer forma de pagamento", alcança a compensação; P-TS-1);
+   período da data.
 2. Numa transação: cria a compensação `PENDING` com `clientKey` e valor; faz o CAS de soma em cada título (mais antigo
    primeiro; o último pode ficar parcial); cria as baixas `kind = NETTING`, `method = 'NONE'`, com `nettingId`. Qualquer
    CAS perdido desfaz a transação inteira: 409, nada gravado.
@@ -228,7 +263,8 @@ repete 3 e 4. **Cancelar:** `CANCELLING`, `reverseEntry`, cancela as baixas e de
 `CANCELLED`.
 
 `cancelPayment` e `cancelReceipt` recusam baixa `NETTING` (molde M11): desfaz-se pela compensação. Cancelar um título com
-baixa `ADVANCE` ou `NETTING` viva: 409 `title_has_treasury_settlement`.
+baixa `ADVANCE` ou `NETTING` viva já é recusado pelo código de hoje, sem mudança: a checagem de baixa ativa não filtra
+`kind` (M20). Fica só o teste que prende isso.
 
 ### 2.7 Permissão e rotas
 
@@ -325,7 +361,9 @@ Cada item vira um commit com o id no título.
 
 **PR-6 — adiantamento a fornecedor (servidor)**
 
-- **TS-6.1** Resolver ou criar a conta de adiantamento; `SupplierAdvanceService.create`.
+- **TS-6.1** Resolver ou criar a conta de adiantamento; `SupplierAdvanceService.create`, com `purpose` e a recusa
+  `advance_withholding_required` pelo `planejar` (§2.5), **antes** de gravar a intenção. O serviço recebe o
+  `WithholdingService` por injeção, como o `PayableService`; sem ele configurado, `SERVICE` é recusado (falha fechada).
 - **TS-6.2** `apply`, com os dois CAS na mesma transação e a recusa por CSRF; o resolvedor passa a responder `ADVANCE`.
 - **TS-6.3** `cancelPayment` de baixa `ADVANCE` devolve o `appliedCents` na transação que conclui.
 - **TS-6.4** `refund` e `cancel`.
@@ -340,7 +378,8 @@ Cada item vira um commit com o id no título.
   criar; desfazer (só sem compensação `PENDING` ou `ACTIVE`).
 - **TS-7.2** `NettingService.create` na ordem da §2.6.
 - **TS-7.3** `reconcilePayables` e `reconcileReceivables` pulam baixa `NETTING`; `cancelPayment` e `cancelReceipt` a
-  recusam; cancelar título com baixa `ADVANCE` ou `NETTING` viva dá 409.
+  recusam. Teste, sem código novo: `cancelPayable` e `cancelReceivable` recusam título com baixa `ADVANCE` ou `NETTING`
+  viva (M20).
 - **TS-7.4** `cancel` e as retomadas `netting` e `netting.cancel`.
 - **TS-7.5** Rotas, eventos `counterparty_link.created`, `.removed`, `netting.posted` e `.cancelled`.
 
@@ -348,7 +387,8 @@ Cada item vira um commit com o id no título.
 
 - **TS-8.1** Parte Caixa: abrir, sangria, suprimento, prévia e fechar, com o aviso de vendas sem lançamento e o estado
   "fechamento em andamento" (`CLOSING`) com "tentar de novo".
-- **TS-8.2** Parte Adiantamentos: pagar, lista com saldo e amarre, aplicar, devolver, cancelar. No modal de pagar título,
+- **TS-8.2** Parte Adiantamentos: pagar (com a escolha obrigatória "mercadoria ou serviço" e a mensagem da recusa por
+  retenção, com atalho para lançar a conta a pagar), lista com saldo e amarre, aplicar, devolver, cancelar. No modal de pagar título,
   aviso "há adiantamento aberto deste fornecedor" com atalho para aplicar. Nunca aplica sozinho.
 - **TS-8.3** Parte Compensação: sugestões de vínculo, vínculos, montar compensação com os títulos vencidos dos dois
   lados e o valor que será compensado, lista e cancelar.
@@ -388,7 +428,8 @@ OpenCashSessionDto  = z.object({ unitId, cashAccountId: z.string(), countedCents
 CloseCashSessionDto = z.object({ unitId, countedCents: z.number().int().min(0).max(MAX_CENTS), notes }).strict();
 ClosingPreview = { expectedCents: string, pendingSalePostings: number, differenceLimitCents: string | null };
 
-CreateSupplierAdvanceDto = z.object({ unitId, counterpartyId: z.string(), amountCents: cents, paidAt: day,
+CreateSupplierAdvanceDto = z.object({ unitId, counterpartyId: z.string(), purpose: z.enum(['GOODS', 'SERVICE']), // obrigatório, sem padrão
+  amountCents: cents, paidAt: day,
   method: z.enum(['Cash', 'Pix', 'TED', 'Boleto']), bankAccountId: z.string().optional(), clientKey }).strict();
 ApplySupplierAdvanceDto  = z.object({ unitId, payableId: z.string(), amountCents: cents, date: day }).strict();
 RefundSupplierAdvanceDto = z.object({ unitId, date: day, method, bankAccountId: z.string().optional() }).strict();
@@ -410,7 +451,7 @@ CashSession      { cashAccountId; status /* OPEN|CLOSING|CLOSED */; openSlot? /*
                    openedById; openedAt; openingCountedCents; openingExpectedCents; openingDiffEntryId?;
                    closedById?; closedAt?; closingCountedCents?; closingExpectedCents?; closingDiffEntryId?; notes?;
                    @@unique([userId, unitId, cashAccountId, openSlot]) }
-SupplierAdvance  { counterpartyId; amountCents; appliedCents @default(0); refundedCents @default(0); paidAt; method;
+SupplierAdvance  { counterpartyId; purpose /* GOODS|SERVICE */; amountCents; appliedCents @default(0); refundedCents @default(0); paidAt; method;
                    bankAccountId?; clientKey; entryId?; refundEntryId?; cancelReversalDate?; cancelReason?;
                    status /* PAYING|OPEN|PARTIALLY_APPLIED|APPLIED|REFUNDING|REFUNDED|CANCELLING|CANCELLED */;
                    @@unique([userId, unitId, clientKey]) }
@@ -444,6 +485,8 @@ Netting          { linkId; date; amountCents; clientKey; entryId?; cancelReversa
 6. Compensação com falha injetada depois do passo 2, seguida de `reconcilePayables`: nenhum `ap.payment` nasce.
 7. Balancete por unidade antes e depois da rotina de preenchimento: igual, conta a conta.
 8. `tenantMemberGate.inventory.test.ts`: a família `treasury` tem entrada.
+9. Adiantamento de serviço a fornecedor com perfil `csrf`, pagador no Presumido: tem de dar 400. Se alguém tirar a
+   checagem, o adiantamento sai cheio, sem retenção, e o teste falha.
 
 ## Critérios de aceite (DoR)
 
@@ -520,6 +563,22 @@ Adiantamento e compensação:
 28. **Dado** uma baixa `NETTING`, **quando** se chama `cancelPayment`, **então** 400; **quando** se cancela a
     compensação, **então** os dois títulos voltam ao saldo de antes — *Verificação:* `*.integration.test.ts`
 
+Retenção na fonte:
+
+30. **Dado** um fornecedor com perfil de retenção vigente com `csrf`, e a empresa no Lucro Presumido, **quando** se pede
+    um adiantamento `SERVICE` de R$ 1.000,00, **então** 400 `advance_withholding_required`, nenhuma linha de adiantamento
+    existe, nenhum lançamento `ap.advance` existe e o saldo do banco não muda — *Verificação:* `*.integration.test.ts`
+31. **Dado** o mesmo fornecedor, com perfil só de `irrf`, e a empresa no Simples, **quando** se pede o adiantamento
+    `SERVICE`, **então** 400 `advance_withholding_required`; **dado** o perfil só de `csrf` e a empresa no Simples,
+    **então** o adiantamento é aceito (o Simples não retém CSRF) — *Verificação:* `*.integration.test.ts`
+32. **Dado** o fornecedor do critério 30, **quando** se pede um adiantamento `GOODS`, **então** é aceito; **quando** se
+    tenta aplicá-lo a um título de serviço cuja baixa geraria CSRF, **então** 400 `advance_withholding_unsupported` e o
+    título segue com o mesmo saldo — *Verificação:* `*.integration.test.ts`
+33. **Dado** um título a pagar vencido cuja baixa geraria CSRF, **quando** entra numa compensação, **então** 400
+    `netting_withholding_unsupported` e nada muda — *Verificação:* `*.integration.test.ts`
+34. **Dado** um título com baixa `ADVANCE` ou `NETTING` viva, **quando** se cancela o título, **então** a recusa de hoje
+    ("Desfaça o pagamento…") vale e nada muda — *Verificação:* `*.integration.test.ts`
+
 Permissão e tela:
 
 29. **Dado** um funcionário com sessão válida, **quando** chama qualquer rota de `/api/treasury` antes do PR-9, **então**
@@ -545,6 +604,7 @@ Permissão e tela:
 - Cartão, adquirente e baixa de `1.1.2.02` (`CONC-ADQUIRENTE`). Repasse ao parceiro (`REPASSE-PARCEIRO`).
 - Alçada de pagamento, inclusive sobre o adiantamento (`ALCADA-PAGAMENTO`).
 - Transferência entre unidades (400 `transfer_cross_unit_unsupported`); conta de valor em trânsito; moeda estrangeira.
+- Reter imposto no próprio adiantamento de serviço (`L-20261222-165252-1bfd`); a v1 recusa esse adiantamento.
 - Devolução parcial de adiantamento; aplicar adiantamento sozinho; compensação automática; compensação de título a vencer.
 - Descontar falta de caixa do salário; validação de dados bancários; boleto e CNAB (`F5`); extrato automático.
 - Remover as colunas `glAccountId` antigas. Mudar `PostingService`, `DynamicTableService` ou a tela de venda.
@@ -563,8 +623,8 @@ Comando de integração: `npx jest <caminho> --selectProjects integration --runI
 | **PR-3** | TS-3.1 a 3.5 | critérios 11 a 14 | um lançamento por transferência; nada gravado quando o período recusa; Σ das contas não muda com a transferência | fecha o servidor de T1 a T3 |
 | **PR-4** | TS-4.1 a 4.4 | `npx vitest run my-app/features/accounting`; build; checklist de tela | paridade pt/en; `AccountsPayablePanel` sem regressão nos testes que existem | fecha a 1ª entrega visível |
 | **PR-5** | TS-5.1 a 5.6 | critérios 15 a 20 | venda em dinheiro não lê sessão; uma sessão aberta por caixa; uma diferença por abertura e por fechamento | fecha antes do adiantamento |
-| **PR-6** | TS-6.1 a 6.6 | critérios 21 a 24; resultado da varredura do TS-6.6 colado | Σ adiantamentos vivos = saldo da conta; `appliedCents + refundedCents ≤ amountCents`; Σ a pagar aberto = saldo `2.1.2.01` | sessão própria |
-| **PR-7** | TS-7.1 a 7.5 | critérios 25 a 28 | um lançamento por compensação; nenhum `ap.payment` ou `ar.receipt` para baixa `NETTING`; Σ a receber aberto = saldo `1.1.2.03` | fecha o servidor |
+| **PR-6** | TS-6.1 a 6.6 | critérios 21 a 24 e 30 a 32; resultado da varredura do TS-6.6 colado | Σ adiantamentos vivos = saldo da conta; `appliedCents + refundedCents ≤ amountCents`; Σ a pagar aberto = saldo `2.1.2.01`; nenhum adiantamento `SERVICE` existe para fornecedor com retenção calculada maior que zero | sessão própria |
+| **PR-7** | TS-7.1 a 7.5 | critérios 25 a 28, 33 e 34 | um lançamento por compensação; nenhum `ap.payment` ou `ar.receipt` para baixa `NETTING`; Σ a receber aberto = saldo `1.1.2.03` | fecha o servidor |
 | **PR-8** | TS-8.1 a 8.4 | `vitest`; build; checklist de tela | a tela nunca aplica adiantamento nem compensa sem clique | fecha o nó, salvo o PR-9 |
 | **PR-9** | TS-9.1 e 9.2 | funcionário com `finance.cashier` abre e fecha caixa e leva 403 no cadastro de conta | dono segue passando; família nova continua fechada por padrão | curto; só depois do `UT-3` |
 
@@ -600,16 +660,20 @@ obrigatório (dinheiro e acesso). PR-4 e PR-8 mexem em tela de dinheiro: revisor
 
 ## 8. Forks
 
-**Nenhum fork novo.** Os que valem estão ratificados (§0). As decisões de rotina estão na §11. O que depende de lei e
-não foi lido está na §9, com o comportamento de contenção.
+**Nenhum fork novo.** Os que valem estão ratificados (§0). As decisões de rotina estão na §11. A retenção no
+adiantamento foi respondida pela lei (§2.5); a da compensação está na §9, com a leitura mais segura adotada.
 
 ## 9. Pendente de validação externa
 
-- **P-TS-1 (ao contador; a sessão não pesquisou a norma).** "Quando o salão adianta a um fornecedor sujeito a retenção
-  (CSRF), ou compensa um título dele, a retenção nasce no adiantamento e na compensação, como num pagamento?" Até a
-  resposta: o sistema recusa aplicar adiantamento e compensar título cuja baixa geraria CSRF (400 nomeado), e o
-  adiantamento em si é pago sem retenção. **O que muda:** se a resposta for "sim", um item novo calcula a retenção nos
-  dois pontos; nenhuma entidade muda.
+- **Adiantamento: respondido pela lei, não vai ao contador.** A retenção nasce no adiantamento de serviço (IN SRF
+  459/2004, art. 1º § 7º II; RIR/2018, arts. 714, 716 e 718;
+  [dossiê](../../pesquisas-legais/retencao-adiantamento-compensacao/relatorio.md)). A v1 recusa (§2.5).
+- **P-TS-1 (ao contador; única pergunta).** "Na compensação de um título a pagar de serviço sujeito a CSRF com um título
+  a receber da mesma empresa, você retém a CSRF sobre o valor compensado, com base no art. 1º § 7º II da IN SRF
+  459/2004?" (dossiê §4). **Leitura mais segura, adotada:** sim, "qualquer forma de pagamento" alcança a compensação
+  (grau inferido: a norma não usa a palavra). Até a resposta, o sistema recusa compensar esse título. **O que muda:**
+  "sim" → a compensação desse título espera a feature de retenção; "não" → a recusa sai. O dossiê não procurou Solução de
+  Consulta sobre o ponto, nem leu INSS e ISS retidos em adiantamento.
 - **P-TS-2.** Código referencial (SPED) de "Adiantamentos a Fornecedores" e de "Diferenças de Caixa". Não verifiquei se
   conta sem código referencial barra a geração da ECD; se barrar, o contador mapeia na tela que já existe.
 - **P-VR-3** (herdado): se a compensação conta como recebimento no Simples pelo regime de caixa. Segundo o PRE-ADR da
@@ -619,7 +683,6 @@ não foi lido está na §9, com o comportamento de contenção.
 
 - Como o saque do provedor ao banco é lançado hoje (TS-3.5).
 - Se algum relatório soma baixa como dinheiro sem filtrar `kind` (TS-6.6).
-- Como `cancelPayable` e `cancelReceivable` tratam título com baixa ativa hoje; o TS-7.3 põe a recusa antes da intenção.
 - O formato final de `UT-3` (como a policy lê a capacidade): por isso o PR-9 espera.
 
 ## 11. Escolhas tomadas (rotina; leitura da sessão, não fala do dono)
@@ -636,10 +699,15 @@ não foi lido está na §9, com o comportamento de contenção.
 10. Configuração nova (contas e limite) reusa a rota e o DTO de `AccountingScopeSettings`, sem rota própria.
 11. O aviso do fechamento conta pendências de venda da unidade, sem separar o meio.
 12. Compensação limitada a 50 títulos por lado, um lançamento só.
+13. Adiantamento por serviço com retenção: recusa decidida pelo cálculo que já existe (`planejar`), não pelas marcas do
+    perfil; vale para qualquer tributo com valor, INSS e ISS por cautela. `purpose` é obrigatório, sem padrão.
 
 ## 12. Achados fora de escopo
 
-Nenhum novo. Os do PRE-ADR já estão na caixa (`L-20261222-151253-3f70`, `L-20261222-151254-b8ca`).
+- `L-20261222-165252-1bfd` (feature, fiscal): reter IRRF e CSRF no próprio adiantamento a fornecedor por serviço. Cerca
+  de 3 PRs (§2.5, "Opção estrutural").
+
+Os do PRE-ADR já estão na caixa (`L-20261222-151253-3f70`, `L-20261222-151254-b8ca`).
 
 ## 13. Dependências de merge
 

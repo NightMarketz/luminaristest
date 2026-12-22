@@ -1,0 +1,146 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 10.833 de 29/12/2003",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2003/lei-10833-2003-12-29.md",
+      "url_final": "https://github.com/ctresb/leis/blob/17688c9637f6a90b7faace6d797aedfa3f6b2ff0/federal/leis-ordinarias/2003/lei-10833-2003-12-29.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2003-12-29;10833",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "17688c9637f6a90b7faace6d797aedfa3f6b2ff0",
+      "alertas": [],
+      "baixado_em": "2026-12-22T13:51:21-03:00",
+      "sha256": "fa0d994627d9e1476d625a9f0b588e596181735b922bdcdf9c1c0336fd06b9fc",
+      "arquivo": "docs/D01_lei-10833-2003-12-29.md",
+      "texto": "docs/D01_lei-10833-2003-12-29.txt",
+      "bytes": 176687,
+      "sha256_texto": "1586972bc1932da6422885dc583607b026e0c531b826a781f603c37e57ea5946",
+      "captura": {
+        "anterior": {
+          "slug": "salao-depreciacao-equipamentos",
+          "id": "D03",
+          "baixado_em": "2026-11-21T11:46:15-03:00",
+          "sha256_texto": "1586972bc1932da6422885dc583607b026e0c531b826a781f603c37e57ea5946"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Decreto nº 9.580 de 22/11/2018",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos/2018/dec-9580-2018-11-22.md",
+      "url_final": "complemento local: C:\\Users\\smurf\\.claude\\tools\\pesquisa-legal\\acervo-complemento\\federal\\decretos\\2018\\dec-9580-2018-11-22.md",
+      "orgao": "Complemento local do acervo (fonte oficial direta)",
+      "acervo": true,
+      "fonte_oficial": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm",
+      "versao_texto": "texto do Planalto com o Regulamento (anexo) completo; consolida a legislação até 31/12/2016 (art. 3º do decreto)",
+      "acervo_baixado_em": "2026-12-15",
+      "commit": "",
+      "alertas": [
+        "CORREÇÃO CONHECIDA: CORPO VAZIO NO ACERVO (conferido em 15/12/2026): o arquivo do acervo traz só os 5 artigos do decreto, sem o Regulamento anexo. O complemento local tem o texto completo do Planalto (arts. 1 a 1.050 do Regulamento). Atenção: o RIR consolida a legislação só até 31/12/2016 (art. 3º do decreto); mudança por lei posterior (por exemplo, a reforma do IRPF) altera a base legal e pode não estar no texto do regulamento: conferir a lei antes de citar o artigo do RIR.",
+        "TEXTO MUDOU desde 2026-11-21. Dossiês que citaram a versão anterior: triagem-2026-10-21-contador-pacote-f1 D01, presumido-teto-78mi D02, fila-2026-10-27-bloco3-eficiencia D15, triagem-contador-2026-10-30 D07, brief-pes4-f2 D09, insumos-salao-sp D25, insumo-lucro-real-custo D01, salao-difal-insumo-lucro-real D01, salao-depreciacao-equipamentos D01, salao-lucro-real-adicoes-exclusoes D01. Conferir se a conclusão deles ainda vale"
+      ],
+      "baixado_em": "2026-12-22T13:51:22-03:00",
+      "sha256": "d96064d0d7ca910aac99be4eed7bc4555acee756eb88a990cc2cb70c4b84f865",
+      "arquivo": "docs/D02_dec-9580-2018-11-22.md",
+      "texto": "docs/D02_dec-9580-2018-11-22.txt",
+      "bytes": 1229681,
+      "sha256_texto": "ae77a2cfabdfbc355f8f9dfffe9f9681b33d96d46f9a11adf916fbcb4fdddba9",
+      "captura": {
+        "anterior": {
+          "slug": "salao-lucro-real-adicoes-exclusoes",
+          "id": "D01",
+          "baixado_em": "2026-11-21T11:49:33-03:00",
+          "sha256_texto": "5934a1d17e8377ff29a590ebde2063d3c373344bb35cbf32cfe4ba5ea2d9a769"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "triagem-2026-10-21-contador-pacote-f1",
+            "id": "D01"
+          },
+          {
+            "slug": "presumido-teto-78mi",
+            "id": "D02"
+          },
+          {
+            "slug": "fila-2026-10-27-bloco3-eficiencia",
+            "id": "D15"
+          },
+          {
+            "slug": "triagem-contador-2026-10-30",
+            "id": "D07"
+          },
+          {
+            "slug": "brief-pes4-f2",
+            "id": "D09"
+          },
+          {
+            "slug": "insumos-salao-sp",
+            "id": "D25"
+          },
+          {
+            "slug": "insumo-lucro-real-custo",
+            "id": "D01"
+          },
+          {
+            "slug": "salao-difal-insumo-lucro-real",
+            "id": "D01"
+          },
+          {
+            "slug": "salao-depreciacao-equipamentos",
+            "id": "D01"
+          },
+          {
+            "slug": "salao-lucro-real-adicoes-exclusoes",
+            "id": "D01"
+          }
+        ],
+        "diferencas": [
+          "-**O PRESIDENTE DA REPÚBLICA**, no uso da atribuição que lhe confere o art. 84, **caput**, inciso IV, da Constituição, e tendo em vista o disposto nas leis do Imposto sobre a Renda e Proventos de Qualquer Natureza,",
+          "+O PRESIDENTE DA REPÚBLICA , no uso da atribuição que lhe confere o art. 84, caput , inciso IV, da Constituição, e tendo em vista o disposto nas leis do Imposto sobre a Renda e Proventos de Qualquer Natureza,",
+          "-**Art. 1º** Fica aprovado o Regulamento do Imposto sobre a Renda e Proventos de Qualquer Natureza, anexo a este Decreto."
+        ]
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Instrução Normativa SRF nº 459, de 18 de outubro de 2004",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=15365",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/15365/visao/multivigente",
+      "id_normativo": "rfb:15365",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T13:51:22-03:00",
+      "sha256": "507d6e1460d5b06b5b60e19cb4f6bbfae0aac79259b30f502b7dec63b27bd7a3",
+      "arquivo": "docs/D03_rfb-15365-multivigente.json",
+      "texto": "docs/D03_rfb-15365-multivigente.txt",
+      "bytes": 54328,
+      "sha256_texto": "0b2467ddacefdbd997ce9d294a9607afa115b33358c9f2e739ed0dd09c56bd79",
+      "anexos": [
+        {
+          "nome": "Anexo I.doc (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/anexo/19669"
+        },
+        {
+          "nome": "Anexo I.doc",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/anexo/19672"
+        }
+      ],
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "alertas": [
+        "2 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    }
+  ],
+  "buscas": [],
+  "slug": "retencao-adiantamento-compensacao",
+  "pergunta": "Retencao na fonte de CSRF (Lei 10.833 art. 30) e de IRRF (RIR arts. 714, 716 e 718) em adiantamento a fornecedor e em compensacao de titulo: quando nasce",
+  "criado": "2026-12-22T13:51:19-03:00"
+}
