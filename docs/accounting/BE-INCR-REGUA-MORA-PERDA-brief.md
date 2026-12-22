@@ -226,7 +226,8 @@ percentual com teto (CDC), não tarifa fixa. `RESPONDIDO — D-2026-12-03-ODOO, 
 - **RM-10.** Cancelar o recibo: o estorno já desfaz o lançamento inteiro. O item prova que multa e juros saem junto
   e que a multa volta a ser devida no recibo seguinte. Nada novo no serviço além do teste e da trilha.
 - **RM-11.** Rota `GET /api/receivables/:id/mora-quote?unitId=&receivedAt=&cashCents=`; trilha
-  `receivable.mora_charged` e `receivable.mora_waived` na allowlist do `auditCanonical.ts`; `docs.paths.ts`.
+  `receivable.mora_charged` e `receivable.mora_waived` na allowlist do `auditCanonical.ts`, já com os dois do RM-27
+  (evento fora da lista lança erro, `:503-506`); `docs.paths.ts`.
 - **RM-12.** `accounting/public/collection.ts` ganha `listMoraReceived(scope, de, até)`: recibos ativos com multa ou
   juros, por dia de recebimento. É o que o item 8 do `BE-INCR-SIMPLES-CGSN-196` precisa ler (H14). Só leitura.
 
