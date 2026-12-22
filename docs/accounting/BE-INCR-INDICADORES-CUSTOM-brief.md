@@ -755,11 +755,12 @@ Nenhuma regra de lei entra aqui. Os indicadores são gerenciais; nenhum é BP, D
 - **Caso adversarial do ticket:** loja A de uma conta de duas lojas, com uma devolução e um pacote vendido. Contando
   a tabela de vendas daria R$ 100,00 (pacote no divisor); com o defeito antigo, R$ 200,00; sem unidade, R$ 50,00. Os
   critérios 33 e 40 exigem R$ 150,00.
-- **Não verificado (ticket):** o `sourceType` do lançamento de estorno (o critério 41 prova que não é `sale.*`); que
-  o serviço pago com saldo de pacote gera `sale.finalized` com receita (`inferido`); o valor do `sale.finalized` de
-  uma venda com pacote e serviço juntos; como a devolução por item (BRIEF próprio) vai gravar o `sourceId`: ela
-  precisa manter o id da venda para a regra "zera a venda" funcionar; se já existe método que conta as unidades
-  ativas da conta.
+- **Conferido depois (ticket):** o estorno nasce com `sourceType = 'reversal'` (`PostingService.ts:699, 734`); o
+  serviço pago com saldo de pacote é uma venda finalizada, com `sale.finalized` próprio (`SaleSettlementBridge.ts:91-96`).
+- **Não verificado (ticket):** se já existe método que conta as unidades ativas da conta.
+- **Combinado com a devolução por item** (`BE-INCR-DEVOLUCAO-POR-ITEM`): a chave única aceita um `sale.returned` por
+  `sourceId`, então devolver em várias vezes pode exigir outro `sourceId`. Quem entrar depois liga a devolução à venda
+  por essa chave nova; a regra "zera a venda" não muda.
 - **Não verificado:** o que o motor faz com o dado ao renomear um campo (E12 só prova que a identidade é o nome);
   contagem exata de arquivos e linhas por PR (estimativa); o conteúdo da allowlist do
   `auditCanonical.ts` (arquivo localizado, não aberto); o `.dependency-cruiser.cjs` (regra para `features/reports`).
