@@ -44,6 +44,9 @@ advogado. Essas seguem com o comportamento seguro que o BRIEF descreve até a re
 | Devolução por item | Cada devolução tem lançamento próprio, com o id dela; serviço de parceiro com cota já lançada só volta com a venda inteira até existir a cota por devolução |
 | Fechamento assistido | O contador ativo também fecha mês sem pendência, não só com; antes ele só reabria |
 | Recuperar senha | O link e o pedido de liberação guardam a marca da conta (HMAC da senha gravada e do e-mail) e morrem quando ela muda, por qualquer caminho. "Todo dono" inclui contas de papel ADMIN que não são funcionário. A página do telefone depois do login não tem "agora não". O comando da equipe só entra depois da faixa que deixa o titular ver e cancelar. |
+| Orçamento | F-OR-1 (a): a revisão no meio do ano pode mudar meses passados; a tela lista os meses alterados antes de aprovar e o evento guarda a lista |
+| Fechamento: conciliação de contas | F-FA-15 (a): com contador responsável, só ele marca a conta como conferida; sem contador, o dono |
+| Gorjeta | F-GJ-1 (a): venda devolvida inteira retém a gorjeta e o operador decide, com "devolver" já marcado. F-GJ-2 (a): crédito do cliente não paga gorjeta. F-GJ-3 (a): gorjeta do parceiro não abate cota negativa. F-GJ-4 (a): qualquer profissional do cadastro pode receber |
 | Venda parcelada | Venda a prazo é recusada em ano de perfil `CAIXA` (só 2026, e o go-live é em 2027) |
 
 As escolhas que nascerem nos BRIEFs ainda em escrita entram nesta tabela, no mesmo PR.
