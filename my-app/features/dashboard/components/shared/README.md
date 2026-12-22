@@ -19,7 +19,7 @@ and the higher-level category-views.
 
 - **No HTTP inside components** — all data fetching is done in category-view
   data hooks (`useXData`). Components receive typed records + schemas as props.
-- **`useTableRelationLookups` is the only FK resolver** — never instantiate
+- **`useTableRelationLookups` is the only FK resolver** (in `features/dashboard/shared/hooks/useTableRelationLookups.ts`) — never instantiate
   custom `useEffect` + `fetch` combos for relations inside components.
 - **`isTableSchema()` type guard** — always use this before accessing
   `schema.fields` when the source is `unknown` or a loosely typed API response.

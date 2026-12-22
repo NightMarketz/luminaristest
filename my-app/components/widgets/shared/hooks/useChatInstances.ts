@@ -247,14 +247,3 @@ export function useChatInstances({
         confirmRename,
     };
 }
-
-// Helper to get last chat instance from cookie
-export async function getLastChatInstanceId(): Promise<string | null> {
-    try {
-        const { getCookie } = await import('cookies-next');
-        const value = getCookie(LAST_CHAT_COOKIE_KEY);
-        return typeof value === 'string' ? value : null;
-    } catch {
-        return null;
-    }
-}

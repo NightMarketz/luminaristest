@@ -54,10 +54,6 @@ export interface ItemAction {
 }
 
 // Tipos para Drag and Drop
-export const ItemTypes = {
-  WIDGET: 'widget',
-} as const;
-
 export interface DraggableItem {
   type: string;
   // Adicione outras propriedades necessárias

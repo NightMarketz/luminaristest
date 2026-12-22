@@ -63,6 +63,8 @@ export const appointmentsModule = {
         endField: 'endAt',
         scopeFields: ['responsibleEmployeeId'],
         skipWhenScopeEmpty: true,
+        // Mesmo critério dos horários livres: só o agendamento ativo ocupa o período.
+        onlyWhen: { field: 'status', in: ['Scheduled'] },
         errorMessage: 'Conflito de agenda: já existe outro compromisso nesse período.',
       },
       {
@@ -70,6 +72,8 @@ export const appointmentsModule = {
         endField: 'endAt',
         scopeFields: ['resourceId'],
         skipWhenScopeEmpty: true,
+        // Mesmo critério dos horários livres: só o agendamento ativo ocupa o período.
+        onlyWhen: { field: 'status', in: ['Scheduled'] },
         errorMessage: 'Conflito de agenda: o recurso já está reservado nesse período.',
       },
     ],
