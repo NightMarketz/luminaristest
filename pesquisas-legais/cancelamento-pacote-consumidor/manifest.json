@@ -1,0 +1,118 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 8.078 de 11/09/1990",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "url_final": "https://github.com/ctresb/leis/blob/b7ec7b79cc380cc70b633c8b6c303c25c5b1825c/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "b7ec7b79cc380cc70b633c8b6c303c25c5b1825c",
+      "alertas": [],
+      "baixado_em": "2026-12-22T11:43:10-03:00",
+      "sha256": "fc47a9f4f9647c0bc86ab9399165653c70c0042d5b749b0558c6691a002b7d69",
+      "arquivo": "docs/D01_lei-8078-1990-09-11.md",
+      "texto": "docs/D01_lei-8078-1990-09-11.txt",
+      "bytes": 87892,
+      "sha256_texto": "c6273761bb288a786c0dad69c73ea365fbd354e4bb5811996b801ca65f06309c",
+      "captura": {
+        "anterior": {
+          "slug": "venda-recebivel",
+          "id": "D01",
+          "baixado_em": "2026-10-22T22:14:16-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 10.406 de 10/01/2002",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "url_final": "https://github.com/ctresb/leis/blob/40fe0ecf521a6ae5e22077bcc927c90a9477d3a5/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-01-10;10406",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "40fe0ecf521a6ae5e22077bcc927c90a9477d3a5",
+      "alertas": [],
+      "baixado_em": "2026-12-22T11:43:13-03:00",
+      "sha256": "be0cd7d8a1eaacb21cb64f07086929db91f43ad3149b3c721cd33873d328c32c",
+      "arquivo": "docs/D02_lei-10406-2002-01-10.md",
+      "texto": "docs/D02_lei-10406-2002-01-10.txt",
+      "bytes": 678720,
+      "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47",
+      "captura": {
+        "anterior": {
+          "slug": "ecd-presumido-real-in2003",
+          "id": "D03",
+          "baixado_em": "2026-11-24T01:33:46-03:00",
+          "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Súmula nº 543 do STJ",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/jurisprudencia/stj/sumulas/sumula-543.md",
+      "url_final": "https://github.com/ctresb/leis/blob/d6c0159be76282be2cdb1dc03c91346ae6dc9b51/jurisprudencia/stj/sumulas/sumula-543.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://www.stj.jus.br/docs_internet/SumulasSTJ.pdf",
+      "versao_texto": "caderno consolidado do tribunal",
+      "acervo_baixado_em": "2026-10-15",
+      "commit": "d6c0159be76282be2cdb1dc03c91346ae6dc9b51",
+      "alertas": [
+        "versao_texto = 'caderno consolidado do tribunal' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T11:43:14-03:00",
+      "sha256": "80f8c658acab80834f34175984173dd704290b548a52bc2ded9bc68adee8af6d",
+      "arquivo": "docs/D03_sumula-543.md",
+      "texto": "docs/D03_sumula-543.txt",
+      "bytes": 9013,
+      "sha256_texto": "b1e4d1bbab50e3c8cc704cb8f6d01fbfd1d46360db49b5559cc376d7c88a5121",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Decreto nº 7.962 de 15/03/2013",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos/2013/dec-7962-2013-03-15.md",
+      "url_final": "https://github.com/ctresb/leis/blob/39239e708b021186cea3d407a5fc7984f2c725f5/federal/decretos/2013/dec-7962-2013-03-15.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto:2013-03-15;7962",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-10-16",
+      "commit": "39239e708b021186cea3d407a5fc7984f2c725f5",
+      "alertas": [
+        "versao_texto = 'original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T11:44:01-03:00",
+      "sha256": "29024d783fd7a78a19ba4f51814649543cfa91bdeb3b2bcf3687579f5d3472d8",
+      "arquivo": "docs/D04_dec-7962-2013-03-15.md",
+      "texto": "docs/D04_dec-7962-2013-03-15.txt",
+      "bytes": 5937,
+      "sha256_texto": "e0e97e847bc909d8504afcfa400443290efd5bcc1e18c93e2628d012d83a25a2",
+      "captura": {
+        "anterior": {
+          "slug": "politica-privacidade-landing",
+          "id": "D05",
+          "baixado_em": "2026-11-26T14:36:06-03:00",
+          "sha256_texto": "e0e97e847bc909d8504afcfa400443290efd5bcc1e18c93e2628d012d83a25a2"
+        },
+        "tipo": "IGUAL"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "cancelamento-pacote-consumidor",
+  "pergunta": "Consumidor cancela pacote pré-pago de serviços (salão) ainda não pago ou pago, usado em parte: o que o fornecedor pode cobrar pelo que foi usado, pode recusar o cancelamento até receber, e há direito de arrependimento?",
+  "criado": "2026-12-22T11:43:08-03:00"
+}
