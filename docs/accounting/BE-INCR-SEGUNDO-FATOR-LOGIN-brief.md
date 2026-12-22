@@ -3,9 +3,9 @@
 > **Verdade:** hoje a senha sozinha abre a conta. Não existe segundo fator no código: a busca por
 > `totp|otplib|two.?factor|second.?factor|mfa` em `server/src` e `my-app` só acha nomes fiscais (`reinfLote`, `danfeHtml`),
 > nenhum de login (verificado na `origin/main` `d0d83da9c`).
-> **Risco:** segundo fator mal fechado tranca a pessoa fora da própria conta ou dá falsa segurança. Falta uma resposta
-> sua: como a equipe confere a identidade de quem perdeu tudo (F-2F-5). Sem ela, o comando de liberação não roda em
-> produção. O tema ainda não tem nó no plano.
+> **Risco:** segundo fator mal fechado tranca a pessoa fora da própria conta ou dá falsa segurança. Quem perde o
+> aparelho e a frase espera 24 horas pela liberação da equipe; o aviso dessa espera ainda sai à mão, porque o sistema
+> não envia e-mail nem WhatsApp. O tema ainda não tem nó no plano.
 
 ```
 RESUMO PARA O DONO
@@ -16,27 +16,29 @@ POR QUÊ:        1) senha vazada hoje dá acesso à contabilidade, à folha e ao
                 3) não depende de e-mail nem de WhatsApp, que ainda não temos;
                 4) Odoo e ERPNext têm segundo fator; hoje nós não.
 VALE PARA:      ligar e desligar no perfil, passo extra no login, frase de recuperação de 12 palavras, bloqueio por
-                tentativas, "lembrar este aparelho por 90 dias", liberação pelo dono do salão (só dos funcionários
-                dele), pela Luminaris e, em último caso, por comando no servidor.
+                tentativas, "lembrar este aparelho por 90 dias", liberação do funcionário pelo dono do salão ou
+                pela Luminaris, e liberação do dono pela equipe: vídeo, documento e 24 horas de espera.
                 Fica de fora: obrigar alguém a ligar, código por e-mail ou SMS, chave física, "esqueci a senha".
 COMO FICA:      antes: usuário e senha -> entra.
                 depois (só para quem ligou): usuário e senha -> código do aplicativo -> entra.
                 Aparelho marcado como lembrado pula o código por 90 dias. Sem o celular, a pessoa entra com a frase
                 de 12 palavras. A frase vale uma vez: usou, o segundo fator desliga e a tela leva a pessoa a
                 cadastrar o aparelho novo, que vem com outra frase.
-CUSTO E RISCO:  7 PRs, todos com revisão independente (tema de login). Uma dependência nova na tela (desenhar o QR).
+CUSTO E RISCO:  9 PRs, todos com revisão independente (tema de login). Uma dependência nova na tela (desenhar o QR).
                 Uma chave nova no servidor para cifrar os segredos: sem ela, quem ligou o fator não entra (falha
                 fechada). O que pode dar errado: relógio do servidor errado recusa todo código.
 JÁ DECIDIDO:    F-2F-2 (b): o dono do salão desliga o fator só dos próprios funcionários, com a própria senha, e fica
                 registrado. A Luminaris também pode.
                 F-2F-4: "Código igual carteira crypto". Li como frase de 12 palavras mostrada uma vez (leitura da
                 sessão; diga se era outra coisa).
-                F-2F-5 (a): a equipe libera por comando no servidor, com registro.
-VOCÊ DECIDE:    1) F-2F-5, a parte que falta: como a equipe confere a identidade de quem pede a liberação.
-                2) F-2F-6: funcionário com permissão de gerenciar a equipe também desliga o fator dos colegas?
-                   Recomendo não: só o dono, como você escreveu.
-                3) Nó no plano: o tema está como PROPOSTO no destino §13 e a regra do vault pede PRE-ADR antes do nó.
-                   Recomendo que as suas respostas de 22/12 valham como a ratificação e o nó nasça no `executa`.
+                F-2F-5 (a): a equipe libera por comando no servidor, com registro. A identidade é conferida por
+                "Vídeo, documento e 24h agora, depois reconhecimento facial".
+                F-2F-6 (a): só o dono libera o funcionário (está na sua resposta ao F-2F-2).
+VOCÊ DECIDE:    1) Nó no plano: o tema está como PROPOSTO no destino §13 e a regra do vault pede PRE-ADR antes do nó
+                   (`docs/plano/README.md:82`). Recomendo que as suas respostas de 22/12 valham como a ratificação
+                   e o nó nasça no `executa`.
+                2) Conta sem telefone cadastrado: o cadastro do usuário não tem telefone. O roteiro da equipe
+                   precisa dizer de onde vem o número do aviso.
 ```
 
 ## Contexto
@@ -56,7 +58,8 @@ Lacuna `L-20261222-114015-f08a`: login sem segundo fator. O destino cita o tema 
   diz que item PROPOSTO do destino só vira nota em `nos/` depois de PRE-ADR ratificado, e a decisão repete
   (`D-2026-12-22-LIDER-DE-MERCADO.md:83`). O tema também não cabe no nó [[FIX-AUTH-CONTA]]: a autorização dele é
   "instrumentar e corrigir os achados" do `ACHADOS-2026-10-19` §3.4 (`docs/plano/nos/FIX-AUTH-CONTA.md:9`), e o segundo
-  fator é recurso novo, não achado. Por isso **este PR não cria nem edita nó**. O BRIEF usa o nome proposto
+  fator é recurso novo, não achado. Não existe PRE-ADR do segundo fator em `docs/adr/`; forks ratificados não são
+  PRE-ADR, e o README não abre exceção. Por isso **este PR não cria nem edita nó**. O BRIEF usa o nome proposto
   `SEGUNDO-FATOR-LOGIN`; o write-set fica aqui até o nó existir.
 - **Respostas do dono aos forks** (chat, 22/12/2026, 3º questionário), literais na seção "Forks".
 - **Insumos lidos na `origin/main`:** `server/src/lib/secretBox.ts`;
@@ -67,7 +70,7 @@ Lacuna `L-20261222-114015-f08a`: login sem segundo fator. O destino cita o tema 
   `server/prisma/schema.prisma` (`User`, `TenantMembership`, `LlmCredential`, `AuditEvent`);
   `server/src/jobs/grantPlatformAdminCli.ts`; Odoo `auth_totp` e Frappe `twofactor.py` (consulta abaixo, herdada).
 - **Insumo fora da `main`:** o BRIEF do cookie, `docs/accounting/BE-INCR-FIX-AUTH-CONTA-19-brief.md`, no PR #1741
-  (branch `dev/brief-sessao-segura`, aberto e em correção; lido na ponta `3f67ac83e`). Ele entrega `sessionCookie`, a
+  (branch `dev/brief-sessao-segura`, aberto; relido na ponta `d6cea5c29`: o PR-4 dele foi retirado, a numeração dos outros ficou, e os PRs 1 e 3 seguem entregando o que este usa). Ele entrega `sessionCookie`, a
   guarda de origem e `apiFetch`, que este consome. Se o #1741 mudar esses nomes, as dependências daqui mudam junto.
 - **Nós vizinhos:** [[USUARIOS-DO-TENANT]] entrega os funcionários (UT-2.1 e UT-2.2 ainda não estão na `main`).
   [[EMAIL-CONECTORES]] não é dependência. WhatsApp é do BotAdmin ([[D-2026-12-03-BOTADMIN-AGENDA]]): fora.
@@ -97,6 +100,8 @@ Lacuna `L-20261222-114015-f08a`: login sem segundo fator. O destino cita o tema 
 | Unicidade com soft-delete: padrão "rename-on-delete" | `schema.prisma:457-471` (`LlmCredential`) | verificado |
 | O servidor é CommonJS com Jest | `grantPlatformAdminCli.ts:49` (`require.main`); `server/package.json:108` | verificado |
 | Não há biblioteca de QR no repositório; o QR do Pix vem pronto do provedor | `my-app/package.json`, `server/package.json` (sem `qr`); `my-app/features/accounting/components/CollectionChargeParts.tsx:127-131` | verificado |
+| O servidor não envia e-mail nem WhatsApp: nenhuma ocorrência de `nodemailer`, `sendMail`, `smtp` ou `sendgrid` em `server/src` e no `server/package.json`; o nó [[EMAIL-CONECTORES]] está `planned` | busca em `server/src`; `docs/plano/nos/EMAIL-CONECTORES.md:6` | verificado |
+| O cadastro do usuário tem e-mail (obrigatório e único) e não tem telefone | `schema.prisma`, model `User` (campos `email`, sem `phone`) | verificado |
 | `server/.env.example` e o compose de deploy não listam nenhum keyring | `server/.env.example` (só `*_API_KEY`); `deploy/base/docker-compose.base.yml:13` (só `JWT_SECRET`) | verificado |
 | O deploy roda um processo de servidor | `deploy/base/docker-compose.base.yml:6` (um serviço `server`, sem réplicas) | verificado |
 
@@ -178,9 +183,22 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
     usuário logado, 5 respostas de erro em 3 600 s, resposta 429, em memória como o limite do login
     (`routes/auth.ts:8-15`). O (b) fica em memória porque quem ainda não ligou o fator não tem linha onde contar; vale
     porque o deploy roda um processo (`docker-compose.base.yml:6`). Reiniciar o servidor zera o (b), não o (a).
-16. **Comando de liberação desligado em produção até o dono responder o F-2F-5.** O comando recusa rodar com
-    `NODE_ENV=production` se a variável `SECOND_FACTOR_RESET_CLI` não for `liberado`. O DevOps só põe a variável depois
-    que o roteiro de conferência de identidade existir. O código pode ser mergeado antes; o uso, não.
+16. **A liberação pela equipe é um pedido com espera, não um comando que libera na hora** (F-2F-5). O comando abre o
+    pedido, que só pode ser efetivado 24 h depois. Quem efetiva é a equipe, com um segundo comando: não há tarefa
+    agendada, para um humano olhar se chegou contestação antes de liberar. Pedido não efetivado em 168 h depois de
+    liberado vence.
+    **A trava `SECOND_FACTOR_RESET_CLI=liberado` saiu.** Ela existia porque a regra de conferência não existia. Agora o
+    comando só abre o pedido com as conferências declaradas e o prazo é cumprido no banco. Um interruptor a mais seria
+    uma variável para esquecer no dia em que o dono está trancado.
+    **O `ADMIN` não libera na hora quem é dono de dados** (item 25): sem isso, a tela de usuários seria um atalho que
+    pula o vídeo e as 24 h.
+    **Mínimo necessário (LGPD):** o pedido guarda quem pediu, quem conferiu, o tipo do documento e o que foi
+    conferido. Não guarda imagem, número de documento, CNPJ nem gravação do vídeo.
+    **Aviso à mão, com registro obrigatório:** o operador avisa o e-mail e o telefone cadastrados antes de abrir o
+    pedido, e o comando recusa abrir sem as duas declarações. As 24 h contam da abertura, portanto depois do aviso
+    (leitura da sessão: a espera existe para o dono verdadeiro poder barrar, e só serve depois de avisado).
+    Quando o conector de e-mail existir, o comando envia e grava o aviso sozinho (`L-20261222-150118-8c84`); nada
+    aqui espera por isso.
 17. **Dono libera funcionário em PR próprio (PR-7), depois da UT-2.2.** Sem convite e aceite (UT-2.1) não existe
     funcionário para liberar, e a rota `/api/tenant/members` nasce na UT-2.2. Até lá, quem libera o funcionário é a
     Luminaris (item 25).
@@ -259,15 +277,14 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
 24. **Erros do passo do login:** código ou frase errados, 401 `SECOND_FACTOR_INVALID`; desafio ausente, vencido ou de
     versão antiga, 401 `SECOND_FACTOR_CHALLENGE_EXPIRED`; bloqueio, 429 `SECOND_FACTOR_LOCKED` com
     `retryAfterSeconds`. Nenhuma resposta distingue "errado" de "já usado".
-25. **Liberação pela Luminaris** — `POST /api/users/:id/second-factor/reset` `{ currentPassword }`: só `ADMIN`, sobre
-    conta que não é `PLATFORM_ADMIN` e não é a própria (política `canResetSecondFactor(actor, targetUserId,
-    targetRole)`, mesma régua do `canUpdate`, `UserPolicy.ts:54-58`). Desliga o fator do alvo e sobe a versão do token
-    do alvo. Evento `second_factor.reset` com ator, alvo e `via: 'ADMIN'`. Senha do `ADMIN` errada: 400. Alvo sem fator:
-    409. Limite da escolha 15 b, por ator. A família `users` do gate segue fechada ao funcionário.
-26. **Liberação por comando** (F-2F-5 a) — `server/src/jobs/resetSecondFactorCli.ts`, no molde do
-    `grantPlatformAdminCli.ts`: `--email <conta> --operador <quem roda>`. Desliga o fator, sobe a versão do token,
-    grava `second_factor.reset` com `actorType: 'SYSTEM'`, `via: 'CLI'` e o operador. Conta sem fator: não escreve, sai
-    0. Em produção sem `SECOND_FACTOR_RESET_CLI=liberado`: recusa, sai 3 (escolha 16).
+25. **Liberação do funcionário pela Luminaris** — `POST /api/users/:id/second-factor/reset` `{ currentPassword }`:
+    só `ADMIN`, e só sobre conta que é **funcionário ativo** (vínculo lido por `findByMemberUserId`,
+    `ITenantAccessRepository.ts:14`). Política `canResetSecondFactor(actor, targetUserId, targetRole, membership)`.
+    Alvo sem vínculo (dono de dados, outro `ADMIN`, `PLATFORM_ADMIN`): 409 `SECOND_FACTOR_RESET_NEEDS_REQUEST`; o
+    caminho dele é o pedido com espera (PR-8). Desliga o fator do alvo e sobe a versão do token do alvo. Evento
+    `second_factor.reset` com ator, alvo e `via: 'ADMIN'`. Senha do `ADMIN` errada: 400. Alvo sem fator: 409. Limite
+    da escolha 15 b, por ator. A família `users` do gate segue fechada ao funcionário.
+26. **Retirado daqui:** a liberação por comando foi ao PR-8 (itens 45 a 51).
 27. **Log:** código errado, desafio vencido e bloqueio emitem `auth.denied` com rota e motivo, sem o que foi digitado.
 28. **Invariante de sessão:** `verifyToken` de sessão recusa o token de desafio; teste prova 401 com o desafio no
     cookie de sessão e no `Authorization`.
@@ -283,7 +300,7 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
     pedidas e o código. A tela confere as 3 palavras antes de enviar, para erro de digitação não gastar tentativa.
     Desligar pede a senha. Trocar a frase pede senha e código, e repete o passo das 3 palavras.
 31. **Usuários (só `ADMIN`):** ação "Desligar segundo fator" em `pages/users/edit/[id].tsx`, com confirmação e a senha
-    de quem faz.
+    de quem faz, visível só quando o alvo é funcionário. Para os outros, o texto "peça à equipe" (item 25).
 32. **Estados e textos:** carregando, erro com "tentar de novo", sem permissão (403), vazio (fator desligado); bloqueio
     mostra o tempo que falta; 503 mostra "recurso indisponível, fale com o suporte". pt e en em `common.json`.
 33. **Serviço e contratos:** `my-app/lib/services/secondFactor.service.ts` sobre o `apiClient`; tipos gerados dos DTOs.
@@ -315,11 +332,46 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
 42. **Ninguém desliga o fator do dono por aqui:** o dono não tem vínculo em que seja `memberUserId` do próprio tenant
     (`schema.prisma:4322-4341`: `memberUserId` é único e é login exclusivo), então nenhum `membershipId` aponta para
     ele. O serviço ainda recusa `memberUserId` igual ao ator (400). O dono que perdeu o aparelho usa a frase; sem a
-    frase, o comando (item 26).
+    frase, o pedido com espera (PR-8).
 43. **Efeito e registro:** confere a senha do dono (400 `CURRENT_PASSWORD_INVALID`; limite da escolha 15 b); numa
     transação desliga o fator do funcionário, revoga os aparelhos dele e sobe a versão do token dele; evento
     `second_factor.reset` no escopo do dono, com ator, alvo e `via: 'TENANT_OWNER'`. Funcionário sem fator: 409.
 44. **Tela:** ação "Desligar segundo fator" na lista de funcionários (tela da UT-5), com confirmação e a senha do dono.
+
+### PR-8 — a equipe libera o dono: pedido com espera de 24 h (servidor)
+
+45. **Model `SecondFactorResetRequest`** e migration aditiva (contrato abaixo). No máximo um pedido aberto por conta
+    (`@@unique([userId, slot])`, rename-on-close).
+46. **Abrir** — `npm run second-factor:reset -- abrir --email <conta> --operador <quem roda> --conferente <quem fez o
+    vídeo> --documento <RG|CNH|PASSAPORTE|RNE|OUTRO> --video --cnpj-confere --avisei-email --avisei-telefone`. Sem
+    qualquer uma das flags: não escreve, sai 2. Conta inexistente: sai 1. Conta sem fator ligado: não escreve, sai 0.
+    Já há pedido aberto: mostra o existente, não escreve, sai 0. Grava o pedido `PENDING` com
+    `availableAt = agora + 24 h` e o evento `second_factor.reset_requested` (`actorType: 'SYSTEM'`, operador,
+    conferente, tipo do documento, conferências), na mesma transação. O fator **segue ligado**.
+47. **Efetivar** — `… efetivar --pedido <id> --operador <quem roda>`: transição condicional
+    `UPDATE … SET status = 'EXECUTED' WHERE id = :id AND status = 'PENDING' AND availableAt <= agora AND
+    expiresAt > agora`. Uma linha: na mesma transação desliga o fator, revoga os aparelhos lembrados, sobe a versão do
+    token e grava `second_factor.reset` com `via: 'CLI'` e o operador. Zero linhas: não escreve e diz o motivo (antes
+    das 24 h: sai 4; cancelado, vencido ou já efetivado: sai 0). O operador de `efetivar` pode ser outro; os dois ficam
+    registrados.
+48. **Cancelar pela equipe** — `… cancelar --pedido <id> --operador <quem roda> --motivo <texto curto>`:
+    `PENDING → CANCELLED`, condicional; evento `second_factor.reset_cancelled` com `via: 'CLI'`.
+49. **Cancelar por quem está na conta** — `POST /api/auth/second-factor/reset-request/cancel` `{ currentPassword }`:
+    qualquer sessão válida da conta cancela o pedido aberto dela (`via: 'SESSION'`). Sem pedido aberto: 409
+    `SECOND_FACTOR_RESET_REQUEST_NOT_FOUND`. Cai no prefixo aberto ao funcionário (item 19) e age só sobre a
+    própria conta.
+50. **Entrou com o código no meio da espera:** conferência certa de código ou de frase no login (itens 22 e 23)
+    cancela o pedido aberto na mesma transação (`via: 'LOGIN'`). Quem tem o aparelho não precisa da liberação; se o
+    pedido era de um impostor, o dono verdadeiro o derruba só por entrar. Login que pula o código por aparelho
+    lembrado (PR-6) **não** cancela sozinho: a pessoa vê o aviso (item 51 e PR-9) e decide.
+51. **Estado:** `GET /api/auth/second-factor` ganha `resetRequest: { requestedAt, availableAt } | null`, sem nomes da
+    equipe. DTO e snapshot atualizados; os quatro eventos novos entram na allowlist do `auditCanonical.ts`.
+
+### PR-9 — tela: aviso do pedido de liberação
+
+52. **Aviso:** com `resetRequest` preenchido, toda página logada mostra uma faixa: "A equipe recebeu um pedido para
+    desligar o segundo fator desta conta. Vale a partir de <data e hora>. Não foi você? Cancele." O botão pede a senha
+    e chama o item 49. Estados: carregando, erro com "tentar de novo". pt e en.
 
 ## Critérios de aceite (DoR)
 
@@ -346,9 +398,10 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
 8. **Dado** o servidor sem `AUTH_TOTP_KEYS`, **quando** um usuário com fator ligado faz login com a senha certa,
    **então** a resposta é 503 e nenhuma sessão é emitida — *Verificação:* `*.integration.test.ts`
 9. **Dado** um `USER` comum, **quando** chama `POST /api/users/:id/second-factor/reset` de outra conta, **então**
-   recebe 403 e o fator do alvo segue ligado; **dado** um `ADMIN` com a própria senha, **então** o fator do alvo é
-   desligado e as sessões do alvo respondem 401; **dado** o alvo `PLATFORM_ADMIN`, **então** 403 — *Verificação:*
-   `*.integration.test.ts`
+   recebe 403 e o fator do alvo segue ligado; **dado** um `ADMIN` com a própria senha e o alvo funcionário ativo,
+   **então** o fator do alvo é desligado e as sessões do alvo respondem 401; **dado** o alvo dono de dados (sem
+   vínculo) ou `PLATFORM_ADMIN`, **então** 409 `SECOND_FACTOR_RESET_NEEDS_REQUEST` e o fator segue ligado —
+   *Verificação:* `*.integration.test.ts`
 10. **Dado** o token do cookie de desafio, **quando** é apresentado como sessão (cookie de sessão ou `Authorization`),
     **então** a resposta é 401 — *Verificação:* `*.integration.test.ts`
 11. **Dado** duas conferências simultâneas com o mesmo código válido, **quando** as duas chegam, **então** exatamente
@@ -373,13 +426,25 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
     ganha `second_factor.reset` com `via: 'TENANT_OWNER'`; **quando** A manda o vínculo de Y, **então** 404 e o fator
     de Y segue ligado; **quando** o funcionário X chama a rota com o vínculo de um colega, **então** 403 —
     *Verificação:* `*.integration.test.ts`
-18. **Dado** o comando de liberação com `NODE_ENV=production` e sem `SECOND_FACTOR_RESET_CLI=liberado`, **quando**
-    roda, **então** sai com código 3 e nada é escrito; **dado** a variável posta, **então** desliga o fator, grava
-    `second_factor.reset` com `actorType: 'SYSTEM'` e o operador, e a segunda execução não escreve nada —
+18. **Dado** uma conta com fator ligado, **quando** a equipe roda `abrir` com todas as conferências, **então** nasce
+    um pedido `PENDING` com `availableAt` 86 400 s à frente, a trilha ganha `second_factor.reset_requested`, e o login
+    da conta **ainda pede o código**; **quando** falta `--avisei-telefone`, **então** sai 2 e nada é escrito —
     *Verificação:* `*.integration.test.ts`
 19. **Dado** uma frase nova pendente, **quando** a pessoa ainda não confirmou as 3 palavras, **então** a frase antiga
     segue aceita no login e a nova não; **quando** confirma, **então** inverte — *Verificação:*
     `*.integration.test.ts`
+20. **Dado** um pedido aberto há 23 h 59 min, **quando** a equipe roda `efetivar`, **então** sai 4 e o fator segue
+    ligado; **dado** 24 h completas, **então** o fator é desligado, as sessões da conta respondem 401 e a trilha ganha
+    `second_factor.reset` com `via: 'CLI'`; **quando** `efetivar` roda de novo, **então** nada é escrito e sai 0 —
+    *Verificação:* `*.integration.test.ts` (relógio injetado)
+21. **Dado** um pedido aberto, **quando** a conta entra com senha e código certos, **então** o pedido passa a
+    `CANCELLED` com `via: 'LOGIN'` e um `efetivar` posterior, mesmo depois das 24 h, não desliga o fator —
+    *Verificação:* `*.integration.test.ts`
+22. **Dado** um pedido aberto e uma sessão válida da conta, **quando** chama o cancelamento com a própria senha,
+    **então** o pedido é cancelado e `resetRequest` volta a `null`; **dado** dois `efetivar` ao mesmo tempo depois das
+    24 h, **então** exatamente um grava `second_factor.reset` — *Verificação:* `*.integration.test.ts`
+23. **Dado** um pedido aberto, **quando** a equipe roda `abrir` de novo para a mesma conta, **então** nenhum pedido
+    novo nasce e o prazo do primeiro não muda — *Verificação:* `*.integration.test.ts`
 
 - [ ] `lib/totp.ts` devolve os códigos dos vetores de teste da RFC 6238 (SHA-1) e recusa código fora da janela de 30 s
   para trás e para frente — *Verificação:* `*.test.ts`
@@ -397,6 +462,11 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
 - [ ] Palavra errada no `confirm` responde 400 `RECOVERY_PHRASE_MISMATCH` e o mesmo código ainda é aceito na tentativa
   seguinte; código errado responde 400 `SECOND_FACTOR_INVALID`; código errado no passo do login responde 401 e a tela
   não dispara "sessão expirada" — *Verificação:* `*.integration.test.ts` e `vitest`
+- [ ] O pedido de liberação e os eventos dele não guardam número de documento, CNPJ, imagem nem texto livre além do
+  motivo do cancelamento (teste lista as colunas do model e as chaves do payload) — *Verificação:*
+  `*.integration.test.ts`
+- [ ] Com pedido aberto, a faixa de aviso aparece em página logada, mostra data e hora e cancela com a senha; sem
+  pedido, não aparece — *Verificação:* `vitest`
 - [ ] `confirm` sem `setup` antes, ou 901 s depois dele, responde 409; `setup` com fator já ligado responde 409;
   liberação de id que não existe responde 404 — *Verificação:* `*.integration.test.ts`
 - [ ] Passo do código no login: campo recebe foco, Enter envia, erro aparece junto do campo e é lido por leitor de tela
@@ -407,8 +477,8 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
   (`docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md:20,32`) — *Verificação:* `runbook-tela`
 - [ ] Todas as chaves novas existem em `pt` e `en` (paridade i18n) — *Verificação:* `vitest`
 - [ ] **Não funcional:** no máximo 5 conferências erradas por conta a cada 3 600 s; código aceito só dentro de 30 s do
-  relógio do servidor; frase com 128 bits de entropia; desafio vale 300 s e frase pendente 900 s; medido nos testes
-  dos critérios 4 e 12, do `totp` e do `recoveryPhrase` — *Verificação:* `*.integration.test.ts`
+  relógio do servidor; frase com 128 bits de entropia; desafio vale 300 s e frase pendente 900 s; liberação pela equipe nunca antes de 86 400 s da abertura; medido nos testes
+  dos critérios 4, 12 e 20, do `totp` e do `recoveryPhrase` — *Verificação:* `*.integration.test.ts`
 
 ### Bordas, por contrato
 
@@ -416,16 +486,16 @@ dono do salão é um `USER`. Por isso o ponto (2) foi ao dono (F-2F-2) e a respo
 |---|---|
 | Dado antigo | Conta sem linha de fator = fator desligado; login igual a hoje. Nenhuma conta muda na migration. |
 | Vazio | Estado de quem nunca ligou: `{ enabled: false, enabledAt: null, recoveryPhraseCreatedAt: null, setupPending: false }`. Lista de aparelhos vazia: `[]`. |
-| Repetição | `setup` repetido troca o segredo e a frase pendentes; não zera o bloqueio. `confirm` repetido: 409. `disable` sem fator: 409. Liberação sobre conta sem fator: 409 na rota; o comando não escreve e sai 0. |
-| Concorrência | Mesmo código em dois pedidos: vence o primeiro `UPDATE` do contador (critério 11). Mesma frase em dois pedidos: vence o primeiro `UPDATE` condicional (critério 7). Dois `confirm`: a unicidade `(userId, slot)` e o `UPDATE … WHERE enabledAt IS NULL` deixam um. Troca de senha entre a senha e o código: o desafio carrega a versão do token e é recusado (401). Liberação enquanto o alvo confere um código: a conferência perde a linha (`deletedAt`) e responde 401. |
+| Repetição | `setup` repetido troca o segredo e a frase pendentes; não zera o bloqueio. `confirm` repetido: 409. `disable` sem fator: 409. Liberação sobre conta sem fator: 409 na rota; o comando não escreve e sai 0. `abrir` com pedido já aberto: não escreve. `efetivar` ou `cancelar` repetidos: não escrevem. |
+| Concorrência | Mesmo código em dois pedidos: vence o primeiro `UPDATE` do contador (critério 11). Mesma frase em dois pedidos: vence o primeiro `UPDATE` condicional (critério 7). Dois `confirm`: a unicidade `(userId, slot)` e o `UPDATE … WHERE enabledAt IS NULL` deixam um. Troca de senha entre a senha e o código: o desafio carrega a versão do token e é recusado (401). Liberação enquanto o alvo confere um código: a conferência perde a linha (`deletedAt`) e responde 401. Dois `efetivar`, ou `efetivar` contra `cancelar` ou contra um login com código: vence a primeira transição condicional sobre `status = 'PENDING'`; a outra não escreve. |
 | Falha externa | Não há serviço externo. Sem keyring: 503, nunca pula o fator. Banco indisponível: 500, sem sessão. |
 | Uso errado | `code` e `recoveryPhrase` juntos ou nenhum: 400. Código que não é 6 dígitos: 400. `words` sem as 3 posições pedidas: 400. Com sessão, todo erro de negócio é 400. No passo do login: 401 ou 429 (item 24). Id inexistente nas liberações: 404. |
-| Quem pode | Rotas sob `/api/auth/second-factor`: só a própria conta, logada, dono ou funcionário ativo (item 19). Liberação em `/api/users/:id`: só `ADMIN` (Luminaris), sobre conta que não é `PLATFORM_ADMIN` nem a própria. Liberação em `/api/tenant/members/:id`: só o dono daquele vínculo (item 41). Conta de `PLATFORM_ADMIN` e dono sem frase: só por comando. |
+| Quem pode | Rotas sob `/api/auth/second-factor`: só a própria conta, logada, dono ou funcionário ativo (item 19). Liberação em `/api/users/:id`: só `ADMIN` (Luminaris), e só de funcionário ativo. Liberação em `/api/tenant/members/:id`: só o dono daquele vínculo (item 41). Dono de dados, `ADMIN` e `PLATFORM_ADMIN` sem aparelho e sem frase: só pelo pedido com espera, aberto e efetivado por quem tem acesso ao servidor. Cancelar o pedido: qualquer sessão da própria conta, ou a equipe. |
 | Multiunidade | Não se aplica: o fator é da pessoa, não da unidade. A trilha usa `unitId` fixo (escolha 12). |
 | Contagem | Toda conferência de código ou de frase conta **antes** de ser conferida, de qualquer IP, com ou sem sessão (item 9). Recomeça no acerto ou 3 600 s depois da primeira da janela. Senha errada nas rotas com senha: 5 por usuário em 3 600 s, em memória; recomeça com a janela ou com o reinício do processo. O limite por IP do login (`routes/auth.ts:8`) segue valendo por cima. |
-| Limite que recusa | 5 conferências por 3 600 s recusam (`SECOND_FACTOR_LOCKED`: 400 com sessão, 429 no login). 5 senhas erradas por 3 600 s recusam (429). Nenhum limite é só impresso. |
+| Limite que recusa | 5 conferências por 3 600 s recusam (`SECOND_FACTOR_LOCKED`: 400 com sessão, 429 no login). 5 senhas erradas por 3 600 s recusam (429). As 24 h do pedido recusam (`efetivar` sai 4). Nenhum limite é só impresso. |
 | Efeito ao lado | `SecondFactorService` é o único que escreve os dois models, a versão do token (pelo `UserRepository`) e os eventos. Os cookies saem do `sessionCookie`. Quem sabe a senha pode bloquear o código da conta por até 3 600 s errando 5 vezes: é o preço do limite por conta. |
-| Formato gravado | Eventos `second_factor.*`, payload `{ userId, via? , operador? }`. Cookies `lumi_mfa` e `lumi_td`. Resumo da frase: SHA-256 em hexadecimal das 12 palavras normalizadas, unidas por um espaço. |
+| Formato gravado | Eventos `second_factor.*`, payload `{ userId, via?, operador?, conferente?, documento?, conferencias?, pedidoId? }`. Cookies `lumi_mfa` e `lumi_td`. Resumo da frase: SHA-256 em hexadecimal das 12 palavras normalizadas, unidas por um espaço. |
 
 ### Contratos (esboço)
 
@@ -452,6 +522,23 @@ model UserSecondFactor {
   updatedAt                 DateTime  @updatedAt
   @@unique([userId, slot])
 }
+model SecondFactorResetRequest { // PR-8
+  id          String    @id @default(cuid())
+  userId      String
+  slot        String    @default("open") // rename-on-close: "closed:<id>"
+  status      String    // PENDING | EXECUTED | CANCELLED | EXPIRED
+  requestedBy String    // operador que abriu (pessoa da equipe)
+  verifiedBy  String    // quem fez a chamada de vídeo
+  documentType String   // RG | CNH | PASSAPORTE | RNE | OUTRO — só o tipo
+  checks      String    // "video,documento_com_foto,cnpj_confere,aviso_email,aviso_telefone"
+  availableAt DateTime  // criação + 24 h
+  expiresAt   DateTime  // availableAt + 168 h
+  closedAt    DateTime?
+  closedBy    String?   // operador, "SESSION" ou "LOGIN"
+  closeReason String?   // só no cancelamento pela equipe; mascarado na trilha
+  createdAt   DateTime  @default(now())
+  @@unique([userId, slot])
+}
 model UserTrustedDevice { // PR-6
   id        String    @id @default(cuid())
   userId    String
@@ -476,6 +563,7 @@ export const SecondFactorConfirmResponse = z.object({ enabledAt: z.string() }).s
 export const SecondFactorStatus = z.object({
   enabled: z.boolean(), enabledAt: z.string().nullable(),
   recoveryPhraseCreatedAt: z.string().nullable(), setupPending: z.boolean(),
+  resetRequest: z.object({ requestedAt: z.string(), availableAt: z.string() }).strict().nullable(), // PR-8
 }).strict();
 export const RecoveryPhraseChangeSchema = z.object({ currentPassword: z.string().min(1), code: Code }).strict();
 export const RecoveryPhraseChangeResponse = z.object(PhraseOnce).strict();
@@ -497,7 +585,7 @@ export const LoginResponse = z.union([
 // com sessão (sempre 400): CURRENT_PASSWORD_INVALID | SECOND_FACTOR_INVALID | RECOVERY_PHRASE_MISMATCH
 //                          | SECOND_FACTOR_LOCKED { retryAfterSeconds }
 // com sessão (409): SECOND_FACTOR_ALREADY_ENABLED | SECOND_FACTOR_NOT_ENABLED | SECOND_FACTOR_SETUP_EXPIRED
-//                   | RECOVERY_PHRASE_EXPIRED
+//                   | RECOVERY_PHRASE_EXPIRED | SECOND_FACTOR_RESET_NEEDS_REQUEST | SECOND_FACTOR_RESET_REQUEST_NOT_FOUND
 // com sessão (429): limite de senha errada (escolha 15 b)
 // no passo do login: 401 SECOND_FACTOR_INVALID | SECOND_FACTOR_CHALLENGE_EXPIRED · 429 SECOND_FACTOR_LOCKED { retryAfterSeconds }
 // os dois: 503 second_factor_key_missing
@@ -511,10 +599,11 @@ export const LoginResponse = z.union([
   erro, pelas rotas).
 - `server/src/features/users/__tests__/secondFactorLogin.acceptance.test.ts` (critérios 2 a 4, 6, 10 e 16).
 - `server/src/features/users/__tests__/secondFactorParalelo.integration.test.ts` (critérios 7, 11 e 12).
-- `server/src/features/users/__tests__/secondFactorReset.integration.test.ts` (critérios 9, 17 e 18).
+- `server/src/features/users/__tests__/secondFactorReset.integration.test.ts` (critérios 9 e 17).
+- `server/src/jobs/__tests__/resetSecondFactorCli.integration.test.ts` (critérios 18 e 20 a 23).
 - `server/src/middleware/__tests__/tenantMemberGate.integration.test.ts` e `.inventory.test.ts` ganham os casos dos
   critérios 13 e 14 (hoje 403).
-- `my-app/__tests__/users/loginSegundoFator.test.tsx` e `perfilSeguranca.test.tsx`.
+- `my-app/__tests__/users/loginSegundoFator.test.tsx`, `perfilSeguranca.test.tsx` e `avisoPedidoLiberacao.test.tsx`.
 
 ## Fases
 
@@ -523,28 +612,33 @@ export const LoginResponse = z.union([
 | PR-1 | 1–3 | são funções puras, com vetores públicos | `npx jest src/lib/__tests__/totp.test.ts src/lib/__tests__/recoveryPhrase.test.ts --selectProjects unit`; invariantes: nenhuma dependência nova no `server/package.json`; a lista tem 2 048 palavras e o SHA-256 fixo; nada importa essas funções ainda | fecha ao abrir o PR |
 | PR-2 | 4–13 | ligar, trocar a frase, desligar e bloquear são o ciclo de vida de uma linha | critérios 1, 5, 12 e 19 pelo serviço; `npx jest src/features/users/__tests__/secondFactorService.integration.test.ts --runInBand`; invariantes: a contagem vem antes da conferência em todo caminho; depois do `confirm` só o resumo da frase existe; sem keyring, 503; nenhuma rota nova; o login não muda | fecha ao abrir o PR |
 | PR-3 | 14–20 | as rotas, o gate do funcionário e os códigos de erro se provam pela API | critérios 1, 5, 8 (parte de ligar) e 13 (ligar e desligar); `npx jest src/features/users/__tests__/secondFactorCadastro.integration.test.ts --runInBand` e `npx jest src/middleware/__tests__/tenantMemberGate --runInBand`; invariantes: com sessão nenhum erro de negócio é 401; segredo e frase só na resposta do `setup`; nada sob `/api/auth/second-factor` aceita id de outra conta | fecha ao abrir o PR |
-| PR-4 | 21–28 | o passo do login, a frase e as liberações decidem quem entra | critérios 2 a 4, 6 a 11, 16 e 18; `npx jest src/features/users/__tests__/secondFactorLogin.acceptance.test.ts --runInBand`; invariantes: conta sem fator loga como antes; desafio nunca vale como sessão; nenhuma resposta distingue "errado" de "já usado"; o comando recusa em produção sem a variável | fecha ao abrir o PR |
+| PR-4 | 21–28 | o passo do login, a frase e as liberações decidem quem entra | critérios 2 a 4, 6 a 11 e 16; `npx jest src/features/users/__tests__/secondFactorLogin.acceptance.test.ts --runInBand`; invariantes: conta sem fator loga como antes; desafio nunca vale como sessão; nenhuma resposta distingue "errado" de "já usado"; `ADMIN` nunca desliga na hora o fator de quem não é funcionário | fecha ao abrir o PR |
 | PR-5 | 29–33 | as telas consomem os PRs do servidor | `npx vitest run __tests__/users`; build de produção (tela com `withAuth`); paridade pt/en; a frase some ao recarregar | fecha ao abrir o PR |
 | PR-6 | 34–39 | lembrar aparelho é um recurso inteiro, do model à tela | critérios 14 e 15; cookie de outra conta não pula o código; revogar um não revoga os outros; funcionário lista e revoga os próprios | fecha ao abrir o PR |
 | PR-7 | 40–44 | a liberação pelo dono depende do vínculo e da tela de funcionários | critério 17; `npx jest src/features/users/__tests__/secondFactorReset.integration.test.ts --runInBand`; invariantes: o id de usuário nunca vem do cliente; vínculo de outro dono responde 404; funcionário com qualquer permissão recebe 403 | fecha ao abrir o PR |
+| PR-8 | 45–51 | abrir, esperar, efetivar e cancelar são a vida de um pedido | critérios 18 e 20 a 23; `npx jest src/jobs/__tests__/resetSecondFactorCli.integration.test.ts --runInBand`; invariantes: nenhum caminho desliga o fator antes de `availableAt`; toda transição parte de `PENDING` por `UPDATE` condicional; o pedido não guarda número de documento, CNPJ nem imagem; abrir exige as duas declarações de aviso | fecha ao abrir o PR |
+| PR-9 | 52 | a faixa só existe com o estado do PR-8 e a tela do PR-5 | `npx vitest run __tests__/users/avisoPedidoLiberacao.test.tsx`; paridade pt/en; sem pedido, a faixa não aparece | fecha ao abrir o PR |
 
 Entre o PR-3 e o PR-4 a API deixa ligar um fator que o login ainda não pede. Não quebra a `main`: não há tela até o
-PR-5, então ninguém liga. Por isso não é preciso `integration/<nome>`. O PR-5 só entra depois do PR-4.
+PR-5, então ninguém liga. Por isso não é preciso `integration/<nome>`. O PR-5 só entra depois do PR-4 **e do PR-8**:
+a tela não vai ao ar sem a saída para quem perder o aparelho e a frase.
 
 ### Fichas prontas
 
-Todas: **Destino** `main` · **Aprovação** revisor independente obrigatório (login e acesso; o PR-2 e o PR-6 trazem
-migration).
+Todas: **Destino** `main` · **Aprovação** revisor independente obrigatório (login e acesso; o PR-2, o PR-6 e o PR-8
+trazem migration).
 
 | PR | Branch | Sobreposição | Dependências | Tamanho | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|
 | PR-1 | `dev/segundo-fator-libs` | nenhuma (arquivos novos em `server/src/lib/`) | nenhuma | 6 arquivos, ~350 linhas; a lista de palavras (2 048 linhas) é gerada por cópia e não conta | nada muda para quem usa | `git revert`; nada importa os arquivos |
 | PR-2 | `dev/segundo-fator-servico` | conferir `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts`, `UserPolicy.ts` | PR-1 | 13 arquivos, ~750 linhas | nada muda para quem usa | `git revert`; migration aditiva: a tabela fica órfã e vazia |
 | PR-3 | `dev/segundo-fator-rotas` | conferir `routes/auth.ts`, `tenantMemberGate.ts`, `docker-compose.base.yml` | PR-2; PR-1 do BRIEF do cookie na `main` (`sessionCookie`) | 13 arquivos, ~600 linhas (OpenAPI e tipos gerados não contam) | nada muda na tela; DevOps provisiona `AUTH_TOTP_KEYS` | `git revert`; as rotas somem e nenhuma linha foi ligada sem tela |
-| PR-4 | `dev/segundo-fator-login` | conferir `authController.ts`, `routes/auth.ts`, `routes/users.ts`, `middleware/auth.ts`, `jwt.ts` | PR-3; PR-3 do BRIEF do cookie na `main` | 14 arquivos, ~750 linhas | quem tiver fator ligado pela API passa a receber o desafio; o comando existe e recusa em produção | `git revert`; o login volta a um passo e as linhas de fator ficam sem efeito |
-| PR-5 | `dev/segundo-fator-tela` | conferir `my-app/pages/users/**`, `common.json` | PR-4 | 14 arquivos, ~780 linhas; dependência nova `qrcode` | o usuário liga o fator no perfil | `git revert`; quem ligou segue recebendo o desafio sem tela: reverter junto o PR-4, ou liberar por `ADMIN` |
+| PR-4 | `dev/segundo-fator-login` | conferir `authController.ts`, `routes/auth.ts`, `routes/users.ts`, `middleware/auth.ts`, `jwt.ts` | PR-3; PR-3 do BRIEF do cookie na `main` | 14 arquivos, ~750 linhas | quem tiver fator ligado pela API passa a receber o desafio | `git revert`; o login volta a um passo e as linhas de fator ficam sem efeito |
+| PR-5 | `dev/segundo-fator-tela` | conferir `my-app/pages/users/**`, `common.json` | PR-4 e PR-8 | 14 arquivos, ~780 linhas; dependência nova `qrcode` | o usuário liga o fator no perfil | `git revert`; quem ligou segue recebendo o desafio sem tela: reverter junto o PR-4, ou liberar por `ADMIN` |
 | PR-6 | `dev/segundo-fator-aparelho` | conferir `schema.prisma`, `UserService.ts`, `tenantMemberGate.integration.test.ts` | PR-5 | 14 arquivos, ~600 linhas | caixa "lembrar este aparelho" e lista no perfil | `git revert`; migration aditiva; os cookies `lumi_td` passam a ser ignorados |
 | PR-7 | `dev/segundo-fator-dono-libera` | conferir o router e a tela de funcionários da UT-2.2 e da UT-5 | PR-4; UT-2.2 e a tela de funcionários (UT-5) na `main` | 9 arquivos, ~400 linhas | o dono desliga o fator do funcionário na lista da equipe | `git revert`; a liberação volta a ser só da Luminaris |
+| PR-8 | `dev/segundo-fator-pedido-liberacao` | conferir `schema.prisma`, `auditCanonical.ts`, `routes/auth.ts`, `server/package.json` | PR-4 | 14 arquivos, ~700 linhas | a equipe passa a ter o comando `second-factor:reset`; o roteiro humano de vídeo e documento precisa existir antes do primeiro uso | `git revert`; migration aditiva; pedidos abertos ficam sem efeito |
+| PR-9 | `dev/segundo-fator-aviso-pedido` | conferir `my-app/features/users/security/**`, `common.json` | PR-5 e PR-8 | 6 arquivos, ~200 linhas | quem está logado vê o pedido de liberação e pode cancelar | `git revert`; o cancelamento segue pela equipe e pelo login com código |
 
 ## Forks
 
@@ -554,23 +648,30 @@ migration).
 | **F-2F-2** | Funcionário perdeu o aparelho: quem desliga o fator dele? | (a) só a Luminaris (`ADMIN`); (b) a Luminaris e o dono do salão sobre os próprios funcionários; (c) só o suporte, por comando | **(b)** | dono, chat, 22/12/2026, 3º questionário: "Dono do salão e Luminaris (Recomendado)" :: "O dono libera só os próprios funcionários, confirmando com a senha dele, e fica registrado quem fez. A Luminaris também pode. Evita um chamado a cada celular perdido." | **RATIFICADO** |
 | **F-2F-3** | Lembrar aparelho? | (a) sim, 90 dias, revogado na troca de senha; (b) não | **(a)** | Odoo `controllers/home.py` (consulta herdada) | **RESPONDIDO — D-2026-12-03-ODOO** |
 | **F-2F-4** | Ter códigos de recuperação? | as opções eram (a) 10 códigos de uso único e (b) nenhum | **fora das opções:** "Código igual carteira crypto" (texto livre do dono). **Leitura da sessão, a confirmar:** uma frase de 12 palavras, mostrada uma vez ao ligar, como a frase de recuperação de carteira. O dono não disse "12 palavras", "uma vez" nem "troca depois do uso": isso é desenho desta sessão (escolhas 2 a 5) | dono, chat, 22/12/2026, 3º questionário | **RATIFICADO, com leitura declarada** |
-| **F-2F-5** | O dono da conta perdeu o aparelho e a frase: quem libera? | (a) comando no servidor, rodado pelo DevOps depois de conferir a identidade por fora do sistema; (b) ninguém; (c) esperar o e-mail | **(a)** | dono, chat, 22/12/2026, 3º questionário: "A equipe libera (Recomendado)" :: "A Luminaris confere a identidade por fora do sistema e libera por um comando no servidor, com registro. Falta você dizer depois como a identidade é conferida." | **RATIFICADO**; a conferência da identidade segue **PENDENTE** (abaixo) |
-| **F-2F-6** | Funcionário com a permissão de gerenciar a equipe (`members.manage`, F-UT-12 b) também desliga o fator dos colegas? | (a) não: só o dono da conta. Custo: se o dono estiver fora, o funcionário espera o dono ou a Luminaris; (b) sim, sobre colegas, nunca sobre o dono. Custo: mais uma pessoa capaz de tirar a proteção de um colega, e a "senha dele" da sua resposta passaria a ser a do gerente | **(a) recomendada.** A sua resposta diz "o dono", e é o menor poder. (b) pode entrar depois sem refazer nada: muda só a política do item 41 | resposta do F-2F-2 (literal acima); F-UT-12 no `docs/accounting/BE-INCR-USUARIOS-DO-TENANT-brief.md:620` | **PENDENTE** |
+| **F-2F-5** | O dono da conta perdeu o aparelho e a frase: quem libera, e como confere a identidade? | (a) comando no servidor, rodado pela equipe depois de conferir a identidade por fora do sistema; (b) ninguém; (c) esperar o e-mail | **(a)**, com a conferência: chamada de vídeo com documento com foto, conferido com o CNPJ da conta; liberação só 24 horas depois, com aviso ao telefone e ao e-mail cadastrados | dono, chat, 22/12/2026, 3º questionário: "A equipe libera (Recomendado)"; e, no mesmo dia, sobre a conferência: "Vídeo, documento e 24h agora, depois reconhecimento facial" (a opção editada dizia: "Chamada de vídeo com documento com foto, conferido com o CNPJ da conta. O acesso só é liberado 24 horas depois, com aviso ao telefone e ao e-mail cadastrados, para o dono verdadeiro poder barrar.") | **RATIFICADO** |
+| **F-2F-6** | Funcionário com a permissão de gerenciar a equipe (`members.manage`, F-UT-12 b) também desliga o fator dos colegas? | (a) não: só o dono da conta e a Luminaris; (b) sim, sobre colegas | **(a)** | a resposta do dono ao F-2F-2 já diz: "O dono libera só os próprios funcionários [...] A Luminaris também pode." | **RESPONDIDO pela fala do F-2F-2** |
 
-Este BRIEF está escrito para F-2F-6 = (a). Com (b), a condição (a) do item 41 vira "dono, ou funcionário com
-`members.manage` do mesmo tenant", o critério 17 ganha o caso do gerente, e o gate precisa abrir a rota a ele.
+### Leituras desta sessão sobre o F-2F-5, a confirmar
 
-### Passo humano pendente — conferência de identidade (F-2F-5)
+O dono disse "vídeo, documento e 24h". O resto abaixo é desenho, não fala dele:
 
-Não é fork com opções desta sessão: a regra é do dono e ele ainda não a disse. **Esta sessão não inventa a regra.**
+- As 24 h contam da abertura do pedido, e o pedido só abre depois dos dois avisos (escolha 16).
+- Quem efetiva é a equipe, à mão, depois das 24 h; o pedido vence 168 h depois de liberado.
+- O pedido cai sozinho se alguém entra na conta com o código ou a frase (item 50).
+- O `ADMIN` deixa de liberar na hora quem não é funcionário (item 25), para o vídeo e as 24 h não terem atalho.
+- "Depois reconhecimento facial" fica fora: `L-20261222-145903-afd5` (biometria é dado pessoal sensível, LGPD art. 5º,
+  II, e art. 11; citação recebida do coordenador, **não conferida no acervo nesta sessão**).
 
-- **O que falta:** um roteiro escrito (formato `docs/operating-manual/RUNBOOK-FORMAT.md`) dizendo como a equipe confirma
-  que quem pede a liberação é o dono da conta, quem na equipe pode rodar o comando e o que fica guardado da conferência.
-- **Quem faz:** o dono dita a regra; o roteiro é gate humano, sem sessão de agente.
-- **Trava no código:** o comando do item 26 recusa rodar em produção sem `SECOND_FACTOR_RESET_CLI=liberado` (escolha
-  16, critério 18). O DevOps só põe a variável quando o roteiro existir. Até lá, o dono de conta que perder o aparelho
-  **e** a frase fica sem acesso. O PR-5 (tela) não deveria ir a produção com essa porta fechada sem o dono saber: o
-  aviso está na ficha do PR-5 e na frase de `executa`.
+### Passo humano — o roteiro da conferência (gate humano, sem sessão de agente)
+
+O sistema não faz a chamada de vídeo nem lê documento. O roteiro escrito (formato
+`docs/operating-manual/RUNBOOK-FORMAT.md`) é da equipe e do dono, e precisa existir antes do primeiro uso do comando:
+
+1. Chamada de vídeo; a pessoa mostra documento com foto; o conferente compara com o CNPJ da conta.
+2. O operador avisa o e-mail e o telefone cadastrados, **à mão** (o sistema não envia: ver "O que existe hoje"), com
+   o texto do roteiro. O cadastro do usuário não tem telefone: o roteiro diz de onde vem o número (insumo ausente).
+3. `abrir`, declarando cada conferência e os dois avisos. Sem declarar, o comando não abre (item 46).
+4. 24 h depois, se ninguém contestou, `efetivar`. Contestou: `cancelar`, com o motivo.
 
 ## Destino do dado que já existe e como reverter
 
@@ -580,6 +681,8 @@ Não é fork com opções desta sessão: a regra é do dono e ele ainda não a d
   Revertido o PR-4, o login deixa de pedir o código e os fatores ligados ficam sem efeito: avisar quem ligou.
 - **Perda da chave `AUTH_TOTP_KEYS`:** todo segredo fica ilegível e quem ligou não entra pelo código. A frase segue
   funcionando (o resumo não é cifrado) e desliga o fator; quem não tem a frase depende de liberação.
+- **Pedidos de liberação:** ficam guardados depois de fechados, como registro; não têm dado do cliente além do id da
+  conta. Revertido o PR-8, os abertos ficam sem efeito.
 
 ## Pendente de validação externa
 
@@ -594,6 +697,9 @@ Não é fork com opções desta sessão: a regra é do dono e ele ainda não a d
 - **Router e repositório de funcionários da UT-2.2.** Não existem na `main`; o PR-7 foi escrito pelo BRIEF da UT
   (`docs/accounting/BE-INCR-USUARIOS-DO-TENANT-brief.md:130-132`). Os nomes de arquivo do PR-7 são `assumido` até a
   UT-2.2 entrar.
+- **Telefone cadastrado da conta.** O model `User` não tem telefone. Não procurei em que cadastro a equipe guarda o
+  número do dono; o roteiro humano precisa dizer. Sem telefone, o comando não abre o pedido (`--avisei-telefone`).
+- **Texto da LGPD sobre biometria.** Não pesquisado: o reconhecimento facial está fora de escopo.
 - **Consulta ao Odoo e ao Frappe.** Herdada, não refeita (seção da consulta).
 - **Licença do texto do BIP-39.** A página das listas não declara licença; não li o cabeçalho do BIP. A cópia vem do
   pacote MIT. O conteúdo da lista dentro do pacote 2.5.0 não foi aberto nesta sessão: o item 2 fixa o SHA-256 na hora
@@ -606,7 +712,9 @@ Não é fork com opções desta sessão: a regra é do dono e ele ainda não a d
   o `AUTH_TOTP`; os outros ficam na lacuna.
 - `L-20261222-125436-a506` (já na caixa, expansão): política para impor o fator por papel (F-2F-1 b ou c).
 
-Nenhuma lacuna nova nesta sessão.
+- `L-20261222-145903-afd5` (já na caixa): reconhecimento facial na liberação, a etapa "depois" da resposta do dono.
+- `L-20261222-150118-8c84` (nova, expansão): aviso automático do pedido por e-mail e WhatsApp, quando o conector de
+  e-mail e o BotAdmin existirem.
 
 ## Fora de escopo
 
@@ -616,8 +724,10 @@ Nenhuma lacuna nova nesta sessão.
 - "Esqueci a senha".
 - Aviso por e-mail de fator ligado, desligado ou de login em aparelho novo.
 - Pedir o código de novo em ações sensíveis dentro da sessão (trocar senha, cadastrar certificado).
-- Funcionário com `members.manage` liberar colega, enquanto o F-2F-6 não for respondido com (b).
-- O roteiro de conferência de identidade do F-2F-5 (gate humano).
+- Funcionário com `members.manage` liberar colega (F-2F-6 a).
+- Reconhecimento facial na liberação (`L-20261222-145903-afd5`).
+- Envio automático do aviso por e-mail ou WhatsApp (`L-20261222-150118-8c84`); hoje é passo manual declarado.
+- O roteiro humano da chamada de vídeo e do aviso (gate humano), e guardar imagem ou número de documento.
 - Frase em inglês ou em outro idioma: a lista é a portuguesa para todos.
 - Limite de tentativas de senha no `PUT /api/users/:id`.
 
@@ -628,12 +738,16 @@ Nenhuma lacuna nova nesta sessão.
 - BRIEF do cookie, PR-3 · antes · do PR-4 deste: o login em dois passos nasce sem token no corpo; antes disso a tela
   antiga esperaria `data.token` e quebraria com `secondFactorRequired`.
 - PR-1 · antes · do PR-2; PR-2 · antes · do PR-3; PR-3 · antes · do PR-4; PR-4 · antes · do PR-5; PR-5 · antes · do
-  PR-6: cada um importa o anterior.
+  PR-6: cada um importa o anterior. O PR-6 e o PR-8 podem entrar em qualquer ordem entre si: a liberação revoga os
+  aparelhos se o model já existir (o segundo a entrar liga os dois).
 - UT-2.2 e a tela de funcionários (UT-5) de [[USUARIOS-DO-TENANT]] · antes · do PR-7: sem elas não há router, vínculo
   legível por id nem lista onde pôr a ação.
 - `AUTH_TOTP_KEYS` no ambiente · junto · com o deploy do PR-5: sem ela, ligar o fator responde 503.
-- Roteiro de identidade do F-2F-5 · antes · de `SECOND_FACTOR_RESET_CLI=liberado` em produção: sem ele o comando
-  liberaria conta sem regra de conferência.
+- PR-4 · antes · do PR-8; PR-8 · antes · do PR-5: a tela não vai ao ar sem a saída para quem perdeu aparelho e frase.
+- PR-5 e PR-8 · antes · do PR-9: a faixa lê `resetRequest` e mora na pasta criada no PR-5.
+- Roteiro humano da conferência · antes · do primeiro uso do comando em produção: sem ele o operador não sabe o que
+  conferir nem o texto do aviso. Não trava merge nem deploy.
+- [[EMAIL-CONECTORES]] · independente: o aviso sai à mão até lá.
 - PR-1 e PR-2 deste · independentes · do BRIEF do cookie: podem entrar antes.
 
 ### Ordem entre os dois BRIEFs
@@ -658,8 +772,7 @@ Nenhuma lacuna nova nesta sessão.
   `deploy/base/docker-compose.base.yml`, `server/public/openapi.json`, `my-app/types/contracts/users/**`.
 - **PR-4:** `server/src/controllers/{auth,secondFactor}Controller.ts`, `server/src/routes/{auth,users}.ts`,
   `server/src/middleware/auth.ts`, `server/src/lib/jwt.ts`, `server/src/lib/sessionCookie.ts`,
-  `server/src/features/users/**`, `server/src/jobs/resetSecondFactorCli.ts`, `server/package.json` (script do comando),
-  `server/src/features/accounting/domain/audit/auditCanonical.ts`.
+  `server/src/features/users/**`, `server/src/features/accounting/domain/audit/auditCanonical.ts`.
 - **PR-5:** `my-app/pages/users/{login,profile}.tsx`, `my-app/pages/users/edit/[id].tsx`,
   `my-app/features/users/security/**` (pasta nova), `my-app/lib/services/{auth,secondFactor}.service.ts`,
   `my-app/public/locales/*/common.json`, `my-app/package.json`, `my-app/__tests__/users/**`.
@@ -670,14 +783,19 @@ Nenhuma lacuna nova nesta sessão.
 - **PR-7:** o router e o repositório de funcionários que a UT-2.2 criar (`assumido`), `server/src/features/users/**`,
   `server/src/features/accounting/domain/audit/auditCanonical.ts`, a tela de funcionários da UT-5,
   `my-app/public/locales/*/common.json`.
+- **PR-8:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/features/users/**`,
+  `server/src/jobs/resetSecondFactorCli.ts`, `server/src/jobs/__tests__/resetSecondFactorCli.integration.test.ts`,
+  `server/package.json` (script `second-factor:reset`), `server/src/controllers/secondFactorController.ts`,
+  `server/src/routes/auth.ts`, `server/src/features/accounting/domain/audit/auditCanonical.ts`.
+- **PR-9:** `my-app/features/users/security/**`, `my-app/lib/services/secondFactor.service.ts`,
+  `my-app/public/locales/*/common.json`, `my-app/__tests__/users/avisoPedidoLiberacao.test.tsx`.
 - **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`,
   `server/src/features/accounting/domain/audit/auditCanonical.ts`, `server/src/jobs/PurgeDeletedRecords.ts`,
   `server/src/lib/logEvents.ts`, `server/public/openapi.json`, `server/package.json`, `my-app/package.json`.
 
 ## Frase de `executa`
 
-> executa o BRIEF `docs/accounting/BE-INCR-SEGUNDO-FATOR-LOGIN-brief.md`, PRs 1 a 6, com a frase de 12 palavras como
-> está escrita e F-2F-6 = (a); os PRs 3 em diante depois do BRIEF do cookie (PR-1 dele antes do PR-3, PR-3 dele antes do
-> PR-4); o PR-7 só depois da UT-2.2 e da tela de funcionários; cria o nó `SEGUNDO-FATOR-LOGIN` com esta autorização;
-> revisão independente em todos. Sei que, até eu dizer como a identidade é conferida, o comando de liberação não roda
-> em produção.
+> executa o BRIEF `docs/accounting/BE-INCR-SEGUNDO-FATOR-LOGIN-brief.md`, PRs 1 a 6, 8 e 9, com a frase de 12 palavras
+> e o pedido de liberação com 24 horas como estão escritos; os PRs 3 em diante depois do BRIEF do cookie (PR-1 dele
+> antes do PR-3, PR-3 dele antes do PR-4); o PR-8 antes do PR-5; o PR-7 só depois da UT-2.2 e da tela de funcionários;
+> cria o nó `SEGUNDO-FATOR-LOGIN` com esta autorização; revisão independente em todos.
