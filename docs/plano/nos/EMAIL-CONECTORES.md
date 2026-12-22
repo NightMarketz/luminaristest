@@ -4,20 +4,20 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "E-mail: porta única de envio, caixa do cliente por OAuth (Google e Microsoft), caixa da Luminaris para senha e segundo fator, e MCP para os assistentes"
 estado: "planned"
-estado_detalhe: "22/12: PRE-ADR-ENTREGA Accepted; F-EN-1 (a), F-EN-3 (c) e F-EN-5 (a) respondidos (D-2026-12-22-ENTREGA-FORKS). Caixa do cliente por OAuth desde 19/12 (D-2026-12-19-EMAIL-TRES-LIGACOES); L-EMAIL-1 segue com o advogado. Sem BRIEF, sem `executa`, sem código"
+estado_detalhe: "22/12: PRE-ADR-ENTREGA Accepted; F-EN-1 (a), F-EN-3 (c) e F-EN-5 (a) respondidos (D-2026-12-22-ENTREGA-FORKS). O incremento 1 (porta, registro de envio e remetente `PLATFORM`) tem BRIEF: PR-0, PR-1 e PR-2 de docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md. A caixa do cliente por OAuth (D-2026-12-19-EMAIL-TRES-LIGACOES; incrementos 3 e 4) segue sem BRIEF; L-EMAIL-1 segue com o advogado. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-19-EMAIL-TRES-LIGACOES]]", "[[D-2026-12-22-ENTREGA-FORKS]]", "[[TEAMMATES]]?"]
 autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\"; 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'; 'um por cliente'; 'Sim, as quatro (Recomendado)'. Dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731) e as respostas a F-EN-1, F-EN-3 e F-EN-5 (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota, o PRE-ADR e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
-write_set: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/features/email/**", "server/src/jobs/EmailDeliveryScheduler.ts", "server/src/server.ts", "server/src/controllers/emailController.ts", "server/src/routes/email.ts", "server/src/routes/index.ts", "server/src/routes/docs/**", "server/src/middleware/tenantMemberGate.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/.env.example", "my-app/features/email/**", "my-app/pages/settings/email/**", "my-app/public/locales/*/common.json", "docs/operating-manual/ROTEIRO-APLICATIVO-OAUTH-CLIENTE.md"]
-registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts"]
+write_set: ["server/src/lib/factory.ts", "server/src/config/env.ts", "server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/jobs/__tests__/emailDeliveryScheduler.test.ts", "deploy/base/docker-compose.base.yml", "server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/features/email/**", "server/src/jobs/EmailDeliveryScheduler.ts", "server/src/server.ts", "server/src/controllers/emailController.ts", "server/src/routes/email.ts", "server/src/routes/index.ts", "server/src/routes/docs/**", "server/src/middleware/tenantMemberGate.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/.env.example", "my-app/features/email/**", "my-app/pages/settings/email/**", "my-app/public/locales/*/common.json", "docs/operating-manual/ROTEIRO-APLICATIVO-OAUTH-CLIENTE.md"]
+registros: ["server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/server.ts", "server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts"]
 perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "sem BRIEF. Depois dele, previsão sonnet com revisor obrigatório: guarda credencial de terceiro e envia para fora"
+perfil_evidencia: "só o incremento 1 tem BRIEF (PR-0 a PR-2 do BRIEF de recuperar senha; previsão sonnet-alto com revisor obrigatório: envia para fora e guarda credencial na env). A caixa do cliente (incrementos 3 e 4) ainda pede BRIEF: guarda credencial de terceiro"
 ---
 # EMAIL-CONECTORES — as três ligações de e-mail
 
-**Estado:** `planned` — 22/12: PRE-ADR Accepted, forks respondidos; sem BRIEF, sem `executa`.  
+**Estado:** `planned` — 22/12: PRE-ADR Accepted, forks respondidos; o incremento 1 tem BRIEF ([`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md), PR-0 a PR-2); o resto sem BRIEF; sem `executa`.  
 **Autorização:** dono, chat, 19/12 e 22/12/2026 (campo `autorizacao`). Cobre esta nota, o PRE-ADR e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-19-EMAIL-TRES-LIGACOES]] e [[D-2026-12-22-ENTREGA-FORKS]]; a ligação 3 também de [[TEAMMATES]].  
 **Desbloqueia:** [[RECUPERAR-SENHA]], [[REGUA-COBRANCA]] (passo de e-mail), [[ALERTAS-ASSINATURAS]]
