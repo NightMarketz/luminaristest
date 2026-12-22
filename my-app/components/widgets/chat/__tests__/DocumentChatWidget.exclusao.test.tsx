@@ -80,7 +80,7 @@ describe('DocumentChatWidget: exclusão que termina depois de trocar de conversa
     await waitFor(() => expect(field()).toBeEnabled());
     await startDeletingA();
 
-    await act(async () => { fireEvent.click(screen.getByTitle('Conversa B', { selector: 'button' })); });
+    await act(async () => { fireEvent.click(screen.getByTitle('Conversa B')); });
     await waitFor(() => expect(field()).toBeEnabled());
     await act(async () => { deletion.resolve(); });
 
@@ -98,7 +98,7 @@ describe('DocumentChatWidget: exclusão que termina depois de trocar de conversa
     await waitFor(() => expect(field()).toBeEnabled());
     await startDeletingA();
 
-    await act(async () => { fireEvent.click(screen.getByTitle('Conversa B', { selector: 'button' })); });
+    await act(async () => { fireEvent.click(screen.getByTitle('Conversa B')); });
     await act(async () => { deletion.resolve(); });
     await act(async () => { openingB.resolve(instance('B')); });
 
