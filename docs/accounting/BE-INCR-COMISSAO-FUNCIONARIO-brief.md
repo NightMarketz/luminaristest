@@ -2,8 +2,7 @@
 
 > **Verdade:** hoje nenhuma venda feita pela tela gera comissão. O percentual do cadastro do funcionário não é lido por
 > nenhum código, e a comissão digitada no DP não tem ligação com a venda. Este BRIEF fecha as duas pontas em 6 PRs.
-> **Risco:** há 3 forks PENDENTES (onde a comissão calculada mora, o que fazer na venda cancelada, quando a comissão da
-> venda a prazo é devida). O BRIEF está escrito na opção recomendada de cada um. A parte "por parcela" depende do código
+> **Risco:** mexe com salário. Os 3 forks foram ratificados em 22/12, todos na opção (a). A parte "por parcela" depende do código
 > da venda parcelada (#1743), que ainda não existe.
 
 Sessão de planejamento. Não traz código e não é `executa`.
@@ -19,8 +18,8 @@ Graus: **V** = li o arquivo nesta sessão (`a10cf3a37`) · **I** = inferido · *
   `REPASSE-PARCEIRO` (ainda sem PR). Para ele o sistema não gera comissão.
 - **O que a lei decidiu por nós:** devolução, cancelamento pedido pelo cliente e falta de pagamento **não** tiram a
   comissão do empregado (TST, Tema 65). Hoje o código cancela a comissão pendente; isso muda.
-- **O que falta decidir (3 forks, §8):** F-CM-1 (arquitetura), F-CM-2 (venda lançada por engano), F-CM-3 (venda a prazo:
-  comissão por parcela recebida ou inteira no mês da venda).
+- **O que você já decidiu (§8):** a comissão mora em tabela própria com trava no banco (F-CM-1); só a venda lançada por
+  engano anula a comissão (F-CM-2); na venda a prazo ela sai por parcela, com a opção "inteira no mês" (F-CM-3).
 - **O que não muda:** venda antiga, comissão já gravada, o lançamento contábil da venda, a folha digitada à mão.
 - **Tamanho:** 6 PRs (contrato, gerar, cancelar e devolver, folha, por parcela, tela).
 
@@ -115,7 +114,7 @@ Desconto de 30,00 no cabeçalho, sem destaque por item.
 
 Hoje o mesmo caso gera R$ 0,00 (M1, M2).
 
-### 2.3 Onde mora (F-CM-1, opção recomendada)
+### 2.3 Onde mora (F-CM-1 a)
 
 - **Prisma, com chave de banco:** `SaleCommission` (uma linha por venda × item × funcionário) e `SaleCommissionDue`
   (uma linha por fato que torna a comissão exigível). Molde: `ReceitaFiscalLinha` (M10).
@@ -173,7 +172,7 @@ comissão do corte é 72,00.
 | Parcela 2 recebida em 20/01 | 180,00 | 48,00 | 24,00 | 2027-01 |
 | Venda devolvida em 05/02; parcela 3 baixada sem caixa | 270,00 | 72,00 | 24,00 | 2027-02 |
 
-### 2.6 Cancelar e devolver (F-CM-2, opção recomendada)
+### 2.6 Cancelar e devolver (F-CM-2 a)
 
 - **Devolução e cancelamento:** a comissão fica como está (L3). O espelho não muda de status.
 - **Venda lançada por engano:** o cancelamento aceita `commissionEffect = 'VOID_ENTRY_ERROR'`, com `reason`
@@ -500,7 +499,7 @@ visível na tabela `commissions`; o PR-3 sozinho não lança nada enquanto não 
 | Branch | `dev/cm-0-contrato` | `dev/cm-1-gerar` | `dev/cm-2-cancelar` | `dev/cm-3-folha` | `dev/cm-4-parcela` | `dev/cm-5-tela` |
 | Destino | `main` | `main` | `main` | `main` | `main` | `main` |
 | Sobreposição | quem mexer em `schema.prisma` (motor da folha, #1743 PR-0) | `SalesPlugin.ts` e controllers da venda: #1743 PR-1, lote da onda 1 (`a5c1`) | `SalesCancellationService`: #1743 PR-2, #1737 | `features/dp/**`: F2 PR-3 a PR-5 do `PES-4`; `lib/factory.ts` | `ReceivableService` e controller do recibo: #1743, `PAGAMENTO-MISTO` | área financeira do `my-app`: #1743 PR-4 |
-| Dependências | F-CM-1 ratificado | PR-0 | PR-1; F-CM-2 ratificado | PR-1 | PR-1; #1743 PR-1 e PR-2 em código; F-CM-3 ratificado | PR-2, PR-3; PR-4 para o seletor |
+| Dependências | nenhuma | PR-0 | PR-1 | PR-1 | PR-1; #1743 PR-1 e PR-2 em código | PR-2, PR-3; PR-4 para o seletor |
 | Tamanho | cerca de 11 arquivos, 450 linhas | 15 arquivos, cerca de 800 linhas | cerca de 8 arquivos, 350 linhas | cerca de 13 arquivos, 650 linhas | cerca de 7 arquivos, 350 linhas | cerca de 13 arquivos, 700 linhas |
 | Aprovação | revisor (migração em dinheiro) | revisor | revisor (lei) | revisor (folha) | revisor (lei) | verde |
 | Depois de pronto | rodar a migração; nada visível | `sync-preset` de `sales`, serviço e produto; venda nova com profissional gera comissão | cancelar e devolver mantêm a comissão | o exigível aparece no DP como lançamento | venda a prazo passa a liberar por parcela | o dono vê o painel |
@@ -516,9 +515,11 @@ visível na tabela `commissions`; o PR-3 sozinho não lança nada enquanto não 
 
 ## 8. Forks
 
-O BRIEF está escrito na opção recomendada. Nenhum código começa antes da resposta.
+Os três foram respondidos pelo dono em 22/12/2026 (`D-2026-12-22-RESPOSTAS-DOS-BRIEFS`). O BRIEF já estava escrito na opção (a) de cada um.
 
-### F-CM-1 — onde mora a comissão calculada (arquitetura) — **RATIFICAÇÃO PENDENTE**
+### F-CM-1 — onde mora a comissão calculada (arquitetura) — **RATIFICADO: (a)**
+
+Fala do dono, em pergunta que juntava três recomendações: "Aceitar as 3 (Recomendado)".
 
 | Opção | O que é | Custo real |
 |---|---|---|
@@ -531,7 +532,9 @@ imutabilidade (L1 a L4); o destino §14 pede "constraint de banco para idempotê
 `PRE-ADR-DINHEIRO` (ainda fora da `main`) diz "venda, comissão, cadastro de funcionário: DynamicTable (como hoje)".
 Por isso é fork, e não escolha de rotina. O percentual e a marca do catálogo continuam no DynamicTable nas três.
 
-### F-CM-2 — venda cancelada e a comissão (lei) — **RATIFICAÇÃO PENDENTE**
+### F-CM-2 — venda cancelada e a comissão (lei) — **RATIFICADO: (a)**
+
+Fala do dono: "Anular só o engano (Recomendado)".
 
 | Opção | O que é | Custo real |
 |---|---|---|
@@ -541,7 +544,9 @@ Por isso é fork, e não escolha de rotina. O percentual e a marca do catálogo 
 
 A parte "mantém na devolução e no cancelamento pelo cliente" não é fork: é o Tema 65 (L3).
 
-### F-CM-3 — comissão da venda a prazo: quando é devida (lei) — **RATIFICAÇÃO PENDENTE**
+### F-CM-3 — comissão da venda a prazo: quando é devida (lei) — **RATIFICADO: (a)**
+
+Fala do dono: "Por parcela, com opção (Recomendado)".
 
 | Opção | O que é | Custo real |
 |---|---|---|
@@ -600,9 +605,6 @@ venda, §2.4), `fb6b` (por isso toda baixa conta, §2.5) e `ef49` (não nos atin
 
 ## 13. Dependências de merge
 
-- F-CM-1 ratificado · antes do PR-0 · a migração nasce com o desenho errado.
-- F-CM-2 ratificado · antes do PR-2 · o cancelamento muda de regra duas vezes.
-- F-CM-3 ratificado · antes do PR-4 · o padrão da coluna muda depois de haver comissão gravada.
 - #1743 PR-1 e PR-2 (código) · antes do PR-4 · não há título de origem venda para ler.
 - #1743 PR-0 (`schema.prisma`) · antes ou depois do PR-0, nunca junto · conflito de migração.
 - F2 PR-5 do `PES-4` · logo depois do PR-3 · a pendência `LANCAMENTO_DUPLICADO_COM_VENDA` não bloqueia a folha.

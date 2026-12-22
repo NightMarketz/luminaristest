@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "financeiro"
 titulo: "Comissão do funcionário: o percentual do cadastro gera a comissão na venda, o dono vê gerada × devida, e o valor devido chega ao DP uma vez só"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito, com 3 forks PENDENTES (F-CM-1 arquitetura, F-CM-2 venda lançada por engano, F-CM-3 comissão da venda a prazo). Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito, com os 3 forks ratificados em 22/12, todos na opção (a). Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-LIDER-DE-MERCADO]]", "[[VENDA-PARCELADA]]", "[[PES-4]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e, na onda 1, por escrito, \"Buscar defeitos e features importantes nos módulos de produto e vendas\" (D-2026-12-22-LIDER-DE-MERCADO, #1731; a nota diz \"falta de função vira proposta de BRIEF\"). Cobre só documento: esta nota e o BRIEF. Nenhum código"
 ancora_sdd: "—"
@@ -13,11 +13,11 @@ prs: []
 write_set: ["server/prisma/migrations/**", "server/src/features/sales/**", "server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts", "server/src/features/dynamicTables/rules/plugins/sales/commissions.ts", "server/src/features/dynamicTables/domain/presets/modules/service/**", "server/src/features/dynamicTables/domain/presets/modules/product/**", "server/src/features/dynamicTables/domain/presets/modules/finance/SalesModule.ts", "server/src/features/accounting/dtos/AccountingScopeSettingsDto.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/features/accounting/services/ReceivableService.ts", "server/src/features/dp/ports/**", "server/src/features/dp/models/lancamento.ts", "server/src/features/dp/services/DpComissaoService.ts", "server/src/features/dp/repositories/**", "server/src/features/dp/dtos/**", "server/src/controllers/dynamicTablesController.ts", "server/src/controllers/dynamicTableVersionsController.ts", "server/src/controllers/salesCommissionsController.ts", "server/src/controllers/accountingSettingsController.ts", "server/src/routes/sales.ts", "server/src/routes/dp.ts", "server/src/jobs/accountingSyncReconcile.job.ts", "my-app/features/dashboard/category-views/finance/**", "my-app/features/dev/seed/**", "my-app/lib/services/**", "my-app/public/locales/**", "my-app/types/contracts/**"]
 registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/docs/sales.paths.ts", "server/src/routes/docs/dp.paths.ts"]
 perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "BRIEF em docs/accounting/BE-INCR-COMISSAO-FUNCIONARIO-brief.md, com 3 forks PENDENTES. Depois da ratificação, previsão opus-medio: dois models novos, valor que entra na folha e regra trabalhista (CLT art. 466 e TST Tema 65); revisor obrigatório nos PRs 0 a 4"
+perfil_evidencia: "BRIEF em docs/accounting/BE-INCR-COMISSAO-FUNCIONARIO-brief.md, com os 3 forks ratificados. Previsão opus-medio: dois models novos, valor que entra na folha e regra trabalhista (CLT art. 466 e TST Tema 65); revisor obrigatório nos PRs 0 a 4"
 ---
 # COMISSAO-FUNCIONARIO — o percentual do funcionário vira comissão na venda e chega à folha
 
-**Estado:** `planned` — 22/12: BRIEF escrito, com 3 forks PENDENTES. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito, com os 3 forks ratificados na opção (a). Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-LIDER-DE-MERCADO]]; [[VENDA-PARCELADA]] (só o PR-4, comissão por parcela); [[PES-4]] (o lançamento informado do DP, já na `main`)  
 **Desbloqueia:** a comissão do empregado na folha do [[PES-4]] e nas telas do [[FE-INCR-DP]]; a regra "comissão ou cota-parte" que o `REPASSE-PARCEIRO` (em `origin/dev/pre-adr-dinheiro`, sem PR) reusa  
@@ -46,7 +46,7 @@ Profissional com contrato de parceria em vigor não recebe comissão: recebe cot
 - Venda à vista ou no cartão: devida inteira no mês da venda (CLT, art. 466 caput).
 - Venda em prestações: devida na proporção de cada liquidação (CLT, art. 466 § 1º).
 
-## Forks pendentes (no BRIEF, §8)
+## Forks ratificados em 22/12 (no BRIEF, §8)
 
 | Fork | Pergunta | Recomendada |
 |---|---|---|
