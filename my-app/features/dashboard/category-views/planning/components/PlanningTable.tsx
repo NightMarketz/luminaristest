@@ -83,7 +83,7 @@ export function PlanningTable({
             ...fieldColumns,
             {
                 id: 'actions',
-                label: t('actions', 'Actions'),
+                label: t('actionsColumn', 'Actions'),
                 defaultVisible: !isWidgetMode,
                 defaultWidth: 80,
                 minWidth: 50,

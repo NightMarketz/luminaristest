@@ -193,7 +193,7 @@ trouxe); sobreposição de arquivo não conta. Sem a ligação conferida, omita:
 revisor recusa commit ou PR por falta de trailer (gate novo entra como nó do plano): é medida do painel, não barreira.
 
 **Modelo e subida** (dono, 2026-12-02 — ver "Ratificações do próprio template"). Correção com teste-guarda roda em
-Sonnet 5.5. Sobe para Opus 5.5 uma vez, e só por falha objetiva: (1) o teste-guarda continua vermelho com o fix
+Sonnet. Sobe para Opus uma vez, e só por falha objetiva: (1) o teste-guarda continua vermelho com o fix
 mínimo; (2) check do PR vermelho; (3) lacuna devolvida (volta a `aberta` depois de `em-pr`); (4) FAIL do revisor.
 "Parece difícil", tamanho do diff e domínio da lacuna não são motivo de subida. Registre na ficha da execução
 (`painel-da-linha`): `subiu_para_opus` e `motivo_subida`.
