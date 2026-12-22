@@ -1,7 +1,15 @@
 # PRE-ADR-FECHAMENTO-ASSISTIDO — Conciliação de contas, DLPA/DMPL, notas explicativas e checklist de fechamento
 
 - **Data:** 2026-10-22
-- **Status:** **Proposed**. Os forks F-FA-0..13 estão todos **PENDENTES**. Nenhum código autorizado sem "executa".
+- **Status:** **Accepted 2026-12-22**. Dono, chat, questionário de 22/12/2026, à pergunta "O que faço com as decisões
+  paradas desde 22/10?": *"Aceitar as recomendações, com reconferência (Recomendado)"*. O texto da opção dizia: "Vale
+  como sua ratificação de F-VR e F-FA na opção recomendada. Antes de gravar, reconfiro cada uma no código de hoje; a que
+  não se sustentar volta a você, sozinha." A reconferência foi feita em `32984b0c4` e os 14 forks se sustentam (§5.0).
+  Cédula: [`D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS`](../plano/decisoes/D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS.md);
+  origem: `D-2026-12-22-LIDER-DE-MERCADO` (#1731). **Não é `executa`:** nenhum código está autorizado.
+- **Nós:** [`FECHAMENTO-ASSISTIDO`](../plano/nos/FECHAMENTO-ASSISTIDO.md) e
+  [`PROVISOES-AGENDADAS`](../plano/nos/PROVISOES-AGENDADAS.md). ADR do F-FA-2:
+  [`ADR-PROVISAO-AGENDADA`](ADR-PROVISAO-AGENDADA.md).
 - **Autorização:** dono, chat, 2026-10-22: *"Autorizo só as de planejamento"* (repassada pela sessão coordenadora do
   pacote de lacunas contábeis). Cobre **este PRE-ADR** e o esqueleto de BRIEF da §6. Não cobre código, não cobre
   `executa` e nenhum fork aqui se auto-ratifica.
@@ -11,11 +19,13 @@
      e como PROPOSTO em `docs/plano/destino/06-catalogo-completo-de-modulos-16-dominios.md:75`. O pedido dizia "crie a
      nota do seu nó", mas `docs/plano/README.md` §Fold manda: *"Proposta nova só vira nota em `nos/` depois de PRE-ADR
      ratificado"*. **Não criei a nota.** O PRE-ADR é o artefato; a nota nasce no fold da ratificação (F-FA-13).
+     *Em 22/12/2026 a nota nasceu, com a ratificação.*
   2. **`RB-CONTABIL` é outro trabalho.** As quatro lacunas pedidas (conciliação, DLPA/DMPL, notas, checklist) são todas
      do `FECHAMENTO-ASSISTIDO`. O `RB-CONTABIL` é a generalização do builder de relatórios do CRM para o razão
      (`PROPOSTA…:238`). Planejá-lo aqui seria dimensionar além do pedido (regra 5). Fica como fronteira (F-FA-1).
   3. **A seção F3 ainda espera Q1/Q10 do dono** (régua F) e a **Q5** (provisões × [[R-motor-regras]]). Este PRE-ADR não
-     decide nenhuma: a Q5 está registrada como F-FA-2.
+     decide nenhuma: a Q5 está registrada como F-FA-2. *Em 22/12/2026 o dono respondeu Q5 (a), Q10 (a) e Q11 (a)
+     (`D-2026-12-22-LIDER-DE-MERCADO`, #1731).*
 - **Autor:** `sessao-planejamento` (agente). Os forks são do dono.
 - **Base:** `origin/main` = `672031c5`.
 - **Dossiê legal:** `pesquisas-legais/fechamento-assistido-dlpa-dmpl-notas/relatorio.md` (lido em 22/10/2026).
@@ -133,7 +143,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 | Com | Colide? | Por quê |
 |---|---|---|
 | Fronteira DT × Prisma | Não | A DLPA, as notas e o fechamento são desenhados pela lei. A conferência precisa ser imutável por construção (trilha). As quatro peças ficam em **Prisma first-class**. O usuário configura só *quais* checks valem (flag), não cria check (F-FA-12) |
-| [[R-motor-regras]] ("template gera lançamento") | **Só a parte de provisões** | Nenhuma peça aqui gera lançamento. Conciliação, DLPA, notas e checklist **só leem** o razão. As provisões recorrentes ficam no F-FA-2, que repete a Q5 sem decidir |
+| [[R-motor-regras]] ("template gera lançamento") | **Só a parte de provisões** | Nenhuma peça aqui gera lançamento. Conciliação, DLPA, notas e checklist **só leem** o razão. As provisões recorrentes ficam no F-FA-2, ratificado em 22/12/2026 na opção (a): [`ADR-PROVISAO-AGENDADA`](ADR-PROVISAO-AGENDADA.md) |
 | `postEntry` (caminho quente, todas as pontes) | Não, se F-FA-3 → (a) | A recomendação não toca `PostingService`. A opção (b) tocaria e por isso não é a recomendada |
 | [[T5]] (correção por estorno) | Não | Conferência desatualizada pede nova conferência, não edição de lançamento |
 | ECD em produção (`buildEcdFile`) | Controlada | J210/J215/J800 entram atrás de flag no DTO do export (F-FA-8). Sem o flag, o arquivo sai idêntico ao de hoje (teste de igualdade byte a byte) |
@@ -203,9 +213,31 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - **Gate (F-FA-11):** `hardClosePeriod` exige a última rodada **verde e atual**, ou um override do contador ativo com
   motivo (auditado). `softClosePeriod` só avisa.
 
-## 5. Forks (todos RATIFICAÇÃO PENDENTE)
+## 5. Forks (todos ratificados pelo dono em 22/12/2026, na opção recomendada)
+
+### 5.0 Reconferência de 22/12/2026 (base `32984b0c4`)
+
+A ratificação veio com uma condição: reconferir cada fork no código de hoje. A sessão coordenadora fez isso em
+22/12/2026. **Os 14 forks se sustentam.** Nenhum voltou ao dono. O que mudou desde 22/10 é de fato, não de escolha:
+
+| O que mudou | Vale para | Grau |
+|---|---|---|
+| A citação `FILA-ORDEM.md:94` ficou velha. A fila foi refeita no #1731: o nó está na onda 4 ("Gestão"), antes de `PROVISOES-AGENDADAS` | F-FA-0 | verificado |
+| País na borda ([`ADR-PAIS-NA-BORDA`](ADR-PAIS-NA-BORDA.md), Accepted em 24/11, depois deste PRE-ADR). No **centro** ficam a movimentação do patrimônio líquido e o checklist de fechamento. Na **borda** `server/src/features/accounting/paises/br/` ficam a escolha DLPA × DMPL pelas NBC, os registros J210, J215 e J800 e as checagens de tributo brasileiro | F-FA-6, 7, 8 e 12 | verificado (regra); inferido (o arquivo exato é do BRIEF) |
+| `sync/bridges/` virou `services/bridges/`; mappers em `domain/mappers/` | §2.2 e §12 | verificado |
+| O fechamento anual é `services/ExerciseClosingService.ts`. Não existe `ClosingService.ts` | §2.2, PR-1 | verificado |
+| `HARD_CLOSED` segue terminal | F-FA-11: `services/PeriodService.ts:21,126-159` | verificado |
+| `canReopenPeriod` | F-FA-10: `policies/AccountingPolicy.ts:256` | verificado |
+| `sanitizeRtfForSped` é usado em `services/SpedGenerationService.ts:31,370` | F-FA-9 | verificado |
+| Contas 2.1.7.01/02/03, 2.3.1.01, 2.3.2.01 e 2.3.3.01 | F-FA-6: `fixtures/ChartOfAccountsFixture.ts:65-84` | verificado |
+| Nenhum código de J210, J215, `EquityStatement` ou `ClosingChecklist` existe | todo o §6 continua por fazer | verificado |
+
+Os caminhos acima partem de `server/src/features/accounting/`. As linhas `arquivo:linha` da §2.2 são as de
+`672031c5` (22/10) e **não foram reescritas**: o BRIEF relê cada uma na `main` do dia. Onde a §4, a §6 ou a §12 dizem
+`lib/sped.ts` para J210/J215/J800, ou "check de apuração" no registro central, leia com os ajustes de F-FA-6, 7, 8 e 12.
 
 ### F-FA-0 — Um nó ou quatro?
+- **RATIFICADO (dono, 22/12/2026): (a).** Ajuste: a fonte `FILA-ORDEM.md:94` ficou velha; a fila do #1731 mantém o nó com este nome, na onda 4. Os cinco PRs da §6 são o ponto de partida do BRIEF, que os recorta pelo limite de 15 arquivos e 800 linhas.
 - (a) **Um nó `FECHAMENTO-ASSISTIDO`, cinco PRs** (ordem na §6). *Recomendado:* as peças se encontram no checklist,
   e a fila F3 já tem o nó com esse nome (`FILA-ORDEM.md:94`).
 - (b) Quatro nós (`CONCILIACAO-CONTAS`, `DEMONSTRACOES-PL`, `NOTAS-EXPLICATIVAS`, `FECHAMENTO-ASSISTIDO`). A régua fica
@@ -213,13 +245,15 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: `PROPOSTA…:237`.
 
 ### F-FA-1 — `RB-CONTABIL` neste PRE-ADR?
+- **RATIFICADO (dono, 22/12/2026): (a).** Sem ajuste. O `RB-CONTABIL` segue no tema "Gerencial" do #1731, com PRE-ADR próprio.
 - (a) **Não: PRE-ADR próprio, depois.** *Recomendado:* é generalizar o `CrmReportDefinition.source` para o razão. É
   outro contrato e outro risco, e nada das quatro lacunas depende dele. A DLPA/DMPL é demonstração **fixa da lei**,
   não relatório configurável.
 - (b) Sim, junto.
 - Fonte: `PROPOSTA…:238`; regra 5 da `sessao-planejamento`.
 
-### F-FA-2 — Provisões recorrentes × [[R-motor-regras]] (é a **Q5** do dono, repetida sem decidir)
+### F-FA-2 — Provisões recorrentes × [[R-motor-regras]] (é a **Q5** do dono)
+- **RATIFICADO (dono, 22/12/2026): (a).** É também a Q5 (a) do #1731. O ADR é o [`ADR-PROVISAO-AGENDADA`](ADR-PROVISAO-AGENDADA.md) e o nó é o [`PROVISOES-AGENDADAS`](../plano/nos/PROVISOES-AGENDADAS.md). Limite gravado no ADR: o sistema não decide conta, valor nem condição, e nada é postado sem pessoa.
 - (a) ADR que define "cópia agendada revisada por humano" como fora da rejeição. O precedente é o job de depreciação
   do C8, que cria lançamento idempotente por chave. Aqui seria criar **DRAFT** para o maker-checker.
 - (b) Manter a rejeição; provisão fica manual (CSV mensal).
@@ -228,6 +262,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: `PROPOSTA…:236,355-357`; `rejeitadas/R-motor-regras.md`.
 
 ### F-FA-3 — "Trava da conta conferida"
+- **RATIFICADO (dono, 22/12/2026): (a).** Sem ajuste. `postEntry` não muda (`services/PostingService.ts:379`, verificado em `32984b0c4`).
 - (a) **Conferência que perde a validade:** lançar continua livre no período `OPEN`. A conferência vira `STALE`
   pelo retrato (Σd, Σc, nº de partidas) e o checklist reprova. A trava dura é o fechamento do período, que já existe.
   *Recomendado:* não toca o `postEntry` (os 16 `sourceType` de ponte passam por ele). Também não cria um segundo mecanismo de bloqueio
@@ -238,18 +273,21 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: `PostingService.ts:125,142`; página "Conciliar Lançamentos" da Alterdata.
 
 ### F-FA-4 — Conferir com diferença
+- **RATIFICADO (dono, 22/12/2026): (a).** Sem ajuste. A pergunta 5 da §9 ao contador segue aberta e só calibra o texto mínimo da justificativa.
 - (a) **Só com diferença zero, ou com justificativa em texto (≥ 10 caracteres), auditada.** *Recomendado:* é o
   "pendente exige observação" da Alterdata. Diferença justificada aparece como `WARN` no checklist, não como `PASS`.
 - (b) Só com diferença zero.
 - Fonte: Alterdata (§2.4).
 
 ### F-FA-5 — Fontes de composição na v1
+- **RATIFICADO (dono, 22/12/2026): (a).** Sem ajuste. A pergunta 3 da §9 ao contador segue aberta e calibra o seed.
 - (a) **AR em aberto, AP em aberto, imobilizado (custo e depreciação acumulada) e saldo final do extrato importado;
   o resto, manual.** *Recomendado:* os quatro já existem como serviço de leitura.
 - (b) Só manual na v1.
 - (c) (a) + estoque (`InventoryService`) e tributos a recolher (apurações). Mais cobertura, mais PR.
 
 ### F-FA-6 — Como classificar os fatos do PL (J215)
+- **RATIFICADO (dono, 22/12/2026): (c).** Ajuste (país na borda): os tipos de fato do patrimônio líquido, a regra por `sourceType` e contrapartida e o override por partida ficam no **centro**. A tradução de cada tipo para o J215 (`COD_HIST_FAT`, descrição) e o rótulo "JCP" ficam em `paises/br/`.
 - (a) Tabela de regra por `sourceType` + conta de contrapartida (ex.: `closing` → "Resultado do exercício";
   contrapartida em 2.1.7.01/02 → "Distribuição de lucros/JCP"). O resto cai em "Outras mutações".
 - (b) Tag manual obrigatória em todo lançamento manual que toque o PL.
@@ -259,6 +297,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: Manual ECD L9 J215 (`COD_HIST_FAT` livre); NBC TG 1002 item 6.1 e NBC TG 1001 item 6.1 (lista de itens mínimos).
 
 ### F-FA-7 — Porte (micro × pequena) e escolha DLPA × DMPL
+- **RATIFICADO (dono, 22/12/2026): (a).** Ajuste (país na borda): porte micro × pequena, NBC TG 1001/1002, ITG 1000 e Lei 6.404 são Brasil. A regra que escolhe DLPA × DMPL e diz se as notas são obrigatórias mora em `paises/br/`. O centro pergunta a uma porta e recebe "qual demonstração" e "notas obrigatórias: sim ou não".
 - (a) **Derivar o porte da receita bruta do exercício anterior no razão, com override do contador no
   `CompanyFiscalProfile`.** DLPA por padrão. DMPL quando o porte é pequena **e** o PL mexeu fora de LPA, ou quando o
   regime é Lucro Real. *Recomendado:* segue NBC TG 1001 item 6.2 e ITG 1000 itens 5, 10 e 11 sem pedir dado novo ao
@@ -268,6 +307,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: dossiê §1; `schema.prisma:1728-1729`.
 
 ### F-FA-8 — J210/J215/J800 na ECD
+- **RATIFICADO (dono, 22/12/2026): (b).** Ajuste (país na borda): `buildJ210`, `buildJ215` e `buildJ800` nascem em `paises/br/`, não em `lib/sped.ts`. O flag fica desligado até o teste no PVA do H1 (§8, item 1, segue aberto).
 - (a) Sempre que houver dado.
 - (b) **Flag no DTO do export (`includeEquityStatement`, `includeNotes`), padrão desligado até o teste no PVA do H1.**
   *Recomendado:* omitir não reprova o PVA, emitir errado reprova. É o mesmo cuidado do J801.
@@ -275,6 +315,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: Manual ECD L9 (tabela de obrigatoriedade; REGRA_VALIDA_DMPL_COM_SALDO_FIN e REGRA_VALIDA_TOT_AGLUTINACAO_J215).
 
 ### F-FA-9 — Corpo da nota
+- **RATIFICADO (dono, 22/12/2026): (c).** Ajuste de caminho: o sanitizador é chamado em `services/SpedGenerationService.ts:31,370`.
 - (a) Texto com variáveis da lista fechada, renderizado para RTF pelo servidor.
 - (b) Só upload de `.rtf` pronto (padrão do J801).
 - (c) **Os dois:** texto com variáveis por padrão, e upload de `.rtf` para quem já tem as notas no Word.
@@ -283,12 +324,14 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: Alterdata (variáveis); `sped.ts:645`.
 
 ### F-FA-10 — Quem aprova nota e quem passa por cima do checklist
+- **RATIFICADO (dono, 22/12/2026): (a).** Ajuste de caminho: `canReopenPeriod` está em `policies/AccountingPolicy.ts:256`.
 - (a) **Só o contador ativo** (`AccountantAssignment` ACTIVE), com o fallback do dono sem contador, como no
   `canReopenPeriod`. *Recomendado:* ITG 2000 (R1) item 12.
 - (b) Qualquer `canClosePeriod`.
 - Fonte: `IAccountingPolicy.ts:164-167`.
 
 ### F-FA-11 — O que o checklist bloqueia
+- **RATIFICADO (dono, 22/12/2026): (c).** Ajuste de caminho: `HARD_CLOSED` terminal em `services/PeriodService.ts:21,126-159`.
 - (a) Bloqueia `softClose` e `hardClose`.
 - (b) Só avisa.
 - (c) **Bloqueia `hardClose` (terminal), avisa no `softClose`; override do contador ativo com motivo, auditado.**
@@ -297,6 +340,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
 - Fonte: `PeriodService.ts`; `PROPOSTA…:237` ("SOFT→HARD condicionado ao checklist").
 
 ### F-FA-12 — Checks e modelos: código ou configuração do usuário?
+- **RATIFICADO (dono, 22/12/2026): (a).** Ajuste (país na borda): o registro de checks, a rodada e o gate ficam no **centro**. Os checks de tributo brasileiro (apuração do Simples, PIS/Cofins, IBS/CBS, IRPJ/CSLL) e os modelos de nota da ITG 1000 ficam em `paises/br/` e entram no registro pela composição do `lib/factory.ts`. Fronteira com o `CICLO-FISCAL`: o check só **lê** a situação da apuração; quem calcula, confirma e agenda é o `CICLO-FISCAL`.
 - (a) **Checks e modelos de nota em código (lista fechada), com liga/desliga por escopo em Prisma.** *Recomendado:* a
   lista é desenhada pela lei e pelo produto; check novo é PR com teste. Contador que quer item próprio usa nota ou
   observação.
@@ -304,6 +348,7 @@ que ela não tem: o **saldo composto** e a conferência que **perde a validade s
   fechamento.
 
 ### F-FA-13 — Id e fold
+- **RATIFICADO (dono, 22/12/2026): (a).** A nota nasceu neste PR, com o `write_set` nos caminhos de hoje (§12).
 - (a) **Manter `FECHAMENTO-ASSISTIDO`; a nota em `docs/plano/nos/` nasce no PR da ratificação, com `write_set` da
   §6.** *Recomendado:* `docs/plano/README.md` §Fold.
 - (b) Outro id.
@@ -505,6 +550,10 @@ export interface RegJ800Input { tipoDoc: '001'|'002'|'003'|'010'|'011'|'012'|'09
 - **`RB-CONTABIL`**: PRE-ADR próprio (F-FA-1).
 
 ## 12. Como entra na fila (depois da ratificação)
+
+> **22/12/2026:** ratificado. A cédula e as duas notas existem (links no cabeçalho). O `write_set` vale com os caminhos
+> de hoje, que estão no frontmatter de cada nota: `lib/sped.ts` sai da lista de arquivos novos, entra `paises/br/**`.
+> Falta o BRIEF e, depois, o `executa`.
 
 Ratificado → `decisoes/D-<data>-FECHAMENTO-ASSISTIDO-FORKS.md` + nota `nos/FECHAMENTO-ASSISTIDO.md` (`write_set`:
 `server/src/features/accounting/{services,repositories,dtos,controllers,policies}/**` dos nomes da §6,
