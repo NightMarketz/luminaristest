@@ -4,20 +4,20 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "E-mail: porta única de envio, caixa do cliente por OAuth (Google e Microsoft), caixa da Luminaris para senha e segundo fator, e MCP para os assistentes"
 estado: "planned"
-estado_detalhe: "22/12: PRE-ADR-ENTREGA Accepted; F-EN-1 (a), F-EN-3 (c) e F-EN-5 (a) respondidos (D-2026-12-22-ENTREGA-FORKS). O incremento 1 (porta, registro de envio e remetente `PLATFORM`) tem BRIEF: PR-0, PR-1 e PR-2 de docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md. A caixa do cliente por OAuth (D-2026-12-19-EMAIL-TRES-LIGACOES; incrementos 3 e 4) segue sem BRIEF; L-EMAIL-1 segue com o advogado. Sem `executa`, sem código"
+estado_detalhe: "22/12: PRE-ADR-ENTREGA Accepted; F-EN-1 (a), F-EN-3 (c) e F-EN-5 (a) respondidos (D-2026-12-22-ENTREGA-FORKS). O incremento 1 (porta, registro de envio e remetente `PLATFORM`) tem BRIEF: PR-0, PR-1 e PR-2 de docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md. O incremento 3 (caixa do cliente, Gmail de empresa, remetente `TENANT`) tem BRIEF: docs/accounting/BE-INCR-EMAIL-CONECTORES-brief.md, 9 PRs (EC-PR-0 a EC-PR-8), 38 itens, com o fork F-EC-1 pendente. O incremento 4 (Gmail gratuito e Outlook) segue sem BRIEF e espera L-EMAIL-1, com o advogado. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-19-EMAIL-TRES-LIGACOES]]", "[[D-2026-12-22-ENTREGA-FORKS]]", "[[TEAMMATES]]?"]
 autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\"; 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'; 'um por cliente'; 'Sim, as quatro (Recomendado)'. Dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731) e as respostas a F-EN-1, F-EN-3 e F-EN-5 (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota, o PRE-ADR e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
-write_set: ["server/src/lib/factory.ts", "server/src/config/env.ts", "server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/jobs/__tests__/emailDeliveryScheduler.test.ts", "deploy/base/docker-compose.base.yml", "server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/features/email/**", "server/src/jobs/EmailDeliveryScheduler.ts", "server/src/server.ts", "server/src/controllers/emailController.ts", "server/src/routes/email.ts", "server/src/routes/index.ts", "server/src/routes/docs/**", "server/src/middleware/tenantMemberGate.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/.env.example", "my-app/features/email/**", "my-app/pages/settings/email/**", "my-app/public/locales/*/common.json", "docs/operating-manual/ROTEIRO-APLICATIVO-OAUTH-CLIENTE.md"]
-registros: ["server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/server.ts", "server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts"]
-perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "só o incremento 1 tem BRIEF (PR-0 a PR-2 do BRIEF de recuperar senha; previsão sonnet-alto com revisor obrigatório: envia para fora e guarda credencial na env). A caixa do cliente (incrementos 3 e 4) ainda pede BRIEF: guarda credencial de terceiro"
+write_set: ["server/src/features/email/**", "server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/lib/factory.ts", "server/src/config/env.ts", "server/.env.example", "deploy/base/docker-compose.base.yml", "server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/jobs/EmailDeliveryScheduler.ts", "server/src/jobs/PurgeDeletedRecords.ts", "server/src/jobs/__tests__/**", "server/src/server.ts", "server/src/controllers/emailController.ts", "server/src/routes/email.ts", "server/src/routes/index.ts", "server/src/routes/docs/email.paths.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts", "server/src/middleware/__tests__/tenantMemberGate.*", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/public/openapi.json", "my-app/features/email/**", "my-app/pages/settings/email/**", "my-app/lib/services/emailConnection.service.ts", "my-app/pages/_app.tsx", "my-app/components/layout/Navbar.tsx", "my-app/public/locales/*/common.json", "my-app/__tests__/settings/**", "docs/operating-manual/ROTEIRO-APLICATIVO-OAUTH-CLIENTE.md"]
+registros: ["server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/server.ts", "server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/jobs/PurgeDeletedRecords.ts", "server/public/openapi.json", "my-app/pages/_app.tsx", "my-app/public/locales/*/common.json"]
+perfil_previsto: "sonnet-alto"
+perfil_evidencia: "incrementos 1 e 3 com BRIEF e corte em PRs de até 15 arquivos; revisor independente obrigatório em todos (guarda credencial de terceiro, envia para fora, mexe em acesso). O incremento 4 ainda pede BRIEF (precisa-de-planejamento) e espera L-EMAIL-1"
 ---
 # EMAIL-CONECTORES — as três ligações de e-mail
 
-**Estado:** `planned` — 22/12: PRE-ADR Accepted, forks respondidos; o incremento 1 tem BRIEF ([`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md), PR-0 a PR-2); o resto sem BRIEF; sem `executa`.  
+**Estado:** `planned` — 22/12: PRE-ADR Accepted, forks respondidos; o incremento 1 tem BRIEF ([`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md), PR-0 a PR-2); o incremento 3 tem BRIEF ([`BE-INCR-EMAIL-CONECTORES`](../../accounting/BE-INCR-EMAIL-CONECTORES-brief.md), EC-PR-0 a EC-PR-8, fork F-EC-1 pendente); o incremento 4 sem BRIEF; sem `executa`.  
 **Autorização:** dono, chat, 19/12 e 22/12/2026 (campo `autorizacao`). Cobre esta nota, o PRE-ADR e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-19-EMAIL-TRES-LIGACOES]] e [[D-2026-12-22-ENTREGA-FORKS]]; a ligação 3 também de [[TEAMMATES]].  
 **Desbloqueia:** [[RECUPERAR-SENHA]], [[REGUA-COBRANCA]] (passo de e-mail), [[ALERTAS-ASSINATURAS]]
@@ -32,6 +32,10 @@ perfil_evidencia: "só o incremento 1 tem BRIEF (PR-0 a PR-2 do BRIEF de recuper
 - **F-EN-5 (a):** e-mail que falha é reenviado por tarefa interna, sem fila externa.
 - Itens 3 do "Em aberto" abaixo: respondido. Itens 1 e 2: a ligação 1 segue sem decisão e sem uso. Item 4 e 5: seguem.
 - O dono providencia a conta do Google, o DNS e a chave (§3.9), fora de sessão de agente.
+- **Caixa do cliente (BRIEF de 22/12):** só Gmail de empresa nesta entrega; a volta do Google cai numa página da tela; troca de
+  caixa é desligar e ligar (a fila é cancelada, com aviso); envio sem resposta fica com a pessoa ("enviar de novo" ou
+  "chegou", corpo guardado até 7 dias); endereço que devolve é bloqueado à mão (regra do Odoo). Em aberto: F-EC-1 (aviso
+  de caixa caída também por e-mail da Luminaris).
 
 ## Hoje
 
