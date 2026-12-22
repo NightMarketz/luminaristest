@@ -134,6 +134,7 @@ export function RelationCell({ value, lookup }: RelationCellProps) {
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
+              aria-label={t('search_placeholder', 'Search...')}
               placeholder={t('search_placeholder', 'Search...')}
               className="w-full bg-transparent text-xs text-gray-700 dark:text-gray-300 placeholder-gray-400 outline-none"
             />
