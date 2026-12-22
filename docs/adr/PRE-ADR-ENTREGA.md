@@ -1,13 +1,17 @@
 # PRE-ADR-ENTREGA — E-mail, exportação de relatórios e alertas com relatório agendado
 
 - **Data:** 2026-12-22
-- **Status:** **Proposed**. Cinco forks `PENDENTE` (§8). Nenhum fork aqui se ratifica sozinho.
+- **Status:** **Accepted 2026-12-22**. O dono respondeu os cinco forks no chat, em 22/12/2026, nos 8º e 9º
+  questionários: F-EN-1 (a), F-EN-2 (a), F-EN-3 (c), F-EN-4 (a), F-EN-5 (a). Falas literais no §8 e na cédula
+  [`D-2026-12-22-ENTREGA-FORKS`](../plano/decisoes/D-2026-12-22-ENTREGA-FORKS.md). **Não é `executa`:** nenhum código
+  está autorizado.
 - **Verdade:** o servidor não envia e-mail e não tem "esqueci a senha"; a exportação em CSV e planilha de balancete,
   razão, balanço e DRE **já existe**; PDF de relatório, relatório agendado e alerta não existem.
 - **Risco:** o ponto delicado é a troca de senha. Se o link sair pela caixa do cliente, ele fica na pasta de enviados
-  de uma caixa que outras pessoas da empresa leem. Este documento propõe um remetente da própria Luminaris (F-EN-1).
-- **Nós:** [`EMAIL-CONECTORES`](../plano/nos/EMAIL-CONECTORES.md) (existe). `EXPORT-RELATORIOS` e `ALERTAS-ASSINATURAS`
-  ainda não têm nota: nascem depois da resposta do dono (`docs/plano/README.md`, regra do fold).
+  de uma caixa que outras pessoas da empresa leem. Por isso há um remetente da própria Luminaris (F-EN-1, ratificado).
+- **Nós:** [`EMAIL-CONECTORES`](../plano/nos/EMAIL-CONECTORES.md), [`RECUPERAR-SENHA`](../plano/nos/RECUPERAR-SENHA.md),
+  [`EXPORT-RELATORIOS`](../plano/nos/EXPORT-RELATORIOS.md) e [`ALERTAS-ASSINATURAS`](../plano/nos/ALERTAS-ASSINATURAS.md).
+  Os três últimos nasceram com a ratificação, em 22/12.
 - **Autorização:** dono, chat, 22/12/2026, questionário e plano aprovado: *"Plano agora, código depois (Recomendado)"*
   (PR só de documento). A nota [`D-2026-12-22-LIDER-DE-MERCADO`](../plano/decisoes/D-2026-12-22-LIDER-DE-MERCADO.md),
   linha 39, traz: *"Entrega | PRE-ADR novo | EMAIL-CONECTORES, EXPORT-RELATORIOS, ALERTAS-ASSINATURAS"*.
@@ -26,7 +30,8 @@
 
 1. **Uma porta, dois remetentes.** Todo módulo pede "envie este e-mail" a uma única porta. Ela tem dois remetentes:
    `TENANT` (a caixa do cliente, por OAuth, decisão de 19/12) e `PLATFORM` (a Luminaris falando com o usuário dela).
-2. **Senha e segundo fator saem por `PLATFORM`**, nunca pela caixa do cliente. Qual é a caixa de `PLATFORM` é o F-EN-1.
+2. **Senha e segundo fator saem por `PLATFORM`**, nunca pela caixa do cliente. `PLATFORM` é uma caixa paga da
+   Luminaris no Google Workspace, pelo mesmo OAuth (F-EN-1 a). Uma caixa só para todas as instâncias: teto no §3.9.
 3. **Reserva de quem perdeu a senha e não recebe e-mail:** o funcionário pede ao dono, pela tela de edição de usuário (§3.6). O dono
    da conta usa a mesma liberação pela equipe que ele já aprovou para o segundo fator (F-EN-2).
 4. **Exportação:** falta diário, fluxo de caixa, vencidos e caixa projetado, e falta PDF em todos. Entra no
@@ -83,7 +88,7 @@ Aplicadas as quatro perguntas e os gatilhos da `module-boundary-selector` (SEL-0
 - Alfândega: n/a; nada vai ao razão
 - Riscos anotados: `@@unique` de idempotência não convive com soft-delete; por isso EmailMessage não tem soft-delete
 - Roteamento: Model → Repository → Policy → Service → DTO Zod → Controller → Route, com Factory
-- Forks do dono: F-EN-1 a F-EN-5
+- Forks do dono: F-EN-1 a F-EN-5 (ratificados em 22/12)
 ```
 
 A exportação **não ganha modelo**: reusa `DataExchangeJob` (E3 a E5). *Verificado.*
@@ -131,7 +136,7 @@ Recuperar senha e o aviso do segundo fator são mensagens **da Luminaris para o 
 cliente do salão. Três motivos para não saírem pela caixa do cliente:
 
 1. **Quem perdeu a senha não pode depender da caixa da própria empresa.** Ela pode não estar ligada, ou ter caído: no
-   Google, trocar a senha ou ficar seis meses sem uso derruba a ligação (`EMAIL-CONECTORES.md:62`, V).
+   Google, trocar a senha ou ficar seis meses sem uso derruba a ligação (`EMAIL-CONECTORES.md`, tabela "Um aplicativo por cliente", V).
 2. **O link ficaria na pasta de enviados da caixa da empresa.** Quem lê essa caixa trocaria a senha do dono.
    Grau **A**: o envio pela API do Gmail guarda cópia em "Enviados"; na Microsoft a cópia pode ser desligada por
    pedido. Não li as duas páginas nesta sessão.
@@ -142,7 +147,7 @@ cliente do salão. Três motivos para não saírem pela caixa do cliente:
 O aviso do segundo fator tem um motivo a mais: ele existe para alertar o dono de que **alguém pediu** a liberação. Se
 quem pediu controla a caixa da empresa, o aviso pela caixa da empresa não avisa ninguém.
 
-Qual é a caixa do remetente `PLATFORM` é o **F-EN-1**. A porta é a mesma nos três caminhos do fork.
+A caixa do remetente `PLATFORM` é uma conta paga da Luminaris no Google Workspace (**F-EN-1 a**, ratificado).
 
 ### 3.3 Dado e estados
 
@@ -196,7 +201,8 @@ envio. Gmail da empresa primeiro; os outros três depois da resposta do advogado
   salão em nome próprio. (Escolha 5.)
 - **Erros:** credencial do aplicativo inválida `400 mailbox_app_invalid`; consentimento negado
   `400 mailbox_consent_denied`; caixa caída `400 tenant_mailbox_broken`. Nunca 401, que desloga a tela.
-- **Quem cria o aplicativo de OAuth na conta do cliente** é o **F-EN-3**.
+- **Quem cria o aplicativo de OAuth na conta do cliente:** o cliente, com um roteiro nosso, ou a equipe quando ele
+  pedir (**F-EN-3 c**, ratificado). O roteiro é entrega do incremento 3.
 
 ### 3.6 Recuperar senha (`PLATFORM`)
 
@@ -239,6 +245,43 @@ Bordas:
 | Efeito ao lado | Uma linha em `EmailMessage`; um evento de auditoria sem o e-mail em claro |
 | `PLATFORM` sem credencial na env | O pedido responde 200; grava `FAILED` com `platform_mail_not_configured`; dispara o alerta da equipe (E18) |
 
+### 3.6.1 Liberação da senha do dono pela equipe (F-EN-2 a)
+
+O dono aprovou a **mesma liberação do segundo fator**: vídeo com documento com foto, conferido com o CNPJ da conta,
+espera de 24 horas, comando no servidor com registro. Conferi o texto com o BRIEF do segundo fator
+(`origin/dev/brief-segundo-fator`, ponta `7c252a26a`, PR #1746):
+
+| Ponto | O que o BRIEF do segundo fator diz | O que vale para a senha |
+|---|---|---|
+| Comando | `second-factor:reset abrir`; **conta sem fator ligado: não escreve, sai 0** (item 46). "Esqueci a senha" está fora dele (linha 21) | O comando de lá não serve. O BRIEF de senha traz um comando irmão, com as mesmas conferências, os mesmos estados e a mesma espera. Depende do PR-8 de lá |
+| Um pedido por conta, cancelável por quem está logado, com a senha | itens 45 e 49 | Igual. Quem ainda tem a senha entra, vê a faixa e cancela |
+| Efetivar | desliga o fator depois de `availableAt` (item 47) | **Não define senha.** Imprime um link de uso único, válido por 1 hora, o mesmo do §3.6. O operador entrega o link à pessoa numa segunda chamada. A equipe nunca conhece a senha |
+| Segundo fator | — | A troca de senha não desliga o fator. Quem perdeu os dois abre os dois pedidos na mesma conferência |
+| Telefone do aviso | pedido **ao ligar o fator**, guardado na linha do fator, apagado ao desligar (item 18; critério 24) | Só existe para quem ligou o fator |
+
+**Para onde vai o aviso das 24 horas na troca de senha:**
+
+| Dono | Avisos |
+|---|---|
+| Com segundo fator ligado | e-mail cadastrado (automático, `PLATFORM`), telefone do fator (à mão, como no BRIEF) e faixa em toda página logada |
+| Sem segundo fator | e-mail cadastrado e faixa em toda página logada. **Não há telefone.** |
+
+Pesquisa feita antes de virar pergunta:
+
+- O `User` não tem telefone (E14). O único telefone do dono mora na linha do segundo fator.
+- Os outros telefones do banco não são do dono: `CompanySigner.fone` (`server/prisma/schema.prisma:2236`, quem assina
+  a ECD) e `AccountingContact.phone` (`schema.prisma:2815`, o contador). Avisar um deles contaria um evento de
+  segurança a um terceiro. **Não usar.** *Verificado.*
+- O módulo de unidades não guarda telefone (`UnitsModule.ts`, busca por `phone` vazia). *Verificado.*
+- O Odoo não tem liberação pela equipe: só outro administrador gera o link (§3.6). Não há regra a adotar.
+
+**Leitura da sessão, a confirmar (não é fala do dono):** na primeira versão, o dono sem segundo fator é avisado por
+e-mail e pela faixa. Cobre o caso do impostor: o dono verdadeiro ainda tem a senha, entra, vê a faixa e cancela. Não
+cobre um caso: o e-mail foi invadido **e** o dono não entra em 24 horas. É o mesmo caso que o dono resolveu com o
+telefone no segundo fator ("Se alguém invadir o e-mail, o dono ainda fica sabendo"). A saída com menos invenção é a
+tela dizer isso e convidar a ligar o segundo fator. Pedir um telefone de recuperação a todo dono, mesmo sem segundo
+fator, é campo novo e seria pergunta ao dono; fica anotado no §10.
+
 ### 3.7 Aviso do pedido de liberação do segundo fator (`PLATFORM`)
 
 Fecha `L-20261222-150118-8c84`. O comando `second-factor:reset abrir` (BRIEF do PR #1746, item 46) passa a chamar a
@@ -250,7 +293,55 @@ porta com `purpose: 'SECOND_FACTOR_RESET_NOTICE'` e `idempotencyKey = 2fa-reset:
 
 Depende de o BRIEF do segundo fator estar implementado. É uma fatia pequena, depois dele.
 
-### 3.8 O que não entra
+### 3.8 Limites de envio dos provedores
+
+Lidos em 22/12/2026 nas páginas oficiais.
+
+| Caixa | Limite | Fonte | Grau |
+|---|---|---|---|
+| Google Workspace, conta paga | 2 000 mensagens por usuário em janela móvel de 24 h; 3 000 destinatários únicos por dia, 2 000 deles de fora; 500 destinatários por mensagem pela API | [Gmail sending limits](https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace) | V |
+| Google Workspace, conta em teste | 500 mensagens por dia; não aumenta durante o teste | mesma página | V |
+| Passou do teto no Google | erro "You reached a Gmail sending limit"; a conta **não envia por até 24 h**, continua recebendo | mesma página | V |
+| Microsoft 365 | 10 000 destinatários por dia; 30 mensagens por minuto; acima do ritmo, a mensagem é recusada e o cliente tenta de novo | [Exchange Online limits](https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits) | V |
+| Microsoft 365 com domínio padrão `onmicrosoft.com` | 100 destinatários de fora por organização em 24 h; depois, devolução com o código `550 5.7.236` | mesma página | V |
+| Gmail gratuito e Outlook.com gratuito | não lido | — | — |
+
+A página do Google não diz se o teto de 2 000 conta envio pela API. Tratamos como se contasse (**I**).
+
+**Caixa da Luminaris (`PLATFORM`): uma só para todas as instâncias.** O teto de 2 000 em 24 h é a **soma** do que
+todas as instâncias enviam, e uma instância não enxerga o consumo das outras (E19).
+
+- Cada instância tem um teto próprio de `PLATFORM`: **40 mensagens em 24 h**, por env. Com 50 instâncias, a soma no
+  pior caso é 2 000. O uso esperado é muito menor: os limites do §3.6 dão no máximo 3 pedidos por conta por hora.
+- Bateu no teto da instância: a mensagem vira `FAILED` com `platform_quota_instance`, o alerta da equipe dispara
+  (E18) e a tela de "esqueci a senha" continua respondendo igual. Não fica em fila: o link vale 1 hora.
+- O Google recusou por limite (teto geral): `FAILED` com `platform_quota_provider` e alerta da equipe. **Nenhuma
+  instância envia senha nem aviso por até 24 h.** Quem precisar entra pela liberação da equipe (§3.6.1).
+- Passou de 50 clientes, ou houve um alerta de teto: segunda caixa ou o serviço de retransmissão do Google, que tem
+  limites próprios (não lidos). É decisão de operação, com dado de volume.
+- Conta em teste (500 por dia) não serve: a conta tem de ser paga antes do primeiro cliente.
+
+**Caixa do cliente (`TENANT`):**
+
+- Teto nosso por conta: 500 mensagens em 24 h (escolha 6), abaixo do Google pago e igual ao da conta em teste.
+  Caixa gratuita: 100 em 24 h até o limite real ser lido.
+- Ritmo: no máximo 20 mensagens por minuto, abaixo das 30 da Microsoft.
+- Bateu no nosso teto: as mensagens ficam `QUEUED` e saem quando a janela abrir, dentro das 72 h do §3.5.
+- O provedor recusou por limite: **não** é caixa caída. As mensagens voltam a `QUEUED` com nova tentativa em 1 hora,
+  a tela de envios mostra "limite do provedor atingido" e a régua não repete o passo.
+- Endereço `onmicrosoft.com`: a tela de ligar avisa do teto de 100 e recomenda o domínio próprio.
+
+### 3.9 O que o dono providencia (passo humano, fora de sessão de agente)
+
+1. Uma conta **paga** do Google Workspace no domínio da Luminaris, com uma caixa só para estes envios.
+2. No DNS do domínio: SPF, DKIM e DMARC. Sem eles a mensagem de troca de senha cai em spam ou é recusada (**A**: não
+   li a página de requisitos do Google nesta sessão).
+3. O aplicativo de OAuth interno nessa conta, com permissão só de envio, e a chave de renovação.
+4. A chave na env de cada instância, pelo roteiro de deploy. Vazou uma: troca em todas (texto da opção que o dono
+   escolheu).
+5. Uma pessoa que leia as respostas e as devoluções dessa caixa.
+
+### 3.10 O que não entra
 
 Ler a caixa (itens 5 a 10 do dossiê; L-EMAIL-2 e L-EMAIL-3), campanha, MCP dos assistentes (ligação 3), convite de
 funcionário por e-mail (F-UT-9 ficou com link), envio ao contador (`ADR-CONTADOR-DELIVERY`, F-CD1, tem canal próprio).
@@ -342,7 +433,8 @@ puladas. Sem rajada.
 
 - **Anexo:** até 5 MB vai anexado. Acima disso, o e-mail leva o resumo e um link que exige login. (Escolha 8.)
 - **Sem caixa ligada:** a ocorrência é gravada como não enviada, com o motivo, e a tela da assinatura mostra.
-- **Quem pode criar:** o dono, na primeira versão (E13). **Para quem pode enviar** é o F-EN-4.
+- **Quem pode criar:** o dono, na primeira versão (E13). **Para quem pode enviar:** só quem tem login na conta e o
+  contador cadastrado (**F-EN-4 a**, ratificado). Endereço fora dessa lista: `400 recipient_not_allowed`.
 - **Data:** a ocorrência usa o dia local da conta, lido como dia escrito, nunca recalculado de um instante em UTC.
 
 ### 5.3 Alertas
@@ -382,8 +474,8 @@ puladas. Sem rajada.
 3. O link de senha nunca mexe no segundo fator.
 4. Uma caixa por conta na primeira versão, não por unidade.
 5. Mensagem `TENANT` nunca cai para o remetente `PLATFORM`.
-6. Teto de 500 mensagens `TENANT` por conta por dia, para não derrubar a caixa do cliente por engano de régua.
-   O limite real de cada serviço não foi lido (§10).
+6. Teto de 500 mensagens `TENANT` por conta em 24 h, para não derrubar a caixa do cliente por engano de régua.
+   Fica abaixo dos limites lidos (§3.8).
 7. Frequências, "enviar só se houver dado" e teto de 20 assinaturas: regra do ERPNext, adotada.
 8. Anexo até 5 MB; acima, link com login.
 9. Servidor parado: envia só a ocorrência mais recente de cada assinatura.
@@ -391,16 +483,20 @@ puladas. Sem rajada.
 11. Alerta de orçamento espera o nó `ORCAMENTO`; alerta de prazo fiscal espera os prazos como dado.
 12. PDF é "relatório gerencial". Não é livro oficial.
 13. Corpo do e-mail é apagado do registro quando o envio termina (dossiê §4.1).
+14. Teto de `PLATFORM` por instância: 40 mensagens em 24 h (§3.8).
+15. Recusa do provedor por limite não derruba a caixa: volta à fila com nova tentativa em 1 hora.
+16. A liberação da senha pela equipe entrega um link de uso único; a equipe nunca define nem conhece a senha.
+17. Telefone do contador e do signatário da ECD não recebem aviso de segurança do dono.
 
-## 8. Forks — decisão do dono (`PENDENTE`)
+## 8. Forks — ratificados pelo dono em 22/12/2026
 
-| Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
+| Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Decisão |
 |---|---|---|---|---|---|
-| **F-EN-1** | De que caixa saem as mensagens da Luminaris ao usuário (trocar senha, senha trocada, aviso do segundo fator)? | **(a)** Uma caixa da própria Luminaris no Google Workspace, ligada pelo mesmo OAuth de envio. Custo: a credencial dessa caixa fica na env de cada instância (E19); vazou uma, troca em todas; teto diário de envio do Google não lido. **(b)** Um provedor de envio contratado (a "ligação 1", sem decisão desde 19/12). Custo: fornecedor novo, contrato de dados a conferir, comparação de três provedores ainda não feita; o Resend recusa as cláusulas da ANPD. **(c)** Nenhuma: sai pela caixa do cliente e, sem ela, só a reserva manual. Custo: o link de senha fica nos enviados da caixa da empresa (§3.2), e quem não tem caixa ligada não recupera a senha sozinho | **(a)**: respeita "para e-mail é OAuth", não traz fornecedor novo e o contrato do Google Workspace já tem as cláusulas para o Brasil | `D-2026-12-19-EMAIL-TRES-LIGACOES.md:22-26,49`; `lgpd-email-oauth/relatorio.md:22,47-48`; `EMAIL-CONECTORES.md:28-33`; E19 | **PENDENTE** |
-| **F-EN-2** | O dono da conta perdeu a senha e não recebe o e-mail: como volta a entrar? | **(a)** Pela mesma liberação da equipe já aprovada para o segundo fator (F-2F-5): vídeo com documento, CNPJ conferido, espera de 24 h, comando no servidor com registro. Custo: um atendimento por caso; a equipe passa a poder trocar senha, com trilha. **(b)** A frase de 12 palavras do segundo fator também troca a senha. Custo: a frase passa a valer por senha **e** por segundo fator; quem acha o papel entra sozinho. **(c)** Sem reserva. Custo: conta perdida se o e-mail cadastrado estiver errado ou sem acesso | **(a)**: um roteiro só, já decidido, para os dois casos | respostas do dono de 22/12 (F-2F-5: "Vídeo, documento e 24h agora, depois reconhecimento facial"); Odoo: só outro administrador gera o link (`res_users.py:165-176`) | **PENDENTE** |
-| **F-EN-3** | Quem cria o aplicativo de OAuth na conta Google ou Microsoft do cliente (um por cliente, decidido em 19/12)? | **(a)** O administrador do cliente, seguindo um roteiro nosso com imagens. Custo: salão pequeno costuma não ter quem faça; vira chamado. **(b)** A equipe da Luminaris, na implantação, numa chamada com o cliente logado na conta dele. Custo: tempo de implantação por cliente; a equipe vê o painel de administração do cliente durante a chamada. **(c)** As duas: o cliente tenta pelo roteiro e a equipe faz quando ele pedir | **(c)**: não trava quem sabe fazer e não abandona quem não sabe | `EMAIL-CONECTORES.md:53-62,102` (item 3 em aberto) | **PENDENTE** |
-| **F-EN-4** | Para quem um relatório agendado ou um alerta pode ser enviado? | **(a)** Só para pessoas com login na conta e para o contador cadastrado. Custo: o sócio sem login não recebe até ganhar um. **(b)** Para qualquer e-mail digitado. Custo: razão e lista de vencidos, com nome de cliente, saem para endereço que ninguém conferiu; um erro de digitação manda dado para fora | **(a)** | Odoo: só usuários (`digest.py:116-125`); ERPNext: lista livre (`auto_email_report.py:85-97`); LGPD, necessidade e segurança (`lgpd-email-oauth/relatorio.md:36,69`) | **PENDENTE** |
-| **F-EN-5** | O registro de e-mail com estados, varrido pelo agendador interno, é aceito mesmo com a regra "sem outbox (T11)"? | **(a)** Sim: é uma tabela com estado no mesmo banco e no mesmo processo, como os dois precedentes que já rodam (E12). Sem fila externa. **(b)** Não: enviar dentro do pedido, sem nova tentativa. Custo: falha passageira do Google vira e-mail perdido; a régua e a assinatura não têm como retomar. **(c)** Reabrir o T11 por ADR, com fila externa. Custo: componente novo em cada instância | **(a)** | `docs/plano/destino/05-arquitetura-de-referencia.md:27-31`; `docs/plano/decisoes/D-2026-11-02-DP-PRE-ADR.md:67`; E11, E12 | **PENDENTE** |
+| **F-EN-1** | De que caixa saem as mensagens da Luminaris ao usuário (trocar senha, senha trocada, aviso do segundo fator)? | **(a)** Uma caixa da própria Luminaris no Google Workspace, ligada pelo mesmo OAuth de envio. Custo: a credencial dessa caixa fica na env de cada instância (E19); vazou uma, troca em todas; teto de 2 000 mensagens em 24 h, somado entre as instâncias (§3.8). **(b)** Um provedor de envio contratado (a "ligação 1", sem decisão desde 19/12). Custo: fornecedor novo, contrato de dados a conferir, comparação de três provedores ainda não feita; o Resend recusa as cláusulas da ANPD. **(c)** Nenhuma: sai pela caixa do cliente e, sem ela, só a reserva manual. Custo: o link de senha fica nos enviados da caixa da empresa (§3.2), e quem não tem caixa ligada não recupera a senha sozinho | **(a)**: respeita "para e-mail é OAuth", não traz fornecedor novo e o contrato do Google Workspace já tem as cláusulas para o Brasil | `D-2026-12-19-EMAIL-TRES-LIGACOES.md:22-26,49`; `lgpd-email-oauth/relatorio.md:22,47-48`; `EMAIL-CONECTORES.md:28-33`; E19 | **RATIFICADO (dono, 22/12/2026) → (a).** "Caixa da Luminaris no Google (Recomendado)". Texto da opção: "Uma conta paga do Google Workspace no seu domínio, com o mesmo OAuth. Sem fornecedor novo. A credencial fica em cada servidor de cliente; se uma vazar, troca em todos." O teto de envio agora está lido (§3.8) |
+| **F-EN-2** | O dono da conta perdeu a senha e não recebe o e-mail: como volta a entrar? | **(a)** Pela mesma liberação da equipe já aprovada para o segundo fator (F-2F-5): vídeo com documento, CNPJ conferido, espera de 24 h, comando no servidor com registro. Custo: um atendimento por caso; a equipe passa a poder trocar senha, com trilha. **(b)** A frase de 12 palavras do segundo fator também troca a senha. Custo: a frase passa a valer por senha **e** por segundo fator; quem acha o papel entra sozinho. **(c)** Sem reserva. Custo: conta perdida se o e-mail cadastrado estiver errado ou sem acesso | **(a)**: um roteiro só, já decidido, para os dois casos | respostas do dono de 22/12 (F-2F-5: "Vídeo, documento e 24h agora, depois reconhecimento facial"); Odoo: só outro administrador gera o link (`res_users.py:165-176`) | **RATIFICADO (dono, 22/12/2026) → (a).** "Aceitar as 8 (Recomendado)", item 4: "Dono sem senha e sem e-mail volta pela mesma liberação da equipe (vídeo, documento, 24 h)." Detalhe e destino do aviso no §3.6.1 |
+| **F-EN-3** | Quem cria o aplicativo de OAuth na conta Google ou Microsoft do cliente (um por cliente, decidido em 19/12)? | **(a)** O administrador do cliente, seguindo um roteiro nosso com imagens. Custo: salão pequeno costuma não ter quem faça; vira chamado. **(b)** A equipe da Luminaris, na implantação, numa chamada com o cliente logado na conta dele. Custo: tempo de implantação por cliente; a equipe vê o painel de administração do cliente durante a chamada. **(c)** As duas: o cliente tenta pelo roteiro e a equipe faz quando ele pedir | **(c)**: não trava quem sabe fazer e não abandona quem não sabe | `EMAIL-CONECTORES.md:53-62,102` (item 3 em aberto) | **RATIFICADO (dono, 22/12/2026) → (c).** "Aceitar as 8 (Recomendado)", item 5: "O aplicativo de e-mail do cliente é criado por ele com um roteiro, ou pela equipe se ele pedir." |
+| **F-EN-4** | Para quem um relatório agendado ou um alerta pode ser enviado? | **(a)** Só para pessoas com login na conta e para o contador cadastrado. Custo: o sócio sem login não recebe até ganhar um. **(b)** Para qualquer e-mail digitado. Custo: razão e lista de vencidos, com nome de cliente, saem para endereço que ninguém conferiu; um erro de digitação manda dado para fora | **(a)** | Odoo: só usuários (`digest.py:116-125`); ERPNext: lista livre (`auto_email_report.py:85-97`); LGPD, necessidade e segurança (`lgpd-email-oauth/relatorio.md:36,69`) | **RATIFICADO (dono, 22/12/2026) → (a).** "Usuários e o contador (Recomendado)". Texto da opção: "Só quem tem login na conta e o contador cadastrado. Um sócio sem login precisa ganhar um para receber." |
+| **F-EN-5** | O registro de e-mail com estados, varrido pelo agendador interno, é aceito mesmo com a regra "sem outbox (T11)"? | **(a)** Sim: é uma tabela com estado no mesmo banco e no mesmo processo, como os dois precedentes que já rodam (E12). Sem fila externa. **(b)** Não: enviar dentro do pedido, sem nova tentativa. Custo: falha passageira do Google vira e-mail perdido; a régua e a assinatura não têm como retomar. **(c)** Reabrir o T11 por ADR, com fila externa. Custo: componente novo em cada instância | **(a)** | `docs/plano/destino/05-arquitetura-de-referencia.md:27-31`; `docs/plano/decisoes/D-2026-11-02-DP-PRE-ADR.md:67`; E11, E12 | **RATIFICADO (dono, 22/12/2026) → (a).** "Aceitar as 8 (Recomendado)", item 6: "E-mail que falhar é reenviado por uma tarefa interna, sem serviço externo de fila." |
 
 ## 9. Pendente de validação externa
 
@@ -412,7 +508,9 @@ puladas. Sem rajada.
 
 ## 10. Insumos ausentes
 
-- Limite diário de envio do Gmail e do Outlook, por tipo de conta: não lido.
+- Limite de envio do Gmail gratuito e do Outlook.com gratuito: não lido. Os das contas pagas estão no §3.8.
+- Requisitos de SPF, DKIM e DMARC do Google para quem envia: não lidos (§3.9).
+- Telefone de recuperação para o dono sem segundo fator: não existe; seria campo novo e pergunta ao dono (§3.6.1).
 - Se o Gmail guarda sempre a cópia em "Enviados" e se a Microsoft permite desligar: não lido (grau **A** no §3.2).
 - Se as telas que já exportam esperam o job em `PROCESSING`: não lido (§4.3).
 - Onde o BotAdmin recebe pedido de envio de mensagem: fora deste documento (`PRE-ADR-VENDA-RECEBIVEL.md:727-730`).
@@ -423,18 +521,19 @@ puladas. Sem rajada.
 
 | # | Incremento | Depende de | PRs (estimativa) |
 |---|---|---|---|
-| 1 | Porta de e-mail, registro de envio, remetente `PLATFORM`, **recuperar senha** (servidor e tela) | F-EN-1, F-EN-2, F-EN-5 | contrato + 2 |
+| 1 | Porta de e-mail, registro de envio, remetente `PLATFORM` (nó `EMAIL-CONECTORES`) e **recuperar senha**, servidor e tela (nó `RECUPERAR-SENHA`) | conta do Google do §3.9 | contrato + 2 |
+| 1b | Liberação da senha do dono pela equipe (§3.6.1) | incremento 1; PR-8 do BRIEF do segundo fator | 1 |
 | 2 | Aviso do pedido de liberação do segundo fator | incremento 1; BRIEF do PR #1746 implementado | 1 |
-| 3 | Caixa do cliente: Gmail da empresa (ligar, testar, cair, religar, desligar) e tela de envios | incremento 1; F-EN-3 | 3 |
+| 3 | Caixa do cliente: Gmail da empresa (ligar, testar, cair, religar, desligar), tela de envios e roteiro do aplicativo | incremento 1 | 3 |
 | 4 | Gmail gratuito, Outlook da empresa e gratuito | incremento 3; resposta a L-EMAIL-1 | 2 |
 | 5 | Exportação: 4 tipos novos, geração fora do pedido, tetos | nenhuma (não usa e-mail) | 2 |
 | 6 | Exportação em PDF dos 8 relatórios e botão em cada tela | incremento 5 | 3 |
-| 7 | Assinatura de relatório | incrementos 3 e 5; F-EN-4 | 2 |
-| 8 | Alerta de indicador | incremento 3; F-EN-4 | 2 |
+| 7 | Assinatura de relatório | incrementos 3 e 5 | 2 |
+| 8 | Alerta de indicador | incremento 3 | 2 |
 | 9 | Alerta de prazo fiscal | incremento 8; prazos como dado (E17) | 1 |
 | 10 | Alerta de orçamento | incremento 8; nó `ORCAMENTO` | 1 |
 
-Cerca de 20 PRs, cada um da `main` para a `main`, sem `integration/*`: nenhuma peça sozinha quebra a `main`.
+Cerca de 21 PRs, cada um da `main` para a `main`, sem `integration/*`: nenhuma peça sozinha quebra a `main`.
 Os incrementos 1 e 5 não dependem um do outro e podem andar juntos.
 
 Ordem na fila: a `FILA-ORDEM.md:117` põe `EMAIL-CONECTORES` na onda 2, antes da `REGUA-COBRANCA`, e a linha 119 põe
@@ -451,6 +550,8 @@ porta com uma finalidade nova; se escolher outro provedor, troca só o adaptador
 | E-mail em dobro para o cliente do salão | Duas linhas `SENT` com o mesmo `contactRef` e finalidade no dia; o teste-guarda repete a chamada com a mesma chave e exige um envio só |
 | Link de senha interceptado | Aviso "sua senha foi trocada" chega a quem não pediu; todas as sessões caem (E15) |
 | E-mail cadastrado errado (nunca foi confirmado, E14) | O pedido de troca não chega; a pessoa cai na reserva do F-EN-2 |
+| A caixa da Luminaris bate no teto do Google | `FAILED` com `platform_quota_provider` em mais de uma instância no mesmo dia; alerta da equipe; ninguém recupera senha por e-mail por até 24 h |
+| Dono sem segundo fator, com e-mail invadido, não entra em 24 h | Só depois: a senha foi trocada pela liberação. A faixa e o e-mail não bastaram (§3.6.1) |
 | Caixa do cliente cai e ninguém vê | Faixa na tela do dono; mensagens `QUEUED` com mais de 24 h entram no alerta da equipe (E18) |
 | Credencial `PLATFORM` vaza de uma instância | Envio em nome da Luminaris sem linha em `EmailMessage`; a permissão é só de envio, não lê a caixa; troca em todas as instâncias |
 | PDF trava o servidor | p95 de lista acima de 500 ms durante uma geração; job `FAILED` por tempo |
