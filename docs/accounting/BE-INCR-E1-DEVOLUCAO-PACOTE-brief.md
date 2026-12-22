@@ -24,8 +24,8 @@ saída. Depois deste BRIEF:
 - serviço pago com saldo e devolvido: o valor volta ao pacote. Se o pacote já tinha vencido, esse valor volta com
   prazo novo.
 
-O dinheiro não sai do caixa aqui. O que o salão deve ao cliente fica como crédito em `1.1.2.01`; pagar esse crédito é
-do nó `ESTORNO-PAGAMENTO`.
+O dinheiro não sai do caixa aqui. O que o salão deve ao cliente fica como crédito em `1.1.2.01`. Devolver esse
+dinheiro é do nó `ESTORNO-PAGAMENTO`; deixar como crédito para outra venda é do nó `PAGAMENTO-MISTO`.
 
 ## Contexto
 
@@ -167,8 +167,8 @@ A intenção fica gravada antes dos efeitos: é o status `Cancelled`/`Returned` 
 
 ### Fronteira com o F-VR-9
 
-Este BRIEF **para em `1.1.2.01`** (crédito do cliente) e em `1.1.2.03` (título do que ele deve). Reembolso, crédito em
-`2.1.1.02` e a escolha entre os dois são do nó `ESTORNO-PAGAMENTO`. Cobrança, baixa e régua do título são do contas a
+Este BRIEF **para em `1.1.2.01`** (crédito do cliente) e em `1.1.2.03` (título do que ele deve). O reembolso em dinheiro
+é do nó `ESTORNO-PAGAMENTO`. O crédito em `2.1.1.02` e a escolha entre os dois são do nó `PAGAMENTO-MISTO`. Cobrança, baixa e régua do título são do contas a
 receber.
 
 ## 4. Checklist (um commit por item, com o id no título)
@@ -430,7 +430,8 @@ utilitário de moeda da tela, a partir dos centavos da prévia.
 ## Fora de escopo
 
 - Estoque e custo de produto: BRIEF do produto.
-- Reembolso em dinheiro, crédito em `2.1.1.02` e a escolha entre os dois (F-VR-9): nó `ESTORNO-PAGAMENTO`.
+- Reembolso em dinheiro: nó `ESTORNO-PAGAMENTO`. Crédito em `2.1.1.02` e a escolha entre os dois (F-VR-9): nó
+  `PAGAMENTO-MISTO`.
 - Cobrança, baixa, régua e baixa por perda do título aberto no PR-F: contas a receber e `REGUA-COBRANCA`.
 - Pacote por sessões contadas (`L-20261222-145541-6cf6`, onda 2).
 - Multa por cancelamento e preço avulso para o usado: o dono decidiu "sem multa" e "o que foi baixado do saldo".
