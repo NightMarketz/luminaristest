@@ -38,8 +38,8 @@ JÁ DECIDIDO:    um indicador pode dividir números de dois módulos ("Pode mist
   indicador combina módulos e o B1 sai por este nó); nó `RB-CONTABIL`;
   `docs/adr/ADR-ANALYTICS-DEFS-write-unblock.md` (F-AD0 (c), F-AD5 (b)); `BE-INCR-KIT-SETOR-brief.md`; o código da
   tabela abaixo.
-- **Nós vizinhos:** consome `RB-CONTABIL` (cadastro neutro, B1) e `KIT-SETOR` (conjunto por negócio). É consumido por
-  `ALERTAS-ASSINATURAS` (porta `IndicatorSource`, AA-PR-6 a 8) e pelo duto de `EXPORT-RELATORIOS` (um tipo novo).
+- **Nós vizinhos:** consome `KIT-SETOR` (conjunto por negócio). É consumido por `RB-CONTABIL` (o cadastro neutro, B1, nasce
+  aqui no IC-PR-2), `ALERTAS-ASSINATURAS` (porta `IndicatorSource`, AA-PR-6 a 8) e pelo duto de `EXPORT-RELATORIOS` (um tipo novo).
 
 ### O que existe hoje (lido nesta sessão)
 
