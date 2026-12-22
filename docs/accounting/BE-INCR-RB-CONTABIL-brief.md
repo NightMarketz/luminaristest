@@ -2,7 +2,7 @@
 
 > **Verdade:** o dono monta relatórios sobre o razão, os títulos e o estoque, e um demonstrativo gerencial por linhas. O
 > servidor soma no banco, sobre um catálogo fechado de fontes. **Nenhuma tabela nem coluna nova**: tudo cabe no cadastro
-> neutro que o `INDICADORES-CUSTOM` entrega (IC-PR-2). 12 PRs, 50 critérios, 1 fork PENDENTE (F-RBC-1).
+> neutro que o `INDICADORES-CUSTOM` entrega (IC-PR-2). 12 PRs, 50 critérios, sem fork aberto (F-RBC-1 → a).
 > **Risco:** este BRIEF depende de três vizinhos fora da `main` (IC-PR-0 a 2, OR-PR-3 e a exportação). O total tem de
 > bater com o balancete e com a DRE na mesma data: há critério para cada um (3, 4 e 16). A tela **não** reusa o editor do
 > CRM, só o gráfico e a tabela (E4).
@@ -38,9 +38,9 @@ Graus: **V** li o arquivo · **I** li parte do caminho · **A** assumido. Caminh
 | E6 | Funcionário só passa em família `aberta`. `accounting` e `crm` são "só dono": 403 `MEMBER_ROUTE_NOT_ENABLED`. Família nova fora da tabela reprova o teste de inventário | `middleware/tenantMemberGate.ts:9-12,62-99,110-119`; `middleware/__tests__/tenantMemberGate.inventory.test.ts:27-29` | V |
 | E7 | Sem token: 401. Só `GET` e `DELETE /api/users` exigem `ADMIN`. O acesso do funcionário é posto pelo `auth.ts` | `middleware/auth.ts:67-70,112,151` | V |
 | E8 | `resolve` monta o escopo do próprio usuário e confere a unidade contra ele. O contador só alcança a unidade do cliente por `resolveGovernance`, usado na revisão, na versão de política e em um ponto do `dataExchangeController` | `features/accounting/services/AccountingScopeResolver.ts:39-63`; `controllers/accountingReviewController.ts:46`; `controllers/dataExchangeController.ts:113` | V |
-| E9 | `canRead` e `canReadInventory` devolvem `!!scope.actorUserId`. `canReadPayable` e `canReadReceivable` existem (li só a assinatura) | `features/accounting/policies/AccountingPolicy.ts:22-24,113-115,47,64` | V / I |
+| E9 | `canRead` e `canReadInventory` devolvem `!!scope.actorUserId`. `canReadPayable` e `canReadReceivable` devolvem o mesmo | `features/accounting/policies/AccountingPolicy.ts:22-24,47-49,64-66,113-115` | V |
 | E10 | `groupByAccount` soma no banco por conta, com estado, janela e exclusão de origem | `features/accounting/repositories/PostingRepository.ts:59-91` | V |
-| E11 | Os relatórios fixos usam `LEDGER_STATUSES` e saldo = débito − crédito. Não li o corpo de `trialBalance` | `features/accounting/services/AccountingReportService.ts:255,270,445`; `models/ledgerStatus.ts:18` | I |
+| E11 | Os relatórios fixos usam `LEDGER_STATUSES` e saldo = débito − crédito; o balancete soma o que `getAccountBalances` devolve | `features/accounting/services/AccountingReportService.ts:255,270,445-479`; `models/ledgerStatus.ts:18` | V |
 | E12 | O encerramento tem origem `closing` | `features/accounting/models/closing.ts:9` | V |
 | E13 | A perna guarda conta, débito e crédito (`BigInt`). Data, estado e origem ficam no lançamento | `schema.prisma:837-880,1022-1042` | V |
 | E14 | Título a pagar e a receber: uma linha por título, com `issueDate`, `dueDate`, `amountCents`, `paidCents`/`receivedCents`, `status`, `counterpartyId`, `deletedAt`. "Em aberto" já tem constante | `schema.prisma:1271-1310,1370-1397`; `models/Payable.model.ts:23`; `models/Receivable.model.ts:17`; `repositories/PayableRepository.ts:111`; `repositories/ReceivableRepository.ts:115` | V |
@@ -74,7 +74,7 @@ resultado que não está em nenhuma linha?
 **Regra adotada (D-2026-12-03-ODOO, fonte ERPNext):** (2) o relatório não cria linha sozinho; a tela de edição do modelo
 mostra, a pedido, as contas que ficaram fora. Validações do modelo: código de referência único, campos obrigatórios,
 fórmula que só cita referência existente, sem ciclo.
-**Sem resposta:** (1). Nada confere conta repetida entre linhas; "o ERP deixa" não é regra. Vira **F-RBC-1, PENDENTE**.
+**Sem resposta:** (1). Nada confere conta repetida entre linhas; "o ERP deixa" não é regra. Virou o **F-RBC-1**, decidido em (a).
 **Contexto (não é regra):** o ERPNext aceita fórmula livre e "Custom API" por linha; aqui o cálculo é só `+`, `−`, `÷`.
 **Opções configuráveis:** nenhuma encontrada para os dois pontos.
 **Onde vi:** `frappe/erpnext@d227589` (`version-16`) — `accounts/doctype/financial_report_template/financial_report_template.js:150-240`
@@ -171,7 +171,9 @@ fórmula que só cita referência existente, sem ciclo.
 - **RB-18. `customReports.service.ts`** e hook `useCustomReports`.
 - **RB-19. Aba "Relatórios sob medida"** em `AccountingView.tsx` (`?tab=relatorios-sob-medida`), com a lista.
 - **RB-20. Editor** guiado pelo catálogo (`GET /sources`): fonte, período, dimensões, medidas, filtros, ordem.
-- **RB-21. Resultado:** tabela e gráfico, selo "Relatório gerencial", aviso de corte em 500, total.
+- **RB-21. Resultado:** tabela e gráfico, selo "Relatório gerencial", aviso de corte em 500, total. O `ChartRenderer` conta
+  valor em texto como zero e mostra "sem dados" quando a soma dá zero (`ChartRenderer.tsx:105-118`): a tela converte para
+  `number` só para desenhar e passa `analysisKind: 'comparison'`, para +100 e −100 aparecerem. A tabela usa o texto.
 - **RB-22. Estados e textos:** vazio, carregando, erro com "Tentar de novo", sem permissão; pt e en em `accounting.json`.
 
 ### RB-PR-5 — fontes de títulos e de estoque
@@ -190,7 +192,7 @@ fórmula que só cita referência existente, sem ciclo.
 - **RB-28. `CustomReportService` aceita `kind: 'statement'`** e valida o modelo ao salvar.
 - **RB-29. Rodar** pelo mesmo par de rotas (`/run` e `/:id/run`), que escolhe o executor pelo `kind`. Documentação.
 - **RB-30. Amarração com a DRE:** critério 16. Cenário de 12 meses e 30 linhas no `measureCustomReportCli`.
-- **RB-31. `unassignedAccounts` e `duplicatedAccounts`** no resultado (o segundo vale em qualquer opção do F-RBC-1).
+- **RB-31. `unassignedAccounts` e `duplicatedAccounts`** no resultado (o segundo pelo F-RBC-1 a).
 
 ### RB-PR-7 — demonstrativo gerencial (tela)
 
@@ -336,7 +338,8 @@ D `4.1.02` 200,00 · C `1.1.1.01` 200,00, com a perna de despesa etiquetada "Loj
 45. [ ] Só com teclado dá para criar, rodar, salvar, abrir o detalhe e pedir o arquivo; o foco fica visível.
 46. [ ] Toda chave `custom_reports.*` existe em `pt` e em `en` (teste de paridade) e não há texto fixo no componente.
 47. [ ] Todo resultado e todo demonstrativo mostram o selo "Relatório gerencial".
-48. [ ] Dinheiro aparece em reais com 2 casas a partir do inteiro em texto (29 vira "R$ 0,29"); nenhum `parseFloat`.
+48. [ ] Dinheiro aparece em reais com 2 casas a partir do inteiro em texto (29 vira "R$ 0,29"); nenhum `parseFloat`. Com linhas de +100,00 e −100,00, o gráfico
+      desenha as duas.
 49. [ ] "Salvar" fica desabilitado durante o envio; 409 de versão mostra aviso com "Recarregar".
 50. [ ] `npm run build` do `my-app` passa (página com `withAuth`, E20).
 
@@ -542,10 +545,10 @@ contábil, acesso e contrato); RB-PR-4, 7 e 10, verde, salvo o `classe-risco` di
 
 | # | Pergunta | Opções e custo real | Recomendada | Status |
 |---|---|---|---|---|
-| **F-RBC-1** (produto) | No demonstrativo gerencial, a mesma conta pode estar em duas linhas? | **(a)** Pode, e o resultado lista as contas repetidas. Custo: quem ignora o aviso soma a conta duas vezes num subtotal. **(b)** Não pode: salvar responde 400. Custo: impede montar, no mesmo modelo, uma linha "Folha" e uma linha "Custo total" que a inclui sem usar cálculo; e prefixo que contém outro (`4` e `4.1`) passa a ser erro. **(c)** Pode, sem aviso. Custo: soma em dobro sem ninguém ver | **(a)** | **PENDENTE**, para a coordenadora. ERPNext e Odoo não respondem (consulta acima) |
+| **F-RBC-1** (produto) | No demonstrativo gerencial, a mesma conta pode estar em duas linhas? | **(a)** Pode, e o resultado lista as contas repetidas. Custo: quem ignora o aviso soma a conta duas vezes num subtotal. **(b)** Não pode: salvar responde 400. Custo: impede montar, no mesmo modelo, uma linha "Folha" e uma linha "Custo total" que a inclui sem usar cálculo; e prefixo que contém outro (`4` e `4.1`) passa a ser erro. **(c)** Pode, sem aviso. Custo: soma em dobro sem ninguém ver | **(a)** | **(a)**, decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim"): é relatório gerencial, e o aviso das contas repetidas fica na tela. ERPNext e Odoo não respondem (consulta acima) |
 
-O RB-31 entrega `duplicatedAccounts` nas três opções. A opção (b) acrescenta um 400 no RB-28; a (c) tira o aviso do
-RB-33. O RB-PR-6 não deve ser mergeado antes da resposta.
+O RB-31 entrega `duplicatedAccounts` e o RB-33 mostra o aviso. O dono pode trocar no `executa`: a (b) acrescenta um 400
+no RB-28, a (c) tira o aviso.
 
 ### Respondidos antes deste BRIEF
 
@@ -605,7 +608,6 @@ editor · `L-20261222-200739-1096` relatório montado sem PDF.
 - IC-PR-1 e OR-PR-3 · antes · do RB-PR-2 · o registro e a consulta OR-18 nascem neles.
 - RB-PR-2 → RB-PR-3 → RB-PR-4 · nessa ordem · rota sem executor e tela sem rota.
 - RB-PR-5, RB-PR-6 e RB-PR-8 · depois do RB-PR-3, em qualquer ordem entre si.
-- F-RBC-1 respondido · antes · do merge do RB-PR-6.
 - X-PR-4 e X-PR-8 (`EXPORT-RELATORIOS`) · antes · do RB-PR-11 · o tipo novo entra no duto e no menu deles.
 - RB-PR-11 · antes · da linha nova do `ALERTAS-ASSINATURAS` · sem o tipo o agendamento não tem o que gerar.
 
@@ -631,8 +633,8 @@ Contagem por nome, um arquivo por linha. `S` = `server/src`, `M` = `my-app`. (g)
   `server/.dependency-cruiser.cjs` (só se `npm run check:arch` reprovar).
 - **RB-PR-3 (6):** `S/routes/accounting.ts` · `S/controllers/customReportsController.ts` ·
   `S/routes/docs/accounting.custom-reports.paths.ts` · `server/public/openapi.json` (g) ·
-  `S/controllers/__tests__/customReports.integration.test.ts` · `S/jobs/measureCustomReportCli.ts`. Sobe a 7 se o gerador exigir
-  registro em `S/routes/docs.paths.ts` (não verificado).
+  `S/controllers/__tests__/customReports.integration.test.ts` · `S/jobs/measureCustomReportCli.ts`. O gerador lê
+  `routes/**` por pasta (`server/scripts/generate-openapi.js:29-31`): `docs.paths.ts` não muda.
 - **RB-PR-4 (14):** `M/lib/services/customReports.service.ts` · `M/features/accounting/hooks/useCustomReports.ts` ·
   `M/features/accounting/lib/customReportDraft.ts` · `M/features/accounting/components/custom-reports/CustomReportsPanel.tsx` ·
   `…/CustomReportEditor.tsx` · `…/CustomReportResult.tsx` · `M/features/accounting/AccountingView.tsx` ·
@@ -687,12 +689,9 @@ Contagem por nome, um arquivo por linha. `S` = `server/src`, `M` = `my-app`. (g)
    família `reports` no gate". Não precisa: a família `accounting` já fecha (E6), e mexer no gate abriria um choke point.
 4. **Checagem que teria falhado:** somar só `Posted` e `Reconciled`, como o PRE-ADR §3.3 escreveu na tabela de fontes.
    O estorno ficaria contado sozinho. O critério 2 (estorno dá zero) e o 3 (balancete) reprovariam; vale `LEDGER_STATUSES`.
-5. **Não verificado:** o corpo de `trialBalance` (E11) e de `canReadPayable`/`canReadReceivable` (E9); se o gerador do
-   OpenAPI lê `routes/docs/` por pasta ou precisa de registro em `docs.paths.ts`; se `ChartRenderer` aceita série vinda
-   de inteiro em texto sem conversão; se o total do relatório de vencidos inclui título ainda não vencido (critério 10); todos os números de linhas por PR e os alvos marcados (A); nada foi executado.
+5. **Não verificado:** todos os números de linhas por PR e os alvos marcados (A); nada foi executado.
 
 ## Frase de `executa`
 
 > executa o BE-INCR-RB-CONTABIL: RB-PR-0 a RB-PR-11, na ordem das dependências de merge, cada PR da `main` para a
-> `main`, depois de IC-PR-0 a 2, OR-PR-3 e, para o RB-PR-11, X-PR-4 e X-PR-8 estarem na `main`; o RB-PR-6 só depois
-> de F-RBC-1 respondido.
+> `main`, depois de IC-PR-0 a 2, OR-PR-3 e, para o RB-PR-11, X-PR-4 e X-PR-8 estarem na `main`.

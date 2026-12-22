@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Relatório contábil configurável: cadastro neutro de definições com permissão por módulo, executor que agrega no banco sobre catálogo fechado de fontes (razão, pagar, receber, estoque) e visão gerencial"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF `BE-INCR-RB-CONTABIL` escrito (12 PRs, 50 critérios). Sem `executa`, sem código. O B1 sai pelo `INDICADORES-CUSTOM`; este nó começa no B2 e não cria tabela nem coluna. Rotas em `/api/accounting/custom-reports` (família que já é só dono). 1 fork PENDENTE: F-RBC-1 (conta em duas linhas do demonstrativo)"
+estado_detalhe: "22/12: BRIEF `BE-INCR-RB-CONTABIL` escrito (12 PRs, 50 critérios). Sem `executa`, sem código. O B1 sai pelo `INDICADORES-CUSTOM`; este nó começa no B2 e não cria tabela nem coluna. Rotas em `/api/accounting/custom-reports` (família que já é só dono). F-RBC-1 (a), por delegação do dono: a conta pode estar em duas linhas do demonstrativo, com a lista das repetidas"
 depende_de: ["[[D-2026-12-22-GERENCIAL-FORKS]]", "[[CRM-RB]]", "[[CONT-08]]", "[[ORCAMENTO]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731); forks F-GE-1..3 decididos no mesmo dia (D-2026-12-22-GERENCIAL-FORKS). Cobre o PRE-ADR, esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF: RB-PR-0 a 3, 5, 6, 8, 9 e 11 leem dado contábil, mexe
 ---
 # RB-CONTABIL — relatório configurável sobre o razão
 
-**Estado:** `planned` — 22/12: BRIEF `BE-INCR-RB-CONTABIL` escrito (12 PRs, 50 critérios). Sem `executa`, sem código. O B1 sai pelo `INDICADORES-CUSTOM`; este nó começa no B2 e não cria tabela nem coluna. Rotas em `/api/accounting/custom-reports` (família que já é só dono). 1 fork PENDENTE: F-RBC-1 (conta em duas linhas do demonstrativo)  
+**Estado:** `planned` — 22/12: BRIEF `BE-INCR-RB-CONTABIL` escrito (12 PRs, 50 critérios). Sem `executa`, sem código. O B1 sai pelo `INDICADORES-CUSTOM`; este nó começa no B2 e não cria tabela nem coluna. Rotas em `/api/accounting/custom-reports` (família que já é só dono). F-RBC-1 (a), por delegação do dono: a conta pode estar em duas linhas do demonstrativo, com a lista das repetidas  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-GERENCIAL-FORKS]], [[CRM-RB]], [[CONT-08]], [[ORCAMENTO]]  
 **PRs:** —  
@@ -27,7 +27,7 @@ perfil_evidencia: "BRIEF: RB-PR-0 a 3, 5, 6, 8, 9 e 11 leem dado contábil, mexe
 
 - [[D-2026-12-22-GERENCIAL-FORKS]] — a cédula, com as falas
 - [`PRE-ADR-GERENCIAL`](../../adr/PRE-ADR-GERENCIAL.md) — desenho, consulta ao Odoo e ao ERPNext, corte
-- BRIEF: [`BE-INCR-RB-CONTABIL-brief.md`](../../accounting/BE-INCR-RB-CONTABIL-brief.md) — 12 PRs, 50 critérios, 1 fork PENDENTE (F-RBC-1)
+- BRIEF: [`BE-INCR-RB-CONTABIL-brief.md`](../../accounting/BE-INCR-RB-CONTABIL-brief.md) — 12 PRs, 50 critérios, sem fork aberto (F-RBC-1 → a, por delegação do dono)
 
 ## O que é
 
