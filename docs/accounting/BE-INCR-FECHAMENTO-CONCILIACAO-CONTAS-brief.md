@@ -3,8 +3,8 @@
 > **Verdade:** hoje nada no sistema diz do que é feito o saldo de uma conta no fim do mês nem quem o conferiu. O contador
 > faz isso em planilha. O que existe é a conciliação **bancária** (linha de extrato × partida), que é outra coisa.
 > **Risco:** a sugestão de composição de contas a receber e a pagar para um mês passado é uma reconstrução por datas,
-> não uma leitura gravada; título cancelado depois do fim do mês fica de fora e a tela avisa (§4). Há **um fork novo**
-> (F-FA-15, quem pode marcar "conferida") e a pergunta 5 ao contador pode devolver o F-FA-4 ao dono.
+> não uma leitura gravada; título cancelado depois do fim do mês fica de fora e a tela avisa (§4). O fork novo
+> (F-FA-15, quem pode marcar "conferida") foi decidido em (a); a pergunta 5 ao contador pode devolver o F-FA-4 ao dono.
 
 - **Nó:** [`FECHAMENTO-ASSISTIDO`](../plano/nos/FECHAMENTO-ASSISTIDO.md) · **Desenho:** [`PRE-ADR-FECHAMENTO-ASSISTIDO`](../adr/PRE-ADR-FECHAMENTO-ASSISTIDO.md) §4.1 e §6 "PR-2" (itens 8 a 15)
 - **BRIEFs irmãos:** [fatia 1, checklist](BE-INCR-FECHAMENTO-ASSISTIDO-brief.md) · [fatias 3 a 5, demonstrações, notas e ECD](BE-INCR-FECHAMENTO-DEMONSTRACOES-NOTAS-ECD-brief.md)
@@ -31,8 +31,8 @@ COMO FICA:      antes:  planilha → conferir de cabeça → fechar o mês.
                         ajustar → "Marcar como conferida". Diferença diferente de zero só passa com justificativa.
 CUSTO E RISCO:  4 PRs, 3 com revisão independente. Risco: a sugestão de um mês antigo vir incompleta (título
                 cancelado depois). Saída: a diferença aparece na hora e a tela diz quantos títulos ficaram de fora.
-VOCÊ DECIDE:    F-FA-15: quando a empresa tem contador responsável, só ele marca "conferida", ou qualquer pessoa
-                que mexe na contabilidade? Recomendo: só ele (e você, quando não há contador).
+VOCÊ DECIDE:    nada. F-FA-15 decidido pela sessão, por delegação sua: quando a empresa tem contador responsável, só
+                ele marca "conferida"; sem contador, você.
 ```
 
 ## 0. Contexto fixo
@@ -389,11 +389,11 @@ lançamento (regra da escolha 2 da fatia 1). O contador pode desligar o item ou 
 
 ## 6. Forks e escolhas
 
-### Fork novo — `PENDENTE`
+### Fork novo — decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 | Id | Pergunta | Opções | Recomendação | Fonte |
 |---|---|---|---|---|
-| **F-FA-15** | Quem pode marcar a conta como conferida (e desfazer, e dizer quais contas exigem)? | (a) **Só o contador ativo; sem contador, o dono.** Custo: com contador, o mês espera por ele; o dono compõe os itens, mas não conclui. (b) **Qualquer pessoa com escrita na contabilidade.** Custo: uma conferência feita por quem não é o profissional conta como "ok" na lista em que o contador se apoia para fechar; a trilha mostra quem foi, mas o item fica verde. (c) (b), com o item do checklist exigindo que a última conferência seja do contador quando há um. Custo: duas regras para explicar e um estado a mais na tela | **(a)** | ITG 2000 (R1) item 12 ("análises… de atribuição e de responsabilidade exclusivas do profissional"); F-FA-10 (a) decidiu o mesmo para nota e para o "fechar mesmo assim", mas **não** falou de conferência; `policies/AccountingPolicy.ts:256-259` |
+| **F-FA-15 → (a)** | Quem pode marcar a conta como conferida (e desfazer, e dizer quais contas exigem)? | (a) **Só o contador ativo; sem contador, o dono.** Custo: com contador, o mês espera por ele; o dono compõe os itens, mas não conclui. (b) **Qualquer pessoa com escrita na contabilidade.** Custo: uma conferência feita por quem não é o profissional conta como "ok" na lista em que o contador se apoia para fechar; a trilha mostra quem foi, mas o item fica verde. (c) (b), com o item do checklist exigindo que a última conferência seja do contador quando há um. Custo: duas regras para explicar e um estado a mais na tela | **(a)** | ITG 2000 (R1) item 12 ("análises… de atribuição e de responsabilidade exclusivas do profissional"); F-FA-10 (a) decidiu o mesmo para nota e para o "fechar mesmo assim", mas **não** falou de conferência; `policies/AccountingPolicy.ts:256-259` |
 
 A skill `consulta-odoo` não foi usada: a pergunta é de atribuição profissional contábil (linha "contábil" da tabela da
 skill) e já há decisão nossa vizinha (F-FA-10). O BRIEF está escrito para (a). Trocar para (b) é o corpo de
@@ -408,7 +408,7 @@ skill) e já há decisão nossa vizinha (F-FA-10). O BRIEF está escrito para (a
 5. **Sugestão com data reconstruída**, declarando o que não vê (fatos 6 e 7), em vez de só oferecer a posição de hoje.
 6. **Depreciação acumulada com item negativo**: a conta é de ativo com saldo credor; o sinal natural do saldo é negativo.
 7. **Extrato vira um item só** (F-FA-5 a, literal). O que está em trânsito aparece como diferença.
-8. **Editar itens pede `canPost`; conferir pede a regra do F-FA-15.** Quem lança pode compor.
+8. **Editar itens pede `canPost`; conferir pede a regra do F-FA-15 (a).** Quem lança pode compor.
 9. **Unidade já instalada nasce sem nenhuma conta marcada.** Nada muda para ela até alguém marcar.
 10. **Renomear a aba `conciliacao` para "Conciliação bancária"**, para as duas não se confundirem. O id da aba não muda.
 11. **Folha de mês `HARD_CLOSED` é só leitura** (PRE-ADR §6 item 9).
@@ -495,7 +495,7 @@ acrescentam; nada do que existe muda de comportamento até o CC-18, que só troc
 | Branch | `dev/cc-1-conciliacao-nucleo` |
 | Destino | `main` |
 | Sobreposição | `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, `auditCanonical.ts`, `AccountingPolicy.ts` e `IPostingRepository.ts` (a fatia 1 também mexe nos três últimos): conferir os PRs abertos no dia (`gh pr list`) |
-| Dependências | F-FA-15 respondido. Nenhum PR |
+| Dependências | nenhum PR |
 | Tamanho | 14 arquivos, cerca de 780 linhas (migração não conta) |
 | Aprovação | revisor (contábil: trilha e acesso) |
 | Depois de pronto | Nada muda para quem usa. Rodar a migração antes do código |
@@ -542,7 +542,6 @@ acrescentam; nada do que existe muda de comportamento até o CC-18, que só troc
 
 ## 12. Dependências de merge
 
-- F-FA-15 · antes · do PR-1: a policy de conferir nasce com a regra escolhida.
 - PR-1 · antes · do PR-2: as fontes devolvem o tipo de item do núcleo.
 - PR-2 · antes · do PR-3: a rota de sugestão chama o registro de fontes.
 - `dev/fa-1-checklist-nucleo` (fatia 1, PR-1) · antes · do PR-3: o CC-18 edita `models/closingChecks.ts`, que nasce lá. Se inverter, o PR-3 não compila.
@@ -583,7 +582,7 @@ acrescentam; nada do que existe muda de comportamento até o CC-18, que só troc
 
 ## 14. Frase de `executa`
 
-> Executa o BRIEF `docs/accounting/BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md`, PRs 1 a 4, na ordem, com o F-FA-15 na opção (…).
+> Executa o BRIEF `docs/accounting/BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md`, PRs 1 a 4, na ordem, com o F-FA-15 em (a).
 
 ## 15. As cinco perguntas (OPS-001)
 

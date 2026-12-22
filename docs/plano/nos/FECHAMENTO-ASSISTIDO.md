@@ -17,7 +17,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
 ---
 # FECHAMENTO-ASSISTIDO — o contador revisa e assina, em vez de montar
 
-**Estado:** `planned` — 22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código ainda. Os três BRIEFs das cinco peças estão escritos; a fatia 2 espera o F-FA-15.  
+**Estado:** `planned` — 22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código ainda. Os três BRIEFs das cinco peças estão escritos; o F-FA-15 foi decidido em (a).  
 **Autorização:** dono, chat, 2026-12-22: "Aceitar as recomendações, com reconferência (Recomendado)" e "Plano agora, código depois (Recomendado)" (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). **Não há `executa`.**  
 **Depende de:** [[CONT-02]] (períodos e o gate do fechamento), [[CONT-06]] (aprovações pendentes), [[C7]] (pendências da ponte), [[C8]] (depreciação do mês), [[C11]] (revisão anual assinada), [[FIN-11]] (tie-out), [[X7]], [[X8]], [[X14]] e [[IBS-CBS-2027]] (apuração confirmada: IRPJ/CSLL no X7, PIS/Cofins no X8, Simples no X14, IBS/CBS no IBS-CBS-2027), [[PAIS-NA-BORDA]] (onde mora o que é Brasil); pontilhadas: [[CICLO-FISCAL]] (situação da apuração por período) e [[PROVISOES-AGENDADAS]] (liga o check "provisões lançadas")  
 **Desbloqueia:** `FE-INCR-FECHAMENTO-ASSISTIDO` (tela, sem nota ainda); a linha "fechamento" da régua de 32 (`docs/mercado/REGUA-32-2026-12.md`, #1731)  
@@ -70,7 +70,7 @@ o check continua lendo; nenhum item passa de um nó para o outro.
 ## Docs
 
 - [`BE-INCR-FECHAMENTO-ASSISTIDO-brief.md`](../../accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md) — BRIEF da **fatia 1**: checklist de fechamento (20 itens, com a fonte de cada um), trava do fechamento definitivo, "fechar mesmo assim" do contador e tela; 24 comportamentos em 4 PRs. Não cobre conciliação de contas, DLPA/DMPL, notas nem ECD (§13 dele)
-- [`BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md`](../../accounting/BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md) — BRIEF da **fatia 2**: conciliação de contas (folha por conta e mês, quatro fontes de sugestão, conferência que perde a validade, item `ACCOUNTS_RECONCILED`) e tela; 23 comportamentos em 4 PRs; fork F-FA-15 pendente
+- [`BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md`](../../accounting/BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md) — BRIEF da **fatia 2**: conciliação de contas (folha por conta e mês, quatro fontes de sugestão, conferência que perde a validade, item `ACCOUNTS_RECONCILED`) e tela; 23 comportamentos em 4 PRs; F-FA-15 → (a)
 - [`BE-INCR-FECHAMENTO-DEMONSTRACOES-NOTAS-ECD-brief.md`](../../accounting/BE-INCR-FECHAMENTO-DEMONSTRACOES-NOTAS-ECD-brief.md) — BRIEF das **fatias 3 a 5**: DLPA/DMPL lida do razão, notas explicativas com aprovação do contador, J210/J215/J800 atrás de capacidade desligada, três itens anuais do checklist e telas; 37 comportamentos em 8 PRs; sem fork
 - [`relatorio.md`](../../../pesquisas-legais/fechamento-pecas/relatorio.md) — dossiê de 22/12/2026: leiaute J210/J215/J800 campo a campo, edição vigente do manual, regra dos dois anos do porte, comparativo, linhas mínimas
 - [`PRE-ADR-FECHAMENTO-ASSISTIDO.md`](../../adr/PRE-ADR-FECHAMENTO-ASSISTIDO.md) — desenho (§4), forks ratificados (§5), 33 comportamentos candidatos em 5 PRs (§6), contratos esboçados (§7), pendências de PVA e contador (§8 e §9)
@@ -85,7 +85,7 @@ peças foram conferidos e acrescentados pelos BRIEFs delas (fatia 2: §13; fatia
 ## O que espera o dono
 
 - **F-FA-14** (BRIEF §6): a revisão anual assinada (C11) deve impedir o fechamento definitivo de dezembro? **(a) só avisa** (dono, chat, 22/12/2026, 7º questionário: "Aceitar as 5 (Recomendado)", item 5).
-- **F-FA-15** (BRIEF da fatia 2, §6): com contador responsável, só ele marca a conta como conferida, ou qualquer pessoa com escrita na contabilidade? Recomendado: **(a) só ele; sem contador, o dono**. `PENDENTE`.
-- O `executa` de cada BRIEF (frase pronta no fim de cada um). A fatia 2 só depois do F-FA-15.
+- **F-FA-15** (BRIEF da fatia 2, §6): com contador responsável, só ele marca a conta como conferida, ou qualquer pessoa com escrita na contabilidade? **(a) só ele; sem contador, o dono**, decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim").
+- O `executa` de cada BRIEF (frase pronta no fim de cada um). A fatia 2 já tem o F-FA-15 em (a).
 - PIS/Cofins é lido do [[X8]] e IRPJ/CSLL do [[X7]]; o checklist não espera "período fechado" para a apuração (F-CF-6 → a).
 - Pendências externas que seguem abertas: o teste no PVA do [[H1]] (PRE-ADR §8) e as perguntas ao contador (P1 a P5 do PRE-ADR §9 e P6 a P9 dos BRIEFs das fatias 2 a 5). O teste no PVA ganhou cinco hipóteses (BRIEF das fatias 3 a 5, §7).
