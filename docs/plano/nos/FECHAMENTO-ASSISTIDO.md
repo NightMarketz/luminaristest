@@ -1,0 +1,81 @@
+---
+id: "FECHAMENTO-ASSISTIDO"
+tipo: "plataforma"
+dominio: "contabil"
+titulo: "Fechamento assistido: conciliação de contas, DLPA/DMPL, notas explicativas e checklist que trava o fechamento definitivo do período (PRE-ADR-FECHAMENTO-ASSISTIDO)"
+estado: "planned"
+estado_detalhe: "22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados na opção recomendada, depois de reconferidos em `32984b0c4` ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código e nenhum BRIEF ainda. Falta o BRIEF `BE-INCR-FECHAMENTO-ASSISTIDO` e, depois, o `executa`"
+depende_de: ["[[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]", "[[CONT-02]]", "[[CONT-06]]", "[[C7]]", "[[C8]]", "[[C11]]", "[[FIN-11]]", "[[X7]]", "[[PAIS-NA-BORDA]]", "[[CICLO-FISCAL]]?", "[[PROVISOES-AGENDADAS]]?"]
+autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. Dono, chat, 2026-12-22, questionário: 'Aceitar as recomendações, com reconferência (Recomendado)' (ratifica F-FA-0..13) e 'Plano agora, código depois (Recomendado)' (PRs só de documento; o código sai em ondas, cada uma com um executa do dono). Fonte: D-2026-12-22-LIDER-DE-MERCADO (PR #1731). Cobre o PRE-ADR, esta nota e o BRIEF. Não cobre código"
+ancora_sdd: "—"
+atualizado: "2026-12-22"
+prs: []
+write_set: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/features/accounting/services/EquityStatement*.ts", "server/src/features/accounting/services/AccountReconciliation*.ts", "server/src/features/accounting/services/ClosingChecklist*.ts", "server/src/features/accounting/services/FinancialStatementNote*.ts", "server/src/features/accounting/services/PeriodService.ts", "server/src/features/accounting/services/SpedGenerationService.ts", "server/src/features/accounting/repositories/*AccountReconciliation*.ts", "server/src/features/accounting/repositories/*ClosingChecklist*.ts", "server/src/features/accounting/repositories/*FinancialStatementNote*.ts", "server/src/features/accounting/dtos/EquityStatementDto.ts", "server/src/features/accounting/dtos/AccountReconciliationDto.ts", "server/src/features/accounting/dtos/ClosingChecklistDto.ts", "server/src/features/accounting/dtos/FinancialStatementNoteDto.ts", "server/src/features/accounting/dtos/SpedEcdDto.ts", "server/src/features/accounting/models/closingChecks.ts", "server/src/features/accounting/models/equityFacts.ts", "server/src/features/accounting/ports/ClosingCountryPort.ts", "server/src/features/accounting/policies/AccountingPolicy.ts", "server/src/features/accounting/policies/IAccountingPolicy.ts", "server/src/features/accounting/fixtures/ChartOfAccountsFixture.ts", "server/src/features/accounting/paises/br/**", "server/src/lib/sped.ts", "server/src/controllers/accountingClosingController.ts"]
+registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "server/src/routes/docs.paths.ts", "server/public/openapi.json", "server/src/features/accounting/domain/audit/auditCanonical.ts"]
+---
+# FECHAMENTO-ASSISTIDO — o contador revisa e assina, em vez de montar
+
+**Estado:** `planned` — 22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código e nenhum BRIEF ainda.  
+**Autorização:** dono, chat, 2026-12-22: "Aceitar as recomendações, com reconferência (Recomendado)" e "Plano agora, código depois (Recomendado)" (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). **Não há `executa`.**  
+**Depende de:** [[CONT-02]] (períodos e o gate do fechamento), [[CONT-06]] (aprovações pendentes), [[C7]] (pendências da ponte), [[C8]] (depreciação do mês), [[C11]] (revisão anual assinada), [[FIN-11]] (tie-out), [[X7]] (apuração confirmada), [[PAIS-NA-BORDA]] (onde mora o que é Brasil); pontilhadas: [[CICLO-FISCAL]] (situação da apuração por período) e [[PROVISOES-AGENDADAS]] (liga o check "provisões lançadas")  
+**Desbloqueia:** `FE-INCR-FECHAMENTO-ASSISTIDO` (tela, sem nota ainda); a linha "fechamento" da régua de 32 (`docs/mercado/REGUA-32-2026-12.md`, #1731)  
+**Âncora no SDD consolidado:** —
+
+## Escopo
+
+Quatro peças, todas Prisma first-class, que **só leem** o razão. `postEntry` não muda (F-FA-3).
+
+- **Conciliação de contas:** saldo do razão × composição, por conta e mês. A conferência perde a validade sozinha quando
+  entra lançamento depois (F-FA-3, 4 e 5).
+- **DLPA/DMPL:** relatório lido do razão, com os fatos do patrimônio líquido classificados (F-FA-6 e 7).
+- **Notas explicativas:** texto com variáveis de lista fechada ou `.rtf` enviado; o contador ativo aprova cada versão
+  (F-FA-9 e 10).
+- **Checklist de fechamento:** checks em código, rodada gravada por período. O fechamento definitivo (`HARD_CLOSED`)
+  exige rodada verde e atual, ou override do contador ativo com motivo (F-FA-11 e 12).
+- **ECD:** registros J210, J215 e J800, atrás de flag desligado até o teste no PVA do [[H1]] (F-FA-8).
+- **Fora:** `RB-CONTABIL` (F-FA-1); provisões ([[PROVISOES-AGENDADAS]]); PDF da DLPA e das notas (`EXPORT-RELATORIOS`);
+  históricos padronizados (I075); DFC no J800; a tela.
+
+## Centro × Brasil ([[PAIS-NA-BORDA]])
+
+| Fica no centro (`server/src/features/accounting/`) | Fica em `paises/br/` |
+|---|---|
+| Conciliação de contas inteira | — |
+| Movimentação do patrimônio líquido: tipos de fato, regra por origem e contrapartida, override por partida | Tradução de cada fato para o J215; rótulo "JCP" |
+| Pergunta "qual demonstração e notas obrigatórias?" (porta) | Resposta: DLPA × DMPL e obrigatoriedade pelas NBC TG 1001/1002, ITG 1000 e Lei 6.404; porte micro × pequena |
+| Notas: texto, versões, aprovação, variáveis | Modelos da ITG 1000 (nota 1, nota 2, carta de responsabilidade); J800 |
+| Checklist: registro de checks, rodada, gate do `HARD_CLOSED`, override | Checks de tributo brasileiro (Simples, PIS/Cofins, IBS/CBS, IRPJ/CSLL) |
+
+## Fronteira com o [[CICLO-FISCAL]]
+
+Os dois olham o mesmo período, mas não têm o mesmo checklist. A regra é: **o `CICLO-FISCAL` faz, este nó confere.**
+
+| Assunto | [[CICLO-FISCAL]] | FECHAMENTO-ASSISTIDO |
+|---|---|---|
+| Objeto | Obrigação fiscal por competência (DAS, DARF, Reinf, MIT, ECD, ECF) | Período contábil (mês e exercício) |
+| Lista | Calendário de obrigações, com vencimento pela lei | Checklist de fechamento, sem data de lei |
+| Apuração de tributo | Calcula a prévia, confirma pela política do tenant, gera o arquivo | Só **lê** se a apuração do período está confirmada. Não calcula, não confirma, não agenda |
+| Prazo e aviso | É dele | Não tem prazo nem aviso |
+| ECD | O prazo de entrega no calendário | O conteúdo novo do arquivo: J210, J215 e J800 |
+| Tabela que grava | A ocorrência da obrigação | Conciliação, nota, rodada do checklist |
+| Job | Diário, dele | Nenhum. O checklist roda quando alguém pede |
+| Fechamento do período | Lê a situação do período para decidir se confirma sozinho | É o dono do gate do `HARD_CLOSED` |
+
+Enquanto o `CICLO-FISCAL` não existir, o check de apuração lê direto a situação das apurações do [[X7]]. Quando existir,
+o check continua lendo; nenhum item passa de um nó para o outro.
+
+## Docs
+
+- [`PRE-ADR-FECHAMENTO-ASSISTIDO.md`](../../adr/PRE-ADR-FECHAMENTO-ASSISTIDO.md) — desenho (§4), forks ratificados (§5), 33 comportamentos candidatos em 5 PRs (§6), contratos esboçados (§7), pendências de PVA e contador (§8 e §9)
+- [`D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS.md`](../decisoes/D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS.md) — fork → opção → ajuste
+- [`relatorio.md`](../../../pesquisas-legais/fechamento-assistido-dlpa-dmpl-notas/relatorio.md) — dossiê legal de 22/10/2026 (NBC TG 1001/1002, ITG 1000, ITG 2000, Lei 6.404, Manual ECD L9)
+
+## Write-set
+
+Os nomes de arquivo novo são **previsão** tirada da §6 e da §7 do PRE-ADR, com os caminhos de 22/12. O BRIEF confere e
+regrava. `server/src/lib/sped.ts` entra só pelo ponto de inserção no bloco J; os registros novos nascem em `paises/br/`.
+
+## O que espera o dono
+
+- Nada agora. Depois do BRIEF: o `executa`, por PR.
+- Pendências externas que seguem abertas: o teste no PVA do [[H1]] (PRE-ADR §8) e as cinco perguntas ao contador (§9).
