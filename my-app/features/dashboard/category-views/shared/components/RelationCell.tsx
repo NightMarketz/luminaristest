@@ -117,6 +117,7 @@ export function RelationCell({ value, lookup }: RelationCellProps) {
         </span>
         <button
           onClick={(e) => { e.stopPropagation(); setOpen(false); }}
+          aria-label={t('common:actions.close', 'Fechar')}
           className="p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
         >
           <MdClose size={14} />

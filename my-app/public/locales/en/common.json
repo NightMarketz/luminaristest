@@ -653,6 +653,8 @@
     "search": "Search",
     "filter": "Filter",
     "close": "Close",
+    "decrease": "Decrease",
+    "increase": "Increase",
     "confirm": "Confirm",
     "back": "Back"
   },

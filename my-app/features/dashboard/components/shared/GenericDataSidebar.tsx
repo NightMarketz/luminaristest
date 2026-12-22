@@ -145,7 +145,7 @@ export default function GenericDataSidebar({ isOpen, onClose, table, record, onR
                                 className="bg-white dark:bg-neutral-800 shadow-sm border border-gray-200 dark:border-gray-700 p-2 text-blue-600 dark:text-blue-400"
                             />
                         )}
-                        <button onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-400 hover:text-gray-600 transition-colors">
+                        <button onClick={onClose} aria-label={t('common:actions.close', 'Fechar')} className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-400 hover:text-gray-600 transition-colors">
                             <MdClose size={24} />
                         </button>
                     </div>
