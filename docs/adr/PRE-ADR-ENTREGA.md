@@ -403,7 +403,8 @@ A mudança de "pronto na resposta" para "pronto depois" atinge as telas que já 
 `DeliveryPanel.tsx`). O BRIEF confere se elas já esperam o job. É **insumo ausente** (§10).
 
 Referência: o ERPNext gera relatório pesado em segundo plano ("Prepared Report"), com tempo máximo por relatório e
-limpeza em 30 dias (`frappe/core/doctype/prepared_report/prepared_report.py:57-85`, version-16, commit `1e59ebb`). Lá
+limpeza em 14 dias por padrão, ajustável (`frappe/hooks.py:606` e `core/doctype/log_settings/log_settings.py:85-95`; os
+30 dias de `prepared_report.py:57-58` são só o padrão da função, version-16, commit `1e59ebb`). Lá
 a fila é externa (Redis); aqui é o processo único (T11).
 
 ### 4.4 O que não entra
