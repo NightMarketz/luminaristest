@@ -175,7 +175,7 @@ percentual com teto (CDC), não tarifa fixa. `RESPONDIDO — D-2026-12-03-ODOO, 
     A tela manda o que mostrou; o servidor refaz a conta **depois da trava** e, se diferir, desfaz e responde 409
     `mora_quote_changed`. Sem política, ou sem atraso, o bloco é dispensado e o recibo é o de hoje.
 13. **Título reaberto por contestação perdida:** os juros contam do dia em que a contestação fechou, não do vencimento;
-    a multa não é cobrada de novo. Leitura da sessão, a confirmar.
+    a multa não é cobrada de novo (leitura da sessão, §9).
 14. **2ª via:** valor = saldo aberto + multa + juros **até o dia da emissão**. Quem paga dentro da validade paga esse
     valor; os dias até o pagamento não são cobrados. Prazo padrão do F5 (H8). A anterior é cancelada antes; se o
     provedor disser que ela foi paga, não se emite outra.
@@ -536,7 +536,7 @@ Nenhum fork novo. Os herdados estão ratificados; as dúvidas de produto foram r
 | Juros sobre o quê | saldo aberto ou valor original | saldo aberto, juros simples, um lançamento | consulta acima | RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext |
 | Dispensa | lança desconto ou só não cobra | só não cobra | consulta acima | RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext |
 
-### Leituras desta sessão, a confirmar
+### Leituras desta sessão, adotadas por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 - **Multa depois dos juros e antes do principal** no pagamento parcial (o CC art. 354 só fala de juros e capital).
 - **Pagamento que não cobre os encargos é recusado** (ou se dispensa a diferença). Não há saldo de mora.
