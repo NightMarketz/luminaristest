@@ -282,8 +282,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 2. `harness/hooks/pre-tool-use.mjs`, só com módulos `node:` porque roda em qualquer worktree:
    - Edit/Write fora de `allowed_paths`, ou em caminho de segredo: sai 2 com o motivo;
    - Bash/PowerShell com comando barrado (D3): sai 2.
-   - O `allowed_paths` vem do Input Envelope da sessão (`.harness/entrada.json`). **Escolha de rotina:** o despacho do
-     motor grava o arquivo, e o hook o lê.
+   - O `allowed_paths` vem do Input Envelope da sessão (`.harness/entrada.json`). **Escolha de rotina:** a própria sessão
+     grava o arquivo com `envelope <task_id> --gravar` (§4.3), e o hook o lê.
    - Prova: tabela de casos (comando → esperado) com **todo** comando barrado do D3 e um permitido por papel.
 3. Gate de escopo em `harness/gates/escopo.mjs` (D1, item 3):
    - compara `git diff --name-only <base_sha>...HEAD` com `allowed_paths` e `forbidden_paths`;
@@ -348,8 +348,9 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    do server e 60% no `my-app` fora de componente só visual. Esse "só visual" é definido por glob e declarado no PR.
 8. Teste novo rodado 3 vezes (contra flaky), com semente e relógio fixos (E3).
 9. Property-based nos invariantes dos críticos: regra para invariante novo e ratchet nos antigos.
-   - A biblioteca (`fast-check` [I]) é dependência nova: entra pelo `dependency-auditor` e pelo container da D quando
-     houver Docker.
+   - A biblioteca (`fast-check` [I]) já é devDependency do `server/` (`^4.11.0`, em `server/package.json`), então não é
+     dependência nova ali. No `my-app` ela ainda não está declarada: aí entra pelo `dependency-auditor` e pelo container da
+     D quando houver Docker.
    - Sem Docker, vai ao dono como dependência nova.
 10. VCR nos adapters novos ou alterados, com injeção de falha (timeout, 5xx, resposta truncada) (A3, E3).
 11. **Handoff:** PR na integração. No PR, a tabela de cada gate com: bloqueia/aviso, baseline inicial e o comando que o
