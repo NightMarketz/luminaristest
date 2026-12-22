@@ -532,14 +532,16 @@ A venda só de produto paga com saldo de pacote não foi à caixa como lacuna: �
 **Ordem com o balcão:** a venda mista entra **antes**. Ela não precisa de nada do balcão nem do pagamento misto, é
 menor (3 PRs, sem migração) e tira do balcão uma recusa que ele teria de explicar na tela.
 
-**O que muda nos BRIEFs vizinhos (não editados aqui):**
+**O que muda nos BRIEFs vizinhos:**
 - `BE-INCR-VENDA-BALCAO`: **já ajustado em 22/12** (B10, a borda do §4, o comprovante com duas chaves e a troca, que
   recusa venda com serviço até a devolução por item).
-- `BE-INCR-PAGAMENTO-MISTO`: a nota de produto de venda mista com mais de um meio recusa até a P-VM-3; a recusa do
-  saldo de pacote em venda mista acompanha o `/api/sales/pay` (PM-1.6).
-- `BE-INCR-E1-DEVOLUCAO-PRODUTO` (#1737): acrescentar um critério com venda mista (só a linha de produto volta ao estoque).
-- `BE-INCR-COMISSAO-FUNCIONARIO` e `BE-INCR-REPASSE-PARCEIRO`: nenhuma mudança de regra (a base é a linha); vale um
-  critério com venda mista em cada um.
+- `BE-INCR-PAGAMENTO-MISTO`: **já ajustado em 22/12**. A NFC-e de venda mista com mais de um meio recusa com
+  `MIXED_SALE_MULTIPLE_PAYMENTS` até a P-VM-3 (PM-5.1, critério 17); a recusa do saldo de pacote acompanha o
+  `/api/sales/pay` (PM-1.6).
+- `BE-INCR-E1-DEVOLUCAO-PRODUTO` (#1737): nenhuma mudança de regra (age por linha de produto). A prova é o critério 18
+  daqui; quem entrar depois acrescenta a ele o estoque contábil e o custo.
+- `BE-INCR-COMISSAO-FUNCIONARIO` e `BE-INCR-REPASSE-PARCEIRO`: nenhuma mudança de regra (a base é a linha). A prova é o
+  critério 3 daqui.
 - `BE-INCR-ESTORNO-PAGAMENTO` e `BE-INCR-CADASTRO-PRODUTO`: nada.
 
 ## 14. Write-set
