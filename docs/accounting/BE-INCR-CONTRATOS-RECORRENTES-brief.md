@@ -107,7 +107,7 @@ O cabeçalho leva `contractCycleRef`, `paymentCondition = 'Installments'` e o pl
 | 3. Toma | `PENDING → BILLING` por troca condicional, com `claimedAt` | só quem trocou segue |
 | 4. Venda | cria a venda em rascunho e os itens `Plan`, com `isSystem`; grava `saleRef` no ciclo | — |
 | 5. Finaliza | `status = Finalized`, com `isSystem` (o plugin valida itens e cliente, N4) | recusa do plugin vira pendência `CYCLE_SALE_REJECTED`, com alerta |
-| 6. Lança | `contract.cycle.billed`, chave `(sourceType, cycleId)` (§4) | mês fechado: bandeja de pendências das pontes |
+| 6. Lança | `contract.cycle.billed`, chave `(sourceType, cycleId)` (§4) | mês fechado: procura pela chave (`findEntryBySource`), porque o `postEntry` confere o período (`PostingService.ts:386`) antes do lançamento já feito (`:398`). Achou: segue para o 7. Não achou: bandeja de pendências das pontes |
 | 7. Credita | para cada peça `VISITS` e `CREDIT`: `creditFromOrigin`, chave `cycle:<cycleId>:<benefitKey>` (§2.5) | repetir não faz nada |
 | 8. Título | `maybeOpenSaleInstallments` da venda parcelada, com a âncora do ciclo (§13, emenda A) | P2002 = já existe |
 | 9. Fecha | `BILLING → BILLED`; avança `nextCycleStart`; aplica troca de plano e de preço agendadas | — |
@@ -547,6 +547,9 @@ Plano de exemplo: o plano misto do §4, mensal, fatura no começo. Cliente com c
 27. **Dado** um contrato mensal com início em 31/01/2027, **quando** o calendário calcula os ciclos, **então** eles
     começam em 31/01, 28/02, 31/03 e 30/04 de 2027; e com início em 31/01/2028, o segundo começa em 29/02 —
     *Verificação:* `*.unit.test.ts`
+28. **Dado** um ciclo já lançado, queda antes de creditar o saldo (falha injetada) e o mês fechado em seguida, **quando** o
+    passe roda, **então** o saldo é creditado, o ciclo fica `BILLED` e há um `contract.cycle.billed` só —
+    *Verificação:* `*.integration.test.ts`
 
 - [ ] Lista de planos vazia mostra o estado vazio com o botão de criar; carregando; erro com "tentar de novo"; sem
   permissão sem dado — *Verificação:* `vitest`
