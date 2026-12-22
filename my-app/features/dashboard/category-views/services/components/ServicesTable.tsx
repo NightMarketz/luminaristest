@@ -103,7 +103,7 @@ export function ServicesTable({
         { id: 'service',  label: t('database:fields.service', 'Service'),   type: 'string',  defaultVisible: true, defaultWidth: 350, minWidth: 30 },
         ...dataColumns,
         { id: 'status',  label: t('database:fields.status', 'Status'),    type: 'boolean', defaultVisible: true, defaultWidth: 100, minWidth: 30 },
-        { id: 'actions', label: t('actions', 'Actions'),                    type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 },
+        { id: 'actions', label: t('actionsColumn', 'Actions'),                    type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 },
     ], [t, dataColumns, isWidgetMode]);
 
     const { columns, visibleCols, toggleColumn, isVisible, colWidths, tableWidth, onMouseDown, activeResizingColId, moveColumn, resetColumns } = useTableColumnControls(initialColumns, 'lum-services-grid-config');

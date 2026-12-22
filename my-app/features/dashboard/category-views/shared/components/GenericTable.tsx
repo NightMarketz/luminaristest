@@ -125,7 +125,7 @@ export function GenericTable({
         // Always add actions last
         cols.push({
             id: 'actions',
-            label: String(t('actions', 'Actions')),
+            label: String(t('actionsColumn', 'Actions')),
             type: 'actions',
             defaultVisible: !isWidgetMode,
             defaultWidth: 90,
