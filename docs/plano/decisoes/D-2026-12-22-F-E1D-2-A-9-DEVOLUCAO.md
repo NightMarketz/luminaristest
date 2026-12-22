@@ -41,13 +41,15 @@ Nenhum deles toca a parte de produto. Os três ficam para o BRIEF do pacote, que
    **excluiu o pacote** (`SaleReturnGuard.ts:5-8`). Em 22/12, no F-VR-9: "Enquanto o reembolso não sai, o valor fica em
    1.1.2.01, como hoje." **Leitura da sessão, a confirmar pelo dono:** a frase do F-VR-9 vale também para o pacote
    pago, e a liquidação não é estornada. O dono não decidiu este caso com estas palavras.
+   *Depois, no mesmo dia:* adotada pela sessão, por delegação do dono ("Decide os outros por mim").
 2. **Consumo pago com saldo de pacote e devolvido.** O F-E1D-7 ("segue como hoje") não cobre: hoje esse caso é barrado
    (`SaleReturnGuard.ts:30`). Virou o fork F-E1D-10 (L-20261222-123805-be45), **ratificado no mesmo dia** (seção
    abaixo).
 3. **Pacote não pago e usado em parte.** Aplicar o F-E1D-3 deixaria o cliente devendo o que usou numa venda encerrada,
    e só venda `Finalized` recebe pagamento (`RegisterPaymentService.ts:62-67`). Fork **F-E1D-11, PENDENTE**
    (L-20261222-133152-a06d). Perguntado ao dono em 22/12, ele respondeu: "Aqui depende da lei do consumidor". O fork
-   **segue PENDENTE**, com pesquisa legal em andamento.
+   ficou pendente até a pesquisa legal. *Depois, no mesmo dia:* ratificado em
+   [[D-2026-12-22-F-E1D-11-PACOTE-NAO-PAGO]].
 
 ## F-E1D-10 — ratificado (dono, chat, 22/12/2026)
 
