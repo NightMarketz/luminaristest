@@ -10,6 +10,8 @@ autorizacao: "dono, chat, 2026-12-22, questionário: \"Aceitar as recomendaçõe
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
+write_set: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/lib/installmentPlan.ts", "server/src/features/dynamicTables/domain/presets/**", "server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts", "server/src/features/accounting/services/ReceivableService.ts", "server/src/features/accounting/services/bridges/**", "server/src/features/accounting/services/TieOutDiagnosticService.ts", "server/src/features/accounting/services/SimplesApuracaoService.ts", "server/src/features/accounting/services/IbsCbsAssessmentService.ts", "server/src/features/accounting/services/FiscalDocumentEmissionService.ts", "server/src/features/accounting/models/**", "server/src/features/accounting/dtos/ReceivableDto.ts", "server/src/features/accounting/public/**", "server/src/features/sales/**", "server/src/controllers/dynamicTablesController.ts", "server/src/controllers/dynamicTableVersionsController.ts", "server/src/controllers/salesController.ts", "server/src/routes/sales.ts", "server/src/jobs/accountingSyncReconcile.job.ts", "my-app/features/dashboard/category-views/finance/**", "my-app/features/accounting/components/**", "my-app/public/locales/**"]
+registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/docs/sales.paths.ts"]
 perfil_previsto: "precisa-de-planejamento"
 perfil_evidencia: "sem BRIEF. Depois dele, previsão opus-medio: muda o lançamento do `sale.finalized`, migra o schema de `Receivable` e emenda o ADR-INCR-AR; revisor obrigatório (dinheiro)"
 ---
@@ -27,7 +29,7 @@ perfil_evidencia: "sem BRIEF. Depois dele, previsão opus-medio: muda o lançame
 - [[D-2026-12-22-VENDA-RECEBIVEL-FORKS]] — a cédula: fork, opção e ajuste
 - [`PRE-ADR-VENDA-RECEBIVEL`](../../adr/PRE-ADR-VENDA-RECEBIVEL.md) — §2 (F-VR-0), §3 (desenho), §10 (forks), §15 (caso adversarial)
 - [`ADR-INCR-AR`](../../adr/ADR-INCR-AR-accounts-receivable.md) — "Emenda de 2026-12-22": o que muda na proibição antiga
-- BRIEF: ainda não existe
+- [`BE-INCR-VENDA-PARCELADA-brief.md`](../../accounting/BE-INCR-VENDA-PARCELADA-brief.md) — BRIEF de 22/12, servidor e tela, em 5 PRs. Tem um fork PENDENTE (F-VP-1): a conta do `sale.finalized` vem do binding da unidade, não do mapper
 
 ## O que é
 
@@ -41,7 +43,7 @@ continua reconhecida uma vez só, pelo `sale.finalized`. Venda à vista não mud
 
 | Fork | Decisão | O que o BRIEF herda |
 |---|---|---|
-| F-VR-0 (a) | parcela = `Receivable` em `1.1.2.03`, sem reconhecimento próprio | os quatro pontos abaixo |
+| F-VR-0 (a) | parcela = `Receivable` em `1.1.2.03`, sem reconhecimento próprio | os cinco pontos e o teste abaixo |
 | F-VR-1 (a) | condição de pagamento em DynamicTable; cálculo puro no lado Prisma | não existe `PaymentTerm`; hoje só `paymentTermDays` |
 | F-VR-2 (a) | resíduo de centavos na última parcela | — |
 | F-VR-3 (a) | só sem juros na v1 | com juros vira gatilho (CET e taxa, CDC arts. 52 e 54-B) |
