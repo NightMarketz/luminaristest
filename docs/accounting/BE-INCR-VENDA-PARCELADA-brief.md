@@ -1,12 +1,11 @@
 # BE-INCR-VENDA-PARCELADA — a venda a prazo vira título (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF está completo, mas **não pode ser executado ainda**: há um fork de arquitetura PENDENTE (F-VP-1).
-> A emenda de 22/12 manda o `sale.finalized` debitar `1.1.2.03`, e a reconferência achou que a conta desse lançamento
-> não sai do `SaleFinalizedMapper`: sai do binding gravado por unidade.
-> **Risco:** sem a resposta do F-VP-1, o implementador mexeria no mapper, os testes passariam e a produção continuaria
-> lançando em `1.1.2.01`. O checklist abaixo segue a opção recomendada (b); a §9 diz o que muda se o dono escolher (a).
+> **Verdade:** o BRIEF está completo e sem fork pendente. O dono respondeu o F-VP-1 em 22/12/2026: "Cada parcela
+> transfere (Recomendado)". A venda lança como hoje, e cada título criado passa o seu valor de `1.1.2.01` para `1.1.2.03`.
+> **Risco:** falta o `executa`. E o amarre do PDV só fecha depois da devolução e do cancelamento se o recibo sem caixa e
+> o estorno entrarem na soma (VP-2.7); sem isso o diagnóstico acusa diferença com o razão certo.
 
-Sessão de planejamento. Não traz código, não é `executa`, nenhum fork se auto-ratifica.
+Sessão de planejamento. Não traz código e não é `executa`.
 Graus: **V** = li o arquivo nesta sessão (`b510de3af`) · **I** = inferido · **A** = assumido.
 
 ## Resumo para o dono
@@ -15,7 +14,7 @@ Graus: **V** = li o arquivo nesta sessão (`b510de3af`) · **I** = inferido · *
   parcela vira um título no contas a receber, com vencimento. Boleto, Pix do Mercado Pago, aging e a futura régua passam
   a alcançar a venda do salão.
 - **O que não muda:** venda à vista, venda antiga, pacote, cartão parcelado.
-- **O que o dono decide antes do código:** F-VP-1 (como o valor chega à conta `1.1.2.03`). Recomendação: (b).
+- **O que o dono já decidiu:** F-VP-1, em 22/12: cada parcela transfere o seu valor para `1.1.2.03` (§8).
 - **O que vai ao contador, sem travar:** qual código de meio de pagamento a nota leva para a parcela (P-VP-1).
 - **Tamanho:** 5 PRs (contrato, abrir e receber, cancelar e devolver, nota fiscal, tela).
 
@@ -59,11 +58,11 @@ Caminhos a partir de `server/src/`, salvo quando o caminho vem inteiro.
 | R22 | As famílias `sales`, `receivables` e `dynamic-tables` são "só dono" no gate do funcionário | `middleware/tenantMemberGate.ts:81, 92, 94` | V |
 | R23 | O modal cria a venda em rascunho, grava os itens e finaliza em outra requisição | `my-app/features/dashboard/category-views/finance/hooks/sales/useSalesCreateForm.ts:269-295` | V |
 
-**Correção ao PRE-ADR.** O §2 diz que a opção (a) "toca `SaleFinalizedMapper` e a ponte". Pelo R1, o mapper não é o que
-roda em produção. A decisão F-VR-0 (a) continua de pé: parcela = `Receivable` em `1.1.2.03`, receita uma vez só. O que
-não se sustenta é o **mecanismo** descrito na emenda (itens 2 e 3). Isso volta ao dono como F-VP-1.
+**Correção ao PRE-ADR.** O §2 dizia que o desenho "toca `SaleFinalizedMapper` e a ponte". Pelo R1, o mapper não é o que
+roda em produção. A decisão F-VR-0 continua de pé: parcela = `Receivable` em `1.1.2.03`, receita uma vez só. O
+**mecanismo** mudou com a resposta do dono ao F-VP-1 (§8), e a emenda nova está no ADR-INCR-AR ("Emenda 2 de 2026-12-22").
 
-## 2. Desenho (opção recomendada do F-VP-1: transferência por título)
+## 2. Desenho (F-VP-1 ratificado: transferência por título)
 
 ### 2.1 Quem cria o título, quando e com que chave
 
@@ -94,7 +93,7 @@ não se sustenta é o **mecanismo** descrito na emenda (itens 2 e 3). Isso volta
 | títulos criados, abertura faltando em algum | título `OPEN` sem `ar.receivable` | `reconcileReceivables` (R5) | relança a abertura do que falta |
 | abertura feita, entrada sem recibo | título 1 `OPEN` | `reconcileInstallmentSales` | registra o recibo (a `originKey` impede o segundo) |
 | recibo criado, lançamento faltando | título `RECEIVING` | `reconcileReceivables` (R8) | lança e conclui |
-| tudo feito, espelho errado | `paymentStatus` desatualizado | `reconcileInstallmentSales` | recalcula pelos títulos e regrava |
+| tudo feito, espelho errado | `paymentStatus` desatualizado em venda `Finalized` | `reconcileInstallmentSales` | recalcula pelos recibos **com dinheiro** e regrava; venda `Returned` ou `Cancelled` não é tocada (VP-1.5) |
 
 Erro determinístico (período fechado, conta inativa) vira pendência na bandeja do reprocessamento, com alerta, como as
 outras pontes (`reportPendingSafely`, `accountingSyncReconcile.job.ts:226`).
@@ -243,11 +242,16 @@ Cada item vira um commit com o id no título.
   (`accountingSyncReconcile.job.ts:2038`), `ReceitaFiscalRecebimentoBridge.ts:147` e `RegisterPaymentService` (400
   `INSTALLMENT_SALE_PAYS_BY_TITLE`). Um predicado só: `isInstallmentSale(data)`.
 - **VP-1.5** Espelho de `paymentStatus` (`Pending` → `Partial` → `Paid`): porta opcional no `ReceivableService`,
-  implementada em `features/sales`, escrita `isSystem`, chamada depois de registrar e de cancelar recibo.
+  implementada em `features/sales`, escrita `isSystem`, chamada depois de registrar e de cancelar recibo. Três regras:
+  (i) **só escreve em venda `Finalized`**; em `Returned` ou `Cancelled` não escreve nada; (ii) **conta só recibo com
+  dinheiro** (`kind = 'PAYMENT'`, ativo); baixa `SALE_REVERSAL`, desconto e retenção não contam; (iii) o passe
+  `reconcileInstallmentSales` usa a mesma função. Motivo: o plugin força `Finalized` quando o pagamento vira `Paid`
+  (`SalesPlugin.ts:108-112`), e a escrita `isSystem` passaria: a venda devolvida voltaria a valer como finalizada.
 - **VP-1.6** Passe `reconcileInstallmentSales` com a tabela da §2.1 e o registro na bandeja.
 - **VP-1.7** Título de origem venda não se cancela à mão (`cancelReceivable` → 400 `SALE_ORIGIN_TITLE_CANCEL_VIA_SALE`)
   e recibo `SALE_REVERSAL` não se cancela à mão.
-- **VP-1.8** `TieOutDiagnosticService`: o `ar.receivable` de título de origem venda entra na soma do PDV (R17).
+- **VP-1.8** `TieOutDiagnosticService`: `ar.receivable` e `ar.receipt` entram na lista de origens do amarre do PDV
+  (R17). Lançamento do AR que não toca `1.1.2.01` não altera a soma (`TieOutDiagnosticService.ts:38-39`).
 - **VP-1.9** Rotas `POST /api/sales/installments/preview` e `GET /api/sales/:id/installments` (§4), com `openapi`, guard
   de contagem de caminhos e a allowlist do `auditCanonical.ts` para os campos novos de `receivable.created`.
 
@@ -263,6 +267,11 @@ Cada item vira um commit com o id no título.
   `confirmNotSaleDuplicate: true` (gravado na auditoria). `documentNumber` começando por `VENDA-` é recusado (400).
 - **VP-2.5** Apuração do Simples pelo caixa recusa o mês com título de origem venda (§2.5).
 - **VP-2.6** Conferência de IBS/CBS inclui a venda a prazo com recibo de caixa no mês (§2.5).
+- **VP-2.7** Amarre do PDV depois de devolver e de cancelar: o estorno (`sourceType = 'reversal'`,
+  `PostingService.ts:699`) conta na soma quando o lançamento estornado é de origem do PDV. Fecha junto a lacuna
+  `L-20261222-140514-317d` (cancelar venda comum já diverge pelo total). As duas faltas se anulam hoje no cancelamento
+  da venda a prazo; por isso o recibo (VP-1.8) e o estorno entram com o mesmo teste. Números do exemplo da §2.4:
+  devolução, soma = 300 − 300 + 200 − 300 = −100,00 = razão; cancelamento, 300 − 300 + 300 − 300 = 0 = razão.
 
 **PR-3 — nota fiscal**
 
@@ -380,6 +389,13 @@ PaymentTermLine = { paymentTermId: relation, sequence: int ≥ 1, kind: 'PERCENT
 14. **Dado** uma venda a prazo com entrada em Pix, **quando** a NFC-e é montada, **então** há dois `detPag`
     (`indPag` 0 com `tPag` 17; `indPag` 1 com `tPag` 05) e a soma é `vNF` — *Verificação:* `*.test.ts`
 
+15. **Dado** a devolução do critério 8 e o cancelamento de uma venda a prazo sem recibo, **quando** o diagnóstico de
+    amarre roda, **então** a verificação `pos_receivable` tem diferença 0 nos dois casos, e também no cancelamento de
+    uma venda à vista — *Verificação:* `*.integration.test.ts`
+16. **Dado** uma venda a prazo devolvida ou cancelada, **quando** as baixas sem caixa terminam, um recibo tardio de
+    cobrança entra e o reprocessamento roda duas vezes, **então** o `status` da venda continua `Returned` ou
+    `Cancelled` e o `paymentStatus` não muda — *Verificação:* `*.integration.test.ts`
+
 - [ ] Lista de parcelas vazia mostra o texto de vazio; carregando mostra esqueleto; erro mostra "tentar de novo"; 403 mostra "sem permissão" — *Verificação:* `vitest`
 - [ ] A 375 px o editor de parcelas não tem rolagem horizontal e todo controle tem alvo de toque de pelo menos 24 × 24 px (WCAG 2.2 AA, 2.5.8) — *Verificação:* `runbook-tela`
 - [ ] Só com teclado dá para escolher "a prazo", editar uma parcela e finalizar; o foco volta ao campo com erro — *Verificação:* `vitest`
@@ -408,7 +424,7 @@ PaymentTermLine = { paymentTermId: relation, sequence: int ≥ 1, kind: 'PERCENT
 |---|---|---|---|---|
 | **PR-0** | VP-0.1 a 0.4 | `npx jest src/lib/__tests__/installmentPlan.test.ts --selectProjects unit`; `npx tsc --noEmit`; migração aplicada num banco com título antigo | nenhum título antigo muda; snapshot de DTO sem reordenar | fecha com a migração e o teste puro verdes |
 | **PR-1** | VP-1.1 a 1.9 | teste de integração dos critérios 1 a 7, 11 e 12, com `--runInBand`; `npm run check:arch` | uma receita por venda; `Σ aberto = saldo 1.1.2.03`; nada de `accounting` importado por `features/dynamicTables/**`; venda à vista sem diff de lançamento | fecha antes de cancelar e devolver |
-| **PR-2** | VP-2.1 a 2.6 | integração dos critérios 8, 9, 10 e 13 | o `SaleReturnedMapper` não muda; `1.1.2.03` zera na devolução; nenhum efeito antes da guarda | fecha com as guardas |
+| **PR-2** | VP-2.1 a 2.7 | integração dos critérios 8, 9, 10, 13, 15 e 16 | o `SaleReturnedMapper` não muda; `1.1.2.03` zera na devolução; nenhum efeito antes da guarda; amarre do PDV com diferença 0; venda devolvida não volta a `Finalized` | fecha com as guardas |
 | **PR-3** | VP-3.1 | `npx jest src/features/accounting/models/__tests__/nfeMontagem.test.ts --selectProjects unit` (critério 14) | payload da venda à vista idêntico | sessão curta; revisor fiscal |
 | **PR-4** | VP-4.1 a 4.6 | `npx vitest run` nos testes da pasta `sales` e do AR; build de produção | `SalesView.totalPago.test.tsx` verde; paridade pt/en | fecha a entrega |
 
@@ -422,8 +438,8 @@ existe na tela depois do PR-4. PR-1, PR-2 e PR-3: `revisor-independente` obrigat
 | Branch | `dev/vp-0-contrato` | `dev/vp-1-abrir-receber` | `dev/vp-2-cancelar-devolver` | `dev/vp-3-nota` | `dev/vp-4-tela` |
 | Destino | `main` | `main` | `main` | `main` | `main` |
 | Sobreposição | quem mexer em `schema.prisma` (motor da folha, B1) | lote da onda 1: `a5c1` | lote da onda 1: `7c91`; #1737 (`SaleReversalBridge`) | nenhuma | lote da onda 1: `84e1`, `7c91` |
-| Dependências | F-VP-1 respondido | PR-0; `a5c1` | PR-1; `7c91` | PR-1 | PR-1, PR-2; `84e1` |
-| Tamanho | cerca de 12 arquivos, 450 linhas | 15 arquivos, cerca de 800 linhas | cerca de 11 arquivos, 550 linhas | 4 arquivos, 150 linhas | cerca de 14 arquivos, 750 linhas |
+| Dependências | nenhuma (F-VP-1 ratificado em 22/12) | PR-0; `a5c1` | PR-1; `7c91` | PR-1 | PR-1, PR-2; `84e1` |
+| Tamanho | cerca de 12 arquivos, 450 linhas | 15 arquivos, cerca de 800 linhas | cerca de 12 arquivos, 600 linhas | 4 arquivos, 150 linhas | cerca de 14 arquivos, 750 linhas |
 | Aprovação | revisor (migração em dinheiro) | revisor | revisor | revisor (lei) | verde |
 | Depois de pronto | rodar a migração; nada visível | `sync-preset` de `sales` e `install-table` das condições; ainda sem tela | devolver e cancelar venda a prazo fecham o razão | a nota da venda a prazo sai com dois `detPag` | o operador vende a prazo |
 | Se der errado | `git revert`; as colunas ficam vazias | `git revert`; títulos já criados seguem válidos e recebíveis pelo AR | `git revert`; baixas já lançadas ficam | `git revert`; nota emitida não volta | `git revert` |
@@ -435,24 +451,27 @@ existe na tela depois do PR-4. PR-1, PR-2 e PR-3: `revisor-independente` obrigat
 - Reverter o código não apaga título, recibo nem lançamento. Título de origem venda criado segue recebível pela tela
   do AR. As colunas novas ficam órfãs e inofensivas.
 
-## 8. Forks pendentes de ratificação
+## 8. Forks
 
-### F-VP-1 — como o valor da venda a prazo chega a `1.1.2.03` (arquitetura) — **PENDENTE**
+**Nenhum fork pendente.**
 
-A emenda de 22/12 (itens 2 e 3) diz: o `sale.finalized` debita `1.1.2.03` e o título não lança nada. O R1 mostra que a
-conta do `sale.finalized` é dado de binding por unidade.
+### F-VP-1 — como o valor da venda a prazo chega a `1.1.2.03` (arquitetura) — **RATIFICADO (dono, 22/12/2026)**
 
-| Opção | O que é | Custo real |
-|---|---|---|
-| **(a) como está na emenda** | O `sale.finalized` da venda a prazo debita `1.1.2.03`. O título nasce sem lançamento | Papel novo com sub-chave no arquétipo e no intérprete; **binding versão 3** em todos os kits (o publicado é congelado, R3) e ativação em cada unidade; o arquétipo da devolução também precisa de dois créditos (`1.1.2.03` pelo aberto, `1.1.2.01` pelo recebido), com o valor de cada um decidido na hora; o reconcile do AR tem de pular título sem reconhecimento (R5), senão lança receita em dobro; a parcela recebida em parte não tem como fechar sem um mecanismo novo. Vantagem: o razão tem um lançamento a menos por parcela e a letra da emenda não muda |
-| **(b) transferência por título** | O `sale.finalized` não muda. Cada título abre com D `1.1.2.03` / C `1.1.2.01` | Dois lançamentos por parcela passam por `1.1.2.01`; pede **nova emenda datada** ao ADR-INCR-AR (itens 2, 3 e 5); o campo `revenueAccountId` guarda uma conta de ativo nesses títulos; o amarre do PDV precisa conhecer a abertura (VP-1.8). Vantagem: não toca binding, kit nem intérprete; reconcile, baixa e devolução usam o que já existe; o saldo credor do F-VR-9 sai sozinho |
+Resposta do dono, chat, 22/12/2026, questionário: **"Cada parcela transfere (Recomendado)"** — "A venda lança como hoje
+e cada parcela criada passa o seu valor para clientes a prazo. Venda à vista não muda e nenhuma unidade precisa ser
+reconfigurada. Custo: um lançamento a mais por parcela e um ajuste no que você aprovou."
 
-**Recomendação: (b).** Cumpre o que o F-VR-0 (a) decidiu (título em `1.1.2.03`, um subrazão por conta, receita uma vez)
-e troca só o mecanismo. Fonte: R1 a R6, R16; §2.3 e §2.4.
+O que ficou decidido: o `sale.finalized` não muda; cada título de origem venda abre com D `1.1.2.03` / C `1.1.2.01`.
+Motivo: a conta do `sale.finalized` é dado de binding por unidade (R1 a R3), e a emenda de 22/12 descrevia a troca pelo
+mapper. O "ajuste no que você aprovou" é a "Emenda 2 de 2026-12-22" do ADR-INCR-AR, neste mesmo PR.
 
-**Se o dono escolher (a):** PR-0 ganha o binding versão 3 e o papel novo; VP-1.2 perde o lançamento de abertura e ganha
-`recognitionSourceType`; VP-1.8 sai; a §2.4 é replanejada (crédito dividido na devolução e fecho da parcela recebida em
-parte). O BRIEF volta ao planejamento só nesses pontos.
+A opção descartada (trocar o débito do próprio `sale.finalized`) pedia binding versão 3 em todos os kits e ativação em
+cada unidade. Não vale mais e nenhum item deste BRIEF depende dela.
+
+**Outra origem de título no futuro.** O contrato aceita origem nova sem refazer nada: `originType` é texto, a chave
+única já inclui `originType`, e a abertura D `1.1.2.03` / C `1.1.2.01` serve a qualquer valor que esteja devedor em
+`1.1.2.01` (caso do F-E1D-11, pacote não pago e usado em parte, que **não** é planejado aqui). Condição: toda origem
+grava `installmentNumber` (1 quando o título é único), porque o SQLite trata `NULL` como distinto na chave.
 
 ## 9. Pendente de validação externa
 
@@ -484,6 +503,7 @@ parte). O BRIEF volta ao planejamento só nesses pontos.
 - `L-20261222-133308-8dbd` — venda a prazo com pacote.
 - `L-20261222-133309-9b2e` — grupo `cobr` na NF-e 55.
 - Já na caixa: `L-20261204-051040-5a61` (caixa do Simples e recebimento fora do subrazão de vendas).
+- Já na caixa e tratada no VP-2.7: `L-20261222-140514-317d` (cancelar venda comum deixa o amarre do PDV divergente).
 
 ## 13. Dependências de merge
 
@@ -491,7 +511,8 @@ parte). O BRIEF volta ao planejamento só nesses pontos.
 - `7c91` · antes do PR-2 e do PR-4 · conflito em `SalesCancellationService.transition` e nos botões de cancelar.
 - `84e1` · antes do PR-4 · conflito no `submit` do modal.
 - `#1737` (BRIEF E1) · sem ordem · os dois param em `1.1.2.01`; se o código do E1 sair antes, o PR-2 refaz o diff do `SaleReversalBridge`.
-- Nova emenda ao ADR-INCR-AR · junto com o PR-0, se F-VP-1 = (b) · o ADR ficaria dizendo o contrário do código.
+- Emenda 2 ao ADR-INCR-AR · já está no PR deste BRIEF · sem ela o ADR diria o contrário do código.
+- `L-20261222-140514-317d` · junto, no PR-2 (VP-2.7) · consertar só o recibo ou só o estorno abre diferença no cancelamento.
 - PR-0 → PR-1 → PR-2 e PR-3 (em qualquer ordem) → PR-4.
 
 ## 14. Write-set
@@ -499,7 +520,7 @@ parte). O BRIEF volta ao planejamento só nesses pontos.
 - **PR-0:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/lib/installmentPlan.ts`,
   `server/src/lib/__tests__/installmentPlan.test.ts`, `server/src/features/dynamicTables/domain/presets/**`,
   `server/src/features/accounting/models/Receivable.model.ts`, `server/src/features/accounting/models/BankSettlement.model.ts`,
-  `server/src/features/accounting/repositories/*Receivable*`, `server/test/helpers/**`, `docs/adr/ADR-INCR-AR-accounts-receivable.md`.
+  `server/src/features/accounting/repositories/*Receivable*`, `server/test/helpers/**`.
 - **PR-1:** `server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts`,
   `server/src/features/accounting/services/ReceivableService.ts`,
   `server/src/features/accounting/services/bridges/SaleInstallmentBridge.ts`,
@@ -513,7 +534,8 @@ parte). O BRIEF volta ao planejamento só nesses pontos.
   `server/src/features/accounting/services/ReceivableService.ts`, `server/src/features/accounting/dtos/ReceivableDto.ts`,
   `server/src/features/sales/services/SalesCancellationService.ts`,
   `server/src/features/accounting/services/SimplesApuracaoService.ts`,
-  `server/src/features/accounting/services/IbsCbsAssessmentService.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`.
+  `server/src/features/accounting/services/IbsCbsAssessmentService.ts`,
+  `server/src/features/accounting/services/TieOutDiagnosticService.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`.
 - **PR-3:** `server/src/features/accounting/models/nfeMontagem.ts`,
   `server/src/features/accounting/services/FiscalDocumentEmissionService.ts`.
 - **PR-4:** `my-app/features/dashboard/category-views/finance/**`, `my-app/features/accounting/components/**`,
@@ -522,16 +544,16 @@ parte). O BRIEF volta ao planejamento só nesses pontos.
 
 ## 15. Frase de `executa`
 
-> "F-VP-1: (b). Executa o BE-INCR-VENDA-PARCELADA, PR-0 a PR-4, depois de `a5c1`, `7c91` e `84e1`, sem merge."
-
-Se a resposta for (a), a frase é só "F-VP-1: (a)": o BRIEF volta ao planejamento nos pontos da §8.
+> "Executa o BE-INCR-VENDA-PARCELADA, PR-0 a PR-4, depois de `a5c1`, `7c91` e `84e1`, sem merge."
 
 ## 16. OPS-001
 
 1. **Responde ao objetivo sob a letra?** Sim: os nove pontos do roteiro estão na §2 e viram itens na §3.
 2. **Graus:** na §1, por linha. O que não li está na §10.
 3. **Caso adversarial tentado:** "o reconcile do AR relança a receita do título de venda". Li `ReceivableService.ts:636-675`:
-   relança, sim, com a conta gravada. Por isso a opção (a) precisa de guarda nova e a (b) grava `1.1.2.01` no título.
+   relança, sim, com a conta gravada. Por isso o título de origem venda grava `1.1.2.01` como contrapartida.
 4. **Checagem que teria falhado:** busquei quem monta os mappers com dois termos (`initializeAccountingSyncFromBindings`
-   e `InterpretedEventMapper`). Se o `SaleFinalizedMapper` fosse o de produção, o F-VP-1 não existiria.
+   e `InterpretedEventMapper`). Se o `SaleFinalizedMapper` fosse o de produção, o F-VP-1 não teria existido.
+   Na rodada 2: refiz os números do amarre do PDV com a regra do VP-2.7 (−100,00 e 0); sem o estorno na soma, o
+   cancelamento daria −300,00 contra razão 0.
 5. **Duas primeiras linhas:** verdade e risco, no topo.
