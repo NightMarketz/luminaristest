@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ChatInstance, BackendMessage, Message } from '../types/chat.types'; // Updated import
 import { ChatApiError, ChatService } from '@/lib/services/chat.service';
+import { useLatestRequest } from '@/lib/hooks/useLatestRequest';
 // Importação de persistência de chat removida
 
 /**
@@ -69,8 +70,8 @@ export function useChatInstance({
   // Isso ajuda a `initializeChat` a saber se deve desativar uma instância anterior que *este hook* carregou.
   const internalPreviousChatIdRef = useRef<string | null>(null);
   const internalWasPreviouslyDuplicateRef = useRef<boolean>(false);
-  // Número do último pedido de conversa: só ele pode gravar estado; a resposta atrasada de um pedido anterior é descartada.
-  const requestSeqRef = useRef(0);
+  // Só o último pedido de conversa grava estado; resposta de pedido anterior, ou depois de desmontar, é descartada.
+  const beginRequest = useLatestRequest();
 
   // Troca de conversa pela prop: zera o estado no próprio render (padrão "ajustar o estado quando a entrada muda").
   if (seenWidgetId !== currentWidgetInstanceId) {
@@ -90,8 +91,7 @@ export function useChatInstance({
    * Não grava estado antes do primeiro `await` (o efeito a chama) e só grava se este ainda for o último pedido.
    */
   const loadChat = useCallback(async function loadChat(widgetIdToInitialize: string) {
-    const seq = ++requestSeqRef.current;
-    const isCurrent = () => seq === requestSeqRef.current;
+    const isCurrent = beginRequest();
     const previousChatIdForThisWidget = internalPreviousChatIdRef.current;
     const wasDuplicateForThisWidget = internalWasPreviouslyDuplicateRef.current;
 
@@ -196,7 +196,7 @@ export function useChatInstance({
     } finally {
       if (isCurrent()) setIsInstanceLoading(false);
     }
-  }, [activeChatInstanceIdsRef, onInstanceActivatedRef, onInstanceDeactivatedRef]);
+  }, [activeChatInstanceIdsRef, onInstanceActivatedRef, onInstanceDeactivatedRef, beginRequest]);
 
   /**
    * Inicializa uma instância de chat para o widgetId fornecido (troca de conversa por callback).
@@ -217,13 +217,16 @@ export function useChatInstance({
     if (currentWidgetInstanceId) {
       // loadChat trata os próprios erros (catch interno) e nunca rejeita.
       // Começa no próximo microtask: o estado já nasce "carregando" pela troca de prop (reset na renderização).
-      void Promise.resolve().then(function startLoad() { return loadChat(currentWidgetInstanceId); });
+      // Desmontado antes do microtask, nem começa: a conversa seria ativada sem ninguém para desativar.
+      let cancelled = false;
+      void Promise.resolve().then(function startLoad() { if (!cancelled) return loadChat(currentWidgetInstanceId); });
+      return function cancelLoad() { cancelled = true; };
     }
   }, [currentWidgetInstanceId, loadChat]);
 
   /** Função para limpar o estado do chat. */
   const resetChat = useCallback(() => {
-    requestSeqRef.current += 1; // Descarta a resposta de qualquer pedido ainda em voo.
+    beginRequest(); // Descarta a resposta de qualquer pedido ainda em voo.
     setChatInstanceId(null);
     setChatTitle(null);
     setMessages([]);
@@ -231,7 +234,7 @@ export function useChatInstance({
     setIsDuplicateInstance(false);
     internalPreviousChatIdRef.current = null;
     internalWasPreviouslyDuplicateRef.current = false;
-  }, []);
+  }, [beginRequest]);
 
   return {
     chatInstanceId,
