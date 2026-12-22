@@ -2,7 +2,7 @@
 
 > **Verdade:** hoje só se devolve a venda inteira. Este BRIEF planeja a devolução por item e por quantidade, com receita,
 > custo, estoque, imposto do Simples, parcelas e crédito do cliente proporcionais, e solta a troca de 1 item no balcão.
-> Nenhuma conta nova. Um tipo de lançamento novo (`sale.return.cogs`) e um fork de arquitetura pendente (F-DI-1).
+> Nenhuma conta nova. Um tipo de lançamento novo (`sale.return.cogs`). Sem fork pendente: o F-DI-1 ficou na opção (a).
 > **Risco:** falta o `executa`. Depende de quatro BRIEFs que ainda não têm código (pagamento misto, devolução de produto
 > #1737, venda a prazo e balcão). A nota fiscal de entrada do produto devolvido **não** é emitida aqui (lacuna `4ee4`);
 > três perguntas vão ao contador. Nada foi rodado: é documento.
@@ -19,7 +19,8 @@
   ao estoque (a baixa como perda é outra entrega, lacuna `62c1`).
 - **Troca de 1 item no balcão:** passa a valer no **PR-4** deste BRIEF.
 - **Tamanho:** 6 PRs (contrato; comando e venda; custo, estoque e imposto; dinheiro e rota; troca e comprovante; tela).
-- **Decisão que falta:** F-DI-1 (como o lançamento de cada devolução é identificado). Recomendo a opção (a).
+- **Serviço de profissional-parceiro:** só volta com a venda inteira, até o repasse calcular a cota por devolução.
+- **Já decidido, por delegação sua (22/12):** F-DI-1, cada devolução tem lançamento próprio, com o id dela.
 
 ## 0. Cabeçalho
 
@@ -88,6 +89,10 @@ Grau: **V** = lido no arquivo nesta sessão; **I** = inferido; **D** = lido só 
     de produto paga com saldo (não nasce mais: F-VM-1, "Só serviço") e para a venda só de serviço paga com saldo em que
     um dos serviços volta. Motivo: a volta do saldo é o `returnConsumption(scope, saleId)` da devolução de pacote, que
     age pela venda inteira. Este BRIEF não cria regra segunda; a venda se devolve inteira pela rota de hoje;
+  - item de serviço com cota de parceiro já lançada (linha `VENDA` em `PartnerShare`, BRIEF do repasse) → 400
+    `RETURN_PARTNER_SERVICE_WHOLE_ONLY`. Lançar a devolução cheia em `3.2` tiraria do salão uma receita que é do
+    parceiro. A venda inteira se devolve pela rota de hoje. A recusa sai quando a cota por devolução existir (§14);
+    enquanto o repasse não estiver na `main`, ninguém tem cota e ela não dispara;
   - período do dia de hoje fechado → 400 `ACCOUNTING_PERIOD_NOT_OPEN`. A devolução é sempre datada **hoje**, no fuso
     da unidade. Não há data retroativa;
   - venda a prazo com título em `RECEIVING` ou com cobrança viva → 409, com os códigos da venda a prazo (D20).
@@ -295,7 +300,7 @@ export const SaleReturnableView = z.object({
 // GET  /api/sales/:saleId/returns/:returnId/receipt.pdf → application/pdf · 503 PDF_UNAVAILABLE
 
 // 400 VALIDATION_ERROR · RETURN_QTY_EXCEEDS { items:[{itemId, returnable}] } · RETURN_ITEM_PACKAGE
-//     RETURN_PACKAGE_BALANCE_WHOLE_ONLY · RETURN_SALE_WITHOUT_ITEM_VALUES · SALE_NOT_FINALIZED · ACCOUNTING_PERIOD_NOT_OPEN
+//     RETURN_PACKAGE_BALANCE_WHOLE_ONLY · RETURN_PARTNER_SERVICE_WHOLE_ONLY · RETURN_SALE_WITHOUT_ITEM_VALUES · SALE_NOT_FINALIZED · ACCOUNTING_PERIOD_NOT_OPEN
 //     SALE_HAS_RETURNS (no cancelamento) · PACKAGE_BALANCE_AFTER_PARTIAL_RETURN (em /api/sales/pay)
 // 404 SALE_NOT_FOUND (inclui venda de outra conta) · ITEM_NOT_FOUND · RETURN_NOT_FOUND
 // 409 SALE_RETURN_CONFLICT · IDEMPOTENCY_KEY_REUSED · os 409 da venda a prazo (título em RECEIVING, cobrança viva)
@@ -524,6 +529,9 @@ setas no campo de quantidade, Enter confirma, Esc fecha); foco volta ao botão q
   mesmas chaves — *Verificação:* `vitest`
 - [ ] 32. Na troca do balcão, escolher 1 de 3 itens abre o rascunho novo com o crédito daquele item —
   *Verificação:* `*.integration.test.ts`
+- [ ] 33. **Dado** uma venda com um corte de parceiro (cota lançada) e um xampu, **quando** se devolve o corte por item,
+  **então** 400 `RETURN_PARTNER_SERVICE_WHOLE_ONLY` e nada é gravado; **quando** se devolve o xampu, **então** 200 e a
+  cota não muda — *Verificação:* `*.integration.test.ts` (PR-1 se o repasse já estiver na `main`; senão, no PR do repasse)
 - [ ] **Não funcional:** `POST /api/sales/:saleId/returns` (passos 1 e 2) e `GET returnable` respondem com p95 ≤
   500 ms no servidor, em venda de 50 itens, com 50 mil lançamentos no tenant (alvo "Desempenho, lista" do destino
   §14, usado aqui por leitura da sessão) — *Verificação:* `*.integration.test.ts`
@@ -536,7 +544,7 @@ setas no campo de quantidade, Enter confirma, Esc fecha); foco volta ao botão q
 - Produto avariado que não volta ao estoque (lacuna `L-20261222-123806-62c1`).
 - Devolução de pacote, de item de pacote e de consumo pago com saldo: é do BRIEF da devolução de pacote.
 - Pagar o reembolso e criar o crédito: são do ESTORNO-PAGAMENTO e do PAGAMENTO-MISTO; aqui só muda o limite.
-- Cota do profissional-parceiro na devolução de parte (BRIEF do repasse; ver §14).
+- Cota do profissional-parceiro na devolução de parte: aqui o serviço com cota é recusado (§2.2); lacuna `L-20261222-191719-f304`.
 - Cancelar agendamento ligado ao serviço devolvido (lacuna `L-20261222-190837-fa81`).
 - Desfazer uma devolução. Engano se corrige com venda nova.
 - Devolver com data retroativa; quantidade com fração.
@@ -617,11 +625,11 @@ cancelar pedido com devolução parcial.
 a ordem do efeito E2. Tradução usada: "nota de crédito conciliada com as linhas a receber da fatura" = "valor
 devolvido abatido dos títulos da venda". O nó tem autorização de planejamento; não há `executa`.
 
-### 8.3 Pendente
+### 8.3 Decidido por delegação
 
 | Fork | Pergunta | Opções | Recomendação | Status |
 |---|---|---|---|---|
-| **F-DI-1** (arquitetura) | Como o lançamento de cada devolução é identificado, se hoje cabe um `sale.returned` por venda (D5)? | **(a)** o mesmo tipo `sale.returned`, com `sourceId` = id da devolução; o antigo continua com o id da venda; um leitor único resolve os dois. Custo: 8 leitores passam pelo leitor único (§2.9) e os indicadores também. **(b)** `sourceId` composto, `<venda>#<n>`. Custo: nenhum leitor novo de tabela, mas toda busca exata vira busca por prefixo e o formato da chave vira contrato. **(c)** tipo novo `sale.item.returned`. Custo: vínculo e arquétipo novos, e todo relatório que soma devolução passa a somar dois tipos | **(a)**: é o molde do pagamento (`sale.payment` / id da linha), não muda relatório que filtra por tipo e deixa a regra do ticket médio possível (§14) | **PENDENTE** |
+| **F-DI-1** (arquitetura) | Como o lançamento de cada devolução é identificado, se hoje cabe um `sale.returned` por venda (D5)? | **(a)** o mesmo tipo `sale.returned`, com `sourceId` = id da devolução; o antigo continua com o id da venda; um leitor único resolve os dois. Custo: 8 leitores passam pelo leitor único (§2.9) e os indicadores também. **(b)** `sourceId` composto, `<venda>#<n>`. Custo: nenhum leitor novo de tabela, mas toda busca exata vira busca por prefixo e o formato da chave vira contrato. **(c)** tipo novo `sale.item.returned`. Custo: vínculo e arquétipo novos, e todo relatório que soma devolução passa a somar dois tipos | **(a)**: é o molde do pagamento (`sale.payment` / id da linha), não muda relatório que filtra por tipo e deixa a regra do ticket médio possível (§14) | **DECIDIDO → (a)**, decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim") |
 
 O checklist está escrito para a opção (a). Com (b) ou (c) mudam DI-0.5, DI-1.4 e a tabela do §2.9; o resto não.
 
@@ -689,7 +697,8 @@ disciplina da SEFAZ-SP agora está lida no dossiê), `a5c1` (duas finalizações
 - VENDA-BALCAO PR-4 · antes do PR-4 · é a troca que o PR-4 muda.
 - VENDA-BALCAO PR-6 e PAGAMENTO-MISTO PR-7 · antes do PR-5 · são as telas que o PR-5 muda.
 - INDICADORES-CUSTOM (fonte `salesLedger`) · logo depois do PR-1 · passa a achar a venda pelo leitor único (§14).
-- REPASSE-PARCEIRO PR de devolução · logo depois do PR-2 · a cota na devolução de parte (§14).
+- REPASSE-PARCEIRO · sem ordem · quem entrar por último liga a recusa `RETURN_PARTNER_SERVICE_WHOLE_ONLY` e o critério 33.
+- Cota por devolução (lacuna `L-20261222-191719-f304`) · depois dos dois · só ela solta a recusa (§14).
 - COMISSAO-FUNCIONARIO · sem ordem · a devolução de parte não toca a comissão.
 
 ## 14. O que muda nos vizinhos (não editados por este BRIEF)
@@ -704,7 +713,7 @@ disciplina da SEFAZ-SP agora está lida no dossiê), `a5c1` (duas finalizações
 | Devolução de pacote | nada. A venda paga com saldo continua inteira, pelo `returnConsumption` | — |
 | VENDA-MISTA §2.6, VM-1.3 | "devolver só o xampu" deixa de ser promessa; a cobertura mostra o devolvido por parte | DI-3.5 |
 | INDICADORES-CUSTOM, item 25 | "devolução válida" acha a venda por `resolveSaleOfReturnEntries`, não pelo `sourceId`; "hoje toda devolução é pelo total" deixa de valer. A regra da contagem **não muda**: a venda só sai quando o `3.2` acumulado alcança a receita dela. Continua possível, porque cada `sale.returned` leva à venda e o acumulado é a soma por venda | PR dos indicadores |
-| REPASSE-PARCEIRO §2.5 | `PartnerShare` do tipo `DEVOLUCAO` passa a ser por devolução, e a cota devolvida é a da linha, na proporção da quantidade. Até lá, devolver serviço de parceiro por item lança o `3.2` cheio | PR do repasse |
+| REPASSE-PARCEIRO §2.5 | `PartnerShare` do tipo `DEVOLUCAO` passa a ser por devolução, e a cota devolvida é a da linha, na proporção da quantidade. Até lá, serviço com cota lançada é recusado por item (`RETURN_PARTNER_SERVICE_WHOLE_ONLY`) | lacuna `L-20261222-191719-f304`, depois dos dois |
 | COMISSAO-FUNCIONARIO | nada: a devolução de parte não gera evento de comissão | — |
 | REGUA-COBRANCA e mora | título abatido por devolução usa o recibo `SALE_REVERSAL`, que a régua já trata como baixa | — |
 
@@ -736,7 +745,7 @@ vizinhos ainda sem código (PR-3 e PR-4) são os dos BRIEFs deles e se conferem 
 
 ## 17. Frase de `executa`
 
-> "Executa o BRIEF `BE-INCR-DEVOLUCAO-POR-ITEM`, PR-0 a PR-5, na ordem do §7, cada um depois das dependências do §13, com o F-DI-1 na opção (a)."
+> "Executa o BRIEF `BE-INCR-DEVOLUCAO-POR-ITEM`, PR-0 a PR-5, na ordem do §7, cada um depois das dependências do §13."
 
 ## 18. OPS-001
 
