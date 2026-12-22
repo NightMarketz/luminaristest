@@ -3,7 +3,7 @@
 > **Verdade:** hoje nada no sistema repete um lançamento manual; provisão mensal é digitada de novo ou vem por CSV
 > (busca por `recurr|recorrent` em `server/src/features/accounting` = 0, verificado). **Risco:** este BRIEF cria um
 > gerador de rascunhos ao lado de quatro geradores que já postam sozinhos; se a fronteira da §2 ceder, ele vira o motor
-> de regras rejeitado. A dispensa de rascunho depende de um fork aberto (F-PA-1).
+> de regras rejeitado. Sem fork pendente: o F-PA-1 ficou na opção (a).
 
 - **Nó:** [`PROVISOES-AGENDADAS`](../plano/nos/PROVISOES-AGENDADAS.md) · **Decisão:** [`ADR-PROVISAO-AGENDADA`](../adr/ADR-PROVISAO-AGENDADA.md)
   (Accepted 22/12/2026, com a emenda do rateio) · **Rejeição que continua valendo:** [[R-motor-regras]]
@@ -31,7 +31,7 @@ COMO FICA:      antes:  todo mês → Lançamentos → digitar de novo (ou impor
                 depois: Agendados → criar modelo uma vez → todo mês aparece um rascunho → conferir → enviar → aprovar.
 CUSTO E RISCO:  6 PRs, 4 com revisão independente (contábil). Risco: alguém pedir "só um percentual" ou "lança
                 sozinho quando o valor não mudou". Os dois estão proibidos e têm teste que quebra (§2).
-VOCÊ DECIDE:    F-PA-1: como um rascunho que não serve é dispensado (recomendo marcar como "Descartado", sem apagar).
+JÁ DECIDIDO:    F-PA-1: um rascunho que não serve é marcado como "Descartado", sem apagar (por delegação sua, 22/12).
 ```
 
 ## 0. Contexto fixo
@@ -198,11 +198,11 @@ Cada item numerado é **um commit**, com o id `PA-<n>` no título.
   `dono('scheduled-entries')` no `tenantMemberGate.ts`. `GET /api/accounting/entries` e a fila de aprovação passam a
   devolver `sourceType` (campo novo na resposta; nada sai).
 
-### PR-4 — Dispensa (espera F-PA-1)
+### PR-4 — Dispensa
 
 - **PA-17.** `EntryApprovalService.discardSystemDraft(scope, id, { expectedVersion, reason })`: só `Draft`, sem número,
-  com `sourceType` na lista `DISCARDABLE_SOURCE_TYPES` (os dois deste nó; o rateio acrescenta o dele). Na opção (a) do
-  F-PA-1: CAS para `status 'Discarded'` + evento `entry.discarded`. Entra na porta `IScheduledDraftWriter`.
+  com `sourceType` na lista `DISCARDABLE_SOURCE_TYPES` (os dois deste nó; o rateio acrescenta o dele). F-PA-1 (a):
+  CAS para `status 'Discarded'` + evento `entry.discarded`. Entra na porta `IScheduledDraftWriter`.
 - **PA-18.** `POST /runs/:runId/dismiss`: execução `GENERATED` com rascunho `Draft`, ou `SKIPPED` → `DISMISSED`, com
   motivo de 10 a 500 caracteres. Uma transação com o PA-17. Dispensada não volta e não é regerada.
 
@@ -492,7 +492,7 @@ Para o período P (um mês de um escopo):
 27. **Dado** uma execução `SKIPPED` por conta indisponível e o modelo corrigido (versão nova), **quando** a pessoa
     pede "Tentar de novo", **então** a execução passa a `GENERATED` com a versão nova e um rascunho — *Verificação:*
     integration
-28. **Dado** um rascunho agendado `Draft` (PR-4, opção (a) do F-PA-1), **quando** a pessoa o dispensa com motivo,
+28. **Dado** um rascunho agendado `Draft` (PR-4), **quando** a pessoa o dispensa com motivo,
     **então** a execução fica `DISMISSED`, o lançamento fica `Discarded`, o balancete não muda, o job seguinte não
     cria outro para a mesma competência, e a dispensa de rascunho `manual` responde 400 — *Verificação:* acceptance
 29. **Dado** o mês P com um rascunho agendado datado nele, uma execução `SKIPPED` por conta e uma agenda ativa vencida
@@ -531,9 +531,12 @@ Para o período P (um mês de um escopo):
 
 ## 6. Forks
 
-### F-PA-1 — Como um rascunho de agenda que não serve é dispensado — **PENDENTE** (arquitetura)
+### F-PA-1 — Como um rascunho de agenda que não serve é dispensado — **DECIDIDO → (a)** (arquitetura)
 
-Que a dispensa precisa existir está respondido (§7, parte 3). O fork é a forma, porque mexe na tabela do razão.
+Que a dispensa precisa existir está respondido (§7, parte 3). O fork era a forma, porque mexe na tabela do razão. Foi
+decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim").
+Motivos: não apaga nada, dá para voltar atrás, e os relatórios já leem a lista fechada `LEDGER_STATUSES` (`Posted`,
+`Reconciled`, `Reversed`; `models/ledgerStatus.ts:18`), que não vê o estado novo.
 
 | Opção | O que faz | Custo real |
 |---|---|---|
@@ -541,8 +544,8 @@ Que a dispensa precisa existir está respondido (§7, parte 3). O fork é a form
 | (b) Apagar o rascunho e as partidas | Some da tabela; a execução `DISMISSED` e a trilha guardam o motivo | Primeira exclusão física em `journal_entries`; contraria o soft-delete do Contrato; a chave única fica livre, e só a execução impede recriar. É o que o Odoo faz com rascunho nunca lançado |
 | (c) Não dispensar | A pessoa deixa o rascunho parado | O item do fechamento reprova todo mês até alguém "fechar mesmo assim"; rascunho acumula na lista |
 
-**Trava:** só o PR-4 (PA-17 e PA-18) e o botão "Dispensar" do PA-21. Os outros PRs saem sem a resposta. O rateio do
-mês espera a mesma resposta (G20 do `PRE-ADR-GERENCIAL`).
+**Quem reusa:** o rateio do mês (G20 do `PRE-ADR-GERENCIAL`) e, se um dia for feito, o rascunho manual
+(`L-20261222-190221-8f1f`).
 
 ## 7. Regra de produto consultada — `RESPONDIDO — D-2026-12-03-ODOO`
 
@@ -646,7 +649,7 @@ aplica").
 | PR-1 núcleo | PA-1 a PA-8 | Agenda e versões pelo serviço, sem HTTP; a fronteira | 15 | Fecha com unit e integration do serviço verdes e `check:arch` |
 | PR-2 cópia e job | PA-9 a PA-15 | Cópia, reversão, desvios e idempotência pelo serviço | 11 | Fecha com a medição do job no corpo do PR; PR-3 em contexto novo |
 | PR-3 rotas | PA-16 | As 9 rotas pelo HTTP | 10 | Fecha com o acceptance verde e a medição das listas |
-| PR-4 dispensa | PA-17, PA-18 | Dispensa e os relatórios que não podem ver `Discarded` | 9 | Só começa com F-PA-1 respondido |
+| PR-4 dispensa | PA-17, PA-18 | Dispensa e os relatórios que não podem ver `Discarded` | 9 | Depois do PR-3 |
 | PR-5 fechamento | PA-19 | O item do checklist | 3 | Só começa com o PR-1 do fechamento na `main` |
 | PR-6 tela | PA-20 a PA-22 | Aba, ações, i18n | 10 | Fecha com vitest verde e o build de produção |
 
@@ -713,7 +716,7 @@ interface, serviço, DTO, modelo, policy, 3 testes e a regra de arquitetura não
 | Branch | `dev/pa-4-agendados-dispensa` |
 | Destino | `main` |
 | Sobreposição | `services/EntryApprovalService.ts` e o futuro BRIEF do rateio (mesmo descarte): conferir os PRs abertos |
-| Dependências | espera o PR-3 e a resposta do F-PA-1 |
+| Dependências | espera o PR-3 |
 | Tamanho | 9 arquivos, cerca de 450 linhas |
 | Aprovação | revisor (contábil: estado novo na tabela do razão) |
 | Depois de pronto | Rascunho de agenda pode ser dispensado com motivo |
@@ -749,7 +752,6 @@ interface, serviço, DTO, modelo, policy, 3 testes e a regra de arquitetura não
 
 - PR-1 · antes do PR-2 · sem as tabelas o serviço de cópia não compila.
 - PR-2 · antes do PR-3 e do PR-5 · rota e item do checklist chamam o serviço de execução.
-- F-PA-1 (decisão do dono) · antes do PR-4 · sem ela não se sabe se o descarte muda estado ou apaga.
 - PR-1 do `BE-INCR-FECHAMENTO-ASSISTIDO` · antes do PR-5 · o id `PROVISIONS_POSTED` e o registro de checks nascem lá.
 - PR-3 · antes do PR-6 · a tela chama as rotas.
 - BRIEF do rateio do mês · logo depois do PR-4 · ele acrescenta o `sourceType` dele a `DISCARDABLE_SOURCE_TYPES`; se
@@ -779,8 +781,8 @@ interface, serviço, DTO, modelo, policy, 3 testes e a regra de arquitetura não
 
 ## 15. Frase de `executa`
 
-> Executa o BRIEF `docs/accounting/BE-INCR-PROVISOES-AGENDADAS-brief.md`, PRs 1, 2, 3 e 6, na ordem; o PR-4 com o
-> F-PA-1 na opção (a); o PR-5 quando o PR-1 do fechamento estiver na `main`.
+> Executa o BRIEF `docs/accounting/BE-INCR-PROVISOES-AGENDADAS-brief.md`, PRs 1, 2, 3, 4 e 6, na
+> ordem; o PR-5 quando o PR-1 do fechamento estiver na `main`.
 
 ## 16. As cinco perguntas (OPS-001)
 

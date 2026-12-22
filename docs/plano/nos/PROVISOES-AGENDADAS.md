@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Provisões e lançamentos recorrentes: o sistema copia um lançamento-modelo para rascunho na data marcada, e nada é postado sem pessoa (ADR-PROVISAO-AGENDADA)"
 estado: "planned"
-estado_detalhe: "22/12: ADR-PROVISAO-AGENDADA Accepted (F-FA-2 → a; [[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). BRIEF escrito, com servidor e tela: `docs/accounting/BE-INCR-PROVISOES-AGENDADAS-brief.md` (35 critérios, 6 PRs). Um fork PENDENTE: F-PA-1, a forma da dispensa de rascunho, que trava só o PR-4. Nenhum código. Falta o `executa`"
+estado_detalhe: "22/12: ADR-PROVISAO-AGENDADA Accepted (F-FA-2 → a; [[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). BRIEF escrito, com servidor e tela: `docs/accounting/BE-INCR-PROVISOES-AGENDADAS-brief.md` (35 critérios, 6 PRs). F-PA-1 decidido por delegação: rascunho dispensado vira \"Descartado\", sem apagar. Nenhum código. Falta o `executa`"
 depende_de: ["[[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]", "[[CONT-06]]", "[[C8]]", "[[T5]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. Dono, chat, 2026-12-22, questionário: 'Aceitar as recomendações, com reconferência (Recomendado)' (ratifica F-FA-2 → a; Q5 a: abrir o ADR que separa a cópia agendada, revisada por pessoa, da R-motor-regras) e 'Plano agora, código depois (Recomendado)'. Fonte: D-2026-12-22-LIDER-DE-MERCADO (PR #1731). Cobre o ADR, esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
@@ -16,7 +16,7 @@ perfil_previsto: "opus-medio"
 ---
 # PROVISOES-AGENDADAS — cópia agendada de lançamento-modelo, em rascunho
 
-**Estado:** `planned` — 22/12: ADR-PROVISAO-AGENDADA Accepted (F-FA-2 → a; [[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). BRIEF escrito (35 critérios, 6 PRs); um fork pendente (F-PA-1). Nenhum código.  
+**Estado:** `planned` — 22/12: ADR-PROVISAO-AGENDADA Accepted (F-FA-2 → a; [[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). BRIEF escrito (35 critérios, 6 PRs); sem fork pendente. Nenhum código.  
 **Autorização:** dono, chat, 2026-12-22: "Aceitar as recomendações, com reconferência (Recomendado)" e "Plano agora, código depois (Recomendado)" (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). **Não há `executa`.**  
 **Depende de:** [[CONT-06]] (rascunho e aprovação maker-checker), [[C8]] (molde da idempotência por competência; a depreciação não é agendada, e o molde do job é o `LegalParamsRecalcScheduler` de `server/src/jobs/`), [[T5]] (reversão por estorno)  
 **Desbloqueia:** o check "provisões lançadas" do [[FECHAMENTO-ASSISTIDO]], que nasce `NOT_APPLICABLE`  
@@ -67,6 +67,6 @@ disputados: o nó entra serial com quem os toca.
 
 ## O que espera o dono
 
-- **F-PA-1:** como um rascunho de agenda que não serve é dispensado. Recomendado: estado "Descartado", sem apagar.
+- F-PA-1 decidido em 22/12 por delegação do dono: estado "Descartado", sem apagar.
   Trava só o PR-4.
 - Depois: o `executa` (frase pronta no BRIEF §15).
