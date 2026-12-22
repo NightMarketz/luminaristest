@@ -1,7 +1,7 @@
 # ADR-INCR-INVENTORY-AJUSTE — Estoque com valor fora da compra (carga inicial, contagem e perda)
 
 > **Verdade:** hoje só a compra pelo Contas a Pagar dá valor ao estoque; este ADR cria um documento de ajuste com intenção gravada antes dos efeitos.
-> **Risco:** dois pontos seguem abertos, F-EV-7 e F-EV-8 (BRIEF §6), e as contas das saídas dependem do contador. Nada aqui está ratificado.
+> **Risco:** as contas das saídas dependem do contador. F-EV-7 e F-EV-8 estão respondidos (22/12/2026, BRIEF §6); o ADR em si ainda espera a ratificação do dono.
 
 - **Data:** 2026-12-22 (3ª escrita; as duas anteriores reprovaram por afirmar código não aberto).
 - **Status:** **Proposed.** Sem nó no plano até a ratificação (`docs/plano/README.md:82`).
@@ -99,12 +99,13 @@ líquido. `2.3.4` está livre na fixture, nos kits, nos PRE-ADRs e nos PRs abert
 
 ### D5 — Guarda contra contar em dobro, nos dois sentidos
 - **Balanço importado antes.** `I` = saldo devedor de `1.1.3.01` nos lançamentos `ACCOUNTING_OPENING_BALANCE_IMPORT`
-  não estornados. `U` = soma do `coveredCents` dos ajustes vivos. Na transação da intenção, o ajuste grava
-  `coveredCents = min(valor, I − U)` e `postCents = valor − coveredCents`. Só `postCents` vai ao razão. O que o
+  não estornados. `U` = soma do `coveredCents` dos ajustes vivos; `K` = soma das compensações vivas (item seguinte).
+  Na transação da intenção, o ajuste grava `coveredCents = min(valor, max(0, I − U − K))` e `postCents = valor − coveredCents`. Só `postCents` vai ao razão. O que o
   balanço já trouxe entra só no subrazão.
-- **Balanço importado depois.** O sistema não soma de novo. **Como** é o fork F-EV-7: compensação automática
-  (`D provisória / C 1.1.3.01` pelo que se sobrepõe) ou recusa da linha de estoque, como o ERPNext
-  (`journal_entry.py:395-412`: lançamento manual em conta de estoque já conciliada é recusado).
+- **Balanço importado depois.** O sistema não soma de novo: aceita o balanço e lança `D provisória / C 1.1.3.01` pelo
+  que se sobrepõe, por ajuste, com origem própria (`inventory.opening_overlap`), retomada pelo reconcile e estorno
+  junto com qualquer um dos dois lados (F-EV-7 a, dono, 22/12/2026). Invariante: `U + K ≤ I`. Rejeitado: recusar a
+  linha de estoque, como o ERPNext (`journal_entry.py:395-412`), porque deixa a abertura parada na mão do contador.
 - **Limite declarado:** estoque que chegou ao razão por lançamento manual comum não é reconhecido como balanço de
   abertura. O tie-out mostra a diferença.
 
@@ -124,7 +125,7 @@ se quantidade **e valor** do item cobrem a linha. `sourceType = 'inventory.adjus
 (estorno: `<id>:reversal`). Linha física: `detailKey = 'ACCOUNTING_ADJUST:<id>:<productRef>'` (estorno: sufixo `:R`).
 
 ## 4. O que este ADR não decide
-F-EV-7 e F-EV-8 (BRIEF §6). Contas das saídas e da sobra (contador). CMV de venda cujo mês está `HARD_CLOSED` (lacuna
+Contas das saídas e da sobra (contador). CMV de venda cujo mês está `HARD_CLOSED` (lacuna
 na caixa, BRIEF §8). Transferência entre unidades, fração de quantidade, FIFO, lote e ICMS da perda: fora.
 
 ## 5. Consequências

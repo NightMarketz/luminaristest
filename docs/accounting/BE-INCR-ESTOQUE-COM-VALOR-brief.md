@@ -1,7 +1,7 @@
 # BE-INCR-ESTOQUE-COM-VALOR — carga inicial, contagem e perda de mercadoria, com lançamento (BRIEF)
 
 > **Verdade:** hoje só a compra pelo Contas a Pagar dá valor ao estoque; quem carrega a prateleira por "Ajuste" vende sem custo e não tem como consertar.
-> **Risco:** a carga inicial depende de dois forks novos (F-EV-7 e F-EV-8, §6); contagem, perda e uso interno dependem do contador (§7) e ficam nos dois últimos PRs.
+> **Risco:** contagem, perda e uso interno dependem do contador (§7) e ficam nos dois últimos PRs; a conta provisória sai antes dele e pode mudar de nome (F-EV-8).
 
 > Sessão `sessao-planejamento`, 22/12/2026, 3ª escrita. As duas anteriores reprovaram porque afirmavam código não aberto.
 > Aqui toda afirmação sobre o código de hoje leva `arquivo:linha` aberto nesta sessão; o que não abri está em §8, "Insumo ausente".
@@ -13,11 +13,11 @@
 
 1. Passa a existir "tenho 10 unidades e cada uma custou R$ 12": carga inicial com custo, que **lança** no estoque contra uma conta provisória de abertura (sua resposta ao F-EV-1).
 2. Quem já carregou por "Ajuste" ganha a lista "estoque sem valor" e informa o custo ali. As vendas paradas sem custo são resolvidas na mesma hora, inclusive as antigas.
-3. O sistema não conta em dobro: se o balanço de abertura já trouxe o estoque, a carga entra só no controle de estoque.
+3. O sistema não conta em dobro: se o balanço de abertura já trouxe o estoque, a carga entra só no controle de estoque; se ele chegar depois, o sistema lança sozinho o ajuste, identificado como dele (F-EV-7).
 4. Entrada manual de produto de venda deixa de existir, na tela e na API. Editar e apagar movimento também (sua resposta ao F-EV-6).
 5. Estoque por planilha entra aqui (saiu do BRIEF da planilha).
 6. Contagem, perda, furto e uso interno ficam para os dois últimos PRs: as contas dependem do contador (§7).
-7. Você decide 2 pontos novos (§6). Transferência entre unidades não entra.
+7. Nada mais espera decisão sua, só a ratificação do ADR junto do `executa` (§13). Transferência entre unidades não entra.
 
 ## 0. Contexto fixo
 
@@ -25,7 +25,8 @@
   `L-20261222-133815-eeeb` (estoque por planilha, sem BRIEF).
 - **Autorização:** dono, chat, 22/12/2026: "Plano agora, código depois (Recomendado)"; onda 1, "Buscar defeitos e
   features importantes nos módulos de produto e vendas" e "Importação por planilha"; 5º questionário, F-EV-6: "Barrar
-  entrada e saída (Recomendado)"; 6º questionário, F-EV-1: "Lançar no estoque (Recomendado)". **Cobre exatamente o
+  entrada e saída (Recomendado)"; 6º questionário, F-EV-1: "Lançar no estoque (Recomendado)"; 9º questionário,
+  F-EV-7: "Compensar sozinho (Recomendado)", e F-EV-8, item 7 de "Aceitar as 8 (Recomendado)". **Cobre exatamente o
   item?** Cobre o BRIEF e o ADR `Proposed`. Não cobre código: cada PR pede `executa`.
 - **Insumos abertos nesta sessão:** `InventoryService.ts:40-623`; `InventoryRepository.ts:60-197`; `PhysicalStockSync.ts:1-195`;
   `StockMovementsApplyPlugin.ts:1-181`; `accountingSyncReconcile.job.ts:1102-1223`, `:1822-1916`, `:1960-2009`, `:2154-2193`,
@@ -37,7 +38,7 @@
   `ADR-INCR-AP-accounts-payable.md:128-138`; dossiê legal
   [`estoque-inicial-perda-consumo`](../../pesquisas-legais/estoque-inicial-perda-consumo/relatorio.md), com os arts. 301,
   303, 305 e 376 do RIR/2018 e os arts. 183 e 187 da Lei 6.404 conferidos no texto; ERPNext `frappe/erpnext@d22758970`,
-  `journal_entry.py:395-412`.
+  `journal_entry.py:395-412`; Odoo `odoo/odoo@6f8e8e4`, `addons/account/models/company.py` (fechamento do estoque).
 - **Nós vizinhos:** `BE-INCR-INSUMO-INVENTARIO-PERIODICO` (insumo de serviço, rota `routes/accounting.ts:507-508`; não
   muda); `BE-INCR-INVENTORY-TIEOUT` (o diagnóstico que este BRIEF reusa); `BE-INCR-IMPORTACAO-PLANILHA` (§13 dele manda o
   estoque por planilha para cá); `PRE-ADR-VENDA-RECEBIVEL` (folha `4.8`); `PRE-ADR-FECHAMENTO-ASSISTIDO` (mês fechado).
@@ -111,8 +112,9 @@ Cada item vira um commit com o id no título (`EV-1`…).
   condicional; 120 s, renovada antes de cada linha física; sem renovação com menos de 30 s de folga, para.
 - **EV-9** — **Conta provisória e guarda do dobro, sentido 1.** Fixture ganha a conta de abertura (código e natureza:
   F-EV-8). `I` = saldo devedor de `1.1.3.01` nos lançamentos `ACCOUNTING_OPENING_BALANCE_IMPORT` não estornados;
-  `U` = Σ `coveredCents` dos ajustes em `APPLYING`, `APPLIED` ou `REVERSING`. Na transação do EV-5:
-  `coveredCents = min(valor, max(0, I − U))`, `postCents = valor − coveredCents`.
+  `U` = Σ `coveredCents` dos ajustes em `APPLYING`, `APPLIED` ou `REVERSING`; `K` = Σ das compensações vivas do EV-16
+  (zero até o PR-3b). Na transação do EV-5: `coveredCents = min(valor, max(0, I − U − K))`,
+  `postCents = valor − coveredCents`. Sem o `K`, a segunda carga depois do balanço sairia coberta duas vezes.
 
 **PR-3 — estorno, desistir, retomada e rotas**
 
@@ -134,7 +136,19 @@ Cada item vira um commit com o id no título (`EV-1`…).
 - **EV-15** — Rotas, controller, OpenAPI, snapshot de shape dos DTOs e auditoria (`inventory.adjustment_applied`,
   `inventory.adjustment_reversed`, `inventory.adjustment_aborted` na allowlist, no mesmo commit; sem nome de produto nem
   texto livre no payload).
-- **EV-16** — **Guarda do dobro, sentido 2** (balanço importado depois da carga): conforme o F-EV-7.
+- **EV-16** (PR-3b) — **Guarda do dobro, sentido 2**: balanço importado depois da carga (F-EV-7 a). A importação entra
+  como veio (`DataExchangeImportService.ts:291-318`, um lançamento só). Depois do commit dela, e em toda passada do
+  reconcile, para cada ajuste `APPLIED` da unidade, do mais antigo ao mais novo:
+  `valor = min(postCents − já compensado nele, max(0, I − U − K))`. Sendo maior que zero, lança `D PROV / C 1.1.3.01`.
+  - **Identidade:** `sourceType = 'inventory.opening_overlap'`, `sourceId = '<id do ajuste>:<n>'`; `n` conta também as
+    estornadas. Duas passadas juntas colidem no `@@unique` do lançamento; a que perde relê e recalcula.
+  - **Data:** a mais nova entre a do ajuste e a do balanço. **Texto:** "Ajuste do sistema: estoque já contado na carga
+    inicial". A tela da importação e a da conta provisória mostram o valor e apontam o lançamento.
+  - **Volta:** o estorno do ajuste (EV-10) estorna também as compensações dele, antes do fecho. Balanço estornado deixa
+    `U + K > I`: a passada estorna compensações, da mais nova para a mais antiga, até `U + K ≤ I`, e recalcula.
+  - **Falha:** não desfaz a importação. Vira pendência `inventory.opening_overlap` com o motivo (mês fechado:
+    `ACCOUNTING_PERIOD_NOT_OPEN`), e "tentar de novo" aceita data nova, como no EV-12.
+  - Unidade sem ajuste: nenhuma consulta a mais além da que diz que não há ajuste.
 
 **PR-4 — tela das entradas** (`my-app/features/dashboard/category-views/inventory/`)
 
@@ -202,12 +216,15 @@ Conta provisória escrita como `PROV`. Valores em reais; o banco guarda centavos
 16. **Dado** um item com 10 unidades e `totalValueCents = 9000` e um ajuste de entrada cuja linha vale `12000`, **quando** o dono estorna, **então** 409 `REVERSAL_NEEDS_VALUE` e `totalValueCents` nunca fica negativo — *Verificação:* `*.integration.test.ts`
 17. **Dado** uma carga em `APPLYING` bloqueada no lançamento, com 4 das 10 unidades já vendidas, **quando** o dono desiste, **então** 409 `ABORT_NEEDS_STOCK` e o ajuste **continua `APPLYING`**; **e quando** tenta de novo com data aberta, **então** termina `APPLIED` — *Verificação:* `*.integration.test.ts`
 18. **Dado** uma carga em `APPLYING` bloqueada no lançamento, sem venda, **quando** o dono desiste, **então** o ajuste termina `REVERSED`, com subrazão e físico de volta e nenhum lançamento — *Verificação:* `*.integration.test.ts`
-19. **Dado** a carga do critério 1 (saldo `1.1.3.01` R$ 120,00, `PROV` credor R$ 120,00), **quando** o contador importa o balanço de abertura com `D 1.1.3.01 100,00`, **então**, com F-EV-7 (a), existe um lançamento `D PROV 100,00 / C 1.1.3.01 100,00`, o saldo de `1.1.3.01` é R$ 120,00 e `PROV` fica credora em R$ 20,00; com F-EV-7 (b), a importação é recusada com o valor e a conta a trocar, e nada é lançado — *Verificação:* `*.integration.test.ts`
+19. **Dado** a carga do critério 1 (saldo `1.1.3.01` R$ 120,00, `PROV` credor R$ 120,00), **quando** o contador importa o balanço de abertura com `D 1.1.3.01 100,00`, **então** existe um lançamento `inventory.opening_overlap` `D PROV 100,00 / C 1.1.3.01 100,00`, o saldo de `1.1.3.01` é R$ 120,00 e `PROV` fica credora em R$ 20,00; **e quando** a passada do reconcile roda mais duas vezes, **então** segue um só — *Verificação:* `*.integration.test.ts`
 20. **Dado** um produto com `usageType` `Sale`, **quando** alguém faz `POST` de movimento `In` pela API genérica, ou `PUT`/`DELETE` num movimento dele, **então** 400 com a mensagem que aponta o estoque inicial, e `productUnits.stock` não muda; **e dado** um produto `Internal Use`, **então** os três passam como hoje; **e dado** uma linha `ACCOUNTING_PAYABLE:`, **então** `PUT` e `DELETE` sem `isSystem` respondem 400 — *Verificação:* `*.integration.test.ts`
 21. **Dado** o dono de outra conta, **quando** chama qualquer rota de `inventory` com o id de um ajuste alheio, **então** 404 sem revelar se existe; **e dado** um funcionário, **então** 403 `MEMBER_ROUTE_NOT_ENABLED`; **e dado** a unidade A com item valorado, **quando** a unidade B lista, **então** o item de A não aparece — *Verificação:* `*.integration.test.ts`
 22. **Dado** um arquivo de estoque com 2 produtos sem físico (10 a R$ 12,00 e 5 a R$ 8,00), um `sku` desconhecido e um produto com 4 no físico, **quando** enviado, **então** a prévia marca os dois últimos como erro; **e quando** confirmado, **então** existe um `OPENING` de 2 linhas, total R$ 160,00, e confirmar de novo não cria outro — *Verificação:* `*.acceptance.test.ts`
 23. **Dado** um item com 10 unidades e `totalValueCents = 10001`, **quando** o dono registra perda de 3 (PR-7), **então** o movimento `ADJUSTMENT` vale `−3000` (HALF_UP de 10001 × 3 ÷ 10) e o item fica com 7 e `7001` — *Verificação:* `*.test.ts` (unit) e `*.integration.test.ts`
 24. **Dado** uma contagem em rascunho com `systemQtyAtCount = 10`, **quando** uma venda baixa 1 unidade e o dono aplica a contagem (PR-7), **então** 409 `INVENTORY_COUNT_OUTDATED` com a linha, e nada é gravado — *Verificação:* `*.integration.test.ts`
+25. **Dado** o critério 19, **quando** o dono faz uma segunda carga, de outro produto, de R$ 50,00, **então** `coveredCents = 0`, `postCents = 5000` e o saldo de `1.1.3.01` é R$ 170,00 — *Verificação:* `*.integration.test.ts`
+26. **Dado** o critério 19, **quando** o dono estorna a carga, **então** a compensação é estornada junto, `1.1.3.01` fica em R$ 100,00 (o do contador) e `PROV` em zero; **e dado** o critério 19, **quando** o contador estorna o balanço, **então** a passada seguinte estorna a compensação e `1.1.3.01` volta a R$ 120,00 — *Verificação:* `*.integration.test.ts`
+27. **Dado** uma carga em mês que foi fechado depois, **quando** o contador importa o balanço com data anterior, **então** a importação termina `COMMITTED`, nasce a pendência `inventory.opening_overlap` com `ACCOUNTING_PERIOD_NOT_OPEN` e nada é lançado; **e quando** alguém tenta de novo com data aberta, **então** a compensação é lançada uma vez e a pendência fecha — *Verificação:* `*.integration.test.ts`
 
 - [ ] Quantidade não inteira, zero ou negativa, custo acima de `MAX_CENTS` e data que não é dia de calendário respondem 400 com o campo — *Verificação:* `*.test.ts` (unit, DTO)
 - [ ] O mesmo `productRef` em duas linhas responde 400 `DUPLICATE_PRODUCT_LINE`; a 501ª linha responde 400 e nada entra — *Verificação:* `*.test.ts` (unit, DTO)
@@ -304,9 +321,9 @@ Route → Controller → Service → Repository. Família `accounting`: `só don
 | Sem balanço importado | `D 1.1.3.01 120 / C PROV 120` | D 120 | C 120 | 10 un., 120 |
 | Depois, venda de 2 | `D 4.2 24 / C 1.1.3.01 24` | D 96 | C 120 | 8 un., 96 |
 | Balanço já importado com estoque 100 | `D 1.1.3.01 20 / C PROV 20` | D 120 | C 20 | 10 un., 120 |
-| Balanço com estoque 100 importado **depois**, F-EV-7 (a) | o do contador, mais `D PROV 100 / C 1.1.3.01 100` | D 120 | C 20 | 10 un., 120 |
-| Idem, F-EV-7 (b) | recusa; o contador troca `1.1.3.01` por `PROV` na linha e reenvia | D 120 | C 20 | 10 un., 120 |
-| Estorno da carga sem venda | estorno do lançamento, na data do estorno | 0 | 0 | 0 |
+| Balanço com estoque 100 importado **depois** (EV-16) | o do contador, mais `D PROV 100 / C 1.1.3.01 100` | D 120 | C 20 | 10 un., 120 |
+| Depois, estorno dessa carga | estorno dos dois lançamentos do sistema | D 100 | 0 | 0 |
+| Estorno da carga sem venda, sem balanço | estorno do lançamento, na data do estorno | 0 | 0 | 0 |
 
 A carga não passa por meio de pagamento: não há caixa, banco nem cartão nestes lançamentos.
 
@@ -356,12 +373,12 @@ A carga não passa por meio de pagamento: não há caixa, banco nem cartão nest
 | F-EV-5 | Não é fork: quem já movimenta estoque, com auditoria | hoje, só o dono da conta |
 | F-EV-2 e F-EV-3 | Seguem a lei (RIR arts. 303 e 376); o ambíguo vai ao contador; sobra não lança até ele responder | EV-26 a EV-28, §7 |
 
-### Forks novos — `PENDENTE`
+### Forks novos — respondidos pelo dono em 22/12/2026 (chat, 9º questionário)
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendada | Fonte |
 |---|---|---|---|---|
-| **F-EV-7** (arquitetura e contábil) | O balanço de abertura chega **depois** da carga inicial e traz estoque. Como o sistema evita somar de novo? | **(a)** A importação entra como o contador mandou e o sistema lança sozinho `D PROV / C 1.1.3.01` pelo valor que se sobrepõe. Custo: um lançamento que o contador não escreveu; dois commits, com retomada pelo reconcile; mais código. **(b)** A importação recusa a linha de `1.1.3.01` enquanto houver carga lançada e diz o valor e a conta a trocar (`PROV`). Custo: o contador edita a planilha e reenvia; quem não entender a mensagem fica parado | **(a)**: a sua resposta diz "o sistema não conta em dobro", sem pedir nada a ninguém. Nas duas o saldo final é o mesmo (simulação do §3) | ERPNext faz (b): lançamento manual em conta de estoque já conciliada é recusado (`frappe/erpnext@d22758970`, `journal_entry.py:395-412`). Nosso código: a importação é um lançamento só (`DataExchangeImportService.ts:291-318`). Odoo: não consultado para este ponto |
-| **F-EV-8** (contábil) | A conta provisória de abertura sai com o código e a natureza propostos antes de o contador responder? | **(a)** Sai como `2.3.4.01 Saldos de Abertura a Classificar`, patrimônio líquido. Se o contador mudar, a conta é renomeada pelo mapa de renomeação que já existe (`ChartOfAccountsFixture.ts:141-148`). Custo: o balanço mostra a conta no PL até lá; renomear depois é migração de dado. **(b)** PR-2 em diante esperam o contador. Custo: a carga inicial não sai, e a planilha de estoque também não | **(a)** | A lei dá o ativo e o custo (Lei 6.404 art. 183, II; RIR art. 305), não a contrapartida (dossiê §4.1). ERPNext exige conta de balanço, não de resultado (`stock_entry.py:1152-1158`, pesquisa de 22/12). `2.3.4` está livre (busca na fixture, nos kits, nos PRE-ADRs e nos PRs #1737, #1741, #1743, #1746 e #1748) |
+| **F-EV-7** (arquitetura e contábil) | O balanço de abertura chega **depois** da carga inicial e traz estoque. Como o sistema evita somar de novo? | **(a)** A importação entra como o contador mandou e o sistema lança sozinho a diferença. Custo: um lançamento que o contador não escreveu; dois commits, com retomada. **(b)** A importação recusa a linha e diz a conta a trocar. Custo: o contador edita e reenvia | **(a)** — "Compensar sozinho (Recomendado)": "Aceita o balanço como veio e lança o ajuste de R$ 100. Ninguém refaz planilha, mas aparece um lançamento que o contador não escreveu, identificado como ajuste do sistema." | Odoo faz (a) na forma geral: no fechamento periódico, padrão de fábrica, lança a diferença entre o valor do estoque e o saldo da conta (`odoo/odoo@6f8e8e4`, `addons/account/models/company.py`, `_get_stock_valuation_account_vals`), só que contra variação de estoque, e não contra conta provisória. ERPNext faz (b) (`frappe/erpnext@d22758970`, `journal_entry.py:395-412`). **A pergunta ao dono dizia "o Odoo não responde"; a consulta feita depois mostrou o contrário, e a favor da escolha dele** |
+| **F-EV-8** (contábil) | A conta provisória de abertura sai com o código e a natureza propostos antes de o contador responder? | **(a)** Sai como `2.3.4.01 Saldos de Abertura a Classificar`, patrimônio líquido. Se o contador mudar, a conta é renomeada pelo mapa que já existe (`ChartOfAccountsFixture.ts:141-148`). Custo: o balanço mostra a conta no PL até lá; renomear depois é migração de dado. **(b)** PR-2 em diante esperam o contador | **(a)** — "Aceitar as 8 (Recomendado)", item 7: "A conta provisória do estoque inicial sai no patrimônio líquido e o contador pode renomear." | A lei dá o ativo e o custo (Lei 6.404 art. 183, II; RIR art. 305), não a contrapartida (dossiê §4.1). ERPNext exige conta de balanço, não de resultado (`stock_entry.py:1152-1158`, pesquisa de 22/12). `2.3.4` está livre (busca na fixture, nos kits, nos PRE-ADRs e nos PRs #1737, #1741, #1743, #1746 e #1748) |
 
 ### Escolhas tomadas (rotina; não são fork)
 
@@ -406,8 +423,7 @@ autoridade (art. 303, II); furto só é dedutível com queixa ou inquérito (art
   `reconcile_pending_items` e não entra em "vendido sem custo". `Assumido`: não há base instalada (go-live em 2027).
 - **Insumo ausente:** o serviço da planilha (`CadastroImportService`) ainda não existe na `main`; o EV-25 segue o
   BRIEF dele.
-- **Insumo ausente:** não abri `SaleSalesAccountingBridge.ts` além das linhas 159-191 por busca, nem o Odoo para o
-  F-EV-7, nem as leis de base que o RIR cita (Lei 4.506/1964 e Decreto-Lei 1.598/1977).
+- **Insumo ausente:** não abri `SaleSalesAccountingBridge.ts` além das linhas 159-191 por busca, nem as leis de base que o RIR cita (Lei 4.506/1964 e Decreto-Lei 1.598/1977).
 - **Vizinhas (não corrigidas aqui):** `d3b8`: o EV-1 traz o CAS por valor para o caminho do ajuste; o estorno de compra
   segue com a lacuna. `fb39`: o EV-14 confere `Finalized` antes de chamar a retomada; a rota de reprocessar segue com a
   lacuna. `8d5b`: a linha física do ajuste herda o risco até ela fechar. `d3aa`: mesmo plugin do EV-22; não rodar em
@@ -429,7 +445,8 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 |---|---|---|---|
 | **PR-1** subrazão e leitura | EV-1 a EV-3 | ajuste dentro de transação alheia, lista com custo médio, pendência que nomeia o produto | após os testes do `InventoryService` |
 | **PR-2** documento e entradas | EV-4 a EV-9 | carga e valoração, da transação ao `APPLIED`, com posse e guarda do dobro (sentido 1); sem rota | após o critério 9 |
-| **PR-3** estorno, desistir, retomada, rotas | EV-10 a EV-16 | o ciclo inteiro pela API, com reconcile | após o critério 19 |
+| **PR-3** estorno, desistir, retomada, rotas | EV-10 a EV-15 | o ciclo inteiro pela API, com reconcile | após o critério 18 |
+| **PR-3b** balanço importado depois | EV-16 e o `K` do EV-9 | importar o balanço sobre uma carga já lançada, e desfazer os dois lados | após o critério 27 |
 | **PR-4** tela das entradas | EV-17 a EV-21 | telas contra a API | após o checklist de tela |
 | **PR-5** barreira | EV-22 a EV-24 | recusa no plugin, guarda de `productUnits`, seed | após o critério 20 |
 | **PR-6** planilha de estoque | EV-25 | planilha → `OPENING` | após o critério 22 |
@@ -442,7 +459,8 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 |---|---|---|---|
 | PR-1 | critério 16 (parte do subrazão) e a pendência `STOCK_NOT_VALUED` | `cd server && npx jest src/features/accounting/services/__tests__/InventoryService --selectProjects unit integration --runInBand` | `Σ StockMovement.valueCentsDelta = InventoryItem.totalValueCents`; `qtyOnHand ≥ 0` e `totalValueCents ≥ 0`; nenhum float na valoração; `recordSaleCogs` segue idempotente por `saleId`; `applyAdjustmentInTx` não abre transação própria |
 | PR-2 | critérios 1 a 6, 9, 11 e 12 | `cd server && npx jest src/features/accounting/services/__tests__/StockAdjustment --selectProjects integration --runInBand` e `npm run check:arch` | intenção e subrazão na mesma transação; recusa não deixa linha gravada; `coveredCents + postCents = valueCents`; `Σ coveredCents` vivos ≤ `I`; `OPENING` nunca soma a físico existente; só quem tem a posse escreve; nenhum import de `features/accounting` em `features/dynamicTables`; `DynamicTableService.ts` sem diff |
-| PR-3 | critérios 7, 8, 10, 13 a 19 e 21 | o do PR-2, mais `npx jest src/jobs/__tests__ --selectProjects integration --runInBand` | estorno ao valor original; 409 de estorno ou de desistir não muda o estado; nenhum ajuste em `APPLYING`/`REVERSING` sem pendência legível depois de uma passada; venda não `Finalized` nunca recebe custo pela retomada; erro de negócio nunca é 401 |
+| PR-3 | critérios 7, 8, 10, 13 a 18 e 21 | o do PR-2, mais `npx jest src/jobs/__tests__ --selectProjects integration --runInBand` | estorno ao valor original; 409 de estorno ou de desistir não muda o estado; nenhum ajuste em `APPLYING`/`REVERSING` sem pendência legível depois de uma passada; venda não `Finalized` nunca recebe custo pela retomada; erro de negócio nunca é 401 |
+| PR-3b | critérios 19 e 25 a 27 | `cd server && npx jest src/features/accounting/services/__tests__/OpeningOverlap --selectProjects integration --runInBand` | `U + K ≤ I` depois de toda passada; compensado no ajuste nunca passa do `postCents` dele; falha da compensação nunca derruba a importação; unidade sem ajuste importa como hoje |
 | PR-4 | checklist de tela | `cd my-app && npx vitest run features/dashboard/category-views/inventory` e `npx tsc --noEmit` | paridade `pt`/`en`; quatro estados em cada tela; margem só exibição, nada gravado em float |
 | PR-5 | critério 20 e os dois itens de checklist do servidor | `cd server && npx jest src/features/dynamicTables/rules/__tests__ --selectProjects integration --runInBand` | linha com `isSystem` (compra, ajuste) segue passando; a venda segue baixando o físico; produto de uso interno segue manual; a saída manual de produto de venda **ainda passa** |
 | PR-6 | critério 22 | o comando do BRIEF da planilha, com o arquivo de estoque | um arquivo, um `OPENING`; produto com físico nunca entra |
@@ -471,7 +489,7 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 | Branch | `dev/estoque-valor-documento` |
 | Destino | `main` |
 | Sobreposição | qualquer PR que edite `schema.prisma`, `factory.ts` ou `ChartOfAccountsFixture.ts` |
-| Dependências | espera o PR-1; F-EV-8 ratificado |
+| Dependências | espera o PR-1 |
 | Tamanho | cerca de 13 arquivos, 800 linhas. Se passar, o EV-9 (conta e guarda) sai para PR próprio, logo depois |
 | Aprovação | revisor: dinheiro, migration e plano de contas |
 | Depois de pronto | Nada muda para quem usa: ainda não há rota. Rodar a migration antes do código |
@@ -483,12 +501,25 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 |---|---|
 | Branch | `dev/estoque-valor-ciclo` |
 | Destino | `main` |
-| Sobreposição | PRs que editem `routes/accounting.ts`, `accountingSyncReconcile.job.ts`, `auditCanonical.ts`, `DataExchangeImportService.ts`; correção da `fb39` |
-| Dependências | espera o PR-2; F-EV-7 ratificado |
-| Tamanho | cerca de 15 arquivos, 800 linhas. Se passar, o EV-16 sai para PR próprio |
+| Sobreposição | PRs que editem `routes/accounting.ts`, `accountingSyncReconcile.job.ts`, `auditCanonical.ts`; correção da `fb39` |
+| Dependências | espera o PR-2 |
+| Tamanho | cerca de 13 arquivos, 700 linhas |
 | Aprovação | revisor: dinheiro |
 | Depois de pronto | Carga inicial, valoração, estorno e desistir funcionam pela API, só para o dono da conta |
 | Se der errado | `git revert`; ajustes aplicados se desfazem por estorno **antes** do revert |
+
+**PR-3b**
+
+| Campo | Valor |
+|---|---|
+| Branch | `dev/estoque-valor-balanco-depois` |
+| Destino | `main` |
+| Sobreposição | PRs que editem `DataExchangeImportService.ts`, `accountingSyncReconcile.job.ts` ou `ReconcilePendingDto.ts` |
+| Dependências | espera o PR-3 |
+| Tamanho | cerca de 8 arquivos, 450 linhas |
+| Aprovação | revisor: dinheiro, lançamento automático |
+| Depois de pronto | Importar o balanço depois da carga não soma o estoque duas vezes |
+| Se der errado | `git revert`; estornar antes as compensações vivas, que o código antigo não recalcula |
 
 **PR-4**
 
@@ -581,7 +612,10 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
   `…/services/PhysicalStockSync.ts`, `…/fixtures/ChartOfAccountsFixture.ts`, `server/src/lib/factory.ts`, testes.
 - **PR-3:** os serviços e DTOs do PR-2, `server/src/controllers/inventoryController.ts`, `server/src/routes/accounting.ts`,
   `server/src/routes/docs/accounting.inventory.paths.ts` (novo), `server/src/jobs/accountingSyncReconcile.job.ts`,
-  `…/domain/audit/auditCanonical.ts`, `…/services/DataExchangeImportService.ts` (EV-16), testes.
+  `…/domain/audit/auditCanonical.ts`, testes.
+- **PR-3b:** `…/services/OpeningOverlapService.ts` (novo), `…/services/DataExchangeImportService.ts`,
+  `…/services/StockAdjustmentService.ts`, `…/dtos/ReconcilePendingDto.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`,
+  `server/src/lib/factory.ts`, testes.
 - **PR-4:** `my-app/features/dashboard/category-views/inventory/**`, `my-app/lib/services/inventory.service.ts` (novo),
   `my-app/public/locales/pt/inventory_view.json`, `my-app/public/locales/en/inventory_view.json`.
 - **PR-5:** `server/src/features/dynamicTables/rules/plugins/StockMovementsApplyPlugin.ts`, plugin novo de guarda de
@@ -597,10 +631,8 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 
 ## 13. Frase de `executa`
 
-> Ratifico o ADR-INCR-INVENTORY-AJUSTE e os forks F-EV-7 (…) e F-EV-8 (…). Executa o BE-INCR-ESTOQUE-COM-VALOR,
-> PR-1 a PR-6, nessa ordem.
+> Ratifico o ADR-INCR-INVENTORY-AJUSTE. Executa o BE-INCR-ESTOQUE-COM-VALOR, PR-1 a PR-6 (com o PR-3b), nessa ordem.
 
-Para começar sem decidir os forks: "Ratifico o ADR-INCR-INVENTORY-AJUSTE. Executa só o PR-1 do BE-INCR-ESTOQUE-COM-VALOR."
 PR-7 e PR-8 pedem `executa` próprio, depois da resposta do contador.
 
 ## 14. O que cada achado da revisão virou
