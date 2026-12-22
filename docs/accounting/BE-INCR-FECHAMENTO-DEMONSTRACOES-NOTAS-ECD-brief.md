@@ -7,10 +7,10 @@
 
 - **Nó:** [`FECHAMENTO-ASSISTIDO`](../plano/nos/FECHAMENTO-ASSISTIDO.md) · **Desenho:** [`PRE-ADR-FECHAMENTO-ASSISTIDO`](../adr/PRE-ADR-FECHAMENTO-ASSISTIDO.md) §4.2, §4.3, §6 (itens 1 a 7 e 23 a 33) e §7
 - **BRIEFs irmãos:** [fatia 1, checklist](BE-INCR-FECHAMENTO-ASSISTIDO-brief.md) · [fatia 2, conciliação de contas](BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md)
-- **Base lida:** `e1658aeeb` (código igual ao da `origin/main` em `d0d83da9c`, 22/12/2026). Toda `arquivo:linha` é dessa base.
+- **Base lida:** `6c508e927` (fatia 1 revista; código igual ao da `origin/main` em `d0d83da9c`, 22/12/2026). Toda `arquivo:linha` é dessa base.
 - **Autor:** `sessao-planejamento` (agente). Não é `executa`. Nenhum código foi escrito. **Lei e leiaute:** [`pesquisas-legais/fechamento-pecas/relatorio.md`](../../pesquisas-legais/fechamento-pecas/relatorio.md).
   Leiaute: **Manual de Orientação do Leiaute 9 da ECD, anexo ao ADE Cofis nº 01/2026, atualização de maio de 2026**
-  (236 pp., sha256 `bc63f0a893ce…`), conferido como o vigente na página oficial em **22/12/2026**.
+  (236 pp., sha256 `bc63f0a893ce…`), a edição vigente na página oficial em **22/12/2026**.
 
 ## Resumo para o dono
 
@@ -60,7 +60,7 @@ Caminhos a partir de `server/src/features/accounting/`, salvo quando começam em
 |---|---|---|---|
 | 1 | Não existe `EquityStatement`, `FinancialStatementNote`, `buildJ210`, `buildJ215` nem `buildJ800` | buscas pelos cinco nomes em `server/src`; `J800` só aparece como tag proibida (`server/src/lib/sped.ts:581`) | verificado |
 | 2 | Contas de PL do plano padrão: `2.3.1.01` lucros ou prejuízos acumulados, `2.3.2.01` capital, `2.3.3.01` reserva legal. Há constante para os grupos `2.3.1` e `2.3.3`; **não há** para `2.3.2` | `fixtures/ChartOfAccountsFixture.ts:77-84,235-236` | verificado |
-| 3 | Encerramento do exercício: lançamento `closing`, chave = o ano, data 31/12, contra `2.3.1.01` | `services/ExerciseClosingService.ts:5,123-131`; `fixtures/ChartOfAccountsFixture.ts:228` | verificado |
+| 3 | Encerramento do exercício: lançamento `closing`, chave = o ano, data 31/12, contra `2.3.1.01`. Estornado, a chave é liberada e `findBySource` deixa de achá-lo (só o `closing` faz isso; nas outras origens a busca **não** filtra estorno) | `services/ExerciseClosingService.ts:5,123-131`; `fixtures/ChartOfAccountsFixture.ts:228`; fatia 1, item `EXERCISE_CLOSING_POSTED` (`PostingService.ts:780`) | verificado (serviço); lido na fatia 1 (liberação da chave) |
 | 4 | Distribuição de lucros lança `profit.distribution`: debita a conta de PL escolhida (lucros acumulados ou reserva) e credita o passivo do sócio e o IRRF | `services/ProfitDistributionService.ts:53,58,317,437-448` | verificado |
 | 5 | JCP lança `jcp.credit`. Só toca o PL quando a forma é `PL`; na forma despesa, chega ao PL pelo encerramento | `services/InterestOnEquityService.ts:81,297-328` | verificado |
 | 6 | Outras origens que podem tocar o PL: `manual`, `reversal`, `IMPORT_JOURNAL_ENTRIES`, `ACCOUNTING_OPENING_BALANCE_IMPORT`, `review_adjustment` | busca por `sourceType:` e `SOURCE_TYPE =` em `server/src/features/accounting` | verificado (lista); inferido (quais tocam PL no dado real) |
@@ -75,7 +75,7 @@ Caminhos a partir de `server/src/features/accounting/`, salvo quando começam em
 | 15 | Perfil fiscal da empresa é por ano: `regime`, `grandePorte`, `declarante` (nome, CNPJ…), `contadorContactId`; o DTO traz `cnaeFiscal` de 7 dígitos. **Não guarda porte micro × pequena** nem a atividade por extenso | `server/prisma/schema.prisma:1919-1952`; `dtos/CompanyFiscalProfileDto.ts:75` | verificado (colunas); inferido (o que há dentro de `declarante`) |
 | 16 | Receita do ano anterior da pessoa jurídica (todas as unidades), com a regra de quando o razão vale e a receita declarada no perfil | `services/PresumidoTetoService.ts:25-50`; `repositories/IPostingRepository.ts:118` | verificado |
 | 17 | Contador ativo traz CRC e UF gravados e aponta o contato (`accountingContactId`) | `server/prisma/schema.prisma:3198-3212` | verificado; inferido (o nome está no contato) |
-| 18 | O contador só alcança o escopo do dono em rota com `ownerUserId` e `resolveGovernance`; no modo cliente a tela mostra só `periodos`, `compliance` e `politica` | `services/AccountantAssignmentService.ts:72-83`; `my-app/features/accounting/AccountingView.tsx:114` | verificado |
+| 18 | O contador só alcança o escopo do dono em rota com `ownerUserId` e `resolveGovernance` (dono que ele não atende: 403 `ACCOUNTANT_NOT_ASSIGNED`); no modo cliente a tela só abre as abas de `DELEGATED_TABS`: `periodos`, `compliance` e `politica`. A aba `perfil-fiscal` **não** está nelas | `services/AccountantAssignmentService.ts:72-83`; `server/src/controllers/accountingController.ts:714`; `my-app/features/accounting/AccountingView.tsx:114,192` | verificado |
 | 19 | Anexo de documento tem lista fechada de alvos: `JOURNAL_ENTRY`, `FISCAL_DOCUMENT`, `FISCAL_DOCUMENT_ATTEMPT`, `SOURCE_DOCUMENT` | `models/DocumentAttachment.model.ts:9` | verificado |
 | 20 | `AccountantRequiredError` aceita três ações fixas | `server/src/lib/errors.ts:279-288` | verificado |
 
@@ -103,7 +103,7 @@ Caminhos a partir de `server/src/features/accounting/`, salvo quando começam em
    do lançamento, que não muda. O que a regra não reconhece cai em "Outras mutações", com contagem.
 2. **Fecha com o razão ou não sai.** Saldo inicial + fatos = saldo final, por conta, conferido em toda leitura.
 3. **Qual demonstração e se há nota obrigatória (Brasil).** O centro pergunta a uma porta. A resposta mora em
-   `paises/br/`: regime, porte pela receita do ano anterior e a troca manual do contador no perfil fiscal do ano.
+   `paises/br/`: regime, porte pela receita do ano anterior e a troca manual do contador, gravada no perfil fiscal do ano.
 4. **Notas (centro).** Por unidade e exercício. Texto com variáveis de lista fechada, ou um `.rtf` enviado. Versões:
    rascunho e aprovada. Aprovar congela o texto com os números do dia. Se o razão mudar depois, a nota aparece
    **desatualizada** e mostra qual número mudou; para valer de novo, o contador aprova outra versão.
@@ -129,7 +129,8 @@ Cada item numerado é **um commit**, com o id `DN-<n>` no título.
   com a origem do lançamento, a data, o id do lançamento que ele estorna (se houver) e as contas das outras partidas.
 - **DN-4.** `EquityFactOverrideRepository` (+ interface): gravar ou atualizar por partida, ler por lista de partidas.
 - **DN-5.** `EquityStatementService.statement(scope, year, { comparative })`: colunas, saldo inicial, fatos por tipo,
-  saldo final, `unclassifiedPostings`, `exerciseClosed` e `tieOut`, em centavos no sinal natural (crédito − débito).
+  saldo final, `unclassified`, `closingState` e `tieOut`, em centavos no sinal natural (crédito − débito). O
+  `closingState` sai da **mesma leitura** do item `EXERCISE_CLOSING_POSTED` da fatia 1 (§5.3), não de uma segunda regra.
 - **DN-6.** `EquityStatementService.setFactKind(scope, postingId, kind)`: exige `canPost`, partida do escopo em conta de
   PL, grava a troca e audita `equity_fact.classified`. `kind = 'AUTO'` volta à regra.
 - **DN-7.** Porta `ports/FinancialStatementsCountryPort.ts` (§5.2) com implementação neutra no centro (sempre a
@@ -137,13 +138,14 @@ Cada item numerado é **um commit**, com o id `DN-<n>` no título.
 
 ### PR-2 — Patrimônio líquido: Brasil e rota
 
-- **DN-8.** Migração `ADD COLUMN company_fiscal_profiles.porteContabil` (nulo = derivar). DTO, serviço e tela do perfil
-  fiscal aceitam `MICRO`, `PEQUENA` ou vazio. Só o campo; nenhuma regra do perfil muda.
+- **DN-8.** Migração `ADD COLUMN company_fiscal_profiles.porteContabil` (nulo = derivar) e leitura e gravação só desse
+  campo no repositório do perfil. A tela `perfil-fiscal` não muda: o contador não a alcança no modo cliente (fato 18).
 - **DN-9.** `paises/br/services/BrFinancialStatementRules.ts`: implementa a porta pela tabela da §4.2. A receita do ano
   anterior vem de `PresumidoTetoService.avaliar` (fato 16); os limites vêm dos parâmetros legais, não de número fixo.
 - **DN-10.** `paises/br/models/equityFactsBr.ts`: rótulo em português e `COD_HIST_FAT` de cada tipo (§4.1).
-- **DN-11.** `GET /api/accounting/reports/equity-statement` e `PUT /api/accounting/reports/equity-statement/facts/:postingId`
-  (controller novo `accountingStatementsController.ts`; DTO `.strict()`; `ownerUserId` opcional com `resolveGovernance`).
+- **DN-11.** `GET /api/accounting/reports/equity-statement`, `PUT …/equity-statement/facts/:postingId` e
+  `PUT /api/accounting/reports/statement-requirements/override` (controller novo `accountingStatementsController.ts`; DTO
+  `.strict()`). Toda rota deste BRIEF aceita `ownerUserId` e resolve o escopo por `resolveGovernance` (fato 18).
 - **DN-12.** Registros: `docs.paths.ts`, `openapi.json`, snapshot de DTO e teste de aceitação HTTP + banco.
 
 ### PR-3 — Patrimônio líquido: tela
@@ -151,7 +153,8 @@ Cada item numerado é **um commit**, com o id `DN-<n>` no título.
 - **DN-13.** `accounting.service.ts`: `getEquityStatement`, `setEquityFactKind`. Aba nova `patrimonio-liquido`, também
   em `DELEGATED_TABS` (fato 18).
 - **DN-14.** `EquityStatementPanel` (§5.5): demonstração do ano com o ano anterior ao lado, selo do motivo da escolha,
-  alerta de "Outras mutações" com a lista de partidas e o seletor de tipo, quatro estados, 375 px, teclado e i18n.
+  seletor "Porte para as demonstrações" (só para quem pode aprovar nota), alerta de "Outras mutações" com a lista de
+  partidas e o seletor de tipo, quatro estados, 375 px, teclado e i18n.
 
 ### PR-4 — Notas: núcleo (centro, sem rota)
 
@@ -243,8 +246,8 @@ A regra olha, nesta ordem: troca manual → origem do lançamento → conta da o
 | # | Condição | Porte | Demonstração | Notas obrigatórias | `reasonCode` |
 |---|---|---|---|---|---|
 | 1 | regime `REAL`, ou `grandePorte = true` | — | DMPL | sim | `LAW_6404` |
-| 2 | `porteContabil = 'PEQUENA'` no perfil do ano | pequena | regra 6 | sim | `OVERRIDE` |
-| 3 | `porteContabil = 'MICRO'` no perfil do ano | micro | DLPA | não | `OVERRIDE` |
+| 2 | troca manual do ano = pequena (`porteContabil = 'PEQUENA'`) | pequena | regra 6 | sim | `OVERRIDE` |
+| 3 | troca manual do ano = micro (`porteContabil = 'MICRO'`) | micro | DLPA | não | `OVERRIDE` |
 | 4 | sem perfil fiscal do ano, ou `rb(Y−1)` desconhecida | desconhecido | DLPA | **não sei** (`null`) | `SIZE_UNKNOWN` |
 | 5 | `rb(Y−1)` ≤ limite da microentidade | micro | DLPA | não | `MICRO` |
 | 6 | `rb(Y−1)` ≤ limite do Presumido | pequena | DLPA se o PL só mexeu em lucros acumulados no ano; senão DMPL | sim | `SMALL_ONLY_RETAINED` ou `SMALL_EQUITY_MOVED` |
@@ -252,7 +255,7 @@ A regra olha, nesta ordem: troca manual → origem do lançamento → conta da o
 
 - A resposta traz também `firstYearAbove: true` quando `rb(Y−1)` passou do limite da microentidade e `rb(Y−2)` não.
   A tela então diz: "pela NBC TG 1002, P3, a mudança de norma só é obrigatória depois de dois anos seguidos acima do
-  limite; para seguir como microentidade neste ano, o contador marca o porte no perfil fiscal". É a P7 da §7.
+  limite; para seguir como microentidade neste ano, o contador escolhe o porte aqui". É a P7 da §7.
 - DLPA com mais de uma conta analítica em lucros acumulados com saldo ou movimento: sai DMPL, motivo
   `MULTIPLE_RETAINED_ACCOUNTS` (o J210 de DLPA aceita um registro só, `REGRA_UNICO_DLPA`).
 - Porte que muda de um ano para o outro: a pergunta é feita por ano. O ano anterior, mostrado ao lado, usa as
@@ -277,17 +280,16 @@ A regra olha, nesta ordem: troca manual → origem do lançamento → conta da o
 | Pequena e acima | 1. "A entidade" · 2. "Declaração de conformidade" · 3. "Resumo das práticas contábeis" | ITG 1000, A6.7, A6.8 e A6.11 |
 | Lei 6.404 (regra 1 da §4.2) | 1. "A entidade" · 2. "Base de preparação" (norma a informar pelo contador) | ITG 1000, item 10; Lei 6.404, art. 176, §5º |
 
-Todo trecho que o contador precisa escrever vem como `[[preencher: …]]`. Nota com esse marcador não é aprovada. O texto
-dos modelos é nosso; o que a norma manda declarar está na transcrição do DN-23, e o teste do DN-24 confere que cada
-modelo cita a norma certa do porte.
+Trecho que o contador precisa escrever vem como `[[preencher: …]]`, e nota com o marcador não é aprovada. O texto é
+nosso; o que a norma manda declarar está na transcrição do DN-23, e o teste do DN-24 confere a norma citada por porte.
 
 ### 4.5 Os três itens do checklist (anuais, só no mês 12)
 
 | Id | Ok | Pendente | Não se aplica | Resolver em |
 |---|---|---|---|---|
-| `EQUITY_STATEMENT_TIES_OUT` | `tieOut` verdadeiro e nenhuma partida em "Outras mutações" | **Avisa** se há partida em "Outras" (contagem). **Recusa** se `tieOut` é falso (não deve acontecer; é erro de leitura) | exercício sem lançamento de encerramento (`NO_DATA`; quem cobra o encerramento é `EXERCISE_CLOSING_POSTED`) | `patrimonio-liquido` |
+| `EQUITY_STATEMENT_TIES_OUT` | `tieOut` verdadeiro e nenhuma partida em "Outras mutações" | **Avisa** se há partida em "Outras" (contagem). **Recusa** se `tieOut` é falso (não deve acontecer; é erro de leitura) | `closingState` diferente de `CLOSED` (`NO_DATA`; quem cobra o encerramento é `EXERCISE_CLOSING_POSTED`) | `patrimonio-liquido` |
 | `NOTES_APPROVED` | notas obrigatórias e todas as notas do ano aprovadas, não desatualizadas, e ao menos uma | **Avisa** se obrigatórias e falta aprovar, há desatualizada ou não há nenhuma; **avisa** se a obrigatoriedade é "não sei" | notas não obrigatórias (`NOT_REQUIRED`) | `notas-explicativas` |
-| `MANAGEMENT_LETTER_ATTACHED` | há anexo `MANAGEMENT_LETTER` do ano | **Avisa** se não há | nunca | `notas-explicativas` |
+| `MANAGEMENT_LETTER_ATTACHED` | há anexo `MANAGEMENT_LETTER` do ano, não apagado (`deletedAt` nulo) | **Avisa** se não há | nunca | `notas-explicativas` |
 
 Só avisam porque nenhum deles se resolve com lançamento no mês (regra da escolha 2 da fatia 1).
 
@@ -372,7 +374,8 @@ export interface FinancialStatementsCountryPort {
   requirements(scope: AccountingScope, year: number, equityMovedOutsideRetained: boolean): Promise<{
     statement: 'RETAINED_EARNINGS' | 'CHANGES_IN_EQUITY';       // DLPA | DMPL, no Brasil
     notesRequired: boolean | null; sizeClass: 'MICRO' | 'SMALL' | 'ABOVE_SMALL' | 'UNKNOWN' | null;
-    reasonCode: string; firstYearAbove: boolean }>;
+    reasonCode: string; firstYearAbove: boolean; sizeOverride: string | null; sizeOverrideOptions: string[] }>;
+  setSizeOverride(scope: AccountingScope, year: number, value: string | null): Promise<void>;   // Brasil: porteContabil
   factLabel(kind: EquityFactKind): { code: string; label: string };
   noteTemplates(scope: AccountingScope, year: number): Promise<NoteTemplate[]>;
   managementLetterTemplate(): NoteTemplate;
@@ -384,7 +387,7 @@ export const EquityStatementQuerySchema = z.object({ unitId: z.string().min(1),
 export const SetEquityFactKindSchema = z.object({ unitId: z.string().min(1),
   kind: z.enum([...EQUITY_FACT_KINDS, 'AUTO']), ownerUserId: z.string().min(1).optional() }).strict();
 export interface EquityStatementYear {
-  year: number; exerciseClosed: boolean;
+  year: number; closingState: 'CLOSED' | 'MISSING' | 'RESULT_AFTER_CLOSING' | 'NO_RESULT';
   openingCents: Record<string, string>;                     // accountId → centavos (BigInt em string)
   rows: Array<{ kind: EquityFactKind; code: string; label: string; amountsCents: Record<string, string> }>;
   closingCents: Record<string, string>;
@@ -421,8 +424,12 @@ export interface StatementNoteView { id: string; year: number; number: number | 
 - **Demonstração com mês reaberto:** a demonstração não é gravada; cada leitura refaz a conta. Reabrir um mês e lançar
   muda a demonstração na leitura seguinte e deixa desatualizada a nota que cita o número. ECD já gerada é arquivo
   antigo: a tela da ECD não muda (a substituição segue o rito do J801, fora daqui).
-- **Estorno do encerramento:** `exerciseClosed` volta a `false` e a linha do resultado some (o estorno a anula). **Troca de
-  tipo** vale em qualquer situação do período: é apresentação, não lançamento, e fica na trilha.
+- **`closingState`**, pela leitura da fatia 1 (saldo por conta de resultado no ano, sem e com os `closing`): `CLOSED` =
+  há encerramento com `reversedById` nulo e, contando ele, toda conta de resultado zera; `MISSING` = há saldo e não há
+  encerramento válido; `RESULT_AFTER_CLOSING` = sobrou saldo depois dele; `NO_RESULT` = nada a encerrar. Encerramento
+  estornado e refeito: os três lançamentos se somam e a linha do resultado mostra o líquido.
+- **Reabrir o mês não desatualiza nada aqui.** Só o razão desatualiza (nota) ou muda a leitura (demonstração). Não há
+  estado `PERIOD_REOPENED` nestas peças. **Troca de tipo** vale em qualquer situação do período: é apresentação.
 
 ### 5.4 Rotas (todas em `/api/accounting`, família "só dono"; **não abrem** para funcionário)
 
@@ -430,6 +437,7 @@ export interface StatementNoteView { id: string; year: number; number: number | 
 |---|---|---|
 | `GET /reports/equity-statement?unitId&year&comparative` | a demonstração e a resposta da porta | `canRead` |
 | `PUT /reports/equity-statement/facts/:postingId` | troca o tipo de uma partida | `canPost` |
+| `PUT /reports/statement-requirements/override` | troca manual do porte do ano (`{ year, value }`; `null` = derivar). Sem perfil fiscal do ano: 409 `FISCAL_PROFILE_MISSING`. Valor fora das opções da porta: 400 | `canApproveStatementNote` |
 | `GET /statement-notes?unitId&year` | notas do ano, `requirements` e `canApprove` | `canRead` |
 | `POST /statement-notes` · `PUT /statement-notes/:id` | cria nota; edita o rascunho (ou abre um a partir da aprovada) | `canPost` |
 | `DELETE /statement-notes/:id` | apaga nota que nunca foi aprovada | `canPost` |
@@ -450,7 +458,11 @@ export interface StatementNoteView { id: string; year: number; number: number | 
       abaixo, no mesmo formato. Linha "Outras mutações" em destaque, com a contagem.
 - [ ] "Ver partidas não classificadas": lista com data, número do lançamento, conta e valor; com `canClassify`, um
       seletor de tipo por linha. Gravou, a demonstração recarrega.
-- [ ] Exercício sem encerramento: faixa "o resultado do ano ainda não foi transferido" com link para `periodos`.
+- [ ] `closingState` diferente de `CLOSED`: faixa com o motivo ("o resultado do ano ainda não foi transferido" ou "houve
+      lançamento de resultado depois do encerramento") e link para `periodos`.
+- [ ] "Porte para as demonstrações": derivar, micro ou pequena; aparece só com `canApprove = true`.
+- [ ] **Onde o contador vê:** as abas `patrimonio-liquido` e `notas-explicativas` entram em `DELEGATED_TABS`; as caixas
+      da ECD ficam em `compliance`, que já está lá. Nada destas peças fica só em aba que ele não abre.
 - [ ] Estados: vazio (ano sem movimento de PL), carregando, erro com "Tentar de novo", sem permissão.
 - [ ] 375 px: uma coluna por vez, com seletor de conta; sem rolagem horizontal. Teclado: Tab, Enter e Espaço.
 
@@ -473,7 +485,7 @@ cada uma com o texto "ainda em validação no programa da Receita" enquanto o [[
 | Pedido | Situação | Código |
 |---|---|---|
 | qualquer `true` | capacidade desligada no servidor | `ECD_REGISTER_NOT_ENABLED` |
-| `includeEquityStatement` | exercício sem encerramento | `EQUITY_STATEMENT_EXERCISE_NOT_CLOSED` |
+| `includeEquityStatement` | `closingState` diferente de `CLOSED` | `EQUITY_STATEMENT_EXERCISE_NOT_CLOSED` (diz qual) |
 | `includeEquityStatement` | `tieOut` falso | `EQUITY_STATEMENT_DOES_NOT_TIE` |
 | `includeNotes` | nenhuma nota aprovada no ano | `NOTES_NONE_APPROVED` |
 | `includeNotes` | alguma aprovada está desatualizada | `NOTES_STALE` |
@@ -499,7 +511,7 @@ Com `includeNotes = false`, nenhum J100, J150 ou J210 leva `NOTA_EXP_REF`, mesmo
 - **Multiunidade:** demonstração e notas são por unidade, como o balanço e a ECD de hoje (fato 13). O porte é da pessoa
   jurídica inteira (fato 16): dá a mesma resposta em toda unidade.
 - **`AccountingScopeSettings` não é tocado.** O porte mora no perfil fiscal da empresa, que não responde 409 por
-  contador ativo (`services/CompanyFiscalProfileService.ts:515-519`, verificado).
+  contador ativo (`services/CompanyFiscalProfileService.ts:515-519`, verificado), e é gravado por rota própria.
 
 ## Critérios de aceite (DoR)
 
@@ -517,13 +529,16 @@ Com `includeNotes = false`, nenhum J100, J150 ou J210 leva `NOTA_EXP_REF`, mesmo
    obrigatórias e `SMALL_EQUITY_MOVED`; **dado** regime `REAL`, **então** DMPL e `LAW_6404` — *Verificação:*
    `BrFinancialStatementRules.test.ts`
 5. **Dado** receita de R$ 6 milhões no ano anterior e R$ 3 milhões no ano antes dele, **quando** pergunta à porta,
-   **então** vem `firstYearAbove = true`; **quando** o contador grava `porteContabil = 'MICRO'` no perfil do ano,
-   **então** a resposta passa a DLPA com `OVERRIDE` — *Verificação:* unit
+   **então** vem `firstYearAbove = true`; **quando** o contador ativo grava a troca manual `MICRO` pela rota, com
+   `ownerUserId` do dono, **então** a resposta passa a DLPA com `OVERRIDE`; **quando** o dono tenta, com contador ativo,
+   **então** 403 `ACCOUNTANT_REQUIRED` — *Verificação:* unit e acceptance
 6. **Dado** uma nota com `{{conta:2.3.2.01.saldoFinal}}` e `{{abc}}`, **quando** grava, **então** 400
    `NOTE_UNKNOWN_VARIABLE` citando `abc` e nada é gravado — *Verificação:* `FinancialStatementNoteService.test.ts`
 7. **Dado** um escopo com contador ativo e uma nota em rascunho, **quando** o dono aprova, **então** 403
    `ACCOUNTANT_REQUIRED`; **quando** o contador aprova com `ownerUserId` do dono, **então** a versão vira `APPROVED`
-   com `assignmentId` e o texto congelado — *Verificação:* `accountingStatements.acceptance.test.ts`
+   com `assignmentId` e o texto congelado; **quando** o mesmo contador, logado na conta dele, manda `ownerUserId` de um
+   dono que não atende, em qualquer rota deste BRIEF, **então** 403 `ACCOUNTANT_NOT_ASSIGNED` e nada é lido nem gravado
+   — *Verificação:* `accountingStatements.acceptance.test.ts` (HTTP, com o login do contador)
 8. **Dado** uma nota aprovada que cita o saldo final do capital, **quando** entra um aumento de capital de R$ 500,00 no
    ano, **então** a lista traz `stale = true` e `changedVariables` com o valor aprovado e o atual, e o
    `renderedText` da aprovada não mudou — *Verificação:* integration
@@ -535,7 +550,7 @@ Com `includeNotes = false`, nenhum J100, J150 ou J210 leva `NOTA_EXP_REF`, mesmo
     não tem `|` nem byte acima de 127 — *Verificação:* `noteRendering.test.ts`
 12. **Dado** os dois pedidos `false`, **quando** gera a ECD, **então** o arquivo é byte a byte o de hoje —
     *Verificação:* `SpedGenerationService.test.ts` (sha256 fixado)
-13. **Dado** a capacidade ligada, exercício encerrado e DLPA, **quando** gera com `includeEquityStatement = true`,
+13. **Dado** a capacidade ligada, `closingState = CLOSED` e DLPA, **quando** gera com `includeEquityStatement = true`,
     **então** há um J210 com `IND_TIP = 0`, o primeiro J215 é `00`, e saldo inicial + créditos − débitos dos J215 de
     fato = `VL_CTA_FIN` — *Verificação:* `ecdEquityRegisters.test.ts`
 14. **Dado** a capacidade desligada, **quando** pede `includeNotes = true`, **então** 400
@@ -566,14 +581,10 @@ Com `includeNotes = false`, nenhum J100, J150 ou J210 leva `NOTA_EXP_REF`, mesmo
 
 - PDF e planilha da demonstração e das notas, com a declaração da microentidade ao pé (`L-20261222-191215-e56a`).
 - DFC, DRA e DVA no J800; históricos padronizados (I075) (`L-20261222-191217-1f79`).
-- Ligar a capacidade `ECD_J210_J800` em produção: é o resultado do [[H1]], em PR próprio.
-- Substituição de ECD já entregue (rito do J801, que já existe).
-- Relatório montado pelo usuário (`RB-CONTABIL`, F-FA-1).
-- Dividendo por ação (Lei 6.404, art. 186, §2º): o produto não atende companhia por ações.
-- Consolidar unidades numa demonstração só.
-- Assinatura da carta dentro do sistema; o sistema guarda o arquivo assinado.
-- Nota criada ou aprovada por job, e texto de nota escrito por IA.
-- Abrir qualquer rota para funcionário.
+- Ligar a capacidade `ECD_J210_J800` em produção (resultado do [[H1]], em PR próprio) e substituir ECD já entregue (J801).
+- Dividendo por ação (Lei 6.404, art. 186, §2º) e consolidação de unidades numa demonstração só.
+- Assinatura da carta dentro do sistema (guarda-se o arquivo assinado); nota criada por job ou escrita por IA.
+- Relatório montado pelo usuário (`RB-CONTABIL`, F-FA-1) e abrir qualquer rota para funcionário.
 
 ## 6. Forks e escolhas
 
@@ -588,7 +599,8 @@ seguro (§7). A skill `consulta-odoo` não se aplica: demonstração, nota e lei
    `PROFIT_CAPITALIZATION` (Lei 6.404, art. 186, III); `OPENING_BALANCE` deixa de ser tipo e vira linha própria.
 3. **Nomes neutros no centro** (`RETAINED_EARNINGS`, `CHANGES_IN_EQUITY`); "DLPA" e "DMPL" são rótulos do Brasil.
 4. **Porte pelo ano anterior (ITG 1000, item 5), com o aviso dos dois anos (NBC TG 1002, P3).** É o F-FA-7 (a) como
-   ratificado, mais a informação que a norma dá. Quem decide ficar na norma da microentidade é o contador, pelo perfil.
+   ratificado, mais a informação que a norma dá. A troca manual fica no perfil fiscal do ano, mas é gravada por rota
+   própria, na aba que o contador abre; só ele a grava (sem contador, o dono).
 5. **Receita pela medida do `PRESUMIDO-TETO-78MI`**, que já trata regime de caixa e receita declarada. Não nasce
    segunda medida de receita bruta.
 6. **Porte desconhecido → DLPA e "não sei"**, com aviso. A DLPA é o mínimo de todo porte.
@@ -599,13 +611,9 @@ seguro (§7). A skill `consulta-odoo` não se aplica: demonstração, nota e lei
     (PRE-ADR §4.3): parâmetro aceito e ignorado é defeito.
 11. **`.rtf` enviado = documento inteiro do ano.** Juntar dois RTF num só não é confiável; um J800 só é o que o
     PRE-ADR desenhou.
-12. **Vínculo nota → contas em `Json` na versão**, não em tabela (PRE-ADR §6 item 23): fica imutável com a versão.
-13. **`empresa.atividade` sai da lista de variáveis** (fato 15).
-14. **Capacidade por variável de ambiente**, para o teste do [[H1]] poder ligar no ambiente de teste sem expor a
+12. **Capacidade por variável de ambiente**, para o teste do [[H1]] poder ligar no ambiente de teste sem expor a
     produção. A flag do DTO sozinha deixaria qualquer chamada ligar.
-15. **Os três itens do checklist só avisam** (§4.5).
-16. **Os itens do checklist num PR separado**, para as fatias não esperarem a fatia 1.
-17. **`lib/sped.ts` recebe linhas prontas** (`blockJExtras`); os construtores ficam em `paises/br/` (F-FA-8, ajuste).
+13. **Os três itens do checklist só avisam** (§4.5), e ligam num PR separado, para as fatias não esperarem a fatia 1.
 
 ## 7. Pendente de validação externa
 
@@ -624,13 +632,12 @@ seguro (§7). A skill `consulta-odoo` não se aplica: demonstração, nota e lei
 | # | Pergunta exata | Comportamento seguro até a resposta |
 |---|---|---|
 | P1 (PRE-ADR §9) | "Para microentidade sem notas explicativas, você coloca a declaração de conformidade da NBC TG 1002 item 3.2 num J800 da ECD ou só nas demonstrações impressas?" | O modelo da microentidade é uma nota só com a declaração. Ela vai ao J800 se o contador aprovar e pedir |
-| P2 (PRE-ADR §9) | "Uma Ltda. microentidade no Presumido, cujo contrato social adota a Lei das S.A. supletivamente, precisa de notas explicativas?" | O contador marca `porteContabil = 'PEQUENA'` no perfil e as notas passam a obrigatórias |
+| P2 (PRE-ADR §9) | "Uma Ltda. microentidade no Presumido, cujo contrato social adota a Lei das S.A. supletivamente, precisa de notas explicativas?" | O contador escolhe o porte "pequena" e as notas passam a obrigatórias |
 | P7 (nova) | "Uma microentidade que passou de R$ 4,8 milhões num ano só: no ano seguinte você já aplica a NBC TG 1001 (ITG 1000, item 5) ou espera o segundo ano seguido (NBC TG 1002, P3)?" | Aplica a mais exigente (pequena: DMPL e notas), com o aviso e a troca manual. Os itens do checklist só avisam |
 | P8 (nova) | "Na DLPA, lucro distribuído e pago no ano e lucro a pagar no ano seguinte saem numa linha só ('Lucros distribuídos', como no Anexo 10 da ITG 1000) ou em duas (itens (e) e (f) da NBC TG 1002, 6.1)?" | Uma linha |
 | P9 (nova) | "Saldos de abertura importados no meio do primeiro ano aparecem como linha própria ('Saldos de abertura importados') ou dentro do saldo inicial?" | Linha própria: o saldo inicial fica igual ao do I155 de janeiro |
 
-**Não conferido:** o status "em vigor" das NBC TG 1001 e 1002 e da ITG 1000 no sistema de normas do CFC (os PDFs
-baixados em 22/12 têm o mesmo sha de 22/10; a página não mostra status por endereço direto).
+**Não conferido:** o status "em vigor" das NBC TG 1001 e 1002 e da ITG 1000 no sistema de normas do CFC (dossiê §3).
 
 ## 8. Insumos ausentes, vizinhos e achados fora de escopo
 
@@ -645,17 +652,16 @@ baixados em 22/12 têm o mesmo sha de 22/10; a página não mostra status por en
 
 **O que muda nos vizinhos (não editados aqui)**
 
-- **Fatia 1 (#1758):** três ids deixam de ser reservados (DN-27); `resolveTab` ganha `patrimonio-liquido` e
-  `notas-explicativas`. As rotas dela não recebem `ownerUserId` (`L-20261222-191214-190b`).
+- **Fatia 1 (#1758):** três ids deixam de ser reservados (DN-27) e a contagem do teste dos reservados (FA-5) cai;
+  `resolveTab` ganha `patrimonio-liquido` e `notas-explicativas`. A §13 dela ("fatias seguintes") fica velha.
 - **`EXPORT-RELATORIOS`** (`origin/dev/brief-export-relatorios`): cobre 8 relatórios e nenhum é a DLPA/DMPL ou as
   notas. Faltam dois tipos (`EXPORT_EQUITY_STATEMENT`, `EXPORT_STATEMENT_NOTES`) lendo `EquityStatementService` e a
   prévia das notas; o PRE-ADR (`:152`) dava esse PDF como dele (`L-20261222-191215-e56a`).
-- **`CICLO-FISCAL`:** o rascunho anual da ECD (item 21 do BRIEF dele) passa a poder pedir os dois `include…`; sem
-  pedir, nada muda.
+- **`CICLO-FISCAL`:** o rascunho anual da ECD (item 21 dele) pode pedir os dois `include…`; sem pedir, nada muda.
+  **[[H1]]** ganha um passo: gerar a ECD de teste com a capacidade ligada e registrar H-1 a H-5.
 - **`PROVISOES-AGENDADAS`:** sem BRIEF publicado em 22/12; nada aqui depende dele (PRE-ADR §5, F-FA-2).
 - **Estoque com valor (#1738, F-EV-8):** a conta provisória do estoque inicial fica no PL. Ela aparece como coluna na
   DMPL e os fatos dela caem em "Outras mutações" até aquele BRIEF acrescentar a origem dele à tabela da §4.1.
-- **[[H1]]:** ganha um passo: gerar a ECD de teste com a capacidade ligada e registrar H-1 a H-5.
 
 **Achados fora de escopo (na caixa):** `L-20261222-191215-e56a` (PDF) e `L-20261222-191217-1f79` (DFC no J800 e I075).
 
@@ -672,8 +678,7 @@ baixados em 22/12 têm o mesmo sha de 22/10; a página não mostra status por en
 
 1. `GET /api/accounting/reports/equity-statement` responde 200. Hoje responde 404.
 2. `GET /api/accounting/statement-notes` responde 200. Hoje responde 404.
-3. Gerar a ECD com `includeNotes: true` responde 400 com código próprio. Hoje o schema `.strict()` recusa a chave com
-   erro genérico (fato 13).
+3. Gerar a ECD com `includeNotes: true` responde 400 com código próprio. Hoje o `.strict()` recusa a chave (fato 13).
 4. O checklist de dezembro com notas obrigatórias e nenhuma aprovada devolve `NOTES_APPROVED = WARN`. Com a fatia 1
    sozinha devolve "não se aplica".
 5. Tela: as abas "Patrimônio líquido" e "Notas explicativas" aparecem no modo cliente (fato 18).
@@ -683,7 +688,7 @@ baixados em 22/12 têm o mesmo sha de 22/10; a página não mostra status por en
 | PR | Itens | Testa junto | Arquivos (previsão) | Handoff |
 |---|---|---|---|---|
 | PR-1 PL núcleo | DN-1 a DN-7 | Demonstração e troca de tipo pelo serviço | 14 | Fecha com unit e integration verdes; cada PR seguinte começa em contexto novo |
-| PR-2 PL Brasil e rota | DN-8 a DN-12 | Regra de porte, rótulos, rotas e medição | 15 | Fecha com aceitação verde e a medição no PR |
+| PR-2 PL Brasil e rota | DN-8 a DN-12 | Regra de porte, rótulos, rotas e medição | 13 | Fecha com aceitação verde e a medição no PR |
 | PR-3 PL tela | DN-13, DN-14 | Painel e seletor de tipo | 7 | Fecha com vitest e build de produção |
 | PR-4 notas núcleo | DN-15 a DN-20 | Variáveis, versões, aprovar, desatualizar | 14 | Fecha com unit e integration verdes |
 | PR-5 notas rotas e Brasil | DN-21 a DN-26 | Rotas, envio de `.rtf`, modelos, carta | 15 | Fecha com aceitação verde e a medição no PR |
@@ -713,7 +718,7 @@ comportamento existente que muda é a geração da ECD, e o DN-33 prova que, sem
 | PR | Branch | Destino | Sobreposição (conferir no dia com `gh pr list`) | Dependências | Tamanho | Aprovação | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|---|---|
 | PR-1 | `dev/dn-1-pl-nucleo` | `main` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `IPostingRepository.ts`, `ChartOfAccountsFixture.ts` | nenhuma | 14 arquivos, ~750 linhas | revisor (contábil) | Nada muda para quem usa. Migração antes do código | `git revert`; `DROP TABLE` da troca de tipo |
-| PR-2 | `dev/dn-2-pl-br-rota` | `main` | `schema.prisma`, perfil fiscal (DTO, serviço, `FiscalProfilePanel`), `routes/accounting.ts`, `docs.paths.ts`, `openapi.json`, `factory.ts` | PR-1 mergeado | 15 arquivos, ~720 linhas | revisor (lei: NBC TG e ITG 1000) | A API responde a demonstração; o perfil fiscal ganha o campo de porte | `git revert`; `DROP COLUMN` |
+| PR-2 | `dev/dn-2-pl-br-rota` | `main` | `schema.prisma`, repositório do perfil fiscal, `routes/accounting.ts`, `docs.paths.ts`, `openapi.json`, `factory.ts` | PR-1 mergeado | 13 arquivos, ~720 linhas | revisor (lei: NBC TG e ITG 1000; acesso do contador) | A API responde a demonstração e a troca manual do porte | `git revert`; `DROP COLUMN` |
 | PR-3 | `dev/dn-3-pl-tela` | `main` | `AccountingView.tsx`, `accounting.service.ts`, os dois `accounting.json` | PR-2 mergeado | 7 arquivos, ~600 linhas | verde (tela) | Aba "Patrimônio líquido" para o dono e o contador. Build de produção | `git revert` |
 | PR-4 | `dev/dn-4-notas-nucleo` | `main` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `AccountingPolicy.ts`, `errors.ts` | nenhuma | 14 arquivos, ~790 linhas | revisor (acesso: quem aprova) | Nada muda para quem usa. Migração antes do código | `git revert`; `DROP TABLE` das duas |
 | PR-5 | `dev/dn-5-notas-rotas-br` | `main` | `routes/accounting.ts`, `docs.paths.ts`, `openapi.json`, `factory.ts`, `DocumentAttachment.model.ts` | PR-4 e PR-2 mergeados (a porta nasce no PR-1 e a regra de porte no PR-2) | 15 arquivos, ~780 linhas | revisor (lei e acesso) | A API das notas responde | `git revert` |
@@ -723,8 +728,7 @@ comportamento existente que muda é a geração da ECD, e o DN-33 prova que, sem
 
 ## 12. Dependências de merge
 
-- PR-1 · antes · do PR-2: a regra do Brasil implementa a porta e lê a demonstração.
-- PR-2 · antes · do PR-3: a tela chama a rota.
+- PR-1 · antes · do PR-2 · antes · do PR-3: a regra do Brasil implementa a porta do PR-1, e a tela chama a rota do PR-2.
 - PR-4 · antes · do PR-5: as rotas chamam o serviço das notas.
 - PR-2 · antes · do PR-5: os modelos por porte usam a regra de porte.
 - `dev/fa-1-checklist-nucleo` (fatia 1, PR-1) · antes · do PR-6: `models/closingChecks.ts` nasce lá; invertendo, não compila.
@@ -744,14 +748,11 @@ comportamento existente que muda é a geração da ECD, e o DN-33 prova que, sem
 
 **PR-2:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`,
 `…/paises/br/services/BrFinancialStatementRules.ts` (+ teste), `…/paises/br/models/equityFactsBr.ts`,
-`…/dtos/CompanyFiscalProfileDto.ts`, `…/services/CompanyFiscalProfileService.ts`,
-`…/repositories/CompanyFiscalProfileRepository.ts`, `server/src/controllers/accountingStatementsController.ts`
-(+ teste de aceitação), `…/dtos/__tests__/__dto-shapes__.json`,
-`my-app/features/accounting/components/FiscalProfilePanel.tsx`.
+`…/repositories/ICompanyFiscalProfileRepository.ts`, `…/CompanyFiscalProfileRepository.ts`,
+`server/src/controllers/accountingStatementsController.ts` (+ teste de aceitação), `…/dtos/__tests__/__dto-shapes__.json`.
 
-**PR-3:** `my-app/features/accounting/components/EquityStatementPanel.tsx` (+ teste),
-`my-app/features/accounting/AccountingView.tsx`, `my-app/lib/services/accounting.service.ts`,
-`my-app/public/locales/pt/accounting.json`, `…/en/accounting.json`.
+**PR-3:** `my-app/features/accounting/components/EquityStatementPanel.tsx` (+ teste), `…/AccountingView.tsx`,
+`my-app/lib/services/accounting.service.ts`, `my-app/public/locales/pt/accounting.json`, `…/en/accounting.json`.
 
 **PR-4:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `…/models/noteVariables.ts`,
 `…/services/noteRendering.ts`, `…/services/FinancialStatementNoteService.ts`,
@@ -770,10 +771,9 @@ comportamento existente que muda é a geração da ECD, e o DN-33 prova que, sem
 `…/paises/br/services/BrEcdStatementRegisters.ts`, `…/ports/EcdExtraRegistersPort.ts`, `server/src/lib/sped.ts`,
 `…/services/SpedGenerationService.ts`, `…/dtos/SpedEcdDto.ts`, `server/src/controllers/spedController.ts`, testes.
 
-**PR-8:** `my-app/features/accounting/components/StatementNotesPanel.tsx` (+ teste),
-`…/StatementNoteEditor.tsx` (+ teste), `…/SpedGenerationPanel.tsx` (+ teste),
-`my-app/features/accounting/AccountingView.tsx`, `my-app/lib/services/accounting.service.ts`,
-`my-app/public/locales/pt/accounting.json`, `…/en/accounting.json`.
+**PR-8:** `my-app/features/accounting/components/StatementNotesPanel.tsx`, `…/StatementNoteEditor.tsx` e
+`…/SpedGenerationPanel.tsx` (+ teste de cada), `my-app/features/accounting/AccountingView.tsx`,
+`my-app/lib/services/accounting.service.ts`, `my-app/public/locales/pt/accounting.json`, `…/en/accounting.json`.
 
 **Registros (pontos de estrangulamento):** `server/src/lib/factory.ts`, `server/src/routes/accounting.ts`,
 `server/src/routes/docs.paths.ts`, `server/public/openapi.json`,
@@ -793,6 +793,7 @@ comportamento existente que muda é a geração da ECD, e o DN-33 prova que, sem
    do ano anterior". A NBC TG 1002, P3, só obriga depois de dois anos seguidos. A ITG 1000, item 5, classifica pelo ano
    anterior. As duas convivem: virou aviso, troca manual e a pergunta P7.
 4. **Checagem que teria falhado:** o PRE-ADR citava só a regra do saldo final do J210 e dava a soma dos J215 como
-   certa. Lido o manual de novo, há nove regras no J210, e a da soma tem texto com duas leituras (H-1). Sem isso o
+   certa. Lido o manual de novo, o J210 lista nove regras de registro e duas de campo (contadas nos nomes, dossiê §1
+   item 2), e a da soma tem texto com duas leituras (H-1). Sem isso o
    teste do PR-7 fixaria uma fórmula como se fosse a do programa.
 5. **Verdade e risco nas duas primeiras linhas:** no topo.

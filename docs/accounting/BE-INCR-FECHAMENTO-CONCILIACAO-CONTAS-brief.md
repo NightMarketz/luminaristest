@@ -8,7 +8,7 @@
 
 - **Nó:** [`FECHAMENTO-ASSISTIDO`](../plano/nos/FECHAMENTO-ASSISTIDO.md) · **Desenho:** [`PRE-ADR-FECHAMENTO-ASSISTIDO`](../adr/PRE-ADR-FECHAMENTO-ASSISTIDO.md) §4.1 e §6 "PR-2" (itens 8 a 15)
 - **BRIEFs irmãos:** [fatia 1, checklist](BE-INCR-FECHAMENTO-ASSISTIDO-brief.md) · [fatias 3 a 5, demonstrações, notas e ECD](BE-INCR-FECHAMENTO-DEMONSTRACOES-NOTAS-ECD-brief.md)
-- **Base lida:** `e1658aeeb` (código igual ao da `origin/main` em `d0d83da9c`, 22/12/2026). Toda `arquivo:linha` é dessa base.
+- **Base lida:** `6c508e927` (fatia 1 revista; código igual ao da `origin/main` em `d0d83da9c`, 22/12/2026). Toda `arquivo:linha` é dessa base.
 - **Autor:** `sessao-planejamento` (agente). Não é `executa`. Nenhum código foi escrito.
 - **Lei:** não há norma que mande "conciliar conta". O dever vem do balanço que exprime "a situação real" (Código Civil,
   art. 1.188) e de as análises serem do profissional (ITG 2000 (R1), item 12). Dossiê:
@@ -69,7 +69,7 @@ Caminhos a partir de `server/src/features/accounting/`, salvo quando começam em
 | 11 | Bem do imobilizado: `costCents`, `openingAccumulatedCents`, `activatedAt`, `disposedAt`; a classe aponta a conta de custo e a de depreciação acumulada | `server/prisma/schema.prisma:2650-2790` | verificado |
 | 12 | Soma das quotas de um bem pelo razão: `sumCreditsBySourcePrefix`, **sem data** | `repositories/IPostingRepository.ts:100-105` | verificado |
 | 13 | Extrato importado: conta do razão, `periodEnd` e `closingBalanceCents` (opcional) | `server/prisma/schema.prisma:1052-1078` | verificado |
-| 14 | O contador só alcança o escopo do dono nas rotas que recebem `ownerUserId` e chamam `resolveGovernance` | `services/AccountantAssignmentService.ts:72-83`; `server/src/controllers/accountingController.ts:553-554,713-714` | verificado |
+| 14 | O contador só alcança o escopo do dono nas rotas que recebem `ownerUserId` e chamam `resolveGovernance`; com `ownerUserId` de dono que ele não atende, 403 `ACCOUNTANT_NOT_ASSIGNED` | `services/AccountantAssignmentService.ts:72-83`; `server/src/controllers/accountingController.ts:553-554,713-714` | verificado |
 | 15 | No modo cliente (contador), a tela só mostra as abas `periodos`, `compliance` e `politica` | `my-app/features/accounting/AccountingView.tsx:114,191-192` | verificado |
 | 16 | "Só o contador ativo; sem contador, o dono": `canReopenPeriod` | `policies/AccountingPolicy.ts:256-259` | verificado |
 | 17 | Funcionário não alcança `/api/accounting/**` | `server/src/middleware/tenantMemberGate.ts:62-99` | verificado |
@@ -157,7 +157,7 @@ Cada item numerado é **um commit**, com o id `CC-<n>` no título.
 |---|---|---|---|
 | `AR_OPEN` | é a conta de controle dos títulos a receber (fato 9) | um por título com `issueDate <= fim do mês`, não apagado e **não cancelado hoje**: `amountCents − Σ baixas ACTIVE com receivedAt <= fim do mês`, se maior que zero. Descrição = número do documento; referência = nome da contraparte. `sourceKey = 'AR:<id>'` | `CANCELLED_NOT_INCLUDED` com a contagem de títulos cancelados cujo `issueDate <= fim do mês` e `updatedAt > fim do mês` (fato 7) |
 | `AP_OPEN` | é a conta de controle dos títulos a pagar | igual, com pagamentos `ACTIVE` (`PAYMENT` e `DISCOUNT`) com `paidAt <= fim do mês`. `sourceKey = 'AP:<id>'` | `CANCELLED_NOT_INCLUDED` |
-| `FIXED_ASSET` | é conta de custo ou de depreciação acumulada de alguma classe do escopo | conta de custo: um por bem com `activatedAt <= fim do mês` e sem baixa até lá, valor `costCents`. Conta de depreciação acumulada: um por bem, valor **negativo** = `openingAccumulatedCents + Σ quotas lançadas até o fim do mês`. `sourceKey = 'FA:<id>:COST'` ou `'FA:<id>:ACC'` | `DISPOSED_AFTER` quando há bem baixado depois do fim do mês (ele entra, porque existia) |
+| `FIXED_ASSET` | é conta de custo ou de depreciação acumulada de alguma classe do escopo | conta de custo: um por bem com `activatedAt <= fim do mês` e sem baixa até lá, valor `costCents`. Conta de depreciação acumulada: um por bem, valor **negativo** = `openingAccumulatedCents + Σ quotas lançadas até o fim do mês e não estornadas (`reversedById` nulo; a busca por origem não filtra estorno)`. `sourceKey = 'FA:<id>:COST'` ou `'FA:<id>:ACC'` | `DISPOSED_AFTER` quando há bem baixado depois do fim do mês (ele entra, porque existia) |
 | `BANK_STATEMENT` | tem extrato importado (`glAccountId`) | **um** item: `closingBalanceCents` do extrato mais recente com `periodEnd <= fim do mês`. `sourceKey = 'BANK:<extrato>'` | `STATEMENT_NOT_AT_MONTH_END` se `periodEnd` não é o fim do mês; `NO_CLOSING_BALANCE` se o extrato não trouxe saldo (sem item) |
 
 Regras comuns: sugestão é leitura, nunca grava. Item sugerido pode ser editado antes de aceitar; aceito, guarda a origem
@@ -282,6 +282,8 @@ export interface ReconciliationSuggestionView { items: Array<{ description: stri
       justificativa e só habilita com 10 caracteres ou mais. "Desfazer conferência" pede o motivo.
 - [ ] Sem nenhuma conta marcada: estado vazio com "Marcar as contas sugeridas" (mostra a lista antes de gravar).
 - [ ] Mês `HARD_CLOSED`: tudo só leitura, com o aviso "mês fechado em definitivo".
+- [ ] **Onde o contador vê:** a aba `conciliacao-de-contas` entra em `DELEGATED_TABS`; no modo cliente ele abre a
+      lista, o detalhe, a sugestão e os botões de conferir. Nenhuma parte desta peça fica só em aba que ele não abre.
 - [ ] 409 `RECONCILIATION_CHANGED`: aviso "outra pessoa alterou esta folha" e botão "Recarregar"; o que estava
       digitado fica na tela até a pessoa recarregar.
 - [ ] Estados: vazio, carregando, erro com "Tentar de novo", sem permissão (403).
@@ -342,8 +344,9 @@ lançamento (regra da escolha 2 da fatia 1). O contador pode desligar o item ou 
    é gravado; **quando** confere com justificativa de 10 caracteres, **então** grava e o item do checklist vem `WARN`
    — *Verificação:* integration
 5. **Dado** um escopo com contador ativo, **quando** o dono chama `confer`, **então** 403 `ACCOUNTANT_REQUIRED`;
-   **quando** o contador chama com `ownerUserId` do dono, **então** grava com `assignmentId` — *Verificação:*
-   `accountReconciliation.acceptance.test.ts`
+   **quando** o contador, logado na conta dele, chama com `ownerUserId` do dono, **então** grava com `assignmentId`;
+   **quando** ele manda `ownerUserId` de um dono que não atende, em qualquer das 8 rotas, **então** 403
+   `ACCOUNTANT_NOT_ASSIGNED` e nada é lido nem gravado — *Verificação:* `accountReconciliation.acceptance.test.ts` (HTTP)
 6. **Dado** duas chamadas de `confer` ao mesmo tempo com a mesma `expectedVersion`, **quando** as duas terminam,
    **então** existe uma conferência vigente e a outra chamada recebeu 409 `RECONCILIATION_CHANGED` — *Verificação:*
    integration (duas promessas)
@@ -409,6 +412,8 @@ skill) e já há decisão nossa vizinha (F-FA-10). O BRIEF está escrito para (a
 9. **Unidade já instalada nasce sem nenhuma conta marcada.** Nada muda para ela até alguém marcar.
 10. **Renomear a aba `conciliacao` para "Conciliação bancária"**, para as duas não se confundirem. O id da aba não muda.
 11. **Folha de mês `HARD_CLOSED` é só leitura** (PRE-ADR §6 item 9).
+12. **Reabrir o mês não desatualiza a folha.** Só lançamento na conta ou troca de itens desatualiza. Não há estado
+    `PERIOD_REOPENED` aqui; a fatia 1 já marca a rodada do checklist quando o mês volta a `OPEN`.
 
 ## 7. Pendente de validação externa (perguntas ao contador)
 
@@ -432,8 +437,9 @@ Nenhuma trava o `executa`: cada resposta muda uma linha (lista, justificativa, g
 
 **O que muda nos vizinhos (não editados aqui)**
 
-- **Fatia 1 (#1758):** as rotas do checklist e o fechamento definitivo não recebem `ownerUserId`; com contador ativo
-  ninguém alcança o "fechar mesmo assim" (`L-20261222-191214-190b`). A aba nova entra como `resolveTab` do item.
+- **Fatia 1 (#1758):** o id `ACCOUNTS_RECONCILED` deixa de ser reservado (CC-18), a contagem do teste dos reservados
+  (FA-5) cai, e a aba nova entra como `resolveTab` do item. A §13 dela ("fatias seguintes") fica velha. A falta de
+  `ownerUserId` nas rotas dela (`L-20261222-191214-190b`) foi corrigida na revisão de 22/12 (ponta `6c508e927`).
 - **`CONC-ADQUIRENTE`:** quando a agenda existir, vira fonte nova (`ACQUIRER_SCHEDULE`) da conta do cartão, pela
   equação que aquele BRIEF já escreve (saldo = linhas abertas + ajustes + "sem agenda"). É um id a mais no registro.
 - **`TESOURARIA`:** quando houver conta de banco cadastrada, a fonte `BANK_STATEMENT` passa a achar o extrato pela
@@ -442,7 +448,6 @@ Nenhuma trava o `executa`: cada resposta muda uma linha (lista, justificativa, g
 
 **Achados fora de escopo (na caixa)**
 
-- `L-20261222-191214-190b`: contador ativo não alcança as rotas da fatia 1.
 - `L-20261222-191216-2729`: título cancelado sem data de cancelamento; títulos sem leitura "em aberto na data".
 
 ## 9. Dado que já existe e como reverter
@@ -543,7 +548,6 @@ acrescentam; nada do que existe muda de comportamento até o CC-18, que só troc
 - `dev/fa-1-checklist-nucleo` (fatia 1, PR-1) · antes · do PR-3: o CC-18 edita `models/closingChecks.ts`, que nasce lá. Se inverter, o PR-3 não compila.
 - PR-3 · antes · do PR-4: a tela chama as rotas.
 - Migração do PR-1 · antes · do código do PR-1 no deploy: sem a coluna, toda leitura de conta responde 500.
-- `L-20261222-191214-190b` (fatia 1) · sem ordem · este BRIEF já nasce com `ownerUserId` nas suas rotas.
 
 ## 13. Write-set
 

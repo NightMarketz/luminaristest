@@ -13,7 +13,8 @@ Complementa o dossiê `fechamento-assistido-dlpa-dmpl-notas` (22/10/2026). Tudo 
 1. **O manual da ECD vigente em 22/12/2026 é o do Leiaute 9, anexo ao ADE Cofis nº 01/2026, "Atualização: maio de
    2026"** (236 pp.). A página oficial de manuais [D07] lista essa edição como a mais nova, e o PDF baixado dela [D08]
    tem o mesmo sha256 `bc63f0a8…` fixado na decisão D-2026-10-17-MANUAL-ECD-L9-MAIO. Grau: verificado.
-2. **J210 tem nove regras, não duas** ([D08] pp. 187-189). Erro: `REGRA_COD_AGL_DUPLICIDADE`,
+2. **J210 lista nove regras de registro e duas de campo** ([D08] pp. 187-189; contadas pelos nomes: as nove do cabeçalho
+   do registro, das quais duas são as variantes `_MF` de moeda funcional, mais as duas da seção IV). Erro: `REGRA_COD_AGL_DUPLICIDADE`,
    `REGRA_EXISTE_DLPA_OU_DMPL` (mesmo `IND_TIP` em todos), `REGRA_VALIDA_DMPL_COM_SALDO_FIN` (saldo final = soma dos I155
    na data final), `REGRA_EXISTE_AGL_J210_MESMO_GRUPO` (conta de natureza patrimônio líquido),
    `REGRA_EXISTE_AGLUTINACAO_J210` (I052 de conta analítica), `REGRA_VALIDA_TOT_AGLUTINACAO_J215` e
