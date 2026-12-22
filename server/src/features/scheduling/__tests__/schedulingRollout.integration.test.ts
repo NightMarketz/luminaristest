@@ -13,7 +13,7 @@ import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import { composeModuleTables } from '@/features/dynamicTables/domain/presets/modules/registry';
 import { resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
 import type { ITableSchema } from '@/features/dynamicTables/models/DynamicTable.model';
-import { runSchedulingRollout } from '@/scripts/scheduling-rollout';
+import { runSchedulingRollout, SchedulingRolloutFailedError } from '@/scripts/scheduling-rollout';
 import { Role } from '@/features/users/models/User.model';
 import type { UserContext } from '@/lib/authUtils';
 
@@ -73,6 +73,33 @@ afterAll(async () => {
   await disconnectDb();
 });
 
+describe('L-20261127-123355-d189 — erro numa instância não interrompe as outras', () => {
+  it('as demais rodam e o erro sai no fim, com o dono que falhou', async () => {
+    for (const id of ['ownerA', 'ownerB', 'ownerC']) {
+      await prisma.user.create({ data: { id, username: id, email: `${id}@t.co`, password: 'x', role: Role.USER } });
+      await service.installPresetAsSystem(id, { tables: CoreSystemPreset.tables });
+    }
+    const seen: string[] = [];
+    const effects = {
+      afterDataWrite: () => undefined,
+      afterStructureWrite: async (owner: string) => {
+        seen.push(owner);
+        if (seen.length === 1) throw new Error('falha de teste');
+      },
+    };
+
+    const error = await runSchedulingRollout(new Date('2026-11-27T12:00:00Z'), effects).then(
+      () => null,
+      (e: SchedulingRolloutFailedError) => e,
+    );
+
+    expect(seen).toHaveLength(3);
+    expect(error).toBeInstanceOf(SchedulingRolloutFailedError);
+    expect(error!.failures).toEqual([{ userId: seen[0], error: 'Error: falha de teste' }]);
+    expect(error!.instances.map((i) => i.userId)).toEqual(seen.slice(1));
+  });
+});
+
 describe('rollout da escala numa instância de antes dela', () => {
   it('instala, aplica o esquema, grava o fuso padrão e migra o workSchedule; a 2ª rodada não muda nada', async () => {
     const s = await seedLegacyInstance();
@@ -116,28 +143,46 @@ describe('rollout da escala numa instância de antes dela', () => {
     expect(await rows('schedules')).toHaveLength(2);
   });
 
-  it('turno que falha não deixa padrão marcado para trás, nem quando apagar também falha; a rodada seguinte migra todos', async () => {
+  it('turno que falha desfaz o padrão já criado (uma transação só); a rodada seguinte migra todos', async () => {
     await seedLegacyInstance();
     const now = new Date('2026-11-27T12:00:00Z');
     const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
     const create = DynamicTableService.prototype.createTableData;
-    // O processo que morre no meio não chega a compensar: o `deleteTableData` que falha simula isso.
+    // A migração grava padrão e turnos dentro de `runInTransaction` (scripts/scheduling-rollout.ts): o turno recusado
+    // faz o banco desfazer o padrão. Não há compensação com `deleteTableData`; a asserção de `schedules` vazio prova isso.
     const createSpy = jest.spyOn(DynamicTableService.prototype, 'createTableData').mockImplementation(async function (this: DynamicTableService, ...args) {
       if (args[1] === (await tableOf('scheduleShifts')).id) throw new Error('turno recusado');
       return create.apply(this, args);
     });
-    const deleteSpy = jest.spyOn(DynamicTableService.prototype, 'deleteTableData').mockRejectedValue(new Error('processo morto'));
     try {
       await expect(runSchedulingRollout(now, effects)).rejects.toThrow();
     } finally {
       createSpy.mockRestore();
-      deleteSpy.mockRestore();
     }
     expect(await rows('schedules')).toEqual([]);
 
     const [again] = await runSchedulingRollout(now, effects);
     expect(again.migration).toEqual({ migrated: 2, alreadyMigrated: 0, withoutWorkDays: 1, shifts: 2 });
     expect(await rows('scheduleShifts')).toHaveLength(2);
+  });
+
+  it('L-20261127-014552-faaa: noOverlap instalado sem onlyWhen passa a tê-lo na rodada seguinte', async () => {
+    await seedLegacyInstance();
+    const now = new Date('2026-11-27T12:00:00Z');
+    const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
+    await runSchedulingRollout(now, effects);
+    const table = await tableOf('appointments');
+    const current = table.schema as unknown as ITableSchema;
+    const noOverlap = (current.noOverlap ?? []).map(({ onlyWhen, ...rule }) => (void onlyWhen, rule));
+    await service.updateTableSchemaAsSystem(table.id, { schema: { ...current, noOverlap } } as never, 'none');
+
+    const [again] = await runSchedulingRollout(now, effects);
+    expect(again.patched).toEqual(['appointments']);
+    const patched = (await tableOf('appointments')).schema as unknown as ITableSchema;
+    expect(patched.noOverlap?.map((r) => r.onlyWhen)).toEqual([
+      { field: 'status', in: ['Scheduled'] },
+      { field: 'status', in: ['Scheduled'] },
+    ]);
   });
 
   it('par que já se sobrepunha continua editável; remarcar para horário ocupado é recusado', async () => {

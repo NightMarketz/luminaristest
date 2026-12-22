@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLatestRef } from '@/lib/hooks/useLatestRef';
 import { Message, BackendMessage, ChatProposal } from '../types/chat.types';
 import { ChatService } from '@/lib/services/chat.service';
+import { useReplyDelivery } from '../../shared/hooks/useReplyDelivery';
 
 /** Reply payload of POST /chat as this hook reads it. */
 interface ChatReply {
@@ -69,6 +70,7 @@ export function useChatMessages({
   const isSendingMessage = chatInstanceId !== null && sendingIds.includes(chatInstanceId);
   const sendMessageError = sendError !== null && sendError.chatId === chatInstanceId ? sendError.message : null;
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const deliverReply = useReplyDelivery<Message>(chatInstanceId, isInstanceLoading, setMessages);
 
   /**
    * Rola a visão para o final da lista de mensagens.
@@ -138,15 +140,8 @@ export function useChatMessages({
         type: payload.type,
         proposal: payload.proposal,
       };
-      // Resposta tardia: se a tela já mostra outra conversa, descarta (o servidor guardou a resposta; ao voltar ela vem do histórico).
-      if (isStillShowing(chatInstanceId)) {
-        setMessages(prevMessages => {
-          const last = prevMessages[prevMessages.length - 1];
-          // Ida e volta A→B→A: o histórico recarregado pode já trazer esta resposta.
-          if (last?.role === 'assistant' && last.content === assistantMessage.content) return prevMessages;
-          return [...prevMessages, assistantMessage];
-        });
-      }
+      // Fora da tela (outra conversa ou carregando), a resposta espera a conversa que a pediu.
+      deliverReply(chatInstanceId, assistantMessage, confirmedProposalId ? (trimmedInput || '[Confirmado]') : trimmedInput);
     } catch (error: unknown) {
       const errorMessageContent = `Erro: ${error instanceof Error ? error.message : error || 'Não foi possível enviar a mensagem.'}`;
       const networkErrorMessage: Message = {
@@ -164,7 +159,7 @@ export function useChatMessages({
       });
       inputRef.current?.focus(); // Foca o input após o término do envio (sucesso ou falha).
     }
-  }, [chatInstanceId, isInstanceLoading, setMessages, inputRef, selectedDocumentIds, isStillShowing]);
+  }, [chatInstanceId, isInstanceLoading, setMessages, inputRef, selectedDocumentIds, isStillShowing, deliverReply]);
 
   return {
     handleSendMessage,

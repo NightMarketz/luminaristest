@@ -158,8 +158,15 @@ export function FloatingChatWindow() {
         }
     }, [size]);
 
-    // Add global mouse listeners
+    // Add global mouse listeners (só com o chat aberto)
     useEffect(() => {
+        if (!isOpen) {
+            // Fechou no meio de um arraste: o mouseup não será ouvido, então o arraste termina aqui.
+            isDraggingRef.current = false;
+            isResizingRef.current = false;
+            if (windowRef.current) windowRef.current.style.transition = '';
+            return;
+        }
         window.addEventListener('mousemove', handleMouseMove);
         window.addEventListener('mouseup', handleMouseUp);
 
@@ -167,7 +174,7 @@ export function FloatingChatWindow() {
             window.removeEventListener('mousemove', handleMouseMove);
             window.removeEventListener('mouseup', handleMouseUp);
         };
-    }, [handleMouseMove, handleMouseUp]);
+    }, [isOpen, handleMouseMove, handleMouseUp]);
 
     if (!shouldRender) return null;
 
