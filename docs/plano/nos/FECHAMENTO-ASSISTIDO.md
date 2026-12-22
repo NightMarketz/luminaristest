@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Fechamento assistido: conciliação de contas, DLPA/DMPL, notas explicativas e checklist que trava o fechamento definitivo do período (PRE-ADR-FECHAMENTO-ASSISTIDO)"
 estado: "planned"
-estado_detalhe: "22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados na opção recomendada, depois de reconferidos em `32984b0c4` ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código ainda. BRIEF da fatia 1 (checklist, trava do fechamento definitivo e tela) escrito: `docs/accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md`, com um fork pendente (F-FA-14). Faltam os BRIEFs de conciliação de contas, DLPA/DMPL, notas e ECD (`L-20261222-150452-c12b`) e, depois, o `executa`"
+estado_detalhe: "22/12: PRE-ADR Accepted; forks F-FA-0..13 ratificados na opção recomendada, depois de reconferidos em `32984b0c4` ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código ainda. BRIEF da fatia 1 (checklist, trava do fechamento definitivo e tela) escrito: `docs/accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md`, sem fork pendente (F-FA-14 (a), 22/12). Faltam os BRIEFs de conciliação de contas, DLPA/DMPL, notas e ECD (`L-20261222-150452-c12b`) e, depois, o `executa`"
 depende_de: ["[[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]", "[[CONT-02]]", "[[CONT-06]]", "[[C7]]", "[[C8]]", "[[C11]]", "[[FIN-11]]", "[[X7]]", "[[X8]]", "[[X14]]", "[[IBS-CBS-2027]]", "[[PAIS-NA-BORDA]]", "[[CICLO-FISCAL]]?", "[[PROVISOES-AGENDADAS]]?"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. Dono, chat, 2026-12-22, questionário: 'Aceitar as recomendações, com reconferência (Recomendado)' (ratifica F-FA-0..13) e 'Plano agora, código depois (Recomendado)' (PRs só de documento; o código sai em ondas, cada uma com um executa do dono). Fonte: D-2026-12-22-LIDER-DE-MERCADO (PR #1731). Cobre o PRE-ADR, esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
@@ -79,7 +79,7 @@ peças seguem como **previsão** tirada da §6 e da §7 do PRE-ADR; o BRIEF de c
 
 ## O que espera o dono
 
-- **F-FA-14** (BRIEF §6): a revisão anual assinada (C11) deve impedir o fechamento definitivo de dezembro? Recomendação: não, só avisar.
+- **F-FA-14** (BRIEF §6): a revisão anual assinada (C11) deve impedir o fechamento definitivo de dezembro? **(a) só avisa** (dono, chat, 22/12/2026, 7º questionário: "Aceitar as 5 (Recomendado)", item 5).
 - O `executa` da fatia 1 (frase pronta no BRIEF §15).
 - PIS/Cofins é lido do [[X8]] e IRPJ/CSLL do [[X7]]; o checklist não espera "período fechado" para a apuração (F-CF-6 → a).
 - Pendências externas que seguem abertas: o teste no PVA do [[H1]] (PRE-ADR §8) e as cinco perguntas ao contador (§9).

@@ -25,8 +25,8 @@ COMO FICA:      antes:  Períodos → Fechar definitivo → fechado.
                         Com pendência: recusa. O contador responsável pode fechar mesmo assim, com motivo escrito.
 CUSTO E RISCO:  4 PRs, 3 com revisão independente (contábil). Risco: a lista recusar um fechamento que o contador
                 considera certo. Saída: o "fechar mesmo assim" com motivo, ou desligar o item (os dois ficam na trilha).
-VOCÊ DECIDE:    1 pergunta (F-FA-14): a revisão anual assinada (C11) deve impedir fechar dezembro?
-                Recomendação: não, só avisar.
+VOCÊ DECIDE:    nada pendente. Em 22/12 você decidiu (F-FA-14) que fechar dezembro sem a revisão anual assinada (C11)
+                só avisa, não impede.
 ```
 
 ## 0. Contexto fixo
@@ -222,7 +222,7 @@ fiscal"), com link `perfil-fiscal`. Não dá para dizer que não se aplica sem s
 | Id | Fonte do dado | Ok | Pendente | Não se aplica | Resolver em |
 |---|---|---|---|---|---|
 | `EXERCISE_CLOSING_POSTED` | `findBySource(scope, 'closing', '<ano>')` (`ExerciseClosingService.ts:127`) | existe e não foi estornado (`reversedById` nulo) | **Recusa** se não existe ou foi estornado | ano sem nenhum lançamento no razão (`NO_DATA`) | `periodos` (botão "Encerrar exercício", `PeriodsPanel.tsx:159`) |
-| `PROFESSIONAL_REVIEW_SIGNED` | `AccountingReviewService.listReviews(scope, { year, status: 'SIGNED_OFF' })` `:189` | há revisão assinada do ano | **Avisa** se não há (F-FA-14, pendente) | nunca | sem link na v1 |
+| `PROFESSIONAL_REVIEW_SIGNED` | `AccountingReviewService.listReviews(scope, { year, status: 'SIGNED_OFF' })` `:189` | há revisão assinada do ano | **Avisa** se não há (F-FA-14 (a)) | nunca | sem link na v1 |
 | `EQUITY_STATEMENT_TIES_OUT` | — (fatia DLPA/DMPL) | — | — | sempre, `PIECE_NOT_BUILT` | — |
 | `NOTES_APPROVED` | — (fatia notas) | — | — | sempre, `PIECE_NOT_BUILT` | — |
 | `MANAGEMENT_LETTER_ATTACHED` | — (fatia notas) | — | — | sempre, `PIECE_NOT_BUILT` | — |
@@ -475,14 +475,14 @@ export const SetClosingCheckSchema = z.object({
 
 ## 6. Forks e escolhas
 
-### Fork do dono — `PENDENTE`
+### Fork do dono — `RATIFICADO` (22/12/2026)
 
 | Id | Pergunta | Opções | Recomendação | Fonte |
 |---|---|---|---|---|
 | **F-FA-14** | A revisão anual assinada (C11) deve **impedir** o fechamento definitivo de dezembro? | (a) **Só avisa.** Custo: dezembro pode ser fechado sem a revisão; o aviso fica na rodada e na trilha. (b) **Impede.** Custo: a revisão é aberta sobre a ECD e a ECF, que saem com dezembro ainda aberto (a geração não olha o status do período). Dezembro ficaria aberto a lançamento até o contador assinar, ou fecharia com "fechar mesmo assim". (c) Não entra no checklist. Custo: o contador perde o lembrete | **(a)** | A revisão é aberta sobre os jobs de ECD/ECF (`dtos/AccountingReviewDto.ts:25`; `schema.prisma` `@@unique([ecdJobId, ecfJobId])`). A geração não exige mês fechado (`SpedGenerationService.ts:86`, "no period gate"; os registros de encerramento dependem do lançamento de encerramento, `:491-496`). PRE-ADR §3 lista o item, sem dizer se recusa |
 
-Enquanto F-FA-14 não é respondido, o item entra como **aviso**: é o estado de hoje (nada recusa). Trocar para (b) é
-uma linha no registro. A skill `consulta-odoo` não se aplica: a pergunta é de rito contábil brasileiro (revisão do
+**Resposta do dono** (chat, 22/12/2026, 7º questionário): "Aceitar as 5 (Recomendado)", item 5: "Fechar dezembro sem a
+revisão anual assinada do contador só avisa, não impede." Vale a opção **(a)**: o item entra como **aviso**. A skill `consulta-odoo` não se aplica: a pergunta é de rito contábil brasileiro (revisão do
 profissional sobre ECD/ECF), que a skill declara fora do alcance dela.
 
 ### Escolhas tomadas (rotina; leitura da sessão, a confirmar onde indicado)
@@ -681,9 +681,7 @@ o PR-3 e o PR-4, o "fechar mesmo assim" só existe pela API. Não há cliente em
 
 ## 15. Frase de `executa`
 
-> Executa o BRIEF `docs/accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md`, PRs 1 a 4, na ordem. F-FA-14: opção ( ).
-
-Sem a letra do F-FA-14, o item `PROFESSIONAL_REVIEW_SIGNED` entra como aviso, que é o estado de hoje.
+> Executa o BRIEF `docs/accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md`, PRs 1 a 4, na ordem.
 
 ## 16. As cinco perguntas (OPS-001)
 
