@@ -1,0 +1,45 @@
+---
+id: "D-2026-12-22-ESCOLHAS-DELEGADAS"
+tipo: "decisao"
+dominio: "produto"
+titulo: "Escolhas de produto que o dono delegou à sessão na rodada do líder de mercado"
+estado: "decided"
+autorizacao: "dono, chat, 2026-12-22: 'Decide os outros por mim'. Só escolhas de produto e de desenho dos BRIEFs desta rodada; não autoriza código"
+atualizado: "2026-12-22"
+---
+# D-2026-12-22-ESCOLHAS-DELEGADAS
+
+**Estado:** `decided`  
+**Autorização:** dono, chat, 22/12/2026.  
+**Origem:** [[D-2026-12-22-LIDER-DE-MERCADO]]
+
+## Fala do dono (literal)
+
+> "Decide os outros por mim"
+
+Veio logo depois de "Só serviço", a resposta ao F-VM-1 (saldo de pacote só paga serviço).
+
+**Leitura da sessão:** as escolhas ainda abertas nos BRIEFs desta rodada são decididas pela sessão, com pesquisa de lei,
+de ERP e de código. Nenhuma linha da tabela é fala do dono sobre o ponto, e ele pode mudar qualquer uma no `executa`.
+
+**Não cobre:** `executa`, código, merge, deploy, apagar dado, contratar ou pagar serviço, e pergunta que é do contador ou do
+advogado. Essas seguem com o comportamento seguro que o BRIEF descreve até a resposta.
+
+## O que ficou decidido
+
+| BRIEF | Escolha adotada |
+|---|---|
+| Devolução de pacote (E1) | Pacote pago e devolvido: a liquidação não é estornada, porque o dinheiro não saiu do caixa; o valor fica em `1.1.2.01` até o reembolso |
+| Segundo fator | As 24 h contam da abertura, depois dos avisos; a equipe efetiva à mão; o pedido vence em 168 h e cai se alguém entrar com o código ou a frase; número trocado recebe aviso por 30 dias |
+| Recuperar senha | "Pedir a todo dono" inclui as contas da equipe da Luminaris; o e-mail de trocar senha tem uma tentativa só; 40 mensagens em 24 h por instância |
+| E-mail | "Enviar de novo" recomeça as 72 h de fila; "Chegou" continua disponível depois dos 7 dias; a pessoa pode bloquear um endereço à mão |
+| Alertas | "Contador cadastrado" é o contato contábil da unidade; a primeira leitura já fora do limite dispara; mês até ontem não envia no dia 1º |
+| Régua de cobrança | O nó só fecha com e-mail e WhatsApp; "pediu para parar" tira o envio automático e mantém a tarefa para uma pessoa; 08:00 às 18:00, sem domingo, 3 dias entre passos, 8 passos, 1 mensagem por dia; teto de 2% de multa para todo cliente |
+| Multa, juros e perda | Pagamento parcial abate juros, depois multa, depois principal; o que não cobre os encargos é recusado ou a diferença é dispensada; vale a política do dia do vencimento; baixa antes do prazo no Lucro Real é recusada |
+| Estoque com valor | Criar produto com estoque diferente de zero pela API também é recusado, como na tela |
+| Contratos recorrentes | O salão combina cinco peças, sem criar tipo de peça; troca de plano vale no ciclo seguinte e não conta como reajuste; aumento avisa com 30 dias, e baixar o preço não tem prazo |
+| Indicadores | "100% custom" é escolher fonte, campo, filtro, período e unidade, não escrever fórmula; conjunto pronto para os setores que o kit já tem; teto de 100 indicadores por conta e 24 por painel exportado |
+| Rateio e fechamento | O check "rateios lançados" reprova quando há rascunho de rateio parado ou regra mensal sem execução |
+| Venda parcelada | Venda a prazo é recusada em ano de perfil `CAIXA` (só 2026, e o go-live é em 2027) |
+
+As escolhas que nascerem nos BRIEFs ainda em escrita entram nesta tabela, no mesmo PR.
