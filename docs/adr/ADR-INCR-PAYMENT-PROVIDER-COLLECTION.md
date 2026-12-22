@@ -416,6 +416,26 @@ export const CreateChargeSchema = z.object({
 | F-PP-10 | ✅ **(a)** manual por título | — |
 | F-PP-11 | ✅ **(a1)** DTO + sugestão pela última cobrança do mesmo `Counterparty`, editável | refino de (a) pedido pelo dono ("preenchimento automático e edição na hora"); snapshot congela o enviado |
 
+**Emenda de 2026-12-22 ao F-PP-10 e ao F-PP-4** (dono, chat, 22/12/2026, 8º questionário: "Já com cartão na 1ª
+entrega"; F-RR-2 b e F-RR-6 b do [`PRE-ADR-RECEITA-RECORRENTE`](PRE-ADR-RECEITA-RECORRENTE.md) §8.2; detalhe nos BRIEFs
+[`BE-INCR-CONTRATOS-RECORRENTES`](../accounting/BE-INCR-CONTRATOS-RECORRENTES-brief.md) §2.4 e
+[`BE-INCR-CONTRATOS-CARTAO`](../accounting/BE-INCR-CONTRATOS-CARTAO-brief.md)). Não é `executa`.
+
+- O disparo manual por título continua sendo a regra. Há uma exceção: o título nascido de **ciclo de contrato**.
+  Nele, (1) o sistema emite sozinho o boleto ou o Pix quando o contrato é de cobrança manual; (2) no contrato de
+  cartão, a cobrança é criada pelo provedor (`/preapproval`) e registrada como `CollectionCharge` do tipo
+  `CARD_SUBSCRIPTION`, **pela consulta** às cobranças da assinatura; o aviso do provedor, quando chegar, só antecipa a
+  consulta.
+- **F-PP-4 não muda para boleto e Pix** (API de ordens). A assinatura usa outra família da API do mesmo provedor
+  (`/preapproval` e `/authorized_payments`), porque a de ordens não tem cobrança recorrente.
+- A porta ganha a capacidade `cardSubscription` e os métodos de criar, consultar e atualizar a assinatura e de listar
+  e consultar as suas cobranças.
+- **O PP-D5 não muda:** nenhum aviso e nenhuma consulta baixa título; a baixa segue pela conciliação. PP-D4 vale
+  igual: assinatura do cabeçalho antes de tudo, e o corpo não muda estado.
+- Cobrança de cartão `PENDING` conta como viva no índice "uma viva por título". Título com cobrança `PAID` e sem
+  recibo recusa cobrança nova, de qualquer tipo.
+- Nenhum dado de cartão é recebido nem gravado.
+
 ### 8.2 Tabela original dos forks (mantida como foi proposta)
 
 
