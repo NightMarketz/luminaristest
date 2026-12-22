@@ -58,8 +58,9 @@ gera o título a pagar ao parceiro.
 3. O amarre fiscal ("Σ das linhas = razão") muda junto, no mesmo PR.
 4. Devolução: a parte do parceiro volta de `2.1.2.02`, não de `3.2`. Cancelamento: o estorno em espelho já devolve.
 5. Venda antiga não migra. Repasse já pago de venda devolvida entra negativo no fechamento seguinte.
-6. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro; devolvida, as
-   duas voltam a zero.
+6. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro. **Devolvida:**
+   `2.1.2.02` = 0 e receita líquida (`3.1` − `3.2`) = 0; `3.1` segue na cota do salão, porque a devolução debita `3.2`.
+   **Cancelada:** `3.1` = 0 e `2.1.2.02` = 0.
 
 ## Pendente de fora
 
