@@ -7,6 +7,7 @@ import type { ChartPreset, ChartType } from '../../../dashboard/category-views/f
 import { GenericTable } from '../../../dashboard/category-views/shared/components/GenericTable';
 import type { ITableSchema, ISchemaField } from '../../../dashboard/components/shared/dynamic-tables.client';
 import type { CrmReportRunOutput } from '../../../../lib/services/crmReports.service';
+import { CRM_CHART_PALETTE } from '../../lib/constants';
 import { formatDate } from '../../lib/dates';
 import { measureText } from './CrmReportEditor';
 import {
@@ -74,7 +75,6 @@ export function buildRunSnapshot(
   };
 }
 
-const PALETTE = ['#3b82f6', '#14b8a6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#6366f1'];
 const noop = () => {};
 const noopAsync = async () => {};
 
@@ -213,7 +213,7 @@ function ResultBody({
           title,
           type: chartType,
           processor: 'crm-report',
-          options: { isTemporal: false, colors: PALETTE, ...(symbol ? { currency: symbol } : {}) },
+          options: { isTemporal: false, colors: CRM_CHART_PALETTE, ...(symbol ? { currency: symbol } : {}) },
         };
         const data = v.points.map((p) => ({ name: displayPointName(p.name, noCurrency), value: p.value }));
         return (
