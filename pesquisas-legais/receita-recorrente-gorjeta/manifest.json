@@ -1,0 +1,742 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Decreto-Lei nº 5.452 de 01/05/1943",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos-lei/1943/del-5452-1943-05-01.md",
+      "url_final": "https://github.com/ctresb/leis/blob/f3db126e93c366f938bd927bbf184a8fcf64b2ea/federal/decretos-lei/1943/del-5452-1943-05-01.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto.lei:1943-05-01;5452",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "f3db126e93c366f938bd927bbf184a8fcf64b2ea",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:18:06-03:00",
+      "sha256": "7eee0da3b620a17fbd7b34a0eb9adc967c4fb6650d1acba37469d247f88f4600",
+      "arquivo": "docs/D01_del-5452-1943-05-01.md",
+      "texto": "docs/D01_del-5452-1943-05-01.txt",
+      "bytes": 690741,
+      "sha256_texto": "f8f704c5245f9eb179f540b7cf913e2de5a309571d7a8c5ebdae64d3f401e002",
+      "captura": {
+        "anterior": {
+          "slug": "simulacao-cenario-folha-pr2",
+          "id": "D05",
+          "baixado_em": "2026-12-13T01:19:19-03:00",
+          "sha256_texto": "f8f704c5245f9eb179f540b7cf913e2de5a309571d7a8c5ebdae64d3f401e002"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 13.419 de 13/03/2017",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2017/lei-13419-2017-03-13.md",
+      "url_final": "https://github.com/ctresb/leis/blob/bf8fcffa7850d74f21d03a72aaa7f70a6ed87c54/federal/leis-ordinarias/2017/lei-13419-2017-03-13.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2017-03-13;13419",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "bf8fcffa7850d74f21d03a72aaa7f70a6ed87c54",
+      "alertas": [
+        "versao_texto = 'original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T12:18:08-03:00",
+      "sha256": "9acb324c274bcfb87c7b5b06e7a1b09bc775c92c84b040dc9fb8ee8b656ac05a",
+      "arquivo": "docs/D02_lei-13419-2017-03-13.md",
+      "texto": "docs/D02_lei-13419-2017-03-13.txt",
+      "bytes": 5847,
+      "sha256_texto": "90a63dbafe3cd22f10e8f7b5399da7f7e4463eb3a690c9088714c2c2874aafa4",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei Complementar nº 116 de 31/07/2003",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2003/lcp-116-2003-07-31.md",
+      "url_final": "https://github.com/ctresb/leis/blob/ae234474cd3e1e3f6e871eaa102aeb862ec17541/federal/leis-complementares/2003/lcp-116-2003-07-31.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2003-07-31;116",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "ae234474cd3e1e3f6e871eaa102aeb862ec17541",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:18:10-03:00",
+      "sha256": "ee5663cd6f75d06dc795b4b9b49b52e4a9d7ad9c2575d817375088a5ed3098b9",
+      "arquivo": "docs/D03_lcp-116-2003-07-31.md",
+      "texto": "docs/D03_lcp-116-2003-07-31.txt",
+      "bytes": 48020,
+      "sha256_texto": "3de7769e0c311fb6ab3f2396d652c6c1931950242e19cbbcdcce4b35a323fae9",
+      "captura": {
+        "anterior": {
+          "slug": "simples-6-02-6-03-fator-r",
+          "id": "D11",
+          "baixado_em": "2026-11-24T01:31:42-03:00",
+          "sha256_texto": "3de7769e0c311fb6ab3f2396d652c6c1931950242e19cbbcdcce4b35a323fae9"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Lei Complementar nº 123 de 14/12/2006",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2006/lcp-123-2006-12-14.md",
+      "url_final": "https://github.com/ctresb/leis/blob/394a7e97c8604703a3ea6638df61ab1873cecc6e/federal/leis-complementares/2006/lcp-123-2006-12-14.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2006-12-14;123",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "394a7e97c8604703a3ea6638df61ab1873cecc6e",
+      "alertas": [
+        "CORREÇÃO CONHECIDA: DESATUALIZADO quanto à LC 238/2026 (21/10/2026): o cabeçalho diz 'compilada (texto vigente)', mas o texto não traz as mudanças. MEI, receita bruta anual (art. 18-A, § 1º): o arquivo diz R$ 81 mil, que vale só até 31/12/2026; em 2027 o limite é R$ 110 mil (LC 238, art. 2º; início de atividade: R$ 9.166,67 por mês) e a partir de 01/01/2028, R$ 140 mil (§ 2º: R$ 11.666,67 por mês). Também alterados, com efeito desde 01/01/2027: art. 18-A, § 3º, V; art. 18-C (caput, § 2º e § 3º, I); art. 48, I e IV; art. 49, III. Texto oficial da LC 238 no complemento local: federal/leis-complementares/2026/lcp-238-2026-10-21.md (https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm). Outras alterações posteriores à cópia não foram conferidas."
+      ],
+      "baixado_em": "2026-12-22T12:18:11-03:00",
+      "sha256": "62ae5f126e5d6a0bf1e149614362aeca97730684067c128251c92cc1f732bdd9",
+      "arquivo": "docs/D04_lcp-123-2006-12-14.md",
+      "texto": "docs/D04_lcp-123-2006-12-14.txt",
+      "bytes": 255709,
+      "sha256_texto": "b88e53d46978e27b2d1087c98d45e295958791aae98a10e0b3a15ad08fe72adc",
+      "captura": {
+        "anterior": {
+          "slug": "simples-cgsn-196-brief",
+          "id": "D01",
+          "baixado_em": "2026-11-26T17:54:11-03:00",
+          "sha256_texto": "b88e53d46978e27b2d1087c98d45e295958791aae98a10e0b3a15ad08fe72adc"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Lei Complementar nº 214 de 16/01/2025",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2025/lcp-214-2025-01-16.md",
+      "url_final": "https://github.com/ctresb/leis/blob/571468687b4dc8d8f1a3b1dbd5f958ff85fad0cf/federal/leis-complementares/2025/lcp-214-2025-01-16.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2025-01-16;214",
+      "versao_texto": "republicação/retificação",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "571468687b4dc8d8f1a3b1dbd5f958ff85fad0cf",
+      "alertas": [
+        "versao_texto = 'republicação/retificação' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T12:18:13-03:00",
+      "sha256": "f1f80d77a11f96d8eaf7777d647e577d04abd0fc28420ec22664be7a76ed8851",
+      "arquivo": "docs/D05_lcp-214-2025-01-16.md",
+      "texto": "docs/D05_lcp-214-2025-01-16.txt",
+      "bytes": 1880,
+      "sha256_texto": "69a75533fb995e70146dcbfb8c354916fe2d155b3a163e10d2a110aeaed37e93",
+      "captura": {
+        "anterior": {
+          "slug": "prazo-pagamento-31-12",
+          "id": "D08",
+          "baixado_em": "2026-12-03T10:42:33-03:00",
+          "sha256_texto": "69a75533fb995e70146dcbfb8c354916fe2d155b3a163e10d2a110aeaed37e93"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D06",
+      "titulo": "Lei nº 12.592 de 18/01/2012",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "url_final": "https://github.com/ctresb/leis/blob/a31cf3cd12073c7b195933a53e733b85c00cfe02/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2012-01-18;12592",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "a31cf3cd12073c7b195933a53e733b85c00cfe02",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:18:14-03:00",
+      "sha256": "ae4c4aae44ba1bd08493c05fd82e366cdd2f3bf263b93383f93b1f936541fd00",
+      "arquivo": "docs/D06_lei-12592-2012-01-18.md",
+      "texto": "docs/D06_lei-12592-2012-01-18.txt",
+      "bytes": 7614,
+      "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba",
+      "captura": {
+        "anterior": {
+          "slug": "simples-6-02-6-03-fator-r",
+          "id": "D13",
+          "baixado_em": "2026-11-24T01:48:30-03:00",
+          "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D07",
+      "titulo": "Lei nº 10.192 de 14/02/2001",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2001/lei-10192-2001-02-14.md",
+      "url_final": "https://github.com/ctresb/leis/blob/b6897c2dca52e9c9b90b8a0e365d388be6879f39/federal/leis-ordinarias/2001/lei-10192-2001-02-14.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2001-02-14;10192",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "b6897c2dca52e9c9b90b8a0e365d388be6879f39",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:18:15-03:00",
+      "sha256": "c8ce2b9b1965a3991c19ff9446b9d05a79971d4706135be4f9fd64061ef1d414",
+      "arquivo": "docs/D07_lei-10192-2001-02-14.md",
+      "texto": "docs/D07_lei-10192-2001-02-14.txt",
+      "bytes": 10356,
+      "sha256_texto": "ae76e12522276fdc5724cdb71cc115723950e41eb9bc8f92b4a896ef106b4556",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D08",
+      "titulo": "Lei nº 8.078 de 11/09/1990",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "url_final": "https://github.com/ctresb/leis/blob/b7ec7b79cc380cc70b633c8b6c303c25c5b1825c/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "b7ec7b79cc380cc70b633c8b6c303c25c5b1825c",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:18:17-03:00",
+      "sha256": "fc47a9f4f9647c0bc86ab9399165653c70c0042d5b749b0558c6691a002b7d69",
+      "arquivo": "docs/D08_lei-8078-1990-09-11.md",
+      "texto": "docs/D08_lei-8078-1990-09-11.txt",
+      "bytes": 87892,
+      "sha256_texto": "c6273761bb288a786c0dad69c73ea365fbd354e4bb5811996b801ca65f06309c",
+      "captura": {
+        "anterior": {
+          "slug": "venda-recebivel",
+          "id": "D01",
+          "baixado_em": "2026-10-22T22:14:16-03:00",
+          "sha256_texto": null
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D09",
+      "titulo": "Decreto nº 12.955 de 29/04/2026",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos/2026/dec-12955-2026-04-29.md",
+      "url_final": "https://github.com/ctresb/leis/blob/517db958cd0ae2ba36c1f0b524b3cc55fe4198c6/federal/decretos/2026/dec-12955-2026-04-29.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto:2026-04-29;12955",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-10-15",
+      "commit": "517db958cd0ae2ba36c1f0b524b3cc55fe4198c6",
+      "alertas": [
+        "versao_texto = 'original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T12:18:18-03:00",
+      "sha256": "5527dbfe923a984a86c22b27ef1c5c0b6f4f0c2996bbe14315e8804afd08bbd9",
+      "arquivo": "docs/D09_dec-12955-2026-04-29.md",
+      "texto": "docs/D09_dec-12955-2026-04-29.txt",
+      "bytes": 779823,
+      "sha256_texto": "5e9edac0c08cbfc7d89c1bbcf32151b31396209c73c4afe4aeeffc93c344ec82",
+      "captura": {
+        "anterior": {
+          "slug": "prazo-pagamento-31-12",
+          "id": "D07",
+          "baixado_em": "2026-12-03T10:42:31-03:00",
+          "sha256_texto": "5e9edac0c08cbfc7d89c1bbcf32151b31396209c73c4afe4aeeffc93c344ec82"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D10",
+      "titulo": "Lcp 214",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-22T12:18:25-03:00",
+      "sha256": "37fcf6172770ac84aa1c6e6ab89862328473fdf999a1e5c1ef2e6e410ee2f8df",
+      "arquivo": "docs/D10_lcp214-htm.html",
+      "texto": "docs/D10_lcp214-htm.txt",
+      "bytes": 5404163,
+      "sha256_texto": "77deb0bf3ce71c074b2be1b1dd74ebc4b444643fb3c3ab54735fc0242e4920a4",
+      "captura": {
+        "anterior": {
+          "slug": "marco-legal-lc214",
+          "id": "D02",
+          "baixado_em": "2026-11-24T09:11:09-03:00",
+          "sha256_texto": "1c8ce026cc6100204e84f447dd34821ca8f6cd9f511091d571b97fd0f9c076a3"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "dl1598-art12-receita-bruta",
+            "id": "D02"
+          },
+          {
+            "slug": "triagem-2026-10-21-contador-pacote-f1",
+            "id": "D04"
+          },
+          {
+            "slug": "verif-2026-10-21-ibs-cbs-pr3",
+            "id": "D03"
+          },
+          {
+            "slug": "e1-devolucao-pacote",
+            "id": "D04"
+          },
+          {
+            "slug": "gates-humanos-lei",
+            "id": "D10"
+          },
+          {
+            "slug": "eficiencia-fiscal-pr2-icms-st-ncm",
+            "id": "D04"
+          },
+          {
+            "slug": "fila-2026-10-27-bloco4-draft",
+            "id": "D03"
+          },
+          {
+            "slug": "fila-2026-10-27-bloco5-cclasstrib",
+            "id": "D02"
+          },
+          {
+            "slug": "eficiencia-fiscal-pr5-servicos",
+            "id": "D03"
+          },
+          {
+            "slug": "triagem-contador-2026-10-30",
+            "id": "D10"
+          },
+          {
+            "slug": "parecer-salao-sp-4-pessoas",
+            "id": "D11"
+          },
+          {
+            "slug": "das-espelho-guia",
+            "id": "D04"
+          },
+          {
+            "slug": "insumos-salao-sp",
+            "id": "D09"
+          },
+          {
+            "slug": "salao-sr27-base-cbs-parceiro-sem-cnpj",
+            "id": "D05"
+          },
+          {
+            "slug": "salao-depreciacao-equipamentos",
+            "id": "D07"
+          },
+          {
+            "slug": "salao-prazo-ibs-icms-revenda",
+            "id": "D03"
+          },
+          {
+            "slug": "salao-2027-premissas-fora-simples",
+            "id": "D04"
+          },
+          {
+            "slug": "icms-revenda-regime-normal-sp",
+            "id": "D17"
+          },
+          {
+            "slug": "nfse-2027-salao-parceiro-cbs-ibs",
+            "id": "D01"
+          },
+          {
+            "slug": "dec12955-energia-eletrica-credito",
+            "id": "D03"
+          },
+          {
+            "slug": "lc214-simples-prazo-opcao",
+            "id": "D02"
+          },
+          {
+            "slug": "marco-legal-lc214",
+            "id": "D02"
+          }
+        ],
+        "diferencas": [
+          "- (Vide Decreto nº 12.955, de 2026) ",
+          "+ (Vide Decreto nº 12.955, de 2026)",
+          "+ (Vide Lei Complementar nº 242, de 2026) Vigência "
+        ]
+      },
+      "alertas": [
+        "TEXTO MUDOU desde 2026-11-24. Dossiês que citaram a versão anterior: dl1598-art12-receita-bruta D02, triagem-2026-10-21-contador-pacote-f1 D04, verif-2026-10-21-ibs-cbs-pr3 D03, e1-devolucao-pacote D04, gates-humanos-lei D10, eficiencia-fiscal-pr2-icms-st-ncm D04, fila-2026-10-27-bloco4-draft D03, fila-2026-10-27-bloco5-cclasstrib D02, eficiencia-fiscal-pr5-servicos D03, triagem-contador-2026-10-30 D10, parecer-salao-sp-4-pessoas D11, das-espelho-guia D04, insumos-salao-sp D09, salao-sr27-base-cbs-parceiro-sem-cnpj D05, salao-depreciacao-equipamentos D07, salao-prazo-ibs-icms-revenda D03, salao-2027-premissas-fora-simples D04, icms-revenda-regime-normal-sp D17, nfse-2027-salao-parceiro-cbs-ibs D01, dec12955-energia-eletrica-credito D03, lc214-simples-prazo-opcao D02, marco-legal-lc214 D02. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D11",
+      "titulo": "Lcp 123",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-22T12:18:26-03:00",
+      "sha256": "86d74aceb87ada6e025eceb77050e1ad1312e2d68b98f4ddf8578ce3bb87ff37",
+      "arquivo": "docs/D11_lcp123-htm.html",
+      "texto": "docs/D11_lcp123-htm.txt",
+      "bytes": 1644422,
+      "sha256_texto": "4a0633ba6a0b0c42313cb679f22cf165430c2c7b32ad73c3947b9e48276a26e0",
+      "captura": {
+        "anterior": {
+          "slug": "simples-6-02-6-03-fator-r",
+          "id": "D12",
+          "baixado_em": "2026-11-24T01:33:33-03:00",
+          "sha256_texto": "4a0633ba6a0b0c42313cb679f22cf165430c2c7b32ad73c3947b9e48276a26e0"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D12",
+      "titulo": "d12955",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-22T12:18:27-03:00",
+      "sha256": "3d77eb2d031d46ac21e319cd0c72774d4d7425555756bf0e7a0aa4cf8a078d50",
+      "arquivo": "docs/D12_d12955-htm.html",
+      "texto": "docs/D12_d12955-htm.txt",
+      "bytes": 3410281,
+      "sha256_texto": "ca64de709815d4c0f378009f3c8c435efeb9fb8188e6551e601f76c303c8876e",
+      "captura": {
+        "anterior": {
+          "slug": "prazo-pagamento-31-12",
+          "id": "D09",
+          "baixado_em": "2026-12-03T10:42:40-03:00",
+          "sha256_texto": "ca64de709815d4c0f378009f3c8c435efeb9fb8188e6551e601f76c303c8876e"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D13",
+      "titulo": "Del5452compilado",
+      "url": "https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-22T12:18:41-03:00",
+      "sha256": "b45a81706a5e39aafd9ceb9836ea99b1cd2cc22a0c05e947e64b6fd7234cb048",
+      "arquivo": "docs/D13_del5452compilado-htm.html",
+      "texto": "docs/D13_del5452compilado-htm.txt",
+      "bytes": 1532274,
+      "sha256_texto": "88a0c46f8922466e9969404e3390d6ea5624085f4098fa35505d0b935295730b",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D14",
+      "titulo": "Resolução CGSN nº 140, de 22 de maio de 2018",
+      "url": "rfb:92278",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/92278/visao/multivigente",
+      "id_normativo": "rfb:92278",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T12:22:04-03:00",
+      "sha256": "0a57049e28e2d094a9978c6bc903d209d91f4d3fbf5f186a78dd4144731d59d2",
+      "arquivo": "docs/D14_rfb-92278-multivigente.json",
+      "texto": "docs/D14_rfb-92278-multivigente.txt",
+      "bytes": 1834367,
+      "sha256_texto": "9d6db52153b9356f17283e59d4b214c78b8e0d685bd6a784da5af0f445c1ebbc",
+      "anexos": [
+        {
+          "nome": "Anexo I .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430"
+        },
+        {
+          "nome": "Anexo II .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48431"
+        },
+        {
+          "nome": "Anexo III .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48432"
+        },
+        {
+          "nome": "Anexo IV .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48433"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48446"
+        },
+        {
+          "nome": "Anexo VI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48458"
+        },
+        {
+          "nome": "Anexo VI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50966"
+        },
+        {
+          "nome": "Anexo VII .pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48436"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50967"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54769"
+        },
+        {
+          "nome": "Anexo VII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58338"
+        },
+        {
+          "nome": "Anexo VIII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48459"
+        },
+        {
+          "nome": "Anexo IX.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48460"
+        },
+        {
+          "nome": "Anexo X .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48439"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48461"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/52778"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54307"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54308"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54995"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/59531"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/64455"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/77593"
+        },
+        {
+          "nome": "Anexo XI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/81177"
+        },
+        {
+          "nome": "Anexo XII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58339"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "dp-tabelas-irrf-das-sst",
+          "id": "D24",
+          "baixado_em": "2026-11-25T16:52:01-03:00",
+          "sha256_texto": "6683e7114bbcdcfa2563cb7d130e09f701f633a0344b36a19e3cfcbbff4ca797"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "dp-tabelas-irrf-das-sst",
+            "id": "D24"
+          }
+        ],
+        "diferencas": [
+          "+[AGENDADO]  [Vide modificação prevista para 01/01/2027, nos termos do(a) Resolução CGSN nº 198, de 16 de novembro de 2026 · rfb:154765]",
+          "+[AGENDADO]  [Vide modificação prevista para 01/01/2027, nos termos do(a) Resolução CGSN nº 198, de 16 de novembro de 2026 · rfb:154765]",
+          "+[AGENDADO]  [Vide modificação prevista para 01/01/2027, nos termos do(a) Resolução CGSN nº 198, de 16 de novembro de 2026 · rfb:154765]"
+        ]
+      },
+      "alertas": [
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 190, de 4 de agosto de 2026, a partir de 01/01/2027 (rfb:152832)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 195, de 21 de outubro de 2026, a partir de 01/01/2027 (rfb:154194)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 196, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154694)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 198, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154765)",
+        "24 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar",
+        "TEXTO MUDOU desde 2026-11-25. Dossiês que citaram a versão anterior: dp-tabelas-irrf-das-sst D24. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D15",
+      "titulo": "Lei nº 8.212 de 24/07/1991",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1991/lei-8212-1991-07-24.md",
+      "url_final": "https://github.com/ctresb/leis/blob/9b29f44078e25755cfaf358456dd815043075924/federal/leis-ordinarias/1991/lei-8212-1991-07-24.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1991-07-24;8212",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "9b29f44078e25755cfaf358456dd815043075924",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:22:07-03:00",
+      "sha256": "6ace89674b04578f1f2ff4e16d4ab89e4a251e1da7b44b288870cc63ec2bb0b7",
+      "arquivo": "docs/D15_lei-8212-1991-07-24.md",
+      "texto": "docs/D15_lei-8212-1991-07-24.txt",
+      "bytes": 161522,
+      "sha256_texto": "d2d2d71eeab276e294c083cacb84fddb1fe87653c06cf93b4f4cb5ccdf0f8582",
+      "captura": {
+        "anterior": {
+          "slug": "salao-provisao-rescisao",
+          "id": "D08",
+          "baixado_em": "2026-11-21T11:46:41-03:00",
+          "sha256_texto": "d2d2d71eeab276e294c083cacb84fddb1fe87653c06cf93b4f4cb5ccdf0f8582"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D16",
+      "titulo": "Resolução CGSN nº 196, de 16 de novembro de 2026",
+      "url": "rfb:154694",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/154694/visao/multivigente",
+      "id_normativo": "rfb:154694",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T12:22:18-03:00",
+      "sha256": "ee9d206c0c7cc84ab431dec9fd10bbacd55f55ea168587552219df3d102f97c6",
+      "arquivo": "docs/D16_rfb-154694-multivigente.json",
+      "texto": "docs/D16_rfb-154694-multivigente.txt",
+      "bytes": 177983,
+      "sha256_texto": "37ff4316d8f20f73283c2ae6b93b7035c49dc4dc8dba151174d55c902ef33676",
+      "anexos": [
+        {
+          "nome": "Anexo I.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87477"
+        },
+        {
+          "nome": "Anexo II.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87478"
+        },
+        {
+          "nome": "Anexo III.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87479"
+        },
+        {
+          "nome": "Anexo IV.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87480"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87481"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "dp-tabelas-irrf-das-sst",
+          "id": "D10",
+          "baixado_em": "2026-11-25T16:41:13-03:00",
+          "sha256_texto": "37ff4316d8f20f73283c2ae6b93b7035c49dc4dc8dba151174d55c902ef33676"
+        },
+        "tipo": "IGUAL"
+      },
+      "alertas": [
+        "5 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    },
+    {
+      "id": "D17",
+      "titulo": "Resolução CGSN nº 190, de 4 de agosto de 2026",
+      "url": "rfb:152832",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/152832/visao/multivigente",
+      "id_normativo": "rfb:152832",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T12:22:19-03:00",
+      "sha256": "360a2016829b9f03ca5528fd5d7ce710a9b63bc2c8a574888f6325ea6082dfa3",
+      "arquivo": "docs/D17_rfb-152832-multivigente.json",
+      "texto": "docs/D17_rfb-152832-multivigente.txt",
+      "bytes": 403348,
+      "sha256_texto": "41a0bc3e8f1fd3fb51de9382fa9d2eab475dc93cc5e337aa277387cc0be51aef",
+      "anexos": [
+        {
+          "nome": "Anexo I.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85769"
+        },
+        {
+          "nome": "Anexo II.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85770"
+        },
+        {
+          "nome": "Anexo III.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85771"
+        },
+        {
+          "nome": "Anexo IV.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85775"
+        },
+        {
+          "nome": "Anexo V.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85773"
+        },
+        {
+          "nome": "Anexo Único.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85784"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "dp-tabelas-irrf-das-sst",
+          "id": "D09",
+          "baixado_em": "2026-11-25T16:41:01-03:00",
+          "sha256_texto": "a5692faad00bdac6b95887948120e1b35c3a9bc47753c800a4c248ae85ccde1a"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "marcos-restantes-onda32",
+            "id": "D02"
+          },
+          {
+            "slug": "dp-tabelas-irrf-das-sst",
+            "id": "D09"
+          }
+        ],
+        "diferencas": [
+          "-\"Art. 144-D. Para aplicação do art. 23, § 2º, da Lei Complementar nº 123, de 2006, deverão informar previamente os valores de receita bruta e de folha de salários relativos aos períodos anteriores à data-efeito do ingresso no regime, neces",
+          "-I - aqueles cuja opção pelo Simples Nacional produza efeitos em 1º de janeiro de 2027 e que, no ano-calendário de 2026:  [Resolução CGSN nº 140, de 22/05/2018 - |I - aqueles cuja opção pelo Simples Nacional ...| - Inclusão · vigência 10/08",
+          "-a) não tenham estado enquadrados no regime; ou  [Resolução CGSN nº 140, de 22/05/2018 - |a) não tenham estado enquadrados no regime; o...| - Inclusão · vigência 10/08/2026 · rfb:92278]"
+        ]
+      },
+      "alertas": [
+        "6 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar",
+        "TEXTO MUDOU desde 2026-11-25. Dossiês que citaram a versão anterior: marcos-restantes-onda32 D02, dp-tabelas-irrf-das-sst D09. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D18",
+      "titulo": "lcp242",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/lcp/Lcp242.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp242.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-22T12:23:08-03:00",
+      "sha256": "05d7a22ee764f726fb87f5ef059323f5b398efbd139e5f3fd736a171bc0d03b4",
+      "arquivo": "docs/D18_lcp242-htm.html",
+      "texto": "docs/D18_lcp242-htm.txt",
+      "bytes": 51228,
+      "sha256_texto": "5959eca60c0e9692f2020c03df26f74d2425bdb3ab3966aaa859a193274b3964",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "receita-recorrente-gorjeta",
+  "pergunta": "Gorjeta e taxa de servico (CLT 457, Lei 13.419), base de ISS, Simples e IBS/CBS; cota-parte do salao-parceiro; contrato recorrente cobrado adiantado (LC 214 art. 10), reajuste (Lei 10.192) e cancelamento (CDC)",
+  "criado": "2026-12-22T12:17:50-03:00"
+}
