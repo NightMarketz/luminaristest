@@ -2,7 +2,7 @@
 id: "PROVISOES-AGENDADAS"
 tipo: "plataforma"
 dominio: "contabil"
-titulo: "Provisões e lançamentos recorrentes: o sistema copia um lançamento-modelo para rascunho na data marcada e uma pessoa revisa e posta (ADR-PROVISAO-AGENDADA)"
+titulo: "Provisões e lançamentos recorrentes: o sistema copia um lançamento-modelo para rascunho na data marcada, e nada é postado sem pessoa (ADR-PROVISAO-AGENDADA)"
 estado: "planned"
 estado_detalhe: "22/12: ADR-PROVISAO-AGENDADA Accepted pela ratificação do F-FA-2 → (a), que é a Q5 (a) ([[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]). Nenhum código e nenhum BRIEF ainda. Falta o BRIEF `BE-INCR-PROVISOES-AGENDADAS` e, depois, o `executa`"
 depende_de: ["[[D-2026-12-22-FECHAMENTO-ASSISTIDO-FORKS]]", "[[CONT-06]]", "[[C8]]", "[[T5]]"]
