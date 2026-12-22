@@ -1,9 +1,11 @@
-# Ordem de execução — fila viva (15/12/2026)
+# Ordem de execução — fila viva (22/12/2026)
 
 > **Estado deste documento:** refeita em 15/12/2026 com o "Sim, corrigir" do dono ([[D-2026-12-15-FILA-ORDEM-REVISAO]]),
 > que supera a ordem de 14/10 ([[D-2026-10-14-FILA-ORDEM-RATIFICADA]]). A ordem dos passos B1 a B4 é do dono. A posição
 > dentro de cada passo e as seções C e D são proposta do agente. A versão anterior:
 > `git show 0fb95c716:docs/plano/FILA-ORDEM.md`.
+> **Revista em 22/12/2026** contra a `main` `32984b0c4`: saiu o que já foi mergeado e entraram as ondas da seção E
+> ([[D-2026-12-22-LIDER-DE-MERCADO]]). A ordem dos passos B1 a B4 não mudou.
 > Mudança de estado de nó é feita no frontmatter (`plano-vault.mjs fold`). Este arquivo só responde **o que vem primeiro**.
 
 ## Regras da ordem
@@ -19,12 +21,10 @@
 
 | # | Item | Prazo | O que falta |
 |---|---|---|---|
-| A1 | [[PAIS-NA-BORDA]] F1 (A′1 a A′3) | **18/12/2026** | Manter ou remarcar a data; sem `executa` e sem PR |
 | A2 | [[D7]] — PNCT | 31/12/2026 | Corrigir até o prazo, com o contador |
-| A3 | Simples pela Res. CGSN 196/2026 (#1578, aberto) | 01/01/2027 | Revisão e merge; o #1578 está fatiado nos rascunhos #1604, #1605 e #1606 |
-| A4 | [[RETENCOES-FONTE]] — a CSRF muda | 01/01/2027 | Ver B2 |
-| A5 | [[PES-4]] F3 — licença-paternidade nova | 01/01/2027 | A F3 da folha não tem BRIEF |
-| A6 | [[PAIS-NA-BORDA]] F1 (B1 a B4b) | 15/01/2027 | `executa` |
+| A4 | [[RETENCOES-FONTE]] — a CSRF muda | **01/01/2027** | Item 26 e PR-4; ver B2 |
+| A5 | [[PES-4]] — licença-paternidade nova | 01/01/2027 | Dias por vigência e cadastro em `main` (#1669, #1677). Falta o cálculo, que espera o motor (B1 item 2) e o `executa` |
+| A6 | [[PAIS-NA-BORDA]] F1 (só a B4b) | 15/01/2027 | Um PR; tem `executa` |
 | A7 | [[H2]] → [[M2]] | antes do 1º cliente | Sign-off de browser e 1º deploy. Destrava [[OBS]], [[GOV-AUDITORIA-LACUNAS]], [[GOV-CONTADOR]], [[PACOTE-VALIDADE]] e a prova real do [[F5]] |
 | A8 | Parecer de advogado sobre a guarda do A1 | antes de emitir em produção | Contratar. Vale para [[X10a]], [[X10i]] e [[INTEGRA-CONTADOR]] |
 | A9 | [[X7]] (conferir o ISS com dado real) · [[W6]] (sign-off) · [[FIX-TESTES]] (rótulos dos lotes 6 e 7) | — | Resposta ou conferência do dono |
@@ -32,45 +32,47 @@
 | A11 | [[H1]] passo 6 e [[P4]] | por último | Assinar com a ECD do cliente real |
 | A12 | [[H1b]] e [[H3]] | depois do H1 | Runbooks em branco |
 
+Saíram por estarem em `main`: A1 (F1 A′1 a A′3: #1614, #1615, #1617) e A3 (Simples pela Res. CGSN 196: #1578).
+
 ## B. Ordem do código
 
 ### B1. Levar à `main` o que está pronto e parado
 
-Em recortes, um por vez. Medido em 15/12 contra a `main` `0fb95c716`.
+Em recortes, um por vez. Conflitos medidos em 15/12 contra a `main` `0fb95c716`; commits, em 22/12.
 
 | # | Frente | Onde está | Conflito | `executa` |
 |---|---|---|---|---|
-| 1 | [[PAIS-NA-BORDA]] F3 — destrava o [[CICLO-FISCAL]] e a ponte da folha | `integration/pais-na-borda-f3` (82 arquivos) | 10 arquivos | falta o do pouso (PR-F3-P; depois PR-F3-2 e PR-F3-3) |
-| 2 | [[PES-4]] — motor da folha; destrava o `FE-INCR-DP` | `integration/dp-f2-motor` (95 arquivos) | 3 arquivos | tem; depois vêm o F2 PR-5 e PR-6 e a ponte |
+| 1 | [[PAIS-NA-BORDA]] F3 | **feito**: #1619, #1624, #1631, #1635 | — | — |
+| 2 | [[PES-4]] — motor da folha; destrava o `FE-INCR-DP` e o cálculo da paternidade | `integration/dp-f2-motor` (95 arquivos, 4 commits) | 3 arquivos | tem; depois vêm o F2 PR-5 e PR-6 e a ponte |
 | 3 | [[X10a]] — NFC-e de balcão, PR-A | `integration/nfce-balcao` (28 arquivos) | 1 arquivo | tem, só o PR-A (citado no #1467) |
 
 Sem posição decidida pelo dono:
-- [[HARNESS]]: `integration/harness` (155 arquivos), a refazer em recortes desde 13/12.
+- [[HARNESS]]: em recortes direto na `main` desde 16/12; faltam a E-3 essencial, as peças restantes e o K3.
 - Telas lendo pelo hook: `integration/view-via-hook-borda` (130 arquivos, 14 em conflito), sem nó no plano.
 
 ### B2. Fechar escala e retenções
 
 | # | Nó | Próximo passo | `executa` |
 |---|---|---|---|
-| 1 | [[ESCALA-BASE]] | #1610 (PR-4, fatia A), o resto do PR-4 e refazer o PR-5 | tem |
-| 2 | [[RETENCOES-FONTE]] | PR-3 (sofridas) e PR-4 | tem |
+| 1 | [[ESCALA-BASE]] | PR-4 fatias B, C e D (a A entrou no #1610) e refazer o PR-5 | tem |
+| 2 | [[RETENCOES-FONTE]] | Item 26 (retenção na baixa pela conciliação) e PR-4 | tem |
 
 ### B3. Começar o que já foi autorizado
 
 | # | Nó | Próximo passo | `executa` |
 |---|---|---|---|
 | 1 | [[NFSE-PAULISTANA]] | PR-M (modo manual), que não depende de nada; PR-3 e PR-4 esperam o assinador local, estacionado | tem |
-| 2 | [[CICLO-FISCAL]] | PR-0, depois do B1 item 1 | tem |
+| 2 | [[CICLO-FISCAL]] | PR-0, **livre** desde a entrada da F3 | tem |
 
 ### B4. Telas planejadas em 15/12
 
-Todas sem `executa`. Cada uma entra depois do seu servidor.
+Sem `executa`, salvo o PR-0 do `FE-INCR-DP`, já em `main`. Cada uma entra depois do seu servidor.
 
 | # | Nó | Espera |
 |---|---|---|
 | 1 | `FE-INCR-ESCALA` | [[ESCALA-BASE]] |
 | 2 | `FE-INCR-RETENCOES-REINF-MIT` | nada: [[EFD-REINF]] e [[X9]] fechados; as retenções sofridas ficam fora da tela |
-| 3 | `FE-INCR-DP` | B1 item 2; a tela da folha espera o F2 PR-5 |
+| 3 | `FE-INCR-DP` | PR-0 em `main` (#1633); o resto espera o B1 item 2, e a tela da folha, o F2 PR-5 |
 | 4 | `FE-INCR-AGENDA` | [[ESCALA-BASE]]; o PR-5 espera o [[BOTADMIN-SYNC]] |
 
 ## C. Em andamento ou autorizado, fora dos quatro passos
@@ -79,12 +81,13 @@ Correm em paralelo, dentro do limite de PRs abertos.
 
 | Nó | Próximo passo | `executa` |
 |---|---|---|
-| [[EFICIENCIA-FISCAL]] | #1586 (PR-1 do montador único), depois PR-1b e PR-2 a PR-4 | tem |
-| [[MODULE-BOUNDARIES]] | #1607 (emenda), depois PR-4 em diante | tem |
-| [[TEAMMATES]] e [[RAG-DOCUMENTOS]] | Uma fila só, um PR por vez: TM PR-7 → TM PR-4 → RAG-PR-C → RAG-PR-D → TM PR-5 → TM PR-6 → TM PR-9 → TM PR-8 → TM PR-10 | tem |
+| [[USUARIOS-DO-TENANT]] | UT-2.1 e UT-2.2 (a UT-1 está em `main`), depois UT-3 a UT-5 e a PR-PERM-NFCE | tem |
+| [[EFICIENCIA-FISCAL]] | Resto do PR-1b e PR-2 a PR-4 do montador único | tem |
+| [[MODULE-BOUNDARIES]] | PR-4 em diante | tem |
+| [[TEAMMATES]] e [[RAG-DOCUMENTOS]] | Uma fila só, um PR por vez (a TM PR-7 está em `main`): TM PR-4 → RAG-PR-C → RAG-PR-D → TM PR-5 → TM PR-6 → TM PR-9 → TM PR-8 → TM PR-10 | tem |
 | [[GOV-FILA-DOCS]] | F4 e o resto da F3 | regras ratificadas |
-| [[CENTAVOS-EXATOS]] | PR-3 e PR-4, antes do go-live | falta |
-| [[FIX-AUTH-CONTA]] | BRIEF do item #19 (cookie `httpOnly` e CSRF) | falta o BRIEF |
+| [[CENTAVOS-EXATOS]] | PR-5 e a trava de ESLint, antes do go-live | falta |
+| [[FIX-AUTH-CONTA]] | Item #19 (cookie `httpOnly` e CSRF): BRIEF nesta rodada, código na onda 1 | falta |
 
 A TM PR-8 e a TM PR-10 esperam o fechamento da LGPD (termos dos provedores e região do servidor). A produção dos dois nós
 espera o [[M2]].
@@ -94,18 +97,45 @@ espera o [[M2]].
 - **Forks ratificados, falta o `executa`:** [[W3]] (tem defeito ativo), [[W8]], [[X10a]] (emissão nativa com o A1 no
   servidor), [[ICMS-EFD]], [[MAQUINA-DE-ESTADOS]], [[LEGAL-REGRAS]], [[SIMULACAO-CENARIO]],
   [[MODULOS-DE-PARCEIROS]], [[BOTADMIN-SYNC]], [[INTEGRA-CONTADOR]].
-- **`executa` dado, esperando a vez da migração:** [[USUARIOS-DO-TENANT]] ([[D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA]]).
 - **BRIEF escrito e forks decididos, falta o `executa`:** [[PES-4]] — convenção aplicável e REPIS (`BE-INCR-DP-CONVENCAO`, 19/12;
   F-CCT-1 a 7 decididos, [[D-2026-12-19-DP-CONVENCAO]]). A parte do motor espera o item 2 do B1. Não muda a ordem de B.
 - **Sem BRIEF:** [[VINCULO-AGENTE-EXTERNO]] (falta autorizar o PRE-ADR), [[BUILDER-VERTICAIS]] P5 (horizonte).
 - **Bloqueado por outro nó ou gate:** [[HARNESS-LGPD]] (depois do [[HARNESS]]), [[X10i]] (parecer do A1 e [[M2]]),
   [[CSLL-RESSEGURADORES]] (leiaute novo da ECF), [[P-IA]] e a fase CNAB do [[F5]] ([[D6]]), [[E9]] ([[D2]]).
 
-## E. Propostas que ainda não são nó
+## E. Ondas para passar o Odoo na régua
 
-As propostas de 20 e 22/10 (tesouraria, régua de cobrança, venda parcelada, rateio, orçamento, contratos recorrentes e
-outras) estão na [`PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20`](PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md), §4 e
-§4b. Entram depois de B e C, e cada uma só vira nó com PRE-ADR ratificado. As perguntas Q10 a Q12 dela seguem sem
-resposta do dono. Já viraram nó: [[IBS-CBS-2027]], [[RETENCOES-FONTE]], [[EFD-REINF]], [[NFE-DANFE-IBSCBS]],
-[[PRESUMIDO-TETO-78MI]], [[EFICIENCIA-FISCAL]] e [[NFSE-PAULISTANA]]; o `EFD-ICMS-IPI` está no [[ICMS-EFD]] e o backend
-do `AGENDA-FISCAL`, no [[CICLO-FISCAL]].
+O dono autorizou em 22/12 o **planejamento** de 20 BRIEFs ([[D-2026-12-22-LIDER-DE-MERCADO]]). O código sai em quatro
+ondas, cada uma com o seu `executa`. A nota de cada onda está em
+[`REGUA-32-2026-12`](../mercado/REGUA-32-2026-12.md) §4: 14 hoje, 27 depois da onda 3; o Odoo tem 25,5.
+
+| Onda | Ordem dentro da onda | Situação |
+|---|---|---|
+| 1. Confiança | Lote de defeitos abaixo; cookie seguro ([[FIX-AUTH-CONTA]] #19) | Lote pronto para `executa`; cookie espera o BRIEF |
+| 2. Venda e recebível | `VENDA-PARCELADA` → `PAGAMENTO-MISTO` (com sinal) → `ESTORNO-PAGAMENTO` → [[EMAIL-CONECTORES]] → `TESOURARIA` → `REGUA-COBRANCA` → `CONTRATOS-RECORRENTES` → `GORJETA-TAXA-SERVICO` | PRE-ADR ou BRIEF em escrita |
+| 3. Diferencial | `CONC-ADQUIRENTE` → `CONCILIACAO-QUATRO-VIAS` → `CONTINGENCIA-EMISSOR` | PRE-ADR em escrita |
+| 4. Gestão | `FECHAMENTO-ASSISTIDO` → `PROVISOES-AGENDADAS` → `RATEIO-DIMENSOES` → `ORCAMENTO` → `RB-CONTABIL` → `ALCADA-PAGAMENTO` → `EXPORT-RELATORIOS` → `ALERTAS-ASSINATURAS` | PRE-ADR em escrita |
+
+**Posição em relação aos passos B (proposta do agente):** a onda 1 corre em paralelo com B2 e B3, porque conserta número
+errado que já está na `main`. As ondas 2 a 4 entram depois do B1 item 2, para não disputar `schema.prisma` com o motor da
+folha.
+
+**Lote da onda 1.** Cada item ganha um teste que falha antes da correção. As lacunas estão na caixa.
+
+| Defeito | Lacunas |
+|---|---|
+| Cancelar ou devolver venda baixa a reserva de estoque duas vezes; item de venda fechada ainda é editável | `b00c`, `5933`, `0e91` |
+| LALUR e base de IRPJ/CSLL calculam com conta sem mapeamento em vez de recusar | `17fd`, `4747` |
+| Título preso entre o lançamento e a baixa; cancelamento de JCP pela metade | `77aa`, `72d3`, `c4d3` |
+| Restauração que aprova backup sem contagens (o backup de banco vazio já falha desde o #1553) | `c08b` |
+| Tela contábil com dado da unidade anterior | `5c56`; `4597`, `c592` e `39f3` esperam o dono |
+| Lista que corta em 200 sem avisar | `0561`, `acad` |
+
+Frase para autorizar o lote: *"executa o lote da onda 1 da FILA-ORDEM (b00c, 5933, 0e91, 17fd, 4747, 77aa, 72d3, c4d3,
+c08b, 5c56, 0561, acad), sem merge"*.
+
+Fora das ondas, das propostas de 20 e 22/10
+([`PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20`](PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md)): `IA-ANALYTICS`,
+`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. A importação de cadastros por planilha está
+na caixa (`L-20261222-114014-1bf5`), recomendada para a onda 1 e sem decisão do dono. Os nomes sem link ainda não são nó: cada um
+vira nó quando o PRE-ADR dele for ratificado.

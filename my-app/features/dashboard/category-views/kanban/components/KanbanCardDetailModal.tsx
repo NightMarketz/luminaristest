@@ -58,6 +58,8 @@ export function KanbanCardDetailModal({
 
     const titleInputRef = useRef<HTMLTextAreaElement>(null);
     const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
+    // true enquanto a confirmação de exclusão está aberta: Esc fecha só ela, não o detalhe por baixo.
+    const confirmAbertoRef = useRef(false);
 
     useEffect(() => {
         if (task) {
@@ -65,6 +67,25 @@ export function KanbanCardDetailModal({
             setDescriptionValue(task.description || '');
         }
     }, [task]);
+
+    // Fechar descarta a descrição não salva: ao reabrir, aparece o texto gravado, fora de edição.
+    useEffect(() => {
+        if (!isOpen) {
+            setIsEditingDescription(false);
+            setDescriptionValue(task?.description || '');
+        }
+    }, [isOpen, task]);
+
+    // Esc fecha o detalhe. Em captura, roda antes do listener do ConfirmModal, então a confirmação aberta ainda é vista.
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || confirmAbertoRef.current) return;
+            onClose();
+        };
+        window.addEventListener('keydown', handleEscape, true);
+        return () => window.removeEventListener('keydown', handleEscape, true);
+    }, [isOpen, onClose]);
 
     useEffect(() => {
         if (isEditingTitle && titleInputRef.current) {
@@ -111,17 +132,22 @@ export function KanbanCardDetailModal({
     const handleDeleteTask = async () => {
         if (!task) return;
 
-        await confirm({
-            title: t('common:confirm_delete', 'Excluir registro?'),
-            message: t('common:confirm_delete_message', 'Esta ação não pode ser desfeita.'),
-            variant: 'danger',
-            confirmLabel: t('common:delete', 'Excluir'),
-            onConfirm: async () => {
-                await DynamicTableService.deleteRecord(tableId, task.id);
-                onUpdate();
-                onClose();
-            },
-        });
+        confirmAbertoRef.current = true;
+        try {
+            await confirm({
+                title: t('common:confirm_delete', 'Excluir registro?'),
+                message: t('common:confirm_delete_message', 'Esta ação não pode ser desfeita.'),
+                variant: 'danger',
+                confirmLabel: t('common:delete', 'Excluir'),
+                onConfirm: async () => {
+                    await DynamicTableService.deleteRecord(tableId, task.id);
+                    onUpdate();
+                    onClose();
+                },
+            });
+        } finally {
+            confirmAbertoRef.current = false;
+        }
     };
 
     const handleExtraFieldChange = (name: string, value: unknown) => {

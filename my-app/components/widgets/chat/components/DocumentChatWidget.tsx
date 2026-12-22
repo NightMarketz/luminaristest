@@ -59,6 +59,7 @@ function DocumentChatWidget({
   // Hook para gerenciar a instância de chat ativa (mensagens, título, etc.)
   const {
     chatInstanceId,
+    openChatInstanceId,
     chatTitle,
     messages,
     setMessages,
@@ -94,7 +95,7 @@ function DocumentChatWidget({
     isLoadingInstances,
   } = useChatInstances({
     chatType: 'DOCUMENT',
-    currentWidgetInstanceId: chatInstanceId,
+    currentWidgetInstanceId: openChatInstanceId,
     onSelectChatInstance: initializeChat,
     onActiveInstanceDeleted: resetChat,
   });
