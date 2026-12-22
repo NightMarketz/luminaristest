@@ -133,7 +133,7 @@ export function InventoryTable({
         { id: 'location', label: t('inventory_view:table.location', 'Localização (Unidade)'),           type: 'string', defaultVisible: true, defaultWidth: 200, minWidth: 30 },
         { id: 'price',    label: t('inventory_view:table.unit_value', 'Valor Unit.'),                   type: 'number', defaultVisible: true, defaultWidth: 140, minWidth: 30 },
         { id: 'balance',  label: t('inventory_view:table.physical_balance', 'Saldo Físico'),            type: 'number', defaultVisible: true, defaultWidth: 140, minWidth: 30 },
-        { id: 'actions',  label: t('actions', 'Ações'),                                                 type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 100, minWidth: 40 },
+        { id: 'actions',  label: t('actionsColumn', 'Ações'),                                                 type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 100, minWidth: 40 },
         ...extraColumns,
     ], [t, isWidgetMode, extraColumns]);
 

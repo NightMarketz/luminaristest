@@ -160,7 +160,7 @@ export function PeopleTable({
         cols.push(...dataColumns);
 
         cols.push({ id: 'status', label: t('database:fields.status', 'Status'), type: 'boolean', defaultVisible: true, defaultWidth: 100, minWidth: 30 });
-        cols.push({ id: 'actions', label: t('actions', 'Actions'), type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 });
+        cols.push({ id: 'actions', label: t('actionsColumn', 'Actions'), type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 });
 
         return cols;
     }, [t, activeTableSchema, dataColumns, isWidgetMode]);

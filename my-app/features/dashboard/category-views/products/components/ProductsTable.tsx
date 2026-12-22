@@ -124,7 +124,7 @@ export function ProductsTable({
             cols.push({ id: 'price',    label: t('database:fields.salePrice', 'Unit Price'),  type: 'number', defaultVisible: true, defaultWidth: 130, minWidth: 30 });
             cols.push({ id: 'quantity', label: t('database:fields.quantity', 'Quantity'),     type: 'number', defaultVisible: true, defaultWidth: 120, minWidth: 30 });
         }
-        cols.push({ id: 'actions', label: t('actions', 'Actions'), type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 });
+        cols.push({ id: 'actions', label: t('actionsColumn', 'Actions'), type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 });
         return cols;
     }, [t, productDataColumns, hasUnits, hasInventory, isWidgetMode]);
 
