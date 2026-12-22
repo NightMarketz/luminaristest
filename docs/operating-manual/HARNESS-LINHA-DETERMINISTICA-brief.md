@@ -283,7 +283,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - Edit/Write fora de `allowed_paths`, ou em caminho de segredo: sai 2 com o motivo;
    - Bash/PowerShell com comando barrado (D3): sai 2.
    - O `allowed_paths` vem do Input Envelope da sessão (`.harness/entrada.json`). **Escolha de rotina:** a própria sessão
-     grava o arquivo com `envelope <task_id> --gravar` (§4.3), e o hook o lê. A opção `--gravar` existe hoje só na integração e no harness; na `main` o comando sai 2 até a fase D entrar.
+     grava o arquivo com `envelope <task_id> --gravar` (§4.3), e o hook o lê. A opção `--gravar` existe hoje só na branch `integration/harness`; na `main` o comando sai 2 até a fase D entrar.
    - Prova: tabela de casos (comando → esperado) com **todo** comando barrado do D3 e um permitido por papel.
 3. Gate de escopo em `harness/gates/escopo.mjs` (D1, item 3):
    - compara `git diff --name-only <base_sha>...HEAD` com `allowed_paths` e `forbidden_paths`;
@@ -420,7 +420,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 
 7. Ligação do builder com o motor: emendar `.claude/agents/implementador.md`, que hoje não cita nenhum dos dois
    envelopes.
-   - Começa por `.harness/entrada.json` (`envelope <task_id> --gravar`) e fica nos `allowed_paths` dele.
+   - Começa por `.harness/entrada.json` (`envelope <task_id> --gravar`, opção que existe hoje só na branch `integration/harness`; na `main` sai 2 até a fase D) e fica nos `allowed_paths` dele.
    - Com `tentativa_anterior` (item 8), continua a branch que ela cita, em vez de começar de novo.
    - Termina com o Output Envelope do item 3, com cada gate rodado em `gates_locais`.
    - Prova: uma tarefa de exemplo vai do envelope de entrada ao de saída, e o motor aceita a saída.
