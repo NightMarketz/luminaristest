@@ -385,7 +385,8 @@ Cada item vira um commit com o id no título.
   reprocessamento (`accountingSyncReconcile.job.ts:2038`) pulam venda `PAYMENTS`; conflito vira pendência
   `SALE_SETTLEMENT_MODEL_CONFLICT`.
 - **PM-1.6** `/api/sales/pay` delega (§2.4); `Package Balance` segue como hoje. Se o `BE-INCR-VENDA-MISTA` já tiver
-  entrado, a recusa dele a saldo de pacote em venda com serviço e produto continua valendo depois da delegação.
+  entrado, a recusa dele a saldo de pacote em venda com item que não é serviço (`PACKAGE_BALANCE_SERVICE_ONLY`; dono,
+  22/12: "Só serviço") continua valendo depois da delegação.
 - **PM-1.7** Passe `reconcileSalePayments`: relança `PENDING`, conclui `CANCELLING`, corrige o espelho e a trava
   `CLOSING` (§2.8), e registra na bandeja.
 - **PM-1.8** Rotas `POST` e `GET /api/sales/:saleId/payments`, `openapi`, guard de contagem de caminhos e allowlist
@@ -448,7 +449,7 @@ Cada item vira um commit com o id no título.
   permissão); 409 `SALE_BALANCE_CHANGED` recarrega o saldo e mantém o que foi digitado.
 - **PM-6.5** 375 px sem rolagem horizontal; tudo pelo teclado (Tab, Enter adiciona linha, Esc fecha, foco volta ao
   botão que abriu); textos em `finance_view.json`, pt e en; `Partial` e `Mixed` onde a venda mostra pagamento.
-- **PM-6.6** "Saldo de pacote" só aparece como meio único e segue pelo caminho antigo.
+- **PM-6.6** "Saldo de pacote" só aparece como meio único, em venda só de serviço, e segue pelo caminho antigo.
 
 **PR-7 — tela de crédito e sinal**
 
