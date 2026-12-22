@@ -6,7 +6,7 @@ import en from '../public/locales/en/common.json';
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
-/** Teste-guarda (J16): criar/editar usuário e enviar documento não têm texto fixo em português. */
+/** Teste-guarda (J16, J17): criar/editar usuário, enviar documento e assinatura não têm texto fixo em português. */
 const i18n = vi.hoisted(() => ({ t: (k: string) => `T:${k}`, i18n: { language: 'en' } }));
 const svc = vi.hoisted(() => ({ getTokenCost: vi.fn(), uploadDocument: vi.fn(), getUserById: vi.fn() }));
 const actor = vi.hoisted(() => ({ user: { id: 'a1', role: 'ADMIN' }, isLoading: false, isAuthenticated: true }));
@@ -23,12 +23,14 @@ vi.mock('next/router', () => ({ useRouter: () => ({ push: vi.fn(), query: { id: 
 vi.mock('cookies-next', () => ({ getCookie: () => undefined }));
 vi.mock('../lib/hoc/withAuth', () => ({ default: (C: unknown) => C }));
 vi.mock('../lib/context/AuthContext', () => ({ useAuth: () => actor }));
+vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('../lib/services/user.service', () => ({ UserService: { getUserById: svc.getUserById } }));
 vi.mock('../lib/services/document.service', () => ({ DocumentService: svc }));
 
 import CreateUserPage from '../pages/users/create';
 import EditUserPage from '../pages/users/edit/[id]';
 import DocumentCreatePage from '../pages/documents/create';
+import SubscriptionPage from '../pages/users/subscription';
 
 afterEach(() => cleanup());
 
@@ -62,8 +64,18 @@ describe('telas sem texto fixo em português', () => {
     expect(textoFixo(container)).not.toMatch(PORTUGUES);
   });
 
+  it('assinatura, com a confirmação aberta', () => {
+    const { container } = render(React.createElement(SubscriptionPage as unknown as React.ComponentType));
+    fireEvent.click(screen.getAllByText('T:subscriptionSubscribe')[0]);
+    expect(screen.getByText('T:subscriptionConfirmTitle')).toBeTruthy();
+    expect(textoFixo(container)).not.toMatch(PORTUGUES);
+    expect(textoFixo(container)).not.toMatch(/plano|Plano|mês|Suporte|Gratuito|Confirmar|Pagamento|fidelidade/);
+    // preços não mudam
+    for (const preco of ['50', '200', '1000']) expect(screen.getAllByText(preco, { exact: false }).length).toBeGreaterThan(0);
+  });
+
   it('as chaves novas existem em pt e en', () => {
-    const chaves = Object.keys(pt).filter((k) => /^(userForm|userCreate[A-Z]|userEditSubtitle|document[A-Z])/.test(k));
+    const chaves = Object.keys(pt).filter((k) => /^(userForm|userCreate[A-Z]|userEditSubtitle|document[A-Z]|subscription[A-Z])/.test(k));
     expect(chaves.length).toBeGreaterThan(20);
     expect(chaves.filter((k) => !(k in en))).toEqual([]);
   });
