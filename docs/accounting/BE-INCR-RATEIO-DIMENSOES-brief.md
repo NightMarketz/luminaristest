@@ -6,8 +6,9 @@
 > título) e R6 (aplicabilidade por eixo) ficam para um segundo BRIEF** (motivo em "Corte do nó").
 > **Risco:** três pontos. (1) A base do `ADR-RATEIO-CALCULADO` §2, lida ao pé da letra (`Posted` e `Reconciled`), dobra o
 > valor depois de um rateio desfeito: a simulação dá R$ 2.050,02 onde o certo é R$ 1.050,01 (escolha 1). (2) A mesma
-> letra ("base ≤ 0 não gera rascunho") nunca rateia receita: é o fork **F-RD-1**, pendente. (3) O rateio do mês depende de
-> três PRs de vizinhos que ainda não estão na `main` (`sumByAccountValueMonth`, rascunho de sistema e descarte).
+> letra ("base ≤ 0 não gera rascunho") nunca rateia receita: o F-RD-1 ficou em (a), só despesa. (3) O rateio depende de
+> quatro PRs de vizinhos que ainda não estão na `main` (a divisão por maior resto, `sumByAccountValueMonth`, o rascunho
+> de sistema e o descarte).
 
 ```
 RESUMO PARA O DONO
@@ -20,7 +21,8 @@ COMO FICA:      antes: rateio em planilha, digitado perna a perna. depois: tabel
                 viva por regra e mês, aviso quando a despesa muda depois do rateio.
 NÃO FAZ:        não lança nada sozinho, não muda o total de nenhuma conta, não cria conta, não rateia entre unidades.
 CUSTO E RISCO:  9 PRs, 6 com revisão independente. 2 migrations só com tabela nova.
-DECISÃO SUA:    F-RD-1 (ratear receita no mês?) e F-RD-2 (ratear mês ainda em curso?). Recomendo (a) nos dois.
+DECISÃO SUA:    nada. F-RD-1 (só despesa no rateio do mês) e F-RD-2 (só mês terminado) decididos pela sessão, por
+                delegação sua: (a) nos dois.
 ```
 
 ## Contexto
@@ -36,7 +38,7 @@ DECISÃO SUA:    F-RD-1 (ratear receita no mês?) e F-RD-2 (ratear mês ainda em
   [`BE-INCR-ORCAMENTO`](BE-INCR-ORCAMENTO-brief.md) (base desta branch); lidos por `git show`, sem editar:
   `BE-INCR-PROVISOES-AGENDADAS` (`dev/brief-provisoes`), `BE-INCR-FECHAMENTO-ASSISTIDO` (`dev/brief-fechamento`) e os três
   BRIEFs de `dev/brief-fechamento-pecas`; o código da tabela abaixo.
-- **Vizinhos:** consome dimensões, a consulta OR-18 do orçamento, o rascunho de sistema (PA-9) e o descarte (PA-17) das
+- **Vizinhos:** consome dimensões, a divisão por maior resto (OR-2) e a consulta OR-18 do orçamento, o rascunho de sistema (PA-9) e o descarte (PA-17) das
   provisões e o maker-checker. É consumido pelo checklist do fechamento (`COST_ALLOCATION_POSTED`).
 
 ### O que existe hoje (lido nesta sessão)
@@ -73,7 +75,7 @@ A consulta completa está no PRE-ADR §4 e §5 (R-GE-1 a R-GE-4). Reabri só o E
 **Fonte:** (1) ERPNext; (2) nenhum dos dois.
 **Regra adotada (D-2026-12-03-ODOO, fonte ERPNext):** (1) a tabela recusa centro que é grupo e centro desativado
 (`cost_center_allocation.py:160-185`).
-**Sem resposta:** (2). Vale a busca negativa do PRE-ADR §4. Por isso mês em curso (F-RD-2) e sinal da base (F-RD-1) são forks.
+**Sem resposta:** (2). Vale a busca negativa do PRE-ADR §4. Por isso mês em curso (F-RD-2) e sinal da base (F-RD-1) foram forks.
 **Contexto (não é regra):** o ERPNext divide a perna dentro do razão, a débito e a crédito (`general_ledger.py:210-245`).
 **Opções configuráveis:** nenhuma encontrada no doctype.
 **Onde vi:** os dois arquivos acima; o Odoo não foi reaberto (PRE-ADR §4, `odoo/odoo@6f8e8e43`).
@@ -82,10 +84,19 @@ A consulta completa está no PRE-ADR §4 e §5 (R-GE-1 a R-GE-4). Reabri só o E
 
 ### Corte do nó
 
-Este BRIEF fica em R1, R2, R4, R5 e R7. **R3** (centro ou regra na linha do título a pagar e a receber) exige ler as pontes
-de título, que o PRE-ADR §9 lista como insumo ausente. **R6** (aplicabilidade por eixo) muda a validação de perna que o
-`postEntry` chama (`dimensionTagging.ts:89`), outro risco e outra revisão. Com os dois, o documento passa de 800 linhas e
-de 13 PRs. O segundo BRIEF (`BE-INCR-RATEIO-TITULO-AMARRACAO`) não depende de nenhum fork daqui e reusa a prévia (RD-16).
+Este BRIEF fica em R1, R2, R4, R5 e R7. R3 (centro ou regra na linha do título) e R6 (aplicabilidade por eixo) vão para o
+segundo BRIEF (`BE-INCR-RATEIO-TITULO-AMARRACAO`), em contexto novo: com os dois, este passaria de 800 linhas e de 13 PRs.
+Ele não depende de fork daqui e reusa a prévia (RD-16). O que ele precisa ler:
+
+- R3, entrada: `dtos/PayableDto.ts:241` (`CreatePayableSchema`; `:97` é o rateio do cabeçalho da nota, outra coisa) e
+  `dtos/ReceivableDto.ts:42`. Nenhum dos dois aceita dimensão (PRE-ADR G6).
+- R3, pernas: `services/PayableService.ts:472-474,1805` e `services/ReceivableService.ts:249,943` (`buildRecognitionInput`).
+- R3, retomada: o reconhecimento é refeito **a partir da linha do título** (`PayableService.ts:1413,1490,2088`;
+  `ReceivableService.ts:674,970`). O centro ou a divisão tem de estar gravado no título, senão a retomada o perde.
+- R3, estorno: lançamento `ar.`/`ap.` só se estorna pelo título (`services/PostingService.ts:638-645`).
+- R6: `server/prisma/schema.prisma:699` (`requiresDimension`); `services/dimensionTagging.ts:62-89`
+  (`assertLegDimensions`); `services/PostingService.ts:356-363` (isenção do encerramento);
+  `server/src/routes/accounting.ts:280` (rota da flag); regra R-GE-4 do PRE-ADR §5.
 
 ## Escolhas tomadas (rotina; a sessão decidiu e declara)
 
@@ -94,8 +105,9 @@ de 13 PRs. O segundo BRIEF (`BE-INCR-RATEIO-TITULO-AMARRACAO`) não depende de n
    Simulação em "Desenho". O serviço importa a constante; não escreve lista própria.
 2. **A conta é feita por conta contábil.** Regra com duas contas gera, para cada uma, a perna da origem e as dos
    destinos. É a única leitura que cumpre o R6 do ADR (o rateio não move valor entre contas).
-3. **Divisão dos centavos: função nova, em `BigInt`, piso mais maior resto** (ADR §2 item 2). Não usa `splitCents` (E9):
-   ela é `number`, arredonda e pode dar parte negativa (lacuna `L-20261222-194043-fae2`).
+3. **Divisão dos centavos: `splitByLargestRemainder`** (`domain/splitByLargestRemainder.ts`, criada no OR-2 do
+   orçamento), com os pontos-base como pesos: `BigInt`, piso mais maior resto, empate pela ordem (ADR §2 item 2). Uma
+   função só para os dois nós. Não usa `splitCents` (E9, lacuna `L-20261222-194043-fae2`).
 4. **Contas e percentuais moram na versão**, não na regra. Versão usada por uma execução não muda nem sai (ADR R2).
    Versão sem uso pode ser removida. Origem e eixo não mudam depois de criados: trocar é arquivar e criar outra regra.
 5. **Origem é um valor folha, exato** (sem somar filhos), ou "sem dimensão" (`sourceValueId` nulo).
@@ -163,7 +175,7 @@ para o maior resto (Loja A). **Pela letra do ADR** (`Posted` e `Reconciled`), o 
 
 **Passos de `run(regra, mês, origem)`:**
 
-1. Confere a permissão, o mês (F-RD-2) e a regra (`ACTIVE`, `monthly`).
+1. Confere a permissão, o mês (terminado na data da unidade, F-RD-2 (a)) e a regra (`ACTIVE`, `monthly`).
 2. Lê a versão vigente, o período, as contas, os destinos e a base por conta (OR-18, um mês, o eixo da regra).
 3. **Numa transação:** lê a última execução da regra e do mês e o estado do lançamento dela. Viva → devolve (200). Senão
    grava a execução com `seq` = maior + 1. Com base, chama `createSystemDraft(tx, …)` (PA-9) com
@@ -192,12 +204,13 @@ com `PROVISIONS_POSTED`.
   `allocationSourceId(ruleId, yearMonth, seq)`.
 - **RD-2.** `dtos/AllocationDto.ts` (todos `.strict()`), teste e snapshot de DTO. O teste prova que `condition`,
   `formula`, `expression`, `trigger` e `autoPost` são recusados em regra e em versão (ADR R3 e R4).
-- **RD-3.** `domain/allocation/allocateByBasisPoints.ts`: `(totalCents: bigint, basisPoints: number[]) => bigint[]`,
-  piso mais maior resto, empate pela ordem. Teste de propriedade: soma = total e nenhuma parte negativa, para totais de
-  0 a 10^13 e de 1 a 20 partes.
-- **RD-4.** `domain/allocation/quantitiesToBasisPoints.ts`: quantidades em milésimos → pontos-base que somam 10.000.
+- **RD-3.** Teste de propriedade do rateio sobre `splitByLargestRemainder` (OR-2), com pontos-base como pesos: soma =
+  total e nenhuma parte negativa, para totais de 0 a 10^13 e de 1 a 20 partes; e o caso 100.001 com 6.000 e 4.000 →
+  60.001 e 40.000. **Não cria função de divisão.** Só começa com o OR-PR-0 na `main`.
+- **RD-4.** `domain/allocation/quantitiesToBasisPoints.ts`: quantidades em milésimos → pontos-base que somam 10.000,
+  chamando a mesma função (total 10.000, pesos = quantidades).
 - **RD-5.** `domain/allocation/buildAllocationLegs.ts`: bases por conta, origem e linhas → pernas. Conta com base ≤ 0
-  fica fora (F-RD-1). Teste: cada conta fecha em zero e débito total = crédito total.
+  fica fora (F-RD-1 (a)). Teste: cada conta fecha em zero e débito total = crédito total.
 
 ### RD-PR-1 — regra e versão: dado, serviço e rotas
 
@@ -207,12 +220,13 @@ com `PROVISIONS_POSTED`.
   mesmo eixo, ou nula; teto de regras contado na transação. Eventos `allocation.rule_created` e
   `allocation.rule_archived` no `auditCanonical.ts`; `AllocationRule` em `PURGE_CLASS`; fábrica.
 - **RD-9.** Versões: `addVersion` e `removeVersion`. Soma exata de 10.000; destinos distintos, folha, `ACTIVE`, do eixo,
-  diferentes da origem; contas folha, não excluídas, de resultado (e só despesa se `monthly`, F-RD-1); sem cascata
+  diferentes da origem; contas folha, não excluídas, de resultado (e só despesa se `monthly`, F-RD-1 (a)); sem cascata
   (R-GE-3) e sem sobreposição (escolha 6), **conferidas na mesma transação da escrita**. Aceita `basisPoints` ou
   `quantities` (RD-4), nunca os dois. Eventos `allocation.version_created` e `allocation.version_removed`.
 - **RD-10.** `server/src/controllers/allocationController.ts`, 5 paths em `routes/dimensions.ts`,
   `routes/docs/dimensions.paths.ts` e `server/public/openapi.json`.
-- **RD-11.** Acceptance das rotas (critérios 1 a 4, 13 a 17, 26, 27).
+- **RD-11.** Acceptance das rotas (critérios 1, 3, 15 a 17, 24 a 27); as validações da regra se provam aqui e na
+  integração, sem arquivo de teste de unidade do serviço.
 
 ### RD-PR-2 — tela das regras
 
@@ -295,7 +309,7 @@ Caminho feliz e regras:
    devolve duas linhas, 60,00 na Loja A e 40,00 na Loja B, e nada é gravado — *Verificação:* acceptance
 3. **Dado** uma versão com quantidades 150, 100 e 50, **quando** é gravada, **então** os pontos-base são 5.000, 3.333 e
    1.667 e somam 10.000 — *Verificação:* unit e acceptance
-4. **Dado** valores de 0 a 10^13 centavos e de 1 a 20 partes sorteadas, **quando** `allocateByBasisPoints` divide,
+4. **Dado** valores de 0 a 10^13 centavos e de 1 a 20 partes sorteadas, **quando** `splitByLargestRemainder` divide,
    **então** a soma das partes é igual ao total e nenhuma parte é negativa — *Verificação:* unit (propriedade)
 5. **Dado** R$ 1.000,01 lançados em `4.1` na Administração em 2027-01, **quando** o dono pede o rateio do mês,
    **então** nasce a execução 1 `DRAFTED` e um lançamento `Draft`, datado de 2027-01-31, origem `allocation`, com
@@ -440,7 +454,7 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo. **Não precisa de `integ
 
 | PR | Itens | O que se testa junto | Revisão | Onde a sessão fecha |
 |---|---|---|---|---|
-| RD-PR-0 | RD-1 a 5 | contrato e contas puras | obrigatória | handoff após os critérios 3, 4 e 27 (unit) |
+| RD-PR-0 | RD-1 a 5 | contrato e contas puras, sobre a função do OR-2 | obrigatória | handoff após os critérios 3, 4 e 27 (unit) |
 | RD-PR-1 | RD-6 a 11 | regra e versão, do banco à rota | obrigatória | handoff após 1, 15 a 17, 24 a 27 |
 | RD-PR-2 | RD-12 a 15 | tela das regras contra a API | verde | handoff após o checklist de tela |
 | RD-PR-3 | RD-16 a 19 | prévia e botão "Ratear" | obrigatória (dinheiro) | handoff após 2 e 20 (prévia) |
@@ -454,7 +468,7 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo. **Não precisa de `integ
 
 | PR | Comportamento | Comando | Invariantes |
 |---|---|---|---|
-| 0 | soma das partes = total; nenhuma parte negativa; cada conta fecha em zero | `cd server && npx jest src/features/accounting/domain/allocation src/features/accounting/dtos/__tests__/AllocationDto.test.ts --selectProjects unit` | sem `number` em dinheiro; todo esquema `.strict()`; `splitCents` sem diff |
+| 0 | soma das partes = total; nenhuma parte negativa; cada conta fecha em zero | `cd server && npx jest src/features/accounting/domain/allocation src/features/accounting/dtos/__tests__/AllocationDto.test.ts --selectProjects unit` | sem `number` em dinheiro; todo esquema `.strict()`; `splitCents.ts` e `splitByLargestRemainder.ts` sem diff; nenhuma outra função de divisão |
 | 1 | sem cascata, sem sobreposição, também em paralelo | `npx jest src/controllers/__tests__/allocationRules --selectProjects acceptance` e a integração com `--runInBand` | checagem e escrita na mesma transação; `tenantMemberGate.ts`, `DimensionService.ts` e `PostingService.ts` sem diff; nenhum `resolveGovernance` no controller |
 | 2, 6 | estados, 375 px, teclado, pt/en | `cd my-app && npx vitest run features/accounting/components/allocation` e build de produção | paridade de chaves; nenhuma conta de dinheiro em ponto flutuante |
 | 3 | prévia não grava e não lê o razão | `npx jest src/controllers/__tests__/allocationPreview --selectProjects acceptance`; vitest do `JournalEntryModal` | o lançamento gravado não leva id de regra; `PostingDto.ts` sem diff |
@@ -469,8 +483,8 @@ Comum a todas: **Destino** `main` · **Se der errado** `git revert` do squash (n
 
 | PR | Branch | Sobreposição | Dependências | Tamanho | Aprovação | Depois de pronto |
 |---|---|---|---|---|---|---|
-| RD-PR-0 | `dev/rateio-pr0-contrato` | snapshot de DTO (todo PR de contrato do dia) | PRE-ADR-GERENCIAL e ADR-RATEIO-CALCULADO na `main` | 10 arquivos, ~550 linhas | revisor | nada muda para quem usa |
-| RD-PR-1 | `dev/rateio-pr1-regra` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts`, `openapi.json` | espera RD-PR-0 | 15 arquivos, ~800 linhas | revisor | API de regras no ar, sem tela; migration antes do código |
+| RD-PR-0 | `dev/rateio-pr0-contrato` | snapshot de DTO (todo PR de contrato do dia) | PRE-ADR-GERENCIAL e ADR-RATEIO-CALCULADO na `main`; espera o OR-PR-0 do orçamento | 9 arquivos, ~480 linhas | revisor | nada muda para quem usa |
+| RD-PR-1 | `dev/rateio-pr1-regra` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts`, `openapi.json` | espera RD-PR-0 | 14 arquivos, ~780 linhas | revisor | API de regras no ar, sem tela; migration antes do código |
 | RD-PR-2 | `dev/rateio-pr2-tela-regras` | `AccountingView.tsx`, `accounting.json` pt e en (OR-PR-4, PR-6 das provisões) | espera RD-PR-1 | 9 arquivos, ~750 linhas | verde | aba "Rateio" aparece para o dono |
 | RD-PR-3 | `dev/rateio-pr3-partida` | `JournalEntryModal.tsx`, `openapi.json`, locales | espera RD-PR-1 e RD-PR-2 | 13 arquivos, ~650 linhas | revisor | botão "Ratear" no lançamento manual |
 | RD-PR-4 | `dev/rateio-pr4-mes` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `EntryApprovalService.ts` (PR-4 das provisões) | espera RD-PR-1, OR-PR-3, PR-2 e PR-4 das provisões | 13 arquivos, ~800 linhas | revisor | nada muda; anotar o p95 no PR |
@@ -481,14 +495,14 @@ Comum a todas: **Destino** `main` · **Se der errado** `git revert` do squash (n
 
 ## Forks
 
-### PENDENTES (a coordenadora decide; a sessão não gravou nenhum como decidido)
+### Decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim")
 
-| # | Pergunta | Opções e custo | Recomendada | Pesquisa |
+Nenhum dos dois é fala do dono sobre o ponto.
+
+| # | Pergunta | Opções e custo | Decisão | Pesquisa |
 |---|---|---|---|---|
-| **F-RD-1** (arquitetura: muda a conta de um ADR aceito) | O rateio do mês rateia receita e saldo credor? O ADR §2 diz "base ≤ 0 não gera rascunho"; o PRE-ADR §7 diz que a regra vale para receita. Receita tem base sempre negativa | **(a)** Só despesa: regra mensal aceita só conta `Expense`; conta com base ≤ 0 fica fora do rascunho. Receita se rateia só na partida. Custo: receita indireta do mês segue manual. **(b)** Espelhar o sinal: base negativa gera D na origem e C nos destinos. Custo: emenda o ADR §2 (decisão do dono), dobra os casos de teste da conta e abre o rateio de receita, que ninguém pediu por escrito | **(a)** | A fala do dono no F-GE-2 fala de "despesa". O ERPNext divide débito e crédito, mas na partida (`general_ledger.py:210-245`); nenhum dos dois tem rateio periódico. Sob (b) mudam RD-5, RD-9 e o critério 18 |
-| **F-RD-2** (produto) | O botão aceita ratear o mês que ainda não acabou? | **(a)** Não: só mês terminado na data da unidade; mês em curso responde 400. Custo: quem quer ver o centro já rateado no meio do mês espera o dia 1. **(b)** Sim, com aviso. Custo: toda despesa nova depois do rateio dispara "base mudou" e pede desfazer e refazer; o mês acumula execuções estornadas | **(a)** | Odoo e ERPNext não têm rateio periódico (PRE-ADR §4): sem regra para adotar. Sob (b) cai a validação do passo 1 do `run` e o trecho final do critério 23 |
-
-O BRIEF está escrito com as recomendadas. Se a decisão for outra, mudam só os itens citados na última coluna.
+| **F-RD-1** (arquitetura) | O rateio do mês rateia receita e saldo credor? O ADR §2 diz "base ≤ 0 não gera rascunho"; o PRE-ADR §7 diz que a regra vale para receita. Receita tem base sempre negativa | **(a)** Só despesa: regra mensal aceita só conta `Expense`; conta com base ≤ 0 fica fora do rascunho. Receita se rateia só na partida. Custo: receita indireta do mês segue manual. **(b)** Espelhar o sinal: base negativa gera D na origem e C nos destinos. Custo: emenda o ADR §2, dobra os casos de teste da conta e abre o rateio de receita, que ninguém pediu por escrito | **(a)**: é o que o ADR aceito já escreve; (b) fica possível depois, com emenda do ADR | A fala do dono no F-GE-2 fala de "despesa". O ERPNext divide débito e crédito, mas na partida (`general_ledger.py:210-245`); nenhum dos dois tem rateio periódico |
+| **F-RD-2** (produto) | O botão aceita ratear o mês que ainda não acabou? | **(a)** Não: só mês terminado na data da unidade; mês em curso responde 400. Custo: quem quer ver o centro já rateado no meio do mês espera o dia 1. **(b)** Sim, com aviso. Custo: toda despesa nova depois do rateio dispara "base mudou" e pede desfazer e refazer; o mês acumula execuções estornadas | **(a)**; é reversível: abrir o mês em curso depois é tirar uma validação | Odoo e ERPNext não têm rateio periódico (PRE-ADR §4): sem regra para adotar |
 
 ### Respondidos antes deste BRIEF
 
@@ -510,13 +524,14 @@ Nenhuma. Não identifiquei pergunta de lei: o rateio não muda saldo de conta, e
 
 ## Insumos ausentes
 
-1. `sumByAccountValueMonth` (OR-18), `createSystemDraft` (PA-9), `discardSystemDraft` (PA-17) e `closingChecks.ts` (FA-2)
-   só existem em BRIEF. O RD-PR-4 e o RD-PR-8 começam lendo o código que entrou e ajustam nomes.
+1. `splitByLargestRemainder` (OR-2), `sumByAccountValueMonth` (OR-18), `createSystemDraft` (PA-9),
+   `discardSystemDraft` (PA-17) e `closingChecks.ts` (FA-2) só existem em BRIEF. O RD-PR-0, o RD-PR-4 e o RD-PR-8
+   começam lendo o código que entrou e ajustam nomes.
 2. As pontes de título (R3) e a tabela de aplicabilidade (R6): segundo BRIEF.
 
 ## Achados fora de escopo (na caixa)
 
-- `L-20261222-194043-fae2` — `splitCents` devolve parte negativa (E9). Alcança a emissão fiscal e o OR-PR-0.
+- `L-20261222-194043-fae2` — `splitCents` devolve parte negativa (E9). Alcança a emissão fiscal; o orçamento já saiu dela.
 - `L-20261222-194044-7e15` — rascunho some da aba Aprovações depois de 200 lançamentos (E12).
 - Já estavam: `L-20261222-192509-0d92` (base `Posted` e `Reconciled`; este BRIEF fecha a parte do rateio),
   `L-20261222-162326-d81c` (rateio entre unidades), `L-20261121-193953-ea64` (folha por centro).
@@ -535,7 +550,11 @@ Nenhuma. Não identifiquei pergunta de lei: o rateio não muda saldo de conta, e
 
 - `PRE-ADR-GERENCIAL` e `ADR-RATEIO-CALCULADO` · antes · de tudo: sem eles não há decisão citável.
 - RD-PR-0 → 1 → 2 → 3 · nessa ordem · cada um importa o anterior (o 3 usa a casca da aba do 2).
-- OR-PR-3 do `BE-INCR-ORCAMENTO` · antes · do RD-PR-4: a base chama `sumByAccountValueMonth`.
+- OR-PR-0 do `BE-INCR-ORCAMENTO` (OR-2) · antes · do RD-PR-0: `quantitiesToBasisPoints`, `buildAllocationLegs` e o teste
+  do RD-3 importam `splitByLargestRemainder`. Invertida a ordem, o RD-PR-0 não compila.
+- OR-PR-3 do `BE-INCR-ORCAMENTO` (OR-18) · antes · do RD-PR-4: a base chama `sumByAccountValueMonth`.
+- Nenhum outro PR do orçamento é dependência: OR-PR-1, 2 e 4 a 7 só dividem arquivos de registro (`schema.prisma`,
+  `factory.ts`, `auditCanonical.ts`, `openapi.json`, `AccountingView.tsx`, locales), sem ordem.
 - PR-2 e PR-4 do `BE-INCR-PROVISOES-AGENDADAS` · antes · do RD-PR-4: o rascunho usa a porta e o descarte usa o PA-17.
   Invertida a ordem, o RD-PR-4 não compila.
 - Migration RD-20 · antes · do código do RD-PR-4.
@@ -547,9 +566,9 @@ Nenhuma. Não identifiquei pergunta de lei: o rateio não muda saldo de conta, e
 
 | Documento | O que precisa mudar |
 |---|---|
-| `ADR-RATEIO-CALCULADO` §2 item 1 e `PRE-ADR-GERENCIAL` §3.1 (b) passo 1 | "`Posted` ou `Reconciled`" → `LEDGER_STATUSES` (escolha 1). §2 item 3: a conta é feita por conta contábil (escolha 2). "Base ≤ 0" depende do F-RD-1 |
-| `PRE-ADR-GERENCIAL` §3.1 | "mês não `OPEN`" → só `SOFT_CLOSED` e `HARD_CLOSED` (escolha 13); contas na versão, não na regra (escolha 4) |
-| `BE-INCR-ORCAMENTO` | OR-18: dizer que, com eixo, perna sem etiqueta volta com `valueId` nulo (o rateio usa para a origem "sem dimensão"). Escolha 9 e OR-PR-0: `splitCents(6, [1 × 12])` termina em −5 (E9); trocar por função de maior resto ou testar "nenhuma parcela negativa" |
+| `ADR-RATEIO-CALCULADO` §2 item 1 e `PRE-ADR-GERENCIAL` §3.1 (b) passo 1 | "`Posted` ou `Reconciled`" → `LEDGER_STATUSES` (escolha 1). §2 item 3: a conta é feita por conta contábil (escolha 2). "Base ≤ 0" fica como está (F-RD-1 (a)) |
+| `PRE-ADR-GERENCIAL` §3.1 e §7 | "mês não `OPEN`" → só `SOFT_CLOSED` e `HARD_CLOSED` (escolha 13); contas na versão, não na regra (escolha 4); "vale para contas de resultado" → no rateio do mês, só despesa (F-RD-1 (a)) |
+| `BE-INCR-ORCAMENTO` | Nada pendente. Os dois pedidos entraram em `124440c51`: OR-2 cria `splitByLargestRemainder` e OR-18 devolve `valueId` nulo na perna sem etiqueta |
 | `BE-INCR-PROVISOES-AGENDADAS` | PA-17: a assinatura de `discardSystemDraft` precisa receber `tx` (o RD-24 grava a execução na mesma transação; o PA-18 já pede isso em prosa). `DISCARDABLE_SOURCE_TYPES` exportada de um arquivo de modelo. A regra de dependência do §5.5 não alcança `Allocation*`: nada a mudar |
 | `BE-INCR-FECHAMENTO-ASSISTIDO` | Fato 26 e a linha de `COST_ALLOCATION_POSTED` na §4.1: o nó existe (`RATEIO-DIMENSOES`) e a leitura é do RD-PR-8; "Resolver em" = `rateio`. `APPROVALS_PENDING_ZERO` também conta o rascunho de rateio: dois itens apontam a mesma pendência, sem erro |
 | BRIEFs de `dev/brief-fechamento-pecas` | Nada. Demonstrações e conciliação somam por conta; o critério 6 prova que o rateio não muda nenhum total por conta |
@@ -561,24 +580,25 @@ conferidos com `ls` nesta sessão (marcados ✓). Gerados (`*.gen.ts`, JSON do s
 
 | PR | Arquivos | Conta |
 |---|---|---|
-| RD-PR-0 | `…/models/Allocation.model.ts`; `…/dtos/AllocationDto.ts`; `…/dtos/__tests__/AllocationDto.test.ts`; `…/dtos/__tests__/dtoShapeSnapshot.test.ts` ✓; `…/domain/allocation/allocateByBasisPoints.ts`; `…/quantitiesToBasisPoints.ts`; `…/buildAllocationLegs.ts`; `…/domain/allocation/__tests__/` (3 testes) | 1+1+1+1+3+3 = **10** |
-| RD-PR-1 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_rules/migration.sql`; `…/repositories/IAllocationRuleRepository.ts`; `…/repositories/AllocationRuleRepository.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.test.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/PurgeDeletedRecords.ts` ✓; `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationRules.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓ | 2+2+3+3+2+3 = **15** |
+| RD-PR-0 | `…/models/Allocation.model.ts`; `…/dtos/AllocationDto.ts`; `…/dtos/__tests__/AllocationDto.test.ts`; `…/dtos/__tests__/dtoShapeSnapshot.test.ts` ✓; `…/domain/allocation/quantitiesToBasisPoints.ts`; `…/domain/allocation/buildAllocationLegs.ts`; `…/domain/allocation/__tests__/` (3 testes: propriedade do RD-3, quantidades, pernas) | 1+1+1+1+2+3 = **9** |
+| RD-PR-1 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_rules/migration.sql`; `…/repositories/IAllocationRuleRepository.ts`; `…/repositories/AllocationRuleRepository.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/PurgeDeletedRecords.ts` ✓; `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationRules.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓ | 2+2+2+3+2+3 = **14** |
 | RD-PR-2 | `my-app/lib/services/allocations.service.ts`; `my-app/features/accounting/components/allocation/AllocationPanel.tsx`; `…/AllocationRulesPanel.tsx`; `…/AllocationRuleFormModal.tsx`; `…/allocation/__tests__/` (2 testes); `my-app/features/accounting/AccountingView.tsx` ✓; `my-app/public/locales/pt/accounting.json` ✓; `…/en/accounting.json` ✓ | 1+3+2+1+2 = **9** |
 | RD-PR-3 | `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.preview.test.ts`; `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationPreview.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓; `my-app/lib/services/allocations.service.ts`; `my-app/features/accounting/components/JournalEntryModal.tsx` ✓; `…/components/allocation/SplitLineByRule.tsx`; `…/components/__tests__/JournalEntryModal.allocation.test.tsx`; locales pt e en ✓ | 2+2+3+1+3+2 = **13** |
-| RD-PR-4 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_runs/migration.sql`; `…/repositories/IAllocationRunRepository.ts`; `…/repositories/AllocationRunRepository.ts`; `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.test.ts`; `…/services/__tests__/AllocationRunService.integration.test.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.test.ts`; `…/services/EntryApprovalService.ts` ✓ (ou o arquivo de modelo onde o PA-17 puser a lista); `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/measureAllocationRunCli.ts` | 2+2+3+2+1+2+1 = **13** |
+| RD-PR-4 | `server/prisma/schema.prisma` ✓; `server/prisma/migrations/<data>_allocation_runs/migration.sql`; `…/repositories/IAllocationRunRepository.ts`; `…/repositories/AllocationRunRepository.ts`; `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.test.ts`; `…/services/__tests__/AllocationRunService.integration.test.ts`; `…/services/AllocationRuleService.ts`; `…/services/__tests__/AllocationRuleService.integration.test.ts`; `…/services/EntryApprovalService.ts` ✓ (ou o arquivo de modelo onde o PA-17 puser a lista); `server/src/lib/factory.ts` ✓; `…/domain/audit/auditCanonical.ts` ✓; `server/src/jobs/measureAllocationRunCli.ts` | 2+2+3+2+1+2+1 = **13** |
 | RD-PR-5 | `server/src/controllers/allocationController.ts`; `server/src/controllers/__tests__/allocationRuns.acceptance.test.ts`; `server/src/routes/dimensions.ts` ✓; `server/src/routes/docs/dimensions.paths.ts` ✓; `server/public/openapi.json` ✓ | **5** |
 | RD-PR-6 | `my-app/lib/services/allocations.service.ts`; `…/allocation/AllocationPanel.tsx`; `…/allocation/AllocationMonthPanel.tsx`; `…/allocation/AllocationRunDetail.tsx`; `…/allocation/__tests__/` (2 testes); locales pt e en ✓ | 1+3+2+2 = **8** |
 | RD-PR-7 | `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.runDue.integration.test.ts`; `server/src/jobs/AllocationMonthlyScheduler.ts`; `server/src/server.ts` ✓; `server/.env.example` ✓ | **5** |
 | RD-PR-8 | `…/services/AllocationRunService.ts`; `…/services/__tests__/AllocationRunService.closing.integration.test.ts`; `…/models/closingChecks.ts` (vizinho); o teste do checklist (vizinho); `server/src/lib/factory.ts` ✓; locales pt e en ✓ | 2+2+1+2 = **7** |
 
-O RD-PR-1 fica no teto de 15 arquivos e perto das 800 linhas. Se passar de um dos dois, o RD-9 (versões) sai para um PR
-próprio, entre o RD-PR-1 e o RD-PR-2; não há outro corte que se teste sozinho.
+O RD-PR-1 fica em 14 de 15 arquivos e perto das 800 linhas. Se passar de um dos dois, o RD-9 (versões) sai para um PR
+próprio, entre o RD-PR-1 e o RD-PR-2; não há outro corte que se teste sozinho. `splitByLargestRemainder.ts` não está em
+nenhuma linha: é arquivo do OR-PR-0.
 
 **Registros (choke points):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, `server/src/routes/dimensions.ts`,
 `server/src/routes/docs/dimensions.paths.ts`, `server/public/openapi.json`, `…/domain/audit/auditCanonical.ts`,
 `server/src/jobs/PurgeDeletedRecords.ts`, `…/dtos/__tests__/dtoShapeSnapshot.test.ts`, `server/src/server.ts`,
 `…/services/EntryApprovalService.ts`, `…/models/closingChecks.ts`, `my-app/features/accounting/AccountingView.tsx`.
-**Não entram:** `tenantMemberGate.ts`, `AccountingPolicy.ts`, `PostingService.ts`, `PostingDto.ts`, `DimensionService.ts`,
+**Não entram:** `splitByLargestRemainder.ts` (do orçamento), `tenantMemberGate.ts`, `AccountingPolicy.ts`, `PostingService.ts`, `PostingDto.ts`, `DimensionService.ts`,
 `dimensionTagging.ts`, `DynamicTableService.ts`, `splitCents.ts`, `AccountingScopeSettings*`.
 
 ## Caso adversarial e checagem (OPS-001)
@@ -592,13 +612,13 @@ próprio, entre o RD-PR-1 e o RD-PR-2; não há outro corte que se teste sozinho
 - **Segunda checagem:** "refazer depois do estorno reusa a chave". Li `PostingService.ts:775-788`: só o encerramento
   libera a chave. O `seq` na chave resolve sem tocar no `reverseEntry`.
 - **Graus:** os fatos E1 a E18 trazem o grau na tabela. As escolhas e o desenho são plano (`assumido` até o código).
-- **Não verificado:** as assinaturas finais de OR-18, PA-9 e PA-17 (só existem em BRIEF); se `sumByAccountValueMonth`
-  devolve perna sem etiqueta quando há eixo; a ordem da lista de `GET /accounting/entries` (E12); se o
+- **Não verificado:** as assinaturas finais de OR-2, OR-18, PA-9 e PA-17 (só existem em BRIEF); a ordem da lista de `GET /accounting/entries` (E12); se o
   `POST /accounting/post` grava mesmo o `sourceType` do corpo (E11); o molde do scheduler além dos nomes (E17); linhas
   por PR (estimativa); os números de p95; as telas do ERPNext; o Odoo nesta sessão (vale o PRE-ADR §4).
 
 ## Frase de `executa`
 
-> executa o BRIEF `BE-INCR-RATEIO-DIMENSOES`: RD-PR-0, 1, 2 e 3 em sequência; RD-PR-4 depois do OR-PR-3 do orçamento e
-> dos PR-2 e PR-4 das provisões na `main`; RD-PR-5 e 6 em seguida; RD-PR-7 depois do 5; RD-PR-8 depois do PR-1 do
-> fechamento na `main`; revisão independente nos PRs 0, 1, 3, 4, 5 e 7. F-RD-1 em (a) e F-RD-2 em (a).
+> executa o BRIEF `BE-INCR-RATEIO-DIMENSOES`: RD-PR-0 depois do OR-PR-0 do orçamento na `main`; RD-PR-1, 2 e 3 em
+> sequência; RD-PR-4 depois do OR-PR-3 do orçamento e dos PR-2 e PR-4 das provisões na `main`; RD-PR-5 e 6 em seguida;
+> RD-PR-7 depois do 5; RD-PR-8 depois do PR-1 do fechamento na `main`; revisão independente nos PRs 0, 1, 3, 4, 5 e 7.
+> F-RD-1 em (a) e F-RD-2 em (a).

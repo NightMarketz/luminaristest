@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Rateio por dimensão: tabela de percentuais com vigência, divisão na partida, rateio do mês calculado em rascunho (ADR-RATEIO-CALCULADO) e aplicabilidade por eixo"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF `BE-INCR-RATEIO-DIMENSOES` escrito (9 PRs, 34 critérios) para R1, R2, R4, R5 e R7. R3 (rateio no título) e R6 (aplicabilidade por eixo) ficam para um segundo BRIEF, ainda não escrito. Sem `executa`, sem código. Forks PENDENTES: F-RD-1 (ratear receita no mês) e F-RD-2 (mês em curso). A base do mês lê `LEDGER_STATUSES` e inclui o próprio rateio; refazer usa `seq` na chave de origem"
+estado_detalhe: "22/12: BRIEF `BE-INCR-RATEIO-DIMENSOES` escrito (9 PRs, 34 critérios) para R1, R2, R4, R5 e R7. R3 (rateio no título) e R6 (aplicabilidade por eixo) ficam para um segundo BRIEF, ainda não escrito. Sem `executa`, sem código. F-RD-1 (só despesa no rateio do mês) e F-RD-2 (só mês terminado) decididos pela sessão, por delegação do dono (22/12/2026: \"Decide os outros por mim\"): (a) nos dois. A divisão de centavos usa `splitByLargestRemainder`, do OR-2 do orçamento. A base do mês lê `LEDGER_STATUSES` e inclui o próprio rateio; refazer usa `seq` na chave de origem"
 depende_de: ["[[D-2026-12-22-GERENCIAL-FORKS]]", "[[CONT-06]]", "[[CONT-07]]", "[[T5]]", "[[ORCAMENTO]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731); forks F-GE-1..3 decididos no mesmo dia (D-2026-12-22-GERENCIAL-FORKS). Cobre o PRE-ADR, esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF: RD-PR-0, 1, 3, 4, 5 e 7 criam rascunho de lançamento,
 ---
 # RATEIO-DIMENSOES — dividir por centro de custo
 
-**Estado:** `planned` — 22/12: BRIEF escrito (9 PRs, 34 critérios) para R1, R2, R4, R5 e R7; R3 e R6 em segundo BRIEF, a escrever. Sem `executa`, sem código. F-RD-1 e F-RD-2 pendentes.  
+**Estado:** `planned` — 22/12: BRIEF escrito (9 PRs, 34 critérios) para R1, R2, R4, R5 e R7; R3 e R6 em segundo BRIEF, a escrever. Sem `executa`, sem código. F-RD-1 e F-RD-2 → (a), por delegação do dono.  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-GERENCIAL-FORKS]], [[CONT-06]], [[CONT-07]], [[T5]], [[ORCAMENTO]]  
 **PRs:** —  
@@ -56,7 +56,7 @@ botão · R5 agenda e check do fechamento · R6 aplicabilidade por eixo · R7 ve
 
 | PR | Entrega | Espera |
 |---|---|---|
-| RD-PR-0 | contrato: DTO, divisão por maior resto, pernas | PRE-ADR e ADR na `main` |
+| RD-PR-0 | contrato: DTO, quantidades em pontos-base, pernas | PRE-ADR e ADR na `main`; OR-PR-0 do [[ORCAMENTO]] (`splitByLargestRemainder`) |
 | RD-PR-1 | regra e versão: dado, serviço, rotas | RD-PR-0 |
 | RD-PR-2 | tela das regras (aba `rateio`) | RD-PR-1 |
 | RD-PR-3 | rateio na partida: prévia e botão "Ratear" | RD-PR-1 e 2 |
@@ -66,9 +66,9 @@ botão · R5 agenda e check do fechamento · R6 aplicabilidade por eixo · R7 ve
 | RD-PR-7 | agenda mensal | RD-PR-5 |
 | RD-PR-8 | item `COST_ALLOCATION_POSTED` do fechamento | RD-PR-5; PR-1 do [[FECHAMENTO-ASSISTIDO]] |
 
-## Forks pendentes (a decidir)
+## Forks decididos pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim")
 
-| Fork | Pergunta | Recomendada |
+| Fork | Pergunta | Decisão |
 |---|---|---|
 | F-RD-1 | o rateio do mês rateia receita e saldo credor? | (a) só despesa, como o ADR escreve |
 | F-RD-2 | o botão aceita mês ainda em curso? | (a) não, só mês terminado |
