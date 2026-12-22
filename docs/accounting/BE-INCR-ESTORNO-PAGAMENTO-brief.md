@@ -137,7 +137,11 @@ Registro à mão entra direto em `OPENING`. Aviso do provedor entra em `PROPOSED
 
 - **Queda entre o 2 e o 4:** o passe novo `reconcilePaymentDisputes` relança toda `OPENING`. O lançamento é único por
   `(sourceType, sourceId)`.
-- **Mês fecha entre o 1 e o 3:** a disputa fica `OPENING`, vai à bandeja do reprocessamento com alerta, e a tela mostra
+- **A retomada procura antes de lançar.** O `postEntry` confere o período (`PostingService.ts:386`) antes de procurar o
+  lançamento já feito (`:398`). Por isso o passe procura pela chave (`findEntryBySource`) antes de
+  lançar e de novo se o período recusar: achou, marca `OPEN`, mesmo com o mês fechado (molde
+  `PayableService.ts:1553-1570`). "Sem lançamento" é sempre "procurei pela chave e não há", nunca "disputa sem `entryId`".
+- **Mês fecha entre o 1 e o 3, sem lançamento:** a disputa fica `OPENING`, vai à bandeja do reprocessamento com alerta, e a tela mostra
   "aguardando lançamento". Ninguém muda a data sozinho: o contador reabre o mês, ou o dono usa "lançar em outra data"
   (`redrive`, só enquanto o lançamento não existe).
 - **Enquanto há reserva**, o alvo não se desfaz por fora: `cancelReceipt` → 409 `RECEIPT_HAS_DISPUTE`; cancelar a
@@ -167,7 +171,8 @@ Registro à mão entra direto em `OPENING`. Aviso do provedor entra em `PROPOSED
 conta da abertura, ou outra de banco que o operador informar), datado em `closedOn` → transação: solta a reserva,
 `CLOSING → WON`. É lançamento novo, não estorno: o extrato mostra uma entrada nova, em outro dia.
 
-**Registrada por engano:** `PROPOSED` ou `OPENING` sem lançamento → `CANCELLED` direto, soltando a reserva. `OPEN` →
+**Registrada por engano:** `PROPOSED`, ou `OPENING` sem lançamento (procurado pela chave, §2.2) → `CANCELLED` direto,
+soltando a reserva. `OPEN`, ou `OPENING` com lançamento →
 `CLOSING` → `reverseEntry` da abertura → solta a reserva → `CANCELLED`.
 
 **Perdeu.** A resolução sai do alvo; o operador só pode trocá-la por `WRITE_OFF`.
@@ -572,6 +577,10 @@ Cada item vira um commit com o id no título.
     uma pessoa reabre o título — *Verificação:* `*.integration.test.ts`
 23. **Dado** uma contestação de cartão aberta há 31 dias e a agenda do cartão ainda fora do código, **quando** o
     passe roda, **então** existe uma pendência `DISPUTE_CARD_ACCOUNT_OPEN` para ela, e só uma —
+    *Verificação:* `*.integration.test.ts`
+24. **Dado** uma disputa com a abertura já lançada, queda antes do `OPEN` (falha injetada) e o mês fechado em seguida,
+    **quando** o passe roda, **então** ela fica `OPEN`, com um lançamento só; **e quando** se pede `redrive` com outra data ou
+    cancelamento antes de o passe rodar, **então** nenhum segundo lançamento nasce, e o cancelamento estorna o que existe —
     *Verificação:* `*.integration.test.ts`
 
 - [ ] **Não funcional:** `GET /api/payment-disputes` responde com p95 ≤ 500 ms no servidor, com 50 mil lançamentos no tenant (alvo "Desempenho, lista" do destino §14) — *Verificação:* `*.integration.test.ts`
