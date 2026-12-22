@@ -31,6 +31,35 @@
       "vs_previous_30_days": "previous 30 days",
       "vs_last_year": "last year",
       "vs_last_month": "last month"
+    },
+    "kpi_info": {
+      "current_value": "Current value",
+      "previous_period": "Previous period:",
+      "period_info": "Period information",
+      "current_period": "Current period",
+      "comparing_with": "Comparing with",
+      "snapshot_absolute": "Snapshot (absolute)",
+      "no_base_period": "(Metric without a base period)",
+      "type": "Type",
+      "snapshot_stock": "Snapshot (stock)",
+      "display": "Display",
+      "about_indicator": "About this indicator",
+      "display_type": {
+        "bar": "Column chart",
+        "line": "Line chart",
+        "area": "Area chart",
+        "donut": "Donut chart",
+        "pie": "Pie chart",
+        "gauge": "Gauge",
+        "card": "Number card",
+        "alert": "Alert"
+      },
+      "analysis_kind": {
+        "evolution": "Evolution over time",
+        "comparison": "Comparison",
+        "composition": "Composition",
+        "snapshot": "Snapshot (stock)"
+      }
     }
   },
   "tabs": {

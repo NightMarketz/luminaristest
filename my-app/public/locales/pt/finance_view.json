@@ -31,6 +31,35 @@
       "vs_previous_30_days": "30d anteriores",
       "vs_last_year": "ano passado",
       "vs_last_month": "mês passado"
+    },
+    "kpi_info": {
+      "current_value": "Valor Atual",
+      "previous_period": "Período anterior:",
+      "period_info": "Informações do Período",
+      "current_period": "Período Atual",
+      "comparing_with": "Comparando com",
+      "snapshot_absolute": "Snapshot (Absoluto)",
+      "no_base_period": "(Métrica sem período base)",
+      "type": "Tipo",
+      "snapshot_stock": "Snapshot (Estoque)",
+      "display": "Exibição",
+      "about_indicator": "Sobre este Indicador",
+      "display_type": {
+        "bar": "Gráfico de Colunas",
+        "line": "Gráfico de Linhas",
+        "area": "Gráfico de Área",
+        "donut": "Gráfico Donut",
+        "pie": "Gráfico de Pizza",
+        "gauge": "Velocímetro",
+        "card": "Card Numérico",
+        "alert": "Alerta"
+      },
+      "analysis_kind": {
+        "evolution": "Evolução Temporal",
+        "comparison": "Comparação",
+        "composition": "Composição",
+        "snapshot": "Snapshot (Estoque)"
+      }
     }
   },
   "tabs": {
