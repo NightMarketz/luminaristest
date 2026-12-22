@@ -43,7 +43,7 @@ monta com peças, o contrato do cliente, o ciclo que fatura sozinho e a cobranç
 |---|---|---|
 | F-RR-1 (a) | cada ciclo vira uma venda, e a venda vira título | lançamento `contract.cycle.billed`; emenda A ao BRIEF da venda parcelada (PRE-ADR §8.2) |
 | F-RR-2 (b) | venda, título e cobrança sozinhos; a nota espera uma pessoa | emenda B ao F-PP-10 (PRE-ADR §8.2) |
-| F-RR-3 | "Completamente custom". **Leitura da sessão, adotada por delegação (22/12):** plano = preço + ciclo + peças (`VISITS`, `UNLIMITED`, `CREDIT`, `DISCOUNT`, `FEE`) | o BRIEF abre com a leitura, para o dono confirmar antes do `executa` |
+| F-RR-3 | "Completamente custom". **Leitura da sessão, adotada por delegação (22/12):** plano = preço + ciclo + peças (`VISITS`, `UNLIMITED`, `CREDIT`, `DISCOUNT`, `FEE`) | o BRIEF abre com a leitura; o dono pode mudar no `executa` |
 | F-RR-4 (a) | cancelar vale até o fim do ciclo pago; sem multa, sem devolução automática | troca de plano no ciclo seguinte é leitura da sessão |
 | F-RR-5 (a) | preço de contrato em curso só sobe no aniversário de 12 meses, com aviso e valor digitado | recusa antes de 12 meses; no cartão, o valor muda no provedor primeiro |
 | F-RR-6 (b) | cartão recorrente na primeira entrega | assinatura do Mercado Pago (`/preapproval`); o plano só é liberado com o cartão pronto |
@@ -76,7 +76,7 @@ título (resposta 20 do dono); ciclo de até um mês.
 ## Pendências antes do código
 
 - **Roteiro da conta de teste do Mercado Pago** (gate humano), seis perguntas no BRIEF 2, §3.2. Trava só o cartão.
-- Três leituras da sessão para a frase de `executa` do BRIEF 1, §15.
+- Três leituras da sessão, adotadas por delegação do dono em 22/12 (BRIEF 1, §15).
 - Lacunas abertas por este planejamento: `L-20261222-185849-0d1e`, `L-20261222-185850-2550`,
   `L-20261222-185851-3894`, `L-20261222-185852-a788`.
 

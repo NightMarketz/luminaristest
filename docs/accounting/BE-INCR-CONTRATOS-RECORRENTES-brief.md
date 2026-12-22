@@ -2,8 +2,8 @@
 
 > **Verdade:** este BRIEF cobre o plano, o contrato, o ciclo, a cobrança por boleto e Pix, o uso das peças, a nota e as
 > telas. O cartão recorrente está no BRIEF 2, [`BE-INCR-CONTRATOS-CARTAO-brief.md`](BE-INCR-CONTRATOS-CARTAO-brief.md).
-> **Nenhum fork pendente:** o F-CR-1 (dia 29 a 31) foi respondido pelo Odoo (§9). Há **três leituras da sessão** para o
-> dono confirmar na frase de `executa` (§15).
+> **Nenhum fork pendente:** o F-CR-1 (dia 29 a 31) foi respondido pelo Odoo (§9). As **três leituras da
+> sessão** foram adotadas por delegação do dono (22/12/2026: "Decide os outros por mim") e estão no §15.
 > **Risco:** nada foi executado; as contas do §4 são no papel. O desenho se apoia em três BRIEFs que ainda não são
 > código (venda parcelada, pacote por sessões e devolução de pacote) e pede a eles quatro coisas que eles não entregam
 > (§13). A regra de receita por peça é **assumida** até o contador responder (§10).
@@ -77,7 +77,7 @@ público; leitura que faltar entra como função pública no PR que a usa.
 ### 2.1 Plano e peças (DynamicTable)
 
 Módulos novos `subscriptionPlans` e `subscriptionPlanBenefits` (filha por `relation`, molde de `saleItems`). Campos no
-§5. O plugin do plano valida só a própria linha. **Leitura da sessão, a confirmar (F-RR-3):** "Completamente custom" =
+§5. O plugin do plano valida só a própria linha. **Leitura da sessão, adotada por delegação do dono (F-RR-3):** "Completamente custom" =
 o salão combina as cinco peças; não cria tipo de peça.
 
 ### 2.2 Contrato
@@ -765,7 +765,7 @@ o texto do PRE-ADR §8.2, com o item `Plan`:
 
 ## 15. Frase de `executa`
 
-> "executa o BE-INCR-CONTRATOS-RECORRENTES, com a chave desligada até o cartão ficar pronto. Confirmo: (1) 'completamente
+> "executa o BE-INCR-CONTRATOS-RECORRENTES, com a chave desligada até o cartão ficar pronto. Leituras adotadas por delegação em 22/12, que eu posso mudar aqui: (1) 'completamente
 > custom' é o salão combinar as cinco peças, sem criar tipo de peça; (2) trocar de plano vale no ciclo seguinte e não
 > conta como reajuste; (3) aviso de reajuste com 30 dias, e baixar o preço não tem prazo."
 
