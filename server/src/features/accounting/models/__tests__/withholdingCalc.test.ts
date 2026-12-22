@@ -79,8 +79,18 @@ describe('calcularRetencoes (item 10)', () => {
     expect(calcularRetencoes(base({ perfil: null, beneficiario: { regime: 'PF', temDeclaracaoOptante: false, taxIdKind: 'CPF' } })).avisos).toEqual([]);
   });
 
-  it('INSS 11% sobre o bruto (código DRAFT ⇒ null + aviso) e ISS pela alíquota do perfil', () => {
-    const r = calcularRetencoes(base({ perfil: { ...PERFIL, irrf: false, inss: true, issRetido: true, issAliquotaBp: 200 } }));
+  const inssEIss = { ...PERFIL, irrf: false, inss: true, issRetido: true, issAliquotaBp: 200 };
+
+  it('INSS 11% sobre o bruto com o código 116201 (P-RET-6) e ISS pela alíquota do perfil', () => {
+    const r = calcularRetencoes(base({ perfil: inssEIss }));
+    expect(resumo(r)).toEqual([['INSS', 11_000n, null, '116201'], ['ISS', 2_000n, null, null]]);
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('linha do código em DRAFT ⇒ código null + aviso, sem mudar o valor retido', () => {
+    const publicada = tabela.find((l) => l.id === 'retcod-inss-116201')!;
+    const comRascunho = [...tabela.filter((l) => l !== publicada), { ...publicada, status: 'DRAFT' }];
+    const r = calcularRetencoes(base({ perfil: inssEIss, tabela: comRascunho }));
     expect(resumo(r)).toEqual([['INSS', 11_000n, null, null], ['ISS', 2_000n, null, null]]);
     expect(r.avisos).toEqual(['CODIGO_RECEITA_DRAFT']);
   });
