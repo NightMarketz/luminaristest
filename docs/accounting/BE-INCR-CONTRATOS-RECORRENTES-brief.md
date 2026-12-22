@@ -23,7 +23,8 @@ Graus: **V** = li o arquivo nesta sessão (`bc6b61ca0`) · **I** = inferido · *
 - **O que você precisa saber:**
   1. As visitas e o crédito do mês entram no saldo do cliente **quando o ciclo é faturado**, não quando ele paga. Quem
      atrasa não ganha o ciclo seguinte, mas pode usar o que já recebeu.
-  2. O crédito em reais do plano paga qualquer venda. Restringir a "só produtos" ficou para depois (caixa).
+  2. O crédito em reais do plano paga só serviço, como todo saldo de pacote (sua resposta de 22/12). Para dar vantagem
+     em produto, use a peça de desconto. Limitar o crédito a alguns serviços ficou para depois (caixa).
   3. A comissão da visita continua sendo o valor digitado na venda. A base escolhida no plano fica gravada para o
      cálculo automático, que é de outro BRIEF.
   4. Contrato feito fora do balcão (link por e-mail) pode ser desfeito pelo cliente em 7 dias, com devolução (CDC,
@@ -157,7 +158,8 @@ das do pacote**. Ele só credita; o resto é do pacote por sessões e da devolu�
 - O ciclo credita por `creditFromOrigin`, com `packageId = plan:<contractId>:<benefitKey>:<periodStart>`.
   Um saldo por ciclo e peça dá a cada ciclo a sua validade (N12).
 - `VISITS`: crédito com `sessionsTotal` = quantidade e `serviceIds` do retrato. `CREDIT`: crédito em reais, sem lote.
-- O uso é a venda de consumo paga com `Package Balance`, como no pacote. O teste gêmeo PS-2.9 vale para o saldo de
+- O uso é a venda de consumo paga com `Package Balance`, como no pacote, e só de serviço (`PACKAGE_BALANCE_SERVICE_ONLY`,
+  VM-1.1 da `VENDA-MISTA`; dono, 22/12: "Só serviço"). O teste gêmeo PS-2.9 vale para o saldo de
   plano sem mudança.
 - **Validade:** a regra é a do pacote (uma data por saldo; vencido vira `3.4`). O contrato só informa o prazo no
   crédito: até `periodEnd`, ou até o fim do N-ésimo ciclo seguinte quando o plano diz "acumula por N ciclos".
@@ -706,7 +708,7 @@ Lei lida: CDC, art. 49 e parágrafo único ([acervo](https://github.com/ctresb/l
 13. A comissão do atendimento ilimitado é valor digitado, com o padrão da peça.
 
 **Achados fora de escopo (na caixa):** `L-20261222-185849-0d1e` (desconto do plano sem conferência no servidor) ·
-`L-20261222-185850-2550` (crédito do plano sem "onde vale") · `L-20261222-185851-3894` (título pago no provedor aceita
+`L-20261222-185850-2550` (crédito do plano sem "em quais serviços vale") · `L-20261222-185851-3894` (título pago no provedor aceita
 outra cobrança hoje; o CR-3.2 fecha) · `L-20261222-185852-a788` (Decreto 7.962 só no texto original, no acervo).
 
 ## 13. Dependências de merge, e o que este BRIEF pede aos vizinhos
