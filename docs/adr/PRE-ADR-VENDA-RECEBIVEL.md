@@ -134,6 +134,12 @@ regra "um subrazão por conta de controle". O risco de dupla contagem que o ADR-
 **Status: RATIFICADO (dono, 22/12/2026) → (a)**, com o ajuste da §10. A emenda datada está no
 [ADR-INCR-AR](ADR-INCR-AR-accounts-receivable.md), seção "Emenda de 2026-12-22".
 
+> **Mecanismo trocado em 22/12/2026 (F-VP-1, dono: "Cada parcela transfere").** A opção (a) acima diz que o
+> `sale.finalized` troca o débito para `1.1.2.03` e que o custo "toca `SaleFinalizedMapper` e a ponte". Em produção a
+> conta desse lançamento vem do binding por unidade, não do mapper. Vale agora: o `sale.finalized` não muda, e cada
+> `Receivable` de origem venda abre com D `1.1.2.03` / C `1.1.2.01`. O resto do F-VR-0 (a) segue. Texto: ADR-INCR-AR,
+> "Emenda 2 de 2026-12-22"; desenho: `docs/accounting/BE-INCR-VENDA-PARCELADA-brief.md` §2.
+
 ---
 
 ## 3. Lacuna 1 — Venda parcelada (`VENDA-PARCELADA`)
@@ -183,7 +189,7 @@ parcela.
 
 | Fato | Débito | Crédito | sourceType / sourceId |
 |---|---|---|---|
-| Finalização (condição a prazo) | `1.1.2.03 Clientes a Receber` 300,00 | `3.1 Receita de Serviços` 300,00 (ou 3.1/3.3 pelo rateio atual) | `sale.finalized` / saleId *(débito muda de 1.1.2.01 para 1.1.2.03)* |
+| Finalização (condição a prazo) | `1.1.2.03 Clientes a Receber` 300,00 | `3.1 Receita de Serviços` 300,00 (ou 3.1/3.3 pelo rateio atual) | `sale.finalized` / saleId *(débito muda de 1.1.2.01 para 1.1.2.03)* — **trocado pelo F-VP-1:** o débito fica em `1.1.2.01` e cada título lança D `1.1.2.03` / C `1.1.2.01` (`ar.receivable`) |
 | Entrada | `1.1.1.01 Banco` 100,00 | `1.1.2.03` 100,00 | `ar.receipt` / receiptId *(já existe)* |
 | Parcela 2 e 3 | `<conta do meio>` 100,00 | `1.1.2.03` 100,00 | `ar.receipt` / receiptId |
 | Venda à vista | sem mudança: `D 1.1.2.01 / C 3.1` e `D <meio> / C 1.1.2.01` | | `sale.finalized`, `sale.settled` |
@@ -675,7 +681,7 @@ com a resposta do F-VR-9.
 
 | ID | Pergunta | Caminhos | Recomendação e por quê | Decisão e ajuste (22/12/2026) |
 |---|---|---|---|---|
-| **F-VR-0** | A venda a prazo vira título no AR formal? (reabre ADR-INCR-AR §"Fronteira com os recebíveis do salão") | (a) parcela = `Receivable` em `1.1.2.03`, reconhecimento só pelo `sale.finalized` · (b) parcelas em DT sobre `1.1.2.01` · (c) `Receivable` espelho em `1.1.2.01` | **(a)**: único caminho que dá cobrança MP, régua e compensação à venda sem dupla contagem e sem dois subrazões na mesma conta (§2). Exige **emenda datada ao ADR-INCR-AR**. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o BRIEF de `VENDA-PARCELADA` cobre também (i) a devolução de venda a prazo, porque `SaleReturnedMapper.ts:24` credita `1.1.2.01` fixo e a venda paga já pode ser devolvida (N2); (ii) `sale.settled` (ponte, reconcile e `RegisterPaymentService`) não roda em venda a prazo; (iii) o recebimento do caixa de 2026 nasce do `sale.settled` (N3); (iv) `Receivable.revenueAccountId` é obrigatório mesmo com rateio `3.1`/`3.3` (N5). Emenda gravada no ADR-INCR-AR. Grau: verificado. |
+| **F-VR-0** | A venda a prazo vira título no AR formal? (reabre ADR-INCR-AR §"Fronteira com os recebíveis do salão") | (a) parcela = `Receivable` em `1.1.2.03`, reconhecimento só pelo `sale.finalized` · (b) parcelas em DT sobre `1.1.2.01` · (c) `Receivable` espelho em `1.1.2.01` | **(a)**: único caminho que dá cobrança MP, régua e compensação à venda sem dupla contagem e sem dois subrazões na mesma conta (§2). Exige **emenda datada ao ADR-INCR-AR**. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o BRIEF de `VENDA-PARCELADA` cobre também (i) a devolução de venda a prazo, porque `SaleReturnedMapper.ts:24` credita `1.1.2.01` fixo e a venda paga já pode ser devolvida (N2); (ii) `sale.settled` (ponte, reconcile e `RegisterPaymentService`) não roda em venda a prazo; (iii) o recebimento do caixa de 2026 nasce do `sale.settled` (N3); (iv) `Receivable.revenueAccountId` é obrigatório mesmo com rateio `3.1`/`3.3` (N5). Emenda gravada no ADR-INCR-AR. Grau: verificado. **Mecanismo trocado no mesmo dia pelo F-VP-1** (dono: "Cada parcela transfere"): o `sale.finalized` não muda e cada título transfere o seu valor; ver a nota da §2 e a "Emenda 2 de 2026-12-22". |
 | **F-VR-1** | Quem desenha a condição de pagamento? (mesma pergunta da **Q6** para contratos) | (a) catálogo em DynamicTable + cálculo puro no mundo Prisma · (b) `PaymentTerm` Prisma | **(a)**: o usuário desenha ("entrada + 2×"), a lei não. Pelo ADR-BOUNDARY §2.1, é DT. O que tem invariante (os títulos) já é Prisma. Se a Q6 for respondida (b), esta acompanha. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. A Q6 foi respondida (a) em 22/12. Não há `PaymentTerm` no código, só `paymentTermDays`. Grau: verificado. |
 | **F-VR-2** | Onde fica o resíduo de centavos das parcelas? | (a) na última (Odoo L228-L232) · (b) na primeira | **(a)**: parcelas iguais na frente e igual à referência. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Não há parcela no backend; o arredondamento por linha de venda (#1673) não define rateio de parcela. Grau: verificado. |
 | **F-VR-3** | Venda parcelada com juros na v1? | (a) só sem juros; com juros vira gatilho · (b) com juros, receita financeira a apropriar | **(a)**: com juros exige informar CET e taxa efetiva anual antes da venda [D01] arts. 52 e 54-B, mais AVP. No salão o parcelado é quase sempre sem juros (**A**). | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Grau: inferido — a lei não foi relida em 22/12; vale o dossiê [D01]. |
