@@ -56,7 +56,7 @@ no PRE-ADR · **A** = assumido. `ACC/` = `server/src/features/accounting/` · `s
 | M12 | Há pré-checagem pública do período: `assertPeriodOpenFor(scope, date)`. O gate que vale fica dentro da transação do `postEntry` | V | `ACC/services/PostingService.ts:131-147` |
 | M13 | Baixa de título pode gerar CSRF (retenção no pagamento) na mesma transação do pagamento | V | `ACC/services/PayableService.ts:781-802, 820-835` |
 | M14 | `Counterparty` tem `type` (`SUPPLIER` ou `CUSTOMER`) e `taxId` opcional, só dígitos, fora da chave única | V | `schema:1542, 1546` |
-| M15 | Conta de configuração por unidade já existe (`providerFeeExpenseAccountId` e outras) em `AccountingScopeSettings`, com DTO e serviço | V | `schema:2607-2633`; `ACC/dtos/AccountingScopeSettingsDto.ts` |
+| M15 | Conta de configuração por unidade já existe (`providerFeeExpenseAccountId` e outras) em `AccountingScopeSettings`, com DTO e serviço. É parâmetro governado: com contador ativo, gravar ali responde 409 e vira proposta dele | V | `schema:2607-2633`; `ACC/services/AccountingScopeSettingsService.ts:78-90, 118-134` |
 | M16 | `SETTLEMENT_KINDS` = `PAYMENT`, `DISCOUNT`, `SPLIT_IBS_CBS`, `WITHHOLDING` | V | `ACC/models/BankSettlement.model.ts:71` |
 | M17 | Uma linha aberta por chave se garante por coluna-slot anulável com `@@unique` | V | `schema:3210, 3222-3223` |
 | M19 | O cálculo de retenção já existe e decide sozinho: `planejar` lê o perfil vigente do fornecedor (`WithholdingProfile`: natureza, `irrf`, `csrf`, `inss`, `issRetido`), o regime de quem paga (Simples não retém CSRF) e o do beneficiário, e devolve as linhas com valor. Sem perfil, na baixa, devolve vazio. `gravar` exige um título a pagar: grava `payableId` e a baixa `WITHHOLDING` nele | V | `ACC/services/WithholdingService.ts:114-178, 224-234, 259-316`; `schema:2044-2064` |
@@ -189,8 +189,8 @@ e `openingDiffEntryId` nulo; a retomada (`cash.session`) lança pela chave `<ses
 repete 3 e 4 com os números gravados. Venda em dinheiro lançada depois do passo 2 não entra na diferença desta sessão:
 aparece na abertura da próxima. Diferença zero: passos 2 e 4 numa transação só, sem lançamento.
 
-**Limite de diferença** (Odoo, PRE-ADR §6.1): `cashDifferenceLimitCents` por unidade, nulo de fábrica. Acima dele só fecha
-quem passa em `canOverrideCashDifference` (hoje, o dono). Enquanto as rotas forem só do dono (M9), o limite não barra
+**Limite de diferença** (Odoo, PRE-ADR §6.1): `differenceLimitCents` na `BankAccount` do tipo `CASH`, nulo de fábrica. É
+controle do dono, por isso não fica na configuração governada (M15). Acima dele só fecha quem passa em `canOverrideCashDifference` (hoje, o dono). Enquanto as rotas forem só do dono (M9), o limite não barra
 ninguém; passa a barrar no PR-9.
 
 **Aviso de razão atrasado.** A prévia do fechamento devolve quantas pendências abertas de `sale.settled` e
@@ -264,9 +264,9 @@ reconhecimento (IRRF) e na baixa (CSRF), para não reter duas vezes; (3) a EFD-R
 contenção declarada até lá.
 
 **Contas `1.1.2.05` e `4.9`.** Não entram no plano padrão (evita o choque do E25 do PRE-ADR e a exigência de código
-referencial). Cada uma é um campo de `AccountingScopeSettings`. Na primeira vez que faz falta: se o campo está vazio e
-o código está livre, cria a conta por `createAccount` e grava o campo; se o código existe com a mesma natureza e o mesmo
-nome normalizado, adota; se existe diferente, 400 `…_account_not_configured` e o dono escolhe na tela de configuração.
+referencial). Cada uma é um campo de `AccountingScopeSettings`; campo preenchido manda. Com o campo vazio: se
+o código está livre, cria a conta por `createAccount`; se o código existe com a mesma natureza e o mesmo nome
+normalizado, usa essa. **Nunca grava o campo**: com contador ativo, gravar daria 409 (M15). Se existe diferente, 400 `…_account_not_configured` e o dono escolhe na tela de configuração.
 `createAccount` exige `canManage` (M6): funcionário nunca cria; recebe o 400.
 
 ### 2.6 Compensação a pagar × a receber
@@ -328,7 +328,7 @@ Cada item vira um commit com o id no título.
   `treasury_transfers`, `cash_sessions`, `supplier_advances`, `counterparty_links`, `nettings`; colunas anuláveis
   `bankAccountId` em `BankStatement`, `PaymentAccount`, `PayablePayment` e `ReceivableReceipt`; `supplierAdvanceId` e
   `nettingId` em `PayablePayment`; `nettingId` em `ReceivableReceipt`; `supplierAdvanceAccountId`,
-  `cashDifferenceAccountId` e `cashDifferenceLimitCents` em `AccountingScopeSettings`; `originKey` anulável em
+  `cashDifferenceAccountId` em `AccountingScopeSettings`; `originKey` anulável em
   `PayablePayment`, com `@@unique([userId, unitId, originKey])` (espelha a `ReceivableReceipt.originKey` da venda
   parcelada). Nenhuma coluna obrigatória em
   tabela existente. Rodar duas vezes dá o mesmo banco.
@@ -394,7 +394,7 @@ Cada item vira um commit com o id no título.
 
 **PR-5 — caixa (servidor)**
 
-- **TS-5.1** Resolver ou criar a conta de diferença (§2.5, última parte) e os três campos novos no DTO e no serviço de
+- **TS-5.1** Resolver ou criar a conta de diferença (§2.5, última parte) e os dois campos novos no DTO e no serviço de
   `AccountingScopeSettings`. Teste que prende `4.9` na seção `expenses` da DRE (M7).
 - **TS-5.2** `CashSessionService.open` (§2.4).
 - **TS-5.3** Prévia do fechamento: esperado, pendências de venda, limite.
@@ -457,8 +457,9 @@ const clientKey = z.string().min(8).max(64);             // gerada pela tela; ú
 CreateBankAccountDto = z.object({ unitId, kind: z.enum(['BANK', 'CASH', 'PROVIDER']), label: z.string().trim().min(1).max(80),
   bankCode: z.string().max(10).optional(), branch: z.string().max(20).optional(), number: z.string().max(30).optional(),
   adoptGlAccountId: z.string().optional() }).strict();   // sem adoptGlAccountId: cria a folha
-UpdateBankAccountDto = z.object({ unitId, label, bankCode, branch, number, reviewNote: z.null().optional() }).strict(); // campos opcionais
-BankAccountView = { id, kind, label, bankCode, branch, number, glAccountId, glAccountCode, status, reviewNote, balanceCents: string };
+UpdateBankAccountDto = z.object({ unitId, label, bankCode, branch, number, reviewNote: z.null().optional(),
+  differenceLimitCents: z.number().int().min(0).max(MAX_CENTS).nullable() }).strict(); // campos opcionais; o limite só em CASH, senão 400
+BankAccountView = { id, kind, label, bankCode, branch, number, glAccountId, glAccountCode, status, reviewNote, differenceLimitCents: number | null, balanceCents: string };
 UnlinkedSource = { source: 'BANK_STATEMENT' | 'PAYMENT_ACCOUNT', glAccountId, glAccountCode, count: number,
   reviewNote: 'LEAF_OUTSIDE_CASH' | 'LEAF_NOT_ASSET' | 'LEAF_NOT_POSTABLE' };   // calculado na leitura
 
@@ -491,7 +492,7 @@ Tabelas novas, todas com `userId`, `unitId`, `createdById`, `createdAt`, `update
 
 ```prisma
 BankAccount      { kind; label; bankCode?; branch?; number?; glAccountId /* Restrict, imutável */; status /* ACTIVE|ARCHIVED */;
-                   reviewNote?; @@unique([userId, unitId, glAccountId]) }
+                   reviewNote?; differenceLimitCents BigInt?; @@unique([userId, unitId, glAccountId]) }
 TreasuryTransfer { kind; fromAccountId; toAccountId; amountCents BigInt; date; memo?; cashSessionId?; clientKey;
                    status /* PENDING|POSTED|CANCELLING|CANCELLED */; entryId?; cancelReversalDate?; cancelReason?; failureCode?;
                    @@unique([userId, unitId, clientKey]) }
@@ -585,7 +586,8 @@ Transferência e caixa:
 18. **Dado** uma sessão `CLOSING` sem lançamento de diferença (falha injetada), **quando** a retomada roda duas vezes,
     **então** há um lançamento de diferença e a sessão está `CLOSED` — *Verificação:* `*.integration.test.ts`
 19. **Dado** `4.9` criada pelo usuário com outro nome, **quando** um fechamento com diferença é pedido, **então** 400
-    `cash_difference_account_not_configured` e a sessão segue `OPEN` — *Verificação:* `*.integration.test.ts`
+    `cash_difference_account_not_configured` e a sessão segue `OPEN`; **dado** contador ativo e `4.9` livre, a conta nasce, a
+    diferença é lançada e o dono grava o limite com 200 — *Verificação:* `*.integration.test.ts`
 20. **Dado** sangria sem sessão aberta do caixa, **quando** é pedida, **então** 400 `cash_session_required` —
     *Verificação:* `*.integration.test.ts`
 
@@ -743,7 +745,7 @@ adiantamento foi respondida pela lei (§2.5); a da compensação está na §9, c
 7. Sangria pode ir a qualquer conta `BANK` ou `CASH` da unidade (cofre).
 8. Devolução de adiantamento só do saldo inteiro; aplicação nunca automática.
 9. Rotas só do dono até o `UT-3`; as duas capacidades entram no catálogo só no PR-9.
-10. Configuração nova (contas e limite) reusa a rota e o DTO de `AccountingScopeSettings`, sem rota própria.
+10. As duas contas reusam a rota e o DTO de `AccountingScopeSettings`; o limite vai na edição da conta do caixa.
 11. O aviso do fechamento conta pendências de venda da unidade, sem separar o meio.
 12. Compensação limitada a 50 títulos por lado, um lançamento só.
 13. Adiantamento por serviço com retenção: recusa decidida pelo cálculo que já existe (`planejar`), não pelas marcas do perfil; vale para qualquer tributo com valor, INSS e ISS por cautela. `purpose` é obrigatório, sem padrão.
