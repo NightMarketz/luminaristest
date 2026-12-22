@@ -134,7 +134,10 @@ ciclo e peça dá validade própria a cada ciclo; a mesma chave junta as validad
 - **Queda entre b e c:** a venda fica `Finalized` sem `Paid`, com o débito e os usos `PENDING`. O passe novo
   `reconcilePendingSessionUses` refaz o passo c e o d para uso `PENDING` com mais de 15 minutos. Enquanto isso, cancelar
   essa venda responde 409 `PACKAGE_SESSION_SETTLEMENT_PENDING`.
-- **Queda no d:** é o caso de hoje. O reprocessamento lança a liquidação; o passe marca `SETTLED`.
+- **Queda no d:** é o caso de hoje. O reprocessamento lança a liquidação; o passe marca `SETTLED`. Se ela já foi lançada e o
+  mês fechou, o `postEntry` confere o período (`PostingService.ts:386`) antes de procurar o
+  lançamento já feito (`:398`): o passe acha a liquidação
+  pela chave (`findEntryBySource`) e marca `SETTLED`. Senão a venda ficaria presa no 409.
 - **Valor mudou entre a cotação e o pagamento:** só acontece quando a divisão não é exata e outra baixa do mesmo pacote
   passou no meio (a venda foi cotada a 33,33 e agora é a última, 33,34). O passo b responde 409
   `PACKAGE_SESSION_PRICE_CHANGED` com o valor certo. A venda finalizada não muda de preço (M8): o operador cancela e
@@ -483,6 +486,9 @@ Pacote de exemplo: "3 escovas", R$ 100,00, cobre o serviço Escova. Cliente com 
     sequência do PS-2.9 com os mesmos valores, **então** saem iguais: contas, débitos, créditos e centavos de cada
     lançamento, data de validade, valor devolvido, acertos de IBS e CBS e valor da nota de cada uso; a única diferença é
     a contagem de sessões — *Verificação:* `*.integration.test.ts` (PR-2)
+26. **Dado** um uso `PENDING` cuja liquidação já foi lançada (falha injetada antes do `SETTLED`) e o mês fechado em seguida,
+    **quando** o passe roda, **então** o uso fica `SETTLED`, com uma liquidação só, e cancelar a venda não responde
+    `PACKAGE_SESSION_SETTLEMENT_PENDING` — *Verificação:* `*.integration.test.ts`
 
 - [ ] Catálogo sem nenhum pacote: a lista mostra o estado vazio com o botão de criar — *Verificação:* `vitest`
 - [ ] Saldos: carregando; erro com "tentar de novo"; sem permissão sem dado — *Verificação:* `vitest`
