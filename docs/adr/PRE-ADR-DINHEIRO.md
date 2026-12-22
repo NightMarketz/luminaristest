@@ -269,6 +269,10 @@ Exemplo: adianta R$ 400,00 por Pix; a nota chega de R$ 1.000,00; paga o resto.
 - Aplicar exige o **mesmo fornecedor** e relê os dois saldos dentro da transação. O sistema sugere o adiantamento
   aberto quando o usuário vai pagar um título do mesmo fornecedor; não aplica sozinho.
 - Adiantamento de **cliente** não entra aqui: é o crédito do cliente e o sinal, do `PAGAMENTO-MISTO` (F-VR-19 (a)).
+- **Adiantamento por serviço que sofre retenção:** a retenção nasce no próprio adiantamento, não quando a nota chega
+  (IN SRF 459/2004, art. 1º § 7º II: "inclusive os pagamentos antecipados"; RIR/2018, arts. 714, 716 e 718: "pagas ou
+  creditadas"). A v1 recusa esse adiantamento e manda pagar pelo título; reter no adiantamento é a lacuna
+  `L-20261222-165252-1bfd`. Dossiê e desenho vêm no BRIEF do `TESOURARIA`.
 
 ### 3.6 Compensação a pagar × a receber (F-VR-15 (a), ratificado)
 
