@@ -4,20 +4,20 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Pacote por sessões: saldo contado em visitas de um serviço ou grupo, com valor por sessão, consumo por venda e vencimento"
 estado: "planned"
-estado_detalhe: "22/12: nó aberto para planejamento na onda 2. Sem PRE-ADR, sem BRIEF, sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (BE-INCR-PACOTE-SESSOES), 5 PRs, sem fork pendente. Sem `executa`, sem código. Os itens PS-2.3 a 2.6 esperam o código da devolução de pacote (E1)"
 depende_de: ["[[VENDA-PARCELADA]]", "[[PACOTE-VALIDADE]]"]
 autorizacao: "dono, chat, 2026-12-22, 6º questionário, à pergunta sobre o pacote por sessões (lacuna L-20261222-145541-6cf6): \"Sim, na onda 2 (Recomendado)\" (texto da opção: \"Planejo depois da devolução e da venda parcelada, porque usa as duas. A sessão vale o preço do pacote dividido pelo número de sessões. O pacote em reais continua existindo.\"). Registro em D-2026-12-22-RESPOSTAS-DOS-BRIEFS (#1748, em PR). Cobre só planejamento: PRE-ADR ou BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
-write_set: ["server/src/features/packages/**", "server/src/features/dynamicTables/domain/presets/modules/finance/PackageCatalogModule.ts", "server/src/features/sales/services/RegisterPaymentService.ts", "server/src/features/sales/dtos/RegisterPaymentDto.ts", "server/src/features/accounting/services/bridges/SalePackageSoldBridge.ts", "server/src/features/accounting/domain/mappers/SaleSettledMapper.ts", "my-app/features/dashboard/category-views/finance/components/sales/**"]
-registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/features/dynamicTables/domain/presets/fields/select/SelectPresets.ts", "server/src/jobs/accountingSyncReconcile.job.ts"]
-perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "sem BRIEF. Depois dele, previsão opus-medio: saldo e passivo de cliente, lançamento e imposto do pacote; revisor obrigatório (dinheiro). `write_set` e `registros` são previsão; o BRIEF confirma"
+write_set: ["server/prisma/migrations/**", "server/src/features/packages/**", "server/src/features/dynamicTables/domain/presets/modules/finance/PackageCatalogModule.ts", "server/src/features/dynamicTables/domain/presets/modules/finance/SalesItemsMixed.ts", "server/src/features/dynamicTables/domain/presets/modules/finance/SalesItemsServicesOnly.ts", "server/src/features/dynamicTables/rules/plugins/PackageCatalogPlugin.ts", "server/src/features/sales/services/RegisterPaymentService.ts", "server/src/features/sales/services/SalesCancellationService.ts", "server/src/features/accounting/services/bridges/SalePackageSoldBridge.ts", "server/src/features/accounting/services/bridges/saleItems.ts", "server/src/features/accounting/models/ibsCbsAntecipacao.ts", "server/src/controllers/packageBalanceController.ts", "server/src/routes/packageBalances.ts", "server/src/routes/docs/**", "my-app/features/dashboard/category-views/finance/components/packages/**", "my-app/features/dashboard/category-views/finance/components/sales/**", "my-app/lib/services/packageBalances.service.ts", "my-app/lib/services/sales.service.ts", "my-app/public/locales/**/finance_view.json"]
+registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/features/dynamicTables/rules/RuleRegistry.ts", "server/src/jobs/accountingSyncReconcile.job.ts", "server/src/lib/errors.ts"]
+perfil_previsto: "opus-medio"
+perfil_evidencia: "BRIEF BE-INCR-PACOTE-SESSOES: saldo e passivo de cliente, migração aditiva e mudança na ordem do pagamento com pacote; revisor obrigatório nos PR-0, PR-1 e PR-2 (dinheiro). PR-3 e PR-4 são tela (sonnet)"
 ---
 # PACOTE-SESSOES — vender "10 escovas" e contar as visitas
 
-**Estado:** `planned` — 22/12: nó aberto para planejamento na onda 2. Sem PRE-ADR, sem BRIEF, sem `executa`  
+**Estado:** `planned` — 22/12: BRIEF escrito, 5 PRs, sem fork pendente. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026, 6º questionário (campo `autorizacao`). Cobre só planejamento. **Não há `executa`.**  
 **Depende de:** [[VENDA-PARCELADA]], [[PACOTE-VALIDADE]]; e a devolução de pacote (`BE-INCR-E1-DEVOLUCAO-PACOTE`, #1737, em PR)  
 **Desbloqueia:** [[CONTRATOS-RECORRENTES]] (a peça de visitas contadas do plano)  
@@ -28,7 +28,7 @@ perfil_evidencia: "sem BRIEF. Depois dele, previsão opus-medio: saldo e passivo
 
 - `D-2026-12-22-RESPOSTAS-DOS-BRIEFS` (#1748, em PR) — a resposta do dono no 6º questionário
 - [`PRE-ADR-RECEITA-RECORRENTE`](../../adr/PRE-ADR-RECEITA-RECORRENTE.md) — §3.3: o que o contrato recorrente precisa deste nó
-- PRE-ADR ou BRIEF próprio: ainda não existe
+- [`BE-INCR-PACOTE-SESSOES-brief.md`](../../accounting/BE-INCR-PACOTE-SESSOES-brief.md) — o BRIEF: desenho, simulação de R$ 100,00 em 3 sessões, 5 PRs
 
 ## O que é
 
@@ -51,10 +51,15 @@ sessões, e o pacote em reais continua existindo.
 
 Os itens 1 a 5 são o mínimo para o [[CONTRATOS-RECORRENTES]] ter a peça de visitas.
 
-## O que o planejamento tem de decidir
+## O que o BRIEF decidiu
 
-A conta do passivo das sessões (a do pacote, `2.1.1.01`, ou outra), a base da comissão na sessão e o que acontece com
-sessão vencida quando o cliente pede o dinheiro de volta (o dono respondeu "O operador decide" para o pacote em reais).
+- O pacote por sessões é o saldo em reais de hoje com um lote de sessões por compra. Não há segundo razão.
+- O passivo fica em `2.1.1.01`, a conta do pacote (pergunta P-PS-1 ao contador, sem travar).
+- O uso continua gravado como saldo de pacote; não nasce meio de pagamento novo.
+- A comissão segue o preço do item, que é o valor da sessão. Base por tabela ou valor fixo: `L-20261222-182117-2696`.
+- Sessão vencida que o cliente pede de volta: vale a resposta do pacote em reais ("O operador decide"). É leitura da
+  sessão, a confirmar na frase de `executa`.
+- Pacote em reais que já existe não muda e não se converte.
 
 ## Fora deste nó
 
