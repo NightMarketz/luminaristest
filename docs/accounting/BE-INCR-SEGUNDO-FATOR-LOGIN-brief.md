@@ -194,7 +194,9 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
     o número é da pessoa. **Trocar** pede o código quando o fator está ligado, e a senha atual quando não está.
     **Todo número trocado nos últimos 30 dias é avisado**, não só o último: cada troca grava uma linha em
     `UserRecoveryPhoneHistory`, com a data. Com um campo só, duas trocas seguidas apagariam o número verdadeiro.
-    Voltar a um número antigo não apaga a linha dele. No máximo 5 trocas em 30 dias, para a lista caber num aviso à mão.
+    Voltar a um número antigo não apaga a linha dele. **A lista tem no máximo 5 números**, para caber num aviso à mão:
+    número novo que a faria passar de 5 é recusado. Voltar a um número da lista é sempre aceito, porque ele sai dela e
+    o atual entra no lugar. Assim, quem teve a conta tomada e trocada 5 vezes repõe o próprio número na hora.
     30 dias é a vida máxima de uma sessão (`jwt.ts:17`): depois disso, quem trocou o número com sessão roubada já
     teve de passar pelo login de novo. A condição lê `replacedAt` de cada linha; só a purga
     diária apaga, linha a linha, quando cada uma passa de 30 dias.
@@ -221,8 +223,8 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
     (`UserRepository.deleteUser` apaga de verdade). Repositório com interface e Factory.
 3b. **`RecoveryContactService`:** `set(userId, phone, tx?)` grava o primeiro número (já existe: 409
     `PHONE_ALREADY_SET`); `change(userId, phone, tx?)` grava o atual no histórico com `replacedAt = agora` e
-    troca pelo novo, numa transação (mesmo número: 409 `PHONE_UNCHANGED`; 6ª troca em 30 dias: 409
-    `PHONE_CHANGE_LIMIT`); `read(userId)`; `previousPhones(userId, agora)` devolve os números diferentes do atual, sem
+    troca pelo novo, numa transação (mesmo número: 409 `PHONE_UNCHANGED`; número fora de `previousPhones` quando a
+    lista, com a troca, passaria de 5: 409 `PHONE_CHANGE_LIMIT`); `read(userId)`; `previousPhones(userId, agora)` devolve os números diferentes do atual, sem
     repetição, com `replacedAt` nos últimos 30 dias; `clearStalePreviousPhones(agora)` apaga as linhas mais velhas,
     chamada pela purga diária (`PurgeDeletedRecords.ts`). Conta de funcionário:
     400 `PHONE_NOT_ALLOWED`. Quem confere senha ou código é o chamador, antes, na mesma transação.
@@ -487,8 +489,10 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
     ganha `recovery_phone.changed` só com `userId`, e `abrir` nos 30 dias seguintes mostra os dois números e sai
     2 sem `--avisei-telefones-anteriores 1`; **dado** o número A trocado por X no dia 1 e por Y no dia 2, **quando** a
     equipe roda `abrir` no dia 3, **então** a saída mostra Y, X e A, e `--avisei-telefones-anteriores 1` sai 2 sem gravar;
-    **dado** o dia 31 mais 1 h (relógio injetado, purga já rodada), **então** A sumiu da lista e X continua; a 6ª troca em
-    30 dias responde 409 `PHONE_CHANGE_LIMIT` — *Verificação:* `*.integration.test.ts`
+    **dado** o dia 31 mais 1 h (relógio injetado, purga já rodada), **então** A sumiu da lista e X continua; **dado** o
+    número A trocado 5 vezes no mesmo dia (X1 a X5), **então** um 6º número novo responde 409 `PHONE_CHANGE_LIMIT`, a
+    volta para A é aceita, `abrir` mostra A e os cinco X, e outro número novo segue em 409 — *Verificação:*
+    `*.integration.test.ts`
 26. **Dado** um dono de dados, **quando** inicia sem telefone, **então** 400 `PHONE_REQUIRED`; com 9 dígitos, 400
     `PHONE_INVALID`; **quando** troca o telefone com código errado, **então** 400 `SECOND_FACTOR_INVALID`, o número
     não muda e a tentativa conta no bloqueio; **dado** o fator desligado, **quando** troca com a senha certa, **então**
@@ -532,7 +536,7 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
   (`docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md:20,32`) — *Verificação:* `runbook-tela`
 - [ ] Todas as chaves novas existem em `pt` e `en` (paridade i18n) — *Verificação:* `vitest`
 - [ ] **Não funcional:** no máximo 5 conferências erradas por conta a cada 3 600 s; código aceito só dentro de 30 s do
-  relógio do servidor; frase com 128 bits de entropia; desafio vale 300 s e frase pendente 900 s; liberação pela equipe nunca antes de 86 400 s da abertura; cada número trocado avisado por 2 592 000 s; no máximo 5 trocas nesse prazo; medido nos testes
+  relógio do servidor; frase com 128 bits de entropia; desafio vale 300 s e frase pendente 900 s; liberação pela equipe nunca antes de 86 400 s da abertura; cada número trocado avisado por 2 592 000 s; no máximo 5 números trocados na lista desse prazo; medido nos testes
   dos critérios 4, 12, 20, 25 e 27, do `totp` e do `recoveryPhrase` — *Verificação:* `*.integration.test.ts`
 
 ### Bordas, por contrato
@@ -733,7 +737,7 @@ o PR-8 trazem migration).
 O dono disse "vídeo, documento e 24h". É desenho desta sessão, não fala dele: as 24 h contarem da abertura, depois dos
 avisos; a equipe efetivar à mão e o pedido vencer em 168 h; o pedido cair quando alguém entra com o código ou a frase
 (item 50); o `ADMIN` deixar de liberar na hora quem não é funcionário (item 25); e o aviso, por 30
-dias, a todo número trocado, com teto de 5 trocas (escolha 18). "Depois reconhecimento facial" fica fora: `L-20261222-145903-afd5` (biometria é dado sensível, LGPD
+dias, a todo número trocado, com teto de 5 números na lista (escolha 18). "Depois reconhecimento facial" fica fora: `L-20261222-145903-afd5` (biometria é dado sensível, LGPD
 art. 5º, II, e art. 11; citação recebida do coordenador, **não conferida no acervo nesta sessão**).
 
 ### Passo humano — o roteiro da conferência (gate humano, sem sessão de agente)
