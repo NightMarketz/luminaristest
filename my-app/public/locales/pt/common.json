@@ -782,5 +782,11 @@
   "subscriptionSubscribe": "Assinar Agora",
   "subscriptionFeatures": "Recursos incluídos",
   "subscriptionAboutTo": "Você está prestes a assinar o plano",
-  "subscriptionPlanLabel": "Plano"
+  "subscriptionPlanLabel": "Plano",
+  "uploadDocumentFormTitle": "Enviar documento",
+  "selectFile": "Selecionar documento",
+  "fileName": "Nome do arquivo",
+  "fileSize": "Tamanho do arquivo",
+  "uploading": "Enviando...",
+  "submitDocument": "Enviar documento"
 }

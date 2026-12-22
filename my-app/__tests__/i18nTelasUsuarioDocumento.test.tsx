@@ -1,4 +1,6 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import pt from '../public/locales/pt/common.json';
@@ -78,5 +80,12 @@ describe('telas sem texto fixo em português', () => {
     const chaves = Object.keys(pt).filter((k) => /^(userForm|userCreate[A-Z]|userEditSubtitle|document[A-Z]|subscription[A-Z])/.test(k));
     expect(chaves.length).toBeGreaterThan(20);
     expect(chaves.filter((k) => !(k in en))).toEqual([]);
+  });
+
+  it('toda chave usada no envio de documento existe em pt e en', () => {
+    const fonte = readFileSync(join(__dirname, '../pages/documents/create.tsx'), 'utf8');
+    const chaves = Array.from(fonte.matchAll(/\bt\(\s*'([\w.]+)'/g), (m) => m[1]);
+    expect(chaves).toContain('submitDocument');
+    expect(chaves.filter((k) => !(k in pt) || !(k in en))).toEqual([]);
   });
 });

@@ -783,5 +783,11 @@
   "subscriptionSubscribe": "Subscribe Now",
   "subscriptionFeatures": "Included features",
   "subscriptionAboutTo": "You are about to subscribe to the plan",
-  "subscriptionPlanLabel": "Plan"
+  "subscriptionPlanLabel": "Plan",
+  "uploadDocumentFormTitle": "Upload Document",
+  "selectFile": "Select Document",
+  "fileName": "File Name",
+  "fileSize": "File Size",
+  "uploading": "Uploading...",
+  "submitDocument": "Submit Document"
 }
