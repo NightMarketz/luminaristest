@@ -67,8 +67,8 @@ PRE-ADR ou em BRIEF vizinho · **A** = assumido. `ACC/` = `server/src/features/a
    uma linha negativa na agenda (§2.6). Motivo: um mecanismo só para tudo o que mexe na conta.
 4. Taxa por parcela, não por transação: o extrato pode trazer as parcelas em arquivos diferentes. `sourceId` do
    lançamento da taxa é a parcela.
-5. E9b ("venda em cartão cujo dinheiro ainda não chegou fica barrada" e "a guarda passa a ler a agenda"): essa
-   barreira não existe mais (C18). Aqui, quem lê a agenda é o **estorno** do `sale.settled` (§2.3); a devolução não
+5. E9b ("venda em cartão cujo dinheiro ainda não chegou fica barrada"): a barreira não existe (C18); o PRE-ADR já foi
+   corrigido na ponta `7eb31b6cd`. Aqui, quem lê a agenda é o **estorno** do `sale.settled` (§2.3); a devolução não
    precisa, porque não toca a conta do cartão, e o reembolso no cartão entra pela §2.6.
 
 ## 2. Desenho
