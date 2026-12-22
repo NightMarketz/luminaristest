@@ -227,7 +227,10 @@ não reimplementa nada dele. Antes, ele precisa entregar:
 
 1. **Saldo em sessões**, em Prisma, por cliente e por serviço **ou grupo de serviços**, com validade.
 2. **Valor da sessão gravado em centavos** no crédito de origem (preço ÷ quantidade, resíduo na última).
-3. **Consumo por venda**: meio de pagamento "sessão", com `D 2.1.1.01 / C 1.1.2.01` pelo valor da sessão.
+3. **Consumo por venda**, com `D 2.1.1.01 / C 1.1.2.01` pelo valor da sessão. *Corrigido em 22/12:* este item pedia um
+   meio de pagamento "sessão". O BRIEF `BE-INCR-PACOTE-SESSOES` decidiu não criar: a sessão é uma contagem por cima do
+   saldo em reais, o uso continua gravado como `Package Balance` e o lançamento é o mesmo. Assim validade, devolução e
+   nota seguem uma regra só para os dois tipos de pacote.
 4. **Vencimento** com receita de não uso, e validade que outro módulo possa estender (o acúmulo).
 5. **Crédito de origem com chave própria de quem chama**: hoje o crédito nasce só de venda toda de pacote (M21). O
    ciclo precisa creditar com a chave `(ciclo, peça)`.
