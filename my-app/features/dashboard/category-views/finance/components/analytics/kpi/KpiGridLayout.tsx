@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { PieChart, Pie, Cell } from 'recharts';
+import { activatableProps } from '@/features/dashboard/category-views/shared/hooks/a11yProps';
 import type { KpiGridLayoutProps, MetricFormat, MetricDisplayMode, ChartDataPoint } from '@/features/dashboard/category-views/finance/types/analytics.types';
 import {
   getKpiGroups,
@@ -219,10 +220,8 @@ export default function KpiGridLayout({ chart, data, useCurrency, highlightMetri
               className={`relative overflow-hidden ${cardClass} cursor-pointer hover:border-blue-400/60 dark:hover:border-blue-500/50 hover:shadow-md transition-all duration-200
                 ${isExpanded ? 'ring-2 ring-blue-400/50 dark:ring-blue-500/40 shadow-lg' : ''}
                 ${isHighlighted ? 'bg-indigo-50/50 dark:bg-indigo-900/10 border-indigo-500 dark:border-indigo-400 scale-[1.02] z-10' : ''}`}
-              onClick={() => handleKpiClick(kpi)}
+              {...activatableProps(() => handleKpiClick(kpi), { role: 'button' })}
               onMouseLeave={handleKpiMouseLeave}
-              role="button"
-              tabIndex={0}
               aria-label={`${kpi.name}: ${displayValue}`}
               aria-expanded={expandable ? isExpanded : undefined}
             >

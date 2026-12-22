@@ -652,6 +652,8 @@
     "search": "Buscar",
     "filter": "Filtrar",
     "close": "Fechar",
+    "decrease": "Diminuir",
+    "increase": "Aumentar",
     "confirm": "Confirmar",
     "back": "Voltar"
   },

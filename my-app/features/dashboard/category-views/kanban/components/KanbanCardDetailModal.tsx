@@ -171,6 +171,7 @@ export function KanbanCardDetailModal({
                 {/* Close Button */}
                 <button
                     onClick={onClose}
+                    aria-label={t('common:actions.close', 'Fechar')}
                     className="absolute top-4 right-4 p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-full transition-colors z-20"
                 >
                     <MdClose size={24} className="text-gray-500 dark:text-gray-400" />
@@ -269,7 +270,7 @@ export function KanbanCardDetailModal({
                                         </div>
                                     ) : (
                                         <div
-                                            onClick={() => !descriptionValue && setIsEditingDescription(true)}
+                                            {...(descriptionValue ? {} : activatableProps(() => setIsEditingDescription(true), { role: 'button' }))}
                                             className={`text-sm leading-relaxed p-2 -ml-2 rounded transition-colors ${descriptionValue
                                                 ? 'text-gray-700 dark:text-gray-300'
                                                 : 'bg-black/5 dark:bg-white/5 text-gray-500 hover:bg-black/10 dark:hover:bg-white/10 py-6 text-center italic cursor-pointer'
@@ -320,6 +321,7 @@ export function KanbanCardDetailModal({
                                                                     </div>
                                                                     <button
                                                                         onClick={() => setEditingFieldName(null)}
+                                                                        aria-label={t('common:actions.close', 'Fechar')}
                                                                         className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
                                                                     >
                                                                         <MdClose size={16} className="text-gray-400" />

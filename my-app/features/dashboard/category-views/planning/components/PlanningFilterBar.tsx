@@ -8,6 +8,7 @@ import { MdSearch } from 'react-icons/md';
 import type { SortOption } from '../../shared/SortSelect';
 import { SortSelect } from '../../shared/SortSelect';
 import { getSchemaAllowedSortFields } from '../../shared/utils/sortUtils';
+import { activatableProps } from '../../shared/hooks/a11yProps';
 
 interface PlanningFilterBarProps {
     isOpen?: boolean;
@@ -83,7 +84,7 @@ export function PlanningFilterBar({
                 {/* Stats Summary & Status Filters */}
                 <div className="flex items-center gap-4">
                     <div
-                        onClick={() => setStatusFilter(null)}
+                        {...activatableProps(() => setStatusFilter(null), { role: 'button' })}
                         className={`flex flex-col cursor-pointer hover:opacity-80 transition-opacity ${!statusFilter ? 'opacity-100' : 'opacity-40'}`}
                     >
                         <span className="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider font-bold">

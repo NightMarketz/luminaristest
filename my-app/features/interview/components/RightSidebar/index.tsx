@@ -303,6 +303,7 @@ function RightSidebar({ selectedTable, isVisible, sessionId, onUpdateTable, onSe
                       <h5 className="font-medium text-neutral-700 dark:text-neutral-200">{t('onboardingFieldsAddNewField')}</h5>
                       <button 
                         onClick={() => setShowNewFieldForm(false)}
+                        aria-label={t('common:actions.close', 'Fechar')}
                         className="text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
                       >
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
