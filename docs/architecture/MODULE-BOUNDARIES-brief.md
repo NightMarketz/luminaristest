@@ -88,7 +88,7 @@ Baseline atual do my-app (23 entradas): `U2` 1 · `U3` 18 · `U7` 4. Sem mudanç
 | Chamadas de escrita | — | 382 (367 em `repositories/`, 15 fora) |
 | Model escrito por `repositories/` de mais de uma feature | 0 | **0** |
 | Acesso dinâmico ao delegate (`prisma[x]`) | — | 0 |
-| `$executeRaw*` que grava | 1 | 1 (`jobs/rekeyLegacyUnitCli.ts:413`); os outros 25 `$queryRaw*` são `SELECT`/`PRAGMA` (27 chamadas em 22/12; tipo de cada uma não reconferido) |
+| `$executeRaw*` que grava | 1 | 1 (`jobs/rekeyLegacyUnitCli.ts:413`); os outros 25 `$queryRaw*` são `SELECT`/`PRAGMA` (25 `$queryRaw*` em `server/src` fora de testes, em 22/12; tipo de cada uma não reconferido) |
 
 **Baseline nominal** (as 15 chamadas fora de `repositories/`, mais a de SQL cru):
 
