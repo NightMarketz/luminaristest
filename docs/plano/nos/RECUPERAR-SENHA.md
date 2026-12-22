@@ -5,7 +5,7 @@ dominio: "plataforma"
 titulo: "Recuperar senha: link por e-mail da caixa da Luminaris e liberação da senha do dono pela equipe"
 estado: "planned"
 estado_detalhe: "22/12: BRIEF escrito (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 12 PRs, 49 itens, 40 critérios. PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). F-RS-1 (a) ratificado em 22/12: a equipe gera o link do funcionário até o PR-8 existir. Sem `executa`, sem código"
-depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]", "[[EMAIL-CONECTORES]]"]
+depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Entrega | PRE-ADR novo\") e as respostas aos forks F-EN-1..5 nos 8º e 9º questionários (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
@@ -19,8 +19,8 @@ perfil_evidencia: "BRIEF com 12 PRs de até 15 arquivos; mexe em login (revisor 
 
 **Estado:** `planned` — 22/12: BRIEF escrito (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 12 PRs, 49 itens, 40 critérios. PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). F-RS-1 (a) ratificado em 22/12: a equipe gera o link do funcionário até o PR-8 existir. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
-**Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]; a porta de e-mail e o remetente `PLATFORM` de [[EMAIL-CONECTORES]]  
-**Desbloqueia:** a lacuna do botão "Esqueceu a senha?" da tela de login  
+**Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]. A porta de e-mail e o remetente `PLATFORM` saem deste BRIEF (PR-0 a PR-2)  
+**Desbloqueia:** [[EMAIL-CONECTORES]]; a lacuna do botão "Esqueceu a senha?" da tela de login  
 **PRs:** —
 
 ## Docs

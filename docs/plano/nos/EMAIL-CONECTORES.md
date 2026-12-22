@@ -5,7 +5,7 @@ dominio: "plataforma"
 titulo: "E-mail: porta única de envio, caixa do cliente por OAuth (Google e Microsoft), caixa da Luminaris para senha e segundo fator, e MCP para os assistentes"
 estado: "planned"
 estado_detalhe: "22/12: PRE-ADR-ENTREGA Accepted; F-EN-1 (a), F-EN-3 (c) e F-EN-5 (a) respondidos (D-2026-12-22-ENTREGA-FORKS). O incremento 1 (porta, registro de envio e remetente `PLATFORM`) tem BRIEF: PR-0, PR-1 e PR-2 de docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md. O incremento 3 (caixa do cliente, Gmail de empresa, remetente `TENANT`) tem BRIEF: docs/accounting/BE-INCR-EMAIL-CONECTORES-brief.md, 9 PRs (EC-PR-0 a EC-PR-8), 38 itens, com o fork F-EC-1 pendente. O incremento 4 (Gmail gratuito e Outlook) segue sem BRIEF e espera L-EMAIL-1, com o advogado. Sem `executa`, sem código"
-depende_de: ["[[D-2026-12-19-EMAIL-TRES-LIGACOES]]", "[[D-2026-12-22-ENTREGA-FORKS]]", "[[TEAMMATES]]?"]
+depende_de: ["[[D-2026-12-19-EMAIL-TRES-LIGACOES]]", "[[D-2026-12-22-ENTREGA-FORKS]]", "[[RECUPERAR-SENHA]]", "[[TEAMMATES]]?"]
 autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\"; 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'; 'um por cliente'; 'Sim, as quatro (Recomendado)'. Dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731) e as respostas a F-EN-1, F-EN-3 e F-EN-5 (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota, o PRE-ADR e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
@@ -19,8 +19,9 @@ perfil_evidencia: "incrementos 1 e 3 com BRIEF e corte em PRs de até 15 arquivo
 
 **Estado:** `planned` — 22/12: PRE-ADR Accepted, forks respondidos; o incremento 1 tem BRIEF ([`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md), PR-0 a PR-2); o incremento 3 tem BRIEF ([`BE-INCR-EMAIL-CONECTORES`](../../accounting/BE-INCR-EMAIL-CONECTORES-brief.md), EC-PR-0 a EC-PR-8, F-EC-1 (a) ratificado em 22/12); o incremento 4 sem BRIEF; sem `executa`.  
 **Autorização:** dono, chat, 19/12 e 22/12/2026 (campo `autorizacao`). Cobre esta nota, o PRE-ADR e o BRIEF. **Não há `executa`.**  
-**Depende de:** [[D-2026-12-19-EMAIL-TRES-LIGACOES]] e [[D-2026-12-22-ENTREGA-FORKS]]; a ligação 3 também de [[TEAMMATES]].  
-**Desbloqueia:** [[RECUPERAR-SENHA]], [[REGUA-COBRANCA]] (passo de e-mail), [[ALERTAS-ASSINATURAS]]
+**Depende de:** [[D-2026-12-19-EMAIL-TRES-LIGACOES]] e [[D-2026-12-22-ENTREGA-FORKS]]; [[RECUPERAR-SENHA]] (a porta de
+e-mail é codada lá, PR-0 a PR-2); a ligação 3 também de [[TEAMMATES]].  
+**Desbloqueia:** [[REGUA-COBRANCA]] (passo de e-mail), [[ALERTAS-ASSINATURAS]]
 
 ## Decidido em 22/12 ([PRE-ADR-ENTREGA](../../adr/PRE-ADR-ENTREGA.md))
 
