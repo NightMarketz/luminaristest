@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "contabil"
 titulo: "Exportação de relatórios: diário, fluxo de caixa, vencidos e caixa projetado em CSV e planilha, PDF dos oito relatórios e geração fora do pedido"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (8 PRs em fila, 30 critérios). Forks: F-EX-1 (guarda do arquivo) pendente, não trava; F-EX-2 condicional. Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (8 PRs em fila, 30 critérios). F-EX-1 respondido em 22/12: guardar o arquivo para sempre; F-EX-2 condicional. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Entrega | PRE-ADR novo\") e as respostas aos forks F-EN-1..5 nos 8º e 9º questionários (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF pronto: aditivo sobre o DataExchange, sem lançamento e
 ---
 # EXPORT-RELATORIOS — o que falta exportar
 
-**Estado:** `planned` — 22/12: BRIEF escrito (8 PRs em fila, 30 critérios). Forks: F-EX-1 (guarda do arquivo) pendente, não trava; F-EX-2 condicional. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito (8 PRs em fila, 30 critérios). F-EX-1 respondido em 22/12: guardar o arquivo para sempre; F-EX-2 condicional. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]  
 **Desbloqueia:** [[ALERTAS-ASSINATURAS]] (o anexo do relatório agendado)  
@@ -47,10 +47,10 @@ Exportação por funcionário (hoje a família é "só dono").
 ## O que o BRIEF resolveu lendo o código
 
 - As telas que exportam **não** esperam o job: pedem e baixam na hora (`dataExchange.service.ts:203-207`). Por isso o PR-1 é da tela.
-- O arquivo gerado nunca é apagado. Virou o fork F-EX-1 (`L-20261222-165711-6503`), que não trava nenhum PR.
+- O arquivo gerado nunca é apagado. O dono decidiu manter assim (F-EX-1 a, "Guardar para sempre", 22/12).
 - Job preso depois de reiniciar fica `PROCESSING` por até cerca de 15 min e vira `FAILED` sem motivo. O BRIEF grava o motivo e limpa no reinício.
 
 ## Em aberto, para a implementação
 
 - Medir no Chromium real os tetos (5 000 linhas e 60 s por PDF) e, com 50 mil lançamentos, os números do destino §14.
-- F-EX-1, com o dono.
+- Acompanhar o disco: o PR-5 mede o tamanho por PDF.

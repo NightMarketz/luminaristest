@@ -4,7 +4,7 @@
 > pedido HTTP. A tela que exporta **não** espera o job: pede e baixa na mesma hora.
 > **Risco:** gerar fora do pedido quebra essa tela se o servidor mudar antes dela; e PDF cortado passa em todo teste do CI,
 > porque o CI troca o Chromium por um boneco. Este BRIEF põe a tela na frente e mede o PDF no Chromium de verdade.
-> **Forks:** 1 pendente (F-EX-1, quanto tempo guardar o arquivo). Não trava nenhum PR. 1 condicional (F-EX-2).
+> **Forks:** F-EX-1 respondido em 22/12 (o arquivo fica guardado para sempre). 1 condicional (F-EX-2).
 
 ```
 RESUMO PARA O DONO
@@ -26,9 +26,9 @@ CUSTO E RISCO:  8 PRs pequenos, em fila, todos com revisão independente (mexem 
                 folha); PDF muito grande travar (por isso há teto de 5 000 linhas e 60 segundos, e acima disso a
                 tela sugere planilha). O PDF sai marcado "relatório gerencial": banco que exigir assinatura do
                 contador continua precisando dela por fora.
-VOCÊ DECIDE:    F-EX-1 — por quanto tempo guardar os arquivos gerados. Hoje nunca são apagados.
-                Recomendado: apagar o arquivo (não o registro) depois de 30 dias, só destes 8 relatórios e só se
-                nenhum pacote do contador o usa. Enquanto você não decide, tudo fica guardado como hoje.
+JÁ DECIDIDO:    F-EX-1 — os arquivos gerados ficam guardados para sempre, como hoje. O disco de cada cliente cresce
+                sem teto; a medição do PR-5 diz quanto pesa um PDF.
+VOCÊ DECIDE:    nada.
 ```
 
 ## Contexto
@@ -348,11 +348,12 @@ contábil) · **Se der errado** `git revert <sha do squash>`.
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-EX-1** | Por quanto tempo guardar o arquivo de relatório gerado? | **(a)** Para sempre, como hoje (H7). Custo: o disco de cada cliente cresce sem teto; com botão em 8 telas, cresce mais rápido; o tamanho por PDF só sai da medição do PR-5. **(b)** Apagar o arquivo, não a linha, 30 dias depois, só dos 8 relatórios e só se nenhum pacote do contador aponta para o job. Custo: uma tarefa interna a mais; quem quiser o arquivo de novo gera outro; o número pode mudar se houve lançamento retroativo. **(c)** Apagar em 7 dias. Custo: o mesmo de (b), com mais chance de o contador abrir o link e não achar | **(b)** | ERPNext apaga o relatório preparado em 14 dias por padrão, ajustável (`frappe/hooks.py:606`, `log_settings.py:85-95`, version-16 `1e59ebb`; conferido em 22/12). Os 30 dias daqui cobrem um fechamento mensal inteiro com o contador. Odoo: não consultado nesta sessão. Apagar dado é decisão do dono | **RATIFICAÇÃO PENDENTE** · caixa: `L-20261222-165711-6503` |
+| **F-EX-1** | Por quanto tempo guardar o arquivo de relatório gerado? | **(a)** Para sempre, como hoje (H7). Custo: o disco de cada cliente cresce sem teto; com botão em 8 telas, cresce mais rápido; o tamanho por PDF só sai da medição do PR-5. **(b)** Apagar o arquivo, não a linha, 30 dias depois, só dos 8 relatórios e só se nenhum pacote do contador aponta para o job. Custo: uma tarefa interna a mais; quem quiser o arquivo de novo gera outro; o número pode mudar se houve lançamento retroativo. **(c)** Apagar em 7 dias. Custo: o mesmo de (b), com mais chance de o contador abrir o link e não achar | **(b)** | ERPNext apaga o relatório preparado em 14 dias por padrão, ajustável (`frappe/hooks.py:606`, `log_settings.py:85-95`, version-16 `1e59ebb`; conferido em 22/12). Os 30 dias daqui cobrem um fechamento mensal inteiro com o contador. Odoo: não consultado nesta sessão. Apagar dado é decisão do dono | **RATIFICADO: (a)**, dono, 22/12/2026: "Guardar para sempre" (`D-2026-12-22-RESPOSTAS-DOS-BRIEFS`), contra a recomendação · caixa: `L-20261222-165711-6503` |
 | **F-EX-2** (só abre se 3.5 reprovar) | A lista passou de 500 ms durante a geração, mesmo cedendo a vez a cada 1 000 linhas. O que fazer? | **(a)** Baixar o teto de linhas até o número que passa. Custo: razão de um ano de uma conta grande sai em mais de um arquivo. **(b)** Gerar numa thread separada do mesmo processo. Custo: segunda conexão ao banco e mais uma peça para vigiar; não reabre o T11. **(c)** Fila externa. Custo: reabre o T11 por ADR e põe um componente novo em cada instância | **(a)** | destino §14, linha 16; `docs/plano/destino/05-arquitetura-de-referencia.md:27-31` (T11) | **CONDICIONAL**: nenhum item depende dele hoje |
 
-Nenhum item do checklist depende de F-EX-1: os 8 PRs valem com (a), que é o comportamento de hoje. Se o dono escolher (b)
-ou (c), é um item novo, com BRIEF curto próprio.
+Os 8 PRs já estão escritos com (a), que é o comportamento de hoje: nada muda no checklist. Consequência a acompanhar: o
+espaço em disco. O PR-5 grava o tamanho médio por PDF no corpo do PR; se um dia o disco apertar, apagar volta como
+pergunta ao dono, com esse número.
 
 ## Destino do dado que já existe e como reverter
 
@@ -384,7 +385,7 @@ ou (c), é um item novo, com BRIEF curto próprio.
 - `L-20261222-165710-adb5` — nenhum teste do CI abre o Chromium; leiaute de PDF só por script à mão.
 - `L-20261222-165710-b2d4` — arquivo órfão quando o servidor cai entre o `saveFile` e a transação (caixa de expansão).
 - `L-20261222-165710-85cd` — balancete comparativo sem exportação (caixa de expansão).
-- `L-20261222-165711-6503` — F-EX-1, para o dono.
+- `L-20261222-165711-6503` — F-EX-1, respondido: guardar para sempre.
 
 ## Fora de escopo
 
@@ -439,5 +440,4 @@ do OpenAPI (nenhuma rota nova), inventário do `tenantMemberGate` (nenhuma famí
 
 ## Frase de `executa`
 
-> executa o BRIEF `docs/accounting/BE-INCR-EXPORT-RELATORIOS-brief.md` (nó EXPORT-RELATORIOS), PR-1 a PR-8, com F-EX-1 em (a)
-> até eu decidir.
+> executa o BRIEF `docs/accounting/BE-INCR-EXPORT-RELATORIOS-brief.md` (nó EXPORT-RELATORIOS), PR-1 a PR-8, com F-EX-1 em (a).
