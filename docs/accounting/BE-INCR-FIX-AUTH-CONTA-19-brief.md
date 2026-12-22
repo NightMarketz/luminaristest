@@ -2,7 +2,8 @@
 
 > **Verdade:** hoje o navegador grava e lê o token da sessão. Qualquer script que rode na página consegue copiá-lo.
 > **Risco:** a troca mexe em todo ponto que fala com a API. Feita de uma vez, derruba todo mundo; feita sem fecho, deixa
-> dois mecanismos de sessão aceitos para sempre. Este BRIEF corta a troca em 6 PRs, com adoção da sessão antiga e fecho.
+> dois mecanismos de sessão aceitos para sempre. Este BRIEF corta a troca em 5 PRs, com adoção da sessão antiga e fecho.
+> **Forks decididos** (dono, chat, 22/12/2026, 3º questionário): F-SS-1 = (c), F-SS-2 = (a). Nenhuma decisão pendente.
 
 ```
 RESUMO PARA O DONO
@@ -20,13 +21,14 @@ COMO FICA:      antes: entra -> o servidor devolve a chave -> a página guarda e
                 depois: entra -> o servidor guarda a chave no navegador, fora do alcance da página -> o navegador manda
                 sozinho -> o servidor confere a chave e confere que o pedido saiu do nosso endereço.
                 Quem já está logado continua logado: a sessão antiga é trocada pela nova sem pedir senha.
-CUSTO E RISCO:  6 PRs, todos com revisão independente (tema de login). O que pode dar errado: um ponto da tela esquecido
+CUSTO E RISCO:  5 PRs, todos com revisão independente (tema de login). O que pode dar errado: um ponto da tela esquecido
                 passa a dar "não autorizado" (há teste que varre o código); o fecho sair cedo demais e deslogar quem
-                ficou 30 dias sem abrir o sistema (o fecho só sai com zero uso do caminho antigo no registro de acesso).
-VOCÊ DECIDE:    F-SS-1 forma da proteção contra pedido forjado: recomendo cookie restrito ao nosso site + conferência
-                da origem do pedido no servidor (opção c).
-                F-SS-2 chave pelo cabeçalho depois da troca: recomendo desligar (opção a); integração futura ganha
-                chave própria, com nó próprio.
+                ficou 30 dias sem abrir o sistema (o fecho só sai depois de 30 dias seguidos sem nenhum uso do
+                caminho antigo no registro de acesso, e nunca antes de 30 dias do PR-3).
+VOCÊ DECIDE:    nenhuma decisão. Você respondeu em 22/12: "Cookie restrito ao nosso site, e o servidor confere de onde
+                veio o pedido. Depois da troca, só o cookie vale. Integração futura ganha chave própria, que dá para
+                cancelar sozinha." (F-SS-1 = c, F-SS-2 = a). A chave própria fica fora deste BRIEF.
+                Volta a você só um caso: se o caminho antigo seguir em uso 60 dias depois do PR-3 (ver escolha 6).
 ```
 
 ## Contexto
@@ -102,9 +104,9 @@ Consumidores que não são navegador (grau: verificado por `grep`):
 | # | Consumidor | Onde | Destino | PR |
 |---|---|---|---|---|
 | N1 | Testes do servidor pelo ajudante `authHeader` | `server/test/helpers/auth.ts:43-45` | o ajudante passa a devolver `Cookie` + `Origin` | PR-1 |
-| N2 | Testes do servidor com `Bearer` escrito à mão: 20 arquivos | lista: `grep -rln "Bearer" server/src server/test --include=*.ts` filtrando teste | migram para o ajudante; `middleware/__tests__/auth.test.ts` (26 linhas) fica para o PR-5 | PR-4 |
+| N2 | Testes do servidor que citam `Bearer`: 26 arquivos (`grep -rln "Bearer" server/src server/test --include=*.ts`, filtrando teste, rodado em `3f67ac83e`). **Só 3 escrevem sessão válida à mão:** `middleware/__tests__/auth.test.ts`, `features/users/__tests__/fixAuthPrazoSessao.integration.test.ts:73,89` e `fixAuthSessoesTroca.integration.test.ts:34-39,249,372` | os outros 23 não são sessão de usuário e **não mudam**: título ou comentário ("sem Bearer → 401", "Bearer real"), token inválido de propósito (`accountingController:344`, `accessLog:81`, `requestContext:89`, `tenantMemberGate:167`, `dfeSigner:126`), token de provedor ou de chamada externa (`collectionCharge`, `MercadoPago`, `pscCredential`, `outboundHttp`), teste de mascaramento do log (`logger.spec:208`) e token de dispositivo (`dfeSigner`, `dfeSignerDeviceAuth`) | os 3 migram com o fecho, pelo ajudante que recebe token pronto (item 7) | PR-5 |
 | N3 | Testes da tela que afirmam `Authorization`: 11 arquivos | `my-app/lib/**/__tests__`, `my-app/features/interview/hooks/__tests__` | passam a afirmar `credentials: 'include'` e ausência do cabeçalho | PR-2 e PR-3 |
-| N4 | Script de verificação de KPI | `server/scripts/verify-kpis.js:41` | guarda o `Set-Cookie` do login e manda `Cookie` + `Origin` | PR-5 |
+| N4 | Script de verificação de KPI | `server/scripts/verify-kpis.js:41` | guarda o `Set-Cookie` do login e manda `Cookie` + `Origin`; sai já no PR-1, para não gravar linha `bearer` no registro de acesso | PR-1 |
 | N5 | Script de verificação de CRUD | `my-app/scripts/verify-crud.ts:22-39` | idem; antecipado, porque a guarda do item 13 varre `my-app` | PR-3 |
 | N6 | OpenAPI: esquema `bearerAuth` global e em 84 arquivos de anotação (516 usos no `openapi.json`) | `server/src/routes/docs.ts:19-27` | esquema novo `sessionCookie` | PR-5 (definição) e PR-6 (anotações) |
 | N7 | Assinador local, webhooks de NF-e e de cobrança, retorno do PSC | `server/src/middleware/auth.ts:49-63` | não usam a sessão do usuário; nada muda | — |
@@ -116,16 +118,21 @@ Consumidores que não são navegador (grau: verificado por `grep`):
    para os dois não se confundirem na troca. O prefixo `__Host-` faz o navegador recusar cookie posto por outro
    subdomínio (`assumido` para Safari em `http://localhost`; por isso o prefixo só entra em produção).
 2. **Atributos:** `HttpOnly`, `Path=/`, sem `Domain`, `Secure` em produção, `Max-Age` igual ao prazo do token.
-   `SameSite` segue o F-SS-1 (recomendado: `Strict`, como o cookie de hoje, `login.tsx:60`).
+   `SameSite=Strict` (F-SS-1 = c), como o cookie de hoje (`login.tsx:60`).
 3. **Precedência no servidor durante a troca:** `Authorization` > cookie novo > cookie antigo.
 4. **Adoção sem endpoint:** pedido autenticado pelo cookie antigo recebe, na resposta, o cookie novo com o mesmo token.
    Não sobe a versão do token: os outros aparelhos da conta não caem.
 5. **Um só ponto de saída na tela:** `apiFetch` (base da API + `credentials: 'include'`). É o que a regra FEAPI-001 já
    pede; fecha também a repetição da base em 5 arquivos (lacuna `L-20261204-214356-f883`, parte dela).
 6. **Fecho por evidência persistida:** o registro de acesso (`server/src/lib/accessLog.ts`: uma linha por pedido
-   autenticado, 190 dias de retenção) ganha o campo `transport`. O PR-5 só sai 30 dias depois do deploy do PR-3 em cada
-   instância de produção, com zero linha `bearer` ou `legacy-cookie` nesses 30 dias. O log de avisos não serve para
-   isso: é apagado em 14 dias (`logger.ts:13`).
+   autenticado, 190 dias de retenção) ganha o campo `transport`. **Condição do PR-5, em cada instância de produção:**
+   30 dias corridos sem nenhuma linha `bearer` ou `legacy-cookie`, contados da última linha antiga, e nunca antes de 30 dias do deploy do PR-3. A janela desliza: quem volta com o cookie antigo no dia 2 só
+   adia o fecho; o token dele vence em até 30 dias e a contagem recomeça dali. O log de avisos não serve para isso: é
+   apagado em 14 dias (`logger.ts:13`).
+   **Se a linha antiga não parar** (robô, script, aba esquecida): o DevOps roda o relatório toda semana depois do PR-3 e
+   cola a saída na lacuna `L-20261215-181813-3583`. Com linha antiga ainda aparecendo 60 dias depois do deploy do PR-3,
+   o relatório lista conta e rota de cada uma; o Maestro leva ao dono a pergunta "cortar mesmo assim (essas contas
+   entram de novo) ou esperar". Quem decide é o dono. Sem resposta, o PR-5 não sai.
 7. **OpenAPI:** esquema novo `sessionCookie` (`apiKey` em cookie). A troca das 516 anotações é um PR mecânico à parte.
 8. **401 é sessão; 400 é erro de quem digitou.** Rota que confere senha ou código com a sessão válida responde 400, como
    a troca de senha já faz (`UserService.ts:231-240`). Só as rotas de entrada respondem 401 sem derrubar a sessão na tela.
@@ -143,6 +150,10 @@ Consumidores que não são navegador (grau: verificado por `grep`):
 4. **Guarda de origem** (`server/src/middleware/originGuard.ts`, novo; chamado pelo `authMiddleware`):
    - método que não é `GET`, `HEAD` nem `OPTIONS`, autenticado por cookie (novo ou antigo): o cabeçalho `Origin` tem de
      ser igual a `allowedOrigin()`. Ausente ou diferente: 403 `{ code: 'CSRF_ORIGIN_MISMATCH' }`, sem efeito.
+   - `ALLOWED_ORIGIN` é validado na subida (`server/src/config/env.ts:178`, hoje sem validação): tem de ser só esquema,
+     host e porta, igual a `new URL(valor).origin`. Com barra final, caminho ou valor que não é URL, o servidor não
+     sobe e a mensagem diz o nome da variável. Sem isso, uma barra final recusaria todo login. Fecha a lacuna
+     `L-20261222-132738-c152`.
    - `POST /api/auth/login` e `POST /api/auth/register`: `Origin` presente e diferente responde 403 igual. Ausente passa
      (cliente que não é navegador).
    - autenticado por `Authorization`: a guarda não se aplica.
@@ -153,13 +164,17 @@ Consumidores que não são navegador (grau: verificado por `grep`):
    nome do caminho antigo depois do fecho; quem grava usa o tipo `SessionTransport`. Linha antiga, sem o campo,
    continua válida. **Onde mora:** nos arquivos diários do `LOG_ACCESS_DIR`. **Quem lê:**
    `server/scripts/legacy-transport-report.mjs` (novo, no molde do `read-error-log.mjs`), que imprime por dia a
-   contagem de cada transporte e a data da última linha `bearer` ou `legacy-cookie`. A imagem copia os scripts um a um
+   contagem de cada transporte, a data da última linha `bearer` ou `legacy-cookie` e, para as linhas antigas dos últimos
+   30 dias, a conta (`userId`) e a rota, sem IP. A imagem copia os scripts um a um
    (`server/Dockerfile:50-51`): este PR acrescenta a linha do leitor, senão ele não existe no contêiner. Roda o DevOps, na máquina de cada
    instância; a saída vai colada no PR-5.
 6. **401 limpa o cookie:** token do cookie inválido, vencido ou de versão antiga responde 401 com `clearSessionCookie`.
    O logout limpa o novo e continua limpando o antigo (`authUtilityController.ts:23-24`).
-7. **Ajudante de teste:** `authHeader(actor)` passa a devolver `{ Cookie, Origin }`; `bearerHeader(actor)` fica para os
-   testes que exercitam o transporte antigo.
+7. **Ajudante de teste:** `authHeader(actor)` passa a devolver `{ Cookie, Origin }`. Entram `sessionHeader(token)`, que
+   monta `{ Cookie, Origin }` a partir de um **token pronto** (o emitido pelo login ou pela troca de senha, com o prazo
+   e a versão dele), `sessionFrom(res)`, que tira o token do `Set-Cookie` de uma resposta, e `bearerHeader(token)`,
+   para os testes do transporte antigo.
+18. **Script N4** (`server/scripts/verify-kpis.js`) passa a usar cookie + `Origin` (antecipado do fecho).
 
 ### PR-2 — tela: pontos avulsos passam a usar o cookie
 
@@ -183,21 +198,25 @@ Consumidores que não são navegador (grau: verificado por `grep`):
     `getCookie(` ligado a sessão. T17 (imports mortos) sai aqui. `my-app/scripts/verify-crud.ts` (N5) passa a usar
     cookie + `Origin` neste mesmo commit: hoje tem `Bearer` na linha 39 e a guarda nasceria vermelha.
 
-### PR-4 — testes do servidor deixam o `Bearer` escrito à mão (só teste)
+### PR-4 — retirado
 
-14. **19 arquivos de teste** trocam o cabeçalho escrito à mão por `authHeader(actor)`. Sem mudança de comportamento.
+14. **Retirado na revisão.** O PR só de testes partia de uma contagem errada (N2). Os 3 arquivos que escrevem sessão
+    válida à mão migram no item 17, junto do fecho. Os números dos outros PRs e itens não mudam.
 
-### PR-5 — fecho: o caminho antigo sai (depende de F-SS-2 e da evidência da escolha 6)
+### PR-5 — fecho: o caminho antigo sai (depende da evidência da escolha 6)
 
 15. **Sai o cookie antigo:** leitura de `auth_token` (`jwt.ts:61-81`), adoção, limpeza na tela (item 11) e as duas
     linhas do logout que ainda limpam `auth_token` (`authUtilityController.ts:23-24`). O campo `transport` fica no
     esquema; o valor `legacy-cookie` sai do tipo `SessionTransport` e deixa de ser gravado.
 16. **Sai o token do corpo:** login, cadastro e troca de senha respondem sem `token` e sem `session.token`. Os DTOs de
-    resposta e `server/src/routes/docs/auth.paths.ts:55,96` acompanham.
-17. **Sai o `Authorization` de sessão de usuário** (só com F-SS-2 = a): `getAuthToken` lê apenas o cookie.
-    `auth.test.ts` passa a provar que `Authorization: Bearer <token válido>` responde 401. `bearerHeader` é removido.
+    resposta e `server/src/routes/docs/auth.paths.ts:55,96` acompanham. Os testes que leem o token do corpo passam a
+    usar `sessionFrom(res)`: `controllers/__tests__/auth.endpoints.integration.test.ts` e, em
+    `features/users/__tests__/`, `fixAuthContaLote4`, `fixAuthPrazoSessao` e `fixAuthSessoesTroca`.
+17. **Sai o `Authorization` de sessão de usuário** (F-SS-2 = a): `getAuthToken` lê apenas o cookie.
+    `auth.test.ts` passa a provar que `Authorization: Bearer <token válido>` responde 401; `fixAuthPrazoSessao` e
+    `fixAuthSessoesTroca` trocam o cabeçalho à mão por `sessionHeader(token)`, com o mesmo token. `bearerHeader` é
+    removido.
     O assinador local não muda (`dfeSignerDeviceAuth.ts`).
-18. **Script N4** (`server/scripts/verify-kpis.js`) passa a usar cookie + `Origin`.
 19. **OpenAPI:** `server/src/routes/docs.ts:19-27` define `sessionCookie` e o põe como `security` global.
 
 ### PR-6 — anotações do OpenAPI (mecânico)
@@ -244,6 +263,8 @@ Consumidores que não são navegador (grau: verificado por `grep`):
   contagem por dia e a data da última linha antiga — *Verificação:* `*.integration.test.ts` e `node --test`
 - [ ] Chrome, Firefox e Safari atuais: login e uma escrita logada funcionam contra o PR-1, isto é, mandam `Origin` em
   `POST` do mesmo endereço — *Verificação:* `runbook-tela`
+- [ ] Com `ALLOWED_ORIGIN` terminando em barra, com caminho ou que não é URL, o servidor não sobe e a mensagem cita a
+  variável; com `https://cliente.exemplo` sobe e o login com esse `Origin` responde 200 — *Verificação:* `*.test.ts`
 - [ ] **Não funcional:** a guarda de origem faz 0 leituras de banco por pedido, medido contando chamadas ao repositório no
   teste do middleware — *Verificação:* `*.test.ts`
 
@@ -288,18 +309,18 @@ export function apiFetch(path: string, init?: RequestInit & { cookie?: string })
 
 | PR | Itens | Testa-se junto porque | A revisão deve provar | Handoff |
 |---|---|---|---|---|
-| PR-1 | 1–7 | emitir, aceitar e proteger o cookie é uma capacidade só | critérios 1–5 e 7 e o item de `transport` do checklist; `npx jest src/middleware/__tests__/originGuard.integration.test.ts src/features/users/__tests__/sessaoCookie.integration.test.ts --runInBand`; invariantes: token de versão antiga segue 401; rota pública sem cookie não passa pela guarda; nenhuma resposta traz a versão do token | fecha ao abrir o PR |
+| PR-1 | 1–7 e 18 | emitir, aceitar e proteger o cookie é uma capacidade só | critérios 1–5 e 7 e o item de `transport` do checklist; `npx jest src/middleware/__tests__/originGuard.integration.test.ts src/features/users/__tests__/sessaoCookie.integration.test.ts --runInBand`; invariantes: token de versão antiga segue 401; rota pública sem cookie não passa pela guarda; nenhuma resposta traz a versão do token | fecha ao abrir o PR |
 | PR-2 | 8–9 | os pontos avulsos dividem o mesmo ajudante | cada ponto chama com `credentials: 'include'` e sem `Authorization`; `npx vitest run lib/api lib/services`; invariante: a tela antiga (núcleo) continua logando | fecha ao abrir o PR |
 | PR-3 | 10–13 | o núcleo só fecha quando ninguém mais lê o token | guarda do item 13 verde; build de produção abre o painel pelo SSR; invariante: quem tinha só o cookie antigo segue logado depois do deploy | fecha ao abrir o PR |
-| PR-4 | 14 | só teste | `git diff --stat` só em `__tests__`; os mesmos testes verdes | fecha ao abrir o PR |
-| PR-5 | 15–19 | o fecho é uma decisão só | critério 6; a varredura abaixo da tabela sai vazia; relatório do transporte colado no PR; invariante: assinador local e webhooks seguem verdes | fecha ao abrir o PR |
+| PR-4 | — | retirado (item 14) | — | — |
+| PR-5 | 15–19 | o fecho é uma decisão só | critério 6; a varredura abaixo da tabela sai vazia; relatório do transporte colado no PR, com a data da última linha antiga; `git diff --stat` não toca nenhum dos 23 testes que não são de sessão; invariante: assinador local e webhooks seguem verdes | fecha ao abrir o PR |
 | PR-6 | 20 | mecânico | `npm run docs:generate` sem mudar a contagem de caminhos; nenhum `bearerAuth` no `openapi.json` | fecha ao abrir o PR |
 
 Varredura do PR-5 (fora de teste, porque o critério 6 manda o cookie antigo de propósito):
 `grep -rnE "auth_token|legacy-cookie|bearerHeader" server/src server/test --include=*.ts | grep -v __tests__`.
 Hoje devolve `jwt.ts:66` e `authUtilityController.ts:23-24`; `legacyHeaders` (9 arquivos) não casa com o padrão. Depois
 do PR-1 devolve também o tipo `SessionTransport` e o ajudante de teste; só fica vazia quando os itens 15 e 17 saem. O
-script do relatório mora em `server/scripts/`, fora da varredura. Com F-SS-2 = (b), `bearerHeader` sai do padrão.
+script do relatório mora em `server/scripts/`, fora da varredura.
 
 `integration/<nome>` não é preciso: cada PR deixa a `main` funcionando, porque o servidor aceita os dois caminhos até o PR-5.
 
@@ -309,29 +330,30 @@ Todas: **Destino** `main` · **Aprovação** revisor independente obrigatório (
 
 | PR | Branch | Sobreposição | Dependências | Tamanho | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|
-| PR-1 | `dev/sessao-cookie-servidor` | conferir PRs abertos em `server/src/middleware/auth.ts` e `server/src/lib/jwt.ts` | nenhuma | 15 arquivos, ~560 linhas | nada muda na tela; o servidor passa a gravar o cookie e a recusar escrita por cookie vinda de outro endereço | `git revert`; a tela antiga segue pelo `Authorization` |
+| PR-1 | `dev/sessao-cookie-servidor` | conferir PRs abertos em `server/src/middleware/auth.ts` e `server/src/lib/jwt.ts` | nenhuma | 18 arquivos, ~620 linhas; passa de 15 pelo script N4, pela validação de `ALLOWED_ORIGIN` e pela linha do `Dockerfile`, de poucas linhas cada | nada muda na tela; o servidor passa a gravar o cookie e a recusar escrita por cookie vinda de outro endereço | `git revert`; a tela antiga segue pelo `Authorization` |
 | PR-2 | `dev/sessao-cookie-tela-avulsos` | conferir `my-app/lib/services/**` | espera PR-1 no ar | 13 arquivos, ~350 linhas | downloads e envios usam o cookie | `git revert`; voltam ao cabeçalho |
 | PR-3 | `dev/sessao-cookie-tela-nucleo` | conferir `AuthContext.tsx`, `login.tsx`, `pages/dashboard/index.tsx` | espera PR-2; `API_INTERNAL_BASE_URL` no ambiente antes do deploy | 18 arquivos, ~520 linhas; passa de 15 por 7 imports mortos de uma linha (T17) | o navegador não lê mais o token; DevOps define `API_INTERNAL_BASE_URL` | `git revert`; quem já teve o cookie antigo apagado entra de novo (o servidor ainda devolve o token no corpo) |
-| PR-4 | `dev/sessao-cookie-testes` | nenhuma | espera PR-1 | 19 arquivos, ~60 linhas; passa de 15 porque é a mesma troca de uma a três linhas por arquivo, e dividir não cria ponto de teste | nada | `git revert` |
-| PR-5 | `dev/sessao-cookie-fecho` | conferir `server/src/lib/jwt.ts` | espera PR-3 e PR-4; F-SS-2 respondido; 30 dias contados do deploy do PR-3 em cada instância de produção, com a saída de `legacy-transport-report.mjs` colada no PR mostrando zero linha `bearer` e `legacy-cookie` nesses 30 dias; sem instância de produção, o DevOps declara isso no PR | 12 arquivos, ~300 linhas | cabeçalho e cookie antigo deixam de valer; scripts usam cookie | `git revert` devolve os dois caminhos; nenhuma sessão nova depende deles |
+| PR-4 | retirado | — | — | — | — | — |
+| PR-5 | `dev/sessao-cookie-fecho` | conferir `server/src/lib/jwt.ts` | espera PR-3; em cada instância de produção, 30 dias corridos sem nenhuma linha `bearer` ou `legacy-cookie`, contados da última linha antiga, e nunca antes de 30 dias do deploy do PR-3, com a saída de `legacy-transport-report.mjs` colada no PR; sem instância de produção, o DevOps declara isso no PR | 16 arquivos, ~380 linhas; passa de 15 por um: tirar o transporte quebra no mesmo commit os 5 testes que o usam | cabeçalho e cookie antigo deixam de valer; scripts usam cookie | `git revert` devolve os dois caminhos; nenhuma sessão nova depende deles |
 | PR-6 | `dev/sessao-cookie-openapi` | qualquer PR que toque anotação `@openapi` | espera PR-5 | 84 arquivos de anotação + gerado; mecânico, uma substituição | a documentação mostra o esquema certo | `git revert` |
 
-## Forks pendentes de ratificação
+## Forks (decididos)
 
 | Fork | Pergunta | Opções | Recomendada | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-SS-1** | Qual a forma da proteção contra pedido forjado (CSRF)? | (a) só `SameSite=Strict`; (b) token duplo: cookie legível + cabeçalho igual; (c) `SameSite=Strict` + conferência do `Origin` no servidor + prefixo `__Host-` | **(c)**. (a) é a proteção que o cookie de hoje já tem (`login.tsx:60`) e não cobre subdomínio vizinho, que é "mesmo site" (`docker-compose.base.yml:21`; domínio comum `assumido`). (b) custa um segundo cookie, legível por script (não é a sessão), o cabeçalho posto num lugar só (`apiFetch`), a conferência no servidor em toda escrita e o mesmo valor repetido por scripts e testes; só cobre o subdomínio vizinho se o valor for assinado e preso à sessão. (c) custa a conferência no servidor e o `Origin` posto à mão por scripts e testes; depende de o navegador mandar `Origin` em toda escrita (`assumido`, conferido no runbook do PR-1). | `D-2026-10-22-FIX-AUTH-CHAT-DASHBOARD` linha 27 lista as três | **PENDENTE** |
-| **F-SS-2** | Depois da troca, o servidor ainda aceita a sessão pelo cabeçalho `Authorization`? | (a) não: só cookie; scripts e testes usam cookie + `Origin`; (b) sim, para cliente que não é navegador, com login que devolve token só a pedido | **(a)**. Hoje nenhum consumidor externo usa a sessão de usuário (N7, N8). Integração futura pede chave própria por integração, com revogação própria: é nó novo. | inventário N1–N8 deste BRIEF | **PENDENTE** |
+| **F-SS-1** | Qual a forma da proteção contra pedido forjado (CSRF)? | (a) só `SameSite=Strict`; (b) token duplo: cookie legível + cabeçalho igual; (c) `SameSite=Strict` + conferência do `Origin` no servidor + prefixo `__Host-` | **(c)**. (a) é a proteção que o cookie de hoje já tem (`login.tsx:60`) e não cobre subdomínio vizinho, que é "mesmo site" (`docker-compose.base.yml:21`; domínio comum `assumido`). (b) custa um segundo cookie, legível por script (não é a sessão), o cabeçalho posto num lugar só (`apiFetch`), a conferência no servidor em toda escrita e o mesmo valor repetido por scripts e testes; só cobre o subdomínio vizinho se o valor for assinado e preso à sessão. (c) custa a conferência no servidor e o `Origin` posto à mão por scripts e testes; depende de o navegador mandar `Origin` em toda escrita (`assumido`, conferido no runbook do PR-1). | `D-2026-10-22-FIX-AUTH-CHAT-DASHBOARD` linha 27 lista as três | **RATIFICADO (c)** — dono, chat, 22/12/2026 |
+| **F-SS-2** | Depois da troca, o servidor ainda aceita a sessão pelo cabeçalho `Authorization`? | (a) não: só cookie; scripts e testes usam cookie + `Origin`; (b) sim, para cliente que não é navegador, com login que devolve token só a pedido | **(a)**. Hoje nenhum consumidor externo usa a sessão de usuário (N7, N8). Integração futura pede chave própria por integração, com revogação própria: é nó novo. | inventário N1–N8 deste BRIEF | **RATIFICADO (a)** — dono, chat, 22/12/2026 |
 
-Este BRIEF está escrito para (c) e (a). Com F-SS-1 = (a), o item 4 sai. Com (b), o item 4 vira emissão e conferência do
-token duplo e o PR-2 e o PR-3 ganham o cabeçalho em `apiFetch`. Com F-SS-2 = (b), os itens 17 e 18 e o PR-6 saem, e o
-PR-4 é opcional.
+Resposta do dono (chat, 22/12/2026, 3º questionário), literal: "Aceitar as duas (Recomendado)" — "Cookie restrito ao
+nosso site, e o servidor confere de onde veio o pedido. Depois da troca, só o cookie vale. Integração futura ganha chave
+própria, que dá para cancelar sozinha." O BRIEF já estava escrito para (c) e (a); nenhum item mudou por causa da
+resposta. A chave própria por integração fica fora de escopo (`L-20261222-144052-7401`).
 
 ## Destino do dado que já existe e como reverter
 
-- **Sessões abertas:** ninguém é deslogado nos PRs 1 a 4. O token antigo vale até o prazo (24 h ou 30 dias) e é adotado.
-- **PR-5:** quem não abriu o sistema desde o PR-3 já teve o token vencido (prazo máximo de 30 dias); a condição de merge
-  garante isso por evidência.
+- **Sessões abertas:** ninguém é deslogado nos PRs 1 a 3. O token antigo vale até o prazo (24 h ou 30 dias) e é adotado.
+- **PR-5:** sai depois de 30 dias seguidos sem linha antiga. Todo token antigo que apareceu antes disso já venceu
+  (prazo máximo de 30 dias) ou já foi adotado. Quem nunca voltou também teve o token vencido.
 - **Reverter:** cada PR volta com `git revert`. Não há migration. O único efeito que o revert não desfaz é o cookie antigo
   já apagado no navegador (PR-3): a pessoa entra de novo.
 
@@ -342,7 +364,7 @@ PR-4 é opcional.
 ## Insumos ausentes
 
 - **Se existe instância em produção ou canário no ar.** O repositório só versiona a de exemplo. Muda a condição do PR-5.
-- **Se o domínio dos clientes será comum** (`cliente.luminaris…`). Assumido que sim; sustenta a recomendação do F-SS-1.
+- **Se o domínio dos clientes será comum** (`cliente.luminaris…`). Assumido que sim; foi o motivo da opção (c) no F-SS-1.
 - **Comportamento do `Origin` por navegador.** Assumido que Chrome, Firefox e Safari atuais mandam `Origin` em todo
   `POST`, `PUT`, `PATCH` e `DELETE`, inclusive no mesmo endereço. O runbook de tela do PR-1 confere nos três.
 
@@ -352,13 +374,15 @@ PR-4 é opcional.
   (`release.yml:95`, `api-client.ts:41`). O item 12 resolve; a lacuna fica na caixa porque o defeito existe antes do
   `executa`.
 - `L-20261222-125057-2c15` (defeito, `inferido`): o compose de deploy não repassa nenhum keyring de segredo ao servidor.
+- `L-20261222-132738-c152` (aberta pela revisão): `ALLOWED_ORIGIN` sem validação. Entrou no escopo: item 4.
 
 ## Fora de escopo
 
 - Segundo fator no login (BRIEF próprio, em outro PR).
 - Renovação automática da sessão antes de vencer.
 - "Esqueci a senha" e qualquer envio de e-mail.
-- Chave de API para integrações.
+- Chave própria por integração, com cancelamento individual (resposta do dono ao F-SS-2). Pede nó e PRE-ADR:
+  `L-20261222-144052-7401`.
 - Lista de sessões abertas por aparelho, com encerramento individual.
 - Mudança de layout ou de texto nas telas de login e perfil.
 
@@ -367,9 +391,8 @@ PR-4 é opcional.
 - PR-1 · antes · do PR-2 e do PR-3: a tela chamaria com cookie que o servidor ainda não grava.
 - PR-2 · antes · do PR-3: sem o cookie legível, os pontos avulsos ficariam sem sessão no ambiente de desenvolvimento.
 - `API_INTERNAL_BASE_URL` no ambiente · junto · com o deploy do PR-3: sem ela o painel não renderiza no servidor.
-- PR-4 · antes · do PR-5: os testes com `Bearer` à mão quebrariam.
-- PR-5 · logo depois · de 30 dias do deploy do PR-3 com relatório de transporte zerado: antes disso desloga quem ainda
-  tem token antigo.
+- PR-5 · logo depois · de 30 dias corridos sem nenhuma linha `bearer` ou `legacy-cookie`, contados da última linha antiga, e nunca antes de 30 dias do deploy do PR-3:
+  antes disso desloga quem ainda tem token antigo.
 - BRIEF do segundo fator · depois · do PR-3 deste: ele emite a sessão pelo cookie e usa a guarda de origem.
 
 ## Write-set
@@ -378,7 +401,8 @@ PR-4 é opcional.
   `server/src/middleware/auth.ts`, `server/src/controllers/authController.ts`,
   `server/src/controllers/authUtilityController.ts`, `server/src/controllers/userController.ts`,
   `server/src/lib/accessLog.ts`, `server/src/middleware/accessLog.ts`, `server/src/lib/requestContext.ts`,
-  `server/scripts/legacy-transport-report.mjs`, `server/Dockerfile`, `server/test/helpers/auth.ts`, `server/src/middleware/__tests__/**`,
+  `server/scripts/legacy-transport-report.mjs`, `server/scripts/verify-kpis.js`, `server/Dockerfile`,
+  `server/src/config/env.ts`, `server/src/app.ts`, `server/test/helpers/auth.ts`, `server/src/middleware/__tests__/**`,
   `server/src/features/users/__tests__/**`.
 - **PR-2:** `my-app/lib/api/session-fetch.ts`, `my-app/lib/services/{crm,dataExchange,document,nfe,accounting}.service.ts`,
   `my-app/lib/services/multipart.ts`, `my-app/features/dashboard/category-views/kanban/hooks/useRelationLookups.ts`,
@@ -387,15 +411,19 @@ PR-4 é opcional.
   `my-app/pages/users/**`, `my-app/pages/dashboard/{index,setup}.tsx`, `my-app/features/interview/setup/**`,
   `my-app/lib/services/{dynamic-table,user}.service.ts`, `my-app/__tests__/security/**`, `my-app/scripts/verify-crud.ts`,
   `deploy/base/docker-compose.base.yml`.
-- **PR-4:** `server/src/**/__tests__/**` (19 arquivos).
-- **PR-5:** `server/src/lib/jwt.ts`, `server/src/middleware/auth.ts`, `server/src/controllers/{auth,user}Controller.ts`,
+- **PR-4:** retirado.
+- **PR-5:** `server/src/lib/jwt.ts`, `server/src/lib/sessionCookie.ts` (tipo `SessionTransport`),
+  `server/src/middleware/auth.ts`, `server/src/controllers/{auth,user,authUtility}Controller.ts`,
   `server/src/features/users/dtos/UserDto.ts`, `server/src/routes/docs.ts`, `server/src/routes/docs/auth.paths.ts`,
-  `server/src/controllers/authUtilityController.ts`, `server/scripts/verify-kpis.js`,
+  `server/test/helpers/auth.ts` (`bearerHeader`), `server/src/middleware/__tests__/auth.test.ts`,
+  `server/src/controllers/__tests__/auth.endpoints.integration.test.ts`,
+  `server/src/features/users/__tests__/{fixAuthContaLote4,fixAuthPrazoSessao,fixAuthSessoesTroca}.integration.test.ts`,
   `my-app/lib/context/AuthContext.tsx`.
 - **PR-6:** `server/src/routes/docs/**`, `server/src/controllers/**` (só anotação), `server/public/openapi.json`.
 - **Registros (PAR-001):** `server/public/openapi.json`. Nenhum toque em `factory.ts` nem em `schema.prisma`.
 
 ## Frase de `executa`
 
-> executa o BRIEF `docs/accounting/BE-INCR-FIX-AUTH-CONTA-19-brief.md` (item 19 do FIX-AUTH-CONTA), PRs 1 a 6, com
-> F-SS-1 = (c) e F-SS-2 = (a); revisão independente em todos; o PR-5 só depois de 30 dias sem uso do caminho antigo.
+> executa o BRIEF `docs/accounting/BE-INCR-FIX-AUTH-CONTA-19-brief.md` (item 19 do FIX-AUTH-CONTA), PRs 1, 2, 3, 5 e 6 (o PR-4 foi
+> retirado), com F-SS-1 = (c) e F-SS-2 = (a), já respondidos em 22/12; revisão independente em todos; o PR-5 só depois
+> de 30 dias seguidos sem uso do caminho antigo, e nunca antes de 30 dias do deploy do PR-3.
