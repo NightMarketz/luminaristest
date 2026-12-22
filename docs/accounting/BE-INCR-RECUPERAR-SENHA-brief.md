@@ -238,7 +238,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     `pwd-release:<id do pedido>:aberto`); com `SENT`, ou com `--avisei-email`, grava o pedido `PENDING`
     (`availableAt = agora + 24 h`, `expiresAt = availableAt + 168 h`) e `password.release_requested`, numa transação.
     Saídas: 1 conta inexistente; 2 falta flag; 3 aviso não saiu e falta `--avisei-email`; 5 funcionário; 0 com pedido
-    já aberto, sem escrever. Troca de telefone em até 30 dias exige `--avisei-telefone-anterior`.
+    já aberto, sem escrever. Havendo número trocado nos últimos 30 dias, exige
+    `--avisei-telefones-anteriores <quantos>`, igual ao `abrir` do segundo fator (item 46 de lá): a quantidade tem de
+    bater com `RecoveryContactService.previousPhones` na hora de gravar; não bateu, sai 2 e mostra a lista nova.
 39. **Emitir o link** — `… efetivar --pedido <id> --operador <quem>`: `UPDATE … SET status='RELEASED', linksIssued =
     linksIssued + 1 WHERE id=? AND status IN ('PENDING','RELEASED') AND availableAt<=agora AND expiresAt>agora AND
     linksIssued<3`. Uma linha: na mesma transação anula os links abertos, grava um link `origin: 'TEAM'` de 1 hora e
@@ -248,7 +250,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     pedido: 409 `PASSWORD_RELEASE_NOT_FOUND`. Age só sobre a própria conta.
 42. **Fecho automático:** sessão emitida por senha cancela o pedido aberto (`via: 'LOGIN'`), no mesmo ponto do item 21.
     `confirm` com link `EMAIL` cancela (`via: 'RESET'`); com link `TEAM` fecha como `USED`. Na transação do `confirm`.
-43. **Estado e trilha:** `recovery-state` passa a preencher `passwordRelease: { requestedAt, availableAt }`. Os eventos
+43. **Estado e trilha:** `recovery-state` passa a preencher `passwordRelease: { requestedAt, availableAt }`; pedido vencido devolve `null`. Os eventos
     `password.release_*` entram na allowlist, com operador, conferente, tipo do documento e conferências; sem
     telefone, e-mail, número de documento ou CNPJ.
 44. **(só com F-RS-1 a)** `… funcionario --email <conta> --operador <quem> --dono-pediu`: emite na hora um link
@@ -351,8 +353,11 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     `CURRENT_PASSWORD_INVALID` e o pedido segue — *Verificação:* `resetPasswordCli.integration.test.ts`.
 30. **Dado** o envio do aviso falhando, **quando** roda `abrir` sem `--avisei-email`, **então** sai 3 e nenhum pedido
     existe; com a flag, o pedido abre — *Verificação:* `resetPasswordCli.integration.test.ts`.
-31. **Dado** uma conta de funcionário, **quando** roda `abrir`, **então** sai 5 e nada é escrito — *Verificação:*
-    `resetPasswordCli.integration.test.ts`.
+31. **Dado** uma conta de funcionário, **quando** roda `abrir`, **então** sai 5 e nada é escrito; **dado** uma conta
+    que trocou o telefone de A para X e de X para Y em dois dias, **quando** roda `abrir`, **então** a saída mostra Y,
+    X e A, e com `--avisei-telefones-anteriores 1` sai 2 sem gravar; **dado** um pedido vencido (relógio injetado),
+    **então** `recovery-state` devolve `passwordRelease: null` e o `abrir` seguinte o fecha como `EXPIRED` e abre outro
+    — *Verificação:* `resetPasswordCli.integration.test.ts`.
 32. **Dado** cadastro sem telefone ou com 9 dígitos, **quando** envia, **então** 400 e nenhuma conta é criada; primeiro
     registro com senha errada: 400 `CURRENT_PASSWORD_INVALID`, nunca 401 — *Verificação:*
     `recoveryPhoneCadastro.integration.test.ts`.
