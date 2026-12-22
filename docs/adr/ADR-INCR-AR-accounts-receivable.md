@@ -268,6 +268,14 @@ A proibição antiga dizia: o AR formal é só para fatura inserida à mão, **n
 3. O `Receivable` de origem venda **não lança reconhecimento**. O `ReceivableService` não emite `ar.receivable` para
    ele. Quem reconhece a receita é o `sale.finalized`, uma vez só.
 4. Cada recebimento de parcela usa o recibo que já existe (`ar.receipt`: `D conta do meio / C conta de controle`).
+5. **F7 muda em parte.** O F7 dizia que só o AR formal lança na conta de controle e que a origem salão fica em `1.1.2`,
+   separando as origens no razão. Agora o `sale.finalized` da venda a prazo também lança na conta de controle. A
+   origem salão passa a existir nas duas contas: à vista em `1.1.2.01`, a prazo na conta de controle. A separação por
+   origem deixa de ser por conta e passa a ser pelo `originType` do título e pelo `sourceType` do lançamento.
+6. **Risco 1 da §6 muda.** Ele dizia que o AR não conhece o `saleId` e que o duplo registro era risco de uso. O título
+   de origem venda passa a guardar a venda (`originRef`). O risco novo: alguém criar título avulso para uma venda a
+   prazo que já gerou título. Como barrar é item do BRIEF de `VENDA-PARCELADA`; até lá, o risco segue aceito como de
+   uso.
 
 ### Por que a receita não conta duas vezes
 
@@ -281,8 +289,9 @@ valendo (F7).
 - Venda **à vista** segue como antes: `1.1.2.01`, sem `Receivable`.
 - Venda antiga não migra: fica em `1.1.2.01`.
 - Fatura avulsa e título do CRM seguem com o fato gerador duplo da D2 (reconhecimento próprio mais recebimento).
-- F7 (conta de controle dedicada, exclusiva do subrazão), D3 (idempotência por identidade de evento), D4 (gate na
-  transação) e D5 (centavos inteiros) não mudam.
+- Do F7 fica o propósito: a conta de controle tem um subrazão só, o `Receivable`, e o amarre
+  `Σ Receivable em aberto = saldo da conta` continua exigido. O que muda nele está no item 5 acima.
+- D3 (idempotência por identidade de evento), D4 (gate na transação) e D5 (centavos inteiros) não mudam.
 - Cartão parcelado continua fora do AR: quem deve é a adquirente (F-VR-4 (a)).
 
 ### O que o BRIEF de `VENDA-PARCELADA` tem de resolver (reconferência de 22/12, `main` em `32984b0c4`)

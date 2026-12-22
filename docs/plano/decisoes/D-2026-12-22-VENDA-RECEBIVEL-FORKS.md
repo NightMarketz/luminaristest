@@ -73,7 +73,7 @@ abater em outra fatura (`js_assign_outstanding_line`) ou reembolsar. Consulta da
 BRIEF corta em fatias para o e-mail não esperar o WhatsApp. A tarefa manual continua como saída quando o cliente não tem
 canal.
 
-**Releitura com o F-VR-9.** F-VR-8: nada muda. F-VR-10: sinal e crédito de devolução no mesmo saldo, em movimentos de
+**Releitura com o F-VR-9 (leitura da sessão, não do dono; o BRIEF confirma).** F-VR-8: nada muda. F-VR-10: sinal e crédito de devolução no mesmo saldo, em movimentos de
 tipo diferente. F-VR-11: só o movimento de sinal pode ser retido (inferido). F-VR-18: o reembolso deixa de ser o único
 destino do valor devolvido.
 

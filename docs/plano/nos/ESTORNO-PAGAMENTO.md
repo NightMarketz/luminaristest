@@ -51,8 +51,16 @@ perdeu (o recibo é estornado e o título reabre). Trata também o reembolso que
    (antes `4.5`, que os kits já usam). Confira colisão nos kits e nas contas de tenant.
 2. O mapa de status do Mercado Pago junta disputa aberta, perdida e ganha em um status só (PRE-ADR M18).
 3. Não se sabe como o MED aparece na API do Mercado Pago (PRE-ADR §12, I-4). A disputa aceita criação manual.
-4. F-VR-9 (dono, 22/12: "Reembolso ou crédito"): o reembolso só existe quando o operador o escolhe na devolução, e só
-   sobre o valor que ainda está em `1.1.2.01`. Valor já passado para `2.1.1.02` sai pelo reembolso do crédito do cliente.
+4. F-VR-9 (dono, 22/12: "Reembolso ou crédito"): o reembolso só existe quando o operador o escolhe na devolução.
+   Leitura da sessão, a confirmar no BRIEF: ele sai do valor que ainda está em `1.1.2.01`; se a devolução pode ser
+   dividida entre reembolso e crédito, o dono não disse (ver [[PAGAMENTO-MISTO]]).
+5. **Disputa perdida: um caminho só.** O PRE-ADR §6 descreve dois efeitos juntos: estornar o recibo (passo 3) e lançar
+   `payment.dispute.lost` (`D 1.1.2.03 / C 1.1.2.04`). Somados à abertura (`D 1.1.2.04 / C banco`), creditam o banco
+   duas vezes e debitam `1.1.2.03` duas vezes. O BRIEF escolhe um: (i) estorna o recibo e estorna o lançamento da
+   abertura; ou (ii) mantém o lançamento da abertura, lança `payment.dispute.lost` e marca o recibo sem estorno
+   contábil. O F-VR-17 (a) e o N6 (retenções estornadas junto) apontam para (i); se (ii) for preciso, é fork.
+   Teste que prova: venda de R$ 200 recebida, disputa aberta e perdida → o dinheiro sai do banco **uma vez só**: o saldo
+   do banco fecha em zero (não em −200), `1.1.2.04` zera e o título fica com 200 em aberto.
 
 ## Pendências externas (PRE-ADR §11)
 

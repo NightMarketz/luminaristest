@@ -39,8 +39,8 @@ pagamento a maior que vira crédito do cliente e o sinal pago antes do serviço.
 
 | Fork | Decisão | O que o BRIEF herda |
 |---|---|---|
-| F-VR-5 (a) | `SalePayment` Prisma, só acrescenta | a devolução de venda paga (#1680) e o `SaleReturnGuard` leem os `SalePayment`; a chave única do recebimento do caixa (`schema.prisma:3590`) muda para aceitar parcial |
-| F-VR-6 (a) | um lançamento por pagamento (`sale.payment`); `sale.settled` antigo intocado | todo leitor de `sale.settled` lê também `sale.payment`: `SaleReversalBridge`, `ReceitaFiscalRecebimentoBridge`, `SaleReturnGuard` e os passes de reconcile |
+| F-VR-5 (a) | `SalePayment` Prisma, só acrescenta | o `SaleReturnGuard` hoje decide por `paymentStatus` e `paymentMethod` da venda (`SaleReturnGuard.ts:28-29`) e passa a ler os `SalePayment`; a chave única do recebimento do caixa (`schema.prisma:3590`) muda para aceitar parcial |
+| F-VR-6 (a) | um lançamento por pagamento (`sale.payment`); `sale.settled` antigo intocado | todo leitor de `sale.settled` lê também `sale.payment`; a lista está em "O que muda no código" |
 | F-VR-7 (a) | o razão lança o líquido; entregue e troco ficam na linha | a conferência de caixa é de `TESOURARIA` |
 | F-VR-8 (a) | pagamento a maior vira crédito do cliente, por escolha do operador | usa a conta do F-VR-9 |
 | F-VR-9 (a), forma (a2) | saldo separado em `2.1.1.02`, sem validade; o crédito de devolução é utilizável | na devolução o operador escolhe: reembolso (o valor fica em `1.1.2.01` até sair, como hoje) ou crédito (vai para `2.1.1.02` e paga outra venda). Nada automático |
@@ -48,17 +48,44 @@ pagamento a maior que vira crédito do cliente e o sinal pago antes do serviço.
 | F-VR-11 (a) | reter o sinal só com cláusula registrada; desligado por padrão | a cláusula fica no Luminaris |
 | F-VR-19 (a) | o sinal mora neste nó | compensação e adiantamento a fornecedor: `TESOURARIA` |
 
-## O que o F-VR-9 pede ao BRIEF (dono, 22/12)
+## O que muda no código que conhece `sale.settled`
 
-Resposta literal: "Reembolso ou crédito (Recomendado)". Referência: o Odoo deixa o saldo da nota de crédito em aberto e o
-operador escolhe abater ou reembolsar ([[D-2026-12-03-ODOO-REFERENCIA-DE-REGRA]]; consulta da sessão coordenadora).
+Lista de `git grep "sale\.settled" -- server/src` em 22/12, fora de teste (verificado). Caminhos a partir de
+`server/src/features/accounting/`, salvo quando o caminho vem inteiro.
+
+| Papel | Onde | O que muda com `sale.payment` |
+|---|---|---|
+| grava | `domain/mappers/SaleSettledMapper.ts:26`; `ports/AccountingSyncPort.ts:34, 264` | segue para a venda antiga e para a venda de um pagamento só, se o BRIEF mantiver; pagamento novo grava `sale.payment` |
+| grava (conta por papel) | `server/src/features/accountingBinding/domain/archetypes/SettlementArchetype.ts:20`; `.../fixtures/saleBinding.ts:66, 104`; `.../fixtures/clinicBinding.ts:48, 82` | o evento novo precisa de entrada no binding |
+| lê | `repositories/IbsCbsPacoteRepository.ts:11` (usa em `:22` e `:49`) | antecipação de IBS/CBS do pacote: sem ler `sale.payment`, a venda some |
+| lê | `services/IbsCbsAssessmentService.ts:407` | conferência "venda liquidada sem documento": idem |
+| lê | `services/TieOutDiagnosticService.ts:47` | amarre do PDV: o tipo novo entra no mapa |
+| lê | `services/bridges/ReceitaFiscalRecebimentoBridge.ts:68, 101` | recebimento do caixa: dia e estorno por pagamento |
+| lê | `services/bridges/SaleReversalBridge.ts:100` | ramo do **cancelamento**: estorna todos os pagamentos |
+| lê e regrava | `server/src/jobs/accountingSyncReconcile.job.ts:653, 875-984, 2587` | estorno no cancelamento, reenvio da liquidação e o `case` do reprocesso |
+| só cita | `domain/mappers/SalePackageSoldMapper.ts:16`; `repositories/IJournalEntryRepository.ts:98`; `repositories/IIbsCbsPacoteRepository.ts:6, 9`; `services/ReceitaFiscalRecebimentoService.ts:17-62`; `services/ReceivableService.ts:82`; `server/src/routes/docs/sales.paths.ts:74` | comentário e documentação: atualizar o texto |
+
+Não lê `sale.settled`: `services/bridges/SaleReturnGuard.ts` (usa `paymentStatus` e `paymentMethod`, `:28-29`). Ele muda
+pelo F-VR-5, não pelo F-VR-6.
+
+## O que o dono decidiu no F-VR-9 (22/12)
+
+Resposta literal: "Reembolso ou crédito (Recomendado)", com o texto da opção: "O operador escolhe na devolução. Enquanto o
+reembolso não sai, o valor fica em 1.1.2.01, como hoje. Se o cliente preferir ficar com crédito, o valor vai para
+2.1.1.02 e paga outra venda. Sem validade."
+
+Referência: o Odoo deixa o saldo da nota de crédito em aberto e o operador escolhe abater ou reembolsar
+([[D-2026-12-03-ODOO-REFERENCIA-DE-REGRA]]; consulta da sessão coordenadora).
+
+## Leitura da sessão sobre o F-VR-9 (não é do dono; o BRIEF confirma ou vira fork)
 
 1. A passagem do valor devolvido de `1.1.2.01` para `2.1.1.02` é deste nó, que é o dono do crédito do cliente. O
-   lançamento esperado é `D 1.1.2.01 / C 2.1.1.02` (inferido; o BRIEF confirma). O reembolso é do [[ESTORNO-PAGAMENTO]].
-2. A escolha é uma só por devolução: o mesmo valor não vira crédito e reembolso.
-3. O crédito vindo de devolução e o sinal ficam no mesmo saldo, em movimentos de tipo diferente. Só o sinal pode ser
-   retido (F-VR-11).
-4. O lançamento da devolução (#1680) não muda.
+   lançamento esperado é `D 1.1.2.01 / C 2.1.1.02` (inferido). O reembolso é do [[ESTORNO-PAGAMENTO]].
+2. O dono não disse se a devolução pode ser dividida (parte reembolso, parte crédito). O que tem de valer nos dois
+   casos: reembolso mais crédito nunca passa do valor devolvido. Se o BRIEF precisar escolher, é fork.
+3. O dono não disse se o crédito vindo de devolução pode ser retido. Leitura: só o sinal pode, porque a cláusula do
+   F-VR-11 é do sinal (inferido).
+4. O lançamento da devolução (#1680) não muda (segue do "como hoje" da resposta).
 
 ## Pendências externas (PRE-ADR §11)
 
