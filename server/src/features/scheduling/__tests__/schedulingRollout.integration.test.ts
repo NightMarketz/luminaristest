@@ -167,6 +167,25 @@ describe('rollout da escala numa instância de antes dela', () => {
     expect(await rows('scheduleShifts')).toHaveLength(2);
   });
 
+  it('L-20261127-014552-faaa: noOverlap instalado sem onlyWhen passa a tê-lo na rodada seguinte', async () => {
+    await seedLegacyInstance();
+    const now = new Date('2026-11-27T12:00:00Z');
+    const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
+    await runSchedulingRollout(now, effects);
+    const table = await tableOf('appointments');
+    const current = table.schema as unknown as ITableSchema;
+    const noOverlap = (current.noOverlap ?? []).map(({ onlyWhen, ...rule }) => (void onlyWhen, rule));
+    await service.updateTableSchemaAsSystem(table.id, { schema: { ...current, noOverlap } } as never, 'none');
+
+    const [again] = await runSchedulingRollout(now, effects);
+    expect(again.patched).toEqual(['appointments']);
+    const patched = (await tableOf('appointments')).schema as unknown as ITableSchema;
+    expect(patched.noOverlap?.map((r) => r.onlyWhen)).toEqual([
+      { field: 'status', in: ['Scheduled'] },
+      { field: 'status', in: ['Scheduled'] },
+    ]);
+  });
+
   it('par que já se sobrepunha continua editável; remarcar para horário ocupado é recusado', async () => {
     const s = await seedLegacyInstance();
     const create = async (t: string, data: Record<string, unknown>) => service.createTableData(ctx, (await tableOf(t)).id, { data } as never);
