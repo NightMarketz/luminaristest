@@ -316,7 +316,6 @@ export class DynamicTableRepository implements IDynamicTableRepository {
     endValue: string,
     scope: Array<{ field: string; value: string }>,
     excludeId?: string,
-    onlyWhen?: { field: string; in: string[] },
   ): Promise<number> {
     const where: Prisma.Sql[] = [
       Prisma.sql`"dynamicTableId" = ${tableId}`,
@@ -327,10 +326,6 @@ export class DynamicTableRepository implements IDynamicTableRepository {
 
     for (const s of scope) {
       where.push(Prisma.sql`json_extract(data, ${`$.${s.field}`}) = ${s.value}`);
-    }
-
-    if (onlyWhen) {
-      where.push(Prisma.sql`json_extract(data, ${`$.${onlyWhen.field}`}) IN (${Prisma.join(onlyWhen.in)})`);
     }
 
     if (excludeId) {

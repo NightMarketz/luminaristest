@@ -163,11 +163,6 @@ export interface INoOverlapRule {
    * not checked at all, instead of the field being dropped from the scope (which would match the whole table).
    */
   skipWhenScopeEmpty?: boolean;
-  /**
-   * Opt-in: only rows whose `field` is one of `in` occupy the period (e.g. a cancelled appointment frees it). A record
-   * being written with another value is not checked either.
-   */
-  onlyWhen?: { field: string; in: string[] };
   /** Optional error message override. */
   errorMessage?: string;
 }

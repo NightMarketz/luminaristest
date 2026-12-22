@@ -147,13 +147,6 @@ endField: string
 scopeFields?: string[]
 skipWhenScopeEmpty?: boolean
 errorMessage?: string
-onlyWhen?: {
-field: string
-/**
- * @minItems 1
- */
-in: [string, ...(string)[]]
-}
 }[]
 ui?: {
 presentation?: ("standalone" | "embedded" | "system")
@@ -276,13 +269,6 @@ endField: string
 scopeFields?: string[]
 skipWhenScopeEmpty?: boolean
 errorMessage?: string
-onlyWhen?: {
-field: string
-/**
- * @minItems 1
- */
-in: [string, ...(string)[]]
-}
 }[]
 ui?: {
 presentation?: ("standalone" | "embedded" | "system")

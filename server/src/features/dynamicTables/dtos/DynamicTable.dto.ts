@@ -145,7 +145,6 @@ const NoOverlapSchema = z.object({
   endField: z.string(),
   scopeFields: z.array(z.string()).optional(),
   skipWhenScopeEmpty: z.boolean().optional(),
-  onlyWhen: z.object({ field: z.string(), in: z.array(z.string()).min(1) }).optional(),
   errorMessage: z.string().optional(),
 });
 
