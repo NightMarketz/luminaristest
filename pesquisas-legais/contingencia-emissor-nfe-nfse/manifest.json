@@ -1,0 +1,124 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "AJUSTE SINIEF 7/05 — Conselho Nacional de Política Fazendária CONFAZ",
+      "url": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ_007_05",
+      "url_final": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ007_05",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T13:17:03-03:00",
+      "sha256": "0d9a6747b75485cb19d2c057b084ec5e349f4b079fc7771c266157de78f71dc0",
+      "arquivo": "docs/D01_AJ007_05.html",
+      "texto": "docs/D01_AJ007_05.txt",
+      "bytes": 196317,
+      "sha256_texto": "a2e65be910b80aaf17135287e32aee9eaf8bdb4812239eb6e977038df035df78",
+      "captura": {
+        "anterior": {
+          "slug": "nfe-danfe-ibscbs-nt2026010",
+          "id": "D01",
+          "baixado_em": "2026-10-22T13:19:38-03:00",
+          "sha256_texto": "e88842c2b62ae2f2663e44bb3e758a8f19433f1d8ba986a8093c8d72d08f3a0b"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "nfe-danfe-ibscbs-nt2026010",
+            "id": "D01"
+          }
+        ],
+        "diferencas": [
+          "+ Acesso a Informação ",
+          "+ Institucional ",
+          "+ Ações e programas "
+        ]
+      },
+      "alertas": [
+        "TEXTO MUDOU desde 2026-10-22. Dossiês que citaram a versão anterior: nfe-danfe-ibscbs-nt2026010 D01. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D02",
+      "titulo": "d12955",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-22T13:17:34-03:00",
+      "sha256": "d45ef02ca9bbddba8143ee4dd9086358641f942cf981d62ee51af502060620ff",
+      "arquivo": "docs/D02_d12955-htm.html",
+      "texto": "docs/D02_d12955-htm.txt",
+      "bytes": 3410281,
+      "sha256_texto": "ca64de709815d4c0f378009f3c8c435efeb9fb8188e6551e601f76c303c8876e",
+      "captura": {
+        "anterior": {
+          "slug": "prazo-pagamento-31-12",
+          "id": "D09",
+          "baixado_em": "2026-12-03T10:42:40-03:00",
+          "sha256_texto": "ca64de709815d4c0f378009f3c8c435efeb9fb8188e6551e601f76c303c8876e"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "DECRETO Nº 53.151 DE 17 DE MAIO DE 2012 « Catálogo de Legislação Municipal",
+      "url": "https://legislacao.prefeitura.sp.gov.br/leis/decreto-53151-de-17-de-maio-de-2012",
+      "url_final": "https://legislacao.prefeitura.sp.gov.br/decreto-53151-de-17-de-maio-de-2012",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T13:17:34-03:00",
+      "sha256": "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f",
+      "arquivo": "docs/D03_decreto-53151-de-17-de-maio-de-2012.html",
+      "texto": "docs/D03_decreto-53151-de-17-de-maio-de-2012.txt",
+      "bytes": 285541,
+      "sha256_texto": "4a2fd29fdf5997fa0a2c7341351b856a0fb8d86afbdf7510287f0058f10ca570",
+      "captura": {
+        "anterior": {
+          "slug": "regime-fora-simples-salao",
+          "id": "D14",
+          "baixado_em": "2026-11-21T08:44:54-03:00",
+          "sha256_texto": "4a2fd29fdf5997fa0a2c7341351b856a0fb8d86afbdf7510287f0058f10ca570"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "AJUSTE SINIEF 19/16 — Conselho Nacional de Política Fazendária CONFAZ",
+      "url": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16",
+      "url_final": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T13:17:34-03:00",
+      "sha256": "2ddb683dad29524d21ab3be1ee1d212cba8e01d7e807e85f88380d0f79125466",
+      "arquivo": "docs/D04_AJ_019_16.html",
+      "texto": "docs/D04_AJ_019_16.txt",
+      "bytes": 127549,
+      "sha256_texto": "ff05bba807f19076d70e4e1e0a099af34b6770fdee4744ad71d780207d84123d",
+      "captura": {
+        "anterior": {
+          "slug": "nfce-balcao-impressao-2026-12",
+          "id": "D01",
+          "baixado_em": "2026-12-01T10:37:01-03:00",
+          "sha256_texto": "b1de78402389e91f73e7ca5348ae29a092a000c4e6c2fc570312ad6197e76065"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "nfce-balcao-impressao-2026-12",
+            "id": "D01"
+          }
+        ],
+        "diferencas": [
+          "-Alterado pelos Ajustes SINIEF 6/17, 11/17, 16/17, 7/18, 13/18, 15/18, 5/19, 6/19, 13/19, 19/19, 26/19, 01/20, 02/20, 22/20, 26/20, 36/20, 48/20, 04/21, 20/21, 34/21, 44/21, 21/22, 34/22, 54/22, 10/23, 20/23, 06/24, 19/24, 32/24, 11/25, 9/2",
+          "+Alterado pelos Ajustes SINIEF 6/17, 11/17, 16/17, 7/18, 13/18, 15/18, 5/19, 6/19, 13/19, 19/19, 26/19, 01/20, 02/20, 22/20, 26/20, 36/20, 48/20, 04/21, 20/21, 34/21, 44/21, 21/22, 34/22, 54/22, 10/23, 20/23, 06/24, 19/24, 32/24, 11/25, 9/2",
+          "+Revogado o inciso III da cláusula décima primeira pelo Ajuste SINIEF 43/26, efeitos a partir de 05.04.27."
+        ]
+      },
+      "alertas": [
+        "TEXTO MUDOU desde 2026-12-01. Dossiês que citaram a versão anterior: nfce-balcao-impressao-2026-12 D01. Conferir se a conclusão deles ainda vale"
+      ]
+    }
+  ],
+  "buscas": [],
+  "slug": "contingencia-emissor-nfe-nfse",
+  "pergunta": "Quando o autorizador (SEFAZ, ADN/Sefin nacional ou prefeitura de SP) cai, qual a forma e o prazo de contingencia de NF-e 55, NFC-e 65, NFS-e nacional e NFS-e paulistana?",
+  "criado": "2026-12-22T13:16:42-03:00"
+}
