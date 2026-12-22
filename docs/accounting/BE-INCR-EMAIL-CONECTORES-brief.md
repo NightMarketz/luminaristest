@@ -603,7 +603,7 @@ EC-PR-1, EC-PR-3 e EC-PR-5 trazem migration).
 Fala do dono: "Sim, um por queda (Recomendado)" (`D-2026-12-22-RESPOSTAS-DOS-BRIEFS`). O Odoo não responde: não tem
 caixa de terceiro por conta com aviso de queda ao dono (H16 guarda a chave e falha no envio).
 
-### Leituras desta sessão, a confirmar
+### Leituras desta sessão, adotadas por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 - "Enviar de novo" recomeça as 72 horas de fila e zera as tentativas. O PRE-ADR diz só "volta a `QUEUED`".
 - "Chegou" continua disponível depois dos 7 dias e sem caixa ligada: é só um registro, não envia nada.
