@@ -27,8 +27,8 @@ CUSTO E RISCO:  9 PRs, todos com revisão independente (login). 4 tabelas novas,
                 liberação pela equipe.
 JÁ DECIDIDO:    F-EN-1 (a) caixa da Luminaris no Google; F-EN-2 (a) dono volta pela liberação da equipe;
                 F-EN-5 (a) reenvio por tarefa interna; telefone: "Pedir a todo dono (Recomendado)".
-VOCÊ DECIDE:    F-RS-1: enquanto a tela de funcionários não existe, a equipe pode gerar o link de senha de um
-                funcionário quando o dono pedir? Recomendo sim.
+                F-RS-1 (a) a equipe gera o link do funcionário quando o dono pede, até existir a tela.
+VOCÊ DECIDE:    nada.
 ```
 
 ## Contexto
@@ -111,7 +111,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 11. **Finalidades novas na porta, além do PRE-ADR:** `PASSWORD_RELEASE_NOTICE` (a equipe abriu um pedido) e
     `RECOVERY_PHONE_NOTICE` (telefone cadastrado ou trocado). As duas só por `PLATFORM`.
 12. **Funcionário sem acesso ao e-mail:** o dono gera o link dele (regra do Odoo), no PR-8, que espera a rota de
-    funcionários da UT-2.2. Até lá: F-RS-1.
+    funcionários da UT-2.2. Até lá, a equipe gera, a pedido do dono (F-RS-1 a, item 44).
 13. **Pedido de liberação da senha em tabela irmã** (`PasswordReleaseRequest`), não em coluna nova do pedido do segundo
     fator: aquele BRIEF não é meu para editar e a migration fica aditiva. Custo: dois modelos parecidos. Lacuna
     `L-20261222-164638-7f32` propõe juntar, se o PR-8 de lá ainda não estiver codado.
@@ -163,9 +163,11 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 ### PR-2 — remetente `PLATFORM`: Gmail, agendador, ambiente e alerta
 
 11. **`GmailApiTransport`:** renova o acesso (H15), envia (H14) com `fetch` e prazo de 10 s. Sem biblioteca nova.
-    Antes de codar, ler a página de erros da API do Gmail e gravar no PR o formato da recusa por limite (hoje **A**).
-12. **Classificação da resposta:** 2xx → `SENT`; `invalid_grant` ou 401 → `platform_mail_credential`; 429, ou 403 com
-    motivo de limite → `platform_quota_provider`; falha antes de o pedido sair → recusa clara; prazo esgotado ou
+    Recusa por limite, lida na página "Resolve errors" da API do Gmail em 22/12 (H14 do BRIEF de `EMAIL-CONECTORES`):
+    a caixa no teto responde **429** "User-rate limit exceeded (Mail sending)".
+12. **Classificação da resposta:** 2xx → `SENT`; `invalid_grant` ou 401 → `platform_mail_credential`; 429 →
+    `platform_quota_provider`; 403 `dailyLimitExceeded` é cota do **projeto** no Google, não da caixa → mesmo código, com
+    o motivo próprio no alerta; falha antes de o pedido sair → recusa clara; prazo esgotado ou
     conexão caída depois de enviar → sem resposta; outro 4xx → `provider_rejected`.
 13. **Ambiente:** `PLATFORM_MAIL_CLIENT_ID`, `PLATFORM_MAIL_CLIENT_SECRET`, `PLATFORM_MAIL_REFRESH_TOKEN`,
     `PLATFORM_MAIL_FROM`, `PLATFORM_MAIL_DAILY_CAP` (padrão 40) em `config/env.ts`, `.env.example` e no serviço
@@ -254,7 +256,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 43. **Estado e trilha:** `recovery-state` passa a preencher `passwordRelease: { requestedAt, availableAt }`; pedido vencido devolve `null`. Os eventos
     `password.release_*` entram na allowlist, com operador, conferente, tipo do documento e conferências; sem
     telefone, e-mail, número de documento ou CNPJ.
-44. **(só com F-RS-1 a)** `… funcionario --email <conta> --operador <quem> --dono-pediu`: emite na hora um link
+44. **Funcionário, a pedido do dono (F-RS-1 a):** `… funcionario --email <conta> --operador <quem> --dono-pediu`: emite na hora um link
     `origin: 'TEAM'` para conta de funcionário com vínculo ativo; grava `password.reset_link_issued` no escopo do dono.
 
 ### PR-7 — tela: aviso do pedido de liberação
@@ -544,7 +546,7 @@ ganham o critério 27. Em `my-app/__tests__/users/`: `forgotPassword`, `resetPas
 | PR-3 | 17–25 | pedir, limitar e confirmar decidem quem troca a senha | critérios 1 a 6, 10 a 12, 14 a 18, 25 e 26; `npx jest src/features/users/__tests__/passwordReset --runInBand`; invariantes: a rota do pedido responde antes de ler `User`; todo contador soma antes de conferir; o segredo em claro não está em tabela, log nem trilha; `confirm` não abre sessão nem escreve em tabela do segundo fator; nenhum caminho responde 401 | fecha ao abrir o PR |
 | PR-4 | 26–30 | as telas consomem o PR-3 | critério 13; `npx vitest run __tests__/users/forgotPassword.test.tsx __tests__/users/resetPassword.test.tsx`; paridade pt/en; o texto depois do envio é um só; carregar a página não chama a API | fecha ao abrir o PR |
 | PR-5 | 31–36 | o telefone é um dado com tela própria | critérios 8, 9, 27 e 32; `npx jest src/features/users/__tests__/recoveryPhoneCadastro.integration.test.ts --runInBand`, `npx vitest run __tests__/users/telefoneRecuperacao.test.tsx` e build de produção; invariantes: o número inteiro nunca sai em resposta, evento ou log; funcionário nunca é levado à página; falha da consulta não prende a pessoa | fecha ao abrir o PR |
-| PR-6 | 37–44 | abrir, esperar, emitir e fechar são a vida de um pedido | critérios 7 e 28 a 31; `npx jest src/jobs/__tests__/resetPasswordCli.integration.test.ts --runInBand`; invariantes: nenhum link antes de `availableAt`; a equipe nunca grava nem lê senha; o pedido não guarda documento, CNPJ, telefone nem imagem; o aviso sai antes de o pedido existir; o item 44 só entra com F-RS-1 (a) ratificado | fecha ao abrir o PR |
+| PR-6 | 37–44 | abrir, esperar, emitir e fechar são a vida de um pedido | critérios 7 e 28 a 31; `npx jest src/jobs/__tests__/resetPasswordCli.integration.test.ts --runInBand`; invariantes: nenhum link antes de `availableAt`; a equipe nunca grava nem lê senha; o pedido não guarda documento, CNPJ, telefone nem imagem; o aviso sai antes de o pedido existir; o link do funcionário (item 44) nunca imprime sem `--dono-pediu` | fecha ao abrir o PR |
 | PR-7 | 45–46 | a faixa só existe com o estado do PR-6 | `npx vitest run __tests__/users/avisoLiberacaoSenha.test.tsx`; paridade pt/en; sem pedido, a faixa não aparece | fecha ao abrir o PR |
 | PR-8 | 47–49 | o link do funcionário depende do vínculo e da tela da equipe | critério 33; `npx jest src/features/users/__tests__/passwordResetLinkDono.integration.test.ts --runInBand`; invariantes: o id de usuário nunca vem do cliente; vínculo de outro dono responde 404; o dono não gera link para si | fecha ao abrir o PR |
 
@@ -573,9 +575,11 @@ B e PR-6 trazem migration).
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-RS-1** | Enquanto o PR-8 não existe (espera a UT-2.2), como volta o funcionário que perdeu a senha e não recebe o e-mail? | **(a)** A equipe gera o link por comando, na hora, quando o dono pede (item 44). Custo: a equipe passa a poder emitir link de funcionário sem vídeo nem espera, com registro; o pedido do dono é conferido por fora, sem prova no sistema. **(b)** Nada novo: quem tem papel `ADMIN` define uma senha pela tela de edição, como já pode hoje (H5). Custo: essa pessoa conhece a senha do funcionário até ele trocar. **(c)** O funcionário espera o PR-8. Custo: fica sem entrar por tempo indefinido | **(a)**: é o que você já aceitou para o segundo fator (F-2F-2: "A Luminaris também pode") e ninguém além do funcionário conhece a senha | H5; Odoo `res_users.py:165-176` (quem gera é outro usuário com poder, por link) | **PENDENTE** |
+| **F-RS-1** | Enquanto o PR-8 não existe (espera a UT-2.2), como volta o funcionário que perdeu a senha e não recebe o e-mail? | **(a)** A equipe gera o link por comando, na hora, quando o dono pede (item 44). Custo: a equipe passa a poder emitir link de funcionário sem vídeo nem espera, com registro; o pedido do dono é conferido por fora, sem prova no sistema. **(b)** Nada novo: quem tem papel `ADMIN` define uma senha pela tela de edição, como já pode hoje (H5). Custo: essa pessoa conhece a senha do funcionário até ele trocar. **(c)** O funcionário espera o PR-8. Custo: fica sem entrar por tempo indefinido | **(a)**: é o que você já aceitou para o segundo fator (F-2F-2: "A Luminaris também pode") e ninguém além do funcionário conhece a senha | H5; Odoo `res_users.py:165-176` (quem gera é outro usuário com poder, por link) | **RATIFICADO (dono, 22/12/2026, 11º questionário): (a)** |
 
-Sem resposta, o PR-6 sai sem o item 44 e vale a (b), que é o que o código já faz.
+Fala do dono, em texto livre: "Equipe gera link, depois vamos adicionar auth por 2 fatores" ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]).
+Leitura da sessão: o link pela equipe vale desde o PR-6. O "depois" é o BRIEF do segundo fator (#1746), que já cobre a
+conta do funcionário; quando ele ligar o fator, o link troca a senha e **não** desliga o fator, como nas outras contas.
 
 ### Leituras desta sessão, a confirmar
 
@@ -601,8 +605,7 @@ Sem resposta, o PR-6 sai sem o item 44 e vale a (b), que é o que o código já 
 
 ## Insumos ausentes
 
-- Formato exato da recusa por limite na API do Gmail: não lido. Vira o item 11 (ler antes de codar).
-- Se o teto de 2 000 do Google conta envio pela API: PRE-ADR §3.8, grau I. O teto da instância não depende disso.
+- O teto diário do Google vale também para envio pela API (mesma página do item 11). O número 2 000 vem do PRE-ADR §3.8.
 - Requisitos de SPF, DKIM e DMARC: PRE-ADR §3.9, passo do dono.
 - Nome do router e da tela de funcionários da UT-2.2 e da UT-5: ainda fora da `main`. O PR-8 assume o prefixo
   `/api/tenant/members` (BRIEF do segundo fator, linha 179).
@@ -693,5 +696,5 @@ Sem resposta, o PR-6 sai sem o item 44 e vale a (b), que é o que o código já 
 
 > executa o BRIEF `docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md`, PRs 0 a 7, na ordem das dependências de merge;
 > o PR-4 só com a conta do Google provisionada e o PR-2 na `main`; o PR-5 no caso A se o PR-1b do segundo fator já
-> estiver na `main`, senão no caso B; o PR-6 sem o item 44 enquanto o F-RS-1 não for respondido; o PR-8 só depois da
+> estiver na `main`, senão no caso B; o PR-8 só depois da
 > UT-2.2 e da tela de funcionários; revisão independente em todos.

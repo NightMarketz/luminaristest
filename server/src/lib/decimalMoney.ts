@@ -3,7 +3,7 @@
  * `docs/plano/decisoes/D-2026-11-24-CENTAVOS-EXATOS-FORKS.md`; lacuna L-20261124-062159-5b0a).
  *
  * Sem import: o motor (`SalesPlugin`), o razão, o subrazão e o binding alcançam este módulo sem passar pelo núcleo contábil
- * (F-CE-9 a). As BORDAS (`lib/saleLine.reaisToCents`, `accountingBinding/interpreter/money.centsFromReais`) seguem donas do
+ * (F-CE-9 a). As BORDAS (`lib/saleLine.reaisToCents`, `features/accountingBinding/domain/interpreter/money.centsFromReais`) seguem donas do
  * seu contrato de erro e do teto `MAX_CENTS`; aqui só mora o arredondamento.
  *
  * Dois corpos coexistem de propósito, e UMA constante escolhe qual vale (F-CE-5 a: corte único, sem flag de ambiente):

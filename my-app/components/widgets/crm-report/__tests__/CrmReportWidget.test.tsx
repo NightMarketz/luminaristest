@@ -214,6 +214,25 @@ describe('CrmReportWidget', () => {
       expect(svc.run.mock.calls.map((c) => c[0])).toEqual(['r2']);
     });
 
+    it('trocar de relatório com o GET do novo pendente mostra Carregando, não a tela do anterior', async () => {
+      let releaseB: () => void = () => {};
+      svc.get.mockImplementation((id: string) =>
+        id === 'r1'
+          ? ok(report)
+          : new Promise((r) => (releaseB = () => r({ success: true, data: { ...report, id: 'r2', name: 'Outro' } }))),
+      );
+      svc.list.mockImplementation(() => ok([report, { ...report, id: 'r2', name: 'Outro' }]));
+      render(<CrmReportWidget id="w1" initialConfig={{ reportId: 'r1' }} />);
+      await waitFor(() => expect(svc.run).toHaveBeenCalledWith('r1', expect.anything()));
+      await waitFor(() => expect(screen.queryByText('Carregando…')).toBeNull());
+      fireEvent.click(screen.getByLabelText('Escolher o relatório'));
+      fireEvent.click(await screen.findByText('Outro'));
+      expect(await screen.findByText('Carregando…')).toBeTruthy();
+      expect(svc.run.mock.calls.map((c) => c[0])).toEqual(['r1']);
+      releaseB();
+      await waitFor(() => expect(svc.run).toHaveBeenCalledWith('r2', expect.anything()));
+    });
+
     it('lista que falha num widget novo tem "Tentar de novo"', async () => {
       svc.list.mockRejectedValueOnce({ success: false, code: 'X', message: 'x', status: 500 });
       render(<CrmReportWidget id="w1" />);
