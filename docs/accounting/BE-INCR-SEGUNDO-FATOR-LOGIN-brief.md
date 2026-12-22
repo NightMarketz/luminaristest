@@ -23,11 +23,13 @@ COMO FICA:      antes: usuário e senha -> entra.
 CUSTO E RISCO:  4 PRs, todos com revisão independente (tema de login). Uma dependência nova na tela (desenhar o QR).
                 Uma chave nova no servidor para cifrar os segredos: sem ela, quem ligou o fator não entra (falha
                 fechada). O que pode dar errado: relógio do servidor errado recusa todo código.
-VOCÊ DECIDE:    F-2F-4 códigos de recuperação: recomendo ter (10 códigos, uso único). O Odoo não tem.
+VOCÊ DECIDE:    F-2F-2 quem desliga o fator de outra pessoa: recomendo só o administrador da instância, como o Odoo.
+                Dar esse poder também ao dono do tenant sobre o funcionário dele é poder novo; fica para depois.
+                F-2F-4 códigos de recuperação: recomendo ter (10 códigos, uso único). O Odoo não tem.
                 F-2F-5 dono da conta que perdeu o celular e os códigos: recomendo liberar por comando no servidor,
                 feito pelo DevOps depois de conferir a identidade por fora do sistema.
                 Já respondidos pela consulta ao Odoo (diga se quiser diferente): ninguém é obrigado (F-2F-1);
-                o administrador desliga o fator de outro usuário (F-2F-2); lembrar aparelho por 90 dias (F-2F-3).
+                lembrar aparelho por 90 dias (F-2F-3).
                 Nó no plano: o tema está como PROPOSTO no destino §13; a regra do vault pede PRE-ADR antes do nó.
                 Recomendo que a sua resposta a este BRIEF valha como a ratificação e o nó nasça com ela.
 ```
@@ -78,7 +80,8 @@ recuperação; (5) sessões abertas ao ligar e desligar, limite de tentativas e 
 **Fonte:** (1), (2), (3), (5): Odoo. (4): nenhum dos dois. (2) para o administrador único: nenhum dos dois.
 **Regra adotada (D-2026-12-03-ODOO):**
 1. Opcional. Cada usuário liga o próprio fator; ninguém liga pelo outro. Para ligar, confirma a senha e um código válido.
-2. O administrador desliga o fator de outro usuário, confirmando a própria senha. O usuário desliga o próprio.
+2. O administrador desliga o fator de outro usuário, confirmando a própria senha. O usuário desliga o próprio. (Aqui a
+   regra não foi adotada sozinha: virou o fork F-2F-2, porque "administrador" tem mais de uma leitura no Luminaris.)
 3. Lembrar aparelho existe: cookie `httpOnly`, 90 dias. Trocar a senha ou desligar o fator revoga todos os aparelhos.
 5. Ligar ou desligar encerra as outras sessões e mantém a atual. Até 5 conferências de código por conta a cada 3 600 s;
    acerto zera a conta. O servidor guarda o contador do último código aceito e recusa contador igual ou menor.
@@ -100,10 +103,10 @@ e `commands/`, termos `recover|backup[_ -]?code|scratch|lost`: 14 de 14 arquivos
 **Configurações e ligações varridas:** Odoo `res_config_settings.py` (aberto), `views/res_users_views.xml` (aberto),
 `wizard/` (aberto), `static/src/` (varrido pelo termo acima). Frappe `system_settings.json` (varrido). `hooks.py`: não varri.
 **Não olhei:** `auth_totp_portal`; o e-mail de aviso de segurança do `auth_totp_mail`; `auth_passkey`.
-**No Luminaris:** "administrador" traduz-se em duas figuras: o `ADMIN` da instância sobre contas que não são de
-plataforma (mesma régua do #1720, papel do alvo lido do banco) e o dono do tenant sobre o próprio funcionário ativo
-(`authState.membership.tenantUserId`, `auth.ts:132-150`). O módulo não tem nó autorizado: a regra fica respondida, mas
-não autoriza construir.
+**No Luminaris:** o "administrador" do Odoo é o `ADMIN` da instância, sobre contas que não são de plataforma (mesma
+régua do #1720, papel do alvo lido do banco). O dono do tenant desligar o fator do próprio funcionário **não** vem do
+Odoo: é poder novo, e por isso o ponto (2) vira o fork F-2F-2, pendente. O módulo não tem nó autorizado: a regra fica
+respondida, mas não autoriza construir.
 
 ## Escolhas tomadas (rotina)
 
@@ -120,14 +123,24 @@ não autoriza construir.
    a linha ganha `deletedAt` e o segredo é sobrescrito por vazio: segredo morto não tem valor de retenção. Classe de
    purga `operacional`.
 6. **Rotas em `/api/auth/second-factor/*`**, não em `/api/users/me/*`: o middleware trata `GET` e `DELETE` de
-   `/api/users/**` como só de ADMIN (`auth.ts:67-70`).
+   `/api/users/**` como só de ADMIN (`auth.ts:67-70`). O funcionário só alcança `GET /api/auth/me` e
+   `POST /api/auth/logout` (`tenantMemberGate.ts:33-43`); o item 10a abre as rotas novas para ele.
 7. **Desafio entre a senha e o código:** cookie `lumi_mfa`, `httpOnly`, `Path=/api/auth`, 300 s, assinado com chave
-   derivada da `JWT_SECRET` (nunca valida como sessão).
+   derivada da `JWT_SECRET` (nunca valida como sessão). Carrega a conta, a versão do token e a escolha de "lembrar-me"
+   feita no passo da senha.
 8. **Códigos de recuperação** (se F-2F-4 = ter): 10 códigos de 16 caracteres base32 (80 bits), mostrados uma vez,
    guardados como SHA-256. Com 80 bits aleatórios, o hash simples basta.
 9. **Trilha:** mudança de estado vai à trilha encadeada (`AuditService.append`, na mesma transação). Código errado vai ao
    log (`auth.denied`), não à trilha: é condição do cliente e encheria a cadeia.
 10. **Relógio:** a conferência usa a hora do servidor. Nenhuma tolerância além dos 30 s do Odoo.
+11. **Código de resposta:** com a sessão válida, senha ou código errado responde **400** (`CURRENT_PASSWORD_INVALID`,
+    `SECOND_FACTOR_INVALID`), como a troca de senha (`UserService.ts:231-240`): a tela trata 401 como sessão expirada e
+    deslogaria por um erro de digitação. No passo do login não há sessão: ali é 401, e a tela isenta todo caminho sob
+    `/auth/login/` (item 10 do BRIEF de cookie).
+12. **Limite das rotas que pedem senha** (`setup`, `disable`, `recovery-codes`, `reset`): `express-rate-limit` por
+    usuário logado, 5 respostas de erro por 3 600 s, contado antes do handler. Em memória, como o limite do login
+    (`routes/auth.ts:8-15`); vale porque a instância roda um processo de servidor (`docker-compose.base.yml`, um serviço
+    `server`). O limite de senha do `PUT /api/users/:id` não entra aqui: é lacuna registrada pelo coordenador.
 
 ## Checklist numerado (um commit por item, id no título)
 
@@ -143,10 +156,11 @@ não autoriza construir.
    (`canManageOwnSecondFactor`, `canResetSecondFactor(actor, targetUserId, targetRole)`), `secondFactorController`,
    Factory, DTOs Zod `.strict()` com snapshot de shape.
 5. **Iniciar** — `POST /api/auth/second-factor/setup` `{ currentPassword }`: cria linha pendente e devolve
-   `{ secret, otpauthUri }`. Repetir antes de confirmar troca o segredo pendente. Já ligado: 409.
+   `{ secret, otpauthUri }`. Repetir antes de confirmar troca o segredo pendente. Já ligado: 409. Senha errada: 400.
 6. **Confirmar** — `POST /api/auth/second-factor/confirm` `{ code }`: código válido liga o fator, grava o contador,
    gera os códigos de recuperação (F-2F-4), sobe a versão do token na mesma transação e regrava o cookie de sessão
-   deste aparelho. Resposta: `{ enabledAt, recoveryCodes }`. Os códigos nunca mais são devolvidos.
+   deste aparelho. Resposta: `{ enabledAt, recoveryCodes }`. Os códigos nunca mais são devolvidos. Código errado: 400
+   `SECOND_FACTOR_INVALID`, e conta no bloqueio do item 13.
 7. **Estado** — `GET /api/auth/second-factor`: `{ enabled, enabledAt, recoveryCodesRemaining }`. Nunca o segredo.
 8. **Desligar** — `POST /api/auth/second-factor/disable` `{ currentPassword }`: soft-delete, segredo sobrescrito,
    códigos de recuperação invalidados, versão do token sobe, cookie deste aparelho regravado.
@@ -155,20 +169,31 @@ não autoriza construir.
 10. **Trilha e gates do diff:** eventos `second_factor.enabled`, `second_factor.disabled`,
     `second_factor.recovery_codes_regenerated` na allowlist do `auditCanonical.ts`, só com `userId` e contagens;
     classe de purga dos dois models em `PurgeDeletedRecords.ts`; caminhos no OpenAPI.
+10a. **Funcionário alcança as rotas:** a família `auth` do `MEMBER_GATE_TABLE` (`tenantMemberGate.ts:33-43`) ganha
+    `GET /api/auth/second-factor` (exato) e `POST /api/auth/second-factor` (prefixo). A rota de reset fica na família
+    `users`, fechada ao funcionário. O passo do login é rota pública e não passa pelo gate (`tenantMemberGate.ts:122`).
+10b. **Limite das rotas com senha** (escolha 12) em `setup`, `disable` e `recovery-codes`, no `routes/auth.ts`. O do
+    `reset` entra com a rota, no item 15.
 
 ### PR-2 — servidor: o login pede o código; bloqueio; reset
 
 11. **Login em dois passos:** senha certa e fator ligado: `POST /api/auth/login` responde 200
-    `{ secondFactorRequired: true }`, grava o cookie de desafio e **não** grava sessão. Sem fator: igual a hoje.
+    `{ secondFactorRequired: true }`, grava o cookie de desafio (com o `rememberMe` recebido) e **não** grava sessão.
+    Sem fator: igual a hoje.
 12. **Conferir** — `POST /api/auth/login/second-factor` `{ code }` ou `{ recoveryCode }` (rota pública no
     `publicApiRoutes`, com a guarda de origem do BRIEF irmão): certo, grava a sessão, apaga o desafio e devolve
-    `{ user }`. O contador sobe por `UPDATE … WHERE lastCounter < :novo`; zero linhas alteradas é recusa.
-13. **Bloqueio:** 5 conferências erradas por conta em 3 600 s, guardadas na linha do fator; a 6ª responde 429
-    `SECOND_FACTOR_LOCKED` com `retryAfterSeconds`. Acerto zera. Código de recuperação errado conta igual.
+    `{ user }`. A sessão sai com o prazo da escolha guardada no desafio: 30 dias com "lembrar-me", 24 h sem. O
+    contador sobe por `UPDATE … WHERE lastCounter < :novo`; zero linhas alteradas é recusa.
+13. **Bloqueio:** no máximo 5 conferências por conta em 3 600 s sem acerto. **Conta antes de conferir:** cada tentativa
+    faz primeiro `UPDATE … SET failedCount = failedCount + 1 WHERE id = :id AND failedCount < 5` (janela vencida:
+    `failedCount = 1, failedSince = agora`, também condicional). Zero linhas alteradas responde 429
+    `SECOND_FACTOR_LOCKED` com `retryAfterSeconds`, sem conferir o código. Só então o código é conferido; acerto zera a
+    conta. Assim uma rajada em paralelo nunca confere mais de 5. Código de recuperação conta igual. O `confirm` do
+    item 6 usa a mesma conta.
 14. **Código de recuperação:** vale uma vez (`UPDATE … WHERE usedAt IS NULL`); evento `second_factor.recovery_code_used`.
 15. **Reset por outro** — `POST /api/users/:id/second-factor/reset` `{ currentPassword }`: `ADMIN` da instância sobre
-    conta que não é de plataforma, ou dono do tenant sobre funcionário ativo dele. Desliga o fator do alvo, sobe a
-    versão do token do alvo. Evento `second_factor.reset`, com ator e alvo.
+    conta que não é de plataforma (F-2F-2 = a). Desliga o fator do alvo, sobe a versão do token do alvo. Evento
+    `second_factor.reset`, com ator e alvo. Senha do administrador errada: 400. Mesmo limite da escolha 12, por ator.
 16. **Reset por comando** (só com F-2F-5 = a) — `server/src/jobs/resetSecondFactorCli.ts`, no molde do
     `grantPlatformAdminCli.ts`: recebe o e-mail da conta, desliga o fator, grava `second_factor.reset` com
     `actorType: 'SYSTEM'`. Repetir sobre conta sem fator não escreve nada.
@@ -225,13 +250,25 @@ não autoriza construir.
    uma recebe sessão — *Verificação:* `*.integration.test.ts`
 10. **Dado** um aparelho lembrado, **quando** a senha da conta é trocada, **então** o próximo login naquele aparelho
     volta a pedir o código — *Verificação:* `*.integration.test.ts`
+11. **Dado** um funcionário ativo de um tenant, **quando** inicia e confirma o fator, entra com senha e código e depois
+    desliga com a própria senha, **então** cada passo responde 2xx (hoje o gate responde 403); **quando** chama o reset
+    de outra conta, **então** recebe 403 — *Verificação:* `*.integration.test.ts`
+12. **Dado** login com `rememberMe: true` e fator ligado, **quando** o código é aceito, **então** o cookie de sessão sai
+    com `Max-Age` de 2 592 000 s; **dado** `rememberMe` ausente, **então** 86 400 s — *Verificação:*
+    `*.integration.test.ts`
+13. **Dado** a conta com zero erro na janela, **quando** chegam 10 conferências erradas ao mesmo tempo, **então** no
+    máximo 5 recebem 401 e as outras recebem 429, e `failedCount` termina em 5 — *Verificação:*
+    `*.integration.test.ts`
 
 - [ ] `lib/totp.ts` devolve os códigos dos vetores de teste da RFC 6238 (SHA-1) e recusa código fora da janela de 30 s
   para trás e para frente — *Verificação:* `*.test.ts`
 - [ ] O segredo nunca aparece em resposta depois do `setup`, nem em log, nem na trilha (teste varre as respostas e o
   payload dos eventos) — *Verificação:* `*.integration.test.ts`
-- [ ] Senha errada em `setup`, `disable`, `recovery-codes` e `reset` responde 401 e nada muda — *Verificação:*
-  `*.integration.test.ts`
+- [ ] Senha errada em `setup`, `disable`, `recovery-codes` e `reset` responde 400 `CURRENT_PASSWORD_INVALID`, nada muda
+  e a sessão segue válida (`GET /api/auth/me` 200 em seguida); a 6ª errada em 3 600 s responde 429; de 10 senhas
+  erradas enviadas ao mesmo tempo, no máximo 5 respondem 400 e as outras 429 — *Verificação:* `*.integration.test.ts`
+- [ ] Código errado no `confirm` responde 400 `SECOND_FACTOR_INVALID`; código errado no passo do login responde 401 e a
+  tela não dispara "sessão expirada" — *Verificação:* `*.integration.test.ts` e `vitest`
 - [ ] `confirm` sem `setup` antes responde 409; `setup` com fator já ligado responde 409; `reset` de id que não existe
   responde 404 — *Verificação:* `*.integration.test.ts`
 - [ ] Passo do código no login: campo recebe foco, Enter envia, erro aparece junto do campo e é lido por leitor de tela
@@ -242,7 +279,7 @@ não autoriza construir.
   *Verificação:* `runbook-tela`
 - [ ] Todas as chaves novas existem em `pt` e `en` (paridade i18n) — *Verificação:* `vitest`
 - [ ] **Não funcional:** no máximo 5 conferências erradas por conta a cada 3 600 s, e código aceito só dentro de 30 s do
-  relógio do servidor, medido nos testes dos critérios 4 e do `totp` — *Verificação:* `*.integration.test.ts`
+  relógio do servidor, medido nos testes dos critérios 4 e 13 e do `totp` — *Verificação:* `*.integration.test.ts`
 
 ### Bordas, por contrato
 
@@ -251,10 +288,10 @@ não autoriza construir.
 | Dado antigo | Conta sem linha de fator = fator desligado; login igual a hoje. Nenhuma conta muda na migration. |
 | Repetição | `setup` repetido troca o segredo pendente. `confirm` repetido: 409. `disable` sem fator: 409. Reset por comando sem fator: não escreve. |
 | Concorrência | Mesmo código em dois pedidos: vence o primeiro `UPDATE` (critério 9). Dois `confirm`: a unicidade `(userId, slot)` deixa um. Troca de senha entre a senha e o código: o desafio carrega a versão do token e é recusado (401). |
-| Uso errado | `code` e `recoveryCode` juntos ou nenhum: 400. Código que não é 6 dígitos: 400. Desafio ausente ou vencido: 401 `SECOND_FACTOR_CHALLENGE_EXPIRED`. Id inexistente no reset: 404. |
-| Quem pode | `setup`, `confirm`, `disable`, `recovery-codes`, `devices`: só a própria conta, logada. Reset: `ADMIN` sobre conta que não é de plataforma; dono do tenant sobre funcionário ativo dele. Conta de plataforma: só por comando. |
-| Contagem | Conta toda conferência errada (código, recuperação) da conta, de qualquer IP. Recomeça no acerto ou 3 600 s depois da primeira da janela. O limite por IP do login (`routes/auth.ts:8`) segue valendo por cima. |
-| Limite que recusa | 5 por 3 600 s recusa (429). Códigos de recuperação restantes só informam. |
+| Uso errado | `code` e `recoveryCode` juntos ou nenhum: 400. Código que não é 6 dígitos: 400. Com sessão, senha ou código errado: 400. No passo do login, código errado: 401 `SECOND_FACTOR_INVALID`; desafio ausente ou vencido: 401 `SECOND_FACTOR_CHALLENGE_EXPIRED`. Id inexistente no reset: 404. |
+| Quem pode | `setup`, `confirm`, `disable`, `recovery-codes`, `devices`: só a própria conta, logada, dono ou funcionário ativo (item 10a). Reset: só `ADMIN`, sobre conta que não é de plataforma (F-2F-2 = a); funcionário e `USER` comum recebem 403. Conta de plataforma: só por comando. |
+| Contagem | Toda conferência de código ou de recuperação conta **antes** de ser conferida, de qualquer IP (item 13). Recomeça no acerto ou 3 600 s depois da primeira da janela. Rotas com senha: 5 erros por usuário em 3 600 s, em memória; recomeça com a janela ou com o reinício do processo. O limite por IP do login (`routes/auth.ts:8`) segue valendo por cima. |
+| Limite que recusa | 5 conferências por 3 600 s recusam (429 `SECOND_FACTOR_LOCKED`). 5 senhas erradas por 3 600 s nas rotas com senha recusam (429). Códigos de recuperação restantes só informam. |
 | Efeito ao lado | `SecondFactorService` é o único que escreve os três models, a versão do token (pelo `UserRepository`) e os eventos. Os cookies saem do `sessionCookie`. |
 | Formato gravado | `second_factor.*` na trilha, payload `{ userId, actorUserId?, recoveryCodesRemaining? }`. Cookies `lumi_mfa` e `lumi_td`. |
 
@@ -312,7 +349,9 @@ export const LoginResponse = z.union([
   z.object({ user: UserReadSchema }).strict(),
   z.object({ secondFactorRequired: z.literal(true) }).strict(),
 ]);
-// erros: 401 SECOND_FACTOR_INVALID | SECOND_FACTOR_CHALLENGE_EXPIRED · 429 SECOND_FACTOR_LOCKED { retryAfterSeconds } · 503 second_factor_key_missing
+// com sessão: 400 CURRENT_PASSWORD_INVALID | SECOND_FACTOR_INVALID · 429 (limite das rotas com senha)
+// no passo do login: 401 SECOND_FACTOR_INVALID | SECOND_FACTOR_CHALLENGE_EXPIRED · 429 SECOND_FACTOR_LOCKED { retryAfterSeconds }
+// os dois: 503 second_factor_key_missing
 ```
 
 ### Testes-guarda que falhariam hoje
@@ -321,14 +360,16 @@ export const LoginResponse = z.union([
 - `server/src/features/users/__tests__/secondFactorCadastro.integration.test.ts` (critérios 1 e 6, checklist de erro).
 - `server/src/features/users/__tests__/secondFactorLogin.acceptance.test.ts` (critérios 2 a 5, 8 e 9).
 - `server/src/features/users/__tests__/secondFactorReset.integration.test.ts` (critério 7).
+- `server/src/features/users/__tests__/secondFactorParalelo.integration.test.ts` (critérios 9 e 13).
+- `server/src/middleware/__tests__/tenantMemberGate.*` ganha os casos do critério 11 (hoje 403).
 - `my-app/__tests__/users/loginSegundoFator.test.tsx` e `perfilSeguranca.test.tsx`.
 
 ## Fases
 
 | PR | Itens | Testa-se junto porque | A revisão deve provar | Handoff |
 |---|---|---|---|---|
-| PR-1 | 1–10 | ligar e desligar formam o ciclo de vida do segredo | critérios 1 e 6; `npx jest src/lib/__tests__/totp.test.ts --selectProjects unit` e `npx jest src/features/users/__tests__/secondFactorCadastro.integration.test.ts --runInBand`; invariantes: segredo nunca em resposta, log ou trilha; sem keyring responde 503; login ainda não muda | fecha ao abrir o PR |
-| PR-2 | 11–18 | o passo do login, o bloqueio e o reset decidem quem entra | critérios 2 a 5 e 7 a 9; `npx jest src/features/users/__tests__/secondFactorLogin.acceptance.test.ts --runInBand`; invariantes: conta sem fator loga como antes; desafio nunca vale como sessão; nenhuma resposta distingue "código errado" de "código reusado" | fecha ao abrir o PR |
+| PR-1 | 1–10b | ligar e desligar formam o ciclo de vida do segredo | critérios 1, 6 e a parte de ligar e desligar do 11; `npx jest src/lib/__tests__/totp.test.ts --selectProjects unit` e `npx jest src/features/users/__tests__/secondFactorCadastro.integration.test.ts --runInBand`; invariantes: segredo nunca em resposta, log ou trilha; sem keyring responde 503; login ainda não muda | fecha ao abrir o PR |
+| PR-2 | 11–18 | o passo do login, o bloqueio e o reset decidem quem entra | critérios 2 a 5, 7 a 9 e 11 a 13; `npx jest src/features/users/__tests__/secondFactorLogin.acceptance.test.ts --runInBand`; invariantes: conta sem fator loga como antes; desafio nunca vale como sessão; nenhuma resposta distingue "código errado" de "código reusado" | fecha ao abrir o PR |
 | PR-3 | 19–23 | as telas consomem os dois PRs do servidor | `npx vitest run __tests__/users`; build de produção (tela com `withAuth`); paridade pt/en | fecha ao abrir o PR |
 | PR-4 | 24–28 | lembrar aparelho é um recurso inteiro, do model à tela | critério 10; cookie de outra conta não pula o código; revogar um não revoga os outros | fecha ao abrir o PR |
 
@@ -342,8 +383,8 @@ migration).
 
 | PR | Branch | Sobreposição | Dependências | Tamanho | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|
-| PR-1 | `dev/segundo-fator-cadastro` | conferir `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts` | PR-1 do BRIEF de cookie na `main`; F-2F-4 respondido | 19 arquivos, ~780 linhas; passa de 15 porque as camadas (repositório, serviço, política, controller, DTO, Factory) mais os gates do diff (trilha, purga, OpenAPI, snapshot) não se testam separadas | nada muda para quem usa; DevOps provisiona `AUTH_TOTP_KEYS` | `git revert`; migration aditiva: as tabelas ficam órfãs e vazias |
-| PR-2 | `dev/segundo-fator-login` | conferir `authController.ts`, `routes/auth.ts`, `middleware/auth.ts` | PR-1; PR-3 do BRIEF de cookie na `main`; F-2F-5 respondido para o item 16 | 13 arquivos, ~650 linhas | quem tiver fator ligado pela API passa a receber o desafio | `git revert`; o login volta a um passo e as linhas de fator ficam sem efeito |
+| PR-1 | `dev/segundo-fator-cadastro` | conferir `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `PurgeDeletedRecords.ts` | PR-1 do BRIEF de cookie na `main`; F-2F-4 respondido | 22 arquivos, ~800 linhas; passa de 15 porque as camadas (repositório, serviço, política, controller, DTO, Factory) mais os gates do diff (trilha, purga, OpenAPI, snapshot) não se testam separadas | nada muda para quem usa; DevOps provisiona `AUTH_TOTP_KEYS` | `git revert`; migration aditiva: as tabelas ficam órfãs e vazias |
+| PR-2 | `dev/segundo-fator-login` | conferir `authController.ts`, `routes/auth.ts`, `middleware/auth.ts` | PR-1; PR-3 do BRIEF de cookie na `main`; F-2F-2 respondido para o item 15 e F-2F-5 para o item 16 | 13 arquivos, ~650 linhas | quem tiver fator ligado pela API passa a receber o desafio | `git revert`; o login volta a um passo e as linhas de fator ficam sem efeito |
 | PR-3 | `dev/segundo-fator-tela` | conferir `my-app/pages/users/**`, `common.json` | PR-2 | 14 arquivos, ~750 linhas; dependência nova `qrcode` | o usuário liga o fator no perfil | `git revert`; quem ligou segue recebendo o desafio sem tela: reverter junto o PR-2, ou desligar por reset |
 | PR-4 | `dev/segundo-fator-aparelho` | conferir `schema.prisma`, `UserService.ts` | PR-3 | 14 arquivos, ~600 linhas | caixa "lembrar este aparelho" e lista no perfil | `git revert`; migration aditiva; os cookies `lumi_td` passam a ser ignorados |
 
@@ -352,12 +393,13 @@ migration).
 | Fork | Pergunta | Opções | Recomendada ou adotada | Fonte | Status |
 |---|---|---|---|---|---|
 | **F-2F-1** | Obrigatório para quem? | (a) ninguém: cada um liga o seu; (b) dono e administradores; (c) todos | **(a)** | Odoo `res_users.py` (`action_totp_enable_wizard` só para si); a política de impor depende de e-mail | **RESPONDIDO — D-2026-12-03-ODOO** |
-| **F-2F-2** | Usuário comum ou funcionário perdeu o aparelho: quem libera? | (a) o administrador desliga, com a própria senha; (b) só o suporte | **(a)** | Odoo `action_totp_disable` | **RESPONDIDO — D-2026-12-03-ODOO** |
+| **F-2F-2** | Usuário comum ou funcionário perdeu o aparelho: quem desliga o fator dele? | (a) só o `ADMIN` da instância, com a própria senha, como o Odoo; (b) o `ADMIN` e também o dono do tenant sobre o funcionário ativo dele; (c) só o suporte, por comando | **(a)**. É a regra do Odoo e o menor poder. (b) é poder novo do dono do tenant, sem tela ainda em [[USUARIOS-DO-TENANT]]; pode entrar depois, sem refazer nada. Efeito de (a): funcionário de tenant cujo dono não é `ADMIN` depende do `ADMIN` ou do suporte | Odoo `action_totp_disable` (administrador ou a própria pessoa) | **PENDENTE** |
 | **F-2F-3** | Lembrar aparelho? | (a) sim, 90 dias, revogado na troca de senha; (b) não | **(a)** | Odoo `controllers/home.py` (`TRUSTED_DEVICE_AGE_DAYS = 90`), `change_password` | **RESPONDIDO — D-2026-12-03-ODOO** |
 | **F-2F-4** | Ter códigos de recuperação? | (a) sim: 10 códigos de uso único, gerados ao ligar; (b) não, como o Odoo: perdeu o aparelho, só o administrador libera | **(a)**. Tenant de um usuário só (o dono) não tem administrador acima: sem códigos, celular perdido só se resolve pelo suporte | Odoo e Frappe não têm (busca negativa acima); ponto de partida da rodada | **PENDENTE** |
 | **F-2F-5** | O dono da conta (ou o único administrador) perdeu o aparelho e os códigos: quem libera? | (a) comando no servidor, rodado pelo DevOps depois de conferir a identidade por fora do sistema (como: você define); (b) ninguém: a conta fica inacessível; (c) esperar o e-mail e liberar por link | **(a)**. É o mesmo caminho que já concede papel de plataforma (`grantPlatformAdminCli.ts`). (c) depende de [[EMAIL-CONECTORES]], sem BRIEF | nenhum dos dois ERPs trata dentro do aplicativo | **PENDENTE** |
 
-Com F-2F-4 = (b), saem o item 9, o item 14, o model `UserRecoveryCode` e o critério 5. Com F-2F-5 = (b), sai o item 16.
+Com F-2F-2 = (b), o item 15 e a política ganham o dono do tenant (`authState.membership.tenantUserId`, `auth.ts:132-150`) e
+um critério de aceite próprio; com (c), saem o item 15 e o item 21. Com F-2F-4 = (b), saem o item 9, o item 14, o model `UserRecoveryCode` e o critério 5. Com F-2F-5 = (b), sai o item 16.
 
 ## Destino do dado que já existe e como reverter
 
@@ -377,9 +419,8 @@ Com F-2F-4 = (b), saem o item 9, o item 14, o model `UserRecoveryCode` e o crit�
 ## Insumos ausentes
 
 - **Backup das chaves de ambiente.** Não li o roteiro de backup para saber se variáveis de ambiente entram nele.
-- **Capacidade de membro de tenant para o reset.** Li que o vínculo traz `tenantUserId` (`IUserRepository.ts:10`);
-  não li a tela nem a política de [[USUARIOS-DO-TENANT]] para saber onde a ação do dono sobre o funcionário aparece.
-  O item 21 cobre a tela de usuários do `ADMIN`; a do dono do tenant fica para quando o nó de usuários tiver tela.
+- **Poder do dono do tenant sobre o funcionário (F-2F-2 b).** Li que o vínculo traz `tenantUserId`
+  (`IUserRepository.ts:10`); não li a tela nem a política de [[USUARIOS-DO-TENANT]]. Só importa se o dono escolher (b).
 
 ## Achados fora de escopo
 
@@ -395,7 +436,9 @@ Com F-2F-4 = (b), saem o item 9, o item 14, o model `UserRecoveryCode` e o crit�
 - "Esqueci a senha".
 - Aviso por e-mail de fator ligado, desligado ou de login em aparelho novo.
 - Pedir o código de novo em ações sensíveis dentro da sessão (trocar senha, cadastrar certificado).
-- Tela do dono do tenant para resetar o fator do funcionário.
+- Dono do tenant desligar o fator do funcionário, enquanto o F-2F-2 não for respondido com (b); a tela dele, em
+  qualquer caso.
+- Limite de tentativas de senha no `PUT /api/users/:id` (lacuna registrada pelo coordenador).
 
 ## Dependências de merge
 
@@ -419,7 +462,8 @@ Com F-2F-4 = (b), saem o item 9, o item 14, o model `UserRecoveryCode` e o crit�
 
 - **PR-1:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/lib/totp.ts`,
   `server/src/features/users/**`, `server/src/controllers/secondFactorController.ts`, `server/src/routes/auth.ts`,
-  `server/src/routes/docs/auth.paths.ts`, `server/.env.example`, `deploy/base/docker-compose.base.yml`.
+  `server/src/routes/docs/auth.paths.ts`, `server/src/middleware/tenantMemberGate.ts`,
+  `server/src/middleware/__tests__/**`, `server/.env.example`, `deploy/base/docker-compose.base.yml`.
 - **PR-2:** `server/src/controllers/authController.ts`, `server/src/controllers/secondFactorController.ts`,
   `server/src/routes/auth.ts`, `server/src/routes/users.ts`, `server/src/middleware/auth.ts`, `server/src/lib/jwt.ts`,
   `server/src/lib/sessionCookie.ts`, `server/src/features/users/**`, `server/src/jobs/resetSecondFactorCli.ts`.
@@ -437,4 +481,4 @@ Com F-2F-4 = (b), saem o item 9, o item 14, o model `UserRecoveryCode` e o crit�
 ## Frase de `executa`
 
 > executa o BRIEF `docs/accounting/BE-INCR-SEGUNDO-FATOR-LOGIN-brief.md`, PRs 1 a 4, depois do PR-3 do BRIEF de cookie,
-> com F-2F-4 = (a) e F-2F-5 = (a); cria o nó `SEGUNDO-FATOR-LOGIN` com esta autorização; revisão independente em todos.
+> com F-2F-2 = (a), F-2F-4 = (a) e F-2F-5 = (a); cria o nó `SEGUNDO-FATOR-LOGIN` com esta autorização; revisão independente em todos.
