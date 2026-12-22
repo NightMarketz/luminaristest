@@ -13,7 +13,7 @@ import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import { composeModuleTables } from '@/features/dynamicTables/domain/presets/modules/registry';
 import { resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
 import type { ITableSchema } from '@/features/dynamicTables/models/DynamicTable.model';
-import { runSchedulingRollout } from '@/scripts/scheduling-rollout';
+import { runSchedulingRollout, SchedulingRolloutFailedError } from '@/scripts/scheduling-rollout';
 import { Role } from '@/features/users/models/User.model';
 import type { UserContext } from '@/lib/authUtils';
 
@@ -71,6 +71,33 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await disconnectDb();
+});
+
+describe('L-20261127-123355-d189 — erro numa instância não interrompe as outras', () => {
+  it('as demais rodam e o erro sai no fim, com o dono que falhou', async () => {
+    for (const id of ['ownerA', 'ownerB', 'ownerC']) {
+      await prisma.user.create({ data: { id, username: id, email: `${id}@t.co`, password: 'x', role: Role.USER } });
+      await service.installPresetAsSystem(id, { tables: CoreSystemPreset.tables });
+    }
+    const seen: string[] = [];
+    const effects = {
+      afterDataWrite: () => undefined,
+      afterStructureWrite: async (owner: string) => {
+        seen.push(owner);
+        if (seen.length === 1) throw new Error('falha de teste');
+      },
+    };
+
+    const error = await runSchedulingRollout(new Date('2026-11-27T12:00:00Z'), effects).then(
+      () => null,
+      (e: SchedulingRolloutFailedError) => e,
+    );
+
+    expect(seen).toHaveLength(3);
+    expect(error).toBeInstanceOf(SchedulingRolloutFailedError);
+    expect(error!.failures).toEqual([{ userId: seen[0], error: 'Error: falha de teste' }]);
+    expect(error!.instances.map((i) => i.userId)).toEqual(seen.slice(1));
+  });
 });
 
 describe('rollout da escala numa instância de antes dela', () => {
