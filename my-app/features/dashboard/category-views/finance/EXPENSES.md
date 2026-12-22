@@ -318,7 +318,7 @@ Não existe hoje. Sugestão:
 - **Sibling spokes:** [SALES.md](./SALES.md) · [SHARED.md](./SHARED.md)
 - **Skill:** [`category-view-standard`](../../../../../.claude/skills/category-view-standard) — variant A (single-table)
 - **Compared to:** [`services/`](../../services/) — sibling Variant A na outra category-view
-- **Shared types:** `../types/expenses.types.ts`, `../types/common.types.ts`
+- **Shared types:** `types/expenses.types.ts`, `types/common.types.ts`
 - **Shared hooks:** `useTableRelationLookups`, `useTableColumnControls`, `useFilterPersistence`, `useRenderTypedValue`
 - **Shared components:** `GenericDataSidebar`, `RelationCell`, `RowActionsCell`, `CustomizeColumnsPanel`, `ConfirmDeleteModal`, `FilterBar`, `FilterGroup`, `SortSelect`, `StandardPagination`
 
