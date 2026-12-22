@@ -95,7 +95,8 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
    o envio rodam depois da resposta. Queda entre a resposta e o envio: nada foi gravado, a pessoa pede de novo.
 5. **Três contadores, no banco, contados antes de conferir** (tabela `AuthThrottle`, janela de hora cheia em UTC):
    por endereço de rede (10 por hora) e pelo texto digitado (3 por hora), antes da resposta; pela conta achada (3 por
-   hora), depois dela. O terceiro existe porque usuário e e-mail da mesma conta dariam 6. Guarda só resumo com chave
+   hora e 10 na soma das janelas das últimas 24 horas), depois dela. O teto do dia impede que uma conta só gaste os 30
+   do item 6 (PRE-ADR §3.6, item 2, com o custo). O terceiro existe porque usuário e e-mail da mesma conta dariam 6. Guarda só resumo com chave
    (HMAC) do endereço e do texto. As linhas vivem 24 horas.
 6. **Teto da instância:** 40 mensagens `PLATFORM` em 24 horas móveis (PRE-ADR §3.8). Destas, o link de senha usa no
    máximo 30; os avisos de segurança usam as 40. Sem a reserva, quatro endereços de rede esgotariam o teto só com
@@ -118,7 +119,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     horas. O operador entrega o link numa segunda chamada; se a pessoa perder a hora, não se refaz o vídeo.
 15. **Na liberação, o e-mail de aviso sai antes de o pedido existir.** Se o envio falhar, o operador avisa por outra
     caixa e declara `--avisei-email`. Motivo: a liberação é a saída de quem não recupera por e-mail, também quando a
-    caixa da Luminaris está no teto. Difere do aviso do segundo fator (PRE-ADR §3.7), que não abre sem envio.
+    caixa da Luminaris está no teto. É a mesma regra do aviso do segundo fator (PRE-ADR §3.7).
 16. **Quem entra com a senha cancela o pedido de liberação aberto.** Quem troca a senha pelo link de e-mail também.
 17. **Telefone:** obrigatório para a conta dona de dados. Leitura da sessão que escreveu o PRE-ADR ("Opcional" era
     outra opção), gravada em `D-2026-12-22-ENTREGA-FORKS.md:45`. A tela depois do login não tem "agora não". Se a
@@ -181,8 +182,8 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 18. **`AuthThrottleService.hit(chave, limite, agora)`:** uma instrução soma e devolve a contagem; passa se
     `contagem <= limite`. Purga diária apaga janelas com mais de 24 horas.
 19. **`PasswordResetService.request(loginId, ip)`** devolve `{ done }`. Antes de responder: soma os dois primeiros
-    contadores (escolha 5). Em `done`: acha a conta por usuário e depois por e-mail (H2); soma o contador da conta;
-    numa transação anula os links abertos, grava o resumo do segredo novo, reserva a mensagem (item 6) e grava
+    contadores (escolha 5). Em `done`: acha a conta por usuário e depois por e-mail (H2); soma o contador da conta
+    (hora e dia); numa transação anula os links abertos, grava o resumo do segredo novo, reserva a mensagem (item 6) e grava
     `password.reset_requested`; fora dela, `sendNow`.
 20. **`confirm(token, newPassword)`:** numa transação, `UPDATE … SET usedAt=agora WHERE tokenHash=? AND usedAt IS NULL
     AND supersededAt IS NULL AND expiresAt>agora`. Uma linha: grava a senha e sobe o `tokenVersion` (H3), enfileira
@@ -316,7 +317,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     `confirm`, **então** os três respondem 400 com o mesmo código `password_reset_invalid`; nunca 401 —
     *Verificação:* `passwordReset.acceptance.test.ts`.
 16. **Dado** 3 pedidos da mesma conta na mesma hora, **quando** chega o 4º (por usuário ou por e-mail), **então** 200
-    igual e nenhuma mensagem nova; na hora seguinte, volta a enviar — *Verificação:* `passwordResetLimites.integration.test.ts`.
+    igual e nenhuma mensagem nova; na hora seguinte, volta a enviar; **dado** 10 envios da conta em 24 horas (relógio
+    injetado), o 11º não envia e outra conta da mesma instância ainda recebe — *Verificação:*
+    `passwordResetLimites.integration.test.ts`.
 17. **Dado** 10 pedidos do mesmo endereço de rede na hora, para contas diferentes, **quando** chega o 11º, **então**
     200 igual e nenhuma mensagem nova — *Verificação:* `passwordResetLimites.integration.test.ts`.
 18. **Dado** 20 pedidos paralelos da mesma conta, **quando** terminam, **então** no máximo 3 mensagens existem —
@@ -385,7 +388,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 | Concorrência | um `UPDATE` assume; quem não mudou a linha não envia; CLI e servidor disputam igual | `UPDATE` condicional: um vence; resto de execução anterior (link aberto) é anulado na transação do novo | `set` de quem chegar depois: 409 | transições por `UPDATE` condicional; `@@unique` barra dois abertos |
 | Uso errado | par inválido: erro de programação; `TENANT`: 400 | `loginId` vazio ou acima de 254: 400; `token` fora do formato: 400 `password_reset_invalid` | telefone inválido: 400 `PHONE_INVALID` | flag faltando: 2; pedido inexistente: 1 |
 | Quem pode | só serviços internos; nenhuma rota | público, com os limites | a própria conta, dona de dados, com a senha | quem tem terminal no servidor; cancelar: a própria conta com a senha |
-| Contagem | 4 tentativas por mensagem; 40 `PLATFORM` em 24 h móveis, 30 para link | 3 por texto e 10 por rede antes da resposta; 3 por conta depois; hora cheia UTC | 5 senhas erradas por hora | 3 links por pedido; 24 h e 168 h do relógio do servidor |
+| Contagem | 4 tentativas por mensagem; 40 `PLATFORM` em 24 h móveis, 30 para link | 3 por texto e 10 por rede antes da resposta; 3 por conta na hora e 10 no dia, depois; hora cheia UTC | 5 senhas erradas por hora | 3 links por pedido; 24 h e 168 h do relógio do servidor |
 | Limite que recusa | todos recusam | todos recusam em silêncio (200 igual) | recusa com 429 | todos recusam; nenhum só impresso |
 | Efeito ao lado | `EmailMessage`; log `mail.*`; alerta | `PasswordResetToken`, `AuthThrottle`, `EmailMessage`, trilha, `User.password` e `tokenVersion` | `UserRecoveryContact`, `EmailMessage`, trilha | `PasswordReleaseRequest`, `PasswordResetToken`, `EmailMessage`, trilha |
 | Formato gravado | chave com prefixo: `pwd:<id do link>`, `pwd-changed:<id do link>`, `pwd-release:<id do pedido>:aberto`, `phone:<userId>:<instante>` | resumo SHA-256 em hexadecimal; segredo de 32 bytes em base64url (43 caracteres) | só dígitos, 10 ou 11 | `checks` como texto separado por vírgula, igual ao do segundo fator |
