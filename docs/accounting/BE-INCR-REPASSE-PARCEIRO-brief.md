@@ -1,7 +1,7 @@
 # BE-INCR-REPASSE-PARCEIRO — a cota do parceiro, da venda ao pagamento (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF cobre o nó inteiro em 7 PRs, com **um fork pendente** (F-RP-1, lei: o que o salão retém do
-> parceiro sem CNPJ). Hoje a venda de R$ 100,00 com contrato de parceria credita R$ 100,00 de receita do salão; a cota
+> **Verdade:** o BRIEF cobre o nó inteiro em 7 PRs, sem fork pendente (F-RP-1 respondido: parceiro sem CNPJ não
+> fecha repasse). Hoje a venda de R$ 100,00 com contrato de parceria credita R$ 100,00 de receita do salão; a cota
 > do parceiro só sai no subrazão fiscal (`ReceitaFiscalService.ts:131-136`), e não existe dívida de repasse no razão.
 > **Risco:** falta o `executa`. O ponto mais delicado é a venda ter dois escritores do mesmo evento (a ponte e o
 > reprocessamento montam o `sale.finalized` cada um por si): se só um passar a cota, a mesma venda lança de dois jeitos.
@@ -23,9 +23,8 @@ Graus: **V** = li o arquivo nesta sessão (base `5f015688a`) · **I** = inferido
   vira uma conta a receber dele.
 - **O que a unidade já instalada vê no primeiro dia:** nada muda até alguém recompilar o vínculo contábil da unidade.
   Até lá, a venda lança como hoje e um aviso aparece. Venda antiga não é refeita.
-- **O que fica com você:** F-RP-1. Parceiro **com CNPJ** (MEI ou ME): pesquisei, e não há imposto federal a reter.
-  Parceiro **sem CNPJ**: a lei manda reter INSS e imposto de renda, e o enquadramento ainda espera o contador.
-  Recomendo que a primeira entrega recuse fechar repasse de parceiro sem CNPJ, com a explicação na tela.
+- **Parceiro com CNPJ** (MEI ou ME): não há imposto federal a reter. **Parceiro sem CNPJ:** a lei não prevê; o
+  fechamento recusa e explica como resolver (F-RP-1, sua resposta de 22/12).
 - **O que vai ao contador, sem travar:** se a dívida nasce na venda ou no recebimento (P-DN-1; adotado: na venda).
 - **Tamanho:** 7 PRs, todos com revisor (dinheiro e lei).
 
@@ -73,6 +72,7 @@ Graus: **V** = li o arquivo nesta sessão (base `5f015688a`) · **I** = inferido
 | L5 | Parceiro MEI ou ME: sem INSS de 11 %, sem CSRF, sem IRRF de 1,5 % (beleza fora da lista). ISS: não no MEI; no ME depende do município | pesquisa de 10/10, A-6 (Res. 140 arts. 27 e 113; Lei 10.833 arts. 30 § 2º e 32 III; RIR art. 714) | V para a regra em 10/10; **não relido** para 2027 |
 | L6 | Parceiro pessoa física: INSS de 11 % descontado e IRRF pela tabela progressiva. O enquadramento dele como "contribuinte individual a serviço do salão" é inferência | pesquisa de 10/10, A-2 e A-3 (Lei 10.666 art. 4º; IN RFB 2.110 arts. 37, 41 e 165; RIR art. 685) | V para a regra; **I** para o enquadramento |
 | L7 | A lei de consumo de 2027 não exige CNPJ, mas pede nota "em nome do terceiro" | dossiê `salao-sr27-base-cbs-parceiro-sem-cnpj` (LC 214 art. 12 § 2º IV) | I (lido no dossiê) |
+| L8 | O profissional-parceiro é inscrito perante a Fazenda: cláusula obrigatória do contrato, e as formas citadas são pequeno empresário, ME ou MEI; empresário se inscreve antes de começar | Lei 12.592, art. 1º-A, §§ 7º e 10, VII; CC, arts. 966 e 967 (cópias do acervo em `ef-pr4-sublimite` e `ecd-presumido-real-in2003`) | V para os textos |
 
 **ERP** (só produto). ERPNext, `frappe/erpnext@688707c`, `erpnext/controllers/selling_controller.py:275-281`: a base da
 comissão do parceiro de vendas é o valor líquido dos itens, depois do desconto (V). O Odoo Community não tem repasse a
@@ -235,7 +235,7 @@ Sempre por uma pessoa. Nada fecha nem paga sozinho.
 - **Desfazer:** só com o título `OPEN` e sem baixa. Uma transação cancela o título e o fechamento; as linhas deixam de
   contar em "já fechado". Cancelar o título direto no contas a pagar é recusado (400
   `TITULO_REPASSE_GERIDO_PELO_FECHAMENTO`).
-- **Parceiro sem CNPJ (F-RP-1, opção recomendada):** o fechamento recusa com 400 `PARTNER_WITHOUT_CNPJ`. A venda continua
+- **Parceiro sem CNPJ (F-RP-1):** o fechamento recusa com 400 `PARTNER_WITHOUT_CNPJ` e a tela explica (§8). A venda continua
   separando a cota.
 
 ### 2.8 Amarres
@@ -512,7 +512,7 @@ Fechamento:
 31. **Dado** um desfazer e uma baixa do mesmo título ao mesmo tempo, **quando** os dois terminam, **então** vale um só:
     ou o título está pago e o fechamento `CONFIRMED`, ou os dois `CANCELLED` — *Verificação:* `*.integration.test.ts`
 32. **Dado** um contrato sem CNPJ do parceiro, **quando** tenta fechar, **então** 400 `PARTNER_WITHOUT_CNPJ` e a venda
-    dele continua com a cota em `2.1.2.02` (F-RP-1, opção recomendada) — *Verificação:* `*.acceptance.test.ts`
+    dele continua com a cota em `2.1.2.02`; preenchido o CNPJ, o fechamento seguinte leva essa venda (F-RP-1) — *Verificação:* `*.acceptance.test.ts`
 33. **Dado** um parceiro com contrato em duas unidades, **quando** fecha na unidade A, **então** só as vendas de A entram
     e o título nasce em A — *Verificação:* `*.integration.test.ts`
 34. **Dado** o mês com vendas, devoluções, fechamento pago e título a receber de parceiro, **quando** o diagnóstico de
@@ -533,7 +533,7 @@ Tela (checklist binário):
 - [ ] Em 375 px de largura não há rolagem horizontal na lista nem na prévia — *Verificação:* `Playwright headless`
 - [ ] Lista, prévia, confirmação e desfazer funcionam só com Tab, Enter e Esc — *Verificação:* `Playwright headless`
 - [ ] A confirmação mostra o total da prévia e envia esse mesmo valor em `expectedTotalCents` — *Verificação:* `vitest`
-- [ ] Parceiro sem CNPJ aparece com o aviso e sem o botão de fechar — *Verificação:* `vitest`
+- [ ] Parceiro sem CNPJ aparece com o texto da §8 e sem o botão de fechar; o contrato salvo sem CNPJ mostra o mesmo texto — *Verificação:* `vitest`
 - [ ] Unidade com vínculo antigo mostra o aviso "Recompile o vínculo contábil" — *Verificação:* `vitest`
 - [ ] Todo texto novo existe em `pt` e em `en` (teste de paridade) — *Verificação:* `vitest`
 
@@ -545,7 +545,7 @@ Tela (checklist binário):
 
 ## Fora de escopo
 
-- Reter INSS e imposto de renda do parceiro sem CNPJ, e informar no eSocial (F-RP-1; `L-20261222-175127-08fd`).
+- Reter INSS e imposto de renda de profissional sem CNPJ: a lei não o trata como parceiro (F-RP-1).
 - Corrigir a apuração do Simples para o parceiro sem CNPJ (R15, L2). Está na caixa: `L-20261222-175126-067c`.
 - Gorjeta do parceiro "junto com a cota dele" (F-RR-8): nó da gorjeta.
 - Nota ao consumidor com as cotas discriminadas e nota do parceiro ao salão (L4): emissão fiscal.
@@ -594,30 +594,32 @@ Sem `integration/<nome>`: nenhuma peça sozinha quebra a `main`. O PR-1 entra se
 
 ## 8. Forks
 
-### F-RP-1 — parceiro sem CNPJ: o que o fechamento faz (lei) — **RATIFICAÇÃO PENDENTE**
+### F-RP-1 — parceiro sem CNPJ: o fechamento recusa e explica — **RESPONDIDO** (dono, 22/12/2026)
 
-O que é certo: com CNPJ (MEI ou ME), não há tributo federal a reter (L5). Sem CNPJ, a lei manda descontar INSS de 11 %
-e IRRF pela tabela, e informar no eSocial; mas enquadrar o parceiro como "contribuinte individual a serviço do salão" é
-inferência, e a pergunta ao contador está aberta desde 10/10 (L6). No Simples, a cota desse parceiro nem sai da receita
-do salão (L2).
+**Fala do dono:** "Pesquise na lei se existe parceiro do salão sem cnpj, se não tiver, recusar e explicar".
 
-| Opção | O que faz | Custo real |
-|---|---|---|
-| (a) **Recusar o fechamento** de parceiro sem CNPJ, com a explicação. A venda segue separando a cota | o salão que tem parceiro pessoa física paga por fora do sistema, e `2.1.2.02` fica com saldo que só sai por lançamento manual | nenhuma retenção errada sai do sistema |
-| (b) Fechar para todos, sem reter, com aviso | funciona no primeiro dia para todos | o sistema gera um pagamento que, pela leitura mais provável da lei, deveria ter tido INSS e IRRF descontados; o risco fiscal é do salão |
-| (c) Já reter INSS e IRRF do parceiro pessoa física, com o cálculo que a retenção na fonte tem | entrega completa | cerca de 3 PRs a mais; depende da resposta do contador sobre o enquadramento e do evento do eSocial; se a resposta for outra, o cálculo é refeito |
+**O que a lei diz** (L2, L4, L8). O contrato de parceria tem de obrigar o profissional a manter regular a inscrição dele
+perante a Fazenda (Lei 12.592, art. 1º-A, § 10, VII), e as três formas que a lei cita são de empresário: pequeno
+empresário, microempresário ou MEI (§ 7º). Empresário se inscreve antes de começar (CC, art. 967). No Simples, a nota
+da parceria leva o CNPJ do parceiro e a cota só sai da receita do salão com ele inscrito no CNPJ (Res. CGSN 140, arts.
+59 § 2º e 2º § 5º VI). **Conclusão: a lei não prevê parceiro sem inscrição.** Nenhum artigo diz "é proibido" com essas
+palavras, e o § 9º ("mesmo que inscrito como pessoa jurídica") é o trecho que alguém citaria do outro lado; ele trata da
+assistência do sindicato, não dispensa a inscrição. Grau: V para os textos, I para a conclusão.
 
-**Recomendação: (a) agora, (c) como entrega seguinte, depois da resposta do contador.** Fonte: L2, L5, L6. O Odoo e o
-ERPNext não têm salão-parceiro; é pergunta de lei, não de produto.
+**Consequência:** vale a recusa. Reter INSS e IRRF de parceiro pessoa física saiu do plano, porque o sistema não trata
+como parceria o que a lei não trata. Sem contrato na forma da lei, o caso é de vínculo de emprego (art. 1º-C, I).
+
+**Texto da tela:** "Falta o CNPJ deste parceiro. A lei do salão-parceiro pede inscrição ativa (Lei 12.592/2012, art.
+1º-A), e a nota da parceria leva o CNPJ dele. Ele pode abrir MEI. Depois, preencha o CNPJ no contrato e feche o repasse.
+As vendas continuam separando a parte dele." O contrato sem CNPJ mostra o mesmo aviso ao ser salvo.
+
+**Depois de preencher o CNPJ:** o fechamento seguinte leva as vendas anteriores que já separaram a cota.
 
 ## 9. Pendente de validação externa
 
 - **P-DN-1 (contador):** a dívida com o parceiro nasce na venda ou no recebimento? Adotado: na venda. Se for no
   recebimento, a perna da venda credita uma conta de espera e um lançamento na liquidação leva o valor a `2.1.2.02`; o
   fechamento não muda, porque a base padrão já é o recebido.
-- **P-RP-1 (contador, junto do F-RP-1):** "Pela Lei 10.666, art. 4º, e pela IN RFB 2.110, arts. 37 II 'a', 41 I e 165 I,
-  o salão do Simples desconta 11 % do profissional-parceiro pessoa física sobre a cota repassada, até o teto, e retém o
-  IRRF pela tabela progressiva. Confirma? Se não, qual norma diz diferente?"
 - **P-RP-2 (contador):** ISS do parceiro ME de alíquota variável: o salão retém no município da unidade?
 - **P-RP-3 (contador):** parceiro sem CNPJ no Simples: o balanço tira a cota da receita (Lei 12.592, § 5º) e o DAS a
   mantém (Res. 140, art. 2º § 5º VI). O escritório aceita essa diferença, com a conciliação na apuração?
@@ -652,7 +654,7 @@ ERPNext não têm salão-parceiro; é pergunta de lei, não de produto.
 | Lacuna | O quê |
 |---|---|
 | `L-20261222-175126-067c` | defeito fiscal: a apuração do Simples tira a cota do parceiro sem CNPJ (R15 × L2) |
-| `L-20261222-175127-08fd` | feature: reter INSS e IRRF do parceiro pessoa física e informar no eSocial (F-RP-1 c) |
+| `L-20261222-175127-08fd` | descartada em 22/12: retenção de parceiro pessoa física; a lei não prevê esse parceiro (F-RP-1) |
 | `L-20261222-175128-91e8` | nit (G5): o PRE-ADR diz que `PARTNER_SHARE` "já existe"; só o campo existe (R12) |
 
 Já estavam na caixa e seguem valendo: `L-20261222-151253-3f70` (fecha com o PR-2), `L-20261120-200002-5fda` (a conta de
@@ -705,7 +707,7 @@ repasse fecha com o PR-0; o resto da lacuna é da folha), `L-20261222-170949-ed6
 
 ## 15. Frase de `executa`
 
-> Executa o BE-INCR-REPASSE-PARCEIRO, do PR-0 ao PR-6, um PR por vez, da `main` para a `main`, com o F-RP-1 na opção (a).
+> Executa o BE-INCR-REPASSE-PARCEIRO, do PR-0 ao PR-6, um PR por vez, da `main` para a `main`.
 
 ## 16. OPS-001
 

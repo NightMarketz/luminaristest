@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Repasse ao profissional-parceiro: a cota do parceiro sai da receita do salão já na venda e vira dívida de repasse; devolução devolve a cota; fechamento por período gera o título a pagar"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Um fork pendente: F-RP-1 (parceiro sem CNPJ; recomendada: recusar o fechamento). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava"
+estado_detalhe: "22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Sem fork pendente: F-RP-1 respondido em 22/12 (parceiro sem CNPJ: recusa e explica). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava"
 depende_de: ["[[D-2026-12-22-DINHEIRO-FORKS]]", "[[VENDA-PARCELADA]]", "[[X14]]", "[[KIT-SETOR]]", "[[TESOURARIA]]?"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Dinheiro\"); forks ratificados no mesmo dia: F-DN-2 (a) (D-2026-12-22-DINHEIRO-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/
 ---
 # REPASSE-PARCEIRO — a parte do parceiro não é receita do salão
 
-**Estado:** `planned` — 22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Um fork pendente: F-RP-1 (parceiro sem CNPJ; recomendada: recusar o fechamento). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava  
+**Estado:** `planned` — 22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Sem fork pendente: F-RP-1 respondido em 22/12 (parceiro sem CNPJ: recusa e explica). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-DINHEIRO-FORKS]], [[VENDA-PARCELADA]] (mexe no mesmo lançamento da venda; entra depois), [[X14]] (contrato de parceria e subrazão fiscal, já na `main`), [[KIT-SETOR]] (recompilar o vínculo das unidades); pontilhada: [[TESOURARIA]] (compensar o repasse com o que o parceiro deve)  
 **Desbloqueia:** linha 10 da régua  
@@ -50,7 +50,7 @@ gera o título a pagar ao parceiro.
 | Fork | Decisão | O que o BRIEF herda |
 |---|---|---|
 | F-DN-2 (a) | cota separada já na venda | os nove pontos do PRE-ADR §3.7 |
-| F-RP-1 | **pendente** (lei): o que o fechamento faz com parceiro sem CNPJ | recomendada (a): recusar, com a explicação; reter INSS e IRRF fica para a entrega seguinte (`L-20261222-175127-08fd`) |
+| F-RP-1 | respondido (dono, 22/12): a lei não prevê parceiro sem inscrição; o fechamento recusa e explica | "Pesquise na lei se existe parceiro do salão sem cnpj, se não tiver, recusar e explicar" |
 
 ## O que o BRIEF tem de cobrir
 
@@ -69,8 +69,8 @@ gera o título a pagar ao parceiro.
 - **P-DN-1 (contador):** a dívida nasce na venda ou no recebimento? Adotado até a resposta: na venda. Se for no
   recebimento, entra uma conta de espera e um lançamento na liquidação.
 - **L-PES-1/2 (pesquisado em 10/10 e relido em 22/12):** parceiro com CNPJ (MEI ou ME), nada federal a reter; parceiro
-  pessoa física, INSS de 11 % e IRRF pela tabela, com o enquadramento ainda inferido. Virou o fork **F-RP-1** do BRIEF
-  (pendente; recomendada: a primeira entrega recusa fechar repasse de parceiro sem CNPJ).
+  pessoa física, INSS de 11 % e IRRF pela tabela, com o enquadramento ainda inferido. Virou o **F-RP-1** do BRIEF,
+  respondido em 22/12: a lei não prevê parceiro sem inscrição, e o fechamento recusa e explica.
 - **P-DN-4 (respondido pela norma, 22/12):** sim. Res. CGSN 140, art. 2º § 5º VI: a cota só sai da receita bruta do
   Simples se o parceiro tiver CNPJ. As Res. CGSN 190, 196 e 198 não mudam o inciso em 2027. O balanço segue a Lei 12.592
   (sem a condição); a apuração do Simples está errada nesse ponto hoje (`L-20261222-175126-067c`, fora deste nó).
