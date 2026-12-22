@@ -652,7 +652,7 @@ desta sessão e da coordenação para a resposta do dono dar número certo; ele 
 | Quem não lê a fonte vê o número? | Não: permissão por fonte, na execução | PRE-ADR-GERENCIAL §3.3; ERPNext igual |
 | Funcionário alcança? | Não | `tenantMemberGate.ts` (decisão vigente) |
 
-### Leituras desta sessão, a confirmar
+### Leituras desta sessão, adotadas por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 - "100% custom" foi lido como **escolher** fonte, conta, campo, filtro, período e unidade, e não como escrever fórmula
   ou SQL (roteiro da rodada; `R-motor-regras`). O dono não disse essa fronteira com essas palavras.
