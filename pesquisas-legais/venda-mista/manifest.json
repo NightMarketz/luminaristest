@@ -1,0 +1,222 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei Complementar nº 116 de 31/07/2003",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2003/lcp-116-2003-07-31.md",
+      "url_final": "https://github.com/ctresb/leis/blob/ae234474cd3e1e3f6e871eaa102aeb862ec17541/federal/leis-complementares/2003/lcp-116-2003-07-31.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2003-07-31;116",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "ae234474cd3e1e3f6e871eaa102aeb862ec17541",
+      "alertas": [],
+      "baixado_em": "2026-12-22T15:44:50-03:00",
+      "sha256": "ee5663cd6f75d06dc795b4b9b49b52e4a9d7ad9c2575d817375088a5ed3098b9",
+      "arquivo": "docs/D01_lcp-116-2003-07-31.md",
+      "texto": "docs/D01_lcp-116-2003-07-31.txt",
+      "bytes": 48020,
+      "sha256_texto": "3de7769e0c311fb6ab3f2396d652c6c1931950242e19cbbcdcce4b35a323fae9",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei Complementar nº 87 de 13/09/1996",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/1996/lcp-87-1996-09-13.md",
+      "url_final": "https://github.com/ctresb/leis/blob/0ee2fd30e01d0fb9cb3fb42d7ede8de312ea77e4/federal/leis-complementares/1996/lcp-87-1996-09-13.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:1996-09-13;87",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "0ee2fd30e01d0fb9cb3fb42d7ede8de312ea77e4",
+      "alertas": [],
+      "baixado_em": "2026-12-22T15:44:51-03:00",
+      "sha256": "9467cc843bf7020babf5400b56dbaadd1b7ee2464dc756c2ba1462afc72f43b8",
+      "arquivo": "docs/D02_lcp-87-1996-09-13.md",
+      "texto": "docs/D02_lcp-87-1996-09-13.txt",
+      "bytes": 66997,
+      "sha256_texto": "3fc5c35d96927b9d3814823c70230a71f45fb2f602502aa6d85d104afaa366e2",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei Complementar nº 123 de 14/12/2006",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2006/lcp-123-2006-12-14.md",
+      "url_final": "https://github.com/ctresb/leis/blob/394a7e97c8604703a3ea6638df61ab1873cecc6e/federal/leis-complementares/2006/lcp-123-2006-12-14.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2006-12-14;123",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "394a7e97c8604703a3ea6638df61ab1873cecc6e",
+      "alertas": [
+        "CORREÇÃO CONHECIDA: DESATUALIZADO quanto à LC 238/2026 (21/10/2026): o cabeçalho diz 'compilada (texto vigente)', mas o texto não traz as mudanças. MEI, receita bruta anual (art. 18-A, § 1º): o arquivo diz R$ 81 mil, que vale só até 31/12/2026; em 2027 o limite é R$ 110 mil (LC 238, art. 2º; início de atividade: R$ 9.166,67 por mês) e a partir de 01/01/2028, R$ 140 mil (§ 2º: R$ 11.666,67 por mês). Também alterados, com efeito desde 01/01/2027: art. 18-A, § 3º, V; art. 18-C (caput, § 2º e § 3º, I); art. 48, I e IV; art. 49, III. Texto oficial da LC 238 no complemento local: federal/leis-complementares/2026/lcp-238-2026-10-21.md (https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm). Outras alterações posteriores à cópia não foram conferidas."
+      ],
+      "baixado_em": "2026-12-22T15:44:53-03:00",
+      "sha256": "62ae5f126e5d6a0bf1e149614362aeca97730684067c128251c92cc1f732bdd9",
+      "arquivo": "docs/D03_lcp-123-2006-12-14.md",
+      "texto": "docs/D03_lcp-123-2006-12-14.txt",
+      "bytes": 255709,
+      "sha256_texto": "b88e53d46978e27b2d1087c98d45e295958791aae98a10e0b3a15ad08fe72adc",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Lei Complementar nº 238 de 21/10/2026",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2026/lcp-238-2026-10-21.md",
+      "url_final": "complemento local: C:\\Users\\smurf\\.claude\\tools\\pesquisa-legal\\acervo-complemento\\federal\\leis-complementares\\2026\\lcp-238-2026-10-21.md",
+      "orgao": "Complemento local do acervo (fonte oficial direta)",
+      "acervo": true,
+      "fonte_oficial": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-12-10",
+      "commit": "",
+      "alertas": [],
+      "baixado_em": "2026-12-22T15:45:13-03:00",
+      "sha256": "96192794cd5b7f8f92b988f3cb7c5c309feab86c64524761bad14b81fec04079",
+      "arquivo": "docs/D04_lcp-238-2026-10-21.md",
+      "texto": "docs/D04_lcp-238-2026-10-21.txt",
+      "bytes": 12771,
+      "sha256_texto": "537ee35d9c3574732a9d4c76098bb7dd133841469b791a6d970d28bca8660036",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Resolução CGSN nº 140, de 22 de maio de 2018",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=92278",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/92278/visao/multivigente",
+      "id_normativo": "rfb:92278",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T15:46:40-03:00",
+      "sha256": "0a57049e28e2d094a9978c6bc903d209d91f4d3fbf5f186a78dd4144731d59d2",
+      "arquivo": "docs/D05_rfb-92278-multivigente.json",
+      "texto": "docs/D05_rfb-92278-multivigente.txt",
+      "bytes": 1834367,
+      "sha256_texto": "9d6db52153b9356f17283e59d4b214c78b8e0d685bd6a784da5af0f445c1ebbc",
+      "anexos": [
+        {
+          "nome": "Anexo I .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430"
+        },
+        {
+          "nome": "Anexo II .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48431"
+        },
+        {
+          "nome": "Anexo III .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48432"
+        },
+        {
+          "nome": "Anexo IV .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48433"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48446"
+        },
+        {
+          "nome": "Anexo VI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48458"
+        },
+        {
+          "nome": "Anexo VI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50966"
+        },
+        {
+          "nome": "Anexo VII .pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48436"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50967"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54769"
+        },
+        {
+          "nome": "Anexo VII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58338"
+        },
+        {
+          "nome": "Anexo VIII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48459"
+        },
+        {
+          "nome": "Anexo IX.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48460"
+        },
+        {
+          "nome": "Anexo X .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48439"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48461"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/52778"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54307"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54308"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54995"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/59531"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/64455"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/77593"
+        },
+        {
+          "nome": "Anexo XI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/81177"
+        },
+        {
+          "nome": "Anexo XII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58339"
+        }
+      ],
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "alertas": [
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 190, de 4 de agosto de 2026, a partir de 01/01/2027 (rfb:152832)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 195, de 21 de outubro de 2026, a partir de 01/01/2027 (rfb:154194)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 196, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154694)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 198, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154765)",
+        "24 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    }
+  ],
+  "buscas": [],
+  "slug": "venda-mista",
+  "pergunta": "Venda unica com servico e mercadoria: fronteira ISS x ICMS, base de calculo de cada documento, rateio do desconto e segregacao de receitas no Simples",
+  "criado": "2026-12-22T15:44:44-03:00"
+}

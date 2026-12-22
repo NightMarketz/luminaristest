@@ -52,6 +52,8 @@ a consumi-la; o diff de cada `list()` ENCOLHEU (38/33 linhas líquidas removidas
    mista produto+serviço é PROIBIDA (`post-d1-efg-discovery`); não existe fato gerador simétrico
    do lado AR (um recebimento nunca gera entrada de estoque). `isInventoryPurchase()` e a ponte
    compra→estoque (INCR-INVENTORY F-INV3(b)) ficam só em `PayableService`/`Payable.model.ts`.
+   > **Emendado em 2026-12-22** (ver "Emenda de 2026-12-22" no fim): a frase "A venda mista produto+serviço é
+   > PROIBIDA" deixa de ser premissa deste ponto. A conclusão do ponto não muda.
 3. **`CrmReceivableBridge` é exclusiva de AR, com conta de controle DEDICADA `1.1.5`
    (≠ `1.1.2` do salão) para tie-out — não criar bridge simétrica sem demanda comprovada.** O
    AP não tem seam de CRM equivalente; a conta dedicada existe para não colidir com o subrazão de
@@ -106,3 +108,31 @@ a consumi-la; o diff de cada `list()` ENCOLHEU (38/33 linhas líquidas removidas
 - `_REUSE-CRITERION.md` (critério de 2 estágios).
 - Aprendizados relacionados: `tx-nao-propagado-ao-repo`, `authoritative-gate-inside-tx`,
   `reuse-criterion-blind-to-reinlined-technique`.
+
+## Emenda de 2026-12-22 — a venda mista deixa de ser premissa do ponto 2
+
+- **Decisão:** dono, chat, 2026-12-22, 13º questionário, sobre a lacuna `L-20261222-182412-9948`: *"Sim, nesta rodada
+  (Recomendado)"* — *"uma venda, um pagamento e um comprovante, com nota de serviço e nota de produto saindo separadas.
+  O pacote continua em venda própria."* No mesmo dia o dono pediu que a contradição entre os ADRs fosse acertada no
+  BRIEF da venda mista (pedido repassado pela sessão que coordena a rodada).
+- **Alcance:** só texto. Nenhum código autorizado: a recusa em
+  `server/src/features/dynamicTables/rules/plugins/sales/saleItems.ts:141-170` **continua valendo** até o PR-2 do
+  [`BE-INCR-VENDA-MISTA`](../accounting/BE-INCR-VENDA-MISTA-brief.md) entrar na `main`, com o `executa` do dono.
+- **Classe:** correção de premissa. Não reabre a decisão de reuso deste ADR.
+
+### O que muda
+
+O ponto 2 dizia: "A venda mista produto+serviço é PROIBIDA (`post-d1-efg-discovery`)". Passa a valer:
+
+1. A venda pode ter produto e serviço juntos (nó [[VENDA-MISTA]]). Pacote continua em venda própria.
+2. A conclusão do ponto 2 fica **igual**: compra de estoque é exclusiva do contas a pagar, e `isInventoryPurchase()` e a
+   ponte compra→estoque ficam só em `PayableService`/`Payable.model.ts`. O motivo que a sustenta é o que já estava na
+   frase seguinte: um recebimento nunca gera **entrada** de estoque. Isso vale com ou sem venda mista.
+3. A venda de produto gera **saída** de estoque e custo, mas por outro caminho, que não passa pelo par AP × AR: a baixa
+   no plugin da venda e o `sale.cogs` da ponte `SaleSalesAccountingBridge`. Conferido em 22/12/2026: `ReceivableService.ts`
+   não cita estoque; `isInventoryPurchase` só existe em `Payable.model.ts`, `IPayableRepository.ts` e `PayableService.ts`.
+
+### O que não muda
+
+Os outros quatro pontos, a cláusula viva do ponto 5 e os gatilhos de reversão. O rótulo `post-d1-efg-discovery` não tem
+outro uso no repositório (busca de 22/12/2026); fica aqui só como história.
