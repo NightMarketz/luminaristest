@@ -42,6 +42,7 @@ advogado. Essas seguem com o comportamento seguro que o BRIEF descreve até a re
 | Rateio e fechamento | O check "rateios lançados" reprova quando há rascunho de rateio parado ou regra mensal sem execução |
 | Provisões agendadas | Rascunho de agenda que não serve é marcado como "Descartado" com motivo, sem apagar; o rateio do mês usa o mesmo descarte |
 | Devolução por item | Cada devolução tem lançamento próprio, com o id dela; serviço de parceiro com cota já lançada só volta com a venda inteira até existir a cota por devolução |
+| Fechamento assistido | O contador ativo também fecha mês sem pendência, não só com; antes ele só reabria |
 | Venda parcelada | Venda a prazo é recusada em ano de perfil `CAIXA` (só 2026, e o go-live é em 2027) |
 
 As escolhas que nascerem nos BRIEFs ainda em escrita entram nesta tabela, no mesmo PR.
