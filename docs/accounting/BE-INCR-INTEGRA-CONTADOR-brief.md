@@ -552,7 +552,7 @@ não pode ir a código como está (tabela no fim, 1ª e 2ª linhas).
 - Reinf, ECD e ECF: não estão na API.
 - Automatizar a outorga da procuração: a IN RFB 2.320/2026 art. 13 veda (item 10).
 
-### Contradições com a `main` de hoje (`9094c0a86`)
+### Contradições com a `main` de hoje (`1df0bfe71`)
 
 | O BRIEF diz | A `main` diz | Grau | O que fazer |
 |---|---|---|---|

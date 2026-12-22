@@ -205,7 +205,7 @@ embora o §3 ainda diga "PENDENTE" (tabela no fim).
   wizard não está na lista. Não entra como critério desta emenda.
 - `WIZARD-W3-ESCOLHA-CRIACAO`: já implementado.
 
-### Contradições com a `main` de hoje (`9094c0a86`)
+### Contradições com a `main` de hoje (`1df0bfe71`)
 
 | O BRIEF diz | A `main` diz | Grau | O que fazer |
 |---|---|---|---|

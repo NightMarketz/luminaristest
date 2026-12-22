@@ -899,7 +899,7 @@ Risco: nenhum número do destino §14 foi medido ainda; a medição entra colada
 - ISS municipal, EFD-Contribuições, EFD ICMS/IPI, FGTS e eSocial.
 - O DAS do MEI, até o §9 item 2 fechar o prazo. O IBS, até a linha de prazo ser publicada (§9 item 3).
 
-### Contradições com a `main` de hoje (`9094c0a86`)
+### Contradições com a `main` de hoje (`1df0bfe71`)
 
 | O BRIEF ou o nó diz | A `main` diz | Grau | O que fazer |
 |---|---|---|---|

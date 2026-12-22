@@ -840,7 +840,7 @@ no fim, 1ª linha).
 - O cálculo de complemento e ressarcimento (item 32), até a Portaria CAT 42/2018 estar transcrita: só o relatório.
 - A prorrogação do vencimento para dia útil (RICMS/SP art. 566, §8): o critério 7 fixa a data crua.
 
-### Contradições com a `main` de hoje (`9094c0a86`)
+### Contradições com a `main` de hoje (`1df0bfe71`)
 
 | O BRIEF diz | A `main` diz | Grau | O que fazer |
 |---|---|---|---|

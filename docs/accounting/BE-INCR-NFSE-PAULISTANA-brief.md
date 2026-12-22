@@ -603,7 +603,7 @@ Risco: a emenda do país na borda de 24/11 cita pastas do legado que mudaram de 
 - O pacote do assinador em C# (item 29) e a execução do runbook (item 30): gate humano, o agente só prepara.
 - Os itens `[pend-ext]` 5, 34 e 36 antes da validação externa do §7 e do §8.
 
-### Contradições com a `main` de hoje (`9094c0a86`)
+### Contradições com a `main` de hoje (`1df0bfe71`)
 
 | O BRIEF diz | A `main` diz | Grau | O que fazer |
 |---|---|---|---|

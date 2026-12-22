@@ -557,12 +557,12 @@ Risco: PR-8 e PR-10 seguem esperando as lacunas L1 e L2 da LGPD (§4), e produç
 - A chave de IA da plataforma, o OAuth de MCP e a migração da entrevista para a porta `LlmProvider`.
 - O runbook M2 com Redis: gate humano. As lacunas L1 e L2 da LGPD: validação externa.
 
-### Contradições com a `main` de hoje (`9094c0a86`)
+### Contradições com a `main` de hoje (`1df0bfe71`)
 
 | O BRIEF ou o nó diz | A `main` diz | Grau | O que fazer |
 |---|---|---|---|
 | Nó: PR-0 a PR-3 e PR-7 em `main` | confere: `features/teammates/services/{TeammateRunner,ProposalInboxService}.ts` e `jobs/ProposalExpiryScheduler.ts` existem; `AgentTurn`, `TeammateRoutine`, `McpServer` e `AgentChannel` estão em `schema.prisma:474,498,513,527` | verificado | nada a fazer |
-| Item 32: confirmar despacha `SETTLEMENT_MATCH`, `MCP_TOOL_CALL` e `LIMITE_ATINGIDO` | só o `TABLE_ROW` tem despachante; os outros três esperam PR-8, PR-10 e PR-4 (`server/src/lib/factory.ts:2500-2504`) | verificado | cada PR registra o seu despachante |
+| Item 32: confirmar despacha `SETTLEMENT_MATCH`, `MCP_TOOL_CALL` e `LIMITE_ATINGIDO` | só o `TABLE_ROW` tem despachante; os outros três esperam PR-8, PR-10 e PR-4 (`server/src/lib/factory.ts:2501-2505`) | verificado | cada PR registra o seu despachante |
 | Gates: dependências `bullmq` e `@modelcontextprotocol/sdk` | não estão no `server/package.json` | verificado | PR-4 e PR-10 acrescentam, com versão fixa |
 | Item 23: soma `DocumentAiUsage` | o model não existe no `schema.prisma` (busca pelo nome: 0) | verificado | a parcela é zero até o RAG-PR-C entrar, como o item já prevê |
 | Item 38: rota pública `POST /hooks/teammates/:routineId` | o funcionário só alcança família listada em `server/src/middleware/tenantMemberGate.ts:34`; `teammates` (`:98`) e `proposals` (`:91`) são "só dono" e não há família `hooks` | verificado | se a rota nascer sob `/api`, o PR-9 acrescenta a entrada na tabela; fora de `/api`, o gate não a vê (inferido) |
