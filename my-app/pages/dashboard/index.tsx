@@ -28,40 +28,43 @@ function readEnableDevSeed(): boolean {
   return enabled;
 }
 
-const viewLoading = () => <div className="p-4 text-gray-500 dark:text-gray-400">Carregando...</div>;
+function ViewLoading() {
+  const { t } = useTranslation('common');
+  return <div className="p-4 text-gray-500 dark:text-gray-400">{t('dashboardViewLoading', 'Carregando...')}</div>;
+}
 
 const PeopleView = dynamic(
   () => import('../../features/dashboard/category-views/people/PeopleView').then(m => ({ default: m.PeopleView })),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const PlanningView = dynamic(
   () => import('../../features/dashboard/category-views/planning/PlanningView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const KanbanView = dynamic(
   () => import('../../features/dashboard/category-views/kanban/KanbanView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const InternalProductsView = dynamic(
   () => import('../../features/dashboard/category-views/products/InternalProductsView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const ServicesView = dynamic(
   () => import('../../features/dashboard/category-views/services/ServicesView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const InventoryView = dynamic(
   () => import('../../features/dashboard/category-views/inventory/InventoryView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const FinanceView = dynamic(
   () => import('../../features/dashboard/category-views/finance/FinanceView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 // Usar o novo CategoryView (Tabbed) para visualizações genéricas
 const GenericTabbedView = dynamic(
   () => import('../../features/dashboard/category-views/shared/GenericTabbedView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 
 interface DashboardPageProps {
@@ -220,7 +223,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
 
     // 'leads' redirects to /crm (effect above) — show the loader meanwhile.
     if (selectedCategory.toLowerCase() === 'leads') {
-      return viewLoading();
+      return <ViewLoading />;
     }
 
     if (selectedCategory && filteredTables.length === 0) {

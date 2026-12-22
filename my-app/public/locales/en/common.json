@@ -294,6 +294,17 @@
   "dashboardGridErrorCreateTab": "Failed to create new tab.",
   "dashboardGridErrorRenameTab": "Failed to rename the tab.",
   "dashboardGridErrorDeleteTab": "Failed to delete the tab.",
+  "servicesViewAll": "View all services",
+  "dashboardViewLoading": "Loading...",
+  "planningUntitled": "(Untitled)",
+  "wizardCloseModal": "Close modal",
+  "apiTimeoutMessage": "The server took too long to respond. Please try again.",
+  "apiNetworkErrorMessage": "Could not connect to the server. Check your connection and try again.",
+  "onboardingCategory": {
+    "SERVICES": "Services",
+    "SALES": "Sales",
+    "Outros": "Other"
+  },
   "homeTitle": "Home",
   "error_loading_products": "Error loading products.",
   "try_again": "Try again",

@@ -111,6 +111,27 @@
     "empty_category": {
       "no_indicators": "Nenhum indicador disponível nesta categoria.",
       "change_category": "Altere a categoria ou use a descoberta inteligente."
+    },
+    "no_data": {
+      "default": "Nenhum dado foi retornado para esta análise com os critérios atuais.",
+      "pipeline_filtered": "Nenhum registro encontrado que atenda aos filtros desta análise.",
+      "status_zero": "Não há registros com valores positivos para esta combinação de status e valores.",
+      "temporal_zero": "Nenhum valor foi encontrado dentro do período e critérios configurados.",
+      "formula_zero": "A fórmula foi aplicada, mas o resultado agregado ficou zerado para todos os registros.",
+      "kpi_insufficient": "Não há dados suficientes para calcular os KPIs. Verifique se existem registros válidos na tabela.",
+      "dimension_no_revenue": "Não há receita no período atual para calcular lucro/custo por dimensão.",
+      "detail_filter": "• {{field}} {{op}} {{value}}",
+      "detail_status_field": "• Campo de status analisado: \"{{field}}\"",
+      "detail_excluded": "• Status excluídos: {{list}}",
+      "detail_value_field": "• Campo de valor: \"{{field}}\"",
+      "detail_date_field": "• Campo de data: \"{{field}}\"",
+      "detail_formula": "• Fórmula: {{formula}}",
+      "detail_mapped": "• Variáveis mapeadas: {{vars}}",
+      "detail_group_period": "• Agrupamento: período",
+      "detail_group_status": "• Agrupamento: status",
+      "detail_dimension": "• Dimensão: {{dimension}}",
+      "origin": "Origem:",
+      "action_hint": "Crie registros que atendam a esses critérios para visualizar o gráfico."
     }
   },
   "tabs": {

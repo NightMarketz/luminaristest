@@ -1,4 +1,5 @@
 import { getCookie } from 'cookies-next';
+import { getI18n } from 'react-i18next';
 import { notify } from '../notifications/notify';
 import { markNotified } from '../notifications/notified';
 import { humanizeZodFlatten, isZodFlatten, type ZodFlatten } from './zodFlatten';
@@ -11,6 +12,17 @@ export { humanizeZodFlatten, isZodFlatten };
 /** BRD F-72.4 (decisão do dono, 10/11): limite de tempo por requisição à API. */
 export const API_TIMEOUT_MS = 60_000;
 export const API_TIMEOUT_MESSAGE = 'O servidor demorou demais para responder. Tente de novo.';
+
+/**
+ * Texto da mensagem de rede/timeout no idioma da tela. Só o texto muda: no servidor, ou antes do i18n
+ * iniciar, volta ao padrão em português (a constante), que também é o que os testes comparam.
+ */
+function mensagemDeRede(chave: 'apiTimeoutMessage' | 'apiNetworkErrorMessage', padrao: string): string {
+  if (typeof window === 'undefined') return padrao;
+  const i18n = getI18n();
+  if (!i18n?.isInitialized) return padrao;
+  return String(i18n.t(chave, { ns: 'common', defaultValue: padrao }));
+}
 
 /** Extract a human-readable message from a parsed error body. */
 export function extractErrorMessage(result: Record<string, unknown>, status: number, statusText: string): string {
@@ -88,14 +100,16 @@ class ApiClient {
         response = await fetch(url, { ...init, headers, signal });
       } catch (networkError) {
         if (networkError instanceof DOMException && networkError.name === 'TimeoutError') {
-          if (!silent) notify(API_TIMEOUT_MESSAGE, 'error', 'Erro');
-          throw markNotified(new Error(API_TIMEOUT_MESSAGE), !silent);
+          const timeoutMsg = mensagemDeRede('apiTimeoutMessage', API_TIMEOUT_MESSAGE);
+          if (!silent) notify(timeoutMsg, 'error', 'Erro');
+          throw markNotified(new Error(timeoutMsg), !silent);
         }
         // BRD F-72.1: a network failure gets the same treatment as an HTTP error (toast + Error with the
         // toast text), without `status` — callers read "no status" as "no response". Aborts pass through.
         if (!(networkError instanceof TypeError)) throw networkError;
-        if (!silent) notify(NETWORK_ERROR_MESSAGE, 'error', 'Erro');
-        throw markNotified(new Error(NETWORK_ERROR_MESSAGE), !silent);
+        const networkMsg = mensagemDeRede('apiNetworkErrorMessage', NETWORK_ERROR_MESSAGE);
+        if (!silent) notify(networkMsg, 'error', 'Erro');
+        throw markNotified(new Error(networkMsg), !silent);
       }
       // Só com token enviado: o 401 do login (sem sessão) é credencial errada, não sessão expirada.
       if (response.status === 401 && headers['Authorization']) emitSessionExpired();

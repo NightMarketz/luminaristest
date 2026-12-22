@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'next-i18next';
 import { WizardTabBar, WizardTab } from './WizardTabBar';
 
 // =============================================================================
@@ -70,6 +71,7 @@ export function WizardModal({
     submitting = false,
 }: WizardModalProps) {
     const modalRef = useRef<HTMLDivElement>(null);
+    const { t } = useTranslation('common');
 
     // Handle click outside and escape key
     useEffect(() => {
@@ -119,7 +121,7 @@ export function WizardModal({
                             onClick={onClose}
                             disabled={submitting}
                             className="text-gray-400 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
-                            aria-label="Fechar modal"
+                            aria-label={t('wizardCloseModal', 'Fechar modal')}
                         >
                             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

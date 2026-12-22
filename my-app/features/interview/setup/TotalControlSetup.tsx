@@ -227,7 +227,7 @@ export default function TotalControlSetup() {
             <section key={category}>
               <div className="flex items-center gap-3 mb-6">
                 <div className="h-8 w-1 bg-neutral-300 dark:bg-neutral-700 rounded-full"></div>
-                <h3 className="text-lg font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest">{category}</h3>
+                <h3 className="text-lg font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest">{t(`onboardingCategory.${category}`, { defaultValue: category })}</h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {categoryPresets.map((preset) => (

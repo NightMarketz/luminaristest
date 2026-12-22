@@ -294,6 +294,17 @@
   "dashboardGridErrorCreateTab": "Falha ao criar nova aba.",
   "dashboardGridErrorRenameTab": "Falha ao renomear a aba.",
   "dashboardGridErrorDeleteTab": "Falha ao excluir a aba.",
+  "servicesViewAll": "Ver todos os serviços",
+  "dashboardViewLoading": "Carregando...",
+  "planningUntitled": "(Sem título)",
+  "wizardCloseModal": "Fechar modal",
+  "apiTimeoutMessage": "O servidor demorou demais para responder. Tente de novo.",
+  "apiNetworkErrorMessage": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+  "onboardingCategory": {
+    "SERVICES": "Serviços",
+    "SALES": "Vendas",
+    "Outros": "Outros"
+  },
   "homeTitle": "Início",
   "error_loading_products": "Erro ao carregar produtos.",
   "try_again": "Tentar novamente",

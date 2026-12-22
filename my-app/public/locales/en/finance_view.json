@@ -111,6 +111,27 @@
     "empty_category": {
       "no_indicators": "No indicators available in this category.",
       "change_category": "Change the category or use smart discovery."
+    },
+    "no_data": {
+      "default": "No data was returned for this analysis with the current criteria.",
+      "pipeline_filtered": "No records found that match this analysis's filters.",
+      "status_zero": "There are no records with positive values for this combination of status and values.",
+      "temporal_zero": "No values were found within the configured period and criteria.",
+      "formula_zero": "The formula was applied, but the aggregated result is zero for all records.",
+      "kpi_insufficient": "There is not enough data to calculate the KPIs. Check that valid records exist in the table.",
+      "dimension_no_revenue": "There is no revenue in the current period to calculate profit/cost by dimension.",
+      "detail_filter": "• {{field}} {{op}} {{value}}",
+      "detail_status_field": "• Status field analyzed: \"{{field}}\"",
+      "detail_excluded": "• Excluded statuses: {{list}}",
+      "detail_value_field": "• Value field: \"{{field}}\"",
+      "detail_date_field": "• Date field: \"{{field}}\"",
+      "detail_formula": "• Formula: {{formula}}",
+      "detail_mapped": "• Mapped variables: {{vars}}",
+      "detail_group_period": "• Grouping: period",
+      "detail_group_status": "• Grouping: status",
+      "detail_dimension": "• Dimension: {{dimension}}",
+      "origin": "Source:",
+      "action_hint": "Create records that match these criteria to display the chart."
     }
   },
   "tabs": {
