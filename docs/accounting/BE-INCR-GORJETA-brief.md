@@ -135,7 +135,11 @@ venda a prazo, à venda antiga e ao cliente que volta para deixar a gorjeta.
 - **Pedido repetido:** a chave do lote devolve as mesmas linhas. No caminho A a chave é a do pagamento.
 - **Queda entre o 2 e o 4:** o passe novo `reconcileSaleTips` relança toda linha `PENDING` (lançamento único por
   `sourceType` e `sourceId`).
-- **Mês fecha entre o 1 e o 3:** a linha fica `PENDING`, vai à bandeja com alerta e a tela mostra "aguardando
+- **A retomada procura antes de lançar.** O `postEntry` confere o período (`PostingService.ts:386`) antes de procurar o
+  lançamento já feito (`:398`). Por isso o passe procura pela chave (`findEntryBySource`) antes de
+  lançar e de novo se o período recusar: achou, marca `POSTED`, mesmo com o mês fechado (molde
+  `PayableService.ts:1553-1570`). "Sem lançamento" é sempre "procurei pela chave e não há", nunca "linha sem `entryId`".
+- **Mês fecha entre o 1 e o 3, sem lançamento:** a linha fica `PENDING`, vai à bandeja com alerta e a tela mostra "aguardando
   lançamento". Ninguém muda a data sozinho.
 - **Venda devolvida ao mesmo tempo:** a devolução fecha a trava antes do status (misto §2.8); a gorjeta que chegar
   depois recebe 409. Venda sem trava (antiga, pacote, a prazo): a gorjeta entra e o passe a retém (§2.4).
@@ -167,7 +171,7 @@ mês corrente (mesma trava da comissão, G17). A conferência e a troca de estad
 |---|---|---|
 | 1. Leituras | linha `PENDING` ou `POSTED`; período de hoje aberto | sim |
 | 2. Uma transação | confere "já repassada" (§2.3) e contestação aberta; troca `POSTED → REVERSING` (condicional); auditoria | sim: 400 `TIP_ALREADY_PASSED_ON`, 409 `TIP_UNDER_DISPUTE`. Nada muda |
-| 3. Depois do commit | `reverseEntry` com data de hoje (idempotente): D `2.1.1.03` / C conta do meio. Linha sem lançamento pula | não |
+| 3. Depois do commit | `reverseEntry` com data de hoje (idempotente): D `2.1.1.03` / C conta do meio. Procura pela chave: linha sem lançamento pula, `PENDING` com lançamento estorna | não |
 | 4. Fecho | `REVERSING → REVERSED`; refaz a soma da folha | não |
 
 A intenção fica gravada antes do estorno (molde `driveCancelling`, `PayableService.ts:974`); o passe retoma. O dinheiro
@@ -408,7 +412,8 @@ Cada item vira um commit com o id no título.
 - **GJ-1.3** Caminho A: o `SalePaymentService` chama a porta `SaleTipPort.createInBatch(tx, …)` no passo 2 dele; a
   validação do dinheiro passa a contar as gorjetas; a resposta do lote traz `tips`.
 - **GJ-1.4** Lançamento `sale.tip` com as contas fixas (§2.2) e fecho `PENDING → POSTED`.
-- **GJ-1.5** Passe `reconcileSaleTips`: relança `PENDING` e manda à bandeja o que o período recusar.
+- **GJ-1.5** Passe `reconcileSaleTips`: procura e relança `PENDING` (§2.2) e manda à bandeja o que o período recusar. A
+  guarda `SUBLEDGER_OWNED_ENTRY` do `reverseEntry` (`PostingService.ts:638`) passa a cobrir `sale.tip`.
 - **GJ-1.6** Rotas `POST` e `GET` de `tips`, `openapi`, guard de contagem de caminhos e policy.
 
 **PR-2 — desfazer, reter e amarre**
@@ -533,6 +538,9 @@ Cada item vira um commit com o id no título.
     *Verificação:* `*.test.tsx`
 20. **Dado** a API fora do ar, **quando** a tela de repasses abre, **então** mostra o erro com "tentar de novo"; sem
     gorjetas mostra o vazio; carregando mostra o esqueleto; sem permissão mostra o aviso — *Verificação:* `*.test.tsx`
+21. **Dado** uma gorjeta de R$ 10,00 já lançada cuja execução caiu antes do `POSTED` (falha injetada) e o mês fechado em
+    seguida, **quando** o passe roda, **então** a linha fica `POSTED`, com um lançamento só e sem alerta; **e quando** é
+    desfeita ainda `PENDING`, **então** o lançamento é estornado — *Verificação:* `*.integration.test.ts`
 
 - [ ] **Não funcional:** `GET /api/sales/:saleId/tips` e `GET /api/sales/tips/payouts` respondem com p95 ≤ 500 ms no servidor, com 50 mil lançamentos no tenant (alvo "Desempenho, lista" do destino §14) — *Verificação:* `*.integration.test.ts`
 - [ ] **Não funcional:** diferença de 0 centavo entre o saldo de `2.1.1.03` e a fórmula do amarre da §3, em todos os passos dos critérios 1 a 13 (alvo "Exatidão monetária" do destino §14) — *Verificação:* `*.integration.test.ts`
