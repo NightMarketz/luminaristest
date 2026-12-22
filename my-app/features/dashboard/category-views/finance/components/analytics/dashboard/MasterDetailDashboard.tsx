@@ -70,12 +70,12 @@ const SECTION_KEYS: Record<string, string> = {
     default: 'Outros Indicadores',
 };
 
-function DisplayModeIcon({ mode, chartType, format }: { mode: string; chartType?: string; format?: string }) {
+function DisplayModeIcon({ mode, chartType, format, t }: { mode: string; chartType?: string; format?: string; t: (key: string, defaultValue: string) => string }) {
     const iconClass = "w-3 h-3 text-gray-400 shrink-0";
-    if (format === 'percent') return <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>Velocímetro</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
-    if (mode === 'alert') return <svg className="w-3 h-3 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>Alerta</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>;
-    if (mode === 'graph' || chartType === 'line' || chartType === 'area' || chartType === 'bar' || chartType === 'donut' || chartType === 'pie') return <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>Gráfico</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012-2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>;
-    return <svg className="w-3 h-3 text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>Card</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" /></svg>;
+    if (format === 'percent') return <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>{t('analytics.master_detail.icon.gauge', 'Velocímetro')}</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
+    if (mode === 'alert') return <svg className="w-3 h-3 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>{t('analytics.master_detail.icon.alert', 'Alerta')}</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>;
+    if (mode === 'graph' || chartType === 'line' || chartType === 'area' || chartType === 'bar' || chartType === 'donut' || chartType === 'pie') return <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>{t('analytics.master_detail.icon.chart', 'Gráfico')}</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012-2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>;
+    return <svg className="w-3 h-3 text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><title>{t('analytics.master_detail.icon.card', 'Card')}</title><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" /></svg>;
 }
 
 type KpiDataItem = { name: string; value: number; previousValue?: number; fullRecords?: FlatKpiItem['fullRecords']; recordIds?: string[]; tableSource?: string };
@@ -223,7 +223,7 @@ export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboa
             return null;
         }
         const isAllZeros = parentData.length > 0 && parentData.every(d => Number(d.value) === 0);
-        if (parentData.length === 0 || isAllZeros) return <div className="py-20 text-center text-gray-500">Sem dados suficientes.</div>;
+        if (parentData.length === 0 || isAllZeros) return <div className="py-20 text-center text-gray-500">{t('analytics.master_detail.no_data', 'Sem dados suficientes.')}</div>;
         const chartType = selectedKpi.chartType;
         if (chartType === 'donut' || chartType === 'pie') {
             return <PieDonutChart data={parentData} title={selectedKpi.name} isDonut={chartType === 'donut'} colors={[...CHART_COLORS.soft] as string[]} currency={selectedKpi.currency} isComposition={true} />;
@@ -246,7 +246,7 @@ export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboa
                     </div>
                 </div>
                 <div className="flex-1 overflow-y-auto">
-                    {filteredSectionKeys.length === 0 && <div className="py-12 text-center text-gray-400">Nenhum encontrado</div>}
+                    {filteredSectionKeys.length === 0 && <div className="py-12 text-center text-gray-400">{t('analytics.master_detail.none_found', 'Nenhum encontrado')}</div>}
                     {filteredSectionKeys.map(key => {
                         const isExpanded = expandedSections[key] ?? true;
                         return (
@@ -262,7 +262,7 @@ export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboa
                                             const trend = getTrend(kpi.value, kpi.previousValue, kpi.higherIsBetter);
                                             return (
                                                 <button key={kpi.id} onClick={() => setSelectedKpiId(isSelected ? null : kpi.id)} className={`w-full flex items-center gap-2 px-4 py-1.5 text-left group ${isSelected ? 'bg-indigo-50 border-l-2 border-l-indigo-600 dark:bg-indigo-900/20' : 'hover:bg-gray-50 dark:hover:bg-neutral-800/50 border-l-2 border-l-transparent'}`}>
-                                                    <DisplayModeIcon mode={kpi.displayMode} chartType={kpi.chartType} format={kpi.format} />
+                                                    <DisplayModeIcon mode={kpi.displayMode} chartType={kpi.chartType} format={kpi.format} t={(k, d) => t(k, d)} />
                                                     <span className={`flex-1 text-xs truncate ${isSelected ? 'font-semibold text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'}`}>{kpi.name}</span>
                                                     <div className="flex flex-col items-end min-w-[60px]">
                                                         <span className={`text-xs font-mono ${isSelected ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-500 dark:text-gray-400'}`}>{formatKpiDisplayValue(kpi.value, kpi.format, kpi.currency, formatCurrencyFn, locale)}</span>
@@ -282,7 +282,7 @@ export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboa
             <ResizableSidebar minWidth={400} maxWidth={800} defaultWidth={500} position="right">
                 <div className="flex flex-col h-full bg-white dark:bg-neutral-950">
                     <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-neutral-800">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white">{selectedKpi ? selectedKpi.name : 'Selecione um KPI'}</h2>
+                        <h2 className="text-lg font-bold text-gray-900 dark:text-white">{selectedKpi ? selectedKpi.name : t('analytics.master_detail.select_kpi', 'Selecione um KPI')}</h2>
                         {selectedKpi && <button onClick={() => setSelectedKpiId(null)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400">✕</button>}
                     </div>
                     <div className="flex-1 overflow-y-auto">
@@ -294,13 +294,13 @@ export default function MasterDetailDashboard({ presetKey }: MasterDetailDashboa
                                 {selectedKpi.recordIds && selectedKpi.recordIds.length > 0 && selectedKpi.tableSource && (
                                     <div className="mt-6 flex justify-center">
                                         <button onClick={() => setIsDrillDownOpen(true)} className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold flex items-center gap-2">
-                                            Visualizar Registros Brutos ({selectedKpi.recordIds.length})
+                                            {t('analytics.master_detail.view_raw_records', 'Visualizar Registros Brutos')} ({selectedKpi.recordIds.length})
                                         </button>
                                     </div>
                                 )}
                             </div>
                         ) : (
-                            <div className="flex items-center justify-center p-8 h-full text-center text-gray-500">Clique em um indicador à esquerda.</div>
+                            <div className="flex items-center justify-center p-8 h-full text-center text-gray-500">{t('analytics.master_detail.click_indicator', 'Clique em um indicador à esquerda.')}</div>
                         )}
                     </div>
                 </div>

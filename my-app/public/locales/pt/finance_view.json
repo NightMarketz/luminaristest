@@ -60,6 +60,33 @@
         "composition": "Composição",
         "snapshot": "Snapshot (Estoque)"
       }
+    },
+    "master_detail": {
+      "no_data": "Sem dados suficientes.",
+      "none_found": "Nenhum encontrado",
+      "select_kpi": "Selecione um KPI",
+      "click_indicator": "Clique em um indicador à esquerda.",
+      "view_raw_records": "Visualizar Registros Brutos",
+      "icon": {
+        "gauge": "Velocímetro",
+        "alert": "Alerta",
+        "chart": "Gráfico",
+        "card": "Card"
+      }
+    },
+    "sections": {
+      "revenueKpis": "Receitas & Vendas",
+      "costKpis": "Custos & Despesas",
+      "productCostKpis": "Custos de Produtos",
+      "profitKpis": "Lucratividade Global",
+      "profitByDimension": "Lucratividade por Margem/Dimensão",
+      "cashflowKpis": "Análise de Fluxo de Caixa",
+      "salesProfitByProductOverTime": "Análise de Vendas no Tempo",
+      "temporalAggregation": "Agregações Temporais",
+      "statusDistribution": "Distribuição por Status",
+      "formulaCalculation": "Cálculos de Fórmulas",
+      "aggregatePipeline": "Pipelines Agregados Customizados",
+      "default": "Outros Indicadores"
     }
   },
   "tabs": {

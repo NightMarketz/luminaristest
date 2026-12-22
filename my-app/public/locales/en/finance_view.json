@@ -60,6 +60,33 @@
         "composition": "Composition",
         "snapshot": "Snapshot (stock)"
       }
+    },
+    "master_detail": {
+      "no_data": "Not enough data.",
+      "none_found": "None found",
+      "select_kpi": "Select a KPI",
+      "click_indicator": "Click an indicator on the left.",
+      "view_raw_records": "View raw records",
+      "icon": {
+        "gauge": "Gauge",
+        "alert": "Alert",
+        "chart": "Chart",
+        "card": "Card"
+      }
+    },
+    "sections": {
+      "revenueKpis": "Revenue & Sales",
+      "costKpis": "Costs & Expenses",
+      "productCostKpis": "Product Costs",
+      "profitKpis": "Global Profitability",
+      "profitByDimension": "Profitability by Margin/Dimension",
+      "cashflowKpis": "Cash Flow Analysis",
+      "salesProfitByProductOverTime": "Sales Over Time Analysis",
+      "temporalAggregation": "Time Aggregations",
+      "statusDistribution": "Status Distribution",
+      "formulaCalculation": "Formula Calculations",
+      "aggregatePipeline": "Custom Aggregated Pipelines",
+      "default": "Other Indicators"
     }
   },
   "tabs": {
