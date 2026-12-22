@@ -409,13 +409,13 @@ Cada item vira um commit com o id no título.
 - **CA-0.2** `ACC/models/CardAcquirer.model.ts`: tipos, estados, códigos de erro e os `sourceType` novos.
 - **CA-0.3** DTOs Zod `.strict()` da §4 e o snapshot de shape, inserindo sem reordenar.
 - **CA-0.4** `4.3.5 Desconto na Antecipação de Recebíveis` (despesa, aceita lançamento) em `CANONICAL_ACCOUNTS`, logo
-  depois de `4.3.4`. Teste que prende a seção de DRE em que ela cai (despesa financeira, como as irmãs). Os campos
-  novos entram em `AccountingScopeSettingsDto` e no serviço dele.
+  depois de `4.3.4`. Teste que prende a seção de DRE em que ela cai (despesa financeira, como as irmãs). As duas
+  contas entram em `AccountingScopeSettingsDto`; a data não: com contador ativo esse PUT dá 409, e quem liga é o dono.
 #### PR-1 — maquininha, taxas e início (servidor)
 - **CA-1.1** Repositório e `CardAcquirerService`: criar, editar (rótulo, conta de depósito, tabela), arquivar.
 - **CA-1.2** `server/src/lib/cardFees.ts`, puro: achar a faixa, taxa esperada (inteiro, meio centavo para cima), data
   esperada, divisão em parcelas (centavos na primeira).
-- **CA-1.3** `POST /agenda/start`: grava `cardAgendaStartDate` uma vez, com troca condicional (nulo → data).
+- **CA-1.3** `POST /agenda/start`: único caminho que grava `cardAgendaStartDate`, uma vez, por troca condicional (nulo → data).
 - **CA-1.4** Resolvedor das contas de taxa e de desconto: campo da configuração; vazio → a conta do código padrão, só
   se nome e natureza batem (C12); senão 400 `acquirer_fee_account_not_configured` ou
   `anticipation_account_not_configured`. Reusa o resolvedor por configuração do TS-5, se já estiver na `main`.
