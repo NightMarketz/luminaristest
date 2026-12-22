@@ -8,7 +8,7 @@
  *  - `GET /accounting/ledger` → `accountCode` (OBRIGATÓRIO na rota) validado por um `if`
  *    solto em `accountingController.ts`, fora do `ReportQuerySchema`.
  *  - `GET /accounting/data-exchange/jobs/:id/rows` → `status` chegava ao serviço como
- *    string crua, sem o enum de 4 valores que o `docs.paths.ts` anuncia.
+ *    string crua, sem o enum de 4 valores que o `routes/docs/accounting.data-exchange.paths.ts` anuncia.
  *
  * Estes testes são a barreira: cada um falha se o parâmetro voltar a sair do DTO.
  * Todo caso negativo vem com o controle positivo — teste que espera falha passa por
