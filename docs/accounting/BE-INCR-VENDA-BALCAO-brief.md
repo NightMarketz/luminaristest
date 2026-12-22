@@ -1,6 +1,6 @@
 # BE-INCR-VENDA-BALCAO — rascunho editável, orçamento, desconto por item, comprovante, troca, leitor e atalhos (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF cobre os oito pontos da lacuna, em 7 PRs, com um fork pendente (F-VB-1: troca de parte dos itens).
+> **Verdade:** o BRIEF cobre os oito pontos da lacuna, em 7 PRs, sem fork pendente (o F-VB-1 foi respondido em 22/12).
 > Dez dúvidas de produto foram respondidas pelo Odoo e pelo ERPNext. Nenhum lançamento contábil novo nasce aqui.
 > **Risco:** falta o `executa`. A troca depende de três entregas ainda fora da `main` (crédito do cliente, estoque na
 > devolução e a correção da reserva dobrada). E a nota da venda nova paga com crédito do cliente é recusada até o contador
@@ -16,7 +16,8 @@ Graus: **V** = li o arquivo nesta sessão (`f5b7e0237`) · **I** = inferido · *
   que diz "não é documento fiscal". Faz a troca de um produto: devolve a venda, o valor vira crédito e paga a venda nova.
   Lê o código de barras e usa a venda só com o teclado. Acha o cliente por nome, telefone ou CPF.
 - **O que não muda:** o pagamento (é do `PAGAMENTO-MISTO`), a nota, o lançamento da venda e o da devolução, a venda de pacote.
-- **O que você decide:** F-VB-1 (§8). Trocar 1 produto de uma venda com 3 pede devolução por item, que ainda não existe.
+- **O que você já decidiu:** a troca sai valendo para a venda inteira; trocar 1 produto de uma venda com 3 passa a valer
+  quando a devolução por item ficar pronta, em BRIEF próprio (F-VB-1, §8).
 - **O que vai ao contador, sem travar o resto:** qual documento registra a entrada do produto trocado quando a venda
   teve nota (P-VB-1).
 - **Tamanho:** 7 PRs (contrato; rascunho; orçamento; comprovante; troca; tela de balcão; telas de orçamento, comprovante e troca).
@@ -172,7 +173,8 @@ Todo comando que muda o rascunho recebe `expectedRevision` e segue a mesma ordem
 ### 2.7 Troca
 
 A troca é **devolução + venda nova**, em dois documentos (`RESPONDIDO`, §8.2). O que as liga é o crédito do cliente.
-Até o F-VB-1, vale só quando **todos** os itens da venda voltam.
+Vale só quando **todos** os itens da venda voltam (F-VB-1, opção a). A devolução por item, em BRIEF próprio, abre o
+subconjunto.
 
 `POST /api/sales/:saleId/exchange`, com `idempotencyKey` e os itens novos.
 
@@ -563,8 +565,9 @@ O alvo de 1 s é **leitura da sessão**: o destino §14 só traz o de lista (500
 ## Fora de escopo
 
 - Pagamento, troco, vários meios, crédito do cliente e sinal: [[PAGAMENTO-MISTO]]. Reembolso em dinheiro: `ESTORNO-PAGAMENTO`.
-- Devolução por item (`L-20261222-123806-6f79`) e produto devolvido avariado (`L-20261222-123806-62c1`). Ver F-VB-1.
-- Produto e serviço na mesma venda (`L-20261222-182412-9948`). Venda e rascunho de pacote.
+- Devolução por item (`L-20261222-123806-6f79`) e produto devolvido avariado (`L-20261222-123806-62c1`). A primeira tem
+  BRIEF próprio autorizado (F-VB-1).
+- Produto e serviço na mesma venda (`L-20261222-182412-9948`): o dono mandou planejar em BRIEF próprio (22/12). Venda e rascunho de pacote.
 - Teto de desconto por papel e abrir `sales` ao funcionário: [[USUARIOS-DO-TENANT]] (`L-20261222-182411-5984`).
 - Nota de entrada na troca com NFC-e emitida (`L-20261222-182411-4ee4`). Emissão, cancelamento e impressão de nota.
 - Mandar comprovante ou orçamento por e-mail ou WhatsApp (`L-20261222-182412-4c62`).
@@ -613,7 +616,7 @@ venda comuns); troca no meio precisa do `resume` antes do `revert`.
 | Branch | `dev/vb-4-troca` | `dev/vb-5-tela-balcao` | `dev/vb-6-telas-orcamento-troca` |
 | Destino | `main` | `main` | `main` |
 | Sobreposição | PM PR-2 e PR-3, E1 (#1737): `SalesCancellationService`, reprocessamento | PM PR-6 e VP PR-4 (`SaleDetailPanel`, `finance_view.json`); CP-PR-1 (`SaleItemsManager`) | PR-5 e PM PR-7 (`finance_view.json`, `SaleDetailPanel`) |
-| Dependências | PR-1; PM PR-2 e PR-3; E1 PR-1; `b00c`; F-VB-1 respondido | PR-1; CP-PR-3 (busca por código) e CP-PR-1 e 2 (inativo e vencido); PM PR-6 (pagamento) | PR-2, PR-3, PR-4, PR-5 |
+| Dependências | PR-1; PM PR-2 e PR-3; E1 PR-1; `b00c` | PR-1; CP-PR-3 (busca por código) e CP-PR-1 e 2 (inativo e vencido); PM PR-6 (pagamento) | PR-2, PR-3, PR-4, PR-5 |
 | Tamanho | cerca de 12 arquivos, 700 linhas | 15 arquivos, cerca de 800 linhas | cerca de 13 arquivos, 650 linhas |
 | Aprovação | revisor (dinheiro) | CI verde e build de produção | CI verde e build de produção |
 | Depois de pronto | troca pela API | botão "Balcão" na tela de vendas | orçamento, comprovante e troca na tela |
@@ -621,14 +624,15 @@ venda comuns); troca no meio precisa do `resume` antes do `revert`.
 
 ## 8. Forks
 
-### 8.1 PENDENTE (do dono)
+### 8.1 Respondido pelo dono
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendada |
 |---|---|---|---|
 | **F-VB-1** (produto, com efeito no razão e na nota) | O cliente quer trocar 1 produto de uma venda com 3. A devolução de hoje é sempre da venda inteira (B15). O que a troca faz? | **(a)** A troca só vale quando todos os itens voltam; trocar parte espera a devolução por item, planejada em nó próprio (lacuna `6f79`). Custo: até lá, quem comprou 3 e quer trocar 1 não é atendido pela tela de troca. **(b)** Planejar a devolução por item dentro deste nó, antes da troca. Custo: muda o lançamento da devolução, o estorno do custo e do estoque e a guarda; pede contador (nota e imposto da devolução parcial); soma cerca de 3 PRs e atrasa o balcão inteiro. **(c)** Devolver tudo e vender de novo o que o cliente ficou. Custo: o sistema registra a volta de produtos que não voltaram; se houve nota, o documento da devolução fica falso para esses itens; a comissão dos itens que ficaram muda de data. É a mais barata de construir | **(a)**, com a devolução por item em nó próprio logo depois. É a versão incremental da solução completa: a troca nasce certa para a venda de um item e ganha a parte quando a devolução por item existir. O contrato já tem `returnItems` |
 
-Enquanto o F-VB-1 não for respondido, o **PR-4 não começa**. Com (b), este BRIEF ganha uma emenda e o PR-4 espera. Com
-(c), o passo 2 do §2.7 inclui no rascunho novo os itens que ficam.
+**RATIFICADO (a)** — dono, chat, 22/12/2026, 13º questionário, à pergunta "Planejo a devolução por item nesta rodada?":
+"Sim, num BRIEF próprio (Recomendado)" — "O balcão sai primeiro, com troca só da venda inteira, e a troca de 1 item
+passa a valer quando a devolução por item ficar pronta." O PR-4 não espera a devolução por item.
 
 ### 8.2 `RESPONDIDO — D-2026-12-03-ODOO` (partes 3 e 9: `, fonte ERPNext`)
 
@@ -745,7 +749,6 @@ com o lote da onda 1.
 - `PAGAMENTO-MISTO` PR-6 · antes do PR-5 · "finalizar e receber" abre a tela de pagamento de lá.
 - `PAGAMENTO-MISTO` PR-2 e PR-3 · antes do PR-4 · a troca usa o crédito do cliente e a trava da devolução.
 - E1 produto PR-1 (#1737) · antes do PR-4 · sem ele o produto trocado não volta ao estoque contábil nem o custo sai.
-- F-VB-1 · antes do PR-4 · define o passo 2 da troca.
 - `COMISSAO-FUNCIONARIO` · logo depois do PR-1 · ela lê `discountCents`, que passa a existir de fato.
 
 ## 14. Write-set
@@ -766,8 +769,7 @@ Testes ficam ao lado de cada arquivo, em `__tests__/`.
 
 ## 15. Frase de `executa`
 
-> "Executa o BRIEF `BE-INCR-VENDA-BALCAO`, PR-0 a PR-3, PR-5 e PR-6, na ordem do §7, cada um depois das dependências do
-> §13. O PR-4 (troca) fica para depois da minha resposta ao F-VB-1."
+> "Executa o BRIEF `BE-INCR-VENDA-BALCAO`, PR-0 a PR-6, na ordem do §7, cada um depois das dependências do §13."
 
 ## 16. OPS-001
 

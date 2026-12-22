@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "financeiro"
 titulo: "Venda de balcão de uso diário: rascunho editável, orçamento que vira venda, desconto por item, comprovante, troca, leitor de código de barras, busca de cliente e atalhos"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito, 7 PRs (branch `dev/brief-venda-balcao`, sem PR: espera o BRIEF do PAGAMENTO-MISTO entrar). Fork F-VB-1 (troca de parte dos itens) PENDENTE e segura só o PR da troca. Sem executa, sem código"
+estado_detalhe: "22/12: BRIEF escrito, 7 PRs (branch `dev/brief-venda-balcao`, sem PR: espera o BRIEF do PAGAMENTO-MISTO entrar). Sem fork pendente (F-VB-1 (a), dono, 22/12). Sem executa, sem código"
 depende_de: ["[[PAGAMENTO-MISTO]]"]
 autorizacao: "dono, chat, 2026-12-22, botão da caixa de próximo passo: \"Sim, planejar os dois\" (cadastro de produto e venda de balcão; lacuna L-20261222-123507-b254). Cobre esta nota e o BRIEF; não cobre código"
 perfil_previsto: "sonnet-alto"
@@ -17,7 +17,7 @@ prs: []
 ---
 # VENDA-BALCAO — a venda do dia a dia no balcão
 
-**Estado:** `planned` — 22/12: BRIEF escrito, 7 PRs. Fork F-VB-1 PENDENTE (segura só a troca). Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito, 7 PRs. Sem fork pendente (F-VB-1 (a), dono, 22/12). Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026: "Sim, planejar os dois". Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[PAGAMENTO-MISTO]] (tela de pagamento e crédito do cliente); `CADASTRO-PRODUTO` (branch `dev/brief-cadastro-produto`: busca por código, produto inativo e vencido); `E1-DEVOLUCAO` (#1737: estoque e custo na devolução, só para a troca)  
 **PRs:** —  
@@ -45,9 +45,9 @@ de cliente por nome, telefone e CPF. Troco e vários meios de pagamento são do 
 
 ## Pendências (dono)
 
-- **F-VB-1:** trocar parte dos itens de uma venda. Recomendada: a troca vale quando todos os itens voltam, e a
-  devolução por item ganha nó próprio (lacuna `L-20261222-123806-6f79`). Segura só o PR-4.
-- O `executa`. PR-0 a PR-3, PR-5 e PR-6 não dependem do fork.
+- O `executa` (frase no §15 do BRIEF).
+- Respondido em 22/12 (13º questionário), F-VB-1 (a): a troca vale quando todos os itens voltam; a devolução por item
+  (lacuna `L-20261222-123806-6f79`) ganha BRIEF próprio nesta rodada.
 
 ## Pendências (contador)
 
