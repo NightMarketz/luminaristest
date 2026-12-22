@@ -4,20 +4,20 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Repasse ao profissional-parceiro: a cota do parceiro sai da receita do salão já na venda e vira dívida de repasse; devolução devolve a cota; fechamento por período gera o título a pagar"
 estado: "planned"
-estado_detalhe: "22/12: nó aberto com o F-DN-2 (a) ratificado. Sem BRIEF, sem `executa`, sem código. Espera a resposta do contador (P-DN-1) só para um detalhe do lançamento"
+estado_detalhe: "22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Um fork pendente: F-RP-1 (parceiro sem CNPJ; recomendada: recusar o fechamento). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava"
 depende_de: ["[[D-2026-12-22-DINHEIRO-FORKS]]", "[[VENDA-PARCELADA]]", "[[X14]]", "[[KIT-SETOR]]", "[[TESOURARIA]]?"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Dinheiro\"); forks ratificados no mesmo dia: F-DN-2 (a) (D-2026-12-22-DINHEIRO-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
-perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "sem BRIEF. Depois dele, previsão opus-medio ou acima: muda o lançamento do `sale.finalized` e do `sale.returned`, o arquétipo do vínculo contábil e o amarre fiscal; revisor obrigatório (dinheiro e lei)"
-write_set: ["docs/accounting/BE-INCR-REPASSE-PARCEIRO-brief.md", "server/src/features/accountingBinding/domain/archetypes/RevenueRecognitionArchetype.ts", "server/src/features/accountingBinding/domain/archetypes/ReversalArchetype.ts", "server/src/features/accountingBinding/domain/interpreter/interpret.ts", "server/src/features/accountingBinding/domain/fixtures/saleBinding.ts", "server/src/features/accounting/domain/mappers/SaleFinalizedMapper.ts", "server/src/features/accounting/domain/mappers/SaleReturnedMapper.ts", "server/src/features/accounting/domain/mappers/revenueSplit.ts", "server/src/features/accounting/services/bridges/SaleSalesAccountingBridge.ts", "server/src/features/accounting/services/bridges/SaleReversalBridge.ts", "server/src/features/accounting/services/ReceitaFiscalService.ts", "server/src/features/accounting/services/PartnerPayout*.ts", "server/src/features/accounting/dtos/SimplesDto.ts", "server/src/features/accounting/fixtures/ChartOfAccountsFixture.ts", "server/src/features/sectorKits/domain/kits/**", "server/src/jobs/accountingSyncReconcile.job.ts", "my-app/features/accounting/components/PartnerPayout*.tsx"]
+perfil_previsto: "opus-medio"
+perfil_evidencia: "BRIEF pronto. 7 PRs; PR-2 e PR-4 em sessão própria. Muda o lançamento do `sale.finalized` e do `sale.returned`, o intérprete do vínculo, o amarre fiscal e o `PayableService`; revisor obrigatório em todos (dinheiro e lei)"
+write_set: ["docs/accounting/BE-INCR-REPASSE-PARCEIRO-brief.md", "pesquisas-legais/repasse-parceiro-cota-e-retencao/**", "server/prisma/migrations/*repasse_parceiro*/**", "server/src/features/accounting/models/Payable.model.ts", "server/src/features/accounting/models/PartnerShare.model.ts", "server/src/features/accounting/dtos/PartnerPayoutDto.ts", "server/src/features/accounting/dtos/SimplesDto.ts", "server/src/features/accounting/ports/AccountingSyncPort.ts", "server/src/features/accounting/fixtures/ChartOfAccountsFixture.ts", "server/src/features/accountingBinding/models/types.ts", "server/src/features/accounting/domain/mappers/revenueSplit.ts", "server/src/features/accounting/domain/mappers/partnerShareSplit.ts", "server/src/features/accounting/domain/mappers/partnerShare.ts", "server/src/features/accounting/public/revenueSplit.ts", "server/src/features/accountingBinding/domain/archetypes/RevenueRecognitionArchetype.ts", "server/src/features/accountingBinding/domain/archetypes/ReversalArchetype.ts", "server/src/features/accountingBinding/domain/interpreter/interpret.ts", "server/src/features/accountingBinding/domain/fixtures/saleBinding.ts", "server/src/features/sectorKits/**", "server/src/features/accounting/services/AccountingSyncService.ts", "server/src/features/accounting/repositories/IPartnerShareRepository.ts", "server/src/features/accounting/repositories/PartnerShareRepository.ts", "server/src/features/accounting/services/PartnerShareService.ts", "server/src/features/accounting/services/bridges/saleEvent.ts", "server/src/features/accounting/services/bridges/SaleSalesAccountingBridge.ts", "server/src/features/accounting/services/bridges/SaleReversalBridge.ts", "server/src/jobs/accountingSyncReconcile.job.ts", "server/src/features/accounting/services/ReceitaFiscalService.ts", "server/src/features/accounting/repositories/ReceitaFiscalRepository.ts", "server/src/features/accounting/models/taxOptimizationAlertas.ts", "server/src/features/accounting/services/PayableService.ts", "server/src/features/accounting/repositories/PayableRepository.ts", "server/src/features/accounting/services/SaleReceivedReader.ts", "server/src/features/accounting/services/PartnerPayoutService.ts", "server/src/features/accounting/repositories/PartnerPayoutRepository.ts", "server/src/features/accounting/policies/*AccountingPolicy.ts", "server/src/controllers/partnerPayoutController.ts", "server/src/routes/partnerPayouts.ts", "server/src/routes/docs/accounting.partnerPayouts.paths.ts", "server/src/features/accounting/services/SimplesEntradasService.ts", "server/src/features/accounting/services/TieOutDiagnosticService.ts", "server/src/features/accounting/services/ReceivableService.ts", "my-app/features/accounting/components/PartnerPayouts*.tsx", "my-app/features/accounting/hooks/usePartnerPayouts.ts", "my-app/features/accounting/lib/partnerPayoutsApi.ts", "my-app/features/accounting/AccountingView.tsx", "my-app/features/accounting/components/SimplesParceriasPanel.tsx", "my-app/features/accounting/lib/simplesForms.ts", "my-app/public/locales/pt/accounting.json", "my-app/public/locales/en/accounting.json"]
 registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts"]
 ---
 # REPASSE-PARCEIRO — a parte do parceiro não é receita do salão
 
-**Estado:** `planned` — 22/12: nó aberto com o F-DN-2 (a) ratificado. Sem BRIEF, sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Um fork pendente: F-RP-1 (parceiro sem CNPJ; recomendada: recusar o fechamento). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-DINHEIRO-FORKS]], [[VENDA-PARCELADA]] (mexe no mesmo lançamento da venda; entra depois), [[X14]] (contrato de parceria e subrazão fiscal, já na `main`), [[KIT-SETOR]] (recompilar o vínculo das unidades); pontilhada: [[TESOURARIA]] (compensar o repasse com o que o parceiro deve)  
 **Desbloqueia:** linha 10 da régua  
@@ -35,7 +35,8 @@ item próprio no plano, porque muda o lançamento da venda.").
 - [[D-2026-12-22-DINHEIRO-FORKS]] — a cédula, com a fala do dono e a pergunta ao contador
 - [`PRE-ADR-DINHEIRO`](../../adr/PRE-ADR-DINHEIRO.md) — §1 (E18 a E21c), §3.7 (lei, lançamentos e os nove pontos do BRIEF), §12 (P-DN-1, P-DN-2, P-DN-4)
 - [`pesquisas-legais/pre-adr-dinheiro/relatorio.md`](../../../pesquisas-legais/pre-adr-dinheiro/relatorio.md) — Lei 12.592, art. 1º-A
-- BRIEF: ainda não existe
+- BRIEF: [`BE-INCR-REPASSE-PARCEIRO-brief.md`](../../accounting/BE-INCR-REPASSE-PARCEIRO-brief.md) — 7 PRs, 36 critérios, simulação S1 a S6, tela na mesma entrega
+- [`pesquisas-legais/repasse-parceiro-cota-e-retencao/relatorio.md`](../../../pesquisas-legais/repasse-parceiro-cota-e-retencao/relatorio.md) — Res. CGSN 140, art. 2º § 5º VI, na redação de 2027; o que o salão retém
 
 ## O que é
 
@@ -49,6 +50,7 @@ gera o título a pagar ao parceiro.
 | Fork | Decisão | O que o BRIEF herda |
 |---|---|---|
 | F-DN-2 (a) | cota separada já na venda | os nove pontos do PRE-ADR §3.7 |
+| F-RP-1 | **pendente** (lei): o que o fechamento faz com parceiro sem CNPJ | recomendada (a): recusar, com a explicação; reter INSS e IRRF fica para a entrega seguinte (`L-20261222-175127-08fd`) |
 
 ## O que o BRIEF tem de cobrir
 
@@ -58,15 +60,20 @@ gera o título a pagar ao parceiro.
 3. O amarre fiscal ("Σ das linhas = razão") muda junto, no mesmo PR.
 4. Devolução: a parte do parceiro volta de `2.1.2.02`, não de `3.2`. Cancelamento: o estorno em espelho já devolve.
 5. Venda antiga não migra. Repasse já pago de venda devolvida entra negativo no fechamento seguinte.
-6. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro; devolvida, as
-   duas voltam a zero.
+6. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro. **Devolvida:**
+   `2.1.2.02` = 0 e receita líquida (`3.1` − `3.2`) = 0; `3.1` segue na cota do salão, porque a devolução debita `3.2`.
+   **Cancelada:** `3.1` = 0 e `2.1.2.02` = 0.
 
 ## Pendente de fora
 
 - **P-DN-1 (contador):** a dívida nasce na venda ou no recebimento? Adotado até a resposta: na venda. Se for no
   recebimento, entra uma conta de espera e um lançamento na liquidação.
-- **L-PES-1/2:** quais tributos do parceiro o salão retém.
-- **P-DN-4:** no Simples, a exclusão da cota exige CNPJ do parceiro (não relido).
+- **L-PES-1/2 (pesquisado em 10/10 e relido em 22/12):** parceiro com CNPJ (MEI ou ME), nada federal a reter; parceiro
+  pessoa física, INSS de 11 % e IRRF pela tabela, com o enquadramento ainda inferido. Virou o fork **F-RP-1** do BRIEF
+  (pendente; recomendada: a primeira entrega recusa fechar repasse de parceiro sem CNPJ).
+- **P-DN-4 (respondido pela norma, 22/12):** sim. Res. CGSN 140, art. 2º § 5º VI: a cota só sai da receita bruta do
+  Simples se o parceiro tiver CNPJ. As Res. CGSN 190, 196 e 198 não mudam o inciso em 2027. O balanço segue a Lei 12.592
+  (sem a condição); a apuração do Simples está errada nesse ponto hoje (`L-20261222-175126-067c`, fora deste nó).
 - Conta de repasse no plano padrão: `L-20261120-200002-5fda`. Defeito de origem: `L-20261222-151253-3f70`.
 
 ## Fora deste nó

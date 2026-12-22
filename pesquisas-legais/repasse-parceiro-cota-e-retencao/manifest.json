@@ -1,0 +1,342 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 12.592 de 18/01/2012",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "url_final": "https://github.com/ctresb/leis/blob/a31cf3cd12073c7b195933a53e733b85c00cfe02/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2012-01-18;12592",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "a31cf3cd12073c7b195933a53e733b85c00cfe02",
+      "alertas": [],
+      "baixado_em": "2026-12-22T14:40:53-03:00",
+      "sha256": "ae4c4aae44ba1bd08493c05fd82e366cdd2f3bf263b93383f93b1f936541fd00",
+      "arquivo": "docs/D01_lei-12592-2012-01-18.md",
+      "texto": "docs/D01_lei-12592-2012-01-18.txt",
+      "bytes": 7614,
+      "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba",
+      "captura": {
+        "anterior": {
+          "slug": "pre-adr-dinheiro",
+          "id": "D01",
+          "baixado_em": "2026-12-22T12:00:39-03:00",
+          "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Resolução CGSN nº 140, de 22 de maio de 2018",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=92278",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/92278/visao/multivigente",
+      "id_normativo": "rfb:92278",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:40:56-03:00",
+      "sha256": "0a57049e28e2d094a9978c6bc903d209d91f4d3fbf5f186a78dd4144731d59d2",
+      "arquivo": "docs/D02_rfb-92278-multivigente.json",
+      "texto": "docs/D02_rfb-92278-multivigente.txt",
+      "bytes": 1834367,
+      "sha256_texto": "9d6db52153b9356f17283e59d4b214c78b8e0d685bd6a784da5af0f445c1ebbc",
+      "anexos": [
+        {
+          "nome": "Anexo I .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430"
+        },
+        {
+          "nome": "Anexo II .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48431"
+        },
+        {
+          "nome": "Anexo III .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48432"
+        },
+        {
+          "nome": "Anexo IV .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48433"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48446"
+        },
+        {
+          "nome": "Anexo VI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48458"
+        },
+        {
+          "nome": "Anexo VI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50966"
+        },
+        {
+          "nome": "Anexo VII .pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48436"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50967"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54769"
+        },
+        {
+          "nome": "Anexo VII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58338"
+        },
+        {
+          "nome": "Anexo VIII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48459"
+        },
+        {
+          "nome": "Anexo IX.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48460"
+        },
+        {
+          "nome": "Anexo X .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48439"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48461"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/52778"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54307"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54308"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54995"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/59531"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/64455"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/77593"
+        },
+        {
+          "nome": "Anexo XI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/81177"
+        },
+        {
+          "nome": "Anexo XII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58339"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "dp-tabelas-irrf-das-sst",
+          "id": "D24",
+          "baixado_em": "2026-11-25T16:52:01-03:00",
+          "sha256_texto": "6683e7114bbcdcfa2563cb7d130e09f701f633a0344b36a19e3cfcbbff4ca797"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "dp-tabelas-irrf-das-sst",
+            "id": "D24"
+          }
+        ],
+        "diferencas": [
+          "+[AGENDADO]  [Vide modificação prevista para 01/01/2027, nos termos do(a) Resolução CGSN nº 198, de 16 de novembro de 2026 · rfb:154765]",
+          "+[AGENDADO]  [Vide modificação prevista para 01/01/2027, nos termos do(a) Resolução CGSN nº 198, de 16 de novembro de 2026 · rfb:154765]",
+          "+[AGENDADO]  [Vide modificação prevista para 01/01/2027, nos termos do(a) Resolução CGSN nº 198, de 16 de novembro de 2026 · rfb:154765]"
+        ]
+      },
+      "alertas": [
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 190, de 4 de agosto de 2026, a partir de 01/01/2027 (rfb:152832)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 195, de 21 de outubro de 2026, a partir de 01/01/2027 (rfb:154194)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 196, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154694)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 198, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154765)",
+        "24 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar",
+        "TEXTO MUDOU desde 2026-11-25. Dossiês que citaram a versão anterior: dp-tabelas-irrf-das-sst D24. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D03",
+      "titulo": "Resolução CGSN nº 196, de 16 de novembro de 2026",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=154694",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/154694/visao/multivigente",
+      "id_normativo": "rfb:154694",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:41:06-03:00",
+      "sha256": "ee9d206c0c7cc84ab431dec9fd10bbacd55f55ea168587552219df3d102f97c6",
+      "arquivo": "docs/D03_rfb-154694-multivigente.json",
+      "texto": "docs/D03_rfb-154694-multivigente.txt",
+      "bytes": 177983,
+      "sha256_texto": "37ff4316d8f20f73283c2ae6b93b7035c49dc4dc8dba151174d55c902ef33676",
+      "anexos": [
+        {
+          "nome": "Anexo I.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87477"
+        },
+        {
+          "nome": "Anexo II.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87478"
+        },
+        {
+          "nome": "Anexo III.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87479"
+        },
+        {
+          "nome": "Anexo IV.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87480"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154694/anexo/87481"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "dp-tabelas-irrf-das-sst",
+          "id": "D10",
+          "baixado_em": "2026-11-25T16:41:13-03:00",
+          "sha256_texto": "37ff4316d8f20f73283c2ae6b93b7035c49dc4dc8dba151174d55c902ef33676"
+        },
+        "tipo": "IGUAL"
+      },
+      "alertas": [
+        "5 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    },
+    {
+      "id": "D04",
+      "titulo": "Resolução CGSN nº 198, de 16 de novembro de 2026",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=154765",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154765/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/154765/visao/multivigente",
+      "id_normativo": "rfb:154765",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:41:06-03:00",
+      "sha256": "148628bd253e56e62df06f3226510188a853fdb40d7793d6baf4c18bb87aa0e0",
+      "arquivo": "docs/D04_rfb-154765-multivigente.json",
+      "texto": "docs/D04_rfb-154765-multivigente.txt",
+      "bytes": 37106,
+      "sha256_texto": "fe80edcf461787cc90082e89e759d5f7826563dc54d8a8a600dadf8d92800e8e",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Resolução CGSN nº 190, de 4 de agosto de 2026",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=152832",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/152832/visao/multivigente",
+      "id_normativo": "rfb:152832",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:41:07-03:00",
+      "sha256": "360a2016829b9f03ca5528fd5d7ce710a9b63bc2c8a574888f6325ea6082dfa3",
+      "arquivo": "docs/D05_rfb-152832-multivigente.json",
+      "texto": "docs/D05_rfb-152832-multivigente.txt",
+      "bytes": 403348,
+      "sha256_texto": "41a0bc3e8f1fd3fb51de9382fa9d2eab475dc93cc5e337aa277387cc0be51aef",
+      "anexos": [
+        {
+          "nome": "Anexo I.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85769"
+        },
+        {
+          "nome": "Anexo II.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85770"
+        },
+        {
+          "nome": "Anexo III.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85771"
+        },
+        {
+          "nome": "Anexo IV.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85775"
+        },
+        {
+          "nome": "Anexo V.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85773"
+        },
+        {
+          "nome": "Anexo Único.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/152832/anexo/85784"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "dp-tabelas-irrf-das-sst",
+          "id": "D09",
+          "baixado_em": "2026-11-25T16:41:01-03:00",
+          "sha256_texto": "a5692faad00bdac6b95887948120e1b35c3a9bc47753c800a4c248ae85ccde1a"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "marcos-restantes-onda32",
+            "id": "D02"
+          },
+          {
+            "slug": "dp-tabelas-irrf-das-sst",
+            "id": "D09"
+          }
+        ],
+        "diferencas": [
+          "-\"Art. 144-D. Para aplicação do art. 23, § 2º, da Lei Complementar nº 123, de 2006, deverão informar previamente os valores de receita bruta e de folha de salários relativos aos períodos anteriores à data-efeito do ingresso no regime, neces",
+          "-I - aqueles cuja opção pelo Simples Nacional produza efeitos em 1º de janeiro de 2027 e que, no ano-calendário de 2026:  [Resolução CGSN nº 140, de 22/05/2018 - |I - aqueles cuja opção pelo Simples Nacional ...| - Inclusão · vigência 10/08",
+          "-a) não tenham estado enquadrados no regime; ou  [Resolução CGSN nº 140, de 22/05/2018 - |a) não tenham estado enquadrados no regime; o...| - Inclusão · vigência 10/08/2026 · rfb:92278]"
+        ]
+      },
+      "alertas": [
+        "6 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar",
+        "TEXTO MUDOU desde 2026-11-25. Dossiês que citaram a versão anterior: marcos-restantes-onda32 D02, dp-tabelas-irrf-das-sst D09. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D06",
+      "titulo": "Resolução CGSN nº 195, de 21 de outubro de 2026",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=154194",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/154194/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/154194/visao/multivigente",
+      "id_normativo": "rfb:154194",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:52:36-03:00",
+      "sha256": "f0968b205ef2d5f2bc08eed255e88c90fdb90360059559f493f618202cc15637",
+      "arquivo": "docs/D06_rfb-154194-multivigente.json",
+      "texto": "docs/D06_rfb-154194-multivigente.txt",
+      "bytes": 12514,
+      "sha256_texto": "9ccdd0719d69bddf4f1164f18513d7fa735e3c65e9ff65a2fff1862b1df23287",
+      "captura": {
+        "anterior": {
+          "slug": "lc123-opcao-cbs-ibs-prazo",
+          "id": "D05",
+          "baixado_em": "2026-11-24T01:51:58-03:00",
+          "sha256_texto": "9ccdd0719d69bddf4f1164f18513d7fa735e3c65e9ff65a2fff1862b1df23287"
+        },
+        "tipo": "IGUAL"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "repasse-parceiro-cota-e-retencao",
+  "pergunta": "No Simples, em que condicao a cota-parte do profissional-parceiro fica fora da receita bruta do salao (Res. CGSN 140 art. 2 par. 5 VI) e que tributos do parceiro o salao retem (Lei 12.592 art. 1-A par. 3), na redacao que vale em 2027?",
+  "criado": "2026-12-22T14:40:51-03:00"
+}
