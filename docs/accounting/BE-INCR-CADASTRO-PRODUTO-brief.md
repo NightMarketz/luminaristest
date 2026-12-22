@@ -2,9 +2,9 @@
 
 > **Verdade:** hoje o produto já vendido não sai da lista nem da venda, o "estoque baixo" é um 5 fixo na tela, e código de
 > barras e unidade de medida só existem no perfil fiscal. Este BRIEF planeja os seis pontos em 6 PRs, servidor e tela.
-> **Risco:** dois forks abertos. O F-CP-1 (onde mora o código de barras) segura os PRs 3 e 4. O F-CP-2 (vender produto
-> vencido) segura um item do PR 2. Lote e validade por lote **não cabem** aqui: ficam em BRIEF próprio (§9).
-> Só documento. Não há `executa`.
+> **Risco:** o CP-PR-4 mexe na emissão da nota e recria a tabela do perfil fiscal; reverter exige desfazer o repasse antes
+> (§4). A recusa de produto vencido usa uma data digitada: data errada trava a venda até alguém corrigir (CP-11).
+> Lote e validade por lote **não cabem** aqui: ficam em BRIEF próprio (§9). Nenhum fork aberto. Só documento. Não há `executa`.
 
 Nó: [`CADASTRO-PRODUTO`](../plano/nos/CADASTRO-PRODUTO.md). Lacuna de origem: `L-20261222-123507-8430`.
 Graus: `verificado` = linha aberta nesta sessão, na `origin/main` `98529498b`; `inferido`; `assumido`.
@@ -15,11 +15,12 @@ Graus: `verificado` = linha aberta nesta sessão, na `origin/main` `98529498b`; 
   ficam. Reativar devolve tudo como estava.
 - **Estoque mínimo.** Cada produto ganha um mínimo por unidade do negócio. Quem não preencher continua com o 5 de hoje.
 - **Código de barras e unidade de medida.** Passam a ser digitados no cadastro do produto, uma vez só. A nota fiscal
-  lê de lá (depende da sua resposta ao F-CP-1).
+  lê de lá (sua resposta ao F-CP-1).
 - **Variação.** Cada cor e tamanho vira um produto próprio, com estoque e código próprios, agrupado na lista.
-- **Validade.** Versão pequena: uma data por produto e unidade, com lista de "vencendo" e "vencidos". Controle por
-  lote fica para outro BRIEF.
-- **O que você decide:** F-CP-1 e F-CP-2 (§6). O resto veio do Odoo ou é rotina, e está declarado.
+- **Validade.** Versão pequena: uma data por produto e unidade, com lista de "vencendo" e "vencidos". Produto com a
+  data vencida não entra em venda até alguém corrigir a data (sua resposta ao F-CP-2). Controle por lote fica para
+  outro BRIEF.
+- **O que você decide:** só o `executa`. Os dois forks estão respondidos (§6).
 
 ## 0. Contexto fixo
 
@@ -117,15 +118,39 @@ Cada item é um commit, com o id no título.
   instante UTC; armadilha do nó `FIX-SALE-DATE-AS-WRITTEN`). "Hoje" é o dia no fuso da unidade (`UnitsModule.ts:43`).
 - **CP-10. Tela de estoque.** Filtros "Vencendo em 30 dias" (`EXPIRY_WARNING_DAYS = 30`) e "Vencidos". Selo na linha.
   Vencido: data menor que hoje. Vencendo: de hoje até hoje + 30 dias. Contador no cabeçalho ao lado do de estoque baixo. Limpar a data tira o produto das duas listas.
-- **CP-11. Venda e produto vencido.** **Espera o F-CP-2.** Até a resposta, a venda não muda. O texto do item sai da
-  opção ratificada (§6).
+- **CP-11. Venda recusa produto vencido (F-CP-2, resposta do dono).** `sales/expiryGuard.ts` (novo):
+  `assertProductNotExpired(ctx, productId, saleUnitId)`. Lê a linha de `productUnits` do par com `readProductUnit`
+  (`stockSync.ts:101`) e o fuso da unidade com `findDataById`. **Vencido** = dia escrito em `nextExpiryDate` **menor**
+  que hoje no fuso da unidade (`localDay`, `scheduling/models/availability.ts:27`; se o `check:arch` recusar o import,
+  a função sobe para `lib/`). No dia da validade ainda vende. Unidade sem fuso usa o mesmo padrão da borda que o
+  `scripts/scheduling-rollout.ts:95` já usa.
+  - **Onde recusa**, sempre antes de qualquer gravação:
+    1. item de produto que entra numa venda, nova ou já aberta (`SalesPlugin.beforeCreate`, junto da `:244`);
+    2. item existente que troca de produto ou **aumenta** a quantidade (`beforeUpdate`, junto da `:87`);
+    3. venda que vai a `Finalized`, para cada item de produto, no laço que já confere o saldo
+       (`SalesPlugin.ts:188-197`), antes de `ensureSufficientStock`. É o caso do rascunho feito antes do vencimento.
+  - **Erro:** `ValidationError` 400 (nunca 401), código `PRODUCT_EXPIRED`,
+    `details: { productId, productName, unitId, nextExpiryDate }`. Mensagem: "Produto vencido em 31/01/2027 nesta
+    unidade. Retire os vencidos da prateleira e corrija a validade no estoque para vender." Texto em `pt` e `en`.
+  - **Quem corrige:** quem gerencia dados de `productUnits` (`canManageData`; hoje, o dono). Corrigir é gravar data de
+    hoje em diante ou limpar o campo, na aba de estoque (CP-10). O motor guarda quem mudou e quando na versão da linha
+    (`inferido`: nó `BE-INCR-DT-VERSION-LEDGER`). Não há botão de "vender mesmo assim".
+  - **Não recusa:** produto sem data ou com data limpa (vende); venda sem `unitId` (não há linha para ler); diminuir
+    quantidade ou tirar o item; cancelar rascunho; **devolver ou cancelar venda finalizada** (o saldo volta, a data não
+    muda, e o produto segue recusado em venda nova); movimento manual de estoque (é como se dá baixa no vencido).
+    **Venda já finalizada não muda.** Nada é recalculado para trás.
+  - **Serviço e pacote:** a venda de serviço não é conferida, porque nenhum código consome `associatedProducts` (§1).
+    Pacote é crédito em reais, sem produto. Não existe kit de produtos na venda. A recusa vale também para item
+    gravado com `isSystem`.
+  - **Tela da venda de hoje** (`SaleItemsManager.tsx`): selo "Vencido" no produto escolhido e a mensagem do erro, com
+    a data. A venda de balcão mostra a mesma recusa pelo BRIEF dela; a regra é esta.
 
-### CP-PR-3 — código de barras, unidade de medida e busca por código (espera o F-CP-1)
+### CP-PR-3 — código de barras, unidade de medida e busca por código
 
 - **CP-12. Busca por código.** `GET /api/product-catalog/lookup?code=&unitId=` (contrato no §3).
   Route → `productCatalogController` → `ProductCatalogService` (em `features/integration/services/`) →
   `IDynamicTableRepository`, com `ProductCatalogPolicy` antes de qualquer leitura e Factory. Procura `barcode` exato;
-  sem achado, `sku` exato. É a rota que o leitor da venda de balcão chama.
+  sem achado, `sku` exato. A resposta diz se o produto está vencido na unidade (`expired`). É a rota que o leitor da venda de balcão chama.
 - **CP-13. Campo `barcode`.** Em `products`: texto, opcional, `unique: true`,
   `regex: ^(\d{8}|\d{12}|\d{13}|\d{14})$`. Só dígitos. É o GTIN impresso pelo fabricante. **Código que a própria loja
   cria vai no `sku`** (rótulo pt "Código interno"); nenhum campo novo para isso.
@@ -143,7 +168,7 @@ Cada item é um commit, com o id no título.
   funcionário, como `dynamic-tables` hoje). OpenAPI (`routes/docs/`), guarda de contagem de caminhos e snapshot de
   shape do DTO no mesmo PR.
 
-### CP-PR-4 — a nota lê código e unidade do cadastro (espera o F-CP-1, opção (a))
+### CP-PR-4 — a nota lê código e unidade do cadastro
 
 - **CP-18. Coluna opcional.** Migration: `ProductFiscalProfile.cEan` e `.uCom` passam a aceitar nulo. No SQLite é
   recriação de tabela: prólogo defensivo e cópia de todas as colunas, com teste sobre banco com linhas (armadilha
@@ -179,7 +204,7 @@ Cada item é um commit, com o id no título.
 - **CP-24. Perfil fiscal das variações.** Depois do commit do CP-23, passo separado no mesmo serviço de integração:
   copia o perfil fiscal do produto de origem para cada variação sem perfil, por
   `ProductFiscalProfileService.upsert`, sem o código de barras (`'SEM GTIN'` enquanto a coluna for obrigatória; nulo
-  se o CP-PR-4 já entrou). Sem permissão contábil, ou sem perfil na origem, o passo é pulado e a resposta diz por quê.
+  depois do CP-PR-4, cujo repasse também trata `'SEM GTIN'` como vazio). Sem permissão contábil, ou sem perfil na origem, o passo é pulado e a resposta diz por quê.
   **Caiu entre os passos:** as variações existem sem perfil; a emissão delas bloqueia com o faltante nomeado. Quem
   retoma é `POST …/variants/fiscal-profiles`, que só preenche o que falta (repetir não muda nada).
 - **CP-25. Tela.** Na lista, linhas com o mesmo `variantGroup` ficam agrupadas sob o nome de origem, com contagem.
@@ -255,6 +280,18 @@ Cada item é um commit, com o id no título.
 
 34. **Dado** um arquivo de produtos com as 4 colunas novas, uma linha com dígito errado e uma com `ativo` = `nao`, **quando** enviado e confirmado, **então** a linha de dígito errado é `INVALID` com o campo `codigo_barras`, e o produto `nao` nasce inativo, com mínimo na unidade da linha — *Verificação:* `CadastroImport.products.integration.test.ts`
 
+**Venda e produto vencido (CP-11, no CP-PR-2)**
+
+35. **Dado** um produto com validade `2027-01-31` na unidade U1, de fuso `America/Sao_Paulo`, **quando** um item dele entra numa venda de U1 às 2027-02-01 02:59 UTC (dia 31 em São Paulo), **então** o item é gravado; **e quando** entra às 03:00 UTC (dia 1º), **então** 400 `PRODUCT_EXPIRED` com `productId`, `unitId` e `nextExpiryDate: '2027-01-31'`, sem item nem reserva — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts` (relógio fixo)
+36. **Dado** um rascunho criado no dia 31 com 2 unidades reservadas desse produto, **quando** é finalizado no dia 1º, **então** 400 `PRODUCT_EXPIRED`, a venda segue `Draft`, saldo e reserva ficam iguais e nenhum movimento de estoque nem lançamento nasce; **e dado** a validade corrigida para `2027-06-30`, **então** a mesma finalização passa — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+37. **Dado** um item de produto vencido numa venda aberta, **quando** a quantidade sobe de 1 para 3, **então** 400 `PRODUCT_EXPIRED` e a quantidade segue 1; **e quando** cai de 3 para 1 ou o item é apagado, **então** passa — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+38. **Dado** o mesmo produto vencido em U1 e com validade futura em U2, **quando** entra numa venda de U2, **então** é aceito; numa venda de U1, recusado — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+39. **Dado** um produto sem validade, com a validade limpa, ou uma venda sem `unitId`, **quando** o item entra e a venda finaliza, **então** tudo passa como hoje — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+40. **Dado** uma venda finalizada antes do vencimento, **quando** é devolvida ou cancelada depois dele, **então** passa, o saldo volta e a validade gravada não muda; **e quando** se tenta venda nova do produto, **então** 400 `PRODUCT_EXPIRED` — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+41. **Dado** a correção da validade e a finalização do rascunho disparadas juntas, **quando** as duas terminam, **então** o resultado é um dos dois: 400 sem nenhum efeito, ou venda finalizada com a baixa do saldo; nunca finalizada sem baixa — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+42. **Dado** uma venda de serviço cujo `associatedProducts` tem um produto vencido, e uma venda de pacote, **quando** finalizam, **então** passam; **e dado** um item de produto vencido gravado com `isSystem`, **então** 400 `PRODUCT_EXPIRED` — *Verificação:* `salesPlugin.expiredProduct.integration.test.ts`
+- [ ] Tela da venda: produto vencido mostra o selo "Vencido"; a recusa aparece com a data e o caminho para corrigir; a sessão não cai (400, não 401) — *Verificação:* `vitest`
+
 **Todas as telas**
 
 - [ ] Cada tela nova ou alterada mostra os quatro estados: vazio, carregando, erro com "tentar de novo" e sem permissão — *Verificação:* `vitest`
@@ -299,8 +336,10 @@ const LookupResponse = z.object({
     stock: z.number().int(), reserved: z.number().int(), available: z.number().int(),
     reorderPoint: z.number().int().nullable(),
     nextExpiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),  // o dia escrito
+    expired: z.boolean(),                      // dia escrito < hoje no fuso da unidade (CP-11)
   }).strict().nullable(),
 }).strict();
+// Item de venda e finalização (CP-11): 400 PRODUCT_EXPIRED { productId, productName, unitId, nextExpiryDate }
 // 400 VALIDATION_ERROR · 404 PRODUCT_CODE_NOT_FOUND · 409 PRODUCT_CODE_AMBIGUOUS { candidates: [{id,name,match}] (até 5) }
 
 // POST /api/product-catalog/products/:productId/variants
@@ -366,6 +405,7 @@ const CreateVariantsResponse = z.object({
 
 | Teste | Hoje |
 |---|---|
+| Critério 36 (`PRODUCT_EXPIRED` ao finalizar) | a venda finaliza: nada lê validade |
 | Critério 2 (`PRODUCT_INACTIVE`) | o item é gravado: não há leitura de `isActive` em `saleItems.ts` |
 | Critério 10 (mínimos diferentes por unidade) | as duas linhas aparecem ou somem juntas (5 fixo) |
 | Critério 18 (`BARCODE_INVALID`) | o campo não existe; nada valida dígito |
@@ -374,23 +414,20 @@ const CreateVariantsResponse = z.object({
 
 ## 6. Forks, respostas do Odoo e escolhas
 
-### Forks PENDENTES (do dono)
+### Forks RESPONDIDOS pelo dono (chat, 22/12/2026, 12º questionário, 1º bloco)
 
-| Fork | Pergunta | Opções e custo de cada uma | Recomendada |
+| Fork | Pergunta | Fala literal | O que vale |
 |---|---|---|---|
-| **F-CP-1** (arquitetura, toca a nota) | Onde ficam o código de barras e a unidade de medida do produto? Hoje só no perfil fiscal, que exige NCM, CFOP e CST para existir | **(a)** No cadastro do produto. O perfil fiscal guarda os dois campos só como exceção opcional; vazio vale o cadastro, como já é com o nome (`xProd`). Custo: migration que recria a tabela do perfil, mudança na emissão (revisor obrigatório) e script de repasse. **(b)** Só no perfil fiscal, como hoje; a busca lê o perfil e o `sku`. Custo: loja que não emite nota pelo Luminaris só cadastra código de barras se preencher NCM, CFOP e CST; na prática o código vai parar no `sku`. Não tem migration nem toca a nota. **(c)** Dois campos independentes, com aviso quando divergem. Custo: o mesmo dado em dois lugares; a nota pode sair com código diferente do da etiqueta. É a mais barata de construir | **(a)**. É como o Odoo faz (o código é do produto: `product_product.py:64-66`) e repete um desenho que o nosso código já usa (`FiscalDocumentEmissionService.ts:1182`) |
-| **F-CP-2** (lei + produto) | Produto com a validade gravada vencida: a venda deixa passar? | **(a)** Avisa e deixa vender (Odoo: `pos_stock/static/src/app/services/pos_store.js:178-183`). Custo: o sistema registra a venda de item marcado como vencido. **(b)** Recusa o item enquanto a data gravada estiver vencida; libera quando alguém corrige a data ou a limpa. Custo: data desatualizada trava o balcão até alguém com acesso corrigir. **(c)** Não mostra nada na venda; só a lista do estoque. Custo: quem vende não fica sabendo | **(b)**, a leitura mais segura da lei: produto vencido é impróprio ao consumo (CDC, art. 18, § 6º, I) e vender, ter em depósito para vender ou expor à venda mercadoria imprópria é crime (Lei 8.137/1990, art. 7º, IX). Dossiê: `pesquisas-legais/produto-vencido-venda`. A lei não fala de sistema; a escolha é de produto |
-
-Enquanto o F-CP-1 não for respondido, **CP-PR-3 e CP-PR-4 não começam**. Com (b), o CP-13, o CP-15 e o CP-PR-4 saem e o
-CP-12 passa a ler o perfil. Com (c), o CP-PR-4 vira só o aviso de divergência. O CP-11 espera o F-CP-2.
+| **F-CP-1** (arquitetura, toca a nota) | Onde ficam o código de barras e a unidade de medida do produto? | "No cadastro do produto (Recomendado)" | Os dois campos moram em `products` (CP-13, CP-15). O perfil fiscal guarda os dois só como exceção opcional; vazio vale o cadastro, como já é com o nome (`FiscalDocumentEmissionService.ts:1182`). Custo aceito: migration que recria a tabela do perfil, mudança na emissão com revisor e script de repasse (CP-PR-4) |
+| **F-CP-2** (lei + produto) | Produto com a validade gravada vencida: a venda deixa passar? | "Recusar até corrigir a data (Recomendado)" | A venda recusa o item e a finalização enquanto a data gravada estiver vencida (CP-11). Custo aceito: data desatualizada trava a venda daquele produto até alguém com acesso corrigir. Base lida: CDC, art. 18, § 6º, I; Lei 8.137/1990, art. 7º, IX (dossiê `pesquisas-legais/produto-vencido-venda`) |
 
 ### RESPONDIDO — D-2026-12-03-ODOO
 
 **Dúvida:** (1) inativar produto com saldo, em venda aberta ou em kit, e reativar; (2) código de barras repetido;
 (3) trocar a unidade de medida com saldo; (4) mínimo por produto e por local; (5) variação de produto que já tem venda
 e saldo; (6) dígito do código; (7) vencido: vende ou avisa.
-**Fonte:** (1) a (5) Odoo; (5) também ERPNext, como contexto; (6) nenhum dos dois; (7) Odoo, mas a lei brasileira
-manda no ponto (virou o F-CP-2).
+**Fonte:** (1) a (5) Odoo; (5) também ERPNext, como contexto; (6) nenhum dos dois; (7) Odoo avisa e deixa vender, mas o ponto é de lei
+brasileira e o dono decidiu recusar (F-CP-2).
 **Regra adotada:**
 1. Inativar é um campo do produto. Recusa só se o produto está num combo, citando os combos. Com saldo, inativa, e o
    produto inativo com saldo continua aparecendo no estoque. Inativar e reativar levam junto as regras de mínimo.
@@ -439,14 +476,11 @@ inativar (o filtro já tira o inativo da conta).
 
 ## 7. Pendente de validação externa
 
-1. **F-CP-2.** A lei foi lida no acervo (CDC e Lei 8.137, texto compilado, cópia de 13/10/2026, sem alerta). Ela não
-   diz o que o sistema deve fazer. Pergunta exata, se o dono quiser levar ao advogado: "Registrar no sistema a venda
-   de um item marcado como vencido, com aviso ao operador, agrava a responsabilidade do salão em relação a não ter
-   controle nenhum?"
-2. **Código de uso interno na nota (só para o CP-19).** Código de 13 dígitos começado em 2 tem dígito válido, mas é
+1. **Código de uso interno na nota (só para o CP-19).** Código de 13 dígitos começado em 2 tem dígito válido, mas é
    de circulação restrita. **Não pesquisei** se a SEFAZ o rejeita no `cEAN`. Antes do CP-PR-4: `legal.py` no Ajuste
    SINIEF 07/05 e na nota técnica de validação do GTIN. Até lá o CP-19 manda o código como está, e a tela orienta a
    pôr código da própria loja no `sku`.
+2. **Norma sanitária de produto vencido** (ANVISA, vigilância local): não pesquisada. Não muda o CP-11, que já recusa.
 
 ## 8. Insumos ausentes e achados fora de escopo
 
@@ -468,7 +502,7 @@ inativar (o filtro já tira o inativo da conta).
 Controle por lote pede uma dimensão nova no saldo (`productUnits` tem um número só por produto e unidade) e nos
 movimentos, e toca o subrazão do estoque com valor. Não cabe neste BRIEF nem em PR de 800 linhas.
 
-- **Fica aqui (versão pequena):** CP-9 e CP-10, uma data por produto e unidade, e o CP-11 conforme o F-CP-2.
+- **Fica aqui (versão pequena):** CP-9 e CP-10, uma data por produto e unidade, e a recusa na venda pelo CP-11 (por produto e unidade, não por lote).
 - **Vai para `BE-INCR-LOTE-VALIDADE`** (ainda sem nó nem autorização; lacuna `L-20261222-180613-435f`): lote e data na
   entrada, saldo por lote, saída pelo que vence primeiro, lote no item da venda, recusa ou aviso **por lote**, baixa de
   vencido como perda e rastreio. Depende deste BRIEF e do estoque com valor na `main`.
@@ -478,7 +512,7 @@ movimentos, e toca o subrazão do estoque com valor. Não cabe neste BRIEF nem e
 | PR | Itens | Testam-se juntos porque | Handoff da sessão |
 |---|---|---|---|
 | **CP-PR-1** inativo | CP-1 a CP-6 | o campo, a recusa na venda e os filtros são um efeito só | após o critério 9 |
-| **CP-PR-2** mínimo e validade | CP-7 a CP-10 (CP-11 se o F-CP-2 já tiver resposta) | os dois campos vivem em `productUnits` e na mesma tela | após o critério 14 |
+| **CP-PR-2** mínimo e validade | CP-7 a CP-11 | os dois campos vivem em `productUnits`; a recusa na venda só se prova com a data gravada | após o critério 14 (tela) e de novo após o 42 (venda) |
 | **CP-PR-3** código, unidade e busca | CP-12 a CP-17 | a busca só se prova com o campo e a validação | após o critério 22 |
 | **CP-PR-4** nota lê o cadastro | CP-18 a CP-21 | migration, emissão e repasse só fazem sentido juntos | após o critério 27 |
 | **CP-PR-5** variação | CP-22 a CP-25 | gerar, repetir e copiar perfil são uma rota | após o critério 33 |
@@ -492,7 +526,7 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 | PR | Comportamento | Comando | Invariantes |
 |---|---|---|---|
 | CP-PR-1 | critérios 1 a 9 | `cd server && npx jest src/features/dynamicTables/rules/plugins --selectProjects integration --runInBand` e `npm run check:arch` | `DynamicTableService.ts` sem diff; o plugin novo só usa `ctx.repository`; nenhuma linha apagada; `isActive` ausente = ativo em toda leitura |
-| CP-PR-2 | critérios 10 a 14 | `cd my-app && npx vitest run features/dashboard/category-views/inventory` | nenhum `5` literal na regra de baixo; data lida pelo dia escrito; "hoje" no fuso da unidade |
+| CP-PR-2 | critérios 10 a 14 e 35 a 42 | `cd my-app && npx vitest run features/dashboard/category-views/inventory` e `cd server && npx jest src/features/dynamicTables/rules/plugins/__tests__/salesPlugin.expiredProduct --selectProjects integration --runInBand` | nenhum `5` literal na regra de baixo; data lida pelo dia escrito; "hoje" no fuso da unidade; a recusa vem antes de qualquer gravação; devolução e cancelamento nunca são recusados; venda finalizada não muda |
 | CP-PR-3 | critérios 15 a 22 e o não funcional | `cd server && npx jest src/features/integration/services/__tests__/productCatalog --selectProjects integration --runInBand` | policy antes da leitura; conta alheia responde 404; família fechada no gate; nenhum serviço Prisma no plugin |
 | CP-PR-4 | critérios 23 a 27 | `cd server && npx jest src/features/accounting/services/__tests__/fiscalEmission.catalogSource --selectProjects integration --runInBand` | XML igual para perfil preenchido; sem `uCom`, bloqueia e não cria documento; o repasse nunca anula valor diferente do cadastro |
 | CP-PR-5 | critérios 28 a 33 | `cd server && npx jest src/features/integration/services/__tests__/productCatalog.variants --selectProjects integration --runInBand` | tudo ou nada na criação; o produto de origem mantém id, vendas e saldo; a cópia do perfil roda depois do commit e é retomável |
@@ -503,16 +537,16 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 | PR | Branch | Destino | Sobreposição | Dependências | Tamanho | Aprovação | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|---|---|
 | CP-PR-1 | `dev/cadastro-produto-inativo` | `main` | PRs do estoque com valor (aba de estoque, `StockMovementsApplyPlugin`); PRs que editem `SalesPlugin.ts` (venda parcelada, pagamento misto) | nenhuma | 14 arquivos, ~700 linhas | verde; revisor se `classe-risco` pedir | Produto pode ser inativado. Rodar `product-catalog-rollout` uma vez no servidor | `git revert`; os campos ficam órfãos e os inativos voltam a aparecer |
-| CP-PR-2 | `dev/cadastro-produto-minimo-validade` | `main` | aba de estoque (estoque com valor); `ProductModule.ts` (CP-PR-1, 3 e 5) | CP-PR-1 na `main` (script de rollout) | 11 arquivos, ~550 linhas | verde | Mínimo e validade por unidade. Rodar o rollout de novo | `git revert`; o 5 fixo volta |
-| CP-PR-3 | `dev/cadastro-produto-codigo-busca` | `main` | `routes/index.ts`, `factory.ts`, `tenantMemberGate.ts` (importação, sessão segura); `ProductModule.ts` | F-CP-1 respondido; CP-PR-1 na `main` | 15 arquivos, ~780 linhas | revisor: rota nova e acesso | Código de barras e unidade no cadastro; busca por código pronta para o balcão. Rodar o rollout | `git revert`; os valores digitados ficam órfãos |
-| CP-PR-4 | `dev/cadastro-produto-nota-le-cadastro` | `main` | `FiscalDocumentEmissionService.ts` e `schema.prisma` (qualquer PR fiscal aberto) | F-CP-1 = (a); CP-PR-3 na `main` | 12 arquivos, ~650 linhas | revisor obrigatório: fiscal e migration | Migration antes do código. Depois: `--dry-run` do repasse, ler o relatório, rodar de verdade e guardar o relatório com o backup | `--undo` com o relatório e **depois** `git revert`; a migration fica (aceitar nulo não perde dado) |
-| CP-PR-5 | `dev/cadastro-produto-variacoes` | `main` | `ProductModule.ts`; lista de produtos (CP-PR-1 e 3); `auditCanonical.ts` | CP-PR-1 na `main`; CP-PR-3 na `main` se o F-CP-1 for (a) ou (c) | 15 arquivos, ~790 linhas | revisor: rota nova e escrita no perfil fiscal | "Criar variações" na lista. Rodar o rollout | `git revert`; as variações criadas ficam como produtos soltos |
+| CP-PR-2 | `dev/cadastro-produto-minimo-validade` | `main` | aba de estoque (estoque com valor); `ProductModule.ts` (CP-PR-1, 3 e 5); `SalesPlugin.ts` (CP-PR-1, venda parcelada, pagamento misto, venda de balcão) | CP-PR-1 na `main` (script de rollout e `SalesPlugin.ts`) | 15 arquivos, ~790 linhas | revisor: regra de venda com base em lei | Mínimo e validade por unidade; produto vencido não entra em venda. Rodar o rollout de novo e avisar o salão antes: data antiga errada passa a travar | `git revert`; o 5 fixo volta e a venda deixa de conferir validade (as datas ficam gravadas) |
+| CP-PR-3 | `dev/cadastro-produto-codigo-busca` | `main` | `routes/index.ts`, `factory.ts`, `tenantMemberGate.ts` (importação, sessão segura); `ProductModule.ts` | CP-PR-1 na `main` | 15 arquivos, ~780 linhas | revisor: rota nova e acesso | Código de barras e unidade no cadastro; busca por código pronta para o balcão. Rodar o rollout | `git revert`; os valores digitados ficam órfãos |
+| CP-PR-4 | `dev/cadastro-produto-nota-le-cadastro` | `main` | `FiscalDocumentEmissionService.ts` e `schema.prisma` (qualquer PR fiscal aberto) | CP-PR-3 na `main` | 12 arquivos, ~650 linhas | revisor obrigatório: fiscal e migration | Migration antes do código. Depois: `--dry-run` do repasse, ler o relatório, rodar de verdade e guardar o relatório com o backup | `--undo` com o relatório e **depois** `git revert`; a migration fica (aceitar nulo não perde dado) |
+| CP-PR-5 | `dev/cadastro-produto-variacoes` | `main` | `ProductModule.ts`; lista de produtos (CP-PR-1 e 3); `auditCanonical.ts` | CP-PR-1 e CP-PR-3 na `main` (copia `unitOfMeasure`) | 15 arquivos, ~790 linhas | revisor: rota nova e escrita no perfil fiscal | "Criar variações" na lista. Rodar o rollout | `git revert`; as variações criadas ficam como produtos soltos |
 | CP-PR-6 | `dev/cadastro-produto-planilha` | `main` | arquivos do PR-2 da importação por planilha | código da importação (PR-2 de lá) e CP-PR-1 a 3 na `main` | 5 arquivos, ~250 linhas | verde | Planilha de produtos aceita 4 colunas novas | `git revert` |
 
 ## 11. Dependências de merge
 
-- F-CP-1 respondido · antes · do CP-PR-3 e do CP-PR-4: sem a resposta, o campo pode nascer no lugar errado.
 - CP-PR-1 · antes · dos outros: traz o script de rollout e o `ProductCatalogPlugin`, que os outros estendem.
+- CP-PR-2 · antes · da tela de recusa da venda de balcão: o código `PRODUCT_EXPIRED` e o campo `expired` nascem aqui (o `expired` da busca, no CP-PR-3).
 - CP-PR-3 · antes · do CP-PR-4: a emissão leria um campo que não existe e toda nota sairia `SEM GTIN`.
 - Migration do CP-18 · antes · do código do CP-PR-4: o serviço gravaria nulo em coluna obrigatória.
 - Script do CP-20 · logo depois · do CP-PR-4: sem ele os perfis antigos seguem valendo e o cadastro fica vazio (não quebra, só adia).
@@ -531,8 +565,9 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
   `my-app/features/dashboard/category-views/inventory/**`,
   `my-app/features/dashboard/category-views/finance/components/sales/create/SaleItemsManager.tsx`,
   `my-app/public/locales/pt/*.json` e `en/*.json`.
-- **CP-PR-2:** `ProductModule.ts`, `my-app/features/dashboard/category-views/inventory/**` (com `lowStock.ts` e
-  `expiry.ts` novos), `my-app/features/dashboard/category-views/products/components/UnitStockRow.tsx`, locales.
+- **CP-PR-2:** `ProductModule.ts`, `server/src/features/dynamicTables/rules/plugins/sales/expiryGuard.ts` (novo),
+  `SalesPlugin.ts`, `sales/saleItems.ts`, `SaleItemsManager.tsx`,
+  `my-app/features/dashboard/category-views/inventory/**` (com `lowStock.ts` e `expiry.ts` novos), `my-app/features/dashboard/category-views/products/components/UnitStockRow.tsx`, locales.
 - **CP-PR-3:** `ProductModule.ts`, `ProductCatalogPlugin.ts`, `server/src/lib/gtin.ts` (novo),
   `server/src/features/integration/services/ProductCatalogService.ts` (novo),
   `server/src/features/integration/dtos/ProductCatalogDto.ts` (novo),
@@ -556,5 +591,4 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 
 ## 13. Frase de `executa`
 
-> Executa o BE-INCR-CADASTRO-PRODUTO: CP-PR-1 e CP-PR-2 agora; CP-PR-3 a CP-PR-6 na ordem do §11, com o F-CP-1 na
-> opção ___ e o F-CP-2 na opção ___.
+> Executa o BE-INCR-CADASTRO-PRODUTO: CP-PR-1 a CP-PR-6, na ordem do §11.

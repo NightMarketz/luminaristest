@@ -32,7 +32,8 @@ não é proibido por norma lida aqui, mas registra a venda de um item marcado co
   que o operador foi avisado. (b) impede a venda pelo sistema, mas trava o balcão se a data estiver desatualizada.
   Mais segura: (b). Pergunta exata para o advogado: "Registrar no sistema a venda de um item marcado como vencido,
   com aviso ao operador, agrava a responsabilidade do salão em relação a não ter controle nenhum?"
-- É o fork F-CP-2 do `docs/accounting/BE-INCR-CADASTRO-PRODUTO-brief.md`.
+- Era o fork F-CP-2 do `docs/accounting/BE-INCR-CADASTRO-PRODUTO-brief.md`. **Decidido pelo dono em 22/12/2026:**
+  "Recusar até corrigir a data (Recomendado)", leitura (b). A pergunta ao advogado deixa de ser necessária.
 
 ## 5. Lacunas
 - Não pesquisei norma sanitária específica de cosméticos (ANVISA) nem norma estadual ou municipal de vigilância.

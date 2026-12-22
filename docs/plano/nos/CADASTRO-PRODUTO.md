@@ -4,12 +4,12 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Cadastro de produto de uso diário: inativo, estoque mínimo por unidade, código de barras, unidade de medida, variação e validade"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito, 6 PRs. Forks F-CP-1 (onde mora o código de barras) e F-CP-2 (vender produto vencido) PENDENTES. Lote e validade por lote ficaram para BRIEF próprio. Sem executa, sem código"
+estado_detalhe: "22/12: BRIEF escrito, 6 PRs. F-CP-1 e F-CP-2 respondidos pelo dono: código de barras e unidade no cadastro do produto; venda recusa produto vencido até corrigir a data. Lote e validade por lote ficaram para BRIEF próprio. Sem executa, sem código"
 depende_de: []
-autorizacao: "dono, chat, 2026-12-22, botão da caixa de próximo passo: \"Sim, planejar os dois\" (cadastro de produto e venda de balcão; lacuna L-20261222-123507-8430). Cobre esta nota e o BRIEF; não cobre código"
+autorizacao: "dono, chat, 2026-12-22, botão da caixa de próximo passo: \"Sim, planejar os dois\" (cadastro de produto e venda de balcão; lacuna L-20261222-123507-8430). Cobre esta nota e o BRIEF; não cobre código. Forks no 12º questionário do mesmo dia: F-CP-1 \"No cadastro do produto (Recomendado)\"; F-CP-2 \"Recusar até corrigir a data (Recomendado)\""
 perfil_previsto: "sonnet-alto"
-perfil_evidencia: "campos aditivos em tabela dinâmica, plugin de regra e telas (Sonnet). CP-PR-4 mexe na emissão da nota e em migration que recria tabela: opus-medio e revisor obrigatório. CP-PR-3 e CP-PR-5 abrem rota nova (revisor)"
-write_set: ["server/src/features/dynamicTables/domain/presets/modules/product/ProductModule.ts", "server/src/features/dynamicTables/rules/plugins/ProductCatalogPlugin.ts", "server/src/features/dynamicTables/rules/plugins/sales/saleItems.ts", "server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts", "server/src/features/integration/services/ProductCatalogRolloutService.ts", "server/src/features/integration/services/ProductCatalogService.ts", "server/src/features/integration/dtos/ProductCatalogDto.ts", "server/src/features/integration/policies/ProductCatalogPolicy.ts", "server/src/controllers/productCatalogController.ts", "server/src/routes/productCatalog.ts", "server/src/routes/docs/product-catalog.paths.ts", "server/src/lib/gtin.ts", "server/src/scripts/product-catalog-rollout.ts", "server/src/scripts/product-catalog-fiscal-backfill.ts", "server/src/features/accounting/dtos/ProductFiscalProfileDto.ts", "server/src/features/accounting/services/ProductFiscalProfileService.ts", "server/src/features/accounting/services/FiscalDocumentEmissionService.ts", "server/src/features/integration/services/cadastroImport/**", "my-app/features/dashboard/category-views/products/**", "my-app/features/dashboard/category-views/inventory/**", "my-app/features/dashboard/category-views/finance/components/sales/create/SaleItemsManager.tsx", "my-app/features/accounting/components/ProductFiscalProfilesPanel.tsx", "my-app/public/locales/pt/*.json", "my-app/public/locales/en/*.json"]
+perfil_evidencia: "campos aditivos em tabela dinâmica, plugin de regra e telas (Sonnet). CP-PR-2 traz a recusa de produto vencido na venda (revisor). CP-PR-4 mexe na emissão da nota e em migration que recria tabela: opus-medio e revisor obrigatório. CP-PR-3 e CP-PR-5 abrem rota nova (revisor)"
+write_set: ["server/src/features/dynamicTables/domain/presets/modules/product/ProductModule.ts", "server/src/features/dynamicTables/rules/plugins/ProductCatalogPlugin.ts", "server/src/features/dynamicTables/rules/plugins/sales/saleItems.ts", "server/src/features/dynamicTables/rules/plugins/sales/expiryGuard.ts", "server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts", "server/src/features/integration/services/ProductCatalogRolloutService.ts", "server/src/features/integration/services/ProductCatalogService.ts", "server/src/features/integration/dtos/ProductCatalogDto.ts", "server/src/features/integration/policies/ProductCatalogPolicy.ts", "server/src/controllers/productCatalogController.ts", "server/src/routes/productCatalog.ts", "server/src/routes/docs/product-catalog.paths.ts", "server/src/lib/gtin.ts", "server/src/scripts/product-catalog-rollout.ts", "server/src/scripts/product-catalog-fiscal-backfill.ts", "server/src/features/accounting/dtos/ProductFiscalProfileDto.ts", "server/src/features/accounting/services/ProductFiscalProfileService.ts", "server/src/features/accounting/services/FiscalDocumentEmissionService.ts", "server/src/features/integration/services/cadastroImport/**", "my-app/features/dashboard/category-views/products/**", "my-app/features/dashboard/category-views/inventory/**", "my-app/features/dashboard/category-views/finance/components/sales/create/SaleItemsManager.tsx", "my-app/features/accounting/components/ProductFiscalProfilesPanel.tsx", "my-app/public/locales/pt/*.json", "my-app/public/locales/en/*.json"]
 registros: ["server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/middleware/tenantMemberGate.ts", "server/src/features/dynamicTables/rules/RuleRegistry.ts", "server/prisma/schema.prisma", "server/src/features/accounting/domain/audit/auditCanonical.ts"]
 ancora_sdd: "—"
 atualizado: "2026-12-22"
@@ -17,7 +17,7 @@ prs: []
 ---
 # CADASTRO-PRODUTO — o produto do dia a dia: inativar, mínimo, código, unidade, variação e validade
 
-**Estado:** `planned` — 22/12: BRIEF escrito, 6 PRs. Forks F-CP-1 e F-CP-2 PENDENTES. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito, 6 PRs. F-CP-1 e F-CP-2 respondidos pelo dono. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026: "Sim, planejar os dois". Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** —  
 **PRs:** —  
@@ -31,7 +31,8 @@ Não há variação nem validade.
 
 O nó entrega seis coisas, todas com o produto na tabela dinâmica, sem tocar o motor: campo de ativo com recusa na
 venda; mínimo por produto e unidade do negócio; código de barras com dígito conferido e busca por código; unidade de
-medida; variação de cor e tamanho, em que cada variação é um produto; e uma data de validade por produto e unidade.
+medida, lidos pela nota a partir do cadastro; variação de cor e tamanho, em que cada variação é um produto; e uma data
+de validade por produto e unidade, com recusa na venda enquanto ela estiver vencida.
 Controle por lote não entra: é BRIEF próprio (lacuna `L-20261222-180613-435f`).
 
 ## Docs
@@ -39,7 +40,9 @@ Controle por lote não entra: é BRIEF próprio (lacuna `L-20261222-180613-435f`
 - Dossiê legal: [`produto-vencido-venda`](../../../pesquisas-legais/produto-vencido-venda/relatorio.md) (CDC, art. 18, § 6º, I; Lei 8.137/1990, art. 7º, IX)
 - Vizinhos: BRIEF do estoque com valor (branch `dev/brief-estoque-valor`, ainda fora da `main`); [[ALERTAS-ASSINATURAS]] (o aviso por e-mail de estoque baixo é de lá; lacuna `L-20261222-180614-b384`)
 
+## Decisões do dono (22/12/2026, 12º questionário)
+- **F-CP-1:** "No cadastro do produto (Recomendado)". Código de barras e unidade de medida moram no cadastro; o perfil fiscal guarda os dois só como exceção.
+- **F-CP-2:** "Recusar até corrigir a data (Recomendado)". Produto com a validade vencida não entra em venda nem deixa finalizar rascunho.
+
 ## Pendências (dono)
-- **F-CP-1:** código de barras e unidade de medida moram no cadastro do produto (recomendada), só no perfil fiscal, ou nos dois? Segura o CP-PR-3 e o CP-PR-4.
-- **F-CP-2:** produto com validade vencida: a venda avisa, recusa (recomendada) ou não mostra nada? Segura um item do CP-PR-2.
-- O `executa`. CP-PR-1 e CP-PR-2 não dependem dos forks.
+- Nenhum fork. Falta o `executa`.
