@@ -6,12 +6,10 @@ import withAuth from '../../../lib/hoc/withAuth';
 import { IUser } from '../../../types/User';
 import type { Role } from '../../../types/Role';
 import { Roles } from '../../../types/Role';
-import { useTranslation, withTranslation, WithTranslation } from 'next-i18next';
+import { withTranslation, WithTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import type { GetServerSidePropsContext, GetServerSidePropsResult, InferGetServerSidePropsType } from 'next';
+import type { GetServerSidePropsContext, InferGetServerSidePropsType } from 'next';
 // Using Roles constant for select options
-import { getCookie } from 'cookies-next';
-import { NextPage } from 'next';
 import { UserService } from '../../../lib/services/user.service';
 import type { UpdateUserInput } from '@/types/contracts/users/UserDto.gen';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
@@ -36,17 +34,11 @@ interface UserEditFormData {
 // Contrato gerado (users/UserDto) — nunca espelho à mão; `Partial<IUser>` era tipo de resposta.
 type UserUpdatePayload = UpdateUserInput;
 
-interface ApiErrorResponse {
-  message: string;
-  code?: string;
-  details?: Array<{ field?: string; message?: string }>;
-}
-
 interface EditUserPageProps extends WithTranslation {
   // Adicione outras props aqui, se necessário
 }
 
-function EditUserPageComponent({ t, i18n, ...props }: EditUserPageProps) {
+function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
   const router = useRouter();
   const { id: userIdFromQuery } = router.query;
   const userId = typeof userIdFromQuery === 'string' ? userIdFromQuery : undefined;
