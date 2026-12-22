@@ -2493,7 +2493,8 @@ export class ApplicationFactory {
       attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, this.repositories.dynamicTable),
       savedTableView: new SavedTableViewService(
         this.repositories.savedTableView,
-        this.policies.savedTableView
+        this.policies.savedTableView,
+        dynamicTableService
       ),
       llmCredential: new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService), // PR-2 item 13: trilha
       teammate: new TeammateService(this.repositories.teammate, this.repositories.mcpServer, this.policies.teammate, auditService),
