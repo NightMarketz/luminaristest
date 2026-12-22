@@ -43,7 +43,7 @@ perdeu (o recibo é estornado e o título reabre). Trata também o reembolso que
 |---|---|---|
 | F-VR-16 (a) | lançar chargeback e MED na abertura, em `1.1.2.04` (conta nova, código livre) | — |
 | F-VR-17 (a) | perdeu: estorna o recibo e reabre o título | `cancelReceipt` (`ReceivableService.ts:496`) estorna junto as retenções do recibo (#1661): o título reabre pelo caixa mais o retido; a disputa aponta para o recibo de caixa, nunca para o de retenção |
-| F-VR-18 (a) | reembolso: lado receita na devolução, lado dinheiro aqui | o lado receita já existe para venda paga sem pacote (#1680, #1692); aqui o reembolso lança `D 1.1.2.01 / C conta do meio` e zera o saldo credor. Pacote continua em F-E1D-3/4/5 |
+| F-VR-18 (a) | reembolso: lado receita na devolução, lado dinheiro aqui | o lado receita já existe para venda paga sem pacote (#1680, #1692); aqui o reembolso lança `D 1.1.2.01 / C conta do meio` e zera o saldo credor. Pelo F-VR-9, o operador pode escolher crédito em vez de reembolso: aí o valor vai para `2.1.1.02`, no [[PAGAMENTO-MISTO]], e não há reembolso. Pacote continua em F-E1D-3/4/5 |
 
 ## O que o BRIEF tem de cobrir
 
@@ -51,7 +51,8 @@ perdeu (o recibo é estornado e o título reabre). Trata também o reembolso que
    (antes `4.5`, que os kits já usam). Confira colisão nos kits e nas contas de tenant.
 2. O mapa de status do Mercado Pago junta disputa aberta, perdida e ganha em um status só (PRE-ADR M18).
 3. Não se sabe como o MED aparece na API do Mercado Pago (PRE-ADR §12, I-4). A disputa aceita criação manual.
-4. Se o F-VR-9 fechar em (a2), o reembolso deste nó muda: o valor devolvido pode virar crédito em `2.1.1.02`.
+4. F-VR-9 (dono, 22/12: "Reembolso ou crédito"): o reembolso só existe quando o operador o escolhe na devolução, e só
+   sobre o valor que ainda está em `1.1.2.01`. Valor já passado para `2.1.1.02` sai pelo reembolso do crédito do cliente.
 
 ## Pendências externas (PRE-ADR §11)
 

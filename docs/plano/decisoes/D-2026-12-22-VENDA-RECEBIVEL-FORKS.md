@@ -2,19 +2,20 @@
 id: "D-2026-12-22-VENDA-RECEBIVEL-FORKS"
 tipo: "decisao"
 dominio: "financeiro"
-titulo: "Venda e recebível — 18 dos 20 forks (F-VR-0..19) ratificados na recomendação, com reconferência; F-VR-9 e F-VR-12 voltam ao dono"
+titulo: "Venda e recebível — os 20 forks (F-VR-0..19) decididos: 18 na recomendação, com reconferência; F-VR-9 (reembolso ou crédito) e F-VR-12 (e-mail e WhatsApp) respondidos pelo dono"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-22, questionário: \"Aceitar as recomendações, com reconferência (Recomendado)\" e \"Plano agora, código depois (Recomendado)\" (registro geral em D-2026-12-22-LIDER-DE-MERCADO, #1731). Não é executa: nenhum código"
+autorizacao: "dono, chat, 2026-12-22, questionário: \"Aceitar as recomendações, com reconferência (Recomendado)\" e \"Plano agora, código depois (Recomendado)\" (registro geral em D-2026-12-22-LIDER-DE-MERCADO, #1731); F-VR-9 e F-VR-12 por questionário no mesmo dia: \"Reembolso ou crédito (Recomendado)\" e \"E-Mail e Whatsapp\". Não é executa: nenhum código"
 atualizado: "2026-12-22"
 ---
 # D-2026-12-22-VENDA-RECEBIVEL-FORKS — cédula de venda e recebível
 
 **Estado:** `decided`  
 **Autorização:** dono, chat, 2026-12-22, questionário. Não é "executa": nenhum código.  
+**Depende de:** [[D-2026-12-22-LIDER-DE-MERCADO]]  
 **Desbloqueia:** [[VENDA-PARCELADA]], [[PAGAMENTO-MISTO]], [[ESTORNO-PAGAMENTO]], [[REGUA-COBRANCA]]
 
-Dezoito forks ficam ratificados na opção recomendada. **F-VR-9 e F-VR-12 seguem PENDENTES**: a reconferência achou
-fato novo nos dois, e eles voltam ao dono, sozinhos.
+Os 20 forks estão decididos. Dezoito ficam ratificados na opção recomendada. Em F-VR-9 e F-VR-12 a reconferência achou
+fato novo; os dois voltaram ao dono, sozinhos, e ele respondeu no mesmo dia, fora da recomendação da sessão.
 
 Desenho e caminhos de cada fork: [`PRE-ADR-VENDA-RECEBIVEL`](../../adr/PRE-ADR-VENDA-RECEBIVEL.md) §10. A emenda que o
 F-VR-0 exige está no [`ADR-INCR-AR`](../../adr/ADR-INCR-AR-accounts-receivable.md), "Emenda de 2026-12-22".
@@ -43,27 +44,38 @@ tela de cobrança do F5 existe (`my-app/features/accounting/components/ChargeRec
 | F-VR-6 | chave do lançamento de liquidação | (a) um por pagamento (`sale.payment`); `sale.settled` antigo intocado | todo leitor de `sale.settled` lê também `sale.payment` | [[PAGAMENTO-MISTO]] |
 | F-VR-7 | troco | (a) o razão lança o líquido | nenhum | [[PAGAMENTO-MISTO]] |
 | F-VR-8 | pagamento a maior | (a) vira crédito do cliente, por escolha do operador | nenhum; usa a conta do F-VR-9 | [[PAGAMENTO-MISTO]] |
-| **F-VR-9** | crédito do cliente × saldo de pacote | **PENDENTE — volta ao dono** | recomendada: (a) saldo separado em `2.1.1.02`, sem validade. Fato novo: a devolução de venda paga deixa `1.1.2.01` credor como crédito do cliente (17/12). Pergunta abaixo | [[PAGAMENTO-MISTO]] |
+| **F-VR-9** | crédito do cliente × saldo de pacote | (a), na forma (a2): "Reembolso ou crédito (Recomendado)" | saldo separado em `2.1.1.02`, sem validade. Na devolução o operador escolhe: reembolso (o valor fica em `1.1.2.01` até sair, como hoje) ou crédito (vai para `2.1.1.02` e paga outra venda). Contra a recomendação da sessão, que era só reembolso | [[PAGAMENTO-MISTO]] |
 | F-VR-10 | sinal | (a) movimento `ADVANCE` do crédito do cliente | a referência do agendamento aponta para a linha local sincronizada do BotAdmin (grau: inferido) | [[PAGAMENTO-MISTO]] |
 | F-VR-11 | reter o sinal | (a) só com cláusula registrada; desligado por padrão | a cláusula fica no Luminaris, não só no agendamento do BotAdmin | [[PAGAMENTO-MISTO]] |
-| **F-VR-12** | canal da régua na v1 | **PENDENTE — volta ao dono** | recomendada: (a) e-mail e tarefa manual. Fato novo: o canal de e-mail passou a ser o [[EMAIL-CONECTORES]] (OAuth), que ainda não envia. Pergunta abaixo | [[REGUA-COBRANCA]] |
+| **F-VR-12** | canal da régua na v1 | "E-Mail e Whatsapp" (resposta escrita) | e-mail pelo [[EMAIL-CONECTORES]] (OAuth) e WhatsApp pelo BotAdmin, nunca nativo. O envio de mensagem pelo BotAdmin é peça nova: [[BOTADMIN-SYNC]] não tem essa porta. Contra a recomendação da sessão, que era só e-mail e tarefa manual | [[REGUA-COBRANCA]] |
 | F-VR-13 | quando reconhecer multa e juros | (a) no recebimento | reusar as classes de encargo da baixa bancária; em 2027 a mora recebida entra na receita bruta do Simples, com alerta | [[REGUA-COBRANCA]] |
 | F-VR-14 | baixa por perda | (a) na régua, com conta nova e gate no Lucro Real | a conta é `4.8 Perdas com Créditos de Clientes`: `4.5` já é "Tributos sobre o Lucro" nos kits; o BRIEF confere colisão em kits e contas de tenant | [[REGUA-COBRANCA]] |
 | F-VR-15 | compensação AP × AR | (a) vínculo 1↔1 sugerido por `taxId`, compensação explícita | nenhum; o tema vive no PRE-ADR de `TESOURARIA` | `TESOURARIA` |
 | F-VR-16 | quando lançar chargeback e MED | (a) na abertura, em `1.1.2.04` | nenhum | [[ESTORNO-PAGAMENTO]] |
 | F-VR-17 | disputa perdida | (a) estorna o recibo e reabre o título | o estorno leva junto as retenções do recibo; a disputa aponta para o recibo de caixa | [[ESTORNO-PAGAMENTO]] |
-| F-VR-18 | reembolso depois de pago | (a) lado receita na devolução, lado dinheiro aqui | o lado receita já existe (#1680, #1692); aqui o reembolso lança `D 1.1.2.01 / C conta do meio` | [[ESTORNO-PAGAMENTO]] |
+| F-VR-18 | reembolso depois de pago | (a) lado receita na devolução, lado dinheiro aqui | o lado receita já existe (#1680, #1692); aqui o reembolso lança `D 1.1.2.01 / C conta do meio`; se o operador escolher crédito (F-VR-9), o valor passa para `2.1.1.02` em vez de sair | [[ESTORNO-PAGAMENTO]] |
 | F-VR-19 | onde ficam sinal e compensação | (a) sinal em `PAGAMENTO-MISTO`; compensação e adiantamento a fornecedor em `TESOURARIA` | nenhum | [[PAGAMENTO-MISTO]] |
 
-## Os dois que voltam ao dono
+## Os dois que voltaram ao dono
 
-Para fechar: troque a linha do fork na tabela acima pela opção e pela frase do dono, e faça o mesmo no PRE-ADR §10 e no
-nó indicado.
+Respondidos por questionário em 22/12/2026, na sessão coordenadora.
 
-| Fork | Pergunta | Opções | Recomendada | Resposta do dono |
-|---|---|---|---|---|
-| F-VR-9 | O valor de uma venda devolvida pode ser usado como crédito em outra venda, ou só ser reembolsado? | (a1) só reembolso na v1: o crédito de devolução fica em `1.1.2.01`; `2.1.1.02` recebe pagamento a maior e sinal · (a2) utilizável: a devolução passa o valor para `2.1.1.02` · (b) reusar o saldo de pacote | (a1) | **PENDENTE** |
-| F-VR-12 | Por onde a régua avisa o cliente na v1? | (a) e-mail pelo `EMAIL-CONECTORES` e tarefa manual; a régua espera o envio existir · (b) o mesmo, com WhatsApp pelo BotAdmin · (c) só tarefa manual e 2ª via na tela; o e-mail entra depois | (a) | **PENDENTE** |
+| Fork | Pergunta | Resposta do dono (literal) | Contra a recomendação? |
+|---|---|---|---|
+| F-VR-9 | O valor de uma venda devolvida pode ser usado como crédito em outra venda, ou só ser reembolsado? | "Reembolso ou crédito (Recomendado)": "O operador escolhe na devolução. Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje. Se o cliente preferir ficar com crédito, o valor vai para 2.1.1.02 e paga outra venda. Sem validade." | sim, contra a desta sessão (só reembolso na v1); a pergunta ao dono recomendava a opção escolhida |
+| F-VR-12 | Por onde a régua avisa o cliente na v1? | "E-Mail e Whatsapp" | sim: a recomendada era e-mail e tarefa manual |
+
+**F-VR-9, referência.** No Odoo (`odoo/odoo@4535287`, 20.0) o saldo da nota de crédito fica em aberto e o operador escolhe
+abater em outra fatura (`js_assign_outstanding_line`) ou reembolsar. Consulta da sessão coordenadora, pela regra de
+[[D-2026-12-03-ODOO-REFERENCIA-DE-REGRA]].
+
+**F-VR-12, leitura da sessão coordenadora (escolha de rotina; grau: inferido).** O nó só fecha com os dois canais. O
+BRIEF corta em fatias para o e-mail não esperar o WhatsApp. A tarefa manual continua como saída quando o cliente não tem
+canal.
+
+**Releitura com o F-VR-9.** F-VR-8: nada muda. F-VR-10: sinal e crédito de devolução no mesmo saldo, em movimentos de
+tipo diferente. F-VR-11: só o movimento de sinal pode ser retido (inferido). F-VR-18: o reembolso deixa de ser o único
+destino do valor devolvido.
 
 ## O que esta nota não faz
 

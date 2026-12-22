@@ -1,14 +1,15 @@
 # PRE-ADR-VENDA-RECEBIVEL — Venda parcelada, pagamento misto, sinal, estorno, régua e compensação
 
 - **Data:** 2026-10-22
-- **Status:** **Accepted em 2026-12-22.** O dono aceitou as recomendações com reconferência: 18 forks estão
-  `RATIFICADO (dono, 22/12/2026)` na opção recomendada (F-VR-0..8, 10, 11 e 13..19), com o ajuste da reconferência
-  quando houve. **F-VR-9 e F-VR-12 voltam ao dono** (§10.1). Nenhum código autorizado: falta o BRIEF de cada nó e o
-  `executa`.
+- **Status:** **Accepted em 2026-12-22.** Os 20 forks estão `RATIFICADO (dono, 22/12/2026)`. Dezoito na opção
+  recomendada (F-VR-0..8, 10, 11 e 13..19), com o ajuste da reconferência quando houve. F-VR-9 e F-VR-12 voltaram ao
+  dono e ele respondeu no mesmo dia, fora da recomendação desta sessão (§10.1). Nenhum código autorizado: falta o
+  BRIEF de cada nó e o `executa`.
 - **Ratificação:** dono, chat, 2026-12-22, questionário: *"Aceitar as recomendações, com reconferência (Recomendado)"*
   e *"Plano agora, código depois (Recomendado)"*. Registro geral em `D-2026-12-22-LIDER-DE-MERCADO` (#1731); a tabela
   fork a fork está em [`D-2026-12-22-VENDA-RECEBIVEL-FORKS`](../plano/decisoes/D-2026-12-22-VENDA-RECEBIVEL-FORKS.md).
   A reconferência leu cada fork contra a `main` em `32984b0c4`: nenhum caiu, 9 se sustentam sem ajuste e 11 com ajuste.
+  F-VR-9 e F-VR-12: dono, questionário, 2026-12-22: *"Reembolso ou crédito (Recomendado)"* e *"E-Mail e Whatsapp"*.
 - **Autorização (do PRE-ADR, em 22/10):** dono, chat, 2026-10-22: *"Autorizo só as de planejamento"*. A frase foi repassada pela sessão
   coordenadora, que abriu quatro sessões de planejamento (esta, fechamento contábil, folha e devolução). Cobre **este
   PRE-ADR**. Não cobre BRIEF, código nem `executa`, e nenhum fork se ratifica aqui.
@@ -42,9 +43,10 @@ misto, crédito do cliente e sinal → estorno → régua.** A compensação sai
 
 **Mudou desde 22/10 (reconferência de 22/12).** (1) A conta de perda proposta era `4.5`, que os kits já usam para
 "Tributos sobre o Lucro": passa a ser **`4.8 Perdas com Créditos de Clientes`**. (2) A devolução de venda paga (#1680)
-já deixa `1.1.2.01` credor "como crédito do cliente": é um segundo crédito, fora de `2.1.1.02`, e gera a pergunta nova
-do F-VR-9. (3) O e-mail passou a sair pela caixa do cliente por OAuth (`EMAIL-CONECTORES`), no lugar do
-`EMAIL-TRANSPORT`: é o motivo de o F-VR-12 voltar ao dono.
+já deixa `1.1.2.01` credor "como crédito do cliente": é um segundo crédito, fora de `2.1.1.02`. O dono decidiu que o
+operador escolhe entre reembolsar e passar o valor para `2.1.1.02` (F-VR-9). (3) O e-mail passou a sair pela caixa do
+cliente por OAuth (`EMAIL-CONECTORES`), no lugar do `EMAIL-TRANSPORT`. O dono decidiu que a régua v1 tem e-mail e
+WhatsApp, este pelo BotAdmin (F-VR-12).
 
 ---
 
@@ -528,7 +530,7 @@ salão sem o F-VR-0 (M5).
 
 1. **`CollectionPolicy`** por unidade: passos `D−3, D+1, D+7, D+15…`, canal e modelo de texto; multa e modo de juros.
 2. **Job diário** (padrão `MpReleaseReportScheduler`, T11 sem fila) percorre os `Receivable` em aberto e grava
-   **`CollectionEvent`** idempotente por (título, versão da política, passo). O canal de envio é o F-VR-12, que voltou ao dono (§10.1): em 22/10 era o `EMAIL-TRANSPORT` (Q7); hoje o e-mail do produto é o `EMAIL-CONECTORES` (OAuth).
+   **`CollectionEvent`** idempotente por (título, versão da política, passo). O canal de envio é o do F-VR-12 (§10.1): e-mail pelo `EMAIL-CONECTORES` (OAuth) e WhatsApp pelo BotAdmin. Em 22/10 era o `EMAIL-TRANSPORT` (Q7).
    WhatsApp fica como gatilho.
 3. **2ª via:** o passo pode emitir nova `CollectionCharge` (boleto ou Pix MP), reusando o F5.
 4. **Mora** calculada na hora do recebimento, não provisionada (F-VR-13). Multa até 2% [D01] art. 52 §1º; juros pela
@@ -575,7 +577,7 @@ model CollectionEvent { id; userId; unitId; receivableId; policyId; policyVersio
 // Receipt DTO ganha: lateFeeCents?: int ≥ 0, lateInterestCents?: int ≥ 0 (calculados pelo serviço; o operador só dispensa)
 ```
 
-**Forks:** F-VR-12 (volta ao dono), F-VR-13 e F-VR-14 (ratificados). Q4 atendida e Q7 superada (§10).
+**Forks:** F-VR-12, F-VR-13 e F-VR-14 (ratificados). Q4 atendida e Q7 superada (§10).
 
 ---
 
@@ -643,7 +645,7 @@ sinal (linha 3) entra em `PAGAMENTO-MISTO`. A linha 6 vai para o PRE-ADR de `TES
 | 2 | **Pagamento misto**, parcial, troco e crédito do cliente | Troca "um meio por venda" por "um lançamento por pagamento". Estorno e sinal precisam do pagamento individual e do crédito do cliente. | 1 (a prazo vira recibo de parcela) |
 | 3 | **Sinal** | Pequeno: é um movimento `ADVANCE` do crédito criado em 2. | 2 |
 | 4 | **Estorno** (chargeback, MED, reembolso) | É o único item que deixa **número errado** quando o fluxo do MP rodar em produção (M10). Precisa do pagamento individual (2) e do título reabrível (1). Deve estar em `main` antes de o F5 ir para produção (M2 da fila A4). | 1, 2; F5 PR-2/PR-3 (em `main`) |
-| 5 | **Régua de cobrança** | Precisa do título da venda (1), do canal de envio (F-VR-12, §10.1) e da resposta às ambiguidades A/B de mora. A tela do F5 para a 2ª via já existe (N11). | 1 e 4; canal do F-VR-12 (`EMAIL-CONECTORES` se o dono mantiver o e-mail); P-VR-1, P-VR-2 |
+| 5 | **Régua de cobrança** | Precisa do título da venda (1), do canal de envio (F-VR-12, §10.1) e da resposta às ambiguidades A/B de mora. A tela do F5 para a 2ª via já existe (N11). | 1 e 4; `EMAIL-CONECTORES` e `BOTADMIN-SYNC` (F-VR-12); P-VR-1, P-VR-2 |
 | 6 | **Compensação AP × AR** | O caso mais raro no salão (parceiro que deve). Mexe nos dois subrazões. O efeito no Simples pelo caixa é ambíguo (P-VR-3). | 1; P-VR-3 |
 
 **Divergência com a §4b da proposta (Q11):** a onda 1 de lá era `VENDA-PARCELADA → PAGAMENTO-MISTO → TESOURARIA →
@@ -659,10 +661,10 @@ padrão da rodada de 22/12, servidor e tela vão no mesmo BRIEF. O código sai e
 
 ## 10. Forks — decisão do dono em 22/12/2026
 
-Dezoito forks estão **RATIFICADOS** na opção recomendada. A última coluna traz a decisão e o ajuste que a reconferência
-pediu; "sem ajuste" quer dizer que a premissa de 22/10 continua valendo no código de 22/12. **F-VR-9 e F-VR-12 voltam
-ao dono** e estão detalhados na §10.1. F-VR-8, F-VR-10 e F-VR-11 usam a conta `2.1.1.02` do F-VR-9 (a): se o dono
-responder (b) no F-VR-9, os três são relidos.
+Os 20 forks estão **RATIFICADOS**. Dezoito na opção recomendada: a última coluna traz a decisão e o ajuste que a
+reconferência pediu; "sem ajuste" quer dizer que a premissa de 22/10 continua valendo no código de 22/12. F-VR-9 e
+F-VR-12 voltaram ao dono e foram respondidos no mesmo dia (§10.1). F-VR-8, F-VR-10, F-VR-11 e F-VR-18 foram relidos
+com a resposta do F-VR-9.
 
 | ID | Pergunta | Caminhos | Recomendação e por quê | Decisão e ajuste (22/12/2026) |
 |---|---|---|---|---|
@@ -674,53 +676,52 @@ responder (b) no F-VR-9, os três são relidos.
 | **F-VR-5** | Onde vivem os pagamentos da venda? | (a) `SalePayment` Prisma, append-only · (b) array JSON na linha DT da venda | **(a)**: lançamento, saldo do pacote ou do crédito e subrazão no mesmo fato pedem escrita atômica com gate (ADR-BOUNDARY §2.1). A venda é imutável depois de `Finalized` (§5.1 de lá). | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a venda `Finalized` tem campos imutáveis, mas ainda transita para `Cancelled` ou `Returned` (N2); a devolução de venda paga e o `SaleReturnGuard` passam a ler os `SalePayment`. O recebimento do caixa é único por venda (N4): o pagamento parcial em 2026 exige mudar essa chave. Grau: verificado (chave e transição); inferido (efeito no caixa). |
 | **F-VR-6** | Chave do lançamento de liquidação | (a) por pagamento (`sale.payment`/`salePaymentId`), legado `sale.settled` intocado · (b) por venda com N pernas | **(a)**: pagamento parcial em dias diferentes cai em datas e períodos diferentes, e o `@@unique(sourceType, sourceId)` já resolve a idempotência por pagamento. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: todo leitor de `sale.settled` passa a ler também `sale.payment`: `SaleReversalBridge`, `ReceitaFiscalRecebimentoBridge`, `SaleReturnGuard` e os passes de reconcile (N3). A unicidade do lançamento inclui `userId` e `unitId` (`schema.prisma:874`). Grau: verificado. |
 | **F-VR-7** | Troco no razão | (a) lança o líquido; entregue e troco ficam na linha para o fechamento de caixa · (b) débito bruto e crédito de troco | **(a)**: o razão não ganha nada com o bruto; a conferência de caixa (`TESOURARIA`) usa a linha. ERPNext usa conta de troco própria, mas só para separar o caixa do PDV. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Não há troco no código; `TESOURARIA` segue sem código. Grau: verificado. |
-| **F-VR-8** | Pagamento a maior sem troco | (a) vira crédito do cliente, com escolha explícita do operador · (b) recusa | **(a)**: é o caso do Pix com valor errado. Recusar empurra o problema para fora do sistema. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Depende da conta do F-VR-9. Grau: verificado. |
-| **F-VR-9** | Crédito do cliente × `CustomerPackageBalance` (ponto aberto da proposta §4b.1) | (a) saldo monetário separado, conta `2.1.1.02` · (b) reusar o saldo de pacote com pacote "sentinela" | **(a)**, **sem validade** na v1: o saldo de pacote é por pacote, tem validade e quebra em `3.4` (PACOTE-VALIDADE, decidido com o jurídico em 04/10). O crédito monetário é dinheiro do cliente sem serviço comprado. Fazê-lo expirar esbarra no art. 51 II do CDC (tirar a opção de reembolso), e não achei norma nem precedente que autorize (P-VR-5 c). | **PENDENTE — volta ao dono** (§10.1). A reconferência sustenta (a), mas achou um segundo crédito do cliente em `1.1.2.01` (N2) e uma pergunta nova. |
-| **F-VR-10** | Sinal = movimento `ADVANCE` do crédito do cliente? | (a) sim, com `advanceForRef` · (b) documento próprio | **(a)**: mesmo passivo, mesma aplicação (padrão APL do ERPNext). Um instrumento só. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o `advanceForRef` de agendamento aponta para a linha local sincronizada do BotAdmin (N9); o dinheiro e o passivo ficam no Luminaris. Grau: inferido (efeito da sincronização sobre a referência). |
-| **F-VR-11** | O produto suporta reter o sinal (no-show)? | (a) sim, só com cláusula registrada no agendamento/venda · (b) só devolução | **(a)**, desligado por padrão: CC arts. 418 I e 420 [D02] permitem com contrato. Conta de receita e efeito fiscal = P-VR-4. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a cláusula fica registrada no Luminaris, no movimento do sinal ou na venda, e não só no agendamento do BotAdmin (N9). Segue desligado por padrão; a conta e o tributo do sinal retido são a P-VR-4. Grau: inferido. |
-| **F-VR-12** | Canal da régua na v1 | (a) e-mail (`EMAIL-TRANSPORT`) + tarefa manual · (b) WhatsApp junto | **(a)**: WhatsApp já é gatilho na proposta §4/F2. Depende da **Q7** (BYOK). | **PENDENTE — volta ao dono** (§10.1). A premissa do canal mudou: o `EMAIL-TRANSPORT` da Q7 deu lugar ao `EMAIL-CONECTORES` por OAuth (N10), e o WhatsApp do cliente é do BotAdmin. |
+| **F-VR-8** | Pagamento a maior sem troco | (a) vira crédito do cliente, com escolha explícita do operador · (b) recusa | **(a)**: é o caso do Pix com valor errado. Recusar empurra o problema para fora do sistema. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Depende da conta do F-VR-9. Relido com o F-VR-9 (a2): a conta `2.1.1.02` está confirmada; nada muda. Grau: verificado. |
+| **F-VR-9** | Crédito do cliente × `CustomerPackageBalance` (ponto aberto da proposta §4b.1) | (a) saldo monetário separado, conta `2.1.1.02` · (b) reusar o saldo de pacote com pacote "sentinela" | **(a)**, **sem validade** na v1: o saldo de pacote é por pacote, tem validade e quebra em `3.4` (PACOTE-VALIDADE, decidido com o jurídico em 04/10). O crédito monetário é dinheiro do cliente sem serviço comprado. Fazê-lo expirar esbarra no art. 51 II do CDC (tirar a opção de reembolso), e não achei norma nem precedente que autorize (P-VR-5 c). | **RATIFICADO (dono, 22/12/2026) → (a), na forma (a2).** Resposta literal: "Reembolso ou crédito (Recomendado)". O operador escolhe na devolução. Enquanto o reembolso não sai, o valor fica em `1.1.2.01`, como hoje. Se o cliente preferir crédito, o valor vai para `2.1.1.02` e paga outra venda. Sem validade. Contra a recomendação desta sessão, que era (a1). |
+| **F-VR-10** | Sinal = movimento `ADVANCE` do crédito do cliente? | (a) sim, com `advanceForRef` · (b) documento próprio | **(a)**: mesmo passivo, mesma aplicação (padrão APL do ERPNext). Um instrumento só. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o `advanceForRef` de agendamento aponta para a linha local sincronizada do BotAdmin (N9); o dinheiro e o passivo ficam no Luminaris. Grau: inferido (efeito da sincronização sobre a referência). Relido com o F-VR-9 (a2): o sinal e o crédito vindo de devolução ficam no mesmo saldo `2.1.1.02`, em movimentos de tipo diferente. |
+| **F-VR-11** | O produto suporta reter o sinal (no-show)? | (a) sim, só com cláusula registrada no agendamento/venda · (b) só devolução | **(a)**, desligado por padrão: CC arts. 418 I e 420 [D02] permitem com contrato. Conta de receita e efeito fiscal = P-VR-4. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a cláusula fica registrada no Luminaris, no movimento do sinal ou na venda, e não só no agendamento do BotAdmin (N9). Segue desligado por padrão; a conta e o tributo do sinal retido são a P-VR-4. Grau: inferido. Relido com o F-VR-9 (a2): só o movimento de sinal pode ser retido; crédito vindo de devolução nunca (leitura da sessão, inferida: a cláusula é do sinal). |
+| **F-VR-12** | Canal da régua na v1 | (a) e-mail (`EMAIL-TRANSPORT`) + tarefa manual · (b) WhatsApp junto | **(a)**: WhatsApp já é gatilho na proposta §4/F2. Depende da **Q7** (BYOK). | **RATIFICADO (dono, 22/12/2026) → e-mail e WhatsApp.** Resposta escrita pelo dono: "E-Mail e Whatsapp". O e-mail sai pelo `EMAIL-CONECTORES` (OAuth, caixa da empresa) e o WhatsApp pelo BotAdmin, nunca nativo. É a opção (b), com o canal de e-mail trocado. Contra a recomendação, que era (a). |
 | **F-VR-13** | Quando reconhecer multa e juros | (a) no recebimento · (b) provisão mensal por competência | **(a)**: no varejo de serviço a mora é muitas vezes perdoada. Provisionar cria receita que vira estorno. *Sob o regime de competência pleno o contador pode preferir (b): P-VR-2.* | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o recebimento no balcão reusa as classes de encargo da baixa bancária (`JUROS_MORA`, `MULTA_MORA`, N7), em vez de linhas novas no `ar.receipt`. Em 2027 a mora recebida compõe a receita bruta do Simples, com alerta (D-6 de `D-2026-10-10-TRIAGEM-CONTADOR-DELEGACAO`). Grau: verificado; não foi confirmado se o F-196-3 do BRIEF SIMPLES-CGSN-196 está ratificado. |
 | **F-VR-14** | Baixa por perda | (a) na régua, com `ar.writeoff` em `4.8` (nova) e, no Lucro Real, gate dos limites do art. 9º §7º da Lei 9.430 · (b) só manual no AR | **(a)**: fecha o ciclo da cobrança, e o histórico da régua é a prova da "cobrança administrativa mantida" que o art. 9º §7º II b exige [D10]. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a conta nova é **`4.8 Perdas com Créditos de Clientes`**, não `4.5`, que os kits já usam para "Tributos sobre o Lucro"; `4.6` e `4.7` estão ocupadas (N8). O BRIEF de `REGUA-COBRANCA` confere colisão de `4.8` nos kits e nas contas já criadas por tenant antes de fixar o código. Grau: verificado. |
 | **F-VR-15** | Compensação: vínculo e disparo | (a) `CounterpartyLink` 1↔1 sugerido por `taxId` + compensação **explícita** (OCA) · (b) automática a cada título (ERPNext common party) | **(a)**: a compensação extingue obrigação (CC 368); automática no salão-parceiro misturaria repasse e dívida sem o operador ver. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Vive no PRE-ADR de `TESOURARIA` (F-VR-19 a), que herda esta decisão. Grau: verificado. |
 | **F-VR-16** | Quando lançar chargeback e MED | (a) na abertura (débito ou bloqueio), reclassificando para `1.1.2.04` · (b) só no desfecho | **(a)**: o dinheiro sai ou fica bloqueado na abertura. Vale para o MED (art. 41-D II [D06]; Manual §20.1.4 [D09]) e para o chargeback no MP ("remains on hold", doc do MP). Lançar só no fim é o "caixa mostra dinheiro que voltou" de hoje. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. `charged_back` ainda é só status (`CollectionCharge.model.ts:92-93`); `1.1.2.04` está livre. Grau: verificado. |
 | **F-VR-17** | Perdeu a disputa: o que acontece com o título | (a) estorna o recibo (T5) e reabre o título, que volta à régua · (b) cria título novo | **(a)**: o recibo `CANCELLED` + estorno já existe (M8). Título novo duplicaria o histórico do cliente. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o estorno do recibo leva junto as retenções dele (N6); o título reabre pelo caixa mais o retido. `PaymentDispute` aponta para o recibo de caixa, nunca para o `WITHHOLDING`. Grau: verificado. |
-| **F-VR-18** | Reembolso voluntário depois de pago | (a) lado receita no `DEVOLUCAO-VENDA` (Q12), lado dinheiro aqui · (b) tudo aqui | **(a)**: a sessão irmã de devolução cuida de `3.2`, CMV e pacote. Dividir pelo lado evita dois donos para o mesmo lançamento. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o lado receita já existe para venda paga sem pacote (#1680, #1692; N2). Aqui o reembolso lança `D 1.1.2.01 / C conta do meio` e zera o saldo credor. Pacote continua em F-E1D-3/4/5. Grau: verificado (o lançamento do reembolso é inferido). |
+| **F-VR-18** | Reembolso voluntário depois de pago | (a) lado receita no `DEVOLUCAO-VENDA` (Q12), lado dinheiro aqui · (b) tudo aqui | **(a)**: a sessão irmã de devolução cuida de `3.2`, CMV e pacote. Dividir pelo lado evita dois donos para o mesmo lançamento. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o lado receita já existe para venda paga sem pacote (#1680, #1692; N2). Aqui o reembolso lança `D 1.1.2.01 / C conta do meio` e zera o saldo credor. Pacote continua em F-E1D-3/4/5. Grau: verificado (o lançamento do reembolso é inferido). Relido com o F-VR-9 (a2): na devolução o operador escolhe. Reembolso: o valor fica em `1.1.2.01` até sair e o lançamento é o descrito aqui. Crédito: o valor passa de `1.1.2.01` para `2.1.1.02` (lançamento inferido: `D 1.1.2.01 / C 2.1.1.02`; o BRIEF de `PAGAMENTO-MISTO` confirma). O lançamento da devolução em si (#1680) não muda. |
 | **F-VR-19** | Onde ficam sinal e compensação na régua F | (a) sinal no `PAGAMENTO-MISTO`; compensação e adiantamento a fornecedor no `TESOURARIA` · (b) como na proposta (tudo no `TESOURARIA`) · (c) nós próprios | **(a)**: o sinal é o crédito do cliente. A compensação mexe em AP, que é tesouraria. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. O sinal entra no nó `PAGAMENTO-MISTO`; compensação e adiantamento a fornecedor, no PRE-ADR de `TESOURARIA`. Grau: verificado. |
 | **Q4** | Ordem dos `executa` do bloco R1 | ver proposta §5 | A régua (§7) precisava do F5 FE para a 2ª via. | **Atendida:** a tela de cobrança do F5 existe (`ChargeReceivableModal.tsx`, N11). Não achei resposta escrita à Q4; a dependência da régua está satisfeita. |
 | **Q6** | Fronteira de `CONTRATOS-RECORRENTES` e `ORCAMENTO` | ver proposta §5 | O F-VR-1 é a mesma pergunta para condição de pagamento. | **Respondida (a)** pelo dono em 22/12/2026 (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). O F-VR-1 (a) acompanha. |
 | Q7, Q10, Q11, Q12 | BYOK do e-mail; os 6 nós novos; ordem dos BRIEFs; devolução | ver proposta §5 | Este PRE-ADR assumia Q10 (a) ou (b) para os IDs dos nós. | **Q10 (a) e Q11 (a)** respondidas em 22/12/2026, a Q11 com o estorno antes da régua. **Q7 superada:** o e-mail é por OAuth (`D-2026-12-19-EMAIL-TRES-LIGACOES`). **Q12:** fora deste documento; o lado receita da devolução de venda paga já está na `main` (N2). |
 
-### 10.1 Os dois forks que voltam ao dono
+### 10.1 Os dois forks que voltaram ao dono (respondidos em 22/12/2026)
 
-Estão **PENDENTES**. Cada um fecha com uma linha: troque o texto da última coluna da tabela acima por
-`RATIFICADO (dono, <data>) → (<opção>)` e a frase do dono, e repita a linha na nota
-[`D-2026-12-22-VENDA-RECEBIVEL-FORKS`](../plano/decisoes/D-2026-12-22-VENDA-RECEBIVEL-FORKS.md) e no nó indicado.
+As respostas vieram por questionário, na sessão coordenadora. As duas saíram **fora da recomendação desta sessão**.
 
 **F-VR-9 — crédito do cliente.** Nó: `PAGAMENTO-MISTO`.
 
-- O que se sustenta: saldo monetário separado em `2.1.1.02`, sem validade, para pagamento a maior e sinal. O código
-  `2.1.1.02` está livre (N8).
-- O que mudou: desde 17/12 a devolução de venda paga deixa `1.1.2.01` credor "como crédito do cliente" até o reembolso
-  (D2-Q5a; N2). São dois lugares com dinheiro do cliente.
-- Pergunta: **o valor de uma venda devolvida pode ser usado como crédito em outra venda, ou só ser reembolsado?**
-- Opções: **(a1)** só reembolso na v1: o crédito de devolução continua em `1.1.2.01` e não é saldo utilizável;
-  `2.1.1.02` recebe pagamento a maior e sinal. **(a2)** utilizável: a devolução passa o valor para `2.1.1.02`, e o
-  cliente o usa em outra venda ou pede reembolso. **(b)** reusar o saldo de pacote com pacote "sentinela".
-- Recomendação: **(a1)**. Não muda o que entrou em 17/12 e mantém um só instrumento novo. A (a2) mexe no lançamento
-  da devolução (#1680) e pede regra de uso. Não consultei o Odoo para esta pergunta nova.
+- Pergunta: o valor de uma venda devolvida pode ser usado como crédito em outra venda, ou só ser reembolsado?
+- Resposta literal do dono: *"Reembolso ou crédito (Recomendado)"*, com o texto da opção: *"O operador escolhe na
+  devolução. Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje. Se o cliente preferir ficar com
+  crédito, o valor vai para 2.1.1.02 e paga outra venda. Sem validade."*
+- O que fica: saldo monetário separado em `2.1.1.02`, sem validade (a). O crédito de devolução é utilizável (a2). O
+  reembolso que ainda não saiu continua em `1.1.2.01`. Nada é automático: quem escolhe é o operador.
+- Referência: no Odoo (`odoo/odoo@4535287`, 20.0) o saldo da nota de crédito fica em aberto e o operador escolhe abater
+  em outra fatura (`js_assign_outstanding_line`) ou reembolsar. Consulta feita pela sessão coordenadora, não por esta;
+  regra de uso em `docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md`.
+- A recomendação desta sessão era (a1), só reembolso na v1. Não foi a escolhida.
 
 **F-VR-12 — canal da régua na v1.** Nó: `REGUA-COBRANCA`.
 
-- O que se sustenta: e-mail e tarefa manual, sem WhatsApp próprio.
-- O que mudou: o `EMAIL-TRANSPORT` (Q7, BYOK) deu lugar ao `EMAIL-CONECTORES`: a caixa do cliente por OAuth, um
-  aplicativo por cliente, só envio na primeira versão. O servidor ainda não envia e-mail (N10). Contas além do Gmail
-  da empresa dependem da resposta do advogado a L-EMAIL-1. O WhatsApp do cliente é do BotAdmin.
-- Pergunta: **por onde a régua avisa o cliente na v1?**
-- Opções: **(a)** e-mail pelo `EMAIL-CONECTORES` mais tarefa manual; a régua espera o envio de e-mail existir.
-  **(b)** o mesmo, com WhatsApp pelo BotAdmin junto. **(c)** v1 só com tarefa manual e 2ª via na tela; o e-mail
-  entra quando o `EMAIL-CONECTORES` enviar.
-- Recomendação: **(a)**, com o canal trocado para `EMAIL-CONECTORES`. A (c) é o caminho se o dono não quiser a régua
-  esperando o e-mail.
+- Pergunta: por onde a régua avisa o cliente na v1?
+- Resposta escrita pelo dono: *"E-Mail e Whatsapp"*.
+- O que fica: a régua v1 tem os dois canais. O e-mail sai pelo `EMAIL-CONECTORES` (OAuth, caixa da empresa, decisão de
+  19/12). O WhatsApp sai pelo BotAdmin (decisão de 03/12), nunca nativo no Luminaris.
+- Escolhas de rotina, a confirmar no BRIEF: o nó só fecha com os dois canais; o BRIEF corta em fatias para o e-mail
+  não esperar o WhatsApp; a tarefa manual continua como saída quando o cliente não tem canal.
+- **Peça nova:** a sincronização com o BotAdmin não tem porta de envio de mensagem. O PRE-ADR-INTEGRA-BOTADMIN põe
+  "campanhas" e "conciliação de pagamento pelo WhatsApp" fora (§4), e o BRIEF `BE-INCR-BOTADMIN-SYNC` só troca agenda
+  e cadastro (verificado por busca de "mensagem", "whatsapp" e "envio" no nó, no PRE-ADR e no BRIEF; o código do
+  BotAdmin não foi lido). O envio de aviso pelo BotAdmin é contrato novo entre os dois sistemas.
+- A recomendação desta sessão era (a), só e-mail e tarefa manual. Não foi a escolhida.
 
 ---
 
