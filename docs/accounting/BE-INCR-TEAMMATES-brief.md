@@ -483,3 +483,100 @@ Resposta (AskUserQuestion, recomendada como 1ª opção): F-TM-E1 → "180 s, po
 passa a ter prazo padrão de 180 s por chamada, configurável por variável de ambiente; estourado o prazo, a chamada
 falha com erro tipado e conta como transitória (F-RAG-E1). **Prova:** provedor falso que não responde → o turno falha
 no prazo configurado, sem travar o worker.
+
+---
+
+## Critérios de aceite (emenda de 22/12/2026)
+
+Esta seção soma os critérios de aceite do que falta: **PR-4, PR-5, PR-6, PR-8, PR-9 e PR-10**. PR-0 a PR-3 e PR-7 estão
+em `main` e ficam fora. Ela não muda fork, contrato nem checklist.
+Risco: PR-8 e PR-10 seguem esperando as lacunas L1 e L2 da LGPD (§4), e produção espera o runbook M2 com Redis.
+
+- **Autorização:** dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)"
+  ([[D-2026-12-22-LIDER-DE-MERCADO]]). Cobre PR só de documento. O `executa` do código é o de 06/11 (nota do nó).
+- **De onde vêm:** cada critério cita o PR e o item do §1, com a régua de testes de 04/11 (A2, A3, A6) e a emenda do §8.
+  Os números são os padrões do próprio BRIEF (§3) e de
+  `docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md`.
+
+### Caminho feliz
+
+1. **Dado** um `turnId` já enfileirado, **quando** ele é enfileirado de novo, **então** existe um job só; e um 2º job que
+   chega depois de o 1º concluir e gravar não roda o turno de novo (PR-4, item 19; régua A2) — *Verificação:*
+   `integration`
+2. **Dado** uma rotina ativa, **quando** o agendador dispara duas vezes no mesmo slot, **então** nasce um `AgentTurn`
+   só; "Rodar agora" responde 202 e cria um turno `MANUAL` (PR-5, itens 25 e 26) — *Verificação:* `integration`, com
+   relógio injetado
+3. **Dado** um canal com dois teammates membros, **quando** uma mensagem menciona os dois, **então** nascem 2 turnos com
+   `hop = 0`; o que a resposta propõe vira proposta ligada a `channelMessageId`, sem executar ação (PR-6, itens 28 e 30)
+   — *Verificação:* `integration`, com provedor falso
+4. **Dado** o teammate "Conciliação" instalado, **quando** ele usa `propor_conciliacao`, **então** grava uma proposta
+   `SETTLEMENT_MATCH` e o `PostingService` recebe 0 chamadas no turno; instalar o modelo duas vezes não duplica (PR-8,
+   itens 35 e 36) — *Verificação:* `integration`
+5. **Dado** uma rotina com segredo gerado, **quando** o `POST /hooks/teammates/:routineId` chega com a assinatura
+   HMAC-SHA256 certa, **então** nasce um turno `WEBHOOK` com o corpo marcado como dado não confiável; o `GET` da rotina
+   não traz o segredo (PR-9, itens 37 a 39) — *Verificação:* `integration`
+6. **Dado** um servidor MCP falso com 3 ferramentas, **quando** o dono lista as ferramentas, **então** vêm as 3; quando o
+   teammate usa uma, o servidor recebe 0 chamadas antes da confirmação da proposta `MCP_TOOL_CALL` (PR-10, itens 41 e 42)
+   — *Verificação:* `integration`
+
+### Negativos e bordas
+
+7. **Dado** a aplicação sem `REDIS_URL`, **quando** ela sobe, **então** o boot termina, as rotas de teammates respondem
+   503 `TEAMMATES_FILA_INDISPONIVEL` e as outras rotas respondem como antes (PR-4, item 22) — *Verificação:*
+   `integration` (teste de boot)
+8. **Dado** um job que falha nas 3 tentativas, **quando** o worker desiste, **então** o turno fica `FAILED` e sai o
+   alerta `job_failed`; um `FooWorker.ts` sem caso de alerta reprova o teste de descoberta; provedor de IA que
+   estoura o prazo conta como falha do job e o worker pega o próximo (PR-4, item 21; §8.2) — *Verificação:* `unit`
+9. **Dado** turnos e linhas `DocumentAiUsage` da mesma credencial somando acima do teto do mês, **quando** o próximo
+   turno entra, **então** o teammate vai a `PAUSED`, nada roda e aparece uma proposta `LIMITE_ATINGIDO`; linha
+   `INSTANCE` e linha de outra credencial não entram na soma (PR-4, item 23) — *Verificação:* `integration`, um caso
+   por limite
+10. **Dado** um arquivo de `features/teammates/**` importando `PostingService`, **quando** o teste de fronteira roda,
+    **então** ele falha; payload de job com chave além de `turnId` é recusado (PR-4, item 20) — *Verificação:* `unit`
+11. **Dado** A menciona B e B menciona A, **quando** o laço passa do teto de saltos, **então** a thread vai a `PAUSED`;
+    menção a quem não é membro é ignorada; teammate de outro tenant no canal recebe 404; agenda inválida recebe 400
+    (PR-5 item 24, PR-6 itens 27 a 29) — *Verificação:* `integration`
+12. **Dado** o webhook público, **quando** a assinatura está errada, **então** responde 401 sem dizer se a rotina
+    existe; corpo acima de 64 KB responde 413; a mesma `Idempotency-Key` em 24 h cria um turno só; acima da taxa responde
+    429 (PR-9, item 38) — *Verificação:* `integration`
+13. **Dado** um `McpServer` com `stdio`, `http://`, IP privado ou hostname que resolve para `127.0.0.1`, **quando** é
+    cadastrado, **então** recebe 400; se o DNS passa a apontar para IP interno depois do cadastro, a chamada é recusada;
+    redirect para IP interno é recusado; o `GET` não traz o token (PR-10, item 40; §8.1) — *Verificação:* `integration`
+14. **Dado** um resultado de ferramenta MCP acima de 32 KB, **quando** ele volta ao teammate, **então** é cortado com
+    aviso; timeout ao listar ferramentas dá erro nomeado sem derrubar o turno (PR-10, itens 41 e 43) — *Verificação:*
+    `unit`
+
+- [ ] **Não funcional:** worker com concorrência 1 e 3 tentativas (item 21); corpo do webhook ≤ 64 KB; resultado MCP ≤
+  32 KB; sem Redis o resto do sistema segue no ar (destino §14,
+  "Disponibilidade") — *Verificação:* os testes dos critérios 7, 8, 12 e 14
+
+### Fora de escopo (emenda)
+
+- PR-0 a PR-3 e PR-7: já estão em `main`.
+- As telas (`FE-INCR-TEAMMATES`), os agentes 2 a 6, e-mail e WhatsApp (o WhatsApp é do BotAdmin, decisão de 03/12).
+- A chave de IA da plataforma, o OAuth de MCP e a migração da entrevista para a porta `LlmProvider`.
+- O runbook M2 com Redis: gate humano. As lacunas L1 e L2 da LGPD: validação externa.
+
+### Contradições com a `main` de hoje (`9094c0a86`)
+
+| O BRIEF ou o nó diz | A `main` diz | Grau | O que fazer |
+|---|---|---|---|
+| Nó: PR-0 a PR-3 e PR-7 em `main` | confere: `features/teammates/services/{TeammateRunner,ProposalInboxService}.ts` e `jobs/ProposalExpiryScheduler.ts` existem; `AgentTurn`, `TeammateRoutine`, `McpServer` e `AgentChannel` estão em `schema.prisma:474,498,513,527` | verificado | nada a fazer |
+| Item 32: confirmar despacha `SETTLEMENT_MATCH`, `MCP_TOOL_CALL` e `LIMITE_ATINGIDO` | só o `TABLE_ROW` tem despachante; os outros três esperam PR-8, PR-10 e PR-4 (`server/src/lib/factory.ts:2500-2504`) | verificado | cada PR registra o seu despachante |
+| Gates: dependências `bullmq` e `@modelcontextprotocol/sdk` | não estão no `server/package.json` | verificado | PR-4 e PR-10 acrescentam, com versão fixa |
+| Item 23: soma `DocumentAiUsage` | o model não existe no `schema.prisma` (busca pelo nome: 0) | verificado | a parcela é zero até o RAG-PR-C entrar, como o item já prevê |
+| Item 38: rota pública `POST /hooks/teammates/:routineId` | o funcionário só alcança família listada em `server/src/middleware/tenantMemberGate.ts:34`; `teammates` (`:98`) e `proposals` (`:91`) são "só dono" e não há família `hooks` | verificado | se a rota nascer sob `/api`, o PR-9 acrescenta a entrada na tabela; fora de `/api`, o gate não a vê (inferido) |
+| §5: "rate limit existente da casa" como insumo ausente | existe `express-rate-limit` global (`server/src/app.ts:65`) e por rota (`server/src/routes/chat.ts:9`, `server/src/routes/auth.ts:8`) | verificado | o PR-9 reusa o padrão por rota |
+| §8.2: prazo de 180 s na porta `LlmProvider`, a provar | já está em `main`: `LLM_CALL_TIMEOUT_DEFAULT_MS = 180_000` (`server/src/lib/llm/LlmProvider.ts:67-69`) | verificado | o PR-4 só prova que o worker não trava (critério 8) |
+| `features/accounting/audit/auditCanonical.ts` | `features/accounting/domain/audit/auditCanonical.ts` | verificado | usar o caminho novo (lacuna `L-20261222-172452-c74f`, G5) |
+
+### O que a revisão deve conseguir provar
+
+| PR | Critérios | Comando | Invariante que não pode quebrar |
+|---|---|---|---|
+| PR-4 | 1, 7, 8, 9, 10 | integração com `--runInBand` | um job por `turnId`; nada de `features/teammates/**` chama `postEntry` |
+| PR-5 | 2, 11 | integração com `--runInBand` | um turno por `routineId + slot` |
+| PR-6 | 3, 11 | integração com `--runInBand` | mensagem de canal nunca executa ação |
+| PR-8 | 4 | integração com `--runInBand` | o teammate só propõe; quem lança é o serviço dono, na confirmação |
+| PR-9 | 5, 12 | integração com `--runInBand` | o segredo só existe como hash; corpo do webhook é dado não confiável |
+| PR-10 | 6, 13, 14 | integração com `--runInBand` | toda ferramenta MCP é `PROPOSTA`; destino interno nunca é alcançado |
