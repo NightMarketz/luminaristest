@@ -62,6 +62,65 @@ O resumo:
 ## 5. Lacunas
 Nenhuma. Não há tese vinculante do TST sobre comissão em venda no cartão de crédito parcelado para serviço já prestado. As
 teses 57 e 65 falam de "vendedor" (parecer D66 e D63).
+
+## 6. Complemento de 22/12/2026: venda a prazo com título próprio, cancelamento e devolução
+
+Pedido pelo BRIEF `docs/accounting/BE-INCR-COMISSAO-FUNCIONARIO-brief.md`. Nenhum documento novo foi baixado: os trechos
+vêm de [D01] e [D03] deste dossiê e das fichas oficiais do TST já guardadas no dossiê `parecer-salao-sp-4-pessoas`
+(D63, D66, D73), conferidas em `verificacao-parecer-comissao-cartao`. Graus: **V** = trecho lido · **I** = inferido.
+
+### 6.1 Venda a prazo em que o próprio salão recebe em parcelas (crediário, título por parcela)
+
+- **É outro caso, e a §1 acima não o cobre.** Na §1 o cliente quita no dia e quem parcela é a adquirente. Aqui o salão
+  é o credor de cada parcela. É a hipótese literal do § 1º: "Nas transações realizadas por prestações sucessivas, é
+  exigível o pagamento das percentagens e comissões que lhes disserem respeito proporcionalmente à respectiva
+  liquidação" [D01, art. 466 § 1º] (V).
+- O art. 466 é regra geral da CLT sobre comissões. Não depende da Lei 3.207, que é só dos vendedores [D03, art. 1º] (V).
+  Aplicar o § 1º ao cabeleireiro comissionado não é analogia (I: não achei tese vinculante sobre salão).
+- **Leitura A (texto da lei):** a comissão da venda a prazo é exigível parcela a parcela, na proporção do que o salão
+  recebeu. A entrada paga no dia é exigível no mês da venda.
+- **Leitura B (mais favorável ao empregado):** pagar tudo no mês da venda. Nunca é irregular, porque antecipa.
+- **Limites da leitura A:**
+  - contrato ou costume que já paga a comissão inteira no mês não muda sem acordo e sem prejuízo [D01, art. 468] (I
+    sobre o caso; o artigo foi lido no parecer);
+  - a parcela que o cliente não paga **não** apaga a comissão: "A inadimplência ou cancelamento da compra pelo cliente
+    não autoriza o empregador a estornar as comissões do empregado" (TST, IRR Tema 65, RRAg-0011110-03.2023.5.03.0027,
+    Pleno, julgado em 24/2/2025, acórdão de 14/3/2025; parecer D63) (V). A leitura segura é: quando o título é baixado
+    sem recebimento, a comissão que faltava passa a ser exigível nesse mês (I);
+  - na saída do empregado, as parcelas futuras continuam devidas [D01, art. 466 § 2º] (V).
+- **Base:** se a venda a prazo tiver juros, a comissão incide sobre o total com juros, "salvo se houver pactuação em
+  sentido contrário" (TST, IRR Tema 57; parecer D66) (V). A venda a prazo do Luminaris nasce sem juros, então hoje não
+  muda nada.
+
+### 6.2 Cancelamento, devolução e inadimplência: pode estornar a comissão?
+
+- **Não, quando quem desiste ou não paga é o cliente.** Tese do Tema 65, acima (V). O risco do negócio é do
+  empregador [D01, art. 2º] (I; fundamento usual, não transcrito da ficha).
+- **Transação ultimada** é "o momento em que o negócio jurídico é efetivado, e, não, o do cumprimento das obrigações
+  decorrentes desse contrato" (TST, RR-11601-53.2017.5.03.0113; parecer D73) (V). No sistema, a venda finalizada é o
+  negócio efetivado (I).
+- **A única hipótese legal de estorno** é a do vendedor: "Verificada a insolvência do comprador, cabe ao empregador o
+  direito de estornar a comissão que houver pago" [D03, art. 7º] (V). Vale por analogia e não cobre a simples falta de
+  pagamento, que o Tema 65 já afastou (I).
+- **Desconto em folha de comissão já paga:** "Ao empregador é vedado efetuar qualquer desconto nos salários do
+  empregado, salvo quando este resultar de adiantamentos, de dispositivos de lei ou de contrato coletivo" [D01, art. 462]
+  (V). Comissão paga por venda depois devolvida não é adiantamento (I).
+- **Venda lançada por engano** (o serviço não aconteceu; o operador errou o profissional ou a venda): não há negócio
+  efetivado, então não há comissão devida. A lei e as teses lidas não tratam do caso (I). É correção de registro, e só
+  vale com o motivo gravado. Se a comissão errada já foi para a folha, o desconto esbarra no art. 462: uma pessoa decide.
+
+### 6.3 O que o BRIEF adota
+
+| Fato | Comissão do empregado | Fonte |
+|---|---|---|
+| Venda à vista ou no cartão, finalizada | exigível inteira no mês da venda | §1; [D01] art. 466 caput |
+| Venda a prazo com título do salão | exigível na proporção de cada recebimento (leitura A); a empresa pode optar por tudo no mês (leitura B) | [D01] art. 466 § 1º |
+| Título baixado sem recebimento | o que faltava fica exigível no mês da baixa | Tema 65 (parecer D63) |
+| Devolução ou cancelamento pedido pelo cliente | comissão mantida | Tema 65 (parecer D63) |
+| Venda lançada por engano, com motivo | comissão cancelada se ainda não foi para a folha; se já foi, pendência para uma pessoa | leitura da sessão; [D01] art. 462 |
+
+**Ambíguo, para o dono ou o advogado só se quiser sair do padrão:** (1) qual das leituras A ou B é o padrão de fábrica na
+venda a prazo; (2) a exceção da venda lançada por engano. As duas estão no BRIEF como forks, com a recomendação.
 <!-- /ANALISE -->
 
 ## Fontes consultadas
