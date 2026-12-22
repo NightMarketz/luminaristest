@@ -6,7 +6,7 @@
 > **Risco:** o número "realizado" precisa bater com a DRE. Três pontos pesam: (1) somar só `Posted` e `Reconciled`,
 > como o PRE-ADR escreveu, conta o estorno sozinho e erra o sinal; o certo é a lista `LEDGER_STATUSES` (E4);
 > (2) a consulta nova agrega no banco com SQL escrito à mão, e não verifiquei como o Prisma grava a data no SQLite
-> (item OR-17 prova antes de usar); (3) há **1 fork PENDENTE** (F-OR-1: meses passados numa revisão).
+> (item OR-17 prova antes de usar); (3) o F-OR-1 (meses passados numa revisão) foi decidido: (a).
 
 ```
 RESUMO PARA O DONO
@@ -18,7 +18,7 @@ COMO FICA:      antes: orçamento em planilha, fora do sistema. depois: um orça
                 com revisões guardadas, e a comparação sai do razão.
 NÃO FAZ:        não bloqueia compra, pagamento nem lançamento. Só compara.
 CUSTO E RISCO:  8 PRs, 5 com revisão independente. 1 migration (2 tabelas novas, nada muda nas que existem).
-DECISÃO SUA:    1 ponto (F-OR-1), delegado à coordenação.
+DECISÃO SUA:    nada. F-OR-1 decidido pela sessão, por delegação sua: (a).
 ```
 
 ## Contexto
@@ -76,7 +76,7 @@ dimensão compara com o quê? (3) como se lê a diferença (sinal)?
 - (2) O realizado de uma linha num valor pai **inclui os filhos**. Conta sintética não recebe orçamento.
 - (3) Parcial: o realizado exclui o encerramento do período. O sinal por natureza é nosso (E8), ver "Contexto".
 **Sem resposta:** (1). Revisar cancela o orçamento anterior e cria um rascunho com cópia; nenhum código olha se o mês
-já passou. Sem condição escrita não é regra (passo 7 da skill). Vira **F-OR-1**.
+já passou. Sem condição escrita não é regra (passo 7 da skill). Virou o **F-OR-1**, decidido em (a).
 **Contexto (não é regra):** o relatório de variação do ERPNext calcula realizado = débito − crédito para qualquer conta
 e variação = orçado − realizado; receita sai negativa (inferido: não rodei). Lá a revisão cancela o anterior na hora;
 aqui o anterior vale até a cópia ser aprovada (R-GE-6).
@@ -205,8 +205,8 @@ número que a DRE de janeiro tem de dar no mesmo dado.
 - **OR-12.** `BudgetService.approve` (ordem da seção "Desenho"). Rascunho sem linha → 400 `budget_empty`. Linha que
   não revalida → 400 `budget_lines_invalid` com até 50 linhas. Repetição: já `ACTIVE` → devolve o mesmo, sem evento novo.
 - **OR-13.** `BudgetService.revise`: copia o `ACTIVE` e as linhas para um `DRAFT` de versão seguinte, com
-  `revisionOfId`. Já existe rascunho no ano → 409 `budget_draft_exists`. **A regra dos meses passados é o F-OR-1**;
-  até a resposta, este item fica com a opção recomendada e o critério 9.
+  `revisionOfId`. Já existe rascunho no ano → 409 `budget_draft_exists`. Meses passados podem mudar (F-OR-1 a), com a lista
+  dos alterados na tela e no evento (critério 9).
 - **OR-14.** `BudgetService.archive`: `DRAFT` ou `ACTIVE` → `ARCHIVED`, `slot` nulo. Já `ARCHIVED` → devolve o mesmo.
 - **OR-15.** Eventos `budget.approved` (com `archivedBudgetId`) e `budget.archived`.
 - **OR-16.** `controllers/budgetController.ts`, as rotas em `routes/accounting.ts` (a estática `/budgets/variance` é
@@ -305,9 +305,9 @@ número que a DRE de janeiro tem de dar no mesmo dado.
    realizado da conta em março é 0 (e não −30.000 centavos).
 8. **Dado** um ano com estorno e lançamento de encerramento em 31/12, **quando** se compara `totals.resultCents` do
    ano com o resultado líquido de `incomeStatement` em 31/12, **então** os dois são iguais, centavo a centavo.
-9. **Dado** uma revisão em julho (F-OR-1, opção recomendada), **quando** o dono muda o valor de março, **então** a
+9. **Dado** uma revisão em julho (F-OR-1 a), **quando** o dono muda o valor de março, **então** a
    gravação responde 200, a tela lista "meses já passados alterados: março" antes de aprovar, e o evento
-   `budget.approved` leva `changedPastMonths: ['2027-03']`. *(Muda se a coordenação escolher outra opção.)*
+   `budget.approved` leva `changedPastMonths: ['2027-03']`.
 10. **Dado** um rascunho de 2027 com eixo, **quando** o dono envia a planilha modelo com 3 contas preenchidas e
     confirma, **então** as linhas das 3 contas têm os valores do arquivo e as outras linhas do rascunho não mudam.
 11. **Dado** a comparação na tela, **quando** o dono escolhe "Exportar → planilha", **então** o arquivo tem uma linha
@@ -492,11 +492,11 @@ OR-PR-6, o revert não apaga jobs `IMPORT_BUDGET` já gravados: eles ficam na li
 
 ## Forks
 
-### PENDENTE (a coordenação decide, por delegação do dono; esta sessão não grava como decidido)
+### Decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 | # | Pergunta | Opções e custo | Recomendada | Pesquisa |
 |---|---|---|---|---|
-| **F-OR-1** (produto) | Numa revisão feita no meio do ano, os meses que já passaram podem mudar? | **(a)** Sim, tudo edita. A versão anterior fica consultável, com quem aprovou e quando; a tela lista os meses passados alterados antes de aprovar e o evento guarda a lista. Custo: dá para "consertar" o orçado de um mês já estourado; quem quiser ver precisa abrir a versão anterior. **(b)** Não: meses anteriores ao mês corrente vêm copiados e travados; só o futuro edita. Custo: erro de digitação num mês passado nunca se corrige (só arquivando tudo e criando outro orçamento, o que perde a ligação de revisão); precisa da regra "o que é mês passado" por fuso da unidade. **(c)** Trava só os meses de período contábil já fechado. Custo: liga o orçamento ao fechamento, que hoje não se falam; unidade que não fecha período fica igual a (a) | **(a)** | ERPNext: revisar copia tudo e nenhum código olha o mês (consulta acima; não é regra). Odoo Community não tem orçamento. O orçamento não bloqueia nada (R-GE-7), então mudar o passado não libera gasto. Código nosso: não há trava parecida para reaproveitar |
+| **F-OR-1 → (a)** (produto) | Numa revisão feita no meio do ano, os meses que já passaram podem mudar? | **(a)** Sim, tudo edita. A versão anterior fica consultável, com quem aprovou e quando; a tela lista os meses passados alterados antes de aprovar e o evento guarda a lista. Custo: dá para "consertar" o orçado de um mês já estourado; quem quiser ver precisa abrir a versão anterior. **(b)** Não: meses anteriores ao mês corrente vêm copiados e travados; só o futuro edita. Custo: erro de digitação num mês passado nunca se corrige (só arquivando tudo e criando outro orçamento, o que perde a ligação de revisão); precisa da regra "o que é mês passado" por fuso da unidade. **(c)** Trava só os meses de período contábil já fechado. Custo: liga o orçamento ao fechamento, que hoje não se falam; unidade que não fecha período fica igual a (a) | **(a)** | ERPNext: revisar copia tudo e nenhum código olha o mês (consulta acima; não é regra). Odoo Community não tem orçamento. Reconferido em 22/12 (`budget.py:951`, `budget.js:81-92`, 5 arquivos do módulo varridos): cancela o antigo, cria rascunho com cópia, sem olhar mês. O orçamento não bloqueia nada (R-GE-7), então mudar o passado não libera gasto. Código nosso: não há trava parecida para reaproveitar |
 
 O critério 9 e o item OR-13 estão escritos para (a). Com (b): `putLines` recusa mês anterior ao corrente em rascunho
 com `revisionOfId` (400 `budget_month_locked`), e o critério 9 vira essa recusa. Com (c): o serviço consulta
@@ -606,4 +606,4 @@ não identifiquei pergunta legal (mesma posição do PRE-ADR §9).
 
 > executa o BRIEF `BE-INCR-ORCAMENTO`: OR-PR-0, 1, 2 e 3 em sequência; OR-PR-4 depois do 2 e OR-PR-5 depois do 3 e
 > do 4; OR-PR-6 depois do PR-1 do `IMPORTACAO-PLANILHA` na `main`; OR-PR-7 depois dos PR-4, PR-5 e PR-8 do
-> `EXPORT-RELATORIOS` na `main`; revisão independente nos PRs 0, 1, 2, 3 e 6. F-OR-1 na opção que a coordenação gravar.
+> `EXPORT-RELATORIOS` na `main`; revisão independente nos PRs 0, 1, 2, 3 e 6. F-OR-1 em (a).

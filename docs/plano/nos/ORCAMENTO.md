@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "contabil"
 titulo: "Orçamento por conta de resultado, valor de dimensão e mês, com versão, e o relatório orçado × realizado; não bloqueia nada"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF `BE-INCR-ORCAMENTO` escrito (8 PRs, 29 critérios). Sem `executa`, sem código. 1 fork PENDENTE, delegado à coordenação: F-OR-1 (meses passados numa revisão). O realizado lê `LEDGER_STATUSES`, não só `Posted` e `Reconciled`"
+estado_detalhe: "22/12: BRIEF `BE-INCR-ORCAMENTO` escrito (8 PRs, 29 critérios). Sem `executa`, sem código. F-OR-1 decidido por delegação do dono: (a) meses passados mudam, com a lista na tela e no evento. O realizado lê `LEDGER_STATUSES`, não só `Posted` e `Reconciled`"
 depende_de: ["[[D-2026-12-22-GERENCIAL-FORKS]]","[[CONT-07]]","[[CONT-08]]"]
 autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731); forks F-GE-1..3 decididos no mesmo dia (D-2026-12-22-GERENCIAL-FORKS). Cobre o PRE-ADR, esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF: OR-PR-0 a 3 e 6 leem o razão, trazem migration ou gra
 ---
 # ORCAMENTO — orçado × realizado
 
-**Estado:** `planned` — 22/12: BRIEF escrito (8 PRs, 29 critérios). Sem `executa`, sem código. 1 fork PENDENTE (F-OR-1).  
+**Estado:** `planned` — 22/12: BRIEF escrito (8 PRs, 29 critérios). Sem `executa`, sem código. F-OR-1 → (a), por delegação do dono.  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-GERENCIAL-FORKS]], [[CONT-07]], [[CONT-08]]; o OR-PR-6 espera o PR-1 de [[BE-INCR-IMPORTACAO-PLANILHA]]; o OR-PR-7 espera os PR-4, PR-5 e PR-8 do nó `EXPORT-RELATORIOS` (branch `dev/brief-export-relatorios`).  
 **Desbloqueia:** o R4 do [[RATEIO-DIMENSOES]] e o B2 do [[RB-CONTABIL]] (reusam a consulta do OR-PR-3).  
@@ -52,7 +52,7 @@ fora o encerramento. Não bloqueia nada.
 
 ## Fork pendente
 
-**F-OR-1** — numa revisão no meio do ano, os meses que já passaram podem mudar? Recomendada: (a) sim, com a lista dos
+**F-OR-1 → (a), decidido por delegação do dono** — numa revisão no meio do ano, os meses que já passaram podem mudar? Recomendada: (a) sim, com a lista dos
 meses alterados na tela e no evento. A coordenação decide, por delegação do dono.
 
 ## O que o BRIEF corrigiu do PRE-ADR
