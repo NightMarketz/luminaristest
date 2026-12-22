@@ -1,15 +1,22 @@
 # PRE-ADR-DINHEIRO — Tesouraria, conciliação de adquirente e alçada de pagamento
 
 - **Data:** 2026-12-22
-- **Status:** **Proposed.** Os forks F-DN-1 a F-DN-5 estão `PENDENTE`. Nenhum código autorizado: falta a resposta do
-  dono, o BRIEF de cada nó e o `executa`.
+- **Status:** **Accepted em 2026-12-22.** Os cinco forks estão `RATIFICADO (dono, 22/12/2026)`, todos na opção
+  recomendada: F-DN-1 (a), F-DN-2 (a), F-DN-3 (a), F-DN-4 (a) e F-DN-5 (b). Nenhum código autorizado: falta o BRIEF de
+  cada nó e o `executa`.
+- **Ratificação:** dono, chat, 2026-12-22, questionário. F-DN-2: *"Já na venda (Recomendado)"*. F-DN-1, 3, 4 e 5:
+  *"Aceitar as 5 (Recomendado)"*. Cédula com as falas inteiras:
+  [`D-2026-12-22-DINHEIRO-FORKS`](../plano/decisoes/D-2026-12-22-DINHEIRO-FORKS.md).
+- **Nós (nascidos em 22/12/2026, com a ratificação):** [`TESOURARIA`](../plano/nos/TESOURARIA.md),
+  [`CONC-ADQUIRENTE`](../plano/nos/CONC-ADQUIRENTE.md), [`ALCADA-PAGAMENTO`](../plano/nos/ALCADA-PAGAMENTO.md) e
+  [`REPASSE-PARCEIRO`](../plano/nos/REPASSE-PARCEIRO.md), que recebe o F-DN-2 (§3.7).
 - **Autorização:** dono, chat, 2026-12-22, questionário e plano aprovado: *"Plano agora, código depois (Recomendado)"* e
   *"Passar o Odoo na régua inteira"*. A nota
   [`D-2026-12-22-LIDER-DE-MERCADO`](../plano/decisoes/D-2026-12-22-LIDER-DE-MERCADO.md), tabela "O que fica autorizado",
   traz a linha **"Dinheiro | PRE-ADR novo | `TESOURARIA`, `CONC-ADQUIRENTE`, `ALCADA-PAGAMENTO`"**.
 - **Passo 1 (a autorização cobre o item?):** cobre este PRE-ADR, só documento. Não cobre BRIEF nem código. Nenhum dos
-  três nós tem nota em `docs/plano/nos/`: pela regra do vault, a nota nasce depois da resposta do dono. **Não criei
-  nota nem BRIEF.**
+  três nós tem nota em `docs/plano/nos/`: pela regra do vault, a nota nasce depois da resposta do dono. Na primeira
+  versão não havia nota; com a ratificação, nasceram as quatro. **BRIEF ainda não existe.**
 - **Autor:** `sessao-planejamento` (agente). Os forks são do dono.
 - **Base:** `origin/main` = `d0d83da9c` (22/12/2026). Todo `arquivo:linha` foi aberto nesta base, salvo nota.
 - **Dossiê legal:** [`pesquisas-legais/pre-adr-dinheiro/relatorio.md`](../../pesquisas-legais/pre-adr-dinheiro/relatorio.md)
@@ -28,14 +35,15 @@ e o SQLite não desfaz migração pela metade.
 1. **`TESOURARIA`:** uma entidade `BankAccount` (banco, caixa físico ou saldo em provedor), **uma por conta folha do
    plano**. O saldo de cada conta é o saldo da folha no razão: não existe segundo número. Sobre ela: escolher a conta
    no pagamento e no recebimento, transferência, sessão de caixa (abertura, sangria, suprimento, conferência),
-   adiantamento a fornecedor, compensação a pagar × a receber (F-VR-15 (a), já ratificado) e o repasse ao
-   profissional-parceiro.
+   adiantamento a fornecedor e compensação a pagar × a receber (F-VR-15 (a), já ratificado). O repasse ao
+   profissional-parceiro saiu para o nó `REPASSE-PARCEIRO` (§3.7).
 2. **`CONC-ADQUIRENTE`:** cadastro da maquininha e das taxas, uma agenda de recebíveis de cartão por parcela, leitura
    do extrato da adquirente e baixa de `1.1.2.02` com a taxa separada. A taxa cobrada é comparada com a contratada.
 3. **`ALCADA-PAGAMENTO`:** pagamento de funcionário acima de um valor vira pedido; outra pessoa aprova. O dono paga
    direto, como já vale na aprovação de lançamentos.
 
-Nenhum nó está coberto pelo que existe: os três ficam. São 5 forks para o dono (§8) e cerca de 31 PRs (§10).
+Nenhum nó está coberto pelo que existe: os três ficam, e o repasse ao parceiro ganhou nó próprio. Os 5 forks foram
+ratificados (§8). São cerca de 33 PRs (§10).
 
 ---
 
@@ -65,7 +73,9 @@ Abreviações: `ACC/` = `server/src/features/accounting/` · `schema` = `server/
 | E18 | A comissão é linha de DynamicTable (`commissions`, `Pending → Paid`). **Nenhum código contábil a lê.** | V | `server/src/features/dynamicTables/rules/plugins/sales/commissions.ts:38-41`; `…/presets/modules/finance/CommissionsModule.ts:25-30`; busca por `commission` em `ACC/` |
 | E19 | O percentual de comissão do cadastro do funcionário não é usado por nenhum código. | V (lida a lacuna) | `L-20261222-123137-8b6d` |
 | E20 | O contrato salão-parceiro existe (`SalaoParceriaContrato`, com a cota do salão). A cota do profissional já é calculada **por item de venda** e gravada, mas só no subrazão fiscal. | V | `schema:3510-3534`; `schema:3557`; `ACC/services/ReceitaFiscalService.ts:131-136` |
-| E21 | No razão, a venda credita a receita pelo valor cheio. Não há lançamento da dívida com o parceiro. | I (não achei lançamento que leia `cotaProfissionalCents`; o plano padrão não tem conta de repasse, lacuna `L-20261120-200002-5fda`) | `ACC/fixtures/ChartOfAccountsFixture.ts:57-62` |
+| E21 | No razão, a venda credita a receita pelo valor cheio, com ou sem contrato de parceria. Não há lançamento da dívida com o parceiro. O lançamento do `sale.finalized` tem só três pernas, todas do mesmo valor: débito do recebível, crédito da receita de serviço e crédito da receita de revenda. Quem lê o contrato de parceria são só serviços fiscais e do Simples; nenhum lança. | **V** (era I; conferido em 22/12 depois da ratificação) | `server/src/features/accountingBinding/domain/archetypes/RevenueRecognitionArchetype.ts:60-64`; busca por `contratoEmEfeito`, `parceriaContratoId` e `cotaProfissional` em `server/src`: 18 arquivos, nenhum mapper, ponte ou arquétipo |
+| E21b | O subrazão fiscal de receita é o **rateio dos créditos que o razão lançou**, e o amarre dele é "Σ das linhas = razão". A cota do parceiro fica numa coluna ao lado, sem sair do valor da linha. | V | `ACC/services/ReceitaFiscalService.ts:48, 56-61, 92-95, 131-136` |
+| E21c | O cancelamento estorna o `sale.finalized` em espelho. A devolução é outro lançamento, `sale.returned`, D `3.2` / C `1.1.2.01` pelo total. | V (lido nos BRIEFs dos PRs #1743 e #1737, fatos R16 e P2, e em `SaleReturnedMapper.ts:23-24`) | `ACC/services/bridges/SaleReversalBridge.ts`; `ACC/domain/mappers/SaleReturnedMapper.ts:23-24` |
 | E22 | A dupla aprovação vale só para lançamento contábil. A segregação só é cobrada quando quem age **não é o dono**. | V | `ACC/services/EntryApprovalService.ts:228-239`; `ACC/policies/AccountingPolicy.ts:287-289` |
 | E23 | Funcionário só alcança família de rota listada como aberta. Família nova nasce fechada. As capacidades financeiras de hoje são `finance.payables` e `finance.receivables`. | V | `server/src/middleware/tenantMemberGate.ts:8-12`; `server/src/features/tenantAccess/domain/capabilities.ts:10-26` |
 | E24 | Efeito em mais de um lugar já tem molde: gravar a intenção (`CANCELLING`), fazer os efeitos e concluir; uma rotina retoma. | V | `ACC/services/PayableService.ts:962, 1187` |
@@ -296,16 +306,55 @@ existe por item de venda (E20). O campo de comissão da venda (E18, E19) não en
 3. O título é pago, compensado (§3.6) ou tem imposto retido como qualquer outro.
 4. Venda cancelada ou devolvida depois do fechamento entra negativa no fechamento seguinte.
 
-**O lançamento depende do F-DN-2.** Venda de R$ 100,00 de serviço, cota do salão de 60 %:
+**Decisão do dono (F-DN-2 (a), 22/12/2026): a cota do parceiro é separada já na venda.** Venda de R$ 100,00 de
+serviço, cota do salão de 60 %:
 
-| Opção | Na venda | No fechamento do repasse |
-|---|---|---|
-| (a) separa na venda | D `1.1.2.01` 100,00 · C `3.1` 60,00 · C `2.1.2.02 Repasses a Profissionais-Parceiros` 40,00 | só cria o título; sem lançamento |
-| (b) separa no fechamento | como hoje: D `1.1.2.01` 100,00 · C `3.1` 100,00 | D conta redutora da receita 40,00 · C `2.1.2.02` 40,00 |
+| Fato | Débito | Crédito | `sourceType` |
+|---|---|---|---|
+| Venda finalizada | `1.1.2.01` 100,00 | `3.1` 60,00 · `2.1.2.02 Repasses a Profissionais-Parceiros` 40,00 | `sale.finalized` |
+| Cancelamento (estorno em espelho) | `3.1` 60,00 · `2.1.2.02` 40,00 | `1.1.2.01` 100,00 | `reversal` |
+| Devolução | `3.2` 60,00 · `2.1.2.02` 40,00 | `1.1.2.01` 100,00 | `sale.returned` |
+| Fechamento do repasse | — (só cria o título de R$ 40,00) | — | — |
+| Pagamento do título | `2.1.2.02` 40,00 | banco 40,00 | `ap.payment` |
 
-**Depende de:** F-DN-2; a conta de repasse (lacuna `L-20261120-200002-5fda`); quais tributos do parceiro o salão retém
-(L-PES-1/2, abertas desde 10/10, citadas em `PRE-ADR-FOLHA-CONTABILIZACAO.md:216`). Por isso é o **último** incremento
-do nó.
+Venda sem contrato de parceria em vigor, e item de produto, ficam como hoje: a perna do repasse não nasce.
+
+**Nó próprio: `REPASSE-PARCEIRO`.** A peça não mora em `TESOURARIA`. Motivos: (1) muda o lançamento da venda, que é o
+vínculo contábil de cada unidade, e não um cadastro de tesouraria; (2) espera a resposta do contador (P-DN-1) e a lei
+dos tributos retidos (L-PES-1/2), e `TESOURARIA` não pode esperar por isso; (3) o revisor precisa olhar uma coisa só.
+
+**O que o BRIEF do `REPASSE-PARCEIRO` tem de cobrir** (lido no código em 22/12).
+
+1. **Arquétipo e vínculo.** O `sale.finalized` ganha uma perna opcional de crédito, com papel novo (`repasse-parceiro`),
+   e a receita de serviço passa a ser o total menos a cota (E21). Vínculo `Active` de unidade já instalada não tem o
+   papel: precisa ser recompilado. Enquanto não for, a venda dessa unidade segue pelo lançamento antigo, com aviso;
+   nunca lança pela metade. Precedente de vínculo anterior a um evento: `AccountingSyncService.ts:114-118`.
+2. **Quem calcula a cota.** A ponte da venda (`SaleSalesAccountingBridge`), lendo o contrato em vigor no dia, com a
+   mesma conta que o subrazão fiscal já faz (`ReceitaFiscalService.ts:131-136`). Uma função só para os dois, para não
+   haver dois arredondamentos.
+3. **Amarre fiscal.** Hoje a linha fiscal é o rateio dos créditos do razão (E21b). Com a cota fora de `3.1`, o amarre
+   passa a ser "Σ (valor da linha − cota do profissional) = créditos de receita". O BRIEF decide se o valor da linha
+   continua cheio (e o amarre muda) ou passa a líquido (e a coluna da cota vira só informação).
+4. **Devolução (choque com o PR #1737 e com o #1680).** O `sale.returned` lança o total em `3.2` (E21c). Com a cota,
+   a parte do parceiro tem de voltar de `2.1.2.02`, não de `3.2`; senão a devolução tira do salão uma receita que ele
+   nunca teve. O BRIEF do #1737 deixa "só serviço" como hoje (caso S5): não conflita no texto, mas o
+   `SaleReturnedMapper` e o arquétipo de devolução mudam aqui. Devolução parcial por item segue fora
+   (`L-20261222-123806-6f79`).
+5. **Cancelamento.** O estorno é espelho do lançamento original: a cota volta sozinha. Venda antiga, lançada cheia,
+   estorna cheia. Não há migração de venda antiga.
+6. **Venda parcelada (choque com o PR #1743).** Os títulos da venda a prazo são pelo valor que o cliente deve (o total):
+   não mudam. O BRIEF de lá diz "só o `sale.finalized` toca conta de receita" e estorna `3.1` e `3.3` pelo valor cheio
+   no exemplo; com a cota, o estorno em espelho continua certo, mas a tabela de exemplo de lá ganha a perna do repasse.
+   Os dois nós mexem no mesmo arquétipo e na mesma ponte: **entram em série, `VENDA-PARCELADA` primeiro.**
+7. **Repasse já fechado ou pago quando a venda é devolvida.** A linha entra negativa no fechamento seguinte. Se o
+   parceiro saiu, vira título a receber dele.
+8. **Fechamento e título:** itens 1 a 4 do desenho acima. O campo novo do contrato diz também **sobre o quê** o repasse
+   é pago: vendas feitas ou vendas recebidas (padrão: recebidas, que é o "valor transitório recebido" do § 4º).
+9. **Conta nova `2.1.2.02`** e a regra para unidade que já criou conta nesse código (E25).
+
+**Depende de:** `VENDA-PARCELADA` na `main` (mesmo arquétipo); a conta de repasse (lacuna `L-20261120-200002-5fda`);
+quais tributos do parceiro o salão retém (L-PES-1/2, abertas desde 10/10, citadas em
+`PRE-ADR-FOLHA-CONTABILIZACAO.md:216`); P-DN-1 (§12). A compensação com o que o parceiro deve usa o §3.6.
 
 ## 4. Desenho — `CONC-ADQUIRENTE`
 
@@ -469,17 +518,18 @@ Não foi consulta para adotar regra: o modelo é o nosso (E22), como o roteiro p
 `L-20261121-033627-814a` cita a Res. CGSN 140, art. 2º § 5º VI); as normas do Banco Central sobre recebíveis de cartão;
 a CLT sobre falta de caixa. Nenhuma muda as entidades propostas.
 
-## 8. Forks — decisão do dono
+## 8. Forks — decisão do dono em 22/12/2026
 
-Todos `PENDENTE`. São só os de produto, lei e arquitetura; o resto está em "Escolhas tomadas" (§9).
+Os cinco estão **RATIFICADOS**, na opção recomendada. As falas literais estão na cédula
+[`D-2026-12-22-DINHEIRO-FORKS`](../plano/decisoes/D-2026-12-22-DINHEIRO-FORKS.md). O resto está em "Escolhas tomadas" (§9).
 
-| ID | Pergunta | Opções e o que cada uma custa | Recomendação | Fonte | Status |
+| ID | Pergunta | Opções e o que cada uma custa | Recomendação | Fonte | Decisão (22/12/2026) |
 |---|---|---|---|---|---|
-| **F-DN-1** | Venda em dinheiro exige caixa aberto? | (a) **Não exige.** A venda entra no caixa de qualquer jeito e a conferência mostra a diferença. Custo: ninguém é obrigado a abrir o caixa; a disciplina é do salão. · (b) **Exige.** Sem sessão aberta, a venda em dinheiro é recusada. Custo: quem esquecer de abrir o caixa não consegue vender; muda a tela de venda e o `RegisterPaymentService`. · (c) **O dono liga por unidade.** Custo: dois comportamentos para testar e manter. | **(a)** | §3.4; Odoo §6.1 (lá exige, mas lá tudo é ponto de venda); `RegisterPaymentService.ts:114` | PENDENTE |
-| **F-DN-2** | A cota do profissional-parceiro: como entra no balanço? | (a) **Separada já na venda.** A receita do salão nasce só com a cota dele. É o que a lei descreve. Custo: muda o lançamento da venda, que hoje é o vínculo contábil de cada unidade; é a mudança mais delicada deste documento. · (b) **Separada no fechamento do repasse.** A venda fica como está e o fechamento tira a cota do parceiro da receita. Custo: entre a venda e o fechamento, a receita do balanço fica maior que a fiscal. · (c) **Fora por enquanto.** Repasse continua na planilha do salão. Custo: a linha 10 da régua não fecha e o balanço segue com a cota do parceiro como receita. | **(a)**, com a pergunta ao contador do dossiê (§4 do relatório): a dívida entra na venda ou só quando o cliente paga? | [D01] art. 1º-A §§ 2º a 5º; E20, E21 | PENDENTE |
-| **F-DN-3** | Qual é o primeiro formato de extrato da adquirente? | (a) **Planilha genérica**, com as colunas mapeadas uma vez por adquirente. Serve a qualquer maquininha. Custo: o usuário faz o mapeamento; erro de mapeamento vira erro de conciliação. · (b) **Leitor pronto de uma adquirente** (a do primeiro cliente). Custo: só serve a ela; precisa de arquivos reais para escrever. · (c) **Os dois.** Custo: cerca de 2 PRs a mais. | **(a)** primeiro, com o encaixe para (b) pronto | §4; lacuna `L-20261213-044135-2d8a` (faltam arquivos de exemplo de 2 adquirentes) | PENDENTE |
-| **F-DN-4** | O NSU é obrigatório ao registrar venda em cartão? | (a) **Opcional.** Sem NSU, o sistema sugere o casamento por data, valor e bandeira, e uma pessoa confirma. Custo: mais conferência manual; duas vendas iguais no mesmo dia confundem. · (b) **Obrigatório.** Casamento exato. Custo: mais um campo em cada venda no cartão; se a recepção não digitar, a venda não fecha. | **(a)** | E10; §4 | PENDENTE |
-| **F-DN-5** | Que saídas de dinheiro passam pela alçada? | (a) **Só pagamento de título a pagar.** Custo: adiantamento, reembolso e sangria ficam de fora. · (b) **Toda saída para fora da empresa:** pagamento de título, adiantamento a fornecedor e reembolso a cliente. Transferência e sangria ficam de fora, porque o dinheiro continua na empresa e a conferência de caixa cobre a sangria. Custo: cerca de 1 PR a mais; depende do `ESTORNO-PAGAMENTO` para o reembolso. · (c) **Tudo, inclusive transferência e sangria.** Custo: a recepção não sangra o caixa sem aprovação; mais atrito no dia a dia. | **(b)** | §5; contexto dos ERPs §6.2 (busca incompleta) | PENDENTE |
+| **F-DN-1** | Venda em dinheiro exige caixa aberto? | (a) **Não exige.** A venda entra no caixa de qualquer jeito e a conferência mostra a diferença. Custo: ninguém é obrigado a abrir o caixa; a disciplina é do salão. · (b) **Exige.** Sem sessão aberta, a venda em dinheiro é recusada. Custo: quem esquecer de abrir o caixa não consegue vender; muda a tela de venda e o `RegisterPaymentService`. · (c) **O dono liga por unidade.** Custo: dois comportamentos para testar e manter. | **(a)** | §3.4; Odoo §6.1 (lá exige, mas lá tudo é ponto de venda); `RegisterPaymentService.ts:114` | **RATIFICADO → (a).** "Aceitar as 5 (Recomendado)", item 1 |
+| **F-DN-2** | A cota do profissional-parceiro: como entra no balanço? | (a) **Separada já na venda.** A receita do salão nasce só com a cota dele. É o que a lei descreve. Custo: muda o lançamento da venda, que hoje é o vínculo contábil de cada unidade; é a mudança mais delicada deste documento. · (b) **Separada no fechamento do repasse.** A venda fica como está e o fechamento tira a cota do parceiro da receita. Custo: entre a venda e o fechamento, a receita do balanço fica maior que a fiscal. · (c) **Fora por enquanto.** Repasse continua na planilha do salão. Custo: a linha 10 da régua não fecha e o balanço segue com a cota do parceiro como receita. | **(a)**, com a pergunta ao contador do dossiê (§4 do relatório): a dívida entra na venda ou só quando o cliente paga? | [D01] art. 1º-A §§ 2º a 5º; E20, E21 | **RATIFICADO → (a).** "Já na venda (Recomendado)". A pergunta ao contador segue aberta em P-DN-1 (§12); mora no nó `REPASSE-PARCEIRO` |
+| **F-DN-3** | Qual é o primeiro formato de extrato da adquirente? | (a) **Planilha genérica**, com as colunas mapeadas uma vez por adquirente. Serve a qualquer maquininha. Custo: o usuário faz o mapeamento; erro de mapeamento vira erro de conciliação. · (b) **Leitor pronto de uma adquirente** (a do primeiro cliente). Custo: só serve a ela; precisa de arquivos reais para escrever. · (c) **Os dois.** Custo: cerca de 2 PRs a mais. | **(a)** primeiro, com o encaixe para (b) pronto | §4; lacuna `L-20261213-044135-2d8a` (faltam arquivos de exemplo de 2 adquirentes) | **RATIFICADO → (a).** "Aceitar as 5 (Recomendado)", item 2 |
+| **F-DN-4** | O NSU é obrigatório ao registrar venda em cartão? | (a) **Opcional.** Sem NSU, o sistema sugere o casamento por data, valor e bandeira, e uma pessoa confirma. Custo: mais conferência manual; duas vendas iguais no mesmo dia confundem. · (b) **Obrigatório.** Casamento exato. Custo: mais um campo em cada venda no cartão; se a recepção não digitar, a venda não fecha. | **(a)** | E10; §4 | **RATIFICADO → (a).** "Aceitar as 5 (Recomendado)", item 3 |
+| **F-DN-5** | Que saídas de dinheiro passam pela alçada? | (a) **Só pagamento de título a pagar.** Custo: adiantamento, reembolso e sangria ficam de fora. · (b) **Toda saída para fora da empresa:** pagamento de título, adiantamento a fornecedor e reembolso a cliente. Transferência e sangria ficam de fora, porque o dinheiro continua na empresa e a conferência de caixa cobre a sangria. Custo: cerca de 1 PR a mais; depende do `ESTORNO-PAGAMENTO` para o reembolso. · (c) **Tudo, inclusive transferência e sangria.** Custo: a recepção não sangra o caixa sem aprovação; mais atrito no dia a dia. | **(b)** | §5; contexto dos ERPs §6.2 (busca incompleta) | **RATIFICADO → (b).** "Aceitar as 5 (Recomendado)", item 4 |
 
 **Respondido pela consulta, sem pendência:** a diferença de caixa e o limite dela (`RESPONDIDO — D-2026-12-03-ODOO`, §6.1).
 
@@ -525,17 +575,17 @@ Tamanho estimado em PRs de até 15 arquivos e 800 linhas, servidor e tela no mes
 | T1 | Conta de tesouraria: entidade, rotina de preenchimento, cadastro e saldo por conta | `TESOURARIA` | — | 3 | 13 |
 | T2 | Conta no pagamento e no recebimento; extrato preso à conta | `TESOURARIA` | T1 | 2 | 13 |
 | T3 | Transferência entre contas | `TESOURARIA` | T1 | 2 | 13 |
-| T4 | Caixa físico: sessão, sangria, suprimento, conferência | `TESOURARIA` | T3, F-DN-1 | 3 | 13 |
+| T4 | Caixa físico: sessão, sangria, suprimento, conferência (venda em dinheiro não exige caixa aberto, F-DN-1 (a)) | `TESOURARIA` | T3 | 3 | 13 |
 | T5 | Adiantamento a fornecedor | `TESOURARIA` | T2 | 2 | — |
 | T6 | Compensação a pagar × a receber | `TESOURARIA` | T2. Já funciona com título avulso; alcança a venda depois do `VENDA-PARCELADA` | 3 | 09 |
-| A1 | Adquirente, taxas, dados do cartão no pagamento e agenda | `CONC-ADQUIRENTE` | T1, `PAGAMENTO-MISTO`, F-DN-4 | 3 | 15 |
-| A2 | Extrato da adquirente: leitura, casamento, taxa, divergência | `CONC-ADQUIRENTE` | A1, F-DN-3, arquivos reais | 3 | 15 |
+| A1 | Adquirente, taxas, dados do cartão no pagamento (NSU opcional, F-DN-4 (a)) e agenda | `CONC-ADQUIRENTE` | T1, `PAGAMENTO-MISTO` | 3 | 15 |
+| A2 | Extrato da adquirente por planilha com colunas mapeadas (F-DN-3 (a)): leitura, casamento, taxa, divergência | `CONC-ADQUIRENTE` | A1, arquivos reais | 3 | 15 |
 | A3 | Repasse e antecipação: baixa de `1.1.2.02` | `CONC-ADQUIRENTE` | A1 | 2 | 15 |
 | A4 | Agenda no fluxo de caixa; chargeback para a disputa | `CONC-ADQUIRENTE` | A3, `ESTORNO-PAGAMENTO` | 2 | 15 |
-| L1 | Pedido e aprovação de pagamento | `ALCADA-PAGAMENTO` | `USUARIOS-DO-TENANT` UT-3, F-DN-5 | 3 | 19 |
-| T7 | Repasse ao profissional-parceiro | `TESOURARIA` | F-DN-2, conta de repasse, L-PES-1/2 | 3 | 10 |
+| L1 | Pedido e aprovação de pagamento: título, adiantamento a fornecedor e reembolso a cliente (F-DN-5 (b)) | `ALCADA-PAGAMENTO` | `USUARIOS-DO-TENANT` UT-3; T5 para o adiantamento; `ESTORNO-PAGAMENTO` para o reembolso | 4 | 19 |
+| R1 | Repasse ao profissional-parceiro: cota separada na venda (F-DN-2 (a)), devolução, fechamento e título | `REPASSE-PARCEIRO` | `VENDA-PARCELADA` na `main`, conta de repasse, L-PES-1/2, P-DN-1 | 4 | 10 |
 
-**Total: cerca de 31 PRs.** Ordem: T1 → T2 → T3 → T4 → T5 → T6 → A1 → A3 → A2 → A4 → L1; T7 quando as três
+**Total: cerca de 33 PRs.** Ordem: T1 → T2 → T3 → T4 → T5 → T6 → A1 → A3 → A2 → A4 → L1; R1 quando as
 dependências dele fecharem. A3 vem antes de A2 porque a baixa pelo extrato bancário funciona sem o arquivo da
 adquirente. Isso respeita a `FILA-ORDEM` (§E: `TESOURARIA` na onda 2, `CONC-ADQUIRENTE` na 3, `ALCADA-PAGAMENTO` na 4).
 
@@ -561,13 +611,23 @@ transferência entre unidades; conta em moeda estrangeira; aplicação financeir
 | Conta nova colide com conta que o usuário criou no mesmo código (E25) | Contas resolvidas por configuração (§9 item 10); a criação confere nome e natureza e, se não bater, pede escolha manual |
 | Alçada contornada por títulos pequenos | Declarado como limite da v1; relatório de pagamentos por pessoa e fornecedor |
 | Pedido aprovado e pagamento não executado | Estado `APPROVED` visível e retomável; alerta se passar de 1 dia |
-| Separar a cota do parceiro na venda (F-DN-2 a) muda lançamento de unidade já em uso | Vale só para venda nova, depois de o contrato estar em vigor; simulação lado a lado antes de ativar. O BRIEF do T7 detalha |
+| Separar a cota do parceiro na venda (F-DN-2 (a), ratificado) muda lançamento de unidade já em uso | Vale só para venda nova, com contrato em vigor e vínculo recompilado; sem isso, lançamento antigo com aviso. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro; devolvida, as duas voltam a zero |
+| Devolução tira de `3.2` a parte que era do parceiro | Mesmo teste, ramo da devolução: `3.2` só com a cota do salão |
+| Amarre fiscal acusa diferença com o razão certo | O amarre muda no mesmo PR da perna nova (§3.7 item 3) |
 
 ## 12. Pendente de validação externa, insumos ausentes e achados
 
 **Pendente de validação externa (não entra em checklist).**
 
-- P-DN-1: momento contábil da dívida com o parceiro (venda ou recebimento). Pergunta pronta no dossiê, §4.
+- **P-DN-1 (única pergunta aberta; ao contador).** "A cota-parte do profissional-parceiro entra no passivo na data da
+  venda ou só quando o cliente paga?" **Leitura mais segura, adotada até a resposta:** passivo na venda, junto com a
+  receita, porque o crédito contra o cliente já está no ativo pelo valor cheio. **O que muda em cada resposta:** "na
+  venda" → nada muda. "No recebimento" → a perna da venda passa a creditar uma conta de espera (repasse a realizar) e
+  um lançamento novo, na liquidação, leva o valor para `2.1.2.02`; o fechamento do repasse não muda, porque o padrão já
+  é pagar sobre vendas recebidas (§3.7 item 8). É uma conta e um lançamento a mais, sem mudar entidade.
+- P-DN-4: no Simples, a cota só sai da receita bruta se o parceiro tiver CNPJ (a lacuna resolvida
+  `L-20261121-033627-814a` cita a Res. CGSN 140, art. 2º § 5º VI; não reli). Se for assim, balanço e apuração do
+  Simples diferem para parceiro sem CNPJ, e o amarre do item 3 do §3.7 precisa saber disso.
 - P-DN-2: tributos do parceiro que o salão retém (L-PES-1/2).
 - P-DN-3: norma do CFC que estende a competência à pequena empresa (não lida; §5 do dossiê).
 
@@ -578,7 +638,7 @@ transferência entre unidades; conta em moeda estrangeira; aplicação financeir
 - Se as unidades de um tenant são o mesmo CNPJ ou empresas diferentes: decide a transferência entre unidades.
 
 **Achados fora de escopo (na caixa).** `L-20261222-151253-3f70`: no razão, a cota do parceiro entra como receita do
-salão (E21; é o que o F-DN-2 decide). `L-20261222-151254-b8ca` (nit): comentário com código antigo de conta.
+salão (E21; fecha com o nó `REPASSE-PARCEIRO`, F-DN-2 (a)). `L-20261222-151254-b8ca` (nit): comentário com código antigo de conta.
 
 ## 13. Caso adversarial e checagem (OPS-001)
 
@@ -588,7 +648,8 @@ salão (E21; é o que o F-DN-2 decide). `L-20261222-151254-b8ca` (nit): comentá
   literal) em serviços e jobs: nenhum crédito. A baixa do Mercado Pago exige título, e a venda em cartão não tem.
 - **Checagem que teria falhado:** a primeira versão deste desenho mudava o `SaleSettledMapper` para escolher a conta do
   banco. `factory.ts:2789` mostra que a produção não o usa; a conta vem do vínculo da unidade (E6). O §3.2 foi refeito.
-- **Não verificado:** nada foi executado; a tela não foi aberta; E21 é inferido; os ERPs foram lidos só nos pontos do §6.
+- **Não verificado:** nada foi executado; a tela não foi aberta; os ERPs foram lidos só nos pontos do §6. O E21 era
+  inferido e passou a verificado em 22/12 (arquétipo lido); o comportamento em execução continua sem prova.
 
 ## Fontes
 
