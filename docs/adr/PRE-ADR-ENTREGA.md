@@ -225,8 +225,10 @@ Comportamentos:
 
 1. `POST /api/auth/password-reset/request { loginId }` responde **200 com o mesmo corpo** para conta que existe, que
    não existe e para e-mail fora do ar. Não revela nada.
-2. Limite: por conta, 3 pedidos por hora e **5 em 24 horas**; por endereço de rede, 10 por hora. **Conta antes de
-   conferir**, de forma atômica. Acima do limite a resposta continua 200, sem envio.
+2. Limite: por conta, 3 pedidos por hora e **10 em 24 horas**; por endereço de rede, 10 por hora. **Conta antes de
+   conferir**, de forma atômica. Acima do limite a resposta continua 200, sem envio. Custo aceito: quem souber o login
+   de alguém pode gastar os 10 e deixar a pessoa sem link novo até o dia seguinte; os 10 chegam à caixa dela, valem 1
+   hora cada, e a saída é a liberação da equipe (§3.6.1).
 3. O segredo do link tem 32 bytes aleatórios. O banco guarda só o resumo (hash), a validade e o uso.
 4. `POST /api/auth/password-reset/confirm { token, newPassword }` troca a senha por `UPDATE` condicional
    (`usedAt IS NULL` e dentro da validade), sobe o `tokenVersion` (E15: todas as sessões caem) e **não** abre sessão.
@@ -323,7 +325,7 @@ todas as instâncias enviam, e uma instância não enxerga o consumo das outras 
 
 - Cada instância tem um teto próprio de `PLATFORM`: **40 mensagens em 24 h**, por env. Com 50 instâncias, a soma no
   pior caso é 2 000. **Destas 40, o link de senha usa no máximo 30**; os avisos de segurança podem usar as 40. Uma
-  conta sozinha gasta no máximo 5 (§3.6, item 2), então pedidos repetidos para uma pessoa não calam a instância.
+  conta sozinha gasta no máximo 10 (§3.6, item 2), então pedidos repetidos para uma pessoa não calam a instância.
 - Bateu no teto da instância: a mensagem vira `FAILED` com `platform_quota_instance`, o alerta da equipe dispara
   (E18) e a tela de "esqueci a senha" continua respondendo igual. Não fica em fila: o link vale 1 hora.
 - O Google recusou por limite (teto geral): `FAILED` com `platform_quota_provider` e alerta da equipe. **Nenhuma
@@ -499,7 +501,7 @@ puladas. Sem rajada.
 12. PDF é "relatório gerencial". Não é livro oficial.
 13. Corpo do e-mail é apagado do registro quando o envio termina (dossiê §4.1); em dúvida, fica até 7 dias. O link de
     senha nunca é gravado.
-14. Teto de `PLATFORM` por instância: 40 mensagens em 24 h, 30 para link de senha (§3.8); 5 links por conta em 24 h.
+14. Teto de `PLATFORM` por instância: 40 mensagens em 24 h, 30 para link de senha (§3.8); 10 links por conta em 24 h.
 15. Recusa do provedor por limite não derruba a caixa: volta à fila com nova tentativa em 1 hora.
 16. A liberação da senha pela equipe entrega um link de uso único; a equipe nunca define nem conhece a senha.
 17. Telefone do contador e do signatário da ECD não recebem aviso de segurança do dono.
