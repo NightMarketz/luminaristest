@@ -37,7 +37,8 @@ Hoje o botão "Esqueceu a senha?" só mostra um aviso (`my-app/pages/users/login
 1. Pedido e confirmação de troca por link de uso único, válido por 1 hora, enviado pela caixa da Luminaris.
 2. Resposta igual para conta que existe e que não existe; limites por conta e por endereço de rede.
 3. Aviso "sua senha foi trocada"; todas as sessões caem; o segundo fator não muda.
-4. Liberação da senha do dono pela equipe: vídeo, documento, CNPJ, 24 horas, link entregue pelo operador (F-EN-2 a).
+4. Telefone de recuperação de todo dono de conta: campo no cadastro e pedido no próximo login (10º questionário).
+5. Liberação da senha do dono pela equipe: vídeo, documento, CNPJ, 24 horas, link entregue pelo operador (F-EN-2 a).
 
 ## Por que é nó próprio
 
@@ -46,6 +47,6 @@ de e-mail, não da caixa do cliente. É o primeiro incremento do PRE-ADR (§11).
 
 ## Em aberto, para o BRIEF
 
-- Leitura da sessão, a confirmar: o dono sem segundo fator é avisado por e-mail e pela faixa; não há telefone (§3.6.1).
+- A tabela do telefone nasce no BRIEF do segundo fator (PR #1746). Se este nó for implementado antes, ela nasce aqui.
 - A liberação pela equipe depende do PR-8 do BRIEF do segundo fator estar implementado.
 - O dono providencia a conta do Google antes do `executa` (§3.9).

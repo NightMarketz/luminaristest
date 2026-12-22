@@ -12,7 +12,7 @@ atualizado: "2026-12-22"
 **Estado:** `decided`. Os cinco forks do [PRE-ADR-ENTREGA](../../adr/PRE-ADR-ENTREGA.md) §8 ficam respondidos.
 **Não é `executa`:** nenhum código está autorizado.
 
-**Fonte:** dono, chat, 22/12/2026, 8º e 9º questionários. A origem do PRE-ADR é [[D-2026-12-22-LIDER-DE-MERCADO]]
+**Fonte:** dono, chat, 22/12/2026, 8º, 9º e 10º questionários. A origem do PRE-ADR é [[D-2026-12-22-LIDER-DE-MERCADO]]
 (linha "Entrega | PRE-ADR novo").
 
 **Desbloqueia:** [[EMAIL-CONECTORES]], [[RECUPERAR-SENHA]], [[EXPORT-RELATORIOS]], [[ALERTAS-ASSINATURAS]]
@@ -27,15 +27,23 @@ atualizado: "2026-12-22"
 | F-EN-4 | Para quem vão relatório agendado e alerta? | "Usuários e o contador (Recomendado)". Texto da opção: "Só quem tem login na conta e o contador cadastrado. Um sócio sem login precisa ganhar um para receber." | (a) |
 | F-EN-5 | E-mail que falha: tarefa interna ou fila externa? | "Aceitar as 8 (Recomendado)", item 6: "E-mail que falhar é reenviado por uma tarefa interna, sem serviço externo de fila." | (a) |
 
+## Telefone de recuperação (10º questionário)
+
+- **Pergunta:** "Se o dono da conta perde a senha e o e-mail, a equipe libera com vídeo, documento e 24 h de espera com
+  aviso. […] Quem não ligou [o segundo fator] não tem nenhum guardado, e o aviso iria só para o e-mail que pode estar
+  perdido ou invadido. Pedir telefone a todo dono de conta?"
+- **Resposta:** "Pedir a todo dono (Recomendado)". Texto da opção: "Um campo no cadastro e, para quem já usa, um pedido
+  no próximo login. Serve só para avisar em caso de recuperação. É mais um dado pessoal guardado."
+- **O que vale:** um telefone por conta dona de dados, em tabela própria, lido pela recuperação de senha e pelo segundo
+  fator. Regras no PRE-ADR §3.6.1.
+
 A cobrança ao cliente final continua saindo da caixa do salão por OAuth ([[D-2026-12-19-EMAIL-TRES-LIGACOES]]). A
 ligação 1 daquela nota (provedor de envio contratado) segue sem decisão e não é usada.
 
 ## Leitura da sessão, a confirmar (não é fala do dono)
 
-- **Aviso das 24 horas na troca de senha do dono sem segundo fator.** O telefone do aviso só existe para quem ligou o
-  segundo fator (resposta do dono no 7º questionário: "Pedir o telefone ao ligar"). Quem não ligou é avisado por
-  e-mail e pela faixa na tela logada. Pedir telefone de recuperação a todo dono seria campo novo e pergunta própria
-  (PRE-ADR §3.6.1).
+- **O telefone de recuperação é obrigatório** para a conta dona de dados: "Opcional" era outra opção da mesma pergunta
+  e não foi escolhida.
 - **Teto por instância da caixa da Luminaris:** 40 mensagens em 24 h, porque a caixa é uma só e o Google limita a
   2 000 por usuário em 24 h (PRE-ADR §3.8).
 

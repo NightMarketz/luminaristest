@@ -257,30 +257,33 @@ espera de 24 horas, comando no servidor com registro. Conferi o texto com o BRIE
 | Um pedido por conta, cancelável por quem está logado, com a senha | itens 45 e 49 | Igual. Quem ainda tem a senha entra, vê a faixa e cancela |
 | Efetivar | desliga o fator depois de `availableAt` (item 47) | **Não define senha.** Imprime um link de uso único, válido por 1 hora, o mesmo do §3.6. O operador entrega o link à pessoa numa segunda chamada. A equipe nunca conhece a senha |
 | Segundo fator | — | A troca de senha não desliga o fator. Quem perdeu os dois abre os dois pedidos na mesma conferência |
-| Telefone do aviso | pedido **ao ligar o fator**, guardado na linha do fator, apagado ao desligar (item 18; critério 24) | Só existe para quem ligou o fator |
+| Telefone do aviso | pedido ao ligar o fator (item 18) | **Telefone de recuperação da conta**, de todo dono, com ou sem segundo fator (resposta abaixo). Os dois fluxos leem o mesmo dado |
 
-**Para onde vai o aviso das 24 horas na troca de senha:**
+**Para onde vai o aviso das 24 horas na troca de senha:** e-mail cadastrado (automático, `PLATFORM`), telefone de
+recuperação (à mão, como no BRIEF do segundo fator) e faixa em toda página logada. Vale para todo dono de conta.
 
-| Dono | Avisos |
+**Telefone de recuperação** (dono, chat, 22/12/2026, 10º questionário: "Pedir a todo dono (Recomendado)"; texto da
+opção: "Um campo no cadastro e, para quem já usa, um pedido no próximo login. Serve só para avisar em caso de
+recuperação. É mais um dado pessoal guardado."). O que o BRIEF herda:
+
+| Ponto | Regra |
 |---|---|
-| Com segundo fator ligado | e-mail cadastrado (automático, `PLATFORM`), telefone do fator (à mão, como no BRIEF) e faixa em toda página logada |
-| Sem segundo fator | e-mail cadastrado e faixa em toda página logada. **Não há telefone.** |
+| Onde mora | Tabela própria da conta, `UserRecoveryContact` (telefone, número anterior, data da troca). Não é coluna do `User`, para não vazar nas respostas que devolvem o usuário, nem da linha do segundo fator, que some ao desligar. Nasce no primeiro dos dois nós que for implementado; hoje é o BRIEF do segundo fator (PR #1746) |
+| Quem informa | A conta dona de dados. O funcionário não: quem o libera é o dono |
+| Conta nova | Campo do cadastro |
+| Conta que já existe | Uma tela logo depois do login, até informar. *Leitura da sessão:* é obrigatório, porque "Opcional" era outra opção e não foi escolhida |
+| Trocar | Com segundo fator ligado, pede o código. Sem ele, pede a senha atual e avisa no e-mail cadastrado. Nos dois casos o número anterior também é avisado por 30 dias |
+| Uso | Só avisar o titular de um pedido de recuperação. Não serve para login, SMS nem contato comercial. A tela mostra os 4 últimos dígitos; fica fora da trilha e do log |
+| Apagar | Quando a conta é apagada. Desligar o segundo fator não apaga: a finalidade continua |
 
-Pesquisa feita antes de virar pergunta:
+Pesquisa que sustenta o campo novo:
 
-- O `User` não tem telefone (E14). O único telefone do dono mora na linha do segundo fator.
+- O `User` não tem telefone (E14).
 - Os outros telefones do banco não são do dono: `CompanySigner.fone` (`server/prisma/schema.prisma:2236`, quem assina
   a ECD) e `AccountingContact.phone` (`schema.prisma:2815`, o contador). Avisar um deles contaria um evento de
   segurança a um terceiro. **Não usar.** *Verificado.*
 - O módulo de unidades não guarda telefone (`UnitsModule.ts`, busca por `phone` vazia). *Verificado.*
 - O Odoo não tem liberação pela equipe: só outro administrador gera o link (§3.6). Não há regra a adotar.
-
-**Leitura da sessão, a confirmar (não é fala do dono):** na primeira versão, o dono sem segundo fator é avisado por
-e-mail e pela faixa. Cobre o caso do impostor: o dono verdadeiro ainda tem a senha, entra, vê a faixa e cancela. Não
-cobre um caso: o e-mail foi invadido **e** o dono não entra em 24 horas. É o mesmo caso que o dono resolveu com o
-telefone no segundo fator ("Se alguém invadir o e-mail, o dono ainda fica sabendo"). A saída com menos invenção é a
-tela dizer isso e convidar a ligar o segundo fator. Pedir um telefone de recuperação a todo dono, mesmo sem segundo
-fator, é campo novo e seria pergunta ao dono; fica anotado no §10.
 
 ### 3.7 Aviso do pedido de liberação do segundo fator (`PLATFORM`)
 
@@ -289,7 +292,7 @@ porta com `purpose: 'SECOND_FACTOR_RESET_NOTICE'` e `idempotencyKey = 2fa-reset:
 
 - A declaração manual `--avisei-email` deixa de existir quando o envio volta `SENT`.
 - Se o envio falhar, o comando **não abre** o pedido. As 24 horas só contam com o aviso enviado.
-- O aviso ao telefone continua à mão: WhatsApp é do BotAdmin e o cadastro não tem telefone (E14).
+- O aviso ao telefone de recuperação (§3.6.1) continua à mão: WhatsApp é do BotAdmin.
 
 Depende de o BRIEF do segundo fator estar implementado. É uma fatia pequena, depois dele.
 
@@ -510,7 +513,6 @@ puladas. Sem rajada.
 
 - Limite de envio do Gmail gratuito e do Outlook.com gratuito: não lido. Os das contas pagas estão no §3.8.
 - Requisitos de SPF, DKIM e DMARC do Google para quem envia: não lidos (§3.9).
-- Telefone de recuperação para o dono sem segundo fator: não existe; seria campo novo e pergunta ao dono (§3.6.1).
 - Se o Gmail guarda sempre a cópia em "Enviados" e se a Microsoft permite desligar: não lido (grau **A** no §3.2).
 - Se as telas que já exportam esperam o job em `PROCESSING`: não lido (§4.3).
 - Onde o BotAdmin recebe pedido de envio de mensagem: fora deste documento (`PRE-ADR-VENDA-RECEBIVEL.md:727-730`).
@@ -522,7 +524,7 @@ puladas. Sem rajada.
 | # | Incremento | Depende de | PRs (estimativa) |
 |---|---|---|---|
 | 1 | Porta de e-mail, registro de envio, remetente `PLATFORM` (nó `EMAIL-CONECTORES`) e **recuperar senha**, servidor e tela (nó `RECUPERAR-SENHA`) | conta do Google do §3.9 | contrato + 2 |
-| 1b | Liberação da senha do dono pela equipe (§3.6.1) | incremento 1; PR-8 do BRIEF do segundo fator | 1 |
+| 1b | Telefone de recuperação de todo dono e liberação da senha dele pela equipe (§3.6.1) | incremento 1; PR-8 do BRIEF do segundo fator | 1 |
 | 2 | Aviso do pedido de liberação do segundo fator | incremento 1; BRIEF do PR #1746 implementado | 1 |
 | 3 | Caixa do cliente: Gmail da empresa (ligar, testar, cair, religar, desligar), tela de envios e roteiro do aplicativo | incremento 1 | 3 |
 | 4 | Gmail gratuito, Outlook da empresa e gratuito | incremento 3; resposta a L-EMAIL-1 | 2 |
@@ -551,7 +553,7 @@ porta com uma finalidade nova; se escolher outro provedor, troca só o adaptador
 | Link de senha interceptado | Aviso "sua senha foi trocada" chega a quem não pediu; todas as sessões caem (E15) |
 | E-mail cadastrado errado (nunca foi confirmado, E14) | O pedido de troca não chega; a pessoa cai na reserva do F-EN-2 |
 | A caixa da Luminaris bate no teto do Google | `FAILED` com `platform_quota_provider` em mais de uma instância no mesmo dia; alerta da equipe; ninguém recupera senha por e-mail por até 24 h |
-| Dono sem segundo fator, com e-mail invadido, não entra em 24 h | Só depois: a senha foi trocada pela liberação. A faixa e o e-mail não bastaram (§3.6.1) |
+| Dono com e-mail invadido, que não entra em 24 h | A equipe liga para o telefone de recuperação, que todo dono tem (§3.6.1). Só escapa quem também perdeu o telefone, ou a conta antiga que não entrou desde que o campo existe |
 | Caixa do cliente cai e ninguém vê | Faixa na tela do dono; mensagens `QUEUED` com mais de 24 h entram no alerta da equipe (E18) |
 | Credencial `PLATFORM` vaza de uma instância | Envio em nome da Luminaris sem linha em `EmailMessage`; a permissão é só de envio, não lê a caixa; troca em todas as instâncias |
 | PDF trava o servidor | p95 de lista acima de 500 ms durante uma geração; job `FAILED` por tempo |
