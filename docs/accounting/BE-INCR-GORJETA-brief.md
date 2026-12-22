@@ -1,7 +1,7 @@
 # BE-INCR-GORJETA — gorjeta do cliente, do recebimento ao repasse (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF está completo para planejar. Tem **4 forks novos PENDENTES** (§8), a decidir pela sessão
-> coordenadora por delegação do dono, e 6 perguntas novas ao contador, cada uma com o comportamento seguro até a resposta.
+> **Verdade:** o BRIEF está completo para planejar. Os 4 forks novos (§8) foram decididos em (a) pela sessão
+> coordenadora, por delegação do dono. Há 6 perguntas novas ao contador, cada uma com o comportamento seguro até a resposta.
 > **Risco:** nenhum vizinho tem código (`SalePayment`, fechamento do repasse, agenda do cartão, contestação e ponte da
 > folha só existem em BRIEF). A gorjeta do empregado fica no passivo `2.1.1.03` até a ponte da folha existir; a baixa
 > até lá é lançamento manual do contador (§2.7). E falta o `executa`.
@@ -16,8 +16,9 @@ Graus: **V** = li o arquivo nesta sessão (`f8ad2dffb`) · **I** = inferido, ou 
   folha. O parceiro recebe no fechamento do repasse, num título próprio, sem misturar com a cota.
 - **O que o dono já decidiu:** "Só a que o cliente dá (Recomendado)" (8º questionário): repasse inteiro, o salão paga a
   taxa do cartão e os encargos. E "Só serviço" (F-VM-1): saldo de pacote não paga gorjeta.
-- **O que falta decidir (§8):** o que acontece com a gorjeta de venda devolvida; se crédito do cliente paga gorjeta; se
-  a gorjeta do parceiro abate dívida dele; quem pode receber gorjeta.
+- **Decidido pela sessão, por delegação sua (§8):** na venda devolvida, a gorjeta fica retida e o operador decide, com
+  "devolver" já marcado; crédito do cliente não paga gorjeta; a gorjeta do parceiro não abate dívida dele; qualquer
+  profissional do cadastro pode receber.
 - **Começa desligada.** Cada unidade liga a gorjeta. Desligar é o modo de voltar atrás.
 - **Tamanho:** 9 PRs (contrato; registrar; desfazer e reter; folha; parceiro; cartão; contestação; duas telas).
 
@@ -125,7 +126,7 @@ venda a prazo, à venda antiga e ao cliente que volta para deixar a gorjeta.
 | 4. Fecho | grava `entryId`, `PENDING → POSTED` (condicional) e chama a soma da folha (§2.5) | não |
 
 - **Meio → conta** (as mesmas do pagamento, fixas no serviço, F-PM-1 a): dinheiro `1.1.1.02`, Pix `1.1.1.01`, cartão
-  de débito e de crédito `1.1.2.02`. **`Package Balance` nunca** (F-VM-1). `Customer Credit`: F-GJ-2.
+  de débito e de crédito `1.1.2.02`. **`Package Balance` nunca** (F-VM-1). `Customer Credit` também não (F-GJ-2 a).
 - **Quem pode receber:** F-GJ-4. Sem profissional, o pedido é recusado (400). Não existe gorjeta "da equipe".
 - **Rateio entre dois ou mais:** o operador informa o valor de cada um (até 5 por pedido). A tela oferece "dividir
   igual": `splitTipEvenly(total, n)` dá a parte inteira a todos e distribui o resto de 1 em 1 centavo, do primeiro em
@@ -354,7 +355,7 @@ export const TipSettingsSchema = z.object({ unitId: z.string().min(1), enabled: 
   suggestedBp: z.array(z.number().int().min(1).max(10000)).max(3) }).strict();
 // splitTipEvenly(totalCents: bigint, n: number): bigint[]      // resto de 1 em 1 centavo, do primeiro em diante
 // validateTips(tips, { payments?, method?, enabled }) → erros nomeados (400):
-//   TIP_DISABLED · TIP_DUPLICATE_PROFESSIONAL · TIP_METHOD_NOT_ALLOWED (Package Balance; Customer Credit: F-GJ-2)
+//   TIP_DISABLED · TIP_DUPLICATE_PROFESSIONAL · TIP_METHOD_NOT_ALLOWED (Package Balance; Customer Credit)
 //   TIP_PAYMENT_LINE_NOT_FOUND · CASH_TENDERED_MISMATCH (com as gorjetas na conta) · CARD_FIELDS_ONLY_FOR_CARD
 ```
 
@@ -608,16 +609,16 @@ existir gorjeta `POSTED`:** o passivo ficaria sem leitor (Q8). Lançamento feito
 
 ## 8. Forks
 
-**Nenhum está decidido.** A sessão coordenadora decide, por delegação do dono (22/12/2026: "Decide os outros por
-mim"). Status de todos: **RATIFICAÇÃO PENDENTE**. O BRIEF foi escrito com a opção recomendada; a troca de cada um
+**Os quatro foram decididos em (a) pela sessão coordenadora, por delegação do dono (22/12/2026: "Decide os outros por
+mim").** Não é fala do dono sobre cada ponto. O BRIEF já foi escrito com essas opções; a troca de cada um
 está na última coluna.
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendada | Evidência | Se for outra |
 |---|---|---|---|---|---|
-| **F-GJ-1** (produto) | Venda devolvida inteira ou cancelada, com gorjeta ainda não repassada: o que acontece com a gorjeta? | **(a)** fica retida; a tela da devolução pergunta, com "devolver ao cliente" já marcado, e o operador pode manter. Custo: uma decisão a mais por devolução. **(b)** volta sempre sozinha. Custo: tira do profissional a gorjeta de um serviço que ele prestou e o cliente quis pagar; e o sistema teria de escolher o meio do dinheiro. **(c)** nunca volta sozinha. Custo: o cliente que devolve tudo tem de pedir a gorjeta à parte | (a) | Odoo: reembolso linha a linha, por escolha (§1). PRE-ADR §5.3: "estornada junto" (texto da sessão anterior, não fala do dono) | (b): a guarda chama `reverse` em vez de reter. (c): some a retenção por devolução; o critério 9 muda |
-| **F-GJ-2** (produto) | Crédito do cliente (`Customer Credit`) paga gorjeta? | **(a)** não: 400. Custo: quem tem crédito paga a gorjeta por outro meio. **(b)** sim: D `2.1.1.02` / C `2.1.1.03`. Custo: um tipo de movimento novo no crédito do cliente (BRIEF do misto) e um caminho a mais de teste | (a) | Dono, F-VR-9: o crédito "paga outra venda"; gorjeta não é venda. F-VM-1: saldo de pacote "Só serviço". O Odoo não foi lido neste ponto | (b): `Customer Credit` sai de `TIP_METHOD_NOT_ALLOWED`; movimento `TIP` no crédito |
-| **F-GJ-3** (produto, com lei) | Parceiro com cota negativa (devolução depois do repasse) e gorjeta a receber: abate? | **(a)** não abate: a gorjeta sai inteira e o negativo segue para o próximo fechamento. Custo: o salão paga a quem lhe deve. **(b)** abate. Custo: contraria "repassada inteira"; a gorjeta deixa de ser 100% dele naquele mês | (a) | Dono: "repassada inteira a quem atendeu". CC, arts. 368 e 369: a compensação é possível, não obrigatória (L7) | (b): um título só, com a soma; `2.1.1.03` e `2.1.2.02` pedem um lançamento de acerto no fechamento, que passa a ter `postEntry` |
-| **F-GJ-4** (produto) | Quem pode receber gorjeta numa venda? | **(a)** qualquer profissional vivo do cadastro, com os dos itens já sugeridos. Custo: gorjeta digitada para quem não atendeu. **(b)** só quem está num item da venda. Custo: recepção e auxiliar nunca recebem | (a) | G4: o item guarda um só responsável. Odoo: não liga gorjeta a pessoa (PRE-ADR §5.5) | (b): `validateTips` recusa profissional fora dos itens (400 `TIP_PROFESSIONAL_NOT_IN_SALE`) |
+| **F-GJ-1 → (a)** (produto) | Venda devolvida inteira ou cancelada, com gorjeta ainda não repassada: o que acontece com a gorjeta? | **(a)** fica retida; a tela da devolução pergunta, com "devolver ao cliente" já marcado, e o operador pode manter. Custo: uma decisão a mais por devolução. **(b)** volta sempre sozinha. Custo: tira do profissional a gorjeta de um serviço que ele prestou e o cliente quis pagar; e o sistema teria de escolher o meio do dinheiro. **(c)** nunca volta sozinha. Custo: o cliente que devolve tudo tem de pedir a gorjeta à parte | (a) | Odoo: reembolso linha a linha, por escolha (§1). PRE-ADR §5.3: "estornada junto" (texto da sessão anterior, não fala do dono) | (b): a guarda chama `reverse` em vez de reter. (c): some a retenção por devolução; o critério 9 muda |
+| **F-GJ-2 → (a)** (produto) | Crédito do cliente (`Customer Credit`) paga gorjeta? | **(a)** não: 400. Custo: quem tem crédito paga a gorjeta por outro meio. **(b)** sim: D `2.1.1.02` / C `2.1.1.03`. Custo: um tipo de movimento novo no crédito do cliente (BRIEF do misto) e um caminho a mais de teste | (a) | Dono, F-VR-9: o crédito "paga outra venda"; gorjeta não é venda. F-VM-1: saldo de pacote "Só serviço". Odoo (`6f8e8e4`): vale e carteira abatem só as linhas que não são gorjeta (`pos_loyalty/static/src/app/models/loyalty_reward.js:74-92,158-172`, lido em 22/12) | (b): `Customer Credit` sai de `TIP_METHOD_NOT_ALLOWED`; movimento `TIP` no crédito |
+| **F-GJ-3 → (a)** (produto, com lei) | Parceiro com cota negativa (devolução depois do repasse) e gorjeta a receber: abate? | **(a)** não abate: a gorjeta sai inteira e o negativo segue para o próximo fechamento. Custo: o salão paga a quem lhe deve. **(b)** abate. Custo: contraria "repassada inteira"; a gorjeta deixa de ser 100% dele naquele mês | (a) | Dono: "repassada inteira a quem atendeu". CC, arts. 368 e 369: a compensação é possível, não obrigatória (L7) | (b): um título só, com a soma; `2.1.1.03` e `2.1.2.02` pedem um lançamento de acerto no fechamento, que passa a ter `postEntry` |
+| **F-GJ-4 → (a)** (produto) | Quem pode receber gorjeta numa venda? | **(a)** qualquer profissional vivo do cadastro, com os dos itens já sugeridos. Custo: gorjeta digitada para quem não atendeu. **(b)** só quem está num item da venda. Custo: recepção e auxiliar nunca recebem | (a) | G4: o item guarda um só responsável. Odoo: não liga gorjeta a pessoa (PRE-ADR §5.5) | (b): `validateTips` recusa profissional fora dos itens (400 `TIP_PROFESSIONAL_NOT_IN_SALE`) |
 
 ## 9. Pendente de validação externa
 
@@ -717,7 +718,7 @@ PR-3, PR-4), `server/src/jobs/accountingSyncReconcile.job.ts` (PR-1, PR-2, PR-3)
 ## 15. Frase de `executa`
 
 > executa o BE-INCR-GORJETA, PR-0 a PR-3 e PR-7 (registrar, desfazer, reter, folha e tela de pagamento), com os forks
-> F-GJ-1 a F-GJ-4 como decididos pela coordenação; PR-4, PR-5, PR-6 e PR-8 quando o vizinho de cada um estiver na `main`.
+> F-GJ-1 a F-GJ-4 em (a); PR-4, PR-5, PR-6 e PR-8 quando o vizinho de cada um estiver na `main`.
 
 ## 16. OPS-001
 

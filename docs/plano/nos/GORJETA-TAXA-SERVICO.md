@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Gorjeta espontânea no pagamento da venda, em passivo próprio, com repasse inteiro ao profissional pela folha ou por título a pagar"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (`docs/accounting/BE-INCR-GORJETA-brief.md`, branch `dev/brief-gorjeta`, sem PR: espera o PRE-ADR-RECEITA-RECORRENTE entrar na `main`). F-RR-7 (a) e F-RR-8 (a) herdados. 4 forks novos PENDENTES (F-GJ-1 a F-GJ-4), a decidir pela coordenação por delegação do dono. 9 PRs previstos. Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (`docs/accounting/BE-INCR-GORJETA-brief.md`, branch `dev/brief-gorjeta`, sem PR: espera o PRE-ADR-RECEITA-RECORRENTE entrar na `main`). F-RR-7 (a) e F-RR-8 (a) herdados. F-GJ-1 a F-GJ-4 decididos em (a) pela sessão, por delegação do dono. 9 PRs previstos. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-RECEITA-RECORRENTE-FORKS]]", "[[PAGAMENTO-MISTO]]", "[[ESTORNO-PAGAMENTO]]"]
 autorizacao: "dono, chat, 2026-12-22: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731: \"Receita recorrente | PRE-ADR novo\"); 8º questionário: \"Só a que o cliente dá (Recomendado)\" (F-RR-7 a, F-RR-8 a; D-2026-12-22-RECEITA-RECORRENTE-FORKS); F-VM-1: \"Só serviço\" (saldo de pacote não paga gorjeta). Cobre só documento: esta nota e o BRIEF. Não cobre código nem os forks F-GJ-1 a F-GJ-4"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF escrito em 22/12. Model novo (`SaleTip`), conta nova de
 ---
 # GORJETA-TAXA-SERVICO — a gorjeta entra no pagamento e sai inteira para quem atendeu
 
-**Estado:** `planned` — 22/12: BRIEF escrito, 4 forks novos pendentes. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito, F-GJ-1 a F-GJ-4 em (a). Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-RECEITA-RECORRENTE-FORKS]], [[PAGAMENTO-MISTO]], [[ESTORNO-PAGAMENTO]]  
 **Desbloqueia:** —  
@@ -47,7 +47,7 @@ pela folha, para o empregado; em título próprio no fechamento do repasse, para
 | F-RR-8 (a) | a gorjeta do parceiro é 100% dele, fora da cota-parte | repasse junto com a cota, em título próprio |
 | F-VM-1 | saldo de pacote só paga serviço | saldo de pacote não paga gorjeta |
 
-## Forks novos do BRIEF (RATIFICAÇÃO PENDENTE; a coordenação decide por delegação do dono)
+## Forks novos do BRIEF (decididos em (a) pela sessão, por delegação do dono, 22/12/2026)
 
 | Fork | Pergunta | Recomendada |
 |---|---|---|
