@@ -38,7 +38,8 @@ function SectionCard({ title, children }: { title: string; children: React.React
  * + closedAt; a `proposal` next stage opens the capture modal first.
  */
 export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, onChanged }: Opp360ModalProps) {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const [advancing, setAdvancing] = useState(false);
   const [capturingProposal, setCapturingProposal] = useState(false);
 
@@ -103,7 +104,7 @@ export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, 
 
   const fmtAmount =
     d.amount != null
-      ? `${String(d.currency ?? DEFAULT_CURRENCY)} ${Number(d.amount).toLocaleString('pt-BR')}`
+      ? `${String(d.currency ?? DEFAULT_CURRENCY)} ${Number(d.amount).toLocaleString(locale)}`
       : '—';
 
   return (

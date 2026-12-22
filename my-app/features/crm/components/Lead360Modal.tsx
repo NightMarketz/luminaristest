@@ -47,7 +47,8 @@ function SectionCard({ title, children }: { title: string; children: React.React
  * contact section, "Avançar etapa"). The pipeline board opens this on card click.
  */
 export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead360ModalProps) {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const [advancing, setAdvancing] = useState(false);
   // Set while the next stage is a `proposal` and we await amount input.
   const [capturingProposal, setCapturingProposal] = useState(false);
@@ -244,7 +245,7 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
               <dt className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('detail.proposal_amount', 'Valor Negociado')}</dt>
               <dd className="mt-0.5 font-bold text-gray-800 dark:text-gray-200">
                 {d.latestProposalAmount != null
-                  ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: String(d.latestProposalCurrency ?? 'BRL') }).format(Number(d.latestProposalAmount))
+                  ? new Intl.NumberFormat(locale, { style: 'currency', currency: String(d.latestProposalCurrency ?? 'BRL') }).format(Number(d.latestProposalAmount))
                   : t('detail.proposal_amount_tbd', 'Preço sob consulta')}
               </dd>
             </div>
@@ -262,7 +263,7 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
               <dt className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('detail.proposal_eta', 'Previsão de Encerramento')}</dt>
               <dd className="mt-0.5 font-bold text-gray-800 dark:text-gray-200">
                 {d.latestProposalEtaClose
-                  ? formatDate(d.latestProposalEtaClose, { day: '2-digit', month: 'long', year: 'numeric' }, 'pt-BR')
+                  ? formatDate(d.latestProposalEtaClose, { day: '2-digit', month: 'long', year: 'numeric' }, locale)
                   : t('detail.proposal_eta_tbd', 'Indefinida')}
               </dd>
             </div>

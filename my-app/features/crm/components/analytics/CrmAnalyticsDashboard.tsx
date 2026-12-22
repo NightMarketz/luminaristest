@@ -56,8 +56,9 @@ interface KpiCardModel {
   isCurrency: boolean;
 }
 
-const brl = (n: number): string =>
-  new Intl.NumberFormat('pt-BR', {
+/** Moeda continua BRL; só o separador de número segue o idioma da tela. */
+const brl = (n: number, locale: string): string =>
+  new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: 'BRL',
     minimumFractionDigits: 0,
@@ -65,15 +66,15 @@ const brl = (n: number): string =>
   }).format(n);
 
 /** Adapter: a single bundle card (ChartDataPoint) → DashboardKpiCard props. */
-function toKpiModel(spec: KpiSpec, card: ChartDataPoint | undefined, title: string): KpiCardModel {
+function toKpiModel(spec: KpiSpec, card: ChartDataPoint | undefined, title: string, locale: string): KpiCardModel {
   const isCurrency = CURRENCY_CARDS.has(spec.name);
   const value = card?.value ?? 0;
 
   let display: string;
-  if (isCurrency) display = brl(value);
+  if (isCurrency) display = brl(value, locale);
   else if (PERCENT_CARDS.has(spec.name)) display = `${value}%`;
   else if (DAYS_CARDS.has(spec.name)) display = `${value}d`;
-  else display = value.toLocaleString('pt-BR');
+  else display = value.toLocaleString(locale);
 
   // change/trend from previousValue — empty-safe (guard prev===0, null, undefined).
   const prev = card?.previousValue;
@@ -114,7 +115,8 @@ function toChartInputs(spec: ChartSpec, title: string): { chart: ChartPreset; da
 }
 
 export function CrmAnalyticsDashboard() {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const { datePreset, setDatePreset, data, loading, error, retry } = useCrmAnalytics();
 
   const cardMap = useMemo(
@@ -125,9 +127,9 @@ export function CrmAnalyticsDashboard() {
   const kpiModels = useMemo(
     () =>
       KPI_SPECS.map((spec) =>
-        toKpiModel(spec, cardMap.get(spec.name), t(spec.titleKey, spec.fallback)),
+        toKpiModel(spec, cardMap.get(spec.name), t(spec.titleKey, spec.fallback), locale),
       ),
-    [cardMap, t],
+    [cardMap, t, locale],
   );
 
   const chartSpecs = useMemo<ChartSpec[]>(

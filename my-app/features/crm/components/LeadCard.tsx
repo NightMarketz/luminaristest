@@ -14,7 +14,8 @@ interface LeadCardProps {
 }
 
 export function LeadCard({ lead, onClick, dragProps, dragRef }: LeadCardProps) {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const d = lead.data || {};
   return (
     <button
@@ -34,7 +35,7 @@ export function LeadCard({ lead, onClick, dragProps, dragRef }: LeadCardProps) {
           ) : null}
           {d.latestProposalAmount != null ? (
             <p className="mt-2 text-xs font-bold text-gray-600 dark:text-gray-300">
-              {String(d.latestProposalCurrency ?? DEFAULT_CURRENCY)} {Number(d.latestProposalAmount).toLocaleString('pt-BR')}
+              {String(d.latestProposalCurrency ?? DEFAULT_CURRENCY)} {Number(d.latestProposalAmount).toLocaleString(locale)}
             </p>
           ) : null}
         </div>
