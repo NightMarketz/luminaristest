@@ -88,7 +88,7 @@ Correm em paralelo, dentro do limite de PRs abertos.
 | [[TEAMMATES]] e [[RAG-DOCUMENTOS]] | Uma fila só, um PR por vez (a TM PR-7 está em `main`): TM PR-4 → RAG-PR-C → RAG-PR-D → TM PR-5 → TM PR-6 → TM PR-9 → TM PR-8 → TM PR-10 | tem |
 | [[GOV-FILA-DOCS]] | F4 e o resto da F3 | regras ratificadas |
 | [[CENTAVOS-EXATOS]] | PR-5 e a trava de ESLint, antes do go-live | falta |
-| [[FIX-AUTH-CONTA]] | Item #19 (cookie `httpOnly` e CSRF): BRIEF nesta rodada, código na onda 1 | falta |
+| [[FIX-AUTH-CONTA]] | Item #19 (cookie `httpOnly` e CSRF): código na onda 1, item 5 | falta |
 
 A TM PR-8 e a TM PR-10 esperam o fechamento da LGPD (termos dos provedores e região do servidor). A produção dos dois nós
 espera o [[M2]].
@@ -111,12 +111,73 @@ ondas, cada uma com o seu `executa`. A nota de cada onda está em
 [`REGUA-32-2026-12`](../mercado/REGUA-32-2026-12.md) §4: 13,5 hoje, 26,5 depois da onda 3; o Odoo tem 25,5. **A onda 3 só
 passa o Odoo com a transmissão da nota ligada ([[X10a]], fora das ondas, sem `executa`)**; sem ela, empata.
 
-| Onda | Ordem dentro da onda | Situação |
+**Todos os BRIEFs das quatro ondas estão escritos (22/12/2026). Nenhum tem `executa`.** As escolhas que a sessão fez por
+delegação estão em [[D-2026-12-22-ESCOLHAS-DELEGADAS]]; o dono muda qualquer uma ao autorizar. Os nós de uma onda dividem
+arquivos (`schema.prisma`, `factory.ts`, vendas, telas contábeis): dentro da onda, um BRIEF por vez, na ordem da tabela,
+salvo onde está escrito "em paralelo" (`node scripts/paralelo.mjs plano <nós>` confirma na hora).
+
+**Onda 1. Confiança**
+
+| # | Item | O que espera |
 |---|---|---|
-| 1. Confiança | Lote de defeitos abaixo; cookie seguro ([[FIX-AUTH-CONTA]] #19); segundo fator no login; estoque com valor (carga inicial, contagem, perda) → importação por planilha; comissão pelo percentual do funcionário | Lote pronto para `executa`; os outros cinco esperam o BRIEF |
-| 2. Venda e recebível | Devolução de produto (`BE-INCR-E1-DEVOLUCAO-PRODUTO`) → `VENDA-PARCELADA` → devolução e cancelamento de pacote → pacote por sessões → `PAGAMENTO-MISTO` (com sinal) → `ESTORNO-PAGAMENTO` → [[EMAIL-CONECTORES]] → `TESOURARIA` → `REGUA-COBRANCA` → `CONTRATOS-RECORRENTES` → `GORJETA-TAXA-SERVICO` | PRE-ADR ou BRIEF em escrita |
-| 3. Diferencial | `CONC-ADQUIRENTE` → `CONCILIACAO-QUATRO-VIAS` → `CONTINGENCIA-EMISSOR` (esta depois do [[X10a]]) | PRE-ADR em escrita |
-| 4. Gestão | `FECHAMENTO-ASSISTIDO` → `PROVISOES-AGENDADAS` → `RATEIO-DIMENSOES` → `ORCAMENTO` → `RB-CONTABIL` → `ALCADA-PAGAMENTO` → `EXPORT-RELATORIOS` → `ALERTAS-ASSINATURAS` | PRE-ADR em escrita |
+| 1 | Lote de defeitos abaixo | nada |
+| 2 | Estoque com valor: carga inicial, contagem e perda ([BRIEF](../accounting/BE-INCR-ESTOQUE-COM-VALOR-brief.md)) | ratificar o `ADR-INCR-INVENTORY-AJUSTE`; só a perda espera o contador |
+| 3 | [[CADASTRO-PRODUTO]] ([BRIEF](../accounting/BE-INCR-CADASTRO-PRODUTO-brief.md)) | nada |
+| 4 | [[BE-INCR-IMPORTACAO-PLANILHA]] ([BRIEF](../accounting/BE-INCR-IMPORTACAO-PLANILHA-brief.md)) | itens 2 e 3 |
+| 5 | Cookie seguro, [[FIX-AUTH-CONTA]] #19 ([BRIEF](../accounting/BE-INCR-FIX-AUTH-CONTA-19-brief.md)); 5 a 7 correm em paralelo com 1 a 4 | nada |
+| 6 | Segundo fator no login ([BRIEF](../accounting/BE-INCR-SEGUNDO-FATOR-LOGIN-brief.md)) | item 5; o PR-7 espera o UT-5 de [[USUARIOS-DO-TENANT]] |
+| 7 | [[RECUPERAR-SENHA]] ([BRIEF](../accounting/BE-INCR-RECUPERAR-SENHA-brief.md)); a porta de e-mail (PR-0 a PR-2) pode sair antes | item 6; caixa de e-mail da Luminaris no Google, com SPF, DKIM e DMARC |
+
+**Onda 2. Venda e recebível**
+
+| # | Item | O que espera |
+|---|---|---|
+| 1 | [[E1-DEVOLUCAO]] de produto ([BRIEF](../accounting/BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md)) | lote da onda 1 |
+| 2 | [[VENDA-PARCELADA]] ([BRIEF](../accounting/BE-INCR-VENDA-PARCELADA-brief.md)) | nada |
+| 3 | Devolução e cancelamento de pacote ([BRIEF](../accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md)) | item 2 |
+| 4 | [[COMISSAO-FUNCIONARIO]] ([BRIEF](../accounting/BE-INCR-COMISSAO-FUNCIONARIO-brief.md)) | item 2; levar à folha espera [[PES-4]] |
+| 5 | [[PAGAMENTO-MISTO]], com sinal ([BRIEF](../accounting/BE-INCR-PAGAMENTO-MISTO-brief.md)) | item 2 |
+| 6 | [[VENDA-MISTA]], produto e serviço juntos ([BRIEF](../accounting/BE-INCR-VENDA-MISTA-brief.md)) | item 5 |
+| 7 | [[ESTORNO-PAGAMENTO]] ([BRIEF](../accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md)) | item 5 |
+| 8 | [[VENDA-BALCAO]] ([BRIEF](../accounting/BE-INCR-VENDA-BALCAO-brief.md)) | itens 5 e 6 |
+| 9 | [[DEVOLUCAO-POR-ITEM]] ([BRIEF](../accounting/BE-INCR-DEVOLUCAO-POR-ITEM-brief.md)) | itens 5, 6 e 8 |
+| 10 | [[EMAIL-CONECTORES]], a caixa do salão ([BRIEF](../accounting/BE-INCR-EMAIL-CONECTORES-brief.md)); em paralelo | onda 1, item 7 (a porta); aplicativo OAuth de envio |
+| 11 | [[TESOURARIA]] ([BRIEF](../accounting/BE-INCR-TESOURARIA-brief.md)); em paralelo com 6 a 9 | o PR-9 espera o UT-3 de [[USUARIOS-DO-TENANT]] |
+| 12 | [[PACOTE-SESSOES]] ([BRIEF](../accounting/BE-INCR-PACOTE-SESSOES-brief.md)) | itens 2 e 3 |
+| 13 | [[REGUA-COBRANCA]] ([BRIEF](../accounting/BE-INCR-REGUA-COBRANCA-brief.md)) e a parte de multa, juros e perda ([BRIEF](../accounting/BE-INCR-REGUA-MORA-PERDA-brief.md)) | itens 7 e 10; o passo de WhatsApp espera [[BOTADMIN-SYNC]]; o RM-PR-6 espera o contador |
+| 14 | [[CONTRATOS-RECORRENTES]] ([BRIEF](../accounting/BE-INCR-CONTRATOS-RECORRENTES-brief.md)) e o cartão recorrente ([BRIEF](../accounting/BE-INCR-CONTRATOS-CARTAO-brief.md)) | itens 12 e 13; o cartão, um teste em conta de teste do Mercado Pago |
+| 15 | [[GORJETA-TAXA-SERVICO]] ([BRIEF](../accounting/BE-INCR-GORJETA-brief.md)) | item 7; a parte de imposto espera o contador |
+
+**Onda 3. Diferencial**
+
+| # | Item | O que espera |
+|---|---|---|
+| 1 | [[CONC-ADQUIRENTE]] ([BRIEF](../accounting/BE-INCR-CONC-ADQUIRENTE-brief.md)) | onda 2, itens 5 e 11; a leitura do extrato espera arquivos reais de duas adquirentes |
+| 2 | [[REPASSE-PARCEIRO]] ([BRIEF](../accounting/BE-INCR-REPASSE-PARCEIRO-brief.md)) | onda 2, item 2 |
+| 3 | [[CONCILIACAO-QUATRO-VIAS]] ([BRIEF](../accounting/BE-INCR-CONCILIACAO-QUATRO-VIAS-brief.md)) | onda 4, item 1 |
+| 4 | [[CONTINGENCIA-EMISSOR]] ([BRIEF](../accounting/BE-INCR-CONTINGENCIA-EMISSOR-brief.md)) | [[X10a]]; três PRs podem sair antes (ver a frase do BRIEF) |
+
+**Onda 4. Gestão**
+
+| # | Item | O que espera |
+|---|---|---|
+| 1 | [[FECHAMENTO-ASSISTIDO]]: checklist e trava ([BRIEF](../accounting/BE-INCR-FECHAMENTO-ASSISTIDO-brief.md)) | nada |
+| 2 | [[FECHAMENTO-ASSISTIDO]]: conciliação de contas ([BRIEF](../accounting/BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md)) e demonstrações, notas e ECD ([BRIEF](../accounting/BE-INCR-FECHAMENTO-DEMONSTRACOES-NOTAS-ECD-brief.md)) | item 1; a ECD espera o PVA do [[H1]] |
+| 3 | [[PROVISOES-AGENDADAS]] ([BRIEF](../accounting/BE-INCR-PROVISOES-AGENDADAS-brief.md)) | item 1 |
+| 4 | [[EXPORT-RELATORIOS]] ([BRIEF](../accounting/BE-INCR-EXPORT-RELATORIOS-brief.md)); em paralelo | nada |
+| 5 | [[ORCAMENTO]] ([BRIEF](../accounting/BE-INCR-ORCAMENTO-brief.md)) | nada |
+| 6 | [[RATEIO-DIMENSOES]] ([BRIEF](../accounting/BE-INCR-RATEIO-DIMENSOES-brief.md)) e o rateio no título ([BRIEF](../accounting/BE-INCR-RATEIO-TITULO-APLICABILIDADE-brief.md)) | item 5 |
+| 7 | [[INDICADORES-CUSTOM]] ([BRIEF](../accounting/BE-INCR-INDICADORES-CUSTOM-brief.md)) | nada; o PR-8 espera os itens 4 e 9 |
+| 8 | [[RB-CONTABIL]] ([BRIEF](../accounting/BE-INCR-RB-CONTABIL-brief.md)) | itens 5 e 7 |
+| 9 | [[ALERTAS-ASSINATURAS]] ([BRIEF](../accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md)) | item 4; onda 1, item 7 (a porta); o alerta por indicador espera o item 7 |
+| 10 | [[ALCADA-PAGAMENTO]] ([BRIEF](../accounting/BE-INCR-ALCADA-PAGAMENTO-brief.md)) | onda 2, item 11; [[USUARIOS-DO-TENANT]] |
+
+**Frases de autorização.** Uma por onda, ou o nome do BRIEF sozinho (a frase exata de cada um está no fim do BRIEF):
+
+- Onda 1: *"Ratifico o ADR-INCR-INVENTORY-AJUSTE e executa a onda 1 da FILA-ORDEM, na ordem da tabela, sem merge"*.
+- Ondas 2, 3 e 4: *"Executa a onda <n> da FILA-ORDEM, na ordem da tabela, sem merge"*.
+
+O `executa` de uma onda não solta o que a coluna "O que espera" segura.
 
 **Posição em relação aos passos B (proposta do agente):** a onda 1 corre em paralelo com B2 e B3, porque conserta número
 errado que já está na `main`. As ondas 2 a 4 entram depois do B1 item 2, para não disputar `schema.prisma` com o motor da
@@ -147,12 +208,11 @@ Frase para autorizar o lote: *"executa o lote da onda 1 da FILA-ORDEM (b00c, 593
   prateleira vende sem lançar custo, e a pendência não tem como ser resolvida. A planilha vem depois, porque precisa dele
   para carregar estoque com custo.
 - **Pacote** ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]): a devolução de pacote vem depois da parcelada, porque o valor usado e não pago vira
-  título a receber. O pacote por sessões (`6cf6`) usa as duas e ainda não tem PRE-ADR.
-- **Comissão** (`8b6d`): o percentual do cadastro não é usado por nenhum código. A base do cálculo é decisão do dono.
-- **Faltas de função achadas em produto e vendas** (`8430`, cadastro de produto; `b254`, venda de balcão): proposta do
-  agente é um BRIEF para cada, no começo da onda 2. O dono confirma a posição junto com os forks dos PRE-ADRs.
+  título a receber. O pacote por sessões (`6cf6`) usa as duas.
+- **Produto e vendas** (`8430`, `b254`, `8b6d`): cadastro de produto, venda de balcão e comissão viraram BRIEF e estão nas
+  ondas 1 e 2.
 
 Fora das ondas, das propostas de 20 e 22/10
 ([`PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20`](PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md)): `IA-ANALYTICS`,
-`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. Os nomes sem link ainda não são nó: cada um
-vira nó quando o PRE-ADR dele for ratificado.
+`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. Estoque com valor e segundo fator ainda não
+são nó: cada um vira nó quando o ADR ou o `executa` dele sair.
