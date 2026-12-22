@@ -116,7 +116,7 @@ pago e usado em parte chega em breve." O texto **não** manda receber o total pr
 | A compra do pacote está viva | **3.2 como hoje; estorno do `sale.settled` do consumo; movimento `debit_reversal`: o valor volta ao saldo** |
 | Não há mais compra viva daquele pacote (cancelada ou devolvida) | 400 `SALE_RETURN_PACKAGE_ORIGIN_REVERSED` (lacuna `L-20261222-150611-f6e2`) |
 
-**⚠ Leitura da sessão, a confirmar pelo dono — pacote pago e devolvido: a liquidação não é estornada.** A nota de
+**Leitura adotada pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim") — pacote pago e devolvido: a liquidação não é estornada.** A nota de
 28/11 diz "e o `sale.settled`, se houver". A decisão de 17/12 (crédito em `1.1.2.01`) excluiu o pacote (F8). Em 22/12,
 no F-VR-9: "Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje." A sessão lê essa frase como valendo
 também para o pacote pago: estornar a liquidação diria que o dinheiro saiu do caixa, e ele não saiu. A frase de
@@ -508,7 +508,7 @@ saldo pré-pago comprado), por isso foi ao dono. Mecânica: PR-G.
 
 ## 10. Escolhas tomadas (rotina)
 
-- **E-a.** Em `Returned` de pacote pago, o `sale.settled` não é estornado: **leitura da sessão**, a confirmar (§3).
+- **E-a.** Em `Returned` de pacote pago, o `sale.settled` não é estornado: **leitura da sessão**, adotada por delegação (§3).
 - **E-b.** "Venda de pacote" = `isAllPackageSale` ou existe movimento `credit` da venda: não depende só dos itens,
   que hoje podem mudar depois da venda encerrada (lacunas `5933` e `0e91`).
 - **E-c.** O evento novo segue o molde do `sale.package.expired` (F12). Grau inferido; o implementador confirma.
