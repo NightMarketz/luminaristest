@@ -9,6 +9,8 @@
   sem recorrência; **F5 → NÃO** semear folhas de receita. **Implementação (Task pós-ADR) ainda NÃO iniciada**
   — este é o gate ADR+sinal que o master map §1 exige; o nó permanece ⚫ até a implementação fechar (ORCH-007
   promove no closeout). Abre o item **8 da fila §5.1**.
+- **Emenda de 2026-12-22:** a venda do salão **a prazo** passa a criar `Receivable` (F-VR-0 (a) do
+  `PRE-ADR-VENDA-RECEBIVEL`). Texto no fim deste arquivo. Decisão registrada; código só com BRIEF e `executa`.
 - **Autores:** par `luminaris-orchestrator` (roteamento, ORCH-001) + `luminaris-accounting-architect`
   (parecer de domínio) — mesmo formato do precedente `ADR-INCR-AP-accounts-payable.md`.
 - **Nó do master map:** §5 "Subrazões restantes (**AR formal**, estoque, imobilizado, folha, fiscal)" —
@@ -46,6 +48,9 @@ liquida `D caixa-por-método / C 1.1.2` (evidência §2). O AR-formal é para fa
 contabilizadas pelo bridge; lançar um AR-formal para uma venda do salão a contabilizaria em dobro — risco
 nomeado §6). A `Receivable` table só rastreia os recebíveis **avulsos**, exatamente como a `Payable` table
 só rastreia obrigações inseridas manualmente (não as de origem salão).
+
+> **Emendado em 2026-12-22** para a venda a prazo: ver "Emenda de 2026-12-22" no fim. Para a venda à vista, o
+> parágrafo acima continua valendo como está.
 
 ## 2. Evidência de código (CBM-001 — tudo confirmado por leitura)
 
@@ -241,3 +246,55 @@ golden ref literal — copiar o módulo, não os mappers do salão** (memória `
 encerrada. **Próximo gate = Task de implementação** (cadeia Prisma por fatia, §4 — golden ref literal =
 módulo AP), não decisão de design. O nó do master map permanece ⚫ até a implementação fechar; a promoção
 ⚫→✅ é o closeout da Task (ORCH-007), não deste ADR.
+
+---
+
+## Emenda de 2026-12-22 — a venda a prazo do salão cria `Receivable` (F-VR-0)
+
+- **Decisão:** dono, chat, 2026-12-22, questionário: *"Aceitar as recomendações, com reconferência (Recomendado)"*.
+  Vale como ratificação do F-VR-0 (a) do [PRE-ADR-VENDA-RECEBIVEL](PRE-ADR-VENDA-RECEBIVEL.md) §2. Registro em
+  `docs/plano/decisoes/D-2026-12-22-VENDA-RECEBIVEL-FORKS.md`.
+- **Alcance:** só decisão. Nenhum código autorizado: falta o BRIEF do nó `VENDA-PARCELADA` e o `executa` do dono.
+- **Classe:** DECISÃO ARQUITETURAL (reabre a "Fronteira com os recebíveis do salão" deste ADR).
+
+### O que muda
+
+A proibição antiga dizia: o AR formal é só para fatura inserida à mão, **nunca** para venda do salão. Passa a valer:
+
+1. Venda do salão finalizada com condição **a prazo** cria um `Receivable` por parcela, com origem na venda
+   (`originType = 'SALE'`, `originRef = saleId`).
+2. Nessa venda, o `sale.finalized` debita a conta de controle do AR (hoje `1.1.2.03 Clientes a Receber`; neste ADR ela
+   aparece com o código antigo `1.1.5`) no lugar de `1.1.2.01`.
+3. O `Receivable` de origem venda **não lança reconhecimento**. O `ReceivableService` não emite `ar.receivable` para
+   ele. Quem reconhece a receita é o `sale.finalized`, uma vez só.
+4. Cada recebimento de parcela usa o recibo que já existe (`ar.receipt`: `D conta do meio / C conta de controle`).
+
+### Por que a receita não conta duas vezes
+
+O risco que este ADR nomeou era dois lançamentos de receita para o mesmo fato: o da ponte do salão e o do AR formal.
+Com a emenda existe um só: o `sale.finalized`. O título de origem venda nasce sem o lançamento de reconhecimento da D2.
+A conta de controle continua com um subrazão só, então `Σ Receivable em aberto = saldo da conta de controle` segue
+valendo (F7).
+
+### O que continua valendo
+
+- Venda **à vista** segue como antes: `1.1.2.01`, sem `Receivable`.
+- Venda antiga não migra: fica em `1.1.2.01`.
+- Fatura avulsa e título do CRM seguem com o fato gerador duplo da D2 (reconhecimento próprio mais recebimento).
+- F7 (conta de controle dedicada, exclusiva do subrazão), D3 (idempotência por identidade de evento), D4 (gate na
+  transação) e D5 (centavos inteiros) não mudam.
+- Cartão parcelado continua fora do AR: quem deve é a adquirente (F-VR-4 (a)).
+
+### O que o BRIEF de `VENDA-PARCELADA` tem de resolver (reconferência de 22/12, `main` em `32984b0c4`)
+
+- `Receivable` não tem `originRef` nem parcela, e `revenueAccountId` é obrigatório (`server/prisma/schema.prisma:1370,
+  1382`), mesmo quando a venda rateia entre `3.1` e `3.3`. Grau: verificado.
+- `SaleReturnedMapper.ts:24` credita `1.1.2.01` fixo. Devolver uma venda a prazo creditaria a conta errada. Grau:
+  verificado.
+- `sale.settled` (ponte, reconcile e `RegisterPaymentService`) não pode rodar em venda a prazo, e o recebimento do
+  caixa de 2026 nasce dele. Grau: verificado.
+- `TieOutDiagnosticService` amarra `1.1.2.01` como recebível do PDV; a venda a prazo entra no amarre do AR. Grau:
+  verificado em 22/10, não relido em 22/12.
+- Teste que prova a regra: uma venda a prazo finalizada gera exatamente um lançamento de receita, e o amarre do AR
+  fecha depois de cada recebimento de parcela.
+
