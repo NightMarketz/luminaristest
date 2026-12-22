@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "financeiro"
 titulo: "Produto e serviço na mesma venda: uma venda, um pagamento e um comprovante, com a nota de serviço e a nota de produto separadas"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito, 3 PRs (branch `dev/brief-venda-mista`, sem PR: espera os BRIEFs do PAGAMENTO-MISTO e da VENDA-BALCAO entrarem). Varredura: 49 leitores e escritores, 38 já tratam, 9 mudam, 2 recusam. Fork F-VM-1 pendente (saldo de pacote em venda com produto), não trava. Emenda ao ADR-RC feita no mesmo PR. Sem executa, sem código"
+estado_detalhe: "22/12: BRIEF escrito, 3 PRs (branch `dev/brief-venda-mista`, sem PR: espera os BRIEFs do PAGAMENTO-MISTO e da VENDA-BALCAO entrarem). Varredura: 49 leitores e escritores, 38 já tratam, 9 mudam, 2 recusam. F-VM-1 ratificado: saldo de pacote só paga serviço. Emenda ao ADR-RC feita no mesmo PR. Sem executa, sem código"
 depende_de: []
 autorizacao: "dono, chat, 2026-12-22, 13º questionário, sobre a lacuna L-20261222-182412-9948: \"Sim, nesta rodada (Recomendado)\" (\"uma venda, um pagamento e um comprovante, com nota de serviço e nota de produto saindo separadas. O pacote continua em venda própria.\"). Cobre esta nota e o BRIEF; não cobre código"
 perfil_previsto: "opus-medio"
@@ -17,7 +17,7 @@ prs: []
 ---
 # VENDA-MISTA — produto e serviço na mesma venda
 
-**Estado:** `planned` — 22/12: BRIEF escrito, 3 PRs. Um fork pendente que não trava (F-VM-1). Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito, 3 PRs. Sem fork pendente. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026, 13º questionário: "Sim, nesta rodada (Recomendado)". Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** nada. Entra antes da [[VENDA-BALCAO]] e não precisa do [[PAGAMENTO-MISTO]]  
 **PRs:** —  
@@ -35,7 +35,7 @@ O nó libera a mistura depois de provar isso. A varredura do BRIEF achou 49 leit
 38 já tratam, 9 mudam e 2 recusam. O PR-1 fecha os leitores e roda um teste de ponta a ponta com a recusa ainda de pé;
 o PR-2 tira a recusa; o PR-3 muda o modal de venda e mostra, no painel, as duas notas com o valor de cada uma.
 
-Ficam recusados de propósito: pacote junto de outro item (fala do dono), saldo de pacote pagando venda mista (F-VM-1)
+Ficam recusados de propósito: pacote junto de outro item (fala do dono), saldo de pacote pagando venda com produto (F-VM-1, dono: "Só serviço")
 e venda mista em conta cuja tabela de itens nasceu só de serviço (lacuna `L-20261222-184945-8e3a`).
 
 ## Docs
@@ -48,8 +48,8 @@ e venda mista em conta cuja tabela de itens nasceu só de serviço (lacuna `L-20
 ## Pendências (dono)
 
 - O `executa` (frase no §15 do BRIEF).
-- **F-VM-1:** saldo de pacote pode pagar venda que tem produto? Recomendado: recusar agora e, quando o pagamento misto
-  aceitar saldo com outro meio, deixar o saldo pagar só os serviços. Não trava o checklist.
+- F-VM-1 respondido em 22/12/2026: "Só serviço". Pagar o serviço com saldo e o produto com outro meio, na mesma venda,
+  espera o [[PAGAMENTO-MISTO]] (lacuna `L-20261222-164537-9ec4`).
 
 ## Pendências (contador)
 

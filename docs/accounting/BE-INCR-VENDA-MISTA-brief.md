@@ -3,7 +3,7 @@
 > **Verdade:** a recusa mora num ponto só, e 38 dos 49 leitores e escritores de item e de total já tratam a venda com
 > duas naturezas (receita, custo, subrazão do Simples, comissão, estoque, agenda e as duas notas). Sobram 9 que mudam e
 > 2 que recusam. O BRIEF fecha esses 11 em 3 PRs, e a recusa só cai no PR-2, depois que o PR-1 prova os leitores.
-> **Risco:** falta o `executa`. Três pontos ficam recusados de propósito: saldo de pacote pagando venda mista, pacote
+> **Risco:** falta o `executa`. Três pontos ficam recusados de propósito: saldo de pacote pagando venda com produto, pacote
 > junto de outro item, e conta com a tabela de itens só de serviço. Nenhum teste foi rodado: são leituras de código e
 > contas no papel. O trecho de retenção da DPS não foi lido (§10).
 
@@ -16,7 +16,8 @@ Graus: **V** = li o arquivo nesta sessão (`2371dd9cf`) · **I** = inferido · *
   com o corte e a nota de produto só com o xampu, e as duas somadas fecham com o total da venda.
 - **O que não muda:** os lançamentos, as contas, o cálculo do Simples, a comissão e o estoque. Eles já separam serviço
   de produto por item. O pacote continua em venda própria.
-- **O que fica recusado, com aviso na tela:** pagar venda mista com saldo de pacote (F-VM-1, §8); pacote junto de
+- **O que fica recusado, com aviso na tela:** pagar com saldo de pacote qualquer venda que tenha produto, inclusive a só de
+  produto, que hoje aceita (F-VM-1, dono: "Só serviço"); pacote junto de
   outro item; venda mista em conta que nasceu só com serviços (lacuna `L-20261222-184945-8e3a`).
 - **O que vai ao contador, sem travar:** o desconto no total dividido entre as duas notas (P-VM-1); o recebimento
   parcial no regime de caixa (P-VM-2); os meios de pagamento na nota de produto quando houver mais de um (P-VM-3).
@@ -158,11 +159,12 @@ por linha (L5, N2). O comprovante de venda ainda não existe (é do balcão, VB-
 ### 2.3 Pagamento
 
 - Um pagamento, pelo total, como hoje. Vários meios, troco e crédito do cliente são do [[PAGAMENTO-MISTO]].
-- **Saldo de pacote não paga venda com as duas naturezas** (VM-1.1): 400 `PACKAGE_BALANCE_MIXED_SALE`, antes de
-  gravar. Motivos lidos: o débito do saldo é pelo total (E11), a NFC-e recusa esse meio (N5), e o saldo é um
+- **Saldo de pacote só paga serviço** (F-VM-1, dono; VM-1.1): se algum item não for serviço, 400
+  `PACKAGE_BALANCE_SERVICE_ONLY`, antes de gravar. Vale para a venda mista, para a só de produto e para a de pacote. Motivos lidos: o débito do saldo é pelo total (E11), a NFC-e recusa esse meio (N5), e o saldo é um
   adiantamento de serviço (`2.1.1.01`). A conferência é estável: só venda `Finalized` é paga
   (`RegisterPaymentService.ts:63`) e item de venda finalizada não muda (`saleItems.ts:173-180`).
-- Venda **só de produto** paga com saldo de pacote continua como hoje. É o fork F-VM-1 e a lacuna do §12.
+- **Muda o que hoje é aceito:** a venda só de produto deixa de aceitar o saldo. Venda já paga assim não é tocada, e
+  repetir o pedido dela continua devolvendo sucesso (`RegisterPaymentService.ts:78-93`).
 
 ### 2.4 Notas e cobertura
 
@@ -253,7 +255,7 @@ export const SaleFiscalCoverageResponseSchema = z.object({
   fecho: z.object({ esperadoCents: z.string(), totalVendaCents: z.string(), confere: z.boolean() }).strict(),
 }).strict();
 // GET /api/nfe/dfe/sale-coverage?unitId=&saleId=   → 200 · 400 VALIDATION_ERROR · 403 · 404
-// POST /api/sales/pay com Package Balance em venda mista → 400 PACKAGE_BALANCE_MIXED_SALE
+// POST /api/sales/pay com Package Balance em venda com item que não é serviço → 400 PACKAGE_BALANCE_SERVICE_ONLY
 ```
 
 Os nomes dos status de `FiscalDocument` que caem em cada `situacao` saem dos grupos que o serviço de emissão já usa
@@ -279,8 +281,8 @@ cobertura lê o razão dela.
 
 **PR-1 — leitores e prova (a recusa continua)**
 - **VM-1.1** `RegisterPaymentService`: com `Package Balance`, lê os itens pela porta `ACC/public/saleItems` e recusa
-  venda com produto **e** serviço: 400 `PACKAGE_BALANCE_MIXED_SALE`, antes de qualquer escrita. O caminho da venda já
-  paga não muda.
+  a venda em que algum item não é `Service`: 400 `PACKAGE_BALANCE_SERVICE_ONLY`, antes de qualquer escrita. O caminho
+  da venda já paga não muda.
 - **VM-1.2** `saleComposition` em `lib/saleLine.ts` e a guarda da finalização no `SalesPlugin`, nos dois pontos do
   §2.2. A função já traz a regra final (produto com serviço é composição válida). Neste PR a recusa continua de pé
   porque a **inclusão** ainda usa a função antiga (E1); só a finalização usa a nova.
@@ -307,7 +309,7 @@ cobertura lê o razão dela.
 - **VM-3.1** Modal Nova Venda e `useSalesCreateForm`: tipo por item; trocar entre serviço e produto não apaga; pacote
   é modo à parte, com confirmação; validação por item.
 - **VM-3.2** `SaleItemsManager`: seletor, estoque disponível, profissional e "agendar agora" decididos por linha.
-- **VM-3.3** Modal de pagamento: "Saldo de pacote" desligado na venda mista, com o motivo; o 400 do servidor aparece
+- **VM-3.3** Modal de pagamento: "Saldo de pacote" desligado quando a venda tem item que não é serviço, com o motivo; o 400 do servidor aparece
   como texto, sem deslogar.
 - **VM-3.4** Painel da venda: bloco "Notas desta venda" com a cobertura. Estados: carregando, vazio (venda sem
   lançamento ainda), erro com "tentar de novo", sem permissão. O botão "Emitir NFS-e" fica na linha do serviço. A
@@ -354,9 +356,9 @@ O VM-1.4 **passa** hoje nos leitores "já trata": esse é o papel dele, provar a
    *Verificação:* `*.integration.test.ts`
 
 **Pagamento**
-9. **Dado** uma venda mista finalizada e um cliente com saldo de pacote suficiente, **quando** o operador paga com
-   `Package Balance`, **então** responde 400 `PACKAGE_BALANCE_MIXED_SALE`, a venda continua sem pagamento e o saldo
-   não muda — *Verificação:* `*.integration.test.ts`
+9. **Dado** um cliente com saldo de pacote suficiente e três vendas finalizadas (só serviço, só produto e mista),
+   **quando** o operador paga cada uma com `Package Balance`, **então** a de serviço fica paga e as outras duas
+   respondem 400 `PACKAGE_BALANCE_SERVICE_ONLY`, continuam sem pagamento e o saldo não muda — *Verificação:* `*.integration.test.ts`
 10. **Dado** a venda do critério 2, **quando** é paga em Pix, **então** o razão tem D `1.1.1.01` 90,00 / C `1.1.2.01`
     90,00; **e** paga no cartão, o débito é `1.1.2.02` — *Verificação:* `*.integration.test.ts`
 11. **Dado** a venda do critério 2 paga em Pix numa conta no regime de caixa, **quando** a apuração do mês é montada,
@@ -389,7 +391,7 @@ O VM-1.4 **passa** hoje nos leitores "já trata": esse é o papel dele, provar a
     um serviço, **então** os dois itens ficam na lista, cada um com seu seletor, e o total soma os dois — *Verificação:* `*.test.tsx`
 21. **Dado** itens na lista, **quando** o operador escolhe "Pacote", **então** a tela pede confirmação antes de limpar;
     **e** numa conta com tabela só de serviço não há botão de produto — *Verificação:* `*.test.tsx`
-22. **Dado** uma venda mista finalizada, **quando** o modal de pagamento abre, **então** "Saldo de pacote" está
+22. **Dado** uma venda mista ou só de produto finalizada, **quando** o modal de pagamento abre, **então** "Saldo de pacote" está
     desligado com o motivo escrito; **e** um 400 do servidor aparece como texto e a sessão continua —
     *Verificação:* `*.test.tsx`
 23. **Dado** o painel de uma venda mista, **quando** a cobertura responde, **então** a tela mostra as duas partes com
@@ -405,7 +407,8 @@ O VM-1.4 **passa** hoje nos leitores "já trata": esse é o papel dele, provar a
 ## Fora de escopo
 
 - Pacote junto de produto ou serviço: continua recusado (fala do dono).
-- Saldo de pacote pagando venda mista, e saldo de pacote junto de outro meio: F-VM-1 e [[PAGAMENTO-MISTO]].
+- Saldo de pacote pagando só os serviços da venda, com outro meio nos produtos: fica para quando o
+  [[PAGAMENTO-MISTO]] aceitar o saldo junto de outro meio (lacuna `L-20261222-164537-9ec4`).
 - Devolver ou trocar só um item da venda mista: BRIEF próprio da devolução por item (lacuna `L-20261222-123806-6f79`).
 - Vários meios, troco, parcela e sinal: [[PAGAMENTO-MISTO]] e [[VENDA-PARCELADA]].
 - Botão de emitir NFC-e a partir da venda: `FE-INCR-NFCE`.
@@ -434,7 +437,7 @@ leitura; o PR-2 sozinho libera pela API uma venda que todos os leitores já trat
 | Dependências | nenhuma | PR-1 | PR-2 (a tela só mistura depois que o servidor aceita) |
 | Tamanho | cerca de 13 arquivos, 700 linhas | cerca de 6 arquivos, 300 linhas | cerca de 13 arquivos, 650 linhas |
 | Aprovação | revisor (dinheiro e nota) | revisor (dinheiro e nota) | CI verde; revisor se `classe-risco` pedir |
-| Depois de pronto | nada visível; a leitura de cobertura responde; venda mista com saldo de pacote passa a ser recusada (hoje ela nem existe pela tela) | a API aceita produto e serviço juntos; a tela ainda não mistura | o operador mistura no modal e vê as duas notas no painel |
+| Depois de pronto | nada visível; a leitura de cobertura responde; venda com produto deixa de aceitar saldo de pacote (**muda para quem usa hoje**: avisar na nota da versão) | a API aceita produto e serviço juntos; a tela ainda não mistura | o operador mistura no modal e vê as duas notas no painel |
 | Se der errado | `git revert`; nada gravado em formato novo | `git revert`; vendas mistas já gravadas continuam válidas e lidas (o PR-1 fica) | `git revert`; a API continua aceitando |
 
 ## 8. Forks
@@ -451,8 +454,8 @@ leitura; o PR-2 sozinho libera pela API uma venda que todos os leitores já trat
 **Dúvida:** (1) desconto no total de venda com linhas de naturezas diferentes; (2) saldo pré-pago pagando venda com
 item que ele não deveria pagar; (3) pacote pré-pago junto de outros itens.
 **Fonte:** (1) e (3) não foram à consulta: já há decisão nossa (ADR-INCR-REVENUE-SPLIT, D5; fala do dono). (2) Odoo.
-**Regra adotada (D-2026-12-03-ODOO):** nenhuma. Na parte (2) o comportamento implementado nosso vence (skill, §1): hoje
-o saldo paga o total de qualquer venda. A mudança é fork (F-VM-1).
+**Regra adotada (D-2026-12-03-ODOO):** nenhuma. Na parte (2) o comportamento implementado nosso vencia (skill, §1): hoje
+o saldo paga o total de qualquer venda. A mudança foi ao dono (F-VM-1).
 **Sem resposta:** nenhuma.
 **Contexto (não é regra):** no Odoo, a carteira pré-paga (`ewallet`) nasce com o desconto aplicável ao **pedido
 inteiro** e é tratada como pagamento, aplicada por último e limitada ao total do pedido.
@@ -468,11 +471,11 @@ linhas 411-436), `addons/loyalty/models/loyalty_reward.py` (81-100, 162-177), `a
 **No Luminaris:** tradução usada: saldo de pacote ≈ carteira pré-paga. Ela é imperfeita: o nosso saldo é adiantamento
 de **serviço** (`2.1.1.01`), com nota no consumo. O efeito fiscal não é dúvida de produto e não vem do Odoo.
 
-### 8.3 Pendente
+### 8.3 Respondido pelo dono depois do BRIEF
 
 | Fork | Opções e custo | Recomendada | Status |
 |---|---|---|---|
-| **F-VM-1** — saldo de pacote em venda que tem produto | **(a)** recusar sempre que a venda tiver produto: muda o que hoje é aceito na venda só de produto; quem usava perde o meio. **(b)** deixar pagar tudo, como o Odoo de fábrica: a NFC-e dessa venda é recusada até o contador dizer o `tPag` (N5), e um adiantamento de serviço quita mercadoria. **(c)** o saldo paga só os serviços e outro meio paga os produtos: depende de o `PAGAMENTO-MISTO` aceitar saldo com outro meio, que ele hoje deixa fora (linha 533 de lá) | **(a)** agora e **(c)** quando o pagamento misto aceitar | **RATIFICAÇÃO PENDENTE**. Não trava: o VM-1.1 recusa só a venda **mista**, que é subconjunto de (a) e de (c) e segue a regra desta rodada ("o leitor que não dá para corrigir mantém a recusa") |
+| **F-VM-1** — saldo de pacote em venda que tem produto | **(a)** recusar sempre que a venda tiver produto: muda o que hoje é aceito na venda só de produto; quem usava perde o meio. **(b)** deixar pagar tudo, como o Odoo de fábrica: a NFC-e dessa venda é recusada até o contador dizer o `tPag` (N5), e um adiantamento de serviço quita mercadoria. **(c)** o saldo paga só os serviços e outro meio paga os produtos: depende de o `PAGAMENTO-MISTO` aceitar saldo com outro meio, que ele hoje deixa fora (linha 533 de lá) | **(a)** agora e **(c)** quando o pagamento misto aceitar | **RATIFICADO** pelo dono, chat, 22/12/2026: "Só serviço". Vale (a) já no PR-1; (c) espera o `PAGAMENTO-MISTO` |
 
 ## 9. Pendente de validação externa
 
@@ -501,7 +504,7 @@ de **serviço** (`2.1.1.01`), com nota no consumo. O efeito fiscal não é dúvi
 2. A checagem que vale na finalização roda no `afterUpdate`, dentro da transação, e não só no `beforeUpdate`.
 3. Venda mista exige quantidade gravada em toda linha, em vez de mudar o peso de quantidade ausente nas pontes
    (isso mexeria no Simples de contas só de serviço; foi à caixa).
-4. A recusa do saldo de pacote vale **só** para a venda mista. A venda só de produto não muda sem o dono (F-VM-1).
+4. "Só serviço" (F-VM-1) é lido ao pé da letra: a venda de pacote também não se paga com saldo de outro pacote.
 5. A cobertura é leitura nova e pequena, fora do `FiscalDocumentEmissionService`, e lê o valor esperado do razão.
 6. A tela muda o modal de hoje, sem esperar a tela de balcão. Pacote continua um modo à parte.
 7. Três PRs em vez de dois: liberar o servidor e mudar a tela juntos passaria de 15 arquivos.
@@ -517,7 +520,7 @@ de **serviço** (`2.1.1.01`), com nota no consumo. O efeito fiscal não é dúvi
 | `L-20261222-184946-eefc` | Incluir item e finalizar ao mesmo tempo: o item pode entrar em venda finalizada (inferido) |
 
 A lacuna de origem, `L-20261222-182412-9948`, foi marcada como coberta por este nó.
-A venda só de produto paga com saldo de pacote não foi à caixa como lacuna: é o fork F-VM-1.
+O saldo pagar só a parte de serviço está na `L-20261222-164537-9ec4`.
 
 ## 13. Dependências de merge
 
