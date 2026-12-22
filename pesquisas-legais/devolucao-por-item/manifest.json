@@ -1,0 +1,240 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 8.078 de 11/09/1990",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "url_final": "https://github.com/ctresb/leis/blob/b7ec7b79cc380cc70b633c8b6c303c25c5b1825c/federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "b7ec7b79cc380cc70b633c8b6c303c25c5b1825c",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:04:31-03:00",
+      "sha256": "fc47a9f4f9647c0bc86ab9399165653c70c0042d5b749b0558c6691a002b7d69",
+      "arquivo": "docs/D01_lei-8078-1990-09-11.md",
+      "texto": "docs/D01_lei-8078-1990-09-11.txt",
+      "bytes": 87892,
+      "sha256_texto": "c6273761bb288a786c0dad69c73ea365fbd354e4bb5811996b801ca65f06309c",
+      "captura": {
+        "anterior": {
+          "slug": "venda-balcao",
+          "id": "D01",
+          "baixado_em": "2026-12-22T15:22:11-03:00",
+          "sha256_texto": "c6273761bb288a786c0dad69c73ea365fbd354e4bb5811996b801ca65f06309c"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Resolução CGSN nº 140, de 22 de maio de 2018",
+      "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=92278",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/92278/visao/multivigente",
+      "id_normativo": "rfb:92278",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T16:04:34-03:00",
+      "sha256": "0a57049e28e2d094a9978c6bc903d209d91f4d3fbf5f186a78dd4144731d59d2",
+      "arquivo": "docs/D02_rfb-92278-multivigente.json",
+      "texto": "docs/D02_rfb-92278-multivigente.txt",
+      "bytes": 1834367,
+      "sha256_texto": "9d6db52153b9356f17283e59d4b214c78b8e0d685bd6a784da5af0f445c1ebbc",
+      "anexos": [
+        {
+          "nome": "Anexo I .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430"
+        },
+        {
+          "nome": "Anexo II .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48431"
+        },
+        {
+          "nome": "Anexo III .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48432"
+        },
+        {
+          "nome": "Anexo IV .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48433"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48446"
+        },
+        {
+          "nome": "Anexo VI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48458"
+        },
+        {
+          "nome": "Anexo VI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50966"
+        },
+        {
+          "nome": "Anexo VII .pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48436"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/50967"
+        },
+        {
+          "nome": "Anexo VII.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54769"
+        },
+        {
+          "nome": "Anexo VII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58338"
+        },
+        {
+          "nome": "Anexo VIII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48459"
+        },
+        {
+          "nome": "Anexo IX.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48460"
+        },
+        {
+          "nome": "Anexo X .pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48439"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48461"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/52778"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54307"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54308"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/54995"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/59531"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/64455"
+        },
+        {
+          "nome": "Anexo XI.pdf (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/77593"
+        },
+        {
+          "nome": "Anexo XI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/81177"
+        },
+        {
+          "nome": "Anexo XII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/58339"
+        }
+      ],
+      "captura": {
+        "anterior": {
+          "slug": "venda-mista",
+          "id": "D05",
+          "baixado_em": "2026-12-22T15:46:40-03:00",
+          "sha256_texto": "9d6db52153b9356f17283e59d4b214c78b8e0d685bd6a784da5af0f445c1ebbc"
+        },
+        "tipo": "IGUAL"
+      },
+      "alertas": [
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 190, de 4 de agosto de 2026, a partir de 01/01/2027 (rfb:152832)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 195, de 21 de outubro de 2026, a partir de 01/01/2027 (rfb:154194)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 196, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154694)",
+        "alteração com vigência futura: Alterado(a) pelo(a) Resolução CGSN nº 198, de 16 de novembro de 2026, a partir de 01/01/2027 (rfb:154765)",
+        "24 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    },
+    {
+      "id": "D03",
+      "titulo": "RICMS - Artigo 452 a 454 A\r\n\t\t\t\t\t\t\r\nCapítulo VI - DA DEVOLUÇÃO E DO RETORNO DE MERCADORIA",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/art452.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/art452.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T16:04:35-03:00",
+      "sha256": "1da8470b4a653a186fe0927be5524432e8ee5f8869cff5ce17034baccfa0fc54",
+      "arquivo": "docs/D03_art452-aspx.html",
+      "texto": "docs/D03_art452-aspx.txt",
+      "bytes": 166530,
+      "sha256_texto": "01dfc67872b36a7c939f925881310316b13b976943e10accf5b7ead5ab24230a",
+      "captura": {
+        "anterior": {
+          "slug": "venda-balcao",
+          "id": "D04",
+          "baixado_em": "2026-12-22T15:22:45-03:00",
+          "sha256_texto": "01dfc67872b36a7c939f925881310316b13b976943e10accf5b7ead5ab24230a"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "AJUSTE SINIEF 19/16 — Conselho Nacional de Política Fazendária CONFAZ",
+      "url": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16",
+      "url_final": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T16:04:35-03:00",
+      "sha256": "2ddb683dad29524d21ab3be1ee1d212cba8e01d7e807e85f88380d0f79125466",
+      "arquivo": "docs/D04_AJ_019_16.html",
+      "texto": "docs/D04_AJ_019_16.txt",
+      "bytes": 127549,
+      "sha256_texto": "ff05bba807f19076d70e4e1e0a099af34b6770fdee4744ad71d780207d84123d",
+      "captura": {
+        "anterior": {
+          "slug": "nfce-balcao-impressao-2026-12",
+          "id": "D01",
+          "baixado_em": "2026-12-01T10:37:01-03:00",
+          "sha256_texto": "b1de78402389e91f73e7ca5348ae29a092a000c4e6c2fc570312ad6197e76065"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "nfce-balcao-impressao-2026-12",
+            "id": "D01"
+          }
+        ],
+        "diferencas": [
+          "-Alterado pelos Ajustes SINIEF 6/17, 11/17, 16/17, 7/18, 13/18, 15/18, 5/19, 6/19, 13/19, 19/19, 26/19, 01/20, 02/20, 22/20, 26/20, 36/20, 48/20, 04/21, 20/21, 34/21, 44/21, 21/22, 34/22, 54/22, 10/23, 20/23, 06/24, 19/24, 32/24, 11/25, 9/2",
+          "+Alterado pelos Ajustes SINIEF 6/17, 11/17, 16/17, 7/18, 13/18, 15/18, 5/19, 6/19, 13/19, 19/19, 26/19, 01/20, 02/20, 22/20, 26/20, 36/20, 48/20, 04/21, 20/21, 34/21, 44/21, 21/22, 34/22, 54/22, 10/23, 20/23, 06/24, 19/24, 32/24, 11/25, 9/2",
+          "+Revogado o inciso III da cláusula décima primeira pelo Ajuste SINIEF 43/26, efeitos a partir de 05.04.27."
+        ]
+      },
+      "alertas": [
+        "TEXTO MUDOU desde 2026-12-01. Dossiês que citaram a versão anterior: nfce-balcao-impressao-2026-12 D01. Conferir se a conclusão deles ainda vale"
+      ]
+    },
+    {
+      "id": "D05",
+      "titulo": "Portaria SRE 41 de 2023",
+      "url": "https://legislacao.fazenda.sp.gov.br/Paginas/Portaria-SRE-41-de-2023.aspx",
+      "url_final": "https://legislacao.fazenda.sp.gov.br/Paginas/Portaria-SRE-41-de-2023.aspx",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T16:04:54-03:00",
+      "sha256": "13717d4fbd1b00386e138dde87f2885907b5b5e20ad46c6460391f37eb6a9d21",
+      "arquivo": "docs/D05_Portaria-SRE-41-de-2023-aspx.html",
+      "texto": "docs/D05_Portaria-SRE-41-de-2023-aspx.txt",
+      "bytes": 254676,
+      "sha256_texto": "1acd86f87728433580104c50bdc1fa3b2775cd205c702c99612ca625ca2784bd",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "devolucao-por-item",
+  "pergunta": "Devolucao de parte de uma venda (produto de venda mista): documento fiscal da entrada, deducao da receita no Simples, direito de arrependimento sobre parte e abatimento de parcelas",
+  "criado": "2026-12-22T16:04:08-03:00"
+}
