@@ -1,11 +1,13 @@
 # PRE-ADR-RECEITA-RECORRENTE — Contratos recorrentes e gorjeta
 
 - **Data:** 2026-12-22
-- **Status:** **Proposed.** O dono respondeu seis forks em 22/12/2026 (8º questionário, §6). Seguem `PENDENTE`:
-  `F-RR-1` e `F-RR-5` (em pergunta) e os dois novos, `F-RR-9` e `F-RR-10`. Nenhum fork se ratifica aqui.
-  **Não é `executa`:** nenhum código, nó ou BRIEF está autorizado por este documento.
-- **Nós propostos (ainda sem nota):** `CONTRATOS-RECORRENTES` e `GORJETA-TAXA-SERVICO`. A nota de cada um só nasce
-  depois da resposta do dono (`docs/plano/README.md`, §Fold).
+- **Status:** **Accepted 2026-12-22.** O dono respondeu os oito forks no chat, em 22/12/2026, no 8º e no 9º
+  questionários (falas literais na §6 e na cédula
+  [`D-2026-12-22-RECEITA-RECORRENTE-FORKS`](../plano/decisoes/D-2026-12-22-RECEITA-RECORRENTE-FORKS.md)). O `F-RR-9` e
+  o `F-RR-10` deixaram de ser forks: são escolhas da sessão (§7). **Não é `executa`:** nenhum código está autorizado.
+- **Nós:** [`CONTRATOS-RECORRENTES`](../plano/nos/CONTRATOS-RECORRENTES.md),
+  [`GORJETA-TAXA-SERVICO`](../plano/nos/GORJETA-TAXA-SERVICO.md) e
+  [`PACOTE-SESSOES`](../plano/nos/PACOTE-SESSOES.md), abertos com este aceite, em `planned`, sem BRIEF.
 - **Autorização:** dono, chat, 22/12/2026, questionário: *"Plano agora, código depois (Recomendado)"*. A nota
   `docs/plano/decisoes/D-2026-12-22-LIDER-DE-MERCADO.md:38` autoriza "PRE-ADR novo" para o tema "Receita recorrente",
   com estes dois nós, e a linha 47 registra a **Q6 (a)**: a fronteira de `CONTRATOS-RECORRENTES` se decide no PRE-ADR,
@@ -26,10 +28,13 @@ por sessões, que ainda não foi planejado.
 
 **O que o dono decidiu em 22/12 (§6).**
 
+- **Cada mês do plano vira uma venda normal** (`F-RR-1` a), para reusar nota e imposto.
 - **Plano "completamente custom"** (`F-RR-3`). *Leitura da sessão, a confirmar:* o salão monta o plano com peças, sem
   tipos fechados (§3.1).
 - **Cartão recorrente já na primeira entrega** (`F-RR-6`), com venda, título e cobrança sozinhos e a nota esperando uma
   pessoa (`F-RR-2`).
+- **Cancelar no meio do mês pago vale até o fim do mês**, sem multa e sem devolução automática (`F-RR-4` a).
+- **Preço de contrato em curso só sobe no aniversário de 12 meses**, com aviso e valor digitado (`F-RR-5` a).
 - **Gorjeta só a que o cliente dá**, repassada inteira, fora da cota-parte (`F-RR-7`, `F-RR-8`).
 
 **Contratos.** O plano e as suas peças ficam em DynamicTable: é o salão que desenha. O contrato, o ciclo, o saldo de
@@ -38,7 +43,8 @@ serviço ilimitado, crédito em reais, desconto e mensalidade sem contagem. A re
 
 **Cartão.** Só há um caminho na documentação do Mercado Pago: a **assinatura do provedor** (`/preapproval`). O cartão
 guardado exige o código de segurança digitado pelo cliente a cada cobrança, então não serve para cobrar sozinho (§3.9).
-No cartão, **quem manda no calendário é o provedor**; o contrato espelha.
+No cartão, **quem manda no calendário é o provedor**; o contrato espelha. O cliente informa o cartão na página do
+Mercado Pago, por link ou QR, e pode seguir sem conta. O pagamento aprovado não baixa o título sozinho.
 
 **Gorjeta.** Digitada no pagamento, fora do total da venda, em conta de passivo (`2.1.1.03 Gorjetas a Repassar`,
 código provisório). Empregado recebe pela folha; parceiro, por título a pagar.
@@ -55,8 +61,9 @@ código provisório). Empregado recebe pela folha; parceiro, por título a pagar
 
 ## 0. Divergências registradas (passo 1 da `sessao-planejamento`)
 
-1. **Não há nota de nó.** Os dois nós só existem em `docs/plano/PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md:235, 319`
-   e em `docs/plano/FILA-ORDEM.md:117`. Não criei nota nem BRIEF: a regra do vault manda esperar a ratificação.
+1. **Não havia nota de nó.** Os dois nós só existiam em
+   `docs/plano/PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md:235, 319` e em `docs/plano/FILA-ORDEM.md:117`. As notas
+   nasceram em 22/12/2026, com o aceite. Não há BRIEF.
 2. **"Taxa de serviço" está no nome do nó, mas não tem cliente hoje.** Taxa cobrada pela casa é prática de bar e
    restaurante, e os kits são só salão e clínica de estética (M14). O dono respondeu `F-RR-7` (a): só a gorjeta espontânea. A taxa da casa fica na caixa (`L-20261222-153217-9ba6`).
 3. **A proposta de outubro citava a LC 214, art. 10, § 4º.** O texto de hoje tem o § 3º reescrito pela LC 227/2026,
@@ -239,7 +246,7 @@ model CustomerContract {
   customerRef      String   // id da linha do cliente no motor; guarda contra órfão (ADR-PERSISTENCE-BOUNDARY §4)
   planRef          String   // id da linha do plano no motor
   planSnapshot     Json     // retrato do plano e das peças na contratação, com dinheiro em centavos
-  status           String   // ACTIVE | UNPAID | CANCELLED | COMPLETED
+  status           String   // AWAITING_CARD | ACTIVE | UNPAID | CANCELLED | COMPLETED
   priceCents       BigInt   // preço travado; só muda pelo reajuste (F-RR-5)
   priceSince       String   // YYYY-MM-DD do preço atual
   collection       String   // MANUAL (boleto ou Pix por ciclo) | CARD (assinatura do provedor)
@@ -269,7 +276,7 @@ model ContractCardSubscription {   // §3.9
 
 ### 3.5 Estados
 
-- **Contrato:** `ACTIVE → UNPAID → ACTIVE` · `ACTIVE | UNPAID → CANCELLED` · `ACTIVE → COMPLETED`. Tabela
+- **Contrato:** `AWAITING_CARD → ACTIVE` (só no cartão, quando a assinatura é autorizada) · `AWAITING_CARD → CANCELLED` · `ACTIVE → UNPAID → ACTIVE` · `ACTIVE | UNPAID → CANCELLED` · `ACTIVE → COMPLETED`. Tabela
   `<X>_TRANSITIONS` no padrão do `PRE-ADR-LIFECYCLE-TRANSITIONS`.
 - **Ciclo:** `PENDING → BILLING → BILLED` · `PENDING → SKIPPED` (contrato cancelado antes) · `BILLED → VOIDED` (a venda
   do ciclo foi cancelada).
@@ -351,13 +358,14 @@ Nenhuma conta nova. A conta do passivo das sessões é a do pacote, a confirmar 
 | P1 | A assinatura sem plano nasce por `POST /preapproval`. Com `status: authorized`, leva o `card_token_id`. Com `status: pending`, não leva cartão: devolve um `init_point`, o cliente escolhe o meio de pagamento **no checkout do Mercado Pago**, e só o pagador autoriza. | `authorized-payments`, `pending-payments` |
 | P2 | **O Mercado Pago agenda e gera as cobranças.** `frequency_type` é `days` ou `months`. O dia de cobrança (`billing_day`) não muda depois de criada. | `authorized-payments`, referência, `subscription-management` |
 | P3 | O valor muda por `PUT /preapproval/{id}`. Vale para as cobranças geradas **depois**. Cobrança já gerada mantém o valor antigo, inclusive nas novas tentativas. Não dá para mudar valor de assinatura pausada. | `subscription-management` |
-| P4 | Recusa pode gerar novas tentativas **até o vencimento, sem calendário fixo**. A cobrança tem estado `scheduled`, `recycling`, `processed` ou `cancelled`, e `processed` não quer dizer aprovada. | `authorized-payments`, `reasons-for-rejection` |
+| P4 | Sobre nova tentativa, as páginas dizem só isto: "Tentativas automáticas se uma cobrança for recusada" (visão geral); recusas podem gerar novas tentativas até o vencimento, sem calendário fixo; "Uma recusa não garante nem impede, por si só, uma nova tentativa". **Nenhuma página lida dá número de tentativas nem de dias.** A cobrança tem estado `scheduled`, `recycling`, `processed` ou `cancelled`, e `processed` não quer dizer aprovada. | `overview`, `authorized-payments`, `reasons-for-rejection` |
 | P5 | Vencida sem pagar, a assinatura pode ficar `paused`. Vencimentos seguidos podem levá-la a `cancelled`. Pausada por 90 dias, é cancelada e não reativa. Cancelada é definitivo. | `reasons-for-rejection`, `subscription-management` |
 | P6 | Pausar ou cancelar **não** cancela a cobrança em andamento nem as suas novas tentativas. | `subscription-management` |
 | P7 | Trocar o cartão é `PUT` com um `card_token_id` novo. O token nasce **no navegador**, pela biblioteca do Mercado Pago, vale 7 dias e uma vez, e exige o código de segurança. O servidor só recebe o token. | `subscription-management`, `cardtoken` |
 | P8 | **Cartão guardado** (`/v1/customers/{id}/cards`): para cobrar, o comprador escolhe o cartão e **digita o código de segurança de novo**, porque o Mercado Pago não o guarda. A página não descreve cobrança sem o comprador presente. | `save-cards` |
 | P9 | Avisos: tópicos `subscription_preapproval`, `subscription_authorized_payment` e `payment`. Sem resposta 200 ou 201 em 22 segundos, o aviso se repete a cada 15 minutos, sem máximo declarado. | `webhooks` |
 | P10 | Reembolso por `POST /v1/payments/{id}/refunds`, até 180 dias da aprovação, com chave de idempotência. | `cancellations-and-refunds` |
+| P11 | **O cliente não precisa de conta Mercado Pago.** No checkout, "ele é direcionado ao formulário de pagamento, onde pode usar uma conta do Mercado Pago ou continuar sem conta". No Brasil, o checkout da assinatura aceita **cartão de crédito**; quem entra na conta pode usar o saldo. Débito só na Argentina, no Chile, no México e no Peru. | `overview` |
 
 **Decisão de desenho: assinatura do provedor.** A alternativa "cartão guardado e cobrança disparada por nós" não existe
 na documentação: ela exige o código de segurança a cada cobrança (P8). Não é escolha; é o único caminho lido.
@@ -379,26 +387,42 @@ na documentação: ela exige o código de segurança a cada cobrança (P8). Não
 - **Cobrança.** Cada cobrança do provedor vira uma `CollectionCharge` do título do ciclo, de um tipo novo, criada pelo
   aviso ou pelo job de consulta, nunca por nós. Emenda ao F-PP-10: o disparo deixa de ser só manual, **para ciclo de
   contrato** (M25).
-- **Baixa.** A cobrança aprovada **não baixa o título** (M24). Para não chamar de inadimplente quem pagou, o estado do
-  contrato olha a cobrança: "pago no provedor, aguardando confirmação" não conta como atraso. A baixa automática é o
-  `F-RR-10`.
+- **Baixa.** A cobrança aprovada **não baixa o título** (M24): a baixa sai pela conciliação em lote, que já é decisão
+  do dono (resposta 20, PP-D5). Vale até ele mudar. Para ninguém cobrar de novo quem já pagou:
+  - a tela do contrato, a do título e a da venda mostram **"Pagamento aprovado no cartão em ‹data›. A baixa ainda não
+    ocorreu: sai na conciliação."**;
+  - enquanto houver cobrança aprovada, o título **recusa** nova cobrança (boleto, Pix ou balcão) com 409 e essa mesma
+    frase;
+  - o estado do contrato olha a cobrança: aprovada não conta como atraso.
+
+**Como o cliente informa o cartão (escolha da sessão, §7).** Sempre na página do Mercado Pago. O sistema cria a
+assinatura `pending` e recebe o endereço (`init_point`, P1). O cliente pode seguir sem conta (P11).
+
+| Onde | Como o link chega | O que a tela mostra |
+|---|---|---|
+| No balcão | a tela do contrato mostra o **QR do link**; o cliente lê com o celular e autoriza na hora | "Aguardando o cliente autorizar". Vira "Cartão autorizado" quando o aviso do provedor chega ou o job consulta |
+| Fora do balcão | **e-mail** com o link, pela caixa do salão (`EMAIL-CONECTORES`); a tela também deixa copiar o link | o mesmo estado, e a data do envio |
+
+O contrato `CARD` nasce `AWAITING_CARD` e só vira `ACTIVE` quando a assinatura fica `authorized`. Até lá não
+fatura. Link sem uso por 3 meses é cancelado pelo provedor (P1): o contrato volta a pedir cartão. O QR é desenhado no
+navegador a partir do endereço; nada de cartão passa por tela ou servidor nosso.
 
 | Situação | O que acontece |
 |---|---|
 | Cartão recusado | a cobrança fica `recycling`; o título segue aberto; o contrato segue `ACTIVE` na carência. O provedor tenta de novo sem calendário fixo (P4). Não contamos tentativa: lemos o estado |
 | Recusa até o vencimento | o provedor pode pausar a assinatura (P5). Contrato vira `UNPAID` pela regra da §3.8, e a tela oferece boleto ou Pix do mesmo título |
-| Cartão vencido ou trocado | o cliente informa o cartão de novo (`F-RR-9`). Com assinatura viva, `PUT` do cartão (P7); com assinatura cancelada, assinatura nova, ligada à antiga por `replacedById` |
+| Cartão vencido ou trocado | o cliente informa o cartão de novo, na página do provedor: assinatura nova por link ou QR, ligada à antiga por `replacedById`. A antiga só é cancelada depois de a nova ficar `authorized` |
 | Assinatura cancelada pelo provedor | o contrato **não** é cancelado: vira `UNPAID` com o aviso "cartão desligado pelo provedor" |
 | Cancelamento do contrato | primeiro `PUT cancelled` no provedor (pode recusar); depois o contrato. Cobrança que ainda entrar (P6) é do ciclo já faturado, devido pela `F-RR-4` (a) |
 | Contestação ou estorno | a cobrança já recebe `CHARGED_BACK` e `REFUNDED` do provedor. O efeito no título e no razão é do `ESTORNO-PAGAMENTO` (PRE-ADR-VENDA-RECEBIVEL §6). O contrato só lê o título reaberto |
 | Aviso repetido (P9) | assinatura do aviso conferida, recurso consultado de novo e troca condicional de estado (M25). Aviso de cobrança que já virou `CollectionCharge` não cria outra: chave única pelo id da cobrança do provedor |
 | Aviso perdido | o job de consulta lista as cobranças da assinatura e aplica a mesma função |
-| Número do cartão | **nunca passa pelo nosso servidor**. Ou o cliente digita na página do Mercado Pago, ou na biblioteca dele dentro da nossa tela; o servidor só vê um token de uso único (P7). Nada de cartão em log, auditoria ou banco |
+| Número do cartão | **nunca passa por tela nem servidor nosso**: o cliente digita na página do Mercado Pago. Guardamos só o id da assinatura. Nada de cartão em log, auditoria ou banco |
 
-**Não verifiquei:** tarifa do Mercado Pago por cobrança de assinatura; se o cliente precisa de conta Mercado Pago no
-`init_point`; o efeito de uma contestação sobre a assinatura; se `notification_url` vale por assinatura; os "4 em 10
-dias" de novas tentativas (a página de hoje fala em "sem calendário fixo"). Tudo isso se confere em conta de teste,
-antes do BRIEF.
+**Não verifiquei:** tarifa do Mercado Pago por cobrança de assinatura; o efeito de uma contestação sobre a
+assinatura; se `notification_url` vale por assinatura; se a troca de cartão pode ser feita no `init_point` da mesma
+assinatura. Tudo isso se confere em conta de teste, antes de fechar o BRIEF. Número e prazo de nova tentativa não
+constam de nenhuma página lida (P4): o desenho não depende deles.
 
 ### 3.10 Permissão, multiunidade e dado que já existe
 
@@ -507,7 +531,7 @@ produto. Lançamento, imposto e folha são nossos.
 | Fatura sozinha? | sim, por padrão (`submit_invoice` = 1) | `subscription.json` | `F-RR-2` (b), respondido: fatura e cobra sozinho; a nota espera uma pessoa |
 | Atraso | carência (padrão 1 dia), depois `Unpaid`; cancelar sozinho é opção desligada; não gera fatura nova com outra em aberto, salvo opção | `subscription_settings.json`; `subscription.py:253-275, 295-302, 651-656` | adotado (§3.8) |
 | Cancelar | para as próximas; não mexe nas emitidas. No pós-pago, cobra os dias usados. No pré-pago, **não há pro rata** | `subscription.py:751-771, 815-825` | adotado: `F-RR-4` (a), respondido por esta consulta |
-| Preço | fixo no plano, por lista de preços ou "mensal" | `subscription_plan.json`, `price_determination` | preço travado no contrato; reajuste é o `F-RR-5` (pendente) |
+| Preço | fixo no plano, por lista de preços ou "mensal" | `subscription_plan.json`, `price_determination` | preço travado no contrato; reajuste só no aniversário de 12 meses (`F-RR-5` a) |
 | Trocar de plano no meio do ciclo | **não responde**: não achei código para isso | `subscription.py` (lista de métodos) | leitura da sessão: a troca entra no ciclo seguinte, como o cancelamento (§3.8) |
 | Reajuste por índice | **não responde**: não há campo nem rotina | os três `.json` | vai ao dono (`F-RR-5`), com a lei |
 | Recuperar atraso do job | no máximo um ciclo além do período | `subscription.py:664-672` | adotado (§3.6) |
@@ -523,27 +547,30 @@ produto. Lançamento, imposto e folha são nossos.
 
 **Não olhei:** o JavaScript do caixa do Odoo, o `frappe/hrms` e os testes do `Subscription`.
 
-## 6. Forks
+## 6. Forks — todos decididos em 22/12/2026
 
-### 6.1 Respondidos pelo dono em 22/12/2026 (8º questionário) e pela consulta ao ERP
+Cédula com as falas: [`D-2026-12-22-RECEITA-RECORRENTE-FORKS`](../plano/decisoes/D-2026-12-22-RECEITA-RECORRENTE-FORKS.md).
 
 | Fork | Pergunta | Resposta | O que vale |
 |---|---|---|---|
-| **F-RR-2** | O que o sistema faz sozinho quando o ciclo vira? | "Já com cartão na 1ª entrega" (texto da opção: "Igual, mas o plano só é liberado quando o cartão recorrente estiver pronto. Entrega mais completa e mais tarde.") | **(b)**: venda, título e cobrança sozinhos; a nota espera uma pessoa |
-| **F-RR-3** | O que o plano entrega a cada ciclo? | "Completamente custom" (campo livre; não é nenhuma das opções oferecidas) | **Leitura da sessão, a confirmar:** plano montado com peças (§3.1 a §3.3) |
-| **F-RR-4** | Cancelar ou trocar de plano no meio de um ciclo já cobrado? | `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (`subscription.py:751-771, 815-825`, commit `d227589`) | **(a)**: vale até o fim do ciclo; sem pro rata, sem devolução automática, sem multa |
-| **F-RR-6** | Cobrança automática no cartão entra agora? | "Já com cartão na 1ª entrega" | **(b)**: cartão recorrente na primeira entrega, junto de boleto e Pix (§3.9) |
-| **F-RR-7** | Que gorjeta o sistema aceita? | "Só a que o cliente dá (Recomendado)" ("Digitada no pagamento e repassada inteira a quem atendeu: ao funcionário pela folha, ao parceiro junto com a cota dele, sem dividir com o salão. O salão paga a taxa do cartão e os encargos.") | **(a)** |
+| **F-RR-1** | O ciclo do contrato vira venda, ou vira título direto? | 9º questionário, "Aceitar as 8 (Recomendado)", item 1: "cada mês do plano vira uma venda normal, para reusar nota e imposto" | **(a)**: venda, e a venda vira título pelo caminho da venda parcelada |
+| **F-RR-2** | O que o sistema faz sozinho quando o ciclo vira? | 8º questionário: "Já com cartão na 1ª entrega" (texto da opção: "Igual, mas o plano só é liberado quando o cartão recorrente estiver pronto. Entrega mais completa e mais tarde.") | **(b)**: venda, título e cobrança sozinhos; a nota espera uma pessoa |
+| **F-RR-3** | O que o plano entrega a cada ciclo? | 8º questionário: "Completamente custom" (campo livre; não é nenhuma das opções oferecidas) | **Leitura da sessão, a confirmar:** plano montado com peças (§3.1 a §3.3) |
+| **F-RR-4** | Cancelar ou trocar de plano no meio de um ciclo já cobrado? | 9º questionário, item 3: "Cancelar o plano no meio do mês pago vale até o fim do mês, sem multa e sem devolução automática, como no ERPNext". Antes, `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (`subscription.py:751-771, 815-825`, commit `d227589`) | **(a)**. A troca de plano no ciclo seguinte é leitura da sessão: o ERPNext não responde e a fala do dono só cita o cancelamento |
+| **F-RR-5** | Como o preço de um contrato em curso sobe? | 9º questionário, item 2: "O preço de contrato em curso só sobe no aniversário de 12 meses, com aviso e valor digitado; a lei anula reajuste antes de um ano" | **(a)**: o contrato guarda `priceSince`; a troca recusa antes de 12 meses; no cartão, o `PUT` do valor vai antes (§3.9) |
+| **F-RR-6** | Cobrança automática no cartão entra agora? | 8º questionário: "Já com cartão na 1ª entrega" | **(b)**: cartão recorrente na primeira entrega, junto de boleto e Pix (§3.9) |
+| **F-RR-7** | Que gorjeta o sistema aceita? | 8º questionário: "Só a que o cliente dá (Recomendado)" ("Digitada no pagamento e repassada inteira a quem atendeu: ao funcionário pela folha, ao parceiro junto com a cota dele, sem dividir com o salão. O salão paga a taxa do cartão e os encargos.") | **(a)** |
 | **F-RR-8** | A gorjeta do parceiro entra na cota-parte? | a mesma fala | **(a)**: 100% do profissional |
 
-### 6.2 Pendentes
+**Deixaram de ser fork** (rotina da sessão, registrada na §7):
 
-| Fork | Tipo | Pergunta | Opções | Recomendada | Fonte | Status |
-|---|---|---|---|---|---|---|
-| **F-RR-1** | arquitetura | O ciclo do contrato vira venda, ou vira título direto? | **(a)** Vira venda, e a venda vira título pelo caminho da venda parcelada. Reusa nota, imposto, comissão e devolução. Custo: depende do #1743 pronto e de ele aceitar a âncora do ciclo (§3.6); a venda do ciclo aparece na lista de vendas. **(b)** Vira `Receivable` direto, como o título do CRM. Tudo em Prisma e sem esperar o #1743. Custo: nota e base fiscal são por venda (M9, M10), então pede um segundo caminho de nota e de imposto. | **(a)**. **O documento já está redigido para (a).** | M7, M9, M10; BRIEF #1743 §2.1 (em PR) | PENDENTE (em pergunta) |
-| **F-RR-5** | lei e produto | Como o preço de um contrato em curso sobe? | **(a)** Preço novo do plano vale para contrato novo. Contrato em curso só muda no aniversário de 12 meses, com aviso antes, e o valor é digitado. **(b)** Índice automático (IPCA ou IGP-M) no aniversário. Custo: não há fonte de índice no sistema (só PTAX), e o IGP-M é da FGV. **(c)** Sem trava. Custo: reajuste em menos de um ano é nulo (L10). | **(a)**. **Redigido para (a):** o contrato guarda `priceSince`; a troca recusa antes de 12 meses; no cartão, o `PUT` do valor vai antes (§3.9). | L10; ERPNext não responde | PENDENTE (em pergunta) |
-| **F-RR-9** | produto e risco | Onde o cliente informa o cartão da assinatura? | **(a)** Na página do Mercado Pago: mandamos um link (`init_point`), o cliente autoriza lá. Nenhum campo de cartão em tela nossa. Custo: o cliente sai do sistema; não li se precisa de conta Mercado Pago; link sem uso por 3 meses é cancelado. **(b)** Na nossa tela, com o formulário do Mercado Pago embutido: o salão digita no balcão ou o cliente num link nosso. O número não passa pelo servidor, mas a página é nossa. Custo: passamos a responder pela segurança dessa página; exige a chave pública do salão no cadastro; não li as exigências de PCI. **(c)** As duas. Custo: duas telas e dois caminhos de teste. | **(a)**, com teste em conta de teste antes do BRIEF | P1, P7; M26 | PENDENTE |
-| **F-RR-10** | produto, reabre decisão | A mensalidade aprovada no cartão baixa o título sozinha? | **(a)** Não: fica "pago no provedor, aguardando confirmação", e a baixa sai pela conciliação do relatório de liberações, em lote. Mantém a resposta 20. Custo: uma confirmação por mês para cada lote de assinantes. **(b)** Sim, só para ciclo de contrato pago no cartão. Custo: reabre a resposta 20 para um caso; contestação depois da baixa passa a depender do `ESTORNO-PAGAMENTO` pronto. | **(a)** | M24; ADR-INCR-PAYMENT-PROVIDER-COLLECTION, PP-D5 | PENDENTE |
+- **F-RR-9, onde o cliente informa o cartão:** na página do Mercado Pago, por link ou QR. É reversível e a de menor
+  risco: nenhum campo de cartão em tela nossa. O formulário embutido fica fora.
+- **F-RR-10, baixa do título pago no cartão:** não baixa sozinha. Já é decisão do dono (resposta 20 de 10/09, PP-D5 do
+  `ADR-INCR-PAYMENT-PROVIDER-COLLECTION`). Vale até ele mudar.
+
+**Dado corrigido de uma pergunta.** A pergunta do cartão dizia ao dono "4 novas tentativas em 10 dias". Nenhuma página
+lida confirma número nem prazo (P4). A resposta dele não dependia disso.
 
 ## 7. Escolhas tomadas (rotina; leitura da sessão, não fala do dono)
 
@@ -564,6 +591,12 @@ produto. Lançamento, imposto e folha são nossos.
 15. Empregado recebe pela folha (rubrica 1209); parceiro, por título a pagar; sem vínculo, pendência (§5.3).
 16. Rotas novas só do dono. Nada abre ao funcionário (M18).
 17. A gorjeta entra depois do `PAGAMENTO-MISTO`, para não mexer duas vezes no pagamento da venda.
+18. **O cliente informa o cartão na página do Mercado Pago** (ex-`F-RR-9`). No balcão, QR do link na tela do contrato.
+    Fora dele, e-mail pela caixa do salão. O cliente pode seguir sem conta (P11). Nenhum campo de cartão em tela nossa.
+    Reverter é acrescentar o formulário embutido depois; o dado gravado (id da assinatura) é o mesmo.
+19. **Pagamento aprovado no cartão não baixa o título** (ex-`F-RR-10`): segue a resposta 20 do dono. A tela diz que o
+    pagamento foi aprovado e que a baixa ainda não ocorreu, e o título recusa nova cobrança enquanto isso (§3.9).
+20. Troca de cartão é assinatura nova; a antiga só cai depois de a nova ser autorizada (§3.9).
 
 ## 8. Corte em incrementos
 
@@ -573,10 +606,10 @@ entrega ao usuário é o conjunto 1 a 3.
 | Ordem | Incremento | Depende de | PRs (estimativa) | Entrega |
 |---|---|---|---|---|
 | 0 | Pacote por sessões (outro PRE-ADR, onda 2) | devolução de pacote e `VENDA-PARCELADA` | do PRE-ADR dele | os sete itens da §3.3 |
-| 1 | Plano com peças, contrato, ciclo, rateio, venda e título | incremento 0; `VENDA-PARCELADA` implementada, aceitando a âncora do ciclo; `F-RR-1` | 5 de servidor, 3 de tela | montar plano, contratar, faturar, consumir peça |
+| 1 | Plano com peças, contrato, ciclo, rateio, venda e título | incremento 0; `VENDA-PARCELADA` implementada, aceitando a âncora do ciclo (§8.1) | 5 de servidor, 3 de tela | montar plano, contratar, faturar, consumir peça |
 | 2 | Cobrança do ciclo por boleto e Pix, com aviso | F5 (existe), `REGUA-COBRANCA`, `EMAIL-CONECTORES` | 1 a 2 | cobrança sozinha a cada ciclo |
-| 3 | Cartão recorrente | incremento 1; `F-RR-9`, `F-RR-10`; teste em conta de teste do provedor | 3 de servidor, 1 a 2 de tela | assinatura, troca de cartão, recusa, cancelamento |
-| 4 | Reajuste anual com aviso | incremento 1; `F-RR-5` | 1 a 2 | preço novo no aniversário |
+| 3 | Cartão recorrente | incremento 1; emenda ao F-PP-10 (§8.1); teste em conta de teste do provedor; `EMAIL-CONECTORES` para o link por e-mail | 3 de servidor, 1 a 2 de tela | assinatura por link ou QR, troca de cartão, recusa, cancelamento |
+| 4 | Reajuste anual com aviso | incremento 1 | 1 a 2 | preço novo no aniversário |
 | 5 | Gorjeta no pagamento | `PAGAMENTO-MISTO` | 2 de servidor, 1 de tela | registrar, lançar e listar gorjeta |
 | 6 | Repasse da gorjeta | incremento 5; folha (rubrica nova); `TESOURARIA` para o parceiro | 2 | folha e título a pagar |
 
@@ -585,7 +618,43 @@ corte fino é do BRIEF. A ordem respeita a `docs/plano/FILA-ORDEM.md:117`.
 
 **Fora deste PRE-ADR:** ciclo maior que um mês; taxa de serviço e exclusão da LC 214, art. 274, para bar e restaurante;
 período de teste, pausa e multa; índice de reajuste automático; emissão de nota em lote (`L-20261201-124754-1432`);
-outro provedor de cartão além do Mercado Pago.
+outro provedor de cartão além do Mercado Pago; formulário de cartão embutido em tela nossa.
+
+### 8.1 Ordem dos BRIEFs
+
+1. `PACOTE-SESSOES` — depois da devolução de pacote (#1737) e da venda parcelada (#1743), porque usa as duas.
+2. `CONTRATOS-RECORRENTES` — um BRIEF para os incrementos 1 a 4. Leva as duas emendas da §8.2.
+3. `GORJETA-TAXA-SERVICO` — depois do BRIEF do `PAGAMENTO-MISTO`. O repasse ao parceiro espera o `TESOURARIA` e o
+   `REPASSE-PARCEIRO`.
+
+### 8.2 Emendas prontas (texto para colar; nenhuma foi aplicada aqui)
+
+**Emenda A — `docs/accounting/BE-INCR-VENDA-PARCELADA-brief.md`, §2.1, passo 3 (i).** Entra no **PR do BRIEF do
+`CONTRATOS-RECORRENTES`**, depois de o #1743 estar mergeado. Se o #1743 ainda estiver aberto nesse dia, entra nele, por
+quem o mantém. O código correspondente é do primeiro PR de servidor do `CONTRATOS-RECORRENTES`.
+
+> **Emenda de ‹data› (PRE-ADR-RECEITA-RECORRENTE, F-RR-1 a).** A ponte `SaleInstallmentBridge` confere que a venda tem
+> lançamento de origem no razão antes de criar os títulos. Esse lançamento é `sale.finalized` ou, na venda criada por
+> ciclo de contrato (linha com `contractCycleRef`), `contract.cycle.billed`. A venda de ciclo nunca tem `sale.finalized`
+> nem `sale.package.sold`: as pontes `maybeSyncSaleFinalized` e `maybeSyncSalePackageSold` devolvem sem lançar quando a
+> linha tem `contractCycleRef`. A abertura do título não muda: D `1.1.2.03` / C `1.1.2.01`, chave
+> `(userId, unitId, 'SALE', saleId, 1)`. O `revenueAccountId` do título continua sendo o id de `1.1.2.01`. O passe
+> `reconcileInstallmentSales` aceita as duas âncoras. A recusa `INSTALLMENT_SALE_PACKAGE_UNSUPPORTED` segue valendo para
+> a venda digitada; a venda de ciclo não tem item de pacote: o saldo das peças é creditado pela ponte do ciclo. Teste
+> que falharia antes: venda de ciclo finalizada, sem `sale.finalized`, tem um título aberto e
+> `Σ títulos em aberto = saldo de 1.1.2.03`.
+
+**Emenda B — `docs/adr/ADR-INCR-PAYMENT-PROVIDER-COLLECTION.md`, §8.1, linha do F-PP-10.** Entra no **mesmo PR do BRIEF
+do `CONTRATOS-RECORRENTES`**, como emenda datada ao ADR (revisor obrigatório: é ADR).
+
+> **Emenda de ‹data› ao F-PP-10 (dono, chat, 22/12/2026, 8º questionário: "Já com cartão na 1ª entrega"; F-RR-2 b e
+> F-RR-6 b do PRE-ADR-RECEITA-RECORRENTE).** O disparo manual por título continua sendo a regra. Há uma exceção: o
+> título nascido de **ciclo de contrato**. Nele, (1) o sistema emite sozinho o boleto ou o Pix quando o contrato é de
+> cobrança manual; (2) no contrato de cartão, a cobrança é criada pelo provedor (`/preapproval`) e registrada como
+> `CollectionCharge` de tipo novo, pelo aviso ou pelo job de consulta. A porta ganha a capacidade `cardSubscription` e
+> os métodos de criar, consultar e cancelar a assinatura e de listar as suas cobranças. **O PP-D5 não muda:** nenhum
+> aviso do provedor baixa título; a baixa segue pela conciliação. PP-D4 e PP-D7 valem para os tópicos novos
+> (`subscription_preapproval`, `subscription_authorized_payment`). Nenhum dado de cartão é recebido nem gravado.
 
 ## 9. Riscos e como cada um seria percebido
 
@@ -598,8 +667,9 @@ outro provedor de cartão além do Mercado Pago.
 | Gorjeta recebida e nunca repassada | saldo de `2.1.1.03` diferente da soma de `SaleTip` em aberto; gorjeta `RECEIVED` com mais de uma competência |
 | Gorjeta tributada a menos no regime regular (A1 do dossiê) | só o contador percebe; por isso é pergunta P-RR-1, antes do BRIEF |
 | Contrato de cliente apagado do motor | guarda contra órfão no `customerRef`; o ciclo para com pendência |
-| Reajuste fora da lei (`F-RR-5` (c)) | sem trava, não aparece no sistema: aparece em reclamação do consumidor |
-| Li "completamente custom" errado | o dono confirma a §3.1 antes de qualquer BRIEF; a leitura está marcada como leitura |
+| Reajuste antes de 12 meses | teste-guarda: troca de preço com `priceSince` a menos de 12 meses responde 400 |
+| Li "completamente custom" errado | a leitura está marcada como leitura aqui, na cédula e no nó; o BRIEF abre com ela para o dono confirmar antes do `executa` |
+| Título cobrado de novo depois de pago no cartão | teste-guarda: título com cobrança aprovada recusa nova cobrança (409); a tela mostra a frase da §3.9 |
 | Rateio do plano misto não aceito pelo contador (P-RR-9) | passivo `2.1.1.01` diferente da soma dos saldos de peça; por isso o rateio fica gravado no ciclo e a regra é um ponto só no código |
 | Calendário do provedor e o nosso se afastam | cobrança do provedor sem ciclo do mesmo período, ou ciclo sem cobrança depois de 2 dias: contagem no painel e pendência |
 | Cobrança do provedor com valor diferente do ciclo | pendência "valor divergente"; nada é ajustado sozinho |
@@ -607,22 +677,23 @@ outro provedor de cartão além do Mercado Pago.
 | O provedor muda a regra de nova tentativa ou de pausa | não contamos tentativa: lemos o estado da cobrança e da assinatura; o job de consulta cobre aviso perdido |
 | Dado de cartão em log ou banco | teste-guarda no DTO: a rota só aceita token; lista de campos da auditoria sem o token |
 
-## 10. Pendente de validação externa (perguntas ao contador ou advogado)
+## 10. Validação externa (perguntas ao contador ou advogado)
 
-Nenhuma destas entra em checklist de BRIEF antes da resposta. A leitura mais segura de cada uma está no dossiê, §4.
+Nenhuma é fork. Cada uma tem a leitura que o desenho adota e o que muda se a resposta for outra. O BRIEF herda a
+leitura adotada e marca o item como "a confirmar com o contador".
 
-| # | Pergunta exata | Bloqueia |
-|---|---|---|
-| P-RR-1 | No regime regular de IBS e CBS, a gorjeta espontânea paga junto com o serviço do salão e repassada inteira entra na base do art. 12 da LC 214? Precisa aparecer no documento fiscal? | incremento 5, fora do Simples |
-| P-RR-2 | O município (São Paulo) inclui a gorjeta repassada na base do ISS do salão? | incremento 5 |
-| P-RR-3 | Em 2027, a gorjeta repassada inteira ao profissional-parceiro fica fora da receita bruta do Simples do salão ("trabalhadores", Resolução CGSN 140, art. 2º, § 4º, II)? | incremento 6 |
-| P-RR-4 | O contrato de parceria homologado precisa dizer que a gorjeta é do profissional e fica fora da cota-parte? | incremento 6 |
-| P-RR-5 | Há convenção coletiva do salão que trate de gorjeta e obrigue rateio diferente do repasse a quem atendeu? | incremento 6 |
-| P-RR-6 | A mensalidade de plano de serviços segue o § 3º ou o § 4º do art. 10 da LC 214? A nota sai no vencimento ou no pagamento, e uma nota cobre o ciclo inteiro ou cada visita tem a sua? | incremento 1 (data e conteúdo da nota) |
-| P-RR-7 | A conta `2.1.1.03 Gorjetas a Repassar` serve, e qual a conta do plano referencial? A gorjeta do empregado pode baixar o passivo direto na folha, sem passar por despesa? | incremento 6 |
-| P-RR-8 | Plano trimestral ou anual pago de uma vez: confirma a apropriação mensal e a conta de passivo? | o que ficou fora (§7, item 11) |
-| P-RR-9 | Plano com várias peças: serve repartir o preço com o crédito pelo valor de face, o desconto em zero e o resto pelo valor de tabela? A visita não usada pode virar receita no fim do ciclo? O serviço ilimitado e a mensalidade podem ser receita no faturamento do ciclo? | incremento 1 |
-| P-RR-10 | No Simples, a parte do plano que é visita ou crédito entra na receita bruta no uso (como o pacote) ou no faturamento do ciclo? | incremento 1 |
+| # | Pergunta exata | Leitura adotada | O que muda se ele disser o contrário |
+|---|---|---|---|
+| P-RR-1 | No regime regular de IBS e CBS, a gorjeta espontânea paga junto com o serviço e repassada inteira entra na base do art. 12 da LC 214? Precisa aparecer no documento fiscal? | Fora da base e fora da nota: não é valor cobrado pelo fornecedor. | A gorjeta passa a entrar na conferência de IBS e CBS e ganha linha na nota. `SaleTip` já guarda o valor por venda; muda a apuração, não o dado |
+| P-RR-2 | O município (São Paulo) inclui a gorjeta repassada na base do ISS do salão? | Não inclui: a base é o preço do serviço (LC 116, art. 7º). | A gorjeta soma na base do ISS da venda. Mesmo ponto de mudança da P-RR-1 |
+| P-RR-3 | Em 2027, a gorjeta repassada inteira ao profissional-parceiro fica fora da receita bruta do Simples ("trabalhadores", Resolução CGSN 140, art. 2º, § 4º, II)? | Fica fora (LC 123, art. 13, § 1º-A). | A gorjeta do parceiro entra na receita bruta: a apuração do Simples passa a somar `SaleTip` de parceiro |
+| P-RR-4 | O contrato de parceria homologado precisa dizer que a gorjeta é do profissional e fica fora da cota-parte? | Recomendável; o sistema não exige. | O cadastro da parceria ganha um item declarado, e a gorjeta de parceiro sem a cláusula vira pendência antes do repasse |
+| P-RR-5 | Há convenção coletiva do salão que obrigue rateio da gorjeta diferente do repasse a quem atendeu? | Não há: repasse a quem atendeu. | Entra uma regra de rateio por unidade antes do repasse. `SaleTip` continua por profissional; muda quem recebe |
+| P-RR-6 | A mensalidade segue o § 3º ou o § 4º do art. 10 da LC 214? A nota sai no vencimento ou no pagamento, e uma nota cobre o ciclo inteiro? | Imposto na data mais cedo entre vencimento e pagamento, pelo valor do ciclo. Uma nota por ciclo, emitida por uma pessoa. | Se cada visita pedir nota própria, a nota do ciclo cobre só `FEE` e `UNLIMITED`, e a visita segue a nota do pacote |
+| P-RR-7 | A conta `2.1.1.03 Gorjetas a Repassar` serve, e qual a conta do plano referencial? A gorjeta do empregado baixa o passivo direto na folha? | Serve, provisória; baixa direto, sem despesa. | Troca de código de conta (um ponto, a constante). Se tiver de passar por despesa, a folha lança despesa e a gorjeta recebida vira receita, e o `sale.tip` muda de conta de crédito |
+| P-RR-8 | Plano trimestral ou anual pago de uma vez: confirma a apropriação mensal e a conta de passivo? | Fora do desenho (ciclo de até um mês). | Nada muda aqui; alimenta a lacuna `L-20261222-153217-7cd9` |
+| P-RR-9 | Plano com várias peças: serve repartir o preço com o crédito pelo valor de face, o desconto em zero e o resto pelo valor de tabela? A visita não usada vira receita no fim do ciclo? Ilimitado e mensalidade são receita no faturamento? | Sim para as três (§3.2). | Muda a função do rateio, que é um ponto só, e os ciclos novos. Ciclo já faturado guarda o rateio gravado e não é refeito |
+| P-RR-10 | No Simples, a parte do plano que é visita ou crédito entra na receita bruta no uso (como o pacote) ou no faturamento do ciclo? | No uso ou no vencimento, como o pacote hoje. | A linha de receita fiscal da peça passa a nascer no faturamento do ciclo, e o consumo deixa de gerar linha |
 
 ## 11. Insumos ausentes
 
@@ -665,6 +736,7 @@ Nenhuma destas entra em checklist de BRIEF antes da resposta. A leitura mais seg
   são versionadas).
 - ERPs: `odoo/odoo@6f8e8e4` e `frappe/erpnext@d227589`, lidos pelo `scripts/erp.mjs` da skill `consulta-odoo`.
 - Mercado Pago, documentação pública, lida em 22/12/2026, sob `https://www.mercadopago.com.br/developers/pt/`:
+  `docs/subscriptions/overview`;
   `docs/subscriptions/integration-configuration/subscription-no-associated-plan/authorized-payments` e
   `.../pending-payments`; `docs/subscriptions/subscription-management`;
   `docs/subscriptions/additional-content/cardtoken`, `.../cancellations-and-refunds` e
@@ -672,4 +744,4 @@ Nenhuma destas entra em checklist de BRIEF antes da resposta. A leitura mais seg
   `docs/subscriptions/how-tos/improve-payment-approval/reasons-for-rejection`;
   `docs/checkout-api-payments/how-tos/improve-payment-approval/save-cards`;
   `reference/online-payments/subscriptions/create-preapproval/post`.
-- Respostas do dono: 8º questionário, chat, 22/12/2026 (falas literais na §6.1).
+- Respostas do dono: 8º e 9º questionários, chat, 22/12/2026 (falas literais na §6 e na cédula).
