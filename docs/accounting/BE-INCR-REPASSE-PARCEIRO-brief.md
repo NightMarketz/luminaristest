@@ -149,7 +149,9 @@ perna `{ role: 'repasse-parceiro', side: 'credit', amountSlot: 'amount', optiona
   pela mesma trava do subrazão fiscal (R10).
 - **Venda com cota em unidade que voltou ao vínculo antigo:** a devolução não lança e vira a pendência
   `REPASSE_VINCULO_ANTIGO`. Lançar cheio em `3.2` tiraria do salão uma receita que ele não teve.
-- **Devolução parcial por item:** não existe (`L-20261222-123806-6f79`). Fora.
+- **Devolução parcial por item:** é do BRIEF `BE-INCR-DEVOLUCAO-POR-ITEM`. Lá, serviço com cota já lançada é recusado por item
+  (`RETURN_PARTNER_SERVICE_WHOLE_ONLY`) até existir a cota por devolução (lacuna `L-20261222-191719-f304`). Quem entrar por
+  último liga a recusa. Aqui, fora.
 
 ### 2.6 Lançamentos com número
 
