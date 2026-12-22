@@ -1,0 +1,114 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Decreto nº 9.580 de 22/11/2018",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos/2018/dec-9580-2018-11-22.md",
+      "url_final": "complemento local: <complemento-local>\\federal\\decretos\\2018\\dec-9580-2018-11-22.md",
+      "orgao": "Complemento local do acervo (fonte oficial direta)",
+      "acervo": true,
+      "fonte_oficial": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm",
+      "versao_texto": "texto do Planalto com o Regulamento (anexo) completo; consolida a legislação até 31/12/2016 (art. 3º do decreto)",
+      "acervo_baixado_em": "2026-12-15",
+      "commit": "",
+      "alertas": [
+        "CORREÇÃO CONHECIDA: CORPO VAZIO NO ACERVO (conferido em 15/12/2026): o arquivo do acervo traz só os 5 artigos do decreto, sem o Regulamento anexo. O complemento local tem o texto completo do Planalto (arts. 1 a 1.050 do Regulamento). Atenção: o RIR consolida a legislação só até 31/12/2016 (art. 3º do decreto); mudança por lei posterior (por exemplo, a reforma do IRPF) altera a base legal e pode não estar no texto do regulamento: conferir a lei antes de citar o artigo do RIR.",
+        "TEXTO MUDOU desde 2026-11-21. Dossiês que citaram a versão anterior: triagem-2026-10-21-contador-pacote-f1 D01, presumido-teto-78mi D02, fila-2026-10-27-bloco3-eficiencia D15, triagem-contador-2026-10-30 D07, brief-pes4-f2 D09, insumos-salao-sp D25, insumo-lucro-real-custo D01, salao-difal-insumo-lucro-real D01, salao-depreciacao-equipamentos D01, salao-lucro-real-adicoes-exclusoes D01. Conferir se a conclusão deles ainda vale"
+      ],
+      "baixado_em": "2026-12-22T09:44:17-03:00",
+      "sha256": "d96064d0d7ca910aac99be4eed7bc4555acee756eb88a990cc2cb70c4b84f865",
+      "arquivo": "docs/D01_dec-9580-2018-11-22.md",
+      "texto": "docs/D01_dec-9580-2018-11-22.txt",
+      "bytes": 1229681,
+      "sha256_texto": "ae77a2cfabdfbc355f8f9dfffe9f9681b33d96d46f9a11adf916fbcb4fdddba9",
+      "captura": {
+        "anterior": {
+          "slug": "salao-lucro-real-adicoes-exclusoes",
+          "id": "D01",
+          "baixado_em": "2026-11-21T11:49:33-03:00",
+          "sha256_texto": "5934a1d17e8377ff29a590ebde2063d3c373344bb35cbf32cfe4ba5ea2d9a769"
+        },
+        "tipo": "TEXTO_MUDOU",
+        "citado_em": [
+          {
+            "slug": "triagem-2026-10-21-contador-pacote-f1",
+            "id": "D01"
+          },
+          {
+            "slug": "presumido-teto-78mi",
+            "id": "D02"
+          },
+          {
+            "slug": "fila-2026-10-27-bloco3-eficiencia",
+            "id": "D15"
+          },
+          {
+            "slug": "triagem-contador-2026-10-30",
+            "id": "D07"
+          },
+          {
+            "slug": "brief-pes4-f2",
+            "id": "D09"
+          },
+          {
+            "slug": "insumos-salao-sp",
+            "id": "D25"
+          },
+          {
+            "slug": "insumo-lucro-real-custo",
+            "id": "D01"
+          },
+          {
+            "slug": "salao-difal-insumo-lucro-real",
+            "id": "D01"
+          },
+          {
+            "slug": "salao-depreciacao-equipamentos",
+            "id": "D01"
+          },
+          {
+            "slug": "salao-lucro-real-adicoes-exclusoes",
+            "id": "D01"
+          }
+        ],
+        "diferencas": [
+          "-**O PRESIDENTE DA REPÚBLICA**, no uso da atribuição que lhe confere o art. 84, **caput**, inciso IV, da Constituição, e tendo em vista o disposto nas leis do Imposto sobre a Renda e Proventos de Qualquer Natureza,",
+          "+O PRESIDENTE DA REPÚBLICA , no uso da atribuição que lhe confere o art. 84, caput , inciso IV, da Constituição, e tendo em vista o disposto nas leis do Imposto sobre a Renda e Proventos de Qualquer Natureza,",
+          "-**Art. 1º** Fica aprovado o Regulamento do Imposto sobre a Renda e Proventos de Qualquer Natureza, anexo a este Decreto."
+        ]
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 13.709 de 14/08/2018",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2018/lei-13709-2018-08-14.md",
+      "url_final": "https://github.com/ctresb/leis/blob/183a6accb5801eb88fe63d57acdd375ae6339401/federal/leis-ordinarias/2018/lei-13709-2018-08-14.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2018-08-14;13709",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "183a6accb5801eb88fe63d57acdd375ae6339401",
+      "alertas": [],
+      "baixado_em": "2026-12-22T09:48:11-03:00",
+      "sha256": "72d32431037ce85955c6f959f50f11d10971a8ec36f93cdae5ee3459ec66a4dd",
+      "arquivo": "docs/D02_lei-13709-2018-08-14.md",
+      "texto": "docs/D02_lei-13709-2018-08-14.txt",
+      "bytes": 84925,
+      "sha256_texto": "a44195ca61a3bc19ba64bce447c3de118b2c6e254031d0c5bf93c05bd916577a",
+      "captura": {
+        "anterior": {
+          "slug": "lgpd-pseudonimizacao-agente-externo",
+          "id": "D01",
+          "baixado_em": "2026-12-09T09:41:49-03:00",
+          "sha256_texto": "a44195ca61a3bc19ba64bce447c3de118b2c6e254031d0c5bf93c05bd916577a"
+        },
+        "tipo": "IGUAL"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "estoque-inicial-perda-consumo",
+  "pergunta": "Qual a contrapartida contabil e o tratamento fiscal do estoque inicial, da sobra e da perda de inventario e do consumo interno de mercadoria?",
+  "criado": "2026-12-22T09:44:07-03:00"
+}
