@@ -5,7 +5,15 @@
     "dashboard": "Dashboard",
     "title": "Analytics Dashboard",
     "subtitle": "Hover over any area and click ✏️ to change the KPI",
-    "select_kpi": "Click ✏️ to select"
+    "select_kpi": "Click ✏️ to select",
+    "chart_period": {
+      "label": "Select chart period",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "quarter": "Quarter",
+      "year": "Year"
+    }
   },
   "tabs": {
     "analytics": "Analytics",

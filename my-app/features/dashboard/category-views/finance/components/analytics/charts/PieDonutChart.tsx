@@ -8,6 +8,7 @@
 import React, { useMemo } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import type { ChartDataPoint } from '../../../types/analytics.types';
+import { useTranslation } from 'next-i18next';
 import { useTheme } from '@/lib/hooks/useTheme';
 import { getTooltipStyles } from '../../../utils/chartConstants';
 import { formatCompactNumber } from '../../../utils/kpiHelpers';
@@ -43,6 +44,8 @@ export default function PieDonutChart({
   isComposition = false,
 }: PieDonutChartProps) {
   const { theme } = useTheme();
+  const { i18n } = useTranslation('finance_view');
+  const locale = i18n?.language || 'pt-BR';
   const formatCurrency = useFormatCurrency();
 
   /**
@@ -52,7 +55,7 @@ export default function PieDonutChart({
     if (useCurrency) {
       return formatCurrency(value);
     }
-    return value.toLocaleString('pt-BR');
+    return value.toLocaleString(locale);
   };
 
   const isDark = theme === 'dark';
