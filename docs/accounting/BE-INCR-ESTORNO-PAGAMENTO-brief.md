@@ -1,10 +1,11 @@
 # BE-INCR-ESTORNO-PAGAMENTO — contestação de cartão, devolução do Pix (MED) e reembolso (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF está completo, com **um fork pendente** (F-EP-1, produto: o aviso do provedor lança sozinho ou
-> espera uma pessoa). A disputa perdida tira o dinheiro **uma vez só**: o recibo não é estornado no razão; o par
-> "abertura + perda" faz esse papel (§2.2). O caminho principal é o registro à mão, porque o provedor só emite boleto e Pix.
-> **Risco:** falta o `executa`. A doc pública do Mercado Pago não diz como o MED aparece na API; por isso o MED entra à
-> mão. Três PRs dependem do `PAGAMENTO-MISTO`, que ainda não está na `main`.
+> **Verdade:** o BRIEF está completo e **sem fork pendente** (F-EP-1, F-CA-1 e F-PM-1 respondidos em 22/12, §8). A
+> disputa perdida tira o dinheiro **uma vez só**: o recibo não é estornado no razão; o par "abertura + perda" faz esse
+> papel (§2.2). O caminho principal é o registro à mão, porque o provedor só emite boleto e Pix.
+> **Risco:** falta o `executa`. No cartão, a contestação credita a conta do cartão; **enquanto o `CONC-ADQUIRENTE` não
+> estiver na `main`, essa conta fica credora pelo valor contestado até um lançamento à mão** (§2.4). A doc pública do
+> Mercado Pago não diz como o MED aparece; ele entra à mão. Três PRs dependem do `PAGAMENTO-MISTO`.
 
 Sessão de planejamento. Não traz código e não é `executa`.
 Graus: **V** = li o arquivo nesta sessão (`640ffeffd`) · **I** = inferido · **A** = assumido.
@@ -16,7 +17,8 @@ Graus: **V** = li o arquivo nesta sessão (`640ffeffd`) · **I** = inferido · *
   título reabre e segue para a cobrança, ou a venda volta a "falta pagar". O reembolso de venda devolvida sai em
   dinheiro, Pix ou cartão, até o que o cliente pagou.
 - **O que não muda:** o lançamento da devolução, o crédito do cliente, a conta `2.1.1.02` e a baixa pela conciliação.
-- **O que o dono decide:** F-EP-1 (§8). Recomendo a opção (c).
+- **O que o dono já decidiu (22/12):** o aviso do provedor tira o dinheiro do caixa sozinho e devolve sozinho se o
+  salão ganhar; a perda espera uma pessoa. No cartão, a contestação entra sempre na conta do cartão.
 - **O que vai ao contador, sem travar:** natureza e referencial de `1.1.2.04` e `4.8` (P-VR-8).
 - **Tamanho:** 8 PRs. Cinco não dependem do pagamento misto e podem sair antes dele.
 
@@ -26,8 +28,8 @@ Graus: **V** = li o arquivo nesta sessão (`640ffeffd`) · **I** = inferido · *
 |---|---|
 | Item a planejar | Nó [`ESTORNO-PAGAMENTO`](../plano/nos/ESTORNO-PAGAMENTO.md): "Forks que valem aqui" e os cinco pontos de "O que o BRIEF tem de cobrir" |
 | Autorização | Dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)" e "Aceitar as recomendações, com reconferência (Recomendado)"; Q11 (a), "com o estorno antes da régua". Campo `autorizacao` do nó: "cobre só documento: esta nota e o BRIEF". **Cobre exatamente o item?** Sim: planejar. Não cobre código |
-| Forks herdados | F-VR-16 (a), F-VR-17 (a), F-VR-18 (a), F-VR-9 (a2), F-VR-14 (a, só o código `4.8`) ([`PRE-ADR-VENDA-RECEBIVEL`](../adr/PRE-ADR-VENDA-RECEBIVEL.md) §6, §10, §10.1). PP-D5 ([`ADR-INCR-PAYMENT-PROVIDER-COLLECTION`](../adr/ADR-INCR-PAYMENT-PROVIDER-COLLECTION.md), linha 174). Ainda em branch: F-PM-1 (`dev/brief-pagamento-misto`), F-VP-1 (#1743) |
-| Insumos lidos | PRE-ADR §0, §6, §10, §11, §12, §13; `BE-INCR-PAGAMENTO-MISTO-brief.md` em `origin/dev/brief-pagamento-misto` (§1 a §4, §7, §8, §13, §14); `BE-INCR-VENDA-PARCELADA-brief.md` em `origin/dev/brief-venda-parcelada` (§1, §2.1 a §2.5); o código da §1; a doc pública do Mercado Pago (§1, M1 a M5, lida em 22/12 sem enviar dado do projeto) |
+| Forks herdados | F-VR-16 (a), F-VR-17 (a), F-VR-18 (a), F-VR-9 (a2), F-VR-14 (a, só o código `4.8`) ([`PRE-ADR-VENDA-RECEBIVEL`](../adr/PRE-ADR-VENDA-RECEBIVEL.md) §6, §10, §10.1). PP-D5 ([`ADR-INCR-PAYMENT-PROVIDER-COLLECTION`](../adr/ADR-INCR-PAYMENT-PROVIDER-COLLECTION.md), linha 174). Respondidos em 22/12 (§8.1): F-EP-1 (c), F-CA-1 (b), F-PM-1 (a). Ainda em branch: F-VP-1 (#1743) |
+| Insumos lidos | PRE-ADR §0, §6, §10, §11, §12, §13; `BE-INCR-PAGAMENTO-MISTO-brief.md` em `origin/dev/brief-pagamento-misto` (§1 a §4, §7, §8, §13, §14); `BE-INCR-CONC-ADQUIRENTE-brief.md` em `origin/dev/brief-conc-adquirente` (§2.1, §2.6, §3, §8); `BE-INCR-VENDA-PARCELADA-brief.md` em `origin/dev/brief-venda-parcelada` (§1, §2.1 a §2.5); o código da §1; a doc pública do Mercado Pago (§1, M1 a M5, lida em 22/12 sem enviar dado do projeto) |
 | Nós vizinhos | Consome: AR formal (`ReceivableService`), cobrança do F5 (`CollectionChargeService`), [[VENDA-PARCELADA]] (título de origem venda), [[PAGAMENTO-MISTO]] (`SalePayment`, a trava `SaleSettlement`, o crédito). É consumido por: [[REGUA-COBRANCA]] (título reaberto), `CONC-ADQUIRENTE` e `TESOURARIA` |
 
 ## 1. O que foi medido (22/12/2026, `640ffeffd`)
@@ -96,13 +98,14 @@ O PRE-ADR somava dois efeitos: estornar o recibo e lançar a perda. Venda de R$ 
 | (A) estorno do recibo + desfazer a abertura | abertura · estorno do recibo · D banco / C `1.1.2.04` | 0 | 200 | 0 |
 | **(B) escolhida: só abertura e perda** | abertura D `1.1.2.04` / C banco · perda D `1.1.2.03` / C `1.1.2.04` | 0 | 200 | 0 |
 
-No Pix, (A) e (B) fecham. No **cartão já repassado**, (A) quebra: o recibo debitou `1.1.2.02`, o repasse a zerou, e a
-contestação saiu do banco. Estornar o recibo credita `1.1.2.02` (fica −200) e desfazer a abertura devolve 200 ao
-banco, que não voltaram. (B) fecha nos dois, porque a abertura credita **a conta de onde o dinheiro saiu de fato**, e
-a perda só troca a conta de espera pela conta do cliente.
+(A) e (B) fecham no saldo. No cartão isso vale desde o F-CA-1 (b): a abertura credita a mesma conta que o
+pagamento debitou. O que separa as duas é o que sobra no caminho:
 
-Segunda razão: (A) deixa no banco duas partidas sem linha de extrato (o estorno e o desfazimento), que a conciliação
-lista para sempre como pendência (R10). Em (B), o banco tem só o que o extrato tem: a entrada e a saída.
+- **Pix:** (A) deixa no banco duas partidas sem linha de extrato (o estorno e o desfazimento), que a conciliação
+  lista para sempre como pendência (R10). Em (B), o banco tem só o que o extrato tem: a entrada e a saída.
+- **Cartão:** (A) estorna um pagamento que a adquirente pode já ter repassado. O `CONC-ADQUIRENTE` recusa cancelar
+  pagamento de parcela repassada (409 `PAYMENT_HAS_CARD_SETTLEMENT`, Q4 de lá) e só espelha na agenda as partidas
+  `payment.dispute.*` e `sale.refund` (§2.6 de lá). O estorno do recibo ficaria fora da agenda.
 
 **O que (B) pede:** na perda, o recibo vai a `CANCELLED` e o título reabre **sem** `reverseEntry` do `ar.receipt`.
 O lançamento do recibo fica de pé: o dinheiro entrou mesmo. O F-VR-17 (a) continua cumprido: recibo cancelado,
@@ -121,13 +124,13 @@ hoje). R8 e R9 mostram que nenhuma leitura de hoje estranha recibo `CANCELLED` c
 | `CLOSING` | desfecho gravado (`outcome`, `resolution`, `closedOn`) | pendente |
 | `WON`, `LOST`, `CANCELLED` | finais. `CANCELLED` = registrada por engano | feito |
 
-Registro à mão entra direto em `OPENING`. Aviso do provedor entra em `PROPOSED` e segue conforme o F-EP-1.
+Registro à mão entra direto em `OPENING`. Aviso do provedor entra em `PROPOSED` e segue a regra da §2.6 (F-EP-1 c).
 
 ### 2.4 Abrir: ordem, trava e queda no meio
 
 | Passo | O que faz | Pode recusar? |
 |---|---|---|
-| 1. Leituras | alvo existe, é do tenant e está vivo (recibo `ACTIVE` de caixa; linha `POSTED`; venda antiga `Finalized` ou `Returned` com `sale.settled`); valor > 0; período de `openedOn` aberto; `fundsAccountId` é conta de banco, caixa, conta do provedor ou `1.1.2.02` | **sim**: 400, 404, 409. Nada gravado |
+| 1. Leituras | alvo existe, é do tenant e está vivo (recibo `ACTIVE` de caixa; linha `POSTED`; venda antiga `Finalized` ou `Returned` com `sale.settled`); valor > 0; período de `openedOn` aberto; a conta de saída segue a regra abaixo (cartão: não se escolhe) | **sim**: 400, 404, 409. Nada gravado |
 | 2. Uma transação | (a) mesma `idempotencyKey` ou mesmo `providerRef` → devolve a linha, sem efeito; (b) **reserva**: `reservedCents += valor` no alvo, só se `reservedCents + valor ≤ valor do pagamento`; (c) cria a disputa `OPENING`; (d) auditoria | **sim**: é a checagem que vale. Falhou, desfaz tudo → 409 `DISPUTE_EXCEEDS_PAYMENT` |
 | 3. Depois do commit | `postEntry` `payment.dispute.opened` / id da disputa: **D `1.1.2.04` / C `fundsAccountId`**, datado em `openedOn` | não recusa para sempre |
 | 4. Fecho | `OPENING → OPEN` (condicional), grava `openEntryId` | não |
@@ -140,14 +143,28 @@ Registro à mão entra direto em `OPENING`. Aviso do provedor entra em `PROPOSED
 - **Enquanto há reserva**, o alvo não se desfaz por fora: `cancelReceipt` → 409 `RECEIPT_HAS_DISPUTE`; cancelar a
   linha de pagamento (misto §2.7) → 409 `PAYMENT_HAS_DISPUTE`; reembolso daquela linha → 409 `PAYMENT_UNDER_DISPUTE`.
   É o que fecha o golpe do PRE-ADR §6: reembolso e MED sobre o mesmo dinheiro.
-- **De onde o dinheiro saiu** (`fundsAccountId`): cobrança do provedor → a folha da conta do provedor
-  (`PaymentAccount.glAccountId`). À mão, a tela sugere a conta de débito do pagamento (Pix → banco; cartão →
-  `1.1.2.02`) e o operador confirma ou troca: "saiu do banco" ou "a adquirente vai descontar do repasse".
+- **De onde o dinheiro saiu** (`fundsAccountId`), por meio do pagamento:
+
+  | Pagamento | Conta creditada na abertura | Quem escolhe |
+  |---|---|---|
+  | Cobrança do provedor | a folha da conta do provedor (`PaymentAccount.glAccountId`) | ninguém |
+  | **Cartão** (débito ou crédito) | **a conta do cartão que o pagamento debitou**, lida da partida do lançamento dele, pelo **valor bruto** (F-CA-1 b) | ninguém. Pedido com `fundsAccountId` → 400 `DISPUTE_CARD_ACCOUNT_IS_FIXED` |
+  | Pix, TED, boleto fora do provedor | a conta de banco que o pagamento debitou, como sugestão | o operador confirma ou troca por outra conta de banco |
+  | Dinheiro, saldo de pacote, crédito do cliente | não se contesta | 400 `DISPUTE_METHOD_NOT_DISPUTABLE` |
+
+- **Cartão: quem baixa a conta do cartão.** A contestação deixa a conta do cartão credora pelo valor contestado. A
+  agenda do `CONC-ADQUIRENTE` espelha essa partida como linha negativa e a baixa quando o débito aparece, no repasse
+  seguinte (a adquirente paga a menos) ou no banco (ela debita a conta). A taxa devolvida também é de lá.
+  **Enquanto o `CONC-ADQUIRENTE` não estiver na `main`:** nada baixa essa conta sozinho. Ela fica credora até o
+  contador lançar à mão o débito da adquirente (D conta do cartão / C banco) ou o repasse a menor. A tela da
+  contestação de cartão diz isso, e o passe grava a pendência `DISPUTE_CARD_ACCOUNT_OPEN` (sem alerta) para toda
+  contestação de cartão aberta ou perdida há mais de 30 dias, contados de `openedOn`, enquanto a agenda não existir.
 
 ### 2.5 Fechar
 
 **Ganhou** (dinheiro voltou; MED rejeitado ou devolução cancelada): transação `OPEN → CLOSING` → `postEntry`
-`payment.dispute.won`: **D conta em que voltou / C `1.1.2.04`**, datado em `closedOn` → transação: solta a reserva,
+`payment.dispute.won`: **D conta em que voltou / C `1.1.2.04`** (cartão: sempre a conta do cartão; os demais: a
+conta da abertura, ou outra de banco que o operador informar), datado em `closedOn` → transação: solta a reserva,
 `CLOSING → WON`. É lançamento novo, não estorno: o extrato mostra uma entrada nova, em outro dia.
 
 **Registrada por engano:** `PROPOSED` ou `OPENING` sem lançamento → `CANCELLED` direto, soltando a reserva. `OPEN` →
@@ -186,13 +203,19 @@ perdido. Quando a soma das perdas chega ao valor do recibo, vale a regra da perd
   `charged_back/in_process` → contestação aberta; `settled` → provedor diz perdida; `reimbursed` → provedor diz ganha;
   `refunded` → reembolso total, já perdido; `partially_refunded` → reembolso parcial, **valor desconhecido**. O
   status da cobrança continua o de hoje.
+- **O que é sozinho e o que espera (F-EP-1 c).** Com alvo vivo e valor conhecido, o aviso de contestação aberta ou
+  de reembolso **abre sozinho** (passos 2 a 4 da §2.4; dia do aviso; conta do provedor). `reimbursed` **fecha como
+  ganha sozinho**, no dia do aviso. `settled`, `refunded` e `partially_refunded` gravam `providerOutcome = LOST` e
+  **param**: a disputa fica `OPEN`, com a pendência `DISPUTE_LOSS_AWAITING` e alerta, até uma pessoa marcar "perdeu".
+  Reabrir título, reabrir venda e baixar como perda nunca acontecem sem uma pessoa. Sem alvo, sem valor ou com dado
+  antigo, nem a abertura é sozinha.
 - **Onde nasce a disputa:** na mesma transação em que `applyProviderResult` troca o status ou o detalhe cru (R1). A
   chave `(kind, providerRef)` usa o id da ordem: aviso repetido ou dois avisos juntos dão uma linha só (P2002 = já
   existe). O desfecho que o provedor informa depois fica em `providerOutcome`.
 - **Aviso antes da baixa** (R5): a cobrança está paga no provedor e o título ainda não tem recibo. A disputa fica
   `PROPOSED` com `AWAITING_RECEIPT`, **sem lançamento**: o razão ainda não tem o dinheiro, então não há o que tirar. O
   item de baixa daquela cobrança ganha o aviso "há reembolso ou contestação". Se a pessoa confirmar a baixa, o passe
-  liga a disputa ao recibo e ela segue o F-EP-1.
+  liga a disputa ao recibo e ela segue a regra acima.
 - **Título ou recibo já cancelado:** `PROPOSED` com `TARGET_NOT_ACTIVE`, sem lançamento, e pendência com alerta. Quem
   cancelou o recibo já tirou o dinheiro do razão; abrir a disputa tiraria de novo.
 - **Servidor fora do ar quando o aviso chega** (R3, R4): o provedor reenvia o webhook. Se ainda assim se perder, a
@@ -203,7 +226,7 @@ perdido. Quando a soma das perdas chega ao valor do recibo, vale a regra da perd
   de que cada transação admite **uma só** contestação pelo banco (PRE-ADR §6: Res. BCB 1/2020, arts. 41-D e 41-G;
   Manual do DICT, §20.1.1 e §20.1.9; normas não relidas nesta sessão, cópia de outubro).
 - **Dado antigo:** cobrança que já está `CHARGED_BACK`, `REFUNDED` ou `PARTIALLY_REFUNDED` ganha, na primeira rodada
-  do passe, uma disputa `PROPOSED` com `AWAITING_CONFIRMATION`, **qualquer que seja o F-EP-1**. Nada antigo é lançado
+  do passe, uma disputa `PROPOSED` com `AWAITING_CONFIRMATION`, mesmo com o F-EP-1 (c). Nada antigo é lançado
   sem uma pessoa olhar.
 
 ### 2.7 Reembolso de venda devolvida (lado dinheiro do F-VR-18)
@@ -226,17 +249,19 @@ reembolso: **D `1.1.2.01` / C conta do meio** (dinheiro `1.1.1.02`, Pix `1.1.1.0
 
 ## 3. Simulação dos lançamentos
 
-Venda ou título de R$ 200,00. "Banco" = `1.1.1.01`.
+Venda ou título de R$ 200,00, sem taxa (a taxa é do `CONC-ADQUIRENTE`). "Banco" = `1.1.1.01`; "cartão" = a conta do
+cartão que o pagamento debitou (`1.1.2.02` no plano padrão). "a → b" = saldo antes e depois do débito da adquirente.
 
 | # | Caso | Lançamentos | Banco | `1.1.2.02` | `1.1.2.04` | Fica em aberto |
 |---|---|---|---|---|---|---|
 | S1 | **Pix em título, perdeu** | recibo D banco / C `1.1.2.03` · abertura D `1.1.2.04` / C banco · perda D `1.1.2.03` / C `1.1.2.04` | 0 | — | 0 | título 200 |
-| S2 | **Cartão em título, já repassado, perdeu** | recibo D `1.1.2.02` / C `1.1.2.03` · repasse D banco / C `1.1.2.02` · abertura D `1.1.2.04` / C banco · perda D `1.1.2.03` / C `1.1.2.04` | 0 | 0 | 0 | título 200 |
-| S3 | Cartão ainda não repassado, perdeu | recibo · abertura D `1.1.2.04` / C `1.1.2.02` · perda | — | 0 | 0 | título 200 |
+| S2 | **Cartão em título, já repassado, perdeu** | recibo D cartão / C `1.1.2.03` · repasse D banco / C cartão · abertura D `1.1.2.04` / C cartão · perda D `1.1.2.03` / C `1.1.2.04` · **débito da adquirente** (agenda, ou à mão): D cartão / C banco | 200 → 0 | −200 → 0 | 0 | título 200 |
+| S3 | Cartão ainda não repassado, perdeu | recibo D cartão / C `1.1.2.03` · abertura D `1.1.2.04` / C cartão · perda. A adquirente não paga; a agenda baixa a venda contra a linha negativa, sem lançamento | — | 0 | 0 | título 200 |
 | S4 | Pix, ganhou | recibo · abertura · D banco / C `1.1.2.04` | 200 | — | 0 | nada |
+| S4b | Cartão já repassado, ganhou | recibo · repasse · abertura C cartão · débito da adquirente D cartão / C banco · devolução da adquirente D banco / C cartão · ganho D cartão / C `1.1.2.04` | 200 | −200 → 0 → −200 → 0 | 0 | nada |
 | S5 | Cobrança do provedor devolvida | recibo D folha do provedor / C `1.1.2.03` · abertura D `1.1.2.04` / C folha do provedor · perda | folha: 0 | — | 0 | título 200 |
 | S6 | **Venda à vista (linha de Pix), perdeu** | `sale.payment` D banco / C `1.1.2.01` · abertura · perda D `1.1.2.01` / C `1.1.2.04` | 0 | — | 0 | venda 200 (`Pending`) |
-| S7 | Venda à vista no cartão, já repassado, perdeu | `sale.payment` D `1.1.2.02` / C `1.1.2.01` · repasse · abertura C banco · perda D `1.1.2.01` | 0 | 0 | 0 | venda 200 |
+| S7 | Venda à vista no cartão, já repassado, perdeu | `sale.payment` D cartão / C `1.1.2.01` · repasse · abertura D `1.1.2.04` / C cartão · perda D `1.1.2.01` / C `1.1.2.04` · débito da adquirente D cartão / C banco | 200 → 0 | −200 → 0 | 0 | venda 200 |
 | S8 | Venda devolvida, contestação perdida | `sale.returned` D `3.2` / C `1.1.2.01` (−200) · abertura · perda D `1.1.2.01` / C `1.1.2.04` | 0 | — | 0 | `1.1.2.01` = 0; nada a devolver |
 | S9 | Venda devolvida, reembolso de 200 já feito, depois MED de 200 | reembolso D `1.1.2.01` / C banco · abertura · D `4.8` / C `1.1.2.04` | −200 | — | 0 | perda de 200 em `4.8` |
 | S10 | Parcial: 50 de um Pix de 200, perdeu | abertura 50 · perda D `1.1.2.03` 50 / C `1.1.2.04` 50 | 150 | — | 0 | título 50 (`PARTIALLY_RECEIVED`) |
@@ -244,6 +269,10 @@ Venda ou título de R$ 200,00. "Banco" = `1.1.1.01`.
 | S12 | Venda antiga `Finalized` no cartão, ainda não repassado, perdeu | `sale.settled` D `1.1.2.02` / C `1.1.2.01` · abertura D `1.1.2.04` / C `1.1.2.02` · D `4.8` / C `1.1.2.04` | — | 0 | 0 | nada; perda de 200 em `4.8` |
 | S13 | Reembolso de 180 de venda devolvida (S10 do misto) | D `1.1.2.01` 180 / C banco, caixa ou `1.1.2.02` | — | — | — | — |
 | S14 | Registrada por engano | abertura · estorno da abertura | 200 | — | 0 | nada |
+
+**Conferência das contas de espera.** `1.1.2.04` fecha em 0 em todas as linhas: cada abertura (+200, ou +50 na S10,
++190 na S11) tem um par de mesmo valor (perda, ganho, baixa em `4.8` ou estorno). A conta do cartão fecha em 0 em S2,
+S3, S4b, S7 e S12; em S2, S4b e S7 só depois do débito da adquirente, e até lá fica em −200.
 
 **Amarres:** saldo de `1.1.2.04` = Σ valor das disputas `OPEN` e `CLOSING` (mais as `OPENING` já lançadas). Σ títulos
 em aberto = `1.1.2.03` (R9). Por venda viva, `1.1.2.01` = total − `paidCents` (misto §3).
@@ -259,7 +288,7 @@ em aberto = `1.1.2.03` (R9). Por venda viva, `1.1.2.01` = total − `paidCents` 
 | Q5 | "perdeu" clicado duas vezes, ou clique junto com o passe | duas perdas | troca condicional `OPEN → CLOSING`; lançamento único por disputa |
 | Q6 | queda entre a intenção e o lançamento | dinheiro no banco que já saiu | `OPENING` e `CLOSING` retomadas pelo passe |
 | Q7 | estorno manual do lançamento da disputa | disputa `OPEN` sem lançamento | recusa do R11 estendida a `payment.dispute.*` e `sale.refund` |
-| Q8 | operador marca "saiu do banco" e a adquirente descontou do repasse | banco a menor, `1.1.2.02` a maior | não há como o sistema saber: cancela o registro (S14) e registra de novo. A conferência do `CONC-ADQUIRENTE` mostra a sobra |
+| Q8 | contestação de cartão lançada e o débito da adquirente nunca registrado | conta do cartão credora para sempre, em silêncio | com o `CONC-ADQUIRENTE`: linha negativa na agenda até a baixa. Sem ele: pendência `DISPUTE_CARD_ACCOUNT_OPEN` depois de 30 dias (§2.4) |
 
 ## 4. Contratos (esboço em Zod e Prisma)
 
@@ -274,7 +303,7 @@ model PaymentDispute {
   providerRef String?      // id da ordem no provedor; null = à mão (SQLite: nulos não colidem)
   idempotencyKey String?   // à mão
   amountCents BigInt?      // null só em PROPOSED com AMOUNT_UNKNOWN
-  fundsAccountId String?   // conta de onde o dinheiro saiu ou ficou bloqueado
+  fundsAccountId String?   // conta creditada na abertura; no cartão, a conta do cartão do pagamento (nunca escolhida)
   returnAccountId String?  // WON: conta em que voltou
   openedOn DateTime; closedOn DateTime?; contestDeadline DateTime?   // dias, lidos como escritos
   status String            // PROPOSED | OPENING | OPEN | CLOSING | WON | LOST | CANCELLED
@@ -315,7 +344,8 @@ const Target = z.discriminatedUnion('targetType', [
 export const OpenDisputeSchema = z.object({ unitId: z.string().min(1), idempotencyKey: z.string().uuid(),
   kind: z.enum(['CHARGEBACK', 'PIX_MED']), target: Target, amountCents: Cents,
   openedOn: DateOnly,                       // nunca futuro, nunca antes do pagamento
-  fundsAccountId: z.string().min(1), contestDeadline: DateOnly.optional(),
+  fundsAccountId: z.string().min(1).optional(),   // obrigatório fora do cartão; proibido no cartão (400)
+  contestDeadline: DateOnly.optional(),
   note: z.string().max(500).optional() }).strict();
 // POST /api/payment-disputes/:id/confirm   (PROPOSED → OPENING)
 export const ConfirmDisputeSchema = z.object({ amountCents: Cents.optional(),   // obrigatório se AMOUNT_UNKNOWN
@@ -323,7 +353,7 @@ export const ConfirmDisputeSchema = z.object({ amountCents: Cents.optional(),   
   openedOn: DateOnly.optional(), fundsAccountId: z.string().min(1).optional() }).strict();
 // POST /api/payment-disputes/:id/close
 export const CloseDisputeSchema = z.discriminatedUnion('outcome', [
-  z.object({ outcome: z.literal('WON'), closedOn: DateOnly, returnAccountId: z.string().min(1).optional() }).strict(),
+  z.object({ outcome: z.literal('WON'), closedOn: DateOnly, returnAccountId: z.string().min(1).optional() }).strict(),   // proibido no cartão
   z.object({ outcome: z.literal('LOST'), closedOn: DateOnly, writeOff: z.boolean().default(false) }).strict(),
 ]);
 // POST /api/payment-disputes/:id/cancel    { reason: z.string().min(3).max(255), reversalDate: DateOnly.optional() }.strict()
@@ -351,13 +381,13 @@ export const SaleRefundSchema = z.object({ tableId: z.string().min(1), idempoten
 | Dado antigo | Cobrança já contestada ou devolvida: disputa `PROPOSED` pelo passe (§2.6). Recibo e linha antigos: colunas novas com 0. Venda antiga: alvo `LEGACY_SALE` |
 | Repetição | Mesma `idempotencyKey` ou mesmo `providerRef`: devolve a linha gravada. Mesma chave com conteúdo diferente → 409 `IDEMPOTENCY_KEY_REUSED`. `close`, `cancel` e `confirm` repetidos: devolvem o estado atual, sem segundo lançamento |
 | Concorrência | Dois avisos juntos: a chave única deixa um. Duas aberturas sobre o mesmo pagamento: a reserva deixa passar só o que cabe. Pedido junto com o passe: quem perde a troca condicional trata como feito |
-| Uso errado | Disputa, recibo, linha ou venda inexistente ou de outro dono → 404. Recibo de retenção → 400 `DISPUTE_TARGET_IS_WITHHOLDING`. Alvo morto → 409 `DISPUTE_TARGET_NOT_ACTIVE`. Valor acima do disponível → 409 `DISPUTE_EXCEEDS_PAYMENT`. `close` fora de `OPEN` → 409 `DISPUTE_NOT_OPEN`. `LOST` já fechada pedindo `cancel` → 409 `DISPUTE_LOSS_IS_FINAL`. Mês fechado → 400. Saldo de pacote e crédito do cliente como alvo → 400 `DISPUTE_METHOD_NOT_DISPUTABLE`. Campo desconhecido → 400. Reembolso em venda não devolvida → 400 `REFUND_REQUIRES_RETURNED_SALE`; acima do pago → 400 `REFUND_EXCEEDS_PAID`; Pix ou cartão sem `salePaymentId` no caminho novo → 400 `REFUND_REQUIRES_ORIGINAL_PAYMENT` |
+| Uso errado | Disputa, recibo, linha ou venda inexistente ou de outro dono → 404. Recibo de retenção → 400 `DISPUTE_TARGET_IS_WITHHOLDING`. Alvo morto → 409 `DISPUTE_TARGET_NOT_ACTIVE`. Valor acima do disponível → 409 `DISPUTE_EXCEEDS_PAYMENT`. `close` fora de `OPEN` → 409 `DISPUTE_NOT_OPEN`. `LOST` já fechada pedindo `cancel` → 409 `DISPUTE_LOSS_IS_FINAL`. Mês fechado → 400. Dinheiro, saldo de pacote e crédito do cliente como alvo → 400 `DISPUTE_METHOD_NOT_DISPUTABLE`. `fundsAccountId` ou `returnAccountId` em pagamento de cartão → 400 `DISPUTE_CARD_ACCOUNT_IS_FIXED`; fora do cartão sem `fundsAccountId`, ou com conta que não é de banco → 400. Campo desconhecido → 400. Reembolso em venda não devolvida → 400 `REFUND_REQUIRES_RETURNED_SALE`; acima do pago → 400 `REFUND_EXCEEDS_PAID`; Pix ou cartão sem `salePaymentId` no caminho novo → 400 `REFUND_REQUIRES_ORIGINAL_PAYMENT` |
 | Quem pode | Dono da conta. A família nova `payment-disputes` entra no gate como "só dono"; `sales` já é (R15). **Este BRIEF não abre nada ao funcionário.** Policy: `canManageReceivable` para alvo de título; a policy do pagamento misto para alvo de venda |
 | Código de erro | Regra de negócio é 400, 404 ou 409. Nunca 401 |
 | Contagem | O que conta para o limite do pagamento: disputas `OPENING`, `OPEN`, `CLOSING` e `LOST`, mais reembolsos vivos da linha. `WON` e `CANCELLED` devolvem a reserva. A conta é feita por atualização condicional, antes de criar a linha |
 | Limite que recusa × impresso | Todos recusam. O prazo (`contestDeadline`) é só impresso: não bloqueia nada |
 | Efeito ao lado | Só o `PaymentDisputeService` escreve `PaymentDispute` e lança `payment.dispute.*`. Recibo e título: só pelo `ReceivableService`. Linha, trava e espelho: só pela porta do pagamento misto. `SaleRefund` e `sale.refund`: só o `SaleRefundService` |
-| Formato gravado | `sourceType`: `payment.dispute.opened`, `.won`, `.lost`, `.writeoff`, `sale.refund`; `sourceId` = id da disputa ou do reembolso. Descrição: `Contestação — <Pix\|cartão> de R$ <valor> (<título ou venda>)`, sem cuid. Auditoria: `payment_dispute.proposed`, `.opened`, `.closed`, `.cancelled`, `sale.refund.registered`, `sale.refund.cancelled`. Pendências: `DISPUTE_AWAITING`, `DISPUTE_AFTER_REFUND`, `DISPUTE_POSTING_BLOCKED` |
+| Formato gravado | `sourceType`: `payment.dispute.opened`, `.won`, `.lost`, `.writeoff`, `sale.refund`; `sourceId` = id da disputa ou do reembolso. Descrição: `Contestação — <Pix\|cartão> de R$ <valor> (<título ou venda>)`, sem cuid. Auditoria: `payment_dispute.proposed`, `.opened`, `.closed`, `.cancelled`, `sale.refund.registered`, `sale.refund.cancelled`. Pendências: `DISPUTE_AWAITING`, `DISPUTE_LOSS_AWAITING`, `DISPUTE_AFTER_REFUND`, `DISPUTE_POSTING_BLOCKED`, `DISPUTE_CARD_ACCOUNT_OPEN`. **Para a agenda do cartão:** a partida na conta do cartão leva `sourceType` `payment.dispute.opened`, `.won` ou `sale.refund`; o estorno de uma delas (registro por engano, reembolso cancelado) sai pelo `reverseEntry`, com o `sourceType` de estorno |
 | Multiunidade | Tudo leva `unitId`. A unidade da disputa é a do pagamento. `fundsAccountId` de outra unidade → 404 |
 
 ## 5. Checklist numerado
@@ -379,11 +409,13 @@ Cada item vira um commit com o id no título.
 **PR-1 — abrir, ganhar e cancelar (alvo: recibo de título)**
 
 - **EP-1.1** `PaymentDisputeRepository` (chave, reserva condicional, trocas de estado, com `tx`) e a policy.
-- **EP-1.2** `PaymentDisputeService.open` com os quatro passos da §2.4.
+- **EP-1.2** `PaymentDisputeService.open` com os quatro passos da §2.4 e a tabela da conta de saída: no cartão, a
+  conta vem da partida de débito do lançamento do pagamento, e o pedido não a informa.
 - **EP-1.3** `close` com `WON` e `cancel` (§2.5).
 - **EP-1.4** `cancelReceipt` recusa recibo com `reservedCents > 0` (409 `RECEIPT_HAS_DISPUTE`).
 - **EP-1.5** Recusa de estorno manual estendida a `payment.dispute.*` e `sale.refund` (R11).
-- **EP-1.6** Passe `reconcilePaymentDisputes`: relança `OPENING`, conclui `CLOSING`, grava na bandeja o que travar.
+- **EP-1.6** Passe `reconcilePaymentDisputes`: relança `OPENING`, conclui `CLOSING`, grava na bandeja o que travar e
+  a pendência `DISPUTE_CARD_ACCOUNT_OPEN` (§2.4), que deixa de ser gravada quando a agenda do cartão existir.
 - **EP-1.7** Família `payment-disputes`: rotas `POST`, `GET`, `close`, `cancel`, `redrive`; `openapi`; guard de
   contagem de caminhos; linha "só dono" no `tenantMemberGate.ts`; allowlist do `auditCanonical.ts`.
 
@@ -402,8 +434,8 @@ Cada item vira um commit com o id no título.
 
 - **EP-3.1** Migração: `SalePayment.reservedCents` e `lostCents`; `SaleSettlement.disputedCents`.
 - **EP-3.2** `open` para `SALE_PAYMENT` e `LEGACY_SALE`, com a reserva na linha ou na trava.
-- **EP-3.3** `LOST` em venda `Finalized`: `REOPEN` (trava, linha, espelho pela porta do misto), `1.1.2.01` pelo caminho
-  de contas que o F-PM-1 decidir.
+- **EP-3.3** `LOST` em venda `Finalized`: `REOPEN` (trava, linha, espelho pela porta do misto), `1.1.2.01` por código
+  fixo, como o contas a receber (F-PM-1 a).
 - **EP-3.4** `LOST` em venda `Returned`: `REFUND_OFFSET` ou, se a trava não cabe, `WRITE_OFF` com a pendência
   `DISPUTE_AFTER_REFUND`. Venda antiga `Finalized`: `WRITE_OFF`.
 - **EP-3.5** Cancelar linha de pagamento com reserva → 409 `PAYMENT_HAS_DISPUTE` (misto §2.7).
@@ -422,8 +454,9 @@ Cada item vira um commit com o id no título.
 
 - **EP-5.1** `applyProviderResult` cria ou atualiza a disputa na mesma transação da troca de status (§2.6), pela
   chave do provedor. O mapa de status da cobrança não muda.
-- **EP-5.2** O que acontece depois de criada: **conforme o F-EP-1**. Uma constante só decide (`PROPOSE_ONLY`,
-  `AUTO_OPEN` ou `AUTO_ALL`).
+- **EP-5.2** Depois de criada (F-EP-1 c, §2.6): abre sozinha quando há alvo vivo e valor; fecha sozinha como ganha
+  no `reimbursed`; no aviso de perda ou de reembolso, grava `providerOutcome = LOST`, a pendência
+  `DISPUTE_LOSS_AWAITING` com alerta, e para. Nenhum caminho sem pessoa chama o `close` com `LOST`.
 - **EP-5.3** Ligação recibo ↔ cobrança (R6): leitura pelo item de baixa confirmado. `AWAITING_RECEIPT` e
   `TARGET_NOT_ACTIVE` na bandeja; o passe liga quando o recibo aparece.
 - **EP-5.4** Relatório de liberações: linha `refund`, `chargeback`, `dispute` ou `mediation` de cobrança nossa cria ou
@@ -436,8 +469,9 @@ Cada item vira um commit com o id no título.
 
 - **EP-6.1** Lista "Contestações" no contas a receber: estado, tipo, valor, prazo, alvo; filtro por estado; página
   de 50.
-- **EP-6.2** "Registrar contestação" a partir do recibo: tipo, valor (até o disponível), dia, de onde saiu (com a
-  sugestão da §2.4), prazo. No Pix (MED), o texto do prazo e o aviso da contestação única.
+- **EP-6.2** "Registrar contestação" a partir do recibo: tipo, valor (até o disponível), dia e prazo. **No cartão não há
+  campo "de onde saiu"**: a tela mostra a conta do cartão e o texto de quem a baixa (§2.4). Nos outros meios, a
+  conta de banco sugerida, que o operador pode trocar. No Pix (MED), o texto do prazo e o aviso da contestação única.
 - **EP-6.3** Detalhe com as ações: confirmar aviso do provedor, "ganhou", "perdeu" (mostra antes o que vai acontecer:
   título reabre por R$ X), "registrada por engano", "lançar em outra data".
 - **EP-6.4** Selo "em contestação" no recibo e no título; botão de estornar recibo desabilitado com o motivo escrito.
@@ -472,9 +506,11 @@ Cada item vira um commit com o id no título.
    D `1.1.2.03` / C `1.1.2.04`, o recibo está `CANCELLED`, o `ar.receipt` **não** foi estornado, o título está `OPEN`
    com 200,00 em aberto, e os saldos de banco e `1.1.2.04` vindos desse título são zero —
    *Verificação:* `*.acceptance.test.ts`
-2. **Dado** um título de 200,00 recebido no cartão e já repassado ao banco, **quando** a contestação é aberta com
-   "saiu do banco" e perdida, **então** banco, `1.1.2.02` e `1.1.2.04` fecham em zero e o título fica com 200,00 em
-   aberto — *Verificação:* `*.integration.test.ts`
+2. **Dado** um título de 200,00 recebido no cartão e já repassado ao banco, **quando** a contestação é aberta e
+   perdida, **então** a abertura credita a conta do cartão sem o pedido informar conta, `1.1.2.04` fecha em zero, o
+   título fica com 200,00 em aberto e a conta do cartão fica em −200,00; **quando** o débito da adquirente é lançado
+   (D conta do cartão / C banco), **então** banco e conta do cartão fecham em zero; pedido de cartão com
+   `fundsAccountId` responde 400 `DISPUTE_CARD_ACCOUNT_IS_FIXED` — *Verificação:* `*.integration.test.ts`
 3. **Dado** uma disputa `OPEN` de 200,00, **quando** o operador marca "ganhou" com outro dia, **então** o lançamento
    é D banco / C `1.1.2.04` nesse dia, o recibo segue `ACTIVE`, a reserva volta a zero e o título segue `RECEIVED` —
    *Verificação:* `*.integration.test.ts`
@@ -527,6 +563,17 @@ Cada item vira um commit com o id no título.
     novo"; sem contestações mostra o vazio; carregando mostra o esqueleto; sem permissão mostra o aviso —
     *Verificação:* `*.test.tsx`
 
+21. **Dado** uma cobrança do provedor com recibo `ACTIVE`, **quando** chega `charged_back/in_process`, **então** a
+    disputa abre sem ninguém clicar, com D `1.1.2.04` / C folha do provedor; **quando** chega `reimbursed`, **então**
+    ela fecha `WON` sozinha, com D folha do provedor / C `1.1.2.04` — *Verificação:* `*.integration.test.ts`
+22. **Dado** a mesma disputa aberta, **quando** chega `settled` (ou o aviso é `refunded`), **então** ela continua
+    `OPEN`, com `providerOutcome = LOST` e a pendência `DISPUTE_LOSS_AWAITING`; o recibo segue `ACTIVE`, o título
+    segue `RECEIVED` e não existe `payment.dispute.lost`, mesmo depois de o passe rodar duas vezes; só o `close` de
+    uma pessoa reabre o título — *Verificação:* `*.integration.test.ts`
+23. **Dado** uma contestação de cartão aberta há 31 dias e a agenda do cartão ainda fora do código, **quando** o
+    passe roda, **então** existe uma pendência `DISPUTE_CARD_ACCOUNT_OPEN` para ela, e só uma —
+    *Verificação:* `*.integration.test.ts`
+
 - [ ] **Não funcional:** `GET /api/payment-disputes` responde com p95 ≤ 500 ms no servidor, com 50 mil lançamentos no tenant (alvo "Desempenho, lista" do destino §14) — *Verificação:* `*.integration.test.ts`
 - [ ] **Não funcional:** diferença de 0 centavo entre o saldo de `1.1.2.04` e a soma das disputas abertas, e entre Σ títulos em aberto e `1.1.2.03`, em todos os passos dos critérios 1 a 15 (alvo "Exatidão monetária" do destino §14) — *Verificação:* `*.integration.test.ts`
 - [ ] **Não funcional:** as telas de contestação e de reembolso passam em 375 px de largura, só pelo teclado, com contraste WCAG 2.2 nível AA (alvo "Telas críticas" do destino §14) — *Verificação:* `*.test.tsx`
@@ -552,11 +599,11 @@ Cada item vira um commit com o id no título.
 | PR | Itens | Prova | Invariantes | Handoff |
 |---|---|---|---|---|
 | **PR-0** | EP-0.1 a 0.4 | `npx jest src/lib/__tests__/paymentDispute.test.ts --selectProjects unit`; `npx tsc --noEmit`; migração num banco com recibos | nenhuma linha antiga muda; snapshot sem reordenar; `1.1.2.04` e `4.8` sem colisão em fixture, kits e branches abertas | fecha com o teste puro verde |
-| **PR-1** | EP-1.1 a 1.7 | integração dos critérios 3, 6, 7, 8, 9, 16 e 17, com `--runInBand`; `npm run check:arch` | saldo de `1.1.2.04` = Σ disputas abertas; nenhum efeito antes da transação do passo 2; reserva ≤ valor do pagamento | fecha antes da perda |
+| **PR-1** | EP-1.1 a 1.7 | integração dos critérios 3, 6, 7, 8, 9, 16, 17 e 23, com `--runInBand`; `npm run check:arch` | saldo de `1.1.2.04` = Σ disputas abertas; nenhum efeito antes da transação do passo 2; reserva ≤ valor do pagamento; no cartão, a conta creditada é a que o pagamento debitou | fecha antes da perda |
 | **PR-2** | EP-2.1 a 2.5 | integração dos critérios 1, 2, 4, 5, 10 e 18 | **nenhum `reverseEntry` de `ar.receipt` no caminho da disputa**; Σ títulos em aberto = `1.1.2.03`; perda lançada uma vez por disputa | revisor; sessão própria |
 | **PR-3** | EP-3.1 a 3.6 | integração dos critérios 13 e 14; amarre do PDV com diferença 0 em S6, S7 e S8 | `1.1.2.01` da venda = total − `paidCents`; `creditedBack + refunded ≤ paid`; nada de `accounting` importado por `features/dynamicTables/**` | fecha com o amarre |
 | **PR-4** | EP-4.1 a 4.5 | integração do critério 15 e do S13 nos três meios | nenhum campo de chave Pix ou conta de destino no contrato; reembolso ≤ pago | fecha com a rota |
-| **PR-5** | EP-5.1 a 5.7 | integração dos critérios 11 e 12; unitário do `mapProviderDispute` | disputa e troca de status na mesma transação; dado antigo nunca lança sozinho; `mapMercadoPagoStatus` sem diff | depois do F-EP-1 |
+| **PR-5** | EP-5.1 a 5.7 | integração dos critérios 11, 12, 21 e 22; unitário do `mapProviderDispute` | disputa e troca de status na mesma transação; dado antigo nunca lança sozinho; **nenhum caminho sem pessoa chega a `LOST`**; `mapMercadoPagoStatus` sem diff | sessão própria |
 | **PR-6** | EP-6.1 a 6.5 | `npx vitest run` nos testes novos (critérios 19 e 20); build de produção | paridade pt/en; nenhum cuid em texto de tela | fecha a tela do AR |
 | **PR-7** | EP-7.1 a 7.3 | `npx vitest run` nos testes novos; build de produção | paridade pt/en; nenhum campo de chave Pix | fecha a entrega |
 
@@ -575,7 +622,7 @@ reverta. Lançamento feito não se apaga: corrige-se por estorno.
 | Branch | `dev/ep-0-contrato` | `dev/ep-1-abrir-ganhar` | `dev/ep-2-perder-titulo` | `dev/ep-3-alvo-venda` |
 | Destino | `main` | `main` | `main` | `main` |
 | Sobreposição | VP PR-0 e PM PR-0 (`schema.prisma`, `ChartOfAccountsFixture`, kits) | PM PR-2 (`tenantMemberGate.ts`, `routes/index.ts`); VP PR-1 (reconcile) | VP PR-2 (`ReceivableService.ts`) | PM PR-3 e PR-4 (`features/sales/**`, `TieOutDiagnosticService.ts`) |
-| Dependências | nenhuma | PR-0 | PR-1 | PR-2; PM PR-0 a PR-4; F-PM-1 respondido |
+| Dependências | nenhuma | PR-0 | PR-1 | PR-2; PM PR-0 a PR-4 |
 | Tamanho | cerca de 11 arquivos, 500 linhas | 15 arquivos, cerca de 800 linhas | cerca de 8 arquivos, 600 linhas | cerca de 12 arquivos, 700 linhas |
 | Aprovação | revisor (migração em dinheiro) | revisor | revisor | revisor |
 | Depois de pronto | rodar a migração; rodar o comando de colisão de contas; nada visível | contestação pela API; recibo contestado não estorna | título reabre na perda | venda reabre ou vai a perda |
@@ -586,45 +633,36 @@ reverta. Lançamento feito não se apaga: corrige-se por estorno.
 | Branch | `dev/ep-4-reembolso` | `dev/ep-5-provedor` | `dev/ep-6-tela-contestacao` | `dev/ep-7-tela-reembolso` |
 | Destino | `main` | `main` | `main` | `main` |
 | Sobreposição | PM PR-2 e PR-3 (`routes/sales.ts`, trava) | `CollectionChargeService.ts`, `BankSettlementService.ts` (nenhum BRIEF aberto os toca) | nenhuma (`accounting.json` e a pasta do AR não estão em BRIEF aberto) | PM PR-6 e PR-7 (`finance_view.json`, painel de pagamentos) |
-| Dependências | PR-3; PM PR-3 | PR-2; F-EP-1 respondido | PR-2 (PR-5 para a ação "confirmar") | PR-3, PR-4, PR-6; PM PR-6 e PR-7 |
+| Dependências | PR-3; PM PR-3 | PR-2 | PR-2 (PR-5 para a ação "confirmar") | PR-3, PR-4, PR-6; PM PR-6 e PR-7 |
 | Tamanho | cerca de 12 arquivos, 700 linhas | cerca de 11 arquivos, 650 linhas | cerca de 12 arquivos, 800 linhas | cerca de 9 arquivos, 550 linhas |
 | Aprovação | revisor | revisor | verde | verde |
 | Depois de pronto | reembolso pela API | marcar "Contestações" no painel do Mercado Pago (gate humano, M2); aviso do provedor vira disputa | o operador registra e fecha contestação | o operador reembolsa e contesta pela venda |
-| Se der errado | `git revert` depois de cancelar reembolsos `PENDING` | reverter só o EP-5.2 (volta a propor) | `git revert` | `git revert` |
+| Se der errado | `git revert` depois de cancelar reembolsos `PENDING` | reverter só o EP-5.2: o aviso volta a ser só proposta | `git revert` | `git revert` |
 
 ## 8. Forks
 
-### 8.1 Pendente
+### 8.1 Ratificados em 22/12/2026 (dono, chat, 11º questionário; cédula [[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]])
 
-**F-EP-1 — o aviso do provedor lança sozinho ou espera uma pessoa (produto) — RATIFICAÇÃO PENDENTE**
+| Fork | Pergunta | Fala literal | O que vale |
+|---|---|---|---|
+| **F-EP-1** (produto) — **RATIFICADO → (c)** | O aviso do provedor lança sozinho ou espera uma pessoa? Opções: (a) tudo espera; (b) tudo sozinho; (c) abertura e ganho sozinhos, perda espera | "Só a perda espera (Recomendado)" :: "O dinheiro sai do caixa na hora do aviso e volta sozinho se o salão ganhar. Se perder, reabrir a cobrança do cliente espera a confirmação de uma pessoa." | §2.6 e EP-5.2. Leitura da sessão, a confirmar: "reabrir a cobrança" cobre também reabrir a venda e baixar como perda; dado antigo e aviso sem alvo esperam uma pessoa |
+| **F-CA-1** (contábil; nasceu no BRIEF do `CONC-ADQUIRENTE`) — **RATIFICADO → (b)** | Na contestação de pagamento em cartão, de que conta a abertura tira o valor? | "Aceitar as 3 (Recomendado)", à pergunta: "(3) Contestação de cartão: o valor entra sempre na conta do cartão e é baixado quando a maquininha descontar, no repasse ou no banco, para o operador não ter de adivinhar qual dos dois." Custo dito: "muda uma regra do estorno que já estava escrita" | §2.4: conta do cartão que o pagamento debitou, valor bruto; o operador não escolhe. Muda S2, S3, S7 e Q8 |
+| **F-PM-1** (arquitetura; do BRIEF do `PAGAMENTO-MISTO`) — **RATIFICADO → (a)** | De onde o lançamento do pagamento tira as contas? | a mesma resposta: "(1) Pagamento da venda: usar contas contábeis fixas, como o contas a receber já faz, para nenhuma unidade precisar ser reconfigurada." Custo dito: "uma unidade com conta de caixa diferente segue a conta fixa" | EP-3.3 e §2.7 usam código fixo. Venda antiga: a conta do cartão é a que o `sale.settled` debitou, lida do lançamento |
 
-Evidência: o dono disse em 10/09 que "Contas a pagar e a receber NÃO têm baixa automática" (resposta 20), e o PP-D5
-aplicou isso ao provedor: "nenhum evento dele liquida título"; a baixa espera a confirmação humana (R5). O F-VR-16
-(a) manda lançar a contestação na abertura, e o F-VR-17 (a) manda reabrir o título na perda. **Nenhum dos dois diz
-se é sozinho.** Reabrir título por webhook é o espelho da baixa automática que a resposta 20 recusou.
+Antes da resposta ao F-EP-1 a sessão coordenadora refez a consulta aos ERPs: no reembolso avisado pelo provedor, o Odoo
+posta sozinho o pagamento de saída e não reabre a fatura (`odoo/odoo@6f8e8e4`, `addons/payment/models/payment_transaction.py:873-908`;
+`addons/account_payment/models/payment_transaction.py:133,177-252`; a parte da fatura é `inferido`). É o mesmo corte da
+opção (c). Contestação, nem o Odoo nem o `frappe/payments@64b7f30` tratam.
 
-| Opção | Efeito | Custo real |
-|---|---|---|
-| (a) Tudo espera uma pessoa | o aviso vira proposta com alerta; a pessoa confirma a abertura e o desfecho | o caixa segue mostrando o dinheiro até alguém clicar. É o defeito de hoje, agora com aviso |
-| (b) Tudo sozinho | abertura, ganho e perda são lançados quando o provedor avisa; o título reabre sem ninguém olhar | contraria a resposta 20 no sentido inverso; com a régua ligada, o cliente pode ser cobrado sem revisão humana; erro do provedor entra no razão |
-| **(c) Abertura e ganho sozinhos; perda espera** (recomendada) | o dinheiro sai do banco no razão na hora do aviso e volta sozinho se o salão ganhar. Reabrir título, reabrir venda ou baixar como perda espera a confirmação, com alerta | dois comportamentos para explicar; uma perda não confirmada deixa o valor parado em `1.1.2.04` até alguém agir |
+**Cancelamento e reembolso de cartão seguem a mesma lógica?** Conferido contra o `CONC-ADQUIRENTE` (§2.3, §2.6, Q4):
 
-Consulta aos ERPs, refeita pela sessão coordenadora em 22/12:
+- **Reembolso no cartão** (§2.7 daqui): sim. `sale.refund` já credita a conta do cartão pelo bruto, e a agenda o
+  espelha como linha negativa. Nada muda neste BRIEF.
+- **Ganho de contestação de cartão:** sim, pelo lado do débito. `payment.dispute.won` debita a conta do cartão.
+- **Cancelar o pagamento** (misto §2.7): não. Lá o lançamento é estornado e a agenda solta as linhas; parcela já
+  repassada recusa com 409. Não passa por este BRIEF.
 
-- **Reembolso avisado pelo provedor: o Odoo tem regra.** O aviso `charge.refunded` cria uma transação de reembolso, e
-  o pós-processamento cria e posta sozinho o pagamento de saída. A transação de reembolso nasce sem fatura ligada, então
-  a fatura **não** é reaberta (`odoo/odoo@6f8e8e4`, ramo 20.0: `addons/payment_stripe/controllers/main.py:137-217`;
-  `addons/payment/models/payment_transaction.py:873-908`; `addons/account_payment/models/payment_transaction.py:133,177-252`;
-  a parte da fatura é `inferido`: li o código, não executei). É o mesmo corte da opção (c).
-- **Contestação: nenhum dos dois tem regra.** O Odoo não trata o evento nos conectores Stripe, Mercado Pago, Adyen e
-  Razorpay (31 arquivos, termos `charge(d)?[_ .-]?back|dispute`). No `frappe/payments@64b7f30` (62 arquivos), a única
-  ocorrência é `charged_back` na criação do pagamento GoCardless, que só cancela o pedido de integração
-  (`gocardless_settings.py:159-166`). O "zero arquivos" do PRE-ADR §6 buscou só a grafia `chargeback`.
 
-**Recomendo (c):** a abertura não mexe em título nenhum, então não toca a resposta 20, e corrige o número
-do caixa, que é a razão deste nó. Dado antigo e aviso sem alvo esperam uma pessoa nas três opções.
-
-### 8.2 Sem fork novo
 
 - **Contabilização da perda** (ponto 5 do nó): decidida na §2.2. O nó delegou a escolha ao BRIEF, e a opção (B) cabe
   no F-VR-17 (a). Vai em "Escolhas tomadas".
@@ -646,7 +684,8 @@ do caixa, que é a razão deste nó. Dado antigo e aviso sem alvo esperam uma pe
   reembolso parcial nasce com `AMOUNT_UNKNOWN`.
 - **I-3** Como o MED aparece na API do Mercado Pago (PRE-ADR I-4): continua sem resposta pública (M5).
 - **I-4** O glossário do relatório de liberações foi lido por busca, não na página (M5). O EP-5.4 confere.
-- **I-5** Não li como o repasse da adquirente entra no razão hoje (S2 e S7 supõem D banco / C `1.1.2.02`, à mão).
+- **I-5** O repasse da adquirente não entra no razão por código hoje (C1 do BRIEF do `CONC-ADQUIRENTE`; não refiz a
+  busca). S2, S4b e S7 supõem o repasse e o débito lançados à mão ou pela agenda.
 - **I-6** Não li a porta pública que o pagamento misto vai expor (ela ainda não existe): os nomes do EP-3.3 são dele.
 - **I-7** Não li como as retenções ficam depois de `reverterNaTx`; o EP-2.4 (retomar o estorno de retenção) começa por
   esse ponto.
@@ -665,7 +704,8 @@ do caixa, que é a razão deste nó. Dado antigo e aviso sem alvo esperam uma pe
 - Ganho é lançamento novo no dia em que o dinheiro volta; só o registro por engano é estorno.
 - Perda fechada não se desfaz; o dinheiro que voltar entra como recebimento novo.
 - A `4.8` nasce aqui e a régua reusa, porque este nó vem antes.
-- Conta de onde o dinheiro saiu é escolha do operador, com sugestão; o sistema não adivinha o repasse.
+- Fora do cartão, a conta de onde o dinheiro saiu é escolha do operador, com sugestão. No cartão é fixa (F-CA-1 b).
+- Pendência `DISPUTE_CARD_ACCOUNT_OPEN` aos 30 dias, enquanto a agenda do cartão não existir: é aviso, não bloqueio.
 - Reembolso por Pix e cartão só pela linha original, com o mesmo meio; sem campo de destino.
 - Venda a prazo devolvida ganha a trava `TITLES`.
 - O job de re-consulta não muda; a rede de segurança é o relatório de liberações.
@@ -683,14 +723,14 @@ do caixa, que é a razão deste nó. Dado antigo e aviso sem alvo esperam uma pe
 
 - `PRE-ADR-VENDA-RECEBIVEL` (já na `main`) · antes de tudo · é a fonte dos forks.
 - `BE-INCR-PAGAMENTO-MISTO` PR-0 a PR-4 · antes do PR-3 · sem `SalePayment` e a trava, o alvo de venda não existe.
-- F-PM-1 · antes do PR-3 · decide de onde saem as contas de `1.1.2.01`.
 - PM PR-3 (trava que fecha na devolução) · antes do PR-4 · o reembolso soma na mesma trava.
 - PM PR-6 e PR-7 · antes do PR-7 · mesma tela.
 - `BE-INCR-VENDA-PARCELADA` PR-2 (#1743) · antes ou depois do PR-2, nunca junto · mesmo `ReceivableService.ts`. A
   trava `TITLES` do EP-4.2 precisa do título de origem venda (VP PR-1).
-- F-EP-1 · antes do PR-5 · o EP-5.2 depende da resposta.
 - [[REGUA-COBRANCA]] · depois do PR-2 · lê o título reaberto e reusa a `4.8`.
-- `CONC-ADQUIRENTE` · depois do PR-3 · confere `1.1.2.02` com a contestação.
+- `CONC-ADQUIRENTE` PR-10 (espelho na agenda) · logo depois do PR-1 e do PR-3 · sem ele, a conta do cartão fica credora
+  pelo valor de cada contestação de cartão até um lançamento à mão (§2.4). O espelho lê `payment.dispute.*` e
+  `sale.refund` na conta do cartão; os nomes estão na §4 ("Formato gravado") e não mudam sem avisar aquele BRIEF.
 
 ## 14. Write-set
 
@@ -707,23 +747,26 @@ do caixa, que é a razão deste nó. Dado antigo e aviso sem alvo esperam uma pe
 
 Registros (PAR-001): `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, `server/src/routes/index.ts`,
 `server/src/routes/docs/sales.paths.ts`, `server/src/middleware/tenantMemberGate.ts`. Caminhos de arquivo novo e os de
-`features/sales/**` (que nascem no pagamento misto) são previsão: grau **A**.
+`features/sales/**` (que nascem no pagamento misto) são previsão: grau **A**. O F-CA-1 (b) não acrescenta arquivo: a
+conta do cartão é lida do lançamento do pagamento, no `PaymentDisputeService`, e a agenda é do `CONC-ADQUIRENTE`.
 
 ## 15. Frase de `executa`
 
-> executa o BE-INCR-ESTORNO-PAGAMENTO, PR-0 a PR-7, na ordem do BRIEF, com o F-EP-1 na opção (c)
+> executa o BE-INCR-ESTORNO-PAGAMENTO, PR-0 a PR-7, na ordem do BRIEF
 
-PR-0, PR-1, PR-2 e PR-6 podem sair antes do pagamento misto; PR-5 também, depois do F-EP-1.
+PR-0, PR-1, PR-2, PR-5 e PR-6 podem sair antes do pagamento misto.
 
 ## 16. OPS-001
 
 1. **Objetivo sob a letra:** o caixa parar de mostrar dinheiro que já saiu, sem tirá-lo duas vezes. O centro é a
    §2.2 e a reserva da §2.4, não o model.
 2. **Graus:** cada linha da §1 tem grau. Sem grau V: R6, o glossário do M5 e os itens da §10.
-3. **Caso adversarial tentado:** o cartão já repassado (S2). Simulei a opção (A), que fecha no Pix, e ela deixa o
-   banco com 200 a mais e `1.1.2.02` com 200 a menos. Depois procurei quem estranharia recibo `CANCELLED` com
+3. **Caso adversarial tentado:** o cartão já repassado (S2). Com o F-CA-1 (b), refiz a conta: a conta do cartão
+   fica em −200 até o débito da adquirente, e nada no código de hoje a baixa. Virou texto (§2.4), pendência e
+   critério 23. Depois procurei quem estranharia recibo `CANCELLED` com
    lançamento de pé: o reprocessamento do AR (R8) e o amarre (R9) não leem isso.
 4. **Checagem que teria falhado:** `grep -rn "1\.1\.2\.04"` em `server/` e em todas as `origin/dev/*` (acharia
    colisão; voltou vazio) e a leitura de `CHARGE_KINDS` (R2), que derrubou a premissa de que o provedor avisa
    contestação de cartão.
-5. **Duas primeiras linhas:** dizem o fork pendente, a escolha da contabilização e o que a doc do provedor não diz.
+5. **Duas primeiras linhas:** dizem que não há fork pendente, a escolha da contabilização e a conta do cartão credora
+   enquanto a agenda não existe.

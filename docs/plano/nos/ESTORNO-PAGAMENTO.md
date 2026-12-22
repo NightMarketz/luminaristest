@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Estorno de pagamento: chargeback, devolução do Pix (MED) e reembolso depois de pago, com lançamento na abertura da disputa e título reaberto quando o salão perde"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (branch `dev/brief-estorno-pagamento`, sem PR). F-VR-16..18 ratificados; F-EP-1 (o aviso do provedor lança sozinho ou espera uma pessoa) pendente do dono. A perda não estorna o recibo no razão (BRIEF §2.2). Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (branch `dev/brief-estorno-pagamento`, sem PR), sem fork pendente. F-VR-16..18 ratificados; F-EP-1 (c), F-CA-1 (b) e F-PM-1 (a) respondidos pelo dono em 22/12. A perda não estorna o recibo no razão (BRIEF §2.2); no cartão a contestação credita a conta do cartão. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-VENDA-RECEBIVEL-FORKS]]", "[[VENDA-PARCELADA]]", "[[PAGAMENTO-MISTO]]", "[[F5]]?"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Aceitar as recomendações, com reconferência (Recomendado)\" e \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, Q11 (a): o estorno vem antes da régua). Ratifica F-VR-16..18 e cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -13,11 +13,11 @@ prs: []
 write_set: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/lib/paymentDispute.ts", "server/src/features/accounting/fixtures/ChartOfAccountsFixture.ts", "server/src/features/sectorKits/domain/kits/**", "server/src/features/accounting/dtos/**", "server/src/features/accounting/services/PaymentDisputeService.ts", "server/src/features/accounting/services/ReceivableService.ts", "server/src/features/accounting/services/PostingService.ts", "server/src/features/accounting/services/CollectionChargeService.ts", "server/src/features/accounting/services/BankSettlementService.ts", "server/src/features/accounting/services/ReleaseReportService.ts", "server/src/features/accounting/services/TieOutDiagnosticService.ts", "server/src/features/accounting/models/CollectionCharge.model.ts", "server/src/features/accounting/repositories/**", "server/src/features/accounting/policies/**", "server/src/features/accounting/public/**", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/features/sales/**", "server/src/controllers/paymentDisputesController.ts", "server/src/controllers/salesController.ts", "server/src/routes/paymentDisputes.ts", "server/src/routes/sales.ts", "server/src/routes/docs/payment-disputes.paths.ts", "server/src/jobs/accountingSyncReconcile.job.ts", "my-app/features/accounting/components/**", "my-app/lib/services/paymentDisputes.service.ts", "my-app/public/locales/**/accounting.json", "my-app/features/dashboard/category-views/finance/components/sales/**", "my-app/lib/services/sales.service.ts", "my-app/public/locales/**/finance_view.json"]
 registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs/sales.paths.ts", "server/src/middleware/tenantMemberGate.ts"]
 perfil_previsto: "opus-medio"
-perfil_evidencia: "BRIEF em docs/accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md (22/12), 8 PRs. opus-medio: model novo (`PaymentDispute`), lançamentos em conta nova, título reaberto sem estorno do recibo e reserva por pagamento; revisor obrigatório (dinheiro). Falta o F-EP-1 e o `executa`"
+perfil_evidencia: "BRIEF em docs/accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md (22/12), 8 PRs. opus-medio: model novo (`PaymentDispute`), lançamentos em conta nova, título reaberto sem estorno do recibo e reserva por pagamento; revisor obrigatório (dinheiro). Falta só o `executa`"
 ---
 # ESTORNO-PAGAMENTO — quando o dinheiro volta para o cliente
 
-**Estado:** `planned` — 22/12: BRIEF escrito (branch `dev/brief-estorno-pagamento`, sem PR). F-VR-16..18 ratificados; F-EP-1 (o aviso do provedor lança sozinho ou espera uma pessoa) pendente do dono. A perda não estorna o recibo no razão (BRIEF §2.2). Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito (branch `dev/brief-estorno-pagamento`, sem PR), sem fork pendente. F-VR-16..18 ratificados; F-EP-1 (c), F-CA-1 (b) e F-PM-1 (a) respondidos pelo dono em 22/12. A perda não estorna o recibo no razão (BRIEF §2.2); no cartão a contestação credita a conta do cartão. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-VENDA-RECEBIVEL-FORKS]]; [[VENDA-PARCELADA]] (título que reabre); [[PAGAMENTO-MISTO]] (pagamento individual); [[F5]] (pontilhada: a cobrança pelo Mercado Pago já está no código)  
 **Desbloqueia:** [[REGUA-COBRANCA]] (o título reaberto volta à régua)  
@@ -28,7 +28,7 @@ perfil_evidencia: "BRIEF em docs/accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md (
 
 - [[D-2026-12-22-VENDA-RECEBIVEL-FORKS]] — a cédula
 - [`PRE-ADR-VENDA-RECEBIVEL`](../../adr/PRE-ADR-VENDA-RECEBIVEL.md) — §6 (desenho e lançamentos), §10, §12 (I-4), §13 (E-2)
-- BRIEF: [`BE-INCR-ESTORNO-PAGAMENTO-brief.md`](../../accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md) — 8 PRs, 20 critérios, um fork pendente (F-EP-1)
+- BRIEF: [`BE-INCR-ESTORNO-PAGAMENTO-brief.md`](../../accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md) — 8 PRs, 23 critérios, sem fork pendente
 
 ## O que é
 
@@ -73,10 +73,16 @@ perdeu (o recibo é estornado e o título reabre). Trata também o reembolso que
 | 2. Mapa de status | o status da cobrança não muda; um mapa novo lê o detalhe (aberta, perdida, ganha) | BRIEF §2.6, EP-0.3 |
 | 3. MED | a doc pública do Mercado Pago não o descreve (lida em 22/12). Entra à mão. O provedor só emite boleto e Pix: contestação de cartão também é à mão | BRIEF §1 (R2, M1 a M5) |
 | 4. Reembolso | sai do que ainda está em `1.1.2.01`, sob a trava do pagamento misto; a divisão com o crédito é a do misto. Pix e cartão só voltam pelo pagamento original | BRIEF §2.7 |
-| 5. Dinheiro sai uma vez só | **o recibo não é estornado no razão.** Abertura D `1.1.2.04` / C conta de onde saiu; perda D `1.1.2.03` / C `1.1.2.04`. Fecha no Pix e no cartão já repassado. Cabe no F-VR-17 (a): recibo cancelado, título reaberto, retenções estornadas | BRIEF §2.2, §3 (S1, S2), EP-2.5 |
+| 5. Dinheiro sai uma vez só | **o recibo não é estornado no razão.** Abertura D `1.1.2.04` / C conta de onde saiu; perda D `1.1.2.03` / C `1.1.2.04`. Fecha no Pix e no cartão já repassado (no cartão, depois do débito da adquirente). Cabe no F-VR-17 (a): recibo cancelado, título reaberto, retenções estornadas | BRIEF §2.2, §3 (S1, S2), EP-2.5 |
 
-**Fork novo, pendente do dono — F-EP-1:** o aviso do provedor lança sozinho ou espera uma pessoa. Recomendada: (c)
-abertura e ganho sozinhos; a perda, que reabre título, espera confirmação (BRIEF §8.1).
+**Respondidos pelo dono em 22/12 ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]; BRIEF §8.1):**
+
+- F-EP-1 (c), "Só a perda espera (Recomendado)": o aviso do provedor abre a contestação e a fecha como ganha
+  sozinho; a perda espera uma pessoa.
+- F-CA-1 (b), "Aceitar as 3 (Recomendado)": no cartão, a contestação credita sempre a conta do cartão que o
+  pagamento debitou, pelo bruto. A agenda do `CONC-ADQUIRENTE` baixa depois. **Enquanto ela não estiver na `main`,
+  a conta do cartão fica credora pelo valor contestado até um lançamento à mão** (BRIEF §2.4).
+- F-PM-1 (a), mesma resposta: contas fixas no pagamento da venda.
 
 ## Pendências externas (PRE-ADR §11)
 
