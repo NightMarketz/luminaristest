@@ -252,7 +252,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 
 ### PR-5b — telefone no cadastro e na tela
 
-32. **Cadastro:** `RegisterSchema = CreateUserSchema.extend({ recoveryPhone })`. O telefone é validado antes de criar a
+32. **Cadastro:** `RegisterSchema = CreateUserSchema.extend({ recoveryPhone })`, criado neste PR em `UserDto.ts`. O telefone é validado antes de criar a
     conta. Cria a conta e grava o telefone; se cair entre os dois, a conta nasce sem telefone e cai no item 34. Servidor
     e tela do cadastro mudam no mesmo PR: um sem o outro quebra o cadastro.
 36. **Telas:** campo no cadastro (`signup.tsx`), com o texto "usado só para avisar você se alguém pedir a recuperação
@@ -273,7 +273,8 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 43. **Estado e trilha:** `recovery-state` passa a preencher `passwordRelease: { requestedAt, availableAt }`; pedido vencido ou com
     a marca trocada devolve `null`. Os eventos
     `password.release_*` entram na allowlist, com operador, conferente, tipo do documento e conferências; sem
-    telefone, e-mail, número de documento ou CNPJ.
+    telefone, e-mail, número de documento ou CNPJ. Entra junto `password.reset_link_issued` (`userId`, `via`: `TEAM` ou
+    `OWNER`), que os itens 44 e 48 gravam: evento fora da lista lança erro (`auditCanonical.ts:503-506`) e derruba o link.
 
 ### PR-7 — tela: aviso do pedido de liberação
 
@@ -298,7 +299,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     `password.release_link_issued`; imprime o link uma vez. Zero linhas: diz o motivo (antes das 24 h: sai 4).
 40. **Cancelar pela equipe** — `… cancelar --pedido <id> --operador <quem> --motivo <texto>`; `via: 'CLI'`.
 44. **Funcionário, a pedido do dono (F-RS-1 a):** `… funcionario --email <conta> --operador <quem> --dono-pediu`: emite na hora um link
-    `origin: 'TEAM'` para conta de funcionário com vínculo ativo; grava `password.reset_link_issued` no escopo do dono.
+    `origin: 'TEAM'` para conta de funcionário com vínculo ativo; grava `password.reset_link_issued` (`via: 'TEAM'`, item 43) no escopo do dono.
 
 ### PR-8 — o dono gera o link do funcionário (depois da UT-2.2)
 
@@ -417,6 +418,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     `…/confirm`, **então** recebe 200 e 400, nunca 401; **quando** faz `GET` nas mesmas rotas ou `POST` em
     `…/password-reset/release/cancel`, **então** 401 — *Verificação:* `passwordReset.acceptance.test.ts` (as duas
     públicas) e `passwordRelease.integration.test.ts` (o cancelamento).
+37. **Dado** um funcionário com vínculo ativo, **quando** a equipe roda `funcionario … --dono-pediu`, com a trilha real
+    (sem dublê), **então** sai 1 link de 1 hora e 1 evento `password.reset_link_issued` no escopo do dono; sem
+    `--dono-pediu`, nenhum link e nenhum evento — *Verificação:* `resetPasswordCli.integration.test.ts`.
 
 **Tela e não funcional**
 
@@ -601,7 +605,7 @@ ganham o critério 27. Em `my-app/__tests__/users/`: `forgotPassword`, `resetPas
 | PR-5b | 32, 36 | o cadastro só muda com servidor e tela juntos | critérios 8, 9 e 32; `npx jest src/features/users/__tests__/recoveryPhoneCadastro.integration.test.ts --runInBand`, `npx vitest run __tests__/users/telefoneRecuperacao.test.tsx` e build de produção; invariantes: funcionário nunca é levado à página; falha da consulta não prende a pessoa | fecha ao abrir o PR |
 | PR-6 | 37, 41–43 | cancelar, fechar e mostrar são a vida do pedido para quem está na conta | critérios 29, 35 e 36, pela parte da rota; `npx jest src/features/users/__tests__/passwordRelease.integration.test.ts --runInBand`; invariantes: o pedido não guarda documento, CNPJ, telefone nem imagem; `…/release/cancel` exige sessão e só alcança a própria conta; nada em produção cria pedido ainda | fecha ao abrir o PR |
 | PR-7 | 45–46 | a faixa só existe com o estado do PR-6 | `npx vitest run __tests__/users/avisoLiberacaoSenha.test.tsx`; paridade pt/en; sem pedido, a faixa não aparece | fecha ao abrir o PR |
-| PR-7b | 38–40, 44 | abrir, esperar e emitir são o comando da equipe | critérios 7, 28 a 31 e 35; `npx jest src/jobs/__tests__/resetPasswordCli.integration.test.ts --runInBand`; invariantes: nenhum link antes de `availableAt`; a equipe nunca grava nem lê senha; o aviso sai antes de o pedido existir; o link do funcionário (item 44) nunca imprime sem `--dono-pediu` | fecha ao abrir o PR |
+| PR-7b | 38–40, 44 | abrir, esperar e emitir são o comando da equipe | critérios 7, 28 a 31, 35 e 37; `npx jest src/jobs/__tests__/resetPasswordCli.integration.test.ts --runInBand`; invariantes: nenhum link antes de `availableAt`; a equipe nunca grava nem lê senha; o aviso sai antes de o pedido existir; o link do funcionário (item 44) nunca imprime sem `--dono-pediu` | fecha ao abrir o PR |
 | PR-8 | 47–49 | o link do funcionário depende do vínculo e da tela da equipe | critério 33; `npx jest src/features/users/__tests__/passwordResetLinkDono.integration.test.ts --runInBand`; invariantes: o id de usuário nunca vem do cliente; vínculo de outro dono responde 404; o dono não gera link para si | fecha ao abrir o PR |
 
 Nenhuma peça sozinha quebra a `main`: até o PR-4 não há tela que chame as rotas, e sem as variáveis de ambiente o
@@ -622,7 +626,7 @@ B e PR-6 trazem migration).
 | PR-3 | `dev/recuperar-senha-servidor` | conferir `middleware/auth.ts` (também no PR-4 do segundo fator, #1746), `routes/auth.ts`, `authController.ts`, `factory.ts`, `originGuard.ts` | PR-1 e PR-2b | 14 arquivos, ~760 linhas (`openapi.json` gerado não conta) | as rotas existem, sem tela | `git revert`; links abertos deixam de valer |
 | PR-4 | `dev/recuperar-senha-tela` | conferir `login.tsx`, `_app.tsx`, `common.json` | PR-3; PR-2 na `main`; conta do Google provisionada | 10 arquivos, ~520 linhas | "Esqueceu a senha?" funciona | `git revert`; o botão volta ao aviso (a chave `forgotPasswordSoon` volta junto) |
 | PR-5 | `dev/telefone-recuperacao-rotas` | conferir `tenantMemberGate.ts`, `routes/auth.ts`, `factory.ts`; `schema.prisma`, `auditCanonical.ts` e `PurgeDeletedRecords.ts` no caso B | PR-1; PR-1b do segundo fator (caso A) ou nenhuma (caso B) | caso A: 8 arquivos, ~380 linhas; caso B: 15, ~790 | as rotas existem, sem tela | `git revert`; os números gravados ficam |
-| PR-5b | `dev/telefone-recuperacao-todo-dono` | conferir `authController.ts`, `signup.tsx`, `withAuth.tsx`, `common.json` | PR-5 | 13 arquivos, ~520 linhas | todo dono informa o telefone no cadastro ou no próximo login | `git revert`; os números gravados ficam e ninguém mais é perguntado |
+| PR-5b | `dev/telefone-recuperacao-todo-dono` | conferir `authController.ts`, `signup.tsx`, `withAuth.tsx`, `common.json` | PR-5 | 15 arquivos, ~530 linhas | todo dono informa o telefone no cadastro ou no próximo login | `git revert`; os números gravados ficam e ninguém mais é perguntado |
 | PR-6 | `dev/recuperar-senha-pedido-liberacao` | conferir `schema.prisma`, `authController.ts`, `routes/auth.ts`, `auditCanonical.ts`, `factory.ts` | PR-3 e PR-5 | 13 arquivos, ~620 linhas | nada muda para quem usa: ainda não há como abrir pedido | `git revert`; migration aditiva: a tabela fica vazia |
 | PR-7 | `dev/recuperar-senha-aviso-liberacao` | conferir o layout logado, `common.json` | PR-6 | 6 arquivos, ~220 linhas | nada muda até o PR-7b | `git revert`; o cancelamento segue pela rota e pelo login |
 | PR-7b | `dev/recuperar-senha-comando-equipe` | conferir `server/package.json` | PR-7; roteiro humano de vídeo e documento (o mesmo do segundo fator) | 5 arquivos, ~480 linhas | a equipe ganha o comando `password:reset`; quem está logado vê o pedido e pode cancelar | `git revert`; pedidos abertos ficam sem efeito |
@@ -642,7 +646,7 @@ B e PR-6 trazem migration).
 - **PR-5 (8):** `RecoveryContactService`, `recoveryController`, `routes/auth.ts`, `tenantMemberGate.ts` e o teste dele,
   `auth.paths.ts`, `factory.ts`, 1 teste. **Caso B (15):** mais `schema.prisma`, migration, interface, repositório,
   `auditCanonical.ts`, `PurgeDeletedRecords.ts` e `recoveryContact.integration.test.ts`.
-- **PR-5b (13):** `authController`, `auth.service.ts`, `signup.tsx`, `recovery-phone.tsx`, `withAuth.tsx`,
+- **PR-5b (15):** `UserDto.ts`, `auth.paths.ts`, `authController`, `auth.service.ts`, `signup.tsx`, `recovery-phone.tsx`, `withAuth.tsx`,
   `recovery.service.ts`, `common.json` pt e en, 2 testes novos e os 3 que chamam o cadastro hoje:
   `auth.endpoints`, `fixAuthContaLote4` e `fixAuthPrazoSessao` (`.integration.test.ts`).
 - **PR-6 (13):** `schema.prisma`, migration, interface, repositório, `PasswordReleaseService`, `PasswordResetService`,
@@ -751,7 +755,7 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
   `server/src/middleware/tenantMemberGate.ts`, `server/src/middleware/__tests__/tenantMemberGate.*`,
   `server/src/lib/factory.ts`; no caso B, também `server/prisma/schema.prisma`, `server/prisma/migrations/**`,
   `server/src/features/accounting/domain/audit/auditCanonical.ts`, `server/src/jobs/PurgeDeletedRecords.ts`.
-- **PR-5b:** `server/src/controllers/authController.ts`,
+- **PR-5b:** `server/src/controllers/authController.ts`, `server/src/features/users/dtos/UserDto.ts`,
   `server/src/controllers/__tests__/auth.endpoints.integration.test.ts`, `server/src/features/users/__tests__/**`,
   `server/src/routes/docs/auth.paths.ts`, `server/public/openapi.json`,
   `my-app/pages/users/{signup,recovery-phone}.tsx`, `my-app/lib/hoc/withAuth.tsx`,
