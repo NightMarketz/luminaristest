@@ -130,4 +130,12 @@ export class DocumentRepository implements IDocumentRepository {
       updatedAt: prismaDocument.updatedAt,
     };
   }
-} 
+
+  async failStuckProcessing(cutoff: Date): Promise<number> {
+    const { count } = await prisma.document.updateMany({
+      where: { status: DocumentStatus.PROCESSING as unknown as PrismaProcessingStatus, updatedAt: { lt: cutoff } },
+      data: { status: DocumentStatus.FAILED as unknown as PrismaProcessingStatus, processingError: 'Processing timeout', processingDate: new Date() },
+    });
+    return count;
+  }
+}

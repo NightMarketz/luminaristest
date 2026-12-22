@@ -15,7 +15,6 @@ import { collectionChargePollScheduler } from './jobs/CollectionChargePollSchedu
 import { mpReleaseReportScheduler } from './jobs/MpReleaseReportScheduler';
 import { legalParamsRecalcScheduler } from './jobs/LegalParamsRecalcScheduler';
 import { ptaxRateScheduler } from './jobs/PtaxRateScheduler';
-import { DocumentStatus } from './features/documents/models/Document.model';
 
 const PORT = process.env.PORT || 3001;
 
@@ -94,19 +93,9 @@ const purgeStartTimer = setTimeout(() => {
 // R18 — PROCESSING watchdog: every 5 minutes, fail documents stuck in PROCESSING for > 10 minutes.
 const processingWatchdog = setInterval(() => {
   const cutoff = new Date(Date.now() - 10 * 60 * 1000);
-  prisma.document.updateMany({
-    where: {
-      status: DocumentStatus.PROCESSING,
-      updatedAt: { lt: cutoff },
-    },
-    data: {
-      status: DocumentStatus.FAILED,
-      processingError: 'Processing timeout',
-      processingDate: new Date(),
-    },
-  }).then((result) => {
-    if (result.count > 0) {
-      logger.warn(`Processing watchdog: marked ${result.count} stuck document(s) as FAILED`);
+  ApplicationFactory.getInstance().getDocumentRepository().failStuckProcessing(cutoff).then((count) => {
+    if (count > 0) {
+      logger.warn(`Processing watchdog: marked ${count} stuck document(s) as FAILED`);
     }
   }).catch((err) => {
     logger.error('Processing watchdog failed', { err });

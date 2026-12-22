@@ -74,6 +74,7 @@ export interface IDynamicTableRepository {
     endValue: string,
     scope: Array<{ field: string; value: string }>,
     excludeId?: string,
+    onlyWhen?: { field: string; in: string[] },
   ): Promise<number>;
   findRowsByFieldValue(tableId: string, fieldName: string, value: string): Promise<IDynamicTableData[]>;
   /**

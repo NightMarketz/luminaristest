@@ -687,6 +687,11 @@ o PR-3 e o PR-4, o "fechar mesmo assim" só existe pela API. Não há cliente em
 
 ## 13. Fatias seguintes (fora deste BRIEF)
 
+> **22/12, depois deste BRIEF:** as quatro fatias da tabela já têm BRIEF:
+> [`CONCILIACAO-CONTAS`](BE-INCR-FECHAMENTO-CONCILIACAO-CONTAS-brief.md) (a primeira) e
+> [`DEMONSTRACOES-NOTAS-ECD`](BE-INCR-FECHAMENTO-DEMONSTRACOES-NOTAS-ECD-brief.md) (as outras três). Eles ligam os ids
+> reservados pelo §4.3, e valem no lugar da coluna "por que foi cortada".
+
 | Fatia | O que é | Por que foi cortada | O que já fica pronto aqui |
 |---|---|---|---|
 | Conciliação de contas (PRE-ADR §6 itens 8 a 15) | Saldo × composição por conta e mês | Pergunta 5 ao contador decide entre F-FA-4 (a) e (b) e pode devolver o fork ao dono; pergunta 3 calibra quais contas | Id `ACCOUNTS_RECONCILED` |

@@ -320,7 +320,7 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     expect([row.status, Number(row.paidCents)]).toEqual(['OPEN', 0]);
     expect((await retencoes(t)).every((x) => x.status === 'REVERSED')).toBe(true);
     expect((await titulo(agregado.id)).status).toBe('CANCELLED');
-  });
+  }, 180000); // mesmo prazo do beforeAll deste arquivo: passa de 5 s em shard lento (CI 2/4)
 
   it('Onda 2.1 / item 21: razão do PAYMENT já estornado (commit 1 sozinho) + CSRF da parcela viva ⇒ reconcilePayables conclui: estorna a CSRF no razão, encolhe o agregado e devolve o bruto', async () => {
     const t = (await criarTitulo(cp.B, 'NF-B21', 100_000, '2026-10-05')).body.data.id as string;

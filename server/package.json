@@ -35,7 +35,7 @@
     "test:unit": "jest --selectProjects unit --forceExit",
     "test:integration": "node scripts/test-integration-sharded.mjs",
     "test:integration:single": "jest --selectProjects integration --runInBand --forceExit",
-    "test:acceptance": "jest --selectProjects acceptance --runInBand --forceExit",
+    "test:acceptance": "jest --selectProjects acceptance --runInBand --detectOpenHandles",
     "test:changed": "jest --changedSince=origin/main --selectProjects unit --forceExit",
     "test:coverage": "jest --coverage --runInBand --forceExit",
     "test:watch": "jest --selectProjects unit --watch",

@@ -192,7 +192,7 @@ sequenceDiagram
 
 | Precisa de... | Vai em... |
 |---|---|
-| Disparar HTTP para sales/expenses | `FinanceService.X()` — nunca chame `DynamicTableService` direto |
+| Disparar HTTP para sales/expenses | `FinanceService.X()` — o padrão. Hoje a exceção é `hooks/expenses/useExpensesData.ts` (delete chama `DynamicTableService.deleteRecord` direto) |
 | Descobrir tabelas (expensesTable, salesTable) | `useFinanceData(tables)` |
 | Formatar valor monetário em chart (sem Context) | `formatBRL(value)` |
 | Formatar em componente React | `useFormatCurrency()` ou `useRenderTypedValue()` |
