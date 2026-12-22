@@ -268,11 +268,11 @@ recuperação. É mais um dado pessoal guardado."). O que o BRIEF herda:
 
 | Ponto | Regra |
 |---|---|
-| Onde mora | Tabela própria da conta, `UserRecoveryContact` (telefone, número anterior, data da troca). Não é coluna do `User`, para não vazar nas respostas que devolvem o usuário, nem da linha do segundo fator, que some ao desligar. Nasce no primeiro dos dois nós que for implementado; hoje é o BRIEF do segundo fator (PR #1746) |
+| Onde mora | Tabela própria da conta, `UserRecoveryContact`, com um histórico ao lado: uma linha por número trocado, com a data. Não é coluna do `User`, para não vazar nas respostas que devolvem o usuário, nem da linha do segundo fator, que some ao desligar. Nasce no primeiro dos dois nós que for implementado; hoje é o BRIEF do segundo fator (PR #1746) |
 | Quem informa | A conta dona de dados. O funcionário não: quem o libera é o dono |
 | Conta nova | Campo do cadastro |
 | Conta que já existe | Uma tela logo depois do login, até informar. *Leitura da sessão:* é obrigatório, porque "Opcional" era outra opção e não foi escolhida |
-| Trocar | Com segundo fator ligado, pede o código. Sem ele, pede a senha atual e avisa no e-mail cadastrado. Nos dois casos o número anterior também é avisado por 30 dias |
+| Trocar | Com segundo fator ligado, pede o código. Sem ele, pede a senha atual e avisa no e-mail cadastrado. Nos dois casos **todo** número trocado nos últimos 30 dias é avisado, não só o último: duas trocas seguidas não podem apagar o número verdadeiro |
 | Uso | Só avisar o titular de um pedido de recuperação. Não serve para login, SMS nem contato comercial. A tela mostra os 4 últimos dígitos; fica fora da trilha e do log |
 | Apagar | Quando a conta é apagada. Desligar o segundo fator não apaga: a finalidade continua |
 
