@@ -2,12 +2,12 @@
 id: "D-2026-12-22-F-E1D-11-PACOTE-NAO-PAGO"
 tipo: "decisao"
 dominio: "contabil"
-titulo: "F-E1D-11: pacote não pago e usado em parte cancela na hora; o cliente deve só o que foi baixado do saldo, como conta a receber, sem multa (dono, 22/12)"
+titulo: "F-E1D-11 e F-E1D-12: pacote vencido com saldo é devolvido por decisão do operador, com motivo; pacote não pago e usado em parte cancela na hora; o cliente deve só o que foi baixado do saldo, como conta a receber, sem multa (dono, 22/12)"
 estado: "decided"
-autorizacao: "dono, chat, 2026-12-22, questionários 4, 5 e 6 (AskUserQuestion): 'Aqui depende da lei do consumidor'; 'Pesquise o preço por pacote, não só a lei que deve devolver o preço'; 'O que foi baixado do saldo (Recomendado)'. Ratifica o F-E1D-11. Não é 'executa' do BRIEF."
+autorizacao: "dono, chat, 2026-12-22, questionários 4, 5 e 6 (AskUserQuestion): 'Aqui depende da lei do consumidor'; 'Pesquise o preço por pacote, não só a lei que deve devolver o preço'; 'O que foi baixado do saldo (Recomendado)'. Ratifica o F-E1D-11. 7º questionário, F-E1D-12: 'O operador decide (Recomendado)'. Não é 'executa' do BRIEF."
 atualizado: "2026-12-22"
 ---
-# D-2026-12-22 — F-E1D-11: pacote não pago e usado em parte
+# D-2026-12-22 — F-E1D-11 (pacote não pago e usado em parte) e F-E1D-12 (pacote vencido com saldo)
 
 **Fork:** `docs/accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md` §1 e itens F1 a F5. **Lacuna:** L-20261222-133152-a06d.
 
@@ -39,8 +39,23 @@ Devolver só o que sobrou deixaria os R$ 300,00 devidos numa venda encerrada, e 
 - Enquanto o código da `VENDA-PARCELADA` não está na `main`, o caso é recusado com um aviso que **não** manda receber
   o total primeiro: diz que o cliente deve só o usado e que o cancelamento chega em breve.
 
+## F-E1D-12 — pacote pago com saldo vencido (dono, chat, 22/12/2026, 7º questionário)
+
+**Pergunta:** pacote pago que venceu com saldo. O cliente pagou R$ 1.000, usou R$ 300, o prazo passou e ele pede os
+R$ 700. Quando vence, o sistema já lança os R$ 700 como receita. O que o sistema faz?
+**Resposta (literal):** "O operador decide (Recomendado)". Texto da opção: "Caso a caso, com motivo registrado. Se
+devolver, o sistema desfaz a receita dos R$ 700. A validade continua valendo para quem não pede."
+**Por que foi ao dono:** Odoo e ERPNext não têm regra para isso, e a lei não tem regra expressa (CDC art. 51, IV pode
+ser lido contra a perda total; dossiê, ponto 5).
+**O que vira:** opção (c). Sem o pedido do operador, o pacote vencido segue recusado. Com o pedido e o motivo
+escrito, o vencimento é desfeito (o saldo e o passivo voltam, a receita `3.4` sai, em lançamento novo datado em
+período aberto) e a devolução segue a regra normal. Itens G1 a G8 do BRIEF. A nota fiscal do valor vencido, quando
+existe, não é cancelada pelo sistema: fica pendência e pergunta ao contador.
+
+O F-E1D-13 (validade do valor que volta quando um uso é devolvido) **não** foi ao dono: foi respondido pelo Odoo
+(D-2026-12-03-ODOO), na opção (b). O registro está no BRIEF, §8.
+
 ## O que esta decisão não faz
 
-Não autoriza código: falta o `executa`. Não decide o pacote **vencido** com saldo pago (F-E1D-12) nem a validade do
-saldo que volta quando um uso é devolvido (F-E1D-13): os dois estão PENDENTES no BRIEF. Pacote por sessões contadas é
+Não autoriza código: falta o `executa`. Pacote por sessões contadas é
 outro planejamento (L-20261222-145541-6cf6, onda 2; o dono respondeu "Sim, na onda 2 (Recomendado)").

@@ -1,10 +1,9 @@
 # BE-INCR-E1-DEVOLUCAO-PACOTE — devolução e cancelamento de venda de pacote (BRIEF)
 
-> **Verdade:** os forks F-E1D-1 a 11 estão decididos pelo dono (28/11 e 22/12/2026). O BRIEF cobre **só pacote**,
-> está cortado em 6 PRs e **ainda não tem `executa`**: nenhum código pode começar.
-> **Risco:** dois forks novos estão **PENDENTES** (F-E1D-12, pacote vencido com saldo pago; F-E1D-13, validade do
-> saldo que volta) e um ponto é **leitura da sessão, a confirmar** (§3, ⚠). Os PRs A a D não dependem deles. Nenhuma
-> simulação foi executada: são contas no papel sobre o código lido.
+> **Verdade:** os forks F-E1D-1 a 13 estão respondidos (28/11 e 22/12/2026; o F-E1D-13 pelo Odoo). O BRIEF cobre
+> **só pacote**, está cortado em 7 PRs e **ainda não tem `executa`**: nenhum código pode começar.
+> **Risco:** um ponto é **leitura da sessão, a confirmar pelo dono** na frase de `executa` (§3, ⚠). Nenhuma
+> simulação foi executada: são contas no papel sobre o código lido. Duas perguntas ao contador seguem abertas (§9).
 
 Este arquivo substitui o questionário de 22/10 (no histórico: `git log -p`). A seção **B8** foi mantida porque o
 código a cita.
@@ -20,7 +19,10 @@ saída. Depois deste BRIEF:
 - pacote **não pago** e usado em parte é cancelado na hora: o cliente fica devendo só o que usou (a soma do que foi
   baixado do saldo), como conta a receber, sem multa;
 - pacote sem saldo (todo usado) é recusado com aviso;
-- serviço pago com saldo e devolvido: o valor volta ao pacote.
+- pacote **vencido** com saldo: o operador decide caso a caso, com motivo escrito. Se devolver, a receita lançada no
+  vencimento é desfeita. Para quem não pede, a validade continua valendo;
+- serviço pago com saldo e devolvido: o valor volta ao pacote. Se o pacote já tinha vencido, esse valor volta com
+  prazo novo.
 
 O dinheiro não sai do caixa aqui. O que o salão deve ao cliente fica como crédito em `1.1.2.01`; pagar esse crédito é
 do nó `ESTORNO-PAGAMENTO`.
@@ -50,6 +52,9 @@ Nó: `docs/plano/nos/E1-DEVOLUCAO.md` (nasce no PR #1737). Origem: linha E-1 do 
 | F-E1D-8 | O reprocessamento refaz a devolução | **(a)** sim | 22/12: "O reprocessamento conserta o que ficou pela metade." |
 | F-E1D-10 | Serviço pago com saldo e devolvido | **(a)** o saldo volta ao pacote | 22/12: "Volta ao pacote (Recomendado)" — "O cliente recupera a sessão e usa depois. Não há dinheiro a devolver, porque ele já pagou na compra do pacote." |
 | F-E1D-11 | Pacote não pago e usado em parte | cobra só o usado; o usado é a soma do que foi baixado do saldo; vira conta a receber; sem multa; o cancelamento não espera o pagamento | 22/12: "Aqui depende da lei do consumidor" (pesquisa no dossiê) e, depois dela: "O que foi baixado do saldo (Recomendado)" — "Soma o valor real de cada uso, já gravado. Usou 3 vezes a R$ 100, deve R$ 300. O cliente viu esse preço ao usar, então é o mais fácil de defender. Sem multa." |
+
+| F-E1D-12 | Pacote com saldo **vencido**: o cliente pede de volta | **(c)** o operador decide caso a caso, com motivo registrado; se devolver, desfaz a receita do vencimento | 22/12 (7º questionário): "O operador decide (Recomendado)" — "Caso a caso, com motivo registrado. Se devolver, o sistema desfaz a receita dos R$ 700. A validade continua valendo para quem não pede." |
+| F-E1D-13 | Validade do valor que volta quando um uso é devolvido | **(b)** se o saldo já venceu, o valor volta com prazo novo; se não venceu, a validade não muda | **RESPONDIDO — D-2026-12-03-ODOO** (não foi ao dono). Detalhe no §8 |
 
 F-E1D-2 e F-E1D-9 (produto) são do BRIEF do produto. Pacote por sessões contadas não existe hoje e não entra aqui: é
 a lacuna `L-20261222-145541-6cf6`, onda 2.
@@ -83,6 +88,9 @@ Raiz dos caminhos: `server/src/`. Grau: **V** = lido no arquivo; **I** = inferid
 | F16 | A família `/api/sales` é "só dono" no portão de funcionário | `middleware/tenantMemberGate.ts:94` | V |
 | F17 | Liquidação em cartão debita `1.1.2.02`; em dinheiro, `1.1.1.02`; conta de controle dos títulos: `1.1.2.03` | `features/accounting/fixtures/ChartOfAccountsFixture.ts:249,272-278` | V |
 | F18 | Venda mista com item de pacote lança o total como receita, sem passivo e sem saldo (lacuna `L-20261222-123806-27e0`) | `SalePackageSoldBridge.ts:57` | I |
+| F20 | O vencimento grava o movimento `expiry` (chave `expiry:<balanceId>:<dia>`, com sufixo `:2`, `:3` se o mesmo saldo vencer de novo) e depois lança `sale.package.expired` D `2.1.1.01` / C `3.4`, com `sourceId` = a chave do movimento, datado no dia seguinte ao vencimento | `PackageBalanceService.ts:174-227`; `features/accounting/ports/AccountingSyncPort.ts:276-290`; `features/accounting/fixtures/ChartOfAccountsFixture.ts:98` | V |
+| F21 | Com o perfil da unidade em `CONSUMO`, o vencimento também emite uma NFS-e do valor vencido | `accountingSyncReconcile.job.ts:1558-1559,1603` | V |
+| F22 | A validade nova de um saldo vazio é a da compra; saldo com resto fica com a mais longa. O cálculo do último dia válido já existe | `PackageBalanceService.ts:85,104-107,383` | V |
 | F19 | Tela: o modal de devolução tem um texto só | `my-app/features/dashboard/category-views/finance/components/sales/SaleActionModals.tsx:228-290` | V |
 
 ## 3. O que cada caso faz
@@ -97,7 +105,7 @@ de pacote (BRIEF da `VENDA-PARCELADA`, código `INSTALLMENT_SALE_PACKAGE_UNSUPPO
 | **Paga**, usada em parte | não existe: venda paga não cancela (F8) | **movimento `reversal` = R; `sale.package.refund` D `2.1.1.01` / C `1.1.2.01` = R**; `sale.package.sold` e `sale.settled` ficam; sem 3.2 |
 | **Não paga**, usada em parte | **movimento `reversal` = R; `sale.package.refund` = R; título a receber de U** (abertura D `1.1.2.03` / C `1.1.2.01` = U) | igual, sem 3.2 |
 | Sem saldo (todo usado) | **400 `PACKAGE_FULLY_CONSUMED`** | **400 `PACKAGE_FULLY_CONSUMED`** |
-| Saldo vencido | **400 `PACKAGE_EXPIRED_BALANCE`**, como contenção, até o F-E1D-12 | o mesmo |
+| Saldo vencido | sem o pedido do operador: **400 `PACKAGE_EXPIRED_BALANCE`**. Com o pedido e o motivo (PR-G): **desfaz o vencimento** (o saldo e o passivo voltam, a receita `3.4` sai) e segue a linha de cima que couber | o mesmo |
 
 A linha "não paga, usada em parte" só existe depois do PR-F. Antes dele, o caso responde 400
 `PACKAGE_PARTIAL_UNPAID_PENDING`, com o texto: "O cliente deve só o que usou (R$ {U}). O cancelamento de pacote não
@@ -134,6 +142,9 @@ S6: R(A) = min(1.000, max(0, 1.700 − 1.000)) = 700. S7: R(B) = min(1.000, 1.70
 
 | # | Situação | O que acontece |
 |---|---|---|
+| S15 | Pacote pago de 1.000, 3 usos, **vencido** (o job baixou 700 do saldo e lançou D `2.1.1.01` / C `3.4` = 700). O operador devolve com "devolver saldo vencido" e motivo | Movimento `expiry_reversal` de 700: saldo 0 → 700. Estorno do `sale.package.expired`: `3.4` 700 → 0; `2.1.1.01` 0 → −700. Depois, a regra do pago usado em parte (S3): `reversal` 700, `sale.package.refund` 700. Final: saldo 0; `2.1.1.01` 0; `3.4` 0; `1.1.2.01` −700; `3.1` 300 |
+| S16 | O mesmo, com duas compras vencidas juntas (A e B, 1.700 vencidos) e o operador devolve só A | O vencimento é desfeito **inteiro** (1.700 voltam ao saldo e ao passivo). A leva R(A) = 700. Os 1.000 de B continuam com a validade antiga, já passada, e **vencem de novo** na passada seguinte do job, com chave nova (`…:2`, F20): `3.4` termina em 1.000 |
+| S17 | O vencimento foi lançado em mês que já fechou | O estorno é lançamento novo, datado **hoje** (regra do estorno em período aberto: `ADR-INCR-AP-accounts-payable.md:134-136`, trilho T5), com o dia do vencimento e o motivo no histórico. O mês fechado não é tocado |
 | S9 | Arrependimento em 7 dias, venda fora do salão (CDC art. 49): não cobrar o usado | Com o que este BRIEF entrega: o operador devolve cada uso (S8, o valor volta ao saldo) e depois devolve o pacote, já sem uso (S1 ou S4). Nada é cobrado. A ordem importa: uso primeiro, pacote depois |
 | S10 | Serviço com defeito (CDC art. 20), pacote ainda vivo | O mesmo caminho: devolve o uso; o valor volta ao saldo e U diminui |
 | S11 | Duas devoluções da mesma venda ao mesmo tempo | 1 movimento `reversal` (chave única), 1 lançamento por `sourceId`, 1 título (chave única do título). A 2ª lê R do movimento gravado |
@@ -142,7 +153,7 @@ S6: R(A) = min(1.000, max(0, 1.700 − 1.000)) = 700. S7: R(B) = min(1.000, 1.70
 | S14 | O mês de hoje não está `OPEN` | A guarda de período roda antes de tocar o saldo: nada muda; pendência `ACCOUNTING_PERIOD_NOT_OPEN` |
 
 A intenção fica gravada antes dos efeitos: é o status `Cancelled`/`Returned` da venda. Os passos que podem recusar
-(itens C1 e C2) vêm antes da mudança de status. Quem retoma: a passada seguinte, se a venda ainda está na janela; o
+(itens C1, C2, E3, E4 e G2) vêm antes da mudança de status. Quem retoma: a passada seguinte, se a venda ainda está na janela; o
 "reprocessar pendências", para pendência gravada; a varredura única, para as vendas antigas.
 
 ### O que a guarda `SaleReturnGuard` passa a fazer (devolução de venda paga)
@@ -187,8 +198,8 @@ receber.
   barre não toca saldo nem razão e deixa a pendência com o código próprio: (i) consumo com débito pendente →
   `PACKAGE_CONSUMPTION_PENDING`; (ii) `partial` em venda não paga, enquanto o PR-F não existe →
   `PACKAGE_ORIGIN_REVERSED`, como hoje; (iii) `partial` sem mapper → `NO_MAPPER_FOR_UNIT`; (iv) período de hoje
-  fechado → `ACCOUNTING_PERIOD_NOT_OPEN`; (v) saldo com movimento `expiry` posterior ao crédito da venda →
-  `PACKAGE_EXPIRED_BALANCE` (contenção do F-E1D-12). Passou: tira o saldo e, em `partial`, lança o
+  fechado → `ACCOUNTING_PERIOD_NOT_OPEN`; (v) saldo com movimento `expiry` posterior ao crédito da venda e
+  ainda não desfeito → `PACKAGE_EXPIRED_BALANCE` (o vencido só volta pelo pedido do operador, PR-G). Passou: tira o saldo e, em `partial`, lança o
   `sale.package.refund` com o R lido do movimento, sem estornar o `sale.package.sold`. Testes T-B3 e T-B4.
 - **B4.** Ramo `Returned`, venda de pacote ("de pacote" = `isAllPackageSale` **ou** existe movimento `credit` da
   venda): não lança o 3.2; segue o B3; **não** estorna o `sale.settled` (⚠). Data do lançamento: o dia da devolução
@@ -213,7 +224,8 @@ receber.
 
 **PR-C — borda do servidor: recusa, guarda e prévia (depois do PR-B)**
 - **C1.** `SalesCancellationService.transition`, antes de mudar o status, para venda com crédito de pacote: confere
-  o consumo pendente (400 `PACKAGE_CONSUMPTION_PENDING`); saldo vencido (400 `PACKAGE_EXPIRED_BALANCE`); resíduo 0
+  o consumo pendente (400 `PACKAGE_CONSUMPTION_PENDING`); saldo vencido (400 `PACKAGE_EXPIRED_BALANCE`, "Este pacote venceu. A devolução do saldo vencido depende de decisão
+  do responsável." — o PR-G troca o texto e abre o caminho); resíduo 0
   (400 `PACKAGE_FULLY_CONSUMED`, "Este pacote não tem saldo a devolver: foi todo usado."); `partial` sem mapper (400
   `NO_MAPPER_FOR_UNIT`); `partial` em venda não paga (400 `PACKAGE_PARTIAL_UNPAID_PENDING`, texto do §3, até o
   PR-F). Todos `ValidationError` com `errorCode`; nenhum responde 401. Teste T-C1.
@@ -241,12 +253,43 @@ receber.
   `SALE_RETURN_PACKAGE_ORIGIN_REVERSED` quando nenhum crédito daquele cliente × pacote está vivo (todos com
   `reversal`): "O pacote deste serviço já foi cancelado. A devolução deste serviço ainda não está disponível."
   Teste T-E2.
-- **E4.** Validade do saldo que volta: **F-E1D-13, PENDENTE**. Até a resposta, a validade não muda; se o saldo já
-  venceu, recusa com 400 `PACKAGE_EXPIRED_BALANCE` (contenção). Teste T-E3.
+- **E4.** Validade do valor que volta (F-E1D-13 (b)). Saldo ainda dentro da validade: ela não muda. Saldo já
+  vencido **e zerado** pelo vencimento: o valor volta com prazo novo, o do pacote contado do dia da devolução, pelo
+  mesmo cálculo da compra (F22: saldo vazio recebe a validade nova). Saldo com a validade passada e ainda com resto
+  (o job de vencimento ainda não passou): 400 `PACKAGE_EXPIRY_IN_PROGRESS`, "O saldo deste pacote está vencendo.
+  Tente de novo amanhã.", para o prazo novo não estender o resto. Teste T-E3.
 - **E5.** `reconcileSaleReturns` refaz E2 (saldo → 3.2 → estorno da liquidação), idempotente. Teste T-E4.
 - **E6.** IBS/CBS: o `debit_reversal` entra no FIFO **devolvendo o valor à camada de onde o uso saiu** e gera aviso
   das regras da devolução (Dec. 12.955 art. 57 § 1º I), sem débito nem crédito automático (§9). Teste T-E5.
 - **E7.** Prévia e tela: o desfecho "o valor volta ao pacote" (§6). Teste V6.
+
+**PR-G — pacote vencido: o operador decide (F-E1D-12; depois do PR-C)**
+- **G1.** DTO de `cancel` e `return`: campo novo `refundExpired: boolean` (opcional, padrão falso). Com
+  `refundExpired = true`, `reason` é **obrigatório** (1 a 500 caracteres, sem contar espaços nas pontas); sem ele,
+  400 `PACKAGE_EXPIRED_REFUND_REASON_REQUIRED`, na validação do DTO, antes de qualquer leitura. Teste T-G1.
+- **G2.** `SalesCancellationService.transition`: saldo vencido **sem** `refundExpired` → 400
+  `PACKAGE_EXPIRED_BALANCE`, agora com o texto "Este pacote venceu. Para devolver o saldo vencido, marque 'Devolver
+  saldo vencido' e escreva o motivo." Com `refundExpired`: confere, antes de mudar o status, que o período de hoje
+  está `OPEN` (400 `ACCOUNTING_PERIOD_NOT_OPEN`) e que o lançamento do vencimento não está conciliado (400 com o
+  código que o estorno já usa). O motivo é gravado no campo `reason` da venda, como hoje. Quem pode: quem já pode
+  devolver venda (o dono da conta, com permissão de editar vendas; F16). Nenhuma permissão nova. Teste T-G2.
+- **G3.** `PackageBalanceService.reverseExpiry(scope, movementKey)`: grava o movimento `expiry_reversal` (chave única
+  pela chave do vencimento: idempotente) e soma o valor vencido ao saldo, na mesma transação. A validade do saldo
+  **não** muda. Teste T-G3.
+- **G4.** Ponte, antes do B3: para cada vencimento do saldo posterior ao crédito da venda e ainda não desfeito —
+  `reverseExpiry` (commit 1) e `reverseEntry` do `sale.package.expired` daquela chave (commit 2), datado **hoje**,
+  com o motivo do operador e o dia do vencimento no histórico (S17). Depois segue o B3: o resíduo já enxerga o valor
+  de volta. O que sobrar no saldo e for de outra compra vence de novo na passada seguinte (S16); nada especial.
+  Cabeçalho `atomicUntil` (Contrato §2.3). Testes T-G4 e T-G5.
+- **G5.** `reconcileSaleReturns` e `reconcileSaleCancellations` refazem o G4 quando a venda tem `refundExpired`
+  gravado (o campo vai no registro da venda junto do motivo) e o estorno ainda não saiu. Teste T-G6.
+- **G6.** IBS/CBS: o `expiry_reversal` entra no FIFO **desfazendo** o vencimento daquela chave (o valor volta às
+  camadas de onde saiu) e gera aviso; sem débito automático (§9). Teste T-G7.
+- **G7.** NFS-e do vencido (F21): o sistema **não** cancela a nota. Se ela existe e está autorizada, a devolução
+  grava a pendência `PACKAGE_EXPIRY_NFSE_LIVE` para o financeiro, e a prévia avisa (§6). O que fazer com a nota é
+  pergunta ao contador (§9). Teste T-G8.
+- **G8.** Prévia e tela (§6): o valor vencido, a caixa "Devolver saldo vencido", o motivo obrigatório e o aviso de
+  que a receita será desfeita. Testes V8 e V9.
 
 **PR-F — pacote não pago e usado em parte (F-E1D-11; depois do PR-C e do código da `VENDA-PARCELADA` na `main`)**
 - **F1.** Sai a recusa `PACKAGE_PARTIAL_UNPAID_PENDING` (C1) e a guarda B3 (ii).
@@ -285,16 +328,22 @@ export type PackageReversalOutcome =
 residualOfSale(scope, saleId, tx?): Promise<{ creditCents: number; residualCents: number } | null>;
 reverseCreditFromSale(scope, saleId): Promise<PackageReversalOutcome>;
 returnConsumption(scope, saleId): Promise<{ returnedCents: number } | null>;   // movimento 'debit_reversal'
+reverseExpiry(scope, movementKey): Promise<{ restoredCents: number }>;         // movimento 'expiry_reversal' (PR-G)
 
 // features/sales/dtos/SalesCancellationDto.ts  (PR-C; PR-E e PR-F acrescentam valores ao enum)
 export const ReversalPreviewSchema = z.object({
   tableId: z.string().min(1), saleId: z.string().min(1), target: z.enum(['cancel', 'return']),
 }).strict();
+// PR-G: CancelSaleSchema / ReturnSaleSchema ganham
+//   refundExpired: z.boolean().optional()
+//   .superRefine: refundExpired === true exige reason com 1..500 caracteres úteis
 export const PackageReversalSchema = z.object({
   kind: z.enum(['full', 'partial', 'partial_owed', 'consumption_returned']),
   refundCents: z.number().int().min(0),   // sai do saldo (full, partial, partial_owed) ou volta a ele (consumption_returned)
   consumedCents: z.number().int().min(0), // U
   owedCents: z.number().int().min(0),     // título aberto; > 0 só em 'partial_owed'
+  expiredCents: z.number().int().min(0),  // PR-G: valor vencido que só volta com refundExpired; 0 se não há
+  expiryNfseLive: z.boolean(),            // PR-G: há NFS-e do vencido autorizada
 }).strict();
 export const ReversalPreviewResultSchema = z.object({
   allowed: z.boolean(),
@@ -313,13 +362,13 @@ export const ReversalPreviewResultSchema = z.object({
 | Borda | Resposta |
 |---|---|
 | Dado antigo | Venda já `Cancelled`/`Returned`: a varredura do B8 repara. Movimento `reversal` antigo tem sempre o crédito inteiro: lido como `reversed`. Venda `Returned` com o 3.2 errado: estornado no B6 |
-| Repetição | 2ª chamada de `cancel`/`return`: 400, a venda não está mais `Finalized`. Ponte e reprocessamento repetidos: 1 movimento `reversal` ou `debit_reversal` por venda, 1 lançamento por `sourceId`, 1 título pela chave única |
+| Repetição | 2ª chamada de `cancel`/`return`: 400, a venda não está mais `Finalized`. Ponte e reprocessamento repetidos: 1 movimento `reversal` ou `debit_reversal` por venda, 1 `expiry_reversal` por vencimento, 1 lançamento por `sourceId`, 1 título pela chave única |
 | Concorrência | S11 e S13. A conferência do C1 é atalho; a que vale é a de dentro da transação (B2). A pendência `PACKAGE_ORIGIN_REVERSED` sobra em dois casos: R deu 0 numa corrida entre C1 e a ponte; e venda não paga usada em parte antes do PR-F. Em venda já cancelada com pacote sem saldo, ela é fechada (B6) |
 | Uso errado | Corpo fora do schema: 400. `saleId` de outro tenant, inexistente ou de outra tabela: 404 |
 | Quem pode | O dono da conta (família "só dono", F16) com permissão de editar vendas; sem ela, 403 e nada muda. A prévia pede a mesma permissão da escrita |
 | Limite | `refundCents` e `owedCents` inteiros e ≤ `MAX_CENTS`; acima, `MAX_CENTS_EXCEEDED`. Varredura: 200 vendas por passada |
 | Efeito ao lado | Saldo e movimentos → `PackageBalanceService`; lançamentos → `PostingService`/`AccountingSyncService`; título e abertura → o serviço de títulos da `VENDA-PARCELADA`; pendências e `JobWatermark` → o job |
-| Formato gravado | Movimentos: `reversal` (`saleId` da venda de pacote, `deltaCents` = R) e `debit_reversal` (`saleId` da venda de consumo). Lançamento: `sale.package.refund`, `sourceId` = `saleId`. Título: `originType` `PACKAGE_USED`, `originRef` = `saleId`, `installmentNumber` 1 |
+| Formato gravado | Movimentos: `reversal` (`saleId` da venda de pacote, `deltaCents` = R), `debit_reversal` (`saleId` da venda de consumo) e `expiry_reversal` (`saleId` = a chave do vencimento desfeito). Venda: `refundExpired` e `reason`. Lançamento: `sale.package.refund`, `sourceId` = `saleId`. Título: `originType` `PACKAGE_USED`, `originRef` = `saleId`, `installmentNumber` 1 |
 
 ## 6. Tela: o que o operador vê
 
@@ -332,6 +381,7 @@ Arquivos: `SaleActionModals.tsx` (`SaleReasonModal`), `sales.service.ts`, `useSa
 | Pago, usado em parte | "O cliente já usou R$ {U} deste pacote. Só R$ {R} serão devolvidos, como crédito do cliente até o reembolso." | "Pacote devolvido em parte: R$ {R} de R$ {total}." |
 | Não pago, usado em parte (PR-F) | "O cliente já usou R$ {U} deste pacote. O saldo de R$ {R} sai da conta dele, e os R$ {U} usados viram uma conta a receber em nome dele, com vencimento hoje. Sem multa." | "Pacote cancelado. Conta a receber de R$ {U} aberta." |
 | Serviço pago com saldo (PR-E) | "Este serviço foi pago com saldo de pacote. Os R$ {valor} voltam ao saldo do pacote do cliente." | "Devolução registrada. R$ {valor} voltaram ao pacote." |
+| Vencido (PR-G) | "Este pacote venceu em {dia}. R$ {vencido} foram lançados como receita no vencimento." Caixa **"Devolver o saldo vencido"**; marcada, aparece: "A receita de R$ {vencido} lançada no vencimento será desfeita. Escreva o motivo." O motivo vira obrigatório e o confirmar só habilita com ele. Com nota do vencido: "Existe uma nota fiscal do valor vencido. Ela não é cancelada aqui; fica uma pendência para o financeiro." Sem marcar a caixa, o confirmar fica desabilitado | "Pacote devolvido: R$ {R}. A receita do vencimento foi desfeita." |
 | Recusado | O texto do `errorCode`, no lugar da explicação; confirmar desabilitado | — |
 | Ponte falhou (`packageReversal: null` em venda de pacote) | — | "Devolução registrada. O saldo do pacote será ajustado em seguida." |
 
@@ -360,7 +410,15 @@ utilitário de moeda da tela, a partir dos centavos da prévia.
 18. **Dado** uma venda de pacote da unidade A e um saldo do mesmo cliente e pacote na unidade B, **quando** o operador devolve a venda da unidade A, **então** só o saldo e o razão da unidade A mudam — *Verificação:* `integration` (T-B5).
 19. **Dado** uma venda só de serviço, sem pacote e paga em dinheiro, **quando** o operador a devolve, **então** o resultado é o de hoje e `packageReversal` é `null` — *Verificação:* `integration` (T-C4).
 
-- [ ] O modal mostra o texto de cada desfecho da tabela do §6, com os valores da prévia — *Verificação:* `vitest` (V1, V2, V3, V6, V7).
+20. **Dado** um pacote pago de R$ 1.000,00 com 3 usos de R$ 100,00 e o saldo de R$ 700,00 já vencido (receita `3.4` = 70.000), **quando** o operador devolve a venda com `refundExpired` e um motivo, **então** existe um movimento `expiry_reversal` de 70.000, o `sale.package.expired` está estornado com o motivo no histórico, `3.4` = 0, `2.1.1.01` = 0, `1.1.2.01` fica credor em 70.000 e o motivo está gravado na venda (S15) — *Verificação:* `integration` (T-G4).
+21. **Dado** o mesmo pacote, **quando** o operador manda `refundExpired = true` sem motivo (ausente, vazio ou só espaços), **então** a resposta é 400 `PACKAGE_EXPIRED_REFUND_REASON_REQUIRED` e nada muda; e **quando** devolve sem `refundExpired`, **então** a resposta é 400 `PACKAGE_EXPIRED_BALANCE` e nada muda — *Verificação:* `integration` (T-G1, T-G2).
+22. **Dado** o mesmo pacote com o vencimento lançado em mês `HARD_CLOSED` e o mês de hoje `OPEN`, **quando** o operador devolve com `refundExpired` e motivo, **então** o estorno do `sale.package.expired` é datado hoje, traz o dia do vencimento no histórico e nenhum lançamento do mês fechado muda (S17) — *Verificação:* `integration` (T-G5).
+23. **Dado** a devolução do critério 20 já feita, **quando** a ponte ou o reprocessamento rodam de novo, **então** não nasce outro `expiry_reversal`, outro estorno nem outro `reversal` — *Verificação:* `integration` (T-G6).
+24. **Dado** o mesmo pacote com NFS-e do vencido autorizada, **quando** o operador devolve com `refundExpired` e motivo, **então** a nota continua autorizada e existe a pendência `PACKAGE_EXPIRY_NFSE_LIVE` — *Verificação:* `integration` (T-G8).
+25. **Dado** um uso de R$ 100,00 pago com saldo de um pacote que depois venceu e zerou, **quando** o operador devolve esse uso, **então** o saldo fica em 10.000 com validade = dia da devolução + o prazo do pacote; e **dado** um pacote ainda dentro da validade, **então** a validade não muda — *Verificação:* `integration` (T-E3).
+
+- [ ] O modal mostra o texto de cada desfecho da tabela do §6, com os valores da prévia — *Verificação:* `vitest` (V1, V2, V3, V6, V7, V8).
+- [ ] No pacote vencido, o confirmar só habilita com a caixa "Devolver o saldo vencido" marcada e o motivo preenchido, e o aviso de que a receita será desfeita aparece ao marcar — *Verificação:* `vitest` (V9).
 - [ ] Enquanto a prévia carrega, o modal mostra o indicador e o confirmar fica desabilitado — *Verificação:* `vitest` (V4).
 - [ ] Se a prévia falha, o modal mostra o erro e "Tentar de novo", que refaz a chamada — *Verificação:* `vitest` (V4).
 - [ ] Sem permissão (403 na prévia), o modal mostra "Você não tem permissão para devolver esta venda." e não confirma — *Verificação:* `vitest` (V5).
@@ -377,6 +435,8 @@ utilitário de moeda da tela, a partir dos centavos da prévia.
 - Pacote por sessões contadas (`L-20261222-145541-6cf6`, onda 2).
 - Multa por cancelamento e preço avulso para o usado: o dono decidiu "sem multa" e "o que foi baixado do saldo".
 - Venda mista com item de pacote (`L-20261222-123806-27e0`); devolução parcial por item (`L-20261222-123806-6f79`).
+- Cancelar ou substituir a NFS-e do valor vencido (pergunta ao contador, §9).
+- Regra automática para devolver pacote vencido: a decisão é sempre do operador, caso a caso.
 - Devolver uso de pacote já cancelado, e abater a dívida por defeito do serviço depois do cancelamento (`L-20261222-150611-f6e2`).
 - NFS-e: cancelar, substituir ou emitir nota de devolução. Só as pendências que já existem.
 - Cancelar venda paga (segue recusado) e cancelar rascunho (`L-20261222-123136-7c91`).
@@ -400,10 +460,27 @@ assumido, memória do projeto).
 
 ## 8. Forks pendentes
 
-| ID | Pergunta | Caminhos e efeito | Recomendação | Status |
-|---|---|---|---|---|
-| F-E1D-12 | Pacote **pago** cujo saldo **venceu** (o vencimento já baixou o saldo e lançou a receita por não uso): o cliente pede o dinheiro de volta. O dono decidiu a recusa só para pacote **todo usado** | **(a) Recusar.** Nada muda no razão. Custo: pode ser lido como perda total do que foi pago (CDC art. 51, IV; dossiê, ponto 5); não há regra expressa · **(b) Devolver sempre o vencido.** Estorna a receita do vencimento (`sale.package.expired`) e trata o valor como resíduo. Custo: desfaz receita já reconhecida, talvez de mês fechado; se saiu NFS-e do vencido, ela fica viva; a validade do pacote perde efeito · **(c) O operador decide caso a caso**, com motivo: a mesma mecânica de (b), sem regra automática. Custo: o de (b) quando usado, mais um botão e um registro de quem decidiu | **(c)**: é a leitura mais segura do dossiê (não recusar só porque o prazo passou) sem anular a validade para todos | **PENDENTE.** Contenção até a resposta: 400 `PACKAGE_EXPIRED_BALANCE`, "Este pacote venceu. A devolução de pacote vencido ainda não está disponível." (B3 (v), C1). O texto não afirma que o cliente perdeu o valor |
-| F-E1D-13 | Serviço pago com saldo é devolvido (F-E1D-10): com que **validade** o valor volta ao pacote? | **(a) A validade não muda.** Se o saldo ainda vale, nada a fazer; se já venceu, o valor volta vencido e é baixado de novo na passada seguinte: o cliente "recupera" e perde no mesmo dia · **(b) Se já venceu, o valor volta com prazo novo**, igual ao do pacote, contado do dia da devolução; se não venceu, não muda. Custo: um cliente pode ganhar prazo devolvendo um uso antigo · **(c) Sempre prazo novo**, como numa compra (a regra de hoje para recompra: fica a validade mais longa). Custo: toda devolução de uso estende o pacote inteiro | **(b)**: o cliente não perde o que acabou de recuperar (leitura mais segura do CDC art. 51, IV, grau inferido) e quem não venceu não ganha prazo. Não consultei Odoo | **PENDENTE.** Contenção: a validade não muda e, se o saldo já venceu, recusa com `PACKAGE_EXPIRED_BALANCE` (E4). Trava só o item E4 |
+Nenhum. Os dois que este BRIEF abriu foram respondidos em 22/12:
+
+**F-E1D-12 — RATIFICADO (dono, 22/12/2026) → (c).** "O operador decide (Recomendado)" — "Caso a caso, com motivo
+registrado. Se devolver, o sistema desfaz a receita dos R$ 700. A validade continua valendo para quem não pede."
+Odoo e ERPNext não respondem (o caixa do Odoo recusa devolver qualquer recarga, vencida ou não; o ERPNext não tem
+saldo pré-pago comprado), por isso foi ao dono. Mecânica: PR-G.
+
+**F-E1D-13 — RESPONDIDO — D-2026-12-03-ODOO → (b).**
+
+- **Dúvida:** quando um uso pago com saldo é devolvido, com que validade o valor volta ao pacote?
+- **Fonte:** Odoo.
+- **Regra adotada:** na devolução pelo caixa, o valor gasto volta como concessão nova e, no programa com validade,
+  nasce com hoje + prazo.
+- **Onde vi:** `odoo/odoo@6f8e8e4` (20.0), conferido pela sessão coordenadora no commit:
+  `addons/pos_loyalty/models/pos_order.py:241-252` e `_get_refund_reversal_points` (`:298-341`);
+  `addons/loyalty/models/loyalty_history.py:71-83`. No cancelamento do pedido de venda, o consumo é apagado e a
+  validade antiga fica (`addons/sale_loyalty/models/sale_order.py:268-286`).
+- **No Luminaris (adaptação declarada):** no Odoo cada concessão tem a sua validade; o nosso saldo tem **uma validade
+  só** por cliente × pacote (F7). Dar prazo novo sempre estenderia o resto do pacote. Por isso a opção (b): prazo
+  novo **só se o saldo já venceu e zerou**; dentro da validade, nada muda (item E4).
+- **Não olhei:** eu mesmo não reli os trechos; uso a conferência registrada pela sessão coordenadora.
 
 ## 9. Pendente de validação externa (não entra no checklist como decidido)
 
@@ -411,7 +488,14 @@ assumido, memória do projeto).
    pelo cliente, com R$ 300 usados: (a) podemos cobrar o usado por preço avulso, se o contrato disser isso com
    destaque? (b) cabe multa, e de quanto? (c) na venda por WhatsApp desfeita em 7 dias, cobramos o que já foi usado?
    (d) vencido o prazo do pacote, o saldo pago e não usado precisa ser devolvido?" Hoje: (a) e (b) não (decisão do
-   dono); (c) o operador consegue não cobrar (S9); (d) é o F-E1D-12.
+   dono); (c) o operador consegue não cobrar (S9); (d) o operador decide caso a caso (F-E1D-12).
+5. **Contador — nota do valor vencido.** "O pacote venceu, o sistema emitiu NFS-e do valor não usado e lançou a
+   receita. Depois o salão decide devolver esse valor ao cliente e desfaz a receita. A nota deve ser cancelada? Se o
+   prazo de cancelamento passou, qual é o procedimento, e o ISS já pago volta?" Até a resposta: a nota fica, com
+   pendência (G7).
+6. **Subrazão fiscal de receita e Simples.** Não conferi se o vencimento grava linha no subrazão fiscal de receita.
+   Se grava, o estorno do G4 precisa da linha negativa no dia do estorno, no molde da devolução; o implementador
+   confere antes do G4 e, se houver linha, o item entra no mesmo PR.
 2. **Contador — ISS** do serviço prestado e devolvido, e da nota do pacote emitida na venda e devolvido em parte:
    `docs/accounting/PEDIDO-CONTADOR-2026-12-22-DEVOLUCAO-SERVICO-ISS.md` (nasce no PR #1737). Com
    `pacoteFatoGerador = 'VENDA'` e devolução em parte, o B4 não grava linha no subrazão fiscal e a pendência de nota
@@ -435,6 +519,11 @@ assumido, memória do projeto).
   da venda a prazo nas regras de cancelamento delas.
 - **E-h.** Defeito no serviço e arrependimento usam o que o PR-E entrega (devolver o uso antes do pacote, S9 e S10).
   A baixa por perda do F-VR-14 não serve para defeito: lança em Perdas com Créditos (`4.8`), não em devolução.
+- **E-j.** Desfazer o vencimento é sempre do lançamento inteiro (`reverseEntry`), nunca um lançamento parcial: o que
+  não for da venda devolvida vence de novo sozinho (S16). Evita evento contábil novo só para isso.
+- **E-k.** "O operador" do F-E1D-12 é quem já pode devolver venda. Não crio permissão nova; o registro é o motivo
+  obrigatório gravado na venda e no histórico do estorno.
+- **E-l.** Pacote vencido fica em PR próprio (G), para o B e o C não passarem de 800 linhas.
 - **E-i.** Sem `integration/`: o PR-A é inerte; o PR-B sem o PR-C deixa a guarda barrando o pacote pago, como hoje.
 
 ## 11. Fases: o que a revisão da noite deve conseguir provar
@@ -445,16 +534,18 @@ assumido, memória do projeto).
 | B | Critérios 1 a 4, 10 (parte da transação), 11, 13, 14, 15, 18 | `cd server && npx jest src/__tests__/saleReturn.reversalGaps.integration.test.ts src/__tests__/saleCancellation.reversalGaps.integration.test.ts --selectProjects integration --runInBand` e `npx jest src/features/packages src/features/accounting/models --selectProjects unit` | Guardas antes de tocar o saldo e repetidas na transação; saldo antes do razão; `sale.settled` nunca estornado em `Returned` de pacote; R em centavos vindo do movimento; `reversal` abate a camada da própria venda no IBS/CBS; varredura com chave própria; nada do estoque muda |
 | C | Critérios 7 a 10, 12, 17, 19 e o não funcional | `cd server && npx jest src/features/sales --selectProjects integration --runInBand` e `npx jest src/__tests__/openapi-paths.test.ts --selectProjects unit` | Toda recusa antes da escrita e com 400; a prévia não escreve; DTO `.strict()` |
 | D | Critérios de tela | `cd my-app && npx vitest run features/dashboard/category-views/finance/components/sales` e build de produção | Textos em pt e en; nenhum valor calculado na tela |
-| E | Critérios 5 e 16 | o comando do B, mais `npx jest src/features/packages --selectProjects unit` | Saldo volta uma vez por venda; `1.1.2.01` não muda; nada volta a pacote sem compra viva; validade intocada até o F-E1D-13 |
+| E | Critérios 5, 16 e 25 | o comando do B, mais `npx jest src/features/packages --selectProjects unit` | Saldo volta uma vez por venda; `1.1.2.01` não muda; nada volta a pacote sem compra viva; prazo novo só para saldo vencido e zerado |
+| G | Critérios 20 a 24 | o comando do B, mais `npx jest src/features/sales --selectProjects integration --runInBand` | Nada do vencido volta sem `refundExpired` e motivo; o estorno é datado em período aberto; 1 `expiry_reversal` por vencimento; a validade não muda; a nota do vencido nunca é cancelada pelo sistema |
 | F | Critério 6 | o comando do B | Um título por venda; U lido dos movimentos; sem multa; `1.1.2.01` = 0 e `1.1.2.03` = Σ títulos |
 
 Cada PR é uma sessão nova do implementador e fecha com handoff ao abrir o PR. Revisor independente obrigatório em
-A, B, C, E e F (dinheiro e lei). Testes-guarda de B, E e F nascem vermelhos, no molde do
+A, B, C, E, F e G (dinheiro e lei). Testes-guarda de B, E e F nascem vermelhos, no molde do
 `saleCancellation.reversalGaps.integration.test.ts`.
 
 ## 12. Corte em PRs: ficha e `write_set`
 
-Todos saem da `main` e voltam para ela. Ordem: A (em paralelo com o PR-1 do produto) → B → C → D, E e F.
+Todos saem da `main` e voltam para ela. Ordem: A (em paralelo com o PR-1 do produto) → B → C → D, E, F e G.
+D, E, F e G mexem no DTO, na prévia e no modal: um de cada vez, na ordem em que ficarem prontos.
 
 | PR | Título | Dependências | Tamanho | Aprovação |
 |---|---|---|---|---|
@@ -462,10 +553,11 @@ Todos saem da `main` e voltam para ela. Ordem: A (em paralelo com o PR-1 do prod
 | B | `fix(accounting): devolução de pacote devolve só o saldo não usado` | espera A e o PR-1 do BRIEF do produto | 13 arquivos, ~800 linhas; se passar, B7 (IBS/CBS) sai em PR próprio, antes do C | revisor |
 | C | `feat(sales): recusas de pacote, guarda e prévia da devolução` | espera B | 12 arquivos, ~550 linhas | revisor |
 | D | `feat(front): modal de devolução mostra o que será devolvido` | espera C | 9 arquivos, ~450 linhas | revisor |
-| E | `feat(sales): serviço pago com saldo e devolvido volta ao pacote` | espera C; o item E4 espera o F-E1D-13 | 11 arquivos, ~600 linhas | revisor |
+| E | `feat(sales): serviço pago com saldo e devolvido volta ao pacote` | espera C | 11 arquivos, ~600 linhas | revisor |
+| G | `feat(sales): pacote vencido pode ser devolvido por decisão do operador, com motivo` | espera C | 13 arquivos, ~700 linhas | revisor |
 | F | `feat(sales): pacote não pago e usado em parte vira conta a receber` | espera C e o código da `VENDA-PARCELADA` na `main` | 9 arquivos, ~450 linhas | revisor |
 
-Campos iguais nas seis fichas — **Branch:** `dev/e1-pacote-<letra>`; **Destino:** `main`; **Sobreposição:** conferir
+Campos iguais nas sete fichas — **Branch:** `dev/e1-pacote-<letra>`; **Destino:** `main`; **Sobreposição:** conferir
 PRs abertos em `SaleReversalBridge.ts`, `accountingSyncReconcile.job.ts` e `SalesCancellationService.ts` (a lacuna
 `7c91` mexe na mesma função do C: não abrir junto); **Se der errado:** `git revert` do squash; o que já foi gravado
 fica (§7).
@@ -475,6 +567,8 @@ fica (§7).
 - B: pacote não pago e sem uso devolve certo; o pago segue barrado até o C. A varredura repara as antigas: conferir
   no log `e1-reparo-pacote: terminou`.
 - C: pacote pago pode ser devolvido; pacote sem saldo, vencido, ou não pago e usado em parte é recusado com aviso.
+- G: pacote vencido pode ser devolvido quando o operador marca a caixa e escreve o motivo; a receita do vencimento é
+  desfeita. Conferir as pendências `PACKAGE_EXPIRY_NFSE_LIVE` e levar a pergunta 5 do §9 ao contador.
 - D: o operador vê o desfecho antes de confirmar.
 - E: serviço pago com saldo pode ser devolvido; o valor volta ao pacote.
 - F: pacote não pago e usado em parte cancela na hora e abre a conta a receber do usado. Rodar o "reprocessar
@@ -499,6 +593,8 @@ fica (§7).
   `my-app/features/dashboard/category-views/finance/hooks/sales/useSalesData.ts`,
   `my-app/lib/services/sales.service.ts`, `my-app/public/locales/{pt,en}/finance_view.json`.
 - E: os de B e C que o item tocar, mais os da tela para o texto novo.
+- G: `server/src/features/packages/services/**`, `SaleReversalBridge.ts`, o job, `SalesCancellationService.ts`, o
+  DTO (com os mesmos `registros` do C), `ibsCbsAntecipacao.ts` e a tela.
 - F: `SaleReversalBridge.ts`, o job, `SalesCancellationService.ts`, o DTO e a tela; o serviço de títulos só é
   **chamado** (a origem nova é dado, não código, pelo contrato da `VENDA-PARCELADA`).
 
@@ -510,7 +606,7 @@ fica (§7).
 - B7 (IBS/CBS) · antes · do PR-C: o C libera a devolução de pacote pago; sem o B7 ela gera
   `PAGAMENTO_INDEVIDO_ART38` falso.
 - Recompilar os bindings · antes · de usar o PR-C em produção: sem isso a devolução em parte responde 400.
-- PR-C · antes · de D, E e F.
+- PR-C · antes · de D, E, F e G.
 - Código da `VENDA-PARCELADA` (BRIEF no #1743) · antes · do PR-F: o título de origem venda e a abertura
   D `1.1.2.03` / C `1.1.2.01` são dela.
 - Este documento · depois · do #1737: os dois PRs editam este arquivo (lá, só o aviso do topo). Na junção vale este
@@ -525,9 +621,8 @@ fica (§7).
 
 ## 14. Frase de `executa`
 
-> Executa o BE-INCR-E1-DEVOLUCAO-PACOTE: os PRs A a F do §12, na ordem do §13. Confirmo a leitura do §3: na
-> devolução de pacote pago a liquidação não é estornada e o valor fica como crédito em 1.1.2.01. O item E4 espera a
-> minha resposta ao F-E1D-13, e o pacote vencido segue recusado até eu responder o F-E1D-12.
+> Executa o BE-INCR-E1-DEVOLUCAO-PACOTE: os PRs A a G do §12, na ordem do §13. Confirmo a leitura do §3: na
+> devolução de pacote pago a liquidação não é estornada e o valor fica como crédito em 1.1.2.01.
 
 Sem essa frase (ou outra do dono com o mesmo alcance), nenhuma sessão de feature, instrumentação ou correção abre.
 
@@ -539,7 +634,10 @@ Sem essa frase (ou outra do dono com o mesmo alcance), nenhuma sessão de featur
 - Molde do evento sem mapper (E-c): inferido.
 - Como o `debit_reversal` deve entrar na apuração de IBS/CBS além do aviso (E6): pendente (§9).
 - Se a tela deixa criar venda mista com pacote (F18): não conferido.
-- Odoo: lido só para o F-E1D-10 (`pos_loyalty`, 3 trechos de tela, `a01869a`). F-E1D-12 e 13 não foram consultados.
+- Odoo: eu li só o F-E1D-10 (`pos_loyalty`, 3 trechos de tela, `a01869a`). O F-E1D-12 e o F-E1D-13 foram consultados e conferidos pela sessão coordenadora (`6f8e8e4`); não reli.
+- S16 (o resto vence de novo com chave `:2`): lido em `PackageBalanceService.ts:181-186`, não executado.
+- Se o vencimento grava linha no subrazão fiscal de receita (§9, item 6), e o código de erro do estorno de lançamento conciliado (G2).
+- Se o registro da venda aceita o campo novo `refundExpired` sem mudar o módulo da DynamicTable de vendas: o implementador lê o módulo antes do G2 (os campos `reason` e `returnedAt` já são gravados assim, `SalesCancellationService.ts:81-86`).
 - Decisão judicial sobre pacote de salão e lei estadual ou municipal de consumo: não pesquisadas (dossiê, "Lacunas").
 
 ## B8. Decisões de 17/12/2026 sobre a venda paga (registro)
@@ -570,4 +668,4 @@ Prova: o mesmo teste de integração, bloco "A2".
 - Dossiês: [`e1-devolucao-pacote`](../../pesquisas-legais/e1-devolucao-pacote/relatorio.md) ([D01] LC 116/2003; [D04] LC 214/2025; [D05] Dec. 12.955/2026) e [`cancelamento-pacote-consumidor`](../../pesquisas-legais/cancelamento-pacote-consumidor/relatorio.md) ([D01] CDC; [D02] Código Civil; [D03] Súmula 543 do STJ, só comparação; [D04] Dec. 7.962/2013).
 - PR #849 (`8daf6632`); PR #1680 e #1692; PR #1737 (BRIEF do produto, nota e nó); PR #1743 (BRIEF da `VENDA-PARCELADA` e Emenda 2 do ADR-INCR-AR).
 - Pesquisa de mercado de 22/12 sobre o preço do usado (Phorest e MyTime lidos; demais sem achado), resumida na nota de decisão.
-- Odoo 20.0 `a01869aaa7a28d94880ef16e344a08c03d3bfdbc`, `addons/pos_loyalty/static/src/app/screens/` (F-E1D-10).
+- Odoo 20.0 `a01869aaa7a28d94880ef16e344a08c03d3bfdbc`, `addons/pos_loyalty/static/src/app/screens/` (F-E1D-10); `odoo/odoo@6f8e8e4` (F-E1D-13) e `frappe/erpnext@d227589` (F-E1D-12, sem resposta).
