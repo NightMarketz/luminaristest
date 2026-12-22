@@ -28,14 +28,15 @@ export function formatKpiDisplayValue(
     format: string,
     currency?: string,
     formatCurrencyFn?: (v: number) => string,
+    locale = 'pt-BR',
 ): string {
     if (format === 'percent') return `${value.toFixed(1)}%`;
     if (format === 'currency') {
         return formatCurrencyFn
             ? formatCurrencyFn(value)
-            : formatCompactCurrency(value, 'pt-BR', currency || 'BRL');
+            : formatCompactCurrency(value, locale, currency || 'BRL');
     }
-    return abbreviateNumber(value);
+    return abbreviateNumber(value, locale);
 }
 
 // =============================================================================
@@ -68,10 +69,10 @@ export function getTrend(current: number, previous?: number, higherIsBetter = tr
 /**
  * Get human-readable period info based on datePreset
  */
-export function getReadablePeriodInfo(datePreset: string): { current: string; previous: string; label: string } {
+export function getReadablePeriodInfo(datePreset: string, locale = 'pt-BR'): { current: string; previous: string; label: string } {
     const now = new Date();
-    const fmt = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-    const fmtMonth = (d: Date) => d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const fmt = (d: Date) => d.toLocaleDateString(locale, { day: '2-digit', month: 'short' });
+    const fmtMonth = (d: Date) => d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
     switch (datePreset) {
         case 'today': {
