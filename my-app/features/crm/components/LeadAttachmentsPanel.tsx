@@ -6,6 +6,7 @@ import { CrmService, type AttachmentMeta } from '../../../lib/services/crm.servi
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { useLeadAttachments } from '../hooks/useLeadAttachments';
 import { formatTimestamp } from '../lib/dates';
+import { useConfirmModal } from '../../../components/ui/feedback/useConfirmModal';
 
 interface LeadAttachmentsPanelProps {
   leadId: string;
@@ -39,6 +40,7 @@ export function LeadAttachmentsPanel({ leadId, onChanged }: LeadAttachmentsPanel
   const [uploading, setUploading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const { confirmNode, confirm } = useConfirmModal();
 
   // Newest first — memoized so modal re-renders don't resort (contract §3).
   const ordered = useMemo<AttachmentMeta[]>(() => {
@@ -99,24 +101,30 @@ export function LeadAttachmentsPanel({ leadId, onChanged }: LeadAttachmentsPanel
   };
 
   const handleDelete = async (att: AttachmentMeta) => {
-    if (typeof window !== 'undefined' && !window.confirm(t('attachments.confirm_delete', 'Remover este anexo?'))) {
-      return;
-    }
-    setFormError(null);
-    setBusyId(att.id);
-    try {
-      await CrmService.deleteAttachment(att.id);
-      await reload();
-      onChanged?.();
-    } catch (err) {
-      setFormError(resolveErrorMessage(err, t));
-    } finally {
-      setBusyId(null);
-    }
+    // Confirmação do próprio app (não a caixa do navegador); a exclusão roda dentro do diálogo.
+    await confirm({
+      message: t('attachments.confirm_delete', 'Remover este anexo?'),
+      variant: 'danger',
+      confirmLabel: t('common:actions.delete', 'Excluir'),
+      onConfirm: async () => {
+        setFormError(null);
+        setBusyId(att.id);
+        try {
+          await CrmService.deleteAttachment(att.id);
+          await reload();
+          onChanged?.();
+        } catch (err) {
+          setFormError(resolveErrorMessage(err, t));
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
   return (
     <div className="space-y-3">
+      {confirmNode}
       <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelected} />
 
       {loading ? (
