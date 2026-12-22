@@ -59,7 +59,7 @@ Caminho `services/…`, `repositories/…`, `models/…`, `dtos/…`, `policies/
 | E13 | A importação contábil tem dois passos (envia e valida → confirma), três tipos, e o tipo é texto livre no banco | `models/DataExchange.model.ts:8-12`; `services/DataExchangeImportService.ts:128-206, 212-262` | verificado |
 | E14 | O job de importação tem `periodStart` e `periodEnd` | `schema.prisma:933` (modelo `AccountingDataExchangeJob`) | verificado |
 | E15 | O modelo de planilha sai de `TEMPLATE_HEADERS[tipo]`, e o DTO aceita `templateKind` de **todo** `IMPORT_KINDS` | `services/DataExchangeExportService.ts:158, 301-302`; `dtos/DataExchangeDto.ts:73` | verificado |
-| E16 | Divisão exata de centavos já existe (`splitCents`, sobra no último) | `domain/splitCents.ts:8` | verificado |
+| E16 | `splitCents` soma exato, mas arredonda cada parte e joga a diferença na última: 6 centavos em 12 meses dão onze parcelas de 1 e dezembro com **−5** (`L-20261222-194043-fae2`) | `domain/splitCents.ts:8-21` | verificado |
 | E17 | Apagar conta é soft-delete e só confere lançamentos e a porta `AccountDeletionGuard` | `services/PostingService.ts:1071-1115` | verificado |
 | E18 | A tela contábil é uma lista de abas (`Tab`), cada painel montado por `activeTab` | `my-app/features/accounting/AccountingView.tsx:58, 540-567` | verificado |
 | E19 | O painel de importação lista os tipos por chave de tradução | `my-app/features/accounting/components/ImportExportPanel.tsx:17` | verificado |
@@ -114,8 +114,8 @@ traduzido para "valor de um eixo de dimensão".
 7. **O eixo não muda depois de criado.** Trocar de eixo é arquivar o rascunho e criar outro.
 8. **Valor por linha:** inteiro em centavos, com sinal (dedução de receita é negativa). Teto do DTO: 10^13 centavos em
    módulo. Linha com 0 é "orçado zero"; linha ausente é "não orçado". Mandar `null` apaga a linha.
-9. **Distribuição do anual:** `splitCents(total, [1 × 12])` (E16). A sobra cai em dezembro. O PRE-ADR dizia "maior
-   resto"; as duas somam exato e a função canônica já existe.
+9. **Distribuição do anual:** piso mais maior resto, como o PRE-ADR diz: cada mês recebe o piso e os centavos que sobram
+   vão um a um, de janeiro em diante. Total negativo: divide o módulo e devolve o sinal. Não usa `splitCents` (E16).
 10. **Diferença = realizado − orçado.** Percentual em pontos-base sobre o módulo do orçado; orçado zero ou ausente →
     `null` (a tela mostra "—"). `favorable`: receita com diferença ≥ 0; despesa com diferença ≤ 0.
 11. **Total do realizado não soma linhas.** Sai do "próprio" de cada conta e valor, uma vez. Quando pai e filho têm
@@ -180,8 +180,10 @@ número que a DRE de janeiro tem de dar no mesmo dado.
 
 - **OR-1.** `dtos/BudgetDto.ts`: esquemas da seção "Contratos", todos `.strict()`. Snapshot de forma dos DTOs e o
   arquivo gerado em `my-app/types/contracts/accounting/` regenerados.
-- **OR-2.** `domain/budget/distributeAnnual.ts`: 12 parcelas por `splitCents`; teste de propriedade (soma exata, total
-  negativo, total menor que 12 centavos).
+- **OR-2.** `domain/splitByLargestRemainder.ts`: `(totalCents: bigint, weights: number[]) => bigint[]`, piso mais maior
+  resto, empate pela ordem; é a mesma função que o `RATEIO-DIMENSOES` usa. `domain/budget/distributeAnnual.ts` a chama
+  com 12 pesos iguais. Teste de propriedade: soma exata, nenhuma parcela com sinal contrário ao do total, total
+  negativo, total menor que 12 centavos.
 - **OR-3.** `domain/budget/budgetVariance.ts` (pura): recebe linhas, totais por conta, valor e mês, a árvore de
   valores e as contas; devolve as linhas da comparação e os totais (escolhas 10 e 11). Teste com a simulação acima.
 - **OR-4.** `models/Budget.model.ts`: tipos, `BUDGET_STATUSES`, `NO_DIMENSION_KEY = '-'`, tetos da escolha 20.
@@ -222,7 +224,7 @@ número que a DRE de janeiro tem de dar no mesmo dado.
 - **OR-18.** `PostingRepository.sumByAccountValueMonth(scope, statuses, { definitionId | null, from, to, natures?,
   excludeSourceTypes? })` e a linha na interface. Junta perna, lançamento e, havendo eixo, a etiqueta daquele eixo;
   `GROUP BY` conta, valor e mês **no banco**; valores ligados por parâmetro (`Prisma.sql`), nunca por texto montado;
-  filtra `userId` e `unitId` nas duas tabelas. Sem eixo, `valueId` vem nulo.
+  filtra `userId` e `unitId` nas duas tabelas. `valueId` vem nulo sem eixo e, com eixo, na perna sem etiqueta.
 - **OR-19.** Equivalência: no dado do OR-17, para cada mês, o resultado é igual ao de `groupByAccountAndDimension`
   (E3) com a mesma janela. `groupByAccountAndDimension` **não é trocado** aqui (lacuna `L-20261222-163536-e8ac`).
 - **OR-20.** `services/BudgetVarianceService.ts`: confere `canReadBudget`, escolhe o orçamento (o pedido, ou o
@@ -292,7 +294,8 @@ número que a DRE de janeiro tem de dar no mesmo dado.
 1. **Dado** uma unidade sem orçamento em 2027, **quando** o dono cria "Orçamento 2027" com o eixo "centro de custo",
    **então** recebe 201 com `status: 'DRAFT'`, `version: 1`, `rowVersion: 0` e nenhuma linha.
 2. **Dado** o rascunho do critério 1, **quando** grava `annual` de R$ 1.000,00 para uma conta de despesa folha em
-   "Loja", **então** existem 12 linhas, 11 de 8.333 centavos e dezembro com 8.337, e a soma é 100.000.
+   "Loja", **então** existem 12 linhas, janeiro a abril com 8.334 centavos e as outras com 8.333, e a soma é 100.000;
+   **e quando** o anual é 6 centavos, **então** janeiro a junho ficam com 1, o resto com 0 e nenhuma linha é negativa.
 3. **Dado** um rascunho com linhas válidas, **quando** o dono aprova, **então** ele vira `ACTIVE` com `approvedById` e
    `approvedAt`, e gravar linha nele responde 400 `budget_not_draft`.
 4. **Dado** um `ACTIVE` versão 1, **quando** o dono revisa, **então** nasce um `DRAFT` versão 2 com as mesmas linhas e
@@ -478,7 +481,7 @@ Comum a todas: **Destino** `main` · **Se der errado** `git revert` do squash (n
 
 | PR | Branch | Sobreposição | Dependências | Tamanho | Aprovação | Depois de pronto |
 |---|---|---|---|---|---|---|
-| OR-PR-0 | `dev/orcamento-pr0-contrato` | nenhuma | PRE-ADR-GERENCIAL na `main` | 9 arquivos, ~450 linhas | revisor | nada muda para quem usa |
+| OR-PR-0 | `dev/orcamento-pr0-contrato` | nenhuma | PRE-ADR-GERENCIAL na `main` | 11 arquivos, ~500 linhas | revisor | nada muda para quem usa |
 | OR-PR-1 | `dev/orcamento-pr1-rascunho` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `AccountingPolicy.ts` (confira os PRs abertos no dia) | espera OR-PR-0 | 13 arquivos, ~780 linhas | revisor | nada muda; rodar a migration antes do código |
 | OR-PR-2 | `dev/orcamento-pr2-ciclo` | `routes/accounting.ts`, `openapi.json`, `auditCanonical.ts` | espera OR-PR-1 | 9 arquivos, ~750 linhas | revisor | API de orçamento no ar, sem tela |
 | OR-PR-3 | `dev/orcamento-pr3-realizado` | `PostingRepository.ts`, `IPostingRepository.ts` (IC-PR-1 lê, não edita), `routes/accounting.ts`, `openapi.json`, `factory.ts` | espera OR-PR-2 | 13 arquivos, ~800 linhas | revisor | rota da comparação no ar; anotar o p95 medido no PR |
@@ -557,7 +560,7 @@ não identifiquei pergunta legal (mesma posição do PRE-ADR §9).
 
 | Documento | O que muda |
 |---|---|
-| `PRE-ADR-GERENCIAL` §3.2 e nó `ORCAMENTO` (texto antigo) | "`Posted` e `Reconciled`" → `LEDGER_STATUSES` (escolha 1). "Maior resto" → `splitCents`. O 400 `budget_already_active` sai (escolha 5) |
+| `PRE-ADR-GERENCIAL` §3.2 e nó `ORCAMENTO` (texto antigo) | "`Posted` e `Reconciled`" → `LEDGER_STATUSES` (escolha 1). O 400 `budget_already_active` sai (escolha 5) |
 | `BE-INCR-EXPORT-RELATORIOS` | A lista fechada de 5.4 ("fora dos 8 relatórios, 400") passa a 9 quando o OR-PR-7 entrar; o script 5.6 ganha um cenário. Nenhuma mudança antes disso |
 | `BE-INCR-INDICADORES-CUSTOM` | Nada. A frase "a dependência [do O2] caiu" (caso adversarial) continua certa. Uma fonte `budget` futura é a lacuna `L-20261222-192501-b74f` |
 | `BE-INCR-IMPORTACAO-PLANILHA` | Nada no texto. O PR-1 dele passa a ter um segundo consumidor (OR-PR-6) |
@@ -569,7 +572,7 @@ não identifiquei pergunta legal (mesma posição do PRE-ADR §9).
 
 | PR | Arquivos |
 |---|---|
-| OR-PR-0 | `server/src/features/accounting/dtos/BudgetDto.ts`, `.../dtos/__tests__/BudgetDto.test.ts`, `.../domain/budget/**`, `.../models/Budget.model.ts`, `my-app/types/contracts/accounting/BudgetDto.gen.ts`, snapshot de DTO |
+| OR-PR-0 | `server/src/features/accounting/dtos/BudgetDto.ts`, `.../dtos/__tests__/BudgetDto.test.ts`, `.../domain/budget/**`, `.../domain/splitByLargestRemainder.ts` e teste, `.../models/Budget.model.ts`, `my-app/types/contracts/accounting/BudgetDto.gen.ts`, snapshot de DTO |
 | OR-PR-1 | `server/prisma/migrations/**`, `.../repositories/BudgetRepository.ts`, `.../repositories/IBudgetRepository.ts`, `.../services/BudgetService.ts`, testes |
 | OR-PR-2 | `.../services/BudgetService.ts`, `server/src/controllers/budgetController.ts`, `server/src/routes/docs/accounting.budgets.paths.ts`, testes |
 | OR-PR-3 | `.../repositories/PostingRepository.ts`, `.../repositories/IPostingRepository.ts`, `.../services/BudgetVarianceService.ts`, `server/src/controllers/budgetController.ts`, `server/src/jobs/measureBudgetVarianceCli.ts`, testes |
