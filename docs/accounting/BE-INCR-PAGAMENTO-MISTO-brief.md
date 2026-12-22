@@ -384,7 +384,8 @@ Cada item vira um commit com o id no título.
 - **PM-1.5** **Um caminho por venda:** o caminho antigo cria a trava `LEGACY`; `maybeSyncSaleSettled` e o filtro do
   reprocessamento (`accountingSyncReconcile.job.ts:2038`) pulam venda `PAYMENTS`; conflito vira pendência
   `SALE_SETTLEMENT_MODEL_CONFLICT`.
-- **PM-1.6** `/api/sales/pay` delega (§2.4); `Package Balance` segue como hoje.
+- **PM-1.6** `/api/sales/pay` delega (§2.4); `Package Balance` segue como hoje. Se o `BE-INCR-VENDA-MISTA` já tiver
+  entrado, a recusa dele a saldo de pacote em venda com serviço e produto continua valendo depois da delegação.
 - **PM-1.7** Passe `reconcileSalePayments`: relança `PENDING`, conclui `CANCELLING`, corrige o espelho e a trava
   `CLOSING` (§2.8), e registra na bandeja.
 - **PM-1.8** Rotas `POST` e `GET /api/sales/:saleId/payments`, `openapi`, guard de contagem de caminhos e allowlist
@@ -430,6 +431,9 @@ Cada item vira um commit com o id no título.
 - **PM-5.1** `nfeMontagem` e `FiscalDocumentEmissionService`: venda `PAYMENTS` sai com um `detPag` por linha viva; o
   saldo ainda não pago usa o `tPag` do `paymentMethod` da venda, como hoje. Linha `Customer Credit` → recusa nomeada
   (P-PM-1). Venda antiga e venda a prazo: payload igual ao de hoje e ao do VP-3.1.
+  **Venda com serviço e produto** (`BE-INCR-VENDA-MISTA`): a NFC-e cobre só o produto, e a soma dos meios passaria do
+  valor da nota (regra 865). Com um meio só, `vPag` = valor dos produtos; com mais de um, recusa nomeada
+  `MIXED_SALE_MULTIPLE_PAYMENTS` até o contador responder a P-VM-3 (de lá).
 
 **PR-6 — tela de pagamento**
 
@@ -512,7 +516,8 @@ Cada item vira um commit com o id no título.
 16. **Dado** um cliente da unidade A com crédito, **quando** uma venda da unidade B tenta usar `Customer Credit`,
     **então** a resposta é 400 `CUSTOMER_CREDIT_INSUFFICIENT` — *Verificação:* `*.integration.test.ts`
 17. **Dado** uma venda paga em dinheiro e Pix, **quando** a NFC-e é montada, **então** o payload tem dois `detPag`
-    (`01` e `17`) e Σ `vPag` = `vNF`; a venda antiga gera o payload de hoje, byte a byte —
+    (`01` e `17`) e Σ `vPag` = `vNF`; a venda antiga gera o payload de hoje, byte a byte; **e** a venda com serviço
+    de 60,00 e produto de 40,00 paga em dinheiro e Pix recusa a NFC-e com `MIXED_SALE_MULTIPLE_PAYMENTS` —
     *Verificação:* `*.unit.test.ts`
 18. **Dado** a tela de pagamento a 375 px, **quando** o operador usa só o teclado para pôr duas linhas e confirmar,
     **então** o lote é enviado sem tocar no mouse e não há rolagem horizontal — *Verificação:* `*.test.tsx`
