@@ -170,7 +170,7 @@ Cada item vira um commit com o id no título (`EV-1`…).
   `Both` não é editado nem apagado. Produto sem `usageType` gravado é tratado como de venda. A **saída** manual desses
   produtos só é barrada no PR-7, junto da perda: barrar antes deixaria a quebra sem registro.
 - **EV-23** — Guarda de criação em `productUnits`: sem `isSystem`, `stock` diferente de zero é recusado. *Leitura da
-  sessão, a confirmar:* o dono disse "na tela e na API" sobre movimento; este é outro caminho de API para o mesmo efeito.
+  sessão, adotada por delegação do dono (22/12):* o dono disse "na tela e na API" sobre movimento; este é outro caminho de API para o mesmo efeito.
 - **EV-24** — Seed de desenvolvimento: produto de venda passa a entrar pela carga inicial (rota do EV-15). Produto de
   uso interno segue como hoje. O modal de movimentação esconde "entrada" para produto de venda e aponta o estoque inicial.
 
