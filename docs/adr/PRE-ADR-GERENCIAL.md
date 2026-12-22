@@ -224,11 +224,14 @@ Os campos exatos de `payables`, `receivables` e `stockMovements` saem da leitura
 
 **Permissão.** Cada fonte tem a sua checagem: `ledgerPostings` exige `canRead`; `payables`, `canReadPayable`;
 `receivables`, `canReadReceivable`; `stockMovements`, `canReadInventory`. Rodar um relatório confere a fonte **na
-execução**, não só ao salvar. Uma definição do CRM nunca roda fonte contábil, e o contrário. As rotas ficam em família
-"só dono" (G14). Toda fonte filtra por conta **e unidade** (`accountingScopeWhere`).
+execução**, não só ao salvar. Um **relatório** do CRM nunca roda fonte contábil, e o contrário. As rotas ficam em família
+"só dono" (G14).
+*Emenda de 22/12/2026 (F-IC-2, dono: "Pode misturar"):* o **indicador** (`domain = 'indicators'`, nó `INDICADORES-CUSTOM`)
+pode combinar medidas de módulos diferentes, como receita ÷ número de vendas. A permissão de **cada** fonte é conferida na
+execução, e os termos têm de cobrir a mesma unidade e o mesmo período. A regra acima segue valendo para relatório. Toda fonte filtra por conta **e unidade** (`accountingScopeWhere`).
 
 **Cadastro** (F-GE-3 (a)). Um cadastro só, neutro (`features/reports`): a tabela de hoje ganha `domain` (`crm`,
-`accounting`) e o escopo, sem trocar o nome físico. Cada módulo registra as suas fontes e a sua checagem de permissão.
+`accounting`; `indicators`, pela emenda acima) e o escopo, sem trocar o nome físico. Cada módulo registra as suas fontes e a sua checagem de permissão.
 Definição que já existe vira `domain = crm` e continua rodando igual.
 
 **Visão gerencial** (DRE gerencial configurável). Um modelo de demonstrativo é uma lista ordenada de linhas. Cada linha
@@ -382,7 +385,7 @@ linhas. Nenhum pede `integration/*`: toda peça é aditiva.
 | O1 | Orçamento: modelo, versões, aprovação, tela de digitação | — | contrato + 2 |
 | O2 | Orçado × realizado: consulta que agrega no banco (G17), serviço e tela | O1 | 3 |
 | O3 | Importar orçamento por planilha | O1 | 1 |
-| B1 | Cadastro neutro de definição e registro de fontes, sem mudar o CRM | — (F-GE-3 (a)) | 2 |
+| B1 | Cadastro neutro de definição e registro de fontes, sem mudar o CRM. *22/12: sai pelo nó `INDICADORES-CUSTOM` (IC-PR-1 e IC-PR-2); o `RB-CONTABIL` começa no B2* | — (F-GE-3 (a)) | 2 |
 | B2 | Fonte `ledgerPostings`, executor no banco, tela do construtor para o razão | B1; consulta nova do O2 | 3 |
 | B3 | Fontes `payables`, `receivables`, `stockMovements` | B2 | 3 |
 | B4 | Visão gerencial: modelo de demonstrativo, cálculo de linha, tela | B2 | 3 |
