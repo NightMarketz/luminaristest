@@ -609,8 +609,19 @@ se é sozinho.** Reabrir título por webhook é o espelho da baixa automática q
 | (b) Tudo sozinho | abertura, ganho e perda são lançados quando o provedor avisa; o título reabre sem ninguém olhar | contraria a resposta 20 no sentido inverso; com a régua ligada, o cliente pode ser cobrado sem revisão humana; erro do provedor entra no razão |
 | **(c) Abertura e ganho sozinhos; perda espera** (recomendada) | o dinheiro sai do banco no razão na hora do aviso e volta sozinho se o salão ganhar. Reabrir título, reabrir venda ou baixar como perda espera a confirmação, com alerta | dois comportamentos para explicar; uma perda não confirmada deixa o valor parado em `1.1.2.04` até alguém agir |
 
-Consulta: Odoo e ERPNext não tratam contestação (PRE-ADR §6: zero arquivos com "chargeback" nos dois); não há regra
-para adotar. **Recomendo (c):** a abertura não mexe em título nenhum, então não toca a resposta 20, e corrige o número
+Consulta aos ERPs, refeita pela sessão coordenadora em 22/12:
+
+- **Reembolso avisado pelo provedor: o Odoo tem regra.** O aviso `charge.refunded` cria uma transação de reembolso, e
+  o pós-processamento cria e posta sozinho o pagamento de saída. A transação de reembolso nasce sem fatura ligada, então
+  a fatura **não** é reaberta (`odoo/odoo@6f8e8e4`, ramo 20.0: `addons/payment_stripe/controllers/main.py:137-217`;
+  `addons/payment/models/payment_transaction.py:873-908`; `addons/account_payment/models/payment_transaction.py:133,177-252`;
+  a parte da fatura é `inferido`: li o código, não executei). É o mesmo corte da opção (c).
+- **Contestação: nenhum dos dois tem regra.** O Odoo não trata o evento nos conectores Stripe, Mercado Pago, Adyen e
+  Razorpay (31 arquivos, termos `charge(d)?[_ .-]?back|dispute`). No `frappe/payments@64b7f30` (62 arquivos), a única
+  ocorrência é `charged_back` na criação do pagamento GoCardless, que só cancela o pedido de integração
+  (`gocardless_settings.py:159-166`). O "zero arquivos" do PRE-ADR §6 buscou só a grafia `chargeback`.
+
+**Recomendo (c):** a abertura não mexe em título nenhum, então não toca a resposta 20, e corrige o número
 do caixa, que é a razão deste nó. Dado antigo e aviso sem alvo esperam uma pessoa nas três opções.
 
 ### 8.2 Sem fork novo
