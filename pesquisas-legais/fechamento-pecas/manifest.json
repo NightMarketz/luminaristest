@@ -1,0 +1,173 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 6.404 de 15/12/1976",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1976/lei-6404-1976-12-15.md",
+      "url_final": "https://github.com/ctresb/leis/blob/93b36bd206c427bbc1105b9d267654e75e7e6f56/federal/leis-ordinarias/1976/lei-6404-1976-12-15.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1976-12-15;6404",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "93b36bd206c427bbc1105b9d267654e75e7e6f56",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:03:25-03:00",
+      "sha256": "5d16d68dae24463ba09ac3b4557d4a2b4b2004d0abee18d0783446f79e6fcb27",
+      "arquivo": "docs/D01_lei-6404-1976-12-15.md",
+      "texto": "docs/D01_lei-6404-1976-12-15.txt",
+      "bytes": 319134,
+      "sha256_texto": "4ca5fc34844f72f030dd687ca991d28f8a69558962ca1c1a42ca9b75a6382357",
+      "captura": {
+        "anterior": {
+          "slug": "triagem-contador-2026-10-30",
+          "id": "D12",
+          "baixado_em": "2026-10-30T02:25:51-03:00",
+          "sha256_texto": "4ca5fc34844f72f030dd687ca991d28f8a69558962ca1c1a42ca9b75a6382357"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 10.406 de 10/01/2002",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "url_final": "https://github.com/ctresb/leis/blob/40fe0ecf521a6ae5e22077bcc927c90a9477d3a5/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-01-10;10406",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "40fe0ecf521a6ae5e22077bcc927c90a9477d3a5",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:03:28-03:00",
+      "sha256": "be0cd7d8a1eaacb21cb64f07086929db91f43ad3149b3c721cd33873d328c32c",
+      "arquivo": "docs/D02_lei-10406-2002-01-10.md",
+      "texto": "docs/D02_lei-10406-2002-01-10.txt",
+      "bytes": 678720,
+      "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47",
+      "captura": {
+        "anterior": {
+          "slug": "ecd-presumido-real-in2003",
+          "id": "D03",
+          "baixado_em": "2026-11-24T01:33:46-03:00",
+          "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "D03_NBCTG1002-pdf",
+      "url": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG1002.pdf",
+      "url_final": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG1002.pdf",
+      "orgao": "Conselho Federal de Contabilidade (SRE: resoluções e NBC)",
+      "baixado_em": "2026-12-22T16:03:28-03:00",
+      "sha256": "22e993c60f44fb4aedeea3a51af2a4a5a8fa3baf440d9e413e0fddcbda9bd335",
+      "arquivo": "docs/D03_NBCTG1002-pdf.pdf",
+      "texto": "docs/D03_NBCTG1002-pdf.txt",
+      "bytes": 211864,
+      "captura": {
+        "anterior": {
+          "slug": "insumos-salao-sp",
+          "id": "D12",
+          "baixado_em": "2026-11-20T19:17:19-03:00",
+          "sha256_texto": "a9b778e531a9ac9b7f8f2909899c9e4293a80561d2541af3ec552bd43d5ab66d"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "D04_NBCTG1001-pdf",
+      "url": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG1001.pdf",
+      "url_final": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG1001.pdf",
+      "orgao": "Conselho Federal de Contabilidade (SRE: resoluções e NBC)",
+      "baixado_em": "2026-12-22T16:03:28-03:00",
+      "sha256": "6f1b3a9f510837877ef19e4021fb843e89f695839fd6556c80ed65271559f141",
+      "arquivo": "docs/D04_NBCTG1001-pdf.pdf",
+      "texto": "docs/D04_NBCTG1001-pdf.txt",
+      "bytes": 397367,
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "D05_ITG-1000-pdf",
+      "url": "https://cfc.org.br/wp-content/uploads/2023/01/ITG-1000.pdf",
+      "url_final": "https://cfc.org.br/wp-content/uploads/2023/01/ITG-1000.pdf",
+      "orgao": "Conselho Federal de Contabilidade (SRE: resoluções e NBC)",
+      "baixado_em": "2026-12-22T16:03:29-03:00",
+      "sha256": "d90a03fffd4d4fa4d3372e089029acb5823279e9db9b60b0e73e2cdde919440f",
+      "arquivo": "docs/D05_ITG-1000-pdf.pdf",
+      "texto": "docs/D05_ITG-1000-pdf.txt",
+      "bytes": 1705476,
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D06",
+      "titulo": "D06_ITG2000-R1-pdf",
+      "url": "https://www1.cfc.org.br/sisweb/SRE/docs/ITG2000(R1).pdf",
+      "url_final": "https://www1.cfc.org.br/sisweb/SRE/docs/ITG2000(R1).pdf",
+      "orgao": "Conselho Federal de Contabilidade (SRE: resoluções e NBC)",
+      "baixado_em": "2026-12-22T16:03:29-03:00",
+      "sha256": "6b4355f83fb74d084248893d4dc3ce78258a624a151dabcaebb801d9a63042e5",
+      "arquivo": "docs/D06_ITG2000-R1-pdf.pdf",
+      "texto": "docs/D06_ITG2000-R1-pdf.txt",
+      "bytes": 212395,
+      "captura": {
+        "anterior": {
+          "slug": "triagem-parecer-ia-crc-sp",
+          "id": "D01",
+          "baixado_em": "2026-10-26T16:19:32-03:00",
+          "sha256_texto": "421f2823e4e5b023c855d302ab07ad01047cdfe875314f9657abe7f3a586ef38"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D07",
+      "titulo": "Manuais",
+      "url": "http://sped.rfb.gov.br/pasta/show/1569",
+      "url_final": "http://sped.rfb.gov.br/pasta/show/1569",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T16:03:34-03:00",
+      "sha256": "e5a33e5ba64dbf2e9fb73f5c167e6be10e8e4f46c4d5c4118d16a847c6f232a4",
+      "arquivo": "docs/D07_1569.html",
+      "texto": "docs/D07_1569.txt",
+      "bytes": 35426,
+      "sha256_texto": "70ce9d602f3378c436b25bcef5ac13e639ffdae4cbb6fac4b84a63723408c1c3",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D08",
+      "titulo": "D08_Manual_de_Orienta-c3-a7-c3-a3o_da_ECD_Leiaute_20_maio_2026-p",
+      "url": "http://sped.rfb.gov.br/arquivo/download/7990",
+      "url_final": "http://sped.rfb.gov.br/estatico/71/1BD273E4A9F51ED8EF01AC3A6BC15812A3481F/Manual_de_Orienta%c3%a7%c3%a3o_da_ECD_Leiaute_20_maio_2026.pdf",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T16:03:43-03:00",
+      "sha256": "bc63f0a893ce4b2262b73426717e1cb5546704db58eaf81791fb296468bacc91",
+      "arquivo": "docs/D08_Manual_de_Orienta-c3-a7-c3-a3o_da_ECD_Leiaute_20_maio_2026-p.pdf",
+      "texto": "docs/D08_Manual_de_Orienta-c3-a7-c3-a3o_da_ECD_Leiaute_20_maio_2026-p.txt",
+      "bytes": 2990432,
+      "captura": {
+        "anterior": {
+          "slug": "i250-hist-tamanho",
+          "id": "D01",
+          "baixado_em": "2026-11-04T00:38:17-03:00",
+          "sha256_texto": "c7523a2dbd3675c0ab57bd1a39fc1e6b3e5655f95257915010efe5f45318ba77"
+        },
+        "tipo": "IGUAL"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "fechamento-pecas",
+  "pergunta": "Conciliacao de contas, DLPA/DMPL, notas explicativas e registros J210/J215/J800 da ECD: conteudo minimo das demonstracoes por porte, transicao de porte, comparativo, leiaute campo a campo e edicao vigente do manual",
+  "criado": "2026-12-22T16:03:02-03:00"
+}
