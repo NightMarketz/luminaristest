@@ -61,7 +61,8 @@ Abreviações: `ACC/` = `server/src/features/accounting/` · `schema` = `server/
 | E6 | Na venda, a conta do meio **não vem do `SaleSettledMapper`**. Vem do vínculo contábil gravado por unidade (`AccountingBinding`), papel `caixa-por-metodo:<meio>`. A classe do mapper não tem `sync()` chamado em produção. | V | `server/src/lib/factory.ts:2789`; `server/src/features/accountingBinding/domain/interpreter/interpret.ts:179-185`; `schema:1632` |
 | E7 | O contador já pode trocar a conta de um papel, por unidade, com motivo. Serve para apontar `caixa-por-metodo:Pix` para outra folha. | V | `server/src/features/sectorKits/dtos/RoleAccountOverrideDto.ts:12-18`; `server/src/routes/accounting-kit.ts:13` |
 | E8 | Cartão de débito e de crédito debitam `1.1.2.02 A Receber Cartão / Adquirente` pelo valor **bruto**. | V | `ACC/domain/mappers/SaleSettledMapper.ts:41-42`; `ACC/fixtures/ChartOfAccountsFixture.ts:37` |
-| E9 | **Nenhum serviço credita `1.1.2.02`.** Fora de teste, o código da conta só aparece no mapper e no plano padrão. A baixa pelo extrato do Mercado Pago atende só título do contas a receber. | V (2 buscas: `CARTAO_ADQUIRENTE_CODE` e o literal `1.1.2.02` em `ACC/services` e `server/src/jobs`) | `ACC/services/BankSettlementService.ts:161`; `schema:2548-2589` |
+| E9 | **Nada baixa `1.1.2.02` pelo repasse da adquirente.** A baixa pelo extrato do Mercado Pago atende só título do contas a receber. **Mas a conta é creditada pelo estorno:** o cancelamento da venda estorna o `sale.settled` em espelho, e o espelho credita `1.1.2.02` pelo bruto. Pelo fluxo de tela esse ramo hoje não roda, porque o plugin da venda recusa cancelar venda paga; não provei que nenhum outro caminho o alcança (o reprocessamento em `accountingSyncReconcile.job.ts:1942` não foi lido até o fim). | V para o código do estorno e para a recusa do plugin; I para "não roda hoje". *Corrigido na rodada 1 da revisão: a primeira versão dizia "nenhum serviço credita", e a busca era só pelo código da conta, que não pega estorno* | `ACC/services/bridges/SaleReversalBridge.ts:97-104`; `server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts:119-122, 129-132`; `ACC/services/BankSettlementService.ts:161`; `schema:2548-2589` |
+| E9b | A venda paga pode ser **devolvida**. A devolução lança `D 3.2 / C 1.1.2.01` e **não toca** o `sale.settled` nem `1.1.2.02`. Venda em cartão cujo dinheiro "ainda não chegou" fica barrada; hoje "chegou" é estimado pelo prazo do perfil fiscal (E11), não por repasse real. | V | `SalesPlugin.ts:116-119`; `ACC/services/ReceitaFiscalRecebimentoService.ts:89-104`; `ACC/domain/mappers/SaleReturnedMapper.ts:23-24` |
 | E10 | A venda guarda uma referência livre do pagamento (`paymentReference`, texto de até 255). A documentação da rota cita "NSU". Não há bandeira, número de parcelas nem adquirente. | V | `server/src/features/sales/dtos/RegisterPaymentDto.ts:23`; `server/src/features/sales/services/RegisterPaymentService.ts:118`; `server/src/routes/docs/sales.paths.ts:89` |
 | E11 | O perfil fiscal já tem um prazo de cartão em dias (débito e crédito). Só o Simples pelo regime de caixa o lê. | V | `ACC/dtos/CompanyFiscalProfileDto.ts:151-152`; `ACC/services/ReceitaFiscalRecebimentoService.ts:10, 104` |
 | E12 | A tarifa do provedor tem conta configurável por unidade (`providerFeeExpenseAccountId`) e a baixa do Mercado Pago grava `feeCents` e o lançamento da tarifa. | V | `schema:2607-2633`; `schema:2565-2566` |
@@ -73,7 +74,7 @@ Abreviações: `ACC/` = `server/src/features/accounting/` · `schema` = `server/
 | E18 | A comissão é linha de DynamicTable (`commissions`, `Pending → Paid`). **Nenhum código contábil a lê.** | V | `server/src/features/dynamicTables/rules/plugins/sales/commissions.ts:38-41`; `…/presets/modules/finance/CommissionsModule.ts:25-30`; busca por `commission` em `ACC/` |
 | E19 | O percentual de comissão do cadastro do funcionário não é usado por nenhum código. | V (lida a lacuna) | `L-20261222-123137-8b6d` |
 | E20 | O contrato salão-parceiro existe (`SalaoParceriaContrato`, com a cota do salão). A cota do profissional já é calculada **por item de venda** e gravada, mas só no subrazão fiscal. | V | `schema:3510-3534`; `schema:3557`; `ACC/services/ReceitaFiscalService.ts:131-136` |
-| E21 | No razão, a venda credita a receita pelo valor cheio, com ou sem contrato de parceria. Não há lançamento da dívida com o parceiro. O lançamento do `sale.finalized` tem só três pernas, todas do mesmo valor: débito do recebível, crédito da receita de serviço e crédito da receita de revenda. Quem lê o contrato de parceria são só serviços fiscais e do Simples; nenhum lança. | **V** (era I; conferido em 22/12 depois da ratificação) | `server/src/features/accountingBinding/domain/archetypes/RevenueRecognitionArchetype.ts:60-64`; busca por `contratoEmEfeito`, `parceriaContratoId` e `cotaProfissional` em `server/src`: 18 arquivos, nenhum mapper, ponte ou arquétipo |
+| E21 | No razão, a venda credita a receita pelo valor cheio, com ou sem contrato de parceria. Não há lançamento da dívida com o parceiro. O lançamento do `sale.finalized` tem só três pernas, todas do mesmo valor: débito do recebível, crédito da receita de serviço e crédito da receita de revenda. Quem lê o contrato de parceria são só serviços fiscais e do Simples; nenhum lança. | **V** (era I; conferido em 22/12 depois da ratificação) | `server/src/features/accountingBinding/domain/archetypes/RevenueRecognitionArchetype.ts:60-64`; busca por `contratoEmEfeito`, `parceriaContratoId` e `cotaProfissional` em `server/src`, fora de teste: 18 arquivos, nenhum mapper, ponte ou arquétipo |
 | E21b | O subrazão fiscal de receita é o **rateio dos créditos que o razão lançou**, e o amarre dele é "Σ das linhas = razão". A cota do parceiro fica numa coluna ao lado, sem sair do valor da linha. | V | `ACC/services/ReceitaFiscalService.ts:48, 56-61, 92-95, 131-136` |
 | E21c | O cancelamento estorna o `sale.finalized` em espelho. A devolução é outro lançamento, `sale.returned`, D `3.2` / C `1.1.2.01` pelo total. | V (lido nos BRIEFs dos PRs #1743 e #1737, fatos R16 e P2, e em `SaleReturnedMapper.ts:23-24`) | `ACC/services/bridges/SaleReversalBridge.ts`; `ACC/domain/mappers/SaleReturnedMapper.ts:23-24` |
 | E22 | A dupla aprovação vale só para lançamento contábil. A segregação só é cobrada quando quem age **não é o dono**. | V | `ACC/services/EntryApprovalService.ts:228-239`; `ACC/policies/AccountingPolicy.ts:287-289` |
@@ -150,6 +151,12 @@ model BankAccount {            // Prisma; AccountingScope (userId + unitId)
    `bankAccountId` nas linhas. Cria também "Banco" em `1.1.1.01` e "Caixa" em `1.1.1.02`, quando as folhas existem.
    A unicidade por folha impede duplicar.
 3. Folha usada ao mesmo tempo por extrato bancário e por `PaymentAccount`: nasce `BANK` e entra numa lista "conferir".
+   **Folha fora de `1.1.1`, que não é do Ativo ou que não aceita lançamento: a rotina não cria `BankAccount`.** As duas
+   tabelas aceitam qualquer folha hoje (`ReconciliationService.ts:114-121`; `PaymentAccountService.ts:86-89`), e criar
+   a conta quebraria a invariante e deixaria o saldo fora do fluxo de caixa (E13). A linha fica com `bankAccountId`
+   nulo, continua funcionando pelo `glAccountId` como hoje, e entra na lista "conferir" com o motivo e a folha. Quem
+   resolve é o dono, com o contador: move o saldo para uma folha sob `1.1.1` por lançamento próprio e adota a folha
+   nova. A rotina nunca reclassifica nem lança. Extrato novo nessa folha segue aceito pelo caminho antigo; a tela avisa.
 4. **Nenhum lançamento é tocado.** Pagamento antigo fica com `bankAccountId` nulo e é lido como "conta padrão do meio".
    Prova: o balancete de cada unidade, antes e depois da rotina, tem de ser idêntico.
 5. As colunas `glAccountId` antigas **ficam**, como cópia. Removê-las exigiria reconstruir tabela.
@@ -196,6 +203,11 @@ model TreasuryTransfer {
   (2) `postEntry`, que recusa período fechado **antes** de qualquer efeito; (3) marca `POSTED`. Quem retoma um `PENDING`
   velho é o reconcile, pela mesma chave `sourceType + sourceId`. Cancelar segue o molde `CANCELLING` (E24): marca,
   estorna, conclui.
+- **`PENDING` e período fechado.** Se o `postEntry` recusar porque o período da data fechou, a transferência não
+  aconteceu nos livros: a linha vai a `CANCELLED` sem lançamento, com o motivo `period_closed`. Na chamada da tela, a
+  resposta é 400. Na retomada (a linha ficou `PENDING` por queda e o mês fechou antes), o reconcile faz o mesmo e deixa
+  um alerta na bandeja, com as contas, o valor e a data. Ninguém muda a data sozinho: o operador refaz com data aberta,
+  ou o contador reabre o mês. Sangria ou suprimento `PENDING` impede fechar a sessão de caixa (409) até resolver.
 - **Repetição:** a mesma `clientKey` devolve a mesma transferência. **Uso errado:** contas iguais, valor zero, conta
   arquivada ou de outra unidade → 400. Entre unidades → 400 `transfer_cross_unit_unsupported` (fora da v1, §11).
 - **Permissão:** `finance.treasury`. Sangria e suprimento também aceitam `finance.cashier` (§3.4).
@@ -249,6 +261,7 @@ model SupplierAdvance {
   id; userId; unitId; counterpartyId   // SUPPLIER
   amountCents BigInt; appliedCents BigInt @default(0)
   paidAt DateTime; method String; bankAccountId String?
+  clientKey String   // chave da tela; @@unique([userId, unitId, clientKey])
   status String   // PAYING | OPEN | PARTIALLY_APPLIED | APPLIED | REFUNDED | CANCELLING | CANCELLED
   entryId String?; createdById String?
 }
@@ -266,9 +279,19 @@ Exemplo: adianta R$ 400,00 por Pix; a nota chega de R$ 1.000,00; paga o resto.
 | (fornecedor devolve o adiantamento) | banco 400,00 | `1.1.2.05` 400,00 | `ap.advance.refund` / id |
 
 - **Amarre:** Σ adiantamentos em aberto = saldo de `1.1.2.05`.
+- **Clique duplo e queda.** A mesma `clientKey` devolve o mesmo adiantamento, sem segundo lançamento. Ordem igual à da
+  transferência: grava `PAYING` com a chave; `postEntry`; marca `OPEN`. `PAYING` velho é retomado pelo reconcile;
+  período fechado no meio leva a `CANCELLED` sem lançamento, com 400 ou alerta, como no §3.3.
 - Aplicar exige o **mesmo fornecedor** e relê os dois saldos dentro da transação. O sistema sugere o adiantamento
   aberto quando o usuário vai pagar um título do mesmo fornecedor; não aplica sozinho.
 - Adiantamento de **cliente** não entra aqui: é o crédito do cliente e o sinal, do `PAGAMENTO-MISTO` (F-VR-19 (a)).
+- **Adiantamento por serviço que sofre retenção:** a retenção nasce no próprio adiantamento, não quando a nota chega.
+  A norma que vale para o primeiro cliente, em 2027, é a **IN RFB 2.356/2026, art. 10**: "sobre qualquer forma de
+  pagamento, inclusive os pagamentos antecipados em decorrência da prestação de serviços para entrega futura" ([D06]).
+  Ela entra em vigor em 01/01/2027 (art. 147) e revoga a IN SRF 459/2004 (art. 146 IV "g"), cujo art. 1º § 7º II dizia
+  o mesmo e vale até 31/12/2026 ([D05]). As duas foram lidas na fonte oficial, o Sistema Normas da Receita, em
+  22/12/2026. RIR/2018, arts. 714, 716 e 718: "pagas ou creditadas" (não relido nesta volta). A v1 recusa esse adiantamento e manda pagar pelo título; reter no adiantamento é a lacuna
+  `L-20261222-165252-1bfd`. Dossiê e desenho vêm no BRIEF do `TESOURARIA`.
 
 ### 3.6 Compensação a pagar × a receber (F-VR-15 (a), ratificado)
 
@@ -307,15 +330,26 @@ existe por item de venda (E20). O campo de comissão da venda (E18, E19) não en
 4. Venda cancelada ou devolvida depois do fechamento entra negativa no fechamento seguinte.
 
 **Decisão do dono (F-DN-2 (a), 22/12/2026): a cota do parceiro é separada já na venda.** Venda de R$ 100,00 de
-serviço, cota do salão de 60 %:
+serviço, em que R$ 60,00 são do parceiro (o exemplo da pergunta ao dono; cota do salão de 40 %):
 
 | Fato | Débito | Crédito | `sourceType` |
 |---|---|---|---|
-| Venda finalizada | `1.1.2.01` 100,00 | `3.1` 60,00 · `2.1.2.02 Repasses a Profissionais-Parceiros` 40,00 | `sale.finalized` |
-| Cancelamento (estorno em espelho) | `3.1` 60,00 · `2.1.2.02` 40,00 | `1.1.2.01` 100,00 | `reversal` |
-| Devolução | `3.2` 60,00 · `2.1.2.02` 40,00 | `1.1.2.01` 100,00 | `sale.returned` |
-| Fechamento do repasse | — (só cria o título de R$ 40,00) | — | — |
-| Pagamento do título | `2.1.2.02` 40,00 | banco 40,00 | `ap.payment` |
+| Venda finalizada | `1.1.2.01` 100,00 | `3.1` 40,00 · `2.1.2.02 Repasses a Profissionais-Parceiros` 60,00 | `sale.finalized` |
+| Cancelamento (estorno em espelho) | `3.1` 40,00 · `2.1.2.02` 60,00 | `1.1.2.01` 100,00 | `reversal` |
+| Devolução | `3.2` 40,00 · `2.1.2.02` 60,00 | `1.1.2.01` 100,00 | `sale.returned` |
+| Fechamento do repasse | — (só cria o título de R$ 60,00) | — | — |
+| Pagamento do título | `2.1.2.02` 60,00 | banco 60,00 | `ap.payment` |
+
+**Saldos depois de cada desfecho** (é o que o teste confere):
+
+| Desfecho | `3.1` | `3.2` | Receita líquida (`3.1` − `3.2`) | `2.1.2.02` |
+|---|---|---|---|---|
+| Venda finalizada | 40,00 | 0 | 40,00 | 60,00 |
+| Cancelada | 0 | 0 | 0 | 0 |
+| Devolvida | **40,00** | **40,00** | **0** | **0** |
+
+Na devolução, `3.1` **não** volta a zero: quem zera é a receita líquida, porque a devolução debita `3.2`. Só no
+cancelamento as duas contas zeram.
 
 Venda sem contrato de parceria em vigor, e item de produto, ficam como hoje: a perna do repasse não nasce.
 
@@ -396,7 +430,7 @@ model AcquirerPayout { id; userId; unitId; acquirerId; date; netCents BigInt; di
 
 | # | Fato | Débito | Crédito | `sourceType` / `sourceId` |
 |---|---|---|---|---|
-| 1 | Pagamento da venda (como hoje, E8) | `1.1.2.02` 300,00 | `1.1.2.01` 300,00 | `sale.settled` / venda |
+| 1 | Pagamento da venda (como hoje, E8). Com o `PAGAMENTO-MISTO`, o lançamento passa a ser um por linha de pagamento (`sale.payment`); a agenda nasce dele | `1.1.2.02` 300,00 | `1.1.2.01` 300,00 | `sale.settled` / venda |
 | 2 | A ponte cria 3 `CardReceivable` de R$ 100,00 (30, 60 e 90 dias) | — | — | — |
 | 3 | O extrato de vendas confirma o NSU e a taxa de R$ 10,47 | `4.6 Tarifas Bancárias e de Intermediação` 10,47 | `1.1.2.02` 10,47 | `acquirer.fee` / transação |
 | 4 | A adquirente paga a 1ª parcela: R$ 96,51 no banco | banco 96,51 | `1.1.2.02` 96,51 | `acquirer.payout` / repasse |
@@ -414,6 +448,27 @@ Débito de R$ 80,00 com taxa de 1,39 %: passo 3 lança R$ 1,11 e o passo 4, R$ 7
   já faz (E12).
 - **Casamento:** por adquirente + NSU + parcela. Sem NSU, o sistema **sugere** por data, valor e bandeira, e uma pessoa
   confirma (F-DN-4).
+- **Cancelar o pagamento em cartão (estorno do `sale.settled` ou do `sale.payment`).** O estorno credita `1.1.2.02`
+  pelo **bruto** (E9). A agenda tem de acompanhar, e o passo que pode recusar vem **antes** do estorno, na mesma
+  transação que marca as parcelas. Com a venda de R$ 300,00 do exemplo:
+
+  | Momento do cancelamento | O que acontece | `1.1.2.02` | Agenda (Σ aberto) |
+  |---|---|---|---|
+  | Antes da taxa e do repasse | as 3 parcelas vão a `CANCELLED`; estorno D `1.1.2.01` 300,00 / C `1.1.2.02` 300,00 | 0,00 | 0,00 |
+  | Depois da taxa confirmada (10,47), antes do repasse | **recusa** (409). Sem a recusa, a conta ficaria em −10,47 sem parcela aberta. O operador desfaz a confirmação da taxa (estorno do `acquirer.fee`: D `1.1.2.02` 10,47 / C `4.6` 10,47; saldo 300,00) e então cancela | 0,00 | 0,00 |
+  | Depois de repasse (1ª parcela paga, 96,51) | **recusa** (409): o dinheiro já está no banco. O caminho é devolver a venda (E9b, não toca a conta do cartão) e reembolsar pelo `ESTORNO-PAGAMENTO` | 193,02 | 193,02 |
+
+  Se, nesse terceiro caso, a venda for desfeita **na maquininha**, a partida do reembolso credita `1.1.2.02` em 300,00
+  (saldo −106,98) e a agenda ganha uma linha de ajuste de −300,00 (Σ aberto 193,02 − 300,00 = −106,98). A adquirente
+  cancela as duas parcelas, devolve a taxa e debita R$ 96,51 do banco: um repasse com as duas parcelas e o ajuste,
+  líquido −96,51. Lançamento: D `1.1.2.02` 106,98 / C banco 96,51 / C `4.6` 10,47. Conta e agenda em 0,00.
+
+  O ramo antigo do `SaleReversalBridge` (E9) roda depois do commit da venda e não pode recusar. Por isso a guarda que
+  hoje barra a devolução por prazo estimado (E9b) passa a ler a agenda, antes do commit, e o ramo, se achar parcela com
+  taxa ou repasse, não estorna e deixa pendência na bandeja. O detalhe (porta, estados, códigos de erro) é do BRIEF do
+  `CONC-ADQUIRENTE`, que já traz a trava do cancelamento e a linha de ajuste.
+- **Amarre completo:** saldo de `1.1.2.02` = Σ (bruto − taxa confirmada) das parcelas abertas + Σ ajustes abertos
+  (negativos) + saldo "sem agenda" (anterior à agenda). A frase curta acima vale só sem estorno nem contestação.
 - **Taxa cobrada × contratada:** a diferença aparece por transação e somada por mês. O sistema avisa; não lança nada
   por conta própria.
 - **Queda entre os passos:** cada repasse grava `PENDING`, lança e marca `POSTED`; o reconcile retoma. A linha do extrato
@@ -435,17 +490,28 @@ O molde é o da aprovação de lançamentos (E22): pedido, aprovação por outra
 // AccountingScopeSettings ganha: paymentApprovalThresholdCents BigInt?   (nulo = alçada desligada)
 model PaymentRequest {
   id; userId; unitId
-  targetType String       // PAYABLE_PAYMENT (v1; os outros dependem do F-DN-5)
+  targetType String       // PAYABLE_PAYMENT | SUPPLIER_ADVANCE | CUSTOMER_REFUND (F-DN-5 (b), ratificado)
   targetId String; payloadJson String; payloadHash String   // o pedido não muda depois de criado
   amountCents BigInt
   status String           // PENDING | APPROVED | EXECUTED | REJECTED | CANCELLED | STALE
-  liveSlot String?        // @@unique([userId, unitId, targetType, targetId, liveSlot]): 1 pedido vivo por título
+  liveSlot String?        // @@unique([userId, unitId, targetType, targetId, liveSlot]): 1 pedido vivo por alvo
   requestedById; decidedById?; decisionReason?; executedRef String?
 }
 ```
 
-- **Quando vira pedido:** quem paga é funcionário **e** o maior entre o valor do pagamento e o valor original do título
-  é igual ou maior que o limite. Abaixo do limite, paga direto, como hoje.
+- **Quando vira pedido:** quem paga é funcionário **e** o valor comparado é igual ou maior que o limite. Abaixo do
+  limite, paga direto, como hoje. O que se compara, em cada alvo (F-DN-5 (b)):
+
+  | Alvo | `targetId` | Valor comparado com o limite | Por quê |
+  |---|---|---|---|
+  | Pagamento de título a pagar | o título | o maior entre o valor do pagamento e o valor original do título | pagar em pedaços não passa por baixo |
+  | Adiantamento a fornecedor | a `clientKey` do adiantamento (ele ainda não existe) | o valor do adiantamento **mais** o saldo de adiantamentos em aberto do mesmo fornecedor | adiantar em pedaços não passa por baixo |
+  | Reembolso a cliente | a venda ou o crédito de origem | o valor do reembolso **mais** o que já foi reembolsado da mesma origem | idem |
+
+  A soma é lida dentro da transação que cria o pedido ou executa a saída. Aplicar adiantamento a um título, compensar e
+  receber devolução de fornecedor não são saída de dinheiro: ficam fora. Sangria e transferência ficam fora, pela
+  resposta do dono. O adiantamento só entra na alçada quando o §3.5 existir, e o reembolso, quando o
+  `ESTORNO-PAGAMENTO` existir; o contrato já nasce com os três alvos.
 - **O dono paga direto.** É a regra que já vale: a segregação só é cobrada de quem não é o dono (E22).
 - **Aprovar:** capacidade nova `finance.payments.approve`, ou o dono. **Quem pediu não aprova** (checado dentro da
   transação). Aprovar grava `APPROVED` e executa o pagamento com o conteúdo guardado; o id do pedido é a chave de
@@ -513,6 +579,7 @@ Não foi consulta para adotar regra: o modelo é o nosso (E22), como o roteiro p
 | Taxa da adquirente | Pertence ao período da venda (competência). | [D02] art. 177 |
 | Compensação | Dívidas líquidas, vencidas e fungíveis; não em prejuízo de terceiro. | [D03] arts. 368, 369 e 380 |
 | Dados de cartão | O desenho não guarda número de cartão. | escolha de desenho, sem norma lida |
+| Retenção no adiantamento por serviço | Nasce no próprio adiantamento. Em 2027, pela IN RFB 2.356/2026; até 31/12/2026, pela IN SRF 459/2004. | [D06] arts. 10, 146 IV "g" e 147; [D05] art. 1º § 7º II (fonte oficial: Sistema Normas da Receita) |
 
 **Não li** e declaro: a regra do Simples que exige CNPJ do parceiro para tirar a cota da receita (a lacuna resolvida
 `L-20261121-033627-814a` cita a Res. CGSN 140, art. 2º § 5º VI); as normas do Banco Central sobre recebíveis de cartão;
@@ -611,7 +678,7 @@ transferência entre unidades; conta em moeda estrangeira; aplicação financeir
 | Conta nova colide com conta que o usuário criou no mesmo código (E25) | Contas resolvidas por configuração (§9 item 10); a criação confere nome e natureza e, se não bater, pede escolha manual |
 | Alçada contornada por títulos pequenos | Declarado como limite da v1; relatório de pagamentos por pessoa e fornecedor |
 | Pedido aprovado e pagamento não executado | Estado `APPROVED` visível e retomável; alerta se passar de 1 dia |
-| Separar a cota do parceiro na venda (F-DN-2 (a), ratificado) muda lançamento de unidade já em uso | Vale só para venda nova, com contrato em vigor e vínculo recompilado; sem isso, lançamento antigo com aviso. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro; devolvida, as duas voltam a zero |
+| Separar a cota do parceiro na venda (F-DN-2 (a), ratificado) muda lançamento de unidade já em uso | Vale só para venda nova, com contrato em vigor e vínculo recompilado; sem isso, lançamento antigo com aviso. Teste que falharia antes: venda com contrato, `3.1` = cota do salão e `2.1.2.02` = cota do parceiro. **Devolvida:** `2.1.2.02` = 0 e receita líquida (`3.1` − `3.2`) = 0, com `3.1` ainda na cota do salão. **Cancelada:** `3.1` = 0 e `2.1.2.02` = 0 |
 | Devolução tira de `3.2` a parte que era do parceiro | Mesmo teste, ramo da devolução: `3.2` só com a cota do salão |
 | Amarre fiscal acusa diferença com o razão certo | O amarre muda no mesmo PR da perna nova (§3.7 item 3) |
 
@@ -644,8 +711,15 @@ salão (E21; fecha com o nó `REPASSE-PARCEIRO`, F-DN-2 (a)). `L-20261222-151254
 
 - **Objetivo sob a letra:** o dono quer saber onde está o dinheiro e se o que a maquininha pagou bate. O desenho
   responde com saldo por conta lido do razão e com o amarre de `1.1.2.02`.
-- **Caso adversarial tentado:** "a conta do cartão é baixada por algum caminho que eu não vi". Duas buscas (constante e
-  literal) em serviços e jobs: nenhum crédito. A baixa do Mercado Pago exige título, e a venda em cartão não tem.
+- **Caso adversarial tentado:** "a conta do cartão é baixada por algum caminho que eu não vi". As duas buscas da
+  primeira versão (constante e literal) não acharam crédito, **e a conclusão estava errada**: o estorno do
+  `sale.settled` credita a conta em espelho, sem citar o código (E9). A revisão achou; a busca certa é por quem estorna
+  o lançamento, não pelo código da conta. Continua verdade que nada baixa a conta pelo repasse.
+- **A mesma classe de erro, procurada no resto do texto** (rodada 1): E18 (comissão) e E21 (cota do parceiro) dizem que
+  nada **lança**; sem lançamento não há estorno a procurar. E14 a E17 são "não existe a entidade". E4 e E5 (conta do
+  pagamento de título): o estorno do pagamento é espelho (`PayableService.ts:1279`, `ReceivableService.ts:535`) e por
+  isso devolve à mesma folha, inclusive a escolhida pelo §3.2; nada a mudar. E9b nasceu desta volta: a devolução de
+  venda paga não toca a conta do cartão.
 - **Checagem que teria falhado:** a primeira versão deste desenho mudava o `SaleSettledMapper` para escolher a conta do
   banco. `factory.ts:2789` mostra que a produção não o usa; a conta vem do vínculo da unidade (E6). O §3.2 foi refeito.
 - **Não verificado:** nada foi executado; a tela não foi aberta; os ERPs foram lidos só nos pontos do §6. O E21 era
@@ -658,5 +732,6 @@ salão (E21; fecha com o nó `REPASSE-PARCEIRO`, F-DN-2 (a)). `L-20261222-151254
 - ADRs: `PRE-ADR-VENDA-RECEBIVEL.md` (§8, F-VR-4, F-VR-15, F-VR-19); `PRE-ADR-OPEN-FINANCE-EXTRATO.md` (F-OF-6);
   `PRE-ADR-FOLHA-CONTABILIZACAO.md` (§7, F-FOL-6); `ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`.
 - Lei: [D01] Lei 12.592/2012; [D02] Lei 6.404/1976; [D03] Código Civil, todos no acervo `ctresb/leis`, cópia de
-  13/10/2026, sem alerta. [D04] (LC 123) foi carregado e não usado.
+  13/10/2026, sem alerta. [D04] (LC 123) foi carregado e não usado. [D05] IN SRF 459/2004 e [D06] IN RFB 2.356/2026: fora do acervo, lidas
+  na API do Sistema Normas da Receita em 22/12/2026.
 - ERPs: `odoo/odoo@6f8e8e4` (20.0); `frappe/erpnext@d227589` (version-16).

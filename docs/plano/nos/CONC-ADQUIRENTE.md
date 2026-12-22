@@ -46,7 +46,11 @@ dinheiro chega ao banco. A taxa cobrada é comparada com a contratada.
 
 ## O que o BRIEF tem de cobrir
 
-1. Amarre: saldo de `1.1.2.02` = Σ (bruto − taxa confirmada) das parcelas abertas, depois de cada passo.
+1. Amarre: saldo de `1.1.2.02` = Σ (bruto − taxa confirmada) das parcelas abertas + Σ ajustes abertos + saldo "sem
+   agenda", depois de cada passo.
+   **Cancelamento:** o estorno do pagamento credita a conta pelo bruto (`SaleReversalBridge.ts:97-104`). Antes da taxa e
+   do repasse, as parcelas vão a `CANCELLED`; com taxa confirmada ou com repasse, o cancelamento é recusado antes do
+   estorno (PRE-ADR §4, tabela do cancelamento).
 2. A taxa não pode ser lançada duas vezes (pelo extrato da adquirente e pela baixa bancária).
 3. Saldo antigo de `1.1.2.02`, anterior à agenda: tela de saldo inicial.
 4. **Não se guarda número de cartão.** Só NSU, código de autorização e bandeira.

@@ -113,6 +113,110 @@
         },
         "tipo": "IGUAL"
       }
+    },
+    {
+      "id": "D05",
+      "titulo": "Instrução Normativa SRF nº 459, de 18 de outubro de 2004",
+      "url": "rfb:15365",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/15365/visao/multivigente",
+      "id_normativo": "rfb:15365",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:37:43-03:00",
+      "sha256": "507d6e1460d5b06b5b60e19cb4f6bbfae0aac79259b30f502b7dec63b27bd7a3",
+      "arquivo": "docs/D05_rfb-15365-multivigente.json",
+      "texto": "docs/D05_rfb-15365-multivigente.txt",
+      "bytes": 54328,
+      "sha256_texto": "0b2467ddacefdbd997ce9d294a9607afa115b33358c9f2e739ed0dd09c56bd79",
+      "anexos": [
+        {
+          "nome": "Anexo I.doc (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/anexo/19669"
+        },
+        {
+          "nome": "Anexo I.doc",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/anexo/19672"
+        }
+      ],
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "alertas": [
+        "2 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    },
+    {
+      "id": "D06",
+      "titulo": "Instrução Normativa RFB nº 2356, de 15 de dezembro de 2026",
+      "url": "rfb:155214",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/155214/visao/multivigente",
+      "id_normativo": "rfb:155214",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:37:59-03:00",
+      "sha256": "7c8213196b284bc4a0591122ec2c370eae1c7dd6292455e405cdcb808b2d1ae3",
+      "arquivo": "docs/D06_rfb-155214-multivigente.json",
+      "texto": "docs/D06_rfb-155214-multivigente.txt",
+      "bytes": 846338,
+      "sha256_texto": "ad647673458691ea9a922a183e5f0126d55aeb4fadf0e5e2cfbccadc18df7d3a",
+      "anexos": [
+        {
+          "nome": "Anexo I.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87777"
+        },
+        {
+          "nome": "Anexo II.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87778"
+        },
+        {
+          "nome": "Anexo III.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87779"
+        },
+        {
+          "nome": "Anexo IV.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87780"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87781"
+        },
+        {
+          "nome": "Anexo VI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87782"
+        },
+        {
+          "nome": "Anexo VII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87783"
+        },
+        {
+          "nome": "Anexo VIII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87784"
+        },
+        {
+          "nome": "Anexo IX.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87785"
+        },
+        {
+          "nome": "Anexo X.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87786"
+        },
+        {
+          "nome": "Anexo XI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87787"
+        },
+        {
+          "nome": "Anexo XII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87788"
+        }
+      ],
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "alertas": [
+        "12 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
     }
   ],
   "buscas": [],
