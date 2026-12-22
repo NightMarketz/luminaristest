@@ -3,10 +3,14 @@
 - **Verdade:** os três nós (`RATEIO-DIMENSOES`, `ORCAMENTO`, `RB-CONTABIL`) continuam necessários, mas menores do que a
   proposta de outubro descreve: o resultado por centro de custo já existe em tela, e o construtor do CRM **não** serve ao
   razão como está (lê tudo para a memória, com teto de 20 mil linhas).
-- **Risco:** o rateio mensal calculado pelo sistema bate de frente com o limite L2 do `ADR-PROVISAO-AGENDADA` ("o sistema
-  não calcula valor: nem percentual sobre saldo, nem rateio"). Sem decisão do dono (F-GE-1), só o rateio na partida pode
-  ser construído.
-- **Data:** 2026-12-22 · **Status:** **Proposed** · **Classe:** PRE-ADR (produto + arquitetura). Não é `executa`.
+- **Risco:** o rateio do mês é uma exceção ao limite L2 do `ADR-PROVISAO-AGENDADA`, aberta pelo dono em 22/12 **só para
+  rateio** ([`ADR-RATEIO-CALCULADO`](ADR-RATEIO-CALCULADO.md)). E o total por dimensão de hoje é somado em memória (G17):
+  orçamento, rateio do mês e relatório configurável precisam de uma consulta nova, que agregue no banco.
+- **Data:** 2026-12-22 · **Status:** **Accepted 2026-12-22** (F-GE-1 (a), F-GE-2 (a) e F-GE-3 (a), dono, questionário;
+  cédula [`D-2026-12-22-GERENCIAL-FORKS`](../plano/decisoes/D-2026-12-22-GERENCIAL-FORKS.md)) · **Classe:** PRE-ADR
+  (produto + arquitetura). Não é `executa`.
+- **Nós:** [`RATEIO-DIMENSOES`](../plano/nos/RATEIO-DIMENSOES.md), [`ORCAMENTO`](../plano/nos/ORCAMENTO.md),
+  [`RB-CONTABIL`](../plano/nos/RB-CONTABIL.md).
 - **Autorização:** dono, chat, 22/12/2026, questionário: *"Plano agora, código depois (Recomendado)"* e *"Passar o Odoo
   na régua inteira"* (`D-2026-12-22-LIDER-DE-MERCADO`); Q6 (a) da
   [`PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20`](../plano/PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md) §5 (fronteira
@@ -24,12 +28,13 @@
 
 1. **Rateio** são duas coisas. *Na partida*: a pessoa aplica uma tabela de percentuais e a tela abre uma perna em várias,
    uma por centro de custo; nada muda no `postEntry`. *No fim do mês*: o sistema calcula percentual × saldo e deixa um
-   **rascunho** para uma pessoa aprovar. A segunda parte pede um ADR de limite (F-GE-1).
+   **rascunho** para uma pessoa aprovar. A segunda parte tem ADR de limite próprio (`ADR-RATEIO-CALCULADO`, F-GE-1 (a)).
 2. **Orçamento** é Prisma: conta de resultado × valor de dimensão × mês, com versão. O realizado vem do razão. Não
    bloqueia nada; só compara.
 3. **Relatório contábil configurável** reusa a forma (`spec`), a tela e o cadastro do construtor do CRM. Ganha um
-   executor novo, que agrega **no banco**, sobre um catálogo fechado de fontes. Onde mora a definição é F-GE-3.
-4. Forks ao dono: **3** (F-GE-1 a 3). Oito pontos de produto saíram respondidos pelo Odoo ou pelo ERPNext (§5).
+   executor novo, que agrega **no banco**, sobre um catálogo fechado de fontes. A definição mora num cadastro neutro,
+   com permissão separada por módulo (F-GE-3 (a)).
+4. Forks: **3**, os três decididos pelo dono em 22/12 na opção (a) (§6). Oito pontos de produto saíram respondidos pelo Odoo ou pelo ERPNext (§5).
 
 ## 0. Graus
 
@@ -56,7 +61,10 @@ comportamento a medir). Caminho `services/…`, `dtos/…`, `policies/…` parte
 | G14 | Funcionário não alcança `accounting`, `crm`, `dimensions` nem `analytics`: todas são "só dono" | `server/src/middleware/tenantMemberGate.ts:62-99` | V |
 | G15 | A ECD gerada não leva centro de custo. Rateio dentro da mesma conta não muda o arquivo | busca `I100\|COD_CCUS\|ccus` em `server/src/features/accounting`: 0 | V |
 | G16 | Relatórios fixos em tela: balancete, razão, BP, DRE, fluxo de caixa, comparativo, diário, vencidos, caixa projetado | `server/src/routes/accounting.ts:263-273` | V |
-| G17 | Agregação por conta e dimensão já é feita no repositório, não em memória | `repositories/IPostingRepository.ts:26,91` | I (li a interface, não o SQL) |
+| G17 | O total por conta e dimensão é somado **em memória**: o repositório busca todas as pernas do período (`findMany`, sem teto) e reduz em JavaScript, porque o `groupBy` do Prisma não cruza a tabela de etiquetas. Total só por conta usa `groupBy` no banco. Não há `$queryRaw` nos repositórios contábeis | `repositories/PostingRepository.ts:77,94,136-170`; `repositories/IPostingRepository.ts:80-91` | V |
+| G18 | O estorno copia as dimensões de cada perna para a perna espelho | `services/PostingService.ts:757-765` | V |
+| G19 | Editar, enviar e aprovar rascunho olham só o estado; nenhum lê `sourceType`. Rascunho de outra origem passa pelo mesmo caminho | `services/EntryApprovalService.ts:131,176,225,340` (única ocorrência de `sourceType` no arquivo: linha 96) | V |
+| G20 | **Não há rota para descartar rascunho.** Existem criar, editar, enviar, aprovar e rejeitar | `server/src/routes/entryApprovals.ts:20-25` | V |
 
 **Nenhum nó sai.** O G4 tira do `RB-CONTABIL` só a "DRE por centro de custo" fixa. Fica a visão configurável.
 
@@ -75,7 +83,7 @@ Aplicadas as quatro perguntas da `module-boundary-selector`.
 - Riscos anotados: `@@unique` de idempotência × soft-delete (versão de rateio e execução não têm soft-delete);
                    NULL em chave única no SQLite (linha de orçamento "sem dimensão" usa marcador, não NULL)
 - Roteamento: Model → Repository → Policy → Service → DTO Zod `.strict()` → Controller → Route, com Factory
-- Forks do dono: F-GE-1 a F-GE-3
+- Forks do dono: F-GE-1 a F-GE-3, decididos em 22/12 (§6)
 ```
 
 Nada entra em `DynamicTableService`, `RuleContext` ou `RulePlugin`. `PostingService.postEntry` não muda.
@@ -115,7 +123,8 @@ Exemplo, despesa de R$ 100,00, regra 60 % Loja A e 40 % Loja B:
 | `4.1` Despesas Operacionais | Loja B | 40,00 | |
 | contrapartida que a pessoa escolheu (banco, fornecedor) | — | | 100,00 |
 
-**(b) Rateio do mês** (depende de F-GE-1). Para uma regra com `monthly`, no mês M:
+**(b) Rateio do mês** (F-GE-1 (a); limites no [`ADR-RATEIO-CALCULADO`](ADR-RATEIO-CALCULADO.md)). Primeiro por
+botão; a agenda mensal vem depois e chama a mesma função. Para uma regra com `monthly`, no mês M:
 
 1. Base = saldo (débito − crédito) das contas da regra, nas pernas com o centro de origem, de lançamentos `Posted` ou
    `Reconciled` com data em M, fora o lançamento de encerramento.
@@ -136,9 +145,12 @@ O saldo da conta `4.1` não muda. Muda só a distribuição por centro. **Nenhum
 ficam iguais (G15).
 
 **Repetição e estorno.** O job e o botão criam só o `seq` 1 de cada regra e mês. Chamar de novo devolve a execução que
-já existe. Para refazer, a pessoa **estorna** o lançamento (`reverseEntry`, `services/PostingService.ts:618`, que copia
-as dimensões, I) ou **descarta** o rascunho; só então pode pedir o `seq` seguinte. Há no máximo um rateio vivo por regra
-e mês. O que fazer quando a base muda depois do rateio é F-GE-2.
+já existe. Para refazer, a pessoa **estorna** o lançamento (`reverseEntry`, que copia as dimensões, G18) ou **descarta**
+o rascunho; só então pode pedir o `seq` seguinte. Há no máximo um rateio vivo por regra e mês. O descarte de rascunho
+não existe hoje (G20): o BRIEF do R4 o desenha, só para rascunho de rateio que nunca foi numerado.
+
+**Base mudou depois do rateio** (F-GE-2 (a)). A tela e o check do fechamento mostram "base atual × base rateada". O
+sistema só avisa: a pessoa desfaz (estorna) e refaz. Não há rascunho complementar.
 
 **Bordas.**
 
@@ -215,6 +227,10 @@ Os campos exatos de `payables`, `receivables` e `stockMovements` saem da leitura
 execução**, não só ao salvar. Uma definição do CRM nunca roda fonte contábil, e o contrário. As rotas ficam em família
 "só dono" (G14). Toda fonte filtra por conta **e unidade** (`accountingScopeWhere`).
 
+**Cadastro** (F-GE-3 (a)). Um cadastro só, neutro (`features/reports`): a tabela de hoje ganha `domain` (`crm`,
+`accounting`) e o escopo, sem trocar o nome físico. Cada módulo registra as suas fontes e a sua checagem de permissão.
+Definição que já existe vira `domain = crm` e continua rodando igual.
+
 **Visão gerencial** (DRE gerencial configurável). Um modelo de demonstrativo é uma lista ordenada de linhas. Cada linha
 é: *contas* (lista ou prefixo de contas, com tipo de saldo: movimento do período ou saldo final), *cálculo* (soma,
 subtração ou razão entre linhas já definidas, por código de referência), ou *separador*. Colunas: períodos ou valores de
@@ -253,6 +269,13 @@ Base: destino §14, "p95 ≤ 3 s para balancete, DRE e BP de um mês, com 50 mil
 A data fica em `JournalEntry` e a conta em `Posting` (índices `schema.prisma:1038-1040`, V). Se a medição passar do
 alvo, o BRIEF propõe índice; este documento não promete tabela de saldos pré-calculados.
 
+**Consulta nova, comum aos três nós.** O método de hoje soma em memória (G17) e não serve de base: um ano com 50 mil
+lançamentos são mais de 100 mil pernas carregadas por pedido. O primeiro BRIEF que precisar (O2) cria no
+`PostingRepository` uma consulta parametrizada que junta perna, etiqueta e lançamento e faz o `GROUP BY` no banco, por
+conta, valor de dimensão e mês. Rateio do mês e fonte `ledgerPostings` reusam a mesma consulta. O BRIEF prova que ela dá
+o mesmo resultado que `groupByAccountAndDimension` no mesmo dado, e mede o p95. O relatório por dimensão que já existe
+(G4) não é trocado por este documento; a troca está na caixa (`L-20261222-163536-e8ac`).
+
 ## 4. O que o Odoo e o ERPNext fazem
 
 | Ponto | Odoo Community 20.0 | ERPNext version-16 |
@@ -287,7 +310,18 @@ a divisão é explícita, na tela, antes de gravar (proposta de outubro, linha d
 `R-motor-regras`; Contrato §2.1). O ERPNext recusa orçamento novo menor que o já gasto (`budget.py:219-250`); aqui não
 se recusa, porque o orçamento não bloqueia nada.
 
-## 6. Forks — decisão do dono (`PENDENTE`)
+## 6. Forks — decididos pelo dono em 22/12/2026
+
+Os três saíram na opção **(a)**. Falas literais na cédula
+[`D-2026-12-22-GERENCIAL-FORKS`](../plano/decisoes/D-2026-12-22-GERENCIAL-FORKS.md).
+
+| # | Decisão | Fala do dono |
+|---|---|---|
+| F-GE-1 | **(a)** O sistema calcula o rateio do mês e deixa rascunho; botão primeiro, agenda depois; exceção só para rateio | "Calcula e deixa rascunho (Recomendado)" |
+| F-GE-2 | **(a)** Base mudou: o sistema avisa e a pessoa desfaz e refaz | "Aceitar as 7 (Recomendado)", item 6: "Se a despesa mudar depois do rateio, o sistema avisa e a pessoa desfaz e refaz" |
+| F-GE-3 | **(a)** Um cadastro só para relatórios do CRM e da contabilidade, com permissão separada | "Aceitar as 7 (Recomendado)", item 7: "Relatórios do CRM e da contabilidade usam o mesmo cadastro, com permissão separada" |
+
+As opções como foram apresentadas:
 
 | # | Pergunta | Opções e efeito | Recomendada | Pesquisa |
 |---|---|---|---|---|
@@ -325,8 +359,8 @@ se recusa, porque o orçamento não bloqueia nada.
 ## 9. Insumos ausentes e pendências
 
 - **Insumo ausente:** como as pontes de título a pagar e a receber montam as pernas (etapa R3); os campos dos modelos
-  de título e de estoque (fontes do §3.3); se um rascunho pode ser descartado e por qual rota; se a aprovação aceita
-  rascunho com `sourceType` diferente de `manual`.
+  de título e de estoque (fontes do §3.3); como a tela de aprovação lista rascunho de origem `allocation`.
+- **Item de BRIEF que a reconferência criou:** descarte de rascunho de rateio (G20) e a consulta que agrega no banco (G17).
 - **Pendente de validação externa:** nenhuma. Não achei ponto de lei nos três nós: o rateio não muda saldo de conta
   nem a ECD (G15), e o demonstrativo configurável sai marcado "gerencial". **Não pesquisei o acervo de leis**, porque
   não identifiquei pergunta legal; se a etapa R3 ou a visão gerencial tocar em obrigação, o BRIEF pesquisa antes.
@@ -341,23 +375,27 @@ linhas. Nenhum pede `integration/*`: toda peça é aditiva.
 | R1 | Regra e versão de rateio: modelo, cadastro, tela | — | contrato + 2 |
 | R2 | Rateio na partida no lançamento manual (prévia + tela) | R1 | 2 |
 | R3 | Dimensão e rateio na linha do título a pagar e a receber | R1; leitura das pontes | 2 |
-| R4 | Rateio do mês por botão: base, execução, rascunho, estorno e refazer | R1; **F-GE-1**, **F-GE-2**; ADR de limite | 1 (ADR) + 3 |
-| R5 | Agenda mensal e check no fechamento | R4; F-GE-1 (a); nó `FECHAMENTO-ASSISTIDO` | 2 |
+| R4 | Rateio do mês por botão: base, execução, rascunho, descarte, estorno e refazer, aviso de base mudada | R1; consulta nova do O2; `ADR-RATEIO-CALCULADO` | 3 |
+| R5 | Agenda mensal e check no fechamento | R4; nó `FECHAMENTO-ASSISTIDO` | 2 |
 | R6 | Aplicabilidade por eixo (amarração) | — | 2 |
 | R7 | Versão por índice (quantidade por centro) | R1 | 1 |
 | O1 | Orçamento: modelo, versões, aprovação, tela de digitação | — | contrato + 2 |
-| O2 | Orçado × realizado: serviço e tela | O1 | 2 |
+| O2 | Orçado × realizado: consulta que agrega no banco (G17), serviço e tela | O1 | 3 |
 | O3 | Importar orçamento por planilha | O1 | 1 |
-| B1 | Cadastro neutro de definição e registro de fontes, sem mudar o CRM | **F-GE-3** | 2 |
-| B2 | Fonte `ledgerPostings`, executor no banco, tela do construtor para o razão | B1 | 3 |
+| B1 | Cadastro neutro de definição e registro de fontes, sem mudar o CRM | — (F-GE-3 (a)) | 2 |
+| B2 | Fonte `ledgerPostings`, executor no banco, tela do construtor para o razão | B1; consulta nova do O2 | 3 |
 | B3 | Fontes `payables`, `receivables`, `stockMovements` | B2 | 3 |
 | B4 | Visão gerencial: modelo de demonstrativo, cálculo de linha, tela | B2 | 3 |
 | B5 | Detalhe (drill) até lançamento e título | B2 | 1 |
 | B6 | Tipo de exportação do relatório configurável no duto do `PRE-ADR-ENTREGA` | B2; exportação da ENTREGA na `main` | 1 |
 
-Três trilhas independentes: R, O e B. Ordem sugerida entre elas: **R1–R2, O1–O2, B1–B2**, depois o resto. Total
-estimado: 33 PRs. R1, R2, R3, R6, R7, O1 a O3 **não dependem de fork** e podem ir a BRIEF depois da ratificação deste
-documento.
+Três trilhas: R, O e B. Total estimado: 33 PRs. Nenhum incremento depende mais de fork.
+
+**Ordem dos BRIEFs:** `ORCAMENTO` (O1–O3) → `RATEIO-DIMENSOES` (R1–R7) → `RB-CONTABIL` (B1–B6). O orçamento vem
+primeiro porque é a linha da régua em "não" (23), não depende de nada e é o dono natural da consulta que agrega no
+banco, que os outros dois reusam. O rateio vem em seguida: R1 a R3 não dependem do orçamento, e o R4 já encontra a
+consulta pronta. O relatório configurável fica por último: é o maior, mexe no CRM que funciona e é o único que espera
+outro documento (`PRE-ADR-ENTREGA`, para o B6).
 
 ## 11. Riscos e como cada um seria percebido
 
@@ -383,8 +421,11 @@ documento.
 - **Checagem que teria falhado:** a proposta de outubro e o roteiro dizem "generalizar `CrmReportDefinition.source`".
   Não há coluna `source` (G11), e o executor não aguenta o volume (G12). Seguir a frase ao pé da letra daria um
   relatório que falha com 20 mil pernas.
-- **Não verificado:** o SQL do repositório de totais (G17); se `reverseEntry` copia as dimensões (li o comentário, não
-  o código); as telas do ERPNext; os números do §3.4 e das estimativas de PR.
+- **Reconferência de 22/12 (tarde), três pontos que estavam sem verificar:** o estorno copia as dimensões (G18,
+  confirmado); a aprovação aceita rascunho de outra origem (G19, confirmado); o total por dimensão **não** é agregado no
+  banco (G17, a suposição caiu). O desenho mudou no §3.4 e no corte: a consulta nova entrou no O2.
+- **Não verificado:** se a lista de rascunhos e de pendentes da tela mostra rascunho de origem `allocation` sem ajuste;
+  as telas do ERPNext; os números do §3.4 e das estimativas de PR.
 
 ## Fontes
 

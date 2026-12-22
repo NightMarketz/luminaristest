@@ -62,7 +62,7 @@ muda o que precisar e o envia. Quem aprova segue a regra de segregação de hoje
   nem gatilho por evento ("quando vender", "se o saldo passar de X").
 - **L2 — O sistema não decide conta nem valor.** A cópia repete o modelo, partida por partida. O sistema não calcula
   valor: nem percentual sobre saldo, nem rateio, nem "1/12 da folha". Valor que muda todo mês é a pessoa que digita no
-  rascunho.
+  rascunho. **Emenda de 2026-12-22:** o trecho "nem rateio" ganhou uma exceção, fora deste nó (ver "Emenda", no fim).
 - **L3 — Nada é postado sem pessoa.** O job só chama a criação de rascunho. Ele nunca chama `postEntry`, nunca envia
   para aprovação e nunca aprova. Não existe opção "postar automaticamente", nem por tenant, nem por modelo.
 - **L4 — O modelo é um lançamento válido.** Gravar o modelo exige partidas que fecham (débito = crédito) e contas
@@ -137,3 +137,17 @@ fork lá só se tiverem mais de um caminho razoável:
 - **Não verificado:** se `createDraft` aceita competência em período não aberto; o comportamento do Odoo e do ERPNext.
 
 Os caminhos `services/…` partem de `server/src/features/accounting/`.
+
+## Emenda de 2026-12-22 — exceção ao L2, só para o rateio do mês
+
+Dono, chat, questionário de 22/12/2026 (tarde), fork F-GE-1 → (a) do [`PRE-ADR-GERENCIAL`](PRE-ADR-GERENCIAL.md):
+*"Calcula e deixa rascunho (Recomendado)"* ("O sistema faz a conta do mês, primeiro por botão e depois também por
+agenda, e uma pessoa aprova. Nada entra sozinho na contabilidade. Abre exceção só para rateio."). Cédula:
+[`D-2026-12-22-GERENCIAL-FORKS`](../plano/decisoes/D-2026-12-22-GERENCIAL-FORKS.md).
+
+- **O que abre:** o sistema pode calcular o valor do **rateio do mês** (percentual de uma tabela aprovada × saldo do
+  mês) e gravá-lo em rascunho. Os limites estão no [`ADR-RATEIO-CALCULADO`](ADR-RATEIO-CALCULADO.md): a conta é fixa em
+  código, a tabela é dado gravado por pessoa, sai só rascunho e uma pessoa aprova. Botão antes da agenda.
+- **O que não abre:** nada neste nó. A provisão agendada continua cópia literal do modelo. Percentual sobre saldo,
+  "1/12 da folha" e qualquer outro valor calculado seguem proibidos aqui (L2) e em geral (§6).
+- **O que não muda:** L1, L3 a L9 e a §6. O L3 vale também para o rateio: nada é postado sem pessoa.
