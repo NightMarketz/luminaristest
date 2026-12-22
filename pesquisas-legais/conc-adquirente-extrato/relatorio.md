@@ -31,6 +31,10 @@ Nenhuma que mude o desenho. Se NSU e código de autorização, sozinhos, são da
 <!-- /ANALISE -->
 
 ## Fontes consultadas
+> As cópias locais citadas abaixo (`docs/D01_…`, `docs/D02_…`) **não são versionadas**. O texto está no link do acervo
+> (com o commit) e na fonte oficial de cada norma: [D01] <https://normas.leg.br/?urn=urn:lex:br:federal:lei:2018-08-14;13709> ·
+> [D02] <https://normas.leg.br/?urn=urn:lex:br:federal:lei:1976-12-15;6404>. O SHA-256 de cada cópia está na linha da fonte.
+
 - **[D01]** Lei nº 13.709 de 14/08/2018 — Acervo ctresb/leis (espelho de fonte oficial)  
   Acervo: <https://github.com/ctresb/leis/blob/183a6accb5801eb88fe63d57acdd375ae6339401/federal/leis-ordinarias/2018/lei-13709-2018-08-14.md>  
   Fonte oficial declarada: <https://normas.leg.br/?urn=urn:lex:br:federal:lei:2018-08-14;13709> · versao_texto: compilada (texto vigente) · cópia de 2026-10-13  
