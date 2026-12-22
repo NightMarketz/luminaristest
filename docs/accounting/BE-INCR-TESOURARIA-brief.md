@@ -350,8 +350,8 @@ Cada item vira um commit com o id no título.
   **não cria conta** e não grava `bankAccountId` (§2.1); o relatório do CLI lista a origem e o motivo. Não escreve
   lançamento nem `bankAccountId` em pagamento antigo.
 - **TS-1.4** Controller, rotas `/api/treasury/accounts*`, factory, OpenAPI (guarda de contagem de caminhos), entrada
-  `dono('treasury')` no gate, métodos novos da policy (§2.7) e os eventos `treasury.account.created`, `.updated`,
-  `.archived` e `.unarchived` na allowlist do `auditCanonical.ts`.
+  `dono('treasury')` no gate, métodos novos da policy (§2.7) e, na allowlist do `auditCanonical.ts`, os eventos
+  `treasury.account.created`, `.updated`, `.archived`, `.unarchived` **e todos os dos PR-3, 5, 6 e 7** (fora da lista, `:503` lança erro).
 
 **PR-2 — conta no pagamento, no recebimento e no extrato (servidor)**
 
