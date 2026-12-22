@@ -5,7 +5,7 @@
 > pelo ambiente de contingência da SEFAZ virtual (SVC), a fila e o recibo da NFS-e nacional e o relógio do RPS de São Paulo.
 > **Risco:** a peça da NF-e 55 **não** é "o mesmo XML com o tipo trocado", como o PRE-ADR escreveu: o tipo de emissão faz
 > parte da chave (`nfeMontagem.ts:337`, verificado). A nota da SVC é outra nota, e a primeira pode ter chegado à SEFAZ. Sem
-> tratar a primeira, a mesma venda fica com duas notas autorizadas. Isso abre o fork F-CE-1. As regras técnicas da SVC não
+> tratar a primeira, a mesma venda fica com duas notas autorizadas. A lei já responde (F-CE-1, cl. 11ª-A): número novo e a primeira é cancelada ou inutilizada. As regras técnicas da SVC não
 > estão no nosso acervo; a peça começa por transcrevê-las da fonte oficial (CE-PR-4).
 
 ```
@@ -20,13 +20,14 @@ COMO FICA:      antes: nota perto do prazo -> aviso só à equipe.
                 depois: nota perto do prazo -> faixa na tela + 1 e-mail por unidade -> vencida -> outro e-mail.
                 antes: NF-e sem resposta -> espera.   depois: NF-e sem resposta -> SVC autoriza na hora -> a primeira
                 nota é conferida quando a SEFAZ volta e, se tiver sido autorizada, é cancelada.
-CUSTO E RISCO:  8 PRs de código (3 do aviso, 3 da NF-e, 2 da NFS-e nacional) e 1 emenda de texto em outro BRIEF.
+CUSTO E RISCO:  9 PRs de código (4 do aviso, 3 da NF-e, 2 da NFS-e nacional) e 1 emenda de texto em outro BRIEF.
                 Todos com revisão independente (lei e documento fiscal). 3 colunas novas, nenhuma tabela nova.
                 O que pode dar errado: cancelar a primeira NF-e fora das 24 horas da lei; aí o sistema avisa e uma
                 pessoa resolve na SEFAZ.
-VOCÊ DECIDE:    F-CE-1: na SVC, a NF-e sai com número novo e a primeira é cancelada ou inutilizada depois
-                (recomendado), ou reusa o número. F-CE-2: o e-mail sai pela caixa da Luminaris (recomendado) ou pela
-                caixa do salão.
+JÁ RESPONDIDO:  F-CE-1, pela lei: na SVC a NF-e sai com número novo; a primeira é cancelada ou inutilizada depois.
+                F-CE-2, pela sessão, por delegação sua ("Decide os outros por mim"): o e-mail sai pela caixa da
+                Luminaris, no máximo 10 por dia; acima disso só a faixa na tela, e a equipe é avisada.
+VOCÊ DECIDE:    nenhuma decisão.
 ```
 
 ## Contexto
@@ -81,14 +82,20 @@ e BAL-24: ligar, sair e ver o prazo no documento).
 |---|---|---|
 | NFC-e | contingência obrigatória; transmitir até o primeiro dia útil seguinte | Aj. SINIEF 19/16 cl. 11ª, I e § 1º II |
 | NF-e 55 | contingência facultativa; a SVC autoriza na hora e repassa a nota à SEFAZ de origem | Aj. SINIEF 07/05 cl. 11ª, I e §§ 1º e 2º |
-| NF-e 55, nota que ficou sem resposta | "o emitente deverá, após a cessação das falhas": cancelar as que "retornaram com Autorização de Uso" e foram cobertas por nota de contingência; inutilizar a numeração das "que não foram autorizadas" | Aj. SINIEF 07/05 cl. 11ª-A, I e II |
+| NF-e 55, nota que ficou sem resposta | "o emitente deverá, após a cessação das falhas": I, cancelar, pela cl. 12ª, as "que retornaram com Autorização de Uso e não se efetivaram, cujas operações foram acobertadas por NF-e emitidas em contingência, observado o inciso III" (redação com efeitos desde 03/08/2026); II, inutilizar a numeração das "que não foram autorizadas". O inciso III (cancelamento pela cl. 12ª-A) só vale para a contingência do inciso IV, não para a SVC | Aj. SINIEF 07/05 cl. 11ª-A, I a III |
 | NF-e 55, cancelamento | "prazo não superior a vinte e quatro horas", contado da autorização, sem circulação da mercadoria | Aj. SINIEF 07/05 cl. 12ª |
 | NFS-e São Paulo | RPS; converter até o 10º dia seguinte; não prorroga | Decreto municipal 53.151/2012, arts. 88, 90 e 92 |
 | NFS-e nacional | recibo "nos termos da documentação técnica"; transmitir depois; **prazo não achado** | Decreto 12.955/2026, arts. 136 a 138 |
 
-As cl. 11ª-A e 12ª foram lidas na cópia oficial de 22/10/2026 (`pesquisas-legais/nfe-danfe-ibscbs-nt2026010`, D01, linhas
-962 a 1004 do texto). O dossiê de 22/12 avisa que o Ajuste mudou depois disso (Aj. 41/26). Grau: **inferido** que as duas
-cláusulas seguem iguais; o item CE-17 relê na cópia nova antes de qualquer código.
+As cl. 11ª, 11ª-A, 12ª e 12ª-A foram lidas na cópia oficial de 22/12/2026 do dossiê (D01, `D01_AJ007_05.txt:720`, `:832`,
+`:870`, `:950-983`, `:998`; a cópia fica fora do versionamento). Grau: verificado. O CE-17 guarda o trecho literal no dossiê.
+
+**Geração prévia da NF-e 55 (cl. 11ª, IV; fora deste BRIEF).** Desde 03/08/2026 a NF-e emitida "nas operações previstas
+para emissão de uma NFC-e", com total abaixo de R$ 200.000 (cl. 9ª, § 5º-D, redação do Aj. 41/26), pode ser gerada antes
+e autorizada depois, até o primeiro dia útil seguinte (cl. 11ª, § 7º-A). A original autorizada se cancela em até 168
+horas (cl. 12ª-A; a redação nova vale a partir de 05/05/2027). É alternativa à SVC para a venda no balcão com NF-e 55 e não
+depende de a SEFAZ ativar a SVC. Não muda o F-PC-2 (a): fica fora de escopo, na caixa como `L-20261222-194935-292e`.
+Não li a regra técnica dessa forma (tipo de emissão, aceitação por UF).
 
 ### Três quedas diferentes
 
@@ -152,13 +159,21 @@ reenvia sozinho). Nenhuma dúvida nova de produto apareceu; os dois forks novos 
   documentação em `routes/docs/accounting.nfce-contingencia.paths.ts` e `server/public/openapi.json` regenerado. Teste de
   integração: dono 200; contador 404; funcionário 403; outra unidade 404. O mínimo de rotas (160) não muda.
 
-### CE-PR-2 — marcar e enfileirar o e-mail — **depois da porta de e-mail na `main`; [cond: F-CE-2]**
+### CE-PR-2a — finalidade e reserva na porta de e-mail — **depois da porta de e-mail na `main`**
+
+- **CE-7. Finalidade** `FISCAL_DEADLINE_NOTICE: 'PLATFORM'` em `EMAIL_PURPOSE_SENDER`
+  (`server/src/features/email/dtos/EmailDto.ts`, arquivo do vizinho; F-CE-2 (b)) e o modelo `fiscalDeadlineNotice` em pt e
+  en. Sem dado de cliente: traz a unidade, o evento, a quantidade, o prazo em horário de Brasília, até 10 numerações e o
+  endereço da tela.
+- **CE-32. Reserva por finalidade:** tabela `EMAIL_PURPOSE_DAILY_CAP` no mesmo arquivo, com `FISCAL_DEADLINE_NOTICE: 10`.
+  A conta entra na **mesma instrução** que assume o envio e já confere o teto de 40 (item 7 do vizinho): mensagens da
+  finalidade enviadas ou em envio nas últimas 24 horas móveis. Passou de 10: a mensagem vira `FAILED` com
+  `platform_quota_purpose` e o alerta da equipe dispara, como no teto geral. Nenhuma outra finalidade muda.
+
+### CE-PR-2b — marcar e enfileirar o e-mail — **depois do CE-PR-2a**
 
 - **CE-6. Colunas** em `FiscalDocument`: `contingenciaAvisoPertoPrazo` e `contingenciaAvisoVencidaPrazo` (`DateTime?`);
   em `NfceContingenciaOrfa`: `avisoFalhaAt` (`DateTime?`). Migration só com `ADD COLUMN`.
-- **CE-7. Finalidade** `FISCAL_DEADLINE_NOTICE` em `EMAIL_PURPOSE_SENDER` (`server/src/features/email/dtos/EmailDto.ts`,
-  arquivo do vizinho), com o remetente do F-CE-2, e o modelo `fiscalDeadlineNotice` em pt e en. Sem dado de cliente: traz
-  a unidade, o evento, a quantidade, o prazo em horário de Brasília, até 10 numerações e o endereço da tela.
 - **CE-8. Marcar com compare-e-grava:** `UPDATE … SET <coluna> = :prazo WHERE id = :id AND (<coluna> IS NULL OR <coluna>
   <> :prazo)`. Só quem alterou a linha "ganhou" o aviso. O mesmo para a órfã (`avisoFalhaAt IS NULL`).
 - **CE-9. `ContingenciaAvisoService.registrar(alertas)`**, chamado no fim do `tick`: por unidade e evento, numa
@@ -193,12 +208,12 @@ reenvia sozinho). Nenhuma dúvida nova de produto apareceu; os dois forks novos 
   consulta, status), cada linha com a fonte e a data. `sefazConfig.ts` ganha `svcDaUf(uf, ambiente)` e
   `endpointSvc(uf, ambiente, servico)`. A divergência do PI (H14) se resolve pela fonte; UF sem linha confirmada fica
   sem SVC e a nota espera, como hoje.
-- **CE-17. Releitura das cl. 11ª-A e 12ª** do Aj. SINIEF 07/05 na cópia nova (`legal.py baixar`), com o trecho literal
-  no dossiê. Mudou: para e volta ao planejamento.
+- **CE-17. Trecho literal das cl. 11ª, I, 11ª-A e 12ª** do Aj. SINIEF 07/05 gravado no relatório do dossiê, da cópia de
+  22/12/2026. Se um `legal.py baixar` novo acusar mudança nessas cláusulas, para e volta ao planejamento.
 - **CE-18. Validador:** em `NfePayloadDto.ts`, tipo de SVC só no modelo 55 (na NFC-e a SVC não autoriza:
   `BE-INCR-NFCE-brief.md:158`) e as regras de `dhCont` e `xJust` que o CE-15 achar. Snapshot de shape se o shape mudar.
 
-### CE-PR-5 — NF-e 55 pela SVC: o envio — **[cond: F-CE-1]**; nasce desligado
+### CE-PR-5 — NF-e 55 pela SVC: o envio (F-CE-1 (a)); nasce desligado
 
 - **CE-19. Regra pura** `ACC/models/nfeSvc.ts`: `paraSvc(semNumero, { tpEmis, dhCont, xJust })`. Recusa modelo 65.
 - **CE-20. Porta e adaptador:** capacidade `contingenciaSvc` (nasce `false`) e `statusSvc(uf, ambiente)` em
@@ -276,6 +291,10 @@ Aviso (CE-PR-1 a CE-PR-3):
     nessa ordem — *Verificação:* integração
 14. **Dado** duas unidades do mesmo dono, com notas perto do prazo só na unidade A, **quando** o job roda, **então** a
     mensagem cita só a unidade A e a rota da unidade B devolve lista vazia — *Verificação:* integração
+29. **Dado** 10 mensagens `FISCAL_DEADLINE_NOTICE` enviadas nas últimas 24 horas e 12 de outras finalidades, **quando**
+    a 11ª do aviso é assumida, **então** ela fica `FAILED` com `platform_quota_purpose`, o alerta da equipe dispara, a
+    marca no documento fica, a rota continua mostrando o aviso, e uma `PASSWORD_CHANGED_NOTICE` enfileirada em seguida
+    é enviada — *Verificação:* integração (porta de e-mail)
 15. **Dado** nenhuma nota em contingência, **quando** o job roda e a rota é chamada, **então** nenhuma mensagem, e a
     resposta é `{ avisos: [], total: 0, pendentes: 0, truncado: false }` — *Verificação:* integração
 
@@ -344,7 +363,7 @@ NFS-e nacional (CE-PR-7 e CE-PR-8), a recontar quando o adaptador existir:
 | Concorrência | — | compare-e-grava (CE-8): um processo ganha cada nota | a transação que chega depois não acha `SENT` com a tentativa esperada | o rodízio do job é de um processo; dois processos: o `UPDATE` de status com condição decide |
 | Uso errado | unidade de outro dono: 404; `unitId` apagado: 200 com `unitDeleted` (leitura) | alerta de documento que sumiu: ignora e loga | modelo 65: recusa por regra pura | chave que não é do documento: não acontece (vem da tabela) |
 | Quem pode | dono (`resolve` + `canReadFiscalDocument`). Contador 404. Funcionário 403. Público 401 | job (escopo interno da linha) | o envio de quem emite | job |
-| Contagem | 200 linhas; `total` diz quantas existem | 20 destinatários por mensagem | sem teto de tentativas: uma por envio que falha | `tentativas` da órfã, como hoje |
+| Contagem | 200 linhas; `total` diz quantas existem | 20 destinatários por mensagem; 10 mensagens da finalidade em 24 horas móveis, contadas na instrução que assume o envio | sem teto de tentativas: uma por envio que falha | `tentativas` da órfã, como hoje |
 | Limite que recusa × só impresso | 200 corta a lista e marca `truncado` | passou de 20: os demais ficam de fora, com `recipientsOmitted` na trilha | UF sem linha: não tenta | cancelamento fora do prazo: quem recusa é a SEFAZ |
 | Efeito ao lado | nenhum | `EmailMessage`, trilha, 2 colunas | número consumido, tentativa, órfã, trilha | evento de cancelamento ou pedido de inutilização |
 | Formato gravado | — | prazo em UTC na coluna; chave `cont:…` | `tpEmis` no payload da tentativa | `status` da órfã: `PENDING`, `CANCELLED`, `VOID_REQUESTED`, `FAILED` |
@@ -355,7 +374,7 @@ NFS-e nacional (CE-PR-7 e CE-PR-8), a recontar quando o adaptador existir:
 |---|---|---|---|
 | Aviso (CE-9) | antes do commit | nada gravado | o próximo ciclo, em 2 minutos |
 | Aviso | depois do commit, antes do envio | marca e mensagem `QUEUED` | o agendador da porta de e-mail |
-| Aviso | envio falha 4 vezes | mensagem `FAILED`; a faixa continua | a equipe vê o alerta da porta; não há reenvio por este nó |
+| Aviso | envio falha 4 vezes, ou a reserva de 10 estourou | mensagem `FAILED`; a faixa continua | a equipe vê o alerta da porta; não há reenvio por este nó |
 | SVC (CE-21) | depois do status, antes da transação | nada mudou; nota `SENT` | o job consulta a chave original, como hoje |
 | SVC | depois do commit, antes do envio | `SENT` com tentativa de SVC não enviada; órfã `PENDING` | o job consulta na SVC; "não recebida" libera o `reenviar` (critério 20) |
 | SVC | SVC autorizou e a resposta se perdeu | `SENT` | o job consulta na SVC e aplica |
@@ -400,7 +419,7 @@ export interface FiscalNoticeRecipientsPort {
 }
 
 // pedido à porta de e-mail (contrato do vizinho, `SendEmailRequest`)
-// { sender: <F-CE-2>, purpose: 'FISCAL_DEADLINE_NOTICE', idempotencyKey: 'cont:<evento>:<unitId>:<ambiente>:<hex16>',
+// { sender: 'PLATFORM', purpose: 'FISCAL_DEADLINE_NOTICE', idempotencyKey: 'cont:<evento>:<unitId>:<ambiente>:<hex16>',
 //   to, templateKey: 'fiscalDeadlineNotice', locale: 'pt', vars: { evento, quantidade, prazoBrasilia, numeros, link } }
 
 // ACC/ports/DfeEmissorPort.ts (CE-20)
@@ -432,7 +451,7 @@ model NfceContingenciaOrfa {
 
 | Fase | PRs | Testam-se juntos | O que a revisão da noite deve conseguir provar | Comando | Invariantes | Handoff |
 |---|---|---|---|---|---|---|
-| A — aviso | CE-PR-1, CE-PR-2, CE-PR-3 | 1 sozinho; 2 com a porta de e-mail; 3 com o 1 | nota a 3 h do prazo gera 1 aviso e o segundo ciclo não gera outro; falha do e-mail não apaga a marca; contador 404 e funcionário 403 | `npx jest src/controllers/__tests__/nfceContingencia.integration.test.ts --selectProjects integration --runInBand` e o teste do CE-9 | `prazoTransmissao` e `alertaDePrazo` sem diff; o webhook da equipe sem diff; `auth.ts` e `tenantMemberGate.ts` sem diff | fim de cada PR |
+| A — aviso | CE-PR-1, CE-PR-2a, CE-PR-2b, CE-PR-3 | 1 sozinho; 2a com a porta de e-mail; 2b com o 2a; 3 com o 1 | nota a 3 h do prazo gera 1 aviso e o segundo ciclo não gera outro; falha do e-mail não apaga a marca; a 11ª mensagem do dia não sai e a de senha sai; contador 404 e funcionário 403 | `npx jest src/controllers/__tests__/nfceContingencia.integration.test.ts --selectProjects integration --runInBand` e o teste do CE-9 | `prazoTransmissao` e `alertaDePrazo` sem diff; o webhook da equipe sem diff; `auth.ts` e `tenantMemberGate.ts` sem diff | fim de cada PR |
 | B — NF-e 55 | CE-PR-4, CE-PR-5, CE-PR-6 | 4 sozinho; 5 com a capacidade desligada; 6 liga | rejeição nunca vai à SVC; número novo só com SVC em operação; a original autorizada é cancelada, a não recebida é inutilizada; duas chamadas dão uma tentativa | `npx jest src/features/accounting/services/__tests__/nfeSvc.integration.test.ts --selectProjects integration --runInBand` | nenhuma mudança no caminho da NFC-e (`tpEmis = 9`); nenhum reenvio às cegas da nota original (`dfeEnvio.ts:24-28`) | fim de cada PR |
 | C — NFS-e nacional | CE-PR-7, CE-PR-8 | os dois | o prazo de 24/12 dá 28/12; o reenvio usa o mesmo Id; o recibo diz "Não é documento fiscal" e não sai para nota autorizada | testes do critério 25 a 28 | o número da DPS não é reusado por outro documento | fim de cada PR |
 
@@ -446,30 +465,30 @@ Contagem refeita arquivo a arquivo (lista no Write-set). Gerados não contam: `s
 | PR | Branch | Destino | Sobreposição | Dependências | Tamanho | Aprovação | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|---|---|
 | CE-PR-1 | `dev/contingencia-avisos-leitura` | `main` | conferir PRs abertos em `routes/accounting.ts`, `NfceContingenciaService.ts` e `__dto-shapes__.json` | nenhuma | 14 arquivos, ~520 linhas | revisor (lei e documento fiscal) | a rota existe; nada muda na tela | `git revert`; sem dado gravado |
-| CE-PR-2 | `dev/contingencia-avisos-email` | `main` | `schema.prisma`, `factory.ts`, `auditCanonical.ts`, `EmailDto.ts` | CE-PR-1; porta de e-mail (PR-0 a PR-2 do `BE-INCR-RECUPERAR-SENHA`) na `main`; F-CE-2 | 15 arquivos, ~700 linhas (no teto: ver nota) | revisor | o salão passa a receber e-mail; configurar a caixa da instância | `git revert`; as 3 colunas ficam órfãs; e-mail já enviado não volta |
+| CE-PR-2a | `dev/contingencia-avisos-porta` | `main` | `EmailDto.ts` e o serviço de envio, que são do vizinho | porta de e-mail (PR-0 a PR-2 do `BE-INCR-RECUPERAR-SENHA`) na `main` | 6 arquivos, ~250 linhas (assumido: os arquivos da porta ainda não existem) | revisor | nada muda para quem usa | `git revert` |
+| CE-PR-2b | `dev/contingencia-avisos-email` | `main` | `schema.prisma`, `factory.ts`, `auditCanonical.ts` | CE-PR-1 e CE-PR-2a | 12 arquivos, ~620 linhas | revisor | o salão passa a receber e-mail; configurar a caixa da instância | `git revert`; as 3 colunas ficam órfãs; e-mail já enviado não volta |
 | CE-PR-3 | `dev/contingencia-avisos-tela` | `main` | `FiscalDocumentsSection.tsx`, `AccountingView.tsx`, locales | CE-PR-1 | 11 arquivos, ~600 linhas | revisor | a faixa aparece para o dono | `git revert` |
 | CE-PR-4 | `dev/nfe-svc-fonte` | `main` | `sefazEndpoints.data.json`, `NfePayloadDto.ts` | nenhuma | 9 arquivos, ~450 linhas fora o JSON de dados | revisor | nada muda para quem usa | `git revert` |
-| CE-PR-5 | `dev/nfe-svc-envio` | `main` | `dfeEnvio.ts`, `SefazNfeEmissor.ts`, `factory.ts` | CE-PR-4; F-CE-1; NF-e 55 transmitindo ([[X10a]]) | 12 arquivos, ~750 linhas | revisor | nada: nasce desligado | `git revert` |
+| CE-PR-5 | `dev/nfe-svc-envio` | `main` | `dfeEnvio.ts`, `SefazNfeEmissor.ts`, `factory.ts` | CE-PR-4; NF-e 55 transmitindo ([[X10a]]) | 12 arquivos, ~750 linhas | revisor | nada: nasce desligado | `git revert` |
 | CE-PR-6 | `dev/nfe-svc-orfa` | `main` | `NfceContingenciaService.ts`, `auditCanonical.ts` | CE-PR-5 | 9 arquivos, ~600 linhas | revisor | NF-e sem resposta passa a sair pela SVC | desligar a capacidade (1 linha) ou `git revert`; nota já autorizada na SVC e cancelamento já pedido não voltam |
-| CE-PR-7 | `dev/nfse-nacional-fila` | `main` | arquivos do adaptador nacional | adaptador nacional na `main` ([[X10i]]); CE-PR-2 | 13 arquivos, ~700 linhas (assumido) | revisor | fila e aviso da NFS-e nacional | `git revert`; a linha do parâmetro fica |
+| CE-PR-7 | `dev/nfse-nacional-fila` | `main` | arquivos do adaptador nacional | adaptador nacional na `main` ([[X10i]]); CE-PR-2b | 13 arquivos, ~700 linhas (assumido) | revisor | fila e aviso da NFS-e nacional | `git revert`; a linha do parâmetro fica |
 | CE-PR-8 | `dev/nfse-nacional-recibo-tela` | `main` | `FiscalDocumentsSection.tsx`, locales | CE-PR-7 | 6 arquivos, ~350 linhas (assumido) | revisor | botão "Recibo" | `git revert` |
 
-Nota do CE-PR-2: são 15 arquivos contando o snapshot do contrato de e-mail. Se a porta do vizinho pedir mais um
-arquivo (por exemplo, um inventário de modelos), a marca da órfã (parte do CE-6 e do CE-8) sai para um PR seguinte.
+O aviso por e-mail foi cortado em dois PRs porque a reserva (CE-32) mexe no serviço de envio do vizinho; junto, passaria de 15.
 
 ## Forks
 
 | Fork | Pergunta | Opções, com o custo de cada | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-CE-1** | Na SVC, a NF-e 55 sai com que número, e o que se faz com a nota que ficou sem resposta? | **(a)** Número novo; a original vira órfã e, quando a SEFAZ voltar, é cancelada (se autorizada) ou tem o número inutilizado. Custo: um número a mais por queda; o cancelamento tem 24 horas, e fora disso uma pessoa resolve na SEFAZ. **(b)** Mesmo número, só o tipo de emissão muda. Custo: se a original tiver sido autorizada, ficam duas notas com o mesmo número e chaves diferentes; não achei na fonte que temos como a SVC e a SEFAZ tratam isso; economiza o número. **(c)** Não usar a SVC quando não se sabe se a original chegou (só quando a conexão nem abriu). Custo: a maior parte das quedas é sem resposta, e a nota continuaria esperando; contraria o efeito esperado do F-PC-2 (a) | **(a)**: é o que a cl. 11ª-A descreve (cancelar as autorizadas, inutilizar as não autorizadas) e repete o desenho da NFC-e que já roda (H16) | Aj. SINIEF 07/05 cl. 11ª-A e 12ª; `nfeMontagem.ts:337` | **PENDENTE** |
-| **F-CE-2** | De que caixa sai o e-mail do aviso de prazo? | **(a)** Da caixa do salão (`TENANT`), como os outros alertas do `PRE-ADR-ENTREGA`. Custo: salão sem caixa ligada não recebe e-mail nenhum, só a faixa. **(b)** Da caixa da Luminaris (`PLATFORM`). Custo: gasta do teto de 40 mensagens por dia da instância, o mesmo dos avisos de senha; com o E-1 são até 2 por unidade por dia, mais as órfãs; uma conta com 15 unidades em contingência no mesmo dia gastaria 30. **(c)** Caixa do salão quando ligada, senão a da Luminaris. Custo: duas regras e um teste a mais na porta do vizinho | **(b)**: é aviso de prazo legal com multa e não pode depender de uma configuração opcional; pedir ao vizinho uma reserva (por exemplo, no máximo 10 das 40 para esta finalidade) | `BE-INCR-RECUPERAR-SENHA-brief.md` escolha 6; `PRE-ADR-ENTREGA` §3.8; F-PC-4 | **PENDENTE** |
+| **F-CE-1** | Na SVC, a NF-e 55 sai com que número, e o que se faz com a nota que ficou sem resposta? | (a) número novo; a original é cancelada, se autorizada, ou tem o número inutilizado · (b) mesmo número, só o tipo de emissão muda · (c) não usar a SVC quando não se sabe se a original chegou | **(a) — respondido pela lei.** A SVC é o inciso I da cl. 11ª. A cl. 11ª-A manda cancelar as notas pendentes que voltaram autorizadas e inutilizar a numeração das não autorizadas; inutilizar o número só faz sentido se a nota de contingência usou outro | Aj. SINIEF 07/05, cl. 11ª, I, e cl. 11ª-A, I e II (cópia de 22/12/2026, `D01_AJ007_05.txt:950-983`); `nfeMontagem.ts:337` | **RESPONDIDO** |
+| **F-CE-2** | De que caixa sai o e-mail do aviso de prazo? | (a) da caixa do salão (`TENANT`): salão sem caixa ligada não recebe · (b) da caixa da Luminaris (`PLATFORM`): gasta do teto de 40 por dia da instância · (c) a do salão quando ligada, senão a da Luminaris: duas regras | **(b), com reserva de 10 das 40 mensagens por dia** para `FISCAL_DEADLINE_NOTICE`. Acima da reserva o e-mail não sai, a faixa continua e a equipe é avisada. **Decidido pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim")**; não é fala do dono sobre este ponto | precedente: `MAILBOX_BROKEN_NOTICE` sai por `PLATFORM` no `BE-INCR-EMAIL-CONECTORES` (EC-21); `BE-INCR-RECUPERAR-SENHA` escolha 6 | **DECIDIDO** |
 
-Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 não sair, só o CE-PR-4 pode andar.
+Não há fork pendente.
 
 ## Destino do dado que já existe e como reverter
 
 - **Notas já em contingência no dia do deploy:** aparecem na rota na primeira leitura. No primeiro ciclo depois do
-  CE-PR-2, cada unidade recebe no máximo uma mensagem por evento, com tudo o que estiver pendente.
+  CE-PR-2b, cada unidade recebe no máximo uma mensagem por evento, com tudo o que estiver pendente.
 - **Estado de contingência por unidade (`NfceContingencia`) e órfãs da NFC-e:** não mudam.
 - **Documentos NF-e 55 em `SENT` antigos:** não vão à SVC; seguem o caminho de hoje.
 - **Reverter:** cada PR volta com `git revert`. As migrations são aditivas: as 3 colunas ficam, sem leitor. O que o revert
@@ -492,7 +511,6 @@ Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 n�
   `SVC\|tpEmis ?= ?[67]` nas quatro transcrições do MOC: só menções no DANFE). O PRE-ADR §8 dizia que o F-PC-2 (a)
   dispensava o manual de contingência; **não dispensa**.
 - **Endereços da SVC por UF** (CE-16): não coletados; a coleta de 29/10 achou divergência (H14).
-- **Cópia de 22/12 do Aj. SINIEF 07/05:** não está na worktree (o dossiê guarda as cópias fora do versionamento).
 - **Código do adaptador da NFS-e nacional e da porta de e-mail:** não existem; os itens CE-7, CE-9 e CE-27 a CE-31 citam
   contratos de BRIEF, não de código.
 - **`reenviar`** (`FiscalDocumentLifecycleService.ts:1057`): não li o corpo; o CE-23 depende dele.
@@ -504,7 +522,7 @@ Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 n�
 | Vizinho | Mudança |
 |---|---|
 | `PRE-ADR-PROVA-CONTINGENCIA` | §3.2, peça 2: trocar "com o mesmo XML e o tipo de emissão trocado" por "com nota nova (o tipo de emissão está na chave)", e citar a cl. 11ª-A. §3.2, peça 1: a marca dos alertas de contingência hoje é em memória (H3), não no documento. §8: o manual de contingência da NF-e é necessário para a SVC |
-| `BE-INCR-RECUPERAR-SENHA` (porta de e-mail) | incluir `FISCAL_DEADLINE_NOTICE` em `EMAIL_PURPOSE_SENDER`, com o remetente do F-CE-2; se for `PLATFORM`, decidir a reserva dentro do teto de 40 |
+| `BE-INCR-RECUPERAR-SENHA` (porta de e-mail) | incluir `FISCAL_DEADLINE_NOTICE` em `EMAIL_PURPOSE_SENDER`, com `PLATFORM`, e a reserva `EMAIL_PURPOSE_DAILY_CAP` de 10 por dia na instrução que assume o envio (CE-7 e CE-32). Se o PR-1 de lá ainda não estiver codado, pode nascer com as duas |
 | `BE-INCR-NFSE-PAULISTANA` | emenda (peça 4): o RPS ganha prazo = 10º dia seguinte ao da emissão, sem prorrogar (RPS de 01/03/2027 vence em 11/03); evento `PERTO_DO_PRAZO` a partir do 8º dia (09/03) e `VENCIDA` a partir do 11º (12/03); `prazoTipo: 'LEGAL'`; os eventos entram no `ContingenciaAviso` deste BRIEF (`kind: 'NFSE'`) e saem pelo CE-9. Tomador responsável: item 2 da validação externa. O código 324 do envio (`BE-INCR-NFSE-PAULISTANA-brief.md:161`) vira `acao: 'RESOLVER_NA_SEFAZ'` com texto próprio da prefeitura |
 | `BE-INCR-DFE-ADN-EMISSOR` | item 20: depois da consulta 404, o documento vai a `CONTINGENCY` (CE-29) em vez de ser reenviado no lugar |
 | `FE-INCR-NFCE` | a tela de balcão monta a `ContingenciaAvisoBanner`; o BAL-24 continua mostrando o prazo no documento |
@@ -513,6 +531,7 @@ Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 n�
 ## Achados fora de escopo
 
 - `L-20261222-194008-d60c` (feature, produto): funcionário com `fiscal.issue` não vê a faixa (E-6).
+- `L-20261222-194935-292e` (feature, fiscal): geração prévia da NF-e 55 no balcão (cl. 11ª, IV).
 - Já na caixa, não registrada de novo: `L-20261125-120209-0523` (o alerta de contingência à equipe se perde quando o
   webhook falha).
 
@@ -524,6 +543,7 @@ Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 n�
 - Qualquer mudança no cálculo do prazo da NFC-e, no webhook da equipe e no caminho `tpEmis = 9`.
 - Abrir rota fiscal ao funcionário ou ao contador.
 - Aviso por WhatsApp (F-PC-4 (a) é tela e e-mail).
+- Geração prévia da NF-e 55 no balcão (cl. 11ª, IV): `L-20261222-194935-292e`.
 - Contingência de municípios fora de São Paulo que não usam o ambiente nacional.
 - Adoção automática da nota original quando a da SVC é rejeitada (E-11).
 - Alerta de validade do certificado.
@@ -532,9 +552,10 @@ Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 n�
 
 - [[X10a]] com a transmissão ligada · antes de valer em produção (CE-PR-1 a 3) e antes do CE-PR-5 · sem ela não há
   contingência real; o código do aviso entra antes e fica sem efeito.
-- Porta de e-mail (`BE-INCR-RECUPERAR-SENHA`, PR-0 a PR-2) · antes do CE-PR-2 · sem ela o `enqueue` não existe e o PR
+- Porta de e-mail (`BE-INCR-RECUPERAR-SENHA`, PR-0 a PR-2) · antes do CE-PR-2a · sem ela o `enqueue` não existe e o PR
   não compila.
-- CE-PR-1 · antes do CE-PR-2 e do CE-PR-3 · os dois usam o contrato e a regra pura.
+- CE-PR-2a · antes do CE-PR-2b · sem a finalidade e a reserva, o pedido é recusado pelo contrato.
+- CE-PR-1 · antes do CE-PR-2b e do CE-PR-3 · os dois usam o contrato e a regra pura.
 - CE-PR-4 · antes do CE-PR-5 · sem endereço e sem regra transcrita não há para onde enviar.
 - CE-PR-5 · antes do CE-PR-6 · ligar a capacidade sem o tratamento da órfã deixa duas notas autorizadas.
 - Adaptador da NFS-e nacional ([[X10i]]) · antes do CE-PR-7 · sem envio por API não há fila.
@@ -552,9 +573,13 @@ Enquanto o F-CE-2 não sair, CE-PR-1 e CE-PR-3 podem andar. Enquanto o F-CE-1 n�
 Gerados: `server/public/openapi.json`,
 `my-app/types/contracts/accounting/ContingenciaAvisoDto.gen.ts`, `…/NfceContingenciaDto.gen.ts`.
 
-**CE-PR-2 (15):** `server/prisma/schema.prisma` · `server/prisma/migrations/<data>_contingencia_aviso_marcas/migration.sql`
-· `server/src/features/email/dtos/EmailDto.ts` · o snapshot de shape do contrato de e-mail ·
-`server/src/features/email/templates/fiscalDeadlineNotice.ts` · `ACC/ports/FiscalNoticePorts.ts` ·
+**CE-PR-2a (6, assumido: a porta ainda não tem código):** `server/src/features/email/dtos/EmailDto.ts` · o snapshot de
+shape do contrato de e-mail · `server/src/features/email/templates/fiscalDeadlineNotice.ts` ·
+`server/src/features/email/services/EmailDeliveryService.ts` · o repositório de `EmailMessage` (a instrução que assume
+o envio) · um teste de integração da reserva.
+
+**CE-PR-2b (12):** `server/prisma/schema.prisma` · `server/prisma/migrations/<data>_contingencia_aviso_marcas/migration.sql`
+· `ACC/ports/FiscalNoticePorts.ts` ·
 `ACC/services/ContingenciaAvisoService.ts` · `ACC/services/NfceContingenciaService.ts` ·
 `ACC/repositories/IFiscalDocumentRepository.ts` · `ACC/repositories/FiscalDocumentRepository.ts` ·
 `ACC/repositories/INfceContingenciaRepository.ts` · `ACC/repositories/NfceContingenciaRepository.ts` ·
@@ -615,6 +640,7 @@ Gerados: `server/public/openapi.json`,
 
 ## Frase de `executa`
 
-> executa o BRIEF `docs/accounting/BE-INCR-CONTINGENCIA-EMISSOR-brief.md`: CE-PR-1 e CE-PR-3 já; CE-PR-2 depois da
-> porta de e-mail na `main`, com o F-CE-2 na opção ( ); CE-PR-4 já; CE-PR-5 e CE-PR-6 com o F-CE-1 na opção ( ) e a
-> NF-e 55 transmitindo; CE-PR-7 e CE-PR-8 ficam de fora até o adaptador da NFS-e nacional existir.
+> executa o BRIEF `docs/accounting/BE-INCR-CONTINGENCIA-EMISSOR-brief.md`: CE-PR-1, CE-PR-3 e CE-PR-4 já; CE-PR-2a e
+> CE-PR-2b depois da porta de e-mail na `main`, com o e-mail pela caixa da Luminaris e a reserva de 10 por dia; CE-PR-5
+> e CE-PR-6 quando a NF-e 55 estiver transmitindo, com número novo na SVC; CE-PR-7 e CE-PR-8 ficam de fora até o
+> adaptador da NFS-e nacional existir.
