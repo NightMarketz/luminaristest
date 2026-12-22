@@ -1,0 +1,202 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Decreto-Lei nº 5.452 de 01/05/1943",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/decretos-lei/1943/del-5452-1943-05-01.md",
+      "url_final": "https://github.com/ctresb/leis/blob/f3db126e93c366f938bd927bbf184a8fcf64b2ea/federal/decretos-lei/1943/del-5452-1943-05-01.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto.lei:1943-05-01;5452",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "f3db126e93c366f938bd927bbf184a8fcf64b2ea",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:19:15-03:00",
+      "sha256": "7eee0da3b620a17fbd7b34a0eb9adc967c4fb6650d1acba37469d247f88f4600",
+      "arquivo": "docs/D01_del-5452-1943-05-01.md",
+      "texto": "docs/D01_del-5452-1943-05-01.txt",
+      "bytes": 690741,
+      "sha256_texto": "f8f704c5245f9eb179f540b7cf913e2de5a309571d7a8c5ebdae64d3f401e002",
+      "captura": {
+        "anterior": {
+          "slug": "receita-recorrente-gorjeta",
+          "id": "D01",
+          "baixado_em": "2026-12-22T12:18:06-03:00",
+          "sha256_texto": "f8f704c5245f9eb179f540b7cf913e2de5a309571d7a8c5ebdae64d3f401e002"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 8.036 de 11/05/1990",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1990/lei-8036-1990-05-11.md",
+      "url_final": "https://github.com/ctresb/leis/blob/ccdcc898b79c13be701c7841b195174e1898ccf8/federal/leis-ordinarias/1990/lei-8036-1990-05-11.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-05-11;8036",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "ccdcc898b79c13be701c7841b195174e1898ccf8",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:19:17-03:00",
+      "sha256": "2306b761562d936ac63fd74447e2def11fe8f71d86910d324d83ea5614f2bd22",
+      "arquivo": "docs/D02_lei-8036-1990-05-11.md",
+      "texto": "docs/D02_lei-8036-1990-05-11.txt",
+      "bytes": 95035,
+      "sha256_texto": "87772ff6aba807b1f712a80d3a7e6daabf33f42cb1876dcae68115f10e3599d5",
+      "captura": {
+        "anterior": {
+          "slug": "simulacao-cenario-folha-pr2",
+          "id": "D06",
+          "baixado_em": "2026-12-13T01:19:29-03:00",
+          "sha256_texto": "87772ff6aba807b1f712a80d3a7e6daabf33f42cb1876dcae68115f10e3599d5"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei nº 13.419 de 13/03/2017",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2017/lei-13419-2017-03-13.md",
+      "url_final": "https://github.com/ctresb/leis/blob/bf8fcffa7850d74f21d03a72aaa7f70a6ed87c54/federal/leis-ordinarias/2017/lei-13419-2017-03-13.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2017-03-13;13419",
+      "versao_texto": "original",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "bf8fcffa7850d74f21d03a72aaa7f70a6ed87c54",
+      "alertas": [
+        "versao_texto = 'original' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T16:19:19-03:00",
+      "sha256": "9acb324c274bcfb87c7b5b06e7a1b09bc775c92c84b040dc9fb8ee8b656ac05a",
+      "arquivo": "docs/D03_lei-13419-2017-03-13.md",
+      "texto": "docs/D03_lei-13419-2017-03-13.txt",
+      "bytes": 5847,
+      "sha256_texto": "90a63dbafe3cd22f10e8f7b5399da7f7e4463eb3a690c9088714c2c2874aafa4",
+      "captura": {
+        "anterior": {
+          "slug": "receita-recorrente-gorjeta",
+          "id": "D02",
+          "baixado_em": "2026-12-22T12:18:08-03:00",
+          "sha256_texto": "90a63dbafe3cd22f10e8f7b5399da7f7e4463eb3a690c9088714c2c2874aafa4"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Lei nº 10.406 de 10/01/2002",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "url_final": "https://github.com/ctresb/leis/blob/40fe0ecf521a6ae5e22077bcc927c90a9477d3a5/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-01-10;10406",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "40fe0ecf521a6ae5e22077bcc927c90a9477d3a5",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:19:20-03:00",
+      "sha256": "be0cd7d8a1eaacb21cb64f07086929db91f43ad3149b3c721cd33873d328c32c",
+      "arquivo": "docs/D04_lei-10406-2002-01-10.md",
+      "texto": "docs/D04_lei-10406-2002-01-10.txt",
+      "bytes": 678720,
+      "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47",
+      "captura": {
+        "anterior": {
+          "slug": "ecd-presumido-real-in2003",
+          "id": "D03",
+          "baixado_em": "2026-11-24T01:33:46-03:00",
+          "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Lei nº 8.212 de 24/07/1991",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1991/lei-8212-1991-07-24.md",
+      "url_final": "https://github.com/ctresb/leis/blob/9b29f44078e25755cfaf358456dd815043075924/federal/leis-ordinarias/1991/lei-8212-1991-07-24.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1991-07-24;8212",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "9b29f44078e25755cfaf358456dd815043075924",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:19:22-03:00",
+      "sha256": "6ace89674b04578f1f2ff4e16d4ab89e4a251e1da7b44b288870cc63ec2bb0b7",
+      "arquivo": "docs/D05_lei-8212-1991-07-24.md",
+      "texto": "docs/D05_lei-8212-1991-07-24.txt",
+      "bytes": 161522,
+      "sha256_texto": "d2d2d71eeab276e294c083cacb84fddb1fe87653c06cf93b4f4cb5ccdf0f8582",
+      "captura": {
+        "anterior": {
+          "slug": "receita-recorrente-gorjeta",
+          "id": "D15",
+          "baixado_em": "2026-12-22T12:22:07-03:00",
+          "sha256_texto": "d2d2d71eeab276e294c083cacb84fddb1fe87653c06cf93b4f4cb5ccdf0f8582"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D06",
+      "titulo": "Lei nº 12.592 de 18/01/2012",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "url_final": "https://github.com/ctresb/leis/blob/a31cf3cd12073c7b195933a53e733b85c00cfe02/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2012-01-18;12592",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "a31cf3cd12073c7b195933a53e733b85c00cfe02",
+      "alertas": [],
+      "baixado_em": "2026-12-22T16:19:24-03:00",
+      "sha256": "ae4c4aae44ba1bd08493c05fd82e366cdd2f3bf263b93383f93b1f936541fd00",
+      "arquivo": "docs/D06_lei-12592-2012-01-18.md",
+      "texto": "docs/D06_lei-12592-2012-01-18.txt",
+      "bytes": 7614,
+      "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba",
+      "captura": {
+        "anterior": {
+          "slug": "receita-recorrente-gorjeta",
+          "id": "D06",
+          "baixado_em": "2026-12-22T12:18:14-03:00",
+          "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D07",
+      "titulo": "Súmula nº 354 do TST",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/jurisprudencia/tst/sumulas/sumula-354.md",
+      "url_final": "https://github.com/ctresb/leis/blob/d6c0159be76282be2cdb1dc03c91346ae6dc9b51/jurisprudencia/tst/sumulas/sumula-354.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://www.tst.jus.br/documents/10157/63003/Livro-Internet.pdf",
+      "versao_texto": "caderno consolidado do tribunal",
+      "acervo_baixado_em": "2026-10-15",
+      "commit": "d6c0159be76282be2cdb1dc03c91346ae6dc9b51",
+      "alertas": [
+        "versao_texto = 'caderno consolidado do tribunal' (não é texto compilado: alterações posteriores não aparecem)"
+      ],
+      "baixado_em": "2026-12-22T16:19:28-03:00",
+      "sha256": "8033d28acb16268a5ea31a5d5d78547f65ab80101330785eec36b45303f70f62",
+      "arquivo": "docs/D07_sumula-354.md",
+      "texto": "docs/D07_sumula-354.txt",
+      "bytes": 779,
+      "sha256_texto": "4972bacb2e35523b7c39732f1aeab1cf0d53c9f9fcb8d55caefd596086097397",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "gorjeta",
+  "pergunta": "Gorjeta espontanea no salao: repasse ao empregado pela folha (CLT 457, 29, 462, 477; FGTS; Sumula 354 TST), ao parceiro (Lei 12.592), devolucao e contestacao",
+  "criado": "2026-12-22T16:19:05-03:00"
+}
