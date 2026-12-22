@@ -829,3 +829,97 @@ vermelho (migração + job que confirma apuração) ⇒ revisor independente + l
 
 **Perfil previsto:** `opus-medio` para o PR-0 e o PR-1 (padrões existentes, sem decisão nova depois dos forks);
 `opus-medio` com revisor para o PR-2 (confirmação automática e CAS com o usuário).
+
+---
+
+## Critérios de aceite (emenda de 22/12/2026)
+
+Esta seção soma os critérios de aceite que faltavam. Ela não muda fork, contrato nem checklist.
+Risco: nenhum número do destino §14 foi medido ainda; a medição entra colada no PR que entrega a rota.
+
+- **Autorização:** dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)"
+  ([[D-2026-12-22-LIDER-DE-MERCADO]]). Cobre PR só de documento. O `executa` do código é o de 24/11 (nota do nó).
+- **De onde vêm:** cada critério cita o PR e o item do §6. Os números vêm de
+  `docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md`.
+- **Camada de verificação:** as de `docs/operating-manual/TESTES.md`.
+
+### Caminho feliz
+
+1. **Dado** a regra `DIA_20_ADIA`, **quando** `vencimentoDe` calcula o DAS de 2026-11, **então** devolve 21/12/2026; o
+   PIS/COFINS de 2026-09 dá 23/10/2026 e a Reinf de 2026-07 dá 17/08/2026 (PR-0, item 2) — *Verificação:* `unit`
+2. **Dado** um perfil do Simples em 2026, **quando** `ocorrenciasEsperadas` roda, **então** devolve 12 DAS e a DEFIS com
+   vencimento em 03/2027, e o `GET /tax-assessments/periodos` responde igual a antes da extração (PR-0, item 4) —
+   *Verificação:* `unit` + o teste de integração que já existe da rota
+3. **Dado** uma PJ com perfil fiscal do ano, **quando** `ComplianceCycleService.process(today)` roda duas vezes sem dado
+   novo, **então** a 2ª passada faz 0 escritas e conta tudo como `inalteradas` (PR-1, item 6) — *Verificação:* `integration`
+4. **Dado** uma ocorrência com vencimento em 5 dias úteis ou menos, **quando** o `GET /api/accounting/tax-obligations` é
+   lido, **então** ela vem `DUE_SOON`; depois do vencimento vem `OVERDUE`, sem nenhuma escrita no banco (PR-1, item 11) —
+   *Verificação:* `integration`
+5. **Dado** a família `X7` na política, a prévia sem aviso bloqueante, nenhuma `PENDING_SALES`, o período `OPEN` e hoje
+   no dia de corte ou depois, **quando** o job roda, **então** a apuração fica `CONFIRMED` e a provisão é lançada, sem
+   chamada HTTP (PR-2, item 17) — *Verificação:* `integration`
+6. **Dado** `SIMPLES` na política e uma provisão estimada `v1` viva, **quando** o `registrarDas` roda com o período
+   aberto, **então** a estimada é estornada e a oficial é lançada, com uma provisão viva só; com o período fechado, a
+   estimada fica e o ajuste da diferença sai no 1º período aberto (PR-2, item 17b) — *Verificação:* `integration`
+7. **Dado** o exercício encerrado e uma geração anterior de ECD, **quando** o job roda, **então** gera 1 arquivo e a
+   ocorrência vai a `FILE_GENERATED`; a 2ª passada não gera outro (PR-3, item 21) — *Verificação:* `integration`
+
+### Negativos e bordas
+
+8. **Dado** duas transições concorrentes a partir do mesmo estado, **quando** as duas gravam, **então** uma vence e a
+   outra recebe 409 `TAX_OBLIGATION_TRANSITION_CONFLICT` (PR-0, item 5) — *Verificação:* `integration`
+9. **Dado** o serviço dono lançando um erro nomeado, **quando** o job processa a ocorrência, **então** ela fica
+   `AWAITING_PREREQUISITE` com o código; com um `Error` genérico, conta `falhas + 1` e a ocorrência não muda (PR-1,
+   item 7) — *Verificação:* `unit`, um caso por código
+10. **Dado** uma exceção dentro do `runOnce`, **quando** o job termina, **então** sai o alerta `job_failed` com a fonte
+    `compliance_cycle`; sem `COMPLIANCE_CYCLE_ENABLED=true`, o job não agenda nada (PR-1, item 10) — *Verificação:*
+    `unit` (`schedulerFailureAlert.test.ts`)
+11. **Dado** um usuário sem `canReadTaxAssessment`, **quando** chama o `GET`, **então** recebe 403; sem
+    `canManageTaxAssessment`, recebe 403 no `reprocess`; corpo com chave extra recebe 400 (PR-1 e PR-2, itens 11, 13 e
+    14) — *Verificação:* `integration`
+12. **Dado** hoje antes do dia de corte, ou a prévia `CALCULATED_PROVISIONAL`, **quando** o job roda, **então** nada é
+    confirmado; com o período `SOFT_CLOSED`, a confirmação existe e a provisão fica pendente com o aviso; se o
+    usuário confirmou antes do job, a ocorrência fica `CONFIRMED` apontando para a apuração dele, sem 2ª linha (PR-2,
+    item 17) — *Verificação:* `integration`
+13. **Dado** uma obrigação com registro próprio (DAS registrado), **quando** alguém manda o `PATCH`, **então** recebe 400
+    nomeado e nada muda; reprocessar duas vezes sem dado novo não escreve na 2ª (PR-2, itens 13 e 14) — *Verificação:*
+    `integration`
+14. **Dado** um chamador de `*PeloSistema` fora da allowlist, ou o `ComplianceCycleService` importando `paises/`,
+    **quando** os gates rodam, **então** o teste de fronteira e o `npm run check:arch` falham (PR-1, itens 8 e 12) —
+    *Verificação:* `unit` + `check:arch`
+
+- [ ] **Não funcional:** `GET /api/accounting/tax-obligations` com p95 ≤ 500 ms no servidor, com 50 mil lançamentos no
+  tenant (destino §14, "Desempenho, lista"); valores em centavo inteiro e igualdade exata: no item 17b, saldo de "Simples
+  a recolher" + ajuste = valor oficial, diferença 0 — *Verificação:* medição pelo roteiro do §14 colada no PR-1;
+  `integration` no PR-2
+
+### Fora de escopo (emenda)
+
+- A tela (`AGENDA-FISCAL`), o canal de e-mail e a transmissão (R5 e PR-4 do EFD-REINF).
+- ISS municipal, EFD-Contribuições, EFD ICMS/IPI, FGTS e eSocial.
+- O DAS do MEI, até o §9 item 2 fechar o prazo. O IBS, até a linha de prazo ser publicada (§9 item 3).
+
+### Contradições com a `main` de hoje (`9094c0a86`)
+
+| O BRIEF ou o nó diz | A `main` diz | Grau | O que fazer |
+|---|---|---|---|
+| Nó, "Escopo": confirma "perto do vencimento, período fechado" | F-CF-6 (a): dia de corte com o período **aberto** (cabeçalho, linhas 7 e 8; item 17) | verificado | corrigido na nota do nó neste PR |
+| `features/accounting/audit/auditCanonical.ts` (item 14, §12) | `server/src/features/accounting/domain/audit/auditCanonical.ts` | verificado | usar o caminho novo |
+| Item 1: "se a F3 mantiver o enum central…"; `formatoLinha.ts` | a F3 entrou; o registro é `ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS` (`paises/br/legalParameters/index.ts:14`) e o `formatoLinha.ts` não existe | verificado | registrar o formato ali |
+| Bloco da emenda de 24/11: o `TaxAssessmentPeriodosService` "precisa entrar" no `LEGADO_BR` | já está (`server/.dependency-cruiser.cjs:46`) | verificado | nada a fazer |
+| `PostingService.ts:131,148,590` | o gate de período está em `:136` e `:162`; `reverseEntry` em `:615` | verificado | reler antes do PR-2 |
+| `PisCofinsAssessmentService.ts:127`; `TaxAssessmentRecalcService.ts:55`; `schema.prisma:871` | `:129`; `:56`; `:874` | verificado | só deslocamento de linha |
+| §12: 4 PRs em pilha na `integration/ciclo-fiscal` | regra de hoje (`CLAUDE.md`, "PR, merge e deploy"): PR em cima de PR é proibido; `integration/*` só quando uma peça sozinha quebraria a `main` | verificado | ver abaixo |
+
+**Fatiamento (leitura da sessão, a confirmar pelo Maestro):** cada PR sai da `main` e volta para ela, na ordem PR-0 → PR-3.
+Nenhuma peça quebra a `main` sozinha: o PR-0 não tem job nem rota, e o job nasce desligado (`COMPLIANCE_CYCLE_ENABLED`).
+PR que passar de 15 arquivos ou 800 linhas é dividido pela sessão de feature, um commit por item. Lacuna `L-20261222-172451-682f`.
+
+### O que a revisão deve conseguir provar
+
+| PR | Critérios | Comando | Invariante que não pode quebrar |
+|---|---|---|---|
+| PR-0 | 1, 2, 8 | `npx jest <caminho> --selectProjects unit`; integração com `--runInBand` | a resposta do `GET /tax-assessments/periodos` não muda |
+| PR-1 | 3, 4, 9, 10, 11, 14 | idem + `npm run check:arch` | o centro não importa `paises/`; a 2ª passada não escreve |
+| PR-2 | 5, 6, 11, 12, 13 | integração com `--runInBand` | uma provisão viva por competência; nada confirma antes do dia de corte |
+| PR-3 | 7 | integração com `--runInBand` | a 1ª ECD/ECF é sempre do humano; nada é transmitido |
