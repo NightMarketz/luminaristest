@@ -56,7 +56,7 @@ Caminhos a partir de `server/src/`, salvo quando o caminho vem inteiro. `DT/` = 
 | M16 | O motor da folha não existe na `main`: nenhum model `DpFolha`. "Chegar à folha" hoje é virar `DpLancamento` | `grep "^model Dp" schema.prisma` (15 models); `docs/plano/nos/PES-4.md` (`estado_detalhe`) | V |
 | M17 | As famílias `dp` e `sales` são "só dono" no gate do funcionário | `middleware/tenantMemberGate.ts:80, 94` | V |
 | M18 | Cancelar e devolver recebem `tableId`, `saleId` e `reason` opcional, e mudam o status com escrita de sistema | `features/sales/dtos/SalesCancellationDto.ts:12-18`; `features/sales/services/SalesCancellationService.ts:71-95` | V |
-| M19 | Existe configuração por escopo (dono + unidade), com DTO e controller | `schema.prisma:2607`; `features/accounting/dtos/AccountingScopeSettingsDto.ts`; `controllers/accountingSettingsController.ts` | V |
+| M19 | A configuração por escopo que existe (`AccountingScopeSettings`) é parâmetro governado: com contador ativo, o `PUT` do dono responde 409 e a mudança vira proposta dele. Não serve para uma escolha do dono | `schema.prisma:2607`; `features/accounting/services/AccountingScopeSettingsService.ts:78-90` | V |
 | M20 | A carga de desenvolvimento grava comissões à mão (40 % e 10 %) | `my-app/features/dev/seed/SeedService.ts:149-190` | V |
 | M21 | A escrita genérica do motor lê a linha fora da transação e regrava o JSON inteiro | lacuna `L-20261222-164242-d7ee` (`DT/services/DynamicTableService.ts:799, 838`) | I (lido na lacuna) |
 | M22 | Odoo Community 20.0 não tem comissão. ERPNext: base líquida do desconto, só item marcado, na fatura, vendedores somando 100 % | pesquisa da rodada (`selling_controller.py`, `calculate_commission`, `calculate_contribution`, commit `d227589`) | I (não reabri o commit) |
@@ -160,8 +160,8 @@ Hoje o mesmo caso gera R$ 0,00 (M1, M2).
   conta acumulada impede criar de novo: nunca nasce linha negativa.
 - **Conta atômica:** ler o que já é exigível e gravar a linha nova acontecem na mesma transação. A soma do exigível
   nunca passa da comissão; passar é erro de programa e aborta a transação.
-- **Modo:** `AccountingScopeSettings.commissionDueMode` (M19), padrão `ON_RECEIPT`. A comissão guarda o modo do dia em
-  que nasceu; trocar o modo vale só para venda nova.
+- **Modo:** `SaleCommissionSettings.dueMode`, uma linha por unidade, em tabela própria (M19); sem linha, vale
+  `ON_RECEIPT`. A comissão guarda o modo do dia em que nasceu; trocar o modo vale só para venda nova.
 
 Exemplo a prazo. A venda da §2.2 em 3 títulos de 90,00 (entrada em dezembro, parcelas em janeiro e fevereiro). A
 comissão do corte é 72,00.
@@ -217,15 +217,15 @@ Cada item é um commit, com o id no título.
 
 **PR-0 — contrato**
 
-- **CM-0.1** Migração aditiva: models `SaleCommission` e `SaleCommissionDue` (§4) e a coluna
-  `AccountingScopeSettings.commissionDueMode` (texto, padrão `ON_RECEIPT`). Prólogo defensivo de SQLite.
+- **CM-0.1** Migração aditiva: models `SaleCommission`, `SaleCommissionDue` e `SaleCommissionSettings` (§4). Prólogo
+  defensivo de SQLite.
 - **CM-0.2** `server/src/features/sales/models/commissionCalc.ts`: funções puras `commissionBases`, `commissionAmount`
   e `dueTarget` (§2.2, §2.5), em `bigint`. Antes de escrever o rateio, conferir `alocarDescontoFiscal`
   (`features/sales/models/discountAllocation.ts:65`): se servir com peso = valor da linha, reusar.
 - **CM-0.3** Presets: `commissionable` (booleano, padrão verdadeiro) em serviço e produto; `commissionPolicy` (texto,
   só leitura) em `sales`. Tabela instalada recebe por `sync-preset`.
-- **CM-0.4** DTOs Zod `.strict()` da §4 e o snapshot de shape, inserindo sem reordenar. `commissionDueMode` entra no
-  `AccountingScopeSettingsDto` e no tipo gerado do `my-app`.
+- **CM-0.4** DTOs Zod `.strict()` da §4 e o snapshot de shape, inserindo sem reordenar. O DTO do modo
+  entra no tipo gerado do `my-app`.
 
 **PR-1 — gerar na venda**
 
@@ -275,7 +275,7 @@ Cada item é um commit, com o id no título.
 - **CM-4.2** `SaleCommissionService.applySettlement(scope, saleId, receiptId)`: conta da §2.5 na mesma transação.
 - **CM-4.3** Chamada depois do commit de todo recibo de título com `originType = 'SALE'`, inclusive o `SALE_REVERSAL`
   e o recibo da entrada, e no reprocessamento.
-- **CM-4.4** Rota que já grava a configuração do escopo aceita `commissionDueMode`.
+- **CM-4.4** `GET` e `PUT /api/sales/commission-settings` (só dono): leem e gravam `dueMode`, com ou sem contador ativo.
 
 **PR-5 — tela**
 
@@ -315,6 +315,16 @@ model SaleCommission {
   dues        SaleCommissionDue[]
   @@unique([userId, unitId, saleId, itemRef, employeeRef])
   @@index([userId, unitId, saleDay])
+}
+
+model SaleCommissionSettings { // sem linha = ON_RECEIPT
+  id          String   @id @default(cuid())
+  userId      String
+  unitId      String
+  dueMode     String   // ON_SALE | ON_RECEIPT
+  updatedById String
+  updatedAt   DateTime @updatedAt
+  @@unique([userId, unitId])
 }
 
 model SaleCommissionDue {
@@ -388,7 +398,7 @@ validação de calendário (regex não valida 31/02).
 
 | Borda | Resposta |
 |---|---|
-| Dado antigo | Venda sem `commissionPolicy`: nada é gerado, nunca. Linha antiga de `commissions`: fica como está, aparece no painel como "antiga", não vai ao DP. `AccountingScopeSettings` sem a coluna preenchida lê o padrão |
+| Dado antigo | Venda sem `commissionPolicy`: nada é gerado, nunca. Linha antiga de `commissions`: fica como está, aparece no painel como "antiga", não vai ao DP. Unidade sem linha em `SaleCommissionSettings` lê o padrão |
 | Repetição | `ensureForSale`, `applySettlement` e `sincronizar` chamados duas vezes: mesmas linhas, mesmo valor. `reprocess` duas vezes: a segunda responde `criadas: 0` |
 | Concorrência | Duas chamadas ao mesmo tempo para a mesma venda ou o mesmo recibo: uma grava, a outra cai em P2002 e lê o que existe. Duas baixas diferentes ao mesmo tempo: a segunda lê o exigível já gravado pela primeira, na transação. Resto de execução anterior: o reprocessamento completa, nunca duplica |
 | Uso errado | `month` ou `competencia` fora do formato: 400. `saleId` de outro dono ou unidade: 404. `commissionEffect = 'VOID_ENTRY_ERROR'` sem `reason`: 400. `from > to` ou janela maior que 366 dias: 400 `INVALID_RANGE`. Editar lançamento `MODULO`: 409 |
@@ -450,6 +460,8 @@ validação de calendário (regex não valida 31/02).
     `MEMBER_ROUTE_NOT_ENABLED` e nunca 401 (permissão) — *Verificação:* `*.test.ts`
 18. **Dado** um lançamento `MODULO` de comissão, **quando** alguém tenta editá-lo ou apagá-lo pela rota do DP,
     **então** recebe 409 `DP_LANCAMENTO_DE_MODULO` — *Verificação:* `*.integration.test.ts`
+19. **Dado** uma unidade com contador ativo, **quando** o dono troca o modo para `ON_SALE`, **então** recebe 200, a venda
+    seguinte nasce em `ON_SALE` e a comissão já gravada não muda — *Verificação:* `*.integration.test.ts`
 
 - [ ] `commissionBases` com desconto de cabeçalho de 0,01 em 3 linhas iguais: a soma das bases é o total menos 0,01 e o centavo sai da última linha — *Verificação:* `*.test.ts`
 - [ ] Item de pacote, item com `commissionable = false`, taxa vazia e base zero não geram comissão — *Verificação:* `*.test.ts`
@@ -614,11 +626,11 @@ venda, §2.4), `fb6b` (por isso toda baixa conta, §2.5) e `ef49` (não nos atin
 
 | PR | Arquivos |
 |---|---|
-| PR-0 | `server/prisma/migrations/**`, `server/src/features/sales/models/commissionCalc.ts` (+ teste), `server/src/features/sales/dtos/**`, `server/src/features/accounting/dtos/AccountingScopeSettingsDto.ts`, `server/src/features/dynamicTables/domain/presets/modules/{service,product,finance}/**`, snapshots de DTO, `my-app/types/contracts/**` |
+| PR-0 | `server/prisma/migrations/**`, `server/src/features/sales/models/commissionCalc.ts` (+ teste), `server/src/features/sales/dtos/**`, `server/src/features/dynamicTables/domain/presets/modules/{service,product,finance}/**`, snapshots de DTO, `my-app/types/contracts/**` |
 | PR-1 | `server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts`, `.../plugins/sales/commissions.ts` (apagado), `server/src/features/sales/{services,repositories,ports}/**`, `server/src/controllers/dynamicTablesController.ts`, `server/src/controllers/dynamicTableVersionsController.ts`, `server/src/controllers/salesCommissionsController.ts`, `server/src/routes/sales.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`, `my-app/features/dev/seed/**` |
 | PR-2 | `server/src/features/sales/dtos/SalesCancellationDto.ts`, `server/src/features/sales/services/{SalesCancellationService,SaleCommissionService}.ts`, `server/src/features/accounting/domain/audit/auditCanonical.ts` |
 | PR-3 | `server/src/features/dp/{ports,models,services,repositories,dtos}/**`, `server/src/controllers/dp*Controller.ts`, `server/src/routes/dp.ts` |
-| PR-4 | `server/src/features/sales/services/SaleCommissionService.ts`, `server/src/features/accounting/services/ReceivableService.ts` ou o controller do recibo, `server/src/controllers/accountingSettingsController.ts` |
+| PR-4 | `server/src/features/sales/services/SaleCommissionService.ts`, `server/src/features/accounting/services/ReceivableService.ts` ou o controller do recibo, `server/src/controllers/salesCommissionsController.ts`, `server/src/features/sales/repositories/**` |
 | PR-5 | `my-app/features/dashboard/category-views/finance/**`, `my-app/lib/services/**`, `my-app/public/locales/**`, `server/src/features/sales/services/SaleCommissionQueryService.ts`, `server/src/controllers/salesCommissionsController.ts` |
 
 **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`, `server/src/routes/docs/sales.paths.ts`,
