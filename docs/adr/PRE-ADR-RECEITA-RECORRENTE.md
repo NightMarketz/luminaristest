@@ -29,7 +29,7 @@ por sessões, que ainda não foi planejado.
 **O que o dono decidiu em 22/12 (§6).**
 
 - **Cada mês do plano vira uma venda normal** (`F-RR-1` a), para reusar nota e imposto.
-- **Plano "completamente custom"** (`F-RR-3`). *Leitura da sessão, a confirmar:* o salão monta o plano com peças, sem
+- **Plano "completamente custom"** (`F-RR-3`). *Leitura da sessão, adotada por delegação do dono (22/12):* o salão monta o plano com peças, sem
   tipos fechados (§3.1).
 - **Cartão recorrente já na primeira entrega** (`F-RR-6`), com venda, título e cobrança sozinhos e a nota esperando uma
   pessoa (`F-RR-2`).
@@ -162,7 +162,7 @@ pendência. Nunca fatura valor errado: o ciclo usa o retrato gravado no contrato
 
 ### 3.1 O plano é montado pelo salão (`F-RR-3`: "Completamente custom")
 
-*Leitura da sessão, a confirmar.* A fala do dono foi "Completamente custom", escrita no campo livre. Leio assim: o
+*Leitura adotada pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim").* A fala do dono foi "Completamente custom", escrita no campo livre. Leio assim: o
 sistema não vende "tipos de plano"; dá as peças, e o salão combina quantas quiser num plano.
 
 **Plano = preço + ciclo + lista de peças.**

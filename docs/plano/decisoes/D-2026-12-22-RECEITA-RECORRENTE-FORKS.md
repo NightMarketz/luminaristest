@@ -33,8 +33,8 @@ Desenho, pesquisa e caminhos de cada fork:
 
 ## "Completamente custom": o que o dono disse e o que a sessão leu
 
-**O dono disse só as duas palavras.** Tudo abaixo é **leitura da sessão**, a confirmar por ele antes de qualquer
-`executa`:
+**O dono disse só as duas palavras.** Tudo abaixo é **leitura da sessão**, adotada por
+delegação dele no mesmo dia ("Decide os outros por mim"):
 
 - o sistema não oferece tipos fechados de plano; oferece peças, e o salão combina quantas quiser;
 - plano = preço + ciclo + lista de peças;
