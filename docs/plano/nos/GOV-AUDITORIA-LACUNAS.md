@@ -42,7 +42,7 @@ A auditoria objetiva de 15 itens do repositório classificou o projeto no estág
 
 ## Docs
 
-- [`docs/operating-manual/DOR-TEMPLATE.md`](../../operating-manual/DOR-TEMPLATE.md) — template canônico e regras do gate de entrada `Dado / Quando / Então`
+- [`docs/operating-manual/DOR-TEMPLATE.md`](../../operating-manual/DOR-TEMPLATE.md) — template canônico e regras do gate de entrada `Dado / Quando / Então` ou checklist binário
 - BRIEF [`docs/operating-manual/DOR-GATE-MECANICO-brief.md`](https://github.com/NightMarketz/luminaristest/pull/1541) — requisito não funcional no DoR e gate mecânico no CI (`F-DOR-1..8` ratificados; o arquivo entra pelo #1541)
 - [`docs/adr/ADR-OBSERVABILIDADE.md`](../../adr/ADR-OBSERVABILIDADE.md) — política definitiva dos 6 portões e regras `OBS-R1..R14`
 - [`docs/accounting/RUNBOOK-M2-DEPLOY-SMOKE.md`](../../accounting/RUNBOOK-M2-DEPLOY-SMOKE.md) — pré-condições de deploy e backup como rollback (§A5)
