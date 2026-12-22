@@ -301,8 +301,8 @@
   "apiTimeoutMessage": "O servidor demorou demais para responder. Tente de novo.",
   "apiNetworkErrorMessage": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
   "onboardingCategory": {
-    "SERVICES": "Serviços",
-    "SALES": "Vendas",
+    "services": "Serviços",
+    "sales": "Vendas",
     "Outros": "Outros"
   },
   "homeTitle": "Início",

@@ -301,8 +301,8 @@
   "apiTimeoutMessage": "The server took too long to respond. Please try again.",
   "apiNetworkErrorMessage": "Could not connect to the server. Check your connection and try again.",
   "onboardingCategory": {
-    "SERVICES": "Services",
-    "SALES": "Sales",
+    "services": "Services",
+    "sales": "Sales",
     "Outros": "Other"
   },
   "homeTitle": "Home",
