@@ -62,7 +62,7 @@ Abreviações: `ACC/` = `server/src/features/accounting/` · `schema` = `server/
 | E7 | O contador já pode trocar a conta de um papel, por unidade, com motivo. Serve para apontar `caixa-por-metodo:Pix` para outra folha. | V | `server/src/features/sectorKits/dtos/RoleAccountOverrideDto.ts:12-18`; `server/src/routes/accounting-kit.ts:13` |
 | E8 | Cartão de débito e de crédito debitam `1.1.2.02 A Receber Cartão / Adquirente` pelo valor **bruto**. | V | `ACC/domain/mappers/SaleSettledMapper.ts:41-42`; `ACC/fixtures/ChartOfAccountsFixture.ts:37` |
 | E9 | **Nada baixa `1.1.2.02` pelo repasse da adquirente.** A baixa pelo extrato do Mercado Pago atende só título do contas a receber. **Mas a conta é creditada pelo estorno:** o cancelamento da venda estorna o `sale.settled` em espelho, e o espelho credita `1.1.2.02` pelo bruto. Pelo fluxo de tela esse ramo hoje não roda, porque o plugin da venda recusa cancelar venda paga; não provei que nenhum outro caminho o alcança (o reprocessamento em `accountingSyncReconcile.job.ts:1942` não foi lido até o fim). | V para o código do estorno e para a recusa do plugin; I para "não roda hoje". *Corrigido na rodada 1 da revisão: a primeira versão dizia "nenhum serviço credita", e a busca era só pelo código da conta, que não pega estorno* | `ACC/services/bridges/SaleReversalBridge.ts:97-104`; `server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts:119-122, 129-132`; `ACC/services/BankSettlementService.ts:161`; `schema:2548-2589` |
-| E9b | A venda paga pode ser **devolvida**. A devolução lança `D 3.2 / C 1.1.2.01` e **não toca** o `sale.settled` nem `1.1.2.02`. Venda em cartão cujo dinheiro "ainda não chegou" fica barrada; hoje "chegou" é estimado pelo prazo do perfil fiscal (E11), não por repasse real. | V | `SalesPlugin.ts:116-119`; `ACC/services/ReceitaFiscalRecebimentoService.ts:89-104`; `ACC/domain/mappers/SaleReturnedMapper.ts:23-24` |
+| E9b | A venda paga pode ser **devolvida**, inclusive em cartão com o dinheiro ainda por vir. A devolução lança `D 3.2 / C 1.1.2.01` e **não toca** o `sale.settled` nem `1.1.2.02`. A guarda só barra pacote (vendido ou usado como pagamento). O recebimento ainda não liquidado é anulado no subrazão do Simples, não barra (dono, 17/12). *Corrigido em 22/12: a versão anterior dizia que o cartão ficava barrado por prazo; quem faz essa conta, `pendenteEm`, não tem chamador, e o comentário do plugin que diz o contrário está velho (`L-20261222-175614-82df`)* | V | `ACC/services/bridges/SaleReturnGuard.ts:4-10, 29-37`; `ACC/services/ReceitaFiscalRecebimentoService.ts:73, 91`; `ACC/domain/mappers/SaleReturnedMapper.ts:23-24` |
 | E10 | A venda guarda uma referência livre do pagamento (`paymentReference`, texto de até 255). A documentação da rota cita "NSU". Não há bandeira, número de parcelas nem adquirente. | V | `server/src/features/sales/dtos/RegisterPaymentDto.ts:23`; `server/src/features/sales/services/RegisterPaymentService.ts:118`; `server/src/routes/docs/sales.paths.ts:89` |
 | E11 | O perfil fiscal já tem um prazo de cartão em dias (débito e crédito). Só o Simples pelo regime de caixa o lê. | V | `ACC/dtos/CompanyFiscalProfileDto.ts:151-152`; `ACC/services/ReceitaFiscalRecebimentoService.ts:10, 104` |
 | E12 | A tarifa do provedor tem conta configurável por unidade (`providerFeeExpenseAccountId`) e a baixa do Mercado Pago grava `feeCents` e o lançamento da tarifa. | V | `schema:2607-2633`; `schema:2565-2566` |
@@ -200,14 +200,25 @@ model TreasuryTransfer {
 - **Um lançamento só**, com as duas pernas. Não há conta de "valor em trânsito" na v1: quando o banco credita um dia
   depois, a conciliação casa pela janela de datas.
 - **Queda entre os passos.** `postEntry` abre transação própria. Ordem: (1) grava a linha `PENDING` com a `clientKey`;
-  (2) `postEntry`, que recusa período fechado **antes** de qualquer efeito; (3) marca `POSTED`. Quem retoma um `PENDING`
-  velho é o reconcile, pela mesma chave `sourceType + sourceId`. Cancelar segue o molde `CANCELLING` (E24): marca,
-  estorna, conclui.
-- **`PENDING` e período fechado.** Se o `postEntry` recusar porque o período da data fechou, a transferência não
-  aconteceu nos livros: a linha vai a `CANCELLED` sem lançamento, com o motivo `period_closed`. Na chamada da tela, a
-  resposta é 400. Na retomada (a linha ficou `PENDING` por queda e o mês fechou antes), o reconcile faz o mesmo e deixa
-  um alerta na bandeja, com as contas, o valor e a data. Ninguém muda a data sozinho: o operador refaz com data aberta,
-  ou o contador reabre o mês. Sangria ou suprimento `PENDING` impede fechar a sessão de caixa (409) até resolver.
+  (2) `postEntry`; (3) marca `POSTED` com o `entryId`. Caiu depois do 1: não há lançamento. Caiu depois do 2: **há
+  lançamento e a linha ainda diz `PENDING`**. Quem retoma é o reconcile, pela mesma chave `sourceType + sourceId`.
+  Cancelar segue o molde `CANCELLING` (E24): marca, estorna, conclui.
+- **A retomada procura o lançamento antes de lançar** (`findEntryBySource`, `ACC/services/PostingService.ts:831`), como a
+  baixa de título já faz (`PayableService.ts:1553-1570`). A recusa por período fechado **não prova** que falta o
+  lançamento: o `postEntry` confere o período (`:386`) antes de procurar o que já foi lançado (`:398`).
+
+  | O que achou | A linha vai a | Aviso |
+  |---|---|---|
+  | lançamento em vigor | `POSTED`, com o `entryId`, mesmo com o mês fechado | nenhum: o dinheiro já está nos livros |
+  | lançamento já estornado (`reversedById` preenchido) | `CANCELLED`, com o `entryId` | alerta: alguém desfez no razão |
+  | nenhum, e o `postEntry` recusou pelo período | `CANCELLED`, motivo `period_closed`, sem lançamento | na tela, 400; na retomada, alerta com contas, valor e data |
+
+  Antes de cancelar por `period_closed`, procura **mais uma vez, depois da recusa**: o pedido original, ainda em curso,
+  pode ter lançado entre a primeira procura e o fechamento do mês. `findEntryBySource` também devolve nulo a quem não
+  pode ler (`:836`); a retomada confere a leitura e, sem ela, deixa pendência, nunca cancela. Ninguém muda a data
+  sozinho: o operador refaz com data aberta, ou o contador reabre o mês. Sangria ou suprimento `PENDING` impede fechar a sessão de caixa (409) até resolver.
+- **Critério que o BRIEF leva.** Dado uma transferência de R$ 1.000,00 lançada, com queda antes do `POSTED` e o mês
+  fechado em seguida, quando a retomada roda, então a linha fica `POSTED`, o razão tem um lançamento só e não há alerta.
 - **Repetição:** a mesma `clientKey` devolve a mesma transferência. **Uso errado:** contas iguais, valor zero, conta
   arquivada ou de outra unidade → 400. Entre unidades → 400 `transfer_cross_unit_unsupported` (fora da v1, §11).
 - **Permissão:** `finance.treasury`. Sangria e suprimento também aceitam `finance.cashier` (§3.4).
@@ -280,8 +291,9 @@ Exemplo: adianta R$ 400,00 por Pix; a nota chega de R$ 1.000,00; paga o resto.
 
 - **Amarre:** Σ adiantamentos em aberto = saldo de `1.1.2.05`.
 - **Clique duplo e queda.** A mesma `clientKey` devolve o mesmo adiantamento, sem segundo lançamento. Ordem igual à da
-  transferência: grava `PAYING` com a chave; `postEntry`; marca `OPEN`. `PAYING` velho é retomado pelo reconcile;
-  período fechado no meio leva a `CANCELLED` sem lançamento, com 400 ou alerta, como no §3.3.
+  transferência: grava `PAYING` com a chave; `postEntry`; marca `OPEN`. `PAYING` velho é retomado pelo reconcile. Com o
+  período fechado no meio vale a tabela do §3.3: achou o lançamento em vigor, marca `OPEN`; só sem lançamento vai a
+  `CANCELLED`. Cancelar um adiantamento já lançado quebraria o amarre acima.
 - Aplicar exige o **mesmo fornecedor** e relê os dois saldos dentro da transação. O sistema sugere o adiantamento
   aberto quando o usuário vai pagar um título do mesmo fornecedor; não aplica sozinho.
 - Adiantamento de **cliente** não entra aqui: é o crédito do cliente e o sinal, do `PAGAMENTO-MISTO` (F-VR-19 (a)).
@@ -463,15 +475,16 @@ Débito de R$ 80,00 com taxa de 1,39 %: passo 3 lança R$ 1,11 e o passo 4, R$ 7
   cancela as duas parcelas, devolve a taxa e debita R$ 96,51 do banco: um repasse com as duas parcelas e o ajuste,
   líquido −96,51. Lançamento: D `1.1.2.02` 106,98 / C banco 96,51 / C `4.6` 10,47. Conta e agenda em 0,00.
 
-  O ramo antigo do `SaleReversalBridge` (E9) roda depois do commit da venda e não pode recusar. Por isso a guarda que
-  hoje barra a devolução por prazo estimado (E9b) passa a ler a agenda, antes do commit, e o ramo, se achar parcela com
-  taxa ou repasse, não estorna e deixa pendência na bandeja. O detalhe (porta, estados, códigos de erro) é do BRIEF do
+  O ramo antigo do `SaleReversalBridge` (E9) roda depois do commit da venda e não pode recusar. Hoje quem recusa antes é o
+  plugin da venda (venda paga não se cancela). Se ainda assim o ramo achar parcela com taxa ou repasse, não estorna e
+  deixa pendência na bandeja. A devolução não precisa ler a agenda: não toca a conta do cartão (E9b). O detalhe (porta, estados, códigos de erro) é do BRIEF do
   `CONC-ADQUIRENTE`, que já traz a trava do cancelamento e a linha de ajuste.
 - **Amarre completo:** saldo de `1.1.2.02` = Σ (bruto − taxa confirmada) das parcelas abertas + Σ ajustes abertos
   (negativos) + saldo "sem agenda" (anterior à agenda). A frase curta acima vale só sem estorno nem contestação.
 - **Taxa cobrada × contratada:** a diferença aparece por transação e somada por mês. O sistema avisa; não lança nada
   por conta própria.
-- **Queda entre os passos:** cada repasse grava `PENDING`, lança e marca `POSTED`; o reconcile retoma. A linha do extrato
+- **Queda entre os passos:** cada repasse grava `PENDING`, lança e marca `POSTED`; o reconcile retoma, com a tabela do
+  §3.3 quando o mês fechou no meio (procura o lançamento antes de cancelar). A linha do extrato
   bancário é casada depois, pela conciliação que já existe (E3).
 - **Estorno e chargeback no extrato:** a linha abre a disputa do `ESTORNO-PAGAMENTO` (conta `1.1.2.04 Recebíveis em
   Contestação`, de lá). Antes de aquele nó existir, fica como linha não tratada, visível.
@@ -720,6 +733,11 @@ salão (E21; fecha com o nó `REPASSE-PARCEIRO`, F-DN-2 (a)). `L-20261222-151254
   pagamento de título): o estorno do pagamento é espelho (`PayableService.ts:1279`, `ReceivableService.ts:535`) e por
   isso devolve à mesma folha, inclusive a escolhida pelo §3.2; nada a mudar. E9b nasceu desta volta: a devolução de
   venda paga não toca a conta do cartão.
+- **Segundo caso adversarial (rodada 2 da revisão):** "período fechado quer dizer que nada foi lançado". Era o que o
+  texto dizia, e é falso quando a queda vem depois do `postEntry`: a retomada cancelaria uma linha com lançamento no
+  razão e mandaria o operador refazer, dobrando o valor. O §3.3 passou a procurar o lançamento antes de cancelar. A
+  mesma pergunta vale para toda intenção em dois passos deste texto: transferência, adiantamento, devolução de
+  adiantamento, sessão de caixa, compensação (§3.6) e repasse da adquirente (§4).
 - **Checagem que teria falhado:** a primeira versão deste desenho mudava o `SaleSettledMapper` para escolher a conta do
   banco. `factory.ts:2789` mostra que a produção não o usa; a conta vem do vínculo da unidade (E6). O §3.2 foi refeito.
 - **Não verificado:** nada foi executado; a tela não foi aberta; os ERPs foram lidos só nos pontos do §6. O E21 era
