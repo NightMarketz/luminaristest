@@ -303,6 +303,8 @@
   "onboardingCategory": {
     "services": "Serviços",
     "sales": "Vendas",
+    "SERVICES": "Serviços",
+    "SALES": "Vendas",
     "Outros": "Outros"
   },
   "homeTitle": "Início",
