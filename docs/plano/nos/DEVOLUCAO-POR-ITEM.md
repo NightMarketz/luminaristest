@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "financeiro"
 titulo: "Devolução por item: devolver parte da venda, em uma ou várias vezes, com receita, custo, estoque, parcelas e crédito proporcionais, e a troca de 1 item no balcão"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito, 6 PRs, 33 critérios (branch `dev/brief-devolucao-item`, sem PR: espera os BRIEFs da VENDA-MISTA, da VENDA-BALCAO e do PAGAMENTO-MISTO entrarem). F-DI-1 decidido por delegação: opção (a), lançamento próprio por devolução. Três perguntas ao contador, que não travam. Sem executa, sem código"
+estado_detalhe: "22/12: BRIEF escrito, 6 PRs, 34 critérios (branch `dev/brief-devolucao-item`, sem PR: espera os BRIEFs da VENDA-MISTA, da VENDA-BALCAO e do PAGAMENTO-MISTO entrarem). F-DI-1 decidido por delegação: opção (a), lançamento próprio por devolução. Três perguntas ao contador, que não travam. Sem executa, sem código"
 depende_de: ["[[PAGAMENTO-MISTO]]", "[[VENDA-MISTA]]", "[[VENDA-BALCAO]]", "[[VENDA-PARCELADA]]"]
 autorizacao: "dono, chat, 2026-12-22, 13º questionário, sobre o fork F-VB-1 e a lacuna L-20261222-123806-6f79: \"Sim, num BRIEF próprio (Recomendado)\" (\"O balcão sai primeiro, com troca só da venda inteira, e a troca de 1 item passa a valer quando a devolução por item ficar pronta.\"). Cobre esta nota e o BRIEF. Não cobre código"
 perfil_previsto: "opus-medio"
@@ -41,7 +41,7 @@ Produto avariado fica de fora (lacuna `L-20261222-123806-62c1`).
 
 ## Docs
 
-- [`BE-INCR-DEVOLUCAO-POR-ITEM-brief.md`](../../accounting/BE-INCR-DEVOLUCAO-POR-ITEM-brief.md) — 33 critérios, 6 PRs, servidor e tela
+- [`BE-INCR-DEVOLUCAO-POR-ITEM-brief.md`](../../accounting/BE-INCR-DEVOLUCAO-POR-ITEM-brief.md) — 34 critérios, 6 PRs, servidor e tela
 - Dossiê legal: [`devolucao-por-item`](../../../pesquisas-legais/devolucao-por-item/relatorio.md) (CDC, arts. 18 e 49; Res. CGSN 140/2018, art. 17; RICMS/SP, art. 452; Portaria SRE 41/2023, Anexo IV)
 - Regra de produto: [[D-2026-12-03-ODOO-REFERENCIA-DE-REGRA]] (uma consulta, duas partes, §8.2 do BRIEF)
 - Vizinhos fora da `main`: devolução de produto (#1737), devolução de pacote (`dev/brief-devolucao-pacote`), estorno (`dev/brief-estorno-pagamento`), comissão (`dev/brief-comissao`), repasse (`dev/brief-repasse-parceiro`), indicadores (`dev/brief-indicadores`). O §14 do BRIEF lista o que muda em cada um
