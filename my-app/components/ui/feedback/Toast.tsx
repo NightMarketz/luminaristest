@@ -22,7 +22,7 @@ interface ToastProps {
 
 const DEFAULT_DURATION: Record<ToastType, number> = { success: 5000, info: 5000, warning: 8000, error: 0 };
 
-export function Toast({ id, type, message, title, duration = DEFAULT_DURATION[type], onClose }: ToastProps) {
+export function Toast({ type, message, title, duration = DEFAULT_DURATION[type], onClose }: ToastProps) {
     const { t } = useTranslation('common');
     const [isExiting, setIsExiting] = useState(false);
     // Pausa o fechamento automático enquanto o ponteiro ou o foco estão no toast (WCAG 2.2.1).
@@ -50,7 +50,7 @@ export function Toast({ id, type, message, title, duration = DEFAULT_DURATION[ty
         setTimeout(() => {
             onCloseRef.current();
         }, 400);
-    }, [id]);
+    }, []);
 
     useEffect(() => {
         if (duration <= 0 || paused) return;

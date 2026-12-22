@@ -495,7 +495,7 @@ Critério: deve ser útil **fora da Finance**. Exemplo: se `periodFilters` for �
 - **Hub:** [README.md](./README.md) — overview do Finance
 - **Sibling spokes:** [SALES.md](./SALES.md) · [EXPENSES.md](./EXPENSES.md)
 - **Skill:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — Flat Service Architecture (canonical: `FinanceService`)
-- **Canonical types source:** `../../../components/shared/dynamic-tables.client.ts`
+- **Canonical types source:** `../../components/shared/dynamic-tables.client.ts`
 - **Dashboard shared (more general):** `features/dashboard/shared/` — utilities used by ALL category-views
 - **Service layer reference:** `lib/services/dynamic-table.service.ts` — backbone usado por `FinanceService`
 

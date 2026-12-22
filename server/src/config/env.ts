@@ -16,16 +16,16 @@ let loadedPath: string | null = null;
 const DOTENV_OVERRIDE = process.env.NODE_ENV !== 'test';
 
 if (fs.existsSync(serverEnvPath)) {
-  dotenv.config({ path: serverEnvPath, override: DOTENV_OVERRIDE });
+  dotenv.config({ path: serverEnvPath, override: DOTENV_OVERRIDE, quiet: true });
   loadedPath = serverEnvPath;
 } else if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath, override: DOTENV_OVERRIDE });
+  dotenv.config({ path: rootEnvPath, override: DOTENV_OVERRIDE, quiet: true });
   loadedPath = rootEnvPath;
 }
 
 if (!loadedPath) {
   // Fallback to default dotenv search to avoid throwing
-  dotenv.config({ override: DOTENV_OVERRIDE });
+  dotenv.config({ override: DOTENV_OVERRIDE, quiet: true });
 }
 
 // If after loading we still have no keys, attempt a robust manual parse and force-assign

@@ -27,7 +27,13 @@ atualizado: "2026-12-22"
 | F-EN-4 | Para quem vão relatório agendado e alerta? | "Usuários e o contador (Recomendado)". Texto da opção: "Só quem tem login na conta e o contador cadastrado. Um sócio sem login precisa ganhar um para receber." | (a) |
 | F-EN-5 | E-mail que falha: tarefa interna ou fila externa? | "Aceitar as 8 (Recomendado)", item 6: "E-mail que falhar é reenviado por uma tarefa interna, sem serviço externo de fila." | (a) |
 
-## Telefone de recuperação (10º questionário)
+## Telefone de recuperação (7º e 10º questionários)
+
+**7º questionário, só para quem liga o segundo fator:** "Pedir o telefone ao ligar (Recomendado)". Texto da opção:
+"Quem liga o segundo fator informa um telefone. Se alguém invadir o e-mail, o dono ainda fica sabendo. Trocar o
+telefone exige o código."
+
+**10º questionário, para todo dono de conta:**
 
 - **Pergunta:** "Se o dono da conta perde a senha e o e-mail, a equipe libera com vídeo, documento e 24 h de espera com
   aviso. […] Quem não ligou [o segundo fator] não tem nenhum guardado, e o aviso iria só para o e-mail que pode estar

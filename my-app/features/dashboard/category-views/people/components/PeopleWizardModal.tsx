@@ -58,6 +58,7 @@ export function PeopleWizardModal({
     const [formData, setFormData] = useState<Record<string, unknown>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
     // Categorize fields from schema
     const tabs = useMemo((): WizardTab[] => {
@@ -112,6 +113,7 @@ export function PeopleWizardModal({
             setActiveTabIndex(0);
             setFormData({});
             setErrors({});
+            setSubmitError('');
         }
     }, [isOpen]);
 
@@ -165,6 +167,7 @@ export function PeopleWizardModal({
         if (!validateAll()) return;
 
         setIsSubmitting(true);
+        setSubmitError('');
         try {
             await onSubmit(formData);
             onSuccess();
@@ -173,6 +176,8 @@ export function PeopleWizardModal({
             if (err && typeof err === 'object' && 'errors' in err) {
                 setErrors((err as { errors: Record<string, string> }).errors);
             }
+            // O erro por campo nem sempre existe (ou cai em outra aba): a mensagem fica no formulário.
+            setSubmitError(err instanceof Error ? err.message : '');
         } finally {
             setIsSubmitting(false);
         }
@@ -231,6 +236,12 @@ export function PeopleWizardModal({
                         })}
                     </div>
                 </div>
+
+                {submitError && (
+                    <p role="alert" className="px-6 py-3 border-t border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-sm font-medium text-red-600 dark:text-red-400">
+                        {submitError}
+                    </p>
+                )}
 
                 {/* Footer */}
                 <div className="p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-neutral-800/20 flex items-center justify-end gap-3">

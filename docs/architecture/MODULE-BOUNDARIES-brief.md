@@ -83,12 +83,12 @@ Baseline atual do my-app (23 entradas): `U2` 1 · `U3` 18 · `U7` 4. Sem mudanç
 
 | Medida | ADR §10.4 | **24/11** |
 |---|---|---|
-| Models no schema | 146 | **146** |
+| Models no schema | 146 | **146** (151 em 22/12, `grep -c "^model " server/prisma/schema.prisma`) |
 | Models com escrita em produção | 138 | **138** |
 | Chamadas de escrita | — | 382 (367 em `repositories/`, 15 fora) |
 | Model escrito por `repositories/` de mais de uma feature | 0 | **0** |
 | Acesso dinâmico ao delegate (`prisma[x]`) | — | 0 |
-| `$executeRaw*` que grava | 1 | 1 (`jobs/rekeyLegacyUnitCli.ts:412`); os outros 25 `$queryRaw*` são `SELECT`/`PRAGMA` |
+| `$executeRaw*` que grava | 1 | 1 (`jobs/rekeyLegacyUnitCli.ts:413`); os outros 25 `$queryRaw*` são `SELECT`/`PRAGMA` (25 `$queryRaw*` em `server/src` fora de testes, em 22/12; tipo de cada uma não reconferido) |
 
 **Baseline nominal** (as 15 chamadas fora de `repositories/`, mais a de SQL cru):
 
@@ -100,7 +100,7 @@ Baseline atual do my-app (23 entradas): `U2` 1 · `U3` 18 · `U7` 4. Sem mudanç
 | `jobs/PurgeDeletedRecords.ts:136,144,151,156,175` | `DynamicTableData`, `InterviewSession`, `CrmReportDefinition`, `SavedTableView`, `CrmAttachment` `.deleteMany` | baseline; paga quando o job passar por `lib/factory` (J1) |
 | `jobs/migratePlano4NiveisCli.ts:103,115,127,188` | `Account.update` ×2, `Account.create`, `KitInstallation.update` | exceção nominal (CLI de migração única, F-MB-6) |
 | `jobs/seedAccountingFixtureCli.ts:240,414` | `User.create`, `FiscalProfile.upsert` | exceção nominal (F-MB-6) |
-| `jobs/rekeyLegacyUnitCli.ts:412` | `$executeRawUnsafe` (`UPDATE … SET unitId`) | exceção nominal (F-MB-6) |
+| `jobs/rekeyLegacyUnitCli.ts:413` | `$executeRawUnsafe` (`UPDATE … SET unitId`) | exceção nominal (F-MB-6) |
 | `server.ts:95` | `Document.updateMany` | baseline; paga com método no `DocumentRepository` chamado pelo bootstrap |
 
 **Mapa derivado** (dona = a única feature cujo `repositories/` grava o model): `accounting` 92 · `dp` 15 · `dynamicTables` 4 · `sectorKits` 4 · `packages` 3 · `teammates` 3 · `chat` 2 · `documents` 2 · `legalParameters` 2 · 10 features com 1 (`accountingBinding`, `attachments`, `chatInstances`, `chatMessages`, `crm`, `dashboardLayout`, `fx`, `interview`, `savedViews`, `users`) · `jobs` 1 (`JobWatermark`). Total: 138.

@@ -9,7 +9,7 @@ depende_de: ["[[W5]]", "[[KIT-SETOR]]"]
 ancora_sdd: "§IV.1 Fase P5"
 autorizacao: "dono, chat, 2026-10-21: \"dispara os chats A, C e F agora\" — escopo: PRE-ADR, sessao-planejamento, só docs, sem código, sem 'executa' · **EXECUTA** (dono, chat, 2026-11-06, questionário): \"BUILDER-VERTICAIS,TEAMMATES,RAG-DOCUMENTOS\" — BRIEF BE-INCR-MODULOS-BASE-SUBMODULOS inteiro (PR-5 e PR-6), sem merge; antes, executa de 31/10 citado no #1002"
 atualizado: "2026-12-15"
-prs: ["#1114", "#1115", "#1118"]
+prs: ["#1118"]
 ---
 # BUILDER-VERTICAIS — Builder de verticais (ponte para o marketplace do P5)
 
