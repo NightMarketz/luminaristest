@@ -461,7 +461,8 @@ Chargeback de cartão não tem norma legal: vem do contrato com a adquirente e d
 5. **Reembolso voluntário depois de pago** (cliente insatisfeito): é **devolução de venda**, com lado receita
    (`3.2 Devoluções`). Pertence ao `DEVOLUCAO-VENDA` (Q12, sessão irmã). Aqui fica só o lado dinheiro (F-VR-18).
    *(22/12: o lado receita já está na `main`, N2. Pelo F-VR-9, o operador escolhe entre reembolsar e deixar o valor
-   como crédito em `2.1.1.02`; o reembolso só sai do que ainda está em `1.1.2.01`.)*
+   como crédito em `2.1.1.02`. Leitura da sessão, a confirmar no BRIEF: o reembolso **da devolução** sai do que ainda está
+   em `1.1.2.01`. Reembolsar depois um crédito que já foi para `2.1.1.02` é outro fato, o `customer.credit.refund` da §5.)*
 6. **Base do DAS no caixa (só fatos de 2026):** devolução e cancelamento deduzem "o valor efetivamente devolvido ao
    adquirente" (Res. CGSN 140 arts. 17 p.ú. e 18 §1º, dossiê `simples-regime-caixa` item 4). A perda definitiva gera um
    recebimento **negativo** no `ReceitaFiscalRecebimento` do mês do débito. Esses dispositivos foram **revogados a

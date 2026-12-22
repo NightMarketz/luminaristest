@@ -54,13 +54,14 @@ perdeu (o recibo é estornado e o título reabre). Trata também o reembolso que
 4. F-VR-9 (dono, 22/12: "Reembolso ou crédito"): o reembolso só existe quando o operador o escolhe na devolução.
    Leitura da sessão, a confirmar no BRIEF: ele sai do valor que ainda está em `1.1.2.01`; se a devolução pode ser
    dividida entre reembolso e crédito, o dono não disse (ver [[PAGAMENTO-MISTO]]).
-5. **Disputa perdida: um caminho só.** O PRE-ADR §6 descreve dois efeitos juntos: estornar o recibo (passo 3) e lançar
-   `payment.dispute.lost` (`D 1.1.2.03 / C 1.1.2.04`). Somados à abertura (`D 1.1.2.04 / C banco`), creditam o banco
-   duas vezes e debitam `1.1.2.03` duas vezes. O BRIEF escolhe um: (i) estorna o recibo e estorna o lançamento da
-   abertura; ou (ii) mantém o lançamento da abertura, lança `payment.dispute.lost` e marca o recibo sem estorno
-   contábil. O F-VR-17 (a) e o N6 (retenções estornadas junto) apontam para (i); se (ii) for preciso, é fork.
-   Teste que prova: venda de R$ 200 recebida, disputa aberta e perdida → o dinheiro sai do banco **uma vez só**: o saldo
-   do banco fecha em zero (não em −200), `1.1.2.04` zera e o título fica com 200 em aberto.
+5. **Disputa perdida: o dinheiro sai uma vez só.** O PRE-ADR §6 descreve dois efeitos juntos: estornar o recibo (passo 3)
+   e lançar `payment.dispute.lost` (`D 1.1.2.03 / C 1.1.2.04`). Somados à abertura (`D 1.1.2.04 / C banco`), eles baixam
+   o dinheiro duas vezes e debitam `1.1.2.03` duas vezes. O BRIEF escolhe a contabilização; o F-VR-17 (a) manda reabrir o
+   título. Se nenhuma opção couber no F-VR-17, é fork.
+   Cuidado: no cartão o pagamento debita `1.1.2.02` (`SaleSettledMapper.ts:41-42`), e no Pix debita o banco. Uma solução
+   que fecha no Pix pode deixar saldo trocado entre banco e `1.1.2.02` no cartão já repassado.
+   Teste que prova, nos dois casos (Pix; cartão já repassado): venda de R$ 200 recebida, disputa aberta e perdida → banco,
+   `1.1.2.02` e `1.1.2.04` fecham em zero, e o título fica com 200 em aberto.
 
 ## Pendências externas (PRE-ADR §11)
 

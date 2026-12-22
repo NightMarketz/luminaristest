@@ -56,7 +56,9 @@ continua reconhecida uma vez só, pelo `sale.finalized`. Venda à vista não mud
 3. `sale.settled` (ponte, reconcile e `RegisterPaymentService`) não roda em venda a prazo; o recebimento do caixa de 2026
    nasce do `sale.settled` (verificado).
 4. O amarre do PDV (`TieOutDiagnosticService`) e o do AR: a venda a prazo sai de um e entra no outro (verificado em 22/10).
-5. Teste que falharia antes: venda a prazo finalizada gera um só lançamento de receita, e
+5. Título avulso duplicado: barrar o título criado à mão para uma venda a prazo que já gerou o seu (risco 1 da §6 do
+   ADR-INCR-AR, na emenda de 22/12).
+6. Teste que falharia antes: venda a prazo finalizada gera um só lançamento de receita, e
    `Σ Receivable em aberto = saldo de 1.1.2.03` depois de cada recebimento.
 
 ## Fora deste nó

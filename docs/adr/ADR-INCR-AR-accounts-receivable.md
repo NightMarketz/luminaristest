@@ -304,6 +304,7 @@ valendo (F7).
   caixa de 2026 nasce dele. Grau: verificado.
 - `TieOutDiagnosticService` amarra `1.1.2.01` como recebível do PDV; a venda a prazo entra no amarre do AR. Grau:
   verificado em 22/10, não relido em 22/12.
+- Barrar o título avulso criado para uma venda a prazo que já gerou título (risco 1 da §6, item 6 acima).
 - Teste que prova a regra: uma venda a prazo finalizada gera exatamente um lançamento de receita, e o amarre do AR
   fecha depois de cada recebimento de parcela.
 
