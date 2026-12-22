@@ -87,6 +87,30 @@
       "formulaCalculation": "Formula Calculations",
       "aggregatePipeline": "Custom Aggregated Pipelines",
       "default": "Other Indicators"
+    },
+    "drill_down": {
+      "title": "Raw Records (Drill-Down)",
+      "composition": "KPI breakdown",
+      "found": "{{count}} found",
+      "close_panel": "Close panel",
+      "loading": "Loading table data...",
+      "communication_error": "Communication error",
+      "schema_error": "The table schema could not be loaded.",
+      "page_of": "Page {{page}} of {{total}}",
+      "previous_page": "Previous page",
+      "next_page": "Next page"
+    },
+    "period_options": {
+      "today": "Today",
+      "this_week": "This Week",
+      "this_month": "This Month",
+      "last_30_days": "Last 30 Days",
+      "last_month": "Last Month",
+      "this_year": "This Year (YTD)"
+    },
+    "empty_category": {
+      "no_indicators": "No indicators available in this category.",
+      "change_category": "Change the category or use smart discovery."
     }
   },
   "tabs": {

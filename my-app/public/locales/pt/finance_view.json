@@ -87,6 +87,30 @@
       "formulaCalculation": "Cálculos de Fórmulas",
       "aggregatePipeline": "Pipelines Agregados Customizados",
       "default": "Outros Indicadores"
+    },
+    "drill_down": {
+      "title": "Registros Brutos (Drill-Down)",
+      "composition": "Composição do KPI",
+      "found": "{{count}} encontrados",
+      "close_panel": "Fechar painel",
+      "loading": "Carregando dados da tabela...",
+      "communication_error": "Erro de Comunicação",
+      "schema_error": "O Schema da tabela não pôde ser carregado.",
+      "page_of": "Página {{page}} de {{total}}",
+      "previous_page": "Página Anterior",
+      "next_page": "Próxima Página"
+    },
+    "period_options": {
+      "today": "Hoje",
+      "this_week": "Esta Semana",
+      "this_month": "Este Mês",
+      "last_30_days": "Últ. 30 Dias",
+      "last_month": "Mês Passado",
+      "this_year": "Este Ano (YTD)"
+    },
+    "empty_category": {
+      "no_indicators": "Nenhum indicador disponível nesta categoria.",
+      "change_category": "Altere a categoria ou use a descoberta inteligente."
     }
   },
   "tabs": {
