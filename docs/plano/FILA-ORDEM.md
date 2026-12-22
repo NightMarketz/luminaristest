@@ -127,7 +127,7 @@ folha.
 | Cancelar ou devolver venda baixa a reserva de estoque duas vezes; item de venda fechada ainda é editável | `b00c`, `5933`, `0e91` |
 | LALUR e base de IRPJ/CSLL calculam com conta sem mapeamento em vez de recusar | `17fd`, `4747` |
 | Título preso entre o lançamento e a baixa; cancelamento de JCP pela metade | `77aa`, `72d3`, `c4d3` |
-| Backup que aprova banco vazio | `c08b` |
+| Restauração que aprova backup sem contagens (o backup de banco vazio já falha desde o #1553) | `c08b` |
 | Tela contábil com dado da unidade anterior | `5c56`; `4597`, `c592` e `39f3` esperam o dono |
 | Lista que corta em 200 sem avisar | `0561`, `acad` |
 
@@ -136,5 +136,6 @@ c08b, 5c56, 0561, acad), sem merge"*.
 
 Fora das ondas, das propostas de 20 e 22/10
 ([`PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20`](PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md)): `IA-ANALYTICS`,
-`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. Os nomes sem link ainda não são nó: cada um
+`TABELA-TRIBUTARIA-PRODUTO` e `MANIFESTACAO-DFE`, que não somam ponto na régua. A importação de cadastros por planilha está
+na caixa (`L-20261222-114014-1bf5`), recomendada para a onda 1 e sem decisão do dono. Os nomes sem link ainda não são nó: cada um
 vira nó quando o PRE-ADR dele for ratificado.
