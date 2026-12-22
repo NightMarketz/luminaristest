@@ -2,7 +2,7 @@
 
 > 22/12/2026. Só levantamento: nenhum código mudou. Nasce do fork **F-E1D-7 (a)**, ratificado pelo dono em 22/12/2026
 > ("Serviço já prestado: segue como hoje, com pergunta ao contador sobre o ISS."), no
-> [`BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md`](BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md) §9.
+> questionário [`BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md`](BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md) (Q7).
 > Enquanto não houver resposta, o sistema segue como hoje.
 
 ## O que o sistema faz hoje
@@ -50,7 +50,7 @@ valor da base do ISS. As instruções da Secretaria da Fazenda de São Paulo que
   da nota. O reembolso em si é de outro nó (`ESTORNO-PAGAMENTO`), então hoje o sistema não sabe o dia em que o
   dinheiro voltou.
 - 2: diz o que o sistema faz com a nota do pacote devolvido em parte. Hoje, nesse caso, ele não grava linha fiscal e
-  deixa o aviso de nota viva (BRIEF, item 12).
+  deixaria o aviso de nota viva (desenho do BRIEF do pacote, ainda fora do repositório).
 
 **Leitura mais segura enquanto não há resposta:** o ISS do serviço prestado fica devido (a prestação aconteceu e a
 base não admite dedução). Isso é mais conservador do que o sistema faz hoje no controle fiscal.
