@@ -43,7 +43,7 @@ fontes escrito em código. A DRE por centro de custo fixa já existe (G4) e não
 
 ## Incrementos (PRE-ADR §10)
 
-B1 cadastro neutro e registro de fontes · B2 fonte do razão e tela · B3 fontes pagar, receber e estoque · B4 visão
+B1 cadastro neutro e registro de fontes (sai pelo nó `INDICADORES-CUSTOM`, IC-PR-1 e IC-PR-2) · B2 fonte do razão e tela · B3 fontes pagar, receber e estoque · B4 visão
 gerencial · B5 detalhe até lançamento e título · B6 tipo de exportação no duto do `PRE-ADR-ENTREGA`.
 
 ## O que o BRIEF tem de cobrir
