@@ -533,8 +533,8 @@ A venda só de produto paga com saldo de pacote não foi à caixa como lacuna: �
 menor (3 PRs, sem migração) e tira do balcão uma recusa que ele teria de explicar na tela.
 
 **O que muda nos BRIEFs vizinhos (não editados aqui):**
-- `BE-INCR-VENDA-BALCAO`: B10 (:51) e a borda da :378 deixam de valer; a troca (§2.7) precisa dizer o que faz com
-  venda mista (recomendo recusar até a devolução por item); o comprovante (§2.6) pode ter duas notas, não uma chave.
+- `BE-INCR-VENDA-BALCAO`: **já ajustado em 22/12** (B10, a borda do §4, o comprovante com duas chaves e a troca, que
+  recusa venda com serviço até a devolução por item).
 - `BE-INCR-PAGAMENTO-MISTO`: a nota de produto de venda mista com mais de um meio recusa até a P-VM-3; a recusa do
   saldo de pacote em venda mista acompanha o `/api/sales/pay` (PM-1.6).
 - `BE-INCR-E1-DEVOLUCAO-PRODUTO` (#1737): acrescentar um critério com venda mista (só a linha de produto volta ao estoque).
