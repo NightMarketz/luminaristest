@@ -27,8 +27,8 @@ CUSTO E RISCO:  9 PRs, todos com revisão independente (guarda credencial e envi
                 porque a devolução chega na caixa dele e o sistema não a lê.
 JÁ DECIDIDO:    OAuth, um aplicativo por cliente, só envio (19/12); F-EN-3 (c) quem cria o aplicativo; F-EN-5 (a)
                 reenvio por tarefa interna; uma caixa por conta; mensagem do salão nunca sai pela caixa da Luminaris.
-VOCÊ DECIDE:    F-EC-1: quando a caixa do salão cai, a Luminaris também avisa o dono por e-mail, pela caixa dela?
-                Recomendo sim.
+                F-EC-1 (a) caiu a caixa do salão, a Luminaris manda um e-mail ao dono, pela caixa dela, por queda.
+VOCÊ DECIDE:    nada.
 ```
 
 ## Contexto
@@ -217,7 +217,7 @@ deles. Se não estiverem, o implementador de lá pode já nascer com D2 e D3; a 
   queda (`dedupeKey` único no evento). Cada passo é um `UPDATE` condicional: rodar duas vezes não muda nada.
 - **EC-20. Purga diária** (`PurgeDeletedRecords`, H9): apaga o corpo de `UNCERTAIN` `TENANT` com `uncertainAt` há mais
   de 7 dias; apaga `EmailOAuthAttempt` com mais de 24 h. A mensagem segue `UNCERTAIN`, sem botões.
-- **EC-21. Aviso ao dono por e-mail** (só com F-EC-1 (a)): finalidade `MAILBOX_BROKEN_NOTICE` → `PLATFORM`, chave
+- **EC-21. Aviso ao dono por e-mail** (F-EC-1 (a)): finalidade `MAILBOX_BROKEN_NOTICE` → `PLATFORM`, chave
   `mailbox-broken:<id do evento>`, enfileirada na transação da queda (EC-16). Modelo em pt e en, sem link além do
   da tela de e-mail.
 - **EC-22. Alerta e registro:** fonte `tenant_mail` em `ALERT_SOURCES`, eventos `mailbox_broken_24h` e
@@ -362,7 +362,7 @@ deles. Se não estiverem, o implementador de lá pode já nascer com D2 e D3; a 
 25. **Dado** uma caixa `BROKEN`, **quando** o dono abre qualquer página com a barra, **então** a faixa aparece com o
     motivo e o link; **dado** um funcionário (403) ou a consulta falhando, **então** a página carrega sem faixa e
     sem erro na tela — *Verificação:* `faixaCaixaCaida.test.tsx`.
-26. *(só com F-EC-1 (a))* **Dado** a queda do critério 9, **então** existe uma mensagem `MAILBOX_BROKEN_NOTICE`
+26. **Dado** a queda do critério 9, **então** existe uma mensagem `MAILBOX_BROKEN_NOTICE`
     `PLATFORM` `QUEUED` para o e-mail do dono; duas quedas com religação no meio geram duas; dois processos vendo a
     mesma queda geram uma — *Verificação:* `tenantDelivery.integration.test.ts`.
 
@@ -567,7 +567,7 @@ ganha o 21. Em `my-app/__tests__/settings/`: `emailCaixa`, `emailCallback` (24),
 | EC-PR-1 | EC-4 a EC-6 | a credencial só se prova com onde ela mora e quem fala com o Google | `npx jest src/features/email/__tests__/googleOAuthClient.test.ts --selectProjects unit`; invariantes: nenhum teste fala com o Google; chave e segredo nunca em texto na coluna; sem `MAIL_CRED` o servidor sobe; `EmailConnectionEvent` sem `update` nem `delete` no repositório; migration só cria tabela | fecha ao abrir o PR |
 | EC-PR-2 | EC-7 a EC-11 | ligar, religar e desligar são a vida de uma ligação | critérios 1 (pelo serviço), 8, 11, 16 (primeira metade), 17, 18, 22; `npx jest src/features/email/__tests__/emailConnection --runInBand`; invariantes: toda mudança de estado é `UPDATE` condicional dentro da transação que grava o evento; a troca do código fica fora da transação; chave recebida e não guardada é revogada; nenhuma rota nova | fecha ao abrir o PR |
 | EC-PR-3 | EC-12 a EC-18 | assumir, tetos, queda e teste são a vida de uma mensagem `TENANT` | critérios 2, 3 (pelo serviço), 4, 9, 13 a 15, 20, 23; `npx jest src/features/email/__tests__/tenantDelivery src/features/email/__tests__/tenantAttachment.integration.test.ts --runInBand`; invariantes: nenhum envio `TENANT` sem ligação `CONNECTED` na instrução que assume; tetos contados nessa instrução; limite e queda não gastam tentativa; `TENANT` nunca usa a credencial da env; critérios V-19 a V-24 seguem verdes | fecha ao abrir o PR |
-| EC-PR-4 | EC-19 a EC-22 | são os fechos do que tem prazo | critérios 10, 12 e 26 (se houver); `npx jest src/features/email/__tests__/emailSweep.integration.test.ts src/jobs/__tests__ --runInBand`; invariantes: todo prazo do BRIEF tem um passo que o fecha (72 h, 7 dias, 10 min, 24 h do alerta); rodar a varredura duas vezes não muda nada; o ciclo comum continua em 3 leituras; sem F-EC-1 (a), o EC-21 não entra | fecha ao abrir o PR |
+| EC-PR-4 | EC-19 a EC-22 | são os fechos do que tem prazo | critérios 10, 12 e 26; `npx jest src/features/email/__tests__/emailSweep.integration.test.ts src/jobs/__tests__ --runInBand`; invariantes: todo prazo do BRIEF tem um passo que o fecha (72 h, 7 dias, 10 min, 24 h do alerta); rodar a varredura duas vezes não muda nada; o ciclo comum continua em 3 leituras; uma queda gera um só aviso ao dono | fecha ao abrir o PR |
 | EC-PR-5 | EC-23 a EC-25 | são as três decisões de uma pessoa sobre a fila | critérios 5, 6, 7, 19; `npx jest src/features/email/__tests__/uncertainDecision.integration.test.ts src/features/email/__tests__/emailSuppression.integration.test.ts --runInBand`; invariantes: `UNCERTAIN` só sai por escolha registrada na trilha; `PLATFORM` nunca sai de `UNCERTAIN`; bloqueio nunca é apagado nem reescrito | fecha ao abrir o PR |
 | EC-PR-6 | EC-26 a EC-29 | rota, gate, OpenAPI e trilha entram juntos ou o inventário reprova | critérios 1, 3, 21; `npx jest src/features/email/__tests__/emailRoutes.acceptance.test.ts src/middleware/__tests__/tenantMemberGate.inventory.test.ts --runInBand`; invariantes: nenhuma rota de `/api/email` aberta ao funcionário; id de outra conta responde 404; nenhum 401 de negócio; segredo fora de toda resposta | fecha ao abrir o PR |
 | EC-PR-7 | EC-30 a EC-35 | as telas consomem o EC-PR-6 | critérios 24, 25; `npx vitest run __tests__/settings/emailCaixa.test.tsx __tests__/settings/emailCallback.test.tsx __tests__/settings/faixaCaixaCaida.test.tsx` e build de produção (`withAuth`); paridade pt/en; `code` e `state` saem do endereço; a faixa nunca prende a página | fecha ao abrir o PR |
@@ -588,7 +588,7 @@ EC-PR-1, EC-PR-3 e EC-PR-5 trazem migration).
 | EC-PR-1 | `dev/email-tenant-credencial` | conferir `schema.prisma`, `factory.ts`, `config/env.ts`, compose, `GmailApiTransport` (V-PR-2) | EC-PR-0; V-PR-2 na `main` | 13 arquivos, ~700 linhas | DevOps cria o chaveiro `MAIL_CRED` em cada instância | `git revert`; tabelas ficam vazias |
 | EC-PR-2 | `dev/email-tenant-ligacao` | conferir `factory.ts`, `auditCanonical.ts` | EC-PR-1 | 10 arquivos, ~750 linhas | nada muda para quem usa (sem rota) | `git revert` |
 | EC-PR-3 | `dev/email-tenant-envio` | conferir `schema.prisma`, `EmailDeliveryService` e o transporte (V-PR-1, V-PR-2) | EC-PR-2; V-PR-1 e V-PR-2 na `main` | 14 arquivos, ~790 linhas | nada muda para quem usa (sem ligação possível) | `git revert`; colunas ficam nulas |
-| EC-PR-4 | `dev/email-tenant-fechos` | conferir `EmailDeliveryScheduler.ts`, `PurgeDeletedRecords.ts`, `alertWebhook.ts`, `logEvents.ts` | EC-PR-3; resposta a F-EC-1 para o EC-21 | 11 arquivos, ~560 linhas | nada muda para quem usa | `git revert`; a fila deixa de vencer sozinha (não há fila sem o EC-PR-6) |
+| EC-PR-4 | `dev/email-tenant-fechos` | conferir `EmailDeliveryScheduler.ts`, `PurgeDeletedRecords.ts`, `alertWebhook.ts`, `logEvents.ts` | EC-PR-3 | 11 arquivos, ~560 linhas | nada muda para quem usa | `git revert`; a fila deixa de vencer sozinha (não há fila sem o EC-PR-6) |
 | EC-PR-5 | `dev/email-tenant-decisoes` | conferir `schema.prisma`, `auditCanonical.ts` | EC-PR-3 | 11 arquivos, ~600 linhas | nada muda para quem usa | `git revert`; tabela de bloqueio fica vazia |
 | EC-PR-6 | `dev/email-tenant-rotas` | conferir `routes/index.ts`, `tenantMemberGate.ts`, `docs.paths.ts`, `auditCanonical.ts` | EC-PR-2 a EC-PR-5 | 12 arquivos, ~620 linhas (OpenAPI gerado não conta) | as rotas existem, sem tela | `git revert`; ligações feitas ficam sem uso; antes de reverter com cliente ligado, desligar as caixas (apaga as chaves) |
 | EC-PR-7 | `dev/email-tenant-tela-caixa` | conferir `_app.tsx`, `Navbar.tsx`, `common.json` | EC-PR-6; `MAIL_CRED` provisionado | 13 arquivos, ~760 linhas | o dono liga a caixa; a equipe tem o roteiro | `git revert`; a caixa ligada segue enviando; desligar passa a ser pela API |
@@ -598,9 +598,9 @@ EC-PR-1, EC-PR-3 e EC-PR-5 trazem migration).
 
 | Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-EC-1** | Quando a caixa do salão cai, a Luminaris avisa o dono também por e-mail, pela caixa dela (`PLATFORM`)? | **(a)** Sim, um e-mail por queda ao e-mail de cadastro do dono. Custo: gasta 1 das 40 mensagens `PLATFORM` do dia da instância; é a Luminaris escrevendo ao dono sobre a operação dele, uma finalidade a mais além de segurança da conta. **(b)** Não: só a faixa na tela e, depois de 24 h com fila parada, o alerta para a equipe (PRE-ADR §3.5 e §12, como está). Custo: dono que não entra no sistema não fica sabendo; a cobrança por e-mail para e, em 72 h, as mensagens vencem. **(c)** Só a equipe liga para o dono depois do alerta de 24 h. Custo: um atendimento por queda | **(a)**: fecha o caso do dono que não abre o sistema, pelo mesmo caminho do aviso de prazo que você aprovou (F-PC-4: "na tela e vai por e-mail ao dono") | PRE-ADR §3.5, §12 (linha "Caixa do cliente cai e ninguém vê"); escolha 5 do PRE-ADR (a mensagem **do salão** nunca sai por `PLATFORM`; este aviso é da Luminaris) | **PENDENTE** |
+| **F-EC-1** | Quando a caixa do salão cai, a Luminaris avisa o dono também por e-mail, pela caixa dela (`PLATFORM`)? | **(a)** Sim, um e-mail por queda ao e-mail de cadastro do dono. Custo: gasta 1 das 40 mensagens `PLATFORM` do dia da instância; é a Luminaris escrevendo ao dono sobre a operação dele, uma finalidade a mais além de segurança da conta. **(b)** Não: só a faixa na tela e, depois de 24 h com fila parada, o alerta para a equipe (PRE-ADR §3.5 e §12, como está). Custo: dono que não entra no sistema não fica sabendo; a cobrança por e-mail para e, em 72 h, as mensagens vencem. **(c)** Só a equipe liga para o dono depois do alerta de 24 h. Custo: um atendimento por queda | **(a)**: fecha o caso do dono que não abre o sistema, pelo mesmo caminho do aviso de prazo que você aprovou (F-PC-4: "na tela e vai por e-mail ao dono") | PRE-ADR §3.5, §12 (linha "Caixa do cliente cai e ninguém vê"); escolha 5 do PRE-ADR (a mensagem **do salão** nunca sai por `PLATFORM`; este aviso é da Luminaris) | **RATIFICADO: (a)**, dono, 22/12/2026 |
 
-Sem resposta, vale a (b): o EC-PR-4 sai sem o EC-21 e o critério 26 não se aplica. O Odoo não responde: não tem
+Fala do dono: "Sim, um por queda (Recomendado)" (`D-2026-12-22-RESPOSTAS-DOS-BRIEFS`). O Odoo não responde: não tem
 caixa de terceiro por conta com aviso de queda ao dono (H16 guarda a chave e falha no envio).
 
 ### Leituras desta sessão, a confirmar
@@ -676,7 +676,6 @@ caixa apaga a chave" (`pesquisas-legais/lgpd-email-oauth/relatorio.md:59-61`). N
 - EC-PR-2 a EC-PR-5 · antes · do EC-PR-6: rota sem fecho deixaria fila que nunca vence.
 - EC-PR-6 e chaveiro `MAIL_CRED` na instância · antes · do EC-PR-7: a tela ofereceria um botão que responde 503.
 - EC-PR-7 · antes · do EC-PR-8: menu e textos comuns.
-- Resposta a F-EC-1 · antes · do EC-21: sem ela o item não entra.
 - PR #1741 (cookie de sessão) · antes ou depois · do EC-PR-7: quem entrar depois roda o critério 24 com a sessão nova.
 - [[REGUA-COBRANCA]] e [[ALERTAS-ASSINATURAS]] · depois · do EC-PR-6.
 
@@ -732,5 +731,5 @@ caixa apaga a chave" (`pesquisas-legais/lgpd-email-oauth/relatorio.md:59-61`). N
 ## Frase de `executa`
 
 > executa o BRIEF `docs/accounting/BE-INCR-EMAIL-CONECTORES-brief.md`, EC-PR-0 a EC-PR-8, na ordem das dependências
-> de merge, depois dos PR-0, PR-1 e PR-2 do BRIEF de recuperar senha na `main`; o EC-21 só se o F-EC-1 for (a); o
+> de merge, depois dos PR-0, PR-1 e PR-2 do BRIEF de recuperar senha na `main`; o
 > EC-PR-7 só com o chaveiro `MAIL_CRED` provisionado; revisão independente em todos.
