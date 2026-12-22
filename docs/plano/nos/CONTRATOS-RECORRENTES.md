@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Contratos recorrentes: plano montado pelo salão com peças, contrato e ciclo, cada mês vira venda e título, cobrança por boleto, Pix e cartão recorrente"
 estado: "planned"
-estado_detalhe: "22/12: dois BRIEFs prontos (contrato e ciclo, 9 PRs; cartão recorrente, 4 PRs). Fork F-CR-1 pendente (dia 29 a 31). Antes do código do cartão, roteiro em conta de teste do Mercado Pago (gate humano). Sem `executa`, sem código"
+estado_detalhe: "22/12: dois BRIEFs prontos (contrato e ciclo, 9 PRs; cartão recorrente, 4 PRs). Sem fork pendente. Antes do código do cartão, roteiro em conta de teste do Mercado Pago (gate humano). Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-RECEITA-RECORRENTE-FORKS]]", "[[PACOTE-SESSOES]]", "[[VENDA-PARCELADA]]", "[[REGUA-COBRANCA]]", "[[EMAIL-CONECTORES]]", "[[F5]]"]
 autorizacao: "dono, chat, 2026-12-22: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731: \"Receita recorrente | PRE-ADR novo\"); forks respondidos no 8º e no 9º questionários do mesmo dia (D-2026-12-22-RECEITA-RECORRENTE-FORKS). Cobre só documento: esta nota e os dois BRIEFs. Nenhum código autorizado"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "dois BRIEFs, 13 PRs. Lançamento novo no razão (`contract.cy
 ---
 # CONTRATOS-RECORRENTES — o plano do salão vira venda todo mês
 
-**Estado:** `planned` — 22/12: dois BRIEFs prontos, F-CR-1 pendente. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: dois BRIEFs prontos, sem fork pendente. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e os dois BRIEFs. **Nenhum código autorizado.**  
 **Depende de:** [[D-2026-12-22-RECEITA-RECORRENTE-FORKS]], [[PACOTE-SESSOES]], [[VENDA-PARCELADA]], [[REGUA-COBRANCA]], [[EMAIL-CONECTORES]], [[F5]]  
 **Desbloqueia:** —  
@@ -75,7 +75,6 @@ título (resposta 20 do dono); ciclo de até um mês.
 
 ## Pendências antes do código
 
-- **F-CR-1** (dono): dia 29, 30 ou 31 no plano mensal. Recomendada: (a) último dia do mês curto, e volta ao dia.
 - **Roteiro da conta de teste do Mercado Pago** (gate humano), seis perguntas no BRIEF 2, §3.2. Trava só o cartão.
 - Três leituras da sessão para a frase de `executa` do BRIEF 1, §15.
 - Lacunas abertas por este planejamento: `L-20261222-185849-0d1e`, `L-20261222-185850-2550`,

@@ -2,8 +2,8 @@
 
 > **Verdade:** este BRIEF cobre o plano, o contrato, o ciclo, a cobrança por boleto e Pix, o uso das peças, a nota e as
 > telas. O cartão recorrente está no BRIEF 2, [`BE-INCR-CONTRATOS-CARTAO-brief.md`](BE-INCR-CONTRATOS-CARTAO-brief.md).
-> Há **um fork novo pendente** (F-CR-1, dia 29 a 31) e **três leituras da sessão** para o dono confirmar na frase de
-> `executa` (§15).
+> **Nenhum fork pendente:** o F-CR-1 (dia 29 a 31) foi respondido pelo Odoo (§9). Há **três leituras da sessão** para o
+> dono confirmar na frase de `executa` (§15).
 > **Risco:** nada foi executado; as contas do §4 são no papel. O desenho se apoia em três BRIEFs que ainda não são
 > código (venda parcelada, pacote por sessões e devolução de pacote) e pede a eles quatro coisas que eles não entregam
 > (§13). A regra de receita por peça é **assumida** até o contador responder (§10).
@@ -28,8 +28,8 @@ Graus: **V** = li o arquivo nesta sessão (`bc6b61ca0`) · **I** = inferido · *
      cálculo automático, que é de outro BRIEF.
   4. Contrato feito fora do balcão (link por e-mail) pode ser desfeito pelo cliente em 7 dias, com devolução (CDC,
      art. 49). O sistema avisa e abre o caminho; quem devolve o dinheiro é uma pessoa.
-- **Uma pergunta nova (F-CR-1):** plano mensal contratado no dia 31 cobra em que dia em fevereiro, e volta ao dia 31
-  depois? Recomendo: último dia do mês curto, e volta ao dia 31.
+- **Plano mensal contratado no dia 31:** em fevereiro cobra no último dia do mês, e em março volta ao dia 31. É a regra
+  das faturas recorrentes do Odoo (F-CR-1).
 - **Tamanho:** 9 PRs neste BRIEF (6 de servidor, 3 de tela) e 4 no do cartão.
 
 ## Contexto
@@ -125,7 +125,8 @@ O cabeçalho leva `contractCycleRef`, `paymentCondition = 'Installments'` e o pl
 - **Limite contado antes:** por contrato e por rodada, no máximo o ciclo corrente e **um** atrasado (regra do ERPNext,
   PRE-ADR §3.6). Por rodada, no máximo 200 contratos; o resto fica para a seguinte.
 - **Calendário** (função pura `cycleCalendar.ts`): semanal = 7 dias; quinzenal = 14 dias; mensal = mês de calendário,
-  pelo dia-âncora da contratação. O primeiro ciclo é cheio, a partir de `startDate` (§9.1). Dia 29 a 31: F-CR-1.
+  pelo dia-âncora da contratação. O primeiro ciclo é cheio, a partir de `startDate` (§9.1). Dia 29 a 31: último dia
+  do mês curto, e volta ao dia-âncora; a conta parte sempre de `startDate`, nunca do ciclo anterior (F-CR-1 a).
   `dueDate` = `periodStart` no plano que fatura no começo, e `periodEnd` no que fatura no fim.
 - **Fim do prazo:** com `endDate`, o último ciclo é o que começa até ela; depois, `COMPLETED`.
 
@@ -377,8 +378,8 @@ const BenefitUseSchema = z.object({
 - **CR-0.1** Migração aditiva: as cinco tabelas do §5 e o índice parcial do contrato, com prólogo `IF NOT EXISTS`.
 - **CR-0.2** `features/contracts/models/allocatePlanPrice.ts`, puro: crédito pelo valor de face, desconto zero, resto
   pela referência, resíduo na última peça. Recusa preço menor que o crédito e peça sem referência em plano misto.
-- **CR-0.3** `features/contracts/models/cycleCalendar.ts`, puro: `cyclePeriod` e `benefitExpiry`, com a regra que o
-  dono escolher no F-CR-1 atrás de uma constante.
+- **CR-0.3** `features/contracts/models/cycleCalendar.ts`, puro: `cyclePeriod` e `benefitExpiry`, com a âncora
+  fixa do F-CR-1 (a): soma os meses a `startDate`, não ao ciclo anterior.
 - **CR-0.4** Presets `subscriptionPlans` e `subscriptionPlanBenefits`, registro em `registry.ts`, e o plugin de uma
   tabela só (campos por `kind`, `kind` imutável).
 - **CR-0.5** Venda: campo `contractCycleRef`. Item: `subscriptionPlanId`, `planBenefitKey`, `planBenefitKind` e o tipo
@@ -541,6 +542,9 @@ Plano de exemplo: o plano misto do §4, mensal, fatura no começo. Cliente com c
 26. **Dado** o período contábil de março fechado, **quando** o ciclo de 01/03 fatura, **então** a venda existe, o
     lançamento vira pendência na bandeja com alerta, e ele é feito quando o período abre — *Verificação:*
     `*.integration.test.ts`
+27. **Dado** um contrato mensal com início em 31/01/2027, **quando** o calendário calcula os ciclos, **então** eles
+    começam em 31/01, 28/02, 31/03 e 30/04 de 2027; e com início em 31/01/2028, o segundo começa em 29/02 —
+    *Verificação:* `*.unit.test.ts`
 
 - [ ] Lista de planos vazia mostra o estado vazio com o botão de criar; carregando; erro com "tentar de novo"; sem
   permissão sem dado — *Verificação:* `vitest`
@@ -592,7 +596,7 @@ acrescenta.
 | Branch | `dev/cr-0-contrato` | `dev/cr-1-contratar` | `dev/cr-2-faturar` | `dev/cr-3-cobrar` | `dev/cr-4-pecas-anular` |
 | Destino | `main` | `main` | `main` | `main` | `main` |
 | Sobreposição | `schema.prisma`, presets de venda e `saleItems.ts` (VP PR-0, PM PR-0, PS PR-0, BRIEF da venda mista) | `tenantMemberGate.ts`, `auditCanonical.ts` | pontes da venda e reconcile (VP PR-1, PS PR-1, E1 PR-B) | `CollectionChargeService` (EP PR-1, RM), `EmailDto.ts` (EC) | `PackageBalanceService` (PS PR-2, E1), `SaleReversalBridge` (VP PR-2) |
-| Dependências | PRE-ADR e este BRIEF na `main`; F-CR-1 respondido; VP PR-0 | PR-0; EC-PR-0 para o aviso do CR-1.4 | PR-1; VP PR-1; PS PR-1 | PR-2; envio `TENANT` do e-mail (EC-14) | PR-2; E1 PR-B para o CR-4.4; VP PR-2 |
+| Dependências | PRE-ADR e este BRIEF na `main`; VP PR-0 | PR-0; EC-PR-0 para o aviso do CR-1.4 | PR-1; VP PR-1; PS PR-1 | PR-2; envio `TENANT` do e-mail (EC-14) | PR-2; E1 PR-B para o CR-4.4; VP PR-2 |
 | Tamanho | 15 arquivos, cerca de 780 linhas | cerca de 14 arquivos, 750 linhas | 15 arquivos, cerca de 800 linhas | cerca de 10 arquivos, 550 linhas | cerca de 14 arquivos, 750 linhas |
 | Aprovação | revisor (migração em dinheiro) | revisor (dinheiro e lei) | revisor (dinheiro) | revisor (dinheiro) | revisor (dinheiro e lei) |
 | Depois de pronto | migração; `install-table` dos planos; `sync-preset` de venda e itens; nada visível | contrato pela API, com a chave ligada só em teste | ciclo fatura pela API | cobrança sozinha e atraso | uso, arrependimento e anulação |
@@ -611,41 +615,45 @@ acrescenta.
 
 ## 9. Forks
 
-### F-CR-1 — dia 29, 30 ou 31 no plano mensal (produto) — **PENDENTE**
+### F-CR-1 — dia 29, 30 ou 31 no plano mensal (produto) — `RESPONDIDO — D-2026-12-03-ODOO`
 
 Vale para o contrato `MANUAL`. No cartão, quem marca a data é o provedor (BRIEF 2).
 
 | Opção | Como fica | Custo |
 |---|---|---|
-| **(a) recomendada** — âncora fixa | contratou em 31/01: fevereiro cobra no último dia (28 ou 29), março volta ao dia 31 | o intervalo entre cobranças varia de 28 a 31 dias; o ciclo de fevereiro é mais curto pelo mesmo preço |
+| **(a) adotada** — âncora fixa | contratou em 31/01: fevereiro cobra no último dia (28 ou 29), março volta ao dia 31 | o intervalo entre cobranças varia de 28 a 31 dias; o ciclo de fevereiro é mais curto pelo mesmo preço |
 | (b) âncora que escorrega | fevereiro cobra dia 28 e os meses seguintes ficam no dia 28 | o cliente perde o "meu dia"; depois de um fevereiro, ninguém mais cobra no dia 30 ou 31. É o que a conta de datas do ERPNext produz |
 | (c) só dias 1 a 28 | contrato feito em 29, 30 ou 31 pede outro dia, de 1 a 28 | uma pergunta a mais na contratação; é o limite do `billing_day` do Mercado Pago (BRIEF 2, P-c) |
 
-Fonte: `consulta-odoo` (§9.1, parte 1): nenhum dos dois ERPs tem regra escrita para o caso.
+Fonte: Odoo Community, nas faturas recorrentes: a próxima data soma os meses à data da **primeira** fatura e mantém o
+dia do mês quando ele existe (§9.1, parte 1).
 
 ### 9.1 Respondido pela consulta — `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext`
 
 **Dúvida:** (1) plano mensal contratado em 29, 30 ou 31: em que dia cai o ciclo nos meses curtos? (2) trocar o plano
 com ciclo faturado e não pago: o ciclo muda? (3) o primeiro ciclo é cheio ou proporcional?
-**Fonte:** (1) nenhum dos dois; (2) decisão e comportamento nossos; (3) ERPNext, porque o Odoo não responde: o módulo
+**Fonte:** (1) Odoo, faturas recorrentes (o módulo de assinatura não está no Community, mas esta parte está); (2) decisão e comportamento nossos; (3) ERPNext, porque o Odoo não responde: o módulo
 de assinatura não está no Community.
-**Regra adotada (D-2026-12-03-ODOO):** (3) o primeiro ciclo é cheio, a partir da data de início; plano pago adiantado
+**Regra adotada (D-2026-12-03-ODOO):** (1) âncora fixa na data original: mês sem aquele dia usa o último, e o seguinte
+volta ao dia. (3) o primeiro ciclo é cheio, a partir da data de início; plano pago adiantado
 não tem proporcional.
-**Sem resposta:** (1), que virou o F-CR-1.
+**Sem resposta:** nenhuma.
 **Contexto (não é regra):** (1) o ERPNext calcula o fim do período somando um mês ao início e começa o seguinte no dia
-depois do fim; `inferido`: num mês curto o dia recua e não volta. Nenhum código trata o caso.
+depois do fim; `inferido`: num mês curto o dia recua e não volta. Nenhum código trata o caso no
+`Subscription`. Já a repetição automática do Frappe guarda o dia do mês e aplica a mesma regra do Odoo.
 **Opções configuráveis:** `follow_calendar_months` (padrão desligado; exige data de fim; o primeiro período vai até o
 fim do mês); `prorate` nas configurações (só alcança plano pós-pago).
 **Onde vi:** `frappe/erpnext@d22758970c61af330a666f1e2720eb8ed78750c4` (version-16) —
 `erpnext/accounts/doctype/subscription/subscription.py:159-198` (`get_current_invoice_end`), `:226-251`
 (`get_billing_cycle_data`), `:402-412`, `:626-636` (próximo início = fim + 1) e `:815-825` (`get_prorata_factor`
-devolve 1 no pré-pago). Odoo: `odoo/odoo@b90af5a0c942d287e7a59a7ef7b86421650f2e39` (20.0).
+devolve 1 no pré-pago). Parte (1): `odoo/odoo@6f8e8e4` (20.0), `addons/account/models/account_move.py:4974-4988`
+(`_apply_delta_recurring_entries`); `frappe/frappe@1e59ebb`, `automation/doctype/auto_repeat/auto_repeat.py:363, 517-520`. Odoo, módulos: `odoo/odoo@b90af5a0c942d287e7a59a7ef7b86421650f2e39` (20.0).
 **Busca negativa:** Odoo, `arvore` com `subscription|recurring|recurrence`: só `mysubscription` (a assinatura do
 próprio Odoo), recorrência de tarefa de projeto e um ícone. ERPNext, `subscription.py`: nenhuma ocorrência de
 `has_value_changed` nem de reação a mudança em `plans`.
 **Configurações e ligações varridas:** `subscription.json` (campos e padrões) aberto; `subscription.js` aberto (só
 botões de cancelar, reiniciar e buscar atualizações). Não varri `subscription_settings.json` nem `hooks.py`.
-**Não olhei:** `frappe/frappe` (`add_to_date`), os testes do `Subscription`.
+**Não olhei:** a tela das faturas recorrentes do Odoo, os testes do `Subscription`.
 **No Luminaris:** (2) a venda finalizada é imutável (`SalesModule.ts:178-189`, R13 da venda parcelada) e o PRE-ADR
 §3.8 pôs a troca no ciclo seguinte: o ciclo aberto fica como está. (3) adotado no §2.3. Tradução declarada:
 "assinatura" do ERPNext = o nosso contrato; "fatura" = a venda do ciclo.
@@ -757,7 +765,7 @@ sessão principal cola ao refazer a base. Substitui o texto do PRE-ADR §8.2, co
 
 > "executa o BE-INCR-CONTRATOS-RECORRENTES, com a chave desligada até o cartão ficar pronto. Confirmo: (1) 'completamente
 > custom' é o salão combinar as cinco peças, sem criar tipo de peça; (2) trocar de plano vale no ciclo seguinte e não
-> conta como reajuste; (3) aviso de reajuste com 30 dias, e baixar o preço não tem prazo. F-CR-1: opção ‹a, b ou c›."
+> conta como reajuste; (3) aviso de reajuste com 30 dias, e baixar o preço não tem prazo."
 
 ## 16. OPS-001
 
