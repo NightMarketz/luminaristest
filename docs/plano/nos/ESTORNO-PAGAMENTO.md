@@ -28,7 +28,7 @@ perfil_evidencia: "BRIEF em docs/accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md (
 
 - [[D-2026-12-22-VENDA-RECEBIVEL-FORKS]] — a cédula
 - [`PRE-ADR-VENDA-RECEBIVEL`](../../adr/PRE-ADR-VENDA-RECEBIVEL.md) — §6 (desenho e lançamentos), §10, §12 (I-4), §13 (E-2)
-- BRIEF: [`BE-INCR-ESTORNO-PAGAMENTO-brief.md`](../../accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md) — 8 PRs, 23 critérios, sem fork pendente
+- BRIEF: [`BE-INCR-ESTORNO-PAGAMENTO-brief.md`](../../accounting/BE-INCR-ESTORNO-PAGAMENTO-brief.md) — 8 PRs, 24 critérios, sem fork pendente
 
 ## O que é
 
