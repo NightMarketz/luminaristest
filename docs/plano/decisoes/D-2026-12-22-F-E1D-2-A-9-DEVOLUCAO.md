@@ -62,5 +62,5 @@ segue barrando esse caso. Não é `executa`.
 ## O que esta decisão não faz
 
 Não autoriza código: falta o `executa` (frase pronta no BRIEF do produto, §13). Não decide reembolso nem crédito para
-outra venda: isso é o F-VR-9, no nó `ESTORNO-PAGAMENTO`. Não ratifica o F-E1D-11 e não decide o
+outra venda: isso é o F-VR-9 (reembolso no nó `ESTORNO-PAGAMENTO`, crédito no `PAGAMENTO-MISTO`). Não ratifica o F-E1D-11 e não decide o
 ponto 1. Nada de pacote muda no código até o BRIEF do pacote ter PR e `executa` próprios.

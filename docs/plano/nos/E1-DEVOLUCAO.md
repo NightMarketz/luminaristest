@@ -20,7 +20,7 @@ registros: []
 **Estado:** `planned` — 22/12: forks F-E1D-1 a 9 ratificados. Parte de produto: BRIEF completo, 2 PRs, falta o `executa`. Parte de pacote: BRIEF em PR próprio depois que o F-E1D-11 for decidido (o dono respondeu "Aqui depende da lei do consumidor"; pesquisa legal em andamento) e o dono confirmar a leitura sobre a liquidação na devolução paga. F-E1D-10 ratificado em 22/12: o saldo volta ao pacote  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota, a decisão e os BRIEFs. **Não há `executa`.**  
 **Depende de:** [[D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE]]; [[D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO]]  
-**Desbloqueia:** o nó `ESTORNO-PAGAMENTO` usa o crédito que a devolução deixa em `1.1.2.01`  
+**Desbloqueia:** os nós `ESTORNO-PAGAMENTO` (reembolso) e `PAGAMENTO-MISTO` (crédito) usam o valor que a devolução deixa em `1.1.2.01`  
 **PRs:** —  
 
 Origem: linha E-1 e linha CMV do Nível 5 de `docs/operating-manual/GAP-MAP.md`. O PR #849 corrigiu só o cancelamento
@@ -56,5 +56,5 @@ pacote não entra, venda paga com pacote segue barrada na devolução, como hoje
 
 ## Fronteira
 
-O nó para em `1.1.2.01`. Reembolso, crédito em `2.1.1.02` e a escolha entre os dois (F-VR-9) são do nó
-`ESTORNO-PAGAMENTO`.
+O nó para em `1.1.2.01`. O reembolso em dinheiro é do nó `ESTORNO-PAGAMENTO`; o crédito em
+`2.1.1.02` e a escolha entre os dois (F-VR-9) são do nó `PAGAMENTO-MISTO`.

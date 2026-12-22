@@ -23,7 +23,7 @@ razão; ficaram de fora o subrazão de estoque (`InventoryItem`) e toda a devolu
 | Autorização (planejar) | Dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)" e, no 2º questionário, F-E1D-2 a 9: "Aceitar as 8 (Recomendado)". Cobre este documento, a nota de decisão e o nó. **Não é `executa`** |
 | Ratificação | [`D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO`](../plano/decisoes/D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO.md) |
 | Insumos | PR #849; #1680 e #1692 (devolução de venda paga, 17/12); o questionário de 22/10 em [`BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md`](BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md) (Q2, Q8 e Q9); `BE-INCR-INVENTORY-impl-plan.md` (D6, D8); o código do §2 |
-| Vizinhos | o BRIEF do pacote (mesmo nó, PR próprio, ainda não aberto); `ESTORNO-PAGAMENTO` (reembolso e crédito do cliente) |
+| Vizinhos | o BRIEF do pacote (mesmo nó, PR próprio, ainda não aberto); `ESTORNO-PAGAMENTO` (reembolso em dinheiro) e `PAGAMENTO-MISTO` (crédito do cliente) |
 
 ## 1. Forks ratificados que este BRIEF executa
 
@@ -76,8 +76,8 @@ Saldos depois da operação (negativo = credor). **Negrito** = o que este BRIEF 
 | S4 | Não paga, **cancelada** | 0 | 0 | 0 | 0 | 0 (já é assim) | 0 (já é assim) | **+1 un / +4.000** (hoje não volta) |
 | S5 | Só serviço, devolvida ou cancelada | — | como hoje | como hoje | como hoje | — | — | nada |
 
-A receita líquida da venda devolvida é 150 − 150 = 0, como hoje. S2 e S3: o reembolso ou o uso do crédito é do nó
-`ESTORNO-PAGAMENTO`; aqui o valor só fica em `1.1.2.01`.
+A receita líquida da venda devolvida é 150 − 150 = 0, como hoje. S2 e S3: o reembolso é do nó `ESTORNO-PAGAMENTO` e o uso do
+crédito é do `PAGAMENTO-MISTO`; aqui o valor só fica em `1.1.2.01`.
 
 | # | Situação | O que acontece |
 |---|---|---|
@@ -212,7 +212,8 @@ const E1_REPARO_FIM = new Date('9999-12-31T00:00:00.000Z');                   //
 ## Fora de escopo
 
 - **Tudo de pacote:** devolução de pacote, pacote usado em parte, pacote todo usado, o evento `sale.package.refund`, a guarda `SaleReturnGuard`, a prévia da devolução e o IBS/CBS do pacote. É o BRIEF do pacote, em PR próprio, depois que o F-E1D-11 for decidido (o F-E1D-10 foi ratificado em 22/12: o saldo volta ao pacote).
-- Reembolso em dinheiro e crédito para outra venda (F-VR-9): nó `ESTORNO-PAGAMENTO`.
+- Reembolso em dinheiro: nó `ESTORNO-PAGAMENTO`. Crédito para outra venda e a escolha entre os dois (F-VR-9): nó
+  `PAGAMENTO-MISTO`.
 - Devolução parcial por item (`L-20261222-123806-6f79`) e produto devolvido avariado (`L-20261222-123806-62c1`).
 - `stockSync.ts` e o estoque físico da DynamicTable (`L-20261217-213454-b00c`); a trava de itens de venda encerrada (`L-20261217-213453-5933`, `L-20261217-213453-0e91`); cancelar rascunho (`L-20261222-123136-7c91`).
 - A corrida entre cancelar e devolver no razão (`L-20261222-123138-a5c1`): aqui só o estoque fica protegido (S7).
