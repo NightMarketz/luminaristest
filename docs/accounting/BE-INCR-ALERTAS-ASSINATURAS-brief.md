@@ -659,7 +659,7 @@ Nenhum fork pendente. Os AA-PR-6, 7 e 8 esperam o `IC-PR-1`; os AA-PR-0 a 5 não
 relatório contábil: "Sim, com aviso (Recomendado)" ("Só o dono agenda. Ao marcar o funcionário, a tela avisa que essa
 pessoa não vê a contabilidade no sistema e vai receber o arquivo."). É o AA-26.
 
-### Leituras desta sessão, a confirmar
+### Leituras desta sessão, adotadas por delegação do dono (22/12/2026: "Decide os outros por mim")
 
 - "Contador cadastrado" (fala do dono) = `AccountingContact` da unidade (H3). O contador com login (H4) recebe pelo
   contato a que a atribuição dele aponta.
