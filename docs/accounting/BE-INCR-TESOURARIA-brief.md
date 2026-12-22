@@ -134,17 +134,18 @@ Um lançamento só, com as duas pernas (PRE-ADR §3.3). `sourceType = treasury.t
 **Ordem e queda.** (1) Confere contas, valor e o período da data (`assertPeriodOpenFor`): o que pode recusar vem antes.
 (2) Grava a linha `PENDING` com a `clientKey`. (3) `postEntry`, que abre transação própria e é idempotente pela chave.
 (4) Marca `POSTED` com o `entryId`. **Caiu depois do 2:** linha `PENDING` sem lançamento. **Caiu depois do 3:** lançamento
-sem `POSTED`. Nos dois casos a retomada (M10, `sourceType` `treasury.transfer`) chama `postEntry` de novo, recebe o mesmo
-lançamento e marca `POSTED`.
+sem `POSTED`. A retomada (M10, `sourceType` `treasury.transfer`) **procura o lançamento antes de lançar**
+(`findEntryBySource`), como a baixa de título já faz (`ACC/services/PayableService.ts:1553-1570`): achou em vigor, marca
+`POSTED`; achou estornado, `CANCELLED` com o `entryId` e alerta; não achou, chama `postEntry`.
 
-**Mês que fechou no meio.** Se o `postEntry` recusa porque o período da data fechou, a operação não aconteceu nos
-livros: a linha vai a `CANCELLED`, sem lançamento, com `failureCode = 'period_closed'`. Na chamada da tela, a resposta é
-400. Na retomada (ficou `PENDING` por queda e o mês fechou antes), o despacho faz o mesmo e deixa um alerta na bandeja
-(`reconcile_pending_items`, motivo `ACCOUNTING_PERIOD_NOT_OPEN`), com as contas, o valor e a data. **Ninguém muda a data
-sozinho.** Quem refaz: o operador, com uma data de mês aberto; ou o contador reabre o mês e o operador repete. O alerta
-fecha quando o dono o marca como visto. A mesma regra vale para as outras intenções:
+**Mês que fechou no meio.** A recusa por período fechado não prova que falta o lançamento: o `postEntry` confere o
+período (`PostingService.ts:386`) antes de procurar o que já foi lançado (`:398`). Na recusa, procura **mais uma vez**:
+achou, conclui mesmo com o mês fechado, sem alerta. Só sem lançamento a linha vai a `CANCELLED`, com `failureCode =
+'period_closed'`: na tela, 400; na retomada, alerta na bandeja (`reconcile_pending_items`, motivo
+`ACCOUNTING_PERIOD_NOT_OPEN`) com contas, valor e data, que fecha quando o dono o marca como visto. **Ninguém muda a data
+sozinho.** Todas as intenções seguem essa ordem: procurar, lançar, procurar de novo na recusa, só então desfazer.
 
-| Intenção presa com o mês fechado | O que a retomada faz | Quem refaz |
+| Intenção presa, sem lançamento e com o mês fechado | O que a retomada faz | Quem refaz |
 |---|---|---|
 | Transferência, sangria ou suprimento `PENDING` | `CANCELLED` + alerta | operador, com data aberta |
 | Adiantamento `PAYING` | `CANCELLED` + alerta; nada saiu do banco nos livros | operador |
@@ -374,13 +375,14 @@ Cada item vira um commit com o id no título.
 - **TS-3.2** `cancel`, com as duas pré-checagens e o `CANCELLING`.
 - **TS-3.3** Retomada: casos `treasury.transfer` e `treasury.transfer.cancel` no despacho de
   `accountingSyncReconcile.job.ts` (M10); linha `PENDING` ou `CANCELLING` com mais de 5 minutos vira pendência. Mês
-  fechado na retomada: `CANCELLED` com `failureCode` e alerta na bandeja (§2.3). Os PR-5, PR-6 e PR-7 repetem a tabela
-  da §2.3 nas suas retomadas.
+  fechado: a ordem e a tabela da §2.3, que valem também nas retomadas dos PR-5, PR-6 e PR-7.
 - **TS-3.4** Rotas `/api/treasury/transfers*`, listagem por conta e período, eventos `treasury.transfer.posted` e
   `.cancelled`.
 - **TS-3.5** Checagem antes de liberar `PROVIDER`: ler como o saque do provedor ao banco é lançado hoje pelo extrato
   `mp_release`. Se nada lança, o implementador libera `PROVIDER → BANK` neste item; se já lança, a recusa fica e o PR
   diz onde. Sem ler, fica a recusa (400 `transfer_provider_unsupported`).
+- **TS-3.6** Estorno por fora: a guarda `SUBLEDGER_OWNED_ENTRY` do `reverseEntry` (hoje só `ar.` e `ap.`) passa a cobrir
+  `treasury.`, `cash.session.` e `netting`; os serviços daqui estornam com `automaticWriter` (`L-20261222-194418-3e4b`).
 
 **PR-4 — tela: contas, saldo, transferência e conta nos modais**
 
@@ -640,6 +642,12 @@ Retenção na fonte:
     roda, **então** ela fica `CANCELLED` com `failureCode = 'period_closed'`, sem lançamento, e a bandeja tem um alerta
     com contas, valor e data; **dado** uma compensação `PENDING` no mesmo caso, **então** os títulos voltam ao saldo de
     antes e não sobra baixa `NETTING` ativa — *Verificação:* `*.integration.test.ts`
+38. **Dado** uma transferência de R$ 1.000,00 já lançada cuja execução caiu antes do `POSTED` (falha injetada) e cujo mês
+    fechou em seguida, **quando** a retomada roda, **então** a linha fica `POSTED` com o `entryId`, o razão tem um
+    lançamento só e não há alerta; **dado** um adiantamento de R$ 400,00 no mesmo caso, **então** fica `OPEN` e o saldo
+    de `1.1.2.05` é igual à soma dos adiantamentos abertos — *Verificação:* `*.integration.test.ts`
+39. **Dado** uma transferência `POSTED`, **quando** o lançamento dela é estornado pela rota do razão, **então** 409
+    `SUBLEDGER_OWNED_ENTRY` e nada muda (cancela-se a transferência) — *Verificação:* `*.integration.test.ts`
 
 Permissão e tela:
 
@@ -669,7 +677,8 @@ Permissão e tela:
 - Reter imposto no próprio adiantamento de serviço (`L-20261222-165252-1bfd`); a v1 recusa esse adiantamento.
 - Devolução parcial de adiantamento; aplicar adiantamento sozinho; compensação automática; compensação de título a vencer.
 - Descontar falta de caixa do salário; validação de dados bancários; boleto e CNAB (`F5`); extrato automático.
-- Remover as colunas `glAccountId` antigas. Mudar `PostingService`, `DynamicTableService` ou a tela de venda.
+- Remover as colunas `glAccountId` antigas. Mudar `DynamicTableService`, a tela de venda, ou o
+  `PostingService` além da guarda do TS-3.6.
 - Código referencial (SPED) das contas `1.1.2.05` e `4.9`: fica na pendência de mapeamento do contador (P-TS-2).
 
 ## 6. Fases, e o que a revisão deve conseguir provar
@@ -682,7 +691,7 @@ Comando de integração: `npx jest <caminho> --selectProjects integration --runI
 | **PR-0** | TS-0.1 a 0.3 | migração aplicada duas vezes num banco com pagamento, recibo e extrato antigos; snapshot de DTO; `tsc` | nenhuma linha antiga muda; `SETTLEMENT_KINDS` só cresce no fim | fecha com a migração verde |
 | **PR-1** | TS-1.1 a 1.4 | critérios 1, 2, 3, 9, 10, 29 e 36; teste de inventário do gate; medição do p95 | rotina não escreve lançamento; balancete igual; uma conta por folha; nenhuma conta com folha fora de `1.1.1` | fecha antes de tocar em pagamento |
 | **PR-2** | TS-2.1 a 2.6 | critérios 4 a 8; `grep` sem chamada direta aos dois `resolve*MethodAccount` nos serviços | pagamento sem conta lança igual a hoje (diff zero de lançamento); a folha do registro e a da retomada são a mesma | sessão própria: mexe em três serviços grandes |
-| **PR-3** | TS-3.1 a 3.5 | critérios 11 a 14 e 37 (transferência) | um lançamento por transferência; nada gravado quando o período recusa; Σ das contas não muda com a transferência | fecha o servidor de T1 a T3 |
+| **PR-3** | TS-3.1 a 3.6 | critérios 11 a 14, 37 e 38 (transferência) e 39 | um lançamento por transferência; nada gravado quando o período recusa; Σ das contas não muda com a transferência | fecha o servidor de T1 a T3 |
 | **PR-4** | TS-4.1 a 4.4 | `npx vitest run my-app/features/accounting`; build; checklist de tela | paridade pt/en; `AccountsPayablePanel` sem regressão nos testes que existem | fecha a 1ª entrega visível |
 | **PR-5** | TS-5.1 a 5.6 | critérios 15 a 20 | venda em dinheiro não lê sessão; uma sessão aberta por caixa; uma diferença por abertura e por fechamento | fecha antes do adiantamento |
 | **PR-6** | TS-6.1 a 6.6 | critérios 21 a 24, 30 a 32 e 35; resultado da varredura do TS-6.6 colado | Σ adiantamentos vivos = saldo da conta; `appliedCents + refundedCents ≤ amountCents`; Σ a pagar aberto = saldo `2.1.2.01`; nenhum adiantamento `SERVICE` existe para fornecedor com retenção calculada maior que zero | sessão própria |
@@ -701,7 +710,7 @@ obrigatório (dinheiro e acesso). PR-4 e PR-8 mexem em tela de dinheiro: revisor
 | PR-0 | `dev/ts-0-contrato` | `main` | PR-0 da venda parcelada (`schema.prisma`, `BankSettlement.model.ts`, snapshot de DTO); quem mexer em `schema.prisma` | PRE-ADR-DINHEIRO e este BRIEF na `main` | cerca de 10 arquivos, 500 linhas | revisor (migração em dinheiro) | rodar a migração; nada visível | `git revert`; tabelas e colunas ficam vazias |
 | PR-1 | `dev/ts-1-contas` | `main` | `factory.ts`, `docs.paths.ts`, `tenantMemberGate.ts`, `auditCanonical.ts` | PR-0 | 15 arquivos, cerca de 780 linhas | revisor | rodar `backfillBankAccountsCli` com `--dry-run`, conferir e rodar de verdade; ainda sem tela | `git revert`; contas criadas ficam sem uso e sem efeito em saldo |
 | PR-2 | `dev/ts-2-conta-no-pagamento` | `main` | PR-1 da venda parcelada (`ReceivableService.ts`); lote que tocar `PayableService.ts` | PR-1 | cerca de 13 arquivos, 650 linhas | revisor | pagar e receber aceitam conta pela API; extrato de outro banco baixa título | `git revert`; lançamentos feitos em outra folha ficam certos no razão, e a leitura volta a mostrar o meio |
-| PR-3 | `dev/ts-3-transferencia` | `main` | `accountingSyncReconcile.job.ts` | PR-1 | cerca de 12 arquivos, 600 linhas | revisor | transferência pela API | `git revert`; lançamentos feitos ficam |
+| PR-3 | `dev/ts-3-transferencia` | `main` | `accountingSyncReconcile.job.ts`, `PostingService.ts` | PR-1 | cerca de 13 arquivos, 620 linhas | revisor | transferência pela API | `git revert`; lançamentos feitos ficam |
 | PR-4 | `dev/ts-4-tela-contas` | `main` | `AccountingView.tsx`, `AccountsPayablePanel.tsx`, `accounting.json` | PR-2 e PR-3 | cerca de 14 arquivos, 780 linhas | revisor | o dono vê o saldo por conta, cria conta, transfere e escolhe a conta ao pagar | `git revert` |
 | PR-5 | `dev/ts-5-caixa` | `main` | `accountingSyncReconcile.job.ts`, `AccountingScopeSettingsDto.ts` | PR-3 | cerca de 13 arquivos, 750 linhas | revisor | caixa pela API | `git revert`; sessões e diferenças lançadas ficam |
 | PR-6 | `dev/ts-6-adiantamento` | `main` | `PayableService.ts` | PR-2 e PR-5 (campos de configuração) | cerca de 14 arquivos, 780 linhas | revisor | adiantamento pela API | `git revert`; adiantamentos pagos seguem no razão; os abertos se baixam por lançamento manual |
@@ -731,8 +740,7 @@ adiantamento foi respondida pela lei (§2.5); a da compensação está na §9, c
 ## 10. Insumos ausentes
 
 - Como o saque do provedor ao banco é lançado hoje (TS-3.5).
-- Se algum relatório soma baixa como dinheiro sem filtrar `kind` (TS-6.6).
-- O formato final de `UT-3` (como a policy lê a capacidade): por isso o PR-9 espera.
+- Se algum relatório soma baixa como dinheiro sem filtrar `kind` (TS-6.6). O formato final de `UT-3`: o PR-9 espera.
 
 ## 11. Escolhas tomadas (rotina; leitura da sessão, não fala do dono)
 
@@ -741,22 +749,18 @@ adiantamento foi respondida pela lei (§2.5); a da compensação está na §9, c
 3. Estado `CLOSING` na sessão e `PENDING`/`CANCELLING` na compensação: intenção gravada antes do efeito.
 4. `1.1.2.05` e `4.9` fora do plano padrão, resolvidas por configuração da unidade. Sem regra nova de DRE (M7).
 5. Resolvedor único da folha da baixa, e correção da baixa em lote (M4) no mesmo PR.
-6. Conta `PROVIDER` fora da transferência até a checagem do TS-3.5.
-7. Sangria pode ir a qualquer conta `BANK` ou `CASH` da unidade (cofre).
-8. Devolução de adiantamento só do saldo inteiro; aplicação nunca automática.
-9. Rotas só do dono até o `UT-3`; as duas capacidades entram no catálogo só no PR-9.
-10. As duas contas reusam a rota e o DTO de `AccountingScopeSettings`; o limite vai na edição da conta do caixa.
-11. O aviso do fechamento conta pendências de venda da unidade, sem separar o meio.
-12. Compensação limitada a 50 títulos por lado, um lançamento só.
-13. Adiantamento por serviço com retenção: recusa decidida pelo cálculo que já existe (`planejar`), não pelas marcas do perfil; vale para qualquer tributo com valor, INSS e ISS por cautela. `purpose` é obrigatório, sem padrão.
-14. Folha antiga fora de `1.1.1`: lista "conferir" calculada na leitura (`unlinkedSources`), sem tabela nem conta.
-15. `failureCode` nas três tabelas com intenção, e `PayablePayment.originKey` contra o clique duplo na aplicação.
+6. Conta `PROVIDER` fora da transferência até a checagem do TS-3.5. Sangria pode ir a qualquer conta `BANK` ou `CASH`.
+7. Devolução de adiantamento só do saldo inteiro; aplicação nunca automática.
+8. Rotas só do dono até o `UT-3`; as duas capacidades entram no catálogo só no PR-9.
+9. As duas contas reusam a rota e o DTO de `AccountingScopeSettings`; o limite vai na edição da conta do caixa.
+10. O aviso do fechamento conta pendências de venda da unidade, sem separar o meio. Compensação: até 50 títulos por lado.
+11. Adiantamento por serviço com retenção: recusa decidida pelo cálculo que já existe (`planejar`), não pelas marcas do perfil; vale para qualquer tributo com valor, INSS e ISS por cautela. `purpose` é obrigatório, sem padrão.
+12. Folha antiga fora de `1.1.1`: lista "conferir" calculada na leitura (`unlinkedSources`), sem tabela nem conta.
+13. `failureCode` nas três tabelas com intenção, e `PayablePayment.originKey` contra o clique duplo na aplicação.
 
 ## 12. Achados fora de escopo
 
-- `L-20261222-165252-1bfd` (feature, fiscal): reter IRRF e CSRF no próprio adiantamento a fornecedor por serviço. Cerca de 3 PRs (§2.5, "Opção estrutural").
-
-Os do PRE-ADR já estão na caixa (`L-20261222-151253-3f70`, `L-20261222-151254-b8ca`).
+- `L-20261222-165252-1bfd` (feature, fiscal): reter IRRF e CSRF no próprio adiantamento a fornecedor por serviço. Cerca de 3 PRs (§2.5, "Opção estrutural"). Os do PRE-ADR já estão na caixa (`3f70`, `b8ca`).
 
 ## 13. Dependências de merge
 
@@ -774,7 +778,7 @@ Os do PRE-ADR já estão na caixa (`L-20261222-151253-3f70`, `L-20261222-151254-
 - **PR-0:** `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `ACC/models/Treasury.model.ts`, `ACC/models/BankSettlement.model.ts`, `ACC/dtos/Treasury*.ts`, snapshot de DTO, testes.
 - **PR-1:** `ACC/repositories/BankAccount*.ts`, `ACC/services/BankAccountService.ts`, `ACC/policies/AccountingPolicy.ts`, `server/src/controllers/treasuryController.ts`, `server/src/routes/treasury.ts`, `server/src/routes/docs/treasury.paths.ts`, `server/src/jobs/backfillBankAccountsCli.ts`, testes.
 - **PR-2:** `ACC/services/SettlementAccountResolver.ts`, `ACC/services/PayableService.ts`, `ACC/services/ReceivableService.ts`, `ACC/services/BankSettlementService.ts`, `ACC/services/ReconciliationService.ts`, `ACC/models/Payable.model.ts`, `ACC/models/Receivable.model.ts`, DTOs de pagamento, recibo e importação, repositórios de título, testes.
-- **PR-3:** `ACC/repositories/TreasuryTransfer*.ts`, `ACC/services/TreasuryTransferService.ts`, controller, rota, `server/src/jobs/accountingSyncReconcile.job.ts`, testes.
+- **PR-3:** `ACC/repositories/TreasuryTransfer*.ts`, `ACC/services/TreasuryTransferService.ts`, controller, rota, `server/src/jobs/accountingSyncReconcile.job.ts`, `ACC/services/PostingService.ts` (só a guarda do TS-3.6), testes.
 - **PR-4:** `my-app/lib/services/treasury.service.ts`, `my-app/features/accounting/components/Treasury*.tsx`, `my-app/features/accounting/AccountingView.tsx`, `AccountsPayablePanel.tsx`, `AccountsReceivablePanel.tsx`, `ReconciliationPanel.tsx`, `my-app/public/locales/{pt,en}/accounting.json`, testes.
 - **PR-5:** `ACC/repositories/CashSession*.ts`, `ACC/services/CashSessionService.ts`, `ACC/services/TreasuryAccountsResolver.ts`, `ACC/dtos/AccountingScopeSettingsDto.ts`, `ACC/services/AccountingScopeSettingsService.ts`, `TreasuryTransferService.ts`, controller, rota, job, testes.
 - **PR-6:** `ACC/repositories/SupplierAdvance*.ts`, `ACC/services/SupplierAdvanceService.ts`, `PayableService.ts`, `SettlementAccountResolver.ts`, controller, rota, job, testes.
