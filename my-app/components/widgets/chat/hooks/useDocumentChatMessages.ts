@@ -16,7 +16,7 @@ interface ChatReply {
 const SCROLL_BEHAVIOR = 'smooth' as const;
 
 /**
- * Props para o hook useChatMessages.
+ * Props para o hook useDocumentChatMessages.
  */
 interface UseChatMessagesProps {
   chatInstanceId: string | null;
@@ -28,7 +28,7 @@ interface UseChatMessagesProps {
 }
 
 /**
- * Valores retornados pelo hook useChatMessages.
+ * Valores retornados pelo hook useDocumentChatMessages.
  */
 interface UseChatMessagesReturn {
   /** Função para processar e enviar uma nova mensagem. Recebe o valor do input. */
@@ -52,7 +52,7 @@ interface UseChatMessagesReturn {
  * - Gerenciar o estado de carregamento (`isSendingMessage`) e erro (`sendMessageError`) do envio.
  * - Lidar com o scroll automático para a última mensagem.
  */
-export function useChatMessages({
+export function useDocumentChatMessages({
   chatInstanceId,
   isInstanceLoading,
   messages,

@@ -10,15 +10,15 @@ interface ChatMessageInputProps {
   clearInput: () => void;
   inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
 
-  // De useChatMessages (para estado do botão e placeholder)
+  // De useDocumentChatMessages (para estado do botão e placeholder)
   isSendingMessage: boolean;
   
-  // De useChatInstance (para estado do botão e placeholder)
+  // De useDocumentChatInstance (para estado do botão e placeholder)
   isInstanceLoading: boolean;
   isDuplicateInstance: boolean;
   errorInstance: string | null; // Para desabilitar input se houver erro de instância
 
-  // De useChatMessages (para submissão pelo botão)
+  // De useDocumentChatMessages (para submissão pelo botão)
   onSendMessage: (message: string) => Promise<void>;
   
   // Erro geral do ChatWidget, para desabilitar o input
