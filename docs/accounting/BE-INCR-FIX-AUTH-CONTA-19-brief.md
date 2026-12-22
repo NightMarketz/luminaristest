@@ -10,7 +10,7 @@ O QUE MUDA:     a "chave" de quem está logado passa a ficar guardada num lugar 
                 conseguem ler; só o servidor a recebe.
 POR QUÊ:        1) hoje um script malicioso na página copia a chave e entra como o usuário, de outro computador;
                 2) você decidiu isso em 22/10 (item 19) e pediu o BRIEF por causa da proteção contra pedido forjado;
-                3) o segundo fator no login (BRIEF irmão) precisa desta base para não ser refeito;
+                3) o segundo fator no login (BRIEF próprio, em outro PR) precisa desta base para não ser refeito;
                 4) fecha uma brecha estreita de hoje: o servidor aceita a chave vinda por cookie sem conferir de onde
                    veio o pedido. O cookie atual já barra pedido de outro site; sobra o pedido vindo de outro
                    endereço do nosso próprio domínio (deduzido da leitura do código, não testado).
@@ -46,7 +46,7 @@ ler o token)". A decisão de 22/10 deixou a forma da proteção CSRF para este B
   `server/src/routes/auth.ts`; `server/src/app.ts:41-43`; os 21 arquivos de `my-app` que citam o token;
   `deploy/base/docker-compose.base.yml`; `.github/workflows/release.yml:84-95`.
 - **Nós vizinhos:** [[USUARIOS-DO-TENANT]] (o middleware lê o vínculo do funcionário na mesma leitura da sessão,
-  `auth.ts:130-145`); o BRIEF irmão `docs/accounting/BE-INCR-SEGUNDO-FATOR-LOGIN-brief.md` (consome este).
+  `auth.ts:130-145`); o BRIEF do segundo fator, em PR próprio (consome este).
 
 ### O que existe hoje
 
@@ -153,7 +153,8 @@ Consumidores que não são navegador (grau: verificado por `grep`):
    nome do caminho antigo depois do fecho; quem grava usa o tipo `SessionTransport`. Linha antiga, sem o campo,
    continua válida. **Onde mora:** nos arquivos diários do `LOG_ACCESS_DIR`. **Quem lê:**
    `server/scripts/legacy-transport-report.mjs` (novo, no molde do `read-error-log.mjs`), que imprime por dia a
-   contagem de cada transporte e a data da última linha `bearer` ou `legacy-cookie`. Roda o DevOps, na máquina de cada
+   contagem de cada transporte e a data da última linha `bearer` ou `legacy-cookie`. A imagem copia os scripts um a um
+   (`server/Dockerfile:50-51`): este PR acrescenta a linha do leitor, senão ele não existe no contêiner. Roda o DevOps, na máquina de cada
    instância; a saída vai colada no PR-5.
 6. **401 limpa o cookie:** token do cookie inválido, vencido ou de versão antiga responde 401 com `clearSessionCookie`.
    O logout limpa o novo e continua limpando o antigo (`authUtilityController.ts:23-24`).
@@ -354,7 +355,7 @@ PR-4 é opcional.
 
 ## Fora de escopo
 
-- Segundo fator no login (BRIEF irmão).
+- Segundo fator no login (BRIEF próprio, em outro PR).
 - Renovação automática da sessão antes de vencer.
 - "Esqueci a senha" e qualquer envio de e-mail.
 - Chave de API para integrações.
@@ -377,7 +378,7 @@ PR-4 é opcional.
   `server/src/middleware/auth.ts`, `server/src/controllers/authController.ts`,
   `server/src/controllers/authUtilityController.ts`, `server/src/controllers/userController.ts`,
   `server/src/lib/accessLog.ts`, `server/src/middleware/accessLog.ts`, `server/src/lib/requestContext.ts`,
-  `server/scripts/legacy-transport-report.mjs`, `server/test/helpers/auth.ts`, `server/src/middleware/__tests__/**`,
+  `server/scripts/legacy-transport-report.mjs`, `server/Dockerfile`, `server/test/helpers/auth.ts`, `server/src/middleware/__tests__/**`,
   `server/src/features/users/__tests__/**`.
 - **PR-2:** `my-app/lib/api/session-fetch.ts`, `my-app/lib/services/{crm,dataExchange,document,nfe,accounting}.service.ts`,
   `my-app/lib/services/multipart.ts`, `my-app/features/dashboard/category-views/kanban/hooks/useRelationLookups.ts`,
