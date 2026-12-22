@@ -2,7 +2,7 @@
 
 > **Verdade:** os forks F-E1D-1 a 13 estão respondidos (28/11 e 22/12/2026; o F-E1D-13 pelo Odoo). O BRIEF cobre
 > **só pacote**, está cortado em 7 PRs e **ainda não tem `executa`**: nenhum código pode começar.
-> **Risco:** um ponto é **leitura da sessão, a confirmar pelo dono** na frase de `executa` (§3, ⚠). Nenhuma
+> **Risco:** um ponto foi decidido pela sessão, por delegação do dono (§3, ⚠); ele pode trocar no `executa`. Nenhuma
 > simulação foi executada: são contas no papel sobre o código lido. Duas perguntas ao contador seguem abertas (§9).
 
 Este arquivo substitui o questionário de 22/10 (no histórico: `git log -p`). A seção **B8** foi mantida porque o
