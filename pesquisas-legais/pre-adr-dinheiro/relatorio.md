@@ -1,7 +1,7 @@
 # Relatório de pesquisa legal — pre-adr-dinheiro
 
 **Pergunta:** Tesouraria, adquirente e alcada: (1) a cota-parte do profissional-parceiro e obrigacao de repasse do salao e fica fora da receita bruta? (2) adiantamento a fornecedor e ativo? (3) requisitos da compensacao entre dividas reciprocas
-**Aberto em:** 2026-12-22T12:00:28-03:00 · **Atualizado em:** 2026-12-22T12:03:57-03:00
+**Aberto em:** 2026-12-22T12:00:28-03:00 · **Atualizado em:** 2026-12-22T14:40:21-03:00
 **Método:** acervo ctresb/leis como fonte primária (texto convertido de fonte oficial); fonte oficial
 conferida quando há evidência de texto mais novo. Documentos salvos com hash para referência.
 
@@ -22,6 +22,11 @@ conferida quando há evidência de texto mais novo. Documentos salvos com hash p
 4. **Compensação.** Extingue as duas dívidas até onde se compensarem [D03] art. 368. Só entre dívidas líquidas, vencidas
    e fungíveis [D03] art. 369. Não vale em prejuízo de terceiro, como crédito já penhorado [D03] art. 380. A diferença de
    causa não impede [D03] art. 373, caput.
+5. **Retenção no adiantamento por serviço (acrescentado em 22/12, rodada 1 da revisão).** Em 2027 a regra está na
+   IN RFB 2.356/2026: as retenções do imposto sobre a renda e da CSLL "serão efetuadas sobre qualquer forma de
+   pagamento, inclusive os pagamentos antecipados" [D06] art. 10. Ela entra em vigor em 01/01/2027 [D06] art. 147 e
+   revoga a IN SRF 459/2004 [D06] art. 146 IV "g". Até 31/12/2026 vale a IN SRF 459/2004, art. 1º § 7º II, com o mesmo
+   teor [D05]. A conclusão do desenho não muda: a retenção nasce no adiantamento.
 
 ## 2. Fundamentação
 | Ponto | Norma (art.) | Fonte | Trecho literal |
@@ -37,6 +42,10 @@ conferida quando há evidência de texto mais novo. Documentos salvos com hash p
 | Compensação extingue | CC, art. 368 | [D03] | "as duas obrigações extinguem-se, até onde se compensarem" |
 | Requisitos | CC, art. 369 | [D03] | "A compensação efetua-se entre dívidas líquidas, vencidas e de coisas fungíveis." |
 | Terceiro | CC, art. 380 | [D03] | "Não se admite a compensação em prejuízo de direito de terceiro." |
+| Retenção no pagamento antecipado, de 2027 em diante | IN RFB 2.356/2026, art. 10 | [D06] | "As retenções na fonte de que trata este Título serão efetuadas sobre qualquer forma de pagamento, inclusive os pagamentos antecipados em decorrência da prestação de serviços para entrega futura." |
+| Revogação da IN SRF 459/2004 | IN RFB 2.356/2026, art. 146 IV "g" | [D06] | "Ficam revogados: [...] g) Instrução Normativa SRF nº 459, de 18 de outubro de 2004" |
+| Vigência | IN RFB 2.356/2026, art. 147 | [D06] | "Esta Instrução Normativa entra em vigor em 1º de janeiro de 2027." |
+| Retenção no pagamento antecipado, até 31/12/2026 | IN SRF 459/2004, art. 1º § 7º II | [D05] | "sobre qualquer forma de pagamento, inclusive os pagamentos antecipados por conta de prestação de serviços para entrega futura." |
 
 ## 3. Vigência conferida
 - Alertas do acervo e como foram resolvidos (fonte oficial conferida? [Dnn]): [D01], [D02] e [D03] sem alerta (texto
@@ -45,6 +54,11 @@ conferida quando há evidência de texto mais novo. Documentos salvos com hash p
 - Redação atual / alterações posteriores: os arts. 1º-A a 1º-D da Lei 12.592 foram acrescidos pela Lei 13.352/2016, como
   o próprio texto anota. Nenhuma alteração posterior aparece no texto do acervo.
 - Regulamentação pendente ou norma mais específica: nenhuma lida.
+- [D05] e [D06] não estão no acervo. Foram lidos na fonte oficial, a API do Sistema Normas da Receita, visão
+  multivigente, em 22/12/2026 (atos `rfb:15365` e `rfb:155214`; DOU de 16/12/2026, seção 1-C, página 26). A própria
+  IN SRF 459/2004 traz na fonte a anotação "Revogado(a) pelo(a) Instrução Normativa RFB nº 2356, de 15 de dezembro de
+  2026", com modificação prevista para 01/01/2027. Da IN nova li o art. 10, o art. 146 e o art. 147; não li os outros
+  artigos nem os 12 anexos.
 
 ## 4. Ambiguidades (só o que precisa de decisão humana)
 Nenhuma muda o desenho. Uma fica para o contador, sem bloquear:
@@ -80,6 +94,14 @@ Nenhuma muda o desenho. Uma fica para o contador, sem bloquear:
   Fonte oficial declarada: <https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2006-12-14;123> · versao_texto: compilada (texto vigente) · cópia de 2026-10-13  
   Lido em 2026-12-22T12:00:44-03:00 · arquivo local `docs/D04_lcp-123-2006-12-14.md` · SHA-256 `62ae5f126e5d6a0bf1e149614362aeca97730684067c128251c92cc1f732bdd9`  
   ⚠ CORREÇÃO CONHECIDA: DESATUALIZADO quanto à LC 238/2026 (21/10/2026): o cabeçalho diz 'compilada (texto vigente)', mas o texto não traz as mudanças. MEI, receita bruta anual (art. 18-A, § 1º): o arquivo diz R$ 81 mil, que vale só até 31/12/2026; em 2027 o limite é R$ 110 mil (LC 238, art. 2º; início de atividade: R$ 9.166,67 por mês) e a partir de 01/01/2028, R$ 140 mil (§ 2º: R$ 11.666,67 por mês). Também alterados, com efeito desde 01/01/2027: art. 18-A, § 3º, V; art. 18-C (caput, § 2º e § 3º, I); art. 48, I e IV; art. 49, III. Texto oficial da LC 238 no complemento local: federal/leis-complementares/2026/lcp-238-2026-10-21.md (https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm). Outras alterações posteriores à cópia não foram conferidas.
+- **[D05]** Instrução Normativa SRF nº 459, de 18 de outubro de 2004 — Receita Federal - Sistema Normas (API)  
+  Link oficial: <https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/15365/visao/multivigente>  
+  Baixado em 2026-12-22T14:37:43-03:00 · arquivo local `docs/D05_rfb-15365-multivigente.json` · SHA-256 `507d6e1460d5b06b5b60e19cb4f6bbfae0aac79259b30f502b7dec63b27bd7a3`  
+  ⚠ 2 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar
+- **[D06]** Instrução Normativa RFB nº 2356, de 15 de dezembro de 2026 — Receita Federal - Sistema Normas (API)  
+  Link oficial: <https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/155214/visao/multivigente>  
+  Baixado em 2026-12-22T14:37:59-03:00 · arquivo local `docs/D06_rfb-155214-multivigente.json` · SHA-256 `7c8213196b284bc4a0591122ec2c370eae1c7dd6292455e405cdcb808b2d1ae3`  
+  ⚠ 12 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar
 
 ## Registro de buscas
 _Nenhuma busca registrada._
