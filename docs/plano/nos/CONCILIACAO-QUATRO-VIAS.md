@@ -4,20 +4,20 @@ tipo: "regua-f"
 dominio: "contabil"
 titulo: "Conciliação em quatro vias: por mês, a receber × razão × notas emitidas × base do imposto, com ponte de diferenças esperadas, pendência com texto e retrato gravado que alimenta o fechamento"
 estado: "planned"
-estado_detalhe: "22/12: nó aberto com o PRE-ADR Accepted e F-PC-5 e F-PC-6 decididos. Sem BRIEF, sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (`BE-INCR-CONCILIACAO-QUATRO-VIAS-brief.md`): 5 PRs, 25 itens, 1 fork novo PENDENTE (F-QV-1, com a coordenadora). Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-PROVA-CONTINGENCIA-FORKS]]", "[[FECHAMENTO-ASSISTIDO]]", "[[X7]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731); forks decididos no mesmo dia: F-PC-5 (a) e F-PC-6 (a) (D-2026-12-22-PROVA-CONTINGENCIA-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
-perfil_previsto: "precisa-de-planejamento"
-perfil_evidencia: "sem BRIEF. Depois dele, previsão opus-medio: leitura de razão, notas e apuração, duas tabelas novas e um check que pode recusar o fechamento definitivo; revisor obrigatório (dinheiro e lei)"
-write_set: ["docs/accounting/BE-INCR-CONCILIACAO-QUATRO-VIAS-brief.md", "server/src/features/accounting/models/fourWayReconciliation.ts", "server/src/features/accounting/dtos/FourWayReconciliationDto.ts", "server/src/features/accounting/repositories/IFourWayReconciliationRepository.ts", "server/src/features/accounting/repositories/FourWayReconciliationRepository.ts", "server/src/features/accounting/services/FourWayReconciliationService.ts", "server/src/features/accounting/services/TieOutDiagnosticService.ts", "server/src/controllers/fourWayReconciliationController.ts", "server/src/routes/docs/accounting.four-way.paths.ts", "my-app/features/accounting/components/FourWayReconciliationPanel.tsx", "my-app/public/locales/pt/accounting.json", "my-app/public/locales/en/accounting.json"]
-registros: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/lib/factory.ts", "server/src/routes/accounting.ts", "server/public/openapi.json", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/features/accounting/models/closingChecks.ts", "server/src/features/accounting/policies/IAccountingPolicy.ts"]
+perfil_previsto: "opus-medio"
+perfil_evidencia: "BRIEF pronto: leitura de razão, notas e apuração, duas tabelas novas e um check que pode recusar o fechamento definitivo; revisor obrigatório nos PRs 0 a 3 (dinheiro, lei e acesso)"
+write_set: ["docs/accounting/BE-INCR-CONCILIACAO-QUATRO-VIAS-brief.md","server/src/features/accounting/models/fourWayReconciliation.ts","server/src/features/accounting/models/__tests__/fourWayReconciliation*.test.ts","server/src/features/accounting/dtos/FourWayReconciliationDto.ts","server/src/features/accounting/repositories/IFourWayReconciliationRepository.ts","server/src/features/accounting/repositories/FourWayReconciliationRepository.ts","server/src/features/accounting/repositories/IJournalEntryRepository.ts","server/src/features/accounting/repositories/JournalEntryRepository.ts","server/src/features/accounting/repositories/IFiscalDocumentRepository.ts","server/src/features/accounting/repositories/FiscalDocumentRepository.ts","server/src/features/accounting/repositories/*SimplesApuracaoRepository.ts","server/src/features/accounting/repositories/*TaxAssessmentRepository.ts","server/src/features/accounting/ports/FourWayCountryPort.ts","server/src/features/accounting/paises/br/services/BrFourWayCountry.ts","server/src/features/accounting/services/FourWayReconciliationService.ts","server/src/features/accounting/services/__tests__/FourWayReconciliationService*.test.ts","server/src/features/accounting/services/TieOutDiagnosticService.ts","server/src/features/accounting/services/__tests__/TieOutDiagnosticService.test.ts","server/src/controllers/fourWayReconciliationController.ts","server/src/routes/docs/accounting.four-way.paths.ts","server/src/__tests__/fourWayReconciliation.acceptance.test.ts","server/src/__tests__/openapi-paths.test.ts","my-app/lib/services/accounting.service.ts","my-app/features/accounting/components/FourWayReconciliationPanel.tsx","my-app/features/accounting/components/__tests__/FourWayReconciliationPanel.test.tsx","my-app/features/accounting/components/PeriodsPanel.tsx","my-app/features/accounting/components/ClosingChecklistPanel.tsx","my-app/public/locales/pt/accounting.json","my-app/public/locales/en/accounting.json"]
+registros: ["server/prisma/schema.prisma","server/prisma/migrations/**","server/src/lib/factory.ts","server/src/routes/accounting.ts","server/src/routes/docs.paths.ts","server/public/openapi.json","server/src/features/accounting/domain/audit/auditCanonical.ts","server/src/features/accounting/dtos/__tests__/__dto-shapes__.json","server/src/features/accounting/models/accountingResetClassification.ts","server/src/features/accounting/models/closingChecks.ts"]
 ---
 # CONCILIACAO-QUATRO-VIAS — a prova de que os quatro lados do mês batem
 
-**Estado:** `planned` — 22/12: nó aberto com o PRE-ADR Accepted e F-PC-5 e F-PC-6 decididos. Sem BRIEF, sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito (`BE-INCR-CONCILIACAO-QUATRO-VIAS-brief.md`): 5 PRs, 25 itens, 1 fork novo PENDENTE (F-QV-1, com a coordenadora). Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-PROVA-CONTINGENCIA-FORKS]], [[FECHAMENTO-ASSISTIDO]] (o registro de checks), [[X7]] (a apuração, que é a quarta via)  
 **Desbloqueia:** o check `FOUR_WAY_RECONCILED` do [[FECHAMENTO-ASSISTIDO]] deixa de responder "peça não construída"  
@@ -28,7 +28,7 @@ registros: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "serve
 
 - [[D-2026-12-22-PROVA-CONTINGENCIA-FORKS]] — a cédula, com as falas
 - [`PRE-ADR-PROVA-CONTINGENCIA`](../../adr/PRE-ADR-PROVA-CONTINGENCIA.md) — §1.3 (o que existe), §2 (desenho), §6.1 (etapas)
-- BRIEF: ainda não existe
+- [`BE-INCR-CONCILIACAO-QUATRO-VIAS-brief`](../../accounting/BE-INCR-CONCILIACAO-QUATRO-VIAS-brief.md) — o BRIEF: servidor e tela, 5 PRs
 
 ## O que é
 
@@ -58,7 +58,18 @@ não lança nada no razão. Estende o `TieOutDiagnosticService` e reusa o `Recei
 6. Conferir antes de escrever: o campo que diz se o Simples é por caixa; a base da apuração quando há pacote; se, com
    nota na venda, o uso do pacote deixa de emitir nota (PRE-ADR §8).
 
+## O que o BRIEF mudou sobre esta nota
+
+- A via "a receber" soma o lançamento de abertura da venda, não o débito de uma conta: em produção a conta vem do
+  vínculo da unidade. Com isso a venda parcelada não precisa de código de ponte.
+- "Emissão ligada" não existe por unidade no código: a seleção é da instância. O BRIEF roda com a regra de evidência
+  (a unidade já tem documento de produção do tipo) e leva o fork F-QV-1 à coordenadora.
+- A via da base lê o DAS no Simples e o PIS no Presumido e no Real; MEI não se aplica. Três leituras são inferidas e
+  viram teste antes de ligar o check.
+- As rotas ficam em `/api/accounting`, família "só dono": funcionário não alcança; o contador entra por `ownerUserId`.
+- Fecha a lacuna `L-20261222-140514-317d` e parte da `L-20261222-150454-a1d2`. Não fecha a `L-20261222-172807-4ece`.
+
 ## Ordem
 
-BRIEF de servidor e tela juntos. Etapas Q-0 a Q-3 do PRE-ADR §6.1. A etapa Q-2 espera o registro de checks do
-`BE-INCR-FECHAMENTO-ASSISTIDO`.
+PR-0 contrato · PR-1 vias 1 a 3 · PR-2 via 4 e amarre por data · PR-3 rodada, rotas e check · PR-4 tela. O PR-3 espera
+o PR-1 do `BE-INCR-FECHAMENTO-ASSISTIDO`; o PR-4 espera o PR-4 dele.
