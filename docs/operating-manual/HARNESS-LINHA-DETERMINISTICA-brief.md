@@ -125,7 +125,7 @@ Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela qu
 | Configs do `dependency-cruiser` | Só `server/.dependency-cruiser.cjs` e `my-app/.dependency-cruiser.cjs`. Não existe config na raiz | V |
 | Jobs do `ci.yml` | `changes`, `server-static`, `server-tests`, `server-coverage`, `server`, `frontend`, `docker-build`, `skill-governance`, `governance-presence`, `scripts-tests`, `zinc-guard`. Nenhum para `harness/` | V |
 | Agentes em `.claude/agents/` | 4: `classificador`, `implementador`, `planejador`, `revisor-independente` | V |
-| Healthcheck do server | `app.get('/health', …)` em `server/src/app.ts:81` | V |
+| Healthcheck do server | `app.get('/health', …)` em `server/src/app.ts:134` | V |
 | Script de deploy na VPS | Não está no repositório: há `docker-compose.yml`, os 2 `Dockerfile` e `scripts/migrate-deploy.mjs`, e nenhum script de deploy com tag e healthcheck | V (por `git ls-files`) |
 | Mutação | `server/scripts/mutation-common.mjs`, `mutation-diff.mjs` e `mutation-slices.mjs` existem | V |
 | CLI da caixa de lacunas (v10) | `set <id> --estado …`, `tomar <id> --ferramenta --rotina --sessao`, `soltar <id>`, `sincronizar`. Estados: `aberta`, `em-sessao`, `em-pr`, `resolvida`, `com-dono`, `descartada` | V |
@@ -200,7 +200,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 8. `harness/limits.json`, validado por `limites.ts`, com os valores de hoje: posse 12 h, 3 despachos, 8 sessões por
    dia, 2 rodadas, 2 vagas pesadas, 3 builders, e a fórmula do I2 (§4.6).
 9. Os scripts passam a ler o `limits.json`:
-   - `scripts/lacunas.mjs`: `TETO_DESPACHOS`, `PRAZO_POSSE_H`, `TETO_SESSOES_DIA` (linhas 120–122);
+   - `scripts/lacunas.mjs`: `TETO_DESPACHOS`, `PRAZO_POSSE_H`, `TETO_SESSOES_DIA` (linhas 200–202);
    - `scripts/heavy-slot.cjs`: padrão de vagas. A variável `LUMINARIS_HEAVY_SLOTS` continua vencendo.
    - Leitura com `node:fs` e `JSON.parse`, sem Zod nesses scripts. Arquivo ausente ou inválido = **falha fechada**
      (sai 1 com mensagem). Nunca volta ao valor embutido em silêncio.
@@ -432,7 +432,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - Se a Fase M (PR #1518) entrar antes, usa as medições e o número de despacho dela, sem criar um segundo.
    - Prova: teste em que a 2ª tentativa recebe o gate que falhou na 1ª, e a 1ª não leva o campo.
 9. Pacote de leitura, o que o `montar.ts` (item 5) entrega. Hoje o `contexto` leva só o caminho do BRIEF
-   (`harness/engine/envelope.ts:155`).
+   (`harness/engine/envelope.ts:73`).
    - Vai no `contexto` do envelope: o BRIEF, os arquivos citados nele que existem e, na 2ª tentativa, os arquivos
      tocados na anterior.
    - **Escolha de rotina:** até 30 entradas, nessa ordem; arquivo com mais de 400 linhas entra por faixas.
@@ -525,7 +525,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - O cron fica na VPS.
 8. Telemetria mínima (H6):
    - `server/src/lib/logger.ts` grava `release` (tag ou SHA) em toda linha;
-   - `/health` (`server/src/app.ts:81`) devolve a versão.
+   - `/health` (`server/src/app.ts:134`) devolve a versão.
 9. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 
 ### Fase I — rotinas, orçamento e concorrência (I1–I3, B2, B5)
