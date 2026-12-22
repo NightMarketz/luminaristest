@@ -345,7 +345,7 @@ As opções como foram apresentadas:
 - Fontes do relatório contábil são catálogo fechado em código. Cálculo de linha aceita só `+`, `−`, `÷`.
 - Rotas novas ficam em famílias "só dono" que já existem (`accounting`, `dimensions`). Família nova (`reports`, se
   F-GE-3 (a)) entra na tabela do gate como "só dono". **Nada abre para funcionário.**
-- **Leitura da sessão, a confirmar no BRIEF:** o check "rateios lançados" do fechamento assistido reprova quando há
+- **Leitura adotada pela sessão, por delegação do dono (22/12/2026: "Decide os outros por mim"):** o check "rateios lançados" do fechamento assistido reprova quando há
   rascunho de rateio parado no período ou regra `monthly` sem execução. O `PRE-ADR-FECHAMENTO-ASSISTIDO` não fala de
   rateio (busca por "rateio": 0); a proposta de outubro cita o check na linha do nó.
 
