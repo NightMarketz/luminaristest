@@ -94,6 +94,10 @@ igual à da venda a prazo): não há o que estornar.
   gravado. A mesma chave com conteúdo diferente → 409 `IDEMPOTENCY_KEY_REUSED`.
 - **Queda entre o 2 e o 3, ou no 3:** o passe novo `reconcileSalePayments` relança toda linha `PENDING`. O lançamento
   é único pela chave do R7.
+- **A retomada procura antes de lançar.** O `postEntry` confere o período (`PostingService.ts:386`) antes de procurar o
+  lançamento já feito (`:398`). Por isso o passe procura pela chave (`findEntryBySource`) antes de
+  lançar e de novo se o período recusar: achou, marca `POSTED`, mesmo com o mês fechado (molde
+  `PayableService.ts:1553-1570`). "Sem lançamento" é sempre "procurei pela chave e não há", nunca "linha sem `entryId`".
 - **Mês fechado:** o passo 1 recusa com 400 antes de gravar. Se o mês fechar entre o 1 e o 3, a linha fica `PENDING`,
   entra na bandeja do reprocessamento com alerta (`reportPendingSafely`, `accountingSyncReconcile.job.ts:226`) e a
   tela mostra "aguardando lançamento". Ninguém muda a data sozinho: o contador reabre o mês ou o operador cancela a
@@ -162,7 +166,7 @@ outro chamador.
 |---|---|---|
 | 1. Leituras | linha `PENDING` ou `POSTED`; `SaleSettlement` `OPEN`; período de hoje aberto | sim |
 | 2. Uma transação | linha → `CANCELLING` (condicional); `paidCents −= valor`; crédito usado volta (`APPLY_REVERSAL`); excedente sai do crédito **só se o saldo ainda cobre** | sim: excedente já gasto → 400 `OVERPAY_CREDIT_ALREADY_USED`, nada muda |
-| 3. Depois do commit | estorna o lançamento com data de hoje (`reverseEntry`, idempotente); linha sem lançamento pula | não |
+| 3. Depois do commit | estorna o lançamento com data de hoje (`reverseEntry`, idempotente); procura pela chave: linha sem lançamento pula, linha `PENDING` com lançamento estorna | não |
 | 4. Fecho | `CANCELLING → CANCELLED`; espelho | não |
 
 A intenção (`CANCELLING`) fica gravada antes do estorno; o `reconcileSalePayments` retoma. Molde: `driveCancelling`
@@ -389,6 +393,8 @@ Cada item vira um commit com o id no título.
   22/12: "Só serviço") continua valendo depois da delegação.
 - **PM-1.7** Passe `reconcileSalePayments`: relança `PENDING`, conclui `CANCELLING`, corrige o espelho e a trava
   `CLOSING` (§2.8), e registra na bandeja.
+- **PM-1.9** Estorno por fora: a guarda `SUBLEDGER_OWNED_ENTRY` do `reverseEntry` (`PostingService.ts:638`, hoje `ar.` e
+  `ap.`) passa a cobrir `sale.payment`; o serviço estorna com `automaticWriter`.
 - **PM-1.8** Rotas `POST` e `GET /api/sales/:saleId/payments`, `openapi`, guard de contagem de caminhos e allowlist
   do `auditCanonical.ts` para `sale.payment.registered`.
 
@@ -525,6 +531,10 @@ Cada item vira um commit com o id no título.
 19. **Dado** a API fora do ar, **quando** a tela de pagamento abre, **então** mostra o erro com "tentar de novo";
     sem pagamentos mostra o vazio; carregando mostra o esqueleto; sem permissão mostra o aviso —
     *Verificação:* `*.test.tsx`
+20. **Dado** um pagamento de R$ 80,00 já lançado cuja execução caiu antes do `POSTED` (falha injetada) e o mês fechado em
+    seguida, **quando** o passe roda, **então** a linha fica `POSTED`, há um lançamento só e nenhum alerta; **e quando** o
+    operador cancela a linha antes de o passe rodar, **então** o lançamento é estornado, com data de hoje — *Verificação:*
+    `*.integration.test.ts`
 
 - [ ] **Não funcional:** `GET /api/sales/:saleId/payments` e `GET /api/customer-credits/:customerRef` respondem com p95 ≤ 500 ms no servidor, com 50 mil lançamentos no tenant (alvo "Desempenho, lista" do destino §14) — *Verificação:* `*.integration.test.ts`
 - [ ] **Não funcional:** diferença de 0 centavo entre Σ `CustomerCredit.balanceCents` e o saldo de `2.1.1.02`, e entre `totalCents − paidCents` e o saldo da venda em `1.1.2.01`, em todos os passos dos critérios 1 a 12 (alvo "Exatidão monetária" do destino §14) — *Verificação:* `*.integration.test.ts`
@@ -546,7 +556,7 @@ Cada item vira um commit com o id no título.
 | PR | Itens | Prova | Invariantes | Handoff |
 |---|---|---|---|---|
 | **PR-0** | PM-0.1 a 0.5 | `npx jest src/lib/__tests__/salePaymentLines.test.ts --selectProjects unit`; `npx tsc --noEmit`; migração aplicada num banco com venda antiga | nenhuma tabela antiga muda; snapshot sem reordenar; `2.1.1.02` não colide em fixture, kits e PRs abertos | fecha com a migração e o teste puro verdes |
-| **PR-1** | PM-1.1 a 1.8 | integração dos critérios 1, 2, 3, 7, 8, 9, 13 e 14, com `--runInBand`; `npm run check:arch` | um lançamento por linha; `1.1.2.01` da venda = total − `paidCents`; nenhum `sale.settled` em venda `PAYMENTS`; nada de `accounting` importado por `features/dynamicTables/**`; nenhum efeito antes da transação do passo 2 | fecha antes do crédito |
+| **PR-1** | PM-1.1 a 1.9 | integração dos critérios 1, 2, 3, 7, 8, 9, 13, 14 e 20, com `--runInBand`; `npm run check:arch` | um lançamento por linha; `1.1.2.01` da venda = total − `paidCents`; nenhum `sale.settled` em venda `PAYMENTS`; nada de `accounting` importado por `features/dynamicTables/**`; nenhum efeito antes da transação do passo 2 | fecha antes do crédito |
 | **PR-2** | PM-2.1 a 2.7 | integração dos critérios 4, 5, 6, 11, 15 e 16 | Σ saldos = `2.1.1.02`; saldo nunca negativo; `creditedBack + refunded ≤ paid`; nenhuma rota `FORFEIT` | fecha com o sinal |
 | **PR-3** | PM-3.1 a 3.5 | integração dos critérios 10 e 12 | a trava fecha antes do status; `SaleReturnedMapper` não muda; nenhum estorno antes da transação do cancelamento | fecha com as guardas |
 | **PR-4** | PM-4.1 a 4.6 | integração do amarre com diferença 0 nos casos S1, S4, S10; teste da conferência de IBS/CBS; teste do título com `Customer Credit` | venda antiga e venda a prazo sem diff de lançamento; `Σ títulos em aberto = 1.1.2.03` | sessão curta |
@@ -689,7 +699,7 @@ lançamento da devolução não muda: confirmado (§2.8).
 | PR | Arquivos |
 |---|---|
 | PR-0 | `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/lib/salePaymentLines.ts`, `server/src/features/accounting/fixtures/ChartOfAccountsFixture.ts`, `server/src/features/sectorKits/domain/kits/**`, `server/src/features/dynamicTables/domain/presets/fields/select/SelectPresets.ts`, `server/src/features/sales/dtos/**` |
-| PR-1 | `server/src/features/sales/**`, `server/src/features/accounting/services/bridges/SaleSettlementBridge.ts`, `server/src/features/accounting/public/**`, `server/src/jobs/accountingSyncReconcile.job.ts`, `server/src/controllers/salesController.ts`, `server/src/routes/sales.ts`, `server/src/routes/docs/sales.paths.ts`, `server/src/features/accounting/domain/audit/auditCanonical.ts` |
+| PR-1 | `server/src/features/sales/**`, `server/src/features/accounting/services/PostingService.ts` (só a guarda), `server/src/features/accounting/services/bridges/SaleSettlementBridge.ts`, `server/src/features/accounting/public/**`, `server/src/jobs/accountingSyncReconcile.job.ts`, `server/src/controllers/salesController.ts`, `server/src/routes/sales.ts`, `server/src/routes/docs/sales.paths.ts`, `server/src/features/accounting/domain/audit/auditCanonical.ts` |
 | PR-2 | `server/src/features/customerCredits/**`, `server/src/controllers/customerCreditsController.ts`, `server/src/routes/customerCredits.ts`, `server/src/routes/index.ts`, `server/src/routes/docs/customer-credits.paths.ts`, `server/src/middleware/tenantMemberGate.ts`, `server/src/features/sales/services/SalePaymentService.ts` |
 | PR-3 | `server/src/features/sales/services/**`, `server/src/features/accounting/services/bridges/SaleReversalBridge.ts`, `server/src/features/accounting/services/bridges/SaleReturnGuard.ts`, `server/src/features/accounting/public/**` |
 | PR-4 | `server/src/features/accounting/services/TieOutDiagnosticService.ts`, `server/src/features/accounting/services/IbsCbsAssessmentService.ts`, `server/src/features/accounting/repositories/IbsCbsPacoteRepository.ts`, `server/src/features/accounting/services/SimplesApuracaoService.ts`, `server/src/lib/installmentPlan.ts`, `server/src/features/accounting/services/ReceivableService.ts`, `server/src/features/accounting/models/**` |
