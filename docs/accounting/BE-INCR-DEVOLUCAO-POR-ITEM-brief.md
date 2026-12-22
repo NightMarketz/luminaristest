@@ -136,7 +136,11 @@ Grau: **V** = lido no arquivo nesta sessão; **I** = inferido; **D** = lido só 
   `returnedCents = 0`. Um dos dois perde.
 - **Pedido repetido:** a mesma chave devolve a devolução gravada. A mesma chave com outro conteúdo → 409
   `IDEMPOTENCY_KEY_REUSED`.
-- **Mês fecha entre o passo 1 e o 3:** a devolução fica `PENDING`, entra na bandeja do reprocessamento com alerta, e a
+- **A retomada procura antes de lançar.** O `postEntry` confere o período (`PostingService.ts:386`) antes de procurar o
+  lançamento já feito (`:398`). Por isso o passe procura pela chave (`findEntryBySource`) antes de
+  lançar e de novo se o período recusar: achou, segue para o efeito seguinte, mesmo com o mês fechado (molde
+  `PayableService.ts:1553-1570`). "Sem lançamento" é sempre "procurei pela chave e não há", nunca "devolução sem `entryId`".
+- **Mês fecha entre o passo 1 e o 3, com efeito por lançar:** a devolução fica `PENDING`, entra na bandeja do reprocessamento com alerta, e a
   tela mostra "aguardando lançamento". Ninguém muda a data sozinho.
 
 ### 2.5 Efeitos, na ordem, e o que acontece se cair no meio
@@ -516,6 +520,9 @@ setas no campo de quantidade, Enter confirma, Esc fecha); foco volta ao botão q
     **dado** o dono de outra conta, **então** 404 — *Verificação:* `*.integration.test.ts`
 26. **Dado** duas unidades da mesma conta, **quando** se devolve um item na unidade A, **então** nenhum lançamento,
     estoque ou crédito da unidade B muda — *Verificação:* `*.integration.test.ts`
+27. **Dado** uma devolução com os efeitos E1 a E6 feitos, queda antes do `POSTED` (falha injetada) e o mês fechado em
+    seguida, **quando** o passe roda, **então** ela fica `POSTED`, com um lançamento por efeito e sem alerta —
+    *Verificação:* `*.integration.test.ts`
 
 **Tela (checklist binário)**
 
