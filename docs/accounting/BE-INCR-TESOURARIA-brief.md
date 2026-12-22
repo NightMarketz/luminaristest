@@ -255,7 +255,7 @@ data do adiantamento.
   `advance_withholding_unsupported`. Fecha o caminho "declarou mercadoria e aplicou em nota de serviço".
 
 **Opção estrutural, não incluída: reter no próprio adiantamento.** Exemplo só com a contribuição, pagador no Presumido,
-serviço de R$ 1.000,00. Em 2027 (só CSLL, a 1%, segundo o dossiê §3; grau I): D `1.1.2.05` 1.000,00 / C banco 990,00 /
+serviço de R$ 1.000,00. Em 2027 (só CSLL, a 1%: IN RFB 2.356/2026, art. 6º; grau V): D `1.1.2.05` 1.000,00 / C banco 990,00 /
 C CSLL a recolher 10,00. Em 2026 (CSRF de 4,65%): C banco 953,50 / C tributos a recolher 46,50. Nos dois nasce o título
 de imposto. Tamanho medido no código: `gravar` só grava retenção presa a um título a pagar (M19), então faltam (1) retenção
 e título de imposto com origem no adiantamento, com migração; (2) abater o que já foi retido quando a nota chega, no
