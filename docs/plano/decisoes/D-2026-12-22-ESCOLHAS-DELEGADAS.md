@@ -49,6 +49,7 @@ advogado. Essas seguem com o comportamento seguro que o BRIEF descreve até a re
 | Gorjeta | F-GJ-1 (a): venda devolvida inteira retém a gorjeta e o operador decide, com "devolver" já marcado. F-GJ-2 (a): crédito do cliente não paga gorjeta. F-GJ-3 (a): gorjeta do parceiro não abate cota negativa. F-GJ-4 (a): qualquer profissional do cadastro pode receber |
 | Quatro vias | F-QV-1 → (b): chave por unidade e tipo de nota diz se a conferência espera a nota; sem escolha, vale a evidência (a unidade já emitiu daquele tipo em produção). Reversível. Molde: Odoo 20.0, `account_edi/models/account_journal.py:13-18` |
 | Contingência do emissor | F-CE-2 → (b): o aviso de prazo sai pela caixa da Luminaris, com no máximo 10 das 40 mensagens por dia. (F-CE-1 não é escolha: a lei responde, Aj. SINIEF 07/05, cl. 11ª-A: número novo, e a original cancelada ou inutilizada) |
+| Rateio por dimensões | F-RD-1 → (a): o rateio do mês é só de despesa, como o ADR escreve; receita se rateia na partida. F-RD-2 → (a): só mês terminado |
 | Venda parcelada | Venda a prazo é recusada em ano de perfil `CAIXA` (só 2026, e o go-live é em 2027) |
 
 As escolhas que nascerem nos BRIEFs ainda em escrita entram nesta tabela, no mesmo PR.
