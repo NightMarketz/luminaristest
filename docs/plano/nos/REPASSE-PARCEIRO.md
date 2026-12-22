@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "financeiro"
 titulo: "Repasse ao profissional-parceiro: a cota do parceiro sai da receita do salão já na venda e vira dívida de repasse; devolução devolve a cota; fechamento por período gera o título a pagar"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Sem fork pendente: F-RP-1 respondido em 22/12 (parceiro sem CNPJ: recusa e explica). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava"
+estado_detalhe: "22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 37 critérios e a tela). Sem fork pendente: F-RP-1 respondido em 22/12 (parceiro sem CNPJ: recusa e explica). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava"
 depende_de: ["[[D-2026-12-22-DINHEIRO-FORKS]]", "[[VENDA-PARCELADA]]", "[[X14]]", "[[KIT-SETOR]]", "[[TESOURARIA]]?"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Dinheiro\"); forks ratificados no mesmo dia: F-DN-2 (a) (D-2026-12-22-DINHEIRO-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/
 ---
 # REPASSE-PARCEIRO — a parte do parceiro não é receita do salão
 
-**Estado:** `planned` — 22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 36 critérios e a tela). Sem fork pendente: F-RP-1 respondido em 22/12 (parceiro sem CNPJ: recusa e explica). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava  
+**Estado:** `planned` — 22/12: BRIEF escrito (`BE-INCR-REPASSE-PARCEIRO-brief.md`, 7 PRs, 37 critérios e a tela). Sem fork pendente: F-RP-1 respondido em 22/12 (parceiro sem CNPJ: recusa e explica). Sem `executa`, sem código. P-DN-1 segue com o contador e não trava  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-DINHEIRO-FORKS]], [[VENDA-PARCELADA]] (mexe no mesmo lançamento da venda; entra depois), [[X14]] (contrato de parceria e subrazão fiscal, já na `main`), [[KIT-SETOR]] (recompilar o vínculo das unidades); pontilhada: [[TESOURARIA]] (compensar o repasse com o que o parceiro deve)  
 **Desbloqueia:** linha 10 da régua  
@@ -35,7 +35,7 @@ item próprio no plano, porque muda o lançamento da venda.").
 - [[D-2026-12-22-DINHEIRO-FORKS]] — a cédula, com a fala do dono e a pergunta ao contador
 - [`PRE-ADR-DINHEIRO`](../../adr/PRE-ADR-DINHEIRO.md) — §1 (E18 a E21c), §3.7 (lei, lançamentos e os nove pontos do BRIEF), §12 (P-DN-1, P-DN-2, P-DN-4)
 - [`pesquisas-legais/pre-adr-dinheiro/relatorio.md`](../../../pesquisas-legais/pre-adr-dinheiro/relatorio.md) — Lei 12.592, art. 1º-A
-- BRIEF: [`BE-INCR-REPASSE-PARCEIRO-brief.md`](../../accounting/BE-INCR-REPASSE-PARCEIRO-brief.md) — 7 PRs, 36 critérios, simulação S1 a S6, tela na mesma entrega
+- BRIEF: [`BE-INCR-REPASSE-PARCEIRO-brief.md`](../../accounting/BE-INCR-REPASSE-PARCEIRO-brief.md) — 7 PRs, 37 critérios, simulação S1 a S6, tela na mesma entrega
 - [`pesquisas-legais/repasse-parceiro-cota-e-retencao/relatorio.md`](../../../pesquisas-legais/repasse-parceiro-cota-e-retencao/relatorio.md) — Res. CGSN 140, art. 2º § 5º VI, na redação de 2027; o que o salão retém
 
 ## O que é

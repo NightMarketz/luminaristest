@@ -129,7 +129,11 @@ O evento passa a ser montado por **uma função só**, `montarEventoDaVenda`, ch
   ligado e o divisor recebe zero: o lançamento sai igual ao de hoje (R2).
 - **O contrato é lido uma vez,** no passo 2. Editar o contrato depois não muda venda lançada.
 - **Venda antiga não migra.** Venda sem linha `PartnerShare` segue cheia no razão e estorna cheia.
-- **Mês fechado:** o passo 3 é pulado pelo erro de período, como hoje. As linhas ficam sem `entryId` e fora do fechamento.
+- **Mês fechado, sem lançamento:** o passo 3 é pulado pelo erro de período, como hoje. As linhas ficam sem `entryId` e fora
+  do fechamento.
+- **Mês fechado, com lançamento** (caiu entre o 3 e o 4): o `postEntry` confere o período (`PostingService.ts:386`) antes de procurar o
+  lançamento já feito (`:398`). O passo 4 procura pela chave
+  (`findEntryBySource`) e marca o `entryId`, também quando o 3 recusa pelo período. Vale igual para a devolução (§2.5).
 
 **No intérprete.** O divisor de receita ganha o terceiro argumento (`partnerShareCents`) e devolve a terceira perna, com
 o papel `repasse-parceiro`. A cota sai só do crédito de serviço. É o mesmo mecanismo que já omite a revenda zerada (R2):
@@ -324,7 +328,7 @@ Cada item é um commit, com o id no título.
 
 - **RP-5.1** Fechamento `RECEIVABLE` para parceiro sem contrato em efeito (§2.7).
 - **RP-5.2** Desfazer o fechamento.
-- **RP-5.3** Passe `reconcilePartnerPayouts` no job: marca `entryId` que faltou e confere fechamento `RECEIVABLE` sem
+- **RP-5.3** Passe `reconcilePartnerPayouts` no job: marca `entryId` que faltou, achando o lançamento pela chave (§2.4), e confere fechamento `RECEIVABLE` sem
   título.
 
 **PR-6 — tela**
@@ -524,6 +528,9 @@ Fechamento:
     de outra conta recebe 404 — *Verificação:* `*.acceptance.test.ts`
 36. **Dado** `ate` no futuro, `dueDate` antes de `ate` ou `expectedTotalCents` diferente do calculado, **quando**
     confirma, **então** 400, 400 e 409, sem gravar — *Verificação:* `*.acceptance.test.ts`
+37. **Dado** uma venda com cota de R$ 60,00 já lançada, queda antes de marcar as linhas (falha injetada) e o mês fechado em
+    seguida, **quando** o passe roda, **então** as linhas ganham o `entryId`, há um lançamento só e o saldo do parceiro é
+    R$ 60,00 — *Verificação:* `*.integration.test.ts`
 
 Tela (checklist binário):
 
