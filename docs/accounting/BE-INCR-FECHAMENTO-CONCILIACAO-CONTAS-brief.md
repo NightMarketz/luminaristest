@@ -113,8 +113,9 @@ Cada item numerado é **um commit**, com o id `CC-<n>` no título.
   diferença ali; recusa diferença diferente de zero sem justificativa (F-FA-4); grava a conferência e anula a anterior.
 - **CC-8.** `.revoke`: anula a conferência vigente, com motivo. A folha volta a `OPEN`.
 - **CC-9.** Policy `canEditAccountReconciliation(scope)` (= `canPost`) e `canConferAccountReconciliation(scope, active)`
-  (mesmo corpo de `canReopenPeriod`, F-FA-15 → a). Eventos `account_reconciliation.conferred` e
-  `account_reconciliation.reopened` na allowlist do `auditCanonical.ts`, no commit do item que os emite. Fábrica.
+  (mesmo corpo de `canReopenPeriod`, F-FA-15 → a). Os três eventos deste BRIEF (`account_reconciliation.conferred`,
+  `account_reconciliation.reopened` e `account.requires_reconciliation_changed`, que só o PR-3 emite) entram aqui na
+  allowlist do `auditCanonical.ts`: evento fora da lista lança erro (`:503-506`). Fábrica.
 
 ### PR-2 — Fontes de composição
 
