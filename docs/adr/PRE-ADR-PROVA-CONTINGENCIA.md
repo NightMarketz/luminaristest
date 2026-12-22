@@ -11,7 +11,7 @@
   na régua inteira"* (`D-2026-12-22-LIDER-DE-MERCADO`, na `main`). Cobre PR só de documento para as linhas 26 e 29 da
   régua (`docs/mercado/REGUA-32-2026-12.md:70` e `:78`). Não cobre código.
 - **Divergência registrada (passo 1 da `sessao-planejamento`):** a autorização fala da régua, não destes dois nomes. Os
-  dois nós são as linhas 26 e 29 dela (`PROPOSTA…:303`). Leitura da sessão, a confirmar: está coberto.
+  dois nós são as linhas 26 e 29 dela (`PROPOSTA…:303`). Leitura da sessão, adotada por delegação do dono (22/12): está coberto.
 - **Autor:** `sessao-planejamento` (agente). Os forks foram decididos pelo dono.
 - **Base:** `origin/main` = `338685969`.
 - **Dossiê legal:** [`pesquisas-legais/contingencia-emissor-nfe-nfse/relatorio.md`](../../pesquisas-legais/contingencia-emissor-nfe-nfse/relatorio.md)
