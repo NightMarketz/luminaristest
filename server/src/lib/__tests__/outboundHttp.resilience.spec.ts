@@ -7,13 +7,15 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { outboundFetch } from '../outboundHttp';
+import { RETRY_MIN_ATTEMPT_MS, outboundFetch } from '../outboundHttp';
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, hit: number) => void;
 
 describe('outboundFetch — timeout e retry (servidor HTTP real)', () => {
   let server: http.Server;
   let base: string;
+  let origin: string;
+  let testNo = 0;
   let hits: number;
   let handler: Handler;
   let out: jest.SpyInstance;
@@ -22,6 +24,11 @@ describe('outboundFetch — timeout e retry (servidor HTTP real)', () => {
 
   beforeAll(async () => {
     server = http.createServer((req, res) => {
+      // Sob carga, a requisição de um teste já encerrado pode chegar só no teste seguinte: ela não conta nele (5cb5).
+      if (!req.url?.startsWith(`/t${testNo}/`)) {
+        req.socket.destroy();
+        return;
+      }
       hits += 1;
       handler(req, res, hits);
     });
@@ -30,13 +37,15 @@ describe('outboundFetch — timeout e retry (servidor HTTP real)', () => {
       s.on('close', () => sockets.delete(s));
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
   afterAll(async () => {
     for (const s of sockets) s.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
   beforeEach(() => {
+    testNo += 1;
+    base = `${origin}/t${testNo}`;
     hits = 0;
     out = jest.spyOn(console, 'log').mockImplementation(() => {});
   });
@@ -175,7 +184,7 @@ describe('outboundFetch — timeout e retry (servidor HTTP real)', () => {
         outboundFetch('bcb_ptax', `${base}/x`, undefined, { timeoutMs: 300, deadlineMs: 500, retry: { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 5 } }),
       );
       expect(resultado).toMatchObject({ name: 'TimeoutError' });
-      expect(ms).toBeLessThan(900); // 300 + 200 (a 2ª tentativa só ganha o que resta do prazo) + folga; antes: ~1500
+      expect(ms).toBeLessThan(900); // o que resta (~200 ms) não comporta outra tentativa; sem deadline: ~1500
       expect(hits).toBeLessThanOrEqual(2);
     });
 
@@ -206,6 +215,32 @@ describe('outboundFetch — timeout e retry (servidor HTTP real)', () => {
       const res = await outboundFetch('bcb_ptax', `${base}/x`, undefined, { deadlineMs: 5_000, retry: FAST });
       expect(res.status).toBe(200);
       expect(hits).toBe(3);
+    });
+
+    it('não começa tentativa sem tempo útil: sobrando menos que o timeout por tentativa, devolve o erro', async () => {
+      handler = never;
+      await expect(
+        outboundFetch('bcb_ptax', `${base}/x`, undefined, { timeoutMs: 300, deadlineMs: 800, retry: { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 5 } }),
+      ).rejects.toMatchObject({ name: 'TimeoutError' });
+      expect(eventLines().filter((l) => l.event === 'integration.failed')).toHaveLength(2); // antes: 3ª com ~200 ms
+    });
+
+    it('timeout por tentativa grande: exige o mínimo de RETRY_MIN_ATTEMPT_MS para re-tentar um 503', async () => {
+      handler = status(503);
+      const res = await outboundFetch('bcb_ptax', `${base}/x`, undefined, { deadlineMs: RETRY_MIN_ATTEMPT_MS - 1_000, retry: FAST });
+      expect(res.status).toBe(503);
+      expect(hits).toBe(1);
+    });
+
+    it('sem signal do chamador, cria um único timer por tentativa', async () => {
+      handler = status(200);
+      const timer = jest.spyOn(AbortSignal, 'timeout');
+      try {
+        await outboundFetch('bcb_ptax', `${base}/x`, undefined, { deadlineMs: 60_000 });
+        expect(timer).toHaveBeenCalledTimes(1);
+      } finally {
+        timer.mockRestore();
+      }
     });
 
     it('o signal do chamador continua mandando: abortado por ele ⇒ AbortError, mesmo com deadline', async () => {
