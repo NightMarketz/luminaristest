@@ -6,8 +6,8 @@
 > painel, o alerta e o relatório agendado lerem a mesma definição pela mesma porta.
 > **Risco:** o número do cartão vira gatilho de e-mail (alerta) e sai em arquivo. Os três pontos que mais pesam: um
 > indicador mostrar dado que quem pede não pode ler; "sem dado" aparecer como zero e disparar alerta; e a atualização
-> do kit trocar um indicador que o dono mudou. Dois forks seguem PENDENTES (F-IC-1 e F-IC-2); o IC-PR-0 e o IC-PR-1,
-> que soltam o alerta, não dependem deles.
+> do kit trocar um indicador que o dono mudou. Os dois forks foram respondidos em 22/12: F-IC-1 (a), escolha da
+> coordenação; F-IC-2 (a), dono ("Pode misturar"). Indicador que mistura módulos tem quatro travas (escolhas 21 a 25).
 
 ```
 RESUMO PARA O DONO
@@ -21,8 +21,8 @@ COMO FICA:      antes: número de painel vinha de quatro lugares, sem identifica
                 depois: um cadastro -> o cartão, o alerta e o relatório agendado leem o mesmo indicador.
 CUSTO E RISCO:  9 PRs, 7 com revisão independente. 1 migration (colunas novas numa tabela que já existe).
                 Tabela sua com mais de 20 mil linhas não vira indicador nesta entrega (fica "grande demais").
-VOCÊ DECIDE:    F-IC-1: quem cria as colunas do cadastro único, este plano ou o do relatório contábil?
-                F-IC-2: um indicador pode dividir número de dois módulos (receita da contabilidade ÷ vendas)?
+JÁ DECIDIDO:    um indicador pode dividir números de dois módulos ("Pode misturar", 22/12). Exemplo de fábrica:
+                ticket médio = receita já descontada a devolução ÷ vendas finalizadas, da mesma loja e do mesmo mês.
 ```
 
 ## Contexto
@@ -34,7 +34,8 @@ VOCÊ DECIDE:    F-IC-1: quem cria as colunas do cadastro único, este plano ou 
 - **Autorização:** dono, chat, 22/12/2026, 12º questionário (1º bloco), F-AA-2: "indicadores devem ser 100% custom, com
   preset de indicadores padrões para cada negócio". Mais "Plano agora, código depois (Recomendado)" e "Passar o Odoo
   na régua inteira" (D-2026-12-22-LIDER-DE-MERCADO). Cobre o nó e este BRIEF. **Não há `executa`.**
-- **Insumos existentes:** `docs/adr/PRE-ADR-GERENCIAL.md` §3.3 e §10 (Accepted, F-GE-3 (a)); nó `RB-CONTABIL`;
+- **Insumos existentes:** `docs/adr/PRE-ADR-GERENCIAL.md` §3.3 e §10 (Accepted, F-GE-3 (a); emenda de 22/12: o
+  indicador combina módulos e o B1 sai por este nó); nó `RB-CONTABIL`;
   `docs/adr/ADR-ANALYTICS-DEFS-write-unblock.md` (F-AD0 (c), F-AD5 (b)); `BE-INCR-KIT-SETOR-brief.md`; o código da
   tabela abaixo.
 - **Nós vizinhos:** consome `RB-CONTABIL` (cadastro neutro, B1) e `KIT-SETOR` (conjunto por negócio). É consumido por
@@ -63,6 +64,8 @@ Graus: **V** verificado no arquivo · **I** inferido · **A** assumido. Caminhos
 | E15 | Painel: `DashboardLayout` é por usuário, `config.positions[].widgetConfig` é `z.any()`. A grade tem o tipo `kpi` ("KPIs do motor de Analytics") | `features/dashboardLayout/dtos/DashboardLayoutDto.ts:13-31`; `my-app/components/widgets/dashboard-grid/dashboard-grid.config.ts:8` | V |
 | E16 | Funcionário não alcança `analytics`, `crm`, `dashboard`, `dashboard-layout` nem `accounting`: famílias "só dono" | `middleware/tenantMemberGate.ts:63-76` | V |
 | E17 | Plano de contas canônico tem `1.1.1` Disponível, `1.1.2.02` A Receber Cartão, `2.1.1.01` Pacotes Pré-pagos, `3.1`, `3.2`, `3.3`, `3.4`, `4.1`, `4.2`, `4.7` | `features/accounting/fixtures/ChartOfAccountsFixture.ts` | V |
+| E19 | A tabela de vendas é do dono (não é de sistema), nasce com `internalName = 'sales'`, e tem `unitId` (relação, obrigatório), `date` (data) e `status` com `Draft`, `Finalized`, `Cancelled`, `Returned`. A agenda também tem `unitId` | `features/dynamicTables/domain/presets/modules/finance/SalesModule.ts:20-32`; `domain/presets/fields/**/RelationPresets.ts:16-23`, `SelectPresets.ts:32-38`, `DatePresets.ts:13-19`; `services/DynamicTableService.ts:469`; `modules/planning/AppointmentsModule.ts` | V |
+| E20 | O `unitId` gravado na venda **é** a unidade do escopo contábil: a ponte da venda lê `data.unitId` e lança com ele | `features/accounting/services/bridges/SaleSalesAccountingBridge.ts:69,107` | V |
 | E18 | O cadastro neutro `features/reports` (B1 do PRE-ADR) **não existe**: sem BRIEF, sem código; o `RB-CONTABIL` é o último dos três BRIEFs do gerencial | `docs/plano/nos/RB-CONTABIL.md` (frontmatter) | V |
 
 ### Os caminhos de indicador de hoje e o destino de cada peça
@@ -126,7 +129,8 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 ## Escolhas tomadas (rotina; a sessão decidiu e declara)
 
 1. **Indicador é uma linha do cadastro neutro**, com `kind = 'indicator'` e `domain = 'indicators'`. Não nasce tabela
-   de indicador. As colunas novas saem em IC-PR-2 (F-IC-1 decide se por aqui).
+   de indicador. As colunas novas saem em IC-PR-2 (F-IC-1 (a), escolha da coordenação em 22/12: rotina de plano, porque o
+   F-GE-3 (a) do dono já escolheu o cadastro neutro; o `RB-CONTABIL` começa no B2).
 2. **Indicador de fábrica mora no código do kit**, não em linha gravada. A unidade enxerga o conjunto da versão de kit
    que ela tem instalada (E13). Mudar um indicador de fábrica grava uma linha do dono com a mesma chave
    (`originKey`), que passa a valer no lugar. Tirar um de fábrica grava uma linha `HIDDEN`. Efeito: a atualização do kit
@@ -142,7 +146,9 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 7. **Unidades de medida e escala do inteiro:** `MONEY` centavos de real · `COUNT` inteiro · `QUANTITY` milésimos ·
    `PERCENT` centésimos de ponto percentual (12,34% = 1234) · `DAYS` inteiro. O valor é sempre `bigint`.
 8. **O dia é o do escopo** (`scopeToday`, `America/Sao_Paulo`). Nunca o fuso do cabeçalho HTTP nem UTC.
-9. **Fonte sem unidade** (CRM e tabela do usuário, E2 e E6) vale para a conta inteira; o cartão mostra "conta inteira".
+9. **Unidade da fonte.** Razão, títulos e caixa previsto são por unidade. Tabela que tem o campo de relação `unitId`
+   (vendas e agenda têm, E19) é **sempre** filtrada pela unidade lida. Fonte sem esse campo (CRM, tabela do dono sem
+   `unitId`) vale para a conta inteira, e o cartão mostra "conta inteira".
 10. **Tabela do usuário:** leitura em lotes de 1.000, teto de 20.000 linhas **lidas** (o do construtor, E3). Passou:
     `unavailable: 'too_many_rows'`, nunca número parcial. Soma no banco para tabela dinâmica vai à caixa.
 11. **Dinheiro em tabela dinâmica** é ponto flutuante em JSON. Cada valor vira centavos pelo conversor exato
@@ -163,6 +169,27 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
     de indicador no registro. Entram na allowlist do `auditCanonical.ts` no mesmo PR da rota.
 20. **`CrmReportDefinition` com `kind: 'kpi'` não é convertido.** Fica onde está.
 
+**Mistura de módulos (F-IC-2 (a), dono, 22/12: "Pode misturar")**
+
+21. **Mesma unidade nos dois lados.** Indicador com ao menos um termo por unidade só aceita termo de "conta inteira"
+    se a conta tiver **uma** unidade ativa. Com duas ou mais: o editor recusa ao salvar (400
+    `INDICATOR_UNIT_MISMATCH`) e a leitura devolve `unavailable: 'unit_mismatch'` (a conta pode ganhar a 2ª loja depois).
+22. **Mesmo período.** O indicador tem **um** período, e todo termo o usa. Termo de movimento (razão `MOVEMENT`, tabela
+    ou CRM com campo de data) soma a janela. Termo de posição (razão `BALANCE`, a receber, a pagar, tabela sem campo de
+    data) é lido **no dia da leitura**. Os dois só se combinam quando a janela termina no dia da leitura (`TODAY`,
+    `MONTH_TO_DATE`, `YEAR_TO_DATE`): é a combinação declarada ("a receber hoje ÷ receita do mês até hoje"). Qualquer
+    outra dá 400 `INDICATOR_PERIOD_MISMATCH`. Com termo de a receber ou a pagar, `compare` tem de ser `NONE` (não há
+    vencidos de data passada). `cashForecast` nunca se combina com outra fonte.
+23. **Base de data declarada.** O razão conta pela data do lançamento; a tabela, pelo campo de data escolhido no termo.
+    O editor mostra a base sob cada termo; quando as bases diferem, o cartão traz a nota "datas de bases diferentes" e
+    a dica lista cada uma.
+24. **Permissão por termo, tudo ou nada.** O leitor confere a permissão de **todos** os termos antes de ler qualquer
+    fonte. Faltou uma: `unavailable: 'permission_denied'`, sem valor, sem anterior e sem prévia de nenhum termo.
+25. **Tabela de preset em indicador de fábrica.** A fábrica aponta a tabela por `preset:<chave>` (hoje só `sales`),
+    resolvida na conta por `internalName` exato (E19). Só o catálogo de fábrica escreve `preset:`; o DTO do cliente
+    recusa. Quando o dono edita, a linha dele nasce com `table:<id>` já resolvido. Nenhuma tabela de sistema é aberta:
+    a de vendas já é tabela do dono e o IC-19 a aceita.
+
 ## Checklist numerado (um commit por item, id no título)
 
 ### IC-PR-0 — contrato (só DTO e funções puras)
@@ -175,6 +202,8 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
   arredondamento meio para cima, declarado; divisor zero → `division_by_zero`.
 - **IC-4. `compare(atual, anterior)`** → variação em centésimos de ponto percentual, ou `null` quando o anterior é zero.
 - **IC-5. Porta `IndicatorSource`** (tipo, sem implementação), igual à do BRIEF dos alertas mais os campos opcionais.
+- **IC-37. Regras de mistura no DTO** (escolha 22): classe de cada termo (movimento, posição, previsão), a tabela de
+  combinações aceitas e os dois 400. Função pura `termDateBasis(termo)` para a tela (escolha 23).
 
 ### IC-PR-1 — fontes contábeis, conjunto comum e a porta viva (**solta o alerta**)
 
@@ -188,10 +217,11 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
   presets marcados "comum". Teste: toda conta citada existe no plano canônico e toda chave é única.
 - **IC-11. `IndicatorReader`** implementa `IndicatorSource`: `list(scope)` e `read(scope, chave, dia)`. Resolve a
   chave (linha do dono vence a de fábrica; neste PR só há fábrica), confere a unidade, confere a permissão de cada
-  fonte, lê, combina. Todo erro esperado vira `unavailable` com motivo; erro inesperado sobe.
+  fonte **antes de ler qualquer uma** (escolha 24), lê, combina. Todo erro esperado vira `unavailable` com motivo;
+  erro inesperado sobe.
 - **IC-12. Fábrica:** `getIndicatorSource()` na `factory.ts`. Sem rota, sem tabela, sem migration.
 
-### IC-PR-2 — cadastro (colunas, serviço, sem rota) — depende de F-IC-1
+### IC-PR-2 — cadastro (colunas, serviço, sem rota)
 
 - **IC-13. Migration aditiva** em `crm_report_definitions`: `domain` (padrão `'crm'`), `unitId` (nulo), `key`,
   `originKey`, `originHash`, `state` (padrão `'ACTIVE'`), `version` (padrão 0), `visibility` (padrão `'PRIVATE'`).
@@ -213,6 +243,10 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 - **IC-20. Leitor em lotes** com teto de 20.000 linhas lidas, conversão exata de dinheiro, `skippedRows` e
   `otherCurrencyRows`.
 - **IC-21. Campo ou tabela que sumiu:** `unavailable: 'field_gone'` ou `'source_gone'`. A definição não é apagada.
+- **IC-38. Unidade na tabela** (escolhas 9 e 21): filtro automático por `unitId` quando o campo existe; contagem de
+  unidades ativas da conta; `unit_mismatch` na leitura e 400 `INDICATOR_UNIT_MISMATCH` ao salvar.
+- **IC-39. Fonte `preset:<chave>`** (escolha 25): resolução por `internalName` exato; lista fechada (`sales`); teste
+  que confere, no módulo do preset, os campos `unitId`, `date` e `status` e o valor `Finalized`.
 
 ### IC-PR-4 — conjunto por negócio no kit
 
@@ -221,6 +255,7 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 - **IC-23. `kit.v7.ts`** de `beautySalon` e de `aestheticClinic`: os indicadores do setor e a ordem do painel inicial.
   `published.json` atualizado. Nenhum outro conteúdo muda.
 - **IC-24. Resolução por unidade:** `IndicatorReader` usa `comum + kit(unidade).indicators`. Unidade sem kit: só o comum.
+- **IC-40. `fab.ticket_medio_mes`** nos dois kits v7 e no painel inicial (tabela de fábrica). Depende do IC-PR-3.
 - **IC-25. "A de fábrica mudou":** `originHash` diferente do hash atual da de fábrica → `list` devolve
   `factoryChanged: true`. Nada é trocado sozinho.
 
@@ -236,6 +271,8 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 - **IC-29. Lista** em `/dashboard/indicators`: nome, fonte, período, valor de hoje, selo "de fábrica", "mudado por
   você", "a de fábrica mudou", "em uso por N".
 - **IC-30. Editor** em passos: fonte → medida e filtro → período e comparação → unidade e meta → prévia com o número.
+  Sob cada termo, a base de data e o alcance ("desta unidade" ou "conta inteira"); aviso antes de salvar quando a
+  mistura não fecha em unidade ou em período (escolhas 21 a 23).
 - **IC-31. Estados:** vazio, carregando, erro com "tentar de novo", sem permissão; 375 px; só teclado; pt e en.
 
 ### IC-PR-7 — cartão no painel
@@ -337,6 +374,41 @@ Status dos quatro pontos: `RESPONDIDO — D-2026-12-03-ODOO, fonte ERPNext` (2, 
 32. **Dado** a tela de indicadores a 375 px e só teclado, **quando** o dono cria um indicador do começo ao fim,
     **então** conclui sem rolagem horizontal e com foco visível em cada passo — *Verificação:* `e2e` (Playwright).
 
+**Mistura de módulos**
+
+33. **Dado** a conta com as lojas A e B; em A, no mês, R$ 600,00 a crédito em `3.1`, R$ 300,00 a débito em `3.2` e
+    três vendas (R$ 100, R$ 200 e R$ 300), duas `Finalized` e a de R$ 300 `Returned`; em B, quatro vendas `Finalized`,
+    **quando** se lê `fab.ticket_medio_mes` na loja A, **então** o valor é `15000n` (R$ 300,00 ÷ 2), com
+    `unit: 'MONEY'`; não é `20000n` (R$ 600 ÷ 3, o defeito `L-20261222-123137-b4cf`) nem `5000n` (÷ 6, as duas lojas)
+    — *Verificação:* `integration`.
+34. **Dado** a mesma conta, **quando** se lê `fab.ticket_medio_mes` na loja B com R$ 800,00 em `3.1`, **então** o valor
+    é `20000n` (R$ 800 ÷ 4) — *Verificação:* `integration`.
+35. **Dado** a conta com duas lojas e um indicador "receita ÷ oportunidades ganhas" (razão ÷ CRM, que não tem unidade),
+    **quando** o dono salva, **então** recebe 400 `INDICATOR_UNIT_MISMATCH`; **e** com a mesma definição gravada quando
+    a conta tinha uma loja, a leitura depois da 2ª loja devolve `{ unavailable: 'unit_mismatch' }` — *Verificação:*
+    `integration`.
+36. **Dado** a conta com uma loja só, **quando** o mesmo indicador é salvo e lido com R$ 1.000,00 de receita e 4
+    oportunidades ganhas, **então** o valor é `25000n` — *Verificação:* `integration`.
+37. **Dado** um indicador "a receber ÷ receita" com período `MONTH_TO_DATE`, R$ 500,00 em aberto hoje e R$ 2.000,00 de
+    receita no mês, **quando** é lido, **então** o valor é `2500n` em `PERCENT`; **e** a mesma definição com
+    `PREVIOUS_MONTH`, ou com `compare: 'PREVIOUS_PERIOD'`, é recusada com 400 `INDICATOR_PERIOD_MISMATCH` —
+    *Verificação:* `unit` (DTO) e `integration`.
+38. **Dado** um indicador com `cashForecast` e outro termo de qualquer fonte, **quando** chega, **então** 400
+    `INDICATOR_PERIOD_MISMATCH` — *Verificação:* `unit` (DTO).
+39. **Dado** quem lê o razão mas perdeu `canReadReceivable`, **quando** lê ou pede a prévia do indicador do critério
+    37, **então** recebe `{ unavailable: 'permission_denied' }`, sem `valueMinor`, sem `previousMinor`, e nenhuma
+    consulta ao razão foi feita — *Verificação:* `integration` (espião no repositório de partidas).
+40. **Dado** uma definição enviada pelo cliente com fonte `preset:sales`, **quando** chega, **então** 400; **e** ao
+    editar `fab.ticket_medio_mes`, a linha do dono é gravada com `table:<id da tabela de vendas da conta>` —
+    *Verificação:* `unit` (DTO) e `integration`.
+41. **Dado** uma conta sem a tabela de vendas, **quando** se lê `fab.ticket_medio_mes`, **então** vem
+    `{ unavailable: 'source_gone' }` — *Verificação:* `integration`.
+42. **Dado** um mês com receita e nenhuma venda `Finalized`, **quando** se lê o ticket médio, **então** vem
+    `{ unavailable: 'division_by_zero' }` — *Verificação:* `integration`.
+43. **Dado** o editor com um termo do razão e um da tabela de vendas, **quando** o dono chega ao passo do período,
+    **então** vê "conta pela data do lançamento" e "conta pelo campo Sale Date", e o cartão salvo mostra a nota "datas
+    de bases diferentes" — *Verificação:* `component`.
+
 - [ ] **Não funcional:** com 50 mil lançamentos semeados e uma tabela do dono de 20 mil linhas, medido como o destino
   §14 manda (20 chamadas, p95 = 19º valor): (a) um cartão de fonte contábil, p95 ≤ 500 ms; (b) um cartão sobre a
   tabela de 20 mil linhas, p95 ≤ 3 s; (c) painel de 12 cartões (11 contábeis e 1 de tabela) numa chamada, p95 ≤ 3 s;
@@ -368,7 +440,7 @@ export const PERIOD_RULES = ['TODAY', 'YESTERDAY', 'MONTH_TO_DATE', 'MONTH_TO_YE
   'YEAR_TO_DATE', 'LAST_N_DAYS', 'AS_OF_TODAY', 'NEXT_N_DAYS'] as const;      // N: 1..366 (LAST) e 1..90 (NEXT)
 export const COMPARE_MODES = ['NONE', 'PREVIOUS_PERIOD', 'SAME_PERIOD_LAST_YEAR'] as const;
 export const UNAVAILABLE = ['indicator_not_found', 'permission_denied', 'unit_unavailable', 'source_gone',
-  'field_gone', 'too_many_rows', 'no_data', 'division_by_zero', 'spec_invalid', 'source_error'] as const;
+  'field_gone', 'too_many_rows', 'no_data', 'division_by_zero', 'spec_invalid', 'source_error', 'unit_mismatch'] as const;
 
 const Filter = z.object({ field: z.string().min(1).max(64),
   op: z.enum(['eq', 'ne', 'in', 'nin', 'gt', 'gte', 'lt', 'lte']), value: z.unknown() }).strict();
@@ -392,8 +464,10 @@ export const IndicatorSpecSchema = z.object({
   compare: z.enum(COMPARE_MODES),
   target: z.object({ valueMinor: z.string().regex(/^-?\d{1,18}$/),
     direction: z.enum(['HIGHER_IS_BETTER', 'LOWER_IS_BETTER']) }).strict().optional(),
-}).strict();   // refinamentos: n obrigatório em LAST/NEXT; cashForecast só com NEXT_N_DAYS; BALANCE só com AS_OF_TODAY;
-               // receivables/payables só com AS_OF_TODAY; unit PERCENT exige denominator; sem .default() (Zod 4)
+}).strict();   // refinamentos: n obrigatório em LAST/NEXT; cashForecast só com NEXT_N_DAYS e sozinho; termo de posição
+               // (BALANCE, receivables, payables) com AS_OF_TODAY, ou com TODAY/MONTH_TO_DATE/YEAR_TO_DATE quando há
+               // termo de movimento; receivables/payables exigem compare NONE; PERCENT exige denominator; sem .default()
+               // `preset:<chave>` só existe no catálogo de fábrica (tipo interno); o DTO do cliente aceita crm: e table:
 
 export const CreateIndicatorSchema = z.object({ name: z.string().trim().min(1).max(80),
   description: z.string().max(500).optional(), spec: IndicatorSpecSchema,
@@ -477,10 +551,15 @@ Todo indicador abaixo usa fonte, conta e período que **existem hoje** (E9, E10,
 | `fab.cmv_revenda_mes` | Custo da revenda no mês | razão, `4.2`, movimento | mês até hoje × anterior | dinheiro | salão |
 | `fab.margem_revenda_mes` | Margem da revenda | razão, (`3.3` − `4.2`) ÷ `3.3` | mês até hoje | percentual | salão |
 | `fab.margem_servicos_mes` | Margem dos serviços | razão, (`3.1` − `4.7`) ÷ `3.1` | mês até hoje | percentual | salão · clínica |
+| `fab.ticket_medio_mes` | Ticket médio no mês | (razão `3.1` e `3.3` − razão `3.2`) ÷ contagem de `preset:sales` com `status = Finalized`, pela `date`, da unidade | mês até hoje × anterior | dinheiro | salão · clínica |
 
-Salão: 12 comuns + 5 = 17 no cadastro; painel inicial com 10. Clínica: 12 comuns + 4 = 16; painel inicial com 10.
-**Ficam para o nó que cria o dado** (não entram no v7): ticket médio (precisa de F-IC-2 ou de fonte de vendas no
-catálogo); atendimentos no mês e taxa de ocupação (fonte de agenda, não existe no catálogo); comissão a pagar (nó
+Salão: 12 comuns + 6 = 18 no cadastro; painel inicial com 10. Clínica: 12 comuns + 5 = 17; painel inicial com 10.
+**Ticket médio e a venda devolvida (`L-20261222-123137-b4cf`).** O defeito do processador antigo é somar o valor da
+venda devolvida. Aqui o numerador é o razão, onde a devolução entra a débito em `3.2` e é subtraída; o denominador
+conta só `Finalized`, e a venda devolvida passa a `Returned` (E19; a troca de estado na devolução é `inferido`).
+Devolução feita em mês posterior abate a receita do mês da devolução e tira a venda da contagem do mês de origem: a
+tela não corrige isso e a dica do cartão diz.
+**Ficam para o nó que cria o dado** (não entram no v7): atendimentos no mês e taxa de ocupação (fonte de agenda, não existe no catálogo); comissão a pagar (nó
 `COMISSAO`, PR do BRIEF `dev/brief-comissao`); repasse a parceiros (nó `REPASSE-PARCEIRO`); sessões de pacote a
 cumprir em quantidade (BRIEF `dev/brief-pacote-sessoes`); estoque parado (fonte `stockMovements`, `RB-CONTABIL` B3).
 Comparação com os ERPs: o ERPNext traz 4 cartões de contas (a receber, a pagar, recebido, pago) e 7 de vendas; o
@@ -497,13 +576,13 @@ nosso conjunto cobre os 4 de contas e troca os de pedido de venda, que não temo
 
 | PR | Itens | Testa-se junto porque | A revisão deve provar | Handoff |
 |---|---|---|---|---|
-| IC-PR-0 | IC-1 a IC-5 | é contrato e conta de calendário | critérios 5, 6, 16, 25; `npx jest src/features/reports/__tests__ --selectProjects unit`; invariantes: nenhum `Date` na conta de dia; nenhum `number` em valor; nenhum model, rota ou serviço | fecha ao abrir o PR |
-| IC-PR-1 | IC-6 a IC-12 | fonte, conjunto e porta só se provam lendo o razão e os títulos | critérios 1 a 4, 13, 15, 17, 28, 31 e não funcional (a); `npx jest src/features/reports/__tests__/indicatorReader.integration.test.ts --runInBand`; invariantes: toda fonte filtra por conta **e** unidade; permissão conferida antes de ler; nenhum serviço contábil editado; sem migration | fecha ao abrir o PR |
+| IC-PR-0 | IC-1 a IC-5, IC-37 | é contrato e conta de calendário | critérios 5, 6, 16, 25, 37 (DTO), 38; `npx jest src/features/reports/__tests__ --selectProjects unit`; invariantes: nenhum `Date` na conta de dia; nenhum `number` em valor; nenhum model, rota ou serviço | fecha ao abrir o PR |
+| IC-PR-1 | IC-6 a IC-12 | fonte, conjunto e porta só se provam lendo o razão e os títulos | critérios 1 a 4, 13, 15, 17, 28, 31, 37, 39 e não funcional (a); `npx jest src/features/reports/__tests__/indicatorReader.integration.test.ts --runInBand`; invariantes: toda fonte filtra por conta **e** unidade; permissão conferida de **todos** os termos conferida antes de qualquer leitura; nenhum serviço contábil editado; sem migration | fecha ao abrir o PR |
 | IC-PR-2 | IC-13 a IC-17 | coluna, serviço e uso mudam o mesmo cadastro | critérios 9 (parte do dono), 10, 20 a 24, 27, 30; `npx jest src/features/reports src/features/crm --runInBand`; invariantes: migration só acrescenta; teste do CRM sem edição; uso e escrita na mesma transação; limite na instrução do `INSERT` | fecha ao abrir o PR |
-| IC-PR-3 | IC-18 a IC-21 | as duas fontes usam o mesmo leitor em lotes | critérios 7, 18, 19, 29 e não funcional (b); invariantes: `DynamicTableService.ts` sem diff; nenhum serviço Prisma injetado no motor; nunca soma parcial | fecha ao abrir o PR |
-| IC-PR-4 | IC-22 a IC-25 | o bloco do kit só se prova com a versão publicada e a unidade | critérios 8, 9; `npx jest src/features/sectorKits src/features/reports --runInBand`; invariantes: `kit.v1` a `v6` sem diff; atualização do kit não escreve em `crm_report_definitions` | fecha ao abrir o PR |
+| IC-PR-3 | IC-18 a IC-21, IC-38, IC-39 | as fontes de tabela usam o mesmo leitor em lotes e a mesma regra de unidade | critérios 7, 18, 19, 29, 35, 36, 40, 41 e não funcional (b); invariantes: `DynamicTableService.ts` sem diff; nenhum serviço Prisma injetado no motor; nunca soma parcial; tabela com `unitId` nunca lida sem o filtro da unidade | fecha ao abrir o PR |
+| IC-PR-4 | IC-22 a IC-25, IC-40 | o bloco do kit só se prova com a versão publicada e a unidade | critérios 8, 9, 33, 34, 42; `npx jest src/features/sectorKits src/features/reports --runInBand`; invariantes: `kit.v1` a `v6` sem diff; atualização do kit não escreve em `crm_report_definitions` | fecha ao abrir o PR |
 | IC-PR-5 | IC-26 a IC-28 | rota, gate e trilha são a mesma superfície | critérios 23, 26 e não funcional (c) e (d); invariantes: erro de negócio nunca 401; trilha sem valor; OpenAPI +10 | fecha ao abrir o PR |
-| IC-PR-6 | IC-29 a IC-31 | lista e editor são um fluxo | critérios 19 (tela), 22 (tela), 32; `npx vitest run features/indicators`; build de produção | fecha ao abrir o PR |
+| IC-PR-6 | IC-29 a IC-31 | lista e editor são um fluxo | critérios 19 (tela), 22 (tela), 32, 43; `npx vitest run features/indicators`; build de produção | fecha ao abrir o PR |
 | IC-PR-7 | IC-32 a IC-34 | cartão e seletor mudam a mesma grade | critérios 11, 12, 31 (tela); invariante: cartão `kpi` antigo segue renderizando | fecha ao abrir o PR |
 | IC-PR-8 | IC-35, IC-36 | tipo e modo de período são o mesmo contrato do duto | critério 14; invariante: `DELIVERABLE_EXPORT_KINDS` não muda | fecha ao abrir o PR |
 
@@ -516,9 +595,9 @@ migration e contrato que dispara e-mail); IC-PR-6 e 7, verde.
 |---|---|---|---|---|---|---|
 | IC-PR-0 | `dev/indicadores-contrato` | nenhuma | nenhuma | 8 arquivos, ~450 linhas | nada muda para quem usa | `git revert` |
 | IC-PR-1 | `dev/indicadores-fontes` | conferir `factory.ts` | IC-PR-0 | 13 arquivos, ~780 linhas | nada muda na tela; o AA-PR-6 dos alertas pode começar | `git revert` |
-| IC-PR-2 | `dev/indicadores-cadastro` | conferir `schema.prisma`, `CrmReportService.ts`; `RB-CONTABIL` B1 | IC-PR-1; F-IC-1 | 14 arquivos, ~790 linhas | nada muda na tela (sem rota) | `git revert`; colunas ficam, com padrão |
+| IC-PR-2 | `dev/indicadores-cadastro` | conferir `schema.prisma`, `CrmReportService.ts` | IC-PR-1 | 14 arquivos, ~790 linhas | nada muda na tela (sem rota) | `git revert`; colunas ficam, com padrão |
 | IC-PR-3 | `dev/indicadores-tabelas` | nenhuma | IC-PR-2 | 9 arquivos, ~600 linhas | nada muda na tela | `git revert` |
-| IC-PR-4 | `dev/indicadores-kit` | conferir `SectorKitDto.ts`, `registry.ts` | IC-PR-1 | 10 arquivos, ~550 linhas | unidade atualizada para o v7 passa a ter os do setor | `git revert`; unidade no v7 volta a ver só o comum |
+| IC-PR-4 | `dev/indicadores-kit` | conferir `SectorKitDto.ts`, `registry.ts` | IC-PR-1 e IC-PR-3 (ticket médio lê `preset:sales`) | 10 arquivos, ~550 linhas | unidade atualizada para o v7 passa a ter os do setor | `git revert`; unidade no v7 volta a ver só o comum |
 | IC-PR-5 | `dev/indicadores-rotas` | conferir `tenantMemberGate.ts`, `docs.paths.ts`, `openapi.json` | IC-PR-2, 3 e 4 | 12 arquivos, ~700 linhas | API disponível ao dono | `git revert` |
 | IC-PR-6 | `dev/indicadores-tela` | nenhuma | IC-PR-5 | 14 arquivos, ~790 linhas | menu "Indicadores" nas configurações | `git revert` |
 | IC-PR-7 | `dev/indicadores-painel` | conferir `dashboard-grid.tsx` | IC-PR-6 | 9 arquivos, ~550 linhas | painel aceita cartão de indicador | `git revert`; cartões `indicator` gravados passam a "tipo desconhecido" |
@@ -526,15 +605,16 @@ migration e contrato que dispara e-mail); IC-PR-6 e 7, verde.
 
 Nenhum PR pede `integration/*`: toda peça é aditiva e a rota só nasce no IC-PR-5.
 
-## Forks
+## Forks — respondidos em 22/12/2026 (nenhum pendente)
 
-| Fork | Pergunta | Opções e custo | Recomendação | Status |
-|---|---|---|---|---|
-| **F-IC-1** (plano) | O cadastro neutro (B1 do `PRE-ADR-GERENCIAL`) ainda não tem BRIEF e é o último da fila do gerencial. Quem cria as colunas? | **(a)** Este BRIEF, no IC-PR-2; o BRIEF do `RB-CONTABIL` herda o B1 pronto e começa no B2. Custo: o desenho do B1 passa a ter dono em outro nó e o `RB-CONTABIL` precisa ser ajustado. **(b)** Esperar o `RB-CONTABIL`. Custo: indicador do dono, tabela dele e tela esperam três BRIEFs (orçamento, rateio, relatório); só os de fábrica funcionam até lá. **(c)** Tabela própria de indicador agora e unificação depois. Custo: contraria F-GE-3 (a) e deixa uma migração de dado para trás | **(a)** | **PENDENTE** |
-| **F-IC-2** (arquitetura) | Um indicador pode combinar medidas de módulos diferentes (receita do razão ÷ número de vendas de uma tabela)? O PRE-ADR diz que definição do CRM nunca roda fonte contábil, e o contrário | **(a)** Pode, no domínio `indicators`, com a permissão de **cada** fonte conferida na execução. Custo: estende a frase do PRE-ADR com um terceiro domínio; o revisor passa a conferir permissão por termo. **(b)** Não pode: os termos são todos da mesma fonte. Custo: ticket médio só existe se as duas medidas saírem da tabela de vendas, que é ponto flutuante e conta venda devolvida (`L-20261222-123137-b4cf`) | **(a)** | **PENDENTE** |
+| Fork | Pergunta | Decisão | Quem e como |
+|---|---|---|---|
+| **F-IC-1** (plano) | Quem cria as colunas do cadastro neutro (B1 do `PRE-ADR-GERENCIAL`)? | **(a)** Este BRIEF, no IC-PR-2; o `RB-CONTABIL` começa no B2 | escolha da coordenação (rotina de plano; o F-GE-3 (a) do dono já escolheu o cadastro neutro). Registrada no PRE-ADR §10 e no nó `RB-CONTABIL`. **Não é fala do dono** |
+| **F-IC-2** (arquitetura) | Um indicador pode combinar medidas de módulos diferentes? | **(a)** Pode, no domínio `indicators`, com a permissão de cada fonte conferida na execução | dono, chat, 22/12, à pergunta "Um indicador pode dividir números de dois módulos, como receita ÷ número de vendas?": "Pode misturar". Emenda no PRE-ADR §3.3 |
 
-Sem F-IC-1: IC-PR-2, 3, 5, 6 e 7 não começam; IC-PR-0, 1 e 4 (fábrica e kit) não dependem. Sem F-IC-2: o DTO nasce
-recusando termos de fontes de módulos diferentes (400) e nenhum indicador de fábrica mistura módulos.
+As opções não escolhidas: F-IC-1 (b) esperar o `RB-CONTABIL` e (c) tabela própria; F-IC-2 (b) termos de uma fonte só.
+As travas de unidade, período, permissão e tabela de preset (escolhas 21 a 25) são desenho desta sessão para a
+resposta do dono dar número certo; ele disse "Pode misturar", não as travas.
 
 ### Pontos respondidos sem fork
 
@@ -553,6 +633,9 @@ recusando termos de fontes de módulos diferentes (400) e nenhum indicador de f�
 - "Preset para cada negócio" foi lido como **os setores que o kit já tem** (salão e clínica). Setor novo ganha o seu
   conjunto quando ganhar kit.
 - Teto de 100 indicadores por conta e de 24 por painel exportado: números da sessão, sem fala do dono.
+- Ticket médio conta a venda de pacote no denominador, mas a receita do pacote só entra em `3.x` quando ele é usado
+  (o valor vendido fica em `2.1.1.01`). Em mês de muita venda de pacote o ticket sai menor. O IC-40 mede isso com um
+  caso de teste e, se confirmar, acrescenta o filtro do tipo de venda; a leitura é `assumido`.
 
 ## Destino do dado que já existe e como reverter
 
@@ -600,8 +683,8 @@ Nenhuma regra de lei entra aqui. Os indicadores são gerenciais; nenhum é BP, D
 - `PRE-ADR-GERENCIAL` na `main` · antes de tudo · sem ele o cadastro neutro não tem decisão citável.
 - IC-PR-0 → IC-PR-1 · nessa ordem · o leitor importa o contrato.
 - IC-PR-1 · antes · do AA-PR-6 dos alertas · sem a porta viva o alerta não tem o que ler.
-- F-IC-1 ratificado · antes · do IC-PR-2 · senão dois BRIEFs criam as mesmas colunas.
-- IC-PR-2 · antes · do B1/B2 do `RB-CONTABIL` (com F-IC-1 (a)) · senão a migration duplica coluna.
+- IC-PR-2 · antes · do B2 do `RB-CONTABIL` · o B1 sai por aqui (PRE-ADR §10); invertendo, a migration duplica coluna.
+- IC-PR-3 · antes · do IC-PR-4 · o ticket médio de fábrica lê `preset:sales`; sem o leitor de tabela o kit v7 reprova.
 - IC-PR-2, 3 e 4 · antes · do IC-PR-5 · a rota lista o que eles entregam.
 - X-PR-4 (`EXPORT-RELATORIOS`) e AA-PR-3 (`ALERTAS-ASSINATURAS`) · antes · do IC-PR-8 · o tipo novo entra no duto e no
   agendamento deles.
@@ -646,11 +729,16 @@ Nenhuma regra de lei entra aqui. Os indicadores são gerenciais; nenhum é BP, D
 - **Checagem que teria falhado:** a primeira leitura dizia que indicador de receita dependia da consulta nova do
   orçamento (O2). A busca em `PostingRepository.ts` mostrou que `groupByAccount` já agrega no banco por conta e janela
   (E10); a dependência caiu.
+- **Caso adversarial da mistura:** conta de duas lojas, ticket médio da loja A. Sem o filtro de unidade a conta dá
+  R$ 50,00; com o defeito antigo, R$ 200,00; o critério 33 exige R$ 150,00.
+- **Não verificado (mistura):** se toda devolução leva a venda a `Returned` (só a lista de estados foi lida); se a
+  data do lançamento da venda é sempre o campo `date` da venda; se já existe método que conta as unidades ativas da
+  conta; quais tabelas além de vendas e agenda têm `unitId`.
 - **Não verificado:** o que o motor faz com o dado ao renomear um campo (E12 só prova que a identidade é o nome);
   contagem exata de arquivos e linhas por PR (estimativa); o conteúdo da allowlist do
   `auditCanonical.ts` (arquivo localizado, não aberto); o `.dependency-cruiser.cjs` (regra para `features/reports`).
 
 ## Frase de `executa`
 
-> executa o BRIEF `BE-INCR-INDICADORES-CUSTOM`: IC-PR-0 e IC-PR-1 já; IC-PR-4 em seguida; IC-PR-2, 3, 5, 6 e 7 depois
-> da resposta ao F-IC-1; IC-PR-8 depois do X-PR-4 e do AA-PR-3 na `main`; revisão independente nos PRs 0 a 5 e 8.
+> executa o BRIEF `BE-INCR-INDICADORES-CUSTOM`: IC-PR-0, 1, 2, 3, 4, 5, 6 e 7 nessa ordem; IC-PR-8 depois do X-PR-4 e
+> do AA-PR-3 na `main`; revisão independente nos PRs 0 a 5 e 8.

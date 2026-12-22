@@ -4,9 +4,9 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Indicadores personalizáveis: um cadastro só (no cadastro neutro de relatórios), catálogo fechado de fontes, conjunto pronto por kit de setor, lido pelo cartão do painel, pelo alerta e pelo relatório agendado"
 estado: "planned"
-estado_detalhe: "22/12: nó aberto com o BRIEF `BE-INCR-INDICADORES-CUSTOM` (9 PRs, 32 critérios). Sem `executa`, sem código. Forks F-IC-1 (quem cria as colunas do cadastro neutro) e F-IC-2 (indicador que combina módulos) PENDENTES; IC-PR-0 e IC-PR-1, que soltam o alerta, não dependem deles"
+estado_detalhe: "22/12: nó aberto com o BRIEF `BE-INCR-INDICADORES-CUSTOM` (9 PRs, 43 critérios). Sem `executa`, sem código. Forks respondidos em 22/12: F-IC-1 (a), escolha da coordenação (o B1 do cadastro neutro sai por este nó, no IC-PR-2); F-IC-2 (a), dono: indicador combina módulos, com travas de unidade, período e permissão. IC-PR-0 e IC-PR-1 soltam o alerta"
 depende_de: ["[[RB-CONTABIL]]", "[[KIT-SETOR]]", "[[D-2026-12-22-GERENCIAL-FORKS]]"]
-autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, 12º questionário (1º bloco), F-AA-2: \"indicadores devem ser 100% custom, com preset de indicadores padrões para cada negócio\"; mais \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731). Cobre esta nota e o BRIEF. Não cobre código"
+autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. dono, chat, 2026-12-22, 12º questionário (1º bloco), F-AA-2: \"indicadores devem ser 100% custom, com preset de indicadores padrões para cada negócio\"; mais \"Plano agora, código depois (Recomendado)\" e \"Passar o Odoo na régua inteira\" (D-2026-12-22-LIDER-DE-MERCADO, #1731). F-IC-2, dono, chat, 2026-12-22: \"Pode misturar\". Cobre esta nota e o BRIEF. Não cobre código"
 ancora_sdd: "—"
 atualizado: "2026-12-22"
 prs: []
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF: IC-PR-0 a 5 e 8 leem dado contábil, trazem migration 
 ---
 # INDICADORES-CUSTOM — indicadores do dono, com conjunto pronto por negócio
 
-**Estado:** `planned` — 22/12: BRIEF escrito (9 PRs, 32 critérios). Sem `executa`, sem código. F-IC-1 e F-IC-2 PENDENTES.  
+**Estado:** `planned` — 22/12: BRIEF escrito (9 PRs, 43 critérios). Sem `executa`, sem código. Forks respondidos.  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[RB-CONTABIL]] (cadastro neutro, F-GE-3 (a)), [[KIT-SETOR]] (conjunto por setor).  
 **Desbloqueia:** o alerta de indicador do nó `ALERTAS-ASSINATURAS` (branch `dev/brief-alertas`, AA-PR-6 a 8).  
@@ -45,12 +45,15 @@ Número único que vai a cartão, alerta ou arquivo nasce só deste cadastro. O 
 gráfico na tela de análises e não ganha indicador novo. A retirada dos blocos de KPI antigos é fork na caixa
 (`L-20261222-184618-e739`).
 
-## Forks
+## Forks (respondidos em 22/12)
 
-| Fork | Pergunta | Recomendação | Status |
+| Fork | Pergunta | Decisão | Quem |
 |---|---|---|---|
-| F-IC-1 | Quem cria as colunas do cadastro neutro (B1 do PRE-ADR): este nó ou o `RB-CONTABIL`? | este nó, no IC-PR-2 | PENDENTE |
-| F-IC-2 | Um indicador pode combinar medidas de módulos diferentes? | sim, com permissão por fonte na execução | PENDENTE |
+| F-IC-1 | Quem cria as colunas do cadastro neutro (B1 do PRE-ADR)? | (a) este nó, no IC-PR-2; o [[RB-CONTABIL]] começa no B2 | coordenação, rotina de plano (não é fala do dono) |
+| F-IC-2 | Um indicador pode combinar medidas de módulos diferentes? | (a) pode, com permissão por fonte na execução | dono: "Pode misturar" |
+
+Na mistura valem quatro travas do BRIEF: mesma unidade nos dois lados, um período só, permissão de todos os termos
+antes de ler, e tabela de preset apontada só pela fábrica. O ticket médio de fábrica usa as quatro.
 
 ## Corte
 
