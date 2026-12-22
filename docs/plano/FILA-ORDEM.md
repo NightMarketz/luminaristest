@@ -169,7 +169,7 @@ salvo onde está escrito "em paralelo" (`node scripts/paralelo.mjs plano <nós>`
 | 6 | [[RATEIO-DIMENSOES]] ([BRIEF](../accounting/BE-INCR-RATEIO-DIMENSOES-brief.md)) e o rateio no título ([BRIEF](../accounting/BE-INCR-RATEIO-TITULO-APLICABILIDADE-brief.md)) | item 5 |
 | 7 | [[INDICADORES-CUSTOM]] ([BRIEF](../accounting/BE-INCR-INDICADORES-CUSTOM-brief.md)) | nada; o PR-8 espera os itens 4 e 9 |
 | 8 | [[RB-CONTABIL]] ([BRIEF](../accounting/BE-INCR-RB-CONTABIL-brief.md)) | itens 5 e 7 |
-| 9 | [[ALERTAS-ASSINATURAS]] ([BRIEF](../accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md)) | item 4; onda 1, item 7 (a porta); o alerta por indicador espera o item 7 |
+| 9 | [[ALERTAS-ASSINATURAS]] ([BRIEF](../accounting/BE-INCR-ALERTAS-ASSINATURAS-brief.md)) | onda 2, item 10; item 4; o alerta por indicador espera o item 7 |
 | 10 | [[ALCADA-PAGAMENTO]] ([BRIEF](../accounting/BE-INCR-ALCADA-PAGAMENTO-brief.md)) | onda 2, item 11; [[USUARIOS-DO-TENANT]] |
 
 **Frases de autorização.** Uma por onda, ou o nome do BRIEF sozinho (a frase exata de cada um está no fim do BRIEF):
