@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../components/ui/Modal';
 import { CrmService } from '../../../lib/services/crm.service';
-import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
-import { installedCrmModules, type CrmModuleKey } from '../lib/crmModules';
+import { useCrmModules } from '../hooks/useCrmModules';
+import { stageAtOffset } from '../lib/stages';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
 import { notify } from '../../../lib/notifications/notify';
 import type { CrmRecord } from '../hooks/useCrmData';
@@ -12,6 +12,7 @@ import { formatDate, formatTimestamp } from '../lib/dates';
 import { GradientHeader } from './ui/GradientHeader';
 import { ScoreGauge } from './ui/ScoreGauge';
 import { StatusBadge } from './ui/StatusBadge';
+import { SectionCard } from './ui/SectionCard';
 import { BantBars } from './ui/BantBars';
 import { ProposalCaptureModal } from './ProposalCaptureModal';
 import { NoShowCaptureModal } from './NoShowCaptureModal';
@@ -30,15 +31,6 @@ interface Lead360ModalProps {
   lead: CrmRecord | null;
   stages: CrmRecord[];
   onChanged: () => void | Promise<void>;
-}
-
-function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-neutral-900">
-      <h2 className="mb-4 text-[10px] font-black uppercase tracking-widest text-gray-400">{title}</h2>
-      {children}
-    </section>
-  );
 }
 
 /**
@@ -61,49 +53,25 @@ export function Lead360Modal({ isOpen, onClose, lead, stages, onChanged }: Lead3
   // Set while collecting the no-show resolution (reschedule / revert one stage).
   const [recordingNoShow, setRecordingNoShow] = useState(false);
   const [noShowSaving, setNoShowSaving] = useState(false);
-  // H2 21-3: conversão exige CRM-2A + CRM-2B; oportunidade exige CRM-3 (409 do servidor sem eles). Mesma regra do
-  // CrmNav: até a lista chegar só o CRM-0; se ela falhar, mostra tudo (sem esconder por erro).
-  const [modules, setModules] = useState<Set<CrmModuleKey> | 'all'>(() => new Set<CrmModuleKey>(['CRM-0']));
-  useEffect(() => {
-    let alive = true;
-    DynamicTableService.getTables()
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? (res.data as { internalName?: string | null }[]) : [];
-        if (alive) setModules(installedCrmModules(list.map((x) => x?.internalName)));
-      })
-      .catch(() => {
-        if (alive) setModules('all');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const has = (m: CrmModuleKey) => modules === 'all' || modules.has(m);
+  // H2 21-3: conversão exige CRM-2A + CRM-2B; oportunidade exige CRM-3 (409 do servidor sem eles). Mesma regra do CrmNav.
+  const has = useCrmModules();
   const canConvert = has('CRM-2A') && has('CRM-2B');
   const canCreateOpp = has('CRM-3');
 
   const d = lead?.data ?? {};
   const isConverted = String(d.status ?? '') === 'Converted';
 
-  const nextStage = useMemo(() => {
-    if (!lead) return undefined;
-    const ordered = [...stages]
-      .filter((s) => String(s.data?.pipelineId ?? '') === String(d.pipelineId ?? ''))
-      .sort((a, b) => Number(a.data?.order ?? 0) - Number(b.data?.order ?? 0));
-    const currentIdx = ordered.findIndex((s) => s.id === String(d.stageId ?? ''));
-    return currentIdx >= 0 ? ordered[currentIdx + 1] : undefined;
-  }, [lead, stages, d.pipelineId, d.stageId]);
+  const nextStage = useMemo(
+    () => (lead ? stageAtOffset(stages, d.pipelineId, d.stageId, 1) : undefined),
+    [lead, stages, d.pipelineId, d.stageId],
+  );
 
   // The previous stage in pipeline order — supplies `previousStageId` for the
   // no-show "revert" option and gates whether reverting is possible at all.
-  const prevStage = useMemo(() => {
-    if (!lead) return undefined;
-    const ordered = [...stages]
-      .filter((s) => String(s.data?.pipelineId ?? '') === String(d.pipelineId ?? ''))
-      .sort((a, b) => Number(a.data?.order ?? 0) - Number(b.data?.order ?? 0));
-    const currentIdx = ordered.findIndex((s) => s.id === String(d.stageId ?? ''));
-    return currentIdx > 0 ? ordered[currentIdx - 1] : undefined;
-  }, [lead, stages, d.pipelineId, d.stageId]);
+  const prevStage = useMemo(
+    () => (lead ? stageAtOffset(stages, d.pipelineId, d.stageId, -1) : undefined),
+    [lead, stages, d.pipelineId, d.stageId],
+  );
 
   // Run the transition; proposal stages pass the captured amount/currency/win%
   // so the backend can create the proposal (it requires an amount).

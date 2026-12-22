@@ -29,7 +29,7 @@ registros: ["server/src/lib/factory.ts", "server/src/routes/accounting.ts", "ser
   linha de parâmetro legal com vigência. A prorrogação pontual e a calamidade (art. 40-A) entram como linhas novas.
 - **Job diário** (clone do `LegalParamsRecalcScheduler` + `TaxAssessmentRecalcService`): materializa as ocorrências,
   checa os pré-requisitos (erro nomeado do serviço dono), calcula a prévia, confirma o que a política do tenant permite
-  (opt-in por família, perto do vencimento, período fechado), gera Reinf e MIT, e deixa ao humano PGDAS-D/DAS oficial,
+  (opt-in por família, a partir do dia de corte, com o período aberto: F-CF-6 a), gera Reinf e MIT, e deixa ao humano PGDAS-D/DAS oficial,
   PVA, encerramento no MIT e transmissão.
 - **Rotas:** `GET` do calendário com a situação do prazo derivada na leitura; reprocessar uma; marcação humana auditada;
   entrada da ocorrência (deduções e retenções sofridas).

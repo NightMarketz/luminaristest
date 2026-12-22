@@ -479,3 +479,99 @@ PRE-ADR §8, itens 1–8. O que trava:
   ([[D-2026-11-22-GUARDA-A1-TODOS-OS-USOS]]).
 - Baixa automática do título de imposto pela conciliação quando o pagamento aparece (item C3 do handoff de 21/11).
 - Com a guarda do A1 de volta (F-IC-2 → b), o F-REINF-2 (transmissão da Reinf pelo webservice) pode usar o mesmo A1 guardado no mTLS. A decisão é do nó EFD-REINF.
+
+---
+
+## Critérios de aceite (emenda de 22/12/2026)
+
+Esta seção soma os critérios de aceite que faltavam. Ela não muda fork, contrato nem checklist.
+Risco: **este BRIEF não foi emendado pelo país na borda**, usa os nomes antigos do ciclo fiscal e não tem `executa`. Ele
+não pode ir a código como está (tabela no fim, 1ª e 2ª linhas).
+
+- **Autorização:** dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)"
+  ([[D-2026-12-22-LIDER-DE-MERCADO]]). Cobre PR só de documento.
+- **De onde vêm:** cada critério cita o PR e o item do §1. Os números vêm do próprio checklist e de
+  `docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md`.
+- **Nomes do ciclo:** os critérios usam os nomes de hoje (`COMPLETED`, `AWAITING_HUMAN`), não os do checklist.
+
+### Caminho feliz
+
+1. **Dado** os exemplos literais do dossiê (`D13`, `D14`, `D19`), **quando** `montarEnvelope` e `lerResposta` rodam,
+   **então** `dados` vai e volta como string JSON e `contratante.tipo` é 2 (PR-0, item 2) — *Verificação:* `unit`
+2. **Dado** cada status da tabela do item 3, **quando** `classificarHttp` roda, **então** 200, 202 e 304 dão `OK`; 400,
+   403 e 404 dão `RECUSADO`; 504 dá `INDETERMINADO`; 429, 500 e 503 dão `INDISPONIVEL` (PR-0, item 3) — *Verificação:*
+   `unit`, um caso por linha
+3. **Dado** o modo `CONTRIBUINTE` com `FiscalCertificate` vivo do mesmo CNPJ, **quando** a credencial é gravada e
+   testada, **então** as chaves ficam cifradas, o `GET` não devolve segredo e o teste grava `verificadaEm` chamando só o
+   serviço gratuito (PR-1, item 10) — *Verificação:* `integration`
+4. **Dado** uma apuração do Simples aprovada com `{ aprovar: true }`, **quando** a entrega roda contra o `ReceitaFake`,
+   **então** a declaração é transmitida e o DAS é registrado com o número e o valor da resposta, sem digitação (PR-2,
+   itens 16 e 17) — *Verificação:* `integration`
+5. **Dado** uma apuração do X7 `CONFIRMED`, **quando** o `POST /api/accounting/darfs` roda, **então** o `SourceDocument`
+   é gravado com PDF, código de barras e Pix; nova data de consolidação gera novo DARF e o anterior fica como histórico
+   (PR-3, item 20) — *Verificação:* `integration`
+6. **Dado** um `MitExport` vigente e o corpo com `atestoSemOutrosDebitos: true`, **quando** o encerramento roda,
+   **então** vai o mesmo `conteudo` do arquivo, sem recalcular, e o `protocoloEncerramento` é gravado (PR-5, item 24) —
+   *Verificação:* `integration`
+7. **Dado** o fluxo de ponta a ponta com o fake (Simples e Presumido), **quando** roda duas vezes seguidas, **então** a
+   1ª leva as ocorrências a `COMPLETED` e a 2ª faz 0 chamadas cobráveis (PR-6, item 28) — *Verificação:* `integration`
+
+### Negativos e bordas
+
+8. **Dado** duas chamadas concorrentes com a mesma `chaveIdempotencia`, **quando** as duas executam, **então** só uma
+   chega à porta; depois de um 504, a consulta que acha o recibo resolve para `OK` sem 2º envio (PR-1, item 12) —
+   *Verificação:* `integration`
+9. **Dado** a transmissão aceita e o `GERARDAS12` respondendo 503, **quando** o job passa de novo, **então** há 1
+   declaração e o DAS é registrado na 2ª passada, sem retransmitir a declaração (PR-2, item 17) — *Verificação:*
+   `integration`
+10. **Dado** a comparação da Receita divergindo do nosso valor, **quando** a entrega roda, **então** recebe 409
+    `PGDASD_DIVERGE` com a diferença por tributo e nada é transmitido; retificadora sem `confirmarRetificacao` recebe 409
+    `PGDASD_RETIFICADORA_SEM_CONFIRMACAO` (PR-2, itens 15 e 16) — *Verificação:* `integration`
+11. **Dado** `INTEGRA_CONTADOR_AMBIENTE=producao` sem `RECEITA_GUARDA_PARECER_REF`, **quando** o gateway é escolhido,
+    **então** sai `disabled` com `RECEITA_GUARDA_SEM_PARECER` e 0 chamadas; trial e fake seguem habilitados (PR-1, item
+    11a) — *Verificação:* `unit`
+12. **Dado** uma PJ sem credencial, **quando** uma apuração é confirmada, **então** nada muda em relação a hoje e
+    nenhuma chamada sai; contratante diferente do CNPJ do certificado recebe 400 `RECEITA_CONTRATANTE_DIVERGE`; usuário
+    sem a policy da credencial recebe 403 (PR-0 item 6, PR-1 item 10, PR-3 item 21) — *Verificação:* `integration`
+13. **Dado** o encerramento do MIT sem atesto, **quando** a rota é chamada, **então** recebe 409 `MIT_ATESTO_AUSENTE`;
+    `MitExport` defasado recebe 409; o modo `PROCURADOR` recebe 409 `MIT_PROCURACAO_DESCONHECIDA` (PR-5, item 24) —
+    *Verificação:* `integration`
+14. **Dado** a DEFIS de 2027 em diante, **quando** a entrega é pedida, **então** a rota recusa com
+    `DEFIS_EXTINTA_USE_PGDASD_ANUAL`; a DASN-SIMEI com a capacidade desligada recebe 409
+    `RECEITA_SERVICO_NAO_IMPLANTADO`, com 0 chamadas; o PA 2026-11 sem folha recebe `PGDASD_FOLHA_OBRIGATORIA` (PR-2,
+    itens 14, 18a e 18b) — *Verificação:* `unit` + `integration`
+
+- [ ] **Não funcional:** timeout do cliente HTTP = 30 s (item 7); 2ª rodada do fluxo completo com 0 chamadas cobráveis
+  (item 28); Serpro fora do ar ou sem credencial não bloqueia a venda nem a apuração (destino §14, "Disponibilidade") —
+  *Verificação:* `unit` no PR-0 e `integration` no PR-6
+
+### Fora de escopo (emenda)
+
+- A contratação do Serpro e o parecer de advogado sobre a guarda do A1 (RB-IC-0): são do dono.
+- A tela (`FE-INCR-INTEGRA-CONTADOR`) e a baixa financeira do título (item 22).
+- Reinf, ECD e ECF: não estão na API.
+- Automatizar a outorga da procuração: a IN RFB 2.320/2026 art. 13 veda (item 10).
+
+### Contradições com a `main` de hoje (`1df0bfe71`)
+
+| O BRIEF diz | A `main` diz | Grau | O que fazer |
+|---|---|---|---|
+| Arquivos novos em `features/accounting/receita/**` e serviços no centro (§7) | `ADR-PAIS-NA-BORDA` Accepted em 24/11. Receita Federal e Serpro são instância brasileira. Este BRIEF não cita `paises/` nenhuma vez | verificado (busca por `paises/`, "país na borda" e `PAIS-NA-BORDA`: 0) | **emendar pelo país na borda antes do `executa`**. Não fiz aqui: muda contrato e write-set. Lacuna `L-20261222-172451-ccef` |
+| `ObrigacaoFiscalOcorrencia`, `AGUARDANDO_HUMANO`, `ARQUIVO_GERADO`, `CONCLUIDA`, `CicloFiscalService` (itens 22, 25 e 26; §0) | o BRIEF do ciclo foi renomeado em 24/11: `TaxObligationOccurrence`, `AWAITING_HUMAN`, `FILE_GENERATED`, `COMPLETED`, `ComplianceCycleService` (`BE-INCR-CICLO-FISCAL-brief.md:51-59`) | verificado | a mesma emenda troca os nomes (mesma lacuna) |
+| §0: "BRIEF do ciclo fiscal (PR #1322, não em `main`)" | o BRIEF do ciclo está em `main`; o código dele, não (nó `CICLO-FISCAL`, `prs: []`) | verificado | o PR-6 segue esperando o código do ciclo |
+| `dfe/DfeEmissorPort.ts` e `dfe/resolveEmissor.ts` (§0, moldes) | `features/accounting/ports/DfeEmissorPort.ts` e `features/accounting/adapters/dfe/resolveEmissor.ts` | verificado | usar o caminho novo |
+| `SimplesApuracaoService.calcular:361` e `registrarDas:388` | `:367` e `:394` | verificado | só deslocamento de linha |
+| `ProfitDistributionService.ts:282` e `InterestOnEquityService.ts:273` | `:283` (DARF 1841) e `:273` (DARF 5706) | verificado | nada a fazer |
+| `ReinfTransmissorPort` em `lib/reinf.ts:129` | confere | verificado | nada a fazer |
+| `features/accounting/audit/auditCanonical.ts` (item 13) | `features/accounting/domain/audit/auditCanonical.ts` | verificado | usar o caminho novo |
+| §7: 7 PRs em pilha na `integration/integra-contador` | regra de hoje (`CLAUDE.md`, "PR, merge e deploy"): PR em cima de PR é proibido | verificado | cada PR sai da `main`; sem credencial nada muda, então nenhum quebra a `main` sozinho (lacuna `L-20261222-172451-682f`) |
+
+### O que a revisão deve conseguir provar
+
+| PR | Critérios | Comando | Invariante que não pode quebrar |
+|---|---|---|---|
+| PR-0 | 1, 2 | `npx jest <caminho> --selectProjects unit` | sem rede e sem Prisma; a porta nunca é chamada de plugin nem do motor |
+| PR-1 | 3, 8, 11, 12 | integração com `--runInBand` | segredo, senha, payload e CPF nunca saem em resposta, log ou auditoria (item 13); `INDETERMINADO` nunca reenvia |
+| PR-2 | 4, 9, 10, 14 | integração com `--runInBand` | declaração transmitida nunca é retransmitida |
+| PR-3 a PR-5 | 5, 6, 12, 13 | integração com `--runInBand` | o MIT enviado é o arquivo gravado, sem recálculo |
+| PR-6 | 7 | integração com `--runInBand` | nenhum estado novo na ocorrência do ciclo |

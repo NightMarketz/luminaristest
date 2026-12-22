@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
+import { intlLocale } from '@/lib/utils/locale';
 import { filterByQuery } from '../../../shared/utils/formatters';
 import { getSearchableFields } from '../../shared/utils/sortUtils';
 import type { SortOption } from '../../shared/SortSelect';
@@ -14,7 +15,6 @@ import type { IDynamicTableData } from '../../../components/shared/dynamic-table
 // ─────────────────────────────────────────────────────────────
 
 const ITEMS_PER_PAGE = 25;
-const LOCALE_MAP: Record<string, string> = { en: 'en-US', pt: 'pt-BR', de: 'de-DE' };
 
 // ─────────────────────────────────────────────────────────────
 
@@ -38,7 +38,7 @@ export function useInventoryLogic({
     movementsSchema,
 }: UseInventoryLogicProps) {
     const { i18n } = useTranslation();
-    const activeLocale = LOCALE_MAP[i18n.language] || 'en-US';
+    const activeLocale = intlLocale(i18n.language);
 
     // --- Filtering State ---
     const [query, setQuery]               = useState('');

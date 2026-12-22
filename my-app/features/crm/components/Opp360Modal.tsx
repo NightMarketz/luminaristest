@@ -8,8 +8,10 @@ import type { CrmRecord } from '../hooks/useCrmData';
 import type { ProposalCapture } from '../hooks/useOppPipelineBoard';
 import { GradientHeader } from './ui/GradientHeader';
 import { StatusBadge } from './ui/StatusBadge';
+import { SectionCard } from './ui/SectionCard';
 import { ProposalCaptureModal } from './ProposalCaptureModal';
 import { DEFAULT_CURRENCY } from '../lib/constants';
+import { stageAtOffset } from '../lib/stages';
 
 interface Opp360ModalProps {
   isOpen: boolean;
@@ -19,15 +21,6 @@ interface Opp360ModalProps {
   /** id → owner display name (built by the board from the owner-filter options). */
   ownerNames?: Map<string, string>;
   onChanged: () => void | Promise<void>;
-}
-
-function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-neutral-900">
-      <h2 className="mb-4 text-[10px] font-black uppercase tracking-widest text-gray-400">{title}</h2>
-      {children}
-    </section>
-  );
 }
 
 /**
@@ -45,14 +38,10 @@ export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, 
 
   const d = opportunity?.data ?? {};
 
-  const nextStage = useMemo(() => {
-    if (!opportunity) return undefined;
-    const ordered = [...stages]
-      .filter((s) => String(s.data?.pipelineId ?? '') === String(d.pipelineId ?? ''))
-      .sort((a, b) => Number(a.data?.order ?? 0) - Number(b.data?.order ?? 0));
-    const currentIdx = ordered.findIndex((s) => s.id === String(d.stageId ?? ''));
-    return currentIdx >= 0 ? ordered[currentIdx + 1] : undefined;
-  }, [opportunity, stages, d.pipelineId, d.stageId]);
+  const nextStage = useMemo(
+    () => (opportunity ? stageAtOffset(stages, d.pipelineId, d.stageId, 1) : undefined),
+    [opportunity, stages, d.pipelineId, d.stageId],
+  );
 
   const currentStageName = useMemo(() => {
     const stage = stages.find((s) => s.id === String(d.stageId ?? ''));

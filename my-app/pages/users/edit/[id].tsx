@@ -272,11 +272,11 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
             onClick={() => router.push('/users')}
             className="flex items-center text-sm font-bold text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-colors mb-2"
           >
-            ← Voltar para lista
+            {t('userFormBackToList', '← Voltar para lista')}
           </button>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">{t('userEditTitle')}</h1>
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mt-1">
-            Atualize as informações, permissões e opções de segurança.
+            {t('userEditSubtitle', 'Atualize as informações, permissões e opções de segurança.')}
           </p>
         </div>
 
@@ -299,7 +299,7 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
           <div className="bg-white dark:bg-neutral-900 border border-gray-200/60 dark:border-gray-800/60 rounded-md overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-gray-50/50 dark:bg-neutral-900/50 flex justify-between items-center">
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">
-                Informações da Conta
+                {t('userFormAccountSection', 'Informações da Conta')}
               </h3>
               <span className="text-[11px] font-mono text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded">
                 ID: {originalUser.id}
@@ -406,7 +406,7 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
           <div className="bg-white dark:bg-neutral-900 border border-gray-200/60 dark:border-gray-800/60 rounded-md overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-gray-50/50 dark:bg-neutral-900/50">
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">
-                Segurança
+                {t('userFormSecuritySection', 'Segurança')}
               </h3>
             </div>
             <div className="p-6 space-y-5 flex flex-col">
@@ -443,7 +443,7 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
               onClick={() => router.push('/users')}
               className="h-10 px-5 flex justify-center items-center rounded-md text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
             >
-              Cancelar
+              {t('cancel', 'Cancelar')}
             </button>
             <button
               type="submit"
@@ -456,7 +456,7 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  Salvando...
+                  {t('userFormSaving', 'Salvando...')}
                 </>
               ) : (
                 t('userEditSaveButton', 'Salvar Alterações')

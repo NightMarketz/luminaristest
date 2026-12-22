@@ -48,7 +48,7 @@ export interface ItemAction {
     droppedY?: number;
     newLayout?: DashboardGridItem[];
     itemId?: string;
-    config?: any;
+    config?: unknown;
     layoutItems?: DashboardGridItem[];
   };
 }

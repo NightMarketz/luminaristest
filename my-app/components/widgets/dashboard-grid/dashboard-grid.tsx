@@ -363,7 +363,7 @@ export default function DashboardGrid() {
           <AnalyticsWidget
             id={item.id}
             onClose={() => removeWidget(item.id)}
-            initialConfig={item.widgetConfig}
+            initialConfig={item.widgetConfig as React.ComponentProps<typeof AnalyticsWidget>['initialConfig']}
             onConfigChange={(config) => updateWidgetConfig(item.id, config)}
           />
         );
@@ -373,7 +373,7 @@ export default function DashboardGrid() {
           <ErpViewWidget
             id={item.id}
             onClose={() => removeWidget(item.id)}
-            initialConfig={item.widgetConfig}
+            initialConfig={item.widgetConfig as React.ComponentProps<typeof ErpViewWidget>['initialConfig']}
             onConfigChange={(config) => updateWidgetConfig(item.id, { ...config })}
           />
         );

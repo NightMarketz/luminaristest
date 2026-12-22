@@ -137,3 +137,90 @@ Direto (sem fork): entrega BE → FE (escolhida com a opção (c) da decisão #1
    (fora do F-W3-1); o item 7 só troca o gate.
 3. **`isTextTabular`** (`OpenAIService.ts:378`) usa o mesmo padrão `=== 'true'` fora da entrevista — mesma classe,
    outro módulo.
+
+---
+
+## Critérios de aceite (emenda de 22/12/2026)
+
+Esta seção soma os critérios de aceite que faltavam. Ela não muda fork, contrato nem checklist.
+Risco: o defeito continua em `main` e este BRIEF ainda não tem `executa`. Os três forks do §3 **já estão ratificados**,
+embora o §3 ainda diga "PENDENTE" (tabela no fim).
+
+- **Autorização:** dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)"
+  ([[D-2026-12-22-LIDER-DE-MERCADO]]). Cobre PR só de documento.
+- **De onde vêm:** cada critério cita o item do §1. Os critérios já usam o ramo ratificado de cada fork: F-W3-C1 (a),
+  F-W3-C2 (a) e F-W3-C3 (a).
+- **Camada de verificação:** `unit` no servidor, com o `OpenAIService` falso; `vitest` na tela.
+
+### Caminho feliz
+
+1. **Dado** o estágio `CONFIRMING_BUSINESS` e o classificador devolvendo `confirmed`, **quando** o turno roda, **então**
+   avança a `MATCHING_PRESET`, e a chamada de texto livre que esperava `'true'` não existe mais (item 1) — *Verificação:*
+   `unit`
+2. **Dado** o classificador devolvendo `rejected` e a IA falsa respondendo com `SUMMARY:`, **quando** o turno roda,
+   **então** volta por `DISCOVERING_BUSINESS` e devolve `nextStage: 'CONFIRMING_BUSINESS'` com o resumo novo (item 3) —
+   *Verificação:* `unit`
+3. **Dado** o corpo com `summaryChoice: 'confirm'` e o texto "não", **quando** o turno roda, **então** avança a
+   `MATCHING_PRESET` com 0 chamadas ao classificador; com `summaryChoice: 'correct'`, responde o texto fixo "O que está
+   diferente no seu negócio?" com `nextStage: 'DISCOVERING_BUSINESS'`, com 0 chamadas à IA (item 4) — *Verificação:*
+   `unit`
+4. **Dado** qualquer turno que devolve `nextStage: 'CONFIRMING_BUSINESS'`, **quando** a resposta é lida, **então** traz
+   `choicePrompt { kind: 'business_summary', reason }` com `reason` em `initial`, `unclear` ou `error` (item 5) —
+   *Verificação:* `unit`, um caso por `reason`
+5. **Dado** o estágio `IDENTIFYING_ENTITIES` e o classificador devolvendo `enough`, **quando** o turno roda, **então**
+   vai a `COMPLETED` (item 7) — *Verificação:* `unit`
+
+- [ ] Com `choicePrompt.kind === 'business_summary'`, a tela mostra os botões "Sim, está certo" e "Não, corrigir"; com
+  `creation_type`, mostra os botões da parte (b) e não estes (item 9) — *Verificação:* `vitest`
+- [ ] Um clique num dos dois botões faz 1 `fetch` com `summaryChoice`, sem abrir modal (item 10) — *Verificação:*
+  `vitest`
+- [ ] O campo de texto continua visível e habilitado ao lado dos botões (item 11) — *Verificação:* `vitest`
+
+### Negativos e bordas
+
+6. **Dado** o classificador devolvendo `unclear` ou `null`, **quando** o turno roda, **então** não avança: repete "Isso
+   está correto?" com o mesmo resumo e `reason: 'unclear'` (item 2) — *Verificação:* `unit`
+7. **Dado** o `classifyIntoEnum` lançando exceção, **quando** o turno roda, **então** não avança, não devolve
+   `CANNOT_PROCEED` e repete a pergunta com `reason: 'error'` (item 6; F-W3-C2 a) — *Verificação:* `unit`
+8. **Dado** o estágio `IDENTIFYING_ENTITIES` e o classificador devolvendo `null`, **quando** o turno roda, **então**
+   permanece no estágio e continua perguntando (item 7) — *Verificação:* `unit`
+9. **Dado** o corpo com `summaryChoice` fora de `confirm` e `correct`, ou com chave desconhecida, **quando** chega ao
+   `POST /api/dashboard/ai/ChatInterview`, **então** o schema recusa com 400; `choice: 'create'` continua válido só para
+   a parte (b) (item 4; F-W3-C1 a) — *Verificação:* `unit` do DTO
+
+- [ ] Dois cliques seguidos no mesmo botão fazem 1 `fetch`: os botões ficam desabilitados enquanto a chamada está em voo
+  (item 12) — *Verificação:* `vitest`
+- [ ] As chaves novas existem em `common` pt e en, com paridade (item 13) — *Verificação:* `skill-audit` (wiring) +
+  `cd my-app && npx tsc --noEmit`
+
+- [ ] **Não funcional:** caminho do botão com 0 chamadas à IA (item 4); 2 cliques = 1 `fetch` (item 12); falha da IA no
+  resumo com 0 entrevistas encerradas por `CANNOT_PROCEED` (item 6) — *Verificação:* `unit` e `vitest` acima
+
+### Fora de escopo (emenda)
+
+- A chamada de reconhecimento desperdiçada no caminho de texto e o `IDENTIFYING_ENTITIES` → `COMPLETED` sem `presetKey`
+  (§6, achados 1 e 2).
+- O sign-off de browser em build de produção (item 13): gate humano por runbook.
+- Largura de 375 px e uso só pelo teclado: o destino §14 exige isso das telas críticas (venda, receber, pagar), e o
+  wizard não está na lista. Não entra como critério desta emenda.
+- `WIZARD-W3-ESCOLHA-CRIACAO`: já implementado.
+
+### Contradições com a `main` de hoje (`1df0bfe71`)
+
+| O BRIEF diz | A `main` diz | Grau | O que fazer |
+|---|---|---|---|
+| §3 e cabeçalho: forks F-W3-C1..C3 "RATIFICAÇÃO PENDENTE" | ratificados em 21/10, os três em (a) (`docs/plano/decisoes/D-2026-10-21-CHAT-C-FORKS.md:22-24`) | verificado | vale a cédula; falta só o `executa` (lacuna `L-20261222-172452-4b85`, G5) |
+| `features/interview/InterviewService/InterviewService.ts`, `=== 'true'` na l. 174 | `features/interview/services/InterviewService/InterviewService.ts:176` | verificado | usar o caminho novo; o defeito segue lá |
+| `features/interview/InterviewService/PromptConfig.ts:20-29` | `features/interview/services/InterviewService/PromptConfig.ts:21` (`CONFIRMING_BUSINESS`) e `:26` (`IDENTIFYING_ENTITIES`) | verificado | usar o caminho novo |
+| `OpenAIService.ts:306-322` (`classifyIntoEnum`) | `server/src/lib/openai/OpenAIService.ts:325` | verificado | só deslocamento de linha |
+| `ChatInterviewDto.ts:25`; `interviewController.ts:59` | `:27` e `:60` | verificado | só deslocamento de linha |
+| `InterviewTypes.ts:54` (`choicePrompt` só com `creation_type`) | confere | verificado | nada a fazer |
+| `index.tsx:163` monta o `CreationChoice` | `my-app/features/interview/components/AiInterviewSetup/index.tsx:174` | verificado | só deslocamento de linha |
+| §6 achado 3: `isTextTabular` (`OpenAIService.ts:378`) usa `=== 'true'` | o nome não existe mais em `server/src` (busca por `isTextTabular` e por `=== 'true'` em `lib/` e `features/interview/`) | verificado | o achado 3 caducou |
+
+### O que a revisão deve conseguir provar
+
+| Incremento | Critérios | Comando | Invariante que não pode quebrar |
+|---|---|---|---|
+| BE (itens 1 a 8) | 1 a 9 | `cd server && npx jest src/features/interview --selectProjects unit` | a parte (b) não muda: `StageHandlers.creationType.test.ts` e `StageHandlers.choice.test.ts` seguem verdes (item 8) |
+| FE (itens 9 a 13) | as caixas de tela | `cd my-app && npx vitest run features/interview` | o botão vence o texto; confirmar o resumo não cria nada |

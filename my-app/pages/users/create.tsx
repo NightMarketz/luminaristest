@@ -84,11 +84,11 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
             onClick={() => router.push('/users')}
             className="flex items-center text-sm font-bold text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-colors mb-2"
           >
-            ← Voltar para lista
+            {t('userFormBackToList', '← Voltar para lista')}
           </button>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">{pageTitle}</h1>
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mt-1">
-            Preencha os dados abaixo para cadastrar um novo integrante.
+            {t('userCreateSubtitle', 'Preencha os dados abaixo para cadastrar um novo integrante.')}
           </p>
         </div>
 
@@ -111,7 +111,7 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
           <div className="bg-white dark:bg-neutral-900 border border-gray-200/60 dark:border-gray-800/60 rounded-md overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-gray-50/50 dark:bg-neutral-900/50">
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">
-                Informações da Conta
+                {t('userFormAccountSection', 'Informações da Conta')}
               </h3>
             </div>
             <div className="p-6 space-y-5 flex flex-col">
@@ -131,7 +131,7 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
                     required
                     data-own-style
                     className="w-full pl-9 pr-4 py-2.5 text-sm bg-gray-50 dark:bg-neutral-800 border border-gray-200/60 dark:border-gray-700/60 rounded-md text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all font-medium"
-                    placeholder="Ex: João da Silva"
+                    placeholder={t('userCreateNameExample', 'Ex: João da Silva')}
                     value={formData.name}
                     onChange={handleFormChange}
                   />
@@ -215,14 +215,14 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
           <div className="bg-white dark:bg-neutral-900 border border-gray-200/60 dark:border-gray-800/60 rounded-md overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-gray-50/50 dark:bg-neutral-900/50">
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">
-                Segurança
+                {t('userFormSecuritySection', 'Segurança')}
               </h3>
             </div>
             <div className="p-6 space-y-5 flex flex-col">
 
               <div className="flex flex-col gap-1.5 w-full">
                 <label htmlFor="password" className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                  Senha Inicial <span className="text-red-500">*</span>
+                  {t('userCreatePasswordLabel', 'Senha Inicial')} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none opacity-50">
@@ -242,7 +242,7 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
                     onChange={handleFormChange}
                   />
                 </div>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 font-medium">O usuário poderá alterar sua senha depois através da página &quot;Meu Perfil&quot;.</p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 font-medium">{t('userCreatePasswordNote', 'O usuário poderá alterar sua senha depois através da página "Meu Perfil".')}</p>
               </div>
 
             </div>
@@ -254,7 +254,7 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
               onClick={() => router.push('/users')}
               className="h-10 px-5 flex justify-center items-center rounded-md text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
             >
-              Cancelar
+              {t('cancel', 'Cancelar')}
             </button>
             <button
               type="submit"
@@ -267,7 +267,7 @@ function CreateUserPage(props: InferGetServerSidePropsType<typeof getServerSideP
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  Salvando...
+                  {t('userFormSaving', 'Salvando...')}
                 </>
               ) : (
                 submitButtonText
