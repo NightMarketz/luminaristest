@@ -43,8 +43,9 @@ O item (5) da segunda pergunta é o F-FA-14, do fechamento assistido. Não é de
 O PRE-ADR punha o repasse ao parceiro como último incremento de `TESOURARIA`. Com a opção (a), a peça muda o lançamento
 da venda, que é o vínculo contábil de cada unidade. Ela ganhou nó próprio, [[REPASSE-PARCEIRO]], por três motivos:
 espera a resposta do contador e a lei dos tributos retidos; mexe no mesmo arquétipo que a [[VENDA-PARCELADA]] e entra
-depois dela; e o revisor precisa olhar uma coisa só. Leitura da sessão, a confirmar pelo dono: o questionário decidiu
-**quando** separar a cota, não **em qual nó**.
+depois dela; e o revisor precisa olhar uma coisa só. O dono confirmou o nó próprio
+(chat, 22/12/2026, 9º questionário: "Aceitar as 8 (Recomendado)", item 8: "O repasse ao profissional-parceiro ganha um
+item próprio no plano, porque muda o lançamento da venda.").
 
 ## Pergunta que fica aberta (ao contador)
 

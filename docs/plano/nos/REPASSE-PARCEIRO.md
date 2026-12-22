@@ -26,7 +26,9 @@ registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/
 
 **Por que nó próprio.** O PRE-ADR punha o repasse como último incremento de `TESOURARIA`. A resposta do dono, "Já na
 venda", faz a peça mudar o lançamento da venda. Isso não é tesouraria, espera o contador, e pede revisão separada.
-Leitura da sessão de planejamento, a confirmar pelo dono: o questionário decidiu quando separar, não em qual nó.
+O dono confirmou o nó próprio
+(chat, 22/12/2026, 9º questionário: "Aceitar as 8 (Recomendado)", item 8: "O repasse ao profissional-parceiro ganha um
+item próprio no plano, porque muda o lançamento da venda.").
 
 ## Docs
 
