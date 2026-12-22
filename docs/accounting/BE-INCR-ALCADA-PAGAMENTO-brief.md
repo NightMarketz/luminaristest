@@ -1,7 +1,7 @@
 # BE-INCR-ALCADA-PAGAMENTO — quem paga não aprova (BRIEF, servidor e tela)
 
-> **Verdade:** o BRIEF cobre o nó inteiro (L1 do PRE-ADR) em 7 PRs e tem **um** fork pendente, que só trava o último
-> PR. Hoje ninguém é "funcionário" na contabilidade: quem age é sempre o dono (`resolveAccountingScopeInternal.ts:18-19`).
+> **Verdade:** o BRIEF cobre o nó inteiro (L1 do PRE-ADR) em 7 PRs e **não tem fork pendente** (o F-AL-1 foi
+> respondido em 22/12). Hoje ninguém é "funcionário" na contabilidade: quem age é sempre o dono (`resolveAccountingScopeInternal.ts:18-19`).
 > Por isso os PRs 0 a 3 nascem sem efeito para quem já usa, e a alçada só passa a valer com o PR-4, depois do `UT-3`.
 > **Risco:** falta o `executa`. O ponto delicado é a execução depois de aprovar: `registerPayment` faz três gravações
 > separadas e não tem chave contra repetição. Sem a chave e sem o estado `EXECUTING`, uma queda no meio paga duas vezes
@@ -26,7 +26,7 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido, ou lido só em ou
   (pedir, aprovar, pagar), não a senha do banco.
 - **Dois buracos conhecidos, só mostrados em relatório:** vários títulos pequenos do mesmo fornecedor, e a baixa
   confirmada pelo extrato do banco (`L-20261222-180434-b553`).
-- **Uma pergunta para você, sem pressa** (F-AL-1, §8): no reembolso de crédito do cliente, o que somar ao valor.
+- **Reembolso de crédito do cliente:** soma os reembolsos dos últimos 30 dias, como você respondeu (F-AL-1, §8).
 - **Tamanho:** 7 PRs. Os três últimos esperam outros itens (usuários, tesouraria, reembolso).
 
 ## 0. Cabeçalho
@@ -120,7 +120,7 @@ que o limite. Exemplos com limite de R$ 1.000,00.
 | `PAYABLE_PAYMENT` | id do título | valor **original** do título | Título de R$ 1.500,00; pagar R$ 500,00 dele pede aprovação. Título de R$ 999,99 passa direto | PR-2 |
 | `SUPPLIER_ADVANCE` | a `clientKey` do adiantamento | o adiantamento **mais** `sumOpenBySupplier` do fornecedor | Já há R$ 600,00 em aberto; adiantar R$ 400,00 dá 1.000,00 e pede aprovação | PR-5 |
 | `CUSTOMER_REFUND`, venda | `sale:<saleRef>` | o reembolso **mais** o que a venda já reembolsou (`refundedCents`) | Venda com R$ 700,00 já devolvidos; devolver R$ 300,00 pede aprovação | PR-6 |
-| `CUSTOMER_REFUND`, crédito | `credit:<customerRef>` | o reembolso mais os reembolsos de crédito do mesmo cliente: **F-AL-1, pendente** | — | PR-6 |
+| `CUSTOMER_REFUND`, crédito | `credit:<customerRef>` | o reembolso **mais** os reembolsos de crédito do mesmo cliente **registrados nos últimos 30 dias** (F-AL-1) | R$ 700,00 devolvidos há 10 dias; devolver R$ 300,00 pede aprovação. Se foram há 31 dias, passa direto | PR-6 |
 
 - **Contar antes de conferir.** No título não há soma: o valor original não muda (M8). No adiantamento e no reembolso,
   a linha (ou a reserva) é gravada primeiro e a soma é lida depois, na mesma transação, já com ela dentro. Se precisar
@@ -299,12 +299,15 @@ Cada item vira um commit com o id no título.
 - **AL-5.2** Executor `SUPPLIER_ADVANCE`: `targetId` = `clientKey`; executado = existe adiantamento com a `clientKey`.
 - **AL-5.3** Tela de adiantamentos: "Pedir aprovação" e o estado do pedido.
 
-**PR-6 — reembolso a cliente (depois do `ESTORNO-PAGAMENTO` e do `PAGAMENTO-MISTO`; espera o F-AL-1)**
+**PR-6 — reembolso a cliente (depois do `ESTORNO-PAGAMENTO` e do `PAGAMENTO-MISTO`)**
 
 - **AL-6.1** Reembolso de venda: depois da reserva na trava, na mesma transação, compara `refundedCents` já com este
   reembolso; aceita a origem aprovada. Executor com `targetId = sale:<saleRef>`; executado = `SaleRefund` com a
   `idempotencyKey` do conteúdo.
-- **AL-6.2** Reembolso de crédito: o mesmo, com `targetId = credit:<customerRef>` e a soma que o F-AL-1 definir.
+- **AL-6.2** Reembolso de crédito: o mesmo, com `targetId = credit:<customerRef>`. A soma é a dos reembolsos de crédito do
+  cliente, na mesma unidade, já com o que está em curso e sem os desfeitos (F-AL-1). A janela conta pelo **momento do
+  registro** (`createdAt` maior que agora menos 30 × 24 h), nunca pela data digitada: com a data digitada, bastaria
+  lançar o reembolso com data antiga para sair da conta.
 - **AL-6.3** Telas de reembolso: "Pedir aprovação" e o estado do pedido.
 
 ## 4. Contratos (esboço em Zod)
@@ -474,15 +477,21 @@ Extrato, relatório, adiantamento e reembolso:
 29. **Dado** o limite e uma venda com R$ 700,00 já reembolsados, **quando** um funcionário reembolsa mais R$ 300,00,
     **então** 400 `payment_requires_approval` com `comparedCents = "100000"` e a reserva é desfeita —
     *Verificação:* `*.integration.test.ts` (PR-6)
+30. **Dado** o limite e R$ 700,00 de crédito devolvidos ao cliente há 10 dias, **quando** um funcionário devolve mais
+    R$ 300,00 de crédito, **então** 400 `payment_requires_approval` com `comparedCents = "100000"` e a reserva é
+    desfeita; com os R$ 700,00 registrados há 31 dias, **então** o reembolso passa — *Verificação:* `*.integration.test.ts` (PR-6)
+31. **Dado** o limite e R$ 700,00 de crédito devolvidos ontem com data digitada de 60 dias atrás, **quando** um
+    funcionário devolve mais R$ 300,00, **então** 400 `payment_requires_approval`: a janela conta pelo registro, não pela
+    data digitada — *Verificação:* `*.integration.test.ts` (PR-6)
 
 Permissão e tela:
 
-30. **Dado** um funcionário com sessão válida, **quando** chama qualquer rota de `/api/payment-requests` antes do PR-4,
+32. **Dado** um funcionário com sessão válida, **quando** chama qualquer rota de `/api/payment-requests` antes do PR-4,
     **então** 403 `MEMBER_ROUTE_NOT_ENABLED` (nunca 401) — *Verificação:* `*.acceptance.test.ts`
-31. **Dado** o PR-4 e um funcionário com `finance.payables` e sem `finance.payments.approve`, **quando** cria um pedido,
+33. **Dado** o PR-4 e um funcionário com `finance.payables` e sem `finance.payments.approve`, **quando** cria um pedido,
     **então** 201; **quando** tenta aprovar o de um colega, **então** 403; **dado** outro com `finance.payments.approve`
     e sem `finance.payables`, **quando** aprova, **então** o pagamento é registrado — *Verificação:* `*.acceptance.test.ts`
-32. **Dado** um funcionário desligado com um pedido `PENDING`, **quando** o aprovador lista, **então** o pedido aparece
+34. **Dado** um funcionário desligado com um pedido `PENDING`, **quando** o aprovador lista, **então** o pedido aparece
     e pode ser aprovado ou recusado — *Verificação:* `*.integration.test.ts` (PR-4)
 
 - [ ] Aba "Pagamentos a aprovar": cada lista mostra vazio, carregando, erro com "tentar de novo" e sem permissão —
@@ -525,9 +534,9 @@ Comando de integração: `npx jest <caminho> --selectProjects integration --runI
 | **PR-1** | AL-1.1 a 1.7 | critérios 2, 3, 7 a 13 e 30; teste de inventário do gate; guard do `openapi` | criar pedido não toca no título; um pedido vivo por alvo; limite só do dono, fora da política versionada | fecha antes de tocar em `PayableService` |
 | **PR-2** | AL-2.1 a 2.8 | critérios 1, 4 a 6, 14 a 26; testes-guarda 2 a 5 | sem limite, diff zero no pagamento; pedido `EXECUTED` ⇔ exatamente 1 pagamento com a `originKey`; nenhum pagamento com `payreq:` sem pedido aprovado por pessoa; quem pediu ≠ quem aprovou (salvo dono) | sessão própria: mexe em `PayableService` e no job |
 | **PR-3** | AL-3.1 a 3.6 | `npx vitest run my-app/features/accounting`; build; checklist de tela; medição do p95 | a tela nunca chama "pagar" quando a política diz `subject` e o título é do limite para cima; paridade pt/en | fecha a entrega visível ao dono |
-| **PR-4** | AL-4.1 e 4.2 | critérios 31 e 32, com funcionário pela API | dono segue passando; família fechada a quem não tem as duas capacidades | curto; só depois do `UT-3.2` |
+| **PR-4** | AL-4.1 e 4.2 | critérios 33 e 34, com funcionário pela API | dono segue passando; família fechada a quem não tem as duas capacidades | curto; só depois do `UT-3.2` |
 | **PR-5** | AL-5.1 a 5.3 | critérios 27 e 28 | nada gravado quando o gate recusa; a soma inclui a linha em curso | só depois do PR-6 da tesouraria |
-| **PR-6** | AL-6.1 a 6.3 | critério 29 e o que o F-AL-1 acrescentar | a reserva é desfeita quando o gate recusa | só depois do estorno, do misto e do F-AL-1 |
+| **PR-6** | AL-6.1 a 6.3 | critérios 29 a 31 | a reserva é desfeita quando o gate recusa; a janela usa `createdAt` | só depois do estorno e do misto |
 
 Todos saem da `main` e voltam para ela. **Nenhum pede `integration/*`:** sem linha de limite a alçada está desligada, e
 antes do `UT-3` ninguém está sujeito (M2); cada PR sozinho deixa a `main` como estava para quem usa. Todos mexem em
@@ -543,7 +552,7 @@ dinheiro ou acesso: `revisor-independente` obrigatório em todos.
 | PR-3 | `dev/al-3-tela` | `main` | `AccountingView.tsx`, `AccountsPayablePanel.tsx`, `accounting.json` (PR-4 e PR-8 da tesouraria) | PR-2 | cerca de 14 arquivos, 780 linhas | revisor | o dono vê a aba, o limite e o relatório | `git revert` |
 | PR-4 | `dev/al-4-funcionario` | `main` | `capabilities.ts`, `tenantMemberGate.ts` (nó `USUARIOS-DO-TENANT`, PR-9 da tesouraria) | `UT-3.2` na `main`; PR-3 | cerca de 6 arquivos, 250 linhas | revisor (acesso) | funcionário pede; quem tem a capacidade aprova. **A alçada passa a valer** | `git revert`; a família volta a só dono e os pedidos vivos ficam para o dono decidir |
 | PR-5 | `dev/al-5-adiantamento` | `main` | `SupplierAdvanceService.ts`, tela de adiantamentos (tesouraria) | PR-2; PR-6 e PR-8 da tesouraria na `main` | cerca de 8 arquivos, 400 linhas | revisor | adiantamento do limite para cima vira pedido | `git revert`; adiantamento volta a sair direto |
-| PR-6 | `dev/al-6-reembolso` | `main` | serviços de reembolso do estorno e do misto | PR-2; EP-4 do estorno e PM-2.4 do misto na `main`; F-AL-1 respondido | cerca de 10 arquivos, 500 linhas | revisor | reembolso do limite para cima vira pedido | `git revert` |
+| PR-6 | `dev/al-6-reembolso` | `main` | serviços de reembolso do estorno e do misto | PR-2; EP-4 do estorno e PM-2.4 do misto na `main` | cerca de 10 arquivos, 500 linhas | revisor | reembolso do limite para cima vira pedido | `git revert` |
 
 ## 7. Dado que já existe e como reverter
 
@@ -558,7 +567,7 @@ dinheiro ou acesso: `revisor-independente` obrigatório em todos.
 
 | ID | Pergunta | Opções e o que cada uma custa | Recomendação | Fonte | Status |
 |---|---|---|---|---|---|
-| **F-AL-1** | No reembolso de **crédito** do cliente, o que se soma ao valor para comparar com o limite? | (a) **Todos os reembolsos de crédito já feitos ao cliente, desde sempre.** É a letra do PRE-ADR ("da mesma origem"). Custo: cliente antigo, com reembolsos legítimos somando o limite, passa a pedir aprovação em todo reembolso, para sempre. · (b) **Os reembolsos de crédito do cliente nos últimos 30 dias.** Custo: quem espera 31 dias passa por baixo; é uma regra a mais para explicar. · (c) **Só o valor deste reembolso.** Custo: reembolsar em pedaços passa por baixo no mesmo dia; contraria o que o PRE-ADR quis evitar. | **(b)** | PRE-ADR §5 (tabela dos alvos); BRIEF do pagamento misto §2.6 (o crédito é saldo por cliente, sem "origem" única). Odoo e ERPNext não têm aprovação por valor em pagamento nem em reembolso nos módulos varridos (PRE-ADR §6.2, busca incompleta: não é "não respondem") | **RATIFICAÇÃO PENDENTE.** Só trava o AL-6.2 |
+| **F-AL-1** | No reembolso de **crédito** do cliente, o que se soma ao valor para comparar com o limite? | (a) **Todos os reembolsos de crédito já feitos ao cliente, desde sempre.** É a letra do PRE-ADR ("da mesma origem"). Custo: cliente antigo, com reembolsos legítimos somando o limite, passa a pedir aprovação em todo reembolso, para sempre. · (b) **Os reembolsos de crédito do cliente nos últimos 30 dias.** Custo: quem espera 31 dias passa por baixo; é uma regra a mais para explicar. · (c) **Só o valor deste reembolso.** Custo: reembolsar em pedaços passa por baixo no mesmo dia; contraria o que o PRE-ADR quis evitar. | **(b)** | PRE-ADR §5 (tabela dos alvos); BRIEF do pagamento misto §2.6 (o crédito é saldo por cliente, sem "origem" única). Odoo e ERPNext não têm aprovação por valor em pagamento nem em reembolso nos módulos varridos (PRE-ADR §6.2, busca incompleta: não é "não respondem") | **RATIFICADO (b)** — dono, chat, 22/12/2026, 12º questionário: "Últimos 30 dias (Recomendado)" |
 
 **`RESPONDIDO — D-2026-12-03-ODOO`** (consulta feita pela sessão; a skill foi aplicada parte por parte).
 
@@ -680,7 +689,7 @@ controle interno de pagamento em pequena empresa: não conheço obrigação lega
 
 > Executa o BE-INCR-ALCADA-PAGAMENTO, do PR-0 ao PR-3, um PR por vez, da `main` para a `main`, depois do PR-0 da
 > tesouraria. O PR-4 fica para depois do UT-3; o PR-5, para depois do adiantamento da tesouraria; o PR-6, para depois do
-> reembolso e da resposta ao F-AL-1.
+> reembolso (estorno e pagamento misto).
 
 ## 16. OPS-001
 
