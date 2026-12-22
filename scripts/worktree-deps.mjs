@@ -35,7 +35,7 @@ const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules', 'h
 // Saída de worktree (L-20261203-053422-fdb0). `git worktree remove` não apaga as junções e deixa a pasta para trás; aqui
 // os links saem primeiro (só o link, o destino não é seguido), o git remove sem --force e, do que sobrar, só pasta vazia.
 // Como o git apaga sem aviso o que é ignorado, ignorado fora desta lista (um .env, um banco local) também para tudo.
-const DESCARTAVEL = /^server\/generated\/|(^|\/)(dist|\.next|coverage)\/$|\.tsbuildinfo$|(^|\/)next-env\.d\.ts$/;
+const DESCARTAVEL = /^server\/generated\/|^docs\/plano\/_(ANCORAS|INDEX)\.md$|(^|\/)(dist|\.next|coverage)\/$|\.tsbuildinfo$|(^|\/)next-env\.d\.ts$/;
 
 function apagarVazias(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) apagarVazias(path.join(dir, e.name));
