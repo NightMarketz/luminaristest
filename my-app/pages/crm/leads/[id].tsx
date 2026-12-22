@@ -15,19 +15,12 @@ import { CrmLayout } from '../../../features/crm/components/CrmLayout';
 import { GradientHeader } from '../../../features/crm/components/ui/GradientHeader';
 import { ScoreGauge } from '../../../features/crm/components/ui/ScoreGauge';
 import { StatusBadge } from '../../../features/crm/components/ui/StatusBadge';
+import { SectionCard } from '../../../features/crm/components/ui/SectionCard';
+import { stageAtOffset } from '../../../features/crm/lib/stages';
 import { BantBars } from '../../../features/crm/components/ui/BantBars';
 import { MeetingCaptureModal } from '../../../features/crm/components/MeetingCaptureModal';
 import { ProposalCaptureModal } from '../../../features/crm/components/ProposalCaptureModal';
 import type { ProposalCapture } from '../../../features/crm/hooks/useCrmPipelineBoard';
-
-function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-neutral-900">
-      <h2 className="mb-4 text-[10px] font-black uppercase tracking-widest text-gray-400">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 function LeadDetailInner() {
   const { t } = useTranslation('crm');
@@ -43,13 +36,10 @@ function LeadDetailInner() {
   const lead: CrmRecord | undefined = leads.find((l) => l.id === leadId);
   const d = lead?.data ?? {};
 
-  const nextStage = useMemo(() => {
-    const ordered = [...stages]
-      .filter((s) => String(s.data?.pipelineId ?? '') === String(d.pipelineId ?? ''))
-      .sort((a, b) => Number(a.data?.order ?? 0) - Number(b.data?.order ?? 0));
-    const idx = ordered.findIndex((s) => s.id === String(d.stageId ?? ''));
-    return idx >= 0 ? ordered[idx + 1] : undefined;
-  }, [stages, d.pipelineId, d.stageId]);
+  const nextStage = useMemo(
+    () => stageAtOffset(stages, d.pipelineId, d.stageId, 1),
+    [stages, d.pipelineId, d.stageId],
+  );
 
   const runAdvance = async (meetingAt?: string, capture?: ProposalCapture) => {
     if (!lead || !nextStage) return;
