@@ -114,7 +114,7 @@ passa o Odoo com a transmissão da nota ligada ([[X10a]], fora das ondas, sem `e
 | Onda | Ordem dentro da onda | Situação |
 |---|---|---|
 | 1. Confiança | Lote de defeitos abaixo; cookie seguro ([[FIX-AUTH-CONTA]] #19); segundo fator no login; estoque com valor (carga inicial, contagem, perda) → importação por planilha; comissão pelo percentual do funcionário | Lote pronto para `executa`; os outros cinco esperam o BRIEF |
-| 2. Venda e recebível | Devolução de produto e pacote (`BE-INCR-E1-DEVOLUCAO-PACOTE`) → `VENDA-PARCELADA` → `PAGAMENTO-MISTO` (com sinal) → `ESTORNO-PAGAMENTO` → [[EMAIL-CONECTORES]] → `TESOURARIA` → `REGUA-COBRANCA` → `CONTRATOS-RECORRENTES` → `GORJETA-TAXA-SERVICO` | PRE-ADR ou BRIEF em escrita |
+| 2. Venda e recebível | Devolução de produto (`BE-INCR-E1-DEVOLUCAO-PRODUTO`) → `VENDA-PARCELADA` → devolução e cancelamento de pacote → pacote por sessões → `PAGAMENTO-MISTO` (com sinal) → `ESTORNO-PAGAMENTO` → [[EMAIL-CONECTORES]] → `TESOURARIA` → `REGUA-COBRANCA` → `CONTRATOS-RECORRENTES` → `GORJETA-TAXA-SERVICO` | PRE-ADR ou BRIEF em escrita |
 | 3. Diferencial | `CONC-ADQUIRENTE` → `CONCILIACAO-QUATRO-VIAS` → `CONTINGENCIA-EMISSOR` (esta depois do [[X10a]]) | PRE-ADR em escrita |
 | 4. Gestão | `FECHAMENTO-ASSISTIDO` → `PROVISOES-AGENDADAS` → `RATEIO-DIMENSOES` → `ORCAMENTO` → `RB-CONTABIL` → `ALCADA-PAGAMENTO` → `EXPORT-RELATORIOS` → `ALERTAS-ASSINATURAS` | PRE-ADR em escrita |
 
@@ -130,21 +130,24 @@ folha.
 | Duas finalizações ou duas movimentações ao mesmo tempo erram o estoque; mexer em movimentação pela API corrompe o saldo | `a5c1`, `8d5b`, `d3aa` |
 | Unidade nova só ganha estoque para 50 produtos; venda confere o saldo de outra unidade | `0ade`, `448f` |
 | Rascunho de venda não se cancela e segura o estoque; erro ao finalizar deixa rascunho e duplica a venda | `7c91`, `84e1` |
-| "Total Pago" ignora o filtro; indicadores contam venda devolvida como receita | `8beb`, `b4cf` |
+| Indicadores contam venda devolvida como receita (o "Total Pago" sem filtro, `8beb`, saiu no #1739) | `b4cf` |
 | LALUR e base de IRPJ/CSLL calculam com conta sem mapeamento em vez de recusar | `17fd`, `4747` |
 | Título preso entre o lançamento e a baixa; cancelamento de JCP pela metade | `77aa`, `72d3`, `c4d3` |
 | Restauração que aprova backup sem contagens (o backup de banco vazio já falha desde o #1553) | `c08b` |
 | Tela contábil com dado da unidade anterior | `5c56`, `4597`, `c592`, `39f3` |
 | Lista que corta em 200 sem avisar | `0561`, `acad`, `bec8` |
+| Campo apagado na edição volta calado, em toda tabela | `c693` |
 
 Frase para autorizar o lote: *"executa o lote da onda 1 da FILA-ORDEM (b00c, 5933, 0e91, a5c1, 8d5b, d3aa, 0ade, 448f,
-7c91, 84e1, 8beb, b4cf, 17fd, 4747, 77aa, 72d3, c4d3, c08b, 5c56, 4597, c592, 39f3, 0561, acad, bec8), sem merge"*.
+7c91, 84e1, b4cf, 17fd, 4747, 77aa, 72d3, c4d3, c08b, 5c56, 4597, c592, 39f3, 0561, acad, bec8, c693), sem merge"*.
 
 - As três primeiras linhas mexem nos mesmos arquivos (`stockSync.ts`, `saleItems.ts`, `DynamicTableService.ts`): um PR por
   vez, nesta ordem, e antes da devolução de pacote. `a5c1` e `8d5b` tocam o motor da DynamicTable: revisão independente.
 - **Estoque com valor é o item mais urgente dos BRIEFs** (`404d`, `31a3`). Sem ele, o 1º cliente com mercadoria na
   prateleira vende sem lançar custo, e a pendência não tem como ser resolvida. A planilha vem depois, porque precisa dele
   para carregar estoque com custo.
+- **Pacote** ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]): a devolução de pacote vem depois da parcelada, porque o valor usado e não pago vira
+  título a receber. O pacote por sessões (`6cf6`) usa as duas e ainda não tem PRE-ADR.
 - **Comissão** (`8b6d`): o percentual do cadastro não é usado por nenhum código. A base do cálculo é decisão do dono.
 - **Faltas de função achadas em produto e vendas** (`8430`, cadastro de produto; `b254`, venda de balcão): proposta do
   agente é um BRIEF para cada, no começo da onda 2. O dono confirma a posição junto com os forks dos PRE-ADRs.

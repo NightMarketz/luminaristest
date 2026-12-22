@@ -721,17 +721,17 @@ outra cobrança hoje; o CR-3.2 fecha) · `L-20261222-185852-a788` (Decreto 7.962
 - PR-0 → PR-1 → PR-2 → PR-3, PR-4 e PR-5 (em qualquer ordem) → telas.
 - `sync-preset` de `sales` e dos itens · logo depois do PR-0, por unidade · sem ele a venda de ciclo é recusada.
 
-**Pedidos aos vizinhos (não editei nenhum BRIEF vizinho):**
+**Pedidos aos vizinhos:**
 
 | # | A quem | O que | Se não vier |
 |---|---|---|---|
-| V1 | venda parcelada | **Emenda A**, com o texto abaixo | o CR-2.2 a faz em código, no PR-2 |
+| V1 | venda parcelada | **Emenda A**, aplicada neste PR | o CR-2.2 a faz em código, no PR-2 |
 | V2 | pacote por sessões | `creditFromOrigin` também em reais, sem lote | CR-2.3 |
 | V3 | devolução de pacote | estorno de crédito por chave de origem, com a conta de `reverseCreditFromSale` | CR-4.4 |
 | V4 | e-mail | finalidades `CONTRACT_CYCLE_CHARGE`, `CONTRACT_PRICE_NOTICE` e `CONTRACT_CARD_LINK` (`TENANT`) | CR-1.4, CR-3.3 e o BRIEF 2 acrescentam |
 
-**Emenda A — `BE-INCR-VENDA-PARCELADA-brief.md`, §2.1, passo 3 (i).** O arquivo está na `main` e não nesta base; a
-sessão principal cola ao refazer a base. Substitui o texto do PRE-ADR §8.2, com o item `Plan`:
+**Emenda A — `BE-INCR-VENDA-PARCELADA-brief.md`, §2.1, passo 3 (i).** Aplicada neste PR. Substitui
+o texto do PRE-ADR §8.2, com o item `Plan`:
 
 > **Emenda de 22/12/2026 (PRE-ADR-RECEITA-RECORRENTE, F-RR-1 a).** A ponte `SaleInstallmentBridge` confere que a venda
 > tem lançamento de origem no razão antes de criar os títulos. Esse lançamento é `sale.finalized` ou, na venda criada

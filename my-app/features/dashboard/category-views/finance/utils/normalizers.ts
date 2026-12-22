@@ -50,22 +50,3 @@ export function normalizeRows<T = Record<string, unknown>>(rows: unknown[]): Arr
     });
 }
 
-/**
- * Build a lookup map from table rows.
- * @param rows Array of table rows
- * @param displayField Field to use as the display value (default: 'name')
- */
-export function buildLookupMap(
-    rows: unknown[],
-    displayField: string = 'name'
-): Record<string, string> {
-    const map: Record<string, string> = {};
-    for (const row of rows) {
-        const data = extractRowData(row);
-        const id = data.id || (row as Record<string, unknown>)?.id;
-        if (!id) continue;
-        const display = (data as Record<string, unknown>)?.[displayField] || (data as Record<string, unknown>)?.name || id;
-        map[String(id)] = String(display);
-    }
-    return map;
-}
