@@ -32,7 +32,7 @@
    `TENANT` (a caixa do cliente, por OAuth, decisão de 19/12) e `PLATFORM` (a Luminaris falando com o usuário dela).
 2. **Senha e segundo fator saem por `PLATFORM`**, nunca pela caixa do cliente. `PLATFORM` é uma caixa paga da
    Luminaris no Google Workspace, pelo mesmo OAuth (F-EN-1 a). Uma caixa só para todas as instâncias: teto no §3.9.
-3. **Reserva de quem perdeu a senha e não recebe e-mail:** o funcionário pede ao dono, pela tela de edição de usuário (§3.6). O dono
+3. **Reserva de quem perdeu a senha e não recebe e-mail:** o funcionário pede ao dono, que gera um link de senha nova (§3.6). O dono
    da conta usa a mesma liberação pela equipe que ele já aprovou para o segundo fator (F-EN-2).
 4. **Exportação:** falta diário, fluxo de caixa, vencidos e caixa projetado, e falta PDF em todos. Entra no
    `DataExchange` que já existe, sem modelo novo. Arquivo grande é gerado fora do pedido HTTP.
@@ -213,7 +213,7 @@ Regra de produto consultada no Odoo 20.0 (`addons/auth_signup`, commit `6f8e8e4`
 | Validade do link | 4 horas por padrão (`res_partner.py:186-188`) | **1 hora** (escolha 1: mais curto; quem perdeu o prazo pede outro) |
 | Uso único | o link morre quando a pessoa entra: a data do último login faz parte do que é assinado (`res_partner.py:182-192`) | o link morre no uso, no login seguinte e quando outro link é pedido |
 | Servidor de e-mail fora | erro "Could not contact the mail server" a quem pediu (`res_users.py:161-163`) | a tela responde igual em todos os casos (não revela se a conta existe); a falha vai ao alerta da equipe |
-| Reserva | o administrador gera o link para **outro** usuário, nunca para si (`res_users.py:165-176`) | o dono redefine a senha do funcionário (a tela de edição de usuário já aceita senha nova, `my-app/pages/users/edit/[id].tsx:182-188`, V; se ela alcança o funcionário do tenant é **I**, o BRIEF confere); o dono da conta: F-EN-2 |
+| Reserva | o administrador gera o link para **outro** usuário, nunca para si (`res_users.py:165-176`) | o dono gera um link para o funcionário e nunca digita nem vê a senha dele. Hoje ele não consegue nem trocar a senha pela tela: só a própria pessoa ou o papel `ADMIN` altera um usuário (`UserPolicy.ts:54-58`, V). O desenho está no BRIEF `RECUPERAR-SENHA` (PR-8) e espera a tela de funcionários (UT-2.2); o dono da conta: F-EN-2 |
 
 Comportamentos:
 
