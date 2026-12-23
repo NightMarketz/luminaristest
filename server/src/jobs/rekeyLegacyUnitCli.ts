@@ -96,6 +96,7 @@ export const REKEY_MODELS = [
   'NfceContingencia', 'NfceContingenciaOrfa',
   'DpLotacao', // BE-INCR-DP-F0-F1 PR-3: lotação do DP no estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
   'DpVinculo', // BE-INCR-DP-F0-F1 PR-4: vínculo do DP no estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
+  'StockAdjustment', // ESTOQUE-COM-VALOR PR-2: ajuste da unidade; `bodyHash` não leva o unitId → REKEY pelo F-RK-5
 ] as const;
 
 /**
