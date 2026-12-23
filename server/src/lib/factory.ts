@@ -1583,6 +1583,7 @@ export class ApplicationFactory {
       this.repositories.stockAdjustment,
       this.repositories.inventory,
       this.repositories.reconcilePending,
+      this.repositories.posting,
       inventoryService,
       new StockOriginReader(this.repositories.dynamicTable),
       postingService,

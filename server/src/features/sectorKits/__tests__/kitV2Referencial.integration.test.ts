@@ -59,14 +59,15 @@ describe('kit vigente do salão (v6) — referencial 2025 (BE-INCR-H1-REFERENCIA
   beforeAll(() => pushTestSchema(), 120000);
   afterAll(async () => prisma.$disconnect());
 
-  it.each(['PRESUMIDO', 'REAL'] as const)('%s: instalação da v6 publicada ⇒ todas as folhas cobertas, 3.4 → 3.01.01.01.01.98', async (regime) => {
+  it.each(['PRESUMIDO', 'REAL'] as const)('%s: instalação da v6 publicada ⇒ folhas cobertas menos a provisória 2.3.4.01, 3.4 → 3.01.01.01.01.98', async (regime) => {
     await preparar(regime);
     await expect(instalar()).resolves.toMatchObject({ status: 'INSTALLED' });
     const c = await cobertura();
     // 35 folhas do canônico (15 + as 9 da emenda 3.3 + as 6 do IRRF-DISTRIBUICAO + IBS/CBS a recolher do IBS-CBS-2027 PR-2
     // + IBS/CBS a recuperar do PR-3 + a 4.7 Custo dos Serviços Prestados da lacuna 35d3, mapeadas fora do kit) + as 8 do conteúdo
-    // fiscal, todas mapeadas.
-    expect(c).toEqual({ folhas: 43, faltam: [] });
+    // fiscal, todas mapeadas. A 44ª é a 2.3.4.01 Saldos de Abertura a Classificar (ESTOQUE-COM-VALOR EV-9): sem código
+    // referencial até o contador classificar (F-EV-8); na ECD ela sai como aviso, não bloqueia.
+    expect(c).toEqual({ folhas: 44, faltam: ['2.3.4.01'] });
     const conta34 = await prisma.account.findFirstOrThrow({ where: { ...where(), code: '3.4' } });
     const m = await prisma.referentialMapping.findFirstOrThrow({ where: { ...where(), accountId: conta34.id, mappingVersion: '2025' } });
     expect(m.referentialCode).toBe('3.01.01.01.01.98');
@@ -79,11 +80,11 @@ describe('kit vigente do salão (v6) — referencial 2025 (BE-INCR-H1-REFERENCIA
   });
 
   // Lacuna #826-3: o kit v6 da clínica também cobre as folhas novas (2.1.8.01/02 IBS/CBS a recolher → 2.01.01.09.28).
-  it.each(['PRESUMIDO', 'REAL'] as const)('clínica %s: instalação da v6 publicada ⇒ todas as folhas cobertas, inclusive IBS/CBS a recolher', async (regime) => {
+  it.each(['PRESUMIDO', 'REAL'] as const)('clínica %s: instalação da v6 publicada ⇒ folhas cobertas menos a provisória 2.3.4.01, inclusive IBS/CBS a recolher', async (regime) => {
     await preparar(regime, AESTHETIC_CLINIC_KIT_V6);
     await expect(instalar(AESTHETIC_CLINIC_KIT_V6)).resolves.toMatchObject({ status: 'INSTALLED' });
     const c = await cobertura();
-    expect(c.faltam).toEqual([]);
+    expect(c.faltam).toEqual(['2.3.4.01']);
     for (const code of ['2.1.8.01', '2.1.8.02']) {
       const conta = await prisma.account.findFirstOrThrow({ where: { ...where(), code } });
       const m = await prisma.referentialMapping.findFirstOrThrow({ where: { ...where(), accountId: conta.id, mappingVersion: '2025' } });

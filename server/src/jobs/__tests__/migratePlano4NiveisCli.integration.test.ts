@@ -12,6 +12,7 @@ import {
   REFERENCIAL_PLANO_PADRAO,
   CANONICAL_ACCOUNTS_PRE_L8,
   RENOMEACAO_CANONICA_L8,
+  SALDOS_ABERTURA_A_CLASSIFICAR_CODE,
 } from '@/features/accounting/fixtures/ChartOfAccountsFixture';
 import { SALE_BINDING_V1 } from '@/features/accountingBinding/domain/fixtures/saleBinding';
 import { CONTAS_FISCAIS, CONTAS_FISCAIS_V2, RENOMEACAO_FISCAL_L8 } from '@/features/sectorKits/domain/kits/_shared/conteudoFiscalCanonico';
@@ -73,7 +74,8 @@ const saldo = async (accountId: string) => {
 
 // Folhas novas do plano padrão criadas DEPOIS da L8 (IRRF-DISTRIBUICAO PR-1 item 6): não são renomeação, a migração não as
 // cria — nascem no próximo `ensureChartOfAccounts` (create-if-missing). As sintéticas delas a migração cria (item b).
-const FOLHAS_POS_L8 = new Set(REFERENCIAL_PLANO_PADRAO.map((e) => e.accountCode));
+// A 2.3.4.01 (carga de estoque) é a que ainda não tem código referencial.
+const FOLHAS_POS_L8 = new Set([...REFERENCIAL_PLANO_PADRAO.map((e) => e.accountCode), SALDOS_ABERTURA_A_CLASSIFICAR_CODE]);
 
 describe('migratePlano4NiveisCli (integração)', () => {
   beforeAll(async () => {

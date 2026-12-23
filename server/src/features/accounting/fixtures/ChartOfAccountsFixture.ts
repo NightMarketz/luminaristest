@@ -82,6 +82,9 @@ export const CANONICAL_ACCOUNTS: ReadonlyArray<CanonicalAccount> = [
   { code: '2.3.2.01', name: 'Capital Social Integralizado', nature: 'Equity', acceptsEntries: true },
   { code: '2.3.3', name: 'Reservas de Lucros', nature: 'Equity', acceptsEntries: false },
   { code: '2.3.3.01', name: 'Reserva Legal', nature: 'Equity', acceptsEntries: true },
+  // Provisória (F-EV-8 a): contrapartida da carga de estoque até o contador classificar. Sem código referencial (H4, contador).
+  { code: '2.3.4', name: 'Saldos de Abertura', nature: 'Equity', acceptsEntries: false },
+  { code: '2.3.4.01', name: 'Saldos de Abertura a Classificar', nature: 'Equity', acceptsEntries: true },
   // ── Resultado: fora da REGRA_VALIDA_NIVEL_CONTAS (COD_NAT 04) — inalterado ──
   { code: '3', name: 'Receita', nature: 'Revenue', acceptsEntries: false },
   // Revenue split by NATURE (ADR-INCR-REVENUE-SPLIT): the ECF-Presumido Bloco P applies a
@@ -257,7 +260,7 @@ export const ESTOQUES_CODE = '1.1.3.01';
 
 /**
  * Provisional opening-balance account, the counterpart of the initial stock load (ADR-INCR-INVENTORY-AJUSTE D4, F-EV-8 a).
- * Not in the canonical chart yet: the entries PR adds it (EV-9). Until then lookups by code find nothing.
+ * Existing units receive it on their next posting (`ensureChartOfAccounts`); until then lookups by code find nothing.
  */
 export const SALDOS_ABERTURA_A_CLASSIFICAR_CODE = '2.3.4.01';
 

@@ -11,8 +11,11 @@ import {
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
 import { INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
+import { OPENING_BALANCE_IMPORT_SOURCE_TYPE } from '../models/DataExchange.model';
+import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import type { CreateStockAdjustmentInput, StockAdjustmentResponse, UnvaluedItem } from '../dtos/StockAdjustmentDto';
 import type { IInventoryRepository } from '../repositories/IInventoryRepository';
+import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
 import type { IInventoryAdjustmentService } from './IInventoryService';
@@ -39,6 +42,7 @@ export class StockAdjustmentService {
     private readonly adjustmentRepo: IStockAdjustmentRepository,
     private readonly inventoryRepo: Pick<IInventoryRepository, 'findAllActive' | 'findProductRefsWithMovements' | 'findSaleProductsWithCogs'>,
     private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved'>,
+    private readonly postingRepo: Pick<IPostingRepository, 'sumLiveBalanceBySource'>,
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly postingService: Pick<PostingService, 'assertPeriodOpenFor'>,
@@ -216,8 +220,21 @@ export class StockAdjustmentService {
           description: facts.products.get(line.productRef)?.name,
         });
       }
-      return adjustment;
+      const coveredCents = await this.coverageInTx(scope, tx, valueCents);
+      return this.adjustmentRepo.setCoverage(scope, adjustment.id, { coveredCents, postCents: valueCents - coveredCents }, tx);
     });
+  }
+
+  /**
+   * Double-counting guard, direction 1 (ADR D4): the imported opening balance already debited stock in the ledger, so the
+   * adjustment posts only what goes past it. Imported minus what live adjustments already took (this one still counts 0),
+   * read under the write lock: two simultaneous loads cannot take the same cents. The compensations of the reverse direction
+   * (`K`, EV-16) join the subtraction in PR-3b; without them there is nothing to subtract yet.
+   */
+  private async coverageInTx(scope: AccountingScope, tx: Prisma.TransactionClient, valueCents: number): Promise<number> {
+    const importedCents = await this.postingRepo.sumLiveBalanceBySource(scope, ESTOQUES_CODE, OPENING_BALANCE_IMPORT_SOURCE_TYPE, tx);
+    const takenCents = await this.adjustmentRepo.sumCoveredCents(scope, tx);
+    return Math.min(valueCents, Math.max(0, importedCents - takenCents));
   }
 
   /** The rules that depend on the subledger, read under the write lock: concurrent adjustments are already visible. */
