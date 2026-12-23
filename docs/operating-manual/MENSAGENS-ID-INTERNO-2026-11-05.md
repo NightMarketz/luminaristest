@@ -69,6 +69,10 @@
   leva no fim); conta do perfil fiscal = papel da conta. Datas em dd/mm/aaaa. Os rótulos moram em `models/rotulosMensagem.ts`.
   Registro de outra unidade sai sem nome nem número, porque quem pediu pode não ter acesso a ela: "outra apuração" em
   `TaxAssessmentService.ts:477,676` e `IbsCbsAssessmentService.ts:317,327`. Guardas em `mensagensIdInterno.lote6.integration.test.ts` (7).
+  **Complemento (23/12):** mais 3 sites, achados depois: a recusa da confirmação que não casa com a apuração viva, em
+  `PisCofinsAssessmentService.ts:262,267` e `TaxAssessmentService.ts:457` (mesma frase no IRPJ/CSLL). A mensagem nomeia as vivas do
+  período e não repete os ids do pedido, que podem ser de apuração já substituída; de outra unidade, "outra apuração". Nenhum cliente
+  do repositório lê id nesse texto: a tela só lista, e o recálculo automático manda os ids lidos do banco. Guardas no mesmo arquivo (mais 3, total 10).
 
 - **Lote 7 (23/12, demais):** os 8 sites estão corrigidos, com rótulos da mesma escolha do lote 6 (Maestro, por delegação do dono):
   atribuição de contador = nome + data de início; sugestão = tipo + período (competência ou ano de que ela trata; nas demais, o dia em
@@ -77,7 +81,15 @@
   IBGE, porque o repositório não tem tabela de nomes. A chave da nota é procurada na empresa inteira: documento de outra unidade sai
   como "outro documento" (`FiscalDocumentLifecycleService.ts:771,800`). Leituras a mais, só na recusa: o contato do contador e a linha
   da unidade. Guardas em `mensagensIdInterno.lote7.integration.test.ts` (8).
-  Vistos e fora dos 15: `PisCofinsAssessmentService.ts:267` e `PartnerService.ts:136` ainda citam id de outro registro.
+  **Complemento (23/12):** mais 1 site, `PartnerService.ts:136` (vigência do sócio que se cruza com outra): as duas vigências em
+  dd/mm/aaaa, sem o id. Guarda no mesmo arquivo (mais 1, total 9). Lotes 6 e 7 somam 19 sites: 15 do levantamento e 4 do complemento.
+- **Visto e não corrigido:** a varredura da árvore de código (`.id` dentro da mensagem de `new …Error`, também em várias linhas) ainda
+  acha ocorrências fora dos lotes 6 e 7. As que parecem citar registro do banco, não classificadas uma a uma:
+  `IbsCbsAssessmentService.ts:206`, `FixedAssetService.ts:395`, `FiscalDocumentLifecycleService.ts:699,2090`,
+  `FiscalDocumentEmissionService.ts:626,957`, `NfceContingenciaService.ts:465,471`, `ReceivableService.ts:833`,
+  `DataExchangeExportService.ts:515`, `y600FromPartners.ts:122,123,131,139`, `DpAfastamentoFeriasService.ts:156`,
+  `DpLancamentoService.ts:167`, `PackageBalanceService.ts:219`, `LegalParameterService.ts:394`, `SchedulesPlugin.ts:59` e
+  `DocumentProcessingPipeline.ts:63`.
 
 ## Regra de classificação (F-MSG-1 a + F-MSG-2 a1)
 
@@ -102,8 +114,8 @@ do teste-guarda.
 | 3 fechamento (LALUR, distribuição, JCP, revisão, entrega) | 69 (51 da regex + 18 fora dela) | 40 (verificado) |
 | 4 operação e razão (estoque, contraparte, depreciação, aprovação, razão, período, conciliação, CRM) | 39 (37 da regex + 2 fora dela) | 8 (verificado) |
 | 5 retificação ECD/ECF, dispensa e ECF do Lucro Real (releitura dos 83 da regex) | 73 da regex + 23 linhas fora dela | 21 corrigir: 2 da regex + 19 fora, todos corrigidos (verificado) |
-| 6 apuração (IRPJ/CSLL/PIS/COFINS, IBS/CBS, Simples) | 6 da regex + 1 fora | 7, todos corrigidos (verificado) |
-| 7 demais (atribuição, sugestão, kit, DF-e, benefício ISS, retenção) | 4 da regex + 4 fora | 8, todos corrigidos (verificado) |
+| 6 apuração (IRPJ/CSLL/PIS/COFINS, IBS/CBS, Simples) | 6 da regex + 4 fora | 10, todos corrigidos (verificado) |
+| 7 demais (atribuição, sugestão, kit, DF-e, benefício ISS, retenção) | 4 da regex + 5 fora | 9, todos corrigidos (verificado) |
 
 Lote 2 casa o nome do arquivo com `Payable|Receivable|Billing|Charge|Collection|Boleto|Pix|Payment|Sale|Package|Settlement`;
 lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|AccountingDelivery`. Cada PR leva até 8 serviços.
@@ -391,3 +403,7 @@ lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|Accountin
 | 7 | `src/features/accounting/services/FiscalDocumentLifecycleService.ts:800` | AppError 422 | dfe_identidade_divergente: chave já registrada no documento ${outro.id} | `outro.id` | corrigir | verificado, FORA da regex: id de outro documento, já carregado; tipo + número + série, sem número tipo + data; de outra unidade, "outro documento"; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
 | 7 | `src/features/accounting/services/IssBeneficioMunicipalService.ts:95` | ConflictError | Já existe benefício do Município … ('${conflito.id}', desde …) | `conflito.id` | corrigir | verificado, FORA da regex: id de outro benefício, já carregado; município + serviço + início da vigência; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
 | 7 | `src/features/accounting/services/WithholdingProfileService.ts:126` | ConflictError | VIGENCIA_SOBREPOSTA: … (id ${conflito.id}) … | `conflito.id` | corrigir | verificado, FORA da regex: id de outro perfil, já carregado; natureza do serviço por extenso + vigência; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
+| 6 | `src/features/accounting/services/PisCofinsAssessmentService.ts:267` | ConflictError | ${periodo}/${ano} já tem apuração confirmada (${tributo} ${r.id}) … | `r.id` | corrigir | verificado, FORA da regex: id de outra apuração, já carregada; tributo + período; guarda em `mensagensIdInterno.lote6.integration.test.ts` |
+| 6 | `src/features/accounting/services/PisCofinsAssessmentService.ts:262` | ConflictError | supersedesIds [${estranhos}] não é a apuração CONFIRMED viva de … | `estranhos` | corrigir | verificado, FORA da regex: ids do pedido, que podem ser de apuração achada e já substituída; nomeia as vivas do período; guarda em `mensagensIdInterno.lote6.integration.test.ts` |
+| 6 | `src/features/accounting/services/TaxAssessmentService.ts:457` | ConflictError | supersedesIds [${estranhos}] não é a apuração CONFIRMED viva de … | `estranhos` | corrigir | verificado, FORA da regex: mesma frase do PIS/COFINS; nomeia as vivas do período; guarda em `mensagensIdInterno.lote6.integration.test.ts` |
+| 7 | `src/features/accounting/services/PartnerService.ts:136` | ConflictError | VIGENCIA_SOBREPOSTA: o sócio já tem vigência de … (id ${conflito.id}) … | `conflito.id` | corrigir | verificado, FORA da regex: id de outro cadastro do sócio, já carregado; vigência em dd/mm/aaaa; guarda em `mensagensIdInterno.lote7.integration.test.ts` |

@@ -1,7 +1,8 @@
 /**
  * FIX-TESTES item 5, lote 6 (BRIEF `docs/accounting/FIX-MENSAGENS-ID-INTERNO-brief.md`; inventário
  * `docs/operating-manual/MENSAGENS-ID-INTERNO-2026-11-05.md`). A mensagem que o operador lê nomeia a apuração, o lançamento
- * e a conta pelo rótulo (F-MSG-2 a1), nunca pelo cuid. Um caso por site do lote 6: IBS/CBS (3), Simples (1) e IRPJ/CSLL (3).
+ * e a conta pelo rótulo (F-MSG-2 a1), nunca pelo cuid. Um caso por site do lote 6: IBS/CBS (3), Simples (1), IRPJ/CSLL (3) e, no
+ * complemento, a confirmação que não casa com a apuração viva: IRPJ/CSLL (1) e PIS/COFINS (2).
  *
  * Rótulos: apuração = tributo + período; lançamento = nº + data + descrição; conta do perfil fiscal = papel da conta. A
  * apuração é da empresa, não da unidade: quando ela foi lida em outra unidade, a mensagem diz só "outra apuração".
@@ -80,6 +81,23 @@ async function confirmarTrimestre(c: Cena, ano: number, supersedesIds?: string[]
     .post(TAX)
     .set(authHeader(c.dono))
     .send({ ...corpo, expectedAPagarCents: { IRPJ: p.body.data.irpj.aPagarCents, CSLL: p.body.data.csll.aPagarCents }, ...(supersedesIds ? { supersedesIds } : {}) });
+}
+
+/** PIS/COFINS de um mês de 2026 (a pagar conferido pela prévia, como a tela faria). */
+async function confirmarMes(c: Cena, periodo: string, supersedesIds?: string[]) {
+  const corpo = { unitId: c.unitId, anoCalendario: 2026, periodo };
+  const p = await request(app).post(`${TAX}/pis-cofins/preview`).set(authHeader(c.dono)).send(corpo);
+  expect({ status: p.status, body: p.status === 200 ? undefined : p.body }).toEqual({ status: 200, body: undefined });
+  return request(app)
+    .post(`${TAX}/pis-cofins`)
+    .set(authHeader(c.dono))
+    .send({ ...corpo, expectedAPagarCents: { PIS: p.body.data.pis.aPagarCents, COFINS: p.body.data.cofins.aPagarCents }, ...(supersedesIds ? { supersedesIds } : {}) });
+}
+
+/** Os ids das duas apurações de uma confirmação aceita. */
+function idsDe(r: request.Response, ...tributos: string[]): string[] {
+  expect({ status: r.status, body: r.status === 201 ? undefined : r.body }).toEqual({ status: 201, body: undefined });
+  return tributos.map((t) => r.body.data[t].id as string);
 }
 
 async function receita(c: Cena, ano: number) {
@@ -176,6 +194,42 @@ describe('FIX-MENSAGENS-ID-INTERNO lote 6 — apuração, lançamento e conta pe
 
     await prisma.taxAssessment.updateMany({ where: { id: { in: ids } }, data: { unitId: await outraUnidade(c) } });
     nomeiaSemId(await confirmarTrimestre(c, 2026), 409, 'já tem apuração confirmada (outra apuração)', ...ids, 'IRPJ', 'CSLL');
+  });
+
+  it('IRPJ/CSLL: supersedesIds de apuração já substituída ⇒ a mensagem nomeia as vivas, sem repetir id', async () => {
+    const c = await cena('tax-estranhos', 2026);
+    const velhas = idsDe(await confirmarTrimestre(c, 2026), 'irpj', 'csll');
+    const vivas = idsDe(await confirmarTrimestre(c, 2026, velhas), 'irpj', 'csll');
+
+    const r = await confirmarTrimestre(c, 2026, velhas);
+    expect(r.body).toMatchObject({ code: 'TAX_ASSESSMENT_SUPERSEDES' });
+    nomeiaSemId(r, 409, 'viva de T01/2026 (apuração de CSLL do 1º trimestre/2026, apuração de IRPJ do 1º trimestre/2026).', ...velhas, ...vivas);
+  });
+
+  it('PIS/COFINS: mês já confirmado ⇒ tributo + período de cada apuração; lida em outra unidade ⇒ "outra apuração"', async () => {
+    const c = await cena('pis-viva', 2026);
+    const ids = idsDe(await confirmarMes(c, 'M01'), 'pis', 'cofins');
+
+    const r = await confirmarMes(c, 'M01');
+    expect(r.body).toMatchObject({ code: 'TAX_ASSESSMENT_ALREADY_CONFIRMED' });
+    nomeiaSemId(r, 409, 'M01/2026 já tem apuração confirmada (apuração de COFINS de 01/2026, apuração de PIS de 01/2026)', ...ids);
+
+    await prisma.taxAssessment.updateMany({ where: { id: { in: ids } }, data: { unitId: await outraUnidade(c) } });
+    nomeiaSemId(await confirmarMes(c, 'M01'), 409, 'já tem apuração confirmada (outra apuração)', ...ids, 'PIS', 'COFINS');
+  });
+
+  it('PIS/COFINS: supersedesIds que não é a viva ⇒ nomeia as vivas do mês; mês sem confirmação ⇒ diz que não há; outra unidade ⇒ "outra apuração"', async () => {
+    const c = await cena('pis-estranhos', 2026);
+    const velhas = idsDe(await confirmarMes(c, 'M01'), 'pis', 'cofins');
+    const vivas = idsDe(await confirmarMes(c, 'M01', velhas), 'pis', 'cofins');
+
+    const r = await confirmarMes(c, 'M01', velhas);
+    expect(r.body).toMatchObject({ code: 'TAX_ASSESSMENT_SUPERSEDES' });
+    nomeiaSemId(r, 409, 'viva de M01/2026 (apuração de COFINS de 01/2026, apuração de PIS de 01/2026).', ...velhas, ...vivas);
+    nomeiaSemId(await confirmarMes(c, 'M02', velhas), 409, 'M02/2026 não tem apuração confirmada', ...velhas, ...vivas);
+
+    await prisma.taxAssessment.updateMany({ where: { id: { in: vivas } }, data: { unitId: await outraUnidade(c) } });
+    nomeiaSemId(await confirmarMes(c, 'M01', velhas), 409, 'viva de M01/2026 (outra apuração).', ...velhas, ...vivas, 'PIS', 'COFINS');
   });
 
   it('IRPJ/CSLL: provisão estornada fora do fluxo ⇒ tributo + período e o lançamento; de outra unidade ⇒ "outra apuração"', async () => {

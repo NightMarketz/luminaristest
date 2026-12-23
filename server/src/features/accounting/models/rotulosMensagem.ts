@@ -29,6 +29,17 @@ export function describeApuracao(scope: Pick<AccountingScope, 'unitId'>, row: Ap
   return `apuração de ${row.tributo} ${periodoDaApuracao(row.anoCalendario, periodo)}`;
 }
 
+/** As apurações citadas, sem repetir rótulo: duas de outra unidade saem como um só "outra apuração". */
+export const describeApuracoes = (scope: Pick<AccountingScope, 'unitId'>, rows: ApuracaoCitada[]): string =>
+  [...new Set(rows.map((r) => describeApuracao(scope, r)))].join(', ');
+
+/** Recusa de `supersedesIds` que não casa com as vivas do período: nomeia as vivas, sem repetir os ids do pedido. */
+export function supersedesNaoCasa(scope: Pick<AccountingScope, 'unitId'>, periodo: string, vivas: ApuracaoCitada[]): string {
+  return vivas.length === 0
+    ? `supersedesIds: ${periodo} não tem apuração confirmada para substituir.`
+    : `supersedesIds não é a apuração CONFIRMED viva de ${periodo} (${describeApuracoes(scope, vivas)}).`;
+}
+
 /**
  * "da apuração … (lançamento nº 3 de 31/03/2026 — Provisão de IRPJ — T01/2026)": a apuração e o lançamento que ela gerou.
  * A descrição gravada no Diário termina em "(apuração <id>)"; o sufixo sai só daqui, o lançamento não muda.

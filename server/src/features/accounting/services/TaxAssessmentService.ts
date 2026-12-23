@@ -88,7 +88,7 @@ import {
   type ResultadoApuracaoAnual,
 } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
-import { daApuracaoComLancamento, describeApuracao } from '../models/rotulosMensagem';
+import { daApuracaoComLancamento, describeApuracoes, supersedesNaoCasa } from '../models/rotulosMensagem';
 import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
@@ -452,14 +452,13 @@ export class TaxAssessmentService {
       // Um só CONFIRMED por (PJ, ano, tributo, período) (item 14).
       const vivos = confirmados.filter((r) => r.periodo === periodo);
       const supersedes = input.supersedesIds ?? [];
-      const estranhos = supersedes.filter((id) => !vivos.some((r) => r.id === id));
-      if (estranhos.length > 0) {
-        throw new ConflictError(`supersedesIds [${estranhos.join(', ')}] não é a apuração CONFIRMED viva de ${periodo}/${ano}.`, 'TAX_ASSESSMENT_SUPERSEDES');
+      if (supersedes.some((id) => !vivos.some((r) => r.id === id))) {
+        throw new ConflictError(supersedesNaoCasa(scope, `${periodo}/${ano}`, vivos), 'TAX_ASSESSMENT_SUPERSEDES');
       }
       const naoNomeados = vivos.filter((r) => !supersedes.includes(r.id));
       if (naoNomeados.length > 0) {
         throw new ConflictError(
-          `${periodo}/${ano} já tem apuração confirmada (${[...new Set(naoNomeados.map((r) => describeApuracao(scope, r)))].join(', ')}) — para substituir, informe supersedesIds.`,
+          `${periodo}/${ano} já tem apuração confirmada (${describeApuracoes(scope, naoNomeados)}) — para substituir, informe supersedesIds.`,
           'TAX_ASSESSMENT_ALREADY_CONFIRMED',
         );
       }

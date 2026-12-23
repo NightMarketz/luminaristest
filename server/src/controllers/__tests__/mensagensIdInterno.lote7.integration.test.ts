@@ -3,7 +3,7 @@
  * `docs/operating-manual/MENSAGENS-ID-INTERNO-2026-11-05.md`). A mensagem que o operador lê nomeia o registro pelo rótulo
  * (F-MSG-2 a1), nunca pelo cuid. Um caso por site do lote 7: atribuição de contador, sugestão de economia (aceite e
  * rejeição), unidade sem kit, documento fiscal com a mesma chave (pré-checagem e dentro da transação), benefício municipal
- * de ISS e perfil de retenção.
+ * de ISS, perfil de retenção e, no complemento, vigência do sócio.
  *
  * A chave da nota é procurada na empresa inteira: documento de outra unidade sai só como "outro documento".
  */
@@ -221,5 +221,23 @@ describe('FIX-MENSAGENS-ID-INTERNO lote 7 — atribuição, sugestão, unidade, 
     const r = await criar('2026-06-01');
     expect(r.body).toMatchObject({ code: 'VIGENCIA_SOBREPOSTA' });
     nomeiaSemId(r, 409, 'VIGENCIA_SOBREPOSTA: a contraparte já tem perfil de retenção para serviço profissional, vigente desde 01/01/2026, em aberto, que se cruza com', um.body.data.id);
+  });
+
+  it('vigência de sócio que se cruza com outra ⇒ as duas vigências em dd/mm/aaaa', async () => {
+    const { dono, unitId } = await unidade('socio');
+    const criar = (entradaEm: string, saidaEm?: string) =>
+      request(app)
+        .post('/api/accounting/partners')
+        .set(authHeader(dono))
+        .send({ unitId, nome: 'Maria Sócia', taxId: '52998224725', residenteBrasil: true, participacaoBp: 6000, entradaEm, ...(saidaEm ? { saidaEm } : {}) });
+    const um = await criar('2026-01-01');
+    expect({ status: um.status, body: um.status === 201 ? undefined : um.body }).toEqual({ status: 201, body: undefined });
+    const r = await criar('2026-06-01', '2026-12-31');
+    expect(r.body).toMatchObject({ code: 'VIGENCIA_SOBREPOSTA' });
+    nomeiaSemId(
+      r, 409,
+      'VIGENCIA_SOBREPOSTA: o sócio já tem cadastro vigente desde 01/01/2026, em aberto, que se cruza com o informado, vigente de 01/06/2026 a 31/12/2026.',
+      um.body.data.id, '2026-01-01', '2026-06-01',
+    );
   });
 });
