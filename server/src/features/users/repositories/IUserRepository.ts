@@ -23,6 +23,15 @@ export interface AuthState {
   membership: AuthStateMembership | null;
 }
 
+/** O que a troca de senha por link lê da conta: a marca sai de `password` + `email`. */
+export interface AccountSecurity {
+  id: string;
+  email: string;
+  password: string;
+  locale: string;
+  membership: { tenantUserId: string; status: string } | null;
+}
+
 /**
  * Interface defining the contract for User data access operations.
  * All methods should handle data access and transformation consistently.
@@ -173,4 +182,19 @@ export interface IUserRepository {
 
   /** Bumps the token version, invalidating every previously issued JWT. */
   incrementTokenVersion(id: string): Promise<void>;
+
+  findAccountSecurity(id: string, tx?: Prisma.TransactionClient): Promise<AccountSecurity | null>;
+
+  /**
+   * Grava a senha nova e sobe o `tokenVersion` numa escrita só, se senha e e-mail ainda forem os lidos.
+   * `false`: a conta mudou nesse intervalo e nada foi gravado.
+   */
+  replacePasswordIfUnchanged(
+    id: string,
+    read: { password: string; email: string },
+    newPasswordHash: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean>;
+
+  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
