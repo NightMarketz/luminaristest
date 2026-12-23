@@ -1911,6 +1911,7 @@ export class ApplicationFactory {
       auditService,
       taxAssessmentService, // X8 PR-3 (item 17): a provisão em 2 commits do X7, reusada
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-1: fotografia PIS_COFINS
+      this.repositories.taxWithholding, // RETENCOES-FONTE item 28: retenções sofridas do mês, só leitura
     );
     // I6: porta de unidades do núcleo sobre o repositório do motor (molde do ProductRefPort).
     const unitRowPort: UnitRowPort = this.repositories.dynamicTable;
