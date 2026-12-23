@@ -269,7 +269,10 @@ describe('passada do reconcile (EV-13)', () => {
     await runAccountingSyncReconcile();
     const item = await pendencia('inventory.adjustment', id);
     expect(item).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', reasonDetail: expect.stringContaining('fechado'), resolvedAt: null });
+    // O motivo é o da última tentativa: o que parava antes pode já não ser o que para agora.
+    await prisma.reconcilePendingItem.update({ where: { id: item!.id }, data: { reasonCode: 'PHYSICAL_BLOCKED', reasonDetail: 'antes' } });
     await expect(getFactory().getReconcilePendingService().rescan(s.scope(), { unitId: s.unitId, ids: [item!.id] })).resolves.toEqual({ attempted: 1, resolved: 0, stillPending: 1 });
+    expect(await pendencia('inventory.adjustment', id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', reasonDetail: item!.reasonDetail, attempts: 2 });
     await s.periodo('OPEN');
     await expect(getFactory().getReconcilePendingService().rescan(s.scope(), { unitId: s.unitId, ids: [item!.id] })).resolves.toEqual({ attempted: 1, resolved: 1, stillPending: 0 });
     expect([(await linha(id)).status, (await pendencia('inventory.adjustment', id))!.resolvedAt]).toEqual(['APPLIED', expect.any(Date)]);
