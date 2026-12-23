@@ -120,3 +120,9 @@ export interface ObligationFilePort extends ObligationRecordPort {
    */
   generateFile(scope: AccountingScope, occurrence: OccurrenceRef): Promise<FileOutcome>;
 }
+
+/** CICLO-FISCAL PR-3 (item 22) — a declaração que a pessoa faz no portal: o sistema não gera nada, só avisa. */
+export interface ObligationDeclarationPort {
+  readonly obligations: readonly string[];
+  humanStep(obligation: string): string;
+}

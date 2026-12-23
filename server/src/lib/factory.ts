@@ -2209,6 +2209,31 @@ export class ApplicationFactory {
       new IbsCbsPacoteRepository(), // PR-3 itens 17–18: pacote pré-pago (razão + subrazão do saldo)
       this.repositories.bankSettlement, // PR-4 item 20: recibos de split da competência
     );
+    const mitExportService = new MitExportService(
+      this.repositories.mitExport,
+      this.repositories.taxAssessment,
+      this.repositories.companyFiscalProfile,
+      this.repositories.accountingContact,
+      this.policies.accounting,
+      auditService,
+      legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia CODIGO_RECEITA
+    );
+    // BE-INCR-EFD-REINF PR-1: lote da Reinf a partir da porta de retenções da PJ (lacuna A) e do resumo D8 por unidade.
+    const reinfService = new ReinfService(
+      this.repositories.reinfBatch,
+      this.repositories.taxWithholding,
+      withholdingService,
+      this.repositories.companyFiscalProfile,
+      this.repositories.accountingContact,
+      this.policies.accounting,
+      auditService,
+      legalParameterService,
+      // PR-2 (E4): dividendos e JCP POSTED, só leitura pelas interfaces do IRRF-DISTRIBUICAO.
+      { dividendos: this.repositories.profitDistribution, jcp: this.repositories.interestOnEquity, socios: this.repositories.partner },
+      // PR-3 (item 22): XML e relatório viram jobs EXPORT_REINF/EXPORT_REINF_RELATORIO no disco dos artefatos.
+      { jobs: this.repositories.dataExchange, salvar: attachmentStorage.saveFile },
+    );
+    const obligationCalendar = new CalendarioObrigacoesBrAdapter(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, legalParameterService);
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2664,30 +2689,8 @@ export class ApplicationFactory {
         auditService,
         this.policies.accounting,
       ),
-      mitExport: new MitExportService(
-        this.repositories.mitExport,
-        this.repositories.taxAssessment,
-        this.repositories.companyFiscalProfile,
-        this.repositories.accountingContact,
-        this.policies.accounting,
-        auditService,
-        legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia CODIGO_RECEITA
-      ),
-      // BE-INCR-EFD-REINF PR-1: lote da Reinf a partir da porta de retenções da PJ (lacuna A) e do resumo D8 por unidade.
-      reinf: new ReinfService(
-        this.repositories.reinfBatch,
-        this.repositories.taxWithholding,
-        withholdingService,
-        this.repositories.companyFiscalProfile,
-        this.repositories.accountingContact,
-        this.policies.accounting,
-        auditService,
-        legalParameterService,
-        // PR-2 (E4): dividendos e JCP POSTED, só leitura pelas interfaces do IRRF-DISTRIBUICAO.
-        { dividendos: this.repositories.profitDistribution, jcp: this.repositories.interestOnEquity, socios: this.repositories.partner },
-        // PR-3 (item 22): XML e relatório viram jobs EXPORT_REINF/EXPORT_REINF_RELATORIO no disco dos artefatos.
-        { jobs: this.repositories.dataExchange, salvar: attachmentStorage.saveFile },
-      ),
+      mitExport: mitExportService,
+      reinf: reinfService,
       // BE-INCR-PIS-COFINS PR-2 (nó X8): prévia/confirmação da apuração mensal de PIS/Cofins (reusa o TaxAssessment do X7).
       pisCofinsAssessment: pisCofinsAssessmentService,
       // IBS-CBS-2027 PR-2 (itens 6–13): apuração mensal de IBS/CBS + reclassificação receita → a recolher (item 12).
@@ -2698,7 +2701,7 @@ export class ApplicationFactory {
         companyProfiles: this.repositories.companyFiscalProfile,
         units: this.repositories.fiscalProfile,
         pendings: this.repositories.reconcilePending,
-        calendar: new CalendarioObrigacoesBrAdapter(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, legalParameterService),
+        calendar: obligationCalendar,
         handlers: [
           new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport, taxAssessmentService),
           new X7ObrigacaoAdapter(taxAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport),
@@ -2706,6 +2709,8 @@ export class ApplicationFactory {
           new SimplesObrigacaoAdapter(simplesApuracaoService, this.repositories.simplesApuracao),
         ],
         records: [new ReinfRegistroProprioAdapter(this.repositories.reinfBatch)],
+        files: [],
+        declarations: [],
         audit: auditService,
         policy: this.policies.accounting,
       }),

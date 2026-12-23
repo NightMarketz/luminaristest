@@ -10,12 +10,13 @@ import { scopeDay, scopeToday } from '../../platform/public/dates';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ObligationCalendarPort } from '../ports/ObligationCalendarPort';
-import type { ConfirmedAssessment, ObligationConfirmationPort, ObligationHandlerPort, ObligationRecordPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
+import type { ConfirmedAssessment, ObligationConfirmationPort, ObligationDeclarationPort, ObligationFilePort, ObligationHandlerPort, ObligationRecordPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { ITaxObligationOccurrenceRepository, OccurrenceTransitionData } from '../repositories/ITaxObligationOccurrenceRepository';
 import type { AuditService } from '../../platform/public/audit';
+import { ComplianceCycleFiles } from './ComplianceCycleFiles';
 import { ATOR_PLATAFORMA } from './TaxAssessmentRecalcService';
 
 export interface ComplianceCycleSummary {
@@ -34,6 +35,8 @@ export interface ComplianceCycleSummary {
   completed: number;
   /** Apurações que a rotina confirmou, ou refez. */
   confirmed: number;
+  /** Arquivos que a rotina gerou. */
+  files: number;
 }
 
 interface Deps {
@@ -45,6 +48,9 @@ interface Deps {
   handlers: readonly ObligationHandlerPort[];
   /** Quem só sabe do registro próprio, sem prévia. */
   records: readonly ObligationRecordPort[];
+  /** PR-3 — quem gera arquivo (itens 19 a 21) e as declarações feitas no portal (item 22). */
+  files: readonly ObligationFilePort[];
+  declarations: readonly ObligationDeclarationPort[];
   audit: Pick<AuditService, 'append'>;
   policy: Pick<IAccountingPolicy, 'canReadTaxAssessment' | 'canManageTaxAssessment'>;
 }
@@ -146,9 +152,32 @@ export class ComplianceCycleService {
         ok = (await this.runFamily(handler, ownerUserId, years, today, summary)) && ok;
       }
       for (const port of this.deps.records) ok = (await this.runRecords(port, ownerUserId, years, today, summary)) && ok;
+      const open = years.filter((y) => !y.idle);
+      ok = (await this.files.run(ownerUserId, open.flatMap((y) => y.rows), new Set(open.filter((y) => y.hasProfile).map((y) => y.fiscalYear)), today, summary)) && ok;
       if (!ok) summary.failures += 1;
     }
     return summary;
+  }
+
+  /** PR-3 — os arquivos e as declarações do ciclo, com a escrita de estado e o escopo daqui. */
+  private get files(): ComplianceCycleFiles<ComplianceCycleSummary> {
+    return new ComplianceCycleFiles({
+      ...this.deps,
+      derive: (port, ownerUserId, row, summary) => this.deriveFromRecord(port, ownerUserId, row, summary),
+      move: (...args) => this.move(...args),
+      // O arquivo não tem apuração própria: serve a última unidade confirmada de qualquer família.
+      unitFor: (ownerUserId, fiscalYear) => this.unitFor({ lastConfirmedUnit: (o, y) => this.lastUnitOfAnyFamily(o, y) }, ownerUserId, fiscalYear),
+      scopeFor: platformScope,
+      attempt: (context, step) => this.attempt(context, step),
+    });
+  }
+
+  private async lastUnitOfAnyFamily(ownerUserId: string, fiscalYear: number): Promise<string | null> {
+    for (const handler of this.deps.handlers) {
+      const unitId = await handler.lastConfirmedUnit(ownerUserId, fiscalYear);
+      if (unitId) return unitId;
+    }
+    return null;
   }
 
   /** Item 11 — o calendário da PJ no ano; a situação do prazo é derivada aqui e nunca gravada. */
@@ -171,6 +200,8 @@ export class ComplianceCycleService {
       for (const fiscalYear of [row.fiscalYear - 1, row.fiscalYear, row.fiscalYear + 1]) years.push(await this.readYear(ownerUserId, fiscalYear));
       await this.runFamily(handler, ownerUserId, years, today, emptySummary(), row);
     }
+    const hasProfile = (await this.deps.companyProfiles.findByYear({ ownerUserId }, row.fiscalYear)) !== null;
+    await this.files.run(ownerUserId, [row], new Set(hasProfile ? [row.fiscalYear] : []), today, emptySummary(), true);
     return (await this.views(scope, [await this.find(scope, id)]))[0];
   }
 
@@ -182,7 +213,7 @@ export class ComplianceCycleService {
     this.assertManage(scope);
     const marked = await this.deps.repo.runTransaction(async (tx) => {
       const row = await this.find(scope, id, tx);
-      if ([...this.deps.handlers, ...this.deps.records].some((p) => p.ownRecordState && p.obligations.includes(row.obligation))) {
+      if ([...this.deps.handlers, ...this.deps.records, ...this.deps.files].some((p) => p.ownRecordState && p.obligations.includes(row.obligation))) {
         throw new ValidationError('Esta obrigação é concluída pelo registro dela no sistema (DAS registrado, lote da EFD-Reinf transmitido), não à mão.', null, 'TAX_OBLIGATION_HAS_OWN_RECORD');
       }
       if (to === 'COMPLETED' && this.deps.calendar.periodBounds(row.period).end >= scopeToday(scope)) {
@@ -667,7 +698,7 @@ export class ComplianceCycleService {
   }
 
   /** F-CF-10 a — a unidade escolhida no perfil do ano; sem ela, a da última apuração confirmada da família; sem ela, a única. */
-  private async unitFor(handler: ObligationHandlerPort, ownerUserId: string, fiscalYear: number): Promise<string | null> {
+  private async unitFor(handler: Pick<ObligationHandlerPort, 'lastConfirmedUnit'>, ownerUserId: string, fiscalYear: number): Promise<string | null> {
     const chosen = (await this.deps.companyProfiles.findByYear({ ownerUserId }, fiscalYear))?.assessmentUnitId;
     if (chosen) return chosen;
     const last = (await handler.lastConfirmedUnit(ownerUserId, fiscalYear)) ?? (await handler.lastConfirmedUnit(ownerUserId, fiscalYear - 1));
@@ -722,7 +753,7 @@ export class ComplianceCycleService {
   }
 }
 
-const emptySummary = (): ComplianceCycleSummary => ({ companies: 0, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 0, completed: 0, confirmed: 0 });
+const emptySummary = (): ComplianceCycleSummary => ({ companies: 0, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 0, completed: 0, confirmed: 0, files: 0 });
 const platformScope = (ownerUserId: string, unitId: string): AccountingScope => ({ ...resolveAccountingScopeInternal({ userId: ownerUserId }, unitId), actorUserId: ATOR_PLATAFORMA });
 /** A mensagem do erro que o serviço dono previu; `null` = não previu, e sobe como falha. */
 const foreseen = (error: unknown): string | null => (error instanceof AppError && error.statusCode < 500 ? error.message.slice(0, 500) : null);
