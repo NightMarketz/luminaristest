@@ -133,3 +133,25 @@ describe('L-20261217-213454-b00c — a reserva de uma venda sai uma vez só', ()
     expect(await stockOf(productId)).toEqual({ stock: 10, reserved: 5 });
   });
 });
+
+describe('L-20261217-213453-5933 — venda cancelada ou devolvida não aceita mudança de item', () => {
+  it.each(['Cancelled', 'Returned'] as const)('%s: PUT, POST, DELETE e mover rascunho para dentro dão 400 e nada muda', async (status) => {
+    const productId = await newProduct();
+    const closed = await closedSale(status, productId, 2);
+    const draft = await newSale();
+    const draftItem = await addItem(draft, productId, 2);
+    const before = { closed: await saleState(closed.saleId), draft: await saleState(draft), stock: await stockOf(productId) };
+
+    const statuses = {
+      put: (await put(tables.saleItems, closed.itemId, { quantity: 5, unitPrice: 70 })).status,
+      post: (await post(tables.saleItems, itemData(closed.saleId, productId, 3))).status,
+      moveIn: (await put(tables.saleItems, draftItem, { saleId: closed.saleId })).status,
+      delete: (await del(tables.saleItems, closed.itemId)).status,
+    };
+
+    expect({
+      statuses,
+      after: { closed: await saleState(closed.saleId), draft: await saleState(draft), stock: await stockOf(productId) },
+    }).toEqual({ statuses: { put: 400, post: 400, moveIn: 400, delete: 400 }, after: before });
+  });
+});

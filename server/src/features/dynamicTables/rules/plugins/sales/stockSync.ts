@@ -2,7 +2,7 @@ import type { RuleContext } from '../../RuleTypes';
 import type { IDynamicTableData, ISchemaField } from '../../../models/DynamicTable.model';
 import { ValidationError } from '../../../../../lib/errors';
 import { resolveTable } from '../../shared/tableFinder';
-import { findSaleById } from './shared';
+import { findSaleById, CLOSED_SALE_STATUSES } from './shared';
 
 /** Heuristic shape of a Product Units table (for custom tables without internalName). */
 const PRODUCT_UNITS_MATCH = (fields: ISchemaField[]): boolean => {
@@ -32,7 +32,7 @@ export async function adjustReservationForItemChange(ctx: RuleContext, before: R
   const sale = await findSaleById(ctx, saleId);
   const saleData = (sale?.data as Record<string, unknown>) ?? {};
   const saleStatus = String(saleData.status || 'Draft');
-  if (saleStatus === 'Finalized' || saleStatus === 'Cancelled' || saleStatus === 'Returned') return;
+  if (CLOSED_SALE_STATUSES.has(saleStatus)) return;
 
   const hasInventory = await hasInventorySystem(ctx);
   if (!hasInventory) return;
@@ -241,7 +241,7 @@ export async function processSaleStockUpdate(ctx: RuleContext, items: Array<{ id
       if (prevStatus === 'Finalized') {
         // A finalização já tirou a reserva desta venda: soltar de novo comeria a reserva de outras.
         stock += qty;
-      } else if (prevStatus !== 'Cancelled' && prevStatus !== 'Returned') {
+      } else if (!CLOSED_SALE_STATUSES.has(prevStatus)) {
         reserved = Math.max(0, reserved - qty);
       }
     }

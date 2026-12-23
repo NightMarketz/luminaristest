@@ -2,7 +2,7 @@ import type { RuleContext } from '../../RuleTypes';
 import type { IDynamicTableData } from '../../../models/DynamicTable.model';
 import { ValidationError } from '../../../../../lib/errors';
 import { logger } from '../../../../../lib/logger';
-import { SALE_KEYS, findSaleById } from './shared';
+import { SALE_KEYS, CLOSED_SALE_STATUSES, findSaleById } from './shared';
 
 /**
  * If the first item creation fails, delete the just-created sale to avoid orphan drafts.
@@ -169,13 +169,13 @@ export async function validateNoMixedItemTypesOnInsert(ctx: RuleContext, after: 
   }
 }
 
-/** Prevent item mutations when the parent sale has been finalized. */
+/** Prevent item mutations when the parent sale is finalized, cancelled or returned. */
 export async function assertParentSaleNotFinalized(ctx: RuleContext) {
   const saleId = String(ctx.after?.saleId || ctx.before?.saleId || '');
   if (!saleId) return;
   const sale = await findSaleById(ctx, saleId);
   const status = String((sale?.data as Record<string, unknown>)?.status || 'Draft');
-  if (status === 'Finalized') {
-    throw new ValidationError('Não é permitido alterar itens de uma venda finalizada.');
+  if (CLOSED_SALE_STATUSES.has(status)) {
+    throw new ValidationError('Não é permitido alterar itens de uma venda finalizada, cancelada ou devolvida.');
   }
 }
