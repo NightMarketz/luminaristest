@@ -138,7 +138,7 @@ sequenceDiagram
 
 **Pontos-chave:**
 - **3 HTTP requests em paralelo** (sales/items/productUnits) via `useTableData`.
-- **`stockIndex`** é construído em `useSalesData` — flat map `${productId}|${unitId}` → `{ stock, reserved, salePrice }`. Lookup O(1) durante o modal Nova Venda.
+- **`stockIndex`** é construído em `useSalesData` — flat map `${productId}|${unitId}` → `{ stock, reserved, salePrice, expired }` (`expired` = validade vencida no fuso da unidade). Lookup O(1) durante o modal Nova Venda.
 - **`useSalesCreateForm` usa `stateRef.current`** dentro de `submit()` porque o setter `setState(prev => ...)` é assíncrono. Sem o ref, totals podem ser stale.
 - **Update flow centralizado:** `updateSale` vive em `useSalesData`, recebido por `SalesTable` e `SaleDetailPanel`. **HTTP único, dois callers.**
 

@@ -27,6 +27,7 @@ import { useFormatCurrency } from '@/lib/context/CurrencyContext';
 import { notify } from '@/lib/notifications/notify';
 import { hasValidity, packageAcceptancesService, toAcceptanceInput } from '@/lib/services/packageAcceptances.service';
 import { useValidityNotice } from '../../hooks/sales/useValidityNotice';
+import { expiredProductError } from '../../utils/expiredProductError';
 import { PackageValidityPrompt, isValidityAcceptable } from './PackageValidityPrompt';
 import type { SaleItemsVariant, SalesCreateModalProps } from './create/types';
 import type { SaleVariant } from '../../types/sales.types';
@@ -259,7 +260,8 @@ export default function SalesCreateModal({
             const msg = err instanceof Error
                 ? err.message
                 : t('common:unknownErrorOccurred', 'Erro desconhecido');
-            setSubmitError(msg);
+            const expired = expiredProductError(err);
+            setSubmitError(expired ? t('finance_view:sales.items.expired_error', { ...expired, defaultValue: msg }) : msg);
         }
     }, [canSubmit, packageIssue, headerHasMissingFields, submit, salesTable.id, saleItemsTable.id, onCreated, onClose, t, noticeState, formState.unitId]);
 
