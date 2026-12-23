@@ -316,6 +316,31 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await saldos()).toEqual(antes);
   });
 
+  it('item 27: retenção FEITA e linha de outra unidade ou de outro dono não entram no resumo, nem como recebimento nem como estorno', async () => {
+    const [ativo, estornado, falhou] = [await criarTitulo(100_000, '2026-12-01'), await criarTitulo(100_000, '2026-12-01'), await criarTitulo(100_000, '2026-12-01')];
+    for (const id of [ativo, estornado]) expect((await receber(id, 98_500, '2026-12-10', [ret('IRRF', 1_500)])).status).toBe(201);
+    expect((await estornar(estornado, (await recibos(estornado))[0].id, '2026-12-11')).status).toBe(200);
+    jest.spyOn(PostingService.prototype, 'postEntry').mockRejectedValueOnce(new Error('queda')); // REVERSED sem lançamento
+    expect((await receber(falhou, 98_500, '2026-12-10', [ret('IRRF', 1_500)])).status).toBe(500);
+    const antes = await resumo('2026-12');
+    expect([(await doTitulo('2026-12', ativo)).length, (await doTitulo('2026-12', estornado)).length, (await doTitulo('2026-12', falhou)).length]).toEqual([1, 2, 0]);
+
+    const linhas = [...(await retencoes(ativo)), ...(await retencoes(estornado)), ...(await retencoes(falhou))];
+    expect(linhas.map((l) => l.status)).toEqual(['ACTIVE', 'REVERSED', 'REVERSED']);
+    const intrusos: { userId?: string; unitId?: string; direction?: string }[] = [{ direction: 'MADE' }, { unitId: 'outra-unidade' }, { userId: outro.id }];
+    for (const troca of intrusos) {
+      for (const { id: _id, ...l } of linhas) await prisma.taxWithholding.create({ data: { ...l, ...troca } });
+      if (troca.direction) continue;
+      // O lançamento alheio com a mesma origem não estorna a linha ativa daqui nem ressuscita a que falhou.
+      const dono2 = { userId: troca.userId ?? dono.id, unitId: troca.unitId ?? UNIT };
+      for (const l of [linhas[0], linhas[2]]) {
+        const estorno = await prisma.journalEntry.create({ data: { ...dono2, date: new Date('2026-12-12'), description: 'x', status: 'Posted', sourceType: 'reversal', sourceId: `x-${l.id}` } });
+        await prisma.journalEntry.create({ data: { ...dono2, date: new Date('2026-12-10'), description: 'x', status: 'Reversed', sourceType: 'ar.receipt', sourceId: l.settlementId, reversedById: estorno.id } });
+      }
+    }
+    expect(await resumo('2026-12')).toEqual(antes);
+  });
+
   // Roda por último: vale para tudo o que os casos acima gravaram (estornos, quedas no meio e recebimentos que nem chegaram ao razão).
   it('item 27: em cada mês, o resumo é igual ao movimento das contas de retenção no razão', async () => {
     const movimento = async (code: string, ini: string, fim: string) => {

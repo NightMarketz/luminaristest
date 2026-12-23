@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 (globalThis as unknown as { React: typeof React }).React = React;
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { SufferedWithholdingSummary } from '../AccountsReceivablePanel';
 import { withholdingsService } from '../../../../lib/services/withholdings.service';
 
@@ -49,8 +49,10 @@ describe('SufferedWithholdingSummary (RETENCOES-FONTE item 27)', () => {
     render(<SufferedWithholdingSummary unitId="u1" />);
     fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-10' } });
     await screen.findByText('Nenhum imposto retido neste mês.');
-    velha(resumo([IRRF]));
-    await waitFor(() => expect(screen.queryByText('IRRF')).not.toBeInTheDocument());
+    // Entrega a resposta velha e espera a tela processar antes de conferir (o `waitFor` passava antes de ela chegar).
+    await act(async () => velha(resumo([IRRF])));
+    expect(screen.queryByText('IRRF')).not.toBeInTheDocument();
+    expect(screen.getByText('Nenhum imposto retido neste mês.')).toBeInTheDocument();
   });
 
   it('erro aparece e não vira "nenhum imposto"', async () => {
