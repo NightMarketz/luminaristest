@@ -72,3 +72,6 @@ export const TaxObligationMarkSchema = z
     if (v.kind !== 'FILED' && v.receipt !== undefined) issue('receipt', 'O recibo só cabe na entrega (FILED).');
   });
 export type TaxObligationMark = z.infer<typeof TaxObligationMarkSchema>;
+
+/** Item 15 — `input` é conferido pelo tratador do país, com o schema da prévia da família; o centro só exige um objeto. */
+export const TaxObligationInputSchema = z.object({ unitId: z.string().min(1), input: z.record(z.string(), z.unknown()) }).strict();

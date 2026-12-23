@@ -3,7 +3,7 @@ import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAsse
 import type { TaxAssessmentService } from '../../../../services/TaxAssessmentService';
 import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import { TaxAssessmentPreviewSchema } from '../../../../dtos/TaxAssessmentDto';
-import { avisoDeRetencao, avisosDe, contasDaProvisao, preRequisitoDoErro, unidadeDaUltima } from './comum';
+import { avisoDeRetencao, avisosDe, contasDaProvisao, entradaDaOcorrencia, preRequisitoDoErro, unidadeDaUltima } from './comum';
 
 const TRIBUTO = { DARF_IRPJ: 'IRPJ', DARF_CSLL: 'CSLL' } as const;
 
@@ -22,14 +22,20 @@ export class X7ObrigacaoAdapter implements ObligationHandlerPort {
     return unidadeDaUltima((await this.repo.findConfirmedByYear(ownerUserId, fiscalYear)).filter((r) => r.tributo === 'IRPJ' || r.tributo === 'CSLL'));
   }
 
-  async preview(scope: AccountingScope, { obligation, period }: OccurrenceRef): Promise<PreviewOutcome> {
+  parseInput(raw: unknown, { period }: OccurrenceRef): Record<string, unknown> {
     const [ano, periodo] = period.split('-');
+    return entradaDaOcorrencia(TaxAssessmentPreviewSchema, { unitId: '-', anoCalendario: Number(ano), periodo }, raw);
+  }
+
+  async preview(scope: AccountingScope, { obligation, period, informedInput }: OccurrenceRef): Promise<PreviewOutcome> {
+    const [ano, periodo] = period.split('-');
+    const entrada = (informedInput ?? {}) as { modoMensal?: string };
     const tributo = TRIBUTO[obligation as keyof typeof TRIBUTO];
     // A estimativa sobre a receita bruta é a regra; o balancete é a opção de quem quer suspender ou reduzir (Lei 9.430 art. 2º).
-    const presumeModo = /^A(?!00)/.test(periodo);
+    const presumeModo = /^A(?!00)/.test(periodo) && !entrada.modoMensal;
     const p = await this.service.previewPeloSistema(
       scope,
-      TaxAssessmentPreviewSchema.parse({ unitId: scope.unitId, anoCalendario: Number(ano), periodo, ...(presumeModo ? { modoMensal: 'RECEITA_BRUTA' } : {}) }),
+      TaxAssessmentPreviewSchema.parse({ ...entrada, unitId: scope.unitId, anoCalendario: Number(ano), periodo, ...(presumeModo ? { modoMensal: 'RECEITA_BRUTA' } : {}) }),
     );
     const linha = tributo === 'IRPJ' ? p.irpj : p.csll;
     return {

@@ -11,6 +11,7 @@ export interface OccurrenceTransitionData {
   sourceId?: string | null;
   notice?: string | null;
   markedById?: string | null;
+  informedInput?: Record<string, unknown>;
   lastRunAt?: Date;
 }
 

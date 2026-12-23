@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import type { Prisma, TaxObligationOccurrence } from 'generated/prisma';
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
 import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
@@ -124,6 +124,20 @@ export class ComplianceCycleService {
       return updated;
     });
     return (await this.views(scope, [marked]))[0];
+  }
+
+  /**
+   * Item 15 — guarda o que a pessoa informa para a ocorrência (deduções, retenções, estimativas pagas, modo mensal); quem
+   * confere é o tratador do país. A prévia é refeita com ela na passada seguinte, ou no reprocessamento.
+   */
+  async setInput(scope: AccountingScope, id: string, raw: unknown): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const row = await this.find(scope, id);
+    if (!reevaluated(row)) throw new ConflictError('Esta obrigação já não é recalculada: a entrada não mudaria nada.', 'TAX_OBLIGATION_INPUT_CLOSED');
+    const handler = this.deps.handlers.find((h) => h.obligations.includes(row.obligation));
+    if (!handler?.parseInput) throw new ValidationError('Esta obrigação não aceita entrada.', null, 'TAX_OBLIGATION_INPUT_NOT_ACCEPTED');
+    await this.deps.repo.refresh(scope.ownerUserId, row, { informedInput: handler.parseInput(raw, row) });
+    return (await this.views(scope, [await this.find(scope, id)]))[0];
   }
 
   /** `true` = o registro próprio existe e a ocorrência foi concluída. */

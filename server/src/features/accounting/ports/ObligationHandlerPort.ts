@@ -2,7 +2,7 @@ import type { TaxObligationOccurrence } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { OccurrencePreview, Prerequisite } from '../models/complianceCycle';
 
-export type OccurrenceRef = Pick<TaxObligationOccurrence, 'id' | 'obligation' | 'period' | 'fiscalYear' | 'dueDate'>;
+export type OccurrenceRef = Pick<TaxObligationOccurrence, 'id' | 'obligation' | 'period' | 'fiscalYear' | 'dueDate' | 'informedInput'>;
 
 export interface PreviewOutcome {
   preview: OccurrencePreview;
@@ -37,6 +37,11 @@ export interface ObligationHandlerPort extends ObligationRecordPort {
   /** F-CF-10 a: a unidade da última apuração confirmada da família (o ano da ocorrência ou o anterior). */
   lastConfirmedUnit(ownerUserId: string, fiscalYear: number): Promise<string | null>;
   preview(scope: AccountingScope, occurrence: OccurrenceRef): Promise<PreviewOutcome>;
+  /**
+   * PR-2 item 15 — confere a entrada que a pessoa informa para a ocorrência, pelo mesmo schema da prévia da família (inválida
+   * ⇒ 400), e devolve o que guardar. Ausente = a família não aceita entrada.
+   */
+  parseInput?(raw: unknown, occurrence: OccurrenceRef): Record<string, unknown>;
   /** Erro nomeado do serviço dono → pré-requisito; `null` = não é pré-requisito, e o erro sobe como falha da PJ. */
   toPrerequisite(error: unknown): Prerequisite | null;
 }

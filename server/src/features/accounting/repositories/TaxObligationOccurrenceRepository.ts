@@ -102,9 +102,10 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
 const asRead = (userId: string, { id, state, version }: OccurrenceRead): Prisma.TaxObligationOccurrenceWhereInput => ({ id, userId, state, version, deletedAt: null });
 
 /** Prévia ausente é coluna nula, não o JSON `null`. */
-function toColumns({ preview, prerequisites, ...rest }: OccurrenceTransitionData): Prisma.TaxObligationOccurrenceUncheckedUpdateManyInput {
+function toColumns({ preview, prerequisites, informedInput, ...rest }: OccurrenceTransitionData): Prisma.TaxObligationOccurrenceUncheckedUpdateManyInput {
   return {
     ...rest,
+    ...(informedInput ? { informedInput: informedInput as Prisma.InputJsonValue } : {}),
     ...(prerequisites ? { prerequisites: prerequisites as unknown as Prisma.InputJsonValue } : {}),
     ...(preview !== undefined ? { preview: preview === null ? Prisma.DbNull : (preview as unknown as Prisma.InputJsonValue) } : {}),
   };

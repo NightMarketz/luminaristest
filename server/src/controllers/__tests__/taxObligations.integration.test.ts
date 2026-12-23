@@ -181,6 +181,38 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect(await marcadas(dono)).toHaveLength(2);
   }, 60_000);
 
+  it('entrada da ocorrência: a prévia seguinte usa; chave da ocorrência, chave estranha, valor ruim e família sem entrada 400; final 409', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await receita(dono, '2026-11-10', 100_000_00);
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const pis = await ocorrencia(dono, 'PIS', '2026-11');
+    const informar = (id: string, input: unknown, quem = dono) => request(app).put(`${URL}/${id}/input`).set(authHeader(quem)).send({ unitId: quem.unitId, input });
+    const retencao = { retencoes: [{ tributo: 'PIS', valorCents: '1000' }] };
+
+    for (const input of [{ unitId: 'outra' }, { periodo: 'M01' }, { foo: 1 }, { retencoes: [{ tributo: 'PIS', valorCents: '-1' }] }, 'texto', null]) {
+      expect([input, (await informar(pis.id, input)).status]).toEqual([input, 400]);
+    }
+    expect((await informar(pis.id, retencao, await novoDono())).status).toBe(404);
+    const ecd = await ocorrencia(dono, 'ECD', '2026');
+    expect((await informar(ecd.id, {})).body.code).toBe('TAX_OBLIGATION_INPUT_NOT_ACCEPTED');
+    expect(await ocorrencia(dono, 'PIS', '2026-11')).toEqual(pis);
+
+    expect((await informar(pis.id, retencao)).status).toBe(200);
+    const guardada = await ocorrencia(dono, 'PIS', '2026-11');
+    expect(guardada.informedInput).toMatchObject(retencao);
+    expect(guardada.informedInput).not.toHaveProperty('unitId');
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-11')).preview).toMatchObject({ taxes: { PIS: { dueCents: '65000', payableCents: '64000' } } });
+
+    await marcar(dono, pis.id, { state: 'COMPLETED', kind: 'PAID' });
+    const final = await informar(pis.id, retencao);
+    expect([final.status, final.body.code]).toEqual([409, 'TAX_OBLIGATION_INPUT_CLOSED']);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValue(false);
+    expect((await informar(pis.id, retencao)).status).toBe(403);
+  }, 60_000);
+
   it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
     const dono = await novoDono('SIMPLES');
     const ciclo = getFactory().getComplianceCycleService();

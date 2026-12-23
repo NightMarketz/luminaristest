@@ -77,5 +77,27 @@
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { description: 'Obrigacao ou unidade nao encontrada' }
  *         '409': { description: 'TAX_OBLIGATION_INVALID_TRANSITION ou TAX_OBLIGATION_TRANSITION_CONFLICT' }
+ *   /api/accounting/tax-obligations/{id}/input:
+ *     put:
+ *       summary: Store the user input used to calculate one obligation (CICLO-FISCAL item 15)
+ *       description: >-
+ *         input e validado pelo schema da previa da familia (IRPJ/CSLL, PIS/Cofins, IBS/CBS), sem unidade, ano e periodo,
+ *         que vem da ocorrencia. A rotina refaz a previa com ele na passada seguinte. IBS/CBS so aceita objeto vazio.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { type: object, additionalProperties: false, required: [unitId, input], properties: { unitId: { type: string }, input: { type: object } } }
+ *       responses:
+ *         '200': { description: 'TaxObligationView' }
+ *         '400': { description: 'entrada invalida para a familia, ou familia sem entrada' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { description: 'Obrigacao ou unidade nao encontrada' }
+ *         '409': { description: 'TAX_OBLIGATION_INPUT_CLOSED ou TAX_OBLIGATION_TRANSITION_CONFLICT' }
  */
 export {};
