@@ -77,9 +77,16 @@ export interface IInterestOnEquityRepository {
   /** Item 30 (CAS dentro da tx): `CANCELLING` → `CANCELLED`, liberando o @@unique (`vivoKey` = id). */
   markCancelled(ownerUserId: string, id: string, tx: Prisma.TransactionClient): Promise<boolean>;
   /**
-   * Item 30 (L-IRD-4) — Σ dos débitos na conta com data ≥ `desde`, de lançamentos em `status` que não são `entryId` nem o
-   * estorno dele (todas as unidades do dono).
+   * Item 30 (L-IRD-4, emenda de 23/12) — Σ dos débitos na conta com data ≥ `desde`, de lançamentos em `status` que não são
+   * `fora.entryId`, nem o estorno dele, nem o estorno de outro lançamento da fonte `fora.fonte` (todas as unidades do dono).
    */
-  debitosNaContaDesde(ownerUserId: string, accountId: string, desde: Date, entryId: string, status: readonly string[], tx?: Prisma.TransactionClient): Promise<bigint>;
+  debitosNaContaDesde(
+    ownerUserId: string,
+    accountId: string,
+    desde: Date,
+    fora: { entryId: string; fonte: string },
+    status: readonly string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<bigint>;
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
