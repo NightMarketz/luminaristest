@@ -51,4 +51,14 @@ outro JCP da mesma conta com crédito na mesma data ou antes, e o cancelamento d
 
 **Regra vigente:** bloqueia com 409 `JCP_JA_PAGO` qualquer débito na conta de JCP a pagar com data ≥ `dataCredito`, menos o
 que vem do próprio JCP e o que vem do estorno de lançamento de JCP (deste ou de outro). O pagamento continua bloqueando. O
-estorno de lançamento que não é de JCP, na mesma conta, continua contando como baixa, como antes.
+estorno de lançamento que não é de JCP, na mesma conta, continua contando como baixa, como antes. Estorno de estorno segue o
+lançamento na raiz da cadeia.
+
+**Complemento de 23/12/2026 — JCP preso com o lançamento já estornado à mão.** Autorização: dono, chat, 2026-12-23, *"Pode
+liberar"*, em resposta a *"Libero o cancelamento do JCP e da distribuição que já foram estornados à mão?"*. O texto que ele leu
+dizia: *"Recomendo permitir o cancelamento direto nesse caso, sem novo estorno, porque o lançamento já foi desfeito."* Lacuna
+`L-20261223-052226-ec75`. O JCP em `PENDING_POST` (queda entre o lançamento e o vínculo) cujo lançamento foi estornado no razão
+não se concluía nem se cancelava, e ocupava o período. Agora o cancelamento o leva direto a `CANCELLED`, sem lançamento novo e
+mesmo com o período fechado, e o período fica livre. Continuam valendo: pago → 409 `JCP_JA_PAGO`; sem lançamento ou com ele vivo
+→ 409 `JCP_NAO_POSTADO`, que manda concluir e depois cancelar; estorno também estornado (o valor voltou ao razão) → 409
+`JCP_NAO_POSTADO`, que nomeia o lançamento a estornar antes.
