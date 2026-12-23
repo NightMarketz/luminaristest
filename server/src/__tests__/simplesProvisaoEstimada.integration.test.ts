@@ -10,6 +10,8 @@ import type { Prisma } from 'generated/prisma';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import { AccountingPeriodRepository } from '@/features/accounting/repositories/AccountingPeriodRepository';
+import { JournalEntryRepository } from '@/features/accounting/repositories/JournalEntryRepository';
 import { SimplesApuracaoRepository } from '@/features/accounting/repositories/SimplesApuracaoRepository';
 import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { PostingService } from '@/features/accounting/services/PostingService';
@@ -68,12 +70,12 @@ async function servico({ id, unitId, scope }: Pj, cents = 5_000_000, dia = '2026
   return saleId;
 }
 /** O registro como a rota o faz, com a confirmação do ISS retido antes do DAS. */
-const das = ({ scope, unitId }: Pj, numeroDocumento: string, valorCents: number) => {
-  const input = { unitId, numeroDocumento, valorCents, vencimento: '2026-12-21' };
-  return getFactory().getSimplesApuracaoService().registrarDas(scope, NOV, input, () => getFactory().getSimplesIssRetidoService().confirmarAntesDoDas(scope, NOV, input));
+const das = ({ scope, unitId }: Pj, numeroDocumento: string, valorCents: number, competencia = NOV, vencimento = '2026-12-21') => {
+  const input = { unitId, numeroDocumento, valorCents, vencimento };
+  return getFactory().getSimplesApuracaoService().registrarDas(scope, competencia, input, () => getFactory().getSimplesIssRetidoService().confirmarAntesDoDas(scope, competencia, input));
 };
 const pendente = async (pj: Pj, numero: string, valor: number) => (await das(pj, numero, valor)).dasOficial!.provisaoPendente;
-const periodo = ({ id }: Pj, mes: string, status: 'OPEN' | 'SOFT_CLOSED') =>
+const periodo = ({ id }: Pj, mes: string, status: 'OPEN' | 'SOFT_CLOSED' | 'HARD_CLOSED') =>
   prisma.accountingPeriod.updateMany({ where: { userId: id, year: Number(mes.slice(0, 4)), month: Number(mes.slice(5, 7)) }, data: { status, ...(status === 'OPEN' ? {} : { closedAt: new Date() }) } });
 const motivo = async ({ scope }: Pj) => (await getFactory().getSimplesApuracaoService().obter(scope, NOV)).dasOficial!.provisaoPendenteMotivo;
 const REABRA = 'O período 11/2026 não está aberto na contabilidade: reabra-o para lançar a provisão.';
@@ -548,6 +550,156 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       await prisma.companyFiscalProfile.updateMany({ where: { userId: pj.id }, data: { complianceAutoConfirmFamilies: [] } });
       expect(await pendente(pj, 'DAS-1', 530_000)).toBe(false);
       expect([await vivos(pj), await aRecolher(pj)]).toEqual([['oficial 2026-11-30'], { [NOV]: 530_000 }]);
+    }, 60_000);
+  });
+
+  describe('sem estimada e com a competência fechada em definitivo (dono, 23/12/2026)', () => {
+    /** Serviço de novembro, sem a rotina, e novembro fechado para sempre; a pessoa está em 15/12. */
+    async function definitiva(perfil?: { desde: string }): Promise<Pj> {
+      const pj = await novaPj(perfil?.desde ?? null);
+      await servico(pj);
+      await periodo(pj, NOV, 'HARD_CLOSED');
+      naData('2026-12-15T15:00:00.000Z');
+      return pj;
+    }
+
+    it('sem estimada, fechada em definitivo: a provisão entra no 1º mês aberto do ano, cita a competência e o DAS, e repetir não duplica', async () => {
+      const pj = await definitiva();
+      expect(await das(pj, 'DAS-1', 530_000)).toMatchObject({ dasOficial: { provisaoPendente: false, provisaoPendenteMotivo: null } });
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([['ajuste 2026-12-15'], { '2026-12': 530_000 }]);
+      const { id } = await prisma.simplesApuracao.findFirstOrThrow({ where: { userId: pj.id } });
+      const [provisao] = await lancamentos(pj);
+      expect(provisao).toMatchObject({ sourceId: id, description: `Provisão do DAS do Simples Nacional da competência 2026-11 (DAS DAS-1, apuração ${id})` });
+
+      const antes = await foto(pj);
+      await das(pj, 'DAS-1', 530_000);
+      expect(await foto(pj)).toEqual(antes);
+    }, 60_000);
+
+    it('só o ano seguinte tem mês aberto: não lança, e o motivo diz que é do contador; a rotina também', async () => {
+      const pj = await definitiva({ desde: LIGADA });
+      await periodo(pj, '2026-12', 'SOFT_CLOSED');
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(true);
+      const esperado = 'A contabilidade de 11/2026 já fechou e nenhum mês seguinte de 2026 está aberto. No ano seguinte, a provisão seria despesa de exercício anterior: quem decide como lançá-la é o contador.';
+      expect(await motivo(pj)).toBe(esperado);
+      expect(await passar('2027-01-10')).toMatchObject({ failures: 0 });
+      expect([await lancamentos(pj), (await oc(pj)).notice]).toEqual([[], `Provisão pendente: ${esperado}`]);
+
+      // Dezembro reaberto: ainda é despesa do ano.
+      await periodo(pj, '2026-12', 'OPEN');
+      await passar('2027-01-11');
+      expect([await vivos(pj), await aRecolher(pj), await motivo(pj), (await oc(pj)).notice]).toEqual([['ajuste 2026-12-31'], { '2026-12': 530_000 }, null, null]);
+    }, 60_000);
+
+    it('dezembro fechado em definitivo com janeiro aberto: não lança', async () => {
+      const pj = await novaPj(null);
+      await servico(pj);
+      await servico(pj, 5_000_000, '2026-12-10');
+      await periodo(pj, '2026-12', 'HARD_CLOSED');
+      naData('2027-01-10T15:00:00.000Z');
+      const visao = await das(pj, 'DAS-1', 530_000, '2026-12', '2027-01-20');
+      expect(visao.dasOficial).toMatchObject({ provisaoPendente: true, provisaoPendenteMotivo: expect.stringMatching(/^A contabilidade de 12\/2026 .* despesa de exercício anterior: quem decide como lançá-la é o contador\.$/) });
+      expect(await lancamentos(pj)).toEqual([]);
+    }, 60_000);
+
+    it('o mês que estava só fechado passa a definitivo depois do registro: a passada seguinte lança', async () => {
+      const pj = await novaPj();
+      await servico(pj);
+      await periodo(pj, NOV, 'SOFT_CLOSED');
+      naData('2026-12-04T15:00:00.000Z');
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(true);
+      await passar('2026-12-08');
+      expect([await lancamentos(pj), await motivo(pj), (await oc(pj)).notice]).toEqual([[], REABRA, 'Reabra o período para lançar a provisão.']);
+
+      await periodo(pj, NOV, 'HARD_CLOSED');
+      expect(await motivo(pj)).toBe(JA_PODE);
+      expect(await passar('2026-12-09')).toMatchObject({ failures: 0 });
+      expect([await vivos(pj), await aRecolher(pj), await motivo(pj)]).toEqual([['ajuste 2026-12-09'], { '2026-12': 530_000 }, null]);
+      expect(await oc(pj)).toMatchObject({ state: 'COMPLETED', notice: null });
+      const antes = await foto(pj);
+      await passar('2026-12-10');
+      expect(await foto(pj)).toEqual(antes);
+    }, 60_000);
+
+    it('retificado para mais e para menos depois do lançamento em mês posterior: uma provisão viva, no valor do último', async () => {
+      const pj = await definitiva();
+      for (const [numero, valor] of [['DAS-1', 530_000], ['DAS-2', 560_000], ['DAS-3', 490_000]] as const) {
+        expect(await pendente(pj, numero, valor)).toBe(false);
+        expect([await vivos(pj), await aRecolher(pj)]).toEqual([['ajuste 2026-12-15'], { '2026-12': valor }]);
+      }
+
+      // O ano acabou de fechar: a retificação espera o contador, e a provisão anterior não é estornada.
+      await periodo(pj, '2026-12', 'HARD_CLOSED');
+      const antes = await lancamentos(pj);
+      expect(await pendente(pj, 'DAS-4', 500_000)).toBe(true);
+      expect(await motivo(pj)).toContain('despesa de exercício anterior');
+      expect(await lancamentos(pj)).toEqual(antes);
+    }, 60_000);
+
+    it.each([
+      ['para mais', 560_000, ['ajuste 2026-12-15', 'oficial 2026-11-30'], { [NOV]: 530_000, '2026-12': 30_000 }],
+      ['para menos', 490_000, ['ajuste 2026-12-15', 'oficial 2026-11-30'], { [NOV]: 530_000, '2026-12': -40_000 }],
+      ['só o número', 530_000, ['oficial 2026-11-30'], { [NOV]: 530_000 }],
+    ])('retificado com a provisão do DAS anterior na competência (%s): ela fica, e só a diferença vai ao mês aberto', async (_caso, valor, esperado, saldo) => {
+      const pj = await novaPj(null);
+      await servico(pj);
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(false);
+      await periodo(pj, NOV, 'HARD_CLOSED');
+      naData('2026-12-15T15:00:00.000Z');
+      // O perfil mudou de conta: a diferença fecha na conta em que a provisão está.
+      const outra = await prisma.account.create({ data: { userId: pj.id, unitId: pj.unitId, code: '2.1.7.99', name: 'Outra conta', nature: 'Liability', acceptsEntries: true } });
+      await prisma.fiscalProfile.update({ where: { id: pj.perfilFiscal }, data: { simplesRecolherAccountId: outra.id } });
+      expect(await pendente(pj, 'DAS-2', valor)).toBe(false);
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([esperado, saldo]);
+
+      const antes = await foto(pj);
+      await das(pj, 'DAS-2', valor);
+      expect(await foto(pj)).toEqual(antes);
+
+      // Outra retificação: a diferença é sempre contra o que ficou na competência.
+      expect(await pendente(pj, 'DAS-3', 520_000)).toBe(false);
+      expect(await aRecolher(pj)).toEqual({ [NOV]: 530_000, '2026-12': -10_000 });
+    }, 60_000);
+
+    it('outro DAS registrado enquanto o primeiro provisiona: vale o último; queda no meio da troca se completa sem duplicar', async () => {
+      const pj = await definitiva();
+      noMeio(doTipo(AJUSTE), () => das(pj, 'DAS-2', 510_000));
+      await das(pj, 'DAS-1', 530_000);
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([['ajuste 2026-12-15'], { '2026-12': 510_000 }]);
+
+      cai(PostingService.prototype, 'postEntry', doTipo(AJUSTE));
+      expect(await pendente(pj, 'DAS-3', 540_000)).toBe(true);
+      expect([await vivos(pj), await motivo(pj)]).toEqual([[], JA_PODE]);
+      expect(await pendente(pj, 'DAS-3', 540_000)).toBe(false);
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([['ajuste 2026-12-15'], { '2026-12': 540_000 }]);
+    }, 60_000);
+
+    it('a estimada entra e o mês fecha em definitivo no meio do registro: a provisão não sai em dobro', async () => {
+      const pj = await novaPj(null);
+      await servico(pj);
+      naData('2026-12-15T15:00:00.000Z');
+      let feito = false;
+      const depoisDaPrimeiraLeitura = <T extends object>(alvo: T, metodo: keyof T & string) => {
+        const original = alvo[metodo] as (...args: unknown[]) => Promise<unknown>;
+        jest.spyOn(alvo as never, metodo as never).mockImplementation(async function (this: unknown, ...args: unknown[]) {
+          const lido = await original.apply(this, args);
+          if (!feito && (await prisma.simplesApuracao.count({ where: { userId: pj.id } })) > 0) {
+            feito = true;
+            await getFactory().getPostingService().postEntry(pj.scope, {
+              unitId: pj.unitId, date: '2026-11-30', sourceType: ESTIMADA, sourceId: 'oc:v1', automaticWriter: true, description: 'Provisão estimada',
+              lines: [{ accountCode: '3.6.3', debitCents: CALCULADO, creditCents: 0 }, { accountCode: '2.1.9', debitCents: 0, creditCents: CALCULADO }],
+            });
+            await periodo(pj, NOV, 'HARD_CLOSED');
+          }
+          return lido;
+        } as never);
+      };
+      depoisDaPrimeiraLeitura(AccountingPeriodRepository.prototype, 'findByYearMonth');
+      depoisDaPrimeiraLeitura(JournalEntryRepository.prototype, 'findManyBySource');
+      await das(pj, 'DAS-1', 530_000);
+      expect(feito).toBe(true);
+      await das(pj, 'DAS-1', 530_000);
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([['ajuste 2026-12-15', 'estimada v1 2026-11-30'], { [NOV]: CALCULADO, '2026-12': 2_000 }]);
     }, 60_000);
   });
 

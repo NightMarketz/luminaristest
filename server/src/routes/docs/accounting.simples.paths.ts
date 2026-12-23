@@ -293,7 +293,8 @@
  *         Grava a apuração (SimplesApuracao) com o DAS oficial e provisiona D dedução da receita / C Simples a recolher
  *         pelo valor oficial. Novo registro na mesma competência substitui o anterior e estorna a provisão dele. A provisão
  *         estimada da rotina sai junto; com a competência já fechada ela fica, e só a diferença até o valor oficial é
- *         lançada, no primeiro período aberto (CICLO-FISCAL item 17b). O mesmo
+ *         lançada, no primeiro período aberto (CICLO-FISCAL item 17b). Sem a estimada, a competência fechada espera
+ *         reabrir; a fechada em definitivo tem a provisão lançada no primeiro período aberto do mesmo ano. O mesmo
  *         número e valor de novo só completa a provisão pendente. 400 - alerta bloqueante (TIEOUT_DIVERGENTE,
  *         RBT12_INCOMPLETO, ATIVIDADE_SEM_ANEXO). 409 - a receita mudou depois do cálculo.
  *       tags: [Accounting]
