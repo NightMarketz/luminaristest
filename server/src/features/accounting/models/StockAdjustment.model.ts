@@ -41,6 +41,13 @@ export const OPENING_REFUSAL_REASONS = {
 export type OpeningRefusalReason = keyof typeof OPENING_REFUSAL_REASONS;
 
 /**
+ * `HAS_PHYSICAL_STOCK` when every unit already has value: there is nothing to value, so the way out is to undo the entry that
+ * holds the units (EV-6: a load reversed with a purchase alive).
+ */
+export const OPENING_REFUSAL_ALREADY_VALUED =
+  'já tem estoque com valor: estorne a carga ou cancele a compra que o trouxe, faça a carga certa e lance a compra de novo';
+
+/**
  * Why a line stops the reversal (EV-10) or the withdrawal (EV-11), worst first: the first one found names the refusal. The text
  * says the way out, because the adjustment stays as it was.
  */

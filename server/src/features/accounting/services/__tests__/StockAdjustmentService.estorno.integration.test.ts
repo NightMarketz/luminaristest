@@ -161,6 +161,39 @@ describe('estorno de ajuste aplicado (EV-10)', () => {
   });
 });
 
+describe('refazer a carga com compra viva do mesmo produto (EV-6)', () => {
+  const contasAPagar = () => getFactory().getPayableService();
+  const comprarPeloContasAPagar = (p: string, qty: number, amountCents: number) =>
+    contasAPagar().createPayable(s.scope(), {
+      unitId: s.unitId, supplierName: 'Distribuidora', documentNumber: `NF-${(n += 1)}`, description: 'mercadoria', issueDate: DIA_AJUSTE, dueDate: '2026-11-15',
+      amountCents, inventoryProductRef: p, inventoryQty: qty,
+    });
+
+  it('critério 33: a recusa manda cancelar a compra, sem oferecer a valoração; e o caminho que ela diz funciona até o fim', async () => {
+    const [p, semValor] = [await novo('Comprado'), await novo('Sem valor')];
+    const id = await carregar(p);
+    const compra = await comprarPeloContasAPagar(p, 5, 7_500);
+    await estornar(id);
+    expect([await s.valorado(p), await s.fisico(p)]).toMatchObject([{ qty: 5, cents: 7_500 }, 5]);
+
+    const recusa = await s.ajustar(s.corpo('OPENING', [[p, 10, 1_300]])).catch((e) => e);
+    expect(recusa).toMatchObject({ statusCode: 400, errorCode: 'OPENING_NOT_ALLOWED', details: { products: [{ productRef: p, reason: 'HAS_PHYSICAL_STOCK' }] } });
+    expect(recusa.message).toMatch(/cancele a compra.*lance a compra de novo \(Comprado/);
+    expect(recusa.message).not.toMatch(/dar valor/);
+    await expect(s.ajustar(s.corpo('VALUATION', [[p, 1, 1_300]]))).rejects.toMatchObject({ statusCode: 400, errorCode: 'NOTHING_TO_VALUE' });
+
+    // Dois produtos recusados por motivos diferentes: cada um com o seu caminho.
+    await s.entradaManual(semValor, 2);
+    const mista = await s.ajustar(s.corpo('OPENING', [[p, 1, 100], [semValor, 1, 100]])).catch((e) => e);
+    expect(mista.message).toMatch(/dar valor ao que já existe" \(Sem valor \d+\); .*cancele a compra.*\(Comprado \d+\)/);
+
+    await contasAPagar().cancelPayable(s.scope(), compra.id, { unitId: s.unitId, reversalDate: DIA_ESTORNO, reason: 'refazer a carga' });
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 10, 1_300]]))).resolves.toMatchObject({ status: 'APPLIED' });
+    await comprarPeloContasAPagar(p, 5, 7_500);
+    expect([await s.valorado(p), await s.fisico(p)]).toMatchObject([{ qty: 15, cents: 20_500 }, 15]);
+  }, 60_000);
+});
+
 describe('desistir de ajuste que parou no meio (EV-11)', () => {
   it('critério 17: 4 das 10 já vendidas: 409 ABORT_NEEDS_STOCK, continua APPLYING e ainda termina', async () => {
     const p = await novo();

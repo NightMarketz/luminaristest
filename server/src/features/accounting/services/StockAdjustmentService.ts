@@ -31,6 +31,7 @@ import {
   ADJUSTMENT_INTENT_STATUSES,
   ADJUSTMENT_LEASE_MS,
   ADJUSTMENT_LEASE_SLACK_MS,
+  OPENING_REFUSAL_ALREADY_VALUED,
   OPENING_REFUSAL_REASONS,
   REVERSAL_REFUSALS,
   type AdjustmentBlockedReason,
@@ -431,7 +432,7 @@ export class StockAdjustmentService {
   private async assertOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
     const facts = await this.readOrigin(scope, input, tx);
     this.assertProducts(input, facts);
-    if (input.kind === 'OPENING') this.assertNoPhysicalStock(input, facts);
+    if (input.kind === 'OPENING') await this.assertNoPhysicalStock(scope, input, facts, tx);
     return facts;
   }
 
@@ -455,9 +456,24 @@ export class StockAdjustmentService {
     }
   }
 
-  /** The opening load adds to the physical stock: over an existing balance it would count the same units twice. */
-  private assertNoPhysicalStock(input: CreateStockAdjustmentInput, facts: OriginFacts): void {
-    this.refuseOpening(input.lines.filter((l) => facts.physical.get(l.productRef) !== 0).map((l) => l.productRef), 'HAS_PHYSICAL_STOCK', facts);
+  /**
+   * The opening load adds to the physical stock: over an existing balance it would count the same units twice. The message only
+   * offers the valuation to a product that has units to value; the others have to undo the entry that holds them.
+   */
+  private async assertNoPhysicalStock(scope: AccountingScope, input: CreateStockAdjustmentInput, facts: OriginFacts, tx?: Prisma.TransactionClient): Promise<void> {
+    const refused = input.lines.map((l) => l.productRef).filter((ref) => facts.physical.get(ref) !== 0);
+    if (refused.length === 0) return;
+    const unvalued = new Set((await this.computeUnvalued(scope, facts, tx)).map((i) => i.productRef));
+    const namesOf = (refs: string[]) => this.shortList(refs.map((ref) => facts.products.get(ref)?.name ?? ref));
+    const ways = [
+      { text: OPENING_REFUSAL_REASONS.HAS_PHYSICAL_STOCK, refs: refused.filter((ref) => unvalued.has(ref)) },
+      { text: OPENING_REFUSAL_ALREADY_VALUED, refs: refused.filter((ref) => !unvalued.has(ref)) },
+    ].filter((way) => way.refs.length > 0);
+    throw new ValidationError(
+      `Carga inicial recusada: ${ways.map((way) => `o produto ${way.text} (${namesOf(way.refs)})`).join('; ')}.`,
+      { products: refused.map((productRef) => ({ productRef, reason: 'HAS_PHYSICAL_STOCK', name: facts.products.get(productRef)?.name ?? productRef })) },
+      'OPENING_NOT_ALLOWED',
+    );
   }
 
   private refuseOpening(productRefs: string[], reason: OpeningRefusalReason, facts: OriginFacts): void {
