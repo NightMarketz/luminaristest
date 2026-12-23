@@ -362,6 +362,22 @@ export class DynamicTableRepository implements IDynamicTableRepository {
     return rows;
   }
 
+  /** `findRowsByFieldValue` for many values. The list travels as ONE JSON parameter, so SQLite's bind limit does not apply. */
+  async findRowsByFieldValues(tableId: string, fieldName: string, values: string[]): Promise<IDynamicTableData[]> {
+    if (values.length === 0) return [];
+    const jsonFieldPath = `$.${fieldName}`;
+    const rows: IDynamicTableData[] = await this.client.$queryRaw(
+      Prisma.sql`
+        SELECT * FROM "dynamic_table_data"
+        WHERE "dynamicTableId" = ${tableId}
+          AND "deletedAt" IS NULL
+          AND json_extract(data, ${jsonFieldPath}) IN (SELECT value FROM json_each(${JSON.stringify(values)}))
+        ORDER BY "createdAt" DESC
+      `
+    );
+    return rows;
+  }
+
   /**
    * `findRowsByFieldValue` + a mandatory `updatedAt >= updatedAtFrom` floor (BRIEF-W2-F —
    * accountingSyncReconcile job's trailing watermark). Sibling method, not an optional param

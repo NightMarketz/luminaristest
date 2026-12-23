@@ -18,5 +18,6 @@ export type StockAdjustmentStatus = (typeof STOCK_ADJUSTMENT_STATUSES)[number];
 export const OPENING_REFUSAL_REASONS = {
   HAS_PHYSICAL_STOCK: 'já tem estoque físico: use "dar valor ao que já existe"',
   HAS_STOCK_MOVEMENT: 'já tem entrada de estoque com valor nesta unidade',
+  HAS_SALES_WITHOUT_COST: 'tem venda sem custo: use "dar valor ao que já existe"',
 } as const;
 export type OpeningRefusalReason = keyof typeof OPENING_REFUSAL_REASONS;

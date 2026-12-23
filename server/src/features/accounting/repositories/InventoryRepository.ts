@@ -3,6 +3,7 @@ import type { InventoryItem, StockMovement, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
+import { INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
 import type {
   CreateInventoryItemData,
   CreateStockMovementData,
@@ -245,6 +246,23 @@ export class InventoryRepository implements IInventoryRepository {
         .map((s) => s.inventoryItemId),
     );
     return items.filter((i) => i.qtyOnHand !== 0 || i.totalValueCents !== 0n || live.has(i.id)).map((i) => i.productRef);
+  }
+
+  public async findSaleProductsWithCogs(
+    scope: AccountingScope,
+    saleIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Array<{ saleId: string; productRef: string }>> {
+    const movements = await (tx ?? prisma).stockMovement.findMany({
+      where: {
+        kind: 'COGS',
+        sourceType: INVENTORY_COGS_SOURCE_TYPE,
+        sourceId: { in: saleIds },
+        inventoryItem: { ...accountingScopeWhere(scope), deletedAt: null },
+      },
+      select: { sourceId: true, inventoryItem: { select: { productRef: true } } },
+    });
+    return movements.map((m) => ({ saleId: m.sourceId, productRef: m.inventoryItem.productRef }));
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
