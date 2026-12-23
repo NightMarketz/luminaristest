@@ -4,9 +4,13 @@
  * Applies manual inventory movements (In/Out) to Product Units, excluding those
  * generated via sales (which are handled atomically by SalesPlugin).
  *
- * - beforeCreate: validates and applies stock delta
- * - beforeUpdate: reverts previous effect and applies new effect
+ * - beforeCreate: validates and normalizes the movement row
+ * - afterCreate: applies the stock delta
+ * - afterUpdate: reverts previous effect and applies new effect
  * - beforeDelete: reverts movement effect
+ *
+ * The stock is written only in hooks that run INSIDE the row's transaction (after* and beforeDelete), so a failed
+ * movement write leaves the balance untouched and the balance read is not stale (L-20261222-123506-8d5b).
  *
  * Note: field formats/ranges/presence are enforced declaratively by the schema; this
  * plugin only handles the cross-table side-effect of applying movements to stock.
@@ -83,6 +87,12 @@ export const StockMovementsApplyPlugin: RulePlugin = {
         if (!isFinite(n) || n < 0) if (ctx.after) ctx.after['cost'] = 0;
       }
     }
+  },
+  async afterCreate(ctx) {
+    const productId = String(ctx.after?.productId || '');
+    const unitId = String(ctx.after?.unitId || '');
+    const type = String(ctx.after?.type || '');
+    const quantity = Number(ctx.after?.quantity || 0);
 
     // Ensure Product Units table exists and resolve the row for (productId, unitId)
     const { productUnitsTableId, productUnitRow } = await findProductUnit(ctx, productId, unitId);
@@ -98,7 +108,7 @@ export const StockMovementsApplyPlugin: RulePlugin = {
     // Update Product Units stock immediately before creating movement
     await ctx.repository.updateData(String(productUnitRow.id), { ...(productUnitRow?.data as Record<string, unknown> || {}), stock: newStock });
   },
-  async beforeUpdate(ctx) {
+  async afterUpdate(ctx) {
     const after = ctx.after ?? {};
     const before = ctx.before ?? {};
     const productId = String(after?.productId || before?.productId || '');
