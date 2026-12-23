@@ -62,6 +62,7 @@ import {
   taxaDiariaTexto,
   CODIGO_RECEITA_JCP,
   JCP_CANCEL_PENDING_SOURCE_TYPE,
+  JCP_LANCAMENTO_PENDING_SOURCE_TYPE,
   JCP_STATUS_NO_IRRF,
   decendioDe,
   vencimentoIrrfJcp,
@@ -289,6 +290,28 @@ export class InterestOnEquityService {
     }
   }
 
+  /**
+   * CANCELLING PR-2 (2.11, F-RD-3 b; dono, 25/11) — re-drive de UM JCP que a queda deixou em `PENDING_POST`: posta o que falta ou vincula o
+   * lançamento vivo. `completed` também quando não há o que o job possa fazer: o lançamento estornado à mão só sai pela ação da pessoa
+   * (`cancel`), então não vira pendência. A falha é classificada e gravada, sem lançar.
+   */
+  async redriveLancamento(scope: AccountingScope, id: string): Promise<CancelRedriveResult> {
+    this.assertManage(scope);
+    const row = await this.repo.findById(scope.ownerUserId, id);
+    const faltaParteA = row?.status === 'POSTED' && row.lalurEntryIds === null && row.entryId !== null;
+    if (!row || (row.status !== 'PENDING_POST' && !faltaParteA)) return { outcome: 'completed' };
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    try {
+      await this.lancar(scope, row);
+      return { outcome: 'completed' };
+    } catch (error) {
+      const achado = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, id);
+      if (row.status === 'PENDING_POST' && achado && achado.standing !== 'LIVE') return { outcome: 'completed' };
+      await this.pendingRecorder.recordCancelFailure(s, { sourceType: JCP_LANCAMENTO_PENDING_SOURCE_TYPE, sourceId: id }, error, []);
+      return cancelFailureResult(error, []);
+    }
+  }
+
   /** Item 31 (L13, L16) — DARF 5706 da competência, um por decêndio do crédito. */
   async irrfMensal(scope: AccountingScope, query: JcpIrrfQuery): Promise<JcpIrrf> {
     this.assertRead(scope);
@@ -367,11 +390,25 @@ export class InterestOnEquityService {
           lines: await this.linhas(s, { ...contas, debitoAccountId: atual.debitoAccountId }, atual.totalCents, atual.irrfCents),
         });
       }
-      await this.repo.markPosted(owner, atual.id, entry.id); // false ⇒ outra chamada já vinculou; a releitura mostra
+      await this.vincular(s, atual, entry.id);
       atual = (await this.repo.findById(owner, atual.id)) ?? atual;
     }
     if (atual.status === 'POSTED' && atual.lalurEntryIds === null && atual.entryId) await this.gravarParteA(s, atual, atual.entryId);
     return (await this.repo.findById(owner, atual.id)) ?? atual;
+  }
+
+  /**
+   * O vínculo decide sobre a releitura do razão na MESMA tx que grava: um estorno manual entre a leitura e aqui não pode virar `POSTED`
+   * (CANCELLING PR-2, 2.11). Fecha a pendência do lançamento, se houver.
+   */
+  private async vincular(s: AccountingScope, row: InterestOnEquityWithAlocacoes, entryId: string): Promise<void> {
+    await this.repo.runTransaction(async (tx) => {
+      if ((await this.repo.findById(s.ownerUserId, row.id, tx))?.status !== 'PENDING_POST') return; // outra chamada vinculou ou cancelou; a releitura mostra
+      const agora = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, row.id, tx);
+      if (agora) assertVinculavel(row, agora);
+      await this.repo.markPosted(s.ownerUserId, row.id, entryId, tx);
+      await this.pendingRecorder.resolve(s, JCP_LANCAMENTO_PENDING_SOURCE_TYPE, row.id, tx);
+    });
   }
 
   /**
@@ -461,6 +498,7 @@ export class InterestOnEquityService {
     }
     if (achado.standing === 'REINSTATED') throw new ConflictError(valorVoltou(row, achado), 'JCP_NAO_POSTADO');
     if (!(await this.repo.markPosted(scope.ownerUserId, id, achado.entry.id, tx))) throw mudouDeStatus(row);
+    await this.pendingRecorder.resolve({ ...scope, unitId: row.unitId }, JCP_LANCAMENTO_PENDING_SOURCE_TYPE, id, tx);
     await this.iniciarCancelamento(scope, id, tx, achado.last.date.toISOString().slice(0, 10));
     return this.concluirNaTx(scope, id, tx);
   }
