@@ -8,6 +8,7 @@
 // Essas pastas viram junção.
 // O cliente Prisma não é compartilhado: sai em `server/generated/prisma` da própria worktree (`prisma generate`).
 // No fim, se faltam `server/.env` e `my-app/.env.local`, gera os dois sintéticos (harness/env/gerar-sintetico.mjs).
+// O hash de cada um fica no git-dir da worktree: o `--remover` só trata como descartável o que continua igual.
 //
 // Uso (na raiz da worktree):  node scripts/worktree-deps.mjs
 // Argumentos `server`/`my-app` de antes são aceitos e ignorados: o workspace instala inteiro.
@@ -32,6 +33,26 @@ const NPM_CI = 'npm ci --no-audit --no-fund';
 // Junções da worktree para o depósito. `server/node_modules` fica vazio (o server inteiro está na raiz), mas existe para
 // que um `node_modules` ausente continue significando "worktree sem dependências".
 const PASTAS = ['node_modules', 'my-app/node_modules', 'server/node_modules', 'harness/node_modules'];
+const SINTETICOS = ['server/.env', 'my-app/.env.local'];
+// Fica no git-dir da própria worktree: não é versionado e some junto com ela.
+const REGISTRO = 'luminaris-env-sintetico.json';
+const sha256 = (arquivo) => createHash('sha256').update(fs.readFileSync(arquivo)).digest('hex');
+const arquivoComum = (arquivo) => fs.lstatSync(arquivo, { throwIfNoEntry: false })?.isFile() === true;
+const gitDir = (pasta) =>
+  execFileSync('git', ['-C', pasta, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+// Sintético intocado: há registro legível e o arquivo tem o mesmo hash. Na dúvida (sem registro, registro ilegível,
+// link), não é descartável.
+function sinteticoIntacto(wt, rel) {
+  try {
+    const registro = path.join(gitDir(wt), REGISTRO);
+    const arquivo = path.join(wt, rel);
+    if (!arquivoComum(registro) || !arquivoComum(arquivo)) return false;
+    return JSON.parse(fs.readFileSync(registro, 'utf8'))[rel] === sha256(arquivo);
+  } catch {
+    return false;
+  }
+}
 
 // Saída de worktree (L-20261203-053422-fdb0). `git worktree remove` não apaga as junções e deixa a pasta para trás; aqui
 // os links saem primeiro (só o link, o destino não é seguido), o git remove sem --force e, do que sobrar, só pasta vazia.
@@ -62,6 +83,7 @@ function remover(alvo) {
       const [marca, nome] = [l.slice(0, 2), l.slice(3)];
       if (marca !== '??' && marca !== '!!') return true;
       if (juncoes.some((j) => nome.replace(/\/$/, '') === j.rel || nome.startsWith(`${j.rel}/`))) return false;
+      if (marca === '!!' && SINTETICOS.includes(nome) && sinteticoIntacto(wt, nome)) return false;
       return !(marca === '!!' && DESCARTAVEL.test(nome));
     });
   if (sobra.length) throw new Error(`nada foi removido; há arquivo não salvo ou inesperado em ${wt}:\n${sobra.join('\n')}`);
@@ -130,20 +152,32 @@ function withLock(dir, fn) {
 // destinos e o gerador existe. O `lstat` pergunta se existem, sem ler (link quebrado conta como existente). Nada aqui
 // muda o exit code das dependências: o que der errado vira uma linha de aviso.
 function ambienteSintetico() {
-  const destinos = ['server/.env', 'my-app/.env.local'];
   const gerador = 'harness/env/gerar-sintetico.mjs';
   const aviso = (motivo) => console.log(`AVISO: .env sintético não gerado: ${String(motivo).trim().split(/\r?\n/)[0]}`);
   try {
     const existe = (rel) => fs.lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
-    const faltam = destinos.filter((d) => !existe(d));
+    const faltam = SINTETICOS.filter((d) => !existe(d));
     if (faltam.length === 0) return;
-    if (faltam.length < destinos.length) return aviso(`falta só ${faltam[0]}, e o gerador só roda quando faltam os dois`);
+    if (faltam.length < SINTETICOS.length) return aviso(`falta só ${faltam[0]}, e o gerador só roda quando faltam os dois`);
     if (!existe(gerador)) return;
     const r = spawnSync(process.execPath, [path.join(root, gerador), '--raiz', root], { encoding: 'utf8' });
-    if (r.status === 0) process.stdout.write(r.stdout);
-    else aviso(`o gerador saiu com ${r.status}: ${r.stdout || r.stderr || r.error?.message}`);
+    if (r.status !== 0) return aviso(`o gerador saiu com ${r.status}: ${r.stdout || r.stderr || r.error?.message}`);
+    process.stdout.write(r.stdout);
+    registrarSinteticos();
   } catch (e) {
     aviso(e.message);
+  }
+}
+
+// Só chamado logo depois de o gerador criar os dois: arquivo que já existia nunca ganha registro.
+function registrarSinteticos() {
+  try {
+    const hashes = Object.fromEntries(SINTETICOS.map((rel) => [rel, sha256(path.join(root, rel))]));
+    const destino = path.join(gitDir(root), REGISTRO);
+    fs.rmSync(destino, { force: true });
+    fs.writeFileSync(destino, JSON.stringify(hashes), { flag: 'wx' });
+  } catch {
+    console.log('AVISO: sem registro dos .env sintéticos; o --remover vai pedir para apagá-los à mão.');
   }
 }
 

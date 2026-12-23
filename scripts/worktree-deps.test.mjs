@@ -202,3 +202,90 @@ test('o .worktreeinclude não manda copiar nenhum arquivo', () => {
   const linhas = fs.readFileSync(path.join(REPO, '.worktreeinclude'), 'utf8').split(/\r?\n/);
   assert.deepEqual(linhas.filter((l) => l.trim() && !l.startsWith('#')), []);
 });
+
+// ───── `--remover` com o `.env` sintético ─────
+// Repositório e worktree temporários; o sintético é criado pelo próprio worktree-deps, rodado dentro da worktree.
+
+function comSintetico(t, { preexistente } = {}) {
+  const origem = raizFalsa();
+  t.after(() => fs.rmSync(origem, { recursive: true, force: true }));
+  const base = novoDir();
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const wt = path.join(base, 'wt');
+  const git = (...a) => execFileSync('git', ['-C', origem, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...a], { encoding: 'utf8' });
+  git('init', '-q');
+  escrever(origem, '.gitignore', 'node_modules/\n.env\n.env.local\n*.db\n');
+  git('add', '.gitignore', 'package.json', 'package-lock.json', 'server', 'my-app/package.json', 'my-app/.env.example', 'harness', 'scripts');
+  git('commit', '-qm', 'base');
+  git('worktree', 'add', '-q', '-b', 'x', wt);
+  for (const p of PASTAS_WS) fs.mkdirSync(path.join(wt, p), { recursive: true });
+  if (preexistente) for (const f of DESTINOS) escrever(wt, f, preexistente);
+  const r = rodar(wt);
+  assert.equal(r.status, 0, r.saida);
+  // as pastas vazias acima só servem para o worktree-deps não instalar nada
+  for (const p of PASTAS_WS) fs.rmSync(path.join(wt, p), { recursive: true, force: true });
+  const registro = path.join(git('-C', wt, 'rev-parse', '--absolute-git-dir').trim(), 'luminaris-env-sintetico.json');
+  const remover = () => spawnSync(process.execPath, [path.join(origem, 'scripts/worktree-deps.mjs'), '--remover', wt], { cwd: origem, encoding: 'utf8' });
+  const parou = (nome) => {
+    const res = remover();
+    assert.equal(res.status, 1, res.stdout);
+    assert.ok(res.stderr.includes(nome), res.stderr);
+    for (const f of DESTINOS) assert.ok(existe(wt, f), f);
+  };
+  return { wt, registro, saida: r.saida, remover, parou };
+}
+
+test('--remover: sintético com hash igual ao registrado sai junto com a worktree', (t) => {
+  const { wt, registro, saida, remover } = comSintetico(t);
+  const hashes = Object.values(JSON.parse(fs.readFileSync(registro, 'utf8')));
+  assert.equal(hashes.length, 2);
+  for (const h of hashes) assert.ok(!saida.includes(h), 'o hash não vai para o log');
+  const r = remover();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.existsSync(wt), false);
+});
+
+for (const f of DESTINOS) {
+  test(`--remover para quando ${f} mudou um byte`, (t) => {
+    const { wt, parou } = comSintetico(t);
+    fs.appendFileSync(path.join(wt, f), 'x');
+    parou(f);
+  });
+}
+
+for (const [nome, estragar] of [
+  ['não há registro', (registro) => fs.rmSync(registro)],
+  ['o registro está ilegível', (registro) => fs.writeFileSync(registro, '{quebrado')],
+]) {
+  test(`--remover para quando ${nome}`, (t) => {
+    const { registro, parou } = comSintetico(t);
+    estragar(registro);
+    parou('server/.env');
+  });
+}
+
+test('--remover: .env que já existia não ganha registro e para', (t) => {
+  const { registro, parou } = comSintetico(t, { preexistente: 'FICTICIO=meu\n' });
+  assert.equal(fs.existsSync(registro), false);
+  parou('server/.env');
+});
+
+test('--remover para quando há um banco local junto do sintético', (t) => {
+  const { wt, parou } = comSintetico(t);
+  escrever(wt, 'server/prisma/dev.db', 'banco');
+  parou('server/prisma/');
+});
+
+test('--remover para quando o .env é um link, mesmo com o conteúdo igual', (t) => {
+  const { wt, parou } = comSintetico(t);
+  const alvo = path.join(novoDir(), 'alvo');
+  const env = path.join(wt, 'server/.env');
+  fs.renameSync(env, alvo);
+  try {
+    fs.symlinkSync(alvo, env, 'file');
+  } catch (e) {
+    if (e.code === 'EPERM') return t.skip('esta máquina não cria link de arquivo');
+    throw e;
+  }
+  parou('server/.env');
+});
