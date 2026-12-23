@@ -1,11 +1,13 @@
 import type { TaxAssessment } from 'generated/prisma';
+import { apuracoesDoPa } from '../../../../../../lib/mit';
 import type { AccountingScope } from '../../../../models/AccountingScope';
-import type { ConfirmedAssessment, ObligationConfirmationPort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
+import type { ConfirmedAssessment, MarkedObligation, ObligationConfirmationPort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
 import type { IMitExportRepository } from '../../../../repositories/IMitExportRepository';
 import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAssessmentRepository';
 import type { OccurrencePreview } from '../../../../models/complianceCycle';
 import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA, entrouNoMit, mesmosValores } from '../../../../services/TaxAssessmentRecalcService';
 import type { RecalculoView, TaxAssessmentService } from '../../../../services/TaxAssessmentService';
+import { AVISO_VALOR_MUDOU_APOS_MARCACAO } from './comum';
 
 export interface Confirmacao<P, C> {
   chain: ObligationConfirmationPort['chain'];
@@ -68,8 +70,17 @@ export class ConfirmacaoDeDoisTributos<P, C> implements ObligationConfirmationPo
     return !mesmosValores(await this.recalcular(scope, period, input), vivas);
   }
 
-  async delivered(ownerUserId: string, { period }: OccurrenceRef): Promise<string | null> {
-    return (await entrouNoMit(this.de.mit, ownerUserId, await this.versoes(ownerUserId, period))) ? AVISO_VALOR_MUDOU_APOS_ENTREGA : null;
+  async delivered(ownerUserId: string, { period }: OccurrenceRef, marked: readonly MarkedObligation[]): Promise<string | null> {
+    const versoes = await this.versoes(ownerUserId, period);
+    if (await entrouNoMit(this.de.mit, ownerUserId, versoes)) return AVISO_VALOR_MUDOU_APOS_ENTREGA;
+    // A versão que a DCTFWeb levou pode já ter sido substituída: aqui só interessa em que mês o período é declarado.
+    const declaraveis = versoes.map(({ anoCalendario, periodo }) => ({ anoCalendario, periodo, status: 'CONFIRMED', deletedAt: null }));
+    const levou = (m: MarkedObligation): boolean => {
+      if (m.obligation !== 'DCTFWEB') return m.period === period && m.obligation in this.de.tributos;
+      const [ano, mes] = m.period.split('-').map(Number);
+      return apuracoesDoPa(declaraveis, ano, mes).length > 0;
+    };
+    return marked.some(levou) ? AVISO_VALOR_MUDOU_APOS_MARCACAO : null;
   }
 
   async reconfirm(scope: AccountingScope, { period }: OccurrenceRef, { input, records }: ConfirmedAssessment): Promise<void> {

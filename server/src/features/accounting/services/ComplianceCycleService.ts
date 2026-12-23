@@ -5,7 +5,7 @@ import { logger } from '../../../lib/logger';
 import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
 import type { AccountingScope } from '../models/AccountingScope';
-import { autoConfirmBlock, autoConfirmReach, dueStatusOf, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
+import { autoConfirmBlock, autoConfirmReach, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
 import { scopeDay, scopeToday } from '../models/dates';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
@@ -66,8 +66,8 @@ interface PeriodGroup {
   year: FiscalYear;
   period: string;
   rows: TaxObligationOccurrence[];
-  /** A própria rotina ainda deve a confirmação deste período; `undefined` = ainda não se olhou. */
-  owed?: boolean;
+  /** Quem ainda deve a confirmação deste período; `null` = ninguém, `undefined` = ainda não se olhou. */
+  owedBy?: 'ROUTINE' | 'PERSON' | null;
 }
 
 /** O que acompanha um grupo durante a passada. `chain` = os grupos da mesma cadeia, na ordem em que se confirmam. */
@@ -78,12 +78,21 @@ interface GroupRun {
   today: string;
   group: PeriodGroup;
   chain: readonly PeriodGroup[];
+  /** O que uma pessoa marcou como pago ou entregue, de qualquer família: conta como entrega. */
+  marked: readonly TaxObligationOccurrence[];
   /** Quantas obrigações o grupo tem quando está completo. */
   size: number;
   unitId: string | null;
   summary: ComplianceCycleSummary;
   /** A ocorrência que uma pessoa mandou reprocessar: a prévia das irmãs não se grava. */
   only?: string;
+}
+
+/** A conferência da apuração viva. `outdated` = ela, recalculada, dá outro valor; ausente = não deu para saber. */
+interface Review {
+  notice: string | null;
+  redo: boolean;
+  outdated?: boolean;
 }
 
 type Outcome = Omit<PreviewOutcome, 'preview'> & { preview: PreviewOutcome['preview'] | null };
@@ -94,6 +103,8 @@ const PLATFORM_CLOCK: Pick<AccountingScope, 'timeZone'> = { timeZone: 'America/S
 const REEVALUATED: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'AWAITING_HUMAN'];
 /** Os estados de que a rotina confirma. Lista do que pode: estado novo (a provisória do item 17b) fica de fora até alguém o pôr aqui. */
 const CONFIRMABLE: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'CONFIRMED'];
+/** A que uma pessoa marcou como paga ou entregue (a concluída pelo registro próprio não tem `markedById`). */
+const isMarked = (row: TaxObligationOccurrence): boolean => row.state === 'COMPLETED' && row.markedById !== null;
 const reevaluated = (row: TaxObligationOccurrence): boolean => row.sourceId === null && REEVALUATED.includes(row.state);
 
 /**
@@ -165,7 +176,7 @@ export class ComplianceCycleService {
       if (to === 'COMPLETED' && this.deps.calendar.periodBounds(row.period).end >= scopeToday(scope)) {
         throw new ValidationError('O período desta obrigação ainda não acabou: ela só pode ser marcada como entregue ou paga depois dele. Se não é devida, dispense com o motivo.', null, 'TAX_OBLIGATION_PERIOD_OPEN');
       }
-      const notice = kind === 'WAIVED' ? null : `${kind === 'FILED' ? 'Entregue' : 'Pago'}${receipt ? ` — recibo ${receipt}` : ''}.`;
+      const notice = kind === 'WAIVED' ? null : `${kind === 'FILED' ? 'Entregue' : 'Pago'}${receipt ? ` — recibo ${receipt.replace(/\s+/g, ' ')}` : ''}.`;
       const updated = await this.move(scope.ownerUserId, row, to, { prerequisites: [], notice, markedById: scope.actorUserId }, tx, reason);
       await this.deps.audit.append(tx, scope, {
         actorUserId: scope.actorUserId,
@@ -262,9 +273,9 @@ export class ComplianceCycleService {
     return rows.map((row) => toView(row, today, businessDaysTo(row.dueDate)));
   }
 
-  /** A rotina só olha a ocorrência cujo período já acabou: a que ainda é dela ou, com quem confirme, a já confirmada. */
+  /** A rotina só olha a ocorrência cujo período já acabou: a que ainda é dela ou, com quem confirme, a confirmada e a marcada. */
   private isDue(row: TaxObligationOccurrence, today: string, handler?: ObligationHandlerPort): boolean {
-    return (reevaluated(row) || (!!handler?.confirmation && row.state === 'CONFIRMED')) && this.deps.calendar.periodBounds(row.period).end < today;
+    return (reevaluated(row) || (!!handler?.confirmation && (row.state === 'CONFIRMED' || isMarked(row)))) && this.deps.calendar.periodBounds(row.period).end < today;
   }
 
   /** O que a rotina faz com uma ocorrência — o mesmo que o reprocessamento pedido por uma pessoa. */
@@ -316,6 +327,7 @@ export class ComplianceCycleService {
   private async runFamily(handler: ObligationHandlerPort, ownerUserId: string, years: readonly FiscalYear[], today: string, summary: ComplianceCycleSummary, only?: TaxObligationOccurrence): Promise<boolean> {
     const attempt = only ? async (_context: object, step: () => Promise<void>) => (await step(), true) : this.attempt.bind(this);
     const units = new Map<number, string | null>();
+    const marked = years.flatMap((y) => y.rows).filter(isMarked);
     let ok = true;
     for (const year of years) {
       if (year.idle || !year.rows.some((r) => handler.obligations.includes(r.obligation) && this.isDue(r, today, handler))) continue;
@@ -335,7 +347,7 @@ export class ComplianceCycleService {
           (await attempt({ ownerUserId, fiscalYear: year.fiscalYear, family: handler.family, obligation: lane.join(', '), period }, async () => {
             if (!handler.confirmation) return this.run(handler, ownerUserId, unitId, rows[0], year.hasProfile, summary);
             const chain = handler.confirmation.chain === 'YEAR' ? groups.filter((g) => g.year === year) : groups;
-            redone = await this.runGroup({ handler, port: handler.confirmation, ownerUserId, today, group, chain, size: lane.length, unitId, summary, only: only?.id });
+            redone = await this.runGroup({ handler, port: handler.confirmation, ownerUserId, today, group, chain, marked, size: lane.length, unitId, summary, only: only?.id });
           })) && ok;
         if (only && !redone) break;
       }
@@ -370,8 +382,9 @@ export class ComplianceCycleService {
   private async runGroup(run: GroupRun): Promise<boolean> {
     const found = await run.port.find(run.ownerUserId, run.group.rows[0]);
     if (found?.live) return this.follow(run, found);
+    if (run.group.rows.every((r) => isFinal(r.state as OccurrenceState))) return false;
     const confirmed = await this.confirm(run, found);
-    if (confirmed) await this.adopt(run, confirmed, null);
+    if (confirmed) await this.adopt(run, confirmed, { notice: null, redo: false });
     return false;
   }
 
@@ -396,7 +409,7 @@ export class ComplianceCycleService {
       const now = await port.find(ownerUserId, group.rows[0]);
       if (now?.live) return now;
     }
-    group.owed = !block?.outOfReach;
+    group.owedBy = this.owes(run, group, fallen, new Map(open.map((row, i) => [row.id, outcomes[i].preview])));
     const why = block ? block.reason : foreseen(failure);
     for (const [i, row] of open.entries()) if (!run.only || run.only === row.id) await this.settle(ownerUserId, row, unitId, outcomes[i], summary, why);
     if (failure && why === null) throw failure;
@@ -405,31 +418,31 @@ export class ComplianceCycleService {
 
   /** Item 18 — confere a viva a cada passada: refaz, ou só avisa. `true` = refeita, e as seguintes da cadeia caíram. */
   private async follow(run: GroupRun, live: ConfirmedAssessment): Promise<boolean> {
-    const { port, ownerUserId, group, summary } = run;
-    let warning: string | null | undefined;
-    try {
-      warning = await this.review(run, live);
-      if (warning === undefined) await port.reconfirm!(platformScope(ownerUserId, live.unitId), group.rows[0], live);
-    } catch (error) {
+    const { port, ownerUserId, group, chain, summary } = run;
+    const failed = (error: unknown): Review => {
       const why = foreseen(error);
       if (why === null) throw error;
-      warning = `Não deu para conferir se o valor mudou: ${why}`;
+      return { notice: `Não deu para conferir se o valor mudou: ${why}`, redo: false };
+    };
+    let review = await this.review(run, live).catch(failed);
+    if (review.redo) {
+      await this.assertUntouched(ownerUserId, chain.slice(chain.indexOf(group)).flatMap((g) => g.rows));
+      await port.reconfirm!(platformScope(ownerUserId, live.unitId), group.rows[0], live).catch((error: unknown) => (review = failed(error)));
     }
-    if (warning === undefined) summary.confirmed += 1;
-    await this.adopt(run, (warning === undefined ? await port.find(ownerUserId, group.rows[0]) : null) ?? live, warning ?? null);
-    return warning === undefined;
+    if (review.redo) summary.confirmed += 1;
+    await this.adopt(run, (review.redo ? await port.find(ownerUserId, group.rows[0]) : null) ?? live, review);
+    return review.redo;
   }
 
-  /** O aviso a mostrar na confirmada (`null` = nenhum); `undefined` = o valor mudou e a rotina pode refazê-la. */
-  private async review(run: GroupRun, live: ConfirmedAssessment): Promise<string | null | undefined> {
-    const { port, ownerUserId, group } = run;
-    if (!group.year.hasProfile) return live.notice;
-    if (!live.input) return live.notice ?? 'Confirmada antes de o sistema guardar o que foi informado: não dá para conferir se o valor mudou.';
-    if (!(await port.changed(platformScope(ownerUserId, live.unitId), group.rows[0], live))) return live.notice;
-    const delivered = await port.delivered(ownerUserId, group.rows[0]);
-    if (delivered) return delivered;
+  private async review(run: GroupRun, live: ConfirmedAssessment): Promise<Review> {
+    const { port, ownerUserId, group, marked } = run;
+    if (!group.year.hasProfile) return { notice: live.notice, redo: false };
+    if (!live.input) return { notice: live.notice ?? 'Confirmada antes de o sistema guardar o que foi informado: não dá para conferir se o valor mudou.', redo: false };
+    if (!(await port.changed(platformScope(ownerUserId, live.unitId), group.rows[0], live))) return { notice: live.notice, redo: false, outdated: false };
+    const delivered = await port.delivered(ownerUserId, group.rows[0], marked);
+    if (delivered) return { notice: delivered, redo: false, outdated: true };
     const block = await this.blockRedo(run, live);
-    return block ? `O valor desta apuração mudou depois de confirmada. ${block.reason ?? 'Confira e confirme de novo.'}` : undefined;
+    return { notice: block && `O valor desta apuração mudou depois de confirmada. ${block.reason ?? 'Confira e confirme de novo.'}`, redo: !block, outdated: true };
   }
 
   /** Refazer uma apuração derruba as seguintes da cadeia: só se refaz quando a rotina pode refazer todas. */
@@ -461,7 +474,7 @@ export class ComplianceCycleService {
       prerequisites: unique(outcomes.flatMap((o) => o.prerequisites).map((p) => p.detail)),
       blockingNotices: unique(outcomes.flatMap((o) => [...(o.preview?.notices ?? []).filter((n) => n.blocking).map((n) => n.detail), ...(o.humanStep ? [o.humanStep] : [])])),
       input,
-      delivered: assessment !== null && (await run.port.delivered(run.ownerUserId, group.rows[0])) !== null,
+      delivered: assessment !== null && (await run.port.delivered(run.ownerUserId, group.rows[0], run.marked)) !== null,
       waitsFor: assessment?.live ? null : await this.owedBefore(run),
     });
   }
@@ -477,16 +490,25 @@ export class ComplianceCycleService {
     };
   }
 
-  /** O período anterior mais antigo que a própria rotina ainda deve; confirmar este antes fecharia a porta para ele. */
-  private async owedBefore(run: GroupRun): Promise<string | null> {
+  /** O período anterior mais antigo ainda em aberto; confirmar este antes fecharia a porta para ele. */
+  private async owedBefore(run: GroupRun): Promise<AutoConfirmFacts['waitsFor']> {
     for (const group of run.chain.slice(0, run.chain.indexOf(run.group))) {
-      if (group.owed === undefined) {
-        const found = await run.port.find(run.ownerUserId, group.rows[0]);
-        group.owed = !found?.live && openRows(group).length > 0 && !autoConfirmReach(this.reachOf(run, group, found));
-      }
-      if (group.owed) return group.period;
+      if (group.owedBy === undefined) group.owedBy = this.owes(run, group, await run.port.find(run.ownerUserId, group.rows[0]));
+      if (group.owedBy) return { period: group.period, by: group.owedBy };
     }
     return null;
+  }
+
+  /**
+   * Quem deve a confirmação do período. O de antes da confirmação automática é da pessoa e só segura os seguintes se teve
+   * movimento (dono, 23/12/2026: "esperar os antigos"). `fresh` = as prévias desta passada, por ocorrência.
+   */
+  private owes(run: GroupRun, group: PeriodGroup, assessment: ConfirmedAssessment | null, fresh: ReadonlyMap<string, Outcome['preview']> = new Map()): 'ROUTINE' | 'PERSON' | null {
+    const pending = group.rows.filter((r) => !isFinal(r.state as OccurrenceState));
+    if (assessment?.live || pending.length === 0) return null;
+    if (!autoConfirmReach(this.reachOf(run, group, assessment))) return 'ROUTINE';
+    const previewOf = (row: TaxObligationOccurrence) => (fresh.has(row.id) ? fresh.get(row.id)! : (row.preview as unknown as Outcome['preview']));
+    return pending.some((row) => hasMovement(previewOf(row))) ? 'PERSON' : null;
   }
 
   /** A linha lida no começo da passada ainda é a que está no banco? Uma pessoa pode ter encerrado a obrigação no meio. */
@@ -497,9 +519,11 @@ export class ComplianceCycleService {
   }
 
   /** As ocorrências do período passam a acompanhar esta apuração, com a provisão dela completa ou o motivo de não estar. */
-  private async adopt({ port, ownerUserId, group, summary }: GroupRun, assessment: ConfirmedAssessment, warning: string | null): Promise<void> {
-    group.owed = false;
-    const notice = [warning, await this.completeProvision(port, ownerUserId, assessment)].filter(Boolean).join(' ') || null;
+  private async adopt(run: GroupRun, assessment: ConfirmedAssessment, review: Review): Promise<void> {
+    const { port, ownerUserId, group, summary } = run;
+    group.owedBy = null;
+    await this.warnMarked(run, assessment, review);
+    const notice = [review.notice, await this.completeProvision(port, ownerUserId, assessment)].filter(Boolean).join(' ') || null;
     for (const row of openRows(group)) {
       const { preview, ...record } = assessment.records[row.obligation];
       const previewSha256 = preview && hashOf(preview);
@@ -511,6 +535,23 @@ export class ComplianceCycleService {
       const data: OccurrenceTransitionData = { ...record, preview, previewSha256, unitId: assessment.unitId, prerequisites: [], notice, informedInput, lastRunAt: new Date() };
       if (row.state === 'CONFIRMED') await this.deps.repo.refresh(ownerUserId, row, data);
       else await this.deps.repo.runTransaction((tx) => this.move(ownerUserId, row, 'CONFIRMED', data, tx));
+    }
+  }
+
+  /**
+   * Dono, 23/12/2026 ("só avisar"): a marcada não muda de estado nem de origem; ganha uma 2ª linha no aviso enquanto o valor
+   * for outro. Conta também a apuração que foi refeita, por quem quer que seja, depois da marcação.
+   */
+  private async warnMarked({ port, ownerUserId, group, marked, summary }: GroupRun, { records }: ConfirmedAssessment, { outdated }: Review): Promise<void> {
+    if (outdated === undefined) return;
+    for (const row of group.rows.filter(isMarked)) {
+      const { sourceId, preview } = records[row.obligation] ?? {};
+      const before = row.preview as unknown as Outcome['preview'];
+      const replaced = row.sourceId !== null && row.sourceId !== sourceId && !!before && !!preview && !sameJson(before.taxes, preview.taxes);
+      const warning = outdated || replaced ? await port.delivered(ownerUserId, row, marked) : null;
+      const notice = [row.notice?.split('\n')[0], warning].filter(Boolean).join('\n');
+      if (notice === row.notice) summary.unchanged += 1;
+      else await this.deps.repo.refresh(ownerUserId, row, { notice, lastRunAt: new Date() });
     }
   }
 

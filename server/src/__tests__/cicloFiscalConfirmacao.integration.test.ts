@@ -14,6 +14,7 @@ import { resolveAccountingScopeInternal } from '@/features/accounting/models/res
 import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { PisCofinsAssessmentService } from '@/features/accounting/services/PisCofinsAssessmentService';
 import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA } from '@/features/accounting/services/TaxAssessmentRecalcService';
+import { AVISO_VALOR_MUDOU_APOS_MARCACAO } from '@/features/accounting/paises/br/adapters/obrigacoes/comum';
 import { PisCofinsConfirmSchema } from '@/features/accounting/dtos/PisCofinsDto';
 import { TaxAssessmentConfirmSchema } from '@/features/accounting/dtos/TaxAssessmentDto';
 import { UpsertCompanyFiscalProfileSchema } from '@/features/accounting/dtos/CompanyFiscalProfileDto';
@@ -154,20 +155,46 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
       }
     }, 240_000);
 
-    it('ligada em 20/11 com receita desde janeiro: nada de janeiro a outubro se confirma, novembro sim; e outubro, cujo corte caiu antes, espera a pessoa', async () => {
+    it('ligada em 20/11 com receita em janeiro, maio e outubro: esses são da pessoa, e novembro diz qual espera até ela resolver cada um; mês sem movimento não segura', async () => {
       const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
+      const marcar = async (period: string, obrigacoes: string[], como: object) => {
+        for (const o of obrigacoes) await getFactory().getComplianceCycleService().mark(pj.scope, (await oc(pj, o, period)).id, { unitId: pj.unitId, ...como } as never);
+      };
+      const novembroEspera = async (period: string) => {
+        expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 0 });
+        expect(await oc(pj, 'PIS')).toMatchObject({ state: 'PREVIEW_CALCULATED', notice: `Espera você resolver o período ${period}: confirme a apuração dele, ou marque como paga ou dispensada.` });
+      };
       for (const mes of ['01', '05', '10', '11']) await receita(pj, `2026-${mes}-10`);
-      await passar('2026-11-23');
+      await novembroEspera('2026-01');
       expect(await apuracoes(pj)).toEqual([]);
-      await passar('2026-12-07');
-      expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
       for (const p of ['2026-01', '2026-10']) {
         expect(await oc(pj, 'PIS', p)).toMatchObject({ state: 'PREVIEW_CALCULATED', notice: ANTERIOR, preview: { taxes: { PIS: { payableCents: '65000' } } } });
       }
+      const antes = await foto(pj);
+      await passar('2026-12-07');
+      expect(await foto(pj)).toEqual(antes);
+
+      await marcar('2026-01', ['PIS'], { state: 'COMPLETED', kind: 'PAID' });
+      await novembroEspera('2026-01'); // a Cofins de janeiro ainda está em aberto
+      await marcar('2026-01', ['COFINS'], { state: 'COMPLETED', kind: 'PAID' });
+      await novembroEspera('2026-05');
+      await marcar('2026-05', ['PIS', 'COFINS'], { state: 'WAIVED', kind: 'WAIVED', reason: 'apurado fora' });
+      await novembroEspera('2026-10');
+      await pisCofins(pj, 'M10');
+      expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 1 });
+      expect(await vivas(pj)).toEqual(['M10 PIS 65000', 'M10 COFINS 300000', 'M11 PIS 65000', 'M11 COFINS 300000']);
       await razaoConfere(pj);
     }, 240_000);
 
-    it('desligar e religar conta do dia em que religou', async () => {
+    it('IBS e CBS, cada um na sua cadeia: o mês antigo com IBS segura o IBS do mês seguinte, e não a CBS, que não teve movimento', async () => {
+      const pj = await novaPj({ IBS_CBS: '2027-03-10' }, { ano: 2027 });
+      await documento(pj, 10_00n); // fevereiro, com corte em 05/03
+      expect(await passar('2027-04-07')).toMatchObject({ failures: 0 });
+      expect((await oc(pj, 'IBS', '2027-03')).notice).toMatch(/^Espera você resolver o período 2027-02: /);
+      expect((await oc(pj, 'CBS', '2027-03')).notice ?? '').not.toMatch(/Espera você resolver/);
+    }, 240_000);
+
+    it('desligar e religar conta do dia em que religou: novembro volta a ser da pessoa, e segura dezembro até ela resolver', async () => {
       const pj = await novaPj();
       for (const mes of ['11', '12']) await receita(pj, `2026-${mes}-10`);
       await ligar(pj, '2026-11-20', ['PIS_COFINS']);
@@ -175,20 +202,23 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
       await ligar(pj, '2026-12-07', ['PIS_COFINS']); // o corte de novembro é este mesmo dia: não cai depois
       await passar('2026-12-10');
       await passar('2027-01-07');
-      expect(await apuracoes(pj)).toEqual([]);
       await passar('2027-01-08');
-      expect(await vivas(pj)).toEqual(['M12 PIS 65000', 'M12 COFINS 300000']);
+      expect(await apuracoes(pj)).toEqual([]);
+      expect((await oc(pj, 'PIS', '2026-12')).notice).toMatch(/^Espera você resolver o período 2026-11: /);
+      await pisCofins(pj);
+      await passar('2027-01-08');
+      expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000', 'M12 PIS 65000', 'M12 COFINS 300000']);
       await razaoConfere(pj);
     }, 240_000);
 
-    it('virada do ano com a família já ligada: o 4º trimestre espera o 3º, que é da pessoa; quando ela confirma, a rotina segue, e o 1º de 2027 sai pelo perfil que herdou', async () => {
+    it('virada do ano com a família já ligada: o 4º trimestre espera os anteriores, que são da pessoa; quando ela confirma, a rotina segue, e o 1º de 2027 sai pelo perfil que herdou', async () => {
       const pj = await novaPj();
       for (const dia of ['2026-02-10', '2026-08-10', '2026-11-10', '2027-02-10']) await receita(pj, dia);
       await ligar(pj, '2026-11-20', ['IRPJ_CSLL']);
       await ligar(pj, '2027-01-04', ['IRPJ_CSLL'], 2027);
       await passar('2027-01-08');
       expect(await apuracoes(pj)).toEqual([]);
-      expect(await oc(pj, 'DARF_IRPJ', '2026-T04')).toMatchObject({ state: 'PREVIEW_CALCULATED', notice: expect.stringMatching(/T03/) });
+      expect(await oc(pj, 'DARF_IRPJ', '2026-T04')).toMatchObject({ state: 'PREVIEW_CALCULATED', notice: expect.stringMatching(/^Espera você resolver o período 2026-T01: /) });
 
       for (const t of ['T01', 'T02', 'T03']) await irpjCsll(pj, t, t === 'T02' ? '0' : '480000', t === 'T02' ? '0' : '288000');
       expect(await passar('2027-01-11')).toMatchObject({ failures: 0, confirmed: 1 });
@@ -296,9 +326,10 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
     it('mês sem movimento, com receita antes, e já fechado: confirma zero, sem lançamento e sem aviso', async () => {
       const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
       await receita(pj, '2026-10-10');
+      await pisCofins(pj, 'M10');
       await periodo(pj, 11, 'SOFT_CLOSED');
       expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 1 });
-      expect(await vivas(pj)).toEqual(['M11 PIS 0', 'M11 COFINS 0']);
+      expect((await vivas(pj)).slice(-2)).toEqual(['M11 PIS 0', 'M11 COFINS 0']);
       expect(await oc(pj, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: null });
       await razaoConfere(pj);
       const antes = await foto(pj);
@@ -404,7 +435,7 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
 
     it('reprocessar uma ocorrência segue a mesma regra: antes do corte só recalcula ela; no corte confirma as duas, e não mexe em outro mês', async () => {
       const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
-      for (const mes of ['10', '11']) await receita(pj, `2026-${mes}-10`);
+      await receita(pj, '2026-11-10');
       await passar('2026-11-23');
       const outubro = await oc(pj, 'PIS', '2026-10');
       const reprocessar = async (hoje: string) => {
@@ -468,6 +499,117 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
       await passar('2026-12-09');
       expect(await foto(pj)).toEqual(antes);
     }, 240_000);
+
+    describe('marcada como paga ou entregue (dono, 23/12/2026: só avisar)', () => {
+      const marcar = async (pj: Pj, obligation: string, period = NOV, kind: 'PAID' | 'FILED' = 'PAID', receipt?: string) =>
+        getFactory().getComplianceCycleService().mark(pj.scope, (await oc(pj, obligation, period)).id, { unitId: pj.unitId, state: 'COMPLETED', kind, receipt } as never);
+      const desmarcar = async (pj: Pj, obligation: string, period = NOV) => getFactory().getComplianceCycleService().unmark(pj.scope, (await oc(pj, obligation, period)).id);
+      const confirmada = async () => {
+        const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
+        await receita(pj, '2026-11-10');
+        await passar('2026-12-07');
+        return pj;
+      };
+
+      it('os dois tributos marcados: venda nova não refaz nada e o aviso entra embaixo da marcação, uma vez; desfeita a marcação, a rotina refaz', async () => {
+        const pj = await confirmada();
+        for (const o of ['PIS', 'COFINS']) await marcar(pj, o);
+        const marcadas = await foto(pj);
+        await passar('2026-12-08');
+        expect(await foto(pj)).toEqual(marcadas);
+
+        await receita(pj, '2026-11-20');
+        expect(await passar('2026-12-09')).toMatchObject({ failures: 0, confirmed: 0 });
+        expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+        for (const o of ['PIS', 'COFINS']) expect(await oc(pj, o)).toMatchObject({ state: 'COMPLETED', markedById: pj.id, notice: `Pago.\n${AVISO_VALOR_MUDOU_APOS_MARCACAO}` });
+        const avisadas = await foto(pj);
+        await passar('2026-12-10');
+        expect(await foto(pj)).toEqual(avisadas);
+
+        await desmarcar(pj, 'PIS');
+        expect(await passar('2026-12-10')).toMatchObject({ failures: 0, confirmed: 0 });
+        expect(await oc(pj, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: AVISO_VALOR_MUDOU_APOS_MARCACAO });
+        await desmarcar(pj, 'COFINS');
+        expect(await passar('2026-12-10')).toMatchObject({ failures: 0, confirmed: 1 });
+        expect(await vivas(pj)).toEqual(['M11 PIS 130000', 'M11 COFINS 600000']);
+        for (const o of ['PIS', 'COFINS']) expect(await oc(pj, o)).toMatchObject({ state: 'CONFIRMED', notice: null });
+        await razaoConfere(pj);
+      }, 240_000);
+
+      it('o valor volta ao que era: o aviso sai e a marcação fica', async () => {
+        const pj = await confirmada();
+        await marcar(pj, 'PIS');
+        const venda = await receita(pj, '2026-11-20');
+        await passar('2026-12-08');
+        expect((await oc(pj, 'PIS')).notice).toBe(`Pago.\n${AVISO_VALOR_MUDOU_APOS_MARCACAO}`);
+        await getFactory().getPostingService().reverseEntry(pj.scope, { unitId: pj.unitId, lancamentoId: venda.id, reversalPostingDate: '2026-11-21', reason: 'venda cancelada' });
+        await passar('2026-12-09');
+        expect(await oc(pj, 'PIS')).toMatchObject({ state: 'COMPLETED', notice: 'Pago.' });
+        expect(await oc(pj, 'COFINS')).toMatchObject({ state: 'CONFIRMED', notice: null });
+      }, 240_000);
+
+      it('DCTFWeb do mês marcada como entregue: o PIS e a Cofins dele não se refazem; a de outro mês não conta', async () => {
+        const [doMes, deOutro] = [await confirmada(), await confirmada()];
+        await marcar(doMes, 'DCTFWEB', NOV, 'FILED', 'R-1');
+        await marcar(deOutro, 'DCTFWEB', '2026-10', 'FILED');
+        for (const pj of [doMes, deOutro]) await receita(pj, '2026-11-20');
+        expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 1 });
+        expect(await vivas(doMes)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+        expect(await oc(doMes, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: AVISO_VALOR_MUDOU_APOS_MARCACAO });
+        expect(await oc(doMes, 'DCTFWEB')).toMatchObject({ state: 'COMPLETED', notice: 'Entregue — recibo R-1.' });
+        expect(await vivas(deOutro)).toEqual(['M11 PIS 130000', 'M11 COFINS 600000']);
+      }, 240_000);
+
+      it('o trimestre vai na DCTFWeb do 3º mês: marcar a de dezembro segura o IRPJ do 4º trimestre, a de novembro não', async () => {
+        const [dez, nov] = [await novaPj({ IRPJ_CSLL: '2026-11-20' }), await novaPj({ IRPJ_CSLL: '2026-11-20' })];
+        for (const pj of [dez, nov]) {
+          for (const p of ['T01', 'T02', 'T03']) await irpjCsll(pj, p, '0', '0');
+          await receita(pj, '2026-12-10');
+        }
+        await passar('2027-01-08');
+        for (const pj of [dez, nov]) expect((await oc(pj, 'DARF_IRPJ', '2026-T04')).state).toBe('CONFIRMED');
+        await marcar(dez, 'DCTFWEB', '2026-12', 'FILED');
+        await marcar(nov, 'DCTFWEB', '2026-11', 'FILED');
+        for (const pj of [dez, nov]) await receita(pj, '2026-12-20');
+        expect(await passar('2027-01-11')).toMatchObject({ failures: 0, confirmed: 1 });
+        expect((await oc(dez, 'DARF_IRPJ', '2026-T04')).notice).toBe(AVISO_VALOR_MUDOU_APOS_MARCACAO);
+        expect((await oc(nov, 'DARF_IRPJ', '2026-T04')).notice).toBeNull();
+      }, 240_000);
+
+      it('marcada e depois refeita pela pessoa com outro valor: a marcação ganha o aviso', async () => {
+        const pj = await confirmada();
+        for (const o of ['PIS', 'COFINS']) await marcar(pj, o);
+        await receita(pj, '2026-11-20');
+        await pisCofins(pj, 'M11', '130000', '600000', { supersedesIds: (await apuracoes(pj, 'CONFIRMED')).map((r) => r.id) });
+        await passar('2026-12-08');
+        expect((await oc(pj, 'PIS')).notice).toBe(`Pago.\n${AVISO_VALOR_MUDOU_APOS_MARCACAO}`);
+      }, 240_000);
+
+      it('a pessoa marca no meio da conferência: a apuração não é refeita, e a passada seguinte avisa', async () => {
+        const pj = await confirmada();
+        await receita(pj, '2026-11-20');
+        const original = PisCofinsAssessmentService.prototype.recalcularPeloSistema;
+        jest.spyOn(PisCofinsAssessmentService.prototype, 'recalcularPeloSistema').mockImplementationOnce(async function (this: PisCofinsAssessmentService, ...args) {
+          const r = await original.apply(this, args);
+          await marcar(pj, 'PIS');
+          return r;
+        });
+        expect(await passar('2026-12-08')).toMatchObject({ failures: 1, confirmed: 0 });
+        expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+        await passar('2026-12-08');
+        expect((await oc(pj, 'PIS')).notice).toBe(`Pago.\n${AVISO_VALOR_MUDOU_APOS_MARCACAO}`);
+      }, 240_000);
+
+      it('IBS marcado como pago e documento novo no mês: o aviso é o da marcação', async () => {
+        const pj = await novaPj({ IBS_CBS: '2027-01-04' }, { ano: 2027 });
+        await documento(pj, 10_00n);
+        await passar('2027-03-05');
+        await marcar(pj, 'IBS', '2027-02');
+        await documento(pj, 5_00n);
+        await passar('2027-03-08');
+        expect(await oc(pj, 'IBS', '2027-02')).toMatchObject({ state: 'COMPLETED', notice: `Pago.\n${AVISO_VALOR_MUDOU_APOS_MARCACAO}` });
+      }, 240_000);
+    });
 
     it('a pessoa confirmou antes de ligar: só avisa; confirmou depois de ligar: refaz; venda pendente ou aviso novo seguram a refeita', async () => {
       const [antesDeLigar, depois] = [await novaPj(), await novaPj({ PIS_COFINS: '2026-11-20' })];

@@ -62,7 +62,8 @@ describe('autoConfirmBlock (PR-2 item 17; F-CF-3 e F-CF-6)', () => {
     ['entradas diferentes entre as irmãs', { input: 'DIFFERENT' }, false, /não é a mesma/],
     ['entrada desconhecida', { input: 'UNKNOWN' }, false, /não guardou/],
     ['já entregue', { delivered: true }, false, /já foi entregue/],
-    ['período anterior devido', { waitsFor: '2026-10' }, false, /Espera a confirmação do período 2026-10/],
+    ['período anterior que a rotina deve', { waitsFor: { period: '2026-10', by: 'ROUTINE' } }, false, /^Espera a confirmação do período 2026-10\.$/],
+    ['período anterior que é da pessoa', { waitsFor: { period: '2026-01', by: 'PERSON' } }, false, /^Espera você resolver o período 2026-01: .*marque como paga ou dispensada\.$/],
     ['véspera do corte', { today: '2026-12-06' }, false, /a partir de 07\/12\/2026/],
   ])('%s: não', (_caso, fato, outOfReach, reason) => {
     expect(autoConfirmBlock({ ...pode, ...fato })).toEqual({ outOfReach, reason: reason === null ? null : expect.stringMatching(reason) });

@@ -3,9 +3,10 @@ import { splitExtinto } from '../../../../../../lib/ibsCbsApuracao';
 import type { AccountingScope } from '../../../../models/AccountingScope';
 import type { OccurrencePreview } from '../../../../models/complianceCycle';
 import type { MemoriaLinha } from '../../../../models/taxAssessmentCalc';
-import type { ConfirmedAssessment, ObligationConfirmationPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
+import type { ConfirmedAssessment, MarkedObligation, ObligationConfirmationPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import type { IConsumptionTaxAssessmentRepository } from '../../../../repositories/IConsumptionTaxAssessmentRepository';
 import type { IbsCbsAssessmentService } from '../../../../services/IbsCbsAssessmentService';
+import { AVISO_VALOR_MUDOU_APOS_MARCACAO } from './comum';
 import { ultimaPessoa } from './ConfirmacaoDeDoisTributos';
 
 /** CICLO-FISCAL PR-2 (itens 17 e 18) — a CBS e o IBS se confirmam cada um por si e nunca se refazem sozinhos (dono, 23/10: "Só aviso"). */
@@ -56,8 +57,9 @@ export class ConfirmacaoDeIbsCbs implements ObligationConfirmationPort {
     return antes?.dueCents !== agora?.dueCents || antes?.payableCents !== agora?.payableCents;
   }
 
-  async delivered(): Promise<string | null> {
-    return null; // o MIT não leva IBS/CBS
+  /** Só a marcação dela mesma: o MIT não leva IBS/CBS. */
+  async delivered(_ownerUserId: string, { obligation, period }: OccurrenceRef, marked: readonly MarkedObligation[]): Promise<string | null> {
+    return marked.some((m) => m.obligation === obligation && m.period === period) ? AVISO_VALOR_MUDOU_APOS_MARCACAO : null;
   }
 }
 

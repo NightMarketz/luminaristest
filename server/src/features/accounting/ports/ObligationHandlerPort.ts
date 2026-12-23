@@ -46,6 +46,9 @@ export interface ConfirmedAssessment {
   provisionPending: boolean;
 }
 
+/** Uma obrigação que uma pessoa marcou como paga ou entregue. */
+export type MarkedObligation = Pick<TaxObligationOccurrence, 'obligation' | 'period'>;
+
 /** CICLO-FISCAL PR-2 (itens 17 e 18) — a confirmação de uma família, sempre pelo serviço dono e pela porta da plataforma. */
 export interface ObligationConfirmationPort {
   /** `true` = as obrigações da família num período são uma apuração só, e se confirmam numa chamada. */
@@ -60,8 +63,11 @@ export interface ObligationConfirmationPort {
   provision(scope: AccountingScope, assessment: ConfirmedAssessment): Promise<void>;
   /** A viva, recalculada com a entrada dela, dá outro valor? */
   changed(scope: AccountingScope, occurrence: OccurrenceRef, assessment: ConfirmedAssessment): Promise<boolean>;
-  /** Alguma versão do período já saiu do sistema: devolve o aviso para quando o valor muda depois disso. */
-  delivered(ownerUserId: string, occurrence: OccurrenceRef): Promise<string | null>;
+  /**
+   * Alguma versão do período já saiu do sistema, ou uma pessoa marcou como cumprida uma obrigação que a leva (dono,
+   * 23/12/2026: a marcação conta como entrega). Devolve o aviso para quando o valor muda depois disso.
+   */
+  delivered(ownerUserId: string, occurrence: OccurrenceRef, marked: readonly MarkedObligation[]): Promise<string | null>;
   /** Substitui a viva pelo valor recalculado; as seguintes da cadeia caem. Ausente = a família só avisa. */
   reconfirm?(scope: AccountingScope, occurrence: OccurrenceRef, assessment: ConfirmedAssessment): Promise<void>;
 }

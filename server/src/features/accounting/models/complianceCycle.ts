@@ -99,8 +99,8 @@ export interface AutoConfirmFacts {
   /** A entrada das obrigações do período: `UNKNOWN` = confirmada antes de o sistema guardá-la. */
   input: 'SAME' | 'DIFFERENT' | 'UNKNOWN';
   delivered: boolean;
-  /** Um período anterior que a própria rotina ainda deve confirmar. */
-  waitsFor: string | null;
+  /** O período anterior ainda em aberto, que confirmar este fecharia; `PERSON` = é de antes da confirmação automática. */
+  waitsFor: { period: string; by: 'ROUTINE' | 'PERSON' } | null;
 }
 
 /** `outOfReach` = o período não é da rotina. `reason` = o que a pessoa lê na ocorrência; `null` = o estado dela já diz. */
@@ -135,10 +135,17 @@ export function autoConfirmBlock(f: AutoConfirmFacts): AutoConfirmBlock | null {
     (f.input === 'DIFFERENT' ? no('A entrada informada não é a mesma em todas as obrigações desta apuração: informe de novo.') : null) ??
     (f.input === 'UNKNOWN' ? no('A apuração anterior não guardou o que foi informado: confirme você.') : null) ??
     (f.delivered ? no('Uma versão anterior desta apuração já foi entregue: confirme você.') : null) ??
-    (f.waitsFor ? no(`Espera a confirmação do período ${f.waitsFor}.`) : null) ??
+    (f.waitsFor ? no(waitText(f.waitsFor)) : null) ??
     (f.today < f.cutoffDay ? no(`A rotina confirma a partir de ${f.cutoffDay.split('-').reverse().join('/')}, o dia de corte da empresa.`) : null)
   );
 }
+
+const waitText = ({ period, by }: NonNullable<AutoConfirmFacts['waitsFor']>): string =>
+  by === 'ROUTINE' ? `Espera a confirmação do período ${period}.` : `Espera você resolver o período ${period}: confirme a apuração dele, ou marque como paga ou dispensada.`;
+
+/** O período tem o que apurar? Sem prévia não se sabe, e conta como se tivesse. */
+export const hasMovement = (preview: OccurrencePreview | null): boolean =>
+  preview === null || Object.values(preview.taxes).some((t) => [t.baseCents, t.dueCents, t.payableCents].some((cents) => cents !== null && BigInt(cents) !== 0n));
 
 export const isFinal = (state: OccurrenceState): boolean => state === 'COMPLETED' || state === 'WAIVED';
 
