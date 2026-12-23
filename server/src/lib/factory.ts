@@ -39,6 +39,10 @@ import type { ITenantAccessRepository } from '../features/tenantAccess/repositor
 import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenantAccess/public';
 import { EmailMessageRepository } from '../features/email/repositories/EmailMessageRepository';
 import type { IEmailMessageRepository } from '../features/email/repositories/IEmailMessageRepository';
+import { PasswordResetTokenRepository } from '../features/users/repositories/PasswordResetTokenRepository';
+import type { IPasswordResetTokenRepository } from '../features/users/repositories/IPasswordResetTokenRepository';
+import { AuthThrottleRepository } from '../features/users/repositories/AuthThrottleRepository';
+import type { IAuthThrottleRepository } from '../features/users/repositories/IAuthThrottleRepository';
 import { EmailDeliveryService } from '../features/email/services/EmailDeliveryService';
 import { createPlatformMailAlert } from '../features/email/services/platformMailAlert';
 import { createPlatformMailTransport } from '../features/email/services/GmailApiTransport';
@@ -977,6 +981,8 @@ export class ApplicationFactory {
     mcpServer: IMcpServerRepository; // BE-INCR-TEAMMATES PR-2 (item 12, só leitura)
     tenantAccess: ITenantAccessRepository; // USUARIOS-DO-TENANT UT-1.1b (leitura do acesso por papel)
     emailMessage: IEmailMessageRepository; // porta de e-mail (RECUPERAR-SENHA PR-1)
+    passwordResetToken: IPasswordResetTokenRepository; // RECUPERAR-SENHA PR-2b
+    authThrottle: IAuthThrottleRepository; // RECUPERAR-SENHA PR-2b
     interviewSession: IInterviewSessionRepository; // W4 (BE-INCR-INTERVIEW-SESSION)
     account: IAccountRepository;
     journalEntry: IJournalEntryRepository;
@@ -1282,6 +1288,8 @@ export class ApplicationFactory {
       mcpServer: new McpServerRepository(),
       tenantAccess: new TenantAccessRepository(),
       emailMessage: new EmailMessageRepository(),
+      passwordResetToken: new PasswordResetTokenRepository(),
+      authThrottle: new AuthThrottleRepository(),
       interviewSession: new InterviewSessionRepository(),
       account: new AccountRepository(),
       journalEntry: new JournalEntryRepository(),
@@ -3148,6 +3156,7 @@ export class ApplicationFactory {
   public getScreenGrantSource = (): ScreenGrantSource => this.screenGrantSource;
   public getPtaxSyncService = (): PtaxSyncService => this.services.ptaxSync;
   public getEmailDeliveryService = (): EmailDeliveryService => this.services.emailDelivery;
+  public getPasswordResetTokenRepository = (): IPasswordResetTokenRepository => this.repositories.passwordResetToken;
   public getCrmReportService = (): CrmReportService => this.services.crmReport; // PR-2 (item 11)
   public getPresetSyncService = (): PresetSyncService => this.services.presetSync;
   public getModuleInstallService = (): ModuleInstallService => this.services.moduleInstall;

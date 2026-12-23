@@ -104,6 +104,7 @@ model User {
   fixedAssets                FixedAsset[] // Relation to FixedAsset (BE-INCR-FIXED-ASSETS, nó C8)
   productDestinationDefaults ProductDestinationDefault[] // Relation to ProductDestinationDefault (ITEM-DESTINATION PR-2, F-ID-2 a)
   tenantMembershipsOwned     TenantMembership[]          @relation("MembershipTenant") // USUARIOS-DO-TENANT UT-1.1 — funcionários do tenant deste dono
+  passwordResetTokens        PasswordResetToken[] // BE-INCR-RECUPERAR-SENHA item 17
   tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
   recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
 }
@@ -4609,4 +4610,34 @@ model EmailMessage {
   @@index([status, nextAttemptAt])
   @@index([sender, claimedAt])
   @@map("email_messages")
+}
+
+// ── Troca de senha pelo link (BE-INCR-RECUPERAR-SENHA, item 17) ─────────────
+
+/// Link de uso único. Guarda só o resumo do segredo. Sem soft-delete: apagado 24 h depois de vencer.
+model PasswordResetToken {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash        String    @unique
+  origin           String // EMAIL | TEAM | OWNER
+  accountMark      String // HMAC da senha gravada + e-mail na emissão
+  releaseRequestId String?
+  expiresAt        DateTime
+  usedAt           DateTime?
+  supersededAt     DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Contador de tentativas por janela de hora cheia (UTC). Sem FK: a chave pode ser um resumo de IP ou de texto.
+model AuthThrottle {
+  key         String // "pwd:ip:<hmac>" | "pwd:id:<hmac>" | "pwd:user:<userId>"
+  windowStart DateTime
+  count       Int
+
+  @@id([key, windowStart])
+  @@map("auth_throttles")
 }
