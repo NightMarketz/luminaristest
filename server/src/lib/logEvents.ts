@@ -23,6 +23,8 @@ export const LOG_EVENTS = [
   'job.reconcile_summary', 'job.reconcile_item_failed', 'job.scheduled',
   // P5 integration
   'integration.call', 'integration.failed',
+  // porta de e-mail (RECUPERAR-SENHA item 16): só messageId, finalidade, tipo de falha e estado
+  'mail.sent', 'mail.failed', 'mail.uncertain',
   // alert
   'alert.failed',
   // X10a EMENDA-4 AL-16 — assinador local (o catálogo pede `<gate>.<what>`: `dfe.signer_*`, não `dfe.signer.*`)

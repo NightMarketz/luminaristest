@@ -8,6 +8,7 @@ import type { SendEmailRequest } from '../dtos/EmailDto';
 import { EmailMessageRepository } from '../repositories/EmailMessageRepository';
 import { EmailDeliveryService, type EmailScope } from '../services/EmailDeliveryService';
 import { renderEmail } from '../domain/templates';
+import { GmailApiTransport } from '../services/GmailApiTransport';
 import { NullMailTransport, type MailMessage, type MailSendOutcome, type MailTransport } from '../services/MailTransport';
 
 const SCOPE: EmailScope = { ownerUserId: 'owner-1', requestedBy: 'SYSTEM' };
@@ -470,5 +471,94 @@ describe('dispatchDue com lista velha', () => {
     expect(await row(messageId)).toMatchObject({
       status: 'QUEUED', attempts: 2, nextAttemptAt: new Date(later.getTime() + 5 * MINUTE),
     });
+  });
+});
+
+describe('registro: mail.sent, mail.failed e mail.uncertain (item 16)', () => {
+  const PRIVATE = [ADDRESS, '23/12/2026 10:00', renderEmail('password-changed-notice', 'pt', { changedAt: 'x' }).subject];
+
+  function logged(transport: FakeTransport = new FakeTransport()) {
+    const log = { event: jest.fn() };
+    const service = new EmailDeliveryService(new EmailMessageRepository(), transport, { log });
+    const events = () => log.event.mock.calls.map(([level, event, , fields]) => ({ level, event, ...fields }));
+    return { service, log, events };
+  }
+  const base = (messageId: string) => ({ messageId, purpose: 'PASSWORD_CHANGED_NOTICE' });
+
+  it('enviado, recusado (ainda na fila e no fim) e sem resposta: um evento cada, sem dado da pessoa', async () => {
+    const transport = new FakeTransport();
+    const { service, log, events } = logged(transport);
+    const sent = await service.enqueue(SCOPE, notice());
+    await service.dispatchDue(new Date());
+
+    transport.reply = async () => ({ ok: false, kind: 'REFUSED', failureType: 'provider_rejected' });
+    const refused = await service.enqueue(SCOPE, notice());
+    await service.dispatchDue(new Date());
+
+    transport.reply = async () => ({ ok: false, kind: 'NO_RESPONSE' });
+    const silent = await service.enqueue(SCOPE, notice());
+    await service.dispatchDue(new Date());
+
+    expect(events()).toEqual([
+      { level: 'info', event: 'mail.sent', ...base(sent.messageId) },
+      { level: 'warn', event: 'mail.failed', ...base(refused.messageId), failureType: 'provider_rejected', status: 'QUEUED' },
+      { level: 'warn', event: 'mail.uncertain', ...base(silent.messageId) },
+    ]);
+    for (const text of PRIVATE) expect(JSON.stringify(log.event.mock.calls)).not.toContain(text);
+  });
+
+  it('o que o ciclo fecha sozinho também é registrado: perdido em SENDING, transitória perdida e teto', async () => {
+    const { service, events } = logged();
+    const stale = await service.enqueue(SCOPE, notice());
+    await new EmailMessageRepository().claim(stale.messageId, new Date(Date.now() - 11 * 60_000), {
+      since: new Date(0), platformCap: 40, resetCap: 30,
+    });
+    const lost = await prisma.$transaction((tx) => service.reserveTransient(SCOPE, notice(), tx));
+    await service.dispatchDue(new Date(Date.now() + 3 * 60_000));
+
+    const full = new EmailDeliveryService(new EmailMessageRepository(), new FakeTransport(), {
+      platformDailyCap: 0, log: { event: jest.fn() },
+    });
+    const over = await service.enqueue(SCOPE, notice());
+    await full.dispatchDue(new Date());
+
+    expect(events()).toEqual([
+      { level: 'warn', event: 'mail.uncertain', ...base(stale.messageId) },
+      { level: 'warn', event: 'mail.failed', ...base(lost.messageId), failureType: 'transient_lost', status: 'FAILED' },
+    ]);
+    const quota = (full as unknown as { log: { event: jest.Mock } }).log.event.mock.calls;
+    expect(quota).toEqual([
+      ['warn', 'mail.failed', 'email delivery', { ...base(over.messageId), failureType: 'platform_quota_instance', status: 'FAILED' }],
+    ]);
+  });
+
+  it('link de senha com o provedor no limite: FAILED platform_quota_provider, sem nova tentativa, com alerta (critério 21)', async () => {
+    let sends = 0;
+    const gmail = new GmailApiTransport(
+      { clientId: 'cliente', clientSecret: 'segredo', refreshToken: 'renovacao', from: 'envios@example.com' },
+      {
+        fetch: (async (url: unknown) => {
+          if (String(url).includes('token')) {
+            return new Response(JSON.stringify({ access_token: 'acesso', expires_in: 3599 }), { status: 200 });
+          }
+          sends += 1;
+          return new Response('{}', { status: 429 });
+        }) as unknown as typeof fetch,
+      },
+    );
+    const alert = jest.fn();
+    const service = new EmailDeliveryService(new EmailMessageRepository(), gmail, { alert, log: { event: jest.fn() } });
+    const vars = { link: 'https://app.example.com/users/reset-password#t=abc' };
+    const reserved = await prisma.$transaction((tx) =>
+      service.reserveTransient(SCOPE, notice({ purpose: 'PASSWORD_RESET', templateKey: 'password-reset', vars }), tx),
+    );
+    await expect(service.sendNow(reserved.messageId, renderEmail('password-reset', 'pt', vars))).resolves.toEqual({
+      messageId: reserved.messageId, status: 'FAILED',
+    });
+    await service.dispatchDue(new Date(Date.now() + 3_600_000));
+
+    expect(sends).toBe(1);
+    expect(await row(reserved.messageId)).toMatchObject({ status: 'FAILED', failureType: 'platform_quota_provider', body: null });
+    expect(alert).toHaveBeenCalledWith('platform_quota_provider', reserved.messageId, undefined);
   });
 });

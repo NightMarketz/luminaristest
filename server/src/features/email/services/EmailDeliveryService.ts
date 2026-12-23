@@ -1,5 +1,6 @@
 import type { EmailMessage, Prisma } from 'generated/prisma';
 import { AppError } from '../../../lib/errors';
+import logger, { type EventLogger } from '../../../lib/logger';
 import { SendEmailRequestSchema, type SendEmailRequest, type SendEmailResult } from '../dtos/EmailDto';
 import type {
   DeliveryOutcome,
@@ -18,6 +19,7 @@ export interface EmailScope {
 export interface EmailDeliveryOptions {
   /** Falha que a equipe precisa ver. Recebe só o tipo e o id: nunca destinatário, assunto ou corpo. */
   alert?: (failureType: MailFailureType, messageId: string, reason?: string) => void;
+  log?: EventLogger;
   now?: () => Date;
   /** Mensagens `PLATFORM` assumidas em 24 h móveis, e quantas delas o link de senha pode usar. */
   platformDailyCap?: number;
@@ -42,6 +44,7 @@ const ALERTED: ReadonlySet<MailFailureType> = new Set([
 
 export class EmailDeliveryService {
   private readonly alert: (failureType: MailFailureType, messageId: string, reason?: string) => void;
+  private readonly log: EventLogger;
   private readonly now: () => Date;
   private readonly platformDailyCap: number;
   private readonly resetDailyCap: number;
@@ -52,6 +55,7 @@ export class EmailDeliveryService {
     options: EmailDeliveryOptions = {},
   ) {
     this.alert = options.alert ?? (() => undefined);
+    this.log = options.log ?? logger;
     this.now = options.now ?? (() => new Date());
     this.platformDailyCap = options.platformDailyCap ?? 40;
     this.resetDailyCap = options.resetDailyCap ?? 30;
@@ -90,8 +94,10 @@ export class EmailDeliveryService {
 
   /** Ciclo do agendador: fecha o que se perdeu e envia a fila vencida. Pode rodar em paralelo consigo mesmo. */
   public async dispatchDue(now: Date): Promise<void> {
-    await this.messages.markStaleSendingUncertain(new Date(now.getTime() - SENDING_LOST_AFTER_MS));
-    await this.messages.failLostTransient(new Date(now.getTime() - TRANSIENT_LOST_AFTER_MS));
+    const stale = await this.messages.markStaleSendingUncertain(new Date(now.getTime() - SENDING_LOST_AFTER_MS));
+    for (const message of stale) this.record(message, { status: 'UNCERTAIN' });
+    const lost = await this.messages.failLostTransient(new Date(now.getTime() - TRANSIENT_LOST_AFTER_MS));
+    for (const message of lost) this.record(message, { status: 'FAILED', failureType: 'transient_lost' });
     for (const message of await this.messages.listDue(now, DISPATCH_BATCH)) {
       // Fila: `body` é o `EmailBody` gravado pelo `enqueue`, apagado só ao sair de `QUEUED`.
       if (message.body) await this.deliver(message, JSON.parse(message.body) as EmailBody, now);
@@ -114,6 +120,7 @@ export class EmailDeliveryService {
       if (!(await this.messages.failIfDue(messageId, now, 'platform_quota_instance'))) {
         return { messageId, status: 'DUPLICATE' };
       }
+      this.record(message, { status: 'FAILED', failureType: 'platform_quota_instance' });
       this.alert('platform_quota_instance', messageId);
       return { messageId, status: 'FAILED' };
     }
@@ -131,10 +138,20 @@ export class EmailDeliveryService {
     const attempts = (await this.messages.findById(messageId))?.attempts ?? MAX_ATTEMPTS;
     const outcome = this.outcomeOf(sent, message.transient, attempts, now);
     await this.messages.finish(messageId, outcome);
+    this.record(message, outcome);
     if (!sent.ok && sent.kind === 'REFUSED' && ALERTED.has(sent.failureType)) {
       this.alert(sent.failureType, messageId, sent.reason);
     }
     return { messageId, status: outcome.status };
+  }
+
+  /** Item 16: nunca destinatário, assunto nem corpo. `status` `QUEUED` = recusada, ainda vai tentar. */
+  private record({ id, purpose }: { id: string; purpose: string }, outcome: { status: string; failureType?: string }): void {
+    const fields = { messageId: id, purpose };
+    if (outcome.status === 'SENT') return this.log.event('info', 'mail.sent', 'email delivery', fields);
+    if (outcome.status === 'UNCERTAIN') return this.log.event('warn', 'mail.uncertain', 'email delivery', fields);
+    const { failureType, status } = outcome;
+    this.log.event('warn', 'mail.failed', 'email delivery', { ...fields, failureType, status });
   }
 
   private outcomeOf(sent: MailSendOutcome, transient: boolean, attempts: number, now: Date): DeliveryOutcome {
