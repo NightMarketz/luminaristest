@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { handleApiError } from '../lib/apiUtils';
-import { generateToken } from '../lib/jwt';
+import { generateToken, verifyToken } from '../lib/jwt';
+import { setSessionCookie } from '@/lib/sessionCookie';
 import { getFactory } from '@/lib/factory';
 import { CreateUserSchema, LoginSchema } from '@/features/users/dtos/UserDto';
 
@@ -20,6 +21,7 @@ export const register = async (req: Request, res: Response) => {
     const tokenVersion = (await service.getTokenVersion(user.id)) ?? 0;
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion });
 
+    setSessionCookie(res, token, verifyToken(token).exp as number);
     return res.status(201).json({ success: true, data: { user, token } });
   } catch (error) {
     return handleApiError(error, res);
@@ -44,6 +46,7 @@ export const login = async (req: Request, res: Response) => {
     const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
 
+    setSessionCookie(res, token, verifyToken(token).exp as number);
     return res.json({ success: true, data: { user, token } });
   } catch (error) {
     return handleApiError(error, res);
