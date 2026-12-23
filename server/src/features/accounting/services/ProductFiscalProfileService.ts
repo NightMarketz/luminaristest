@@ -1,8 +1,8 @@
 import { ForbiddenError, NotFoundError } from '../../../lib/errors';
-import type { ProductFiscalProfile } from 'generated/prisma';
+import type { Prisma, ProductFiscalProfile } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { IProductFiscalProfileRepository } from '../repositories/IProductFiscalProfileRepository';
+import type { IProductFiscalProfileRepository, ProductFiscalProfileData } from '../repositories/IProductFiscalProfileRepository';
 import type { AuditService } from './AuditService';
 import type { UpsertProductFiscalProfileInput } from '../dtos/ProductFiscalProfileDto';
 
@@ -58,30 +58,47 @@ export class ProductFiscalProfileService {
   async upsert(scope: AccountingScope, productRef: string, input: UpsertProductFiscalProfileInput): Promise<ProductFiscalProfileView> {
     if (!this.policy.canManageProductFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para alterar o perfil fiscal de produtos.');
     const { unitId: _unitId, ...data } = input;
-    return this.repo.runTransaction(async (tx) => {
-      const row = await this.repo.upsert(scope, productRef, data, tx);
-      await this.auditService.append(tx, scope, {
-        actorUserId: scope.actorUserId,
-        eventType: PRODUCT_FISCAL_PROFILE_UPDATED,
-        targetType: 'product_fiscal_profile',
-        targetId: row.id,
-        // códigos apenas (BRIEF item 26: sem PII nem texto livre — xProd fica fora)
-        payload: {
-          productRef: row.productRef,
-          ncm: row.ncm,
-          cest: row.cest ?? '',
-          origem: String(row.origem),
-          cfopPadrao: row.cfopPadrao,
-          csosn: row.csosn ?? '',
-          cstIcms: row.cstIcms ?? '',
-          cstPis: row.cstPis,
-          cstCofins: row.cstCofins,
-          ibsCbsCst: row.ibsCbsCst ?? '',
-          ibsCbsClassTrib: row.ibsCbsClassTrib ?? '',
-        },
-      });
-      return this.toView(row);
+    return this.repo.runTransaction(async (tx) => this.toView(await this.write(scope, productRef, data, tx)));
+  }
+
+  /**
+   * CP-24 (BE-INCR-CADASTRO-PRODUTO): dá a `targetRef` uma cópia do perfil de `sourceRef`, na `tx` de quem chama. Quem já tem
+   * perfil fica como está. Código de barras e descrição da nota são do item, não do grupo: ficam nulos, e a emissão usa os
+   * do cadastro (CP-19, I04).
+   */
+  async copyIfMissing(scope: AccountingScope, sourceRef: string, targetRef: string, tx: Prisma.TransactionClient): Promise<'COPIED' | 'EXISTS' | 'NO_SOURCE'> {
+    if (!this.policy.canManageProductFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para alterar o perfil fiscal de produtos.');
+    if (await this.repo.findByProductRef(scope, targetRef, tx)) return 'EXISTS';
+    const source = await this.repo.findByProductRef(scope, sourceRef, tx);
+    if (!source) return 'NO_SOURCE';
+    const { productRef: _ref, updatedAt: _updatedAt, ...codes } = this.toView(source);
+    await this.write(scope, targetRef, { ...codes, cEan: null, xProd: null }, tx);
+    return 'COPIED';
+  }
+
+  private async write(scope: AccountingScope, productRef: string, data: ProductFiscalProfileData, tx: Prisma.TransactionClient): Promise<ProductFiscalProfile> {
+    const row = await this.repo.upsert(scope, productRef, data, tx);
+    await this.auditService.append(tx, scope, {
+      actorUserId: scope.actorUserId,
+      eventType: PRODUCT_FISCAL_PROFILE_UPDATED,
+      targetType: 'product_fiscal_profile',
+      targetId: row.id,
+      // códigos apenas (BRIEF item 26: sem PII nem texto livre — xProd fica fora)
+      payload: {
+        productRef: row.productRef,
+        ncm: row.ncm,
+        cest: row.cest ?? '',
+        origem: String(row.origem),
+        cfopPadrao: row.cfopPadrao,
+        csosn: row.csosn ?? '',
+        cstIcms: row.cstIcms ?? '',
+        cstPis: row.cstPis,
+        cstCofins: row.cstCofins,
+        ibsCbsCst: row.ibsCbsCst ?? '',
+        ibsCbsClassTrib: row.ibsCbsClassTrib ?? '',
+      },
     });
+    return row;
   }
 
   async delete(scope: AccountingScope, productRef: string): Promise<void> {

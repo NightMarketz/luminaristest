@@ -49,6 +49,10 @@ export const productModule = {
         defaultValue: 'UN',
         validation: { minLength: 1, maxLength: 6 }, // o limite do `uCom` da NF-e
       },
+      // CP-22: cada variação é uma linha de produto. `variantGroup` = id do produto de origem; só o ProductVariantService grava.
+      { name: 'variantGroup', label: 'Variant Group', type: 'string', required: false, hidden: true, readOnly: true },
+      { name: 'color', label: 'Color', type: 'string', required: false, validation: { maxLength: 40 } },
+      { name: 'size', label: 'Size', type: 'string', required: false, validation: { maxLength: 40 } },
       {
         name: 'category',
         label: 'Category',

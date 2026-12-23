@@ -4,4 +4,6 @@ import type { UserContext } from '../../../lib/authUtils';
 export interface IProductCatalogPolicy {
   /** Pode procurar produto por código no próprio catálogo. */
   canLookup(user: UserContext): boolean;
+  /** Pode gerar variações no próprio catálogo. A linha em si ainda passa pela política do motor. */
+  canCreateVariants(user: UserContext): boolean;
 }
