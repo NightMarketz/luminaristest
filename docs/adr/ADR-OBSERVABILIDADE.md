@@ -84,7 +84,8 @@ indicado.
 **O que nunca registrar**
 
 - **OBS-R6 ✔ Chaves redigidas** (F-OBS-3 a): `password`, `senha`, `token`, `authorization`, `cookie`, `secret`,
-  `certificado`, `pfx`, `cpf`, `cnpj`, `email`. Elas saem como `[redacted]` em qualquer profundidade. Chave nova
+  `certificado`, `pfx`, `cpf`, `cnpj`, `email`; do certificado A1: `chavePrivadaPem`, `certificadoPem`, `cadeiaPem`,
+  `keyPem`, `certDer`, `passphrase`, `keyCiphertext`, `certCiphertext`, `cnpjCertificado`. Elas saem como `[redacted]` em qualquer profundidade. Chave nova
   de segredo ou de dado pessoal entra na lista **na mesma mudança** que a introduz.
 - **OBS-R7 ✔ Nunca vão ao log:**
   - corpo de requisição ou de resposta;

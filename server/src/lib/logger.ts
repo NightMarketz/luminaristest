@@ -79,6 +79,9 @@ function appendToErrorLog(jsonLine: string, timestamp: string): void {
  */
 const REDACTED_KEYS = new Set([
   'password', 'senha', 'token', 'authorization', 'cookie', 'secret', 'certificado', 'pfx', 'cpf', 'cnpj', 'email',
+  // Certificado A1: aberto em memória, extraído do arquivo e como a linha o guarda.
+  'chaveprivadapem', 'certificadopem', 'cadeiapem', 'keypem', 'certder', 'passphrase',
+  'keyciphertext', 'certciphertext', 'cnpjcertificado',
 ]);
 
 /**
