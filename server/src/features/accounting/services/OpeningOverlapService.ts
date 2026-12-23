@@ -33,8 +33,11 @@ import type { IStockAdjustmentRepository } from '../repositories/IStockAdjustmen
 import type { PostingService } from './PostingService';
 import type { ReconcilePendingRecorder } from './reconcilePendingRecorder';
 
-/** Steps and re-readings of one run: far above any real unit. What is left goes on in the next pass. */
-const MAX_TURNS = 500;
+/**
+ * Steps and re-readings of one run. A load carries up to 500 products, so a real unit has a handful. The import runs this inside the
+ * request (about 0.12 s a step): the ceiling keeps the worst case near 12 s, and what is left goes on in the next pass.
+ */
+const MAX_TURNS = 100;
 
 /** Somebody else moved the ledger or the adjustment after the plan was made: read again. */
 class StaleStepError extends Error {}
