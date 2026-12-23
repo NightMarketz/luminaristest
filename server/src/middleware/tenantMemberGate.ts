@@ -97,6 +97,7 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
     'scheduling',
     'service-fiscal-suggestions',
     'teammates',
+    'tenant-invites',
   ].map(dono),
 ];
 

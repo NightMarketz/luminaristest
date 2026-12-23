@@ -20,8 +20,8 @@ export class UserRepository implements IUserRepository {
    * @param data - User creation data
    * @returns The created user with all fields
    */
-  public async createUser(data: Prisma.UserCreateInput) {
-    return prisma.user.create({
+  public async createUser(data: Prisma.UserCreateInput, tx: Prisma.TransactionClient = prisma) {
+    return tx.user.create({
       data,
     });
   }

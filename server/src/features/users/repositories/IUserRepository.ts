@@ -33,7 +33,8 @@ export interface IUserRepository {
    * @param data - User creation data
    * @returns The created user with all fields
    */
-  createUser(data: Prisma.UserCreateInput): Promise<Prisma.UserGetPayload<{}>>;
+  createUser(data: Prisma.UserCreateInput, tx?: Prisma.TransactionClient): Promise<Prisma.UserGetPayload<{}>>;
+
 
   /**
    * Retrieves a paginated list of users.
