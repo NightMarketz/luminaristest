@@ -408,7 +408,7 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
     const COMPLETA = ['profit_distribution.cancel_requested', 'profit_distribution.cancelled'];
     const pendencia = (dono: Dono, id: string) => prisma.reconcilePendingItem.findFirst({ where: { userId: dono.id, unitId: dono.unitId, sourceType: 'profit_distribution.cancel', sourceId: id } });
     const escopo = (dono: Dono) => resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
-    const marco = (dono: Dono, status: string) => prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status } });
+    const marco = (dono: Dono, status: 'OPEN' | 'HARD_CLOSED') => prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status } });
     const quedaNoEstorno = () => jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValueOnce(new Error('queda antes do estorno'));
     const quedaNaConclusao = () => jest.spyOn(ProfitDistributionRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda depois do estorno'));
     const estornar = PostingService.prototype.reverseEntry;
