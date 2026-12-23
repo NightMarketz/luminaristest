@@ -81,7 +81,10 @@ const REDACTED_KEYS = new Set([
   'password', 'senha', 'token', 'authorization', 'cookie', 'secret', 'certificado', 'pfx', 'cpf', 'cnpj', 'email',
   // Certificado A1: aberto em memória, extraído do arquivo e como a linha o guarda.
   'chaveprivadapem', 'certificadopem', 'cadeiapem', 'keypem', 'certder', 'passphrase',
-  'keyciphertext', 'certciphertext', 'cnpjcertificado',
+  'keyciphertext', 'certciphertext', 'cnpjcertificado', 'chainder', 'chainciphertext',
+  // Assinador remoto (PSC) e CSC da NFC-e: em memória, no fio (OAuth) e como a linha os guarda.
+  'accesstoken', 'access_token', 'accesstokenciphertext', 'clientsecret', 'client_secret', 'clientsecretcipher',
+  'verifier', 'codeverifier', 'code_verifier', 'codeverifierciphertext', 'titularcnpj', 'csc', 'cscciphertext',
 ]);
 
 /**
