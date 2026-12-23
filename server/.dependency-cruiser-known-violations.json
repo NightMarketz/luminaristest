@@ -1452,21 +1452,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/attachments/services/AttachmentService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/chat/services/ChatService.ts",
     "to": "src/features/chatMessages/models/ChatMessage.model.ts",
     "unresolvedTo": "@/features/chatMessages/models/ChatMessage.model",
@@ -3580,21 +3565,6 @@
     "from": "src/features/accounting/services/WithholdingProfileService.ts",
     "to": "src/features/legalParameters/repositories/ILegalParameterRepository.ts",
     "unresolvedTo": "../../legalParameters/repositories/ILegalParameterRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/attachments/services/AttachmentService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
     "dependencyTypes": [
       "local",
       "type-only",

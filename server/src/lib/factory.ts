@@ -2497,7 +2497,7 @@ export class ApplicationFactory {
       ),
       presetSync: presetSyncService,
       moduleInstall: moduleInstallService,
-      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, this.repositories.dynamicTable),
+      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, dynamicTableReader),
       savedTableView: new SavedTableViewService(
         this.repositories.savedTableView,
         this.policies.savedTableView,
