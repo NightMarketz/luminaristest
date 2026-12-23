@@ -67,6 +67,8 @@ model User {
   dpJornadas                 DpJornada[] // BE-INCR-DP-F0-F1 PR-3 (item 30)
   dpSindicatos               DpSindicato[] // BE-INCR-DP-F0-F1 PR-3 (item 31)
   dpConvencoesColetivas      DpConvencaoColetiva[] // BE-INCR-DP-F0-F1 PR-3 (item 32)
+  dpEstabelecimentoConvencoes  DpEstabelecimentoConvencao[] // BE-INCR-DP-CONVENCAO PR-1
+  dpRepisCertificados          DpRepisCertificado[] // BE-INCR-DP-CONVENCAO PR-1
   dpTrabalhadores            DpTrabalhador[] // BE-INCR-DP-F0-F1 PR-4 (item 37)
   dpVinculos                 DpVinculo[] // BE-INCR-DP-F0-F1 PR-4 (item 39)
   withholdingProfiles        WithholdingProfile[] // RETENCOES-FONTE PR-1 (item 6) — perfil de retenção por contraparte × natureza
@@ -4095,6 +4097,8 @@ model DpCargo {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   nome      String
   cbo       String // CBOCargo "C 1 6" [D09]
+  pisoEstadualResposta String? // BE-INCR-DP-CONVENCAO §2.1 item 8: ALCANCA | NAO_ALCANCA, resposta do contador; null = sem resposta
+  pisoEstadualFonte    String? // onde a resposta está registrada; anda junto com a resposta
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -4134,6 +4138,7 @@ model DpSindicato {
   updatedAt DateTime              @updatedAt
   deletedAt DateTime?
   convencoes DpConvencaoColetiva[]
+  convencoesPatronais DpConvencaoColetiva[] @relation("DpConvencaoPatronal") // BE-INCR-DP-CONVENCAO PR-1
   versoes   DpVinculoVersao[] // PR-4 (item 43), Restrict
 
   @@index([userId, cnpj])
@@ -4151,17 +4156,26 @@ model DpConvencaoColetiva {
   vigenteDesde  String // YYYY-MM-DD
   vigenteAte    String? // YYYY-MM-DD inclusive; null = sem fim
   fonte         String
+  // BE-INCR-DP-CONVENCAO §2.1 item 1. `sindicatoId` segue sendo o dos empregados. As duas respostas são obrigatórias na
+  // API; null só na convenção anterior ao PR-1, que não aceita certificado REPIS até alguém responder.
+  sindicatoPatronalId String?
+  sindicatoPatronal   DpSindicato?                 @relation("DpConvencaoPatronal", fields: [sindicatoPatronalId], references: [id], onDelete: Restrict)
+  dataBaseMes         Int? // 1..12
+  temTabelaDeJornada  Boolean?
+  exigeTermoRt        Boolean?
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
   deletedAt     DateTime?
   parametros    DpConvencaoParametro[]
+  estabelecimentos    DpEstabelecimentoConvencao[]
+  repisCertificados   DpRepisCertificado[]
 
   @@index([userId, sindicatoId])
   @@map("dp_convencoes_coletivas")
 }
 
 /// Parâmetro da convenção (item 33): `chave` ∈ CCT_CHAVES; vigência dentro da convenção, sem sobreposição por
-/// (convencaoId, chave, discriminador), com gate na tx.
+/// (convencaoId, chave, discriminador, regime, faixa de admissão), com gate na tx.
 model DpConvencaoParametro {
   id            String              @id @default(cuid())
   convencaoId   String
@@ -4171,13 +4185,74 @@ model DpConvencaoParametro {
   valorInt      BigInt // centavos ou bp, pela chave
   clausula      String // texto da cláusula
   vigenteDesde  String // YYYY-MM-DD
-  vigenteAte    String? // YYYY-MM-DD inclusive
+  vigenteAte    String? // YYYY-MM-DD inclusive; obrigatório no piso desde o BE-INCR-DP-CONVENCAO PR-1 (null só em linha antiga)
+  // BE-INCR-DP-CONVENCAO §2.1 itens 4 e 7
+  regime        String              @default("GERAL") // GERAL | REPIS; o default só serve às linhas anteriores
+  admitidoDesde String? // YYYY-MM-DD; faixa de admissão a que a linha se aplica, null = sem limite
+  admitidoAte   String? // YYYY-MM-DD inclusive
+  funcao        String? // a função como está escrita na convenção (obrigatória no piso novo)
+  instrumento   String? // registro do aditivo que trouxe a linha
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
   deletedAt     DateTime?
 
   @@index([convencaoId, chave])
   @@map("dp_convencao_parametros")
+}
+
+/// BE-INCR-DP-CONVENCAO §2.1 item 2 (F-CCT-1 a): a convenção que vale para o estabelecimento em cada período. Uma viva por
+/// unidade e data, e unidades de mesmo CNPJ não divergem na mesma data (item 6), com gate na tx. `convencaoId` nulo =
+/// nenhuma convenção se aplica, com o motivo (F-CCT-4 a).
+model DpEstabelecimentoConvencao {
+  id            String               @id @default(cuid())
+  userId        String
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId        String // estabelecimento = unidade (linha de units)
+  convencaoId   String?
+  convencao     DpConvencaoColetiva? @relation(fields: [convencaoId], references: [id], onDelete: Restrict)
+  motivoNenhuma String?
+  vigenteDesde  String // YYYY-MM-DD
+  vigenteAte    String? // YYYY-MM-DD inclusive; null = sem fim
+  fonte         String
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  deletedAt     DateTime?
+
+  @@index([userId, unitId])
+  @@index([convencaoId])
+  @@map("dp_estabelecimento_convencoes")
+}
+
+/// BE-INCR-DP-CONVENCAO §2.1 item 3 (F-CCT-2 a): certificado REPIS do estabelecimento, sempre cadastrado por pessoa. Um
+/// vivo por unidade e data, com gate na tx; vigência dentro da convenção.
+model DpRepisCertificado {
+  id                          String              @id @default(cuid())
+  userId                      String
+  user                        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId                      String // estabelecimento = unidade (linha de units)
+  convencaoId                 String
+  convencao                   DpConvencaoColetiva @relation(fields: [convencaoId], references: [id], onDelete: Restrict)
+  identificacao               String
+  tipo                        String // PLENO | SO_PISO, sempre informado
+  adotaHoraExtraReduzida      Boolean? // PLENO: resposta obrigatória
+  adotaAdicionalTempoReduzido Boolean? // PLENO: resposta obrigatória
+  motivoSoPiso                String? // SO_PISO: EQUIVALENCIA_SALARIAL | EMPRESA_ACIMA_DO_LIMITE
+  beneficioConcedido          String? // obrigatório em EMPRESA_ACIMA_DO_LIMITE
+  certidaoBeneficio           String? // idem: a certidão que registra o benefício
+  termoRtDesde                String? // YYYY-MM-DD; termo de responsável técnico, aos pares
+  termoRtAte                  String? // YYYY-MM-DD inclusive
+  desenquadradoDesde          String? // YYYY-MM-DD; desde esta data o regime é GERAL
+  desenquadramentoMotivo      String?
+  vigenteDesde                String // YYYY-MM-DD
+  vigenteAte                  String // YYYY-MM-DD inclusive; obrigatório, o certificado vence
+  fonte                       String
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
+  deletedAt                   DateTime?
+
+  @@index([userId, unitId])
+  @@index([convencaoId])
+  @@map("dp_repis_certificados")
 }
 
 // BE-INCR-DP-F0-F1 PR-4 (itens 37–49) — trabalhador, vínculo e versões do vínculo, por instância (R8). Unicidade de

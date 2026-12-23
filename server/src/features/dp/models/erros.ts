@@ -38,6 +38,12 @@ export const DP_ERROR_REASONS = [
   'DP_PATERNIDADE_DATA_FATO_OBRIGATORIA',
   'DP_PATERNIDADE_SOBREVIVENTE_OBRIGATORIO',
   'DP_PATERNIDADE_DURACAO_INVALIDA',
+  // BE-INCR-DP-CONVENCAO PR-1: convenção do estabelecimento e certificado REPIS; no 400, `details.campo` nomeia o campo.
+  'DP_UNIDADE_SEM_CNPJ',
+  'DP_CNPJ_OUTRA_CONVENCAO',
+  'DP_CONVENCAO_INCOMPLETA',
+  'DP_CONVENCAO_EM_USO',
+  'DP_CERTIFICADO_INVALIDO',
 ] as const;
 export type DpErrorReason = (typeof DP_ERROR_REASONS)[number];
 

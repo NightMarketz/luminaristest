@@ -28,7 +28,7 @@ import type {
   DpPagina,
   DpSindicatoViewSchema,
 } from '../dtos/DpRespostasDto';
-import { vigenciaContida } from '../models/cadastros';
+import { admissaoCruza, vigenciaContida, type FaixaAdmissao } from '../models/cadastros';
 import { dpConflictError, dpValidationError } from '../models/erros';
 import {
   assertEscalaRegular,
@@ -136,7 +136,11 @@ export class DpCadastroService {
   async createCargo(scope: AccountingScope, input: CreateCargoInput): Promise<DpCargoView> {
     this.assertManage(scope);
     return this.repo.runTransaction(async (tx) => {
-      const row = await this.repo.createCargo(scope.ownerUserId, { nome: input.nome, cbo: input.cbo }, tx);
+      const row = await this.repo.createCargo(
+        scope.ownerUserId,
+        { nome: input.nome, cbo: input.cbo, pisoEstadualResposta: input.pisoEstadualResposta, pisoEstadualFonte: input.pisoEstadualFonte },
+        tx,
+      );
       await this.auditCargo(tx, scope, 'created', row);
       return view(row);
     });
@@ -145,7 +149,11 @@ export class DpCadastroService {
     this.assertManage(scope);
     return this.repo.runTransaction(async (tx) => {
       achado(await this.repo.findCargo(scope.ownerUserId, id, tx), 'Cargo');
-      const row = await this.repo.updateCargo(id, { nome: input.nome, cbo: input.cbo }, tx);
+      const row = await this.repo.updateCargo(
+        id,
+        { nome: input.nome, cbo: input.cbo, pisoEstadualResposta: input.pisoEstadualResposta, pisoEstadualFonte: input.pisoEstadualFonte },
+        tx,
+      );
       await this.auditCargo(tx, scope, 'updated', row);
       return view(row);
     });
@@ -291,9 +299,20 @@ export class DpCadastroService {
     return this.repo.runTransaction(async (tx) => {
       // Sindicato de outro dono ou apagado ⇒ 404 (Tier-0).
       achado(await this.repo.findSindicato(scope.ownerUserId, input.sindicatoId, tx), 'Sindicato');
+      await this.assertPatronal(scope, input.sindicatoPatronalId, input.sindicatoId, tx);
       const row = await this.repo.createConvencao(
         scope.ownerUserId,
-        { sindicatoId: input.sindicatoId, identificacao: input.identificacao, vigenteDesde: input.vigenteDesde, vigenteAte: input.vigenteAte ?? null, fonte: input.fonte },
+        {
+          sindicatoId: input.sindicatoId,
+          identificacao: input.identificacao,
+          vigenteDesde: input.vigenteDesde,
+          vigenteAte: input.vigenteAte ?? null,
+          fonte: input.fonte,
+          sindicatoPatronalId: input.sindicatoPatronalId,
+          dataBaseMes: input.dataBaseMes,
+          temTabelaDeJornada: input.temTabelaDeJornada,
+          exigeTermoRt: input.exigeTermoRt,
+        },
         tx,
       );
       await this.auditConvencao(tx, scope, 'created', row);
@@ -309,6 +328,7 @@ export class DpCadastroService {
         vigenteAte: input.vigenteAte !== undefined ? input.vigenteAte : atual.vigenteAte,
       };
       assertVigenciaOrdenada(nova);
+      await this.assertPatronal(scope, input.sindicatoPatronalId, atual.sindicatoId, tx);
       // Item 33: os parâmetros vivos continuam dentro da vigência da convenção.
       const fora = (await this.repo.listParametros(id, tx)).filter((p) => !vigenciaContida(p, nova));
       if (fora.length) {
@@ -317,9 +337,26 @@ export class DpCadastroService {
           { parametroIds: fora.map((p) => p.id) },
         );
       }
+      // BE-INCR-DP-CONVENCAO §2.1 itens 2 e 3: a convenção do estabelecimento e o certificado também cabem na vigência.
+      const usosFora = (await this.repo.listUsosDaConvencao(scope.ownerUserId, id, tx)).filter((u) => !vigenciaContida(u, nova));
+      if (usosFora.length) {
+        throw new ValidationError(
+          `A nova vigência da convenção (${nova.vigenteDesde} a ${nova.vigenteAte ?? 'em aberto'}) deixaria ${usosFora.length} registro(s) de estabelecimento fora dela.`,
+          { registroIds: usosFora.map((u) => u.id) },
+        );
+      }
       const row = await this.repo.updateConvencao(
         id,
-        { identificacao: input.identificacao, vigenteDesde: input.vigenteDesde, vigenteAte: input.vigenteAte, fonte: input.fonte },
+        {
+          identificacao: input.identificacao,
+          vigenteDesde: input.vigenteDesde,
+          vigenteAte: input.vigenteAte,
+          fonte: input.fonte,
+          sindicatoPatronalId: input.sindicatoPatronalId,
+          dataBaseMes: input.dataBaseMes,
+          temTabelaDeJornada: input.temTabelaDeJornada,
+          exigeTermoRt: input.exigeTermoRt,
+        },
         tx,
       );
       await this.auditConvencao(tx, scope, 'updated', row);
@@ -330,6 +367,9 @@ export class DpCadastroService {
     this.assertManage(scope);
     await this.repo.runTransaction(async (tx) => {
       achado(await this.repo.findConvencao(scope.ownerUserId, id, tx), 'Convenção coletiva');
+      if ((await this.repo.listUsosDaConvencao(scope.ownerUserId, id, tx)).length) {
+        throw dpConflictError('DP_CONVENCAO_EM_USO', 'A convenção é usada por estabelecimento ou certificado REPIS. Encerre ou apague esses registros antes.');
+      }
       await this.auditConvencao(tx, scope, 'deleted', await this.repo.deleteConvencao(id, tx));
     });
   }
@@ -346,11 +386,13 @@ export class DpCadastroService {
       const conv = achado(await this.repo.findConvencao(scope.ownerUserId, convencaoId, tx), 'Convenção coletiva');
       // PISO_SALARIAL_CENTS: discriminador = cargoId, cargo vivo do mesmo dono (Tier-0 ⇒ 404).
       achado(await this.repo.findCargo(scope.ownerUserId, input.discriminador, tx), 'Cargo');
-      const vig: Vigencia = { vigenteDesde: input.vigenteDesde, vigenteAte: input.vigenteAte ?? null };
-      await this.assertParametroCabe(tx, conv, { chave: input.chave, discriminador: input.discriminador, ...vig }, null);
+      const vig = { vigenteDesde: input.vigenteDesde, vigenteAte: input.vigenteAte };
+      const faixa: FaixaAdmissao = { admitidoDesde: input.admitidoDesde ?? null, admitidoAte: input.admitidoAte ?? null };
+      const alvo = { chave: input.chave, discriminador: input.discriminador, regime: input.regime, ...faixa, ...vig };
+      await this.assertParametroCabe(tx, conv, alvo, null);
       const row = await this.repo.createParametro(
         convencaoId,
-        { chave: input.chave, discriminador: input.discriminador, valorInt: input.valorInt, clausula: input.clausula, ...vig },
+        { ...alvo, valorInt: input.valorInt, clausula: input.clausula, funcao: input.funcao, instrumento: input.instrumento ?? null },
         tx,
       );
       await this.auditParametro(tx, scope, 'created', row);
@@ -372,10 +414,29 @@ export class DpCadastroService {
         vigenteAte: input.vigenteAte !== undefined ? input.vigenteAte : atual.vigenteAte,
       };
       assertVigenciaOrdenada(vig);
-      await this.assertParametroCabe(tx, conv, { chave: atual.chave, discriminador: atual.discriminador, ...vig }, id);
+      // BE-INCR-DP-CONVENCAO §2.1 item 4: linha anterior sem fim ou sem função só muda informando os dois.
+      if (vig.vigenteAte === null) throw new ValidationError('O piso precisa de data final: informe vigenteAte.', { campo: 'vigenteAte' });
+      if ((input.funcao ?? atual.funcao) === null) throw new ValidationError('O piso guarda a função escrita na convenção: informe funcao.', { campo: 'funcao' });
+      const faixa: FaixaAdmissao = {
+        admitidoDesde: input.admitidoDesde !== undefined ? input.admitidoDesde : atual.admitidoDesde,
+        admitidoAte: input.admitidoAte !== undefined ? input.admitidoAte : atual.admitidoAte,
+      };
+      if (faixa.admitidoDesde && faixa.admitidoAte && faixa.admitidoAte < faixa.admitidoDesde) {
+        throw new ValidationError('admitidoAte antes de admitidoDesde.', { campo: 'admitidoAte' });
+      }
+      await this.assertParametroCabe(tx, conv, { chave: atual.chave, discriminador: atual.discriminador, regime: atual.regime, ...faixa, ...vig }, id);
       const row = await this.repo.updateParametro(
         id,
-        { valorInt: input.valorInt, clausula: input.clausula, vigenteDesde: input.vigenteDesde, vigenteAte: input.vigenteAte },
+        {
+          valorInt: input.valorInt,
+          clausula: input.clausula,
+          vigenteDesde: input.vigenteDesde,
+          vigenteAte: input.vigenteAte,
+          admitidoDesde: input.admitidoDesde,
+          admitidoAte: input.admitidoAte,
+          funcao: input.funcao,
+          instrumento: input.instrumento,
+        },
         tx,
       );
       await this.auditParametro(tx, scope, 'updated', row);
@@ -406,11 +467,23 @@ export class DpCadastroService {
     }
   }
 
-  /** Item 33: vigência dentro da convenção e sem sobreposição por `(convencaoId, chave, discriminador)`. */
+  /** BE-INCR-DP-CONVENCAO §2.1 item 1: o patronal é sindicato vivo do mesmo dono (404) e não é o dos empregados. */
+  private async assertPatronal(scope: AccountingScope, patronalId: string | null | undefined, sindicatoId: string, tx: Tx): Promise<void> {
+    if (!patronalId) return;
+    achado(await this.repo.findSindicato(scope.ownerUserId, patronalId, tx), 'Sindicato patronal');
+    if (patronalId === sindicatoId) {
+      throw new ValidationError('O sindicato patronal não pode ser o mesmo dos empregados.', { campo: 'sindicatoPatronalId' });
+    }
+  }
+
+  /**
+   * Item 33: vigência dentro da convenção e sem sobreposição por `(convencaoId, chave, discriminador)`, desde o
+   * BE-INCR-DP-CONVENCAO §2.1 item 4 também por regime e faixa de admissão.
+   */
   private async assertParametroCabe(
     tx: Tx,
     conv: DpConvencaoColetiva,
-    novo: Vigencia & { chave: string; discriminador: string | null },
+    novo: Vigencia & FaixaAdmissao & { chave: string; discriminador: string | null; regime: string },
     selfId: string | null,
   ): Promise<void> {
     if (!vigenciaContida(novo, conv)) {
@@ -419,12 +492,18 @@ export class DpCadastroService {
       );
     }
     const conflito = (await this.repo.listParametros(conv.id, tx)).find(
-      (p) => p.id !== selfId && p.chave === novo.chave && p.discriminador === novo.discriminador && sobrepoe(p, novo),
+      (p) =>
+        p.id !== selfId &&
+        p.chave === novo.chave &&
+        p.discriminador === novo.discriminador &&
+        p.regime === novo.regime &&
+        admissaoCruza(p, novo) &&
+        sobrepoe(p, novo),
     );
     if (conflito) {
       throw dpConflictError(
         'DP_VERSAO_SOBREPOSTA',
-        `'${novo.chave}' já tem parâmetro de ${conflito.vigenteDesde} a ${conflito.vigenteAte ?? 'em aberto'} (id ${conflito.id}) para o mesmo discriminador.`,
+        `'${novo.chave}' já tem parâmetro de ${conflito.vigenteDesde} a ${conflito.vigenteAte ?? 'em aberto'} (id ${conflito.id}) para o mesmo discriminador, regime e admissão.`,
       );
     }
   }
@@ -434,7 +513,7 @@ export class DpCadastroService {
     return this.audit(tx, scope, `dp.lotacao.${acao}`, 'dp_lotacao', r.id, { lotacaoId: r.id, unitId: r.unitId, codigo: r.codigo });
   }
   private auditCargo(tx: Tx, scope: AccountingScope, acao: Acao, r: DpCargo) {
-    return this.audit(tx, scope, `dp.cargo.${acao}`, 'dp_cargo', r.id, { cargoId: r.id, cbo: r.cbo });
+    return this.audit(tx, scope, `dp.cargo.${acao}`, 'dp_cargo', r.id, { cargoId: r.id, cbo: r.cbo, pisoEstadualResposta: r.pisoEstadualResposta });
   }
   private auditJornada(tx: Tx, scope: AccountingScope, acao: Acao, r: DpJornada) {
     return this.audit(tx, scope, `dp.jornada.${acao}`, 'dp_jornada', r.id, {
@@ -450,6 +529,9 @@ export class DpCadastroService {
     return this.audit(tx, scope, `dp.convencao.${acao}`, 'dp_convencao', r.id, {
       convencaoId: r.id,
       sindicatoId: r.sindicatoId,
+      sindicatoPatronalId: r.sindicatoPatronalId,
+      temTabelaDeJornada: r.temTabelaDeJornada === null ? null : String(r.temTabelaDeJornada),
+      exigeTermoRt: r.exigeTermoRt === null ? null : String(r.exigeTermoRt),
       vigenteDesde: r.vigenteDesde,
       vigenteAte: r.vigenteAte,
     });
@@ -461,6 +543,9 @@ export class DpCadastroService {
       chave: r.chave,
       discriminador: r.discriminador,
       valorInt: r.valorInt.toString(), // dinheiro da convenção em string, como o AP (item 36)
+      regime: r.regime,
+      admitidoDesde: r.admitidoDesde,
+      admitidoAte: r.admitidoAte,
       vigenteDesde: r.vigenteDesde,
       vigenteAte: r.vigenteAte,
     });
@@ -496,18 +581,18 @@ export function paginar<R, V>({ items, total }: DpLinhas<R>, { page, limit }: Dp
   return { items: items.map(ver), total, page, limit };
 }
 
-function achado<T>(row: T | null, oQue: string): T {
+export function achado<T>(row: T | null, oQue: string): T {
   if (!row) throw new NotFoundError(`${oQue} não encontrado(a).`);
   return row;
 }
 
-function assertVigenciaOrdenada(v: Vigencia): void {
+export function assertVigenciaOrdenada(v: Vigencia): void {
   if (v.vigenteAte !== null && v.vigenteAte < v.vigenteDesde) {
     throw new ValidationError(`vigenteAte (${v.vigenteAte}) antes de vigenteDesde (${v.vigenteDesde}).`);
   }
 }
 
-function view<T extends { userId: string; deletedAt: Date | null; createdAt: Date; updatedAt: Date }>(
+export function view<T extends { userId: string; deletedAt: Date | null; createdAt: Date; updatedAt: Date }>(
   r: T,
 ): Omit<T, 'userId' | 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string } {
   const { userId: _u, deletedAt: _d, createdAt, updatedAt, ...resto } = r;

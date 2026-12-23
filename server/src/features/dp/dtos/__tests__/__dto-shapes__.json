@@ -220,6 +220,32 @@
         "cbo": {
           "type": "string",
           "pattern": "^\\d{6}$"
+        },
+        "pisoEstadualResposta": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ALCANCA",
+                "NAO_ALCANCA"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pisoEstadualFonte": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -258,9 +284,42 @@
           "type": "string"
         },
         "vigenteAte": {
+          "type": "string"
+        },
+        "regime": {
+          "type": "string",
+          "enum": [
+            "GERAL",
+            "REPIS"
+          ]
+        },
+        "funcao": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "admitidoDesde": {
           "type": [
             "string",
             "null"
+          ]
+        },
+        "admitidoAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instrumento": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -268,9 +327,12 @@
         "unitId",
         "chave",
         "discriminador",
+        "regime",
         "valorInt",
         "clausula",
-        "vigenteDesde"
+        "vigenteDesde",
+        "vigenteAte",
+        "funcao"
       ],
       "additionalProperties": false
     },
@@ -305,6 +367,36 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 500
+        },
+        "temTabelaDeJornada": {
+          "type": "boolean"
+        },
+        "exigeTermoRt": {
+          "type": "boolean"
+        },
+        "sindicatoPatronalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dataBaseMes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -312,7 +404,9 @@
         "sindicatoId",
         "identificacao",
         "vigenteDesde",
-        "fonte"
+        "fonte",
+        "temTabelaDeJornada",
+        "exigeTermoRt"
       ],
       "additionalProperties": false
     },
@@ -544,6 +638,32 @@
         "cbo": {
           "type": "string",
           "pattern": "^\\d{6}$"
+        },
+        "pisoEstadualResposta": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ALCANCA",
+                "NAO_ALCANCA"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pisoEstadualFonte": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -569,9 +689,35 @@
           "type": "string"
         },
         "vigenteAte": {
+          "type": "string"
+        },
+        "funcao": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "admitidoDesde": {
           "type": [
             "string",
             "null"
+          ]
+        },
+        "admitidoAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instrumento": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -606,6 +752,36 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 500
+        },
+        "temTabelaDeJornada": {
+          "type": "boolean"
+        },
+        "exigeTermoRt": {
+          "type": "boolean"
+        },
+        "sindicatoPatronalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "cuid",
+              "pattern": "^[cC][0-9a-z]{6,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dataBaseMes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1311,12 +1487,26 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "pisoEstadualResposta": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pisoEstadualFonte": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
         "id",
         "nome",
         "cbo",
+        "pisoEstadualResposta",
+        "pisoEstadualFonte",
         "createdAt",
         "updatedAt"
       ],
@@ -1345,12 +1535,26 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "pisoEstadualResposta": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pisoEstadualFonte": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "nome",
               "cbo",
+              "pisoEstadualResposta",
+              "pisoEstadualFonte",
               "createdAt",
               "updatedAt"
             ],
@@ -1421,6 +1625,33 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "regime": {
+          "type": "string"
+        },
+        "admitidoDesde": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "admitidoAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "funcao": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instrumento": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -1432,6 +1663,11 @@
         "clausula",
         "vigenteDesde",
         "vigenteAte",
+        "regime",
+        "admitidoDesde",
+        "admitidoAte",
+        "funcao",
+        "instrumento",
         "createdAt",
         "updatedAt"
       ],
@@ -1467,6 +1703,36 @@
         },
         "updatedAt": {
           "type": "string"
+        },
+        "sindicatoPatronalId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataBaseMes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "temTabelaDeJornada": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "exigeTermoRt": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -1476,6 +1742,10 @@
         "vigenteDesde",
         "vigenteAte",
         "fonte",
+        "sindicatoPatronalId",
+        "dataBaseMes",
+        "temTabelaDeJornada",
+        "exigeTermoRt",
         "createdAt",
         "updatedAt"
       ],
@@ -1516,6 +1786,36 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "sindicatoPatronalId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "dataBaseMes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "temTabelaDeJornada": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exigeTermoRt": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1525,6 +1825,10 @@
               "vigenteDesde",
               "vigenteAte",
               "fonte",
+              "sindicatoPatronalId",
+              "dataBaseMes",
+              "temTabelaDeJornada",
+              "exigeTermoRt",
               "createdAt",
               "updatedAt"
             ],
@@ -3153,6 +3457,398 @@
         "limit"
       ],
       "additionalProperties": false
+    },
+    "DpEstabelecimentoConvencaoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "unitId": {
+          "type": "string"
+        },
+        "convencaoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "motivoNenhuma": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fonte": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "unitId",
+        "convencaoId",
+        "motivoNenhuma",
+        "vigenteDesde",
+        "vigenteAte",
+        "fonte",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpEstabelecimentoConvencoesPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "unitId": {
+                "type": "string"
+              },
+              "convencaoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "motivoNenhuma": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "vigenteDesde": {
+                "type": "string"
+              },
+              "vigenteAte": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fonte": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "unitId",
+              "convencaoId",
+              "motivoNenhuma",
+              "vigenteDesde",
+              "vigenteAte",
+              "fonte",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "DpRepisCertificadoViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "unitId": {
+          "type": "string"
+        },
+        "convencaoId": {
+          "type": "string"
+        },
+        "identificacao": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "adotaHoraExtraReduzida": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "adotaAdicionalTempoReduzido": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "motivoSoPiso": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "beneficioConcedido": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "certidaoBeneficio": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "termoRtDesde": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "termoRtAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "desenquadradoDesde": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "desenquadramentoMotivo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": "string"
+        },
+        "fonte": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "unitId",
+        "convencaoId",
+        "identificacao",
+        "tipo",
+        "adotaHoraExtraReduzida",
+        "adotaAdicionalTempoReduzido",
+        "motivoSoPiso",
+        "beneficioConcedido",
+        "certidaoBeneficio",
+        "termoRtDesde",
+        "termoRtAte",
+        "desenquadradoDesde",
+        "desenquadramentoMotivo",
+        "vigenteDesde",
+        "vigenteAte",
+        "fonte",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DpRepisCertificadosPaginaSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "unitId": {
+                "type": "string"
+              },
+              "convencaoId": {
+                "type": "string"
+              },
+              "identificacao": {
+                "type": "string"
+              },
+              "tipo": {
+                "type": "string"
+              },
+              "adotaHoraExtraReduzida": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "adotaAdicionalTempoReduzido": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "motivoSoPiso": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "beneficioConcedido": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "certidaoBeneficio": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "termoRtDesde": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "termoRtAte": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "desenquadradoDesde": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "desenquadramentoMotivo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "vigenteDesde": {
+                "type": "string"
+              },
+              "vigenteAte": {
+                "type": "string"
+              },
+              "fonte": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "unitId",
+              "convencaoId",
+              "identificacao",
+              "tipo",
+              "adotaHoraExtraReduzida",
+              "adotaAdicionalTempoReduzido",
+              "motivoSoPiso",
+              "beneficioConcedido",
+              "certidaoBeneficio",
+              "termoRtDesde",
+              "termoRtAte",
+              "desenquadradoDesde",
+              "desenquadramentoMotivo",
+              "vigenteDesde",
+              "vigenteAte",
+              "fonte",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "additionalProperties": false
     }
   },
   "DpVinculoDto.ts": {
@@ -3518,6 +4214,276 @@
         "lotacaoId",
         "salarioCents",
         "unidadeSalario"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "DpConvencaoEstabelecimentoDto.ts": {
+    "CreateEstabelecimentoConvencaoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "convencaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "motivoNenhuma": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fonte": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId",
+        "vigenteDesde",
+        "fonte"
+      ],
+      "additionalProperties": false
+    },
+    "CreateRepisCertificadoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "convencaoId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "PLENO",
+            "SO_PISO"
+          ]
+        },
+        "identificacao": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": "string"
+        },
+        "fonte": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "adotaHoraExtraReduzida": {
+          "type": "boolean"
+        },
+        "adotaAdicionalTempoReduzido": {
+          "type": "boolean"
+        },
+        "motivoSoPiso": {
+          "type": "string",
+          "enum": [
+            "EQUIVALENCIA_SALARIAL",
+            "EMPRESA_ACIMA_DO_LIMITE"
+          ]
+        },
+        "beneficioConcedido": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "certidaoBeneficio": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "termoRtDesde": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "termoRtAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "unitId",
+        "convencaoId",
+        "tipo",
+        "identificacao",
+        "vigenteDesde",
+        "vigenteAte",
+        "fonte"
+      ],
+      "additionalProperties": false
+    },
+    "DesenquadrarRepisSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "desde": {
+          "type": "string"
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId",
+        "desde",
+        "motivo"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateEstabelecimentoConvencaoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fonte": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateRepisCertificadoSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identificacao": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "vigenteDesde": {
+          "type": "string"
+        },
+        "vigenteAte": {
+          "type": "string"
+        },
+        "fonte": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "adotaHoraExtraReduzida": {
+          "type": "boolean"
+        },
+        "adotaAdicionalTempoReduzido": {
+          "type": "boolean"
+        },
+        "motivoSoPiso": {
+          "type": "string",
+          "enum": [
+            "EQUIVALENCIA_SALARIAL",
+            "EMPRESA_ACIMA_DO_LIMITE"
+          ]
+        },
+        "beneficioConcedido": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "certidaoBeneficio": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "termoRtDesde": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "termoRtAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "unitId"
       ],
       "additionalProperties": false
     }

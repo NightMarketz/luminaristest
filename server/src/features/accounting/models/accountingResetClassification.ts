@@ -127,6 +127,9 @@ export const ACCOUNTING_RESET_BLOCKING = [
   'DpJornada',
   'DpSindicato',
   'DpConvencaoColetiva',
+  // BE-INCR-DP-CONVENCAO PR-1: convenção do estabelecimento e certificado REPIS, mesma regra.
+  'DpEstabelecimentoConvencao',
+  'DpRepisCertificado',
   // BE-INCR-DP-F0-F1 PR-4: trabalhador e vínculo, mesma regra (tabela nova nasce BLOCKING).
   'DpTrabalhador',
   'DpVinculo',

@@ -66,7 +66,7 @@ describe('DpCadastroService (itens 28–33, 36)', () => {
     expect(await erro(svc.getCargo(scopeDe(dono), c.id))).toEqual({ status: 404, code: 'NOT_FOUND' });
     expect(await erro(svc.updateJornada(scopeDe(dono), j.id, { ...u(dono), nome: 'x' }))).toEqual({ status: 404, code: 'NOT_FOUND' });
     expect(await erro(svc.deleteSindicato(scopeDe(dono), s.id))).toEqual({ status: 404, code: 'NOT_FOUND' });
-    const conv = svc.createConvencao(scopeDe(dono), { ...u(dono), sindicatoId: s.id, identificacao: 'CCT', vigenteDesde: '2026-01-01', fonte: 'registro MTE' });
+    const conv = svc.createConvencao(scopeDe(dono), { ...u(dono), sindicatoId: s.id, identificacao: 'CCT', vigenteDesde: '2026-01-01', fonte: 'registro MTE', temTabelaDeJornada: true, exigeTermoRt: false });
     expect(await erro(conv)).toEqual({ status: 404, code: 'NOT_FOUND' });
     expect(await svc.listCargos(scopeDe(dono), { page: 1, limit: 50 })).toEqual({ items: [], total: 0, page: 1, limit: 50 });
   });
@@ -90,14 +90,15 @@ describe('DpCadastroService (itens 28–33, 36)', () => {
     const cargoAlheio = await svc.createCargo(scopeDe(outro), { ...u(outro), nome: 'X', cbo: '516110' });
     const conv = await svc.createConvencao(scopeDe(dono), {
       ...u(dono), sindicatoId: s.id, identificacao: 'MR000001/2026', vigenteDesde: '2026-03-01', vigenteAte: '2027-02-28', fonte: 'registro no Mediador',
+      temTabelaDeJornada: true, exigeTermoRt: false,
     });
-    const piso = (o: { vigenteDesde: string; vigenteAte?: string | null; discriminador?: string; valorInt?: bigint }) =>
+    const piso = (o: { vigenteDesde: string; vigenteAte: string; discriminador?: string; valorInt?: bigint }) =>
       svc.createParametro(scopeDe(dono), conv.id, {
         ...u(dono), chave: 'PISO_SALARIAL_CENTS', discriminador: o.discriminador ?? cargo.id, valorInt: o.valorInt ?? 180000n,
-        clausula: 'Cláusula 3ª — piso', vigenteDesde: o.vigenteDesde, vigenteAte: o.vigenteAte ?? undefined,
+        clausula: 'Cláusula 3ª — piso', vigenteDesde: o.vigenteDesde, vigenteAte: o.vigenteAte, regime: 'GERAL', funcao: 'Cabeleireiro',
       });
 
-    expect(await erro(piso({ vigenteDesde: '2026-03-01' }))).toEqual({ status: 400, code: 'VALIDATION_ERROR' }); // sem fim, conv com fim
+    expect(await erro(piso({ vigenteDesde: '2026-03-01', vigenteAte: '2027-03-01' }))).toEqual({ status: 400, code: 'VALIDATION_ERROR' }); // passa do fim
     expect(await erro(piso({ vigenteDesde: '2026-02-01', vigenteAte: '2026-12-31' }))).toEqual({ status: 400, code: 'VALIDATION_ERROR' });
     expect(await erro(piso({ vigenteDesde: '2026-03-01', vigenteAte: '2026-08-31', discriminador: cargoAlheio.id }))).toEqual({ status: 404, code: 'NOT_FOUND' });
     const p1 = await piso({ vigenteDesde: '2026-03-01', vigenteAte: '2026-08-31' });
@@ -121,9 +122,10 @@ describe('DpCadastroService (itens 28–33, 36)', () => {
     const s = await svc.createSindicato(scopeDe(dono), { ...u(dono), cnpj: CNPJ, nome: 'Nome do sindicato' });
     const cargo = await svc.createCargo(scopeDe(dono), { ...u(dono), nome: 'Nome do cargo', cbo: '516110' });
     await svc.createJornada(scopeDe(dono), { ...u(dono), nome: 'J', minutosSemanais: 2200, diasTrabalho: ['SEG', 'TER', 'QUA', 'QUI', 'SEX'], minutosPorDia: 440, tipoJornada: '9' });
-    const conv = await svc.createConvencao(scopeDe(dono), { ...u(dono), sindicatoId: s.id, identificacao: 'CCT', vigenteDesde: '2026-01-01', fonte: 'registro' });
+    const conv = await svc.createConvencao(scopeDe(dono), { ...u(dono), sindicatoId: s.id, identificacao: 'CCT', vigenteDesde: '2026-01-01', fonte: 'registro', temTabelaDeJornada: true, exigeTermoRt: false });
     await svc.createParametro(scopeDe(dono), conv.id, {
       ...u(dono), chave: 'PISO_SALARIAL_CENTS', discriminador: cargo.id, valorInt: 180000n, clausula: 'Texto da cláusula', vigenteDesde: '2026-01-01',
+      vigenteAte: '2026-12-31', regime: 'GERAL', funcao: 'Texto da função',
     });
     const ev = await prisma.auditEvent.findMany({ where: { eventType: { startsWith: 'dp.' } }, orderBy: { seq: 'asc' } });
     expect(ev.map((e) => e.eventType)).toEqual([
@@ -131,7 +133,7 @@ describe('DpCadastroService (itens 28–33, 36)', () => {
       'dp.convencao.created', 'dp.convencao_parametro.created',
     ]);
     const tudo = ev.map((e) => JSON.stringify(e.payload)).join('\n');
-    for (const texto of ['Descrição secreta', 'Nome do sindicato', 'Nome do cargo', 'Texto da cláusula']) expect(tudo).not.toContain(texto);
+    for (const texto of ['Descrição secreta', 'Nome do sindicato', 'Nome do cargo', 'Texto da cláusula', 'Texto da função']) expect(tudo).not.toContain(texto);
     expect(JSON.parse(String(ev[6].payload))).toMatchObject({ chave: 'PISO_SALARIAL_CENTS', discriminador: cargo.id, valorInt: '180000' });
   });
 });
