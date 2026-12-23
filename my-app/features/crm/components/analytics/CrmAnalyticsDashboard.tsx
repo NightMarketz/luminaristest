@@ -9,12 +9,11 @@ import type {
   ChartData,
   ChartType,
 } from '../../../dashboard/category-views/finance/types/analytics.types';
+import { CRM_CHART_PALETTE } from '../../lib/constants';
 import { useCrmAnalytics } from '../../hooks/useCrmAnalytics';
 import { CrmLoadError } from '../CrmLoadError';
 import type { ChartDataPoint, CrmDatePreset } from '../../../../lib/services/crm.service';
 
-/** Luminaris analytics palette (shared with the rest of the dashboard charts). */
-const PALETTE = ['#3b82f6', '#14b8a6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#6366f1'];
 
 const PERIODS: { key: CrmDatePreset; labelKey: string; fallback: string }[] = [
   { key: 'thisMonth', labelKey: 'analytics.period.this_month', fallback: 'This month' },
@@ -107,7 +106,7 @@ function toChartInputs(spec: ChartSpec, title: string): { chart: ChartPreset; da
     processor: 'crm',
     options: {
       isTemporal: false,
-      colors: PALETTE,
+      colors: CRM_CHART_PALETTE,
     },
   };
   // ChartRenderer reads `data.data` (ChartDataPoint[]); bundle points are already {name,value}.

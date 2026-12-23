@@ -490,7 +490,7 @@ export const getTieOutDiagnostic = async (req: Request, res: Response) => {
 
 /**
  * GET /api/accounting/audit/verify-chain — BRIEF-W1-A. `@openapi` block lives in
- * `routes/docs.paths.ts` (não inline, ao contrário de `getTieOutDiagnostic` acima — decisão
+ * `routes/docs/accounting.audit.paths.ts` (não inline, ao contrário de `getTieOutDiagnostic` acima — decisão
  * explícita do BRIEF, item 7).
  *
  * F-A2 (fork decidido pelo orquestrador): `VerifyResult.firstSeq`/`lastSeq`/`failure.seq` são
