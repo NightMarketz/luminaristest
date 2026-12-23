@@ -63,6 +63,20 @@ export const ReverseStockAdjustmentSchema = z
 /** Gives up on an adjustment that stopped halfway, undoing what it had already done (EV-11). */
 export const AbortStockAdjustmentSchema = z.object({ unitId: z.string().min(1), reversalDate: dateOnly('reversalDate') }).strict();
 
+/** Tries again (EV-12). `date` moves the entry still to be posted, or reversed, to another day. */
+export const RetryStockAdjustmentSchema = z.object({ unitId: z.string().min(1), date: dateOnly('date').optional() }).strict();
+
+/** Query of the reads that take only the unit: one adjustment, and the unvalued products. */
+export const StockAdjustmentUnitQuerySchema = z.object({ unitId: z.string().min(1) }).strict();
+
+export const ListStockAdjustmentsQuerySchema = z
+  .object({
+    unitId: z.string().min(1),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict();
+
 export const StockAdjustmentResponseSchema = z
   .object({
     id: z.string(),
@@ -81,6 +95,10 @@ export const StockAdjustmentResponseSchema = z
   })
   .strict();
 
+/** One row of the list: the document without its lines (up to 500 each), only how many they are. */
+export const StockAdjustmentListItemSchema = StockAdjustmentResponseSchema.omit({ lines: true }).extend({ lineCount: z.number().int() }).strict();
+export const StockAdjustmentListViewSchema = z.object({ items: z.array(StockAdjustmentListItemSchema), total: z.number().int() }).strict();
+
 /** A sale product with units the subledger does not value: `physical + sold without cost − valued`. */
 export const UnvaluedItemSchema = z
   .object({
@@ -96,5 +114,9 @@ export type StockAdjustmentLineInput = z.infer<typeof StockAdjustmentLineSchema>
 export type CreateStockAdjustmentInput = z.infer<typeof CreateStockAdjustmentSchema>;
 export type ReverseStockAdjustmentInput = z.infer<typeof ReverseStockAdjustmentSchema>;
 export type AbortStockAdjustmentInput = z.infer<typeof AbortStockAdjustmentSchema>;
+export type RetryStockAdjustmentInput = z.infer<typeof RetryStockAdjustmentSchema>;
+export type ListStockAdjustmentsQueryInput = z.infer<typeof ListStockAdjustmentsQuerySchema>;
 export type StockAdjustmentResponse = z.infer<typeof StockAdjustmentResponseSchema>;
+export type StockAdjustmentListItem = z.infer<typeof StockAdjustmentListItemSchema>;
+export type StockAdjustmentListView = z.infer<typeof StockAdjustmentListViewSchema>;
 export type UnvaluedItem = z.infer<typeof UnvaluedItemSchema>;

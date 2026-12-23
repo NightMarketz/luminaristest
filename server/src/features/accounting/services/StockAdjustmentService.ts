@@ -28,7 +28,7 @@
  *              teste: StockAdjustmentService.estorno.integration.test.ts › "período fecha depois da intenção: REVERSING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, o mesmo pedido termina"
  */
 import { createHash, randomUUID } from 'crypto';
-import { Prisma } from 'generated/prisma';
+import { Prisma, type StockAdjustment } from 'generated/prisma';
 import { AdjustmentReversalRefusedError, AppError, ConflictError, ForbiddenError, NotFoundError, StockShortageError, ValidationError, type StockShortage } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
@@ -56,7 +56,10 @@ import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import type {
   AbortStockAdjustmentInput,
   CreateStockAdjustmentInput,
+  ListStockAdjustmentsQueryInput,
+  RetryStockAdjustmentInput,
   ReverseStockAdjustmentInput,
+  StockAdjustmentListView,
   StockAdjustmentResponse,
   UnvaluedItem,
 } from '../dtos/StockAdjustmentDto';
@@ -119,15 +122,28 @@ export class StockAdjustmentService {
     private readonly policy: IAccountingPolicy,
   ) {}
 
+  /** One page of the unit's adjustments, the newest first. */
+  async list(scope: AccountingScope, { page, limit }: Pick<ListStockAdjustmentsQueryInput, 'page' | 'limit'>): Promise<StockAdjustmentListView> {
+    this.assertCanRead(scope);
+    const { items, total } = await this.adjustmentRepo.findManyByUnit(scope, { skip: (page - 1) * limit, limit });
+    return { items: items.map(({ _count, ...a }) => ({ ...this.toHeader(a), lineCount: _count.lines })), total };
+  }
+
+  async getById(scope: AccountingScope, id: string): Promise<StockAdjustmentResponse> {
+    this.assertCanRead(scope);
+    return this.toResponse(await this.get(scope, id));
+  }
+
   /**
    * Applies a stock adjustment. Repeating the call with the same key and body returns the same adjustment, resuming its steps if
-   * they stopped. A rule that stops a step (period closed meanwhile) is not an error: the answer is the intent with its reason.
+   * they stopped; `created` tells the two apart. A rule that stops a step (period closed meanwhile) is not an error: the answer is
+   * the intent with its reason.
    */
-  async create(scope: AccountingScope, input: CreateStockAdjustmentInput): Promise<StockAdjustmentResponse> {
+  async create(scope: AccountingScope, input: CreateStockAdjustmentInput): Promise<{ adjustment: StockAdjustmentResponse; created: boolean }> {
     this.assertCanManage(scope);
     const bodyHash = this.hashBody(input);
     const known = await this.adjustmentRepo.findByClientKey(scope, input.clientKey);
-    if (known) return this.replay(scope, known, bodyHash);
+    if (known) return { adjustment: await this.replay(scope, known, bodyHash), created: false };
 
     const leaseOwner = randomUUID();
     let adjustment: StockAdjustmentWithLines;
@@ -140,10 +156,10 @@ export class StockAdjustmentService {
     } catch (error) {
       // Lost the race for the key, at the index or in a rule that already sees the winner's units: the winner's row is the answer.
       const winner = error instanceof AppError || this.isUniqueViolation(error) ? await this.adjustmentRepo.findByClientKey(scope, input.clientKey) : null;
-      if (winner) return this.replay(scope, winner, bodyHash);
+      if (winner) return { adjustment: await this.replay(scope, winner, bodyHash), created: false };
       throw error;
     }
-    return this.runSteps(scope, adjustment, leaseOwner);
+    return { adjustment: await this.runSteps(scope, adjustment, leaseOwner), created: true };
   }
 
   /**
@@ -164,7 +180,7 @@ export class StockAdjustmentService {
    * returns it. Held by somebody else: 409 `ADJUSTMENT_BUSY`. `date` moves the entry still to be posted to an open month, together with
    * the possession: refused, neither happens.
    */
-  async resume(scope: AccountingScope, id: string, { date }: { date?: string } = {}): Promise<StockAdjustmentResponse> {
+  async resume(scope: AccountingScope, id: string, { date }: Pick<RetryStockAdjustmentInput, 'date'> = {}): Promise<StockAdjustmentResponse> {
     this.assertCanManage(scope);
     if (date && this.isIntent(await this.get(scope, id))) await this.postingService.assertPeriodOpenFor(scope, date);
     const lease = this.newLease();
@@ -444,7 +460,7 @@ export class StockAdjustmentService {
 
   /** Sale products with units the subledger does not value: `physical + sold without cost − valued`, when positive. */
   async listUnvalued(scope: AccountingScope): Promise<UnvaluedItem[]> {
-    if (!this.policy.canReadInventory(scope)) throw new ForbiddenError('Você não tem permissão para ver o estoque.');
+    this.assertCanRead(scope);
     const [physical, pendingSaleLines] = await Promise.all([this.origin.physicalByProduct(scope), this.readPendingSaleLines(scope)]);
     const items = await this.computeUnvalued(scope, { physical, pendingSaleLines });
     const products = await this.origin.findProducts(scope, items.map((i) => i.productRef));
@@ -727,6 +743,10 @@ export class StockAdjustmentService {
     });
   }
 
+  private assertCanRead(scope: AccountingScope): void {
+    if (!this.policy.canReadInventory(scope)) throw new ForbiddenError('Você não tem permissão para ver o estoque.');
+  }
+
   private assertCanManage(scope: AccountingScope): void {
     if (!this.policy.canManageInventory(scope)) throw new ForbiddenError('Você não tem permissão para ajustar estoque.');
   }
@@ -742,6 +762,13 @@ export class StockAdjustmentService {
 
   private toResponse(a: StockAdjustmentWithLines): StockAdjustmentResponse {
     return {
+      ...this.toHeader(a),
+      lines: a.lines.map((l) => ({ productRef: l.productRef, qtyDelta: l.qtyDelta, valueCents: centsFromDb(l.valueCents) })),
+    };
+  }
+
+  private toHeader(a: StockAdjustment): Omit<StockAdjustmentResponse, 'lines'> {
+    return {
       id: a.id,
       kind: a.kind as StockAdjustmentKind,
       status: a.status as StockAdjustmentStatus,
@@ -752,7 +779,6 @@ export class StockAdjustmentService {
       entryId: a.entryId,
       reversalEntryId: a.reversalEntryId,
       blockedReason: a.blockedReason,
-      lines: a.lines.map((l) => ({ productRef: l.productRef, qtyDelta: l.qtyDelta, valueCents: centsFromDb(l.valueCents) })),
     };
   }
 }
