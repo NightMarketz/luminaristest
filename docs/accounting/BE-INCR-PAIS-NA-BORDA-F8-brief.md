@@ -50,11 +50,15 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da 
 1. As funções gerais do fato 6 vão para `platform/models/businessCalendar.ts`; as duas brasileiras e `diaUtil`, para `platform/paises/br/models/`,
    com porta em `platform/paises/br/public/`. Validade de pacote (`lastValidDay`, `isDueForExpiry`…) fica em `packages`.
 2. `packages`, `dp/models/escala` e as libs passam a importar da plataforma. `lib/` lê `features/*/models/`, o que a `X1` já permite.
+   `packages/models/validity` e `dp/models/escala` leem a porta `platform/public/businessCalendar.ts`; `prazoObrigacao`, a de `diaUtil` em
+   `platform/paises/br/public/`. As portas entram na lista da `L6` neste PR, pelo critério do F-PBF2-3 da F2 (só reexportam `models/`).
 
 ### PR-F8-2 — SPED, ECF e MIT (5 arquivos, 2.537 linhas)
 3. `sped`, `ecf`, `ecfReal`, `mit` e `referentialCatalog` vão para `accounting/paises/br/models/`, com testes e fixtures.
 4. A `F1` troca a lista de nomes pela pasta `features/<d>/paises/<cc>/models/`; `ofx` continua por nome. Violação que aparecer nos arquivos que já
-   estão lá se corrige no PR ou vai à caixa: **a regra não ganha exceção**.
+   estão lá se corrige no PR ou vai à caixa: **a regra não ganha exceção** para serviço, repositório, Prisma ou rota. Ela aceita a mesma lista de
+   portas puras da `L6`: movida para uma feature, a lib só alcança outra pela porta (`M1`). `legalParameters/public/legalParameter.ts` entra
+   na lista aqui (`sped` e `ecf` a usam; `nfe`, no PR-F8-3).
 
 ### PR-F8-3 — notas fiscais (11 arquivos, 2.894 linhas)
 5. `nfe`, `nfeCost`, `nfeSignature`, `nfeXml`, `nfse`, `nfseEvento`, `nfseReadback`, `nfseSignature`, `dfeXmlSign`, `danfeHtml` e `danfeModel`;
@@ -66,6 +70,7 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da 
 
 ### PR-F8-5 — CPF e CNPJ (F-PBF8-1)
 8. `cpf` e `cnpj` vão para `platform/paises/br/models/`, com porta pública. Resolve junto `L-20261127-014343-2b9f` (`formatCnpj`).
+   Os 16 DTOs e models da borda que hoje importam `lib/cpf` ou `lib/cnpj` passam a ler a porta, que entra na lista da `L6` e da `F1` neste PR.
 9. Os 8 arquivos do fato 3 deixam de importar a regra: o DTO aceita texto com formato, e o serviço confere pela porta `TaxIdRules`, com 400
    e a mesma mensagem de hoje (molde do F-F3-1 a).
 
@@ -125,6 +130,8 @@ export interface TaxIdRules {
 - Destino `paises/br/models/`, e não `domain/`: é o que o ADR §5 escreve, e a `L6` já trata a pasta como folha.
 - PR por família de arquivo: cada família tem golden próprio, então a revisão confere um assunto por vez.
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
+- Portas puras na `L6` e na `F1`: critério ratificado pelo dono em 23/12/2026 (*"Libera por critério"*, F-PBF2-3 no BRIEF da F2). Medido por
+  simulação sobre o grafo de imports: 24 arquivos da F8 dependem dele.
 
 ## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
 

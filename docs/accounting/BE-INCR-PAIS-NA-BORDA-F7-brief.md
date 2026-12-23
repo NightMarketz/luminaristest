@@ -57,7 +57,8 @@ Nós [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md) e [`PES-4`](../plano/nos/P
 ### PR-F7-2 — mudança de pasta
 4. `git mv` dos arquivos inteiros do fato 3 para `dp/paises/br/models/`, sem renomear (F-PBA-2 a), com a prova de duas etapas do BRIEF da F5 (§4).
 5. A borda da folha lê a da contabilidade por `accounting/paises/br/public/` (`calcularIrrfPf`, `tabelaIrrfPfDe`, `encargosFolhaDe`): mesmo
-   país em outro domínio é permitido (`P2`), e a `M1` aceita essa porta desde o PR-F2-1.
+   país em outro domínio é permitido (`P2`), e a `M1` aceita essa porta desde o PR-F2-1. Quem importa são dois models (`folha/encargos` e
+   `parametrosFolha`): as portas usadas entram na lista da `L6` neste PR, pelo critério do F-PBF2-3 (só reexportam `models/`).
 
 ### PR-F7-3 — tabelas compartilhadas (F-PBF7-2)
 6. O registro das 5 tabelas do fato 6 vai para `platform/paises/br/legalParameters/`; contabilidade, folha e pacotes leem dali.

@@ -260,6 +260,8 @@ estão no §7 do BRIEF de cada fatia; o dia de cada PR, na nota do nó [[PAIS-NA
 4. **F8** (F-PBF8-1 a, F-PBF8-2 a): `cpf` e `cnpj` vão para `features/platform/paises/br/`, e não para a contabilidade, no último PR. Entram na
    lista `reinf`, `danfeHtml`, `danfeModel`, `dfeXmlSign` e `diaUtil`.
 5. **F5** (F-PBF5-2 a): ganha o plano de contas padrão (`ChartOfAccountsFixture`), que estava sem fatia.
+6. **Portas puras** (F-PBF2-3 a, dono, mesmo dia: *"Sim, libera"* e *"Libera por critério"*): `models/` e `dtos/` podem importar por valor a porta
+   que só reexporta `models/` da própria feature, listada por nome na `L6`. A regra entra no PR-F2-1 (`ADR-ARCH-BOUNDARIES` §1.5).
 
 A emenda muda data e escopo, não prova: nenhum critério de aceite cai por causa do prazo. O `executa` das seis fatias (*"Executa as seis"*, mesmo dia)
 está na nota do nó.

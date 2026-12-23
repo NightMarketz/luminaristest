@@ -22,6 +22,7 @@ CUSTO E RISCO:  6 PRs, 6 revisões. O maior risco é a trilha de auditoria recus
                 um teste compara os 254 eventos antes e depois.
 VOCÊ DECIDIU:   1. nome e lugar da pasta comum → features/platform;
                 2. trocar o endereço em ~400 arquivos num PR mecânico só → sim.
+                3. modelos e contratos podem usar portas de conta pura → sim, por critério e pelo nome.
 ```
 
 ## Contexto
@@ -58,10 +59,14 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). A F2 fecha `L-20261114-222
    (a F7 põe ali o registro de tabelas legais). Nasce em 0 e nunca entra no known-violations.
 4. A `M1` passa a aceitar `features/<x>/paises/<cc>/public/` como porta (F4, F7 e F8 precisam); a `P1` continua valendo por cima.
 5. `classe-risco.mjs`: linha `server/src/features/platform/**` (vermelho, revisor obrigatório) e caso no `classe-risco.test.mjs`.
-6. `ADR-ARCH-BOUNDARIES` ganha a emenda datada de `PL1` e `M1`.
+6. A `L6` libera, por nome, as **portas puras**: `platform/public/dates.ts` e `platform/public/money.ts`, que `models/` e `dtos/` passam a
+   importar por valor (59 arquivos no PR-F2-5). Critério (dono, §7): a porta só reexporta `models/` da própria feature. O teste das regras
+   acha toda porta da lista e reprova a que reexportar outra coisa. Porta nova entra no PR que a cria. A `L5` não muda.
+   `ADR-ARCH-BOUNDARIES` ganha a emenda datada de `PL1`, `M1` e `L6`.
 
 ### PR-F2-2 — o escopo
-7. `AccountingScope`, `scopeCan`, `accountingScopeWhere` e `resolveAccountingScopeInternal` vão para `platform/models/`, com porta pública.
+7. `AccountingScope`, `accountingScopeWhere` e `resolveAccountingScopeInternal` vão para `platform/models/`, com porta pública. `scopeCan` e
+   `scopeIsNotMember` ficam na contabilidade: só a `AccountingPolicy` as usa (V), e policy não importa porta executável (`L5`).
 8. `Capability` e `TenantAccess` (só tipos) descem para `platform/models/`; `tenantAccess/public` os reexporta. Fecha a ida e volta.
 9. O `pathNot` da `LP1` perde `dates` e `accountingScope.types`.
 
@@ -77,7 +82,10 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). A F2 fecha `L-20261114-222
 15. O teste de cobertura passa a varrer todos os domínios, não só a contabilidade.
 
 ### PR-F2-5 — troca dos importadores (forma no F-PBF2-2)
-16. Script troca o caminho em imports, `import type`, `import()` e `jest.mock()`; as reexportações do item 2 saem.
+16. Script troca o caminho em imports, `import type`, `import()` e `jest.mock()`; as reexportações do item 2 saem. Destino por quem importa:
+    - feature importa a porta, `platform/public/{dates,money}`; `lib/` importa `platform/models/{dates,money}` (a `X1` e a `F1` só aceitam `models/`);
+    - `accounting/public/money.types.ts` sai, e `accountingBinding/domain/interpreter/money.ts` importa a porta de `platform` (senão, `M4`);
+    - `LEDGER_CORE_ALLOWED` ganha `platform/public/(dates|money)` (senão, a `C1` reprova o núcleo do razão).
 17. O known-violations perde as 29 entradas (268 → 239, ou o número vigente menos 29).
 
 ### PR-F2-6 — moeda e fuso
@@ -95,6 +103,7 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). A F2 fecha `L-20261114-222
 5. **Dado** um PR que toca só `features/platform/**`, **quando** `classe-risco.mjs` classifica, **então** responde vermelho com revisor obrigatório — *Verificação:* node --test (`classe-risco.test.mjs`)
 6. **Dado** um import de `features/accounting` dentro de `features/platform`, **quando** `npm run check:arch` roda, **então** reprova pela `PL1` — *Verificação:* unit (caso da guarda no teste das regras)
 - [ ] Nenhuma rota, DTO, migration ou contrato gerado muda (`git diff --stat` sem `prisma/`, `openapi.json` e `types/contracts/`) — *Verificação:* unit (snapshot de shape sem diferença)
+- [ ] **Dado** uma porta da lista da `L6` que passe a reexportar um serviço, **quando** o teste das regras roda, **então** reprova com o nome da porta — *Verificação:* unit
 - [ ] **Não funcional:** entradas novas no known-violations = 0, e a contagem cai 29, medida por `check:arch` no CI — *Verificação:* unit
 
 ## Fora de escopo
@@ -146,7 +155,9 @@ O golden do critério 1 é gravado **antes** do PR-F2-3, contra o código da `ma
 
 - `AuditService` recebe 3 portas estreitas em vez dos 3 contratos inteiros da contabilidade: é o que ele usa hoje (fato 4).
 - Eventos de `tenantAccess`, `teammates`, `legalParameters` e `accountingBinding` ficam no catálogo do próprio domínio.
-- Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica (os dois forks são de arquitetura e processo).
+- Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica (os três forks são de arquitetura e processo).
+- Itens 7 e 16 conferidos por plantio em 23/12, sobre a branch do PR-F2-1: com os 130 importadores trocados, o `tsc` passa e o `check:arch`
+  acusa só a `LP1` do `LegalParameterDto`, que o item 12 resolve antes. As entradas de `dates` e `money` (20 das 29) somem.
 
 ## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
 
@@ -161,6 +172,10 @@ os outros ficam como registro.
   arquivos, com prova de que só mudaram linhas de import; (b) manter a reexportação na contabilidade para sempre; (c) cerca de 27 PRs
   de 15 arquivos. **Recomendo (a):** (b) deixa os outros módulos dependendo da contabilidade, que é o problema que a fatia resolve; (c)
   ocupa a fila por semanas com diff que ninguém lê.
+- **F-PBF2-3 — a `L6` proíbe `models/` e `dtos/` de importar porta executável** (achado no PR-F2-1, `L-20261223-205332-ab84`, e na revisão do
+  #1828, A1). (a) liberar por nome as portas puras; (b) porta `*.types.ts` com função dentro, que contraria o texto da `M4`; (c) nada muda, e
+  os arquivos trocam de pasta. **Ratificado (a)** pelo dono em 23/12/2026: *"Sim, libera"* (chat, para data, dinheiro e escopo) e *"Libera por
+  critério"* (questionário, para as portas puras da F7 e da F8). Escopo não entrou na lista: nenhum model ou dto o usa por valor (V).
 
 ## 8. Pendente de validação externa e insumos ausentes
 

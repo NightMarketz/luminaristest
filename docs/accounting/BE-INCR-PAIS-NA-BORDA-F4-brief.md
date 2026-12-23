@@ -59,7 +59,8 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Fecha `L-20261115-013846-5
 3. **Dado** um registro de teste que declara `rut`, **quando** o `SchemaValidator` valida um valor, **então** usa a regra e a mensagem do registro sem editar o motor — *Verificação:* unit
 4. **Dado** uma proposta do chat com CNPJ válido com letras, **quando** `proposalDataCheck` confere, **então** aceita; com dígito errado, recusa — *Verificação:* unit
 5. **Dado** todos os presets do sistema, **quando** cada definição passa por `buildZodSchema` com o registro da factory, **então** nenhuma lança — *Verificação:* unit (varredura dos presets)
-- [ ] `git grep -nE "cpf|cnpj" server/src/features/dynamicTables/{services,models,dtos,ports}` volta vazio — *Verificação:* unit (guarda no teste do validador)
+- [ ] `git grep -nE "cpf|cnpj" -- server/src/features/dynamicTables/{services,models,dtos,ports} ':!*__tests__*' ':!*CreateDashboard.dto.ts'` volta
+  vazio; o DTO excluído está fora de escopo (`L-20261223-200603-8e34`) — *Verificação:* unit (guarda no teste do validador, com a mesma exclusão)
 - [ ] Campo com `format` ausente segue sem validação de formato — *Verificação:* unit
 - [ ] **Não funcional:** dois ids iguais no registro derrubam a subida do servidor, com 0 formatos sobrescritos em silêncio — *Verificação:* unit
 
