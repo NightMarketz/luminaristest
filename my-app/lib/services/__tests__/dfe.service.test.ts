@@ -101,7 +101,8 @@ describe('dfeService', () => {
     expect((form.get('file') as File).name).toBe('nota.xml');
     expect((form.get('pdf') as File).name).toBe('danfse.pdf');
     expect(form.get('unitId')).toBe('u1');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
+    expect(init.credentials).toBe('include');
+    expect(init.headers).toBeUndefined(); // sessão no cookie, sem Authorization
 
     await dfeService.retornoManual('d1', 'u1', xml);
     ({ init } = lastCall());

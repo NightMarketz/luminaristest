@@ -4,6 +4,42 @@
  * (dono, 2026-10-16). O gerador e o docs.ts já leem a pasta src/routes inteira, recursiva.
  * @openapi
  * paths:
+ *   /api/sales:
+ *     post:
+ *       summary: Create a sale with its items (and optionally finalize it) in a single transaction
+ *       tags: [Sales]
+ *       security: [{ bearerAuth: [] }]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               additionalProperties: false
+ *               required: [attemptKey, salesTableId, saleItemsTableId, sale, items, finalize]
+ *               properties:
+ *                 attemptKey:       { type: string, minLength: 16, maxLength: 128, description: "Client-generated attempt key, repeated on retry: same key and content returns the sale already recorded." }
+ *                 salesTableId:     { type: string }
+ *                 saleItemsTableId: { type: string }
+ *                 sale:             { type: object, description: "Sale header fields; status is always written as Draft." }
+ *                 items:            { type: array, minItems: 1, maxItems: 100, items: { type: object }, description: "Item fields; saleId is set by the server." }
+ *                 finalize:         { type: boolean }
+ *       responses:
+ *         '201':
+ *           description: Created sale record
+ *           content:
+ *             application/json:
+ *               schema:
+ *                 type: object
+ *                 properties:
+ *                   success: { type: boolean, example: true }
+ *                   data: { type: object }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/NotFoundError' }
+ *         '409': { description: "The attempt key already recorded a sale with different content, or that sale was deleted" }
+ *
  *   /api/sales/cancel:
  *     post:
  *       summary: Cancel a finalized salon sale (status → Cancelled; reverses the revenue entry)
