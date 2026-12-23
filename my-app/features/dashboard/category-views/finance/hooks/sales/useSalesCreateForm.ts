@@ -59,10 +59,11 @@ export interface UseSalesCreateFormReturn {
     // Submission
     /** Cria venda + itens e devolve o id da venda (o aceite da validade — FE-INCR-PACOTE-VALIDADE item 11 — precisa dele) */
     /**
-     * `beforeFinalize` (F-PP-6 a): com `finalize`, a venda nasce Rascunho e só vira Finalized se o callback resolver
+     * `registerProof` (F-PP-6 a): com `finalize`, a venda nasce Rascunho e só vira Finalized se o callback resolver
      * (aceite gravado). Se rejeitar, a venda fica Rascunho e o submit resolve com o id (o callback já avisou o usuário).
+     * Sem `finalize` ele roda depois de gravado o rascunho. Aceite já gravado não é chamado de novo.
      */
-    submit: (salesTableId: string, saleItemsTableId: string, finalize?: boolean, beforeFinalize?: (saleId: string) => Promise<void>) => Promise<string>;
+    submit: (salesTableId: string, saleItemsTableId: string, finalize?: boolean, registerProof?: (saleId: string) => Promise<void>) => Promise<string>;
     reset: () => void;
 }
 
@@ -110,6 +111,20 @@ interface PendingSale {
     /** Cliente e data que o aceite registrou. */
     proofKey: string;
     proven: boolean;
+    /** Cabeçalho gravado no rascunho: o que tinha valor e foi apagado depois precisa ir limpo no PUT. */
+    sent: SaleData;
+}
+
+/**
+ * O servidor junta o PUT ao rascunho e o JSON omite `undefined`: campo apagado entre as tentativas vai como `null`
+ * (como no `DynamicForm`); o prazo vai 0 e leva junto o vencimento, que o `SalesPlugin` só recalcula com prazo > 0.
+ */
+function clearedFields(sent: SaleData, next: SaleData): Record<string, unknown> {
+    const out: Record<string, unknown> = Object.fromEntries(
+        Object.keys(sent).filter(k => sent[k] !== undefined && next[k] === undefined).map(k => [k, null]),
+    );
+    if ('paymentTermDays' in out) Object.assign(out, { paymentTermDays: 0, dueDate: null });
+    return out;
 }
 
 /**
@@ -265,7 +280,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
         salesTableId: string,
         saleItemsTableId: string,
         finalize: boolean,
-        beforeFinalize?: (saleId: string) => Promise<void>
+        registerProof?: (saleId: string) => Promise<void>
     ): Promise<string> => {
         const s = stateRef.current;
 
@@ -303,7 +318,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
             let pending = retry;
             if (!pending) {
                 // Sem aceite, venda + itens + finalização vão juntos: ou grava tudo, ou nada.
-                const atomic = finalize && !beforeFinalize;
+                const atomic = finalize && !registerProof;
                 const { id: saleId } = await salesService.createSale({
                     salesTableId,
                     saleItemsTableId,
@@ -312,20 +327,23 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                     items: s.items.map(item => toSaleItemPayload(undefined, item)) as CreateSalePayload['items'],
                     finalize: atomic,
                 });
+                // Rascunho com validade: o aceite vem depois da venda; a falha só avisa (o modal faz o aviso).
+                if (!finalize && registerProof) await registerProof(saleId).catch(() => undefined);
                 if (atomic || !finalize) {
                     setState(prev => ({ ...prev, isSubmitting: false }));
                     return saleId;
                 }
-                pending = pendingRef.current = { saleId, itemsKey, proofKey, proven: false };
+                pending = pendingRef.current = { saleId, itemsKey, proofKey, proven: false, sent: saleData };
             } else if (pending.itemsKey !== itemsKey || (pending.proven && pending.proofKey !== proofKey)) {
                 throw new Error('Esta venda já foi gravada como rascunho e não dá para trocar itens, unidade ou o que já teve aceite. Finalize ou exclua o rascunho pela lista de vendas antes de criar outra.');
             }
 
             const { saleId } = pending;
             let proven = true;
-            if (finalize && beforeFinalize && !pending.proven) {
+            // `proven` é a única memória do aceite já gravado: nem finalizar nem "Salvar Rascunho" o chamam de novo.
+            if (registerProof && !pending.proven) {
                 try {
-                    await beforeFinalize(saleId);
+                    await registerProof(saleId);
                     pending.proven = true;
                     pending.proofKey = proofKey;
                 } catch {
@@ -336,7 +354,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 // Totais no corpo: a ponte contábil lê a linha antes do afterUpdate (PUT sem totalAmount não lança nada).
                 // Na nova tentativa o cabeçalho corrigido (desconto, pagamento, observação) vai junto.
                 const header = retry
-                    ? { ...saleData, status: undefined, paymentStatus: undefined, discountAmount: s.discountAmount || 0, notes: s.notes }
+                    ? { ...saleData, ...clearedFields(pending.sent, saleData), status: undefined, paymentStatus: undefined, discountAmount: s.discountAmount || 0 }
                     : { subtotal: sub, totalAmount: total };
                 try {
                     await FinanceService.updateSale(salesTableId, saleId, { ...header, ...(finalize ? { status: 'Finalized' } : {}) });
@@ -359,9 +377,9 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
         salesTableId: string,
         saleItemsTableId: string,
         finalize: boolean = false,
-        beforeFinalize?: (saleId: string) => Promise<void>
+        registerProof?: (saleId: string) => Promise<void>
     ): Promise<string> => {
-        inFlightRef.current ??= save(salesTableId, saleItemsTableId, finalize, beforeFinalize)
+        inFlightRef.current ??= save(salesTableId, saleItemsTableId, finalize, registerProof)
             .finally(() => { inFlightRef.current = null; });
         return inFlightRef.current;
     }, [save]);

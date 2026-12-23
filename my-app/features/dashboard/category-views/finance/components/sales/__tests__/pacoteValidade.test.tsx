@@ -203,6 +203,62 @@ describe('itens 10 e 11 — venda de pacote: bloco de validade, checkbox e grava
     const finalizeBtn = () => screen.getByText('Finalizar Venda').closest('button') as HTMLButtonElement;
     const draftBtn = () => screen.getByText('Salvar Rascunho').closest('button') as HTMLButtonElement;
 
+    // Revisão do #1779 (A1/A2): o PUT Finalized falha depois do aceite gravado, e a pessoa tenta de novo pela tela.
+    const failedFinalize = async () => {
+        vi.mocked(FinanceService.updateSale).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const withPayment = { ...salesTable, schema: { fields: [
+            ...salesTable.schema!.fields,
+            field('paymentMethod', { type: 'select', options: ['Pix', 'Cash'] }),
+            field('paymentTermDays', { type: 'number' }),
+        ] } } as unknown as IDynamicTable;
+        render(<SalesCreateModal isOpen onClose={onClose} salesTable={withPayment} saleItemsTable={itemsTable} stockIndex={{}} onCreated={onCreated} />);
+        fireEvent.click(screen.getByText('Pacotes'));
+        fireEvent.change(screen.getByTestId('rel-unitId'), { target: { value: 'u1' } });
+        fireEvent.change(screen.getByTestId('rel-customerId'), { target: { value: 'c1' } });
+        const method = screen.getByDisplayValue('Selecione...') as HTMLSelectElement;
+        fireEvent.change(method, { target: { value: 'Pix' } });
+        fireEvent.click(screen.getByText(/30.*dias|sales\.create\.days|\{\{count\}\}/, { selector: 'button', exact: false }));
+        fireEvent.click(screen.getByText('Próximo'));
+        fireEvent.click(screen.getByText('add-item'));
+        await act(async () => { fireEvent.click(screen.getByText('pick-package')); });
+        await screen.findByTestId('package-validity-notice');
+        fireEvent.click(screen.getByLabelText('Li este texto ao cliente e ele concordou'));
+        await act(async () => { fireEvent.click(finalizeBtn()); });
+        expect(onClose).not.toHaveBeenCalled();
+    };
+
+    it('A1 — forma e prazo apagados depois da falha vão limpos no PUT (null / 0 / sem vencimento)', async () => {
+        await failedFinalize();
+        fireEvent.click(screen.getByText('Cabeçalho'));
+        fireEvent.change(screen.getByDisplayValue('Pix'), { target: { value: '' } });
+        fireEvent.click(screen.getByText('À vista'));
+        fireEvent.click(screen.getByText('Próximo'));
+        await act(async () => { fireEvent.click(finalizeBtn()); });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        const sent = JSON.parse(JSON.stringify(vi.mocked(FinanceService.updateSale).mock.calls[1][2]));
+        expect(sent).toMatchObject({ status: 'Finalized', paymentMethod: null, paymentTermDays: 0, dueDate: null });
+    });
+
+    it('A2 — "Salvar Rascunho" depois da falha: um aceite só, sem aviso de falha, e o modal fecha', async () => {
+        await failedFinalize();
+        vi.mocked(packageAcceptancesService.create).mockRejectedValue({ code: 'PACKAGE_ACCEPTANCE_EXISTS', status: 409 });
+        await act(async () => { fireEvent.click(draftBtn()); });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(packageAcceptancesService.create).toHaveBeenCalledTimes(1);
+        expect(notify).not.toHaveBeenCalled();
+        expect(salesService.createSale).toHaveBeenCalledTimes(1);
+    });
+
+    it('rascunho novo com validade: o aceite é chamado uma vez e a falha dele avisa', async () => {
+        vi.mocked(packageAcceptancesService.create).mockRejectedValue({ status: 500 });
+        await openPackageSale();
+        fireEvent.click(screen.getByLabelText('Li este texto ao cliente e ele concordou'));
+        await act(async () => { fireEvent.click(draftBtn()); });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(packageAcceptancesService.create).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledWith(expect.stringContaining('aceite da validade não foi registrado'), 'warning', expect.any(String));
+    });
+
     it('mostra o texto LITERAL do servidor numa caixa com borda, text-base e font-semibold', async () => {
         await openPackageSale();
         expect(packageAcceptancesService.getNotice).toHaveBeenCalledWith('u1', 'pkg1', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));

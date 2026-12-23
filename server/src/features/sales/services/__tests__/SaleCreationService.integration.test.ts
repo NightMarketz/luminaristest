@@ -201,6 +201,16 @@ describe('POST /api/sales — venda atômica (L-20261222-123136-84e1)', () => {
     }
   });
 
+  // Revisão do #1779 (A1): o que a tela manda no PUT quando a pessoa apaga um campo entre as tentativas.
+  it('A1: rascunho com forma, prazo e observação aceita o PUT que os limpa (null / 0 / sem vencimento)', async () => {
+    const r = await create({ sale: header({ paymentMethod: 'Pix', paymentTermDays: 30, notes: 'obs' }), items: [line(productId)], finalize: false });
+    expect(r.status).toBe(201);
+    const fin = await put(tables.sales, r.body.data.id, { status: 'Finalized', paymentMethod: null, paymentTermDays: 0, dueDate: null, notes: null });
+    expect({ status: fin.status, body: fin.status === 200 ? 'ok' : fin.body }).toEqual({ status: 200, body: 'ok' });
+    const sale = (await rows(tables.sales)).find((s) => s.id === r.body.data.id)!.data;
+    expect([sale.status, sale.paymentMethod ?? null, sale.paymentTermDays, sale.dueDate ?? null, sale.notes ?? null]).toEqual(['Finalized', null, 0, null, null]);
+  });
+
   it('corpo fora do contrato ou acima do teto de itens → 400', async () => {
     const tooMany = await create({ sale: header(), items: Array.from({ length: 101 }, () => line(productId)), finalize: false });
     expect(tooMany.status).toBe(400);

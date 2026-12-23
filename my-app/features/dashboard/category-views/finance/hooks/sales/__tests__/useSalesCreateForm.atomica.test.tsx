@@ -66,10 +66,10 @@ describe('useSalesCreateForm — venda atômica', () => {
     });
 
     it('com aceite: a finalização falhou e o clique seguinte reaproveita a venda (sem 2º POST nem 2º aceite)', async () => {
-        updateRecord.mockRejectedValueOnce(new Error('Desconto não pode ser maior que o subtotal.'));
+        updateRecord.mockRejectedValueOnce(new Error('Failed to fetch'));
         const proof = vi.fn(async () => undefined);
         const view = open();
-        act(() => view.result.current.setDiscount(999));
+        act(() => view.result.current.setDiscount(10));
         expect((await submit(view, true, proof)).error).toContain('rascunho');
         act(() => view.result.current.setDiscount(0));
         expect(await submit(view, true, proof)).toEqual({ id: 'sale-1' });
@@ -89,5 +89,39 @@ describe('useSalesCreateForm — venda atômica', () => {
         expect((await submit(view, true, async () => undefined)).error).toContain('já foi gravada como rascunho');
         expect(post).toHaveBeenCalledTimes(1);
         expect(updateRecord).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['o cliente', (v: View) => v.result.current.setCustomerId('c2')],
+        ['a data', (v: View) => v.result.current.setDate('2026-01-02')],
+    ])('com aceite: mudar %s depois do aceite → recusa, sem segunda venda nem finalização', async (_campo, change) => {
+        updateRecord.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const view = open();
+        await submit(view, true, async () => undefined);
+        act(() => change(view));
+        expect((await submit(view, true, async () => undefined)).error).toContain('já foi gravada como rascunho');
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(updateRecord).toHaveBeenCalledTimes(1);
+    });
+
+    it('com aceite: observação e desconto apagados vão limpos; o que não foi apagado segue como está', async () => {
+        updateRecord.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const view = open();
+        act(() => {
+            view.result.current.setNotes('obs');
+            view.result.current.setDiscount(10);
+            view.result.current.setPaymentMethod('Pix');
+        });
+        await submit(view, true, async () => undefined);
+        act(() => {
+            view.result.current.setNotes('');
+            view.result.current.setDiscount(0);
+        });
+        await submit(view, true, async () => undefined);
+        const sent = JSON.parse(JSON.stringify((updateRecord.mock.calls[1][2] as { data: unknown }).data));
+        expect(sent).toMatchObject({ discountAmount: 0, paymentMethod: 'Pix', customerId: 'c1' });
+        expect(sent.notes ?? null).toBeNull();
+        expect(sent).toHaveProperty('notes');
+        expect(sent).not.toHaveProperty('dueDate');
     });
 });
