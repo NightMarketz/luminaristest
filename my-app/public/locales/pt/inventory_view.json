@@ -22,7 +22,9 @@
     "available": "Itens livres para venda imediata. Cálculo: Saldo Físico - Reserva."
   },
   "status": {
-    "out_of_stock": "Esgotado"
+    "out_of_stock": "Esgotado",
+    "expiring": "Vencendo",
+    "expired": "Vencido"
   },
   "filters": {
     "title": "Filtros",
@@ -33,10 +35,16 @@
     "all_units_wide": "Todas as Unidades",
     "low_stock": "Estoque baixo",
     "low_stock_status": "Status de Alerta",
+    "expiry": "Validade",
+    "all_expiry": "Todas",
+    "expiring": "Vencendo em 30 dias",
+    "expired": "Vencidos",
     "stats": {
       "skus": "SKUs",
       "items": "Itens",
-      "critical": "Críticos"
+      "critical": "Críticos",
+      "expiring": "Vencendo",
+      "expired": "Vencidos"
     }
   },
   "movements": {
