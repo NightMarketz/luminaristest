@@ -1,9 +1,13 @@
-import type { Prisma } from 'generated/prisma';
+import type { EmailMessage, Prisma } from 'generated/prisma';
 import { AppError } from '../../../lib/errors';
 import { SendEmailRequestSchema, type SendEmailRequest, type SendEmailResult } from '../dtos/EmailDto';
-import type { IEmailMessageRepository, NewEmailMessage } from '../repositories/IEmailMessageRepository';
-import { renderEmail } from '../templates';
-import type { MailTransport } from './MailTransport';
+import type {
+  DeliveryOutcome,
+  IEmailMessageRepository,
+  NewEmailMessage,
+} from '../repositories/IEmailMessageRepository';
+import { renderEmail, type EmailBody } from '../templates';
+import type { MailFailureType, MailSendOutcome, MailTransport } from './MailTransport';
 
 /** De quem é a mensagem e quem a pediu. A porta é de conta, não de unidade. */
 export interface EmailScope {
@@ -11,11 +15,43 @@ export interface EmailScope {
   requestedBy: string; // userId, "SYSTEM" ou "CLI"
 }
 
+export interface EmailDeliveryOptions {
+  /** Falha que a equipe precisa ver. Recebe só o tipo e o id: nunca destinatário, assunto ou corpo. */
+  alert?: (failureType: MailFailureType, messageId: string) => void;
+  now?: () => Date;
+  /** Mensagens `PLATFORM` assumidas em 24 h móveis, e quantas delas o link de senha pode usar. */
+  platformDailyCap?: number;
+  resetDailyCap?: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Espera depois de cada recusa clara; `MAX_ATTEMPTS` é o limite de envios de uma mensagem. */
+const RETRY_WAIT_MINUTES = [1, 5, 30, 120];
+const MAX_ATTEMPTS = 4;
+
+const ALERTED: ReadonlySet<MailFailureType> = new Set([
+  'platform_mail_not_configured',
+  'platform_mail_credential',
+  'platform_quota_instance',
+  'platform_quota_provider',
+]);
+
 export class EmailDeliveryService {
+  private readonly alert: (failureType: MailFailureType, messageId: string) => void;
+  private readonly now: () => Date;
+  private readonly platformDailyCap: number;
+  private readonly resetDailyCap: number;
+
   public constructor(
     private readonly messages: IEmailMessageRepository,
     private readonly transport: MailTransport,
-  ) {}
+    options: EmailDeliveryOptions = {},
+  ) {
+    this.alert = options.alert ?? (() => undefined);
+    this.now = options.now ?? (() => new Date());
+    this.platformDailyCap = options.platformDailyCap ?? 40;
+    this.resetDailyCap = options.resetDailyCap ?? 30;
+  }
 
   /** Grava a mensagem com o corpo pronto; quem envia é o `dispatchDue`. Chave repetida não grava nada. */
   public async enqueue(
@@ -26,6 +62,73 @@ export class EmailDeliveryService {
     const { data, parsed } = this.accept(scope, request);
     const body = JSON.stringify(renderEmail(parsed.templateKey, parsed.locale, parsed.vars));
     return this.insert({ ...data, transient: false, body }, tx);
+  }
+
+  /**
+   * Mensagem cujo corpo não pode ser gravado (link de senha). Nasce na transação do dado que a motivou; o envio é
+   * `sendNow`, depois do commit. Se o processo cair antes, o `dispatchDue` a fecha como `transient_lost`.
+   */
+  public async reserveTransient(
+    scope: EmailScope,
+    request: SendEmailRequest,
+    tx: Prisma.TransactionClient,
+  ): Promise<SendEmailResult> {
+    const { data } = this.accept(scope, request);
+    return this.insert({ ...data, transient: true, body: null }, tx);
+  }
+
+  /** Uma tentativa, com o corpo só na memória. `DUPLICATE`: a linha não estava `QUEUED`, e nada foi enviado. */
+  public async sendNow(messageId: string, body: EmailBody): Promise<SendEmailResult> {
+    const message = await this.messages.findById(messageId);
+    if (!message?.transient) throw new Error('sendNow só vale para mensagem transitória existente.');
+    return this.deliver(message, body, this.now());
+  }
+
+  /**
+   * Único caminho até o transporte. A linha `SENDING` é gravada antes. Recusa clara de mensagem da fila volta a
+   * `QUEUED` com espera; sem resposta é `UNCERTAIN` e não se envia de novo.
+   */
+  private async deliver(message: EmailMessage, body: EmailBody, now: Date): Promise<SendEmailResult> {
+    const messageId = message.id;
+    const claimed = await this.messages.claim(messageId, now, {
+      since: new Date(now.getTime() - DAY_MS),
+      platformCap: this.platformDailyCap,
+      resetCap: this.resetDailyCap,
+    });
+    if (!claimed) {
+      // Ainda `QUEUED` sem ter sido assumida: foi o teto. Senão, outro já cuidou dela.
+      if (!(await this.messages.failIfQueued(messageId, 'platform_quota_instance'))) {
+        return { messageId, status: 'DUPLICATE' };
+      }
+      this.alert('platform_quota_instance', messageId);
+      return { messageId, status: 'FAILED' };
+    }
+
+    let sent: MailSendOutcome;
+    try {
+      const { subject, text, html } = body;
+      sent = await this.transport.send({ to: JSON.parse(message.recipients) as string[], subject, text, html });
+    } catch {
+      // O erro pode citar o destinatário: não é registrado nem repassado.
+      sent = { ok: false, kind: 'NO_RESPONSE' };
+    }
+
+    // `message` foi lida antes do `claim`, que somou uma tentativa.
+    const outcome = this.outcomeOf(sent, message.transient, message.attempts + 1, now);
+    await this.messages.finish(messageId, outcome);
+    if (!sent.ok && sent.kind === 'REFUSED' && ALERTED.has(sent.failureType)) {
+      this.alert(sent.failureType, messageId);
+    }
+    return { messageId, status: outcome.status };
+  }
+
+  private outcomeOf(sent: MailSendOutcome, transient: boolean, attempts: number, now: Date): DeliveryOutcome {
+    if (sent.ok) return { status: 'SENT', providerMessageId: sent.providerMessageId };
+    if (sent.kind === 'NO_RESPONSE') return { status: 'UNCERTAIN' };
+    const { failureType } = sent;
+    if (transient || attempts >= MAX_ATTEMPTS) return { status: 'FAILED', failureType };
+    const nextAttemptAt = new Date(now.getTime() + RETRY_WAIT_MINUTES[attempts - 1] * 60_000);
+    return { status: 'QUEUED', failureType, nextAttemptAt };
   }
 
   /** Só caminhos dos campos no erro: destinatário e variáveis nunca vão para a mensagem. */

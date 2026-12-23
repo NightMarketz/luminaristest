@@ -22,6 +22,13 @@ export interface PlatformQuota {
   resetCap: number;
 }
 
+/** Desfecho de um envio assumido. O corpo é apagado em todo estado final. */
+export type DeliveryOutcome =
+  | { status: 'SENT'; providerMessageId: string }
+  | { status: 'QUEUED'; failureType: string; nextAttemptAt: Date }
+  | { status: 'FAILED'; failureType: string }
+  | { status: 'UNCERTAIN' };
+
 export interface IEmailMessageRepository {
   /** Insere `QUEUED`. Devolve `null` quando a chave `(userId, idempotencyKey)` já existe: nada é gravado. */
   create(data: NewEmailMessage, tx?: Prisma.TransactionClient): Promise<EmailMessage | null>;
@@ -31,4 +38,6 @@ export interface IEmailMessageRepository {
   claim(id: string, now: Date, quota: PlatformQuota): Promise<boolean>;
   /** `QUEUED` → `FAILED`, sem corpo. `false` quando a linha já não está `QUEUED`. */
   failIfQueued(id: string, failureType: string): Promise<boolean>;
+  /** Só grava sobre `SENDING`: linha que já virou `UNCERTAIN` não muda, nem volta à fila. */
+  finish(id: string, outcome: DeliveryOutcome): Promise<void>;
 }
