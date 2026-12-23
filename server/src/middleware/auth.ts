@@ -134,7 +134,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     if (fromCookie) clearSessionCookie(res);
     res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
   };
-  // Falha de leitura no banco não é token ruim: responde 401 como antes, mas não apaga a sessão.
+  // Depois de o token ser aceito, exceção é falha do servidor (a leitura no banco), não sessão recusada.
   let tokenRead = false;
 
   try {
@@ -144,7 +144,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // §3.4 #3 — a token issued before the last logout, password change or role change carries an older version. A user that no
     // longer exists has no valid session either: every token this API issues (login, register) belongs to
     // an existing user row, so `null` answers like any other invalid token (same 401 body, no oracle).
-    // A failed read throws into the catch below and also ends in 401 — never in a pass-through.
+    // A failed read throws into the catch below and ends in 503 — never in a pass-through.
     // §3.4 #20 — the same read carries the user's real createdAt/updatedAt (no second query).
     const authState = await getFactory().getUserService().getAuthState(String(payload.id || payload.userId || ''));
     if (authState === null) {
@@ -228,14 +228,21 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     }
 
     next();
-  } catch {
+  } catch (error) {
+    if (tokenRead) {
+      // 503, não 401: a sessão pode continuar válida, e a tela trata 401 como sessão encerrada. Nega sem apagar o cookie.
+      logger.event('error', 'api.error', '[authMiddleware] 503: session state unavailable', {
+        method, route: pathname, statusCode: 503, code: 'SESSION_CHECK_UNAVAILABLE', error,
+      });
+      res.status(503).json({
+        code: 'SESSION_CHECK_UNAVAILABLE',
+        message: 'Não foi possível confirmar sua sessão agora. Tente de novo em instantes.',
+      });
+      return;
+    }
     // warn, not error: a bad token is a client condition (F-OBS-2). The raw JWT error message is left
     // out on purpose (item 8) — the route is enough to investigate.
     logger.event('warn', 'auth.denied', '[authMiddleware] 401: Invalid or expired token', { method, route: pathname });
-    if (!tokenRead) {
-      rejectSession();
-      return;
-    }
-    res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+    rejectSession();
   }
 }

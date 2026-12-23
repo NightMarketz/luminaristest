@@ -146,6 +146,24 @@ describe('AuthContext com a sessão no cookie', () => {
     expect(meCalls()).toBe(1);
   });
 
+  it.each([
+    ['banco falhando (503)', async () => new Response('{}', { status: 503 })],
+    ['servidor fora do ar', async () => { throw new TypeError('Failed to fetch'); }],
+  ] as Array<[string, () => Promise<Response>]>)('mudar de tela com %s: continua logado; com 401, sai', async (_caso, resposta) => {
+    await montar();
+    const falha = vi.fn(resposta);
+    vi.stubGlobal('fetch', falha);
+    await act(async () => { rota.mudou(); });
+    await settle();
+    expect(falha).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('logado')).toBeTruthy();
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })));
+    await act(async () => { rota.mudou(); });
+    await settle();
+    expect(screen.getByText('deslogado')).toBeTruthy();
+  });
+
   it('mudar de tela com a troca da própria senha a caminho: espera o cookie novo antes de perguntar', async () => {
     await montar();
     calls.length = 0;

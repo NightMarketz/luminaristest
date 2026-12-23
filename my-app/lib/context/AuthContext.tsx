@@ -38,10 +38,14 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
-/** Quem é a sessão do cookie, segundo o servidor; `null` = ninguém. O navegador manda o cookie sozinho; a tela não sabe o token. */
+/**
+ * Quem é a sessão do cookie, segundo o servidor; `null` = ninguém (401). O navegador manda o cookie sozinho; a tela não
+ * sabe o token. Qualquer outra resposta não diz nada sobre a sessão e lança, como a falta de resposta.
+ */
 async function requestAuthState(signal: AbortSignal): Promise<AuthUser | null> {
   const response = await apiFetch('/auth/me', { signal });
-  if (!response.ok) return null;
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const { data: userData } = await response.json();
   return {
     id: userData.id,
@@ -93,8 +97,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
       })
       .catch((error: unknown) => {
+        // Sem resposta sobre a sessão, nada muda: quem estava dentro continua, e na montagem o usuário já nasce vazio.
         console.error("Failed to fetch auth state:", error);
-        setUser(null);
       })
       .finally(() => {
         clearTimeout(timeout);
@@ -169,11 +173,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   // Só o servidor apaga o cookie de sessão (o script não o alcança). Sem a confirmação dele a sessão pode continuar
-  // aberta, então a tela avisa e não finge que saiu. 401 é sessão que já acabou.
+  // aberta, então a tela avisa e não finge que saiu. 401 só vale como sessão encerrada
+  // depois de o `/auth/me` confirmar, como no aviso de sessão expirada.
   const logout = async () => {
     try {
       const response = await apiFetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) });
       if (!response.ok && response.status !== 401) throw new Error(`HTTP ${response.status}`);
+      if (response.status === 401) {
+        await sessionRenewalSettled();
+        if (await requestAuthState(AbortSignal.timeout(8000))) throw new Error('HTTP 401 com a sessão ainda aberta');
+      }
     } catch (error) {
       console.error('Logout API call failed:', error);
       notify(t('logoutFailedMessage', { defaultValue: LOGOUT_FAILED_MESSAGE }), 'error');

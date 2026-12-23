@@ -25,10 +25,16 @@ function Tela() {
   return <button onClick={() => logout()}>{isLoading ? '...' : isAuthenticated ? 'logado' : 'deslogado'}</button>;
 }
 
-async function sairCom(respostaDoLogout: () => Promise<Response>) {
-  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) =>
-    String(url).endsWith('/auth/logout') ? respostaDoLogout() : new Response(JSON.stringify(ME), { status: 200 }),
-  ));
+/** `meDepois`: o que o `/auth/me` responde depois do clique em sair (antes dele, a sessão está aberta). */
+async function sairCom(respostaDoLogout: () => Promise<Response>, meDepois = 200) {
+  let clicou = false;
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+    if (String(url).endsWith('/auth/logout')) {
+      clicou = true;
+      return respostaDoLogout();
+    }
+    return new Response(JSON.stringify(ME), { status: clicou ? meDepois : 200 });
+  }));
   render(<AuthProvider><Tela /></AuthProvider>);
   await waitFor(() => expect(screen.getByText('logado')).toBeTruthy());
   fireEvent.click(screen.getByText('logado'));
@@ -46,8 +52,11 @@ describe('AuthContext — sair sem a confirmação do servidor', () => {
     ['servidor sem responder a tempo', async () => { throw new DOMException('timeout', 'TimeoutError'); }],
     ['erro 500', async () => new Response('{}', { status: 500 })],
     ['origem recusada (403)', async () => new Response('{}', { status: 403 })],
-  ] as Array<[string, () => Promise<Response>]>)('%s: avisa, continua logado e não vai ao login', async (_caso, resposta) => {
-    await sairCom(resposta);
+    ['banco falhando (503)', async () => new Response('{}', { status: 503 }), 503],
+    ['401 com a sessão ainda aberta', async () => new Response('{}', { status: 401 })],
+    ['401 sem o servidor confirmar', async () => new Response('{}', { status: 401 }), 503],
+  ] as Array<[string, () => Promise<Response>, number?]>)('%s: avisa, continua logado e não vai ao login', async (_caso, resposta, meDepois) => {
+    await sairCom(resposta, meDepois);
     await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
     expect(notify.mock.calls[0][1]).toBe('error');
     expect(String(notify.mock.calls[0][0])).toMatch(/continua aberta/i);
@@ -56,7 +65,7 @@ describe('AuthContext — sair sem a confirmação do servidor', () => {
   });
 
   it.each([200, 401])('resposta %s: a sessão acabou, vai ao login sem aviso', async (status) => {
-    await sairCom(async () => new Response('{}', { status }));
+    await sairCom(async () => new Response('{}', { status }), 401);
     await waitFor(() => expect(push).toHaveBeenCalledWith('/users/login'));
     expect(screen.getByText('deslogado')).toBeTruthy();
     expect(notify).not.toHaveBeenCalled();

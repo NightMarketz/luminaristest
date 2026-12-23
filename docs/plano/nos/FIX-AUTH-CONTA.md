@@ -49,3 +49,9 @@ Fora deste nó (decisão de produto, sem nó): transporte de e-mail e "esqueci a
 - **#11:** o `DELETE /crm/attachments/:id` só marca `deletedAt`; a purga apaga binário e linha, nessa ordem. Guardas: `purgeAllowlist.test.ts` §#11 e `AttachmentService.test.ts` (delete).
 - **#20:** o middleware usa `getAuthState` (a leitura do `tokenVersion` que já existia, agora com `createdAt`/`updatedAt`) e injeta as datas. Guarda: `server/src/middleware/__tests__/authUserDates.integration.test.ts`.
 - **Para o dono (inferido):** na dúvida, a classe ficou `contabil-fiscal`. Candidatos a `operacional`: `KitInstallation`, `DpModuloAtivacao`, `DimensionDefinition`/`DimensionValue`. Segredos soft-deletados (`PscCredential`, `FiscalCertificate`, `NfceCsc`) ficam retidos.
+
+## Revisão 1 do PR-3 (#1825), 23/12/2026
+
+- Falha de leitura da sessão no banco responde 503 `SESSION_CHECK_UNAVAILABLE`, sem apagar o cookie e sem liberar acesso. Token inválido, vencido ou sessão encerrada continuam 401.
+- Na tela, só o 401 encerra a sessão. No "Sair", o 401 é confirmado no `/auth/me` antes de ir ao login; sem confirmação, a tela avisa.
+- A guarda `noTokenInBrowser.test.ts` isenta linhas exatas, não arquivos.
