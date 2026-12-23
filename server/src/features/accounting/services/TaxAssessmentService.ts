@@ -826,18 +826,20 @@ export class TaxAssessmentService {
     const contasBase = !!(fp?.irpjDespesaAccountId && fp.csllDespesaAccountId && fp.irpjRecolherAccountId && fp.csllRecolherAccountId);
     const despesaIds = [fp?.irpjDespesaAccountId, fp?.csllDespesaAccountId].filter((x): x is string => !!x);
     const avisos: string[] = [];
-    // RETENCOES-FONTE item 31: com retido informado, a provisão usa também o "retido a compensar" do tributo e a transitória.
-    const temRetido = (t: TributoApuracao) => input.deducoes.some((d) => d.tributo === t && d.tipo !== 'OUTRA' && BigInt(d.valorCents) > 0n);
-    const contasRetidoFaltando =
-      (temRetido('IRPJ') && !(fp?.retencaoIrrfCompensarAccountId && fp.retencaoConciliarAccountId)) ||
-      (temRetido('CSLL') && !(fp?.retencaoCsllCompensarAccountId && fp.retencaoConciliarAccountId));
-    if (contasRetidoFaltando) {
-      avisos.push('contas de retenção sofrida (retido a compensar e retenções a conciliar) não configuradas no perfil fiscal da unidade — a provisão com retido ficará pendente (RETENCOES-FONTE item 31).');
-    }
-    const provisaoContasConfiguradas = contasBase && !contasRetidoFaltando;
     if (!contasBase) {
       avisos.push('contas da provisão de IRPJ/CSLL não configuradas no perfil fiscal da unidade — a provisão ficará pendente (BRIEF X7 F-TA-7 a).');
     }
+    // RETENCOES-FONTE item 31: a memória calculada diz se a provisão vai usar o "retido a compensar" e a transitória, inclusive
+    // quando o A00 baixa só a sobra dos meses, sem dedução nova. Mesma leitura de `linhasIrpjCsll`.
+    const contasDoRetido = (r: { irpj: ResultadoApuracaoAnual; csll: ResultadoApuracaoAnual }): boolean => {
+      const falta = (x: ResultadoApuracaoAnual, compensar: string | null | undefined): boolean => {
+        const { doPeriodo, abatido } = retidoDaProvisao(x);
+        return ((doPeriodo > 0n || abatido > 0n) && !compensar) || (doPeriodo > 0n && !fp?.retencaoConciliarAccountId);
+      };
+      if (!falta(r.irpj, fp?.retencaoIrrfCompensarAccountId) && !falta(r.csll, fp?.retencaoCsllCompensarAccountId)) return true;
+      avisos.push('contas de retenção sofrida (retido a compensar e retenções a conciliar) não configuradas no perfil fiscal da unidade — a provisão com retido ficará pendente (RETENCOES-FONTE item 31).');
+      return false;
+    };
 
     const linhasLegais = await this.legalParams.fotografia(['TAX_ASSESSMENT', 'CSLL_ALIQUOTA', 'CODIGO_RECEITA']);
     const tabela = tabelaApuracaoDe(linhasLegais);
@@ -854,7 +856,7 @@ export class TaxAssessmentService {
 
     if (anual) {
       const { contasPorCodigo, ...r } = await this.calcularAnual(scope, input, perfil, w, despesaIds, anterioresRows, avisos, tabela);
-      return { perfil, forma, ...r, provisaoContasConfiguradas, avisos, anterioresIds, parametros, tetoExcedido: null, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
+      return { perfil, forma, ...r, provisaoContasConfiguradas: contasDoRetido(r) && contasBase, avisos, anterioresIds, parametros, tetoExcedido: null, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
     }
 
     let irpj: ResultadoApuracaoAnual;
@@ -895,7 +897,7 @@ export class TaxAssessmentService {
       irpj = { ...apurarRealTrimestral({ ...base, periodo: periodo as PeriodoTrimestral, tributo: 'IRPJ', linhasParteA: await linhas('lalur') }), diferencaPostergadaCents: 0n };
       csll = { ...apurarRealTrimestral({ ...base, periodo: periodo as PeriodoTrimestral, tributo: 'CSLL', linhasParteA: await linhas('lacs') }), diferencaPostergadaCents: 0n };
     }
-    return { perfil, forma, irpj, csll, provisaoContasConfiguradas, avisos, anterioresIds, parametros, tetoExcedido, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
+    return { perfil, forma, irpj, csll, provisaoContasConfiguradas: contasDoRetido({ irpj, csll }) && contasBase, avisos, anterioresIds, parametros, tetoExcedido, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
   }
 
   /**
