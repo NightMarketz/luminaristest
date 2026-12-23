@@ -127,6 +127,11 @@ function clearedFields(sent: SaleData, next: SaleData): Record<string, unknown> 
     return out;
 }
 
+/** Código da tentativa de venda. `randomUUID` só existe em HTTPS/localhost; `getRandomValues` existe sempre. */
+function newAttemptKey(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Hook para gerenciar o modal Nova Venda
  */
@@ -144,6 +149,9 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     canFlagRef.current = canFlagAboveCatalog;
     const pendingRef = useRef<PendingSale | null>(null);
     const inFlightRef = useRef<Promise<string> | null>(null);
+    // Nasce na 1ª tentativa e só troca quando a venda termina ou o formulário recomeça: se a resposta se perde, o novo
+    // clique repete o código e o servidor devolve a venda já gravada (L-20261223-045508-bf35).
+    const attemptKeyRef = useRef<string | null>(null);
 
     // ─────────────────────────────────────────────────────────────
     // Header Setters
@@ -320,6 +328,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 // Sem aceite, venda + itens + finalização vão juntos: ou grava tudo, ou nada.
                 const atomic = finalize && !registerProof;
                 const { id: saleId } = await salesService.createSale({
+                    attemptKey: (attemptKeyRef.current ??= newAttemptKey()),
                     salesTableId,
                     saleItemsTableId,
                     sale: saleData,
@@ -330,6 +339,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 // Rascunho com validade: o aceite vem depois da venda; a falha só avisa (o modal faz o aviso).
                 if (!finalize && registerProof) await registerProof(saleId).catch(() => undefined);
                 if (atomic || !finalize) {
+                    attemptKeyRef.current = null;
                     setState(prev => ({ ...prev, isSubmitting: false }));
                     return saleId;
                 }
@@ -363,6 +373,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 }
             }
             pendingRef.current = null;
+            attemptKeyRef.current = null;
             setState(prev => ({ ...prev, isSubmitting: false }));
             return saleId;
         } catch (err) {
@@ -386,6 +397,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
 
     const reset = useCallback(() => {
         pendingRef.current = null;
+        attemptKeyRef.current = null;
         setState(createInitialState());
     }, []);
 

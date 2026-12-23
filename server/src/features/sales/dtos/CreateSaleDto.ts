@@ -13,6 +13,8 @@ export const MAX_SALE_ITEMS = 100;
  */
 export const CreateSaleSchema = z
   .object({
+    /** Código da tentativa, gerado pela tela e repetido no reenvio: o mesmo código grava uma venda só. */
+    attemptKey: z.string().min(16).max(128),
     salesTableId: z.string().min(1),
     saleItemsTableId: z.string().min(1),
     sale: z.record(z.string(), z.unknown()),

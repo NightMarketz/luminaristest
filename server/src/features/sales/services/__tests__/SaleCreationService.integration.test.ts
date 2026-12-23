@@ -4,6 +4,7 @@
  *
  * `npx jest src/features/sales/services/__tests__/SaleCreationService.integration.test.ts --selectProjects integration --runInBand`
  */
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
@@ -30,7 +31,7 @@ const header = (extra: Record<string, unknown> = {}) => ({
 });
 const line = (pid: string, quantity = 1, unitPrice = 50) => ({ type: 'Product', productId: pid, quantity, unitPrice });
 const create = (body: Record<string, unknown>, as: Actor = user) =>
-  request(app).post('/api/sales').set(authHeader(as)).send({ salesTableId: tables.sales, saleItemsTableId: tables.saleItems, ...body });
+  request(app).post('/api/sales').set(authHeader(as)).send({ attemptKey: randomUUID(), salesTableId: tables.sales, saleItemsTableId: tables.saleItems, ...body });
 
 const rows = async (tableId: string) =>
   (await prisma.dynamicTableData.findMany({ where: { dynamicTableId: tableId, deletedAt: null }, orderBy: { createdAt: 'asc' } }))
@@ -209,6 +210,106 @@ describe('POST /api/sales — venda atômica (L-20261222-123136-84e1)', () => {
     expect({ status: fin.status, body: fin.status === 200 ? 'ok' : fin.body }).toEqual({ status: 200, body: 'ok' });
     const sale = (await rows(tables.sales)).find((s) => s.id === r.body.data.id)!.data;
     expect([sale.status, sale.paymentMethod ?? null, sale.paymentTermDays, sale.dueDate ?? null, sale.notes ?? null]).toEqual(['Finalized', null, 0, null, null]);
+  });
+
+  describe('mesmo código de tentativa (L-20261223-045508-bf35)', () => {
+    const oneSale = (before: Awaited<ReturnType<typeof snapshot>>, finalized: boolean) => ({
+      sales: before.sales + 1, items: before.items + 2, movements: expect.any(Number), scarce: before.scarce,
+      product: finalized
+        ? { stock: before.product.stock - 3, reserved: before.product.reserved }
+        : { stock: before.product.stock, reserved: before.product.reserved + 3 },
+    });
+
+    it.each([['finalizada', true], ['rascunho', false]])('resposta perdida (%s): o reenvio devolve a mesma venda, sem efeito novo', async (_n, finalize) => {
+      const before = await snapshot();
+      const known = await knownEntries();
+      const body = { attemptKey: randomUUID(), sale: header(), items: [line(productId, 2), line(productId)], finalize };
+      const first = await create(body);
+      expect(first.status).toBe(201);
+      const after = await snapshot();
+      const entries = (await entriesSince(known)).length;
+      expect(after).toEqual(oneSale(before, finalize));
+      const again = await create(body);
+      expect({ status: again.status, id: again.body.data?.id, saleStatus: again.body.data?.data.status })
+        .toEqual({ status: 201, id: first.body.data.id, saleStatus: finalize ? 'Finalized' : 'Draft' });
+      expect(await snapshot()).toEqual(after);
+      expect((await entriesSince(known)).length).toBe(entries);
+      if (finalize) expect(entries).toBeGreaterThan(0);
+    });
+
+    it.each([['finalizada', true], ['rascunho', false]])('pedidos simultâneos (%s) → uma venda só', async (_n, finalize) => {
+      const before = await snapshot();
+      const known = await knownEntries();
+      const body = { attemptKey: randomUUID(), sale: header(), items: [line(productId, 2), line(productId)], finalize };
+      const all = await Promise.all(Array.from({ length: 5 }, () => create(body)));
+      expect(all.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+      expect(new Set(all.map((r) => r.body.data.id)).size).toBe(1);
+      expect(await snapshot()).toEqual(oneSale(before, finalize));
+      expect(new Set((await entriesSince(known)).map((e) => `${e.sourceType}:${e.sourceId}`)).size).toBe((await entriesSince(known)).length);
+    });
+
+    it('a própria venda esgotou o estoque: o reenvio devolve a venda, não "sem estoque"', async () => {
+      const last = await makeProduct('Último', 1);
+      const body = { attemptKey: randomUUID(), sale: header(), items: [line(last)], finalize: true };
+      const first = await create(body);
+      expect(first.status).toBe(201);
+      const again = await create(body);
+      expect({ status: again.status, id: again.body.data?.id }).toEqual({ status: 201, id: first.body.data.id });
+      expect(await stockOf(last)).toEqual({ stock: 0, reserved: 0 });
+    });
+
+    it.each([
+      ['item', { items: [line(productId, 9)] }],
+      ['cabeçalho', { sale: header({ notes: 'outra' }) }],
+      ['finalizar', { finalize: true }],
+    ])('conteúdo diferente (%s) → 409 claro, nada gravado nem alterado', async (_n, change) => {
+      const body = { attemptKey: randomUUID(), sale: header(), items: [line(productId)], finalize: false };
+      expect((await create(body)).status).toBe(201);
+      const after = await snapshot();
+      const r = await create({ ...body, ...change });
+      expect({ status: r.status, after: await snapshot() }).toEqual({ status: 409, after });
+      expect(JSON.stringify(r.body)).toContain('já foi gravada com outros dados');
+      expect(r.body.data).toBeUndefined();
+    });
+
+    it('tentativa recusada não gasta o código; venda excluída não volta nem duplica', async () => {
+      const attemptKey = randomUUID();
+      const good = { attemptKey, sale: header(), items: [line(productId)], finalize: false };
+      expect((await create({ ...good, sale: header({ discountAmount: 999 }), finalize: true })).status).toBe(400);
+      const r = await create(good);
+      expect(r.status).toBe(201);
+      const saleId: string = r.body.data.id;
+      const item = (await rows(tables.saleItems)).find((i) => i.data.saleId === saleId)!.id;
+      const remove = (tableId: string, id: string) => request(app).delete(`/api/dynamic-tables/${tableId}/data/${id}`).set(authHeader(user));
+      expect((await remove(tables.saleItems, item)).status).toBeLessThan(300);
+      expect((await remove(tables.sales, saleId)).status).toBeLessThan(300);
+      const after = await snapshot();
+      const again = await create(good);
+      expect({ status: again.status, after: await snapshot() }).toEqual({ status: 409, after });
+      expect(JSON.stringify(again.body)).toContain('depois excluída');
+    });
+
+    it('o mesmo código em outra conta grava a venda dela, sem achar a primeira', async () => {
+      const body = { attemptKey: randomUUID(), sale: header(), items: [line(productId)], finalize: false };
+      const mine = await create(body);
+      const byName = async (n: string) => (await prisma.dynamicTable.findFirstOrThrow({ where: { userId: other.id, internalName: n } })).id;
+      const as = (tableId: string, data: Record<string, unknown>) =>
+        request(app).post(`/api/dynamic-tables/${tableId}/data`).set(authHeader(other)).send({ data });
+      const unit = (await rows(await byName('units')))[0].id;
+      const product = (await as(await byName('products'), { name: 'Outro', usageType: 'Sale' })).body.data.id;
+      expect((await as(await byName('stockMovements'), { productId: product, unitId: unit, type: 'In', quantity: 5, reason: 'Adjustment' })).status).toBe(201);
+      const theirs = await create({
+        ...body, salesTableId: await byName('sales'), saleItemsTableId: await byName('saleItems'), sale: header({ unitId: unit }), items: [line(product)],
+      }, other);
+      expect({ status: theirs.status, body: theirs.status === 201 ? 'ok' : theirs.body }).toEqual({ status: 201, body: 'ok' });
+      expect(theirs.body.data.id).not.toBe(mine.body.data.id);
+    });
+
+    it('sem código, ou com id no corpo → 400', async () => {
+      const body = { sale: header(), items: [line(productId)], finalize: false };
+      expect((await create({ ...body, attemptKey: undefined })).status).toBe(400);
+      expect((await create({ ...body, id: 'cju0000000000000000000000' })).status).toBe(400);
+    });
   });
 
   it('corpo fora do contrato ou acima do teto de itens → 400', async () => {

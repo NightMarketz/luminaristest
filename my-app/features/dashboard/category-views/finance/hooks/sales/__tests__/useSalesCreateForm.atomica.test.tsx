@@ -124,4 +124,30 @@ describe('useSalesCreateForm — venda atômica', () => {
         expect(sent).toHaveProperty('notes');
         expect(sent).not.toHaveProperty('dueDate');
     });
+
+    // L-20261223-045508-bf35: o servidor gravou e a resposta se perdeu.
+    const keys = () => post.mock.calls.map((c) => (c[1] as { attemptKey: string }).attemptKey);
+
+    it.each([
+        ['finalizar', true, undefined],
+        ['rascunho', false, undefined],
+        ['com aceite', true, async () => undefined],
+    ])('resposta perdida (%s): o novo clique repete o código; a venda seguinte leva outro', async (_caso, finalize, proof) => {
+        post.mockRejectedValueOnce(new Error('Failed to fetch')).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const view = open();
+        for (let i = 0; i < 4; i++) await submit(view, finalize, proof);
+        const [a, b, c, d] = keys();
+        expect(a).toMatch(/^[0-9a-f]{32}$/);
+        expect([b, c]).toEqual([a, a]);
+        expect(d).not.toBe(a);
+    });
+
+    it('recomeçar o formulário troca o código', async () => {
+        post.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const view = open();
+        await submit(view, true);
+        act(() => view.result.current.reset());
+        await submit(view, true);
+        expect(new Set(keys()).size).toBe(2);
+    });
 });
