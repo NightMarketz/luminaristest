@@ -199,6 +199,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                                 onSelectUnit={setUnitFilter}
                                 onRetry={() => void valuedStock.reload()}
                                 openingToClassifyCents={valuedStock.openingToClassifyCents}
+                                openingGuard={valuedStock.openingGuard}
                                 unvaluedCount={unvaluedList.length}
                                 valuedCount={valuedStock.items.size}
                                 canWrite={valuedStock.canWrite}

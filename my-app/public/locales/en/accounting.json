@@ -1031,6 +1031,19 @@
       "fileTooLarge": "File too large.",
       "asOfRequired": "Enter the date (asOf) for BS/IS.",
       "accountRequired": "Enter the account code for the General Ledger."
+    },
+    "openingGuard": {
+      "compensated": "The balance sheet brought stock that the opening stock had already recorded. Offset by the system:",
+      "uncovered": "Stock the balance sheet no longer covers, recorded by the system:",
+      "entry": "Entry of",
+      "compensation": "offset of stock already counted",
+      "uncoveredKind": "stock not covered by the balance sheet",
+      "stopped": "Stopped (resolve it in Inventory, Adjustments tab):",
+      "reason": {
+        "ACCOUNTING_PERIOD_NOT_OPEN": "the posting month is closed",
+        "LEDGER_BLOCKED": "the entry was refused by the chart of accounts",
+        "UNKNOWN": "the entry has not finished"
+      }
     }
   },
   "reconciliation": {
