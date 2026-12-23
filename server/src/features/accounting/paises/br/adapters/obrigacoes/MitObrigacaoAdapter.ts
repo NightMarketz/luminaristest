@@ -7,9 +7,8 @@ import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAsse
 import type { ObligationCalendarPort } from '../../../../ports/ObligationCalendarPort';
 import type { FileOutcome, ObligationFilePort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
 import type { MitExportService } from '../../../../services/MitExportService';
+import { TRIBUTO_DA_GUIA } from './entrega';
 
-/** A guia do calendário → o tributo da apuração que entra no MIT. */
-const TRIBUTO: Readonly<Record<string, string>> = { DARF_IRPJ: 'IRPJ', DARF_CSLL: 'CSLL', PIS: 'PIS', COFINS: 'COFINS' };
 const PASSO_HUMANO = 'Arquivo do MIT gerado: importe no MIT, encerre a DCTFWeb no portal e marque aqui como entregue.';
 const TROCA = 'Saiu um arquivo novo no lugar do anterior: se você já tinha importado o anterior, importe este.';
 
@@ -59,7 +58,7 @@ export class MitObrigacaoAdapter implements ObligationFilePort {
     const confirmadas: TaxAssessment[] = [];
     for (const a of anosDoPa(ano, mes)) {
       for (const o of (await this.calendar.expectedOccurrences(ownerUserId, a)) ?? []) {
-        const tributo = TRIBUTO[o.obligation];
+        const tributo = TRIBUTO_DA_GUIA[o.obligation];
         if (!tributo) continue;
         const sufixo = o.period.slice(5);
         // PIS e Cofins são competência no calendário (`01`) e `M01` na apuração.

@@ -123,6 +123,7 @@ import { CalendarioObrigacoesBrAdapter } from '../features/accounting/paises/br/
 import { IbsCbsObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/IbsCbsObrigacaoAdapter';
 import { ReinfObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfObrigacaoAdapter';
 import { MitObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/MitObrigacaoAdapter';
+import { EntregaDaApuracaoBr } from '../features/accounting/paises/br/adapters/obrigacoes/entrega';
 import { DeclaracoesNoPortalAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/DeclaracoesNoPortalAdapter';
 import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
 import { SpedObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SpedObrigacaoAdapter';
@@ -2740,7 +2741,7 @@ export class ApplicationFactory {
         this.repositories.legalParameterRecalcJob,
         this.repositories.legalParameter,
         this.repositories.taxAssessment,
-        this.repositories.mitExport, // aviso "valor mudou depois da entrega" (dono 07/10)
+        new EntregaDaApuracaoBr(this.repositories.mitExport, new TaxObligationOccurrenceRepository()), // aviso "valor mudou depois da entrega" (dono 07/10 e 23/12)
         taxAssessmentService,
         pisCofinsAssessmentService,
         this.repositories.consumptionTaxAssessment, // IBS-CBS-2027 PR-5 (item 24): só aviso

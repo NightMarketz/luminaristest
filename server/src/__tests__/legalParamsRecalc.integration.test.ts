@@ -14,6 +14,7 @@ import { ApplicationFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA } from '@/features/accounting/services/TaxAssessmentRecalcService';
+import { AVISO_VALOR_MUDOU_APOS_MARCACAO } from '@/features/accounting/paises/br/adapters/obrigacoes/comum';
 
 const app = makeApp();
 const BASE = '/api/accounting/tax-assessments';
@@ -178,6 +179,23 @@ describe('LEGAL-PARAMS PR-4 — snapshot por apuração + recálculo automático
     const nova = (await vivas(c)).find((x) => x.tributo === 'IRPJ')!;
     expect(nova.id).not.toBe(t1.irpj.id);
     expect(nova.avisoParametroLegal).toBe(AVISO_VALOR_MUDOU_APOS_ENTREGA);
+  });
+
+  // L-20261223-173949-0113 (dono, 23/12/2026): marcar a DCTFWeb do período ou a guia como cumprida conta como entrega.
+  it('item 10: DCTFWeb marcada ou guia paga ⇒ a refeita avisa; o arquivo que só a rotina gerou não é entrega', async () => {
+    const [dctf, guia, rotina] = [await cenario(2041), await cenario(2042), await cenario(2043)];
+    const marcada = (c: Cenario, obligation: string, period: string) =>
+      prisma.taxObligationOccurrence.create({ data: { userId: c.dono.id, obligation, period, fiscalYear: c.ano, dueDate: `${c.ano}-04-30`, dueRule: 'x', dueSource: 'x', state: 'COMPLETED', markedById: c.dono.id } });
+    await confirmar(dctf, 'T01');
+    await confirmar(guia, 'T01');
+    const t1 = await confirmar(rotina, 'T01');
+    await marcada(dctf, 'DCTFWEB', '2041-03');
+    await marcada(guia, 'DARF_CSLL', '2042-T01');
+    await prisma.mitExport.create({ data: { userId: rotina.dono.id, anoCalendario: 2043, mes: 3, sha256: 'b'.repeat(64), apuracaoIds: [t1.irpj.id, t1.csll.id], geradoPorId: ATOR_PLATAFORMA } });
+    for (const ano of [2041, 2042, 2043]) await publicarIrpj(ano, 1700);
+    await recalc();
+    const aviso = async (c: Cenario) => (await vivas(c)).find((x) => x.tributo === 'IRPJ')!.avisoParametroLegal;
+    expect([await aviso(dctf), await aviso(guia), await aviso(rotina)]).toEqual([AVISO_VALOR_MUDOU_APOS_MARCACAO, AVISO_VALOR_MUDOU_APOS_MARCACAO, null]);
   });
 
   it('review: aviso de falha anterior não congela a apuração — o próximo job a reconfirma se tem entrada gravada', async () => {

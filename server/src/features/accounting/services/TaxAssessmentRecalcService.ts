@@ -9,6 +9,7 @@ import type { AccountingScope } from '../../platform/public/accountingScope.type
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import type { IConsumptionTaxAssessmentRepository } from '../repositories/IConsumptionTaxAssessmentRepository';
+import type { AssessmentDeliveryPort } from '../ports/AssessmentDeliveryPort';
 import type { IMitExportRepository } from '../repositories/IMitExportRepository';
 import type { ILegalParameterRepository } from '../../legalParameters/repositories/ILegalParameterRepository';
 import type { ILegalParameterRecalcJobRepository, RecalcResumo } from '../../legalParameters/repositories/ILegalParameterRecalcJobRepository';
@@ -98,14 +99,15 @@ function periodoDaCascata(familia: Familia, anoBase: number, s: string): { ano: 
  *   derruba os posteriores e o job os reconfirma em ordem ("Job reconfirma em ordem"). Período fechado ⇒ a confirmação
  *   fica e a provisão fica pendente (o mecanismo do X7 item 15, sem padrão novo).
  * - Sem entrada gravada (apuração anterior ao PR-4) ou falha da reconfirmação ⇒ aviso visível "reconfirme".
- * - Substituída que entrou em arquivo MIT ⇒ aviso "valor mudou depois da entrega" na nova (o sistema não emite guia).
+ * - Substituída já entregue (porta `AssessmentDeliveryPort`) ⇒ aviso "valor mudou depois da entrega" na nova (o sistema não emite guia).
  */
 export class TaxAssessmentRecalcService {
   constructor(
     private readonly jobs: ILegalParameterRecalcJobRepository,
     private readonly legalRepo: Pick<ILegalParameterRepository, 'findById'>,
     private readonly taxRepo: ITaxAssessmentRepository,
-    private readonly mitRepo: Pick<IMitExportRepository, 'findByYear'>,
+    /** A mesma regra de entrega da rotina de obrigações (arquivo de uma pessoa, ou a marcação dela), que é do país. */
+    private readonly entrega: AssessmentDeliveryPort,
     private readonly x7: Pick<TaxAssessmentService, 'recalcularPeloSistema' | 'confirmarPeloSistema'>,
     private readonly x8: Pick<PisCofinsAssessmentService, 'recalcularPeloSistema' | 'confirmarPeloSistema'>,
     /** IBS-CBS-2027 PR-5 (item 24): apurações mensais de IBS/CBS. */
@@ -186,7 +188,7 @@ export class TaxAssessmentRecalcService {
           resumo.inalteradas += 1;
           continue;
         }
-        const reconfirmar = await this.confirmar(familia, scope, input, rec, vivas.map((r) => r.id), await this.avisoDeEntrega(owner, vivas));
+        const reconfirmar = await this.confirmar(familia, scope, input, rec, vivas.map((r) => r.id), await this.entrega.deliveryNotice(owner, vivas));
         resumo.reconfirmadas += 1;
         if (!(await this.reconfirmarCascata(familia, owner, ano, reconfirmar, motivo, resumo))) return;
       } catch (error) {
@@ -209,7 +211,7 @@ export class TaxAssessmentRecalcService {
         const scope = this.escopoDaPlataforma(owner, caidas[0].unitId);
         const input = { ...(entrada as Record<string, unknown>), unitId: caidas[0].unitId, anoCalendario: ano, periodo };
         const rec = await this.recalcular(familia, scope, input);
-        await this.confirmar(familia, scope, input, rec, [], await this.avisoDeEntrega(owner, caidas));
+        await this.confirmar(familia, scope, input, rec, [], await this.entrega.deliveryNotice(owner, caidas));
         resumo.reconfirmadas += 1;
       } catch (error) {
         // Parou a cadeia: este e os seguintes ficam SUPERSEDED, com o aviso (o usuário reconfirma na ordem).
@@ -235,10 +237,6 @@ export class TaxAssessmentRecalcService {
     const pedido = { ...input, expectedAPagarCents, ...(supersedesIds.length > 0 ? { supersedesIds } : {}) };
     const r = familia === 'X7' ? await this.x7.confirmarPeloSistema(scope, pedido as never, aviso) : await this.x8.confirmarPeloSistema(scope, pedido as never, aviso);
     return r.reconfirmar;
-  }
-
-  private async avisoDeEntrega(owner: string, substituidas: TaxAssessment[]): Promise<string | null> {
-    return (await entrouNoMit(this.mitRepo, owner, substituidas)) ? AVISO_VALOR_MUDOU_APOS_ENTREGA : null;
   }
 
   /**
