@@ -23,6 +23,8 @@
 import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
+import { ProductAutoStockPlugin } from '@/features/dynamicTables/rules/plugins/ProductAutoStockPlugin';
+import { UnitAutoStockPlugin } from '@/features/dynamicTables/rules/plugins/UnitAutoStockPlugin';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
 import { Role } from '@/features/users/models/User.model';
@@ -303,6 +305,89 @@ describe('Inventory auto-provisioning (ProductAutoStock / UnitAutoStock)', () =>
     await create(units.id, { name: 'U1' });
 
     expect(await rowsOf(productUnits.id)).toHaveLength(2);
+  });
+
+  // L-20261222-123505-0ade: os plugins liam só a 1ª página (50) da outra ponta do par produto × unidade.
+  const seedStock = async () => ({
+    units: await seedTbl({ name: 'Units', internalName: 'units', category: 'operations', fields: unitFields }),
+    products: await seedTbl({ name: 'Products', internalName: 'products', category: 'products', fields: productFields }),
+    productUnits: await seedTbl({ name: 'Product Units', internalName: 'productUnits', category: 'inventory', fields: productUnitFields }),
+  });
+  /** Linhas gravadas direto no banco: não disparam plugin, então não há estoque pré-provisionado. */
+  const seedRows = async (tableId: string, n: number) => {
+    await prisma.dynamicTableData.createMany({
+      data: Array.from({ length: n }, (_, i) => ({ dynamicTableId: tableId, data: { name: `R${i}` } })),
+    });
+    return (await rowsOf(tableId)).map((r) => r.id);
+  };
+  const pairsOf = async (tableId: string) =>
+    (await rowsOf(tableId)).map((r) => r.data as { productId: string; unitId: string; stock: number });
+
+  it.each([3, 51, 250])('UnitAutoStock: with %i products, a new unit gets one zeroed row for each', async (n) => {
+    const t = await seedStock();
+    const productIds = await seedRows(t.products.id, n);
+
+    const unit = await create(t.units.id, { name: 'U1' });
+
+    const rows = await pairsOf(t.productUnits.id);
+    expect(rows.map((r) => r.productId).sort()).toEqual([...productIds].sort());
+    expect(rows.every((r) => r.unitId === unit.id && r.stock === 0)).toBe(true);
+  });
+
+  it('ProductAutoStock: with 51 units, a new product gets one row for each', async () => {
+    const t = await seedStock();
+    const unitIds = await seedRows(t.units.id, 51);
+
+    await create(t.products.id, { name: 'P1' });
+
+    expect((await pairsOf(t.productUnits.id)).map((r) => r.unitId).sort()).toEqual([...unitIds].sort());
+  });
+
+  it('running either plugin again neither duplicates a row nor resets its balance', async () => {
+    const t = await seedStock();
+    const [firstProductId] = await seedRows(t.products.id, 51);
+    const unit = await create(t.units.id, { name: 'U1' });
+    const stocked = (await rowsOf(t.productUnits.id)).find((r) => (r.data as any).productId === firstProductId)!;
+    await update(stocked.id, { stock: 7 });
+
+    const again = (table: unknown, id: string) =>
+      ({ userId: USER, table, after: { id }, before: null, repository: new DynamicTableRepository() }) as any;
+    await UnitAutoStockPlugin.afterCreate!(again(t.units, unit.id));
+    await ProductAutoStockPlugin.afterCreate!(again(t.products, firstProductId));
+
+    expect(await rowsOf(t.productUnits.id)).toHaveLength(51);
+    expect(((await rowById(stocked.id))!.data as any).stock).toBe(7);
+  });
+
+  it('soft-deleted products and units get no stock row', async () => {
+    const t = await seedStock();
+    const [goneProductId, liveProductId] = await seedRows(t.products.id, 2);
+    await prisma.dynamicTableData.update({ where: { id: goneProductId }, data: { deletedAt: new Date() } });
+
+    const unit = await create(t.units.id, { name: 'U1' });
+    expect((await pairsOf(t.productUnits.id)).map((r) => r.productId)).toEqual([liveProductId]);
+
+    const [goneUnitId] = await seedRows(t.units.id, 1).then((ids) => ids.filter((id) => id !== unit.id));
+    await prisma.dynamicTableData.update({ where: { id: goneUnitId }, data: { deletedAt: new Date() } });
+    const product = await create(t.products.id, { name: 'P-new' });
+    expect((await pairsOf(t.productUnits.id)).filter((r) => r.productId === product.id).map((r) => r.unitId)).toEqual([unit.id]);
+  });
+
+  it('a failing stock row rolls back the whole unit creation', async () => {
+    const t = await seedStock();
+    await seedRows(t.products.id, 3);
+    const original = DynamicTableRepository.prototype.createData;
+    let stockWrites = 0;
+    const spy = jest.spyOn(DynamicTableRepository.prototype, 'createData').mockImplementation(function (this: DynamicTableRepository, tableId, data) {
+      if (tableId === t.productUnits.id && ++stockWrites === 2) return Promise.reject(new Error('boom'));
+      return original.call(this, tableId, data);
+    });
+
+    await expect(create(t.units.id, { name: 'U1' })).rejects.toThrow('boom');
+    spy.mockRestore();
+
+    expect(await rowsOf(t.units.id)).toHaveLength(0);
+    expect(await rowsOf(t.productUnits.id)).toHaveLength(0);
   });
 });
 
