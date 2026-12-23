@@ -119,6 +119,60 @@ export class PasswordResetService {
     return { done };
   }
 
+  /**
+   * Troca a senha numa transação só: gasta o link, confere a marca, grava, enfileira o aviso e escreve a trilha. O que
+   * falhar desfaz tudo, inclusive o uso do link. Não abre sessão; a subida do `tokenVersion` derruba as que existem.
+   */
+  public async confirm(token: string, newPassword: string): Promise<void> {
+    const { users, tokens, mail, audit } = this.deps;
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const now = this.now();
+
+    await users.runTransaction(async (tx) => {
+      const link = await tokens.consume(token, now, tx);
+      if (!link) throw invalidLink();
+      const account = await users.findAccountSecurity(link.userId, tx);
+      if (!account || accountMark(account.password, account.email) !== link.accountMark) throw invalidLink();
+      if (!(await users.replacePasswordIfUnchanged(account.id, account, passwordHash, tx))) throw invalidLink();
+
+      const owner = ownerOf(account);
+      // Link da equipe pode ser de conta cujo e-mail não recebe: a troca vale, sem aviso.
+      if (hasValidEmail(account)) {
+        await mail.enqueue({ ownerUserId: owner, requestedBy: 'SYSTEM' }, this.changedNotice(account, link.id, now), tx);
+      }
+      await audit.append(tx, accountSecurityScope(owner, account.id), {
+        actorUserId: account.id,
+        eventType: 'password.reset_completed',
+        targetType: 'User',
+        targetId: account.id,
+        payload: { userId: account.id, origin: link.origin },
+      });
+    });
+  }
+
+  private changedNotice(account: AccountSecurity, linkId: string, changedAt: Date): AccountMail {
+    const locale = localeOf(account);
+    const when = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'America/Sao_Paulo',
+      timeZoneName: 'short',
+    });
+    return {
+      sender: 'PLATFORM',
+      purpose: 'PASSWORD_CHANGED_NOTICE',
+      idempotencyKey: `pwd-changed:${linkId}`,
+      to: [account.email],
+      templateKey: 'password-changed-notice',
+      locale,
+      vars: { changedAt: when.format(changedAt) },
+      attachmentJobIds: [],
+    };
+  }
+
   private async issueLink(loginId: string): Promise<void> {
     const { users, tokens, throttle, mail, audit, renderEmail } = this.deps;
     const found = (await users.getUserByUsername(loginId)) ?? (await users.getUserByEmail(loginId));
