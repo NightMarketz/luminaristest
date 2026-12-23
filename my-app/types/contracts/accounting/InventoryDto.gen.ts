@@ -38,4 +38,32 @@ averageCostCents: (number | null)
 total: number
 ledgerDifferenceCents: number
 openingToClassifyCents: (number | null)
+openingGuard?: {
+compensatedCents: number
+uncoveredCents: number
+entries: {
+entryId: string
+kind: ("compensation" | "uncovered")
+date: string
+cents: number
+}[]
+stopped: {
+adjustmentId: string
+reason: string
+}[]
+}
+}
+export interface OpeningGuardSummaryInput {
+compensatedCents: number
+uncoveredCents: number
+entries: {
+entryId: string
+kind: ("compensation" | "uncovered")
+date: string
+cents: number
+}[]
+stopped: {
+adjustmentId: string
+reason: string
+}[]
 }

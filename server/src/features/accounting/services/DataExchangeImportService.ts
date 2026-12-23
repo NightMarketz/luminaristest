@@ -283,8 +283,9 @@ export class DataExchangeImportService {
       });
       return j;
     });
-    if (kind === 'IMPORT_OPENING_BALANCES' && committed > 0) await this.openingOverlap.settleUnit(scope);
-    return toJobResponse(updated);
+    const openingGuard =
+      kind === 'IMPORT_OPENING_BALANCES' && committed > 0 ? (await this.openingOverlap.settleUnit(scope)).guard : undefined;
+    return { ...toJobResponse(updated), ...(openingGuard && { openingGuard }) };
   }
 
   /**
