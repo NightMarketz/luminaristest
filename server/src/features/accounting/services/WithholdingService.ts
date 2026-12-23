@@ -630,12 +630,13 @@ export class WithholdingService {
     return { competencia, feitas, sofridas: await this.sofridas(scope, competencia), avisos };
   }
 
-  /** Item 27 — o que os clientes retiveram na competência (mês do recebimento), por tributo, com cada comprovante. */
+  /** Item 27 — o que os clientes retiveram na competência (mês do recebimento), por tributo, com cada comprovante; o estorno entra negativo no mês dele. */
   private async sofridas(scope: AccountingScope, competencia: string): Promise<WithholdingSummary['sofridas']> {
     const porTributo = new Map<string, WithholdingSummary['sofridas'][number]>();
     for (const l of await this.taxRepo.findSufferedByCompetencia(scope, competencia)) {
       const s = porTributo.get(l.tributo) ?? { tributo: l.tributo, totalCents: '0', linhas: 0, documentos: [] };
-      s.totalCents = (BigInt(s.totalCents) + l.amountCents).toString();
+      const valor = l.estorno ? -l.amountCents : l.amountCents;
+      s.totalCents = (BigInt(s.totalCents) + valor).toString();
       s.linhas += 1;
       s.documentos.push({
         documento: l.documentoNumero,
@@ -643,7 +644,8 @@ export class WithholdingService {
         titulo: l.titulo,
         receivableId: l.titleId,
         recebimento: l.dataFatoGerador,
-        amountCents: l.amountCents.toString(),
+        estorno: l.estorno,
+        amountCents: valor.toString(),
       });
       porTributo.set(l.tributo, s);
     }

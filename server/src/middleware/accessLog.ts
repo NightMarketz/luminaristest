@@ -22,6 +22,7 @@ export function accessLogMiddleware(req: Request, res: Response, next: NextFunct
       method: ctx.method,
       route: ctx.route,
       requestId: ctx.requestId,
+      transport: ctx.transport,
     });
   });
 

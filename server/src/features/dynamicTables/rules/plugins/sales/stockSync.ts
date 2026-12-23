@@ -2,7 +2,7 @@ import type { RuleContext } from '../../RuleTypes';
 import type { IDynamicTableData, ISchemaField } from '../../../models/DynamicTable.model';
 import { ValidationError } from '../../../../../lib/errors';
 import { resolveTable } from '../../shared/tableFinder';
-import { findSaleById } from './shared';
+import { findSaleById, CLOSED_SALE_STATUSES } from './shared';
 
 /** Heuristic shape of a Product Units table (for custom tables without internalName). */
 const PRODUCT_UNITS_MATCH = (fields: ISchemaField[]): boolean => {
@@ -32,7 +32,7 @@ export async function adjustReservationForItemChange(ctx: RuleContext, before: R
   const sale = await findSaleById(ctx, saleId);
   const saleData = (sale?.data as Record<string, unknown>) ?? {};
   const saleStatus = String(saleData.status || 'Draft');
-  if (saleStatus === 'Finalized' || saleStatus === 'Cancelled' || saleStatus === 'Returned') return;
+  if (CLOSED_SALE_STATUSES.has(saleStatus)) return;
 
   const hasInventory = await hasInventorySystem(ctx);
   if (!hasInventory) return;
@@ -200,7 +200,8 @@ async function movementExists(ctx: RuleContext, movementsTableId: string, source
 /**
  * Apply stock/reservation deltas according to sale status transitions in an atomic manner.
  * - Finalized: stock -= qty, reserved -= qty
- * - Cancelled/Returned: reserved -= qty; if previously Finalized → stock += qty
+ * - Cancelled/Returned: from Finalized → stock += qty (finalize already released the reservation);
+ *   from Draft → reserved -= qty; from Cancelled/Returned → nothing left to undo
  */
 export async function processSaleStockUpdate(ctx: RuleContext, items: Array<{ id: string; data: Record<string, unknown> }>, saleUnitId: string | undefined, prevStatus: string, nextStatus: string) {
   const hasInventory = await hasInventorySystem(ctx);
@@ -237,9 +238,11 @@ export async function processSaleStockUpdate(ctx: RuleContext, items: Array<{ id
       stock -= qty;
       reserved = Math.max(0, reserved - qty);
     } else if (nextStatus === 'Cancelled' || nextStatus === 'Returned') {
-      reserved = Math.max(0, reserved - qty); // Sempre libera a reserva
       if (prevStatus === 'Finalized') {
-        stock += qty; // Devolve ao estoque apenas se a venda já tinha sido finalizada
+        // A finalização já tirou a reserva desta venda: soltar de novo comeria a reserva de outras.
+        stock += qty;
+      } else if (!CLOSED_SALE_STATUSES.has(prevStatus)) {
+        reserved = Math.max(0, reserved - qty);
       }
     }
 

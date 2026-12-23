@@ -1,5 +1,6 @@
 import { apiClient } from '../api/api-client';
-import { multipartAuthHeaders, multipartBaseUrl, multipartParseError } from './multipart';
+import { apiFetch } from '../api/session-fetch';
+import { multipartParseError } from './multipart';
 
 interface DocumentResponse { id?: string; name?: string; [key: string]: unknown }
 interface UploadResponse { id?: string; url?: string; [key: string]: unknown }
@@ -32,23 +33,15 @@ export const DocumentService = {
   },
 
   async uploadDocument(formData: FormData): Promise<UploadResponse> {
-    // BRD F-72.6: o mesmo caminho dos outros uploads (`multipart.ts`): URL base com default, cookie lido pelo nome
-    // exato e o erro no formato do apiClient. O browser põe o boundary — sem Content-Type aqui.
-    const response = await fetch(`${multipartBaseUrl()}/documents/upload`, {
-      method: 'POST',
-      headers: multipartAuthHeaders(),
-      body: formData,
-    });
+    // BRD F-72.6: o mesmo caminho dos outros uploads: URL base com default, sessão do cookie e o erro no formato do
+    // apiClient. O browser põe o boundary — sem Content-Type aqui.
+    const response = await apiFetch('/documents/upload', { method: 'POST', body: formData });
     if (!response.ok) throw await multipartParseError(response);
     return response.json();
   },
 
   async getTokenCost(formData: FormData): Promise<TokenCostResponse> {
-    const response = await fetch(`${multipartBaseUrl()}/documents/token-cost`, {
-      method: 'POST',
-      headers: multipartAuthHeaders(),
-      body: formData,
-    });
+    const response = await apiFetch('/documents/token-cost', { method: 'POST', body: formData });
     if (!response.ok) throw await multipartParseError(response);
     // The server answers { success, data: { tokens, charCount } }.
     const body = await response.json() as { data?: TokenCostResponse } & TokenCostResponse;
