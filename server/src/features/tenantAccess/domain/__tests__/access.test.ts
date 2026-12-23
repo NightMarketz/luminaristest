@@ -3,7 +3,8 @@
  * Critérios do BRIEF: `canGrant` recusa conceder capacidade ou tabela que o concedente não tem, e aceita quando tem;
  * `recommendGrants` dá WRITE a tabela com form/kanban e READ às que só aparecem em table/calendar/chart/kpi.
  */
-import { CAPABILITIES, isCapability } from '../capabilities';
+import { CAPABILITIES } from '../../models/TenantAccess.model';
+import { isCapability } from '../capabilities';
 import {
   can,
   canGrant,
@@ -12,8 +13,8 @@ import {
   rowVisibleForUnits,
   tableAccess,
   type RoleRow,
-  type TenantAccess,
 } from '../access';
+import type { TenantAccess } from '../../models/TenantAccess.model';
 
 const membership = { id: 'm1', unitIds: null };
 const role = (key: string, capabilities: unknown[], tableGrants: unknown[] = [], deletedAt: Date | null = null): RoleRow => ({

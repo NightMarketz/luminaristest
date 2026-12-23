@@ -1,7 +1,7 @@
 // Canonical UserContext shared across services, policies, and controllers.
 // This is the single source of truth — authUtils.ts re-exports from here.
 import { Role } from '../features/users/models/User.model';
-import type { TenantAccess } from '../features/tenantAccess/public';
+import type { TenantAccess } from '../features/tenantAccess/public/tenantAccess.types';
 
 /**
  * Authenticated user context attached to a request after auth.

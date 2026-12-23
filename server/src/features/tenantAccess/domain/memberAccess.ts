@@ -5,7 +5,8 @@
  * e o `TenantAccess`. Existe para os dois leitores terem a mesma regra: só `ACTIVE` carrega papéis, só papel vivo do
  * mesmo tenant conta, valor de status desconhecido nunca vale como ativo.
  */
-import { mergeAccess, type MergeOptions, type RoleRow, type TenantAccess } from './access';
+import type { TenantAccess } from '../models/TenantAccess.model';
+import { mergeAccess, type MergeOptions, type RoleRow } from './access';
 
 /** Membership com os papéis atribuídos, como gravada. `status` e JSON podem trazer lixo; a leitura é defensiva. */
 export interface MembershipSnapshot {
