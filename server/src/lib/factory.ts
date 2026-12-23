@@ -1616,6 +1616,7 @@ export class ApplicationFactory {
       new StockOriginReader(this.repositories.dynamicTable),
       physicalStockSync,
       postingService,
+      auditService,
       this.policies.accounting,
     );
     const depreciationRateService = new DepreciationRateService(

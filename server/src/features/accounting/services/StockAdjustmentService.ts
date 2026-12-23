@@ -5,7 +5,7 @@
  *   commit 1 — razão: postEntry(sourceType='inventory.adjustment', sourceId=<id>) of `postCents`; the period gate is inside its
  *              tx, and a closed period leaves the intent in `APPLYING` with the reason
  *              teste: StockAdjustmentService.passos.integration.test.ts › "período fecha entre a transação e o lançamento: APPLYING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, termina"
- *   commit 2 — fecho: CAS APPLYING → APPLIED + entryId, only by the lease holder
+ *   commit 2 — fecho: CAS APPLYING → APPLIED + entryId, only by the lease holder, with the audit event
  *              teste: StockAdjustmentService.passos.integration.test.ts › "queda entre o razão e o fecho: a retomada acha o lançamento que já existe e grava o entryId dele"
  *   reconcile — resume(): reruns the steps left, each idempotent by its own key; `create` with the same key goes through it
  *              teste: StockAdjustmentService.passos.integration.test.ts › "queda entre o físico e o razão: repetir o pedido com a mesma chave retoma, sem segunda linha física"
@@ -13,33 +13,48 @@
  *              physical rows, one commit per batch, read by `detailKey` before the write; the on-demand accounts are ensured
  *              before `postEntry`, create-if-missing
  *              teste: StockAdjustmentService.passos.integration.test.ts › "critério 12: queda depois da transação e antes do físico deixa a intenção; a retomada termina com uma linha e um lançamento"
+ *   estorno — reverse()/abort(): one transaction of their own takes the state to `REVERSING` with the subledger `REVERSAL` of every
+ *              line (refused = nothing changes); then the physical counter-rows, `reverseEntry` of the entry found by the source and
+ *              the close `REVERSING` → `REVERSED`. Same lease, same resume(); nothing is redone, whatever the interval it stopped in
+ *              teste: StockAdjustmentService.estorno.integration.test.ts › "queda em cada intervalo do estorno: a retomada termina sem repetir nada"
+ *              teste: StockAdjustmentService.estorno.integration.test.ts › "período fecha depois da intenção: REVERSING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, o mesmo pedido termina"
  */
 import { createHash, randomUUID } from 'crypto';
 import { Prisma } from 'generated/prisma';
-import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { AdjustmentReversalRefusedError, AppError, ConflictError, ForbiddenError, NotFoundError, StockShortageError, ValidationError, type StockShortage } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
 import { StockAdjustmentMapper } from '../domain/mappers/StockAdjustmentMapper';
 import {
+  ADJUSTMENT_INTENT_STATUSES,
   ADJUSTMENT_LEASE_MS,
   ADJUSTMENT_LEASE_SLACK_MS,
   OPENING_REFUSAL_REASONS,
+  REVERSAL_REFUSALS,
   type AdjustmentBlockedReason,
   type OpeningRefusalReason,
+  type ReversalRefusal,
   type StockAdjustmentKind,
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
 import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE } from '../models/DataExchange.model';
 import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
-import type { CreateStockAdjustmentInput, StockAdjustmentResponse, UnvaluedItem } from '../dtos/StockAdjustmentDto';
+import type {
+  AbortStockAdjustmentInput,
+  CreateStockAdjustmentInput,
+  ReverseStockAdjustmentInput,
+  StockAdjustmentResponse,
+  UnvaluedItem,
+} from '../dtos/StockAdjustmentDto';
 import type { IInventoryRepository } from '../repositories/IInventoryRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
-import type { IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
+import type { AdjustmentLease, IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
+import type { AuditService } from './AuditService';
 import type { IInventoryAdjustmentService } from './IInventoryService';
 import type { IPhysicalStockAdjustmentSync } from './PhysicalStockSync';
 import type { PostingService } from './PostingService';
@@ -51,6 +66,13 @@ interface OriginFacts {
   physical: Map<string, number>;
   /** Product lines of the finalized sales with an open `sale.cogs` pending item, costed or not. */
   pendingSaleLines: SoldProductLine[];
+}
+
+/** What `reverse` and `abort` ask for; they differ only in the state they start from. */
+interface UndoRequest {
+  from: 'APPLIED' | 'APPLYING';
+  reversalDate: string;
+  reason: string | null;
 }
 
 /** The possession was lost or never won: the steps stop here and the row is not ours to touch. */
@@ -65,7 +87,7 @@ class AdjustmentBusyError extends ConflictError {
  * `create` runs read-only pre-checks and then ONE transaction with the intent (`APPLYING`), its lines and the subledger
  * movement of every line: any refusal undoes all of it. The `(owner, unit, clientKey)` unique index is what stops two
  * simultaneous calls; the read before it only saves the work of a plain repetition. The steps that follow (physical → ledger →
- * close) run under an exclusive lease and are all resumable by `resume`.
+ * close) run under an exclusive lease and are all resumable by `resume`. `reverse` and `abort` are the same shape backwards.
  */
 export class StockAdjustmentService {
   private readonly mapper = new StockAdjustmentMapper();
@@ -79,7 +101,8 @@ export class StockAdjustmentService {
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly physicalSync: IPhysicalStockAdjustmentSync,
-    private readonly postingService: Pick<PostingService, 'assertOnDemandAccountsFree' | 'assertPeriodOpenFor' | 'ensureOnDemandAccounts' | 'postEntry'>,
+    private readonly postingService: Pick<PostingService, 'assertOnDemandAccountsFree' | 'assertPeriodOpenFor' | 'ensureOnDemandAccounts' | 'postEntry' | 'reverseEntry'>,
+    private readonly auditService: Pick<AuditService, 'append'>,
     private readonly policy: IAccountingPolicy,
   ) {}
 
@@ -110,16 +133,27 @@ export class StockAdjustmentService {
     return this.runSteps(scope, adjustment, leaseOwner);
   }
 
-  /** Runs the steps an `APPLYING` adjustment still has. Finished: returns it. Held by somebody else: 409 `ADJUSTMENT_BUSY`. */
+  /**
+   * Undoes a finished adjustment at the original value of its lines (EV-10). Refused by the stock: 409 and it stays `APPLIED`.
+   * Repeating the call resumes the reversal under way or returns the finished one.
+   */
+  async reverse(scope: AccountingScope, id: string, input: ReverseStockAdjustmentInput): Promise<StockAdjustmentResponse> {
+    return this.undo(scope, id, { from: 'APPLIED', reversalDate: input.reversalDate, reason: input.reason?.trim() || null });
+  }
+
+  /** Gives up on an adjustment that stopped halfway, undoing only what it had already done (EV-11). Refused: it stays `APPLYING`. */
+  async abort(scope: AccountingScope, id: string, input: AbortStockAdjustmentInput): Promise<StockAdjustmentResponse> {
+    return this.undo(scope, id, { from: 'APPLYING', reversalDate: input.reversalDate, reason: null });
+  }
+
+  /** Runs the steps an intent (`APPLYING` or `REVERSING`) still has. Finished: returns it. Held by somebody else: 409 `ADJUSTMENT_BUSY`. */
   async resume(scope: AccountingScope, id: string): Promise<StockAdjustmentResponse> {
     this.assertCanManage(scope);
-    const owner = randomUUID();
-    const now = new Date();
-    const won = await this.adjustmentRepo.claimLease(scope, id, { owner, now, until: new Date(now.getTime() + ADJUSTMENT_LEASE_MS) });
-    const adjustment = await this.adjustmentRepo.findById(scope, id);
-    if (!adjustment) throw new NotFoundError('Ajuste de estoque não encontrado.');
-    if (won) return this.runSteps(scope, adjustment, owner);
-    if (adjustment.status === 'APPLYING') throw new AdjustmentBusyError();
+    const lease = this.newLease();
+    const won = await this.adjustmentRepo.claimLease(scope, id, lease);
+    const adjustment = await this.get(scope, id);
+    if (won) return this.runSteps(scope, adjustment, lease.owner);
+    if ((ADJUSTMENT_INTENT_STATUSES as readonly string[]).includes(adjustment.status)) throw new AdjustmentBusyError();
     return this.toResponse(adjustment);
   }
 
@@ -128,13 +162,14 @@ export class StockAdjustmentService {
   // ---------------------------------------------------------------------------
 
   private async runSteps(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<StockAdjustmentResponse> {
+    const reversing = adjustment.status === 'REVERSING';
     // The step being run, to name the reason when a rule stops it.
     let blocked: AdjustmentBlockedReason = 'PHYSICAL_BLOCKED';
     try {
-      await this.physicalStep(scope, adjustment, owner);
+      await (reversing ? this.physicalReversalStep(scope, adjustment, owner) : this.physicalStep(scope, adjustment, owner));
       blocked = 'LEDGER_BLOCKED';
-      const entryId = await this.ledgerStep(scope, adjustment, owner);
-      if (!(await this.adjustmentRepo.markApplied(scope, adjustment.id, owner, entryId))) throw new AdjustmentBusyError();
+      const entryId = await (reversing ? this.ledgerReversalStep(scope, adjustment, owner) : this.ledgerStep(scope, adjustment, owner));
+      await this.close(scope, adjustment, owner, entryId);
     } catch (error) {
       if (error instanceof AdjustmentBusyError) throw error;
       const isRule = error instanceof AppError && error.statusCode < 500;
@@ -150,9 +185,25 @@ export class StockAdjustmentService {
         .catch((e) => logger.error('StockAdjustment: could not release the lease', { adjustmentId: adjustment.id, error: String(e) }));
       if (!isRule) throw error;
     }
-    const now = await this.adjustmentRepo.findById(scope, adjustment.id);
-    if (!now) throw new NotFoundError('Ajuste de estoque não encontrado.');
-    return this.toResponse(now);
+    return this.toResponse(await this.get(scope, adjustment.id));
+  }
+
+  /** The last commit: the final state and, for an applied adjustment, its audit event (the reversal was audited when it was asked for). */
+  private async close(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string, entryId: string | null): Promise<void> {
+    const { id } = adjustment;
+    await this.adjustmentRepo.runTransaction(async (tx) => {
+      const closed = adjustment.status === 'REVERSING'
+        ? await this.adjustmentRepo.markReversed(scope, id, owner, entryId, tx)
+        : await this.adjustmentRepo.markApplied(scope, id, owner, entryId, tx);
+      if (!closed) throw new AdjustmentBusyError();
+      if (adjustment.status === 'REVERSING') return;
+      await this.audit(scope, tx, 'inventory.adjustment_applied', adjustment, {
+        occurredOn: adjustment.occurredOn,
+        coveredCents: String(adjustment.coveredCents),
+        postCents: String(adjustment.postCents),
+        entryId,
+      });
+    });
   }
 
   /**
@@ -190,11 +241,136 @@ export class StockAdjustmentService {
     return (await this.postingService.postEntry(scope, this.mapper.map({ id, unitId, occurredOn, postCents }), { guardInTx })).id;
   }
 
+  /** Takes back only what the adjustment wrote: nothing for a `VALUATION`, and only the rows that exist for a load given up halfway. */
+  private async physicalReversalStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<void> {
+    if (adjustment.kind !== 'OPENING') return;
+    await this.physicalSync.recordAdjustmentReversals(
+      scope,
+      { adjustmentId: adjustment.id, occurredAt: this.dayStart(this.reversalDateOf(adjustment)), productRefs: adjustment.lines.map((l) => l.productRef) },
+      (tx) => this.renewLease(scope, adjustment.id, owner, tx),
+    );
+  }
+
+  /**
+   * The entry is found by its source, not by `entryId`: a load that stopped between the ledger and the close has one and does not
+   * know it. No entry (covered by the opening balance, or stopped before the ledger): nothing to reverse. `reverseEntry` is
+   * idempotent. The typed reason goes to the entry (ITG 2000, item 32) and stays out of the audit trail.
+   */
+  private async ledgerReversalStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<string | null> {
+    const { id, unitId, reversalReason } = adjustment;
+    const entry = await this.journalEntryRepo.findBySource(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id);
+    if (!entry) return null;
+    const auditReason = `Estorno do ajuste de estoque ${id}`;
+    const { reversal } = await this.postingService.reverseEntry(
+      scope,
+      {
+        automaticWriter: true,
+        unitId,
+        lancamentoId: entry.id,
+        reversalPostingDate: this.reversalDateOf(adjustment),
+        reason: reversalReason ?? auditReason,
+        auditReason,
+      },
+      { guardInTx: (tx) => this.renewLease(scope, id, owner, tx) },
+    );
+    return reversal.id;
+  }
+
+  private newLease(): AdjustmentLease {
+    const now = new Date();
+    return { owner: randomUUID(), now, until: new Date(now.getTime() + ADJUSTMENT_LEASE_MS) };
+  }
+
   private async renewLease(scope: AccountingScope, id: string, owner: string, tx?: Prisma.TransactionClient): Promise<void> {
     const now = Date.now();
     const lease = { owner, validPast: new Date(now + ADJUSTMENT_LEASE_SLACK_MS), until: new Date(now + ADJUSTMENT_LEASE_MS) };
     const renewed = await this.adjustmentRepo.renewLease(scope, id, lease, tx);
     if (!renewed) throw new AdjustmentBusyError();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reversal and withdrawal
+  // ---------------------------------------------------------------------------
+
+  /**
+   * One transaction takes the state to `REVERSING` and writes the subledger `REVERSAL` of every line. Any refusal undoes all of it,
+   * so the adjustment never enters `REVERSING` without the stock to finish.
+   */
+  private async undo(scope: AccountingScope, id: string, request: UndoRequest): Promise<StockAdjustmentResponse> {
+    this.assertCanManage(scope);
+    const adjustment = await this.get(scope, id);
+    if (adjustment.status !== request.from) return this.repeatUndo(scope, adjustment, request);
+    await this.postingService.assertPeriodOpenFor(scope, request.reversalDate);
+
+    const lease = this.newLease();
+    const reversing = await this.adjustmentRepo.runTransaction(async (tx) => {
+      const { from, reversalDate, reason } = request;
+      // First statement: it takes the write lock, so the stock read below is the one that counts.
+      if (!(await this.adjustmentRepo.startReversal(scope, id, from, { reversalDate, reversalReason: reason, lease }, tx))) return null;
+      await this.reverseLines(scope, tx, adjustment, request);
+      const reversed = from === 'APPLIED';
+      await this.audit(scope, tx, reversed ? 'inventory.adjustment_reversed' : 'inventory.adjustment_aborted', adjustment, {
+        reversalDate,
+        ...(reversed && { reasonPresent: reason !== null }),
+      });
+      return this.adjustmentRepo.findById(scope, id, tx);
+    });
+    if (reversing) return this.runSteps(scope, reversing, lease.owner);
+
+    // Somebody else holds the adjustment or moved it first.
+    const now = await this.get(scope, id);
+    if (now.status === request.from) throw new AdjustmentBusyError();
+    return this.repeatUndo(scope, now, request);
+  }
+
+  /** The adjustment is not in the state the request starts from: finished, under way with the same date, or the wrong request. */
+  private async repeatUndo(scope: AccountingScope, adjustment: StockAdjustmentWithLines, { from, reversalDate }: UndoRequest): Promise<StockAdjustmentResponse> {
+    if (adjustment.status === 'REVERSED') return this.toResponse(adjustment);
+    if (adjustment.status === 'REVERSING') {
+      if (adjustment.reversalDate === reversalDate) return this.resume(scope, adjustment.id);
+      throw new ConflictError(`O estorno deste ajuste já começou, com a data ${adjustment.reversalDate}.`, 'INVALID_STATE');
+    }
+    throw new ConflictError(
+      from === 'APPLIED'
+        ? 'Só dá para estornar um ajuste de estoque já aplicado. Este ainda não terminou: tente de novo ou desista dele.'
+        : 'Só dá para desistir de um ajuste de estoque que ainda não terminou. Este já foi aplicado: estorne-o.',
+      'INVALID_STATE',
+    );
+  }
+
+  /** Every line is tried, so the refusal lists all the products that stop the reversal, not just the first. */
+  private async reverseLines(scope: AccountingScope, tx: Prisma.TransactionClient, adjustment: StockAdjustmentWithLines, { from, reversalDate }: UndoRequest): Promise<void> {
+    const productRefs = adjustment.lines.map((l) => l.productRef);
+    const missingPhysical = adjustment.kind === 'OPENING' ? await this.origin.adjustmentShortage(scope, adjustment.id, productRefs, tx) : new Map<string, number>();
+    const refused: Array<StockShortage & { code: ReversalRefusal }> = [];
+    for (const { productRef, qtyDelta, valueCents } of adjustment.lines) {
+      const physicalQty = missingPhysical.get(productRef) ?? 0;
+      try {
+        await this.inventoryService.applyAdjustmentInTx(scope, tx, {
+          productRef,
+          qtyDelta: -qtyDelta,
+          valueCents: centsFromDb(valueCents),
+          kind: 'REVERSAL',
+          sourceId: `${adjustment.id}:reversal`,
+          occurredAt: this.dayStart(reversalDate),
+        });
+        if (physicalQty > 0) refused.push({ code: 'REVERSAL_NEEDS_STOCK', productRef, missingQty: physicalQty, missingValueCents: 0 });
+      } catch (error) {
+        if (!(error instanceof StockShortageError)) throw error;
+        const missingQty = Math.max(error.shortage.missingQty, physicalQty);
+        refused.push({ ...error.shortage, missingQty, code: missingQty > 0 ? 'REVERSAL_NEEDS_STOCK' : (error.errorCode as ReversalRefusal) });
+      }
+    }
+    if (refused.length === 0) return;
+    const code = (Object.keys(REVERSAL_REFUSALS) as ReversalRefusal[]).find((c) => refused.some((r) => r.code === c))!;
+    const names = await this.origin.findProducts(scope, refused.map((r) => r.productRef), tx);
+    const products = refused.map(({ code: reason, ...r }) => ({ ...r, reason, name: names.get(r.productRef)?.name ?? r.productRef }));
+    const stopping = products.filter((p) => p.reason === code).map((p) => (p.missingQty > 0 ? `${p.name} (faltam ${p.missingQty} un.)` : p.name));
+    throw new AdjustmentReversalRefusedError(
+      `Não dá para ${from === 'APPLIED' ? 'estornar' : 'desistir'}: ${REVERSAL_REFUSALS[code]}: ${this.shortList(stopping)}.`,
+      from === 'APPLYING' && code === 'REVERSAL_NEEDS_STOCK' ? 'ABORT_NEEDS_STOCK' : code,
+      { products },
+    );
   }
 
   /** Sale products with units the subledger does not value: `physical + sold without cost − valued`, when positive. */
@@ -302,9 +478,11 @@ export class StockAdjustmentService {
     facts: OriginFacts,
   ): ValidationError {
     const products = offenders.map((o) => ({ ...o, name: facts.products.get(o.productRef)?.name ?? o.productRef }));
-    const shown = products.slice(0, 5).map((p) => p.name).join(', ');
-    const more = products.length > 5 ? ` e mais ${products.length - 5}` : '';
-    return new ValidationError(`${message}: ${shown}${more}.`, { products }, errorCode);
+    return new ValidationError(`${message}: ${this.shortList(products.map((p) => p.name))}.`, { products }, errorCode);
+  }
+
+  private shortList(names: string[]): string {
+    return `${names.slice(0, 5).join(', ')}${names.length > 5 ? ` e mais ${names.length - 5}` : ''}`;
   }
 
   // ---------------------------------------------------------------------------
@@ -427,6 +605,34 @@ export class StockAdjustmentService {
 
   private valueOf(input: CreateStockAdjustmentInput): number {
     return input.lines.reduce((sum, l) => sum + l.qty * l.unitCostCents, 0);
+  }
+
+  private async get(scope: AccountingScope, id: string): Promise<StockAdjustmentWithLines> {
+    const adjustment = await this.adjustmentRepo.findById(scope, id);
+    if (!adjustment) throw new NotFoundError('Ajuste de estoque não encontrado.');
+    return adjustment;
+  }
+
+  /** The day the undo was asked for: written together with `REVERSING`, so an adjustment being undone always has it. */
+  private reversalDateOf({ id, reversalDate }: StockAdjustmentWithLines): string {
+    if (!reversalDate) throw new Error(`Stock adjustment ${id} is being reversed without a reversal date.`);
+    return reversalDate;
+  }
+
+  private async audit(
+    scope: AccountingScope,
+    tx: Prisma.TransactionClient,
+    eventType: 'inventory.adjustment_applied' | 'inventory.adjustment_reversed' | 'inventory.adjustment_aborted',
+    { id, kind, lines, valueCents }: StockAdjustmentWithLines,
+    extra: Record<string, string | boolean | null>,
+  ): Promise<void> {
+    await this.auditService.append(tx, scope, {
+      actorUserId: scope.actorUserId,
+      eventType,
+      targetType: 'stock_adjustment',
+      targetId: id,
+      payload: { kind, lineCount: lines.length, valueCents: String(valueCents), ...extra },
+    });
   }
 
   private assertCanManage(scope: AccountingScope): void {

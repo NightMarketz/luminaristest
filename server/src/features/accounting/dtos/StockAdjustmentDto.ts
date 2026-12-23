@@ -55,6 +55,14 @@ export const CreateStockAdjustmentSchema = z
     }
   });
 
+/** Undoes a finished adjustment (EV-10). `reason` goes to the ledger entry of the reversal. */
+export const ReverseStockAdjustmentSchema = z
+  .object({ unitId: z.string().min(1), reversalDate: dateOnly('reversalDate'), reason: z.string().trim().max(280).optional() })
+  .strict();
+
+/** Gives up on an adjustment that stopped halfway, undoing what it had already done (EV-11). */
+export const AbortStockAdjustmentSchema = z.object({ unitId: z.string().min(1), reversalDate: dateOnly('reversalDate') }).strict();
+
 export const StockAdjustmentResponseSchema = z
   .object({
     id: z.string(),
@@ -86,5 +94,7 @@ export const UnvaluedItemSchema = z
 
 export type StockAdjustmentLineInput = z.infer<typeof StockAdjustmentLineSchema>;
 export type CreateStockAdjustmentInput = z.infer<typeof CreateStockAdjustmentSchema>;
+export type ReverseStockAdjustmentInput = z.infer<typeof ReverseStockAdjustmentSchema>;
+export type AbortStockAdjustmentInput = z.infer<typeof AbortStockAdjustmentSchema>;
 export type StockAdjustmentResponse = z.infer<typeof StockAdjustmentResponseSchema>;
 export type UnvaluedItem = z.infer<typeof UnvaluedItemSchema>;

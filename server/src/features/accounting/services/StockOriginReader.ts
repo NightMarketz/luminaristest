@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { StockOriginPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../models/AccountingScope';
 import { classifySaleItem, toNum } from '../../../lib/saleLine';
+import { adjustmentInboundKey } from './PhysicalStockSync';
 
 export interface OriginProduct {
   name: string;
@@ -55,6 +56,30 @@ export class StockOriginReader {
       if (!d.productId) continue;
       const ref = String(d.productId);
       out.set(ref, (out.get(ref) ?? 0) + (Number(d.stock) || 0));
+    }
+    return out;
+  }
+
+  /**
+   * Units per product the physical stock lacks to take back what the adjustment wrote in it. Same rule as the origin's own: the
+   * balance never goes below zero nor below what open sales reserved. A product the adjustment did not write lacks nothing.
+   */
+  async adjustmentShortage(scope: AccountingScope, adjustmentId: string, productRefs: string[], tx: Prisma.TransactionClient): Promise<Map<string, number>> {
+    const origin = this.at(tx);
+    const [movements, units] = [
+      await origin.findTableByInternalName(scope.ownerUserId, 'stockMovements'),
+      await origin.findTableByInternalName(scope.ownerUserId, 'productUnits'),
+    ];
+    const out = new Map<string, number>();
+    if (!movements || !units) return out;
+    const written = (await origin.findRowsByFieldValues(movements.id, 'detailKey', productRefs.map((ref) => adjustmentInboundKey(adjustmentId, ref)))).map(dataOf);
+    const balances = new Map((await origin.findRowsByFieldValue(units.id, 'unitId', scope.unitId)).map(dataOf).map((d) => [String(d.productId), d]));
+    for (const line of written) {
+      const productRef = String(line.productId);
+      const balance = balances.get(productRef);
+      const left = (Number(balance?.stock) || 0) - (Number(line.quantity) || 0);
+      const missing = Math.max(0, Number(balance?.reserved) || 0) - left;
+      if (missing > 0) out.set(productRef, missing);
     }
     return out;
   }

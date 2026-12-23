@@ -1,5 +1,9 @@
 // GERADO por server/src/features/accounting/dtos/__tests__/dtoShapeSnapshot.test.ts — NÃO EDITE.
 // Mudou um DTO? UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot e comite o diff.
+export interface AbortStockAdjustmentInput {
+unitId: string
+reversalDate: string
+}
 export interface CreateStockAdjustmentInput {
 unitId: string
 clientKey: string
@@ -19,6 +23,11 @@ productRef: string
 qty: number
 unitCostCents: number
 })[]]
+}
+export interface ReverseStockAdjustmentInput {
+unitId: string
+reversalDate: string
+reason?: string
 }
 export interface StockAdjustmentLineInput {
 productRef: string
