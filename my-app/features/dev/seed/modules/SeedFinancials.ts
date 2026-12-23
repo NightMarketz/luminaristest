@@ -53,7 +53,7 @@ export class SeedFinancials {
                 employeeId: data.employeeId,
                 saleId: data.saleId,
                 amount: data.amount,
-                status: this.gen.randomElement(['Approved', 'Paid']),
+                status: this.gen.randomElement(['Pending', 'Paid']),
                 paidAt: new Date().toISOString(),
                 notes: 'Comissão gerada automaticamente via venda finalizada.'
             }, 'Commissions');
