@@ -52,6 +52,7 @@ async function requestAuthState(signal: AbortSignal): Promise<{ user: AuthUser |
     headers: {
       'authorization': `Bearer ${sanitizedToken}`
     },
+    credentials: 'include',
     signal,
   });
   if (!response.ok) return { user: null, expired: response.status === 401 };
@@ -168,6 +169,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
         headers: typeof token === 'string' && token ? { Authorization: `Bearer ${token}` } : undefined,
+        // Sem isto, em outra origem o navegador ignora a limpeza do cookie de sessão.
+        credentials: 'include',
       });
     } catch (error) {
       console.error('Logout API call failed:', error);
