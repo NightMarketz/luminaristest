@@ -66,7 +66,8 @@ export function ValuedStockPanel({
                 </div>
             )}
             {openingGuard && (
-                <div className={warning}>
+                // Compensado é informação e fica para sempre; alerta é só o que alguém ainda resolve.
+                <div className={openingGuard.stopped.length > 0 ? warning : neutral}>
                     <div className="min-w-0 space-y-1 break-words">
                         {openingGuard.compensatedCents > 0 && (
                             <p>{t('inventory_view:valued.compensated', { defaultValue: 'Compensado contra o balanço de abertura: {{value}}', value: formatBRL(openingGuard.compensatedCents / 100) })}</p>
