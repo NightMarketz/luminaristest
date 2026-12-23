@@ -46,6 +46,7 @@ describe('PRAZO_OBRIGACAO', () => {
       'DEFIS/SITUACAO_ESPECIAL=DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE',
       'PGDAS_D_ANUAL/SITUACAO_ESPECIAL=DIA_20_ADIA',
       'DASN_SIMEI/SITUACAO_ESPECIAL=DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE',
+      'DAS/MENSAL_MEI=DIA_20_ADIA',
     ]);
     for (const r of rows) {
       expect([r.id, r.tabela, r.status, r.fonteSha256?.length, !!r.fonteUrl]).toEqual([r.id, 'PRAZO_OBRIGACAO', 'PUBLISHED', 64, true]);

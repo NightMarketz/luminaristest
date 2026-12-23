@@ -65,10 +65,14 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
     expect(uma(os, 'DARF_IRPJ', '2026-A11')?.dueDate).toBe('2026-12-30');
   });
 
-  it('MEI 2026: DASN-SIMEI em 05/2027 e nenhum DAS (o prazo do DAS-MEI ainda não foi lido na lei)', () => {
+  it('MEI 2026: 12 DAS com a linha de prazo própria e a DASN-SIMEI em 05/2027', () => {
     const os = esperadas({ regime: 'MEI' }, 2026);
-    expect(contagem(os)).toEqual({ DCTFWEB: 13, REINF: 16, DASN_SIMEI: 1 });
+    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 13, REINF: 16, DASN_SIMEI: 1 });
     expect(uma(os, 'DASN_SIMEI', '2026')?.dueDate).toBe('2027-05-31');
+    // 20/11 é feriado e 20/12 é domingo: adia. Dezembro vence no ano seguinte.
+    expect(['2026-10', '2026-11', '2026-12'].map((p) => uma(os, 'DAS', p)?.dueDate)).toEqual(['2026-11-23', '2026-12-21', '2027-01-20']);
+    expect(uma(os, 'DAS', '2026-11')).toMatchObject({ dueRule: 'DIA_20_ADIA', dueRuleParameterId: 'prz-das-mensal-mei', dueSource: expect.stringContaining('art. 104 § 2º') });
+    expect(esperadas({ regime: 'MEI', inicioAtividadeEm: '2026-03-15', encerramentoAtividadeEm: '2026-05-02' }, 2026).filter((o) => o.obligation === 'DAS').map((o) => o.period)).toEqual(['2026-03', '2026-04', '2026-05']);
   });
 
   it('CONDICIONAL aparece com a pergunta pendente; sem resposta sobre a ECD, ela aparece e pergunta', () => {

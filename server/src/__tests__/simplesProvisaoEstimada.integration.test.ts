@@ -251,9 +251,8 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       expect(await aRecolher(pj)).toEqual({ [NOV]: 530_000 });
     }, 60_000);
 
-    it('no regime de caixa, pela receita recebida; o MEI não tem obrigação no calendário, nem estimada', async () => {
+    it('no regime de caixa, pela receita recebida', async () => {
       const caixa = await novaPj(LIGADA, { simplesRegimeApuracao: 'CAIXA', simplesCaixaPrazoCartaoDebitoDias: 1, simplesCaixaPrazoCartaoCreditoDias: 30 });
-      const mei = await novaPj(LIGADA, { regime: 'MEI' });
       const saleId = await servico(caixa);
       await prisma.receitaFiscalRecebimento.create({
         data: { userId: caixa.id, unitId: caixa.unitId, saleId, dia: '2026-11-12', competenciaCaixa: NOV, valorCents: 1_000_000n, meio: 'Pix', origem: 'SALE_SETTLED' },
@@ -262,7 +261,29 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       expect(await aRecolher(caixa)).toEqual({ [NOV]: 105_600 });
       expect(await das(caixa, 'DAS-1', 105_600)).toMatchObject({ regimeApuracao: 'CAIXA', dasOficial: { provisaoPendente: false } });
       expect([await vivos(caixa), await aRecolher(caixa)]).toEqual([['oficial 2026-11-30'], { [NOV]: 105_600 }]);
-      expect([await prisma.taxObligationOccurrence.count({ where: { userId: mei.id, obligation: 'DAS' } }), await lancamentos(mei)]).toEqual([0, []]);
+    }, 60_000);
+
+    it('MEI: a prévia é o valor fixo, sem estimada; sem o cadastro dele falta algo, e não é falha; o DAS registrado conclui e provisiona', async () => {
+      const mei = await novaPj(LIGADA, { regime: 'MEI' });
+      const perfil = (data: Prisma.CompanyFiscalProfileUpdateManyMutationInput) => prisma.companyFiscalProfile.updateMany({ where: { userId: mei.id }, data });
+      const faltando = async (detail: string) => {
+        expect(await passar(CORTE)).toMatchObject({ failures: 0 });
+        expect(await oc(mei)).toMatchObject({ state: 'AWAITING_PREREQUISITE', dueDate: '2026-12-21', prerequisites: [{ code: 'MEI_CADASTRO_INCOMPLETO', detail: expect.stringContaining(detail) }] });
+      };
+      await faltando('contribuinte de ICMS e de ISS');
+      await perfil({ meiContribuinteIcms: true, meiContribuinteIss: true });
+      await faltando('as ocupações do MEI');
+      await perfil({ meiOcupacoes: ['A-0002'] });
+      expect(await passar(CORTE)).toMatchObject({ failures: 0 });
+      expect(await oc(mei)).toMatchObject({
+        state: 'AWAITING_HUMAN', prerequisites: [], notice: 'Emita a guia do MEI no PGMEI, pague até 21/12/2026 e registre o DAS.',
+        preview: { taxes: { DAS: { baseCents: null, dueCents: '8705', payableCents: '8705' } } },
+      });
+      expect(await lancamentos(mei)).toEqual([]);
+
+      expect(await pendente(mei, 'DAS-MEI', 8_705)).toBe(false);
+      expect(await passar(CORTE)).toMatchObject({ failures: 0 });
+      expect([(await oc(mei)).state, await vivos(mei), await aRecolher(mei)]).toEqual(['COMPLETED', ['oficial 2026-11-30'], { [NOV]: 8_705 }]);
     }, 60_000);
   });
 
@@ -284,6 +305,17 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       await regime(pj, 'SIMPLES');
       await passar('2026-12-10');
       expect([await vivos(pj), await aRecolher(pj)]).toEqual([['estimada v2 2026-11-30'], { [NOV]: CALCULADO }]);
+    }, 60_000);
+
+    it('virou MEI: o DAS continua no calendário, mas o MEI não tem estimada, e a rotina estorna a do Simples uma vez só', async () => {
+      const pj = await comEstimada();
+      await prisma.companyFiscalProfile.updateMany({ where: { userId: pj.id }, data: { regime: 'MEI', meiContribuinteIcms: true, meiContribuinteIss: true, meiOcupacoes: ['A-0002'] } });
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0 });
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([[], {}]);
+      expect(await oc(pj)).toMatchObject({ state: 'AWAITING_HUMAN', dueRuleParameterId: 'prz-das-mensal-mei', preview: { taxes: { DAS: { dueCents: '8705' } } }, notice: expect.stringContaining('PGMEI') });
+      const antes = await foto(pj);
+      await passar('2026-12-09');
+      expect((await foto(pj)).lancamentos).toEqual(antes.lancamentos);
     }, 60_000);
 
     it('com a competência fechada, o estorno vai ao 1º período aberto; a queda no meio se completa na passada seguinte', async () => {

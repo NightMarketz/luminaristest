@@ -6,8 +6,8 @@ import type { ObligationHandlerPort, OccurrenceRef, OwnRecord, PreviewOutcome } 
 import { preRequisitoDoErro } from './comum';
 
 /**
- * CICLO-FISCAL PR-1 (itens 8 e 9) — o DAS do Simples. A apuração oficial é a do PGDAS-D, que só a empresa transmite: a
- * prévia serve de espelho e a ocorrência passa a esperar o passo humano. Enquanto ele não vem, a provisão é a estimada (PR-2,
+ * CICLO-FISCAL PR-1 (itens 8 e 9) — o DAS do Simples e o do MEI. A apuração oficial é a do PGDAS-D ou do PGMEI, que só a
+ * empresa transmite: a prévia serve de espelho e a ocorrência passa a esperar o passo humano. Enquanto ele não vem, a provisão é a estimada (PR-2,
  * item 17b; F-CF-5 b).
  */
 export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
@@ -46,15 +46,16 @@ export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
 
   async preview(scope: AccountingScope, { period, dueDate }: OccurrenceRef): Promise<PreviewOutcome> {
     const p = await this.service.calcularPeloSistema(scope, period);
+    const prazo = dueDate.split('-').reverse().join('/');
     return {
       preview: {
-        taxes: { DAS: { baseCents: p.receitaCents, dueCents: p.totalCents, payableCents: p.totalCents } },
+        taxes: { DAS: { baseCents: p.mei ? null : p.receitaCents, dueCents: p.totalCents, payableCents: p.totalCents } },
         parametersSha256: p.parametrosSha256,
         notices: p.alertas.map((a) => ({ code: a.codigo, detail: a.detalhe, blocking: BLOQUEANTES.includes(a.codigo) })),
         calculatedAt: new Date().toISOString(),
       },
       prerequisites: [],
-      humanStep: `Transmita o PGDAS-D até ${dueDate.split('-').reverse().join('/')} e registre o DAS.`,
+      humanStep: p.mei ? `Emita a guia do MEI no PGMEI, pague até ${prazo} e registre o DAS.` : `Transmita o PGDAS-D até ${prazo} e registre o DAS.`,
     };
   }
 }

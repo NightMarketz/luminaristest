@@ -4101,7 +4101,8 @@
       "MIT_APURACAO_PENDENTE": "Falta confirmar apuração do mês para gerar o arquivo do MIT.",
       "MIT_SEM_DEBITO": "Não há débito para o arquivo do MIT neste mês. Confira a DCTFWeb no portal.",
       "MIT_LC224_LIMINAR": "A empresa tem liminar contra a LC 224: a declaração da suspensão depende do contador.",
-      "MIT_CADASTRO_INCOMPLETO": "Complete o cadastro para gerar o arquivo do MIT."
+      "MIT_CADASTRO_INCOMPLETO": "Complete o cadastro para gerar o arquivo do MIT.",
+      "MEI_CADASTRO_INCOMPLETO": "Confira os dados do MEI no perfil fiscal: com eles como estão, o sistema não calcula o DAS."
     },
     "notice": {
       "AVISO_DA_APURACAO": "Aviso da apuração",

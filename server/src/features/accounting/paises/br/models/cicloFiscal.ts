@@ -27,14 +27,14 @@ export const REGRAS_PRAZO = [
 ] as const;
 export type RegraPrazo = (typeof REGRAS_PRAZO)[number];
 
-export type ModalidadePrazo = 'MENSAL' | 'TRIMESTRAL' | 'ESTIMATIVA' | 'AJUSTE_ANUAL' | 'ISENTOS_TRIMESTRAL' | 'ANUAL' | 'SITUACAO_ESPECIAL';
+export type ModalidadePrazo = 'MENSAL' | 'MENSAL_MEI' | 'TRIMESTRAL' | 'ESTIMATIVA' | 'AJUSTE_ANUAL' | 'ISENTOS_TRIMESTRAL' | 'ANUAL' | 'SITUACAO_ESPECIAL';
 
 /**
  * Os pares obrigação × modalidade que têm linha em `PRAZO_OBRIGACAO` (chave × discriminador). CBS e IBS ficam fora: o
  * prazo deles já é a linha `IBS_CBS/<tributo>/VENCIMENTO`, e um prazo não pode ter duas fontes.
  */
 export const MODALIDADES_DA_OBRIGACAO: Readonly<Record<Exclude<ObrigacaoCiclo, 'CBS' | 'IBS'>, readonly ModalidadePrazo[]>> = {
-  DAS: ['MENSAL'],
+  DAS: ['MENSAL', 'MENSAL_MEI'],
   DARF_IRPJ: ['TRIMESTRAL', 'ESTIMATIVA', 'AJUSTE_ANUAL'],
   DARF_CSLL: ['TRIMESTRAL', 'ESTIMATIVA', 'AJUSTE_ANUAL'],
   PIS: ['MENSAL'],
@@ -55,6 +55,7 @@ export const PRE_REQUISITOS_BR = [
   'REINF_SEM_CNPJ_DECLARANTE', 'REINF_SEM_CONTATO', 'SPED_SEM_GERACAO_ANTERIOR', 'SPED_ENTRADA_INVALIDA', 'SPED_MAIS_DE_UMA_UNIDADE',
   'REINF_CLASSTRIB_PENDENTE', 'REINF_ECD_INDEFINIDA', 'REINF_SEM_EVENTO_GERAVEL', 'REINF_ENTRADA_INVALIDA', 'REINF_FATOS_ESTORNADOS',
   'MIT_APURACAO_PENDENTE', 'MIT_SEM_DEBITO', 'MIT_LC224_LIMINAR', 'MIT_CADASTRO_INCOMPLETO',
+  'MEI_CADASTRO_INCOMPLETO',
 ] as const;
 
 /** Avisos que os adaptadores do ciclo acrescentam aos dos serviços donos. */

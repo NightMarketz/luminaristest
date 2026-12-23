@@ -12,8 +12,7 @@ import { dataDaLinha, ultimoDiaDoPeriodo, vencimentoDe } from '../models/prazoOb
 /**
  * BRIEF item 4 — o que a lei espera da PJ no `ano`, por vencimento. As guias vêm do regime; as declarações, da matriz
  * `OBRIGACAO_REGIME` vigente em 31/12 do ano (`matriz`): `OBRIGATORIA` entra, `CONDICIONAL` entra com a pergunta pendente,
- * `FACULTATIVA` e `NAO_SE_APLICA` ficam fora. `prazos` = fotografia de `PRAZO_OBRIGACAO` + `IBS_CBS`. O DAS do MEI não
- * entra: o prazo dele ainda não foi lido na lei (BRIEF §9 item 2).
+ * `FACULTATIVA` e `NAO_SE_APLICA` ficam fora. `prazos` = fotografia de `PRAZO_OBRIGACAO` + `IBS_CBS`.
  */
 export function ocorrenciasEsperadas(
   perfil: PerfilDoAno,
@@ -61,6 +60,7 @@ export function ocorrenciasEsperadas(
     incluir('COFINS', 'MENSAL', competencias);
   }
   if (perfil.regime === 'SIMPLES') incluir('DAS', 'MENSAL', competencias);
+  if (perfil.regime === 'MEI') incluir('DAS', 'MENSAL_MEI', competencias);
 
   for (const o of resolverObrigacoes(perfil, matriz)) {
     if (o.status !== 'OBRIGATORIA' && o.status !== 'CONDICIONAL') continue;

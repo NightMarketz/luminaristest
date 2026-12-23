@@ -112,6 +112,8 @@ export interface ApuracaoSimples extends Omit<ApuracaoCalculada, 'mesesFaltantes
 
 /** CICLO-FISCAL PR-1 — o DAS calculado que a rotina do calendário guarda na ocorrência. */
 export interface DasDoSistema {
+  /** O DAS do MEI é valor fixo: a receita não é a base dele. */
+  mei: boolean;
   receitaCents: string;
   totalCents: string;
   alertas: AlertaSimples[];
@@ -276,6 +278,7 @@ interface MontagemCaixa {
 /** X14 PR-4 — o que a montagem do SIMEI devolve (a `impressao` é o gate do item 20, como na do ME/EPP). */
 interface MontagemMei {
   calculada: ApuracaoSimei;
+  linhasLegais: LinhaLegal[];
   impressao: string;
   alertas: AlertaSimples[];
   enquadramento: { contribuinteIcms: boolean; contribuinteIss: boolean };
@@ -408,12 +411,13 @@ export class SimplesApuracaoService {
   }
 
   /**
-   * CICLO-FISCAL PR-1 (item 8) — o DAS do PA, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. O MEI
-   * é recusado pela montagem: o calendário não espera o DAS dele (L-20261223-124526-7a1b).
+   * CICLO-FISCAL PR-1 (item 8) — o DAS do PA, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama.
    */
   async calcularPeloSistema(scope: AccountingScope, competencia: string): Promise<DasDoSistema> {
-    const m = await this.montar(scope, competencia);
+    const mei = await this.ehMei(scope, competencia);
+    const m = mei ? await this.montarMei(scope, competencia) : await this.montar(scope, competencia);
     return {
+      mei,
       receitaCents: m.receitaPaCents.toString(),
       totalCents: m.calculada.totalCalculadoCents.toString(),
       alertas: m.alertas,
@@ -1026,6 +1030,8 @@ export class SimplesApuracaoService {
     if (perfil.meiContribuinteIcms === null || perfil.meiContribuinteIss === null) {
       throw new ValidationError(
         `Declare no perfil fiscal de ${ano} se o MEI é contribuinte de ICMS e de ISS (enquadramento do Anexo XI, Res. CGSN 140 art. 101 § 1º) antes de apurar o SIMEI.`,
+        null,
+        'MEI_ENQUADRAMENTO_NAO_DECLARADO',
       );
     }
     const enquadramento = { contribuinteIcms: perfil.meiContribuinteIcms, contribuinteIss: perfil.meiContribuinteIss };
@@ -1069,7 +1075,7 @@ export class SimplesApuracaoService {
     try {
       calculada = apurarSimei(competencia, enquadramento, linhas, { transportadorCargas: transportador });
     } catch (e) {
-      throw new ValidationError(`Não há parâmetro legal publicado para o SIMEI de ${competencia}: ${(e as Error).message}.`);
+      throw new ValidationError(`Não há parâmetro legal publicado para o SIMEI de ${competencia}: ${(e as Error).message}.`, null, 'PARAMETRO_LEGAL_AUSENTE');
     }
 
     // Item 26 — receita do ano até o PA: o subrazão (receita − cota) prevalece; o histórico cobre os meses sem subrazão.
@@ -1100,7 +1106,7 @@ export class SimplesApuracaoService {
       historico: historico.map((h) => [h.competencia, String(h.receitaBrutaCents)]),
       subrazao: [...subrazao.entries()].map(([k, v]) => [k, String(v.receitaCents), String(v.cotaCents)]).sort(),
     });
-    return { calculada, impressao, alertas, enquadramento, receitaPaCents: receita(competencia), acumulado, limite };
+    return { calculada, linhasLegais: linhas, impressao, alertas, enquadramento, receitaPaCents: receita(competencia), acumulado, limite };
   }
 
   /**
@@ -1335,10 +1341,12 @@ export class SimplesApuracaoService {
 
   /**
    * CICLO-FISCAL item 17b (F-CF-5 b, F-CF-5a a) — a provisão estimada da competência, pelo valor calculado da prévia, uma viva por
-   * vez. Só a rotina chama. Estornada à mão, não volta: quem decide aí é a pessoa.
+   * vez. Só a rotina chama. Estornada à mão, não volta: quem decide aí é a pessoa. O MEI não tem estimada: a provisão dele é a
+   * do DAS registrado.
    */
   async provisionarEstimativaPeloSistema(scope: AccountingScope, ocorrenciaId: string, competencia: string, valorCents: bigint): Promise<void> {
     if (await this.repo.findConfirmada(scope, competencia)) return this.acertarProvisao(scope, competencia);
+    if (await this.ehMei(scope, competencia)) return;
     const fim = fimDoMes(competencia);
     const estimadas = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, { date: new Date(fim) });
     const atual = estimadas.find(viva);
@@ -1365,15 +1373,16 @@ export class SimplesApuracaoService {
   }
 
   /**
-   * CICLO-FISCAL item 17b (dono, 23/12/2026) — o DAS que a estimada esperava não vem mais, porque a empresa saiu do Simples: a
-   * rotina estorna o que ela lançou. `esperadas` = as competências que ainda têm DAS a registrar. Com DAS registrado, a estimada
+   * CICLO-FISCAL item 17b (dono, 23/12/2026) — o DAS que a estimada esperava não vem mais, porque a empresa saiu do Simples ou
+   * virou MEI, que não tem estimada: a rotina estorna o que ela lançou. `esperadas` = as competências que ainda têm DAS a registrar. Com DAS registrado, a estimada
    * é da provisão dele e fica. Acha pelo razão: a obrigação, a troca de regime já apagou.
    */
   async estornarEstimadasPeloSistema(ownerUserId: string, ano: number, esperadas: readonly string[], scopeOf: (unitId: string) => AccountingScope): Promise<void> {
+    const mei = (await this.companyProfileRepo.findByYear({ ownerUserId }, ano))?.regime === 'MEI';
     for (const estimada of await this.journalRepo.findLiveBySourceOfYear(ownerUserId, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, ano)) {
       const competencia = estimada.date.toISOString().slice(0, 7);
-      if (esperadas.includes(competencia) || (await this.repo.findUltimaConfirmadaDaPj(ownerUserId, competencia))) continue;
-      await this.estornar(scopeOf(estimada.unitId), [estimada], `${mesAno(competencia)} não tem mais DAS a registrar`);
+      if ((!mei && esperadas.includes(competencia)) || (await this.repo.findUltimaConfirmadaDaPj(ownerUserId, competencia))) continue;
+      await this.estornar(scopeOf(estimada.unitId), [estimada], `${mesAno(competencia)} não tem mais DAS do Simples a registrar`);
     }
   }
 

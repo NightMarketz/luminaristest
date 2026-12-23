@@ -125,7 +125,7 @@ describe('IBS e CBS', () => {
 
 it('Simples: a prévia é o espelho do DAS e o passo que falta é da pessoa; só o alerta que impede o registro bloqueia', async () => {
   const calcularPeloSistema = jest.fn().mockResolvedValue({
-    receitaCents: '1000000', totalCents: '60000', parametrosSha256: SHA,
+    mei: false, receitaCents: '1000000', totalCents: '60000', parametrosSha256: SHA,
     alertas: [{ codigo: 'RBT12_INCOMPLETO', detalhe: 'faltam meses', severity: 'error' }, { codigo: 'SEM_NCM', detalhe: 'produto sem NCM', severity: 'warning' }],
   });
   const r = await new SimplesObrigacaoAdapter({ calcularPeloSistema, provisionarEstimativaPeloSistema: jest.fn(), reconcileProvisaoPeloSistema: jest.fn(), estornarEstimadasPeloSistema: jest.fn() }, { findUltimaConfirmadaDaPj: jest.fn() }).preview(scope, ocorrencia('DAS', '2026-11'));
@@ -133,6 +133,13 @@ it('Simples: a prévia é o espelho do DAS e o passo que falta é da pessoa; só
   expect(r.humanStep).toBe('Transmita o PGDAS-D até 21/12/2026 e registre o DAS.');
   expect(r.preview.taxes).toEqual({ DAS: { baseCents: '1000000', dueCents: '60000', payableCents: '60000' } });
   expect(r.preview.notices.map((n) => [n.code, n.blocking])).toEqual([['RBT12_INCOMPLETO', true], ['SEM_NCM', false]]);
+});
+
+it('MEI: valor fixo, sem base, e o passo é a guia do PGMEI', async () => {
+  const calcularPeloSistema = jest.fn().mockResolvedValue({ mei: true, receitaCents: '1000000', totalCents: '8705', parametrosSha256: SHA, alertas: [] });
+  const r = await new SimplesObrigacaoAdapter({ calcularPeloSistema, provisionarEstimativaPeloSistema: jest.fn(), reconcileProvisaoPeloSistema: jest.fn(), estornarEstimadasPeloSistema: jest.fn() }, { findUltimaConfirmadaDaPj: jest.fn() }).preview(scope, ocorrencia('DAS', '2026-11'));
+  expect(r.preview.taxes).toEqual({ DAS: { baseCents: null, dueCents: '8705', payableCents: '8705' } });
+  expect(r.humanStep).toBe('Emita a guia do MEI no PGMEI, pague até 21/12/2026 e registre o DAS.');
 });
 
 it('Simples, item 17b: a estimada vai pelo valor da prévia, na ocorrência dela; o acerto é na unidade do DAS registrado', async () => {

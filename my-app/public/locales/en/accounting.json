@@ -4101,7 +4101,8 @@
       "MIT_APURACAO_PENDENTE": "A tax assessment for the month still needs confirmation before the MIT file can be generated.",
       "MIT_SEM_DEBITO": "There is no debt for the MIT file this month. Check DCTFWeb on the portal.",
       "MIT_LC224_LIMINAR": "The company has an injunction against LC 224: declaring the suspension depends on the accountant.",
-      "MIT_CADASTRO_INCOMPLETO": "Complete the registration data to generate the MIT file."
+      "MIT_CADASTRO_INCOMPLETO": "Complete the registration data to generate the MIT file.",
+      "MEI_CADASTRO_INCOMPLETO": "Check the MEI data in the tax profile: as it stands, the system cannot calculate the DAS."
     },
     "notice": {
       "AVISO_DA_APURACAO": "Assessment notice",
