@@ -68,11 +68,14 @@ export class SalesCancellationService {
     const data = saleRow.data as Record<string, unknown>;
 
     // Only a Finalized sale can be cancelled or returned (D0: source state = Finalized).
-    if (data.status !== 'Finalized') {
-      throw new ValidationError(
-        `Apenas uma venda Finalizada pode ser ${target === 'Cancelled' ? 'cancelada' : 'devolvida'} (estado atual: ${String(data.status)}).`,
-      );
-    }
+    const assertFinalized = (current: Record<string, unknown>) => {
+      if (current.status !== 'Finalized') {
+        throw new ValidationError(
+          `Apenas uma venda Finalizada pode ser ${target === 'Cancelled' ? 'cancelada' : 'devolvida'} (estado atual: ${String(current.status)}).`,
+        );
+      }
+    };
+    assertFinalized(data);
 
     // #1680: a paid sale can be returned, except with a package, with package balance, or before the money arrives.
     // Cancel of a paid sale stays blocked by SalesPlugin.
@@ -91,7 +94,7 @@ export class SalesCancellationService {
       user,
       input.saleId,
       { data: patch },
-      { isSystem: true },
+      { isSystem: true, assertCurrent: assertFinalized },
     );
 
     this.writeEffects.afterDataWrite(user.userId);

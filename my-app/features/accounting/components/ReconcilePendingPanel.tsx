@@ -58,6 +58,7 @@ export const REASON_LABELS: Record<ReconcilePendingReasonCode, { key: string; fa
   IMPOSTO_JA_RECOLHIDO: { key: 'pendencias.reason.IMPOSTO_JA_RECOLHIDO', fallback: 'Imposto retido já recolhido — estorne o DARF antes de cancelar' },
   JCP_JA_PAGO: { key: 'pendencias.reason.JCP_JA_PAGO', fallback: 'JCP com pagamento lançado — estorne a baixa e repita o cancelamento' },
   CANCEL_REDRIVE_FAILED: { key: 'pendencias.reason.CANCEL_REDRIVE_FAILED', fallback: 'Cancelamento em andamento que ainda não concluiu — será repetido; confira o período e o estoque' },
+  STOCK_NOT_VALUED: { key: 'pendencias.reason.STOCK_NOT_VALUED', fallback: 'Venda com produto sem valor no estoque contábil — o custo espera o produto ter valor; depois, Re-varrer' },
 };
 
 export interface ReconcilePendingPanelProps {

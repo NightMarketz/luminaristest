@@ -21,7 +21,7 @@ export interface IAgentTurn {
   attempts: number;
 }
 
-/** O que o fim do turno grava (item 18). Duração: lacuna L-PR3-3 do retorno (sem coluna no §2.1). */
+/** O que o fim do turno grava (item 18). Duração: `finishedAt - startedAt` (D-2026-11-07-TM-PR3-LACUNAS). */
 export type AgentTurnFinish = {
   status: Extract<AgentTurnStatus, 'DONE' | 'FAILED'>;
   provider: LlmProviderId | null;
@@ -29,6 +29,8 @@ export type AgentTurnFinish = {
   promptTokens: number | null;
   completionTokens: number | null;
   error: string | null;
+  output: string | null;
+  warning: string | null;
   finishedAt: Date;
 };
 

@@ -1198,11 +1198,26 @@ export async function reconcileSaleCogs(deps: SaleCogsReconcileDeps): Promise<Re
       logger.info('Reconcile booked sale CMV', { saleId: sale.saleId, entryId: result.entryId });
       await reportResolvedSafely(deps.reportResolved, { ownerUserId: sale.ownerUserId, unitId: sale.unitId, sourceType: 'sale.cogs', sourceId: sale.saleId });
     } catch (error) {
-      // Achados fora de escopo item 1 (BRIEF): reconcileSaleCogs é a ÚNICA das 8 passadas sem
-      // classifyBlockedSyncError — todo erro cai aqui como FAILED, mesmo um período fechado.
-      // Não corrigido nesta fatia (fora do item autorizado); a captura abaixo é honesta sobre
-      // isso — reasonCode sempre 'FAILED' para esta passada especificamente.
       const reason = error instanceof Error ? error.message : String(error);
+      // Period closed, or a product with no value in the subledger (EV-3) → BLOCKED with its own code.
+      const skipCode = classifyBlockedSyncError(error);
+      if (skipCode) {
+        summary.blocked = (summary.blocked ?? 0) + 1;
+        logger.warn('Reconcile blocked for sale CMV — deterministic non-retriable code, skipping', {
+          saleId: sale.saleId,
+          code: skipCode,
+          error: reason,
+        });
+        await reportPendingSafely(deps.reportPending, summary, {
+          ownerUserId: sale.ownerUserId,
+          unitId: sale.unitId,
+          sourceType: 'sale.cogs',
+          sourceId: sale.saleId,
+          reasonCode: skipCode as ReconcilePendingReasonCodeValue,
+          reasonDetail: reason,
+        });
+        continue;
+      }
       summary.failed++;
       logger.error('Reconcile failed for sale CMV — continuing', {
         saleId: sale.saleId,

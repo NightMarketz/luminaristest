@@ -2443,6 +2443,7 @@
       }
     },
     "withheldHint": "Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.",
+    "withheldOffsetHint": "Onde fica o imposto retido que abate o imposto apurado. Sem estas contas, a provisão da apuração com retenção fica pendente e o ano não encerra.",
     "product": {
       "title": "Perfis fiscais dos produtos",
       "subtitle": "NCM, CFOP, tributação e código de atividade do Simples de cada produto. Vale para todas as unidades.",
@@ -2565,6 +2566,9 @@
       "icmsRecuperavelAccountId": "Conta de ICMS a recuperar",
       "pisCofinsRecuperavelAccountId": "Conta de PIS/COFINS a recuperar",
       "pisCofinsRetencaoConciliarAccountId": "Retenções de PIS/COFINS a conciliar",
+      "pisCofinsRetidoCompensarAccountId": "PIS/COFINS retido a compensar",
+      "retencaoIrrfCompensarAccountId": "IRRF retido a compensar",
+      "retencaoCsllCompensarAccountId": "CSLL retida a compensar",
       "retencaoConciliarAccountId": "Retenções de IRRF, CSLL e INSS a conciliar"
     },
     "select": "— selecione —",
@@ -3296,7 +3300,8 @@
       "RECEIPT_REVERSAL_INVARIANT_VIOLATED": "Estorno do recebimento já está no razão, mas o saldo do título não o comporta — exige conferência do operador",
       "IMPOSTO_JA_RECOLHIDO": "Imposto retido já recolhido — estorne o DARF antes de cancelar",
       "JCP_JA_PAGO": "JCP com pagamento lançado — estorne a baixa e repita o cancelamento",
-      "CANCEL_REDRIVE_FAILED": "Cancelamento em andamento que ainda não concluiu — será repetido; confira o período e o estoque"
+      "CANCEL_REDRIVE_FAILED": "Cancelamento em andamento que ainda não concluiu — será repetido; confira o período e o estoque",
+      "STOCK_NOT_VALUED": "Venda com produto sem valor no estoque contábil — o custo espera o produto ter valor; depois, Re-varrer"
     }
   },
   "simples": {

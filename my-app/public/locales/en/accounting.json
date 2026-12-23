@@ -2443,6 +2443,7 @@
       }
     },
     "withheldHint": "Holds the tax the customer deducted when paying until you check the certificate. Without these accounts, a receipt with withholding is refused.",
+    "withheldOffsetHint": "Holds the withheld tax that offsets the assessed tax. Without these accounts, the provision of an assessment with withholding stays pending and the year cannot be closed.",
     "product": {
       "title": "Product tax profiles",
       "subtitle": "NCM, CFOP, taxation and Simples activity code for each product. Applies to all units.",
@@ -2559,6 +2560,9 @@
       "partnerAccountRef": "Account at the issuing partner",
       "pisCofinsRecuperavelAccountId": "Recoverable PIS/COFINS account",
       "pisCofinsRetencaoConciliarAccountId": "PIS/COFINS withholdings to reconcile",
+      "pisCofinsRetidoCompensarAccountId": "PIS/COFINS withheld to offset",
+      "retencaoIrrfCompensarAccountId": "IRRF withheld to offset",
+      "retencaoCsllCompensarAccountId": "CSLL withheld to offset",
       "retencaoConciliarAccountId": "IRRF, CSLL and INSS withholdings to reconcile",
       "pisCofinsRegime": "PIS/COFINS regime",
       "regApTribSN": "Simples tax-assessment regime",
@@ -3296,7 +3300,8 @@
       "RECEIPT_REVERSAL_INVARIANT_VIOLATED": "Receipt reversal is already in the ledger, but the title balance cannot carry it — operator review needed",
       "IMPOSTO_JA_RECOLHIDO": "Withheld tax already paid — reverse the tax payment before cancelling",
       "JCP_JA_PAGO": "JCP has a payment booked — reverse the payment and repeat the cancellation",
-      "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock"
+      "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock",
+      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan"
     }
   },
   "simples": {

@@ -100,6 +100,8 @@ export const productCostKpiProcessor: AnalyticsProcessor = async (context): Prom
   const saleTableKey = (params.saleTableKey as string | undefined) ?? (params.headerTableKey as string | undefined) ?? 'sales';
   const saleIdField = (params.saleIdField as string | undefined) ?? 'saleId';
   let headerById: Map<string, Record<string, unknown>> | null = null;
+  // L-20261223-043139-2669: venda nestas situações não saiu do estoque de fato. A lista vem do preset.
+  const excludeStatuses: string[] = Array.isArray(params.excludeStatuses) ? (params.excludeStatuses as string[]) : [];
 
   if (saleTableKey && fetchByPresetTableKey) {
     try {
@@ -127,6 +129,9 @@ export const productCostKpiProcessor: AnalyticsProcessor = async (context): Prom
 
       const saleId = String(data[saleIdField] ?? '').trim();
       const header = headerById && saleId ? headerById.get(saleId) : null;
+      // Item sem venda encontrada continua contando, como antes.
+      const saleStatus = String(header?.status ?? '').toLowerCase();
+      if (excludeStatuses.some((x) => saleStatus === x.toLowerCase())) continue;
 
       // Ensure saleItems date filtering uses header date first
       const saleDateRaw = header?.date ?? header?.createdAt ?? data.date ?? data.createdAt;

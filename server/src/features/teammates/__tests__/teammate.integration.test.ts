@@ -6,8 +6,12 @@ import request from 'supertest';
 import { randomBytes } from 'node:crypto';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, resetDb } from '@test/helpers';
+import { InMemoryTurnQueue } from '../adapters/InMemoryTurnQueue';
+import { setTurnQueue } from '../adapters/turnQueueRegistry';
 
 const app = makeApp();
+// PR-4 item 22: sem fila as rotas respondem 503; aqui a fila em memória.
+setTurnQueue(new InMemoryTurnQueue());
 
 const criarUsuario = (username: string) =>
   prisma.user.create({ data: { name: username, username, email: `${username}@test.local`, password: 'x', role: 'USER' } });

@@ -51,6 +51,10 @@ export const cashflowKpiProcessor: AnalyticsProcessor = async (context): Promise
   const excludeStatuses: string[] = Array.isArray(params.excludeStatuses)
     ? params.excludeStatuses as string[]
     : ['Cancelled'];
+  // Situations whose sale counts only for the money already received, never as a receivable (e.g. a returned sale)
+  const receivedOnlyStatuses: string[] = Array.isArray(params.receivedOnlyStatuses)
+    ? params.receivedOnlyStatuses as string[]
+    : [];
 
   // Field mappings for Expenses (payables)
   const expenseAmountField        = (params.expenseAmountField        as string | undefined) ?? 'amount';
@@ -116,10 +120,9 @@ export const cashflowKpiProcessor: AnalyticsProcessor = async (context): Promise
     const data = row.data || {};
 
     // Skip excluded statuses
-    if (salesStatusField) {
-      const st = String(data[salesStatusField] || '').toLowerCase();
-      if (excludeStatuses.some((s) => st === String(s).toLowerCase())) continue;
-    }
+    const saleStatus = salesStatusField ? String(data[salesStatusField] || '').toLowerCase() : '';
+    const hasStatusIn = (list: string[]) => !!salesStatusField && list.some((s) => saleStatus === String(s).toLowerCase());
+    if (hasStatusIn(excludeStatuses)) continue;
 
     const amount = DataSanitizer.extractCurrency(data[salesAmountField]);
     if (!Number.isFinite(amount) || amount <= 0) continue;
@@ -169,9 +172,11 @@ export const cashflowKpiProcessor: AnalyticsProcessor = async (context): Promise
         }
       }
     } else if (
-      paymentStatus === 'pending'  ||
-      paymentStatus === 'pendente' ||
-      paymentStatus === 'partial'
+      !hasStatusIn(receivedOnlyStatuses) && (
+        paymentStatus === 'pending'  ||
+        paymentStatus === 'pendente' ||
+        paymentStatus === 'partial'
+      )
     ) {
       if (isValidStock) {
         stockReceivables = addMoney(stockReceivables, amount);

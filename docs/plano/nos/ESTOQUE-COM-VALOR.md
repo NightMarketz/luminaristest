@@ -13,14 +13,14 @@ write_set: ["server/src/features/accounting/services/InventoryService.ts", "serv
 registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/accounting.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/features/dynamicTables/rules/RuleRegistry.ts"]
 ancora_sdd: "—"
 atualizado: "2026-12-23"
-prs: []
+prs: ["#1815"]
 ---
 # ESTOQUE-COM-VALOR — dar valor ao estoque que não veio pela compra
 
-**Estado:** `inflight` — 23/12: ADR ratificado e `executa` do dono para PR-1 a PR-6 (com o PR-3b). PR-7 e PR-8 esperam o contador  
+**Estado:** `inflight` — 23/12: ADR ratificado e executa do dono para PR-1 a PR-6 (com o PR-3b). PR-7 e PR-8 (contagem, perda e uso interno) esperam o contador e pedem executa próprio  
 **Autorização:** dono, chat, 23/12/2026: "Aprovo os dois", em resposta a "Aprova a decisão do ajuste de estoque e o código dela, sem merge?". Sem merge.  
 **Depende de:** —  
-**PRs:** —  
+**PRs:** #1815  
 **Desbloqueia:** estoque por planilha ([[BE-INCR-IMPORTACAO-PLANILHA]], §13) e o tie-out de quem não compra pelo Contas a Pagar  
 **Origem:** [[D-2026-12-22-LIDER-DE-MERCADO]] · lacunas `L-20261222-123505-404d`, `L-20261222-123506-31a3` e `L-20261222-133815-eeeb`
 

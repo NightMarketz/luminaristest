@@ -20,6 +20,7 @@
  */
 import { ReconcilePendingReasonCode } from '../../features/accounting/dtos/ReconcilePendingDto';
 import { SYNC_SKIP_ERROR_CODES } from '../../features/accounting/ports/AccountingSyncPort';
+import { StockNotValuedError } from '../../lib/errors';
 import {
   reconcileSaleSettlements,
   reconcileSalePackageConsumption,
@@ -99,7 +100,8 @@ describe('C7r — os 2 "blocked" sem reasonCode passam a ser capturados na tabel
     // + §5.2 item 9.5, mais 4; D-2026-10-14-I4-I5-LACUNAS-EXECUCAO L-2, mais 1 — os 2 desta guarda continuam lá).
     expect(ReconcilePendingReasonCode.options).toEqual(expect.arrayContaining(['OPENING_ENTRY_MISSING', 'MISSING_PAID_WITH_PACKAGE_ID']));
     // CANCELLING PR-0 (0.10): +5 do BLOCKED persistido do cancelamento (4 poison + CANCEL_REDRIVE_FAILED transitório).
-    expect(ReconcilePendingReasonCode.options).toHaveLength(15);
+    // BE-INCR-ESTOQUE-COM-VALOR EV-3: +1 (STOCK_NOT_VALUED).
+    expect(ReconcilePendingReasonCode.options).toHaveLength(16);
     expect(ReconcilePendingReasonCode.options).toEqual(
       expect.arrayContaining(['PAYMENT_REVERSAL_INVARIANT_VIOLATED', 'RECEIPT_REVERSAL_INVARIANT_VIOLATED', 'IMPOSTO_JA_RECOLHIDO', 'JCP_JA_PAGO', 'CANCEL_REDRIVE_FAILED']),
     );
@@ -122,5 +124,9 @@ describe('skip-list ⊆ enum de pendências', () => {
 
   it('UNKNOWN_EVENT_KEY está na skip-list (D-2026-10-14-I4-I5-LACUNAS-EXECUCAO L-2)', () => {
     expect(SYNC_SKIP_ERROR_CODES).toContain('UNKNOWN_EVENT_KEY');
+  });
+
+  it('o código do erro real do estoque está na skip-list (BE-INCR-ESTOQUE-COM-VALOR EV-3)', () => {
+    expect(SYNC_SKIP_ERROR_CODES).toContain(new StockNotValuedError([{ productRef: 'p', missingQty: 1 }]).errorCode);
   });
 });
