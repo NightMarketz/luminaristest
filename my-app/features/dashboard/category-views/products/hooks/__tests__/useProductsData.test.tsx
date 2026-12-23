@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   records: {} as Record<string, unknown[]>,
   schemas: {} as Record<string, unknown>,
   refetch: vi.fn(),
-  deleteRecord: vi.fn(),
-  updateRecord: vi.fn(),
+  remove: vi.fn(),
+  put: vi.fn(),
 }));
 
 vi.mock('@/features/dashboard/components/shared/dynamic-tables.client', () => ({
@@ -20,9 +20,9 @@ vi.mock('@/features/dashboard/components/shared/dynamic-tables.client', () => ({
 vi.mock('@/features/dashboard/shared/hooks/useTableRelationLookups', () => ({
   useTableRelationLookups: () => ({ relationLookups: {}, isLoadingRelations: false }),
 }));
-vi.mock('@/lib/services/dynamic-table.service', () => ({
-  DynamicTableService: { deleteRecord: mocks.deleteRecord, updateRecord: mocks.updateRecord },
-}));
+// O serviço é o real e só a rede é falsa: o corpo que o servidor recebe faz parte do contrato.
+vi.mock('@/lib/api/api-client', () => ({ apiClient: { delete: mocks.remove, put: mocks.put } }));
+vi.mock('@/lib/notifications/notify', () => ({ notify: vi.fn() }));
 
 const table = (id: string, name: string, category = '', internalName = '') =>
   ({ id, name, category, internalName }) as unknown as IDynamicTable;
@@ -65,7 +65,7 @@ describe('useProductsData', () => {
   it('excluir apaga o produto e recarrega', async () => {
     const { result } = renderHook(() => useProductsData(tables));
     await act(() => result.current.deleteProduct({ id: 'p1', data: {} }));
-    expect(mocks.deleteRecord).toHaveBeenCalledWith('t-p', 'p1', { silent: true });
+    expect(mocks.remove).toHaveBeenCalledWith('/dynamic-tables/t-p/data/p1', { silent: true });
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 
@@ -74,7 +74,7 @@ describe('useProductsData', () => {
     mocks.schemas = { 't-p': { schema: { fields: [{ name: 'name' }, { name: 'isActive' }] } } };
     const { result } = renderHook(() => useProductsData(tables));
     await act(() => result.current.setProductActive!({ id: 'p1', data: {} }, false));
-    expect(mocks.updateRecord).toHaveBeenCalledWith('t-p', 'p1', { isActive: false });
+    expect(mocks.put).toHaveBeenCalledWith('/dynamic-tables/t-p/data/p1', { data: { isActive: false } }, expect.anything());
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 
@@ -83,6 +83,6 @@ describe('useProductsData', () => {
     const { result } = renderHook(() => useProductsData([]));
     expect([result.current.hasInventory, result.current.hasUnits, result.current.productTable]).toEqual([false, false, null]);
     await expect(result.current.deleteProduct({ id: 'p1', data: {} })).rejects.toThrow('Product table not found');
-    expect(mocks.deleteRecord).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 });

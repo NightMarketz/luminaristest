@@ -229,7 +229,7 @@ export function useProductsData(tables: IDynamicTable[]): UseProductsDataReturn 
 
     const setProductActive = useCallback(async (product: DynamicRecord<ProductData>, isActive: boolean): Promise<void> => {
         if (!productTableId) throw new Error('Product table not found');
-        await DynamicTableService.updateRecord(productTableId, product.id, { isActive });
+        await DynamicTableService.updateRecord(productTableId, product.id, { data: { isActive } });
         refetchProducts();
     }, [productTableId, refetchProducts]);
 
