@@ -3,12 +3,16 @@ import type { UnitRowPort } from '../ports/OriginPorts';
 import type { AccountantAssignmentService } from './AccountantAssignmentService';
 import type { AccountingScope } from '../models/AccountingScope';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { TenantAccess } from '../../tenantAccess/public/tenantAccess.types';
+
+/** O que o resolver lê do `UserContext`. Sem `access` = dono (ou quem não é funcionário). */
+export type ScopeUser = { userId: string; tenantUserId?: string; access?: TenantAccess | null };
 
 /** F-I6-8: cada endpoint declara o modo — `'write'` se o handler grava qualquer linha, `'read'` se não grava. */
 export type ScopeAccess = 'read' | 'write';
 
 export interface IAccountingScopeResolver {
-  resolve(user: { userId: string }, unitId: string, opts: { access: ScopeAccess }): Promise<AccountingScope>;
+  resolve(user: ScopeUser, unitId: string, opts: { access: ScopeAccess }): Promise<AccountingScope>;
   resolveGovernance(
     user: { userId: string },
     unitId: string,
@@ -36,8 +40,14 @@ export class AccountingScopeResolver implements IAccountingScopeResolver {
     private readonly accountantAssignmentService: AccountantAssignmentService,
   ) {}
 
-  async resolve(user: { userId: string }, unitId: string, opts: { access: ScopeAccess }): Promise<AccountingScope> {
-    return this.assertUnit(resolveAccountingScopeInternal(user, unitId), opts.access);
+  async resolve(user: ScopeUser, unitId: string, opts: { access: ScopeAccess }): Promise<AccountingScope> {
+    const scope = resolveAccountingScopeInternal(user, unitId);
+    const member = user.access;
+    if (!member) return this.assertUnit(scope, opts.access);
+    // Funcionário (item 18): os dados são do dono, a autoria é dele. Unidade fora da lista responde igual à
+    // inexistente, antes de consultar `units`. Sem `tenantUserId` não há dono para operar: fecha.
+    if (!user.tenantUserId || (member.unitIds !== null && !member.unitIds.includes(unitId))) throw new UnitNotFoundError();
+    return this.assertUnit({ ...scope, ownerUserId: user.tenantUserId, access: member }, opts.access);
   }
 
   /**

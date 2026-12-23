@@ -12,7 +12,7 @@ import { lineQuantity } from '../utils/packageSale';
 
 /** Item do modal Nova Venda → linha da tabela de itens (função com retorno declarado, regra do mapper do my-app/CLAUDE.md).
  *  atalho: `SaleItemData` tem index signature — o retorno declarado não barra chave extra; o shape é este literal. */
-export function toSaleItemPayload(saleId: string, item: NewSaleItem): SaleItemData {
+export function toSaleItemPayload(saleId: string | undefined, item: NewSaleItem): SaleItemData {
     return {
         saleId,
         productId: item.productId ?? undefined,
@@ -29,33 +29,6 @@ export function toSaleItemPayload(saleId: string, item: NewSaleItem): SaleItemDa
 }
 
 export class FinanceService {
-    /**
-     * Creates a complete Sale with its items
-     */
-    static async createSaleWithItems(
-        salesTableId: string,
-        saleItemsTableId: string,
-        saleData: SaleData,
-        items: NewSaleItem[]
-    ): Promise<string> {
-        // 1. Create the Sale record
-        const saleResponse = await DynamicTableService.createRecord(salesTableId, { data: saleData }) as { data?: { id?: string }; id?: string };
-        const saleId = saleResponse?.data?.id ?? saleResponse?.id;
-
-        if (!saleId) {
-            throw new Error('Failed to create sale: No ID returned');
-        }
-
-        // 2. Create Sale Items in parallel (or sequential if preferred for reliability)
-        const itemPromises = items.map(item =>
-            DynamicTableService.createRecord(saleItemsTableId, { data: toSaleItemPayload(saleId, item) })
-        );
-
-        await Promise.all(itemPromises);
-
-        return saleId;
-    }
-
     /**
      * Fetches analytics data for a specific chart
      */

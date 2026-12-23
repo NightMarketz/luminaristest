@@ -1,5 +1,5 @@
-import { getCookie } from 'cookies-next';
 import { apiClient } from '../api/api-client';
+import { apiFetch } from '../api/session-fetch';
 import { notify } from '../notifications/notify';
 import type { CommitImportInput, ExportRequestInput } from '@/types/contracts/accounting/DataExchangeDto.gen';
 
@@ -76,17 +76,6 @@ interface Envelope<T> {
   data: T;
 }
 
-function baseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api';
-}
-
-function authHeaders(): Record<string, string> {
-  const token = getCookie('auth_token');
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${String(token)}`;
-  return headers;
-}
-
 /** `&ownerUserId=…` só no modo contador; ausente, a URL fica idêntica à de sempre. */
 const ownerQs = (ownerUserId?: string) => (ownerUserId ? `&ownerUserId=${encodeURIComponent(ownerUserId)}` : '');
 
@@ -107,8 +96,8 @@ async function parseError(response: Response): Promise<Record<string, unknown>> 
 }
 
 /** Stream a fetch response to a browser download via a transient object URL. */
-async function streamDownload(url: string, fileName: string): Promise<void> {
-  const response = await fetch(url, { method: 'GET', headers: authHeaders() });
+async function streamDownload(path: string, fileName: string): Promise<void> {
+  const response = await apiFetch(path, { method: 'GET' });
   if (!response.ok) throw await parseError(response);
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
@@ -134,11 +123,8 @@ export const dataExchangeService = {
     // ITG 2000 item 36: razão do registro extemporâneo do job; sem ela, linha em período reaberto sai inválida na prévia.
     if (extemporaneousReason) form.append('extemporaneousReason', extemporaneousReason);
 
-    const response = await fetch(`${baseUrl()}/accounting/data-exchange/imports`, {
-      method: 'POST',
-      headers: authHeaders(), // no Content-Type — browser sets the multipart boundary
-      body: form,
-    });
+    // Sem Content-Type: o navegador põe o boundary do multipart.
+    const response = await apiFetch('/accounting/data-exchange/imports', { method: 'POST', body: form });
     if (!response.ok) throw await parseError(response);
     const res = (await response.json()) as Envelope<DataExchangeJob>;
     return res.data;
@@ -194,7 +180,7 @@ export const dataExchangeService = {
   /** Download an export/template artifact by job id. `ownerUserId` (opcional, F-GOV-7): modo contador. */
   async downloadArtifact(jobId: string, unitId: string, fileName: string, ownerUserId?: string): Promise<void> {
     await streamDownload(
-      `${baseUrl()}/accounting/data-exchange/jobs/${encodeURIComponent(jobId)}/download?unitId=${encodeURIComponent(unitId)}${ownerQs(ownerUserId)}`,
+      `/accounting/data-exchange/jobs/${encodeURIComponent(jobId)}/download?unitId=${encodeURIComponent(unitId)}${ownerQs(ownerUserId)}`,
       fileName,
     );
   },

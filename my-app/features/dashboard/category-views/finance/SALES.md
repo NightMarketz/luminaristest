@@ -43,7 +43,7 @@ graph TD
     B -.uses.-> K[useFinanceData<br/>shared discovery]
     B -.uses.-> L[useSalesAnalytics<br/>computed totals]
     B -.uses.-> M[useTableRelationLookups<br/>shared hook]
-    H -.calls.-> N[FinanceService.createSaleWithItems]
+    H -.calls.-> N[salesService.createSale]
     B -.calls.-> O[FinanceService.updateSale]
 ```
 
@@ -130,9 +130,8 @@ sequenceDiagram
     U->>W: clicks "Finalizar Venda"
     W->>W: submit() reads stateRef.current
     W->>W: recompute totals from snapshot (avoid stale closure)
-    W->>FS: createSaleWithItems(saleData, items)
-    FS->>FS: 1× createRecord (sale) + N× createRecord (items) in Promise.all
-    FS-->>W: saleId
+    W->>W: salesService.createSale: 1× POST /api/sales (venda + itens + finalização numa transação; `attemptKey` repetido no reenvio devolve a mesma venda)
+    Note over W: com aceite de validade: cria rascunho, grava o aceite e só então PUT Finalized
     W->>V: onCreated() → refetch + close
 ```
 
@@ -360,7 +359,7 @@ Já está implementado! `SalesTable.tsx:152` e `SaleDetailPanel.tsx:115-129` che
 - **Hub:** [README.md](./README.md) — overview do Finance
 - **Sibling spokes:** [EXPENSES.md](./EXPENSES.md) · [SHARED.md](./SHARED.md)
 - **Skill:** [`category-view-standard`](../../../../../.claude/skills/category-view-standard) — note que Sales se desvia intencionalmente do padrão (master-detail)
-- **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — `FinanceService.createSaleWithItems` é exemplo canônico
+- **Skill secundário:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — `salesService.createSale`, chamado pelo hook `useSalesCreateForm`, é o exemplo (regra U10: só hook importa `lib/services`)
 - **Shared types:** `types/sales.types.ts`, `types/common.types.ts`
 - **Shared hooks:** `useTableRelationLookups`, `useFinanceData`, `useFilterPersistence`
 - **Shared components:** `RelationSelector`, `useConfirmModal`, `StandardPagination`, `FilterBar`, `FilterGroup`

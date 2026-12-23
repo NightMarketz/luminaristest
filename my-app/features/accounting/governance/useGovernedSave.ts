@@ -5,6 +5,7 @@ import {
   type PolicyVersionView,
 } from '../../../lib/services/policyVersions.service';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { resolveGovernanceError } from './governanceError';
 import { useActiveAssignment, type ActiveAssignment } from './useActiveAssignment';
 
@@ -61,15 +62,21 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
+  const beginPending = useLatestRequest();
   const reloadPending = useCallback(async () => {
+    const isCurrent = beginPending();
     if (!unitId) return;
     try {
       const rows = await policyVersionsService.list({ unitId, target, status: 'PROPOSED' });
+      if (!isCurrent()) return;
       setPending(rows[0] ?? null);
     } catch {
+      if (!isCurrent()) return;
       setPending(null);
     }
-  }, [unitId, target]);
+  }, [unitId, target, beginPending]);
+
+  const refetchPending = useLatestCallback(reloadPending);
 
   const reset = useCallback(() => {
     setError(null);
@@ -97,12 +104,12 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         if (route === 'propose') {
           const v = await optsRef.current.propose(body);
           setProposed(v);
-          await reloadPending();
+          await refetchPending();
         } else {
           await optsRef.current.put(body);
           setSavedDirect(true);
           // O PUT direto marca a PROPOSED órfã como SUPERSEDED no servidor (BRIEF POLICY-VERSION item 11; H2 23-h1).
-          await reloadPending();
+          await refetchPending();
         }
       } catch (err: unknown) {
         const { message, code } = resolveGovernanceError(err, tRef.current, optsRef.current.saveErrorFallback);
@@ -113,7 +120,7 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         setBusy(false);
       }
     },
-    [reloadPending, tRef],
+    [refetchPending, tRef],
   );
 
   const submit = useCallback((body: B) => run(active ? 'propose' : 'put', body), [active, run]);

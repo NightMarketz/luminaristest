@@ -1,5 +1,5 @@
 import { notify } from '../notifications/notify';
-import { multipartAuthHeaders, multipartBaseUrl, multipartParseError } from './multipart';
+import { postMultipart } from './multipart';
 import type { Payable } from './accountsPayable.service';
 import type { ImportNfePurchaseInput } from '@/types/contracts/accounting/NfeDto.gen';
 
@@ -118,17 +118,6 @@ export interface ImportPurchaseNfeParams {
 export interface ReconcileSaleNfeParams {
   unitId: string;
   saleId: string;
-}
-
-async function postMultipart<T>(path: string, form: FormData): Promise<T> {
-  const response = await fetch(`${multipartBaseUrl()}${path}`, {
-    method: 'POST',
-    headers: multipartAuthHeaders(), // no Content-Type — the browser sets the multipart boundary
-    body: form,
-  });
-  if (!response.ok) throw await multipartParseError(response);
-  const res = (await response.json()) as ApiEnvelope<T>;
-  return res.data;
 }
 
 export const nfeService = {

@@ -14,6 +14,19 @@ export type PeriodoJcp = (typeof PERIODOS_JCP)[number];
 export const FORMAS_JCP = ['DESPESA', 'PL'] as const;
 export type FormaJcp = (typeof FORMAS_JCP)[number];
 
+/**
+ * Estados do JCP. `CANCELLING` (BE-INCR-CANCELAMENTO-CANCELLING PR-1, lacuna c4d3) = a intenção de cancelar, gravada ANTES do
+ * estorno; dali só se vai para `CANCELLED` (F-CX-2 a).
+ */
+export const JCP_STATUS = ['PENDING_POST', 'POSTED', 'CANCELLING', 'CANCELLED'] as const;
+export type JcpStatus = (typeof JCP_STATUS)[number];
+/** Item 31 + F-CX-3 (a) — o que conta no DARF do IRRF: em cancelamento segue vivo para a leitura fiscal até `CANCELLED`. */
+export const JCP_STATUS_NO_IRRF: readonly JcpStatus[] = ['PENDING_POST', 'POSTED', 'CANCELLING'];
+/** F-CX-3 (a) — o JCP já lançado e ainda não cancelado (o fato que a EFD-Reinf declara). */
+export const JCP_STATUS_LANCADO: readonly JcpStatus[] = ['POSTED', 'CANCELLING'];
+/** `sourceType` da pendência do cancelamento na bandeja de reconcile. */
+export const JCP_CANCEL_PENDING_SOURCE_TYPE = 'jcp.cancel';
+
 /** A TJLP da tabela de plataforma é a taxa mensal em décimos de milésimo de ponto percentual: 0,7742% = 7742 (item 5). */
 export const TJLP_ESCALA = 1_000_000n;
 /** MMC de 28, 29, 30 e 31: denominador comum dos dias do mês, para somar as faixas sem arredondar no meio. */
