@@ -519,23 +519,49 @@ export class FiscalDocumentLifecycleService {
     const invalida = consultaInvalidaDe(result);
     if (invalida) throw invalida;
     if (!isNaoConsta(result)) {
-      await this.applyResult(scope, doc, result);
+      await this.aplicarConsulta(scope, doc, port, result);
       return null;
     }
     const atual = full ?? (await this.comTentativas(scope, doc));
+    if (this.podeContingenciar(doc, port) && this.outraConsultaResolveu(doc, atual)) return null; // o "não consta" é da tentativa consultada: não conta na que veio depois
     const agora = now ?? new Date();
     const { result: decidido, naoConsta } = naoRecebida(this.currentAttempt(atual).resultJson, result, agora);
     if (!naoConsta || !this.podeContingenciar(doc, port) || !this.isEmissaoNormal(atual)) {
-      await this.applyResult(scope, doc, decidido, undefined, naoConsta);
+      await this.aplicarConsulta(scope, doc, port, decidido, naoConsta);
       return null;
     }
     // NFC-e normal: a contagem fica gravada, a nota nunca vira `REJECTED` por 217, e a 2ª resposta espaçada contingencia.
     if (naoConsta.naoConsta < NAO_CONSTA_ANTES_DA_CONTINGENCIA) {
-      await this.applyResult(scope, doc, result, undefined, naoConsta);
-      return new Date(Date.parse(naoConsta.naoConstaEm) + NAO_CONSTA_ESPACO_MS);
+      const gravou = await this.aplicarConsulta(scope, doc, port, result, naoConsta);
+      return gravou ? new Date(Date.parse(naoConsta.naoConstaEm) + NAO_CONSTA_ESPACO_MS) : null;
     }
     await this.contingenciar(scope, atual, port, ctx, () => this.applyResult(scope, doc, result, undefined, naoConsta));
     return null;
+  }
+
+  /** `agora` é a releitura de `doc`: a nota saiu do polling ou já está em outra tentativa, então o desfecho gravado é o que vale. */
+  private outraConsultaResolveu(doc: FiscalDocument, agora: FiscalDocument): boolean {
+    if (agora.currentAttemptNo === doc.currentAttemptNo && POLL_STATUS_ABERTOS.includes(agora.status as FiscalDocumentStatus)) return false;
+    logger.info('dfe_consulta: outra consulta já resolveu a nota — nada a fazer', { documentId: doc.id, status: agora.status });
+    return true;
+  }
+
+  /**
+   * Aplica o que a SEFAZ respondeu. Na NFC-e que pode contingenciar, job e tela consultam a mesma nota juntos, e a que termina depois acha a
+   * nota já resolvida: não é falha dela (lacuna e1f3). Só o erro da guarda da escrita conta como corrida, e só nessa nota; nas demais, status
+   * que mudou no meio da consulta segue subindo como alerta. `false` ⇒ nada foi gravado aqui.
+   */
+  private async aplicarConsulta(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, result: EmissaoResult, extra?: NaoConstaContagem): Promise<boolean> {
+    try {
+      await this.applyResult(scope, doc, result, undefined, extra);
+      return true;
+    } catch (error) {
+      const corrida = error instanceof Error && error.message.startsWith('fiscal_document_status_changed');
+      if (!corrida || !this.podeContingenciar(doc, port)) throw error;
+      const agora = await this.repo.findById(scope, doc.id);
+      if (!agora || !this.outraConsultaResolveu(doc, agora)) throw error;
+      return false;
+    }
   }
 
   /** O documento é uma NFC-e que ainda espera a SEFAZ e a contingência off-line está ligada nesta instalação. */
@@ -604,10 +630,7 @@ export class FiscalDocumentLifecycleService {
       });
     } catch (error) {
       const agora = await this.repo.findById(scope, doc.id);
-      if (agora && (agora.currentAttemptNo !== doc.currentAttemptNo || !POLL_STATUS_ABERTOS.includes(agora.status as FiscalDocumentStatus))) {
-        logger.info('dfe_contingencia: outra consulta já resolveu a nota — nada a fazer', { documentId: doc.id, status: agora.status });
-        return;
-      }
+      if (agora && this.outraConsultaResolveu(doc, agora)) return;
       throw new DfeContingenciaFalhouError(error);
     }
   }

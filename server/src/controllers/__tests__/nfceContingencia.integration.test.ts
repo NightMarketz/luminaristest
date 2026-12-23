@@ -206,6 +206,88 @@ describe('X10a PR-9 — contingência off-line da NFC-e por unidade', () => {
       expect(await orfasDe(nota.id)).toHaveLength(1);
     });
 
+    // A corrida acima tem ordem livre. Aqui ela é forçada: a consulta lenta só recebe a resposta depois de a outra ter resolvido a nota.
+    describe.each(['job', 'tela'] as const)('a consulta lenta é a do %s', (lenta) => {
+      const consultarPor = { job: () => poll(0), tela: () => lifecycle().consultarUm(scope(), docId) };
+      let docId: string;
+
+      /** Põe a lenta para esperar a SEFAZ, roda `outra` até o fim e só então entrega `resposta` à lenta. */
+      async function corrida(resposta: unknown, outra: () => Promise<unknown>) {
+        let entregar!: () => void;
+        const liberada = new Promise<void>((r) => (entregar = r));
+        let chegou!: () => void;
+        const esperando = new Promise<void>((r) => (chegou = r));
+        consultar.mockImplementationOnce(async () => {
+          chegou();
+          await liberada;
+          return resposta;
+        });
+        const perdedora = consultarPor[lenta]();
+        await esperando;
+        await outra();
+        const antes = await docDe(docId);
+        entregar();
+        return { antes, resultado: await perdedora };
+      }
+      const naoErrou = (resultado: unknown, status: string) =>
+        expect(resultado).toMatchObject(lenta === 'job' ? { updated: 1, failed: 0, skipped: 0 } : { status });
+
+      it('2ª resposta 217 depois de a outra já ter contingenciado: nada a fazer, a nota fica como a outra deixou', async () => {
+        const nota = await notaEnviada();
+        docId = nota.id;
+        consultar.mockResolvedValue(naoConsta(nota.chave));
+        await poll(-3 * MIN);
+        const { antes, resultado } = await corrida(naoConsta(nota.chave), consultarPor[lenta === 'job' ? 'tela' : 'job']);
+        expect(antes).toMatchObject({ status: 'CONTINGENCY', currentAttemptNo: 2 });
+        naoErrou(resultado, 'CONTINGENCY');
+        expect(await docDe(docId)).toMatchObject({ status: 'CONTINGENCY', currentAttemptNo: 2, pollAttempts: 0, pollLastError: null, nextPollAt: null });
+        expect(await tentativas(docId)).toHaveLength(2);
+        expect(await orfasDe(docId)).toHaveLength(1);
+      });
+
+      it('1ª resposta 217 depois de a outra ter contingenciado pelos 5 min de falha: a contagem não recomeça', async () => {
+        const nota = await notaEnviada();
+        docId = nota.id;
+        await prisma.fiscalDocument.update({ where: { id: docId }, data: { pollCommFailingSince: new Date(Date.now() - 6 * MIN) } });
+        const { antes, resultado } = await corrida(naoConsta(nota.chave), async () => {
+          consultar.mockRejectedValueOnce(new SefazTransporteError('sefaz_timeout', 'total'));
+          await consultarPor[lenta === 'job' ? 'tela' : 'job']();
+        });
+        expect(antes).toMatchObject({ status: 'CONTINGENCY', currentAttemptNo: 2 });
+        naoErrou(resultado, 'CONTINGENCY');
+        expect(await docDe(docId)).toMatchObject({ status: 'CONTINGENCY', currentAttemptNo: 2, pollAttempts: 0, pollLastError: null, nextPollAt: null });
+        expect(await orfasDe(docId)).toHaveLength(1);
+      });
+
+      // A nota de contingência já transmitida volta a `SENT`: só o status não distingue as duas tentativas.
+      it.each([
+        ['não consta', (chave: string) => naoConsta(chave)],
+        ['cancelada na SEFAZ', (chave: string) => ({ status: 'CANCELLED_AT_FISCO', partnerRef: chave, errors: [] })],
+      ])('resposta "%s" da 1ª tentativa com a 2ª já transmitida: não é gravada em cima dela', async (_nome, resposta) => {
+        const nota = await notaEnviada();
+        docId = nota.id;
+        await prisma.fiscalDocument.update({ where: { id: docId }, data: { pollCommFailingSince: new Date(Date.now() - 6 * MIN) } });
+        const { resultado } = await corrida(resposta(nota.chave), async () => {
+          consultar.mockRejectedValueOnce(new SefazTransporteError('sefaz_timeout', 'total'));
+          await consultarPor[lenta === 'job' ? 'tela' : 'job']();
+          await prisma.fiscalDocument.update({ where: { id: docId }, data: { status: 'SENT' } });
+        });
+        naoErrou(resultado, 'SENT');
+        expect(await docDe(docId)).toMatchObject({ status: 'SENT', currentAttemptNo: 2, cancelledAt: null, nextPollAt: null });
+        expect((await tentativas(docId)).map((t) => t.resultJson)).toEqual([null, null]);
+      });
+    });
+
+    it('erro que não é da corrida sobe: a consulta conta como falha e a nota segue no polling', async () => {
+      const nota = await notaEnviada();
+      consultar.mockResolvedValue(naoConsta(nota.chave));
+      const repo = getFactory().getFiscalDocumentRepository();
+      const gravar = jest.spyOn(repo, 'transition').mockRejectedValueOnce(new Error('banco ocupado'));
+      expect(await poll(0)).toMatchObject({ failed: 1, updated: 0 });
+      gravar.mockRestore();
+      expect(await docDe(nota.id)).toMatchObject({ status: 'SENT', pollAttempts: 1, pollLastError: 'banco ocupado' });
+    });
+
     it('lacuna e1f3: a transação atrasada desfaz tentativa, número e órfã', async () => {
       const nota = await notaEnviada();
       const velho = (await getFactory().getFiscalDocumentRepository().findById(scope(), nota.id))!;

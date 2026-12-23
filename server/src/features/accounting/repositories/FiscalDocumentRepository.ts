@@ -301,17 +301,20 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
 
   public async transition(scope: AccountingScope, id: string, data: TransitionData, tx?: Prisma.TransactionClient): Promise<FiscalDocument> {
     const { attemptResult, whenStatusIn, ...fields } = data;
+    // A transição que troca a tentativa grava o resultado da nova; nas outras ele só vale se a tentativa dele ainda for a corrente.
+    const daCorrente = attemptResult && fields.currentAttemptNo === undefined ? { currentAttemptNo: attemptResult.attemptNo } : null;
     const r = await this.db(tx).fiscalDocument.updateMany({
       where: {
         id,
         ...accountingScopeWhere(scope),
         deletedAt: null,
         ...(whenStatusIn ? { status: { in: [...whenStatusIn] } } : {}),
+        ...daCorrente,
       },
       data: fields,
     });
     if (r.count !== 1) {
-      throw new Error(whenStatusIn ? `fiscal_document_status_changed: ${id}` : `fiscal_document_not_found: ${id}`);
+      throw new Error(whenStatusIn || daCorrente ? `fiscal_document_status_changed: ${id}` : `fiscal_document_not_found: ${id}`);
     }
     if (attemptResult) {
       await this.db(tx).fiscalDocumentAttempt.update({

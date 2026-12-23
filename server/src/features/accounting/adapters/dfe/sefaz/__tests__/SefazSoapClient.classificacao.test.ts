@@ -1,4 +1,5 @@
-import { createServer as createHttps } from 'node:https';
+import type { ClientRequest } from 'node:http';
+import https, { createServer as createHttps } from 'node:https';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { FakeSefaz, makeTlsPki } from '../../../../../../../test/helpers/fakeSefaz';
 import { logger } from '../../../../../../lib/logger';
@@ -7,7 +8,8 @@ import { SefazSoapClient } from '../SefazSoapClient';
 /**
  * D-2026-12-23-NFCE-DEMORA-CONSULTA — o código da falha decide se a NFC-e sai em contingência na hora ou se a SEFAZ é consultada antes.
  * Só é ambígua (`sefaz_timeout`) a falha em que a requisição pode ter chegado: demora, ou conexão que cai depois de escrita. Rede real
- * (TLS mútuo com a SEFAZ falsa, TCP cru para a queda antes do TLS); nada é simulado no cliente.
+ * (TLS mútuo com a SEFAZ falsa, TCP cru para o que acontece antes do TLS). Só o cabo solto é injetado: o erro do sistema operacional
+ * entra no `request` de verdade, no instante escolhido.
  */
 describe('SefazSoapClient — classificação da falha de transporte', () => {
   const pki = makeTlsPki();
@@ -16,11 +18,11 @@ describe('SefazSoapClient — classificação da falha de transporte', () => {
   let urlCrua: string;
   let eventos: jest.SpyInstance;
   const servico = 'NFeStatusServico4' as Parameters<SefazSoapClient['call']>[1];
-  const cliente = (o: { pfx?: Buffer; total?: number; resposta?: number } = {}) =>
+  const cliente = (o: { pfx?: Buffer; total?: number; resposta?: number; conexao?: number } = {}) =>
     new SefazSoapClient({
       transporte: { pfx: o.pfx ?? pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem },
       responseTimeoutMs: o.resposta ?? 3_000,
-      connectTimeoutMs: 2_000,
+      connectTimeoutMs: o.conexao ?? 2_000,
       ...(o.total ? { totalTimeoutMs: o.total } : {}),
     });
   const falhas = () => eventos.mock.calls.filter((c) => c[1] === 'integration.failed');
@@ -44,6 +46,65 @@ describe('SefazSoapClient — classificação da falha de transporte', () => {
   it('conexão derrubada ANTES de a requisição sair ⇒ sefaz_tls: a SEFAZ nunca viu a nota', async () => {
     await expect(cliente().call(urlCrua, servico, '<x/>')).rejects.toMatchObject({ code: 'sefaz_tls' });
     expect(falhas()).toHaveLength(1);
+  });
+
+  // SEFAZ fora do ar que aceita o TCP e não fala TLS: o prazo é o nosso, mas a nota nunca saiu daqui.
+  it.each([
+    ['conexão', { conexao: 200 }],
+    ['total', { total: 200 }],
+  ])('a conexão nunca abre e vence o prazo de %s ⇒ sefaz_http: nada foi enviado, não há o que consultar', async (prazo, opts) => {
+    const abertos: Socket[] = [];
+    const mudo = createServer((s: Socket) => void abertos.push(s.on('error', () => undefined)));
+    await new Promise<void>((r) => mudo.listen(0, '127.0.0.1', r));
+    try {
+      const url = `https://127.0.0.1:${(mudo.address() as AddressInfo).port}/ws/x.asmx`;
+      await expect(cliente(opts).call(url, servico, '<x/>')).rejects.toMatchObject({ code: 'sefaz_http', message: expect.stringContaining(prazo) });
+      expect(abertos).toHaveLength(1);
+      expect(falhas()).toHaveLength(1);
+    } finally {
+      abertos.forEach((s) => s.destroy());
+      await new Promise((r) => mudo.close(r));
+    }
+  });
+
+  describe('erro do sistema operacional no meio da chamada', () => {
+    /** Chama a SEFAZ falsa e injeta `code` no `request` real: depois da escrita (`finish`) ou assim que ele nasce. */
+    async function chamarComQueda(code: string, quando: 'antes' | 'depois') {
+      sefaz.controle.atrasoMs = 1_000;
+      const original = https.request;
+      const espia = jest.spyOn(https, 'request').mockImplementation(((...args: Parameters<typeof https.request>) => {
+        const req: ClientRequest = original(...args);
+        const cair = () => void req.destroy(Object.assign(new Error(`queda ${code}`), { code }));
+        if (quando === 'antes') setImmediate(cair);
+        else req.on('finish', cair);
+        return req;
+      }) as typeof https.request);
+      try {
+        return await cliente().call(sefaz.endpoint('SP', 65, 'homologacao', servico), servico, '<x/>');
+      } finally {
+        espia.mockRestore();
+      }
+    }
+
+    it.each(['ECONNRESET', 'EPIPE', 'ECONNABORTED', 'ETIMEDOUT', 'ENETDOWN', 'ENETUNREACH', 'EHOSTUNREACH', 'ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC'])(
+      '%s DEPOIS da escrita ⇒ sefaz_timeout: consulta antes de emitir outra',
+      async (code) => {
+        await expect(chamarComQueda(code, 'depois')).rejects.toMatchObject({ code: 'sefaz_timeout', message: expect.stringContaining(code) });
+        expect(falhas()).toHaveLength(1);
+      },
+    );
+
+    it.each(['ECONNABORTED', 'ETIMEDOUT', 'ENETDOWN', 'ENETUNREACH', 'EHOSTUNREACH'])('%s ANTES da escrita ⇒ sefaz_http: contingência na hora', async (code) => {
+      await expect(chamarComQueda(code, 'antes')).rejects.toMatchObject({ code: 'sefaz_http' });
+    });
+
+    // TLS 1.3: a recusa do nosso certificado chega depois da escrita, mas com o alerta ela é clara: a SEFAZ não leu a nota.
+    it.each(['ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED', 'ERR_SSL_SSLV3_ALERT_CERTIFICATE_EXPIRED', 'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA', 'ERR_SSL_TLSV1_ALERT_ACCESS_DENIED'])(
+      '%s DEPOIS da escrita ⇒ sefaz_tls',
+      async (code) => {
+        await expect(chamarComQueda(code, 'depois')).rejects.toMatchObject({ code: 'sefaz_tls' });
+      },
+    );
   });
 
   it('conexão derrubada DEPOIS de a requisição sair ⇒ sefaz_timeout: a SEFAZ pode ter processado', async () => {

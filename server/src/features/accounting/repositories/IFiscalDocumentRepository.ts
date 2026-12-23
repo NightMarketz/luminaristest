@@ -181,7 +181,10 @@ export interface TransitionData {
    * atual estiver aqui; senão o repositório lança `fiscal_document_status_changed`.
    */
   whenStatusIn?: readonly FiscalDocumentStatus[];
-  /** resultado gravado na tentativa corrente, quando houver. */
+  /**
+   * Resultado gravado na tentativa corrente, quando houver. Também é guarda: se a nota já está em outra tentativa, a resposta atrasada não
+   * decide nada e o repositório lança `fiscal_document_status_changed` (não vale para a transição que troca `currentAttemptNo`).
+   */
   attemptResult?: { attemptNo: number; resultStatus: string; resultJson: string | null };
 }
 

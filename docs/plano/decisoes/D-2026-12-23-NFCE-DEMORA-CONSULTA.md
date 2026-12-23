@@ -23,6 +23,10 @@ contingência na hora") deixa de valer para a demora e para a conexão derrubada
 | A consulta falha por comunicação durante 5 min | A venda sai em contingência, com número novo |
 | Erro de servidor (5xx), de certificado, ou a conexão nem abriu | Contingência na hora, como antes |
 
+O que separa a primeira linha da última é uma coisa só: a requisição saiu daqui? Prazo que vence antes de a conexão abrir é "nem abriu";
+queda de qualquer tipo depois de a nota sair é "caiu depois", menos a recusa do nosso certificado. Resposta atrasada de uma nota que já
+saiu em contingência não é gravada por cima da nova (revisão do #1808, 23/12).
+
 Qualquer resposta da SEFAZ zera os 5 min. NF-e (modelo 55) e NFC-e que já é de contingência seguem como estavam.
 
 **Motivo:** na demora, a SEFAZ pode ter autorizado e só a resposta se perdeu. Emitir outra na hora deixava duas notas para a mesma venda.
