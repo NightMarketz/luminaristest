@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { IDynamicTable, ISchemaField } from '../../../components/shared/dynamic-tables.client';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
 import { Task } from '../../../../../types/Task.types';
+import { useLatestCallback, useLatestRequest } from '../../../../../lib/hooks/useLatestRequest';
 
 export function useKanbanData(tables: IDynamicTable[]) {
     // Filter tables with 'kanban' or 'tasks' category
@@ -26,7 +27,11 @@ export function useKanbanData(tables: IDynamicTable[]) {
     // BRD F-73.2: alguma busca já trouxe dado? Sem isso, a primeira carga com todas as tabelas falhando vira quadro vazio.
     const hasLoadedOnce = useRef(false);
 
+    // Só a última busca grava: a das tabelas anteriores, chegando depois, é descartada.
+    const begin = useLatestRequest();
+
     const fetchData = useCallback(async () => {
+        const isCurrent = begin();
         if (kanbanTables.length === 0) {
             setIsLoading(false);
             setAggregatedData([]);
@@ -93,6 +98,8 @@ export function useKanbanData(tables: IDynamicTable[]) {
                 }
             }));
 
+            if (!isCurrent()) return;
+
             // Tabela que falhou mantém os cards já carregados (refetch offline não esvazia o quadro)
             setAggregatedData(prev => [...results, ...prev.filter(t => typeof t.dynamicTableId === 'string' && failedTableIds.has(t.dynamicTableId))]);
             setSchemaMap(newSchemaMap);
@@ -103,13 +110,14 @@ export function useKanbanData(tables: IDynamicTable[]) {
                 setError('Failed to load tasks');
             }
         } catch (err) {
+            if (!isCurrent()) return;
             console.error('Error fetching kanban data:', err);
             setError('Failed to load tasks');
             lastFetchFailed.current = true;
         } finally {
-            setIsLoading(false);
+            if (isCurrent()) setIsLoading(false);
         }
-    }, [kanbanTables]);
+    }, [begin, kanbanTables]);
 
     useEffect(() => {
         fetchData();
@@ -122,12 +130,15 @@ export function useKanbanData(tables: IDynamicTable[]) {
         return () => window.removeEventListener('online', onOnline);
     }, [fetchData]);
 
+    // Recarga pedida depois de um `await` vale para as tabelas de agora.
+    const refetch = useLatestCallback(fetchData);
+
     return {
         kanbanTables,
         tasks: aggregatedData,
         isLoading,
         error,
-        refetch: fetchData,
+        refetch,
         schemaByTableId: schemaMap,
     };
 }

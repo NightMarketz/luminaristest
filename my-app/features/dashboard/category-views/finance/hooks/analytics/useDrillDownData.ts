@@ -36,8 +36,12 @@ export function useDrillDownData(tableId?: string, recordIds?: string[], fields?
             setData([]);
             setSchema(null);
             setPagination(null);
+            setLoading(false);
             return;
         }
+
+        // Parâmetros novos (ou desmonte) invalidam a busca anterior.
+        let current = true;
 
         const fetchData = async () => {
             setLoading(true);
@@ -57,6 +61,7 @@ export function useDrillDownData(tableId?: string, recordIds?: string[], fields?
                 const rawBody = await FinanceService.getDrillDownData(params.toString());
                 const body = rawBody as { success?: boolean; data?: DrillDownResult[]; schema?: IDynamicTable; pagination?: PaginationInfo; error?: string } | null;
 
+                if (!current) return;
                 if (body && body.success) {
                     setData(body.data || []);
                     setSchema(body.schema || null);
@@ -65,14 +70,16 @@ export function useDrillDownData(tableId?: string, recordIds?: string[], fields?
                     throw new Error(body?.error || 'Unknown API error');
                 }
             } catch (err: unknown) {
+                if (!current) return;
                 console.error('[useDrillDownData] Error:', err);
                 setError(err instanceof Error ? err.message : 'Error fetching data');
             } finally {
-                setLoading(false);
+                if (current) setLoading(false);
             }
         };
 
         fetchData();
+        return () => { current = false; };
     }, [tableId, recordIdsStr, fieldsStr, page, limit]);
 
     return { data, schema, pagination, loading, error };
