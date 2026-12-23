@@ -51,7 +51,7 @@ async function account(member?: { boss: UserContext }): Promise<UserContext> {
   return {
     userId: user.id,
     id: user.id,
-    name: user.name,
+    name: user.name ?? user.username,
     username: user.username,
     email: user.email,
     userEmail: user.email,
