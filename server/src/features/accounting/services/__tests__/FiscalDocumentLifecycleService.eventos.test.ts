@@ -218,7 +218,7 @@ describe('item 7 — cancelamento manual guarda a prova', () => {
     await s.service.cancelamentoManual(SCOPE, 'orig', { cMotivo: 1, xMotivo: 'valor digitado errado no portal' }, evento());
     const [cancel, anexo] = transitionsOf(s.repo, 'orig');
     expect(cancel).toMatchObject({ status: 'CANCELLED', cancelledAt: new Date('2026-09-16T10:00:00-03:00') });
-    expect(s.documentAttachmentService.upload).toHaveBeenCalledWith(SCOPE, expect.objectContaining({ targetType: 'FISCAL_DOCUMENT', targetId: 'orig', fileName: 'orig.evento-101101.xml' }));
+    expect(s.documentAttachmentService.upload).toHaveBeenCalledWith(SCOPE, expect.objectContaining({ targetType: 'FISCAL_DOCUMENT', targetId: 'orig', fileName: 'orig.evento-101101.xml' }), { provaDeCancelamento: true });
     expect(anexo).toMatchObject({ status: 'CANCELLED', whenStatusIn: ['CANCELLED'], cancelEventAttachmentId: 'att:orig.evento-101101.xml' });
   });
 

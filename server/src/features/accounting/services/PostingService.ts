@@ -938,9 +938,12 @@ export class PostingService {
    * a trilha de que ALGO esteve anexado sobrevive). `targetType`/`targetId` do evento apontam para
    * o próprio `SourceDocument` (a operação é sobre ele, não sobre o lançamento que o referenciava —
    * um SourceDocument pode estar ligado a mais de um lançamento via `JournalEntrySource`).
+   *
+   * Quem pode cancelar a nota aposenta a proveniência dela sem `accounting.post` (EMENDA-1 §6.1: o caixa cancela no prazo).
+   * Sem rota HTTP: só o ciclo de vida do documento fiscal chama.
    */
   async retireSourceDocument(scope: AccountingScope, sourceDocumentId: string, reason: string): Promise<void> {
-    if (!this.policy.canManage(scope)) {
+    if (!this.policy.canManage(scope) && !this.policy.canCancelFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para retirar proveniência de lançamentos.');
     }
     await this.postingRepo.runTransaction(async (tx) => {
