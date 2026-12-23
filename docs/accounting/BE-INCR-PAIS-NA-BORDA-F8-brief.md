@@ -1,0 +1,172 @@
+# BE-INCR-PAIS-NA-BORDA-F8 — as bibliotecas fiscais saem de `lib/` e vão para a borda
+
+- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F8** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 30/06/2027 (F-PBA-6 a);
+  o último PR pede prazo próprio (F-PBF8-1).
+- **Autorização:** ADR Accepted em 24/11 (§5, F8) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
+  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono e a ratificação dos forks do §7.
+- **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado por script no grafo de imports · **I** inferido · **L** localizado por busca.
+
+```
+RESUMO PARA O DONO
+O QUE MUDA:     os geradores de SPED, ECF, notas fiscais, Reinf e boleto saem da pasta geral de ferramentas e vão
+                para a pasta do Brasil. Nenhum arquivo gerado muda um byte.
+POR QUÊ:        1. a pasta geral deveria ter só ferramenta que serve a qualquer país;
+                2. a regra que protege esses geradores é uma lista de nomes, e 8 arquivos ficaram fora dela;
+                3. CPF e CNPJ são usados por três módulos e precisam de um lugar comum.
+VALE PARA:      24 arquivos do servidor.
+COMO FICA:      antes:  ferramentas gerais [data, erro, SPED, ECF, NF-e, CPF, CNPJ, ...]
+                depois: ferramentas gerais [data, erro] · Brasil [SPED, ECF, NF-e, CPF, CNPJ, ...]
+CUSTO E RISCO:  5 PRs, 5 revisões, quase todos mecânicos. O risco é a proteção automática das notas fiscais
+                parar de valer porque ela olha o endereço do arquivo: a proteção muda junto, com teste.
+VOCÊ DECIDE:    1. CPF e CNPJ vão para a pasta comum do Brasil, por último → recomendo que sim, até 31/10/2027;
+                2. levar junto 5 arquivos que o plano original esqueceu → recomendo que sim.
+```
+
+## Contexto
+
+Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da F5: `git mv` sem renomear, com prova por script.
+
+## 1. Fatos medidos
+
+1. O ADR lista 19 bibliotecas. Outras **5 são igualmente brasileiras** e ficaram de fora: `reinf` (com `lib/reinf/xsd`), `danfe/danfeHtml`,
+   `danfe/danfeModel`, `dfeXmlSign` e `diaUtil` (V). `danfe/code128` é código de barras genérico e fica; `ofx` e `mpReleaseReport` não são de país.
+2. **Depois da F5, só `cnpj` e `cpf` ainda têm importador no centro** (V). As outras 22 não têm nenhum: saem sem porta.
+3. Os 8 arquivos do centro que usam `cnpj` ou `cpf`: `PartnerDto`, `Counterparty.model`, `bridges/saleItems`, `AccountingContactDto`,
+   `DpCadastrosDto`, `DpLancamentoDto`, `DpDependenteDto` e `DpVinculoDto` (V). O nono, `dynamicTables/domain/ValidationUtils`, sai na F4.
+4. **O destino que o ADR dá a `cpf` e `cnpj` não funciona.** Em `accounting/paises/br/models/`, a folha e o motor de tabelas importariam a
+   contabilidade: reprovam `M1` e `B1`, e o centro reprova na `P1` (V, regras lidas).
+5. Quatro libs (`diaUtil`, `prazoReinf`, `vencimentoRetencao`, `ibsCbsApuracao`) importam o calendário de `packages/models/validity.ts` (V). Em
+   `lib/` isso passa; dentro de `features/accounting/` reprova na `M1`.
+6. `validity.ts` mistura os dois: `weekdayOf`, `isHoliday`, `easterSunday` e validade de pacote são gerais; `naoEhDiaUtilFederal` e
+   `isFeriadoMovelFederal` são do Brasil (V).
+7. **Proteções presas ao caminho** (V): a regra `F1` usa lista de nomes (`FISCAL_LIB`) e não cobre `nfeXml`, `reinf`, `danfe*`, `dfeXmlSign`,
+   `prazoReinf`, `vencimentoRetencao` nem `ibsCbsApuracao`. Em `classe-risco.mjs`, `server/src/lib/nfse*` e `server/src/lib/reinf/**` estão na
+   lista dura, e `server/src/lib/nfe.ts` está na lista conferida, cujo teste reprova entrada que não acha arquivo.
+
+## 2. Checklist
+
+### PR-F8-1 — calendário
+1. As funções gerais do fato 6 vão para `platform/models/businessCalendar.ts`; as duas brasileiras e `diaUtil`, para `platform/paises/br/models/`,
+   com porta em `platform/paises/br/public/`. Validade de pacote (`lastValidDay`, `isDueForExpiry`…) fica em `packages`.
+2. `packages`, `dp/models/escala` e as libs passam a importar da plataforma. `lib/` lê `features/*/models/`, o que a `X1` já permite.
+
+### PR-F8-2 — SPED, ECF e MIT (5 arquivos, 2.537 linhas)
+3. `sped`, `ecf`, `ecfReal`, `mit` e `referentialCatalog` vão para `accounting/paises/br/models/`, com testes e fixtures.
+4. A `F1` troca a lista de nomes pela pasta `features/<d>/paises/<cc>/models/`; `ofx` continua por nome. Violação que aparecer nos arquivos que já
+   estão lá se corrige no PR ou vai à caixa: **a regra não ganha exceção**.
+
+### PR-F8-3 — notas fiscais (11 arquivos, 2.894 linhas)
+5. `nfe`, `nfeCost`, `nfeSignature`, `nfeXml`, `nfse`, `nfseEvento`, `nfseReadback`, `nfseSignature`, `dfeXmlSign`, `danfeHtml` e `danfeModel`;
+   `code128` sobe um nível, para `lib/code128.ts`.
+6. `classe-risco.mjs`: `**/nfse*` na lista dura e o caminho novo de `nfe.ts` na lista conferida, no mesmo PR, com caso de teste.
+
+### PR-F8-4 — Reinf, retenção, IBS/CBS e boleto (5 arquivos, 907 linhas)
+7. `reinf` e os XSD, `prazoReinf`, `vencimentoRetencao`, `ibsCbsApuracao` e `cnab`; `classe-risco.mjs` acompanha a pasta dos XSD.
+
+### PR-F8-5 — CPF e CNPJ (F-PBF8-1)
+8. `cpf` e `cnpj` vão para `platform/paises/br/models/`, com porta pública. Resolve junto `L-20261127-014343-2b9f` (`formatCnpj`).
+9. Os 8 arquivos do fato 3 deixam de importar a regra: o DTO aceita texto com formato, e o serviço confere pela porta `TaxIdRules`, com 400
+   e a mesma mensagem de hoje (molde do F-F3-1 a).
+
+## Critérios de aceite (DoR)
+
+1. **Dado** os goldens de ECD, ECF, MIT, NF-e, NFS-e, DANFE, Reinf e CNAB, **quando** rodam depois de cada PR, **então** cada arquivo sai igual byte a byte e nenhum golden é regravado — *Verificação:* unit e integration (CI)
+2. **Dado** um PR de mudança de pasta, **quando** os dois passos da prova do BRIEF da F5 (§4) rodam, **então** dão 0 linhas e nenhum arquivo criado ou apagado — *Verificação:* unit (saída colada no PR)
+3. **Dado** um gerador movido que passe a importar um serviço ou o Prisma, **quando** `npm run check:arch` roda, **então** reprova pela `F1` — *Verificação:* unit (caso plantado no teste das regras)
+4. **Dado** um PR que toca `accounting/paises/br/models/nfseSignature.ts`, **quando** `classe-risco.mjs` classifica, **então** responde `lote: sim`, como hoje — *Verificação:* node --test
+5. **Dado** um sócio com CPF de dígito errado, **quando** é cadastrado depois do PR-F8-5, **então** 400 com a mesma mensagem de hoje e nada é gravado — *Verificação:* integration (um caso por DTO do fato 3)
+6. **Dado** 07/09, terça de Carnaval, Corpus Christi e 31/12 em dois municípios, **quando** o calendário novo e o antigo respondem, **então** dão a mesma resposta nos 1.096 dias de 2026 a 2028 — *Verificação:* unit
+- [ ] `ls server/src/lib` não tem nenhum dos 24 arquivos ao fim da F8 — *Verificação:* unit (guarda)
+- [ ] **Não funcional:** entradas novas no known-violations = 0 e `LEGADO_BR` sem entrada nova, medidos por `check:arch` no CI — *Verificação:* unit
+
+## Fora de escopo
+
+- `ofx`, `mpReleaseReport`, `code128`, `decimalMoney` e `dateOnly`: não são de país.
+- Corrigir leiaute, regra fiscal ou nome de campo achado no caminho: vai à caixa.
+- Front (`my-app`): máscara de CPF e CNPJ na tela é incremento próprio.
+- Trocar o tipo de documento gravado (F6, ondas 5 e 6).
+
+## 4. Contratos (esboço)
+
+```ts
+// platform/ports/TaxIdRules.ts (PR-F8-5)
+export interface TaxIdRules {
+  classify(raw: string): { type: string; normalized: string } | null;   // 'cpf' | 'cnpj' vêm da borda
+  isValid(raw: string): boolean;
+  format(normalized: string): string;
+}
+// platform/models/businessCalendar.ts (PR-F8-1) — mesmas assinaturas de hoje, só o endereço muda
+```
+
+| Borda | Resposta |
+|---|---|
+| Dado antigo | documento gravado não é revalidado; a leitura não chama a porta |
+| Repetição | script rodado de novo não muda nada |
+| Concorrência | funções puras |
+| Uso errado | documento de tamanho desconhecido → `classify` devolve `null`, e o serviço responde o 400 de hoje |
+| Quem pode | policies iguais |
+| Contagem e limite | nenhum novo |
+| Efeito ao lado | o 400 sai do serviço, e não mais do DTO: o status e a mensagem são os mesmos; o `path` do erro também tem de ser |
+| Formato gravado | documento normalizado como hoje, com letra maiúscula no CNPJ |
+
+## 5. Fases
+
+| PR | Itens | O que a revisão prova | Quando | Fecha com handoff |
+|---|---|---|---|---|
+| PR-F8-1 | 1–2 | critério 6 | depois da F2 | sim |
+| PR-F8-2 | 3–4 | critérios 1 a 3 | depois da F5 (M6) | sim |
+| PR-F8-3 | 5–6 | critérios 1, 2 e 4 | depois do PR-F8-2 | sim |
+| PR-F8-4 | 7 | critérios 1 e 2 | depois do PR-F8-1 e do PR-F8-2 | sim |
+| PR-F8-5 | 8–9 | critério 5 | depois da F4, da F7 e da F6 (W5 e W6) | encerra a F8 |
+
+## 6. Escolhas tomadas (rotina)
+
+- Destino `paises/br/models/`, e não `domain/`: é o que o ADR §5 escreve, e a `L6` já trata a pasta como folha.
+- PR por família de arquivo: cada família tem golden próprio, então a revisão confere um assunto por vez.
+- Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
+
+## 7. Forks — RATIFICAÇÃO PENDENTE
+
+- **F-PBF8-1 — CPF e CNPJ.** (a) `platform/paises/br/`, no último PR, com prazo de **31/10/2027**, depois que F4, F6 e F7 esvaziarem os
+  importadores; (b) a letra do ADR, `accounting/paises/br/models/` até 30/06, que reprova em três regras (fato 4); (c) ficam em `lib/` para
+  sempre, como exceção escrita. **Recomendo (a):** cumpre a regra do país sem fazer a folha depender da contabilidade, e ainda cabe antes de
+  31/12/2027. Emenda duas coisas no ADR §5: o destino e o prazo desses dois arquivos.
+- **F-PBF8-2 — os 5 arquivos fora da lista** (`reinf`, `danfeHtml`, `danfeModel`, `dfeXmlSign`, `diaUtil`). (a) entram na F8; (b) ficam em
+  `lib/`. **Recomendo (a):** são do Brasil pela mesma pergunta que classificou os outros, e `reinf` sozinho tem 479 linhas de leiaute da
+  Receita. Custa uma linha de emenda na lista do ADR.
+
+## 8. Pendente de validação externa e insumos ausentes
+
+- Nada fiscal muda. Insumo ausente: quantos arquivos já em `accounting/paises/br/models/` reprovam na `F1` por pasta (item 4). O PR-F8-2 mede antes de mudar a regra.
+
+## 9. Achados fora de escopo
+
+Nenhum novo. `L-20261127-014343-2b9f` entra no PR-F8-5.
+
+## 10. Dependências de merge
+
+- F2 (PR-F2-1) · **antes** do PR-F8-1 · a pasta `platform/` e a porta da borda nascem lá.
+- F5 (M6) · **antes** do PR-F8-2 ao PR-F8-4 · as libs importam `ibsCbsParams`, `taxAssessmentCalc*` e `pisCofins*`, que mudam de pasta na F5; e
+  os importadores delas só então estão na borda (fato 2).
+- F4, F7 e F6 (W5 e W6) · **antes** do PR-F8-5 · os DTOs do fato 3 mudam nelas.
+- `legalParameters/public/legalParameter.ts` · **junto** · as libs movidas trocam `models/` pela porta pública, ou a `M1` reprova.
+
+## 11. Ficha por PR
+
+| Campo | PR-F8-1 | PR-F8-2 | PR-F8-3 | PR-F8-4 | PR-F8-5 |
+|---|---|---|---|---|---|
+| Branch | `dev/pnb-f8-1-calendar` | `dev/pnb-f8-2-sped` | `dev/pnb-f8-3-dfe` | `dev/pnb-f8-4-reinf` | `dev/pnb-f8-5-taxid` |
+| Destino | main | main | main | main | main |
+| Sobreposição | conferir na abertura | tem de ser "nenhuma" | tem de ser "nenhuma" | tem de ser "nenhuma" | conferir na abertura |
+| Dependências | PR-F2-1 | F5 (M6) | PR-F8-2 | PR-F8-1 e PR-F8-2 | F4, F6 (W5, W6), F7 |
+| Tamanho | ~14 arq., 350 lin. | ~30 arq.: mecânico, com testes e goldens | ~45 arq.: mecânico | ~25 arq.: mecânico | ~35 arq., 500 lin.: a porta só vale com todos os importadores |
+| Aprovação | revisor | revisor (`.dependency-cruiser`: `lote: sim`) | revisor (`lote: sim`) | revisor (`lote: sim`) | revisor |
+| Depois de pronto | nada muda para quem usa | idem | idem | idem | idem |
+| Se der errado | `git revert` | `git revert` | `git revert` | `git revert` | `git revert` |
+
+## 12. Write-set
+
+`server/src/lib/**` · `server/src/features/accounting/paises/br/models/**` · `server/src/features/platform/{models,ports,paises/br}/**` ·
+`server/src/features/{packages,dp,accounting}/**` (imports) · `scripts/classe-risco{,.test}.mjs` · `docs/adr/ADR-PAIS-NA-BORDA.md` (emendas do §7).
+**Choke points (PAR-001):** `server/src/lib/factory.ts`, `server/.dependency-cruiser.cjs`,
+`server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`.
