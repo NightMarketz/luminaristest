@@ -744,9 +744,15 @@ function buildKitTenantStatePort(
   mappingRepo: IReferentialMappingRepository,
   companyRepo: ICompanyFiscalProfileRepository,
   periodRepo: IAccountingPeriodRepository,
+  tables: DynamicTableReaderService,
   scope: AccountingScope,
 ): KitTenantStatePort {
   return {
+    async unitName() {
+      const units = await tables.tableOf(scope.ownerUserId, 'units');
+      const name = units ? (await tables.rowIn(units, scope.unitId))?.data.name : null;
+      return typeof name === 'string' && name.trim() ? name.trim() : null;
+    },
     async load(years) {
       const rows = await accountRepo.findAllByUnitIncludingDeleted(scope);
       const codeById = new Map(rows.map((a) => [a.id, a.code]));
@@ -2837,6 +2843,7 @@ export class ApplicationFactory {
       this.repositories.referentialMapping,
       this.repositories.companyFiscalProfile,
       this.repositories.accountingPeriod,
+      new DynamicTableReaderService(this.repositories.dynamicTable),
       scope,
     );
   }

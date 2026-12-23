@@ -70,6 +70,15 @@
   Registro de outra unidade sai sem nome nem número, porque quem pediu pode não ter acesso a ela: "outra apuração" em
   `TaxAssessmentService.ts:477,676` e `IbsCbsAssessmentService.ts:317,327`. Guardas em `mensagensIdInterno.lote6.integration.test.ts` (7).
 
+- **Lote 7 (23/12, demais):** os 8 sites estão corrigidos, com rótulos da mesma escolha do lote 6 (Maestro, por delegação do dono):
+  atribuição de contador = nome + data de início; sugestão = tipo + período (competência ou ano de que ela trata; nas demais, o dia em
+  que foi feita); unidade = nome, sem nome "esta unidade"; documento fiscal = tipo + número + série, sem número tipo + data; benefício de
+  ISS = município + serviço + início da vigência; perfil de retenção = natureza do serviço + vigência. O município sai pelo código do
+  IBGE, porque o repositório não tem tabela de nomes. A chave da nota é procurada na empresa inteira: documento de outra unidade sai
+  como "outro documento" (`FiscalDocumentLifecycleService.ts:771,800`). Leituras a mais, só na recusa: o contato do contador e a linha
+  da unidade. Guardas em `mensagensIdInterno.lote7.integration.test.ts` (8).
+  Vistos e fora dos 15: `PisCofinsAssessmentService.ts:267` e `PartnerService.ts:136` ainda citam id de outro registro.
+
 ## Regra de classificação (F-MSG-1 a + F-MSG-2 a1)
 
 - **fica:** o id é eco do que o cliente mandou (`:id` da URL ou id no corpo) **e** o registro não foi achado, então não há
@@ -94,7 +103,7 @@ do teste-guarda.
 | 4 operação e razão (estoque, contraparte, depreciação, aprovação, razão, período, conciliação, CRM) | 39 (37 da regex + 2 fora dela) | 8 (verificado) |
 | 5 retificação ECD/ECF, dispensa e ECF do Lucro Real (releitura dos 83 da regex) | 73 da regex + 23 linhas fora dela | 21 corrigir: 2 da regex + 19 fora, todos corrigidos (verificado) |
 | 6 apuração (IRPJ/CSLL/PIS/COFINS, IBS/CBS, Simples) | 6 da regex + 1 fora | 7, todos corrigidos (verificado) |
-| 7 demais (atribuição, sugestão, kit, DF-e, benefício ISS, retenção) | 4 da regex + 4 fora | 8 (verificado; rótulos pendentes) |
+| 7 demais (atribuição, sugestão, kit, DF-e, benefício ISS, retenção) | 4 da regex + 4 fora | 8, todos corrigidos (verificado) |
 
 Lote 2 casa o nome do arquivo com `Payable|Receivable|Billing|Charge|Collection|Boleto|Pix|Payment|Sale|Package|Settlement`;
 lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|AccountingDelivery`. Cada PR leva até 8 serviços.
@@ -243,7 +252,7 @@ lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|Accountin
 | 5 | `src/features/accounting/services/AccountantAssignmentService.ts:91` | NotFoundError | Contador '${dto.accountingContactId}' não foi encontrado. | `dto.accountingContactId` | fica | verificado: eco do id do corpo; não achado, sem rótulo |
 | 5 | `src/features/accounting/services/AccountantAssignmentService.ts:138` | NotFoundError | Atribuição '${id}' não foi encontrada. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
 | 5 | `src/features/accounting/services/AccountantAssignmentService.ts:183` | NotFoundError | Atribuição '${id}' não foi encontrada. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
-| 7 | `src/features/accounting/services/AccountantAssignmentService.ts:186` | ConflictError | A atribuição '${id}' já está encerrada. | `id` | corrigir | verificado: atribuição já carregada (`found`); rótulo de atribuição pendente do dono (lote 7) |
+| 7 | `src/features/accounting/services/AccountantAssignmentService.ts:186` | ConflictError | A atribuição '${id}' já está encerrada. | `id` | corrigir | verificado: atribuição já carregada (`found`); nome do contador + data de início (nunca aceita: data do convite); guarda em `mensagensIdInterno.lote7.integration.test.ts` |
 | 5 | `src/features/accounting/services/AccountingContactService.ts:63` | NotFoundError | Contador '${id}' não foi encontrado. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
 | 5 | `src/features/accounting/services/AccountingContactService.ts:131` | NotFoundError | Contador '${id}' não foi encontrado. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
 | 5 | `src/features/accounting/services/AccountingContactService.ts:177` | NotFoundError | Contador '${id}' não foi encontrado. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
@@ -337,8 +346,8 @@ lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|Accountin
 | 6 | `src/features/accounting/services/TaxAssessmentService.ts:783` | ValidationError | Conta de ${rotulo} '${id}' não existe neste escopo. | `id` | corrigir | verificado: o id vem do perfil fiscal, não do cliente; nomeada pelo papel da conta, "na unidade da apuração", como o `InterestOnEquityService.ts:320` do lote 3 — a heurística errou; guarda em `mensagensIdInterno.lote6.integration.test.ts` |
 | 5 | `src/features/accounting/services/TaxAssessmentService.ts:798` | NotFoundError | Apuração '${id}' não encontrada. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
 | 5 | `src/features/accounting/services/TaxOptimizationService.ts:237` | NotFoundError | Custo de serviço '${id}' não encontrado. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
-| 7 | `src/features/accounting/services/TaxOptimizationService.ts:296` | ConflictError | Sugestão '${id}' já foi decidida ou substituída. | `id` | corrigir | verificado: sugestão já carregada (`found`); rótulo de sugestão pendente do dono (lote 7) |
-| 7 | `src/features/accounting/services/TaxOptimizationService.ts:337` | ConflictError | Sugestão '${id}' já foi decidida ou substituída. | `id` | corrigir | verificado: sugestão já carregada (`found`); rótulo de sugestão pendente do dono (lote 7) |
+| 7 | `src/features/accounting/services/TaxOptimizationService.ts:296` | ConflictError | Sugestão '${id}' já foi decidida ou substituída. | `id` | corrigir | verificado: sugestão já carregada (`found`); tipo + período; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
+| 7 | `src/features/accounting/services/TaxOptimizationService.ts:337` | ConflictError | Sugestão '${id}' já foi decidida ou substituída. | `id` | corrigir | verificado: sugestão já carregada (`found`); tipo + período; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
 | 5 | `src/features/accounting/services/TaxOptimizationService.ts:450` | NotFoundError | Sugestão '${id}' não encontrada. | `id` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
 | 5 | `src/features/accounting/services/TaxSimulationService.ts:326` | NotFoundError | Sócio '${q.partnerId}' não encontrado. | `q.partnerId` | fica | verificado: eco do partnerId da query; não achado, sem rótulo — a heurística errou |
 | 5 | `src/features/accounting/services/WithholdingProfileService.ts:107` | NotFoundError | Contraparte '${counterpartyId}' não foi encontrada. | `counterpartyId` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
@@ -353,7 +362,7 @@ lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|Accountin
 | 4 | `src/features/crm/services/CrmPipelineService.ts:417` | NotFoundError | Lead '${input.leadId}' não foi encontrado. | `input.leadId` | fica | verificado: eco do id da URL/corpo; não achado, sem rótulo |
 | 4 | `src/features/crm/services/CrmPipelineService.ts:422` | NotFoundError | Lead '${input.leadId}' não foi encontrado. | `input.leadId` | fica | verificado: eco do id da URL/corpo; não achado, sem rótulo |
 | 5 | `src/features/sectorKits/services/KitTraceService.ts:28` | NotFoundError | Nenhum lançamento para o evento '${sourceType}' / '${sourceId}' nesta unidade. | `sourceId` | fica | verificado: eco do id do pedido; não achado, sem rótulo |
-| 7 | `src/features/sectorKits/services/KitUpgradeService.ts:138` | ValidationError | KIT_NOT_INSTALLED: a unidade '${scope.unitId}' não tem kit instalado para atualizar. | `scope.unitId` | corrigir | verificado: id da unidade do escopo, não do pedido; rótulo de unidade pendente do dono (lote 7) |
+| 7 | `src/features/sectorKits/services/KitUpgradeService.ts:138` | ValidationError | KIT_NOT_INSTALLED: a unidade '${scope.unitId}' não tem kit instalado para atualizar. | `scope.unitId` | corrigir | verificado: id da unidade do escopo, não do pedido; nome da unidade, sem nome "esta unidade"; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
 | 5 | `src/features/accounting/services/spedRectificationGate.ts:30` | ValidationError | O job '${supersedesJobId}' tem kind '${job.kind}' — esperado … | `supersedesJobId` | corrigir | verificado, FORA da regex: job já carregado; nomeado por tipo + período (`describeExportJob`); guarda no #1117 |
 | 5 | `src/features/accounting/services/spedRectificationGate.ts:35` | ValidationError | O job '${supersedesJobId}' não está EXPORTED … | `supersedesJobId` | corrigir | verificado, FORA da regex: job já carregado; nomeado por tipo + período (`describeExportJob`); guarda no #1117 |
 | 5 | `src/features/accounting/services/spedRectificationGate.ts:43` | ValidationError | O job '${supersedesJobId}' cobre um período diferente … | `supersedesJobId` | corrigir | verificado, FORA da regex: job já carregado; nomeado por tipo + período (`describeExportJob`); guarda no #1117 |
@@ -378,7 +387,7 @@ lote 3 com `Lalur|ProfitDistribution|InterestOnEquity|AccountingReview|Accountin
 | 5 | `src/features/accounting/services/FiscalDocumentLifecycleService.ts:269, :1010, :1116, :1269` | Error | fiscal_document_not_found / fiscal_document_attempt_not_found: ${…id} | `doc.id` e afins | fica | verificado, FORA da regex: `Error` puro vira 500 genérico; não chega ao cliente |
 | 5 | `src/features/accounting/services/FiscalDocumentEmissionService.ts:609, :772, :774, :816, :819, :822, :839, :926, :947, :1028, :1029, :1108, :1278` | vários | faltantes / attempt_not_found com saleId, serviceRef, customerId, id de documento | vários | fora | verificado, FORA da regex: DFE-1 fica no PILOTO-DFE (#1067, F-PIL-5), BRIEF §0 |
 | 6 | `src/features/accounting/services/TaxAssessmentService.ts:477` | ConflictError | ${periodo}/${ano} já tem apuração confirmada (${tributo} ${r.id}) … | `r.id` | corrigir | verificado, FORA da regex: id de outra apuração, já carregada; apuração = tributo + período; de outra unidade, "outra apuração"; guarda em `mensagensIdInterno.lote6.integration.test.ts` |
-| 7 | `src/features/accounting/services/FiscalDocumentLifecycleService.ts:771` | AppError 422 | dfe_identidade_divergente: chave já registrada no documento ${jaUsada.id} | `jaUsada.id` | corrigir | verificado, FORA da regex: id de outro documento, já carregado; rótulo de documento fiscal pendente do dono (lote 7) |
-| 7 | `src/features/accounting/services/FiscalDocumentLifecycleService.ts:800` | AppError 422 | dfe_identidade_divergente: chave já registrada no documento ${outro.id} | `outro.id` | corrigir | verificado, FORA da regex: id de outro documento, já carregado; rótulo de documento fiscal pendente do dono (lote 7) |
-| 7 | `src/features/accounting/services/IssBeneficioMunicipalService.ts:95` | ConflictError | Já existe benefício do Município … ('${conflito.id}', desde …) | `conflito.id` | corrigir | verificado, FORA da regex: id de outro benefício, já carregado; rótulo pendente do dono (lote 7) |
-| 7 | `src/features/accounting/services/WithholdingProfileService.ts:126` | ConflictError | VIGENCIA_SOBREPOSTA: … (id ${conflito.id}) … | `conflito.id` | corrigir | verificado, FORA da regex: id de outro perfil, já carregado; rótulo pendente do dono (lote 7) |
+| 7 | `src/features/accounting/services/FiscalDocumentLifecycleService.ts:771` | AppError 422 | dfe_identidade_divergente: chave já registrada no documento ${jaUsada.id} | `jaUsada.id` | corrigir | verificado, FORA da regex: id de outro documento, já carregado; tipo + número + série, sem número tipo + data; de outra unidade, "outro documento"; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
+| 7 | `src/features/accounting/services/FiscalDocumentLifecycleService.ts:800` | AppError 422 | dfe_identidade_divergente: chave já registrada no documento ${outro.id} | `outro.id` | corrigir | verificado, FORA da regex: id de outro documento, já carregado; tipo + número + série, sem número tipo + data; de outra unidade, "outro documento"; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
+| 7 | `src/features/accounting/services/IssBeneficioMunicipalService.ts:95` | ConflictError | Já existe benefício do Município … ('${conflito.id}', desde …) | `conflito.id` | corrigir | verificado, FORA da regex: id de outro benefício, já carregado; município + serviço + início da vigência; guarda em `mensagensIdInterno.lote7.integration.test.ts` |
+| 7 | `src/features/accounting/services/WithholdingProfileService.ts:126` | ConflictError | VIGENCIA_SOBREPOSTA: … (id ${conflito.id}) … | `conflito.id` | corrigir | verificado, FORA da regex: id de outro perfil, já carregado; natureza do serviço por extenso + vigência; guarda em `mensagensIdInterno.lote7.integration.test.ts` |

@@ -1,5 +1,8 @@
-import type { TaxAssessment } from 'generated/prisma';
+import type { AccountantAssignment, FiscalDocument, TaxAssessment, TaxOptimizationSuggestion } from 'generated/prisma';
 import type { AccountingScope } from './AccountingScope';
+import { scopeDay } from './dates';
+import type { NaturezaServico } from './retencaoParams';
+import type { TaxPractice } from './taxOptimization';
 
 /**
  * FIX-TESTES item 5, lotes 6 e 7 — o nome pelo qual a mensagem de erro cita um registro (F-MSG-2 a1): nunca o id interno.
@@ -39,3 +42,68 @@ export function daApuracaoComLancamento(
   const numero = entry.entryNumber === null ? 'lançamento sem número' : `lançamento nº ${entry.entryNumber}`;
   return `da ${describeApuracao(scope, row)} (${numero} de ${dataBr(entry.date)} — ${entry.description.replace(` (apuração ${row.id})`, '')})`;
 }
+
+/** "Maria Contadora, iniciada em 10/03/2026"; nunca aceita ⇒ "…, com convite de 02/04/2026"; contato sem nome ⇒ "contador". */
+export function describeAtribuicao(scope: AccountingScope, a: Pick<AccountantAssignment, 'activeFrom' | 'createdAt'>, nome: string | undefined): string {
+  const inicio = a.activeFrom ? `iniciada em ${dataBr(scopeDay(scope, a.activeFrom))}` : `com convite de ${dataBr(scopeDay(scope, a.createdAt))}`;
+  return `${nome || 'contador'}, ${inicio}`;
+}
+
+const PRATICA_PT: Record<TaxPractice, string> = {
+  CRITERIO_CARGA: 'rateio do combo pela carga tributária',
+  COMBO_DESCONTO_ALOCADO: 'desconto alocado no combo',
+  PRINCIPAL_ACESSORIO: 'venda principal e acessória',
+  SEGREGACAO_NCM: 'segregação da receita por NCM',
+  FATOR_R_FOLHA: 'fator R pela folha',
+  TROCA_DE_REGIME: 'troca de regime tributário',
+  REMUNERACAO_SOCIO: 'remuneração do sócio',
+  SALAO_PARCEIRO_CONTRATO: 'contrato de salão-parceiro',
+  SUBLIMITE: 'sublimite do Simples',
+  INTERDEPENDENCIA: 'interdependência entre empresas',
+  RETENCAO_SOFRIDA: 'retenção sofrida',
+  CREDITO_NAO_TOMADO: 'crédito não tomado',
+  PRESUNCAO_HOSPITALAR: 'presunção de serviço hospitalar',
+  ISS_UNIPROFISSIONAL: 'ISS de sociedade uniprofissional',
+  NFSE_PACOTE_POR_CONSUMO: 'NFS-e do pacote por consumo',
+  NBS_SAUDE_2027: 'NBS de saúde em 2027',
+  ENQUADRAMENTO_SERVICO: 'enquadramento do serviço',
+};
+
+/** Sugestão de economia: tipo + período (competência ou ano de que ela trata; nas demais, o dia em que foi feita). */
+export function describeSugestao(
+  scope: AccountingScope,
+  s: Pick<TaxOptimizationSuggestion, 'practice' | 'subjectType' | 'subjectId' | 'createdAt'>,
+): string {
+  const tipo = `sugestão "${(PRATICA_PT as Record<string, string | undefined>)[s.practice] ?? s.practice}"`;
+  if (s.subjectType === 'COMPETENCIA') return `${tipo} da competência ${s.subjectId.split('-').reverse().join('/')}`;
+  return s.subjectType === 'ANO' ? `${tipo} do ano de ${s.subjectId}` : `${tipo} de ${dataBr(scopeDay(scope, s.createdAt))}`;
+}
+
+const DOCUMENTO_PT: Record<string, string> = { NFSE: 'NFS-e', NFE: 'NF-e', NFCE: 'NFC-e' };
+
+/** "NFS-e nº 42, série 3"; sem número, "NFS-e de 14/09/2026"; de outra unidade, "outro documento". */
+export function describeDocumentoFiscal(
+  scope: Pick<AccountingScope, 'unitId'>,
+  d: Pick<FiscalDocument, 'unitId' | 'kind' | 'nNFSe' | 'numero' | 'serie' | 'dCompet'>,
+): string {
+  if (!mesmaUnidade(scope, d)) return 'outro documento';
+  const numero = d.kind === 'NFSE' ? d.nNFSe : d.numero;
+  return `${DOCUMENTO_PT[d.kind] ?? d.kind} ${numero ? `nº ${numero}, série ${d.serie}` : `de ${dataBr(d.dCompet)}`}`;
+}
+
+/** Serviços do benefício municipal de ISS. Lista vazia = o benefício vale para todos. */
+export const describeServicos = (prefixos: readonly string[]): string =>
+  prefixos.length === 0 ? 'todos os serviços' : `${prefixos.length === 1 ? 'serviço' : 'serviços'} ${prefixos.join(', ')}`;
+
+export const NATUREZA_SERVICO_PT: Record<NaturezaServico, string> = {
+  SERVICO_PROFISSIONAL: 'serviço profissional',
+  LIMPEZA_CONSERVACAO_SEGURANCA_LOCACAO: 'limpeza, conservação, segurança, vigilância ou locação de mão de obra',
+  COMISSAO_PROPAGANDA: 'comissão ou propaganda',
+  CESSAO_MAO_DE_OBRA: 'cessão de mão de obra',
+  TRABALHO_NAO_ASSALARIADO_PF: 'trabalho não assalariado de pessoa física',
+  OUTRO: 'outro serviço',
+};
+
+/** Vigência de/até no texto: "vigente desde 01/01/2026, em aberto" ou "vigente de 01/01/2026 a 31/12/2026". */
+export const describeVigencia = (desde: string, ate: string | null): string =>
+  ate ? `vigente de ${dataBr(desde)} a ${dataBr(ate)}` : `vigente desde ${dataBr(desde)}, em aberto`;
