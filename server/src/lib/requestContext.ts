@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import type { SessionTransport } from './sessionCookie';
 
 /**
  * requestContext — per-request identity carried across `await` without threading it through every call
@@ -16,6 +17,8 @@ export interface RequestContext {
   route: string;
   /** Set only after the token is validated. */
   userId?: string;
+  /** Por onde a sessão chegou; preenchido junto com `userId`. */
+  transport?: SessionTransport;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();

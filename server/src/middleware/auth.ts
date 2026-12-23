@@ -4,6 +4,7 @@ import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/requestContext';
 import { accessFromMembership } from '@/features/tenantAccess/public';
+import { setSessionCookie } from '@/lib/sessionCookie';
 import { rejectForeignOrigin } from './originGuard';
 import { isApiPath, matchesSegmentPrefix, normalizeForMatch, routedMethod } from './requestRouting';
 
@@ -163,9 +164,14 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     req.tenantAccess = member?.access;
     // Nó OBS, item 3: every later log line carries the user id. Only the id — never email or name.
     const ctx = requestContext.get();
-    if (ctx) ctx.userId = req.headers['x-user-id'];
+    if (ctx) {
+      ctx.userId = req.headers['x-user-id'];
+      ctx.transport = transport;
+    }
     // Escrita com a sessão no cookie só vale se saiu da tela: o navegador manda o cookie sozinho, o `Origin` não mente.
     if (fromCookie && rejectForeignOrigin(req, res, pathname, { originRequired: true })) return;
+    // Quem ainda está no cookie antigo recebe o novo com o mesmo token: ninguém é deslogado, nenhuma versão muda.
+    if (transport === 'legacy-cookie' && payload.exp !== undefined) setSessionCookie(res, token, payload.exp);
     req.headers['x-user-role'] = String(payload.role || '');
     if (payload.email) req.headers['x-user-email'] = String(payload.email);
     if (payload.name) req.headers['x-user-name'] = String(payload.name);
