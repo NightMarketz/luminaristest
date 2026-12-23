@@ -522,7 +522,10 @@ export class ProfitDistributionService {
       return await this.estornarEConcluir(scope, row);
     } catch (error) {
       // Outra chamada concluiu enquanto esta falhava: está cancelado, e gravar a pendência agora a deixaria órfã na bandeja.
-      const agora = await this.repo.findById(scope.ownerUserId, row.id).catch(() => null);
+      const agora = await this.repo.findById(scope.ownerUserId, row.id).catch((releitura: unknown) => {
+        logger.warn('Distribuição de lucros: não deu para reler o status depois da falha do cancelamento (a pendência é gravada)', { id: row.id, error: releitura });
+        return null;
+      });
       if (agora?.status === 'CANCELLED') return agora;
       await this.pendingRecorder.recordCancelFailure(
         { ...scope, unitId: row.unitId },
