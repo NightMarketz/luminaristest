@@ -4096,7 +4096,11 @@
       "REINF_ECD_INDEFINIDA": "Answer in the fiscal profile whether the company must file the ECD: EFD-Reinf reports it.",
       "REINF_SEM_EVENTO_GERAVEL": "There is something to report to EFD-Reinf that the system does not generate yet. Check with the accountant.",
       "REINF_ENTRADA_INVALIDA": "EFD-Reinf could not be generated with the current data. Fix what the detail says.",
-      "REINF_FATOS_ESTORNADOS": "The events behind the EFD-Reinf batch were reversed and nothing is left to report. If the batch was sent, check the removal."
+      "REINF_FATOS_ESTORNADOS": "The events behind the EFD-Reinf batch were reversed and nothing is left to report. If the batch was sent, check the removal.",
+      "MIT_APURACAO_PENDENTE": "A tax assessment for the month still needs confirmation before the MIT file can be generated.",
+      "MIT_SEM_DEBITO": "There is no debt for the MIT file this month. Check DCTFWeb on the portal.",
+      "MIT_LC224_LIMINAR": "The company has an injunction against LC 224: declaring the suspension depends on the accountant.",
+      "MIT_CADASTRO_INCOMPLETO": "Complete the registration data to generate the MIT file."
     },
     "notice": {
       "AVISO_DA_APURACAO": "Assessment notice",

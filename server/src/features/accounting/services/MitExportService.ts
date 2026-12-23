@@ -40,6 +40,23 @@ export class MitExportService {
   /** Item 10 — POST /api/accounting/mit-exports. */
   async gerar(scope: AccountingScope, input: MitExportRequest): Promise<MitExportCreatedView> {
     if (!this.policy.canManageTaxAssessment(scope)) throw new ForbiddenError('Você não tem permissão para gerar o arquivo do MIT.');
+    return this.gerarArquivo(scope, input);
+  }
+
+  /** CICLO-FISCAL PR-3 (item 20) — porta da plataforma: a mesma geração, sem policy de usuário; o autor é o do escopo. */
+  async gerarPeloSistema(scope: AccountingScope, input: MitExportRequest): Promise<MitExportCreatedView> {
+    return this.gerarArquivo(scope, input);
+  }
+
+  /** CICLO-FISCAL PR-3 — o último arquivo do PA e se ele está defasado (mesma conta da listagem). */
+  async vigentePeloSistema(ownerUserId: string, ano: number, mes: number): Promise<{ id: string; defasado: boolean } | null> {
+    const ultimo = (await this.repo.findByYear(ownerUserId, ano)).find((r) => r.mes === mes);
+    if (!ultimo) return null;
+    const hoje = new Set(apuracoesDoPa(await this.confirmadasDoPa(ownerUserId, ano, mes), ano, mes).map((a) => a.id));
+    return { id: ultimo.id, defasado: toView(ultimo, hoje).defasado };
+  }
+
+  private async gerarArquivo(scope: AccountingScope, input: MitExportRequest): Promise<MitExportCreatedView> {
     const { anoCalendario: ano, mes } = input;
 
     const perfil = await this.companyProfileRepo.findByYear(scope, ano);

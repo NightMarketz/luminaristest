@@ -4096,7 +4096,11 @@
       "REINF_ECD_INDEFINIDA": "Responda no perfil fiscal se a empresa é obrigada à ECD: a EFD-Reinf informa isso.",
       "REINF_SEM_EVENTO_GERAVEL": "Há fato a declarar na EFD-Reinf que o sistema ainda não gera. Confira com o contador.",
       "REINF_ENTRADA_INVALIDA": "A EFD-Reinf não pôde ser gerada com os dados atuais. Corrija o que o detalhe indica.",
-      "REINF_FATOS_ESTORNADOS": "Os fatos do lote da EFD-Reinf foram estornados e não sobrou nada a declarar. Se o lote foi transmitido, confira a exclusão."
+      "REINF_FATOS_ESTORNADOS": "Os fatos do lote da EFD-Reinf foram estornados e não sobrou nada a declarar. Se o lote foi transmitido, confira a exclusão.",
+      "MIT_APURACAO_PENDENTE": "Falta confirmar apuração do mês para gerar o arquivo do MIT.",
+      "MIT_SEM_DEBITO": "Não há débito para o arquivo do MIT neste mês. Confira a DCTFWeb no portal.",
+      "MIT_LC224_LIMINAR": "A empresa tem liminar contra a LC 224: a declaração da suspensão depende do contador.",
+      "MIT_CADASTRO_INCOMPLETO": "Complete o cadastro para gerar o arquivo do MIT."
     },
     "notice": {
       "AVISO_DA_APURACAO": "Aviso da apuração",
