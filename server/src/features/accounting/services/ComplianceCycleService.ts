@@ -240,7 +240,7 @@ export class ComplianceCycleService {
   /** Leva a linha a `to`; o que a tabela não permite direto passa pelo estado do meio, na mesma transação. */
   private async move(ownerUserId: string, row: TaxObligationOccurrence, to: OccurrenceState, data: OccurrenceTransitionData, tx: Prisma.TransactionClient, reason?: string): Promise<TaxObligationOccurrence> {
     const from = row.state as OccurrenceState;
-    const via = OCCURRENCE_TRANSITIONS[from].includes(to) ? undefined : OCCURRENCE_TRANSITIONS[from].find((state) => OCCURRENCE_TRANSITIONS[state].includes(to));
+    const via = isFinal(from) || OCCURRENCE_TRANSITIONS[from].includes(to) ? undefined : OCCURRENCE_TRANSITIONS[from].find((state) => OCCURRENCE_TRANSITIONS[state].includes(to));
     const step = via ? await this.deps.repo.transition(ownerUserId, row.id, { from, to: via, version: row.version }, {}, tx) : row;
     return this.deps.repo.transition(ownerUserId, row.id, { from: step.state as OccurrenceState, to, version: step.version, reason }, data, tx);
   }

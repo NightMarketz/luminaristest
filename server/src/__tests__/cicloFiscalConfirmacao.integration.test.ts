@@ -351,6 +351,23 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
       await razaoConfere(corrida);
     }, 240_000);
 
+    it('confirmada e depois marcada como paga: de final só se sai desfazendo; desfeita, a passada reencontra a mesma apuração, sem 2ª linha nem 2º lançamento', async () => {
+      const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
+      const ciclo = getFactory().getComplianceCycleService();
+      await receita(pj, '2026-11-10');
+      await passar('2026-12-07');
+      const confirmada = await oc(pj, 'PIS');
+      await ciclo.mark(pj.scope, confirmada.id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'PAID' });
+      const { ocorrencias: _marcadas, auditoria: _eventos, ...antes } = await foto(pj);
+      await expect(ciclo.mark(pj.scope, confirmada.id, { unitId: pj.unitId, state: 'WAIVED', kind: 'WAIVED', reason: 'engano' })).rejects.toMatchObject({ errorCode: 'TAX_OBLIGATION_INVALID_TRANSITION' });
+
+      expect(await ciclo.unmark(pj.scope, confirmada.id)).toMatchObject({ state: 'EXPECTED', marked: false });
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 0 });
+      expect(await oc(pj, 'PIS')).toMatchObject({ state: 'CONFIRMED', sourceId: confirmada.sourceId, notice: null, markedById: null });
+      expect(await foto(pj)).toMatchObject(antes);
+      await razaoConfere(pj);
+    }, 240_000);
+
     it('irmã encerrada à mão, à espera da pessoa ou com outra entrada: nenhuma das duas se confirma, e o motivo aparece', async () => {
       const casos: Array<[Prisma.TaxObligationOccurrenceUncheckedUpdateInput, RegExp]> = [
         [{ state: 'COMPLETED' }, /já foi encerrada, ou espera você/],
