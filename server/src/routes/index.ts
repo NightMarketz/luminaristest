@@ -38,6 +38,7 @@ import bankSettlementRoutes from './bankSettlements';
 import lalurRoutes from './lalur';
 import dpRoutes from './dp';
 import taxAssessmentRoutes from './taxAssessments';
+import taxObligationRoutes from './taxObligations';
 import mitExportRoutes from './mitExports';
 import reinfBatchRoutes from './reinfBatches';
 import simplesRoutes from './simples';
@@ -79,6 +80,7 @@ router.use('/analytics', analyticsRoutes);
 router.use('/analytics/definitions', analyticsDefinitionsRoutes);
 router.use('/crm', crmRoutes);
 router.use('/accounting/tax-assessments', taxAssessmentRoutes); // BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7) — antes de /accounting
+router.use('/accounting/tax-obligations', taxObligationRoutes); // BE-INCR-CICLO-FISCAL PR-1 — antes de /accounting
 router.use('/accounting/simples', simplesRoutes); // BE-INCR-SIMPLES-NACIONAL PR-2 (nó X14) — antes de /accounting
 router.use('/accounting/mit-exports', mitExportRoutes); // BE-INCR-MIT-EXPORT PR-2 (nó X9) — antes de /accounting
 router.use('/accounting/reinf/batches', reinfBatchRoutes); // BE-INCR-EFD-REINF PR-1 — antes de /accounting
