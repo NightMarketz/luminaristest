@@ -35,6 +35,7 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
 import { StockAdjustmentMapper } from '../domain/mappers/StockAdjustmentMapper';
+import { OPENING_GUARD_SOURCE_TYPES } from '../domain/openingOverlapPlan';
 import {
   ADJUSTMENT_INTENT_STATUSES,
   ADJUSTMENT_LEASE_MS,
@@ -649,12 +650,14 @@ export class StockAdjustmentService {
   /**
    * Double-counting guard, direction 1 (ADR D4): the imported opening balance (`I`) already debited stock in the ledger, so the
    * adjustment posts only what goes past it. Imported minus the coverage (`C`) live adjustments already hold (this one still
-   * holds 0), read under the write lock (`tx`): two simultaneous loads cannot take the same cents. Until PR-3b (EV-16) the
-   * coverage of an adjustment is its `coveredCents`.
+   * holds 0), read under the write lock (`tx`): two simultaneous loads cannot take the same cents. The coverage of an adjustment is
+   * its `coveredCents` and what the guard for a balance that came or went later (EV-16) added to it: that one credits the stock
+   * account by what it covers, so its debit balance comes in with the opposite sign.
    */
   private async coverage(scope: AccountingScope, valueCents: number, tx?: Prisma.TransactionClient): Promise<number> {
     const importedCents = await this.postingRepo.sumLiveBalanceBySource(scope, ESTOQUES_CODE, OPENING_BALANCE_IMPORT_SOURCE_TYPE, tx);
-    const takenCents = await this.adjustmentRepo.sumCoveredCents(scope, tx);
+    let takenCents = await this.adjustmentRepo.sumCoveredCents(scope, tx);
+    for (const guard of OPENING_GUARD_SOURCE_TYPES) takenCents -= await this.postingRepo.sumLiveBalanceBySource(scope, ESTOQUES_CODE, guard, tx);
     return Math.min(valueCents, Math.max(0, importedCents - takenCents));
   }
 
