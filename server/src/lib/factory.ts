@@ -1305,9 +1305,12 @@ export class ApplicationFactory {
     };
 
     // Services (handling inter-dependencies)
+    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
+    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
+
     const knowledgeGraphService = new KnowledgeGraphService(
       this.repositories.knowledgeGraph,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     const dynamicTableService = new DynamicTableService(
@@ -1342,9 +1345,6 @@ export class ApplicationFactory {
       this.repositories.chatInstance,
       this.policies.chatMessage
     );
-
-    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
-    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
 
     const crmPipelineService = new CrmPipelineService(
       dynamicTableService,

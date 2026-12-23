@@ -1533,20 +1533,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/chat/services/KnowledgeGraphService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/chat/services/LuminarisAgentService.ts",
     "to": "src/features/documents/dtos/DocumentDto.ts",
     "unresolvedTo": "../../documents/dtos/DocumentDto",
@@ -3642,20 +3628,6 @@
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/chat/services/KnowledgeGraphService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
