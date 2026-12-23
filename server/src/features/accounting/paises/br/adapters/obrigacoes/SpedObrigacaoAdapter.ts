@@ -14,6 +14,8 @@ import type { FileOutcome, ObligationFilePort, OccurrenceRef } from '../../../..
 import type { IAccountingContactRepository } from '../../../../repositories/IAccountingContactRepository';
 import type { ICompanyFiscalProfileRepository } from '../../../../repositories/ICompanyFiscalProfileRepository';
 import type { IDataExchangeRepository } from '../../../../repositories/IDataExchangeRepository';
+import type { IAccountingPeriodRepository } from '../../../../repositories/IAccountingPeriodRepository';
+import type { ExerciseClosingService } from '../../../../services/ExerciseClosingService';
 import type { IJournalEntryRepository } from '../../../../repositories/IJournalEntryRepository';
 import type { CompanyFiscalProfileService } from '../../../../services/CompanyFiscalProfileService';
 import { SPED_ECF_REAL_JOB_KIND, type SpedEcfRealGenerationService } from '../../../../services/SpedEcfRealGenerationService';
@@ -26,6 +28,8 @@ export interface SpedObrigacaoDeps {
   ecfReal: Pick<SpedEcfRealGenerationService, 'gerarPeloSistema'>;
   jobs: Pick<IDataExchangeRepository, 'listJobs' | 'countLedgerEntries' | 'countUnitsWithLedger' | 'findLastGenerationWithRequest' | 'hasSignedOrDeliveredFile'>;
   journal: Pick<IJournalEntryRepository, 'findBySource'>;
+  closing: Pick<ExerciseClosingService, 'resultBalances'>;
+  periods: Pick<IAccountingPeriodRepository, 'list'>;
   profiles: Pick<ICompanyFiscalProfileRepository, 'findByYear'>;
   prefill: Pick<CompanyFiscalProfileService, 'perfilParaGeracao'>;
   contacts: Pick<IAccountingContactRepository, 'findById'>;
@@ -110,7 +114,7 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
         'SPED_MAIS_DE_UMA_UNIDADE',
       );
     }
-    if (!(await this.deps.journal.findBySource(scope, CLOSING_SOURCE_TYPE, closingSourceId(year)))) {
+    if (!(await this.deps.journal.findBySource(scope, CLOSING_SOURCE_TYPE, closingSourceId(year))) && !(await this.encerradoSemResultado(scope, year))) {
       throw new FaltaNoPedido(`Encerre o exercício de ${year} antes de gerar a ${obligation}.`, 'YEAR_NOT_CLOSED');
     }
     const { target, kind } = this.layout(obligation, perfil.regime as RegimeEmpresa, year);
@@ -136,6 +140,14 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
     if (!base) throw new FaltaNoPedido(`A primeira ${obligation} é gerada pela tela do SPED; o sistema repete os dados dela depois.`, 'SPED_SEM_GERACAO_ANTERIOR');
     const pedido = await this.montar(scope, target, year, perfil, base.pedido as Pedido);
     return this.gerado(obligation, await this.chamar(scope, target, pedido), true);
+  }
+
+  /** Sem saldo de resultado não há lançamento de encerramento a fazer: vale o ano com todos os períodos fechados. */
+  private async encerradoSemResultado(scope: AccountingScope, year: number): Promise<boolean> {
+    const periodos = await this.deps.periods.list(scope, year);
+    if (periodos.length === 0 || periodos.some((p) => p.status !== 'SOFT_CLOSED' && p.status !== 'HARD_CLOSED')) return false;
+    const { resultAccounts, balByAccount } = await this.deps.closing.resultBalances(scope, year);
+    return resultAccounts.every((conta) => (balByAccount.get(conta.id) ?? 0) === 0);
   }
 
   private gerado(obligation: 'ECD' | 'ECF', jobId: string, created: boolean): FileOutcome {

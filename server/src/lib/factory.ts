@@ -2275,6 +2275,14 @@ export class ApplicationFactory {
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECF)
       this.repositories.partner, // BE-INCR-ECF-Y600: sócios do Y600
     );
+    const exerciseClosingService = new ExerciseClosingService(
+      this.repositories.account,
+      this.repositories.posting,
+      postingService,
+      this.policies.accounting,
+      new TaxProvisionClosingGuard(this.repositories.taxAssessment), // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente (adaptador BR da porta ClosingGuard)
+    );
+
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2557,13 +2565,7 @@ export class ApplicationFactory {
       // service SAIU (item 6 — L100/L300 são recuperados pelo PVA do K155/K156, pp.224/232). ECF 3C:
       // consulta o LalurService para o diagnóstico da Parte B (item 11) e a abertura C3 do M010.
       spedEcfReal: spedEcfRealGenerationService,
-      exerciseClosing: new ExerciseClosingService(
-        this.repositories.account,
-        this.repositories.posting,
-        postingService,
-        this.policies.accounting,
-        new TaxProvisionClosingGuard(this.repositories.taxAssessment), // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente (adaptador BR da porta ClosingGuard)
-      ),
+      exerciseClosing: exerciseClosingService,
       payable: payableService,
       withholding: withholdingService, // RETENCOES-FONTE PR-2
       receivable: receivableService,
@@ -2729,6 +2731,8 @@ export class ApplicationFactory {
             ecfReal: spedEcfRealGenerationService,
             jobs: this.repositories.dataExchange,
             journal: this.repositories.journalEntry,
+            closing: exerciseClosingService,
+            periods: this.repositories.accountingPeriod,
             profiles: this.repositories.companyFiscalProfile,
             prefill: companyFiscalProfileService,
             contacts: this.repositories.accountingContact,

@@ -16,6 +16,7 @@ import type { OccurrenceRef } from '@/features/accounting/ports/ObligationHandle
 import { AccountingContactRepository } from '@/features/accounting/repositories/AccountingContactRepository';
 import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { DataExchangeRepository } from '@/features/accounting/repositories/DataExchangeRepository';
+import { AccountingPeriodRepository } from '@/features/accounting/repositories/AccountingPeriodRepository';
 import { JournalEntryRepository } from '@/features/accounting/repositories/JournalEntryRepository';
 import { toJobResponse } from '@/features/accounting/services/dataExchangeMappers';
 import { SpedObrigacaoAdapter, type SpedObrigacaoDeps } from '../SpedObrigacaoAdapter';
@@ -38,6 +39,8 @@ const deps = (over: Partial<SpedObrigacaoDeps> = {}): SpedObrigacaoDeps => ({
   ecfReal: factory().getSpedEcfRealGenerationService(),
   jobs: new DataExchangeRepository(),
   journal: new JournalEntryRepository(),
+  closing: factory().getExerciseClosingService(),
+  periods: new AccountingPeriodRepository(),
   profiles: new CompanyFiscalProfileRepository(),
   prefill: factory().getCompanyFiscalProfileService(),
   contacts: new AccountingContactRepository(),
@@ -151,6 +154,22 @@ describe('ECD', () => {
     await encerrar(2025);
     expect(await falta('ECD', 2025)).toMatchObject({ code: 'SPED_SEM_GERACAO_ANTERIOR' });
     expect(await jobs()).toEqual([]);
+  });
+
+  // L-20261223-175220-ba54: sem resultado não há encerramento a lançar; vale o ano com os períodos fechados.
+  it('exercício sem resultado: com período aberto continua YEAR_NOT_CLOSED; todos fechados, passa do encerramento', async () => {
+    await perfil(2025);
+    const periodos = (status: 'OPEN' | 'SOFT_CLOSED' | 'HARD_CLOSED', month?: number) => prisma.accountingPeriod.updateMany({ where: { userId: pj, year: 2025, month }, data: { status } });
+    await periodos('SOFT_CLOSED');
+    await periodos('OPEN', 2);
+    expect(await falta('ECD', 2025)).toMatchObject({ code: 'YEAR_NOT_CLOSED' });
+    await periodos('HARD_CLOSED', 2);
+    expect(await falta('ECD', 2025)).toMatchObject({ code: 'SPED_SEM_GERACAO_ANTERIOR' });
+    // Com saldo de resultado, fechar os períodos não dispensa o encerramento.
+    await periodos('OPEN');
+    await lancar('2025-01-10');
+    await periodos('SOFT_CLOSED');
+    expect(await falta('ECD', 2025)).toMatchObject({ code: 'YEAR_NOT_CLOSED' });
   });
 
   it('a geração da pessoa neste ano vale; o pedido fica guardado e não sai na resposta', async () => {

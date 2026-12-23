@@ -65,27 +65,7 @@ export class ExerciseClosingService {
     // X7 item 18 / X8 item 19: pré-requisito de fora do razão (BR: provisão de tributo pendente) pela porta ClosingGuard.
     await this.closingGuard.assertCanClose(scope, year);
 
-    // Pre-closing result of THIS exercise: the current-year window [1 Jan .. 31 Dec], EXCLUDING
-    // the closing entry itself. Result accounts are annual — bounding from 1 Jan is what keeps a
-    // SECOND annual close correct: without it, excluding every 'closing' entry would re-inflate a
-    // prior *closed* year's operational movement into this read and over-post (I155(dez)≠0 → PVA
-    // rejeita). This is the SAME window incomeStatement/DRE uses (AccountingReportService), so
-    // I355 and J150 agree. Year 1 is unaffected (1 Jan = inception).
-    const dtIni = new Date(Date.UTC(year, 0, 1));
-    const dtFin = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
-    const [accounts, totals] = await Promise.all([
-      this.accountRepo.findManyByUnit(scope),
-      this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, {
-        from: dtIni,
-        to: dtFin,
-        excludeSourceTypes: [CLOSING_SOURCE_TYPE],
-      }),
-    ]);
-
-    const balByAccount = new Map(totals.map((t) => [t.accountId, t.debitCents - t.creditCents]));
-    const resultAccounts = accounts
-      .filter((a) => a.acceptsEntries && (a.nature === 'Revenue' || a.nature === 'Expense'))
-      .sort((a, b) => a.code.localeCompare(b.code)); // determinismo
+    const { resultAccounts, balByAccount, dtFin } = await this.resultBalances(scope, year);
 
     // One leg per result account with a non-zero balance: post the OPPOSITE side to zero it.
     const lines: PostEntryInput['lines'] = [];
@@ -131,6 +111,36 @@ export class ExerciseClosingService {
     };
 
     return this.posting.postEntry(scope, input);
+  }
+
+  /**
+   * A leitura de saldos do encerramento, também para quem precisa saber se há o que encerrar (CICLO-FISCAL,
+   * L-20261223-175220-ba54). `resultAccounts` = contas de resultado; `balByAccount` = débito − crédito no ano.
+   */
+  public async resultBalances(scope: AccountingScope, year: number) {
+    // Pre-closing result of THIS exercise: the current-year window [1 Jan .. 31 Dec], EXCLUDING
+    // the closing entry itself. Result accounts are annual — bounding from 1 Jan is what keeps a
+    // SECOND annual close correct: without it, excluding every 'closing' entry would re-inflate a
+    // prior *closed* year's operational movement into this read and over-post (I155(dez)≠0 → PVA
+    // rejeita). This is the SAME window incomeStatement/DRE uses (AccountingReportService), so
+    // I355 and J150 agree. Year 1 is unaffected (1 Jan = inception).
+    const dtIni = new Date(Date.UTC(year, 0, 1));
+    const dtFin = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+    const [accounts, totals] = await Promise.all([
+      this.accountRepo.findManyByUnit(scope),
+      this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, {
+        from: dtIni,
+        to: dtFin,
+        excludeSourceTypes: [CLOSING_SOURCE_TYPE],
+      }),
+    ]);
+
+    const balByAccount = new Map(totals.map((t) => [t.accountId, t.debitCents - t.creditCents]));
+    const resultAccounts = accounts
+      .filter((a) => a.acceptsEntries && (a.nature === 'Revenue' || a.nature === 'Expense'))
+      .sort((a, b) => a.code.localeCompare(b.code)); // determinismo
+
+    return { resultAccounts, balByAccount, dtFin };
   }
 
   /** MAX_CENTS policy ceiling guard (ACC-014): an accumulated result balance can exceed the
