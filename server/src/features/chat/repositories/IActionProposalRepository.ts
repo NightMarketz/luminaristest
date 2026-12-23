@@ -15,6 +15,8 @@ export interface IActionProposalRepository {
     deleteOldProposals(hours: number): Promise<void>;
     /** PR-7 item 31: a caixa única — as duas origens (chat e teammates) do dono, num status. */
     listByStatus(userId: string, status: ActionProposalStatus): Promise<ActionProposal[]>;
+    /** Propostas do dono de um `kind`, em qualquer status, da mais nova para a mais antiga (TEAMMATES PR-4 item 23). */
+    listByKind(userId: string, kind: string): Promise<ActionProposal[]>;
     /** Proposta do dono (outro dono ⇒ `null` ⇒ 404). */
     findOwned(userId: string, id: string, tx?: Prisma.TransactionClient): Promise<ActionProposal | null>;
     /** Troca o status só se ainda for `from` (corrida entre dois cliques): `false` = alguém chegou antes. */

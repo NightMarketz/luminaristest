@@ -8,8 +8,12 @@ import { randomBytes } from 'node:crypto';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader, resetDb } from '@test/helpers';
+import { InMemoryTurnQueue } from '../adapters/InMemoryTurnQueue';
+import { setTurnQueue } from '../adapters/turnQueueRegistry';
 
 const app = makeApp();
+// PR-4 item 22: sem fila as rotas respondem 503; aqui a fila em memória.
+setTurnQueue(new InMemoryTurnQueue());
 const KEY = 'sk-ant-api03-SEGREDO-DO-TENANT-9f3a';
 const KEYRING = `1:${randomBytes(32).toString('base64')}`;
 

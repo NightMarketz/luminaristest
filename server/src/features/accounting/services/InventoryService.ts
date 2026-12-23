@@ -1,16 +1,22 @@
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError, StockNotValuedError, StockShortageError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { InventoryItem } from 'generated/prisma';
 import { MAX_CENTS, centsFromDb } from '../models/money';
 import { divHalfUp } from '../models/retencaoParams';
+import { LEDGER_STATUSES } from '../models/ledgerStatus';
+import { ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE } from '../fixtures/ChartOfAccountsFixture';
 import {
+  INVENTORY_ADJUSTMENT_SOURCE_TYPE,
   INVENTORY_COGS_SOURCE_TYPE,
   INVENTORY_INBOUND_SOURCE_TYPE,
+  type AdjustmentMovementKind,
 } from '../models/Inventory.model';
 import type { IInventoryRepository } from '../repositories/IInventoryRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { IInventoryService } from './IInventoryService';
+import type { IPostingRepository } from '../repositories/IPostingRepository';
+import type { InventoryListView } from '../dtos/InventoryDto';
+import type { IInventoryAdjustmentService, IInventoryService } from './IInventoryService';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
@@ -60,6 +66,24 @@ export interface ReverseStockForReceiptParams {
   reversalDate: Date;
 }
 
+/** One product line of a stock adjustment (ADR-INCR-INVENTORY-AJUSTE D2/D8). */
+export interface ApplyAdjustmentParams {
+  productRef: string;
+  /** Signed and never zero: + entry, − exit. */
+  qtyDelta: number;
+  /**
+   * Total cost of the line in cents, unsigned. Required on an entry and on a REVERSAL (the ORIGINAL value of the line);
+   * any other exit is valued at the moving average here, so passing it is refused.
+   */
+  valueCents?: number;
+  kind: AdjustmentMovementKind;
+  /** The adjustment id, or `<id>:reversal` on its estorno. */
+  sourceId: string;
+  occurredAt: Date;
+  /** Label snapshot, kept only when this line creates the item. */
+  description?: string | null;
+}
+
 /**
  * InventoryService — perpetual inventory subledger (INCR-INVENTORY / ADR-INCR-INVENTORY). FIRST-CLASS
  * PRISMA, SUBLEDGER-ONLY.
@@ -80,22 +104,23 @@ export interface ReverseStockForReceiptParams {
  *   construction (Gate 2/D6).
  * - Concurrent baixas of one SKU serialize on the atomic `decrementForCogs` CAS (`where qtyOnHand ≥
  *   qty`, count===1 wins); `qtyOnHand` never goes negative (D4/Gate 1).
+ * - An adjustment line decrements by qty AND value (`decrementCoveringValue`): neither goes negative.
  * - READ-FIRST idempotency (Gap 3): a replay of the same `sourceId` finds the existing movement and
  *   returns its cents WITHOUT a second decrement/increment; the `@@unique` is only the backstop.
  * - Estorno re-credits at the ORIGINAL baixa cost read off the original COGS movement, never the
  *   current average (D8/Gate 6); `sourceId` = the reversal event id, distinct from the baixa key.
  *
- * `accountRepo`/`posting` are injected for parity with the AP/AR services and the factory wiring
- * (plan A1-5): the subledger-only body does not use them, but the constructor arity is fixed so the
- * ledger-adjacent seam (mapper/reconcile) attaches without a signature change.
+ * `accountRepo`/`postingRepo` only READ the ledger, for the list view's balances. `posting` is injected for parity
+ * with the AP/AR services (plan A1-5) and unused here.
  */
-export class InventoryService implements IInventoryService {
+export class InventoryService implements IInventoryService, IInventoryAdjustmentService {
   constructor(
     private readonly inventoryRepo: IInventoryRepository,
     private readonly accountRepo: IAccountRepository,
     private readonly posting: PostingService,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
+    private readonly postingRepo: IPostingRepository,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -111,6 +136,45 @@ export class InventoryService implements IInventoryService {
     }
     const skip = (params.page - 1) * params.limit;
     return this.inventoryRepo.findManyByUnit(scope, { status: params.status, skip, limit: params.limit });
+  }
+
+  /**
+   * The valued stock screen (BE-INCR-ESTOQUE-COM-VALOR EV-2): one page of items with the derived average cost, plus two
+   * balances of the whole unit. `ledgerDifferenceCents` is the `inventory` check of `TieOutDiagnosticService`.
+   */
+  async listInventoryView(
+    scope: AccountingScope,
+    params: { status?: string; page: number; limit: number },
+  ): Promise<InventoryListView> {
+    const { items, total } = await this.listInventory(scope, params);
+    const [subledgerCents, totals, stockAccount, openingAccount] = await Promise.all([
+      this.inventoryRepo.sumTotalValueCents(scope),
+      this.postingRepo.groupByAccount(scope, LEDGER_STATUSES),
+      this.accountRepo.findByCode(scope, ESTOQUES_CODE),
+      this.accountRepo.findByCode(scope, SALDOS_ABERTURA_A_CLASSIFICAR_CODE),
+    ]);
+    const debitBalance = (accountId: string | undefined): number => {
+      const row = totals.find((t) => t.accountId === accountId);
+      return row ? row.debitCents - row.creditCents : 0;
+    };
+    return {
+      items: items.map((item) => {
+        const totalValueCents = centsFromDb(item.totalValueCents);
+        // A purchase cancellation can leave a negative total (lacuna d3b8); `divHalfUp` only takes n ≥ 0.
+        const average = item.qtyOnHand > 0 ? Number(divHalfUp(BigInt(Math.abs(totalValueCents)), BigInt(item.qtyOnHand))) : null;
+        return {
+          id: item.id,
+          productRef: item.productRef,
+          description: item.description,
+          qtyOnHand: item.qtyOnHand,
+          totalValueCents,
+          averageCostCents: average !== null && totalValueCents < 0 ? -average : average,
+        };
+      }),
+      total,
+      ledgerDifferenceCents: debitBalance(stockAccount?.id) - subledgerCents,
+      openingToClassifyCents: openingAccount ? 0 - debitBalance(openingAccount.id) : null,
+    };
   }
 
   async getInventoryItem(scope: AccountingScope, id: string): Promise<InventoryItem> {
@@ -218,6 +282,8 @@ export class InventoryService implements IInventoryService {
    * movement and reuses its cents WITHOUT a second decrement — even a PARTIAL replay (some lines
    * applied before a crash) completes cleanly. Lines are aggregated by productRef first so a
    * multi-line same-product sale yields ONE movement per item (the @@unique is per item×sale).
+   *
+   * Every product without enough valued stock is named in one `StockNotValuedError`, thrown before the first write (EV-3).
    */
   async recordSaleCogs(
     scope: AccountingScope,
@@ -232,10 +298,13 @@ export class InventoryService implements IInventoryService {
 
     return this.inventoryRepo.runTransaction(async (tx) => {
       let totalCogsCents = 0;
+      const toBook: Array<{ item: InventoryItem; qty: number }> = [];
+      const notValued: Array<{ productRef: string; description?: string | null; missingQty: number }> = [];
       for (const [productRef, qty] of perProduct) {
         const item = await this.inventoryRepo.findByProductRef(scope, productRef, tx);
         if (!item) {
-          throw new ValidationError(`Estoque insuficiente: produto '${productRef}' não tem estoque valorado.`);
+          notValued.push({ productRef, missingQty: qty });
+          continue;
         }
 
         const existing = await this.inventoryRepo.findMovementBySource(
@@ -249,19 +318,25 @@ export class InventoryService implements IInventoryService {
           continue;
         }
 
-        if (item.qtyOnHand < qty || item.qtyOnHand <= 0) {
-          throw new ValidationError(`Estoque insuficiente para o produto '${item.description || productRef}'.`);
+        if (item.qtyOnHand < qty) {
+          notValued.push({ productRef, description: item.description, missingQty: qty - item.qtyOnHand });
+          continue;
         }
+        toBook.push({ item, qty });
+      }
+      if (notValued.length > 0) throw new StockNotValuedError(notValued);
+
+      for (const { item, qty } of toBook) {
         // Moving average derived in-tx; residue absorbed (D6). Never a persisted per-unit float.
         // Onda 2.3: em BigInt (HALF_UP), não `Math.round(float)` — total × qty passa de 2^53 com totais e saldos altos.
         // `qtyOnHand`/`qty` são Int (fração fora do MVP; `assertQty`), então não há fração a converter aqui.
-        const valueDelta = Number(divHalfUp(BigInt(centsFromDb(item.totalValueCents)) * BigInt(qty), BigInt(item.qtyOnHand)));
+        const valueDelta = this.valueAtAverageCost(item, qty);
 
         // Atomic CAS (D4): decrement qty+value ONLY if enough stock. count===1 wins; a loser (or a
         // concurrent baixa that drained the SKU) gets 0 and is rejected — qtyOnHand never negative.
         const won = await this.inventoryRepo.decrementForCogs(scope, item.id, qty, valueDelta, tx);
         if (won !== 1) {
-          throw new ValidationError(`Estoque insuficiente para o produto '${item.description || productRef}'.`);
+          throw new ValidationError(`Estoque insuficiente para o produto '${item.description || item.productRef}'.`);
         }
 
         await this.inventoryRepo.createMovement(
@@ -515,6 +590,85 @@ export class InventoryService implements IInventoryService {
   }
 
   // ---------------------------------------------------------------------------
+  // Stock adjustment line (ADR-INCR-INVENTORY-AJUSTE D2)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Books ONE line of a stock adjustment in the subledger, inside the CALLER's transaction: the document intent and every
+   * line commit or roll back together, so this never opens a transaction and never writes outside `tx`. Any throw must
+   * reach the caller's `$transaction`.
+   *
+   * READ-FIRST idempotent by (item, kind, `inventory.adjustment`, sourceId); the same key with another quantity or value is
+   * not a replay and is refused. No audit event here: the document owns it.
+   */
+  async applyAdjustmentInTx(
+    scope: AccountingScope,
+    tx: Prisma.TransactionClient,
+    params: ApplyAdjustmentParams,
+  ): Promise<{ valueCents: number }> {
+    if (!this.policy.canManageInventory(scope)) {
+      throw new ForbiddenError('Você não tem permissão para ajustar estoque.');
+    }
+    const { productRef, qtyDelta, kind, sourceId } = params;
+    const isEntry = qtyDelta > 0;
+    const qty = Math.abs(qtyDelta);
+    this.assertQty(qty);
+    if (kind === 'INBOUND' && !isEntry) throw new ValidationError('A entrada de estoque exige quantidade positiva.');
+    if (isEntry || kind === 'REVERSAL') {
+      if (params.valueCents === undefined) throw new ValidationError('Informe o valor da linha do ajuste de estoque.');
+      this.assertCents(params.valueCents);
+    } else if (params.valueCents !== undefined) {
+      throw new ValidationError('A saída de estoque é valorada pelo custo médio: não informe o valor.');
+    }
+
+    const item = isEntry
+      ? await this.ensureItem(scope, productRef, params.description ?? null, tx)
+      : await this.inventoryRepo.findByProductRef(scope, productRef, tx);
+    if (!item) throw this.shortageError(params, null, params.valueCents);
+
+    const existing = await this.inventoryRepo.findMovementBySource(
+      scope,
+      { inventoryItemId: item.id, kind, sourceType: INVENTORY_ADJUSTMENT_SOURCE_TYPE, sourceId },
+      tx,
+    );
+    if (existing) {
+      const bookedCents = Math.abs(centsFromDb(existing.valueCentsDelta));
+      if (existing.qtyDelta !== qtyDelta || (params.valueCents !== undefined && params.valueCents !== bookedCents)) {
+        throw new ConflictError('Este ajuste já movimentou o produto com outra quantidade ou valor.', 'ADJUSTMENT_KEY_REUSED');
+      }
+      return { valueCents: bookedCents };
+    }
+
+    if (!isEntry && item.qtyOnHand < qty) throw this.shortageError(params, item, params.valueCents);
+    const valueCents = params.valueCents ?? this.valueAtAverageCost(item, qty);
+
+    if (isEntry) {
+      const applied = await this.inventoryRepo.incrementForInbound(scope, item.id, qty, valueCents, tx);
+      if (applied !== 1) throw new ValidationError('Item de estoque não está disponível para ajuste.');
+    } else {
+      const won = await this.inventoryRepo.decrementCoveringValue(scope, item.id, qty, valueCents, tx);
+      if (won !== 1) {
+        throw this.shortageError(params, await this.inventoryRepo.findById(scope, item.id, tx), valueCents);
+      }
+    }
+
+    await this.inventoryRepo.createMovement(
+      {
+        inventoryItemId: item.id,
+        kind,
+        qtyDelta,
+        valueCentsDelta: isEntry ? valueCents : -valueCents,
+        occurredAt: params.occurredAt,
+        sourceType: INVENTORY_ADJUSTMENT_SOURCE_TYPE,
+        sourceId,
+        entryId: null,
+      },
+      tx,
+    );
+    return { valueCents };
+  }
+
+  // ---------------------------------------------------------------------------
   // Reconcile (tie-out safety net — D6/Gate 2)
   // ---------------------------------------------------------------------------
 
@@ -576,17 +730,38 @@ export class InventoryService implements IInventoryService {
     return perProduct;
   }
 
+  /** Moving-average cost of `qty` units (HALF_UP, BigInt). Callers guarantee `qtyOnHand >= qty > 0`. */
+  private valueAtAverageCost(item: InventoryItem, qty: number): number {
+    return Number(divHalfUp(BigInt(centsFromDb(item.totalValueCents)) * BigInt(qty), BigInt(item.qtyOnHand)));
+  }
+
+  /** What the valued stock (`item`, or null when the product has none) lacks to cover an exit of `valueCents`. */
+  private shortageError(params: ApplyAdjustmentParams, item: InventoryItem | null, valueCents = 0): StockShortageError {
+    const shortage = {
+      productRef: params.productRef,
+      missingQty: Math.max(0, Math.abs(params.qtyDelta) - (item?.qtyOnHand ?? 0)),
+      missingValueCents: Math.max(0, valueCents - centsFromDb(item?.totalValueCents ?? 0n)),
+    };
+    const label = item?.description || params.productRef;
+    const [prefix, what] = params.kind === 'REVERSAL' ? (['REVERSAL', 'o estorno'] as const) : (['ADJUSTMENT', 'a saída'] as const);
+    return shortage.missingQty > 0
+      ? new StockShortageError(`Falta estoque para ${what} do produto '${label}': ${shortage.missingQty} un.`, `${prefix}_NEEDS_STOCK`, shortage)
+      : new StockShortageError(`O valor em estoque do produto '${label}' não cobre ${what}.`, `${prefix}_NEEDS_VALUE`, shortage);
+  }
+
   /**
    * Return the live valuation row for a product, creating an empty one (qty 0 / value 0) if none
-   * exists. Runs in its OWN write so a P2002 from a concurrent first-receipt does not abort the
-   * caller's idempotency tx: on the race the loser re-reads the row the winner created.
+   * exists. Without `tx` it runs in its OWN write, so a P2002 from a concurrent first-receipt does not
+   * abort the caller's idempotency tx: on the race the loser re-reads the row the winner created.
+   * With `tx` the new row belongs to the caller's transaction and disappears if it rolls back.
    */
   private async ensureItem(
     scope: AccountingScope,
     productRef: string,
     description: string | null,
+    tx?: Prisma.TransactionClient,
   ): Promise<InventoryItem> {
-    const existing = await this.inventoryRepo.findByProductRef(scope, productRef);
+    const existing = await this.inventoryRepo.findByProductRef(scope, productRef, tx);
     if (existing) return existing;
 
     const { userId, unitId } = accountingScopeWhere(scope);
@@ -599,10 +774,10 @@ export class InventoryService implements IInventoryService {
         qtyOnHand: 0,
         totalValueCents: 0,
         status: 'ACTIVE',
-      });
+      }, tx);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const now = await this.inventoryRepo.findByProductRef(scope, productRef);
+        const now = await this.inventoryRepo.findByProductRef(scope, productRef, tx);
         if (now) return now;
       }
       throw error;
