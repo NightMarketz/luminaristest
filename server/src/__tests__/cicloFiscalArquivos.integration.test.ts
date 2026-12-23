@@ -10,6 +10,7 @@ import { resolveAccountingScopeInternal } from '@/features/platform/public/resol
 import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { MitExportService } from '@/features/accounting/services/MitExportService';
 import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA } from '@/features/accounting/services/TaxAssessmentRecalcService';
+import { AVISO_VALOR_MUDOU_APOS_MARCACAO } from '@/features/accounting/paises/br/adapters/obrigacoes/comum';
 import { PisCofinsConfirmSchema } from '@/features/accounting/dtos/PisCofinsDto';
 import { TaxAssessmentConfirmSchema } from '@/features/accounting/dtos/TaxAssessmentDto';
 import { authHeader, makeApp, pushTestSchema, seedUnit } from '@test/helpers';
@@ -66,6 +67,14 @@ const apuracoes = (pj: Pj, status?: string) => prisma.taxAssessment.findMany({ w
 /** "M11 PIS 65000", só as vivas. */
 const vivas = async (pj: Pj) => (await apuracoes(pj, 'CONFIRMED')).map((r) => `${r.periodo} ${r.tributo} ${r.aPagarCents}`);
 
+/** O razão das provisões: cada apuração viva com valor tem um lançamento vivo dela, do valor dela, e nenhum outro sobra. */
+async function razaoConfere(pj: Pj): Promise<void> {
+  const linhas = (await apuracoes(pj, 'CONFIRMED')).filter((r) => r.aPagarCents !== 0n);
+  const lancadas = await prisma.journalEntry.findMany({ where: { userId: pj.id, sourceType: 'tax.assessment.provision', status: 'Posted', reverses: null }, include: { postings: { include: { account: true } } } });
+  const aRecolher = (e: (typeof lancadas)[number]) => e.postings.filter((p) => p.account.code.startsWith('2.1.9.')).reduce((s, p) => s + BigInt(p.creditCents) - BigInt(p.debitCents), 0n);
+  const valor = Object.fromEntries(lancadas.map((e) => [e.id, aRecolher(e)]));
+  expect(valor).toEqual(Object.fromEntries(linhas.map((r) => [r.provisaoEntryId, r.aPagarCents])));
+}
 const CNPJ_PJ = '12345678000195';
 const CNPJ_FORN = '11222333000181';
 const app = makeApp();
@@ -244,18 +253,57 @@ describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
       expect(await DCTF(pj, '2026-10')).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'MIT_CADASTRO_INCOMPLETO' }] });
     }, 60_000);
 
-    // Dono 07/10 ("entregue = entrou num arquivo MIT") junto do item 20: a rotina confirma e gera o MIT na mesma passada.
-    it('confirmada e posta no MIT na mesma passada: a venda atrasada já não refaz a apuração, só avisa', async () => {
+    // Dono, 23/12/2026: o arquivo que a própria rotina gerou não é entrega; o de uma pessoa e a marcação são.
+    const DO_MES = async (pj: Pj) => (await mits(pj)).filter((m) => m.mes === 11);
+    const tudo = async (pj: Pj) => [await obrigacoes(pj), await apuracoes(pj), await mits(pj), await prisma.journalEntry.findMany({ where: { userId: pj.id }, orderBy: { id: 'asc' } })];
+
+    it('venda atrasada depois do MIT da rotina: refaz a apuração, troca a provisão e gera o 2º arquivo na mesma passada; depois nada', async () => {
       const pj = await presumida({ PIS_COFINS: '2026-11-20' });
       await receita(pj, '2026-11-10');
       expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 1 });
-      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED' });
+      const [primeiro] = await DO_MES(pj);
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: primeiro.id, notice: expect.not.stringMatching(/importe este/) });
+
+      await receita(pj, '2026-11-20', 10_000_00);
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 1, files: 1 });
+      expect(await vivas(pj)).toEqual(['M11 PIS 71500', 'M11 COFINS 330000']);
+      await razaoConfere(pj);
+      const [, segundo, ...mais] = await DO_MES(pj);
+      expect(mais).toEqual([]);
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: segundo.id, notice: expect.stringMatching(/se você já tinha importado o anterior, importe este/) });
+
+      const antes = await tudo(pj);
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 0, files: 0 });
+      await passar('2026-12-09');
+      expect(await tudo(pj)).toEqual(antes);
+    }, 90_000);
+
+    it('MIT gerado por uma pessoa: a venda atrasada só avisa', async () => {
+      // Sem contador a rotina confirma e não gera; a pessoa completa o cadastro e gera antes da passada seguinte.
+      const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
+      await receita(pj, '2026-11-10');
+      expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 1 });
+      await cadastro(pj);
+      const dela = await getFactory().getMitExportService().gerar(pj.scope, { unitId: pj.unitId, anoCalendario: 2026, mes: 11 });
       await receita(pj, '2026-11-20', 10_000_00);
       expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 0, files: 0 });
       expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
-      expect(await oc(pj, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: AVISO_VALOR_MUDOU_APOS_ENTREGA });
-      expect((await mits(pj)).filter((m) => m.mes === 11)).toHaveLength(1);
-    }, 60_000);
+      expect(await oc(pj, 'PIS')).toMatchObject({ notice: AVISO_VALOR_MUDOU_APOS_ENTREGA });
+      expect((await DO_MES(pj)).map((m) => m.id)).toEqual([dela.id]);
+    }, 90_000);
+
+    it('DCTFWeb marcada como entregue: a venda atrasada só avisa e não sai arquivo novo', async () => {
+      const pj = await presumida({ PIS_COFINS: '2026-11-20' });
+      await receita(pj, '2026-11-10');
+      await passar('2026-12-07');
+      await servico().mark(pj.scope, (await DCTF(pj)).id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED' });
+      await receita(pj, '2026-11-20', 10_000_00);
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 0, files: 0 });
+      expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+      expect(await oc(pj, 'PIS')).toMatchObject({ notice: AVISO_VALOR_MUDOU_APOS_MARCACAO });
+      expect(await DO_MES(pj)).toHaveLength(1);
+      expect(await DCTF(pj)).toMatchObject({ state: 'COMPLETED' });
+    }, 90_000);
 
     it('Simples: a DCTFWeb não tem arquivo nosso e a rotina não escreve nela', async () => {
       const pj = await novaPj({}, { regime: 'SIMPLES' });

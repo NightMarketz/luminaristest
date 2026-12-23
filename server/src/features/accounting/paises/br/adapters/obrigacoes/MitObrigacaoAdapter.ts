@@ -11,6 +11,7 @@ import type { MitExportService } from '../../../../services/MitExportService';
 /** A guia do calendário → o tributo da apuração que entra no MIT. */
 const TRIBUTO: Readonly<Record<string, string>> = { DARF_IRPJ: 'IRPJ', DARF_CSLL: 'CSLL', PIS: 'PIS', COFINS: 'COFINS' };
 const PASSO_HUMANO = 'Arquivo do MIT gerado: importe no MIT, encerre a DCTFWeb no portal e marque aqui como entregue.';
+const TROCA = 'Saiu um arquivo novo no lugar do anterior: se você já tinha importado o anterior, importe este.';
 
 const esperando = (code: string, detail: string): FileOutcome => ({ kind: 'AWAITING_PREREQUISITE', prerequisites: [{ code, detail }] });
 
@@ -35,11 +36,13 @@ export class MitObrigacaoAdapter implements ObligationFilePort {
     const faltam = await this.porConfirmar(scope.ownerUserId, ano, mes);
     if (faltam.length > 0) return esperando('MIT_APURACAO_PENDENTE', `Falta confirmar a apuração: ${faltam.join(', ')}.`);
 
-    const gerado = (id: string, created: boolean): FileOutcome => ({ kind: 'GENERATED', record: { sourceType: 'mit_export', sourceId: id }, created, humanStep: PASSO_HUMANO });
+    // A troca sai do que está gravado (há outro arquivo no mês): o aviso é o mesmo em toda passada.
+    const gerado = (id: string, created: boolean, substituiu: boolean): FileOutcome =>
+      ({ kind: 'GENERATED', record: { sourceType: 'mit_export', sourceId: id }, created, humanStep: substituiu ? `${PASSO_HUMANO} ${TROCA}` : PASSO_HUMANO });
     const atual = await this.service.vigentePeloSistema(scope.ownerUserId, ano, mes);
-    if (atual && !atual.defasado) return gerado(atual.id, false);
+    if (atual && !atual.defasado) return gerado(atual.id, false, atual.substituiu);
     try {
-      return gerado((await this.service.gerarPeloSistema(scope, { unitId: scope.unitId, anoCalendario: ano, mes })).id, true);
+      return gerado((await this.service.gerarPeloSistema(scope, { unitId: scope.unitId, anoCalendario: ano, mes })).id, true, atual !== null);
     } catch (error) {
       // Sem débito do MIT não é dispensa: a DCTFWeb ainda pode ter débito vindo do eSocial ou da Reinf.
       if (error instanceof MitNadaAExportarError) return esperando('MIT_SEM_DEBITO', `${error.message} Não há arquivo do MIT; confira a DCTFWeb no portal.`);

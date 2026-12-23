@@ -48,12 +48,13 @@ export class MitExportService {
     return this.gerarArquivo(scope, input);
   }
 
-  /** CICLO-FISCAL PR-3 — o último arquivo do PA e se ele está defasado (mesma conta da listagem). */
-  async vigentePeloSistema(ownerUserId: string, ano: number, mes: number): Promise<{ id: string; defasado: boolean } | null> {
-    const ultimo = (await this.repo.findByYear(ownerUserId, ano)).find((r) => r.mes === mes);
+  /** CICLO-FISCAL PR-3 — o último arquivo do PA, se está defasado (mesma conta da listagem) e se tomou o lugar de outro. */
+  async vigentePeloSistema(ownerUserId: string, ano: number, mes: number): Promise<{ id: string; defasado: boolean; substituiu: boolean } | null> {
+    const doMes = (await this.repo.findByYear(ownerUserId, ano)).filter((r) => r.mes === mes);
+    const [ultimo] = doMes;
     if (!ultimo) return null;
     const hoje = new Set(apuracoesDoPa(await this.confirmadasDoPa(ownerUserId, ano, mes), ano, mes).map((a) => a.id));
-    return { id: ultimo.id, defasado: toView(ultimo, hoje).defasado };
+    return { id: ultimo.id, defasado: toView(ultimo, hoje).defasado, substituiu: doMes.length > 1 };
   }
 
   private async gerarArquivo(scope: AccountingScope, input: MitExportRequest): Promise<MitExportCreatedView> {

@@ -72,7 +72,9 @@ export class ConfirmacaoDeDoisTributos<P, C> implements ObligationConfirmationPo
 
   async delivered(ownerUserId: string, { period }: OccurrenceRef, marked: readonly MarkedObligation[]): Promise<string | null> {
     const versoes = await this.versoes(ownerUserId, period);
-    if (await entrouNoMit(this.de.mit, ownerUserId, versoes)) return AVISO_VALOR_MUDOU_APOS_ENTREGA;
+    // Dono, 23/12/2026: o arquivo que a própria rotina gerou, sem marcação de entregue, não é entrega; o de uma pessoa é.
+    const dePessoa: Pick<IMitExportRepository, 'findByYear'> = { findByYear: async (dono, ano) => (await this.de.mit.findByYear(dono, ano)).filter((m) => m.geradoPorId !== ATOR_PLATAFORMA) };
+    if (await entrouNoMit(dePessoa, ownerUserId, versoes)) return AVISO_VALOR_MUDOU_APOS_ENTREGA;
     // A versão que a DCTFWeb levou pode já ter sido substituída: aqui só interessa em que mês o período é declarado.
     const declaraveis = versoes.map(({ anoCalendario, periodo }) => ({ anoCalendario, periodo, status: 'CONFIRMED', deletedAt: null }));
     const levou = (m: MarkedObligation): boolean => {
