@@ -128,7 +128,10 @@ describe('AccountingView — troca de unidade', () => {
 
   it('a conta escolhida no razão volta ao inicial', async () => {
     spy(accountingService, 'getAccounts', async () => ({
-      accounts: [{ id: 'a1', code: '1.1.1', name: 'Caixa', nature: 'Asset', acceptsEntries: true }],
+      accounts: [
+        { id: 'a1', code: '1.1.1', name: 'Caixa', nature: 'Asset', acceptsEntries: true },
+        { id: 'a2', code: '1.1.2', name: 'Banco', nature: 'Asset', acceptsEntries: true },
+      ],
     }));
     spy(accountingService, 'getAccountLedger', async () => ({
       unitId: 'u1', account: { accountId: 'a1', code: '1.1.1', name: 'Caixa', nature: 'Asset' }, rows: [], closingBalanceCents: 0,
@@ -137,13 +140,13 @@ describe('AccountingView — troca de unidade', () => {
     tab('Razão');
     await screen.findByRole('option', { name: /Caixa/ });
     const conta = () => screen.getAllByRole('combobox').find((el) => el !== unitSelect()) as HTMLSelectElement;
-    fireEvent.change(conta(), { target: { value: '1.1.1' } });
-    expect(conta().value).toBe('1.1.1');
+    fireEvent.change(conta(), { target: { value: '1.1.2' } });
+    expect(conta().value).toBe('1.1.2');
 
     switchUnit('u2');
 
-    await screen.findByRole('option', { name: /Caixa/ });
-    expect(conta().value).toBe('');
+    // O inicial do painel é a primeira conta do plano.
+    await waitFor(() => expect(conta().value).toBe('1.1.1'));
   });
 
   it('o "sem permissão" de uma unidade não fica no painel da outra', async () => {
