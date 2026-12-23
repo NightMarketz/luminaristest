@@ -38,6 +38,17 @@ export const ReconcilePendingReasonCode = z.enum([
 ]);
 export type ReconcilePendingReasonCodeValue = z.infer<typeof ReconcilePendingReasonCode>;
 
+/** CANCELLING PR-2 (2.3) — os transitórios da lista acima: só eles o job de re-drive tenta de novo; o resto é poison e espera o operador. */
+export const RECONCILE_PENDING_TRANSIENT_CODES: readonly ReconcilePendingReasonCodeValue[] = [
+  'FAILED',
+  'ACCOUNTING_PERIOD_NOT_OPEN',
+  'OPENING_ENTRY_MISSING',
+  'NO_MAPPER_FOR_UNIT',
+  'PACKAGE_CONSUMPTION_PENDING',
+  'PACKAGE_EXPIRY_NFSE_PENDING',
+  'CANCEL_REDRIVE_FAILED',
+];
+
 /**
  * Query da listagem de pendências (GET /api/reconcile-pending, Fork 3-b).
  *
