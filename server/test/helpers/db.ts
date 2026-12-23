@@ -44,6 +44,10 @@ export function pushTestSchema(): void {
  * deleteMany() so a single-table self-referencing pair never trips SQLite's FK check mid-delete.
  */
 export async function resetDb(): Promise<void> {
+  // BE-INCR-RECUPERAR-SENHA — sem FK para users (email_messages, auth_throttles): o deleteMany do usuário não os alcança.
+  await prisma.emailMessage.deleteMany();
+  await prisma.authThrottle.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
   await prisma.llmCredential.deleteMany(); // BE-INCR-TEAMMATES PR-1 — folha, sem FK
   await prisma.teammate.deleteMany(); // BE-INCR-TEAMMATES PR-2 — folha, sem FK
   await prisma.mcpServer.deleteMany(); // BE-INCR-TEAMMATES PR-2 (item 12 lê) — folha, sem FK
