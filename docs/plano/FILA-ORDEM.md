@@ -179,8 +179,8 @@ salvo onde está escrito "em paralelo" (`node scripts/paralelo.mjs plano <nós>`
 
 O `executa` de uma onda não solta o que a coluna "O que espera" segura.
 
-**Sprints (conta da sessão, 22/12/2026, a pedido do dono).** Sprint = 1 semana. São 297 PRs: 11 do lote de defeitos (um por
-linha da tabela do lote) e 286 dos BRIEFs. **275 terminam em 16 sprints; 22 esperam gente de fora** (tabela seguinte) e cabem em mais 2 quando a trava cair.
+**Sprints (conta da sessão, 22/12/2026, a pedido do dono).** Sprint = 1 semana. São 298 PRs: 11 do lote de defeitos (um por
+linha da tabela do lote) e 287 dos BRIEFs. **276 terminam em 16 sprints; 22 esperam gente de fora** (tabela seguinte) e cabem em mais 2 quando a trava cair.
 
 - **Ritmo usado:** 18 PRs por semana. É a mediana dos merges de 300 a 1.500 linhas, fora os de documento, nas quatro
   semanas de 23/11 a 20/12: 19, 8, 18 e 55. Pela média (25) seriam 12 a 14 sprints; com 15 por semana, 19.
@@ -206,8 +206,8 @@ linha da tabela do lote) e 286 dos BRIEFs. **275 terminam em 16 sprints; 22 espe
 | 12 | orçamento; exportação |
 | 13 | provisões; rateio |
 | 14 | indicadores; alertas |
-| 15 | relatórios do dono (RB-CONTABIL); alçada; conciliação de contas; demonstrações |
-| 16 | rateio no título (**fim da onda 4**) |
+| 15 | relatórios do dono (RB-CONTABIL); alçada; demonstrações |
+| 16 | conciliação de contas; rateio no título (**fim da onda 4**) |
 
 | Espera | PRs | O que falta |
 |---|---|---|
