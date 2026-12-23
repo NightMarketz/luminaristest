@@ -334,7 +334,7 @@ import type { TenantAccount } from '../features/sectorKits/services/classifyKitD
 import prismaClient from './prisma';
 import { SalesCancellationService } from '../features/sales/services/SalesCancellationService';
 import { RegisterPaymentService } from '../features/sales/services/RegisterPaymentService';
-import { SaleCreationService } from '../features/sales/services/SaleCreationService';
+import { SALE_TRANSACTION_TIMEOUT_MS, SaleCreationService } from '../features/sales/services/SaleCreationService';
 import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGuardService'; // EFICIENCIA-FISCAL PR-1
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
 import { TaxSimulationService } from '../features/accounting/services/TaxSimulationService'; // EFICIENCIA-FISCAL PR-3
@@ -1396,6 +1396,7 @@ export class ApplicationFactory {
       dynamicTableService,
       (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
       dynamicTableWriteEffects,
+      (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: SALE_TRANSACTION_TIMEOUT_MS }),
     );
 
     // Sale payment transition (Incremento D / D1) — same orchestration shape as

@@ -7,6 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import prisma from '@/lib/prisma';
+import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
+import { SALE_TRANSACTION_TIMEOUT_MS } from '@/features/sales/services/SaleCreationService';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/accounting/public/resolveAccountingScopeInternal';
@@ -341,4 +343,62 @@ describe('POST /api/sales — venda atômica (L-20261222-123136-84e1)', () => {
     process.stdout.write(`[CA-8] ${n} itens: ${ms} ms\n`);
     expect({ status: r.status, body: r.status === 201 ? 'ok' : r.body }).toEqual({ status: 201, body: 'ok' });
   }, 60000);
+
+  // L-20261223-070117-ea64 / L-20261223-165122-1104: o prazo de 5 s da transação não cobria uma venda grande.
+  describe('transação lenta', () => {
+    const real = DynamicTableService.prototype.createTableData;
+    const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+    let spy: jest.SpyInstance | undefined;
+    /** Atrasa uma única vez, depois da primeira gravação da próxima venda (a trava do banco já é dela). */
+    const slowNextSale = (ms: number) => {
+      let armed = true;
+      let locked!: () => void;
+      const holding = new Promise<void>((ok) => { locked = ok; });
+      spy = jest.spyOn(DynamicTableService.prototype, 'createTableData').mockImplementation(async function (this: DynamicTableService, ...args) {
+        const out = await real.apply(this, args);
+        if (armed) { armed = false; locked(); await sleep(ms); }
+        return out;
+      });
+      return holding;
+    };
+    afterEach(() => spy?.mockRestore());
+
+    const slowBody = () => ({ attemptKey: randomUUID(), sale: header(), items: [line(productId)], finalize: false });
+    const timedOut = (r: { status: number; body: { code?: string; message?: string } }) =>
+      ({ status: r.status, code: r.body.code, message: r.body.message });
+    const clearError = { status: 503, code: 'SALE_TIMEOUT', message: expect.stringContaining('A venda não foi gravada') };
+
+    it('100 itens com 5,5 s de atraso dentro da transação gravam inteiros', async () => {
+      const before = await snapshot();
+      void slowNextSale(5500);
+      const r = await create({ sale: header(), items: Array.from({ length: 100 }, () => line(productId, 1, 10)), finalize: false });
+      expect({ status: r.status, body: r.status === 201 ? 'ok' : r.body }).toEqual({ status: 201, body: 'ok' });
+      const after = await snapshot();
+      expect([after.sales - before.sales, after.items - before.items]).toEqual([1, 100]);
+    }, 60000);
+
+    it('além do prazo: nada gravado, erro claro, e o reenvio grava uma venda só', async () => {
+      const before = await snapshot();
+      const body = slowBody();
+      void slowNextSale(SALE_TRANSACTION_TIMEOUT_MS + 500);
+      expect(timedOut(await create(body))).toEqual(clearError);
+      expect(await snapshot()).toEqual(before);
+      const again = await create(body);
+      expect(again.status).toBe(201);
+      expect((await create(body)).body.data.id).toBe(again.body.data.id);
+      expect((await snapshot()).sales).toBe(before.sales + 1);
+    }, 120000);
+
+    it('outra venda que não consegue esperar a trava recebe o mesmo erro claro e pode reenviar', async () => {
+      const before = await snapshot();
+      const holding = slowNextSale(12000);
+      const slow = create(slowBody()).then((r) => r);
+      await holding;
+      const rival = slowBody();
+      expect(timedOut(await create(rival))).toEqual(clearError);
+      expect((await slow).status).toBe(201);
+      expect((await create(rival)).status).toBe(201);
+      expect((await snapshot()).sales).toBe(before.sales + 2);
+    }, 60000);
+  });
 });
