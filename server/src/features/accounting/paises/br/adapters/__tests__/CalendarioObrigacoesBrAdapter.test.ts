@@ -1,5 +1,6 @@
 /** BE-INCR-CICLO-FISCAL PR-1 (BRIEF itens 4 e 6) — o calendário brasileiro atrás da porta, com a semente legal de produção. */
 import { FERIADOS_SEMENTE, legalParamsSeedRows, LEGAL_PARAMS_SEED_FILES, SIMPLES_SEED_FILES } from '@test/helpers/legalParams';
+import { dueStatusOf } from '../../../../models/complianceCycle';
 import { CalendarioObrigacoesBrAdapter } from '../CalendarioObrigacoesBrAdapter';
 
 const MUNICIPIO = '9999999';
@@ -63,6 +64,19 @@ describe('dias úteis até o vencimento', () => {
   it('conta depois de hoje até o vencimento, sem fim de semana nem feriado; hoje ou vencido = 0', async () => {
     const ate = await montar([]).adapter.businessDayCounter('pj', '2026-12-23'); // quarta; 25/12 é feriado, 26 e 27 fim de semana
     expect([ate('2026-12-28'), ate('2026-12-24'), ate('2026-12-27'), ate('2026-12-23'), ate('2026-12-01')]).toEqual([2, 1, 1, 0, 0]);
+  });
+
+  it('data fixa em dia não útil não muda (31/03/2029, sábado, depois da Sexta-feira Santa); o aviso conta até o último dia útil antes dela', async () => {
+    const { adapter } = montar([perfil(2028, 'SIMPLES')]);
+    const anual = (await adapter.expectedOccurrences('pj', 2028))?.find((o) => o.obligation === 'PGDAS_D_ANUAL');
+    expect(anual).toMatchObject({ period: '2028', dueDate: '2029-03-31' });
+    const ver = async (hoje: string) => {
+      const dias = (await adapter.businessDayCounter('pj', hoje))(anual!.dueDate);
+      return [dias, dueStatusOf('AWAITING_HUMAN', anual!.dueDate, hoje, dias)];
+    };
+    expect(await ver('2029-03-21')).toEqual([6, 'ON_TIME']); // 22, 23, 26, 27, 28 e 29
+    expect(await ver('2029-03-22')).toEqual([5, 'DUE_SOON']);
+    expect([await ver('2029-03-29'), await ver('2029-03-31'), await ver('2029-04-01')]).toEqual([[0, 'DUE_SOON'], [0, 'DUE_SOON'], [0, 'OVERDUE']]);
   });
 
   it('feriado municipal só vale com todas as unidades no mesmo município', async () => {
