@@ -51,7 +51,7 @@ describe('FiscalDocumentLifecycleService + NullEmissor real (sem mock de selectD
     const emissionService = { getById: jest.fn(async () => ({ id: 'doc-1', status: 'AUTHORIZED', pendencias: [] })) };
     const documentAttachmentService = { upload: jest.fn() };
     const postingService = { attachSourceDocument: jest.fn(), retireSourceDocument: jest.fn() };
-    const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true };
+    const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true };
     const auditService = { append: jest.fn() };
 
     const service = new FiscalDocumentLifecycleService(

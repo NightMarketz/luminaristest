@@ -16,6 +16,7 @@ function setup(role: Role = Role.USER) {
     getUserById: jest.fn().mockResolvedValue({ id: ALVO, username: 'alvo', email: 'alvo@test.co', role }),
     getUserByUsername: jest.fn(),
     countByRole: jest.fn().mockResolvedValue(2),
+    getTenantMembershipLinks: jest.fn().mockResolvedValue({ asMember: false, asTenant: false }),
     updateUser: jest.fn().mockImplementation(async (id: string) => ({
       id, name: 'n', username: 'alvo', email: 'alvo@test.co', role, locale: 'pt', currency: 'BRL', createdAt: new Date(), updatedAt: new Date(), tokenVersion: 7,
     })),

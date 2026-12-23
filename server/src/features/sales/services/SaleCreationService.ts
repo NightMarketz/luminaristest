@@ -1,13 +1,38 @@
+import { createHash } from 'node:crypto';
 import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
-import { NotFoundError } from '../../../lib/errors';
+import { ConflictError, NotFoundError } from '../../../lib/errors';
 import type { DynamicTableService } from '../../dynamicTables/public/dynamicTableService';
+import type { IDynamicTableData } from '../../dynamicTables/public/dynamicTable.types';
 import { maybeSyncSaleFinalized, maybeSyncSalePackageSold } from '../../accounting/public/saleSyncBridges';
 import { maybeSyncSaleSettled } from '../../accounting/public/saleSettlementBridge';
 import type { CreateSaleInput } from '../dtos/CreateSaleDto';
 
 /** A fatia de `IDynamicTableWriteEffects` que este serviço usa (a feature `integration` não tem `public/`). */
 type AfterDataWrite = { afterDataWrite(ownerUserId: string): void };
+
+/** Id no formato dos ids do banco (`c` + 24 em base 36, ~124 bits), sempre o mesmo para as mesmas partes. */
+function derivedId(...parts: string[]): string {
+  const hash = createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+  return 'c' + BigInt('0x' + hash).toString(36).padStart(50, '0').slice(-24);
+}
+
+const attemptQueue = new Map<string, Promise<unknown>>();
+
+/**
+ * Pedidos simultâneos com o mesmo código entram um de cada vez. Quem garante uma venda só é a chave primária; a fila evita
+ * que as repetições disputem a trava do SQLite, espera que em servidor de poucos núcleos segura quem está gravando até o
+ * limite de 5 s e devolve erro. Vale no processo, como a fila por tabela do `DynamicTableService`.
+ */
+function oneAtATime<T>(saleId: string, fn: () => Promise<T>): Promise<T> {
+  const run = (attemptQueue.get(saleId) ?? Promise.resolve()).then(fn);
+  // A recusa chega ao chamador por `run`; aqui ela só não pode parar quem vem atrás.
+  const settled = run.then(() => undefined, () => undefined).then(() => {
+    if (attemptQueue.get(saleId) === settled) attemptQueue.delete(saleId);
+  });
+  attemptQueue.set(saleId, settled);
+  return run;
+}
 
 /**
  * SaleCreationService — venda + itens (+ finalização) numa única transação (L-20261222-123136-84e1): ou grava tudo, ou
@@ -16,6 +41,10 @@ type AfterDataWrite = { afterDataWrite(ownerUserId: string): void };
  *
  * `serviceInTx` devolve o motor inteiro ligado à tx: o `updateTableData` lê a tabela e a linha pelo repositório do
  * serviço, e a venda recém-criada só existe dentro da transação.
+ *
+ * Repetição (L-20261223-045508-bf35): o id da venda deriva da tabela + `attemptKey`, então a CHAVE PRIMÁRIA garante uma
+ * venda por código, inclusive com pedidos simultâneos. A tabela é de um dono só: o mesmo código em outra conta dá outro
+ * id. O id do 1º item deriva da venda + conteúdo do pedido: reenvio que não o encontra trouxe conteúdo diferente.
  *
  * Os efeitos pós-commit são os mesmos de `dynamicTablesController` (criar o cabeçalho e, depois, finalizar), na mesma
  * ordem; criar item não dispara ponte (todas filtram pela tabela `sales`).
@@ -36,19 +65,35 @@ export class SaleCreationService {
       throw new NotFoundError('Tabela de vendas não encontrada.');
     }
 
-    const draft = await this.dynamicTableService.runInTransaction(async (tx) => {
-      const engine = this.serviceInTx(tx);
-      // INV F-40.2 (Q-11): a venda nasce rascunho; finaliza por atualização, depois dos itens.
-      const sale = await engine.createTableData(user, sales.id, { data: { ...input.sale, status: 'Draft' } }, { tx });
-      // Em série: cada item lê os anteriores (mistura de tipos, reserva de estoque).
-      for (const item of input.items) {
-        await engine.createTableData(user, saleItems.id, { data: { ...item, saleId: sale.id } }, { tx });
-      }
-      if (input.finalize) {
-        await engine.updateTableData(user, sale.id, { data: { status: 'Finalized' } }, { tx });
-      }
-      return sale;
-    });
+    const saleId = derivedId(sales.id, input.attemptKey);
+    return oneAtATime(saleId, () => this.record(user, input, sales, saleItems, saleId));
+  }
+
+  private async record(user: UserContext, input: CreateSaleInput, sales: { id: string }, saleItems: { id: string }, saleId: string) {
+    const firstItemId = derivedId(saleId, JSON.stringify([input.sale, input.items, input.finalize]));
+
+    let draft: IDynamicTableData;
+    try {
+      draft = await this.dynamicTableService.runInTransaction(async (tx) => {
+        const engine = this.serviceInTx(tx);
+        // INV F-40.2 (Q-11): a venda nasce rascunho; finaliza por atualização, depois dos itens.
+        const sale = await engine.createTableData(user, sales.id, { data: { ...input.sale, status: 'Draft' } }, { tx, id: saleId });
+        // Em série: cada item lê os anteriores (mistura de tipos, reserva de estoque).
+        for (const [index, item] of input.items.entries()) {
+          await engine.createTableData(user, saleItems.id, { data: { ...item, saleId: sale.id } }, { tx, id: index === 0 ? firstItemId : undefined });
+        }
+        if (input.finalize) {
+          await engine.updateTableData(user, sale.id, { data: { status: 'Finalized' } }, { tx });
+        }
+        return sale;
+      });
+    } catch (error) {
+      // Código repetido: falha na chave primária, na trava do banco (pedido simultâneo) ou antes, numa validação (ex.: o
+      // estoque que a própria venda baixou). Em todos os casos nada deste pedido ficou; se a venda existe, é a resposta.
+      const recorded = await this.findRecorded(user, sales.id, saleItems.id, saleId, firstItemId);
+      if (recorded) return recorded;
+      throw error;
+    }
 
     this.writeEffects.afterDataWrite(user.userId);
 
@@ -65,5 +110,25 @@ export class SaleCreationService {
       await maybeSyncSalePackageSold(user, sales.id, row);
     }
     return row;
+  }
+
+  /** A venda já gravada por este código, sem repetir efeito nenhum; `null` se o código ainda não gravou nada. */
+  private async findRecorded(user: UserContext, salesTableId: string, saleItemsTableId: string, saleId: string, firstItemId: string) {
+    const [sale] = await this.dynamicTableService.getTableDataByIdsWithDeleted(user, salesTableId, [saleId]);
+    if (!sale) return null;
+    // Antes do conteúdo: a venda excluída não aparece na lista que a mensagem abaixo manda conferir.
+    if (sale.deletedAt) {
+      throw new ConflictError('Esta venda já foi gravada e depois excluída. Feche e abra "Nova venda" para criar outra.', 'SALE_ATTEMPT_DELETED');
+    }
+    const [firstItem] = await this.dynamicTableService.getTableDataByIdsWithDeleted(user, saleItemsTableId, [firstItemId]);
+    if (!firstItem) {
+      throw new ConflictError(
+        (sale.data as Record<string, unknown>).status === 'Draft'
+          ? 'Esta venda já foi gravada como rascunho, com os dados da primeira tentativa. Confira e finalize pela lista de vendas, sem criar outra.'
+          : 'Esta venda já foi gravada com os dados da primeira tentativa. Confira na lista de vendas antes de criar outra.',
+        'SALE_ATTEMPT_MISMATCH',
+      );
+    }
+    return sale;
   }
 }

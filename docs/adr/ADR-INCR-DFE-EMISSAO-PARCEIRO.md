@@ -502,3 +502,24 @@ o desenho do componente novo está no [`ADR-ASSINADOR-LOCAL`](ADR-ASSINADOR-LOCA
    próprio, ele só transmite pelo assinador local.
 5. **Assinador fora ⇒ `PENDING_SIGNATURE`**, não contingência (F-AL-6 a): a contingência off-line também precisa
    assinar a nota e o QR v3 com o token.
+
+## 15. EMENDA 2026-12-23 — o A1 fica no servidor, que assina e transmite; o assinador local vira alternativa (EN-0)
+
+Origem: EN-0 do [`BE-INCR-EMISSAO-NATIVA-A1-brief.md`](../accounting/BE-INCR-EMISSAO-NATIVA-A1-brief.md) §5, dentro do
+`executa` da Fase 1 (dono, cartão, 23/12/2026, literal no cabeçalho do BRIEF). Registra decisões já ratificadas:
+[`D-2026-11-22-GUARDA-A1-TODOS-OS-USOS`](../plano/decisoes/D-2026-11-22-GUARDA-A1-TODOS-OS-USOS.md) e
+[`D-2026-11-28-EMISSAO-NATIVA-FORKS`](../plano/decisoes/D-2026-11-28-EMISSAO-NATIVA-FORKS.md).
+
+1. **O certificado A1 do cliente fica guardado, cifrado, no servidor, para todos os usos** (NF-e, NFC-e, NFS-e e
+   Integra Contador). O certificado continua sendo do cliente: o Luminaris não compra nem contrata um.
+2. **O servidor assina e transmite com o A1 da unidade emitente.** Para esse caminho, deixa de valer o item 1 da §14
+   (transmissão só pela máquina do cliente). O emitente perante a SEFAZ não muda: é o titular do certificado.
+3. **O assinador local (§14) fica como alternativa** para quem só tem A3, e volta a andar quando houver esse cliente. A
+   interface de transporte da §14 item 2 é a mesma nos dois caminhos.
+4. **Um leitor só:** o A1 guardado é aberto apenas por `FiscalCertificateService.abrirParaUso`, em memória. Não há rota,
+   DTO nem log com a chave. Quem autoriza é a policy do caso de uso que chama.
+5. **A cadeia intermediária do .pfx é guardada junto** (F-NE-6 a), cifrada na mesma linha. Certificado enviado antes desta
+   emenda fica com a cadeia vazia.
+6. **Cada uso deixa rastro** (F-NE-7 a): a tentativa do documento grava a impressão digital do certificado, e cada
+   assinatura aceita emite o evento `dfe.certificate_used` com unidade, impressão digital e finalidade.
+7. **Produção espera o parecer sobre a guarda** (item 3 da decisão de 22/11). Esta emenda não autoriza nota real.
