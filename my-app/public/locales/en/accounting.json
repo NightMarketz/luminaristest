@@ -4092,6 +4092,7 @@
       "REINF_SEM_CONTATO": "Enter the EFD-Reinf contact.",
       "SPED_SEM_GERACAO_ANTERIOR": "Generate the first file of the year on the SPED screen.",
       "SPED_ENTRADA_INVALIDA": "Fix the data used to generate the SPED file.",
+      "SPED_MAIS_DE_UMA_UNIDADE": "There are books in more than one unit: the file would be incomplete. Generate it on the SPED screen.",
       "REINF_CLASSTRIB_PENDENTE": "Set the Simples tax classification for EFD-Reinf in the fiscal profile.",
       "REINF_ECD_INDEFINIDA": "Answer in the fiscal profile whether the company must file the ECD: EFD-Reinf reports it.",
       "REINF_SEM_EVENTO_GERAVEL": "There is something to report to EFD-Reinf that the system does not generate yet. Check with the accountant.",

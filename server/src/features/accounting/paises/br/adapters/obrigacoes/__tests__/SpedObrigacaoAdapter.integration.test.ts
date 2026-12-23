@@ -160,7 +160,7 @@ describe('ECD', () => {
       kind: 'GENERATED', record: { sourceType: 'data_exchange_job', sourceId: job.id }, created: false, humanStep: 'Assine e transmita a ECD pelo PVA.',
     });
     const [row] = await jobs();
-    expect(JSON.parse(row.requestJson!)).toEqual({ razao: 1, pedido: ecdDe(2025) });
+    expect(JSON.parse(row.requestJson!)).toEqual({ razao: 2, pedido: ecdDe(2025) });
     expect(JSON.stringify(job)).not.toContain(SOCIO_CPF);
     expect(Object.keys(toJobResponse(row))).not.toContain('requestJson');
     expect(JSON.stringify(await factory().getDataExchangeExportService().listJobs(scopeOf(pj), { page: 1, limit: 10 }))).not.toContain(SOCIO_CPF);
@@ -311,13 +311,83 @@ describe('ECD', () => {
     expect(await jobs()).toHaveLength(1);
   });
 
-  it('duas unidades: a geração de uma não serve à outra', async () => {
+  it('contabilidade em duas unidades: nem gera nem aponta para o arquivo de uma delas; unidade sem lançamento não conta', async () => {
     await unidade('un-2');
+    await perfil(2025);
+    expect(await falta('ECD', 2025, {}, 'un-2')).toMatchObject({ code: 'YEAR_NOT_CLOSED' });
+    await exercicio(2025);
+    await pelaPessoa(2025);
+    expect(await arquivo('ECD', 2025)).toMatchObject({ created: false });
+
+    await lancar('2025-04-01', 100_000, 'un-2');
+    const recusa = { code: 'SPED_MAIS_DE_UMA_UNIDADE', detail: expect.stringContaining('mais de uma unidade') };
+    expect(await falta('ECD', 2025)).toMatchObject(recusa);
+    expect(await falta('ECD', 2025, {}, 'un-2')).toMatchObject(recusa);
+    expect(await jobs()).toHaveLength(1);
+  });
+
+  it('o saldo de anos anteriores de outra unidade entra na conta da ECD, não na da ECF', async () => {
+    await unidade('un-2');
+    await lancar('2025-04-01', 100_000, 'un-2');
+    await perfil(2026);
+    await exercicio(2026);
+    expect(await falta('ECD', 2026)).toMatchObject({ code: 'SPED_MAIS_DE_UMA_UNIDADE' });
+    expect(await falta('ECF', 2026)).toMatchObject({ code: 'SPED_SEM_GERACAO_ANTERIOR' });
+  });
+
+  it('lançamento de outra PJ não conta', async () => {
+    const outra = pj;
+    pj = (await seedUser({ username: 'outra-pj' })).id;
+    await unidade('un-outra');
+    await lancar('2025-04-01', 100_000, 'un-outra');
+    pj = outra;
     await perfil(2025);
     await exercicio(2025);
     await pelaPessoa(2025);
-    await exercicio(2025, 'un-2');
-    expect(await falta('ECD', 2025, {}, 'un-2')).toMatchObject({ code: 'SPED_SEM_GERACAO_ANTERIOR' });
+    expect(await arquivo('ECD', 2025)).toMatchObject({ created: false });
+  });
+
+  describe('pela rotina', () => {
+    const passar = () => factory().getComplianceCycleService().process('2027-02-10');
+    const ecd = () => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: pj, obligation: 'ECD', period: '2026' } });
+    const preparar = async () => {
+      await perfil(2025);
+      await exercicio(2025);
+      await pelaPessoa(2025);
+      await perfil(2026, { ecdNumOrd: '8', assessmentUnitId: UN });
+      await exercicio(2026);
+    };
+
+    it('gera o rascunho e aponta para o job; a 2ª passada não escreve; a 2ª unidade faz o arquivo não valer mais', async () => {
+      await preparar();
+      await passar();
+      const linha = await ecd();
+      const [, rascunho] = await jobs();
+      expect(linha).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'data_exchange_job', sourceId: rascunho.id, prerequisites: [] });
+      await passar();
+      expect(await ecd()).toEqual(linha);
+      expect(await jobs()).toHaveLength(2);
+
+      await unidade('un-2');
+      await lancar('2026-04-01', 100_000, 'un-2');
+      await passar();
+      expect(await ecd()).toMatchObject({
+        state: 'FILE_GENERATED', sourceId: rascunho.id, notice: expect.stringContaining('não vale mais'),
+        prerequisites: [expect.objectContaining({ code: 'SPED_MAIS_DE_UMA_UNIDADE' })],
+      });
+      expect(await jobs()).toHaveLength(2);
+    });
+
+    it('com duas unidades desde o começo: AWAITING_PREREQUISITE com o código e nenhum job novo', async () => {
+      await preparar();
+      await unidade('un-2');
+      await lancar('2026-04-01', 100_000, 'un-2');
+      await passar();
+      expect(await ecd()).toMatchObject({
+        state: 'AWAITING_PREREQUISITE', sourceId: null, prerequisites: [expect.objectContaining({ code: 'SPED_MAIS_DE_UMA_UNIDADE' })],
+      });
+      expect(await jobs()).toHaveLength(1);
+    });
   });
 
   it('a recusa do gerador sai sem dado pessoal; falha que não é recusa sobe', async () => {

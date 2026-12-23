@@ -138,7 +138,7 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     const dono = await novoDono('PRESUMIDO');
     await getFactory().getComplianceCycleService().process('2027-02-10');
     const ecd = await ocorrencia(dono, 'ECD', '2026');
-    expect(ecd.state).toBe('EXPECTED');
+    expect(ecd).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [expect.objectContaining({ code: 'YEAR_NOT_CLOSED' })] });
 
     // Entregue ou pago só depois do fim do período (dono, 23/12/2026): no último dia ainda não.
     naData('2026-12-31T15:00:00.000Z');
@@ -173,7 +173,7 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await ocorrencia(dono, 'ECD', '2026')).markedById).toBe(dono.id);
     const [evento, ...resto] = await marcadas(dono);
     expect(resto).toEqual([]);
-    expect(JSON.parse(evento.payload)).toEqual({ occurrenceId: ecd.id, obligation: 'ECD', period: '2026', from: 'EXPECTED', to: 'COMPLETED', receipt: 'REC-123' });
+    expect(JSON.parse(evento.payload)).toEqual({ occurrenceId: ecd.id, obligation: 'ECD', period: '2026', from: 'AWAITING_PREREQUISITE', to: 'COMPLETED', receipt: 'REC-123' });
 
     for (const body of [{ state: 'COMPLETED', kind: 'PAID' }, { state: 'WAIVED', kind: 'WAIVED', reason: 'x' }]) {
       const final = await marcar(dono, ecd.id, body);

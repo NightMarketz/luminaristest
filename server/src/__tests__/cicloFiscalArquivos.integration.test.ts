@@ -547,7 +547,7 @@ describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
       const linha = await DEFIS();
       expect(linha).toMatchObject({ state: 'AWAITING_HUMAN', notice: expect.stringMatching(/Portal do Simples/), sourceId: null });
       // A ECD não é declaração de portal: quem a gera é outra porta.
-      expect(await oc(pj, 'ECD', '2026')).toMatchObject({ state: 'EXPECTED' });
+      expect(await oc(pj, 'ECD', '2026')).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [expect.objectContaining({ code: 'YEAR_NOT_CLOSED' })] });
       await passar('2027-01-05');
       expect(await DEFIS()).toEqual(linha);
       await servico().mark(pj.scope, linha.id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED' });

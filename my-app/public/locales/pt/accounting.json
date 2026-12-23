@@ -4092,6 +4092,7 @@
       "REINF_SEM_CONTATO": "Informe o contato da EFD-Reinf.",
       "SPED_SEM_GERACAO_ANTERIOR": "Gere o primeiro arquivo do ano pela tela do SPED.",
       "SPED_ENTRADA_INVALIDA": "Corrija os dados usados na geração do arquivo SPED.",
+      "SPED_MAIS_DE_UMA_UNIDADE": "Há contabilidade em mais de uma unidade: o arquivo sairia incompleto. Gere pela tela do SPED.",
       "REINF_CLASSTRIB_PENDENTE": "Informe no perfil fiscal a classificação tributária do Simples na EFD-Reinf.",
       "REINF_ECD_INDEFINIDA": "Responda no perfil fiscal se a empresa é obrigada à ECD: a EFD-Reinf informa isso.",
       "REINF_SEM_EVENTO_GERAVEL": "Há fato a declarar na EFD-Reinf que o sistema ainda não gera. Confira com o contador.",

@@ -240,16 +240,23 @@ export class DataExchangeRepository implements IDataExchangeRepository {
   }
 
   public async countLedgerEntries(scope: AccountingScope, filter: LedgerMarkFilter): Promise<number> {
-    const inicio = new Date(Date.UTC(filter.year, 0, 1));
-    const fim = new Date(Date.UTC(filter.year, 11, 31, 23, 59, 59, 999));
-    return prisma.journalEntry.count({
-      where: {
-        ...accountingScopeWhere(scope),
-        status: { in: LEDGER_STATUSES },
-        date: { lte: fim, ...(filter.priorYears ? {} : { gte: inicio }) },
-        ...(filter.createdAfter ? { createdAt: { gt: filter.createdAfter } } : {}),
-      },
-    });
+    return prisma.journalEntry.count({ where: { ...accountingScopeWhere(scope), ...this.razaoDoArquivo(filter) } });
+  }
+
+  public async countUnitsWithLedger(ownerUserId: string, filter: LedgerMarkFilter): Promise<number> {
+    const unidades = await prisma.journalEntry.groupBy({ by: ['unitId'], where: { userId: ownerUserId, ...this.razaoDoArquivo(filter) } });
+    return unidades.length;
+  }
+
+  /** Os lançamentos que entram no arquivo SPED de um exercício. */
+  private razaoDoArquivo({ year, priorYears, createdAfter }: LedgerMarkFilter): Prisma.JournalEntryWhereInput {
+    const inicio = new Date(Date.UTC(year, 0, 1));
+    const fim = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+    return {
+      status: { in: LEDGER_STATUSES },
+      date: { lte: fim, ...(priorYears ? {} : { gte: inicio }) },
+      ...(createdAfter ? { createdAt: { gt: createdAfter } } : {}),
+    };
   }
 
   public async findLastGenerationWithRequest(

@@ -24,7 +24,7 @@ export interface SpedObrigacaoDeps {
   ecd: Pick<SpedGenerationService, 'gerarPeloSistema'>;
   ecf: Pick<SpedEcfGenerationService, 'gerarPeloSistema'>;
   ecfReal: Pick<SpedEcfRealGenerationService, 'gerarPeloSistema'>;
-  jobs: Pick<IDataExchangeRepository, 'listJobs' | 'countLedgerEntries' | 'findLastGenerationWithRequest' | 'hasSignedOrDeliveredFile'>;
+  jobs: Pick<IDataExchangeRepository, 'listJobs' | 'countLedgerEntries' | 'countUnitsWithLedger' | 'findLastGenerationWithRequest' | 'hasSignedOrDeliveredFile'>;
   journal: Pick<IJournalEntryRepository, 'findBySource'>;
   profiles: Pick<ICompanyFiscalProfileRepository, 'findByYear'>;
   prefill: Pick<CompanyFiscalProfileService, 'perfilParaGeracao'>;
@@ -95,6 +95,15 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
   private async gerar(scope: AccountingScope, obligation: 'ECD' | 'ECF', year: number): Promise<FileOutcome> {
     const perfil = await this.deps.profiles.findByYear(scope, year);
     if (!perfil) throw new FaltaNoPedido(`Cadastre o perfil fiscal da empresa de ${year}.`, 'NO_PROFILE_FOR_YEAR');
+    // Dono, 23/12/2026: o gerador monta uma unidade só, e com contabilidade em mais de uma o arquivo do CNPJ sairia
+    // incompleto. Vem antes de adotar um arquivo: o de uma unidade também não serve. A pessoa gera pela tela.
+    const priorYears = obligation === 'ECD';
+    if ((await this.deps.jobs.countUnitsWithLedger(scope.ownerUserId, { year, priorYears })) > 1) {
+      throw new FaltaNoPedido(
+        `Há contabilidade de ${year} em mais de uma unidade, e o rascunho sairia incompleto: gere a ${obligation} pela tela do SPED.`,
+        'SPED_MAIS_DE_UMA_UNIDADE',
+      );
+    }
     if (!(await this.deps.journal.findBySource(scope, CLOSING_SOURCE_TYPE, closingSourceId(year)))) {
       throw new FaltaNoPedido(`Encerre o exercício de ${year} antes de gerar a ${obligation}.`, 'YEAR_NOT_CLOSED');
     }
@@ -104,7 +113,6 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
     const atual = items[0] ?? null;
     const guardado = atual ? lerPedidoSped(atual.requestJson) : null;
     if (atual) {
-      const priorYears = obligation === 'ECD';
       const mudou = guardado
         ? (await this.deps.jobs.countLedgerEntries(scope, { year, priorYears })) !== guardado.razao
         : (await this.deps.jobs.countLedgerEntries(scope, { year, priorYears, createdAfter: atual.createdAt })) > 0;

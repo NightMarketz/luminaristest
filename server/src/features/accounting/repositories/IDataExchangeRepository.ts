@@ -81,6 +81,9 @@ export interface IDataExchangeRepository {
   /** CICLO-FISCAL item 21 — a marca do razão de um arquivo SPED (só conta, não carrega). */
   countLedgerEntries(scope: AccountingScope, filter: LedgerMarkFilter): Promise<number>;
 
+  /** Em quantas unidades da PJ há lançamento que entraria no arquivo (só o dono no filtro). */
+  countUnitsWithLedger(ownerUserId: string, filter: LedgerMarkFilter): Promise<number>;
+
   /** A geração SPED mais recente do tipo, até o exercício `maxYear`, que guardou o pedido. */
   findLastGenerationWithRequest(
     scope: AccountingScope,
