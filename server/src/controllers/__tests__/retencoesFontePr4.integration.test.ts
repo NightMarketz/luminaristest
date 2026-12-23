@@ -156,6 +156,8 @@ describe('RETENCOES-FONTE PR-4 — EXPORT_RETENCOES no pacote do contador (item 
       '2026-12,SOFRIDA,IRRF,,,Cliente SA,COMP-1,NF-1,2026-12-10,,,1500,',
       '2026-12,SOFRIDA,PIS,,,Cliente SA,COMP-1,NF-1,2026-12-10,,,650,',
       '2026-12,SOFRIDA,PIS,,,Cliente SA,COMP-1,NF-2,2026-12-15,,,325,',
+      '2026-12,SOFRIDA,PIS,,,Cliente SA,COMP-1,NF-3,2026-12-16,,,650,',
+      '2026-12,SOFRIDA,PIS,,,Cliente SA,COMP-1,NF-3,2026-12-17,,,-650,', // o estorno, com a data dele
     ]);
     // CNPJ/CPF da contraparte não vai para a planilha (PII só na rota de linhas).
     expect(lines.join()).not.toMatch(/45997418000153|11222333000181/);
@@ -165,6 +167,47 @@ describe('RETENCOES-FONTE PR-4 — EXPORT_RETENCOES no pacote do contador (item 
     const outro = await prisma.user.findFirstOrThrow({ where: { username: 'ret4-outro' } });
     const r = await exportar({ periodStart: '2026-11-01', periodEnd: '2026-12-31' }, outro);
     expect([403, 404]).toContain(r.status);
+  });
+});
+
+describe('RETENCOES-FONTE PR-4 — estorno em mês seguinte nas prévias (itens 28 e 29)', () => {
+  const avisosDe = async (rota: string, corpo: Record<string, unknown>) => {
+    const r = await request(app).post(`/api/accounting/tax-assessments/${rota}`).set(authHeader(dono)).send({ unitId: UNIT, anoCalendario: 2026, ...corpo });
+    expect([r.status, r.body.message]).toEqual([200, undefined]);
+    const d = r.body.data as { avisos: string[]; retencoesSugeridas: Sugerida[] };
+    return { avisos: d.avisos.filter((a) => a.startsWith('RETENCAO_')), sugeridas: d.retencoesSugeridas.map((s) => [s.tributo, s.valorCents]), ids: d.retencoesSugeridas.map((s) => s.ids.length) };
+  };
+  const pisCofins = (periodo: string, retencoes: { tributo: string; valorCents: string }[] = []) => avisosDe('pis-cofins/preview', { periodo, retencoes });
+  const NEGATIVO = /^RETENCAO_SALDO_NEGATIVO: COFINS .*2026-09.*-R\$ 30,00/;
+
+  beforeAll(async () => {
+    for (const month of [8, 9]) await prisma.accountingPeriod.create({ data: { userId: dono.id, unitId: UNIT, year: 2026, month, status: 'OPEN', openedAt: new Date(), openedById: dono.id } });
+    const agosto = await receber('2026-08-10', [{ tributo: 'PIS', amountCents: 650 }, { tributo: 'COFINS', amountCents: 3_000 }, { tributo: 'IRRF', amountCents: 1_500 }]);
+    await receber('2026-09-10', [{ tributo: 'PIS', amountCents: 1_000 }, { tributo: 'IRRF', amountCents: 400 }]);
+    const caixa = await prisma.receivableReceipt.findFirstOrThrow({ where: { receivableId: agosto, kind: 'PAYMENT' } });
+    expect((await request(app).post(`/api/receivables/${agosto}/settlements/${caixa.id}/cancel`).set(authHeader(dono)).send({ unitId: UNIT, reversalDate: '2026-09-20' })).status).toBe(200);
+  });
+
+  it('o mês do recebimento não muda', async () => {
+    expect(await pisCofins('M08')).toMatchObject({ avisos: [], sugeridas: [['PIS', '650'], ['COFINS', '3000']] });
+  });
+
+  it('o mês do estorno abate; o tributo que fica negativo não é sugerido e o aviso traz o saldo', async () => {
+    const p = await pisCofins('M09');
+    expect(p.sugeridas).toEqual([['PIS', '350']]);
+    expect(p.avisos).toEqual([expect.stringMatching(NEGATIVO)]);
+  });
+
+  it('saldo negativo com retenção informada: avisa o saldo e a divergência só do que foi informado a mais', async () => {
+    const certo = await pisCofins('M09', [{ tributo: 'PIS', valorCents: '350' }]);
+    expect(certo).toMatchObject({ sugeridas: [], avisos: [expect.stringMatching(NEGATIVO)] });
+    const aMais = await pisCofins('M09', [{ tributo: 'PIS', valorCents: '350' }, { tributo: 'COFINS', valorCents: '100' }]);
+    expect(aMais.avisos).toEqual([expect.stringMatching(NEGATIVO), expect.stringMatching(/^RETENCAO_INFORMADA_DIVERGE: COFINS informado R\$ 1,00/)]);
+  });
+
+  it('trimestre do IRPJ: recebimento e estorno na mesma janela se anulam e saem dos ids', async () => {
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: dono.id, anoCalendario: 2026 }, data: { regime: 'PRESUMIDO', formaApuracaoIrpjCsll: 'TRIMESTRAL' } });
+    expect(await avisosDe('preview', { periodo: 'T03' })).toEqual({ avisos: [], sugeridas: [['IRPJ', '400']], ids: [1] });
   });
 });
 
@@ -237,7 +280,7 @@ describe('item 29', () => {
       // Fora: trimestre anterior, feita, estornada e o PIS (é do X8).
       await sofrer(TRI, 't-set', '2039-09', 'IRRF', 99_900);
       await sofrer(TRI, 't-feita', '2039-11', 'IRRF', 99_900, { direction: 'MADE' });
-      await sofrer(TRI, 't-est', '2039-11', 'IRRF', 99_900, { status: 'REVERSED' });
+      await sofrer(TRI, 't-est', '2039-11', 'IRRF', 99_900, { status: 'REVERSED', settlementId: 'sem-razao' });
       await sofrer(TRI, 't-pis', '2039-11', 'PIS', 99_900);
       await sofrer(ANUAL, 'a-nov', '2040-11', 'IRRF', 30_000);
       await sofrer(ANUAL, 'a-dez', '2040-12', 'IRRF', 50_000);

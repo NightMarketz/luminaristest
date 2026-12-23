@@ -12,7 +12,7 @@ export interface RetencoesDaCompetencia {
   sofridas: WithholdingSummary['sofridas'];
 }
 
-/** Colunas da planilha, na ordem. `comprovante` = o que o cliente entregou (só nas sofridas). */
+/** Colunas da planilha, na ordem. `comprovante` = o que o cliente entregou (só nas sofridas). Estorno = linha negativa, com a data dele. */
 export const RETENCOES_COLUMNS = [
   'competencia', 'direcao', 'tributo', 'codigoReceita', 'natRend', 'contraparte', 'comprovante', 'titulo', 'data', 'brutoCents', 'baseCents',
   'valorCents', 'dispensa',
@@ -24,7 +24,7 @@ export function linhasExportRetencoes(r: RetencoesDaCompetencia): string[][] {
     l.brutoCents, l.baseCents, l.amountCents, l.dispensa ?? '',
   ]);
   const sofridas = r.sofridas.flatMap((s) =>
-    s.documentos.map((d) => [r.competencia, 'SOFRIDA', s.tributo, '', '', d.cliente, d.documento ?? '', d.titulo ?? '', d.recebimento, '', '', d.amountCents, '']),
+    s.documentos.map((d) => [r.competencia, 'SOFRIDA', s.tributo, '', '', d.cliente, d.documento ?? '', d.titulo ?? '', d.estorno ?? d.recebimento, '', '', d.amountCents, '']),
   );
   return [...feitas, ...sofridas];
 }
