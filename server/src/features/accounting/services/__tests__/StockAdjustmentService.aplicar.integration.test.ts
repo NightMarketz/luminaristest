@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema } from '@test/helpers';
 import { abrirSalao, type Salao } from '@test/helpers/stockAdjustment';
 import { InventoryRepository } from '@/features/accounting/repositories/InventoryRepository';
+import { StockAdjustmentRepository } from '@/features/accounting/repositories/StockAdjustmentRepository';
 
 let s: Salao;
 beforeAll(async () => {
@@ -80,6 +81,22 @@ describe('a mesma chave', () => {
     await expect(s.ajustar({ ...corpo, lines: [{ productRef: p, qty: 3, unitCostCents: 500 }] })).rejects.toMatchObject({ statusCode: 409, errorCode: 'ADJUSTMENT_KEY_REUSED' });
     await expect(s.ajustar({ ...corpo, note: 'mudou' })).rejects.toMatchObject({ errorCode: 'ADJUSTMENT_KEY_REUSED' });
     expect(await s.valorado(p)).toEqual({ qty: 2, cents: 1_000, movimentos: 1 });
+  });
+
+  it('quem perde a corrida e já encontra as unidades do vencedor recebe o ajuste dele, não uma recusa', async () => {
+    const p = await s.produto('Corrida perdida');
+    const corpo = s.corpo('OPENING', [[p, 4, 250]]);
+    // A segunda chamada não achou a chave; antes dos pré-cheques dela, a primeira termina inteira.
+    const real = StockAdjustmentRepository.prototype.findByClientKey;
+    let vencedor = '';
+    jest.spyOn(StockAdjustmentRepository.prototype, 'findByClientKey').mockImplementationOnce(async function (this: StockAdjustmentRepository, ...args) {
+      const nada = await real.apply(this, args);
+      vencedor = (await s.ajustar(corpo)).id;
+      return nada;
+    });
+    const r = await s.ajustar(corpo);
+    expect(r).toMatchObject({ id: vencedor, status: 'APPLIED' });
+    expect(await s.valorado(p)).toEqual({ qty: 4, cents: 1_000, movimentos: 1 });
   });
 
   it('duas chamadas ao mesmo tempo gravam um ajuste só', async () => {

@@ -49,6 +49,8 @@ export interface StockOriginPort extends StockRowPort {
   /** Busca GLOBAL por id, só linhas vivas — quem chama confere `dynamicTableId` (guarda cross-tenant). */
   findDataByIds(rowIds: string[]): Promise<OriginRow[]>;
   findRowsByFieldValues(tableId: string, fieldName: string, values: string[]): Promise<OriginRow[]>;
+  /** As mesmas leituras dentro da transação de quem chama. */
+  withTransaction(tx: Prisma.TransactionClient): StockOriginPort;
 }
 
 /** Existência de produto no catálogo (`products`) do dono. */

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { StockOriginPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../models/AccountingScope';
 import { classifySaleItem, toNum } from '../../../lib/saleLine';
@@ -19,16 +20,22 @@ const dataOf = (row: { data: unknown }) => (row.data ?? {}) as Record<string, un
 
 /**
  * StockOriginReader — what the stock adjustment needs to know from the operational catalog (products, physical stock),
- * through the origin port: the accounting core never imports the origin module. Reads only; no accounting rule here.
+ * through the origin port: the accounting core never imports the origin module. Reads only; no accounting rule here. With `tx`,
+ * the reads see what the caller's transaction sees.
  */
 export class StockOriginReader {
   constructor(private readonly origin: StockOriginPort) {}
 
+  private at(tx?: Prisma.TransactionClient): StockOriginPort {
+    return tx ? this.origin.withTransaction(tx) : this.origin;
+  }
+
   /** The owner's live products among `productRefs`. `findDataByIds` is global: the table check keeps other owners out. */
-  async findProducts(scope: AccountingScope, productRefs: string[]): Promise<Map<string, OriginProduct>> {
-    const table = await this.origin.findTableByInternalName(scope.ownerUserId, 'products');
+  async findProducts(scope: AccountingScope, productRefs: string[], tx?: Prisma.TransactionClient): Promise<Map<string, OriginProduct>> {
+    const origin = this.at(tx);
+    const table = await origin.findTableByInternalName(scope.ownerUserId, 'products');
     if (!table) return new Map();
-    const rows = (await this.origin.findDataByIds(productRefs)).filter((r) => r.dynamicTableId === table.id);
+    const rows = (await origin.findDataByIds(productRefs)).filter((r) => r.dynamicTableId === table.id);
     return new Map(
       rows.map((r) => {
         const d = dataOf(r);
@@ -38,11 +45,12 @@ export class StockOriginReader {
   }
 
   /** Physical units per product in the unit. A product without a `productUnits` row in the unit is absent from the map. */
-  async physicalByProduct(scope: AccountingScope): Promise<Map<string, number>> {
-    const table = await this.origin.findTableByInternalName(scope.ownerUserId, 'productUnits');
+  async physicalByProduct(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<Map<string, number>> {
+    const origin = this.at(tx);
+    const table = await origin.findTableByInternalName(scope.ownerUserId, 'productUnits');
     const out = new Map<string, number>();
     if (!table) return out;
-    for (const row of await this.origin.findRowsByFieldValue(table.id, 'unitId', scope.unitId)) {
+    for (const row of await origin.findRowsByFieldValue(table.id, 'unitId', scope.unitId)) {
       const d = dataOf(row);
       if (!d.productId) continue;
       const ref = String(d.productId);
@@ -52,18 +60,19 @@ export class StockOriginReader {
   }
 
   /** Product lines of the sales among `saleIds` that are still `Finalized` in the unit (a returned sale has no cost to book). */
-  async finalizedProductLines(scope: AccountingScope, saleIds: string[]): Promise<SoldProductLine[]> {
+  async finalizedProductLines(scope: AccountingScope, saleIds: string[], tx?: Prisma.TransactionClient): Promise<SoldProductLine[]> {
     if (saleIds.length === 0) return [];
+    const origin = this.at(tx);
     const [sales, items] = await Promise.all([
-      this.origin.findTableByInternalName(scope.ownerUserId, 'sales'),
-      this.origin.findTableByInternalName(scope.ownerUserId, 'saleItems'),
+      origin.findTableByInternalName(scope.ownerUserId, 'sales'),
+      origin.findTableByInternalName(scope.ownerUserId, 'saleItems'),
     ]);
     if (!sales || !items) return [];
-    const finalized = (await this.origin.findDataByIds(saleIds))
+    const finalized = (await origin.findDataByIds(saleIds))
       .filter((r) => r.dynamicTableId === sales.id && dataOf(r).status === 'Finalized' && dataOf(r).unitId === scope.unitId)
       .map((r) => r.id);
     // Same rule as the COGS bridge (`loadSalePackageInfo`): only a product line with a product reference carries cost.
-    return (await this.origin.findRowsByFieldValues(items.id, 'saleId', finalized)).flatMap((r) => {
+    return (await origin.findRowsByFieldValues(items.id, 'saleId', finalized)).flatMap((r) => {
       const d = dataOf(r);
       if (classifySaleItem(d) !== 'Product' || !d.productId) return [];
       return [{ saleId: String(d.saleId), productRef: String(d.productId), qty: toNum(d.quantity) }];

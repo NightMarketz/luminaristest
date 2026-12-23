@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema } from '@test/helpers';
-import { abrirSalao, type Salao } from '@test/helpers/stockAdjustment';
+import { abrirSalao, entreOPreChequeEATransacao, type Salao } from '@test/helpers/stockAdjustment';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
 import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
 
@@ -92,6 +92,15 @@ it('dois pedidos simultâneos para as mesmas 10 unidades valoram uma vez só', a
   expect(rs.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
   expect(rs.find((r) => r.status === 'rejected')).toMatchObject({ reason: { errorCode: 'NOTHING_TO_VALUE' } });
   expect(await s.valorado(p)).toEqual({ qty: 10, cents: 10_000, movimentos: 1 });
+});
+
+it('pendência resolvida depois do pré-cheque: a transação relê as vendas e não valora a unidade que saiu da conta', async () => {
+  const p = await s.produto('Mudou no meio');
+  await s.entradaManual(p, 5);
+  const venda = await venderSemCusto(p, 2);
+  entreOPreChequeEATransacao(() => new ReconcilePendingRepository().resolvePending(s.scope(), 'sale.cogs', venda));
+  await expect(s.ajustar(s.corpo('VALUATION', [[p, 5, 100]]))).rejects.toMatchObject({ errorCode: 'NOTHING_TO_VALUE', details: { products: [{ productRef: p, unvaluedQty: 3 }] } });
+  expect(await s.valorado(p)).toBeNull();
 });
 
 it('venda devolvida, pendência resolvida, venda de outra unidade e insumo não entram na conta', async () => {

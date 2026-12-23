@@ -90,18 +90,15 @@ export class StockAdjustmentService {
     const known = await this.adjustmentRepo.findByClientKey(scope, input.clientKey);
     if (known) return this.replay(scope, known, bodyHash);
 
-    await this.postingService.assertPeriodOpenFor(scope, input.occurredOn);
-    const facts = await this.readOrigin(scope, input);
-    this.assertProducts(input, facts);
-    if (input.kind === 'OPENING') this.assertNoPhysicalStock(input, facts);
-
     const leaseOwner = randomUUID();
     let adjustment: StockAdjustmentWithLines;
     try {
-      adjustment = await this.writeIntent(scope, input, { bodyHash, leaseOwner }, facts);
+      await this.postingService.assertPeriodOpenFor(scope, input.occurredOn);
+      await this.assertOrigin(scope, input);
+      adjustment = await this.writeIntent(scope, input, { bodyHash, leaseOwner });
     } catch (error) {
-      // Lost the race for the key: the transaction undid itself and the winner's row is the answer.
-      const winner = this.isUniqueViolation(error) ? await this.adjustmentRepo.findByClientKey(scope, input.clientKey) : null;
+      // Lost the race for the key, at the index or in a rule that already sees the winner's units: the winner's row is the answer.
+      const winner = error instanceof AppError || this.isUniqueViolation(error) ? await this.adjustmentRepo.findByClientKey(scope, input.clientKey) : null;
       if (winner) return this.replay(scope, winner, bodyHash);
       throw error;
     }
@@ -229,20 +226,31 @@ export class StockAdjustmentService {
     return out;
   }
 
-  private async readPendingSaleLines(scope: AccountingScope): Promise<SoldProductLine[]> {
-    const pending = (await this.pendingRepo.findUnresolved(scope)).filter((p) => p.sourceType === INVENTORY_COGS_SOURCE_TYPE);
-    return this.origin.finalizedProductLines(scope, pending.map((p) => p.sourceId));
+  private async readPendingSaleLines(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<SoldProductLine[]> {
+    const pending = (await this.pendingRepo.findUnresolved(scope, undefined, tx)).filter((p) => p.sourceType === INVENTORY_COGS_SOURCE_TYPE);
+    return this.origin.finalizedProductLines(scope, pending.map((p) => p.sourceId), tx);
   }
 
   // ---------------------------------------------------------------------------
   // Pre-checks (reads only)
   // ---------------------------------------------------------------------------
 
-  private async readOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput): Promise<OriginFacts> {
+  /**
+   * The rules on the catalog and the physical stock. Run twice: before the transaction, to refuse early, and inside it, where the
+   * answer counts (a sale or a manual movement may land in between).
+   */
+  private async assertOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
+    const facts = await this.readOrigin(scope, input, tx);
+    this.assertProducts(input, facts);
+    if (input.kind === 'OPENING') this.assertNoPhysicalStock(input, facts);
+    return facts;
+  }
+
+  private async readOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
     const [products, physical, pendingSaleLines] = await Promise.all([
-      this.origin.findProducts(scope, input.lines.map((l) => l.productRef)),
-      this.origin.physicalByProduct(scope),
-      this.readPendingSaleLines(scope),
+      this.origin.findProducts(scope, input.lines.map((l) => l.productRef), tx),
+      this.origin.physicalByProduct(scope, tx),
+      this.readPendingSaleLines(scope, tx),
     ]);
     return { products, physical, pendingSaleLines };
   }
@@ -294,7 +302,6 @@ export class StockAdjustmentService {
     scope: AccountingScope,
     input: CreateStockAdjustmentInput,
     { bodyHash, leaseOwner }: { bodyHash: string; leaseOwner: string },
-    facts: OriginFacts,
   ): Promise<StockAdjustmentWithLines> {
     const lines = input.lines.map((l) => ({
       productRef: l.productRef,
@@ -324,6 +331,7 @@ export class StockAdjustmentService {
         },
         tx,
       );
+      const facts = await this.assertOrigin(scope, input, tx);
       await this.assertKindInTx(scope, tx, input, facts);
       for (const line of lines) {
         await this.inventoryService.applyAdjustmentInTx(scope, tx, {
