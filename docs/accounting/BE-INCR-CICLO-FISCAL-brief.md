@@ -362,7 +362,7 @@ Cada item é testável sozinho. **[F-CF-n]** = o fork que decidiu o item. Todos 
     centro não importa a borda. O job usa essa entrada; sem ela, usa a vazia.
 16. **Política no perfil fiscal do ano** (F-CF-3 → b; F-CF-5a → a), em **colunas novas em inglês** no
     `CompanyFiscalProfile` (F-PBA-1 a; o model fica bilíngue até a fatia F6): `complianceAutoConfirmFamilies` (lista de
-    famílias; os valores são os códigos ratificados `X7`, `X8`, `IBS_CBS`, `SIMPLES`, declarados pelo país em
+    famílias; os valores são `IRPJ_CSLL`, `PIS_COFINS`, `IBS_CBS`, `SIMPLES`, declarados pelo país em
     `FAMILIAS_POLITICA_BR` de `paises/br/models/cicloFiscal.ts`; o DTO aceita `z.array(z.string())` e o serviço reprova com
     400 a família que nenhum tratador registrado declara, para o DTO do centro não importar a borda; vazia por padrão) e `complianceCutoffBusinessDay` (o n-ésimo dia útil do mês
     seguinte à competência, padrão 5, F-CF-6 → a), com migração aditiva. Os campos novos entram no evento de auditoria do
@@ -547,7 +547,7 @@ export interface OccurrencePreview {
   calculatedAt: string;
 }
 export interface ObligationHandlerPort {
-  readonly family: string;                  // BR: 'X7' | 'X8' | 'IBS_CBS' | 'SIMPLES' | 'REINF' | 'MIT' | 'SPED'
+  readonly family: string;                  // BR: 'IRPJ_CSLL' | 'PIS_COFINS' | 'IBS_CBS' | 'SIMPLES' | 'REINF' | 'MIT' | 'SPED'
   readonly obligations: readonly string[];  // as obrigações que trata (BR: OBRIGACOES_CICLO)
   readonly autoConfirmable: boolean;        // entra na política do item 16 (BR: X7, X8, IBS_CBS, SIMPLES)
   parseInput(raw: unknown): unknown;        // item 15: schema do preview da família; ValidationError ⇒ 400
