@@ -29,6 +29,15 @@ describe('useResource', () => {
     expect(result.current).toMatchObject({ loading: false, data: 'B' });
   });
 
+  it('voltar a uma chave antes da outra responder volta a carregar', async () => {
+    const load = vi.fn<() => Promise<string>>().mockResolvedValueOnce('A').mockReturnValue(new Promise<string>(() => {}));
+    const { result, rerender } = renderHook(({ k }) => useResource(k, load), { initialProps: { k: 'a' } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    rerender({ k: 'b' });
+    rerender({ k: 'a' });
+    expect(result.current.loading).toBe(true);
+  });
+
   it('não busca de novo quando só o load muda', async () => {
     const load = vi.fn(async () => 'A');
     const { result, rerender } = renderHook(() => useResource('a', () => load()));

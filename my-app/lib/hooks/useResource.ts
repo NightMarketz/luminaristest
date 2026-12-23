@@ -23,8 +23,10 @@ interface Settled<T> {
  * `load` pode mudar a cada render: quem dispara a busca é a chave, então ela tem de conter tudo o que o `load` usa.
  */
 export function useResource<T>(key: string | null, load: () => Promise<T>): Resource<T> {
-  const [turn, setTurn] = useState(0);
-  const run = key === null ? null : `${turn}:${key}`;
+  // Cada troca de chave é um pedido novo, mesmo voltando a uma chave já respondida (A → B → A).
+  const [request, setRequest] = useState({ key, turn: 0 });
+  if (request.key !== key) setRequest({ key, turn: request.turn + 1 });
+  const run = key === null ? null : `${request.turn}:${key}`;
   const [settled, setSettled] = useState<Settled<T>>({ run: null, data: undefined, error: undefined });
   const loadRef = useLatestRef(load);
 
@@ -44,7 +46,7 @@ export function useResource<T>(key: string | null, load: () => Promise<T>): Reso
     };
   }, [run, loadRef]);
 
-  const reload = useCallback(() => setTurn((n) => n + 1), []);
+  const reload = useCallback(() => setRequest((r) => ({ key: r.key, turn: r.turn + 1 })), []);
   const done = settled.run === run;
 
   return {
