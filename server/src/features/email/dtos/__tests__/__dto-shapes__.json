@@ -1,0 +1,129 @@
+{
+  "EmailDto.ts": {
+    "SendEmailRequestSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "sender": {
+          "type": "string",
+          "enum": [
+            "TENANT",
+            "PLATFORM"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "PASSWORD_RESET",
+            "PASSWORD_CHANGED_NOTICE",
+            "SECOND_FACTOR_RESET_NOTICE",
+            "PASSWORD_RELEASE_NOTICE",
+            "RECOVERY_PHONE_NOTICE",
+            "COLLECTION_STEP",
+            "REPORT_SUBSCRIPTION",
+            "DATA_ALERT",
+            "MAILBOX_TEST"
+          ]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "to": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "templateKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "locale": {
+          "type": "string",
+          "enum": [
+            "pt",
+            "en"
+          ]
+        },
+        "vars": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
+        },
+        "attachmentJobIds": {
+          "default": [],
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contactRef": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "sender",
+        "purpose",
+        "idempotencyKey",
+        "to",
+        "templateKey",
+        "locale",
+        "vars"
+      ],
+      "additionalProperties": false
+    },
+    "SendEmailResultSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "SENT",
+            "FAILED",
+            "UNCERTAIN",
+            "DUPLICATE"
+          ]
+        }
+      },
+      "required": [
+        "messageId",
+        "status"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -101,6 +101,7 @@ model User {
   productDestinationDefaults ProductDestinationDefault[] // Relation to ProductDestinationDefault (ITEM-DESTINATION PR-2, F-ID-2 a)
   tenantMembershipsOwned     TenantMembership[]          @relation("MembershipTenant") // USUARIOS-DO-TENANT UT-1.1 — funcionários do tenant deste dono
   tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
+  recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -4435,4 +4436,29 @@ model TenantInvite {
 
   @@index([tenantUserId, status])
   @@map("tenant_invites")
+}
+
+/// Telefone de recuperação da conta (BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b, escolha 18). Dado pessoal: fora de log, trilha
+/// e respostas do usuário. Tabela própria porque vive além do fator e não pode sair junto do `User`.
+model UserRecoveryContact {
+  userId    String                     @id
+  user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String // 10-11 dígitos
+  createdAt DateTime                   @default(now())
+  updatedAt DateTime                   @updatedAt
+  history   UserRecoveryPhoneHistory[]
+
+  @@map("user_recovery_contacts")
+}
+
+/// Uma linha por número trocado; some 30 dias depois, pela purga diária.
+model UserRecoveryPhoneHistory {
+  id         String              @id @default(cuid())
+  userId     String
+  contact    UserRecoveryContact @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  phone      String // o número que deixou de valer
+  replacedAt DateTime
+
+  @@index([userId, replacedAt])
+  @@map("user_recovery_phone_history")
 }
