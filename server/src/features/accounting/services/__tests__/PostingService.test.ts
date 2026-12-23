@@ -389,6 +389,27 @@ describe('PostingService', () => {
 
     describe('lacuna 6449: lançamento de subrazão (ar.* / ap.*) só o dono do título estorna', () => {
       const SUBRAZAO = ['ar.receivable', 'ar.receipt', 'ap.payable', 'ap.payment', 'ap.withholding'];
+      const ESTOQUE = ['inventory.adjustment', 'inventory.opening_overlap', 'inventory.opening_uncovered'];
+
+      it.each(ESTOQUE)('EV-10: %s é do ajuste de estoque; pela rota comum, 409 SUBLEDGER_OWNED_ENTRY com o caminho certo, sem escrever', async (sourceType) => {
+        const { svc, journalEntryRepo } = buildService({
+          journalEntryRepo: { findById: jest.fn(async () => ({ ...original, sourceType, sourceId: 'aj-1' })) },
+        });
+        await expect(
+          svc.reverseEntry(scope, { unitId, lancamentoId: 'entry-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' }),
+        ).rejects.toMatchObject({ statusCode: 409, errorCode: 'SUBLEDGER_OWNED_ENTRY', message: expect.stringContaining('estorne o ajuste de estoque') });
+        expect($transaction).not.toHaveBeenCalled();
+        expect(journalEntryRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('entrada de estoque de outra origem segue estornável: a guarda é das três origens do ajuste, não do prefixo', async () => {
+        const { svc } = buildService({
+          journalEntryRepo: { findById: jest.fn(async () => ({ ...original, sourceType: 'inventory.inbound', status: 'Draft' })), findBySource: jest.fn(async () => null) },
+        });
+        await expect(
+          svc.reverseEntry(scope, { unitId, lancamentoId: 'entry-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+      });
 
       it.each(SUBRAZAO)('estorno manual (sem a porta interna) de %s → 409 SUBLEDGER_OWNED_ENTRY, sem escrever', async (sourceType) => {
         const { svc, journalEntryRepo } = buildService({

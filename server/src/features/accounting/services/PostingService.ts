@@ -7,6 +7,7 @@ import { CANONICAL_ACCOUNTS, ON_DEMAND_ACCOUNTS, isCodigoDoPlanoPadrao, isContaD
 import type { CanonicalAccount } from '../fixtures/ChartOfAccountsFixture';
 import { CLOSING_SOURCE_TYPE, reversedClosingSourceId } from '../models/closing';
 import { MAX_CENTS, centsFromDb } from '../models/money';
+import { ADJUSTMENT_OWNED_ENTRY_SOURCE_TYPES } from '../models/Inventory.model';
 import type { CreateAccountInput, PostEntryInput, ReverseEntryInput } from '../dtos/PostingDto';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type {
@@ -665,6 +666,14 @@ export class PostingService {
       throw new AppError(
         `O ${describeLancamento(original)} pertence ao subrazão (${original.sourceType}); estorne pelo título ` +
           '(cancelar recebimento, pagamento ou título).',
+        409,
+        'SUBLEDGER_OWNED_ENTRY',
+      );
+    }
+    // EV-10 (critério 31): a mesma guarda para o ajuste de estoque. Estornar só o razão deixaria o estoque valorado e o físico de pé.
+    if (!input.automaticWriter && ADJUSTMENT_OWNED_ENTRY_SOURCE_TYPES.includes(original.sourceType ?? '')) {
+      throw new AppError(
+        `O ${describeLancamento(original)} pertence a um ajuste de estoque; estorne o ajuste de estoque, que desfaz também a quantidade e o valor em estoque.`,
         409,
         'SUBLEDGER_OWNED_ENTRY',
       );
