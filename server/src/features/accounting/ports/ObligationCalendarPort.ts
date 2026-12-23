@@ -1,0 +1,16 @@
+import type { ExpectedOccurrence } from '../models/complianceCycle';
+
+/**
+ * BE-INCR-CICLO-FISCAL PR-1 (nó CICLO-FISCAL, BRIEF §7) — o calendário de obrigações do país da empresa. O centro guarda e
+ * processa as ocorrências; quais existem, quando vencem e o que é dia útil é da borda (BR: `CalendarioObrigacoesBrAdapter`).
+ */
+export interface ObligationCalendarPort {
+  /** Os códigos de pré-requisito que o país soma aos `CENTER_PREREQUISITES`. */
+  readonly countryPrerequisites: readonly string[];
+  /** O que a lei espera da PJ no ano, por vencimento; `null` = a PJ não tem perfil fiscal nesse ano. */
+  expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedOccurrence[] | null>;
+  /** Primeiro e último dia (date-only) do período; a ocorrência só é processada depois do último. */
+  periodBounds(period: string): { start: string; end: string };
+  /** Conta os dias úteis depois de `today` até `dueDate`, inclusive; 0 se o prazo é hoje ou já passou. */
+  businessDayCounter(ownerUserId: string, today: string): Promise<(dueDate: string) => number>;
+}
