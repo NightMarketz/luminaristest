@@ -13,6 +13,7 @@ import SliderDiscrete from './dynamic-form-fields/SliderDiscrete';
 import CepAddressField from './dynamic-form-fields/CepAddressField';
 import { useTranslation } from 'next-i18next';
 import { notify } from '@/lib/notifications/notify';
+import { isActiveProduct } from '../../shared/utils/isActiveProduct';
 import { scopeToday } from '../../shared/utils/formatters';
 
 // `datetime` chega do servidor como ISO UTC ('…Z', z.coerce.date no motor), que o `datetime-local` não aceita:
@@ -64,6 +65,7 @@ interface FieldComponentProps {
   targetTable?: string;
   displayField?: string;
   multiple?: boolean;
+  filterRecord?: (record: { data?: object | null }) => boolean;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }
@@ -178,6 +180,11 @@ const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
 
 // Heurística: se o campo parece ser monetário, usar CurrencyField para visual elegante BRL
 const currencyFieldNames = new Set(['price', 'salePrice', 'unitPrice', 'cost', 'amount', 'discount', 'subtotal', 'total', 'sellingPrice']);
+
+// Campo de relação que não oferece registro inativo (CP-6); o já escolhido continua no campo.
+const RELATION_FILTERS: Record<string, ((record: { data?: object | null }) => boolean) | undefined> = {
+  associatedProducts: isActiveProduct,
+};
 
 function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors = {}, formError, onChange, isSubmitting }: DynamicFormProps) {
   const { t, i18n } = useTranslation(['database', 'common']);
@@ -342,6 +349,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
         targetTable: field.relation?.targetTable || '',
         displayField: (field.relation as { displayField?: string } | undefined)?.displayField || 'name',
         multiple: Boolean(field.relation?.allowMultiple),
+        filterRecord: RELATION_FILTERS[field.name],
       }),
     };
     const combinedErrors = { ...localErrors, ...fieldErrors };
