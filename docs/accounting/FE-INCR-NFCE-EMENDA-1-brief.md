@@ -232,13 +232,19 @@ Regras que limitam a tela:
 
 - **BAL-54. Aberto.** Inutilização ganha permissão própria, só do dono. `services/FiscalNumberVoidService.ts:54` usa `canCancelFiscalDocument`, que na UT-3.1 é `fiscal.issue`: sem este item, o caixa que cancela também inutiliza. Criar `canVoidFiscalNumber` com a régua `scopeIsNotMember`. O `inutilizarOrfa` (job da contingência, `NfceContingenciaService.ts:376`) não passa por essa checagem e deve continuar assim. (V)
 - **BAL-55. Fechado pela UT-3.1 nas rotas que existem.** `canManageFiscalProfile` passa a ser `scopeIsNotMember` (só quem não é funcionário), e `canManageProductFiscalProfile` delega a ela. Ficam cobertos o perfil do emitente, o cadastro fiscal do produto, o destino do produto e o CSC; `policies/__tests__/memberCapabilities.test.ts` marca os dois como nunca liberados. A proposta de código ainda não tem serviço: o PR-COD-BE-1 deve usar a mesma régua. (V)
-- **BAL-56. Coberto pela UT-3.1 no código.** Emitir, reenviar, consultar e ligar a contingência usam `canEmitFiscalDocument`; cancelar usa `canCancelFiscalDocument`; as duas são `fiscal.issue`. Falta a prova por rota (BAL-57). (V)
-- **BAL-57. Aberto.** Teste por rota: dono 200; caixa 403 na configuração e na inutilização; outra unidade 404; nada muda para o dono. A tela esconde o que não pode, mas quem recusa é o servidor.
+- **BAL-56. Aberto.** Emitir, reenviar, consultar e ligar a contingência usam `canEmitFiscalDocument`; cancelar usa `canCancelFiscalDocument`; as duas são `fiscal.issue`. (V) Isso não basta: emitir, listar e ver o detalhe leem o perfil fiscal por dentro (`services/FiscalDocumentEmissionService.ts:338, 364, 652, 808, 1063, 1304`), o do serviço (`:839`) e os dos produtos (`:1098`), e essas leituras exigem `canReadFiscalProfile`, que é `accounting.read`. O caixa leva 403. (V)
+  - `FiscalProfileService`, `ServiceFiscalProfileService` e `ProductFiscalProfileService` ganham uma leitura interna sem essa checagem (`resolveForEmission`; no de produtos, a lista), no mesmo padrão de `NfceCscService.resolveForEmission`. O escopo continua sendo o da unidade.
+  - Só `FiscalDocumentEmissionService` a chama, depois de `canEmitFiscalDocument` ou `canReadFiscalDocument`. Nenhum controller a expõe.
+  - O caixa **não** recebe `accounting.read`: `get` e `list` dos três serviços seguem exigindo a permissão de hoje.
+- **BAL-57. Aberto.** Provas em duas fatias. Até a UT-3.2, o gate responde 403 `MEMBER_ROUTE_NOT_ENABLED` ao funcionário em `/nfe` e `/accounting`, então teste por rota com o caixa não mede a permissão.
+  - **Na PR-PERM-NFCE:** teste de integração no nível do serviço, com a policy e os serviços de perfil reais e o escopo do caixa: emite, lista, vê detalhe e ficha; 403 na configuração, na inutilização e na leitura direta dos perfis. Por rota, só o que não depende do funcionário: dono 200, outra unidade 404, nada muda para o dono.
+  - **Na UT-3.2:** o caixa por rota, em `memberFamilies.integration.test.ts`, com o gate já aberto (casos no BAL-58).
+  - A tela esconde o que não pode, mas quem recusa é o servidor.
 - **BAL-58. Aberto.** Quem pode emitir nota também vê e imprime a nota. Decisão do dono em 23/12/2026, por questionário: "Só ver as notas (Recomendado)".
   - `canReadFiscalDocument` passa a aceitar `fiscal.read` **ou** `fiscal.issue`. O caixa **não** recebe `fiscal.read`.
   - Dois usos atuais desse método entregam mais que a nota e ficam fora da abertura (tabela abaixo). Eles passam a chamar um método novo, `canReadFiscalOperation`, que exige só `fiscal.read`.
   - `getById` e `ficha` respondem hoje 400 para nota que não é da unidade (`ValidationError`, `services/FiscalDocumentEmissionService.ts:622` e `:631` na `main`). Passam a responder 404 (`NotFoundError`), como o `/danfe` já faz.
-  - Testes: caixa vê a nota da própria unidade (lista, detalhe e ficha); caixa passa pela permissão na impressão; caixa recebe 403 na apuração (`/accounting/tax-assessments`); nota de outra unidade responde 404; papel sem `fiscal.read` e sem `fiscal.issue` recebe 403; caixa recebe 403 nas duas rotas fora da abertura (pendências de numeração e exportação de ISS) e 200 na contingência da própria unidade.
+  - Testes, no serviço na PR-PERM-NFCE e por rota na UT-3.2 (BAL-57): caixa vê a nota da própria unidade (lista, detalhe e ficha); caixa passa pela permissão na impressão; caixa recebe 403 na apuração (`/accounting/tax-assessments`); nota de outra unidade responde 404; papel sem `fiscal.read` e sem `fiscal.issue` recebe 403; caixa recebe 403 nas duas rotas fora da abertura (pendências de numeração e exportação de ISS) e 200 na contingência da própria unidade.
   - Impressão: o `/danfe` é só da NF-e 55; com NFC-e o caixa recebe 422 `DANFE_NFCE_NO_FE`, o que já prova que passou pela permissão. A rota do cupom (F-BAL-1 a) ainda não existe: o PR que a criar usa `canReadFiscalDocument` e traz o teste do caixa.
 
 Onde `canReadFiscalDocument` é usado (conferido em `6fea0d1ed` e na `origin/main`):
@@ -253,7 +259,7 @@ Onde `canReadFiscalDocument` é usado (conferido em `6fea0d1ed` e na `origin/mai
 | `GET /api/accounting/nfce-contingencia/:unitId` | `NfceContingenciaService.listar` | estado da contingência nos dois ambientes; o `PUT` da mesma rota, que o caixa já usa, devolve o mesmo `NfceContingenciaView` | abre |
 | exportação `EXPORT_ISS_BY_COMPETENCE` | `DataExchangeExportService` | relatório de ISS por competência | **fora** |
 
-A contingência abre porque o caixa já liga e desliga (BAL-56) e precisa saber se está ligada.
+A contingência abre porque o caixa já liga e desliga (BAL-56) e precisa saber se está ligada. (I) Como a rota fica em `/accounting`, que o item 20 de `BE-INCR-USUARIOS-DO-TENANT` só abre à contabilidade, a tabela de lá ganha uma exceção para `GET` e `PUT` dessa rota com `fiscal.issue`, aplicada pela UT-3.2.
 
 
 write_set, a partir de uma main que já tenha a UT-3.1, em `server/src/features/accounting/` (I):
@@ -265,12 +271,14 @@ write_set, a partir de uma main que já tenha a UT-3.1, em `server/src/features/
 | `policies/__tests__/memberCapabilities.test.ts` | linhas dos métodos novos |
 | `services/FiscalNumberVoidService.ts` | trocar a checagem da linha 54 (BAL-54) e a de `pendentes` (BAL-58) |
 | `services/DataExchangeExportService.ts` | usar `canReadFiscalOperation` (BAL-58) |
-| `services/FiscalDocumentEmissionService.ts` | 404 em `getById` e `ficha` (BAL-58) |
+| `services/FiscalDocumentEmissionService.ts` | 404 em `getById` e `ficha` (BAL-58); usar a leitura interna dos perfis (BAL-56) |
+| `services/FiscalProfileService.ts`, `services/ServiceFiscalProfileService.ts`, `services/ProductFiscalProfileService.ts` | leitura interna sem `canReadFiscalProfile` (BAL-56) |
+| os 8 testes que constroem `FiscalDocumentEmissionService` (7 em `services/__tests__/`, 1 em `repositories/__tests__/`) | o perfil falso precisa do método novo |
 | `services/__tests__/FiscalNumberVoidService.test.ts`, `repositories/__tests__/FiscalNumberVoid.integration.test.ts` | policy falsa precisa do método |
 | `services/__tests__/ReceiptService.test.ts`, `services/__tests__/ReconcilePendingService.test.ts` | objeto tipado como `IAccountingPolicy` |
-| um teste de integração das rotas (novo) | BAL-57 e BAL-58 |
+| um teste de integração (novo), de serviço e de rota | BAL-56, BAL-57 e BAL-58 |
 
-Cerca de 12 arquivos, mais os testes desses serviços que a mudança quebrar; se passar de 15, explicar no campo Tamanho. Sem migração, `factory.ts`, openapi ou `accounting.json`.
+Cerca de 23 arquivos, contando os 8 testes que só recebem o método novo. Passa de 15: explicar no campo Tamanho. Sem migração, `factory.ts`, openapi ou `accounting.json`.
 
 **Trava de produção:** a separação é necessária antes de o primeiro funcionário emitir. Com só o dono no sistema, ela não segura a tela. (I)
 
@@ -390,7 +398,7 @@ As esperas por esses três na tabela abaixo já estão cumpridas. Os PRs abertos
 | 10 | PR-D contingência, inutilização | BAL-23..25 | ~12 | — | — | — | Sim | PR-B |
 | 11 | PR-IBSCBS no cupom | BAL-44 | ~7 | — | — | a conferir | Sim | Fase 1 PR-C, PR-C |
 | 12 | PR-E logo | F-BAL-13 | a medir | a medir | a medir | a medir | a medir | PR-C |
-| à parte | PR-PERM-NFCE | BAL-54..58 | ~12 | — | — | — | — | UT-3.1 |
+| à parte | PR-PERM-NFCE | BAL-54..58 | ~23 | — | — | — | — | UT-3.1 |
 
 - **A tabela do BAL-48 nasce na migração do PR-COD-BE-1**, vazia, para gastar uma vez só da fila. O PR-COD-BE-2 passa a gravá-la.
 - **PR-CPF, PR-0, PR-COD-BE-2 e a Fase 1 mexem no mesmo serviço de emissão.** Um por vez, sem builders em paralelo nele.

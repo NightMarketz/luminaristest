@@ -167,6 +167,7 @@ que ficam só com o dono (UT-3.1).
     | `/payables` | `finance.payables` |
     | `/receivables`, `/collection-charges`, `/payment-accounts` (só `GET`) | `finance.receivables` |
     | `/nfe`, `/nfe/dfe`, `/service-fiscal-suggestions` | `fiscal.read`, `fiscal.issue` |
+    | `GET` e `PUT /accounting/nfce-contingencia/:unitId` (exceção à 1ª linha, além das capacidades dela) | `fiscal.issue` |
     | `/accounting/tax-assessments`, `/accounting/simples`, `/accounting/mit-exports`, `/accounting/reinf/batches`, `/lalur` | `fiscal.read`, `fiscal.file` |
     | `/dp` | `dp.manage` |
     | `/sales`, `/package-balances`, `/package-acceptances` | `sales.operate` |
@@ -490,6 +491,7 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
 3. **Dado** um membro com todas as capacidades, **quando** chama `PUT` do perfil fiscal ou o reset, **então** 403 (só dono) —
    *Verificação:* `memberAccounting.integration.test.ts`
 - [ ] Cada família da tabela do item 20 tem 1 teste de membro com a capacidade (200) e 1 sem (403) — *Verificação:* `memberFamilies.integration.test.ts`
+- [ ] Caixa (`sales.operate` + `fiscal.issue`) por rota: 200 nas rotas que a tabela do §6.1 de `FE-INCR-NFCE-EMENDA-1-brief.md` abre, inclusive a contingência; 403 da policy na inutilização e nas pendências; 403 nas demais rotas de `/accounting` — *Verificação:* `memberFamilies.integration.test.ts`
 - [ ] Jobs e pontes (`resolveAccountingScopeInternal`) seguem com o dono como ator e sem `access` — *Verificação:* `resolveAccountingScopeInternal.test.ts`
 - [ ] **Não funcional:** não se aplica — a mudança é de autorização, sem consulta nova (o acesso já vem no contexto)
 
