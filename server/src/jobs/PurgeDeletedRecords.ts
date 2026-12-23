@@ -24,9 +24,7 @@
 import prisma from '../lib/prisma';
 import { logger } from '../lib/logger';
 import * as storage from '../lib/attachmentStorage';
-import { PasswordResetTokenRepository } from '../features/users/repositories/PasswordResetTokenRepository';
-import { AuthThrottleRepository } from '../features/users/repositories/AuthThrottleRepository';
-import { AUTH_THROTTLE_RETENTION_MS } from '../features/users/services/AuthThrottleService';
+import { getFactory } from '../lib/factory';
 import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
 
 export type PurgeClass = 'operacional' | 'contabil-fiscal';
@@ -189,12 +187,12 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
 
   // BE-INCR-RECUPERAR-SENHA itens 18 e 24: sem `deletedAt` (fora da `PURGE_CLASS`), prazo de 24 h.
   await step('AuthThrottle', async () => {
-    const purged = await new AuthThrottleRepository().deleteBefore(new Date(Date.now() - AUTH_THROTTLE_RETENTION_MS));
+    const purged = await getFactory().getAuthThrottleService().purge(new Date());
     logger.info(`[PurgeJob] AuthThrottle: purged ${purged} window(s)`);
   });
 
   await step('PasswordResetToken', async () => {
-    const purged = await new PasswordResetTokenRepository().deleteExpired(new Date(Date.now() - RESET_TOKEN_RETENTION_MS));
+    const purged = await getFactory().getPasswordResetTokenRepository().deleteExpired(new Date(Date.now() - RESET_TOKEN_RETENTION_MS));
     logger.info(`[PurgeJob] PasswordResetToken: purged ${purged} expired link(s)`);
   });
 }
