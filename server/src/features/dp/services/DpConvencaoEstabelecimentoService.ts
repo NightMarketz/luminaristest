@@ -2,7 +2,7 @@ import type { DpConvencaoColetiva, DpEstabelecimentoConvencao, DpRepisCertificad
 import type { z } from 'zod';
 import { ForbiddenError, ValidationError } from '../../../lib/errors';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { DpAuditPort } from '../ports/DpAuditPort';
 import type { DpListQuery } from '../dtos/DpCadastrosDto';
 import type {
   CreateEstabelecimentoConvencaoInput,
@@ -42,7 +42,7 @@ export class DpConvencaoEstabelecimentoService {
     private readonly repo: IDpConvencaoEstabelecimentoRepository,
     private readonly cadastros: Pick<IDpCadastroRepository, 'findConvencao'>,
     private readonly policy: IDpPolicy,
-    private readonly auditService: AuditService,
+    private readonly auditService: DpAuditPort,
     /** A leitura de CNPJ da unidade que o fiscal usa; `null` = ausente ou inválido. */
     private readonly resolveUnitCnpj: (scope: AccountingScope) => Promise<string | null>,
   ) {}
