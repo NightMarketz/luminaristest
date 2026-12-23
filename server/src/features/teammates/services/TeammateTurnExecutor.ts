@@ -2,6 +2,7 @@ import { NotFoundError } from '../../../lib/errors';
 import { UnrecoverableTurnError } from '../ports/TurnQueue';
 import type { IAgentTurnRepository } from '../repositories/IAgentTurnRepository';
 import { describeFailure, type TeammateRunner } from './TeammateRunner';
+import type { TeammateTurnLimits } from './TeammateTurnLimits';
 
 /**
  * O que a fila faz com um turno (BE-INCR-TEAMMATES PR-4, item 21): decidir se ainda roda, rodar pelo `TeammateRunner` e
@@ -12,6 +13,7 @@ export class TeammateTurnExecutor {
   constructor(
     private readonly turns: Pick<IAgentTurnRepository, 'findById' | 'failOpen' | 'runTransaction'>,
     private readonly runner: Pick<TeammateRunner, 'runTurn'>,
+    private readonly limits: Pick<TeammateTurnLimits, 'admit'>,
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
@@ -24,6 +26,8 @@ export class TeammateTurnExecutor {
 
     let outcome;
     try {
+      // Item 23: estourou o limite, nada roda.
+      if (!(await this.limits.admit(turn))) return 'PAUSED';
       outcome = await this.runner.runTurn(turnId, attempt);
     } catch (error) {
       if (error instanceof NotFoundError) throw new UnrecoverableTurnError('TURNO_INEXISTENTE');

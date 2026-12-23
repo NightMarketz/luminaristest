@@ -351,6 +351,10 @@ import { ProposalInboxService, TableRowProposalDispatcher } from '../features/te
 import { TeammateTurnExecutor } from '../features/teammates/services/TeammateTurnExecutor';
 import { TeammateRunner } from '../features/teammates/services/TeammateRunner';
 import { TeammateLlmCaller } from '../features/teammates/services/TeammateLlmCaller';
+import { LlmBudgetService } from '../features/teammates/services/LlmBudgetService';
+import { TeammateTurnLimits, resolveMaxHops } from '../features/teammates/services/TeammateTurnLimits';
+import { LimitReachedProposalDispatcher } from '../features/teammates/services/LimitReachedProposalDispatcher';
+import { TeammateUsageRepository } from '../features/teammates/repositories/TeammateUsageRepository';
 import { AgentTurnRepository, TurnContextRepository } from '../features/teammates/repositories/AgentTurnRepository';
 import { AnthropicLlmProvider } from './llm/AnthropicLlmProvider';
 import { GeminiLlmProvider } from './llm/GeminiLlmProvider';
@@ -1941,11 +1945,23 @@ export class ApplicationFactory {
     const llmCredentialService = new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService);
     const agentTurns = new AgentTurnRepository();
     const dynamicTablePolicy = this.policies.dynamicTable;
+    const turnContext = new TurnContextRepository();
+    const teammateUsage = new TeammateUsageRepository();
+    const teammateTurnLimits = new TeammateTurnLimits(
+      agentTurns,
+      this.repositories.teammate,
+      turnContext,
+      this.repositories.llmCredential,
+      teammateUsage,
+      new LlmBudgetService(teammateUsage),
+      this.repositories.actionProposal,
+      { maxHops: resolveMaxHops(), proposalTtlMs: 72 * 60 * 60 * 1000 },
+    );
     const teammateTurnExecutor = new TeammateTurnExecutor(
       agentTurns,
       new TeammateRunner(
         agentTurns,
-        new TurnContextRepository(),
+        turnContext,
         this.repositories.teammate,
         knowledgeGraphService,
         luminarisAgentService,
@@ -1959,9 +1975,10 @@ export class ApplicationFactory {
           anthropic: new AnthropicLlmProvider(),
           openai: new OpenAiLlmProvider(),
           gemini: new GeminiLlmProvider(),
-        }),
+        }, (userId, provider) => teammateTurnLimits.withinBudget(userId, provider)),
         { memoryLimit: 50, proposalTtlMs: 72 * 60 * 60 * 1000, maxTokens: 4096 },
       ),
+      teammateTurnLimits,
     );
 
     this.services = {
@@ -2540,6 +2557,7 @@ export class ApplicationFactory {
       // registram os deles (L-PR7-1/2).
       proposalInbox: new ProposalInboxService(this.repositories.actionProposal, this.repositories.teammate, [
         new TableRowProposalDispatcher(dynamicTableService, dynamicTableWriteEffects),
+        new LimitReachedProposalDispatcher(this.repositories.teammate),
       ]),
       teammateTurnExecutor,
       // W4 item 3: StateManager sobre o repositório (injetado, nunca `new` dentro do serviço).

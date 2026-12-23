@@ -11,6 +11,8 @@ export interface IAgentTurnRepository {
   release(id: string, tx: Prisma.TransactionClient): Promise<void>;
   /** Falha final do job: fecha como `FAILED` só o turno ainda aberto (`PENDING`/`RUNNING`). */
   failOpen(id: string, data: { error: string; finishedAt: Date }, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** Turno que um limite barrou antes de rodar: `PENDING → PAUSED`. */
+  pause(id: string, data: { error: string; finishedAt: Date }, tx: Prisma.TransactionClient): Promise<void>;
   finish(id: string, data: AgentTurnFinish, tx: Prisma.TransactionClient): Promise<void>;
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }

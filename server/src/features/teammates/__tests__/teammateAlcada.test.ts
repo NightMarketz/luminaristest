@@ -39,6 +39,7 @@ function fakeRepo(): ITeammateRepository {
       rows.set(id, row);
       return row;
     },
+    setStatus: async () => undefined,
     softDelete: async (_u, id) => void rows.delete(id),
     runTransaction: async (fn) => fn({} as never),
   };

@@ -46,7 +46,7 @@ function setup(complete: jest.Mock, ids: string[] = ['t1']) {
   );
   const queue = new InMemoryTurnQueue();
   const alert = jest.fn();
-  new TeammateTurnWorker({ queue, executor: new TeammateTurnExecutor(turns as never, runner, () => NOW), log: { event: jest.fn() }, alert }).start();
+  new TeammateTurnWorker({ queue, executor: new TeammateTurnExecutor(turns as never, runner, { admit: async () => true }, () => NOW), log: { event: jest.fn() }, alert }).start();
   return { queue, rows, alert, turns };
 }
 
@@ -60,7 +60,7 @@ describe('TeammateTurnWorker', () => {
     await first.queue.enqueue('t1');
     await first.queue.drain();
     // 2º job (fila sem memória do primeiro): o status do AgentTurn segura.
-    await expect(new TeammateTurnExecutor(first.turns as never, { runTurn: complete }).execute('t1', { finalAttempt: true })).resolves.toBe('SKIPPED');
+    await expect(new TeammateTurnExecutor(first.turns as never, { runTurn: complete }, { admit: async () => true }).execute('t1', { finalAttempt: true })).resolves.toBe('SKIPPED');
     expect(complete).toHaveBeenCalledTimes(1);
     expect(first.rows.get('t1')!.status).toBe('DONE');
   });
