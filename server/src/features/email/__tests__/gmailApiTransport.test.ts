@@ -4,8 +4,9 @@
  */
 import http from 'http';
 import type { AddressInfo } from 'net';
-import { GmailApiTransport, type GmailApiOptions } from '../services/GmailApiTransport';
-import type { MailMessage } from '../services/MailTransport';
+import { platformMailConfig, validateEnv } from '../../../config/env';
+import { createPlatformMailTransport, GmailApiTransport, type GmailApiOptions } from '../services/GmailApiTransport';
+import { NullMailTransport, type MailMessage } from '../services/MailTransport';
 
 const CONFIG = { clientId: 'cliente', clientSecret: 'segredo', refreshToken: 'renovacao', from: 'envios@example.com' };
 const MESSAGE: MailMessage = {
@@ -192,5 +193,34 @@ describe('renovação que falha: nada é enviado, e a recusa é clara', () => {
     tokenReply = reply;
     await expect(transport({ timeoutMs: 200 }).send(MESSAGE)).resolves.toEqual(refused(failureType));
     expect(sends()).toHaveLength(0);
+  });
+});
+
+describe('ambiente do remetente (item 13)', () => {
+  const FULL = {
+    PLATFORM_MAIL_CLIENT_ID: 'cliente', PLATFORM_MAIL_CLIENT_SECRET: 'segredo',
+    PLATFORM_MAIL_REFRESH_TOKEN: 'renovacao', PLATFORM_MAIL_FROM: 'envios@example.com',
+  };
+
+  it('as quatro variáveis: remetente Gmail', () => {
+    expect(platformMailConfig(FULL)).toEqual(CONFIG);
+    expect(createPlatformMailTransport(platformMailConfig(FULL))).toBeInstanceOf(GmailApiTransport);
+  });
+
+  it.each(Object.keys(FULL))('sem %s (ou vazia): transporte nulo', (key) => {
+    for (const value of [undefined, '']) {
+      const transport = createPlatformMailTransport(platformMailConfig({ ...FULL, [key]: value }));
+      expect(transport).toBeInstanceOf(NullMailTransport);
+    }
+  });
+
+  it('o servidor sobe sem nenhuma delas, e o teto padrão é 40, também com a variável vazia do compose', () => {
+    const base = { NODE_ENV: 'development', DATABASE_URL: 'file:./x.db' };
+    expect(validateEnv(base).PLATFORM_MAIL_DAILY_CAP).toBe(40);
+    expect(validateEnv({ ...base, PLATFORM_MAIL_DAILY_CAP: '' }).PLATFORM_MAIL_DAILY_CAP).toBe(40);
+    expect(validateEnv({ ...base, PLATFORM_MAIL_DAILY_CAP: '25' }).PLATFORM_MAIL_DAILY_CAP).toBe(25);
+    for (const bad of ['0', '-1', 'quarenta']) {
+      expect(() => validateEnv({ ...base, PLATFORM_MAIL_DAILY_CAP: bad })).toThrow('PLATFORM_MAIL_DAILY_CAP');
+    }
   });
 });

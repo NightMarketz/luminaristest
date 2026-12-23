@@ -40,7 +40,8 @@ import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenan
 import { EmailMessageRepository } from '../features/email/repositories/EmailMessageRepository';
 import type { IEmailMessageRepository } from '../features/email/repositories/IEmailMessageRepository';
 import { EmailDeliveryService } from '../features/email/services/EmailDeliveryService';
-import { NullMailTransport } from '../features/email/services/MailTransport';
+import { createPlatformMailTransport } from '../features/email/services/GmailApiTransport';
+import { env, platformMailConfig } from '../config/env';
 import { logger } from './logger';
 import { InterviewSessionRepository } from '../features/interview/repositories/InterviewSessionRepository';
 import { AccountRepository } from '../features/accounting/repositories/AccountRepository';
@@ -2700,8 +2701,9 @@ export class ApplicationFactory {
         BR_DEFAULT_TIME_ZONE, // BE-INCR-ESCALA-BASE F-ESC-18: a 1ª unidade nasce com o fuso da borda BR
       ),
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
-      // Sem remetente real até o PR-2 (Gmail): o transporte nulo recusa e nada sai da máquina.
-      emailDelivery: new EmailDeliveryService(this.repositories.emailMessage, new NullMailTransport(), {
+      // Sem as variáveis PLATFORM_MAIL_* o transporte é o nulo: recusa, e nada sai da máquina.
+      emailDelivery: new EmailDeliveryService(this.repositories.emailMessage, createPlatformMailTransport(platformMailConfig()), {
+        platformDailyCap: env.PLATFORM_MAIL_DAILY_CAP,
         alert: (failureType, messageId) => logger.warn('[email] falha do remetente da plataforma', { failureType, messageId }),
       }),
       crmReport: new CrmReportService(
