@@ -138,7 +138,7 @@ export class InterestOnEquityRepository implements IInterestOnEquityRepository {
     ownerUserId: string,
     accountId: string,
     desde: Date,
-    entryId: string,
+    fora: { entryId: string; fonte: string },
     status: readonly string[],
     tx?: Prisma.TransactionClient,
   ): Promise<bigint> {
@@ -150,7 +150,7 @@ export class InterestOnEquityRepository implements IInterestOnEquityRepository {
         entry: {
           status: { in: [...status] },
           date: { gte: desde },
-          NOT: [{ id: entryId }, { sourceType: 'reversal', sourceId: entryId }],
+          NOT: [{ id: fora.entryId }, { sourceType: 'reversal', sourceId: fora.entryId }, { reverses: { is: { sourceType: fora.fonte } } }],
         },
       },
       _sum: { debitCents: true },

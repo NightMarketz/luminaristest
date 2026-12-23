@@ -249,7 +249,7 @@ export class InterestOnEquityService {
 
   /**
    * Item 30 — cancela o cálculo: estorna o lançamento e arquiva as linhas `system` da Parte A. JCP pago (L-IRD-4: débito
-   * na conta de JCP a pagar com data ≥ `dataCredito`, fora do próprio lançamento e do estorno dele) → 409. A INTENÇÃO é
+   * na conta de JCP a pagar com data ≥ `dataCredito`, fora do próprio lançamento e do estorno de qualquer JCP) → 409. A INTENÇÃO é
    * gravada antes do estorno (BE-INCR-CANCELAMENTO-CANCELLING PR-1, lacuna c4d3; dono, 25/11, F-CX-2 a):
    *   1. gate e pré-cheque de LEITURA (pago, período, conciliação): nada mutou;
    *   2. tx: gate de novo + CAS `POSTED → CANCELLING` + `jcp.cancel_requested`;
@@ -418,7 +418,7 @@ export class InterestOnEquityService {
     return row;
   }
 
-  /** Item 30 — gate do cancelamento: POSTED e não pago (L-IRD-4). */
+  /** Item 30 — gate do cancelamento: POSTED e não pago (L-IRD-4; emenda do dono de 23/12: estorno de JCP, deste ou de outro, não é baixa). */
   private async assertCancelavel(scope: AccountingScope, row: InterestOnEquityWithAlocacoes, tx?: Prisma.TransactionClient): Promise<void> {
     if (row.status !== 'POSTED') throw new ConflictError(`Só um JCP lançado (POSTED) pode ser cancelado; este está ${row.status}.`, 'JCP_NAO_POSTADO');
     await this.assertNaoPago(scope, row, tx);
@@ -427,7 +427,7 @@ export class InterestOnEquityService {
   private async assertNaoPago(scope: AccountingScope, row: InterestOnEquityWithAlocacoes, tx?: Prisma.TransactionClient): Promise<void> {
     const fp = await this.fiscalProfileRepo.findByScope({ ...scope, unitId: row.unitId }, tx);
     if (!fp?.jcpPagarAccountId || !row.entryId) return;
-    const pago = await this.repo.debitosNaContaDesde(scope.ownerUserId, fp.jcpPagarAccountId, new Date(row.dataCredito), row.entryId, STATUS_DE_BAIXA_VIVA, tx);
+    const pago = await this.repo.debitosNaContaDesde(scope.ownerUserId, fp.jcpPagarAccountId, new Date(row.dataCredito), { entryId: row.entryId, fonte: JCP_SOURCE_TYPE }, STATUS_DE_BAIXA_VIVA, tx);
     if (pago > 0n) throw new ConflictError(`JCP já pago: há baixa de ${pago} centavos no JCP a pagar desde ${row.dataCredito}. Estorne a baixa antes.`, 'JCP_JA_PAGO');
   }
 

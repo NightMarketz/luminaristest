@@ -489,4 +489,76 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
       expect((await pendencia(dono, id))?.resolvedAt).not.toBeNull();
     }, PRAZO);
   });
+
+  // Lacuna L-20261223-045238-0347; emenda de 23/12/2026 à L-IRD-4 (dono): "O estorno de outro JCP deixa de contar como pagamento."
+  describe('L-IRD-4, emenda de 23/12 — estorno de JCP não é baixa; baixa de verdade segue bloqueando', () => {
+    const PRAZO = 20_000; // vários lançamentos por caso: folga para a máquina lenta do CI (L-20261217-012810-7cae)
+    const T02 = { periodo: 'T02', dataCredito: '2026-06-25' };
+    const cancelar = (dono: Dono, id: string) => request(app).post(`${BASE}/${id}/cancel`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    const id = async (dono: Dono, extra: Record<string, unknown> = {}) => {
+      const { r } = await confirmar(dono, extra);
+      expect([r.status, r.body.data.status]).toEqual([201, 'POSTED']);
+      return r.body.data.id as string;
+    };
+    const situacao = async (jcpId: string) => {
+      const j = await prisma.interestOnEquityCalculation.findUniqueOrThrow({ where: { id: jcpId } });
+      return [j.status, await prisma.journalEntry.count({ where: { sourceType: 'reversal', sourceId: j.entryId ?? '' } })];
+    };
+
+    it('confirmar, cancelar, confirmar de novo e cancelar ⇒ os dois cancelamentos dão 200', async () => {
+      const dono = await cenario();
+      const um = await id(dono);
+      expect((await cancelar(dono, um)).status).toBe(200);
+      const dois = await id(dono);
+      const c = await cancelar(dono, dois);
+      expect([c.status, c.body.code]).toEqual([200, undefined]);
+      expect([await situacao(um), await situacao(dois)]).toEqual([['CANCELLED', 1], ['CANCELLED', 1]]);
+    }, PRAZO);
+
+    it.each([
+      ['o de junho e depois o de março', [1, 0]],
+      ['o de março e depois o de junho', [0, 1]],
+    ] as const)('dois períodos: cancelar %s ⇒ os dois dão 200', async (_n, ordem) => {
+      const dono = await cenario();
+      const jcps = [await id(dono), await id(dono, T02)];
+      for (const i of ordem) {
+        const c = await cancelar(dono, jcps[i]);
+        expect([c.status, c.body.code]).toEqual([200, undefined]);
+      }
+    }, PRAZO);
+
+    it('baixa de verdade junto com o estorno de outro JCP ⇒ 409 antes da intenção e do estorno, e o valor é só o da baixa', async () => {
+      const dono = await cenario();
+      const marco = await id(dono);
+      const junho = await id(dono, T02);
+      expect((await cancelar(dono, junho)).status).toBe(200);
+      await lancar(dono, '2026-04-05', '2.1.7.02', '1.1.1.01', 100_000);
+      const c = await cancelar(dono, marco);
+      expect([c.status, c.body.code, c.body.message]).toEqual([409, 'JCP_JA_PAGO', expect.stringContaining('baixa de 100000 centavos')]);
+      expect(await situacao(marco)).toEqual(['POSTED', 0]);
+    }, PRAZO);
+
+    it('estorno de lançamento que NÃO é de JCP na mesma conta segue contando como baixa (comportamento de antes da emenda)', async () => {
+      const dono = await cenario();
+      const jcp = await id(dono);
+      const s = resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
+      await lancar(dono, '2026-04-01', '2.3.1.01', '2.1.7.02', 70_000);
+      const manual = await prisma.journalEntry.findFirstOrThrow({ where: { userId: dono.id, sourceType: 'manual' }, orderBy: { createdAt: 'desc' } });
+      await getFactory().getPostingService().reverseEntry(s, { unitId: dono.unitId, lancamentoId: manual.id, reversalPostingDate: '2026-04-02', reason: 'teste' });
+      const c = await cancelar(dono, jcp);
+      expect([c.status, c.body.code, c.body.message]).toEqual([409, 'JCP_JA_PAGO', expect.stringContaining('baixa de 70000 centavos')]);
+    }, PRAZO);
+
+    it('isolamento: JCP cancelado e baixa de outro dono não interferem', async () => {
+      const [dono, vizinho] = [await cenario(), await cenario()];
+      const meu = await id(dono);
+      const dele = await id(vizinho);
+      const deleJunho = await id(vizinho, T02);
+      expect((await cancelar(vizinho, deleJunho)).status).toBe(200);
+      await lancar(vizinho, '2026-04-05', '2.1.7.02', '1.1.1.01', 100_000);
+      expect((await cancelar(dono, dele)).status).toBe(404);
+      expect((await cancelar(dono, meu)).status).toBe(200);
+      expect((await cancelar(vizinho, dele)).body.code).toBe('JCP_JA_PAGO');
+    }, PRAZO);
+  });
 });

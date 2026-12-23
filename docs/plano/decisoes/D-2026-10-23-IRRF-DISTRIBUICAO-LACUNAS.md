@@ -5,7 +5,7 @@ dominio: "fiscal"
 titulo: "IRRF-DISTRIBUICAO PR-2..PR-4: 6 lacunas de spec decididas (saldo de lucro, limite do JCP, crédito/TJLP, JCP pago, 409 da confirmação, Parte A)"
 estado: "decided"
 autorizacao: "dono, questionário na sessão de feature, 2026-10-23 (as 6 recomendadas, em duas rodadas); executa: dono, chat, 2026-10-23, \"Executa todas\""
-atualizado: "2026-10-23"
+atualizado: "2026-12-23"
 ---
 # D-2026-10-23-IRRF-DISTRIBUICAO-LACUNAS — lacunas de spec do PR-2 ao PR-4
 
@@ -33,8 +33,22 @@ BRIEF: [`BE-INCR-IRRF-DISTRIBUICAO-brief.md`](../../accounting/BE-INCR-IRRF-DIST
 - **L-IRD-3:** `dataCredito` dentro do período (fora → 400). A TJLP é exigida do início do período até a `dataCredito`,
   os dias que o cálculo usa (L14, SC Cosit 45/2018). Substitui a leitura literal do item 22 ("todos os dias do período").
 - **L-IRD-4:** qualquer débito na conta de JCP a pagar com data ≥ `dataCredito`, vindo de lançamento que não seja o próprio
-  JCP nem o estorno dele, bloqueia o cancelamento com 409.
+  JCP nem o estorno dele, bloqueia o cancelamento com 409. **Emendada em 23/12/2026** (abaixo): o estorno de outro JCP
+  também não conta.
 - **L-IRD-5:** a prévia devolve `previaSha256` (hash do cálculo inteiro + proveniência dos parâmetros); a confirmação o
   reenvia e o serviço recalcula dentro da tx: hash diferente → 409 `PREVIA_DESATUALIZADA`.
 - **L-IRD-6:** IND_RELACAO 2 com a conta debitada no lançamento do JCP (despesa de JCP em `DESPESA`; a conta de PL escolhida
   em `PL`), vínculo M312 ao lançamento e histórico fixo do sistema.
+
+## Emenda de 23/12/2026 — L-IRD-4: estorno de JCP não é baixa
+
+**Autorização:** dono, chat, 2026-12-23, *"Corrige as duas"*, em resposta a *"Corrijo as duas regras de cancelamento, a do
+JCP e a da distribuição de lucros?"*. O quadro que ele leu dizia: *"O estorno de outro JCP deixa de contar como pagamento."*
+Lacuna `L-20261223-045238-0347`.
+
+**Por quê:** cancelar um JCP debita a conta de JCP a pagar. Pela letra anterior, esse débito contava como pagamento de
+outro JCP da mesma conta com crédito na mesma data ou antes, e o cancelamento dele respondia 409 para sempre.
+
+**Regra vigente:** bloqueia com 409 `JCP_JA_PAGO` qualquer débito na conta de JCP a pagar com data ≥ `dataCredito`, menos o
+que vem do próprio JCP e o que vem do estorno de lançamento de JCP (deste ou de outro). O pagamento continua bloqueando. O
+estorno de lançamento que não é de JCP, na mesma conta, continua contando como baixa, como antes.

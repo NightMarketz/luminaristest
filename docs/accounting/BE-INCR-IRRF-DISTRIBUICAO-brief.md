@@ -196,7 +196,9 @@ conforme o caso já usado no X7). Fatiamento sugerido em §3.5.
     lançamento do JCP. Teste: as quatro combinações (forma × com/sem excesso). A soma de despesa líquida de ajustes no
     LALUR = o limite.
 30. **Cancelamento do JCP.** Cancela o cálculo do período: estorna o lançamento e arquiva as linhas `system` da Parte A
-    na mesma operação de serviço. Período fechado → 409. Um JCP pago (passivo já baixado) → 409.
+    na mesma operação de serviço. Período fechado → 409. Um JCP pago (passivo já baixado) → 409. **Emenda de 23/12/2026**
+    (dono, *"Corrige as duas"*; [[D-2026-10-23-IRRF-DISTRIBUICAO-LACUNAS]], L-IRD-4): o estorno de outro JCP na mesma conta
+    não conta como baixa.
 31. **Resumo do DARF do JCP (L13).** `GET /accounting/jcp/irrf?competencia=YYYY-MM`: total retido e `codigoReceita: '5706'`
     (L16) e `vencimento` = 3º dia útil depois do decêndio da `dataCredito`. Teste do vencimento nos três decêndios.
 
