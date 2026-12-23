@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ValidationError } from '../../../lib/errors';
-import { findLinha } from './Lalur.model';
+import { findLinha } from '../paises/br/models/Lalur.model';
 import { ParametroLegalAusenteError } from '../../legalParameters/models/legalParameter';
 import {
   TAX_ASSESSMENT_TABELA_VERSAO,

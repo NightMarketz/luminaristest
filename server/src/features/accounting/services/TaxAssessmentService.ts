@@ -88,7 +88,7 @@ import {
   type ResultadoApuracaoAnual,
 } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
-import { isLalurMes, periodoBounds, type LalurMes } from '../models/Lalur.model';
+import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
 import { consumoPisCofins, provisaoPendente, valorProvisao } from '../models/taxAssessmentProvisao';

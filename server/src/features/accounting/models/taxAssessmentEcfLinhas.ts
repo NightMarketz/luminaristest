@@ -1,5 +1,5 @@
 import { RECEITA_SERVICO_COMUM, type MemoriaLinha, type ModoApuracao } from './taxAssessmentCalc';
-import { periodoBounds, type LalurPeriodo } from './Lalur.model';
+import { periodoBounds, type LalurPeriodo } from '../paises/br/models/Lalur.model';
 
 /**
  * X7 Fase C — emenda C8 (BRIEF `BE-INCR-TAX-ASSESSMENT-C-brief.md` §1 C3 item 5, emenda de 03/11): cada passo da
