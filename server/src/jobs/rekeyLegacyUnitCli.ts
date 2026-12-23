@@ -96,6 +96,7 @@ export const REKEY_MODELS = [
   'NfceContingencia', 'NfceContingenciaOrfa',
   'DpLotacao', // BE-INCR-DP-F0-F1 PR-3: lotação do DP no estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
   'DpVinculo', // BE-INCR-DP-F0-F1 PR-4: vínculo do DP no estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
+  'DpEstabelecimentoConvencao', 'DpRepisCertificado', // DP-CONVENCAO PR-1: convenção e certificado do estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
   'TaxObligationOccurrence', // CICLO-FISCAL PR-0: `unitId` = unidade lida na prévia (proveniência), sem hash → REKEY pelo F-RK-5, como o TaxAssessment
 ] as const;
 
