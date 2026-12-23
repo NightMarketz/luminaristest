@@ -261,7 +261,8 @@ estão no §7 do BRIEF de cada fatia; o dia de cada PR, na nota do nó [[PAIS-NA
    lista `reinf`, `danfeHtml`, `danfeModel`, `dfeXmlSign` e `diaUtil`.
 5. **F5** (F-PBF5-2 a): ganha o plano de contas padrão (`ChartOfAccountsFixture`), que estava sem fatia.
 
-A emenda muda data e escopo, não prova: nenhum critério de aceite cai por causa do prazo. Não é `executa`.
+A emenda muda data e escopo, não prova: nenhum critério de aceite cai por causa do prazo. O `executa` das seis fatias (*"Executa as seis"*, mesmo dia)
+está na nota do nó.
 
 Fora das fatias: o front (`my-app`), que tem a mesma pergunta e não foi medido por conceito (PRE-ADR §8).
 

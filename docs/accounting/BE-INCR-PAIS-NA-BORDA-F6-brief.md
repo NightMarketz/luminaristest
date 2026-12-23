@@ -3,7 +3,8 @@
 - **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F6** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 31/12/2026 (dono, 23/12;
   era 04/2027 a 09/2027). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F6) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
-  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (forks do §7 ratificados em 23/12).
+  borda"*. Autorizou o **BRIEF**. **Código:** dono, chat, 23/12/2026, *"Executa as seis"*
+  (forks do §7 ratificados no mesmo dia). Nas ondas 2 a 6, vale quando o BRIEF da onda nascer sem fork; com fork, volta ao dono.
 - **Alcance deste documento:** o ADR pede "um model por BRIEF". Este traz o **método comum**, a **divisão em ondas** e a **onda 1 completa**
   (`CompanyFiscalProfile`). As ondas 2 a 6 ganham o BRIEF próprio antes do código, com as colunas medidas na hora.
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado no `schema.prisma` · **I** inferido · **L** localizado por busca.

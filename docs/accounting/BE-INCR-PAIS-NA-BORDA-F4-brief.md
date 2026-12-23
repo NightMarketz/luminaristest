@@ -3,7 +3,8 @@
 - **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F4** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 24/12/2026 (dono, 23/12;
   era 26/02/2027). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F4) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
-  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (fork do §7 ratificado em 23/12).
+  borda"*. Autorizou o **BRIEF**. **Código:** dono, chat, 23/12/2026, *"Executa as seis"*
+  (fork do §7 ratificado no mesmo dia).
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado · **I** inferido · **L** localizado por busca.
 
 ```
