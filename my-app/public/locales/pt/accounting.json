@@ -2048,6 +2048,11 @@
     },
     "method": "Meio de pagamento",
     "methodHint": "O método tem de resolver para a conta deste extrato.",
+    "withholding": {
+      "saved": "Imposto retido pelo cliente",
+      "shortfall": "Faltam {{amount}} para quitar o título. Se foi imposto retido pelo cliente, informe abaixo; senão, a baixa é parcial.",
+      "mismatch": "Preencha valor e comprovante de cada imposto; a soma tem de ser {{amount}}."
+    },
     "noStatement": "Importe um extrato na sub-aba Extratos.",
     "open": "aberto",
     "payment": "pagamento",
