@@ -254,6 +254,7 @@ export async function resetDb(): Promise<void> {
   // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b: folhas do User (cairiam em cascata), citadas para a guarda derivada do schema.
   await prisma.userRecoveryPhoneHistory.deleteMany();
   await prisma.userRecoveryContact.deleteMany();
+  await prisma.userSecondFactor.deleteMany(); // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 — folha do User
   await prisma.user.deleteMany();
 }
 
