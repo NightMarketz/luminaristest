@@ -12,10 +12,10 @@ export class AgentTurnRepository implements IAgentTurnRepository {
     return row ? toTurn(row) : null;
   }
 
-  public async claim(id: string, tx: Prisma.TransactionClient): Promise<boolean> {
+  public async claim(id: string, startedAt: Date, tx: Prisma.TransactionClient): Promise<boolean> {
     const { count } = await tx.agentTurn.updateMany({
       where: { id, status: 'PENDING' },
-      data: { status: 'RUNNING', attempts: { increment: 1 } },
+      data: { status: 'RUNNING', attempts: { increment: 1 }, startedAt },
     });
     return count === 1;
   }

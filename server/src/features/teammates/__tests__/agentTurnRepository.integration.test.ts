@@ -8,6 +8,7 @@ import { AgentTurnRepository, TurnContextRepository } from '../repositories/Agen
 
 const turns = new AgentTurnRepository();
 const context = new TurnContextRepository();
+const INICIO = new Date('2026-11-07T12:29:00.000Z');
 const FIM = new Date('2026-11-07T12:30:00.000Z');
 
 describe('AgentTurnRepository / TurnContextRepository (PR-3)', () => {
@@ -31,19 +32,19 @@ describe('AgentTurnRepository / TurnContextRepository (PR-3)', () => {
 
   it('claim pega o turno PENDING uma vez só; finish grava os campos do item 18', async () => {
     const t = await prisma.agentTurn.create({ data: { userId: dono, teammateId: 'tm1', trigger: 'MANUAL' } });
-    expect(await turns.runTransaction((tx) => turns.claim(t.id, tx))).toBe(true);
-    expect(await turns.runTransaction((tx) => turns.claim(t.id, tx))).toBe(false);
+    expect(await turns.runTransaction((tx) => turns.claim(t.id, INICIO, tx))).toBe(true);
+    expect(await turns.runTransaction((tx) => turns.claim(t.id, INICIO, tx))).toBe(false);
     await turns.runTransaction((tx) =>
-      turns.finish(t.id, { status: 'DONE', provider: 'anthropic', model: 'claude-x', promptTokens: 500, completionTokens: 50, error: null, finishedAt: FIM }, tx),
+      turns.finish(t.id, { status: 'DONE', provider: 'anthropic', model: 'claude-x', promptTokens: 500, completionTokens: 50, error: null, output: 'feito', warning: 'aviso', finishedAt: FIM }, tx),
     );
     const row = await prisma.agentTurn.findUniqueOrThrow({ where: { id: t.id } });
-    expect(row).toMatchObject({ status: 'DONE', attempts: 1, provider: 'anthropic', model: 'claude-x', promptTokens: 500, completionTokens: 50, error: null, finishedAt: FIM });
+    expect(row).toMatchObject({ status: 'DONE', attempts: 1, provider: 'anthropic', model: 'claude-x', promptTokens: 500, completionTokens: 50, error: null, startedAt: INICIO, output: 'feito', warning: 'aviso', finishedAt: FIM });
     expect(await turns.findById(t.id)).toMatchObject({ id: t.id, status: 'DONE', trigger: 'MANUAL' });
   });
 
   it('release devolve RUNNING à fila; failOpen fecha só turno ainda aberto (PR-4)', async () => {
     const t = await prisma.agentTurn.create({ data: { userId: dono, teammateId: 'tm1', trigger: 'MANUAL' } });
-    await turns.runTransaction((tx) => turns.claim(t.id, tx));
+    await turns.runTransaction((tx) => turns.claim(t.id, INICIO, tx));
     await turns.runTransaction((tx) => turns.release(t.id, tx));
     expect((await prisma.agentTurn.findUniqueOrThrow({ where: { id: t.id } })).status).toBe('PENDING');
     const falha = { error: 'TURNO_INTERROMPIDO', finishedAt: FIM };

@@ -490,7 +490,10 @@ model AgentTurn {
   completionTokens Int?
   error            String?
   createdAt        DateTime  @default(now())
+  startedAt        DateTime? // início da execução (última tentativa); a duração não conta a fila
   finishedAt       DateTime?
+  output           String? // texto da resposta do modelo; pode conter dado de cliente
+  warning          String? // o que o turno pediu e não foi feito (só rótulos, nunca valores)
 
   @@index([teammateId, createdAt])
   @@map("agent_turns")

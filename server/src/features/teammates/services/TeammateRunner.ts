@@ -120,7 +120,7 @@ export class TeammateRunner {
   async runTurn(turnId: string, attempt: { finalAttempt: boolean } = { finalAttempt: true }): Promise<TeammateTurnOutcome> {
     const turn = await this.turns.findById(turnId);
     if (!turn) throw new NotFoundError('Turno não encontrado.');
-    const claimed = await this.turns.runTransaction((tx) => this.turns.claim(turnId, tx));
+    const claimed = await this.turns.runTransaction((tx) => this.turns.claim(turnId, this.clock(), tx));
     if (!claimed) return { status: 'SKIPPED' };
 
     const usage: LlmUsage[] = [];
@@ -134,6 +134,8 @@ export class TeammateRunner {
         promptTokens: usage.length ? sum.promptTokens : null,
         completionTokens: usage.length ? sum.completionTokens : null,
         error: outcome.status === 'FAILED' ? outcome.error : null,
+        output: outcome.status === 'DONE' ? outcome.answer : null,
+        warning: outcome.status === 'DONE' ? (outcome.warning ?? null) : null,
         finishedAt: this.clock(),
       };
       return this.turns.runTransaction(async (tx: Prisma.TransactionClient) => {
