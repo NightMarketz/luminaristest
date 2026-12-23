@@ -86,7 +86,8 @@ indicado.
 - **OBS-R6 ✔ Chaves redigidas** (F-OBS-3 a): `password`, `senha`, `token`, `authorization`, `cookie`, `secret`,
   `certificado`, `pfx`, `cpf`, `cnpj`, `email`; do certificado A1: `chavePrivadaPem`, `certificadoPem`, `cadeiaPem`,
   `keyPem`, `certDer`, `passphrase`, `keyCiphertext`, `certCiphertext`, `cnpjCertificado`,
-  `chainDer`, `chainCiphertext`; do assinador remoto e do CSC: `accessToken`, `access_token`, `accessTokenCiphertext`,
+  `chainDer`, `chainCiphertext`;
+  do assinador remoto e do CSC: `accessToken`, `access_token`, `accessTokenCiphertext`,
   `clientSecret`, `client_secret`, `clientSecretCipher`, `verifier`, `codeVerifier`, `code_verifier`,
   `codeVerifierCiphertext`, `titularCnpj`, `csc`, `cscCiphertext`. Elas saem como `[redacted]` em qualquer profundidade. Chave nova
   de segredo ou de dado pessoal entra na lista **na mesma mudança** que a introduz.
