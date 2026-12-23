@@ -21385,6 +21385,12 @@
                     "recebimento": {
                       "type": "string"
                     },
+                    "estorno": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "amountCents": {
                       "type": "string"
                     }
@@ -21395,6 +21401,7 @@
                     "titulo",
                     "receivableId",
                     "recebimento",
+                    "estorno",
                     "amountCents"
                   ],
                   "additionalProperties": false

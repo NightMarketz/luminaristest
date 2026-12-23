@@ -63,6 +63,15 @@ const saldo = async (code: string) => {
 };
 const saldos = async () => [await saldo('1.1.99.01'), await saldo('1.1.99.02'), await saldo('1.1.2.03')];
 
+type Sofrida = { tributo: string; totalCents: string; linhas: number; documentos: { receivableId: string; recebimento: string; estorno: string | null; amountCents: string }[] };
+const resumo = async (competencia: string, u = dono) => {
+  const r = await request(app).get('/api/accounting/withholdings/summary').set(authHeader(u)).query({ unitId: UNIT, competencia });
+  return { status: r.status, sofridas: r.body.data?.sofridas as Sofrida[] };
+};
+/** As linhas do resumo do mês que são deste título: [tributo, centavos, recebimento, estorno]. */
+const doTitulo = async (competencia: string, id: string) =>
+  (await resumo(competencia)).sofridas.flatMap((s) => s.documentos.filter((d) => d.receivableId === id).map((d) => [s.tributo, d.amountCents, d.recebimento, d.estorno]));
+
 describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)', () => {
   let contas: Record<string, string>;
 
@@ -241,11 +250,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await saldos()).toEqual(depois);
   });
 
-  it('item 27: o resumo do mês soma as sofridas por tributo com os comprovantes; estornada, outro mês e outro dono ficam fora', async () => {
-    const resumo = async (competencia: string, u = dono) => {
-      const r = await request(app).get('/api/accounting/withholdings/summary').set(authHeader(u)).query({ unitId: UNIT, competencia });
-      return { status: r.status, sofridas: r.body.data?.sofridas };
-    };
+  it('item 27: o resumo do mês soma as sofridas por tributo com os comprovantes; estorno no mesmo mês zera, outro mês e outro dono ficam fora', async () => {
     const nf = await criarTitulo(100_000, '2026-11-02');
     expect((await receber(nf, 98_500, '2026-11-10', [ret('IRRF', 1_500)])).status).toBe(201);
     const b = await criarTitulo(100_000, '2026-11-02');
@@ -255,7 +260,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     const docs = await resumo('2026-11');
     const numero = async (id: string) => (await prisma.receivable.findUniqueOrThrow({ where: { id } })).documentNumber;
     const linha = async (id: string, recebimento: string, amountCents: string) =>
-      ({ documento: 'COMP-1', cliente: 'Cliente SA', titulo: await numero(id), receivableId: id, recebimento, amountCents });
+      ({ documento: 'COMP-1', cliente: 'Cliente SA', titulo: await numero(id), receivableId: id, recebimento, estorno: null, amountCents });
     expect(docs).toEqual({
       status: 200,
       sofridas: [
@@ -266,9 +271,25 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
 
     const [caixa] = await recibos(c);
     expect((await estornar(c, caixa.id, '2026-11-25')).status).toBe(200);
-    expect((await resumo('2026-11')).sofridas.map((s: { tributo: string }) => s.tributo)).toEqual(['IRRF']);
+    // Como no razão: o recebimento e o estorno dele aparecem, e o total do mês é zero.
+    expect((await resumo('2026-11')).sofridas.map((s) => [s.tributo, s.totalCents, s.linhas])).toEqual([['CSLL', '0', 2], ['IRRF', '2250', 2]]);
+    expect(await doTitulo('2026-11', c)).toEqual([['CSLL', '1000', '2026-11-21', null], ['CSLL', '-1000', '2026-11-21', '2026-11-25']]);
     expect((await resumo('2026-10')).sofridas).toEqual([]);
     expect((await resumo('2026-11', outro)).status).toBe(404);
+  });
+
+  it('item 27 (dono, 18/12: "Igual à contabilidade"): estorno em mês seguinte fica negativo no mês dele; o mês do recebimento não muda', async () => {
+    const id = await criarTitulo(100_000, '2026-11-02');
+    expect((await receber(id, 93_850, '2026-11-15', CHEIA)).status).toBe(201);
+    const novembro = await resumo('2026-11');
+    const recebido = [['COFINS', '3000', '2026-11-15', null], ['CSLL', '1000', '2026-11-15', null], ['IRRF', '1500', '2026-11-15', null], ['PIS', '650', '2026-11-15', null]];
+
+    const [caixa] = await recibos(id);
+    expect((await estornar(id, caixa.id, '2026-12-05')).status).toBe(200);
+    expect(await resumo('2026-11')).toEqual(novembro);
+    expect(await doTitulo('2026-11', id)).toEqual(recebido);
+    expect(await doTitulo('2026-12', id)).toEqual(recebido.map(([t, v, dia]) => [t, `-${v}`, dia, '2026-12-05']));
+    expect(await doTitulo('2027-01', id)).toEqual([]);
   });
 
   it('item 24: crash no meio do estorno, o reconcile estorna as retenções que faltaram e reabre o título', async () => {
@@ -293,5 +314,23 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(estornos.map((e) => e.date.toISOString().slice(0, 10))).toEqual(Array(5).fill('2026-12-20')); // a data pedida, não a de hoje
     await reconciliar();
     expect(await saldos()).toEqual(antes);
+  });
+
+  // Roda por último: vale para tudo o que os casos acima gravaram (estornos, quedas no meio e recebimentos que nem chegaram ao razão).
+  it('item 27: em cada mês, o resumo é igual ao movimento das contas de retenção no razão', async () => {
+    const movimento = async (code: string, ini: string, fim: string) => {
+      const s = await prisma.posting.aggregate({
+        where: { account: { userId: dono.id, unitId: UNIT, code }, entry: { date: { gte: new Date(ini), lt: new Date(fim) } } },
+        _sum: { debitCents: true, creditCents: true },
+      });
+      return Number(s._sum.debitCents ?? 0) - Number(s._sum.creditCents ?? 0);
+    };
+    for (const [mes, fim] of [['2026-11', '2026-12-01'], ['2026-12', '2027-01-01'], ['2027-01', '2027-02-01']]) {
+      const total = new Map((await resumo(mes)).sofridas.map((s) => [s.tributo, Number(s.totalCents)]));
+      const soma = (...ts: string[]) => ts.reduce((a, t) => a + (total.get(t) ?? 0), 0);
+      const razao = [await movimento('1.1.99.01', `${mes}-01`, fim), await movimento('1.1.99.02', `${mes}-01`, fim)];
+      expect([mes, soma('IRRF', 'CSLL'), soma('PIS', 'COFINS')]).toEqual([mes, ...razao]);
+      expect([mes, razao.some((v) => v !== 0)]).toEqual([mes, true]);
+    }
   });
 });

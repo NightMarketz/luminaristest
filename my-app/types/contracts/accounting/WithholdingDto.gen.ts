@@ -112,6 +112,7 @@ cliente: string
 titulo: (string | null)
 receivableId: string
 recebimento: string
+estorno: (string | null)
 amountCents: string
 }[]
 }[]
