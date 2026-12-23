@@ -156,6 +156,7 @@ import { DocumentService } from '../features/documents/services/DocumentService'
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
+import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
 import { CrmPipelineService } from '../features/crm/services/CrmPipelineService';
@@ -1306,9 +1307,12 @@ export class ApplicationFactory {
     };
 
     // Services (handling inter-dependencies)
+    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
+    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
+
     const knowledgeGraphService = new KnowledgeGraphService(
       this.repositories.knowledgeGraph,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     const dynamicTableService = new DynamicTableService(
@@ -1346,13 +1350,13 @@ export class ApplicationFactory {
 
     const crmPipelineService = new CrmPipelineService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
     );
 
     const crmAnalyticsService = new CrmAnalyticsService(
       dynamicTableService,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     // Sale cancellation/return transitions (Incremento D) — orchestration over
@@ -1360,7 +1364,7 @@ export class ApplicationFactory {
     // applied inside the service via SaleReversalBridge.
     const salesCancellationService = new SalesCancellationService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
     );
 
@@ -1400,7 +1404,7 @@ export class ApplicationFactory {
 
     const registerPaymentService = new RegisterPaymentService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       packageBalanceService,
       dynamicTableWriteEffects,
     );
@@ -1723,7 +1727,7 @@ export class ApplicationFactory {
     );
     const saleFiscalGuardService = new SaleFiscalGuardService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
       this.repositories.inventory,
       taxOptimizationService,
@@ -2500,14 +2504,14 @@ export class ApplicationFactory {
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.user,
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia FERIADO_NACIONAL (+ FERIADO_LOCAL, F-E4-1 a)
         this.repositories.fiscalProfile, // F-E4-1 (a): codMun da unidade
       ),
       presetSync: presetSyncService,
       moduleInstall: moduleInstallService,
-      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, this.repositories.dynamicTable),
+      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, dynamicTableReader),
       savedTableView: new SavedTableViewService(
         this.repositories.savedTableView,
         this.policies.savedTableView,
@@ -2558,7 +2562,7 @@ export class ApplicationFactory {
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
       crmReport: new CrmReportService(
         dynamicTableService,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.crmReportDefinition,
         this.policies.crmReportDefinition,
         this.repositories.ptaxRate,
