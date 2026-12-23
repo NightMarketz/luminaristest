@@ -60,6 +60,15 @@ export interface AttachSourceDocumentInput {
   sourceType?: string | null;
 }
 
+/** Options of the internal ledger writers; never comes from the HTTP boundary. */
+export interface LedgerWriteOptions {
+  /**
+   * First statement of the entry's transaction. Whoever posts under an exclusive possession renews it here: a holder that stalled
+   * past its time throws and nothing is written. Idempotent hits return before it, since they write nothing.
+   */
+  guardInTx?: (tx: Prisma.TransactionClient) => Promise<void>;
+}
+
 interface ResolvedPostingLine {
   accountId: string;
   accountCode: string;
@@ -403,7 +412,7 @@ export class PostingService {
    * status `Posted` plus its `postings` legs, atomically. Σdebit must EXACTLY equal
    * Σcredit (integer cents) and be > 0. When `sourceId` is given, posting is idempotent.
    */
-  async postEntry(scope: AccountingScope, input: PostEntryInput): Promise<JournalEntryWithPostings> {
+  async postEntry(scope: AccountingScope, input: PostEntryInput, { guardInTx }: LedgerWriteOptions = {}): Promise<JournalEntryWithPostings> {
     if (!this.policy.canPost(scope)) {
       throw new ForbiddenError('Você não tem permissão para postar lançamentos.');
     }
@@ -441,6 +450,7 @@ export class PostingService {
     try {
       // ATOMIC — entry header + all legs commit/roll back together.
       const entry = await this.postingRepo.runTransaction(async (tx) => {
+        await guardInTx?.(tx);
         // AUTHORITATIVE PERIOD GATE — inside the tx, before Posted. Closes the TOCTOU window.
         const { jaFechado } = await this.assertPeriodOpenTx(tx, scope, input.date);
 
@@ -642,6 +652,7 @@ export class PostingService {
   async reverseEntry(
     scope: AccountingScope,
     input: ReverseEntryInput,
+    { guardInTx }: LedgerWriteOptions = {},
   ): Promise<{ reversal: JournalEntryWithPostings; original: JournalEntryWithPostings }> {
     if (!this.policy.canPost(scope)) {
       throw new ForbiddenError('Você não tem permissão para estornar lançamentos.');
@@ -737,6 +748,7 @@ export class PostingService {
     let result: JournalEntryWithPostings;
     try {
       result = await this.postingRepo.runTransaction(async (tx) => {
+        await guardInTx?.(tx);
         // AUTHORITATIVE PERIOD GATE — inside the tx, on the reversal date.
         const { jaFechado } = await this.assertPeriodOpenTx(tx, scope, input.reversalPostingDate);
 
@@ -829,7 +841,7 @@ export class PostingService {
           eventType:   'entry.reversed',
           targetType:  'journal_entry',
           targetId:    reversal.id,
-          payload:     { originalId: original.id, reversalId: reversal.id, reason: input.reason },
+          payload:     { originalId: original.id, reversalId: reversal.id, reason: input.auditReason ?? input.reason },
         });
         return { ...reversal, postings: reversalPostings };
       });

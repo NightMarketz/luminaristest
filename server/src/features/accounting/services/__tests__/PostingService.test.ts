@@ -365,6 +365,17 @@ describe('PostingService', () => {
       expect(journalEntryRepo.findBySource).toHaveBeenCalledWith(scope, 'manual', 'inv-1');
     });
 
+    it('EV-8: `guardInTx` é a 1ª instrução da transação; se ela lança, nada é gravado', async () => {
+      const { svc, journalEntryRepo, postingRepo } = buildService();
+      const guardInTx = jest.fn(async () => {
+        throw new Error('posse perdida');
+      });
+      await expect(svc.postEntry(scope, balancedInput, { guardInTx })).rejects.toThrow('posse perdida');
+      expect(guardInTx).toHaveBeenCalledWith(txHandle);
+      expect(postingRepo.nextEntryNumber).not.toHaveBeenCalled();
+      expect(journalEntryRepo.create).not.toHaveBeenCalled();
+    });
+
     it('throws ForbiddenError when policy.canPost is false (no chart touch, no tx)', async () => {
       const { svc, accountRepo } = buildService({ policy: { canPost: jest.fn(() => false) } });
       await expect(svc.postEntry(scope, balancedInput)).rejects.toBeInstanceOf(ForbiddenError);
@@ -419,6 +430,20 @@ describe('PostingService', () => {
           svc.reverseEntry(scope, { unitId, lancamentoId: 'entry-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' }),
         ).rejects.toMatchObject({ statusCode: 409, errorCode: 'SUBLEDGER_OWNED_ENTRY' });
         expect($transaction).not.toHaveBeenCalled();
+        expect(journalEntryRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('EV-10: `guardInTx` vale também no estorno; se ela lança, nada é gravado', async () => {
+        const { svc, journalEntryRepo } = buildService({
+          journalEntryRepo: { findById: jest.fn(async () => original), findBySource: jest.fn(async () => null) },
+        });
+        const guardInTx = jest.fn(async () => {
+          throw new Error('posse perdida');
+        });
+        await expect(
+          svc.reverseEntry(scope, { unitId, lancamentoId: 'entry-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' }, { guardInTx }),
+        ).rejects.toThrow('posse perdida');
+        expect(guardInTx).toHaveBeenCalledWith(txHandle);
         expect(journalEntryRepo.create).not.toHaveBeenCalled();
       });
 
@@ -880,6 +905,21 @@ describe('PostingService', () => {
           { id: 'p-2', accountId: 'acc-credit', debitCents: 0, creditCents: 10000 },
         ],
       };
+
+      it('EV-10: `auditReason` vai para a trilha no lugar do motivo digitado, que fica só no histórico', async () => {
+        const { svc, auditService, journalEntryRepo } = buildService({
+          journalEntryRepo: {
+            findById: jest.fn(async () => originalEntry),
+            findBySource: jest.fn(async () => null),
+            create: jest.fn(async (data: any) => ({ id: 'reversal-1', ...data, postings: [] })),
+          },
+        });
+        await svc.reverseEntry(scope, {
+          unitId, lancamentoId: 'entry-1', reversalPostingDate: '2026-06-23', reason: 'erro da Ana Souza', auditReason: 'Estorno do ajuste de estoque aj-1',
+        });
+        expect((auditService.append.mock.calls as any[])[0][2].payload.reason).toBe('Estorno do ajuste de estoque aj-1');
+        expect((journalEntryRepo.create.mock.calls as any[])[0][0].description).toContain('motivo: erro da Ana Souza');
+      });
 
       it('appends entry.reversed with originalId and reversalId in payload', async () => {
         const { svc, auditService } = buildService({
