@@ -143,8 +143,14 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // A failed read throws into the catch below and also ends in 401 — never in a pass-through.
     // §3.4 #20 — the same read carries the user's real createdAt/updatedAt (no second query).
     const authState = await getFactory().getUserService().getAuthState(String(payload.id || payload.userId || ''));
-    if (authState === null || (payload.tokenVersion ?? 0) !== authState.tokenVersion) {
+    if (authState === null) {
       rejectSession();
+      return;
+    }
+    // Versão antiga responde 401 sem apagar o cookie: num pedido que ficou em voo durante a troca da própria senha, o
+    // navegador já pode ter o cookie novo, com o mesmo nome. O velho é sobrescrito no próximo login.
+    if ((payload.tokenVersion ?? 0) !== authState.tokenVersion) {
+      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
       return;
     }
 
