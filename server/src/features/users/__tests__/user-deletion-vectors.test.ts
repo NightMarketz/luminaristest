@@ -37,6 +37,9 @@ const USER_ID = 'user-abc-123';
 const ACTOR = {
   id: 'admin-001',
   userId: 'admin-001',
+  tenantUserId: 'admin-001',
+  actorKind: 'OWNER' as const,
+  access: null,
   username: 'admin',
   email: 'admin@example.com',
   userEmail: 'admin@example.com',

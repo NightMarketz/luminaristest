@@ -50,6 +50,8 @@ ligação 1 daquela nota (provedor de envio contratado) segue sem decisão e nã
 
 - **O telefone de recuperação é obrigatório** para a conta dona de dados: "Opcional" era outra opção da mesma pergunta
   e não foi escolhida.
+- **Exceção ao F-EN-5: o e-mail de trocar senha tem uma tentativa só** (PRE-ADR §3.4). O link vive em memória e o banco
+  guarda só o resumo; reenviar exigiria guardar o link. Quem não receber pede outro.
 - **Teto por instância da caixa da Luminaris:** 40 mensagens em 24 h, porque a caixa é uma só e o Google limita a
   2 000 por usuário em 24 h (PRE-ADR §3.8).
 

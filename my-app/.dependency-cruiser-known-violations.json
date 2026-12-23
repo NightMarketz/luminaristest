@@ -1962,7 +1962,7 @@
   },
   {
     "type": "dependency",
-    "from": "components/widgets/chat/hooks/useChatInstance.ts",
+    "from": "components/widgets/chat/hooks/useDocumentChatInstance.ts",
     "to": "lib/services/chat.service.ts",
     "unresolvedTo": "@/lib/services/chat.service",
     "dependencyTypes": [
@@ -1979,7 +1979,7 @@
   },
   {
     "type": "dependency",
-    "from": "components/widgets/chat/hooks/useChatMessages.ts",
+    "from": "components/widgets/chat/hooks/useDocumentChatMessages.ts",
     "to": "lib/services/chat.service.ts",
     "unresolvedTo": "@/lib/services/chat.service",
     "dependencyTypes": [

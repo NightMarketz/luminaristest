@@ -13,7 +13,7 @@ import {
   type ModuleSelector,
   resolveModuleSelection,
 } from '../../../dynamicTables/public/presets';
-import { presetService } from '../../../dynamicTables/public/presetService';
+import type { PresetService } from '../../../dynamicTables/public/presetService';
 import { TableExtractor } from './TableExtractor';
 import { localizePresetText } from '../../../dynamicTables/public/presets';
 import { AIInteractions } from './AIInteractions';
@@ -41,7 +41,11 @@ export class CustomizationService {
   private aiInteractions: AIInteractions;
   private stateManager: StateManager;
 
-  constructor(stateManager: StateManager, openaiService: OpenAIService = OpenAIService.getInstance()) {
+  constructor(
+    stateManager: StateManager,
+    private readonly presets: PresetService,
+    openaiService: OpenAIService = OpenAIService.getInstance(),
+  ) {
     this.stateManager = stateManager;
     this.openaiService = openaiService;
     this.tableExtractor = new TableExtractor();
@@ -61,7 +65,7 @@ export class CustomizationService {
     logger.info(`[CustomizationService] Criando sessão de customização para preset ${presetKey}`);
 
     // Encontra o preset usando o PresetService em vez da base de conhecimento da AI
-    const preset = presetService.getPresetByKey(presetKey);
+    const preset = this.presets.getPresetByKey(presetKey);
     if (!preset) {
       logger.error(`[CustomizationService] Preset com key ${presetKey} não encontrado`);
       return null;
@@ -219,7 +223,7 @@ ${replyIn(locale)}`;
         case 'done': {
           // W1 itens 1–2 (F-W1-1 a, F-W1-2 a): a sessão persistida é a verdade — o servidor consolida e devolve
           // `creation`; o front cria com ele (um só gatilho de criação: COMPLETED).
-          const preset = presetService.getPresetByKey(session.presetKey);
+          const preset = this.presets.getPresetByKey(session.presetKey);
           if (!preset) throw new InterviewSessionNotFoundError();
           await this.stateManager.completeCustomization(handle);
           return {
@@ -276,7 +280,7 @@ ${replyIn(locale)}`;
    */
   public async syncModules(sessionId: string, userId: string, modules: ModuleSelector[]): Promise<ICustomizationState> {
     const handle = await this.stateManager.loadSession(sessionId, userId);
-    const preset = presetService.getPresetByKey(handle.state.presetKey);
+    const preset = this.presets.getPresetByKey(handle.state.presetKey);
     if (!preset) throw new InterviewSessionNotFoundError();
     const current = handle.state.modules ?? [];
     const suiteModules: readonly ModuleKey[] = preset.modules ?? [];
@@ -475,7 +479,7 @@ ${replyIn(locale)}`;
         const reason = target?.lock
           ? [
               describeTableLock(target.key, target.lock),
-              ...bridgeRequirementsOfTable(target.key, presetService.getPresetByKey(session.presetKey)?.bridges ?? []),
+              ...bridgeRequirementsOfTable(target.key, this.presets.getPresetByKey(session.presetKey)?.bridges ?? []),
             ].join(' ')
           : tx.removeNotFound(tableKey);
         return {

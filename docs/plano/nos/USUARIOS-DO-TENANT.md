@@ -34,6 +34,13 @@ editam o `AccountingScopeResolver`; rebase na ordem)
 - `docs/plano/destino/IV-1-fases-da-plataforma.md:117-119` — origem do item "multi-operador" (Fase P3), trazido para agora
   pelo F-MP-24 (b)
 
+## Decisão M4/L5 (onde moram o catálogo e os tipos do acesso)
+
+Dono, 18/12/2026 00:10: **opção A, "módulo público"**. `CAPABILITIES`, `Capability`, `TableAccess`, `GrantAccess`,
+`TenantAccess` e `ScreenGrant` moram em `server/src/features/tenantAccess/models/` e são reexportados por
+`public/tenantAccess.types.ts`, o caminho que policy, model, dto e `types/` importam (L5/L6, M4). `can` e `tableAccess`
+seguem em `domain/`. Entregue na UT-1.2d.
+
 ## O que é
 
 Hoje o tenant é um `User` e quem está logado é sempre o dono. O nó separa, no contexto da requisição, o **dono dos

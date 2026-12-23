@@ -1,6 +1,6 @@
 import type { TaxAssessment } from 'generated/prisma';
 import { MemoriaCalculoSchema } from './taxAssessmentCalc';
-import { isLalurMes, isLalurQuarter, periodoBounds, type LalurPeriodo } from './Lalur.model';
+import { isLalurMes, isLalurQuarter, periodoBounds, type LalurPeriodo } from '../paises/br/models/Lalur.model';
 import { linhaEcfDoPasso, linhaEcfDoResumo, type LinhaEcf } from './taxAssessmentEcfLinhas';
 import { RastreioApuracaoSchema, type RastreioLinha } from './taxAssessmentRastreio';
 import { ultimoDiaUtilFederalDoMesSeguinte } from '../../../lib/vencimentoRetencao';

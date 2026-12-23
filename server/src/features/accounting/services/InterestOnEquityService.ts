@@ -38,7 +38,7 @@ import { formaEfetiva } from './CompanyFiscalProfileService';
 import { janelaDoPeriodo } from '../models/janelaApuracao';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { CLOSING_SOURCE_TYPE } from '../models/closing';
-import { linhasDoLivro, vigenteNoAno } from '../models/Lalur.model';
+import { linhasDoLivro, vigenteNoAno } from '../paises/br/models/Lalur.model';
 import { PARTICIPACAO_TOTAL_BP, somaParticipacaoBp, vigenteEm } from '../models/partner';
 import {
   chaveTjlp,

@@ -8,7 +8,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { ECF_L12_CATALOG } from '@/features/accounting/models/Lalur.model';
+import { ECF_L12_CATALOG } from '@/features/accounting/paises/br/models/Lalur.model';
 
 const app = makeApp();
 const UNIT = 'unit-lalur-http';

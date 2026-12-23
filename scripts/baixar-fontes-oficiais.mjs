@@ -514,6 +514,59 @@ function manifesto(resultados, quando) {
   return l.join('\n') + '\n';
 }
 
+// O MANIFEST tem linhas, erratas e uma tabela escritas à mão (L-20261128-185203-e24b): quando ele já existe, só o que
+// esta rodada baixou é atualizado, e só se o sha256 mudou. Linha nova entra no fim da tabela dela. Download que falhou
+// não apaga a linha boa. Assunto, documento e o que vem depois do sha (errata) são preservados.
+function atualizarManifesto(atual, resultados) {
+  const fimDeLinha = atual.includes('\r\n') ? '\r\n' : '\n';
+  const l = atual.split(/\r?\n/);
+  const novo = manifesto(resultados, '').split('\n');
+  const secao = (titulo) => {
+    const ini = l.indexOf(titulo);
+    if (ini < 0) return null;
+    const prox = l.findIndex((x, i) => i > ini && x.startsWith('## '));
+    return { ini, fim: prox < 0 ? l.length : prox };
+  };
+  // insere depois da última linha do trecho que casa; sem nenhuma, no fim dele
+  const inserir = (ini, fim, casa, linha) => {
+    let i = fim - 1;
+    while (i > ini && !casa(l[i])) i--;
+    if (i === ini) { i = fim - 1; while (i > ini && !l[i].trim()) i--; }
+    l.splice(i + 1, 0, linha);
+  };
+  const trocar = (i, { bytes, sha256 }) => {
+    const m = l[i].match(/^(.*) \| (?:[\d.]+|—) \| `([0-9a-f]+|—)`(.*) \|$/);
+    if (!m) return console.log(`  linha fora do formato, atualize à mão: ${l[i].slice(0, 80)}`);
+    if (m[2] !== sha256.slice(0, 12)) l[i] = `${m[1]} | ${bytes.toLocaleString('pt-BR')} | \`${sha256.slice(0, 12)}\`${m[3]} |`;
+  };
+
+  for (const r of resultados) {
+    const fimDaTabela = secao('## Texto versionado nesta pasta')?.ini ?? secao('## URLs de origem')?.ini ?? l.length;
+    const i = l.findIndex((x, n) => n < fimDaTabela && x.startsWith(`| ${r.id} |`));
+    if (i < 0) inserir(0, fimDaTabela, (x) => x.startsWith('|'), novo.find((x) => x.startsWith(`| ${r.id} |`)));
+    else if (r.sha256) trocar(i, r);
+
+    const urls = secao('## URLs de origem');
+    if (urls && !l.some((x) => x.startsWith(`- **${r.id}**`))) {
+      inserir(urls.ini, urls.fim, (x) => x.startsWith('- **') || x.startsWith('  '), novo.find((x) => x.startsWith(`- **${r.id}**`)));
+    }
+
+    for (const a of r.anexos ?? []) {
+      const nome = `\`${a.arquivo.replace(/\\/g, '/')}\``;
+      const j = l.findIndex((x) => x.startsWith(`| ${r.id} | ${nome} |`));
+      if (j >= 0) { trocar(j, a); continue; }
+      const linha = novo.find((x) => x.startsWith(`| ${r.id} | ${nome} |`));
+      let anexos = secao('## Anexos binários dos atos da RFB');
+      if (!anexos) {
+        l.push('## Anexos binários dos atos da RFB', '', '| ato | anexo | bytes | sha256 (12) |', '|---|---|--:|---|', '');
+        anexos = secao('## Anexos binários dos atos da RFB');
+      }
+      inserir(anexos.ini, anexos.fim, (x) => x.startsWith('|'), linha);
+    }
+  }
+  return l.join(fimDeLinha);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const forcar = args.includes('--forcar');
@@ -539,10 +592,14 @@ async function main() {
   }
 
   const quando = new Date().toISOString().slice(0, 10);
-  await writeFile(path.join(DESTINO, 'MANIFEST.md'), manifesto(resultados, quando), 'utf8');
+  const alvoManifesto = path.join(DESTINO, 'MANIFEST.md');
+  const texto = existsSync(alvoManifesto)
+    ? atualizarManifesto(await readFile(alvoManifesto, 'utf8'), resultados)
+    : manifesto(resultados, quando);
+  await writeFile(alvoManifesto, texto, 'utf8');
 
   const falhas = resultados.filter((r) => r.estado.startsWith('FALHOU'));
-  console.log(`\n${resultados.length - falhas.length}/${resultados.length} ok — MANIFEST.md gerado`);
+  console.log(`\n${resultados.length - falhas.length}/${resultados.length} ok — MANIFEST.md atualizado`);
   for (const f of falhas) console.log(`  FALHOU ${f.id}: ${f.estado} -> ${f.url || f.idAto}`);
   process.exitCode = falhas.length ? 1 : 0;
 }

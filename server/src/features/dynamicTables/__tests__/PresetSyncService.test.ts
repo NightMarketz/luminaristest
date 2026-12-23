@@ -29,6 +29,7 @@ import { opportunitiesModule } from '../domain/presets/modules/crm/Opportunities
 const ADMIN_USER: UserContext = {
   id: 'user-1',
   userId: 'user-1',
+  tenantUserId: 'user-1', actorKind: 'OWNER', access: null,
   name: 'Admin',
   username: 'admin',
   email: 'admin@example.com',
