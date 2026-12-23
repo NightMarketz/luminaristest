@@ -11,6 +11,11 @@ export class AuthThrottleRepository implements IAuthThrottleRepository {
     return Number(row.count);
   }
 
+  public async sumAfter(key: string, after: Date): Promise<number> {
+    const { _sum } = await prisma.authThrottle.aggregate({ where: { key, windowStart: { gt: after } }, _sum: { count: true } });
+    return _sum.count ?? 0;
+  }
+
   public async deleteBefore(windowStartedBefore: Date): Promise<number> {
     const { count } = await prisma.authThrottle.deleteMany({ where: { windowStart: { lt: windowStartedBefore } } });
     return count;

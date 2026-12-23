@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { Prisma } from 'generated/prisma';
 import { Role } from '../models/User.model';
-import { IUserRepository, type AuthState } from './IUserRepository';
+import { IUserRepository, type AccountSecurity, type AuthState } from './IUserRepository';
 
 /**
  * Repository implementation for User data access operations.
@@ -273,5 +273,38 @@ export class UserRepository implements IUserRepository {
   /** Bumps the token version, invalidating every JWT issued before (§3.4 #3). */
   public async incrementTokenVersion(id: string): Promise<void> {
     await prisma.user.update({ where: { id }, data: { tokenVersion: { increment: 1 } } });
+  }
+
+  public async findAccountSecurity(id: string, tx: Prisma.TransactionClient = prisma): Promise<AccountSecurity | null> {
+    const row = await tx.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        password: true,
+        locale: true,
+        tenantMembership: { select: { tenantUserId: true, status: true } },
+      },
+    });
+    if (!row) return null;
+    const { tenantMembership, ...account } = row;
+    return { ...account, membership: tenantMembership };
+  }
+
+  public async replacePasswordIfUnchanged(
+    id: string,
+    read: { password: string; email: string },
+    newPasswordHash: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: { id, password: read.password, email: read.email },
+      data: { password: newPasswordHash, tokenVersion: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
+  public runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return prisma.$transaction(fn);
   }
 }
