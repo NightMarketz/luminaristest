@@ -23,6 +23,7 @@ setTurnQueue(new InMemoryTurnQueue());
 const NOW = new Date('2026-12-15T15:00:00.000Z');
 const HOJE = new Date('2026-12-15T12:00:00.000Z');
 const MES_PASSADO = new Date('2026-11-30T12:00:00.000Z');
+const ONTEM_TARDE = new Date('2026-12-15T02:30:00.000Z'); // 14/12, 23:30 em Brasília
 
 const turns = new AgentTurnRepository();
 const usage = new TeammateUsageRepository();
@@ -53,7 +54,8 @@ describe('limites do turno (item 23)', () => {
   }, 120000);
 
   beforeEach(async () => {
-    runTurn.mockClear();
+    runTurn.mockReset();
+    runTurn.mockImplementation(async () => ({ status: 'DONE' as const, answer: 'ok' }));
     await prisma.agentTurn.deleteMany({});
     await prisma.actionProposal.deleteMany({});
   });
@@ -69,9 +71,9 @@ describe('limites do turno (item 23)', () => {
 
   it('turnos/dia: no teto o turno vai a PAUSED, nada roda, uma proposta só; confirmar pela caixa retoma', async () => {
     const t = await teammate('diario', { dailyTurnLimit: 1 });
-    await turn(t.id, { status: 'DONE', attempts: 1, createdAt: MES_PASSADO }); // outro dia: não conta
+    await turn(t.id, { status: 'DONE', attempts: 1, createdAt: MES_PASSADO, startedAt: MES_PASSADO }); // outro dia: não conta
     expect(await run((await turn(t.id)).id)).toBe('DONE');
-    await prisma.agentTurn.updateMany({ where: { teammateId: t.id, status: 'PENDING' }, data: { status: 'DONE', attempts: 1 } });
+    await prisma.agentTurn.updateMany({ where: { teammateId: t.id, status: 'PENDING' }, data: { status: 'DONE', attempts: 1, startedAt: HOJE } });
     runTurn.mockClear();
 
     const barrado = await turn(t.id);
@@ -97,9 +99,9 @@ describe('limites do turno (item 23)', () => {
       data: { userId: dono.id, provider: 'openai', secret: Buffer.from('x'), keyVersion: 1, last4: '0000', monthlyTokenBudget: 1000 },
     });
     const t = await teammate('mensal', { provider: 'openai' });
-    await turn(t.id, { status: 'DONE', provider: 'openai', promptTokens: 500, completionTokens: 100 });
-    await turn(t.id, { status: 'DONE', provider: 'openai', promptTokens: 9000, completionTokens: 0, createdAt: MES_PASSADO });
-    await turn(t.id, { status: 'DONE', provider: 'anthropic', promptTokens: 9000, completionTokens: 0 });
+    await turn(t.id, { status: 'DONE', provider: 'openai', promptTokens: 500, completionTokens: 100, startedAt: HOJE });
+    await turn(t.id, { status: 'DONE', provider: 'openai', promptTokens: 9000, completionTokens: 0, createdAt: MES_PASSADO, startedAt: MES_PASSADO });
+    await turn(t.id, { status: 'DONE', provider: 'anthropic', promptTokens: 9000, completionTokens: 0, startedAt: HOJE });
     expect(await budget.usedThisMonth(cred.id)).toBe(600); // sem a tabela do RAG, a parcela é zero
 
     await prisma.$executeRawUnsafe(
@@ -114,13 +116,62 @@ describe('limites do turno (item 23)', () => {
     expect(await budget.usedThisMonth(cred.id)).toBe(900);
     expect(await run((await turn(t.id)).id)).toBe('DONE');
 
-    await prisma.agentTurn.updateMany({ where: { teammateId: t.id, status: 'PENDING' }, data: { status: 'DONE' } });
+    await prisma.agentTurn.updateMany({ where: { teammateId: t.id, status: 'PENDING' }, data: { status: 'DONE', startedAt: HOJE } });
     await doc('d5', 'USER', cred.id, 100, '2026-12-15 12:00:00'); // como o default do SQLite grava
     runTurn.mockClear();
     expect(await run((await turn(t.id)).id)).toBe('PAUSED');
     expect(runTurn).not.toHaveBeenCalled();
     expect(await limits.withinBudget(dono.id, 'openai')).toBe(false);
     expect((await pendentes(t.id)).map((p) => (p.payload as { limit: string }).limit)).toEqual(['MONTHLY_TOKENS']);
+  });
+
+  /** Runner mínimo com o `claim` e o `finish` reais: a data que conta é a que o turno gravou ao rodar. */
+  const rodaDeVerdade = (provider: 'anthropic' | 'gemini', promptTokens: number) =>
+    async (...args: unknown[]) => {
+      const id = args[0] as string;
+      await turns.runTransaction(async (tx) => {
+        await turns.claim(id, NOW, tx);
+        await turns.finish(id, { status: 'DONE', provider, model: 'm', promptTokens, completionTokens: 0, error: null, output: 'ok', warning: null, finishedAt: NOW }, tx);
+      });
+      return { status: 'DONE' as const, answer: 'ok' };
+    };
+  const quatroEmFila = async (teammateId: string, createdAt: Date) => {
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) ids.push((await turn(teammateId, { createdAt })).id);
+    const saidas: string[] = [];
+    for (const id of ids) saidas.push(await run(id));
+    return saidas;
+  };
+
+  it('virada de dia: turno criado ontem e rodado hoje conta no teto de hoje', async () => {
+    const t = await teammate('virada-dia', { dailyTurnLimit: 1 });
+    runTurn.mockImplementation(rodaDeVerdade('anthropic', 1));
+    expect(await quatroEmFila(t.id, ONTEM_TARDE)).toEqual(['DONE', 'PAUSED', 'PAUSED', 'PAUSED']);
+  });
+
+  it('virada de mês: turno criado no mês passado e rodado neste entra no orçamento deste', async () => {
+    await prisma.llmCredential.create({
+      data: { userId: dono.id, provider: 'gemini', secret: Buffer.from('x'), keyVersion: 1, last4: '0000', monthlyTokenBudget: 1000 },
+    });
+    const t = await teammate('virada-mes', { provider: 'gemini' });
+    runTurn.mockImplementation(rodaDeVerdade('gemini', 5000));
+    expect(await quatroEmFila(t.id, MES_PASSADO)).toEqual(['DONE', 'PAUSED', 'PAUSED', 'PAUSED']);
+  });
+
+  it('turno retomado vale pela última execução; linha sem `startedAt` (anterior à coluna) vale pela criação', async () => {
+    const t = await teammate('retomado');
+    const hoje = new Date('2026-12-15T03:00:00.000Z'); // 15/12, 00:00 em Brasília
+    const retomado = await turn(t.id, { createdAt: ONTEM_TARDE, provider: 'anthropic', promptTokens: 7 });
+    await turns.runTransaction((tx) => turns.claim(retomado.id, ONTEM_TARDE, tx));
+    await turns.runTransaction((tx) => turns.release(retomado.id, tx));
+    await turns.runTransaction((tx) => turns.claim(retomado.id, NOW, tx));
+    expect(await usage.countTurnsRun(dono.id, t.id, hoje)).toBe(1);
+    expect(await usage.sumTurnTokens(dono.id, 'anthropic', hoje)).toBe(7);
+
+    await turn(t.id, { status: 'DONE', attempts: 1, provider: 'anthropic', promptTokens: 30 }); // antiga, de hoje
+    await turn(t.id, { status: 'DONE', attempts: 1, provider: 'anthropic', promptTokens: 500, createdAt: ONTEM_TARDE }); // antiga, de ontem
+    expect(await usage.countTurnsRun(dono.id, t.id, hoje)).toBe(2);
+    expect(await usage.sumTurnTokens(dono.id, 'anthropic', hoje)).toBe(37);
   });
 
   it('saltos: acima do teto a thread para (inclusive para turno sem salto) até a proposta ser executada', async () => {

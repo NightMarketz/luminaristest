@@ -1,5 +1,12 @@
 import prisma from '../../../lib/prisma';
 
+/**
+ * A janela do limite é a data em que o turno RODOU (`startedAt`, gravado no `claim`; no turno retomado vale a última
+ * execução), não a de criação: turno que espera na fila e roda depois da virada conta no dia e no mês em que rodou. Linha
+ * sem `startedAt` (anterior à coluna) continua valendo pela criação, para não sair da conta.
+ */
+const ranSince = (since: Date) => ({ OR: [{ startedAt: { gte: since } }, { startedAt: null, createdAt: { gte: since } }] });
+
 export interface ITeammateUsageRepository {
   /** Turnos do teammate que chegaram a rodar desde `since`. */
   countTurnsRun(userId: string, teammateId: string, since: Date): Promise<number>;
@@ -13,7 +20,7 @@ export interface ITeammateUsageRepository {
 export class TeammateUsageRepository implements ITeammateUsageRepository {
   public async countTurnsRun(userId: string, teammateId: string, since: Date): Promise<number> {
     return prisma.agentTurn.count({
-      where: { userId, teammateId, createdAt: { gte: since }, attempts: { gt: 0 }, status: { in: ['RUNNING', 'DONE', 'FAILED'] } },
+      where: { userId, teammateId, ...ranSince(since), attempts: { gt: 0 }, status: { in: ['RUNNING', 'DONE', 'FAILED'] } },
     });
   }
 
@@ -23,7 +30,7 @@ export class TeammateUsageRepository implements ITeammateUsageRepository {
 
   public async sumTurnTokens(userId: string, provider: string, since: Date): Promise<number> {
     const { _sum } = await prisma.agentTurn.aggregate({
-      where: { userId, provider, createdAt: { gte: since } },
+      where: { userId, provider, ...ranSince(since) },
       _sum: { promptTokens: true, completionTokens: true },
     });
     return (_sum.promptTokens ?? 0) + (_sum.completionTokens ?? 0);
