@@ -104,7 +104,7 @@ describe('Apuração do Simples (PR-A)', () => {
       if (c === comp(3)) throw { status: 500 };
       if (c === comp(4)) {
         return apuracaoSimples(c, {
-          dasOficial: { id: 'd', numeroDocumento: '1', valorCents: 257300, vencimento: `${ANO}-05-20`, provisaoPendente: true },
+          dasOficial: { id: 'd', numeroDocumento: '1', valorCents: 257300, vencimento: `${ANO}-05-20`, provisaoPendente: true, provisaoPendenteMotivo: 'motivo' },
           divergenciaCents: 50,
           alertas: [{ codigo: 'TIEOUT_DIVERGENTE', detalhe: 'x', severity: 'WARNING' }],
         });
@@ -130,7 +130,7 @@ describe('Apuração do Simples (PR-A)', () => {
     getPerfil.mockResolvedValue(perfilAno(ANO));
     obterApuracao.mockImplementation(async (c: string) =>
       apuracaoSimples(c, {
-        dasOficial: { id: 'd', numeroDocumento: '07202601', valorCents: 257300, vencimento: `${ANO}-02-20`, provisaoPendente: false },
+        dasOficial: { id: 'd', numeroDocumento: '07202601', valorCents: 257300, vencimento: `${ANO}-02-20`, provisaoPendente: false, provisaoPendenteMotivo: null },
         divergenciaCents: 50,
       }),
     );
@@ -146,6 +146,21 @@ describe('Apuração do Simples (PR-A)', () => {
     expect(within(dlg).getByText(`20/02/${ANO}`)).toBeInTheDocument();
     expect(within(dlg).getByTestId('divergencia')).toHaveTextContent('R$ 0,50');
     expect(within(dlg).getByText(/LC 123 Anexo III/)).toBeInTheDocument();
+    expect(within(dlg).queryByText('Provisão pendente')).toBeNull();
+  });
+
+  it('provisão pendente: o detalhe mostra o motivo que o servidor deu, junto do selo', async () => {
+    getPerfil.mockResolvedValue(perfilAno(ANO));
+    const provisaoPendenteMotivo = 'O período 01/2026 não está aberto na contabilidade: reabra-o para lançar a provisão.';
+    obterApuracao.mockImplementation(async (c: string) =>
+      apuracaoSimples(c, {
+        dasOficial: { id: 'd', numeroDocumento: '07202601', valorCents: 257300, vencimento: `${ANO}-02-20`, provisaoPendente: true, provisaoPendenteMotivo },
+        divergenciaCents: 0,
+      }),
+    );
+    render(<TaxAssessmentPanel unitId="u1" />);
+    const dlg = await abrir(1);
+    expect(within(dlg).getByText('Provisão pendente').closest('dd')).toHaveTextContent(provisaoPendenteMotivo);
   });
 
   it('item 5: detalhe MEI — CPP 12% do transportador, selo, CBS/IBS em milésimos, acumulado × limite', async () => {

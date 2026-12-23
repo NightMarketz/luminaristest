@@ -32,7 +32,7 @@ describe('simplesForms', () => {
   });
 
   it('P4-7: re-registro — mesmo número e valor completa a provisão; outro substitui', () => {
-    const vigente = { id: 'd', numeroDocumento: 'A', valorCents: 100, vencimento: '2026-04-20', provisaoPendente: true };
+    const vigente = { id: 'd', numeroDocumento: 'A', valorCents: 100, vencimento: '2026-04-20', provisaoPendente: true, provisaoPendenteMotivo: 'motivo' };
     expect(avisoReRegistro(null, { numeroDocumento: 'A', valorCents: 100 })).toBeNull();
     expect(avisoReRegistro(vigente, { numeroDocumento: 'A', valorCents: 100 })).toBe('completa');
     expect(avisoReRegistro(vigente, { numeroDocumento: 'A', valorCents: 101 })).toBe('substitui');

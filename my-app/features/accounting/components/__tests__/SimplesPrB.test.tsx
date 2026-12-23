@@ -53,7 +53,7 @@ async function abrir(m: number) {
   fireEvent.click(screen.getByText(comp(m)));
   return screen.findByRole('dialog');
 }
-const das = { id: 'd1', numeroDocumento: '07202603', valorCents: 257250, vencimento: '2026-04-20', provisaoPendente: false };
+const das = { id: 'd1', numeroDocumento: '07202603', valorCents: 257250, vencimento: '2026-04-20', provisaoPendente: false, provisaoPendenteMotivo: null };
 const parceria = (id: string, extra: Partial<SalaoParceriaContrato> = {}): SalaoParceriaContrato => ({
   id, unitId: 'u1', profissionalContactId: 'emp-1', cotaSalaoBp: 4000, naturezaCota: 'ALUGUEL_BEM_MOVEL', homologadoEm: '2026-01-10',
   sindicato: 'Sindicato X', vigenteDesde: '2026-01-15', vigenteAte: null, createdAt: '', updatedAt: '', ...extra,

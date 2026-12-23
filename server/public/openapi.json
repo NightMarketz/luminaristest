@@ -27307,7 +27307,7 @@
         ],
         "responses": {
           "200": {
-            "description": "ApuracaoSimples"
+            "description": "ApuracaoSimples; com DAS registrado, dasOficial.provisaoPendente e dasOficial.provisaoPendenteMotivo (texto para a pessoa, null sem pendência)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -27399,7 +27399,7 @@
         },
         "responses": {
           "200": {
-            "description": "ApuracaoSimples com dasOficial"
+            "description": "ApuracaoSimples com dasOficial (provisaoPendente e provisaoPendenteMotivo, texto para a pessoa, null sem pendência)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"

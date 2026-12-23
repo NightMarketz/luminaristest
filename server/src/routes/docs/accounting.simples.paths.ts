@@ -279,7 +279,7 @@
  *         - { in: path, name: competencia, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
  *       responses:
- *         '200': { description: 'ApuracaoSimples' }
+ *         '200': { description: 'ApuracaoSimples; com DAS registrado, dasOficial.provisaoPendente e dasOficial.provisaoPendenteMotivo (texto para a pessoa, null sem pendência)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
@@ -317,7 +317,7 @@
  *                 issRetidoConfirmadoCents: { type: integer, minimum: 0, description: 'Receita com ISS retido confirmada fora do DAS. Obrigatorio quando o mes tem nota com ISS retido ou parcela ISS_RETIDO; diferente da segregacao salva = 400 iss_retido_das_sem_confirmacao' }
  *                 issRetidoConferencia: { type: string, pattern: '^[0-9a-f]{64}$', description: 'A conferencia devolvida por GET /segregacao/{competencia}/iss-retido quando a pessoa confirmou. Ausente com ISS retido no mes = 400 iss_retido_das_sem_confirmacao; notas ou valores mudaram desde entao = 400 iss_retido_das_mudou' }
  *       responses:
- *         '200': { description: 'ApuracaoSimples com dasOficial' }
+ *         '200': { description: 'ApuracaoSimples com dasOficial (provisaoPendente e provisaoPendenteMotivo, texto para a pessoa, null sem pendência)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }

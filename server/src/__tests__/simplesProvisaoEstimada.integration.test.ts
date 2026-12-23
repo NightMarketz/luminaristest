@@ -74,7 +74,10 @@ const das = ({ scope, unitId }: Pj, numeroDocumento: string, valorCents: number)
 };
 const pendente = async (pj: Pj, numero: string, valor: number) => (await das(pj, numero, valor)).dasOficial!.provisaoPendente;
 const periodo = ({ id }: Pj, mes: string, status: 'OPEN' | 'SOFT_CLOSED') =>
-  prisma.accountingPeriod.updateMany({ where: { userId: id, year: Number(mes.slice(0, 4)), month: Number(mes.slice(5, 7)) }, data: { status, ...(status === 'SOFT_CLOSED' ? { closedAt: new Date() } : {}) } });
+  prisma.accountingPeriod.updateMany({ where: { userId: id, year: Number(mes.slice(0, 4)), month: Number(mes.slice(5, 7)) }, data: { status, ...(status === 'OPEN' ? {} : { closedAt: new Date() }) } });
+const motivo = async ({ scope }: Pj) => (await getFactory().getSimplesApuracaoService().obter(scope, NOV)).dasOficial!.provisaoPendenteMotivo;
+const REABRA = 'O período 11/2026 não está aberto na contabilidade: reabra-o para lançar a provisão.';
+const JA_PODE = 'A provisão já pode ser lançada: registre o DAS de novo, com o mesmo número e valor.';
 const oc = ({ id }: Pj) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: id, obligation: 'DAS', period: NOV } });
 
 /** O razão: "Simples a recolher" por mês (credor positivo), somadas todas as partidas; mês zerado fica de fora. */
@@ -126,6 +129,19 @@ function cai<T extends object>(alvo: T, metodo: keyof T & string, quando: (...ar
     }
     return original.apply(this, args);
   } as never);
+}
+/** Em volta da chamada que `quando` escolhe, uma vez: `antes` de ela escrever e `depois`. */
+function noMeio(quando: (scope: never, input: never) => boolean, antes: () => Promise<unknown>, depois?: () => Promise<unknown>): void {
+  const original = PostingService.prototype.postEntry;
+  let feito = false;
+  jest.spyOn(PostingService.prototype, 'postEntry').mockImplementation(async function (this: PostingService, scope, input) {
+    const agora = !feito && quando(scope as never, input as never);
+    if (agora) feito = true;
+    if (agora) await antes();
+    const entry = await original.call(this, scope, input);
+    if (agora) await depois?.();
+    return entry;
+  });
 }
 const doTipo = (sourceType: string) => (_scope: never, input: never) => (input as { sourceType?: string }).sourceType === sourceType;
 const ESTIMADA = 'simples.das.provision.estimate';
@@ -486,9 +502,26 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       await passar('2026-12-08');
       expect((await oc(pj)).notice).toBe('Reabra o período para lançar a provisão.');
       expect(await aRecolher(pj)).toEqual({ [NOV]: 530_000 });
+      expect(await motivo(pj)).toBe(REABRA);
       await periodo(pj, NOV, 'OPEN');
+      expect(await motivo(pj)).toBe(JA_PODE);
       await passar('2026-12-09');
       expect([await vivos(pj), await aRecolher(pj), (await oc(pj)).notice]).toEqual([['oficial 2026-11-30'], { [NOV]: 510_000 }, null]);
+    }, 60_000);
+
+    it('sem as contas da provisão: o motivo diz a que falta, também para quem só lê', async () => {
+      const pj = await novaPj(null);
+      await servico(pj);
+      const { simplesRecolherAccountId } = await prisma.fiscalProfile.findUniqueOrThrow({ where: { id: pj.perfilFiscal } });
+      await prisma.fiscalProfile.update({ where: { id: pj.perfilFiscal }, data: { simplesRecolherAccountId: null } });
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(true);
+      const leitor: Pj['scope'] = { ...pj.scope, access: { membershipId: 'm', roleKeys: [], capabilities: new Set(['fiscal.read']), tableGrants: new Map(), unitIds: null } };
+      for (const scope of [pj.scope, leitor]) expect(await motivo({ ...pj, scope })).toBe('Conta de Simples Nacional a recolher não configurada no perfil fiscal da unidade.');
+      await prisma.fiscalProfile.update({ where: { id: pj.perfilFiscal }, data: { simplesRecolherAccountId } });
+      const antes = await foto(pj);
+      expect(await motivo(pj)).toBe(JA_PODE);
+      expect(await motivo({ ...pj, scope: leitor })).toMatch(/^A provisão já pode ser lançada, mas o seu acesso não lança na contabilidade/);
+      expect(await foto(pj)).toEqual(antes);
     }, 60_000);
 
     it('a oficial não pode entrar: a estimada não é estornada, e a repetição completa', async () => {
@@ -519,20 +552,6 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
   });
 
   describe('corrida e queda', () => {
-    /** Em volta da chamada que `quando` escolhe, uma vez: `antes` de ela escrever e `depois`. */
-    function noMeio(quando: (scope: never, input: never) => boolean, antes: () => Promise<unknown>, depois?: () => Promise<unknown>): void {
-      const original = PostingService.prototype.postEntry;
-      let feito = false;
-      jest.spyOn(PostingService.prototype, 'postEntry').mockImplementation(async function (this: PostingService, scope, input) {
-        const agora = !feito && quando(scope as never, input as never);
-        if (agora) feito = true;
-        if (agora) await antes();
-        const entry = await original.call(this, scope, input);
-        if (agora) await depois?.();
-        return entry;
-      });
-    }
-
     it.each([['aberta', 'OPEN'], ['fechada logo depois', 'SOFT_CLOSED']] as const)('a pessoa registra o DAS depois de a rotina olhar e antes de a estimada entrar (competência %s): uma provisão só', async (_caso, status) => {
       const pj = await novaPj();
       await servico(pj);

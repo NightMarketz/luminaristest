@@ -45,6 +45,8 @@ export interface DasOficial {
   valorCents: number;
   vencimento: string;
   provisaoPendente: boolean;
+  /** Texto do servidor, como o `detalhe` dos alertas; `null` sem pendência. */
+  provisaoPendenteMotivo: string | null;
 }
 
 // espelha AtividadeApurada (simplesCalc.ts:119-138)

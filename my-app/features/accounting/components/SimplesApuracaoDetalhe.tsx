@@ -148,7 +148,10 @@ function DasOficialBloco({ das, divergenciaCents }: { das: DasOficial | null; di
           {das.provisaoPendente && (
             <>
               <dt className={dt}>{t('simples.detail.provisao', 'Provisão')}</dt>
-              <dd className="text-sky-300">{t('simples.badge.pendente', 'Provisão pendente')}</dd>
+              <dd className="text-sky-300">
+                {t('simples.badge.pendente', 'Provisão pendente')}
+                {das.provisaoPendenteMotivo && <p className="text-xs text-neutral-400">{das.provisaoPendenteMotivo}</p>}
+              </dd>
             </>
           )}
         </dl>

@@ -40,7 +40,7 @@ describe('simplesGrid', () => {
 
   it('item 2: estado e selos da célula saem da resposta', () => {
     expect(celulaDaApuracao(apuracaoSimples('2026-01'))).toMatchObject({ estado: 'calculado', bloqueante: false, divergente: false, warning: false, pendente: false });
-    const das = { id: 'd1', numeroDocumento: '07202601', valorCents: 257300, vencimento: '2026-02-20', provisaoPendente: true };
+    const das = { id: 'd1', numeroDocumento: '07202601', valorCents: 257300, vencimento: '2026-02-20', provisaoPendente: true, provisaoPendenteMotivo: 'motivo' };
     const alertas: AlertaSimples[] = [
       { codigo: 'RBT12_INCOMPLETO', detalhe: 'falta 2025-04', severity: 'WARNING' },
     ];
@@ -49,7 +49,7 @@ describe('simplesGrid', () => {
     });
     // divergência zero não é divergente; INFO não acende o selo de alerta
     const info: AlertaSimples[] = [{ codigo: 'SEGREGACAO_MANUAL', detalhe: 'x', severity: 'INFO' }];
-    expect(celulaDaApuracao(apuracaoMei('2026-01', { dasOficial: { ...das, provisaoPendente: false }, divergenciaCents: 0, alertas: info }))).toMatchObject({
+    expect(celulaDaApuracao(apuracaoMei('2026-01', { dasOficial: { ...das, provisaoPendente: false, provisaoPendenteMotivo: null }, divergenciaCents: 0, alertas: info }))).toMatchObject({
       estado: 'registrado', divergente: false, warning: false, bloqueante: false,
     });
   });

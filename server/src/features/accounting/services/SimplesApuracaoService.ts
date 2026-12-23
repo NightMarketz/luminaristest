@@ -30,7 +30,7 @@
  *              teste: simplesApuracao.integration.test.ts › "item 20: gate dentro da tx — entrada mudou entre o cálculo e o registro ⇒ 409, nada gravado"
  */
 import type { Prisma, ReceitaFiscalLinha, SalaoParceriaContrato, SimplesApuracao } from 'generated/prisma';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { AccountingPeriodNotOpenError, AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { dataDoMarco, inicioLc214Competencia, rotuloDoMarco, vesperaDoMarco } from '../models/marcoLegal';
 import { ParametroLegalAusenteError, linhaLegalVigente, parametrosUsados, type LinhaLegal } from '../../legalParameters/models/legalParameter';
@@ -103,8 +103,11 @@ export interface ApuracaoSimples extends Omit<ApuracaoCalculada, 'mesesFaltantes
   /** Só no CAIXA, no PA anterior aos efeitos do impedimento (art. 20 IV): fora do DAS. */
   impedimentoCaixa: ImpedimentoCaixa | null;
   espelho: EspelhoAtividade[];
-  /** `documento`: BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-9 (a) — o PDF do DAS para o FE baixar pelo GET /attachments/:id. */
-  dasOficial: { id: string; numeroDocumento: string; valorCents: number; vencimento: string; provisaoPendente: boolean; documento: DocumentoRef } | null;
+  /**
+   * `documento`: BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-9 (a) — o PDF do DAS para o FE baixar pelo GET /attachments/:id.
+   * `provisaoPendenteMotivo`: texto para a pessoa, do estado de agora; `null` sem pendência.
+   */
+  dasOficial: { id: string; numeroDocumento: string; valorCents: number; vencimento: string; provisaoPendente: boolean; provisaoPendenteMotivo: string | null; documento: DocumentoRef } | null;
   divergenciaCents: number | null;
   tieOut: { subrazaoCents: number; razaoCents: number; ok: boolean };
   alertas: AlertaSimples[];
@@ -186,6 +189,19 @@ const fimDoMes = (comp: string): string => monthBounds(Number(comp.slice(0, 4)),
 const viva = (e: JournalEntryWithPostings): boolean => e.reversedById === null;
 const valorDe = (e: JournalEntryWithPostings): bigint => e.postings.reduce((soma, p) => soma + p.debitCents, 0n);
 const mesAno = (comp: string): string => `${comp.slice(5, 7)}/${comp.slice(0, 4)}`;
+const citacaoDo = (das: SimplesApuracao): string => `(DAS ${das.numeroDocumento}, apuração ${das.id})`;
+
+/** O que falta fazer no razão para a provisão valer o DAS: `pronto` já está lá; senão, `nova` entra depois dos `estornos`. */
+interface PlanoDaProvisao {
+  pronto?: JournalEntryWithPostings;
+  nova?: PostEntryInput;
+  estornos: Estorno[];
+  motivo: string;
+}
+interface Estorno {
+  id: string;
+  dia: string;
+}
 
 interface ContasDaProvisao {
   deducao: string;
@@ -560,7 +576,7 @@ export class SimplesApuracaoService {
   private async dasOficial(scope: AccountingScope, das: SimplesApuracao | null): Promise<ApuracaoSimples['dasOficial']> {
     if (!das) return null;
     const documento = das.sourceDocumentId ? ((await this.documentos.documentosPorId(scope, [das.sourceDocumentId])).get(das.sourceDocumentId) ?? null) : null;
-    return { id: das.id, numeroDocumento: das.numeroDocumento, valorCents: Number(das.valorOficialCents), vencimento: das.vencimento, provisaoPendente: das.provisaoEntryId === null, documento };
+    return { id: das.id, numeroDocumento: das.numeroDocumento, valorCents: Number(das.valorOficialCents), vencimento: das.vencimento, provisaoPendente: das.provisaoEntryId === null, provisaoPendenteMotivo: await this.motivoDaPendencia(scope, das), documento };
   }
 
   // ---- montagem da entrada (itens 17, 23) ----
@@ -1350,7 +1366,7 @@ export class SimplesApuracaoService {
     const fim = fimDoMes(competencia);
     const estimadas = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, { date: new Date(fim) });
     const atual = estimadas.find(viva);
-    if (atual ? valorDe(atual) === valorCents || !(await this.aberta(scope, competencia)) : valorCents === 0n) return;
+    if (atual ? valorDe(atual) === valorCents || (await this.statusDoPeriodo(scope, competencia)) !== 'OPEN' : valorCents === 0n) return;
     if (!atual && estimadas.length > 0) {
       const estorno = await this.journalRepo.findById(scope, estimadas[estimadas.length - 1].reversedById!);
       if (estorno?.createdById !== scope.actorUserId) throw new ValidationError(`A provisão estimada de ${mesAno(competencia)} foi estornada à mão: a rotina não lança outra.`);
@@ -1397,12 +1413,19 @@ export class SimplesApuracaoService {
     }
   }
 
-  /**
-   * Pelo que o razão já tem. Competência aberta ⇒ só a oficial fica viva. Fechada com a estimada viva ⇒ ela fica, e a diferença vai
-   * ao 1º período aberto (F-CF-5b a; mudança de estimativa, NBC TG 23 itens 34, 36 e 38). Fechada sem estimada ⇒ pendente até
-   * reabrir. O que entra é conferido antes de qualquer estorno.
-   */
   private async acertarPeloDas(scope: AccountingScope, das: SimplesApuracao): Promise<void> {
+    const { pronto, nova, estornos, motivo } = await this.planejarProvisao(scope, das);
+    await this.executarEstornos(scope, estornos, motivo);
+    const entry = pronto ?? (nova && (await this.postingService.postEntry(scope, nova)));
+    if (entry && !das.provisaoEntryId) await this.repo.setProvisaoEntryId(scope, das.id, entry.id);
+  }
+
+  /**
+   * Pelo que o razão já tem, sem escrever. Competência aberta ⇒ só a oficial fica viva. Fechada com a estimada viva ⇒ ela fica, e
+   * a diferença vai ao 1º período aberto (F-CF-5b a; mudança de estimativa, NBC TG 23 itens 34, 36 e 38). Fechada sem estimada ⇒
+   * pendente até reabrir. O que impede sobe como erro, antes de qualquer estorno.
+   */
+  private async planejarProvisao(scope: AccountingScope, das: SimplesApuracao): Promise<PlanoDaProvisao> {
     const fim = fimDoMes(das.competencia);
     const sourceIds = [das.id, ...(await this.repo.findSubstituidas(scope, das.competencia)).map((s) => s.id)];
     const estimadas = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, { date: new Date(fim) });
@@ -1410,51 +1433,78 @@ export class SimplesApuracaoService {
     const ajustes = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ADJUST_SOURCE_TYPE, { sourceIds });
     const oficial = oficiais.find((e) => e.sourceId === das.id);
     const ajuste = ajustes.find((e) => e.sourceId === das.id);
+    const outrosAjustes = ajustes.filter((e) => viva(e) && e !== ajuste);
     const motivo = `a apuração do Simples ${das.id} a substitui`;
     // O vínculo aponta para a estimada ou o ajuste: já acertado com a competência fechada, e reabri-la não muda o total. Só pode
     // sobrar o ajuste de outro DAS, registrado ao mesmo tempo.
-    if (das.provisaoEntryId && !oficial) return this.estornar(scope, ajustes.filter((e) => viva(e) && e !== ajuste), motivo);
+    if (das.provisaoEntryId && !oficial) return { estornos: await this.diasDeEstorno(scope, outrosAjustes), motivo };
 
     const estimada = estimadas.find(viva);
     const daCompetencia = [...estimadas, ...oficiais].filter(viva);
-    const pelaOficial = !estimada || !!oficial || (await this.aberta(scope, das.competencia));
-    const diferenca = das.valorOficialCents - daCompetencia.reduce((soma, e) => soma + valorDe(e), 0n);
-    const pronto = pelaOficial ? oficial : (ajuste ?? (diferenca === 0n ? estimada : undefined));
-    const citacao = `(DAS ${das.numeroDocumento}, apuração ${das.id})`;
-    let nova: PostEntryInput | null = null;
-    if (!pronto && pelaOficial) {
-      nova = this.lancamento(scope, await this.contasDaProvisao(scope), das.valorOficialCents, {
-        date: fim,
-        description: `Provisão do DAS do Simples Nacional — ${das.competencia} ${citacao}`,
-        sourceType: SIMPLES_DAS_PROVISION_SOURCE_TYPE,
-        sourceId: das.id,
-      });
-    } else if (!pronto) {
-      nova = this.lancamento(scope, await this.contasDe(scope, estimada!), diferenca, {
-        date: await this.diaAberto(scope, fim),
-        description: `Ajuste da provisão estimada do DAS do Simples Nacional da competência ${das.competencia} ao valor oficial ${citacao}`,
-        sourceType: SIMPLES_DAS_ADJUST_SOURCE_TYPE,
-        sourceId: das.id,
-      });
+    if (!estimada || oficial || (await this.statusDoPeriodo(scope, das.competencia)) === 'OPEN') {
+      const nova = oficial
+        ? undefined
+        : this.lancamento(scope, await this.contasDaProvisao(scope), das.valorOficialCents, {
+            date: fim,
+            description: `Provisão do DAS do Simples Nacional — ${das.competencia} ${citacaoDo(das)}`,
+            sourceType: SIMPLES_DAS_PROVISION_SOURCE_TYPE,
+            sourceId: das.id,
+          });
+      if (nova) await this.postingService.validateEntry(scope, nova);
+      return { pronto: oficial, nova, estornos: await this.diasDeEstorno(scope, [...daCompetencia, ...ajustes.filter(viva)].filter((e) => e !== oficial)), motivo };
     }
+
+    const diferenca = das.valorOficialCents - daCompetencia.reduce((soma, e) => soma + valorDe(e), 0n);
+    const pronto = ajuste ?? (diferenca === 0n ? estimada : undefined);
+    const nova = pronto
+      ? undefined
+      : this.lancamento(scope, await this.contasDe(scope, estimada), diferenca, {
+          date: await this.diaAberto(scope, fim),
+          description: `Ajuste da provisão estimada do DAS do Simples Nacional da competência ${das.competencia} ao valor oficial ${citacaoDo(das)}`,
+          sourceType: SIMPLES_DAS_ADJUST_SOURCE_TYPE,
+          sourceId: das.id,
+        });
     if (nova) await this.postingService.validateEntry(scope, nova);
-    const sobras = pelaOficial ? [...daCompetencia, ...ajustes.filter(viva)].filter((e) => e !== oficial) : ajustes.filter((e) => viva(e) && e !== ajuste);
-    await this.estornar(scope, sobras, motivo);
-    const entry = pronto ?? (await this.postingService.postEntry(scope, nova!));
-    if (!das.provisaoEntryId) await this.repo.setProvisaoEntryId(scope, das.id, entry.id);
+    return { pronto, nova, estornos: await this.diasDeEstorno(scope, outrosAjustes), motivo };
+  }
+
+  /**
+   * Por que a provisão do DAS registrado não entrou: o mesmo plano que a lança, sem lançar. O motivo é do estado dos livros, não de
+   * quem lê; por isso o plano, que só lê, roda sem a capacidade de quem pediu.
+   */
+  private async motivoDaPendencia(scope: AccountingScope, das: SimplesApuracao): Promise<string | null> {
+    if (das.provisaoEntryId) return null;
+    try {
+      await this.planejarProvisao({ ...scope, access: null }, das);
+      return this.policy.canPost(scope)
+        ? 'A provisão já pode ser lançada: registre o DAS de novo, com o mesmo número e valor.'
+        : 'A provisão já pode ser lançada, mas o seu acesso não lança na contabilidade: peça a quem lança para registrar o DAS de novo, com o mesmo número e valor.';
+    } catch (error) {
+      if (error instanceof AccountingPeriodNotOpenError) return `O período ${mesAno(das.competencia)} não está aberto na contabilidade: reabra-o para lançar a provisão.`;
+      if (error instanceof AppError && error.statusCode < 500) return error.message;
+      throw error;
+    }
   }
 
   /** Cada um no próprio dia ou, se o período dele fechou, no 1º aberto; sem onde estornar um deles, não estorna nenhum. */
   private async estornar(scope: AccountingScope, entries: readonly Pick<JournalEntryWithPostings, 'id' | 'date'>[], reason: string): Promise<void> {
-    const dias: string[] = [];
-    for (const e of entries) dias.push(await this.diaAberto(scope, e.date.toISOString().slice(0, 10)));
-    for (const [i, e] of entries.entries()) {
-      await this.postingService.reverseEntry(scope, { unitId: scope.unitId, lancamentoId: e.id, reversalPostingDate: dias[i], reason, automaticWriter: true });
+    await this.executarEstornos(scope, await this.diasDeEstorno(scope, entries), reason);
+  }
+
+  private async diasDeEstorno(scope: AccountingScope, entries: readonly Pick<JournalEntryWithPostings, 'id' | 'date'>[]): Promise<Estorno[]> {
+    const estornos: Estorno[] = [];
+    for (const e of entries) estornos.push({ id: e.id, dia: await this.diaAberto(scope, e.date.toISOString().slice(0, 10)) });
+    return estornos;
+  }
+
+  private async executarEstornos(scope: AccountingScope, estornos: readonly Estorno[], reason: string): Promise<void> {
+    for (const { id, dia } of estornos) {
+      await this.postingService.reverseEntry(scope, { unitId: scope.unitId, lancamentoId: id, reversalPostingDate: dia, reason, automaticWriter: true });
     }
   }
 
-  private async aberta(scope: AccountingScope, competencia: string): Promise<boolean> {
-    return (await this.periodRepo.findByYearMonth(scope, Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7))))?.status === 'OPEN';
+  private async statusDoPeriodo(scope: AccountingScope, competencia: string): Promise<string | undefined> {
+    return (await this.periodRepo.findByYearMonth(scope, Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7))))?.status;
   }
 
   /** `dia`, se o período dele está aberto; senão hoje, dentro do 1º período aberto depois dele. */
