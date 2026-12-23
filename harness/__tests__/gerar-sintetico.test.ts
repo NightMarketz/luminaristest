@@ -55,6 +55,8 @@ test('gera os dois arquivos com as chaves do exemplo e segredos de teste', () =>
     assert.equal(server.get('DATABASE_URL'), 'file:./prisma/dev.db');
     assert.equal(server.get('ALERT_WEBHOOK_URL'), '');
     assert.equal(pares(ler(raiz, 'my-app/.env.local')).get('NEXT_PUBLIC_API_BASE_URL'), 'http://localhost:3001/api');
+    // vazia de propósito: com a pública absoluta, o servidor do Next usa a pública
+    assert.equal(pares(ler(raiz, 'my-app/.env.local')).get('API_INTERNAL_BASE_URL'), '');
     for (const valor of server.values()) assert.doesNotMatch(valor, /#/);
   } finally {
     rmSync(raiz, { recursive: true, force: true });

@@ -2,21 +2,28 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, cleanup, act } from '@testing-library/react';
 import { useSalesCreateForm } from '../useSalesCreateForm';
 import { FinanceService } from '../../../services/FinanceService';
-import type { SaleData } from '../../../types/sales.types';
+import { salesService } from '@/lib/services/sales.service';
 
 /**
  * Teste-guarda INV F-40.2 (tela): "Finalizar Venda" criava o cabeçalho já `Finalized` e só depois os itens — que o servidor
  * recusa para venda finalizada. Decisão do dono (questionário 2026-11-10, Q-11): a criação só aceita rascunho; a tela cria o
  * rascunho, cria os itens e finaliza por atualização.
  */
-vi.mock('../../../services/FinanceService', () => ({
-    FinanceService: { createSaleWithItems: vi.fn(async () => 'sale-1'), updateSale: vi.fn(async () => ({})) },
+vi.mock('../../../services/FinanceService', async (original) => ({
+    ...(await original<typeof import('../../../services/FinanceService')>()),
+    FinanceService: { updateSale: vi.fn(async () => ({})) },
+}));
+vi.mock('@/lib/services/sales.service', async (original) => ({
+    ...(await original<typeof import('@/lib/services/sales.service')>()),
+    salesService: { createSale: vi.fn(async () => ({ id: 'sale-1', data: {} })) },
 }));
 
 describe('useSalesCreateForm — finalizar (INV F-40.2)', () => {
     afterEach(() => cleanup());
 
-    it('INV F-40.2: finalize cria a venda em Draft e finaliza por updateSale depois dos itens', async () => {
+    // L-20261222-123136-84e1: a ordem rascunho → itens → finalizar passou para o servidor, numa transação só
+    // (guarda em SaleCreationService.integration.test.ts). A tela manda `Draft` e o pedido de finalizar.
+    it('INV F-40.2: finalize manda a venda em Draft e pede a finalização na mesma requisição', async () => {
         const { result } = renderHook(() => useSalesCreateForm());
         act(() => {
             result.current.setUnitId('u1');
@@ -28,10 +35,9 @@ describe('useSalesCreateForm — finalizar (INV F-40.2)', () => {
 
         await act(async () => { await result.current.submit('sales-t', 'items-t', true); });
 
-        const created = vi.mocked(FinanceService.createSaleWithItems).mock.calls.at(-1)![2] as SaleData;
-        expect(created.status).toBe('Draft');
-        expect(FinanceService.updateSale).toHaveBeenCalledWith('sales-t', 'sale-1', expect.objectContaining({ status: 'Finalized' }));
-        expect(vi.mocked(FinanceService.createSaleWithItems).mock.invocationCallOrder[0])
-            .toBeLessThan(vi.mocked(FinanceService.updateSale).mock.invocationCallOrder[0]);
+        const [body] = vi.mocked(salesService.createSale).mock.calls.at(-1)!;
+        expect(body.sale.status).toBe('Draft');
+        expect(body.finalize).toBe(true);
+        expect(FinanceService.updateSale).not.toHaveBeenCalled();
     });
 });
