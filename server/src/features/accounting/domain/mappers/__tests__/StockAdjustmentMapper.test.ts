@@ -7,6 +7,7 @@ const ajuste = (postCents: number) => ({ id: 'aj-1', unitId: 'u-1', occurredOn: 
 describe('StockAdjustmentMapper', () => {
   it('D 1.1.3.01 / C 2.3.4.01 pelo valor a lançar, com a chave do ajuste e a data dele', () => {
     expect(mapper.map(ajuste(12_001))).toEqual({
+      automaticWriter: true,
       unitId: 'u-1',
       date: '2026-10-15',
       description: 'Ajuste de estoque aj-1',

@@ -21,12 +21,14 @@ export interface StockAdjustmentEntryData {
  * one is a caller error.
  */
 export class StockAdjustmentMapper {
+  /** `automaticWriter`, as in the other subledgers: a month closed and reopened gets the automatic reason (ITG 2000, item 36). */
   public map(adjustment: StockAdjustmentEntryData): PostEntryInput {
     const { id, unitId, occurredOn, postCents } = adjustment;
     if (!Number.isSafeInteger(postCents) || postCents <= 0 || postCents > MAX_CENTS) {
       throw new ValidationError(`Valor inválido para lançar o ajuste de estoque '${id}'.`);
     }
     return {
+      automaticWriter: true,
       unitId,
       date: occurredOn,
       description: `Ajuste de estoque ${id}`,
