@@ -400,10 +400,17 @@ describe('StockMovementsApplyPlugin — applies manual In/Out to stock', () => {
     f('sourceType', 'string'), f('reason', 'string'),
   ];
 
+  /** O plugin lê o `usageType` do produto (EV-22); uso interno segue com a movimentação manual livre. */
+  async function seedInternalProduct() {
+    const products = await seedTbl({ name: 'Products', internalName: 'products', category: 'products', fields: [f('name', 'string'), f('usageType', 'string')] });
+    await prisma.dynamicTableData.create({ data: { id: 'p1', dynamicTableId: products.id, data: { usageType: 'Internal Use' } as any } });
+  }
+
   async function seedInventory(stock: number, reserved = 0) {
     const productUnits = await seedTbl({ name: 'Product Units', internalName: 'productUnits', category: 'inventory', fields: productUnitFields });
     const movements = await seedTbl({ name: 'Stock Movements', internalName: 'stockMovements', category: 'inventory', fields: movementFields });
     const pu = await prisma.dynamicTableData.create({ data: { dynamicTableId: productUnits.id, data: { productId: 'p1', unitId: 'u1', stock, reserved } as any } });
+    await seedInternalProduct();
     return { movements, puId: pu.id };
   }
 
@@ -479,6 +486,7 @@ describe('StockMovementsApplyPlugin — applies manual In/Out to stock', () => {
     const productUnits = await seedTbl({ name: 'Product Units', internalName: 'productUnits', category: 'inventory', fields: productUnitFields });
     const movements = await seedTbl({ name: 'Stock Movements', internalName: 'stockMovements', category: 'inventory', fields: prodLikeMovementFields });
     const pu = await prisma.dynamicTableData.create({ data: { dynamicTableId: productUnits.id, data: { productId: 'p1', unitId: 'u1', stock: 10, reserved: 0 } as any } });
+    await seedInternalProduct();
 
     // Envia sourceType como a integração enviaria por engano — o canário abaixo prova o strip. Com isSystem, como o
     // PhysicalStockSync grava (INV F-41.1 resíduo: sem isSystem o prefixo não basta).

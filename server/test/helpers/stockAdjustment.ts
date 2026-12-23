@@ -13,6 +13,7 @@ import { resolveAccountingScopeInternal } from '@/features/accounting/models/res
 import type { CreateStockAdjustmentInput } from '@/features/accounting/dtos/StockAdjustmentDto';
 import { authHeader } from './auth';
 import { seedUser } from './seed';
+import { systemStockEntry } from './stockEntry';
 
 /** Roda `acao` entre os pré-cheques e a transação da próxima chamada: o que outra pessoa faria naquele intervalo. */
 export const entreOPreChequeEATransacao = (acao: () => Promise<unknown>) => {
@@ -52,8 +53,8 @@ export async function abrirSalao(app: Express, username: string) {
     linha,
     /** O ProductAutoStockPlugin cria a linha `productUnits` com físico zero. */
     produto: (name: string, usageType = 'Sale') => linha('products', { name, usageType }),
-    /** Entrada manual ("Ajuste"): sobe o físico, sem valor. */
-    entradaManual: (productId: string, quantity: number) => linha('stockMovements', { productId, unitId, type: 'In', quantity, reason: 'Adjustment' }),
+    /** Entrada sem valor, como a gravada antes da barreira do EV-22: sobe o físico pela porta do sistema. */
+    entradaManual: (productId: string, quantity: number) => systemStockEntry(user.id, tabelas.stockMovements, { productId, unitId, type: 'In', quantity }),
     /** Venda finalizada: a receita lança e o CMV tenta, como em produção. */
     vender: async (productId: string, quantity: number, date = '2026-10-19') => {
       const saleId = await linha('sales', { unitId, date, status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana Souza' });
