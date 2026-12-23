@@ -26,6 +26,8 @@ import type {
 } from '../hooks/useProductsData';
 import { ConfirmModal } from '@/components/ui/feedback/ConfirmModal';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { unitOfMeasureOf } from '../../../shared/utils/unitOfMeasure';
+import type { RecordFormRules } from '../../../components/forms/recordFormRules';
 
 import { sortableThProps } from '../../shared/hooks/a11yProps';
 // ─────────────────────────────────────────────────────────────
@@ -57,6 +59,7 @@ interface ProductsTableProps {
     onDeleteConfirm?: (product: DynamicRecord<ProductData>) => Promise<void>;
     /** Inativar e reativar; ausente quando a conta ainda não tem o campo. */
     onSetActive?: (product: DynamicRecord<ProductData>, isActive: boolean) => Promise<void>;
+    formRules?: RecordFormRules;
     activeSortConfig?: SortOption | null;
     onSortChange?: (sort: SortOption | null) => void;
     isWidgetMode?: boolean;
@@ -77,6 +80,7 @@ export function ProductsTable({
     onInventoryEdit,
     onDeleteConfirm,
     onSetActive,
+    formRules,
     activeSortConfig,
     onSortChange,
     isWidgetMode = false,
@@ -279,6 +283,7 @@ export function ProductsTable({
                                 orderedCols={columns.filter(c => isVisible(c.id)).map(c => c.id)}
                                 onDeleteClick={(product) => setProductToDelete(product)}
                                 onToggleActive={onSetActive ? handleToggleActive : undefined}
+                                formRules={formRules}
                                 productRelationLookups={productRelationLookups}
                                 hasInventory={hasInventory}
                                 hasUnits={hasUnits}
@@ -323,7 +328,7 @@ export function ProductsTable({
                             <p>{t('products_view.no_stock', 'Sem saldo em nenhuma unidade.')}</p>
                         ) : (
                             <ul>
-                                {stockByUnit.map(u => <li key={u.id}>{`${u.name}: ${u.stock} ${t('unit_shorthand', 'UN')}`}</li>)}
+                                {stockByUnit.map(u => <li key={u.id}>{`${u.name}: ${u.stock} ${unitOfMeasureOf(inactivation!.product)}`}</li>)}
                             </ul>
                         )}
                     </div>

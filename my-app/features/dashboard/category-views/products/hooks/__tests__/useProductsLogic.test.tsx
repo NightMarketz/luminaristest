@@ -26,3 +26,15 @@ describe('useProductsLogic — situação do produto', () => {
     expect(result.current.currentPage).toBe(1);
   });
 });
+
+describe('useProductsLogic — busca pelo código (CP-16)', () => {
+  it('acha o produto pelo código de barras e pelo código interno', () => {
+    const list = [rec('a', { name: 'Shampoo', barcode: '7891000315507' }), rec('b', { name: 'Creme', sku: 'CR-01' })];
+    const productSchema = { schema: { fields: [{ name: 'name' }, { name: 'sku' }, { name: 'barcode' }] } };
+    const { result } = renderHook(() => useProductsLogic({ products: list, productSchema }));
+    act(() => result.current.setQuery('7891000315507'));
+    expect(ids(result.current.filteredProducts)).toEqual(['a']);
+    act(() => result.current.setQuery('cr-01'));
+    expect(ids(result.current.filteredProducts)).toEqual(['b']);
+  });
+});

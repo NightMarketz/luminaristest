@@ -3,3 +3,4 @@
  */
 export * from './useProductsData';
 export * from './useProductsLogic';
+export { useProductFormRules } from './useProductFormRules';

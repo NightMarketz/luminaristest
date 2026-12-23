@@ -26,7 +26,7 @@ import { StandardPagination } from '../../shared/components/StandardPagination';
 // Local imports
 import { ProductFilterBar } from './ProductFilterBar';
 import { ProductsTable } from './components';
-import { useProductsData, useProductsLogic } from './hooks';
+import { useProductsData, useProductsLogic, useProductFormRules } from './hooks';
 import CategoryHeader from '../shared/components/CategoryHeader';
 import { useFilterPersistence } from '../shared/hooks/useFilterPersistence';
 
@@ -67,6 +67,8 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     setProductActive,
     productRelationLookups,
   } = useProductsData(tables);
+
+  const formRules = useProductFormRules(inventoryLookup);
 
   // --- Logic Hook ---
   const {
@@ -134,6 +136,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
             tableSchema={productSchema!.schema}
             onSuccess={refetchProducts}
             modalTitle={t('products_view.register_new_product', 'Cadastrar Novo Produto')}
+            rules={formRules}
           >
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold">{t('products_view.new_product', 'Novo Produto')}</span>
@@ -197,6 +200,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
                   onInventoryEdit={refetchInventory}
                   onDeleteConfirm={deleteProduct}
                   onSetActive={setProductActive}
+                  formRules={formRules}
                   activeSortConfig={sortConfig}
                   onSortChange={setSortConfig}
                   isWidgetMode={isWidgetMode}

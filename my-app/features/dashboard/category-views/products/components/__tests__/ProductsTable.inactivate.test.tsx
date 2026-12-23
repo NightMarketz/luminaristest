@@ -85,3 +85,14 @@ describe('ProductsTable — inativar, reativar e apagar', () => {
     expect(screen.queryByRole('button', { name: /Inativar|Reativar/ })).toBeNull();
   });
 });
+
+describe('ProductsTable — unidade de medida (CP-15)', () => {
+  it('a quantidade sai na unidade do produto; sem o campo, em UN', () => {
+    table({
+      products: [rec('p1', { name: 'Tinta', unitOfMeasure: 'CX' }), rec('p3', { name: 'Cera' })],
+      inventoryLookup: { p1: { u1: rec('i1', { stock: 10 }) }, p3: { u1: rec('i3', { stock: 4 }) } } as never,
+    });
+    expect(within(rowOf('Tinta')).getByText('10 CX')).toBeInTheDocument();
+    expect(within(rowOf('Cera')).getByText('4 UN')).toBeInTheDocument();
+  });
+});

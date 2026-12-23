@@ -59,6 +59,7 @@ graph TD
 | `ProductFilterBar.tsx` | ~165 | Horizontal filter bar (search, category, brand, usage type) |
 | `hooks/useProductsData.ts` | ~265 | Discovery of 3 tables, fetch, relation lookups, `inventoryLookup` map, `protectedInventorySchema`, `deleteProduct` |
 | `hooks/useProductsLogic.ts` | ~90 | Filter + sort + paginate, 5 handlers with inline pagination reset |
+| `hooks/useProductFormRules.ts` | ~65 | Regras do formulário (`RecordFormRules`): dígito do código de barras, código repetido com o nome do produto que já o usa, sugestões de unidade e pergunta ao trocar a unidade com saldo |
 | `hooks/index.ts` | 6 | Barrel |
 | `components/ProductsTable.tsx` | ~275 | `STRUCTURAL` set, `COL_TO_FIELD` sort map, customize panel via portal, delete confirm modal |
 | `components/ProductRow.tsx` | ~265 | Switch-by-colId rendering, expand toggle, `useRenderTypedValue` + `RelationCell` |
