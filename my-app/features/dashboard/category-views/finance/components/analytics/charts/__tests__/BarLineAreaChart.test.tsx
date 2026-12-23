@@ -9,9 +9,12 @@ const mocks = vi.hoisted(() => ({ props: {} as Record<string, unknown[]> }));
 
 // recharts não desenha em jsdom (sem largura): peças falsas guardam as props recebidas.
 vi.mock('recharts', () => {
-  const part = (name: string) => ({ children, ...props }: { children?: React.ReactNode }) => {
-    (mocks.props[name] ??= []).push(props);
-    return <div data-testid={name}>{children}</div>;
+  const part = (name: string) => {
+    const Part = ({ children, ...props }: { children?: React.ReactNode }) => {
+      (mocks.props[name] ??= []).push(props);
+      return <div data-testid={name}>{children}</div>;
+    };
+    return Part;
   };
   return Object.fromEntries(
     ['BarChart', 'Bar', 'Cell', 'XAxis', 'YAxis', 'Tooltip', 'LineChart', 'Line', 'AreaChart', 'Area', 'ResponsiveContainer']

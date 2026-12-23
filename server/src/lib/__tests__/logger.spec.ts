@@ -222,6 +222,27 @@ describe('logger redaction', () => {
     expect(logged.error.step).toBe('emit');
     expect(logged.error.message).toBe('boom');
   });
+
+  it.each([
+    'chavePrivadaPem', 'certificadoPem', 'cadeiaPem', 'keyPem', 'certDer', 'pfx', 'senha', 'passphrase',
+    'keyCiphertext', 'certCiphertext', 'cnpjCertificado',
+    'accessToken', 'access_token', 'accessTokenCiphertext', 'clientSecret', 'client_secret', 'clientSecretCipher',
+    'verifier', 'codeVerifier', 'code_verifier', 'codeVerifierCiphertext', 'titularCnpj', 'csc', 'cscCiphertext',
+  ])('redacts the A1, remote signer or CSC field %s, as string, list or bytes, also inside an Error', (campo) => {
+    const falso = 'SEGREDO-FALSO';
+    const spies = [jest.spyOn(console, 'log'), jest.spyOn(console, 'error')].map((s) => s.mockImplementation(() => {}));
+    try {
+      for (const valor of [falso, [falso], Buffer.from(falso)]) {
+        spies.forEach((s) => s.mockClear());
+        logger.info('x', { a1: { [campo]: valor, notAfter: '2027-01-01' } });
+        logger.error('x', { error: Object.assign(new Error('boom'), { a1: { [campo]: valor } }) });
+        expect(parseLine(spies[0]!).a1).toEqual({ [campo]: '[redacted]', notAfter: '2027-01-01' });
+        expect(parseLine(spies[1]!).error.a1).toEqual({ [campo]: '[redacted]' });
+      }
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+  });
 });
 
 /** ADR-OBSERVABILIDADE §6 item 2 (F-OBS-11 a): gate lines carry `event` from the closed catalog. */

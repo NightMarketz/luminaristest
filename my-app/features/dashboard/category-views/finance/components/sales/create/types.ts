@@ -17,4 +17,6 @@ export interface SalesCreateModalProps {
     saleItemsTable: IDynamicTable;
     stockIndex: Record<string, StockIndexEntry>;
     onCreated: () => void;
+    /** A tentativa falhou: a mensagem pode mandar conferir a lista, que não pode esconder a venda por filtro. */
+    onFailed?: () => void;
 }

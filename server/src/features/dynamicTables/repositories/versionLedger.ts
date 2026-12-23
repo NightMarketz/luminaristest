@@ -146,9 +146,9 @@ export async function createTableVersioned(
   return row;
 }
 
-/** Item 2: `CREATE` (v1). */
-export async function createDataVersioned(db: Db, tableId: string, data: Record<string, unknown>, ctx: VersionWriteContext) {
-  const row = await db.dynamicTableData.create({ data: { dynamicTableId: tableId, data: asJson(data) } });
+/** Item 2: `CREATE` (v1). `id` ausente = cuid do banco. */
+export async function createDataVersioned(db: Db, tableId: string, data: Record<string, unknown>, ctx: VersionWriteContext, id?: string) {
+  const row = await db.dynamicTableData.create({ data: { id, dynamicTableId: tableId, data: asJson(data) } });
   await appendRowVersion(db, { dynamicTableId: tableId, dataId: row.id, op: 'CREATE', data: row.data, ctx });
   return row;
 }

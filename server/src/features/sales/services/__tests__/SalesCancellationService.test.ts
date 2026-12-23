@@ -16,6 +16,7 @@ jest.mock('../../../../lib/logger', () => ({
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { SalesCancellationService } from '../SalesCancellationService';
 import { NotFoundError, ValidationError } from '../../../../lib/errors';
 
@@ -41,7 +42,7 @@ function buildService(over: { dts?: any; repo?: any } = {}) {
     findDataById: jest.fn(async () => finalizedSaleRow()),
     ...over.repo,
   };
-  const svc = new SalesCancellationService(dynamicTableService as any, repository as any, { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() });
+  const svc = new SalesCancellationService(dynamicTableService as any, new DynamicTableReaderService(repository as any), { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() });
   return { svc, dynamicTableService, repository };
 }
 
@@ -122,14 +123,15 @@ describe('SalesCancellationService', () => {
 
     it('cross-tenant sale (dynamicTableId ≠ caller sales table) → NotFoundError, no write', async () => {
       const { svc, dynamicTableService } = buildService({
-        repo: { findDataById: jest.fn(async () => finalizedSaleRow({})) },
+        // The row exists, but its parent table is not the caller's.
+        repo: {
+          findDataById: jest.fn(async () => ({
+            id: 'sale-1',
+            dynamicTableId: 'someone-else-sales',
+            data: { status: 'Finalized', unitId: 'unit-1' },
+          })),
+        },
       });
-      // Force a mismatch by making findDataById return a foreign parent table id.
-      (svc as any).repository.findDataById = jest.fn(async () => ({
-        id: 'sale-1',
-        dynamicTableId: 'someone-else-sales',
-        data: { status: 'Finalized', unitId: 'unit-1' },
-      }));
       await expect(svc.cancel(user, baseInput)).rejects.toBeInstanceOf(NotFoundError);
       expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
     });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { FiRefreshCw } from 'react-icons/fi';
 import {
   RECONCILE_PENDING_REASON_CODES,
@@ -85,7 +86,7 @@ export function ReconcilePendingPanel({ unitId }: ReconcilePendingPanelProps) {
   const lastRequest = useRef(0);
 
   const fetchPage = useCallback(
-    async (cursor?: string) => {
+    (cursor?: string): Promise<void> => {
       const requestId = ++lastRequest.current;
       const q = {
         unitId,
@@ -93,18 +94,19 @@ export function ReconcilePendingPanel({ unitId }: ReconcilePendingPanelProps) {
         ...(includeResolved ? { includeResolved: true } : {}),
         ...(cursor ? { cursor } : {}),
       };
-      try {
-        const page = await reconcilePendingService.list(q);
-        if (requestId !== lastRequest.current) return;
-        setItems((prev) => (cursor ? [...prev, ...page.items] : page.items));
-        setNextCursor(page.nextCursor);
-        setError(null);
-        setLoaded(true);
-      } catch (err: unknown) {
-        if (requestId !== lastRequest.current) return;
-        if (isForbidden(err)) setForbidden(true);
-        setError(resolveErrorWithCode(err, tRef.current('pendencias.error.load', 'Erro ao carregar as pendências.')).message);
-      }
+      return reconcilePendingService.list(q)
+        .then((page) => {
+          if (requestId !== lastRequest.current) return;
+          setItems((prev) => (cursor ? [...prev, ...page.items] : page.items));
+          setNextCursor(page.nextCursor);
+          setError(null);
+          setLoaded(true);
+        })
+        .catch((err: unknown) => {
+          if (requestId !== lastRequest.current) return;
+          if (isForbidden(err)) setForbidden(true);
+          setError(resolveErrorWithCode(err, tRef.current('pendencias.error.load', 'Erro ao carregar as pendências.')).message);
+        });
     },
     [unitId, reasonCode, includeResolved, tRef],
   );
@@ -112,6 +114,9 @@ export function ReconcilePendingPanel({ unitId }: ReconcilePendingPanelProps) {
   useEffect(() => {
     if (unitId) void fetchPage();
   }, [unitId, fetchPage]);
+
+  // O filtro pode mudar enquanto a re-varredura roda: recarrega o recorte atual, não o do clique.
+  const refetchPage = useLatestCallback(fetchPage);
 
   async function rescan() {
     setBusy(true);
@@ -124,7 +129,7 @@ export function ReconcilePendingPanel({ unitId }: ReconcilePendingPanelProps) {
         'success',
         t('pendencias.title', 'Pendências'),
       );
-      await fetchPage();
+      await refetchPage();
     } catch (err: unknown) {
       setError(resolveErrorWithCode(err, t('pendencias.error.rescan', 'Não foi possível re-varrer as pendências.')).message);
     } finally {

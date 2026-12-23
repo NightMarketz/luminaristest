@@ -338,6 +338,8 @@ reconstrói a tabela).
     Teste.
 27. **Resumo das sofridas** no mesmo `summary` (por tributo e competência, com os documentos). Gates do PR-3: auditoria
     `ar.withholding.recorded|reversed`, doc/openapi, snapshot, i18n.
+    Estorno (dono, 18/12/2026: "Igual à contabilidade"): o valor fica no mês do recebimento e o estorno entra negativo no mês
+    do estorno, com a data do lançamento de estorno no razão. Os dois no mesmo mês aparecem e somam zero.
 
 ### PR-4 — ligação X7/X8/ISS (F-RET-8 a)
 

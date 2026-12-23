@@ -98,27 +98,43 @@ export function DimensionsPanel({ unitId }: DimensionsPanelProps) {
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const beginCatalog = useLatestRequest();
-  const fetchCatalog = useCallback(async () => {
-    if (!unitId) return;
+  const fetchCatalog = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginCatalog();
-    setLoading(true);
-    setError(null);
-    try {
-      const rows = await dimensionsService.listCatalog({ unitId, includeArchived });
-      if (!isCurrent()) return;
-      setCatalog(rows);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveError(err, tRef.current('dimensions.error.load', 'Erro ao carregar as dimensões.')));
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    return dimensionsService
+      .listCatalog({ unitId, includeArchived })
+      .then((rows) => {
+        if (!isCurrent()) return;
+        setCatalog(rows);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveError(err, tRef.current('dimensions.error.load', 'Erro ao carregar as dimensões.')));
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, includeArchived, tRef, beginCatalog]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; includeArchived: typeof includeArchived } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.includeArchived !== includeArchived) {
+    setSeenLoad({ unitId, includeArchived });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchCatalog();
   }, [fetchCatalog]);
-  const refetchCatalog = useLatestCallback(fetchCatalog);
+  const refetchCatalog = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchCatalog();
+  });
 
   async function runArchive() {
     if (!archiveTarget) return;

@@ -80,31 +80,31 @@ export function LalurParteBMovementsSection({ unitId, initialYear, parteBAccount
   }, [onForbidden]);
 
   const beginMovements = useLatestRequest();
-  const fetchMovements = useCallback(async () => {
-    if (!unitId) return;
+  const fetchMovements = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginMovements();
-    try {
-      const rows = await lalurService.listMovements({ unitId, year, quarter: quarterFilter || undefined, parteBId: contaFilter || undefined });
-      if (!isCurrent()) return;
-      setMovements(rows);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      onError(err, tRef.current('lalur.movements.error.load', 'Erro ao carregar os movimentos da Parte B.'));
-    }
+    return lalurService
+      .listMovements({ unitId, year, quarter: quarterFilter || undefined, parteBId: contaFilter || undefined })
+      .then((rows) => {
+        if (isCurrent()) setMovements(rows);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) onError(err, tRef.current('lalur.movements.error.load', 'Erro ao carregar os movimentos da Parte B.'));
+      });
   }, [unitId, year, quarterFilter, contaFilter, tRef, onError, beginMovements]);
 
   const beginDiag = useLatestRequest();
-  const fetchDiag = useCallback(async () => {
-    if (!unitId) return;
+  const fetchDiag = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginDiag();
-    try {
-      const balances = await lalurService.getParteBBalances(unitId, year);
-      if (!isCurrent()) return;
-      setDiag(balances);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      onError(err, tRef.current('lalur.diagnostic.error.load', 'Erro ao carregar o diagnóstico de saldos.'));
-    }
+    return lalurService
+      .getParteBBalances(unitId, year)
+      .then((balances) => {
+        if (isCurrent()) setDiag(balances);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) onError(err, tRef.current('lalur.diagnostic.error.load', 'Erro ao carregar o diagnóstico de saldos.'));
+      });
   }, [unitId, year, tRef, onError, beginDiag]);
 
   useEffect(() => { void fetchMovements(); }, [fetchMovements]);

@@ -19,11 +19,11 @@ export interface ActiveAssignment {
 export function useActiveAssignment(unitId: string, enabled: boolean): ActiveAssignment | null {
   const [active, setActive] = useState<ActiveAssignment | null>(null);
 
+  // Desligado = sem atribuição já neste render.
+  if ((!enabled || !unitId) && active !== null) setActive(null);
+
   useEffect(() => {
-    if (!enabled || !unitId) {
-      setActive(null);
-      return;
-    }
+    if (!enabled || !unitId) return;
     let cancelled = false;
     (async () => {
       try {

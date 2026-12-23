@@ -78,5 +78,7 @@ export const ACCOUNTING_LEGAL_TABLES = [
   // Onda 3.2 fatia 4 (dono, 24/11/2026): marcos de lei sem linha temática própria — chave = nome do marco, valorTexto = data
   // (YYYY-MM-DD), fonte obrigatória. Consumidor = models/marcoLegal.ts (hoje: INICIO_LC214_RBT12 em simplesCalc.ts).
   'MARCO_LEGAL',
+  // BE-INCR-CICLO-FISCAL PR-0 (F-CF-2 a): prazo de cada obrigação (chave = obrigação, discriminador = modalidade).
+  'PRAZO_OBRIGACAO',
 ] as const;
 export type AccountingLegalTable = (typeof ACCOUNTING_LEGAL_TABLES)[number];

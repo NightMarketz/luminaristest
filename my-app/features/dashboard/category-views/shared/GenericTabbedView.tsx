@@ -11,7 +11,7 @@
  * Usado como fallback para qualquer categoria sem view especializada.
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
 import Link from 'next/link';
 import type { IDynamicTable, ITableSchema } from '../../components/shared/dynamic-tables.client';
@@ -103,7 +103,10 @@ export default function GenericTabbedView({
     // Reseta também fieldFilters (paridade com handleTabChange) para evitar filtros
     // fantasmas de uma categoria persistirem ao navegar para outra com schema diferente.
     const tableIdsKey = tables.map((t) => t.id).join('|');
-    useEffect(() => {
+    // Ajuste no render: só quando o conjunto de ids muda (null = também roda na montagem).
+    const [seenTableIdsKey, setSeenTableIdsKey] = useState<string | null>(null);
+    if (seenTableIdsKey !== tableIdsKey) {
+        setSeenTableIdsKey(tableIdsKey);
         if (tables.length > 0) {
             setActiveTableId(tables[0].id);
             setQuery('');
@@ -113,8 +116,7 @@ export default function GenericTabbedView({
         } else {
             setActiveTableId('');
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- reseta só quando o conjunto de ids muda
-    }, [tableIdsKey]);
+    }
 
     // --- Data Hook (Gold Standard Pattern A) ---
     const {
@@ -259,9 +261,15 @@ export default function GenericTabbedView({
     }, [selectedIds, activeTableId, clearSelection, refetch, t]);
 
     // Clear selection whenever the active table or filters change (stale ids).
-    useEffect(() => {
+    const [selectionScope, setSelectionScope] = useState({ activeTableId, query, fieldFilters });
+    if (
+        selectionScope.activeTableId !== activeTableId ||
+        selectionScope.query !== query ||
+        selectionScope.fieldFilters !== fieldFilters
+    ) {
+        setSelectionScope({ activeTableId, query, fieldFilters });
         clearSelection();
-    }, [activeTableId, query, fieldFilters, clearSelection]);
+    }
 
     // --- Tab change ---
     const handleTabChange = useCallback((id: string) => {

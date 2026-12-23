@@ -163,7 +163,7 @@ function makeService(opts: { docs?: Record<string, ReturnType<typeof baseDoc>> }
   const policy = {
     canEmitFiscalDocument: () => true,
     canCancelFiscalDocument: () => true,
-    canReadFiscalDocument: () => true,
+    canReadFiscalDocument: () => true, canRead: () => true,
   };
   const auditService = { append: jest.fn() };
 

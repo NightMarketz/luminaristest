@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'next-i18next';
+import { useResource } from '@/lib/hooks/useResource';
 import { formatDateNumericBR } from '@/features/dashboard/shared/utils/formatters';
 import { packageAcceptancesService, hasValidity, toAcceptanceInput, type PackageAcceptance } from '@/lib/services/packageAcceptances.service';
 import { packageBalancesService } from '@/lib/services/packageBalances.service';
@@ -20,8 +21,6 @@ interface PackageSaleValidityProps {
     isFinalized: boolean;
 }
 
-type AcceptanceState = { status: 'loading' } | { status: 'ready'; acceptance: PackageAcceptance | null } | { status: 'error' };
-
 /**
  * Detalhe da venda de pacote (FE-INCR-PACOTE-VALIDADE itens 12 e 13): a validade em destaque, o aceite (quem, quando,
  * versão do texto) ou o selo "aceite não registrado" com o botão que abre o mesmo bloco da venda, e o PDF do comprovante.
@@ -31,34 +30,29 @@ export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, custo
     const { t, i18n } = useTranslation(['finance_view', 'common']);
     // Idioma da tela, não do navegador. A data de validade é só dia (sem hora): parse local, sem deslocar o dia.
     const locale = i18n?.language || 'pt-BR';
-    const [acceptanceState, setAcceptanceState] = useState<AcceptanceState>({ status: 'loading' });
     const [reloadKey, setReloadKey] = useState(0);
-    const [balanceExpiresOn, setBalanceExpiresOn] = useState<string | null>(null);
     const [registering, setRegistering] = useState(false);
     const [accepted, setAccepted] = useState(false);
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        let alive = true;
-        setAcceptanceState({ status: 'loading' });
-        packageAcceptancesService
-            .getBySale(unitId, saleId)
-            .then((acceptance) => { if (alive) setAcceptanceState({ status: 'ready', acceptance }); })
-            .catch(() => { if (alive) setAcceptanceState({ status: 'error' }); }); // erro notificado pelo apiClient
-        return () => { alive = false; };
-    }, [unitId, saleId, reloadKey]);
+    const acceptanceResource = useResource<PackageAcceptance | null>(
+        `${unitId}|${saleId}|${reloadKey}`,
+        () => packageAcceptancesService.getBySale(unitId, saleId), // erro notificado pelo apiClient
+    );
+    const acceptanceState: { status: 'loading' } | { status: 'ready'; acceptance: PackageAcceptance | null } | { status: 'error' } =
+        acceptanceResource.loading ? { status: 'loading' }
+            : acceptanceResource.error !== undefined ? { status: 'error' }
+                : { status: 'ready', acceptance: acceptanceResource.data ?? null };
 
     // F13/I4: o saldo creditado carrega a validade do crédito (a recompra a junta); mostrada ao lado quando difere da da venda.
-    useEffect(() => {
-        setBalanceExpiresOn(null);
-        if (!isFinalized || !customerId) return;
-        let alive = true;
-        packageBalancesService
-            .listBalances(unitId, customerId)
-            .then((rows) => { if (alive) setBalanceExpiresOn(rows.find((b) => b.packageId === packageId)?.expiresOn ?? null); })
-            .catch(() => { /* só informativo */ });
-        return () => { alive = false; };
-    }, [unitId, customerId, packageId, isFinalized, reloadKey]);
+    const balanceResource = useResource(
+        isFinalized && customerId ? `${unitId}|${customerId}|${packageId}|${reloadKey}` : null,
+        () => packageBalancesService
+            .listBalances(unitId, customerId ?? '')
+            .then((rows) => rows.find((b) => b.packageId === packageId)?.expiresOn ?? null),
+    );
+    // Só informativo: carregando ou com erro, não mostra nada (nem a validade da venda anterior).
+    const balanceExpiresOn = balanceResource.loading || balanceResource.error !== undefined ? null : balanceResource.data ?? null;
 
     const needsNotice = acceptanceState.status === 'ready' && acceptanceState.acceptance === null;
     // Sem aceite, o texto vem do servidor agora (mesmo `notice` da venda). Com aceite, nada a buscar.

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getCookie } from 'cookies-next';
 import { ITableSchema, ISchemaField } from '@/features/dashboard/components/shared/dynamic-tables.client';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
 import { formatRelatedDisplayValue } from '@/features/dashboard/components/shared/relation-utils.client';
@@ -28,8 +27,6 @@ export function useRelationLookups(schema: ITableSchema | null) {
             }
 
             setIsLoading(true);
-            const token = getCookie('auth_token');
-            const headers: HeadersInit | undefined = token ? { 'Authorization': `Bearer ${token}` } : undefined;
             const newLookups: RelationLookups = {};
 
             try {

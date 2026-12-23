@@ -583,7 +583,7 @@ export class DynamicTableService {
     await this._deleteTable(tableId);
   }
 
-  async createTableData(user: UserContext, tableId: string, dataDto: CreateDynamicTableDataDtoType, options?: { isSystem?: boolean; tx?: Prisma.TransactionClient }) {
+  async createTableData(user: UserContext, tableId: string, dataDto: CreateDynamicTableDataDtoType, options?: { isSystem?: boolean; tx?: Prisma.TransactionClient; id?: string }) {
     const table = await this.getTableById(user, tableId);
     if (!this.policy.canManageData(user, table)) {
       throw new ForbiddenError('You do not have permission to add data to this table.');
@@ -623,7 +623,7 @@ export class DynamicTableService {
       // então a última palavra tem de ser esta re-contagem com o repo tx-bound, logo antes do insert.
       await this.governance.enforceNoOverlap(table, schema, validatedData, isSystem, txRepo);
       await this.governance.validateAdvancedRules(table, validatedData, txRepo);
-      const record = await txRepo.createData(tableId, validatedData);
+      const record = await txRepo.createData(tableId, validatedData, options?.id);
       // Include created id in 'after' context so plugins can reference the new entry
       const afterWithId = { ...validatedData, id: record.id };
       await this.runRules({ userId: table.userId, table, schema, operation: 'create', before: null, after: afterWithId, repository: withVersionContext(txRepo, ruleCtx), isSystem }, 'afterCreate');
@@ -716,6 +716,12 @@ export class DynamicTableService {
     // Find records and ensure they belong to the requested table for security
     const records = await this.repository.findDataByIds(recordIds);
     return records.filter(row => row.dynamicTableId === tableId);
+  }
+
+  /** Como `getTableDataByIds`, mas inclui as linhas excluídas: elas ainda ocupam o id. */
+  public async getTableDataByIdsWithDeleted(user: UserContext, tableId: string, recordIds: string[]) {
+    await this.getTableById(user, tableId);
+    return this.repository.findDataByIdsWithDeleted(tableId, recordIds);
   }
 
   async resolveRelations(user: UserContext, lookups: { tableId: string, recordIds: string[], displayField?: string }[]) {

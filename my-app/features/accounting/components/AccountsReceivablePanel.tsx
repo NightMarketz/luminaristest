@@ -51,11 +51,11 @@ export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-neutral-200">{t('contasAReceber.withheldSummary.title', 'Impostos retidos pelos clientes')}</h3>
-          <p className="text-xs text-neutral-500">{t('contasAReceber.withheldSummary.subtitle', 'Vale o mês em que o dinheiro foi recebido.')}</p>
+          <p className="text-xs text-neutral-500">{t('contasAReceber.withheldSummary.subtitle', 'Vale o mês em que o dinheiro foi recebido. O estorno entra negativo no mês do estorno.')}</p>
         </div>
         <input
           type="month"
-          aria-label={t('contasAReceber.withheldSummary.month', 'Mês do recebimento')}
+          aria-label={t('contasAReceber.withheldSummary.month', 'Mês')}
           value={month}
           onChange={(e) => setMonth(e.target.value)}
           className="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:border-emerald-500 focus:outline-none"
@@ -69,7 +69,7 @@ export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
           <summary className="cursor-pointer text-neutral-200">
             <span className="font-medium">{s.tributo}</span>
             <span className="ml-3 tabular-nums">{formatCentsStr(s.totalCents)}</span>
-            <span className="ml-3 text-xs text-neutral-500">{t('contasAReceber.withheldSummary.count', 'Comprovantes: {{total}}', { total: s.linhas })}</span>
+            <span className="ml-3 text-xs text-neutral-500">{t('contasAReceber.withheldSummary.count', 'Lançamentos: {{total}}', { total: s.linhas })}</span>
           </summary>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-xs text-neutral-300">
@@ -85,7 +85,10 @@ export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
               <tbody>
                 {s.documentos.map((d, i) => (
                   <tr key={`${d.receivableId}-${i}`} className="border-t border-neutral-800">
-                    <td className="py-1 pr-3">{formatDate(d.recebimento)}</td>
+                    <td className="py-1 pr-3">
+                      {formatDate(d.recebimento)}
+                      {d.estorno && <span className="block text-red-300">{t('contasAReceber.withheldSummary.reversed', 'Estornado em')} {formatDate(d.estorno)}</span>}
+                    </td>
                     <td className="py-1 pr-3">{d.cliente || '—'}</td>
                     <td className="py-1 pr-3">{d.titulo ?? '—'}</td>
                     <td className="py-1 pr-3">{d.documento ?? '—'}</td>
@@ -391,13 +394,11 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
 
   const beginReceivables = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
-  const fetchReceivables = useCallback(async () => {
-    if (!unitId) return;
+  const fetchReceivables = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginReceivables();
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await accountsReceivableService.listReceivables({
+    return accountsReceivableService
+      .listReceivables({
         unitId,
         page,
         limit: RECEIVABLES_PER_PAGE,
@@ -406,41 +407,59 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         dueTo: filters.dueTo,
         q: filters.q,
         overdue: filters.overdue,
+      })
+      .then((result) => {
+        if (!isCurrent()) return;
+        setReceivables(result.receivables);
+        setTotal(result.total);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setReceivables(result.receivables);
-      setTotal(result.total);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
   }, [unitId, tRef, filters, page, beginReceivables]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; filters: typeof filters; page: typeof page } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.filters !== filters || seenLoad?.page !== page) {
+    setSeenLoad({ unitId, filters, page });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchReceivables();
   }, [fetchReceivables]);
-  const refetchReceivables = useLatestCallback(fetchReceivables);
+  const refetchReceivables = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchReceivables();
+  });
 
   const beginCounterparties = useLatestRequest();
   // Customers feed both the filter bar's counterparty select and the create modal;
   // a failed fetch must not block either — falls back to an empty list.
-  const fetchCounterparties = useCallback(async () => {
+  const fetchCounterparties = useCallback(() => {
     if (!unitId) return;
     const isCurrent = beginCounterparties();
-    try {
-      const list = await counterpartiesService.listCounterparties({ unitId, type: 'CUSTOMER' });
-      if (!isCurrent()) return;
-      setCounterparties(list);
-    } catch {
-      if (!isCurrent()) return;
-      setCounterparties([]);
-    }
+    counterpartiesService
+      .listCounterparties({ unitId, type: 'CUSTOMER' })
+      .then((list) => {
+        if (isCurrent()) setCounterparties(list);
+      })
+      .catch(() => {
+        if (isCurrent()) setCounterparties([]);
+      });
   }, [unitId, beginCounterparties]);
 
   useEffect(() => {
-    void fetchCounterparties();
+    fetchCounterparties();
   }, [fetchCounterparties]);
 
   // Item 20: lida uma vez por montagem do painel. O BE continua sendo a autoridade (409 do item 15).
