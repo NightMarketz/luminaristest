@@ -54,6 +54,6 @@ for (const id of ['DEMO', LACUNA]) {
     assert.ok(m.gh.chamadas.every((a) => a[0] === 'pr' && ['view', 'checks', 'diff'].includes(a[1] ?? '')), 'o motor só lê o gh');
     const tomar = `tomar ${id} --ferramenta t3 --rotina maestro --sessao s1`;
     assert.deepEqual(m.caixa.chamadas.filter((c) => !c.startsWith('pulso')), id === 'DEMO' ? []
-      : [`show ${id}`, `show ${id}`, tomar, tomar, `set ${id} --estado em-pr --destino PR #7 --pr 7`]);
+      : [`show ${id}`, `show ${id}`, tomar, tomar, `set ${id} --estado em-pr --destino PR #7 --pr 7`, `show ${id}`]);
   });
 }
