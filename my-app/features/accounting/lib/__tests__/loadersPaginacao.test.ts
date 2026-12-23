@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { loadFinalizedSales } from '../../components/NfePanel';
+import { loadServiceOptions } from '../loadServiceOptions';
 
 vi.mock('../../../../lib/services/dynamic-table.service', () => ({
   DynamicTableService: { getTables: vi.fn(), getTableData: vi.fn() },
@@ -47,5 +48,26 @@ describe('loadFinalizedSales — L-20261203-131901-0561', () => {
       { id: 'a', data: sale },
     ]);
     expect((await loadFinalizedSales('u1')).map((s) => s.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('loadServiceOptions — L-20261203-131901-acad', () => {
+  it('devolve os 201 serviços', async () => {
+    serveRows('services', many(201, { name: 'Corte' }));
+    expect(await loadServiceOptions()).toHaveLength(201);
+  });
+
+  it('erro na 2ª página rejeita, sem lista parcial', async () => {
+    serveRows('services', many(201, { name: 'Corte' }), 2);
+    await expect(loadServiceOptions()).rejects.toThrow('página 2');
+  });
+
+  it('com 3 serviços mantém a ordem e o rótulo (cai no id sem nome)', async () => {
+    serveRows('services', [{ id: 'b', data: { name: 'Barba' } }, { id: 'sem-nome', data: {} }, { id: 'a', data: { name: 'Corte' } }]);
+    expect(await loadServiceOptions()).toEqual([
+      { id: 'b', name: 'Barba' },
+      { id: 'sem-nome', name: 'sem-nome' },
+      { id: 'a', name: 'Corte' },
+    ]);
   });
 });
