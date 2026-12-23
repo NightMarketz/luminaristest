@@ -277,10 +277,12 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // BE-INCR-IRRF-DISTRIBUICAO PR-2 (item 33): distribuição — ids e valores; nome e CPF/CNPJ do sócio ficam FORA, e o
   // motivo do cancelamento (texto livre) também.
   'profit_distribution.created': ['distributionId', 'partnerId', 'evento', 'dataEvento', 'origemLucro', 'brutoCents', 'irrfCents', 'liquidoCents'],
+  'profit_distribution.cancel_requested': ['distributionId', 'reversalDate', 'reasonPresent'], // CANCELLING PR-1 (c4d3): a intenção gravada antes do estorno; sem texto livre
   'profit_distribution.cancelled': ['distributionId', 'partnerId', 'entryId', 'irrfCents'],
   // BE-INCR-IRRF-DISTRIBUICAO PR-4 (item 33): JCP — ids e valores; os sócios ficam nas alocações, fora da trilha.
   'interest_on_equity.confirmed': ['calculationId', 'anoCalendario', 'periodo', 'forma', 'dataCredito', 'totalCents', 'irrfCents', 'limiteDedutivelCents', 'excessoCents'],
   'interest_on_equity.lalur_recorded': ['calculationId', 'lalurEntryIds'],
+  'jcp.cancel_requested': ['calculationId', 'reversalDate'], // CANCELLING PR-1 (c4d3): a intenção gravada antes do estorno (o JCP não tem motivo)
   'interest_on_equity.cancelled': ['calculationId', 'entryId', 'lalurEntryIds'],
   // BE-INCR-DFE (nó X10b, PR-2, item 40) — ciclo SENT (Fase D acrescenta authorized/rejected/cancelled).
   'dfe.emitted': ['documentId', 'kind', 'attemptNo', 'ref', 'vServCents', 'ambiente'],
