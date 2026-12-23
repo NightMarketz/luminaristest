@@ -55,8 +55,12 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
     return tx.stockAdjustment.update({ where: { id, ...accountingScopeWhere(scope) }, data: coverage, include: withLines });
   }
 
-  public async claimLease(scope: AccountingScope, id: string, lease: AdjustmentLease): Promise<boolean> {
-    return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id, ...leaseFree(lease.now) }, { leaseOwner: lease.owner, leaseUntil: lease.until, blockedReason: null });
+  public async claimLease(scope: AccountingScope, id: string, lease: AdjustmentLease, tx?: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id, ...leaseFree(lease.now) }, { leaseOwner: lease.owner, leaseUntil: lease.until, blockedReason: null }, tx);
+  }
+
+  public async changeDate(scope: AccountingScope, id: string, date: { occurredOn: string } | { reversalDate: string }, tx: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id }, date, tx);
   }
 
   public async startReversal(
