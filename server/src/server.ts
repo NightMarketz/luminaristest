@@ -15,6 +15,7 @@ import { collectionChargePollScheduler } from './jobs/CollectionChargePollSchedu
 import { mpReleaseReportScheduler } from './jobs/MpReleaseReportScheduler';
 import { legalParamsRecalcScheduler } from './jobs/LegalParamsRecalcScheduler';
 import { ptaxRateScheduler } from './jobs/PtaxRateScheduler';
+import { subledgerRedriveScheduler } from './jobs/SubledgerRedriveScheduler';
 
 const PORT = process.env.PORT || 3001;
 
@@ -64,6 +65,7 @@ async function bootstrap(): Promise<void> {
     vecOrphanSweepScheduler.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9: vetor sem Chunk, diário
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
     proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
+    subledgerRedriveScheduler.start(); // CANCELLING PR-2 (72d3): retoma o preso do subrazão, a cada 5 min
   });
 }
 
@@ -125,6 +127,7 @@ function gracefulShutdown() {
   legalParamsRecalcScheduler.stop();
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
+  const redriveParado = subledgerRedriveScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);
@@ -138,7 +141,8 @@ function gracefulShutdown() {
   if (forceExitTimer.unref) forceExitTimer.unref();
 
   const disconnectAndExit = () => {
-    prisma.$disconnect().then(() => {
+    // O item que o re-drive está concluindo termina antes de o banco fechar.
+    redriveParado.then(() => prisma.$disconnect()).then(() => {
       logger.info('Database disconnected');
       process.exit(); // uses process.exitCode (1 after an uncaughtException), else 0
     }).catch((err) => {

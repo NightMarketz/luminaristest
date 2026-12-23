@@ -18,6 +18,8 @@ import { PostingService } from '@/features/accounting/services/PostingService';
 import { ReconcilePendingService } from '@/features/accounting/services/ReconcilePendingService';
 import { redriveDue, runSubledgerRedrive, type SubledgerRedriveDeps } from '@/jobs/subledgerRedrive.job';
 
+jest.setTimeout(30_000);
+
 const MIN = 60_000;
 const DIA = 24 * 60 * MIN;
 const DATA = '2026-06-15';
@@ -31,8 +33,9 @@ const ar = () => getFactory().getReceivableService();
 const posting = () => getFactory().getPostingService();
 let seq = 0;
 
+const alertas: Record<string, unknown>[] = [];
 const ciclo = (deps: Partial<SubledgerRedriveDeps> = {}, maxPerPass = 50) =>
-  runSubledgerRedrive({ config: { intervalMs: 5 * MIN, graceMs: 2 * MIN, maxPerPass }, log: { event: jest.fn() }, ...deps });
+  runSubledgerRedrive({ config: { intervalMs: 5 * MIN, graceMs: 2 * MIN, maxPerPass, alertAgeMs: 60 * MIN }, alert: (p) => void alertas.push(p), log: { event: jest.fn() }, ...deps });
 const pendencia = (sourceId: string) => prisma.reconcilePendingItem.findFirstOrThrow({ where: { sourceId } });
 
 /** O tempo passa: tudo o que está preso, ou na bandeja, fica `ms` mais velho. */
@@ -95,6 +98,7 @@ describe('CANCELLING PR-2 (b) — job de re-drive do subrazão', () => {
 
   afterEach(async () => {
     jest.restoreAllMocks();
+    alertas.length = 0;
     await prisma.accountingPeriod.updateMany({ data: { status: 'OPEN' } });
     // Cada caso parte sem nada preso.
     await prisma.reconcilePendingItem.deleteMany();
@@ -242,7 +246,7 @@ describe('CANCELLING PR-2 (b) — job de re-drive do subrazão', () => {
       expect(capturada).toMatchObject({ reasonCode: 'PAYMENT_REVERSAL_INVARIANT_VIOLATED', alertedAt: expect.any(Date) });
       for (let i = 0; i < 3; i++) {
         await passar(DIA);
-        expect(await ciclo()).toMatchObject({ scanned: 0, skippedPermanent: 1 });
+        expect(await ciclo()).toMatchObject({ scanned: 0, skippedPermanent: 1, alerted: 0 });
       }
       expect((await pendencia(baixa.id)).attempts).toBe(capturada.attempts);
       await prisma.payable.update({ where: { id }, data: { paidCents: 50000 } });
@@ -302,9 +306,28 @@ describe('CANCELLING PR-2 (b) — job de re-drive do subrazão', () => {
       await ciclo();
       await prisma.reconcilePendingItem.updateMany({ data: { resolvedAt: new Date(), attempts: 9 } });
       await passar(30 * DIA);
-      expect(await ciclo()).toMatchObject({ scanned: 1 });
+      expect(await ciclo()).toMatchObject({ scanned: 1, aged: 0, alerted: 0 });
       expect(await pendencia(id)).toMatchObject({ attempts: 2, resolvedAt: null });
     });
+  });
+
+  it('alerta por idade (2.5): um por motivo com os ids, nenhum na passada seguinte, outro 24 h depois; alertar não adia a tentativa; sem PII', async () => {
+    const ids = await presos(2);
+    await passar(3 * MIN);
+    await ciclo();
+    expect(alertas).toEqual([]);
+    await prisma.reconcilePendingItem.updateMany({ data: { attempts: 20 } }); // espera de 24 h: as passadas abaixo não tentam
+    await passar(61 * MIN);
+    const antes = (await pendencia(ids[0])).lastSeenAt;
+    expect(await ciclo()).toMatchObject({ scanned: 0, aged: 2, alerted: 2 });
+    expect(alertas).toEqual([
+      { source: 'subledger_redrive', event: 'stuck_item_aged', timestamp: expect.any(String), sourceType: 'subledger.settlement', reasonCode: 'CANCEL_REDRIVE_FAILED', sourceIds: expect.arrayContaining(ids), ageMs: expect.any(Number) },
+    ]);
+    expect((await pendencia(ids[0])).lastSeenAt).toEqual(antes);
+    expect(await ciclo()).toMatchObject({ aged: 2, alerted: 0 });
+    await passar(DIA + MIN);
+    await ciclo();
+    expect(alertas).toHaveLength(2);
   });
 
   describe('isolamento e parada', () => {
@@ -322,7 +345,7 @@ describe('CANCELLING PR-2 (b) — job de re-drive do subrazão', () => {
       expect(log.event).toHaveBeenCalledWith('error', 'job.reconcile_item_failed', 'subledger_redrive', expect.objectContaining({ driver: 'settlement_in_transit', sourceId: a }));
     });
 
-    it('uma busca quebrada não impede as outras, e o erro sobe no fim', async () => {
+    it('uma busca quebrada não impede as outras, e o erro sobe no fim (o agendador alerta)', async () => {
       const id = await presoComLancamento(A);
       await passar(3 * MIN);
       const repo = getFactory().getSubledgerRedriveRepository();

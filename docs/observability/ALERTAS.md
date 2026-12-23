@@ -53,6 +53,8 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-016` | `data_exchange_stale_sweep` | `job_failed` | `job.failed` (`error`) | `high` | Exceção na varredura periódica de jobs de exportação presos em `PROCESSING`. | Inspecionar `job.failed` da varredura e saúde do SQLite. | `false` |
 | `ALT-017` | `subledger_redrive` | `blocked_permanent` | Persistido em `reconcile_pendings` (`alertedAt`) | `high` | Pendência determinística permanente em cancelamento/estorno de subrazão (1 alerta por captura). | Consultar pendência por `sourceType`/`sourceId`/`reasonCode`, resolver bloqueio contábil e reconciliar. | `false` |
 | `ALT-018` | `proposal_expiry` | `job_failed` | `job.failed` (`error`) | `warning` | Exceção na passada que marca `EXPIRED` as propostas `PENDING` com prazo vencido. | Inspecionar `job.failed` da passada e saúde do SQLite. Proposta vencida não executa mesmo com o job parado (confirmar responde 409). | `false` |
+| `ALT-019` | `subledger_redrive` | `stuck_item_aged` | Persistido em `reconcile_pending_items` (`alertedAt`) | `high` | Pendência transitória do subrazão aberta há mais de 1 h (`SUBLEDGER_REDRIVE_ALERT_AGE_MS`): um alerta por motivo com os `sourceIds`; o mesmo item só repete 24 h depois. | Ler o motivo na bandeja; período fechado, reabrir ou decidir com o contador (o job retoma sozinho); erro isolado, corrigir a causa. | `false` |
+| `ALT-020` | `subledger_redrive` | `job_failed` | `job.failed` (`error`) | `high` | Exceção na passada do re-drive do subrazão, inclusive uma das buscas que não rodou. | Inspecionar `job.failed` e `job.reconcile_item_failed` e a saúde do SQLite. Com o job parado, o preso só sai pelas rotas manuais. | `false` |
 
 ---
 
