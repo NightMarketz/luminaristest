@@ -47,8 +47,8 @@ export interface IProfitDistributionRepository {
   listNoIntervalo(ownerUserId: string, de: string, ate: string, status: readonly string[], tx?: Prisma.TransactionClient): Promise<ProfitDistributionEvent[]>;
   /** D-2026-10-28 item 1 — o sócio tem evento vivo (qualquer status; `deletedAt` não nulo não conta)? Gate do DELETE. */
   existsDoSocio(ownerUserId: string, partnerId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
-  /** Commit 2 (CAS): `PENDING_POST` sem lançamento → `POSTED` com `entryId`. false = outra chamada já vinculou. */
-  markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean>;
+  /** Commit 2 (CAS): `PENDING_POST` sem lançamento → `POSTED` com `entryId`. false = outra chamada já vinculou. Com `tx`, dentro do cancelamento da presa. */
+  markPosted(ownerUserId: string, id: string, entryId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
   /** CANCELLING PR-1 (CAS dentro da tx): `POSTED` → `CANCELLING` com quem pediu e o motivo, gravados ANTES do estorno. false = o status mudou. */
   casStartCancelling(ownerUserId: string, id: string, data: { cancelledById: string; cancelReason: string | null }, tx: Prisma.TransactionClient): Promise<boolean>;
   /** Item 20 (CAS dentro da tx): `CANCELLING` → `CANCELLED`. false = o status mudou no meio. */
