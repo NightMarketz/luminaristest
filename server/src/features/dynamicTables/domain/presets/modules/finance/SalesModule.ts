@@ -10,7 +10,7 @@ import {
   simpleCustomerFlag,
   unitId,
 } from '../../fields';
-import { saleStatus, NON_REVENUE_SALE_STATUSES, paymentStatus, paymentMethod, discountKind } from '../../fields/select/SelectPresets';
+import { saleStatus, NON_REVENUE_SALE_STATUSES, NO_CASH_SALE_STATUSES, RECEIVED_ONLY_SALE_STATUSES, paymentStatus, paymentMethod, discountKind } from '../../fields/select/SelectPresets';
 import { subtotal, discountAmount, taxAmount, totalAmount } from '../../fields/number/NumberPresets';
 
 /**
@@ -576,7 +576,8 @@ export const salesModule = {
       params: {
         period: 'month',
         monthsWindow: 12,
-        excludeStatuses: NON_REVENUE_SALE_STATUSES,
+        excludeStatuses: NO_CASH_SALE_STATUSES,
+        receivedOnlyStatuses: RECEIVED_ONLY_SALE_STATUSES,
         expensesTableKey: '@@PRESET_TABLE_KEY::expenses',
         expenseAmountField: 'amount',
         expenseDateField: 'paymentDate',

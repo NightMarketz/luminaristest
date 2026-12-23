@@ -42,6 +42,12 @@ export const saleStatus: ISchemaField = {
 // Lista única dos filtros de análise do preset de venda. Linha sem situação gravada não casa com a lista e conta.
 export const NON_REVENUE_SALE_STATUSES = ['Cancelled', 'Returned', 'Draft'];
 
+// Caixa não é receita. Cancelada e rascunho nunca foram pagas (o SalesPlugin recusa) e saem inteiras. A devolvida paga
+// continua como dinheiro recebido até o reembolso, que é a saída (F-VR-9 e F-VR-18, D-2026-12-22-VENDA-RECEBIVEL-FORKS);
+// a devolvida não paga deixa de ser conta a receber.
+export const NO_CASH_SALE_STATUSES = ['Cancelled', 'Draft'];
+export const RECEIVED_ONLY_SALE_STATUSES = ['Returned'];
+
 export const paymentMethod: ISchemaField = {
   name: 'paymentMethod',
   label: 'Payment Method',

@@ -57,7 +57,7 @@ const expense: TableDataRow = {
 beforeAll(() => jest.useFakeTimers({ now: new Date(NOW) }));
 afterAll(() => jest.useRealTimers());
 
-async function run(key: string, sales: TableDataRow[]): Promise<ChartDataPoint[]> {
+async function run(key: string, sales: TableDataRow[], expenses: TableDataRow[] = [expense]): Promise<ChartDataPoint[]> {
   const c = chart(key);
   const processor = getProcessor(c.processor);
   if (!processor) throw new Error(`processador ${c.processor} ausente`);
@@ -69,7 +69,7 @@ async function run(key: string, sales: TableDataRow[]): Promise<ChartDataPoint[]
     params: { ...c.params, referenceDate: NOW, timeZone: 'UTC' },
     fetchByPresetTableKey: async (k: string) => {
       const name = k.replace('@@PRESET_TABLE_KEY::', '');
-      const rows = name === 'sales' ? sales : name === 'expenses' ? [expense] : [];
+      const rows = name === 'sales' ? sales : name === 'expenses' ? expenses : [];
       return { table, schema: { fields: [] }, rows };
     },
   });
@@ -122,11 +122,28 @@ describe('indicadores de venda — devolvida não é receita', () => {
     expect({ n: custo.length, custo: total(custo) }).toEqual({ n: 1, custo: 40 });
   });
 
-  it('fluxo de caixa: devolvida não é entrada nem conta a receber', async () => {
-    const points = await run('cashflowKpis', [finalized, returnedPaid, returnedPending]);
+  // F-VR-9 e F-VR-18 (D-2026-12-22-VENDA-RECEBIVEL-FORKS): o valor recebido fica até o reembolso, que é a saída.
+  it('caixa: devolvida e paga, ainda sem reembolso, continua como dinheiro recebido', async () => {
+    const points = await run('cashflowKpis', [finalized, returnedPaid]);
+    expect(value(points, 'Fluxo de Caixa Operacional')).toBe(360);
+    expect(value(points, 'Saldo de Caixa')).toBe(360);
+  });
+
+  it('caixa: o reembolso lançado como despesa desconta uma vez só', async () => {
+    const refund: TableDataRow = {
+      id: 'e2',
+      data: { amount: 300, category: 'Refund', paymentDate: '2026-06-11T12:00:00Z', paymentStatus: 'Paid' },
+    };
+    const points = await run('cashflowKpis', [finalized, returnedPaid], [expense, refund]);
     expect(value(points, 'Fluxo de Caixa Operacional')).toBe(60);
     expect(value(points, 'Saldo de Caixa')).toBe(60);
+  });
+
+  it('caixa: devolvida e não paga não é conta a receber nem vencida', async () => {
+    const points = await run('cashflowKpis', [finalized, returnedPending]);
     expect(value(points, 'Contas a Receber Total')).toBe(0);
+    expect(value(points, 'Contas a Receber Vencidas')).toBe(0);
+    expect(value(points, 'Saldo de Caixa')).toBe(60);
   });
 });
 
