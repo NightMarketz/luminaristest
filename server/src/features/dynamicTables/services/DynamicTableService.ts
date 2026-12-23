@@ -15,7 +15,9 @@ import { SchemaValidator } from './SchemaValidator';
 import { GovernanceEngine } from './GovernanceEngine';
 
 /**
- * Fila de escrita por tabela, usada só pelas tabelas que declaram `noOverlap`.
+ * Fila de escrita por tabela. Vale para toda atualização fora de uma transação do chamador: a linha é lida, conferida
+ * e gravada dentro da fila, então o segundo pedido lê o que o primeiro gravou (L-20261222-123138-a5c1: duas
+ * finalizações simultâneas baixavam o estoque duas vezes). Na criação, só para `unique`/`noOverlap`.
  *
  * O gate autoritativo dentro da tx só morde se a transação perdedora ABRIR depois que a vencedora
  * COMMITOU — senão cada uma re-conta no próprio snapshot, todas leem 0, e as escritas colidem no
@@ -43,6 +45,13 @@ function withTableWriteLock<T>(tableId: string, fn: () => Promise<T>): Promise<T
   });
   return run;
 }
+
+type UpdateDataOptions = {
+  isSystem?: boolean;
+  tx?: Prisma.TransactionClient;
+  restoredFromVersion?: number;
+  assertCurrent?: (current: Record<string, unknown>) => void;
+};
 
 /**
  * Converte o valor de um filtro de busca para o tipo declarado do campo (F-DT-1 → b,
@@ -771,16 +780,24 @@ export class DynamicTableService {
    * `options.restoredFromVersion` (BE-INCR-DT-VERSION-LEDGER item 14): só o restore passa — a versão que esta
    * escrita grava vira `RESTORE` apontando para a versão de origem. Plugins seguem gravando `RULE`.
    */
-  async updateTableData(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: { isSystem?: boolean; tx?: Prisma.TransactionClient; restoredFromVersion?: number }) {
-    const table = await this.findTableForData(user, dataId);
+  /**
+   * @param options.assertCurrent - precondição do serviço que orquestra a transição: recebe a linha que esta escrita vai
+   * atualizar (lida já dentro da fila) e lança para recusar. Sem ela, um `isSystem` decide por uma leitura velha.
+   */
+  async updateTableData(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: UpdateDataOptions) {
+    // Escrita composta já está na tx do chamador: esperar na fila segurando a tx travaria quem a espera.
+    if (options?.tx) return this.updateRow(user, dataId, dataDto, options);
+    const tableId = (await this.repository.findTableByDataId(dataId))?.id ?? dataId;
+    return withTableWriteLock(tableId, () => this.updateRow(user, dataId, dataDto, options));
+  }
+
+  private async updateRow(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: UpdateDataOptions) {
+    // Com `options.tx`, a tabela e a linha são lidas dentro da tx (L-20261223-050027-ea8d).
+    const validationRepo = this.repoFor(options?.tx);
+    const table = await this.findTableForData(user, dataId, validationRepo);
     if (!this.policy.canManageData(user, table)) {
       throw new ForbiddenError('You do not have permission to update data in this table.');
     }
-    // When composing an atomic multi-write (options.tx), run validations against the SAME
-    // tx-bound repo so this update can validate against rows created earlier in the same tx
-    // (e.g. lead conversion's lead update references a contact created moments ago in-tx).
-    // When no tx is supplied, fall back to the committed-state repository (default behavior).
-    const validationRepo = this.repoFor(options?.tx);
     const schema = table.schema as unknown as ITableSchema;
     // Guard: ensure every relation column's targetTable exists and belongs to this user.
     await this.validateRelationTargetOwnership(table.userId, schema, validationRepo);
@@ -796,10 +813,11 @@ export class DynamicTableService {
     if (!isSystem) this.governance.assertReadOnly(schema, incoming);
 
     const validatedData = this.schemaValidator.validateDataAgainstSchema(incoming, schema, true);
-    const existingData = await this.repository.findDataById(dataId);
+    const existingData = await validationRepo.findDataById(dataId);
     if (!existingData) throw new NotFoundError('Data entry not found.');
 
     const currentData = existingData.data as Record<string, unknown>;
+    options?.assertCurrent?.(currentData);
     const mergedData: Record<string, unknown> = { ...currentData, ...validatedData };
 
     // --- Guard 2: immutableAfter rules · Guard 3: lifecycle transitions (status state machine) ---
@@ -842,7 +860,7 @@ export class DynamicTableService {
     // Reuse the caller's transaction when composing an atomic multi-write (options.tx); otherwise open our own.
     const updated = options?.tx
       ? await writeUpdate(validationRepo)
-      : await this.runSerializedIfNoOverlap(table, isSystem, () => this.repository.runInTransaction(repo => writeUpdate(repo)));
+      : await this.repository.runInTransaction(repo => writeUpdate(repo));
 
     return updated;
   }
@@ -1042,8 +1060,8 @@ export class DynamicTableService {
     await this.repository.deleteTablesByUserId(userId);
   }
 
-  private async findTableForData(user: UserContext, dataId: string): Promise<IDynamicTable> {
-    const table = await this.repository.findTableByDataId(dataId);
+  private async findTableForData(user: UserContext, dataId: string, repo: IDynamicTableRepository = this.repository): Promise<IDynamicTable> {
+    const table = await repo.findTableByDataId(dataId);
     if (!table) throw new NotFoundError('The requested data entry or its parent table does not exist.');
     if (!this.policy.canView(user, table)) {
       throw new ForbiddenError('You do not have permission to access data in this table.');
