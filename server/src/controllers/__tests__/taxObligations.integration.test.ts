@@ -354,6 +354,12 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect(copia.body.data).toMatchObject(politica);
     await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
     expect((await perfil({}, 2027)).body.data).toMatchObject({ complianceAutoConfirmFamilies: [], complianceCutoffBusinessDay: 5, assessmentUnitId: null });
+    // L-20261223-152720-de6e: unidade apagada depois — a cópia zera a referência; escolhê-la de novo continua recusado.
+    await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
+    await prisma.dynamicTableData.update({ where: { id: outraUnidade }, data: { deletedAt: new Date() } });
+    const semUnidade = await request(app).post('/api/accounting/company-fiscal-profile/2027/copiar-de/2026').set(authHeader(dono)).query({ unitId: dono.unitId }).send({ unitId: dono.unitId });
+    expect([semUnidade.status, semUnidade.body.data?.assessmentUnitId]).toEqual([201, null]);
+    expect((await perfil({ assessmentUnitId: outraUnidade }, 2027)).status).toBe(409);
   }, 60_000);
 
   it('o dia em que cada família foi ligada: quem entra conta de hoje, quem já estava mantém, desligar e religar conta de novo, e a virada do ano herda', async () => {

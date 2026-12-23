@@ -2707,6 +2707,7 @@ export class ApplicationFactory {
         repo: new TaxObligationOccurrenceRepository(),
         companyProfiles: this.repositories.companyFiscalProfile,
         units: this.repositories.fiscalProfile,
+        unitRows: this.repositories.dynamicTable,
         pendings: this.repositories.reconcilePending,
         calendar: obligationCalendar,
         handlers: [

@@ -380,6 +380,8 @@ export class CompanyFiscalProfileService {
       }
       // PRESUMIDO-TETO-78MI item 5 (invariante 7): a receita declarada é do ano de origem — nunca se copia.
       const data: CompanyFiscalProfileData = { ...rowToData(origem), ecdNumOrd: null, receitaTotalAnoAnteriorCents: null };
+      // Unidade apagada depois do ano de origem = não escolhida: a cópia não a leva (o PUT continua recusando).
+      if (data.assessmentUnitId && (await this.ciclo.units.findUnitRowState(scope.ownerUserId, data.assessmentUnitId)) !== 'live') data.assessmentUnitId = null;
       if (data.simplesRegimeApuracao === 'CAIXA') assertCaixaAntesDoFim(ano, data, dataDoMarco(marcos, 'FIM_REGIME_CAIXA_SIMPLES', `${ano}-01-01`));
       // X7 Fase B PR-4 (item 2 + achado do review, decisão do dono 05/10): o ano sem perfil é TRIMESTRAL no e-Lalur.
       await this.assertTrocaDeFormaSemLalur(scope, ano, null, data, tx);

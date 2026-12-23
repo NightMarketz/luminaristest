@@ -10,6 +10,7 @@ import { scopeDay, scopeToday } from '../../platform/public/dates';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ObligationCalendarPort } from '../ports/ObligationCalendarPort';
+import type { UnitRowPort } from '../ports/OriginPorts';
 import type { ConfirmedAssessment, ObligationConfirmationPort, ObligationDeclarationPort, ObligationFilePort, ObligationHandlerPort, ObligationRecordPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
@@ -43,6 +44,8 @@ interface Deps {
   repo: ITaxObligationOccurrenceRepository;
   companyProfiles: Pick<ICompanyFiscalProfileRepository, 'findOwnerIdsByYear' | 'findByYear'>;
   units: Pick<IFiscalProfileRepository, 'findManyByOwner'>;
+  /** O perfil fiscal sobrevive à unidade apagada: quem diz se ela existe é o cadastro. */
+  unitRows: Pick<UnitRowPort, 'findUnitRowState'>;
   pendings: Pick<IReconcilePendingRepository, 'countOpenSince'>;
   calendar: ObligationCalendarPort;
   handlers: readonly ObligationHandlerPort[];
@@ -175,7 +178,7 @@ export class ComplianceCycleService {
   private async lastUnitOfAnyFamily(ownerUserId: string, fiscalYear: number): Promise<string | null> {
     for (const handler of this.deps.handlers) {
       const unitId = await handler.lastConfirmedUnit(ownerUserId, fiscalYear);
-      if (unitId) return unitId;
+      if (unitId && (await this.isLiveUnit(ownerUserId, unitId))) return unitId;
     }
     return null;
   }
@@ -697,14 +700,21 @@ export class ComplianceCycleService {
     return changes;
   }
 
-  /** F-CF-10 a — a unidade escolhida no perfil do ano; sem ela, a da última apuração confirmada da família; sem ela, a única. */
+  /** F-CF-10 a — a unidade escolhida no perfil do ano; sem ela, a da última apuração confirmada da família; sem ela, a única. Apagada não conta. */
   private async unitFor(handler: Pick<ObligationHandlerPort, 'lastConfirmedUnit'>, ownerUserId: string, fiscalYear: number): Promise<string | null> {
     const chosen = (await this.deps.companyProfiles.findByYear({ ownerUserId }, fiscalYear))?.assessmentUnitId;
-    if (chosen) return chosen;
-    const last = (await handler.lastConfirmedUnit(ownerUserId, fiscalYear)) ?? (await handler.lastConfirmedUnit(ownerUserId, fiscalYear - 1));
-    if (last) return last;
-    const units = await this.deps.units.findManyByOwner(ownerUserId);
-    return units.length === 1 ? units[0].unitId : null;
+    if (chosen && (await this.isLiveUnit(ownerUserId, chosen))) return chosen;
+    for (const year of [fiscalYear, fiscalYear - 1]) {
+      const last = await handler.lastConfirmedUnit(ownerUserId, year);
+      if (last && (await this.isLiveUnit(ownerUserId, last))) return last;
+    }
+    const live: string[] = [];
+    for (const { unitId } of await this.deps.units.findManyByOwner(ownerUserId)) if (await this.isLiveUnit(ownerUserId, unitId)) live.push(unitId);
+    return live.length === 1 ? live[0] : null;
+  }
+
+  private async isLiveUnit(ownerUserId: string, unitId: string): Promise<boolean> {
+    return (await this.deps.unitRows.findUnitRowState(ownerUserId, unitId)) === 'live';
   }
 
   private async evaluate(handler: ObligationHandlerPort, ownerUserId: string, unitId: string | null, row: TaxObligationOccurrence, hasProfile: boolean): Promise<Outcome> {

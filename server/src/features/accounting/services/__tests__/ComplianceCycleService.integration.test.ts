@@ -22,6 +22,7 @@ class FaltaAliquota extends Error {}
 describe('ComplianceCycleService.process', () => {
   let pj: string;
   let expected: ExpectedOccurrence[] | null;
+  let apagadas: string[] = [];
   let chamada: number;
   const preview = jest.fn<Promise<PreviewOutcome>, [{ unitId: string; actorUserId: string }, { obligation: string; period: string }]>();
   const lastConfirmedUnit = jest.fn<Promise<string | null>, [string, number]>();
@@ -33,6 +34,7 @@ describe('ComplianceCycleService.process', () => {
     repo: new TaxObligationOccurrenceRepository(),
     companyProfiles: new CompanyFiscalProfileRepository(),
     units: new FiscalProfileRepository(),
+    unitRows: { findUnitRowState: async (_owner: string, unitId: string) => (apagadas.includes(unitId) ? 'deleted' : 'live') },
     pendings: new ReconcilePendingRepository(),
     calendar: {
       countryPrerequisites: [],
@@ -60,6 +62,7 @@ describe('ComplianceCycleService.process', () => {
     await unidade('un-1');
     expected = [espera('TA', '2026-11')];
     chamada = 0;
+    apagadas = [];
     lastConfirmedUnit.mockReset().mockResolvedValue(null);
     preview.mockReset().mockImplementation(async () => ({ preview: previa('100', `hora-${++chamada}`), prerequisites: [] }));
   });
@@ -124,6 +127,20 @@ describe('ComplianceCycleService.process', () => {
       return { preview: previa('7'), prerequisites: [] };
     });
     expect(await servico.process(HOJE)).toMatchObject({ companies: 2, failures: 1, previews: 1 });
+  });
+
+  // L-20261223-152720-de6e: o perfil fiscal sobrevive à unidade apagada; ela conta como não escolhida.
+  it('unidade apagada: a escolhida e a confirmada são puladas; sobra a única viva; sem nenhuma, UNIT_NOT_DEFINED', async () => {
+    await unidade('un-2');
+    await unidade('un-3');
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: pj }, data: { assessmentUnitId: 'un-2' } });
+    lastConfirmedUnit.mockResolvedValue('un-3');
+    apagadas = ['un-2', 'un-3'];
+    await servico.process(HOJE);
+    expect((await linhas())[0]).toMatchObject({ unitId: 'un-1', state: 'PREVIEW_CALCULATED' });
+    apagadas = ['un-1', 'un-2', 'un-3'];
+    await servico.process(HOJE);
+    expect((await linhas())[0]).toMatchObject({ unitId: null, prerequisites: [{ code: 'UNIT_NOT_DEFINED' }] });
   });
 
   it('unidade: duas sem apuração confirmada ⇒ UNIT_NOT_DEFINED; com uma confirmada, é ela, procurada no ano e no anterior', async () => {

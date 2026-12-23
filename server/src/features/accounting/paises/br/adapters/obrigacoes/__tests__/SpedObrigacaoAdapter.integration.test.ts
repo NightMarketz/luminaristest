@@ -7,7 +7,7 @@ import { ApplicationFactory } from '@/lib/factory';
 import { resolveReadPath } from '@/lib/attachmentStorage';
 import { ValidationError } from '@/lib/errors';
 import { pushTestSchema, resetDb } from '@test/helpers/db';
-import { seedUser } from '@test/helpers/seed';
+import { seedUser, seedUnit } from '@test/helpers/seed';
 import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import type { SpedEcdRequestDto } from '@/features/accounting/dtos/SpedEcdDto';
 import type { SpedEcfRequestDto } from '@/features/accounting/dtos/SpedEcfDto';
@@ -83,6 +83,7 @@ const ecfDe = (year: number): SpedEcfRequestDto => ({
 let pj: string;
 
 async function unidade(unitId: string) {
+  await seedUnit({ userId: pj, id: unitId }); // a rotina só usa unidade que existe no cadastro
   for (const acc of [
     { code: '1.1.1', name: 'Banco', nature: 'Asset' },
     { code: '2.3.1', name: 'Lucros ou Prejuízos Acumulados', nature: 'Equity' },
