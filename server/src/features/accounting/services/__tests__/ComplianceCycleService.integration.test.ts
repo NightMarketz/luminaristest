@@ -227,6 +227,18 @@ describe('ComplianceCycleService.process', () => {
     expect((await linhas()).map((l) => [l.id === id, l.obligation, l.deletedAt])).toEqual([[true, 'TA', null], [false, 'TB', null]]);
   });
 
+  it('o calendário responde sem perfil do ano ⇒ a linha nasce com o prazo e pede o perfil, no aviso ou no pré-requisito; nada é calculado', async () => {
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: pj }, data: { anoCalendario: 2025 } });
+    const pendingQuestion = 'Cadastre o perfil.';
+    expected = [espera('TA', '2026-11', '2026-12-21', { pendingQuestion }), espera('TA', '2026-12', '2027-01-20', { pendingQuestion })];
+    expect(await servico.process(HOJE)).toMatchObject({ companies: 1, materialized: 2, previews: 0, awaiting: 1 });
+    expect(preview).not.toHaveBeenCalled();
+    expect(await linhas()).toMatchObject([
+      { period: '2026-11', state: 'AWAITING_PREREQUISITE', dueDate: '2026-12-21', prerequisites: [{ code: 'NO_PROFILE_FOR_YEAR' }] },
+      { period: '2026-12', state: 'EXPECTED', dueDate: '2027-01-20', notice: pendingQuestion },
+    ]);
+  });
+
   it('a confirmada e a concluída não são da rotina: nem recalcula, nem retira', async () => {
     await servico.process(HOJE);
     await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj }, data: { state: 'CONFIRMED', sourceType: 'tax_assessment', sourceId: 'a1' } });

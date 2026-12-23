@@ -22,6 +22,12 @@ const paraIngresso = (p: CompanyFiscalProfile) => ({
   simplesExclusaoEfeitosEm: p.simplesExclusaoEfeitosEm,
 });
 
+/**
+ * Dono, 23/12/2026: na virada, enquanto o perfil novo não vem, valem os prazos do regime anterior. Não quando já se sabe que ele
+ * acabou: atividade encerrada ou saída do Simples.
+ */
+const continuaNoAnoSeguinte = (p: CompanyFiscalProfile): boolean => p.encerramentoAtividadeEm === null && p.simplesExclusaoEfeitosEm === null;
+
 /** CICLO-FISCAL PR-1 (BRIEF itens 4 e 6) — o calendário brasileiro da PJ: perfil do ano, matriz, prazos e feriados. */
 export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
   readonly countryPrerequisites = PRE_REQUISITOS_BR;
@@ -33,10 +39,10 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
   ) {}
 
   async expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedOccurrence[] | null> {
-    const perfil = await this.companyProfileRepo.findByYear({ ownerUserId }, fiscalYear);
+    const [doAno, anterior] = await Promise.all([fiscalYear, fiscalYear - 1].map((ano) => this.companyProfileRepo.findByYear({ ownerUserId }, ano)));
+    const perfil = doAno ?? (anterior && continuaNoAnoSeguinte(anterior) ? { ...anterior, anoCalendario: fiscalYear } : null);
     if (!perfil) return null;
-    const [anterior, codMun, matriz, prazos, feriados] = await Promise.all([
-      this.companyProfileRepo.findByYear({ ownerUserId }, fiscalYear - 1),
+    const [codMun, matriz, prazos, feriados] = await Promise.all([
       this.municipio(ownerUserId),
       this.legalParams.fotografia(['OBRIGACAO_REGIME']),
       this.legalParams.fotografia(['PRAZO_OBRIGACAO', 'IBS_CBS']),
@@ -44,7 +50,7 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
     ]);
     const { regime, inativa, formaApuracaoIrpjCsll, inicioAtividadeEm, encerramentoAtividadeEm } = perfil;
     const { aporteInvestidorAnjo, livroCaixaSemEscrituracao, distribuicaoAcimaBase } = perfil;
-    return ocorrenciasEsperadas(
+    const esperadas = ocorrenciasEsperadas(
       {
         regime: regime as RegimeEmpresa,
         inativa,
@@ -60,6 +66,9 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
       feriados,
       fiscalYear,
     );
+    if (doAno) return esperadas;
+    const pergunta = `Prazo pelo regime de ${fiscalYear - 1}. Cadastre o perfil fiscal da empresa de ${fiscalYear} para confirmá-lo.`;
+    return esperadas.map((o) => ({ ...o, pendingQuestion: [pergunta, o.pendingQuestion].filter(Boolean).join(' ') }));
   }
 
   periodBounds(period: string): { start: string; end: string } {

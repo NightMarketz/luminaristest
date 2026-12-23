@@ -7,7 +7,10 @@ import type { ExpectedOccurrence } from '../models/complianceCycle';
 export interface ObligationCalendarPort {
   /** Os códigos de pré-requisito que o país soma aos `CENTER_PREREQUISITES`. */
   readonly countryPrerequisites: readonly string[];
-  /** O que a lei espera da PJ no ano, por vencimento; `null` = a PJ não tem perfil fiscal nesse ano. */
+  /**
+   * O que a lei espera da PJ no ano, por vencimento. Sem perfil fiscal do ano, o que o do ano anterior faz esperar, cada
+   * ocorrência com a pergunta que pede o cadastro; `null` = nem isso.
+   */
   expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedOccurrence[] | null>;
   /** Primeiro e último dia (date-only) do período; a ocorrência só é processada depois do último. */
   periodBounds(period: string): { start: string; end: string };

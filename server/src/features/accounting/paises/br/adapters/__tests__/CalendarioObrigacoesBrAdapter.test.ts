@@ -24,6 +24,22 @@ it('sem perfil no ano ⇒ null, e não uma lista vazia', async () => {
   await expect(montar([]).adapter.expectedOccurrences('pj', 2026)).resolves.toBeNull();
 });
 
+it('sem o perfil do ano, mas com o do anterior ⇒ os prazos do regime anterior, cada um pedindo o cadastro (L-20261223-134958-f74a)', async () => {
+  const projetadas = await montar([perfil(2026, 'PRESUMIDO')]).adapter.expectedOccurrences('pj', 2027);
+  const confirmadas = await montar([perfil(2026, 'PRESUMIDO'), perfil(2027, 'PRESUMIDO')]).adapter.expectedOccurrences('pj', 2027);
+  const semPergunta = (os: typeof projetadas) => os?.map(({ pendingQuestion: _pergunta, ...o }) => o);
+  expect(projetadas?.length).toBeGreaterThan(0);
+  expect(semPergunta(projetadas)).toEqual(semPergunta(confirmadas));
+  for (const o of projetadas ?? []) expect(o.pendingQuestion).toMatch(/^Prazo pelo regime de 2026\. Cadastre o perfil fiscal da empresa de 2027 para confirmá-lo\./);
+});
+
+it.each([
+  ['encerrada', { encerramentoAtividadeEm: '2026-10-15' }],
+  ['fora do Simples', { simplesExclusaoEfeitosEm: '2026-11-01' }],
+])('empresa %s no ano anterior ⇒ o regime não continua: null', async (_caso, over) => {
+  await expect(montar([{ ...perfil(2026, 'SIMPLES'), ...over } as never]).adapter.expectedOccurrences('pj', 2027)).resolves.toBeNull();
+});
+
 it('Presumido 2026: o calendário da lei, lido pela PJ', async () => {
   const { adapter, findByYear } = montar([perfil(2026, 'PRESUMIDO')]);
   const os = await adapter.expectedOccurrences('pj', 2026);

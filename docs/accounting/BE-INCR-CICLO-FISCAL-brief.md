@@ -64,7 +64,7 @@
 > | `cicloFiscalAutoConfirmar`, `cicloFiscalDiaCorteUtil`, `unidadeApuracaoId` no `CompanyFiscalProfile` | `complianceAutoConfirmFamilies`, `complianceCutoffBusinessDay`, `assessmentUnitId` (colunas novas em inglês, F-PBA-1 a) | centro |
 > | `CICLO_TRANSICAO_INVALIDA` | `TAX_OBLIGATION_INVALID_TRANSITION` / `TAX_OBLIGATION_TRANSITION_CONFLICT` | centro |
 
-> **Emenda de 23/12/2026** (dono, quatro questionários na sessão de execução). Onde diferir do texto abaixo, vale esta:
+> **Emenda de 23/12/2026** (dono, cinco questionários na sessão de execução). Onde diferir do texto abaixo, vale esta:
 >
 > 1. **Ligar a confirmação automática no meio do ano** (item 16): *"Só dali em diante"*. O período cujo dia de corte caiu antes
 >    de a família ser ligada, ou que uma pessoa já tinha confirmado, é da pessoa.
@@ -89,6 +89,10 @@
 > 12. **DAS registrado com o mês fechado e sem estimada** (item 17b): *"Deixar como está"*. A provisão espera a reabertura do mês.
 > 13. **Primeira ECF de cada ano** (item 21): *"Fica assim"*. É da pessoa, porque o Y600 (sócios e valores pagos) é do ano e não se
 >     copia; a rotina refaz as seguintes do mesmo ano.
+> 14. **Ano novo sem o perfil fiscal do ano** (itens 4 e 6; `L-20261223-134958-f74a`): *"Prazos do regime anterior"*. As obrigações
+>     do ano novo nascem com o prazo do regime do ano anterior, e cada uma pede o cadastro do perfil. Nada é calculado nem
+>     confirmado antes dele. Empresa encerrada ou com saída do Simples marcada no ano anterior não tem regime a repetir: espera o
+>     perfil. Cadastrado o perfil, a rotina acerta ou retira o que o regime novo muda.
 >
 > Pela execução, sem mudar decisão: o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai
 > sem o resultado encerrado.

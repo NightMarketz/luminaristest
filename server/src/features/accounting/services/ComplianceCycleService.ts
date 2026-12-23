@@ -395,7 +395,7 @@ export class ComplianceCycleService {
     if (over && !(await this.hasNewFacts(ownerUserId, fiscalYear, year.rows))) return { ...year, idle: true };
     const changes = expected ? await this.materialize(ownerUserId, fiscalYear, expected, year.rows) : 0;
     summary.materialized += changes;
-    return { ...year, woken: over, hasProfile: expected !== null, rows: changes > 0 ? await this.deps.repo.findByYear(ownerUserId, fiscalYear) : year.rows };
+    return { ...year, woken: over, rows: changes > 0 ? await this.deps.repo.findByYear(ownerUserId, fiscalYear) : year.rows };
   }
 
   /** A olhada mais antiga entre as linhas do ano: o reprocessamento de uma só não esconde o fato das outras. */
