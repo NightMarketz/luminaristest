@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { Role } from '../models/User.model';
 
+/** Regra de senha, uma só para criar, editar e redefinir. */
+export const PasswordSchema = z.string()
+  .min(6, 'Password must be at least 6 characters long')
+  .regex(
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/,
+    'Password must contain at least one uppercase letter, one lowercase letter, and one number'
+  );
+
 /**
  * Schema for updating user
  * @openapi
@@ -24,13 +32,7 @@ export const UpdateUserSchema = z.object({
     .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores and hyphens')
     .optional(),
   email: z.string().email('Invalid email address').optional(),
-  password: z.string()
-    .min(6, 'Password must be at least 6 characters long')
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/,
-      'Password must contain at least one uppercase letter, one lowercase letter, and one number'
-    )
-    .optional(),
+  password: PasswordSchema.optional(),
   role: z.nativeEnum(Role, { message: 'Invalid role' }).optional(),
   locale: z.enum(['en', 'pt']).optional(),
   currency: z.enum(['BRL', 'USD', 'EUR']).optional(),
@@ -61,12 +63,7 @@ export const CreateUserSchema = z.object({
     .max(30, 'Username cannot exceed 30 characters')
     .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores and hyphens'),
   email: z.string().email('Invalid email address'),
-  password: z.string()
-    .min(6, 'Password must be at least 6 characters long')
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/,
-      'Password must contain at least one uppercase letter, one lowercase letter, and one number'
-    ),
+  password: PasswordSchema,
   role: z.nativeEnum(Role, { message: 'Invalid role' }).optional(),
 });
 
