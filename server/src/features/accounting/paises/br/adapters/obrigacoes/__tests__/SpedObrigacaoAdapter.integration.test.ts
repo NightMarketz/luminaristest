@@ -198,6 +198,20 @@ describe('ECD', () => {
     expect(await jobs()).toHaveLength(2);
   });
 
+  it('empresa encerrada no ano: não gera nem adota o arquivo de janeiro a dezembro, e a ocorrência do encerramento fica com a pergunta dela', async () => {
+    await perfil(2025);
+    await exercicio(2025);
+    await pelaPessoa(2025);
+    expect(await arquivo('ECD', 2025)).toMatchObject({ created: false });
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: pj, anoCalendario: 2025 }, data: { encerramentoAtividadeEm: '2025-08-10' } });
+    for (const obligation of ['ECD', 'ECF'] as const) {
+      expect(await falta(obligation, 2025)).toMatchObject({ code: 'SPED_ENTRADA_INVALIDA', detail: expect.stringContaining('A atividade terminou em 2025') });
+      const doEncerramento = { ...ocorrencia(obligation, 2025), period: '2025-08-10' };
+      expect(await new SpedObrigacaoAdapter(deps()).generateFile(platformScope(pj, UN), doEncerramento)).toEqual({ kind: 'AWAITING_PREREQUISITE', prerequisites: [] });
+    }
+    expect([(await jobs()).length, (await jobs('EXPORT_SPED_ECF')).length]).toEqual([1, 0]);
+  });
+
   it('certidão do contador vencida não passa para o ano novo', async () => {
     await perfil(2025);
     await exercicio(2025);

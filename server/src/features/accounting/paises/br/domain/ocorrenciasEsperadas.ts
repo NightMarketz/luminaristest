@@ -28,21 +28,27 @@ export function ocorrenciasEsperadas(
   const trimestres = [...new Set(meses.map((m) => `${ano}-T0${Math.ceil(m / 3)}`))];
   const esperadas: ExpectedOccurrence[] = [];
 
+  const prazo = (obrigacao: ObrigacaoComPrazo, modalidade: ModalidadePrazo, periodo: string): Pick<ExpectedOccurrence, 'dueDate' | 'dueRule' | 'dueSource' | 'dueRuleParameterId'> | null => {
+    const linha = linhaDePrazo(prazos, obrigacao, modalidade, periodo, perfil.codMun);
+    if (!linha) return null; // a obrigação não existe nesse período (ex.: PIS/COFINS a partir de 2027)
+    const regra = regraDaLinha(linha);
+    return { dueDate: vencimentoDe(regra, periodo, feriados, perfil.codMun, linha), dueRule: regra, dueSource: linha.fonte, dueRuleParameterId: linha.id };
+  };
   const incluir = (obrigacao: ObrigacaoComPrazo, modalidade: ModalidadePrazo, periodos: readonly string[], pergunta?: string): void => {
     for (const periodo of periodos) {
-      const linha = linhaDePrazo(prazos, obrigacao, modalidade, periodo, perfil.codMun);
-      if (!linha) continue; // a obrigação não existe nesse período (ex.: PIS/COFINS a partir de 2027)
-      const regra = regraDaLinha(linha);
-      esperadas.push({
-        obligation: obrigacao,
-        period: periodo,
-        dueDate: vencimentoDe(regra, periodo, feriados, perfil.codMun, linha),
-        dueRule: regra,
-        dueSource: linha.fonte,
-        dueRuleParameterId: linha.id,
-        ...(pergunta ? { pendingQuestion: pergunta } : {}),
-      });
+      const p = prazo(obrigacao, modalidade, periodo);
+      if (p) esperadas.push({ obligation: obrigacao, period: periodo, ...p, ...(pergunta ? { pendingQuestion: pergunta } : {}) });
     }
+  };
+  /**
+   * Empresa encerrada no ano: a declaração anual aparece no prazo de situação especial, que vence antes (entregar antes não dá
+   * multa), com a pergunta e o prazo normal. O sistema sabe que a atividade parou, não se houve extinção.
+   */
+  const incluirAnual = (obrigacao: DeclaracaoAnual, pergunta?: string): void => {
+    const fim = perfil.encerramentoAtividadeEm;
+    if (!fim?.startsWith(`${ano}-`)) return incluir(obrigacao, 'ANUAL', [String(ano)], pergunta);
+    const normal = prazo(obrigacao, 'ANUAL', String(ano))?.dueDate;
+    incluir(obrigacao, 'SITUACAO_ESPECIAL', [fim], [pergunta, perguntaDeEncerramento(obrigacao, fim, normal)].filter(Boolean).join(' '));
   };
 
   const lucro = periodosIrpjCsll(perfil, ano);
@@ -72,10 +78,10 @@ export function ocorrenciasEsperadas(
       case 'ECF':
       case 'DEFIS':
       case 'DASN_SIMEI':
-        incluir(o.obrigacao, 'ANUAL', [String(ano)], o.perguntaPendente ?? perguntaDeEncerramento(perfil, ano));
+        incluirAnual(o.obrigacao, o.perguntaPendente);
         break;
       case 'PGDAS_D': // o mensal é a ocorrência DAS; aqui só o bloco anual
-        incluir('PGDAS_D_ANUAL', 'ANUAL', [String(ano)], o.perguntaPendente ?? perguntaDeEncerramento(perfil, ano));
+        incluirAnual('PGDAS_D_ANUAL', o.perguntaPendente);
         break;
       case 'IBS_CBS_APURACAO':
         esperadas.push(...guiasIbsCbs(competencias, prazos, feriados, perfil.codMun));
@@ -125,11 +131,20 @@ function regraDaLinha(linha: LinhaLegal): RegraPrazo {
   return regra;
 }
 
-/**
- * Empresa encerrada no ano: a declaração tem prazo próprio, mais cedo (IN RFB 2.003 art. 5º § 3º e IN RFB 2.004 art. 3º
- * § 2º), que esta tabela ainda não calcula. A ocorrência leva a pergunta para não mostrar o prazo normal como certo.
- */
-function perguntaDeEncerramento(perfil: PerfilDoAno, ano: number): string | undefined {
-  if (!perfil.encerramentoAtividadeEm?.startsWith(`${ano}-`)) return undefined;
-  return `A empresa encerrou a atividade em ${perfil.encerramentoAtividadeEm}. Houve extinção? O prazo de situação especial vence antes deste.`;
+type DeclaracaoAnual = 'ECD' | 'ECF' | 'DEFIS' | 'PGDAS_D_ANUAL' | 'DASN_SIMEI';
+
+/** O que muda na entrega quando houve situação especial. Os geradores de ECD e ECF montam sempre janeiro a dezembro. */
+const COMO_NA_SITUACAO_ESPECIAL: Readonly<Record<DeclaracaoAnual, string>> = {
+  ECD: 'o arquivo é o de situação especial, que o sistema não gera: faça no programa da Receita',
+  ECF: 'o arquivo é o de situação especial, que o sistema não gera: faça no programa da Receita',
+  DEFIS: 'a declaração é a de situação especial',
+  PGDAS_D_ANUAL: 'as informações vão no PGDAS-D do mês em que aconteceu', // Res. CGSN 140/2018 art. 38-B § 2º
+  DASN_SIMEI: 'a declaração é a de situação especial',
+};
+
+function perguntaDeEncerramento(obrigacao: DeclaracaoAnual, fim: string, prazoNormal: string | undefined): string {
+  const br = (d: string): string => d.split('-').reverse().join('/');
+  const evento = obrigacao === 'DASN_SIMEI' ? 'baixa do MEI' : 'extinção (baixa do CNPJ), cisão, fusão ou incorporação';
+  const seNao = prazoNormal ? ` Se não, o prazo é ${br(prazoNormal)}${obrigacao === 'ECD' || obrigacao === 'ECF' ? ', com o arquivo do ano inteiro, pela tela do SPED' : ''}.` : '';
+  return `A empresa encerrou a atividade em ${br(fim)}. Houve ${evento}? Se sim, o prazo é este, e ${COMO_NA_SITUACAO_ESPECIAL[obrigacao]}.${seNao}`;
 }

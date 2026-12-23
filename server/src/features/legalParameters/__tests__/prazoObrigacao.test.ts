@@ -41,6 +41,11 @@ describe('PRAZO_OBRIGACAO', () => {
       'PGDAS_D_ANUAL/ANUAL=JANELA_JAN_MAR',
       'DASN_SIMEI/ANUAL=DATA_FIXA_ULTIMO_DIA_MAIO',
       'DCTFWEB/ANUAL=DIA_20_DEZEMBRO_ANTECIPA',
+      'ECD/SITUACAO_ESPECIAL=ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE',
+      'ECF/SITUACAO_ESPECIAL=ULTIMO_DIA_UTIL_JULHO_OU_3O_MES_SEGUINTE',
+      'DEFIS/SITUACAO_ESPECIAL=DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE',
+      'PGDAS_D_ANUAL/SITUACAO_ESPECIAL=DIA_20_ADIA',
+      'DASN_SIMEI/SITUACAO_ESPECIAL=DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE',
     ]);
     for (const r of rows) {
       expect([r.id, r.tabela, r.status, r.fonteSha256?.length, !!r.fonteUrl]).toEqual([r.id, 'PRAZO_OBRIGACAO', 'PUBLISHED', 64, true]);
@@ -50,7 +55,7 @@ describe('PRAZO_OBRIGACAO', () => {
   });
 
   it('PIS, COFINS e DEFIS terminam em 31/12/2026, e uma linha aberta delas é recusada', () => {
-    expect(rows.filter((r) => r.vigenteAte).map((r) => [r.chave, r.vigenteAte])).toEqual([['PIS', '2026-12-31'], ['COFINS', '2026-12-31'], ['DEFIS', '2026-12-31']]);
+    expect(rows.filter((r) => r.vigenteAte).map((r) => [r.chave, r.vigenteAte])).toEqual([['PIS', '2026-12-31'], ['COFINS', '2026-12-31'], ['DEFIS', '2026-12-31'], ['DEFIS', '2026-12-31']]);
     for (const chave of ['PIS', 'COFINS', 'DEFIS']) expect(formatos.endRequiredError({ tabela: 'PRAZO_OBRIGACAO', chave, discriminador: 'MENSAL', vigenteAte: null })).not.toBeNull();
   });
 

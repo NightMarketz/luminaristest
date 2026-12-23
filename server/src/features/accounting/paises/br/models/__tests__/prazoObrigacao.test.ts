@@ -26,6 +26,20 @@ describe('vencimentoDe (CICLO-FISCAL PR-0, BRIEF item 2)', () => {
     ['DIA_20_DEZEMBRO_ANTECIPA', '2025-13', '2025-12-19', 'DCTFWeb do 13º: 20/12 é sábado, antecipa'],
     ['DIA_20_DEZEMBRO_ANTECIPA', '2026-13', '2026-12-18', '20/12 é domingo: antecipa'],
     ['DIA_20_DEZEMBRO_ANTECIPA', '2027-13', '2027-12-20', '20/12 é segunda'],
+    ['ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE', '2026-05-31', '2026-06-30', 'ECD: evento até maio, junho do mesmo ano'],
+    ['ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE', '2026-06-01', '2026-07-31', 'evento em junho: o mês seguinte'],
+    ['ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE', '2029-01-15', '2029-06-29', '30/06 é sábado: antecipa'],
+    ['ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE', '2026-12-10', '2027-01-29', 'dezembro vence no ano seguinte; 31/01 é domingo'],
+    ['ULTIMO_DIA_UTIL_JULHO_OU_3O_MES_SEGUINTE', '2026-04-30', '2026-07-31', 'ECF: evento até abril, julho do mesmo ano'],
+    ['ULTIMO_DIA_UTIL_JULHO_OU_3O_MES_SEGUINTE', '2026-05-01', '2026-08-31', 'evento em maio: o 3º mês seguinte'],
+    ['ULTIMO_DIA_UTIL_JULHO_OU_3O_MES_SEGUINTE', '2026-10-05', '2027-01-29', 'outubro já vence no ano seguinte'],
+    ['ULTIMO_DIA_UTIL_JULHO_OU_3O_MES_SEGUINTE', '2028-12-10', '2029-03-29', '31/03 é sábado e 30/03 é Sexta-feira Santa'],
+    ['DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE', '2026-04-30', '2026-06-30', 'DEFIS: 1º quadrimestre'],
+    ['DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE', '2026-05-01', '2026-06-30', 'maio: o fim do mês seguinte dá a mesma data'],
+    ['DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE', '2026-06-01', '2026-07-31', 'junho'],
+    ['DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE', '2029-02-10', '2029-06-30', '30/06 é sábado: a data não muda'],
+    ['DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE', '2026-12-10', '2027-01-31', 'domingo: a data não muda'],
+    ['DIA_20_ADIA', '2027-05-10', '2027-06-21', 'PGDAS-D do mês do evento: 20/06 é domingo'],
   ])('%s de %s vence em %s (%s)', (regra, periodo, esperado) => {
     expect(v(regra, periodo)).toBe(esperado);
   });
@@ -54,8 +68,8 @@ describe('vencimentoDe (CICLO-FISCAL PR-0, BRIEF item 2)', () => {
   });
 
   it('a vigência é consultada no último dia do período; período malformado é recusado', () => {
-    expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026', '2026-13'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31', '2026-11-30']);
-    for (const ruim of ['2026-14', '2026-A14', '2026-00', '2026-T05', '2026-T00', '2026-A13', '26-01', '2026-1', '']) expect(() => ultimoDiaDoPeriodo(ruim)).toThrow('período inválido');
+    expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026', '2026-13', '2026-03-20'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31', '2026-11-30', '2026-03-20']);
+    for (const ruim of ['2026-14', '2026-A14', '2026-00', '2026-T05', '2026-T00', '2026-A13', '26-01', '2026-1', '2026-13-01', '2026-03-1', '']) expect(() => ultimoDiaDoPeriodo(ruim)).toThrow('período inválido');
   });
 
   it('DATA_DA_LINHA sem a data é erro, nunca uma data inventada', () => {

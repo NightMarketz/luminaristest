@@ -83,7 +83,9 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
 
   constructor(private readonly deps: SpedObrigacaoDeps) {}
 
-  async generateFile(scope: AccountingScope, { obligation, fiscalYear }: OccurrenceRef): Promise<FileOutcome> {
+  async generateFile(scope: AccountingScope, { obligation, period, fiscalYear }: OccurrenceRef): Promise<FileOutcome> {
+    // Empresa encerrada no ano: não se gera nada, e a pergunta do calendário, que diz o porquê, fica de pé.
+    if (period !== String(fiscalYear)) return { kind: 'AWAITING_PREREQUISITE', prerequisites: [] };
     try {
       return await this.gerar(scope, obligation === 'ECF' ? 'ECF' : 'ECD', fiscalYear);
     } catch (error) {
@@ -95,6 +97,10 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
   private async gerar(scope: AccountingScope, obligation: 'ECD' | 'ECF', year: number): Promise<FileOutcome> {
     const perfil = await this.deps.profiles.findByYear(scope, year);
     if (!perfil) throw new FaltaNoPedido(`Cadastre o perfil fiscal da empresa de ${year}.`, 'NO_PROFILE_FOR_YEAR');
+    // O rascunho que já existia quando a pessoa informou o encerramento: vai de janeiro a dezembro e pode não ser o devido.
+    if (perfil.encerramentoAtividadeEm?.startsWith(`${year}-`)) {
+      throw new FaltaNoPedido(`A atividade terminou em ${year}, e o rascunho da ${obligation} vai de janeiro a dezembro: veja a pergunta e o prazo na ocorrência de encerramento.`);
+    }
     // Dono, 23/12/2026: o gerador monta uma unidade só, e com contabilidade em mais de uma o arquivo do CNPJ sairia
     // incompleto. Vem antes de adotar um arquivo: o de uma unidade também não serve. A pessoa gera pela tela.
     const priorYears = obligation === 'ECD';
@@ -164,8 +170,8 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
           'SPED_SEM_GERACAO_ANTERIOR',
         );
       }
-      if ([perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm].some((d) => d?.startsWith(`${year}-`))) {
-        throw new FaltaNoPedido(`A atividade começou ou terminou em ${year}: gere a ECD pela tela do SPED, com a situação do período.`);
+      if (perfil.inicioAtividadeEm?.startsWith(`${year}-`)) {
+        throw new FaltaNoPedido(`A atividade começou em ${year}: gere a ECD pela tela do SPED, com a situação do período.`);
       }
       if (!perfil.ecdNumOrd) throw new FaltaNoPedido(`Informe no perfil fiscal de ${year} o número de ordem do livro da ECD.`);
     }

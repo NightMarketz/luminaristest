@@ -43,6 +43,7 @@ it.each([
   ['2026-A12', '2026-12-01', '2026-12-31'],
   ['2026-A00', '2026-01-01', '2026-12-31'],
   ['2026', '2026-01-01', '2026-12-31'],
+  ['2026-03-20', '2026-01-01', '2026-03-20'], // situação especial: marcável no dia seguinte ao evento
   ['2026-13', '2026-01-01', '2026-11-30'], // o 13º: marcável desde 01/12, antes do vencimento em 20/12
 ])('período %s: de %s a %s', (period, start, end) => {
   expect(montar([]).adapter.periodBounds(period)).toEqual({ start, end });

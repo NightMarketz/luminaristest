@@ -36,12 +36,19 @@ export function vencimentoDe(regra: RegraPrazo, periodo: string, feriados: reado
       return diaUtilEmOuAntes(fimDoMes(ano + 1, 7), feriados, null);
     case 'DIA_20_DEZEMBRO_ANTECIPA': // a DCTFWeb do 13º vence dentro do próprio ano
       return diaUtilEmOuAntes(`${ano}-12-20`, feriados, null);
+    // Situação especial: o prazo sai do mês do evento. Em `fimDoMes`, os meses 13 a 15 são os primeiros do ano seguinte.
+    case 'ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE':
+      return diaUtilEmOuAntes(fimDoMes(ano, mes <= 5 ? 6 : mes + 1), feriados, null);
+    case 'ULTIMO_DIA_UTIL_JULHO_OU_3O_MES_SEGUINTE':
+      return diaUtilEmOuAntes(fimDoMes(ano, mes <= 4 ? 7 : mes + 3), feriados, null);
     // Data fixa: a norma não traz regra de dia não útil, então o prazo não muda (BRIEF §9 item 4).
     case 'DATA_FIXA_31_MARCO_ANO_SEGUINTE':
     case 'JANELA_JAN_MAR': // o fim da janela
       return `${ano + 1}-03-31`;
     case 'DATA_FIXA_ULTIMO_DIA_MAIO':
       return `${ano + 1}-05-31`;
+    case 'DATA_FIXA_30_JUNHO_OU_FIM_DO_MES_SEGUINTE':
+      return fimDoMes(ano, mes <= 4 ? 6 : mes + 1);
     case 'DATA_DA_LINHA': {
       const data = linha && dataDaLinha(linha);
       if (!data) throw new Error(`PRAZO_OBRIGACAO ${linha?.id ?? 'sem linha'}: regra DATA_DA_LINHA sem valorJson.data.`);
@@ -60,24 +67,25 @@ export function dataDaLinha(linha: Pick<LinhaLegal, 'valorJson'>): string | null
 /** Último dia (date-only) do período — a data em que a vigência da linha é consultada. */
 export function ultimoDiaDoPeriodo(periodo: string): string {
   const { ano, mes } = fimDoPeriodo(periodo);
-  return fimDoMes(ano, mes);
+  return periodo.length === 10 ? periodo : fimDoMes(ano, mes);
 }
 
 /** Primeiro dia (date-only) do período. */
 export function primeiroDiaDoPeriodo(periodo: string): string {
   const { ano, mes } = fimDoPeriodo(periodo);
-  const anual = periodo.length === 4 || /-(A00|13)$/.test(periodo);
+  const anual = periodo.length === 4 || periodo.length === 10 || /-(A00|13)$/.test(periodo);
   return `${ano}-${pad2(anual ? 1 : periodo.includes('-T') ? mes - 2 : mes)}-01`;
 }
 
 /**
  * Ano e último mês do período: `2026-11` · `2026-T03` · `2026-A05` · `2026-A00` e `2026` (o ano inteiro) · `2026-13` (o 13º,
- * no código do eSocial). O 13º acaba em novembro: o prazo dele é 20/12, e só se marca a obrigação de período já acabado.
+ * no código do eSocial) · `2026-03-20` (situação especial: do começo do ano ao dia do evento). O 13º acaba em novembro: o
+ * prazo dele é 20/12, e só se marca a obrigação de período já acabado.
  */
 function fimDoPeriodo(periodo: string): { ano: number; mes: number } {
   if (/^\d{4}-13$/.test(periodo)) return { ano: Number(periodo.slice(0, 4)), mes: 11 };
-  const m = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])|T0([1-4])|A(0\d|1[0-2])))?$/.exec(periodo);
-  if (!m) throw new Error(`período inválido: '${periodo}' (esperado AAAA, AAAA-MM, AAAA-13, AAAA-T0n ou AAAA-Ann)`);
+  const m = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])(?:-\d{2})?|T0([1-4])|A(0\d|1[0-2])))?$/.exec(periodo);
+  if (!m) throw new Error(`período inválido: '${periodo}' (esperado AAAA, AAAA-MM, AAAA-MM-DD, AAAA-13, AAAA-T0n ou AAAA-Ann)`);
   return { ano: Number(m[1]), mes: Number(m[2] ?? (m[3] ? Number(m[3]) * 3 : m[4])) || 12 };
 }
 

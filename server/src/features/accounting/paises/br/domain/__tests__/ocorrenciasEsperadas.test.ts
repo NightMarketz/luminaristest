@@ -96,10 +96,36 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
     expect(uma(esperadas({}, 2026), 'DCTFWEB', '2026-12')).toMatchObject({ dueDate: '2027-01-29' }); // a de dezembro continua
   });
 
-  it('empresa encerrada no ano: a declaração anual leva a pergunta sobre o prazo de situação especial', () => {
+  it('empresa encerrada no ano: a declaração anual vence no prazo de situação especial, com a pergunta e o prazo normal', () => {
     const os = esperadas({ encerramentoAtividadeEm: '2026-03-20' }, 2026);
-    expect(uma(os, 'ECD', '2026')?.pendingQuestion).toContain('2026-03-20');
-    expect(contagem(os)).toMatchObject({ PIS: 3, DARF_IRPJ: 1 });
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 1, DARF_CSLL: 1, PIS: 3, COFINS: 3, DCTFWEB: 3, REINF: 3 + 1, ECD: 1, ECF: 1 });
+    expect(uma(os, 'ECD', '2026-03-20')).toEqual({
+      obligation: 'ECD', period: '2026-03-20', dueRule: 'ULTIMO_DIA_UTIL_JUNHO_OU_MES_SEGUINTE', dueDate: '2026-06-30', dueSource: expect.stringContaining('art. 5º § 3º'),
+      dueRuleParameterId: 'prz-ecd-situacao-especial',
+      pendingQuestion: 'A empresa encerrou a atividade em 20/03/2026. Houve extinção (baixa do CNPJ), cisão, fusão ou incorporação? Se sim, o prazo é este, e o arquivo é o de situação especial, que o sistema não gera: faça no programa da Receita. Se não, o prazo é 30/06/2027, com o arquivo do ano inteiro, pela tela do SPED.',
+    });
+    expect(uma(os, 'ECF', '2026-03-20')).toMatchObject({ dueDate: '2026-07-31', pendingQuestion: expect.stringContaining('Se não, o prazo é 30/07/2027') });
+  });
+
+  it.each<[string, Partial<PerfilDoAno>, string, string, string]>([
+    ['Simples até 2026: DEFIS', { regime: 'SIMPLES' }, 'DEFIS', '2026-12-10', '2027-01-31|31/03/2027'],
+    ['Simples desde 2027: no PGDAS-D do mês do evento', { regime: 'SIMPLES' }, 'PGDAS_D_ANUAL', '2027-03-20', '2027-04-20|31/03/2028'],
+    ['MEI: DASN-SIMEI', { regime: 'MEI' }, 'DASN_SIMEI', '2026-07-04', '2026-08-31|31/05/2027'],
+    ['Real: ECF', { regime: 'REAL', formaApuracaoIrpjCsll: 'ANUAL' }, 'ECF', '2026-12-10', '2027-03-31|30/07/2027'],
+  ])('encerrada no ano, %s', (_caso, p, obligation, fim, datas) => {
+    const [especial, normal] = datas.split('|');
+    const os = esperadas({ ...p, encerramentoAtividadeEm: fim }, Number(fim.slice(0, 4))).filter((o) => o.obligation === obligation);
+    expect(os).toEqual([expect.objectContaining({ period: fim, dueDate: especial, pendingQuestion: expect.stringContaining(`Se não, o prazo é ${normal}`) })]);
+  });
+
+  it('encerrada no ano: a pergunta que a obrigação já tinha continua; encerrada no ano seguinte, nada muda', () => {
+    const anjo = { condicoes: { ...PERFIL.condicoes, aporteInvestidorAnjo: null, livroCaixaSemEscrituracao: true } };
+    const antes = uma(esperadas(anjo, 2026), 'ECD', '2026')?.pendingQuestion;
+    const pergunta = uma(esperadas({ ...anjo, encerramentoAtividadeEm: '2026-03-20' }, 2026), 'ECD', '2026-03-20')?.pendingQuestion;
+    expect(antes).toEqual(expect.any(String));
+    expect(pergunta).toMatch(/A empresa encerrou a atividade em 20\/03\/2026/);
+    expect(pergunta?.startsWith(`${antes} `)).toBe(true);
+    expect(esperadas({ encerramentoAtividadeEm: '2027-01-01' }, 2026)).toEqual(esperadas({}, 2026));
   });
 
   it('prorrogação: a linha de vigência estreita rege só aquele ano; sem ela, o último dia útil de julho', () => {
