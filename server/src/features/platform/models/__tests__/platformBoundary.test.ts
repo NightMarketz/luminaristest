@@ -2,8 +2,8 @@
  * Regra `PL1` do `.dependency-cruiser.cjs` (PAIS-NA-BORDA F2, critério 6): a pasta comum não importa outra feature.
  * Lê o config e confere os padrões contra caminhos de exemplo; quem percorre o grafo de imports é o `npm run check:arch`.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 interface Lado {
   path: string;
@@ -86,14 +86,24 @@ describe('M1 aceita paises/<cc>/public/ como porta, com as cercas de porta (item
   });
 });
 
-describe('L6 libera por nome as portas puras de platform (dono, 23/12/2026)', () => {
-  const LIBERADAS = ['src/features/platform/public/dates.ts', 'src/features/platform/public/money.ts'];
+describe('L6 libera por nome as portas puras (dono, 23/12/2026: "Libera por critério")', () => {
   const regra = (name: string): Regra => forbidden.find((r) => r.name === name)!;
+  const RAIZ = resolve(__dirname, '../../../../..');
+  // Toda porta do repositório que a L6 libera, achada pela própria regra: porta nova na lista é conferida sem editar o teste.
+  const LIBERADAS = readdirSync(join(RAIZ, 'src/features'), { recursive: true, encoding: 'utf8' })
+    .map((f) => `src/features/${f.replace(/\\/g, '/')}`)
+    .filter((f) => new RegExp(String(regra('L6-model-dto-are-leaves').to.pathNot)).test(f));
   const l6Reprova = (de: string, para: string): boolean => {
     const { from, to } = regra('L6-model-dto-are-leaves');
     return casa(from, de) && casa(to, para);
   };
   const FOLHAS = ['src/features/packages/models/validity.ts', 'src/features/dp/dtos/DpVinculoDto.ts'];
+
+  it('a lista tem data e dinheiro', () => {
+    expect(LIBERADAS).toEqual(
+      expect.arrayContaining(['src/features/platform/public/dates.ts', 'src/features/platform/public/money.ts']),
+    );
+  });
 
   it.each(LIBERADAS)('model e dto importam %s', (porta) => {
     expect(FOLHAS.map((folha) => l6Reprova(folha, porta))).toEqual([false, false]);
@@ -109,14 +119,12 @@ describe('L6 libera por nome as portas puras de platform (dono, 23/12/2026)', ()
   });
 
   it('a policy (L5) não ganha a liberação', () => {
-    expect(LIBERADAS.map((porta) => casa(regra('L5-policy-is-pure').to, porta))).toEqual([true, true]);
+    expect(LIBERADAS.filter((porta) => !casa(regra('L5-policy-is-pure').to, porta))).toEqual([]);
   });
 
-  // A liberação só vale porque a porta é pura: se passar a reexportar um serviço, o motivo dela acaba.
-  it.each(LIBERADAS)('%s só reexporta de platform/models', (porta) => {
-    const arquivo = resolve(__dirname, '../../../../..', porta);
-    expect(existsSync(arquivo)).toBe(true);
-    const codigo = readFileSync(arquivo, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(codigo.trim()).toMatch(/^(export (type )?\{[^}]*\} from '\.\.\/models\/[\w.]+';\s*)+$/);
+  // O critério: a porta só reexporta `models/` da própria feature. Se passar a expor um serviço, sai da lista.
+  it.each(LIBERADAS)('%s só reexporta de models/', (porta) => {
+    const codigo = readFileSync(join(RAIZ, porta), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(codigo.trim()).toMatch(/^(export (type )?\{[^}]*\} from '\.\.\/models\/(?!.*\.\.)[\w./-]+';\s*)+$/);
   });
 });

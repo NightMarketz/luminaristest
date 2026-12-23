@@ -14,9 +14,9 @@ const PRISMA = '^src/lib/prisma\\.ts$';
 // F2 do ADR-PAIS-NA-BORDA (item 4): `paises/<cc>/public/` também é porta, com as mesmas cercas (M3, M4, L5/L6).
 const PUBLIC_DIR = '(public|paises/[^/]+/public)/';
 const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
-// ADR-ARCH-BOUNDARIES §1.5 (dono, chat, 23/12/2026: "Sim, libera"): portas de `platform` que model e dto podem importar por
-// valor (L6). São funções puras de data e dinheiro, que só reexportam `platform/models/`; `platformBoundary.test.ts` confere
-// isso. Porta nova entra aqui por decisão do dono, nunca por curinga: `public/` também guarda serviço (a trilha de auditoria).
+// ADR-ARCH-BOUNDARIES §1.5 (dono, 23/12/2026: "Sim, libera" e "Libera por critério"): portas que model e dto podem importar
+// por valor (L6). Critério: a porta só reexporta `models/` da própria feature, que a L6 já mantém longe de serviço e banco.
+// Porta nova entra pelo nome, no PR que a cria, nunca por curinga; `platformBoundary.test.ts` confere todas as da lista.
 const PORTA_PURA = '^src/features/platform/public/(dates|money)\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale

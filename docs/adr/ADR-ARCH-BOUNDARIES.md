@@ -179,10 +179,13 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 - **`M1`:** passa a aceitar `features/<x>/paises/<cc>/public/` como porta (F4, F7 e F8 precisam). A `P1` continua por cima: o centro não
   alcança `paises/`, com porta ou sem. A porta de país tem as mesmas cercas de `public/`: `M3` (não importa repositório), `M4`
   (`*.types.ts` só de `models/` e `dtos/`, inclusive os de `paises/`) e a porta executável que a `L5`/`L6` barram.
-- **Isenção temporária na `L6` (`SHIM_F2`):** `accounting/models/{dates,money}.ts` viraram uma linha que reexporta a porta de `platform`,
-  e um model não importa porta executável. Só esses dois arquivos escapam; a isenção sai com eles no PR-F2-5.
-- **Em aberto para o PR-F2-5** (lacuna `L-20261223-205332-ab84`): model, dto e policy que hoje importam `accounting/models/dates|money`
-  não podem importar `platform/public/{dates,money}` pela `L5`/`L6` como está.
+- **`L6` libera por nome as portas puras (`PORTA_PURA`)**, dono, 23/12/2026: *"Sim, libera"* (chat) e *"Libera por critério"*
+  (questionário). Lacuna `L-20261223-205332-ab84`.
+  - Critério: a porta só reexporta `models/` da própria feature (ou de `paises/<cc>/models/`), que a própria `L6` já impede de alcançar
+    serviço, repositório ou Prisma. Entra pelo nome, no PR que a cria, sem nova pergunta. Porta de serviço, como a auditoria, não entra.
+  - `platformBoundary.test.ts` acha pela regra toda porta liberada e reprova a que reexportar outra coisa.
+  - Nasce com `platform/public/dates.ts` e `money.ts`, que 59 arquivos de `models/` e `dtos/` usam. Escopo ficou de fora: nenhum model ou
+    dto o usa por valor (medido em 23/12). A `L5` não muda.
 - **Baseline:** 268 antes e 268 depois; o `.dependency-cruiser-known-violations.json` não mudou.
 - **Prova por plantio (23/12):** `platform/models/__sonda.ts` e `platform/paises/br/domain/__sondaBorda.ts` importando
   `accounting/models/AccountingScope`, e `accounting/services/__sondaP1.ts` importando uma porta `dp/paises/br/public/` ⇒
@@ -190,6 +193,8 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
   sondas de `platform/`), `x 5 dependency violations`. Sem o plantio: "no dependency violations found". Para a porta:
   `accounting/paises/br/services/__sondaM1.ts` importando `dp/paises/br/public/` passa; com a config anterior ao item 4, reprova por
   `M1-cross-feature-via-public`. Plantios removidos.
+- **Prova da `PORTA_PURA`:** com a troca do PR-F2-5 plantada nos 130 importadores (59 em `models/` e `dtos/`), `check:arch` sai com 0 erro
+  `L6`, contra os 68 que a revisão do #1828 contou na regra antiga. Sobram 18 erros de outras regras (`X1`, `F1`, `C1`, `LP1`, `M4`), tratados no item 16 do BRIEF. Desfeito.
 
 ## 2. Fronteiras aprovadas — my-app (`my-app/.dependency-cruiser.cjs`)
 
