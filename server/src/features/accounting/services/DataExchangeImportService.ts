@@ -28,7 +28,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { AuditService } from './AuditService';
-import type { ImportKind, ValidatedRow } from '../models/DataExchange.model';
+import { OPENING_BALANCE_IMPORT_SOURCE_TYPE, type ImportKind, type ValidatedRow } from '../models/DataExchange.model';
 import { validateImport, ImportHeaderError, type AccountLike } from './dataExchangeValidators';
 import {
   toJobResponse,
@@ -72,8 +72,6 @@ export interface IPoster {
 export interface IPeriodReader {
   findByYearMonth(scope: AccountingScope, year: number, month: number): Promise<{ status: string; closedAt: Date | null } | null>;
 }
-
-const OPENING_BALANCE_SOURCE_TYPE = 'ACCOUNTING_OPENING_BALANCE_IMPORT';
 
 /** XLSX files are ZIP-based (PK magic); everything else is treated as CSV/text. */
 function sniffFormat(buffer: Buffer, name: string): SpreadsheetFormat {
@@ -308,7 +306,7 @@ export class DataExchangeImportService {
         unitId: scope.unitId,
         date: first.postingDate,
         description: 'Saldos iniciais (importação)',
-        sourceType: OPENING_BALANCE_SOURCE_TYPE,
+        sourceType: OPENING_BALANCE_IMPORT_SOURCE_TYPE,
         extemporaneousReason: first.extemporaneousReason,
         sourceId: await this.openingSourceId(scope, fileSha),
         lines,
@@ -337,7 +335,7 @@ export class DataExchangeImportService {
     const base = 'di:' + createHash('sha256').update(`${fileSha}|opening`).digest('hex').slice(0, 40);
     for (let n = 1; ; n += 1) {
       const sourceId = n === 1 ? base : `${base}:${n}`;
-      const found = await this.poster.findEntryStanding(scope, OPENING_BALANCE_SOURCE_TYPE, sourceId);
+      const found = await this.poster.findEntryStanding(scope, OPENING_BALANCE_IMPORT_SOURCE_TYPE, sourceId);
       if (found?.standing !== 'REVERSED') return sourceId;
     }
   }
