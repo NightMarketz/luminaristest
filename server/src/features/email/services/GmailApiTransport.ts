@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import type { MailFailureType, MailMessage, MailSendOutcome, MailTransport } from './MailTransport';
+import { NullMailTransport, type MailFailureType, type MailMessage, type MailSendOutcome, type MailTransport } from './MailTransport';
 
 export interface GmailApiConfig {
   clientId: string;
@@ -129,6 +129,11 @@ function refusedByStatus(status: number): MailSendOutcome {
 function neverLeft(error: unknown): boolean {
   const cause = (error as { cause?: { code?: string; syscall?: string } }).cause;
   return NEVER_LEFT.has(cause?.code ?? '') || cause?.syscall === 'connect';
+}
+
+/** Sem as variáveis do remetente, o envio falha fechado (`platform_mail_not_configured`). */
+export function createPlatformMailTransport(config: GmailApiConfig | undefined): MailTransport {
+  return config ? new GmailApiTransport(config) : new NullMailTransport();
 }
 
 /** Palavra codificada (RFC 2047) de até 75 caracteres, sem partir um caractere. */
