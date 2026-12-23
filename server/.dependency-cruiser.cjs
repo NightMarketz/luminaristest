@@ -255,6 +255,26 @@ module.exports = {
       from: { path: '^src/' },
       to: { circular: true, viaNot: '^src/lib/factory\\.ts$' },
     },
+    // ---- PAIS-NA-BORDA F2 (PR-F2-1): a pasta comum não conhece domínio ----
+    {
+      name: 'PL1-platform-not-domain',
+      severity: 'error',
+      comment:
+        'F-PBF2-1 (a), dono, 23/12/2026: features/platform/ guarda o que todo módulo usa e não importa outra feature. ' +
+        'Precisa de algo de um domínio? Porta em platform/ports/ + adaptador no domínio, ligados no lib/factory.ts. ' +
+        'Nasce em 0 e nunca entra no known-violations.',
+      from: { path: '^src/features/platform/(?!paises/)', pathNot: TEST },
+      to: { path: '^src/features/(?!platform/)' },
+    },
+    {
+      name: 'PL1b-platform-country-public-only',
+      severity: 'error',
+      comment:
+        'platform/paises/<cc>/ só alcança outra feature pela porta public/ (a F7 põe ali o registro de tabelas legais). ' +
+        'Nasce em 0 e nunca entra no known-violations.',
+      from: { path: '^src/features/platform/paises/', pathNot: TEST },
+      to: { path: '^src/features/(?!platform/)', pathNot: '^src/features/[^/]+/(public|paises/[^/]+/public)/' },
+    },
     // ---- fronteira entre features — ADR-MODULE-BOUNDARIES §10 (ligadas em 24/11/2026, PR-2 do BRIEF) ----
     // A M2 (peça de feature em pasta de camada) entra por feature, a cada PR de renome (F-MBE-2 c).
     {
