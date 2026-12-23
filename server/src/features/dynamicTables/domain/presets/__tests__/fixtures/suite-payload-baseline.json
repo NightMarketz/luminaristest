@@ -1909,6 +1909,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -5320,6 +5328,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -8593,6 +8609,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -11887,6 +11911,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -15184,6 +15216,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -18728,6 +18768,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -22147,6 +22195,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -25428,6 +25484,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -28730,6 +28794,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -32035,6 +32107,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
