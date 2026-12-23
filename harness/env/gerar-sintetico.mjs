@@ -14,16 +14,24 @@ export const ARQUIVOS = [
   { exemplo: 'my-app/.env.example', destino: 'my-app/.env.local' },
 ];
 
+// Cumpre a política de senha: maiúscula, minúscula e número.
+function senhaDeTeste() {
+  return `Sint-9aA-${randomBytes(12).toString('hex')}`;
+}
+
 // As chaves que no exemplo são só um marcador de segredo. O resto é copiado do exemplo, que é versionado.
 const CHAVES_DE_TESTE = {
   JWT_SECRET: () => `sintetico-${randomBytes(32).toString('hex')}`,
   OPENAI_API_KEY: () => 'ci-dummy-openai-key',
-  SEED_ADMIN_PASSWORD: () => `Sint-9aA-${randomBytes(12).toString('hex')}`,
+  SEED_ADMIN_PASSWORD: senhaDeTeste,
+  SEED_ACCOUNTING_PASSWORD: senhaDeTeste,
 };
 
 /** O texto do arquivo gerado: mantém comentários e ordem, tira o comentário de fim de linha e troca os segredos. */
 export function sintetizar(exemplo) {
   const linhas = exemplo.replace(/\r\n/g, '\n').split('\n').map((linha) => {
+    // a única chave de teste que o exemplo traz comentada (vazia, ela venceria a variável exportada)
+    if (linha === '# SEED_ACCOUNTING_PASSWORD=') return `SEED_ACCOUNTING_PASSWORD=${CHAVES_DE_TESTE.SEED_ACCOUNTING_PASSWORD()}`;
     const par = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(linha);
     if (!par) return linha;
     const [, chave, bruto] = par;
