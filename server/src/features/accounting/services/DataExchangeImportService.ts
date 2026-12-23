@@ -2,7 +2,7 @@
  * DataExchangeImportService — importação contábil (planilha). FIRST-CLASS PRISMA.
  *
  * atomicUntil: postEntry
- *   commit 1 — razão: postEntry por grupo (sourceType='IMPORT_JOURNAL_ENTRIES' | 'ACCOUNTING_OPENING_BALANCE_IMPORT', sourceId = externalReference, ou `di:`+sha256(arquivo|entryKey; abertura: arquivo|opening) sem referência); gate de período dentro da tx
+ *   commit 1 — razão: postEntry por grupo (sourceType='IMPORT_JOURNAL_ENTRIES' | 'ACCOUNTING_OPENING_BALANCE_IMPORT', sourceId = externalReference, ou `di:`+sha256(arquivo|entryKey; abertura: arquivo|opening, com `:n` a partir do 2º lançamento do mesmo arquivo) sem referência); gate de período dentro da tx
  *              teste: DataExchangeImportService.test.ts › "posts one entry per group with sourceId=externalReference"
  *   commit 2 — subrazão: linha VALID → COMMITTED + targetId=entryId (update por linha, sem tx) e status do job + auditoria num runTransaction próprio
  *              teste: [sem teste — GAP-MAP] (commit 2 falhando com razão intacto não é exercitado)
@@ -65,12 +65,15 @@ export interface IPoster {
       lines: Array<{ accountCode: string; debitCents: number; creditCents: number }>;
     },
   ): Promise<{ id: string }>;
+  findEntryStanding(scope: AccountingScope, sourceType: string, sourceId: string): Promise<{ standing: 'LIVE' | 'REVERSED' | 'REINSTATED' } | null>;
 }
 
 /** Minimal period read surface for the preview's ITG 2000 item 36 check — satisfied by AccountingPeriodRepository. */
 export interface IPeriodReader {
   findByYearMonth(scope: AccountingScope, year: number, month: number): Promise<{ status: string; closedAt: Date | null } | null>;
 }
+
+const OPENING_BALANCE_SOURCE_TYPE = 'ACCOUNTING_OPENING_BALANCE_IMPORT';
 
 /** XLSX files are ZIP-based (PK magic); everything else is treated as CSV/text. */
 function sniffFormat(buffer: Buffer, name: string): SpreadsheetFormat {
@@ -282,7 +285,7 @@ export class DataExchangeImportService {
   }
 
   /**
-   * Opening balances commit as ONE balanced entry (all-or-nothing). Idempotent on FILE CONTENT:
+   * Opening balances commit as ONE balanced entry (all-or-nothing). Idempotent on FILE CONTENT while the entry stands:
    * the sourceId is derived from the file's sha256, so re-uploading the same file as a NEW job
    * dedups on the (userId,unitId,sourceType,sourceId) @@unique instead of double-posting. The old
    * `sourceId = jobId` keyed on the per-upload jobId, so a re-upload (new job → new jobId) never
@@ -305,11 +308,9 @@ export class DataExchangeImportService {
         unitId: scope.unitId,
         date: first.postingDate,
         description: 'Saldos iniciais (importação)',
-        sourceType: 'ACCOUNTING_OPENING_BALANCE_IMPORT',
+        sourceType: OPENING_BALANCE_SOURCE_TYPE,
         extemporaneousReason: first.extemporaneousReason,
-        // Deterministic on file content (one opening-balance entry per file), mirroring
-        // journalSourceId — re-upload of identical bytes dedups on the @@unique.
-        sourceId: 'di:' + createHash('sha256').update(`${fileSha}|opening`).digest('hex').slice(0, 40),
+        sourceId: await this.openingSourceId(scope, fileSha),
         lines,
       });
       for (const row of validRows) {
@@ -324,6 +325,20 @@ export class DataExchangeImportService {
         await this.repo.updateRow(scope, row.id, { errorCode: 'POST_FAILED', errorMessage: rowErrorMessage(e) });
       }
       return { committed: 0, failed: validRows.length };
+    }
+  }
+
+  /**
+   * Deterministic on file content, mirroring journalSourceId — re-upload of identical bytes dedups on the @@unique. A reversed entry keeps
+   * its key, so the file whose entry was reversed takes the next one (`…:2`, `…:3`); reusing the key would return the reversed entry as if
+   * it had been imported. Two commits at once read the same next key and the @@unique lets one post.
+   */
+  private async openingSourceId(scope: AccountingScope, fileSha: string): Promise<string> {
+    const base = 'di:' + createHash('sha256').update(`${fileSha}|opening`).digest('hex').slice(0, 40);
+    for (let n = 1; ; n += 1) {
+      const sourceId = n === 1 ? base : `${base}:${n}`;
+      const found = await this.poster.findEntryStanding(scope, OPENING_BALANCE_SOURCE_TYPE, sourceId);
+      if (found?.standing !== 'REVERSED') return sourceId;
     }
   }
 
