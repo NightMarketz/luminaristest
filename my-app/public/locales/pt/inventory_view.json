@@ -14,7 +14,10 @@
     "unit_value": "Valor Unit.",
     "physical_balance": "Saldo Físico",
     "reserved": "Reserva",
-    "available": "Disponível"
+    "available": "Disponível",
+    "average_cost": "Custo médio",
+    "total_value": "Valor total",
+    "margin": "Margem"
   },
   "tooltips": {
     "physical_balance": "Quantidade total em estoque físico, incluindo itens reservados para pedidos.",
@@ -102,5 +105,63 @@
   "actions": {
     "register_movement": "Registrar Movimentação",
     "save_price": "Salvar (Enter)"
+  },
+  "valued": {
+    "choose_unit": "Escolha uma unidade para ver custo e valor do estoque.",
+    "unit_placeholder": "Unidade...",
+    "loading": "Carregando o valor do estoque...",
+    "forbidden": "Sem permissão para ver o valor do estoque.",
+    "load_error": "Não deu para carregar o valor do estoque.",
+    "retry": "Tentar de novo",
+    "to_classify": "Falta o contador classificar: {{value}}",
+    "unvalued": "Produtos sem valor: {{count}}",
+    "inform_cost": "Informar o custo",
+    "no_cost": "sem custo",
+    "empty": "Nenhum produto com valor no estoque ainda.",
+    "opening_stock": "Estoque inicial"
+  },
+  "entry": {
+    "opening_title": "Estoque inicial",
+    "valuation_title": "Informar o custo",
+    "date": "Data",
+    "product": "Produto",
+    "product_placeholder": "Escolha...",
+    "qty": "Quantidade",
+    "unit_cost": "Custo unitário (R$)",
+    "add_line": "Adicionar produto",
+    "remove": "Remover",
+    "remove_line": "Remover linha {{n}}",
+    "nothing_unvalued": "Nenhum produto está sem valor.",
+    "save": "Gravar",
+    "saving": "Gravando...",
+    "close": "Fechar",
+    "saved": "Estoque lançado.",
+    "stopped": "O ajuste foi registrado, mas não terminou.",
+    "go_to_valuation": "Informar o custo do que já existe",
+    "invalid_empty": "Informe o custo de pelo menos um produto.",
+    "invalid_too_many": "No máximo {{max}} produtos por vez.",
+    "invalid_product": "Escolha o produto de cada linha.",
+    "invalid_qty": "A quantidade é um número inteiro maior que zero.",
+    "invalid_cost": "O custo unitário é maior que zero, com até 2 casas. Ex.: 12,50",
+    "invalid_duplicate": "O mesmo produto está em duas linhas.",
+    "invalid_date": "Informe a data.",
+    "errors": {
+      "NO_RESPONSE": "Sem resposta do servidor. Tente de novo aqui mesmo, sem mudar nada: não sai em dobro.",
+      "FORBIDDEN": "Sem permissão para ajustar o estoque.",
+      "UNKNOWN": "Não deu para gravar. Confira os dados e tente de novo.",
+      "ADJUSTMENT_BUSY": "Este ajuste já está em andamento. Tente de novo em alguns instantes.",
+      "ADJUSTMENT_KEY_REUSED": "Este formulário já foi usado por outro ajuste. Feche e abra de novo.",
+      "ACCOUNTING_PERIOD_NOT_OPEN": "O mês desta data está fechado: reabra o mês ou use outra data.",
+      "PRODUCT_UNIT_MISSING": "Produto sem linha de estoque nesta unidade.",
+      "NOT_A_SALE_PRODUCT": "Só produto de venda entra no estoque com valor.",
+      "NOTHING_TO_VALUE": "A quantidade passa do que está sem valor.",
+      "OPENING_NOT_ALLOWED": "Estes produtos já têm estoque ou movimento e não entram como estoque inicial."
+    }
+  },
+  "blocked": {
+    "PHYSICAL_BLOCKED": "O estoque físico recusou o movimento: confira o saldo e as reservas e tente de novo.",
+    "ACCOUNTING_PERIOD_NOT_OPEN": "O mês do lançamento está fechado: reabra o mês ou use outra data.",
+    "LEDGER_BLOCKED": "O lançamento foi recusado: confira o plano de contas da unidade e tente de novo.",
+    "UNKNOWN": "Os passos ainda não terminaram. Tente de novo em alguns minutos."
   }
 }
