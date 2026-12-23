@@ -21,6 +21,8 @@ import { ChunkRepository } from '../features/documents/repositories/ChunkReposit
 import { DashboardLayoutRepository } from '../features/dashboardLayout/repositories/DashboardLayoutRepository';
 import { DocumentRepository } from '../features/documents/repositories/DocumentRepository';
 import { UserRepository } from '../features/users/repositories/UserRepository';
+import { RecoveryContactRepository } from '../features/users/repositories/RecoveryContactRepository';
+import type { IRecoveryContactRepository } from '../features/users/repositories/IRecoveryContactRepository';
 import { ChunkVectorRepository } from '../features/documents/repositories/ChunkVectorRepository';
 import { DynamicTableRepository } from '../features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTableVersionRepository, type IDynamicTableVersionRepository } from '../features/dynamicTables/repositories/DynamicTableVersionRepository';
@@ -906,6 +908,7 @@ export class ApplicationFactory {
 
   private readonly repositories: {
     user: IUserRepository;
+    recoveryContact: IRecoveryContactRepository; // segundo fator PR-1b (telefone de recuperação)
     chatMessage: IChatMessageRepository;
     chatInstance: IChatInstanceRepository;
     dashboardLayout: IDashboardLayoutRepository;
@@ -1189,6 +1192,7 @@ export class ApplicationFactory {
       dashboardLayout: new DashboardLayoutRepository(),
       document: new DocumentRepository(),
       user: new UserRepository(),
+      recoveryContact: new RecoveryContactRepository(),
       vector: new ChunkVectorRepository(() => getVecIndex().db),
       dynamicTable: new DynamicTableRepository(),
       dynamicTableVersion: new DynamicTableVersionRepository(),

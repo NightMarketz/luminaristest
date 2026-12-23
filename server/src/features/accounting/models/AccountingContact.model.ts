@@ -132,11 +132,8 @@ export function crcNumberUfs(normalized: string): string[] {
   return m[6] ? [m[1], m[6]] : [m[1]];
 }
 
-/** J930 campo 08 `FONE` — só dígitos, 10 (fixo) ou 11 (móvel) com DDD. Tira a máscara usual. */
-export function normalizePhone(value: string): string {
-  return value.replace(/[\s()\-+.]/g, '');
-}
-export const PHONE_RE = /^\d{10,11}$/;
+/** J930 campo 08 `FONE` — só dígitos, 10 (fixo) ou 11 (móvel) com DDD. Canônico em `lib/phone.ts`. */
+export { normalizePhone, PHONE_RE } from '../../../lib/phone';
 
 /**
  * Tabela de Unidades da Federação do SPED (`REGRA_TABELA_UF`, J930 campo 09). As 26 UFs + DF; não
