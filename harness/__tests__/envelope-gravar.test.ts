@@ -226,7 +226,8 @@ test('ca0c: a CLI real recusa --gravar com estado, caixa ou repositório trocado
   const cli = (env: NodeJS.ProcessEnv, ...args: string[]) => spawnSync(process.execPath, ['--import', TSX, CLI, ...args], {
     cwd: repo, encoding: 'utf8', env: { ...semOrigemTrocada(), ...env },
   });
-  const arvore = () => readdirSync(pasta, { recursive: true, encoding: 'utf8' }).sort().join('\n');
+  // a manutenção automática do git cria e apaga `maintenance.lock` sozinha, fora do que o teste mede (L-20261223-153603-b103)
+  const arvore = () => readdirSync(pasta, { recursive: true, encoding: 'utf8' }).filter((f) => !f.endsWith('maintenance.lock')).sort().join('\n');
   const entrada = join(repo, '.harness', 'entrada.json');
 
   const trocas: Record<string, string> = {
