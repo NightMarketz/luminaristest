@@ -102,3 +102,17 @@ it('16: 10 envios da conta em 24 janelas, o 11º não; outra conta recebe; a jan
   await ask('ana');
   expect(await sentTo(ana.id)).toBe(11);
 });
+
+it('quem chama recebe o controle antes de qualquer leitura de conta', async () => {
+  await account('ana');
+  const read = jest.spyOn(UserRepository.prototype, 'getUserByUsername');
+
+  const { done } = await service().request('ana', '10.0.0.1');
+  // O que o controller faz aqui (responder) roda antes de `done` começar.
+  await Promise.resolve();
+  expect(read).not.toHaveBeenCalled();
+
+  await done;
+  expect(read).toHaveBeenCalledTimes(1);
+  read.mockRestore();
+});
