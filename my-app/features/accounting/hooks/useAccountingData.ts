@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { accountingService } from '../../../lib/services/accounting.service';
 import type { TrialBalanceReport } from '../../../lib/services/accounting.service';
@@ -94,23 +95,29 @@ export function useAccountingData(governance?: GovernanceScope) {
     loadUnits();
   }, [loadUnits]);
 
+  const beginReport = useLatestRequest();
   const loadReport = useCallback(async (uid: string) => {
+    // Também quando não há o que buscar: a carga anterior em voo deixa de valer.
+    const isCurrent = beginReport();
     if (!uid || delegated) {
       setReport(null);
+      setLoadingReport(false);
       return;
     }
     setLoadingReport(true);
     setError(null);
     try {
       const r = await accountingService.getTrialBalance({ unitId: uid });
+      if (!isCurrent()) return;
       setReport(r);
     } catch {
+      if (!isCurrent()) return;
       setError(tRef.current('view.error.report', 'Falha ao carregar o balancete.'));
       setReport(null);
     } finally {
-      setLoadingReport(false);
+      if (isCurrent()) setLoadingReport(false);
     }
-  }, [tRef, delegated]);
+  }, [tRef, delegated, beginReport]);
 
   useEffect(() => {
     if (unitId) loadReport(unitId);

@@ -5,6 +5,7 @@ import {
   type PolicyVersionView,
 } from '../../../lib/services/policyVersions.service';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { resolveGovernanceError } from './governanceError';
 import { useActiveAssignment, type ActiveAssignment } from './useActiveAssignment';
 
@@ -61,15 +62,19 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
+  const beginPending = useLatestRequest();
   const reloadPending = useCallback(async () => {
+    const isCurrent = beginPending();
     if (!unitId) return;
     try {
       const rows = await policyVersionsService.list({ unitId, target, status: 'PROPOSED' });
+      if (!isCurrent()) return;
       setPending(rows[0] ?? null);
     } catch {
+      if (!isCurrent()) return;
       setPending(null);
     }
-  }, [unitId, target]);
+  }, [unitId, target, beginPending]);
 
   const reset = useCallback(() => {
     setError(null);
