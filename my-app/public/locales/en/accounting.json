@@ -3258,7 +3258,8 @@
       "RECEIPT_REVERSAL_INVARIANT_VIOLATED": "Receipt reversal is already in the ledger, but the title balance cannot carry it — operator review needed",
       "IMPOSTO_JA_RECOLHIDO": "Withheld tax already paid — reverse the tax payment before cancelling",
       "JCP_JA_PAGO": "JCP has a payment booked — reverse the payment and repeat the cancellation",
-      "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock"
+      "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock",
+      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan"
     }
   },
   "simples": {
