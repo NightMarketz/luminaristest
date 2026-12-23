@@ -83,3 +83,23 @@ describe('leituras lazy usadas pelo app', () => {
     expect(releaseTag()).toBe('r2');
   });
 });
+
+describe('ALLOWED_ORIGIN na subida (FIX-AUTH-CONTA #19)', () => {
+  const source = (value: string) => ({ NODE_ENV: 'test', DATABASE_URL: 'file:./x.db', ALLOWED_ORIGIN: value });
+
+  it.each([
+    'https://cliente.exemplo/',
+    'https://cliente.exemplo/api',
+    'https://cliente.exemplo:443',
+    'cliente.exemplo',
+    'localhost:3000',
+    'https://a.exemplo,https://b.exemplo',
+    '*',
+  ])('%s: o servidor não sobe e a mensagem cita a variável', (value) => {
+    expect(() => validateEnv(source(value))).toThrow(/ALLOWED_ORIGIN/);
+  });
+
+  it.each(['https://cliente.exemplo', 'http://localhost:3000', 'http://127.0.0.1:8080', ''])('%s: sobe', (value) => {
+    expect(() => validateEnv(source(value))).not.toThrow();
+  });
+});

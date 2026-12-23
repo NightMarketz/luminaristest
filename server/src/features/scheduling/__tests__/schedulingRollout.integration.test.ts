@@ -149,15 +149,19 @@ describe('rollout da escala numa instância de antes dela', () => {
     const effects = { afterDataWrite: () => undefined, afterStructureWrite: async () => undefined };
     const create = DynamicTableService.prototype.createTableData;
     // A migração grava padrão e turnos dentro de `runInTransaction` (scripts/scheduling-rollout.ts): o turno recusado
-    // faz o banco desfazer o padrão. Não há compensação com `deleteTableData`; a asserção de `schedules` vazio prova isso.
+    // faz o banco desfazer o padrão. A asserção de `schedules` vazio mostra o efeito; o spy de `deleteTableData` que não é
+    // chamado mostra que não houve compensação (uma migração que apagasse o padrão com `deleteTableData` também deixaria vazio).
     const createSpy = jest.spyOn(DynamicTableService.prototype, 'createTableData').mockImplementation(async function (this: DynamicTableService, ...args) {
       if (args[1] === (await tableOf('scheduleShifts')).id) throw new Error('turno recusado');
       return create.apply(this, args);
     });
+    const deleteSpy = jest.spyOn(DynamicTableService.prototype, 'deleteTableData');
     try {
       await expect(runSchedulingRollout(now, effects)).rejects.toThrow();
+      expect(deleteSpy).not.toHaveBeenCalled();
     } finally {
       createSpy.mockRestore();
+      deleteSpy.mockRestore();
     }
     expect(await rows('schedules')).toEqual([]);
 

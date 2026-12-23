@@ -4,7 +4,8 @@
  */
 const http = require('http');
 
-const TOKEN_PLACEHOLDER = '__TOKEN__';
+// A sessão vai como no navegador: cookie do login + `Origin` da tela.
+const ORIGIN = process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
 const BASE = 'http://localhost:3001/api/analytics/data?key=';
 
 const ALL_KEYS = [
@@ -36,9 +37,9 @@ const ALL_KEYS = [
   'expenses.costPlannedVsUnplanned',
 ];
 
-function fetch(url, token) {
+function fetch(url, cookie) {
   return new Promise((resolve, reject) => {
-    const req = http.request(url, { headers: { Authorization: `Bearer ${token}` } }, res => {
+    const req = http.request(url, { headers: { Cookie: cookie, Origin: ORIGIN } }, res => {
       let body = '';
       res.on('data', c => body += c);
       res.on('end', () => {
@@ -58,12 +59,10 @@ async function login() {
       host: 'localhost', port: 3001, path: '/api/auth/login', method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
     }, res => {
-      let data = '';
-      res.on('data', c => data += c);
-      res.on('end', () => {
-        const d = JSON.parse(data);
-        resolve(d.data?.token || d.token || '');
-      });
+      // `nome=valor` do cookie de sessão; o resto do `Set-Cookie` são atributos para o navegador.
+      const session = (res.headers['set-cookie'] || []).find(c => c.includes('lumi_session='));
+      res.resume();
+      res.on('end', () => resolve(session ? session.split(';')[0] : ''));
     });
     req.on('error', reject);
     req.write(body);
@@ -72,13 +71,13 @@ async function login() {
 }
 
 async function main() {
-  const token = await login();
-  if (!token) throw new Error('Login failed — no token returned');
+  const cookie = await login();
+  if (!cookie) throw new Error('Login failed — no session cookie returned');
   console.log('✅ Logged in successfully\n');
 
   const results = {};
   for (const key of ALL_KEYS) {
-    const d = await fetch(BASE + encodeURIComponent(key), token);
+    const d = await fetch(BASE + encodeURIComponent(key), cookie);
     if (!d.success) {
       results[key] = { status: 'API_ERR', detail: d.message || d.error || JSON.stringify(d) };
       continue;
