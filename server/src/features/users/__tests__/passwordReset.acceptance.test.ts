@@ -303,3 +303,22 @@ describe('14: abrir sessão mata o link', () => {
     expect((await confirm(token)).status).toBe(200);
   });
 });
+
+describe('23: origem', () => {
+  const de = (path: string, origem: string) =>
+    request(app).post(path).set('X-Forwarded-For', nextIp()).set('Origin', origem);
+
+  it('de outro endereço: 403 nas duas, sem contar pedido; da tela: passa', async () => {
+    await account('ana');
+
+    for (const path of [REQUEST, CONFIRM]) {
+      const res = await de(path, 'https://outro.example').send({ loginId: 'ana' });
+      expect([res.status, res.body.code]).toEqual([403, 'CSRF_ORIGIN_MISMATCH']);
+    }
+    expect(await prisma.authThrottle.count()).toBe(0);
+
+    expect((await de(REQUEST, ORIGEM).send({ loginId: 'ana' })).status).toBe(200);
+    await done;
+    expect((await de(CONFIRM, ORIGEM).send({ token: tokenIn(sent[0]), newPassword: NEW })).status).toBe(200);
+  });
+});
