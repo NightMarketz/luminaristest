@@ -17,7 +17,7 @@ export class X8ObrigacaoAdapter implements ObligationHandlerPort {
   readonly confirmation: ObligationConfirmationPort;
 
   constructor(
-    private readonly service: Pick<PisCofinsAssessmentService, 'previewPeloSistema' | 'confirmarPeloSistema'>,
+    private readonly service: Pick<PisCofinsAssessmentService, 'previewPeloSistema' | 'recalcularPeloSistema' | 'confirmarPeloSistema'>,
     private readonly repo: Pick<ITaxAssessmentRepository, 'findConfirmedByYear' | 'findMany'>,
     mit: Pick<IMitExportRepository, 'findByYear'>,
     provisao: Pick<TaxAssessmentService, 'reconcileProvisaoPeloSistema'>,
@@ -26,6 +26,7 @@ export class X8ObrigacaoAdapter implements ObligationHandlerPort {
       chain: 'CONTINUOUS', // o saldo credor passa de dezembro para janeiro
       tributos: { PIS: 'PIS', COFINS: 'COFINS' },
       alvo: (period) => ({ anoCalendario: Number(period.slice(0, 4)), periodo: `M${period.slice(5)}` }),
+      previewSchema: PisCofinsPreviewSchema,
       confirmSchema: PisCofinsConfirmSchema,
       service,
       provisao,

@@ -1,5 +1,5 @@
 /**
- * BE-INCR-CICLO-FISCAL PR-2 (BRIEF item 17; critérios 5, 6 e 12) — a rotina confirma e provisiona, com
+ * BE-INCR-CICLO-FISCAL PR-2 (BRIEF itens 17 e 18; critérios 5, 6 e 12) — a rotina confirma, provisiona e confere depois, com
  * os serviços donos de verdade (pela factory) sobre SQLite real. Toda prova termina no razão: uma provisão viva por tributo e
  * competência, do valor da apuração.
  *
@@ -13,7 +13,7 @@ import { getFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { PisCofinsAssessmentService } from '@/features/accounting/services/PisCofinsAssessmentService';
-import { ATOR_PLATAFORMA } from '@/features/accounting/services/TaxAssessmentRecalcService';
+import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA } from '@/features/accounting/services/TaxAssessmentRecalcService';
 import { PisCofinsConfirmSchema } from '@/features/accounting/dtos/PisCofinsDto';
 import { TaxAssessmentConfirmSchema } from '@/features/accounting/dtos/TaxAssessmentDto';
 import { UpsertCompanyFiscalProfileSchema } from '@/features/accounting/dtos/CompanyFiscalProfileDto';
@@ -110,7 +110,7 @@ const documento = (pj: Pj, ibs: bigint | null) =>
     },
   });
 
-describe('CICLO-FISCAL PR-2 — a rotina confirma', () => {
+describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (item 18)', () => {
   beforeAll(() => pushTestSchema(), 120_000);
   afterEach(async () => {
     jest.useRealTimers();
@@ -412,6 +412,123 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma', () => {
       await passar('2026-12-08');
       expect((await vivas(pj)).filter((v) => v.startsWith('M11'))).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
       await razaoConfere(pj);
+    }, 240_000);
+  });
+
+  describe('item 18', () => {
+    it('receita nova no mês confirmado: na política refaz, e a provisão antiga sai do razão; fora dela só avisa, uma vez', async () => {
+      const [dentro, fora] = [await novaPj({ PIS_COFINS: '2026-11-20' }), await novaPj()];
+      for (const pj of [dentro, fora]) await receita(pj, '2026-11-10');
+      naData('2026-12-02T15:00:00.000Z');
+      await pisCofins(fora);
+      await passar('2026-12-07');
+      for (const pj of [dentro, fora]) await receita(pj, '2026-11-20');
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 1 });
+
+      expect(await vivas(dentro)).toEqual(['M11 PIS 130000', 'M11 COFINS 600000']);
+      expect((await apuracoes(dentro)).map((r) => r.status).sort()).toEqual(['CONFIRMED', 'CONFIRMED', 'SUPERSEDED', 'SUPERSEDED']);
+      expect(await oc(dentro, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: null, sourceId: (await apuracoes(dentro, 'CONFIRMED'))[0].id, preview: { taxes: { PIS: { payableCents: '130000' } } } });
+      expect(await vivas(fora)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+      expect((await oc(fora, 'COFINS')).notice).toBe('O valor desta apuração mudou depois de confirmada. Confira e confirme de novo.');
+      for (const pj of [dentro, fora]) await razaoConfere(pj);
+
+      const antes = [await foto(dentro), await foto(fora)];
+      expect(await passar('2026-12-09')).toMatchObject({ failures: 0, confirmed: 0 });
+      expect([await foto(dentro), await foto(fora)]).toEqual(antes);
+    }, 240_000);
+
+    it('já entrou no MIT: só avisa, e não refaz nem com a família ligada', async () => {
+      const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
+      await receita(pj, '2026-11-10');
+      await passar('2026-12-07');
+      const [pis] = await apuracoes(pj);
+      await prisma.mitExport.create({ data: { userId: pj.id, anoCalendario: 2026, mes: 11, sha256: 'x', apuracaoIds: [pis.id], geradoPorId: pj.id } });
+      await receita(pj, '2026-11-20');
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 0 });
+      expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+      expect(await oc(pj, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: AVISO_VALOR_MUDOU_APOS_ENTREGA });
+      const antes = await foto(pj);
+      await passar('2026-12-09');
+      expect(await foto(pj)).toEqual(antes);
+    }, 240_000);
+
+    it('a pessoa confirmou antes de ligar: só avisa; confirmou depois de ligar: refaz; venda pendente ou aviso novo seguram a refeita', async () => {
+      const [antesDeLigar, depois] = [await novaPj(), await novaPj({ PIS_COFINS: '2026-11-20' })];
+      naData('2026-12-02T15:00:00.000Z');
+      for (const pj of [antesDeLigar, depois]) {
+        await receita(pj, '2026-11-10');
+        await pisCofins(pj);
+      }
+      await ligar(antesDeLigar, '2026-12-03', ['PIS_COFINS']);
+      for (const pj of [antesDeLigar, depois]) await receita(pj, '2026-11-20');
+      const venda = await prisma.reconcilePendingItem.create({ data: { userId: depois.id, unitId: depois.unitId, sourceType: 'sale.finalized', sourceId: 'v1', reasonCode: 'FAILED', reasonDetail: 'x', firstSeenAt: new Date('2026-11-25T12:00:00.000Z') } });
+      expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 0 });
+      expect((await oc(depois, 'PIS')).notice).toBe('O valor desta apuração mudou depois de confirmada. A rotina não confirma: 1 venda(s) ou evento(s) ainda não chegaram à contabilidade.');
+      await prisma.reconcilePendingItem.update({ where: { id: venda.id }, data: { resolvedAt: new Date() } });
+
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 1 });
+      expect(await vivas(depois)).toEqual(['M11 PIS 130000', 'M11 COFINS 600000']);
+      expect(await vivas(antesDeLigar)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+      expect((await oc(antesDeLigar, 'PIS')).notice).toMatch(/^O valor desta apuração mudou depois de confirmada\. Este período é anterior/);
+      for (const pj of [antesDeLigar, depois]) await razaoConfere(pj);
+    }, 240_000);
+
+    it('cascata: o 1º trimestre refeito derruba o 2º, e a mesma passada o refaz; se o 2º é da pessoa, nenhum dos dois é tocado', async () => {
+      const [daRotina, daPessoa] = [await novaPj({ IRPJ_CSLL: '2026-03-01' }), await novaPj()];
+      for (const pj of [daRotina, daPessoa]) for (const dia of ['2026-02-10', '2026-05-10']) await receita(pj, dia);
+      naData('2026-07-02T15:00:00.000Z');
+      await irpjCsll(daPessoa, 'T01', '480000', '288000');
+      await irpjCsll(daPessoa, 'T02', '480000', '288000');
+      await prisma.taxAssessment.updateMany({ where: { userId: daPessoa.id, periodo: 'T01' }, data: { confirmedById: ATOR_PLATAFORMA } });
+      await ligar(daPessoa, '2026-07-03', ['IRPJ_CSLL']);
+      expect(await passar('2026-07-10')).toMatchObject({ failures: 0, confirmed: 2 });
+
+      for (const pj of [daRotina, daPessoa]) await receita(pj, '2026-03-10', 50_000_00);
+      expect(await passar('2026-07-13')).toMatchObject({ failures: 0, confirmed: 2 });
+      expect(await vivas(daRotina)).toEqual(['T01 IRPJ 720000', 'T01 CSLL 432000', 'T02 IRPJ 480000', 'T02 CSLL 288000']);
+      expect((await apuracoes(daRotina))).toHaveLength(8);
+      for (const t of ['2026-T01', '2026-T02']) expect(await oc(daRotina, 'DARF_IRPJ', t)).toMatchObject({ state: 'CONFIRMED', notice: null });
+      expect(await apuracoes(daPessoa)).toHaveLength(4);
+      expect((await oc(daPessoa, 'DARF_CSLL', '2026-T01')).notice).toContain('Refazê-la derruba a de 2026-T02, que a rotina não pode refazer.');
+      for (const pj of [daRotina, daPessoa]) await razaoConfere(pj);
+      const antes = await foto(daRotina);
+      await passar('2026-07-14');
+      expect(await foto(daRotina)).toEqual(antes);
+    }, 240_000);
+
+    it('apuração sem a entrada guardada: não refaz, só avisa', async () => {
+      const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
+      await receita(pj, '2026-11-10');
+      naData('2026-12-02T15:00:00.000Z');
+      await pisCofins(pj);
+      await prisma.$executeRaw`UPDATE tax_assessments SET entradaInformada = NULL WHERE userId = ${pj.id}`;
+      await receita(pj, '2026-11-20');
+      expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 0 });
+      expect((await oc(pj, 'PIS')).notice).toBe('Confirmada antes de o sistema guardar o que foi informado: não dá para conferir se o valor mudou.');
+      const antes = await foto(pj);
+      await passar('2026-12-08');
+      expect(await foto(pj)).toEqual(antes);
+    }, 240_000);
+
+    it('IBS e CBS: a rotina confirma cada um por si e, quando o valor muda, só avisa', async () => {
+      const pj = await novaPj({ IBS_CBS: '2027-01-04' }, { ano: 2027 });
+      await documento(pj, 10_00n);
+      await passar('2027-03-05');
+      const linhas = () => prisma.consumptionTaxAssessment.findMany({ where: { userId: pj.id, mes: 2 }, orderBy: { tributo: 'asc' } });
+      expect((await linhas()).map((r) => [r.tributo, r.confirmedById, r.saldoCents])).toEqual([['CBS', ATOR_PLATAFORMA, 0n], ['IBS', ATOR_PLATAFORMA, 1000n]]);
+      const ibs = (await linhas())[1];
+      expect(await oc(pj, 'IBS', '2027-02')).toMatchObject({ state: 'CONFIRMED', sourceId: ibs.id, notice: null });
+      const provisao = () => prisma.journalEntry.findMany({ where: { userId: pj.id, sourceId: ibs.id } });
+      expect((await provisao()).map((e) => [e.id, e.status])).toEqual([[ibs.provisaoEntryId, 'Posted']]);
+
+      await documento(pj, 5_00n);
+      expect(await passar('2027-03-08')).toMatchObject({ confirmed: 0 });
+      expect(await linhas()).toHaveLength(2);
+      expect((await oc(pj, 'IBS', '2027-02')).notice).toBe('O valor desta apuração mudou depois de confirmada. Confira e confirme de novo.');
+      expect((await oc(pj, 'CBS', '2027-02')).notice).toBeNull();
+      const antes = await foto(pj);
+      await passar('2027-03-09');
+      expect(await foto(pj)).toEqual(antes);
     }, 240_000);
   });
 });

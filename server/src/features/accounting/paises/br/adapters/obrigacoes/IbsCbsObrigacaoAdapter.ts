@@ -18,7 +18,7 @@ export class IbsCbsObrigacaoAdapter implements ObligationHandlerPort {
     private readonly service: Pick<IbsCbsAssessmentService, 'previewPeloSistema' | 'confirmarPeloSistema' | 'reconcileProvisaoPeloSistema'>,
     private readonly repo: Pick<IConsumptionTaxAssessmentRepository, 'findMany'>,
   ) {
-    this.confirmation = new ConfirmacaoDeIbsCbs(service, repo);
+    this.confirmation = new ConfirmacaoDeIbsCbs(service, repo, (scope, occurrence) => this.preview(scope, occurrence));
   }
 
   async lastConfirmedUnit(ownerUserId: string, fiscalYear: number): Promise<string | null> {

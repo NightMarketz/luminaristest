@@ -27,7 +27,7 @@ export const ATOR_PLATAFORMA = 'PLATFORM';
 
 /** Item 10 (dono 07/10: "Entrou num arquivo MIT") — a substituída já tinha ido para o MIT/DCTFWeb. */
 export const AVISO_VALOR_MUDOU_APOS_ENTREGA =
-  'Valor mudou depois da entrega: um parâmetro legal retroativo mudou esta apuração e a anterior já estava num arquivo MIT gerado — confira a declaração retificadora e a guia complementar (o sistema não emite sozinho).';
+  'Valor mudou depois da entrega: um dado ou parâmetro legal do período mudou, e a apuração anterior já estava num arquivo MIT gerado — confira a declaração retificadora e a guia complementar (o sistema não emite sozinho).';
 
 /** Item 10 (dono 07/10: "Gravar a entrada; antigas viram aviso") — o job não tem com que reconfirmar. */
 export const avisoReconfirme = (motivo: string): string => `Parâmetro legal mudou — reconfirme esta apuração (${motivo}).`;
@@ -53,7 +53,7 @@ export function familiasDaLinha(linha: Pick<LegalParameter, 'tabela' | 'chave'> 
   }
 }
 
-const mesmosValores = (rec: RecalculoView, linhas: TaxAssessment[]): boolean =>
+export const mesmosValores = (rec: RecalculoView, linhas: TaxAssessment[]): boolean =>
   linhas.every((l) => {
     const r = rec.linhas[l.tributo];
     return (

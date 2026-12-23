@@ -32,7 +32,7 @@ export interface ComplianceCycleSummary {
   unchanged: number;
   /** Ocorrências concluídas porque o registro próprio apareceu. */
   completed: number;
-  /** Apurações que a rotina confirmou. */
+  /** Apurações que a rotina confirmou, ou refez. */
   confirmed: number;
 }
 
@@ -103,7 +103,7 @@ const reevaluated = (row: TaxObligationOccurrence): boolean => row.sourceId === 
  * (ADR-DOMAIN-MOTOR-rejected §3): lista de tratadores e ordem são fixas no código.
  *
  * atomicUntil: a ocorrência acompanha a apuração, nunca o contrário; nenhum `postEntry` aqui, só pelos serviços donos.
- *   commit 1 — razão: é do serviço dono (`ObligationConfirmationPort.confirm`), com o cabeçalho dele;
+ *   commit 1 — razão: é do serviço dono (`ObligationConfirmationPort.confirm`/`reconfirm`), com o cabeçalho dele;
  *   commit 2 — a ocorrência passa a `CONFIRMED` e aponta para a apuração, com controle de versão;
  *   reconcile — a passada seguinte: acha a apuração viva e a adota sem confirmar de novo, e completa a provisão que faltou;
  *   fora da tx — a prévia e a elegibilidade (`autoConfirmBlock`); o serviço dono confere o valor dentro da tx dele.
@@ -311,7 +311,7 @@ export class ComplianceCycleService {
   /**
    * Uma família, do período mais antigo ao mais novo, através dos anos. A falha de um período não impede os outros: a ordem que
    * importa é o serviço dono que cobra. `false` = algo falhou. Com `only` (o reprocessamento pedido por uma pessoa), só o
-   * período dela, e o erro sobe.
+   * período dela, e os seguintes se ele foi refeito; aí o erro sobe.
    */
   private async runFamily(handler: ObligationHandlerPort, ownerUserId: string, years: readonly FiscalYear[], today: string, summary: ComplianceCycleSummary, only?: TaxObligationOccurrence): Promise<boolean> {
     const attempt = only ? async (_context: object, step: () => Promise<void>) => (await step(), true) : this.attempt.bind(this);
@@ -330,13 +330,14 @@ export class ComplianceCycleService {
         const { year, period, rows } = group;
         if (!units.has(year.fiscalYear) || !rows.some((r) => this.isDue(r, today, handler))) continue;
         const unitId = units.get(year.fiscalYear) ?? null;
+        let redone = false;
         ok =
           (await attempt({ ownerUserId, fiscalYear: year.fiscalYear, family: handler.family, obligation: lane.join(', '), period }, async () => {
             if (!handler.confirmation) return this.run(handler, ownerUserId, unitId, rows[0], year.hasProfile, summary);
             const chain = handler.confirmation.chain === 'YEAR' ? groups.filter((g) => g.year === year) : groups;
-            await this.runGroup({ handler, port: handler.confirmation, ownerUserId, today, group, chain, size: lane.length, unitId, summary, only: only?.id });
+            redone = await this.runGroup({ handler, port: handler.confirmation, ownerUserId, today, group, chain, size: lane.length, unitId, summary, only: only?.id });
           })) && ok;
-        if (only) break;
+        if (only && !redone) break;
       }
     }
     return ok;
@@ -365,11 +366,13 @@ export class ComplianceCycleService {
     return [...groups.values()].sort((a, b) => (order(a) < order(b) ? -1 : 1));
   }
 
-  /** Item 17 — a apuração viva, de quem for, é adotada; sem ela, a rotina confirma. */
-  private async runGroup(run: GroupRun): Promise<void> {
+  /** Itens 17 e 18. `true` = a apuração foi refeita e as seguintes da cadeia caíram. */
+  private async runGroup(run: GroupRun): Promise<boolean> {
     const found = await run.port.find(run.ownerUserId, run.group.rows[0]);
-    const live = found?.live ? found : await this.confirm(run, found);
-    if (live) await this.adopt(run, live, live.notice);
+    if (found?.live) return this.follow(run, found);
+    const confirmed = await this.confirm(run, found);
+    if (confirmed) await this.adopt(run, confirmed, null);
+    return false;
   }
 
   /**
@@ -397,6 +400,49 @@ export class ComplianceCycleService {
     const why = block ? block.reason : foreseen(failure);
     for (const [i, row] of open.entries()) if (!run.only || run.only === row.id) await this.settle(ownerUserId, row, unitId, outcomes[i], summary, why);
     if (failure && why === null) throw failure;
+    return null;
+  }
+
+  /** Item 18 — confere a viva a cada passada: refaz, ou só avisa. `true` = refeita, e as seguintes da cadeia caíram. */
+  private async follow(run: GroupRun, live: ConfirmedAssessment): Promise<boolean> {
+    const { port, ownerUserId, group, summary } = run;
+    let warning: string | null | undefined;
+    try {
+      warning = await this.review(run, live);
+      if (warning === undefined) await port.reconfirm!(platformScope(ownerUserId, live.unitId), group.rows[0], live);
+    } catch (error) {
+      const why = foreseen(error);
+      if (why === null) throw error;
+      warning = `Não deu para conferir se o valor mudou: ${why}`;
+    }
+    if (warning === undefined) summary.confirmed += 1;
+    await this.adopt(run, (warning === undefined ? await port.find(ownerUserId, group.rows[0]) : null) ?? live, warning ?? null);
+    return warning === undefined;
+  }
+
+  /** O aviso a mostrar na confirmada (`null` = nenhum); `undefined` = o valor mudou e a rotina pode refazê-la. */
+  private async review(run: GroupRun, live: ConfirmedAssessment): Promise<string | null | undefined> {
+    const { port, ownerUserId, group } = run;
+    if (!group.year.hasProfile) return live.notice;
+    if (!live.input) return live.notice ?? 'Confirmada antes de o sistema guardar o que foi informado: não dá para conferir se o valor mudou.';
+    if (!(await port.changed(platformScope(ownerUserId, live.unitId), group.rows[0], live))) return live.notice;
+    const delivered = await port.delivered(ownerUserId, group.rows[0]);
+    if (delivered) return delivered;
+    const block = await this.blockRedo(run, live);
+    return block ? `O valor desta apuração mudou depois de confirmada. ${block.reason ?? 'Confira e confirme de novo.'}` : undefined;
+  }
+
+  /** Refazer uma apuração derruba as seguintes da cadeia: só se refaz quando a rotina pode refazer todas. */
+  private async blockRedo(run: GroupRun, live: ConfirmedAssessment): Promise<AutoConfirmBlock | null> {
+    const { port, ownerUserId, group, chain } = run;
+    if (!port.reconfirm) return { outOfReach: true, reason: null };
+    for (const next of chain.slice(chain.indexOf(group))) {
+      const assessment = next === group ? live : await port.find(ownerUserId, next.rows[0]);
+      if (!assessment?.live) continue;
+      const rows = openRows(next).map((row) => ({ ...row, informedInput: assessment.input as Prisma.JsonValue }));
+      const block = await this.blockFor(run, next, assessment, rows, await this.evaluateAll({ ...run, group: next }, rows, assessment.unitId));
+      if (block) return next === group ? block : { ...block, reason: `Refazê-la derruba a de ${next.period}, que a rotina não pode refazer. ${block.reason ?? ''}`.trim() };
+    }
     return null;
   }
 

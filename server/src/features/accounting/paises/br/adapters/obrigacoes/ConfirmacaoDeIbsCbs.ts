@@ -3,12 +3,12 @@ import { splitExtinto } from '../../../../../../lib/ibsCbsApuracao';
 import type { AccountingScope } from '../../../../models/AccountingScope';
 import type { OccurrencePreview } from '../../../../models/complianceCycle';
 import type { MemoriaLinha } from '../../../../models/taxAssessmentCalc';
-import type { ConfirmedAssessment, ObligationConfirmationPort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
+import type { ConfirmedAssessment, ObligationConfirmationPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import type { IConsumptionTaxAssessmentRepository } from '../../../../repositories/IConsumptionTaxAssessmentRepository';
 import type { IbsCbsAssessmentService } from '../../../../services/IbsCbsAssessmentService';
 import { ultimaPessoa } from './ConfirmacaoDeDoisTributos';
 
-/** CICLO-FISCAL PR-2 (item 17) — a CBS e o IBS se confirmam cada um por si. */
+/** CICLO-FISCAL PR-2 (itens 17 e 18) — a CBS e o IBS se confirmam cada um por si e nunca se refazem sozinhos (dono, 23/10: "Só aviso"). */
 export class ConfirmacaoDeIbsCbs implements ObligationConfirmationPort {
   readonly joint = false;
   readonly chain = 'CONTINUOUS';
@@ -16,6 +16,7 @@ export class ConfirmacaoDeIbsCbs implements ObligationConfirmationPort {
   constructor(
     private readonly service: Pick<IbsCbsAssessmentService, 'confirmarPeloSistema' | 'reconcileProvisaoPeloSistema'>,
     private readonly repo: Pick<IConsumptionTaxAssessmentRepository, 'findMany'>,
+    private readonly previa: (scope: AccountingScope, occurrence: OccurrenceRef) => Promise<PreviewOutcome>,
   ) {}
 
   async find(ownerUserId: string, { obligation, period }: OccurrenceRef): Promise<ConfirmedAssessment | null> {
@@ -45,6 +46,14 @@ export class ConfirmacaoDeIbsCbs implements ObligationConfirmationPort {
 
   async provision(scope: AccountingScope, { records }: ConfirmedAssessment): Promise<void> {
     for (const { sourceId } of Object.values(records)) await this.service.reconcileProvisaoPeloSistema(scope, sourceId);
+  }
+
+  /** Com alíquota provisória não há o que comparar: a confirmada nunca a usou. */
+  async changed(scope: AccountingScope, occurrence: OccurrenceRef, { records }: ConfirmedAssessment): Promise<boolean> {
+    const { preview, prerequisites } = await this.previa(scope, occurrence);
+    if (prerequisites.length > 0) return false;
+    const [antes, agora] = [records[occurrence.obligation].preview, preview].map((p) => p?.taxes[occurrence.obligation]);
+    return antes?.dueCents !== agora?.dueCents || antes?.payableCents !== agora?.payableCents;
   }
 
   async delivered(): Promise<string | null> {

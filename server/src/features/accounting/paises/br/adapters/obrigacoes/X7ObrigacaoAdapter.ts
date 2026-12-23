@@ -17,7 +17,7 @@ export class X7ObrigacaoAdapter implements ObligationHandlerPort {
   readonly confirmation: ObligationConfirmationPort;
 
   constructor(
-    private readonly service: Pick<TaxAssessmentService, 'previewPeloSistema' | 'confirmarPeloSistema' | 'reconcileProvisaoPeloSistema'>,
+    private readonly service: Pick<TaxAssessmentService, 'previewPeloSistema' | 'recalcularPeloSistema' | 'confirmarPeloSistema' | 'reconcileProvisaoPeloSistema'>,
     private readonly repo: Pick<ITaxAssessmentRepository, 'findConfirmedByYear' | 'findMany'>,
     mit: Pick<IMitExportRepository, 'findByYear'>,
   ) {
@@ -25,6 +25,7 @@ export class X7ObrigacaoAdapter implements ObligationHandlerPort {
       chain: 'YEAR',
       tributos: TRIBUTO,
       alvo: (period) => ({ anoCalendario: Number(period.split('-')[0]), periodo: period.split('-')[1] }),
+      previewSchema: TaxAssessmentPreviewSchema,
       confirmSchema: TaxAssessmentConfirmSchema,
       service,
       provisao: service,

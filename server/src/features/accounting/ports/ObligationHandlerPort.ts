@@ -58,8 +58,12 @@ export interface ObligationConfirmationPort {
   confirm(scope: AccountingScope, items: ReadonlyArray<{ occurrence: OccurrenceRef; preview: OccurrencePreview }>): Promise<void>;
   /** Completa a provisão: estorna a que sobrou e lança a que falta. Repetir não duplica. */
   provision(scope: AccountingScope, assessment: ConfirmedAssessment): Promise<void>;
+  /** A viva, recalculada com a entrada dela, dá outro valor? */
+  changed(scope: AccountingScope, occurrence: OccurrenceRef, assessment: ConfirmedAssessment): Promise<boolean>;
   /** Alguma versão do período já saiu do sistema: devolve o aviso para quando o valor muda depois disso. */
   delivered(ownerUserId: string, occurrence: OccurrenceRef): Promise<string | null>;
+  /** Substitui a viva pelo valor recalculado; as seguintes da cadeia caem. Ausente = a família só avisa. */
+  reconfirm?(scope: AccountingScope, occurrence: OccurrenceRef, assessment: ConfirmedAssessment): Promise<void>;
 }
 
 /**

@@ -4,17 +4,19 @@ import type { ConfirmedAssessment, ObligationConfirmationPort, OccurrenceRef } f
 import type { IMitExportRepository } from '../../../../repositories/IMitExportRepository';
 import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAssessmentRepository';
 import type { OccurrencePreview } from '../../../../models/complianceCycle';
-import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA, entrouNoMit } from '../../../../services/TaxAssessmentRecalcService';
-import type { TaxAssessmentService } from '../../../../services/TaxAssessmentService';
+import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA, entrouNoMit, mesmosValores } from '../../../../services/TaxAssessmentRecalcService';
+import type { RecalculoView, TaxAssessmentService } from '../../../../services/TaxAssessmentService';
 
-export interface Confirmacao<C> {
+export interface Confirmacao<P, C> {
   chain: ObligationConfirmationPort['chain'];
   /** Obrigação do calendário → tributo da apuração. */
   tributos: Readonly<Record<string, string>>;
   /** "2026-T03" → o ano e o período do serviço dono. */
   alvo(period: string): { anoCalendario: number; periodo: string };
+  previewSchema: { parse(raw: unknown): P };
   confirmSchema: { parse(raw: unknown): C };
   service: {
+    recalcularPeloSistema(scope: AccountingScope, input: P): Promise<RecalculoView>;
     confirmarPeloSistema(scope: AccountingScope, input: C, aviso: string | null): Promise<unknown>;
   };
   provisao: Pick<TaxAssessmentService, 'reconcileProvisaoPeloSistema'>;
@@ -22,12 +24,12 @@ export interface Confirmacao<C> {
   mit: Pick<IMitExportRepository, 'findByYear'>;
 }
 
-/** CICLO-FISCAL PR-2 (item 17) — IRPJ e CSLL, ou PIS e Cofins: duas linhas de `TaxAssessment` confirmadas numa chamada. */
-export class ConfirmacaoDeDoisTributos<C> implements ObligationConfirmationPort {
+/** CICLO-FISCAL PR-2 (itens 17 e 18) — IRPJ e CSLL, ou PIS e Cofins: duas linhas de `TaxAssessment` confirmadas numa chamada. */
+export class ConfirmacaoDeDoisTributos<P, C> implements ObligationConfirmationPort {
   readonly joint = true;
   readonly chain: ObligationConfirmationPort['chain'];
 
-  constructor(private readonly de: Confirmacao<C>) {
+  constructor(private readonly de: Confirmacao<P, C>) {
     this.chain = de.chain;
   }
 
@@ -54,17 +56,35 @@ export class ConfirmacaoDeDoisTributos<C> implements ObligationConfirmationPort 
   async confirm(scope: AccountingScope, items: Parameters<ObligationConfirmationPort['confirm']>[1]): Promise<void> {
     const { informedInput, period } = items[0].occurrence;
     const valor = Object.assign({}, ...items.map((i) => i.preview.taxes)) as OccurrencePreview['taxes'];
-    const expectedAPagarCents = Object.fromEntries(Object.values(this.de.tributos).map((t) => [t, valor[t]?.payableCents]));
-    const pedido = { ...((informedInput ?? {}) as object), unitId: scope.unitId, ...this.de.alvo(period), expectedAPagarCents };
-    await this.de.service.confirmarPeloSistema(scope, this.de.confirmSchema.parse(pedido), null);
+    await this.confirmar(scope, period, informedInput, (tributo) => valor[tributo]?.payableCents);
   }
 
   async provision(scope: AccountingScope, { records }: ConfirmedAssessment): Promise<void> {
     for (const { sourceId } of Object.values(records)) await this.de.provisao.reconcileProvisaoPeloSistema(scope, sourceId);
   }
 
+  async changed(scope: AccountingScope, { period }: OccurrenceRef, { input }: ConfirmedAssessment): Promise<boolean> {
+    const vivas = (await this.versoes(scope.ownerUserId, period)).filter((r) => r.status === 'CONFIRMED');
+    return !mesmosValores(await this.recalcular(scope, period, input), vivas);
+  }
+
   async delivered(ownerUserId: string, { period }: OccurrenceRef): Promise<string | null> {
     return (await entrouNoMit(this.de.mit, ownerUserId, await this.versoes(ownerUserId, period))) ? AVISO_VALOR_MUDOU_APOS_ENTREGA : null;
+  }
+
+  async reconfirm(scope: AccountingScope, { period }: OccurrenceRef, { input, records }: ConfirmedAssessment): Promise<void> {
+    const { linhas } = await this.recalcular(scope, period, input);
+    await this.confirmar(scope, period, input, (tributo) => linhas[tributo].aPagarCents.toString(), Object.values(records).map((r) => r.sourceId));
+  }
+
+  private recalcular(scope: AccountingScope, period: string, input: unknown): Promise<RecalculoView> {
+    return this.de.service.recalcularPeloSistema(scope, this.de.previewSchema.parse({ ...(input as object), unitId: scope.unitId, ...this.de.alvo(period) }));
+  }
+
+  private async confirmar(scope: AccountingScope, period: string, input: unknown, aPagar: (tributo: string) => string | undefined, supersedesIds?: string[]): Promise<void> {
+    const expectedAPagarCents = Object.fromEntries(Object.values(this.de.tributos).map((t) => [t, aPagar(t)]));
+    const pedido = { ...((input ?? {}) as object), unitId: scope.unitId, ...this.de.alvo(period), expectedAPagarCents, ...(supersedesIds ? { supersedesIds } : {}) };
+    await this.de.service.confirmarPeloSistema(scope, this.de.confirmSchema.parse(pedido), null);
   }
 
   private async versoes(ownerUserId: string, period: string): Promise<TaxAssessment[]> {

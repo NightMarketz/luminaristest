@@ -124,7 +124,7 @@ export function autoConfirmReach({
   return { outOfReach: true, reason: 'Este período é anterior à confirmação automática: confira a prévia e confirme você, ou marque como pago se foi apurado fora do sistema.' };
 }
 
-/** Item 17 — o que impede a rotina de confirmar; `null` = pode. */
+/** Item 17 — o que impede a rotina de confirmar; `null` = pode. Vale igual para refazer o que já foi confirmado (item 18). */
 export function autoConfirmBlock(f: AutoConfirmFacts): AutoConfirmBlock | null {
   const no = (reason: string | null): AutoConfirmBlock => ({ outOfReach: false, reason });
   return (
