@@ -34,6 +34,8 @@ const DECLARATION_STATES: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISIT
  * A dispensa que a ROTINA deu (sem autor) se reavalia: apareceu o fato, ela volta (dono, 23/12/2026). A de uma pessoa nunca.
  */
 const waivedByRoutine = (row: TaxObligationOccurrence): boolean => row.state === 'WAIVED' && row.markedById === null;
+/** Entregue ou paga por marcação de uma pessoa: a rotina só avisa. */
+const markedDone = (row: TaxObligationOccurrence): boolean => row.state === 'COMPLETED' && row.markedById !== null;
 const OUTDATED = 'O arquivo já gerado não vale mais como está: não o envie sem conferir.';
 
 /**
@@ -51,12 +53,14 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
       const declaration = this.deps.declarations.find((p) => p.obligations.includes(listed.obligation));
       if (!port && !declaration) continue;
       const states = port ? FILE_STATES : DECLARATION_STATES;
-      if (!this.isDue(listed, states, today)) continue;
+      const due = (row: TaxObligationOccurrence): boolean => this.isDue(row, states, today) || (!!port?.outdatedNotice && markedDone(row));
+      if (!due(listed)) continue;
       const step = async (): Promise<void> => {
         // Relida: a pessoa pode ter marcado ou dispensado no meio da passada.
         const row = await this.deps.repo.findById(ownerUserId, listed.id);
-        if (!row || !this.isDue(row, states, today)) return;
-        if (port) await this.file(port, ownerUserId, row, hasProfile.has(row.fiscalYear), summary);
+        if (!row || !due(row)) return;
+        if (port && markedDone(row)) await this.warn(port, ownerUserId, row, hasProfile.has(row.fiscalYear), summary);
+        else if (port) await this.file(port, ownerUserId, row, hasProfile.has(row.fiscalYear), summary);
         else await this.declare(declaration!, ownerUserId, row, summary);
       };
       const { fiscalYear, obligation, period } = listed;
@@ -113,6 +117,16 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
     const generated = row.state === 'FILE_GENERATED';
     const notice = generated ? `${OUTDATED} ${prerequisites.map((p) => p.detail).join(' ')}`.slice(0, 500) : null;
     if (await this.write(ownerUserId, row, generated ? 'FILE_GENERATED' : 'AWAITING_PREREQUISITE', { unitId, prerequisites, notice }, summary)) summary.awaiting += 1;
+  }
+
+  /** Dono, 23/12/2026: a marcada não muda de estado nem gera arquivo; o aviso é a 2ª linha, como na apuração marcada. */
+  private async warn(port: ObligationFilePort, ownerUserId: string, row: TaxObligationOccurrence, hasProfile: boolean, summary: S): Promise<void> {
+    const unitId = hasProfile ? await this.deps.unitFor(ownerUserId, row.fiscalYear) : null;
+    if (!unitId) return;
+    const warning = await port.outdatedNotice!(this.deps.scopeFor(ownerUserId, unitId), row);
+    const notice = [row.notice?.split('\n')[0], warning].filter(Boolean).join('\n') || null;
+    if (notice === row.notice) summary.unchanged += 1;
+    else await this.deps.repo.refresh(ownerUserId, row, { notice, lastRunAt: new Date() });
   }
 
   /** `WAIVED → EXPECTED`, sem o que a dispensa escreveu. */

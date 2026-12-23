@@ -449,6 +449,94 @@ describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
     }, 90_000);
   });
 
+  // Dono, 23/12/2026: a EFD-Reinf se marca à mão (o envio é pelo portal ou pelo contador, e nada o grava aqui).
+  describe('EFD-Reinf marcada como entregue', () => {
+    const REINF = (pj: Pj, p = NOV) => oc(pj, 'REINF', p);
+    const marcar = async (pj: Pj, id: string, corpo: object) => {
+      const dono = await prisma.user.findUniqueOrThrow({ where: { id: pj.id } });
+      return request(app).patch(`/api/accounting/tax-obligations/${id}`).set(authHeader(dono as Parameters<typeof authHeader>[0])).send({ unitId: pj.unitId, ...corpo });
+    };
+    const entregue = { state: 'COMPLETED', kind: 'FILED', receipt: '1.2.3' };
+    const auditados = (pj: Pj, eventType: string) => prisma.auditEvent.count({ where: { scopeUserId: pj.id, eventType } });
+
+    it('pela rota: período aberto recusa; terminado aceita, mensal e trimestral, com auditoria; desfazer adota o mesmo lote', async () => {
+      const pj = await presumida();
+      await (await fornecedorComRetencao(pj))();
+      await passar('2026-11-30');
+      const mensal = await REINF(pj);
+      const trimestral = await REINF(pj, '2026-T04');
+      naData('2026-11-30T15:00:00.000Z');
+      for (const { id } of [mensal, trimestral]) {
+        const r = await marcar(pj, id, entregue);
+        expect([r.status, r.body.code]).toEqual([400, 'TAX_OBLIGATION_PERIOD_OPEN']);
+      }
+      await passar('2026-12-02');
+      const [lote] = await lotes(pj);
+      await passar('2027-01-04');
+      naData('2027-01-04T15:00:00.000Z');
+      for (const { id } of [mensal, trimestral]) expect((await marcar(pj, id, entregue)).status).toBe(200);
+      expect(await REINF(pj)).toMatchObject({ state: 'COMPLETED', markedById: pj.id, notice: 'Entregue — recibo 1.2.3.' });
+      expect(await REINF(pj, '2026-T04')).toMatchObject({ state: 'COMPLETED', markedById: pj.id });
+      expect(await auditados(pj, 'fiscal.tax_obligation.marked')).toBe(2);
+
+      await servico().unmark(pj.scope, mensal.id);
+      expect(await REINF(pj)).toMatchObject({ state: 'EXPECTED', markedById: null, sourceId: null });
+      await passar('2027-01-05');
+      expect(await REINF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: lote.id });
+      expect((await lotes(pj)).filter((l) => l.competencia === NOV)).toHaveLength(1);
+      expect(await auditados(pj, 'fiscal.tax_obligation.unmarked')).toBe(1);
+    }, 120_000);
+
+    it('a pessoa dispensa: aceito, e a rotina não mexe', async () => {
+      const pj = await presumida();
+      const nota = await fornecedorComRetencao(pj);
+      await nota();
+      await passar('2026-12-02');
+      naData('2026-12-02T15:00:00.000Z');
+      expect((await marcar(pj, (await REINF(pj)).id, { state: 'WAIVED', kind: 'WAIVED', reason: 'sem movimento' })).status).toBe(200);
+      const dela = await REINF(pj);
+      await nota(200_000);
+      await passar('2026-12-03');
+      expect(await REINF(pj)).toEqual(dela);
+      expect(await lotes(pj)).toHaveLength(1);
+    }, 90_000);
+
+    it('retenção depois de entregue: só um aviso, uma vez; nenhum lote novo', async () => {
+      const pj = await presumida();
+      const nota = await fornecedorComRetencao(pj);
+      await nota();
+      await passar('2026-12-02');
+      await servico().mark(pj.scope, (await REINF(pj)).id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED', receipt: '1.2.3' });
+      const marcada = await REINF(pj);
+      await passar('2026-12-03');
+      expect(await REINF(pj)).toEqual(marcada);
+
+      await nota(200_000);
+      expect(await passar('2026-12-04')).toMatchObject({ failures: 0, files: 0 });
+      const avisada = await REINF(pj);
+      expect(avisada).toMatchObject({ state: 'COMPLETED', markedById: marcada.markedById, sourceId: marcada.sourceId });
+      expect(avisada.notice).toMatch(/^Entregue — recibo 1\.2\.3\.\nDepois de marcada como entregue.*retifique\.$/);
+      await passar('2026-12-05');
+      await servico().processOne(pj.scope, avisada.id);
+      expect(await REINF(pj)).toEqual(avisada);
+      expect(await lotes(pj)).toHaveLength(1);
+    }, 90_000);
+
+    it('entregue sem lote nenhum no sistema, com fato no mês: nada a comparar, nenhum aviso', async () => {
+      const pj = await presumida();
+      const nota = await fornecedorComRetencao(pj);
+      await passar('2026-11-30');
+      await nota();
+      // Fora da rotina até a marcação: o período acabou e nenhum lote foi gerado.
+      naData('2026-12-02T15:00:00.000Z');
+      await servico().mark(pj.scope, (await REINF(pj)).id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED' });
+      const marcada = await REINF(pj);
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0, files: 0 });
+      expect(await REINF(pj)).toEqual(marcada);
+      expect(await lotes(pj)).toEqual([]);
+    }, 90_000);
+  });
+
   describe('item 22 — declaração no portal', () => {
     it('depois do ano: aviso do passo humano, uma vez; marcar e desfazer volta ao aviso; nenhum arquivo', async () => {
       const pj = await novaPj({}, { regime: 'SIMPLES' });

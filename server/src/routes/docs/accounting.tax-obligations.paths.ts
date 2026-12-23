@@ -51,7 +51,7 @@
  *       summary: Mark a tax obligation fulfilled outside the system, or waive it (CICLO-FISCAL item 14)
  *       description: >-
  *         COMPLETED (entregue ou pago) so depois do fim do periodo; WAIVED a qualquer momento, com motivo. Obrigacao com
- *         registro proprio (DAS, EFD-Reinf) recusa com TAX_OBLIGATION_HAS_OWN_RECORD. Ja marcada: 409; desfaz-se em /unmark.
+ *         registro proprio (DAS) recusa com TAX_OBLIGATION_HAS_OWN_RECORD. Ja marcada: 409; desfaz-se em /unmark.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:

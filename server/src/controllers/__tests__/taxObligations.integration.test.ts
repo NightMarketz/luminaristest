@@ -369,7 +369,7 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect(await ligar('2027-01-05', ['IRPJ_CSLL', 'IBS_CBS'], 2027)).toEqual({ IRPJ_CSLL: '2026-11-20', IBS_CBS: '2027-01-05' });
   }, 60_000);
 
-  it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
+  it('registro próprio: o DAS recusa a marcação e a EFD-Reinf aceita; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
     const dono = await novoDono('SIMPLES');
     const ciclo = getFactory().getComplianceCycleService();
     const lote = (status: string) => prisma.reinfBatch.create({ data: { userId: dono.id, competencia: '2026-10', tpAmb: 2, eventos: [], sha256: status, status, geradoPorId: dono.id } });
@@ -394,7 +394,6 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     jest.useRealTimers();
 
     const reinf = await ocorrencia(dono, 'REINF', '2026-10');
-    await recusa(reinf.id);
     naData('2026-12-10T15:00:00.000Z');
     const reprocessar = () => request(app).post(`${URL}/${reinf.id}/reprocess`).set(authHeader(dono)).send({ unitId: dono.unitId });
     expect((await reprocessar()).body.data).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'reinf_batch', sourceId: gerado.id });

@@ -29,6 +29,11 @@ export interface ObligationRecordPort {
    * ainda não existe.
    */
   ownRecordState?(ownerUserId: string, occurrence: OccurrenceRef): Promise<OwnRecord | null>;
+  /**
+   * `true` = o registro conclui sozinho, mas a pessoa também pode marcar ou dispensar à mão, porque o cumprimento pode
+   * acontecer sem o sistema saber (dono, 23/12/2026).
+   */
+  readonly acceptsMark?: boolean;
 }
 
 /** A apuração confirmada de um período, como o centro a vê. */
@@ -119,6 +124,11 @@ export interface ObligationFilePort extends ObligationRecordPort {
    * nele mudou. Erro previsto vira pré-requisito; o resto sobe como falha.
    */
   generateFile(scope: AccountingScope, occurrence: OccurrenceRef): Promise<FileOutcome>;
+  /**
+   * Para a obrigação que uma pessoa marcou como cumprida: o aviso quando o arquivo guardado já não é o que sairia hoje;
+   * `null` = nada a avisar, inclusive sem arquivo para comparar. Não gera nada.
+   */
+  outdatedNotice?(scope: AccountingScope, occurrence: OccurrenceRef): Promise<string | null>;
 }
 
 /** CICLO-FISCAL PR-3 (item 22) — a declaração que a pessoa faz no portal: o sistema não gera nada, só avisa. */

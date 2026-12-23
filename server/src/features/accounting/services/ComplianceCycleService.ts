@@ -207,14 +207,14 @@ export class ComplianceCycleService {
 
   /**
    * Item 14 — a pessoa diz o que cumpriu fora do sistema. Vale de qualquer estado não final; a obrigação com registro
-   * próprio recusa. A marcação e a auditoria dela vão na mesma transação.
+   * próprio recusa, salvo quando a porta aceita a marcação. A marcação e a auditoria dela vão na mesma transação.
    */
   async mark(scope: AccountingScope, id: string, { state: to, kind, receipt, reason }: TaxObligationMark): Promise<TaxObligationView> {
     this.assertManage(scope);
     const marked = await this.deps.repo.runTransaction(async (tx) => {
       const row = await this.find(scope, id, tx);
-      if ([...this.deps.handlers, ...this.deps.records, ...this.deps.files].some((p) => p.ownRecordState && p.obligations.includes(row.obligation))) {
-        throw new ValidationError('Esta obrigação é concluída pelo registro dela no sistema (DAS registrado, lote da EFD-Reinf transmitido), não à mão.', null, 'TAX_OBLIGATION_HAS_OWN_RECORD');
+      if ([...this.deps.handlers, ...this.deps.records, ...this.deps.files].some((p) => p.ownRecordState && !p.acceptsMark && p.obligations.includes(row.obligation))) {
+        throw new ValidationError('Esta obrigação é concluída pelo registro dela no sistema (DAS registrado), não à mão.', null, 'TAX_OBLIGATION_HAS_OWN_RECORD');
       }
       if (to === 'COMPLETED' && this.deps.calendar.periodBounds(row.period).end >= scopeToday(scope)) {
         throw new ValidationError('O período desta obrigação ainda não acabou: ela só pode ser marcada como entregue ou paga depois dele. Se não é devida, dispense com o motivo.', null, 'TAX_OBLIGATION_PERIOD_OPEN');

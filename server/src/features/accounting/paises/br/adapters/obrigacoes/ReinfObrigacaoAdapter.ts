@@ -7,14 +7,17 @@ import { PRE_REQUISITOS_BR } from '../../models/cicloFiscal';
 
 const ENTREGUE = ['TRANSMITIDO', 'ACEITO'];
 const COMPETENCIA = /^\d{4}-\d{2}$/;
-const PASSO_HUMANO = 'Lote da EFD-Reinf gerado, sem assinatura: falta assinar e transmitir. O sistema ainda não transmite.';
+const PASSO_HUMANO = 'Lote da EFD-Reinf gerado, sem assinatura: falta assinar e transmitir, pelo portal ou pelo contador. Depois marque aqui como entregue.';
 
+const DEPOIS_DA_ENTREGA = 'Depois de marcada como entregue, as retenções ou distribuições do mês mudaram: o lote que sairia hoje é outro. Confira e retifique.';
 const esperando = (code: string, detail: string): FileOutcome => ({ kind: 'AWAITING_PREREQUISITE', prerequisites: [{ code, detail }] });
 
 /** CICLO-FISCAL PR-2 (item 14) e PR-3 (item 19) — a EFD-Reinf: o registro próprio (lote transmitido) e a geração do lote. */
 export class ReinfObrigacaoAdapter implements ObligationFilePort {
   readonly family = 'REINF';
   readonly obligations = ['REINF'];
+  /** O envio é pelo portal ou pelo contador (D-2026-10-30-X10A-EMENDA-4): nada aqui grava o lote como transmitido. */
+  readonly acceptsMark = true;
 
   constructor(
     private readonly repo: Pick<IReinfBatchRepository, 'findByCompetencia'>,
@@ -24,6 +27,16 @@ export class ReinfObrigacaoAdapter implements ObligationFilePort {
   async ownRecordState(ownerUserId: string, { period }: OccurrenceRef): Promise<OwnRecord | null> {
     const lote = (await this.repo.findByCompetencia(ownerUserId, period)).find((b) => ENTREGUE.includes(b.status));
     return lote ? { sourceType: 'reinf_batch', sourceId: lote.id } : null;
+  }
+
+  async outdatedNotice(scope: AccountingScope, { period }: OccurrenceRef): Promise<string | null> {
+    if (!COMPETENCIA.test(period)) return null;
+    try {
+      return (await this.service.vigentePeloSistema(scope, period))?.desatualizado ? DEPOIS_DA_ENTREGA : null;
+    } catch (error) {
+      if (!(error instanceof AppError) || error.statusCode >= 500) throw error;
+      return `Não deu para conferir se o lote ainda está em dia: ${error.message.replace(/\s+/g, ' ')}`;
+    }
   }
 
   async generateFile(scope: AccountingScope, { period }: OccurrenceRef): Promise<FileOutcome> {
