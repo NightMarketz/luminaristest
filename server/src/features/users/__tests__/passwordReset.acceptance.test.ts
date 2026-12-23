@@ -245,7 +245,7 @@ describe('36: só as duas rotas, e só por POST, são públicas', () => {
     expectInvalid(await confirm('nada'));
     for (const path of [REQUEST, CONFIRM]) expect((await request(app).get(path)).status).toBe(401);
     expect((await request(app).post('/api/auth/password-reset/release/cancel')).status).toBe(401);
-    expect((await request(app).post(`${REQUEST}/x`)).status).toBe(401);
+    for (const path of [REQUEST, CONFIRM]) expect((await request(app).post(`${path}/x`)).status).toBe(401);
   });
 
   it('pedido mal formado: 400 de validação', async () => {
