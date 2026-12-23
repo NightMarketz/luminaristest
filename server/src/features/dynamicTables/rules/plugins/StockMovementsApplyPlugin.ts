@@ -118,17 +118,13 @@ export const StockMovementsApplyPlugin: RulePlugin = {
     const prevQty = Number(before?.quantity || 0);
     const nextQty = Number(after?.quantity || prevQty);
     if (!productId || !unitId) return;
-    const { productUnitRow } = await findProductUnit(ctx, productId, unitId);
-    if (!productUnitRow) throw new ValidationError('Produto/unidade não possui registro de estoque.');
-    const currentStock = Number((productUnitRow?.data as Record<string, unknown>)?.stock ?? 0);
-    // Reverter efeito antigo e aplicar novo
+    // Trocar produto ou unidade muda de linha de saldo: a antiga volta, a nova recebe.
+    const prevProductId = String(before?.productId || productId);
+    const prevUnitId = String(before?.unitId || unitId);
     const revert = prevType === 'In' ? -prevQty : (prevType === 'Out' ? +prevQty : 0);
     const apply = nextType === 'In' ? +nextQty : (nextType === 'Out' ? -nextQty : 0);
-    const newStock = currentStock + revert + apply;
     if (!(nextType === 'In' || nextType === 'Out')) throw new ValidationError('type inválido para movimentação.');
     if (nextQty <= 0) throw new ValidationError('quantity deve ser maior que zero.');
-    if (newStock < 0) throw new ValidationError('Operação inválida: estoque insuficiente.');
-    assertNotBelowReserved(productUnitRow, currentStock, newStock);
     // Validações financeiras para atualização: se continuar sendo entrada por Compra, mantenha requisitos
     if (nextType === 'In') {
       const reason = String(after?.reason || before?.reason || '');
@@ -139,7 +135,12 @@ export const StockMovementsApplyPlugin: RulePlugin = {
         if (!(isFinite(n) && n > 0)) throw new ValidationError('cost (valor total) deve ser maior que zero para entradas de Compra.');
       }
     }
-    await ctx.repository.updateData(String(productUnitRow.id), { ...(productUnitRow?.data as Record<string, unknown> || {}), stock: newStock });
+    if (prevProductId === productId && prevUnitId === unitId) {
+      await adjustStock(ctx, productId, unitId, revert + apply);
+    } else {
+      await adjustStock(ctx, prevProductId, prevUnitId, revert);
+      await adjustStock(ctx, productId, unitId, apply);
+    }
   },
   async beforeDelete(ctx) {
     const before = ctx.before ?? {};
@@ -147,17 +148,26 @@ export const StockMovementsApplyPlugin: RulePlugin = {
     const unitId = String(before?.unitId || '');
     const type = String(before?.type || '');
     const quantity = Number(before?.quantity || 0);
+    // O movimento de venda espelha a baixa que o SalesPlugin fez: apagá-lo devolveria o saldo com a venda de pé.
+    const reason = String(before?.reason || '');
+    if (before?.sourceId && (reason === 'SALE' || reason === 'RETURN')) {
+      throw new ValidationError('Movimentação gerada por venda não pode ser apagada: cancele ou devolva a venda.');
+    }
     if (!productId || !unitId) return;
-    const { productUnitRow } = await findProductUnit(ctx, productId, unitId);
-    if (!productUnitRow) throw new ValidationError('Produto/unidade não possui registro de estoque.');
-    const currentStock = Number((productUnitRow?.data as Record<string, unknown>)?.stock ?? 0);
-    const delta = type === 'In' ? -quantity : (type === 'Out' ? +quantity : 0);
-    const newStock = currentStock + delta;
-    if (newStock < 0) throw new ValidationError('Operação inválida: estoque insuficiente.');
-    assertNotBelowReserved(productUnitRow, currentStock, newStock);
-    await ctx.repository.updateData(String(productUnitRow.id), { ...(productUnitRow?.data as Record<string, unknown> || {}), stock: newStock });
+    await adjustStock(ctx, productId, unitId, type === 'In' ? -quantity : (type === 'Out' ? +quantity : 0));
   },
 };
+
+/** Soma `delta` ao saldo de (produto, unidade), recusando saldo negativo ou abaixo do reservado. */
+async function adjustStock(ctx: RuleContext, productId: string, unitId: string, delta: number): Promise<void> {
+  const { productUnitRow } = await findProductUnit(ctx, productId, unitId);
+  if (!productUnitRow) throw new ValidationError('Produto/unidade não possui registro de estoque.');
+  const currentStock = Number((productUnitRow.data as Record<string, unknown>)?.stock ?? 0);
+  const newStock = currentStock + delta;
+  if (newStock < 0) throw new ValidationError('Operação inválida: estoque insuficiente.');
+  assertNotBelowReserved(productUnitRow, currentStock, newStock);
+  await ctx.repository.updateData(String(productUnitRow.id), { ...((productUnitRow.data as Record<string, unknown>) || {}), stock: newStock });
+}
 
 /**
  * INV F-26.1 (Q-02, dono 10/11): `reserved <= stock` vale sempre — uma movimentação que baixa o estoque não o deixa
