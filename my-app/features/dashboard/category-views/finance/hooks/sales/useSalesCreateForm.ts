@@ -135,7 +135,7 @@ function newAttemptKey(): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-const SALE_UNCONFIRMED = 'Não deu para confirmar se a venda foi gravada. Tente de novo aqui mesmo, sem mudar nada: ela não sai em dobro. Se fechar esta janela, confira a lista de vendas antes de criar outra.';
+const SALE_UNCONFIRMED = 'Não deu para confirmar se a venda foi gravada. Tente de novo aqui mesmo, sem mudar nada: ela não sai em dobro. Se fechar esta janela, espere alguns segundos e atualize a lista de vendas antes de criar outra.';
 const FINALIZE_UNCONFIRMED = 'A venda já está gravada, mas não deu para confirmar se foi finalizada. Tente de novo aqui mesmo ou confira a lista de vendas. Não crie outra venda.';
 const MAYBE_FINALIZED = 'A venda já está gravada e pode ter sido finalizada na tentativa anterior. Confira a lista de vendas e, se ela ainda estiver como rascunho, finalize por lá. Não crie outra venda.';
 
