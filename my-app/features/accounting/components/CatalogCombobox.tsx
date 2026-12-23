@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 
 export interface CatalogOption {
@@ -66,8 +66,8 @@ export function CatalogCombobox({
   const [notFound, setNotFound] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   // Set right before THIS component clears the parent's value (text outside the catalog): the mirror
-  // effect must then keep the typed text + the inline error instead of blanking the field.
-  const selfClearRef = useRef(false);
+  // below must then keep the typed text + the inline error instead of blanking the field.
+  const [selfCleared, setSelfCleared] = useState(false);
 
   const selected = useMemo(() => options.find((o) => o.codigo === value), [options, value]);
   const label = (o: CatalogOption) => `${o.codigo} · ${o.descricao}${o.tag ? ` · ${o.tag}` : ''}`;
@@ -76,15 +76,17 @@ export function CatalogCombobox({
   // the label STRING, not on `selected`: callers pass `options` rebuilt with `.map` on every render, so the
   // object identity changes without the selection changing — keying on it would clobber text being typed.
   const selectedLabel = selected ? label(selected) : '';
-  useEffect(() => {
-    if (selfClearRef.current) {
-      selfClearRef.current = false;
-      return;
+  // `value` is compared too, so a parent clear of a value NOT in `options` (label already '') still consumes the flag.
+  const [mirrored, setMirrored] = useState<{ label: string; value: string } | null>(null);
+  if (mirrored?.label !== selectedLabel || mirrored.value !== value) {
+    setMirrored({ label: selectedLabel, value });
+    if (selfCleared) {
+      setSelfCleared(false);
+    } else {
+      setQuery(selectedLabel);
+      setNotFound(false);
     }
-    setQuery(selectedLabel);
-    setNotFound(false);
-    // `value` is a dep so a parent clear of a value NOT in `options` (label already '') still consumes the flag.
-  }, [selectedLabel, value]);
+  }
 
   const filtered = useMemo(() => {
     const q = norm(query.trim());
@@ -92,9 +94,12 @@ export function CatalogCombobox({
     return options.filter((o) => norm(o.codigo).includes(q) || norm(o.descricao).includes(q));
   }, [options, query, selected]);
 
-  useEffect(() => {
+  // Lista nova: o destaque volta à primeira opção.
+  const [seenFiltered, setSeenFiltered] = useState(filtered);
+  if (seenFiltered !== filtered) {
+    setSeenFiltered(filtered);
     setActive(0);
-  }, [filtered]);
+  }
 
   function pick(o: CatalogOption) {
     onChange(o.codigo);
@@ -119,7 +124,7 @@ export function CatalogCombobox({
       return;
     }
     if (value !== '') {
-      selfClearRef.current = true;
+      setSelfCleared(true);
       onChange('');
     }
     setNotFound(true);

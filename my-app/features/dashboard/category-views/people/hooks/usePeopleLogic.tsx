@@ -38,15 +38,13 @@ interface UsePeopleLogicProps {
 export function usePeopleLogic({ people, peopleTables, onDeletePerson, relationLookupsByTableId, schemaByTableId }: UsePeopleLogicProps) {
     // ── Tab State ────────────────────────────────────────────
     // Initializer function avoids the empty-string flash on first render when
-    // peopleTables is already available. The useEffect handles late arrivals
+    // peopleTables is already available. The render adjustment handles late arrivals
     // (when tables are fetched asynchronously after mount).
     const [activeTabId, setActiveTabId] = useState<string>(() => peopleTables[0]?.id ?? '');
 
-    useEffect(() => {
-        if (!activeTabId && peopleTables.length > 0) {
-            setActiveTabId(peopleTables[0].id);
-        }
-    }, [peopleTables, activeTabId]);
+    if (!activeTabId && peopleTables[0]?.id) {
+        setActiveTabId(peopleTables[0].id);
+    }
 
     // ── UI State ─────────────────────────────────────────────
     const [query, setQueryState] = useState('');

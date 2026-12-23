@@ -44,22 +44,34 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  // Carregando/erro ligam no render quando o título ou a unidade mudam; o effect só grava a resposta.
+  const loadKey = `${receivableId}|${unitId}`;
+  const [seenKey, setSeenKey] = useState(loadKey);
+  if (seenKey !== loadKey) {
+    setSeenKey(loadKey);
     setLoading(true);
     setError(null);
-    try {
-      setCharges(await collectionChargesService.listByReceivable(receivableId, unitId));
-    } catch (e) {
-      setCharges([]);
-      setError(resolveErrorWithCode(e, tRef.current('collectionCharge.error.load', 'Erro ao carregar as cobranças do título.')).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [receivableId, unitId, tRef]);
+  }
+  const load = useCallback(
+    (): Promise<void> =>
+      collectionChargesService.listByReceivable(receivableId, unitId)
+        .then((list) => setCharges(list))
+        .catch((e: unknown) => {
+          setCharges([]);
+          setError(resolveErrorWithCode(e, tRef.current('collectionCharge.error.load', 'Erro ao carregar as cobranças do título.')).message);
+        })
+        .finally(() => setLoading(false)),
+    [receivableId, unitId, tRef],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
+  const reload = (): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    return load();
+  };
 
   async function openDetail(charge: CollectionChargeView) {
     setError(null);
@@ -82,13 +94,13 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
           ? t('collectionCharge.cancel.done', 'Cobrança cancelada.')
           : t('collectionCharge.cancel.providerState', 'O provedor informou que a cobrança já estava {{status}}.', { status: statusLabel(after.status) }),
       );
-      await load();
+      await reload();
     } catch (e) {
       const { message, code } = resolveErrorWithCode(e, t('collectionCharge.error.cancel', 'Não foi possível cancelar a cobrança.'));
       if (code === 'CHARGE_NOT_PENDING') {
         setCancelTarget(null);
         setNotice(t('collectionCharge.cancel.notPending', 'A cobrança não está mais pendente; a lista foi atualizada.'));
-        await load();
+        await reload();
       } else {
         setCancelError(message);
       }

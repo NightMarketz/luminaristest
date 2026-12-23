@@ -282,7 +282,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
 
             {manual && isAuthorized(doc) && (
               <div className="flex flex-wrap gap-2">
-                {doc.xmlAttachmentId && (
+                {doc.xmlAttachmentId && doc.podeBaixarXml !== false && (
                   <button type="button" className={btn} onClick={() => void download(doc, doc.xmlAttachmentId ?? '', 'xml')}>
                     <FiDownload size={11} /> {t('dfe.card.downloadXml', 'Baixar XML')}
                   </button>

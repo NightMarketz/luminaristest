@@ -23,7 +23,7 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
   public async listDoMes(ownerUserId: string, taxId: string, competencia: string, status: readonly string[], tx?: Prisma.TransactionClient): Promise<ProfitDistributionEvent[]> {
     return this.db(tx).profitDistributionEvent.findMany({
       where: { userId: ownerUserId, taxId, competencia, status: { in: [...status] }, deletedAt: null },
-      orderBy: [{ dataEvento: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -40,8 +40,8 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
     });
   }
 
-  public async markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean> {
-    const r = await prisma.profitDistributionEvent.updateMany({
+  public async markPosted(ownerUserId: string, id: string, entryId: string, tx?: Prisma.TransactionClient): Promise<boolean> {
+    const r = await this.db(tx).profitDistributionEvent.updateMany({
       where: { id, userId: ownerUserId, status: 'PENDING_POST', entryId: null, deletedAt: null },
       data: { status: 'POSTED', entryId },
     });

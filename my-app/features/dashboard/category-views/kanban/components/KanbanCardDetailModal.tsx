@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsClient } from '@/lib/hooks/useIsClient';
 import { useTranslation } from 'next-i18next';
 import { MdClose, MdOutlineDescription, MdFormatListBulleted, MdOutlineLabel, MdOutlineAccessTime, MdDeleteOutline, MdOutlineDashboard, MdLabel } from 'react-icons/md';
 import { Task } from '@/types/Task.types';
@@ -50,32 +51,31 @@ export function KanbanCardDetailModal({
 
     const [isSaving, setIsSaving] = useState(false);
     const [editingFieldName, setEditingFieldName] = useState<string | null>(null);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useIsClient();
 
     const titleInputRef = useRef<HTMLTextAreaElement>(null);
     const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
     // true enquanto a confirmação de exclusão está aberta: Esc fecha só ela, não o detalhe por baixo.
     const confirmAbertoRef = useRef(false);
 
-    // Só quando o texto gravado muda: recarregar o registro não pode apagar o rascunho que está sendo digitado.
-    const storedName = task?.name;
-    const storedDescription = task?.description;
-    useEffect(() => {
-        setTitleValue(storedName || '');
-        setDescriptionValue(storedDescription || '');
-    }, [task?.id, storedName, storedDescription]);
+    // Só quando o texto gravado muda (já neste render): recarregar o registro não pode apagar o rascunho que está sendo digitado.
+    const storedKey = JSON.stringify([task?.id, task?.name, task?.description]);
+    const [seenStored, setSeenStored] = useState<string | null>(null);
+    if (seenStored !== storedKey) {
+        setSeenStored(storedKey);
+        setTitleValue(task?.name || '');
+        setDescriptionValue(task?.description || '');
+    }
 
     // Fechar descarta a descrição não salva: ao reabrir, aparece o texto gravado, fora de edição.
-    useEffect(() => {
+    const [seenOpen, setSeenOpen] = useState<{ isOpen: boolean; task: Task | null } | null>(null);
+    if (seenOpen?.isOpen !== isOpen || seenOpen.task !== task) {
+        setSeenOpen({ isOpen, task });
         if (!isOpen) {
             setIsEditingDescription(false);
             setDescriptionValue(task?.description || '');
         }
-    }, [isOpen, task]);
+    }
 
     // Esc fecha o detalhe. Em captura, roda antes do listener do ConfirmModal, então a confirmação aberta ainda é vista.
     useEffect(() => {

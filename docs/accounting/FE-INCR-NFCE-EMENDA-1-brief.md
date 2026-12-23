@@ -225,6 +225,7 @@ Regras que limitam a tela:
 | Emitente, certificado, CSC, códigos do produto | ✓ | — |
 | Finalizar venda, emitir, reenviar, contingência | ✓ | ✓ |
 | Ver e imprimir | ✓ | ✓ |
+| Baixar o XML | ✓ | — |
 | Cancelar no prazo | ✓ | ✓ |
 | Inutilizar numeração | ✓ | — |
 
@@ -236,6 +237,7 @@ Regras que limitam a tela:
   - `FiscalProfileService`, `ServiceFiscalProfileService` e `ProductFiscalProfileService` ganham uma leitura interna sem essa checagem (`resolveForEmission`; no de produtos, a lista), no mesmo padrão de `NfceCscService.resolveForEmission`. O escopo continua sendo o da unidade.
   - Só `FiscalDocumentEmissionService` a chama, depois de `canEmitFiscalDocument` ou `canReadFiscalDocument`. Nenhum controller a expõe.
   - O caixa **não** recebe `accounting.read`: `get` e `list` dos três serviços seguem exigindo a permissão de hoje.
+  - Contingência: o caixa vê o estado, liga e desliga. Decisão do dono em 23/12/2026, por questionário: "Pode (Recomendado)".
 - **BAL-57. Aberto.** Provas em duas fatias. Até a UT-3.2, o gate responde 403 `MEMBER_ROUTE_NOT_ENABLED` ao funcionário em `/nfe` e `/accounting`, então teste por rota com o caixa não mede a permissão.
   - **Na PR-PERM-NFCE:** teste de integração no nível do serviço, com a policy e os serviços de perfil reais e o escopo do caixa: emite, lista, vê detalhe e ficha; 403 na configuração, na inutilização e na leitura direta dos perfis. Por rota, só o que não depende do funcionário: dono 200, outra unidade 404, nada muda para o dono.
   - **Na UT-3.2:** o caixa por rota, em `memberFamilies.integration.test.ts`, com o gate já aberto (casos no BAL-58).
@@ -243,6 +245,7 @@ Regras que limitam a tela:
 - **BAL-58. Aberto.** Quem pode emitir nota também vê e imprime a nota. Decisão do dono em 23/12/2026, por questionário: "Só ver as notas (Recomendado)".
   - `canReadFiscalDocument` passa a aceitar `fiscal.read` **ou** `fiscal.issue`. O caixa **não** recebe `fiscal.read`.
   - Dois usos atuais desse método entregam mais que a nota e ficam fora da abertura (tabela abaixo). Eles passam a chamar um método novo, `canReadFiscalOperation`, que exige só `fiscal.read`.
+  - O caixa vê e imprime a nota, mas não baixa o XML. Decisão do dono em 23/12/2026, por questionário: "Não, só ver e imprimir (Recomendado)". O servidor já recusa: o XML sai por `GET /api/accounting/attachments/:id`, que exige `accounting.read`. A resposta da nota ganha `podeBaixarXml` para a tela esconder o botão.
   - `getById` e `ficha` respondem hoje 400 para nota que não é da unidade (`ValidationError`, `services/FiscalDocumentEmissionService.ts:622` e `:631` na `main`). Passam a responder 404 (`NotFoundError`), como o `/danfe` já faz.
   - Testes, no serviço na PR-PERM-NFCE e por rota na UT-3.2 (BAL-57): caixa vê a nota da própria unidade (lista, detalhe e ficha); caixa passa pela permissão na impressão; caixa recebe 403 na apuração (`/accounting/tax-assessments`); nota de outra unidade responde 404; papel sem `fiscal.read` e sem `fiscal.issue` recebe 403; caixa recebe 403 nas duas rotas fora da abertura (pendências de numeração e exportação de ISS) e 200 na contingência da própria unidade.
   - Impressão: o `/danfe` é só da NF-e 55; com NFC-e o caixa recebe 422 `DANFE_NFCE_NO_FE`, o que já prova que passou pela permissão. A rota do cupom (F-BAL-1 a) ainda não existe: o PR que a criar usa `canReadFiscalDocument` e traz o teste do caixa.
@@ -259,7 +262,7 @@ Onde `canReadFiscalDocument` é usado (conferido em `6fea0d1ed` e na `origin/mai
 | `GET /api/accounting/nfce-contingencia/:unitId` | `NfceContingenciaService.listar` | estado da contingência nos dois ambientes; o `PUT` da mesma rota, que o caixa já usa, devolve o mesmo `NfceContingenciaView` | abre |
 | exportação `EXPORT_ISS_BY_COMPETENCE` | `DataExchangeExportService` | relatório de ISS por competência | **fora** |
 
-A contingência abre porque o caixa já liga e desliga (BAL-56) e precisa saber se está ligada. (I) Como a rota fica em `/accounting`, que o item 20 de `BE-INCR-USUARIOS-DO-TENANT` só abre à contabilidade, a tabela de lá ganha uma exceção para `GET` e `PUT` dessa rota com `fiscal.issue`, aplicada pela UT-3.2.
+A contingência abre porque o caixa liga e desliga (BAL-56, decisão do dono em 23/12/2026) e precisa saber se está ligada. Como a rota fica em `/accounting`, que o item 20 de `BE-INCR-USUARIOS-DO-TENANT` só abre à contabilidade, a tabela de lá ganha uma exceção para `GET` e `PUT` dessa rota com `fiscal.issue`, aplicada pela UT-3.2.
 
 
 write_set, a partir de uma main que já tenha a UT-3.1, em `server/src/features/accounting/` (I):

@@ -223,17 +223,17 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
     pscStub = { resolveForEmission: jest.fn(async () => sessao), registrarConsumo: jest.fn(async () => undefined) };
     cscStub = { resolveForEmission: jest.fn(async () => null) };
     const resolver = new DfeAssinaturaResolver(pscStub, new PscAssinador(3_000), cscStub);
-    const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canCancelFiscalDocument: () => true };
+    const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true, canCancelFiscalDocument: () => true };
     emission = new FiscalDocumentEmissionService(
       repo as never,
       { findByCode: jest.fn(async (_s: unknown, code: string) => ({ id: `acc-${code}`, code })) } as never,
       { findBySource: jest.fn().mockResolvedValue({ id: 'entry-1', postings: [{ accountId: 'acc-3.3', debitCents: 0n, creditCents: 6000n }] }) } as never,
-      { get: jest.fn().mockResolvedValue(perfil) } as never,
-      { get: jest.fn() } as never,
+      { resolveForEmission: jest.fn().mockResolvedValue(perfil) } as never,
+      { resolveForEmission: jest.fn() } as never,
       policy as never,
       audit as never,
       legalParamsSemente,
-      { list: jest.fn().mockResolvedValue([perfilProduto]) } as never,
+      { resolveForEmission: jest.fn().mockResolvedValue([perfilProduto]) } as never,
       undefined,
       resolver,
     );

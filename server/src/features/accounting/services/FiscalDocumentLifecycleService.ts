@@ -1919,7 +1919,7 @@ export class FiscalDocumentLifecycleService {
           fileName: `${doc.id}.evento-${evento.tipo.slice(1)}.xml`,
           mimeType: 'application/xml',
           buffer: eventoXml,
-        });
+        }, { provaDeCancelamento: true });
         if (evento.tipo === 'e101101' || evento.tipo === 'e105104') {
           await this.repo.transition(scope, doc.id, { status: 'CANCELLED', whenStatusIn: ['CANCELLED'], cancelEventAttachmentId: att.id });
         }
