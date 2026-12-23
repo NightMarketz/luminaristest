@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -204,6 +204,18 @@ test('gate no modo do CI: fora do motor sai 0; pela metade, spec inexistente e l
     assert.equal(falha.codigo, 3, corpo + falha.erro);
     assert.match(falha.erro, motivo, corpo);
   }
+});
+
+test('gate vê os dois lados do rename: mover um arquivo de fora para dentro do escopo recusa', () => {
+  const r = repositorio();
+  const texto = 'linha\n'.repeat(20);
+  const comOArquivo = r.gravar('fora', { 'server/a.txt': texto });
+  rmSync(join(r.pasta, 'repo', 'server', 'a.txt'));
+  r.gravar('move para dentro', { 'app/a.txt': texto });
+  const envelope = escrever(r.pasta, 'mv.json', JSON.stringify({ task_id: NO, base_sha: comOArquivo, allowed_paths: ['app/**'], forbidden_paths: [] }));
+  const recusa = r.gate(['--envelope', envelope]);
+  assert.equal(recusa.codigo, 3, recusa.erro);
+  assert.match(recusa.erro, /server\/a\.txt está fora de allowed_paths/);
 });
 
 test('gate com --envelope compara base_sha...HEAD; uso errado sai 2 e envelope torto sai 1', () => {
