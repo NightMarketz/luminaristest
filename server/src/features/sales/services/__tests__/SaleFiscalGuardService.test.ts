@@ -1,10 +1,11 @@
 /**
  * EFICIENCIA-FISCAL PR-1 itens 6, 8 e 10 (BRIEF §3; ADR-INCR-EFICIENCIA-FISCAL D4.2, D5, D6, I-4b) — guarda fiscal da venda
- * sobre o repositório do DynamicTable (falso aqui; a montagem da NFS-e tem a sua suíte).
+ * sobre o leitor do DynamicTable (repositório falso aqui; a montagem da NFS-e tem a sua suíte).
  */
 jest.mock('../../../../lib/logger', () => ({ __esModule: true, default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
 
 import { SaleFiscalGuardService } from '../SaleFiscalGuardService';
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { POLITICA_PADRAO } from '../../../accounting/models/taxOptimization';
 import type { AccountingScope } from '../../../accounting/models/AccountingScope';
 
@@ -53,7 +54,7 @@ function build(opts: {
   const carga = opts.carga;
   const svc = new SaleFiscalGuardService(
     dynamicTableService as never,
-    repository as never,
+    new DynamicTableReaderService(repository as never),
     writeEffects,
     inventoryRepo,
     tax,
@@ -120,6 +121,35 @@ describe('SaleFiscalGuardService.check', () => {
     const r = await svc.check(scope, 'sale-1');
     expect(r.criterio).toBe('PROPORCIONAL_CATALOGO');
     expect(r.violations.map((v) => v.code)).toContain('ORDEM_DE_CARGA_INDETERMINADA');
+  });
+});
+
+describe('linha de outro dono (DynamicTableReader)', () => {
+  const inventory = { 'prod-1': { qtyOnHand: 1, totalValueCents: 6_000n } };
+
+  it('venda de outra tabela ⇒ NotFound, sem ler itens', async () => {
+    const { svc, repository } = build({ items: combo });
+    repository.findDataById.mockResolvedValue({ id: 'sale-1', dynamicTableId: 'sales-alheia', data: { unitId: 'unit-1' } });
+    await expect(svc.check(scope, 'sale-1')).rejects.toMatchObject({ statusCode: 404, message: "Sale 'sale-1' não foi encontrada." });
+    expect(repository.findRowsByFieldValue).not.toHaveBeenCalled();
+  });
+
+  it('releitura do item antes de gravar: custo de linha de outra tabela não é usado', async () => {
+    const { svc, repository, dynamicTableService } = build({ items: combo, inventory });
+    const venda = { unitId: 'unit-1', status: 'Finalized', date: '2026-10-20', discountAmount: 0 };
+    repository.findDataById.mockResolvedValue({ id: 'b', dynamicTableId: 'items-alheia', data: { custoSnapshotCents: 1 } });
+    const r = await svc.check(scope, 'sale-1', { sale: venda });
+    expect(r.alocacao.find((x) => x.itemRef === 'b')!.pisoCents).toBe(6_000n);
+    expect(dynamicTableService.updateTableData).toHaveBeenCalledTimes(1);
+  });
+
+  it('cliente de outra tabela não aparece no rótulo da venda', async () => {
+    const { svc, repository } = build({ sale: { unitId: '', customerId: 'cust-alheio' }, items: combo });
+    const daVenda = repository.findDataById.getMockImplementation()!;
+    repository.findDataById.mockImplementation(async (id: string) =>
+      id === 'cust-alheio' ? { id, dynamicTableId: 'customers-alheia', data: { name: 'Nome Alheio' } } : daVenda(id),
+    );
+    await expect(svc.unitIdOfSale('u1', 'sale-1')).rejects.toThrow('A venda de 20/10/2026 está sem unidade.');
   });
 });
 

@@ -81,6 +81,28 @@
       "arquivo": "docs/D05_d12955-htm.html",
       "texto": "docs/D05_d12955-htm.txt",
       "bytes": 3184515
+    },
+    {
+      "id": "D06",
+      "titulo": "DECRETO Nº 53.151 DE 17 DE MAIO DE 2012 « Catálogo de Legislação Municipal",
+      "url": "https://legislacao.prefeitura.sp.gov.br/leis/decreto-53151-de-17-de-maio-de-2012",
+      "url_final": "https://legislacao.prefeitura.sp.gov.br/decreto-53151-de-17-de-maio-de-2012",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-22T09:38:40-03:00",
+      "sha256": "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f",
+      "arquivo": "docs/D06_decreto-53151-de-17-de-maio-de-2012.html",
+      "texto": "docs/D06_decreto-53151-de-17-de-maio-de-2012.txt",
+      "bytes": 285541,
+      "sha256_texto": "4a2fd29fdf5997fa0a2c7341351b856a0fb8d86afbdf7510287f0058f10ca570",
+      "captura": {
+        "anterior": {
+          "slug": "regime-fora-simples-salao",
+          "id": "D14",
+          "baixado_em": "2026-11-21T08:44:54-03:00",
+          "sha256_texto": "4a2fd29fdf5997fa0a2c7341351b856a0fb8d86afbdf7510287f0058f10ca570"
+        },
+        "tipo": "IGUAL"
+      }
     }
   ],
   "buscas": [],

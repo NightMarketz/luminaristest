@@ -546,6 +546,57 @@ describe('incomeStatement', () => {
     });
   });
 
+  // BE-INCR-DRE-MAPEAMENTO item 20 (lacuna 4747; F-DRM-4 a): o LAIR não tem `reportStatus`, então o próprio leitor recusa a
+  // base incompleta. Mesma regra do diagnóstico da DRE: `INVALID` recusa; saldo zero, conta removida e exercício anterior, não.
+  describe('LAIR — resultadoAntesIrpjCsll recusa a base incompleta (4747)', () => {
+    const DE = new Date('2026-04-01T00:00:00.000Z');
+    const OUTRA_RECEITA = makeAccount({ code: '3.7', name: 'Outra Receita', nature: 'Revenue' });
+    const contas = [
+      makeAccount({ code: '1.1.1.01', nature: 'Asset' }),
+      makeAccount({ code: '3.1', nature: 'Revenue' }),
+      makeAccount({ code: '4.1', nature: 'Expense' }),
+      OUTRA_RECEITA,
+    ];
+    const comSecao: MockGroupByResult[] = [
+      { accountId: '1.1.1.01', debitCents: 7000, creditCents: 0 },
+      { accountId: '3.1', debitCents: 0, creditCents: 10000 },
+      { accountId: '4.1', debitCents: 3000, creditCents: 0 },
+    ];
+    const semSecao = (debitCents: number, creditCents: number): MockGroupByResult => ({ accountId: '3.7', debitCents, creditCents });
+
+    it('LAIR: receita sem seção (3.7) com saldo na janela ⇒ 422 DRE_INCOMPLETA que nomeia a conta, no PorConta e no escalar', async () => {
+      const { svc } = buildService(contas, [...comSecao, semSecao(0, 500)]);
+      const recusa = {
+        statusCode: 422,
+        errorCode: 'DRE_INCOMPLETA',
+        message: expect.stringContaining('3.7 Outra Receita'),
+        contas: [expect.objectContaining({ code: '3.7', name: 'Outra Receita', nature: 'Revenue', balanceCents: -500 })],
+      };
+      await expect(svc.resultadoAntesIrpjCsllPorConta(SCOPE, DE, AS_OF, [])).rejects.toMatchObject(recusa);
+      await expect(svc.resultadoAntesIrpjCsll(SCOPE, DE, AS_OF, [])).rejects.toMatchObject(recusa);
+    });
+
+    it('LAIR controle: sem a 3.7, ou com ela zerada na janela (reclassificada), dá o resultado', async () => {
+      for (const raw of [comSecao, [...comSecao, semSecao(500, 500)]]) {
+        const { svc } = buildService(contas, raw);
+        const r = await svc.resultadoAntesIrpjCsllPorConta(SCOPE, DE, AS_OF, []);
+        expect(r.netCents).toBe(7000);
+        expect(r.contas.map((c) => c.code)).toEqual(['3.1', '4.1']);
+      }
+    });
+
+    it('LAIR zero × histórico: a 3.7 só tem saldo antes da janela ⇒ não recusa; janela sem movimento dá zero', async () => {
+      const { svc } = buildService(contas, (opts) => (opts?.from ? [] : [...comSecao, semSecao(0, 500)]));
+      expect(await svc.resultadoAntesIrpjCsllPorConta(SCOPE, DE, AS_OF, [])).toEqual({ netCents: 0, contas: [] });
+    });
+
+    it('LAIR: conta removida com saldo é WARNING na DRE, não INVALID ⇒ não recusa', async () => {
+      const { svc } = buildService(contas, [...comSecao, { accountId: 'removida', debitCents: 0, creditCents: 900 }]);
+      expect((await svc.incomeStatement(SCOPE, AS_OF)).reportStatus).toBe('WARNING');
+      expect((await svc.resultadoAntesIrpjCsllPorConta(SCOPE, DE, AS_OF, [])).netCents).toBe(7000);
+    });
+  });
+
   // ── FIX-FE-INCR1-M1M2 — T1: Asset (BP) accounts must not be flagged as
   // "unmapped" in DRE diagnostics. Regression for the guard added at
   // buildDiagnostics() mirroring the existing BP→DRE guard. ─────────────────
