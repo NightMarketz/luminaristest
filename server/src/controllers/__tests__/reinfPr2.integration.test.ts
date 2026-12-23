@@ -213,8 +213,11 @@ describe('EFD-REINF PR-2 — R-2010, R-4010 e R-2099 a partir de dado real', () 
     ]);
   });
 
-  it('item 13: JCP cancelado depois do lote ⇒ defasado', async () => {
+  it('item 13: JCP cancelado depois do lote ⇒ defasado; em cancelamento (CANCELLING, F-CX-3 a) ele e o dividendo seguem declarados', async () => {
     const lista = async () => (await request(app).get('/api/accounting/reinf/batches').set(authHeader(dono)).query({ unitId: U1, competencia: '2026-03' })).body.data.map((v: unknown) => ReinfBatchViewSchema.parse(v));
+    expect((await lista()).map((v: { defasado: boolean }) => v.defasado)).toEqual([false]);
+    await prisma.interestOnEquityCalculation.updateMany({ where: { userId: dono.id }, data: { status: 'CANCELLING' } });
+    await prisma.profitDistributionEvent.updateMany({ where: { userId: dono.id, partnerId: socio.C }, data: { status: 'CANCELLING' } });
     expect((await lista()).map((v: { defasado: boolean }) => v.defasado)).toEqual([false]);
     await prisma.interestOnEquityCalculation.updateMany({ where: { userId: dono.id }, data: { status: 'CANCELLED' } });
     expect((await lista()).map((v: { defasado: boolean }) => v.defasado)).toEqual([true]);

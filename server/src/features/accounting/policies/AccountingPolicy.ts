@@ -1,51 +1,50 @@
-import type { AccountingScope } from '../models/AccountingScope';
+import { scopeCan, scopeIsNotMember, type AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from './IAccountingPolicy';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 import type { PolicyTarget } from '../models/AccountingPolicyVersion.model';
 
 /**
- * Implementation of the accounting policy. Any authenticated user operates within their
- * OWN userId silo (Contract §2). unitId is not gated HERE: the HTTP controllers resolve the scope
+ * Implementation of the accounting policy. The tenant owner (and the accountant path) operate as before; a tenant member
+ * needs the capability of each method (USUARIOS-DO-TENANT item 19). Data stays in the owner's userId silo (Contract §2). unitId is not gated HERE: the HTTP controllers resolve the scope
  * through AccountingScopeResolver, which validates the client's unitId against the owner's `units`
  * table before any service runs (BE-INCR-SCOPE-UNIT-GUARD, nó I6 — 404 UNIT_NOT_FOUND / 409
  * UNIT_DELETED). Internal callers (jobs, bridges) carry a unitId read from a row already written.
  */
 export class AccountingPolicy implements IAccountingPolicy {
   canManage(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canPost(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canRead(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.read');
   }
 
-  // atalho: membership check entra quando unidade for compartilhada
   canClosePeriod(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.close');
   }
 
   canReconcile(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.reconcile');
   }
 
   canReadReferential(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.read');
   }
 
   canManageReferential(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canManagePayable(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'finance.payables');
   }
 
   canReadPayable(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'finance.payables');
   }
 
   /** RETENCOES-FONTE PR-1 (item 6): reusa a regra do AP — quem gere o título gere a retenção dele. */
@@ -58,43 +57,43 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canManageReceivable(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'finance.receivables');
   }
 
   canReadReceivable(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'finance.receivables');
   }
 
   canManageDimension(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canReadDimension(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.read');
   }
 
   canManageCounterparty(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canReadCounterparty(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.read');
   }
 
   canManageAccountingContact(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canReadAccountingContact(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.read');
   }
 
   canManageLalur(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'fiscal.file');
   }
 
   canReadLalur(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'fiscal.read');
   }
 
   // X7 item 19: mesmo predicado de canManageLalur/canReadLalur (troca quando o GOV-CONTADOR for executado).
@@ -107,34 +106,34 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canManageInventory(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post');
   }
 
   canReadInventory(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.read');
   }
 
-  // atalho: RBAC por papel (F6, ⚫) entra quando os papéis existirem. Aqui só a checagem
-  // grosseira de ator; a SoD dinâmica vive em enforcesSegregationOfDuties (abaixo).
+  // Quem lança cria, envia e altera o rascunho; quem aprova também devolve. A SoD dinâmica vive em
+  // enforcesSegregationOfDuties (abaixo).
   canManageEntryApproval(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.post') || scopeCan(scope, 'accounting.approve');
   }
 
   canApproveEntry(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.approve');
   }
 
   // BE-INCR-RECONCILE-PENDING (nó C7) — mesmo par manage/read de todo recurso do módulo.
   canManageReconcilePending(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.reconcile');
   }
 
   canReadReconcilePending(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return scopeCan(scope, 'accounting.reconcile');
   }
 
   // BE-INCR-BANK-SETTLEMENT (nó F7, item 11) — composição EXPLÍCITA das policies existentes, não um
-  // novo `!!actorUserId`: quando membership chegar, herda o estreitamento de cada uma.
+  // predicado novo: o funcionário precisa das capacidades de cada uma.
   canReadBankSettlement(scope: AccountingScope): boolean {
     return this.canRead(scope) && this.canReconcile(scope);
   }
@@ -145,7 +144,7 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canManageAccountingSettings(scope: AccountingScope): boolean {
-    return this.canClosePeriod(scope);
+    return scopeIsNotMember(scope);
   }
 
   canReadAccountingSettings(scope: AccountingScope): boolean {
@@ -157,7 +156,7 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canReadPaymentAccounts(scope: AccountingScope): boolean {
-    return this.canReadAccountingSettings(scope);
+    return scopeCan(scope, 'finance.receivables');
   }
 
   // BE-INCR-NFE-COST-REGIME (nó X6, item 2)
@@ -166,7 +165,7 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canManageFiscalProfile(scope: AccountingScope): boolean {
-    return this.canClosePeriod(scope);
+    return scopeIsNotMember(scope);
   }
 
   // BE-INCR-DFE-ADN-EMISSOR PR-1 (item 6): certificado fiscal da unidade — mesma régua do perfil fiscal.
@@ -213,7 +212,7 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canReadFiscalDocument(scope: AccountingScope): boolean {
-    return this.canRead(scope);
+    return scopeCan(scope, 'fiscal.read');
   }
 
   // BE-INCR-FIXED-ASSETS (nó C8, item 11)
@@ -222,16 +221,16 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   canEmitFiscalDocument(scope: AccountingScope): boolean {
-    return this.canManage(scope);
+    return scopeCan(scope, 'fiscal.issue');
   }
 
   canCancelFiscalDocument(scope: AccountingScope): boolean {
-    return this.canManage(scope);
+    return scopeCan(scope, 'fiscal.issue');
   }
 
   // BE-INCR-REVIEW-LAYER (nó C11, F-C11-1 → a)
   canReviewAccounting(scope: AccountingScope): boolean {
-    return this.canManage(scope);
+    return scopeCan(scope, 'accounting.close');
   }
 
   canSignOffReview(scope: AccountingScope, active: ActiveAccountant | null): boolean {
@@ -240,7 +239,7 @@ export class AccountingPolicy implements IAccountingPolicy {
   }
 
   // BE-INCR-ACCOUNTANT-GOVERNANCE (nó GOV-CONTADOR, BRIEF item 4). O corpo de canClosePeriod e da família
-  // (configurações, perfil fiscal, imobilizado) NÃO muda (F-GOV-3 a).
+  // (configurações, perfil fiscal, imobilizado) NÃO muda para o dono nem para o contador (F-GOV-3 a).
   canManageAccountantAssignment(scope: AccountingScope): boolean {
     return !!scope.actorUserId && scope.ownerUserId === scope.actorUserId;
   }
@@ -282,8 +281,7 @@ export class AccountingPolicy implements IAccountingPolicy {
 
   // SoD dinâmica (ADR-INCR-APPROVAL F3, re-ratificado fork-a-fork 2026-07-14): OFF enquanto
   // ownerUserId === actorUserId (single-user → staging usável), ativa sozinha quando um delegado
-  // opera os livros do dono (ownerUserId !== actorUserId, via membership futuro). Ver
-  // resolveAccountingScopeInternal: hoje owner === actor sempre, logo isto é no-op — sem teatro.
+  // opera os livros do dono (ownerUserId !== actorUserId: funcionário pelo AccountingScopeResolver, ou contador).
   enforcesSegregationOfDuties(scope: AccountingScope): boolean {
     return scope.ownerUserId !== scope.actorUserId;
   }

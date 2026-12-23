@@ -20,8 +20,8 @@ export class UserRepository implements IUserRepository {
    * @param data - User creation data
    * @returns The created user with all fields
    */
-  public async createUser(data: Prisma.UserCreateInput) {
-    return prisma.user.create({
+  public async createUser(data: Prisma.UserCreateInput, tx: Prisma.TransactionClient = prisma) {
+    return tx.user.create({
       data,
     });
   }
@@ -217,6 +217,15 @@ export class UserRepository implements IUserRepository {
       prisma.accountingPolicyVersion.count({ where: { userId: id } }),
     ]);
     return reviews + assignments + policyVersions > 0;
+  }
+
+  /** Vínculos de funcionário do usuário: como funcionário e como dono do tenant (USUARIOS-DO-TENANT item 14). */
+  public async getTenantMembershipLinks(id: string): Promise<{ asMember: boolean; asTenant: boolean }> {
+    const [asMember, asTenant] = await Promise.all([
+      prisma.tenantMembership.count({ where: { memberUserId: id } }),
+      prisma.tenantMembership.count({ where: { tenantUserId: id } }),
+    ]);
+    return { asMember: asMember > 0, asTenant: asTenant > 0 };
   }
 
   /** Current token version, or null when the user does not exist (§3.4 #3). */

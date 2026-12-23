@@ -78,8 +78,7 @@ import type { ISourceProvenanceRepository } from '../repositories/ISourceProvena
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { PostEntryInput } from '../dtos/PostingDto';
 import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
-import type { ReconcilePendingReasonCodeValue } from '../dtos/ReconcilePendingDto';
-import type { PendingAlertMode, ReconcilePendingRecorder } from './reconcilePendingRecorder';
+import type { ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
 import type { IInventoryService } from './IInventoryService';
@@ -1206,22 +1205,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
 
   /** Item 0.9 — a falha do cancelamento depois da intenção vira pendência: poison (imposto recolhido) alerta; o resto é transitório, sem alerta. */
   private async recordCancellingFailure(scope: AccountingScope, payableId: string, error: unknown): Promise<void> {
-    const code = error instanceof AppError ? error.errorCode : null;
-    let reasonCode: ReconcilePendingReasonCodeValue = 'CANCEL_REDRIVE_FAILED';
-    let alert: PendingAlertMode = 'none';
-    if (code === 'IMPOSTO_JA_RECOLHIDO') {
-      reasonCode = 'IMPOSTO_JA_RECOLHIDO';
-      alert = 'permanent';
-    } else if (code === 'ACCOUNTING_PERIOD_NOT_OPEN') {
-      reasonCode = 'ACCOUNTING_PERIOD_NOT_OPEN';
-    }
-    await this.pendingRecorder?.record(scope, {
-      sourceType: PAYABLE_CANCEL_PENDING_SOURCE_TYPE,
-      sourceId: payableId,
-      reasonCode,
-      reasonDetail: error instanceof Error ? error.message : String(error),
-      alert,
-    });
+    await this.pendingRecorder?.recordCancelFailure(scope, { sourceType: PAYABLE_CANCEL_PENDING_SOURCE_TYPE, sourceId: payableId }, error, ['IMPOSTO_JA_RECOLHIDO']);
   }
 
   // ---------------------------------------------------------------------------

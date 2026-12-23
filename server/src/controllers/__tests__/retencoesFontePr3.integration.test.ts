@@ -16,6 +16,8 @@ let outro: { id: string; username: string };
 let revenueId: string;
 let cliente: string;
 let n = 0;
+// Vários pedidos HTTP em sequência: com a máquina cheia passam dos 5 s padrão do jest.
+const PRAZO_LONGO = 30_000;
 
 const criarConta = async (code: string, nature: string) =>
   (await prisma.account.findFirst({ where: { userId: dono.id, unitId: UNIT, code } })) ??
@@ -147,7 +149,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     const evs = await prisma.auditEvent.findMany({ where: { eventType: 'ar.withholding.recorded', targetId: id } });
     expect(evs).toHaveLength(4);
     expect(evs.some((e) => e.payload.includes(CNPJ))).toBe(false);
-  });
+  }, PRAZO_LONGO);
 
   it('recebimento parcial com retenção abate caixa + retido e deixa o resto em aberto', async () => {
     const id = await criarTitulo(100_000, '2026-12-01');
@@ -171,7 +173,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect((await receber(jan, 99_000, '2027-01-01', [ret('CSLL', 1_000)])).status).toBe(201);
     expect(await titulo(jan)).toEqual(['RECEIVED', 100_000]);
     expect((await retencoes(jan)).map((t) => [t.tributo, t.aliquotaBp, t.competencia])).toEqual([['CSLL', 100, '2027-01']]);
-  });
+  }, PRAZO_LONGO);
 
   it('recusas não gravam nada: ISS, tributo repetido, soma acima do saldo, documento vazio, conta ausente e outro dono', async () => {
     const id = await criarTitulo(100_000, '2026-12-01');
@@ -212,7 +214,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await prisma.auditEvent.count({ where: { eventType: 'ar.withholding.reversed', targetId: id } })).toBe(4);
     expect((await receber(id, 93_850, '2026-12-21', CHEIA)).status).toBe(201); // o título volta a receber
     expect(await titulo(id)).toEqual(['RECEIVED', 100_000]);
-  });
+  }, PRAZO_LONGO);
 
   it('falha ANTES do razão desfaz tudo: nem recibo, nem retenção, nem saldo preso', async () => {
     const id = await criarTitulo(100_000, '2026-12-01');
@@ -248,7 +250,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(tws.every((t) => t.entryId !== null && t.entryId === porId.get(t.settlementId!))).toBe(true);
     await reconciliar();
     expect(await saldos()).toEqual(depois);
-  });
+  }, PRAZO_LONGO);
 
   it('item 27: o resumo do mês soma as sofridas por tributo com os comprovantes; estorno no mesmo mês zera, outro mês e outro dono ficam fora', async () => {
     const nf = await criarTitulo(100_000, '2026-11-02');
@@ -276,7 +278,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await doTitulo('2026-11', c)).toEqual([['CSLL', '1000', '2026-11-21', null], ['CSLL', '-1000', '2026-11-21', '2026-11-25']]);
     expect((await resumo('2026-10')).sofridas).toEqual([]);
     expect((await resumo('2026-11', outro)).status).toBe(404);
-  });
+  }, PRAZO_LONGO);
 
   it('item 27 (dono, 18/12: "Igual à contabilidade"): estorno em mês seguinte fica negativo no mês dele; o mês do recebimento não muda', async () => {
     const id = await criarTitulo(100_000, '2026-11-02');
@@ -290,7 +292,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await doTitulo('2026-11', id)).toEqual(recebido);
     expect(await doTitulo('2026-12', id)).toEqual(recebido.map(([t, v, dia]) => [t, `-${v}`, dia, '2026-12-05']));
     expect(await doTitulo('2027-01', id)).toEqual([]);
-  });
+  }, PRAZO_LONGO);
 
   it('item 24: crash no meio do estorno, o reconcile estorna as retenções que faltaram e reabre o título', async () => {
     const id = await criarTitulo(100_000, '2026-12-01');
@@ -314,7 +316,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(estornos.map((e) => e.date.toISOString().slice(0, 10))).toEqual(Array(5).fill('2026-12-20')); // a data pedida, não a de hoje
     await reconciliar();
     expect(await saldos()).toEqual(antes);
-  });
+  }, PRAZO_LONGO);
 
   it('item 27: retenção FEITA e linha de outra unidade ou de outro dono não entram no resumo, nem como recebimento nem como estorno', async () => {
     const [ativo, estornado, falhou] = [await criarTitulo(100_000, '2026-12-01'), await criarTitulo(100_000, '2026-12-01'), await criarTitulo(100_000, '2026-12-01')];
@@ -339,7 +341,7 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
       }
     }
     expect(await resumo('2026-12')).toEqual(antes);
-  });
+  }, PRAZO_LONGO);
 
   // Roda por último: vale para tudo o que os casos acima gravaram (estornos, quedas no meio e recebimentos que nem chegaram ao razão).
   it('item 27: em cada mês, o resumo é igual ao movimento das contas de retenção no razão', async () => {

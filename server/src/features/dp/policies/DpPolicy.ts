@@ -8,10 +8,10 @@ import type { IDpPolicy } from './IDpPolicy';
  */
 export class DpPolicy implements IDpPolicy {
   canRead(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return !!scope.actorUserId && (scope.access?.capabilities.has('dp.manage') ?? true);
   }
 
   canManage(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return !!scope.actorUserId && (scope.access?.capabilities.has('dp.manage') ?? true);
   }
 }

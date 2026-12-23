@@ -78,6 +78,7 @@ function buildService(overrides: {
   const mockUserRepository = {
     getUserById: jest.fn().mockResolvedValue(EXISTING_USER),
     hasRestrictedDependents: jest.fn().mockResolvedValue(false),
+    getTenantMembershipLinks: jest.fn().mockResolvedValue({ asMember: false, asTenant: false }),
     getAttachmentStorageKeys: jest.fn().mockResolvedValue([]),
     deleteUser,
     createUser: jest.fn(),

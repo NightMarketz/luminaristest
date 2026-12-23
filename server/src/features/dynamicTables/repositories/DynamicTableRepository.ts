@@ -132,8 +132,12 @@ export class DynamicTableRepository implements IDynamicTableRepository {
     await this.client.dynamicTable.deleteMany({ where: { userId } });
   }
 
-  async createData(tableId: string, data: Record<string, unknown>): Promise<IDynamicTableData> {
-    return this.inTx(tx => createDataVersioned(tx, tableId, data, this.versionCtx));
+  async createData(tableId: string, data: Record<string, unknown>, id?: string): Promise<IDynamicTableData> {
+    return this.inTx(tx => createDataVersioned(tx, tableId, data, this.versionCtx, id));
+  }
+
+  async findDataByIdsWithDeleted(tableId: string, dataIds: string[]): Promise<IDynamicTableData[]> {
+    return this.client.dynamicTableData.findMany({ where: { id: { in: dataIds }, dynamicTableId: tableId } });
   }
 
   async findDataById(dataId: string): Promise<IDynamicTableData | null> {
