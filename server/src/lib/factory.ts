@@ -38,6 +38,7 @@ import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenan
 import { EmailMessageRepository } from '../features/email/repositories/EmailMessageRepository';
 import type { IEmailMessageRepository } from '../features/email/repositories/IEmailMessageRepository';
 import { EmailDeliveryService } from '../features/email/services/EmailDeliveryService';
+import { createPlatformMailAlert } from '../features/email/services/platformMailAlert';
 import { createPlatformMailTransport } from '../features/email/services/GmailApiTransport';
 import { env, platformMailConfig } from '../config/env';
 import { logger } from './logger';
@@ -2596,7 +2597,7 @@ export class ApplicationFactory {
       // Sem as variáveis PLATFORM_MAIL_* o transporte é o nulo: recusa, e nada sai da máquina.
       emailDelivery: new EmailDeliveryService(this.repositories.emailMessage, createPlatformMailTransport(platformMailConfig()), {
         platformDailyCap: env.PLATFORM_MAIL_DAILY_CAP,
-        alert: (failureType, messageId) => logger.warn('[email] falha do remetente da plataforma', { failureType, messageId }),
+        alert: createPlatformMailAlert(),
       }),
       crmReport: new CrmReportService(
         dynamicTableService,

@@ -5,6 +5,8 @@
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { platformMailConfig, validateEnv } from '../../../config/env';
+import type { AlertPayload } from '../../../lib/alertWebhook';
+import { createPlatformMailAlert } from '../services/platformMailAlert';
 import { createPlatformMailTransport, GmailApiTransport, type GmailApiOptions } from '../services/GmailApiTransport';
 import { NullMailTransport, type MailMessage } from '../services/MailTransport';
 
@@ -222,5 +224,53 @@ describe('ambiente do remetente (item 13)', () => {
     for (const bad of ['0', '-1', 'quarenta']) {
       expect(() => validateEnv({ ...base, PLATFORM_MAIL_DAILY_CAP: bad })).toThrow('PLATFORM_MAIL_DAILY_CAP');
     }
+  });
+});
+
+describe('alerta da equipe (item 15)', () => {
+  const HOUR = 3_600_000;
+  function alerter() {
+    const sent: AlertPayload[] = [];
+    let now = Date.parse('2026-12-23T12:00:00Z');
+    const alert = createPlatformMailAlert({ send: (p) => sent.push(p), now: () => new Date(now) });
+    return { alert, sent, advance: (ms: number) => (now += ms) };
+  }
+
+  it.each([
+    ['platform_mail_credential', 'mail_credential'],
+    ['platform_quota_instance', 'mail_quota_instance'],
+    ['platform_quota_provider', 'mail_quota_provider'],
+    ['platform_mail_not_configured', 'mail_not_configured'],
+  ] as const)('%s vira o evento %s, da fonte platform_mail, só com tipo e id', (failureType, event) => {
+    const { alert, sent } = alerter();
+    alert(failureType, 'msg-1');
+    expect(sent).toEqual([
+      { source: 'platform_mail', event, failureType, messageId: 'msg-1', timestamp: '2026-12-23T12:00:00.000Z' },
+    ]);
+  });
+
+  it('um por tipo por hora; o motivo da cota do projeto conta à parte e vai no alerta', () => {
+    const { alert, sent, advance } = alerter();
+    alert('platform_quota_provider', 'a');
+    alert('platform_quota_provider', 'b');
+    alert('platform_quota_provider', 'c', 'project_daily_limit');
+    alert('platform_mail_credential', 'd');
+    expect(sent.map((p) => p.messageId)).toEqual(['a', 'c', 'd']);
+    expect(sent[1]).toMatchObject({ event: 'mail_quota_provider', reason: 'project_daily_limit' });
+
+    advance(HOUR - 1);
+    alert('platform_quota_provider', 'e');
+    expect(sent).toHaveLength(3);
+    advance(1);
+    alert('platform_quota_provider', 'f');
+    expect(sent.map((p) => p.messageId)).toEqual(['a', 'c', 'd', 'f']);
+  });
+
+  it('recusa que não é da caixa nem da configuração não alerta', () => {
+    const { alert, sent } = alerter();
+    alert('provider_rejected', 'a');
+    alert('recipient_invalid', 'b');
+    alert('transient_lost', 'c');
+    expect(sent).toEqual([]);
   });
 });
