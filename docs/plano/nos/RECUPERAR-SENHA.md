@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Recuperar senha: link por e-mail da caixa da Luminaris e liberação da senha do dono pela equipe"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 12 PRs, 49 itens, 41 critérios. PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). F-RS-1 (a) ratificado em 22/12: a equipe gera o link do funcionário até o PR-8 existir. Sem `executa`, sem código"
+estado_detalhe: "22/12: dois BRIEFs. Principal (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 11 PRs, 45 itens, 39 critérios; PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). Fatia do funcionário (docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md): 2 PRs, com o F-RS-1 (a) ratificado em 22/12. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]", "[[EMAIL-CONECTORES]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Entrega | PRE-ADR novo\") e as respostas aos forks F-EN-1..5 nos 8º e 9º questionários (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF com 12 PRs de até 15 arquivos; mexe em login (revisor 
 ---
 # RECUPERAR-SENHA — esqueci a senha
 
-**Estado:** `planned` — 22/12: BRIEF escrito (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 12 PRs, 49 itens, 41 critérios. PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). F-RS-1 (a) ratificado em 22/12: a equipe gera o link do funcionário até o PR-8 existir. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: dois BRIEFs. Principal (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 11 PRs, 45 itens, 39 critérios; PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). Fatia do funcionário (docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md): 2 PRs, com o F-RS-1 (a) ratificado em 22/12. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]; a porta de e-mail e o remetente `PLATFORM` de [[EMAIL-CONECTORES]]  
 **Desbloqueia:** a lacuna do botão "Esqueceu a senha?" da tela de login  
@@ -28,7 +28,8 @@ perfil_evidencia: "BRIEF com 12 PRs de até 15 arquivos; mexe em login (revisor 
 - [[D-2026-12-22-ENTREGA-FORKS]] — as falas do dono
 - [`PRE-ADR-ENTREGA`](../../adr/PRE-ADR-ENTREGA.md) — §3.6 (fluxo e bordas), §3.6.1 (liberação pela equipe e destino do aviso), §3.8 (teto de envio)
 - BRIEF do segundo fator (PR #1746): a liberação pela equipe reusa as conferências e os estados de lá
-- BRIEF: [`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md) — 12 PRs; o PR-0, o PR-1 e o PR-2 são a porta de e-mail
+- BRIEF: [`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md) — 11 PRs; o PR-0, o PR-1 e o PR-2 são a porta de e-mail
+- BRIEF da fatia do funcionário: `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md` — 2 PRs: a equipe gera o link a pedido do dono; depois, o dono gera pela tela
 
 ## O que é
 
@@ -47,8 +48,8 @@ de e-mail, não da caixa do cliente. É o primeiro incremento do PRE-ADR (§11).
 
 ## Em aberto, depois do BRIEF
 
-- F-RS-1 respondido, (a): até o PR-8 existir, a equipe gera o link de senha de um funcionário quando o dono pede ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]).
+- F-RS-1 respondido, (a): até existir a tela de funcionários, a equipe gera o link de senha de um funcionário quando o dono pede ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]). Está no BRIEF da fatia do funcionário.
 - A tabela do telefone nasce no primeiro dos dois BRIEFs que for implementado (item 31 do BRIEF: caso A e caso B).
-- A reserva do funcionário escrita no PRE-ADR não alcança (`UserPolicy.ts:54-58`): quem gera o link é o dono, no PR-8,
+- A reserva do funcionário escrita no PRE-ADR não alcança (`UserPolicy.ts:54-58`): quem gera o link é o dono, no FS-PR-2 do BRIEF da fatia,
   depois da UT-2.2 de [[USUARIOS-DO-TENANT]]. Lacuna `L-20261222-164637-2e82`.
 - O dono providencia a conta do Google antes do `executa` do PR-4 (PRE-ADR §3.9).
