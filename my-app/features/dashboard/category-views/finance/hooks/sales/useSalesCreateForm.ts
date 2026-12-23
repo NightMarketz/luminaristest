@@ -9,6 +9,7 @@
  */
 
 import { useState, useCallback, useMemo, useRef } from 'react';
+import { useLatestRef } from '@/lib/hooks/useLatestRef';
 import type { NewSaleItem, SalesCreateFormState, SaleData, SaleVariant } from '../../types';
 import { FinanceService } from '../../services/FinanceService';
 import {
@@ -110,12 +111,9 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     const [state, setState] = useState<SalesCreateFormState>(createInitialState);
 
     // Ref de snapshot — permite que submit leia o estado atual sem dependência estável quebrada
-    const stateRef = useRef(state);
-    stateRef.current = state;
-    const catalogRef = useRef(packageCatalog);
-    catalogRef.current = packageCatalog;
-    const canFlagRef = useRef(canFlagAboveCatalog);
-    canFlagRef.current = canFlagAboveCatalog;
+    const stateRef = useLatestRef(state);
+    const catalogRef = useLatestRef(packageCatalog);
+    const canFlagRef = useLatestRef(canFlagAboveCatalog);
 
     // ─────────────────────────────────────────────────────────────
     // Header Setters

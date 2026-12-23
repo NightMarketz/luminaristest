@@ -31,23 +31,31 @@ export function useDrillDownData(tableId?: string, recordIds?: string[], fields?
     const recordIdsStr = recordIds?.join(',') || '';
     const fieldsStr = fields?.join(',') || '';
 
-    useEffect(() => {
-        if (!tableId || !recordIds || recordIds.length === 0) {
+    // Sem registros: limpa tudo. Parâmetros novos: liga "carregando" e limpa o erro (o dado antigo fica).
+    const requestKey = tableId && recordIds && recordIds.length > 0
+        ? `${tableId}|${recordIdsStr}|${fieldsStr}|${page}|${limit}`
+        : null;
+    const [seen, setSeen] = useState<{ key: string | null } | null>(null);
+    if (seen === null || seen.key !== requestKey) {
+        setSeen({ key: requestKey });
+        if (requestKey === null) {
             setData([]);
             setSchema(null);
             setPagination(null);
             setLoading(false);
-            return;
+        } else {
+            setLoading(true);
+            setError(null);
         }
+    }
+
+    useEffect(() => {
+        if (!tableId || !recordIds || recordIds.length === 0) return;
 
         // Parâmetros novos (ou desmonte) invalidam a busca anterior.
         let current = true;
 
-        const fetchData = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-
+        new Promise<unknown>((resolve) => {
                 const params = new URLSearchParams();
                 params.append('tableId', tableId);
                 params.append('recordIds', recordIds.join(','));
@@ -58,7 +66,9 @@ export function useDrillDownData(tableId?: string, recordIds?: string[], fields?
                 params.append('page', page.toString());
                 params.append('limit', limit.toString());
 
-                const rawBody = await FinanceService.getDrillDownData(params.toString());
+                resolve(FinanceService.getDrillDownData(params.toString()));
+        })
+            .then((rawBody) => {
                 const body = rawBody as { success?: boolean; data?: DrillDownResult[]; schema?: IDynamicTable; pagination?: PaginationInfo; error?: string } | null;
 
                 if (!current) return;
@@ -69,16 +79,16 @@ export function useDrillDownData(tableId?: string, recordIds?: string[], fields?
                 } else {
                     throw new Error(body?.error || 'Unknown API error');
                 }
-            } catch (err: unknown) {
+            })
+            .catch((err: unknown) => {
                 if (!current) return;
                 console.error('[useDrillDownData] Error:', err);
                 setError(err instanceof Error ? err.message : 'Error fetching data');
-            } finally {
+            })
+            .finally(() => {
                 if (current) setLoading(false);
-            }
-        };
+            });
 
-        fetchData();
         return () => { current = false; };
     }, [tableId, recordIdsStr, fieldsStr, page, limit]);
 
