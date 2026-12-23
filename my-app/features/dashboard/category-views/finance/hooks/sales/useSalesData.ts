@@ -11,6 +11,7 @@ import { FinanceService } from '../../services/FinanceService';
 import { salesService, type SalePaymentMethod } from '@/lib/services/sales.service';
 import { SaleRecord, SaleItemRecord } from '../../types/sales.types';
 import type { StockIndexEntry } from '../../components/sales/create/types';
+import { expiryStatus, todayInUnit } from '../../../inventory/expiry';
 
 // ─────────────────────────────────────────────────────────────
 // Helpers
@@ -49,6 +50,9 @@ export function useSalesData(tables: IDynamicTable[]) {
         [tables]
     );
 
+    // Unidades: o fuso de cada uma decide se a validade do produto já venceu (CP-11).
+    const unitsTable = useMemo(() => tables.find(t => t.name.toLowerCase() === 'units') || null, [tables]);
+
     // 3. Fetch de dados
     const {
         records: rawSaleRecords,
@@ -68,14 +72,16 @@ export function useSalesData(tables: IDynamicTable[]) {
     } = useTableData(saleItemsTable?.id || '');
 
     const { records: rawProductUnits } = useTableData(productUnitsTable?.id || '');
+    const { records: rawUnits } = useTableData(unitsTable?.id || '');
 
     // 4. Normalização
     const salesList = useMemo(() => normalizeRows<SaleRecord>(saleRecords || []), [saleRecords]);
     const itemsList = useMemo(() => normalizeRows<SaleItemRecord>(saleItemRecords || []), [saleItemRecords]);
 
-    // 5. Stock index — flat map `${productId}|${unitId}` → { stock, reserved, salePrice }
+    // 5. Stock index — flat map `${productId}|${unitId}` → { stock, reserved, salePrice, expired }
     const stockIndex = useMemo((): Record<string, StockIndexEntry> => {
         const idx: Record<string, StockIndexEntry> = {};
+        const timeZones = new Map((rawUnits || []).map(u => [u.id, u.data?.timeZone]));
         (rawProductUnits || []).forEach(pu => {
             // useTableData always returns IDynamicTableData — pu.data is Record<string, unknown>
             const d = pu.data;
@@ -85,10 +91,11 @@ export function useSalesData(tables: IDynamicTable[]) {
                 stock: Number(d.stock ?? 0),
                 reserved: Number(d.reserved ?? 0),
                 salePrice: Number(d.salePrice ?? 0),
+                expired: expiryStatus(d.nextExpiryDate, todayInUnit(timeZones.get(String(d.unitId)))) === 'expired',
             };
         });
         return idx;
-    }, [rawProductUnits]);
+    }, [rawProductUnits, rawUnits]);
 
     // 6. Analytics
     const analytics = useSalesAnalytics(saleRecords || [], saleItemRecords || []);
