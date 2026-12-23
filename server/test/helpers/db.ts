@@ -250,6 +250,7 @@ export async function resetDb(): Promise<void> {
   await prisma.document.deleteMany();
   await prisma.actionProposal.deleteMany();
   await prisma.knowledgeGraph.deleteMany();
+  await prisma.emailMessage.deleteMany(); // BE-INCR-RECUPERAR-SENHA PR-1 — sem FK para users
   await prisma.user.deleteMany();
 }
 
