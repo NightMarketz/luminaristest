@@ -497,7 +497,7 @@ export class DataExchangeExportService {
       }
       case 'EXPORT_ISS_BY_COMPETENCE': {
         // X7 Fase C PR-2 (BRIEF C itens 13–20). Item 18: além do canRead do export(), a policy do documento fiscal.
-        if (!this.policy.canReadFiscalDocument(scope)) {
+        if (!this.policy.canReadFiscalOperation(scope)) {
           throw new ForbiddenError('Não autorizado a ler documentos fiscais.');
         }
         // DTO superRefine garante a janela para este kind.

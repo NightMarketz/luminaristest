@@ -5,11 +5,21 @@
  *   commit 1 — razão: postEntry(sourceType='jcp.credit', sourceId=<id do cálculo>) na `dataCredito`; gate de período
  *              dentro da tx do postEntry e, antes do cálculo, a prévia `validateEntry` (período fechado ⇒ nada grava)
  *              teste: jcpConfirm.integration.test.ts › "item 28: período fechado ⇒ ACCOUNTING_PERIOD_NOT_OPEN e nada grava (nem cálculo, nem lançamento)"
+ *              cancelamento: reverseEntry na `dataCredito` (idempotente e anterior ao gate de período), só depois da intenção gravada
+ *              teste: jcpConfirm.integration.test.ts › "item 1.3: gate ⇒ nada persiste (JCP pago, período fechado e lançamento conciliado recusam antes da intenção e do estorno)"
  *   commit 2 — subrazão: CAS PENDING_POST → POSTED + entryId `where entryId null`; depois, numa tx própria, a Parte A
  *              `system` do e-Lalur/e-Lacs com o vínculo M312 ao lançamento + CAS de `lalurEntryIds` `where null` (item 29)
  *              teste: jcpConfirm.integration.test.ts › "item 28 (commit 2 — CAS): crash entre o postEntry e o CAS ⇒ pendente; reconcile reaproveita o lançamento e grava a Parte A"
+ *              cancelamento (BE-INCR-CANCELAMENTO-CANCELLING PR-1, c4d3): CAS de INTENÇÃO POSTED → CANCELLING ANTES do estorno; CANCELLING →
+ *              CANCELLED + arquivo da Parte A depois. Falha depois da intenção não compensa: o JCP fica CANCELLING
+ *              teste: jcpConfirm.integration.test.ts › "item 1.3: queda ENTRE a intenção e o estorno ⇒ CANCELLING com o razão intacto; a nova chamada estorna uma vez e conclui"
+ *              lançamento estornado à mão antes do vínculo (ec75; dono, 23/12, "Pode liberar"): sem efeito no razão, o cancelamento
+ *              vincula e conclui numa tx só (cancelarPreso)
+ *              teste: jcpConfirm.integration.test.ts › "200, um lançamento e um estorno antes e depois, vínculo, autor e uma trilha de cada; período fechado não impede; repetir dá o 409 de sempre"
  *   reconcile — reconcileLancamento() (POST /jcp/:id/lancamento): read-first pela fonte e pelo `lalurEntryIds`, idempotente
  *              teste: jcpConfirm.integration.test.ts › "item 28 (reconcile): 2ª chamada não lança nem grava a Parte A de novo"
+ *              cancelamento preso: repetir cancel() ou redriveCancelling() (rescan da bandeja `jcp.cancel`); idempotente
+ *              teste: jcpConfirm.integration.test.ts › "item 1.8: redriveCancelling conclui, classifica a falha e é no-op fora de CANCELLING; o rescan da bandeja o despacha por jcp.cancel"
  *   fora da tx — a confirmação (o cálculo PENDING_POST + alocações) commita ANTES em runTransaction próprio, com a prévia
  *              recalculada e o hash conferido dentro dela (item 27); falha do lançamento deixa o cálculo pendente (log)
  *              teste: jcpConfirm.integration.test.ts › "item 27: a confirmação recalcula na tx — prévia velha → 409 PREVIA_DESATUALIZADA; outra no mesmo período → 409"
@@ -21,7 +31,8 @@ import logger from '../../../lib/logger';
 import type { InterestOnEquityWithAlocacoes } from '../repositories/IInterestOnEquityRepository';
 import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
 import type { AuditService } from './AuditService';
-import type { PostingService } from './PostingService';
+import { numeroNoDiario, type EntryStanding, type PostingService } from './PostingService';
+import { cancelFailureResult, type CancelRedriveResult, type ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import { deletedLalurCodigo } from '../paises/br/services/LalurService';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { exigirLinhaVigente, parametrosUsados, type LinhaLegal, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
@@ -50,6 +61,8 @@ import {
   rateioPorParticipacao,
   taxaDiariaTexto,
   CODIGO_RECEITA_JCP,
+  JCP_CANCEL_PENDING_SOURCE_TYPE,
+  JCP_STATUS_NO_IRRF,
   decendioDe,
   vencimentoIrrfJcp,
   type Faixa,
@@ -81,7 +94,12 @@ export interface CalculoJcp {
 export const JCP_SOURCE_TYPE = 'jcp.credit';
 export const JCP_CONFIRMED = 'interest_on_equity.confirmed';
 export const JCP_LALUR_RECORDED = 'interest_on_equity.lalur_recorded';
+export const JCP_CANCEL_REQUESTED = 'jcp.cancel_requested';
 export const JCP_CANCELLED = 'interest_on_equity.cancelled';
+/** Falha do cancelamento que só o operador resolve (estorna a baixa e repete); as demais são transitórias. */
+const JCP_CANCEL_POISON = ['JCP_JA_PAGO'] as const;
+/** L-IRD-4 — a baixa que prova o pagamento: baixa já estornada não é pagamento (item 1.4: estornada a baixa, o cancelamento segue). */
+const STATUS_DE_BAIXA_VIVA = LEDGER_STATUSES.filter((status) => status !== 'Reversed');
 /** Item 29 (L-IRD-6) — histórico fixo das linhas `system` da Parte A; nunca texto do usuário. */
 export const JCP_LALUR_HISTORICO = 'Juros sobre o capital próprio (IN 1.700 art. 75) — ajuste gerado pelo sistema na confirmação do JCP';
 
@@ -128,9 +146,10 @@ export class InterestOnEquityService {
     private readonly fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findByScope'>,
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
     private readonly policy: IAccountingPolicy,
-    private readonly postingService: Pick<PostingService, 'postEntry' | 'validateEntry' | 'reverseEntry' | 'findEntryBySource'>,
+    private readonly postingService: Pick<PostingService, 'postEntry' | 'validateEntry' | 'reverseEntry' | 'findEntryBySource' | 'findEntryStanding' | 'assertPeriodOpenFor'>,
     private readonly lalurRepo: Pick<ILalurRepository, 'createEntry' | 'replaceEntryJournalLinks' | 'findEntryById' | 'updateEntry'>,
     private readonly auditService: AuditService,
+    private readonly pendingRecorder: ReconcilePendingRecorder,
   ) {}
 
   /** Item 26 — a prévia: base por faixa, limites, rateio por sócio com IRRF de 17,5%, excesso e Parte A prevista. */
@@ -226,54 +245,54 @@ export class InterestOnEquityService {
   /** Item 28 — reconcile: completa o lançamento e a Parte A que faltarem. Idempotente; os erros sobem ao chamador. */
   async reconcileLancamento(scope: AccountingScope, id: string): Promise<JcpView> {
     this.assertManage(scope);
-    const row = await this.repo.findById(scope.ownerUserId, id);
-    if (!row) throw new NotFoundError(`JCP '${id}' não encontrado.`);
-    if (row.status === 'CANCELLED') return toView(row);
+    const row = await this.carregar(scope, id);
+    if (row.status === 'CANCELLED' || row.status === 'CANCELLING') return toView(row); // em cancelamento não relança (item 1.6)
     return toView(await this.lancar(scope, row));
   }
 
   /**
    * Item 30 — cancela o cálculo: estorna o lançamento e arquiva as linhas `system` da Parte A. JCP pago (L-IRD-4: débito
-   * na conta de JCP a pagar com data ≥ `dataCredito`, fora do próprio lançamento e do estorno dele) → 409. Ordem: gate na
-   * tx → estorno (idempotente) → gate de novo + arquivo + CAS na tx. Período fechado: o estorno recusa e nada muda.
+   * na conta de JCP a pagar com data ≥ `dataCredito`, fora do próprio lançamento e do estorno de qualquer JCP) → 409. A INTENÇÃO é
+   * gravada antes do estorno (BE-INCR-CANCELAMENTO-CANCELLING PR-1, lacuna c4d3; dono, 25/11, F-CX-2 a):
+   *   1. gate e pré-cheque de LEITURA (pago, período, conciliação): nada mutou;
+   *   2. tx: gate de novo + CAS `POSTED → CANCELLING` + `jcp.cancel_requested`;
+   *   3. estorno na `dataCredito` (idempotente);
+   *   4. tx: pago de novo + arquivo da Parte A + CAS `CANCELLING → CANCELLED` + `interest_on_equity.cancelled`.
+   * Falha em 3 ou 4 não compensa: o JCP fica `CANCELLING`, o erro sobe e a pendência é gravada; repetir a chamada retoma.
+   * `PENDING_POST` com o lançamento já estornado à mão não tem o que estornar: vai por `cancelarPreso`.
    */
   async cancel(scope: AccountingScope, id: string): Promise<JcpView> {
     this.assertManage(scope);
-    const owner = scope.ownerUserId;
-    const row = await this.repo.runTransaction(async (tx) => this.assertCancelavel(scope, id, tx));
-    const s: AccountingScope = { ...scope, unitId: row.unitId };
-    if (row.entryId) {
-      await this.postingService.reverseEntry(s, {
-        unitId: s.unitId,
-        lancamentoId: row.entryId,
-        reversalPostingDate: row.dataCredito,
-        reason: `JCP ${row.id} cancelado`,
-        automaticWriter: true,
-      });
+    const lida = await this.carregar(scope, id);
+    if (lida.status === 'PENDING_POST') return toView(await this.repo.runTransaction((tx) => this.cancelarPreso(scope, id, tx)));
+    if (lida.status !== 'CANCELLING') {
+      await this.assertCancelavel(scope, lida);
+      await this.assertEstornavel(scope, lida);
     }
-    await this.repo.runTransaction(async (tx) => {
-      await this.assertCancelavel(scope, id, tx);
-      const ids = (row.lalurEntryIds as string[] | null) ?? [];
-      for (const lid of ids) {
-        const e = await this.lalurRepo.findEntryById(s, lid, tx);
-        if (e && !e.deletedAt) await this.lalurRepo.updateEntry(s, lid, { deletedAt: new Date(), codigo: deletedLalurCodigo(lid, e.codigo) }, tx);
-      }
-      if (!(await this.repo.markCancelled(owner, id, scope.actorUserId, tx))) throw new ConflictError(`O ${describeJcp(row)} mudou de status durante o cancelamento.`);
-      await this.auditService.append(tx, s, {
-        actorUserId: scope.actorUserId,
-        eventType: JCP_CANCELLED,
-        targetType: 'interest_on_equity',
-        targetId: id,
-        payload: { calculationId: id, entryId: row.entryId ?? '', lalurEntryIds: ids.join(',') },
-      });
-    });
-    return toView((await this.repo.findById(owner, id)) ?? row);
+    const row = await this.repo.runTransaction((tx) => this.iniciarCancelamento(scope, id, tx));
+    return toView(await this.concluirCancelamento(scope, row));
+  }
+
+  /**
+   * Re-drive de UM JCP preso em `CANCELLING` (rescan da bandeja e, no PR-2, o job; sem rota própria). Não lança por falha do
+   * efeito: classifica e grava a pendência. Fora de `CANCELLING` não há o que concluir.
+   */
+  async redriveCancelling(scope: AccountingScope, id: string): Promise<CancelRedriveResult> {
+    this.assertManage(scope);
+    const row = await this.repo.findById(scope.ownerUserId, id);
+    if (row?.status !== 'CANCELLING') return { outcome: 'completed' };
+    try {
+      await this.concluirCancelamento(scope, row);
+      return { outcome: 'completed' };
+    } catch (error) {
+      return cancelFailureResult(error, JCP_CANCEL_POISON);
+    }
   }
 
   /** Item 31 (L13, L16) — DARF 5706 da competência, um por decêndio do crédito. */
   async irrfMensal(scope: AccountingScope, query: JcpIrrfQuery): Promise<JcpIrrf> {
     this.assertRead(scope);
-    const calcs = await this.repo.listDaCompetencia(scope.ownerUserId, query.competencia, ['PENDING_POST', 'POSTED']);
+    const calcs = await this.repo.listDaCompetencia(scope.ownerUserId, query.competencia, JCP_STATUS_NO_IRRF);
     const feriados = await this.legalParams.fotografia(['FERIADO_NACIONAL']);
     const porDecendio = new Map<number, { decendio: number; vencimento: string; totalCents: number; calculos: string[] }>();
     for (const c of calcs) {
@@ -289,9 +308,7 @@ export class InterestOnEquityService {
 
   async get(scope: AccountingScope, id: string): Promise<JcpView> {
     this.assertRead(scope);
-    const row = await this.repo.findById(scope.ownerUserId, id);
-    if (!row) throw new NotFoundError(`JCP '${id}' não encontrado.`);
-    return toView(row);
+    return toView(await this.carregar(scope, id));
   }
 
   /** Item 28 (L9, L11, F-IRD-11) — a conta debitada (despesa de JCP ou a de PL), JCP a pagar e IRRF a recolher. */
@@ -335,10 +352,9 @@ export class InterestOnEquityService {
     const s: AccountingScope = { ...scope, unitId: row.unitId };
     let atual = row;
     if (atual.status === 'PENDING_POST') {
-      let entry = await this.postingService.findEntryBySource(s, JCP_SOURCE_TYPE, atual.id);
-      if (entry && (entry.reversedById || entry.status !== 'Posted')) {
-        throw new ValidationError(`O lançamento do ${describeJcp(atual)} foi estornado fora do fluxo.`);
-      }
+      const achado = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, atual.id);
+      if (achado) assertVinculavel(atual, achado);
+      let entry = achado?.entry;
       if (!entry) {
         const contas = await this.contasDoLancamento(s, { forma: atual.forma as FormaJcp, debitoPlAccountId: atual.debitoAccountId });
         entry = await this.postingService.postEntry(s, {
@@ -400,17 +416,132 @@ export class InterestOnEquityService {
     });
   }
 
-  /** Item 30 — gate do cancelamento: POSTED e não pago (L-IRD-4). */
-  private async assertCancelavel(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<InterestOnEquityWithAlocacoes> {
+  private async carregar(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<InterestOnEquityWithAlocacoes> {
     const row = await this.repo.findById(scope.ownerUserId, id, tx);
     if (!row) throw new NotFoundError(`JCP '${id}' não encontrado.`);
-    if (row.status !== 'POSTED') throw new ConflictError(`Só um JCP lançado (POSTED) pode ser cancelado; este está ${row.status}.`, 'JCP_NAO_POSTADO');
-    const fp = await this.fiscalProfileRepo.findByScope({ ...scope, unitId: row.unitId }, tx);
-    if (fp?.jcpPagarAccountId && row.entryId) {
-      const pago = await this.repo.debitosNaContaDesde(scope.ownerUserId, fp.jcpPagarAccountId, new Date(row.dataCredito), row.entryId, LEDGER_STATUSES, tx);
-      if (pago > 0n) throw new ConflictError(`JCP já pago: há baixa de ${pago} centavos no JCP a pagar desde ${row.dataCredito}. Estorne a baixa antes.`, 'JCP_JA_PAGO');
-    }
     return row;
+  }
+
+  /** Item 30 — gate do cancelamento: POSTED e não pago (L-IRD-4; emenda do dono de 23/12: estorno de JCP, deste ou de outro, não é baixa). */
+  private async assertCancelavel(scope: AccountingScope, row: InterestOnEquityWithAlocacoes, tx?: Prisma.TransactionClient): Promise<void> {
+    if (row.status !== 'POSTED') throw new ConflictError(`Só um JCP lançado (POSTED) pode ser cancelado; este está ${row.status}.`, 'JCP_NAO_POSTADO');
+    await this.assertNaoPago(scope, row, tx);
+  }
+
+  private async assertNaoPago(scope: AccountingScope, row: InterestOnEquityWithAlocacoes, tx?: Prisma.TransactionClient): Promise<void> {
+    const fp = await this.fiscalProfileRepo.findByScope({ ...scope, unitId: row.unitId }, tx);
+    if (!fp?.jcpPagarAccountId || !row.entryId) return;
+    const pago = await this.repo.debitosNaContaDesde(scope.ownerUserId, fp.jcpPagarAccountId, new Date(row.dataCredito), { entryId: row.entryId, fonte: JCP_SOURCE_TYPE }, STATUS_DE_BAIXA_VIVA, tx);
+    if (pago > 0n) throw new ConflictError(`JCP já pago: há baixa de ${pago} centavos no JCP a pagar desde ${row.dataCredito}. Estorne a baixa antes.`, 'JCP_JA_PAGO');
+  }
+
+  /**
+   * F-CX-2 (a) — pré-cheque de LEITURA do estorno, para o `CANCELLING` evitável não nascer: o gate autoritativo segue dentro
+   * do `reverseEntry`. Lançamento já estornado não tem o que checar (o replay é idempotente e anterior ao gate de período).
+   */
+  private async assertEstornavel(scope: AccountingScope, row: InterestOnEquityWithAlocacoes): Promise<void> {
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    const entry = await this.postingService.findEntryBySource(s, JCP_SOURCE_TYPE, row.id);
+    if (!entry || entry.reversedById || entry.status === 'Reversed') return;
+    if (entry.status === 'Reconciled') throw new ValidationError(`O lançamento do ${describeJcp(row)} está conciliado: desfaça a conciliação antes de cancelar.`);
+    await this.postingService.assertPeriodOpenFor(s, row.dataCredito);
+  }
+
+  /**
+   * Lacuna ec75 (dono, 23/12/2026: "Pode liberar") — JCP preso em `PENDING_POST` (queda antes do vínculo) com o lançamento
+   * estornado à mão. O razão já está desfeito e nada novo nasce nele: vínculo, gate (pago), intenção e conclusão numa tx só, sobre
+   * a mesma leitura do razão; quem lê de fora vê `PENDING_POST` ou `CANCELLED`, nunca o meio.
+   */
+  private async cancelarPreso(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<InterestOnEquityWithAlocacoes> {
+    const row = await this.carregar(scope, id, tx);
+    if (row.status !== 'PENDING_POST') throw mudouDeStatus(row);
+    const achado = await this.postingService.findEntryStanding({ ...scope, unitId: row.unitId }, JCP_SOURCE_TYPE, id, tx);
+    if (!achado || achado.standing === 'LIVE') {
+      throw new ConflictError(`O ${describeJcp(row)} ainda não foi lançado: conclua o lançamento dele e depois o cancele.`, 'JCP_NAO_POSTADO');
+    }
+    if (achado.standing === 'REINSTATED') throw new ConflictError(valorVoltou(row, achado), 'JCP_NAO_POSTADO');
+    if (!(await this.repo.markPosted(scope.ownerUserId, id, achado.entry.id, tx))) throw mudouDeStatus(row);
+    await this.iniciarCancelamento(scope, id, tx, achado.last.date.toISOString().slice(0, 10));
+    return this.concluirNaTx(scope, id, tx);
+  }
+
+  /**
+   * Passo 2 do `cancel` — gate autoritativo e intenção na mesma tx. Já em `CANCELLING` (item 1.5): retoma o que está gravado.
+   * `dataDoEstorno` só vem quando o estorno já existe (`cancelarPreso`); fora disso ele sai na `dataCredito`.
+   */
+  private async iniciarCancelamento(scope: AccountingScope, id: string, tx: Prisma.TransactionClient, dataDoEstorno?: string): Promise<InterestOnEquityWithAlocacoes> {
+    const row = await this.carregar(scope, id, tx);
+    if (row.status === 'CANCELLING') return row;
+    await this.assertCancelavel(scope, row, tx);
+    if (!(await this.repo.casStartCancelling(scope.ownerUserId, id, scope.actorUserId, tx))) throw mudouDeStatus(row);
+    await this.auditService.append(tx, { ...scope, unitId: row.unitId }, {
+      actorUserId: scope.actorUserId,
+      eventType: JCP_CANCEL_REQUESTED,
+      targetType: 'interest_on_equity',
+      targetId: id,
+      payload: { calculationId: id, reversalDate: dataDoEstorno ?? row.dataCredito },
+    });
+    return row;
+  }
+
+  /** Passos 3 e 4 com o registro da pendência; o erro original sobe intacto. */
+  private async concluirCancelamento(scope: AccountingScope, row: InterestOnEquityWithAlocacoes): Promise<InterestOnEquityWithAlocacoes> {
+    try {
+      return await this.estornarEConcluir(scope, row);
+    } catch (error) {
+      // Outra chamada concluiu enquanto esta falhava: está cancelado, e gravar a pendência agora a deixaria órfã na bandeja.
+      const agora = await this.repo.findById(scope.ownerUserId, row.id).catch((releitura: unknown) => {
+        logger.warn('JCP: não deu para reler o status depois da falha do cancelamento (a pendência é gravada)', { id: row.id, error: releitura });
+        return null;
+      });
+      if (agora?.status === 'CANCELLED') return agora;
+      await this.pendingRecorder.recordCancelFailure(
+        { ...scope, unitId: row.unitId },
+        { sourceType: JCP_CANCEL_PENDING_SOURCE_TYPE, sourceId: row.id },
+        error,
+        JCP_CANCEL_POISON,
+      );
+      throw error;
+    }
+  }
+
+  /** Cada passo é idempotente: serve à 1ª chamada, à retomada e ao re-drive. */
+  private async estornarEConcluir(scope: AccountingScope, row: InterestOnEquityWithAlocacoes): Promise<InterestOnEquityWithAlocacoes> {
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    await this.assertNaoPago(scope, row); // baixa lançada depois da intenção: recusa antes do estorno
+    if (row.entryId) {
+      await this.postingService.reverseEntry(s, {
+        unitId: s.unitId,
+        lancamentoId: row.entryId,
+        reversalPostingDate: row.dataCredito,
+        reason: `JCP ${row.id} cancelado`,
+        automaticWriter: true,
+      });
+    }
+    return this.repo.runTransaction((tx) => this.concluirNaTx(scope, row.id, tx));
+  }
+
+  /** Passo 4 — pago de novo + arquivo da Parte A + `CANCELLING → CANCELLED` + trilha + pendência resolvida. */
+  private async concluirNaTx(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<InterestOnEquityWithAlocacoes> {
+    const atual = await this.carregar(scope, id, tx);
+    if (atual.status === 'CANCELLED') return atual; // outra chamada concluiu: sem 2ª trilha
+    const s: AccountingScope = { ...scope, unitId: atual.unitId };
+    await this.assertNaoPago(scope, atual, tx);
+    const ids = (atual.lalurEntryIds as string[] | null) ?? [];
+    for (const lid of ids) {
+      const e = await this.lalurRepo.findEntryById(s, lid, tx);
+      if (e && !e.deletedAt) await this.lalurRepo.updateEntry(s, lid, { deletedAt: new Date(), codigo: deletedLalurCodigo(lid, e.codigo) }, tx);
+    }
+    if (!(await this.repo.markCancelled(scope.ownerUserId, id, tx))) throw mudouDeStatus(atual);
+    await this.auditService.append(tx, s, {
+      actorUserId: scope.actorUserId,
+      eventType: JCP_CANCELLED,
+      targetType: 'interest_on_equity',
+      targetId: id,
+      payload: { calculationId: id, entryId: atual.entryId ?? '', lalurEntryIds: ids.join(',') },
+    });
+    await this.pendingRecorder.resolve(s, JCP_CANCEL_PENDING_SOURCE_TYPE, id, tx);
+    return this.carregar(scope, id, tx);
   }
 
   private assertRead(scope: AccountingScope): void {
@@ -578,6 +709,24 @@ export function codigosJcp(livro: 'lalur' | 'lacs', ano: number): { exclusao: st
 /** FIX-MENSAGENS-ID-INTERNO lote 3 (F-MSG-2 a1; dono, chat, 05/11): o JCP não tem tela; é nomeado por período/ano/forma, como no histórico do lançamento. */
 function describeJcp(row: { periodo: string; anoCalendario: number; forma: string }): string {
   return `JCP ${row.periodo}/${row.anoCalendario} (${row.forma})`;
+}
+
+/** O estorno à mão foi estornado: concluir vincularia um lançamento marcado como estornado, e cancelar deixaria valor vivo no razão. */
+function valorVoltou(row: { periodo: string; anoCalendario: number; forma: string }, { last }: EntryStanding): string {
+  return `O ${describeJcp(row)} não pode ser lançado nem cancelado agora, porque o estorno do lançamento foi estornado e o valor voltou ao razão: estorne o lançamento ${numeroNoDiario(last) ?? 'que o trouxe de volta'} e depois o cancele.`;
+}
+
+/** Item 28 — só o lançamento vivo e não conciliado é vinculado; a recusa diz a saída. */
+function assertVinculavel(row: { periodo: string; anoCalendario: number; forma: string }, achado: EntryStanding): void {
+  if (achado.standing === 'REINSTATED') throw new ValidationError(valorVoltou(row, achado));
+  if (achado.standing === 'REVERSED' || achado.entry.status === 'Reversed') {
+    throw new ValidationError(`O lançamento do ${describeJcp(row)} foi estornado fora do fluxo: cancele o JCP.`);
+  }
+  if (achado.entry.status !== 'Posted') throw new ValidationError(`O lançamento do ${describeJcp(row)} está conciliado: desfaça a conciliação e conclua de novo.`);
+}
+
+function mudouDeStatus(row: { periodo: string; anoCalendario: number; forma: string }): ConflictError {
+  return new ConflictError(`O ${describeJcp(row)} mudou de status durante o cancelamento.`);
 }
 
 function somaIrrf(c: CalculoJcp): bigint {

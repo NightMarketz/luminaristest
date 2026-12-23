@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   policyVersionsService,
   type PolicyTarget,
@@ -12,6 +12,7 @@ import { resolveGovernanceError } from './governanceError';
 import { PolicyVersionDetailModal } from './PolicyVersionDetailModal';
 import type { GovernanceScope } from './GovernanceScope';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 
 export interface PolicyVersionsPanelProps {
   unitId: string;
@@ -51,34 +52,44 @@ export function PolicyVersionsPanel({ unitId, governance, onAssignmentLost }: Po
   const [status, setStatus] = useState<PolicyVersionStatus | ''>('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [deciders, setDeciders] = useState<Record<string, string>>({});
-  const lostRef = useRef(onAssignmentLost);
-  lostRef.current = onAssignmentLost;
+  const lostRef = useLatestRef(onAssignmentLost);
 
   const beginVersions = useLatestRequest();
-  const load = useCallback(async () => {
-    const isCurrent = beginVersions();
+  // "Carregando" liga e o erro some no próprio render da troca de recorte.
+  const [seen, setSeen] = useState({ unitId, target, status, governance });
+  if (seen.unitId !== unitId || seen.target !== target || seen.status !== status || seen.governance !== governance) {
+    setSeen({ unitId, target, status, governance });
     setLoading(true);
     setError(null);
-    try {
-      const list = await policyVersionsService.list({
+  }
+  const load = useCallback((): Promise<void> => {
+    const isCurrent = beginVersions();
+    return policyVersionsService
+      .list({
         unitId,
         target: target || undefined,
         status: status || undefined,
         ownerUserId: governance?.ownerUserId, // ausente → a query não leva a chave (toQuery do serviço)
+      })
+      .then((list) => {
+        if (isCurrent()) setRows(list);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('policy.error.load', 'Não foi possível carregar as versões da política.'));
+        if (code === 'ACCOUNTANT_NOT_ASSIGNED') lostRef.current?.();
+        setError(message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setRows(list);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('policy.error.load', 'Não foi possível carregar as versões da política.'));
-      if (code === 'ACCOUNTANT_NOT_ASSIGNED') lostRef.current?.();
-      setError(message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
-  }, [unitId, target, status, governance, tRef, beginVersions]);
+  }, [unitId, target, status, governance, tRef, lostRef, beginVersions]);
   useEffect(() => { void load(); }, [load]);
-  const refetch = useLatestCallback(load);
+  const refetch = useLatestCallback((): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    return load();
+  });
 
   // Modo próprio: assignmentId → "contato (CRC)". Informativo — falha deixa o id abreviado.
   useEffect(() => {

@@ -16,9 +16,11 @@ import { dimensionsService } from '../../../lib/services/dimensions.service';
  * `useAccountingData`, para o `<select>` da View trocar de verdade.
  */
 
+const firstUnit = vi.hoisted(() => ({ id: 'u1' })); // '' = as unidades ainda não chegaram
 vi.mock('../hooks/useAccountingData', () => ({
   useAccountingData: () => {
-    const [unitId, setUnitId] = React.useState('u1');
+    const [unitId, setUnitId] = React.useState(firstUnit.id);
+    React.useEffect(() => { if (!unitId) setUnitId('u1'); }, [unitId]);
     return {
       units: [{ id: 'u1', label: 'Unidade 1' }, { id: 'u2', label: 'Unidade 2' }],
       unitId, setUnitId, report: null, loadingUnits: false, loadingReport: false, error: null, unitsFailed: false,
@@ -42,8 +44,32 @@ vi.mock('../components/JournalEntryModal', () => ({
   JournalEntryModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div data-testid="entry-modal" /> : null),
 }));
 vi.mock('../components/PaymentProviderPanel', () => ({
-  PaymentProviderPanel: (p: { unitId: string; onOpenReconciliation: (gl: string) => void }) => (
-    <button type="button" onClick={() => p.onOpenReconciliation(`gl-${p.unitId}`)}>abrir-conciliacao</button>
+  PaymentProviderPanel: (p: {
+    unitId: string; onOpenReconciliation: (gl: string) => void; onOpenReceivable: (id: string, doc: string) => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => p.onOpenReconciliation(`gl-${p.unitId}`)}>abrir-conciliacao</button>
+      <button type="button" onClick={() => p.onOpenReceivable(`t-${p.unitId}`, `doc-${p.unitId}`)}>abrir-titulo</button>
+    </>
+  ),
+}));
+// Dublês que só mostram o que receberam como seed.
+vi.mock('../components/AccountsPayablePanel', () => ({
+  AccountsPayablePanel: (p: { initialFilters?: unknown; initialInventoryPurchase?: unknown }) => (
+    <div data-testid="seed">{JSON.stringify([p.initialInventoryPurchase ?? null, p.initialFilters ?? null])}</div>
+  ),
+}));
+vi.mock('../components/AccountsReceivablePanel', () => ({
+  AccountsReceivablePanel: (p: { initialFilters?: unknown; initialChargesReceivableId?: string }) => (
+    <div data-testid="seed">{JSON.stringify([p.initialChargesReceivableId ?? null, p.initialFilters ?? null])}</div>
+  ),
+}));
+vi.mock('../components/AgingPanel', () => ({
+  AgingPanel: (p: { onNavigateToPayable: (id: string) => void; onNavigateToReceivable: (id: string) => void }) => (
+    <>
+      <button type="button" onClick={() => p.onNavigateToPayable('forn-u1')}>aging-pagar</button>
+      <button type="button" onClick={() => p.onNavigateToReceivable('cli-u1')}>aging-receber</button>
+    </>
   ),
 }));
 vi.mock('../components/ReconciliationPanel', () => ({
@@ -109,6 +135,7 @@ beforeEach(() => {
   spy(accountantAssignmentsService, 'listMine', async () => []);
 });
 afterEach(() => {
+  firstUnit.id = 'u1';
   cleanup();
   vi.restoreAllMocks();
 });
@@ -241,5 +268,43 @@ describe('AccountingView — troca de unidade', () => {
     await screen.findByText(/zz-u1/);
     view.rerender(<AccountingView />);
     expect(screen.getByText(/zz-u1/)).toBeInTheDocument();
+  });
+});
+
+describe('AccountingView — seed de uso único não vai para outra unidade', () => {
+  const seed = () => screen.getByTestId('seed').textContent;
+  const link = '/?newInventoryPayable=prod-A&qty=3';
+
+  it('compra de estoque do link direto', () => {
+    window.history.replaceState(null, '', link);
+    render(<AccountingView />);
+    expect(seed()).toContain('prod-A');
+
+    switchUnit('u2');
+
+    expect(seed()).toBe('[null,null]');
+  });
+
+  it('o link direto sobrevive à chegada da primeira unidade', async () => {
+    firstUnit.id = '';
+    window.history.replaceState(null, '', link);
+    render(<AccountingView />);
+
+    expect(await screen.findByTestId('seed')).toHaveTextContent('prod-A');
+  });
+
+  it.each([
+    ['Aging', 'aging-pagar', 'forn-u1'],
+    ['Aging', 'aging-receber', 'cli-u1'],
+    ['Cobrança', 'abrir-titulo', 't-u1'],
+  ])('navegação a partir de %s (%s)', (aba, botao, valor) => {
+    render(<AccountingView />);
+    tab(aba);
+    fireEvent.click(screen.getByRole('button', { name: botao }));
+    expect(seed()).toContain(valor);
+
+    switchUnit('u2');
+
+    expect(seed()).toBe('[null,null]');
   });
 });

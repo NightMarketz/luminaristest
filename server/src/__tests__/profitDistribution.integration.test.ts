@@ -8,6 +8,10 @@ import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { ProfitDistributionRepository } from '@/features/accounting/repositories/ProfitDistributionRepository';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
+import { calcularMes, STATUS_LANCADO, type EventoDoMes } from '@/features/accounting/models/profitDistribution';
+import { PostingService } from '@/features/accounting/services/PostingService';
+import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
 const app = makeApp();
@@ -390,6 +394,434 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
       const { contraAccountId: _c, ...semContra } = corpo(dono, dono.socio, { evento: 'CREDITO' });
       const res = await criar(dono, semContra);
       nomeiaSemId(res, 404, 'dividendos a pagar', dono.ids['2.1.7.01']);
+    });
+  });
+
+  // BE-INCR-CANCELAMENTO-CANCELLING PR-1 (lacuna L-20261124-060501-c4d3; forks F-CX-2 a e F-CX-3 a, dono, 25/11). A queda é
+  // injetada nas costuras reais (o estorno e o `markCancelled`), com serviços, repositórios e SQLite reais.
+  describe('CANCELLING PR-1 — o cancelamento da distribuição grava a intenção antes do estorno e retoma de onde parou', () => {
+    const PRAZO = 20_000; // vários lançamentos por caso: folga para a máquina lenta do CI (L-20261217-012810-7cae)
+    const cancelar = (dono: Dono, id: string, motivo?: string) => request(app).post(`${BASE}/${id}/cancel`).set(authHeader(dono)).send({ unitId: dono.unitId, ...(motivo ? { motivo } : {}) });
+    const linha = (id: string) => prisma.profitDistributionEvent.findUniqueOrThrow({ where: { id } });
+    const estornos = (entryId: string) => prisma.journalEntry.findMany({ where: { sourceType: 'reversal', sourceId: entryId } });
+    const eventos = (id: string) =>
+      prisma.auditEvent.findMany({ where: { targetId: id, eventType: { in: ['profit_distribution.cancel_requested', 'profit_distribution.cancelled'] } }, orderBy: { seq: 'asc' } });
+    const trilha = async (id: string) => (await eventos(id)).map((e) => e.eventType);
+    const COMPLETA = ['profit_distribution.cancel_requested', 'profit_distribution.cancelled'];
+    const pendencia = (dono: Dono, id: string) => prisma.reconcilePendingItem.findFirst({ where: { userId: dono.id, unitId: dono.unitId, sourceType: 'profit_distribution.cancel', sourceId: id } });
+    const escopo = (dono: Dono) => resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
+    const marco = (dono: Dono, status: 'OPEN' | 'HARD_CLOSED') => prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status } });
+    const quedaNoEstorno = () => jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValueOnce(new Error('queda antes do estorno'));
+    const quedaNaConclusao = () => jest.spyOn(ProfitDistributionRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda depois do estorno'));
+    const estornar = PostingService.prototype.reverseEntry;
+    afterEach(() => jest.restoreAllMocks());
+
+    it('item 1.3: gate ⇒ nada persiste (não é o último, período fechado e lançamento conciliado recusam antes da intenção e do estorno)', async () => {
+      const dono = await cenario();
+      const a = (await criar(dono, corpo(dono, dono.socio))).body.data;
+      const b = (await criar(dono, corpo(dono, dono.socio, { dataEvento: '2026-03-20' }))).body.data;
+      const intacto = async (x: { id: string; entryId: string }) => [(await linha(x.id)).status, (await estornos(x.entryId)).length, await trilha(x.id), await pendencia(dono, x.id)];
+
+      expect((await cancelar(dono, a.id)).body.code).toBe('NAO_E_O_ULTIMO_DO_MES');
+      expect(await intacto(a)).toEqual(['POSTED', 0, [], null]);
+
+      await prisma.journalEntry.update({ where: { id: b.entryId }, data: { status: 'Reconciled' } });
+      const conciliado = await cancelar(dono, b.id);
+      expect([conciliado.status, conciliado.body.message]).toEqual([400, expect.stringContaining('conciliado')]);
+      expect(await intacto(b)).toEqual(['POSTED', 0, [], null]);
+      await prisma.journalEntry.update({ where: { id: b.entryId }, data: { status: 'Posted' } });
+
+      await marco(dono, 'HARD_CLOSED');
+      const fechado = await cancelar(dono, b.id);
+      expect([fechado.status, fechado.body.code]).toEqual([422, 'ACCOUNTING_PERIOD_NOT_OPEN']);
+      expect(await intacto(b)).toEqual(['POSTED', 0, [], null]);
+    }, PRAZO);
+
+    it('item 1.3: queda ENTRE a intenção e o estorno ⇒ CANCELLING com o razão intacto; a nova chamada estorna uma vez e conclui com a data e o motivo gravados', async () => {
+      const dono = await cenario();
+      const { id, entryId } = (await criar(dono, corpo(dono, dono.socio))).body.data;
+      quedaNoEstorno();
+      expect((await cancelar(dono, id, 'erro de digitação')).status).toBe(500);
+      const presa = await linha(id);
+      expect([presa.status, presa.cancelledById, presa.cancelReason, presa.cancelledAt, (await estornos(entryId)).length]).toEqual(['CANCELLING', dono.id, 'erro de digitação', null, 0]);
+      const [pedido] = await eventos(id);
+      expect(JSON.parse(pedido.payload)).toEqual({ distributionId: id, reversalDate: '2026-03-10', reasonPresent: 'true' }); // sem o texto do motivo
+      expect(await pendencia(dono, id)).toMatchObject({ reasonCode: 'CANCEL_REDRIVE_FAILED', resolvedAt: null, alertedAt: null });
+
+      const de2 = await cancelar(dono, id, 'outro motivo');
+      expect([de2.status, de2.body.data.status]).toEqual([200, 'CANCELLED']);
+      const [estorno, ...mais] = await estornos(entryId);
+      expect([estorno.date.toISOString().slice(0, 10), mais.length]).toEqual(['2026-03-10', 0]);
+      expect([(await linha(id)).cancelReason, await trilha(id)]).toEqual(['erro de digitação', COMPLETA]);
+      expect((await pendencia(dono, id))?.resolvedAt).not.toBeNull();
+    }, PRAZO);
+
+    it('item 1.3: queda ENTRE o estorno e a conclusão ⇒ CANCELLING; com o período já fechado, a nova chamada conclui sem 2º estorno', async () => {
+      const dono = await cenario();
+      const { id, entryId } = (await criar(dono, corpo(dono, dono.socio))).body.data;
+      quedaNaConclusao();
+      expect((await cancelar(dono, id)).status).toBe(500);
+      expect([(await linha(id)).status, (await estornos(entryId)).length, await trilha(id)]).toEqual(['CANCELLING', 1, ['profit_distribution.cancel_requested']]);
+
+      await marco(dono, 'HARD_CLOSED');
+      const de2 = await cancelar(dono, id);
+      expect([de2.status, de2.body.data.status, (await estornos(entryId)).length, await trilha(id)]).toEqual([200, 'CANCELLED', 1, COMPLETA]);
+      const de3 = await cancelar(dono, id); // F-CX-2, pergunta derivada: o 409 de hoje fica
+      expect([de3.status, de3.body.code]).toEqual([409, 'DISTRIBUICAO_NAO_POSTADA']);
+    }, PRAZO);
+
+    it('dois cancelamentos simultâneos ⇒ um só estorno, uma só trilha e nenhuma pendência aberta, mesmo que o 1º falhe depois de o 2º concluir', async () => {
+      for (const primeiroFalha of [false, true]) {
+        const dono = await cenario();
+        const { id, entryId } = (await criar(dono, corpo(dono, dono.socio))).body.data;
+        let segundo: request.Response | undefined;
+        // O 2º cancelamento entra inteiro entre a intenção e o estorno do 1º: intercalação fixa, não depende do relógio.
+        jest.spyOn(PostingService.prototype, 'reverseEntry').mockImplementationOnce(async function (this: PostingService, ...args) {
+          segundo = await cancelar(dono, id);
+          if (primeiroFalha) throw new Error('banco ocupado');
+          return estornar.apply(this, args);
+        });
+        const primeiro = await cancelar(dono, id);
+        expect([primeiro.status, primeiro.body.data?.status, segundo?.status, segundo?.body.data?.status]).toEqual([200, 'CANCELLED', 200, 'CANCELLED']);
+        expect([(await estornos(entryId)).length, await trilha(id), await pendencia(dono, id)]).toEqual([1, COMPLETA, null]);
+      }
+    }, PRAZO);
+
+    it('itens 1.6 e 1.7: em CANCELLING o evento ainda é o último e segue na soma e no DARF do mês; reconcileLancamento não relança', async () => {
+      const dono = await cenario();
+      const a = (await criar(dono, corpo(dono, dono.socio))).body.data;
+      const b = (await criar(dono, corpo(dono, dono.socio, { dataEvento: '2026-03-20' }))).body.data; // 30k + 30k ⇒ este retém 6k
+      quedaNaConclusao();
+      await cancelar(dono, b.id);
+      const anterior = await cancelar(dono, a.id);
+      expect([anterior.status, anterior.body.code, (await linha(a.id)).status]).toEqual([409, 'NAO_E_O_ULTIMO_DO_MES', 'POSTED']);
+      const rec = await request(app).post(`${BASE}/${b.id}/lancamento`).set(authHeader(dono)).send({ unitId: dono.unitId });
+      expect([rec.status, rec.body.data.status, (await lancamentos(dono)).length]).toEqual([200, 'CANCELLING', 2]);
+
+      const leituras = async () => {
+        const darf = await request(app).get(`${BASE}/irrf`).set(authHeader(dono)).query({ unitId: dono.unitId, competencia: '2026-03' });
+        const previa = await request(app).post(`${BASE}/preview`).set(authHeader(dono)).send(corpo(dono, dono.socio, { dataEvento: '2026-03-25', brutoCents: 100_000 }));
+        return [darf.body.data.totalCents, previa.body.data.somaMesCents];
+      };
+      expect(await leituras()).toEqual([600_000, 6_100_000]);
+      await cancelar(dono, b.id);
+      expect(await leituras()).toEqual([0, 3_100_000]);
+      expect((await cancelar(dono, a.id)).status).toBe(200); // só agora o anterior virou o último
+    }, PRAZO);
+
+    it('F-IRD-8: evento lançado durante o CANCELLING (somou o preso no IRRF dele) trava a retomada antes do estorno e na conclusão; cancelado ele, a retomada conclui', async () => {
+      for (const estornoJaFeito of [false, true]) {
+        const dono = await cenario();
+        const a = (await criar(dono, corpo(dono, dono.socio))).body.data;
+        if (estornoJaFeito) quedaNaConclusao();
+        else quedaNoEstorno();
+        await cancelar(dono, a.id);
+        const b = (await criar(dono, corpo(dono, dono.socio, { dataEvento: '2026-03-20' }))).body.data;
+        expect(b.irrfCents).toBe(600_000);
+
+        const presa = await cancelar(dono, a.id);
+        expect([presa.status, presa.body.code, (await linha(a.id)).status, (await estornos(a.entryId)).length]).toEqual([409, 'NAO_E_O_ULTIMO_DO_MES', 'CANCELLING', estornoJaFeito ? 1 : 0]);
+        expect(await pendencia(dono, a.id)).toMatchObject({ reasonCode: 'CANCEL_REDRIVE_FAILED', resolvedAt: null, alertedAt: null });
+
+        expect((await cancelar(dono, b.id)).status).toBe(200);
+        expect([(await cancelar(dono, a.id)).body.data?.status, (await estornos(a.entryId)).length, await trilha(a.id)]).toEqual(['CANCELLED', 1, COMPLETA]);
+      }
+    }, PRAZO);
+
+    it('item 1.8: redriveCancelling conclui, classifica a falha e é no-op fora de CANCELLING; o rescan da bandeja o despacha por profit_distribution.cancel', async () => {
+      const dono = await cenario();
+      const { id, entryId } = (await criar(dono, corpo(dono, dono.socio))).body.data;
+      const servico = getFactory().getProfitDistributionService();
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'completed' }); // POSTED: nada a concluir
+      expect([(await linha(id)).status, (await estornos(entryId)).length]).toEqual(['POSTED', 0]);
+
+      const espiao = jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValue(new Error('queda antes do estorno'));
+      await cancelar(dono, id);
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'still_pending' });
+      espiao.mockRestore();
+      await marco(dono, 'HARD_CLOSED');
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'blocked', code: 'ACCOUNTING_PERIOD_NOT_OPEN' });
+      const item = { sourceType: 'profit_distribution.cancel', sourceId: id };
+      expect(await retryOneReconcilePendingItem(escopo(dono), item)).toEqual({ outcome: 'still_pending' });
+      expect(await pendencia(dono, id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', resolvedAt: null, alertedAt: null });
+
+      await marco(dono, 'OPEN');
+      expect(await retryOneReconcilePendingItem(escopo(dono), item)).toEqual({ outcome: 'resolved' });
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'completed' }); // 2ª passada: idempotente
+      expect([(await linha(id)).status, (await estornos(entryId)).length, await trilha(id)]).toEqual(['CANCELLED', 1, COMPLETA]);
+      expect((await pendencia(dono, id))?.resolvedAt).not.toBeNull();
+    }, PRAZO);
+  });
+
+  // Lacuna L-20261223-045240-411e; emenda de 23/12/2026 à F-IRD-8 (dono): "Só pode cancelar a última registrada, e não a de
+  // data mais recente. Uma distribuição ainda em lançamento também conta."
+  describe('F-IRD-8, emenda de 23/12 — só cancela a última distribuição registrada do sócio no mês', () => {
+    const PRAZO = 30_000; // vários lançamentos por caso: folga para a máquina lenta do CI (L-20261217-012810-7cae)
+    const cancelar = (dono: Dono, id: string) => request(app).post(`${BASE}/${id}/cancel`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    const lancar = (dono: Dono, id: string) => request(app).post(`${BASE}/${id}/lancamento`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    const nova = async (dono: Dono, dataEvento: string, extra: Record<string, unknown> = {}, partnerId = dono.socio) => {
+      const r = await criar(dono, corpo(dono, partnerId, { dataEvento, ...extra }));
+      expect(r.status).toBe(201);
+      return r.body.data as { id: string; status: string; irrfCents: number };
+    };
+    const semLancar = async (dono: Dono, dataEvento: string) => {
+      const queda = jest.spyOn(PostingService.prototype, 'postEntry').mockRejectedValueOnce(new Error('queda antes do lançamento'));
+      const r = await nova(dono, dataEvento);
+      queda.mockRestore();
+      expect(r.status).toBe('PENDING_POST');
+      return r;
+    };
+    const resposta = (r: request.Response) => [r.status, r.body.code ?? r.body.data.status];
+    const RECUSA = [409, 'NAO_E_O_ULTIMO_DO_MES'];
+    const CANCELADA = [200, 'CANCELLED'];
+    const status = async (id: string) => (await prisma.profitDistributionEvent.findUniqueOrThrow({ where: { id } })).status;
+    afterEach(() => jest.restoreAllMocks());
+
+    it('30 mil em 20/03 e depois 30 mil em 10/03: a de 20/03 é recusada nomeando a de 10/03; cancelada a de 10/03, a de 20/03 cancela', async () => {
+      const dono = await cenario();
+      const primeira = await nova(dono, '2026-03-20');
+      const retroativa = await nova(dono, '2026-03-10');
+      expect([primeira.irrfCents, retroativa.irrfCents]).toEqual([0, 600_000]);
+      const recusa = await cancelar(dono, primeira.id);
+      expect(resposta(recusa)).toEqual(RECUSA);
+      expect(recusa.body.message).toContain('distribuição a Sócio Teste em 10/03/2026');
+      expect(await status(primeira.id)).toBe('POSTED');
+      expect(resposta(await cancelar(dono, retroativa.id))).toEqual(CANCELADA);
+      expect(resposta(await cancelar(dono, primeira.id))).toEqual(CANCELADA);
+    }, PRAZO);
+
+    it('a última registrada presa em PENDING_POST conta: a recusa diz para concluir o lançamento e cancelá-la, e esse caminho destrava', async () => {
+      const dono = await cenario();
+      const anterior = await nova(dono, '2026-03-10');
+      const presa = await semLancar(dono, '2026-03-20');
+      const recusa = await cancelar(dono, anterior.id);
+      expect(resposta(recusa)).toEqual(RECUSA);
+      expect(recusa.body.message).toContain('conclua o lançamento da distribuição a Sócio Teste em 20/03/2026 e depois a cancele');
+      expect(await status(anterior.id)).toBe('POSTED');
+      expect(resposta(await lancar(dono, presa.id))).toEqual([200, 'POSTED']);
+      expect(resposta(await cancelar(dono, presa.id))).toEqual(CANCELADA);
+      expect(resposta(await cancelar(dono, anterior.id))).toEqual(CANCELADA);
+    }, PRAZO);
+
+    it('sócio PJ: a mesma regra (a 2ª registrada, com data anterior, sai primeiro), com IRRF 0 em tudo', async () => {
+      const dono = await cenario();
+      const primeira = await nova(dono, '2026-03-20', { brutoCents: 6_000_000 }, dono.socioPj);
+      const segunda = await nova(dono, '2026-03-10', { brutoCents: 6_000_000 }, dono.socioPj);
+      expect([primeira.irrfCents, segunda.irrfCents]).toEqual([0, 0]);
+      expect(resposta(await cancelar(dono, primeira.id))).toEqual(RECUSA);
+      expect(resposta(await cancelar(dono, segunda.id))).toEqual(CANCELADA);
+      expect(resposta(await cancelar(dono, primeira.id))).toEqual(CANCELADA);
+      expect(await prisma.profitDistributionEvent.count({ where: { userId: dono.id, irrfCents: { gt: 0 } } })).toBe(0);
+    }, PRAZO);
+
+    it('outro sócio, outra competência e outro dono não bloqueiam', async () => {
+      const [dono, vizinho] = [await cenario(), await cenario()];
+      const minha = await nova(dono, '2026-03-20');
+      await nova(dono, '2026-03-10', {}, dono.socioPj);
+      await nova(dono, '2026-04-10');
+      await nova(vizinho, '2026-03-10'); // o mesmo CPF, noutra empresa
+      expect(resposta(await cancelar(dono, minha.id))).toEqual(CANCELADA);
+    }, PRAZO);
+
+    it('mesmo `createdAt`: o desempate é estável (id) e só uma das duas é a última', async () => {
+      const dono = await cenario();
+      const ids = [(await nova(dono, '2026-03-20')).id, (await nova(dono, '2026-03-10')).id].sort();
+      await prisma.profitDistributionEvent.updateMany({ where: { id: { in: ids } }, data: { createdAt: new Date('2026-03-20T12:00:00Z') } });
+      expect(resposta(await cancelar(dono, ids[0]))).toEqual(RECUSA);
+      expect(resposta(await cancelar(dono, ids[1]))).toEqual(CANCELADA);
+      expect(resposta(await cancelar(dono, ids[0]))).toEqual(CANCELADA);
+    }, PRAZO);
+
+    it('retomada do CANCELLING: a de data maior registrada antes não trava; a registrada depois (que a somou) trava, mesmo em PENDING_POST, até sair', async () => {
+      const dono = await cenario();
+      await nova(dono, '2026-03-20'); // registrada antes: não somou a próxima
+      const presa = await nova(dono, '2026-03-10');
+      jest.spyOn(ProfitDistributionRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda depois do estorno'));
+      expect((await cancelar(dono, presa.id)).status).toBe(500);
+      const depois = await semLancar(dono, '2026-03-05');
+      expect(resposta(await cancelar(dono, presa.id))).toEqual(RECUSA);
+      expect(await status(presa.id)).toBe('CANCELLING');
+      expect(resposta(await lancar(dono, depois.id))).toEqual([200, 'POSTED']);
+      expect(resposta(await cancelar(dono, depois.id))).toEqual(CANCELADA);
+      expect(resposta(await cancelar(dono, presa.id))).toEqual(CANCELADA); // sobrou só a de 20/03, registrada antes
+    }, PRAZO);
+
+    it('sócio PF, com TRANSICAO no meio: depois de cada cancelamento aceito, o IRRF das que ficaram é o de recalcular o mês do zero na ordem de registro', async () => {
+      const MARCO = [
+        { dataEvento: '2026-03-25', brutoCents: 3_000_000 },
+        { dataEvento: '2026-03-10', brutoCents: 1_500_000, transicao: true },
+        { dataEvento: '2026-03-20', brutoCents: 3_000_000 },
+        { dataEvento: '2026-03-05', brutoCents: 2_000_000 },
+      ];
+      // Cada sequência tenta cancelar pelos índices de registro; a recusada não muda nada, e uma aceita tem de manter a conta certa.
+      for (const tentativas of [[0, 1, 2, 3], [2, 0, 3, 1, 2, 0], [3, 2, 1, 0]]) {
+        const dono = await cenario();
+        const ato = await prisma.sourceDocument.create({ data: { userId: dono.id, unitId: dono.unitId, sourceType: 'ato.aprovacao.lucros', description: 'ata' } });
+        const TRANSICAO = { origemLucro: 'TRANSICAO', anoResultado: 2025, aprovadoEm: '2026-01-20', atoSourceDocumentId: ato.id };
+        const ids: string[] = [];
+        for (const { dataEvento, brutoCents, transicao } of MARCO) ids.push((await nova(dono, dataEvento, { brutoCents, ...(transicao ? TRANSICAO : {}) })).id);
+
+        const conferir = async (): Promise<number[]> => {
+          const vivas = (await prisma.profitDistributionEvent.findMany({ where: { id: { in: ids }, status: { not: 'CANCELLED' } } })).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+          const doZero: EventoDoMes[] = [];
+          for (const { id, brutoCents, origemLucro } of vivas) {
+            const { irrfEventoCents } = calcularMes(doZero, { brutoCents, origemLucro }, { aliquotaBp: 1000, limiteMensalCents: 5_000_000n }, 'PF');
+            doZero.push({ id, brutoCents, origemLucro, irrfCents: irrfEventoCents });
+          }
+          expect(vivas.map((e) => e.irrfCents)).toEqual(doZero.map((e) => e.irrfCents));
+          return vivas.map((e) => Number(e.irrfCents));
+        };
+        // 30 + 15 (transição) = 45 mil, sem retenção; a 3ª cruza os 50 mil e retém 10% de 60 mil; a 4ª, 10% de 20 mil.
+        expect(await conferir()).toEqual([0, 0, 600_000, 200_000]);
+        const aceitas: number[] = [];
+        for (const i of tentativas) {
+          if ((await cancelar(dono, ids[i])).status === 200) aceitas.push(i);
+          await conferir();
+        }
+        expect(aceitas).toEqual([...aceitas].sort((a, b) => b - a)); // sempre da última registrada para trás
+        expect(aceitas).toContain(3);
+      }
+    }, 60_000);
+
+    // Lacuna L-20261223-051806-bfe4; dono, 23/12/2026, "Pode liberar": o lançamento já foi desfeito, o cancelamento sai sem novo estorno.
+    describe('presa em PENDING_POST com o lançamento estornado à mão — cancela direto, sem novo estorno', () => {
+      const razao = (dono: Dono) => prisma.journalEntry.count({ where: { userId: dono.id } });
+      const linha = (id: string) => prisma.profitDistributionEvent.findUniqueOrThrow({ where: { id } });
+      const trilhas = (id: string) =>
+        prisma.auditEvent.findMany({ where: { targetId: id, eventType: { in: ['profit_distribution.cancel_requested', 'profit_distribution.cancelled'] } }, orderBy: { seq: 'asc' } });
+      const estornarNoRazao = async (dono: Dono, lancamentoId: string, data = '2026-03-21') =>
+        (await getFactory().getPostingService().reverseEntry(resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId), { unitId: dono.unitId, lancamentoId, reversalPostingDate: data, reason: 'à mão' })).reversal;
+      /** O lançamento entra e a queda impede o vínculo. */
+      const semVinculo = async (dono: Dono, dataEvento = '2026-03-20', extra: Record<string, unknown> = {}) => {
+        const queda = jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockRejectedValueOnce(new Error('queda antes do vínculo'));
+        const { id, irrfCents } = await nova(dono, dataEvento, extra);
+        queda.mockRestore();
+        expect(await status(id)).toBe('PENDING_POST');
+        return { id, irrfCents, entryId: (await prisma.journalEntry.findFirstOrThrow({ where: { userId: dono.id, sourceType: FONTE, sourceId: id } })).id };
+      };
+      const presaEstornada = async (dono: Dono, dataEvento?: string, extra?: Record<string, unknown>) => {
+        const presa = await semVinculo(dono, dataEvento, extra);
+        return { ...presa, estorno: await estornarNoRazao(dono, presa.entryId) };
+      };
+
+      it('200, um lançamento e um estorno antes e depois, vínculo, autor, motivo e uma trilha de cada; período fechado não impede; repetir dá o 409 de sempre', async () => {
+        const dono = await cenario();
+        const { id, entryId } = await presaEstornada(dono);
+        await prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status: 'HARD_CLOSED' } });
+        const antes = await razao(dono);
+        const c = await request(app).post(`${BASE}/${id}/cancel`).set(authHeader(dono)).send({ unitId: dono.unitId, motivo: 'lançada em dobro' });
+        expect(resposta(c)).toEqual(CANCELADA);
+        expect([antes, await razao(dono)]).toEqual([2, 2]);
+        expect(await linha(id)).toMatchObject({ entryId, cancelledById: dono.id, cancelReason: 'lançada em dobro', cancelledAt: expect.any(Date) });
+        const [pedido, ...resto] = await trilhas(id);
+        expect(JSON.parse(pedido.payload)).toEqual({ distributionId: id, reversalDate: '2026-03-21', reasonPresent: 'true' }); // a data do estorno que existe
+        expect([pedido.eventType, ...resto.map((e) => e.eventType)]).toEqual(['profit_distribution.cancel_requested', 'profit_distribution.cancelled']);
+        expect(resposta(await cancelar(dono, id))).toEqual([409, 'DISTRIBUICAO_NAO_POSTADA']);
+      }, PRAZO);
+
+      it('sem lançamento, ou com lançamento vivo ou conciliado ⇒ 409 que manda concluir o lançamento; nada muda', async () => {
+        for (const caso of ['sem lançamento', 'vivo', 'conciliado']) {
+          const dono = await cenario();
+          const id = caso === 'sem lançamento' ? (await semLancar(dono, '2026-03-20')).id : (await semVinculo(dono)).id;
+          if (caso === 'conciliado') await prisma.journalEntry.updateMany({ where: { sourceId: id }, data: { status: 'Reconciled' } });
+          const c = await cancelar(dono, id);
+          expect([caso, ...resposta(c)]).toEqual([caso, 409, 'DISTRIBUICAO_NAO_POSTADA']);
+          expect(c.body.message).toContain('distribuição a Sócio Teste em 20/03/2026 ainda não foi lançada: conclua o lançamento dela e depois a cancele');
+          expect([await status(id), (await trilhas(id)).length]).toEqual(['PENDING_POST', 0]);
+          if (caso !== 'conciliado') continue;
+          const l = await lancar(dono, id); // o lançamento conciliado vale no razão: a saída não é cancelar
+          expect([l.status, l.body.message]).toEqual([400, expect.stringContaining('está conciliado: desfaça a conciliação')]);
+        }
+      }, PRAZO);
+
+      it('a ordem de registro vale para a presa; a anterior manda cancelá-la antes; cancelada, sai da soma, do DARF e da leitura da EFD-Reinf', async () => {
+        const dono = await cenario();
+        const anterior = await nova(dono, '2026-03-10', { brutoCents: 6_000_000 });
+        const presa = await presaEstornada(dono);
+        const posterior = await nova(dono, '2026-03-05');
+        expect([anterior.irrfCents, presa.irrfCents, posterior.irrfCents]).toEqual([600_000, 300_000, 300_000]);
+        expect(resposta(await cancelar(dono, presa.id))).toEqual(RECUSA); // a posterior a somou
+        expect([await status(presa.id), (await linha(presa.id)).entryId]).toEqual(['PENDING_POST', null]);
+        expect(resposta(await cancelar(dono, posterior.id))).toEqual(CANCELADA);
+
+        const recusa = await cancelar(dono, anterior.id);
+        expect(resposta(recusa)).toEqual(RECUSA);
+        expect(recusa.body.message).toContain('cancele antes a distribuição a Sócio Teste em 20/03/2026');
+        const concluir = await lancar(dono, presa.id);
+        expect([concluir.status, concluir.body.message]).toEqual([400, expect.stringContaining('foi estornado fora do fluxo: cancele a distribuição')]);
+
+        const leituras = async () => {
+          const darf = await request(app).get(`${BASE}/irrf`).set(authHeader(dono)).query({ unitId: dono.unitId, competencia: '2026-03' });
+          const previa = await request(app).post(`${BASE}/preview`).set(authHeader(dono)).send(corpo(dono, dono.socio, { dataEvento: '2026-03-25', brutoCents: 100_000 }));
+          const reinf = await new ProfitDistributionRepository().listDaCompetencia(dono.id, '2026-03', STATUS_LANCADO);
+          return [darf.body.data.totalCents, previa.body.data.somaMesCents, reinf.map((e) => e.id)];
+        };
+        expect(await leituras()).toEqual([900_000, 9_100_000, [anterior.id]]);
+        expect(resposta(await cancelar(dono, presa.id))).toEqual(CANCELADA);
+        expect(await leituras()).toEqual([600_000, 6_100_000, [anterior.id]]); // 10% de 60 mil: o mesmo de recalcular o mês do zero
+        expect(resposta(await cancelar(dono, anterior.id))).toEqual(CANCELADA);
+      }, PRAZO);
+
+      it('estorno também estornado (o valor voltou ao razão) ⇒ recusa, e a saída indicada destrava', async () => {
+        const dono = await cenario();
+        const anterior = await nova(dono, '2026-03-10');
+        const { id, estorno } = await presaEstornada(dono);
+        const voltou = await estornarNoRazao(dono, estorno.id);
+        const saida = `o estorno do lançamento foi estornado e o valor voltou ao razão: estorne o lançamento ${voltou.fiscalYear}/${String(voltou.entryNumber).padStart(4, '0')} e depois a cancele`;
+        const [c, l] = [await cancelar(dono, id), await lancar(dono, id)];
+        expect([...resposta(c), c.body.message]).toEqual([409, 'DISTRIBUICAO_NAO_POSTADA', expect.stringContaining(saida)]);
+        expect([l.status, l.body.message]).toEqual([400, expect.stringContaining(saida)]);
+        expect((await cancelar(dono, anterior.id)).body.message).toContain('cancele antes a distribuição'); // concluir não é saída
+        expect([await status(id), (await trilhas(id)).length]).toEqual(['PENDING_POST', 0]);
+        await estornarNoRazao(dono, voltou.id, '2026-03-23');
+        expect(resposta(await cancelar(dono, id))).toEqual(CANCELADA);
+      }, PRAZO);
+
+      it('corrida com o lançamento: só um vence, e nunca sobra lançamento vivo com a distribuição cancelada', async () => {
+        const vincular = ProfitDistributionRepository.prototype.markPosted;
+        const abrirTx = ProfitDistributionRepository.prototype.runTransaction;
+        // 1. O /lancamento leu o lançamento vivo; antes do vínculo dele, alguém estorna no razão e cancela.
+        const dono = await cenario();
+        const a = await semVinculo(dono);
+        jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockImplementationOnce(async function (this: ProfitDistributionRepository, ...args) {
+          await estornarNoRazao(dono, a.entryId);
+          expect(resposta(await cancelar(dono, a.id))).toEqual(CANCELADA);
+          return vincular.apply(this, args);
+        });
+        expect((await lancar(dono, a.id)).body.data.status).toBe('CANCELLED');
+        expect([await status(a.id), await razao(dono), (await trilhas(a.id)).length]).toEqual(['CANCELLED', 2, 2]);
+        // 2. O vínculo entra entre a leitura e a transação do cancelamento: recusa, e repetir conclui pelo caminho comum.
+        const b = await presaEstornada(dono, '2026-04-10');
+        jest.spyOn(ProfitDistributionRepository.prototype, 'runTransaction').mockImplementationOnce(async function (this: ProfitDistributionRepository, fn) {
+          await vincular.call(this, dono.id, b.id, b.entryId);
+          return abrirTx.call(this, fn);
+        } as typeof abrirTx);
+        const perdeu = await cancelar(dono, b.id);
+        expect([perdeu.status, perdeu.body.message, await status(b.id)]).toEqual([409, expect.stringContaining('mudou de status durante o cancelamento'), 'POSTED']);
+        expect(resposta(await cancelar(dono, b.id))).toEqual(CANCELADA);
+        expect([await razao(dono), (await trilhas(b.id)).length]).toEqual([4, 2]);
+        // 3. Dois cancelamentos juntos: uma trilha só.
+        const c = await presaEstornada(dono, '2026-05-10');
+        await Promise.all([cancelar(dono, c.id), cancelar(dono, c.id)]);
+        expect([await status(c.id), await razao(dono), (await trilhas(c.id)).length]).toEqual(['CANCELLED', 6, 2]);
+      }, PRAZO);
+
+      it('outro dono recebe 404 e quem não pode gerir recebe 403; nada muda', async () => {
+        const [dono, vizinho] = [await cenario(), await cenario()];
+        const { id } = await presaEstornada(dono);
+        expect((await cancelar(vizinho, id)).status).toBe(404);
+        jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValueOnce(false);
+        expect((await cancelar(dono, id)).status).toBe(403);
+        expect([await status(id), (await trilhas(id)).length]).toEqual(['PENDING_POST', 0]);
+      }, PRAZO);
+
+      it('POSTED com o lançamento estornado à mão já cancelava antes e segue igual, sem 2º estorno', async () => {
+        const dono = await cenario();
+        const { id } = await nova(dono, '2026-03-20');
+        await estornarNoRazao(dono, (await linha(id)).entryId!);
+        expect(resposta(await cancelar(dono, id))).toEqual(CANCELADA);
+        expect([await razao(dono), (await trilhas(id)).length]).toEqual([2, 2]);
+      }, PRAZO);
     });
   });
 });

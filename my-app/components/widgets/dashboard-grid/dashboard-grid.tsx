@@ -20,6 +20,7 @@ import { DashboardGridItem, DashboardLayout } from './types/dashboard-grid.types
 import { DashboardLayoutService } from '@/lib/services/dashboardLayout.service';
 import DashboardTabsBar from './DashboardTabsBar';
 import FloatingAddWidgetButton from './FloatingAddWidgetButton';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 import { getWidgetDimensions } from './utils/dashboard-grid.utils';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
@@ -27,9 +28,8 @@ const ResponsiveGridLayout = WidthProvider(Responsive);
 export default function DashboardGrid() {
   const { t } = useTranslation('common');
   // Textos de erro lidos por ref e estáveis: `t` nas dependências dos effects recarregaria o layout a cada render.
-  const tRef = useRef(t);
-  tRef.current = t;
-  const tErro = useCallback((key: string, fallback: string) => tRef.current(key, fallback), []);
+  const tRef = useLatestRef(t);
+  const tErro = useCallback((key: string, fallback: string) => tRef.current(key, fallback), [tRef]);
   const { user } = useAuth();
   // Só o id: o AuthContext troca o objeto `user` a cada navegação, e recarregar as abas com a lista ainda em voo
   // criava a aba padrão duas vezes no primeiro login (H2 21-4).

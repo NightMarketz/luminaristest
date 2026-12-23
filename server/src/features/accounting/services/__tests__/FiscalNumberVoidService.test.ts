@@ -52,7 +52,7 @@ function montar(opts: { last?: bigint; numerados?: Array<{ numero: bigint; statu
   };
   const fiscalProfileService = { get: jest.fn(async () => ({ codMun: opts.codMun === undefined ? '3550308' : opts.codMun, partnerAccountRef: null })) };
   const auditService = { append: jest.fn() };
-  const policy = { canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true };
+  const policy = { canVoidFiscalNumber: () => true, canReadFiscalOperation: () => true };
   const service = new FiscalNumberVoidService(
     docRepo as never,
     voidRepo as never,
@@ -151,7 +151,7 @@ describe('BE-INCR-NFCE PR-4 — inutilização (item 24)', () => {
 
   it('sem permissão ⇒ 403', async () => {
     const { service } = montar();
-    (service as unknown as { policy: { canCancelFiscalDocument: () => boolean } }).policy.canCancelFiscalDocument = () => false;
+    (service as unknown as { policy: { canVoidFiscalNumber: () => boolean } }).policy.canVoidFiscalNumber = () => false;
     await expect(service.inutilizar(SCOPE, INPUT)).rejects.toMatchObject({ statusCode: 403 });
   });
 });
