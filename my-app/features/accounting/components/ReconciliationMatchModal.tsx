@@ -45,23 +45,32 @@ export function ReconciliationMatchModal({
   const [submitting, setSubmitting] = useState(false);
 
   const beginSuggestions = useLatestRequest();
-  const load = useCallback(async () => {
-    if (!line) return;
-    const isCurrent = beginSuggestions();
-    setLoading(true);
-    setError(null);
-    setSelectedId(null);
-    try {
-      const result = await accountingService.getLineSuggestions(line.id, unitId);
-      if (!isCurrent()) return;
-      setSuggestions(result);
-    } catch (e) {
-      if (!isCurrent()) return;
-      setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
-      setSuggestions([]);
-    } finally {
-      if (isCurrent()) setLoading(false);
+  // Abrir o modal (ou trocar a linha) liga "carregando" e zera erro/seleção já no render.
+  const target = isOpen ? line : null;
+  const [seen, setSeen] = useState<{ target: typeof target; unitId: string }>({ target: null, unitId });
+  if (seen.target !== target || seen.unitId !== unitId) {
+    setSeen({ target, unitId });
+    if (target) {
+      setLoading(true);
+      setError(null);
+      setSelectedId(null);
     }
+  }
+  const load = useCallback((): Promise<void> => {
+    if (!line) return Promise.resolve();
+    const isCurrent = beginSuggestions();
+    return accountingService.getLineSuggestions(line.id, unitId)
+      .then((result) => {
+        if (isCurrent()) setSuggestions(result);
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveError(e, tRef.current('reconciliation.error.load', 'Erro ao carregar a conciliação.')));
+        setSuggestions([]);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [line, unitId, tRef, beginSuggestions]);
 
   useEffect(() => {

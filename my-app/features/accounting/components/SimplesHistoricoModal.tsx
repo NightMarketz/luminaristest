@@ -39,16 +39,27 @@ export function SimplesHistoricoModal({ unitId, competencia, onClose, onSalvo }:
   const [salvo, setSalvo] = useState(false);
   const req = useRef(0);
 
-  useEffect(() => {
+  // Abrir por um atalho copia a competência pedida para o campo, já no render.
+  const [pedidaVista, setPedidaVista] = useState<string | null>(null);
+  if (pedidaVista !== competencia) {
+    setPedidaVista(competencia);
     if (competencia) setComp(competencia);
-  }, [competencia]);
+  }
+
+  const busca = competencia && ehCompetencia(comp) ? JSON.stringify([competencia, comp, unitId]) : null;
+  const [buscaVista, setBuscaVista] = useState<string | null>(null);
+  if (buscaVista !== busca) {
+    setBuscaVista(busca);
+    if (busca !== null) {
+      setLoading(true);
+      setErro(null);
+      setSalvo(false);
+    }
+  }
 
   useEffect(() => {
     if (!competencia || !ehCompetencia(comp)) return;
     const r = ++req.current;
-    setLoading(true);
-    setErro(null);
-    setSalvo(false);
     simplesService.obterHistorico(comp, { unitId }).then(
       (v) => {
         if (r !== req.current) return;

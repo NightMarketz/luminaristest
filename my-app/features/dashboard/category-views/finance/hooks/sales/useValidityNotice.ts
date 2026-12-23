@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useResource } from '@/lib/hooks/useResource';
 import { packageAcceptancesService, type ValidityNotice } from '@/lib/services/packageAcceptances.service';
 
 /**
@@ -19,22 +20,19 @@ export function useValidityNotice(
     packageId: string | undefined,
     saleDate: string | undefined,
 ): { state: ValidityNoticeState; reload: () => void } {
-    const [state, setState] = useState<ValidityNoticeState>({ status: 'idle' });
     const [attempt, setAttempt] = useState(0);
 
-    useEffect(() => {
-        if (!unitId || !packageId || !saleDate) {
-            setState({ status: 'idle' });
-            return;
-        }
-        let alive = true;
-        setState({ status: 'loading' });
-        packageAcceptancesService
-            .getNotice(unitId, packageId, saleDate)
-            .then((notice) => { if (alive) setState({ status: 'ready', notice }); })
-            .catch(() => { if (alive) setState({ status: 'error' }); }); // erro já notificado pelo apiClient
-        return () => { alive = false; };
-    }, [unitId, packageId, saleDate, attempt]);
+    const key = unitId && packageId && saleDate ? `${unitId}|${packageId}|${saleDate}|${attempt}` : null;
+    const { data, error, loading } = useResource(
+        key,
+        () => packageAcceptancesService.getNotice(unitId ?? '', packageId ?? '', saleDate ?? ''), // erro já notificado pelo apiClient
+    );
+    const state = useMemo<ValidityNoticeState>(() => {
+        if (key === null) return { status: 'idle' };
+        if (loading) return { status: 'loading' };
+        if (error !== undefined || data === undefined) return { status: 'error' };
+        return { status: 'ready', notice: data };
+    }, [key, loading, error, data]);
 
     const reload = useCallback(() => setAttempt((n) => n + 1), []);
     return { state, reload };

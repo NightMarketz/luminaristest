@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FiEdit2, FiPlusCircle, FiTrash2 } from 'react-icons/fi';
 import {
   fixedAssetsService,
@@ -92,12 +92,16 @@ export function FixedAssetClassesSection({ unitId, classes, accounts, onChanged 
   };
   const set = <K extends keyof ClassFormState>(key: K, value: ClassFormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  useEffect(() => {
-    if (!modal.open) return;
-    setForm(modal.editing ? classToForm(modal.editing) : emptyClassForm());
-    setFormError(null);
-    setBusy(false);
-  }, [modal]);
+  // Cada abertura do modal parte da classe editada (ou do formulário vazio).
+  const [seenModal, setSeenModal] = useState(modal);
+  if (seenModal !== modal) {
+    setSeenModal(modal);
+    if (modal.open) {
+      setForm(modal.editing ? classToForm(modal.editing) : emptyClassForm());
+      setFormError(null);
+      setBusy(false);
+    }
+  }
 
   async function save() {
     const invalid = validateClassForm(form);

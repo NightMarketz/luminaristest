@@ -8,7 +8,8 @@
  * das linhas de pessoas. Segue o Padrão Ouro de ProductsTable/ServicesTable.
  */
 
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
+import { usePortalTarget } from '../../../../../lib/hooks/usePortalTarget';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { PeopleRow } from './PeopleRow';
@@ -178,10 +179,7 @@ export function PeopleTable({
         { colToField: COL_TO_FIELD }
     );
 
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('people-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('people-table-actions-portal');
 
     return (
         <div className="flex flex-col gap-2 h-full">
