@@ -117,3 +117,34 @@ test('desfechos: rodada repetida em outra noite conta uma vez, a maior rodada d�
   assert.ok(r.avisos.some((a) => a.startsWith('revisao-2026-11-30.md')));
   assert.ok(!r.avisos.some((a) => a.startsWith('revisao-2026-11-28.md')));
 });
+
+// L-20261208-210650-7e3e: a linha NOITE só conta a noite; o turno do dia acrescenta blocos depois.
+const SHA = 'a'.repeat(40);
+const DIA = [
+  'MEIO-DIA 2026-11-28 · revisados 1 · PASS 1 · FAIL 0 · BLOCKED 0 · ficaram nenhum',
+  `## #1500 · ${SHA} · rodada 1 · PASS`,
+].join('\n');
+const DIA_NO_TITULO = `## #1501 · ${SHA} · rodada 1 · PASS (revisor de dia, só harness; fora da contagem da NOITE)`;
+const avisosDe = (text) => desfechos([{ name: 'revisao-2026-11-28.md', text }]);
+
+test('desfechos: bloco do turno do dia não vira divergência da linha NOITE, mas segue contado nas rodadas', () => {
+  const janela = `## Janela do MEIO-DIA (início 11:00)\n## #1502 · ${SHA} · rodada 1 · PASS`;
+  for (const dia of [DIA, DIA_NO_TITULO, janela]) {
+    const r = avisosDe(`${NOITE}\n${dia}`);
+    assert.deepEqual(r.avisos, []);
+    assert.equal(r.prs, 3);
+  }
+});
+
+test('desfechos: divergência verdadeira da noite continua acusada mesmo com blocos do dia no arquivo', () => {
+  const faltaBloco = NOITE.replace('revisados 2 · PASS 1', 'revisados 3 · PASS 2');
+  const sobraBloco = NOITE.replace('revisados 2 · PASS 1', 'revisados 1 · PASS 0');
+  for (const noite of [faltaBloco, sobraBloco]) {
+    assert.equal(avisosDe(`${noite}\n${DIA}`).avisos.length, 1);
+  }
+});
+
+test('desfechos: linha MEIO-DIA colada na NOITE não tira os blocos da noite da conta', () => {
+  const [noite, ...resto] = NOITE.split('\n');
+  assert.deepEqual(avisosDe([noite, DIA.split('\n')[0], ...resto].join('\n')).avisos, []);
+});
