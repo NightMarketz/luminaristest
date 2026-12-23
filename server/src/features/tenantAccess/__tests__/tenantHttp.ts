@@ -10,7 +10,7 @@ export const app = makeApp();
 
 /**
  * As rotas públicas do convite num app só delas: cada chamada devolve um app novo, mas o limitador é do módulo.
- * Ficam fora do app completo aqui porque a entrada em `publicApiRoutes` (auth.ts) não é deste PR.
+ * Testa o router sozinho; a passagem sem sessão pelo app completo está em `tenantInvite.publicApp.integration.test.ts`.
  */
 export const publicApp = express();
 publicApp.use(express.json());

@@ -104,6 +104,10 @@ export function buildEnvSchema(nodeEnv: string) {
     .object({
       NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
       PORT: z.coerce.number().int().positive().optional(),
+      // Funcionários do tenant (lidas em features/tenantAccess/domain/tenantMembersConfig.ts). Desligado por padrão:
+      // só o texto 'true' liga. Teto de membros + convites pendentes; ausente ou inválido vale 50.
+      TENANT_MEMBERS_ENABLED: z.string().optional(),
+      TENANT_MAX_MEMBERS: z.string().optional(),
       DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
       JWT_SECRET: z.string().min(1).optional(),
       JWT_EXPIRES_IN: z.string().optional(),
