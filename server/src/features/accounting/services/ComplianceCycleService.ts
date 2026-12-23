@@ -36,7 +36,7 @@ export interface ComplianceCycleSummary {
 
 interface Deps {
   repo: ITaxObligationOccurrenceRepository;
-  companyProfiles: Pick<ICompanyFiscalProfileRepository, 'findOwnerIdsByYear'>;
+  companyProfiles: Pick<ICompanyFiscalProfileRepository, 'findOwnerIdsByYear' | 'findByYear'>;
   units: Pick<IFiscalProfileRepository, 'findManyByOwner'>;
   pendings: Pick<IReconcilePendingRepository, 'countOpenSince'>;
   calendar: ObligationCalendarPort;
@@ -187,6 +187,11 @@ export class ComplianceCycleService {
     await this.settle(ownerUserId, row, unitId, outcome, summary);
   }
 
+  /** As famílias que a política de confirmação automática pode listar: as que a rotina calcula. */
+  families(): readonly string[] {
+    return this.deps.handlers.map((h) => h.family);
+  }
+
   private async companies(years: number[]): Promise<string[]> {
     const found = await Promise.all(years.flatMap((y) => [this.deps.companyProfiles.findOwnerIdsByYear(y), this.deps.repo.findOwnerIdsWithOpen(y)]));
     return [...new Set(found.flat())].sort();
@@ -263,8 +268,10 @@ export class ComplianceCycleService {
     return changes;
   }
 
-  /** F-CF-10 a — a unidade da última apuração confirmada da família; sem ela, a única unidade da PJ. */
+  /** F-CF-10 a — a unidade escolhida no perfil do ano; sem ela, a da última apuração confirmada da família; sem ela, a única. */
   private async unitFor(handler: ObligationHandlerPort, ownerUserId: string, fiscalYear: number): Promise<string | null> {
+    const chosen = (await this.deps.companyProfiles.findByYear({ ownerUserId }, fiscalYear))?.assessmentUnitId;
+    if (chosen) return chosen;
     const last = (await handler.lastConfirmedUnit(ownerUserId, fiscalYear)) ?? (await handler.lastConfirmedUnit(ownerUserId, fiscalYear - 1));
     if (last) return last;
     const units = await this.deps.units.findManyByOwner(ownerUserId);

@@ -213,6 +213,43 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await informar(pis.id, retencao)).status).toBe(403);
   }, 60_000);
 
+  it('política no perfil: grava e audita; ausente mantém; família ou unidade estranha recusa; a unidade escolhida vale na rotina', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const outraUnidade = `${dono.unitId}-b`;
+    await seedUnit({ userId: dono.id, id: outraUnidade });
+    await prisma.fiscalProfile.create({ data: { userId: dono.id, unitId: outraUnidade, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO' } });
+    const perfil = (corpo: object, ano = 2026) => request(app).put(`/api/accounting/company-fiscal-profile/${ano}`).set(authHeader(dono)).send({ unitId: dono.unitId, regime: 'PRESUMIDO', ...corpo });
+    const politica = { complianceAutoConfirmFamilies: ['PIS_COFINS', 'IRPJ_CSLL'], complianceCutoffBusinessDay: 7, assessmentUnitId: outraUnidade };
+
+    for (const [corpo, status] of [
+      [{ complianceAutoConfirmFamilies: ['REINF'] }, 400],
+      [{ complianceAutoConfirmFamilies: ['X9'] }, 400],
+      [{ complianceCutoffBusinessDay: 0 }, 400],
+      [{ assessmentUnitId: (await novoDono()).unitId }, 404],
+    ] as const) expect([corpo, (await perfil(corpo)).status]).toEqual([corpo, status]);
+
+    const ciclo = getFactory().getComplianceCycleService();
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-01')).prerequisites).toMatchObject([{ code: 'UNIT_NOT_DEFINED' }]);
+    // Uma apuração confirmada antes de mexer na política continua confirmada depois.
+    const confirmada = await request(app).post('/api/accounting/tax-assessments/pis-cofins').set(authHeader(dono)).send({ unitId: dono.unitId, anoCalendario: 2026, periodo: 'M01', expectedAPagarCents: { PIS: '0', COFINS: '0' } });
+    expect(confirmada.status).toBeLessThan(300);
+
+    expect((await perfil(politica)).body.data).toMatchObject(politica);
+    expect((await perfil({})).body.data).toMatchObject(politica); // a tela que não conhece os campos não os apaga
+    expect((await prisma.taxAssessment.findMany({ where: { userId: dono.id } })).map((a) => a.status)).toEqual(['CONFIRMED', 'CONFIRMED']);
+    const eventos = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'company_fiscal_profile.updated' }, orderBy: { seq: 'asc' } });
+    expect(JSON.parse(eventos.at(-1)!.payload)).toMatchObject({ complianceAutoConfirmFamilies: 'PIS_COFINS,IRPJ_CSLL', complianceCutoffBusinessDay: '7', assessmentUnitId: outraUnidade });
+
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-02')).unitId).toBe(outraUnidade); // vence a da apuração confirmada
+
+    const copia = await request(app).post('/api/accounting/company-fiscal-profile/2027/copiar-de/2026').set(authHeader(dono)).query({ unitId: dono.unitId }).send({ unitId: dono.unitId });
+    expect(copia.body.data).toMatchObject(politica);
+    await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
+    expect((await perfil({}, 2027)).body.data).toMatchObject({ complianceAutoConfirmFamilies: [], complianceCutoffBusinessDay: 5, assessmentUnitId: null });
+  }, 60_000);
+
   it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
     const dono = await novoDono('SIMPLES');
     const ciclo = getFactory().getComplianceCycleService();

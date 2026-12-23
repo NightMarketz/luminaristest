@@ -60,3 +60,19 @@ sourceType: (string | null)
 sourceId: (string | null)
 notice: (string | null)
 }
+export interface TaxObligationScopeInput {
+unitId: string
+}
+export interface TaxObligationMarkInput {
+unitId: string
+state: ("COMPLETED" | "WAIVED")
+kind: ("FILED" | "PAID" | "WAIVED")
+receipt?: string
+reason?: string
+}
+export interface TaxObligationInputInput {
+unitId: string
+input: {
+[k: string]: unknown
+}
+}
