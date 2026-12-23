@@ -11,6 +11,7 @@ import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { getFactory } from '@/lib/factory';
 import type { UserContext } from '@/lib/authUtils';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -90,7 +91,7 @@ async function scenario(finalized: boolean) {
   const product = await post(tables.products, { name: `Produto ${seq}`, usageType: 'Sale' });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
-  expect((await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' })).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
   const customer = await post(tables.customers, { name: `Cliente ${seq}`, mainUnitId: unitId, phone: `1199999000${seq}`, email: `c${seq}@test.local` });
   expect(customer.status).toBe(201);
   const customerId = customer.body.data.id as string;

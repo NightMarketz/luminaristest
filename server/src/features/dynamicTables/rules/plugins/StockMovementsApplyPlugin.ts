@@ -4,7 +4,8 @@
  * Applies manual inventory movements (In/Out) to Product Units, excluding those
  * generated via sales (which are handled atomically by SalesPlugin).
  *
- * - beforeCreate: validates and normalizes the movement row
+ * - beforeCreate: validates the movement row and refuses the manual entry of a sale product
+ * - beforeUpdate: refuses editing system rows and movements of sale products
  * - afterCreate: applies the stock delta
  * - afterUpdate: reverts previous effect and applies new effect
  * - beforeDelete: reverts movement effect
@@ -87,6 +88,20 @@ export const StockMovementsApplyPlugin: RulePlugin = {
         if (!isFinite(n) || n < 0) if (ctx.after) ctx.after['cost'] = 0;
       }
     }
+
+    // EV-22 (ii): a entrada de produto de venda tem custo e lançamento; só o sistema a grava na movimentação.
+    if (type === 'In' && ctx.isSystem !== true && (await isSaleProduct(ctx, productId))) {
+      throw new ValidationError('Produto de venda não aceita entrada manual. Use o Estoque inicial ou, na compra, o Contas a Pagar.');
+    }
+  },
+  async beforeUpdate(ctx) {
+    if (ctx.isSystem === true) return;
+    if (isSystemRow(ctx.before) || isSystemRow(ctx.after)) throw new ValidationError(SYSTEM_ROW_MESSAGE);
+    // Vale o produto de antes e o de depois: trocar `productId` não leva um movimento para dentro nem para fora da regra.
+    const ids = new Set([ctx.before?.productId, ctx.after?.productId].map((v) => String(v || '')).filter(Boolean));
+    for (const productId of ids) {
+      if (await isSaleProduct(ctx, productId)) throw new ValidationError(SALE_MOVEMENT_MESSAGE);
+    }
   },
   async afterCreate(ctx) {
     const productId = String(ctx.after?.productId || '');
@@ -153,10 +168,34 @@ export const StockMovementsApplyPlugin: RulePlugin = {
     if (before?.sourceId && (reason === 'SALE' || reason === 'RETURN')) {
       throw new ValidationError('Movimentação gerada por venda não pode ser apagada: cancele ou devolva a venda.');
     }
+    if (ctx.isSystem !== true) {
+      if (isSystemRow(before)) throw new ValidationError(SYSTEM_ROW_MESSAGE);
+      if (productId && (await isSaleProduct(ctx, productId))) throw new ValidationError(SALE_MOVEMENT_MESSAGE);
+    }
     if (!productId || !unitId) return;
     await adjustStock(ctx, productId, unitId, type === 'In' ? -quantity : (type === 'Out' ? +quantity : 0));
   },
 };
+
+const SYSTEM_ROW_MESSAGE =
+  'Esta movimentação foi gerada pelo Contas a Pagar ou pelo Estoque inicial e não pode ser alterada nem apagada: faça o estorno na origem.';
+const SALE_MOVEMENT_MESSAGE =
+  'Movimentação de produto de venda não pode ser editada nem apagada. Para dar entrada, use o Estoque inicial ou, na compra, o Contas a Pagar.';
+
+/** EV-22 (i): linha do Contas a Pagar ou do ajuste de estoque. */
+function isSystemRow(row: Record<string, unknown> | null | undefined): boolean {
+  return String(row?.detailKey || '').startsWith('ACCOUNTING_');
+}
+
+/**
+ * Venda é tudo que não é `Internal Use`, inclusive o produto sem `usageType` gravado. A leitura usa o repositório do
+ * contexto (a transação, quando há uma). A escrita `isSystem` não chega aqui: o lote do ajuste não lê produto por linha.
+ */
+async function isSaleProduct(ctx: RuleContext, productId: string): Promise<boolean> {
+  const product = await ctx.repository.findDataById(productId);
+  if (!product) throw new ValidationError('Produto não encontrado.');
+  return (product.data as Record<string, unknown>)?.usageType !== 'Internal Use';
+}
 
 /** Soma `delta` ao saldo de (produto, unidade), recusando saldo negativo ou abaixo do reservado. */
 async function adjustStock(ctx: RuleContext, productId: string, unitId: string, delta: number): Promise<void> {
