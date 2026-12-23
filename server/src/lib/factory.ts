@@ -2171,6 +2171,7 @@ export class ApplicationFactory {
         // EFICIENCIA-FISCAL PR-4 (item 23): EXPORT_ECONOMIA_FISCAL. Leitura tardia: o serviço do relatório depende da
         // apuração do Simples, montada mais abaixo neste mesmo literal.
         { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
+        withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,

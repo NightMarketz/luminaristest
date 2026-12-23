@@ -1,6 +1,7 @@
 /**
  * BE-INCR-RETENCOES-FONTE PR-4 — a retenção SOFRIDA gravada no recebimento chega à apuração (F-RET-8 a).
  * Item 28: a prévia do PIS/Cofins (X8) sugere a soma do mês; o que o usuário informa prevalece e nada se grava sozinho.
+ * Item 32: `EXPORT_RETENCOES`, a planilha do contador com as retenções FEITAS e SOFRIDAS de cada competência da janela.
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
@@ -103,5 +104,64 @@ describe('RETENCOES-FONTE PR-4 — retenção sofrida na prévia do PIS/Cofins (
 
   it('mês sem retenção: nada a sugerir', async () => {
     expect(await previa('M11')).toMatchObject({ sugeridas: [], divergencias: [] });
+  });
+});
+
+describe('RETENCOES-FONTE PR-4 — EXPORT_RETENCOES no pacote do contador (item 32)', () => {
+  const exportar = (body: Record<string, unknown>, quem: Quem = dono) =>
+    request(app).post('/api/accounting/data-exchange/exports').set(authHeader(quem)).send({ kind: 'EXPORT_RETENCOES', format: 'csv', unitId: UNIT, ...body });
+  const baixar = async (jobId: string) => {
+    const file = await request(app).get(`/api/accounting/data-exchange/jobs/${jobId}/download`).query({ unitId: UNIT }).set(authHeader(dono));
+    expect(file.status).toBe(200);
+    return String(file.text).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.length > 0);
+  };
+
+  beforeAll(async () => {
+    // Uma retenção FEITA de verdade em novembro: IRRF de 1,5% sobre R$ 2.000,00, no reconhecimento do título a pagar.
+    const despesa = await conta('4.1', 'Expense');
+    const irrf = await prisma.account.findFirstOrThrow({ where: { userId: dono.id, unitId: UNIT, code: '2.1.7.03' } });
+    const fp = await request(app).put('/api/accounting/fiscal-profile').set(authHeader(dono)).send({
+      unitId: UNIT, regimeTributario: 'REAL', icmsContribuinte: false, pisCofinsRegime: 'NAO_CUMULATIVO', retencaoIrrfRecolherAccountId: irrf.id,
+      retencaoConciliarAccountId: (await conta('1.1.99.01', 'Asset')).id, pisCofinsRetencaoConciliarAccountId: (await conta('1.1.99.02', 'Asset')).id,
+    });
+    const f = await request(app).post('/api/counterparties').set(authHeader(dono)).send({ unitId: UNIT, type: 'SUPPLIER', name: 'Fisio Ltda', taxId: '45997418000153', regimeTributario: 'PRESUMIDO' });
+    const perfil = await request(app).post('/api/accounting/withholding-profiles').set(authHeader(dono)).send({
+      unitId: UNIT, counterpartyId: f.body.data.id, irrf: true, csrf: false, inss: false, issRetido: false, fonte: 'RIR/2018 art. 714 § 1º', vigenteDesde: '2026-01-01',
+      naturezaServico: 'SERVICO_PROFISSIONAL', natRend: '15022',
+    });
+    const t = await request(app).post('/api/payables').set(authHeader(dono)).send({
+      unitId: UNIT, supplierName: 'Fisio Ltda', counterpartyId: f.body.data.id, documentNumber: 'NF-F1', description: 'serviço', issueDate: '2026-11-05', dueDate: '2026-11-05',
+      amountCents: 200_000, expenseAccountId: despesa.id,
+    });
+    expect([fp.status, f.status, perfil.status, t.status]).toEqual([200, 201, 201, 201]);
+  });
+
+  it('janela obrigatória', async () => {
+    expect((await exportar({})).status).toBe(400);
+  });
+
+  it('traz as feitas e as sofridas de cada competência, com os totais na linha-meta, e só do escopo', async () => {
+    // As cópias do teste do item 28 (FEITA em dezembro com o id de um título a receber) saem para não poluir a planilha.
+    await prisma.taxWithholding.deleteMany({ where: { userId: dono.id, unitId: UNIT, direction: 'MADE', competencia: '2026-12' } });
+    const res = await exportar({ periodStart: '2026-11-01', periodEnd: '2026-12-31' });
+    expect([res.status, res.body.message]).toEqual([201, undefined]);
+    const lines = await baixar(res.body.data.id);
+    expect(lines[0]).toMatch(/^# kind=EXPORT_RETENCOES; periodStart=2026-11-01; periodEnd=2026-12-31; feitasCents=3000; sofridasCents=5475; geradoEm=/);
+    expect(lines[1]).toBe('competencia,direcao,tributo,codigoReceita,natRend,contraparte,comprovante,titulo,data,brutoCents,baseCents,valorCents,dispensa');
+    expect(lines.slice(2)).toEqual([
+      '2026-11,FEITA,IRRF,170806,15022,Fisio Ltda,,NF-F1,2026-11-05,200000,200000,3000,',
+      '2026-12,SOFRIDA,COFINS,,,Cliente SA,COMP-1,NF-1,2026-12-10,,,3000,',
+      '2026-12,SOFRIDA,IRRF,,,Cliente SA,COMP-1,NF-1,2026-12-10,,,1500,',
+      '2026-12,SOFRIDA,PIS,,,Cliente SA,COMP-1,NF-1,2026-12-10,,,650,',
+      '2026-12,SOFRIDA,PIS,,,Cliente SA,COMP-1,NF-2,2026-12-15,,,325,',
+    ]);
+    // CNPJ/CPF da contraparte não vai para a planilha (PII só na rota de linhas).
+    expect(lines.join()).not.toMatch(/45997418000153|11222333000181/);
+  });
+
+  it('outro dono não exporta a unidade alheia', async () => {
+    const outro = await prisma.user.findFirstOrThrow({ where: { username: 'ret4-outro' } });
+    const r = await exportar({ periodStart: '2026-11-01', periodEnd: '2026-12-31' }, outro);
+    expect([403, 404]).toContain(r.status);
   });
 });
