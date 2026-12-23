@@ -241,6 +241,7 @@ export const salesModule = {
         period: 'month',
         monthsWindow: 12,
         saleTableKey: '@@PRESET_TABLE_KEY::sales',
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         saleItemsTableKey: '@@PRESET_TABLE_KEY::saleItems',
         stockMovementsTableKey: '@@TABLE_SELF@@',
       },
