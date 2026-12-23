@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 (globalThis as unknown as { React: typeof React }).React = React;
 import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-library/react';
 import RelationSelector from '../RelationSelector';
+import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 import { fetchRelatedTableData } from '../../shared/relation-utils.client';
 
 vi.mock('../../shared/relation-utils.client', () => ({
@@ -66,6 +67,21 @@ describe('RelationSelector', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(await screen.findByText('Ativo')).toBeInTheDocument();
     expect(screen.queryByText('Inativo')).toBeNull();
+  });
+
+  it('o registro inativo que já estava escolhido continua no campo e na lista', async () => {
+    vi.mocked(fetchRelatedTableData).mockResolvedValue([
+      { id: 'p1', data: { name: 'Ativo' } },
+      { id: 'p2', data: { name: 'Escolhido', isActive: false } },
+      { id: 'p3', data: { name: 'Outro inativo', isActive: false } },
+    ] as never);
+    render(
+      <RelationSelector name="associatedProducts" value={['p2']} onChange={() => {}} targetTable="tbl-p" multiple filterRecord={isActiveProduct} />,
+    );
+    fireEvent.click(await screen.findByRole('button'));
+    expect(await screen.findByText('Ativo')).toBeInTheDocument();
+    expect(screen.getByText('Escolhido')).toBeInTheDocument();
+    expect(screen.queryByText('Outro inativo')).toBeNull();
   });
 
   describe('resposta atrasada depois de trocar a tabela alvo (L-20261203-070246-988f)', () => {

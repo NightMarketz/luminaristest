@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { accountingKitService, type KitInstallationView } from '../../../lib/services/accountingKit.service';
 
 // Um membro por estado (não `'loading' | 'none' | 'error'` num só): assim o `& { reload }` do retorno ainda estreita.
@@ -17,35 +18,52 @@ export type UnitKit =
  * piscar para `loading` depois de uma retomada a tiraria da tela no meio da leitura.
  */
 export function useUnitKit(unitId: string, opts: { enabled: boolean }): UnitKit & { reload: () => void } {
-  const [status, setStatus] = useState<UnitKit>(opts.enabled ? { state: 'loading' } : { state: 'none' });
+  // `loadedUnit` = unidade do último kit carregado; reler essa mesma unidade não volta a `loading`.
+  const [{ status, loadedUnit }, setKit] = useState<{ status: UnitKit; loadedUnit: string | null }>({
+    status: opts.enabled ? { state: 'loading' } : { state: 'none' },
+    loadedUnit: null,
+  });
   const reqRef = useRef(0);
-  const loadedUnitRef = useRef<string | null>(null);
 
-  const reload = useCallback(() => {
+  /** O que aparece enquanto a busca do recorte está no ar. */
+  const startKit = useCallback(() => {
+    setKit((prev) => {
+      if (!opts.enabled) return { status: { state: 'none' }, loadedUnit: null };
+      return prev.loadedUnit !== unitId ? { status: { state: 'loading' }, loadedUnit: prev.loadedUnit } : prev;
+    });
+  }, [unitId, opts.enabled]);
+
+  const key = `${unitId}|${opts.enabled}`;
+  const [seenKey, setSeenKey] = useState(key);
+  if (seenKey !== key) {
+    setSeenKey(key);
+    if (!opts.enabled || loadedUnit !== unitId) startKit();
+  }
+
+  const load = useCallback(() => {
     const req = ++reqRef.current;
-    if (!opts.enabled) {
-      loadedUnitRef.current = null;
-      setStatus({ state: 'none' });
-      return;
-    }
-    if (loadedUnitRef.current !== unitId) setStatus({ state: 'loading' });
+    if (!opts.enabled) return;
     accountingKitService
       .getKit(unitId)
       .then((kit) => {
         if (req !== reqRef.current) return;
-        loadedUnitRef.current = kit ? unitId : null;
-        setStatus(kit ? { state: 'loaded', kit } : { state: 'none' });
+        setKit({ status: kit ? { state: 'loaded', kit } : { state: 'none' }, loadedUnit: kit ? unitId : null });
       })
       .catch(() => {
         if (req !== reqRef.current) return;
-        loadedUnitRef.current = null;
-        setStatus({ state: 'error' });
+        setKit({ status: { state: 'error' }, loadedUnit: null });
       });
   }, [unitId, opts.enabled]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  // Estável: a faixa de ativação guarda o `reload` antes de um `await`; ao voltar, relê a unidade de agora.
+  const reload = useLatestCallback(() => {
+    startKit();
+    load();
+  });
 
   return { ...status, reload };
 }

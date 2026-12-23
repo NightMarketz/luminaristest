@@ -8,8 +8,9 @@
  * Gerencia entradas e saídas de estoque com suporte a fornecedores.
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsClient } from '@/lib/hooks/useIsClient';
 import { useTranslation } from 'next-i18next';
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext';
 import { MdSwapHoriz, MdInfo, MdAdd, MdRemove } from 'react-icons/md';
@@ -77,11 +78,7 @@ export function MovementModal({
     const [movementSupplier, setMovementSupplier] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useIsClient();
 
     // Handlers
     const handleQuantityChange = useCallback((value: string) => {

@@ -1,0 +1,61 @@
+import type { PerfilParaObrigacoes } from '../../../models/obrigacoesPorRegime';
+import type { PerfilPeriodos } from './periodosEsperados';
+
+/**
+ * BE-INCR-CICLO-FISCAL PR-0 (nó CICLO-FISCAL) — os códigos brasileiros do ciclo: obrigações, regras de prazo, modalidades e
+ * famílias. O centro não os conhece; quem monta o calendário com eles é `domain/ocorrenciasEsperadas.ts`.
+ *
+ * O PGDAS-D mensal não é ocorrência própria: vence com o DAS (Res. CGSN 140 art. 38 § 2º II) e é o passo humano dela.
+ */
+export const OBRIGACOES_CICLO = [
+  'DAS', 'DARF_IRPJ', 'DARF_CSLL', 'PIS', 'COFINS', 'CBS', 'IBS',
+  'DCTFWEB', 'REINF', 'ECD', 'ECF', 'DEFIS', 'PGDAS_D_ANUAL', 'DASN_SIMEI',
+] as const;
+export type ObrigacaoCiclo = (typeof OBRIGACOES_CICLO)[number];
+
+/**
+ * As regras que uma linha `PRAZO_OBRIGACAO` pode ter (`vencimentoDe` calcula cada uma). `…_BANCARIO_…` é a do DARF: não
+ * vence no último dia útil do ano (Res. CMN 4.880 art. 3º; dossiê `prazo-pagamento-31-12`), e a entrega de declaração vence.
+ * `DATA_DA_LINHA` = prorrogação: a linha traz a data em `valorJson.data`, no lugar do `valorTexto`.
+ */
+export const REGRAS_PRAZO = [
+  'DIA_20_ADIA', 'DIA_25_ANTECIPA', 'DIA_15_ADIA', 'DIA_15_2O_MES_POS_TRIMESTRE_ADIA',
+  'ULTIMO_DIA_UTIL_MES_SEGUINTE', 'ULTIMO_DIA_UTIL_BANCARIO_MES_SEGUINTE', 'ULTIMO_DIA_UTIL_MARCO_ANO_SEGUINTE',
+  'ULTIMO_DIA_UTIL_JUNHO_ANO_SEGUINTE', 'ULTIMO_DIA_UTIL_JULHO_ANO_SEGUINTE',
+  'DATA_FIXA_31_MARCO_ANO_SEGUINTE', 'DATA_FIXA_ULTIMO_DIA_MAIO', 'JANELA_JAN_MAR', 'DATA_DA_LINHA',
+] as const;
+export type RegraPrazo = (typeof REGRAS_PRAZO)[number];
+
+export type ModalidadePrazo = 'MENSAL' | 'TRIMESTRAL' | 'ESTIMATIVA' | 'AJUSTE_ANUAL' | 'ISENTOS_TRIMESTRAL' | 'ANUAL';
+
+/**
+ * Os pares obrigação × modalidade que têm linha em `PRAZO_OBRIGACAO` (chave × discriminador). CBS e IBS ficam fora: o
+ * prazo deles já é a linha `IBS_CBS/<tributo>/VENCIMENTO`, e um prazo não pode ter duas fontes.
+ */
+export const MODALIDADES_DA_OBRIGACAO: Readonly<Record<Exclude<ObrigacaoCiclo, 'CBS' | 'IBS'>, readonly ModalidadePrazo[]>> = {
+  DAS: ['MENSAL'],
+  DARF_IRPJ: ['TRIMESTRAL', 'ESTIMATIVA', 'AJUSTE_ANUAL'],
+  DARF_CSLL: ['TRIMESTRAL', 'ESTIMATIVA', 'AJUSTE_ANUAL'],
+  PIS: ['MENSAL'],
+  COFINS: ['MENSAL'],
+  DCTFWEB: ['MENSAL'],
+  REINF: ['MENSAL', 'ISENTOS_TRIMESTRAL'],
+  ECD: ['ANUAL'],
+  ECF: ['ANUAL'],
+  DEFIS: ['ANUAL'],
+  PGDAS_D_ANUAL: ['ANUAL'],
+  DASN_SIMEI: ['ANUAL'],
+};
+export type ObrigacaoComPrazo = keyof typeof MODALIDADES_DA_OBRIGACAO;
+
+/** Pré-requisitos do Brasil, somados aos `CENTER_PREREQUISITES` (BRIEF item 7). */
+export const PRE_REQUISITOS_BR = [
+  'TETO_PRESUMIDO_EXCEDIDO', 'LALUR_PARTE_B', 'CBS_REFERENCIA_PROVISORIA',
+  'REINF_SEM_CNPJ_DECLARANTE', 'REINF_SEM_CONTATO', 'SPED_SEM_GERACAO_ANTERIOR', 'SPED_ENTRADA_INVALIDA',
+] as const;
+
+/** Famílias que a política de confirmação automática aceita (BRIEF item 16). */
+export const FAMILIAS_POLITICA_BR = ['X7', 'X8', 'IBS_CBS', 'SIMPLES'] as const;
+
+/** O perfil fiscal do ano, reduzido ao que decide o calendário. `codMun` = IBGE do município da matriz (`null` = sem). */
+export type PerfilDoAno = PerfilParaObrigacoes & PerfilPeriodos & { codMun: string | null };

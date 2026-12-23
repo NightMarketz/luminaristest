@@ -101,6 +101,8 @@ export function InternalKanbanView({
         setSelectedTask(task);
         setIsDetailModalOpen(true);
     }, []);
+    // O detalhe mostra o registro recarregado, não a cópia tirada no clique.
+    const openTask = selectedTask && (tasks.find(task => task.id === selectedTask.id) ?? selectedTask);
 
     if (isLoading && tasks.length === 0) {
         return (
@@ -252,15 +254,15 @@ export function InternalKanbanView({
                         </>
                     )}
                     {/* Task Detail Modal */}
-                    {selectedTask && (
+                    {openTask && (
                         <KanbanCardDetailModal
                             isOpen={isDetailModalOpen}
                             onClose={() => setIsDetailModalOpen(false)}
-                            task={selectedTask}
+                            task={openTask}
                             tableId={activeTabId}
                             tableSchema={activeSchema as ITableSchema}
                             onUpdate={refetch}
-                            columnTitle={columns.find(c => c.status === selectedTask.status)?.title}
+                            columnTitle={columns.find(c => c.status === openTask.status)?.title}
                             relationLookups={relationLookups}
                         />
                     )}

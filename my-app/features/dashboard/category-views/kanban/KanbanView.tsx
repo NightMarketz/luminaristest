@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { IDynamicTable } from '../../components/shared/dynamic-tables.client';
 import { useKanbanData } from './hooks/useKanbanData';
 import InternalKanbanView from './InternalKanbanView';
@@ -14,11 +14,10 @@ export default function KanbanView({ tables }: KanbanViewProps) {
   const error = kanbanError ? new Error(kanbanError) : null;
   const [activeTabId, setActiveTabId] = useState<string>('');
 
-  useEffect(() => {
-    if (kanbanTables.length > 0 && !activeTabId) {
-      setActiveTabId(kanbanTables[0].id);
-    }
-  }, [kanbanTables, activeTabId]);
+  // Sem aba escolhida, vale a primeira tabela que chegar (ajuste no render).
+  if (!activeTabId && kanbanTables[0]?.id) {
+    setActiveTabId(kanbanTables[0].id);
+  }
 
   return (
     <InternalKanbanView

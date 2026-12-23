@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useResource } from '../../../lib/hooks/useResource';
 import { simplesService, type AliquotasSimples } from '../../../lib/services/simples.service';
 import { formatCents } from '../lib/formatCents';
 import { resolveError } from '../lib/resolveError';
@@ -23,27 +23,12 @@ const pct = (s: string | null) => (s === null ? '—' : `${decimalBR(s)}%`);
  * (LC 123 art. 21 § 4º VI). Em ano MEI a seção não é montada (o BE daria 400).
  */
 export function SimplesAliquotasSection({ unitId, competencia }: { unitId: string; competencia: string }) {
-  const { t, tRef } = useAccountingT();
-  const [dados, setDados] = useState<AliquotasSimples | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
-  const req = useRef(0);
-
-  useEffect(() => {
-    const r = ++req.current;
-    setLoading(true);
-    setErro(null);
-    setDados(null);
-    simplesService.obterAliquotas(competencia, { unitId }).then(
-      (d) => { if (r === req.current) { setDados(d); setLoading(false); } },
-      (e: unknown) => {
-        if (r !== req.current) return;
-        setErro(resolveError(e, tRef.current('simples.aliquotas.error.load', 'Erro ao carregar as alíquotas sugeridas.')));
-        setLoading(false);
-      },
-    );
-  }, [competencia, unitId, tRef]);
-
+  const { t } = useAccountingT();
+  const res = useResource(JSON.stringify([unitId, competencia]), () => simplesService.obterAliquotas(competencia, { unitId }));
+  // Na troca de recorte e no erro o dado anterior não aparece: "carregando" e o erro têm precedência sobre ele.
+  const loading = res.loading;
+  const erro = res.error === undefined ? null : resolveError(res.error, t('simples.aliquotas.error.load', 'Erro ao carregar as alíquotas sugeridas.'));
+  const dados = res.data ?? null;
   const td = 'py-1 pr-2';
   return (
     <section data-testid="aliquotas" className="space-y-3 rounded-2xl border border-neutral-800 p-4">

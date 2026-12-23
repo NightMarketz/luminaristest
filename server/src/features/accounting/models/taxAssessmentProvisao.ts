@@ -1,5 +1,5 @@
 import type { TaxAssessment } from 'generated/prisma';
-import { MemoriaCalculoSchema, valorLinha } from './taxAssessmentCalc';
+import { MemoriaCalculoSchema, RETIDO_ABATIDO, RETIDO_PERIODO, temLinha, valorLinha } from './taxAssessmentCalc';
 import { PROVISAO_AJUSTE_ANUAL } from './taxAssessmentCalcAnual';
 import { MODO_PIS_COFINS } from './pisCofinsCalc';
 
@@ -21,6 +21,16 @@ export type LinhaProvisao = Pick<TaxAssessment, 'periodo' | 'devidoCents' | 'dif
 export function valorProvisao(row: LinhaProvisao): bigint {
   if (row.periodo === 'A00') return valorLinha(MemoriaCalculoSchema.parse(row.memoria), PROVISAO_AJUSTE_ANUAL, row.periodo);
   return row.devidoCents + row.diferencaPostergadaCents;
+}
+
+/**
+ * RETENCOES-FONTE item 31 (F-RET-14 a): o retido de IRPJ/CSLL que a provisão reconhece (D retido a compensar / C retenções a
+ * conciliar) e a parte abatida que ela baixa (D a recolher / C retido a compensar). Memória sem as linhas ⇒ 0.
+ */
+export function retidoDaProvisao(row: Pick<TaxAssessment, 'memoria'>): { doPeriodo: bigint; abatido: bigint } {
+  const memoria = MemoriaCalculoSchema.parse(row.memoria);
+  const valor = (codigo: string) => (temLinha(memoria, codigo) ? valorLinha(memoria, codigo, '') : 0n);
+  return { doPeriodo: valor(RETIDO_PERIODO), abatido: valor(RETIDO_ABATIDO) };
 }
 
 export type LinhaPisCofins = Pick<TaxAssessment, 'modo' | 'periodo' | 'devidoCents' | 'memoria'>;
@@ -87,11 +97,13 @@ export const saldoAnteriorAproveitado = (row: LinhaPisCofins): bigint => consumo
  * ≠ 0 ∧ sem lançamento. Valor 0 (suspensão do balancete, ajuste igual aos meses) não tem o que provisionar (o `postEntry`
  * recusa lançamento zerado) e não bloqueia o encerramento. X8 PR-3 (L-5): um mês de PIS/COFINS sem débito mas com outros
  * créditos tem o que lançar (o reconhecimento no "a recuperar") — senão o saldo credor que eles geram seria baixado
- * depois sem nunca ter entrado no ativo.
+ * depois sem nunca ter entrado no ativo. RETENCOES-FONTE item 31: o mesmo vale para o IRRF/CSLL retido sem devido.
  */
 export function provisaoPendente(row: LinhaProvisao & Pick<TaxAssessment, 'status' | 'provisaoEntryId' | 'modo'>): boolean {
   if (row.status !== 'CONFIRMED' || row.provisaoEntryId !== null) return false;
   if (valorProvisao(row) !== 0n) return true;
+  const r = retidoDaProvisao(row);
+  if (r.doPeriodo > 0n || r.abatido > 0n) return true;
   const c = consumoPisCofins(row);
   return c.outrosDoMes > 0n || c.retencoesDoMes > 0n; // dono 06/10: retenção sem débito também é reconhecida
 }

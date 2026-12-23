@@ -197,6 +197,7 @@
       "type_package": "Pacote"
     },
     "table": {
+      "load_failed": "Não deu para atualizar a lista. Uma venda recém-gravada pode não aparecer aqui. Atualize antes de criar outra.",
       "list_title": "Lista de vendas",
       "date": "Data",
       "customer": "Cliente",

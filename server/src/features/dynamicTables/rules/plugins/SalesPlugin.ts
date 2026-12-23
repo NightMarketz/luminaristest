@@ -20,6 +20,7 @@ import { tableMatches } from '../shared/tableFinder';
 import { SALE_KEYS } from './sales/shared';
 import {
   loadSaleItems,
+  assertProductSellable,
   validateSaleItemXor,
   validateNoMixedItemTypesOnInsert,
   assertParentSaleNotFinalized,
@@ -85,6 +86,7 @@ export const SalesPlugin: RulePlugin = {
       }
       await assertParentSaleNotFinalized(ctx);
       await validateSaleItemXor(ctx, ctx.after ?? {});
+      if (ctx.after?.productId !== ctx.before?.productId) await assertProductSellable(ctx, ctx.after ?? {});
       // Validação adicional para itens de serviço em edição: coerência do agendamento com serviço/responsável/unidade
       const after = ctx.after ?? {};
       const isService = !!after?.serviceId || (after?.type && String(after.type) === 'Service');
@@ -282,10 +284,9 @@ export const SalesPlugin: RulePlugin = {
       const sale = await findSaleById(ctx, saleId);
       const unitId = String((sale?.data as Record<string, unknown>)?.unitId || '');
 
-      const hasInv = await hasInventorySystem(ctx);
-      if (!hasInv) return;
-
       try {
+        await assertProductSellable(ctx, afterItem);
+        if (!(await hasInventorySystem(ctx))) return;
         const pid = String(afterItem?.productId || '');
         const qty = Number(afterItem?.quantity || 0);
         const { entry } = await readProductUnit(ctx, pid, unitId);

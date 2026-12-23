@@ -2,6 +2,7 @@ import type { RuleContext } from '../../RuleTypes';
 import type { IDynamicTableData } from '../../../models/DynamicTable.model';
 import { ValidationError } from '../../../../../lib/errors';
 import { logger } from '../../../../../lib/logger';
+import { isActiveRecord } from '../../shared/activeRecord';
 import { SALE_KEYS, CLOSED_SALE_STATUSES, findSaleById } from './shared';
 
 /**
@@ -98,6 +99,22 @@ export async function loadSaleItems(ctx: RuleContext): Promise<{ items: Array<{ 
   const items = rawItems.map((row: IDynamicTableData) => ({ id: row.id, data: (row.data as Record<string, unknown>) ?? {} }));
 
   return { items, saleUnitId };
+}
+
+/**
+ * CP-3 (BE-INCR-CADASTRO-PRODUTO): produto inativo não entra em venda. Só vale para item novo ou para a troca do produto;
+ * o item que já estava no rascunho finaliza, cancela e devolve como antes, porque a reserva dele já existe.
+ */
+export async function assertProductSellable(ctx: RuleContext, item: Record<string, unknown>) {
+  if (!item.productId) return;
+  const product = await ctx.repository.findDataById(String(item.productId));
+  const data = (product?.data as Record<string, unknown> | undefined) ?? null;
+  if (isActiveRecord(data)) return;
+  throw new ValidationError(
+    `O produto "${String(data?.name ?? '')}" está inativo e não pode entrar em venda. Reative o produto no cadastro para vender.`,
+    { code: 'PRODUCT_INACTIVE' },
+    'PRODUCT_INACTIVE',
+  );
 }
 
 /**

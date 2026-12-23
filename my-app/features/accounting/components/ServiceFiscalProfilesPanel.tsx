@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FiEdit2, FiTrash2 } from 'react-icons/fi';
 import { fiscalProfileService, type ServiceFiscalProfileView } from '../../../lib/services/fiscalProfile.service';
 import { Modal } from '../../../components/ui/Modal';
@@ -45,23 +45,29 @@ export function ServiceFiscalProfilesPanel({ unitId }: ServiceFiscalProfilesPane
   // resposta da unidade antiga não pode pintar nem editar a lista da nova. Só a última carga vale.
   const reqRef = useRef(0);
 
-  const load = useCallback(async () => {
-    const req = ++reqRef.current;
+  // Troca de unidade: liga "carregando" e limpa o erro já no render; o effect só busca.
+  const [unidadeVista, setUnidadeVista] = useState<string | null>(null);
+  if (unidadeVista !== unitId) {
+    setUnidadeVista(unitId);
     setLoading(true);
     setLoadError(null);
-    try {
-      const [svcs, list] = await Promise.all([loadServiceOptions(), fiscalProfileService.listServiceProfiles(unitId)]);
-      if (req !== reqRef.current) return;
-      setServices(svcs);
-      setProfiles(Object.fromEntries(list.map((p) => [p.serviceRef, p])));
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setLoadError(resolveError(e, tRef.current('fiscalProfile.service.error.load', 'Não foi possível carregar os serviços.')));
-    } finally {
-      if (req === reqRef.current) setLoading(false);
-    }
+  }
+  useEffect(() => {
+    const req = ++reqRef.current;
+    Promise.all([loadServiceOptions(), fiscalProfileService.listServiceProfiles(unitId)])
+      .then(([svcs, list]) => {
+        if (req !== reqRef.current) return;
+        setServices(svcs);
+        setProfiles(Object.fromEntries(list.map((p) => [p.serviceRef, p])));
+      })
+      .catch((e: unknown) => {
+        if (req !== reqRef.current) return;
+        setLoadError(resolveError(e, tRef.current('fiscalProfile.service.error.load', 'Não foi possível carregar os serviços.')));
+      })
+      .finally(() => {
+        if (req === reqRef.current) setLoading(false);
+      });
   }, [unitId, tRef]);
-  useEffect(() => { void load(); }, [load]);
 
   function openEditor(service: ServiceOption) {
     const existing = profiles[service.id];

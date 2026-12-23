@@ -115,7 +115,8 @@
  *
  *   /api/accounting/profit-distributions/{id}/cancel:
  *     post:
- *       summary: Cancel the last posted distribution of the partner in the month (F-IRD-8) and reverse its entry
+ *       summary: Cancel the last registered distribution of the partner in the month (F-IRD-8) and reverse its entry
+ *       description: PENDING_POST whose journal entry was reversed by hand in the ledger is cancelled directly, without a second reversal; without an entry, or with a live one, → 409 DISTRIBUICAO_NAO_POSTADA (post it first).
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -136,7 +137,7 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
- *         '409': { description: 'NAO_E_O_ULTIMO_DO_MES (with the id to cancel first) or DISTRIBUICAO_NAO_POSTADA' }
+ *         '409': { description: 'NAO_E_O_ULTIMO_DO_MES (names the distribution to cancel first; if it is PENDING_POST and its entry was not reversed by hand, post it before) or DISTRIBUICAO_NAO_POSTADA (the message names the way out)' }
  *         '422': { description: 'ACCOUNTING_PERIOD_NOT_OPEN' }
  */
 export {};

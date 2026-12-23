@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { FiPlus, FiTrash2 } from 'react-icons/fi';
 import { Modal } from '../../../components/ui/Modal';
@@ -69,18 +69,22 @@ export function LalurMovementModal({ isOpen, onClose, unitId, year, parteBAccoun
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    setParteBId(editing?.parteBId ?? '');
-    setQuarter(editing?.quarter ?? '');
-    setIndicador(editing?.indicador ?? '');
-    setValor(editing ? (editing.valorCents / 100).toFixed(2).replace('.', ',') : '');
-    setContrapartidaId(editing?.contrapartidaId ?? '');
-    setHistorico(editing?.historico ?? '');
-    setIndLanAnt(editing?.indLanAnt ?? '');
-    setProcessos([]);
-  }, [isOpen, editing]);
+  // Load/reset when opened (ajuste no render).
+  const [seenOpen, setSeenOpen] = useState({ isOpen: false, editing });
+  if (seenOpen.isOpen !== isOpen || seenOpen.editing !== editing) {
+    setSeenOpen({ isOpen, editing });
+    if (isOpen) {
+      setError(null);
+      setParteBId(editing?.parteBId ?? '');
+      setQuarter(editing?.quarter ?? '');
+      setIndicador(editing?.indicador ?? '');
+      setValor(editing ? (editing.valorCents / 100).toFixed(2).replace('.', ',') : '');
+      setContrapartidaId(editing?.contrapartidaId ?? '');
+      setHistorico(editing?.historico ?? '');
+      setIndLanAnt(editing?.indLanAnt ?? '');
+      setProcessos([]);
+    }
+  }
 
   const conta = parteBAccounts.find((a) => a.id === parteBId);
   const liveAccounts = parteBAccounts.filter((a) => a.deletedAt === null);

@@ -1,3 +1,4 @@
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { AttachmentService } from '../AttachmentService';
 import { NotFoundError } from '../../../../lib/errors';
 import type { IAttachmentRepository } from '../../repositories/IAttachmentRepository';
@@ -57,10 +58,10 @@ function buildService(
 
   const dynamicTableRepository = {
     findTableByInternalName: jest.fn(async () => ({ id: 'table-1' })),
-    findDataById: jest.fn(async () => ({ id: 'lead-1', dynamicTableId: 'table-1' })),
+    existsByIdInTable: jest.fn(async (id: string, tableId: string) => id === 'lead-1' && tableId === 'table-1'),
   } as unknown as IDynamicTableRepository;
 
-  const svc = new AttachmentService(repository, policy, dynamicTableRepository);
+  const svc = new AttachmentService(repository, policy, new DynamicTableReaderService(dynamicTableRepository));
   return { svc, repository, policy };
 }
 
@@ -115,6 +116,17 @@ describe('AttachmentService', () => {
       expect(result).not.toHaveProperty('storageKey');
       expect(result).not.toHaveProperty('userId');
       expect(result.fileName).toBe('evil_name.pdf');
+    });
+  });
+
+  describe('upload — posse do registro pai (§3.4 #22)', () => {
+    it('linha de outra tabela (outro tenant) → NotFoundError, sem gravar arquivo nem metadado', async () => {
+      const { svc, repository } = buildService();
+      const input = { entityType: 'lead' as const, entityId: 'lead-alheio', fileName: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') };
+
+      await expect(svc.upload(actor, input)).rejects.toThrow(new NotFoundError('Parent record not found'));
+      expect(mockedStorage.saveFile).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
     });
   });
 
