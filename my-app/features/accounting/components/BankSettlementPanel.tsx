@@ -94,23 +94,34 @@ export function BankSettlementPanel({ unitId, glAccountId, onLedgerChange }: Ban
   }, [unitId, glAccountId]);
 
   const beginList = useLatestRequest();
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const isCurrent = beginList();
-    if (!unitId || !statementId) { setItems([]); setTotal(0); return; }
-    try {
-      const r = await bankSettlementService.list(unitId, { statementId, status: status || undefined, page, limit: LIMIT });
-      if (!isCurrent()) return;
-      setItems(r.items);
-      setTotal(r.total);
-      setError(null);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      if (isForbidden(err)) setForbidden(true);
-      setError(resolveErrorWithCode(err, tRef.current('bankSettlement.error.load', 'Erro ao carregar as baixas.')).message);
-    }
+    if (!unitId || !statementId) return;
+    bankSettlementService
+      .list(unitId, { statementId, status: status || undefined, page, limit: LIMIT })
+      .then((r) => {
+        if (!isCurrent()) return;
+        setItems(r.items);
+        setTotal(r.total);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        if (isForbidden(err)) setForbidden(true);
+        setError(resolveErrorWithCode(err, tRef.current('bankSettlement.error.load', 'Erro ao carregar as baixas.')).message);
+      });
   }, [unitId, statementId, status, page, tRef, beginList]);
+  // Sem unidade ou extrato a lista esvazia.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; statementId: typeof statementId; status: typeof status; page: typeof page } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.statementId !== statementId || seenLoad?.status !== status || seenLoad?.page !== page) {
+    setSeenLoad({ unitId, statementId, status, page });
+    if (!unitId || !statementId) {
+      setItems([]);
+      setTotal(0);
+    }
+  }
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { load(); }, [load]);
   const refetch = useLatestCallback(load);
 
   // Item 7 (F-FEE-E1 → a): o plano de contas só é lido quando a seção da tarifa aparece (extrato de provedor).

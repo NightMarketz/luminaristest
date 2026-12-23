@@ -15,6 +15,13 @@ const registerLimiter = rateLimit({
 });
 
 router.get('/', getUsers);
+// USUARIOS-DO-TENANT: a própria pessoa (a porta do funcionário no gate). Antes de `/:id`; o alvo vem da sessão, e
+// papel não se muda por aqui.
+router.put('/me', (req, res) => {
+  if (req.body && 'role' in req.body) return res.status(400).json({ success: false, error: 'role cannot be changed here' });
+  (req.params as Record<string, string>).id = req.headers['x-user-id'] as string;
+  return updateUser(req, res);
+});
 router.get('/:id', getUserById);
 router.post('/', registerLimiter, createUser);
 router.put('/:id', updateUser);

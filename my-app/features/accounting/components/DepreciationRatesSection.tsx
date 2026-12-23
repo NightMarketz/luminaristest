@@ -10,6 +10,7 @@ import {
 import { Modal } from '../../../components/ui/Modal';
 import { resolveError } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { Field, inputClass } from './SpedGenerationPanel';
 
 export interface RateFormState {
@@ -73,20 +74,41 @@ export function DepreciationRatesSection({ unitId }: DepreciationRatesSectionPro
 
   const set = <K extends keyof RateFormState>(key: K, value: RateFormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  const fetchRates = useCallback(async () => {
-    if (!unitId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setRates(await fixedAssetsService.listRates(unitId, includeHidden));
-    } catch (err: unknown) {
-      setError(resolveError(err, tRef.current('fixedAssets.rate.error.load', 'Erro ao carregar as taxas.')));
-    } finally {
-      setLoading(false);
-    }
-  }, [unitId, includeHidden, tRef]);
+  // Só a resposta do último pedido vale (troca de unidade ou de "mostrar ocultas").
+  const begin = useLatestRequest();
+  const loadRates = useCallback((): Promise<void> => {
+    const isCurrent = begin();
+    if (!unitId) return Promise.resolve();
+    return Promise.resolve(fixedAssetsService.listRates(unitId, includeHidden))
+      .then((list) => {
+        if (isCurrent()) setRates(list);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) setError(resolveError(err, tRef.current('fixedAssets.rate.error.load', 'Erro ao carregar as taxas.')));
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
+  }, [begin, unitId, includeHidden, tRef]);
 
-  useEffect(() => { void fetchRates(); }, [fetchRates]);
+  const loadKey = `${unitId}|${includeHidden}`;
+  const [seenLoadKey, setSeenLoadKey] = useState<string | null>(null);
+  if (seenLoadKey !== loadKey) {
+    setSeenLoadKey(loadKey);
+    setLoading(unitId !== '');
+    if (unitId) setError(null);
+  }
+
+  useEffect(() => { void loadRates(); }, [loadRates]);
+
+  // Recarga depois de salvar/ocultar: sempre no recorte de agora, não no do clique.
+  const fetchRates = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return loadRates();
+  });
 
   function openNew() {
     setForm(emptyRateForm());

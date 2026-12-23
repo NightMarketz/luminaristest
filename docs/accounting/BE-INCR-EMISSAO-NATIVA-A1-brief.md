@@ -7,7 +7,16 @@
 > **Autorização, literal** (dono, questionário, 28/11/2026): fila *"Em paralelo (Recommended)"* (planejar já, sem tirar
 > vaga de DP e escala); certificado *"A1, ou exigimos (Recommended)"* (transporte pelo servidor primeiro, assinador no
 > caixa só quando aparecer cliente com A3); 1ª nota *"NFC-e (Recommended)"*, com NFS-e e NF-e no destino.
-> **Não é `executa`.**
+> A resposta de 28/11 não era `executa`.
+>
+> **EXECUTA da Fase 1** (dono, cartão, 23/12/2026). Pergunta: *"Confirma o executa da Fase 1? Ela é testada contra uma
+> Sefaz simulada, sem emitir nota real."* Resposta: *"Executa a Fase 1 (Recomendado)"*, com a descrição *"Libera só a
+> Fase 1. Emitir nota real continua dependendo de outra autorização sua."* Fica fora: SEFAZ real (homologação inclusive),
+> certificado real, da Fase 2 em diante, e os downloads do D4 (§0), que pedem ok próprio.
+>
+> **Correções de 23/12/2026 contra a `main` (PR-0):** (1) onde se lê `dfe/**`, os caminhos hoje são
+> `adapters/dfe/**` e `ports/**`; (2) o EN-3 também pede migração aditiva: `FiscalDocumentAttempt` não tinha coluna para
+> a impressão digital do certificado; (3) o EN-21 já está na `main`.
 >
 > **Em duas linhas:** a NFC-e nativa pelo servidor precisa de um PR-0 e 3 PRs de fase contra a SEFAZ falsa (leitor do A1, assinatura e
 > mTLS por unidade, ciclo ponta a ponta, XSD, NT 2026.005), e a maior parte do adaptador `sefaz` já está na `main`.

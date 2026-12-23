@@ -1,28 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useIsClient } from './useIsClient';
 
 type Theme = 'light' | 'dark';
+
+/** Tema salvo; sem ele, a preferência do sistema. */
+function readInitialTheme(): Theme {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 export function useTheme() {
   // Initialize theme state to undefined or null to indicate it hasn't been determined yet
   const [theme, setTheme] = useState<Theme | undefined>(undefined);
 
-  useEffect(() => {
-    const saved = localStorage.getItem('theme');
-    const storedTheme: Theme | null = saved === 'light' || saved === 'dark' ? saved : null;
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initialDeterminedTheme = storedTheme || (prefersDark ? 'dark' : 'light');
-    
-    // Apply immediately to avoid flash if possible and set state
-    // This complements the script in _document.tsx
-    const root = window.document.documentElement;
-    if (initialDeterminedTheme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark'); // Ensure light if not dark
-    }
-    setTheme(initialDeterminedTheme);
-
-  }, []); // Runs once on mount
+  // Lido uma vez, no primeiro render do navegador (nunca no servidor nem na hidratação).
+  const isClient = useIsClient();
+  if (isClient && theme === undefined) setTheme(readInitialTheme());
 
   useEffect(() => {
     // This effect now primarily handles changes initiated by toggleTheme

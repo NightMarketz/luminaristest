@@ -68,6 +68,8 @@ interface SalesTableProps {
     saleIdToSubtotal: Record<string, number>;
     customerNameMap: Record<string, string>;
     isLoading?: boolean;
+    /** A última busca falhou: `sales` é a lista anterior. */
+    loadFailed?: boolean;
     isUpdating?: string | null;
     isWidgetMode?: boolean;
     onSelectSale: (sale: SaleRecord) => void;
@@ -85,6 +87,7 @@ export default function SalesTable({
     saleIdToSubtotal,
     customerNameMap,
     isLoading,
+    loadFailed = false,
     isUpdating,
     isWidgetMode = false,
     onSelectSale,
@@ -116,6 +119,15 @@ export default function SalesTable({
                     </svg>
                 </button>
             </div>
+
+            {loadFailed && !isLoading && (
+                <div role="alert" className="flex-none px-4 py-3 flex items-center justify-between gap-3 text-sm bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                    <span>{t('finance_view:sales.table.load_failed', 'Não deu para atualizar a lista. Uma venda recém-gravada pode não aparecer aqui. Atualize antes de criar outra.')}</span>
+                    <button onClick={onRefresh} className="shrink-0 font-semibold underline">
+                        {t('common:try_again', 'Tentar novamente')}
+                    </button>
+                </div>
+            )}
 
             {/* Loading state */}
             {isLoading ? (
@@ -160,7 +172,7 @@ export default function SalesTable({
                             {sales.length === 0 ? (
                                 <tr>
                                     <td colSpan={isWidgetMode ? 6 : 7} className="py-16 text-center text-sm text-gray-400">
-                                        {t('finance_view:sales.empty', 'Nenhuma venda encontrada.')}
+                                        {!loadFailed && t('finance_view:sales.empty', 'Nenhuma venda encontrada.')}
                                     </td>
                                 </tr>
                             ) : (

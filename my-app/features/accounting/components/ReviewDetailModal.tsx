@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 import { Modal } from '../../../components/ui/Modal';
 import {
   REVIEW_REGISTERS,
@@ -96,23 +97,26 @@ export function ReviewDetailModal({ reviewId, unitId, onClose, onChanged, onNavi
   const ownerUserId = governance?.ownerUserId;
   const delegated = !!governance;
   // Ref: o pai pode recriar o callback a cada render; o `load` não pode re-disparar por isso.
-  const assignmentLostRef = useRef(onAssignmentLost);
-  assignmentLostRef.current = onAssignmentLost;
+  const assignmentLostRef = useLatestRef(onAssignmentLost);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
 
-  const load = useCallback(async () => {
-    try {
-      setDetail(await accountingReviewService.get(reviewId, unitId, ownerUserId));
-      setError(null);
-    } catch (err: unknown) {
-      const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'));
-      if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
-      setError(message);
-    }
-  }, [reviewId, unitId, ownerUserId, tRef]);
+  const load = useCallback(
+    (): Promise<void> =>
+      accountingReviewService.get(reviewId, unitId, ownerUserId)
+        .then((found) => {
+          setDetail(found);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'));
+          if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
+          setError(message);
+        }),
+    [reviewId, unitId, ownerUserId, tRef, assignmentLostRef],
+  );
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {

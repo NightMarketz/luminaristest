@@ -104,6 +104,8 @@ import { loadPackageValidityDays, loadSaleRevenueLines, loadSalePackageInfo, loa
 import { ledgerDays, reconcileReceitaFiscalRecebimentos, recebimentoSaleFromRow } from '../features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
 import type { PackageCreditCommand } from '../features/packages/services/PackageBalanceService';
 import { saleDayAsWritten } from '../features/accounting/models/dates';
+import { JCP_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/interestOnEquity';
+import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/profitDistribution';
 import type { ProductLine } from '../features/accounting/services/bridges/saleItems';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../features/accounting/dtos/ReconcilePendingDto';
@@ -2737,6 +2739,15 @@ export async function retryOneReconcilePendingItem(
     case 'receipt.cancel': {
       await factory.getReceivableService().redriveReceiptCancellation(scope, pending.sourceId);
       return { outcome: 'resolved' };
+    }
+    // PR-1 (item 1.8, c4d3): JCP e distribuição de lucros presos em CANCELLING.
+    case JCP_CANCEL_PENDING_SOURCE_TYPE: {
+      const result = await factory.getInterestOnEquityService().redriveCancelling(scope, pending.sourceId);
+      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
+    }
+    case PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE: {
+      const result = await factory.getProfitDistributionService().redriveCancelling(scope, pending.sourceId);
+      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
     }
     default:
       // Defensive — every capture site in the 8 passes above uses exactly one of the sourceTypes

@@ -46,7 +46,10 @@ export interface IDynamicTableRepository {
   deleteTablesByUserId(userId: string): Promise<void>;
 
   // Data operations
-  createData(tableId: string, data: Record<string, unknown>): Promise<IDynamicTableData>;
+  /** `id` só vem de serviço do servidor (nunca do corpo); repetido, a chave primária recusa. */
+  createData(tableId: string, data: Record<string, unknown>, id?: string): Promise<IDynamicTableData>;
+  /** Linhas da tabela pelos ids, inclusive as excluídas (o id de uma excluída continua ocupado). */
+  findDataByIdsWithDeleted(tableId: string, dataIds: string[]): Promise<IDynamicTableData[]>;
   findDataById(dataId: string): Promise<IDynamicTableData | null>;
   findDataByIds(dataIds: string[]): Promise<IDynamicTableData[]>;
   findDataByTableId(tableId: string, page?: number, limit?: number): Promise<{ data: IDynamicTableData[]; total: number }>;

@@ -99,6 +99,7 @@ export const PURGE_CLASS: Record<string, PurgeClass> = {
   SimplesCreditoIncobravel: 'contabil-fiscal',
   SourceDocument: 'contabil-fiscal',
   TaxAssessment: 'contabil-fiscal',
+  TaxObligationOccurrence: 'contabil-fiscal', // CICLO-FISCAL PR-0: calendário de obrigações da PJ
   TaxOptimizationPolicy: 'contabil-fiscal',
   WithholdingProfile: 'contabil-fiscal',
   // BE-INCR-TEAMMATES PR-0: sem decisão do dono ainda, vale o "na dúvida, contabil-fiscal" do cabeçalho (reter é
