@@ -5,7 +5,7 @@ import {
   type PolicyVersionView,
 } from '../../../lib/services/policyVersions.service';
 import { useAccountingT } from '../lib/useAccountingT';
-import { useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { resolveGovernanceError } from './governanceError';
 import { useActiveAssignment, type ActiveAssignment } from './useActiveAssignment';
 
@@ -76,6 +76,8 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
     }
   }, [unitId, target, beginPending]);
 
+  const refetchPending = useLatestCallback(reloadPending);
+
   const reset = useCallback(() => {
     setError(null);
     setOffer(null);
@@ -102,12 +104,12 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         if (route === 'propose') {
           const v = await optsRef.current.propose(body);
           setProposed(v);
-          await reloadPending();
+          await refetchPending();
         } else {
           await optsRef.current.put(body);
           setSavedDirect(true);
           // O PUT direto marca a PROPOSED órfã como SUPERSEDED no servidor (BRIEF POLICY-VERSION item 11; H2 23-h1).
-          await reloadPending();
+          await refetchPending();
         }
       } catch (err: unknown) {
         const { message, code } = resolveGovernanceError(err, tRef.current, optsRef.current.saveErrorFallback);
@@ -118,7 +120,7 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         setBusy(false);
       }
     },
-    [reloadPending, tRef],
+    [refetchPending, tRef],
   );
 
   const submit = useCallback((body: B) => run(active ? 'propose' : 'put', body), [active, run]);
