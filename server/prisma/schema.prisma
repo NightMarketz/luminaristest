@@ -3723,6 +3723,7 @@ model FiscalCertificate {
   unitId            String
   keyCiphertext     Bytes? // PKCS#8 PEM cifrado; null após DELETE
   certCiphertext    Bytes? // DER do certificado do usuário final, cifrado; null após DELETE
+  chainCiphertext   Bytes? // EN-2 (F-NE-6 a): JSON com o DER base64 dos intermediários do .pfx, cifrado; null = sem cadeia ou após DELETE
   keyVersion        Int?
   cnpjCertificado   String // OtherName 2.16.76.1.3.3
   notBefore         String // AAAA-MM-DD
