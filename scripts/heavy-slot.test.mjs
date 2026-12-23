@@ -266,13 +266,14 @@ test('74ff: vaga órfã disputada por dois processos fica com um só', async () 
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'heavy-slot.cjs');
   const morto = Number(spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout);
   // cada um avisa que carregou, espera a largada girando (para saírem no mesmo instante) e segura o que pegou
+  // até o pai fechar a entrada: o vencedor não morre antes de o outro responder, seja qual for a carga da máquina
   const codigo = `
     const fs = require('node:fs');
     const { acquire } = require(${JSON.stringify(script)});
     fs.writeFileSync(process.env.LARGADA + '.' + process.pid, '');
     while (!fs.existsSync(process.env.LARGADA)) {}
-    acquire({ pollMs: 20, timeoutMs: 50, log: () => {} }).then(
-      () => { process.stdout.write('pegou'); setTimeout(() => {}, 400); },
+    acquire({ pollMs: 20, timeoutMs: 500, log: () => {} }).then(
+      () => { process.stdout.write('pegou'); process.stdin.resume(); },
       () => process.stdout.write('esperou'));`;
   for (let rodada = 0; rodada < 40; rodada++) {
     const dir = novoDir();
@@ -282,12 +283,17 @@ test('74ff: vaga órfã disputada por dois processos fica com um só', async () 
     const filhos = [0, 1].map(() => {
       const filho = spawn(process.execPath, ['-e', codigo], { env });
       let saida = '';
-      filho.stdout.on('data', (d) => { saida += d; });
-      return new Promise((r) => filho.on('close', () => r(saida)));
+      const respondeu = new Promise((r) => {
+        filho.stdout.on('data', (d) => { saida += d; r(); });
+        filho.on('close', () => r());
+      });
+      return { filho, respondeu, fim: new Promise((r) => filho.on('close', () => r(saida))) };
     });
     while (fs.readdirSync(path.dirname(largada)).length < 2) await new Promise((r) => setTimeout(r, 5));
     fs.writeFileSync(largada, '');
-    assert.deepEqual((await Promise.all(filhos)).sort(), ['esperou', 'pegou'], `rodada ${rodada}`);
+    await Promise.all(filhos.map((f) => f.respondeu));
+    for (const { filho } of filhos) filho.stdin.end();
+    assert.deepEqual((await Promise.all(filhos.map((f) => f.fim))).sort(), ['esperou', 'pegou'], `rodada ${rodada}`);
   }
 });
 
