@@ -1,6 +1,6 @@
 import { Prisma, type EmailMessage } from 'generated/prisma';
 import prisma from '../../../lib/prisma';
-import type { IEmailMessageRepository, NewEmailMessage, PlatformQuota } from './IEmailMessageRepository';
+import type { DeliveryOutcome, IEmailMessageRepository, NewEmailMessage, PlatformQuota } from './IEmailMessageRepository';
 
 /** Único lugar com `prisma.emailMessage.*` e com o SQL da tabela `email_messages`. */
 export class EmailMessageRepository implements IEmailMessageRepository {
@@ -53,5 +53,12 @@ export class EmailMessageRepository implements IEmailMessageRepository {
       data: { status: 'FAILED', failureType, body: null },
     });
     return count === 1;
+  }
+
+  public async finish(id: string, outcome: DeliveryOutcome): Promise<void> {
+    await prisma.emailMessage.updateMany({
+      where: { id, status: 'SENDING' },
+      data: outcome.status === 'QUEUED' ? outcome : { ...outcome, nextAttemptAt: null, body: null },
+    });
   }
 }

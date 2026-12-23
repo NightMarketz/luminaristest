@@ -7,6 +7,7 @@ import { pushTestSchema, disconnectDb } from '@test/helpers';
 import type { SendEmailRequest } from '../dtos/EmailDto';
 import { EmailMessageRepository } from '../repositories/EmailMessageRepository';
 import { EmailDeliveryService, type EmailScope } from '../services/EmailDeliveryService';
+import { renderEmail } from '../templates';
 import { NullMailTransport, type MailMessage, type MailSendOutcome, type MailTransport } from '../services/MailTransport';
 
 const SCOPE: EmailScope = { ownerUserId: 'owner-1', requestedBy: 'SYSTEM' };
@@ -205,5 +206,111 @@ describe('assumir o envio (item 7)', () => {
     expect(await repo.failIfQueued(id, 'platform_quota_instance')).toBe(true);
     expect(await row(id)).toMatchObject({ status: 'FAILED', failureType: 'platform_quota_instance', body: null });
     expect(await repo.failIfQueued(id, 'platform_quota_instance')).toBe(false);
+  });
+});
+
+const LINK = 'https://app.example.com/users/reset-password#t=segredo-do-link';
+function reset(): SendEmailRequest {
+  return notice({
+    purpose: 'PASSWORD_RESET', templateKey: 'password-reset', idempotencyKey: `pwd:link-${++seq}`, vars: { link: LINK },
+  });
+}
+async function reserve(service: EmailDeliveryService, request = reset()) {
+  return prisma.$transaction((tx) => service.reserveTransient(SCOPE, request, tx));
+}
+const resetBody = () => renderEmail('password-reset', 'pt', { link: LINK });
+
+describe('mensagem transitória: reserveTransient e sendNow (item 6)', () => {
+  it('reserva sem corpo; o envio vê a linha SENDING já gravada e o corpo nunca vai ao banco', async () => {
+    const transport = new FakeTransport();
+    const service = port(transport);
+    const { messageId, status } = await reserve(service);
+    expect(status).toBe('QUEUED');
+    expect(await row(messageId)).toMatchObject({ status: 'QUEUED', transient: true, body: null });
+
+    const duringSend: unknown[] = [];
+    transport.reply = async () => {
+      duringSend.push(await row(messageId));
+      return { ok: true, providerMessageId: 'gm-1' };
+    };
+    expect(await service.sendNow(messageId, resetBody())).toEqual({ messageId, status: 'SENT' });
+
+    expect(duringSend[0]).toMatchObject({ status: 'SENDING', body: null });
+    expect((duringSend[0] as { claimedAt: Date | null }).claimedAt).not.toBeNull();
+    expect(transport.sent).toEqual([{ to: [ADDRESS], ...resetBody() }]);
+    expect(await row(messageId)).toMatchObject({ status: 'SENT', providerMessageId: 'gm-1', body: null });
+    expect(JSON.stringify(await prisma.emailMessage.findMany())).not.toContain('segredo-do-link');
+  });
+
+  it('recusa clara: FAILED, sem volta à fila, e o alerta chamado uma vez (critério 19)', async () => {
+    const alerts: string[] = [];
+    const service = new EmailDeliveryService(new EmailMessageRepository(), new NullMailTransport(), {
+      alert: (type) => alerts.push(type),
+    });
+    const { messageId } = await reserve(service);
+    expect(await service.sendNow(messageId, resetBody())).toEqual({ messageId, status: 'FAILED' });
+    expect(await row(messageId)).toMatchObject({
+      status: 'FAILED', failureType: 'platform_mail_not_configured', body: null, nextAttemptAt: null,
+    });
+    expect(alerts).toEqual(['platform_mail_not_configured']);
+  });
+
+  it.each([
+    ['sem resposta', async (): Promise<MailSendOutcome> => ({ ok: false, kind: 'NO_RESPONSE' })],
+    ['o transporte lança', async (): Promise<MailSendOutcome> => { throw new Error(`timeout para ${ADDRESS}`); }],
+  ])('%s: UNCERTAIN, e um segundo sendNow não envia', async (_name, reply) => {
+    const transport = new FakeTransport();
+    transport.reply = reply;
+    const service = port(transport);
+    const { messageId } = await reserve(service);
+    expect((await service.sendNow(messageId, resetBody())).status).toBe('UNCERTAIN');
+    expect((await service.sendNow(messageId, resetBody())).status).toBe('DUPLICATE');
+    expect(transport.sent).toHaveLength(1);
+    expect((await row(messageId)).status).toBe('UNCERTAIN');
+  });
+
+  it('dois sendNow ao mesmo tempo sobre a mesma linha: um envio (critério 22)', async () => {
+    const transport = new FakeTransport();
+    const service = port(transport);
+    const request = reset();
+    const [a, b] = await Promise.all([reserve(service, request), reserve(service, request)]);
+    expect([a.status, b.status].sort()).toEqual(['DUPLICATE', 'QUEUED']);
+    expect(a.messageId).toBe(b.messageId);
+
+    const results = await Promise.all([1, 2].map(() => service.sendNow(a.messageId, resetBody())));
+    expect(results.map((r) => r.status).sort()).toEqual(['DUPLICATE', 'SENT']);
+    expect(transport.sent).toHaveLength(1);
+  });
+
+  it('o 31º link fica FAILED platform_quota_instance; o aviso ainda sai; a 41ª falha (critério 20)', async () => {
+    const transport = new FakeTransport();
+    const alerts: string[] = [];
+    const service = new EmailDeliveryService(new EmailMessageRepository(), transport, {
+      alert: (type) => alerts.push(type),
+    });
+    const send = async (request: SendEmailRequest) => {
+      const { messageId } = await reserve(service, request);
+      return { messageId, ...(await service.sendNow(messageId, resetBody())) };
+    };
+    for (let i = 0; i < 30; i++) expect((await send(reset())).status).toBe('SENT');
+
+    const over = await send(reset());
+    expect(over.status).toBe('FAILED');
+    expect(await row(over.messageId)).toMatchObject({ failureType: 'platform_quota_instance', claimedAt: null });
+    expect(transport.sent).toHaveLength(30);
+
+    for (let i = 0; i < 10; i++) expect((await send(notice())).status).toBe('SENT');
+    expect((await send(notice())).status).toBe('FAILED');
+    expect(transport.sent).toHaveLength(40);
+    expect(alerts).toEqual(['platform_quota_instance', 'platform_quota_instance']);
+  }, 30_000);
+
+  it('sendNow em mensagem com corpo gravado ou inexistente: erro de programação, nada enviado', async () => {
+    const transport = new FakeTransport();
+    const service = port(transport);
+    const { messageId } = await service.enqueue(SCOPE, notice());
+    await expect(service.sendNow(messageId, resetBody())).rejects.toThrow('transitória');
+    await expect(service.sendNow('nao-existe', resetBody())).rejects.toThrow('transitória');
+    expect(transport.sent).toHaveLength(0);
   });
 });

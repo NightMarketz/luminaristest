@@ -22,7 +22,8 @@ export type MailFailureType =
 
 export type MailSendOutcome =
   | { ok: true; providerMessageId: string }
-  | { ok: false; kind: 'REFUSED' | 'NO_RESPONSE'; failureType: MailFailureType };
+  | { ok: false; kind: 'REFUSED'; failureType: MailFailureType }
+  | { ok: false; kind: 'NO_RESPONSE' };
 
 export interface MailTransport {
   send(message: MailMessage): Promise<MailSendOutcome>;
