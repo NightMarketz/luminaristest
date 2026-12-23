@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { accountingBindingService } from '@/lib/services/accountingBinding.service';
+import { accountingService } from '@/lib/services/accounting.service';
 import { inventoryValuedService } from '@/lib/services/inventoryValued.service';
 import { runDevSeed } from '../seed';
 
@@ -8,7 +8,9 @@ export function useDevSeed() {
   return useCallback(
     (tables: Parameters<typeof runDevSeed>[0], setMsg: (m: string) => void) =>
       runDevSeed(tables, setMsg, {
-        activateAccounting: accountingBindingService.activateDefault,
+        listPeriods: accountingService.listPeriods,
+        seedYear: accountingService.seedYear,
+        openPeriod: accountingService.openPeriod,
         createAdjustment: inventoryValuedService.createAdjustment,
       }),
     []

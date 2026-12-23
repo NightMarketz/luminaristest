@@ -1,6 +1,6 @@
 
 import type { CreateStockAdjustmentInput } from '@/types/contracts/accounting/StockAdjustmentDto.gen';
-import type { accountingBindingService } from '@/lib/services/accountingBinding.service';
+import type { accountingService } from '@/lib/services/accounting.service';
 import type { inventoryValuedService } from '@/lib/services/inventoryValued.service';
 import { ApiClient } from '../utils/ApiClient';
 import { DataGenerator } from '../utils/DataGenerator';
@@ -10,7 +10,9 @@ export type SeedStockProduct = { id: string; initialStock: number; salePrice?: n
 
 /** Chamadas de contabilidade e estoque valorado; quem as liga é o `useDevSeed`. */
 export type SeedOpeningDeps = {
-    activateAccounting: typeof accountingBindingService.activateDefault;
+    listPeriods: typeof accountingService.listPeriods;
+    seedYear: typeof accountingService.seedYear;
+    openPeriod: typeof accountingService.openPeriod;
     createAdjustment: typeof inventoryValuedService.createAdjustment;
 };
 
@@ -123,18 +125,20 @@ export class SeedInventory {
         );
     }
 
-    /**
-     * Plano de contas e período do mês precisam existir antes da carga; a unidade recém-criada não tem nenhum dos dois.
-     * Quantidade e custo são fixos por posição e a chave é fixa por unidade: rodar de novo repete o mesmo documento.
-     */
-    private async loadOpeningStock(unitId: string, products: SeedStockProduct[]): Promise<void> {
-        const activation = await this.deps.activateAccounting({ unitId, installChartIfEmpty: true, openCurrentPeriodIfMissing: true });
-        if (activation.status === 'Draft') {
-            throw new Error(`[SeedInventory] Contabilidade não ativada: ${activation.blocking?.map((b) => b.message).join(' ')}`);
-        }
+    /** A carga lança no razão na data de hoje: o mês precisa estar aberto, e a unidade recém-criada não tem período. */
+    private async openCurrentPeriod(unitId: string, year: number, month: number): Promise<void> {
+        let periods = await this.deps.listPeriods(unitId, year);
+        if (periods.length === 0) periods = await this.deps.seedYear(unitId, year);
+        const period = periods.find((p) => p.month === month);
+        if (period && period.status !== 'OPEN') await this.deps.openPeriod(period.id, unitId);
+    }
 
+    /** Quantidade e custo são fixos por posição e a chave é fixa por unidade: rodar de novo repete o mesmo documento. */
+    private async loadOpeningStock(unitId: string, products: SeedStockProduct[]): Promise<void> {
         const today = new Date();
         const pad = (n: number) => String(n).padStart(2, '0');
+        await this.openCurrentPeriod(unitId, today.getFullYear(), today.getMonth() + 1);
+
         const adjustment = await this.deps.createAdjustment({
             unitId,
             clientKey: await seedUuid(`seed-opening:${unitId}`),
