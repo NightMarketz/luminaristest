@@ -121,6 +121,8 @@ export interface FiscalDocumentView {
   /** FE-INCR-DFE PR-1 (item 10) — ids dos anexos (só existem em produção); `null` em homologação. */
   xmlAttachmentId: string | null;
   pdfAttachmentId: string | null;
+  /** A tela só oferece o XML a quem a rota de anexos deixa baixar; quem recusa é a rota. */
+  podeBaixarXml: boolean;
   /** FE-INCR-DFE PR-1 (item 10) — releitura da tentativa corrente (retorno manual); `null` sem retorno ou sem releitura. Sem PII (toReleituraJson). */
   releitura: ReleituraJson['releitura'] | null;
   /** BE-INCR-DFE-EVENTOS (nó X11, item 4) — janela calculada (item 3) e vínculos da substituição. */
@@ -213,7 +215,7 @@ export class FiscalDocumentEmissionService {
     /** BE-INCR-LEGAL-PARAMS PR-2 (F-LP-4 a): fotografia `LC116_SERVICO` (cTribNac na lista nacional). */
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
     // BE-INCR-NFCE (nó X10a, item 11): perfis fiscais dos produtos para a montagem da NF-e/NFC-e.
-    private readonly productFiscalProfileService: Pick<ProductFiscalProfileService, 'list'>,
+    private readonly productFiscalProfileService: Pick<ProductFiscalProfileService, 'resolveForEmission'>,
     /**
      * EFICIENCIA-FISCAL PR-1 item 6 (ADR-INCR-EFICIENCIA-FISCAL D4.2): guarda fiscal da venda como pré-condição da emissão —
      * cada violação BLOCK vira pendência `fiscal_guard: <código> (<base legal>)` no 400 `emissao_bloqueada` existente.
@@ -335,9 +337,9 @@ export class FiscalDocumentEmissionService {
     for (const group of assembly.groups) {
       created.push(await this.createAndSend(scope, selection, kind, { ...assembly, saleId, group }));
     }
-    const prazos = await this.fiscalProfileService.get(scope);
+    const prazos = await this.fiscalProfileService.resolveForEmission(scope);
     const feriados = await this.feriadosSeContingencia(created); // X10a PR-9: a NFC-e que saiu off-line já tem prazo
-    return created.map((d) => this.toView(d, [], prazos, feriados));
+    return created.map((d) => this.toView(scope, d, [], prazos, feriados));
   }
 
   /**
@@ -361,7 +363,7 @@ export class FiscalDocumentEmissionService {
     if (!this.policy.canEmitFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para emitir documento fiscal.');
     }
-    const fiscalProfile = await this.fiscalProfileService.get(scope);
+    const fiscalProfile = await this.fiscalProfileService.resolveForEmission(scope);
     if (!fiscalProfile || fiscalProfile.pacoteFatoGerador !== 'CONSUMO') return 'not_applicable';
     if (await this.repo.findBySaleKey(scope, movementKey, 'NFSE')) return 'exists';
 
@@ -619,7 +621,7 @@ export class FiscalDocumentEmissionService {
   async ficha(scope: AccountingScope, id: string): Promise<{ documentId: string; status: string; currentAttemptNo: number; payload: unknown }> {
     if (!this.policy.canReadFiscalDocument(scope)) throw new ForbiddenError('Você não tem permissão para ler documentos fiscais.');
     const doc = await this.repo.findById(scope, id);
-    if (!doc) throw new ValidationError(`Documento fiscal '${id}' não encontrado.`, null);
+    if (!doc) throw new NotFoundError(`Documento fiscal '${id}' não encontrado.`);
     const attempt = doc.attempts.find((a) => a.attemptNo === doc.currentAttemptNo);
     if (!attempt) throw new Error(`fiscal_document_attempt_not_found: ${doc.id}:${doc.currentAttemptNo}`);
     return { documentId: doc.id, status: doc.status, currentAttemptNo: doc.currentAttemptNo, payload: JSON.parse(attempt.payloadJson) };
@@ -628,7 +630,7 @@ export class FiscalDocumentEmissionService {
   async getById(scope: AccountingScope, id: string): Promise<FiscalDocumentView> {
     if (!this.policy.canReadFiscalDocument(scope)) throw new ForbiddenError('Você não tem permissão para ler documentos fiscais.');
     const row = await this.repo.findById(scope, id);
-    if (!row) throw new ValidationError(`Documento fiscal '${id}' não encontrado.`, null);
+    if (!row) throw new NotFoundError(`Documento fiscal '${id}' não encontrado.`);
     const [view] = await this.attachPendencias(scope, [row]);
     return view;
   }
@@ -649,7 +651,7 @@ export class FiscalDocumentEmissionService {
     const saleStatusCache = new Map<string, string | undefined>();
     const siblingsCache = new Map<string, FiscalDocument[]>(siblingsSeed ?? []);
     // BE-INCR-DFE-EVENTOS (item 3): os prazos do município vêm do perfil da unidade (F-EVT-1 a).
-    const prazos = docs.length ? await this.fiscalProfileService.get(scope) : null;
+    const prazos = docs.length ? await this.fiscalProfileService.resolveForEmission(scope) : null;
     // X10a PR-9: a órfã que o job não resolveu vira pendência; o prazo da NFC-e off-line usa os feriados nacionais.
     const orfas = this.contingencia ? await this.contingencia.pendenciasDe(scope, docs.map((d) => d.id)) : new Map<string, string[]>();
     const feriados = await this.feriadosSeContingencia(docs);
@@ -696,7 +698,7 @@ export class FiscalDocumentEmissionService {
       // BE-INCR-DFE-EVENTOS PR-3 (item 20): a análise fiscal do cancelamento (e101103) espera o e105104 / e105105.
       if (doc.status === 'CANCEL_ANALYSIS') pendencias.push('cancelamento_em_analise');
       pendencias.push(...(orfas.get(doc.id) ?? []));
-      views.push(this.toView(doc, pendencias, prazos, feriados));
+      views.push(this.toView(scope, doc, pendencias, prazos, feriados));
     }
     return views;
   }
@@ -805,7 +807,7 @@ export class FiscalDocumentEmissionService {
     }
 
     // (iii) perfil da unidade completo.
-    const fiscalProfile = await this.fiscalProfileService.get(scope);
+    const fiscalProfile = await this.fiscalProfileService.resolveForEmission(scope);
     if (!fiscalProfile) {
       faltantes.push('perfil fiscal da unidade não cadastrado (PUT /api/accounting/fiscal-profile)');
     } else if (!fiscalProfile.emissao.completo) {
@@ -836,7 +838,7 @@ export class FiscalDocumentEmissionService {
     for (const line of serviceLines) {
       if (profileByServiceRef.has(line.serviceRef)) continue;
       try {
-        const profile = await this.serviceFiscalProfileService.get(scope, line.serviceRef);
+        const profile = await this.serviceFiscalProfileService.resolveForEmission(scope, line.serviceRef);
         profileByServiceRef.set(line.serviceRef, profile);
         if (fiscalProfile?.ibsCbsInformar && !profile.cNBS) {
           faltantes.push(`serviço '${line.serviceRef}': falta cNBS (obrigatório com ibsCbsInformar, E0322)`);
@@ -1060,7 +1062,7 @@ export class FiscalDocumentEmissionService {
     else if (saleData.status !== 'Finalized') faltantes.push(`venda '${saleId}' não está Finalizada (status atual: ${String(saleData.status ?? '?')})`);
 
     // Emitente (C02–C21): perfil da unidade + CNPJ da unidade.
-    const fp = await this.fiscalProfileService.get(scope);
+    const fp = await this.fiscalProfileService.resolveForEmission(scope);
     let crt: 1 | 3 | null = null;
     if (!fp) {
       faltantes.push('perfil fiscal da unidade não cadastrado (PUT /api/accounting/fiscal-profile)');
@@ -1095,7 +1097,7 @@ export class FiscalDocumentEmissionService {
     // Itens 11 e 13: só linhas de produto, cada uma com perfil fiscal compatível com o CRT e o modelo.
     const productLines = validSale ? await loadSaleProductLines(scope.ownerUserId, saleId) : [];
     if (validSale && productLines.length === 0) faltantes.push('venda sem linhas de produto (nenhum item Product) — NF-e/NFC-e exige ao menos uma');
-    const perfis = productLines.length ? await this.productFiscalProfileService.list(scope) : [];
+    const perfis = productLines.length ? await this.productFiscalProfileService.resolveForEmission(scope) : [];
     const perfilPorRef = new Map(perfis.map((p) => [p.productRef, p]));
     if (crt !== null) {
       faltantes.push(...faltantesDosItens(kind, crt, productLines.map((l) => l.productRef), perfis));
@@ -1301,7 +1303,7 @@ export class FiscalDocumentEmissionService {
     const faltantes: string[] = [];
     const lc116 = await this.lc116(scope);
 
-    const fiscalProfile = await this.fiscalProfileService.get(scope);
+    const fiscalProfile = await this.fiscalProfileService.resolveForEmission(scope);
     if (!fiscalProfile) {
       faltantes.push('perfil fiscal da unidade não cadastrado (PUT /api/accounting/fiscal-profile)');
     } else {
@@ -1533,6 +1535,7 @@ export class FiscalDocumentEmissionService {
   }
 
   private toView(
+    scope: AccountingScope,
     doc: FiscalDocumentWithAttempts,
     pendencias: string[] = [],
     prazos: Parameters<typeof janelaEventos>[1] = null,
@@ -1571,6 +1574,7 @@ export class FiscalDocumentEmissionService {
       })),
       pendencias,
       xmlAttachmentId: doc.xmlAttachmentId ?? null,
+      podeBaixarXml: this.policy.canRead(scope),
       pdfAttachmentId: doc.pdfAttachmentId ?? null,
       releitura: readReleitura(doc.attempts.find((a) => a.attemptNo === doc.currentAttemptNo)?.resultJson),
       janela: janelaEventos({ kind: doc.kind as DfeKind, nfseDhProc: doc.nfseDhProc ?? null }, prazos),
