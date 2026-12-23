@@ -4,7 +4,7 @@ tipo: "regua-f"
 dominio: "contabil"
 titulo: "Exportação de relatórios: diário, fluxo de caixa, vencidos e caixa projetado em CSV e planilha, PDF dos oito relatórios e geração fora do pedido"
 estado: "planned"
-estado_detalhe: "22/12: BRIEF escrito (8 PRs em fila, 30 critérios). F-EX-1 respondido em 22/12: guardar o arquivo para sempre; F-EX-2 condicional. Sem `executa`, sem código"
+estado_detalhe: "22/12: BRIEF escrito (8 PRs em fila, 31 critérios). F-EX-1 respondido em 22/12: guardar o arquivo para sempre; F-EX-2 condicional. Sem `executa`, sem código"
 depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Entrega | PRE-ADR novo\") e as respostas aos forks F-EN-1..5 nos 8º e 9º questionários (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota e o BRIEF. Não há executa: nenhum código"
 ancora_sdd: "—"
@@ -17,7 +17,7 @@ perfil_evidencia: "BRIEF pronto: aditivo sobre o DataExchange, sem lançamento e
 ---
 # EXPORT-RELATORIOS — o que falta exportar
 
-**Estado:** `planned` — 22/12: BRIEF escrito (8 PRs em fila, 30 critérios). F-EX-1 respondido em 22/12: guardar o arquivo para sempre; F-EX-2 condicional. Sem `executa`, sem código  
+**Estado:** `planned` — 22/12: BRIEF escrito (8 PRs em fila, 31 critérios). F-EX-1 respondido em 22/12: guardar o arquivo para sempre; F-EX-2 condicional. Sem `executa`, sem código  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **Não há `executa`.**  
 **Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]  
 **Desbloqueia:** [[ALERTAS-ASSINATURAS]] (o anexo do relatório agendado)  
@@ -26,7 +26,7 @@ perfil_evidencia: "BRIEF pronto: aditivo sobre o DataExchange, sem lançamento e
 ## Docs
 
 - [`PRE-ADR-ENTREGA`](../../adr/PRE-ADR-ENTREGA.md) — §1 (E3 a E9), §4 (desenho, tetos e relatório grande)
-- [`BE-INCR-EXPORT-RELATORIOS-brief`](../../accounting/BE-INCR-EXPORT-RELATORIOS-brief.md) — checklist, 30 critérios, 8 PRs, forks F-EX-1 e F-EX-2
+- [`BE-INCR-EXPORT-RELATORIOS-brief`](../../accounting/BE-INCR-EXPORT-RELATORIOS-brief.md) — checklist, 31 critérios, 8 PRs, forks F-EX-1 e F-EX-2
 
 ## O que é
 

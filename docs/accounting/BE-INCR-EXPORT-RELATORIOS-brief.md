@@ -71,6 +71,7 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
 | H16 | `ExportRequestSchema` não é `.strict()`: chave desconhecida é descartada em silêncio | `DataExchangeDto.ts:64-76` | V |
 | H17 | Decisão do dono de 28/11: `EXPORT_BALANCE_SHEET` e `EXPORT_INCOME_STATEMENT` recusam quando o demonstrativo vem `INVALID`. O código ainda não recusa (lacunas `L-20261128-000550-e5db` e `L-20261127-074910-cc8d`, abertas) | `D-2026-11-28-LOTE-DA-NOITE-FORKS.md:38-40`; `DataExchangeExportService.ts:268-300` | V |
 | H18 | Os 4 tipos que já exportam estão na lista do pacote do contador. Um PDF deles passa a ser candidato a "extra" do pacote | `AccountingDelivery.model.ts:28-41` | I |
+| H19 | ECD, ECF e Reinf usam a mesma tabela, com `direction = EXPORT`. A ECD ou ECF que substitui outra guarda `supersedesJobId`, que é `@unique`: se ela vira `FAILED` com o campo preenchido, o original nunca mais aceita retificação (`409`). Por isso a varredura e os geradores zeram o campo **na mesma escrita** do `FAILED` | `schema.prisma:971`; `DataExchangeRepository.ts:32-34`; `SpedGenerationService.ts:266,330`; `SpedEcfGenerationService.ts:282,347`; `SpedEcfRealGenerationService.ts:552,614` | V |
 
 **Respostas às três perguntas do roteiro:** (1) as telas não esperam o job (H1, H2); (2) o arquivo fica guardado para sempre (H7);
 (3) job preso depois de reiniciar fica `PROCESSING` por até cerca de 15 min e vira `FAILED` sem motivo visível (H4, H5).
@@ -104,6 +105,11 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
     e entregar ao banco um PDF de balanço inválido é pior que a planilha de hoje. Fecha `e5db` e a metade de exportação da `cc8d`.
 15. **Repetição:** dois pedidos iguais geram dois jobs e dois arquivos (PRE-ADR §4.2). O teto da fila é a proteção.
 16. **`ExportRequestSchema` vira `.strict()`** (H16), no PR-4, junto dos campos novos.
+17. **A retomada no reinício (3.1) só mexe nos tipos de `POST /exports`.** ECD, ECF e Reinf seguem com a varredura de 10 min, que já
+    sabe soltar a retificação (H19). Descartado: incluir todos e zerar `supersedesJobId` também em 3.1. Seria uma segunda cópia da
+    mesma regra, em arquivos que este BRIEF diz não mudar. Tipo esquecido na lista cai na varredura: demora mais, não trava nada.
+18. **A aba de importar e exportar continua oferecendo os 4 relatórios de hoje.** Os 4 novos saem pelo botão da própria tela (PR-8),
+    que já tem os parâmetros. Do PR-4 ao PR-7 eles existem só pela API.
 
 ## Checklist numerado (um commit por item, id no título)
 
@@ -117,6 +123,8 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
   com um texto genérico quando o código não vem ou é desconhecido.
 - **1.4** Lista "Exportações recentes" no `ImportExportPanel`: `GET /jobs?direction=EXPORT&limit=20` (rota que já existe),
   com tipo, formato, data, estado e botão "baixar" só em `EXPORTED`. Estados: vazio, carregando, erro com "tentar de novo".
+  A lista traz também ECD, ECF e Reinf (H19). O nome do tipo vem de `accounting.json`, por uma chave com o próprio tipo; sem
+  chave, aparece o tipo cru.
 - **1.5** Textos novos em `accounting.json`, pt e en, no namespace que já existe.
 
 ### PR-2 — servidor: geração fora do pedido
@@ -133,14 +141,17 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
   Ordem na fila: `claimForGeneration` primeiro; se não mudou, o job já foi encerrado e a geração nem começa.
 - **2.5** Toda falha da geração chama `failExport` com um código da lista fechada do contrato, manda o alerta que já existe e
   apaga o arquivo se ele já foi gravado. `finishExport` que não mudou nada (a varredura venceu) apaga o arquivo e não audita.
-- **2.6** A varredura de job preso passa a gravar `failureCode = stale_processing`.
+- **2.6** A varredura de job preso passa a gravar `failureCode = stale_processing`, **na mesma escrita** que hoje grava
+  `status = FAILED` e `supersedesJobId = null` (H19). Ela continua valendo para todo tipo.
 - **2.7** Controller responde `202`. `toJobResponse` e o item da lista ganham `failureCode`. Anotação OpenAPI atualizada.
-- **2.8** `closePdfBrowser` e o desligamento do servidor: a fila para de aceitar; o que estava em memória fica para 3.1.
 
 ### PR-3 — servidor: limites e retomada
 
-- **3.1** Ao subir, **antes** de aceitar tráfego, todo job de exportação em `PROCESSING` vira `FAILED` com
-  `failureCode = server_restarted`. Pré-condição a conferir pelo implementador no roteiro `scripts/deploy/README.md`: o processo
+- **3.1** Ao subir, **antes** de aceitar tráfego (`bootstrap()`, `server.ts:43`, antes do `app.listen`), todo job em `PROCESSING`
+  **de um tipo que `POST /exports` aceita** (`IMPLEMENTED_EXPORT_KINDS`, `DataExchangeDto.ts:15`) vira `FAILED` com
+  `failureCode = server_restarted`. Método próprio no repositório, que recebe a lista de tipos do serviço. **ECD, ECF e Reinf
+  ficam de fora** e seguem com a varredura (H19, escolha 17). Erro neste passo vai ao log e o servidor sobe assim mesmo: 2.6
+  cobre o que sobrar. Pré-condição a conferir pelo implementador no roteiro `scripts/deploy/README.md`: o processo
   antigo para antes de o novo subir. Se não parar, **não** implemente 3.1; registre e fique só com 2.6.
 - **3.2** Teto de 200 000 linhas em CSV e planilha: acima, `failExport('export_too_large')`, antes de serializar.
 - **3.3** Tempo máximo de 120 s em CSV e planilha: conferido depois da leitura e a cada bloco da serialização; estourou,
@@ -150,6 +161,8 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
 - **3.5** `server/src/jobs/measureExportLoadCli.ts`: semeia 50 000 lançamentos num banco de teste (procure antes um semeador
   pronto em `seedAccountingFixtureCli.ts`), sobe o build de produção e mede os três números da linha "Não funcional".
   Imprime JSON curto e sai com 0 ou 1. **Se a lista passar de 500 ms durante a geração: pare e devolva (F-EX-2).**
+- **3.6** `gracefulShutdown` (`server.ts:130`): a fila para de aceitar e de começar geração, e `closePdfBrowser` é chamado (hoje
+  ninguém o chama fora de teste). O que estava em memória fica para 3.1. O teste `serverProcessLifecycle.guard.test.ts` ganha o caso.
 
 ### PR-4 — servidor: os 4 tipos novos em CSV e planilha, e a recusa de `INVALID`
 
@@ -199,7 +212,7 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
   com `aria-live="polite"`, erro com "tentar de novo". Usa `waitForJob` (1.1).
 - **8.2** O botão entra nas 8 telas. Envia **os parâmetros do relatório que está na tela** (os devolvidos pelo servidor, não
   os campos digitados depois). Sem relatório carregado, fica desabilitado com o texto "Gere o relatório para exportar".
-- **8.3** Textos por `failureCode`, pt e en. `export_too_large_for_pdf` e `timeout` em PDF oferecem "Exportar em planilha".
+- **8.3** Nome dos 4 tipos novos (para "Exportações recentes") e textos por `failureCode`, pt e en. `export_too_large_for_pdf` e `timeout` em PDF oferecem "Exportar em planilha".
 - **8.4** `ExportKind` da tela ganha os 4 tipos; `SpreadsheetFormat` vira `ExportFormat` com `pdf`.
 
 ## Critérios de aceite (DoR)
@@ -219,11 +232,12 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
 13. **Dado** `format: 'pdf'` com `kind: 'EXPORT_TEMPLATE'`, **quando** o pedido chega, **então** a resposta é `400` e nenhum job nasce — *Verificação:* `unit` (DTO)
 14. **Dado** um pedido com chave desconhecida ou com `agingKind` num tipo que não é `EXPORT_AGING`, **quando** o pedido chega, **então** a resposta é `400` — *Verificação:* `unit` (DTO; falha hoje: H16)
 15. **Dado** dois pedidos iguais em seguida, **quando** os dois terminam, **então** existem dois jobs `EXPORTED` e dois arquivos — *Verificação:* `integration`
-16. **Dado** um job em `PROCESSING` e o servidor reiniciado, **quando** o servidor volta, **então** o job está `FAILED` com `server_restarted` antes da primeira resposta HTTP, e a tela aberta mostra "tentar de novo" na consulta seguinte — *Verificação:* `integration` + `vitest`
+16. **Dado** um job de relatório em `PROCESSING` e o servidor reiniciado, **quando** o servidor volta, **então** o job está `FAILED` com `server_restarted` antes da primeira resposta HTTP, e a tela aberta mostra "tentar de novo" na consulta seguinte — *Verificação:* `integration` + `vitest`
 17. **Dado** um relatório sem nenhuma linha no período, **quando** exporta em PDF, **então** sai um PDF de 1 folha com cabeçalho, a frase "Sem movimento no período" e o rodapé "página 1 de 1" — *Verificação:* script `measurePdfReportsCli` (cenário vazio)
 18. **Dado** a unidade A e a unidade B da mesma conta, **quando** o dono pede `GET /jobs/:id` de um job da A com `unitId` da B, **então** a resposta é `404` — *Verificação:* `integration`
 19. **Dado** um funcionário (não dono), **quando** chama `POST /api/accounting/data-exchange/exports`, **então** o `tenantMemberGate` recusa como hoje, porque a família `accounting` segue "só dono" — *Verificação:* `integration` (inventário do gate não muda)
 20. **Dado** um job antigo, gravado antes da coluna, **quando** é lido, **então** `failureCode` vem `null` e a lista e o download funcionam como hoje — *Verificação:* `integration`
+21. **Dado** uma ECD substituta em `PROCESSING` e o servidor reiniciado, **quando** o servidor volta, **então** ela continua `PROCESSING` até a varredura, que a leva a `FAILED` com `stale_processing` e `supersedesJobId` nulo, e uma nova retificação do mesmo original é aceita, sem `409` — *Verificação:* `integration` (falha se 3.1 pegar todos os tipos)
 
 - [ ] Em cada um dos 8 PDFs, nos cenários do script (vazio, 1 linha, 5 000 linhas, valor de 9 dígitos, nome de 120 letras "W"): nenhuma célula com `scrollWidth > clientWidth`, tabela dentro da largura útil da folha, cada linha inteira numa folha só, número de linhas no texto extraído igual ao número de linhas de entrada, rodapé "página n de N" em toda folha com N igual ao total de folhas — *Verificação:* `measurePdfReportsCli` no Chromium real, saída JSON no PR
 - [ ] Recibo, aceite de pacote e DANFE geram o mesmo PDF de antes: `htmlToPdf` sem opções chama `page.pdf` com os mesmos argumentos de hoje — *Verificação:* `unit` (`pdf.test.ts`)
@@ -320,8 +334,8 @@ número medido no PR e ajuste o critério 9. Não suba o tempo.
 | Fase | PR | Itens | O que a revisão da noite deve conseguir provar | Comando | Invariantes que não podem quebrar | Handoff |
 |---|---|---|---|---|---|---|
 | A | PR-1 | 1.1–1.5 | Com o servidor de hoje a exportação segue igual; com um POST que devolve `PROCESSING`, a tela espera e baixa | `cd my-app && npx vitest run features/accounting/components/__tests__/ImportExportPanel.test.tsx lib/services/__tests__` | Modelo de importação continua baixando; nenhuma consulta fica viva depois de sair da tela | fecha ao abrir o PR |
-| B | PR-2 | 2.1–2.8 | O POST volta em `PROCESSING`; o arquivo existe antes do `EXPORTED`; `FAILED` nunca volta a `EXPORTED`; permissão e parâmetro recusam antes de criar job | `cd server && npx jest src/features/accounting/services/__tests__/DataExchangeExportService.test.ts src/features/accounting/services/__tests__/ExportJobRunner.test.ts --selectProjects unit` e a integração da rota com `--runInBand` | SPED, Reinf e pacote do contador não mudam; auditoria na mesma transação do `EXPORTED`; nenhum `prisma.*` no serviço | sessão nova para o PR-3 |
-| C | PR-3 | 3.1–3.5 | Job preso some no reinício; tetos recusam antes de serializar; arquivo igual ao de antes; os números de carga | `npx jest src/lib/__tests__/spreadsheet --selectProjects unit` e `npx ts-node -r tsconfig-paths/register src/jobs/measureExportLoadCli.ts` | CSV com BOM e defesa contra fórmula iguais a hoje; importação não muda | sessão nova |
+| B | PR-2 | 2.1–2.7 | O POST volta em `PROCESSING`; o arquivo existe antes do `EXPORTED`; `FAILED` nunca volta a `EXPORTED`; permissão e parâmetro recusam antes de criar job | `cd server && npx jest src/features/accounting/services/__tests__/DataExchangeExportService.test.ts src/features/accounting/services/__tests__/ExportJobRunner.test.ts --selectProjects unit` e a integração da rota com `--runInBand` | SPED, Reinf e pacote do contador não mudam; auditoria na mesma transação do `EXPORTED`; nenhum `prisma.*` no serviço | sessão nova para o PR-3 |
+| C | PR-3 | 3.1–3.6 | Job de relatório preso some no reinício; retificação de ECD e ECF nunca trava; tetos recusam antes de serializar; arquivo igual ao de antes; os números de carga | `npx jest src/lib/__tests__/spreadsheet --selectProjects unit` e `npx ts-node -r tsconfig-paths/register src/jobs/measureExportLoadCli.ts` | CSV com BOM e defesa contra fórmula iguais a hoje; importação não muda; ECD, ECF e Reinf só são tocados pela varredura | sessão nova |
 | D | PR-4 | 4.1–4.8 | Arquivo = tela nos 4 tipos; permissão por relatório; `INVALID` recusa | `npx jest src/features/accounting/dtos/__tests__ src/features/accounting/services/__tests__/DataExchangeExportService.test.ts --selectProjects unit` e a integração "arquivo = tela" | Os 4 tipos antigos geram o mesmo arquivo; `DELIVERABLE_EXPORT_KINDS` intacto | sessão nova |
 | E | PR-5 | 5.1–5.7 | PDF de balancete e razão sem corte em todos os cenários; recibo e DANFE iguais; teto e tempo recusam | `npx ts-node -r tsconfig-paths/register src/jobs/measurePdfReportsCli.ts` (saída 0) e `npx jest src/lib/__tests__/pdf.test.ts --selectProjects unit` | Um Chromium só; uma página por vez; dinheiro sem `number` | sessão nova |
 | F | PR-6 | 6.1–6.5 | Os 3 demonstrativos sem corte; aviso de `WARNING` impresso; totais do PDF = totais da tela | o script de E, cenários novos | idem E | sessão nova |
@@ -337,8 +351,8 @@ contábil) · **Se der errado** `git revert <sha do squash>`.
 |---|---|---|---|---|---|---|
 | PR-1 | `dev/export-relatorios-1-tela-espera` | PR-2 do BRIEF da sessão em cookie (`BE-INCR-FIX-AUTH-CONTA-19`) edita `dataExchange.service.ts:84,111,137`: quem entrar depois resolve o conflito mantendo as duas intenções | nenhuma | 8 arquivos, ~450 linhas | A aba de exportação mostra "Gerando…" e a lista de exportações recentes | nada a desfazer |
 | PR-2 | `dev/export-relatorios-2-fora-do-pedido` | lacuna `e5db` (mesmo arquivo) | espera PR-1 | 15 arquivos, ~750 linhas | O POST passa a responder `202`. Tela e servidor sobem juntos; aba antiga aberta precisa recarregar | Migração aditiva: a coluna `failureCode` fica órfã, sem dano |
-| PR-3 | `dev/export-relatorios-3-limites` | nenhuma | espera PR-2 | 7 arquivos, ~500 linhas | Job preso some no reinício; tetos valem | nada a desfazer |
-| PR-4 | `dev/export-relatorios-4-tipos` | lacunas `e5db` e `cc8d` (este PR as fecha na exportação) | espera PR-3 | 10 arquivos, ~650 linhas, fora os gerados | 4 relatórios novos em CSV e planilha na aba de exportação; balanço `INVALID` deixa de exportar | Jobs dos tipos novos ficam na lista; a tela mostra o tipo cru |
+| PR-3 | `dev/export-relatorios-3-limites` | nenhuma | espera PR-2 | 13 arquivos, ~600 linhas | Job de relatório preso some no reinício; tetos valem | nada a desfazer |
+| PR-4 | `dev/export-relatorios-4-tipos` | lacunas `e5db` e `cc8d` (este PR as fecha na exportação) | espera PR-3 | 10 arquivos, ~650 linhas, fora os gerados | 4 relatórios novos em CSV e planilha pela API (o botão chega no PR-8); balanço `INVALID` deixa de exportar | Jobs dos tipos novos ficam na lista; a tela mostra o tipo cru |
 | PR-5 | `dev/export-relatorios-5-pdf-motor` | nenhuma | espera PR-4 | 13 arquivos, ~780 linhas | PDF de balancete e razão pela API | Jobs em PDF ficam na lista e baixam |
 | PR-6 | `dev/export-relatorios-6-pdf-demonstrativos` | nenhuma | espera PR-5 | 8 arquivos, ~600 linhas | PDF de balanço, DRE e fluxo de caixa pela API | idem |
 | PR-7 | `dev/export-relatorios-7-pdf-operacionais` | nenhuma | espera PR-6 | 8 arquivos, ~650 linhas | PDF de diário, vencidos e caixa projetado pela API | idem |
@@ -395,7 +409,9 @@ pergunta ao dono, com esse número.
 - Exportação por funcionário: a família `accounting` segue "só dono" (PRE-ADR, escolha 10).
 - Envio do arquivo por e-mail e relatório agendado (`ALERTAS-ASSINATURAS`).
 - Apagar arquivos antigos (F-EX-1) e o arquivo órfão (`b2d4`).
-- Geração fora do pedido para ECD, ECF e Reinf: têm serviço próprio e não mudam.
+- Geração fora do pedido para ECD, ECF e Reinf: têm serviço próprio e não mudam. Só a varredura toca neles, como hoje, e passa a
+  gravar o motivo (2.6).
+- Os 4 tipos novos na lista da aba de importar e exportar (escolha 18).
 - PDF em inglês; PowerPoint.
 - Pôr os 4 tipos novos no pacote do contador.
 - Medição de PDF como passo do CI (`adb5`).
@@ -415,7 +431,7 @@ pergunta ao dono, com esse número.
 |---|---|
 | PR-1 | `my-app/lib/services/dataExchange.service.ts`, `my-app/features/accounting/components/ImportExportPanel.tsx`, `my-app/features/accounting/components/RecentExportsList.tsx` (novo), testes dos três, `my-app/public/locales/{pt,en}/accounting.json` |
 | PR-2 | `server/prisma/schema.prisma`, `server/prisma/migrations/**`, `server/src/features/accounting/models/DataExchange.model.ts`, `.../repositories/{IDataExchangeRepository,DataExchangeRepository}.ts`, `.../services/{ExportJobRunner (novo),DataExchangeExportService,dataExchangeMappers}.ts`, `server/src/controllers/dataExchangeController.ts`, `server/src/routes/docs/accounting.data-exchange.paths.ts`, `server/src/lib/factory.ts`, testes |
-| PR-3 | `server/src/server.ts`, `server/src/lib/spreadsheet.ts`, `.../models/exportLimits.ts` (novo), `.../services/DataExchangeExportService.ts`, `server/src/jobs/measureExportLoadCli.ts` (novo), testes |
+| PR-3 | `server/src/server.ts`, `server/src/lib/spreadsheet.ts`, `.../models/exportLimits.ts` (novo), `.../repositories/{IDataExchangeRepository,DataExchangeRepository}.ts`, `.../services/{DataExchangeExportService,ExportJobRunner}.ts`, `server/src/jobs/measureExportLoadCli.ts` (novo), testes |
 | PR-4 | `.../dtos/DataExchangeDto.ts`, `.../models/DataExchange.model.ts`, `.../services/DataExchangeExportService.ts`, `server/src/lib/factory.ts`, `server/src/routes/docs/accounting.data-exchange.paths.ts`, testes; gerados: `__dto-shapes__.json`, `my-app/types/contracts/accounting/DataExchangeDto.gen.ts`, `server/public/openapi.json` |
 | PR-5 | `server/src/lib/pdf.ts`, `server/src/lib/reportPdfHtml/{layout,money,trialBalance,ledger}.ts` (novos), `.../dtos/DataExchangeDto.ts`, `.../services/DataExchangeExportService.ts`, `server/src/jobs/measurePdfReportsCli.ts` (novo), testes; gerados como no PR-4 |
 | PR-6 | `server/src/lib/reportPdfHtml/{balanceSheet,incomeStatement,cashFlow}.ts` (novos), `.../services/DataExchangeExportService.ts`, `server/src/jobs/measurePdfReportsCli.ts`, testes |
@@ -435,6 +451,8 @@ do OpenAPI (nenhuma rota nova), inventário do `tenantMemberGate` (nenhuma famí
   `exportAndDownload` baixa na hora (H1). Mudar o servidor primeiro quebraria a aba de exportação. Por isso o PR-1 é da tela.
 - **Segundo:** "a varredura de 10 min protege a fila". Lido: o fecho não confere o estado (H6); job varrido voltaria a
   `EXPORTED` com a tela já mostrando falha. Por isso 2.2.
+- **Terceiro (achado da revisão do PR #1765):** "todo job de exportação preso vira `FAILED` no reinício". Lido: a mesma tabela guarda a
+  ECD que substitui outra, e o `FAILED` sem zerar `supersedesJobId` trava o original (H19). Por isso 3.1 tem lista de tipos e critério 21.
 - **Checagem que teria falhado:** busca por quem apaga artefato (`deleteFile(`, depois `unlink|rmSync|retention|purge|expires`):
   se houvesse limpeza, F-EX-1 não existiria. Não há (H7).
 
