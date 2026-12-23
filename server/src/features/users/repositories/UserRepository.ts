@@ -195,9 +195,13 @@ export class UserRepository implements IUserRepository {
    * @returns The deleted user
    */
   public async deleteUser(id: string) {
-    return prisma.user.delete({
-      where: { id },
-    });
+    // Papéis e convites do tenant não têm FK para `users`: saem na mesma transação do dono.
+    const [, , user] = await prisma.$transaction([
+      prisma.tenantInvite.deleteMany({ where: { tenantUserId: id } }),
+      prisma.tenantRole.deleteMany({ where: { tenantUserId: id } }),
+      prisma.user.delete({ where: { id } }),
+    ]);
+    return user;
   }
 
   public async getAttachmentStorageKeys(id: string): Promise<string[]> {
