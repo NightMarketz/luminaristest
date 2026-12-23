@@ -268,8 +268,16 @@ describe('POST /api/sales — venda atômica (L-20261222-123136-84e1)', () => {
       const after = await snapshot();
       const r = await create({ ...body, ...change });
       expect({ status: r.status, after: await snapshot() }).toEqual({ status: 409, after });
-      expect(JSON.stringify(r.body)).toContain('já foi gravada com outros dados');
+      expect(JSON.stringify(r.body)).toMatch(/já foi gravada como rascunho.*finalize pela lista de vendas/);
       expect(r.body.data).toBeUndefined();
+    });
+
+    it('conteúdo diferente de venda já finalizada → 409 sem chamá-la de rascunho', async () => {
+      const body = { attemptKey: randomUUID(), sale: header(), items: [line(productId)], finalize: true };
+      expect((await create(body)).status).toBe(201);
+      const r = await create({ ...body, finalize: false });
+      expect(r.status).toBe(409);
+      expect(JSON.stringify(r.body)).toContain('já foi gravada com os dados da primeira tentativa');
     });
 
     it('tentativa recusada não gasta o código; venda excluída não volta nem duplica', async () => {

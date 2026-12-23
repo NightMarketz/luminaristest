@@ -111,6 +111,8 @@ interface PendingSale {
     /** Cliente e data que o aceite registrou. */
     proofKey: string;
     proven: boolean;
+    /** A resposta de uma finalização se perdeu: a venda pode já estar finalizada. */
+    maybeFinalized?: boolean;
     /** Cabeçalho gravado no rascunho: o que tinha valor e foi apagado depois precisa ir limpo no PUT. */
     sent: SaleData;
 }
@@ -130,6 +132,16 @@ function clearedFields(sent: SaleData, next: SaleData): Record<string, unknown> 
 /** Código da tentativa de venda. `randomUUID` só existe em HTTPS/localhost; `getRandomValues` existe sempre. */
 function newAttemptKey(): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const SALE_UNCONFIRMED = 'Não deu para confirmar se a venda foi gravada. Tente de novo aqui mesmo, sem mudar nada: ela não sai em dobro. Se fechar esta janela, confira a lista de vendas antes de criar outra.';
+const FINALIZE_UNCONFIRMED = 'A venda já está gravada, mas não deu para confirmar se foi finalizada. Tente de novo aqui mesmo ou confira a lista de vendas. Não crie outra venda.';
+const MAYBE_FINALIZED = 'A venda já está gravada e pode ter sido finalizada na tentativa anterior. Confira a lista de vendas e, se ela ainda estiver como rascunho, finalize por lá. Não crie outra venda.';
+
+/** Só um 4xx garante que nada foi gravado: sem `status` a resposta não chegou; 5xx ou 2xx ilegível pode vir depois da gravação. */
+function isUnconfirmed(err: unknown): boolean {
+    const status = (err as { status?: unknown } | null)?.status;
+    return typeof status !== 'number' || status < 400 || status >= 500;
 }
 
 /**
@@ -335,7 +347,7 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                     // O tipo gerado é tupla não-vazia (`.min(1)`); `canSubmit` da tela garante, e o servidor recusa lista vazia.
                     items: s.items.map(item => toSaleItemPayload(undefined, item)) as CreateSalePayload['items'],
                     finalize: atomic,
-                });
+                }).catch((err: unknown) => { throw isUnconfirmed(err) ? new Error(SALE_UNCONFIRMED) : err; });
                 // Rascunho com validade: o aceite vem depois da venda; a falha só avisa (o modal faz o aviso).
                 if (!finalize && registerProof) await registerProof(saleId).catch(() => undefined);
                 if (atomic || !finalize) {
@@ -345,7 +357,9 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 }
                 pending = pendingRef.current = { saleId, itemsKey, proofKey, proven: false, sent: saleData };
             } else if (pending.itemsKey !== itemsKey || (pending.proven && pending.proofKey !== proofKey)) {
-                throw new Error('Esta venda já foi gravada como rascunho e não dá para trocar itens, unidade ou o que já teve aceite. Finalize ou exclua o rascunho pela lista de vendas antes de criar outra.');
+                throw new Error(pending.maybeFinalized
+                    ? MAYBE_FINALIZED
+                    : 'Esta venda já foi gravada como rascunho e não dá para trocar itens, unidade ou o que já teve aceite. Finalize ou exclua o rascunho pela lista de vendas antes de criar outra.');
             }
 
             const { saleId } = pending;
@@ -369,6 +383,11 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 try {
                     await FinanceService.updateSale(salesTableId, saleId, { ...header, ...(finalize ? { status: 'Finalized' } : {}) });
                 } catch (err) {
+                    if (finalize && isUnconfirmed(err)) {
+                        pending.maybeFinalized = true;
+                        throw new Error(FINALIZE_UNCONFIRMED);
+                    }
+                    if (pending.maybeFinalized) throw new Error(MAYBE_FINALIZED);
                     throw new Error(`A venda foi gravada como rascunho e NÃO foi finalizada: ${err instanceof Error ? err.message : 'erro desconhecido'}`);
                 }
             }

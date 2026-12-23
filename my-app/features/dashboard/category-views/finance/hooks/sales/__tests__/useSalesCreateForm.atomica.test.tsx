@@ -35,6 +35,8 @@ const submit = async (view: View, finalize: boolean, proof?: (id: string) => Pro
     });
     return out;
 };
+/** Recusa do servidor (4xx): a resposta chegou, nada foi gravado. */
+const refused = (message: string) => Object.assign(new Error(message), { status: 400 });
 const created = { success: true, data: { id: 'sale-1' } };
 
 describe('useSalesCreateForm — venda atômica', () => {
@@ -70,7 +72,7 @@ describe('useSalesCreateForm — venda atômica', () => {
         const proof = vi.fn(async () => undefined);
         const view = open();
         act(() => view.result.current.setDiscount(10));
-        expect((await submit(view, true, proof)).error).toContain('rascunho');
+        expect((await submit(view, true, proof)).error).toContain('não deu para confirmar se foi finalizada');
         act(() => view.result.current.setDiscount(0));
         expect(await submit(view, true, proof)).toEqual({ id: 'sale-1' });
         expect(post).toHaveBeenCalledTimes(1);
@@ -82,7 +84,7 @@ describe('useSalesCreateForm — venda atômica', () => {
     });
 
     it('com aceite: item mudado depois da venda gravada → recusa, sem segunda venda nem finalização', async () => {
-        updateRecord.mockRejectedValueOnce(new Error('falhou'));
+        updateRecord.mockRejectedValueOnce(refused('falhou'));
         const view = open();
         await submit(view, true, async () => undefined);
         act(() => view.result.current.updateItem(view.result.current.state.items[0].id, { quantity: 2 }));
@@ -95,7 +97,7 @@ describe('useSalesCreateForm — venda atômica', () => {
         ['o cliente', (v: View) => v.result.current.setCustomerId('c2')],
         ['a data', (v: View) => v.result.current.setDate('2026-01-02')],
     ])('com aceite: mudar %s depois do aceite → recusa, sem segunda venda nem finalização', async (_campo, change) => {
-        updateRecord.mockRejectedValueOnce(new Error('Failed to fetch'));
+        updateRecord.mockRejectedValueOnce(refused('sem estoque'));
         const view = open();
         await submit(view, true, async () => undefined);
         act(() => change(view));
@@ -140,6 +142,44 @@ describe('useSalesCreateForm — venda atômica', () => {
         expect(a).toMatch(/^[0-9a-f]{32}$/);
         expect([b, c]).toEqual([a, a]);
         expect(d).not.toBe(a);
+    });
+
+    it.each([
+        ['sem resposta', new Error('Failed to fetch')],
+        ['5xx', Object.assign(new Error('Erro 502'), { status: 502 })],
+        ['2xx ilegível', Object.assign(new Error('Resposta inválida do servidor.'), { status: 201 })],
+    ])('criação sem confirmação (%s): orienta a repetir ali mesmo ou conferir a lista', async (_caso, err) => {
+        post.mockRejectedValueOnce(err);
+        const view = open();
+        const { error } = await submit(view, true);
+        expect(error).toMatch(/Tente de novo aqui mesmo.*não sai em dobro.*confira a lista de vendas antes de criar outra/);
+        expect(view.result.current.state.error).toBe(error);
+    });
+
+    it('recusa do servidor na criação aparece como veio', async () => {
+        post.mockRejectedValueOnce(refused('Estoque insuficiente.'));
+        expect((await submit(open(), true)).error).toBe('Estoque insuficiente.');
+    });
+
+    it('com aceite: recusa conhecida da finalização diz que ficou rascunho, com o motivo', async () => {
+        updateRecord.mockRejectedValueOnce(refused('Estoque insuficiente.'));
+        expect((await submit(open(), true, async () => undefined)).error).toBe('A venda foi gravada como rascunho e NÃO foi finalizada: Estoque insuficiente.');
+    });
+
+    it.each([
+        ['o servidor recusa por já estar finalizada', () => undefined, 2],
+        ['os itens mudaram', (v: View) => v.result.current.updateItem(v.result.current.state.items[0].id, { quantity: 2 }), 1],
+    ])('com aceite: resposta da finalização perdida e, na repetição, %s → não diz que é rascunho nem sugere outra venda', async (_caso, change, puts) => {
+        updateRecord.mockRejectedValueOnce(new Error('Failed to fetch'))
+            .mockRejectedValueOnce(refused('Finalized, cancelled or returned sales cannot be edited.'));
+        const view = open();
+        expect((await submit(view, true, async () => undefined)).error).toContain('Não crie outra venda');
+        act(() => { change(view); });
+        const { error } = await submit(view, true, async () => undefined);
+        expect(error).toMatch(/pode ter sido finalizada.*Confira a lista de vendas.*Não crie outra venda/);
+        expect(error).not.toContain('NÃO foi finalizada');
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(updateRecord).toHaveBeenCalledTimes(puts);
     });
 
     it('recomeçar o formulário troca o código', async () => {

@@ -97,7 +97,12 @@ export class SaleCreationService {
     if (!sale) return null;
     const [firstItem] = await this.dynamicTableService.getTableDataByIdsWithDeleted(user, saleItemsTableId, [firstItemId]);
     if (!firstItem) {
-      throw new ConflictError('Esta venda já foi gravada com outros dados. Confira a lista de vendas antes de criar outra.', 'SALE_ATTEMPT_MISMATCH');
+      throw new ConflictError(
+        !sale.deletedAt && (sale.data as Record<string, unknown>).status === 'Draft'
+          ? 'Esta venda já foi gravada como rascunho, com os dados da primeira tentativa. Confira e finalize pela lista de vendas, sem criar outra.'
+          : 'Esta venda já foi gravada com os dados da primeira tentativa. Confira na lista de vendas antes de criar outra.',
+        'SALE_ATTEMPT_MISMATCH',
+      );
     }
     if (sale.deletedAt) {
       throw new ConflictError('Esta venda já foi gravada e depois excluída. Feche e abra "Nova venda" para criar outra.', 'SALE_ATTEMPT_DELETED');
