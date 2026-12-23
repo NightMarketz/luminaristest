@@ -79,7 +79,7 @@ export class StockAdjustmentService {
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly physicalSync: IPhysicalStockAdjustmentSync,
-    private readonly postingService: Pick<PostingService, 'assertPeriodOpenFor' | 'ensureOnDemandAccounts' | 'postEntry'>,
+    private readonly postingService: Pick<PostingService, 'assertOnDemandAccountsFree' | 'assertPeriodOpenFor' | 'ensureOnDemandAccounts' | 'postEntry'>,
     private readonly policy: IAccountingPolicy,
   ) {}
 
@@ -98,6 +98,8 @@ export class StockAdjustmentService {
     try {
       await this.postingService.assertPeriodOpenFor(scope, input.occurredOn);
       await this.assertOrigin(scope, input);
+      const valueCents = this.valueOf(input);
+      await this.assertCounterpartAccount(scope, valueCents - (await this.coverage(scope, valueCents)));
       adjustment = await this.writeIntent(scope, input, { bodyHash, leaseOwner });
     } catch (error) {
       // Lost the race for the key, at the index or in a rule that already sees the winner's units: the winner's row is the answer.
@@ -356,6 +358,7 @@ export class StockAdjustmentService {
       }
       const coveredCents = await this.coverage(scope, valueCents, tx);
       const postCents = valueCents - coveredCents;
+      await this.assertCounterpartAccount(scope, postCents, tx);
       return this.adjustmentRepo.setCoverage(scope, adjustment.id, { coveredCents, postCents }, tx);
     });
   }
@@ -370,6 +373,14 @@ export class StockAdjustmentService {
     const importedCents = await this.postingRepo.sumLiveBalanceBySource(scope, ESTOQUES_CODE, OPENING_BALANCE_IMPORT_SOURCE_TYPE, tx);
     const takenCents = await this.adjustmentRepo.sumCoveredCents(scope, tx);
     return Math.min(valueCents, Math.max(0, importedCents - takenCents));
+  }
+
+  /**
+   * The account the ledger step will credit must be the system's, not a user account that took the code. Read twice, like
+   * `assertOrigin`. Fully covered by the opening balance, nothing is posted and the account does not matter.
+   */
+  private async assertCounterpartAccount(scope: AccountingScope, postCents: number, tx?: Prisma.TransactionClient): Promise<void> {
+    if (postCents > 0) await this.postingService.assertOnDemandAccountsFree(scope, tx);
   }
 
   /** The rules that depend on the subledger, read under the write lock: concurrent adjustments are already visible. */
