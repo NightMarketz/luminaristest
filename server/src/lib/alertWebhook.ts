@@ -78,6 +78,8 @@ export const ALERT_SOURCES = [
   // BE-INCR-RAG-DOCUMENTOS RAG-PR-D: o worker de documentos e a varredura que devolve documento à fila.
   'document_processing',
   'document_maintenance',
+  // BE-INCR-RECUPERAR-SENHA item 15: o remetente de e-mail da plataforma e o ciclo que esvazia a fila.
+  'platform_mail',
 ] as const;
 
 export const ALERT_EVENTS = [

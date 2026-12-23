@@ -7,6 +7,7 @@ import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
 import { teammateTurnWorker } from './jobs/TeammateTurnWorker';
 import { documentProcessingWorker } from './jobs/DocumentProcessingWorker';
 import { documentMaintenanceScheduler } from './jobs/DocumentMaintenanceScheduler';
+import { emailDeliveryScheduler } from './jobs/EmailDeliveryScheduler';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 import { sendAlertWebhook } from './lib/alertWebhook';
@@ -70,6 +71,7 @@ async function bootstrap(): Promise<void> {
     teammateTurnWorker.start(); // BE-INCR-TEAMMATES PR-4 item 21: sem REDIS_URL não faz nada (item 22)
     documentProcessingWorker.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-D item 25: com ou sem REDIS_URL
     documentMaintenanceScheduler.start(); // RAG-PR-D: arquivo sem job (restart) e quem espera orçamento voltam à fila
+    emailDeliveryScheduler.start(); // BE-INCR-RECUPERAR-SENHA item 14: fila de e-mail, a cada 60 s
   });
 }
 
@@ -133,6 +135,7 @@ function gracefulShutdown() {
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
   documentMaintenanceScheduler.stop();
+  emailDeliveryScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);

@@ -56,6 +56,7 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-019` | `teammate_turns` | `job_failed` | `job.failed` (`error`) | `warning` | Turno de teammate que falhou no worker depois da última tentativa; o turno fica `FAILED`. | Inspecionar `job.failed` de `teammate_turns` pelo `turnId`, o Redis (`REDIS_URL`) e o provedor de IA do cliente. | `false` |
 | `ALT-020` | `document_processing` | `job_failed` | `job.failed` (`error`) | `warning` | Documento que falhou no worker depois da última tentativa; o documento em processamento fica `FAILED`. | Inspecionar `job.failed` de `document_processing` pelo `documentId`, o Redis (`REDIS_URL`), o diretório `DOCUMENTS_DIR` e o provedor de IA do cliente. | `false` |
 | `ALT-021` | `document_maintenance` | `job_failed` | `job.failed` (`error`) | `warning` | Varredura de documentos falhou: arquivo sem job e documento esperando orçamento não voltaram à fila. | Inspecionar `job.failed` de `document_maintenance`, o Redis (`REDIS_URL`), o banco e `DOCUMENTS_DIR`. | `false` |
+| `ALT-022` | `platform_mail` | `job_failed` | `job.failed` (`error`) | `high` | Exceção no ciclo que envia a fila de e-mail e fecha o que se perdeu. | Inspecionar `job.failed` de `email_delivery` e saúde do SQLite. A fila sai no ciclo seguinte; link de senha não enviado precisa ser pedido de novo. | `false` |
 
 ---
 
