@@ -33,6 +33,7 @@ function workspace(modules: ModuleKey[], rows: Record<string, { id: string; data
     findRowsByFieldValue: jest.fn(async (tableId: string, field: string, value: string) => rowsOf(tableId).filter((r) => String(r.data[field]) === value)),
     findDataById: jest.fn(async (id: string) => Object.values(rows).flat().find((r) => r.id === id) ?? null),
     createData: jest.fn(async () => ({ id: 'novo' })),
+    createManyData: jest.fn(async () => undefined),
     updateData: jest.fn(async () => ({ id: 'x' })),
   };
   const ctx = (table: string, after: Record<string, unknown> | null = null) =>
@@ -56,7 +57,7 @@ describe('item 19 — plugins com alvo ausente são no-op', () => {
     const ctx = w.ctx('products', { id: 'p1', name: 'Shampoo' });
     expect(ProductAutoStockPlugin.supports(ctx)).toBe(true);
     await expect(ProductAutoStockPlugin.afterCreate!(ctx)).resolves.toBeUndefined();
-    expect(w.repository.createData).not.toHaveBeenCalled();
+    expect(w.repository.createManyData).not.toHaveBeenCalled();
   });
 
   it('UnitAutoStockPlugin: criar unidade sem EST-0 não cria estoque nem lança', async () => {
@@ -64,7 +65,7 @@ describe('item 19 — plugins com alvo ausente são no-op', () => {
     const ctx = w.ctx('units', { id: 'unit-2', name: 'Filial' });
     expect(UnitAutoStockPlugin.supports(ctx)).toBe(true);
     await expect(UnitAutoStockPlugin.afterCreate!(ctx)).resolves.toBeUndefined();
-    expect(w.repository.createData).not.toHaveBeenCalled();
+    expect(w.repository.createManyData).not.toHaveBeenCalled();
   });
 
   it('StockMovementsApplyPlugin: sem EST-0 não casa com nenhuma tabela instalada (nunca roda)', () => {
@@ -97,6 +98,6 @@ describe('item 19 — plugins com alvo ausente são no-op', () => {
   it('controle: COM EST-0 o ProductAutoStockPlugin provisiona estoque (o no-op acima não é tautológico)', async () => {
     const w = workspace([...SEM_EST_AGE, 'EST-0'], { units: [{ id: 'unit-1', data: { name: 'Matriz' } }] });
     await ProductAutoStockPlugin.afterCreate!(w.ctx('products', { id: 'p1', name: 'Shampoo' }));
-    expect(w.repository.createData).toHaveBeenCalledWith('t-productUnits', { productId: 'p1', unitId: 'unit-1', stock: 0, reserved: 0 });
+    expect(w.repository.createManyData).toHaveBeenCalledWith('t-productUnits', [{ productId: 'p1', unitId: 'unit-1', stock: 0, reserved: 0 }]);
   });
 });

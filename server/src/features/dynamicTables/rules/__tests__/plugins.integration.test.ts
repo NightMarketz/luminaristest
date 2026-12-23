@@ -373,21 +373,49 @@ describe('Inventory auto-provisioning (ProductAutoStock / UnitAutoStock)', () =>
     expect((await pairsOf(t.productUnits.id)).filter((r) => r.productId === product.id).map((r) => r.unitId)).toEqual([unit.id]);
   });
 
-  it('a failing stock row rolls back the whole unit creation', async () => {
+  // L-20261223-044105-a096: uma gravação por linha passava dos 5 s da transação (P2028) e a criação era desfeita.
+  it.each(['units', 'products'] as const)('creating one of %s with 5000 on the other side keeps every row and its version', async (created) => {
     const t = await seedStock();
-    await seedRows(t.products.id, 3);
-    const original = DynamicTableRepository.prototype.createData;
-    let stockWrites = 0;
-    const spy = jest.spyOn(DynamicTableRepository.prototype, 'createData').mockImplementation(function (this: DynamicTableRepository, tableId, data) {
-      if (tableId === t.productUnits.id && ++stockWrites === 2) return Promise.reject(new Error('boom'));
-      return original.call(this, tableId, data);
-    });
+    const otherIds = await seedRows(created === 'units' ? t.products.id : t.units.id, 5000);
 
-    await expect(create(t.units.id, { name: 'U1' })).rejects.toThrow('boom');
-    spy.mockRestore();
+    const made = await create(t[created].id, { name: 'Novo' });
+
+    const rows = await rowsOf(t.productUnits.id);
+    const [own, other] = created === 'units' ? ['unitId', 'productId'] : ['productId', 'unitId'];
+    expect(rows.map((r) => (r.data as any)[other]).sort()).toEqual([...otherIds].sort());
+    expect(rows.every((r) => (r.data as any)[own] === made.id)).toBe(true);
+
+    // A trilha é a mesma da gravação linha a linha: uma versão CREATE por linha, assinada pela regra.
+    const { schemaVersion } = await prisma.dynamicTable.findUniqueOrThrow({ where: { id: t.productUnits.id } });
+    const versions = await prisma.dynamicTableRowVersion.findMany({ where: { dynamicTableId: t.productUnits.id } });
+    const dataById = new Map(rows.map((r) => [r.id, r.data]));
+    expect(new Set(versions.map((v) => v.dataId)).size).toBe(5000);
+    expect(versions).toHaveLength(5000);
+    const wrong = versions.filter((v) =>
+      v.version !== 1 || v.op !== 'CREATE' || v.origin !== 'RULE' || v.actorUserId !== USER || v.schemaVersion !== schemaVersion ||
+      v.restoredFromVersion !== null || JSON.stringify(v.data) !== JSON.stringify(dataById.get(v.dataId)));
+    expect(wrong).toEqual([]);
+  }, 60000);
+
+  // A recusa vem do banco, na linha 601: o primeiro lote já foi gravado e tem de sumir junto.
+  it.each(['dynamic_table_data', 'dynamic_table_row_versions'])('a refusal of %s halfway leaves nothing written', async (dbTable) => {
+    const t = await seedStock();
+    await seedRows(t.products.id, 700);
+    const versionsBefore = await prisma.dynamicTableRowVersion.count();
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER stock_boom BEFORE INSERT ON "${dbTable}"
+      WHEN NEW."dynamicTableId" = '${t.productUnits.id}'
+        AND (SELECT COUNT(*) FROM "${dbTable}" WHERE "dynamicTableId" = NEW."dynamicTableId") >= 600
+      BEGIN SELECT RAISE(ABORT, 'boom'); END`);
+    try {
+      // P2003 é como o Prisma traduz o RAISE(ABORT) do gatilho; prazo estourado seria P2028.
+      await expect(create(t.units.id, { name: 'U1' })).rejects.toMatchObject({ code: 'P2003' });
+    } finally {
+      await prisma.$executeRawUnsafe('DROP TRIGGER stock_boom');
+    }
 
     expect(await rowsOf(t.units.id)).toHaveLength(0);
     expect(await rowsOf(t.productUnits.id)).toHaveLength(0);
+    expect(await prisma.dynamicTableRowVersion.count()).toBe(versionsBefore);
   });
 });
 

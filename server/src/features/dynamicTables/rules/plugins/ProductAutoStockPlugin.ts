@@ -58,12 +58,13 @@ export const ProductAutoStockPlugin: RulePlugin = {
       existingRows.map((r: IDynamicTableData) => String(((r?.data as Record<string, unknown>) ?? {})?.unitId || ''))
     );
 
-    for (const u of units) {
-      const unitId = String(u.id);
-      if (!unitId) continue;
-      if (provisionedUnitIds.has(unitId)) continue; // already exists — skip
-      await ctx.repository.createData(productUnitsTableId, { productId, unitId, stock: 0, reserved: 0 });
-    }
+    const missing = units
+      .map((u) => String(u.id))
+      .filter((unitId) => unitId && !provisionedUnitIds.has(unitId)); // already exists — skip
+    await ctx.repository.createManyData(
+      productUnitsTableId,
+      missing.map((unitId) => ({ productId, unitId, stock: 0, reserved: 0 })),
+    );
   },
 };
 

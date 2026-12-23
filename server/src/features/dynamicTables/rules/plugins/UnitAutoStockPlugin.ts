@@ -50,16 +50,18 @@ export const UnitAutoStockPlugin: RulePlugin = {
       ctx.repository.findRowsByFieldValue(productUnitsTableId, 'unitId', unitId),
     ]);
 
-    const hasRow = (productId: string) => existingStock.some((r: IDynamicTableData) => {
-      const d = (r?.data as Record<string, unknown>) || {}; return String(d?.productId || '') === productId;
-    });
+    const stockedProductIds = new Set(
+      existingStock.map((r: IDynamicTableData) => String(((r?.data as Record<string, unknown>) ?? {})?.productId || ''))
+    );
 
-    for (const p of products) {
-      const productId = String(p?.id || '');
-      if (!productId) continue;
-      if (hasRow(productId)) continue; // idempotent
-      await ctx.repository.createData(productUnitsTableId, { productId, unitId, stock: 0, reserved: 0 });
-    }
+    // Em lote: uma gravação por produto estourava o prazo da transação em catálogo grande (P2028).
+    const missing = products
+      .map((p) => String(p?.id || ''))
+      .filter((productId) => productId && !stockedProductIds.has(productId)); // idempotent
+    await ctx.repository.createManyData(
+      productUnitsTableId,
+      missing.map((productId) => ({ productId, unitId, stock: 0, reserved: 0 })),
+    );
   },
 };
 
