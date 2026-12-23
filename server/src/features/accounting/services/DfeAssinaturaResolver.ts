@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto';
 import { ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { AccountingScope } from '../models/AccountingScope';
-import type { AssinadorRemotoPort } from '../ports/AssinadorRemotoPort';
+import type { AssinadorRemotoPort, CredencialPscResolvida } from '../ports/AssinadorRemotoPort';
 import type { CscDaUnidade, DfeAmbiente, DfeCallContext, DfeEmissorPort } from '../ports/DfeEmissorPort';
 import type { PscCredentialService, ResolveForEmissionResult } from './PscCredentialService';
 import type { NfceCscService } from './NfceCscService';
@@ -26,7 +26,7 @@ export type AssinaturaDaUnidade =
 export class DfeAssinaturaResolver {
   constructor(
     private readonly psc: Pick<PscCredentialService, 'resolveForEmission' | 'registrarConsumo'>,
-    private readonly assinador: AssinadorRemotoPort,
+    private readonly assinador: { paraCredencial(cred: CredencialPscResolvida): AssinadorRemotoPort },
     /** X10a PR-8 (E-3, decisão 3): o CSC da unidade para o QR Code v2. */
     private readonly cscs?: Pick<NfceCscService, 'resolveForEmission'>,
   ) {}
@@ -41,7 +41,9 @@ export class DfeAssinaturaResolver {
     if (!port.capabilities.assinaturaRemota) return { ok: true };
     const r = await this.psc.resolveForEmission(scope);
     if (!r.ok) return { ok: false, motivo: r.motivo };
-    return { ok: true, assinatura: { assinador: this.comConsumo(scope), credencial: r.credencial } };
+    // EN-4: só a parte pública segue no contexto; o token fica no fechamento do assinador.
+    const { titularCnpj, certificadoPem, escopo } = r.credencial;
+    return { ok: true, assinatura: { assinador: this.comConsumo(scope, this.assinador.paraCredencial(r.credencial)), credencial: { titularCnpj, certificadoPem, escopo } } };
   }
 
   /** Para quem não tem estado de espera (cancelar, inutilizar, reenviar): sem assinatura viva ⇒ 400 com o faltante. */
@@ -51,8 +53,8 @@ export class DfeAssinaturaResolver {
     return r.assinatura;
   }
 
-  private comConsumo(scope: AccountingScope): AssinadorRemotoPort {
-    const { assinador, psc } = this;
+  private comConsumo(scope: AccountingScope, assinador: AssinadorRemotoPort): AssinadorRemotoPort {
+    const { psc } = this;
     return {
       name: assinador.name,
       async assinarHash(digestB64, algoritmo, tipo, cred) {

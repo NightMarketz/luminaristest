@@ -1,6 +1,6 @@
 import type { DpsManualPayload, DpsPayload } from '../dtos/DpsPayloadDto';
 import type { NfePayload as NfePayloadNumerada, NfePayloadSemNumeracao } from '../dtos/NfePayloadDto';
-import type { AssinadorRemotoPort, CredencialPscResolvida } from './AssinadorRemotoPort';
+import type { AssinadorRemotoPort, CredencialPublica } from './AssinadorRemotoPort';
 
 /**
  * DfeEmissorPort — BE-INCR-DFE (nó X10b, BRIEF item 10; ADR-DFE D-X10b-1).
@@ -197,7 +197,8 @@ export interface CscDaUnidade {
  */
 export interface DfeCallContext {
   ambiente: DfeAmbiente;
-  assinatura?: { assinador: AssinadorRemotoPort; credencial: CredencialPscResolvida };
+  /** EN-4: só a parte pública da credencial; a chave do A1 e o token do PSC ficam no fechamento do assinador. */
+  assinatura?: { assinador: AssinadorRemotoPort; credencial: CredencialPublica };
   payload?: unknown;
   /** X10a PR-8 (E-3, F-NFCE-E1-4 c): CSC da unidade no ambiente, para o QR Code v2 quando a UF recusa a v3 (rej. 407). */
   csc?: CscDaUnidade;
