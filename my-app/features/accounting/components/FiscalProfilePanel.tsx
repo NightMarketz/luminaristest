@@ -139,7 +139,8 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   const avisos = view?.emissao.avisos ?? [];
   const ibsCbsInformar = form.ibsCbsInformar ?? (regime !== '' && !simples);
   const accountSelect = (
-    key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId' | 'pisCofinsRetencaoConciliarAccountId' | 'retencaoConciliarAccountId',
+    key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId' | 'pisCofinsRetencaoConciliarAccountId' | 'retencaoConciliarAccountId'
+      | 'pisCofinsRetidoCompensarAccountId' | 'retencaoIrrfCompensarAccountId' | 'retencaoCsllCompensarAccountId',
     label: string,
   ) => (
     <Block label={label}>
@@ -401,6 +402,14 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {accountSelect('pisCofinsRetencaoConciliarAccountId', t('fiscalProfile.field.pisCofinsRetencaoConciliarAccountId', 'Retenções de PIS/COFINS a conciliar'))}
                 {accountSelect('retencaoConciliarAccountId', t('fiscalProfile.field.retencaoConciliarAccountId', 'Retenções de IRRF, CSLL e INSS a conciliar'))}
+              </div>
+              <p className="text-xs text-neutral-500">
+                {t('fiscalProfile.withheldOffsetHint', 'Onde fica o imposto retido que abate o imposto apurado. Sem estas contas, a provisão da apuração com retenção fica pendente e o ano não encerra.')}
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {accountSelect('pisCofinsRetidoCompensarAccountId', t('fiscalProfile.field.pisCofinsRetidoCompensarAccountId', 'PIS/COFINS retido a compensar'))}
+                {accountSelect('retencaoIrrfCompensarAccountId', t('fiscalProfile.field.retencaoIrrfCompensarAccountId', 'IRRF retido a compensar'))}
+                {accountSelect('retencaoCsllCompensarAccountId', t('fiscalProfile.field.retencaoCsllCompensarAccountId', 'CSLL retida a compensar'))}
               </div>
             </fieldset>
           </div>

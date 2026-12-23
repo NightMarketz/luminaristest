@@ -2406,6 +2406,7 @@
   },
   "fiscalProfile": {
     "withheldHint": "Holds the tax the customer deducted when paying until you check the certificate. Without these accounts, a receipt with withholding is refused.",
+    "withheldOffsetHint": "Holds the withheld tax that offsets the assessed tax. Without these accounts, the provision of an assessment with withholding stays pending and the year cannot be closed.",
     "product": {
       "title": "Product tax profiles",
       "subtitle": "NCM, CFOP, taxation and Simples activity code for each product. Applies to all units.",
@@ -2522,6 +2523,9 @@
       "partnerAccountRef": "Account at the issuing partner",
       "pisCofinsRecuperavelAccountId": "Recoverable PIS/COFINS account",
       "pisCofinsRetencaoConciliarAccountId": "PIS/COFINS withholdings to reconcile",
+      "pisCofinsRetidoCompensarAccountId": "PIS/COFINS withheld to offset",
+      "retencaoIrrfCompensarAccountId": "IRRF withheld to offset",
+      "retencaoCsllCompensarAccountId": "CSLL withheld to offset",
       "retencaoConciliarAccountId": "IRRF, CSLL and INSS withholdings to reconcile",
       "pisCofinsRegime": "PIS/COFINS regime",
       "regApTribSN": "Simples tax-assessment regime",
