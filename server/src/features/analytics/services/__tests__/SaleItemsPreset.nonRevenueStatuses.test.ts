@@ -28,12 +28,12 @@ function saleRows(id: string, status: string | undefined, paymentStatus = 'Paid'
     data: { ...(status ? { status } : {}), paymentStatus, date: '2026-06-10T12:00:00Z', totalAmount: 100 },
   };
   const items: TableDataRow[] = [
-    { id: `${id}-p`, data: { saleId: id, itemType: 'Product', productId: 'prod', quantity: 2, unitPrice: 30 } },
+    { id: `${id}-p`, data: { saleId: id, type: 'Product', productId: 'prod', quantity: 2, unitPrice: 30 } },
     {
       id: `${id}-s`,
       data: {
         saleId: id,
-        itemType: 'Service',
+        type: 'Service',
         serviceId: 'serv',
         responsibleEmployeeId: 'emp',
         quantity: 1,
@@ -117,9 +117,9 @@ describe.each(itemCharts.map((c) => [c.key, c] as const))('%s', (_key, c) => {
 });
 
 it('lucro por produto, receita por item e custo batem na mesma massa', async () => {
-  const soProduto = [finalized, ...excluidas].map((s) => ({ header: s.header, items: [s.items[0]] }));
-  const recebido = total(await run(chart('productsMonthlyReceived'), soProduto));
-  const lucro = total(await run(chart('productsProfitMonthly'), soProduto));
+  const massa = [finalized, ...excluidas]; // cada venda tem um produto e um serviço
+  const recebido = total(await run(chart('productsMonthlyReceived'), massa));
+  const lucro = total(await run(chart('productsProfitMonthly'), massa));
   expect({ recebido, lucro }).toEqual({ recebido: 60, lucro: 50 }); // 2 × 30, custo médio 5
-  expect(total(await run(chart('typeComparison'), [finalized, ...excluidas]))).toBe(finalized.header.data.totalAmount);
+  expect(total(await run(chart('typeComparison'), massa))).toBe(finalized.header.data.totalAmount);
 });
