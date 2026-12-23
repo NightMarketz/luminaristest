@@ -1,3 +1,4 @@
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { Prisma } from 'generated/prisma';
 import { PackageAcceptanceService } from '../PackageAcceptanceService';
 import type { IPackageAcceptanceRepository } from '../../repositories/IPackageAcceptanceRepository';
@@ -68,7 +69,7 @@ function build(opts: { sale?: unknown; existing?: unknown; policy?: Partial<IPac
   const svc = new PackageAcceptanceService(
     repo as unknown as IPackageAcceptanceRepository,
     policy,
-    dt as unknown as IDynamicTableRepository,
+    new DynamicTableReaderService(dt as unknown as IDynamicTableRepository),
     users as unknown as IUserRepository, legalParamsSemente, { findByScope: async () => null },
   );
   return { svc, repo, dt };
@@ -287,7 +288,9 @@ describe('PackageAcceptanceService.generateReceipt (item 13)', () => {
 
   it('nome de linha de outro tenant não vaza: o id volta no lugar do nome', async () => {
     const { svc, dt } = build();
-    dt.existsByIdInTable.mockImplementation(async (id: string) => id === 'sale-1' ? true : false);
+    dt.findDataById.mockImplementation(async (id: string) =>
+      id === 'sale-1' ? SALE : { id, dynamicTableId: 'tbl-de-outro-tenant', data: { name: 'Ana Souza' } },
+    );
     const html = (await svc.generateReceipt(scope, 'sale-1')).buffer.toString();
     expect(html).not.toContain('Ana Souza');
     expect(html).toContain('cust-1');

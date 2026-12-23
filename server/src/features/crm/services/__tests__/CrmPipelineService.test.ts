@@ -1,3 +1,4 @@
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { CrmPipelineService } from '../CrmPipelineService';
 import { ModuleNotInstalledError, NotFoundError, ValidationError } from '../../../../lib/errors';
 
@@ -56,7 +57,7 @@ function buildService(over: { dts?: any; repo?: any } = {}) {
   // Seam de tx do repositório: o repo ligado à tx lê o mesmo estado do fake (convertLead relê o lead nele).
   repository.withTransaction ??= jest.fn(() => repository);
   const writeEffects = { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() };
-  const svc = new CrmPipelineService(dynamicTableService as any, repository as any, writeEffects);
+  const svc = new CrmPipelineService(dynamicTableService as any, new DynamicTableReaderService(repository as any), writeEffects);
   return { svc, dynamicTableService, repository, writeEffects };
 }
 
@@ -139,6 +140,17 @@ describe('CrmPipelineService', () => {
       expect(dynamicTableService.createTableData).not.toHaveBeenCalled();
       expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
       expect(dynamicTableService.runInTransaction).not.toHaveBeenCalled();
+    });
+
+    it('etapa de outro tenant (dynamicTableId ≠ leadStages do caller) → NotFoundError, sem escritas', async () => {
+      const rows: Record<string, any> = {
+        l1: { id: 'l1', dynamicTableId: 'leads-table', data: {} },
+        's-alheia': { id: 's-alheia', dynamicTableId: 'someone-else-stages-table', data: { type: 'proposal' } },
+      };
+      const { svc, dynamicTableService } = buildService({ repo: { findDataById: jest.fn(async (id: string) => rows[id] ?? null) } });
+      await expect(svc.advanceStage(user, { leadId: 'l1', stageId: 's-alheia', amount: 10 } as any)).rejects.toBeInstanceOf(NotFoundError);
+      expect(dynamicTableService.createTableData).not.toHaveBeenCalled();
+      expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
     });
 
     // Lacuna (teste vivo 2026-09-25, GAP-MAP "advanceStage decide proposta pelo stageType do cliente"):
@@ -523,6 +535,19 @@ describe('CrmPipelineService', () => {
       await expect(
         svc.advanceOpportunity(user, { opportunityId: 'opp-1', stageId: 's2' }),
       ).rejects.toBeInstanceOf(NotFoundError);
+      expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
+    });
+
+    it('etapa de outro tenant (dynamicTableId ≠ leadStages do caller) → NotFoundError, sem update', async () => {
+      const rows: Record<string, any> = {
+        'opp-1': { id: 'opp-1', dynamicTableId: 'crmOpportunities-table', data: { status: 'Open', pipelineId: 'p1' } },
+        's-alheia': { id: 's-alheia', dynamicTableId: 'someone-else-stages-table', data: { type: 'closed_won', pipelineId: 'p1' } },
+      };
+      const { svc, dynamicTableService } = buildService({
+        dts: { updateTableData: jest.fn(async () => ({ id: 'opp-1', data: {} })) },
+        repo: { findDataById: jest.fn(async (id: string) => rows[id] ?? null) },
+      });
+      await expect(svc.advanceOpportunity(user, { opportunityId: 'opp-1', stageId: 's-alheia' })).rejects.toBeInstanceOf(NotFoundError);
       expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
     });
 

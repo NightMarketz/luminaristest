@@ -156,6 +156,7 @@ import { DocumentService } from '../features/documents/services/DocumentService'
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
+import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
 import { CrmPipelineService } from '../features/crm/services/CrmPipelineService';
@@ -333,6 +334,7 @@ import type { TenantAccount } from '../features/sectorKits/services/classifyKitD
 import prismaClient from './prisma';
 import { SalesCancellationService } from '../features/sales/services/SalesCancellationService';
 import { RegisterPaymentService } from '../features/sales/services/RegisterPaymentService';
+import { SaleCreationService } from '../features/sales/services/SaleCreationService';
 import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGuardService'; // EFICIENCIA-FISCAL PR-1
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
 import { TaxSimulationService } from '../features/accounting/services/TaxSimulationService'; // EFICIENCIA-FISCAL PR-3
@@ -1042,6 +1044,7 @@ export class ApplicationFactory {
     crmAnalytics: CrmAnalyticsService;
     salesCancellation: SalesCancellationService;
     registerPayment: RegisterPaymentService;
+    saleCreation: SaleCreationService;
     saleFiscalGuard: SaleFiscalGuardService; // EFICIENCIA-FISCAL PR-1
     posting: PostingService;
     audit: AuditService;
@@ -1304,9 +1307,12 @@ export class ApplicationFactory {
     };
 
     // Services (handling inter-dependencies)
+    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
+    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
+
     const knowledgeGraphService = new KnowledgeGraphService(
       this.repositories.knowledgeGraph,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     const dynamicTableService = new DynamicTableService(
@@ -1344,13 +1350,13 @@ export class ApplicationFactory {
 
     const crmPipelineService = new CrmPipelineService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
     );
 
     const crmAnalyticsService = new CrmAnalyticsService(
       dynamicTableService,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     // Sale cancellation/return transitions (Incremento D) — orchestration over
@@ -1358,7 +1364,15 @@ export class ApplicationFactory {
     // applied inside the service via SaleReversalBridge.
     const salesCancellationService = new SalesCancellationService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
+      dynamicTableWriteEffects,
+    );
+
+    // Venda + itens + finalização numa transação (L-20261222-123136-84e1). O motor ligado à tx é montado aqui: o serviço
+    // não instancia repositório.
+    const saleCreationService = new SaleCreationService(
+      dynamicTableService,
+      (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
       dynamicTableWriteEffects,
     );
 
@@ -1390,7 +1404,7 @@ export class ApplicationFactory {
 
     const registerPaymentService = new RegisterPaymentService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       packageBalanceService,
       dynamicTableWriteEffects,
     );
@@ -1514,6 +1528,7 @@ export class ApplicationFactory {
       presumidoTetoService, // PRESUMIDO-TETO-78MI item 9b/9c: aviso na prévia, 400 na confirmação
       this.repositories.receitaFiscal, // EFICIENCIA-FISCAL PR-5 item 26: subrazão por serviço (8 %/12 % hospitalar)
       this.repositories.serviceFiscalProfile,
+      this.repositories.taxWithholding, // RETENCOES-FONTE PR-4 item 29: IRRF e CSLL sofridos no período
     );
 
     // BE-INCR-SPED-ECF-FASE3B item 11 (Fork 4→b): e-Lalur/e-Lacs store. Lê o repo de contas do plano
@@ -1712,7 +1727,7 @@ export class ApplicationFactory {
     );
     const saleFiscalGuardService = new SaleFiscalGuardService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
       this.repositories.inventory,
       taxOptimizationService,
@@ -1911,6 +1926,7 @@ export class ApplicationFactory {
       auditService,
       taxAssessmentService, // X8 PR-3 (item 17): a provisão em 2 commits do X7, reusada
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-1: fotografia PIS_COFINS
+      this.repositories.taxWithholding, // RETENCOES-FONTE item 28: retenções sofridas do mês, só leitura
     );
     // I6: porta de unidades do núcleo sobre o repositório do motor (molde do ProductRefPort).
     const unitRowPort: UnitRowPort = this.repositories.dynamicTable;
@@ -2112,6 +2128,7 @@ export class ApplicationFactory {
       crmAnalytics: crmAnalyticsService,
       salesCancellation: salesCancellationService,
       registerPayment: registerPaymentService,
+      saleCreation: saleCreationService,
       saleFiscalGuard: saleFiscalGuardService, // EFICIENCIA-FISCAL PR-1
       posting: postingService,
       audit: auditService,
@@ -2170,6 +2187,7 @@ export class ApplicationFactory {
         // EFICIENCIA-FISCAL PR-4 (item 23): EXPORT_ECONOMIA_FISCAL. Leitura tardia: o serviço do relatório depende da
         // apuração do Simples, montada mais abaixo neste mesmo literal.
         { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
+        withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
@@ -2486,14 +2504,14 @@ export class ApplicationFactory {
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.user,
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia FERIADO_NACIONAL (+ FERIADO_LOCAL, F-E4-1 a)
         this.repositories.fiscalProfile, // F-E4-1 (a): codMun da unidade
       ),
       presetSync: presetSyncService,
       moduleInstall: moduleInstallService,
-      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, this.repositories.dynamicTable),
+      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, dynamicTableReader),
       savedTableView: new SavedTableViewService(
         this.repositories.savedTableView,
         this.policies.savedTableView,
@@ -2544,7 +2562,7 @@ export class ApplicationFactory {
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
       crmReport: new CrmReportService(
         dynamicTableService,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.crmReportDefinition,
         this.policies.crmReportDefinition,
         this.repositories.ptaxRate,
@@ -2844,6 +2862,7 @@ export class ApplicationFactory {
   public getCrmAnalyticsService = (): CrmAnalyticsService => this.services.crmAnalytics;
   public getSalesCancellationService = (): SalesCancellationService => this.services.salesCancellation;
   public getRegisterPaymentService = (): RegisterPaymentService => this.services.registerPayment;
+  public getSaleCreationService = (): SaleCreationService => this.services.saleCreation;
   public getSaleFiscalGuardService = (): SaleFiscalGuardService => this.services.saleFiscalGuard;
   public getPostingService = (): PostingService => this.services.posting;
   public getAuditService = (): AuditService => this.services.audit;
