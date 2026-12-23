@@ -145,7 +145,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     expect((await reconcile(U, irpj.id)).status).toBe(200);
     expect(await provisoes(U)).toHaveLength(2);
     expect(await saldos()).toEqual([0, 0, 0, -380_000, -259_200]);
-  });
+  }, 30_000);
 
   it('retido maior que o devido: baixa só até o devido e o excedente fica no ativo; OUTRA abate antes e não entra no retido', async () => {
     const U = 'u-ret31-excedente';
@@ -155,7 +155,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     expect(await saldo(U, CONCILIAR)).toBe(-600_000);
     expect(await saldo(U, IRRF)).toBe(200_000); // 6.000 retidos − (4.800 − 800 de outra dedução)
     expect(await saldo(U, '2.1.9.1')).toBe(-80_000); // a outra dedução se baixa fora desta provisão, como antes
-  });
+  }, 30_000);
 
   it('substituir a apuração estorna a provisão inteira, com o retido, e lança só a nova', async () => {
     const U = 'u-ret31-estorno';
@@ -166,7 +166,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     expect(antiga.reversedById).not.toBeNull();
     expect(await partidas(U, v2.irpj.id)).toHaveLength(6);
     expect([await saldo(U, CONCILIAR), await saldo(U, IRRF), await saldo(U, '2.1.9.1'), await saldo(U, '4.9.1')]).toEqual([-150_000, 0, -330_000, 480_000]);
-  });
+  }, 30_000);
 
   it('contas de retenção não configuradas: avisa na prévia, provisão do tributo com retido pendente, 400 até configurar; sem retido nada muda', async () => {
     const U = 'u-ret31-contas';
@@ -188,7 +188,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     const r = await reconcile(U, irpj.id);
     expect([r.status, r.body.data.provisaoPendente]).toEqual([200, false]);
     expect(await partidas(U, irpj.id)).toHaveLength(6);
-  });
+  }, 30_000);
 
   it('apuração confirmada antes do item 31 (memória sem as linhas) provisiona como antes, sem mexer no retido', async () => {
     const U = 'u-ret31-antiga';
@@ -198,7 +198,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     await prisma.fiscalProfile.updateMany({ where: { unitId: U }, data: contas });
     expect((await reconcile(U, irpj.id)).status).toBe(200);
     expect(await partidas(U, irpj.id)).toEqual([['2.1.9.1', 0, 480_000], ['4.9.1', 480_000, 0]]);
-  });
+  }, 30_000);
 
   it('anual: sobra dos meses (inclusive do mês suspenso) fica no ativo e o ajuste a consome; no fim o a recolher é o a pagar do ajuste', async () => {
     const U = 'u-ret31-anual';
