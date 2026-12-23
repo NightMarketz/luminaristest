@@ -3,7 +3,7 @@
 > Complementa o [`FE-INCR-NFCE-brief.md`](FE-INCR-NFCE-brief.md) (#1457), com `F-BAL-1..13` ratificados pelo dono em 01/12/2026.
 > Não o substitui nem muda esses forks. Forks novos a partir de `F-BAL-14`, itens a partir de `BAL-35`.
 > **F-BAL-14..21 ratificados pelo dono em 16/12/2026** (§10). Nenhum desses forks está aberto; respostas no §14.
-> Há um ponto em aberto sobre a permissão do caixa, achado em 23/12/2026 (§6.1).
+> Permissão de leitura do caixa decidida pelo dono em 23/12/2026: quem emite também vê e imprime a nota (§6.1, BAL-58).
 > Escrita em 16/12/2026. Arquivos, linhas e PRs reconferidos em 23/12/2026 sobre `origin/main` em `bcaa6a2f7`.
 > Só documento: esta emenda não traz código.
 > **Grau:** V = visto na fonte ou no código; I = inferido; A = em aberto.
@@ -234,22 +234,43 @@ Regras que limitam a tela:
 - **BAL-55. Fechado pela UT-3.1 nas rotas que existem.** `canManageFiscalProfile` passa a ser `scopeIsNotMember` (só quem não é funcionário), e `canManageProductFiscalProfile` delega a ela. Ficam cobertos o perfil do emitente, o cadastro fiscal do produto, o destino do produto e o CSC; `policies/__tests__/memberCapabilities.test.ts` marca os dois como nunca liberados. A proposta de código ainda não tem serviço: o PR-COD-BE-1 deve usar a mesma régua. (V)
 - **BAL-56. Coberto pela UT-3.1 no código.** Emitir, reenviar, consultar e ligar a contingência usam `canEmitFiscalDocument`; cancelar usa `canCancelFiscalDocument`; as duas são `fiscal.issue`. Falta a prova por rota (BAL-57). (V)
 - **BAL-57. Aberto.** Teste por rota: dono 200; caixa 403 na configuração e na inutilização; outra unidade 404; nada muda para o dono. A tela esconde o que não pode, mas quem recusa é o servidor.
+- **BAL-58. Aberto.** Quem pode emitir nota também vê e imprime a nota. Decisão do dono em 23/12/2026, por questionário: "Só ver as notas (Recomendado)".
+  - `canReadFiscalDocument` passa a aceitar `fiscal.read` **ou** `fiscal.issue`. O caixa **não** recebe `fiscal.read`.
+  - Três usos atuais desse método entregam mais que a nota e ficam fora da abertura (tabela abaixo). Eles passam a chamar um método novo, `canReadFiscalOperation`, que exige só `fiscal.read`.
+  - `getById` e `ficha` respondem hoje 400 para nota que não é da unidade (`ValidationError`, `services/FiscalDocumentEmissionService.ts:622` e `:631` na `main`). Passam a responder 404 (`NotFoundError`), como o `/danfe` já faz.
+  - Testes: caixa vê a nota da própria unidade (lista, detalhe e ficha); caixa passa pela permissão na impressão; caixa recebe 403 na apuração (`/accounting/tax-assessments`); nota de outra unidade responde 404; papel sem `fiscal.read` e sem `fiscal.issue` recebe 403; caixa recebe 403 nas três rotas fora da abertura.
+  - Impressão: o `/danfe` é só da NF-e 55; com NFC-e o caixa recebe 422 `DANFE_NFCE_NO_FE`, o que já prova que passou pela permissão. A rota do cupom (F-BAL-1 a) ainda não existe: o PR que a criar usa `canReadFiscalDocument` e traz o teste do caixa.
+
+Onde `canReadFiscalDocument` é usado (conferido em `6fea0d1ed` e na `origin/main`):
+
+| Rota | Serviço | O que entrega | Fica |
+|---|---|---|---|
+| `GET /api/nfe/dfe/documents` | `FiscalDocumentEmissionService.list` | notas de uma venda ou de um status | abre |
+| `GET /api/nfe/dfe/documents/:id` | `FiscalDocumentEmissionService.getById` | uma nota | abre |
+| `GET /api/nfe/dfe/documents/:id/ficha` | `FiscalDocumentEmissionService.ficha` | dados enviados de uma nota, com os do tomador | abre |
+| `GET /api/nfe/dfe/documents/:id/danfe` | `DanfeService.gerar` | DANFE de uma NF-e 55 | abre |
+| `GET /api/nfe/dfe/inutilizacoes/pendentes` | `FiscalNumberVoidService.pendentes` | lacunas de numeração de todas as séries | **fora** |
+| `GET /api/accounting/nfce-contingencia/:unitId` | `NfceContingenciaService.listar` | estado de configuração da contingência nos dois ambientes | **fora** |
+| exportação `EXPORT_ISS_BY_COMPETENCE` | `DataExchangeExportService` | relatório de ISS por competência | **fora** |
+
+O caixa liga a contingência (BAL-56), mas não lê o estado dela por essa rota. Hoje não há tela de contingência; o PR que a criar decide o que mostrar ao caixa.
+
 
 write_set, a partir de uma main que já tenha a UT-3.1, em `server/src/features/accounting/` (I):
 
 | Arquivo | Por quê |
 |---|---|
-| `policies/AccountingPolicy.ts`, `policies/IAccountingPolicy.ts` | método novo do BAL-54 |
+| `policies/AccountingPolicy.ts`, `policies/IAccountingPolicy.ts` | método novo do BAL-54; `canReadFiscalDocument` ampliado e `canReadFiscalOperation` (BAL-58) |
 | `policies/__tests__/AccountingPolicy.nfce.test.ts` (novo) | teste do método |
-| `policies/__tests__/memberCapabilities.test.ts` | linha do método novo |
-| `services/FiscalNumberVoidService.ts` | trocar a checagem da linha 54 |
+| `policies/__tests__/memberCapabilities.test.ts` | linhas dos métodos novos |
+| `services/FiscalNumberVoidService.ts` | trocar a checagem da linha 54 (BAL-54) e a de `pendentes` (BAL-58) |
+| `services/NfceContingenciaService.ts`, `services/DataExchangeExportService.ts` | usar `canReadFiscalOperation` (BAL-58) |
+| `services/FiscalDocumentEmissionService.ts` | 404 em `getById` e `ficha` (BAL-58) |
 | `services/__tests__/FiscalNumberVoidService.test.ts`, `repositories/__tests__/FiscalNumberVoid.integration.test.ts` | policy falsa precisa do método |
 | `services/__tests__/ReceiptService.test.ts`, `services/__tests__/ReconcilePendingService.test.ts` | objeto tipado como `IAccountingPolicy` |
-| um teste de integração das rotas (novo) | BAL-57 |
+| um teste de integração das rotas (novo) | BAL-57 e BAL-58 |
 
-Cerca de 10 arquivos. Sem migração, `factory.ts`, openapi ou `accounting.json`.
-
-**Ponto em aberto (A): o caixa não consegue ver nem imprimir.** A tabela acima dá "Ver e imprimir" ao caixa com `sales.operate` + `fiscal.issue`. Na UT-3.1, `canReadFiscalDocument` exige `fiscal.read`, que esse papel não tem: daria 403. Dar `fiscal.read` ao caixa também abre a ele as leituras fiscais de apuração (BRIEF de usuários, famílias com `fiscal.read`). A alternativa é `canReadFiscalDocument` aceitar também `fiscal.issue`, o que acrescenta `AccountingPolicy.ts` ao alcance já previsto. Nenhum fork desta emenda decide isso; decidir antes do código da PR-PERM-NFCE.
+Cerca de 13 arquivos, mais os testes desses serviços que a mudança quebrar; se passar de 15, dividir o BAL-58 em PR próprio. Sem migração, `factory.ts`, openapi ou `accounting.json`.
 
 **Trava de produção:** a separação é necessária antes de o primeiro funcionário emitir. Com só o dono no sistema, ela não segura a tela. (I)
 
@@ -369,7 +390,7 @@ As esperas por esses três na tabela abaixo já estão cumpridas. Os PRs abertos
 | 10 | PR-D contingência, inutilização | BAL-23..25 | ~12 | — | — | — | Sim | PR-B |
 | 11 | PR-IBSCBS no cupom | BAL-44 | ~7 | — | — | a conferir | Sim | Fase 1 PR-C, PR-C |
 | 12 | PR-E logo | F-BAL-13 | a medir | a medir | a medir | a medir | a medir | PR-C |
-| à parte | PR-PERM-NFCE | BAL-54..57 | ~6 | — | — | — | — | UT-3.1 |
+| à parte | PR-PERM-NFCE | BAL-54..58 | ~13 | — | — | — | — | UT-3.1 |
 
 - **A tabela do BAL-48 nasce na migração do PR-COD-BE-1**, vazia, para gastar uma vez só da fila. O PR-COD-BE-2 passa a gravá-la.
 - **PR-CPF, PR-0, PR-COD-BE-2 e a Fase 1 mexem no mesmo serviço de emissão.** Um por vez, sem builders em paralelo nele.
@@ -443,7 +464,7 @@ Nada do porte foi compilado ou testado sobre a main.
    - **Registro:** emitir `PESQUISADO` e aprovar depois mantém `PESQUISADO` na nota; mudar o código entre abrir a tela e clicar grava a situação do servidor; reenvio não apaga a anterior; falha ao gravar a situação não envia à SEFAZ.
    - **`REPROVADO`:** em produção simulada não emite, não reserva número e mostra o motivo, inclusive no reenvio e chamando a rota direto; em homologação avisa e emite; corrigir o código libera com aviso.
 6. **Cupom:** decodificar o QR impresso e comparar com a URL do servidor; papéis de 58 e 80 mm; sem corte.
-7. **Tenancy:** certificado, revisão e cupom de outra unidade são recusados. Com `USUARIOS-DO-TENANT`, caixa emite e cancela no prazo, e recebe 403 ao configurar ou inutilizar.
+7. **Tenancy:** certificado, revisão e cupom de outra unidade são recusados. Com `USUARIOS-DO-TENANT`, caixa emite e cancela no prazo, e recebe 403 ao configurar ou inutilizar; vê e imprime a nota da própria unidade, recebe 403 na apuração e 404 em nota de outra unidade (BAL-58).
 8. **i18n, acessibilidade, `check:arch`:** paridade pt/en, teclado, foco e rótulos.
 9. **Ponta a ponta:** SEFAZ-SP em homologação: autorizar, rejeitar, cancelar, entrar em contingência e transmitir.
 
