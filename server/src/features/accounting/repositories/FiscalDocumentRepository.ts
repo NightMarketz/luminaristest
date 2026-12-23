@@ -139,10 +139,10 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
       where: {
         status: { in: ['SENT', 'PROCESSING'] },
         deletedAt: null,
-        updatedAt: { lt: olderThan },
-        // Onda 4 / 4.1: o documento em backoff não volta à fila; o manual nunca é consultado.
+        // Onda 4 / 4.1: o documento em backoff não volta à fila; o manual nunca é consultado. Sem agendamento vale a carência
+        // (`olderThan`); com ele, a hora marcada: somar os dois atrasava a consulta em uma rodada inteira do job.
         partner: { not: 'manual' },
-        AND: [{ OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }] }, { OR: [{ pollGaveUpAt: null }, ...rearmado] }],
+        AND: [{ OR: [{ nextPollAt: null, updatedAt: { lt: olderThan } }, { nextPollAt: { lte: now } }] }, { OR: [{ pollGaveUpAt: null }, ...rearmado] }],
       },
       orderBy: [{ updatedAt: 'asc' }],
       ...(opts.limit !== undefined ? { take: opts.limit } : {}),

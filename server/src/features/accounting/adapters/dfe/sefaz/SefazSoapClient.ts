@@ -78,6 +78,7 @@ export class SefazSoapClient implements SefazTransporte {
     const startedAt = Date.now();
     const { transporte, connectTimeoutMs = SEFAZ_CONNECT_TIMEOUT_MS, responseTimeoutMs = SEFAZ_RESPONSE_INACTIVITY_MS, totalTimeoutMs = SEFAZ_CALL_TOTAL_MS } = this.opts;
     let relogio: NodeJS.Timeout | undefined;
+    let requisicaoEscrita = false; // `finish` do ClientRequest: o corpo foi entregue ao socket — a SEFAZ pode tê-lo recebido
     try {
       const resposta = await new Promise<{ status: number; body: string }>((resolve, reject) => {
         const req = request(
@@ -101,6 +102,9 @@ export class SefazSoapClient implements SefazTransporte {
             res.on('error', reject);
           },
         );
+        req.on('finish', () => {
+          requisicaoEscrita = true;
+        });
         req.on('timeout', () => req.destroy(new SefazTransporteError('sefaz_timeout', 'conexão')));
         req.on('error', reject);
         // Os dois timeouts acima são de INATIVIDADE (resposta em conta-gotas não os dispara): o prazo total corta de vez.
@@ -120,15 +124,22 @@ export class SefazSoapClient implements SefazTransporte {
       if (resposta.status >= 500 && !/nfeResultMsg/.test(resposta.body)) throw new SefazTransporteError('sefaz_http', `HTTP ${resposta.status}`);
       return extrairResultado(resposta.body);
     } catch (error) {
-      if (error instanceof SefazTransporteError) throw error;
+      // O timeout é nosso (não vem do socket), mas também é chamada que falhou: tem de deixar a linha `integration.failed` (lacuna 364d).
+      if (error instanceof SefazTransporteError && error.code !== 'sefaz_timeout') throw error;
       logger.event('warn', 'integration.failed', 'outbound call failed', {
         integration: 'sefaz',
         method: 'POST',
         durationMs: Date.now() - startedAt,
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
+      if (error instanceof SefazTransporteError) throw error;
       const code = (error as NodeJS.ErrnoException).code ?? '';
-      throw new SefazTransporteError(/CERT|SSL|TLS|EPROTO|ECONNRESET/i.test(code + String(error)) ? 'sefaz_tls' : 'sefaz_http', code || String(error));
+      const texto = code + String(error);
+      // Conexão derrubada DEPOIS de a requisição ser escrita é tão ambígua quanto o timeout: a SEFAZ pode ter processado e a resposta
+      // se perdeu (D-2026-12-23-NFCE-DEMORA-CONSULTA). Derrubada ANTES nada levou à SEFAZ, e falha de certificado nunca é ambígua.
+      const derrubada = /ECONNRESET|EPIPE|socket hang up/i.test(texto);
+      const falhaTls = /CERT|SSL|TLS|EPROTO/i.test(texto) || (derrubada && !requisicaoEscrita);
+      throw new SefazTransporteError(falhaTls ? 'sefaz_tls' : derrubada ? 'sefaz_timeout' : 'sefaz_http', code || String(error));
     } finally {
       clearTimeout(relogio);
     }

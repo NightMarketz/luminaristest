@@ -102,6 +102,8 @@ export interface PollStatePatch {
   /** Lacuna 6e13 — episódio de adiamento por transporte indisponível (início e "alertado"); `null` encerra. */
   pollDeferredSince?: Date | null;
   pollAlertedAt?: Date | null;
+  /** D-2026-12-23-NFCE-DEMORA-CONSULTA — desde quando a consulta da NFC-e normal falha por comunicação; `null` encerra. */
+  pollCommFailingSince?: Date | null;
 }
 
 /**
@@ -128,6 +130,8 @@ export interface PollStateGuard {
 
 export interface TransitionData {
   status: FiscalDocumentStatus;
+  /** A entrada em contingência encerra o relógio da consulta falhando, na mesma escrita. */
+  pollCommFailingSince?: null;
   partnerRef?: string | null;
   nNFSe?: string | null;
   chaveOuCodigo?: string | null;
