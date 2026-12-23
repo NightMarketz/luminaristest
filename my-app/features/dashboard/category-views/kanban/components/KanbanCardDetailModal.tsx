@@ -61,12 +61,13 @@ export function KanbanCardDetailModal({
     // true enquanto a confirmação de exclusão está aberta: Esc fecha só ela, não o detalhe por baixo.
     const confirmAbertoRef = useRef(false);
 
+    // Só quando o texto gravado muda: recarregar o registro não pode apagar o rascunho que está sendo digitado.
+    const storedName = task?.name;
+    const storedDescription = task?.description;
     useEffect(() => {
-        if (task) {
-            setTitleValue(task.name || '');
-            setDescriptionValue(task.description || '');
-        }
-    }, [task]);
+        setTitleValue(storedName || '');
+        setDescriptionValue(storedDescription || '');
+    }, [task?.id, storedName, storedDescription]);
 
     // Fechar descarta a descrição não salva: ao reabrir, aparece o texto gravado, fora de edição.
     useEffect(() => {
@@ -81,6 +82,8 @@ export function KanbanCardDetailModal({
         if (!isOpen) return;
         const handleEscape = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || confirmAbertoRef.current) return;
+            // Esc dentro de um campo em edição cancela só o campo (FieldDraft).
+            if (e.target instanceof Element && e.target.closest('[data-campo-rascunho]')) return;
             onClose();
         };
         window.addEventListener('keydown', handleEscape, true);
@@ -101,15 +104,17 @@ export function KanbanCardDetailModal({
     }, [isEditingDescription]);
 
     const handleUpdateTask = useCallback(async (updates: Partial<Task>) => {
-        if (!task) return;
+        if (!task) return false;
 
         setIsSaving(true);
         try {
             await DynamicTableService.updateRecord(tableId, task.id, { data: { ...task, ...updates } });
             onUpdate();
+            return true;
         } catch (error) {
             console.error('Error updating task:', error);
             // Erro já notificado automaticamente pelo apiClient.
+            return false;
         } finally {
             setIsSaving(false);
         }
@@ -309,9 +314,18 @@ export function KanbanCardDetailModal({
                                                                                 multiple={Boolean(field.relation?.allowMultiple)}
                                                                                 className="!px-2 !py-1 !text-xs !bg-white dark:!bg-neutral-800 !rounded !border-primary"
                                                                             />
+                                                                        ) : DRAFT_TYPES.has(field.type) ? (
+                                                                            <FieldDraft
+                                                                                type={field.type === 'date' ? 'date' : 'text'}
+                                                                                name={field.name}
+                                                                                initial={toDraft(field.type, value)}
+                                                                                closeLabel={t('common:actions.close', 'Fechar')}
+                                                                                onSave={(draft) => handleUpdateTask({ [field.name]: field.type === 'date' && draft === '' ? null : draft })}
+                                                                                onDone={() => setEditingFieldName(null)}
+                                                                            />
                                                                         ) : (
                                                                             <InputField
-                                                                                type={field.type === 'date' ? 'date' : 'text'}
+                                                                                type="text"
                                                                                 name={field.name}
                                                                                 value={value}
                                                                                 onChange={(n, v) => handleUpdateTask({ [n]: v }).then(() => setEditingFieldName(null))}
@@ -319,13 +333,15 @@ export function KanbanCardDetailModal({
                                                                             />
                                                                         )}
                                                                     </div>
-                                                                    <button
-                                                                        onClick={() => setEditingFieldName(null)}
-                                                                        aria-label={t('common:actions.close', 'Fechar')}
-                                                                        className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
-                                                                    >
-                                                                        <MdClose size={16} className="text-gray-400" />
-                                                                    </button>
+                                                                    {!DRAFT_TYPES.has(field.type) && (
+                                                                        <button
+                                                                            onClick={() => setEditingFieldName(null)}
+                                                                            aria-label={t('common:actions.close', 'Fechar')}
+                                                                            className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
+                                                                        >
+                                                                            <MdClose size={16} className="text-gray-400" />
+                                                                        </button>
+                                                                    )}
                                                                 </div>
                                                             ) : (
                                                                 <div
@@ -408,6 +424,93 @@ function SidebarButton({ icon: Icon, label, onClick, className = '' }: SidebarBu
 }
 
 const DAY_AT_UTC_MIDNIGHT = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/;
+
+// Campos digitados: só salvam na confirmação (Enter ou sair do campo).
+const DRAFT_TYPES = new Set<string>(['date', 'string', 'textarea', 'email', 'url', 'cpf', 'cnpj', 'phone', 'custom']);
+
+/** Valor gravado no formato do editor; para data, o mesmo dia que o detalhe mostra. */
+function toDraft(type: string, value: unknown): string {
+    if (value === null || value === undefined) return '';
+    const text = String(value);
+    if (type !== 'date' || text === '') return text;
+    if (DAY_AT_UTC_MIDNIGHT.test(text) || /^\d{4}-\d{2}-\d{2}$/.test(text)) return text.slice(0, 10);
+    const instant = new Date(text);
+    return isNaN(instant.getTime()) ? '' : instant.toLocaleDateString('en-CA');
+}
+
+interface FieldDraftProps {
+    type: 'date' | 'text';
+    name: string;
+    initial: string;
+    closeLabel: string;
+    onSave(draft: string): Promise<boolean>;
+    onDone: () => void;
+}
+
+function FieldDraft({ type, name, initial, closeLabel, onSave, onDone }: FieldDraftProps) {
+    const [draft, setDraft] = useState(initial);
+    const boxRef = useRef<HTMLDivElement>(null);
+    // Enter seguido de blur não pode salvar duas vezes.
+    const busyRef = useRef(false);
+
+    useEffect(() => {
+        boxRef.current?.querySelector('input')?.focus();
+    }, []);
+
+    const cancel = () => {
+        busyRef.current = true;
+        onDone();
+    };
+
+    const commit = async () => {
+        if (busyRef.current) return;
+        // Data digitada pela metade chega como '' e não pode ser lida como "apagar".
+        if (boxRef.current?.querySelector('input')?.validity.badInput) return;
+        if (draft === initial) return onDone();
+        busyRef.current = true;
+        if (await onSave(draft)) return onDone();
+        busyRef.current = false;
+    };
+
+    return (
+        <div
+            ref={boxRef}
+            data-campo-rascunho
+            className="flex items-center gap-1 w-full"
+            onBlur={(e) => {
+                // O foco indo para o botão fechar não é confirmação.
+                if (!e.currentTarget.contains(e.relatedTarget)) void commit();
+            }}
+            onKeyDown={(e) => {
+                if (e.key === 'Escape') cancel();
+                else if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+                    e.preventDefault();
+                    void commit();
+                }
+            }}
+        >
+            <div className="flex-1">
+                <InputField
+                    type={type}
+                    name={name}
+                    value={draft}
+                    onChange={(_, v) => setDraft(String(v ?? ''))}
+                    className="w-full text-xs bg-white dark:bg-neutral-800 border-2 border-primary rounded px-2 py-1 outline-none"
+                />
+            </div>
+            <button
+                type="button"
+                // Safari não foca o botão no clique: sem isto o blur salvaria antes de cancelar.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={cancel}
+                aria-label={closeLabel}
+                className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
+            >
+                <MdClose size={16} className="text-gray-400" />
+            </button>
+        </div>
+    );
+}
 
 function renderFieldValue(field: ISchemaField, value: unknown, formatCurrency: (v: number) => string, relationLookups: RelationLookups | undefined, emptyLabel: string) {
     if (value === null || value === undefined || value === '') return <span className="opacity-40 italic font-normal">{emptyLabel}</span>;
