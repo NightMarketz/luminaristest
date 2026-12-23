@@ -267,6 +267,9 @@ empregado CLT? quem faz a folha hoje?) está no §11.
 obrigação (Reinf) que hoje o tenant cumpre fora sem que o sistema saiba. Prendê-los à onda 4 deixaria o fator R
 apoiado em dado sem base legal. Arestas propostas no §10.
 
+**PES-2: superado por RETENCOES-FONTE + EFD-REINF (F-RET-1 a).** As retenções no contas a pagar e a Reinf saíram deste documento
+e seguem em `docs/adr/ADR-INCR-RETENCOES-FONTE.md` e em `docs/adr/ADR-INCR-EFD-REINF.md`.
+
 **F-PES-2 — Formato da importação na fase 1.**
 - (a) Só resumo digitado por competência: totais por grupo (salários, pró-labore, INSS do segurado, IRRF, FGTS, CPP fora
   do DAS, provisões), com o PDF da folha como `SourceDocument`.

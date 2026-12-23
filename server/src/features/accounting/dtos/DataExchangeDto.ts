@@ -29,6 +29,8 @@ export const IMPLEMENTED_EXPORT_KINDS = [
   'EXPORT_IBS_CBS_MEMO',
   // EFICIENCIA-FISCAL PR-4 (item 23): relatório de economia fiscal por competência (só ACCEPTED soma), janela obrigatória.
   'EXPORT_ECONOMIA_FISCAL',
+  // RETENCOES-FONTE PR-4 (item 32): retenções feitas e sofridas por competência, janela obrigatória.
+  'EXPORT_RETENCOES',
 ] as const;
 
 /** Kinds cujo `periodStart`/`periodEnd` são OPCIONAIS (razão: single-account window é opcional,
@@ -38,7 +40,7 @@ const PERIOD_OPTIONAL_KINDS = new Set<string>(['EXPORT_GENERAL_LEDGER']);
 /** Kinds cujo `periodStart`/`periodEnd` são OBRIGATÓRIOS já na fronteira do DTO (C6b PR-2 Passo
  *  8/9): sem janela explícita, conciliação e amostra não têm o que exportar — nunca um scan
  *  sem fim ou um kind "all-time" silencioso (mesma classe que F-C6b-6 a fechou p/ o balancete). */
-const PERIOD_REQUIRED_KINDS = new Set<string>(['EXPORT_BANK_RECONCILIATION', 'EXPORT_ENTRY_SAMPLE', 'EXPORT_TAX_ASSESSMENT_MEMO', 'EXPORT_ISS_BY_COMPETENCE', 'EXPORT_IBS_CBS_MEMO', 'EXPORT_ECONOMIA_FISCAL']);
+const PERIOD_REQUIRED_KINDS = new Set<string>(['EXPORT_BANK_RECONCILIATION', 'EXPORT_ENTRY_SAMPLE', 'EXPORT_TAX_ASSESSMENT_MEMO', 'EXPORT_ISS_BY_COMPETENCE', 'EXPORT_IBS_CBS_MEMO', 'EXPORT_ECONOMIA_FISCAL', 'EXPORT_RETENCOES']);
 
 /**
  * POST /exports body — which report/template to render and in which format.

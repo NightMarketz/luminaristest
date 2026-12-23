@@ -1514,6 +1514,7 @@ export class ApplicationFactory {
       presumidoTetoService, // PRESUMIDO-TETO-78MI item 9b/9c: aviso na prévia, 400 na confirmação
       this.repositories.receitaFiscal, // EFICIENCIA-FISCAL PR-5 item 26: subrazão por serviço (8 %/12 % hospitalar)
       this.repositories.serviceFiscalProfile,
+      this.repositories.taxWithholding, // RETENCOES-FONTE PR-4 item 29: IRRF e CSLL sofridos no período
     );
 
     // BE-INCR-SPED-ECF-FASE3B item 11 (Fork 4→b): e-Lalur/e-Lacs store. Lê o repo de contas do plano
@@ -1911,6 +1912,7 @@ export class ApplicationFactory {
       auditService,
       taxAssessmentService, // X8 PR-3 (item 17): a provisão em 2 commits do X7, reusada
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-1: fotografia PIS_COFINS
+      this.repositories.taxWithholding, // RETENCOES-FONTE item 28: retenções sofridas do mês, só leitura
     );
     // I6: porta de unidades do núcleo sobre o repositório do motor (molde do ProductRefPort).
     const unitRowPort: UnitRowPort = this.repositories.dynamicTable;
@@ -2170,6 +2172,7 @@ export class ApplicationFactory {
         // EFICIENCIA-FISCAL PR-4 (item 23): EXPORT_ECONOMIA_FISCAL. Leitura tardia: o serviço do relatório depende da
         // apuração do Simples, montada mais abaixo neste mesmo literal.
         { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
+        withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
