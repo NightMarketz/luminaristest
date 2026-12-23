@@ -226,8 +226,8 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
     'reinfClassTrib',
     // EFICIENCIA-FISCAL PR-5 (itens 25 e 30): checklist hospitalar (boolean, date-only, id) e naturezas declaradas (boolean).
     'sociedadeEmpresaria', 'alvaraSanitarioValidoAte', 'alvaraSourceDocumentId', 'declaraLocacaoImovelProprio', 'declaraCessaoMaoDeObraMedica',
-    // CICLO-FISCAL PR-2 (item 16): política do ciclo — códigos de família, número e id da unidade.
-    'complianceAutoConfirmFamilies', 'complianceCutoffBusinessDay', 'assessmentUnitId'],
+    // CICLO-FISCAL PR-2 (item 16): política do ciclo — códigos de família, o dia em que cada uma foi ligada, número e id.
+    'complianceAutoConfirmFamilies', 'complianceAutoConfirmSince', 'complianceCutoffBusinessDay', 'assessmentUnitId'],
   'company_fiscal_profile.deleted': ['anoCalendario'],
   // CICLO-FISCAL PR-2 (item 14) — a marcação humana de uma obrigação; `receipt` é texto livre (mascarado).
   'fiscal.tax_obligation.marked': ['occurrenceId', 'obligation', 'period', 'from', 'to', 'receipt'],

@@ -37184,7 +37184,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "Families allowed to auto-confirm (CICLO-FISCAL item 16); unknown family 400. Absent keeps the stored value"
+                    "description": "Families allowed to auto-confirm (CICLO-FISCAL item 16); unknown family 400. Absent keeps the stored value. The server records the day each family was turned on (complianceAutoConfirmSince in the view); only periods whose cutoff day falls after it are confirmed"
                   },
                   "complianceCutoffBusinessDay": {
                     "type": "integer",
