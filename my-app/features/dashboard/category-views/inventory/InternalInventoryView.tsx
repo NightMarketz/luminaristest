@@ -106,6 +106,12 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
             .map((p) => ({ id: String(p.id), name: String(p.data?.name ?? p.id) })),
         [products]
     );
+    // Atalho do modal de movimentação: o "Estoque inicial" é de uma unidade, a da linha que estava aberta.
+    const openOpeningFor = useCallback((unitId: string) => {
+        setMovementModal({ open: false, row: null });
+        setUnitFilter(unitId);
+        setEntry({ kind: 'OPENING', unitId });
+    }, [setMovementModal, setUnitFilter]);
     const handleStockChanged = useCallback(
         () => { void valuedStock.reload(); void refetchInventory(); },
         [valuedStock.reload, refetchInventory]
@@ -289,6 +295,8 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     suppliersTableId={suppliersTableId ?? ''}
                     onCreateMovement={createMovement}
                     onSuccess={handleMovementSuccess}
+                    saleProduct={saleProducts.some((p) => p.id === String(movementModal.row?.data.productId))}
+                    onOpenOpeningStock={valuedStock.canWrite || !valuedUnitId ? () => openOpeningFor(String(movementModal.row?.data.unitId)) : undefined}
                 />
             )}
 
