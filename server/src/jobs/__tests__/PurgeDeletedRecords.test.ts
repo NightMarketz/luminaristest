@@ -13,6 +13,7 @@ jest.mock('../../lib/prisma', () => ({
     crmReportDefinition: { deleteMany: async () => ({ count: 0 }) },
     savedTableView: { deleteMany: async () => ({ count: 0 }) },
     userRecoveryPhoneHistory: { deleteMany: async () => ({ count: 0 }) },
+    userSecondFactor: { updateMany: async () => ({ count: 0 }), deleteMany: async () => ({ count: 0 }) },
     crmAttachment: { findMany: async () => [], deleteMany: async () => ({ count: 0 }) },
   },
 }));

@@ -1,0 +1,38 @@
+import type { Prisma } from 'generated/prisma';
+import type { IUserSecondFactor, PendingRecovery } from '../models/SecondFactor.model';
+
+type Tx = Prisma.TransactionClient;
+export type SealedTotpSecret = { secret: Uint8Array<ArrayBuffer>; keyVersion: number };
+
+/**
+ * Acesso a `UserSecondFactor`. Zero regra de negócio. Toda transição é um `UPDATE` condicional sobre a linha viva e
+ * devolve se alterou: é o que decide entre duas chamadas simultâneas.
+ */
+export interface ISecondFactorRepository {
+  runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /** A linha viva (ligada ou pendente) da conta. */
+  findActive(userId: string, tx?: Tx): Promise<IUserSecondFactor | null>;
+  /** Primeira escrita da transação: toma o lock de escrita do SQLite antes de ler. */
+  touchActive(userId: string, tx: Tx): Promise<void>;
+  createPending(data: { id: string; userId: string } & SealedTotpSecret & PendingRecovery, tx: Tx): Promise<void>;
+  /** Troca o segredo e a frase pendentes; não mexe na contagem. `false` = já não está pendente. */
+  replacePending(id: string, data: SealedTotpSecret & PendingRecovery, tx: Tx): Promise<boolean>;
+
+  /** Abre uma janela nova com a primeira tentativa, se não há janela ou a anterior começou até `cutoff`. */
+  restartAttemptWindow(id: string, now: Date, cutoff: Date): Promise<boolean>;
+  /** Conta mais uma tentativa enquanto houver menos de `max`. */
+  addAttempt(id: string, max: number): Promise<boolean>;
+  resetAttempts(id: string, tx?: Tx): Promise<void>;
+  findFailedSince(id: string): Promise<Date | null>;
+
+  /** Grava o contador aceito se for maior que o último (anti-reuso). */
+  consumeCounter(id: string, counter: number, tx: Tx): Promise<boolean>;
+  /** Liga o fator a partir da frase pendente `pendingHash`, apagando a cifra dela. */
+  enable(id: string, data: { pendingHash: string; counter: number; now: Date }, tx: Tx): Promise<boolean>;
+  setPendingRecovery(id: string, data: PendingRecovery, tx: Tx): Promise<boolean>;
+  /** A frase pendente passa a valer. */
+  promotePendingRecovery(id: string, pendingHash: string, now: Date, tx: Tx): Promise<boolean>;
+  clearPendingRecovery(id: string, pendingHash: string): Promise<void>;
+  /** Soft-delete (rename-on-delete) apagando segredo e resumo. Só de fator ligado. */
+  softDeleteEnabled(id: string, now: Date, tx: Tx): Promise<boolean>;
+}

@@ -53,4 +53,10 @@ export interface IUserPolicy {
    * @returns true if the actor has permission to delete the target user
    */
   canDelete(actor: UserContext | null, targetUserId: string, targetRole: string): boolean;
+
+  /**
+   * Segundo fator (BE-INCR-SEGUNDO-FATOR-LOGIN item 6): ligar, desligar, trocar frase ou telefone e ler o estado valem
+   * só sobre a própria conta, para qualquer papel. Liberar a conta de outra pessoa é outra regra.
+   */
+  canManageOwnSecondFactor(actor: UserContext | null, targetUserId: string): boolean;
 } 

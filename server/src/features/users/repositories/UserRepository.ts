@@ -271,7 +271,17 @@ export class UserRepository implements IUserRepository {
   }
 
   /** Bumps the token version, invalidating every JWT issued before (§3.4 #3). */
-  public async incrementTokenVersion(id: string): Promise<void> {
-    await prisma.user.update({ where: { id }, data: { tokenVersion: { increment: 1 } } });
+  public async incrementTokenVersion(id: string, tx?: Prisma.TransactionClient): Promise<number> {
+    const row = await (tx ?? prisma).user.update({
+      where: { id },
+      data: { tokenVersion: { increment: 1 } },
+      select: { tokenVersion: true },
+    });
+    return row.tokenVersion;
+  }
+
+  public async getPasswordHash(id: string): Promise<string | null> {
+    const row = await prisma.user.findUnique({ where: { id }, select: { password: true } });
+    return row ? row.password : null;
   }
 }
