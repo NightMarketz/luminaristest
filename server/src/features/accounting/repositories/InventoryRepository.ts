@@ -223,6 +223,18 @@ export class InventoryRepository implements IInventoryRepository {
     return result.count;
   }
 
+  public async findProductRefsWithMovements(
+    scope: AccountingScope,
+    productRefs: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const items = await (tx ?? prisma).inventoryItem.findMany({
+      where: { ...accountingScopeWhere(scope), productRef: { in: productRefs }, movements: { some: {} } },
+      select: { productRef: true },
+    });
+    return items.map((i) => i.productRef);
+  }
+
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return prisma.$transaction(fn);
   }
