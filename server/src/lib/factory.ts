@@ -351,6 +351,7 @@ import { ProposalInboxService, TableRowProposalDispatcher } from '../features/te
 import { StateManager } from '../features/interview/services/CustomizationService/StateManager';
 import { CustomizationService } from '../features/interview/services/CustomizationService/CustomizationService';
 import { InterviewService } from '../features/interview/services/InterviewService/InterviewService';
+import { PresetService } from '../features/dynamicTables/services/PresetService';
 import { FieldCustomizationService } from '../features/interview/services/FieldCustomizationService';
 import { SystemProvisioningService } from '../features/onboarding/services/SystemProvisioningService';
 import * as attachmentStorage from './attachmentStorage';
@@ -1922,8 +1923,10 @@ export class ApplicationFactory {
       auditService,
     );
     // W1: a rota de módulos da entrevista fala com o mesmo CustomizationService da entrevista.
+    const presetService = new PresetService();
     const customizationService = new CustomizationService(
-      new StateManager(this.repositories.interviewSession),
+      new StateManager(this.repositories.interviewSession, presetService),
+      presetService,
       chatOpenAIService,
     );
     this.services = {
@@ -2504,11 +2507,11 @@ export class ApplicationFactory {
         new TableRowProposalDispatcher(dynamicTableService, dynamicTableWriteEffects),
       ]),
       // W4 item 3: StateManager sobre o repositório (injetado, nunca `new` dentro do serviço).
-      interview: new InterviewService(customizationService, chatOpenAIService),
+      interview: new InterviewService(customizationService, presetService, chatOpenAIService),
       customization: customizationService,
       // W6 item 1: instância por factory (sem singleton), sobre o repositório da sessão do W4.
       fieldCustomization: new FieldCustomizationService(
-        new StateManager(this.repositories.interviewSession),
+        new StateManager(this.repositories.interviewSession, presetService),
         chatOpenAIService,
       ),
       // BE-INCR-SEED-UNIDADE-E-ENV (nó SEED-UNITS): monta o sistema do usuário (onboarding HTTP + seed contábil).

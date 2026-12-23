@@ -14,6 +14,7 @@ import { FieldCustomizationService } from '..';
 import { FieldPresetMatcher } from '../FieldPresetMatcher';
 import { FieldUpdater } from '../FieldUpdater';
 import { ManualChangeInvalidError, ProposalStaleError, SensitiveFieldNotAcknowledgedError, TableNotInSessionError } from '../errors';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 const USER = 'w6m-dono';
 const OUTRO = 'w6m-outro';
@@ -36,7 +37,7 @@ const clientes = (): ICustomizableTable => ({
 
 async function setup() {
   const repo = new FakeInterviewSessionRepository();
-  const sm = new StateManager(repo, () => T0);
+  const sm = new StateManager(repo, presetService, () => T0);
   const completeWithJsonSchema = jest.fn();
   const openai = { completeWithJsonSchema } as unknown as OpenAIService;
   const service = new FieldCustomizationService(sm, openai, new FieldPresetMatcher(), new FieldUpdater(), () => T0, () => 'p-1');

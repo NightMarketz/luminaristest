@@ -15,6 +15,7 @@ import { AIInteractions } from '../AIInteractions';
 import { FakeInterviewSessionRepository } from './fakeInterviewSessionRepository';
 import type { OpenAIService } from '../../../../../lib/openai/OpenAIService';
 import { DEFAULT_INTERVIEW_LOCALE, INTERVIEW_TEXT } from '../../../models/interviewText';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 jest.mock('../../../../../lib/openai/OpenAIService', () => ({ OpenAIService: { getInstance: () => ({}) } }));
 
@@ -31,8 +32,8 @@ describe('BRD F-58.1 — JSON da IA fora do formato', () => {
   });
 
   it('BRD F-58.1: tabela nova com tableName não-string → addMissing, sem gravar', async () => {
-    const sm = new StateManager(new FakeInterviewSessionRepository());
-    const svc = new CustomizationService(sm, {} as OpenAIService);
+    const sm = new StateManager(new FakeInterviewSessionRepository(), presetService);
+    const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
     const s = (await svc.createCustomizationSession('beautySalon', 'brd-user'))!;
 
     jest.spyOn(AIInteractions.prototype, 'analyzeUserIntent').mockResolvedValueOnce({ action: 'add' });
