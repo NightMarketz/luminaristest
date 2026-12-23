@@ -10,17 +10,21 @@ import {
   type StockAdjustmentKind,
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
-import type { CreateStockAdjustmentInput, StockAdjustmentResponse } from '../dtos/StockAdjustmentDto';
+import { INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
+import type { CreateStockAdjustmentInput, StockAdjustmentResponse, UnvaluedItem } from '../dtos/StockAdjustmentDto';
 import type { IInventoryRepository } from '../repositories/IInventoryRepository';
+import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
 import type { IInventoryAdjustmentService } from './IInventoryService';
 import type { PostingService } from './PostingService';
-import type { OriginProduct, StockOriginReader } from './StockOriginReader';
+import type { OriginProduct, SoldProductLine, StockOriginReader } from './StockOriginReader';
 
 /** What the pre-checks read from the origin before the transaction. */
 interface OriginFacts {
   products: Map<string, OriginProduct>;
   physical: Map<string, number>;
+  /** Product lines of the finalized sales with an open `sale.cogs` pending item, costed or not. */
+  pendingSaleLines: SoldProductLine[];
 }
 
 /**
@@ -33,7 +37,8 @@ interface OriginFacts {
 export class StockAdjustmentService {
   constructor(
     private readonly adjustmentRepo: IStockAdjustmentRepository,
-    private readonly inventoryRepo: Pick<IInventoryRepository, 'findProductRefsWithMovements'>,
+    private readonly inventoryRepo: Pick<IInventoryRepository, 'findAllActive' | 'findProductRefsWithMovements' | 'findSaleProductsWithCogs'>,
+    private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved'>,
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly postingService: Pick<PostingService, 'assertPeriodOpenFor'>,
@@ -62,16 +67,64 @@ export class StockAdjustmentService {
     }
   }
 
+  /** Sale products with units the subledger does not value: `physical + sold without cost − valued`, when positive. */
+  async listUnvalued(scope: AccountingScope): Promise<UnvaluedItem[]> {
+    if (!this.policy.canReadInventory(scope)) throw new ForbiddenError('Você não tem permissão para ver o estoque.');
+    const [physical, pendingSaleLines] = await Promise.all([this.origin.physicalByProduct(scope), this.readPendingSaleLines(scope)]);
+    const items = await this.computeUnvalued(scope, { physical, pendingSaleLines });
+    const products = await this.origin.findProducts(scope, items.map((i) => i.productRef));
+    const nameOf = (i: UnvaluedItem) => products.get(i.productRef)?.name ?? '';
+    return items.filter((i) => products.get(i.productRef)?.isForSale).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'pt-BR'));
+  }
+
+  /**
+   * The one place that computes "unvalued". `VALUATION` runs it again inside its transaction (`tx`): the subledger side is
+   * re-read there, so two simultaneous valuations cannot value the same units.
+   */
+  private async computeUnvalued(
+    scope: AccountingScope,
+    facts: Pick<OriginFacts, 'physical' | 'pendingSaleLines'>,
+    tx?: Prisma.TransactionClient,
+  ): Promise<UnvaluedItem[]> {
+    const sold = await this.soldWithoutCost(scope, facts.pendingSaleLines, tx);
+    const valued = new Map((await this.inventoryRepo.findAllActive(scope, tx)).map((i) => [i.productRef, i.qtyOnHand]));
+    return [...new Set([...facts.physical.keys(), ...sold.keys()])].flatMap((productRef) => {
+      const physicalQty = Math.floor(facts.physical.get(productRef) ?? 0);
+      const soldWithoutCostQty = Math.floor(sold.get(productRef) ?? 0);
+      const valuedQty = valued.get(productRef) ?? 0;
+      const unvaluedQty = physicalQty + soldWithoutCostQty - valuedQty;
+      return unvaluedQty > 0 ? [{ productRef, physicalQty, soldWithoutCostQty, valuedQty, unvaluedQty }] : [];
+    });
+  }
+
+  /** Units per product in the pending sales whose COGS baixa is NOT in the subledger (posted or not does not matter). */
+  private async soldWithoutCost(scope: AccountingScope, lines: SoldProductLine[], tx?: Prisma.TransactionClient): Promise<Map<string, number>> {
+    const key = (l: { saleId: string; productRef: string }) => `${l.saleId}\n${l.productRef}`;
+    const saleIds = [...new Set(lines.map((l) => l.saleId))];
+    const costed = new Set(saleIds.length > 0 ? (await this.inventoryRepo.findSaleProductsWithCogs(scope, saleIds, tx)).map(key) : []);
+    const out = new Map<string, number>();
+    for (const line of lines) {
+      if (!costed.has(key(line))) out.set(line.productRef, (out.get(line.productRef) ?? 0) + line.qty);
+    }
+    return out;
+  }
+
+  private async readPendingSaleLines(scope: AccountingScope): Promise<SoldProductLine[]> {
+    const pending = (await this.pendingRepo.findUnresolved(scope)).filter((p) => p.sourceType === INVENTORY_COGS_SOURCE_TYPE);
+    return this.origin.finalizedProductLines(scope, pending.map((p) => p.sourceId));
+  }
+
   // ---------------------------------------------------------------------------
   // Pre-checks (reads only)
   // ---------------------------------------------------------------------------
 
   private async readOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput): Promise<OriginFacts> {
-    const [products, physical] = await Promise.all([
+    const [products, physical, pendingSaleLines] = await Promise.all([
       this.origin.findProducts(scope, input.lines.map((l) => l.productRef)),
       this.origin.physicalByProduct(scope),
+      this.readPendingSaleLines(scope),
     ]);
-    return { products, physical };
+    return { products, physical, pendingSaleLines };
   }
 
   private assertProducts(input: CreateStockAdjustmentInput, facts: OriginFacts): void {
@@ -104,7 +157,7 @@ export class StockAdjustmentService {
   private refusal(
     errorCode: string,
     message: string,
-    offenders: Array<{ productRef: string; reason?: string }>,
+    offenders: Array<{ productRef: string; reason?: string; unvaluedQty?: number }>,
     facts: OriginFacts,
   ): ValidationError {
     const products = offenders.map((o) => ({ ...o, name: facts.products.get(o.productRef)?.name ?? o.productRef }));
@@ -151,10 +204,7 @@ export class StockAdjustmentService {
         },
         tx,
       );
-      if (input.kind === 'OPENING') {
-        const moved = await this.inventoryRepo.findProductRefsWithMovements(scope, lines.map((l) => l.productRef), tx);
-        this.refuseOpening(moved, 'HAS_STOCK_MOVEMENT', facts);
-      }
+      await this.assertKindInTx(scope, tx, input, facts);
       for (const line of lines) {
         await this.inventoryService.applyAdjustmentInTx(scope, tx, {
           productRef: line.productRef,
@@ -168,6 +218,24 @@ export class StockAdjustmentService {
       }
       return adjustment;
     });
+  }
+
+  /** The rules that depend on the subledger, read under the write lock: concurrent adjustments are already visible. */
+  private async assertKindInTx(scope: AccountingScope, tx: Prisma.TransactionClient, input: CreateStockAdjustmentInput, facts: OriginFacts): Promise<void> {
+    const productRefs = input.lines.map((l) => l.productRef);
+    if (input.kind === 'OPENING') {
+      this.refuseOpening(await this.inventoryRepo.findProductRefsWithMovements(scope, productRefs, tx), 'HAS_STOCK_MOVEMENT', facts);
+      const sold = await this.soldWithoutCost(scope, facts.pendingSaleLines, tx);
+      this.refuseOpening(productRefs.filter((ref) => (sold.get(ref) ?? 0) > 0), 'HAS_SALES_WITHOUT_COST', facts);
+      return;
+    }
+    const unvalued = new Map((await this.computeUnvalued(scope, facts, tx)).map((i) => [i.productRef, i.unvaluedQty]));
+    const over = input.lines
+      .filter((l) => l.qty > (unvalued.get(l.productRef) ?? 0))
+      .map((l) => ({ productRef: l.productRef, unvaluedQty: unvalued.get(l.productRef) ?? 0 }));
+    if (over.length > 0) {
+      throw this.refusal('NOTHING_TO_VALUE', 'A quantidade passa do que está sem valor', over, facts);
+    }
   }
 
   // ---------------------------------------------------------------------------

@@ -41,10 +41,11 @@ export interface StockRowWriterPort {
   ): Promise<unknown>;
 }
 
-/** Leituras do documento de ajuste de estoque (`products`, `productUnits`), sempre pelo `StockOriginReader`. */
+/** Leituras do documento de ajuste de estoque (`products`, `productUnits`, `sales`, `saleItems`), sempre pelo `StockOriginReader`. */
 export interface StockOriginPort extends StockRowPort {
   /** Busca GLOBAL por id, só linhas vivas — quem chama confere `dynamicTableId` (guarda cross-tenant). */
   findDataByIds(rowIds: string[]): Promise<OriginRow[]>;
+  findRowsByFieldValues(tableId: string, fieldName: string, values: string[]): Promise<OriginRow[]>;
 }
 
 /** Existência de produto no catálogo (`products`) do dono. */

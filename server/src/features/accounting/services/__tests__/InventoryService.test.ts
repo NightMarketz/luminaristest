@@ -150,6 +150,12 @@ class FakeInventoryRepo implements IInventoryRepository {
     return productRefs.filter((ref) => moved.has(ref));
   }
 
+  async findSaleProductsWithCogs(_s: typeof scope, saleIds: string[]): Promise<Array<{ saleId: string; productRef: string }>> {
+    return this.movements
+      .filter((m) => m.kind === 'COGS' && saleIds.includes(m.sourceId))
+      .map((m) => ({ saleId: m.sourceId, productRef: this.items.get(m.inventoryItemId)!.productRef }));
+  }
+
   async decrementForCogs(s: typeof scope, id: string, qty: number, valueCentsDelta: number): Promise<number> {
     // ATOMIC CAS — no await between the guard and the mutation (indivisible on the JS event loop).
     const it = this.items.get(id);
