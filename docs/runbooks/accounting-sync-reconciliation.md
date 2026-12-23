@@ -156,6 +156,7 @@ processo deixou preso entre os dois commits de uma baixa, de um estorno, de um c
 | Pagamento ou recibo ativo com o lançamento já estornado | direção reversa | `payment.cancel` / `receipt.cancel` |
 | JCP e distribuição de lucros | `CANCELLING` | `jcp.cancel` / `profit_distribution.cancel` |
 | JCP e distribuição de lucros sem lançamento, ou sem o vínculo com ele | `PENDING_POST` | `jcp.lancamento` / `profit_distribution.lancamento` |
+| Venda, CRM e pacote que o reconcile de vendas já capturou (lacuna aaf4) | pendência aberta de motivo transitório | os demais (`sale.*`, `crm.opportunity.won`) |
 
 **Fica de fora, de propósito:** JCP ou distribuição em `PENDING_POST` cujo lançamento foi **estornado à mão**. O job não lança de novo, não marca
 `POSTED` e não alerta: uma pessoa desfez o lançamento, e só ela encerra o registro, pelo cancelamento.
@@ -171,7 +172,9 @@ processo deixou preso entre os dois commits de uma baixa, de um estorno, de um c
 Valor inválido impede o agendador de subir.
 
 - **Item que falha sempre** (período fechado, por exemplo): a espera dobra a cada tentativa (5, 10, 20 min…) até 1 vez por dia. É uma pendência só,
-  com `attempts` crescendo. O rescan manual não espera.
+  com `attempts` crescendo. O rescan manual não espera. Reabriu um período fechado há dias e tem pressa: use o rescan.
+- **`FAILED`** (erro não classificado): 10 tentativas, somadas as do reconcile de vendas. Depois o job para e o item continua na bandeja e no alerta
+  por idade, até alguém corrigir a causa e usar o rescan.
 - **Motivo permanente** (`PAYMENT_REVERSAL_INVARIANT_VIOLATED`, `IMPOSTO_JA_RECOLHIDO`, `JCP_JA_PAGO`…): alerta uma vez na captura e nunca é tentado
   pelo job. Corrija a causa e use o rescan.
 - **Alertas:** `stuck_item_aged` (parado há mais de 1 h; um por motivo com os ids, e o mesmo item só repete depois de 24 h) e `job_failed`. Ver
