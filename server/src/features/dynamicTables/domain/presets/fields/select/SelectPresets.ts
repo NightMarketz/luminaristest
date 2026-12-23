@@ -37,6 +37,10 @@ export const saleStatus: ISchemaField = {
   required: true,
 };
 
+// L-20261222-123137-b4cf: situações de venda que não contam como receita nos indicadores (a devolvida tem contra-receita
+// na contabilidade). Lista única dos filtros de análise do preset de venda.
+export const NON_REVENUE_SALE_STATUSES = ['Cancelled', 'Returned'];
+
 export const paymentMethod: ISchemaField = {
   name: 'paymentMethod',
   label: 'Payment Method',

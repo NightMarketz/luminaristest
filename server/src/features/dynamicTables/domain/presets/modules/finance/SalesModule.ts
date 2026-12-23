@@ -10,7 +10,7 @@ import {
   simpleCustomerFlag,
   unitId,
 } from '../../fields';
-import { saleStatus, paymentStatus, paymentMethod, discountKind } from '../../fields/select/SelectPresets';
+import { saleStatus, NON_REVENUE_SALE_STATUSES, paymentStatus, paymentMethod, discountKind } from '../../fields/select/SelectPresets';
 import { subtotal, discountAmount, taxAmount, totalAmount } from '../../fields/number/NumberPresets';
 
 /**
@@ -223,7 +223,7 @@ export const salesModule = {
       params: {
         period: 'month',
         monthsWindow: 12,
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
       },
     } as AnalyticsConfiguration,
     // --- 1.6 Custos de Produtos (para completar custos variáveis) ---
@@ -265,7 +265,7 @@ export const salesModule = {
       },
       params: {
         period: 'month',
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         metricMode: 'profit',
         costSourceTableKey: '@@PRESET_TABLE_KEY::expenses',
         expenseAmountField: 'amount',
@@ -292,7 +292,7 @@ export const salesModule = {
       },
       params: {
         period: 'month',
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         metricMode: 'cost',
         costSourceTableKey: '@@PRESET_TABLE_KEY::expenses',
         expenseAmountField: 'amount',
@@ -320,7 +320,7 @@ export const salesModule = {
       },
       params: {
         period: 'month',
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         metricMode: 'profit',
         costSourceTableKey: '@@PRESET_TABLE_KEY::expenses',
         expenseAmountField: 'amount',
@@ -352,7 +352,7 @@ export const salesModule = {
       params: {
         period: 'month',
         monthsWindow: 12,
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         // Integração com custos: usa tabela de Expenses para calcular
         // custos variáveis/fixos/impostos do mesmo período de receita.
         costSourceTableKey: '@@PRESET_TABLE_KEY::expenses',
@@ -387,7 +387,7 @@ export const salesModule = {
       params: {
         period: 'month',
         limit: 12,
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
       },
     } as AnalyticsConfiguration,
     {
@@ -412,7 +412,7 @@ export const salesModule = {
         groupBy: 'period',
         period: 'month',
         dateField: 'date',
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         statusField: 'status',
       },
     } as AnalyticsConfiguration,
@@ -436,7 +436,7 @@ export const salesModule = {
       params: {
         pipeline: {
           source: { kind: 'presetTable', key: '@@PRESET_TABLE_KEY::sales' },
-          filters: [{ field: 'status', op: 'ne', value: 'Cancelled' }],
+          filters: [{ field: 'status', op: 'nin', value: NON_REVENUE_SALE_STATUSES }],
           dimensions: [{ type: 'field', field: 'revenueType', label: 'Tipo' }],
           measures: [{ type: 'sum', field: 'totalAmount', alias: 'Receita' }],
           sort: { by: 'measure', dir: 'desc' },
@@ -462,7 +462,7 @@ export const salesModule = {
       params: {
         pipeline: {
           source: { kind: 'presetTable', key: '@@PRESET_TABLE_KEY::sales' },
-          filters: [{ field: 'status', op: 'ne', value: 'Cancelled' }],
+          filters: [{ field: 'status', op: 'nin', value: NON_REVENUE_SALE_STATUSES }],
           dimensions: [{ type: 'field', field: 'isNewCustomer', label: 'Cliente Novo?' }],
           measures: [{ type: 'sum', field: 'totalAmount', alias: 'Receita' }],
         },
@@ -485,7 +485,7 @@ export const salesModule = {
       params: {
         pipeline: {
           source: { kind: 'presetTable', key: '@@PRESET_TABLE_KEY::sales' },
-          filters: [{ field: 'status', op: 'ne', value: 'Cancelled' }],
+          filters: [{ field: 'status', op: 'nin', value: NON_REVENUE_SALE_STATUSES }],
           // customerId is a relation field - AggregatePipelineProcessor will automatically resolve to customer names
           dimensions: [{ type: 'field', field: 'customerId', label: 'Cliente' }],
           measures: [{ type: 'sum', field: 'totalAmount', alias: 'Receita' }],
@@ -514,7 +514,7 @@ export const salesModule = {
       params: {
         period: 'day',
         limit: 30, // Last 30 days
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
       },
     } as AnalyticsConfiguration,
     // --- 1.5 Receita por Categoria – Comparação e sazonalidade ---
@@ -540,7 +540,7 @@ export const salesModule = {
       params: {
         pipeline: {
           source: { kind: 'presetTable', key: '@@PRESET_TABLE_KEY::sales' },
-          filters: [{ field: 'status', op: 'ne', value: 'Cancelled' }],
+          filters: [{ field: 'status', op: 'nin', value: NON_REVENUE_SALE_STATUSES }],
           dimensions: [{ type: 'field', field: 'channel', label: 'Canal' }],
           measures: [{ type: 'sum', field: 'totalAmount', alias: 'Receita' }],
           sort: { by: 'measure', dir: 'desc' },
@@ -575,7 +575,7 @@ export const salesModule = {
       params: {
         period: 'month',
         monthsWindow: 12,
-        excludeStatuses: ['Cancelled'],
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         expensesTableKey: '@@PRESET_TABLE_KEY::expenses',
         expenseAmountField: 'amount',
         expenseDateField: 'paymentDate',
