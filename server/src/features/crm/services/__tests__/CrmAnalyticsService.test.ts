@@ -43,7 +43,7 @@ describe('CrmAnalyticsService — sem oportunidades, vazio e período padrão', 
     );
     const repository = { findTableByInternalName: jest.fn(async (_u: string, key: string) => tables[key] ?? null) };
     const dynamicTableService = { getAllTableData: jest.fn(async (_u: unknown, id: string) => (id === 'leads-t' ? rows : [])) };
-    const svc = new CrmAnalyticsService(dynamicTableService as any, repository as any);
+    const svc = new CrmAnalyticsService(dynamicTableService as any, new DynamicTableReaderService(repository as any));
     return svc.getAnalytics({ userId: 'u1', role: 'USER' } as any, {} as any);
   }
   const cards = (bundle: Awaited<ReturnType<typeof run>>) => Object.fromEntries(bundle.cards.map((c) => [c.name, c.value]));
