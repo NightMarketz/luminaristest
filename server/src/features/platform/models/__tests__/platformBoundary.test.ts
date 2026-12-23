@@ -2,6 +2,7 @@
  * Regra `PL1` do `.dependency-cruiser.cjs` (PAIS-NA-BORDA F2, critério 6): a pasta comum não importa outra feature.
  * Lê o config e confere os padrões contra caminhos de exemplo; quem percorre o grafo de imports é o `npm run check:arch`.
  */
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 interface Lado {
@@ -82,5 +83,40 @@ describe('M1 aceita paises/<cc>/public/ como porta, com as cercas de porta (item
     for (const nome of ['L5-policy-is-pure', 'L6-model-dto-are-leaves']) {
       expect(casa(regra(nome).to, PORTA)).toBe(true);
     }
+  });
+});
+
+describe('L6 libera por nome as portas puras de platform (dono, 23/12/2026)', () => {
+  const LIBERADAS = ['src/features/platform/public/dates.ts', 'src/features/platform/public/money.ts'];
+  const regra = (name: string): Regra => forbidden.find((r) => r.name === name)!;
+  const l6Reprova = (de: string, para: string): boolean => {
+    const { from, to } = regra('L6-model-dto-are-leaves');
+    return casa(from, de) && casa(to, para);
+  };
+  const FOLHAS = ['src/features/packages/models/validity.ts', 'src/features/dp/dtos/DpVinculoDto.ts'];
+
+  it.each(LIBERADAS)('model e dto importam %s', (porta) => {
+    expect(FOLHAS.map((folha) => l6Reprova(folha, porta))).toEqual([false, false]);
+  });
+
+  it.each([
+    'src/features/platform/public/audit.ts',
+    'src/features/platform/public/datesService.ts',
+    'src/features/platform/paises/br/public/dates.ts',
+    'src/features/accounting/public/dates.ts',
+  ])('model e dto seguem sem importar %s', (porta) => {
+    expect(FOLHAS.map((folha) => l6Reprova(folha, porta))).toEqual([true, true]);
+  });
+
+  it('a policy (L5) não ganha a liberação', () => {
+    expect(LIBERADAS.map((porta) => casa(regra('L5-policy-is-pure').to, porta))).toEqual([true, true]);
+  });
+
+  // A liberação só vale porque a porta é pura: se passar a reexportar um serviço, o motivo dela acaba.
+  it.each(LIBERADAS)('%s só reexporta de platform/models', (porta) => {
+    const arquivo = resolve(__dirname, '../../../../..', porta);
+    expect(existsSync(arquivo)).toBe(true);
+    const codigo = readFileSync(arquivo, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(codigo.trim()).toMatch(/^(export (type )?\{[^}]*\} from '\.\.\/models\/[\w.]+';\s*)+$/);
   });
 });

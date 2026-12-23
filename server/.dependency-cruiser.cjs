@@ -14,9 +14,10 @@ const PRISMA = '^src/lib/prisma\\.ts$';
 // F2 do ADR-PAIS-NA-BORDA (item 4): `paises/<cc>/public/` também é porta, com as mesmas cercas (M3, M4, L5/L6).
 const PUBLIC_DIR = '(public|paises/[^/]+/public)/';
 const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
-// F2 do ADR-PAIS-NA-BORDA (PR-F2-1): os caminhos antigos de datas e dinheiro são uma reexportação de uma linha da porta
-// de `platform`, até o PR-F2-5 trocar os importadores. Só esses dois arquivos escapam da L6; a isenção sai com eles.
-const SHIM_F2 = '^src/features/accounting/models/(dates|money)\\.ts$';
+// ADR-ARCH-BOUNDARIES §1.5 (dono, chat, 23/12/2026: "Sim, libera"): portas de `platform` que model e dto podem importar por
+// valor (L6). São funções puras de data e dinheiro, que só reexportam `platform/models/`; `platformBoundary.test.ts` confere
+// isso. Porta nova entra aqui por decisão do dono, nunca por curinga: `public/` também guarda serviço (a trilha de auditoria).
+const PORTA_PURA = '^src/features/platform/public/(dates|money)\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale
 // para toda feature, inclusive as que ainda vão nascer.
@@ -133,8 +134,8 @@ module.exports = {
       comment:
         'models/ e dtos/ são folhas de tipo/contrato: não importam camada executável. PAIS-NA-BORDA-F3 item 12 (F-F3-3 a, ' +
         '26/11): o registro de formato da borda (paises/<cc>/legalParameters/) também é folha — declara regra pura, nunca lê dado.',
-      from: { path: '(/(models|dtos)/|/paises/[^/]+/legalParameters/)', pathNot: `(${TEST}|${SHIM_F2})` },
-      to: { path: `(/repositories/|/services/|/controllers/|^src/routes/|${PRISMA}|${PUBLIC_EXEC})` },
+      from: { path: '(/(models|dtos)/|/paises/[^/]+/legalParameters/)', pathNot: TEST },
+      to: { path: `(/repositories/|/services/|/controllers/|^src/routes/|${PRISMA}|${PUBLIC_EXEC})`, pathNot: PORTA_PURA },
     },
     // ---- §2.1 DynamicTable × Prisma first-class ----
     {
