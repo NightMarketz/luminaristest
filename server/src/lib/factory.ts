@@ -156,6 +156,7 @@ import { DocumentService } from '../features/documents/services/DocumentService'
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
+import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
 import { CrmPipelineService } from '../features/crm/services/CrmPipelineService';
@@ -1342,15 +1343,18 @@ export class ApplicationFactory {
       this.policies.chatMessage
     );
 
+    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
+    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
+
     const crmPipelineService = new CrmPipelineService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
     );
 
     const crmAnalyticsService = new CrmAnalyticsService(
       dynamicTableService,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     // Sale cancellation/return transitions (Incremento D) — orchestration over
@@ -2544,7 +2548,7 @@ export class ApplicationFactory {
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
       crmReport: new CrmReportService(
         dynamicTableService,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.crmReportDefinition,
         this.policies.crmReportDefinition,
         this.repositories.ptaxRate,

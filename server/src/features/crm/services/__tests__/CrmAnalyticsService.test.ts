@@ -1,3 +1,4 @@
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { CrmAnalyticsService } from '../CrmAnalyticsService';
 
 // Lacuna (teste vivo 2026-09-25): o analytics só lê `leads` — uma oportunidade Ganha (a
@@ -21,7 +22,7 @@ describe('CrmAnalyticsService — oportunidades', () => {
     const dynamicTableService = {
       getAllTableData: jest.fn(async (_u: unknown, tableId: string) => data[tableId] ?? []),
     };
-    const svc = new CrmAnalyticsService(dynamicTableService as any, repository as any);
+    const svc = new CrmAnalyticsService(dynamicTableService as any, new DynamicTableReaderService(repository as any));
 
     const bundle = await svc.getAnalytics({ userId: 'u1', role: 'USER' } as any, {} as any);
 
