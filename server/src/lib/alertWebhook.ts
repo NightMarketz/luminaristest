@@ -74,6 +74,8 @@ export const ALERT_SOURCES = [
   'subledger_redrive',
   // BE-INCR-TEAMMATES PR-7 item 33: a passada que marca as propostas vencidas.
   'proposal_expiry',
+  // BE-INCR-RECUPERAR-SENHA item 15: o remetente de e-mail da plataforma e o ciclo que esvazia a fila.
+  'platform_mail',
 ] as const;
 
 export const ALERT_EVENTS = [

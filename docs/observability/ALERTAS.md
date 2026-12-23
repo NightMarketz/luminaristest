@@ -53,6 +53,7 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-016` | `data_exchange_stale_sweep` | `job_failed` | `job.failed` (`error`) | `high` | Exceção na varredura periódica de jobs de exportação presos em `PROCESSING`. | Inspecionar `job.failed` da varredura e saúde do SQLite. | `false` |
 | `ALT-017` | `subledger_redrive` | `blocked_permanent` | Persistido em `reconcile_pendings` (`alertedAt`) | `high` | Pendência determinística permanente em cancelamento/estorno de subrazão (1 alerta por captura). | Consultar pendência por `sourceType`/`sourceId`/`reasonCode`, resolver bloqueio contábil e reconciliar. | `false` |
 | `ALT-018` | `proposal_expiry` | `job_failed` | `job.failed` (`error`) | `warning` | Exceção na passada que marca `EXPIRED` as propostas `PENDING` com prazo vencido. | Inspecionar `job.failed` da passada e saúde do SQLite. Proposta vencida não executa mesmo com o job parado (confirmar responde 409). | `false` |
+| `ALT-019` | `platform_mail` | `job_failed` | `job.failed` (`error`) | `high` | Exceção no ciclo que envia a fila de e-mail e fecha o que se perdeu. | Inspecionar `job.failed` de `email_delivery` e saúde do SQLite. A fila sai no ciclo seguinte; link de senha não enviado precisa ser pedido de novo. | `false` |
 
 ---
 

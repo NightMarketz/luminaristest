@@ -4,6 +4,7 @@ import { getVecIndex } from './lib/vector/sqliteVec';
 import { vecOrphanSweepScheduler } from './jobs/VecOrphanSweepScheduler';
 import { dataExchangeStaleSweepScheduler } from './jobs/DataExchangeStaleSweepScheduler';
 import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
+import { emailDeliveryScheduler } from './jobs/EmailDeliveryScheduler';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 import { sendAlertWebhook } from './lib/alertWebhook';
@@ -64,6 +65,7 @@ async function bootstrap(): Promise<void> {
     vecOrphanSweepScheduler.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9: vetor sem Chunk, diário
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
     proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
+    emailDeliveryScheduler.start(); // BE-INCR-RECUPERAR-SENHA item 14: fila de e-mail, a cada 60 s
   });
 }
 
@@ -125,6 +127,7 @@ function gracefulShutdown() {
   legalParamsRecalcScheduler.stop();
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
+  emailDeliveryScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);
