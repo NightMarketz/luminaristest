@@ -371,7 +371,20 @@ describe('dispatchDue (item 9)', () => {
     expect(transport.sent).toHaveLength(4);
   });
 
-  it('o processo cai entre assumir e enviar: UNCERTAIN aos 10 min, sem corpo e sem reenvio (critério 23)', async () => {
+  it('queda depois de assumir e antes de chamar o transporte: UNCERTAIN, e nada é enviado', async () => {
+    const repo = new EmailMessageRepository();
+    const transport = new FakeTransport();
+    const { messageId } = await port(transport).enqueue(SCOPE, notice());
+    const now = at(0);
+    expect(await repo.claim(messageId, now, { since: at(-24 * 60), platformCap: 40, resetCap: 30 })).toBe(true);
+
+    await port(transport).dispatchDue(at(11));
+    await port(transport).dispatchDue(at(24 * 60));
+    expect(await row(messageId)).toMatchObject({ status: 'UNCERTAIN', body: null });
+    expect(transport.sent).toHaveLength(0);
+  });
+
+  it('o processo morre com o envio em voo: UNCERTAIN aos 10 min, sem corpo e sem reenvio (critério 23)', async () => {
     const dead = new FakeTransport();
     dead.reply = hang;
     const { messageId } = await port(dead).enqueue(SCOPE, notice());
