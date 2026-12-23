@@ -41,6 +41,7 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPayableRepository } from '../repositories/IPayableRepository';
 import type { IIbsCbsPacoteRepository } from '../repositories/IIbsCbsPacoteRepository';
 import type { IBankSettlementRepository } from '../repositories/IBankSettlementRepository';
+import { daApuracaoComLancamento, describeApuracao, mesmaUnidade } from '../models/rotulosMensagem';
 import { antecipacaoIbsCbsMes, CBS_RATE_PENDING_MESSAGE, CBS_RATE_PENDING_SENATE_RES } from '../models/ibsCbsAntecipacao';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
@@ -324,7 +325,7 @@ export class IbsCbsAssessmentService {
     const s: AccountingScope = { ...scope, unitId: row.unitId };
     let entry = await this.postingService.findEntryBySource(s, IBS_CBS_PROVISION_SOURCE_TYPE, row.id);
     if (entry && (entry.reversedById || entry.status !== 'Posted')) {
-      throw new ValidationError(`A reclassificação da apuração '${row.id}' (${entry.id}) foi estornada fora do fluxo — substitua a apuração para lançar de novo.`);
+      throw new ValidationError(`A reclassificação ${daApuracaoComLancamento(scope, row, entry)} foi estornada fora do fluxo — substitua a apuração para lançar de novo.`);
     }
     if (!entry) {
       const fp = await this.fiscalProfileRepo.findByScope(s);
@@ -334,7 +335,11 @@ export class IbsCbsAssessmentService {
       const servico = valor('RECLASSIFICACAO_SERVICO');
       const revenda = valor('RECLASSIFICACAO_REVENDA');
       if (servico + revenda !== documentos) {
-        throw new ValidationError(`apuração '${row.id}': reclassificação (${servico} + ${revenda}) difere dos débitos dos documentos (${documentos}).`);
+        throw new ValidationError(
+          mesmaUnidade(scope, row)
+            ? `${describeApuracao(scope, row)}: reclassificação (${servico} + ${revenda}) difere dos débitos dos documentos (${documentos}).`
+            : 'outra apuração: a reclassificação difere dos débitos dos documentos.',
+        );
       }
       const creditos = row.creditosCents;
       const recuperar = creditos > 0n
@@ -381,7 +386,7 @@ export class IbsCbsAssessmentService {
   private async contaDoPerfil(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
     if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} '${id}' não existe neste escopo.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`);
     return account.code;
   }
 

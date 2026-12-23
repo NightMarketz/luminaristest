@@ -10,6 +10,8 @@ import type { TenantKitState } from './classifyKitDiff';
 export interface KitTenantStatePort {
   /** `years` = as versões de referencial que o kit alvo traz (ano congelado e regime são lidos para elas). */
   load(years: string[]): Promise<Omit<TenantKitState, 'activeEventBindings' | 'overrides'>>;
+  /** Nome da unidade para a mensagem de erro; `null` = sem nome cadastrado. */
+  unitName(): Promise<string | null>;
 }
 
 /** Escritas que a atualização e o aceitar fazem fora do que a instalação já tinha (emendas E-12.2 e E-12.3). */

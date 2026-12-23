@@ -8,6 +8,7 @@ import type { ITaxOptimizationRepository, TaxOptimizationPolicyData } from '../r
 import type { AuditService } from './AuditService';
 import type { DecideSuggestionInput, ServiceCostEvidenceInput, SuggestionStatus, UpdateTaxOptimizationPolicyInput } from '../dtos/TaxOptimizationDto';
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeToday } from '../models/dates';
+import { describeSugestao } from '../models/rotulosMensagem';
 import {
   CRITERIO_CARGA_LEGAL_BASIS,
   FISCAL_GUARD_BLOCKED,
@@ -294,7 +295,7 @@ export class TaxOptimizationService {
         { decidedById: scope.actorUserId, decidedAt: new Date(), decisionReason: input.reason ?? null },
         tx,
       );
-      if (!decided) throw new ConflictError(`Sugestão '${id}' já foi decidida ou substituída.`, 'SUGESTAO_JA_DECIDIDA');
+      if (!decided) throw new ConflictError(`A ${describeSugestao(scope, found)} já foi decidida ou substituída.`, 'SUGESTAO_JA_DECIDIDA');
       let policyId = '';
       if (decided.practice === 'CRITERIO_CARGA') {
         const calc = decided.calc as { criterioAlocacao?: string; pisoServico?: string; vigenteDesde?: string };
@@ -335,7 +336,7 @@ export class TaxOptimizationService {
         { decidedById: scope.actorUserId, decidedAt: new Date(), decisionReason: input.reason ?? null },
         tx,
       );
-      if (!decided) throw new ConflictError(`Sugestão '${id}' já foi decidida ou substituída.`, 'SUGESTAO_JA_DECIDIDA');
+      if (!decided) throw new ConflictError(`A ${describeSugestao(scope, found)} já foi decidida ou substituída.`, 'SUGESTAO_JA_DECIDIDA');
       await this.auditService.append(tx, scope, {
         actorUserId: scope.actorUserId,
         eventType: SUGGESTION_REJECTED,

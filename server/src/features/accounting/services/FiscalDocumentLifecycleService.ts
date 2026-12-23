@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { SubstituicaoBloqueadaError } from '../../../lib/errors';
 import { foraDaJanela, janelaEventos } from '../models/janelaEventos';
 import { cancelamentoEmVoo, desfechoDaAnalise, EVENTOS_POR_TICK, nomeDaNota } from '../models/eventosNfse';
+import { describeDocumentoFiscal } from '../models/rotulosMensagem';
 import { invariantesSubstituicao } from '../models/substituicaoInvariantes';
 import type { DpsManualPayload, DpsPayload, SubstMotivo } from '../dtos/DpsPayloadDto';
 import { NfePayloadSchema, NfePayloadSemNumeracaoSchema } from '../dtos/NfePayloadDto';
@@ -1810,7 +1811,7 @@ export class FiscalDocumentLifecycleService {
     // efeito-irreversivel-antes-do-gate-autoritativo); a checagem autoritativa é a de dentro da tx (insideTx).
     const jaUsada = await this.repo.findByChaveOuCodigo(scope, nota.chaveAcesso);
     if (jaUsada && jaUsada.id !== doc.id) {
-      throw new AppError(`dfe_identidade_divergente: chave já registrada no documento ${jaUsada.id}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
+      throw new AppError(`dfe_identidade_divergente: chave já registrada em ${describeDocumentoFiscal(scope, jaUsada)}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
     }
 
     const releitura = toReleituraJson(divergencias);
@@ -1839,7 +1840,7 @@ export class FiscalDocumentLifecycleService {
         insideTx: async (tx) => {
           const outro = await this.repo.findByChaveOuCodigo(scope, nota.chaveAcesso, tx);
           if (outro && outro.id !== doc.id) {
-            throw new AppError(`dfe_identidade_divergente: chave já registrada no documento ${outro.id}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
+            throw new AppError(`dfe_identidade_divergente: chave já registrada em ${describeDocumentoFiscal(scope, outro)}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
           }
         },
       },

@@ -1328,7 +1328,7 @@ export class SimplesApuracaoService {
   private async conta(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
     if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade.`);
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} '${id}' não existe neste escopo.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada nesta unidade.`);
     return account.code;
   }
 

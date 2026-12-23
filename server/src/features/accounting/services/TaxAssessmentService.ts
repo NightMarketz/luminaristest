@@ -88,6 +88,7 @@ import {
   type ResultadoApuracaoAnual,
 } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
+import { daApuracaoComLancamento, describeApuracoes, supersedesNaoCasa } from '../models/rotulosMensagem';
 import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
@@ -462,14 +463,13 @@ export class TaxAssessmentService {
       // Um só CONFIRMED por (PJ, ano, tributo, período) (item 14).
       const vivos = confirmados.filter((r) => r.periodo === periodo);
       const supersedes = input.supersedesIds ?? [];
-      const estranhos = supersedes.filter((id) => !vivos.some((r) => r.id === id));
-      if (estranhos.length > 0) {
-        throw new ConflictError(`supersedesIds [${estranhos.join(', ')}] não é a apuração CONFIRMED viva de ${periodo}/${ano}.`, 'TAX_ASSESSMENT_SUPERSEDES');
+      if (supersedes.some((id) => !vivos.some((r) => r.id === id))) {
+        throw new ConflictError(supersedesNaoCasa(scope, `${periodo}/${ano}`, vivos), 'TAX_ASSESSMENT_SUPERSEDES');
       }
       const naoNomeados = vivos.filter((r) => !supersedes.includes(r.id));
       if (naoNomeados.length > 0) {
         throw new ConflictError(
-          `${periodo}/${ano} já tem apuração confirmada (${naoNomeados.map((r) => `${r.tributo} ${r.id}`).join(', ')}) — para substituir, informe supersedesIds.`,
+          `${periodo}/${ano} já tem apuração confirmada (${describeApuracoes(scope, naoNomeados)}) — para substituir, informe supersedesIds.`,
           'TAX_ASSESSMENT_ALREADY_CONFIRMED',
         );
       }
@@ -668,7 +668,7 @@ export class TaxAssessmentService {
     if (entry && (entry.reversedById || entry.status !== 'Posted')) {
       // A fonte é a chave de idempotência do `postEntry`: um lançamento estornado fora do fluxo não pode ser re-postado
       // nem vinculado (re-verificação do review do PR-3, ADV5). Corrigir = substituir a apuração.
-      throw new ValidationError(`A provisão da apuração '${row.id}' (${entry.id}) foi estornada fora do fluxo — substitua a apuração para provisionar de novo.`);
+      throw new ValidationError(`A provisão ${daApuracaoComLancamento(scope, row, entry)} foi estornada fora do fluxo — substitua a apuração para provisionar de novo.`);
     }
     if (!entry) {
       const fp = await this.fiscalProfileRepo.findByScope(s);
@@ -785,7 +785,7 @@ export class TaxAssessmentService {
   private async contaDaProvisao(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
     if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} '${id}' não existe neste escopo.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`);
     return account.code;
   }
 
