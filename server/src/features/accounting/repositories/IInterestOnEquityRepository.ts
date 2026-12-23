@@ -72,8 +72,10 @@ export interface IInterestOnEquityRepository {
   markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean>;
   /** Commit 3 (CAS dentro da tx): `lalurEntryIds` null → as linhas gravadas. false = já gravadas. */
   setLalurEntryIds(ownerUserId: string, id: string, ids: string[], tx: Prisma.TransactionClient): Promise<boolean>;
-  /** Item 30 (CAS dentro da tx): `POSTED` → `CANCELLED`, liberando o @@unique (`vivoKey` = id). */
-  markCancelled(ownerUserId: string, id: string, cancelledById: string, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** CANCELLING PR-1 (CAS dentro da tx): `POSTED` → `CANCELLING` com quem pediu, gravado ANTES do estorno. false = o status mudou. */
+  casStartCancelling(ownerUserId: string, id: string, cancelledById: string, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** Item 30 (CAS dentro da tx): `CANCELLING` → `CANCELLED`, liberando o @@unique (`vivoKey` = id). */
+  markCancelled(ownerUserId: string, id: string, tx: Prisma.TransactionClient): Promise<boolean>;
   /**
    * Item 30 (L-IRD-4) — Σ dos débitos na conta com data ≥ `desde`, de lançamentos em `status` que não são `entryId` nem o
    * estorno dele (todas as unidades do dono).

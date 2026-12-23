@@ -10,6 +10,8 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { InterestOnEquityRepository } from '@/features/accounting/repositories/InterestOnEquityRepository';
+import { PostingService } from '@/features/accounting/services/PostingService';
+import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
@@ -305,5 +307,186 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
         spy.mockRestore();
       }
     });
+  });
+
+  // BE-INCR-CANCELAMENTO-CANCELLING PR-1 (lacuna L-20261124-060501-c4d3; forks F-CX-2 a e F-CX-3 a, dono, 25/11). A queda é
+  // injetada nas costuras reais (o estorno e o `markCancelled`), com serviços, repositórios e SQLite reais.
+  describe('CANCELLING PR-1 — o cancelamento do JCP grava a intenção antes do estorno e retoma de onde parou', () => {
+    const PRAZO = 20_000; // vários lançamentos por caso: folga para a máquina lenta do CI (L-20261217-012810-7cae)
+    const cancelar = (dono: Dono, id: string) => request(app).post(`${BASE}/${id}/cancel`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    const linha = (id: string) => prisma.interestOnEquityCalculation.findUniqueOrThrow({ where: { id } });
+    const estornos = (entryId: string) => prisma.journalEntry.findMany({ where: { sourceType: 'reversal', sourceId: entryId } });
+    const trilha = async (id: string) =>
+      (await prisma.auditEvent.findMany({ where: { targetId: id, eventType: { in: ['jcp.cancel_requested', 'interest_on_equity.cancelled'] } }, orderBy: { seq: 'asc' } })).map((e) => e.eventType);
+    const pendencia = (dono: Dono, id: string) => prisma.reconcilePendingItem.findFirst({ where: { userId: dono.id, unitId: dono.unitId, sourceType: 'jcp.cancel', sourceId: id } });
+    const escopo = (dono: Dono) => resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
+    const estornar = PostingService.prototype.reverseEntry;
+    afterEach(() => jest.restoreAllMocks());
+
+    it('item 1.3: gate ⇒ nada persiste (JCP pago, período fechado e lançamento conciliado recusam antes da intenção e do estorno)', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono);
+      const { id, entryId } = r.body.data;
+      const intacto = async () => [(await linha(id)).status, (await estornos(entryId)).length, await trilha(id), await pendencia(dono, id)];
+
+      await prisma.journalEntry.update({ where: { id: entryId }, data: { status: 'Reconciled' } });
+      const conciliado = await cancelar(dono, id);
+      expect([conciliado.status, conciliado.body.message]).toEqual([400, expect.stringContaining('conciliado')]);
+      expect(await intacto()).toEqual(['POSTED', 0, [], null]);
+      await prisma.journalEntry.update({ where: { id: entryId }, data: { status: 'Posted' } });
+
+      await prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status: 'HARD_CLOSED' } });
+      const fechado = await cancelar(dono, id);
+      expect([fechado.status, fechado.body.code]).toEqual([422, 'ACCOUNTING_PERIOD_NOT_OPEN']);
+      expect(await intacto()).toEqual(['POSTED', 0, [], null]);
+      await prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status: 'OPEN' } });
+
+      await lancar(dono, '2026-04-05', '2.1.7.02', '1.1.1.01', 100_000); // pagamento ao sócio
+      const pago = await cancelar(dono, id);
+      expect([pago.status, pago.body.code]).toEqual([409, 'JCP_JA_PAGO']);
+      expect(await intacto()).toEqual(['POSTED', 0, [], null]);
+    }, PRAZO);
+
+    it('item 1.3: queda ENTRE a intenção e o estorno ⇒ CANCELLING com o razão intacto; a nova chamada estorna uma vez e conclui', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono, { totalCents: 6_000_000 });
+      const { id, entryId } = r.body.data;
+      jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValueOnce(new Error('queda antes do estorno'));
+      expect((await cancelar(dono, id)).status).toBe(500);
+      const presa = await linha(id);
+      expect([presa.status, presa.cancelledById, presa.cancelledAt, (await estornos(entryId)).length]).toEqual(['CANCELLING', dono.id, null, 0]);
+      expect(await trilha(id)).toEqual(['jcp.cancel_requested']);
+      expect(await pendencia(dono, id)).toMatchObject({ reasonCode: 'CANCEL_REDRIVE_FAILED', resolvedAt: null, alertedAt: null });
+
+      const de2 = await cancelar(dono, id);
+      expect([de2.status, de2.body.data.status, (await estornos(entryId)).length]).toEqual([200, 'CANCELLED', 1]);
+      expect(await trilha(id)).toEqual(['jcp.cancel_requested', 'interest_on_equity.cancelled']);
+      expect(await parteA(dono)).toHaveLength(0);
+      expect((await pendencia(dono, id))?.resolvedAt).not.toBeNull(); // concluir pela retomada fecha a bandeja, sem rescan
+    }, PRAZO);
+
+    it('item 1.3: queda ENTRE o estorno e a conclusão ⇒ CANCELLING com a Parte A viva; com o período já fechado, a nova chamada conclui sem 2º estorno', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono, { totalCents: 6_000_000 });
+      const { id, entryId } = r.body.data;
+      jest.spyOn(InterestOnEquityRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda depois do estorno'));
+      expect((await cancelar(dono, id)).status).toBe(500);
+      expect([(await linha(id)).status, (await estornos(entryId)).length, (await parteA(dono)).length]).toEqual(['CANCELLING', 1, 2]);
+      expect(await trilha(id)).toEqual(['jcp.cancel_requested']);
+
+      await prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status: 'HARD_CLOSED' } });
+      const de2 = await cancelar(dono, id);
+      expect([de2.status, de2.body.data.status, (await estornos(entryId)).length]).toEqual([200, 'CANCELLED', 1]);
+      expect(await trilha(id)).toEqual(['jcp.cancel_requested', 'interest_on_equity.cancelled']);
+      expect(await parteA(dono)).toHaveLength(0);
+      const fim = await linha(id);
+      expect([fim.vivoKey, fim.cancelledById, fim.cancelledAt === null]).toEqual([id, dono.id, false]);
+
+      const de3 = await cancelar(dono, id); // F-CX-2, pergunta derivada: o 409 de hoje fica
+      expect([de3.status, de3.body.code]).toEqual([409, 'JCP_NAO_POSTADO']);
+      expect(await trilha(id)).toHaveLength(2);
+    }, PRAZO);
+
+    it('dois cancelamentos simultâneos ⇒ um só estorno, uma só trilha e nenhuma pendência aberta, mesmo que o 1º falhe depois de o 2º concluir', async () => {
+      for (const primeiroFalha of [false, true]) {
+        const dono = await cenario();
+        const { r } = await confirmar(dono);
+        const { id, entryId } = r.body.data;
+        // O 2º cancelamento entra inteiro entre a intenção e o estorno do 1º: intercalação fixa, não depende do relógio.
+        let segundo: request.Response | undefined;
+        jest.spyOn(PostingService.prototype, 'reverseEntry').mockImplementationOnce(async function (this: PostingService, ...args) {
+          segundo = await cancelar(dono, id);
+          if (primeiroFalha) throw new Error('banco ocupado');
+          return estornar.apply(this, args);
+        });
+        const primeiro = await cancelar(dono, id);
+        expect([primeiro.status, primeiro.body.data?.status, segundo?.status, segundo?.body.data?.status]).toEqual([200, 'CANCELLED', 200, 'CANCELLED']);
+        expect(await estornos(entryId)).toHaveLength(1);
+        expect(await trilha(id)).toEqual(['jcp.cancel_requested', 'interest_on_equity.cancelled']);
+        expect(await pendencia(dono, id)).toBeNull();
+      }
+    }, PRAZO);
+
+    it('dois cancelamentos disparados juntos (a corrida real é a do CI Linux; o SQLite serializa no Windows) ⇒ um só estorno e uma só trilha', async () => {
+      const dono = await cenario();
+      const alvo = (await confirmar(dono)).r.body.data;
+      const juntos = await Promise.all([cancelar(dono, alvo.id), cancelar(dono, alvo.id)]);
+      expect(juntos.map((x) => x.status).every((s) => s === 200 || s === 409)).toBe(true);
+      expect([(await linha(alvo.id)).status, (await estornos(alvo.entryId)).length, (await trilha(alvo.id)).length]).toEqual(['CANCELLED', 1, 2]);
+    }, PRAZO);
+
+    it('item 1.4: baixa lançada entre o estorno e a conclusão ⇒ 409, pendência permanente e nenhum CANCELLED; estornada a baixa, a retomada conclui', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono);
+      const { id, entryId } = r.body.data;
+      jest.spyOn(PostingService.prototype, 'reverseEntry').mockImplementationOnce(async function (this: PostingService, ...args) {
+        const feito = await estornar.apply(this, args);
+        await lancar(dono, '2026-04-05', '2.1.7.02', '1.1.1.01', 100_000);
+        return feito;
+      });
+      const um = await cancelar(dono, id);
+      expect([um.status, um.body.code, (await linha(id)).status, (await estornos(entryId)).length]).toEqual([409, 'JCP_JA_PAGO', 'CANCELLING', 1]);
+      const p = await pendencia(dono, id);
+      expect([p?.reasonCode, p?.resolvedAt, p?.alertedAt === null, p?.attempts]).toEqual(['JCP_JA_PAGO', null, false, 1]);
+
+      const dois = await cancelar(dono, id);
+      expect([dois.status, dois.body.code, (await linha(id)).status, (await estornos(entryId)).length]).toEqual([409, 'JCP_JA_PAGO', 'CANCELLING', 1]);
+      expect(await trilha(id)).toEqual(['jcp.cancel_requested']);
+
+      const baixa = await prisma.journalEntry.findFirstOrThrow({ where: { userId: dono.id, sourceType: 'manual', date: new Date('2026-04-05') } });
+      await getFactory().getPostingService().reverseEntry(escopo(dono), { unitId: dono.unitId, lancamentoId: baixa.id, reversalPostingDate: '2026-04-05', reason: 'baixa indevida' });
+      const tres = await cancelar(dono, id);
+      expect([tres.status, tres.body.data?.status, (await estornos(entryId)).length]).toEqual([200, 'CANCELLED', 1]);
+      expect(await pendencia(dono, id)).toMatchObject({ alertedAt: null, resolvedAt: expect.any(Date) });
+    }, PRAZO);
+
+    it('item 1.4: baixa lançada com a intenção gravada e o razão ainda intacto ⇒ a retomada recusa ANTES do estorno', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono);
+      const { id, entryId } = r.body.data;
+      jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValueOnce(new Error('queda antes do estorno'));
+      await cancelar(dono, id);
+      await lancar(dono, '2026-04-05', '2.1.7.02', '1.1.1.01', 100_000);
+      const res = await cancelar(dono, id);
+      expect([res.status, res.body.code, (await linha(id)).status, (await estornos(entryId)).length]).toEqual([409, 'JCP_JA_PAGO', 'CANCELLING', 0]);
+    }, PRAZO);
+
+    it('item 1.6: reconcileLancamento sobre CANCELLING devolve a view e não relança; item 1.7: o DARF do mês segue contando o JCP até CANCELLED', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono);
+      const { id } = r.body.data;
+      const darf = async () => (await request(app).get(`${BASE}/irrf`).set(authHeader(dono)).query({ unitId: dono.unitId, competencia: '2026-03' })).body.data.totalCents;
+      jest.spyOn(InterestOnEquityRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda depois do estorno'));
+      await cancelar(dono, id);
+      const rec = await request(app).post(`${BASE}/${id}/lancamento`).set(authHeader(dono)).send({ unitId: dono.unitId });
+      expect([rec.status, rec.body.data.status, (await lancamentos(dono)).length, await darf()]).toEqual([200, 'CANCELLING', 1, 175_000]);
+      expect((await confirmar(dono)).r.body.code).toBe('JCP_JA_CONFIRMADO_NO_PERIODO'); // o período só abre no CANCELLED
+      await cancelar(dono, id);
+      expect(await darf()).toBe(0);
+    }, PRAZO);
+
+    it('item 1.8: redriveCancelling conclui, classifica a falha e é no-op fora de CANCELLING; o rescan da bandeja o despacha por jcp.cancel', async () => {
+      const dono = await cenario();
+      const { r } = await confirmar(dono);
+      const { id, entryId } = r.body.data;
+      const servico = getFactory().getInterestOnEquityService();
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'completed' }); // POSTED: nada a concluir
+      expect([(await linha(id)).status, (await estornos(entryId)).length]).toEqual(['POSTED', 0]);
+
+      const espiao = jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValue(new Error('queda antes do estorno'));
+      await cancelar(dono, id);
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'still_pending' });
+      espiao.mockRestore();
+      await prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status: 'HARD_CLOSED' } });
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'blocked', code: 'ACCOUNTING_PERIOD_NOT_OPEN' });
+      expect(await retryOneReconcilePendingItem(escopo(dono), { sourceType: 'jcp.cancel', sourceId: id })).toEqual({ outcome: 'still_pending' });
+      expect(await pendencia(dono, id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', resolvedAt: null, alertedAt: null });
+
+      await prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status: 'OPEN' } });
+      expect(await retryOneReconcilePendingItem(escopo(dono), { sourceType: 'jcp.cancel', sourceId: id })).toEqual({ outcome: 'resolved' });
+      expect(await servico.redriveCancelling(escopo(dono), id)).toEqual({ outcome: 'completed' }); // 2ª passada: idempotente
+      expect([(await linha(id)).status, (await estornos(entryId)).length, await trilha(id)]).toEqual(['CANCELLED', 1, ['jcp.cancel_requested', 'interest_on_equity.cancelled']]);
+      expect((await pendencia(dono, id))?.resolvedAt).not.toBeNull();
+    }, PRAZO);
   });
 });
