@@ -33,6 +33,8 @@ const NAO_CONTABEIS = [
   'TeammateRoutine',
   'McpServer',
   'AgentChannel',
+  // BE-INCR-RECUPERAR-SENHA: registro de envio da porta de e-mail; como a trilha, o reset não apaga.
+  'EmailMessage',
 ];
 
 type ModelInfo = { name: string; fields: Set<string> };
