@@ -69,6 +69,7 @@ export const PURGE_CLASS: Record<string, PurgeClass> = {
   FixedAssetClass: 'contabil-fiscal',
   InterestOnEquityCalculation: 'contabil-fiscal',
   InventoryItem: 'contabil-fiscal',
+  StockAdjustment: 'contabil-fiscal',
   IssBeneficioMunicipal: 'contabil-fiscal',
   KitInstallation: 'contabil-fiscal',
   LalurEntry: 'contabil-fiscal',
