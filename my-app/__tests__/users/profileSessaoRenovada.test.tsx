@@ -5,8 +5,8 @@ import { render, screen, cleanup, act, fireEvent, waitFor } from '@testing-libra
 (globalThis as unknown as { React: typeof React }).React = React;
 
 /**
- * Trocar a própria senha derruba todas as sessões da conta (servidor). A tela de perfil não pode deslogar quem trocou:
- * ela guarda a sessão nova que o servidor devolve; sem sessão nova (troca só de nome), o cookie não é tocado.
+ * Trocar a própria senha derruba todas as sessões da conta (servidor). A sessão nova deste aparelho vem no cookie
+ * `httpOnly` da própria resposta (FIX-AUTH-CONTA-19, item 11): a tela não grava nada, mesmo com o token ainda no corpo.
  */
 
 const auth = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const auth = vi.hoisted(() => ({
 }));
 const cookies = vi.hoisted(() => ({ setCookie: vi.fn() }));
 const userService = vi.hoisted(() => ({
-  updateOwnProfile: vi.fn(),
+  updateProfile: vi.fn(),
   updatePreferences: vi.fn(),
 }));
 
@@ -49,28 +49,14 @@ async function enviar(campos: Record<string, string>) {
   });
 }
 
-describe('perfil — sessão nova ao trocar a própria senha', () => {
-  it('guarda o token novo no cookie até o prazo devolvido pelo servidor', async () => {
-    const expiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-    userService.updateOwnProfile.mockResolvedValue({ user: { ...auth.user }, session: { token: 'novo.tok.en', expiresAt } });
+describe('perfil — trocar a própria senha', () => {
+  it('não grava cookie nenhum na tela e não mostra erro', async () => {
+    userService.updateProfile.mockResolvedValue({ ...auth.user });
 
     await enviar({ password: 'Aa1-nova-senha', currentPassword: 'Aa1-senha-atual' });
 
-    await waitFor(() => expect(cookies.setCookie).toHaveBeenCalledTimes(1));
-    const [nome, valor, opcoes] = cookies.setCookie.mock.calls[0];
-    expect(nome).toBe('auth_token');
-    expect(valor).toBe('novo.tok.en');
-    expect(opcoes.maxAge).toBeGreaterThan(3 * 24 * 60 * 60 - 60);
-    expect(opcoes.maxAge).toBeLessThanOrEqual(3 * 24 * 60 * 60);
-    expect(screen.queryByText(/senha atual está incorreta/i)).toBeNull();
-  });
-
-  it('sem sessão nova (troca só de nome), o cookie da sessão não é tocado', async () => {
-    userService.updateOwnProfile.mockResolvedValue({ user: { ...auth.user, name: 'Novo' }, session: null });
-
-    await enviar({ name: 'Novo' });
-
-    await waitFor(() => expect(userService.updateOwnProfile).toHaveBeenCalled());
+    await waitFor(() => expect(userService.updateProfile).toHaveBeenCalled());
     expect(cookies.setCookie).not.toHaveBeenCalled();
+    expect(screen.queryByText(/senha atual está incorreta/i)).toBeNull();
   });
 });

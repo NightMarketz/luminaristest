@@ -14,7 +14,7 @@ const auth = vi.hoisted(() => ({
   user: { id: 'u-1', username: 'comum', email: 'comum@test.co', name: 'Comum', role: 'USER', locale: 'pt', currency: 'BRL' } as Record<string, unknown>,
 }));
 const userService = vi.hoisted(() => ({
-  updateOwnProfile: vi.fn(async (_id: string, data: Record<string, unknown>) => ({ user: { ...auth.user, ...data }, session: null })),
+  updateProfile: vi.fn(async (_id: string, data: Record<string, unknown>) => ({ ...auth.user, ...data })),
   updatePreferences: vi.fn(),
 }));
 
@@ -51,8 +51,8 @@ describe('perfil — troca de e-mail leva a senha atual (H2 21-1)', () => {
     await act(async () => {
       fireEvent.submit(container.querySelector('form')!);
     });
-    await waitFor(() => expect(userService.updateOwnProfile).toHaveBeenCalled());
-    expect(userService.updateOwnProfile.mock.calls[0][1]).toEqual(
+    await waitFor(() => expect(userService.updateProfile).toHaveBeenCalled());
+    expect(userService.updateProfile.mock.calls[0][1]).toEqual(
       expect.objectContaining({ email: 'novo@test.co', currentPassword: 'OldPass1' }),
     );
   });

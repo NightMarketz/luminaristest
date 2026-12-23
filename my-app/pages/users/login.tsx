@@ -6,7 +6,6 @@ import withAuth from '../../lib/hoc/withAuth';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
-import { setCookie } from 'cookies-next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 import { notify } from '../../lib/notifications/notify';
 import { AuthService } from '../../lib/services/auth.service';
@@ -53,13 +52,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
     try {
       const result = await AuthService.login({ ...formData, rememberMe });
 
-      setCookie('auth_token', result.data.token, {
-        maxAge: rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24, // 30 dias se lembrar, senão 24h
-        path: '/',
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
-      });
-
+      // A sessão já está no cookie `httpOnly` que o servidor gravou nesta resposta.
       login({
         ...result.data.user,
         name: result.data.user.name ?? '',
