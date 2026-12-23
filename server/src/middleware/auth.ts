@@ -46,6 +46,10 @@ const publicApiRoutes: PublicRule[] = [
   { path: '/api', method: 'GET', match: 'exact' }, // API info banner
   { path: '/api/auth/login', method: 'POST', match: 'exact' },
   { path: '/api/auth/register', method: 'POST', match: 'exact' },
+  // BE-INCR-RECUPERAR-SENHA item 22 — quem esqueceu a senha não tem sessão; a prova é o segredo do link. Nunca `prefix`:
+  // debaixo do mesmo caminho nasce rota que exige sessão.
+  { path: '/api/auth/password-reset/request', method: 'POST', match: 'exact' },
+  { path: '/api/auth/password-reset/confirm', method: 'POST', match: 'exact' },
   { path: '/api/users', method: 'POST', match: 'exact' }, // public user registration
   { path: '/api/docs', method: 'GET', match: 'prefix' }, // swagger UI + openapi.json + static
   // BE-INCR-DFE (nó X10b, item 28, F-DFE-12) — o parceiro não tem credencial de sessão; a
