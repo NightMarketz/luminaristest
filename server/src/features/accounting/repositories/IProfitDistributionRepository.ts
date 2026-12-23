@@ -49,8 +49,10 @@ export interface IProfitDistributionRepository {
   existsDoSocio(ownerUserId: string, partnerId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
   /** Commit 2 (CAS): `PENDING_POST` sem lançamento → `POSTED` com `entryId`. false = outra chamada já vinculou. */
   markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean>;
-  /** Item 20 (CAS dentro da tx): `POSTED` → `CANCELLED`. false = o status mudou no meio. */
-  markCancelled(ownerUserId: string, id: string, data: { cancelledById: string; cancelReason: string | null }, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** CANCELLING PR-1 (CAS dentro da tx): `POSTED` → `CANCELLING` com quem pediu e o motivo, gravados ANTES do estorno. false = o status mudou. */
+  casStartCancelling(ownerUserId: string, id: string, data: { cancelledById: string; cancelReason: string | null }, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** Item 20 (CAS dentro da tx): `CANCELLING` → `CANCELLED`. false = o status mudou no meio. */
+  markCancelled(ownerUserId: string, id: string, tx: Prisma.TransactionClient): Promise<boolean>;
   /** O ato anexado da transição (item 14): documento de origem vivo do escopo (dono + unidade). */
   findSourceDocument(ownerUserId: string, unitId: string, id: string): Promise<SourceDocument | null>;
   /**

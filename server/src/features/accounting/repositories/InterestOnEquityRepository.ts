@@ -118,10 +118,18 @@ export class InterestOnEquityRepository implements IInterestOnEquityRepository {
     return r.count === 1;
   }
 
-  public async markCancelled(ownerUserId: string, id: string, cancelledById: string, tx: Prisma.TransactionClient): Promise<boolean> {
+  public async casStartCancelling(ownerUserId: string, id: string, cancelledById: string, tx: Prisma.TransactionClient): Promise<boolean> {
     const r = await tx.interestOnEquityCalculation.updateMany({
       where: { id, userId: ownerUserId, status: 'POSTED', deletedAt: null },
-      data: { status: 'CANCELLED', vivoKey: id, cancelledAt: new Date(), cancelledById },
+      data: { status: 'CANCELLING', cancelledById },
+    });
+    return r.count === 1;
+  }
+
+  public async markCancelled(ownerUserId: string, id: string, tx: Prisma.TransactionClient): Promise<boolean> {
+    const r = await tx.interestOnEquityCalculation.updateMany({
+      where: { id, userId: ownerUserId, status: 'CANCELLING', deletedAt: null },
+      data: { status: 'CANCELLED', vivoKey: id, cancelledAt: new Date() },
     });
     return r.count === 1;
   }
