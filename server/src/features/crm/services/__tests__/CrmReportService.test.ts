@@ -125,6 +125,19 @@ describe('itens 5, 6 e §9 E3 — fonte, join e campos contra o schema vivo', ()
     expect(await code(run(makeService(e).service, { source: 'leads', measures: [{ type: 'count' }] }, undefined, OTHER))).toBe('CRM_MODULE_NOT_INSTALLED');
   });
 
+  it('relação por id de tabela: a do dono dá o nome; a de outro usuário não é lida e o grupo mostra o id cru', async () => {
+    const porEtapa = async (donoDaEtapa: string) => {
+      const e = new FakeEngine();
+      const stages = e.addTable(donoDaEtapa, 'leadStages', [{ id: 's1', data: { name: 'Etapa Um' } }]);
+      const relation = { targetTable: stages.id };
+      e.addTable('owner', 'leads', [lead('a', { stageId: 's1' })], [{ name: 'stageId', label: 'stageId', type: 'relation', relation } as never]);
+      const out = await run(makeService(e).service, { source: 'leads', dimensions: [{ type: 'field', field: 'stageId' }], measures: [{ type: 'count' }] });
+      return { points: points(out.series[0]), leuEtapa: e.batches.some(([t]) => t === stages.id) };
+    };
+    expect(await porEtapa('owner')).toEqual({ points: [['Etapa Um', 1]], leuEtapa: true });
+    expect(await porEtapa('other')).toEqual({ points: [['s1', 1]], leuEtapa: false });
+  });
+
   it('salvar ok → campo renomeado no schema → run devolve REPORT_FIELD_NOT_FOUND {field}, não série vazia', async () => {
     const e = new FakeEngine();
     const t = e.addTable('owner', 'leads', [lead('a', { source: 'Web' })]);

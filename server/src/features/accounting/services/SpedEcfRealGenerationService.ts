@@ -21,7 +21,7 @@ import type { SpedEcfRealRequestDto } from '../dtos/SpedEcfRealDto';
 import { quarterWindows } from './SpedEcfGenerationService';
 import { serializeEcf, resolveEcfCodVer } from '../../../lib/ecf';
 import { natureToCodNat } from './SpedGenerationService';
-import { LALUR_MESES, findParteBPadrao, isLalurMes, isPrejuizoIndicador, periodoBounds, periodosParteB, type LalurLivro, type LalurMes } from '../models/Lalur.model';
+import { LALUR_MESES, findParteBPadrao, isLalurMes, isPrejuizoIndicador, periodoBounds, periodosParteB, type LalurLivro, type LalurMes } from '../paises/br/models/Lalur.model';
 import { mesesEmAtividade } from '../models/taxAssessmentCalcAnual';
 import { formaEfetiva } from './CompanyFiscalProfileService';
 import { LalurService, describeAjuste } from '../paises/br/services/LalurService';

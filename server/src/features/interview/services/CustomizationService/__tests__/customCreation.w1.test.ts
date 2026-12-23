@@ -17,6 +17,7 @@ import { applyModuleRemovals, resolveModuleSelection } from '../../../../dynamic
 import { CoreSystemPreset } from '../../../../dynamicTables/domain/presets';
 import { InterviewSessionNotFoundError } from '../../../models/InterviewSession.model';
 import type { ModuleKey } from '../../../../dynamicTables/domain/presets/modules/registry';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 jest.mock('../../../../../lib/openai/OpenAIService', () => ({ OpenAIService: { getInstance: () => ({}) } }));
 
@@ -30,8 +31,8 @@ const PV: ModuleKey[] = ['CRM-CAMP', 'PES-0', 'PES-FORN', 'VEN-0', 'VEN-SERV', '
 const SALAO_MODULOS: ModuleKey[] = ['CRM-0', 'CRM-1', ...PV];
 
 const setup = () => {
-  const sm = new StateManager(new FakeInterviewSessionRepository());
-  const svc = new CustomizationService(sm, {} as OpenAIService);
+  const sm = new StateManager(new FakeInterviewSessionRepository(), presetService);
+  const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
   return { sm, svc };
 };
 

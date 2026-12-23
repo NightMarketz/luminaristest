@@ -41,12 +41,12 @@ export function formatRelatedDisplayValue(record: RecordLike, displayField?: str
     const fallbackId = String((record as { id?: string }).id ?? '');
     if (!dataObj) return fallbackId;
 
-    if (displayField && dataObj[displayField] !== undefined) {
+    if (displayField && dataObj[displayField] != null) {
       return formatIfDate(dataObj[displayField]);
     }
 
     const nameKey = Object.keys(dataObj).find(k => /name|title|nome|titulo|fantasyName|companyName|leadName/i.test(k));
-    if (nameKey && dataObj[nameKey] !== undefined) {
+    if (nameKey && dataObj[nameKey] != null) {
       return formatIfDate(dataObj[nameKey]);
     }
 

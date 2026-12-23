@@ -737,7 +737,7 @@ export class DynamicTableService {
         const tableResults: Record<string, string> = {};
         for (const row of data) {
           const rowData = row.data as Record<string, unknown>;
-          if (displayField && rowData[displayField] !== undefined) {
+          if (displayField && rowData[displayField] != null) {
             tableResults[row.id] = String(rowData[displayField]);
           } else {
             // Fallback: pick the first string field, or just return ID

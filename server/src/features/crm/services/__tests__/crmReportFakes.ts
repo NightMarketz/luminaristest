@@ -2,6 +2,8 @@
  * Fakes do motor para os testes do CrmReportService (BE-INCR-CRM-REPORT-BUILDER PR-2). Tabelas em memória por dono;
  * `getTableDataStream` registra cada lote pedido (prova do E2: nada de lote depois do estouro do teto).
  */
+import type { DynamicTableReader } from '../../../dynamicTables/public/DynamicTableReader';
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import type { PtaxRate } from 'generated/prisma';
 import { Role } from '../../../users/models/User.model';
 import type { UserContext } from '../../../../types/UserContext';
@@ -83,16 +85,17 @@ export class FakeEngine {
     } as unknown as DynamicTableService;
   }
 
-  repository(): IDynamicTableRepository {
+  /** O leitor real sobre o repositório em memória: a guarda de posse do teste é a de produção. */
+  reader(): DynamicTableReader {
     const self = this;
-    return {
+    return new DynamicTableReaderService({
       async findTableByInternalName(userId: string, internalName: string) {
         return [...self.tables.values()].find((t) => t.userId === userId && t.internalName === internalName) ?? null;
       },
       async findTableById(id: string) {
         return self.tables.get(id) ?? null;
       },
-    } as unknown as IDynamicTableRepository;
+    } as unknown as IDynamicTableRepository);
   }
 }
 
@@ -148,6 +151,6 @@ export class FakePtaxRepo implements IPtaxRateRepository {
 export function makeService(engine: FakeEngine, now: Date = new Date('2026-09-28T18:00:00Z')) {
   const reports = new FakeReportRepo();
   const ptax = new FakePtaxRepo();
-  const service = new CrmReportService(engine.service(), engine.repository(), reports, new CrmReportDefinitionPolicy(), ptax, () => now);
+  const service = new CrmReportService(engine.service(), engine.reader(), reports, new CrmReportDefinitionPolicy(), ptax, () => now);
   return { service, reports, ptax };
 }

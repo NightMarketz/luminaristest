@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { accountingService } from '../../../lib/services/accounting.service';
 import type { TrialBalanceReport } from '../../../lib/services/accounting.service';
@@ -94,27 +95,38 @@ export function useAccountingData(governance?: GovernanceScope) {
     loadUnits();
   }, [loadUnits]);
 
+  const beginReport = useLatestRequest();
   const loadReport = useCallback(async (uid: string) => {
+    // Também quando não há o que buscar: a carga anterior em voo deixa de valer.
+    const isCurrent = beginReport();
     if (!uid || delegated) {
       setReport(null);
+      setLoadingReport(false);
       return;
     }
     setLoadingReport(true);
     setError(null);
     try {
       const r = await accountingService.getTrialBalance({ unitId: uid });
+      if (!isCurrent()) return;
       setReport(r);
     } catch {
+      if (!isCurrent()) return;
       setError(tRef.current('view.error.report', 'Falha ao carregar o balancete.'));
       setReport(null);
     } finally {
-      setLoadingReport(false);
+      if (isCurrent()) setLoadingReport(false);
     }
-  }, [tRef, delegated]);
+  }, [tRef, delegated, beginReport]);
 
   useEffect(() => {
     if (unitId) loadReport(unitId);
   }, [unitId, loadReport]);
+
+  // Refaz o balancete. É também o onLedgerChange/onSuccess dos painéis e do modal: NUNCA busca unidades (religar
+  // `loadingUnits` tira o livro do cliente da tela no modo contador e remonta os painéis — #1263, rodadas 2 e 3).
+  // Estável: um painel que guardou o `reload` antes de um `await` recarrega a unidade de agora, não a do clique.
+  const reload = useLatestCallback(() => loadReport(unitId));
 
   return {
     units,
@@ -127,8 +139,6 @@ export function useAccountingData(governance?: GovernanceScope) {
     unitsFailed,
     // Banner, falha ao carregar as unidades (`unitsFailed`): busca-as de novo.
     retryUnits: loadUnits,
-    // Refaz o balancete. É também o onLedgerChange/onSuccess dos painéis e do modal: NUNCA busca unidades (religar
-    // `loadingUnits` tira o livro do cliente da tela no modo contador e remonta os painéis — #1263, rodadas 2 e 3).
-    reload: () => loadReport(unitId),
+    reload,
   };
 }

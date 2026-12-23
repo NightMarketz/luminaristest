@@ -10,8 +10,8 @@
  * Comportamento correto esperado (o que o guarda afirma): com a DRE do exercício `INVALID`, a geração da ECD é recusada
  * com erro de negócio (4xx, sem criar job/arquivo), em vez de emitir J150 com o resultado incompleto.
  *
- * Forma da recusa: síncrona no POST, como as recusas que `generateEcd` já faz antes de criar o job (ValidationError →
- * 400). O guarda pede só "4xx e nenhum job", sem fixar classe de erro nem texto — a escolha é da sessão de correção.
+ * Forma da recusa: síncrona no POST, antes de criar o job: 422 `DRE_INCOMPLETA` nomeando a conta, o mesmo erro do LALUR,
+ * da DEFIS e da base do IRPJ/CSLL (BE-INCR-DRE-MAPEAMENTO item 18).
  *
  * O caso 2 é o vermelho; o caso 1 prova a pré-condição (a DRE é `INVALID` por causa da 3.7) e o caso 3 é o CONTROLE: o
  * mesmo exercício com a receita extra numa conta mapeada (3.1) gera a ECD (201) com J150 DRE_RESULTADO == Σ I355 — o
@@ -177,7 +177,7 @@ describe('L-20261126-205932-5235 — ECD não pode emitir J150 de DRE INVALID (c
     });
   });
 
-  it('GUARDA: com a DRE INVALID, a geração da ECD é recusada (4xx, nenhum job) em vez de emitir J150 incompleto', async () => {
+  it('GUARDA: com a DRE INVALID, a geração da ECD é recusada (422 DRE_INCOMPLETA, nenhum job) em vez de emitir J150 incompleto', async () => {
     const antes = await jobsEcd(UNIT_INVALID);
     const r = await request(app).post('/api/accounting/sped/ecd/generate').set(authHeader(dono)).send(ecdBody(UNIT_INVALID));
     const jobsCriados = (await jobsEcd(UNIT_INVALID)) - antes;
@@ -186,8 +186,8 @@ describe('L-20261126-205932-5235 — ECD não pode emitir J150 de DRE INVALID (c
     const evidencia = r.status === 201 ? resultadoJ150xI355(await baixar(UNIT_INVALID, r.body.data.id)) : undefined;
 
     // objectContaining (não toMatchObject): na falha o jest imprime o objeto recebido inteiro, com a evidência.
-    expect({ status: r.status, recusou: r.status >= 400 && r.status < 500, jobsCriados, evidencia }).toEqual(
-      expect.objectContaining({ recusou: true, jobsCriados: 0 }),
+    expect({ status: r.status, code: r.body.code, message: r.body.message, jobsCriados, evidencia }).toEqual(
+      expect.objectContaining({ status: 422, code: 'DRE_INCOMPLETA', message: expect.stringContaining(`${OUTRA_RECEITA} Outra Receita`), jobsCriados: 0 }),
     );
   });
 

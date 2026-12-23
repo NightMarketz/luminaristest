@@ -3,13 +3,13 @@ import { Message } from '../types/chat.types';
 import ReactMarkdown from 'react-markdown';
 
 interface ChatMessageListProps {
-  // De useChatInstance
+  // De useDocumentChatInstance
   isDuplicateInstance: boolean;
   errorInstance: string | null; // Usado para "Este chat já está aberto"
   isInstanceLoading: boolean;
   messages: Message[];
 
-  // De useChatMessages
+  // De useDocumentChatMessages
   isSendingMessage: boolean; // Para "Pensando..."
   messagesEndRef: RefObject<HTMLDivElement | null>;
 

@@ -73,8 +73,13 @@ vi.mock('../../../hooks/sales/useValidityNotice', () => ({
         reload: () => {},
     }),
 }));
-vi.mock('../../../services/FinanceService', () => ({
-    FinanceService: { createSaleWithItems: vi.fn(async () => 'sale-1') },
+vi.mock('../../../services/FinanceService', async (original) => ({
+    ...(await original<typeof import('../../../services/FinanceService')>()),
+    FinanceService: { updateSale: vi.fn(async () => ({})) },
+}));
+vi.mock('@/lib/services/sales.service', async (original) => ({
+    ...(await original<typeof import('@/lib/services/sales.service')>()),
+    salesService: { createSale: vi.fn(async () => ({ id: 'sale-1', data: {} })) },
 }));
 
 const rel = (name: string, targetTable: string) => ({ name, label: name, type: 'relation', relation: { targetTable } });

@@ -51,11 +51,11 @@ export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-neutral-200">{t('contasAReceber.withheldSummary.title', 'Impostos retidos pelos clientes')}</h3>
-          <p className="text-xs text-neutral-500">{t('contasAReceber.withheldSummary.subtitle', 'Vale o mês em que o dinheiro foi recebido.')}</p>
+          <p className="text-xs text-neutral-500">{t('contasAReceber.withheldSummary.subtitle', 'Vale o mês em que o dinheiro foi recebido. O estorno entra negativo no mês do estorno.')}</p>
         </div>
         <input
           type="month"
-          aria-label={t('contasAReceber.withheldSummary.month', 'Mês do recebimento')}
+          aria-label={t('contasAReceber.withheldSummary.month', 'Mês')}
           value={month}
           onChange={(e) => setMonth(e.target.value)}
           className="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:border-emerald-500 focus:outline-none"
@@ -69,7 +69,7 @@ export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
           <summary className="cursor-pointer text-neutral-200">
             <span className="font-medium">{s.tributo}</span>
             <span className="ml-3 tabular-nums">{formatCentsStr(s.totalCents)}</span>
-            <span className="ml-3 text-xs text-neutral-500">{t('contasAReceber.withheldSummary.count', 'Comprovantes: {{total}}', { total: s.linhas })}</span>
+            <span className="ml-3 text-xs text-neutral-500">{t('contasAReceber.withheldSummary.count', 'Lançamentos: {{total}}', { total: s.linhas })}</span>
           </summary>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-xs text-neutral-300">
@@ -85,7 +85,10 @@ export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
               <tbody>
                 {s.documentos.map((d, i) => (
                   <tr key={`${d.receivableId}-${i}`} className="border-t border-neutral-800">
-                    <td className="py-1 pr-3">{formatDate(d.recebimento)}</td>
+                    <td className="py-1 pr-3">
+                      {formatDate(d.recebimento)}
+                      {d.estorno && <span className="block text-red-300">{t('contasAReceber.withheldSummary.reversed', 'Estornado em')} {formatDate(d.estorno)}</span>}
+                    </td>
                     <td className="py-1 pr-3">{d.cliente || '—'}</td>
                     <td className="py-1 pr-3">{d.titulo ?? '—'}</td>
                     <td className="py-1 pr-3">{d.documento ?? '—'}</td>

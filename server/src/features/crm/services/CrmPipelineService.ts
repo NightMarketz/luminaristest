@@ -3,7 +3,7 @@ import { ModuleNotInstalledError, NotFoundError, ValidationError } from '../../.
 import { moduleOfTable } from '../../dynamicTables/public/presets';
 import logger from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import type { ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
 import type { AdvanceStageInput, ConvertLeadInput, CreateProposalInput, RecordNoShowInput } from '../dtos/CrmPipelineDto';
@@ -27,7 +27,7 @@ export function moduleNotInstalled(internalName: string): ModuleNotInstalledErro
 export class CrmPipelineService {
   constructor(
     private readonly dynamicTableService: DynamicTableService,
-    private readonly repository: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
     /** Efeitos pós-commit (KPI) — o motor não chama consumidor (BE-INCR-DT-NO-CONSUMER-CALLS). */
     private readonly writeEffects: IDynamicTableWriteEffects,
   ) {}
@@ -37,7 +37,7 @@ export class CrmPipelineService {
    * not installed → `ModuleNotInstalledError` (409 CRM_MODULE_NOT_INSTALLED, I8 comportamento 7).
    */
   private async resolveTable(user: UserContext, internalName: string) {
-    const table = await this.repository.findTableByInternalName(user.userId, internalName);
+    const table = await this.tables.tableOf(user.userId, internalName);
     if (!table) throw moduleNotInstalled(internalName);
     return table;
   }
@@ -53,20 +53,20 @@ export class CrmPipelineService {
    */
   async advanceStage(user: UserContext, input: AdvanceStageInput) {
     // Fail fast if the CRM module is not installed for this user.
-    const leadsTableId = await this.resolveTableId(user, 'leads');
+    const leadsTable = await this.resolveTable(user, 'leads');
 
-    // Cross-tenant read guard (mirrors convertLead's FIX 1, contract §2): findDataById is NOT
-    // tenant-scoped, so a foreign/other-table leadId would otherwise reach updateTableData and
+    // Cross-tenant read guard (mirrors convertLead's FIX 1, contract §2): without `rowIn`,
+    // a foreign/other-table leadId would otherwise reach updateTableData and
     // throw ForbiddenError (mild enumeration). Treat a missing/foreign row as non-existent.
-    const leadRow = await this.repository.findDataById(input.leadId);
-    if (!leadRow || leadRow.dynamicTableId !== leadsTableId) {
+    const leadRow = await this.tables.rowIn(leadsTable, input.leadId);
+    if (!leadRow) {
       throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
     }
 
     // The proposal side effect comes from the STORED type of the target stage — never from the client's stageType.
-    const stagesTableId = await this.resolveTableId(user, 'leadStages');
-    const stageRow = await this.repository.findDataById(input.stageId);
-    if (!stageRow || stageRow.dynamicTableId !== stagesTableId) {
+    const stagesTable = await this.resolveTable(user, 'leadStages');
+    const stageRow = await this.tables.rowIn(stagesTable, input.stageId);
+    if (!stageRow) {
       throw new NotFoundError(`Etapa '${input.stageId}' não foi encontrada.`);
     }
     const stageType = String((stageRow.data as Record<string, unknown> | null)?.type ?? '').toLowerCase();
@@ -116,7 +116,7 @@ export class CrmPipelineService {
    * All three writes commit/roll back together (single transaction). The lead is
    * read BEFORE the transaction to snapshot unitId/leadName/email/phone/assigneeId.
    * Guard: a lead already `Converted` throws ValidationError (idempotency) — checked before the tx and
-   * re-checked on the tx-bound repository inside it (INV F-27.1).
+   * re-checked on the tx-bound reader inside it (INV F-27.1).
    */
   async convertLead(user: UserContext, input: ConvertLeadInput) {
     // Resolve the leads table OBJECT once (findTableByInternalName is tenant-scoped via
@@ -124,11 +124,10 @@ export class CrmPipelineService {
     // check (its id) and the partial-sync guard (its schema). The other CRM tables only
     // need their ids.
     const leadsTable = await this.resolveTable(user, 'leads');
-    const leadsTableId = leadsTable.id;
     // BE-INCR-CRM-SUBMODULES item 8 (F-SUB-7 → a′): a conversão exige CRM-2A (Contas) E CRM-2B (Contatos); se
     // faltar algum, o 409 nomeia o primeiro em `moduleKey` e TODOS em `details.missingModules`.
-    const accountsTable = await this.repository.findTableByInternalName(user.userId, 'crmAccounts');
-    const contactsTable = await this.repository.findTableByInternalName(user.userId, 'crmContacts');
+    const accountsTable = await this.tables.tableOf(user.userId, 'crmAccounts');
+    const contactsTable = await this.tables.tableOf(user.userId, 'crmContacts');
     if (!accountsTable || !contactsTable) {
       const absent = [!accountsTable && 'crmAccounts', !contactsTable && 'crmContacts'].filter(
         (t): t is string => Boolean(t),
@@ -155,16 +154,10 @@ export class CrmPipelineService {
     }
 
     // Snapshot the source lead before the transaction (we inherit owner + base fields).
-    const leadRow = await this.repository.findDataById(input.leadId);
+    // FIX 1 — cross-tenant read guard: `rowIn` only returns a row of THIS tenant's leads table, so a
+    // foreign leadId is non-existent here (Contract §2: cross-tenant = NotFoundError, no PII leak).
+    const leadRow = await this.tables.rowIn(leadsTable, input.leadId);
     if (!leadRow) {
-      throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
-    }
-
-    // FIX 1 — cross-tenant read guard: findDataById is NOT tenant-scoped, so a foreign
-    // tenant's leadId would otherwise leak PII (and later fail with ForbiddenError →
-    // enumeration). Assert the row belongs to THIS tenant's leads table BEFORE reading
-    // any lead data into payloads. Contract §2: cross-tenant = NotFoundError.
-    if (leadRow.dynamicTableId !== leadsTableId) {
       throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
     }
 
@@ -201,9 +194,9 @@ export class CrmPipelineService {
     // Atomic: account create + contact create + lead update commit/rollback together.
     const result = await this.dynamicTableService.runInTransaction(async (tx) => {
       // INV F-27.1: the guard above reads committed state OUTSIDE the tx, so two confirmations
-      // (two tabs, two API calls) could both pass it. Re-check `Converted` on the tx-bound repo
+      // (two tabs, two API calls) could both pass it. Re-check `Converted` on the tx-bound reader
       // before any write — the authoritative gate lives inside the transaction.
-      const current = await this.repository.withTransaction(tx).findDataById(leadRow.id);
+      const current = await this.tables.inTx(tx).rowIn(leadsTable, leadRow.id);
       if ((current?.data as Record<string, unknown> | undefined)?.status === 'Converted') {
         throw new ValidationError('Lead already converted');
       }
@@ -261,14 +254,14 @@ export class CrmPipelineService {
 
   /** Create a standalone proposal and refresh the lead's latest-proposal snapshot. */
   async createProposal(user: UserContext, input: CreateProposalInput) {
-    const leadsTableId = await this.resolveTableId(user, 'leads');
+    const leadsTable = await this.resolveTable(user, 'leads');
     const proposalsTableId = await this.resolveTableId(user, 'leadProposals');
 
     // Cross-tenant read guard (mirrors convertLead's FIX 1, contract §2): the lead snapshot
-    // update targets input.leadId. findDataById is NOT tenant-scoped, so assert the row
+    // update targets input.leadId, so `rowIn` asserts the row
     // belongs to THIS tenant's leads table BEFORE any write; else NotFoundError.
-    const leadRow = await this.repository.findDataById(input.leadId);
-    if (!leadRow || leadRow.dynamicTableId !== leadsTableId) {
+    const leadRow = await this.tables.rowIn(leadsTable, input.leadId);
+    if (!leadRow) {
       throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
     }
 
@@ -300,14 +293,14 @@ export class CrmPipelineService {
 
   /** Record a no-show: log an activity and either reschedule or revert the lead's stage. */
   async recordNoShow(user: UserContext, input: RecordNoShowInput) {
-    const leadsTableId = await this.resolveTableId(user, 'leads');
+    const leadsTable = await this.resolveTable(user, 'leads');
     const activitiesTableId = await this.resolveTableId(user, 'leadActivities');
 
     // Cross-tenant read guard (mirrors convertLead's FIX 1, contract §2): the activity log and
-    // the optional stage/schedule update both reference input.leadId. findDataById is NOT
-    // tenant-scoped, so assert the row belongs to THIS tenant's leads table BEFORE any write.
-    const leadRow = await this.repository.findDataById(input.leadId);
-    if (!leadRow || leadRow.dynamicTableId !== leadsTableId) {
+    // the optional stage/schedule update both reference input.leadId, so
+    // `rowIn` asserts the row belongs to THIS tenant's leads table BEFORE any write.
+    const leadRow = await this.tables.rowIn(leadsTable, input.leadId);
+    if (!leadRow) {
       throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
     }
 
@@ -351,13 +344,13 @@ export class CrmPipelineService {
    */
   async advanceOpportunity(user: UserContext, input: AdvanceOpportunityInput) {
     // Fail fast if the opportunities table is not installed for this user.
-    const opportunitiesTableId = await this.resolveTableId(user, 'crmOpportunities');
+    const opportunitiesTable = await this.resolveTable(user, 'crmOpportunities');
 
-    // Cross-tenant read guard (mirrors convertLead's FIX 1, contract §2): findDataById is NOT
-    // tenant-scoped, so a foreign opportunityId would otherwise reach updateTableData and throw
+    // Cross-tenant read guard (mirrors convertLead's FIX 1, contract §2): without `rowIn`,
+    // a foreign opportunityId would otherwise reach updateTableData and throw
     // ForbiddenError (mild enumeration). Treat a missing/foreign row as non-existent instead.
-    const oppRow = await this.repository.findDataById(input.opportunityId);
-    if (!oppRow || oppRow.dynamicTableId !== opportunitiesTableId) {
+    const oppRow = await this.tables.rowIn(opportunitiesTable, input.opportunityId);
+    if (!oppRow) {
       throw new NotFoundError(`Opportunity '${input.opportunityId}' não foi encontrada.`);
     }
     // isSystem skips the preset's immutableAfter, so the terminal state is checked here too.
@@ -367,9 +360,9 @@ export class CrmPipelineService {
     }
 
     // Won/Lost comes from the STORED type of the target stage — never from the client's stageType/status.
-    const stagesTableId = await this.resolveTableId(user, 'leadStages');
-    const stageRow = await this.repository.findDataById(input.stageId);
-    if (!stageRow || stageRow.dynamicTableId !== stagesTableId) {
+    const stagesTable = await this.resolveTable(user, 'leadStages');
+    const stageRow = await this.tables.rowIn(stagesTable, input.stageId);
+    if (!stageRow) {
       throw new NotFoundError(`Etapa '${input.stageId}' não foi encontrada.`);
     }
     const stageData = (stageRow.data as Record<string, unknown> | null) ?? {};
@@ -413,9 +406,8 @@ export class CrmPipelineService {
    * opportunity links back to its source lead, inherits the lead's unit and owner, and
    * reuses the lead pipeline/stage. The opportunity create runs inside a transaction.
    *
-   * The lead is read tenant-scoped (findDataById is NOT tenant-scoped, so a foreign
-   * tenant's leadId would leak PII — assert dynamicTableId === the caller's resolved
-   * leads table id, else NotFoundError; mirrors convertLead's FIX 1). unitId must be
+   * The lead is read tenant-scoped (`rowIn` the caller's own leads table, else
+   * NotFoundError; mirrors convertLead's FIX 1). unitId must be
    * present on the lead (the opportunity requires it) — ValidationError otherwise.
    */
   async convertLeadToOpportunity(user: UserContext, input: ConvertLeadToOpportunityInput) {
@@ -423,16 +415,10 @@ export class CrmPipelineService {
 
     // Resolve the leads table object once (tenant-scoped via user.userId → NotFoundError).
     const leadsTable = await this.resolveTable(user, 'leads');
-    const leadsTableId = leadsTable.id;
 
-    // Snapshot the source lead (we inherit unit + owner). findDataById is NOT tenant-scoped.
-    const leadRow = await this.repository.findDataById(input.leadId);
+    // Snapshot the source lead (we inherit unit + owner), read only from THIS tenant's leads table.
+    const leadRow = await this.tables.rowIn(leadsTable, input.leadId);
     if (!leadRow) {
-      throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
-    }
-    // Cross-tenant read guard: a row whose parent table is not THIS tenant's leads table
-    // is treated as non-existent (NotFoundError, no PII leak). Contract §2.
-    if (leadRow.dynamicTableId !== leadsTableId) {
       throw new NotFoundError(`Lead '${input.leadId}' não foi encontrado.`);
     }
 
@@ -456,8 +442,8 @@ export class CrmPipelineService {
     // pipeline/stages). A pipeline with no stages cannot host an opportunity.
     let stageId = input.stageId;
     if (stageId === undefined) {
-      const stagesTableId = await this.resolveTableId(user, 'leadStages');
-      const stages = await this.repository.findRowsByFieldValue(stagesTableId, 'pipelineId', input.pipelineId);
+      const stagesTable = await this.resolveTable(user, 'leadStages');
+      const stages = await this.tables.rowsByField(stagesTable, 'pipelineId', input.pipelineId);
       const firstStage = [...stages].sort(
         (a, b) => Number((a.data as Record<string, unknown>).order ?? 0) - Number((b.data as Record<string, unknown>).order ?? 0),
       )[0];

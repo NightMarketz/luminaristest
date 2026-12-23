@@ -207,6 +207,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
     if (e) e.preventDefault();
     const payload: Record<string, unknown> = {};
     const errors: Record<string, string> = {};
+    const isEditing = Object.keys(initialData).length > 0;
 
     for (const field of schema.fields) {
       if (TECHNICAL_FIELDS.includes(field.name)) continue;
@@ -217,8 +218,10 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
       const key = field.name;
       const value = formData[key];
 
-      // Validation logic
-      const isEmpty = value === null || value === undefined || value === '';
+      // Validation logic. Na edição, relação múltipla sem nenhum item também é vazio.
+      const blank = (v: unknown) => v === null || v === undefined || v === ''
+        || (isEditing && field.type === 'relation' && Array.isArray(v) && v.length === 0);
+      const isEmpty = blank(value);
       if (field.required && isEmpty) {
         errors[key] = t('common:field_required', 'This field is required');
       }
@@ -237,7 +240,9 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
         continue;
       }
 
-      if (value === null || value === undefined || value === '') {
+      if (isEmpty) {
+        // O servidor junta o envio ao registro gravado: o que tinha valor e foi apagado só some se for como null.
+        if (isEditing && !field.hidden && !blank(initialData[key])) payload[key] = null;
         continue;
       }
 
@@ -273,7 +278,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
 
     setLocalErrors({});
     onSubmit(payload);
-  }, [schema, formData, onSubmit, t]);
+  }, [schema, formData, initialData, onSubmit, t]);
 
 
   // Address grouping helpers

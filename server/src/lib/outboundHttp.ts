@@ -115,7 +115,7 @@ export const OUTBOUND_POLICY = {
   mpReportPost: { timeoutMs: 60_000 },
   /** GET da cotação PTAX. */
   bcbPtax: { timeoutMs: 10_000, retry: RETRY_ONCE, deadlineMs: BCB_PTAX_DEADLINE_MS },
-  /** GET certificate-discovery do PSC: prazo explícito de 15 s no total (exceção à fórmula, ver acima), sem `signal` do chamador. */
+  /** GET certificate-discovery do PSC: prazo explícito de 15 s no total (exceção à fórmula, ver acima), sem `signal` do chamador. Com `Retry-After` de 4 s, a 2ª tentativa só cabe se a 1ª falhar até ~7 s (15 − 4 − 4); depois disso não há 2ª. */
   pscDiscovery: { timeoutMs: PSC_DISCOVERY_TIMEOUT_MS, retry: RETRY_ONCE, deadlineMs: PSC_DISCOVERY_TIMEOUT_MS },
 } as const satisfies Record<string, OutboundPolicy>;
 
